@@ -298,6 +298,27 @@ def _file_ident(path: Path) -> dict:
   return {"ino": int(s.st_ino), "mt": int(s.st_mtime_ns)}
 
 
+def _ckpt_contract(ck: dict, mig: Path, msize: int):
+  """체크포인트 상태 계약 — 위반이면 사유 문자열(→ UNKNOWN 보존), 지키면 None.
+  R375 23차 검토: 유효한 JSON 이라도 상태와 맞지 않는 값이면 증거 부족으로 본다.
+  - 초기(size=-1): 아직 한 줄도 옮기지 않은 상태 = pos·idx·held 0 · skip·head·identity 없음 (그래야 identity 를 지금 기록해도 과거를 꾸미지 않음)
+  - 진행: pos ≤ 크기 · pos 는 줄 경계(앞 바이트가 줄바꿈) · skip 이 있으면 skip[0] == pos (멈춘 줄의 시작) · 도달 위치 ≤ 크기"""
+  skip = ck.get("skip")
+  if ck["size"] < 0:
+    if ck["pos"] or ck["idx"] or ck["held"] or skip or ck.get("head") or "ino" in ck or "mt" in ck:
+      return "초기 상태 체크포인트에 진행 흔적 (pos·idx·held·skip·head·identity) — 상태 계약 위반 · 자동 이관 중단"
+    return None
+  pos = ck["pos"]
+  if pos > msize or (skip and (skip[0] != pos or skip[1] > msize)):
+    return f"체크포인트 위치가 상태 계약 밖 (pos {pos} · skip {skip} · 크기 {msize}) — 자동 이관 중단"
+  if pos > 0:
+    with open(mig, "rb") as f:
+      f.seek(pos - 1)
+      if f.read(1) != b"\n":
+        return f"체크포인트 위치 {pos} 가 줄 경계가 아님 — 자동 이관 중단"
+  return None
+
+
 def _migrate_legacy(db_path, d: Path, sess: "BoundedSession") -> bool:
   """예전 단일 스풀 파일 → 이벤트 파일 (잠금 안 · 남은 마감 안에서 SPOOL_MIGRATE_BATCH 줄씩).
   R375 19차 검토: 이관 **세대 id** 를 이름 바꾸기 전에 체크포인트에 원자 기록 → 새 파일은 항상 새 세대(이전 진행 위치 재사용 X ·
@@ -350,6 +371,9 @@ def _migrate_legacy(db_path, d: Path, sess: "BoundedSession") -> bool:
     ck = {"gen": fh.hexdigest()[:12], "pos": old_pos, "idx": old_idx, "size": msize, "head": _head_sig(mig), "held": 0,
           **_file_ident(mig)}
     _ckpt_write(pos_f, ck)
+  bad = _ckpt_contract(ck, mig, msize)         # R375 23차 검토: 상태별 불변식을 한곳에서 (개별 예외 추가 X)
+  if bad:
+    return _hold(bad)
   if ck["size"] < 0:
     ck.update(size=msize, head=_head_sig(mig), **_file_ident(mig))   # 이름 바꾼 직후 (아직 한 줄도 안 옮김)
     _ckpt_write(pos_f, ck)
@@ -386,8 +410,8 @@ def _migrate_legacy(db_path, d: Path, sess: "BoundedSession") -> bool:
           break                                # 마감 → 줄 번호·위치는 이 줄 시작 그대로 · 도달 위치만 기록
       ln = raw.decode("utf-8", errors="replace").rstrip("\r\n")
       i, idx = idx, idx + 1
-      if ln.strip():
-        name = f"00000000000000000000-legacy-{gen}-{i:06d}-{hashlib.sha1(ln.encode('utf-8')).hexdigest()[:8]}"
+      if big or ln.strip():                    # R375 23차 검토: 큰 줄은 앞부분이 공백뿐이어도 보존 (뒤쪽 내용 미검사 · 원본 삭제 X)
+        name =f"00000000000000000000-legacy-{gen}-{i:06d}-{hashlib.sha1(ln.encode('utf-8')).hexdigest()[:8]}"
         rec = None
         if not big:
           try:

@@ -10,7 +10,13 @@ import json
 import os
 import re
 import time
-import traceback
+
+
+def _exc_only(e: BaseException) -> str:
+    """예외 한 줄 — traceback 은 실패 때만 불러옴 (R375 23차: 매 Bash 호출 약 46ms 불러오기 비용 제거)."""
+    import traceback
+    return "".join(traceback.format_exception_only(type(e), e))
+
 
 from _common import Result, append_text, bash_read, ensure_dir, load_script, project_guard, project_path
 
@@ -706,7 +712,7 @@ def run_action(ctx, action):
         if tid and mod.record_result(tid, outcome, info):
             append_text(log, "[%s] RESULT: %s | task_id=%s\n" % (time.strftime("%Y-%m-%d_%H:%M:%S"), outcome, tid))
     except Exception as e:  # noqa: BLE001 — 기록 실패는 근거만 남긴다 (상태는 consumed/running = 결과 미확인 그대로)
-        append_text(log, "RESULT-FAIL " + "".join(traceback.format_exception_only(type(e), e)))
+        append_text(log, "RESULT-FAIL " + _exc_only(e))
     return None
 
 
@@ -724,7 +730,7 @@ def run(ctx):
     except Exception as e:  # noqa: BLE001
         if not box.get("fp"):
             return None   # 위험 단어조차 없는 명령 — 일반 명령을 막지 않는다
-        _safe_log(box.get("log") or "", "GATE-ERROR " + "".join(traceback.format_exception_only(type(e), e)))
+        _safe_log(box.get("log") or "", "GATE-ERROR " + _exc_only(e))
         return _block(" 승인 게이트 내부 오류 (%s) — 안전을 위해 차단. 원인 확인 후 다시 실행" % type(e).__name__,
                       "HITL Approval Gate — 내부 오류로 차단 (fail-closed)")
 
@@ -798,7 +804,7 @@ def _run(ctx, box):
                       % (time.strftime("%Y-%m-%d_%H:%M:%S"), category, approved, cmd))
             return None
     except Exception as e:  # noqa: BLE001 — 확인 실패 = 차단 유지 (fail-closed)
-        _safe_log(log, "".join(traceback.format_exception_only(type(e), e)))
+        _safe_log(log, _exc_only(e))
     req_id = None
     note = ""
     try:
@@ -843,7 +849,7 @@ def _run(ctx, box):
             _safe_log(log, "[%s] REQUEST: %s | task_id=%s | scope=%s\n"
                       % (time.strftime("%Y-%m-%d_%H:%M:%S"), category, req_id, scope))
     except Exception as e:  # noqa: BLE001
-        _safe_log(log, "".join(traceback.format_exception_only(type(e), e)))
+        _safe_log(log, _exc_only(e))
     shown = req_id or "(요청 등록 실패)"
     _safe_log(log, "[%s] BLOCK: %s | task_id=%s | cmd=%s\n" % (time.strftime("%Y-%m-%d_%H:%M:%S"), category, shown, cmd))
     return _block(" 위험 명령 감지 (%s): %s. 사용자가 프롬프트에 /approve %s 또는 /reject %s [reason] 입력 — "

@@ -1464,3 +1464,63 @@ def test_r375_spool_big_line_skip_progress_resumes(tmp_path, monkeypatch):
             break
     assert not mig.exists() and not pos_f.exists()                         # 직전 판: 매 회차 1MB 만 읽고 처음으로 → 영원히 못 끝냄
     assert any(x.name.startswith(mig.name + ".") for x in (d / "held").iterdir())
+
+
+def test_r375_spool_big_line_blank_prefix_preserved(tmp_path, monkeypatch):
+    """23차 검토 P0: 상한 초과 줄의 앞부분이 공백뿐이면 held 없이 건너뛰어 원본을 지우던 결함 → 큰 줄은 내용과 무관하게 보존 · 뒤 정상 줄은 이관."""
+    m = _sdb_mod()
+    db = _t_db(tmp_path)
+    monkeypatch.setattr(m, "SPOOL_EVENT_MAX_BYTES", 200)
+    ok = json.dumps({"kind": "t", "ops": [["INSERT INTO t VALUES(?)", [2]]]})
+    m.spool_path(db).write_bytes(b" " * 300 + b'{"secret":"tail"}\n' + ok.encode() + b"\n")
+    mig, pos_f = _t_mig(m, db)
+    for _ in range(3):
+        m.bounded_insert(db, "t", [("INSERT INTO t VALUES(?)", [100])])
+    assert sorted(x for x in _t_rows(db) if x < 100) == [2]
+    d = m.spool_dir(db)
+    held = list((d / "held").iterdir())
+    assert any(x.name.startswith(mig.name + ".") for x in held)            # 직전 판: held 0 → 원본 삭제 · 뒤쪽 내용 유실
+    assert b'"secret":"tail"' in next(x for x in held if x.name.startswith(mig.name + ".")).read_bytes()
+
+
+def _t_forged_ckpt(m, db, ck_fn):
+    _t_lines(m, db, [1, 2, 3])
+    mig, pos_f = _t_mig(m, db)
+    m.os.replace(m.spool_path(db), mig)
+    size = mig.stat().st_size
+    pos_f.write_text(json.dumps(ck_fn(m, mig, size)), encoding="ascii")
+    for _ in range(3):
+        m.bounded_insert(db, "t", [("INSERT INTO t VALUES(?)", [100])])
+    return mig
+
+
+def _t_assert_unknown(m, db, mig):
+    assert sorted(x for x in _t_rows(db) if x < 100) == []
+    assert not mig.exists()
+    assert any(x.name.startswith(mig.name + ".") for x in (m.spool_dir(db) / "unknown").iterdir())
+
+
+def test_r375_spool_initial_checkpoint_with_progress_preserved(tmp_path):
+    """23차 검토 P0: 초기 상태(size=-1)인데 pos=EOF 인 유효 JSON → identity 를 채우고 끝으로 판정해 원본을 지우던 결함 → 상태 계약 위반 · unknown/ 보존."""
+    m = _sdb_mod()
+    db = _t_db(tmp_path)
+    mig = _t_forged_ckpt(m, db, lambda m, mig, s: {"gen": "aaaaaaaaaaaa", "pos": s, "idx": 0, "size": -1, "head": "", "held": 0})
+    _t_assert_unknown(m, db, mig)
+
+
+def test_r375_spool_skip_not_at_pos_preserved(tmp_path):
+    """23차 검토: skip[0] 이 저장 위치와 다르면(멈춘 줄 시작이 아님) 진행 증거 불일치 → unknown/ 보존."""
+    m = _sdb_mod()
+    db = _t_db(tmp_path)
+    mig = _t_forged_ckpt(m, db, lambda m, mig, s: {"gen": "aaaaaaaaaaaa", "pos": 0, "idx": 0, "size": s, "head": m._head_sig(mig),
+                                                  "held": 0, "skip": [3, s], **m._file_ident(mig)})
+    _t_assert_unknown(m, db, mig)
+
+
+def test_r375_spool_pos_not_line_boundary_preserved(tmp_path):
+    """23차 검토: 저장 위치가 줄 경계가 아니면(앞 바이트 ≠ 줄바꿈) 진행 증거 불일치 → unknown/ 보존 (줄 중간부터 이관 X)."""
+    m = _sdb_mod()
+    db = _t_db(tmp_path)
+    mig = _t_forged_ckpt(m, db, lambda m, mig, s: {"gen": "aaaaaaaaaaaa", "pos": 3, "idx": 0, "size": s, "head": m._head_sig(mig),
+                                                  "held": 0, **m._file_ident(mig)})
+    _t_assert_unknown(m, db, mig)

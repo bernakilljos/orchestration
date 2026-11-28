@@ -30,7 +30,6 @@ import re
 import sys
 import threading
 import time
-import traceback
 import warnings
 
 warnings.simplefilter("ignore")
@@ -152,6 +151,7 @@ def _run_one(ctx, modname: str, action, box: dict) -> None:
         box["out"] = mod.run_action(ctx, action) if action else mod.run(ctx)
     except BaseException as e:  # noqa: BLE001 - 한 모듈의 실패가 다른 훅에 번지지 않게
         box["err"] = f"{type(e).__name__}: {e}"
+        import traceback  # R375 23차: 실패 때만 불러옴 (매 도구 호출 약 46ms 불러오기 비용 제거)
         box["tb"] = traceback.format_exc(limit=3).strip().splitlines()[-1]
 
 
