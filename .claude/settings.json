@@ -314,6 +314,7 @@
             "timeout": 10
           },
           {
+            "timeout": 30,
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/plugins/exec_session_guard/hooks/stop-snapshot.sh\" SessionEnd"
           },
@@ -323,6 +324,7 @@
             "timeout": 10
           },
           {
+            "timeout": 30,
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/plugins/exec_session_guard/hooks/cleanup-orphans.sh\" SessionEnd",
             "async": true
@@ -351,6 +353,7 @@
             "async": true
           },
           {
+            "timeout": 30,
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/save-session-summary.sh\""
           },
