@@ -1,0 +1,101 @@
+"""grep 정규식 반복 상한이 큰 명령 차단 (L001 LC-L001-05 · 2026-11-28 09:00 VS Code·세션 끊김 사건).
+
+08:57:58 `grep -o '"prompt": *"[^"]\\{0,2500\\}' active-loops.json` 한 줄이 가상 메모리 22.7GB(Resource-Exhaustion-Detector 2004)·
+commit 98.5%·여유 RAM 22MB 를 만들었고 대화형 claude 세션이 09:00:29 응답 도중 끊겼다.
+GNU grep 은 {m,n} 을 상태표로 펼쳐 상한에 따라 메모리가 제곱보다 빠르게 는다 (실측 200→22MB · 400→68MB · 800→325MB).
+실제 PC 를 압박하는 시험은 하지 않는다 — 판정 함수만 시험하고, 작은 상한(800)으로 실제 grep 피크만 잰다.
+"""
+import json
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+_HOOKS = Path(__file__).resolve().parents[2] / "hooks"
+sys.path.insert(0, str(_HOOKS / "prompt"))
+sys.path.insert(0, str(_HOOKS / "tool"))
+import block_dangerous_bash as bdb  # noqa: E402
+
+INCIDENT = ("head -c 600 .claude/state/active-loops.json; echo; echo ===; "
+            "grep -o '\"prompt\": *\"[^\"]\\{0,2500\\}' .claude/state/active-loops.json | head -1 | cut -c1-2600")
+
+
+def test_blocks_the_incident_command():
+    assert bdb._grep_repeat_too_big(INCIDENT) == 2500
+
+
+@pytest.mark.parametrize("cmd", [
+    "grep -oE '.{0,2000}' big.log",
+    "egrep '[a-z]{300}' x",
+    "cat f | grep -E 'a{1,1000}b'",
+    "find . -name '*.py' | xargs grep -E 'x{500,}'",
+    "zgrep 'a\\{256\\}' f.gz",
+])
+def test_blocks_variants(cmd):
+    assert bdb._grep_repeat_too_big(cmd) > 255
+
+
+@pytest.mark.parametrize("cmd", [
+    "grep -oE '[0-9]{1,3}' f",
+    "grep -n 'x\\{2,5\\}' f",
+    "grep -A 300 foo f",                      # -A 숫자는 반복 상한이 아님
+    "sed -E 's/a{1,999}/b/' f",               # grep 아닌 명령
+    "echo '{0,2500}' | cat",
+    "python - <<'EOF'\nimport re; re.findall(r'[^\"]{0,2500}', s)\nEOF",   # heredoc 본문은 데이터
+    "grep -c x f; awk '{print $1}' {0,2500}",  # 다른 구간
+])
+def test_allows_normal(cmd):
+    assert bdb._grep_repeat_too_big(cmd) == 0
+
+
+def test_limit_is_configurable(monkeypatch):
+    monkeypatch.setenv("GREP_REPEAT_MAX", "3000")
+    assert bdb._grep_repeat_too_big(INCIDENT) == 0
+    monkeypatch.setenv("GREP_REPEAT_MAX", "10")
+    assert bdb._grep_repeat_too_big("grep -E 'a{1,50}' f") == 50
+
+
+def test_run_returns_deny_json():
+    class Ctx:
+        pass
+    ctx = Ctx()
+    raw = json.dumps({"tool_name": "Bash", "tool_input": {"command": INCIDENT}, "cwd": "."}, ensure_ascii=False)
+    import _common
+    orig = _common.py_stdin_text
+    try:
+        bdb.py_stdin_text = lambda _c: raw
+        res = bdb.run(ctx)
+    finally:
+        bdb.py_stdin_text = orig
+    out = json.loads(res.out)
+    hs = out["hookSpecificOutput"]
+    assert hs["permissionDecision"] == "deny" and "2500" in hs["permissionDecisionReason"]
+
+
+@pytest.mark.skipif(not shutil.which("grep"), reason="grep 없음")
+def test_mechanism_superlinear_small_bounds(tmp_path):
+    """작은 상한으로만 실제 grep 피크를 잰다 (자식 PID 만 · 400MB 넘으면 그 PID 만 종료)."""
+    psutil = pytest.importorskip("psutil")
+    f = tmp_path / "s.json"
+    f.write_text('{"prompt": "' + "x" * 3000 + '"}\n', encoding="utf-8")
+
+    def peak(n):
+        p = subprocess.Popen(["grep", "-o", '"prompt": *"[^"]\\{0,%d\\}' % n, str(f)],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        ps, pk, t0 = psutil.Process(p.pid), 0, time.time()
+        while p.poll() is None:
+            try:
+                pk = max(pk, ps.memory_info().private // 2 ** 20)
+            except psutil.Error:
+                break
+            if pk > 400 or time.time() - t0 > 20:
+                p.kill()
+                break
+            time.sleep(0.02)
+        p.wait()
+        return pk
+    small, big = peak(100), peak(800)
+    assert big > small * 5 and big >= 30, (small, big)
