@@ -52,14 +52,18 @@ features=(
 )
 
 # 랜덤 3-5개 선택 (사용 이력에 없는 것 우선)
-shuf_available=$(command -v shuf >/dev/null 2>&1 && echo yes || echo no)
+# 반복문 안에서 외부 프로세스를 띄우지 않는다 — 기능마다 echo|grep|head + grep 로 ~60개를 띄워
+# 단독 3.3초 · SessionStart 훅 28개와 겹치면 11.7초로 10초 제한에 잘렸다(11-30 00:09 · hook-timeout-scan).
+# 사용 이력은 한 번만 읽고, 명령 추출·비교는 bash 내장으로 한다.
+usage_text=$'\n'"$(cat "$USAGE_LOG" 2>/dev/null)"
 selected=()
 count=0
 for feat in "${features[@]}"; do
   # cmd 추출 (첫 단어 - / 로 시작)
-  cmd=$(echo "$feat" | grep -oE '^/[a-z_-]+' | head -1)
-  # 사용 이력에 있으면 skip (30일 이내)
-  if grep -q "^$cmd" "$USAGE_LOG" 2>/dev/null; then
+  cmd=""
+  [[ "$feat" =~ ^(/[a-z_-]+) ]] && cmd="${BASH_REMATCH[1]}"
+  # 사용 이력에 있으면 skip (줄 머리가 cmd 로 시작 · 옛 grep -q "^$cmd" 와 같은 판정)
+  if [ -n "$cmd" ] && [[ "$usage_text" == *$'\n'"$cmd"* ]]; then
     continue
   fi
   selected+=("$feat")
