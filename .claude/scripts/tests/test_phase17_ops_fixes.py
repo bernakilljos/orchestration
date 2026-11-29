@@ -763,6 +763,108 @@ def test_r363_child_creationflags_inherits_console_when_present():
     assert no_console == str(0x08000000) and with_console == "0"
 
 
+_R375_FLAG_NAMES = {"DETACHED_PROCESS": 0x8, "CREATE_NEW_CONSOLE": 0x10, "CREATE_NO_WINDOW": 0x08000000,
+                    "CREATE_NEW_PROCESS_GROUP": 0x200, "CREATE_BREAKAWAY_FROM_JOB": 0x01000000}
+_R375_HELPERS = {"child_creationflags", "_child_creationflags"}
+_R375_BAD_BITS = 0x8 | 0x10                                   # DETACHED_PROCESS · CREATE_NEW_CONSOLE (창·콘솔 새로 생김)
+
+
+def _r375_flag_offenders(src: str):
+    """creationflags 로 쓰이는 값을 AST 로 계산해 DETACHED_PROCESS·CREATE_NEW_CONSOLE 비트가 서는 곳 → [(줄, 사유)].
+    값 = 정수 상수 · subprocess(별칭 포함)/이름 상수 · 모듈·함수 안 단순 대입(마지막 값) · | 조합 · 공통 헬퍼 호출(정상).
+    계산 못 하는 값은 그 모듈이 공통 헬퍼를 쓰면 정상 · 아니면 '미해결' 로 보고. 파싱 실패는 SyntaxError 그대로."""
+    import ast as _ast
+    tree = _ast.parse(src)
+    assigns = {}
+    uses_helper = False
+    for n in _ast.walk(tree):
+        if isinstance(n, _ast.Assign) and len(n.targets) == 1 and isinstance(n.targets[0], _ast.Name):
+            assigns[n.targets[0].id] = n.value
+        if isinstance(n, _ast.Call):
+            fn = n.func.attr if isinstance(n.func, _ast.Attribute) else getattr(n.func, "id", "")
+            if fn in _R375_HELPERS:
+                uses_helper = True
+        if isinstance(n, (_ast.ImportFrom,)) and any(a.name in _R375_HELPERS for a in n.names):
+            uses_helper = True
+
+    def ev(x, depth=0):
+        if depth > 8:
+            return None
+        if isinstance(x, _ast.Constant) and isinstance(x.value, int) and not isinstance(x.value, bool):
+            return x.value
+        if isinstance(x, _ast.Attribute) and x.attr in _R375_FLAG_NAMES:
+            return _R375_FLAG_NAMES[x.attr]
+        if isinstance(x, _ast.Name):
+            if x.id in _R375_FLAG_NAMES:
+                return _R375_FLAG_NAMES[x.id]
+            if x.id in assigns:
+                return ev(assigns[x.id], depth + 1)
+            return None
+        if isinstance(x, _ast.BinOp) and isinstance(x.op, _ast.BitOr):
+            a, b = ev(x.left, depth + 1), ev(x.right, depth + 1)
+            if a == "helper" or b == "helper":
+                o = a if b == "helper" else b
+                return "helper" if o in ("helper", None) or (isinstance(o, int) and not o & _R375_BAD_BITS) else o
+            return a | b if isinstance(a, int) and isinstance(b, int) else None
+        if isinstance(x, _ast.Call):
+            fn = x.func.attr if isinstance(x.func, _ast.Attribute) else getattr(x.func, "id", "")
+            return "helper" if fn in _R375_HELPERS else None
+        if isinstance(x, _ast.IfExp):
+            a, b = ev(x.body, depth + 1), ev(x.orelse, depth + 1)
+            for v in (a, b):
+                if isinstance(v, int) and v & _R375_BAD_BITS:
+                    return v
+            if isinstance(a, int) and isinstance(b, int):
+                return a | b                      # 두 갈래 모두 위험 비트 없음 → 합쳐도 없음
+            return a if a == b else None
+        return None
+
+    vals = []
+    for n in _ast.walk(tree):
+        if isinstance(n, _ast.Call):
+            vals += [(k.value, n.lineno) for k in n.keywords if k.arg == "creationflags"]
+        elif isinstance(n, _ast.Dict):
+            vals += [(v, n.lineno) for k, v in zip(n.keys, n.values)
+                     if isinstance(k, _ast.Constant) and k.value == "creationflags"]
+        elif isinstance(n, _ast.Assign):
+            for t in n.targets:
+                if isinstance(t, _ast.Subscript) and isinstance(t.slice, _ast.Constant) and t.slice.value == "creationflags":
+                    vals.append((n.value, n.lineno))
+    out = []
+    for expr, ln in vals:
+        v = ev(expr)
+        if isinstance(v, int) and v & _R375_BAD_BITS:
+            out.append((ln, f"creationflags={hex(v)} (DETACHED/NEW_CONSOLE)"))
+        elif v is None and not uses_helper:
+            out.append((ln, "creationflags 값 미해결 · 공통 헬퍼 미사용"))
+    return out
+
+
+def test_r375_flag_gate_fixtures():
+    """R375 31차: AST 게이트 위반/정상 예제 — 직전 토큰 검사가 놓치던 경우(별도 변수·여러 줄·0x0008·kw 대입·별칭)와
+    무관 참조·헬퍼 사용은 통과."""
+    bad = {
+        "변수 경유": "import subprocess\nflags = 8\nsubprocess.Popen(['x'], creationflags=flags)\n",
+        "여러 줄 0x0008": "import subprocess\nsubprocess.Popen(\n  ['x'],\n  creationflags=0x0008,\n)\n",
+        "kw 대입": "import subprocess\nkw = {}\nkw['creationflags'] = subprocess.CREATE_NO_WINDOW | subprocess.DETACHED_PROCESS\n",
+        "별칭": "import subprocess as sp\nsp.Popen(['x'], creationflags=sp.CREATE_NEW_CONSOLE)\n",
+        "dict 리터럴": "import subprocess\nkw = {'creationflags': 0x08000008}\n",
+        "미해결 동적": "import subprocess\ndef f(v):\n  subprocess.Popen(['x'], creationflags=v)\n",
+    }
+    good = {
+        "헬퍼": "from _common import child_creationflags\nimport subprocess\nsubprocess.Popen(['x'], creationflags=child_creationflags())\n",
+        "헬퍼 조합": "from _common import child_creationflags\nb = child_creationflags()\nkw = {'creationflags': b | 0x01000000}\n",
+        "무관 참조": "import subprocess\nNAMES = ['DETACHED_PROCESS']\nX = subprocess.DETACHED_PROCESS\n",
+        "숨김 그룹": "import subprocess\nsubprocess.Popen(['x'], creationflags=0x08000000 | 0x00000200)\n",
+    }
+    for k, s in bad.items():
+        assert _r375_flag_offenders(s), k
+    for k, s in good.items():
+        assert _r375_flag_offenders(s) == [], (k, _r375_flag_offenders(s))
+    with pytest.raises(SyntaxError):
+        _r375_flag_offenders("def (:\n")
+
+
 def test_r376_no_detached_process_spawn_in_hooks_and_scripts():
     """R376 (2026-11-29): CREATE_NO_WINDOW | DETACHED_PROCESS 조합 금지 — MS 문서: NO_WINDOW 는 DETACHED 와 함께면 무시된다 →
     분리 프로세스에 콘솔이 없어 자식(git·bash)마다 콘솔 창이 보였다 (ai-collab refresh 1회차 = git 약 30회 = 창 30개 · 실측 재현 1창/호출).
@@ -780,24 +882,20 @@ def test_r376_no_detached_process_spawn_in_hooks_and_scripts():
     assert offenders == [], offenders
     # R375 29차(리뷰 P0 재발 방지 게이트): plugins/ 까지 · 이름 상수(DETACHED_PROCESS·CREATE_NEW_CONSOLE) 와 16진 0x8·0x10 비트를
     #   코드 토큰에서만 탐지 (문서 문자열·주석 제외) — 공통 헬퍼(child_creationflags) 를 우회하는 새 호출부를 CI 에서 잡는다
-    import io as _io
-    import tokenize as _tk
-    bad_names = {"DETACHED_PROCESS", "CREATE_NEW_CONSOLE"}
-    sym = []
+    # R375 31차 검토: 같은 줄 문자열 조건이라 flags=8 뒤 creationflags=flags·여러 줄·0x0008 이 빠지고 무관 참조는 잡히던 것 →
+    #   AST 로 creationflags 값(키워드·dict·kw[...] 대입)을 계산(상수·별칭·모듈 단순 대입·| 조합) · 파싱 실패도 실패로 보고
+    sym, unparsed = [], []
     for base in (ROOT / ".claude" / "hooks", ROOT / ".claude" / "scripts", ROOT / "plugins"):
         for f in base.rglob("*.py"):
             if "tests" in f.parts or "__pycache__" in f.parts:
                 continue
             try:
-                toks = list(_tk.generate_tokens(_io.StringIO(f.read_text(encoding="utf-8", errors="replace")).readline))
-            except (_tk.TokenError, SyntaxError, IndentationError):
+                found = _r375_flag_offenders(f.read_text(encoding="utf-8", errors="replace"))
+            except SyntaxError as e:
+                unparsed.append(f"{f.relative_to(ROOT)}: {e.msg}")
                 continue
-            for t in toks:
-                if (t.type == _tk.NAME and t.string in bad_names) or \
-                   (t.type == _tk.NUMBER and t.string.lower() in ("0x8", "0x08", "0x00000008", "0x10", "0x00000010", "0x08000008")):
-                    line = t.line
-                    if "creationflags" in line or t.type == _tk.NAME:
-                        sym.append(f"{f.relative_to(ROOT)}:{t.start[0]}")
+            sym += [f"{f.relative_to(ROOT)}:{ln} {why}" for ln, why in found]
+    assert unparsed == [], unparsed
     assert sym == [], sym
     for rel, fn in ((".claude/scripts/ai-collab-report.py", "_child_creationflags"),
                     (".claude/scripts/statusline_context.py", "_child_creationflags")):
