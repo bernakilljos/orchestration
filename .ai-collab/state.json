@@ -274,17 +274,20 @@
       "items_sig": "94f8ac673544"
     },
     "R375": {
-      "head_commit": "1f9e8887a1fa2c8931c94fc8d933a54c3b671670",
-      "base_commit": "50e878756cce39203a913dbeaa661cc362bb07ef",
-      "range_tip": "1f9e8887a1fa2c8931c94fc8d933a54c3b671670",
+      "head_commit": "89a419678f89ef6a61ece30d0e18fdaaff65ee21",
+      "base_commit": "1f9e8887a1fa2c8931c94fc8d933a54c3b671670",
+      "range_tip": "89a419678f89ef6a61ece30d0e18fdaaff65ee21",
       "status": "PARTIAL",
       "report": "reports/R375.md",
-      "reported_at": "2026-11-29T15:18:20+00:00",
+      "reported_at": "2026-11-29T16:18:24+00:00",
       "reviewed": false,
-      "items_sig": "d01f9ffe64b7"
+      "items_sig": "d01f9ffe64b7",
+      "answered": {
+        ".ai-collab/reviews/R375.md": "9e592292f18c913ea9de228b648e10f754487943"
+      }
     }
   },
-  "last_head": "1f9e8887a1fa2c8931c94fc8d933a54c3b671670",
+  "last_head": "89a419678f89ef6a61ece30d0e18fdaaff65ee21",
   "seen": {
     ".ai-collab/requests/R329.md": "02f50b98f2798e1038348bd6b6b8696a3c7c6f90",
     ".ai-collab/requests/R332.md": "37119dbcac04fc796584685ce8f8186ad5144911",
@@ -309,7 +312,7 @@
     ".ai-collab/reviews/R354.md": "9e4d909cb0246bb632287eec81db086852a9d62f",
     ".ai-collab/requests/R375.md": "09e9bedaca3d4b80d91edd429f6a1807616f83db"
   },
-  "last_poll_hit": "2026-11-29T14:37:34+00:00",
+  "last_poll_hit": "2026-11-29T16:00:33+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -331,7 +334,7 @@
     "R351": "f8000065585ac4d6f6d5e2e8af0c3fa7e5ea5c83",
     "R353": "c839445a89b6943ee02158de3075848c1f6dd940",
     "R354": "be25922efa600c839e07676bd6e40396773dcd7b",
-    "R375": "1f9e8887a1fa2c8931c94fc8d933a54c3b671670"
+    "R375": "89a419678f89ef6a61ece30d0e18fdaaff65ee21"
   },
   "inflight": {
     ".ai-collab/requests/R347.md": {
@@ -423,8 +426,8 @@
     },
     ".ai-collab/reviews/R375.md": {
       "blob": "9e592292f18c913ea9de228b648e10f754487943",
-      "at": "2026-11-29T14:37:34+00:00",
-      "n": 0
+      "at": "2026-11-29T16:00:33+00:00",
+      "n": 2
     }
   }
 }
