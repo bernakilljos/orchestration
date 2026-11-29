@@ -1164,13 +1164,17 @@ def _perf_swap_restore(cwd: Path) -> None:
 
 def _perf_measure_head(cwd: Path, item: Dict[str, Any], files: List[str]) -> Optional[float]:
     """R356 동일 조건 HEAD 측정 — 바뀐 trigger 파일만 잠시 HEAD 내용으로 바꿔 같은 명령을 잰 뒤 원래대로 복원.
-    git 이 아니거나 HEAD 에 없는 파일이 있으면 None (비교 불가 = 종전 판정 유지). 백업은 끊김 복구용으로 state 에 남긴다."""
-    heads = []
+    git 이 아니면 None (비교 불가 = 종전 판정 유지). 백업은 끊김 복구용으로 state 에 남긴다.
+    2026-11-29: HEAD 에 없는 새 파일(이번 커밋이 처음 넣는 trigger 파일)이 하나라도 있으면 None 이라, 새 파일이 든 커밋은
+      기계 부하로 튄 값이 그대로 회귀로 막혔다(kit R375 전파분: hooks/tool/ 새 파일 2개 · 작업본 561·581ms ≈ HEAD 610·563ms) →
+      새 파일은 측정하는 동안만 치워 HEAD 상태를 만들고(복원은 같은 백업으로) 비교한다."""
+    r = subprocess.run(["git", "-C", str(cwd), "rev-parse", "--verify", "-q", "HEAD"], capture_output=True, timeout=30)
+    if r.returncode != 0:
+        return None
+    heads: List[Optional[bytes]] = []
     for rel in files:
         r = subprocess.run(["git", "-C", str(cwd), "show", f"HEAD:{rel}"], capture_output=True, timeout=30)
-        if r.returncode != 0:
-            return None
-        heads.append(r.stdout)
+        heads.append(r.stdout if r.returncode == 0 else None)     # None = HEAD 에 없는 새 파일 (측정 중 치움)
     sw = cwd / _PERF_SWAP
     try:
         sw.mkdir(parents=True, exist_ok=True)
@@ -1178,7 +1182,10 @@ def _perf_measure_head(cwd: Path, item: Dict[str, Any], files: List[str]) -> Opt
             (sw / str(i)).write_bytes((cwd / rel).read_bytes())
         (sw / "manifest.json").write_text(json.dumps(files, ensure_ascii=False), encoding="utf-8")
         for rel, body in zip(files, heads):
-            (cwd / rel).write_bytes(body)
+            if body is None:
+                (cwd / rel).unlink()
+            else:
+                (cwd / rel).write_bytes(body)
         return _perf_measure(cwd, item)
     except OSError:
         return None
