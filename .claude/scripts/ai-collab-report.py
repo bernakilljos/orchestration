@@ -376,6 +376,13 @@ def cmd_report(rid: str, base: str = "", status: str = "", head_override: str = 
     answered = {p: (v or {}).get("blob") for p, v in (st.get("inflight") or {}).items()
                 if (v or {}).get("blob") and p in (f".ai-collab/requests/{rid}.md", f".ai-collab/reviews/{rid}.md")
                 and _received(p, (v or {}).get("blob"))}
+    for p in answered:
+        # R375 34차 검토 P0: 그 판을 받기 전 커밋(head)으로 답하면 응답 계약(_linked_commit: 판을 바꾼 커밋의 후손)을 못 넘어
+        #   임대가 끝날 때마다 재전달된다 (32차 1f9e8887 실측) → 기록은 그대로 두고 원인을 바로 알린다 (차단 X)
+        src = _git("log", "-1", "--format=%H", "--", p)
+        if src and not _is_ancestor(src, head):
+            print(f"[ai-collab] 경고: head {head[:8]} 는 {p} 의 지금 판({src[:8]})을 받기 전 커밋 — 이 판에 답한 것으로 "
+                  "인정되지 않아 재전달됩니다 (판을 병합한 뒤의 작업 커밋으로 보고)", file=sys.stderr)
     st["requests"][rid] = {"head_commit": head, "base_commit": base, "range_tip": tip, "status": status,
                            "report": f"reports/{rid}.md", "reported_at": now, "reviewed": False, "items_sig": sig,
                            **({"answered": answered} if answered else {}),
@@ -865,8 +872,10 @@ def cmd_poll() -> int:
             if age < _lease_sec() * (2 ** min(n, 4)):
                 busy.append(path)
                 continue
+        # R375 34차 검토 P0: 종전 bool(cur) = 이 경로에 예전 판 기록만 있어도 true → 새 판(2666860d)이 «재전달» 로 보였다 ·
+        #   재전달 = 같은 판을 다시 보냄일 때만 (새 판은 즉시 전달 · 표시 false)
         new.append({"path": path, "blob": blob, "text": _git("cat-file", "-p", blob)[:4000],
-                    "redelivery": bool(cur)})
+                    "redelivery": same})
         inflight[path] = {"blob": blob, "at": now.isoformat(timespec="seconds"), "n": (n + 1) if same else 0}
         changed = True
     _gc_save()

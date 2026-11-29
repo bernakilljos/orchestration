@@ -600,3 +600,40 @@ def test_r375_report_after_fast_forward_other_pc_keeps_work_head(tmp_path):
     ent = _state(r)["requests"]["R1"]
     rep = (r / ".ai-collab" / "reports" / "R1.md").read_text(encoding="utf-8")
     assert ent["head_commit"] == work and 'commit_link: "verified"' in rep and "o.txt" not in rep
+
+
+def test_r375_new_blob_is_not_marked_redelivery(tmp_path):
+    """R375 34차 검토 P0: 같은 경로의 예전 판 기록이 있어도 새 판은 즉시 전달 · redelivery=false (같은 판 재전달만 true)."""
+    r = _repo(tmp_path)
+    other = _origin(tmp_path, r)
+    _push_file(other, ".ai-collab/reviews/R1.md", '---\nrequest_id: "R1"\nverdict: "changes_requested"\n---\n판 A\n')
+    assert _run(r, "poll").returncode == 0
+    _push_file(other, ".ai-collab/reviews/R1.md", '---\nrequest_id: "R1"\nverdict: "changes_requested"\n---\n판 B\n')
+    out = _run(r, "poll")
+    assert out.returncode == 0 and "판 B" in out.stdout and '"redelivery": false' in out.stdout
+
+
+def _review_then_report(tmp_path, merge_first):
+    r = _repo(tmp_path)
+    other = _origin(tmp_path, r)
+    _push_file(other, ".ai-collab/reviews/R1.md", '---\nrequest_id: "R1"\nverdict: "changes_requested"\n---\n고쳐\n')
+    assert _run(r, "poll").returncode == 0
+    g = lambda *a: subprocess.run(["git", "-C", str(r), *a], check=True, capture_output=True)
+    if merge_first:
+        g("merge", "-q", "--no-edit", "origin/main")
+        _commit_msg(r, "w.txt", "w", "fix: 리뷰 반영 R1")
+    else:
+        _commit_msg(r, "w.txt", "w", "fix: 리뷰 전 작업 R1")
+        g("merge", "-q", "--no-edit", "origin/main")
+    return _run(r, "report", "R1")
+
+
+def test_r375_report_warns_when_head_predates_review(tmp_path):
+    """리뷰를 받기 전 작업 커밋으로 보고하면 경고(응답 계약 미충족 → 재전달 예정) · 기록·보고 자체는 진행."""
+    out = _review_then_report(tmp_path, merge_first=False)
+    assert out.returncode == 0 and "받기 전 커밋" in out.stderr
+
+
+def test_r375_report_no_warning_after_merging_review(tmp_path):
+    out = _review_then_report(tmp_path, merge_first=True)
+    assert out.returncode == 0 and "받기 전 커밋" not in out.stderr
