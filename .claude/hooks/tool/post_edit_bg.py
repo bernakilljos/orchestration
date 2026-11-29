@@ -16,7 +16,7 @@ import os
 import re
 import shutil
 
-from _common import bash_exe, tool_input
+from _common import bash_exe, child_creationflags, tool_input
 
 _SMOKE = ("*.sql", "*Controller.java", "*Service.java", "*controller*.py", "*service*.py", "*router*.py",
           "*.html", "*.jsx", "*.tsx", "*.vue")
@@ -36,7 +36,7 @@ def _detach(args, log: str, env_add: dict) -> None:
     import subprocess
     kw = {}
     if os.name == "nt":
-        kw["creationflags"] = 0x08000000 | 0x00000008   # CREATE_NO_WINDOW | DETACHED_PROCESS
+        kw["creationflags"] = child_creationflags()   # R376: DETACHED 는 CREATE_NO_WINDOW 를 무효화해 자식마다 창이 보였다 (R363 정본 재사용)
     else:
         kw["start_new_session"] = True
     try:

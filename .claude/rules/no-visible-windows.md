@@ -7,7 +7,9 @@
 ## 절대 룰 (모든 프로젝트 · 모든 세션)
 
 1. **보이는 창을 띄우지 않는다.** 테스트·검증·서버 재기동은 창 없이:
-   `run_in_background` 로 직접 실행 (`python run.py …`) · `start "" /b …` · PowerShell `-WindowStyle Hidden`.
+   `run_in_background` 로 직접 실행 (`python run.py …`) · PowerShell `-WindowStyle Hidden` · cmd 의 `start … /b` 는
+   **bash 에서 그냥 쓰면 안 된다** — Git Bash 가 `/b` 를 `B:/` 로 바꿔 창이 뜨고 "지정된 드라이브를 찾을 수 없습니다" 가 난다
+   (2026-11-29 P0 실측) → `MSYS_NO_PATHCONV=1 cmd //c 'start "" /b …'` 로만.
 2. **테스트로 띄운 프로세스는 끝나면 닫는다.** 원래 떠 있던 서버는 원래 방식(서비스·숨김)으로 되돌린다.
 3. **스크립트를 돌리기 전에 안에서 창을 여는지 본다.** (`start` 에 `/b` 가 없거나 `cmd /k` 가 있으면 창이 뜬다)
 4. 사용자가 창을 원할 때만 `ALLOW_VISIBLE_WINDOW=1` 로 우회한다.
@@ -15,7 +17,7 @@
 ## 강제 (예방 — 띄우기 전에 막는다)
 
 `.claude/hooks/block-visible-windows.sh` (PreToolUse Bash):
-- 명령 자체의 `start`(/b·/min 없이) · `cmd /k` · `Start-Process`(Hidden·NoNewWindow 없이) → 차단
+- 명령 자체의 `start`(/b·/min 없이) · `cmd /k` · `Start-Process`(Hidden·NoNewWindow 없이) → 차단 · bash 명령줄의 bare `start … /b|/min`(MSYS_NO_PATHCONV 없음 · `//b` 아님 · 따옴표 밖) 도 차단 (11-29)
 - 명령이 실행하는 `.bat`/`.cmd`/`.ps1` **파일 안** 을 읽어 같은 줄이 있으면 → 차단 + `파일:줄` 안내
 - 무관 명령은 프로세스 0개로 즉시 통과 · 시험 12/12 (ICM start_all.bat:108 차단 · /b·Hidden·echo 통과 · 우회 통과)
 

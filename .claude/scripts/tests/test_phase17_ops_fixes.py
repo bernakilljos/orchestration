@@ -682,6 +682,73 @@ def test_r363_child_creationflags_inherits_console_when_present():
     assert no_console == str(0x08000000) and with_console == "0"
 
 
+def test_r376_no_detached_process_spawn_in_hooks_and_scripts():
+    """R376 (2026-11-29): CREATE_NO_WINDOW | DETACHED_PROCESS 조합 금지 — MS 문서: NO_WINDOW 는 DETACHED 와 함께면 무시된다 →
+    분리 프로세스에 콘솔이 없어 자식(git·bash)마다 콘솔 창이 보였다 (ai-collab refresh 1회차 = git 약 30회 = 창 30개 · 실측 재현 1창/호출).
+    hooks·scripts 전수 (시험 파일 제외) 에 그 조합이 없고, 두 스크립트의 헬퍼가 DETACHED 비트를 내지 않는지."""
+    import re as _re
+    offenders = []
+    for base in (ROOT / ".claude" / "hooks", ROOT / ".claude" / "scripts"):
+        for f in base.rglob("*.py"):
+            if "tests" in f.parts or "__pycache__" in f.parts:
+                continue
+            for i, line in enumerate(f.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                code = line.split("#", 1)[0]
+                if _re.search(r"0x0*8000000\s*\|\s*0x0*8\b|0x0*8\s*\|\s*0x0*8000000|0x08000008", code):
+                    offenders.append(f"{f.relative_to(ROOT)}:{i}")
+    assert offenders == [], offenders
+    for rel, fn in ((".claude/scripts/ai-collab-report.py", "_child_creationflags"),
+                    (".claude/scripts/statusline_context.py", "_child_creationflags")):
+        spec = importlib.util.spec_from_file_location("_r376_" + fn + str(len(rel)), ROOT / rel)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        flags = getattr(mod, fn)()
+        assert flags & 0x00000008 == 0, (rel, hex(flags))
+        if os.name == "nt":
+            assert flags in (0, 0x08000000), (rel, hex(flags))
+
+
+def test_r376_detached_child_opens_no_console_window(tmp_path):
+    """R376 실행 축 (Windows): 정본 플래그로 띄운 분리 자식이 git 을 불러도 보이는 콘솔 창 0개 (종전 조합은 호출마다 1개)."""
+    if os.name != "nt":
+        pytest.skip("Windows 전용")
+    import ctypes
+    from ctypes import wintypes
+    sys.path.insert(0, str(ROOT / ".claude" / "hooks" / "prompt"))
+    from _common import child_creationflags
+    child = tmp_path / "child.py"
+    child.write_text("import subprocess\nfor _ in range(3):\n    subprocess.run(['git', '--version'], capture_output=True, timeout=30)\n",
+                     encoding="utf-8")
+    user32 = ctypes.windll.user32
+    proc_t = ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)
+
+    def visible_consoles() -> int:
+        n = [0]
+
+        def cb(h, _l):
+            if user32.IsWindowVisible(h):
+                cls = ctypes.create_unicode_buffer(64)
+                user32.GetClassNameW(h, cls, 64)
+                if cls.value in ("ConsoleWindowClass", "CASCADIA_HOSTING_WINDOW_CLASS"):
+                    n[0] += 1
+            return True
+        user32.EnumWindows(proc_t(cb), 0)
+        return n[0]
+
+    def peak_new_windows(flags: int) -> int:
+        base = visible_consoles()
+        p = subprocess.Popen([sys.executable, "-X", "utf8", str(child)], stdin=subprocess.DEVNULL,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=flags)
+        peak, t0 = base, time.time()
+        while p.poll() is None and time.time() - t0 < 30:
+            peak = max(peak, visible_consoles())
+            time.sleep(0.03)
+        return peak - base
+
+    assert peak_new_windows(child_creationflags()) == 0
+    assert peak_new_windows(0x08000000) == 0            # CREATE_NO_WINDOW 단독 = 숨은 콘솔 상속
+
+
 def test_r375_edit_logger_and_teaching_folded_into_dispatcher(tmp_path, monkeypatch):
     """R375 Hook 경량화: Edit 마다 따로 뜨던 python 2개 → tool-dispatch in-process (5차 검토: logger 는 POST·시간 제한)."""
     for f in (ROOT / ".claude" / "settings.json", ROOT / "setup" / "templates" / "settings.template.json"):

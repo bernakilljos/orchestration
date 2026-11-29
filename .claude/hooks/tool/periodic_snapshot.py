@@ -9,7 +9,7 @@ import os
 import re
 import time
 
-from _common import Spawn, bash_exe, ensure_dir, project_guard, root_path
+from _common import Spawn, bash_exe, child_creationflags, ensure_dir, project_guard, root_path
 
 REL = "plugins/exec_session_guard/hooks/periodic-snapshot.sh"
 INTERVAL = 300
@@ -76,7 +76,7 @@ def _detach(path, running, log) -> None:
 
     kw = {}
     if os.name == "nt":
-        kw["creationflags"] = 0x08000000 | 0x00000008  # CREATE_NO_WINDOW | DETACHED_PROCESS
+        kw["creationflags"] = child_creationflags()   # R376: DETACHED 는 CREATE_NO_WINDOW 를 무효화해 자식마다 창이 보였다 (R363 정본 재사용)
     else:
         kw["start_new_session"] = True
     snap = os.path.join(os.path.dirname(running), "session-snapshot.md")

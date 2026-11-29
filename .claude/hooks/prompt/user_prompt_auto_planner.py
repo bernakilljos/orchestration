@@ -86,7 +86,10 @@ def _spawn_rag(root, prompt: str) -> None:
         env = dict(os.environ, AP_PROMPT=prompt, PYTHONIOENCODING="utf-8")
         kw = {}
         if os.name == "nt":
-            kw["creationflags"] = 0x08000000 | 0x00000008  # CREATE_NO_WINDOW | DETACHED_PROCESS
+            # R376: DETACHED_PROCESS 와 함께 쓰면 CREATE_NO_WINDOW 는 무시된다 (MS 문서) → 자식(git·bash)이 콘솔을 새로 만들어
+            #   창이 보였다 (11-29 실측 · 재현 1창/호출). 정본 _common.child_creationflags (R363) 재사용.
+            from _common import child_creationflags
+            kw["creationflags"] = child_creationflags()
         else:
             kw["start_new_session"] = True
         subprocess.Popen(

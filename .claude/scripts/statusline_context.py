@@ -23,12 +23,26 @@ def _bash_exe() -> str:
         return "bash"
 
 
+def _child_creationflags() -> int:
+    """R376: 정본 hooks/prompt/_common.child_creationflags (R363) — 부모에 콘솔이 있으면 0 · 없으면 CREATE_NO_WINDOW.
+    종전 CREATE_NO_WINDOW | DETACHED_PROCESS 는 DETACHED 가 NO_WINDOW 를 무시시켜(MS 문서) 재측정 bash 의 자식마다 콘솔 창이 보였다.
+    정본을 못 불러오면 CREATE_NO_WINDOW 만."""
+    if os.name != "nt":
+        return 0
+    try:
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks", "prompt"))
+        from _common import child_creationflags
+        return child_creationflags()
+    except Exception:  # noqa: BLE001
+        return 0x08000000
+
+
 def _spawn_refresh(script: str) -> None:
     """R355: 상태줄이 끝나면 함께 정리되는 작업 묶음 안에서 띄운 MCP 재측정(claude mcp list ~11초)이 결과를 못 쓰고 사라지던 것
     (11-23 실측: 마커 09:46 · 결과 파일 08:39 그대로 · 직접 실행은 8/8 성공) → Windows 는 작업 묶음 밖(BREAKAWAY)으로 띄우고,
     그것이 막힌 환경이면 종전 방식으로 한 번 더."""
     import subprocess as _sp
-    base = 0x08000000 | 0x00000008 if os.name == "nt" else 0   # CREATE_NO_WINDOW | DETACHED_PROCESS
+    base = _child_creationflags()   # R376: DETACHED_PROCESS 가 CREATE_NO_WINDOW 를 무효화 → 재측정 bash 의 자식마다 콘솔 창이 떴다
     for flags in ((base | 0x01000000, base) if os.name == "nt" else (0,)):   # 0x01000000 = CREATE_BREAKAWAY_FROM_JOB
         try:
             _sp.Popen([_bash_exe(), script], stdout=_sp.DEVNULL, stderr=_sp.DEVNULL, stdin=_sp.DEVNULL,
