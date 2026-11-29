@@ -138,6 +138,19 @@ def _retired_names() -> set:
     return out
 
 
+def _read_pins(target: Path) -> set:
+    """대상이 고정한 파일 (덮지도 병합하지도 않음) — <대상>/.claude/state/kit-merge-pin.txt · 한 줄에 경로 하나 · # 주석.
+    2026-11-30: 대상 HEAD 판이 kit 옛 커밋과 같아 kit 소유로 잡혀, 대상이 되돌려도 전파마다 다시 덮였다
+    (lottoclaude test_phase17_ops_fixes·test_r325_ai_collab 11-29 20:48 · 11-30 01:42·02:02·03:22 · 게이트 새 실패로 커밋·루프가 막힘).
+    state 는 전파하지 않는 폴더라 대상 PC 고유로 남는다."""
+    p = target / ".claude" / "state" / "kit-merge-pin.txt"
+    try:
+        lines = p.read_text(encoding="utf-8-sig").splitlines() if p.exists() else []
+    except Exception:
+        return set()
+    return {ln.split("#", 1)[0].strip().replace("\\", "/") for ln in lines} - {""}
+
+
 def kit_newer(rel: str, target: Path) -> bool:
     """kit 의 마지막 커밋 시각 > 대상 파일 수정 시각 이면 True (보존 파일이 kit 수정을 못 받은 것)."""
     try:
@@ -556,13 +569,14 @@ def _merge_one(target: Path, apply: bool, only: set, force: bool) -> int:
         except Exception:
             _target_dirty = None
     stats = {k: [] for k in ("identical", "stale-kit", "target-custom", "auto-merged", "kit-only", "forced", "force-held",
-                             "changed-held")}   # changed-held = 확인 뒤 쓰기 직전 대상이 바뀌어 덮지 않음 (R375 7차)
+                             "changed-held", "pinned")}   # changed-held = 확인 뒤 쓰기 직전 대상이 바뀌어 덮지 않음 (R375 7차)
     # 이 도구가 마지막으로 써 넣은 내용 지문 — 그대로면 kit 소유 (커밋 전 버전을 복사했어도 갱신 가능)
     man_p = target / ".claude" / "state" / "kit-merge-manifest.json"
     try:
         manifest = json.loads(man_p.read_text(encoding="utf-8")) if man_p.exists() else {}
     except Exception:
         manifest = {}
+    pins = _read_pins(target)
 
     # 2026-11-19: 다른 세션이 대상의 미커밋 수정을 kit 작업 트리에도 똑같이 넣어 두면 '동일' 로 분류돼 그 내용이 kit 소유로
     #   기록됐고, kit 이 커밋본으로 돌아간 다음 전파가 대상의 미커밋 수정을 덮었다 (11-18 23:56 request-ledger.py ·
@@ -587,6 +601,9 @@ def _merge_one(target: Path, apply: bool, only: set, force: bool) -> int:
             if only and rel not in only:
                 continue
             src, dst = KIT / rel, target / rel
+            if rel in pins and dst.exists():
+                stats["pinned"].append(rel)
+                continue
             sb = src.read_bytes()
             if not dst.exists():
                 stats["kit-only"].append(rel)
@@ -756,6 +773,8 @@ def _merge_one(target: Path, apply: bool, only: set, force: bool) -> int:
         print(f"  {r}")
     for rel in stats["changed-held"]:
         print(f"    보류(확인 뒤 대상이 바뀜 · 덮지 않음) {rel}")
+    for rel in stats["pinned"]:
+        print(f"    고정(대상 kit-merge-pin.txt · 덮지 않음" + ("  ⚠ kit 이 더 최근에 고침" if kit_newer(rel, target) else "") + f") {rel}")
     if apply:
         _mark_prunable(backup, set(stats["stale-kit"]))
         print(f"  백업: {backup if _has_files(backup) else '(교체 없음)'}{_prune_backups(target)}")
@@ -876,7 +895,7 @@ def _report_only(target: Path, only: set, stats: dict, manifest: dict, man_p: Pa
         hs = md5(norm(src.read_bytes()))[:12] if src.exists() else "-"
         hd = md5(norm(dst.read_bytes()))[:12] if dst.exists() else "-"
         print(f"  {k:14} kit={hs} 대상={hd}  {rel}")
-        if k in ("target-custom", "kit에 없음", "제외(캐시·백업 등)", "force-held", "changed-held"):
+        if k in ("target-custom", "kit에 없음", "제외(캐시·백업 등)", "force-held", "changed-held", "pinned"):
             rc = 1   # 보류·불일치는 성공으로 숨기지 않는다 (R375 7차: 강제 보류 포함)
     if apply:
         man_p.parent.mkdir(parents=True, exist_ok=True)
