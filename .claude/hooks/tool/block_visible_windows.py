@@ -36,6 +36,7 @@ _RE_SP = re.compile(r"Start-Process", _I)
 #   처럼 따옴표 문자열 안(인자 하나라 변환 안 됨). .bat 파일 안의 `start /b` 는 cmd 가 읽으므로 그대로 창 없음.
 _RE_MSYS_OFF = re.compile(r"MSYS_NO_PATHCONV=1|MSYS2_ARG_CONV_EXCL=", _I)
 _RE_DBL_SLASH_B = re.compile(_S + r"//(b|min)(" + _S + r"|\Z)", _I)
+_RE_SHELL_QUOTED = re.compile(r'"[^"]*"|\'[^\']*\'')   # 셸 따옴표 문자열(인자 하나 · 명령 아님)
 _RE_QUOTED_START = re.compile(r"""cmd(\.exe)?""" + _S + r"""+//?c""" + _S + r"""+["'][^"']*\bstart\b""", _I)
 _RE_SP_HIDDEN = re.compile(r"(-WindowStyle" + _S + r"+Hidden|-NoNewWindow)", _I)
 _RE_CDQ = re.compile(r'cd' + _S + r'+"([^"]+)"', _I)
@@ -156,8 +157,12 @@ def _opens_window(line: str, in_bash: bool = False) -> bool:
     bare = _RE_SUBCMD_START.sub(" ", line)
     if _RE_START.search(bare) and not _RE_HIDDEN_START.search(bare) and _RE_PROG.search(bare):
         return True
-    if (in_bash and _RE_START.search(bare) and _RE_HIDDEN_START.search(bare) and _RE_PROG.search(bare)
-            and not _RE_MSYS_OFF.search(line) and not _RE_DBL_SLASH_B.search(bare) and not _RE_QUOTED_START.search(line)):
+    # 2026-11-29 오탐(kit 세션 지적): 따옴표 문자열 안의 글자(request-ledger --evidence "… 창 차단 …")는 인자 하나일 뿐 명령이
+    #   아니다 → 셸 따옴표 문자열을 지운 글에서만 bare start 를 본다 (approval_gate_detect R256 «실행되지 않는 언급» 과 같은 원리).
+    #   cmd //c "start …" 도 따옴표 안이라 자연히 빠진다.
+    unq = _RE_SHELL_QUOTED.sub(" ", bare)
+    if (in_bash and _RE_START.search(unq) and _RE_HIDDEN_START.search(unq) and _RE_PROG.search(unq)
+            and not _RE_MSYS_OFF.search(line) and not _RE_DBL_SLASH_B.search(unq)):
         return True   # 2026-11-29: bash 의 bare `start … /b` = MSYS 가 /b 를 B:/ 로 바꿔 창 + 드라이브 오류
     if _RE_CMDK.search(line):
         return True
