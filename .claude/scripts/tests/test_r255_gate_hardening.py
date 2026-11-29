@@ -268,6 +268,29 @@ def test_r356_perf_gate_compares_head_under_same_conditions(tmp_path):
     assert not (d / ".claude/state/perf-head-swap").exists()                 # 임시 백업 정리
 
 
+def test_perf_gate_head_compare_with_new_trigger_file(tmp_path):
+    """2026-11-29: 이번 커밋이 처음 넣는 trigger 파일(HEAD 에 없음)이 있으면 HEAD 비교가 통째로 포기돼(None) 기계 부하로 튄 값이
+    그대로 회귀로 막혔다 (kit R375 전파분 · hooks/tool/ 새 파일 2개) → 새 파일은 측정 동안만 치워 HEAD 상태로 비교 · 끝나면 복원."""
+    g = lambda *a: subprocess.run(["git", "-C", str(tmp_path), *a], capture_output=True, text=True, check=True)
+    g("init", "-q"); g("config", "user.email", "t@t"); g("config", "user.name", "t")
+    (tmp_path / "src").mkdir()
+    v = tmp_path / "src" / "v.txt"
+    v.write_text("0.30", encoding="utf-8")
+    g("add", "-A"); g("commit", "-qm", "head")
+    cmd = _PY + ["import time,os;time.sleep(float(open('src/v.txt').read()));assert True"]
+    d = _perf_repo(tmp_path, [{"name": "항목", "cmd": cmd, "triggers": ["src/*"], "runs": 3, "warmup": 1}],
+                   baseline={"항목": {"samples": [50] * 7}})
+    v.write_text("0.31", encoding="utf-8")
+    new = tmp_path / "src" / "new.py"
+    new.write_text("# 새 파일", encoding="utf-8")
+    g("add", "-A")
+    r = iv.perf_gate(d, ["src/v.txt", "src/new.py"])
+    it = r["items"][0]
+    assert r["status"] == "pass" and it.get("head_ms", 0) >= 280 and "HEAD" in it.get("note", ""), r
+    assert new.read_text(encoding="utf-8") == "# 새 파일" and v.read_text(encoding="utf-8") == "0.31"   # 둘 다 복원
+    assert not (d / ".claude/state/perf-head-swap").exists()
+
+
 def test_r357_perf_item_env_is_applied(tmp_path):
     """R357: 속도 항목의 env 가 측정 명령에 전달 (상태줄은 STATUSLINE_CACHE_SEC=0 — 같은 입력 반복 측정이 재사용 출력을 재면 124ms 로 낮게 나옴)."""
     import sys as _s
