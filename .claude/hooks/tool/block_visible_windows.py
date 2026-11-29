@@ -125,6 +125,13 @@ def _segments(cmd: str) -> list:
     return segs
 
 
+def _without_heredoc_body(seg: str) -> str:
+    """조각의 heredoc 본문(<<'EOF' … EOF)을 떼고 명령 줄만 — 본문은 stdin 데이터라 셸이 실행하지 않는다.
+    (2026-11-29 kit 세션 지적: python - <<'EOF' 안의 '창 차단 start /b' 같은 글자가 bare start 판정에 걸렸다)"""
+    head, nl, _body = seg.partition("\n")
+    return head if (nl and _RE_HEREDOC.search(head)) else seg
+
+
 def _is_reader(seg: str) -> bool:
     for w in seg.split():
         w = w.lstrip("({!")
@@ -221,7 +228,7 @@ def _run_inner(ctx):
         return None
     reason = ""
     for s in run_segs:
-        if _opens_window(s, in_bash=True):
+        if _opens_window(_without_heredoc_body(s), in_bash=True):
             reason = "명령이 보이는 창을 연다: " + s.strip()[:120]
             break
     if not reason:
