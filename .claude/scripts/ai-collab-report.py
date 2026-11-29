@@ -236,6 +236,8 @@ def _load(p: Path, default):
 
 def _save_state(st: dict) -> None:
     STATE.parent.mkdir(parents=True, exist_ok=True)   # 첫 poll 이 보고서보다 먼저 와도 (.ai-collab 없음) 실패하지 않게
+    # R375 37차 검토 P0: 고정 이름 state.tmp 를 두 프로세스가 겹쳐 쓰던 경합 → 상태를 바꾸는 명령은 모두 @_locked 로 직렬화
+    #   (임시 파일 이름은 그대로 — 남은 반쪽 파일을 다음 저장이 덮어 정리하는 종전 계약 유지)
     tmp = STATE.with_suffix(".tmp")
     tmp.write_text(json.dumps(st, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     os.replace(tmp, STATE)                      # 쓰는 도중 끊겨도 원본 state.json 보존
@@ -248,6 +250,72 @@ def _state() -> dict:
     return st
 
 
+_LOCK_DEPTH = [0]
+_LOCK_STALE = 300.0   # 잠금 파일이 이보다 오래됐고 기록한 프로세스가 죽었으면 끊긴 잠금으로 보고 회수
+
+
+def _lock_stale(lp: Path) -> bool:
+    try:
+        info = lp.read_text(encoding="utf-8").split()
+        pid, t = int(info[0]), float(info[1])
+    except (OSError, ValueError, IndexError):
+        try:
+            return (datetime.now().timestamp() - lp.stat().st_mtime) > _LOCK_STALE
+        except OSError:
+            return True
+    import time as _t
+    return not _pid_alive(pid) or (_t.time() - t) > _LOCK_STALE * 4
+
+
+def _locked(fn):
+    """R375 37차 검토 P0: state.json 읽기→수정→쓰기 를 프로세스 사이에 직렬화 (대기 루프 poll 과 report·ack 가 겹치면
+    늦게 쓴 쪽이 먼저 쓴 쪽의 inflight·answered 를 지웠다 — 36차 inflight 유실과 같은 종류).
+    잠금 = state.json.lock 배타 생성 (상주 서비스 X) · 같은 프로세스 안 중첩 호출(poll→queue)은 그대로 통과 ·
+    끊긴 잠금(프로세스 죽음)은 회수 · 60초 안에 못 얻으면 실패 2 (state 를 건드리지 않음 · 다음 주기 재시도)."""
+    import functools
+    import time as _t
+
+    @functools.wraps(fn)
+    def wrap(*a, **kw):
+        if _LOCK_DEPTH[0]:
+            _LOCK_DEPTH[0] += 1
+            try:
+                return fn(*a, **kw)
+            finally:
+                _LOCK_DEPTH[0] -= 1
+        lp = STATE.with_name(STATE.name + ".lock")
+        lp.parent.mkdir(parents=True, exist_ok=True)
+        deadline = _t.monotonic() + float(os.environ.get("AI_COLLAB_LOCK_WAIT", "60"))
+        while True:
+            try:
+                fd = os.open(str(lp), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+                os.write(fd, f"{os.getpid()} {_t.time()}".encode())
+                os.close(fd)
+                break
+            except FileExistsError:
+                if _lock_stale(lp):
+                    try:
+                        lp.unlink()
+                    except OSError:
+                        pass
+                    continue
+                if _t.monotonic() > deadline:
+                    print(f"[ai-collab] state 잠금 대기 시간 초과 ({lp.name}) — 이번 주기 건너뜀", file=sys.stderr)
+                    return 2
+                _t.sleep(0.05)
+        _LOCK_DEPTH[0] = 1
+        try:
+            return fn(*a, **kw)
+        finally:
+            _LOCK_DEPTH[0] = 0
+            try:
+                lp.unlink()
+            except OSError:
+                pass
+    return wrap
+
+
+@_locked
 def cmd_report(rid: str, base: str = "", status: str = "", head_override: str = "", reason: str = "") -> int:
     if not _RID.match(rid):
         print(f"[ai-collab] 요청 ID 형식 아님: {rid!r} (예: R325 · L001)", file=sys.stderr)
@@ -548,6 +616,7 @@ def _review_approves(rid: str, head: str) -> bool:
     return bool(_SHA40.fullmatch(commit)) and commit == head   # R329: 전체 40자 SHA 정확 일치
 
 
+@_locked
 def cmd_prune() -> int:
     """검토 끝난(reviewed) 완료(PASS) 보고서만 지운다 · 미완료·승인 대기·검토 전은 남긴다 · 내용은 Git 이력에 보존."""
     st = _state()
@@ -832,28 +901,56 @@ _DELIVER_MAX = 4000      # 한 판 전달 본문 상한 (매 poll 장문 전체�
 _DELIVER_DIFF_MAX = 12000
 
 
+def _read_blob(blob: str):
+    """blob 원문 (검증됨) 또는 None — git 객체 해시 sha1("blob <길이>\\0" + 내용) 이 blob id 와 같을 때만.
+    R375 37차 검토 P0: cat-file 실패 = 빈 문자열이 정상 판처럼 전달됐다."""
+    import hashlib
+    if not blob or not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", blob):
+        return None
+    try:
+        r = subprocess.run(["git", "-C", str(ROOT), "cat-file", "blob", blob], capture_output=True, timeout=30)
+    except (subprocess.SubprocessError, OSError):
+        return None
+    if r.returncode != 0:
+        return None
+    h = hashlib.sha1 if len(blob) == 40 else hashlib.sha256      # sha256 객체 형식 저장소
+    if h(b"blob %d\0" % len(r.stdout) + r.stdout).hexdigest() != blob:
+        return None
+    return r.stdout.decode("utf-8", errors="replace")
+
+
 def _delivery_text(st: dict, path: str, blob: str, prev_inflight: str = "") -> str:
     """R375 36차 검토 P0: 종전 cat-file[:4000] = 앞부분만 → 51,663자 리뷰 맨 끝의 새 지시가 잘려 전달되지 않았다.
     상한 안 = 전체 · 넘으면 ① 이전에 받은 판(답한 판·처리 확정 판·직전 전달 판)이 있으면 그 판 대비 추가·변경 줄만
-    ② 없으면 머리말 + 마지막 절. 잘랐으면 전체 글자 수·blob·전체 읽기 명령을 맨 앞에 표시 (조용한 잘림 X)."""
-    full = _git("cat-file", "-p", blob)
+    ② 없으면 머리말 + 마지막 절. 잘랐으면 전체 글자 수·blob·전체 읽기 명령을 맨 앞에 표시 (조용한 잘림 X).
+    R375 37차 검토 P0: ⓐ 읽기 실패(빈 값)를 «짧은 판» 으로 정상 전달하던 것 → 내용 해시를 blob id 와 대조해
+    맞지 않으면 None (호출자는 전달·수신 기록을 하지 않음) ⓑ 추가·변경 줄만 = 삭제만 있는 변경·삭제된 제약을 놓침 →
+    삭제 줄(-)·추가 줄(+) 모두 · 차이가 비면(공백·줄 끝만 바뀜) 머리말 + 마지막 절로."""
+    full = _read_blob(blob)
+    if full is None:
+        return None
     if len(full) <= _DELIVER_MAX:
         return full
     m = _ACK_PATH.fullmatch(path)
     rid = m.group(2) if m else ""
     prev = [b for b in (((st.get("requests") or {}).get(rid) or {}).get("answered", {}).get(path, ""),
                         (st.get("seen") or {}).get(path, ""), prev_inflight) if b and b != blob]
-    old = _git("cat-file", "-p", prev[0]) if prev else ""
+    old = _read_blob(prev[0]) if prev else None
     note = f"[전체 {len(full)}자 · blob {blob} · 전체: git cat-file -p {blob}]"
     if old:
         import difflib
         a, b = old.splitlines(), full.splitlines()
-        add = [ln for tag, _, _, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes()
-               if tag in ("insert", "replace") for ln in b[j1:j2]]
-        body = "\n".join(add)
-        cut = len(body) > _DELIVER_DIFF_MAX
-        return (f"{note} 이전 판 {prev[0][:8]} 대비 추가·변경 줄만{' (추가분도 잘림)' if cut else ''}\n"
-                + body[:_DELIVER_DIFF_MAX])
+        diff = []
+        for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+            if tag in ("delete", "replace"):
+                diff += ["- " + ln for ln in a[i1:i2]]
+            if tag in ("insert", "replace"):
+                diff += ["+ " + ln for ln in b[j1:j2]]
+        body = "\n".join(diff)
+        if body.strip():
+            cut = len(body) > _DELIVER_DIFF_MAX
+            return (f"{note} 이전 판 {prev[0][:8]} 대비 바뀐 줄만 (- 삭제 · + 추가){' (바뀐 줄도 잘림 — 전체 명령으로 읽을 것)' if cut else ''}\n"
+                    + body[:_DELIVER_DIFF_MAX])
     fm_end = full.find("\n---", 4) + 4 if full.startswith("---") else 0
     last = full.rfind("\n## ")
     tail = full[last + 1:] if last > fm_end else full[-_DELIVER_MAX:]
@@ -862,6 +959,7 @@ def _delivery_text(st: dict, path: str, blob: str, prev_inflight: str = "") -> s
             + full[:fm_end].rstrip() + "\n…\n" + tail[:_DELIVER_DIFF_MAX])
 
 
+@_locked
 def cmd_poll() -> int:
     """R330 5분 주기 확인 1회분 — origin 을 받아 requests/·reviews/ 에서 아직 처리 확정 안 된 파일만 알린다.
     새 파일 있음 = 0 (내용 출력 · «처리 중» 표시) · 없음·처리 중만 = 3 · fetch 실패 = 2 · 원격 기본 브랜치 미확인 = 4 (BLOCKED). 실행·승인으로 간주하지 않는다.
@@ -885,7 +983,7 @@ def cmd_poll() -> int:
     inflight = st.setdefault("inflight", {})
     handled = st.get("handled", {})
     now = datetime.now(timezone.utc)
-    new, busy, reported, changed = [], [], [], False
+    new, busy, reported, changed, unread = [], [], [], False, []
     remote = _remote_files()
     _prefetch_all(remote)
     for path, blob in remote.items():
@@ -928,15 +1026,23 @@ def cmd_poll() -> int:
             except ValueError:
                 hold = float("inf")
             wh = _work_head()
-            if cur.get("wh") and wh and wh != cur["wh"] and hold < _hold_sec():
+            # R375 37차 검토 P0: 아무 새 커밋 = 생존 증거 X (다른 요청·다른 PC 작업도 갱신시켰다) →
+            #   전달 뒤 새 커밋 중 제목에 이 요청 ID 가 든 작업 커밋이 있을 때만 (보고 연결과 같은 _commits_for 기준)
+            m_rid = _ACK_PATH.fullmatch(path)
+            alive = bool(cur.get("wh") and wh and wh != cur["wh"] and m_rid
+                         and _commits_for(m_rid.group(2), cur["wh"], wh))
+            if alive and hold < _hold_sec():
                 inflight[path] = {**cur, "at": now.isoformat(timespec="seconds"), "wh": wh}
                 busy.append(path)
                 changed = True
                 continue
         # R375 34차 검토 P0: 종전 bool(cur) = 이 경로에 예전 판 기록만 있어도 true → 새 판(2666860d)이 «재전달» 로 보였다 ·
         #   재전달 = 같은 판을 다시 보냄일 때만 (새 판은 즉시 전달 · 표시 false)
-        new.append({"path": path, "blob": blob, "text": _delivery_text(st, path, blob, cur.get("blob", "")),
-                    "redelivery": same})
+        text = _delivery_text(st, path, blob, cur.get("blob", ""))
+        if text is None:                       # R375 37차 검토 P0: 읽기·해시 검증 실패 = 전달·수신 기록 X (다음 주기 재시도)
+            unread.append(path)
+            continue
+        new.append({"path": path, "blob": blob, "text": text, "redelivery": same})
         inflight[path] = {"blob": blob, "at": now.isoformat(timespec="seconds"), "n": (n + 1) if same else 0,
                           "first": (cur.get("first") or cur.get("at")) if same else now.isoformat(timespec="seconds"),
                           "wh": _work_head()}
@@ -948,7 +1054,12 @@ def cmd_poll() -> int:
         st["last_poll_hit"] = now.isoformat(timespec="seconds")
     if changed:
         _save_state(st)
+    for p in unread:
+        print(f"[ai-collab] 읽기 실패 — {p} {remote.get(p, '')[:8]} 원문을 읽지 못했거나 blob 해시 불일치 (전달·수신 기록 안 함 · 다음 주기 재시도)",
+              file=sys.stderr)
     left = cmd_queue(quiet=True) if reported else 0   # R354: 다시 깨우지 않는 대신 남은 일을 재개 큐에 남김
+    if not new and unread:
+        return 2                               # 읽기 실패 = 실패 (정상 무변경 3 과 구별 · wait 는 다음 주기 재시도)
     if not new:
         print(f"[ai-collab] 새 요청·검토 없음{f' (처리 중 {len(busy)}건: ' + ' '.join(busy) + ')' if busy else ''}"
               f"{f' (보고됨·미확정 {len(reported)}건 · ' + (f'남은 실행 가능 항목 {left} → next-actions collab)' if left >= 0 else '재개 큐 기록 실패 — stderr·state.json queue_error)') if reported else ''}")
@@ -974,6 +1085,7 @@ def _open_queue() -> list:
     return out
 
 
+@_locked
 def cmd_queue(write: bool = True, quiet: bool = False) -> int:
     """R354: 남은 일 큐를 출력하고 next-actions 의 collab 블록에 적는다 (세션 재시작·compact 뒤 재개 주입 · 나이 무관).
     poll 이 보고된 PARTIAL 을 다시 깨우지 않는 것(R346 후속 9)은 유지 — 대신 남은 일이 여기 남아 조용히 정체하지 않는다.
@@ -1386,6 +1498,7 @@ def _wait_loop(interval: float, max_sec: float, t0: float, started: str) -> int:
         _t.sleep(interval)
 
 
+@_locked
 def cmd_ack(target: str) -> int:
     """처리 확정 — 경로(.ai-collab/requests/R332.md) 또는 요청 ID(R332 = 그 ID 의 requests·reviews 중 처리 중인 것).
     R333 (외부 검토): 검증 없이 아무 경로·아무 판이나 확정하던 것 → 아래를 모두 만족할 때만 확정한다.

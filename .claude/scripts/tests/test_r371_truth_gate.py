@@ -150,6 +150,8 @@ class _FakeRepo:
     def install(self, monkeypatch, remote, state=None, fetch_rc=0):
         monkeypatch.setattr(m, "_git", self.git)
         monkeypatch.setattr(m, "_git_batch", lambda lines, mode: b"", raising=False)
+        # R375 37차: 전달 본문은 blob 해시 검증(_read_blob · 실제 git) — 가짜 blob id 는 가짜 cat-file 로
+        monkeypatch.setattr(m, "_read_blob", lambda b: self.git("cat-file", "-p", b), raising=False)
         monkeypatch.setattr(m, "_git_ok", lambda *a: self.anc(a[-2], a[-1]) if a[:2] == ("merge-base", "--is-ancestor") else True,
                             raising=False)
         monkeypatch.setattr(m, "_remote_files", lambda: dict(remote))

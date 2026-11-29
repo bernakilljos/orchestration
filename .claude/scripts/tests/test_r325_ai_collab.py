@@ -478,8 +478,7 @@ def test_r375h_legacy_state_record_needs_commit_link(tmp_path):
     stp.write_text(json.dumps(st, ensure_ascii=False), encoding="utf-8")
     _age_inflight(r)
     # R375 36차: 전달 뒤 작업 커밋(_merge_origin 의 w.txt)이 있어 첫 만료는 임대 갱신(세션 살아 있음) → 새 커밋 없이 다시 만료되면 재전달
-    assert _run(r, "poll").returncode == 3
-    _age_inflight(r)
+    # R375 37차: 위 w.txt 커밋은 제목에 R1 이 없어 이 요청의 생존 증거가 아니다 → 임대 갱신 없이 첫 만료에서 바로 재전달
     again = _run(r, "poll")
     assert again.returncode == 0 and "지시 A" in again.stdout, again.stdout   # 시각만으로는 답함 X
 
@@ -715,3 +714,73 @@ def test_r375_new_blob_delivered_during_renewed_lease(tmp_path):
     _push_file(other, ".ai-collab/reviews/R1.md", '---\nrequest_id: "R1"\nverdict: "changes_requested"\n---\n판 B\n')
     out = _run(r, "poll")
     assert out.returncode == 0 and "판 B" in out.stdout and '"redelivery": false' in out.stdout
+
+
+def test_r375_37_lease_not_renewed_by_other_request_commit(tmp_path):
+    """R375 37차 검토 P0: 아무 새 커밋 = 생존 증거 X — 다른 요청(R2) 작업 커밋으로는 R1 임대를 갱신하지 않는다."""
+    r, _ = _lease_kit(tmp_path)
+    _set_inflight(r, at=3600)
+    _commit_msg(r, "w.txt", "w", "fix: 다른 요청 R2 작업")
+    out = _run(r, "poll")
+    assert out.returncode == 0 and '"redelivery": true' in out.stdout
+
+
+def test_r375_37_unreadable_blob_not_delivered_or_recorded(tmp_path, monkeypatch):
+    """R375 37차 검토 P0: 원문 읽기 실패·해시 불일치 = 빈 본문을 정상 전달하던 것 → None · poll 은 수신 기록 없이 2."""
+    mod = _load_module()
+    assert mod._read_blob("") is None and mod._read_blob("z" * 40) is None
+    assert mod._read_blob("0" * 40) is None                                   # 없는 객체
+    assert mod._delivery_text({}, ".ai-collab/reviews/R1.md", "0" * 40) is None
+    r = _repo(tmp_path)
+    other = _origin(tmp_path, r)
+    _push_file(other, ".ai-collab/reviews/R1.md", '---\nrequest_id: "R1"\nverdict: "changes_requested"\n---\n판 A\n')
+    env_obj = r / ".git" / "objects"
+    # 원격 판 blob 객체를 손상시켜 읽기 실패를 만든다 (격리 저장소 안에서만)
+    blob = subprocess.run(["git", "-C", str(other), "rev-parse", "HEAD:.ai-collab/reviews/R1.md"],
+                          capture_output=True, text=True).stdout.strip()
+    subprocess.run(["git", "-C", str(r), "fetch", "-q", "origin"], check=True)
+    op = env_obj / blob[:2] / blob[2:]
+    if op.exists():
+        import os as _os
+        _os.chmod(op, 0o666)
+        op.write_bytes(b"broken")
+        out = _run(r, "poll")
+        assert out.returncode == 2 and "읽기 실패" in out.stderr, (out.stdout, out.stderr)
+        stp = r / ".ai-collab" / "state.json"
+        st = json.loads(stp.read_text(encoding="utf-8")) if stp.exists() else {}
+        assert ".ai-collab/reviews/R1.md" not in (st.get("inflight") or {})
+
+
+def test_r375_37_delivery_shows_deleted_lines(tmp_path):
+    """R375 37차 검토 P0: 이전 판 대비 삭제만 있는 변경 = 추가 줄 0 → 빈 전달 · 삭제된 제약을 놓쳤다 → '- ' 줄로 전달."""
+    r = _repo(tmp_path)
+    other = _origin(tmp_path, r)
+    head = '---\nrequest_id: "R1"\nverdict: "changes_requested"\n---\n'
+    body = "".join(f"## {i}차\n" + ("내용 " * 150) + "\n" for i in range(1, 10))
+    _push_file(other, ".ai-collab/reviews/R1.md", head + body + "삭제될제약고유표식 X\n## 끝\n마지막\n")
+    assert _run(r, "poll").returncode == 0
+    subprocess.run(["git", "-C", str(r), "merge", "-q", "--no-edit", "origin/main"], check=True, capture_output=True)
+    _push_file(other, ".ai-collab/reviews/R1.md", head + body + "## 끝\n마지막\n")
+    out = _run(r, "poll")
+    assert out.returncode == 0 and "- 삭제될제약고유표식 X" in out.stdout, out.stdout
+
+
+def test_r375_37_state_lock_serializes_two_processes(tmp_path):
+    """R375 37차 검토 P0: state.json 읽기→수정→쓰기 경합 — 두 프로세스가 동시에 서로 다른 키를 더해도 둘 다 남는다
+    (잠금 없으면 늦게 쓴 쪽이 먼저 쓴 쪽 기록을 지움 · 프로세스별 임시 파일)."""
+    code = (
+        "import importlib.util, sys, time\n"
+        f"spec = importlib.util.spec_from_file_location('m', r'{SCRIPT}')\n"
+        "m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)\n"
+        "m._repo_slug = lambda: 'x'\n"
+        "@m._locked\n"
+        "def f(k):\n"
+        "    st = m._state(); time.sleep(0.6); st.setdefault('seen', {})[k] = '1'; m._save_state(st); return 0\n"
+        "sys.exit(f(sys.argv[1]))\n")
+    import os as _os
+    env = {**_os.environ, "CLAUDE_PROJECT_DIR": str(tmp_path)}
+    ps = [subprocess.Popen([sys.executable, "-X", "utf8", "-c", code, k], env=env) for k in ("a", "b")]
+    assert [p.wait(60) for p in ps] == [0, 0]
+    st = json.loads((tmp_path / ".ai-collab" / "state.json").read_text(encoding="utf-8"))
+    assert st["seen"] == {"a": "1", "b": "1"}
+    assert not list((tmp_path / ".ai-collab").glob("state.json.*"))          # 잠금·임시 파일 남지 않음
