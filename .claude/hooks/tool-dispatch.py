@@ -386,8 +386,14 @@ def _stop_run(entries, raw_bytes: bytes):
     return results, timings, problems
 
 
-def _stop_detach_async(raw_bytes: bytes) -> bool:
-    """비동기 Stop 훅 실행기(stop-async)를 분리 실행 — 작업 묶음 밖(BREAKAWAY)으로 · 막힌 환경이면 종전 플래그로 한 번 더."""
+STOP_ASYNC_GATE_SEC = 45.0   # 비동기 실행기가 동기 판정 종료(입력 파이프 EOF)를 기다리는 상한 — settings Stop timeout 30초보다 길게
+
+
+def _stop_detach_async(raw_bytes: bytes, problems: list = None):
+    """비동기 Stop 훅 실행기(stop-async)를 분리 실행 — 작업 묶음 밖(BREAKAWAY)으로 · 막힌 환경이면 종전 플래그로 한 번 더.
+    R375 26차: 실행기는 **먼저** 띄워 시작을 보장하고, 입력(길이 머리 + 본문)을 바로 쓰되 파이프는 열어 둔다 →
+    호출자가 동기 판정 뒤 닫으면(또는 이 프로세스가 죽어 OS 가 닫으면) 실행기가 훅 15개를 띄운다 (CPU 경합 X · 누락 X).
+    반환 = 입력 파이프(닫을 대상) · 분리 실행 실패면 None. 입력 쓰기 실패는 problems 에 기록 (조용히 성공 처리 X)."""
     import subprocess
 
     # R363: DETACHED_PROCESS 는 콘솔이 없어 자식 15개가 각자 conhost 를 만들었다 (실측 16~19개/응답) → 콘솔을 물려받게
@@ -401,14 +407,33 @@ def _stop_detach_async(raw_bytes: bytes) -> bool:
                                  stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                  cwd=ROOT, close_fds=True, **kw)
             try:
-                p.stdin.write(raw_bytes)
-                p.stdin.close()
-            except OSError:
-                pass
-            return True
+                p.stdin.write(b"%d\n" % len(raw_bytes) + raw_bytes)
+                p.stdin.flush()
+            except OSError as e:
+                if problems is not None:
+                    problems.append(f"stop-async 입력 전달 실패: {type(e).__name__} (실행기는 빈 입력으로 진행)")
+                try:
+                    p.stdin.close()
+                except OSError:
+                    pass
+            return p.stdin
         except OSError:
             continue
-    return False
+    return None
+
+
+def _stop_async_input() -> bytes:
+    """stop-async 입력 = 길이 머리 + 본문 → 본문을 읽은 뒤 파이프 EOF(동기 판정 끝·부모 종료)를 상한 안에서 기다림.
+    머리가 숫자가 아니면 종전 형식(본문 전체 → EOF)으로 읽는다."""
+    buf = sys.stdin.buffer
+    head = buf.readline()
+    if not head.strip().isdigit():
+        return head + buf.read()
+    body = buf.read(int(head.strip()))
+    th = threading.Thread(target=buf.read, daemon=True)   # EOF 까지 (부모가 닫거나 죽으면 끝남)
+    th.start()
+    th.join(STOP_ASYNC_GATE_SEC)
+    return body
 
 
 def _stop_main(event: str) -> int:
@@ -416,7 +441,7 @@ def _stop_main(event: str) -> int:
     from _common import ts_iso_tz, write_dispatch_log
 
     t_start = time.perf_counter()
-    raw_bytes = sys.stdin.buffer.read()
+    raw_bytes = _stop_async_input() if event == "stop-async" else sys.stdin.buffer.read()
     log = os.path.join(ROOT, ".claude", "logs", "tool-dispatch.log")
     if event == "stop-async":
         results, timings, problems = _stop_run(STOP_ASYNC, raw_bytes)
@@ -428,8 +453,20 @@ def _stop_main(event: str) -> int:
         return 0
     # R375 25차: 동기 판정 3개를 먼저 끝내고 비동기 15개를 분리 실행 — 동시에 띄우면 프로세스 15개와 CPU 를 다퉈
     #   응답 끝 대기(p50 2.1초)가 단독 실행(약 0.8초)보다 길어졌다 · 비동기 훅은 응답을 붙잡지 않으므로 순서만 뒤로
-    results, timings, problems = _stop_run(STOP_SYNC, raw_bytes)
-    detached = _stop_detach_async(raw_bytes)
+    #   R375 26차 검토: 동기 판정이 늦거나 이 프로세스가 끊기면 비동기가 아예 시작 안 될 위험 → 실행기는 먼저 띄우고
+    #   입력 파이프만 동기 판정 뒤 닫는다 (실행기는 EOF 전까지 훅을 띄우지 않음 · 부모가 죽어도 OS 가 닫아 진행)
+    pre_problems: list = []
+    gate = _stop_detach_async(raw_bytes, pre_problems)
+    detached = gate is not None
+    try:
+        results, timings, problems = _stop_run(STOP_SYNC, raw_bytes)
+    finally:
+        if gate is not None:
+            try:
+                gate.close()
+            except OSError:
+                pass
+    problems = pre_problems + problems
     if not detached:   # 분리 실행이 막힌 환경: 응답이 늦어지더라도 비동기 훅이 빠지지 않게 여기서 돌린다
         r2, t2, p2 = _stop_run(STOP_ASYNC, raw_bytes)
         timings += t2

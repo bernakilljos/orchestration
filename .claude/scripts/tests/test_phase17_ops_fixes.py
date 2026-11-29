@@ -581,9 +581,8 @@ def test_r363_stop_dispatcher_passes_when_no_block(tmp_path):
     assert r.returncode == 0 and r.stdout == b"" and r.stderr == b""
 
 
-def test_r375_stop_async_starts_after_sync_and_timing_is_own(tmp_path):
-    """R375 25차: 비동기 15개는 동기 판정 3개가 끝난 뒤 시작 (동시 기동하면 CPU 를 다퉈 응답 대기가 늘어남) ·
-    로그의 훅별 시간 = 그 훅 자신의 실행 시간 (앞 훅 수거 대기가 더해지던 계측 왜곡 X)."""
+def _r375_stop_gate_kit(tmp_path):
+    """동기 원장 게이트는 시작 표식을 남기고 해제 파일이 생길 때까지 대기 · 비동기 훅은 **첫 줄**(입력 읽기 전)에서 시작 표식."""
     w, td = _stop_kit(tmp_path)
     m = tmp_path / "marks"
     m.mkdir()
@@ -595,29 +594,64 @@ def test_r375_stop_async_starts_after_sync_and_timing_is_own(tmp_path):
         p.write_text(body, encoding="utf-8", newline="\n")
     for name, interp, rel, args, tmo, env in td.STOP_ASYNC:
         if interp == "python":
-            put(rel, "import sys,time\nsys.stdin.read()\nopen(r'%s/a-%s','w').write(str(time.time()))\n" % (M, name))
+            put(rel, "open(r'%s/a-%s','w').write('s')\nimport sys\nsys.stdin.read()\n" % (M, name))
         else:
-            put(rel, "#!/usr/bin/env bash\ncat >/dev/null\npython -c \"import time;open(r'%s/a-%s','w').write(str(time.time()))\"\n"
-                % (M, name))
+            put(rel, '#!/usr/bin/env bash\necho s > "%s/a-%s"\ncat >/dev/null\n' % (M, name))
     put(".claude/hooks/stop-request-ledger-gate.sh",
-        "#!/usr/bin/env bash\ncat >/dev/null\nsleep 2\npython -c \"import time;open(r'%s/s-end','w').write(str(time.time()))\"\n" % M)
+        '#!/usr/bin/env bash\ncat >/dev/null\necho s > "%s/s-start"\n'
+        'for i in $(seq 1 400); do [ -f "%s/release" ] && break; sleep 0.05; done\necho d > "%s/s-end"\n' % (M, M, M))
     put(".claude/hooks/stop-standing-gate.sh", "#!/usr/bin/env bash\ncat >/dev/null\nexit 0\n")
     put(".claude/hooks/stop-six-guards.sh", "#!/usr/bin/env bash\ncat >/dev/null\nexit 0\n")
-    r = subprocess.run([sys.executable, "-X", "utf8", str(w / ".claude" / "hooks" / "tool-dispatch.py"), "stop"],
-                       input=b"{}", capture_output=True, timeout=60)
-    assert r.returncode == 0, r.stderr
+    return w, td, m
+
+
+def _wait_for(pred, sec=30):
+    end = time.time() + sec
+    while time.time() < end:
+        if pred():
+            return True
+        time.sleep(0.05)
+    return False
+
+
+def test_r375_stop_async_hooks_wait_for_sync_end(tmp_path):
+    """R375 25·26차: 비동기 실행기는 먼저 뜨지만 훅 15개는 동기 판정이 끝나야 시작 (CPU 경합 X) — 시간 판정 없이 순서로 확인 ·
+    로그의 훅별 시간 = 그 훅 자신의 실행 시간."""
+    w, td, m = _r375_stop_gate_kit(tmp_path)
+    p = subprocess.Popen([sys.executable, "-X", "utf8", str(w / ".claude" / "hooks" / "tool-dispatch.py"), "stop"],
+                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    p.stdin.write(b"{}")
+    p.stdin.close()
+    assert _wait_for(lambda: (m / "s-start").exists())
+    time.sleep(1.0)                                            # 비동기 훅이 (잘못) 먼저 뜰 여유를 줌
+    assert not list(m.glob("a-*")), sorted(x.name for x in m.glob("a-*"))
+    (m / "release").write_text("1")
+    out, err = p.communicate(timeout=60)
+    assert p.returncode == 0, err
     names = [e[0] for e in td.STOP_ASYNC]
-    for _ in range(200):
-        if all((m / ("a-" + n)).exists() for n in names):
-            break
-        time.sleep(0.1)
-    s_end = float((m / "s-end").read_text())
-    starts = {n: float((m / ("a-" + n)).read_text()) for n in names}
-    assert min(starts.values()) >= s_end, {n: round(t - s_end, 2) for n, t in starts.items() if t < s_end}
+    assert _wait_for(lambda: all((m / ("a-" + n)).exists() for n in names)), [n for n in names if not (m / ("a-" + n)).exists()]
     line = [ln for ln in (w / ".claude" / "logs" / "tool-dispatch.log").read_text(encoding="utf-8").splitlines()
             if "] stop total=" in ln][-1]
     ms = dict(re.findall(r" ([\w-]+)=(\d+)", line))
-    assert int(ms["stop-request-ledger-gate"]) >= 1800 and int(ms["stop-standing-gate"]) < 1500, line
+    assert int(ms["stop-standing-gate"]) < int(ms["stop-request-ledger-gate"]), line
+
+
+def test_r375_stop_async_runs_even_if_dispatcher_killed_during_sync(tmp_path):
+    """R375 26차 장애 주입: 동기 판정 도중 디스패처가 강제 종료돼도(상위 Stop timeout 등) 비동기 훅 15개는 실행됨
+    (실행기는 이미 떠 있고 입력 파이프가 OS 에 의해 닫혀 진행)."""
+    w, td, m = _r375_stop_gate_kit(tmp_path)
+    p = subprocess.Popen([sys.executable, "-X", "utf8", str(w / ".claude" / "hooks" / "tool-dispatch.py"), "stop"],
+                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    p.stdin.write(b"{}")
+    p.stdin.close()
+    assert _wait_for(lambda: (m / "s-start").exists())
+    assert not list(m.glob("a-*"))
+    p.kill()
+    p.communicate(timeout=30)
+    names = [e[0] for e in td.STOP_ASYNC]
+    ok = _wait_for(lambda: all((m / ("a-" + n)).exists() for n in names), 40)
+    (m / "release").write_text("1")                           # 남은 동기 게이트 정리
+    assert ok, [n for n in names if not (m / ("a-" + n)).exists()]
 
 
 def test_r363_settings_stop_is_single_dispatcher_and_retired_for_targets():
@@ -887,6 +921,63 @@ def _t_rows(db):
 
 def _t_spool_one(m, db, x):
     assert m.spool_append(db, "t", [["INSERT INTO t VALUES(?)", [x]]], "test") == "spooled"
+
+
+def _t_db26(tmp_path):
+    (tmp_path / "state").mkdir()
+    db = tmp_path / "state" / "orca.db"
+    c = sqlite3.connect(db)
+    c.execute("CREATE TABLE t(x)")
+    c.commit()
+    c.close()
+    return db, tmp_path / "logs" / "hook-db-spool.log"
+
+
+def test_r375_spool_replay_cursor_no_fixed_prefix_starvation(tmp_path):
+    """R375 26차: 재생 1회 훑기 상한(2000)을 처리 못 하는 앞쪽 항목(젊은 임시 파일 2001개 · 이름순 맨 앞)이 다 차지해도
+    다음 회차는 커서 뒤부터 훑어 뒤 이벤트가 반영됨 (예전 판 = 매 회차 같은 앞부분만 훑어 영영 미반영 · NTFS 이름순)."""
+    m = _sdb_mod()
+    db, _log = _t_db26(tmp_path)
+    d = m.spool_dir(db)
+    d.mkdir(parents=True, exist_ok=True)
+    for i in range(m.SPOOL_SCAN_MAX + 1):
+        (d / (".tmp-%06d" % i)).write_text("{")
+    _t_spool_one(m, db, 5)
+    for x in (100, 101, 102):
+        m.bounded_insert(db, "t", [("INSERT INTO t VALUES(?)", [x])])
+    assert 5 in _t_rows(db), _t_rows(db)
+    assert len(list(d.glob(".tmp-*"))) == m.SPOOL_SCAN_MAX + 1          # 젊은 임시 파일은 그대로 (지우지 않음)
+
+
+def test_r375_spool_writer_scan_deadline_preserves_event(tmp_path, monkeypatch):
+    """R375 26차: writer 상한 확인 탐색은 시간 상한 안에서만 · 다 못 세면 유실 대신 보존(spooled) + 진단."""
+    m = _sdb_mod()
+    db, log = _t_db26(tmp_path)
+    d = m.spool_dir(db)
+    d.mkdir(parents=True, exist_ok=True)
+    for i in range(300):
+        (d / ("%020d-1-x.json" % i)).write_text("{}")
+    monkeypatch.setattr(m, "SPOOL_WRITE_SCAN_SEC", 0.0)
+    assert m.spool_append(db, "t", [["INSERT INTO t VALUES(?)", [1]]], "test") == "spooled"
+    assert "상한 확인 시간 초과" in log.read_text(encoding="utf-8")
+    assert len(list(d.glob("*.json"))) == 301
+
+
+def test_r375_spool_writer_slow_fsync_recorded_not_skipped(tmp_path, monkeypatch):
+    """R375 26차: fsync 는 생략하지 않고(호출됨) 예산 밖 지연은 진단에 따로 남김."""
+    m = _sdb_mod()
+    db, log = _t_db26(tmp_path)
+    real, calls = m.os.fsync, []
+
+    def slow(fd):
+        calls.append(fd)
+        time.sleep(0.05)
+        return real(fd)
+    monkeypatch.setattr(m.os, "fsync", slow)
+    monkeypatch.setattr(m, "SPOOL_FSYNC_WARN_SEC", 0.01)
+    assert m.spool_append(db, "t", [["INSERT INTO t VALUES(?)", [1]]], "test") == "spooled"
+    assert calls and "fsync 지연" in log.read_text(encoding="utf-8")
+    assert len(list(m.spool_dir(db).glob("*.json"))) == 1
 
 
 def test_r375_spool_permanent_error_does_not_block_queue(tmp_path):

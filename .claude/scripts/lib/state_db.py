@@ -166,11 +166,20 @@ def _valid_event(rec) -> bool:
   return bool(rec.get("ops"))
 
 
-def _count_at_least(d: Path, n: int) -> bool:
+SPOOL_WRITE_SCAN_SEC = 0.2              # writer 상한 확인 탐색 시간 상한 (R375 26차 · 4999건 실측 p50 36ms·최대 98ms 의 약 2배)
+SPOOL_FSYNC_WARN_SEC = 0.5              # fsync 가 이보다 길면 진단 기록 (생략 X · OS I/O 지연은 따로 남김)
+
+
+def _count_at_least(d: Path, n: int, scan_sec: Optional[float] = None):
+  """대기 이벤트가 n 건 이상인가 — True/False · 시간 상한 안에 다 못 세면 None(미확인 · 호출자가 보존 우선 처리)."""
+  end = time.monotonic() + (SPOOL_WRITE_SCAN_SEC if scan_sec is None else scan_sec)
   try:
     with os.scandir(d) as it:
-      c = 0
+      c = k = 0
       for e in it:
+        k += 1
+        if k % 100 == 0 and time.monotonic() > end:
+          return None
         if e.name.endswith(".json"):
           c += 1
           if c >= n:
@@ -187,9 +196,12 @@ def spool_append(db_path, kind: str, ops: list, why: str, setup: tuple = ()) -> 
   d = spool_dir(db_path)
   try:
     d.mkdir(parents=True, exist_ok=True)
-    if _count_at_least(d, SPOOL_MAX_EVENTS):
+    full = _count_at_least(d, SPOOL_MAX_EVENTS)
+    if full:
       _spool_diag(db_path, f"spool full ({kind}) — 대기 {SPOOL_MAX_EVENTS}건 이상 · 이번 기록 미보관 · {why}")
       return "spool-full"
+    if full is None:                        # R375 26차: 상한 확인이 시간 안에 안 끝남 → 유실보다 보존 (상한 초과 가능성은 진단에 남김)
+      _spool_diag(db_path, f"spool 상한 확인 시간 초과 ({kind}) — {SPOOL_WRITE_SCAN_SEC}초 안에 다 못 셈 · 보존 우선으로 기록 · {why}")
     eid = f"{time.time_ns():020d}-{os.getpid()}-{uuid.uuid4().hex[:12]}"
     data = json.dumps({"id": eid, "gen": SPOOL_GEN, "ts": time.time(), "kind": kind, "why": why,
                        "setup": [[str(x), []] for x in setup], "ops": [[str(o[0]), list(o[1])] for o in ops]},
@@ -201,8 +213,12 @@ def spool_append(db_path, kind: str, ops: list, why: str, setup: tuple = ()) -> 
     with open(tmp, "w", encoding="utf-8") as f:
       f.write(data)
       f.flush()
+      t_fs = time.monotonic()
       os.fsync(f.fileno())                  # 내용을 디스크에 내린 뒤 이름 공개 (전원 장애 때 반쪽 이벤트 X)
+      t_fs = time.monotonic() - t_fs
     os.replace(tmp, d / f"{eid}.json")
+    if t_fs > SPOOL_FSYNC_WARN_SEC:         # R375 26차: fsync 는 생략하지 않음 · 예산 밖 OS I/O 지연만 별도 기록
+      _spool_diag(db_path, f"spool fsync 지연 {t_fs * 1000:.0f}ms ({kind}) — 내구성 위해 생략 X · {why}")
     return "spooled"
   except Exception as e:  # noqa: BLE001
     _spool_diag(db_path, f"spool append 실패 ({kind}): {type(e).__name__} · {why}")
@@ -241,6 +257,7 @@ SPOOL_APPLIED_DDL = ("CREATE TABLE IF NOT EXISTS hook_spool_applied ("
                      "event_id TEXT PRIMARY KEY, kind TEXT, applied_at TEXT)")
 SPOOL_MIGRATE_BATCH = 200               # 예전 스풀 이관: 한 번에 옮기는 줄 수 (남은 마감 안에서만 · 진행 위치 기록 후 다음 회차 이어서)
 SPOOL_SCAN_MAX = 2000                   # 재생 1회에 훑는 폴더 항목 상한 (5000건 대기에서도 응답 경로 묶음)
+SPOOL_LIST_MAX = 12000                  # 재생 1회에 이름만 나열하는 항목 상한 (R375 26차 커서 순환용 · 대기 상한 5000 의 2배 + 여유)
 
 
 def _ckpt_write(path: Path, obj: dict) -> None:
@@ -499,11 +516,27 @@ def spool_replay(sess: "BoundedSession", db_path, max_events: int = 20) -> int:
     if not d.exists():
       return 0
     now, names, scanned = time.time(), [], 0
+    # R375 26차 검토: 폴더 나열 순서가 고정이라 앞쪽 2000항목이 처리 못 하는 것(젊은 임시·판단 보류 점유 파일 등)으로 차면
+    #   뒤쪽 이벤트가 영영 안 보이던 기아 → 이름만 먼저 나열(싼 작업 · 상한)하고 지난 회차 커서 **뒤** 이름부터 검사 (돌려 가며)
+    cur_path = Path(str(d) + ".cursor")
+    try:
+      cur = cur_path.read_text(encoding="utf-8")[:200].strip()
+    except (OSError, ValueError):
+      cur = ""
+    ents, k, capped, last = [], 0, False, ""
     with os.scandir(d) as it:
       for e in it:
+        k += 1
+        if k > SPOOL_LIST_MAX or (k % 500 == 0 and sess.remaining() <= 0.1):
+          break
+        ents.append(e)
+    ents.sort(key=lambda e: (bool(cur) and e.name <= cur, e.name))
+    for e in ents:
         scanned += 1
         if scanned > SPOOL_SCAN_MAX or (scanned % 200 == 0 and sess.remaining() <= 0.1):
+          capped = True
           break                                # 큰 대기열에서도 한 회차 훑기량 묶음 (나머지는 다음 회차)
+        last = e.name
         if not e.is_file():
           continue
         nm = e.name
@@ -547,6 +580,12 @@ def spool_replay(sess: "BoundedSession", db_path, max_events: int = 20) -> int:
             pass
         elif nm.endswith(".json"):
           names.append(nm)
+    new_cur = last if capped else ""        # 다 훑었으면 커서 초기화 · 상한에 걸렸으면 다음 회차는 그 뒤부터
+    if new_cur != cur:
+      try:
+        cur_path.write_text(new_cur, encoding="utf-8")
+      except OSError:
+        pass                                   # 커서는 힌트 — 못 쓰면 다음 회차가 처음부터 (정확성 영향 X)
     for name in heapq.nsmallest(max_events, names):
       if sess.remaining() <= 0.05:
         break
