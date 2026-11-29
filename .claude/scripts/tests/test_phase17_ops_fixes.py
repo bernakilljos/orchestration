@@ -654,6 +654,63 @@ def test_r375_stop_async_runs_even_if_dispatcher_killed_during_sync(tmp_path):
     assert ok, [n for n in names if not (m / ("a-" + n)).exists()]
 
 
+def _weekly_mod():
+    import logging
+    root_log = logging.getLogger()
+    before = list(root_log.handlers)
+    spec = importlib.util.spec_from_file_location("weekly_audit_r375", ROOT / ".claude" / "scripts" / "weekly-audit.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    for h in list(root_log.handlers):                # 불러올 때 basicConfig 가 붙인 실제 운영 로그 핸들러 제거 (시험이 운영 로그에 안 씀)
+        if h not in before:
+            root_log.removeHandler(h)
+            h.close()
+    return m
+
+
+def _weekly_tree(tmp_path, seed):
+    import random
+    rnd = random.Random(seed)
+    stems = ["report", "repor", "reports", "audit-log", "audit_log", "auditlog2", "config", "konfig", "cfg", "x", "xy",
+             "statusline-context", "statusline_context", "statusline-contexts", "a" * 40, "a" * 39 + "b"]
+    for k in range(120):
+        d = tmp_path / ("d%d" % rnd.randrange(6))
+        d.mkdir(exist_ok=True)
+        s = rnd.choice(stems) + ("" if rnd.random() < 0.5 else str(rnd.randrange(30)))
+        (d / (s + rnd.choice([".py", ".md", ".txt", ""]))).write_text(str(k))
+
+
+def test_r375_weekly_similar_scan_matches_bruteforce(tmp_path):
+    """R375 SESSION-01: 주간 감사 유사 이름 탐색이 모든 쌍 비교(4.4만 파일 = 28시간) 대신 상한 거르기로 바뀌어도
+    상위 10쌍의 비율 값은 원래 전수 비교와 같다 (같은 비율 사이 순서만 다를 수 있음)."""
+    m = _weekly_mod()
+    for seed in (1, 2, 3):
+        root = tmp_path / ("t%d" % seed)
+        root.mkdir()
+        _weekly_tree(root, seed)
+        files = [p for p in root.rglob("*") if p.is_file()]
+        brute = []
+        for i, f1 in enumerate(files):
+            for f2 in files[i + 1:]:
+                r = m.levenshtein_ratio(f1.name, f2.name)
+                if 0.8 <= r < 1.0:
+                    brute.append(r)
+        brute = sorted(brute, reverse=True)[:10]
+        got = [r for _a, _b, r in m.scan_similar_files(root)]
+        assert [round(x, 9) for x in got] == [round(x, 9) for x in brute], (seed, got, brute)
+
+
+def test_r375_weekly_similar_scan_time_limit_marks_partial(tmp_path, monkeypatch, caplog):
+    """시간 상한을 넘으면 멈추고 partial 을 로그에 남김 (조용한 생략 X)."""
+    m = _weekly_mod()
+    _weekly_tree(tmp_path, 7)
+    monkeypatch.setenv("WEEKLY_AUDIT_SIMILAR_SEC", "0")
+    import logging
+    with caplog.at_level(logging.INFO):
+        m.scan_similar_files(tmp_path)
+    assert "similar scan partial" in caplog.text
+
+
 def test_r363_settings_stop_is_single_dispatcher_and_retired_for_targets():
     s = json.loads((ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))
     cmds = [h["command"] for g in s["hooks"]["Stop"] for h in g["hooks"]]

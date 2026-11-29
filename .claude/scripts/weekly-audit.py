@@ -81,17 +81,55 @@ def scan_duplicates(root: Path) -> dict:
 
 def scan_similar_files(root: Path, threshold: float = 0.8) -> list:
     """파일명 기반 유사 파일 감지."""
-    files = [p for p in root.rglob("*") if p.is_file()]
+    # R375 SESSION-01 (2026-11-29): 파일 4.4만 개 모든 쌍(약 9.9억 회) SequenceMatcher → 주간 실행이 28시간·8시간+ 코어 1개 점유.
+    #   결과 정의(0.8 ≤ 비율 < 1.0 상위 10쌍)는 그대로 · 계산만 줄임: 같은 이름은 한 번만 · 길이로 닿을 수 없는 쌍 건너뜀
+    #   (ratio ≤ 2·짧은길이/(합)) · difflib 정확 상한 real_quick_ratio/quick_ratio 로 먼저 거름 · 기준선을 현재 10위로 올림.
+    #   시간 상한(WEEKLY_AUDIT_SIMILAR_SEC · 기본 600초)을 넘으면 그때까지 결과 + partial 표시 (조용한 생략 X).
+    import heapq
+    import os
+    import time
+    limit = float(os.environ.get("WEEKLY_AUDIT_SIMILAR_SEC") or 600)
+    t_end = time.monotonic() + limit
+    by_name = defaultdict(list)
+    for p in root.rglob("*"):
+        if p.is_file():
+            by_name[p.name].append(p)
+    names = sorted(by_name, key=len)
+    best = []                                  # (ratio, -i, -j) 최소 힙 · 상위 10 이름 쌍
+    floor = threshold
+    partial = False
+    for i, a in enumerate(names):
+        if time.monotonic() > t_end:
+            partial = True
+            break
+        la = len(a)
+        sm = SequenceMatcher(None, "", a) if SequenceMatcher else None
+        if sm is None:
+            break
+        for j in range(i + 1, len(names)):
+            b = names[j]
+            if 2.0 * la / (la + len(b)) < floor:   # 이름 길이순 정렬 → 뒤는 더 길어 더 못 닿음
+                break
+            sm.set_seq1(b)
+            if sm.real_quick_ratio() < floor or sm.quick_ratio() < floor:
+                continue
+            r = sm.ratio()
+            if threshold <= r < 1.0:
+                item = (r, -i, -j)
+                if len(best) < 10:
+                    heapq.heappush(best, item)
+                elif item > best[0]:
+                    heapq.heapreplace(best, item)
+                if len(best) == 10:
+                    floor = max(threshold, best[0][0])
     similar = []
-
-    for i, f1 in enumerate(files):
-        for f2 in files[i + 1 :]:
-            ratio = levenshtein_ratio(f1.name, f2.name)
-            if threshold <= ratio < 1.0:  # 완전 동일은 제외
-                similar.append((f1, f2, ratio))
-
-    # 상위 10건만
+    for r, mi, mj in sorted(best, reverse=True):
+        for f1 in by_name[names[-mi]]:
+            for f2 in by_name[names[-mj]]:
+                similar.append((f1, f2, r))
     similar.sort(key=lambda x: x[2], reverse=True)
+    if partial:
+        logger.info(f"similar scan partial — {limit:.0f}초 상한 도달 (이름 {i}/{len(names)} 처리)")
     return similar[:10]
 
 
