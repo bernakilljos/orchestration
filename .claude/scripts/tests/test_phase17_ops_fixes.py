@@ -769,26 +769,79 @@ _R375_HELPERS = {"child_creationflags", "_child_creationflags"}
 _R375_BAD_BITS = 0x8 | 0x10                                   # DETACHED_PROCESS · CREATE_NEW_CONSOLE (창·콘솔 새로 생김)
 
 
-def _r375_flag_offenders(src: str):
-    """creationflags 로 쓰이는 값을 AST 로 계산해 DETACHED_PROCESS·CREATE_NEW_CONSOLE 비트가 서는 곳 → [(줄, 사유)].
-    값 = 정수 상수 · subprocess(별칭 포함)/이름 상수 · 모듈·함수 안 단순 대입(마지막 값) · | 조합 · 공통 헬퍼 호출(정상).
-    계산 못 하는 값은 그 모듈이 공통 헬퍼를 쓰면 정상 · 아니면 '미해결' 로 보고. 파싱 실패는 SyntaxError 그대로."""
+def _r375_flag_offenders(src: str, allow=()):
+    """creationflags 로 쓰이는 값을 호출 지점마다 AST 로 추적해 DETACHED_PROCESS·CREATE_NEW_CONSOLE 비트가 서는 곳 → [(줄, 사유)].
+    R375 32차 후속 P0: 출처는 그 호출을 감싼 함수 범위 → 모듈 범위 순으로만 찾는다 (함수 인자 = 출처 불명) ·
+    같은 이름의 대입이 여럿(재대입·분기·|=)이면 모든 후보를 평가해 하나라도 위험 비트면 위반 ·
+    출처 불명은 파일 어딘가의 헬퍼 사용과 무관하게 '미해결' (종전: 모듈이 헬퍼를 한 번만 불러도 통과) ·
+    allow = 승인된 예외 함수 이름 집합 (미해결만 면제 · 위험 비트는 면제 X). 파싱 실패는 SyntaxError 그대로."""
     import ast as _ast
     tree = _ast.parse(src)
-    assigns = {}
-    uses_helper = False
-    for n in _ast.walk(tree):
-        if isinstance(n, _ast.Assign) and len(n.targets) == 1 and isinstance(n.targets[0], _ast.Name):
-            assigns[n.targets[0].id] = n.value
-        if isinstance(n, _ast.Call):
-            fn = n.func.attr if isinstance(n.func, _ast.Attribute) else getattr(n.func, "id", "")
-            if fn in _R375_HELPERS:
-                uses_helper = True
-        if isinstance(n, (_ast.ImportFrom,)) and any(a.name in _R375_HELPERS for a in n.names):
-            uses_helper = True
+    parent = {}
+    for p in _ast.walk(tree):
+        for c in _ast.iter_child_nodes(p):
+            parent[c] = p
+    _FN = (_ast.FunctionDef, _ast.AsyncFunctionDef, _ast.Lambda)
 
-    def ev(x, depth=0):
-        if depth > 8:
+    def scope_of(n):
+        while n in parent:
+            n = parent[n]
+            if isinstance(n, _FN):
+                return n
+        return None
+
+    assigns, params = {}, {}
+    for n in _ast.walk(tree):
+        if isinstance(n, _FN):
+            a = n.args
+            params[n] = {x.arg for x in a.posonlyargs + a.args + a.kwonlyargs} | \
+                {x.arg for x in (a.vararg, a.kwarg) if x is not None}
+        tgt = val = None
+        if isinstance(n, _ast.Assign):
+            for t in n.targets:
+                if isinstance(t, _ast.Name):
+                    assigns.setdefault((scope_of(n), t.id), []).append(n.value)
+        elif isinstance(n, (_ast.AnnAssign, _ast.AugAssign)) and isinstance(n.target, _ast.Name) and n.value is not None:
+            tgt, val = n.target.id, n.value                  # x |= v → 후보에 v 추가 (위험 비트는 OR 로 남으므로 보수적)
+        elif isinstance(n, _ast.NamedExpr):
+            tgt, val = n.target.id, n.value
+        elif isinstance(n, (_ast.For, _ast.AsyncFor)) and isinstance(n.target, _ast.Name):
+            # for flags in (a, b) / (a, b) if c else (d,) → 원소 각각이 후보 · 그 밖의 반복 대상 = 출처 불명
+            its = [n.iter.body, n.iter.orelse] if isinstance(n.iter, _ast.IfExp) else [n.iter]
+            elts = []
+            for it in its:
+                if isinstance(it, (_ast.Tuple, _ast.List)):
+                    elts += it.elts
+                else:
+                    elts.append(_ast.Constant(value=None))   # 계산 불가 표식 → 출처 불명
+            assigns.setdefault((scope_of(n), n.target.id), []).extend(elts)
+        if tgt:
+            assigns.setdefault((scope_of(n), tgt), []).append(val)
+
+    def lookup(name, sc):
+        while True:
+            if (sc, name) in assigns:
+                return assigns[(sc, name)]
+            if sc is not None and name in params.get(sc, ()):
+                return None                                  # 함수 인자 — 호출자마다 다름 = 출처 불명
+            if sc is None:
+                return None
+            sc = scope_of(sc)
+
+    def merge(vs):
+        if any(isinstance(v, int) and v & _R375_BAD_BITS for v in vs):
+            return next(v for v in vs if isinstance(v, int) and v & _R375_BAD_BITS)
+        if any(v is None for v in vs) or not vs:
+            return None
+        if all(isinstance(v, int) for v in vs):
+            out = 0
+            for v in vs:
+                out |= v
+            return out
+        return "helper"                                      # 헬퍼 또는 위험 비트 없는 정수뿐
+
+    def ev(x, sc, depth=0):
+        if depth > 12:
             return None
         if isinstance(x, _ast.Constant) and isinstance(x.value, int) and not isinstance(x.value, bool):
             return x.value
@@ -797,70 +850,109 @@ def _r375_flag_offenders(src: str):
         if isinstance(x, _ast.Name):
             if x.id in _R375_FLAG_NAMES:
                 return _R375_FLAG_NAMES[x.id]
-            if x.id in assigns:
-                return ev(assigns[x.id], depth + 1)
-            return None
+            cands = lookup(x.id, sc)
+            if not cands:
+                return None
+            vs = []
+            for c in cands:
+                vs.append(ev(c, scope_of(c) if c in parent else sc, depth + 1))
+            return merge(vs)
         if isinstance(x, _ast.BinOp) and isinstance(x.op, _ast.BitOr):
-            a, b = ev(x.left, depth + 1), ev(x.right, depth + 1)
-            if a == "helper" or b == "helper":
-                o = a if b == "helper" else b
-                return "helper" if o in ("helper", None) or (isinstance(o, int) and not o & _R375_BAD_BITS) else o
-            return a | b if isinstance(a, int) and isinstance(b, int) else None
+            a, b = ev(x.left, sc, depth + 1), ev(x.right, sc, depth + 1)
+            if isinstance(a, int) and isinstance(b, int):
+                return a | b
+            return merge([a, b])
         if isinstance(x, _ast.Call):
             fn = x.func.attr if isinstance(x.func, _ast.Attribute) else getattr(x.func, "id", "")
+            if fn == "getattr" and len(x.args) >= 2 and isinstance(x.args[1], _ast.Constant) \
+                    and x.args[1].value in _R375_FLAG_NAMES:
+                return _R375_FLAG_NAMES[x.args[1].value]      # getattr(subprocess, "CREATE_NO_WINDOW", 0)
             return "helper" if fn in _R375_HELPERS else None
         if isinstance(x, _ast.IfExp):
-            a, b = ev(x.body, depth + 1), ev(x.orelse, depth + 1)
-            for v in (a, b):
-                if isinstance(v, int) and v & _R375_BAD_BITS:
-                    return v
-            if isinstance(a, int) and isinstance(b, int):
-                return a | b                      # 두 갈래 모두 위험 비트 없음 → 합쳐도 없음
-            return a if a == b else None
+            return merge([ev(x.body, sc, depth + 1), ev(x.orelse, sc, depth + 1)])
         return None
 
     vals = []
     for n in _ast.walk(tree):
         if isinstance(n, _ast.Call):
-            vals += [(k.value, n.lineno) for k in n.keywords if k.arg == "creationflags"]
+            vals += [(k.value, n) for k in n.keywords if k.arg == "creationflags"]
         elif isinstance(n, _ast.Dict):
-            vals += [(v, n.lineno) for k, v in zip(n.keys, n.values)
+            vals += [(v, n) for k, v in zip(n.keys, n.values)
                      if isinstance(k, _ast.Constant) and k.value == "creationflags"]
         elif isinstance(n, _ast.Assign):
             for t in n.targets:
                 if isinstance(t, _ast.Subscript) and isinstance(t.slice, _ast.Constant) and t.slice.value == "creationflags":
-                    vals.append((n.value, n.lineno))
+                    vals.append((n.value, n))
     out = []
-    for expr, ln in vals:
-        v = ev(expr)
+    for expr, node in vals:
+        sc = scope_of(node)
+        v = ev(expr, sc)
         if isinstance(v, int) and v & _R375_BAD_BITS:
-            out.append((ln, f"creationflags={hex(v)} (DETACHED/NEW_CONSOLE)"))
-        elif v is None and not uses_helper:
-            out.append((ln, "creationflags 값 미해결 · 공통 헬퍼 미사용"))
+            out.append((node.lineno, f"creationflags={hex(v)} (DETACHED/NEW_CONSOLE)"))
+        elif v is None and getattr(sc, "name", "<module>") not in allow:
+            out.append((node.lineno, f"creationflags 값 출처 불명 ({getattr(sc, 'name', '<module>')})"))
     return out
+
+
+R375_GATE_BAD = {
+    "변수 경유": "import subprocess\nflags = 8\nsubprocess.Popen(['x'], creationflags=flags)\n",
+    "여러 줄 0x0008": "import subprocess\nsubprocess.Popen(\n  ['x'],\n  creationflags=0x0008,\n)\n",
+    "kw 대입": "import subprocess\nkw = {}\nkw['creationflags'] = subprocess.CREATE_NO_WINDOW | subprocess.DETACHED_PROCESS\n",
+    "별칭": "import subprocess as sp\nsp.Popen(['x'], creationflags=sp.CREATE_NEW_CONSOLE)\n",
+    "dict 리터럴": "import subprocess\nkw = {'creationflags': 0x08000008}\n",
+    "미해결 동적": "import subprocess\ndef f(v):\n  subprocess.Popen(['x'], creationflags=v)\n",
+    # 32차 후속 P0: 호출 지점 provenance
+    "무관 헬퍼 + 동적 인자": ("from _common import child_creationflags\nimport subprocess\n"
+                       "def a():\n  subprocess.Popen(['x'], creationflags=child_creationflags())\n"
+                       "def b(v):\n  subprocess.Popen(['y'], creationflags=v)\n"),
+    "함수 범위가 모듈 헬퍼를 가림": ("from _common import child_creationflags\nimport subprocess\nf = child_creationflags()\n"
+                          "def g():\n  f = 0x8\n  subprocess.Popen(['x'], creationflags=f)\n"),
+    "재대입": ("from _common import child_creationflags\nimport subprocess\n"
+            "def g():\n  f = child_creationflags()\n  f = 0x10\n  subprocess.Popen(['x'], creationflags=f)\n"),
+    "분기 한쪽 위험": ("from _common import child_creationflags\nimport subprocess, os\n"
+                "def g():\n  if os.name == 'nt':\n    f = child_creationflags()\n  else:\n    f = 8\n"
+                "  subprocess.Popen(['x'], creationflags=f)\n"),
+    "|= 로 위험 비트 추가": ("from _common import child_creationflags\nimport subprocess\n"
+                      "def g():\n  f = child_creationflags()\n  f |= subprocess.DETACHED_PROCESS\n"
+                      "  subprocess.Popen(['x'], creationflags=f)\n"),
+    "**kw 전달 dict": ("import subprocess\ndef g():\n  kw = dict(creationflags=0x08000008)\n"
+                    "  subprocess.Popen(['x'], **kw)\n"),
+    "반복문 원소 한쪽 위험": ("from _common import child_creationflags\nimport subprocess\n"
+                     "def g():\n  b = child_creationflags()\n  for f in (b, b | 8):\n"
+                     "    subprocess.Popen(['x'], creationflags=f)\n"),
+    "반복 대상 계산 불가": ("import subprocess\ndef g(xs):\n  for f in xs:\n    subprocess.Popen(['x'], creationflags=f)\n"),
+}
+R375_GATE_GOOD = {
+    "헬퍼": "from _common import child_creationflags\nimport subprocess\nsubprocess.Popen(['x'], creationflags=child_creationflags())\n",
+    "헬퍼 조합": "from _common import child_creationflags\nb = child_creationflags()\nkw = {'creationflags': b | 0x01000000}\n",
+    "무관 참조": "import subprocess\nNAMES = ['DETACHED_PROCESS']\nX = subprocess.DETACHED_PROCESS\n",
+    "숨김 그룹": "import subprocess\nsubprocess.Popen(['x'], creationflags=0x08000000 | 0x00000200)\n",
+    "함수 안 헬퍼 변수": ("from _common import child_creationflags\nimport subprocess, os\n"
+                   "def g():\n  base = child_creationflags() if os.name == 'nt' else 0\n"
+                   "  subprocess.Popen(['x'], creationflags=base)\n"),
+    "반복문 헬퍼·BREAKAWAY": ("from _common import child_creationflags\nimport subprocess, os\n"
+                         "def g():\n  base = child_creationflags()\n"
+                         "  for flags in ((base | 0x01000000, base) if os.name == 'nt' else (0,)):\n"
+                         "    kw = {'creationflags': flags}\n    subprocess.Popen(['x'], **kw)\n"),
+    "getattr 숨김": "import subprocess\nsubprocess.run(['x'], creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))\n",
+    "모듈 헬퍼 변수": ("from _common import child_creationflags\nimport subprocess\nNOWIN = child_creationflags()\n"
+                 "def g():\n  subprocess.Popen(['x'], creationflags=NOWIN)\n"),
+}
 
 
 def test_r375_flag_gate_fixtures():
     """R375 31차: AST 게이트 위반/정상 예제 — 직전 토큰 검사가 놓치던 경우(별도 변수·여러 줄·0x0008·kw 대입·별칭)와
-    무관 참조·헬퍼 사용은 통과."""
-    bad = {
-        "변수 경유": "import subprocess\nflags = 8\nsubprocess.Popen(['x'], creationflags=flags)\n",
-        "여러 줄 0x0008": "import subprocess\nsubprocess.Popen(\n  ['x'],\n  creationflags=0x0008,\n)\n",
-        "kw 대입": "import subprocess\nkw = {}\nkw['creationflags'] = subprocess.CREATE_NO_WINDOW | subprocess.DETACHED_PROCESS\n",
-        "별칭": "import subprocess as sp\nsp.Popen(['x'], creationflags=sp.CREATE_NEW_CONSOLE)\n",
-        "dict 리터럴": "import subprocess\nkw = {'creationflags': 0x08000008}\n",
-        "미해결 동적": "import subprocess\ndef f(v):\n  subprocess.Popen(['x'], creationflags=v)\n",
-    }
-    good = {
-        "헬퍼": "from _common import child_creationflags\nimport subprocess\nsubprocess.Popen(['x'], creationflags=child_creationflags())\n",
-        "헬퍼 조합": "from _common import child_creationflags\nb = child_creationflags()\nkw = {'creationflags': b | 0x01000000}\n",
-        "무관 참조": "import subprocess\nNAMES = ['DETACHED_PROCESS']\nX = subprocess.DETACHED_PROCESS\n",
-        "숨김 그룹": "import subprocess\nsubprocess.Popen(['x'], creationflags=0x08000000 | 0x00000200)\n",
-    }
-    for k, s in bad.items():
+    무관 참조·헬퍼 사용은 통과.
+    R375 32차 후속 P0: 호출 지점 provenance — 같은 파일의 무관한 헬퍼 호출이 위험 호출을 통과시키지 않음 ·
+    함수 범위 가림·재대입·분기·|=·**kw 전달·반복문 원소 · getattr 숨김 상수 정상 (31차 판은 위반 3 놓침·정상 1 오탐)."""
+    for k, s in R375_GATE_BAD.items():
         assert _r375_flag_offenders(s), k
-    for k, s in good.items():
+    for k, s in R375_GATE_GOOD.items():
         assert _r375_flag_offenders(s) == [], (k, _r375_flag_offenders(s))
+    assert _r375_flag_offenders("import subprocess\ndef g(v):\n  subprocess.Popen(['x'], creationflags=v)\n",
+                                allow={"g"}) == []                     # 승인된 예외 함수 = 출처 불명만 면제
+    assert _r375_flag_offenders("import subprocess\ndef g():\n  subprocess.Popen(['x'], creationflags=8)\n",
+                                allow={"g"})                           # 위험 비트는 면제 X
     with pytest.raises(SyntaxError):
         _r375_flag_offenders("def (:\n")
 
