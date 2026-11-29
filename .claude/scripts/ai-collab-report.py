@@ -209,10 +209,43 @@ def _work_head() -> str:
     """HEAD 에서 거슬러 올라가 보고서 게시 커밋을 건너뛴 첫 작업 커밋.
     R375 32차 후속 P0: 다른 PC 병합 커밋은 작업 커밋이 아니다 — 31차 보충 보고가 병합 50e87875 를 tip 으로 잡아
     head=병합 · commit_link unverified 가 됐다 → 이 저장소 줄기(first-parent)만 따라가며 병합 커밋도 건너뛴다."""
-    for c in _git("rev-list", "--first-parent", "--no-merges", "--max-count=50", "HEAD").splitlines():
+    # R375 38차 검토 P0 (34차부터 잔여): ① first-parent 는 다른 PC 커밋이 fast-forward 로 들어오면 그것을 작업 커밋으로 잡고,
+    #   이 작업본에서 곁가지로 만들어 병합한 작업 커밋은 놓쳤다 ② 50개 상한 ③ 못 찾으면 HEAD(게시·병합 커밋)로 대체.
+    #   → 정본 = 이 작업본의 reflog 가 «commit» 으로 기록한 커밋 (로컬 전용 기록 · 다른 PC 커밋은 merge/pull 로만 들어와 제외)
+    #     중 HEAD 의 조상이고 게시 전용이 아닌 최신 것 · reflog 가 없을 때(새 clone·CI)만 first-parent 전체(상한 없음) ·
+    #     둘 다 없으면 "" (HEAD 로 추측하지 않음 · 호출자가 실패 처리)
+    for c, _ts in _local_commits():
+        if _is_ancestor(c, "HEAD") and not _publication_only(c):
+            return c
+    for c in _git("rev-list", "--first-parent", "--no-merges", "HEAD").splitlines():
         if not _publication_only(c):
             return c
-    return _git("rev-parse", "HEAD")
+    return ""
+
+
+def _local_commits() -> list:
+    """이 작업본에서 직접 만든 커밋 [(해시, reflog 시각 epoch)] 최신순 — HEAD reflog 의 commit·commit (amend)·commit (initial).
+    merge·pull·fetch·reset·checkout 로 들어온 커밋(다른 PC 작업)은 넣지 않는다. 같은 해시는 처음(최신) 1번만."""
+    out, seen = [], set()
+    for ln in _git("reflog", "--date=unix", "--format=%H%x1f%gd%x1f%gs", "HEAD").splitlines():
+        p = ln.split("\x1f")
+        if len(p) < 3 or p[0] in seen:
+            continue
+        if not re.match(r"commit( \((amend|initial)\))?:", p[2]):
+            continue
+        m = re.search(r"\{(\d+)\}", p[1])
+        seen.add(p[0])
+        out.append((p[0], int(m.group(1)) if m else 0))
+    return out
+
+
+def _session_tag() -> str:
+    """현재 Claude 세션 식별자의 짧은 해시 (원문 세션 ID 는 공유 state 에 남기지 않음) · 세션 밖이면 ""."""
+    sid = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
+    if not sid:
+        return ""
+    import hashlib
+    return hashlib.sha1(sid.encode("utf-8")).hexdigest()[:12]
 
 
 def _commits_for(rid: str, base: str, tip: str) -> list:
@@ -251,27 +284,20 @@ def _state() -> dict:
 
 
 _LOCK_DEPTH = [0]
-_LOCK_STALE = 300.0   # 잠금 파일이 이보다 오래됐고 기록한 프로세스가 죽었으면 끊긴 잠금으로 보고 회수
-
-
-def _lock_stale(lp: Path) -> bool:
-    try:
-        info = lp.read_text(encoding="utf-8").split()
-        pid, t = int(info[0]), float(info[1])
-    except (OSError, ValueError, IndexError):
-        try:
-            return (datetime.now().timestamp() - lp.stat().st_mtime) > _LOCK_STALE
-        except OSError:
-            return True
-    import time as _t
-    return not _pid_alive(pid) or (_t.time() - t) > _LOCK_STALE * 4
+# R375 38차 검토 P0: 예전 방식(배타 생성 파일 + 오래되면 회수 + 끝나면 무조건 삭제)의 결함 3가지
+#   ① 살아 있는 소유자도 1200초(300×4)가 지나면 회수 ② «끊김 확인 → 삭제» 사이에 다른 프로세스가 만든 새 잠금까지 삭제
+#   ③ 끝날 때 소유권 확인 없이 삭제 → 남의 잠금 삭제. 같은 파일의 갱신 잠금(REFRESH_LOCK)이 이미 7차 검토로 고친 방식과 같은 결함.
+#   → 정본 lib/proc_lock 의 OS 잠금(커널 잠금 · 소유자가 죽으면 OS 가 해제 · 파일은 지우지 않음)으로 교체.
+#     회수 판정·pid 재사용·잠금 기록 중 중단이 모두 사라진다 (잠금 파일 내용을 보지 않음).
 
 
 def _locked(fn):
     """R375 37차 검토 P0: state.json 읽기→수정→쓰기 를 프로세스 사이에 직렬화 (대기 루프 poll 과 report·ack 가 겹치면
     늦게 쓴 쪽이 먼저 쓴 쪽의 inflight·answered 를 지웠다 — 36차 inflight 유실과 같은 종류).
     잠금 = state.json.lock 배타 생성 (상주 서비스 X) · 같은 프로세스 안 중첩 호출(poll→queue)은 그대로 통과 ·
-    끊긴 잠금(프로세스 죽음)은 회수 · 60초 안에 못 얻으면 실패 2 (state 를 건드리지 않음 · 다음 주기 재시도)."""
+    끊긴 잠금(프로세스 죽음)은 회수 · 60초 안에 못 얻으면 실패 2 (state 를 건드리지 않음 · 다음 주기 재시도).
+    R375 38차 검토 P0: 잠금 = lib/proc_lock.try_lock (OS 잠금 · 파일 삭제 없음) · 기한(AI_COLLAB_LOCK_WAIT)은 모든 재시도에 적용 ·
+    잠금 정본을 못 불러오면 실패 2 (잠금 없이 쓰지 않음)."""
     import functools
     import time as _t
 
@@ -283,35 +309,31 @@ def _locked(fn):
                 return fn(*a, **kw)
             finally:
                 _LOCK_DEPTH[0] -= 1
-        lp = STATE.with_name(STATE.name + ".lock")
-        lp.parent.mkdir(parents=True, exist_ok=True)
+        # 잠금 파일은 공유되는 .ai-collab/ 이 아니라 로컬 .claude/state/ 에 (OS 잠금이라 파일이 남으므로 git add .ai-collab 에 섞이지 않게)
+        lp = ROOT / ".claude" / "state" / "ai-collab-state.lock"
+        pl = _pl()
+        if pl is None:
+            print("[ai-collab] 잠금 정본(lib/proc_lock.py)을 불러오지 못함 — state 를 쓰지 않음", file=sys.stderr)
+            return 2
         deadline = _t.monotonic() + float(os.environ.get("AI_COLLAB_LOCK_WAIT", "60"))
         while True:
-            try:
-                fd = os.open(str(lp), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-                os.write(fd, f"{os.getpid()} {_t.time()}".encode())
-                os.close(fd)
+            fd = pl.try_lock(lp)            # 없으면 만들고 잠금 · 이미 잡혀 있으면 None (소유자가 죽으면 OS 가 이미 풀어 둠)
+            if fd is not None:
                 break
-            except FileExistsError:
-                if _lock_stale(lp):
-                    try:
-                        lp.unlink()
-                    except OSError:
-                        pass
-                    continue
-                if _t.monotonic() > deadline:
-                    print(f"[ai-collab] state 잠금 대기 시간 초과 ({lp.name}) — 이번 주기 건너뜀", file=sys.stderr)
-                    return 2
-                _t.sleep(0.05)
+            if _t.monotonic() > deadline:
+                print(f"[ai-collab] state 잠금 대기 시간 초과 ({lp.name}) — 이번 주기 건너뜀", file=sys.stderr)
+                return 2
+            _t.sleep(0.05)
         _LOCK_DEPTH[0] = 1
+        t0 = _t.monotonic()
         try:
             return fn(*a, **kw)
         finally:
             _LOCK_DEPTH[0] = 0
-            try:
-                lp.unlink()
-            except OSError:
-                pass
+            pl.release(fd)                  # 내 잠금만 푼다 (파일은 남김 → 남의 잠금을 지울 일 없음)
+            held = _t.monotonic() - t0
+            if held > float(os.environ.get("AI_COLLAB_LOCK_WARN", "10")):   # 보유 시간 계측 (경합 원인 추적 · 출력만)
+                print(f"[ai-collab] state 잠금 보유 {held:.1f}초 ({fn.__name__})", file=sys.stderr)
     return wrap
 
 
@@ -329,7 +351,7 @@ def cmd_report(rid: str, base: str = "", status: str = "", head_override: str = 
         return 2
     tip = _work_head()                                 # 보고서 게시 커밋(.ai-collab/ 만 바꾼 것)은 작업 커밋이 아니다
     if not tip:
-        print("[ai-collab] git HEAD 확인 실패", file=sys.stderr)
+        print("[ai-collab] 작업 커밋 확인 실패 (이 작업본 커밋·줄기 커밋 없음 · HEAD 로 추측 안 함)", file=sys.stderr)
         return 2
     st = _state()
     ent = st["requests"].get(rid) or {}
@@ -352,6 +374,14 @@ def cmd_report(rid: str, base: str = "", status: str = "", head_override: str = 
         again = _commits_for(rid, prev_base, tip)
         if again:
             mine, base = again, prev_base
+    if not mine:
+        # R375 38차: 작업 커밋 정본이 reflog(이 작업본) 기준이 되면서 tip 이 곁가지 커밋일 수 있다 (base..tip 이 요청 커밋을 못 덮음) →
+        #   같은 기준 커밋에서 HEAD 까지로 한 번 더 찾는다 (제목에 요청 ID · 게시 전용 제외 기준은 그대로)
+        for b in dict.fromkeys(x for x in (base, prev_base) if x and _git("cat-file", "-t", x)):
+            again = _commits_for(rid, b, "HEAD")
+            if again:
+                mine, base = again, b
+                break
     head = mine[0][0] if mine else tip
     reason = " ".join((reason or "").split())
     if head_override and len(reason) < 8:     # R354 18차: 수동 지정은 근거를 남긴다 (자동 선택 규칙을 벗어나는 결정)
@@ -899,6 +929,35 @@ def pending_lines(fetch_timeout: float = 8.0) -> list:
 
 _DELIVER_MAX = 4000      # 한 판 전달 본문 상한 (매 poll 장문 전체를 모델에 넘기지 않음)
 _DELIVER_DIFF_MAX = 12000
+_BLOB_MAX = 2 * 1024 * 1024   # 리뷰·지시 원문 읽기 상한 (바이트 · 환경 변수 AI_COLLAB_BLOB_MAX 로 조정)
+_DIFF_LINES_MAX = 4000        # 줄 단위 순서 비교(SequenceMatcher · 최악 제곱 비용) 상한 · 넘으면 개수 기반 선형 비교
+
+
+def _line_diff(a: list, b: list) -> list:
+    """이전 판 a → 새 판 b 의 삭제(- )·추가(+ ) 줄. R375 38차 검토 P0: autojunk=False 순서 비교는 반복 줄이 많은 장문에서
+    비용이 제곱으로 커진다 → 두 판 합이 상한 이하일 때만 순서 비교 · 넘으면 줄 개수 차이(Counter)로 선형 시간 (순서 대신 개수 보존)."""
+    if len(a) + len(b) <= _DIFF_LINES_MAX:
+        import difflib
+        out = []
+        for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+            if tag in ("delete", "replace"):
+                out += ["- " + ln for ln in a[i1:i2]]
+            if tag in ("insert", "replace"):
+                out += ["+ " + ln for ln in b[j1:j2]]
+        return out
+    from collections import Counter
+    ca, cb = Counter(a), Counter(b)
+    gone, add = ca - cb, cb - ca
+    out = []
+    for ln in a:                       # 이전 판 순서대로 사라진 줄
+        if gone[ln] > 0:
+            out.append("- " + ln)
+            gone[ln] -= 1
+    for ln in b:                       # 새 판 순서대로 생긴 줄
+        if add[ln] > 0:
+            out.append("+ " + ln)
+            add[ln] -= 1
+    return out
 
 
 def _read_blob(blob: str):
@@ -907,16 +966,26 @@ def _read_blob(blob: str):
     import hashlib
     if not blob or not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", blob):
         return None
+    # R375 38차 검토 P0: ⓐ 크기 확인 없이 전체를 메모리에 올렸다 → 먼저 객체 크기(cat-file -s)를 보고 상한 초과면 읽지 않음
+    #   (None = 전달·수신 기록 X · stderr 에 읽기 실패 · 사람이 전체 명령으로 읽음) ⓑ errors=replace 는 깨진 바이트를
+    #   조용히 바꿔 «검증된 원문» 이 아니게 됐다 → 엄격 디코딩 · 실패 = None
     try:
+        lim = int(os.environ.get("AI_COLLAB_BLOB_MAX", str(_BLOB_MAX)))
+        s = subprocess.run(["git", "-C", str(ROOT), "cat-file", "-s", blob], capture_output=True, text=True, timeout=30)
+        if s.returncode != 0 or not s.stdout.strip().isdigit() or int(s.stdout) > lim:
+            return None
         r = subprocess.run(["git", "-C", str(ROOT), "cat-file", "blob", blob], capture_output=True, timeout=30)
-    except (subprocess.SubprocessError, OSError):
+    except (subprocess.SubprocessError, OSError, ValueError):
         return None
     if r.returncode != 0:
         return None
     h = hashlib.sha1 if len(blob) == 40 else hashlib.sha256      # sha256 객체 형식 저장소
     if h(b"blob %d\0" % len(r.stdout) + r.stdout).hexdigest() != blob:
         return None
-    return r.stdout.decode("utf-8", errors="replace")
+    try:
+        return r.stdout.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
 
 
 def _delivery_text(st: dict, path: str, blob: str, prev_inflight: str = "") -> str:
@@ -938,14 +1007,7 @@ def _delivery_text(st: dict, path: str, blob: str, prev_inflight: str = "") -> s
     old = _read_blob(prev[0]) if prev else None
     note = f"[전체 {len(full)}자 · blob {blob} · 전체: git cat-file -p {blob}]"
     if old:
-        import difflib
-        a, b = old.splitlines(), full.splitlines()
-        diff = []
-        for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
-            if tag in ("delete", "replace"):
-                diff += ["- " + ln for ln in a[i1:i2]]
-            if tag in ("insert", "replace"):
-                diff += ["+ " + ln for ln in b[j1:j2]]
+        diff = _line_diff(old.splitlines(), full.splitlines())   # 비교 정본 (38차: 장문 반복 줄 선형 처리)
         body = "\n".join(diff)
         if body.strip():
             cut = len(body) > _DELIVER_DIFF_MAX
@@ -959,7 +1021,6 @@ def _delivery_text(st: dict, path: str, blob: str, prev_inflight: str = "") -> s
             + full[:fm_end].rstrip() + "\n…\n" + tail[:_DELIVER_DIFF_MAX])
 
 
-@_locked
 def cmd_poll() -> int:
     """R330 5분 주기 확인 1회분 — origin 을 받아 requests/·reviews/ 에서 아직 처리 확정 안 된 파일만 알린다.
     새 파일 있음 = 0 (내용 출력 · «처리 중» 표시) · 없음·처리 중만 = 3 · fetch 실패 = 2 · 원격 기본 브랜치 미확인 = 4 (BLOCKED). 실행·승인으로 간주하지 않는다.
@@ -978,6 +1039,13 @@ def cmd_poll() -> int:
     if not _remote_ref():                       # R589 리뷰 1번: fetch 성공·브랜치 미확인 = BLOCKED 4 (정상 무변경 3 과 구별)
         print(_BLOCKED_REF, file=sys.stderr)
         return 4
+    # R375 38차 검토 P0: 네트워크 fetch(최대 60초)까지 state 잠금을 쥐면 report·ack 가 그동안 막힌다 →
+    #   잠금은 state 읽기→판정→쓰기 구간(_poll_apply)만
+    return _poll_apply()
+
+
+@_locked
+def _poll_apply() -> int:
     st = _state()
     seen = st.setdefault("seen", {})
     inflight = st.setdefault("inflight", {})
@@ -1031,6 +1099,18 @@ def cmd_poll() -> int:
             m_rid = _ACK_PATH.fullmatch(path)
             alive = bool(cur.get("wh") and wh and wh != cur["wh"] and m_rid
                          and _commits_for(m_rid.group(2), cur["wh"], wh))
+            # R375 38차 검토 P0: 같은 요청 ID 라도 다른 PC·다른 세션의 커밋은 이 전달을 받은 세션의 생존 증거가 아니다 →
+            #   ⓐ 이 작업본에서 직접 만든 커밋(reflog commit)이고 전달 시각 이후일 것 ⓑ 전달을 받은 세션과 지금 확인하는
+            #   세션이 같을 것 (세션 태그가 둘 다 있을 때 · 다르면 받은 세션이 끊긴 것 → 지금 세션에 재전달)
+            if alive:
+                try:
+                    t_at = datetime.fromisoformat(cur.get("first") or cur.get("at", "")).timestamp()
+                except ValueError:
+                    t_at = float("inf")
+                local = {c for c, ts in _local_commits() if ts >= t_at - 1}
+                alive = any(c in local for c, _s in _commits_for(m_rid.group(2), cur["wh"], wh))
+            if alive and cur.get("sid") and _session_tag() and cur["sid"] != _session_tag():
+                alive = False
             if alive and hold < _hold_sec():
                 inflight[path] = {**cur, "at": now.isoformat(timespec="seconds"), "wh": wh}
                 busy.append(path)
@@ -1045,7 +1125,7 @@ def cmd_poll() -> int:
         new.append({"path": path, "blob": blob, "text": text, "redelivery": same})
         inflight[path] = {"blob": blob, "at": now.isoformat(timespec="seconds"), "n": (n + 1) if same else 0,
                           "first": (cur.get("first") or cur.get("at")) if same else now.isoformat(timespec="seconds"),
-                          "wh": _work_head()}
+                          "wh": _work_head(), "sid": _session_tag()}
         changed = True
     _gc_save()
     _write_pending_cache([f"- {'리뷰' if '/reviews/' in p else '지시'} {Path(p).stem}: 미처리 (`{p}`)"

@@ -738,17 +738,21 @@ def test_r375_37_unreadable_blob_not_delivered_or_recorded(tmp_path, monkeypatch
     # 원격 판 blob 객체를 손상시켜 읽기 실패를 만든다 (격리 저장소 안에서만)
     blob = subprocess.run(["git", "-C", str(other), "rev-parse", "HEAD:.ai-collab/reviews/R1.md"],
                           capture_output=True, text=True).stdout.strip()
+    # R375 38차 검토 P0: 종전 `if op.exists():` 는 객체가 pack 으로 받아지면 핵심 단언을 통째로 건너뛰었다 →
+    #   받을 때 항상 낱개 객체로 풀게 설정하고 존재를 단언 (결정적 시험)
+    subprocess.run(["git", "-C", str(r), "config", "fetch.unpackLimit", "1000000"], check=True)
+    subprocess.run(["git", "-C", str(r), "config", "transfer.unpackLimit", "1000000"], check=True)
     subprocess.run(["git", "-C", str(r), "fetch", "-q", "origin"], check=True)
     op = env_obj / blob[:2] / blob[2:]
-    if op.exists():
-        import os as _os
-        _os.chmod(op, 0o666)
-        op.write_bytes(b"broken")
-        out = _run(r, "poll")
-        assert out.returncode == 2 and "읽기 실패" in out.stderr, (out.stdout, out.stderr)
-        stp = r / ".ai-collab" / "state.json"
-        st = json.loads(stp.read_text(encoding="utf-8")) if stp.exists() else {}
-        assert ".ai-collab/reviews/R1.md" not in (st.get("inflight") or {})
+    assert op.exists(), "원격 판 blob 이 낱개 객체로 받아져야 손상 시험이 성립"
+    import os as _os
+    _os.chmod(op, 0o666)
+    op.write_bytes(b"broken")
+    out = _run(r, "poll")
+    assert out.returncode == 2 and "읽기 실패" in out.stderr, (out.stdout, out.stderr)
+    stp = r / ".ai-collab" / "state.json"
+    st = json.loads(stp.read_text(encoding="utf-8")) if stp.exists() else {}
+    assert ".ai-collab/reviews/R1.md" not in (st.get("inflight") or {})
 
 
 def test_r375_37_delivery_shows_deleted_lines(tmp_path):
@@ -784,3 +788,181 @@ def test_r375_37_state_lock_serializes_two_processes(tmp_path):
     st = json.loads((tmp_path / ".ai-collab" / "state.json").read_text(encoding="utf-8"))
     assert st["seen"] == {"a": "1", "b": "1"}
     assert not list((tmp_path / ".ai-collab").glob("state.json.*"))          # 잠금·임시 파일 남지 않음
+    # R375 38차: 잠금은 OS 잠금(파일 삭제 없음) · 로컬 .claude/state/ 에만 남음 (공유 폴더 .ai-collab 에는 없음)
+    assert (tmp_path / ".claude" / "state" / "ai-collab-state.lock").exists()
+
+
+# ---- R375 38차 검토 P0 ----
+
+_PROBE_HEAD = ("import importlib.util, sys\n"
+               "spec = importlib.util.spec_from_file_location('m', sys.argv[1])\n"
+               "m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)\n"
+               "m._repo_slug = lambda: 'x'\n")
+_LOCK_HOLDER = _PROBE_HEAD + ("@m._locked\n"
+                              "def f():\n"
+                              "    open(sys.argv[2], 'w').close(); time.sleep(float(sys.argv[3])); return 0\n"
+                              "import time\n"
+                              "sys.exit(f())\n")
+_LOCK_TRY = _PROBE_HEAD + "sys.exit(m._locked(lambda: 0)())\n"
+
+
+def _lock_env(tmp_path, wait="0.3"):
+    import os as _os
+    return {**_os.environ, "CLAUDE_PROJECT_DIR": str(tmp_path), "AI_COLLAB_LOCK_WAIT": wait}
+
+
+def _start_holder(tmp_path, sec):
+    import time
+    flag = tmp_path / "held.flag"
+    p = subprocess.Popen([sys.executable, "-X", "utf8", "-c", _LOCK_HOLDER, str(SCRIPT), str(flag), str(sec)],
+                         env=_lock_env(tmp_path, "30"))
+    t0 = time.monotonic()
+    while not flag.exists():
+        assert time.monotonic() - t0 < 30 and p.poll() is None, "잠금 보유 프로세스 기동 실패"
+        time.sleep(0.05)
+    return p
+
+
+def test_r375_38_live_owner_lock_not_reclaimed_by_forged_or_old_record(tmp_path):
+    """R375 38차 검토 P0: 예전 잠금은 파일 내용(pid·시각)으로 끊김을 판정해, 살아 있는 소유자의 잠금도 기록이 오래됐거나
+    죽은 pid 로 보이면 회수(삭제)했다 → 두 프로세스가 동시에 state 를 썼다. OS 잠금은 파일 내용과 무관하게 소유자가 살아 있는 동안 유지."""
+    import os as _os
+    p = _start_holder(tmp_path, 3)
+    for lp in (tmp_path / ".claude" / "state" / "ai-collab-state.lock", tmp_path / ".ai-collab" / "state.json.lock"):
+        if lp.exists():
+            try:
+                with open(lp, "r+b") as f:          # 죽은 pid · 아주 오래된 시각 (pid 재사용·기록 손상 흉내)
+                    f.seek(8)
+                    f.write(b"999999 0")
+                _os.utime(lp, (0, 0))
+            except OSError:
+                pass                                # OS 잠금 영역 쓰기가 막힐 수 있음 = 그 자체로 보호
+    rc = subprocess.run([sys.executable, "-X", "utf8", "-c", _LOCK_TRY, str(SCRIPT)], env=_lock_env(tmp_path),
+                        capture_output=True, text=True)
+    assert rc.returncode == 2 and "잠금 대기 시간 초과" in rc.stderr, (rc.returncode, rc.stderr)
+    assert p.wait(30) == 0
+
+
+def test_r375_38_lock_released_when_owner_killed_and_file_kept(tmp_path):
+    """소유자가 강제 종료되면 OS 가 잠금을 푼다 (회수 판정 불필요) · 잠금 파일은 지우지 않고 공유 폴더(.ai-collab)에는 만들지 않는다."""
+    p = _start_holder(tmp_path, 60)
+    p.kill()
+    p.wait(30)
+    rc = subprocess.run([sys.executable, "-X", "utf8", "-c", _LOCK_TRY, str(SCRIPT)], env=_lock_env(tmp_path, "5"),
+                        capture_output=True, text=True)
+    assert rc.returncode == 0, rc.stderr
+    assert (tmp_path / ".claude" / "state" / "ai-collab-state.lock").exists()
+    assert not list((tmp_path / ".ai-collab").glob("*.lock"))
+
+
+def test_r375_38_blob_size_limit_and_strict_decoding(tmp_path, monkeypatch):
+    """R375 38차 검토 P0: 크기 상한 없이 전체 적재 · errors=replace 로 깨진 바이트를 조용히 바꿈 → 상한 초과·잘못된 UTF-8 = None."""
+    r = _repo(tmp_path)
+    mod = _load_module()
+    monkeypatch.setattr(mod, "ROOT", r)
+
+    def blob_of(data: bytes) -> str:
+        return subprocess.run(["git", "-C", str(r), "hash-object", "-w", "--stdin"], input=data,
+                              capture_output=True).stdout.decode().strip()
+    ok = blob_of("정상 원문\n".encode("utf-8"))
+    bad = blob_of(b"\xff\xfe broken \x80\n")
+    big = blob_of(b"a" * 5000)
+    assert mod._read_blob(ok) == "정상 원문\n"
+    assert mod._read_blob(bad) is None
+    assert mod._read_blob(big) == "a" * 5000
+    monkeypatch.setenv("AI_COLLAB_BLOB_MAX", "4096")
+    assert mod._read_blob(big) is None and mod._read_blob(ok) == "정상 원문\n"
+
+
+def test_r375_38_line_diff_repeated_long_text_is_linear():
+    """R375 38차 검토 P0: 반복 줄이 많은 장문에서 순서 비교 비용 → 상한 초과는 개수 기반 선형 비교 · 삭제·추가 줄은 그대로 보임."""
+    import time
+    mod = _load_module()
+    a = ["같은 줄"] * 30000 + ["지워질 제약"] + ["반복 " + str(i % 7) for i in range(30000)]
+    b = ["같은 줄"] * 30000 + ["반복 " + str(i % 7) for i in range(30000)] + ["새 지시"]
+    t0 = time.monotonic()
+    out = mod._line_diff(a, b)
+    assert time.monotonic() - t0 < 5
+    assert out == ["- 지워질 제약", "+ 새 지시"]
+    assert mod._line_diff(["가", "나", "다"], ["가", "다", "라"]) == ["- 나", "+ 라"]
+
+
+def _head_probe(r):
+    import os as _os
+    return subprocess.run([sys.executable, "-X", "utf8", "-c", _PROBE_HEAD + "print(m._work_head())\n", str(SCRIPT)],
+                          capture_output=True, text=True, env={**_os.environ, "CLAUDE_PROJECT_DIR": str(r)}).stdout.strip()
+
+
+def _rev(r, ref="HEAD"):
+    return subprocess.run(["git", "-C", str(r), "rev-parse", ref], capture_output=True, text=True).stdout.strip()
+
+
+def _ff_from_origin(r):
+    subprocess.run(["git", "-C", str(r), "pull", "-q", "--ff-only", "origin", "main"], check=True, capture_output=True)
+
+
+def test_r375_38_work_head_ignores_fast_forwarded_other_pc_commit(tmp_path):
+    """R375 38차 검토 P0 (34차 잔여): first-parent 는 다른 PC 커밋이 fast-forward 로 들어오면 그것을 작업 커밋으로 잡았다 →
+    이 작업본에서 직접 만든 커밋(reflog commit)이 정본."""
+    r = _repo(tmp_path)
+    other = _origin(tmp_path, r)
+    _ff_from_origin(r)
+    _commit_msg(r, "w.txt", "w", "feat: 작업 R1")
+    work = _rev(r)
+    subprocess.run(["git", "-C", str(r), "push", "-q", "origin", "HEAD:main"], check=True, capture_output=True)
+    _ff_from_origin(other)
+    _push_file(other, "o.txt", "다른 PC 작업")
+    _ff_from_origin(r)
+    assert _rev(r) != work
+    assert _head_probe(r) == work
+
+
+def test_r375_38_work_head_finds_local_side_branch_commit_beyond_50(tmp_path):
+    """곁가지에서 만든 작업 커밋을 병합한 뒤, 그 위에 다른 PC 커밋 60개가 fast-forward 로 쌓여도 작업 커밋을 찾는다 (50개 상한 X)."""
+    r = _repo(tmp_path)
+    other = _origin(tmp_path, r)
+    _ff_from_origin(r)
+    g = lambda *a: subprocess.run(["git", "-C", str(r), *a], check=True, capture_output=True)
+    g("checkout", "-q", "-b", "side")
+    _commit_msg(r, "s.txt", "s", "feat: 곁가지 작업 R1")
+    side = _rev(r)
+    g("checkout", "-q", "main")
+    g("merge", "-q", "--no-ff", "-m", "Merge side", "side")
+    g("push", "-q", "origin", "HEAD:main")
+    _ff_from_origin(other)
+    for i in range(60):
+        (other / f"o{i}.txt").write_text(str(i), encoding="utf-8")
+        subprocess.run(["git", "-C", str(other), "add", "-A"], check=True)
+        subprocess.run(["git", "-C", str(other), "commit", "-q", "-m", f"다른 PC {i}"], check=True)
+    subprocess.run(["git", "-C", str(other), "push", "-q", "origin", "HEAD:main"], check=True, capture_output=True)
+    _ff_from_origin(r)
+    assert _head_probe(r) == side
+
+
+def test_r375_38_lease_not_renewed_by_same_request_commit_from_other_pc(tmp_path):
+    """R375 38차 검토 P0: 같은 요청 ID(R1) 라도 다른 PC 의 커밋은 이 세션의 생존 증거가 아니다 → 재전달."""
+    r, other = _lease_kit(tmp_path)
+    _set_inflight(r, at=3600)
+    (other / "o.txt").write_text("다른 PC", encoding="utf-8")
+    subprocess.run(["git", "-C", str(other), "add", "-A"], check=True)
+    subprocess.run(["git", "-C", str(other), "commit", "-q", "-m", "fix: 다른 PC 의 R1 작업"], check=True)
+    subprocess.run(["git", "-C", str(other), "push", "-q", "origin", "HEAD:main"], check=True, capture_output=True)
+    _ff_from_origin(r)
+    out = _run(r, "poll")
+    assert out.returncode == 0 and '"redelivery": true' in out.stdout, (out.stdout, out.stderr)
+
+
+def test_r375_38_lease_not_renewed_for_other_session(tmp_path, monkeypatch):
+    """전달을 받은 세션과 지금 확인하는 세션이 다르면(받은 세션이 끊김) 이 작업본의 R1 커밋이 있어도 갱신 X → 재전달."""
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "받은-세션")
+    r, _ = _lease_kit(tmp_path)
+    _set_inflight(r, at=3600)
+    _commit_msg(r, "w.txt", "w", "fix: 처리 중 R1")
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "지금-세션")
+    out = _run(r, "poll")
+    assert out.returncode == 0 and '"redelivery": true' in out.stdout, (out.stdout, out.stderr)
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "지금-세션")      # 같은 세션이면 갱신 (대조군)
+    _set_inflight(r, at=3600)
+    _commit_msg(r, "w2.txt", "w2", "fix: 계속 처리 R1")
+    same = _run(r, "poll")
+    assert same.returncode == 3, (same.stdout, same.stderr)
