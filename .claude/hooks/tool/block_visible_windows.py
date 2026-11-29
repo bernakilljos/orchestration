@@ -23,12 +23,21 @@ _RE_START = re.compile(r"(^|[ \t\n\r\f\v&|(])start" + _S, _I)
 # `npm run start`·`next start`·`yarn start` 는 cmd 의 start 가 아니라 하위 명령이다
 #   (2026-10-17: start-3000.bat:63 의 Hidden 줄을 이것 때문에 막아 3000 재기동이 막혔다)
 _RE_SUBCMD_START = re.compile(r"\b(run|next|npm|yarn|pnpm)" + _S + r"+start\b", _I)
-_RE_HIDDEN_START = re.compile(_S + r"/(b|min)(" + _S + r"|\Z)", _I)
+_RE_HIDDEN_START = re.compile(_S + r"//?(b|min)(" + _S + r"|\Z)", _I)   # 11-29: Git Bash 의 //b(MSYS 가 /b 로 되돌림) 도 창 없음
 _RE_PROG = re.compile(r'(cmd|powershell|pwsh|python|py' + _S + r'|\.exe|\.bat|\.cmd|%PY%|"%)', _I)
 _RE_CMDK = re.compile(r"cmd(\.exe)?" + _S + r"+//?k(" + _S + r"|\Z)", _I)
 # 2026-10-26 외부 AI 지적: cmd //c "start ..." Git Bash 패턴 추가 감지
 _RE_CMDC_START = re.compile(r"cmd(\.exe)?" + _S + r"+//?c" + _S + r"+[\"']?start" + _S, _I)
 _RE_SP = re.compile(r"Start-Process", _I)
+# 2026-11-29 P0 (사용자 "창이 연속으로 생기고 B:/ 드라이브를 찾을 수 없다"): Git Bash(MSYS) 는 네이티브 exe 에 넘기는 `/b` 를 `B:/` 로
+#   바꾼다(실측 python -c argv: /b→B:/ · /c→C:/ · /MIR→C:/Program Files/Git/MIR). bash 명령줄의 `start "" /b 프로그램` 은 /usr/bin/start 가
+#   `cmd //c start "" B:/ 프로그램` 으로 넘겨 창이 뜨고 그 오류가 난다 — 12:09 다른 세션의 `start "" /b mysqld.exe` 가 그 꼴. 통과 조건:
+#   `MSYS_NO_PATHCONV=1`·`MSYS2_ARG_CONV_EXCL` 이 같은 줄에 있거나, `//b`·`//min` 로 적었거나(MSYS 가 `/b` 로 되돌림), `cmd //c "start …"`
+#   처럼 따옴표 문자열 안(인자 하나라 변환 안 됨). .bat 파일 안의 `start /b` 는 cmd 가 읽으므로 그대로 창 없음.
+_RE_MSYS_OFF = re.compile(r"MSYS_NO_PATHCONV=1|MSYS2_ARG_CONV_EXCL=", _I)
+_RE_DBL_SLASH_B = re.compile(_S + r"//(b|min)(" + _S + r"|\Z)", _I)
+_RE_SHELL_QUOTED = re.compile(r'"[^"]*"|\'[^\']*\'')   # 셸 따옴표 문자열(인자 하나 · 명령 아님)
+_RE_QUOTED_START = re.compile(r"""cmd(\.exe)?""" + _S + r"""+//?c""" + _S + r"""+["'][^"']*\bstart\b""", _I)
 _RE_SP_HIDDEN = re.compile(r"(-WindowStyle" + _S + r"+Hidden|-NoNewWindow)", _I)
 _RE_CDQ = re.compile(r'cd' + _S + r'+"([^"]+)"', _I)
 _RE_CD = re.compile(r"cd" + _S + r"+([^ \t\n\r\f\v&;]+)", _I)
@@ -116,6 +125,13 @@ def _segments(cmd: str) -> list:
     return segs
 
 
+def _without_heredoc_body(seg: str) -> str:
+    """조각의 heredoc 본문(<<'EOF' … EOF)을 떼고 명령 줄만 — 본문은 stdin 데이터라 셸이 실행하지 않는다.
+    (2026-11-29 kit 세션 지적: python - <<'EOF' 안의 '창 차단 start /b' 같은 글자가 bare start 판정에 걸렸다)"""
+    head, nl, _body = seg.partition("\n")
+    return head if (nl and _RE_HEREDOC.search(head)) else seg
+
+
 def _is_reader(seg: str) -> bool:
     for w in seg.split():
         w = w.lstrip("({!")
@@ -135,17 +151,26 @@ def _msys_to_win(p: str) -> str:
 
 MSG_1 = "BLOCKED(창 예방): %s\n"
 MSG_2 = ("  → 테스트·검증은 창 없이: run_in_background 로 직접 실행 (예: python run.py …) · 프로젝트에 숨김 모드가 있으면 그것 "
-         "· start 를 쓰면 /b\n")
+         "· bash 에서 start /b 는 /b 가 B:/ 로 바뀌어 창이 뜬다(MSYS) → MSYS_NO_PATHCONV=1 cmd //c 'start \"\" /b …' 또는 "
+         "powershell Start-Process … -WindowStyle Hidden\n")
 MSG_3 = "  → 테스트로 띄운 프로세스는 끝나면 닫는다 (원래 떠 있던 서버는 원래 방식으로 되돌린다).\n"
 MSG_4 = "  → 사용자가 창을 원하면 명령 앞에 ALLOW_VISIBLE_WINDOW=1\n"
 
 
-def _opens_window(line: str) -> bool:
+def _opens_window(line: str, in_bash: bool = False) -> bool:
+    """in_bash=True 는 Bash 도구 명령줄(Git Bash 가 실행) · False 는 .bat/.ps1 파일 안의 줄."""
     if _RE_COMMENT.search(line):
         return False
     bare = _RE_SUBCMD_START.sub(" ", line)
     if _RE_START.search(bare) and not _RE_HIDDEN_START.search(bare) and _RE_PROG.search(bare):
         return True
+    # 2026-11-29 오탐(kit 세션 지적): 따옴표 문자열 안의 글자(request-ledger --evidence "… 창 차단 …")는 인자 하나일 뿐 명령이
+    #   아니다 → 셸 따옴표 문자열을 지운 글에서만 bare start 를 본다 (approval_gate_detect R256 «실행되지 않는 언급» 과 같은 원리).
+    #   cmd //c "start …" 도 따옴표 안이라 자연히 빠진다.
+    unq = _RE_SHELL_QUOTED.sub(" ", bare)
+    if (in_bash and _RE_START.search(unq) and _RE_HIDDEN_START.search(unq) and _RE_PROG.search(unq)
+            and not _RE_MSYS_OFF.search(line) and not _RE_DBL_SLASH_B.search(unq)):
+        return True   # 2026-11-29: bash 의 bare `start … /b` = MSYS 가 /b 를 B:/ 로 바꿔 창 + 드라이브 오류
     if _RE_CMDK.search(line):
         return True
     # 2026-10-26: cmd //c "start ..." Git Bash 패턴 (/b·/min 없이)
@@ -203,7 +228,7 @@ def _run_inner(ctx):
         return None
     reason = ""
     for s in run_segs:
-        if _opens_window(s):
+        if _opens_window(_without_heredoc_body(s), in_bash=True):
             reason = "명령이 보이는 창을 연다: " + s.strip()[:120]
             break
     if not reason:

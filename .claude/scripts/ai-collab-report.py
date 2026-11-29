@@ -1208,6 +1208,21 @@ def prompt_notice(max_age: float = 600.0, spawn=None) -> str:
     return f"[협업 폴더 미처리 · 대기 루프 꺼짐 · {when}]\n" + "\n".join(lines[:8]) + f"\n→ 처리 후 {_RESTART}"
 
 
+def _child_creationflags() -> int:
+    """분리 실행 플래그 — 정본 hooks/prompt/_common.child_creationflags (R363): 부모에 콘솔이 있으면 0(상속) · 없으면 CREATE_NO_WINDOW.
+    R376 (2026-11-29): 종전 CREATE_NO_WINDOW | DETACHED_PROCESS 는 MS 문서대로 DETACHED 가 NO_WINDOW 를 무시시켜 자식에 콘솔이 없었고,
+    refresh 가 부르는 git(약 30회/회차)마다 새 콘솔 창이 보였다 (실측 재현: 두 플래그 조합 → 1창/호출 · CREATE_NO_WINDOW 단독 → 0창).
+    정본을 못 불러오면 CREATE_NO_WINDOW 만 (DETACHED 는 다시 쓰지 않는다)."""
+    if os.name != "nt":
+        return 0
+    try:
+        sys.path.insert(0, str(ROOT / ".claude" / "hooks" / "prompt"))
+        from _common import child_creationflags
+        return child_creationflags()
+    except Exception:  # noqa: BLE001
+        return 0x08000000
+
+
 def _spawn_refresh(spawn=None) -> bool:
     """pending 갱신을 분리 프로세스로 띄운다 · 기다리지 않는다. 갱신 중(OS 잠금이 잡혀 있음)이면 안 띄움.
     R375 7차 검토: O_EXCL 파일 + 120초 stale 교체 + 끝날 때 무조건 unlink 는 오래된 작업이 새 주인의 잠금을 지울 수 있었다 →
@@ -1221,7 +1236,7 @@ def _spawn_refresh(spawn=None) -> bool:
     if spawn:
         spawn(cmd)
         return True
-    flags = 0x08000000 | 0x00000008 if os.name == "nt" else 0   # CREATE_NO_WINDOW | DETACHED_PROCESS
+    flags = _child_creationflags()   # R376: DETACHED_PROCESS 가 CREATE_NO_WINDOW 를 무효화 → refresh 의 git 호출(약 30회)마다 콘솔 창이 떴다
     try:
         subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                          creationflags=flags, start_new_session=(os.name != "nt"),

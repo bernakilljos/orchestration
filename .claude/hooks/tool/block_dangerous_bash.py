@@ -137,6 +137,31 @@ def _system_dir_write(cmd: str, cwd: str) -> str | None:
     return None
 
 
+# 2026-11-28 L001 LC-L001-05: 08:57:58 grep -o '"prompt": *"[^"]\{0,2500\}' 한 줄이 가상 메모리 22.7GB(이벤트 2004)·commit 98.5%·
+#   여유 RAM 22MB 를 만들어 대화형 claude 세션이 09:00:29 응답 도중 끊겼다. GNU grep 은 반복 상한 {m,n} 을 상태표(DFA)로 펼쳐
+#   상한에 따라 메모리가 제곱보다 빠르게 는다 (실측 200→22MB · 400→68MB · 800→325MB). 상한은 설정 GREP_REPEAT_MAX(기본 255).
+_GREP_CMD = re.compile(r"(?:^|[;&|(\n]\s*|\bxargs\s+(?:-\S+\s+)*)(?:[ze]?grep)\b", re.I)
+_REPEAT = re.compile(r"\\?\{\s*(\d*)\s*(?:,\s*(\d*))?\s*\\?\}")
+
+
+def _grep_repeat_too_big(cmd: str) -> int:
+    """grep 계열 구간 안 정규식 반복 상한 중 설정값을 넘는 가장 큰 수 (없으면 0). heredoc 본문은 명령이 아니라 데이터."""
+    import os as _os
+    try:
+        limit = int(_os.environ.get("GREP_REPEAT_MAX") or 255)
+    except ValueError:
+        limit = 255
+    body = _HEREDOC.sub(r"<<\1>>", cmd)
+    worst = 0
+    for m in _GREP_CMD.finditer(body):
+        seg = re.split(r"\s*(?:\|\||&&|;|\||\n)\s*", body[m.end():], maxsplit=1)[0]
+        for r in _REPEAT.finditer(seg):
+            nums = [int(x) for x in r.groups() if x]
+            if nums and max(nums) > limit:
+                worst = max(worst, max(nums))
+    return worst
+
+
 def run(ctx):
     try:
         payload = json.loads(py_stdin_text(ctx))
@@ -153,6 +178,13 @@ def run(ctx):
         out = {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                                       "permissionDecisionReason": "[BLOCK] Windows 시스템 폴더에 파일을 만드는 쓰기/리디렉션 차단 (R370 · 대상: %s) — "
                                                                   "작업 폴더를 프로젝트·임시 폴더로 바꾸거나 출력 경로를 절대 경로로 지정" % sysw[:120]}}
+        return Result(0, json.dumps(out, ensure_ascii=False), "")
+    big = _grep_repeat_too_big(cmd)
+    if big:
+        out = {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+                                      "permissionDecisionReason": "[BLOCK] grep 정규식 반복 상한 {..,%d} — GNU grep 이 상태표로 펼쳐 수 GB~수십 GB 를 먹는다 "
+                                                                  "(11-28 09:00 22.7GB·commit 98.5%%·세션 끊김) · 상한을 255 이하로 줄이거나 "
+                                                                  "python 으로 읽고 잘라 쓸 것 (cut -c 로 자르기 등)" % big}}
         return Result(0, json.dumps(out, ensure_ascii=False), "")
     target = _strip_quoted(cmd)
     is_ps = payload.get("tool_name") == "PowerShell" or _PS_HOST.search(cmd)
