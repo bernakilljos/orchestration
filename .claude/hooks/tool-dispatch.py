@@ -386,7 +386,10 @@ def _stop_run(entries, raw_bytes: bytes):
     return results, timings, problems
 
 
-STOP_ASYNC_GATE_SEC = 45.0   # 비동기 실행기가 동기 판정 종료(입력 파이프 EOF)를 기다리는 상한 — settings Stop timeout 30초보다 길게
+# 비동기 실행기가 동기 판정 종료(입력 파이프 EOF)를 기다리는 상한 — settings Stop timeout 30초보다 길게
+#   R375 27차: 고정값 대신 동기 훅 timeout 최대값 + 여유(안전 상한)로 계산 · 정상 경로는 EOF(동기 끝 또는 상위 timeout 으로 부모 종료)가 먼저 옴
+STOP_ASYNC_GATE_MARGIN_SEC = 30.0
+STOP_ASYNC_GATE_SEC = max(float(e[4] or 0) for e in STOP_SYNC) + STOP_ASYNC_GATE_MARGIN_SEC
 
 
 def _stop_detach_async(raw_bytes: bytes, problems: list = None):
@@ -422,18 +425,37 @@ def _stop_detach_async(raw_bytes: bytes, problems: list = None):
     return None
 
 
-def _stop_async_input() -> bytes:
+def _stop_async_input():
     """stop-async 입력 = 길이 머리 + 본문 → 본문을 읽은 뒤 파이프 EOF(동기 판정 끝·부모 종료)를 상한 안에서 기다림.
-    머리가 숫자가 아니면 종전 형식(본문 전체 → EOF)으로 읽는다."""
+    머리가 숫자가 아니면 종전 형식(본문 전체 → EOF)으로 읽는다.
+    R375 27차 검토: 머리·본문 읽기까지 **전부** 같은 상한 안에서 (부모가 쓰다 멈춰도 무한 대기 X) ·
+    반환 = (본문, 문제) — 문제가 있으면(머리 손상·본문 불완전·상한 초과 전 본문 미도착) 호출자는 훅을 돌리지 않고 기록만."""
     buf = sys.stdin.buffer
-    head = buf.readline()
-    if not head.strip().isdigit():
-        return head + buf.read()
-    body = buf.read(int(head.strip()))
-    th = threading.Thread(target=buf.read, daemon=True)   # EOF 까지 (부모가 닫거나 죽으면 끝남)
+    box: dict = {}
+
+    def _read():
+        head = buf.readline(32)
+        box["head"] = head
+        if not head.strip().isdigit():
+            box["body"] = head + buf.read()
+            box["legacy"] = True
+            return
+        n = int(head.strip())
+        box["n"] = n
+        box["body"] = buf.read(n)
+        buf.read()                                   # EOF 까지 (부모가 닫거나 죽으면 끝남)
+        box["eof"] = True
+    th = threading.Thread(target=_read, daemon=True)
     th.start()
     th.join(STOP_ASYNC_GATE_SEC)
-    return body
+    body = box.get("body")
+    if body is None:
+        return b"", f"입력 미도착 ({STOP_ASYNC_GATE_SEC:.0f}초 상한) — 비동기 훅 미실행"
+    if box.get("legacy"):
+        return body, None
+    if len(body) != box["n"]:
+        return b"", f"입력 불완전 ({len(body)}/{box['n']}바이트 · 부모가 쓰다 끊김) — 비동기 훅 미실행 (부분 입력으로 실행 X)"
+    return body, None
 
 
 def _stop_main(event: str) -> int:
@@ -441,8 +463,15 @@ def _stop_main(event: str) -> int:
     from _common import ts_iso_tz, write_dispatch_log
 
     t_start = time.perf_counter()
-    raw_bytes = _stop_async_input() if event == "stop-async" else sys.stdin.buffer.read()
+    in_problem = None
+    if event == "stop-async":
+        raw_bytes, in_problem = _stop_async_input()
+    else:
+        raw_bytes = sys.stdin.buffer.read()
     log = os.path.join(ROOT, ".claude", "logs", "tool-dispatch.log")
+    if event == "stop-async" and in_problem:
+        write_dispatch_log(log, [f"[{ts_iso_tz()}] stop-async skipped: {in_problem}"])
+        return 0
     if event == "stop-async":
         results, timings, problems = _stop_run(STOP_ASYNC, raw_bytes)
         lines = [f"[{ts_iso_tz()}] stop-async total={(time.perf_counter() - t_start) * 1000:.0f}ms "

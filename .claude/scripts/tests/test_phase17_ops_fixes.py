@@ -654,6 +654,30 @@ def test_r375_stop_async_runs_even_if_dispatcher_killed_during_sync(tmp_path):
     assert ok, [n for n in names if not (m / ("a-" + n)).exists()]
 
 
+def test_r375_stop_async_incomplete_input_skips_hooks_and_logs(tmp_path):
+    """R375 27차: 길이 머리보다 짧은 본문(부모가 쓰다 끊김) → 비동기 훅을 부분 입력으로 돌리지 않고 기록만 (무조건 재실행 X)."""
+    w, td, m = _r375_stop_gate_kit(tmp_path)
+    r = subprocess.run([sys.executable, "-X", "utf8", str(w / ".claude" / "hooks" / "tool-dispatch.py"), "stop-async"],
+                       input=b"100\n{\"a\":1}", capture_output=True, timeout=60)
+    assert r.returncode == 0
+    log = (w / ".claude" / "logs" / "tool-dispatch.log").read_text(encoding="utf-8")
+    assert "stop-async skipped" in log and "입력 불완전" in log, log
+    time.sleep(0.5)
+    assert not list(m.glob("a-*"))
+
+
+def test_r375_stop_async_gate_exceeds_settings_stop_timeout():
+    """비동기 실행기 대기 상한은 안전 상한 — 실제 settings Stop timeout 과 동기 훅 timeout 보다 커야 정상 경로(EOF)가 먼저 온다."""
+    s = json.loads((ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    stop_tmo = max(float(h.get("timeout") or 60) for g in s["hooks"]["Stop"] for h in g["hooks"])
+    sys.path.insert(0, str(ROOT / ".claude" / "hooks" / "prompt"))
+    spec = importlib.util.spec_from_file_location("td_r375gate", ROOT / ".claude" / "hooks" / "tool-dispatch.py")
+    td = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(td)
+    assert td.STOP_ASYNC_GATE_SEC > stop_tmo
+    assert td.STOP_ASYNC_GATE_SEC > max(float(e[4]) for e in td.STOP_SYNC)
+
+
 def _weekly_mod():
     import logging
     root_log = logging.getLogger()
@@ -1004,6 +1028,65 @@ def test_r375_spool_replay_cursor_no_fixed_prefix_starvation(tmp_path):
         m.bounded_insert(db, "t", [("INSERT INTO t VALUES(?)", [x])])
     assert 5 in _t_rows(db), _t_rows(db)
     assert len(list(d.glob(".tmp-*"))) == m.SPOOL_SCAN_MAX + 1          # 젊은 임시 파일은 그대로 (지우지 않음)
+
+
+def _t_replay(m, db, budget=5.0):
+    s = m.BoundedSession(db, budget)
+    try:
+        return m.spool_replay(s, db)
+    finally:
+        s.close()
+
+
+def test_r375_spool_list_cut_advances_cursor(tmp_path, monkeypatch):
+    """R375 27차: 이름 나열이 상한에 끊겨도 커서가 처음으로 돌아가지 않고 전진 → 앞쪽 젊은 임시 파일 뒤 이벤트가 반영됨
+    (26차 판 = 끊김을 '다 훑음' 으로 보고 커서 초기화 → 같은 앞부분만 반복)."""
+    m = _sdb_mod()
+    db, _log = _t_db26(tmp_path)
+    d = m.spool_dir(db)
+    d.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(m, "SPOOL_LIST_MAX", 50)
+    for i in range(120):
+        (d / (".tmp-%06d" % i)).write_text("{")
+    _t_spool_one(m, db, 5)
+    for _ in range(8):
+        _t_replay(m, db)
+        if 5 in _t_rows(db):
+            break
+    assert 5 in _t_rows(db)
+    assert len(list(d.glob(".tmp-*"))) == 120
+
+
+def test_r375_spool_cursor_does_not_skip_unprocessed(tmp_path, monkeypatch):
+    """R375 27차: 검사했지만 이번 회차에 손대지 못한 이벤트(회차당 20건 상한)는 커서가 넘어가지 않음 → 다음 회차가 이어서 처리
+    (26차 판 = 처리 전에 커서를 마지막 검사 이름으로 옮겨 21~30번이 뒤로 밀림)."""
+    m = _sdb_mod()
+    db, _log = _t_db26(tmp_path)
+    monkeypatch.setattr(m, "SPOOL_SCAN_MAX", 30)
+    for x in range(1, 61):
+        _t_spool_one(m, db, x)
+    assert _t_replay(m, db) == 20
+    assert _t_replay(m, db) == 20
+    assert set(range(1, 41)) <= set(_t_rows(db)), sorted(_t_rows(db))
+
+
+def test_r375_spool_replay_locked_keeps_cursor(tmp_path):
+    """동시 재생: 다른 재생이 잠금을 쥐고 있으면 이 회차는 아무것도 안 하고 커서도 그대로."""
+    m = _sdb_mod()
+    db, _log = _t_db26(tmp_path)
+    _t_spool_one(m, db, 1)
+    d = m.spool_dir(db)
+    cur = Path(str(d) + ".cursor")
+    cur.write_text("keep", encoding="utf-8")
+    sys.path.insert(0, str(ROOT / ".claude" / "scripts" / "lib"))
+    import proc_lock as pl
+    fd = pl.try_lock(str(d) + ".lock")
+    assert fd is not None
+    try:
+        assert _t_replay(m, db) == 0
+    finally:
+        pl.release(fd)
+    assert cur.read_text(encoding="utf-8") == "keep" and _t_rows(db) == []
 
 
 def test_r375_spool_writer_scan_deadline_preserves_event(tmp_path, monkeypatch):

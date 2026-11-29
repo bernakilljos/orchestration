@@ -258,6 +258,7 @@ SPOOL_APPLIED_DDL = ("CREATE TABLE IF NOT EXISTS hook_spool_applied ("
 SPOOL_MIGRATE_BATCH = 200               # 예전 스풀 이관: 한 번에 옮기는 줄 수 (남은 마감 안에서만 · 진행 위치 기록 후 다음 회차 이어서)
 SPOOL_SCAN_MAX = 2000                   # 재생 1회에 훑는 폴더 항목 상한 (5000건 대기에서도 응답 경로 묶음)
 SPOOL_LIST_MAX = 12000                  # 재생 1회에 이름만 나열하는 항목 상한 (R375 26차 커서 순환용 · 대기 상한 5000 의 2배 + 여유)
+SPOOL_LIST_ITER_MAX = 50000             # 재생 1회 폴더 순회 상한 (R375 27차 · 담는 상한과 분리 · 이 너머는 마감과 함께 다음 회차 · 정상 폴더는 대기 상한 5000 근처)
 
 
 def _ckpt_write(path: Path, obj: dict) -> None:
@@ -520,23 +521,32 @@ def spool_replay(sess: "BoundedSession", db_path, max_events: int = 20) -> int:
     #   뒤쪽 이벤트가 영영 안 보이던 기아 → 이름만 먼저 나열(싼 작업 · 상한)하고 지난 회차 커서 **뒤** 이름부터 검사 (돌려 가며)
     cur_path = Path(str(d) + ".cursor")
     try:
-      cur = cur_path.read_text(encoding="utf-8")[:200].strip()
-    except (OSError, ValueError):
+      with open(cur_path, "rb") as f:          # R375 27차: 커서 읽기도 상한 (전체 읽기 뒤 자르기 X)
+        cur = f.read(256).decode("utf-8", "replace").strip()
+    except OSError:
       cur = ""
-    ents, k, capped, last = [], 0, False, ""
+    # R375 27차 검토: 나열이 상한·마감으로 끊겨도 커서가 처음으로 돌아가 같은 앞부분만 모으던 것 → 나열 중에 커서 뒤/앞을 나눠 담고
+    #   어느 쪽이든 넘친(버린) 항목이 있으면 '끊김' 으로 보고 커서를 전진 (처음으로 초기화 X)
+    after, wrap, k, list_cut, capped, last = [], [], 0, False, False, ""
     with os.scandir(d) as it:
       for e in it:
         k += 1
-        if k > SPOOL_LIST_MAX or (k % 500 == 0 and sess.remaining() <= 0.1):
+        if k > SPOOL_LIST_ITER_MAX or (k % 500 == 0 and sess.remaining() <= 0.1):
+          list_cut = True
           break
-        ents.append(e)
-    ents.sort(key=lambda e: (bool(cur) and e.name <= cur, e.name))
+        grp = after if (not cur or e.name > cur) else wrap
+        if len(grp) < SPOOL_LIST_MAX:
+          grp.append(e)
+        else:
+          list_cut = True
+    ents = sorted(after, key=lambda e: e.name) + sorted(wrap, key=lambda e: e.name)
     for e in ents:
         scanned += 1
         if scanned > SPOOL_SCAN_MAX or (scanned % 200 == 0 and sess.remaining() <= 0.1):
           capped = True
           break                                # 큰 대기열에서도 한 회차 훑기량 묶음 (나머지는 다음 회차)
-        last = e.name
+        if not cur or e.name > cur:
+          last = e.name                        # 커서는 '커서 뒤' 묶음 안에서만 전진 (앞 묶음 이름으로 되돌아가지 않게)
         if not e.is_file():
           continue
         nm = e.name
@@ -580,15 +590,13 @@ def spool_replay(sess: "BoundedSession", db_path, max_events: int = 20) -> int:
             pass
         elif nm.endswith(".json"):
           names.append(nm)
-    new_cur = last if capped else ""        # 다 훑었으면 커서 초기화 · 상한에 걸렸으면 다음 회차는 그 뒤부터
-    if new_cur != cur:
-      try:
-        cur_path.write_text(new_cur, encoding="utf-8")
-      except OSError:
-        pass                                   # 커서는 힌트 — 못 쓰면 다음 회차가 처음부터 (정확성 영향 X)
+    # (R375 27차: 커서 기록은 아래 처리 뒤로 옮김) 다 훑었으면 커서 초기화 · 상한에 걸렸으면 다음 회차는 그 뒤부터
+    #   커서는 힌트 — 못 쓰면 다음 회차가 처음부터 (정확성 영향 X)
+    attempted = set()
     for name in heapq.nsmallest(max_events, names):
       if sess.remaining() <= 0.05:
         break
+      attempted.add(name)
       src, inf = d / name, d / (name[:-5] + ".inflight")
       try:
         os.replace(src, inf)
@@ -640,6 +648,19 @@ def spool_replay(sess: "BoundedSession", db_path, max_events: int = 20) -> int:
           os.replace(inf, d / (name[:-5] + ".done"))
         except OSError:
           pass                                   # 남은 .inflight 는 다음 회차가 증거로 정리 (재생 X)
+    # 커서는 **처리 뒤** 기록 (R375 27차: 처리 전에 전진해 못 다룬 이벤트를 건너뛰던 것) — 다 훑었으면 초기화 ·
+    #   끊겼으면 마지막 검사 이름 · 단 이번에 검사했지만 손대지 못한 이벤트가 있으면 그 이름 바로 앞까지만
+    new_cur = (last or "") if (capped or list_cut) else ""
+    if (capped or list_cut) and not last:
+      new_cur = ""                             # 커서 뒤가 비었으면 한 바퀴 끝 → 처음부터
+    pend = [n for n in names if n not in attempted]
+    if new_cur and pend and min(pend) <= new_cur:
+      new_cur = min(pend)[:-1]
+    if new_cur != cur:
+      try:
+        cur_path.write_text(new_cur, encoding="utf-8")
+      except OSError:
+        pass                                   # 커서는 힌트 — 못 쓰면 다음 회차가 처음부터 (정확성 영향 X)
   except Exception as e:  # noqa: BLE001
     _spool_diag(db_path, f"spool replay 실패: {type(e).__name__}")
   finally:
