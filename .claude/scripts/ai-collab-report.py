@@ -376,13 +376,19 @@ def cmd_report(rid: str, base: str = "", status: str = "", head_override: str = 
     answered = {p: (v or {}).get("blob") for p, v in (st.get("inflight") or {}).items()
                 if (v or {}).get("blob") and p in (f".ai-collab/requests/{rid}.md", f".ai-collab/reviews/{rid}.md")
                 and _received(p, (v or {}).get("blob"))}
-    for p in answered:
+    _LAST_CT.clear()
+    _last_commit_times()
+    for p, b in answered.items():
         # R375 34차 검토 P0: 그 판을 받기 전 커밋(head)으로 답하면 응답 계약(_linked_commit: 판을 바꾼 커밋의 후손)을 못 넘어
         #   임대가 끝날 때마다 재전달된다 (32차 1f9e8887 실측) → 기록은 그대로 두고 원인을 바로 알린다 (차단 X)
-        src = _git("log", "-1", "--format=%H", "--", p)
-        if src and not _is_ancestor(src, head):
-            print(f"[ai-collab] 경고: head {head[:8]} 는 {p} 의 지금 판({src[:8]})을 받기 전 커밋 — 이 판에 답한 것으로 "
-                  "인정되지 않아 재전달됩니다 (판을 병합한 뒤의 작업 커밋으로 보고)", file=sys.stderr)
+        # R375 36차 검토 P0: 경고가 로컬 git log 로 출처를 따로 구해 poll 의 판정(원격 기준 _LAST_CT)과 어긋날 수 있었다 →
+        #   poll 과 같은 함수·같은 출처(_linked_commit · 리뷰면 reviewed_commit 제외)로 판정
+        sc = _blob_fm(b).get("reviewed_commit", "") if p.startswith(".ai-collab/reviews/") else ""
+        if not _linked_commit(p, head, sc if _SHA40.fullmatch(sc) else ""):
+            src = (_LAST_CT.get("h") or {}).get(p, "")
+            print(f"[ai-collab] 경고: head {head[:8]} 는 {p} 의 지금 판(원격 {src[:8] or '확인 불가'})에 대한 응답 계약 미충족 — "
+                  "그 판을 받기 전 커밋·리뷰가 본 커밋과 같음·출처 확인 불가 중 하나 → 재전달됩니다 "
+                  "(판을 병합한 뒤의 작업 커밋으로 보고)", file=sys.stderr)
     st["requests"][rid] = {"head_commit": head, "base_commit": base, "range_tip": tip, "status": status,
                            "report": f"reports/{rid}.md", "reported_at": now, "reviewed": False, "items_sig": sig,
                            **({"answered": answered} if answered else {}),
@@ -568,6 +574,14 @@ def _lease_sec() -> int:
         return max(60, int(os.environ.get("AI_COLLAB_LEASE_SEC", "1200")))
     except ValueError:
         return 1200
+
+
+def _hold_sec() -> int:
+    """같은 판 처리 중 임대 갱신 상한 (첫 전달부터) — 기본 임대 6배 · AI_COLLAB_HOLD_SEC 로 조정."""
+    try:
+        return max(_lease_sec(), int(os.environ.get("AI_COLLAB_HOLD_SEC", str(_lease_sec() * 6))))
+    except ValueError:
+        return _lease_sec() * 6
 
 
 def _reported_after_change(st: dict, rid: str, path: str) -> bool:
@@ -814,6 +828,40 @@ def pending_lines(fetch_timeout: float = 8.0) -> list:
     return res
 
 
+_DELIVER_MAX = 4000      # 한 판 전달 본문 상한 (매 poll 장문 전체를 모델에 넘기지 않음)
+_DELIVER_DIFF_MAX = 12000
+
+
+def _delivery_text(st: dict, path: str, blob: str, prev_inflight: str = "") -> str:
+    """R375 36차 검토 P0: 종전 cat-file[:4000] = 앞부분만 → 51,663자 리뷰 맨 끝의 새 지시가 잘려 전달되지 않았다.
+    상한 안 = 전체 · 넘으면 ① 이전에 받은 판(답한 판·처리 확정 판·직전 전달 판)이 있으면 그 판 대비 추가·변경 줄만
+    ② 없으면 머리말 + 마지막 절. 잘랐으면 전체 글자 수·blob·전체 읽기 명령을 맨 앞에 표시 (조용한 잘림 X)."""
+    full = _git("cat-file", "-p", blob)
+    if len(full) <= _DELIVER_MAX:
+        return full
+    m = _ACK_PATH.fullmatch(path)
+    rid = m.group(2) if m else ""
+    prev = [b for b in (((st.get("requests") or {}).get(rid) or {}).get("answered", {}).get(path, ""),
+                        (st.get("seen") or {}).get(path, ""), prev_inflight) if b and b != blob]
+    old = _git("cat-file", "-p", prev[0]) if prev else ""
+    note = f"[전체 {len(full)}자 · blob {blob} · 전체: git cat-file -p {blob}]"
+    if old:
+        import difflib
+        a, b = old.splitlines(), full.splitlines()
+        add = [ln for tag, _, _, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes()
+               if tag in ("insert", "replace") for ln in b[j1:j2]]
+        body = "\n".join(add)
+        cut = len(body) > _DELIVER_DIFF_MAX
+        return (f"{note} 이전 판 {prev[0][:8]} 대비 추가·변경 줄만{' (추가분도 잘림)' if cut else ''}\n"
+                + body[:_DELIVER_DIFF_MAX])
+    fm_end = full.find("\n---", 4) + 4 if full.startswith("---") else 0
+    last = full.rfind("\n## ")
+    tail = full[last + 1:] if last > fm_end else full[-_DELIVER_MAX:]
+    cut = len(tail) > _DELIVER_DIFF_MAX
+    return (f"{note} 머리말 + 마지막 절만{' (마지막 절도 잘림)' if cut else ''}\n"
+            + full[:fm_end].rstrip() + "\n…\n" + tail[:_DELIVER_DIFF_MAX])
+
+
 def cmd_poll() -> int:
     """R330 5분 주기 확인 1회분 — origin 을 받아 requests/·reviews/ 에서 아직 처리 확정 안 된 파일만 알린다.
     새 파일 있음 = 0 (내용 출력 · «처리 중» 표시) · 없음·처리 중만 = 3 · fetch 실패 = 2 · 원격 기본 브랜치 미확인 = 4 (BLOCKED). 실행·승인으로 간주하지 않는다.
@@ -872,11 +920,26 @@ def cmd_poll() -> int:
             if age < _lease_sec() * (2 ** min(n, 4)):
                 busy.append(path)
                 continue
+            # R375 36차 검토 P0: 작업 한 바퀴(약 40분)가 임대(20분)보다 길어 처리 중인 같은 판이 재전달됐다 →
+            #   전달 뒤 새 작업 커밋이 생겼으면(세션 살아 있음 = 하트비트) 임대만 갱신 · 없으면 죽은 세션 → 종전대로 재전달 ·
+            #   첫 전달부터 상한(_hold_sec) 넘으면 갱신 X (무한 임대 금지)
+            try:
+                hold = (now - datetime.fromisoformat(cur.get("first") or cur.get("at", ""))).total_seconds()
+            except ValueError:
+                hold = float("inf")
+            wh = _work_head()
+            if cur.get("wh") and wh and wh != cur["wh"] and hold < _hold_sec():
+                inflight[path] = {**cur, "at": now.isoformat(timespec="seconds"), "wh": wh}
+                busy.append(path)
+                changed = True
+                continue
         # R375 34차 검토 P0: 종전 bool(cur) = 이 경로에 예전 판 기록만 있어도 true → 새 판(2666860d)이 «재전달» 로 보였다 ·
         #   재전달 = 같은 판을 다시 보냄일 때만 (새 판은 즉시 전달 · 표시 false)
-        new.append({"path": path, "blob": blob, "text": _git("cat-file", "-p", blob)[:4000],
+        new.append({"path": path, "blob": blob, "text": _delivery_text(st, path, blob, cur.get("blob", "")),
                     "redelivery": same})
-        inflight[path] = {"blob": blob, "at": now.isoformat(timespec="seconds"), "n": (n + 1) if same else 0}
+        inflight[path] = {"blob": blob, "at": now.isoformat(timespec="seconds"), "n": (n + 1) if same else 0,
+                          "first": (cur.get("first") or cur.get("at")) if same else now.isoformat(timespec="seconds"),
+                          "wh": _work_head()}
         changed = True
     _gc_save()
     _write_pending_cache([f"- {'리뷰' if '/reviews/' in p else '지시'} {Path(p).stem}: 미처리 (`{p}`)"

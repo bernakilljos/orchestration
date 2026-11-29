@@ -477,6 +477,9 @@ def test_r375h_legacy_state_record_needs_commit_link(tmp_path):
     st["requests"]["R1"]["head_commit"] = old_head                           # 지시 이전 커밋을 가리키는 옛 기록
     stp.write_text(json.dumps(st, ensure_ascii=False), encoding="utf-8")
     _age_inflight(r)
+    # R375 36차: 전달 뒤 작업 커밋(_merge_origin 의 w.txt)이 있어 첫 만료는 임대 갱신(세션 살아 있음) → 새 커밋 없이 다시 만료되면 재전달
+    assert _run(r, "poll").returncode == 3
+    _age_inflight(r)
     again = _run(r, "poll")
     assert again.returncode == 0 and "지시 A" in again.stdout, again.stdout   # 시각만으로는 답함 X
 
@@ -637,3 +640,78 @@ def test_r375_report_warns_when_head_predates_review(tmp_path):
 def test_r375_report_no_warning_after_merging_review(tmp_path):
     out = _review_then_report(tmp_path, merge_first=True)
     assert out.returncode == 0 and "받기 전 커밋" not in out.stderr
+
+
+def test_r375_long_review_delivers_latest_section_not_head(tmp_path):
+    """R375 36차 검토 P0: poll 이 본문 앞 4000자만 넘겨 긴 리뷰 맨 끝의 새 지시가 잘렸다 →
+    처음 판 = 머리말 + 마지막 절 · 다음 판 = 이전 판 대비 추가분 · 잘렸으면 전체 글자 수·blob·전체 읽기 명령을 표시."""
+    r = _repo(tmp_path)
+    other = _origin(tmp_path, r)
+    head = '---\nrequest_id: "R1"\nverdict: "changes_requested"\n---\n'
+    body = "".join(f"## {i}차 검토\n" + ("옛 내용 " * 120) + "\n\n" for i in range(1, 12))
+    _push_file(other, ".ai-collab/reviews/R1.md", head + body + "## 12차 실행 지시\n마지막절고유표식 A\n")
+    first = _run(r, "poll")
+    assert first.returncode == 0 and "마지막절고유표식 A" in first.stdout and "cat-file -p" in first.stdout
+    subprocess.run(["git", "-C", str(r), "merge", "-q", "--no-edit", "origin/main"], check=True, capture_output=True)
+    _push_file(other, ".ai-collab/reviews/R1.md",
+               head.replace('"R1"', '"R1"\nreviewed_commit: "x"') + body + "## 12차 실행 지시\n마지막절고유표식 A\n"
+               + "## 13차 실행 지시\n새지시고유표식 B\n")
+    second = _run(r, "poll")
+    assert second.returncode == 0 and "새지시고유표식 B" in second.stdout and "추가" in second.stdout
+    assert "옛 내용 옛 내용 옛 내용" not in second.stdout                   # 전체 장문을 매번 넘기지 않음
+
+
+def test_r375_short_review_delivered_whole(tmp_path):
+    r = _repo(tmp_path)
+    other = _origin(tmp_path, r)
+    _push_file(other, ".ai-collab/reviews/R1.md", '---\nrequest_id: "R1"\nverdict: "changes_requested"\n---\n짧은 전체\n')
+    out = _run(r, "poll")
+    assert out.returncode == 0 and "짧은 전체" in out.stdout and "cat-file -p" not in out.stdout
+
+
+def _set_inflight(r, **kv):
+    st = _state(r)
+    from datetime import datetime, timedelta, timezone
+    for v in st.get("inflight", {}).values():
+        for k, sec in kv.items():
+            v[k] = (datetime.now(timezone.utc) - timedelta(seconds=sec)).isoformat(timespec="seconds")
+    (r / ".ai-collab" / "state.json").write_text(json.dumps(st), encoding="utf-8")
+
+
+def _lease_kit(tmp_path):
+    r = _repo(tmp_path)
+    other = _origin(tmp_path, r)
+    _push_file(other, ".ai-collab/reviews/R1.md", '---\nrequest_id: "R1"\nverdict: "changes_requested"\n---\n판 A\n')
+    assert _run(r, "poll").returncode == 0
+    return r, other
+
+
+def test_r375_lease_renewed_while_work_commits_progress(tmp_path):
+    """R375 36차 검토 P0: 임대가 끝나도 전달 뒤 새 작업 커밋이 있으면(세션 살아 있음) 같은 판 재전달 X · 임대만 갱신."""
+    r, _ = _lease_kit(tmp_path)
+    _set_inflight(r, at=3600)
+    _commit_msg(r, "w.txt", "w", "fix: 처리 중 R1")
+    out = _run(r, "poll")
+    assert out.returncode == 3 and "판 A" not in out.stdout
+    ent = _state(r)["inflight"][".ai-collab/reviews/R1.md"]
+    assert ent.get("n", 0) == 0                                          # 재전달 횟수 증가 X (백오프와 별개)
+
+
+def test_r375_lease_redelivers_dead_session_and_after_hold_cap(tmp_path):
+    """새 작업 커밋 없음 = 죽은 세션 → 재전달 · 커밋이 있어도 첫 전달부터 상한(기본 임대 6배) 넘으면 재전달 (무한 임대 X)."""
+    r, _ = _lease_kit(tmp_path)
+    _set_inflight(r, at=3600)
+    dead = _run(r, "poll")
+    assert dead.returncode == 0 and '"redelivery": true' in dead.stdout
+    _set_inflight(r, at=3600 * 4, first=3600 * 3)
+    _commit_msg(r, "w.txt", "w", "fix: 오래 처리 R1")
+    capped = _run(r, "poll")
+    assert capped.returncode == 0 and '"redelivery": true' in capped.stdout
+
+
+def test_r375_new_blob_delivered_during_renewed_lease(tmp_path):
+    r, other = _lease_kit(tmp_path)
+    _commit_msg(r, "w.txt", "w", "fix: 처리 중 R1")
+    _push_file(other, ".ai-collab/reviews/R1.md", '---\nrequest_id: "R1"\nverdict: "changes_requested"\n---\n판 B\n')
+    out = _run(r, "poll")
+    assert out.returncode == 0 and "판 B" in out.stdout and '"redelivery": false' in out.stdout

@@ -818,9 +818,15 @@ def _r375_flag_offenders(src: str, allow=()):
         if tgt:
             assigns.setdefault((scope_of(n), tgt), []).append(val)
 
+    # R375 36차 검토: 모듈 안에서 헬퍼 이름을 직접 정의(가림)하면 그 정의의 return 값으로 평가 (이름만 보고 정상 처리 X)
+    local_defs = {n.name: n for n in tree.body if isinstance(n, (_ast.FunctionDef, _ast.AsyncFunctionDef))}
+
     def lookup(name, sc):
         while True:
             if (sc, name) in assigns:
+                if sc is not None and name in params.get(sc, ()):
+                    # R375 36차 검토: 인자에 조건부로 대입하면 대입 안 된 갈래로 인자가 그대로 흐른다 → 출처 불명 후보 추가
+                    return assigns[(sc, name)] + [_ast.Constant(value=None)]
                 return assigns[(sc, name)]
             if sc is not None and name in params.get(sc, ()):
                 return None                                  # 함수 인자 — 호출자마다 다름 = 출처 불명
@@ -867,6 +873,9 @@ def _r375_flag_offenders(src: str, allow=()):
             if fn == "getattr" and len(x.args) >= 2 and isinstance(x.args[1], _ast.Constant) \
                     and x.args[1].value in _R375_FLAG_NAMES:
                 return _R375_FLAG_NAMES[x.args[1].value]      # getattr(subprocess, "CREATE_NO_WINDOW", 0)
+            if fn in _R375_HELPERS and isinstance(x.func, _ast.Name) and fn in local_defs:
+                rets = [r.value for r in _ast.walk(local_defs[fn]) if isinstance(r, _ast.Return) and r.value is not None]
+                return merge([ev(r, local_defs[fn], depth + 1) for r in rets]) if rets else None
             return "helper" if fn in _R375_HELPERS else None
         if isinstance(x, _ast.IfExp):
             return merge([ev(x.body, sc, depth + 1), ev(x.orelse, sc, depth + 1)])
@@ -876,6 +885,18 @@ def _r375_flag_offenders(src: str, allow=()):
     for n in _ast.walk(tree):
         if isinstance(n, _ast.Call):
             vals += [(k.value, n) for k in n.keywords if k.arg == "creationflags"]
+            fa = n.func.attr if isinstance(n.func, _ast.Attribute) else ""
+            # R375 36차 검토: kw.setdefault('creationflags', v)
+            if fa == "setdefault" and len(n.args) >= 2 and isinstance(n.args[0], _ast.Constant) \
+                    and n.args[0].value == "creationflags":
+                vals.append((n.args[1], n))
+            # R375 36차 검토: 함수의 **kwargs 를 subprocess 호출에 그대로 넘기면 호출자가 위험 비트를 넣을 수 있다 → 출처 불명
+            if fa in ("Popen", "run", "call", "check_call", "check_output"):
+                sc0 = scope_of(n)
+                kwn = sc0.args.kwarg.arg if isinstance(sc0, _FN) and sc0.args.kwarg is not None else ""
+                if kwn and any(k.arg is None and isinstance(k.value, _ast.Name) and k.value.id == kwn
+                               for k in n.keywords):
+                    vals.append((_ast.Constant(value=None), n))
         elif isinstance(n, _ast.Dict):
             vals += [(v, n) for k, v in zip(n.keys, n.values)
                      if isinstance(k, _ast.Constant) and k.value == "creationflags"]
@@ -921,6 +942,15 @@ R375_GATE_BAD = {
                      "def g():\n  b = child_creationflags()\n  for f in (b, b | 8):\n"
                      "    subprocess.Popen(['x'], creationflags=f)\n"),
     "반복 대상 계산 불가": ("import subprocess\ndef g(xs):\n  for f in xs:\n    subprocess.Popen(['x'], creationflags=f)\n"),
+    # R375 36차 검토 표적 검증에서 입증된 결함 4
+    "인자에 조건부 헬퍼 대입": ("from _common import child_creationflags\nimport subprocess, os\n"
+                       "def g(f):\n  if os.name == 'nt':\n    f = child_creationflags()\n"
+                       "  subprocess.Popen(['x'], creationflags=f)\n"),
+    "헬퍼 이름 가림(위험 반환)": ("import subprocess\ndef child_creationflags():\n  return 0x8\n"
+                         "subprocess.Popen(['x'], creationflags=child_creationflags())\n"),
+    "**kwargs 그대로 전달": "import subprocess\ndef g(**kw):\n  subprocess.Popen(['x'], **kw)\n",
+    "setdefault 위험": ("import subprocess\ndef g():\n  kw = {}\n  kw.setdefault('creationflags', 8)\n"
+                      "  subprocess.Popen(['x'], **kw)\n"),
 }
 R375_GATE_GOOD = {
     "헬퍼": "from _common import child_creationflags\nimport subprocess\nsubprocess.Popen(['x'], creationflags=child_creationflags())\n",
@@ -937,6 +967,10 @@ R375_GATE_GOOD = {
     "getattr 숨김": "import subprocess\nsubprocess.run(['x'], creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))\n",
     "모듈 헬퍼 변수": ("from _common import child_creationflags\nimport subprocess\nNOWIN = child_creationflags()\n"
                  "def g():\n  subprocess.Popen(['x'], creationflags=NOWIN)\n"),
+    "헬퍼 이름 가림(안전 반환)": ("import subprocess\ndef child_creationflags():\n  return 0x08000000\n"
+                         "subprocess.Popen(['x'], creationflags=child_creationflags())\n"),
+    "kwargs 있어도 고정 dict 전달": ("import subprocess\ndef g(**opts):\n  kw = {'creationflags': 0x08000000}\n"
+                             "  subprocess.Popen(['x'], **kw)\n"),
 }
 
 
