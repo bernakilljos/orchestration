@@ -177,6 +177,7 @@ def _spawn_start(sp, raw_bytes: bytes) -> dict:
     def _comm():
         try:
             o, e = proc.communicate(raw_bytes)
+            box["t1"] = time.perf_counter()   # R375 25차: 실제 종료 시각 (앞 훅 수거 대기까지 더해지던 계측 왜곡 제거)
             box["res"] = (proc.returncode, o, e)
         except BaseException as ex:  # noqa: BLE001
             box["err"] = f"COMM-FAIL: {type(ex).__name__}: {ex}"
@@ -356,6 +357,7 @@ def _stop_spawn(entry, raw_bytes: bytes) -> dict:
     def _comm():
         try:
             o, e = proc.communicate(raw_bytes)
+            box["t1"] = time.perf_counter()   # R375 25차: 실제 종료 시각 (앞 훅 수거 대기까지 더해지던 계측 왜곡 제거)
             box["res"] = (proc.returncode, o, e)
         except BaseException as ex:  # noqa: BLE001
             box["err"] = f"COMM-FAIL: {type(ex).__name__}: {ex}"
@@ -377,7 +379,7 @@ def _stop_run(entries, raw_bytes: bytes):
             continue
         remain = max(0.1, tmo - (time.perf_counter() - b.get("t0", time.perf_counter())))
         res, perr = _spawn_collect(b, remain)
-        timings.append((name, (time.perf_counter() - b.get("t0", time.perf_counter())) * 1000))
+        timings.append((name, (b.get("t1") or time.perf_counter()) * 1000 - b.get("t0", time.perf_counter()) * 1000))
         if perr:
             problems.append(f"{name}: {perr}")
         results.append((name, res))
@@ -424,8 +426,10 @@ def _stop_main(event: str) -> int:
         lines += [f"[{ts_iso_tz()}]   rc {n}={r.rc}" for n, r in results if r is not None and r.rc not in (0,)]
         write_dispatch_log(log, lines)
         return 0
-    detached = _stop_detach_async(raw_bytes)
+    # R375 25차: 동기 판정 3개를 먼저 끝내고 비동기 15개를 분리 실행 — 동시에 띄우면 프로세스 15개와 CPU 를 다퉈
+    #   응답 끝 대기(p50 2.1초)가 단독 실행(약 0.8초)보다 길어졌다 · 비동기 훅은 응답을 붙잡지 않으므로 순서만 뒤로
     results, timings, problems = _stop_run(STOP_SYNC, raw_bytes)
+    detached = _stop_detach_async(raw_bytes)
     if not detached:   # 분리 실행이 막힌 환경: 응답이 늦어지더라도 비동기 훅이 빠지지 않게 여기서 돌린다
         r2, t2, p2 = _stop_run(STOP_ASYNC, raw_bytes)
         timings += t2

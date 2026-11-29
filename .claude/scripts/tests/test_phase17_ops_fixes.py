@@ -9,6 +9,7 @@ import ast
 import importlib.util
 import json
 import os
+import re
 import sqlite3
 import subprocess
 import sys
@@ -578,6 +579,45 @@ def test_r363_stop_dispatcher_passes_when_no_block(tmp_path):
     r = subprocess.run([sys.executable, "-X", "utf8", str(w / ".claude" / "hooks" / "tool-dispatch.py"), "stop"],
                        input=b"{}", capture_output=True, timeout=60)
     assert r.returncode == 0 and r.stdout == b"" and r.stderr == b""
+
+
+def test_r375_stop_async_starts_after_sync_and_timing_is_own(tmp_path):
+    """R375 25차: 비동기 15개는 동기 판정 3개가 끝난 뒤 시작 (동시 기동하면 CPU 를 다퉈 응답 대기가 늘어남) ·
+    로그의 훅별 시간 = 그 훅 자신의 실행 시간 (앞 훅 수거 대기가 더해지던 계측 왜곡 X)."""
+    w, td = _stop_kit(tmp_path)
+    m = tmp_path / "marks"
+    m.mkdir()
+    M = m.as_posix()
+
+    def put(rel, body):
+        p = w.joinpath(*rel.split("/"))
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(body, encoding="utf-8", newline="\n")
+    for name, interp, rel, args, tmo, env in td.STOP_ASYNC:
+        if interp == "python":
+            put(rel, "import sys,time\nsys.stdin.read()\nopen(r'%s/a-%s','w').write(str(time.time()))\n" % (M, name))
+        else:
+            put(rel, "#!/usr/bin/env bash\ncat >/dev/null\npython -c \"import time;open(r'%s/a-%s','w').write(str(time.time()))\"\n"
+                % (M, name))
+    put(".claude/hooks/stop-request-ledger-gate.sh",
+        "#!/usr/bin/env bash\ncat >/dev/null\nsleep 2\npython -c \"import time;open(r'%s/s-end','w').write(str(time.time()))\"\n" % M)
+    put(".claude/hooks/stop-standing-gate.sh", "#!/usr/bin/env bash\ncat >/dev/null\nexit 0\n")
+    put(".claude/hooks/stop-six-guards.sh", "#!/usr/bin/env bash\ncat >/dev/null\nexit 0\n")
+    r = subprocess.run([sys.executable, "-X", "utf8", str(w / ".claude" / "hooks" / "tool-dispatch.py"), "stop"],
+                       input=b"{}", capture_output=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    names = [e[0] for e in td.STOP_ASYNC]
+    for _ in range(200):
+        if all((m / ("a-" + n)).exists() for n in names):
+            break
+        time.sleep(0.1)
+    s_end = float((m / "s-end").read_text())
+    starts = {n: float((m / ("a-" + n)).read_text()) for n in names}
+    assert min(starts.values()) >= s_end, {n: round(t - s_end, 2) for n, t in starts.items() if t < s_end}
+    line = [ln for ln in (w / ".claude" / "logs" / "tool-dispatch.log").read_text(encoding="utf-8").splitlines()
+            if "] stop total=" in ln][-1]
+    ms = dict(re.findall(r" ([\w-]+)=(\d+)", line))
+    assert int(ms["stop-request-ledger-gate"]) >= 1800 and int(ms["stop-standing-gate"]) < 1500, line
 
 
 def test_r363_settings_stop_is_single_dispatcher_and_retired_for_targets():
