@@ -778,6 +778,27 @@ def test_r376_no_detached_process_spawn_in_hooks_and_scripts():
                 if _re.search(r"0x0*8000000\s*\|\s*0x0*8\b|0x0*8\s*\|\s*0x0*8000000|0x08000008", code):
                     offenders.append(f"{f.relative_to(ROOT)}:{i}")
     assert offenders == [], offenders
+    # R375 29차(리뷰 P0 재발 방지 게이트): plugins/ 까지 · 이름 상수(DETACHED_PROCESS·CREATE_NEW_CONSOLE) 와 16진 0x8·0x10 비트를
+    #   코드 토큰에서만 탐지 (문서 문자열·주석 제외) — 공통 헬퍼(child_creationflags) 를 우회하는 새 호출부를 CI 에서 잡는다
+    import io as _io
+    import tokenize as _tk
+    bad_names = {"DETACHED_PROCESS", "CREATE_NEW_CONSOLE"}
+    sym = []
+    for base in (ROOT / ".claude" / "hooks", ROOT / ".claude" / "scripts", ROOT / "plugins"):
+        for f in base.rglob("*.py"):
+            if "tests" in f.parts or "__pycache__" in f.parts:
+                continue
+            try:
+                toks = list(_tk.generate_tokens(_io.StringIO(f.read_text(encoding="utf-8", errors="replace")).readline))
+            except (_tk.TokenError, SyntaxError, IndentationError):
+                continue
+            for t in toks:
+                if (t.type == _tk.NAME and t.string in bad_names) or \
+                   (t.type == _tk.NUMBER and t.string.lower() in ("0x8", "0x08", "0x00000008", "0x10", "0x00000010", "0x08000008")):
+                    line = t.line
+                    if "creationflags" in line or t.type == _tk.NAME:
+                        sym.append(f"{f.relative_to(ROOT)}:{t.start[0]}")
+    assert sym == [], sym
     for rel, fn in ((".claude/scripts/ai-collab-report.py", "_child_creationflags"),
                     (".claude/scripts/statusline_context.py", "_child_creationflags")):
         spec = importlib.util.spec_from_file_location("_r376_" + fn + str(len(rel)), ROOT / rel)
