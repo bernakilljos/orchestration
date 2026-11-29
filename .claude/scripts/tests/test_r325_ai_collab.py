@@ -553,3 +553,50 @@ def test_r364_redelivery_backs_off_when_content_unchanged(tmp_path):
     _push_file(other, ".ai-collab/requests/R8.md", '---\nrequest_id: "R8"\n---\n지시 B (바뀜)\n')
     out = _run(r, "poll")
     assert out.returncode == 0 and "지시 B" in out.stdout                   # 내용 변경 = 백오프 초기화 · 즉시 전달
+
+
+def _report_link_kit(tmp_path):
+    """작업 커밋 → 보고 → 게시 커밋까지 만든 저장소 · (저장소, 작업 SHA, 옆 가지 시작점)."""
+    r = _repo(tmp_path)
+    fork = subprocess.run(["git", "-C", str(r), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    _commit_msg(r, "w.txt", "w", "feat: 작업 R1")
+    work = subprocess.run(["git", "-C", str(r), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    assert _run(r, "report", "R1").returncode == 0
+    subprocess.run(["git", "-C", str(r), "add", ".ai-collab"], check=True)
+    subprocess.run(["git", "-C", str(r), "commit", "-q", "-m", "docs: 보고서 게시 R1"], check=True)
+    return r, work, fork
+
+
+def _set_r1_partial(r):
+    p = r / ".claude" / "state" / "request-ledger.json"
+    led = json.loads(p.read_text(encoding="utf-8"))
+    led["requests"][0].update(status="verified", verification="PARTIAL", evidence="다른 근거")   # 지문이 바뀌어 재보고
+    p.write_text(json.dumps(led, ensure_ascii=False), encoding="utf-8")
+
+
+def test_r375_report_after_merge_keeps_work_head(tmp_path):
+    """R375 32차 후속 P0: 보고 뒤 다른 PC 커밋을 병합(병합 커밋)하고 다시 보고해도 head 가 병합 커밋이 아니라 실제 작업 커밋 ·
+    commit_link verified (31차 보충: head=병합 50e87875 · unverified 였던 결함)."""
+    r, work, fork = _report_link_kit(tmp_path)
+    g = lambda *a: subprocess.run(["git", "-C", str(r), *a], check=True, capture_output=True)
+    g("checkout", "-q", "-b", "other", fork)
+    _commit_msg(r, "o.txt", "o", "fix: 다른 PC 작업")
+    g("checkout", "-q", "main")
+    g("merge", "-q", "--no-ff", "-m", "Merge other", "other")
+    _set_r1_partial(r)
+    assert _run(r, "report", "R1").returncode == 0
+    ent = _state(r)["requests"]["R1"]
+    rep = (r / ".ai-collab" / "reports" / "R1.md").read_text(encoding="utf-8")
+    assert ent["head_commit"] == work and 'commit_link: "verified"' in rep and "o.txt" not in rep
+
+
+def test_r375_report_after_fast_forward_other_pc_keeps_work_head(tmp_path):
+    """같은 상황에서 다른 PC 커밋이 병합 커밋 없이(fast-forward·rebase) 위에 쌓여도 이전 보고 범위에서 작업 커밋을 다시 찾는다 ·
+    다른 PC 변경은 섞이지 않는다."""
+    r, work, _ = _report_link_kit(tmp_path)
+    _commit_msg(r, "o.txt", "o", "fix: 다른 PC 작업")
+    _set_r1_partial(r)
+    assert _run(r, "report", "R1").returncode == 0
+    ent = _state(r)["requests"]["R1"]
+    rep = (r / ".ai-collab" / "reports" / "R1.md").read_text(encoding="utf-8")
+    assert ent["head_commit"] == work and 'commit_link: "verified"' in rep and "o.txt" not in rep

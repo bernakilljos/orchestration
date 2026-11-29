@@ -206,8 +206,10 @@ def _publication_only(commit: str) -> bool:
 
 
 def _work_head() -> str:
-    """HEAD 에서 거슬러 올라가 보고서 게시 커밋을 건너뛴 첫 작업 커밋."""
-    for c in _git("rev-list", "--max-count=50", "HEAD").splitlines():
+    """HEAD 에서 거슬러 올라가 보고서 게시 커밋을 건너뛴 첫 작업 커밋.
+    R375 32차 후속 P0: 다른 PC 병합 커밋은 작업 커밋이 아니다 — 31차 보충 보고가 병합 50e87875 를 tip 으로 잡아
+    head=병합 · commit_link unverified 가 됐다 → 이 저장소 줄기(first-parent)만 따라가며 병합 커밋도 건너뛴다."""
+    for c in _git("rev-list", "--first-parent", "--no-merges", "--max-count=50", "HEAD").splitlines():
         if not _publication_only(c):
             return c
     return _git("rev-parse", "HEAD")
@@ -274,6 +276,14 @@ def cmd_report(rid: str, base: str = "", status: str = "", head_override: str = 
         print(f"[ai-collab] 기준 커밋 없음: {base}", file=sys.stderr)
         return 2
     mine = _commits_for(rid, base, tip)                # 이 요청 ID 를 메시지에 적은 작업 커밋만 (요청별 증거 분리)
+    prev_base = ent.get("base_commit") or ""
+    if not mine and prev_base and prev_base != base and _git("cat-file", "-t", prev_base) \
+            and _is_ancestor(prev_base, tip):
+        # R375 32차 후속 P0: 지난 보고 뒤 다른 PC 커밋만 쌓였으면(fast-forward·rebase) 새 범위엔 연결 커밋이 없다 →
+        #   지난 보고 범위부터 다시 찾는다 (찾으면 그 범위·head 그대로 = 같은 작업 · 못 찾으면 종전대로 unverified)
+        again = _commits_for(rid, prev_base, tip)
+        if again:
+            mine, base = again, prev_base
     head = mine[0][0] if mine else tip
     reason = " ".join((reason or "").split())
     if head_override and len(reason) < 8:     # R354 18차: 수동 지정은 근거를 남긴다 (자동 선택 규칙을 벗어나는 결정)
