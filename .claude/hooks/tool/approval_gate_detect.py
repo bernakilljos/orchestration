@@ -687,12 +687,36 @@ def _fingerprint(ctx):
     return raw_cmd, cmd, raw_cwd, task_id
 
 
+def _maybe_consumed(task_id: str) -> bool:
+    """R375 32차: 실행 후 경로 사전 판정 — find_request 와 같은 표·상태·LIKE 조건(상위 집합)으로 소비된 행이 있는지만 본다.
+    0건이면 approval-gate.py 로딩(20~28ms)·조회를 건너뛴다 ('.claude' 경로가 든 명령 19% 가 매번 치르던 비용).
+    DB 없음 = 행 없음 · 그 밖의 오류는 True (원래 경로로 · 결과 기록을 잃지 않게)."""
+    try:
+        import sqlite3
+        from _common import SCRIPTS_DIR
+        alt = os.environ.get("ORCHESTRATION_ROOT")
+        db = os.path.join(alt, ".claude", "state", "orca.db") if alt else str(SCRIPTS_DIR.parent / "state" / "orca.db")
+        if not os.path.isfile(db):
+            return False
+        conn = sqlite3.connect("file:%s?mode=ro" % db.replace("\\", "/"), uri=True, timeout=2)
+        try:
+            row = conn.execute("SELECT 1 FROM tasks WHERE task_file = '<approval-gate>' AND approval_state = 'consumed' "
+                               "AND risk_detail LIKE ? LIMIT 1", ("%" + task_id + "%",)).fetchone()
+        finally:
+            conn.close()
+        return row is not None
+    except Exception:  # noqa: BLE001
+        return True
+
+
 def run_action(ctx, action):
     """PostToolUse: 이 명령으로 소비된 승인이 있으면 실행 결과를 기록한다 (차단·출력 없음)."""
     if action != "post" or not project_guard(ctx):
         return None
     fp = _fingerprint(ctx)
     if fp is None:
+        return None
+    if not _maybe_consumed(fp[3]):
         return None
     mod = load_script("approval-gate")
     if mod is None or not hasattr(mod, "record_result"):
