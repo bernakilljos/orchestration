@@ -424,6 +424,28 @@ def test_hook_end_to_end_binds_script_content(tmp_root):
     assert _row(t2) == done                                            # 실행 기록 덮어쓰기 없음
 
 
+def test_r375_post_skips_gate_load_without_consumed(tmp_root, monkeypatch):
+    """R375 32차: 위험 단어가 걸려도 소비된 승인이 없으면 실행 후 경로가 approval-gate.py 를 불러오지 않는다 ·
+    소비된 승인이 있으면 사전 판정이 True (기록 경로 유지 · 위 종단 시험이 실제 기록까지 확인)."""
+    cmd = "cat .claude/logs/x.log | tail -3"
+    calls = []
+    real = agd.load_script
+    monkeypatch.setattr(agd, "load_script", lambda n: calls.append(n) or real(n))
+    assert agd.run_action(_hook(cmd, str(tmp_root), {"stdout": "x"}), "post") is None
+    assert agd._fingerprint(_hook(cmd, str(tmp_root))) is not None     # 위험 단어는 걸림
+    assert calls == []                                                 # 그래도 로딩 0
+    s = tmp_root / "c.ps1"
+    s.write_text("Write-Host 'x'\n", encoding="utf-8")
+    run = f"Start-Process powershell -Verb RunAs -Wait -ArgumentList '-File','{s}'"
+    tid = _tid(agd.run(_hook(run, str(tmp_root))))
+    gate.approve(tid, gate.USER_APPROVER)
+    assert agd.run(_hook(run, str(tmp_root))) is None                  # 소비
+    assert agd._maybe_consumed(agd._fingerprint(_hook(run, str(tmp_root)))[3]) is True
+    calls.clear()                                                      # 실행 전 경로 로딩은 세지 않음
+    agd.run_action(_hook(run, str(tmp_root), {"stdout": "ok"}), "post")
+    assert calls == ["approval-gate"] and _row(tid)[0] == "executed"
+
+
 def test_push_approval_bound_to_head(tmp_root):
     repo = tmp_root / "repo"
     commit = _git_repo(repo)
