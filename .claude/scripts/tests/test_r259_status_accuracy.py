@@ -646,6 +646,7 @@ def test_r375_47_item_commit_link_records_existence_and_remote_reach(tmp_path, m
     assert c[0]["sha"] == sha and c[0]["reached"] is False                       # push 전 = 미도달
     br = sp.run(["git", "-C", str(repo), "branch", "--show-current"], capture_output=True, text=True).stdout.strip()
     sp.run(["git", "-C", str(repo), "push", "-q", "origin", br], check=True, capture_output=True)
+    sp.run(["git", "-C", str(repo), "remote", "set-head", "origin", br], check=True, capture_output=True)   # origin/HEAD 별칭 = 실제 가지 아님(목록에서 빠져야)
     assert L.cmd_item("R1", "1", "done", "증거", [sha]) == 0
     c = L._load()["requests"][0]["items"][0]["commits"]
     assert len(c) == 1 and c[0]["reached"] is True and c[0]["remote"] == [f"origin/{br}"]

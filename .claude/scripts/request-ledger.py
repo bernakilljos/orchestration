@@ -701,9 +701,11 @@ def _commit_evidence(shas) -> list:
         if r.returncode != 0 or not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", full):
             raise ValueError(f"커밋 아님·없음: {sha}")
         try:
-            br = subprocess.run(["git", "-C", str(ROOT), "branch", "-r", "--contains", full, "--format=%(refname:short)"],
+            # 별칭 ref(refs/remotes/<원격>/HEAD → 짧은 이름이 «origin» 하나로 나옴)는 실제 가지가 아니라 제외 — 47차 실측: 목록에 «origin» 이 끼었다
+            br = subprocess.run(["git", "-C", str(ROOT), "branch", "-r", "--contains", full, "--format=%(refname)|%(symref)"],
                                 capture_output=True, text=True, timeout=30)
-            remote = sorted({b.strip() for b in br.stdout.splitlines() if b.strip() and not b.strip().endswith("/HEAD")}) \
+            remote = sorted({ln.split("|", 1)[0][len("refs/remotes/"):] for ln in br.stdout.splitlines()
+                             if ln.startswith("refs/remotes/") and not ln.split("|", 1)[-1].strip()}) \
                 if br.returncode == 0 else None
         except (OSError, subprocess.SubprocessError):
             remote = None
