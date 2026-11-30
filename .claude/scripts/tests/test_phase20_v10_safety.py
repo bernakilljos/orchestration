@@ -2007,8 +2007,9 @@ def test_merge_to_target_only_option_limits_changes(tmp_path):
     r = run("--only", ".claude/commands/approvals.md", "--apply")
     assert r.returncode == 0 and "kit-only" in r.stdout, r.stdout + r.stderr
     files = sorted(p.relative_to(tgt).as_posix() for p in tgt.rglob("*") if p.is_file() and "backups" not in p.parts)
+    # R375 44차: 대상 쪽 공통 잠금 파일(.claude/state/kit-merge.lock)은 대상 도구와의 잠금 계약 파일로 함께 남는다 (manifest 와 같은 폴더)
     assert files == [".claude/commands/approvals.md", ".claude/commands/reject.md", ".claude/settings.json",
-                     ".claude/state/kit-merge-manifest.json"], files
+                     ".claude/state/kit-merge-manifest.json", ".claude/state/kit-merge.lock"], files
     assert (tgt / ".claude" / "settings.json").read_text(encoding="utf-8") == '{"x": 1}\n'
     r2 = run("--only", ".claude/commands/reject.md", "--apply")
     assert r2.returncode == 1 and "target-custom" in r2.stdout

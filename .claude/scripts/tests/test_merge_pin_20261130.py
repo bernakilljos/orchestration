@@ -5,6 +5,7 @@
 """
 import importlib.util
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -376,3 +377,106 @@ def test_swap_target_in_use_cannot_move_is_unsafe_held(env, monkeypatch):
     monkeypatch.setattr(m.os, "replace", replace)
     assert run("--apply") == 2
     assert (tgt / REL).read_text(encoding="utf-8") == "kit 옛 판 (대상이 되돌림)\n"
+
+
+# ---- R375 44차 검토 P0 ----
+
+
+def _git_kit(m, kit):
+    import subprocess as sp
+    for a in (["init", "-q"], ["config", "user.email", "t@t"], ["config", "user.name", "t"], ["add", "-A"],
+              ["commit", "-q", "-m", "기준"]):
+        sp.run(["git", "-C", str(kit), *a], check=True, capture_output=True)
+
+
+def test_uncommitted_kit_file_is_not_propagated(env, monkeypatch, capsys):
+    """44차 P0: 전파 입력이 kit 작업 트리라 다른 세션의 미커밋 변경도 복사됐다 → 커밋된 판과 다른 파일은 보류."""
+    m, tgt, run = env
+    _git_kit(m, m.KIT)
+    (m.KIT / REL).write_text("커밋 안 한 다른 세션 수정\n", encoding="utf-8")       # 작업 트리만 바뀜
+    rc = run("--apply")
+    assert (tgt / REL).read_text(encoding="utf-8") == "kit 옛 판 (대상이 되돌림)\n"   # 미커밋 판 전파 X
+    assert "kit-uncommitted" in capsys.readouterr().out
+    assert rc != 2
+
+
+def test_restore_without_noclobber_keeps_original_and_records_recovery(env, monkeypatch, capsys):
+    """44차 P0: 대조 불일치 뒤 되돌릴 때 하드 링크가 안 되면 종전은 «자리가 비었으면 os.replace» 로 사용자 파일을 덮을 수 있었다 →
+    덮지 않는 복구 불가 = 원본을 옆에 그대로 두고 복구 기록(manifest) · unsafe-held · 다음 실행에서 «복구 필요» 다시 알림."""
+    m, tgt, run = env
+    real_replace = m.os.replace
+    state = {"moved": False}
+
+    def replace(a, b):
+        if not state["moved"] and str(a) == str(tgt / REL):
+            state["moved"] = True
+            Path(a).write_text("이동 직전 사용자 수정\n", encoding="utf-8")
+        return real_replace(a, b)
+
+    def link(a, b):
+        raise OSError(95, "하드 링크 미지원")
+    monkeypatch.setattr(m.os, "replace", replace)
+    monkeypatch.setattr(m.os, "link", link)
+    assert run("--apply") == 2
+    asides = list((tgt / ".claude" / "rules").glob(".*kit-merge-aside*"))
+    assert len(asides) == 1 and asides[0].read_text(encoding="utf-8") == "이동 직전 사용자 수정\n"   # 원본 보존
+    log = (tgt / ".claude" / "state" / "kit-merge-recovery.jsonl").read_text(encoding="utf-8")
+    assert any(json.loads(ln)["aside"] == str(asides[0]) for ln in log.splitlines())
+    monkeypatch.setattr(m.os, "replace", real_replace)
+    run("--apply")
+    assert "복구 필요" in capsys.readouterr().out                                      # 중단 뒤 재개 계약: 다시 알림
+
+
+def test_aside_names_unique_so_old_evidence_is_not_overwritten(env, monkeypatch):
+    m, tgt, run = env
+    old = tgt / ".claude" / "rules" / f".a.md.kit-merge-aside.{os.getpid()}"
+    old.write_text("이전 복구 증거\n", encoding="utf-8")
+    assert run("--apply") == 0
+    assert old.read_text(encoding="utf-8") == "이전 복구 증거\n"
+
+
+def test_statusline_command_substring_trick_is_rejected(tmp_path, monkeypatch):
+    """44차: 부분 문자열 검사라 «echo statusline_context.py» 같은 명령·주석도 통과했다 → 토큰 구조 정확 대조."""
+    m = _load()
+    kit = _sl_root(tmp_path, "kit", "x = 1\n")
+    trick = _sl_root(tmp_path, "trick", "x = 1\n", settings_cmd="echo .claude/scripts/statusline_context.py # 연결된 척")
+    other = _sl_root(tmp_path, "other", "x = 1\n", settings_cmd='python -X utf8 "C:/다른곳/.claude/scripts/statusline_context.py"')
+    monkeypatch.setattr(m, "KIT", kit)
+    monkeypatch.setattr(m, "_kit_statusline_verdict", lambda: (True, "kit 렌더 11줄 = 승인 기준선"))
+    assert m._statusline_check(trick).startswith("⚠")
+    assert m._statusline_check(other).startswith("⚠")
+
+
+def test_statusline_wrapper_hash_must_match(tmp_path, monkeypatch):
+    m = _load()
+    wcmd = 'bash "$CLAUDE_PROJECT_DIR/.claude/scripts/statusline-wrapper.sh"'
+    kit = _sl_root(tmp_path, "kit", "x = 1\n", settings_cmd=wcmd)
+    tgt = _sl_root(tmp_path, "t", "x = 1\n", settings_cmd=wcmd)
+    (kit / ".claude" / "scripts" / "statusline-wrapper.sh").write_text("정본 래퍼\n", encoding="utf-8")
+    (tgt / ".claude" / "scripts" / "statusline-wrapper.sh").write_text("바뀐 래퍼\n", encoding="utf-8")
+    monkeypatch.setattr(m, "KIT", kit)
+    monkeypatch.setattr(m, "_kit_statusline_verdict", lambda: (True, "kit 렌더 11줄 = 승인 기준선"))
+    assert m._statusline_check(tgt).startswith("⚠") and "래퍼" in m._statusline_check(tgt)
+    (tgt / ".claude" / "scripts" / "statusline-wrapper.sh").write_text("정본 래퍼\n", encoding="utf-8")
+    assert not m._statusline_check(tgt).startswith("⚠")
+
+
+def test_target_side_common_lock_busy_skips_without_changes(env, monkeypatch, capsys):
+    """44차: 대상 쪽 공통 잠금(<대상>/.claude/state/kit-merge.lock)을 다른 도구가 쥐고 있으면 전파하지 않음."""
+    import subprocess as sp
+    m, tgt, run = env
+    lock = tgt / ".claude" / "state" / "kit-merge.lock"
+    holder = sp.Popen([sys.executable, "-c", (
+        "import sys, time, importlib.util\n"
+        "s = importlib.util.spec_from_file_location('pl', sys.argv[1]); pl = importlib.util.module_from_spec(s)\n"
+        "s.loader.exec_module(pl)\n"
+        "st, fd = pl.lock_state(sys.argv[2]); print(st, flush=True); time.sleep(30)\n"),
+        str(_P.parent / "lib" / "proc_lock.py"), str(lock)], stdout=sp.PIPE, text=True)
+    try:
+        assert holder.stdout.readline().strip() == "acquired"
+        assert run("--apply") == 2
+        assert (tgt / REL).read_text(encoding="utf-8") == "kit 옛 판 (대상이 되돌림)\n"
+        assert "공통 잠금" in capsys.readouterr().out
+    finally:
+        holder.kill()
+        holder.wait()

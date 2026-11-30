@@ -42,7 +42,7 @@ def running_version(transcript_path: str, session_id: str = ""):
             size = fh.tell()
             start = max(0, size - _TAIL_BYTES)
             fh.seek(start)
-            raw = fh.read()
+            raw = fh.read(_TAIL_BYTES)     # 44차: 동시 append 로 커져도 상한까지만
     except (OSError, TypeError, ValueError):
         return None
     lines = raw.split(b"\n")
@@ -140,7 +140,8 @@ def _work_state(payload: dict, root: Path, sid: str):
     except Exception:  # noqa: BLE001 — 알림 보조 기능이 Stop 을 깨지 않게
         bg = None
     try:
-        r = subprocess.run(["git", "-C", str(root), "status", "--porcelain", "--untracked-files=no"], capture_output=True,
+        # 44차: 미추적 사용자 작업도 포함 (--untracked-files=normal · 무시 목록 제외) — 문구에 «추적·미추적» 명시
+        r = subprocess.run(["git", "-C", str(root), "status", "--porcelain", "--untracked-files=normal"], capture_output=True,
                            text=True, encoding="utf-8", errors="replace", timeout=3,
                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         dirty = len([x for x in r.stdout.splitlines() if x.strip()]) if r.returncode == 0 else None
@@ -196,6 +197,12 @@ def notice(payload: dict, root: Path):
     inst = installed_version(state)
     if not inst or not (_ver(inst) and _ver(run)) or _ver(inst) <= _ver(run):
         return None
+    # 44차: 이미 알린 세션·버전이면 원장 import·git 조회 전에 끝냄 (잠금 없는 읽기 = 최적화 · 최종 판정·기록은 _seen_once 의 잠금 안)
+    try:
+        if f"{sid}|{inst}" in json.loads((state / "update-notice.json").read_text(encoding="utf-8")):
+            return None
+    except (OSError, ValueError, TypeError):
+        pass
     bg, open_n, dirty = _work_state(payload, root, sid)
     if bg is None or bg:
         return None                            # 판정 불가·작업 진행 중 = 지금은 알리지 않음 → 다음 Stop 에 다시
@@ -203,7 +210,7 @@ def notice(payload: dict, root: Path):
         return None
     left = []
     left.append(f"미완료 원장 {open_n}건" if open_n is not None else "미완료 원장 확인 불가")
-    left.append(f"미커밋 변경 {dirty}개" if dirty is not None else "미커밋 변경 확인 불가")
+    left.append(f"미커밋 변경 {dirty}개(추적·미추적)" if dirty is not None else "미커밋 변경 확인 불가")
     return (f"[업데이트] Claude Code 새 버전 설치됨 (실행 중 {run} → 설치 {inst}) · 진행 중 백그라운드 작업 없음 · "
             f"{' · '.join(left)} — 재시작 여부는 사용자 결정 (재시작 뒤 `claude --continue` · VS Code 는 Claude 창 다시 열기) · "
             f"자동 재시작은 하지 않음")

@@ -123,3 +123,35 @@ def test_budget_exhaustion_is_reported_as_unknown(proj, monkeypatch):
     r = m.run(_ctx(common, proj / ".claude" / "rules" / "foo.md"))
     ctx = json.loads(r.out)["hookSpecificOutput"]["additionalContext"]
     assert "미확인" in ctx and "UNKNOWN" in ctx
+
+
+# ---- R375 44차 검토 P1: 실제 읽는 양 상한 · 일반 파일만 · 순회 중단·목록 실패 = 개수 모름 ----
+
+
+def test_read_amount_is_capped_and_non_regular_files_skipped(tmp_path, monkeypatch):
+    import time
+    m, _common = _load()
+    monkeypatch.setattr(m, "_FILE_MAX_BYTES", 10)
+    monkeypatch.setattr(m, "_CHUNK", 8)                          # 두 번째 조각(8~15)이 상한(10)을 넘어 일치를 담음
+    f = tmp_path / "늦은일치.md"
+    f.write_bytes(b"0123456789" + b"needle")                     # 상한(10바이트) 뒤에 있는 일치
+    far = time.monotonic() + 30
+    assert m._contains(str(f), b"needle", far) is None          # 상한 밖은 읽지 않음 = 미확인 (종전: 넘친 조각까지 검사)
+    assert m._contains(str(tmp_path), b"x", far) is None        # 폴더 = 일반 파일 아님
+
+
+def test_unlistable_or_interrupted_scope_reported_as_unknown_count(proj, monkeypatch):
+    m, common = _load()
+    real = m.os.listdir
+
+    def boom(d):
+        if str(d).endswith("rules"):
+            raise PermissionError(13, "접근 거부")
+        return real(d)
+    monkeypatch.setattr(m.os, "listdir", boom)
+    out, unknown, unbounded = m._matches(str(proj), str(proj / "guide.txt"), "foo")
+    assert unbounded is True                                     # 목록 실패를 빈 목록으로 숨기지 않음
+    monkeypatch.setattr(m.os, "listdir", real)
+    out, unknown, unbounded = m._matches(str(proj), str(proj / "guide.txt"), "foo", budget=0.0)
+    assert unbounded is True                                     # 예산 초과로 순회 중단 = 개수 모름
+    r = m.run(_ctx(common, proj / ".claude" / "rules" / "foo.md"))

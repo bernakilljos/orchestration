@@ -169,3 +169,35 @@ def test_stop_dispatcher_emits_notice_end_to_end(tmp_path):
                        input=json.dumps(payload).encode("utf-8"), capture_output=True, env=env, timeout=120)
     out = r.stdout.decode("utf-8", "replace")
     assert "2.1.300 → 설치 2.1.999" in out and "재시작 여부는 사용자 결정" in out, (out, r.stderr.decode("utf-8", "replace")[-500:])
+
+
+# ---- R375 44차 검토 P1 ----
+
+
+def test_untracked_files_counted_and_labelled(env, tmp_path):
+    import subprocess as sp
+    m, p, calls, _ = env
+    for a in (["init", "-q"], ["config", "user.email", "t@t"], ["config", "user.name", "t"]):
+        sp.run(["git", "-C", str(p), *a], check=True, capture_output=True)
+    (p / "새파일.txt").write_text("미추적 작업\n", encoding="utf-8")
+    msg = m.notice(_payload(tmp_path), p)
+    assert msg and "추적·미추적" in msg and "미커밋 변경 0개" not in msg
+
+
+def test_already_notified_skips_heavy_work(env, tmp_path, monkeypatch):
+    """이미 알린 세션은 매 Stop 마다 원장 import·git 조회를 다시 하지 않음."""
+    m, p, calls, _ = env
+    assert m.notice(_payload(tmp_path), p)
+    called = []
+    monkeypatch.setattr(m, "_work_state", lambda *a: called.append(1) or ([], 0, 0))
+    assert m.notice(_payload(tmp_path), p) is None and not called
+
+
+def test_running_version_reads_bounded_tail(tmp_path, monkeypatch):
+    m = _load()
+    monkeypatch.setattr(m, "_TAIL_BYTES", 200)
+    t = tmp_path / "큰기록.jsonl"
+    lines = [json.dumps({"type": "x", "version": "1.0.0", "sessionId": "s1", "pad": "p" * 100})] * 50
+    lines.append(json.dumps({"type": "x", "version": "2.0.0", "sessionId": "s1"}))
+    t.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    assert m.running_version(str(t), "s1") == "2.0.0"
