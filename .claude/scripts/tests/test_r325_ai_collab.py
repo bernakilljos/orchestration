@@ -1445,3 +1445,56 @@ def test_r375_43_lock_state_three_way(tmp_path):
     assert other.stdout.strip() == pl.BUSY
     pl.release(fd)
     assert pl.lock_state(tmp_path)[0] == pl.UNKNOWN                        # 폴더 경로 = 열기 오류 = 판정 불가
+
+
+
+# ---- R375 51차 (사용자 추가 지시 10 · 운영 관측성): 협업 단계 상관 ID ----
+
+
+def test_r375_51_poll_records_deliver_with_correlation_id(tmp_path):
+    """전달 단계가 <요청 ID>@<blob> 상관 ID 로 타임라인·공용 trace 에 남고, 없는 구간은 미측정으로 표시."""
+    r = _repo(tmp_path)
+    other = _origin(tmp_path, r)
+    _push_file(other, ".ai-collab/requests/R8.md", '---\nrequest_id: "R8"\n---\n지시 A\n')
+    assert _run(r, "poll").returncode == 0
+    rows = [json.loads(x) for x in (r / ".claude" / "logs" / "ai-collab-timeline.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert [x["step"] for x in rows] == ["deliver"] and rows[0]["cid"].startswith("R8@") and len(rows[0]["cid"]) == 15
+    tr = (r / ".claude" / "logs" / "trace-events.jsonl").read_text(encoding="utf-8")
+    assert "collab:" + rows[0]["cid"] in tr
+    out = _run(r, "timeline", "R8")
+    assert out.returncode == 0 and "전달→종료 미측정" in out.stdout
+
+
+def test_r375_51_timeline_summary_spans_and_unmeasured():
+    mod = _load_module()
+    rows = [{"at": "2026-12-01T00:00:00+00:00", "cid": "R1@a", "step": "deliver"},
+            {"at": "2026-12-01T00:00:05+00:00", "cid": "R1@a", "step": "exit"},
+            {"at": "2026-12-01T00:00:20+00:00", "cid": "R1@a", "step": "rewait"},
+            {"at": "2026-12-01T00:10:00+00:00", "cid": "R1@a", "step": "report"},
+            {"at": "2026-12-01T00:00:00+00:00", "cid": "R2@b", "step": "deliver"},
+            {"at": "깨진 시각", "cid": "R2@b", "step": "exit"}]
+    s = {x["cid"]: x for x in mod.timeline_summary(rows)}
+    assert s["R1@a"] == {"cid": "R1@a", "deliver_exit": 5.0, "exit_rewait": 15.0, "deliver_report": 600.0}
+    assert s["R2@b"]["deliver_exit"] is None and s["R2@b"]["deliver_report"] is None
+
+
+def test_r375_51_wait_exit_and_rewait_carry_correlation_id(monkeypatch, tmp_path):
+    """루프가 전달하고 끝나면 종료 기록에 상관 ID · 다음 루프의 재대기 공백 기록·타임라인이 같은 ID 로 이어짐 · 격리 실행은 공용 trace X."""
+    mod = _load_module()
+    monkeypatch.setattr(mod, "WAIT_DIR", tmp_path / ".claude" / "state" / "ai-collab-wait.d")
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "상관-시험-세션")
+    monkeypatch.setattr("time.sleep", lambda s: None)
+
+    def poll():
+        mod._LAST_DELIVERED.append("R9@abcdef012345")
+        return 0
+    monkeypatch.setattr(mod, "cmd_poll", poll)
+    called = []
+    monkeypatch.setattr(mod, "_timeline_cid", (lambda orig: lambda *a, **k: (called.append(a), orig(*a, **k)))(mod._timeline_cid))
+    assert mod.cmd_wait(interval=0.0, max_sec=60) == 0
+    assert mod.cmd_wait(interval=0.0, max_sec=60) == 0
+    gaps = [json.loads(x) for x in (tmp_path / ".claude" / "logs" / "ai-collab-wait-gaps.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert gaps[-1]["cids"] == ["R9@abcdef012345"]
+    steps = [json.loads(x)["step"] for x in (tmp_path / ".claude" / "logs" / "ai-collab-timeline.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert steps[:3] == ["exit", "rewait", "exit"]
+    assert not (tmp_path / ".claude" / "logs" / "trace-events.jsonl").exists()

@@ -1249,3 +1249,213 @@ def test_statusline_concurrent_runs_isolated(sl_kit):
     m2._SNAP_CUR.close()
     assert res == {"a": True, "b": True}
     assert set(Path(tempfile.gettempdir()).glob("kit-sl-*")) - before == set()
+
+
+
+# ---- R375 51차 P0/P1: 정리 경합 · 교체 직전 임시 파일 소유 · 원장 잠금·부분 행 · 상태줄 상한·손자 회수 ----
+
+
+def test_own_unlink_swap_after_check_keeps_foreign_file(tmp_path, monkeypatch):
+    """51차 P0: lstat 확인 직후 경로가 남의 파일로 바뀌면 종전 unlink 는 그 파일을 지웠다 → 격리 이름 이동 후 신원 재확인 · 되돌림."""
+    m = _load()
+    f = tmp_path / ".x.tmp"
+    m._own_create(f, b"mine")
+    real_lstat = os.lstat
+    done = {"v": False}
+
+    def racing_lstat(p, *a, **k):
+        st = real_lstat(p, *a, **k)
+        if not done["v"] and str(p) == str(f):
+            done["v"] = True
+            os.unlink(f)
+            f.write_bytes(b"foreign")                     # 확인과 삭제 사이에 바뀜
+        return st
+    monkeypatch.setattr(m.os, "lstat", racing_lstat)
+    m._own_unlink(f)
+    monkeypatch.setattr(m.os, "lstat", real_lstat)
+    assert f.read_bytes() == b"foreign"
+    assert not list(tmp_path.glob("*kit-drop*"))
+
+
+def test_write_atomic_tmp_swapped_before_replace_is_held(tmp_path):
+    """51차 P0: 임시 파일을 만든 뒤 교체 직전에 다른 파일로 바꾸면 종전은 그 내용을 대상에 넣었다."""
+    m = _load()
+    dst = tmp_path / "a.txt"
+    dst.write_bytes(b"old")
+
+    def swap():
+        for t in tmp_path.glob(".a.txt.kit-merge.*.tmp"):
+            t.unlink()
+            t.write_bytes(b"EVIL")
+    with pytest.raises(m._TargetChanged):
+        m._write_atomic(dst, data=b"new", guard=swap)
+    assert dst.read_bytes() == b"old"
+
+
+def test_atomic_json_tmp_swapped_is_not_installed(tmp_path, monkeypatch):
+    m = _load()
+    path = tmp_path / "rec.json"
+    orig = m._own_create
+
+    def create_then_swap(p, *a, **k):
+        r = orig(p, *a, **k)
+        Path(p).unlink()
+        Path(p).write_text('{"evil": 1}', encoding="utf-8")
+        return r
+    monkeypatch.setattr(m, "_own_create", create_then_swap)
+    assert m._atomic_json(path, {"ok": 1}) is False
+    assert not path.exists()
+
+
+def test_write_atomic_streams_src_without_read_bytes(tmp_path, monkeypatch):
+    """51차 P1: 원본 전체 적재(src.read_bytes) 대신 청크 복사."""
+    m = _load()
+    src, dst = tmp_path / "src.bin", tmp_path / "dst.bin"
+    payload = os.urandom(3 * 1024 * 1024 + 7)
+    src.write_bytes(payload)
+    real = Path.read_bytes
+
+    def no_full_read(self):
+        if self == src:
+            raise AssertionError("원본 전체 적재")
+        return real(self)
+    monkeypatch.setattr(Path, "read_bytes", no_full_read)
+    m._write_atomic(dst, src=src)
+    monkeypatch.setattr(Path, "read_bytes", real)
+    assert dst.read_bytes() == payload
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX 권한 비트 전용")
+def test_write_atomic_preserves_posix_mode(tmp_path):
+    m = _load()
+    dst = tmp_path / "run.sh"
+    dst.write_bytes(b"old")
+    os.chmod(dst, 0o755)
+    m._write_atomic(dst, data=b"new")
+    assert os.stat(dst).st_mode & 0o777 == 0o755
+
+
+def _ledger(env):
+    m, tgt, run = env
+    lp = tgt / ".claude" / "state" / "kit-merge-recovery.jsonl"
+    lp.write_text('{"stage": "intent", "dst": "a", "aside": "b"}\n', encoding="utf-8")
+    return m, lp
+
+
+def test_recovery_short_write_leaves_no_partial_line(env, monkeypatch):
+    """51차 P0: 짧은 쓰기 뒤 실패하면 종전은 불완전 JSON 행이 원장에 남았다 → 쓰기 전 길이로 잘라냄 · 기존 행 보존."""
+    m, lp = _ledger(env)
+    before = lp.read_bytes()
+    real = os.write
+    calls = {"n": 0}
+
+    def half_then_stall(fd, b):
+        calls["n"] += 1
+        return real(fd, bytes(b[: max(1, len(b) // 2)])) if calls["n"] == 1 else 0
+    monkeypatch.setattr(m.os, "write", half_then_stall)
+    assert m._recovery_append(lp, {"stage": "intent", "dst": "x", "aside": "y"}) is False
+    monkeypatch.setattr(m.os, "write", real)
+    assert lp.read_bytes() == before
+
+
+def test_recovery_fsync_failure_truncates(env, monkeypatch):
+    m, lp = _ledger(env)
+    before = lp.read_bytes()
+    real = os.fsync
+    calls = {"n": 0}
+
+    def fail_first(fd):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise OSError(5, "fsync 실패 주입")
+        return real(fd)
+    monkeypatch.setattr(m.os, "fsync", fail_first)
+    assert m._recovery_append(lp, {"stage": "intent", "dst": "x", "aside": "y"}) is False
+    monkeypatch.setattr(m.os, "fsync", real)
+    assert lp.read_bytes() == before
+
+
+def test_recovery_lock_held_by_other_writer_refuses(env, monkeypatch):
+    """51차 P0: 원장 공통 잠금을 다른 writer 가 쥐고 있으면 대기 상한 뒤 False (섞어 쓰지 않음)."""
+    m, lp = _ledger(env)
+    before = lp.read_bytes()
+    pl = m._proc_lock()
+    st, fd = pl.lock_state(Path(str(lp) + ".lock"))
+    assert st == "acquired"
+    monkeypatch.setenv("KIT_LEDGER_LOCK_WAIT", "0.2")
+    try:
+        assert m._recovery_append(lp, {"stage": "intent", "dst": "x", "aside": "y"}) is False
+    finally:
+        pl.release(fd)
+    assert lp.read_bytes() == before
+
+
+def test_recovery_concurrent_appends_all_lines_valid(env):
+    """동시 append 8 writer × 25 — 모든 줄이 완전한 JSON · 개수 정확."""
+    import threading
+    m, lp = _ledger(env)
+    res = []
+
+    def w(i):
+        for j in range(25):
+            res.append(m._recovery_append(lp, {"stage": "intent", "dst": f"d{i}-{j}", "aside": "y" * 200}))
+    ths = [threading.Thread(target=w, args=(i,)) for i in range(8)]
+    for t in ths:
+        t.start()
+    for t in ths:
+        t.join(120)
+    lines = lp.read_text(encoding="utf-8").splitlines()
+    assert all(res) and len(res) == 200
+    assert len(lines) == 201 and all(json.loads(x) for x in lines)
+
+
+def test_sl_limit_rejects_inf_nan_and_caps(monkeypatch):
+    """51차 P1: «inf» 가 통과해 int 변환 예외·무한 deadline 이 가능했다."""
+    m = _load()
+    for bad in ("inf", "-inf", "nan", "1e400"):
+        monkeypatch.setenv("KIT_SL_DEADLINE", bad)
+        assert m._sl_limit("KIT_SL_DEADLINE", 120) == 120
+    monkeypatch.setenv("KIT_SL_DEADLINE", "99999")
+    assert m._sl_limit("KIT_SL_DEADLINE", 120, 3600) == 3600
+
+
+def test_statusline_max_files_inf_is_not_crash(sl_kit, monkeypatch):
+    m, kit = sl_kit
+    monkeypatch.setenv("KIT_SL_MAX_FILES", "inf")
+    ok, msg = m._kit_statusline_verdict()
+    assert ok is True, msg
+
+
+def test_statusline_entry_cap_counts_directories(sl_kit, monkeypatch):
+    m, kit = sl_kit
+    monkeypatch.setenv("KIT_SL_MAX_ENTRIES", "3")
+    ok, msg = m._kit_statusline_verdict()
+    assert ok is None and "항목 수" in msg
+
+
+def test_run_tree_timeout_reaps_grandchild(tmp_path):
+    """51차 P1: 시간 초과 때 직계 자식만 끝내면 손자(상태줄이 띄운 subprocess 등)가 남았다."""
+    pytest.importorskip("psutil")
+    import psutil
+    import subprocess
+    import time
+    m = _load()
+    pidf = tmp_path / "gc.pid"
+    child = ("import subprocess,sys,time;"
+             "p=subprocess.Popen([sys.executable,'-c','import time;time.sleep(60)']);"
+             f"open(r'{pidf}','w').write(str(p.pid));time.sleep(60)")
+    env = {k: os.environ[k] for k in ("SYSTEMROOT", "PATH", "TEMP", "TMP") if k in os.environ}
+    with pytest.raises(subprocess.TimeoutExpired):
+        m._run_tree([sys.executable, "-c", child], str(tmp_path), env, 3)
+    gc = int(pidf.read_text())
+
+    def alive():
+        try:
+            return psutil.Process(gc).status() != psutil.STATUS_ZOMBIE
+        except psutil.Error:
+            return False
+    for _ in range(50):
+        if not alive():
+            break
+        time.sleep(0.1)
+    assert not alive()

@@ -731,20 +731,37 @@ def _proc_lock():
 _OWNED: dict = {}   # 50차: 이 실행이 배타 생성한 임시 파일 → (장치, inode) · 정리는 이 신원이 그대로일 때만
 
 
-def _own_create(path: Path, data: bytes, fsync: bool = False):
+_COPY_CHUNK = 1024 * 1024   # 51차: 원본 파일 복사 단위 (전체 적재 X)
+
+
+def _write_all(fd: int, data) -> None:
+    """짧은 쓰기 반복 · 진행 없음 = OSError (공통)."""
+    view = memoryview(data)
+    while view:
+        n = os.write(fd, view)
+        if n <= 0:
+            raise OSError(5, "쓰기가 진행되지 않음(짧은 쓰기)")
+        view = view[n:]
+
+
+def _own_create(path: Path, data: bytes = None, fsync: bool = False, src: Path = None):
     """R375 50차 P0 공통 임시 파일 소유권 계약 — 배타 생성(O_CREAT|O_EXCL · 링크 따라가지 않음) · 짧은 쓰기 반복 · 선택 fsync ·
-    생성한 파일 신원(장치·inode)을 기록. 이미 있으면 FileExistsError (남의 파일 = 손대지 않음)."""
+    생성한 파일 신원(장치·inode)을 기록. 이미 있으면 FileExistsError (남의 파일 = 손대지 않음).
+    51차 P1: src 를 주면 원본을 _COPY_CHUNK 단위로 흘려 복사 (종전 src.read_bytes() 전체 적재)."""
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
     fd = os.open(str(path), flags, 0o644)
     try:
         st = os.fstat(fd)
         _OWNED[str(path)] = (st.st_dev, st.st_ino)
-        view = memoryview(data)
-        while view:
-            n = os.write(fd, view)
-            if n <= 0:
-                raise OSError(5, "임시 파일 쓰기가 진행되지 않음(짧은 쓰기)")
-            view = view[n:]
+        if src is not None:
+            with open(src, "rb") as f:
+                while True:
+                    chunk = f.read(_COPY_CHUNK)
+                    if not chunk:
+                        break
+                    _write_all(fd, chunk)
+        else:
+            _write_all(fd, data)
         if fsync:
             os.fsync(fd)
     finally:
@@ -752,8 +769,30 @@ def _own_create(path: Path, data: bytes, fsync: bool = False):
     return _OWNED[str(path)]
 
 
+def _own_check(path: Path) -> bool:
+    """51차 P0: 교체 직전 임시 파일이 아직 «내가 만든 그 파일» 인가 — 신원(장치·inode) 같음 · 일반 파일 · 링크 아님 · 링크 수 1.
+    생성 뒤 누가 같은 이름을 다른 파일·링크로 바꿨으면 False (그 내용을 대상에 넣지 않음)."""
+    import stat as _st
+    ident = _OWNED.get(str(path))
+    if ident is None:
+        return False
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return False
+    return ((st.st_dev, st.st_ino) == ident and _st.S_ISREG(st.st_mode)
+            and not getattr(st, "st_file_attributes", 0) & 0x400 and getattr(st, "st_nlink", 1) == 1)
+
+
+# 51차: 정리 중 남의 파일로 확인돼 되돌리지 못하면 격리 이름으로 남기고 _REC_WARN 에 기록 (요약 표시 · 삭제 X)
+
+
 def _own_unlink(path: Path) -> None:
-    """내가 만든 임시 파일만 지움 — 지금 그 경로의 파일 신원이 생성 때와 같을 때만 (부모 교체·다른 실행이 같은 이름을 만든 경우 보존)."""
+    """내가 만든 임시 파일만 지움 — 지금 그 경로의 파일 신원이 생성 때와 같을 때만 (부모 교체·다른 실행이 같은 이름을 만든 경우 보존).
+    51차 P0: 종전 lstat → unlink 사이에 경로를 남의 파일로 바꾸면 그 파일을 지웠다 (확인-사용 경합) →
+      ① 확인한 경로를 무작위 격리 이름으로 원자 이동(같은 폴더 · 이동 대상 이름은 이 실행만 앎) ② 옮겨진 파일의 신원을 다시 확인
+      ③ 내 것이면 격리 이름을 지움 · 남의 것이면 원래 이름으로 덮지 않고 되돌림(os.link no-clobber) — 못 되돌리면 격리 이름 그대로 남기고 기록.
+      한계(정직): 비협조 프로세스가 격리 이름을 추측해 같은 순간 바꾸는 경합까지 막지는 못한다 (무작위 이름으로 창을 좁힘)."""
     ident = _OWNED.pop(str(path), None)
     if ident is None:
         return
@@ -761,11 +800,30 @@ def _own_unlink(path: Path) -> None:
         st = os.lstat(path)
     except OSError:
         return
-    if (st.st_dev, st.st_ino) == ident:
+    if (st.st_dev, st.st_ino) != ident:
+        return
+    import uuid
+    q = Path(path).with_name(f".{Path(path).name}.kit-drop.{uuid.uuid4().hex[:16]}")
+    try:
+        os.rename(path, q)                               # 같은 폴더 원자 이동 · Windows 는 q 가 있으면 실패 (무작위라 없음)
+    except OSError:
+        return
+    try:
+        st2 = os.lstat(q)
+        mine = (st2.st_dev, st2.st_ino) == ident
+    except OSError:
+        return
+    if mine:
         try:
-            os.unlink(path)
+            os.unlink(q)
         except OSError:
             pass
+        return
+    try:                                                 # 남의 파일 = 원래 이름으로 덮지 않고 되돌림
+        os.link(q, path)
+        os.unlink(q)
+    except OSError:
+        _REC_WARN.append(f"{path}: 정리 중 남의 파일로 확인 — 되돌리지 못해 {q.name} 로 보존(삭제 X)")
 
 
 def _write_tmp(tmp: Path, data: bytes) -> None:
@@ -829,7 +887,16 @@ def _write_atomic(dst: Path, data: bytes = None, src: Path = None, expect: bytes
     import uuid
     tmp = dst.with_name(f".{dst.name}.kit-merge.{os.getpid()}.{uuid.uuid4().hex[:12]}.tmp")   # 50차: PID 고정 이름 X
     try:
-        _write_tmp(tmp, src.read_bytes() if src is not None else data)
+        if src is not None:
+            _own_create(tmp, src=src)                    # 51차: 원본을 흘려 복사 (전체 적재 X)
+        else:
+            _write_tmp(tmp, data)
+        if os.name != "nt":
+            # 51차: 기존 파일 권한(실행 비트 등) 보존 계약 — 새 임시 파일은 0o644 라 교체하면 사라졌다 (Windows = 읽기 전용 속성만이라 제외)
+            try:
+                os.chmod(tmp, os.lstat(dst).st_mode & 0o7777)
+            except FileNotFoundError:
+                pass
         if expect is not None:
             _expect_check(dst, expect)
         # R375 40차 검토 P0: 고정 목록 재확인을 교체 바로 앞에서 한 번 더 (guard 와 교체 사이 경합 창 축소)
@@ -837,6 +904,8 @@ def _write_atomic(dst: Path, data: bytes = None, src: Path = None, expect: bytes
             guard()
         if ident0 is not None and _parent_ident(dst, root) != ident0:   # 47차: 교체 직전 부모 신원 재확인
             raise _TargetChanged(str(dst), "검사 뒤 부모 폴더가 바뀜(교체·정션) — 쓰지 않음", "unsafe-held")
+        if not _own_check(tmp):                          # 51차 P0: 교체 직전 임시 파일 소유 신원 재확인
+            raise _TargetChanged(str(dst), "임시 파일이 생성 뒤 다른 파일·링크로 바뀜 — 쓰지 않음", "unsafe-held")
         if expect_absent:
             # 새 파일 = 확인 뒤 대상이 생겼으면 덮지 않음 — 하드 링크는 대상이 있으면 실패(no-clobber · 원자적)
             try:
@@ -903,18 +972,46 @@ def _recovery_append(lp, rec: dict) -> bool:
                     or (l0 is not None and (l0.st_dev, l0.st_ino) != (l1.st_dev, l1.st_ino))):
                 return False
             line = json.dumps({"at": datetime.datetime.now().isoformat(timespec="seconds"), **rec}, ensure_ascii=False) + "\n"
-            view = memoryview(line.encode("utf-8"))
-            while view:
-                n = os.write(fd, view)
-                if n <= 0:
+            # 51차 P0: ⓐ 여러 writer 의 부분 쓰기가 섞이지 않게 원장 공통 잠금(<원장>.lock · proc_lock) 안에서만 쓴다 (못 잡으면 False)
+            #   ⓑ 짧은 쓰기·fsync 실패 = 쓰기 전 길이로 잘라내 불완전 JSON 행을 남기지 않음 · 잘라내기도 실패하면 기록(_REC_WARN) · 기존 행은 건드리지 않음
+            lk = _ledger_lock(lp)
+            if lk is None:
+                return False
+            try:
+                start = os.fstat(fd).st_size
+                try:
+                    _write_all(fd, line.encode("utf-8"))
+                    os.fsync(fd)
+                except OSError:
+                    try:
+                        os.ftruncate(fd, start)
+                        os.fsync(fd)
+                    except OSError as e2:
+                        _REC_WARN.append(f"{lp}: 복구 원장 부분 행 잘라내기 실패({type(e2).__name__}) — 마지막 줄 손상 가능 · 확인 필요")
                     return False
-                view = view[n:]
-            os.fsync(fd)
+            finally:
+                _proc_lock().release(lk)
         finally:
             os.close(fd)
         return True
     except OSError:
         return False
+
+
+def _ledger_lock(lp: Path):
+    """복구 원장 공통 잠금 — <원장>.lock 을 proc_lock 으로 잡음 (최대 KIT_LEDGER_LOCK_WAIT 초 대기 · 기본 5) · 못 잡음·잠금 불가 = None."""
+    import time as _t
+    pl = _proc_lock()
+    if pl is None or not hasattr(pl, "lock_state"):
+        return None
+    end = _t.monotonic() + _sl_limit("KIT_LEDGER_LOCK_WAIT", 5, 60)
+    while True:
+        st, fd = pl.lock_state(Path(str(lp) + ".lock"))
+        if st == "acquired":
+            return fd
+        if st != "busy" or _t.monotonic() > end:
+            return None
+        _t.sleep(0.05)
 
 
 def _recovery_note(dst: Path, aside: Path, why: str, target_root: Path = None) -> bool:
@@ -1303,6 +1400,8 @@ def _atomic_json(path: Path, obj, root: Path = None) -> bool:
         # 49차 P0: 교체 직전 부모 신원 재확인 (그 사이 state 를 정션으로 바꾸면 쓰지 않음)
         st1 = os.stat(path.parent)
         if (st0.st_dev, st0.st_ino) != (st1.st_dev, st1.st_ino) or (root is not None and not _within(path.parent, root)):
+            return False
+        if not _own_check(tmp):                          # 51차 P0: 임시 파일이 생성 뒤 바뀌었으면 교체 X
             return False
         os.replace(tmp, path)
         if os.name != "nt":
@@ -1780,13 +1879,17 @@ def _sha_file_eol(path: Path) -> str:
         return ""
 
 
-def _sl_limit(name: str, default: float) -> float:
-    """잘못된 환경값(숫자 아님·0 이하) = 기본값."""
+def _sl_limit(name: str, default: float, cap: float = None) -> float:
+    """잘못된 환경값(숫자 아님·0 이하·inf·nan) = 기본값 · cap 을 넘으면 cap.
+    51차 P1: 종전 float() 는 «inf» 를 받아 int() 변환 예외·무한 deadline 이 가능했다."""
+    import math
     try:
         v = float(os.environ.get(name, default))
-        return v if v > 0 else default
-    except ValueError:
+    except (ValueError, OverflowError):
         return default
+    if not math.isfinite(v) or v <= 0:
+        return default
+    return min(v, cap) if cap is not None else v
 
 
 def _extract_snapshot(head: str, dest: Path, deadline: float):
@@ -1797,11 +1900,12 @@ def _extract_snapshot(head: str, dest: Path, deadline: float):
     import tarfile
     import threading
     import time as _t
-    max_files = int(_sl_limit("KIT_SL_MAX_FILES", 5000))
-    max_bytes = int(_sl_limit("KIT_SL_MAX_BYTES", 64 * 1024 * 1024))
+    max_files = int(_sl_limit("KIT_SL_MAX_FILES", 5000, 1_000_000))
+    max_bytes = int(_sl_limit("KIT_SL_MAX_BYTES", 64 * 1024 * 1024, 4 * 1024 ** 3))
+    max_entries = int(_sl_limit("KIT_SL_MAX_ENTRIES", 20000, 4_000_000))   # 51차: 폴더 항목도 개수 제한
     try:
         proc = subprocess.Popen(["git", "-C", str(KIT), "archive", "--format=tar", head, ".claude/scripts", ".claude/design-baseline"],
-                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, **_NO_WINDOW)
     except OSError as e:
         return f"커밋 판 추출 실패({type(e).__name__})"
     timed_out = {"v": False}
@@ -1819,9 +1923,13 @@ def _extract_snapshot(head: str, dest: Path, deadline: float):
     threading.Thread(target=watch, daemon=True).start()
     why = None
     try:
-        seen, n, total = set(), 0, 0
+        seen, n, total, ents = set(), 0, 0, 0
         with tarfile.open(fileobj=proc.stdout, mode="r|") as tf:
             for mem in tf:
+                ents += 1
+                if ents > max_entries:
+                    why = f"커밋 판 항목 수 상한 초과({ents}/{max_entries})"
+                    break
                 name = mem.name
                 parts = name.split("/")
                 if "\\" in name or name.startswith("/") or ".." in parts or ":" in name or "" in parts[:-1]:
@@ -1847,13 +1955,30 @@ def _extract_snapshot(head: str, dest: Path, deadline: float):
                     break
                 out = dest / name
                 out.parent.mkdir(parents=True, exist_ok=True)
-                out.write_bytes(tf.extractfile(mem).read())
+                src_f = tf.extractfile(mem)
+                with open(out, "xb") as of:              # 51차: 청크 복사 (파일 전체 적재 X) · 청크마다 deadline
+                    while True:
+                        chunk = src_f.read(_COPY_CHUNK)
+                        if not chunk:
+                            break
+                        of.write(chunk)
+                        if _t.monotonic() > deadline:
+                            why = "커밋 판 추출 시간 초과"
+                            break
+                if why:
+                    break
         if not why:
             # tar 끝 표시 뒤에도 git 이 남은 블록을 쓰는 중일 수 있다 → 끝까지 읽어 정상 종료시킨다 (읽기 전에 끊으면 rc≠0 거짓 실패 · 실측)
             while proc.stdout.read(65536):
                 if _t.monotonic() > deadline:
                     why = "커밋 판 추출 시간 초과"
                     break
+        if not why:
+            # 51차 P1: EOF 직후 git 이 아직 종료 처리 중일 수 있다 → 남은 deadline 안에서 정상 종료를 기다린 뒤에만 끊는다 (종전: 바로 kill 경합)
+            try:
+                proc.wait(timeout=max(0.0, deadline - _t.monotonic()))
+            except subprocess.TimeoutExpired:
+                why = "커밋 판 추출 시간 초과(git 종료 대기)"
     except (OSError, tarfile.TarError) as e:
         why = why or f"커밋 판 풀기 실패({type(e).__name__})"
     finally:
@@ -1877,6 +2002,36 @@ def _extract_snapshot(head: str, dest: Path, deadline: float):
     if proc.returncode != 0:
         return "커밋 판 추출 실패(git archive)"
     return None
+
+
+_NO_WINDOW = {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0)} if os.name == "nt" else {}   # 콘솔 팝업 방지 계약
+
+
+def _run_tree(cmd, cwd: str, env: dict, timeout: float):
+    """51차 P1: 자식 실행 → (rc, stdout) · 시간 초과면 자식과 그 손자(상태줄이 띄운 subprocess 등)까지 회수 후 TimeoutExpired.
+    종전 subprocess.run 의 timeout 은 직계 자식만 끝내 손자가 격리 폴더를 잡고 남을 수 있었다. psutil 없으면 직계만 (한계 기록)."""
+    proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, **_NO_WINDOW)
+    try:
+        out, _ = proc.communicate(timeout=timeout)
+        return proc.returncode, out
+    except subprocess.TimeoutExpired:
+        kids = []
+        try:
+            import psutil
+            kids = psutil.Process(proc.pid).children(recursive=True)
+        except Exception:  # noqa: BLE001 — psutil 없음·이미 종료 = 직계만
+            kids = []
+        for k in kids:
+            try:
+                k.kill()
+            except Exception:  # noqa: BLE001
+                pass
+        proc.kill()
+        try:
+            proc.communicate(timeout=10)
+        except subprocess.SubprocessError:
+            pass
+        raise
 
 
 _SL_CHILD = r"""
@@ -1917,7 +2072,7 @@ def _kit_statusline_verdict():
         return _SL_KIT["v"]
     _SL_KIT.clear()
     _SL_KIT["key"] = snap_head
-    deadline = _t.monotonic() + _sl_limit("KIT_SL_DEADLINE", 120)
+    deadline = _t.monotonic() + _sl_limit("KIT_SL_DEADLINE", 120, 3600)
     # 이전 실행이 남긴 «빈» 격리 폴더(10분 넘음)만 정리 — 파일이 하나라도 있으면 건드리지 않음 (rmdir = 빈 폴더만 성공)
     for old in Path(tempfile.gettempdir()).glob("kit-sl-*"):
         try:
@@ -1943,11 +2098,10 @@ def _kit_statusline_verdict():
                 v = (None, "격리 렌더 시간 없음(추출에서 deadline 소진) (UNKNOWN)")
             else:
                 try:
-                    r = subprocess.run([sys.executable, "-E", "-X", "utf8", "-c", _SL_CHILD, str(td)], cwd=str(td), env=env,
-                                       capture_output=True, timeout=left)
-                    res = json.loads(r.stdout.decode("utf-8", "replace").strip().splitlines()[-1]) if r.returncode == 0 else None
+                    rc, outb = _run_tree([sys.executable, "-E", "-X", "utf8", "-c", _SL_CHILD, str(td)], str(td), env, left)
+                    res = json.loads(outb.decode("utf-8", "replace").strip().splitlines()[-1]) if rc == 0 else None
                 except subprocess.TimeoutExpired:
-                    res, v = None, (None, "격리 렌더 시간 초과 — 자식 종료 (UNKNOWN)")
+                    res, v = None, (None, "격리 렌더 시간 초과 — 자식·손자 종료 (UNKNOWN)")
                 except (OSError, ValueError, IndexError) as e:
                     res, v = None, (None, f"격리 렌더 결과 해석 실패({type(e).__name__}) (UNKNOWN)")
                 if isinstance(res, dict):
