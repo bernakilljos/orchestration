@@ -274,20 +274,20 @@
       "items_sig": "94f8ac673544"
     },
     "R375": {
-      "head_commit": "66c6a810e4715dead7a272d24355e217dadc0fa2",
-      "base_commit": "bd9b9f0040fe89b65a4f09c0a755e08bf3bed2bc",
-      "range_tip": "66c6a810e4715dead7a272d24355e217dadc0fa2",
+      "head_commit": "2671352ead5d6b36aa84342d9ddbd4601ca9f1d8",
+      "base_commit": "66c6a810e4715dead7a272d24355e217dadc0fa2",
+      "range_tip": "2671352ead5d6b36aa84342d9ddbd4601ca9f1d8",
       "status": "PARTIAL",
       "report": "reports/R375.md",
-      "reported_at": "2026-11-30T09:51:03+00:00",
+      "reported_at": "2026-11-30T11:26:58+00:00",
       "reviewed": false,
       "items_sig": "d01f9ffe64b7",
       "answered": {
-        ".ai-collab/reviews/R375.md": "381d1531e5f7e2a03b711eaf40d32093b2b5f484"
+        ".ai-collab/reviews/R375.md": "8f26de6d22a6d5aaa63f5d0703f8d274967ef30f"
       }
     }
   },
-  "last_head": "66c6a810e4715dead7a272d24355e217dadc0fa2",
+  "last_head": "2671352ead5d6b36aa84342d9ddbd4601ca9f1d8",
   "seen": {
     ".ai-collab/requests/R329.md": "02f50b98f2798e1038348bd6b6b8696a3c7c6f90",
     ".ai-collab/requests/R332.md": "37119dbcac04fc796584685ce8f8186ad5144911",
@@ -312,7 +312,7 @@
     ".ai-collab/reviews/R354.md": "9e4d909cb0246bb632287eec81db086852a9d62f",
     ".ai-collab/requests/R375.md": "09e9bedaca3d4b80d91edd429f6a1807616f83db"
   },
-  "last_poll_hit": "2026-11-30T09:38:36+00:00",
+  "last_poll_hit": "2026-11-30T10:50:08+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -334,7 +334,7 @@
     "R351": "f8000065585ac4d6f6d5e2e8af0c3fa7e5ea5c83",
     "R353": "c839445a89b6943ee02158de3075848c1f6dd940",
     "R354": "be25922efa600c839e07676bd6e40396773dcd7b",
-    "R375": "66c6a810e4715dead7a272d24355e217dadc0fa2"
+    "R375": "2671352ead5d6b36aa84342d9ddbd4601ca9f1d8"
   },
   "inflight": {
     ".ai-collab/requests/R347.md": {
@@ -425,11 +425,11 @@
       "n": 3
     },
     ".ai-collab/reviews/R375.md": {
-      "blob": "381d1531e5f7e2a03b711eaf40d32093b2b5f484",
-      "at": "2026-11-30T09:38:36+00:00",
+      "blob": "8f26de6d22a6d5aaa63f5d0703f8d274967ef30f",
+      "at": "2026-11-30T10:50:08+00:00",
       "n": 1,
-      "first": "2026-11-30T09:17:38+00:00",
-      "wh": "72a02e3e42d975641c45eecaa6d971c1b7da1692",
+      "first": "2026-11-30T10:29:29+00:00",
+      "wh": "66c6a810e4715dead7a272d24355e217dadc0fa2",
       "sid": "3188621148ac"
     }
   }
