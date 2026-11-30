@@ -1096,7 +1096,8 @@ def _delivery_text(st: dict, path: str, blob: str, prev_inflight: str = "") -> s
     last = full.rfind("\n## ")
     tail = full[last + 1:] if last > fm_end else full[-_DELIVER_MAX:]
     cut = len(tail) > _DELIVER_DIFF_MAX
-    return (f"{note}{' [전체판 검증 필요]' if cut else ''} 머리말 + 마지막 절만{' (마지막 절도 잘림)' if cut else ''}\n"
+    # R375 41차 검토 P0: 이 경로는 비교할 이전 판이 없어 본문 가운데를 통째로 뺀다 → 마지막 절이 짧아도 항상 전체판 요구
+    return (f"{note} [전체판 검증 필요] 머리말 + 마지막 절만{' (마지막 절도 잘림)' if cut else ''}\n"
             + full[:fm_end].rstrip() + "\n…\n" + tail[:_DELIVER_DIFF_MAX])
 
 
@@ -1225,8 +1226,8 @@ def _poll_apply() -> int:
                "wh": _work_head(), "sid": _session_tag()}
         if frr or (same and cur.get("frr")):
             ent["frr"] = True
-        if same and cur.get("read_blob") == blob:
-            ent["read_blob"] = blob
+        if same and cur.get("read_blob") == blob and cur.get("read_sid", "") == ent["sid"]:   # 41차: 같은 세션 재전달만 승계
+            ent["read_blob"], ent["read_sid"] = blob, ent["sid"]
         inflight[path] = ent
         changed = True
     _gc_save()
@@ -1649,10 +1650,93 @@ def cmd_wait(interval: float = 300.0, max_sec: float = 7 * 86400.0) -> int:
         _hb_prune()                            # 이 장비의 죽은 루프 표시 정리 (OOM·강제 종료로 남은 것)
     except OSError:
         pass
+    # R375 41차 검토 P0: 재대기 계약 — ⓐ 같은 세션의 살아 있는 루프가 이미 있으면 겹쳐 돌리지 않음(중복 전달 방지 · rc 5)
+    #   ⓑ 직전 루프가 전달하고 끝난 시각 → 이번 재시작까지의 공백을 실제로 재서 append 기록 (운영 메모리만으로 «재발 방지» 주장 X)
+    dup = _same_session_loop()
+    if dup:
+        print(f"[ai-collab] 같은 세션의 대기 루프가 이미 돌고 있음 (pid {dup.get('pid')} · 시작 {dup.get('started')}) — 겹쳐 실행 안 함",
+              file=sys.stderr)
+        return 5
+    _wait_gap_record()
+    rc = 3
     try:
-        return _wait_loop(interval, max_sec, t0, started)
+        rc = _wait_loop(interval, max_sec, t0, started)
+        return rc
     finally:                                   # 끝날 때 내 표시만 지운다 (프로세스별 파일이라 다른 루프 표시와 경합 없음)
         _hb_file().unlink(missing_ok=True)
+        if rc in (0, 4):                       # 전달·BLOCKED 로 끝남 = 세션이 처리 후 다시 켜야 함 → 끝난 시각 기록
+            try:
+                _atomic_json(_wait_exit_path(), {"at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "rc": rc,
+                                         "session": _session_tag(), "pid": os.getpid()})
+            except OSError:
+                pass
+
+
+def _wait_exit_path() -> Path:
+    """마지막 «전달하고 끝남» 시각 (재시작 공백 계측 기준) — WAIT_DIR 과 같은 state 폴더 (시험이 WAIT_DIR 을 격리하면 함께 격리)."""
+    return WAIT_DIR.parent / "ai-collab-wait-exit.json"
+
+
+def _wait_gaps_path() -> Path:
+    """재시작 공백 기록 (append-only · 계측 보존) — <.claude>/logs (WAIT_DIR 기준으로 계산)."""
+    return WAIT_DIR.parent.parent / "logs" / "ai-collab-wait-gaps.jsonl"
+
+
+def _same_session_loop() -> dict:
+    """이 장비·저장소에서 같은 세션이 띄운 살아 있는 다른 대기 루프 (세션 밖이면 판정하지 않음 = {})."""
+    me = os.environ.get("CLAUDE_SESSION_ID") or os.environ.get("CLAUDE_CODE_SESSION_ID") or ""
+    if not me:
+        return {}
+    now = datetime.now(timezone.utc)
+    try:
+        files = sorted(WAIT_DIR.glob("*.json"))
+    except OSError:
+        return {}
+    for f in files:
+        r = _hb_judge(_load(f, {}), now)
+        if r.get("alive") and r.get("session") == me and int(r.get("pid") or 0) != os.getpid():
+            return r
+    return {}
+
+
+def _wait_gap_record() -> None:
+    """직전 루프가 전달하고 끝난 뒤 이번 루프가 켜지기까지의 공백(초)을 WAIT_GAPS 에 한 줄 추가하고 표시."""
+    ex = _load(_wait_exit_path(), {})
+    if not isinstance(ex, dict) or not ex.get("at"):
+        return
+    try:
+        now = datetime.now(timezone.utc)
+        gap = (now - datetime.fromisoformat(ex["at"])).total_seconds()
+        gp = _wait_gaps_path()
+        gp.parent.mkdir(parents=True, exist_ok=True)
+        with open(gp, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"exit_at": ex["at"], "exit_rc": ex.get("rc"), "restart_at": now.isoformat(timespec="seconds"),
+                                "gap_sec": round(gap, 1), "same_session": ex.get("session") == _session_tag()},
+                               ensure_ascii=False) + "\n")
+        _wait_exit_path().unlink(missing_ok=True)
+        print(f"[ai-collab] 재대기 공백 {int(gap)}초 (직전 루프 종료 {ex['at']} → 지금 재시작)", file=sys.stderr)
+    except (OSError, ValueError, TypeError):
+        pass
+
+
+def cmd_wait_gaps() -> int:
+    """재시작 공백 계측 요약 — 표본 수·p50·p95·최대 (표본 0 = 미측정 · 0초로 쓰지 않음)."""
+    rows = []
+    try:
+        for ln in _wait_gaps_path().read_text(encoding="utf-8").splitlines():
+            try:
+                rows.append(float(json.loads(ln)["gap_sec"]))
+            except (ValueError, KeyError, TypeError):
+                continue
+    except OSError:
+        pass
+    if not rows:
+        print("[ai-collab] 재대기 공백: 미측정 (기록 없음)")
+        return 3
+    rows.sort()
+    q = lambda p: rows[min(len(rows) - 1, int(round(p * (len(rows) - 1))))]
+    print(f"[ai-collab] 재대기 공백 표본 {len(rows)} · p50 {q(0.5):.0f}초 · p95 {q(0.95):.0f}초 · 최대 {rows[-1]:.0f}초")
+    return 0
 
 
 def _wait_loop(interval: float, max_sec: float, t0: float, started: str) -> int:
@@ -1681,8 +1765,11 @@ def _wait_loop(interval: float, max_sec: float, t0: float, started: str) -> int:
 
 
 def _full_read_ok(cur: dict, blob: str) -> bool:
-    """R375 40차 검토 P1: 전체판 검증 필요(frr)로 전달된 판은 그 blob 전체판을 read 로 받은 기록이 있어야 처리 확정 가능."""
-    return not cur.get("frr") or cur.get("read_blob") == blob
+    """R375 40차 검토 P1: 전체판 검증 필요(frr)로 전달된 판은 그 blob 전체판을 read 로 받은 기록이 있어야 처리 확정 가능.
+    R375 41차 검토 P0: 다른 세션의 읽기 기록 승계 차단 — 읽은 세션(read_sid) = 전달받은 세션(sid) 일 때만 (읽음 ≠ 이해·완료)."""
+    if not cur.get("frr"):
+        return True
+    return cur.get("read_blob") == blob and cur.get("read_sid", "") == cur.get("sid", "")
 
 
 @_locked
@@ -1698,8 +1785,20 @@ def cmd_read(path: str) -> int:
     if full is None:
         print(f"[ai-collab] read 실패: blob {cur['blob'][:8]} 읽기·해시 대조 실패 (기록 안 함)", file=sys.stderr)
         return 2
-    sys.stdout.write(full if full.endswith("\n") else full + "\n")
+    # R375 41차 검토 P0: ⓐ 전달받은 세션만 읽기 기록 (다른 세션이 대신 읽은 기록 승계 X) ⓑ 출력·flush 가 실패하면
+    #   (파이프 끊김 등) 전체판이 전달되지 않은 것 → 기록하지 않음
+    if cur.get("sid", "") != _session_tag():
+        print(f"[ai-collab] read 거부: {p} 는 다른 세션이 전달받음 — 그 세션이 읽거나, 상한 뒤 재전달받은 세션이 읽어야 함",
+              file=sys.stderr)
+        return 2
+    try:
+        sys.stdout.write(full if full.endswith("\n") else full + "\n")
+        sys.stdout.flush()
+    except (OSError, ValueError) as e:
+        print(f"[ai-collab] read 실패: 전체판 출력 실패 ({type(e).__name__}) — 읽기 기록 안 함", file=sys.stderr)
+        return 2
     cur["read_blob"] = cur["blob"]
+    cur["read_sid"] = cur.get("sid", "")
     cur["read_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
     _save_state(st)
     print(f"[ai-collab] 전체판 받음 기록: {p} · blob {cur['blob'][:8]} · {len(full)}자", file=sys.stderr)
@@ -1766,6 +1865,8 @@ def main(argv: list) -> int:
         return cmd_check_requests()
     if op == "read" and len(argv) >= 2:
         return cmd_read(argv[1])
+    if op == "wait-gaps":
+        return cmd_wait_gaps()
     if op == "pending":
         lines = pending_lines()
         print("\n".join(lines) if lines else "[ai-collab] 미처리 지시·리뷰 없음")

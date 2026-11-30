@@ -210,3 +210,67 @@ def test_root_doc_pin_respected(env, monkeypatch):
     monkeypatch.setattr(sys, "argv", ["merge-to-target.py", str(tgt), "--only", "guide.txt", "--apply"])
     assert m.main() != 0
     assert not (tgt / "guide.txt").exists()
+
+
+# ---- R375 41차 검토 P0 ----
+
+
+def test_no_clobber_unsupported_holds_and_preserves_user_file(env, monkeypatch, capsys):
+    """R375 41차 검토 P0: 하드 링크(no-clobber) 실패 시 종전은 존재 확인 뒤 os.replace 로 넘어가 그 사이 생긴 사용자 파일을 덮었다 →
+    보장할 수 없으면 쓰지 않고 보류(unsafe-held · rc 2) · 경합으로 생긴 사용자 파일 보존."""
+    m, tgt, run = env
+    (tgt / REL).unlink()
+
+    def link_unsupported(a, b):
+        Path(b).write_text("링크 실패 순간 사용자가 만든 판\n", encoding="utf-8")   # 확인 직후 생성 경합
+        raise OSError(95, "이 파일 시스템은 하드 링크를 지원하지 않음")
+    monkeypatch.setattr(m.os, "link", link_unsupported)
+    assert run("--apply") == 2
+    assert (tgt / REL).read_text(encoding="utf-8") == "링크 실패 순간 사용자가 만든 판\n"
+    assert "unsafe-held" in capsys.readouterr().out
+
+
+def test_no_clobber_unsupported_without_race_still_holds(env, monkeypatch):
+    m, tgt, run = env
+    (tgt / REL).unlink()
+    monkeypatch.setattr(m.os, "link", lambda a, b: (_ for _ in ()).throw(OSError(95, "지원 안 함")))
+    assert run("--apply") == 2
+    assert not (tgt / REL).exists()                     # 보장 못 하면 만들지 않음 (성공으로 숨기지 않음)
+
+
+def test_existing_file_deleted_before_replace_is_not_recreated(env, monkeypatch):
+    """기존 파일(expect 지정)이 확인 뒤 삭제되면 종전은 exists 조건이 거짓이 돼 다시 만들었다 → changed-held · 삭제 의도 보존."""
+    m, tgt, run = env
+    real = m.shutil.copy2
+
+    def tmp_copy_then_delete(a, b, *k, **kw):
+        r = real(a, b, *k, **kw)
+        if ".kit-merge." in str(b):
+            (tgt / REL).unlink()
+        return r
+    monkeypatch.setattr(m.shutil, "copy2", tmp_copy_then_delete)
+    assert run("--apply") == 1
+    assert not (tgt / REL).exists()
+
+
+def test_unreadable_target_before_replace_is_unsafe_hold(env, monkeypatch):
+    """교체 직전 대상을 읽을 수 없으면(권한) 변경과 구분해 unsafe-held · rc 2 · 대상 그대로."""
+    m, tgt, run = env
+    real_copy, real_read = m.shutil.copy2, Path.read_bytes
+    flag = {"on": False}
+
+    def tmp_copy_then_lock(a, b, *k, **kw):
+        r = real_copy(a, b, *k, **kw)
+        if ".kit-merge." in str(b):
+            flag["on"] = True
+        return r
+
+    def read_bytes(self):
+        if flag["on"] and self == tgt / REL:
+            raise PermissionError(13, "접근 거부")
+        return real_read(self)
+    monkeypatch.setattr(m.shutil, "copy2", tmp_copy_then_lock)
+    monkeypatch.setattr(Path, "read_bytes", read_bytes)
+    assert run("--apply") == 2
+    flag["on"] = False
+    assert (tgt / REL).read_text(encoding="utf-8") == "kit 옛 판 (대상이 되돌림)\n"
