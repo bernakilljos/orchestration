@@ -41,6 +41,8 @@ def _spawn_refresh(script: str) -> None:
     """R355: 상태줄이 끝나면 함께 정리되는 작업 묶음 안에서 띄운 MCP 재측정(claude mcp list ~11초)이 결과를 못 쓰고 사라지던 것
     (11-23 실측: 마커 09:46 · 결과 파일 08:39 그대로 · 직접 실행은 8/8 성공) → Windows 는 작업 묶음 밖(BREAKAWAY)으로 띄우고,
     그것이 막힌 환경이면 종전 방식으로 한 번 더."""
+    if os.environ.get("STATUSLINE_NO_SPAWN") == "1":   # R375 50차: 격리 구조 렌더(merge-to-target)는 백그라운드 재측정을 띄우지 않음 (격리 폴더에 남는 프로세스 방지)
+        return
     import subprocess as _sp
     base = _child_creationflags()   # R376: DETACHED_PROCESS 가 CREATE_NO_WINDOW 를 무효화 → 재측정 bash 의 자식마다 콘솔 창이 떴다
     for flags in ((base | 0x01000000, base) if os.name == "nt" else (0,)):   # 0x01000000 = CREATE_BREAKAWAY_FROM_JOB
@@ -1358,7 +1360,8 @@ def _common_metrics_cached(cwd: str):
         lk = os.path.join(st, "common-metrics-running")
         scr = os.path.join(cwd, ".claude", "scripts", "common-metrics.py")
         try:
-            if os.path.exists(scr) and not (os.path.exists(lk) and _t.time() - os.path.getmtime(lk) < 120):
+            if (os.environ.get("STATUSLINE_NO_SPAWN") != "1"   # R375 50차: 격리 구조 렌더 = 백그라운드 측정 X
+                    and os.path.exists(scr) and not (os.path.exists(lk) and _t.time() - os.path.getmtime(lk) < 120)):
                 with open(lk, "w", encoding="utf-8") as fh:
                     fh.write(str(os.getpid()))
                 import subprocess as _sp

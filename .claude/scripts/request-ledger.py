@@ -710,38 +710,65 @@ def _commit_evidence(shas) -> list:
         except (OSError, subprocess.SubprocessError):
             remote = None
 
+        import time as _tm
+        deadline = _tm.monotonic() + 60                  # 50차: 이 SHA 증거 수집 전체 시간 상한
+
         def _g(*a, t=30):
+            left = deadline - _tm.monotonic()
+            if left <= 0:
+                return None
             try:
-                return subprocess.run(["git", "-C", str(ROOT), *a], capture_output=True, text=True, timeout=t)
+                return subprocess.run(["git", "-C", str(ROOT), *a], capture_output=True, text=True, timeout=min(t, left))
             except (OSError, subprocess.SubprocessError):
                 return None
+        # 50차 P1: HEAD·가지·upstream 을 따로 여러 번 조회하면 그 사이 바뀔 수 있었다 → HEAD 를 SHA 하나로 확정하고 모든 판정이 그 SHA 기준
+        hd = _g("rev-parse", "--verify", "-q", "HEAD^{commit}")
+        head = hd.stdout.strip() if hd is not None and hd.returncode == 0 else ""
+        if not head:
+            raise ValueError("HEAD 확인 실패")
         # 49차 P1: ⓐ 현재 가지 역사에 없는 커밋(다른 가지·무관 커밋)은 이 작업의 완료 증거로 인정하지 않음 (거부)
-        anc = _g("merge-base", "--is-ancestor", full, "HEAD")
+        anc = _g("merge-base", "--is-ancestor", full, head)
         if anc is None or anc.returncode not in (0, 1):
             raise ValueError(f"가지 역사 확인 실패: {sha}")
         if anc.returncode == 1:
             raise ValueError(f"현재 가지 역사에 없는 커밋(다른 가지·무관 커밋): {sha}")
-        br_r = _g("rev-parse", "--abbrev-ref", "HEAD")
-        branch = br_r.stdout.strip() if br_r is not None and br_r.returncode == 0 else ""
+        br_r = _g("symbolic-ref", "-q", "--short", "HEAD")
+        branch = br_r.stdout.strip() if br_r is not None and br_r.returncode == 0 else ""   # 빈 값 = 분리된 HEAD
         files_r = _g("show", "--name-only", "--format=", full)
-        files = [f for f in (files_r.stdout.splitlines() if files_r is not None and files_r.returncode == 0 else []) if f.strip()]
-        # ⓑ 실제 원격 확인 (ls-remote · 네트워크) 과 로컬 추적 ref 포함을 구분 · 각각 True/False/None(조회 실패)
-        live = None
-        up = _g("rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}")
+        files = ([f for f in files_r.stdout.splitlines() if f.strip()]
+                 if files_r is not None and files_r.returncode == 0 else None)         # 50차: 조회 실패 = None (0개와 구분)
+        # ⓑ 실제 원격 확인 (ls-remote 1회 · 네트워크) 과 로컬 추적 ref 포함을 구분 · 각각 True/False/None(조회 실패) + 원인
+        live, tip, remote_url, live_why = None, "", "", ""
+        up = _g("rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}") if branch else None
         upstream = up.stdout.strip() if up is not None and up.returncode == 0 else ""
         if "/" in upstream:
             rname, rbranch = upstream.split("/", 1)
+            ur = _g("remote", "get-url", rname)
+            remote_url = ur.stdout.strip() if ur is not None and ur.returncode == 0 else ""
             lr = _g("ls-remote", rname, "refs/heads/" + rbranch, t=20)
-            tip = lr.stdout.split()[0] if lr is not None and lr.returncode == 0 and lr.stdout.split() else ""
-            if tip:
+            if lr is None:
+                live_why = "ls-remote 실행 실패·시간 초과"
+            elif lr.returncode != 0:
+                live_why = f"ls-remote 실패 rc {lr.returncode}"
+            elif not lr.stdout.split():
+                live_why = "원격에 그 가지 없음"
+            else:
+                tip = lr.stdout.split()[0]
                 a2 = _g("merge-base", "--is-ancestor", full, tip)
-                live = None if a2 is None or a2.returncode not in (0, 1) else a2.returncode == 0   # tip 객체가 없으면 None
-        out.append({"sha": full, "repo": str(ROOT), "branch": branch, "upstream": upstream,
+                if a2 is None or a2.returncode not in (0, 1):
+                    live_why = "원격 tip 객체가 이 PC 에 없음(fetch 필요) — 판정 불가"
+                else:
+                    live = a2.returncode == 0
+        else:
+            live_why = "upstream 미설정" if branch else "분리된 HEAD"
+        out.append({"sha": full, "repo": str(ROOT), "head": head, "branch": branch, "upstream": upstream,
+                    "remote_url": remote_url, "remote_tip": tip, "remote_live_why": live_why,
                     "remote": remote,
                     "reached": (None if remote is None else bool(remote)),          # 로컬 추적 ref 기준 · None = 조회 실패 (미도달과 구분)
                     "remote_live": live,                                          # 실제 원격 가지 tip 기준 · None = 조회 실패·미확인
-                    "files": files[:30], "files_n": len(files),
-                    "basis": "reached = 원격 추적 가지(마지막 fetch 기준) · remote_live = ls-remote 실제 원격",
+                    "files": (files[:30] if files is not None else None), "files_n": (len(files) if files is not None else None),
+                    "basis": "reached = 원격 추적 가지(마지막 fetch 기준) · remote_live = ls-remote 실제 원격 tip · "
+                             "원격 도달은 목표 달성 증거가 아님(작업 결과 검증은 별도)",
                     "checked_at": datetime.now().isoformat(timespec="seconds")})
     return out
 
@@ -1459,7 +1486,9 @@ def _dispatch(ap, args) -> int:
                         tri = {True: "도달", False: "미도달", None: "확인 실패"}
                         print(f"       커밋 {c['sha'][:10]} · 추적 ref " + (", ".join(c["remote"]) if c.get("remote")
                               else tri[c.get("reached")]) + f" · 실제 원격 {tri[c.get('remote_live')]}"
-                              + (f" · 파일 {c['files_n']}개" if "files_n" in c else "") + f" ({c.get('checked_at', '')})")
+                              + (f" · 파일 {c['files_n']}개" if c.get("files_n") is not None else " · 파일 조회 실패")
+                              + (f" · 원격 tip {c['remote_tip'][:10]}" if c.get("remote_tip") else "")
+                              + (f" · {c['remote_live_why']}" if c.get("remote_live_why") else "") + f" ({c.get('checked_at', '')})")
                 return 0
         return 2
     if args.op == "status":

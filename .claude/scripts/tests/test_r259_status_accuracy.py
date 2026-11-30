@@ -703,3 +703,34 @@ def test_r375_49_commit_from_other_branch_is_rejected(tmp_path, monkeypatch):
     sp.run(["git", "-C", str(repo), "checkout", "-q", br], check=True)
     assert L.cmd_item("R1", "1", "done", "e", [other]) == 2                     # 현재 가지 역사에 없는 커밋 = 증거 아님
     assert "commits" not in L._load()["requests"][0]["items"][0]
+
+
+
+def test_r375_50_commit_evidence_fixed_head_tip_and_file_query_failure(tmp_path, monkeypatch):
+    """50차 P1: HEAD 확정 SHA · 원격 tip·URL·실패 원인 기록 · 바뀐 파일 조회 실패 = None (0개와 구분)."""
+    import subprocess as sp
+    L, repo, br = _ledger_repo(tmp_path, monkeypatch)
+    sha = sp.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    assert L.cmd_item("R1", "1", "done", "e", [sha]) == 0
+    c = L._load()["requests"][0]["items"][0]["commits"][0]
+    assert c["head"] == sha and c["remote_tip"] == sha and c["remote_live"] is True and c["remote_url"]
+    real = sp.run
+
+    def show_fails(args, *a, **k):
+        if isinstance(args, list) and "show" in args and "--name-only" in args:
+            raise OSError("조회 실패")
+        return real(args, *a, **k)
+    monkeypatch.setattr(sp, "run", show_fails)
+    assert L.cmd_item("R1", "2", "done", "e", [sha]) == 0
+    c2 = L._load()["requests"][0]["items"][1]["commits"][0]
+    assert c2["files"] is None and c2["files_n"] is None
+
+
+def test_r375_50_no_upstream_records_reason(tmp_path, monkeypatch):
+    import subprocess as sp
+    L, repo, br = _ledger_repo(tmp_path, monkeypatch)
+    sp.run(["git", "-C", str(repo), "branch", "--unset-upstream"], check=True)
+    sha = sp.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    assert L.cmd_item("R1", "1", "done", "e", [sha]) == 0
+    c = L._load()["requests"][0]["items"][0]["commits"][0]
+    assert c["remote_live"] is None and "upstream" in c["remote_live_why"]

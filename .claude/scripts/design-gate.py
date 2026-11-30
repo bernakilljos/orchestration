@@ -83,6 +83,9 @@ def compare(base: dict, cur: dict) -> list:
     diffs = []
     if base.get("rows") != cur.get("rows"):
         diffs.append(f"줄 수 {base.get('rows')} → {cur.get('rows')}")
+    # R375 50차: zip 은 짧은 쪽에서 멈춰 항목 수가 다르면(줄 수 같아도) 남는 항목을 비교하지 않았다
+    if len(base.get("items", [])) != len(cur.get("items", [])):
+        diffs.append(f"항목 수 {len(base.get('items', []))} → {len(cur.get('items', []))}")
     for i, (b, c) in enumerate(zip(base.get("items", []), cur.get("items", [])), 1):
         for k, name in (("label", "왼쪽 라벨"), ("bar", "왼쪽 │ 칸"), ("cha", "왼쪽 │ CHA 칸"), ("right", "오른쪽 라벨"),
                         ("rbar", "오른쪽 │ 폭")):

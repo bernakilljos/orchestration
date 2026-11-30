@@ -119,9 +119,12 @@ def _root_ok(d: str):
             rel = os.path.relpath(d, root)
         except ValueError:
             rel = ".."                                   # 다른 드라이브
-        if not rel.startswith(".."):                     # 루트 아래 = 루트부터 모든 조상 · 루트 밖(메모리 폴더 등) = 그 폴더 자체만
+        # 50차 P1: ⓐ rel.startswith("..") 는 정상 이름 «..name» 도 바깥으로 봤다 → 정확히 ".." 또는 "../" 로 시작할 때만 바깥
+        #   ⓑ chain 에 루트 자체를 넣지 않아 루트가 정션이면 놓쳤다 → 루트부터 포함
+        outside = rel == os.pardir or rel.startswith(os.pardir + os.sep)
+        if not outside:                                  # 루트 아래 = 루트부터 모든 조상 · 루트 밖(메모리 폴더 등) = 그 폴더 자체만
             cur = root
-            chain = []
+            chain = [root]
             for part in ([] if rel == "." else rel.split(os.sep)):
                 cur = os.path.join(cur, part)
                 chain.append(cur)

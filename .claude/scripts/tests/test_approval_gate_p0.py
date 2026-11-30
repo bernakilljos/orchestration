@@ -716,3 +716,36 @@ def test_r363_no_notice_for_withdrawn_other_category_or_old(tmp_root):
     cat3 = gate.status(_tid(agd.run(_hook(cmd3, str(tmp_root)))))["risk_category"] if hasattr(gate, "status") else None
     other = gate.recent_waiting("cost" if cat3 != "cost" else "data_loss")
     assert other == []                                                 # 다른 범주 대기 요청은 섞이지 않음
+
+
+_RACE_CHILD = r"""
+import importlib.util, sys, time, json
+spec = importlib.util.spec_from_file_location("g", sys.argv[1])
+g = importlib.util.module_from_spec(spec); spec.loader.exec_module(g)
+start = float(sys.argv[3])
+while time.time() < start:
+    time.sleep(0.001)
+try:
+    r = g.consume_approval(sys.argv[2]) if sys.argv[4] == "consume" else g.record_result(sys.argv[2], "finished")
+    print(json.dumps({"r": r}))
+except Exception as e:
+    print(json.dumps({"err": type(e).__name__ + ": " + str(e)}))
+"""
+
+
+def test_r375_50_concurrent_consume_and_record_are_single_shot(tmp_root):
+    """R375 원장 항목 5 (승인 Hook 동시성): 같은 승인을 여러 프로세스가 동시에 소비·결과 기록해도 정확히 1번만 성공 ·
+    잠금 경합 예외로 hook 이 죽지 않음 (조건부 UPDATE 1회 = 원자적 · 실측으로 확인)."""
+    import os as _os
+    import subprocess as _sp
+    tid = "appr-0000000000c5"
+    gate.request_approval(tid, "x", "irreversible", "d")
+    gate.approve(tid, gate.USER_APPROVER)
+    env = dict(_os.environ, ORCHESTRATION_ROOT=str(tmp_root))
+    for op, ok in (("consume", "consumed"), ("record", True)):
+        start = time.time() + 1.5
+        procs = [_sp.Popen([sys.executable, "-X", "utf8", "-c", _RACE_CHILD, str(ROOT / ".claude" / "scripts" / "approval-gate.py"),
+                            tid, str(start), op], stdout=_sp.PIPE, stderr=_sp.PIPE, env=env) for _ in range(8)]
+        outs = [json.loads(p.communicate(timeout=120)[0].decode("utf-8").strip().splitlines()[-1]) for p in procs]
+        assert not [o for o in outs if "err" in o], outs
+        assert sum(1 for o in outs if o["r"] == ok) == 1, outs

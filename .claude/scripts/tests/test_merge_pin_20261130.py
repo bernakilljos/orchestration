@@ -800,17 +800,17 @@ def sl_kit(tmp_path, monkeypatch):
     import tarfile
     real = _load()
     kit = tmp_path / "slkit"
-    # 판과 무관한 고정 자료: 커밋된 .claude/scripts·design-baseline 전체 (렌더 의존을 빠짐없이 · 줄끝 LF 로 정규화)
-    tar = sp.run(["git", "-C", str(real.KIT), "archive", "--format=tar", "HEAD", ".claude/scripts", ".claude/design-baseline"],
-                 capture_output=True).stdout
-    if not tar:
-        pytest.skip("kit 커밋 archive 불가")
-    with tarfile.open(fileobj=io.BytesIO(tar)) as tf:
-        for mem in tf.getmembers():
-            if mem.isfile():
-                dst = kit / mem.name
-                dst.parent.mkdir(parents=True, exist_ok=True)
-                dst.write_bytes(tf.extractfile(mem).read().replace(b"\r\n", b"\n"))
+    # 판과 무관한 고정 자료: 추적 중인 .claude/scripts·design-baseline 의 현재 판 (이번 변경까지 포함 · 줄끝 LF 로 정규화)
+    ls = sp.run(["git", "-C", str(real.KIT), "ls-files", "-z", ".claude/scripts", ".claude/design-baseline"],
+                capture_output=True).stdout
+    if not ls:
+        pytest.skip("kit 추적 파일 목록 불가")
+    for rel in ls.decode("utf-8").split("\0"):
+        src = real.KIT / rel
+        if rel and src.is_file():
+            dst = kit / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_bytes(src.read_bytes().replace(b"\r\n", b"\n"))
     _git_kit(real, kit)
     m = _load()
     monkeypatch.setattr(m, "KIT", kit)
@@ -869,13 +869,13 @@ def test_statusline_new_snapshot_rerenders_committed_change(sl_kit):
 
 def test_statusline_snapshot_extract_failure_is_unknown(sl_kit, monkeypatch):
     m, kit = sl_kit
-    real = m.subprocess.run
+    real = m.subprocess.Popen
 
     def fail_archive(args, *a, **k):
         if isinstance(args, list) and "archive" in args:
-            return real(["git", "-C", str(kit), "archive", "없는-ref"], *a, **k)
+            return real(["git", "-C", str(kit), "archive", "--format=tar", "없는-ref"], *a, **k)
         return real(args, *a, **k)
-    monkeypatch.setattr(m.subprocess, "run", fail_archive)
+    monkeypatch.setattr(m.subprocess, "Popen", fail_archive)
     ok, msg = m._kit_statusline_verdict()
     assert ok is None and "UNKNOWN" in msg
 
@@ -1137,3 +1137,115 @@ def test_record_kit_uncommitted_only_is_no_change_not_all_held(env, monkeypatch)
     m.main()
     pv = _prov(tgt)
     assert pv["status"] == "no-change" and pv["kit_uncommitted"] == 1
+
+
+
+# ---- R375 50차 P0: 공통 임시 파일 소유권 · 복구 원장 하드 링크·짧은 쓰기 · 상태줄 추출 상한·자식 격리 ----
+
+
+def test_own_unlink_keeps_replacement_file(tmp_path):
+    """50차 P0: 정리 때 그 경로의 파일이 내가 만든 것과 다르면(부모 교체·다른 실행이 같은 이름 생성) 지우지 않음."""
+    m = _load()
+    f = tmp_path / ".x.tmp"
+    m._own_create(f, b"mine")
+    f.unlink()
+    f.write_bytes(b"other")                                       # 같은 이름의 다른 파일
+    m._own_unlink(f)
+    assert f.read_bytes() == b"other"
+
+
+def test_write_atomic_does_not_touch_old_fixed_pid_temp(env):
+    """50차 P0: 종전 임시 이름이 PID 고정이라 같은 PID 의 다른 실행 임시 파일을 덮고 지웠다."""
+    m, tgt, run = env
+    fixed = tgt / ".claude" / "rules" / f".a.md.kit-merge.{os.getpid()}.tmp"
+    fixed.write_text("다른 실행의 임시 파일\n", encoding="utf-8")
+    assert run("--apply") == 0
+    assert fixed.read_text(encoding="utf-8") == "다른 실행의 임시 파일\n"
+    assert (tgt / REL).read_text(encoding="utf-8") == "kit 새 판\n"
+
+
+def test_recovery_ledger_hardlink_is_rejected(env, tmp_path):
+    """50차 P0: 일반 파일 하드 링크는 lstat·fstat 신원이 같아 통과해 대상 밖 같은 inode 파일에 이어 썼다 → 링크 수 > 1 = 거부."""
+    m, tgt, run = env
+    outside = tmp_path / "outside-ledger.jsonl"
+    outside.write_text("", encoding="utf-8")
+    lp = tgt / ".claude" / "state" / "kit-merge-recovery.jsonl"
+    try:
+        os.link(outside, lp)
+    except OSError:
+        pytest.skip("하드 링크 미지원")
+    assert m._recovery_append(lp, {"stage": "intent", "dst": "x", "aside": "y"}) is False
+    assert outside.read_text(encoding="utf-8") == ""
+
+
+def test_recovery_ledger_short_write_is_failure(env, monkeypatch):
+    m, tgt, run = env
+    lp = tgt / ".claude" / "state" / "kit-merge-recovery.jsonl"
+    monkeypatch.setattr(m.os, "write", lambda fd, b: 0)
+    assert m._recovery_append(lp, {"stage": "intent", "dst": "x", "aside": "y"}) is False
+
+
+def test_design_gate_compare_detects_item_count_difference():
+    """50차: design-gate compare 의 zip 이 짧은 쪽에서 멈춰 항목 수 차이를 놓쳤다."""
+    spec = importlib.util.spec_from_file_location("dg50", Path(_P).parent / "design-gate.py")
+    dg = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(dg)
+    item = {"label": "a", "bar": 1, "cha": 1, "right": "b", "rbar": 1}
+    assert any("항목 수" in d for d in dg.compare({"rows": 2, "items": [item, item]}, {"rows": 2, "items": [item]}))
+
+
+def test_statusline_extract_file_cap_is_unknown(sl_kit, monkeypatch):
+    m, kit = sl_kit
+    monkeypatch.setenv("KIT_SL_MAX_FILES", "3")
+    ok, msg = m._kit_statusline_verdict()
+    assert ok is None and "상한" in msg
+
+
+def test_statusline_deadline_is_shared_and_unknown(sl_kit, monkeypatch):
+    m, kit = sl_kit
+    monkeypatch.setenv("KIT_SL_DEADLINE", "0.001")
+    ok, msg = m._kit_statusline_verdict()
+    assert ok is None and "UNKNOWN" in msg
+
+
+def test_statusline_child_ignores_pythonpath_injection(sl_kit, monkeypatch, tmp_path):
+    """50차 P0: 부모 exec_module 은 진정한 격리가 아님 → 자식(-E)·명시 환경 — 바깥 PYTHONPATH 의 가짜 모듈이 끼어들지 않음."""
+    m, kit = sl_kit
+    evil = tmp_path / "evil"
+    evil.mkdir()
+    (evil / "json.py").write_text("raise SystemExit(13)\n", encoding="utf-8")
+    monkeypatch.setenv("PYTHONPATH", str(evil))
+    ok, msg = m._kit_statusline_verdict()
+    assert ok is True, msg
+
+
+def test_statusline_corrupt_committed_baseline_is_unknown(sl_kit):
+    import subprocess as sp
+    m, kit = sl_kit
+    (kit / ".claude" / "design-baseline" / "statusline.json").write_text("{깨진", encoding="utf-8")
+    sp.run(["git", "-C", str(kit), "commit", "-qam", "손상 기준선"], check=True, capture_output=True)
+    m._SNAP_CUR.close()
+    m._SNAP_CUR = m._Snap.load()
+    ok, msg = m._kit_statusline_verdict()
+    assert ok is None and "UNKNOWN" in msg
+
+
+def test_statusline_concurrent_runs_isolated(sl_kit):
+    """동시 실행 — 서로 다른 격리 폴더 · 둘 다 같은 판정 · 임시 폴더 남지 않음."""
+    import tempfile
+    import threading
+    m, kit = sl_kit
+    m2 = _load()
+    m2.KIT = kit
+    m2._SNAP_CUR = m2._Snap.load()
+    before = set(Path(tempfile.gettempdir()).glob("kit-sl-*"))
+    res = {}
+    ths = [threading.Thread(target=lambda k=k, mm=mm: res.__setitem__(k, mm._kit_statusline_verdict()[0]))
+           for k, mm in (("a", m), ("b", m2))]
+    for th in ths:
+        th.start()
+    for th in ths:
+        th.join(180)
+    m2._SNAP_CUR.close()
+    assert res == {"a": True, "b": True}
+    assert set(Path(tempfile.gettempdir()).glob("kit-sl-*")) - before == set()

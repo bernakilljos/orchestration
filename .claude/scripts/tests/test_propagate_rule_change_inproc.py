@@ -274,3 +274,19 @@ def test_bad_entry_cap_env_falls_back_to_default(monkeypatch, val):
     monkeypatch.setenv("PROPAGATE_SCAN_MAX_ENTRIES", val)
     m, common = _load()
     assert m._MAX_ENTRIES == 5000
+
+
+
+def test_root_itself_junction_and_dotdot_name_are_checked(proj, tmp_path):
+    """R375 50차 P1: ⓐ chain 에 루트 자체가 없어 루트가 정션이면 놓침 ⓑ «..name» 같은 정상 이름도 바깥으로 분류."""
+    m, common = _load()
+    j = tmp_path / "proj-junction"
+    try:
+        os.symlink(proj, j, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        r = subprocess.run(["cmd", "/c", "mklink", "/J", str(j), str(proj)], capture_output=True)
+        if r.returncode != 0:
+            pytest.skip("링크·정션 생성 불가")
+    (proj / "..x").mkdir()
+    m._SCAN_ROOT[0] = str(j)
+    assert m._root_ok(str(j / "..x")) is None                     # 루트 자체가 정션 = 미확인 (종전: «..x» 를 바깥으로 보고 그 폴더만 검사 → 통과)
