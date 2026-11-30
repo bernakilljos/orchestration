@@ -380,6 +380,11 @@ def apply_report_mode(data: dict, entry: dict, mode: str) -> list:
 
 def cmd_add(desc: str, session: str = "", idempotency_window_h: int = 24) -> int:
     """사용자 지시 등록 — append-only + 멱등성 체크 (중복 skip)."""
+    # 11-21 바로잡기 (lottoclaude 255a239ef · 11-25 kit 강제 전파가 지워 11-30 kit 에 되살림): 손 등록이 --session 을
+    #   빠뜨리면 session_id 없는 항목이 되어 Stop 게이트가 «세션 id 없는 옛 항목» 으로 보고 모든 세션의 Stop 을 막았다 (R578).
+    #   Claude Code 가 Bash 도구에 주는 CLAUDE_CODE_SESSION_ID = Stop 입력 session_id 와 같은 값 → 빠지면 이것으로 채운다.
+    if not session:
+        session = os.environ.get("CLAUDE_CODE_SESSION_ID", "").strip()
     data = _load()
     if not data:
         data = {
