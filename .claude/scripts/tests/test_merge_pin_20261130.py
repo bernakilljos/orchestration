@@ -35,6 +35,7 @@ def env(tmp_path, monkeypatch):
     (tgt / ".claude" / "state" / "kit-merge-manifest.json").write_text(
         json.dumps({REL: m.md5(m.norm((tgt / REL).read_bytes()))}), encoding="utf-8")
     monkeypatch.setattr(m, "KIT", kit)
+    monkeypatch.setenv("KIT_MERGE_WORKTREE", "1")          # 45차: 가짜 kit 은 git 저장소 아님 = 비Git 배포 명시
     monkeypatch.setattr(m, "TREES", [".claude/rules"])
     monkeypatch.setattr(m, "three_way", lambda rel, db: None)
     monkeypatch.setattr(m, "_record_apply", lambda *a, **k: None)
@@ -139,14 +140,13 @@ def test_force_does_not_override_pin(env):
 def test_pin_added_between_guard_and_replace_is_held(env, monkeypatch):
     """R375 40차 검토 P0: 쓰기 직전 확인(_pin_guard) 뒤 교체(os.replace) 전에 고정이 추가되는 경합 → 교체 직전 재확인으로 보류."""
     m, tgt, run = env
-    real = m.shutil.copy2
+    _rw = m._write_tmp
 
-    def tmp_copy_then_pin(a, b, *k, **kw):          # 임시 파일 복사(교체 바로 앞 단계) 중에만 고정 추가
-        r = real(a, b, *k, **kw)
-        if ".kit-merge." in str(b):
-            (tgt / ".claude" / "state" / "kit-merge-pin.txt").write_text(REL + "\n", encoding="utf-8")
+    def tmp_copy_then_pin(a, b, *k, **kw):          # 임시 파일 쓰기(교체 바로 앞 단계) 중에 고정 추가 (45차: copy2 → _write_tmp)
+        r = _rw(a, b)
+        (tgt / ".claude" / "state" / "kit-merge-pin.txt").write_text(REL + "\n", encoding="utf-8")
         return r
-    monkeypatch.setattr(m.shutil, "copy2", tmp_copy_then_pin)
+    monkeypatch.setattr(m, "_write_tmp", tmp_copy_then_pin)
     assert run("--apply") == 2
     assert (tgt / REL).read_text(encoding="utf-8") == "kit 옛 판 (대상이 되돌림)\n"
     assert not list((tgt / ".claude" / "rules").glob(".*kit-merge*.tmp"))     # 임시 파일 정리
@@ -156,14 +156,14 @@ def test_new_file_created_by_target_during_write_is_not_clobbered(env, monkeypat
     """새 파일 경로 = 확인 때 없던 대상 파일이 교체 전에 생기면 덮지 않음 (no-clobber · changed-held)."""
     m, tgt, run = env
     (tgt / REL).unlink()
-    real = m.shutil.copy2
+    _rw = m._write_tmp
 
     def tmp_copy_then_create(a, b, *k, **kw):
-        r = real(a, b, *k, **kw)
-        if ".kit-merge." in str(b):
+        r = _rw(a, b)
+        if True:
             (tgt / REL).write_text("대상이 방금 만든 판\n", encoding="utf-8")
         return r
-    monkeypatch.setattr(m.shutil, "copy2", tmp_copy_then_create)
+    monkeypatch.setattr(m, "_write_tmp", tmp_copy_then_create)
     assert run("--apply") != 0
     assert (tgt / REL).read_text(encoding="utf-8") == "대상이 방금 만든 판\n"
 
@@ -242,14 +242,14 @@ def test_no_clobber_unsupported_without_race_still_holds(env, monkeypatch):
 def test_existing_file_deleted_before_replace_is_not_recreated(env, monkeypatch):
     """기존 파일(expect 지정)이 확인 뒤 삭제되면 종전은 exists 조건이 거짓이 돼 다시 만들었다 → changed-held · 삭제 의도 보존."""
     m, tgt, run = env
-    real = m.shutil.copy2
+    _rw = m._write_tmp
 
     def tmp_copy_then_delete(a, b, *k, **kw):
-        r = real(a, b, *k, **kw)
-        if ".kit-merge." in str(b):
+        r = _rw(a, b)
+        if True:
             (tgt / REL).unlink()
         return r
-    monkeypatch.setattr(m.shutil, "copy2", tmp_copy_then_delete)
+    monkeypatch.setattr(m, "_write_tmp", tmp_copy_then_delete)
     assert run("--apply") == 1
     assert not (tgt / REL).exists()
 
@@ -257,12 +257,12 @@ def test_existing_file_deleted_before_replace_is_not_recreated(env, monkeypatch)
 def test_unreadable_target_before_replace_is_unsafe_hold(env, monkeypatch):
     """교체 직전 대상을 읽을 수 없으면(권한) 변경과 구분해 unsafe-held · rc 2 · 대상 그대로."""
     m, tgt, run = env
-    real_copy, real_read = m.shutil.copy2, Path.read_bytes
+    _rw, real_read = m._write_tmp, Path.read_bytes
     flag = {"on": False}
 
     def tmp_copy_then_lock(a, b, *k, **kw):
-        r = real_copy(a, b, *k, **kw)
-        if ".kit-merge." in str(b):
+        r = _rw(a, b)
+        if True:
             flag["on"] = True
         return r
 
@@ -270,7 +270,7 @@ def test_unreadable_target_before_replace_is_unsafe_hold(env, monkeypatch):
         if flag["on"] and self == tgt / REL:
             raise PermissionError(13, "접근 거부")
         return real_read(self)
-    monkeypatch.setattr(m.shutil, "copy2", tmp_copy_then_lock)
+    monkeypatch.setattr(m, "_write_tmp", tmp_copy_then_lock)
     monkeypatch.setattr(Path, "read_bytes", read_bytes)
     assert run("--apply") == 2
     flag["on"] = False
@@ -395,9 +395,11 @@ def test_uncommitted_kit_file_is_not_propagated(env, monkeypatch, capsys):
     _git_kit(m, m.KIT)
     (m.KIT / REL).write_text("커밋 안 한 다른 세션 수정\n", encoding="utf-8")       # 작업 트리만 바뀜
     rc = run("--apply")
-    assert (tgt / REL).read_text(encoding="utf-8") == "kit 옛 판 (대상이 되돌림)\n"   # 미커밋 판 전파 X
-    assert "kit-uncommitted" in capsys.readouterr().out
+    # 45차: 작업 트리가 아니라 커밋 스냅샷 blob 을 전파 → 커밋된 «kit 새 판» 이 들어가고 미커밋 수정은 절대 안 감
+    assert (tgt / REL).read_text(encoding="utf-8") == "kit 새 판\n"
     assert rc != 2
+    prov = json.loads((tgt / ".claude" / "state" / "kit-merge-provenance.json").read_text(encoding="utf-8"))
+    assert prov["files"][REL]["match"] is True and prov["files"][REL]["blob"]
 
 
 def test_restore_without_noclobber_keeps_original_and_records_recovery(env, monkeypatch, capsys):
@@ -413,8 +415,12 @@ def test_restore_without_noclobber_keeps_original_and_records_recovery(env, monk
             Path(a).write_text("이동 직전 사용자 수정\n", encoding="utf-8")
         return real_replace(a, b)
 
+    real_link = m.os.link
+
     def link(a, b):
-        raise OSError(95, "하드 링크 미지원")
+        if ".kit-merge-aside" in str(a):                  # 사전 확인은 통과 · 되돌리기 단계에서만 실패
+            raise OSError(95, "하드 링크 미지원")
+        return real_link(a, b)
     monkeypatch.setattr(m.os, "replace", replace)
     monkeypatch.setattr(m.os, "link", link)
     assert run("--apply") == 2
@@ -480,3 +486,85 @@ def test_target_side_common_lock_busy_skips_without_changes(env, monkeypatch, ca
     finally:
         holder.kill()
         holder.wait()
+
+
+# ---- R375 45차 검토 P0: 커밋 스냅샷 전파 · 복구 원장 단계 기록 ----
+
+
+def test_non_git_kit_without_explicit_contract_holds_all_writes(env, monkeypatch, capsys):
+    m, tgt, run = env
+    monkeypatch.delenv("KIT_MERGE_WORKTREE", raising=False)
+    assert run("--apply") == 2
+    assert (tgt / REL).read_text(encoding="utf-8") == "kit 옛 판 (대상이 되돌림)\n"
+    assert "스냅샷" in capsys.readouterr().err
+
+
+def test_concurrent_worktree_edit_with_same_head_still_propagates_committed_blob(env, monkeypatch):
+    """45차 P0: HEAD 가 그대로인 동시 편집을 종전(작업 트리 읽기)은 놓쳤다 → 스냅샷 고정 뒤 작업 트리가 바뀌어도 커밋 판만."""
+    m, tgt, run = env
+    _git_kit(m, m.KIT)
+    real_load = m._Snap.load
+
+    def load_then_edit():
+        s = real_load()
+        (m.KIT / REL).write_text("스냅샷 뒤 동시 편집\n", encoding="utf-8")
+        return s
+    monkeypatch.setattr(m._Snap, "load", staticmethod(load_then_edit))
+    run("--apply")
+    assert (tgt / REL).read_text(encoding="utf-8") == "kit 새 판\n"
+
+
+def test_crash_right_after_move_is_found_next_run(env, monkeypatch, capsys):
+    """이동 직후 중단(기록 전 crash) → 이동 전 intent 기록 덕에 다음 실행이 «복구 필요» 로 발견 · 원본 보존 · 자동 복구 X."""
+    m, tgt, run = env
+    real_read = Path.read_bytes
+
+    class Crash(BaseException):
+        pass
+
+    def read_bytes(self):
+        if ".kit-merge-aside" in self.name:
+            raise Crash()
+        return real_read(self)
+    monkeypatch.setattr(Path, "read_bytes", read_bytes)
+    import pytest as _pt
+    with _pt.raises(Crash):
+        run("--apply")
+    monkeypatch.setattr(Path, "read_bytes", real_read)
+    asides = list((tgt / ".claude" / "rules").glob(".*kit-merge-aside*"))
+    assert len(asides) == 1 and asides[0].read_text(encoding="utf-8") == "kit 옛 판 (대상이 되돌림)\n"
+    capsys.readouterr()
+    run("--apply")
+    out = capsys.readouterr().out
+    assert "복구 필요" in out and str(asides[0]) in out
+    assert asides[0].exists()                                      # 자동 삭제·복구 X
+
+
+def test_recovery_log_write_failure_holds_before_move(env, monkeypatch):
+    m, tgt, run = env
+    monkeypatch.setattr(m, "_recovery_append", lambda lp, rec: False)
+    assert run("--apply") == 2
+    assert (tgt / REL).read_text(encoding="utf-8") == "kit 옛 판 (대상이 되돌림)\n"
+    assert not list((tgt / ".claude" / "rules").glob(".*kit-merge-aside*"))
+
+
+def test_hardlink_unsupported_checked_before_move(env, monkeypatch):
+    """하드 링크 미지원이면 이동 전에 보류 — 대상 파일이 잠시라도 사라지지 않음."""
+    m, tgt, run = env
+    monkeypatch.setattr(m, "_hardlink_ok", lambda folder: False)
+    moved = []
+    real_replace = m.os.replace
+    monkeypatch.setattr(m.os, "replace", lambda a, b: moved.append(a) or real_replace(a, b))
+    assert run("--apply") == 2
+    assert not [a for a in moved if str(a) == str(tgt / REL)]
+    assert (tgt / REL).read_text(encoding="utf-8") == "kit 옛 판 (대상이 되돌림)\n"
+
+
+def test_corrupt_recovery_log_and_orphan_aside_are_reported(env, capsys):
+    m, tgt, run = env
+    (tgt / ".claude" / "state" / "kit-merge-recovery.jsonl").write_text('{"stage": "intent"\n깨진 줄\n', encoding="utf-8")
+    orphan = tgt / ".claude" / "rules" / ".a.md.kit-merge-aside.123.abcdef012345"
+    orphan.write_text("원장에 없는 원본\n", encoding="utf-8")
+    run("--apply")
+    out = capsys.readouterr().out
+    assert "손상 줄" in out and "잔존 aside" in out and orphan.exists()

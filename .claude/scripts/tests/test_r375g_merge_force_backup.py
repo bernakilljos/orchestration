@@ -40,6 +40,7 @@ def env(tmp_path, monkeypatch):
     _git(tgt, "-c", "user.email=t@t", "-c", "user.name=t", "add", "-A")
     _git(tgt, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "init")
     monkeypatch.setattr(m, "KIT", kit)
+    monkeypatch.setenv("KIT_MERGE_WORKTREE", "1")          # R375 45차: 가짜 kit 은 git 저장소 아님 = 비Git 배포 명시
     monkeypatch.setattr(m, "TREES", [".claude/rules"])
     monkeypatch.setattr(m, "three_way", lambda rel, db: None)
     monkeypatch.setattr(m, "_record_apply", lambda *a, **k: None)

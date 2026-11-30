@@ -33,7 +33,10 @@ def _contains(path: str, needle: bytes, deadline: float):
         st0 = os.lstat(path)
         if not _st.S_ISREG(st0.st_mode):
             return None                   # 링크·장치·파이프·폴더 = 읽지 않음
-        fd = os.open(path, os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0))
+        if getattr(st0, "st_file_attributes", 0) & 0x400:
+            return None                   # 45차: Windows 재분석 지점(junction·클라우드 자리표시 등) = 읽지 않음
+        # 45차: lstat 뒤 열기 전에 FIFO 로 바뀌어도 막히지 않게 비차단 열기 (POSIX · Windows 는 일반 경로에 FIFO 없음)
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
     except OSError:
         return None
     try:
@@ -92,6 +95,9 @@ def _matches(root: str, fpath: str, name: str, budget: float = None):
 
     def listed(d):
         nonlocal unbounded
+        if over():                        # 45차: 예산이 끝났으면 목록 읽기·정렬도 하지 않음
+            unbounded = True
+            return []
         try:
             return sorted(n for n in os.listdir(d) if n.endswith(".md"))
         except FileNotFoundError:
@@ -137,7 +143,9 @@ def _matches(root: str, fpath: str, name: str, budget: float = None):
         nonlocal unbounded
         unbounded = True
 
-    for dp, dns, fns in os.walk(tpl, onerror=walk_err):    # followlinks 기본 False
+    if over():                            # 45차: 예산 끝 = 순회 진입 X
+        unbounded = True
+    for dp, dns, fns in ([] if over() else os.walk(tpl, onerror=walk_err)):    # followlinks 기본 False
         dns[:] = [d for d in dns if not os.path.islink(os.path.join(dp, d))]
         for fn in fns:
             if over():

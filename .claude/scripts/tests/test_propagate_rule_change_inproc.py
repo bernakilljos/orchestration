@@ -155,3 +155,13 @@ def test_unlistable_or_interrupted_scope_reported_as_unknown_count(proj, monkeyp
     out, unknown, unbounded = m._matches(str(proj), str(proj / "guide.txt"), "foo", budget=0.0)
     assert unbounded is True                                     # 예산 초과로 순회 중단 = 개수 모름
     r = m.run(_ctx(common, proj / ".claude" / "rules" / "foo.md"))
+
+
+def test_no_listing_or_walk_after_budget_exhausted(proj, monkeypatch):
+    """R375 45차 P1: 예산이 끝난 뒤에도 listdir·정렬·os.walk 에 들어가던 것 → 진입 전 검사 · 개수 모름 표시."""
+    m, common = _load()
+    calls = []
+    monkeypatch.setattr(m.os, "listdir", lambda d: calls.append(("ls", d)) or [])
+    monkeypatch.setattr(m.os, "walk", lambda *a, **k: calls.append(("walk",)) or iter(()))
+    out, unknown, unbounded = m._matches(str(proj), str(proj / "guide.txt"), "foo", budget=0.0)
+    assert unbounded is True and calls == []
