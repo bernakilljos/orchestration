@@ -521,6 +521,22 @@ def _stop_main(event: str) -> int:
     elif others:
         mrc, mout, _merr, _plain = _merge(others)
         out = mout
+    # 2026-11-30: Claude Code 새 버전이 설치됐는데 이 세션은 옛 버전이면, 재시작 안전 시점(백그라운드 작업 0)에만 한 줄 알림
+    #   (자동 재시작은 하지 않음 — 세션·백그라운드 작업 강제 종료 · 판정 정본 prompt/update_notice.py · 실패해도 Stop 영향 없음)
+    if rc == 0:
+        upd = None
+        try:
+            from pathlib import Path
+            from update_notice import notice as _update_notice
+            upd = _update_notice(_as_json(raw_bytes.decode("utf-8", "replace")) or {},
+                                 Path(os.environ.get("CLAUDE_PROJECT_DIR") or ROOT))
+        except Exception as e:  # noqa: BLE001
+            problems.append(f"update-notice 실패: {type(e).__name__}")
+        if upd:
+            j = _as_json(out) if out else {}
+            j = j if isinstance(j, dict) else {}
+            j["systemMessage"] = (str(j["systemMessage"]) + "\n" if j.get("systemMessage") else "") + upd
+            out = json.dumps(j, ensure_ascii=False)
     if out:
         sys.stdout.buffer.write(_enc(out))
         sys.stdout.buffer.flush()
