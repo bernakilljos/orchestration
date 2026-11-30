@@ -1612,7 +1612,15 @@ def _sha_kit(rel: str) -> str:
         b = _kit_src(rel)
     except OSError:
         return ""
-    return hashlib.sha256(b).hexdigest() if b is not None else ""
+    return hashlib.sha256(b.replace(b"\r\n", b"\n")).hexdigest() if b is not None else ""
+
+
+def _sha_file_eol(path: Path) -> str:
+    """줄끝 정규화 해시 (CRLF 체크아웃과 LF blob 을 같은 판으로) · 읽기 실패 = ""."""
+    try:
+        return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+    except OSError:
+        return ""
 
 
 def _kit_statusline_verdict():
@@ -1636,8 +1644,13 @@ def _kit_statusline_verdict():
     try:
         dgp = KIT / ".claude" / "scripts" / "design-gate.py"
         # 46차 P0: 기준선은 전파 스냅샷 판 · 렌더는 작업 트리 코드를 쓰므로 작업 트리 = 커밋 판일 때만 판정 (아니면 UNKNOWN)
+        #   줄끝만 다른 것(작업 트리 CRLF 체크아웃 · blob LF)은 같은 판 — 종전 원본 바이트 비교는 4곳 모두 거짓 UNKNOWN (46차 전파 실측)
         for _r in (".claude/scripts/statusline_context.py", ".claude/design-baseline/statusline.json"):
-            if _sha_kit(_r) != _sha_file(KIT / _r) or not _sha_kit(_r):
+            try:
+                _kb, _wb = _kit_src(_r), (KIT / _r).read_bytes()
+            except OSError:
+                _kb, _wb = None, None
+            if _kb is None or _wb is None or _kb.replace(b"\r\n", b"\n") != _wb.replace(b"\r\n", b"\n"):
                 _SL_KIT["v"] = (None, f"kit 작업 트리 {_r} 가 전파 커밋 판과 다름 — 커밋 판 기준 렌더 불가 (UNKNOWN)")
                 return _SL_KIT["v"]
         base = json.loads(_kit_src(".claude/design-baseline/statusline.json").decode("utf-8"))
@@ -1671,7 +1684,7 @@ def _statusline_check(target: Path) -> str:
     t = target / ".claude" / "scripts" / "statusline_context.py"
     if not t.is_file():
         return "⚠ 상태줄 점검: 대상에 상태줄 스크립트 없음"
-    hk, ht = _sha_kit(".claude/scripts/statusline_context.py"), _sha_file(t)   # 46차: kit 쪽 = 스냅샷
+    hk, ht = _sha_kit(".claude/scripts/statusline_context.py"), _sha_file_eol(t)   # 46차: kit 쪽 = 스냅샷
     if not hk or not ht:
         return "상태줄 점검: 상태줄 스크립트 해시를 구하지 못함 — 판정 불가 (UNKNOWN)"
     if hk != ht:
@@ -1689,7 +1702,7 @@ def _statusline_check(target: Path) -> str:
     if not (via_wrapper or direct):
         return "⚠ 상태줄 점검: 대상 settings 의 statusLine 명령이 정본 형태가 아님 (" + (cmd[:80] or "없음") + ")"
     if via_wrapper:
-        wk, wt = _sha_kit(sd + "statusline-wrapper.sh"), _sha_file(target / sd / "statusline-wrapper.sh")
+        wk, wt = _sha_kit(sd + "statusline-wrapper.sh"), _sha_file_eol(target / sd / "statusline-wrapper.sh")
         if not wk or not wt:
             return "상태줄 점검: 래퍼 해시를 구하지 못함 — 판정 불가 (UNKNOWN)"
         if wk != wt:

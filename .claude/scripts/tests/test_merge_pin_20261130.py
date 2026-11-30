@@ -787,3 +787,27 @@ def test_write_through_junction_outside_target_is_held(env, monkeypatch):
             pytest.skip("링크·정션 생성 불가")
     assert run("--apply") == 2
     assert (outside / "a.md").read_text(encoding="utf-8") == "kit 옛 판 (대상이 되돌림)\n"
+
+
+def test_statusline_baseline_crlf_checkout_is_same_version(tmp_path, monkeypatch):
+    """46차 전파 실측: 작업 트리 CRLF 체크아웃 vs LF blob 을 원본 바이트로 비교해 4곳 모두 거짓 UNKNOWN → 줄끝 정규화 후 비교."""
+    import subprocess as sp
+    m = _load()
+    kit = tmp_path / "kit"
+    for rel in (".claude/scripts/statusline_context.py", ".claude/design-baseline/statusline.json"):
+        (kit / rel).parent.mkdir(parents=True, exist_ok=True)
+        (kit / rel).write_bytes(b"{\n  \"rows\": 11\n}\n")
+    monkeypatch.setattr(m, "KIT", kit)
+    _git_kit(m, kit)
+    for rel in (".claude/scripts/statusline_context.py", ".claude/design-baseline/statusline.json"):
+        (kit / rel).write_bytes(b"{\r\n  \"rows\": 11\r\n}\r\n")      # 줄끝만 다른 체크아웃
+    m._SNAP_CUR = m._Snap.load()
+    try:
+        m._SL_KIT.clear()
+        assert "전파 커밋 판과 다름" not in m._kit_statusline_verdict()[1]
+        (kit / ".claude/design-baseline/statusline.json").write_bytes(b"{\r\n  \"rows\": 10\r\n}\r\n")   # 내용 변경
+        m._SL_KIT.clear()
+        assert "전파 커밋 판과 다름" in m._kit_statusline_verdict()[1]
+    finally:
+        m._SNAP_CUR.close()
+        m._SNAP_CUR = None
