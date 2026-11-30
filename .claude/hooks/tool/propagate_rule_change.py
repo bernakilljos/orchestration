@@ -71,6 +71,44 @@ def _same(a: str, b: str) -> bool:
         return False
 
 
+def _reparse(e) -> bool:
+    """링크·Windows 재분석 지점(정션 등) — 따라가지도 읽지도 않음 · 판정 실패 = 재분석 지점으로 봄 (경계 밖으로 나가지 않는 쪽)."""
+    try:
+        if e.is_symlink():
+            return True
+        return bool(getattr(e.stat(follow_symlinks=False), "st_file_attributes", 0) & 0x400)
+    except OSError:
+        return True
+
+
+def _plain_file(e) -> bool:
+    try:
+        return not _reparse(e) and e.is_file(follow_symlinks=False)
+    except OSError:
+        return False
+
+
+def _scan(d: str, over):
+    """46차 P1 제한 순회 — 항목 하나마다 예산 확인 → (항목 목록 | None = 있는데 못 읽음, 예산으로 중단 여부).
+    없는 폴더 = ([], False) · 중단되면 그때까지 읽은 항목만 (나머지는 개수 모름)."""
+    try:
+        it = os.scandir(d)
+    except FileNotFoundError:
+        return [], False
+    except OSError:
+        return None, False
+    out = []
+    try:
+        with it:
+            for e in it:
+                if over():
+                    return out, True
+                out.append(e)
+    except OSError:
+        return (out or None), True
+    return out, False
+
+
 def _matches(root: str, fpath: str, name: str, budget: float = None):
     """원본 스크립트와 같은 순서·같은 위치에서 name 을 참조하는 파일 목록 → (목록, 미확인 파일 수, 개수 모르는 미확인 범위 여부).
     44차: 폴더 목록 실패·시간 예산 초과로 순회를 멈춘 범위는 개수를 모르므로 «개수 모름» 으로 따로 (숨기거나 0 으로 쓰지 않음)."""
@@ -98,13 +136,11 @@ def _matches(root: str, fpath: str, name: str, budget: float = None):
         if over():                        # 45차: 예산이 끝났으면 목록 읽기·정렬도 하지 않음
             unbounded = True
             return []
-        try:
-            return sorted(n for n in os.listdir(d) if n.endswith(".md"))
-        except FileNotFoundError:
-            return []
-        except OSError:
-            unbounded = True              # 있는데 못 읽음 = 범위 전체 미확인
-            return []
+        # 46차 P1: os.listdir 은 폴더 전체를 한 번에 열거해 예산을 넘길 수 있었다 → 항목마다 예산 확인하는 제한 순회
+        ents, cut = _scan(d, over)
+        if ents is None or cut:
+            unbounded = True              # 있는데 못 읽음·예산 중단 = 범위 전체 미확인 (개수 모름)
+        return sorted(e.name for e in (ents or []) if e.name.endswith(".md") and _plain_file(e))
 
     hits = 0
     for n in listed(os.path.join(root, ".claude", "rules")):
@@ -145,22 +181,43 @@ def _matches(root: str, fpath: str, name: str, budget: float = None):
 
     if over():                            # 45차: 예산 끝 = 순회 진입 X
         unbounded = True
-    for dp, dns, fns in ([] if over() else os.walk(tpl, onerror=walk_err)):    # followlinks 기본 False
-        dns[:] = [d for d in dns if not os.path.islink(os.path.join(dp, d))]
-        for fn in fns:
+    # 46차 P1: os.walk 는 폴더마다 내부에서 전체 열거를 끝낸 뒤에야 돌려줘 예산을 넘길 수 있었다 →
+    #   직접 스택 순회 · 항목마다 예산 확인 · 링크·Windows 정션(재분석 지점) 폴더는 따라가지 않음 (경계 밖 순회 X)
+    stack = [] if over() else [tpl]
+    while stack and not found:
+        if over():
+            unbounded = True
+            break
+        dp = stack.pop()
+        ents, cut = _scan(dp, over)
+        if ents is None:                  # 있는데 못 읽음 = 그 아래 개수 모름
+            walk_err(None)
+            continue
+        if cut:
+            unbounded = True
+        ents.sort(key=lambda e: e.name)
+        subdirs = []
+        for e in ents:
             if over():
                 unbounded = True
                 break
-            r = _contains(os.path.join(dp, fn), needle, deadline)
+            if _reparse(e):
+                continue
+            try:
+                isdir = e.is_dir(follow_symlinks=False)
+            except OSError:
+                unknown += 1
+                continue
+            if isdir:
+                subdirs.append(e.path)
+                continue
+            r = _contains(e.path, needle, deadline)
             if r:
                 found = True
                 break
             if r is None:
                 unknown += 1
-        if found or over():
-            if not found:
-                unbounded = True
-            break
+        stack.extend(reversed(subdirs))   # 위에서 아래 · 이름 순 (os.walk 와 같은 순서)
     if found:
         out.append("  - setup/templates/ (install 배포)")
     return out, unknown, unbounded

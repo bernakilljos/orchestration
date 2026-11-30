@@ -437,7 +437,7 @@ def test_aside_names_unique_so_old_evidence_is_not_overwritten(env, monkeypatch)
     m, tgt, run = env
     old = tgt / ".claude" / "rules" / f".a.md.kit-merge-aside.{os.getpid()}"
     old.write_text("이전 복구 증거\n", encoding="utf-8")
-    assert run("--apply") == 0
+    assert run("--apply") == 1                       # 46차: 남아 있는 aside = «복구 필요» → 성공(0)과 구분 (rc 1)
     assert old.read_text(encoding="utf-8") == "이전 복구 증거\n"
 
 
@@ -568,3 +568,222 @@ def test_corrupt_recovery_log_and_orphan_aside_are_reported(env, capsys):
     run("--apply")
     out = capsys.readouterr().out
     assert "손상 줄" in out and "잔존 aside" in out and orphan.exists()
+
+
+# ---- R375 46차 검토 P0: 스냅샷 일관성 · 설정류 공통 원인 · provenance/복구 · blob 읽기 상한 ----
+
+
+def _settings_env(m, tgt, kit_hooks, tgt_cfg=None):
+    (m.KIT / ".claude").mkdir(parents=True, exist_ok=True)
+    (m.KIT / ".claude" / "settings.json").write_text(json.dumps({"hooks": kit_hooks}), encoding="utf-8")
+    (tgt / ".claude" / "settings.json").write_text(json.dumps(tgt_cfg or {"hooks": {}}), encoding="utf-8")
+
+
+def _run_args(m, monkeypatch, tgt, *args):
+    monkeypatch.setattr(sys, "argv", ["merge-to-target.py", str(tgt), *args])
+    return m.main()
+
+
+def _hook(cmd):
+    return [{"matcher": "", "hooks": [{"type": "command", "command": cmd}]}]
+
+
+def test_snapshot_tree_read_with_fixed_sha_even_if_head_moves(env, monkeypatch):
+    """46차 P0: rev-parse HEAD 와 ls-tree HEAD 사이 HEAD 이동 → 종전은 기록 SHA(A) 와 다른 커밋(B) 의 트리를 전파."""
+    import subprocess as sp
+    m, tgt, run = env
+    _git_kit(m, m.KIT)
+    sha_a = sp.run(["git", "-C", str(m.KIT), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    real = sp.run
+    moved = {"done": False}
+
+    def hooked(args, *a, **k):
+        r = real(args, *a, **k)
+        if (not moved["done"] and isinstance(args, list) and "rev-parse" in args
+                and any(x.startswith("HEAD") for x in args) and "--show-toplevel" not in args and "--git-dir" not in args):
+            moved["done"] = True                                   # HEAD 조회 직후 다른 세션이 커밋
+            (m.KIT / REL).write_text("그 사이 커밋된 B 판\n", encoding="utf-8")
+            real(["git", "-C", str(m.KIT), "commit", "-qam", "B"], capture_output=True)
+        return r
+    monkeypatch.setattr(m.subprocess, "run", hooked)
+    run("--apply")
+    monkeypatch.setattr(m.subprocess, "run", real)
+    assert moved["done"]
+    assert (tgt / REL).read_text(encoding="utf-8") == "kit 새 판\n"          # 기록한 SHA(A) 의 판
+    prov = json.loads((tgt / ".claude" / "state" / "kit-merge-provenance.json").read_text(encoding="utf-8"))
+    assert prov["head"] == sha_a
+
+
+def test_locally_deleted_committed_file_still_propagates(env):
+    """46차 P0: 열거가 작업 트리 rglob 이라 커밋된 파일을 로컬에서 지우면 전파에서 빠졌다 → 커밋 트리 목록 기준."""
+    m, tgt, run = env
+    _git_kit(m, m.KIT)
+    (m.KIT / REL).unlink()
+    assert run("--apply") == 0
+    assert (tgt / REL).read_text(encoding="utf-8") == "kit 새 판\n"
+
+
+def test_symlink_blob_is_held_not_copied(env, monkeypatch, capsys):
+    """46차 정책: 링크 blob(120000) 은 core.symlinks=false 체크아웃에서 링크 대상 문자열 파일로 보여 종전엔 그 문자열을 복사."""
+    import subprocess as sp
+    m, tgt, run = env
+    _git_kit(m, m.KIT)
+    lrel = ".claude/rules/l.md"
+    blob = sp.run(["git", "-C", str(m.KIT), "hash-object", "-w", "--stdin"], input=b"a.md",
+                  capture_output=True).stdout.decode().strip()
+    sp.run(["git", "-C", str(m.KIT), "update-index", "--add", "--cacheinfo", f"120000,{blob},{lrel}"], check=True)
+    sp.run(["git", "-C", str(m.KIT), "commit", "-qm", "링크"], check=True, capture_output=True)
+    (m.KIT / lrel).write_text("a.md", encoding="utf-8")         # 링크 미지원 체크아웃 모양
+    rc = _run_args(m, monkeypatch, tgt, "--only", lrel, "--apply")
+    assert not (tgt / lrel).exists()
+    assert rc != 0
+
+
+def test_corrupt_git_dir_is_not_treated_as_non_repo(env, capsys):
+    """46차 P0: rev-parse 실패 = 비저장소로 보던 것 → .git 이 있는데 실패(손상·권한) 면 KIT_MERGE_WORKTREE=1 이어도 보류."""
+    m, tgt, run = env
+    (m.KIT / ".git").write_text("gitdir: 없는-경로\n", encoding="utf-8")
+    assert run("--apply") == 2
+    assert (tgt / REL).read_text(encoding="utf-8") == "kit 옛 판 (대상이 되돌림)\n"
+
+
+def test_settings_only_pinned_is_not_reported_as_success(env, monkeypatch):
+    """46차 P0: --only settings 단독은 무조건 return 0 이었고 고정 목록도 보지 않고 write_text 로 덮었다."""
+    m, tgt, run = env
+    _settings_env(m, tgt, {"Stop": _hook("python a.py")})
+    before = (tgt / ".claude" / "settings.json").read_bytes()
+    (tgt / ".claude" / "state" / "kit-merge-pin.txt").write_text(".claude/settings.json\n", encoding="utf-8")
+    rc = _run_args(m, monkeypatch, tgt, "--only", ".claude/settings.json", "--apply")
+    assert rc == 1
+    assert (tgt / ".claude" / "settings.json").read_bytes() == before
+
+
+def test_settings_concurrent_edit_is_not_clobbered(env, monkeypatch):
+    """46차 P0: settings 병합 결과를 읽은 판 확인 없이 write_text → 그 사이 사용자 편집을 덮었다."""
+    m, tgt, run = env
+    _settings_env(m, tgt, {"Stop": _hook("python a.py")})
+    sp_ = tgt / ".claude" / "settings.json"
+    real = m.merge_settings
+
+    def merge_then_user_edits(kit, t, report):
+        out = real(kit, t, report)
+        sp_.write_text(json.dumps({"hooks": {}, "사용자": "그 사이 편집"}), encoding="utf-8")
+        return out
+    monkeypatch.setattr(m, "merge_settings", merge_then_user_edits)
+    rc = _run_args(m, monkeypatch, tgt, "--only", ".claude/settings.json", "--apply")
+    assert json.loads(sp_.read_text(encoding="utf-8")).get("사용자") == "그 사이 편집"
+    assert rc != 0
+
+
+def test_uncommitted_kit_settings_change_is_not_propagated(env, monkeypatch):
+    """46차 P0 공통 원인: settings 는 KIT 작업 트리를 직접 읽어 미커밋 hook 이 대상에 들어갔다 → 같은 스냅샷."""
+    m, tgt, run = env
+    _settings_env(m, tgt, {"Stop": _hook("python committed.py")})
+    _git_kit(m, m.KIT)
+    (m.KIT / ".claude" / "settings.json").write_text(
+        json.dumps({"hooks": {"Stop": _hook("python committed.py") + _hook("python uncommitted.py")}}), encoding="utf-8")
+    _run_args(m, monkeypatch, tgt, "--apply")
+    txt = (tgt / ".claude" / "settings.json").read_text(encoding="utf-8")
+    assert "committed.py" in txt and "uncommitted.py" not in txt
+
+
+def test_provenance_write_failure_is_rc2(env, monkeypatch):
+    m, tgt, run = env
+    monkeypatch.setattr(m, "_atomic_json", lambda path, obj: False, raising=False)
+    real_wt = Path.write_text
+
+    def wt(self, *a, **k):
+        if self.name == "kit-merge-provenance.json":
+            raise OSError(28, "디스크 공간 없음")
+        return real_wt(self, *a, **k)
+    monkeypatch.setattr(Path, "write_text", wt)
+    assert run("--apply") == 2
+
+
+def test_root_level_aside_and_ledger_access_failure_reported(env, monkeypatch, capsys):
+    """46차 P0: TREES 밖(루트 문서·settings) aside 를 못 찾았고 원장 접근 실패를 «없음» 으로 보았다."""
+    m, tgt, run = env
+    orphan = tgt / ".CLAUDE.md.kit-merge-aside.77.abcdef012345"
+    orphan.write_text("루트 문서 원본\n", encoding="utf-8")
+    lp = tgt / ".claude" / "state" / "kit-merge-recovery.jsonl"
+    lp.write_text("", encoding="utf-8")
+    real_lstat = m.os.lstat
+
+    def lstat(p, *a, **k):
+        if str(p) == str(lp):
+            raise PermissionError(13, "접근 거부")
+        return real_lstat(p, *a, **k)
+    monkeypatch.setattr(m.os, "lstat", lstat)
+    rc = run("--apply")
+    out = capsys.readouterr().out
+    assert str(orphan) in out and "UNKNOWN" in out
+    assert rc == 1 and orphan.exists()
+
+
+def test_blob_size_cap_holds_file(env, monkeypatch):
+    m, tgt, run = env
+    _git_kit(m, m.KIT)
+    monkeypatch.setattr(m, "_BLOB_MAX", 3, raising=False)
+    assert run("--apply") == 2
+    assert (tgt / REL).read_text(encoding="utf-8") == "kit 옛 판 (대상이 되돌림)\n"
+
+
+def _fake_catfile(monkeypatch, m, code):
+    real_popen = m.subprocess.Popen
+
+    def fake(args, *a, **k):
+        if "cat-file" in args:
+            return real_popen([sys.executable, "-c", code], *a, **k)
+        return real_popen(args, *a, **k)
+    monkeypatch.setattr(m.subprocess, "Popen", fake)
+
+
+def test_blob_read_timeout_does_not_hang(env, monkeypatch):
+    """46차 P0: cat-file 응답 대기 시간 제한 없음 → git 이 멈추면 전파 전체가 멈춤. 시간 초과 = 자식 종료·보류."""
+    import threading
+    m, tgt, run = env
+    _git_kit(m, m.KIT)
+    monkeypatch.setattr(m, "_BLOB_TIMEOUT", 1.0, raising=False)
+    _fake_catfile(monkeypatch, m, "import sys,time; sys.stdin.readline(); time.sleep(120)")
+    box = {}
+    th = threading.Thread(target=lambda: box.setdefault("rc", run("--apply")), daemon=True)
+    th.start()
+    th.join(40)
+    assert not th.is_alive(), "blob 응답 대기에서 멈춤"
+    assert box["rc"] == 2
+    assert (tgt / REL).read_text(encoding="utf-8") == "kit 옛 판 (대상이 되돌림)\n"
+
+
+def test_blob_response_with_wrong_sha_is_rejected(env, monkeypatch):
+    m, tgt, run = env
+    _git_kit(m, m.KIT)
+    _fake_catfile(monkeypatch, m,
+                  "import sys; sys.stdin.readline(); sys.stdout.buffer.write(b'0'*40 + b' blob 5\\nevil!\\n'); sys.stdout.flush(); sys.stdin.readline()")
+    assert run("--apply") == 2
+    assert (tgt / REL).read_text(encoding="utf-8") == "kit 옛 판 (대상이 되돌림)\n"
+
+
+def test_done_record_failure_is_reported_not_success(env, monkeypatch, capsys):
+    m, tgt, run = env
+    real = m._recovery_append
+    monkeypatch.setattr(m, "_recovery_append", lambda lp, rec: False if rec.get("stage") == "done" else real(lp, rec))
+    rc = run("--apply")
+    assert (tgt / REL).read_text(encoding="utf-8") == "kit 새 판\n"            # 교체는 끝남
+    assert rc == 1 and "기록 실패" in capsys.readouterr().out
+
+
+def test_write_through_junction_outside_target_is_held(env, monkeypatch):
+    """46차 경로 경계: 대상 안 폴더가 정션·링크로 대상 밖을 가리키면 그 밖에 쓰지 않음."""
+    import shutil as sh
+    import subprocess as sp
+    m, tgt, run = env
+    outside = tgt.parent / "outside_rules"
+    sh.move(str(tgt / ".claude" / "rules"), str(outside))
+    try:
+        os.symlink(outside, tgt / ".claude" / "rules", target_is_directory=True)
+    except (OSError, NotImplementedError):
+        r = sp.run(["cmd", "/c", "mklink", "/J", str(tgt / ".claude" / "rules"), str(outside)], capture_output=True)
+        if r.returncode != 0:
+            pytest.skip("링크·정션 생성 불가")
+    assert run("--apply") == 2
+    assert (outside / "a.md").read_text(encoding="utf-8") == "kit 옛 판 (대상이 되돌림)\n"

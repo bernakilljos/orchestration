@@ -63,8 +63,8 @@ def git_history_hashes(rel: str) -> set[str]:
     """kit git 이력에 있었던 이 경로의 모든 내용 hash (CRLF/LF 둘 다)."""
     out: set[str] = set()
     try:
-        revs = subprocess.run(
-            ["git", "-C", str(KIT), "log", "--all", "--format=%H", "--", rel],
+        revs = subprocess.run(   # 46차: 전파 스냅샷과 같은 역사 기준 (--all 이면 다른 가지 이력도 «kit 소유» 로 셌다)
+            ["git", "-C", str(KIT), "log", "--format=%H", _hist_rev(), "--", rel],
             capture_output=True, text=True, timeout=60,
         ).stdout.split()
         for r in revs[:200]:
@@ -78,6 +78,11 @@ def git_history_hashes(rel: str) -> set[str]:
     except Exception:
         pass  # noqa: BLE001
     return out
+
+
+def _hist_rev() -> str:
+    """이력 조회 기준 커밋 — 전파 중이면 스냅샷 확정 SHA (HEAD 가 그 사이 움직여도 같은 역사) · 아니면 HEAD."""
+    return _SNAP_CUR.head if _SNAP_CUR is not None and _SNAP_CUR.head else "HEAD"
 
 
 def three_way(rel: str, db: bytes) -> bytes | None:
@@ -95,7 +100,7 @@ def three_way(rel: str, db: bytes) -> bytes | None:
         return None
     kit_now = _kn.replace(b"\r\n", b"\n")
     try:
-        revs = subprocess.run(["git", "-C", str(KIT), "log", "--format=%H", "--", rel],
+        revs = subprocess.run(["git", "-C", str(KIT), "log", "--format=%H", _hist_rev(), "--", rel],   # 46차: 스냅샷 SHA 기준
                               capture_output=True, text=True, timeout=60).stdout.split()
     except Exception:
         return None
@@ -128,7 +133,7 @@ def three_way(rel: str, db: bytes) -> bytes | None:
 def _retired_names() -> set:
     """retired-hooks.json 에 올라간(대체·삭제된) 훅 파일명."""
     try:
-        ret = json.loads((KIT / ".claude" / "scripts" / "retired-hooks.json").read_text(encoding="utf-8"))
+        ret = _kit_json(".claude/scripts/retired-hooks.json")   # 46차: 같은 스냅샷
     except Exception:
         return set()
     out = set()
@@ -241,6 +246,25 @@ def norm(b: bytes) -> bytes:
     return re.sub(rb"(?m)^> \*\*" + "현재 상태".encode("utf-8") + rb"\*\*.*$", b"", b)
 
 
+_BLOB_MAX = int(os.environ.get("KIT_MERGE_BLOB_MAX", str(64 * 1024 * 1024)))      # blob 1개 크기 상한 (넘으면 그 파일 보류)
+_BLOB_TIMEOUT = float(os.environ.get("KIT_MERGE_BLOB_TIMEOUT", "30"))             # blob 1개 응답 대기 상한(초)
+
+
+def _kit_src(rel: str):
+    """kit 원본 bytes — 전파 중이면 고정 스냅샷(커밋 판) · 아니면 작업 트리 · 없음 = None · 읽기 실패 = OSError.
+    R375 46차 P0: 설정·정책·프로필·.mcp.json·상태줄 기준까지 같은 스냅샷 (종전 = 이 경로들만 작업 트리를 직접 읽음)."""
+    if _SNAP_CUR is not None:
+        return _SNAP_CUR.get(rel)
+    f = KIT / rel
+    return f.read_bytes() if f.is_file() else None
+
+
+def _kit_json(rel: str) -> dict:
+    """kit 원본 JSON (스냅샷 판) · 없음 = {} · 읽기·파싱 실패 = 예외 (호출부 판단)."""
+    b = _kit_src(rel)
+    return json.loads(b.decode("utf-8-sig") or "{}") if b is not None else {}
+
+
 class _Snap:
     """R375 45차 검토 P0: 전파 원본 = 시작 시점 커밋(HEAD) 트리의 blob 을 직접 읽어 고정한 스냅샷.
     종전(44차)은 시작 때 미커밋 목록만 만들고 내용은 작업 트리에서 읽어, HEAD 가 그대로인 동시 편집을 놓쳤다.
@@ -250,6 +274,7 @@ class _Snap:
 
     def __init__(self):
         self.mode, self.head, self.tree, self._p, self.err = None, "", {}, None, ""
+        self.special = {}   # 46차: 일반 파일이 아닌 트리 항목 (120000 링크 blob · 160000 하위 모듈) → 경로: 모드 (전파 보류 정책)
 
     @classmethod
     def load(cls):
@@ -258,30 +283,69 @@ class _Snap:
         def g(*a):
             return subprocess.run(["git", "-C", str(KIT), *a], capture_output=True, timeout=120)
         try:
-            if g("rev-parse", "--git-dir").returncode != 0:
-                if os.environ.get("KIT_MERGE_WORKTREE") == "1":
-                    s.mode = "worktree"
+            gd = g("rev-parse", "--show-toplevel")
+            if gd.returncode != 0:
+                # R375 46차 P0: rev-parse 실패를 곧 «비저장소» 로 보면 .git 손상·권한 오류인데도 KIT_MERGE_WORKTREE=1 로
+                #   작업 트리 전파가 허용됐다 → git 이 «저장소 아님» 이라고 말하고 .git 도 없을 때만 비저장소
+                errtxt = gd.stderr.decode("utf-8", "replace").lower()
+                has_git = os.path.lexists(KIT / ".git")
+                if "not a git repository" in errtxt and not has_git:
+                    if os.environ.get("KIT_MERGE_WORKTREE") == "1":
+                        s.mode = "worktree"
+                    else:
+                        s.err = "kit 가 git 저장소가 아님 (비Git 배포는 KIT_MERGE_WORKTREE=1 명시)"
                 else:
-                    s.err = "kit 가 git 저장소가 아님 (비Git 배포는 KIT_MERGE_WORKTREE=1 명시)"
+                    s.err = (f"git 저장소 판정 실패 — 비저장소가 아니라 손상·권한 문제일 수 있음 (.git {'있음' if has_git else '없음'} · "
+                             f"rc {gd.returncode}) · 작업 트리 전파 허용 안 함")
                 return s
-            hd = g("rev-parse", "HEAD")
-            ls = g("ls-tree", "-r", "-z", "--full-tree", "HEAD")
-            if hd.returncode != 0 or ls.returncode != 0:
-                s.err = "git HEAD·트리 조회 실패"
+            top = gd.stdout.decode("utf-8", "replace").strip()
+            if os.path.normcase(os.path.realpath(top)) != os.path.normcase(os.path.realpath(str(KIT))):
+                s.err = f"kit 가 다른 저장소({top}) 안의 하위 폴더 — 그 저장소 이력으로 판정 불가"
+                return s
+            # 46차 P0: rev-parse HEAD 와 ls-tree HEAD 사이에 HEAD 가 움직이면 두 값이 다른 커밋 → 확정 SHA 하나로 트리 조회
+            hd = g("rev-parse", "--verify", "HEAD^{commit}")
+            sha = hd.stdout.decode("ascii", "replace").strip()
+            if hd.returncode != 0 or not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", sha):
+                s.err = "git HEAD 조회 실패"
+                return s
+            ls = g("ls-tree", "-r", "-z", "--full-tree", sha)
+            if ls.returncode != 0:
+                s.err = "git 트리 조회 실패"
                 return s
         except (OSError, subprocess.SubprocessError) as e:
             s.err = f"git 실행 실패 ({type(e).__name__})"
             return s
-        s.head = hd.stdout.decode("ascii", "replace").strip()
+        s.head = sha
         for ent in ls.stdout.split(b"\0"):
             if not ent:
                 continue
             meta, _, path = ent.partition(b"\t")
             parts = meta.split()
-            if len(parts) == 3 and parts[1] == b"blob":
-                s.tree[path.decode("utf-8", "surrogateescape")] = parts[2].decode("ascii")
+            if len(parts) != 3:
+                continue
+            p = path.decode("utf-8", "surrogateescape")
+            if parts[1] == b"blob" and parts[0] in (b"100644", b"100755"):
+                s.tree[p] = parts[2].decode("ascii")
+            else:
+                s.special[p] = parts[0].decode("ascii", "replace")
         s.mode = "git"
         return s
+
+    def paths(self, rel_tree: str):
+        """46차 P0: 전파 대상 열거 = 커밋 트리 목록 (작업 트리 rglob 이 아님 → 로컬에서 지운 커밋 파일도 빠지지 않음)
+        + 작업 트리에만 있는 파일(커밋에 없음 = 호출부가 kit-uncommitted 로 보류 표시)."""
+        if self.mode != "git":
+            yield from walk(KIT, rel_tree)
+            return
+        pre = rel_tree.rstrip("/") + "/"
+        got = set()
+        for p in list(self.tree) + list(self.special):
+            if (p == rel_tree or p.startswith(pre)) and not (set(p.split("/")) & SKIP_PARTS) \
+                    and Path(p).suffix not in SKIP_SUFFIX:
+                got.add(p)
+        for p in walk(KIT, rel_tree):
+            got.add(p)
+        yield from sorted(got)
 
     def blob(self, rel: str) -> str:
         return self.tree.get(rel, "") if self.mode == "git" else ""
@@ -294,29 +358,76 @@ class _Snap:
         sha = self.tree.get(rel)
         if not sha:
             return None
+        # R375 46차 P0: ⓐ 응답 대기에 시간 제한이 없어 git 이 멈추면 전파 전체가 멈췄다 → 시간 초과 시 자식 종료(읽기가 EOF 로 풀림)
+        #   ⓑ 크기 상한 없음(대형 blob 메모리 급증) ⓒ 응답 SHA·구분자 미검증 → 어긋나면 그 프로세스를 버리고 실패(호출부 보류)
+        #   감시는 프로세스당 스레드 1개 (blob 마다 Timer 를 만들면 1577개 스레드로 미리보기가 2배 느려졌다 · 실측 2.6→5.0초)
+        import threading
+        import time as _t
         if self._p is None:
             self._p = subprocess.Popen(["git", "-C", str(KIT), "cat-file", "--batch"], stdin=subprocess.PIPE,
                                        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-        self._p.stdin.write(sha.encode("ascii") + b"\n")
-        self._p.stdin.flush()
-        head = self._p.stdout.readline().split()
-        if len(head) != 3 or head[1] != b"blob":
-            raise OSError(f"blob 읽기 실패 {sha}")
-        n = int(head[2])
-        data = self._p.stdout.read(n)
-        self._p.stdout.read(1)
-        if len(data) != n:
-            raise OSError(f"blob 길이 불일치 {sha}")
-        return data
+            proc = self._p
+
+            def watch():
+                while proc.poll() is None:
+                    dl = getattr(proc, "_kit_deadline", None)
+                    if dl is not None and _t.monotonic() > dl:
+                        self._kill(proc)
+                        return
+                    _t.sleep(0.2)
+            threading.Thread(target=watch, daemon=True).start()
+        p = self._p
+        p._kit_deadline = _t.monotonic() + _BLOB_TIMEOUT
+        try:
+            p.stdin.write(sha.encode("ascii") + b"\n")
+            p.stdin.flush()
+            head = p.stdout.readline(256).split()
+            if len(head) != 3 or head[0].decode("ascii", "replace") != sha or head[1] != b"blob":
+                raise OSError(f"blob 응답 불일치·시간 초과 {sha}")
+            n = int(head[2])
+            if n > _BLOB_MAX:
+                raise OSError(f"blob 크기 상한 초과 {n} > {_BLOB_MAX} ({rel})")
+            data = p.stdout.read(n)
+            sep = p.stdout.read(1)
+            if len(data) != n or sep != b"\n":
+                raise OSError(f"blob 길이·구분자 불일치 {sha}")
+            return data
+        except (OSError, ValueError) as e:
+            self._kill(p)                                # 어긋난 스트림은 다시 쓰지 않음 (다음 요청은 새 프로세스)
+            raise OSError(str(e)) from None
+        finally:
+            p._kit_deadline = None
+
+    def _kill(self, p=None):
+        """자식 종료 + 회수 (좀비·고아 없게) · 지금 쓰는 프로세스면 버림."""
+        p = p or self._p
+        if p is None:
+            return
+        if self._p is p:
+            self._p = None
+        try:
+            p.kill()
+        except OSError:
+            pass
+        try:
+            p.wait(timeout=10)
+        except (OSError, subprocess.SubprocessError):
+            pass
+        for f in (p.stdin, p.stdout):
+            try:
+                f.close()
+            except (OSError, ValueError):
+                pass
 
     def close(self):
-        if self._p is not None:
+        p, self._p = self._p, None
+        if p is not None:
             try:
-                self._p.stdin.close()
-                self._p.wait(timeout=10)
+                p.stdin.close()
+                p.wait(timeout=10)
+                p.stdout.close()
             except Exception:  # noqa: BLE001
-                self._p.kill()
-            self._p = None
+                self._kill(p)
 
 
 _SNAP_CUR = None   # 지금 전파 중인 스냅샷 (three_way 가 kit 쪽 «현재 판» 을 같은 스냅샷에서 읽게)
@@ -433,7 +544,7 @@ def merge_settings(kit: dict, tgt: dict, report: list) -> dict:
     #   대체 hook 이 대상에 들어간 경우에만 뺀다 · 대상이 직접 고친 hook 도 같은 이름이면 대체된 것으로 본다.
     retired_n = 0
     try:
-        ret = json.loads((KIT / ".claude" / "scripts" / "retired-hooks.json").read_text(encoding="utf-8"))
+        ret = _kit_json(".claude/scripts/retired-hooks.json")   # 46차: 같은 스냅샷
     except Exception:
         ret = {}
     # 2026-10-16 — 값이 목록이면 spec 여러 개 · replaced_by "" = 대체 없이 kit 에서 삭제한 hook (무조건 제거).
@@ -729,9 +840,22 @@ def _pending_recovery(target: Path):
     """복구 필요 원본 [(dst, aside, why)] + 원장 상태 문구.
     R375 45차: ⓐ 이동 전 intent 기록 → 완료(done)·되돌림(restored) 없이 aside 가 남으면 복구 필요 (이동 직후 중단도 발견)
     ⓑ 원장 읽기 실패·손상 줄은 «복구 없음» 이 아니라 «확인 필요» ⓒ 원장에 없는 잔존 aside 도 kit 트리 폴더에서 찾아 알림."""
+    # R375 46차 P0: ⓐ lp.exists() 는 접근 실패도 «없음» 으로 보았다 → lstat 로 없음/못 읽음 구분 ⓑ 루트 문서·설정 aside(TREES 밖)도 찾음
+    #   ⓒ aside 경로가 대상 밖이거나 일반 파일이 아니면 «확인 필요» ⓓ 순회 오류를 조용히 넘기지 않음 — notes 가 있으면 UNKNOWN (성공 아님)
     lp = target / ".claude" / "state" / "kit-merge-recovery.jsonl"
     last, notes = {}, []
-    if lp.exists():
+    try:
+        _lst = os.lstat(lp)
+        has_lp = True
+        if not __import__("stat").S_ISREG(_lst.st_mode):
+            notes.append("복구 원장이 일반 파일이 아님 — 확인 필요")
+            has_lp = False
+    except FileNotFoundError:
+        has_lp = False
+    except OSError as e:
+        has_lp = False
+        notes.append(f"복구 원장 접근 실패({type(e).__name__}) — 복구 필요 여부 모름(UNKNOWN)")
+    if has_lp:
         try:
             lines = lp.read_text(encoding="utf-8").splitlines()
         except (OSError, UnicodeDecodeError) as e:
@@ -750,16 +874,61 @@ def _pending_recovery(target: Path):
                 bad += 1
         if bad:
             notes.append(f"복구 원장 손상 줄 {bad}개 — 확인 필요")
-    out = [(d.get("dst", ""), a, d.get("why") or d.get("stage", "")) for a, d in last.items()
-           if d.get("stage") in ("intent", "kept", None) and os.path.lexists(a)]
-    known = {a for a, _, _ in [(x[1], 0, 0) for x in out]} | set(last.keys())
+    troot = os.path.normcase(os.path.realpath(str(target)))
+    out = []
+    for a, d in last.items():
+        if d.get("stage") not in ("intent", "kept", None):
+            continue
+        try:
+            inside = os.path.commonpath([troot, os.path.normcase(os.path.realpath(a))]) == troot
+        except ValueError:
+            inside = False
+        if not inside:
+            notes.append(f"복구 원장의 aside 경로가 대상 밖 — 확인 필요: {a}")
+            continue
+        try:
+            st = os.lstat(a)
+        except FileNotFoundError:
+            continue
+        except OSError as e:
+            notes.append(f"aside 확인 실패({type(e).__name__}) — 확인 필요: {a}")
+            continue
+        if not __import__("stat").S_ISREG(st.st_mode):
+            notes.append(f"aside 가 일반 파일이 아님(폴더·링크) — 확인 필요: {a}")
+            continue
+        out.append((d.get("dst", ""), a, d.get("why") or d.get("stage", "")))
+    known = {x[1] for x in out} | set(last.keys())
+
+    def note_err(e):
+        notes.append(f"aside 찾기 순회 오류({type(e).__name__}: {getattr(e, 'filename', '')}) — 그 아래 복구 필요 여부 모름(UNKNOWN)")
+
+    def scan_dir(folder: Path, recursive: bool):
+        if recursive:
+            it = os.walk(folder, onerror=note_err, followlinks=False)
+        else:
+            try:
+                it = [(str(folder), [], os.listdir(folder))]
+            except FileNotFoundError:
+                return
+            except OSError as e:
+                note_err(e)
+                return
+        for dp, dns, fns in it:
+            dns[:] = [x for x in dns if not _isjunction(Path(dp) / x)]   # 정션·링크 너머(대상 밖)로 나가지 않음
+            for fn in fns:
+                if _ASIDE_RX.match(fn) and os.path.join(dp, fn) not in known and str(Path(dp) / fn) not in known:
+                    out.append(("(원장에 없음)", str(Path(dp) / fn), "잔존 aside — 원장 기록 없이 남음"))
+                    known.add(str(Path(dp) / fn))
+
     for tree in TREES:
         base = target / tree
-        if not base.is_dir():
-            continue
-        for f in base.rglob(".*.kit-merge-aside.*"):
-            if _ASIDE_RX.match(f.name) and str(f) not in known:
-                out.append(("(원장에 없음)", str(f), "잔존 aside — 원장 기록 없이 남음"))
+        if base.is_dir():
+            scan_dir(base, True)
+        else:
+            scan_dir(base.parent, False)                 # 파일 단위 TREES 항목 = 그 폴더만
+    for folder in (target, target / ".claude", target / ".vscode", target / ".claude" / "state", proj_memory_dir(target)):
+        if folder.is_dir():
+            scan_dir(folder, False)                      # 루트 문서·settings·.mcp.json·vscode·프로필 aside (TREES 밖)
     return out, notes
 
 
@@ -803,11 +972,15 @@ def _swap_existing(dst: Path, tmp: Path, expect: bytes, target_root: Path = None
             _recovery_note(dst, aside, f"{why} · 덮지 않는 복구 불가({type(e).__name__})", target_root)
             raise _TargetChanged(str(dst), f"{why} · 덮지 않는 복구 불가({type(e).__name__}) — 복구 필요 · 원본 {aside}",
                                  "unsafe-held")
+        # 46차 P0: 되돌린 뒤 옆 원본 삭제·원장 기록 실패를 조용히 넘기지 않음 (요약에 표시 · rc 1 이상)
         try:
             aside.unlink()
-            _recovery_append(lp, {"stage": "restored", "dst": str(dst), "aside": str(aside)})
-        except OSError:
-            pass
+        except OSError as e:
+            _recovery_note(dst, aside, f"되돌림 완료 · 옆 원본 삭제 실패({type(e).__name__}) — 같은 내용 사본", target_root)
+            _REC_WARN.append(f"{dst}: 되돌림 완료 · 옆 원본 삭제 실패({type(e).__name__}) — {aside} 남음")
+        else:
+            if not _recovery_append(lp, {"stage": "restored", "dst": str(dst), "aside": str(aside)}):
+                _REC_WARN.append(f"{dst}: 되돌림 완료 · 복구 원장 기록 실패 (원장엔 intent 만 · aside 없음 = 오알림 없음)")
         raise _TargetChanged(str(dst), why, kind)
 
     try:
@@ -825,9 +998,15 @@ def _swap_existing(dst: Path, tmp: Path, expect: bytes, target_root: Path = None
         _restore(f"덮어쓰지 않기 보장 불가 — 하드 링크 실패 ({type(e).__name__})", "unsafe-held")
     try:
         aside.unlink()
-        _recovery_append(lp, {"stage": "done", "dst": str(dst), "aside": str(aside)})
-    except OSError:
-        pass
+    except OSError as e:
+        _recovery_note(dst, aside, f"교체 완료 · 옆 원본 삭제 실패({type(e).__name__}) — 교체 전 판 사본", target_root)
+        _REC_WARN.append(f"{dst}: 교체 완료 · 옆 원본 삭제 실패({type(e).__name__}) — {aside} 남음")
+        return
+    if not _recovery_append(lp, {"stage": "done", "dst": str(dst), "aside": str(aside)}):   # 46차: 완료 기록 실패 명시
+        _REC_WARN.append(f"{dst}: 교체 완료 · 복구 원장 완료 기록 실패 (원장엔 intent 만 · aside 없음 = 오알림 없음)")
+
+
+_REC_WARN: list = []   # 46차: 교체·되돌림은 끝났지만 원장 기록·옆 원본 정리가 실패한 경우 (요약 표시 · 성공으로 숨기지 않음)
 
 
 def _mark_prunable(backup: Path, kit_owned: set) -> None:
@@ -950,11 +1129,69 @@ def main() -> int:
         pl.release(lfd)
 
 
+def _safe_rel(target: Path, rel: str) -> bool:
+    """46차 경로 경계 — 상대 경로·.. 없음·드라이브/ADS(:) 없음 · 대상 안에서 풀리는 경로만 (정션·링크로 대상 밖으로 나가면 False)."""
+    if not rel or rel.startswith(("/", "\\")) or ":" in rel or any(x in ("", ".", "..") for x in rel.split("/")):
+        return False
+    # 폴더 단위 캐시 — 파일마다 realpath(Windows 에서 느림) 하면 미리보기가 2배 느려졌다 (실측 2.6→5.0초).
+    #   경계를 바꾸는 것은 폴더(정션·링크)라 부모 폴더 판정만 캐시 · 파일 자체가 링크면 _write_atomic 이 교체로 다룸
+    parent = str((target / rel).parent)
+    key = (str(target), parent)
+    if key in _SAFE_DIR:
+        return _SAFE_DIR[key]
+    try:
+        troot = os.path.normcase(os.path.realpath(str(target)))
+        dst = os.path.normcase(os.path.realpath(parent))
+        ok = os.path.commonpath([troot, dst]) == troot
+    except (OSError, ValueError):
+        ok = False
+    _SAFE_DIR[key] = ok
+    return ok
+
+
+_SAFE_DIR: dict = {}
+
+
 def _target_lock_path(target: Path) -> Path:
     return KIT / ".claude" / "state" / "merge-locks" / (md5(str(target).lower().encode("utf-8"))[:16] + ".lock")
 
 
 def _merge_one(target: Path, apply: bool, only: set, force: bool) -> int:
+    """R375 46차 P0: 스냅샷 자식 프로세스는 어떤 경로로 끝나든(예외·조기 return) 반드시 종료·회수."""
+    global _SNAP_CUR
+    _REC_WARN.clear()
+    _SAFE_DIR.clear()                                    # 경로 경계 캐시는 실행 1회 안에서만
+    try:
+        return _merge_one_body(target, apply, only, force)
+    finally:
+        if _SNAP_CUR is not None:
+            _SNAP_CUR.close()
+        _SNAP_CUR = None
+
+
+def _atomic_json(path: Path, obj) -> bool:
+    """내구 기록 — 임시 파일 + fsync + os.replace (중간에 끊겨도 반쯤 쓴 파일 없음) · 실패 = False (호출부가 rc 2)."""
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(json.dumps(obj, ensure_ascii=False, indent=0))
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+        return True
+    except OSError:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+        return False
+
+
+_HELD_KINDS = ("changed-held", "pinned", "pin-error", "unsafe-held", "kit-uncommitted", "special-held", "force-held")
+
+
+def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
     ts = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     backup = target / ".claude" / "backups" / f"kit-merge-{ts}"
     # 2026-11-26 R375 리뷰 P0: 강제 교체 원본은 정리(_prune_backups, kit-merge-* 최신 1개만) 대상이 아닌 별도 폴더에 영구 보존
@@ -978,7 +1215,7 @@ def _merge_one(target: Path, apply: bool, only: set, force: bool) -> int:
         except Exception:
             _target_dirty = None
     stats = {k: [] for k in ("identical", "stale-kit", "target-custom", "auto-merged", "kit-only", "forced", "force-held",
-                             "changed-held", "pinned", "pin-error", "unsafe-held", "kit-uncommitted")}   # changed-held = 확인 뒤 쓰기 직전 대상이 바뀌어 덮지 않음 (R375 7차)
+                             "changed-held", "pinned", "pin-error", "unsafe-held", "kit-uncommitted", "special-held")}   # changed-held = 확인 뒤 쓰기 직전 대상이 바뀌어 덮지 않음 (R375 7차)
     # 이 도구가 마지막으로 써 넣은 내용 지문 — 그대로면 kit 소유 (커밋 전 버전을 복사했어도 갱신 가능)
     man_p = target / ".claude" / "state" / "kit-merge-manifest.json"
     try:
@@ -1029,14 +1266,72 @@ def _merge_one(target: Path, apply: bool, only: set, force: bool) -> int:
         want = hashlib.sha256(data).hexdigest()
         provenance[rel] = {"blob": snap.blob(rel), "sha256": want, "written_sha256": wrote, "match": wrote == want}
 
+    def derived(key: str, dst: Path, data: bytes, base, transform: str, sources: list, pin: bool = True) -> bool:
+        """R375 46차 P0: 설정·.mcp.json·프로필·vscode 같은 변환 결과 쓰기도 파일 전파와 같은 보호 —
+        쓰기 직전 고정 재확인 · 읽은 판(base) 그대로일 때만 교체(덮지 않기 · 없던 파일은 no-clobber) · 원본 blob + 변환 결과 해시 기록."""
+        if pin and _pin_key(key) in pins:
+            stats["pinned"].append(key)
+            return False
+        try:
+            if pin:
+                _pin_guard(target, key)
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            _write_atomic(dst, data=data, expect=base, expect_absent=base is None,
+                          guard=(lambda: _pin_guard(target, key)) if pin else None, target_root=target)
+        except (_TargetChanged, _PinHeld) as e:
+            stats[e.kind].append(key)
+            return False
+        try:
+            wrote = hashlib.sha256(dst.read_bytes()).hexdigest()
+        except OSError:
+            wrote = ""
+        want = hashlib.sha256(data).hexdigest()
+        provenance[key] = {"transform": transform, "sources": {r: snap.blob(r) for r in sources},
+                           "sha256": want, "written_sha256": wrote, "match": wrote == want}
+        return True
+
+    def finish(rc: int) -> int:
+        """46차 공통 종료 판정 (전체·--only·--only settings 단독 모두) — provenance 내구 기록 실패·쓴 바이트 불일치·
+        안전 쓰기 불가 = 2 · 복구 필요·원장 UNKNOWN·기록 실패 경고 = 최소 1 (성공으로 숨기지 않음)."""
+        if apply and provenance:
+            held = {k: stats[k] for k in _HELD_KINDS if stats.get(k)}
+            ok = _atomic_json(target / ".claude" / "state" / "kit-merge-provenance.json",
+                              {"head": _kit_head0, "files": provenance, "held": held, "complete": not held})
+            if not ok:
+                print("[오류] provenance 기록 실패 — 원본↔쓴 바이트 연결 증거 없음 · 전파 미완료", file=sys.stderr)
+                rc = 2
+            bad = [r for r, v in provenance.items() if not v["match"]]
+            if bad:
+                print(f"[오류] 쓴 바이트가 원본과 다름 {len(bad)}개: " + ", ".join(bad[:5]), file=sys.stderr)
+                rc = 2
+        if stats["pin-error"] or stats["unsafe-held"]:
+            rc = 2
+        pend, pnotes = _pending_recovery(target)
+        for _d, _a, _w in pend:
+            print(f"    ⚠ 복구 필요(이전 전파가 옆에 남긴 원본 · 자동 복구 안 함) {_d} ← {_a} · {_w}")
+        for _n in pnotes:
+            print(f"    ⚠ {_n}")
+        for _w in _REC_WARN:
+            print(f"    ⚠ 기록 실패: {_w}")
+        if rc == 0 and (pend or pnotes or _REC_WARN):
+            rc = 1
+        return rc
+
     for tree in TREES:
-        for rel in walk(KIT, tree):
+        for rel in snap.paths(tree):                       # 46차: 커밋 트리 목록 기준 열거 (로컬 삭제 파일 누락 X)
             if only and rel not in only:
                 continue
             src, dst = KIT / rel, target / rel
             # R375 39차 검토: 고정 = 대상이 이 경로를 소유 (내용·존재 모두) → 대상에 없어도 새로 넣지 않음 (삭제 의도 보존)
             if _pin_key(rel) in pins:
                 stats["pinned"].append(rel)
+                continue
+            if rel in snap.special:                        # 46차 정책: 링크 blob·하위 모듈은 전파 X (대상 밖을 가리키는 링크 방지)
+                stats["special-held"].append(rel)
+                continue
+            if not _safe_rel(target, rel):                 # 46차: 경로 경계 — .. · 절대 경로 · 대상 밖으로 풀리는 경로 = 보류
+                stats["unsafe-held"].append(rel)
+                _HELD_WHY[str(dst)] = "경로가 대상 폴더 밖으로 풀림 — 쓰지 않음"
                 continue
             try:
                 sb = snap.get(rel)                         # 45차: 커밋 스냅샷 판 (작업 트리 아님)
@@ -1160,39 +1455,38 @@ def _merge_one(target: Path, apply: bool, only: set, force: bool) -> int:
         else:
             stats["target-custom"].append(rel)
 
-    snap.close()
-    _prov_bad = []
-    if apply and provenance:                             # 45차: 전체·--only 두 경로 모두 원본 blob ↔ 쓴 바이트 기록
-        try:
-            (target / ".claude" / "state").mkdir(parents=True, exist_ok=True)
-            (target / ".claude" / "state" / "kit-merge-provenance.json").write_text(
-                json.dumps({"head": _kit_head0, "files": provenance}, ensure_ascii=False, indent=0), encoding="utf-8")
-        except OSError:
-            pass
-        _prov_bad = [r for r, v in provenance.items() if not v["match"]]
-        if _prov_bad:
-            print(f"[오류] 쓴 바이트가 원본 blob 과 다름 {len(_prov_bad)}개: " + ", ".join(_prov_bad[:5]), file=sys.stderr)
     report: list[str] = []
     if only:
         # §88 --only 는 settings 병합을 건너뛰어 matcher·hook 변경이 대상에 영영 안 갔다 → 명시하면 같은 병합 실행
         if ".claude/settings.json" in only:
             only = only - {".claude/settings.json"}
-            _merge_settings_file(target, backup, apply, report, show=True)
+            _merge_settings_file(target, backup, apply, report, show=True, writer=derived)
             print("  settings: " + " · ".join(report))
             if not only:
+                # 46차 P0: 종전 무조건 return 0 → 설정 쓰기 보류·복구 필요·provenance 실패를 숨겼다 → 공통 종료 판정
+                held = [k for k in ("changed-held", "pinned") if ".claude/settings.json" in stats[k]]
+                for k in ("changed-held", "pinned", "pin-error", "unsafe-held"):
+                    if ".claude/settings.json" in stats[k]:
+                        print(f"    보류({k} · {_HELD_WHY.get(str(target / '.claude' / 'settings.json'), '')}) .claude/settings.json")
                 if apply:
                     man_p.parent.mkdir(parents=True, exist_ok=True)
                     man_p.write_text(json.dumps(manifest, ensure_ascii=False, indent=0), encoding="utf-8")
                     _mark_prunable(backup, set(stats["stale-kit"]))
                     print(f"  백업: {backup if _has_files(backup) else '(교체 없음)'}{_prune_backups(target)}")
                     _drop_empty(backup, force_backup)
-                return 0
+                return finish(1 if held else 0)
         _rc = _report_only(target, only, stats, manifest, man_p, backup, apply, force_backup)
-        return 2 if _prov_bad else _rc
-    _merge_settings_file(target, backup, apply, report)
+        return max(_rc, finish(0))
+    _merge_settings_file(target, backup, apply, report, writer=derived)
     # .mcp.json
-    km, tm_p = load_json(KIT / ".mcp.json"), target / ".mcp.json"
-    tm = load_json(tm_p)
+    try:
+        km = _kit_json(".mcp.json")                      # 46차: 같은 스냅샷
+    except (OSError, ValueError):
+        km = {}
+        report.append(".mcp.json kit 원본 읽기 실패 — 건너뜀")
+    tm_p = target / ".mcp.json"
+    tm_base = tm_p.read_bytes() if tm_p.exists() else None
+    tm = json.loads(tm_base.decode("utf-8-sig") or "{}") if tm_base else {}
     if km.get("mcpServers"):
         # 실행 파일이 이 PC 에 없는 서버는 넣지 않는다 (연결 실패를 퍼뜨리지 않음)
         add = {k: v for k, v in km["mcpServers"].items()
@@ -1206,17 +1500,24 @@ def _merge_one(target: Path, apply: bool, only: set, force: bool) -> int:
             if tm_p.exists():
                 shutil.copy2(tm_p, backup / ".mcp.json") if backup.exists() else None
             tm.setdefault("mcpServers", {}).update(add)
-            tm_p.write_text(json.dumps(tm, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            derived(".mcp.json", tm_p, (json.dumps(tm, ensure_ascii=False, indent=2) + "\n").encode("utf-8"), tm_base,
+                    "mcp-merge", [".mcp.json"])
     # 메모리 (스타일 프로필)
-    prof = KIT / "setup" / "templates" / "user_style_profile.md"
-    if prof.exists():
+    _prof_rel = "setup/templates/user_style_profile.md"
+    try:
+        prof = _kit_src(_prof_rel)                       # 46차: 같은 스냅샷
+    except OSError:
+        prof = None
+        report.append("스타일 프로필 kit 원본 읽기 실패 — 건너뜀")
+    if prof is not None:
         mem = proj_memory_dir(target)
-        for dst in (mem / "user_style_profile.md", target / ".claude" / "state" / "user_style_profile.md"):
-            if not dst.exists() or norm(dst.read_bytes()) != norm(prof.read_bytes()):
+        for key, dst, pin in (("memory:user_style_profile.md", mem / "user_style_profile.md", False),
+                              (".claude/state/user_style_profile.md", target / ".claude" / "state" / "user_style_profile.md", True)):
+            base = dst.read_bytes() if dst.exists() else None
+            if base is None or norm(base) != norm(prof):
                 report.append(f"memory → {dst}")
                 if apply:
-                    dst.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copy2(prof, dst)
+                    derived(key, dst, prof, base, "copy", [_prof_rel], pin=pin)
         idx = mem / "MEMORY.md"
         line = "- [사용자 스타일 10축](user_style_profile.md) — ENFP-ADHD · 짧고 명확 · Zero-touch · 이력 먼저 (kit setup/templates 정본)\n"
         if not idx.exists() or "user_style_profile.md" not in idx.read_text(encoding="utf-8", errors="replace"):
@@ -1225,7 +1526,7 @@ def _merge_one(target: Path, apply: bool, only: set, force: bool) -> int:
                 idx.parent.mkdir(parents=True, exist_ok=True)
                 with open(idx, "a", encoding="utf-8") as f:
                     f.write(line)
-    _merge_vscode_settings(target, backup, apply, report)
+    _merge_vscode_settings(target, backup, apply, report, writer=derived)
 
     if apply:
         man_p.parent.mkdir(parents=True, exist_ok=True)
@@ -1270,18 +1571,17 @@ def _merge_one(target: Path, apply: bool, only: set, force: bool) -> int:
         print("  " + _statusline_check(target))
     for rel in stats["pin-error"]:
         print(f"    보류(고정 목록 읽기 실패·전파 중 고정 목록 변경 — 성공 아님 · 다시 전파 필요) {rel}")
-    _pend, _pnotes = _pending_recovery(target)          # 44·45차: 이전 전파가 남긴 원본 — 사람이 확인해 복구 (자동 복구·삭제 X)
-    for _d, _a, _w in _pend:
-        print(f"    ⚠ 복구 필요(이전 전파가 옆에 남긴 원본 · 자동 복구 안 함) {_d} ← {_a} · {_w}")
-    for _n in _pnotes:
-        print(f"    ⚠ {_n}")
+    for rel in stats["special-held"]:
+        print(f"    보류(링크·하위 모듈 = 전파 정책상 복사 안 함) {rel}")
     if stats["kit-uncommitted"]:
         _ku = stats["kit-uncommitted"]
         print(f"    보류(kit 미커밋·미추적 — 커밋된 판만 전파) {len(_ku)}개: " + ", ".join(_ku[:10]) + (" …" if len(_ku) > 10 else ""))
-    if _prov_bad:
+    rc = finish(0)                                       # 44·45·46차: 복구 필요·provenance·기록 실패 공통 판정
+    if rc == 2 and not (stats["pin-error"] or stats["unsafe-held"]):
         return 2
     if _kit_is_repo and _kit_uncommitted()[1] != _kit_head0:
-        print("[오류] 전파 도중 kit HEAD 가 바뀜 — 일부는 이전 커밋 판 · 다시 전파 필요", file=sys.stderr)
+        # 46차: 스냅샷은 확정 SHA 하나라 내용은 일관 — 다만 대상이 «최신» 이 아니므로 다시 전파 필요 표시
+        print("[오류] 전파 도중 kit HEAD 가 바뀜 — 전파 내용은 시작 시점 커밋 하나로 일관 · 최신 반영은 다시 전파 필요", file=sys.stderr)
         return 2
     if apply:
         _mark_prunable(backup, set(stats["stale-kit"]))
@@ -1293,7 +1593,7 @@ def _merge_one(target: Path, apply: bool, only: set, force: bool) -> int:
     if stats["unsafe-held"]:                             # R375 41차: 안전하게 쓸 수 없어 보류 = 성공 아님
         print(f"[오류] 안전하게 쓸 수 없어 {len(stats['unsafe-held'])}개 경로 보류 — 전파 미완료", file=sys.stderr)
         return 2
-    return 0
+    return rc
 
 
 _SL_KIT: dict = {}   # 한 번의 전파 실행 안에서 kit 상태줄 구조 판정 재사용 (대상마다 다시 렌더하지 않음)
@@ -1304,6 +1604,15 @@ def _sha_file(path: Path) -> str:
         return hashlib.sha256(path.read_bytes()).hexdigest()
     except OSError:
         return ""
+
+
+def _sha_kit(rel: str) -> str:
+    """46차: kit 쪽 기준 해시 = 전파 스냅샷(커밋 판) · 없음·읽기 실패 = "" (UNKNOWN)."""
+    try:
+        b = _kit_src(rel)
+    except OSError:
+        return ""
+    return hashlib.sha256(b).hexdigest() if b is not None else ""
 
 
 def _kit_statusline_verdict():
@@ -1326,7 +1635,12 @@ def _kit_statusline_verdict():
     v = (None, "kit 구조 판정 불가 (UNKNOWN)")
     try:
         dgp = KIT / ".claude" / "scripts" / "design-gate.py"
-        base = json.loads((KIT / ".claude" / "design-baseline" / "statusline.json").read_text(encoding="utf-8"))
+        # 46차 P0: 기준선은 전파 스냅샷 판 · 렌더는 작업 트리 코드를 쓰므로 작업 트리 = 커밋 판일 때만 판정 (아니면 UNKNOWN)
+        for _r in (".claude/scripts/statusline_context.py", ".claude/design-baseline/statusline.json"):
+            if _sha_kit(_r) != _sha_file(KIT / _r) or not _sha_kit(_r):
+                _SL_KIT["v"] = (None, f"kit 작업 트리 {_r} 가 전파 커밋 판과 다름 — 커밋 판 기준 렌더 불가 (UNKNOWN)")
+                return _SL_KIT["v"]
+        base = json.loads(_kit_src(".claude/design-baseline/statusline.json").decode("utf-8"))
         spec = importlib.util.spec_from_file_location("_mtt_design_gate", str(dgp))
         dg = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(dg)
@@ -1357,7 +1671,7 @@ def _statusline_check(target: Path) -> str:
     t = target / ".claude" / "scripts" / "statusline_context.py"
     if not t.is_file():
         return "⚠ 상태줄 점검: 대상에 상태줄 스크립트 없음"
-    hk, ht = _sha_file(k), _sha_file(t)
+    hk, ht = _sha_kit(".claude/scripts/statusline_context.py"), _sha_file(t)   # 46차: kit 쪽 = 스냅샷
     if not hk or not ht:
         return "상태줄 점검: 상태줄 스크립트 해시를 구하지 못함 — 판정 불가 (UNKNOWN)"
     if hk != ht:
@@ -1375,7 +1689,7 @@ def _statusline_check(target: Path) -> str:
     if not (via_wrapper or direct):
         return "⚠ 상태줄 점검: 대상 settings 의 statusLine 명령이 정본 형태가 아님 (" + (cmd[:80] or "없음") + ")"
     if via_wrapper:
-        wk, wt = _sha_file(KIT / sd / "statusline-wrapper.sh"), _sha_file(target / sd / "statusline-wrapper.sh")
+        wk, wt = _sha_kit(sd + "statusline-wrapper.sh"), _sha_file(target / sd / "statusline-wrapper.sh")
         if not wk or not wt:
             return "상태줄 점검: 래퍼 해시를 구하지 못함 — 판정 불가 (UNKNOWN)"
         if wk != wt:
@@ -1409,24 +1723,30 @@ def _settings_delta(before: dict, after: dict) -> list:
     return out
 
 
-def _merge_vscode_settings(target: Path, backup: Path, apply: bool, report: list) -> None:
+def _merge_vscode_settings(target: Path, backup: Path, apply: bool, report: list, writer=None) -> None:
     """VS Code 성능 설정 (setup/templates/vscode-settings.template.json) — 대상 .vscode/settings.json 에 빠진 키만 채움.
     2026-11-24: 종전 SessionStart hook 은 파일이 있으면 건너뛰고 · 템플릿이 대상에 없어 4곳 모두 미적용이었다.
     대상 값은 그대로 (dict 는 빠진 하위 키만 · list 는 빠진 항목만) · python.defaultInterpreterPath 는 대상 고유라 제외."""
-    tp = KIT / "setup" / "templates" / "vscode-settings.template.json"
-    if not tp.exists():
+    _tp = "setup/templates/vscode-settings.template.json"
+    try:
+        raw = _kit_src(_tp)                              # 46차: 같은 스냅샷
+    except OSError:
+        report.append("vscode 템플릿 읽기 실패 — 건너뜀")
+        return
+    if raw is None:
         return
     try:
-        tpl = json.loads(tp.read_text(encoding="utf-8-sig"))
-    except ValueError:
+        tpl = json.loads(raw.decode("utf-8-sig"))
+    except (ValueError, UnicodeDecodeError):
         report.append("vscode 템플릿 파싱 실패 — 건너뜀")
         return
     tpl.pop("python.defaultInterpreterPath", None)
     dst = target / ".vscode" / "settings.json"
     cur: dict = {}
-    if dst.exists():
+    base = dst.read_bytes() if dst.exists() else None
+    if base is not None:
         try:
-            cur = json.loads(re.sub(r"^\s*//.*$", "", dst.read_text(encoding="utf-8-sig"), flags=re.M) or "{}")
+            cur = json.loads(re.sub(r"^\s*//.*$", "", base.decode("utf-8-sig"), flags=re.M) or "{}")
         except ValueError:
             report.append(f"vscode 설정 파싱 실패(대상 보존) {dst}")
             return
@@ -1452,15 +1772,21 @@ def _merge_vscode_settings(target: Path, backup: Path, apply: bool, report: list
         if dst.exists():
             backup.mkdir(parents=True, exist_ok=True)
             shutil.copy2(dst, backup / "vscode-settings.json")
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        dst.write_text(json.dumps(cur, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        data = (json.dumps(cur, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+        if writer is not None:                           # 46차: 고정·덮지 않기·provenance 공통 경로
+            writer(".vscode/settings.json", dst, data, base, "vscode-merge", [_tp])
+        else:
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_bytes(data)
 
 
-def _merge_settings_file(target: Path, backup: Path, apply: bool, report: list, show: bool = False) -> bool:
-    """대상 settings.json 병합 (통째 교체 X · merge_settings) · 바꾸기 전 백업 · show = 변경 항목 출력."""
+def _merge_settings_file(target: Path, backup: Path, apply: bool, report: list, show: bool = False, writer=None) -> bool:
+    """대상 settings.json 병합 (통째 교체 X · merge_settings) · 바꾸기 전 백업 · show = 변경 항목 출력.
+    46차: kit 쪽은 같은 스냅샷 · 대상은 읽은 판(base) 그대로일 때만 교체 (writer = 고정·덮지 않기·provenance)."""
     sp = target / ".claude" / "settings.json"
-    kit_s = load_json(KIT / ".claude" / "settings.json")
-    tgt_s = load_json(sp)
+    kit_s = _kit_json(".claude/settings.json")
+    base = sp.read_bytes() if sp.exists() else None
+    tgt_s = json.loads(base.decode("utf-8-sig") or "{}") if base else {}
     merged = merge_settings(kit_s, tgt_s, report)
     changed = merged != tgt_s
     if show:
@@ -1470,8 +1796,13 @@ def _merge_settings_file(target: Path, backup: Path, apply: bool, report: list, 
         if sp.exists():
             (backup / ".claude").mkdir(parents=True, exist_ok=True)
             shutil.copy2(sp, backup / ".claude" / "settings.json")
-        sp.parent.mkdir(parents=True, exist_ok=True)
-        sp.write_text(json.dumps(merged, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        data = (json.dumps(merged, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+        if writer is not None:
+            writer(".claude/settings.json", sp, data, base, "settings-merge",
+                   [".claude/settings.json", ".claude/scripts/retired-hooks.json"])
+        else:
+            sp.parent.mkdir(parents=True, exist_ok=True)
+            sp.write_bytes(data)
     return changed
 
 
@@ -1495,22 +1826,21 @@ def _report_only(target: Path, only: set, stats: dict, manifest: dict, man_p: Pa
     rc = 0
     for rel in sorted(only):
         src, dst = KIT / rel, target / rel
-        k = kind.get(rel, "kit에 없음" if not src.exists() else "제외(캐시·백업 등)")
-        hs = md5(norm(src.read_bytes()))[:12] if src.exists() else "-"
+        try:
+            sb = _kit_src(rel)                           # 46차: 요약 해시도 전파와 같은 스냅샷
+        except OSError:
+            sb = None
+        k = kind.get(rel, "kit에 없음" if sb is None else "제외(캐시·백업 등)")
+        hs = md5(norm(sb))[:12] if sb is not None else "-"
         try:                                             # 41차: 대상을 못 읽어도 요약은 끝까지 (예외로 전파 결과 유실 X)
             hd = md5(norm(dst.read_bytes()))[:12] if dst.exists() else "-"
         except OSError as e:
             hd = f"읽기실패({type(e).__name__})"
         print(f"  {k:14} kit={hs} 대상={hd}  {rel}")
-        if k in ("target-custom", "kit에 없음", "제외(캐시·백업 등)", "force-held", "changed-held", "pinned"):
+        if k in ("target-custom", "kit에 없음", "제외(캐시·백업 등)", "force-held", "changed-held", "pinned", "special-held"):
             rc = max(rc, 1)   # 보류·불일치는 성공으로 숨기지 않는다 (R375 7차: 강제 보류 포함)
         elif k in ("pin-error", "unsafe-held"):
             rc = 2            # R375 40차: 고정 목록 확인 실패 · 41차: 안전하게 쓸 수 없음 = 명시적 실패
-    _pend, _pnotes = _pending_recovery(target)          # 44·45차: --only 경로도 다시 알림
-    for _d, _a, _w in _pend:
-        print(f"    ⚠ 복구 필요(이전 전파가 옆에 남긴 원본 · 자동 복구 안 함) {_d} ← {_a} · {_w}")
-    for _n in _pnotes:
-        print(f"    ⚠ {_n}")
     if rc == 2:
         print(f"[오류] 고정 목록 확인 실패 {len(stats['pin-error'])}개 · 안전하게 쓸 수 없음 {len(stats['unsafe-held'])}개 — 전파 미완료",
               file=sys.stderr)

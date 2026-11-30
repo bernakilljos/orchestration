@@ -142,16 +142,16 @@ def test_read_amount_is_capped_and_non_regular_files_skipped(tmp_path, monkeypat
 
 def test_unlistable_or_interrupted_scope_reported_as_unknown_count(proj, monkeypatch):
     m, common = _load()
-    real = m.os.listdir
+    real = m.os.scandir
 
     def boom(d):
         if str(d).endswith("rules"):
             raise PermissionError(13, "접근 거부")
         return real(d)
-    monkeypatch.setattr(m.os, "listdir", boom)
+    monkeypatch.setattr(m.os, "scandir", boom)
     out, unknown, unbounded = m._matches(str(proj), str(proj / "guide.txt"), "foo")
     assert unbounded is True                                     # 목록 실패를 빈 목록으로 숨기지 않음
-    monkeypatch.setattr(m.os, "listdir", real)
+    monkeypatch.setattr(m.os, "scandir", real)
     out, unknown, unbounded = m._matches(str(proj), str(proj / "guide.txt"), "foo", budget=0.0)
     assert unbounded is True                                     # 예산 초과로 순회 중단 = 개수 모름
     r = m.run(_ctx(common, proj / ".claude" / "rules" / "foo.md"))
@@ -161,7 +161,58 @@ def test_no_listing_or_walk_after_budget_exhausted(proj, monkeypatch):
     """R375 45차 P1: 예산이 끝난 뒤에도 listdir·정렬·os.walk 에 들어가던 것 → 진입 전 검사 · 개수 모름 표시."""
     m, common = _load()
     calls = []
+    monkeypatch.setattr(m.os, "scandir", lambda d: calls.append(("scan", d)) or iter(()))
     monkeypatch.setattr(m.os, "listdir", lambda d: calls.append(("ls", d)) or [])
     monkeypatch.setattr(m.os, "walk", lambda *a, **k: calls.append(("walk",)) or iter(()))
     out, unknown, unbounded = m._matches(str(proj), str(proj / "guide.txt"), "foo", budget=0.0)
     assert unbounded is True and calls == []
+
+
+def test_budget_checked_per_entry_inside_large_listing(proj, monkeypatch):
+    """R375 46차 P1: os.listdir·os.walk 는 폴더 전체 열거를 끝낸 뒤 돌려줘 예산을 넘겼다 → 항목마다 확인 · 중단 = 개수 모름."""
+    m, common = _load()
+    big = proj / "setup" / "templates" / "many"
+    big.mkdir(parents=True, exist_ok=True)
+    for i in range(400):
+        (big / f"f{i:03d}.txt").write_text("x", encoding="utf-8")
+    seen = {"n": 0}
+    real_scan = m.os.scandir
+
+    class Counting:
+        def __init__(self, it):
+            self.it = it
+        def __enter__(self):
+            return self
+        def __exit__(self, *a):
+            self.it.close()
+        def __iter__(self):
+            for e in self.it:
+                seen["n"] += 1
+                t["now"] += 0.008                              # 느린 목록 읽기(원격·대형 폴더) 항목당 8ms → 약 190개에서 예산 끝
+                yield e
+    monkeypatch.setattr(m.os, "scandir", lambda d: Counting(real_scan(d)))
+    t = {"now": 0.0}
+    monkeypatch.setattr(m.time, "monotonic", lambda: t["now"])
+    out, unknown, unbounded = m._matches(str(proj), str(proj / "guide.txt"), "nomatch", budget=1.5)
+    assert unbounded is True
+    assert seen["n"] < 300                                     # 예산 뒤 나머지 항목을 열거하지 않음 (종전 = 400 전부 열거)
+
+
+def test_junction_or_symlink_dirs_are_not_followed(proj, monkeypatch):
+    m, common = _load()
+    outside = proj.parent / (proj.name + "_outside")
+    outside.mkdir(exist_ok=True)
+    (outside / "ref.txt").write_text("foo 참조", encoding="utf-8")
+    tpl = proj / "setup" / "templates"
+    (tpl / "deep" / "t.txt").unlink()                        # 고정 자료의 경계 안 참조 제거 → 정션 너머만 남김
+    link = tpl / "jx"
+    try:
+        os.symlink(outside, link, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        import subprocess
+        r = subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(outside)], capture_output=True)
+        if r.returncode != 0:
+            import pytest
+            pytest.skip("링크·정션 생성 불가")
+    out, unknown, unbounded = m._matches(str(proj), str(proj / "guide.txt"), "foo")
+    assert not any("setup/templates" in o for o in out)        # 경계 밖(정션 너머) 파일로 «참조 있음» 을 만들지 않음
