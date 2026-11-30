@@ -742,10 +742,19 @@ def _real(path: Path) -> str:
     return os.path.normcase(os.path.join(os.path.realpath(str(cur)), *reversed(tail)))
 
 
+_ROOT_FIX: dict = {}   # 49차: 승인 루트의 실제 경로를 실행 1회 안에서 고정 (처음 본 신원 · 루트 자체 교체 감지)
+
+
 def _within(path: Path, root: Path) -> bool:
-    """path 가 실제로(정션·링크를 풀어서) root 안인가 + 글자 그대로도 root 안인가 (.. 차단) · 판정 실패 = False."""
+    """path 가 실제로(정션·링크를 풀어서) root 안인가 + 글자 그대로도 root 안인가 (.. 차단) · 판정 실패 = False.
+    49차 P0: 종전은 매번 root 를 realpath 로 다시 풀어, 실행 도중 승인 루트 자체를 정션으로 바꾸면 새 위치를 그대로 믿었다 →
+    처음 판정한 루트 실제 경로를 고정해 두고 이후 다르면 False (보류)."""
     try:
         troot, real = _real(root), _real(path)
+        key = os.path.normcase(os.path.abspath(str(root)))
+        fixed = _ROOT_FIX.setdefault(key, troot)
+        if fixed != troot:
+            return False
         lroot = os.path.normcase(os.path.abspath(str(root)))
         lex = os.path.normcase(os.path.abspath(str(path)))
         return os.path.commonpath([troot, real]) == troot and os.path.commonpath([lroot, lex]) == lroot
@@ -831,14 +840,32 @@ def _recovery_append(lp, rec: dict) -> bool:
     _root = Path(lp).parents[2] if len(Path(lp).parents) > 2 else Path(lp).parent
     if not _within(Path(lp).parent, _root):
         return False
+    import stat as _st
     try:
         lp.parent.mkdir(parents=True, exist_ok=True)
         if not _within(Path(lp).parent, _root):
             return False
-        with open(lp, "a", encoding="utf-8") as f:
-            f.write(json.dumps({"at": datetime.datetime.now().isoformat(timespec="seconds"), **rec}, ensure_ascii=False) + "\n")
-            f.flush()
-            os.fsync(f.fileno())
+        # 49차 P0: 종전 open(lp, "a") 는 원장 파일 자체가 링크·정션이면 그 대상(대상 밖)에 이어 썼다 →
+        #   있으면 일반 파일·재분석 지점 아님일 때만 · 연 뒤 fstat 신원 = lstat 신원 (그 사이 교체 감지) · POSIX 는 O_NOFOLLOW
+        try:
+            l0 = os.lstat(lp)
+            if not _st.S_ISREG(l0.st_mode) or getattr(l0, "st_file_attributes", 0) & 0x400:
+                return False
+        except FileNotFoundError:
+            l0 = None
+        flags = os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
+        fd = os.open(str(lp), flags, 0o644)
+        try:
+            fs, l1 = os.fstat(fd), os.lstat(lp)
+            if (not _st.S_ISREG(l1.st_mode) or getattr(l1, "st_file_attributes", 0) & 0x400
+                    or (fs.st_dev, fs.st_ino) != (l1.st_dev, l1.st_ino)
+                    or (l0 is not None and (l0.st_dev, l0.st_ino) != (l1.st_dev, l1.st_ino))):
+                return False
+            line = json.dumps({"at": datetime.datetime.now().isoformat(timespec="seconds"), **rec}, ensure_ascii=False) + "\n"
+            os.write(fd, line.encode("utf-8"))
+            os.fsync(fd)
+        finally:
+            os.close(fd)
         return True
     except OSError:
         return False
@@ -1205,6 +1232,7 @@ def _merge_one(target: Path, apply: bool, only: set, force: bool) -> int:
     global _SNAP_CUR
     _REC_WARN.clear()
     _SAFE_DIR.clear()                                    # 경로 경계 캐시는 실행 1회 안에서만
+    _ROOT_FIX.clear()                                    # 49차: 승인 루트 신원 고정도 실행 1회 안에서만
     try:
         return _merge_one_body(target, apply, only, force)
     finally:
@@ -1220,33 +1248,41 @@ def _atomic_json(path: Path, obj, root: Path = None) -> bool:
     os.replace(MoveFileEx 교체) 까지가 보장 범위."""
     import uuid
     tmp = path.with_name(f".{path.name}.{os.getpid()}.{uuid.uuid4().hex[:12]}.tmp")
+    created = False                                      # 49차 P0: 내가 만든 임시 파일만 지움 (배타 생성 실패 = 남의 파일 → 손대지 않음)
     try:
         if root is not None and not _within(path.parent, root):
             return False
         path.parent.mkdir(parents=True, exist_ok=True)
         if root is not None and not _within(path.parent, root):
             return False
+        st0 = os.stat(path.parent)
         with open(tmp, "x", encoding="utf-8") as f:
+            created = True
             f.write(json.dumps(obj, ensure_ascii=False, indent=0))
             f.flush()
             os.fsync(f.fileno())
+        # 49차 P0: 교체 직전 부모 신원 재확인 (그 사이 state 를 정션으로 바꾸면 쓰지 않음)
+        st1 = os.stat(path.parent)
+        if (st0.st_dev, st0.st_ino) != (st1.st_dev, st1.st_ino) or (root is not None and not _within(path.parent, root)):
+            return False
         os.replace(tmp, path)
+        created = False                                  # 교체됨 = 임시 파일 없음
         if os.name != "nt":
+            # 49차 P0: 폴더 fsync 실패를 성공 내구 기록으로 숨기지 않음 (Windows 는 폴더 fsync 미지원 — os.replace 까지가 보장 범위)
+            dfd = os.open(str(path.parent), os.O_RDONLY)
             try:
-                dfd = os.open(str(path.parent), os.O_RDONLY)
-                try:
-                    os.fsync(dfd)
-                finally:
-                    os.close(dfd)
-            except OSError:
-                pass
+                os.fsync(dfd)
+            finally:
+                os.close(dfd)
         return True
     except OSError:
-        try:
-            tmp.unlink()
-        except OSError:
-            pass
         return False
+    finally:
+        if created:
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
 
 
 _HELD_KINDS = ("changed-held", "pinned", "pin-error", "unsafe-held", "kit-uncommitted", "special-held", "force-held")
@@ -1384,11 +1420,12 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
             rc = 1
         if apply:
             held = {k: stats[k] for k in _HELD_KINDS if stats.get(k)}
+            tgt_held = {k: v for k, v in held.items() if k != "kit-uncommitted"}   # 49차: kit 미커밋은 대상 보류가 아님 (상태 판정 분리)
             if rc == 2:
                 status = "failed"                      # 기록 실패·불일치·안전 쓰기 불가·HEAD 이동
-            elif not provenance and held:
+            elif not provenance and tgt_held:
                 status = "all-held"                    # 쓴 것 없이 전부 보류
-            elif held or rc == 1:
+            elif tgt_held or rc == 1:
                 status = "partial"                     # 일부 보류·복구 필요·원장 UNKNOWN·기록 경고
             elif not provenance:
                 status = "no-change"                   # 쓸 것 없음 (정상)
@@ -1399,7 +1436,7 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
                    "complete": status in ("complete", "no-change"),
                    "verification": {"mismatch": bad, "recovery_pending": len(pend), "recovery_unknown": pnotes,
                                     "record_warnings": list(_REC_WARN), "head_moved": head_moved},
-                   "files": provenance, "held": held}
+                   "files": provenance, "held": held, "kit_uncommitted": len(stats.get("kit-uncommitted") or [])}
             if not _atomic_json(target / ".claude" / "state" / "kit-merge-provenance.json", rec, root=target):
                 print("[오류] provenance 기록 실패 — 이번 실행 증거 없음 · 남아 있는 이전 기록을 현재 결과로 해석 금지 · 전파 미완료",
                       file=sys.stderr)
@@ -1709,32 +1746,34 @@ def _sha_file_eol(path: Path) -> str:
         return ""
 
 
-_SL_DEPS: dict = {}   # 렌더 의존 목록 재사용 (실행 1회 안)
-_SL_ROOTS = (".claude/scripts", ".claude/scripts/lib")   # 렌더 의존 파일을 찾는 폴더 (상태줄·게이트 코드가 사는 곳)
-
-
-def _render_deps() -> list:
-    """R375 48차 P0: 상태줄 구조 판정이 실제로 실행하는 코드 = design-gate.py + statusline_context.py + 그 둘이 부르는 kit 파일.
-    고정 목록이 아니라 소스에서 동적으로 찾는다 — "<이름>.py" 문자열 · import <이름> · from <이름> import 이 _SL_ROOTS 안의 실제 파일이면
-    의존으로 보고 재귀. (subprocess 로 다른 언어를 부르는 경로는 대상 아님 — 한계로 기록)"""
-    seen, todo = [], [".claude/scripts/design-gate.py", ".claude/scripts/statusline_context.py"]
-    while todo:
-        rel = todo.pop()
-        if rel in seen:
-            continue
-        seen.append(rel)
-        try:
-            txt = (KIT / rel).read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            continue
-        names = set(re.findall(r"[\"']([\w.-]+)\.py[\"']", txt))
-        names |= set(re.findall(r"^\s*(?:from|import)\s+([A-Za-z_]\w*)", txt, re.M))
-        for n in names:
-            for root in _SL_ROOTS:
-                cand = f"{root}/{n}.py"
-                if cand not in seen and (KIT / cand).is_file():
-                    todo.append(cand)
-    return sorted(seen)
+def _extract_snapshot(head: str, dest: Path):
+    """승인 커밋(head)의 .claude/scripts·design-baseline 을 dest 에 풀기 → None 성공 | 실패 사유.
+    일반 파일만 · 경로는 상대·.. 없음 · 링크·장치 항목이 있으면 실패(불확실 = UNKNOWN)."""
+    import io
+    import tarfile
+    try:
+        r = subprocess.run(["git", "-C", str(KIT), "archive", "--format=tar", head, ".claude/scripts", ".claude/design-baseline"],
+                           capture_output=True, timeout=120)
+    except (OSError, subprocess.SubprocessError) as e:
+        return f"커밋 판 추출 실패({type(e).__name__})"
+    if r.returncode != 0 or not r.stdout:
+        return "커밋 판 추출 실패(git archive)"
+    try:
+        with tarfile.open(fileobj=io.BytesIO(r.stdout)) as tf:
+            for mem in tf.getmembers():
+                parts = mem.name.split("/")
+                if mem.name.startswith("/") or ".." in parts or ":" in mem.name:
+                    return f"커밋 판에 안전하지 않은 경로 {mem.name}"
+                if mem.isdir():
+                    continue
+                if not mem.isfile():
+                    return f"커밋 판에 일반 파일 아닌 항목 {mem.name}(링크 등) — 격리 렌더 불확실"
+                out = dest / mem.name
+                out.parent.mkdir(parents=True, exist_ok=True)
+                out.write_bytes(tf.extractfile(mem).read())
+    except (OSError, tarfile.TarError) as e:
+        return f"커밋 판 풀기 실패({type(e).__name__})"
+    return None
 
 
 def _kit_statusline_verdict():
@@ -1742,61 +1781,52 @@ def _kit_statusline_verdict():
     → (True|False|None, 문구) · None = 렌더 실패·비정상 종료·빈 출력·기준선 없음 (UNKNOWN).
     R375 43차 검토 P0/P1: 종전은 대상 저장소의 상태줄 스크립트를 현재 환경 그대로 실행(신뢰 안 된 코드 실행 · returncode 미검사)하고
     첫 │ 앞 라벨만 비교(오른쪽 누락·폭 차이 놓침 · kit 도 같이 틀리면 성공)했고 대상마다 kit 를 다시 렌더(최대 60초씩)했다.
-    48차 P0 신뢰 경계: 종전은 statusline_context.py·기준선만 커밋 판과 대조하고 작업 트리 design-gate.py 를 그대로 실행했다 →
-      렌더가 실제로 실행하는 의존 파일 전부(_render_deps)가 전파 스냅샷(커밋 판)과 같을 때만 렌더 · 하나라도 다르거나 커밋에 없거나 읽기 실패 = UNKNOWN.
-    48차 P1 비용: 종전은 캐시 확인 전마다 git rev-parse(최대 30초)·두 파일 전체 해시 → 키 = 스냅샷 SHA(프로세스 호출 없음) + 의존 파일 크기·수정 시각."""
+    49차 P0: 48차의 «작업 트리 의존 파일을 커밋 판과 대조 후 작업 트리에서 실행» 은 정규식 의존 탐색이 동적 import·새 파일을 놓치고,
+      크기·수정 시각만 같은 바이트 변경과 검사 뒤 변경을 막지 못했다 → 승인 커밋(전파 스냅샷 SHA)의 .claude/scripts·design-baseline 을
+      임시 폴더에 풀어 그곳에서만 렌더 (CLAUDE_PROJECT_DIR·PYTHONPATH 도 격리) · 작업 트리 코드는 실행하지 않음 ·
+      캐시 키 = 스냅샷 SHA (내용 불변) · 추출·풀기 실패·링크 항목 = UNKNOWN."""
+    import importlib.util
+    import shutil as _sh
+    import tempfile
     snap_head = _SNAP_CUR.head if _SNAP_CUR is not None else ""
     if not snap_head:
         return (None, "전파 스냅샷 없음 — 커밋 판 기준 렌더 불가 (UNKNOWN)")
-    def _stamp(rels):
-        out = []
-        for r in rels:
-            st = (KIT / r).stat()
-            out.append((r, st.st_mtime_ns, st.st_size))
-        return tuple(out)
-    try:
-        prev = _SL_DEPS.get("deps")                      # 의존 목록도 파일 크기·수정 시각이 그대로면 다시 찾지 않음
-        deps = prev if prev and _SL_DEPS.get("stamp") == _stamp(prev) else _render_deps()
-        _SL_DEPS.update(deps=deps, stamp=_stamp(deps))
-        stamp = _stamp(deps + [".claude/design-baseline/statusline.json"])
-    except OSError as e:
-        return (None, f"렌더 의존 파일 확인 실패({type(e).__name__}) (UNKNOWN)")
-    key = (snap_head, stamp)
-    if _SL_KIT.get("key") == key and "v" in _SL_KIT:
+    if _SL_KIT.get("key") == snap_head and "v" in _SL_KIT:
         return _SL_KIT["v"]
     _SL_KIT.clear()
-    _SL_KIT["key"] = key
-    import importlib.util
+    _SL_KIT["key"] = snap_head
+    td = Path(tempfile.mkdtemp(prefix="kit-sl-"))
+    saved = {k: os.environ.get(k) for k in ("CLAUDE_PROJECT_DIR", "PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP")}
     v = (None, "kit 구조 판정 불가 (UNKNOWN)")
     try:
-        dgp = KIT / ".claude" / "scripts" / "design-gate.py"
-        # 46차: 줄끝만 다른 것(작업 트리 CRLF 체크아웃 · blob LF)은 같은 판 · 48차: 대조 범위 = 렌더 의존 파일 전부 + 기준선
-        for _r in deps + [".claude/design-baseline/statusline.json"]:
-            try:
-                _kb, _wb = _kit_src(_r), (KIT / _r).read_bytes()
-            except OSError as e:
-                _SL_KIT["v"] = (None, f"{_r} 읽기 실패({type(e).__name__}) — 커밋 판 기준 렌더 불가 (UNKNOWN)")
-                return _SL_KIT["v"]
-            if _kb is None:
-                _SL_KIT["v"] = (None, f"렌더 의존 {_r} 가 전파 커밋에 없음(미커밋 파일) — 신뢰된 판 아님 (UNKNOWN)")
-                return _SL_KIT["v"]
-            if _kb.replace(b"\r\n", b"\n") != _wb.replace(b"\r\n", b"\n"):
-                _SL_KIT["v"] = (None, f"kit 작업 트리 {_r} 가 전파 커밋 판과 다름 — 커밋 판 기준 렌더 불가 (UNKNOWN)")
-                return _SL_KIT["v"]
-        base = json.loads(_kit_src(".claude/design-baseline/statusline.json").decode("utf-8"))
-        spec = importlib.util.spec_from_file_location("_mtt_design_gate", str(dgp))
-        dg = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(dg)
-        out = dg.render_statusline(base.get("columns", 250))   # 비정상 종료·시간 초과 = "" (design-gate 가 returncode 검사)
-        if not out.strip():
-            v = (None, "kit 렌더 실패(비정상 종료·빈 출력) — 구조 판정 불가 (UNKNOWN)")
+        why = _extract_snapshot(snap_head, td)
+        if why:
+            v = (None, why + " (UNKNOWN)")
         else:
-            sig = dg.signature(out)
-            diffs = dg.compare(base, sig)
-            v = (True, f"kit 렌더 {sig.get('rows')}줄 = 승인 기준선(좌우 라벨·순서·│ 위치·폭)") if not diffs else \
-                (False, "kit 렌더가 승인 기준선과 다름: " + "; ".join(diffs[:3]))
+            os.environ["CLAUDE_PROJECT_DIR"] = str(td)     # design-gate 의 ROOT·상태줄 데이터 위치 = 격리 폴더
+            for k in ("PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP"):
+                os.environ.pop(k, None)                  # 바깥 모듈 경로가 끼어들지 않게
+            base = json.loads((td / ".claude" / "design-baseline" / "statusline.json").read_text(encoding="utf-8"))
+            spec = importlib.util.spec_from_file_location("_mtt_design_gate_snap", str(td / ".claude" / "scripts" / "design-gate.py"))
+            dg = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(dg)
+            out = dg.render_statusline(base.get("columns", 250))   # 비정상 종료·시간 초과 = "" (design-gate 가 returncode 검사)
+            if not out.strip():
+                v = (None, "kit 렌더 실패(비정상 종료·빈 출력) — 구조 판정 불가 (UNKNOWN)")
+            else:
+                sig = dg.signature(out)
+                diffs = dg.compare(base, sig)
+                v = (True, f"kit 렌더 {sig.get('rows')}줄 = 승인 기준선(좌우 라벨·순서·│ 위치·폭 · 커밋 {snap_head[:8]} 격리 렌더)") \
+                    if not diffs else (False, "kit 렌더가 승인 기준선과 다름: " + "; ".join(diffs[:3]))
     except Exception as e:  # noqa: BLE001 — 기준선·게이트 없음 = 판정 불가 (성공으로 표시하지 않음)
         v = (None, f"kit 구조 판정 불가 ({type(e).__name__}) (UNKNOWN)")
+    finally:
+        for k, val in saved.items():
+            if val is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = val
+        _sh.rmtree(td, ignore_errors=True)               # 내가 만든 임시 폴더만
     _SL_KIT["v"] = v
     return v
 

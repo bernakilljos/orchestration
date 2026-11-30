@@ -650,3 +650,56 @@ def test_r375_47_item_commit_link_records_existence_and_remote_reach(tmp_path, m
     assert L.cmd_item("R1", "1", "done", "증거", [sha]) == 0
     c = L._load()["requests"][0]["items"][0]["commits"]
     assert len(c) == 1 and c[0]["reached"] is True and c[0]["remote"] == [f"origin/{br}"]
+
+
+def _ledger_repo(tmp_path, monkeypatch):
+    import subprocess as sp
+    L = _ledger(tmp_path, monkeypatch)
+    repo, bare = tmp_path / "repo", tmp_path / "remote.git"
+    sp.run(["git", "init", "-q", "--bare", str(bare)], check=True)
+    repo.mkdir()
+    for a in (["init", "-q"], ["config", "user.email", "t@t"], ["config", "user.name", "t"], ["remote", "add", "origin", str(bare)]):
+        sp.run(["git", "-C", str(repo), *a], check=True)
+    (repo / "f.txt").write_text("x\n", encoding="utf-8")
+    sp.run(["git", "-C", str(repo), "add", "-A"], check=True)
+    sp.run(["git", "-C", str(repo), "commit", "-qm", "작업"], check=True)
+    br = sp.run(["git", "-C", str(repo), "branch", "--show-current"], capture_output=True, text=True).stdout.strip()
+    sp.run(["git", "-C", str(repo), "push", "-q", "-u", "origin", br], check=True, capture_output=True)
+    monkeypatch.setattr(L, "ROOT", repo)
+    return L, repo, br
+
+
+def test_r375_49_commit_evidence_tristate_and_live_remote(tmp_path, monkeypatch):
+    """49차 P1: 조회 실패(remote=None)도 reached=False 로 저장돼 미도달과 섞였다 → True/False/None · 추적 ref 와 실제 원격(ls-remote) 구분."""
+    import subprocess as sp
+    L, repo, br = _ledger_repo(tmp_path, monkeypatch)
+    (repo / "g.txt").write_text("y\n", encoding="utf-8")
+    sp.run(["git", "-C", str(repo), "add", "-A"], check=True)
+    sp.run(["git", "-C", str(repo), "commit", "-qm", "push 전"], check=True)
+    local = sp.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    assert L.cmd_item("R1", "1", "done", "e", [local]) == 0
+    c = L._load()["requests"][0]["items"][0]["commits"][0]
+    assert c["reached"] is False and c["remote_live"] is False and c["files"] == ["g.txt"] and c["branch"] == br
+    real = sp.run
+
+    def branch_fails(args, *a, **k):
+        if isinstance(args, list) and "branch" in args and "-r" in args:
+            raise OSError("조회 실패")
+        return real(args, *a, **k)
+    monkeypatch.setattr(sp, "run", branch_fails)
+    assert L.cmd_item("R1", "2", "done", "e", [local]) == 0
+    c2 = L._load()["requests"][0]["items"][1]["commits"][0]
+    assert c2["reached"] is None                                              # 조회 실패 ≠ 미도달
+
+
+def test_r375_49_commit_from_other_branch_is_rejected(tmp_path, monkeypatch):
+    import subprocess as sp
+    L, repo, br = _ledger_repo(tmp_path, monkeypatch)
+    sp.run(["git", "-C", str(repo), "checkout", "-qb", "다른가지"], check=True)
+    (repo / "h.txt").write_text("z\n", encoding="utf-8")
+    sp.run(["git", "-C", str(repo), "add", "-A"], check=True)
+    sp.run(["git", "-C", str(repo), "commit", "-qm", "무관"], check=True)
+    other = sp.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    sp.run(["git", "-C", str(repo), "checkout", "-q", br], check=True)
+    assert L.cmd_item("R1", "1", "done", "e", [other]) == 2                     # 현재 가지 역사에 없는 커밋 = 증거 아님
+    assert "commits" not in L._load()["requests"][0]["items"][0]

@@ -95,21 +95,51 @@ def _plain_file(e):
         return None
 
 
-_MAX_ENTRIES = int(os.environ.get("PROPAGATE_SCAN_MAX_ENTRIES", "5000"))   # 폴더 1개에서 읽을 항목 상한 (넘으면 개수 모름 · 메모리 상한)
+def _env_int(name: str, default: int) -> int:
+    """49차 P1: 잘못된 환경값(숫자 아님·0 이하) = 기본값 (예외로 검색 전체가 죽거나 상한이 꺼지지 않게)."""
+    try:
+        v = int(os.environ.get(name, str(default)))
+        return v if v > 0 else default
+    except ValueError:
+        return default
+
+
+_MAX_ENTRIES = _env_int("PROPAGATE_SCAN_MAX_ENTRIES", 5000)   # 폴더 1개에서 읽을 항목 상한 (넘으면 개수 모름 · 메모리 상한)
+_SCAN_ROOT = [None]   # 49차: 승인 검색 루트 (프로젝트 루트) — 그 아래 모든 조상 경계를 검사
 
 
 def _root_ok(d: str):
-    """47차 P1: 시작 폴더 자체가 정션·링크면 들어가지 않음 → True(들어감)/False(없음)/None(재분석 지점·판정 실패 = 미확인)."""
+    """47차 P1: 시작 폴더 자체가 정션·링크면 들어가지 않음 → True(들어감)/False(없음)/None(재분석 지점·판정 실패 = 미확인).
+    49차 P1: 마지막 요소만 lstat 하면 상위 setup·.claude 가 정션일 때 통과했다 → 승인 검색 루트부터 d 까지 모든 조상을 검사."""
+    import stat as _st
+    root = _SCAN_ROOT[0]
+    chain = [d]
+    if root:
+        try:
+            rel = os.path.relpath(d, root)
+        except ValueError:
+            rel = ".."                                   # 다른 드라이브
+        if not rel.startswith(".."):                     # 루트 아래 = 루트부터 모든 조상 · 루트 밖(메모리 폴더 등) = 그 폴더 자체만
+            cur = root
+            chain = []
+            for part in ([] if rel == "." else rel.split(os.sep)):
+                cur = os.path.join(cur, part)
+                chain.append(cur)
+    for c in chain:
+        try:
+            st = os.lstat(c)
+        except FileNotFoundError:
+            return False
+        except OSError:
+            return None
+        if _st.S_ISLNK(st.st_mode) or getattr(st, "st_file_attributes", 0) & 0x400:
+            return None
     try:
-        st = os.lstat(d)
+        return True if _st.S_ISDIR(os.lstat(d).st_mode) else False
     except FileNotFoundError:
         return False
     except OSError:
         return None
-    import stat as _st
-    if _st.S_ISLNK(st.st_mode) or getattr(st, "st_file_attributes", 0) & 0x400:
-        return None
-    return True if _st.S_ISDIR(st.st_mode) else False
 
 
 def _scan(d: str, over):
@@ -146,6 +176,7 @@ def _matches(root: str, fpath: str, name: str, budget: float = None):
     deadline = time.monotonic() + (_TOTAL_BUDGET_SEC if budget is None else budget)
     out, unknown, unbounded = [], 0, False
     bad = [0]                             # 47차: 거르기 단계 판정 실패 (미확인 개수에 더함)
+    _SCAN_ROOT[0] = os.path.abspath(root)  # 49차: 프로젝트 루트 아래 조상 경계 검사 기준
 
     def over():
         return time.monotonic() > deadline

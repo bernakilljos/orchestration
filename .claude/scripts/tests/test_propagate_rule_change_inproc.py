@@ -250,3 +250,27 @@ def test_entry_cap_marks_scope_unbounded(proj, monkeypatch):
     monkeypatch.setattr(m, "_MAX_ENTRIES", 10, raising=False)
     out, unknown, unbounded = m._matches(str(proj), str(proj / "guide.txt"), "foo")
     assert unbounded is True
+
+
+def test_ancestor_junction_above_start_dir_is_not_entered(proj):
+    """R375 49차 P1: _root_ok 가 마지막 요소만 lstat 해 상위 setup 이 정션이면 통과했다 → 프로젝트 루트부터 모든 조상 검사."""
+    import shutil as sh
+    m, common = _load()
+    outside = proj.parent / (proj.name + "_setup_out")
+    sh.copytree(proj / "setup", outside)
+    sh.rmtree(proj / "setup")
+    try:
+        os.symlink(outside, proj / "setup", target_is_directory=True)
+    except (OSError, NotImplementedError):
+        r = subprocess.run(["cmd", "/c", "mklink", "/J", str(proj / "setup"), str(outside)], capture_output=True)
+        if r.returncode != 0:
+            pytest.skip("링크·정션 생성 불가")
+    out, unknown, unbounded = m._matches(str(proj), str(proj / "guide.txt"), "foo")
+    assert not any("setup/templates" in o for o in out) and unbounded is True
+
+
+@pytest.mark.parametrize("val", ["abc", "0", "-5", ""])
+def test_bad_entry_cap_env_falls_back_to_default(monkeypatch, val):
+    monkeypatch.setenv("PROPAGATE_SCAN_MAX_ENTRIES", val)
+    m, common = _load()
+    assert m._MAX_ENTRIES == 5000

@@ -717,7 +717,9 @@ def test_root_level_aside_and_ledger_access_failure_reported(env, monkeypatch, c
     rc = run("--apply")
     out = capsys.readouterr().out
     assert str(orphan) in out and "UNKNOWN" in out
-    assert rc == 1 and orphan.exists()
+    # 49차: 원장에 접근할 수 없으면 이동 전 의도를 기록할 수 없어 이동 자체를 보류 (rc 2 · 원본 그대로)
+    assert rc == 2 and orphan.exists()
+    assert (tgt / REL).read_text(encoding="utf-8") == "kit 옛 판 (대상이 되돌림)\n"
 
 
 def test_blob_size_cap_holds_file(env, monkeypatch):
@@ -836,26 +838,58 @@ def test_statusline_real_render_lf_and_crlf_checkout_both_pass(sl_kit):
     assert ok is True, msg
 
 
-def test_statusline_worktree_design_gate_change_is_untrusted(sl_kit):
-    """48차 P0: 작업 트리 design-gate.py 를 그대로 실행했다 → 렌더 의존 파일이 커밋 판과 다르면 실행하지 않고 UNKNOWN."""
+def test_statusline_worktree_code_is_never_executed(sl_kit):
+    """48·49차 P0: 작업 트리 design-gate.py·statusline_context.py 를 실행했다 → 승인 커밋 스냅샷을 격리 폴더에 풀어 그곳에서만 렌더.
+    작업 트리를 깨뜨려도(커밋 안 됨) 판정은 커밋 판 기준 그대로 · 크기·수정 시각을 되돌려도 영향 없음."""
     m, kit = sl_kit
-    g = kit / ".claude" / "scripts" / "design-gate.py"
-    g.write_bytes(g.read_bytes() + "\n# 커밋 안 된 수정\n".encode("utf-8"))
+    for n in ("design-gate.py", "statusline_context.py"):
+        f = kit / ".claude" / "scripts" / n
+        st = f.stat()
+        f.write_bytes(b"raise SystemExit(9)\n" + b"#" * max(0, st.st_size - 20))
+        os.utime(f, ns=(st.st_atime_ns, st.st_mtime_ns))             # 같은 크기·수정 시각으로 복원한 바이트 변경
     ok, msg = m._kit_statusline_verdict()
-    assert ok is None and "design-gate.py" in msg
+    assert ok is True and "격리 렌더" in msg, msg
 
 
-def test_statusline_baseline_read_failure_is_unknown(sl_kit, monkeypatch):
+def test_statusline_new_snapshot_rerenders_committed_change(sl_kit):
+    """49차 P0: 캐시는 스냅샷 SHA 별 — 새 커밋(내용 변경)이 오면 다시 렌더해 그 커밋 판으로 판정."""
+    import subprocess as sp
     m, kit = sl_kit
-    real = m._kit_src
+    assert m._kit_statusline_verdict()[0] is True
+    bl = kit / ".claude" / "design-baseline" / "statusline.json"
+    d = json.loads(bl.read_text(encoding="utf-8"))
+    d["rows"] = int(d.get("rows", 11)) + 1                            # 승인 기준선을 바꾼 커밋
+    bl.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+    sp.run(["git", "-C", str(kit), "commit", "-qam", "기준선 변경"], check=True, capture_output=True)
+    m._SNAP_CUR.close()
+    m._SNAP_CUR = m._Snap.load()
+    ok, msg = m._kit_statusline_verdict()
+    assert ok is False and "줄 수" in msg, msg
 
-    def boom(rel):
-        if rel.endswith("statusline.json"):
-            raise OSError(5, "읽기 실패")
-        return real(rel)
-    monkeypatch.setattr(m, "_kit_src", boom)
+
+def test_statusline_snapshot_extract_failure_is_unknown(sl_kit, monkeypatch):
+    m, kit = sl_kit
+    real = m.subprocess.run
+
+    def fail_archive(args, *a, **k):
+        if isinstance(args, list) and "archive" in args:
+            return real(["git", "-C", str(kit), "archive", "없는-ref"], *a, **k)
+        return real(args, *a, **k)
+    monkeypatch.setattr(m.subprocess, "run", fail_archive)
     ok, msg = m._kit_statusline_verdict()
     assert ok is None and "UNKNOWN" in msg
+
+
+def test_statusline_render_isolates_project_dir_env(sl_kit, monkeypatch, tmp_path):
+    """49차 P0: design-gate 는 CLAUDE_PROJECT_DIR 를 먼저 봐 실제 kit 작업 트리를 렌더할 수 있었다 → 렌더 중 격리 폴더로 · 끝나면 복원."""
+    m, kit = sl_kit
+    bad = tmp_path / "bad-root"
+    (bad / ".claude" / "scripts").mkdir(parents=True)
+    (bad / ".claude" / "scripts" / "statusline_context.py").write_text("raise SystemExit(7)\n", encoding="utf-8")
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(bad))
+    ok, msg = m._kit_statusline_verdict()
+    assert ok is True, msg
+    assert os.environ["CLAUDE_PROJECT_DIR"] == str(bad)
 
 
 def test_statusline_wrapper_compare_crlf_same_changed_differs(sl_kit, tmp_path):
@@ -1014,3 +1048,92 @@ def test_provenance_temp_name_is_exclusive(env):
     stale.write_text("다른 실행의 임시 파일\n", encoding="utf-8")
     assert run("--apply") == 0
     assert stale.read_text(encoding="utf-8") == "다른 실행의 임시 파일\n"
+
+
+
+# ---- R375 49차 P0: 원장 leaf 링크 · 승인 루트 교체 · 임시 이름 충돌 · 부모 교체 · fsync 실패 ----
+
+
+def test_recovery_ledger_leaf_link_is_not_followed(env, tmp_path):
+    m, tgt, run = env
+    outside = tmp_path / "outside-ledger.jsonl"
+    outside.write_text("", encoding="utf-8")
+    lp = tgt / ".claude" / "state" / "kit-merge-recovery.jsonl"
+    try:
+        os.symlink(outside, lp)
+    except (OSError, NotImplementedError):
+        pytest.skip("파일 링크 생성 불가")
+    assert m._recovery_append(lp, {"stage": "intent", "dst": "x", "aside": "y"}) is False
+    assert outside.read_text(encoding="utf-8") == ""
+
+
+def test_approved_root_swapped_during_run_is_rejected(env, tmp_path):
+    import shutil as sh
+    m, tgt, run = env
+    m._ROOT_FIX.clear()
+    assert m._within(tgt / ".claude" / "rules", tgt) is True          # 처음 본 루트 신원 고정
+    moved = tmp_path / "tgt-real"
+    sh.move(str(tgt), str(moved))
+    _junction(tgt, moved)                                             # 같은 이름 루트를 다른 위치로 교체
+    assert m._within(tgt / ".claude" / "rules", tgt) is False
+
+
+def test_atomic_json_name_collision_keeps_foreign_temp(tmp_path, monkeypatch):
+    """49차 P0: 배타 생성 실패 뒤 tmp.unlink 가 다른 실행의 임시 파일을 지울 수 있었다 → 내가 만든 임시 파일만 정리."""
+    import uuid as _u
+    m = _load()
+    target = tmp_path / "rec.json"
+
+    class Fixed:
+        hex = "c" * 32
+    monkeypatch.setattr(_u, "uuid4", lambda: Fixed())
+    foreign = target.with_name(f".{target.name}.{os.getpid()}.{'c' * 12}.tmp")
+    foreign.write_text("다른 실행\n", encoding="utf-8")
+    assert m._atomic_json(target, {"a": 1}) is False
+    assert foreign.read_text(encoding="utf-8") == "다른 실행\n"
+
+
+def test_atomic_json_parent_swapped_before_replace_is_rejected(tmp_path, monkeypatch):
+    import shutil as sh
+    m = _load()
+    state = tmp_path / "t" / ".claude" / "state"
+    state.mkdir(parents=True)
+    outside = tmp_path / "outside-state"
+    real_stat = m.os.stat
+    seen = {"n": 0}
+
+    def stat_swap(p, *a, **k):
+        if os.path.normcase(str(p)) == os.path.normcase(str(state)):
+            seen["n"] += 1
+            if seen["n"] == 2:                                   # 임시 파일을 닫은 뒤 · 교체 직전 확인 순간에 부모를 정션으로 교체
+                sh.move(str(state), str(outside))
+                _junction(state, outside)
+        return real_stat(p, *a, **k)
+    monkeypatch.setattr(m.os, "stat", stat_swap)
+    assert m._atomic_json(state / "p.json", {"a": 1}, root=tmp_path / "t") is False
+    assert not (outside / "p.json").exists()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX 폴더 fsync 계약 (Windows 는 폴더 fsync 미지원)")
+def test_atomic_json_dir_fsync_failure_is_not_durable_success(tmp_path, monkeypatch):
+    m = _load()
+    real_open = m.os.open
+
+    def open_dir_fail(path, flags, *a):
+        if os.path.isdir(path):
+            raise OSError(5, "폴더 fsync 불가")
+        return real_open(path, flags, *a)
+    monkeypatch.setattr(m.os, "open", open_dir_fail)
+    assert m._atomic_json(tmp_path / "p.json", {"a": 1}) is False
+
+
+def test_record_kit_uncommitted_only_is_no_change_not_all_held(env, monkeypatch):
+    """49차: kit 쪽 미커밋 보류만 있으면 대상 기준 «변경 없음» — 종전엔 4곳 모두 all-held 로 기록됐다(실측)."""
+    m, tgt, run = env
+    _git_kit(m, m.KIT)
+    (tgt / REL).write_text("kit 새 판\n", encoding="utf-8")            # 대상 = 커밋 판 (쓸 것 없음)
+    (m.KIT / ".claude" / "rules" / "new.md").write_text("미추적\n", encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["merge-to-target.py", str(tgt), "--only", REL, "--only", ".claude/rules/new.md", "--apply"])
+    m.main()
+    pv = _prov(tgt)
+    assert pv["status"] == "no-change" and pv["kit_uncommitted"] == 1
