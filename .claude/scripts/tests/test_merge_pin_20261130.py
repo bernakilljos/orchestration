@@ -107,7 +107,8 @@ def test_pin_added_after_start_is_respected(env, monkeypatch):
         (tgt / ".claude" / "state" / "kit-merge-pin.txt").write_text(REL + "\n", encoding="utf-8")
         return r
     monkeypatch.setattr(m.shutil, "copy2", copy_then_pin)
-    assert run("--apply") == 1
+    # R375 40차 검토 P0: 전파 중 고정 목록 변경 = 버전 계약 위반 → «고정 성공» 이 아니라 pin-error · 명시적 실패(2)
+    assert run("--apply") == 2
     assert (tgt / REL).read_text(encoding="utf-8") == "kit 옛 판 (대상이 되돌림)\n"
 
 
@@ -129,3 +130,83 @@ def test_force_does_not_override_pin(env):
     assert (tgt / REL).read_text(encoding="utf-8") == "kit 옛 판 (대상이 되돌림)\n"
 
 
+
+
+# ---- R375 40차 검토 P0 ----
+
+
+def test_pin_added_between_guard_and_replace_is_held(env, monkeypatch):
+    """R375 40차 검토 P0: 쓰기 직전 확인(_pin_guard) 뒤 교체(os.replace) 전에 고정이 추가되는 경합 → 교체 직전 재확인으로 보류."""
+    m, tgt, run = env
+    real = m.shutil.copy2
+
+    def tmp_copy_then_pin(a, b, *k, **kw):          # 임시 파일 복사(교체 바로 앞 단계) 중에만 고정 추가
+        r = real(a, b, *k, **kw)
+        if ".kit-merge." in str(b):
+            (tgt / ".claude" / "state" / "kit-merge-pin.txt").write_text(REL + "\n", encoding="utf-8")
+        return r
+    monkeypatch.setattr(m.shutil, "copy2", tmp_copy_then_pin)
+    assert run("--apply") == 2
+    assert (tgt / REL).read_text(encoding="utf-8") == "kit 옛 판 (대상이 되돌림)\n"
+    assert not list((tgt / ".claude" / "rules").glob(".*kit-merge*.tmp"))     # 임시 파일 정리
+
+
+def test_new_file_created_by_target_during_write_is_not_clobbered(env, monkeypatch):
+    """새 파일 경로 = 확인 때 없던 대상 파일이 교체 전에 생기면 덮지 않음 (no-clobber · changed-held)."""
+    m, tgt, run = env
+    (tgt / REL).unlink()
+    real = m.shutil.copy2
+
+    def tmp_copy_then_create(a, b, *k, **kw):
+        r = real(a, b, *k, **kw)
+        if ".kit-merge." in str(b):
+            (tgt / REL).write_text("대상이 방금 만든 판\n", encoding="utf-8")
+        return r
+    monkeypatch.setattr(m.shutil, "copy2", tmp_copy_then_create)
+    assert run("--apply") != 0
+    assert (tgt / REL).read_text(encoding="utf-8") == "대상이 방금 만든 판\n"
+
+
+def test_pin_read_error_mid_run_is_not_reported_as_pinned(env, monkeypatch, capsys):
+    """중간 읽기 오류를 «고정 성공» 으로 숨기지 않음 — pin-error · rc 2 · 대상 그대로."""
+    m, tgt, run = env
+    real_raw = m._pin_raw
+    calls = {"n": 0}
+
+    def flaky(target):
+        calls["n"] += 1
+        return real_raw(target) if calls["n"] <= 2 else None   # 시작(판 기록·목록 읽기)은 읽히고 쓰기 직전부터 읽기 실패
+    monkeypatch.setattr(m, "_pin_raw", flaky)
+    assert run("--apply") == 2
+    assert (tgt / REL).read_text(encoding="utf-8") == "kit 옛 판 (대상이 되돌림)\n"
+    out = capsys.readouterr()
+    assert "pin-error" in out.out and "고정 목록 확인 실패" in out.err
+
+
+def test_read_pins_parent_path_error_is_error_not_absent(tmp_path):
+    """부모 경로 오류(state 가 폴더가 아니라 파일)를 «고정 파일 없음» 으로 보지 않는다."""
+    m = _load()
+    (tmp_path / ".claude").mkdir()
+    (tmp_path / ".claude" / "state").write_text("파일", encoding="utf-8")
+    assert m._read_pins(tmp_path) is None
+
+
+def test_read_pins_dangling_link_is_error(tmp_path):
+    m = _load()
+    st = tmp_path / ".claude" / "state"
+    st.mkdir(parents=True)
+    try:
+        (st / "kit-merge-pin.txt").symlink_to(tmp_path / "없는 파일")
+    except (OSError, NotImplementedError):
+        pytest.skip("이 환경은 심볼릭 링크 생성 권한 없음 (Windows 개발자 모드 꺼짐)")
+    assert m._read_pins(tmp_path) is None
+
+
+def test_root_doc_pin_respected(env, monkeypatch):
+    """루트 문서(guide.txt) 경로도 고정 존중 — 대상에 없어도 새로 만들지 않음."""
+    m, tgt, run = env
+    (m.KIT / "guide.txt").write_text("kit 안내\n", encoding="utf-8")
+    (tgt / ".claude" / "state" / "kit-merge-pin.txt").write_text("guide.txt\n", encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["merge-to-target.py", str(tgt), "--only", "guide.txt", "--apply"])
+    assert m.main() != 0
+    assert not (tgt / "guide.txt").exists()

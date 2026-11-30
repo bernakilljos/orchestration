@@ -1087,3 +1087,115 @@ def test_r375_39_delivery_marks_full_read_required(tmp_path, monkeypatch):
     text = mod._delivery_text(st, ".ai-collab/reviews/R1.md", "b" * 40)
     first = text.split("\n", 1)[0]
     assert "[전체판 검증 필요]" in first and "+ 새 지시" in text
+
+
+# ---- R375 40차 검토 P0·P1 ----
+
+_PROBE_STATUS = _PROBE_HEAD + "w = m._work_head(); print(repr(w), m._PCACHE.get('lc_status'))\n"
+
+
+def _status_probe(r):
+    import os as _os
+    out = subprocess.run([sys.executable, "-X", "utf8", "-c", _PROBE_STATUS, str(SCRIPT)], capture_output=True,
+                         text=True, env={**_os.environ, "CLAUDE_PROJECT_DIR": str(r)}).stdout.strip()
+    w, _, s = out.rpartition(" ")
+    return eval(w), s
+
+
+def test_r375_40_pull_only_clone_is_unknown_not_first_parent(tmp_path):
+    """R375 40차 검토 P0: clone·pull 만 있는 작업본(로컬 commit 0) = 종전 first-parent 로 다른 PC 커밋을 작업으로 잡음 → "" · no_local."""
+    r = _repo(tmp_path)
+    other = _origin(tmp_path, r)
+    c3 = tmp_path / "세번째"
+    subprocess.run(["git", "clone", "-q", str(tmp_path / "origin.git"), str(c3)], check=True)
+    _push_file(other, "o.txt", "다른 PC 작업")
+    _ff_from_origin(c3)
+    assert _status_probe(c3) == ("", "no_local")
+
+
+def test_r375_40_empty_reflog_is_unknown(tmp_path):
+    """reflog 가 비면(만료·새 clone 일부 CI) 종전은 first-parent 추측 → "" (작업 소유 증거 아님)."""
+    r = _repo(tmp_path)
+    subprocess.run(["git", "-C", str(r), "reflog", "expire", "--expire=now", "--all"], check=True)
+    assert _status_probe(r) == ("", "no_local")
+
+
+def test_r375_40_git_failure_is_error_not_fresh_clone(tmp_path):
+    """git 조회 실패(저장소 아님)와 빈 reflog 를 구별 — lc_status error · report 는 이유와 함께 rc 2."""
+    d = tmp_path / "저장소 아님"
+    (d / ".claude" / "state").mkdir(parents=True)
+    assert _status_probe(d) == ("", "error")
+
+
+def test_r375_40_report_names_unknown_reason(tmp_path):
+    r = _repo(tmp_path)
+    subprocess.run(["git", "-C", str(r), "reflog", "expire", "--expire=now", "--all"], check=True)
+    out = _run(r, "report", "R1")
+    assert out.returncode == 2 and "UNKNOWN" in out.stderr and "HEAD 조상 작업 커밋 없음" in out.stderr
+
+
+def test_r375_40_poll_cache_revalidated_when_head_moves(tmp_path):
+    """R375 40차 검토 P0: poll 이 잠금 밖에서 미리 계산한 작업 커밋을 잠금 안에서 쓸 때 그 사이 commit 으로 HEAD 가 바뀌면 다시 계산."""
+    r = _repo(tmp_path)
+    probe = _PROBE_HEAD + (
+        "import subprocess, pathlib\n"
+        "m._PCACHE.clear(); m._PCACHE['on'] = True\n"
+        "w1 = m._work_head()\n"
+        "p = pathlib.Path(sys.argv[2]); (p / 'n.txt').write_text('x', encoding='utf-8')\n"
+        "subprocess.run(['git', '-C', str(p), 'add', 'n.txt'], check=True)\n"
+        "subprocess.run(['git', '-C', str(p), 'commit', '-q', '-m', 'new R1'], check=True)\n"
+        "w2 = m._work_head()\n"
+        "head = subprocess.run(['git', '-C', str(p), 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()\n"
+        "print(w1 != w2, w2 == head, m._PCACHE.get('stale'))\n")
+    import os as _os
+    out = subprocess.run([sys.executable, "-X", "utf8", "-c", probe, str(SCRIPT), str(r)], capture_output=True, text=True,
+                         env={**_os.environ, "CLAUDE_PROJECT_DIR": str(r)})
+    assert out.stdout.strip() == "True True 1", (out.stdout, out.stderr)
+
+
+def _mark_frr(r):
+    st = _state(r)
+    for v in st["inflight"].values():
+        v["frr"] = True
+    (r / ".ai-collab" / "state.json").write_text(json.dumps(st), encoding="utf-8")
+
+
+def test_r375_40_ack_refused_without_full_read_then_allowed_after_read(tmp_path):
+    """R375 40차 검토 P1: [전체판 검증 필요] 로 전달된 판은 전체판을 받은 기록(read) 없이 처리 확정 X."""
+    r = _repo(tmp_path)
+    other = _origin(tmp_path, r)
+    _push_file(other, ".ai-collab/reviews/R1.md",          # ack 근거 = 명시 판정 + 저장소에 있는 reviewed_commit
+               f'---\nrequest_id: "R1"\nverdict: "changes_requested"\nreviewed_commit: "{_rev(r)}"\n---\n판 A\n')
+    assert _run(r, "poll").returncode == 0
+    _mark_frr(r)
+    refused = _run(r, "ack", "R1")
+    assert refused.returncode == 2 and "전체판" in refused.stderr
+    assert ".ai-collab/reviews/R1.md" not in (_state(r).get("seen") or {})
+    rd = _run(r, "read", ".ai-collab/reviews/R1.md")
+    assert rd.returncode == 0 and "판 A" in rd.stdout and "전체판 받음 기록" in rd.stderr
+    ok = _run(r, "ack", "R1")
+    assert ok.returncode == 0, (ok.stdout, ok.stderr)
+    assert ".ai-collab/reviews/R1.md" in _state(r)["seen"]
+
+
+def test_r375_40_read_record_not_carried_to_new_blob(tmp_path):
+    """전체판 읽기 기록은 그 blob 에만 — 새 판이 오면 다시 read 해야 함."""
+    r, other = _lease_kit(tmp_path)
+    _mark_frr(r)
+    assert _run(r, "read", ".ai-collab/reviews/R1.md").returncode == 0
+    _push_file(other, ".ai-collab/reviews/R1.md", '---\nrequest_id: "R1"\nverdict: "changes_requested"\n---\n판 B\n')
+    assert _run(r, "poll").returncode == 0
+    ent = _state(r)["inflight"][".ai-collab/reviews/R1.md"]
+    assert "read_blob" not in ent
+
+
+def test_r375_40_cut_diff_delivery_marks_full_read_required(tmp_path, monkeypatch):
+    """바뀐 줄 자체가 잘린 전달도 [전체판 검증 필요] (종전은 순서 변경일 때만)."""
+    mod = _load_module()
+    old = "\n".join("줄 " + str(i) for i in range(20000))
+    new = "\n".join("바뀐 줄 " + str(i) for i in range(20000))
+    blobs = {"b" * 40: new, "a" * 40: old}
+    monkeypatch.setattr(mod, "_read_blob", lambda b: blobs.get(b))
+    text = mod._delivery_text({"seen": {".ai-collab/reviews/R1.md": "a" * 40}}, ".ai-collab/reviews/R1.md", "b" * 40)
+    first = text.split("\n", 1)[0]
+    assert "잘림" in first and "[전체판 검증 필요]" in first

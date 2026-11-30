@@ -146,14 +146,42 @@ def _read_pins(target: Path) -> set:
     # R375 39차 검토 P0: 읽기 오류·잘못된 인코딩을 빈 set(=고정 없음)으로 돌려 보호 파일을 덮을 수 있었다 →
     #   파일 없음 = set() · 있는데 못 읽음(권한·디렉터리·UTF-8 아님) = None (호출자는 대상 쓰기를 보류하고 실패 처리)
     #   경로 비교 키는 _pin_key (백슬래시·./·Windows 대소문자 정규화)
-    p = target / ".claude" / "state" / "kit-merge-pin.txt"
-    if not p.exists() and not p.is_symlink():
+    raw = _pin_raw(target)
+    if raw is None:
+        return None
+    if raw is _PIN_ABSENT:
         return set()
     try:
-        lines = p.read_bytes().decode("utf-8-sig").splitlines()
-    except (OSError, UnicodeDecodeError):
+        lines = raw.decode("utf-8-sig").splitlines()
+    except UnicodeDecodeError:
         return None
     return {_pin_key(ln.split("#", 1)[0]) for ln in lines} - {""}
+
+
+_PIN_ABSENT = b"\0absent"   # 고정 파일 없음 표지 (실제 내용과 겹치지 않게 NUL 시작)
+
+
+def _pin_raw(target: Path):
+    """고정 파일 원문 바이트 · 없음 = _PIN_ABSENT · 못 읽음 = None.
+    R375 40차 검토 P0: exists()/is_symlink() 선검사는 부모 폴더 접근 실패도 «없음» 으로 보았다 → 직접 읽고
+    FileNotFoundError 만 부재 후보로 · 그때도 경로 자체가 남아 있으면(끊어진 링크) None · 권한·디렉터리·기타 OSError = None."""
+    p = target / ".claude" / "state" / "kit-merge-pin.txt"
+    try:
+        return p.read_bytes()
+    except FileNotFoundError:
+        try:
+            if os.path.lexists(p):                       # 끊어진 링크 = 경로는 있는데 못 읽음
+                return None
+            if not target.is_dir():
+                return None
+            for anc in (p.parent, p.parent.parent):       # state·.claude 가 폴더가 아니면(파일) 경로 오류
+                if os.path.lexists(anc) and not anc.is_dir():
+                    return None
+        except OSError:
+            return None
+        return _PIN_ABSENT
+    except OSError:
+        return None
 
 
 def _pin_key(rel: str) -> str:
@@ -165,13 +193,32 @@ def _pin_key(rel: str) -> str:
 
 
 class _PinHeld(Exception):
-    """쓰기 직전 다시 읽은 고정 목록에 이 경로가 있거나 목록을 읽지 못함 — 덮어쓰지 않는다."""
+    """쓰기 직전 다시 읽은 고정 목록에 이 경로가 있거나 목록을 읽지 못함 — 덮어쓰지 않는다.
+    kind = 통계 키: pinned(고정됨) · pin-error(목록 읽기 실패·전파 중 목록 변경 — 성공으로 숨기지 않고 rc 2)."""
+
+    def __init__(self, rel: str, kind: str = "pinned"):
+        super().__init__(rel)
+        self.kind = kind
+
+
+_PIN_SNAP: dict = {}   # 대상별 전파 시작 때의 고정 파일 원문 (버전 계약 기준)
 
 
 def _pin_guard(target: Path, rel: str) -> None:
-    """R375 39차 검토 P0: 고정 확인(전파 시작) 뒤 쓰기 직전까지 대상이 고정 목록을 바꾸는 경합 → 쓰기 직전 다시 읽어 확인."""
+    """R375 39차 검토 P0: 고정 확인(전파 시작) 뒤 쓰기 직전까지 대상이 고정 목록을 바꾸는 경합 → 쓰기 직전 다시 읽어 확인.
+    R375 40차 검토 P0: ⓐ 읽기 오류를 단순 «고정» 으로 숨기던 것 → pin-error ⓑ 시작 판과 원문이 달라졌으면(전파 중 갱신)
+    그 내용이 무엇이든 남은 쓰기 보류 (비협조 외부 변경 = 보류 · 다음 전파에서 새 목록으로 다시 판정)
+    ⓒ 교체 직전에도 부르도록 _write_atomic(guard=…) 에 넘김 (guard 와 교체 사이 창 축소)."""
+    raw = _pin_raw(target)
+    if raw is None:
+        raise _PinHeld(rel, "pin-error")
+    key = str(target)
+    if key in _PIN_SNAP and _PIN_SNAP[key] != raw:
+        raise _PinHeld(rel, "pin-error")
     cur = _read_pins(target)
-    if cur is None or _pin_key(rel) in cur:
+    if cur is None:
+        raise _PinHeld(rel, "pin-error")
+    if _pin_key(rel) in cur:
         raise _PinHeld(rel)
 
 
@@ -440,7 +487,8 @@ def _proc_lock():
     return sys.modules[name]
 
 
-def _write_atomic(dst: Path, data: bytes = None, src: Path = None, expect: bytes = None) -> None:
+def _write_atomic(dst: Path, data: bytes = None, src: Path = None, expect: bytes = None, guard=None,
+                  expect_absent: bool = False) -> None:
     """대상 파일을 원자적으로 교체 (임시 파일 → os.replace) · expect 를 주면 쓰기 직전 대상이 그 내용인지 다시 확인.
     R375 7차 검토: 백업 검증 뒤 실제 덮어쓰기 전에 대상이 바뀌는 경합 · 쓰는 도중 끊기면 반쯤 쓴 파일이 남던 것."""
     if expect is not None and dst.exists() and dst.read_bytes() != expect:
@@ -453,6 +501,19 @@ def _write_atomic(dst: Path, data: bytes = None, src: Path = None, expect: bytes
             tmp.write_bytes(data)
         if expect is not None and dst.exists() and dst.read_bytes() != expect:
             raise _TargetChanged(str(dst))
+        # R375 40차 검토 P0: 고정 목록 재확인을 교체 바로 앞에서 한 번 더 (guard 와 교체 사이 경합 창 축소)
+        if guard is not None:
+            guard()
+        if expect_absent:
+            # 새 파일 = 확인 뒤 대상이 생겼으면 덮지 않음 — 하드 링크는 대상이 있으면 실패(no-clobber · 원자적)
+            try:
+                os.link(tmp, dst)
+                return
+            except FileExistsError:
+                raise _TargetChanged(str(dst))
+            except OSError:
+                if os.path.lexists(dst):
+                    raise _TargetChanged(str(dst))
         os.replace(tmp, dst)
     finally:
         try:
@@ -593,13 +654,14 @@ def _merge_one(target: Path, apply: bool, only: set, force: bool) -> int:
         except Exception:
             _target_dirty = None
     stats = {k: [] for k in ("identical", "stale-kit", "target-custom", "auto-merged", "kit-only", "forced", "force-held",
-                             "changed-held", "pinned")}   # changed-held = 확인 뒤 쓰기 직전 대상이 바뀌어 덮지 않음 (R375 7차)
+                             "changed-held", "pinned", "pin-error")}   # changed-held = 확인 뒤 쓰기 직전 대상이 바뀌어 덮지 않음 (R375 7차)
     # 이 도구가 마지막으로 써 넣은 내용 지문 — 그대로면 kit 소유 (커밋 전 버전을 복사했어도 갱신 가능)
     man_p = target / ".claude" / "state" / "kit-merge-manifest.json"
     try:
         manifest = json.loads(man_p.read_text(encoding="utf-8")) if man_p.exists() else {}
     except Exception:
         manifest = {}
+    _PIN_SNAP[str(target)] = _pin_raw(target)          # R375 40차: 버전 계약 기준 (None 이면 아래에서 보류)
     pins = _read_pins(target)
     if pins is None:                                  # R375 39차 검토 P0: 고정 목록 읽기 실패 = 대상 쓰기 전부 보류 (명시적 실패)
         print(f"[오류] 대상 고정 목록을 읽지 못함 — 전파 보류: {target / '.claude' / 'state' / 'kit-merge-pin.txt'} "
@@ -622,7 +684,8 @@ def _merge_one(target: Path, apply: bool, only: set, force: bool) -> int:
 
     def put(rel: str, src: Path, dst: Path, expect: bytes = None) -> None:
         _pin_guard(target, rel)                          # R375 39차: 쓰기 직전 고정 목록 재확인
-        _write_atomic(dst, src=src, expect=expect)       # R375 7차: 원자 교체 + 쓰기 직전 대상 재확인
+        _write_atomic(dst, src=src, expect=expect, guard=lambda: _pin_guard(target, rel),   # 40차: 교체 직전에도
+                      expect_absent=expect is None)      # R375 7차: 원자 교체 + 쓰기 직전 대상 재확인 · 40차: 새 파일 = 없음 조건
         manifest[rel] = md5(norm(src.read_bytes()))
 
     for tree in TREES:
@@ -641,9 +704,12 @@ def _merge_one(target: Path, apply: bool, only: set, force: bool) -> int:
                     dst.parent.mkdir(parents=True, exist_ok=True)
                     try:
                         put(rel, src, dst)
-                    except _PinHeld:
+                    except _TargetChanged:               # 40차: 확인 뒤 대상이 생김 = 덮지 않음
                         stats["kit-only"].remove(rel)
-                        stats["pinned"].append(rel)
+                        stats["changed-held"].append(rel)
+                    except _PinHeld as e:
+                        stats["kit-only"].remove(rel)
+                        stats[e.kind].append(rel)
                 continue
             db = dst.read_bytes()
             if norm(sb) == norm(db):
@@ -660,8 +726,8 @@ def _merge_one(target: Path, apply: bool, only: set, force: bool) -> int:
                     except _TargetChanged:
                         stats["changed-held"].append(rel)
                         continue
-                    except _PinHeld:
-                        stats["pinned"].append(rel)
+                    except _PinHeld as e:
+                        stats[e.kind].append(rel)
                         continue
                 stats["stale-kit"].append(rel)
             else:
@@ -672,12 +738,12 @@ def _merge_one(target: Path, apply: bool, only: set, force: bool) -> int:
                         shutil.copy2(dst, backup / rel)
                         try:
                             _pin_guard(target, rel)
-                            _write_atomic(dst, data=merged, expect=db)
+                            _write_atomic(dst, data=merged, expect=db, guard=lambda: _pin_guard(target, rel))
                         except _TargetChanged:
                             stats["changed-held"].append(rel)
                             continue
-                        except _PinHeld:
-                            stats["pinned"].append(rel)
+                        except _PinHeld as e:
+                            stats[e.kind].append(rel)
                             continue
                     stats["auto-merged"].append(rel)
                 elif force and _target_dirty is not None and rel not in _target_dirty:
@@ -693,8 +759,8 @@ def _merge_one(target: Path, apply: bool, only: set, force: bool) -> int:
                         except _TargetChanged:
                             stats["changed-held"].append(rel)
                             continue
-                        except _PinHeld:
-                            stats["pinned"].append(rel)
+                        except _PinHeld as e:
+                            stats[e.kind].append(rel)
                             continue
                     stats["forced"].append(rel)
                 elif force:
@@ -716,9 +782,12 @@ def _merge_one(target: Path, apply: bool, only: set, force: bool) -> int:
             if apply:
                 try:
                     put(rel, src, dst)
-                except _PinHeld:
+                except _TargetChanged:
                     stats["kit-only"].remove(rel)
-                    stats["pinned"].append(rel)
+                    stats["changed-held"].append(rel)
+                except _PinHeld as e:
+                    stats["kit-only"].remove(rel)
+                    stats[e.kind].append(rel)
         elif norm(src.read_bytes()) == norm(dst.read_bytes()):
             stats["identical"].append(rel)
         elif owned(rel, dst.read_bytes()):
@@ -731,8 +800,8 @@ def _merge_one(target: Path, apply: bool, only: set, force: bool) -> int:
                 except _TargetChanged:
                     stats["changed-held"].append(rel)
                     continue
-                except _PinHeld:
-                    stats["pinned"].append(rel)
+                except _PinHeld as e:
+                    stats[e.kind].append(rel)
                     continue
             stats["stale-kit"].append(rel)
         else:
@@ -829,10 +898,15 @@ def _merge_one(target: Path, apply: bool, only: set, force: bool) -> int:
         print(f"    보류(확인 뒤 대상이 바뀜 · 덮지 않음) {rel}")
     for rel in stats["pinned"]:
         print(f"    고정(대상 kit-merge-pin.txt · 덮지 않음" + ("  ⚠ kit 이 더 최근에 고침" if kit_newer(rel, target) else "") + f") {rel}")
+    for rel in stats["pin-error"]:
+        print(f"    보류(고정 목록 읽기 실패·전파 중 고정 목록 변경 — 성공 아님 · 다시 전파 필요) {rel}")
     if apply:
         _mark_prunable(backup, set(stats["stale-kit"]))
         print(f"  백업: {backup if _has_files(backup) else '(교체 없음)'}{_prune_backups(target)}")
         _drop_empty(backup, force_backup)
+    if stats["pin-error"]:                               # R375 40차: 중간 읽기 오류를 고정 성공으로 숨기지 않음
+        print(f"[오류] 고정 목록 확인 실패로 {len(stats['pin-error'])}개 경로 보류 — 전파 미완료", file=sys.stderr)
+        return 2
     return 0
 
 
@@ -950,7 +1024,11 @@ def _report_only(target: Path, only: set, stats: dict, manifest: dict, man_p: Pa
         hd = md5(norm(dst.read_bytes()))[:12] if dst.exists() else "-"
         print(f"  {k:14} kit={hs} 대상={hd}  {rel}")
         if k in ("target-custom", "kit에 없음", "제외(캐시·백업 등)", "force-held", "changed-held", "pinned"):
-            rc = 1   # 보류·불일치는 성공으로 숨기지 않는다 (R375 7차: 강제 보류 포함)
+            rc = max(rc, 1)   # 보류·불일치는 성공으로 숨기지 않는다 (R375 7차: 강제 보류 포함)
+        elif k == "pin-error":
+            rc = 2            # R375 40차: 고정 목록 확인 실패 = 명시적 실패 (고정 성공과 구분)
+    if rc == 2:
+        print(f"[오류] 고정 목록 확인 실패로 {len(stats['pin-error'])}개 경로 보류 — 전파 미완료", file=sys.stderr)
     if apply:
         man_p.parent.mkdir(parents=True, exist_ok=True)
         man_p.write_text(json.dumps(manifest, ensure_ascii=False, indent=0), encoding="utf-8")

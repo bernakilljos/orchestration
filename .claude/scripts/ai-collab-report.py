@@ -218,22 +218,27 @@ def _work_head() -> str:
     #   다른 PC 커밋(fast-forward)을 작업 커밋으로 잡을 수 있었다 → first-parent 는 로컬 기록이 «전혀 없을 때만» ·
     #   로컬 기록이 있는데 HEAD 조상인 작업 커밋이 없음 / reflog 를 상한까지 읽고도 못 찾음 = "" (판정 불가 · 추측 X)
     #   같은 poll 안 여러 경로의 반복 호출은 _PCACHE 로 1회만 (잠금 보유 시간)
+    # R375 40차 검토 P0: ⓐ fallback 조건이 «거른 뒤 후보 0» 이라 pull·reset 만 있는 reflog·git 조회 실패도 새 clone 처럼
+    #   first-parent 로 넘어갔다 → first-parent 는 작업 소유 증거가 아니므로 fallback 자체를 없앰 · 로컬 commit 기록이 없으면
+    #   이유(_PCACHE["lc_status"] = error·truncated·no_local)와 함께 "" (UNKNOWN) — 새 clone 은 작업 커밋을 만들면 reflog 에 남는다
+    #   ⓑ poll 이 잠금 밖에서 미리 계산한 값을 잠금 안에서 그대로 쓰면 그 사이 commit·pull 로 HEAD 가 바뀐 것을 놓친다 →
+    #   계산 당시 HEAD 를 함께 저장하고 쓸 때 HEAD 가 같을 때만 재사용 (다르면 reflog 부터 다시 계산)
+    head = _git("rev-parse", "HEAD")
     if _PCACHE.get("on") and "wh" in _PCACHE:
-        return _PCACHE["wh"]
+        if _PCACHE.get("wh_head") == head and head:
+            return _PCACHE["wh"]
+        for k in ("wh", "wh_head", "lc", "lc_trunc", "lc_status"):
+            _PCACHE.pop(k, None)
+        _PCACHE["stale"] = _PCACHE.get("stale", 0) + 1
     wh = ""
-    locs = _local_commits()
-    for c, _ts in locs:
+    for c, _ts in _local_commits():
         if _is_ancestor(c, "HEAD") and not _publication_only(c):
             wh = c
             break
-    else:
-        if not locs and not _PCACHE.get("lc_trunc"):
-            for c in _git("rev-list", "--first-parent", "--no-merges", "HEAD").splitlines():
-                if not _publication_only(c):
-                    wh = c
-                    break
+    if not wh and _PCACHE.get("lc_status") == "ok":
+        _PCACHE["lc_status"] = "no_local"     # 로컬 기록은 있으나 HEAD 조상인 작업 커밋 없음 (pull·reset 만 · 다른 줄기)
     if _PCACHE.get("on"):
-        _PCACHE["wh"] = wh
+        _PCACHE["wh"], _PCACHE["wh_head"] = wh, head
     return wh
 
 
@@ -259,8 +264,18 @@ def _local_commits() -> list:
         return _PCACHE["lc"]
     out, seen = [], set()
     lim = _reflog_max()
-    lines = _git("reflog", "-n", str(lim), "--date=unix", "--format=%H%x1f%gd%x1f%gs", "HEAD").splitlines()
+    # R375 40차 검토 P0: 조회 실패(빈 출력)와 빈 reflog 를 구별 — 종료 코드를 따로 받아 lc_status 로 남김
+    try:
+        r = subprocess.run(["git", "-C", str(ROOT), "reflog", "-n", str(lim), "--date=unix",
+                            "--format=%H%x1f%gd%x1f%gs", "HEAD"], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=30)
+        so = getattr(r, "stdout", None)              # 출력이 문자열이 아니면(대체 실행기 등) 조회 실패로 = UNKNOWN
+        ok = r.returncode == 0 and isinstance(so, str)
+        lines = so.splitlines() if ok else []
+    except (subprocess.SubprocessError, OSError):
+        ok, lines = False, []
     _PCACHE["lc_trunc"] = len(lines) >= lim
+    _PCACHE["lc_status"] = "error" if not ok else ("truncated" if _PCACHE["lc_trunc"] else "ok")
     for ln in lines:
         p = ln.split("\x1f")
         if len(p) < 3 or p[0] in seen:
@@ -387,7 +402,9 @@ def cmd_report(rid: str, base: str = "", status: str = "", head_override: str = 
         return 2
     tip = _work_head()                                 # 보고서 게시 커밋(.ai-collab/ 만 바꾼 것)은 작업 커밋이 아니다
     if not tip:
-        print("[ai-collab] 작업 커밋 확인 실패 (이 작업본 커밋·줄기 커밋 없음 · HEAD 로 추측 안 함)", file=sys.stderr)
+        why = {"error": "reflog 조회 실패", "truncated": "reflog 상한까지 읽고도 못 찾음",
+               "no_local": "이 작업본에서 만든 HEAD 조상 작업 커밋 없음"}.get(_PCACHE.get("lc_status"), "판정 불가")
+        print(f"[ai-collab] 작업 커밋 확인 실패 ({why} · UNKNOWN · first-parent·HEAD 로 추측 안 함)", file=sys.stderr)
         return 2
     st = _state()
     ent = st["requests"].get(rid) or {}
@@ -533,7 +550,11 @@ def cmd_report(rid: str, base: str = "", status: str = "", head_override: str = 
         rpath = f".ai-collab/requests/{rid}.md"   # R332: 처리 확정은 poll 이 아니라 여기 (연결 커밋이 있는 보고 뒤)
         rblob = (st.get("inflight", {}).get(rpath) or {}).get("blob")   # R333: 전달받은(inflight) 판만 · 못 받은 판을 확정하지 않음
         if rblob and _received(rpath, rblob):    # R594 ACK-05: 받지 않은 판은 처리 확정 X
-            _ack(st, rpath, rblob)
+            if _full_read_ok(st.get("inflight", {}).get(rpath) or {}, rblob):
+                _ack(st, rpath, rblob)
+            else:                                # R375 40차 P1: 전체판 검증 필요 판 = read 증거 없으면 확정 X (보고는 게시)
+                print(f"[ai-collab] 처리 확정 보류: {rpath} 는 전체판 검증 필요 — `read {rpath}` 로 전체판을 받은 뒤 ack",
+                      file=sys.stderr)
     _save_state(st)
     cmd_queue(quiet=True)    # R354: 보고 직후 남은 일 큐 갱신
     print(f"[ai-collab] {out.relative_to(ROOT)} · {base[:8]}..{head[:8]} · 파일 {len(files)} · 상태 {status}")
@@ -1067,14 +1088,15 @@ def _delivery_text(st: dict, path: str, blob: str, prev_inflight: str = "") -> s
         body = "\n".join(diff)
         if body.strip():
             cut = len(body) > _DELIVER_DIFF_MAX
-            full_req = " [전체판 검증 필요]" if diff and diff[0] == _REORDER_MARK else ""
+            # R375 40차 검토 P1: 바뀐 줄 자체가 잘린 전달도 전체판 검증 대상 (순서 변경과 같은 표시 · ACK 는 read 증거 필요)
+            full_req = " [전체판 검증 필요]" if (diff and diff[0] == _REORDER_MARK) or cut else ""
             return (f"{note}{full_req} 이전 판 {prev[0][:8]} 대비 바뀐 줄만 (- 삭제 · + 추가){' (바뀐 줄도 잘림 — 전체 명령으로 읽을 것)' if cut else ''}\n"
                     + body[:_DELIVER_DIFF_MAX])
     fm_end = full.find("\n---", 4) + 4 if full.startswith("---") else 0
     last = full.rfind("\n## ")
     tail = full[last + 1:] if last > fm_end else full[-_DELIVER_MAX:]
     cut = len(tail) > _DELIVER_DIFF_MAX
-    return (f"{note} 머리말 + 마지막 절만{' (마지막 절도 잘림)' if cut else ''}\n"
+    return (f"{note}{' [전체판 검증 필요]' if cut else ''} 머리말 + 마지막 절만{' (마지막 절도 잘림)' if cut else ''}\n"
             + full[:fm_end].rstrip() + "\n…\n" + tail[:_DELIVER_DIFF_MAX])
 
 
@@ -1194,11 +1216,18 @@ def _poll_apply() -> int:
             unread.append(path)
             continue
         # R375 39차 검토: 순서 변경을 보존하지 못한 전달 = 전체판 읽기가 필요하다는 표시를 따로 (전달 ≠ 읽음 · ACK 는 보고·ack 가)
-        new.append({"path": path, "blob": blob, "text": text, "redelivery": same,
-                    "full_read_required": "[전체판 검증 필요]" in text.split("\n", 1)[0]})
-        inflight[path] = {"blob": blob, "at": now.isoformat(timespec="seconds"), "n": (n + 1) if same else 0,
-                          "first": (cur.get("first") or cur.get("at")) if same else now.isoformat(timespec="seconds"),
-                          "wh": _work_head(), "sid": _session_tag()}
+        frr = "[전체판 검증 필요]" in text.split("\n", 1)[0]
+        new.append({"path": path, "blob": blob, "text": text, "redelivery": same, "full_read_required": frr})
+        # R375 40차 검토 P1: full_read_required 는 표시일 뿐 읽음 증거가 아니다 → 전달 기록에 frr 를 남기고
+        #   처리 확정(ack·report)은 `read <경로>` 로 그 blob 전체판을 받은 기록(read_blob)이 있을 때만
+        ent = {"blob": blob, "at": now.isoformat(timespec="seconds"), "n": (n + 1) if same else 0,
+               "first": (cur.get("first") or cur.get("at")) if same else now.isoformat(timespec="seconds"),
+               "wh": _work_head(), "sid": _session_tag()}
+        if frr or (same and cur.get("frr")):
+            ent["frr"] = True
+        if same and cur.get("read_blob") == blob:
+            ent["read_blob"] = blob
+        inflight[path] = ent
         changed = True
     _gc_save()
     _write_pending_cache([f"- {'리뷰' if '/reviews/' in p else '지시'} {Path(p).stem}: 미처리 (`{p}`)"
@@ -1651,6 +1680,32 @@ def _wait_loop(interval: float, max_sec: float, t0: float, started: str) -> int:
         _t.sleep(interval)
 
 
+def _full_read_ok(cur: dict, blob: str) -> bool:
+    """R375 40차 검토 P1: 전체판 검증 필요(frr)로 전달된 판은 그 blob 전체판을 read 로 받은 기록이 있어야 처리 확정 가능."""
+    return not cur.get("frr") or cur.get("read_blob") == blob
+
+
+@_locked
+def cmd_read(path: str) -> int:
+    """전달받은 판의 전체판을 출력하고 «전체판 받음»(read_blob) 을 기록 — blob 해시 대조가 맞을 때만 (전달 ≠ 읽음 구분)."""
+    p = path.replace("\\", "/")
+    st = _state()
+    cur = (st.get("inflight") or {}).get(p) or {}
+    if not cur.get("blob"):
+        print(f"[ai-collab] read 거부: {p} 는 전달받지 않음 (poll 로 먼저 받아야 함)", file=sys.stderr)
+        return 2
+    full = _read_blob(cur["blob"])
+    if full is None:
+        print(f"[ai-collab] read 실패: blob {cur['blob'][:8]} 읽기·해시 대조 실패 (기록 안 함)", file=sys.stderr)
+        return 2
+    sys.stdout.write(full if full.endswith("\n") else full + "\n")
+    cur["read_blob"] = cur["blob"]
+    cur["read_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    _save_state(st)
+    print(f"[ai-collab] 전체판 받음 기록: {p} · blob {cur['blob'][:8]} · {len(full)}자", file=sys.stderr)
+    return 0
+
+
 @_locked
 def cmd_ack(target: str) -> int:
     """처리 확정 — 경로(.ai-collab/requests/R332.md) 또는 요청 ID(R332 = 그 ID 의 requests·reviews 중 처리 중인 것).
@@ -1681,6 +1736,8 @@ def cmd_ack(target: str) -> int:
             refused.append(f"{p}: 원격 판 대조 불가 — {_BLOCKED_REF}")
         elif remote.get(p) != cur["blob"]:
             refused.append(f"{p}: 전달 뒤 내용이 바뀜 — 새 판을 다시 받아 처리해야 함")
+        elif not _full_read_ok(cur, cur["blob"]):
+            refused.append(f"{p}: 전체판 검증 필요 판인데 전체판을 받은 기록 없음 (`read {p}` 먼저)")
         else:
             why = _request_done(m.group(2)) if m.group(1) == "requests" else _review_verdict(cur["blob"])
             if not why:
@@ -1707,6 +1764,8 @@ def main(argv: list) -> int:
                           opts.get("--reason", ""))
     if op == "check-requests":
         return cmd_check_requests()
+    if op == "read" and len(argv) >= 2:
+        return cmd_read(argv[1])
     if op == "pending":
         lines = pending_lines()
         print("\n".join(lines) if lines else "[ai-collab] 미처리 지시·리뷰 없음")
