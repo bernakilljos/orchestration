@@ -1652,29 +1652,45 @@ def cmd_wait(interval: float = 300.0, max_sec: float = 7 * 86400.0) -> int:
         pass
     # R375 41차 검토 P0: 재대기 계약 — ⓐ 같은 세션의 살아 있는 루프가 이미 있으면 겹쳐 돌리지 않음(중복 전달 방지 · rc 5)
     #   ⓑ 직전 루프가 전달하고 끝난 시각 → 이번 재시작까지의 공백을 실제로 재서 append 기록 (운영 메모리만으로 «재발 방지» 주장 X)
-    dup = _same_session_loop()
-    if dup:
-        print(f"[ai-collab] 같은 세션의 대기 루프가 이미 돌고 있음 (pid {dup.get('pid')} · 시작 {dup.get('started')}) — 겹쳐 실행 안 함",
-              file=sys.stderr)
-        return 5
-    _wait_gap_record()
+    # R375 42차 검토 P0: 생존 표시 조회(_same_session_loop)와 표시 생성 사이에 원자적 소유권이 없어 동시 시작 둘 다 통과 가능 →
+    #   세션별 OS 잠금(lib/proc_lock · 소유자가 죽으면 OS 가 해제 = PID 재사용 무관)으로 실행권을 원자적으로 확보 ·
+    #   세션 식별자가 없으면 같은 세션인지 판정 불가(UNKNOWN) — 잠금·계측 없이 실행 (빈 sid 끼리 같은 세션으로 보지 않음)
+    tag = _session_tag()
+    claim = None
+    if tag:
+        pl = _pl()
+        if pl is None:
+            print("[ai-collab] 잠금 정본(lib/proc_lock.py)을 불러오지 못함 — 같은 세션 중복 판정 불가(UNKNOWN)", file=sys.stderr)
+        else:
+            claim = pl.try_lock(WAIT_DIR / f"session-{tag}.lock")
+            if claim is None:
+                dup = _same_session_loop()
+                print(f"[ai-collab] 같은 세션의 대기 루프가 이미 돌고 있음 (실행권 잠금 보유 중"
+                      f"{' · pid ' + str(dup.get('pid')) if dup else ''}) — 겹쳐 실행 안 함", file=sys.stderr)
+                return 5
+        _wait_gap_record(tag)
+    else:
+        print("[ai-collab] 세션 식별자 없음 — 같은 세션 중복 판정·재대기 공백 계측 UNKNOWN (잠금 없이 실행)", file=sys.stderr)
     rc = 3
     try:
         rc = _wait_loop(interval, max_sec, t0, started)
         return rc
     finally:                                   # 끝날 때 내 표시만 지운다 (프로세스별 파일이라 다른 루프 표시와 경합 없음)
         _hb_file().unlink(missing_ok=True)
-        if rc in (0, 4):                       # 전달·BLOCKED 로 끝남 = 세션이 처리 후 다시 켜야 함 → 끝난 시각 기록
+        if tag and rc in (0, 4):               # 전달·BLOCKED 로 끝남 = 세션이 처리 후 다시 켜야 함 → 끝난 시각 기록 (세션별 파일)
             try:
-                _atomic_json(_wait_exit_path(), {"at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "rc": rc,
-                                         "session": _session_tag(), "pid": os.getpid()})
+                _atomic_json(_wait_exit_path(tag), {"at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                                                    "rc": rc, "session": tag, "pid": os.getpid()})
             except OSError:
                 pass
+        if claim is not None:
+            _pl().release(claim)               # 실행권 반납 (파일은 남김 · 프로세스가 죽어도 OS 가 해제)
 
 
-def _wait_exit_path() -> Path:
-    """마지막 «전달하고 끝남» 시각 (재시작 공백 계측 기준) — WAIT_DIR 과 같은 state 폴더 (시험이 WAIT_DIR 을 격리하면 함께 격리)."""
-    return WAIT_DIR.parent / "ai-collab-wait-exit.json"
+def _wait_exit_path(tag: str = "") -> Path:
+    """마지막 «전달하고 끝남» 시각 (재시작 공백 계측 기준) — WAIT_DIR 과 같은 state 폴더 (시험이 WAIT_DIR 을 격리하면 함께 격리).
+    R375 42차 검토 P0: 저장소 공용 단일 파일이라 다른 세션이 덮어쓰기·소비·삭제 → 세션별 파일 (tag 없음 = 옛 공용 파일 경로)."""
+    return WAIT_DIR.parent / (f"ai-collab-wait-exit.{tag}.json" if tag else "ai-collab-wait-exit.json")
 
 
 def _wait_gaps_path() -> Path:
@@ -1699,11 +1715,18 @@ def _same_session_loop() -> dict:
     return {}
 
 
-def _wait_gap_record() -> None:
-    """직전 루프가 전달하고 끝난 뒤 이번 루프가 켜지기까지의 공백(초)을 WAIT_GAPS 에 한 줄 추가하고 표시."""
-    ex = _load(_wait_exit_path(), {})
-    if not isinstance(ex, dict) or not ex.get("at"):
-        return
+def _wait_gap_record(tag: str) -> None:
+    """직전 루프가 전달하고 끝난 뒤 이번 루프가 켜지기까지의 공백(초)을 WAIT_GAPS 에 한 줄 추가하고 표시.
+    42차: 이 세션의 종료 기록만 소비 (호출부가 세션 실행권 잠금을 쥔 상태 = 같은 세션 두 루프가 동시에 소비 X) ·
+    옛 공용 파일은 그 기록의 세션이 나와 같을 때만 (다른 세션 기록은 건드리지 않음)."""
+    path = _wait_exit_path(tag)
+    ex = _load(path, {})
+    if not (isinstance(ex, dict) and ex.get("at")):
+        legacy = _load(_wait_exit_path(), {})
+        if isinstance(legacy, dict) and legacy.get("at") and legacy.get("session") == tag:
+            path, ex = _wait_exit_path(), legacy
+        else:
+            return
     try:
         now = datetime.now(timezone.utc)
         gap = (now - datetime.fromisoformat(ex["at"])).total_seconds()
@@ -1711,9 +1734,9 @@ def _wait_gap_record() -> None:
         gp.parent.mkdir(parents=True, exist_ok=True)
         with open(gp, "a", encoding="utf-8") as f:
             f.write(json.dumps({"exit_at": ex["at"], "exit_rc": ex.get("rc"), "restart_at": now.isoformat(timespec="seconds"),
-                                "gap_sec": round(gap, 1), "same_session": ex.get("session") == _session_tag()},
+                                "gap_sec": round(gap, 1), "session": tag},
                                ensure_ascii=False) + "\n")
-        _wait_exit_path().unlink(missing_ok=True)
+        path.unlink(missing_ok=True)
         print(f"[ai-collab] 재대기 공백 {int(gap)}초 (직전 루프 종료 {ex['at']} → 지금 재시작)", file=sys.stderr)
     except (OSError, ValueError, TypeError):
         pass
@@ -1769,7 +1792,9 @@ def _full_read_ok(cur: dict, blob: str) -> bool:
     R375 41차 검토 P0: 다른 세션의 읽기 기록 승계 차단 — 읽은 세션(read_sid) = 전달받은 세션(sid) 일 때만 (읽음 ≠ 이해·완료)."""
     if not cur.get("frr"):
         return True
-    return cur.get("read_blob") == blob and cur.get("read_sid", "") == cur.get("sid", "")
+    # 42차: 빈 sid 끼리 일치는 세션 증거가 아니다 (세션 밖 실행) — 읽은 세션이 비어 있으면 인정하지 않음
+    rs = cur.get("read_sid", "")
+    return cur.get("read_blob") == blob and bool(rs) and rs == cur.get("sid", "")
 
 
 @_locked
@@ -1787,6 +1812,9 @@ def cmd_read(path: str) -> int:
         return 2
     # R375 41차 검토 P0: ⓐ 전달받은 세션만 읽기 기록 (다른 세션이 대신 읽은 기록 승계 X) ⓑ 출력·flush 가 실패하면
     #   (파이프 끊김 등) 전체판이 전달되지 않은 것 → 기록하지 않음
+    if not _session_tag():
+        print(f"[ai-collab] read 거부: 세션 식별자 없음 — 전달받은 세션의 읽기 증거로 기록할 수 없음 (UNKNOWN)", file=sys.stderr)
+        return 2
     if cur.get("sid", "") != _session_tag():
         print(f"[ai-collab] read 거부: {p} 는 다른 세션이 전달받음 — 그 세션이 읽거나, 상한 뒤 재전달받은 세션이 읽어야 함",
               file=sys.stderr)

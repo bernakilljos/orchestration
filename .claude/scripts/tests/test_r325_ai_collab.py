@@ -1267,21 +1267,28 @@ def test_r375_41_read_output_failure_records_nothing(tmp_path, monkeypatch):
 
 
 def test_r375_41_wait_restart_gap_is_measured_and_appended(tmp_path):
-    """R375 41차 검토 P0: 재대기 지연을 운영 메모리 대신 실제로 잼 — 직전 루프 종료 시각 → 재시작까지 공백 append · 요약."""
+    """R375 41차 검토 P0: 재대기 지연을 운영 메모리 대신 실제로 잼 — 직전 루프 종료 시각 → 재시작까지 공백 append · 요약.
+    42차: 종료 기록은 세션별 파일 (다른 세션 기록은 소비하지 않음)."""
     import os as _os
     from datetime import datetime, timedelta, timezone
     r = _repo(tmp_path)
-    ex = r / ".claude" / "state" / "ai-collab-wait-exit.json"
-    ex.write_text(json.dumps({"at": (datetime.now(timezone.utc) - timedelta(seconds=90)).isoformat(timespec="seconds"),
-                              "rc": 0}), encoding="utf-8")
-    probe = _PROBE_HEAD + "m._wait_gap_record()\n"
-    env = {**_os.environ, "CLAUDE_PROJECT_DIR": str(r)}
+    mod = _load_module()
+    env = {**_os.environ, "CLAUDE_PROJECT_DIR": str(r), "CLAUDE_CODE_SESSION_ID": "계측-세션"}
+    tag = __import__("hashlib").sha1("계측-세션".encode("utf-8")).hexdigest()[:12]
+    st = r / ".claude" / "state"
+    ex = st / f"ai-collab-wait-exit.{tag}.json"
+    other = st / "ai-collab-wait-exit.다른세션태그.json"
+    for p in (ex, other):
+        p.write_text(json.dumps({"at": (datetime.now(timezone.utc) - timedelta(seconds=90)).isoformat(timespec="seconds"),
+                                 "rc": 0}), encoding="utf-8")
+    probe = _PROBE_HEAD + "m._wait_gap_record(m._session_tag())\n"
     out = subprocess.run([sys.executable, "-X", "utf8", "-c", probe, str(SCRIPT)], capture_output=True, text=True,
                          encoding="utf-8", errors="replace", env=env)
     assert "재대기 공백" in out.stderr, out.stderr
     rows = (r / ".claude" / "logs" / "ai-collab-wait-gaps.jsonl").read_text(encoding="utf-8").splitlines()
     assert len(rows) == 1 and 85 <= json.loads(rows[0])["gap_sec"] <= 150
     assert not ex.exists()                                   # 한 번만 계측 (중복 기록 X)
+    assert other.exists()                                    # 다른 세션의 종료 기록은 건드리지 않음 (42차)
     s = _run(r, "wait-gaps")
     assert s.returncode == 0 and "표본 1" in s.stdout
 
@@ -1293,32 +1300,77 @@ def test_r375_41_wait_gaps_empty_is_unmeasured_not_zero(tmp_path):
 
 
 def test_r375_41_same_session_duplicate_wait_is_refused(tmp_path, monkeypatch):
-    """같은 세션의 살아 있는 대기 루프가 있으면 겹쳐 실행하지 않음 (rc 5) — 중복 전달 방지."""
-    import os as _os, socket
-    from datetime import datetime, timezone
+    """같은 세션의 대기 루프가 실행권(세션별 OS 잠금)을 쥐고 있으면 겹쳐 실행하지 않음 (rc 5) — 중복 전달 방지.
+    42차: 생존 표시 파일이 아니라 OS 잠금이 정본 (표시만 있고 잠금이 없으면 = 죽은 루프 → 실행)."""
+    import os as _os
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "같은-세션")
     r = _repo(tmp_path)
+    tag = __import__("hashlib").sha1("같은-세션".encode("utf-8")).hexdigest()[:12]
+    lock = r / ".claude" / "state" / "ai-collab-wait.d" / f"session-{tag}.lock"
+    holder = subprocess.Popen([sys.executable, "-c", (
+        "import sys, time, importlib.util\n"
+        "s = importlib.util.spec_from_file_location('pl', sys.argv[1]); pl = importlib.util.module_from_spec(s)\n"
+        "s.loader.exec_module(pl)\n"
+        "fd = pl.try_lock(sys.argv[2]); print('OK' if fd is not None else 'NO', flush=True); time.sleep(30)\n"),
+        str(ROOT / ".claude" / "scripts" / "lib" / "proc_lock.py"), str(lock)], stdout=subprocess.PIPE, text=True)
+    try:
+        assert holder.stdout.readline().strip() == "OK"
+        out = _run(r, "wait", "--interval", "1", "--max-sec", "3")
+        assert out.returncode == 5 and "이미 돌고 있음" in out.stderr, (out.stdout, out.stderr)
+    finally:
+        holder.kill()
+        holder.wait()
+    # 잠금 주인이 죽으면 OS 가 해제 → 같은 세션이 다시 실행권을 얻음 (PID 재사용·표시 파일 잔여와 무관)
+    again = subprocess.run([sys.executable, "-X", "utf8", str(SCRIPT), "wait", "--interval", "1", "--max-sec", "3"], capture_output=True,
+                           text=True, encoding="utf-8", errors="replace", timeout=60,
+                           env={**_os.environ, "CLAUDE_PROJECT_DIR": str(r), "PYTHONUTF8": "1"})
+    assert again.returncode != 5, again.stderr
+
+
+def test_r375_42_two_simultaneous_waits_only_one_runs(tmp_path, monkeypatch):
+    """R375 42차 검토 P0: 같은 세션 두 루프를 동시에 띄우면 (조회와 표시 생성 사이 틈) 둘 다 통과하던 것 → 정확히 하나만 실행."""
+    import os as _os
+    import time as _t
+    r, _ = _lease_kit(tmp_path)
+    env = {**_os.environ, "CLAUDE_PROJECT_DIR": str(r), "PYTHONUTF8": "1", "CLAUDE_CODE_SESSION_ID": "동시-세션"}
+    cmd = [sys.executable, "-X", "utf8", str(SCRIPT), "wait", "--interval", "1"]
+    ps = [subprocess.Popen(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                           encoding="utf-8", errors="replace") for _ in range(2)]
+    try:
+        _t.sleep(4)
+        rcs = [p.poll() for p in ps]
+        assert rcs.count(5) == 1 and rcs.count(None) == 1, rcs        # 하나는 거부(5) · 하나는 실행 중
+    finally:
+        for p in ps:
+            if p.poll() is None:
+                p.kill()
+            p.wait()
+
+
+def test_r375_42_no_session_is_unknown_not_same_session(tmp_path, monkeypatch):
+    """세션 식별자가 없으면 같은 세션 판정·계측을 하지 않음 (빈 sid 끼리 같은 세션으로 보지 않음) · read 증거도 기록 안 함."""
+    monkeypatch.delenv("CLAUDE_CODE_SESSION_ID", raising=False)
+    monkeypatch.delenv("CLAUDE_SESSION_ID", raising=False)
+    r, _ = _lease_kit(tmp_path)
+    rd = _run(r, "read", ".ai-collab/reviews/R1.md")
+    assert rd.returncode == 2 and "세션 식별자 없음" in rd.stderr
     mod = _load_module()
-    d = r / ".claude" / "state" / "ai-collab-wait.d"
-    d.mkdir(parents=True)
-    pid = _os.getpid()                                       # 살아 있는 프로세스 (이 시험 프로세스)
-    (d / f"{socket.gethostname()}-{pid}.json").write_text(json.dumps({
-        "pid": pid, "pstart": mod._pstart(pid), "host": socket.gethostname(), "root": str(r), "session": "같은-세션",
-        "interval": 300, "started": "x", "beat": datetime.now(timezone.utc).isoformat(timespec="seconds")}), encoding="utf-8")
-    out = _run(r, "wait", "--interval", "1")
-    assert out.returncode == 5 and "이미 돌고 있음" in out.stderr, (out.stdout, out.stderr)
+    assert mod._full_read_ok({"frr": True, "read_blob": "b", "read_sid": "", "sid": ""}, "b") is False
 
 
 def test_r375_41_wait_records_follow_wait_dir_isolation(monkeypatch, tmp_path):
     """재대기 계측 파일은 WAIT_DIR 기준 — 시험이 WAIT_DIR 을 격리하면 실제 kit 기록을 건드리지 않는다
     (41차 게이트 1차에서 격리 안 된 시험이 실제 ai-collab-wait-exit.json·gaps 로그에 써서 계측이 오염됨)."""
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "격리-시험-세션")
     mod = _load_module()
     wd = tmp_path / ".claude" / "state" / "ai-collab-wait.d"
     monkeypatch.setattr(mod, "WAIT_DIR", wd)
     monkeypatch.setattr(mod, "cmd_poll", lambda: 0)
     monkeypatch.setattr("time.sleep", lambda s: None)
-    real_exit = mod.ROOT / ".claude" / "state" / "ai-collab-wait-exit.json"
-    before = real_exit.read_bytes() if real_exit.exists() else None
+    tag = mod._session_tag()
+    real_state = mod.ROOT / ".claude" / "state"
+    before = sorted(p.name for p in real_state.glob("ai-collab-wait-exit*.json"))
     assert mod.cmd_wait(interval=0.0, max_sec=60) == 0
-    assert (tmp_path / ".claude" / "state" / "ai-collab-wait-exit.json").exists()
-    assert (real_exit.read_bytes() if real_exit.exists() else None) == before
+    assert (tmp_path / ".claude" / "state" / f"ai-collab-wait-exit.{tag}.json").exists()   # 42차: 세션별 파일
+    assert sorted(p.name for p in real_state.glob("ai-collab-wait-exit*.json")) == before
+    assert not (real_state / f"ai-collab-wait-exit.{tag}.json").exists()

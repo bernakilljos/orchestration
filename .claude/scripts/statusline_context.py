@@ -2733,39 +2733,30 @@ def main() -> None:
 
     # (2026-10-23 빈 줄 제거 — 14줄 넘으면 맨 끝 비용 줄이 잘렸다)
 
-    # 그룹 2: 디자인+개발 · 영향+공통화 (쌍 2개 연속)
-    if _d and _dv: out.append(_pair("디자인", _d, "개발", _dv))
-    elif _d: out.append(_row("디자인", _d))
-    elif _dv: out.append(_row("개발", _dv))
+    # 2026-11-30 사용자 «우리는 11줄인데 다른 세션·다른 PC 는 줄이 빠지고 안 맞음 · 공통도 11줄과 동일하게»:
+    #   값이 비면 줄을 통째로 빼던 규칙 때문에 데이터가 아직 없는 설치 대상(요청 원장·이력·비용 기록 없음)은 7~9줄로 보였다 →
+    #   동결 배치 11줄을 항상 그대로 · 빈 값 = 미측정 표기(청록 · 0 아님 · A2 정직 표기) · 새 이모지 없음(정렬 영향 X)
+    _NA = "\x1b[36m미측정 · 이 폴더 기록 없음\x1b[0m"
 
-    if _impact and _reuse: out.append(_pair("영향", _impact, "공통화", _reuse))
-    elif _impact: out.append(_row("영향", _impact))
-    elif _reuse: out.append(_row("공통화", _reuse))
+    # 그룹 2: 디자인+개발 · 영향+공통화 (쌍 2개 연속)
+    out.append(_pair("디자인", _d or _NA, "개발", _dv or _NA))
+    out.append(_pair("영향", _impact or _NA, "공통화", _reuse or _NA))
 
     # (2026-10-23 빈 줄 제거 — 14줄 넘으면 맨 끝 비용 줄이 잘렸다)
 
     # 그룹 3: 품질추세+요청 (쌍) + 증명+READY (쌍)
-    if _trend and _ledger: out.append(_pair("품질추세", _trend, "요청", _ledger))
-    elif _trend: out.append(_row("품질추세", _trend))
-    elif _ledger: out.append(_row("요청", _ledger))
+    out.append(_pair("품질추세", _trend or _NA, "요청", _ledger or _NA))
 
     # 통제+검증 쌍 (2026-10-16 사용자 명시 — FREEZE 전 마지막)
     _ctrl = gauges.get("control") or ""
     _ver = gauges.get("verify") or ""
-    if _ctrl and _ver: out.append(_pair("통제", _ctrl, "검증", _ver))
-    elif _ctrl: out.append(_row("통제", _ctrl))
-    elif _ver: out.append(_row("검증", _ver))
-
-    if _proof and _rdy: out.append(_pair("증명", _proof, "READY", _rdy))
-    elif _proof: out.append(_row("증명", _proof))
-    elif _rdy: out.append(_row("READY", _rdy))
+    out.append(_pair("통제", _ctrl or _NA, "검증", _ver or _NA))
+    out.append(_pair("증명", _proof or _NA, "READY", _rdy or _NA))
 
     # (2026-10-23 빈 줄 제거 — 14줄 넘으면 맨 끝 비용 줄이 잘렸다)
 
     # 그룹 4: 인프라+오류 (쌍) + 서브+이력 (쌍)
-    if _infra and _err: out.append(_pair("인프라", _infra, "오류", _err))
-    elif _infra: out.append(_row("인프라", _infra))
-    elif _err: out.append(_row("오류", _err))
+    out.append(_pair("인프라", _infra or _NA, "오류", _err or _NA))
 
     # 2026-10-19 사용자 "서브 1줄로 이력 안보여" — 서브 멀티 라인 + 이력 분리
     #   agent_str 가 \n 분리면 각 줄 _row 렌더 (첫 줄 서브 라벨 · 나머지 continuation)
@@ -2780,18 +2771,16 @@ def main() -> None:
                 out.append("  " + " " * _sub_lw + "[90m│[0m " + extra)
     else:
         out.append(_row("서브", "[90m실행 중 없음[0m"))
-    if _history: out.append(_row("이력", _history))
+    out.append(_row("이력", _history or _NA))
 
     # 2026-10-19 사용자 "서브 3개면 DRIFT·비용 잘림" bug fix: 빈 줄 제거 (줄 수 축소)
 
     # 🧭 DRIFT · 💚 HEALTH 쌍 (2026-10-16 사용자 명시 — 비용 위 · 청록 라벨 pair)
     _drift = gauges.get("drift") or ""
     _health = gauges.get("health") or ""
-    if _drift and _health: out.append(_pair("DRIFT", _drift, "HEALTH", _health))
-    elif _drift: out.append(_row("DRIFT", _drift))
-    elif _health: out.append(_row("HEALTH", _health))
+    out.append(_pair("DRIFT", _drift or _NA, "HEALTH", _health or _NA))
 
-    if cost: out.append(_row("비용", cost.replace("AI 비용(이 프로젝트) ", "")))
+    out.append(_row("비용", cost.replace("AI 비용(이 프로젝트) ", "") if cost else _NA))
 
     # 2026-11-04 재감사: 행 전체가 터미널 폭을 넘으면 자동 줄바꿈으로 상태줄이 늘어난다 → 넘는 행만 끝을 '…' 로 자름.
     # 배치·색·라벨 폭은 그대로 (FROZEN) · 터미널 폭을 알 수 없으면 자르지 않는다 (기존 출력 그대로).

@@ -927,6 +927,8 @@ def _merge_one(target: Path, apply: bool, only: set, force: bool) -> int:
         print(f"    보류({_HELD_WHY.get(str(target / rel), '안전하게 쓸 수 없음')} — 성공 아님) {rel}")
     for rel in stats["pinned"]:
         print(f"    고정(대상 kit-merge-pin.txt · 덮지 않음" + ("  ⚠ kit 이 더 최근에 고침" if kit_newer(rel, target) else "") + f") {rel}")
+    if apply:
+        print("  " + _statusline_check(target))
     for rel in stats["pin-error"]:
         print(f"    보류(고정 목록 읽기 실패·전파 중 고정 목록 변경 — 성공 아님 · 다시 전파 필요) {rel}")
     if apply:
@@ -940,6 +942,40 @@ def _merge_one(target: Path, apply: bool, only: set, force: bool) -> int:
         print(f"[오류] 안전하게 쓸 수 없어 {len(stats['unsafe-held'])}개 경로 보류 — 전파 미완료", file=sys.stderr)
         return 2
     return 0
+
+
+def _statusline_labels(root: Path):
+    """root 의 상태줄을 실제로 렌더해 줄 라벨 목록 (│ 앞 글자) — 렌더 실패·스크립트 없음 = None."""
+    import re as _re
+    sc = root / ".claude" / "scripts" / "statusline_context.py"
+    if not sc.is_file():
+        return None
+    w = str(root)
+    probe = json.dumps({"session_id": "merge-check", "transcript_path": "", "cwd": w,
+                        "workspace": {"current_dir": w, "project_dir": w}, "model": {"display_name": "check"}})
+    try:
+        r = subprocess.run([sys.executable, "-X", "utf8", str(sc)], input=probe, capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", cwd=w, timeout=60,
+                           env={**os.environ, "CLAUDE_PROJECT_DIR": w, "STATUSLINE_MAX_COLS": "0"},
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.SubprocessError):
+        return None
+    out = _re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", r.stdout or "")
+    labs = [_re.sub(r"[^\w가-힣]", "", ln.split("│", 1)[0]) for ln in out.splitlines() if "│" in ln]
+    return [x for x in labs if x] or None
+
+
+def _statusline_check(target: Path) -> str:
+    """2026-11-30 사용자 «push·전파·pull 할 때 상태줄이 우리 11줄과 같은지 체크»: 대상 상태줄 줄 라벨·순서를 kit 렌더와 대조 (표시만 · rc 영향 없음)."""
+    kit, tgt = _statusline_labels(KIT), _statusline_labels(target)
+    if tgt is None:
+        return "상태줄 점검: 대상 렌더 실패 또는 스크립트 없음 (UNKNOWN)"
+    if kit is None:
+        return f"상태줄 점검: kit 렌더 실패 — 대상 {len(tgt)}줄 (비교 불가 · UNKNOWN)"
+    if tgt == kit:
+        return f"상태줄 점검: {len(tgt)}/{len(kit)}줄 · 줄 이름·순서 kit 와 같음"
+    miss = [x for x in kit if x not in tgt]
+    return f"⚠ 상태줄 점검: 대상 {len(tgt)}줄 / kit {len(kit)}줄 · 빠진 줄 {', '.join(miss) or '없음(순서 다름)'}"
 
 
 def _drop_empty(*dirs: Path) -> None:

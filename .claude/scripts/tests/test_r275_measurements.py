@@ -174,9 +174,15 @@ def test_r275_statusline_layout_contract_with_fixture(monkeypatch, capsys):
     base = json.loads((KIT / ".claude/design-baseline/statusline.json").read_text(encoding="utf-8"))
     out = _render_with_gauges(monkeypatch, capsys, _GAUGE_FIXTURE, base.get("columns", 250))
     assert not m.compare(base, m.signature(out)), m.compare(base, m.signature(out))
-    # 역검증: 게이지 하나가 비면 줄 구조가 달라져 탐지돼야 한다 (통과만 보는 시험 X)
-    broken = dict(_GAUGE_FIXTURE, design="", dev="")
-    assert m.compare(base, m.signature(_render_with_gauges(monkeypatch, capsys, broken, base.get("columns", 250))))
+    # 2026-11-30 계약 변경 (사용자 «공통도 우리 11줄과 동일하게»): 게이지가 비어도 줄을 빼지 않고 «미측정» 으로 같은 구조 유지
+    empty = dict(_GAUGE_FIXTURE, design="", dev="", history="", cost="")
+    e_out = _render_with_gauges(monkeypatch, capsys, empty, base.get("columns", 250))
+    assert not m.compare(base, m.signature(e_out)), m.compare(base, m.signature(e_out))
+    assert "미측정 · 이 폴더 기록 없음" in e_out
+    # 역검증: 실제로 줄이 빠지면(구조 변경) 탐지돼야 한다 (통과만 보는 시험 X)
+    lines = out.splitlines()
+    dropped = "\n".join(ln for ln in lines if "이력" not in ln)
+    assert m.compare(base, m.signature(dropped))
 
 
 def _has_operational_data() -> str:

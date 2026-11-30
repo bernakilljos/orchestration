@@ -274,3 +274,30 @@ def test_unreadable_target_before_replace_is_unsafe_hold(env, monkeypatch):
     assert run("--apply") == 2
     flag["on"] = False
     assert (tgt / REL).read_text(encoding="utf-8") == "kit 옛 판 (대상이 되돌림)\n"
+
+
+# ---- 2026-11-30 전파 때 상태줄 줄 점검 (사용자 «push·전파·pull 할 때 11줄 같은지 체크») ----
+
+_FAKE_SL = ("import sys\n"
+            "rows = sys.argv[1:] or ['토큰', '디자인', '이력', '비용']\n"
+            "for r in rows: print('  ' + r + '  \\u2502 값')\n")
+
+
+def _fake_root(base, name, rows):
+    r = base / name
+    (r / ".claude" / "scripts").mkdir(parents=True)
+    body = "import sys\nfor r in %r: print('  ' + r + '  \\u2502 값')\n" % (rows,)
+    (r / ".claude" / "scripts" / "statusline_context.py").write_text(body, encoding="utf-8")
+    return r
+
+
+def test_statusline_check_same_and_missing_rows(tmp_path, monkeypatch):
+    m = _load()
+    kit = _fake_root(tmp_path, "kit", ["토큰", "디자인", "이력", "비용"])
+    same = _fake_root(tmp_path, "same", ["토큰", "디자인", "이력", "비용"])
+    short = _fake_root(tmp_path, "short", ["토큰", "비용"])
+    monkeypatch.setattr(m, "KIT", kit)
+    assert "4/4줄" in m._statusline_check(same) and "⚠" not in m._statusline_check(same)
+    msg = m._statusline_check(short)
+    assert msg.startswith("⚠") and "디자인" in msg and "이력" in msg
+    assert "UNKNOWN" in m._statusline_check(tmp_path / "없는대상")
