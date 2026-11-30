@@ -689,7 +689,7 @@ def test_uncommitted_kit_settings_change_is_not_propagated(env, monkeypatch):
 
 def test_provenance_write_failure_is_rc2(env, monkeypatch):
     m, tgt, run = env
-    monkeypatch.setattr(m, "_atomic_json", lambda path, obj: False, raising=False)
+    monkeypatch.setattr(m, "_atomic_json", lambda path, obj, **k: False, raising=False)
     real_wt = Path.write_text
 
     def wt(self, *a, **k):
@@ -789,25 +789,228 @@ def test_write_through_junction_outside_target_is_held(env, monkeypatch):
     assert (outside / "a.md").read_text(encoding="utf-8") == "kit 옛 판 (대상이 되돌림)\n"
 
 
-def test_statusline_baseline_crlf_checkout_is_same_version(tmp_path, monkeypatch):
-    """46차 전파 실측: 작업 트리 CRLF 체크아웃 vs LF blob 을 원본 바이트로 비교해 4곳 모두 거짓 UNKNOWN → 줄끝 정규화 후 비교."""
+@pytest.fixture
+def sl_kit(tmp_path, monkeypatch):
+    """R375 48차 P1: 실제 렌더 fixture — 렌더 의존 파일(_render_deps · 동적 탐색)을 실제 kit 커밋 판으로 격리 저장소에 복사·커밋.
+    종전 시험은 가짜 JSON 을 .py 에 쓰고 design-gate 가 없는 상태라 «특정 오류 문구가 없다» 만 확인해 성공 렌더를 검증하지 못했다."""
+    import io
     import subprocess as sp
+    import tarfile
+    real = _load()
+    kit = tmp_path / "slkit"
+    # 판과 무관한 고정 자료: 커밋된 .claude/scripts·design-baseline 전체 (렌더 의존을 빠짐없이 · 줄끝 LF 로 정규화)
+    tar = sp.run(["git", "-C", str(real.KIT), "archive", "--format=tar", "HEAD", ".claude/scripts", ".claude/design-baseline"],
+                 capture_output=True).stdout
+    if not tar:
+        pytest.skip("kit 커밋 archive 불가")
+    with tarfile.open(fileobj=io.BytesIO(tar)) as tf:
+        for mem in tf.getmembers():
+            if mem.isfile():
+                dst = kit / mem.name
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                dst.write_bytes(tf.extractfile(mem).read().replace(b"\r\n", b"\n"))
+    _git_kit(real, kit)
     m = _load()
-    kit = tmp_path / "kit"
-    for rel in (".claude/scripts/statusline_context.py", ".claude/design-baseline/statusline.json"):
-        (kit / rel).parent.mkdir(parents=True, exist_ok=True)
-        (kit / rel).write_bytes(b"{\n  \"rows\": 11\n}\n")
     monkeypatch.setattr(m, "KIT", kit)
-    _git_kit(m, kit)
-    for rel in (".claude/scripts/statusline_context.py", ".claude/design-baseline/statusline.json"):
-        (kit / rel).write_bytes(b"{\r\n  \"rows\": 11\r\n}\r\n")      # 줄끝만 다른 체크아웃
+    m._SL_KIT.clear()
+    getattr(m, "_SL_DEPS", {}).clear()
     m._SNAP_CUR = m._Snap.load()
+    yield m, kit
+    m._SNAP_CUR.close()
+    m._SNAP_CUR = None
+
+
+def _crlf(p: Path):
+    p.write_bytes(p.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+
+
+def test_statusline_real_render_lf_and_crlf_checkout_both_pass(sl_kit):
+    """46차 후속·48차 P1: LF blob 과 CRLF 체크아웃(줄끝만 다름)은 같은 판 — 실제 렌더가 승인 기준선 11줄과 같아야 성공."""
+    m, kit = sl_kit
+    ok, msg = m._kit_statusline_verdict()
+    assert ok is True and "11줄" in msg, msg
+    for r in (".claude/scripts/statusline_context.py", ".claude/design-baseline/statusline.json", ".claude/scripts/design-gate.py"):
+        _crlf(kit / r)
+    m._SL_KIT.clear()
+    ok, msg = m._kit_statusline_verdict()
+    assert ok is True, msg
+
+
+def test_statusline_worktree_design_gate_change_is_untrusted(sl_kit):
+    """48차 P0: 작업 트리 design-gate.py 를 그대로 실행했다 → 렌더 의존 파일이 커밋 판과 다르면 실행하지 않고 UNKNOWN."""
+    m, kit = sl_kit
+    g = kit / ".claude" / "scripts" / "design-gate.py"
+    g.write_bytes(g.read_bytes() + "\n# 커밋 안 된 수정\n".encode("utf-8"))
+    ok, msg = m._kit_statusline_verdict()
+    assert ok is None and "design-gate.py" in msg
+
+
+def test_statusline_baseline_read_failure_is_unknown(sl_kit, monkeypatch):
+    m, kit = sl_kit
+    real = m._kit_src
+
+    def boom(rel):
+        if rel.endswith("statusline.json"):
+            raise OSError(5, "읽기 실패")
+        return real(rel)
+    monkeypatch.setattr(m, "_kit_src", boom)
+    ok, msg = m._kit_statusline_verdict()
+    assert ok is None and "UNKNOWN" in msg
+
+
+def test_statusline_wrapper_compare_crlf_same_changed_differs(sl_kit, tmp_path):
+    """48차 P1: 대상 래퍼 비교 — 줄끝만 다르면 같음 · 내용이 다르면 «다름» · 읽기 실패면 UNKNOWN."""
+    m, kit = sl_kit
+    tgt = tmp_path / "sltgt"
+    sd = tgt / ".claude" / "scripts"
+    sd.mkdir(parents=True)
+    for n in ("statusline_context.py", "statusline-wrapper.sh"):
+        (sd / n).write_bytes((kit / ".claude" / "scripts" / n).read_bytes())
+    (tgt / ".claude" / "settings.json").write_text(json.dumps(
+        {"statusLine": {"type": "command", "command": "bash $CLAUDE_PROJECT_DIR/.claude/scripts/statusline-wrapper.sh"}}),
+        encoding="utf-8")
+    _crlf(sd / "statusline-wrapper.sh")
+    assert "래퍼가 kit 정본과 다름" not in m._statusline_check(tgt)
+    (sd / "statusline-wrapper.sh").write_bytes(b"echo other\n")
+    assert "래퍼가 kit 정본과 다름" in m._statusline_check(tgt)
+
+
+def test_statusline_cache_hit_spawns_no_git(sl_kit, monkeypatch):
+    """48차 P1 비용: 종전은 캐시 확인 전마다 git rev-parse(최대 30초)·전체 해시 → 키 = 스냅샷 SHA + 크기·수정 시각 (프로세스 호출 0)."""
+    m, kit = sl_kit
+    first = m._kit_statusline_verdict()
+    calls = []
+    real = m.subprocess.run
+    monkeypatch.setattr(m.subprocess, "run", lambda *a, **k: calls.append(a) or real(*a, **k))
+    assert m._kit_statusline_verdict() == first and calls == []
+
+
+# ---- R375 47차 검토 P0: 경로 경계 공통 계약 · 증거 정확성 ----
+
+
+def _junction(link: Path, real: Path):
+    import subprocess as sp
     try:
-        m._SL_KIT.clear()
-        assert "전파 커밋 판과 다름" not in m._kit_statusline_verdict()[1]
-        (kit / ".claude/design-baseline/statusline.json").write_bytes(b"{\r\n  \"rows\": 10\r\n}\r\n")   # 내용 변경
-        m._SL_KIT.clear()
-        assert "전파 커밋 판과 다름" in m._kit_statusline_verdict()[1]
-    finally:
-        m._SNAP_CUR.close()
-        m._SNAP_CUR = None
+        os.symlink(real, link, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        r = sp.run(["cmd", "/c", "mklink", "/J", str(link), str(real)], capture_output=True)
+        if r.returncode != 0:
+            pytest.skip("링크·정션 생성 불가")
+
+
+def _prov(tgt):
+    return json.loads((tgt / ".claude" / "state" / "kit-merge-provenance.json").read_text(encoding="utf-8"))
+
+
+def test_parent_swapped_to_junction_after_first_check_is_held(env, monkeypatch):
+    """47차 P0: 경로 검사를 캐시한 뒤 교체 직전 재검증이 없어, 첫 검사 뒤 부모 폴더가 대상 밖 정션으로 바뀌면 밖에 썼다."""
+    import shutil as sh
+    m, tgt, run = env
+    outside = tgt.parent / "outside47"
+    real_guard = m._pin_guard
+    state = {"n": 0}
+
+    def guard_then_swap(target, rel):
+        state["n"] += 1
+        if state["n"] == 2:                                      # 교체 직전 guard 때 다른 프로세스가 부모를 바꿈
+            sh.copytree(tgt / ".claude" / "rules", outside)
+            sh.rmtree(tgt / ".claude" / "rules")
+            _junction(tgt / ".claude" / "rules", outside)
+        return real_guard(target, rel)
+    monkeypatch.setattr(m, "_pin_guard", guard_then_swap)
+    rc = run("--apply")
+    assert state["n"] >= 2
+    assert rc == 2
+    assert [p.name for p in outside.iterdir() if "kit-merge-aside" in p.name] == []
+    assert (outside / "a.md").read_text(encoding="utf-8") == "kit 옛 판 (대상이 되돌림)\n"   # 밖의 파일은 그대로
+
+
+def test_settings_only_through_claude_junction_is_held(env, monkeypatch):
+    """47차 P0: derived(설정류) 쓰기에는 경로 경계 검사 자체가 없어 .claude 가 정션이면 밖의 settings 를 고쳤다."""
+    import shutil as sh
+    m, tgt, run = env
+    _settings_env(m, tgt, {"Stop": _hook("python a.py")})
+    outside = tgt.parent / "outside_claude"
+    sh.copytree(tgt / ".claude", outside)
+    sh.rmtree(tgt / ".claude")
+    _junction(tgt / ".claude", outside)
+    before = (outside / "settings.json").read_bytes()
+    rc = _run_args(m, monkeypatch, tgt, "--only", ".claude/settings.json", "--apply")
+    assert (outside / "settings.json").read_bytes() == before
+    assert rc == 2
+
+
+def test_state_junction_gets_no_provenance_or_recovery_outside(env):
+    """47차 P0: provenance·복구 원장 경로도 승인된 루트 안이어야 — state 가 정션이면 밖에 쓰지 않음."""
+    import shutil as sh
+    m, tgt, run = env
+    outside = tgt.parent / "outside_state"
+    sh.copytree(tgt / ".claude" / "state", outside)
+    sh.rmtree(tgt / ".claude" / "state")
+    _junction(tgt / ".claude" / "state", outside)
+    rc = run("--apply")
+    assert rc == 2
+    assert not (outside / "kit-merge-provenance.json").exists()
+    assert not (outside / "kit-merge-recovery.jsonl").exists()
+
+
+def test_memory_profile_uses_separate_approved_root(env, monkeypatch, tmp_path):
+    """47차: 메모리 프로필은 대상 밖(프로젝트 메모리 폴더) = 별도 승인 루트로 검사 — 대상 루트 기준이면 늘 보류됐을 것."""
+    m, tgt, run = env
+    prof = m.KIT / "setup" / "templates" / "user_style_profile.md"
+    prof.parent.mkdir(parents=True, exist_ok=True)
+    prof.write_text("스타일\n", encoding="utf-8")
+    mem = tmp_path / "home-mem" / "memory"
+    monkeypatch.setattr(m, "proj_memory_dir", lambda t: mem)
+    _run_args(m, monkeypatch, tgt, "--apply")
+    assert (mem / "user_style_profile.md").read_text(encoding="utf-8") == "스타일\n"
+    assert _prov(tgt)["files"]["memory:user_style_profile.md"]["match"] is True
+
+
+def test_record_all_pinned_is_all_held_not_complete(env):
+    m, tgt, run = env
+    (tgt / ".claude" / "state" / "kit-merge-pin.txt").write_text(REL + "\n", encoding="utf-8")
+    assert run("--apply") == 1
+    pv = _prov(tgt)
+    assert pv["status"] == "all-held" and pv["complete"] is False and pv["rc"] == 1
+
+
+def test_record_mismatch_is_failed_not_complete(env, monkeypatch):
+    m, tgt, run = env
+    real = m._write_atomic
+
+    def corrupt(dst, data=None, **k):
+        return real(dst, data=(data + b"!") if data is not None else None, **k)
+    monkeypatch.setattr(m, "_write_atomic", corrupt)
+    assert run("--apply") == 2
+    pv = _prov(tgt)
+    assert pv["status"] == "failed" and pv["complete"] is False and pv["verification"]["mismatch"] == [REL]
+
+
+def test_record_recovery_unknown_is_partial(env):
+    m, tgt, run = env
+    (tgt / ".claude" / "rules" / ".x.md.kit-merge-aside.9.abcdef012345").write_text("남은 원본\n", encoding="utf-8")
+    assert run("--apply") == 1
+    pv = _prov(tgt)
+    assert pv["status"] == "partial" and pv["complete"] is False and pv["verification"]["recovery_pending"] == 1
+
+
+def test_rerun_with_nothing_written_replaces_previous_success_record(env):
+    """47차 P0: provenance 가 비면 기록을 안 써 이전 실행의 성공 기록이 «현재» 로 남았다."""
+    m, tgt, run = env
+    assert run("--apply") == 0
+    first = _prov(tgt)
+    assert first["status"] == "complete"
+    (tgt / ".claude" / "state" / "kit-merge-pin.txt").write_text(REL + "\n", encoding="utf-8")
+    run("--apply")
+    second = _prov(tgt)
+    assert second["run_id"] != first["run_id"] and second["status"] == "all-held"
+
+
+def test_provenance_temp_name_is_exclusive(env):
+    """47차 P0: PID 고정 임시 이름 → 같은 PID 의 남은 임시 파일·동시 실행 파일을 덮어 provenance 로 바꿨다."""
+    m, tgt, run = env
+    stale = tgt / ".claude" / "state" / f".kit-merge-provenance.json.{os.getpid()}.tmp"
+    stale.write_text("다른 실행의 임시 파일\n", encoding="utf-8")
+    assert run("--apply") == 0
+    assert stale.read_text(encoding="utf-8") == "다른 실행의 임시 파일\n"

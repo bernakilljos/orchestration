@@ -71,26 +71,56 @@ def _same(a: str, b: str) -> bool:
         return False
 
 
-def _reparse(e) -> bool:
-    """링크·Windows 재분석 지점(정션 등) — 따라가지도 읽지도 않음 · 판정 실패 = 재분석 지점으로 봄 (경계 밖으로 나가지 않는 쪽)."""
+def _reparse(e):
+    """링크·Windows 재분석 지점(정션 등) — 따라가지도 읽지도 않음 → True/False · 판정 실패 = None.
+    47차 P1: 종전은 stat 실패를 True(정상 제외)로 돌려 «못 본 항목» 이 조용히 빠졌다 → None 으로 구분해 호출부가 미확인으로 셈."""
     try:
         if e.is_symlink():
             return True
         return bool(getattr(e.stat(follow_symlinks=False), "st_file_attributes", 0) & 0x400)
     except OSError:
-        return True
+        return None
 
 
-def _plain_file(e) -> bool:
-    try:
-        return not _reparse(e) and e.is_file(follow_symlinks=False)
-    except OSError:
+def _plain_file(e):
+    """일반 파일 True · 아님 False · 판정 실패 None (미확인)."""
+    rp = _reparse(e)
+    if rp is None:
+        return None
+    if rp:
         return False
+    try:
+        return e.is_file(follow_symlinks=False)
+    except OSError:
+        return None
+
+
+_MAX_ENTRIES = int(os.environ.get("PROPAGATE_SCAN_MAX_ENTRIES", "5000"))   # 폴더 1개에서 읽을 항목 상한 (넘으면 개수 모름 · 메모리 상한)
+
+
+def _root_ok(d: str):
+    """47차 P1: 시작 폴더 자체가 정션·링크면 들어가지 않음 → True(들어감)/False(없음)/None(재분석 지점·판정 실패 = 미확인)."""
+    try:
+        st = os.lstat(d)
+    except FileNotFoundError:
+        return False
+    except OSError:
+        return None
+    import stat as _st
+    if _st.S_ISLNK(st.st_mode) or getattr(st, "st_file_attributes", 0) & 0x400:
+        return None
+    return True if _st.S_ISDIR(st.st_mode) else False
 
 
 def _scan(d: str, over):
-    """46차 P1 제한 순회 — 항목 하나마다 예산 확인 → (항목 목록 | None = 있는데 못 읽음, 예산으로 중단 여부).
-    없는 폴더 = ([], False) · 중단되면 그때까지 읽은 항목만 (나머지는 개수 모름)."""
+    """46차 P1 제한 순회 — 항목 하나마다 예산 확인 → (항목 목록 | None = 있는데 못 읽음, 예산·상한으로 중단 여부).
+    없는 폴더 = ([], False) · 중단되면 그때까지 읽은 항목만 (나머지는 개수 모름).
+    47차: 시작 폴더가 정션·링크면 진입 X(None) · 항목 상한 _MAX_ENTRIES."""
+    ok = _root_ok(d)
+    if ok is False:
+        return [], False
+    if ok is None:
+        return None, False
     try:
         it = os.scandir(d)
     except FileNotFoundError:
@@ -101,7 +131,7 @@ def _scan(d: str, over):
     try:
         with it:
             for e in it:
-                if over():
+                if over() or len(out) >= _MAX_ENTRIES:
                     return out, True
                 out.append(e)
     except OSError:
@@ -115,6 +145,7 @@ def _matches(root: str, fpath: str, name: str, budget: float = None):
     needle = name.encode("utf-8")
     deadline = time.monotonic() + (_TOTAL_BUDGET_SEC if budget is None else budget)
     out, unknown, unbounded = [], 0, False
+    bad = [0]                             # 47차: 거르기 단계 판정 실패 (미확인 개수에 더함)
 
     def over():
         return time.monotonic() > deadline
@@ -140,7 +171,20 @@ def _matches(root: str, fpath: str, name: str, budget: float = None):
         ents, cut = _scan(d, over)
         if ents is None or cut:
             unbounded = True              # 있는데 못 읽음·예산 중단 = 범위 전체 미확인 (개수 모름)
-        return sorted(e.name for e in (ents or []) if e.name.endswith(".md") and _plain_file(e))
+        # 47차 P1: 정렬 전 거르기(항목마다 stat)에도 예산 확인 · 판정 실패 = 미확인으로 셈 (조용히 제외 X)
+        names = []
+        for e in (ents or []):
+            if over():
+                unbounded = True
+                break
+            if not e.name.endswith(".md"):
+                continue
+            pf = _plain_file(e)
+            if pf is None:
+                bad[0] += 1
+            elif pf:
+                names.append(e.name)
+        return sorted(names)
 
     hits = 0
     for n in listed(os.path.join(root, ".claude", "rules")):
@@ -201,7 +245,11 @@ def _matches(root: str, fpath: str, name: str, budget: float = None):
             if over():
                 unbounded = True
                 break
-            if _reparse(e):
+            rp = _reparse(e)
+            if rp is None:                # 47차: 판정 실패 = 미확인 (정상 제외로 숨기지 않음)
+                unknown += 1
+                continue
+            if rp:
                 continue
             try:
                 isdir = e.is_dir(follow_symlinks=False)
@@ -220,7 +268,7 @@ def _matches(root: str, fpath: str, name: str, budget: float = None):
         stack.extend(reversed(subdirs))   # 위에서 아래 · 이름 순 (os.walk 와 같은 순서)
     if found:
         out.append("  - setup/templates/ (install 배포)")
-    return out, unknown, unbounded
+    return out, unknown + bad[0], unbounded
 
 
 def run(ctx):

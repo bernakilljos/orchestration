@@ -733,10 +733,46 @@ def _write_tmp(tmp: Path, data: bytes) -> None:
     tmp.write_bytes(data)
 
 
+def _real(path: Path) -> str:
+    """실제 경로 — 가장 가까운 기존 조상을 realpath 로 풀고 아직 없는 나머지를 붙임 (없는 폴더도 정션 너머인지 판정 가능)."""
+    cur, tail = Path(os.path.abspath(str(path))), []
+    while not os.path.lexists(cur) and cur.parent != cur:
+        tail.append(cur.name)
+        cur = cur.parent
+    return os.path.normcase(os.path.join(os.path.realpath(str(cur)), *reversed(tail)))
+
+
+def _within(path: Path, root: Path) -> bool:
+    """path 가 실제로(정션·링크를 풀어서) root 안인가 + 글자 그대로도 root 안인가 (.. 차단) · 판정 실패 = False."""
+    try:
+        troot, real = _real(root), _real(path)
+        lroot = os.path.normcase(os.path.abspath(str(root)))
+        lex = os.path.normcase(os.path.abspath(str(path)))
+        return os.path.commonpath([troot, real]) == troot and os.path.commonpath([lroot, lex]) == lroot
+    except (OSError, ValueError):
+        return False
+
+
+def _parent_ident(dst: Path, root: Path):
+    """R375 47차 P0 경로 경계 공통 계약 — 쓰기 대상의 부모 폴더가 승인된 루트 안인지 실제 경로로 확인하고 신원(장치·inode·실제 경로)을 돌려준다.
+    밖이거나 판정 불가 = unsafe-held (쓰지 않음). 쓰기 직전에 한 번 더 불러 처음 신원과 같아야 교체 (그 사이 부모를 정션으로 바꾼 경합 차단)."""
+    par = Path(dst).parent
+    if not _within(par, root):
+        raise _TargetChanged(str(dst), f"부모 폴더가 승인된 루트({root}) 밖으로 풀림(정션·링크·..) — 쓰지 않음", "unsafe-held")
+    try:
+        st = os.stat(par)
+        return (st.st_dev, st.st_ino, os.path.normcase(os.path.realpath(str(par))))
+    except OSError as e:
+        raise _TargetChanged(str(dst), f"부모 폴더 확인 실패({type(e).__name__}) — 쓰지 않음", "unsafe-held")
+
+
 def _write_atomic(dst: Path, data: bytes = None, src: Path = None, expect: bytes = None, guard=None,
-                  expect_absent: bool = False, target_root: Path = None) -> None:
+                  expect_absent: bool = False, target_root: Path = None, root: Path = None) -> None:
     """대상 파일을 원자적으로 교체 (임시 파일 → os.replace) · expect 를 주면 쓰기 직전 대상이 그 내용인지 다시 확인.
-    R375 7차 검토: 백업 검증 뒤 실제 덮어쓰기 전에 대상이 바뀌는 경합 · 쓰는 도중 끊기면 반쯤 쓴 파일이 남던 것."""
+    R375 7차 검토: 백업 검증 뒤 실제 덮어쓰기 전에 대상이 바뀌는 경합 · 쓰는 도중 끊기면 반쯤 쓴 파일이 남던 것.
+    47차: root(없으면 target_root) = 승인된 쓰기 루트 — 시작 때와 교체 직전 두 번 부모 신원 검증 (파일·설정·프로필 모든 쓰기 공통)."""
+    root = root if root is not None else target_root
+    ident0 = _parent_ident(dst, root) if root is not None else None
     if expect is not None:
         _expect_check(dst, expect)
     elif expect_absent and os.path.lexists(dst):
@@ -752,6 +788,8 @@ def _write_atomic(dst: Path, data: bytes = None, src: Path = None, expect: bytes
         # R375 40차 검토 P0: 고정 목록 재확인을 교체 바로 앞에서 한 번 더 (guard 와 교체 사이 경합 창 축소)
         if guard is not None:
             guard()
+        if ident0 is not None and _parent_ident(dst, root) != ident0:   # 47차: 교체 직전 부모 신원 재확인
+            raise _TargetChanged(str(dst), "검사 뒤 부모 폴더가 바뀜(교체·정션) — 쓰지 않음", "unsafe-held")
         if expect_absent:
             # 새 파일 = 확인 뒤 대상이 생겼으면 덮지 않음 — 하드 링크는 대상이 있으면 실패(no-clobber · 원자적)
             try:
@@ -789,8 +827,14 @@ def _recovery_append(lp, rec: dict) -> bool:
     """복구 원장에 한 줄 append + fsync (내구 기록) — 실패 = False (호출부가 보류 판단 · 조용히 무시 X)."""
     if lp is None:
         return False
+    # 47차: 원장 경로(<루트>/.claude/state/…) 도 실제로 그 루트 안이어야 — .claude·state 가 정션이면 대상 밖에 쓰지 않음
+    _root = Path(lp).parents[2] if len(Path(lp).parents) > 2 else Path(lp).parent
+    if not _within(Path(lp).parent, _root):
+        return False
     try:
         lp.parent.mkdir(parents=True, exist_ok=True)
+        if not _within(Path(lp).parent, _root):
+            return False
         with open(lp, "a", encoding="utf-8") as f:
             f.write(json.dumps({"at": datetime.datetime.now().isoformat(timespec="seconds"), **rec}, ensure_ascii=False) + "\n")
             f.flush()
@@ -1169,16 +1213,33 @@ def _merge_one(target: Path, apply: bool, only: set, force: bool) -> int:
         _SNAP_CUR = None
 
 
-def _atomic_json(path: Path, obj) -> bool:
-    """내구 기록 — 임시 파일 + fsync + os.replace (중간에 끊겨도 반쯤 쓴 파일 없음) · 실패 = False (호출부가 rc 2)."""
-    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+def _atomic_json(path: Path, obj, root: Path = None) -> bool:
+    """내구 기록 — 임시 파일 + fsync + os.replace (중간에 끊겨도 반쯤 쓴 파일 없음) · 실패 = False (호출부가 rc 2).
+    47차: ⓐ 임시 이름 = PID + 무작위 · 배타 생성("x" = O_EXCL · 같은 PID 재사용·동시 실행 충돌 시 남의 임시 파일을 덮지 않음)
+    ⓑ root 를 주면 부모가 실제로 그 안일 때만 (state 정션 = 쓰지 않음) ⓒ POSIX 는 폴더도 fsync (교체 내구) · Windows 는 폴더 fsync 미지원 —
+    os.replace(MoveFileEx 교체) 까지가 보장 범위."""
+    import uuid
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.{uuid.uuid4().hex[:12]}.tmp")
     try:
+        if root is not None and not _within(path.parent, root):
+            return False
         path.parent.mkdir(parents=True, exist_ok=True)
-        with open(tmp, "w", encoding="utf-8") as f:
+        if root is not None and not _within(path.parent, root):
+            return False
+        with open(tmp, "x", encoding="utf-8") as f:
             f.write(json.dumps(obj, ensure_ascii=False, indent=0))
             f.flush()
             os.fsync(f.fileno())
         os.replace(tmp, path)
+        if os.name != "nt":
+            try:
+                dfd = os.open(str(path.parent), os.O_RDONLY)
+                try:
+                    os.fsync(dfd)
+                finally:
+                    os.close(dfd)
+            except OSError:
+                pass
         return True
     except OSError:
         try:
@@ -1266,7 +1327,8 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
         want = hashlib.sha256(data).hexdigest()
         provenance[rel] = {"blob": snap.blob(rel), "sha256": want, "written_sha256": wrote, "match": wrote == want}
 
-    def derived(key: str, dst: Path, data: bytes, base, transform: str, sources: list, pin: bool = True) -> bool:
+    def derived(key: str, dst: Path, data: bytes, base, transform: str, sources: list, pin: bool = True,
+                root: Path = None) -> bool:
         """R375 46차 P0: 설정·.mcp.json·프로필·vscode 같은 변환 결과 쓰기도 파일 전파와 같은 보호 —
         쓰기 직전 고정 재확인 · 읽은 판(base) 그대로일 때만 교체(덮지 않기 · 없던 파일은 no-clobber) · 원본 blob + 변환 결과 해시 기록."""
         if pin and _pin_key(key) in pins:
@@ -1275,9 +1337,12 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
         try:
             if pin:
                 _pin_guard(target, key)
+            _root = root if root is not None else target          # 47차: 쓰기 루트 = 대상 (메모리 프로필 = 승인된 메모리 루트)
+            if not _within(dst.parent, _root):
+                raise _TargetChanged(str(dst), f"부모 폴더가 승인된 루트({_root}) 밖으로 풀림 — 쓰지 않음", "unsafe-held")
             dst.parent.mkdir(parents=True, exist_ok=True)
             _write_atomic(dst, data=data, expect=base, expect_absent=base is None,
-                          guard=(lambda: _pin_guard(target, key)) if pin else None, target_root=target)
+                          guard=(lambda: _pin_guard(target, key)) if pin else None, target_root=target, root=_root)
         except (_TargetChanged, _PinHeld) as e:
             stats[e.kind].append(key)
             return False
@@ -1292,19 +1357,21 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
 
     def finish(rc: int) -> int:
         """46차 공통 종료 판정 (전체·--only·--only settings 단독 모두) — provenance 내구 기록 실패·쓴 바이트 불일치·
-        안전 쓰기 불가 = 2 · 복구 필요·원장 UNKNOWN·기록 실패 경고 = 최소 1 (성공으로 숨기지 않음)."""
-        if apply and provenance:
-            held = {k: stats[k] for k in _HELD_KINDS if stats.get(k)}
-            ok = _atomic_json(target / ".claude" / "state" / "kit-merge-provenance.json",
-                              {"head": _kit_head0, "files": provenance, "held": held, "complete": not held})
-            if not ok:
-                print("[오류] provenance 기록 실패 — 원본↔쓴 바이트 연결 증거 없음 · 전파 미완료", file=sys.stderr)
-                rc = 2
-            bad = [r for r, v in provenance.items() if not v["match"]]
-            if bad:
-                print(f"[오류] 쓴 바이트가 원본과 다름 {len(bad)}개: " + ", ".join(bad[:5]), file=sys.stderr)
-                rc = 2
+        안전 쓰기 불가 = 2 · 복구 필요·원장 UNKNOWN·기록 실패 경고 = 최소 1 (성공으로 숨기지 않음).
+        R375 47차 P0 증거 정확성: ⓐ 종전 complete 는 보류 목록만으로 정해 불일치·복구 UNKNOWN·기록 경고·rc 실패에도 true 가능 →
+        기록의 status·complete 를 최종 rc 와 같은 판정으로 ⓑ provenance 가 비면 기록을 안 써 이전 실행의 성공 기록이 «현재» 로 남았다 →
+        적용 실행마다 항상 기록(실행 ID·범위·스냅샷 SHA·검증 결과) ⓒ 기록 실패 = rc 2 (이전 파일은 보존하되 run_id 가 달라 현재로 해석 X)."""
+        import uuid
+        bad = [r for r, v in provenance.items() if not v["match"]]
+        if bad:
+            print(f"[오류] 쓴 바이트가 원본과 다름 {len(bad)}개: " + ", ".join(bad[:5]), file=sys.stderr)
+            rc = 2
         if stats["pin-error"] or stats["unsafe-held"]:
+            rc = 2
+        head_moved = bool(_kit_is_repo and _kit_uncommitted()[1] != _kit_head0)
+        if head_moved:
+            # 46차: 스냅샷은 확정 SHA 하나라 내용은 일관 — 다만 대상이 «최신» 이 아니므로 다시 전파 필요 표시
+            print("[오류] 전파 도중 kit HEAD 가 바뀜 — 전파 내용은 시작 시점 커밋 하나로 일관 · 최신 반영은 다시 전파 필요", file=sys.stderr)
             rc = 2
         pend, pnotes = _pending_recovery(target)
         for _d, _a, _w in pend:
@@ -1315,6 +1382,28 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
             print(f"    ⚠ 기록 실패: {_w}")
         if rc == 0 and (pend or pnotes or _REC_WARN):
             rc = 1
+        if apply:
+            held = {k: stats[k] for k in _HELD_KINDS if stats.get(k)}
+            if rc == 2:
+                status = "failed"                      # 기록 실패·불일치·안전 쓰기 불가·HEAD 이동
+            elif not provenance and held:
+                status = "all-held"                    # 쓴 것 없이 전부 보류
+            elif held or rc == 1:
+                status = "partial"                     # 일부 보류·복구 필요·원장 UNKNOWN·기록 경고
+            elif not provenance:
+                status = "no-change"                   # 쓸 것 없음 (정상)
+            else:
+                status = "complete"
+            rec = {"run_id": uuid.uuid4().hex, "at": datetime.datetime.now().isoformat(timespec="seconds"),
+                   "scope": sorted(only) if only else "all", "head": _kit_head0, "rc": rc, "status": status,
+                   "complete": status in ("complete", "no-change"),
+                   "verification": {"mismatch": bad, "recovery_pending": len(pend), "recovery_unknown": pnotes,
+                                    "record_warnings": list(_REC_WARN), "head_moved": head_moved},
+                   "files": provenance, "held": held}
+            if not _atomic_json(target / ".claude" / "state" / "kit-merge-provenance.json", rec, root=target):
+                print("[오류] provenance 기록 실패 — 이번 실행 증거 없음 · 남아 있는 이전 기록을 현재 결과로 해석 금지 · 전파 미완료",
+                      file=sys.stderr)
+                rc = 2
         return rc
 
     for tree in TREES:
@@ -1476,7 +1565,7 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
                     _drop_empty(backup, force_backup)
                 return finish(1 if held else 0)
         _rc = _report_only(target, only, stats, manifest, man_p, backup, apply, force_backup)
-        return max(_rc, finish(0))
+        return finish(_rc)                               # 47차: 기록의 rc = 최종 rc (보류 rc 1 을 기록에도)
     _merge_settings_file(target, backup, apply, report, writer=derived)
     # .mcp.json
     try:
@@ -1517,7 +1606,8 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
             if base is None or norm(base) != norm(prof):
                 report.append(f"memory → {dst}")
                 if apply:
-                    derived(key, dst, prof, base, "copy", [_prof_rel], pin=pin)
+                    derived(key, dst, prof, base, "copy", [_prof_rel], pin=pin,
+                            root=(target if pin else mem))         # 47차: 메모리 프로필은 별도 승인 루트(프로젝트 메모리 폴더)
         idx = mem / "MEMORY.md"
         line = "- [사용자 스타일 10축](user_style_profile.md) — ENFP-ADHD · 짧고 명확 · Zero-touch · 이력 먼저 (kit setup/templates 정본)\n"
         if not idx.exists() or "user_style_profile.md" not in idx.read_text(encoding="utf-8", errors="replace"):
@@ -1576,12 +1666,8 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
     if stats["kit-uncommitted"]:
         _ku = stats["kit-uncommitted"]
         print(f"    보류(kit 미커밋·미추적 — 커밋된 판만 전파) {len(_ku)}개: " + ", ".join(_ku[:10]) + (" …" if len(_ku) > 10 else ""))
-    rc = finish(0)                                       # 44·45·46차: 복구 필요·provenance·기록 실패 공통 판정
+    rc = finish(0)                                       # 44~47차: 복구 필요·provenance·기록 실패·HEAD 이동 공통 판정 (기록 = 최종 rc)
     if rc == 2 and not (stats["pin-error"] or stats["unsafe-held"]):
-        return 2
-    if _kit_is_repo and _kit_uncommitted()[1] != _kit_head0:
-        # 46차: 스냅샷은 확정 SHA 하나라 내용은 일관 — 다만 대상이 «최신» 이 아니므로 다시 전파 필요 표시
-        print("[오류] 전파 도중 kit HEAD 가 바뀜 — 전파 내용은 시작 시점 커밋 하나로 일관 · 최신 반영은 다시 전파 필요", file=sys.stderr)
         return 2
     if apply:
         _mark_prunable(backup, set(stats["stale-kit"]))
@@ -1623,18 +1709,59 @@ def _sha_file_eol(path: Path) -> str:
         return ""
 
 
+_SL_DEPS: dict = {}   # 렌더 의존 목록 재사용 (실행 1회 안)
+_SL_ROOTS = (".claude/scripts", ".claude/scripts/lib")   # 렌더 의존 파일을 찾는 폴더 (상태줄·게이트 코드가 사는 곳)
+
+
+def _render_deps() -> list:
+    """R375 48차 P0: 상태줄 구조 판정이 실제로 실행하는 코드 = design-gate.py + statusline_context.py + 그 둘이 부르는 kit 파일.
+    고정 목록이 아니라 소스에서 동적으로 찾는다 — "<이름>.py" 문자열 · import <이름> · from <이름> import 이 _SL_ROOTS 안의 실제 파일이면
+    의존으로 보고 재귀. (subprocess 로 다른 언어를 부르는 경로는 대상 아님 — 한계로 기록)"""
+    seen, todo = [], [".claude/scripts/design-gate.py", ".claude/scripts/statusline_context.py"]
+    while todo:
+        rel = todo.pop()
+        if rel in seen:
+            continue
+        seen.append(rel)
+        try:
+            txt = (KIT / rel).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        names = set(re.findall(r"[\"']([\w.-]+)\.py[\"']", txt))
+        names |= set(re.findall(r"^\s*(?:from|import)\s+([A-Za-z_]\w*)", txt, re.M))
+        for n in names:
+            for root in _SL_ROOTS:
+                cand = f"{root}/{n}.py"
+                if cand not in seen and (KIT / cand).is_file():
+                    todo.append(cand)
+    return sorted(seen)
+
+
 def _kit_statusline_verdict():
     """kit 정본 상태줄을 디자인 게이트(design-gate.py · 신뢰된 정본)로 한 번 렌더해 승인 기준선과 구조 비교.
     → (True|False|None, 문구) · None = 렌더 실패·비정상 종료·빈 출력·기준선 없음 (UNKNOWN).
     R375 43차 검토 P0/P1: 종전은 대상 저장소의 상태줄 스크립트를 현재 환경 그대로 실행(신뢰 안 된 코드 실행 · returncode 미검사)하고
-    첫 │ 앞 라벨만 비교(오른쪽 누락·폭 차이 놓침 · kit 도 같이 틀리면 성공)했고 대상마다 kit 를 다시 렌더(최대 60초씩)했다."""
-    # 44차: 캐시 = 같은 kit 상태(HEAD + 상태줄 정본 해시 + 기준선 해시)일 때만 재사용 — 실행 중 kit 이 바뀌면 다시 판정
+    첫 │ 앞 라벨만 비교(오른쪽 누락·폭 차이 놓침 · kit 도 같이 틀리면 성공)했고 대상마다 kit 를 다시 렌더(최대 60초씩)했다.
+    48차 P0 신뢰 경계: 종전은 statusline_context.py·기준선만 커밋 판과 대조하고 작업 트리 design-gate.py 를 그대로 실행했다 →
+      렌더가 실제로 실행하는 의존 파일 전부(_render_deps)가 전파 스냅샷(커밋 판)과 같을 때만 렌더 · 하나라도 다르거나 커밋에 없거나 읽기 실패 = UNKNOWN.
+    48차 P1 비용: 종전은 캐시 확인 전마다 git rev-parse(최대 30초)·두 파일 전체 해시 → 키 = 스냅샷 SHA(프로세스 호출 없음) + 의존 파일 크기·수정 시각."""
+    snap_head = _SNAP_CUR.head if _SNAP_CUR is not None else ""
+    if not snap_head:
+        return (None, "전파 스냅샷 없음 — 커밋 판 기준 렌더 불가 (UNKNOWN)")
+    def _stamp(rels):
+        out = []
+        for r in rels:
+            st = (KIT / r).stat()
+            out.append((r, st.st_mtime_ns, st.st_size))
+        return tuple(out)
     try:
-        hd = subprocess.run(["git", "-C", str(KIT), "rev-parse", "HEAD"], capture_output=True, text=True, timeout=30).stdout.strip()
-    except (OSError, subprocess.SubprocessError):
-        hd = ""
-    key = (hd, _sha_file(KIT / ".claude" / "scripts" / "statusline_context.py"),
-           _sha_file(KIT / ".claude" / "design-baseline" / "statusline.json"))
+        prev = _SL_DEPS.get("deps")                      # 의존 목록도 파일 크기·수정 시각이 그대로면 다시 찾지 않음
+        deps = prev if prev and _SL_DEPS.get("stamp") == _stamp(prev) else _render_deps()
+        _SL_DEPS.update(deps=deps, stamp=_stamp(deps))
+        stamp = _stamp(deps + [".claude/design-baseline/statusline.json"])
+    except OSError as e:
+        return (None, f"렌더 의존 파일 확인 실패({type(e).__name__}) (UNKNOWN)")
+    key = (snap_head, stamp)
     if _SL_KIT.get("key") == key and "v" in _SL_KIT:
         return _SL_KIT["v"]
     _SL_KIT.clear()
@@ -1643,14 +1770,17 @@ def _kit_statusline_verdict():
     v = (None, "kit 구조 판정 불가 (UNKNOWN)")
     try:
         dgp = KIT / ".claude" / "scripts" / "design-gate.py"
-        # 46차 P0: 기준선은 전파 스냅샷 판 · 렌더는 작업 트리 코드를 쓰므로 작업 트리 = 커밋 판일 때만 판정 (아니면 UNKNOWN)
-        #   줄끝만 다른 것(작업 트리 CRLF 체크아웃 · blob LF)은 같은 판 — 종전 원본 바이트 비교는 4곳 모두 거짓 UNKNOWN (46차 전파 실측)
-        for _r in (".claude/scripts/statusline_context.py", ".claude/design-baseline/statusline.json"):
+        # 46차: 줄끝만 다른 것(작업 트리 CRLF 체크아웃 · blob LF)은 같은 판 · 48차: 대조 범위 = 렌더 의존 파일 전부 + 기준선
+        for _r in deps + [".claude/design-baseline/statusline.json"]:
             try:
                 _kb, _wb = _kit_src(_r), (KIT / _r).read_bytes()
-            except OSError:
-                _kb, _wb = None, None
-            if _kb is None or _wb is None or _kb.replace(b"\r\n", b"\n") != _wb.replace(b"\r\n", b"\n"):
+            except OSError as e:
+                _SL_KIT["v"] = (None, f"{_r} 읽기 실패({type(e).__name__}) — 커밋 판 기준 렌더 불가 (UNKNOWN)")
+                return _SL_KIT["v"]
+            if _kb is None:
+                _SL_KIT["v"] = (None, f"렌더 의존 {_r} 가 전파 커밋에 없음(미커밋 파일) — 신뢰된 판 아님 (UNKNOWN)")
+                return _SL_KIT["v"]
+            if _kb.replace(b"\r\n", b"\n") != _wb.replace(b"\r\n", b"\n"):
                 _SL_KIT["v"] = (None, f"kit 작업 트리 {_r} 가 전파 커밋 판과 다름 — 커밋 판 기준 렌더 불가 (UNKNOWN)")
                 return _SL_KIT["v"]
         base = json.loads(_kit_src(".claude/design-baseline/statusline.json").decode("utf-8"))

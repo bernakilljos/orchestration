@@ -216,3 +216,37 @@ def test_junction_or_symlink_dirs_are_not_followed(proj, monkeypatch):
             pytest.skip("링크·정션 생성 불가")
     out, unknown, unbounded = m._matches(str(proj), str(proj / "guide.txt"), "foo")
     assert not any("setup/templates" in o for o in out)        # 경계 밖(정션 너머) 파일로 «참조 있음» 을 만들지 않음
+
+
+def test_start_dir_junction_is_not_entered(proj, monkeypatch):
+    """R375 47차 P1: 시작 폴더 자체가 정션이면 scandir 로 그대로 들어갔다 → 진입 X · 개수 모름."""
+    import shutil as sh
+    m, common = _load()
+    outside = proj.parent / (proj.name + "_tpl_out")
+    sh.copytree(proj / "setup" / "templates", outside)
+    sh.rmtree(proj / "setup" / "templates")
+    try:
+        os.symlink(outside, proj / "setup" / "templates", target_is_directory=True)
+    except (OSError, NotImplementedError):
+        r = subprocess.run(["cmd", "/c", "mklink", "/J", str(proj / "setup" / "templates"), str(outside)], capture_output=True)
+        if r.returncode != 0:
+            pytest.skip("링크·정션 생성 불가")
+    out, unknown, unbounded = m._matches(str(proj), str(proj / "guide.txt"), "foo")
+    assert not any("setup/templates" in o for o in out) and unbounded is True
+
+
+def test_reparse_check_failure_counts_as_unknown(proj, monkeypatch):
+    """47차 P1: _reparse 의 stat 실패를 정상 제외로 숨겼다 → 미확인으로 셈."""
+    m, common = _load()
+    monkeypatch.setattr(m, "_reparse", lambda e: None)
+    out, unknown, unbounded = m._matches(str(proj), str(proj / "guide.txt"), "foo")
+    assert unknown > 0
+
+
+def test_entry_cap_marks_scope_unbounded(proj, monkeypatch):
+    m, common = _load()
+    for i in range(50):
+        (proj / ".claude" / "rules" / f"x{i:02d}.md").write_text("무관\n", encoding="utf-8")
+    monkeypatch.setattr(m, "_MAX_ENTRIES", 10, raising=False)
+    out, unknown, unbounded = m._matches(str(proj), str(proj / "guide.txt"), "foo")
+    assert unbounded is True

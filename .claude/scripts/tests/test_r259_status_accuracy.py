@@ -621,3 +621,31 @@ def test_r375e_mcp_status_per_server_and_registered_diff(tmp_path):
     assert st["missing"] == ["gamma"]                                   # 등록됐는데 목록에 없음
     assert st["unregistered"] == ["plugin-x"]                           # 다른 프로젝트 등록(nope)은 섞이지 않음
     assert not (root / ".claude/state/mcp-status.json").exists()        # 격리 경로에만 씀
+
+
+def test_r375_47_item_commit_link_records_existence_and_remote_reach(tmp_path, monkeypatch):
+    """R375 47차 (원장 항목 7): 작업 원장 항목 ↔ 커밋·원격 도달 — 커밋 제목 번호가 아니라 원장에 SHA 를 직접 연결.
+    없는 SHA 는 거부(기록 안 함) · push 전 = 원격 미도달 · push 뒤 같은 SHA 재연결 = 도달로 갱신."""
+    import subprocess as sp
+    L = _ledger(tmp_path, monkeypatch)
+    repo, bare = tmp_path / "repo", tmp_path / "remote.git"
+    sp.run(["git", "init", "-q", "--bare", str(bare)], check=True)
+    repo.mkdir()
+    for a in (["init", "-q"], ["config", "user.email", "t@t"], ["config", "user.name", "t"],
+              ["remote", "add", "origin", str(bare)]):
+        sp.run(["git", "-C", str(repo), *a], check=True)
+    (repo / "f.txt").write_text("x\n", encoding="utf-8")
+    sp.run(["git", "-C", str(repo), "add", "-A"], check=True)
+    sp.run(["git", "-C", str(repo), "commit", "-qm", "작업"], check=True)
+    sha = sp.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    monkeypatch.setattr(L, "ROOT", repo)
+    assert L.cmd_item("R1", "1", "done", "증거", ["0" * 40]) == 2               # 없는 커밋 = 거부
+    assert "commits" not in L._load()["requests"][0]["items"][0]
+    assert L.cmd_item("R1", "1", "done", "증거", [sha[:10]]) == 0
+    c = L._load()["requests"][0]["items"][0]["commits"]
+    assert c[0]["sha"] == sha and c[0]["reached"] is False                       # push 전 = 미도달
+    br = sp.run(["git", "-C", str(repo), "branch", "--show-current"], capture_output=True, text=True).stdout.strip()
+    sp.run(["git", "-C", str(repo), "push", "-q", "origin", br], check=True, capture_output=True)
+    assert L.cmd_item("R1", "1", "done", "증거", [sha]) == 0
+    c = L._load()["requests"][0]["items"][0]["commits"]
+    assert len(c) == 1 and c[0]["reached"] is True and c[0]["remote"] == [f"origin/{br}"]

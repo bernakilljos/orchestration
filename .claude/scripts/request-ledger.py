@@ -682,8 +682,39 @@ def item_counts(r: dict) -> tuple:
     return sum(1 for x in items if x.get("state") in ("done", "na")), len(items)
 
 
-def cmd_item(rid: str, idx: str, state: str, evidence: str = "") -> int:
-    """하위 항목 상태 기록 · idx = 항목 번호(i) 1개 또는 쉼표·범위 (예: 1,3,5-7) · done·na 는 근거 필수."""
+def _commit_evidence(shas) -> list:
+    """R375 47차 P1 (원장 항목 7): 작업 원장 항목 ↔ 커밋·원격 도달 증거 — 커밋 제목의 요청 번호가 아니라 원장 항목에 SHA 를 직접 연결.
+    각 SHA 를 실제 커밋으로 확인(없으면 ValueError) · 원격 추적 가지에 들어 있는지(git branch -r --contains) 를 확인한 시각과 함께 기록.
+    원격 도달은 «이 PC 가 마지막으로 fetch 한 원격 추적 가지 기준» (fetch 안 했으면 늦게 보일 수 있음 — 기록에 기준 명시)."""
+    import subprocess
+    out = []
+    for sha in shas or []:
+        sha = (sha or "").strip()
+        if not sha:
+            continue
+        try:
+            r = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--verify", "-q", sha + "^{commit}"],
+                               capture_output=True, text=True, timeout=30)
+        except (OSError, subprocess.SubprocessError) as e:
+            raise ValueError(f"git 실행 실패 ({type(e).__name__})")
+        full = r.stdout.strip()
+        if r.returncode != 0 or not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", full):
+            raise ValueError(f"커밋 아님·없음: {sha}")
+        try:
+            br = subprocess.run(["git", "-C", str(ROOT), "branch", "-r", "--contains", full, "--format=%(refname:short)"],
+                                capture_output=True, text=True, timeout=30)
+            remote = sorted({b.strip() for b in br.stdout.splitlines() if b.strip() and not b.strip().endswith("/HEAD")}) \
+                if br.returncode == 0 else None
+        except (OSError, subprocess.SubprocessError):
+            remote = None
+        out.append({"sha": full, "remote": remote, "reached": bool(remote), "basis": "원격 추적 가지(마지막 fetch 기준)",
+                    "checked_at": datetime.now().isoformat(timespec="seconds")})
+    return out
+
+
+def cmd_item(rid: str, idx: str, state: str, evidence: str = "", commits=None) -> int:
+    """하위 항목 상태 기록 · idx = 항목 번호(i) 1개 또는 쉼표·범위 (예: 1,3,5-7) · done·na 는 근거 필수.
+    47차: --commit <sha> (여러 번) = 실제 커밋 확인 + 원격 도달 증거를 항목에 연결 (없는 SHA = 거부 · 기록 안 함)."""
     if state not in ITEM_STATES[1:]:
         print(f"[ledger] ✗ 상태는 done·partial·na 중 하나", file=sys.stderr)
         return 2
@@ -698,6 +729,11 @@ def cmd_item(rid: str, idx: str, state: str, evidence: str = "") -> int:
             want |= set(range(a, b + 1))
         elif part.isdigit():
             want.add(int(part))
+    try:
+        cev = _commit_evidence(commits)
+    except ValueError as e:
+        print(f"[ledger] ✗ 커밋 연결 거부: {e}", file=sys.stderr)
+        return 2
     data = _load()
     for r in (data or {}).get("requests", []):
         if r["id"].lower() == rid.lower():
@@ -707,6 +743,8 @@ def cmd_item(rid: str, idx: str, state: str, evidence: str = "") -> int:
                 return 2
             for x in hit:
                 x["state"], x["evidence"] = state, evidence[:200]
+                if cev:                                  # 같은 SHA 다시 연결 = 원격 도달 재확인(최신 값으로 교체)
+                    x["commits"] = [c for c in x.get("commits") or [] if c.get("sha") not in {n["sha"] for n in cev}] + cev
             _save(data)
             d, t = item_counts(r)
             print(f"[ledger] {rid} 항목 {sorted(want)} → {state} · {d}/{t}")
@@ -1322,6 +1360,7 @@ def main() -> int:
     p_item.add_argument("idx", help="항목 번호 (예: 3 · 1,4 · 2-5)")
     p_item.add_argument("state", help="done · partial · na")
     p_item.add_argument("--evidence", default="", help="done=실행 증거 · na=해당 없음 사유")
+    p_item.add_argument("--commit", action="append", default=[], help="47차: 연결할 커밋 SHA (여러 번) — 실재·원격 도달 확인 후 기록")
     p_ia = sub.add_parser("item-add")    # R354 보고 뒤 남은 일 (owner claude·external)
     p_ia.add_argument("rid")
     p_ia.add_argument("text")
@@ -1372,7 +1411,7 @@ def _dispatch(ap, args) -> int:
     if args.op == "invalid-registration":
         return cmd_invalid_registration(args.rid, args.reason, args.detected_by)
     if args.op == "item":
-        return cmd_item(args.rid, args.idx, args.state, args.evidence)
+        return cmd_item(args.rid, args.idx, args.state, args.evidence, args.commit)
     if args.op == "item-add":
         return cmd_item_add(args.rid, args.text, args.owner)
     if args.op == "items":
@@ -1382,6 +1421,9 @@ def _dispatch(ap, args) -> int:
                 print(f"{r['id']} 하위 요구사항 {d}/{t}")
                 for x in r.get("items") or []:
                     print(f"  {x['i']:>2} [{x['state']:7s}]{' [external]' if x.get('owner') == 'external' else ''} {x['text'][:90]}" + (f"  ← {x['evidence'][:60]}" if x.get("evidence") else ""))
+                    for c in x.get("commits") or []:   # 47차: 연결된 커밋·원격 도달
+                        print(f"       커밋 {c['sha'][:10]} · 원격 " + (", ".join(c["remote"]) if c.get("remote")
+                              else ("미도달" if c.get("remote") == [] else "확인 실패")) + f" ({c.get('checked_at', '')})")
                 return 0
         return 2
     if args.op == "status":
