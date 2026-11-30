@@ -427,6 +427,8 @@
     ◆ 검증 & 기본 (다른 훅들)
       protect-critical-files        config.py/settings.json 수정 차단
       post-impl-verify              구현 후 문법/인코딩 + 보호파일 검증
+      hook-worker-failure           워커 실패를 .claude/learning/failure-patterns.json 에 기록
+                                    (11-30: python -c 셋이 UTF-8 표준입력을 cp949 로 읽어 명령 앞 500자 자르기가 잘못 읽힌 글자 단위로 잘렸다 → 기록 끝이 깨진 바이트 · python -X utf8 · lottoclaude 71de46cf7)
       check-sync-drift              plugins/ ↔ .claude/ drift·orphan 자동 점검
       check-claude-md-size          CLAUDE.md/AGENTS.md 500줄+ 경고
       check-indentation             md/json/yaml/sh 탭+스페이스 혼용 검출
