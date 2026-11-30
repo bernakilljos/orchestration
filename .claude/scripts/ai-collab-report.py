@@ -214,28 +214,64 @@ def _work_head() -> str:
     #   → 정본 = 이 작업본의 reflog 가 «commit» 으로 기록한 커밋 (로컬 전용 기록 · 다른 PC 커밋은 merge/pull 로만 들어와 제외)
     #     중 HEAD 의 조상이고 게시 전용이 아닌 최신 것 · reflog 가 없을 때(새 clone·CI)만 first-parent 전체(상한 없음) ·
     #     둘 다 없으면 "" (HEAD 로 추측하지 않음 · 호출자가 실패 처리)
-    for c, _ts in _local_commits():
+    # R375 39차 검토 P0: 위 주석과 달리 로컬 기록이 있어도 유효 후보가 없으면 무조건 first-parent 로 넘어가
+    #   다른 PC 커밋(fast-forward)을 작업 커밋으로 잡을 수 있었다 → first-parent 는 로컬 기록이 «전혀 없을 때만» ·
+    #   로컬 기록이 있는데 HEAD 조상인 작업 커밋이 없음 / reflog 를 상한까지 읽고도 못 찾음 = "" (판정 불가 · 추측 X)
+    #   같은 poll 안 여러 경로의 반복 호출은 _PCACHE 로 1회만 (잠금 보유 시간)
+    if _PCACHE.get("on") and "wh" in _PCACHE:
+        return _PCACHE["wh"]
+    wh = ""
+    locs = _local_commits()
+    for c, _ts in locs:
         if _is_ancestor(c, "HEAD") and not _publication_only(c):
-            return c
-    for c in _git("rev-list", "--first-parent", "--no-merges", "HEAD").splitlines():
-        if not _publication_only(c):
-            return c
-    return ""
+            wh = c
+            break
+    else:
+        if not locs and not _PCACHE.get("lc_trunc"):
+            for c in _git("rev-list", "--first-parent", "--no-merges", "HEAD").splitlines():
+                if not _publication_only(c):
+                    wh = c
+                    break
+    if _PCACHE.get("on"):
+        _PCACHE["wh"] = wh
+    return wh
+
+
+_PCACHE: dict = {}       # 한 번의 poll 안에서만 쓰는 git 조회 결과 (poll 시작·끝에 비움 · 다른 명령은 매번 새로 계산)
+# reflog 실제 형식 (11-30 실측): "pull -q --rebase --autostash origin main (pick): …" · "rebase (pick): …" · "rebase -i (squash): …"
+_LOCAL_PICK = re.compile(r"(commit( \((amend|initial)\))?|cherry-pick|(pull|rebase)\b[^:(]* \((pick|reword|edit|squash|fixup)\)):")
+
+
+def _reflog_max() -> int:
+    try:
+        return max(50, int(os.environ.get("AI_COLLAB_REFLOG_MAX", "5000")))
+    except ValueError:
+        return 5000
 
 
 def _local_commits() -> list:
     """이 작업본에서 직접 만든 커밋 [(해시, reflog 시각 epoch)] 최신순 — HEAD reflog 의 commit·commit (amend)·commit (initial).
     merge·pull·fetch·reset·checkout 로 들어온 커밋(다른 PC 작업)은 넣지 않는다. 같은 해시는 처음(최신) 1번만."""
+    # R375 39차 검토: ⓐ reflog 전체 무제한 읽기 → 최근 AI_COLLAB_REFLOG_MAX 항목(기본 5000)까지 · 상한에 닿으면
+    #   _PCACHE["lc_trunc"] (못 찾음 = 판정 불가 · first-parent 추측 X) ⓑ rebase·cherry-pick 으로 이 작업본에서 다시 만든
+    #   커밋도 로컬 작업 (pull --rebase 의 pick = 내 커밋 재적용) · 병합 커밋·fetch·reset·checkout 은 제외
+    if _PCACHE.get("on") and "lc" in _PCACHE:
+        return _PCACHE["lc"]
     out, seen = [], set()
-    for ln in _git("reflog", "--date=unix", "--format=%H%x1f%gd%x1f%gs", "HEAD").splitlines():
+    lim = _reflog_max()
+    lines = _git("reflog", "-n", str(lim), "--date=unix", "--format=%H%x1f%gd%x1f%gs", "HEAD").splitlines()
+    _PCACHE["lc_trunc"] = len(lines) >= lim
+    for ln in lines:
         p = ln.split("\x1f")
         if len(p) < 3 or p[0] in seen:
             continue
-        if not re.match(r"commit( \((amend|initial)\))?:", p[2]):
+        if not _LOCAL_PICK.match(p[2]):
             continue
         m = re.search(r"\{(\d+)\}", p[1])
         seen.add(p[0])
         out.append((p[0], int(m.group(1)) if m else 0))
+    if _PCACHE.get("on"):
+        _PCACHE["lc"] = out
     return out
 
 
@@ -936,28 +972,48 @@ _DIFF_LINES_MAX = 4000        # 줄 단위 순서 비교(SequenceMatcher · 최�
 def _line_diff(a: list, b: list) -> list:
     """이전 판 a → 새 판 b 의 삭제(- )·추가(+ ) 줄. R375 38차 검토 P0: autojunk=False 순서 비교는 반복 줄이 많은 장문에서
     비용이 제곱으로 커진다 → 두 판 합이 상한 이하일 때만 순서 비교 · 넘으면 줄 개수 차이(Counter)로 선형 시간 (순서 대신 개수 보존)."""
-    if len(a) + len(b) <= _DIFF_LINES_MAX:
+    # R375 39차 검토 P0: 개수 비교(Counter)는 같은 줄 집합의 순서 변경(제약·예외 위치 이동)을 잃고, 순서 변경과 추가가
+    #   섞이면 추가만 전달됐다 → ① 공통 앞·뒤 줄을 선형으로 떼어 낸 가운데만 비교 (대부분의 수정은 여기서 정확한 순서 비교)
+    #   ② 가운데도 상한을 넘으면 개수 비교 + 순서 변경 검사(남은 공통 줄의 순서가 두 판에서 다른가 · 선형) →
+    #   다르면 맨 앞에 _REORDER_MARK (전달 쪽이 «전체판 검증 필요» 로 표시 · 위치를 추측해 보여 주지 않음)
+    p, n = 0, min(len(a), len(b))
+    while p < n and a[p] == b[p]:
+        p += 1
+    q = 0
+    while q < n - p and a[len(a) - 1 - q] == b[len(b) - 1 - q]:
+        q += 1
+    ma, mb = a[p:len(a) - q], b[p:len(b) - q]
+    if len(ma) + len(mb) <= _DIFF_LINES_MAX:
         import difflib
         out = []
-        for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, ma, mb, autojunk=False).get_opcodes():
             if tag in ("delete", "replace"):
-                out += ["- " + ln for ln in a[i1:i2]]
+                out += ["- " + ln for ln in ma[i1:i2]]
             if tag in ("insert", "replace"):
-                out += ["+ " + ln for ln in b[j1:j2]]
+                out += ["+ " + ln for ln in mb[j1:j2]]
         return out
     from collections import Counter
-    ca, cb = Counter(a), Counter(b)
+    ca, cb = Counter(ma), Counter(mb)
     gone, add = ca - cb, cb - ca
-    out = []
-    for ln in a:                       # 이전 판 순서대로 사라진 줄
+    out, kept_a, kept_b = [], [], []
+    for ln in ma:                      # 이전 판 순서대로 사라진 줄
         if gone[ln] > 0:
             out.append("- " + ln)
             gone[ln] -= 1
-    for ln in b:                       # 새 판 순서대로 생긴 줄
+        else:
+            kept_a.append(ln)
+    for ln in mb:                      # 새 판 순서대로 생긴 줄
         if add[ln] > 0:
             out.append("+ " + ln)
             add[ln] -= 1
+        else:
+            kept_b.append(ln)
+    if kept_a != kept_b:
+        out.insert(0, _REORDER_MARK)
     return out
+
+
+_REORDER_MARK = "! 순서 변경 있음 — 장문이라 줄 위치를 보존해 비교하지 못함 · 전체판을 읽어 위치를 확인할 것"
 
 
 def _read_blob(blob: str):
@@ -1011,7 +1067,8 @@ def _delivery_text(st: dict, path: str, blob: str, prev_inflight: str = "") -> s
         body = "\n".join(diff)
         if body.strip():
             cut = len(body) > _DELIVER_DIFF_MAX
-            return (f"{note} 이전 판 {prev[0][:8]} 대비 바뀐 줄만 (- 삭제 · + 추가){' (바뀐 줄도 잘림 — 전체 명령으로 읽을 것)' if cut else ''}\n"
+            full_req = " [전체판 검증 필요]" if diff and diff[0] == _REORDER_MARK else ""
+            return (f"{note}{full_req} 이전 판 {prev[0][:8]} 대비 바뀐 줄만 (- 삭제 · + 추가){' (바뀐 줄도 잘림 — 전체 명령으로 읽을 것)' if cut else ''}\n"
                     + body[:_DELIVER_DIFF_MAX])
     fm_end = full.find("\n---", 4) + 4 if full.startswith("---") else 0
     last = full.rfind("\n## ")
@@ -1041,7 +1098,14 @@ def cmd_poll() -> int:
         return 4
     # R375 38차 검토 P0: 네트워크 fetch(최대 60초)까지 state 잠금을 쥐면 report·ack 가 그동안 막힌다 →
     #   잠금은 state 읽기→판정→쓰기 구간(_poll_apply)만
-    return _poll_apply()
+    # R375 39차 검토: 잠금 밖에서 reflog·작업 커밋을 미리 계산해 두고(_PCACHE) 잠금 안에서는 재사용 · 끝나면 비움
+    _PCACHE.clear()
+    _PCACHE["on"] = True                         # 재사용은 이 poll 안에서만 (다른 명령·다음 poll 은 새로 계산)
+    try:
+        _work_head()
+        return _poll_apply()
+    finally:
+        _PCACHE.clear()
 
 
 @_locked
@@ -1109,12 +1173,19 @@ def _poll_apply() -> int:
                     t_at = float("inf")
                 local = {c for c, ts in _local_commits() if ts >= t_at - 1}
                 alive = any(c in local for c, _s in _commits_for(m_rid.group(2), cur["wh"], wh))
-            if alive and cur.get("sid") and _session_tag() and cur["sid"] != _session_tag():
+            # R375 39차 검토 P0: ⓐ sid 한쪽이 없으면(세션 밖 실행·옛 기록) 생존 확정 X — 양쪽이 있고 같을 때만
+            #   ⓑ 다른 세션이 poll 했다는 사실만으로 받은 세션이 죽었다고 확정 X → 상한(_hold_sec) 전까지는 재전달도
+            #   갱신도 하지 않고 처리 중으로 둠 (두 세션이 동시에 살아 있을 수 있음) · 상한 뒤에는 재전달
+            sid_cur, sid_now = cur.get("sid") or "", _session_tag()
+            if alive and not (sid_cur and sid_now and sid_cur == sid_now):
                 alive = False
             if alive and hold < _hold_sec():
                 inflight[path] = {**cur, "at": now.isoformat(timespec="seconds"), "wh": wh}
                 busy.append(path)
                 changed = True
+                continue
+            if sid_cur and sid_now and sid_cur != sid_now and hold < _hold_sec():
+                busy.append(path)
                 continue
         # R375 34차 검토 P0: 종전 bool(cur) = 이 경로에 예전 판 기록만 있어도 true → 새 판(2666860d)이 «재전달» 로 보였다 ·
         #   재전달 = 같은 판을 다시 보냄일 때만 (새 판은 즉시 전달 · 표시 false)
@@ -1122,7 +1193,9 @@ def _poll_apply() -> int:
         if text is None:                       # R375 37차 검토 P0: 읽기·해시 검증 실패 = 전달·수신 기록 X (다음 주기 재시도)
             unread.append(path)
             continue
-        new.append({"path": path, "blob": blob, "text": text, "redelivery": same})
+        # R375 39차 검토: 순서 변경을 보존하지 못한 전달 = 전체판 읽기가 필요하다는 표시를 따로 (전달 ≠ 읽음 · ACK 는 보고·ack 가)
+        new.append({"path": path, "blob": blob, "text": text, "redelivery": same,
+                    "full_read_required": "[전체판 검증 필요]" in text.split("\n", 1)[0]})
         inflight[path] = {"blob": blob, "at": now.isoformat(timespec="seconds"), "n": (n + 1) if same else 0,
                           "first": (cur.get("first") or cur.get("at")) if same else now.isoformat(timespec="seconds"),
                           "wh": _work_head(), "sid": _session_tag()}

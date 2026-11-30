@@ -62,15 +62,70 @@ def test_pinned_file_is_kept_and_reported(env, capsys):
     assert "pinned" in capsys.readouterr().out
 
 
-def test_pin_missing_file_still_copied(env):
-    """고정은 있는 파일을 지키는 것 — 대상에 없으면 종전대로 새로 넣는다."""
+def test_pin_missing_file_not_recreated(env):
+    """R375 39차 검토: 고정 = 대상이 경로를 소유 (내용·존재) — 대상이 지운 고정 파일을 전파가 되살리지 않는다 (삭제 의도 보존)."""
     m, tgt, run = env
     (tgt / REL).unlink()
     (tgt / ".claude" / "state" / "kit-merge-pin.txt").write_text(REL + "\n", encoding="utf-8")
-    assert run("--apply") == 0
-    assert (tgt / REL).read_text(encoding="utf-8") == "kit 새 판\n"
+    assert run("--apply") == 1
+    assert not (tgt / REL).exists()
 
 
-def test_read_pins_bad_file_is_empty(tmp_path):
+def test_read_pins_missing_is_empty(tmp_path):
     m = _load()
     assert m._read_pins(tmp_path) == set()
+
+
+def test_read_pins_bad_encoding_or_unreadable_is_error(tmp_path):
+    """R375 39차 검토 P0: 종전 시험은 손상 파일을 만들지 않았다 — 실제 잘못된 인코딩·읽을 수 없는 경로(디렉터리)는 None."""
+    m = _load()
+    st = tmp_path / ".claude" / "state"
+    st.mkdir(parents=True)
+    (st / "kit-merge-pin.txt").write_bytes(b"\xff\xfe\x00broken \x80\n")
+    assert m._read_pins(tmp_path) is None
+    (st / "kit-merge-pin.txt").unlink()
+    (st / "kit-merge-pin.txt").mkdir()
+    assert m._read_pins(tmp_path) is None
+
+
+def test_bad_pin_file_holds_all_writes(env, capsys):
+    """고정 목록을 못 읽으면 보호 파일을 덮지 않고 전파 전체를 명시적 실패(2)로 보류."""
+    m, tgt, run = env
+    (tgt / ".claude" / "state" / "kit-merge-pin.txt").write_bytes(REL.encode() + b"\n\xff\x80\n")
+    assert run("--apply") == 2
+    assert (tgt / REL).read_text(encoding="utf-8") == "kit 옛 판 (대상이 되돌림)\n"
+    assert "고정 목록을 읽지 못함" in capsys.readouterr().err
+
+
+def test_pin_added_after_start_is_respected(env, monkeypatch):
+    """R375 39차 검토 P0: 고정 확인(전파 시작) 뒤 쓰기 직전에 대상이 고정을 추가하는 경합 → 쓰기 직전 재확인으로 덮지 않음."""
+    m, tgt, run = env
+    real = m.shutil.copy2
+
+    def copy_then_pin(a, b, *k, **kw):             # 백업 복사(쓰기 직전 단계) 중 대상이 고정을 추가
+        r = real(a, b, *k, **kw)
+        (tgt / ".claude" / "state" / "kit-merge-pin.txt").write_text(REL + "\n", encoding="utf-8")
+        return r
+    monkeypatch.setattr(m.shutil, "copy2", copy_then_pin)
+    assert run("--apply") == 1
+    assert (tgt / REL).read_text(encoding="utf-8") == "kit 옛 판 (대상이 되돌림)\n"
+
+
+def test_pin_key_normalizes_case_on_windows_and_dot_prefix(env):
+    m, tgt, run = env
+    assert m._pin_key(" ./" + REL.replace("/", "\\") + " ") == m._pin_key(REL)
+    if m.os.name == "nt":
+        assert m._pin_key(REL.upper()) == m._pin_key(REL)
+        (tgt / ".claude" / "state" / "kit-merge-pin.txt").write_text(REL.upper() + "\n", encoding="utf-8")
+        assert run("--apply") == 1
+        assert (tgt / REL).read_text(encoding="utf-8") == "kit 옛 판 (대상이 되돌림)\n"
+
+
+def test_force_does_not_override_pin(env):
+    """--force 경로도 고정을 넘지 않는다."""
+    m, tgt, run = env
+    (tgt / ".claude" / "state" / "kit-merge-pin.txt").write_text(REL + "\n", encoding="utf-8")
+    assert run("--apply", "--force") == 1
+    assert (tgt / REL).read_text(encoding="utf-8") == "kit 옛 판 (대상이 되돌림)\n"
+
+

@@ -685,8 +685,9 @@ def _lease_kit(tmp_path):
     return r, other
 
 
-def test_r375_lease_renewed_while_work_commits_progress(tmp_path):
+def test_r375_lease_renewed_while_work_commits_progress(tmp_path, monkeypatch):
     """R375 36차 검토 P0: 임대가 끝나도 전달 뒤 새 작업 커밋이 있으면(세션 살아 있음) 같은 판 재전달 X · 임대만 갱신."""
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "같은-세션")       # 39차: 세션 태그 양쪽 일치가 생존 조건
     r, _ = _lease_kit(tmp_path)
     _set_inflight(r, at=3600)
     _commit_msg(r, "w.txt", "w", "fix: 처리 중 R1")
@@ -838,7 +839,7 @@ def test_r375_38_live_owner_lock_not_reclaimed_by_forged_or_old_record(tmp_path)
             except OSError:
                 pass                                # OS 잠금 영역 쓰기가 막힐 수 있음 = 그 자체로 보호
     rc = subprocess.run([sys.executable, "-X", "utf8", "-c", _LOCK_TRY, str(SCRIPT)], env=_lock_env(tmp_path),
-                        capture_output=True, text=True)
+                        capture_output=True, text=True, encoding="utf-8", errors="replace")   # cp949 디코딩 실패 = stderr None
     assert rc.returncode == 2 and "잠금 대기 시간 초과" in rc.stderr, (rc.returncode, rc.stderr)
     assert p.wait(30) == 0
 
@@ -953,16 +954,136 @@ def test_r375_38_lease_not_renewed_by_same_request_commit_from_other_pc(tmp_path
 
 
 def test_r375_38_lease_not_renewed_for_other_session(tmp_path, monkeypatch):
-    """전달을 받은 세션과 지금 확인하는 세션이 다르면(받은 세션이 끊김) 이 작업본의 R1 커밋이 있어도 갱신 X → 재전달."""
+    """전달을 받은 세션과 지금 확인하는 세션이 다르면 이 작업본의 R1 커밋이 있어도 갱신 X.
+    R375 39차 검토 P0: 다른 세션이 poll 했다는 사실만으로 받은 세션 사망 확정 X → 상한 전에는 재전달도 하지 않고
+    처리 중(rc 3 · 임대 시각 그대로) · 상한(첫 전달부터) 지나면 재전달."""
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "받은-세션")
     r, _ = _lease_kit(tmp_path)
     _set_inflight(r, at=3600)
     _commit_msg(r, "w.txt", "w", "fix: 처리 중 R1")
+    at0 = _state(r)["inflight"][".ai-collab/reviews/R1.md"]["at"]
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "지금-세션")
+    held = _run(r, "poll")
+    assert held.returncode == 3 and "판 A" not in held.stdout, (held.stdout, held.stderr)
+    assert _state(r)["inflight"][".ai-collab/reviews/R1.md"]["at"] == at0      # 갱신 X
+    _set_inflight(r, at=3600 * 4, first=3600 * 3)
     out = _run(r, "poll")
     assert out.returncode == 0 and '"redelivery": true' in out.stdout, (out.stdout, out.stderr)
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "지금-세션")      # 같은 세션이면 갱신 (대조군)
-    _set_inflight(r, at=3600)
+    _set_inflight(r, at=3600, first=60)                               # 재전달로 이 세션이 받은 뒤 (상한 안)
     _commit_msg(r, "w2.txt", "w2", "fix: 계속 처리 R1")
     same = _run(r, "poll")
     assert same.returncode == 3, (same.stdout, same.stderr)
+
+
+# ---- R375 39차 검토 P0 ----
+
+
+def test_r375_39_work_head_no_first_parent_guess_when_local_commits_not_ancestor(tmp_path):
+    """R375 39차 검토 P0: 로컬 커밋 기록이 있는데 HEAD 조상인 것이 없으면(작업이 버려지고 다른 PC 판으로 맞춤)
+    종전은 first-parent 로 넘어가 다른 PC 커밋을 작업 커밋으로 잡았다 → "" (판정 불가)."""
+    r = _repo(tmp_path)
+    other = _origin(tmp_path, r)
+    _ff_from_origin(r)
+    # 이 작업본의 예전 로컬 기록(최초 커밋 등)을 비워 «버려진 작업 하나만 있는» 조건으로 (초기 커밋도 로컬 commit 기록이라 후보가 됨)
+    subprocess.run(["git", "-C", str(r), "reflog", "expire", "--expire=now", "--all"], check=True)
+    _commit_msg(r, "w.txt", "w", "feat: 버려질 작업 R1")
+    _ff_from_origin(other)
+    _push_file(other, "o.txt", "다른 PC 작업")
+    subprocess.run(["git", "-C", str(r), "fetch", "-q", "origin"], check=True)
+    subprocess.run(["git", "-C", str(r), "reset", "-q", "--hard", "origin/main"], check=True)
+    assert _head_probe(r) == ""
+
+
+def test_r375_39_work_head_reflog_cost_cap_is_unknown_not_guess(tmp_path):
+    """reflog 를 무제한으로 읽지 않는다 — 상한(AI_COLLAB_REFLOG_MAX)까지 읽고 못 찾으면 "" (UNKNOWN · first-parent 추측 X)."""
+    import os as _os
+    r = _repo(tmp_path)
+    _commit_msg(r, "w.txt", "w", "feat: 작업 R1")
+    work = _rev(r)
+    for _ in range(60):
+        subprocess.run(["git", "-C", str(r), "reset", "-q", "HEAD"], check=True)
+    probe = _PROBE_HEAD + "print(m._work_head())\n"
+    env = {**_os.environ, "CLAUDE_PROJECT_DIR": str(r)}
+    full = subprocess.run([sys.executable, "-X", "utf8", "-c", probe, str(SCRIPT)], capture_output=True, text=True, env=env)
+    assert full.stdout.strip() == work
+    capped = subprocess.run([sys.executable, "-X", "utf8", "-c", probe, str(SCRIPT)], capture_output=True, text=True,
+                            env={**env, "AI_COLLAB_REFLOG_MAX": "50"})
+    assert capped.stdout.strip() == ""
+
+
+def test_r375_39_work_head_rebased_local_commit_counts(tmp_path):
+    """pull --rebase 로 다시 만든 내 커밋도 이 작업본의 작업 (reflog «pull --rebase (pick)»)."""
+    r = _repo(tmp_path)
+    other = _origin(tmp_path, r)
+    _ff_from_origin(r)
+    _ff_from_origin(other)
+    _commit_msg(r, "w.txt", "w", "feat: 내 작업 R1")
+    _push_file(other, "o.txt", "다른 PC 작업")
+    subprocess.run(["git", "-C", str(r), "pull", "-q", "--rebase", "origin", "main"], check=True, capture_output=True)
+    mine = subprocess.run(["git", "-C", str(r), "log", "-1", "--format=%H", "--grep", "내 작업 R1"],
+                          capture_output=True, text=True).stdout.strip()
+    assert mine and _head_probe(r) == mine
+
+
+def test_r375_39_lease_not_renewed_when_session_tag_missing_one_side(tmp_path, monkeypatch):
+    """R375 39차 검토 P0: 세션 태그가 한쪽에만 있으면(옛 기록·세션 밖 실행) 생존 확정 X → 갱신 X · 재전달."""
+    monkeypatch.delenv("CLAUDE_CODE_SESSION_ID", raising=False)
+    r, _ = _lease_kit(tmp_path)                           # 세션 밖에서 받음 = sid ""
+    assert _state(r)["inflight"][".ai-collab/reviews/R1.md"].get("sid", "") == ""
+    _set_inflight(r, at=3600)
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "지금-세션")
+    _commit_msg(r, "w.txt", "w", "fix: 처리 중 R1")
+    out = _run(r, "poll")
+    assert out.returncode == 0 and '"redelivery": true' in out.stdout, (out.stdout, out.stderr)
+
+
+def test_r375_39_long_work_without_commit_is_redelivered_not_completed(tmp_path, monkeypatch):
+    """커밋 없는 장시간 작업 = 생존 증거 없음 → 같은 판 재전달 표시(redelivery) · 처리 확정(seen)으로 바꾸지 않음."""
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "같은-세션")
+    r, _ = _lease_kit(tmp_path)
+    _set_inflight(r, at=3600)
+    out = _run(r, "poll")
+    assert out.returncode == 0 and '"redelivery": true' in out.stdout
+    assert ".ai-collab/reviews/R1.md" not in (_state(r).get("seen") or {})
+
+
+def test_r375_39_line_diff_long_reorder_with_addition_is_flagged():
+    """R375 39차 검토 P0: 4000줄 넘는 가운데 구간에서 제약 위치 이동 + 추가가 함께 있으면 종전 개수 비교는 추가만 전달 →
+    순서 변경 표시(_REORDER_MARK)를 맨 앞에 · 추가 줄도 그대로 · 시간 상한 유지."""
+    import time
+    mod = _load_module()
+    filler = ["본문 " + str(i) for i in range(5000)]
+    a = ["제약: 운영 DB 쓰기 금지"] + filler + ["예외: 시험 DB 는 허용"]
+    b = ["예외: 시험 DB 는 허용"] + filler + ["제약: 운영 DB 쓰기 금지", "새 지시"]
+    t0 = time.monotonic()
+    out = mod._line_diff(a, b)
+    assert time.monotonic() - t0 < 5
+    assert out[0] == mod._REORDER_MARK and "+ 새 지시" in out
+    # 순서만 바뀐 경우도 빈 차이로 사라지지 않음
+    assert mod._line_diff(a, ["예외: 시험 DB 는 허용"] + filler + ["제약: 운영 DB 쓰기 금지"])[0] == mod._REORDER_MARK
+
+
+def test_r375_39_line_diff_long_text_small_middle_keeps_exact_order():
+    """긴 판이라도 바뀐 곳이 좁으면(공통 앞·뒤 제거 뒤 상한 이하) 순서 비교로 정확한 위치 이동을 보인다 (표시 없음)."""
+    mod = _load_module()
+    head, tail = ["같은 줄"] * 30000, ["꼬리 " + str(i) for i in range(3000)]
+    a = head + ["가", "나", "다"] + tail
+    b = head + ["나", "다", "가", "라"] + tail
+    out = mod._line_diff(a, b)
+    assert mod._REORDER_MARK not in out
+    assert out == ["- 가", "+ 가", "+ 라"]
+
+
+def test_r375_39_delivery_marks_full_read_required(tmp_path, monkeypatch):
+    """순서를 보존하지 못한 차이 전달은 머리줄에 [전체판 검증 필요] (전달 ≠ 읽음 · 실제 확인은 전체판)."""
+    mod = _load_module()
+    filler = ["본문 " + str(i) for i in range(5000)]
+    old = "\n".join(["제약 A"] + filler + ["예외 B"])
+    new = "\n".join(["예외 B"] + filler + ["제약 A", "새 지시"])
+    blobs = {"b" * 40: new, "a" * 40: old}
+    monkeypatch.setattr(mod, "_read_blob", lambda b: blobs.get(b))
+    st = {"seen": {".ai-collab/reviews/R1.md": "a" * 40}}
+    text = mod._delivery_text(st, ".ai-collab/reviews/R1.md", "b" * 40)
+    first = text.split("\n", 1)[0]
+    assert "[전체판 검증 필요]" in first and "+ 새 지시" in text

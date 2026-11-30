@@ -143,12 +143,36 @@ def _read_pins(target: Path) -> set:
     2026-11-30: 대상 HEAD 판이 kit 옛 커밋과 같아 kit 소유로 잡혀, 대상이 되돌려도 전파마다 다시 덮였다
     (lottoclaude test_phase17_ops_fixes·test_r325_ai_collab 11-29 20:48 · 11-30 01:42·02:02·03:22 · 게이트 새 실패로 커밋·루프가 막힘).
     state 는 전파하지 않는 폴더라 대상 PC 고유로 남는다."""
+    # R375 39차 검토 P0: 읽기 오류·잘못된 인코딩을 빈 set(=고정 없음)으로 돌려 보호 파일을 덮을 수 있었다 →
+    #   파일 없음 = set() · 있는데 못 읽음(권한·디렉터리·UTF-8 아님) = None (호출자는 대상 쓰기를 보류하고 실패 처리)
+    #   경로 비교 키는 _pin_key (백슬래시·./·Windows 대소문자 정규화)
     p = target / ".claude" / "state" / "kit-merge-pin.txt"
-    try:
-        lines = p.read_text(encoding="utf-8-sig").splitlines() if p.exists() else []
-    except Exception:
+    if not p.exists() and not p.is_symlink():
         return set()
-    return {ln.split("#", 1)[0].strip().replace("\\", "/") for ln in lines} - {""}
+    try:
+        lines = p.read_bytes().decode("utf-8-sig").splitlines()
+    except (OSError, UnicodeDecodeError):
+        return None
+    return {_pin_key(ln.split("#", 1)[0]) for ln in lines} - {""}
+
+
+def _pin_key(rel: str) -> str:
+    """고정 목록 비교 키 — 공백·백슬래시·앞 ./ 정리 · Windows 는 파일 시스템이 대소문자를 구분하지 않으므로 소문자."""
+    k = rel.strip().replace("\\", "/")
+    while k.startswith("./"):
+        k = k[2:]
+    return k.lower() if os.name == "nt" else k
+
+
+class _PinHeld(Exception):
+    """쓰기 직전 다시 읽은 고정 목록에 이 경로가 있거나 목록을 읽지 못함 — 덮어쓰지 않는다."""
+
+
+def _pin_guard(target: Path, rel: str) -> None:
+    """R375 39차 검토 P0: 고정 확인(전파 시작) 뒤 쓰기 직전까지 대상이 고정 목록을 바꾸는 경합 → 쓰기 직전 다시 읽어 확인."""
+    cur = _read_pins(target)
+    if cur is None or _pin_key(rel) in cur:
+        raise _PinHeld(rel)
 
 
 def kit_newer(rel: str, target: Path) -> bool:
@@ -577,6 +601,10 @@ def _merge_one(target: Path, apply: bool, only: set, force: bool) -> int:
     except Exception:
         manifest = {}
     pins = _read_pins(target)
+    if pins is None:                                  # R375 39차 검토 P0: 고정 목록 읽기 실패 = 대상 쓰기 전부 보류 (명시적 실패)
+        print(f"[오류] 대상 고정 목록을 읽지 못함 — 전파 보류: {target / '.claude' / 'state' / 'kit-merge-pin.txt'} "
+              "(권한·인코딩 확인 · UTF-8 이어야 함)", file=sys.stderr)
+        return 2
 
     # 2026-11-19: 다른 세션이 대상의 미커밋 수정을 kit 작업 트리에도 똑같이 넣어 두면 '동일' 로 분류돼 그 내용이 kit 소유로
     #   기록됐고, kit 이 커밋본으로 돌아간 다음 전파가 대상의 미커밋 수정을 덮었다 (11-18 23:56 request-ledger.py ·
@@ -593,6 +621,7 @@ def _merge_one(target: Path, apply: bool, only: set, force: bool) -> int:
         return manifest.get(rel) == md5(norm(db)) or md5(db) in git_history_hashes(rel)
 
     def put(rel: str, src: Path, dst: Path, expect: bytes = None) -> None:
+        _pin_guard(target, rel)                          # R375 39차: 쓰기 직전 고정 목록 재확인
         _write_atomic(dst, src=src, expect=expect)       # R375 7차: 원자 교체 + 쓰기 직전 대상 재확인
         manifest[rel] = md5(norm(src.read_bytes()))
 
@@ -601,7 +630,8 @@ def _merge_one(target: Path, apply: bool, only: set, force: bool) -> int:
             if only and rel not in only:
                 continue
             src, dst = KIT / rel, target / rel
-            if rel in pins and dst.exists():
+            # R375 39차 검토: 고정 = 대상이 이 경로를 소유 (내용·존재 모두) → 대상에 없어도 새로 넣지 않음 (삭제 의도 보존)
+            if _pin_key(rel) in pins:
                 stats["pinned"].append(rel)
                 continue
             sb = src.read_bytes()
@@ -609,7 +639,11 @@ def _merge_one(target: Path, apply: bool, only: set, force: bool) -> int:
                 stats["kit-only"].append(rel)
                 if apply:
                     dst.parent.mkdir(parents=True, exist_ok=True)
-                    put(rel, src, dst)
+                    try:
+                        put(rel, src, dst)
+                    except _PinHeld:
+                        stats["kit-only"].remove(rel)
+                        stats["pinned"].append(rel)
                 continue
             db = dst.read_bytes()
             if norm(sb) == norm(db):
@@ -626,6 +660,9 @@ def _merge_one(target: Path, apply: bool, only: set, force: bool) -> int:
                     except _TargetChanged:
                         stats["changed-held"].append(rel)
                         continue
+                    except _PinHeld:
+                        stats["pinned"].append(rel)
+                        continue
                 stats["stale-kit"].append(rel)
             else:
                 merged = None if Path(rel).name in _retired_names() else three_way(rel, db)
@@ -634,9 +671,13 @@ def _merge_one(target: Path, apply: bool, only: set, force: bool) -> int:
                         (backup / rel).parent.mkdir(parents=True, exist_ok=True)
                         shutil.copy2(dst, backup / rel)
                         try:
+                            _pin_guard(target, rel)
                             _write_atomic(dst, data=merged, expect=db)
                         except _TargetChanged:
                             stats["changed-held"].append(rel)
+                            continue
+                        except _PinHeld:
+                            stats["pinned"].append(rel)
                             continue
                     stats["auto-merged"].append(rel)
                 elif force and _target_dirty is not None and rel not in _target_dirty:
@@ -652,6 +693,9 @@ def _merge_one(target: Path, apply: bool, only: set, force: bool) -> int:
                         except _TargetChanged:
                             stats["changed-held"].append(rel)
                             continue
+                        except _PinHeld:
+                            stats["pinned"].append(rel)
+                            continue
                     stats["forced"].append(rel)
                 elif force:
                     stats["force-held"].append(rel)
@@ -664,10 +708,17 @@ def _merge_one(target: Path, apply: bool, only: set, force: bool) -> int:
         src, dst = KIT / rel, target / rel
         if not src.exists():
             continue
+        if _pin_key(rel) in pins:                    # R375 39차: 루트 문서 경로도 고정 존중 (종전 누락)
+            stats["pinned"].append(rel)
+            continue
         if not dst.exists():
             stats["kit-only"].append(rel)
             if apply:
-                put(rel, src, dst)
+                try:
+                    put(rel, src, dst)
+                except _PinHeld:
+                    stats["kit-only"].remove(rel)
+                    stats["pinned"].append(rel)
         elif norm(src.read_bytes()) == norm(dst.read_bytes()):
             stats["identical"].append(rel)
         elif owned(rel, dst.read_bytes()):
@@ -679,6 +730,9 @@ def _merge_one(target: Path, apply: bool, only: set, force: bool) -> int:
                     put(rel, src, dst, expect=db)
                 except _TargetChanged:
                     stats["changed-held"].append(rel)
+                    continue
+                except _PinHeld:
+                    stats["pinned"].append(rel)
                     continue
             stats["stale-kit"].append(rel)
         else:
