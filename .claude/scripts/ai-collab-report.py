@@ -1655,36 +1655,45 @@ def cmd_wait(interval: float = 300.0, max_sec: float = 7 * 86400.0) -> int:
     # R375 42차 검토 P0: 생존 표시 조회(_same_session_loop)와 표시 생성 사이에 원자적 소유권이 없어 동시 시작 둘 다 통과 가능 →
     #   세션별 OS 잠금(lib/proc_lock · 소유자가 죽으면 OS 가 해제 = PID 재사용 무관)으로 실행권을 원자적으로 확보 ·
     #   세션 식별자가 없으면 같은 세션인지 판정 불가(UNKNOWN) — 잠금·계측 없이 실행 (빈 sid 끼리 같은 세션으로 보지 않음)
+    # R375 43차 검토 P0: 소유권 불명(세션 ID 없음 · 잠금 모듈 로드 실패 · 잠금 파일 접근 오류)이면 잠금 없이 돌던 것 →
+    #   자동 전달(처리 중 기록·임대)을 하지 않도록 실행 보류 rc 6 · 잠금 결과는 ACQUIRED/BUSY/UNKNOWN 3분류(lock_state)
     tag = _session_tag()
-    claim = None
-    if tag:
-        pl = _pl()
-        if pl is None:
-            print("[ai-collab] 잠금 정본(lib/proc_lock.py)을 불러오지 못함 — 같은 세션 중복 판정 불가(UNKNOWN)", file=sys.stderr)
-        else:
-            claim = pl.try_lock(WAIT_DIR / f"session-{tag}.lock")
-            if claim is None:
-                dup = _same_session_loop()
-                print(f"[ai-collab] 같은 세션의 대기 루프가 이미 돌고 있음 (실행권 잠금 보유 중"
-                      f"{' · pid ' + str(dup.get('pid')) if dup else ''}) — 겹쳐 실행 안 함", file=sys.stderr)
-                return 5
-        _wait_gap_record(tag)
-    else:
-        print("[ai-collab] 세션 식별자 없음 — 같은 세션 중복 판정·재대기 공백 계측 UNKNOWN (잠금 없이 실행)", file=sys.stderr)
+    if not tag:
+        print("[ai-collab] 세션 식별자 없음 — 실행권 소유 판정 불가(UNKNOWN) · 자동 전달 보류 (rc 6 · Claude 세션 안에서 실행)",
+              file=sys.stderr)
+        return 6
+    pl = _pl()
+    if pl is None or not hasattr(pl, "lock_state"):
+        print("[ai-collab] 잠금 정본(lib/proc_lock.py)을 불러오지 못함 — 실행권 판정 불가(UNKNOWN) · 자동 전달 보류 (rc 6)",
+              file=sys.stderr)
+        return 6
+    state, claim = pl.lock_state(WAIT_DIR / f"session-{tag}.lock")
+    if state == pl.BUSY:
+        dup = _same_session_loop()
+        print(f"[ai-collab] 같은 세션의 대기 루프가 이미 돌고 있음 (실행권 잠금 보유 중"
+              f"{' · pid ' + str(dup.get('pid')) if dup else ''}) — 겹쳐 실행 안 함", file=sys.stderr)
+        return 5
+    if state != pl.ACQUIRED:
+        print("[ai-collab] 실행권 잠금 파일 접근 오류 — 경합인지 판정 불가(UNKNOWN) · 자동 전달 보류 (rc 6)", file=sys.stderr)
+        return 6
     rc = 3
-    try:
+    try:                                       # 43차: 잠금을 잡은 뒤의 모든 단계(계측·루프·정리)는 이 try 안 → 예외에도 반납
+        try:
+            _wait_gap_record(tag)
+        except Exception as e:  # noqa: BLE001 — 계측 실패가 대기 자체를 막지 않게 (기록만)
+            print(f"[ai-collab] 재대기 공백 계측 실패: {type(e).__name__}", file=sys.stderr)
         rc = _wait_loop(interval, max_sec, t0, started)
         return rc
     finally:                                   # 끝날 때 내 표시만 지운다 (프로세스별 파일이라 다른 루프 표시와 경합 없음)
-        _hb_file().unlink(missing_ok=True)
-        if tag and rc in (0, 4):               # 전달·BLOCKED 로 끝남 = 세션이 처리 후 다시 켜야 함 → 끝난 시각 기록 (세션별 파일)
-            try:
+        try:
+            _hb_file().unlink(missing_ok=True)
+            if rc in (0, 4):                   # 전달·BLOCKED 로 끝남 = 세션이 처리 후 다시 켜야 함 → 끝난 시각 기록 (세션별 파일)
                 _atomic_json(_wait_exit_path(tag), {"at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                                                     "rc": rc, "session": tag, "pid": os.getpid()})
-            except OSError:
-                pass
-        if claim is not None:
-            _pl().release(claim)               # 실행권 반납 (파일은 남김 · 프로세스가 죽어도 OS 가 해제)
+        except OSError:
+            pass
+        finally:
+            pl.release(claim)                  # 실행권 반납 (파일은 남김 · 프로세스가 죽어도 OS 가 해제)
 
 
 def _wait_exit_path(tag: str = "") -> Path:

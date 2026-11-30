@@ -26,6 +26,8 @@ def _isolated_collab_files(monkeypatch, tmp_path):
     monkeypatch.setattr(m, "LEDGER", tmp_path / "ledger.json")
     monkeypatch.setattr(m, "GIT_CACHE", tmp_path / "gitcache.json", raising=False)
     monkeypatch.setattr(m, "WAIT_DIR", tmp_path / "wait.d", raising=False)
+    # R375 43차: 세션 식별자가 없으면 wait 는 실행 보류(rc 6) — 세션 밖(CI) 에서도 이 파일 시험이 같은 조건이 되게 고정
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "truth-gate-시험-세션")
     if hasattr(m, "_GC"):
         m._GC.clear()
 

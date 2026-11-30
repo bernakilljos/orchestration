@@ -541,12 +541,68 @@ def _write_atomic(dst: Path, data: bytes = None, src: Path = None, expect: bytes
                 #   no-clobber 를 보장할 수 없으면 쓰지 않고 보류 (rc 2 · 기존 파일 보존)
                 raise _TargetChanged(str(dst), f"덮어쓰지 않기 보장 불가 — 하드 링크 실패 ({type(e).__name__}) · 보류",
                                      "unsafe-held")
+        if expect is not None:
+            _swap_existing(dst, tmp, expect)
+            return
         os.replace(tmp, dst)
     finally:
         try:
             tmp.unlink()
         except OSError:
             pass
+
+
+def _swap_existing(dst: Path, tmp: Path, expect: bytes) -> None:
+    """기존 파일 교체 — 옆으로 옮기기(원자적 이동) → 옮긴 내용 = 확인한 내용인지 대조 → 덮어쓰지 않는 연결(하드 링크).
+    R375 42차 검토 P0: 종전은 expect 확인·guard 뒤 os.replace 사이에 대상이 수정·삭제되면 그 변경을 덮었다.
+    · 이동 전 삭제됨 = changed-held (다시 만들지 않음) · 다른 프로세스가 열어 이동 불가 = unsafe-held
+    · 옮긴 내용이 다름(확인 뒤 수정) = 원래 자리로 되돌리고 changed-held
+    · 연결 자리에 그 사이 새 파일이 생김 = 그 파일을 덮지 않고 옮겨 둔 원본은 남겨 두고 unsafe-held (경로 안내)
+    한계: 대상 쪽 도구가 같은 잠금 계약을 따르지 않으면(비협조) 이동과 연결 사이 아주 짧은 창의 «새로 만들기» 는 막지 못하고
+    보류로만 드러난다 — 덮어쓰기는 일어나지 않는다."""
+    aside = dst.with_name(f".{dst.name}.kit-merge-aside.{os.getpid()}")
+    try:
+        os.replace(dst, aside)
+    except FileNotFoundError:
+        raise _TargetChanged(str(dst), "확인 뒤 대상이 삭제됨 — 다시 만들지 않음")
+    except OSError as e:
+        raise _TargetChanged(str(dst), f"대상을 옮길 수 없음(사용 중·권한 · {type(e).__name__}) — 보류", "unsafe-held")
+
+    def _restore(why: str, kind: str):
+        try:
+            os.link(aside, dst)               # 되돌리기도 덮어쓰지 않는 방식
+            aside.unlink()
+        except FileExistsError:
+            raise _TargetChanged(str(dst), f"{why} · 그 사이 대상 자리에 새 파일이 생겨 원본을 되돌리지 못함 — 원본 보존 {aside}",
+                                 "unsafe-held")
+        except OSError as e:
+            try:
+                if not os.path.lexists(dst):
+                    os.replace(aside, dst)    # 하드 링크 불가 파일 시스템: 자리가 비어 있을 때만 이동으로 되돌림
+                    raise _TargetChanged(str(dst), why, kind)
+            except _TargetChanged:
+                raise
+            except OSError:
+                pass
+            raise _TargetChanged(str(dst), f"{why} · 원본을 되돌리지 못함({type(e).__name__}) — 원본 보존 {aside}", "unsafe-held")
+        raise _TargetChanged(str(dst), why, kind)
+
+    try:
+        cur = aside.read_bytes()
+    except OSError as e:
+        _restore(f"옮긴 대상을 읽을 수 없음({type(e).__name__})", "unsafe-held")
+    if cur != expect:
+        _restore("확인 뒤 대상 내용이 바뀜", "changed-held")
+    try:
+        os.link(tmp, dst)
+    except FileExistsError:
+        raise _TargetChanged(str(dst), f"교체 순간 대상 자리에 새 파일이 생김 — 덮지 않음 · 원본 보존 {aside}", "unsafe-held")
+    except OSError as e:
+        _restore(f"덮어쓰지 않기 보장 불가 — 하드 링크 실패 ({type(e).__name__})", "unsafe-held")
+    try:
+        aside.unlink()
+    except OSError:
+        pass
 
 
 def _mark_prunable(backup: Path, kit_owned: set) -> None:
@@ -944,38 +1000,66 @@ def _merge_one(target: Path, apply: bool, only: set, force: bool) -> int:
     return 0
 
 
-def _statusline_labels(root: Path):
-    """root 의 상태줄을 실제로 렌더해 줄 라벨 목록 (│ 앞 글자) — 렌더 실패·스크립트 없음 = None."""
-    import re as _re
-    sc = root / ".claude" / "scripts" / "statusline_context.py"
-    if not sc.is_file():
-        return None
-    w = str(root)
-    probe = json.dumps({"session_id": "merge-check", "transcript_path": "", "cwd": w,
-                        "workspace": {"current_dir": w, "project_dir": w}, "model": {"display_name": "check"}})
+_SL_KIT: dict = {}   # 한 번의 전파 실행 안에서 kit 상태줄 구조 판정 재사용 (대상마다 다시 렌더하지 않음)
+
+
+def _sha_file(path: Path) -> str:
     try:
-        r = subprocess.run([sys.executable, "-X", "utf8", str(sc)], input=probe, capture_output=True, text=True,
-                           encoding="utf-8", errors="replace", cwd=w, timeout=60,
-                           env={**os.environ, "CLAUDE_PROJECT_DIR": w, "STATUSLINE_MAX_COLS": "0"},
-                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    except (OSError, subprocess.SubprocessError):
-        return None
-    out = _re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", r.stdout or "")
-    labs = [_re.sub(r"[^\w가-힣]", "", ln.split("│", 1)[0]) for ln in out.splitlines() if "│" in ln]
-    return [x for x in labs if x] or None
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    except OSError:
+        return ""
+
+
+def _kit_statusline_verdict():
+    """kit 정본 상태줄을 디자인 게이트(design-gate.py · 신뢰된 정본)로 한 번 렌더해 승인 기준선과 구조 비교.
+    → (True|False|None, 문구) · None = 렌더 실패·비정상 종료·빈 출력·기준선 없음 (UNKNOWN).
+    R375 43차 검토 P0/P1: 종전은 대상 저장소의 상태줄 스크립트를 현재 환경 그대로 실행(신뢰 안 된 코드 실행 · returncode 미검사)하고
+    첫 │ 앞 라벨만 비교(오른쪽 누락·폭 차이 놓침 · kit 도 같이 틀리면 성공)했고 대상마다 kit 를 다시 렌더(최대 60초씩)했다."""
+    if "v" in _SL_KIT:
+        return _SL_KIT["v"]
+    import importlib.util
+    v = (None, "kit 구조 판정 불가 (UNKNOWN)")
+    try:
+        dgp = KIT / ".claude" / "scripts" / "design-gate.py"
+        base = json.loads((KIT / ".claude" / "design-baseline" / "statusline.json").read_text(encoding="utf-8"))
+        spec = importlib.util.spec_from_file_location("_mtt_design_gate", str(dgp))
+        dg = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(dg)
+        out = dg.render_statusline(base.get("columns", 250))   # 비정상 종료·시간 초과 = "" (design-gate 가 returncode 검사)
+        if not out.strip():
+            v = (None, "kit 렌더 실패(비정상 종료·빈 출력) — 구조 판정 불가 (UNKNOWN)")
+        else:
+            sig = dg.signature(out)
+            diffs = dg.compare(base, sig)
+            v = (True, f"kit 렌더 {sig.get('rows')}줄 = 승인 기준선(좌우 라벨·순서·│ 위치·폭)") if not diffs else \
+                (False, "kit 렌더가 승인 기준선과 다름: " + "; ".join(diffs[:3]))
+    except Exception as e:  # noqa: BLE001 — 기준선·게이트 없음 = 판정 불가 (성공으로 표시하지 않음)
+        v = (None, f"kit 구조 판정 불가 ({type(e).__name__}) (UNKNOWN)")
+    _SL_KIT["v"] = v
+    return v
 
 
 def _statusline_check(target: Path) -> str:
-    """2026-11-30 사용자 «push·전파·pull 할 때 상태줄이 우리 11줄과 같은지 체크»: 대상 상태줄 줄 라벨·순서를 kit 렌더와 대조 (표시만 · rc 영향 없음)."""
-    kit, tgt = _statusline_labels(KIT), _statusline_labels(target)
-    if tgt is None:
-        return "상태줄 점검: 대상 렌더 실패 또는 스크립트 없음 (UNKNOWN)"
-    if kit is None:
-        return f"상태줄 점검: kit 렌더 실패 — 대상 {len(tgt)}줄 (비교 불가 · UNKNOWN)"
-    if tgt == kit:
-        return f"상태줄 점검: {len(tgt)}/{len(kit)}줄 · 줄 이름·순서 kit 와 같음"
-    miss = [x for x in kit if x not in tgt]
-    return f"⚠ 상태줄 점검: 대상 {len(tgt)}줄 / kit {len(kit)}줄 · 빠진 줄 {', '.join(miss) or '없음(순서 다름)'}"
+    """2026-11-30 사용자 «push·전파·pull 할 때 상태줄이 우리 11줄과 같은지 체크» (표시만 · rc 영향 없음).
+    43차: 대상 코드는 실행하지 않는다 — ① 대상 상태줄 스크립트 = kit 정본(해시 일치) ② 대상 settings 의 statusLine 이 그 스크립트를 가리킴
+    ③ kit 정본 렌더 구조 = 승인 기준선. 셋 다 맞아야 «같음» (빈 값도 11줄 고정이라 구조는 코드가 결정 · 데이터 무관)."""
+    k = KIT / ".claude" / "scripts" / "statusline_context.py"
+    t = target / ".claude" / "scripts" / "statusline_context.py"
+    if not t.is_file():
+        return "⚠ 상태줄 점검: 대상에 상태줄 스크립트 없음"
+    if _sha_file(t) != _sha_file(k) or not _sha_file(k):
+        return "⚠ 상태줄 점검: 대상 상태줄 코드가 kit 정본과 다름(보존·고정본) — 11줄 계약 보장 불가"
+    try:
+        cmd = str((json.loads((target / ".claude" / "settings.json").read_text(encoding="utf-8")).get("statusLine") or {})
+                  .get("command") or "")
+    except (OSError, ValueError, AttributeError):
+        cmd = ""
+    if "statusline_context.py" not in cmd and "statusline-wrapper.sh" not in cmd:
+        return "⚠ 상태줄 점검: 대상 settings 의 statusLine 이 kit 상태줄을 가리키지 않음"
+    ok, msg = _kit_statusline_verdict()
+    if ok is True:
+        return f"상태줄 점검: 대상 코드 = kit 정본(해시 일치) · 설정 연결 · {msg}"
+    return ("상태줄 점검: 대상 코드 = kit 정본(해시 일치) · " if ok is None else "⚠ 상태줄 점검: ") + msg
 
 
 def _drop_empty(*dirs: Path) -> None:

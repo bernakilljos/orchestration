@@ -12,20 +12,40 @@ from __future__ import annotations
 
 import os
 import re
+import time
 from datetime import datetime
 
 from _common import Result, bash_cat, glob_any, project_guard
 
 _RX = re.compile(r'"file_path"\s*:\s*"([^"]+)')
-_TEMPLATE_MAX_BYTES = 2_000_000   # setup/templates 안 큰 파일(이미지 등)은 읽지 않음 — grep -rq 와 달리 바이너리 전체 읽기 방지
+_FILE_MAX_BYTES = 2_000_000       # 파일 하나에서 읽는 상한 (넘으면 그 파일은 «미확인» — 대형·바이너리 전체 적재 방지)
+_TOTAL_BUDGET_SEC = 1.5           # 검색 전체 시간 예산 (넘으면 남은 위치는 «미확인» 으로 표시 · 편집 응답을 붙잡지 않음)
+_CHUNK = 65536
 
 
-def _contains(path: str, needle: bytes) -> bool:
+def _contains(path: str, needle: bytes, deadline: float):
+    """경계에 걸친 일치를 보존하는 제한 읽기 — True·False · None = 판정 불가(상한·예산 초과·읽기 실패·링크).
+    R375 42차 검토 P1: 종전 fh.read() 전체 적재 · 크기 사전 검사(TOCTOU) · 규칙·메모리 상한 없음 · 전체 시간 제한 없음."""
     try:
+        if os.path.islink(path):
+            return None                   # 링크는 따라가지 않음 (대상 밖·순환)
         with open(path, "rb") as fh:
-            return needle in fh.read()
+            keep = max(0, len(needle) - 1)
+            tail, total = b"", 0
+            while True:
+                if time.monotonic() > deadline:
+                    return None
+                chunk = fh.read(_CHUNK)
+                if not chunk:
+                    return False
+                total += len(chunk)
+                if needle in tail + chunk:
+                    return True
+                if total >= _FILE_MAX_BYTES:
+                    return None           # 읽는 도중 커져도(TOCTOU) 실제 읽은 양 기준으로 멈춤
+                tail = (tail + chunk)[-keep:] if keep else b""
     except OSError:
-        return False
+        return None
 
 
 def _same(a: str, b: str) -> bool:
@@ -35,14 +55,19 @@ def _same(a: str, b: str) -> bool:
         return False
 
 
-def _matches(root: str, fpath: str, name: str) -> list:
-    """원본 스크립트와 같은 순서·같은 위치에서 name 을 참조하는 파일 목록."""
+def _matches(root: str, fpath: str, name: str, budget: float = None):
+    """원본 스크립트와 같은 순서·같은 위치에서 name 을 참조하는 파일 목록 → (목록, 미확인 위치 수)."""
     needle = name.encode("utf-8")
-    out = []
+    deadline = time.monotonic() + (_TOTAL_BUDGET_SEC if budget is None else budget)
+    out, unknown = [], 0
     for rel in ("CLAUDE.md", "guide.txt"):
         p = os.path.join(root, rel)
-        if os.path.isfile(p) and not _same(p, fpath) and _contains(p, needle):
-            out.append(f"  - {rel}")
+        if os.path.isfile(p) and not _same(p, fpath):
+            r = _contains(p, needle, deadline)
+            if r:
+                out.append(f"  - {rel}")
+            elif r is None:
+                unknown += 1
     rules = os.path.join(root, ".claude", "rules")
     try:
         names = sorted(n for n in os.listdir(rules) if n.endswith(".md"))
@@ -51,9 +76,15 @@ def _matches(root: str, fpath: str, name: str) -> list:
     hits = 0
     for n in names:
         p = os.path.join(rules, n)
-        if hits < 5 and not _same(p, fpath) and _contains(p, needle):
-            out.append(f"  - {p}")
-            hits += 1
+        if hits >= 5:
+            break
+        if not _same(p, fpath):
+            r = _contains(p, needle, deadline)
+            if r:
+                out.append(f"  - {p}")
+                hits += 1
+            elif r is None:
+                unknown += 1
     slug = re.sub(r"[^A-Za-z0-9]", "-", os.path.abspath(root))          # 프로젝트 위치로 동적 계산 (원본과 같은 규칙)
     mem = os.path.join(os.path.expanduser("~"), ".claude", "projects", slug, "memory")
     try:
@@ -62,28 +93,30 @@ def _matches(root: str, fpath: str, name: str) -> list:
         mnames = []
     mh = 0
     for n in mnames:
-        p = os.path.join(mem, n)
-        if mh < 3 and _contains(p, needle):
-            out.append(f"  - {p} (memory)")
+        if mh >= 3:
+            break
+        r = _contains(os.path.join(mem, n), needle, deadline)
+        if r:
+            out.append(f"  - {os.path.join(mem, n)} (memory)")
             mh += 1
+        elif r is None:
+            unknown += 1
     tpl = os.path.join(root, "setup", "templates")
     found = False
-    for dp, _dn, fns in os.walk(tpl):
+    for dp, dns, fns in os.walk(tpl):                       # followlinks 기본 False
+        dns[:] = [d for d in dns if not os.path.islink(os.path.join(dp, d))]
         for fn in fns:
-            p = os.path.join(dp, fn)
-            try:
-                if os.path.getsize(p) > _TEMPLATE_MAX_BYTES:
-                    continue
-            except OSError:
-                continue
-            if _contains(p, needle):
+            r = _contains(os.path.join(dp, fn), needle, deadline)
+            if r:
                 found = True
                 break
-        if found:
+            if r is None:
+                unknown += 1
+        if found or time.monotonic() > deadline:
             break
     if found:
         out.append("  - setup/templates/ (install 배포)")
-    return out
+    return out, unknown
 
 
 def run(ctx):
@@ -108,7 +141,7 @@ def run(ctx):
     base = fn.rsplit("/", 1)[-1]
     name = base[:-3] if base.endswith(".md") else base                 # basename "$FILE" .md 와 같음
     root = ctx.project_dir
-    hits = _matches(root, fpath, name)
+    hits, unknown = _matches(root, fpath, name)
     try:
         logd = os.path.join(root, ".claude", "logs")
         os.makedirs(logd, exist_ok=True)
@@ -116,6 +149,8 @@ def run(ctx):
             fh.write(f"[{datetime.now().astimezone().isoformat(timespec='seconds')}] {f} -> matches={len(hits) + 1}\n")
     except OSError:
         pass
+    if unknown:                                  # 예산·상한·읽기 실패로 못 본 위치 = 미확인 (없음으로 단정 X)
+        hits = hits + [f"  - (미확인 {unknown}곳 — 읽기 상한·시간 예산 초과·읽기 실패 · UNKNOWN)"]
     if not hits:
         return None
     body = "\\n".join(hits)

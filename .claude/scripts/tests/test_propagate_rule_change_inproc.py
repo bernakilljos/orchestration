@@ -95,3 +95,31 @@ def test_same_references_as_original_bash_script(proj):
     assert old.strip(), "원본 스크립트가 후보를 냈어야 함"
     for key in ("CLAUDE.md", "bar.md", "setup/templates/"):
         assert key in old and key in new
+
+
+# ---- R375 42차 검토 P1: 제한 읽기(경계 보존) · 파일 상한 · 전체 예산 · 미확인 표시 ----
+
+
+def test_contains_finds_match_across_chunk_boundary_and_respects_caps(tmp_path):
+    import time
+    m, _common = _load()
+    f = tmp_path / "한글 경로" / "경계.md"
+    f.parent.mkdir()
+    needle = "경계걸침규칙".encode("utf-8")
+    pre = b"a" * (m._CHUNK - 5)                                  # 첫 조각 끝에 일치의 앞부분이 걸치게
+    f.write_bytes(pre + needle + b"\n")
+    far = time.monotonic() + 30
+    assert m._contains(str(f), needle, far) is True
+    big = tmp_path / "큰파일.bin"
+    big.write_bytes(b"x" * (m._FILE_MAX_BYTES + m._CHUNK))
+    assert m._contains(str(big), b"none", far) is None             # 상한 넘으면 «없음» 이 아니라 미확인
+    assert m._contains(str(f), needle, time.monotonic() - 1) is None   # 예산 초과 = 미확인
+    assert m._contains(str(tmp_path / "없음.md"), needle, far) is None
+
+
+def test_budget_exhaustion_is_reported_as_unknown(proj, monkeypatch):
+    m, common = _load()
+    monkeypatch.setattr(m, "_TOTAL_BUDGET_SEC", 0.0)
+    r = m.run(_ctx(common, proj / ".claude" / "rules" / "foo.md"))
+    ctx = json.loads(r.out)["hookSpecificOutput"]["additionalContext"]
+    assert "미확인" in ctx and "UNKNOWN" in ctx

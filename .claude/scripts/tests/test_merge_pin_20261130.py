@@ -276,28 +276,103 @@ def test_unreadable_target_before_replace_is_unsafe_hold(env, monkeypatch):
     assert (tgt / REL).read_text(encoding="utf-8") == "kit 옛 판 (대상이 되돌림)\n"
 
 
-# ---- 2026-11-30 전파 때 상태줄 줄 점검 (사용자 «push·전파·pull 할 때 11줄 같은지 체크») ----
-
-_FAKE_SL = ("import sys\n"
-            "rows = sys.argv[1:] or ['토큰', '디자인', '이력', '비용']\n"
-            "for r in rows: print('  ' + r + '  \\u2502 값')\n")
+# ---- 2026-11-30 전파 때 상태줄 점검 (사용자 «push·전파·pull 할 때 11줄 같은지 체크») · 43차: 대상 코드 실행 X ----
 
 
-def _fake_root(base, name, rows):
+def _sl_root(base, name, body, settings_cmd='python -X utf8 "$CLAUDE_PROJECT_DIR/.claude/scripts/statusline_context.py"'):
     r = base / name
     (r / ".claude" / "scripts").mkdir(parents=True)
-    body = "import sys\nfor r in %r: print('  ' + r + '  \\u2502 값')\n" % (rows,)
     (r / ".claude" / "scripts" / "statusline_context.py").write_text(body, encoding="utf-8")
+    if settings_cmd is not None:
+        (r / ".claude" / "settings.json").write_text(json.dumps({"statusLine": {"command": settings_cmd}}), encoding="utf-8")
     return r
 
 
-def test_statusline_check_same_and_missing_rows(tmp_path, monkeypatch):
+def test_statusline_check_uses_hash_and_trusted_kit_verdict_without_running_target(tmp_path, monkeypatch):
+    """R375 43차 검토 P0/P1: 대상 상태줄 스크립트는 실행하지 않는다 (실행되면 표지 파일이 생김) · 해시 일치 + 설정 연결 + kit 판정."""
     m = _load()
-    kit = _fake_root(tmp_path, "kit", ["토큰", "디자인", "이력", "비용"])
-    same = _fake_root(tmp_path, "same", ["토큰", "디자인", "이력", "비용"])
-    short = _fake_root(tmp_path, "short", ["토큰", "비용"])
+    marker = tmp_path / "대상코드실행됨.txt"
+    body = "open(%r, 'w').write('x')\n" % str(marker)
+    kit = _sl_root(tmp_path, "kit", body)
+    same = _sl_root(tmp_path, "same", body)
+    diff = _sl_root(tmp_path, "diff", body + "# 대상에서 바꿈\n")
+    unlinked = _sl_root(tmp_path, "unlinked", body, settings_cmd="echo 다른상태줄")
     monkeypatch.setattr(m, "KIT", kit)
-    assert "4/4줄" in m._statusline_check(same) and "⚠" not in m._statusline_check(same)
-    msg = m._statusline_check(short)
-    assert msg.startswith("⚠") and "디자인" in msg and "이력" in msg
-    assert "UNKNOWN" in m._statusline_check(tmp_path / "없는대상")
+    monkeypatch.setattr(m, "_kit_statusline_verdict", lambda: (True, "kit 렌더 11줄 = 승인 기준선"))
+    ok = m._statusline_check(same)
+    assert "해시 일치" in ok and "11줄" in ok and not ok.startswith("⚠")
+    assert m._statusline_check(diff).startswith("⚠") and "다름" in m._statusline_check(diff)
+    assert m._statusline_check(unlinked).startswith("⚠")
+    assert m._statusline_check(tmp_path / "없는대상").startswith("⚠")
+    assert not marker.exists(), "대상 상태줄 코드가 실행됨 (신뢰 안 된 코드 실행 금지)"
+
+
+def test_statusline_check_unknown_or_bad_kit_is_not_success(tmp_path, monkeypatch):
+    """kit 렌더 실패 = UNKNOWN (같음으로 표시 X) · kit 가 기준선과 다르면 ⚠ (kit·대상이 같이 틀려도 성공 X)."""
+    m = _load()
+    kit = _sl_root(tmp_path, "kit", "x = 1\n")
+    tgt = _sl_root(tmp_path, "t", "x = 1\n")
+    monkeypatch.setattr(m, "KIT", kit)
+    monkeypatch.setattr(m, "_kit_statusline_verdict", lambda: (None, "kit 렌더 실패 (UNKNOWN)"))
+    assert "UNKNOWN" in m._statusline_check(tgt) and "기준선(" not in m._statusline_check(tgt)
+    monkeypatch.setattr(m, "_kit_statusline_verdict", lambda: (False, "kit 렌더가 승인 기준선과 다름: 줄 수 11 → 10"))
+    assert m._statusline_check(tgt).startswith("⚠")
+
+
+def test_kit_statusline_verdict_cached_and_missing_baseline_unknown(tmp_path, monkeypatch):
+    m = _load()
+    monkeypatch.setattr(m, "KIT", tmp_path / "기준선없는kit")
+    m._SL_KIT.clear()
+    v1 = m._kit_statusline_verdict()
+    assert v1[0] is None and "UNKNOWN" in v1[1]
+    assert m._kit_statusline_verdict() is v1                                   # 같은 실행 안에서는 재사용
+    m._SL_KIT.clear()
+
+
+# ---- R375 42차 검토 P0: 기존 파일 교체 경합 (옆으로 옮기기 → 대조 → 덮지 않는 연결) ----
+
+
+def test_swap_modified_just_before_move_is_restored_and_held(env, monkeypatch):
+    """확인·guard 뒤 교체 직전에 대상이 수정되면 종전 os.replace 는 덮었다 → 옮긴 내용 대조로 감지 · 사용자 수정 보존 · changed-held."""
+    m, tgt, run = env
+    real_replace = m.os.replace
+    state = {"done": False}
+
+    def replace(a, b):
+        if not state["done"] and str(a) == str(tgt / REL):
+            state["done"] = True
+            Path(a).write_text("사용자가 방금 고친 판\n", encoding="utf-8")
+        return real_replace(a, b)
+    monkeypatch.setattr(m.os, "replace", replace)
+    assert run("--apply") == 1
+    assert (tgt / REL).read_text(encoding="utf-8") == "사용자가 방금 고친 판\n"
+    assert not list((tgt / ".claude" / "rules").glob(".*kit-merge-aside*"))     # 되돌린 뒤 옮긴 사본 정리
+
+
+def test_swap_new_file_created_after_move_is_not_clobbered(env, monkeypatch):
+    """옮긴 뒤 연결 전에 그 자리에 새 파일이 생기면 덮지 않음 · 원본은 옆에 보존 · unsafe-held (rc 2)."""
+    m, tgt, run = env
+    real_link = m.os.link
+
+    def link(a, b):
+        if ".kit-merge." in str(a) and str(b) == str(tgt / REL):
+            Path(b).write_text("그 사이 생긴 사용자 파일\n", encoding="utf-8")
+        return real_link(a, b)
+    monkeypatch.setattr(m.os, "link", link)
+    assert run("--apply") == 2
+    assert (tgt / REL).read_text(encoding="utf-8") == "그 사이 생긴 사용자 파일\n"
+    asides = list((tgt / ".claude" / "rules").glob(".*kit-merge-aside*"))
+    assert len(asides) == 1 and asides[0].read_text(encoding="utf-8") == "kit 옛 판 (대상이 되돌림)\n"
+
+
+def test_swap_target_in_use_cannot_move_is_unsafe_held(env, monkeypatch):
+    m, tgt, run = env
+    real_replace = m.os.replace
+
+    def replace(a, b):
+        if str(a) == str(tgt / REL):
+            raise PermissionError(13, "다른 프로세스가 사용 중")
+        return real_replace(a, b)
+    monkeypatch.setattr(m.os, "replace", replace)
+    assert run("--apply") == 2
+    assert (tgt / REL).read_text(encoding="utf-8") == "kit 옛 판 (대상이 되돌림)\n"

@@ -514,6 +514,7 @@ def test_wait_survives_transient_git_timeout(monkeypatch, tmp_path):
     # R375 41차: 실제 kit 의 생존 표시·재대기 기록을 건드리지 않게 격리 (종전은 실제 WAIT_DIR 에 표시를 썼고,
     #   41차 중복 루프 검사가 실제로 돌고 있는 같은 세션 루프를 보고 rc 5 를 냄)
     monkeypatch.setattr(mod, "WAIT_DIR", tmp_path / ".claude" / "state" / "ai-collab-wait.d")
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "일시실패-시험-세션")      # 43차: 세션 없음 = rc 6 보류
     calls = iter([subprocess.TimeoutExpired(["git"], 30), OSError("일시"), 0])
 
     def poll():
@@ -1374,3 +1375,73 @@ def test_r375_41_wait_records_follow_wait_dir_isolation(monkeypatch, tmp_path):
     assert (tmp_path / ".claude" / "state" / f"ai-collab-wait-exit.{tag}.json").exists()   # 42차: 세션별 파일
     assert sorted(p.name for p in real_state.glob("ai-collab-wait-exit*.json")) == before
     assert not (real_state / f"ai-collab-wait-exit.{tag}.json").exists()
+
+
+# ---- R375 43차 검토 P0: 실행권 3분류 · 소유권 불명 = 보류 · 예외에도 잠금 반납 ----
+
+
+def test_r375_43_wait_without_session_is_held_not_run(tmp_path, monkeypatch):
+    monkeypatch.delenv("CLAUDE_CODE_SESSION_ID", raising=False)
+    monkeypatch.delenv("CLAUDE_SESSION_ID", raising=False)
+    mod = _load_module()
+    monkeypatch.setattr(mod, "WAIT_DIR", tmp_path / "s" / "ai-collab-wait.d")
+    called = []
+    monkeypatch.setattr(mod, "cmd_poll", lambda: called.append(1) or 0)
+    assert mod.cmd_wait(interval=0.0, max_sec=5) == 6 and not called      # 자동 전달(poll) 자체를 하지 않음
+
+
+def test_r375_43_lock_module_missing_or_lock_unknown_is_held(tmp_path, monkeypatch):
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "보류-시험")
+    mod = _load_module()
+    monkeypatch.setattr(mod, "WAIT_DIR", tmp_path / "s" / "ai-collab-wait.d")
+    monkeypatch.setattr(mod, "cmd_poll", lambda: 0)
+    monkeypatch.setattr(mod, "_pl", lambda: None)                          # 모듈 로드 실패
+    assert mod.cmd_wait(interval=0.0, max_sec=5) == 6
+    real = _load_module()._pl()
+
+    class Unknown:
+        ACQUIRED, BUSY, UNKNOWN = real.ACQUIRED, real.BUSY, real.UNKNOWN
+
+        def lock_state(self, p):
+            return real.UNKNOWN, None                                      # 권한·경로 오류
+    monkeypatch.setattr(mod, "_pl", lambda: Unknown())
+    assert mod.cmd_wait(interval=0.0, max_sec=5) == 6
+
+
+def test_r375_43_lock_released_even_when_gap_record_and_loop_raise(tmp_path, monkeypatch):
+    """잠금을 잡은 뒤 계측·루프가 예외를 내도 finally 에서 실행권 반납 → 같은 세션이 곧바로 다시 실행권을 얻음."""
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "예외-시험")
+    mod = _load_module()
+    wd = tmp_path / "s" / "ai-collab-wait.d"
+    monkeypatch.setattr(mod, "WAIT_DIR", wd)
+
+    def boom(tag):
+        raise RuntimeError("계측 실패")
+
+    def loop_boom(*a):
+        raise RuntimeError("루프 실패")
+    monkeypatch.setattr(mod, "_wait_gap_record", boom)
+    monkeypatch.setattr(mod, "_wait_loop", loop_boom)
+    import pytest as _pt
+    with _pt.raises(RuntimeError):
+        mod.cmd_wait(interval=0.0, max_sec=5)
+    pl = mod._pl()
+    st, fd = pl.lock_state(wd / f"session-{mod._session_tag()}.lock")
+    assert st == pl.ACQUIRED
+    pl.release(fd)
+
+
+def test_r375_43_lock_state_three_way(tmp_path):
+    mod = _load_module()
+    pl = mod._pl()
+    p = tmp_path / "a.lock"
+    st, fd = pl.lock_state(p)
+    assert st == pl.ACQUIRED
+    other = subprocess.run([sys.executable, "-c", (
+        "import importlib.util, sys\n"
+        "s = importlib.util.spec_from_file_location('pl', sys.argv[1]); pl = importlib.util.module_from_spec(s)\n"
+        "s.loader.exec_module(pl); print(pl.lock_state(sys.argv[2])[0])\n"),
+        str(ROOT / ".claude" / "scripts" / "lib" / "proc_lock.py"), str(p)], capture_output=True, text=True)
+    assert other.stdout.strip() == pl.BUSY
+    pl.release(fd)
+    assert pl.lock_state(tmp_path)[0] == pl.UNKNOWN                        # 폴더 경로 = 열기 오류 = 판정 불가
