@@ -104,5 +104,11 @@
   "terminal.integrated.gpuAcceleration": "auto",
   "python.analysis.userFileIndexingLimit": 500,
   "git.autoRepositoryDetection": false,
-  "git.untrackedChanges": "hidden"
+  "git.untrackedChanges": "hidden",
+  "java.jdt.ls.vmargs": "-XX:+UseParallelGC -XX:GCTimeRatio=4 -XX:AdaptiveSizePolicyWeight=90 -Dsun.zip.disableMemoryMapping=true -Xmx1G -Xms100m -Xlog:disable",
+  "java.jdt.ls.kotlinSupport.enabled": false,
+  "java.jdt.ls.scalaSupport.enabled": false,
+  "java.jdt.ls.groovySupport.enabled": false,
+  "spring-boot.ls.java.heap": "512m",
+  "cSpell.enabled": false
 }

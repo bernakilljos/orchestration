@@ -690,6 +690,7 @@
        자동 배포 — install 시 setup/templates/vscode-settings.template.json 에서
        Python 인터프리터 동적 검색 후 채워 .vscode/settings.json 생성.
        세션 시작 시에도 deploy-vscode-settings.sh hook 이 idempotent 보강.
+       확장 메모리 상한 (2026-11-30): Java 언어 서버 최대 힙 2G→1G · Kotlin·Scala·Groovy 지원 끔 · Spring Boot 언어 서버 512m · 맞춤법 검사(cSpell) 끔 — 키는 각 확장 package.json 기본값에서 확인 · 그 PC 에서 바꾼 값은 유지.
        효과:
          · "Python 못 찾음 / uv 설치" 팝업 차단 (인터프리터 명시)
          · docs/screens (4675장) + .claude/logs|state|tasks/done 등 file watcher 제외
