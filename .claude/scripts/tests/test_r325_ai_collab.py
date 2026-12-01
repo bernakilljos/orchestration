@@ -1565,3 +1565,26 @@ def test_r375_52_wait_exit_rewait_and_reset_between_runs(monkeypatch, tmp_path, 
     monkeypatch.setattr("builtins.open", bad_open)
     assert mod.cmd_wait(interval=0.0, max_sec=60) == 0
     assert "타임라인 파일 기록 실패" in capsys.readouterr().err
+
+
+
+def test_r375_i21_killed_loop_gap_is_recorded_and_only_own_dead_marker_removed(monkeypatch, tmp_path):
+    """개선 21: 강제 종료된 루프는 종료 기록이 없어 재대기 공백이 측정되지 않았다 → 같은 세션의 죽은 표시로 하한 기록 · 다른 세션 표시는 보존."""
+    import socket
+    from datetime import datetime, timedelta, timezone
+    mod = _load_module()
+    wd = tmp_path / ".claude" / "state" / "ai-collab-wait.d"
+    wd.mkdir(parents=True)
+    monkeypatch.setattr(mod, "WAIT_DIR", wd)
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "강제종료-시험-세션")
+    monkeypatch.setattr("time.sleep", lambda s: None)
+    monkeypatch.setattr(mod, "_pid_alive", lambda pid: False)
+    beat = (datetime.now(timezone.utc) - timedelta(seconds=600)).isoformat(timespec="seconds")
+    base = {"host": socket.gethostname(), "root": str(mod.ROOT), "interval": 300, "beat": beat, "started": beat}
+    (wd / "h-111.json").write_text(json.dumps({**base, "pid": 111, "session": "강제종료-시험-세션"}), encoding="utf-8")
+    (wd / "h-222.json").write_text(json.dumps({**base, "pid": 222, "session": "다른-세션"}), encoding="utf-8")
+    monkeypatch.setattr(mod, "cmd_poll", lambda: 0)
+    assert mod.cmd_wait(interval=0.0, max_sec=60) == 0
+    gaps = [json.loads(x) for x in (tmp_path / ".claude" / "logs" / "ai-collab-wait-gaps.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert len(gaps) == 1 and gaps[0]["exit_rc"] == "killed" and gaps[0]["killed_pid"] == 111 and gaps[0]["gap_sec"] >= 600
+    assert not (wd / "h-111.json").exists() and (wd / "h-222.json").exists()

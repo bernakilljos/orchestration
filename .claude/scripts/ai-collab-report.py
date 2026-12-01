@@ -1764,6 +1764,7 @@ def _wait_gap_record(tag: str) -> None:
         if isinstance(legacy, dict) and legacy.get("at") and legacy.get("session") == tag:
             path, ex = _wait_exit_path(), legacy
         else:
+            _killed_gap_record(tag)
             return
     try:
         now = datetime.now(timezone.utc)
@@ -1936,6 +1937,41 @@ def cmd_timeline(rid: str = "") -> int:
         print(f"[ai-collab] {head} · 전달→종료 {f(x['deliver_exit'])} · 종료→재대기 {f(x['exit_rewait'])} · "
               f"전달→보고 {f(x['deliver_report'])} · 보고→원격 반영 {f(x['report_push'])}")
     return 0 if not notes else 1
+
+
+def _killed_gap_record(tag: str) -> None:
+    """R375 개선 21 (2026-12-01): 메모리 부족 정리 등으로 루프가 강제 종료되면 종료 기록이 없어 재대기 공백이 측정되지 않았다
+    (실측: 강제 종료된 pid 3616 의 생존 표시가 남아 있었음 — 정상 종료는 표시를 지운다) →
+    같은 장비·저장소·세션의 «죽은» 루프 표시가 있으면 마지막 박동 시각부터를 공백 하한으로 기록(exit_rc killed) 후 그 표시만 정리.
+    살아 있거나 다른 세션·다른 장비 표시는 건드리지 않음."""
+    me = os.environ.get("CLAUDE_SESSION_ID") or os.environ.get("CLAUDE_CODE_SESSION_ID") or ""
+    if not me:
+        return
+    now = datetime.now(timezone.utc)
+    try:
+        files = sorted(WAIT_DIR.glob("*.json"))
+    except OSError:
+        return
+    for f in files:
+        hb = _load(f, {})
+        if not isinstance(hb, dict) or hb.get("session") != me or int(hb.get("pid") or 0) == os.getpid():
+            continue
+        j = _hb_judge(hb, now)
+        if j.get("alive") or j.get("why") in ("다른 장비·저장소 표시", "표시 손상") or not hb.get("beat"):
+            continue
+        try:
+            gap = (now - datetime.fromisoformat(hb["beat"])).total_seconds()
+            gp = _wait_gaps_path()
+            gp.parent.mkdir(parents=True, exist_ok=True)
+            with open(gp, "a", encoding="utf-8") as fh:
+                fh.write(json.dumps({"exit_at": hb["beat"], "exit_rc": "killed", "restart_at": now.isoformat(timespec="seconds"),
+                                     "gap_sec": round(gap, 1), "session": tag, "killed_pid": hb.get("pid"),
+                                     "basis": "마지막 박동부터(하한) · " + str(j.get("why"))}, ensure_ascii=False) + "\n")
+            f.unlink(missing_ok=True)
+            print(f"[ai-collab] 직전 루프 비정상 종료 감지(pid {hb.get('pid')} · {j.get('why')}) — 마지막 박동 {hb['beat']} 부터 "
+                  f"재대기 공백 {int(gap)}초 이상", file=sys.stderr)
+        except (OSError, ValueError, TypeError):
+            continue
 
 
 def cmd_wait_gaps() -> int:
