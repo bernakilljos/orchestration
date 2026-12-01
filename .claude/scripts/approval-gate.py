@@ -372,8 +372,11 @@ def request_approval(task_id: str, command: str, category: str, detail: str, art
     artifacts = {스크립트 경로: sha256} — 명령이 실행하는 파일의 승인 시점 내용 (2026-11-09).
     소비할 때 다시 계산해 다르면 그 승인은 쓰지 않는다 (승인 후 스크립트 변경 차단)."""
     db_path = get_db_path()
-    conn = sqlite3.connect(str(db_path))
+    conn = sqlite3.connect(str(db_path), timeout=15)
     try:
+        # R375 개선 27 (2026-12-01): SELECT → INSERT 사이 경합 — 같은 새 요청을 동시에 등록하면 둘 다 «없음» 을 보고 INSERT 해
+        #   IntegrityError(UNIQUE) 로 훅이 죽었다 (8 프로세스 동시 등록 실측 재현) → 쓰기 잠금을 먼저 잡아 확인·삽입·갱신을 원자적으로
+        conn.execute("BEGIN IMMEDIATE")
         # task 존재 확인 — 없으면 stub 삽입
         cur = conn.execute("SELECT task_id FROM tasks WHERE task_id = ?", (task_id,))
         row = cur.fetchone()

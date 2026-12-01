@@ -160,6 +160,62 @@ _HINT_PATTERNS = [
 ]
 
 
+# R375 개선 4 (2026-12-01): 분류표가 두 곳(diagnose-failure.PATTERNS · 위 _HINT_PATTERNS)에 따로 있고 분류 결과를
+#   재시도·대체·보류로 잇는 단일 정책이 없었다 → 두 표의 종류를 그대로 받아 범주·대응을 정하는 정본 1곳.
+_EXTRA_KINDS = [
+    (re.compile(r"ModuleNotFoundError|ImportError"), "missing_dependency"),
+    (re.compile(r"out of memory|MemoryError|\bOOM\b|commit memory|메모리 부족", re.I), "memory"),
+    (re.compile(r"deadlock|lock timeout|database is locked", re.I), "lock"),
+    (re.compile(r"\b429\b|rate.?limit|quota|usage limit|overloaded", re.I), "quota"),
+    (re.compile(r"ConnectionError|ECONNRESET|ENOTFOUND|getaddrinfo|503|502", re.I), "network"),
+    (re.compile(r"No space left|disk full|ENOSPC", re.I), "disk"),
+    (re.compile(r"0x80070002"), "file_not_found_s4u"),
+]
+_KIND_CATEGORY = {
+    "timeout": "transient", "network": "transient", "lock": "transient",
+    "memory": "resource", "disk": "resource",
+    "permission": "permission",
+    "missing_dependency": "config", "missing_module": "config", "missing_file": "config", "file_not_found_s4u": "config",
+    "encoding": "config",
+    "syntax": "code", "undefined_name": "code", "type_mismatch": "code", "missing_attribute": "code", "missing_key": "code",
+    "db_error": "code", "git_conflict": "code",
+    "quota": "quota",
+}
+_CATEGORY_ACTION = {
+    "transient": ("retry", "잠시 뒤 제한 재시도 (지수 대기 · 최대 2회)"),
+    "quota": ("fallback", "다른 경로·모델로 대체 (router fallback_chain)"),
+    "resource": ("hold", "자원(메모리·디스크) 회복 확인 뒤 재개 — 시험 생략 금지"),
+    "permission": ("hold", "권한 문제 — 우회하지 않고 보류 · 원인 보고"),
+    "config": ("hold", "설정·의존성·경로 확인 후 수정 — 같은 명령 반복 X"),
+    "code": ("hold", "코드 결함 — 수정 후 재시험 (같은 명령 반복 X)"),
+    "unknown": ("hold", "분류 불가(UNKNOWN) — 원문 확인 후 판단"),
+}
+_CATEGORY_RANK = ["permission", "code", "config", "resource", "quota", "transient"]   # 여러 개 걸리면 보수적인 쪽 우선
+
+
+def failure_policy(text: str, repeats: int = 0, max_retry: int = 2) -> Dict[str, Any]:
+    """오류 원문 → {category, action(retry|fallback|hold), kinds, next, repeats} — 단일 정책.
+    repeats = 같은 실패 서명이 이미 반복된 횟수 · retry 범주라도 repeats > max_retry 면 hold («같은 실패 반복» · 무한 루프 금지)."""
+    kinds = []
+    for pat, kind in list(_HINT_PATTERNS) + _EXTRA_KINDS:
+        if pat.search(text or "") and kind not in kinds:
+            kinds.append(kind)
+    cats = {_KIND_CATEGORY.get(k, "unknown") for k in kinds} or {"unknown"}
+    category = next((c for c in _CATEGORY_RANK if c in cats), "unknown")
+    action, nxt = _CATEGORY_ACTION[category]
+    if action == "retry" and repeats > max_retry:
+        action, nxt = "hold", "같은 실패 %d회 반복 — 재시도 중단 · 원인 확인 (무한 재시도 금지)" % repeats
+    return {"category": category, "action": action, "kinds": kinds, "next": nxt, "repeats": repeats}
+
+
+def failure_signature(text: str) -> str:
+    """같은 실패 판정용 서명 — 숫자·경로·16진수를 지운 첫 오류 줄 (반복 횟수 집계 키)."""
+    line = next((ln for ln in (text or "").splitlines() if re.search(r"Error|error|실패|failed|denied", ln)), (text or "")[:200])
+    line = re.sub(r"0x[0-9a-fA-F]+|\d+", "#", line)
+    line = re.sub(r"[A-Za-z]:\\[^\s'\"]+|/[^\s'\"]+", "<경로>", line)
+    return line.strip()[:200]
+
+
 def _extract_failure_hints(executions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """stderr/stdout 에서 공통 실패 패턴 추출 (분석 · cmd 생성 X)."""
     hints = []

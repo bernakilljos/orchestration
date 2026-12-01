@@ -2503,11 +2503,14 @@ def main() -> None:
     _pd = (data.get("workspace") or {}).get("project_dir") or os.environ.get("CLAUDE_PROJECT_DIR") or ""
     if (cwd and _pd and os.path.normcase(os.path.abspath(_pd)) != os.path.normcase(os.path.abspath(cwd))
             and os.path.isdir(os.path.join(_pd, ".claude", "state"))):
-        cwd = os.path.abspath(_pd)
+        _new = os.path.abspath(_pd)
         try:
-            os.chdir(cwd)
+            os.chdir(_new)
+            cwd = _new
         except OSError:
-            pass  # noqa: BLE001 — 옮기지 못하면 절대 경로(cwd) 게이지만 채워진다
+            # R375 53차 P1: 종전은 chdir 실패에도 cwd 변수만 세션 프로젝트로 바꿔, 상대 경로 게이지(실행 위치)와
+            #   절대 경로 게이지(cwd)가 서로 다른 저장소를 읽었다 → 옮기지 못하면 둘 다 원래 위치 (정본 단일 · 미측정은 그대로 표시)
+            pass
 
     # 상한 정본 = Claude Code 가 주는 context_window.context_window_size. 없을 때만 표 추정.
     _cw = data.get("context_window") or {}

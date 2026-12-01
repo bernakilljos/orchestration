@@ -214,6 +214,25 @@ def advance_all_pending(dry_run: bool = False, auto_execute: bool = True,
             "SELECT goal_id, source_ref FROM goals WHERE status='BLOCKED' AND workflow_type='REPAIR' "
             "AND source_ref LIKE 'rule:%'").fetchall()
     now = int(time.time())
+    # R375 개선 1 (2026-12-01): 긴급 0/1 두 단계 정렬 → 동적 점수 재평가 (스키마 변경 없음 · 실행 중 goal 은 끊지 않음 = 순서만)
+    #   점수 = 긴급 1000 + 대기 시간(시간당 10 · 상한 1500 → 오래 기다린 일반 goal 이 계속 밀리지 않음) + 사용자 질문 300 + 재발 수리 100
+    #   의존 = source_ref 의 'after:<goal_id>' — 그 goal 이 끝나기(VERIFIED·FAILED) 전에는 이번 주기에서 건너뜀 (사유 기록)
+    #   동점은 기존 순서(긴급 → 등록순) 유지 (안정 정렬)
+    with sqlite3.connect(str(DB)) as c:
+        done_ids = {r[0] for r in c.execute("SELECT goal_id FROM goals WHERE status IN ('VERIFIED','FAILED')")}
+    scored = []
+    for row in rows:
+        score, why = _queue_score(row, now)
+        scored.append((score, why, row))
+    scored.sort(key=lambda x: -x[0])
+    rows = []
+    for score, why, row in scored:
+        dep = _depends_on(row[3])
+        if dep and dep not in done_ids:
+            details.append({"goal_id": row[0], "action": f"skip(의존 goal {dep} 미완료)", "score": score})
+            continue
+        details.append({"goal_id": row[0], "action": "queue", "score": score, "why": why})
+        rows.append(row)
     # R317: 해결 시험이 통과된 재발 REPAIR 는 대기(BLOCKED)에서 재개해 같은 주기에 VERIFIED (대기 중 12h 시간 초과로 버리지 않음)
     for goal_id, source_ref in blocked_repair:
         imp = _repair_rule_verdict(source_ref[len("rule:"):], goal_id)
@@ -297,6 +316,38 @@ def advance_all_pending(dry_run: bool = False, auto_execute: bool = True,
             "skipped_scheduler_only": skipped_scheduler_only,
             "trigger_source": trigger_source or "unspecified",
             "timestamp": now}
+
+
+_AGING_PER_H, _AGING_CAP, _URGENT_W, _QUESTION_W, _REPAIR_W = 10, 1500, 1000, 300, 100
+
+
+def _queue_score(row, now: int) -> tuple:
+    """(점수, 근거 문자열) — 설명 가능한 우선순위 (R375 개선 1). row = (goal_id, status, workflow_type, source_ref, timeout_h, created_at, priority)."""
+    goal_id, status, wtype, source_ref, timeout_h, created_at, priority = row
+    wait_h = max(0.0, (now - int(created_at or now)) / 3600.0)
+    parts = []
+    score = 0.0
+    if priority:
+        score += _URGENT_W
+        parts.append(f"긴급 +{_URGENT_W}")
+    aging = min(_AGING_CAP, wait_h * _AGING_PER_H)
+    if aging:
+        score += aging
+        parts.append(f"대기 {wait_h:.1f}h +{aging:.0f}")
+    if (source_ref or "").startswith("user:") or (wtype or "").upper() == "QUESTION":
+        score += _QUESTION_W
+        parts.append(f"사용자 질문 +{_QUESTION_W}")
+    if (wtype or "").upper() == "REPAIR":
+        score += _REPAIR_W
+        parts.append(f"재발 수리 +{_REPAIR_W}")
+    return round(score, 1), " · ".join(parts) or "기본"
+
+
+def _depends_on(source_ref) -> int:
+    """source_ref 의 'after:<goal_id>' 의존 표기 → goal_id (없으면 0)."""
+    import re
+    m = re.search(r"(?:^|[\s,;|])after:(\d+)", source_ref or "")
+    return int(m.group(1)) if m else 0
 
 
 def _heal_module():

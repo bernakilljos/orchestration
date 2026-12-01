@@ -1,6 +1,8 @@
 """R325·R326 .ai-collab 보고서 — 중복 생성 X · 새 커밋이면 갱신 · 검토 끝난 PASS 만 정리 · 요청 검증만(실행 X) · 공백·한글 경로."""
 import json
 import os
+
+import pytest
 import subprocess
 import sys
 from pathlib import Path
@@ -9,8 +11,37 @@ ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = ROOT / ".claude" / "scripts" / "ai-collab-report.py"
 
 
+_REPO_TPL: dict = {}
+
+
+
+
+@pytest.fixture(autouse=True)
+def _ci_session_env(monkeypatch):
+    """R375 개선 26 (2026-12-01): 독립 CI(Windows)에는 Claude Code 세션 식별자가 없어 read 거부·대기 rc 6 으로 4건 실패했다
+    (로컬은 실제 세션 환경이 있어 통과 — 환경 의존 시험) → 세션 변수가 없을 때만 기본값. «세션 없음» 을 시험하는 경우는
+    각 시험이 delenv 로 지우므로 그대로 (실제 세션 환경이 있으면 건드리지 않음)."""
+    if not (os.environ.get("CLAUDE_CODE_SESSION_ID") or os.environ.get("CLAUDE_SESSION_ID")):
+        monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "pytest-ci-session")
+
 def _repo(tmp: Path) -> Path:
+    """R375 개선 17 (2026-12-01): 이 파일 49개 시험이 같은 내용 저장소를 git 6회 호출로 매번 새로 만들었다(1회 약 1.4초 실측) →
+    한 번 만든 원본을 복사(약 0.12초) · 내용·커밋·원장 파일은 그대로 같음 (각 시험은 독립 사본)."""
+    import shutil
+    import tempfile
+    tpl = _REPO_TPL.get("p")
+    if tpl is None or not tpl.exists():
+        base = Path(tempfile.mkdtemp(prefix="r325-tpl-"))
+        tpl = _repo_build(base / "작업 폴더")
+        _REPO_TPL["p"] = tpl
+        import atexit
+        atexit.register(shutil.rmtree, str(base), True)
     r = tmp / "작업 폴더"                              # 공백·한글 경로
+    shutil.copytree(tpl, r)
+    return r
+
+
+def _repo_build(r: Path) -> Path:
     (r / ".claude" / "state").mkdir(parents=True)
     for a in (["init", "-q", "-b", "main"], ["config", "user.email", "t@t"], ["config", "user.name", "t"]):
         subprocess.run(["git", "-C", str(r), *a], check=True)
@@ -1588,3 +1619,94 @@ def test_r375_i21_killed_loop_gap_is_recorded_and_only_own_dead_marker_removed(m
     gaps = [json.loads(x) for x in (tmp_path / ".claude" / "logs" / "ai-collab-wait-gaps.jsonl").read_text(encoding="utf-8").splitlines()]
     assert len(gaps) == 1 and gaps[0]["exit_rc"] == "killed" and gaps[0]["killed_pid"] == 111 and gaps[0]["gap_sec"] >= 600
     assert not (wd / "h-111.json").exists() and (wd / "h-222.json").exists()
+
+
+
+# ---- R375 53차 P1 타임라인 읽기 상한 · 개선 18 회차 토큰 ----
+
+
+def test_r375_53_timeline_read_caps_lines_bytes_and_long_line(monkeypatch, tmp_path):
+    mod = _load_module()
+    monkeypatch.setattr(mod, "WAIT_DIR", tmp_path / ".claude" / "state" / "ai-collab-wait.d")
+    tp = mod._timeline_path()
+    tp.parent.mkdir(parents=True)
+    good = json.dumps({"at": "2026-12-01T00:00:00+00:00", "step": "delivered", "path": "p/R1.md", "blob": "c" * 40,
+                       "session": "S", "attempt": 0})
+    tp.write_text("x" * (70 * 1024) + "\n" + (good + "\n") * 50, encoding="utf-8")   # 64KB 넘는 긴 줄 1개
+    rows, info = mod._read_timeline(max_bytes=10 ** 7, max_lines=20)
+    assert info["bad"] >= 1 and info["lines_capped"] and len(rows) == 20
+    rows, info = mod._read_timeline(max_bytes=2048)
+    assert info["truncated"] and info["first_line_dropped"] and info["read_bytes"] <= 2048 and rows
+    monkeypatch.setenv("AI_COLLAB_TIMELINE_MAX_BYTES", str(10 ** 12))              # 상한 초과 값 = 64MB 로 제한
+    assert mod._tl_env_int("AI_COLLAB_TIMELINE_MAX_BYTES", 1, 1024, mod._TL_MAX_BYTES_CAP) == mod._TL_MAX_BYTES_CAP
+
+
+def test_r375_i18_session_tokens_between_dedupes_and_windows(tmp_path):
+    mod = _load_module()
+    t = tmp_path / "s.jsonl"
+    rows = [
+        {"timestamp": "2026-12-01T00:00:10Z", "message": {"id": "m1", "usage": {"input_tokens": 5, "output_tokens": 1}}},
+        {"timestamp": "2026-12-01T00:00:11Z", "message": {"id": "m1", "usage": {"input_tokens": 5, "output_tokens": 7,
+                                                                                    "cache_read_input_tokens": 100}}},
+        {"timestamp": "2026-12-01T00:05:00Z", "message": {"id": "m2", "usage": {"input_tokens": 2, "output_tokens": 3,
+                                                                                    "cache_creation_input_tokens": 9}}},
+        {"timestamp": "2026-12-01T01:00:00Z", "message": {"id": "m3", "usage": {"input_tokens": 999}}},   # 구간 밖
+        {"timestamp": "2026-12-01T00:01:00Z", "type": "user", "message": {"content": "질문"}},
+    ]
+    t.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in rows) + "\n깨진 줄 \"usage\"\n", encoding="utf-8")
+    from datetime import datetime, timezone
+    got = mod.session_tokens_between(t, datetime(2026, 12, 1, 0, 0, tzinfo=timezone.utc), datetime(2026, 12, 1, 0, 30, tzinfo=timezone.utc))
+    assert got == {"input": 7, "output": 10, "cache_read": 100, "cache_create": 9, "messages": 2}
+    assert mod.session_tokens_between(tmp_path / "없음.jsonl", datetime.now(timezone.utc), datetime.now(timezone.utc)) == {}
+
+
+def test_r375_i18_round_tokens_unmeasured_without_delivery_or_transcript(monkeypatch, tmp_path):
+    mod = _load_module()
+    monkeypatch.setattr(mod, "WAIT_DIR", tmp_path / ".claude" / "state" / "ai-collab-wait.d")
+    e = mod._ep(".ai-collab/reviews/R1.md", "a" * 40, "S", 0)
+    assert mod._round_tokens(e) is None                                          # 전달 기록 없음 = 미측정
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "nonexistent-session-0000")
+    mod._timeline_ep("delivered", e)
+    assert mod._round_tokens(e) is None                                          # 대화 기록 없음 = 미측정 (0 X)
+
+
+def test_r375_i23_queue_refresh_runs_outside_state_lock(monkeypatch, capsys):
+    """개선 23: 재개 큐 갱신(자식 프로세스 최대 30초)을 state 잠금 안에서 돌려 report·ack 가 기다렸다 → 잠금 밖에서 실행."""
+    mod = _load_module()
+    calls = []
+    monkeypatch.setattr(mod.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a[0], 0, "", ""))
+    monkeypatch.setattr(mod, "_remote_ref", lambda: "origin/main")
+    monkeypatch.setattr(mod, "_work_head", lambda *a, **k: "")
+
+    def fake_apply():
+        calls.append(("apply", mod._LOCK_DEPTH[0]))
+        mod._POLL_POST["reported"] = ["R1"]
+        mod._POLL_POST["busy"] = []
+        return 3
+    monkeypatch.setattr(mod, "_poll_apply", fake_apply)
+    monkeypatch.setattr(mod, "cmd_queue", lambda quiet=False: calls.append(("queue", mod._LOCK_DEPTH[0])) or 2)
+    assert mod.cmd_poll() == 3
+    assert ("queue", 0) in calls                                               # 잠금 밖
+    assert "남은 실행 가능 항목 2" in capsys.readouterr().out
+
+
+def test_r375_i14_review_rounds_and_accuracy(monkeypatch):
+    """개선 14: 판단 정확성 분모 = 독립 검토 회차(reviewed_commit 이 바뀐 커밋) · 표본 부족 = UNKNOWN."""
+    mod = _load_module()
+    bodies = {"c1": 'request_id: "R9"\nverdict: "changes_requested"\nreviewed_commit: "aaa"\n',
+              "c2": 'request_id: "R9"\nverdict: "changes_requested"\nreviewed_commit: "aaa"\n',   # 같은 회차 재편집
+              "c3": 'request_id: "R9"\nverdict: "approved"\nreviewed_commit: "bbb"\n'}
+
+    def fake_git(*a):
+        if a[0] == "log":
+            return "c1\nc2\nc3\n"
+        if a[0] == "show":
+            return bodies[a[1].split(":", 1)[0]]
+        return ""
+    monkeypatch.setattr(mod, "_git", fake_git)
+    rounds = mod.review_rounds("R9")
+    assert [(r["round"], r["verdict"]) for r in rounds] == [(1, "changes_requested"), (2, "approved")]
+    s = mod.accuracy_summary(rounds, min_n=5)
+    assert s["rounds"] == 2 and s["first_pass_rate"] is None and s["status"].startswith("UNKNOWN")
+    s2 = mod.accuracy_summary(rounds * 3, min_n=5)
+    assert s2["first_pass_rate"] == 0.5 and s2["approved"] == 3

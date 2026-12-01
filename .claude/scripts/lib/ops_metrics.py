@@ -33,6 +33,49 @@ def _q(c, sql, args=()):
         return None
 
 
+def role_model_comparison(c, since: float, min_n: int = 5) -> Dict[str, Any]:
+    """R375 개선 11 (2026-12-01): 작업 역할·모델별 성공률·재시도·토큰·지연 비교 → 조정 «후보» (자동 변경·권한 확대 X).
+    역할 = metrics.model_id (예: subagent-Explore · claude-opus-5-5) · 역할 미상('?' 포함)·표본 < min_n = UNKNOWN (점수 만들지 않음).
+    후보 = 같은 ai 안에서 표본 충분한 역할끼리 성공당 토큰이 가장 적은 역할 (성공률이 최고보다 5%p 이상 낮으면 제외)."""
+    rows = _q(c, "SELECT ai, COALESCE(model_id,''), success, COALESCE(retry,0), COALESCE(tokens_in,0)+COALESCE(tokens_out,0), "
+                 "latency_ms FROM metrics WHERE recorded_at>=?", (since,))
+    if rows is None:
+        return {"status": UNKNOWN, "reason": "metrics 표 조회 실패"}
+    agg: Dict[tuple, Dict[str, Any]] = {}
+    for ai, role, ok, retry, tok, lat in rows:
+        a = agg.setdefault((ai or "?", role or "?"), {"n": 0, "ok": 0, "retry": 0, "tok": 0, "lat": [], "tok_n": 0})
+        a["n"] += 1
+        a["ok"] += 1 if ok else 0
+        a["retry"] += 1 if retry else 0
+        if tok:
+            a["tok"] += tok
+            a["tok_n"] += 1
+        if isinstance(lat, (int, float)) and lat > 0:
+            a["lat"].append(lat)
+    roles = []
+    for (ai, role), a in sorted(agg.items(), key=lambda kv: -kv[1]["n"]):
+        unknown = role.endswith("?") or role in ("", "?") or a["n"] < min_n
+        roles.append({"ai": ai, "role": role, "n": a["n"],
+                      "status": UNKNOWN if unknown else "measured",
+                      "why": ("역할 미상" if role.endswith("?") or role in ("", "?") else "표본 부족 %d<%d" % (a["n"], min_n)) if unknown else "",
+                      "success_rate": None if unknown else _rate(a["ok"], a["n"]),
+                      "retry_rate": None if unknown else _rate(a["retry"], a["n"]),
+                      "tokens_per_success": None if unknown or not a["ok"] or not a["tok_n"] else round(a["tok"] / a["ok"]),
+                      "latency_p50_ms": None if unknown or not a["lat"] else sorted(a["lat"])[len(a["lat"]) // 2]})
+    cands = []
+    for ai in {r["ai"] for r in roles}:
+        ms = [r for r in roles if r["ai"] == ai and r["status"] == "measured" and r["tokens_per_success"]]
+        if len(ms) < 2:
+            continue
+        best_sr = max(r["success_rate"] for r in ms)
+        ok = [r for r in ms if r["success_rate"] >= best_sr - 0.05]
+        pick = min(ok, key=lambda r: r["tokens_per_success"])
+        cands.append({"ai": ai, "suggest": pick["role"], "basis": "성공률 %.3f · 성공당 토큰 %d (비교 %d개 역할)" % (
+            pick["success_rate"], pick["tokens_per_success"], len(ms)), "auto_apply": False})
+    return {"status": "measured" if any(r["status"] == "measured" for r in roles) else UNKNOWN, "min_n": min_n,
+            "roles": roles, "candidates": cands, "unknown_rows": sum(r["n"] for r in roles if r["status"] == UNKNOWN)}
+
+
 def repair_quality(c, since: float) -> Dict[str, Any]:
     """수리 목표의 첫 통과율·재작업 토큰 (R375 8차 검토 P1 · 읽기 전용 · 스키마 변경 없음).
     연결: goal_tasks → tasks(g<목표>-agent-fix · task_file 의 agent_sessions = 라운드별 fix 세션 · judge_session) →

@@ -1683,8 +1683,9 @@ def _impact_repo(tmp_path):
     (r / "tests").mkdir()
     (r / "lib" / "core_util.py").write_text("def f():\n    return 1\n", encoding="utf-8")
     (r / "lib" / "mid-layer.py").write_text("import core_util\n", encoding="utf-8")         # 1단계 호출자
-    (r / "app_entry.py").write_text("# runs lib/mid-layer.py\n", encoding="utf-8")        # 2단계 호출자 (이름 변형 -)
-    (r / "tests" / "test_app.py").write_text("# exercises app_entry\n", encoding="utf-8")
+    # R375 개선 12·13: 주석은 의존이 아니므로 2단계 호출자는 실제 코드 참조(경로 문자열 실행)로 둔다 (이름 변형 -)
+    (r / "app_entry.py").write_text('import subprocess\nsubprocess.run(["python", "lib/mid-layer.py"])\n', encoding="utf-8")
+    (r / "tests" / "test_app.py").write_text("import app_entry  # exercises app_entry\n", encoding="utf-8")
     (r / "tests" / "test_unrelated.py").write_text("x = 1\n", encoding="utf-8")
     _git(r, "init", "-q")
     _git(r, "add", "-A")
@@ -1845,6 +1846,7 @@ def test_regression_gate_memory_throttle_end_to_end(tmp_path, monkeypatch):
     assert res["memory_wait"]["percent"] == 74 and time.time() - t0 >= 0.5
     monkeypatch.setattr(sb, "commit_memory", lambda: {"measured": True, "percent": 95})
     monkeypatch.setenv("ORCA_GATE_MEM_WAIT_SEC", "1")
+    monkeypatch.setenv("REGRESSION_GATE_NO_REUSE", "1")   # R375 개선 30: 같은 트리 통과 결과 재사용을 끄고 throttle 경로만 시험
     res = iv.regression_gate(r)
     assert res["status"] == "blocked" and "보류" in res["reason"] and not res.get("summary"), res   # 시험 생략 PASS 아님
     stamp = json.loads((r / iv.REGRESSION_STAMP).read_text(encoding="utf-8"))

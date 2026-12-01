@@ -17,4 +17,18 @@ cat <<'RULES'
 
 RULES
 
+# R375 개선 2 (2026-12-01): compact 뒤에는 위 고정 규칙만 다시 들어가 진행 중 요청의 원문·금지·완료조건·증거가 사라졌다 →
+#   PostCompact 일 때만 원장 요약(request-ledger.py compact-brief · 정본 = 원장 · 3000자 상한)을 덧붙인다.
+#   이 스크립트는 PreCompact·SubagentStart 에도 쓰이므로 입력의 hook_event_name 으로만 구분 (실패해도 규칙 출력은 그대로)
+INPUT="$(cat 2>/dev/null || true)"
+case "$INPUT" in
+  *'"hook_event_name"'*'"PostCompact"'*)
+    ROOT="${CLAUDE_PROJECT_DIR:-$PWD}"
+    PY="$(command -v python 2>/dev/null || command -v python3 2>/dev/null)"
+    if [ -n "$PY" ] && [ -f "$ROOT/.claude/scripts/request-ledger.py" ]; then
+      "$PY" -X utf8 "$ROOT/.claude/scripts/request-ledger.py" compact-brief 2>/dev/null || true
+    fi
+    ;;
+esac
+
 exit 0

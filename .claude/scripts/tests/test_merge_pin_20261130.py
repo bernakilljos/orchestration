@@ -1342,23 +1342,37 @@ def _ledger(env):
     return m, lp
 
 
-def test_recovery_short_write_leaves_no_partial_line(env, monkeypatch):
-    """51차 P0: 짧은 쓰기 뒤 실패하면 종전은 불완전 JSON 행이 원장에 남았다 → 쓰기 전 길이로 잘라냄 · 기존 행 보존."""
+def test_recovery_short_write_keeps_evidence_and_closes_partial_line(env, monkeypatch):
+    """51차 → 53차 계약: 짧은 쓰기 뒤 실패해도 자동 절단하지 않는다(비협조 writer 증거 보존) · 부분 행은 줄바꿈으로 닫아
+    다음 기록이 붙지 않게 · 기존 행 그대로 · 읽기 쪽은 손상 줄로 표시 · 다음 기록은 온전한 별도 행."""
     m, lp = _ledger(env)
+    m._REC_WARN.clear()
     before = lp.read_bytes()
     real = os.write
     calls = {"n": 0}
 
     def half_then_stall(fd, b):
         calls["n"] += 1
-        return real(fd, bytes(b[: max(1, len(b) // 2)])) if calls["n"] == 1 else 0
+        if calls["n"] == 1:
+            return real(fd, bytes(b[: max(1, len(b) // 2)]))
+        if calls["n"] == 2:
+            return 0
+        return real(fd, b)                                   # 닫는 줄바꿈
     monkeypatch.setattr(m.os, "write", half_then_stall)
     assert m._recovery_append(lp, {"stage": "intent", "dst": "x", "aside": "y"}) is False
     monkeypatch.setattr(m.os, "write", real)
-    assert lp.read_bytes() == before
+    after = lp.read_bytes()
+    assert after.startswith(before) and after.endswith(b"\n") and len(after) > len(before)
+    assert any("자동 절단 안 함" in w and "줄바꿈으로 닫음" in w for w in m._REC_WARN)
+    assert m._recovery_append(lp, {"stage": "intent", "dst": "z", "aside": "w"}) is True
+    lines = lp.read_bytes().decode("utf-8").splitlines()
+    assert json.loads(lines[0]) and json.loads(lines[-1])["dst"] == "z"
+    with pytest.raises(ValueError):
+        json.loads(lines[1])                                  # 손상 행은 보존 (삭제 X)
 
 
-def test_recovery_fsync_failure_truncates(env, monkeypatch):
+def test_recovery_fsync_failure_keeps_complete_line(env, monkeypatch):
+    """fsync 실패 = 내구성 불확실이라 False(호출부 보류) · 이미 쓴 완전한 행은 절단하지 않음."""
     m, lp = _ledger(env)
     before = lp.read_bytes()
     real = os.fsync
@@ -1372,7 +1386,26 @@ def test_recovery_fsync_failure_truncates(env, monkeypatch):
     monkeypatch.setattr(m.os, "fsync", fail_first)
     assert m._recovery_append(lp, {"stage": "intent", "dst": "x", "aside": "y"}) is False
     monkeypatch.setattr(m.os, "fsync", real)
-    assert lp.read_bytes() == before
+    tail = lp.read_bytes()[len(before):].decode("utf-8")
+    assert json.loads(tail)["dst"] == "x"
+
+
+def test_recovery_fsync_failure_original_lines_intact(env, monkeypatch):
+    """fsync 실패 뒤에도 원장의 기존 행은 한 바이트도 바뀌지 않음 (앞부분 보존 · 53차 자동 절단 금지 계약)."""
+    m, lp = _ledger(env)
+    before = lp.read_bytes()
+    real = os.fsync
+    calls = {"n": 0}
+
+    def fail_first(fd):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise OSError(5, "fsync 실패 주입")
+        return real(fd)
+    monkeypatch.setattr(m.os, "fsync", fail_first)
+    assert m._recovery_append(lp, {"stage": "intent", "dst": "x", "aside": "y"}) is False
+    monkeypatch.setattr(m.os, "fsync", real)
+    assert lp.read_bytes()[:len(before)] == before
 
 
 def test_recovery_lock_held_by_other_writer_refuses(env, monkeypatch):
@@ -1504,7 +1537,8 @@ def test_win_delete_if_ident_matches_python_stat(tmp_path):
 
 
 def test_own_unlink_fallback_kept_with_warning_when_restore_fails(tmp_path, monkeypatch):
-    """대체 경로(POSIX·Windows 판정 불가): 되돌리기 실패 = 격리 이름으로 보존 + 경고 (삭제 X · 원래 경로 부재는 한계로 기록)."""
+    """대체 경로: Windows 에서 핸들 판정 불가 = 53차부터 이동하지 않고 정리 보류(남의 파일 이동 위험) · POSIX = 격리 이동 뒤
+    되돌리기 실패 시 격리 이름으로 보존 + 경고 (삭제 X)."""
     m = _load()
     m._REC_WARN.clear()
     f = tmp_path / ".z.tmp"
@@ -1512,11 +1546,17 @@ def test_own_unlink_fallback_kept_with_warning_when_restore_fails(tmp_path, monk
     monkeypatch.setattr(m, "_win_delete_if_ident", lambda *a: None)
     real = _swap_on_first_lstat(m, monkeypatch, f)
     monkeypatch.setattr(m.os, "link", lambda *a, **k: (_ for _ in ()).throw(OSError(1, "링크 불가 주입")))
+    if os.name == "nt":
+        monkeypatch.setattr(m.os, "rename", lambda *a, **k: (_ for _ in ()).throw(AssertionError("이동 발생")))
     m._own_unlink(f)
     monkeypatch.setattr(m.os, "lstat", real)
-    kept = list(tmp_path.glob("*kit-drop*"))
-    assert len(kept) == 1 and kept[0].read_bytes() == b"foreign"
-    assert any("보존" in w for w in m._REC_WARN)
+    if os.name == "nt":
+        assert f.read_bytes() == b"foreign" and not list(tmp_path.glob("*kit-drop*"))
+        assert any("정리 보류" in w for w in m._REC_WARN)
+    else:
+        kept = list(tmp_path.glob("*kit-drop*"))
+        assert len(kept) == 1 and kept[0].read_bytes() == b"foreign"
+        assert any("보존" in w for w in m._REC_WARN)
 
 
 def test_own_create_src_changed_during_copy_fails(tmp_path, monkeypatch):
@@ -1559,7 +1599,7 @@ def test_recovery_external_append_is_never_truncated(env, monkeypatch):
     assert m._recovery_append(lp, {"stage": "intent", "dst": "x", "aside": "y"}) is False
     monkeypatch.setattr(m.os, "write", real)
     assert b'{"external": 1}' in lp.read_bytes()
-    assert any("잘라내지 않음" in w for w in m._REC_WARN)
+    assert any("자동 절단 안 함" in w for w in m._REC_WARN)
 
 
 def test_extract_silent_hung_child_respects_deadline(env, monkeypatch, tmp_path):
@@ -1585,3 +1625,19 @@ def test_run_tree_reap_unknown_without_psutil(tmp_path, monkeypatch):
     with pytest.raises(subprocess.TimeoutExpired) as ei:
         m._run_tree([sys.executable, "-c", "import time; time.sleep(30)"], str(tmp_path), env, 1)
     assert ei.value.reap == "psutil 없음"
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows 정션 (관리자 권한 불필요)")
+def test_i28_recovery_ledger_junction_leaf_is_refused(env, tmp_path):
+    """개선 28: 원장 파일 심볼릭 링크 시험은 이 PC 권한으로 늘 건너뛰었다 → 관리자 권한 없이 만들 수 있는 정션을 원장 자리에 두고
+    재분석 지점(대상 밖)으로 쓰지 않는지 확인 (같은 lstat·재분석 지점 판정 경로)."""
+    import subprocess
+    m, tgt, run = env
+    outside = tmp_path / "outside-dir"
+    outside.mkdir()
+    lp = tgt / ".claude" / "state" / "kit-merge-recovery.jsonl"
+    r = subprocess.run(["cmd", "/c", "mklink", "/J", str(lp), str(outside)], capture_output=True)
+    if r.returncode != 0:
+        pytest.skip("정션 생성 불가")
+    assert m._recovery_append(lp, {"stage": "intent", "dst": "x", "aside": "y"}) is False
+    assert list(outside.iterdir()) == []

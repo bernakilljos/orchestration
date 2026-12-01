@@ -856,7 +856,10 @@ def _own_unlink(path: Path) -> None:
     if os.name == "nt":                                  # 52차 P0: 핸들 기반 신원 확인 삭제 (남의 파일 이동 없음)
         if _win_delete_if_ident(path, ident) is not None:
             return
-    # 대체 경로(POSIX · Windows 판정 불가): 격리 이름 이동 후 재확인 — 남의 파일이면 되돌림 (한계: 이동 자체는 일어남)
+        # 53차 P0: 핸들 판정 불가(파일 시스템 미지원·접근 거부)일 때 격리 이동으로 내려가면 남의 파일을 옮길 수 있다 → 정리 보류
+        _REC_WARN.append(f"{path}: 임시 파일 정리 보류 — 핸들 신원 확인 불가 (남의 파일 이동 위험 · 파일 그대로 둠)")
+        return
+    # 대체 경로(POSIX): 격리 이름 이동 후 재확인 — 남의 파일이면 되돌림 (한계: 경로 기반이라 이동 자체는 일어남)
     import uuid
     q = Path(path).with_name(f".{Path(path).name}.kit-drop.{uuid.uuid4().hex[:16]}")
     try:
@@ -1046,19 +1049,18 @@ def _recovery_append(lp, rec: dict) -> bool:
                         view = view[n:]
                     os.fsync(fd)
                 except OSError:
-                    # 52차 P0: 잠금을 따르지 않는 외부 writer 가 그 사이 이어 썼으면 잘라내기가 남의 증거를 지운다 →
-                    #   지금 길이 = 시작 길이 + 내가 쓴 바이트일 때만 잘라냄 · 아니면 손대지 않고 경고 (기존 증거 임의 절단 금지)
-                    try:
-                        cur = os.fstat(fd).st_size
-                        if cur == start + done[0]:
-                            if done[0]:
-                                os.ftruncate(fd, start)
-                                os.fsync(fd)
-                        else:
-                            _REC_WARN.append(f"{lp}: 복구 원장 기록 실패 · 그 사이 다른 기록이 붙어 잘라내지 않음"
-                                             f"(시작 {start}·내 쓰기 {done[0]}·현재 {cur}) — 마지막 줄 손상 가능 · 확인 필요")
-                    except OSError as e2:
-                        _REC_WARN.append(f"{lp}: 복구 원장 부분 행 잘라내기 실패({type(e2).__name__}) — 마지막 줄 손상 가능 · 확인 필요")
+                    # 53차 P0: fstat 비교와 ftruncate 사이에도 비협조 writer 의 append 가 끼어들 수 있어 «자동 절단» 은 남의 증거를
+                    #   지울 수 있다 → 절단하지 않는다. 내 부분 행이 남았으면 줄바꿈 1바이트로 닫아 다음 기록이 그 행에 붙지 않게 하고
+                    #   (실패해도 그대로 둠) 경고 · 손상 행은 읽기 쪽(_pending_recovery)이 «손상 줄 · 확인 필요» 로 표시 (삭제 X)
+                    #   협조 잠금(<원장>.lock)은 이 도구끼리만 순서를 보장한다 — 잠금을 따르지 않는 쓰기는 막지 못함(한계)
+                    closed = ""
+                    if 0 < done[0] < len(data):
+                        try:
+                            closed = " · 줄바꿈으로 닫음" if os.write(fd, b"\n") == 1 else " · 닫지 못함"
+                        except OSError:
+                            closed = " · 닫지 못함"
+                    _REC_WARN.append(f"{lp}: 복구 원장 기록 실패(시작 {start}·내 쓰기 {done[0]}/{len(data)}바이트{closed}) — "
+                                     "자동 절단 안 함 · 마지막 기록이 불완전할 수 있음 · 확인 필요")
                     return False
             finally:
                 _proc_lock().release(lk)

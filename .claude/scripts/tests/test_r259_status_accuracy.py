@@ -734,3 +734,36 @@ def test_r375_50_no_upstream_records_reason(tmp_path, monkeypatch):
     assert L.cmd_item("R1", "1", "done", "e", [sha]) == 0
     c = L._load()["requests"][0]["items"][0]["commits"][0]
     assert c["remote_live"] is None and "upstream" in c["remote_live_why"]
+
+
+def test_r375_i5_mcp_fail_streak_and_isolation_candidate(tmp_path):
+    """개선 5: 장애 서버를 매번 «실패» 로만 표시했다 → 서버별 연속 실패·시작 시각 · 연속 3회 이상 = 격리 후보(조치 안내 · 자동 해제 X) ·
+    회복하면 0 으로 초기화."""
+    import os as _o
+    import subprocess as _sp
+    import sys as _s
+    root = tmp_path / "kit"
+    (root / ".claude" / "scripts").mkdir(parents=True)
+    src = (KIT / ".claude/scripts/refresh-mcp-status.sh").read_text(encoding="utf-8")
+    (root / ".claude/scripts/refresh-mcp-status.sh").write_text(src, encoding="utf-8", newline="\n")
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / ".claude.json").write_text(json.dumps({"mcpServers": {"alpha": {}, "beta": {}}}), encoding="utf-8")
+    _s.path.insert(0, str(KIT / ".claude" / "hooks" / "prompt"))
+    from _common import bash_exe
+    out = tmp_path / "status.json"
+
+    def run(listing):
+        env = {**_o.environ, "MCP_LIST_OUTPUT": listing, "MCP_REFRESH_NO_RETRY": "1", "MCP_HOME": str(home),
+               "MCP_STATUS_OUT": str(out)}
+        _sp.run([bash_exe(), str(root / ".claude/scripts/refresh-mcp-status.sh")], env=env, capture_output=True, timeout=60)
+        return json.loads(out.read_text(encoding="utf-8"))
+    bad = "alpha: node a - ✔ Connected\nbeta: node b - ✗ Failed to connect"
+    for _ in range(2):
+        d = run(bad)
+    assert d["streaks"]["beta"]["fail_streak"] == 2 and d["isolate_candidates"] == []
+    d = run(bad)
+    assert [c["server"] for c in d["isolate_candidates"]] == ["beta"] and "자동 실행 X" in d["isolate_candidates"][0]["action"]
+    assert d["streaks"]["alpha"]["fail_streak"] == 0 and d["failed"] == 1
+    d = run("alpha: node a - ✔ Connected\nbeta: node b - ✔ Connected")
+    assert d["streaks"]["beta"]["fail_streak"] == 0 and d["isolate_candidates"] == []

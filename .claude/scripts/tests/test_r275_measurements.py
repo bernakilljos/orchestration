@@ -268,3 +268,31 @@ def test_statusline_reads_session_project_records_when_cwd_is_other_repo(monkeyp
     # 세션 프로젝트 = 그 저장소 자체 → 그 저장소 기록 (정직한 미측정 유지 · 다른 곳 값을 빌려오지 않음)
     got2, other = _gauge_root(monkeypatch, capsys, tmp_path / "b", KIT / ".claude/scripts/statusline_context.py", tmp_path / "b" / "other-repo")
     assert got2 == os.path.normcase(os.path.abspath(other))
+
+
+
+def test_r375_53_chdir_failure_keeps_single_root(monkeypatch, capsys, tmp_path):
+    """R375 53차 P1: chdir 이 실패해도 cwd 변수만 세션 프로젝트로 바꾸면 상대 경로 게이지(실행 위치)와 절대 경로 게이지가
+    서로 다른 저장소를 읽었다 → 실패하면 둘 다 원래 위치(정본 단일)."""
+    proj = tmp_path / "session-proj"
+    (proj / ".claude" / "state").mkdir(parents=True)
+    other = tmp_path / "other-repo"
+    (other / ".claude" / "state").mkdir(parents=True)
+    seen = {}
+    m = _load("sl_chdir_fail", KIT / ".claude/scripts/statusline_context.py")
+    monkeypatch.setattr(m, "extra_gauges", lambda c, d=None: (seen.update(cwd=c, proc=os.getcwd()), {})[1])
+    monkeypatch.delenv("CLAUDE_PROJECT_DIR", raising=False)
+    monkeypatch.chdir(other)
+    real = os.chdir
+
+    def deny(p):
+        if os.path.normcase(os.path.abspath(str(p))) == os.path.normcase(os.path.abspath(proj)):
+            raise PermissionError("접근 거부 주입")
+        return real(p)
+    monkeypatch.setattr(m.os, "chdir", deny)
+    data = {"session_id": "t", "cwd": str(other), "workspace": {"current_dir": str(other), "project_dir": str(proj)}}
+    monkeypatch.setattr(sys, "stdin", __import__("io").StringIO(json.dumps(data)))
+    m.main()
+    capsys.readouterr()
+    norm = lambda x: os.path.normcase(os.path.abspath(x))
+    assert norm(seen["cwd"]) == norm(seen["proc"]) == norm(other)

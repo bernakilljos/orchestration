@@ -329,7 +329,8 @@ def _save_state(st: dict) -> None:
 
 def _state() -> dict:
     st = _load(STATE, {})
-    st.setdefault("repository", _repo_slug())
+    if "repository" not in st:                  # 개선 23: setdefault 는 인자를 먼저 계산해 매번 git remote 를 불렀다
+        st["repository"] = _repo_slug()
     st.setdefault("requests", {})
     return st
 
@@ -564,7 +565,8 @@ def cmd_report(rid: str, base: str = "", status: str = "", head_override: str = 
                       file=sys.stderr)
     _save_state(st)                                      # 실패 = 예외 → report-generated 기록 X
     for _e in _eps:
-        _timeline_ep("report-generated", _e, status=status, head=head[:12], report_blob=_rb[:12])
+        _tk = _round_tokens(_e)                          # 개선 18: 전달→보고 구간 토큰 (미측정 = None)
+        _timeline_ep("report-generated", _e, status=status, head=head[:12], report_blob=_rb[:12], tokens=_tk)
     cmd_queue(quiet=True)    # R354: 보고 직후 남은 일 큐 갱신
     print(f"[ai-collab] {out.relative_to(ROOT)} · {base[:8]}..{head[:8]} · 파일 {len(files)} · 상태 {status}")
     return 0
@@ -1133,11 +1135,23 @@ def cmd_poll() -> int:
     # R375 39차 검토: 잠금 밖에서 reflog·작업 커밋을 미리 계산해 두고(_PCACHE) 잠금 안에서는 재사용 · 끝나면 비움
     _PCACHE.clear()
     _PCACHE["on"] = True                         # 재사용은 이 poll 안에서만 (다른 명령·다음 poll 은 새로 계산)
+    _POLL_POST.clear()
     try:
         _work_head()
-        return _poll_apply()
+        rc = _poll_apply()
     finally:
         _PCACHE.clear()
+    post = dict(_POLL_POST)
+    _POLL_POST.clear()
+    reported, busy = post.get("reported") or [], post.get("busy")
+    left = cmd_queue(quiet=True) if reported else 0   # R354: 다시 깨우지 않는 대신 남은 일을 재개 큐에 남김 (개선 23: 잠금 밖)
+    if busy is not None:
+        print(f"[ai-collab] 새 요청·검토 없음{f' (처리 중 {len(busy)}건: ' + ' '.join(busy) + ')' if busy else ''}"
+              f"{f' (보고됨·미확정 {len(reported)}건 · ' + (f'남은 실행 가능 항목 {left} → next-actions collab)' if left >= 0 else '재개 큐 기록 실패 — stderr·state.json queue_error)') if reported else ''}")
+    return rc
+
+
+_POLL_POST: dict = {}   # 개선 23: 잠금 안 판정 결과 → 잠금 밖 후처리(큐 갱신·출력)
 
 
 @_locked
@@ -1243,14 +1257,15 @@ def _poll_apply() -> int:
         _e = _ep(path, blob, ent["sid"], ent["n"])
         _PENDING_DELIV.append(_e)
         _timeline_ep("delivery-attempt", _e, redelivery=same)   # 52차: 상태 저장·출력 전 = 시도 (전달 확정 아님)
-    # 52차 P0: 보고서의 실제 원격 반영 — 원격 reports/<ID>.md blob = 보고 때 남긴 blob 이면 report-pushed (1회)
+    # 52차 P0: 보고서의 원격 반영 관측 — 원격 reports/<ID>.md blob = 보고 때 남긴 blob 이면 report-pushed (1회)
+    #   53차: 이 시각은 실제 push 시각이 아니라 «다음 확인에서 원격에서 본 시각»(observed) · 출력 flush 도 소비자 ACK 가 아님
     for _rid, _ent in (st.get("requests") or {}).items():
         if isinstance(_ent, dict) and _ent.get("report_blob") and not _ent.get("report_pushed_at") and \
                 _report_blobs().get(f".ai-collab/reports/{_rid}.md") == _ent["report_blob"]:
             _ent["report_pushed_at"] = now.isoformat(timespec="seconds")
             changed = True
             for _e in _ent.get("report_eps") or []:
-                _timeline_ep("report-pushed", _e, report_blob=_ent["report_blob"][:12])
+                _timeline_ep("report-pushed", _e, report_blob=_ent["report_blob"][:12], basis="원격 관측 시각(실제 push 시각 아님)")
     _gc_save()
     _write_pending_cache([f"- {'리뷰' if '/reviews/' in p else '지시'} {Path(p).stem}: 미처리 (`{p}`)"
                           for p in [x["path"] for x in new] + busy], ok=True)
@@ -1261,12 +1276,13 @@ def _poll_apply() -> int:
     for p in unread:
         print(f"[ai-collab] 읽기 실패 — {p} {remote.get(p, '')[:8]} 원문을 읽지 못했거나 blob 해시 불일치 (전달·수신 기록 안 함 · 다음 주기 재시도)",
               file=sys.stderr)
-    left = cmd_queue(quiet=True) if reported else 0   # R354: 다시 깨우지 않는 대신 남은 일을 재개 큐에 남김
+    # R375 개선 23 (2026-12-01): 재개 큐 갱신(cmd_queue · 자식 프로세스 최대 30초)과 «새 요청 없음» 출력은 잠금 밖(cmd_poll)으로 —
+    #   종전은 state 잠금을 쥔 채 실행해 그동안 report·ack 가 기다렸다 · 판정·기록 결과는 그대로 넘긴다
+    _POLL_POST["reported"] = list(reported)
     if not new and unread:
         return 2                               # 읽기 실패 = 실패 (정상 무변경 3 과 구별 · wait 는 다음 주기 재시도)
     if not new:
-        print(f"[ai-collab] 새 요청·검토 없음{f' (처리 중 {len(busy)}건: ' + ' '.join(busy) + ')' if busy else ''}"
-              f"{f' (보고됨·미확정 {len(reported)}건 · ' + (f'남은 실행 가능 항목 {left} → next-actions collab)' if left >= 0 else '재개 큐 기록 실패 — stderr·state.json queue_error)') if reported else ''}")
+        _POLL_POST["busy"] = list(busy)
         return 3
     print(json.dumps(new, ensure_ascii=False, indent=1))
     sys.stdout.flush()                                   # 출력 실패 = 예외 → delivered 기록 X
@@ -1844,25 +1860,125 @@ def hashlib_sha1(text: str) -> str:
     return hashlib.sha1(text.encode("utf-8")).hexdigest()[:16]
 
 
-def _read_timeline(max_bytes: int = None) -> tuple:
-    """타임라인을 끝에서 max_bytes(AI_COLLAB_TIMELINE_MAX_BYTES · 기본 8MB) 만 줄 단위로 읽음 → (행, 정보).
-    정보 = {"truncated": 앞부분 생략, "bad": 해석 불가 줄 수, "error": 읽기 실패} — 불완전 조회를 숨기지 않음."""
+def _transcript_path():
+    """이 세션의 Claude Code 대화 기록(jsonl) — ~/.claude/projects/*/<세션 ID>.jsonl (읽기 전용 · 못 찾으면 None)."""
+    sid = os.environ.get("CLAUDE_CODE_SESSION_ID") or os.environ.get("CLAUDE_SESSION_ID") or ""
+    if not re.fullmatch(r"[0-9A-Za-z-]{8,64}", sid):
+        return None
+    base = Path(os.environ.get("CLAUDE_CONFIG_DIR") or (Path.home() / ".claude")) / "projects"
+    try:
+        hits = sorted(base.glob(f"*/{sid}.jsonl"))
+    except OSError:
+        return None
+    return hits[0] if hits else None
+
+
+def session_tokens_between(path, t0: datetime, t1: datetime) -> dict:
+    """대화 기록에서 t0~t1 사이 assistant 메시지의 usage 합계 → {input, output, cache_read, cache_create, messages} · 실패 = {}.
+    같은 메시지가 여러 줄로 나뉘어 기록되면 message.id 기준 마지막 값만 센다 (중복 합산 방지)."""
+    by_id = {}
+    try:
+        with open(path, "rb") as f:
+            for raw in f:
+                if b'"usage"' not in raw:
+                    continue
+                try:
+                    d = json.loads(raw.decode("utf-8"))
+                    ts = datetime.fromisoformat(str(d.get("timestamp", "")).replace("Z", "+00:00"))
+                except (ValueError, UnicodeDecodeError):
+                    continue
+                if ts.tzinfo is None or not (t0 <= ts <= t1):
+                    continue
+                msg = d.get("message") or {}
+                u = msg.get("usage") or {}
+                if not isinstance(u, dict):
+                    continue
+                by_id[msg.get("id") or d.get("uuid") or len(by_id)] = u
+    except OSError:
+        return {}
+    tot = {"input": 0, "output": 0, "cache_read": 0, "cache_create": 0, "messages": len(by_id)}
+    for u in by_id.values():
+        tot["input"] += int(u.get("input_tokens") or 0)
+        tot["output"] += int(u.get("output_tokens") or 0)
+        tot["cache_read"] += int(u.get("cache_read_input_tokens") or 0)
+        tot["cache_create"] += int(u.get("cache_creation_input_tokens") or 0)
+    return tot
+
+
+def _round_tokens(e: dict):
+    """개선 18: 이 전달 단위의 delivered 시각부터 지금까지 토큰 — 전달 기록·대화 기록이 없으면 None (0 으로 쓰지 않음)."""
+    rows, _info = _read_timeline()
+    t0 = None
+    for r in rows:
+        if r.get("step") == "delivered" and _ep_key(r) == _ep_key(e):
+            try:
+                t = datetime.fromisoformat(r["at"])
+            except (KeyError, ValueError, TypeError):
+                continue
+            t0 = t if t0 is None else min(t0, t)
+    tp = _transcript_path()
+    if t0 is None or tp is None:
+        return None
+    tot = session_tokens_between(tp, t0, datetime.now(timezone.utc))
+    return tot or None
+
+
+_TL_MAX_BYTES_CAP = 64 * 1024 * 1024
+_TL_MAX_LINE = 64 * 1024
+
+
+def _tl_env_int(name: str, default: int, lo: int, hi: int) -> int:
+    try:
+        return min(hi, max(lo, int(os.environ.get(name, default))))
+    except ValueError:
+        return default
+
+
+def _read_timeline(max_bytes: int = None, max_lines: int = None) -> tuple:
+    """타임라인을 «연 순간의 파일 끝» 까지만, 끝에서 max_bytes 안에서 줄 단위로 읽음 → (행, 정보).
+    R375 53차 P1: 종전은 하한만 있고 상한이 없었으며 seek 뒤 EOF 까지 읽어 동시 append·긴 줄이면 예산을 넘었다 →
+      바이트 상한(AI_COLLAB_TIMELINE_MAX_BYTES 기본 8MB · 최대 64MB) · 줄 수 상한(AI_COLLAB_TIMELINE_MAX_LINES 기본 200000) ·
+      한 줄 64KB 초과 = 해석하지 않고 손상으로 셈 · 연 뒤 붙은 내용은 읽지 않음(스냅샷 끝).
+    정보 = truncated(앞부분 생략) · first_line_dropped(잘린 첫 줄 버림) · lines_capped · bad · read_bytes · error — 불완전 조회를 숨기지 않음."""
     if max_bytes is None:
-        try:
-            max_bytes = max(1024, int(os.environ.get("AI_COLLAB_TIMELINE_MAX_BYTES", 8 * 1024 * 1024)))
-        except ValueError:
-            max_bytes = 8 * 1024 * 1024
-    rows, info = [], {"truncated": False, "bad": 0, "error": ""}
+        max_bytes = _tl_env_int("AI_COLLAB_TIMELINE_MAX_BYTES", 8 * 1024 * 1024, 1024, _TL_MAX_BYTES_CAP)
+    max_bytes = min(max(1024, int(max_bytes)), _TL_MAX_BYTES_CAP)
+    if max_lines is None:
+        max_lines = _tl_env_int("AI_COLLAB_TIMELINE_MAX_LINES", 200000, 1, 5000000)
+    rows = []
+    info = {"truncated": False, "first_line_dropped": False, "lines_capped": False, "bad": 0, "read_bytes": 0, "error": ""}
     try:
         with open(_timeline_path(), "rb") as f:
-            size = f.seek(0, 2)
-            if size > max_bytes:
-                f.seek(size - max_bytes)
-                f.readline()                             # 잘린 첫 줄 버림
+            end = f.seek(0, 2)                           # 스냅샷 끝 — 이후 append 는 읽지 않음
+            start = max(0, end - max_bytes)
+            f.seek(start)
+            budget = end - start
+            if start > 0:
                 info["truncated"] = True
-            else:
-                f.seek(0)
-            for ln in f:
+                first = f.readline(min(budget, _TL_MAX_LINE + 1))
+                budget -= len(first)
+                info["first_line_dropped"] = True
+                info["read_bytes"] += len(first)
+            n = 0
+            while budget > 0:
+                ln = f.readline(min(budget, _TL_MAX_LINE + 1))
+                if not ln:
+                    break
+                budget -= len(ln)
+                info["read_bytes"] += len(ln)
+                if len(ln) > _TL_MAX_LINE or (not ln.endswith(b"\n") and budget > 0):
+                    info["bad"] += 1                     # 너무 긴 줄 — 해석하지 않고 줄바꿈까지 버림 (나머지 조각을 줄로 세지 않음)
+                    while budget > 0 and not ln.endswith(b"\n"):
+                        ln = f.readline(min(budget, _TL_MAX_LINE + 1))
+                        if not ln:
+                            break
+                        budget -= len(ln)
+                        info["read_bytes"] += len(ln)
+                    continue
+                n += 1
+                if n > max_lines:
+                    info["lines_capped"] = True
+                    break
                 try:
                     rows.append(json.loads(ln.decode("utf-8")))
                 except (ValueError, UnicodeDecodeError):
@@ -1920,7 +2036,8 @@ def cmd_timeline(rid: str = "") -> int:
     rows, info = _read_timeline()
     res, bad = timeline_summary(rows)
     res = [x for x in res if not rid or x["rid"] == rid]
-    notes = ([f"앞부분 생략(상한 초과)"] if info["truncated"] else []) + \
+    notes = ([f"앞부분 생략(상한 초과 · 잘린 첫 줄 버림)"] if info["truncated"] else []) + \
+            (["줄 수 상한 도달"] if info.get("lines_capped") else []) + \
             ([f"해석 불가 줄 {info['bad'] + bad}"] if info["bad"] + bad else []) + \
             ([f"읽기 실패 {info['error']}"] if info["error"] else [])
     if notes:
@@ -1935,7 +2052,7 @@ def cmd_timeline(rid: str = "") -> int:
             print(f"[ai-collab] {head} · 전달 시도만 기록(출력·저장 확정 없음)")
             continue
         print(f"[ai-collab] {head} · 전달→종료 {f(x['deliver_exit'])} · 종료→재대기 {f(x['exit_rewait'])} · "
-              f"전달→보고 {f(x['deliver_report'])} · 보고→원격 반영 {f(x['report_push'])}")
+              f"전달→보고 {f(x['deliver_report'])} · 보고→원격 관측 {f(x['report_push'])}")
     return 0 if not notes else 1
 
 
@@ -1972,6 +2089,55 @@ def _killed_gap_record(tag: str) -> None:
                   f"재대기 공백 {int(gap)}초 이상", file=sys.stderr)
         except (OSError, ValueError, TypeError):
             continue
+
+
+_APPROVED = ("approved", "accept", "accepted", "pass", "lgtm", "verified")
+
+
+def review_rounds(rid: str = "") -> list:
+    """R375 개선 14 (2026-12-01): 독립 검토 회차 = reviews/<ID>.md 이력에서 reviewed_commit 이 바뀐 커밋 · 각 회차의 verdict.
+    → [{rid, round, reviewed_commit, verdict, commit}] (git 이력이 정본 · 조회 실패 = 빈 목록)."""
+    out = []
+    files = [f".ai-collab/reviews/{rid}.md"] if rid else sorted(
+        ln for ln in _git("ls-files", ".ai-collab/reviews").splitlines() if ln.endswith(".md"))
+    for f in files:
+        prev = None
+        n = 0
+        for c in _git("log", "--reverse", "--format=%H", "--", f).split():
+            body = _git("show", f"{c}:{f}")
+            if not body:
+                continue
+            fm = {}
+            for ln in body.splitlines()[:30]:
+                m = re.match(r'^(verdict|reviewed_commit):\s*"?([^"\s]*)"?', ln)
+                if m:
+                    fm[m.group(1)] = m.group(2)
+            rc = fm.get("reviewed_commit") or ""
+            if rc and rc != prev:
+                n += 1
+                out.append({"rid": Path(f).stem, "round": n, "reviewed_commit": rc[:12], "verdict": (fm.get("verdict") or "").lower(),
+                            "commit": c[:12]})
+                prev = rc
+    return out
+
+
+def accuracy_summary(rounds: list, min_n: int = 5) -> dict:
+    """분모 = 독립 검토 회차 수 · 분자 = 승인 판정 회차 · 표본 < min_n = UNKNOWN (비율 만들지 않음)."""
+    n = len(rounds)
+    appr = sum(1 for r in rounds if r["verdict"] in _APPROVED)
+    chg = sum(1 for r in rounds if "change" in r["verdict"] or "reject" in r["verdict"])
+    return {"rounds": n, "approved": appr, "changes_requested": chg, "other": n - appr - chg,
+            "first_pass_rate": (round(appr / n, 3) if n >= min_n else None),
+            "status": "measured" if n >= min_n else "UNKNOWN(표본 %d<%d)" % (n, min_n),
+            "basis": "독립 검토(ChatGPT) 회차별 판정 · 구현자 자기 평가 아님"}
+
+
+def cmd_accuracy(rid: str = "") -> int:
+    s = accuracy_summary(review_rounds(rid))
+    rate = "판별 불가" if s["first_pass_rate"] is None else f"{s['first_pass_rate'] * 100:.1f}%"
+    print(f"[ai-collab] 독립 검토 {s['rounds']}회 · 승인 {s['approved']} · 수정 요구 {s['changes_requested']} · 기타 {s['other']} · "
+          f"첫 통과율 {rate} ({s['status']} · {s['basis']})")
+    return 0 if s["rounds"] else 3
 
 
 def cmd_wait_gaps() -> int:
@@ -2127,6 +2293,8 @@ def main(argv: list) -> int:
         return cmd_read(argv[1])
     if op == "wait-gaps":
         return cmd_wait_gaps()
+    if op == "accuracy":
+        return cmd_accuracy(argv[1] if len(argv) > 1 else "")
     if op == "timeline":
         return cmd_timeline(argv[1] if len(argv) > 1 else "")
     if op == "pending":

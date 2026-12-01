@@ -90,7 +90,8 @@ def test_same_references_as_original_bash_script(proj):
     fp = (proj / ".claude" / "rules" / "foo.md").as_posix()
     new = json.loads(m.run(_ctx(common, fp)).out)["hookSpecificOutput"]["additionalContext"]
     inp = json.dumps({"tool_input": {"file_path": fp}})
-    old = subprocess.run(["bash", str(HOOKS / "propagate-rule-change.sh")], input=inp, capture_output=True, text=True,
+    # R375 개선 26: ["bash", …] 는 Windows(독립 CI) 에서 System32 WSL 실행기가 먼저 잡혀 UTF-16 안내문이 나왔다 → 공용 bash_exe()
+    old = subprocess.run([common.bash_exe(), str(HOOKS / "propagate-rule-change.sh")], input=inp, capture_output=True, text=True,
                          encoding="utf-8", env={**os.environ}, timeout=60).stdout
     assert old.strip(), "원본 스크립트가 후보를 냈어야 함"
     for key in ("CLAUDE.md", "bar.md", "setup/templates/"):

@@ -38,7 +38,7 @@ tmp="$OUT.tmp.$$"
 #   서버별 상태(servers) + 실제 등록 목록 대조(registered · missing) 를 함께 기록 (connected·failed 키는 그대로 · 소비처 호환)
 #   등록 목록 = ~/.claude.json 전역 mcpServers + 이 저장소 프로젝트 항목 + .mcp.json (코드에 서버 이름 고정 X)
 PY="$(command -v python || command -v python3 || true)"
-if [ -n "$PY" ] && MCP_RAW="$raw" MCP_TS="$ts" MCP_OK="$ok" MCP_FAIL="$fail" MCP_ROOT="$ROOT" \
+if [ -n "$PY" ] && MCP_RAW="$raw" MCP_TS="$ts" MCP_OK="$ok" MCP_FAIL="$fail" MCP_ROOT="$ROOT" MCP_OUTF="$OUT" \
      "$PY" -X utf8 - > "$tmp" 2>/dev/null <<'PYEOF'
 import json, os, pathlib, re
 raw, root = os.environ.get("MCP_RAW", ""), os.environ.get("MCP_ROOT", "")
@@ -66,11 +66,36 @@ try:
         reg.setdefault(n, "project")
 except (OSError, ValueError):
     pass
+# R375 개선 5 (2026-12-01): 장애 서버를 매번 «실패» 로만 표시했다 → 서버별 연속 실패(streak)·시작 시각 기록 ·
+#   연속 3회(MCP_ISOLATE_STREAK) 이상 = 격리 후보 + 조치 안내 (서버 해제·설정 변경은 사용자 결정 — 여기서는 기록만 · 승인 우회 X)
+#   회복(connected)하면 streak 0 · 등록 목록에서 사라진 서버 기록은 버림 (코드에 서버 이름 고정 X)
+prev = {}
+try:
+    prev = json.loads(pathlib.Path(os.environ.get("MCP_OUTF") or (pathlib.Path(root) / ".claude" / "state" / "mcp-status.json"))
+                      .read_text(encoding="utf-8")).get("streaks") or {}
+except (OSError, ValueError, AttributeError):
+    prev = {}
+try:
+    lim = max(1, int(os.environ.get("MCP_ISOLATE_STREAK") or 3))
+except ValueError:
+    lim = 3
+streaks = {}
+for n, st in servers.items():
+    p = prev.get(n) if isinstance(prev.get(n), dict) else {}
+    if st in ("failed", "needs_auth") or st.startswith("unknown"):
+        streaks[n] = {"fail_streak": int(p.get("fail_streak") or 0) + 1, "since": p.get("since") or os.environ.get("MCP_TS", ""),
+                      "last": st}
+    else:
+        streaks[n] = {"fail_streak": 0, "since": "", "last": st}
+isolate = [{"server": n, "fail_streak": v["fail_streak"], "since": v["since"],
+            "action": "연속 %d회 실패 — 원인 확인(mcp-logs) 후 필요하면 사용자가 `claude mcp remove %s` 또는 설정에서 비활성화 (자동 실행 X)" % (v["fail_streak"], n)}
+           for n, v in sorted(streaks.items()) if v["fail_streak"] >= lim]
 out = {"connected": int(os.environ.get("MCP_OK") or 0), "failed": int(os.environ.get("MCP_FAIL") or 0),
        "timestamp": os.environ.get("MCP_TS", ""), "servers": dict(sorted(servers.items())),
        "registered": dict(sorted(reg.items())),
        "missing": sorted(n for n in reg if n not in servers),        # 등록됐는데 목록에 안 나옴 (설정 손상·신뢰 전 등)
-       "unregistered": sorted(n for n in servers if n not in reg)}   # 목록엔 있는데 등록 위치 미확인 (플러그인 등)
+       "unregistered": sorted(n for n in servers if n not in reg),   # 목록엔 있는데 등록 위치 미확인 (플러그인 등)
+       "streaks": streaks, "isolate_candidates": isolate}
 print(json.dumps(out, ensure_ascii=False, indent=2))
 PYEOF
 then

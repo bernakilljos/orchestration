@@ -349,6 +349,91 @@ def _mentions(text: str, names: set) -> bool:
     return any(re.search(rf"(?<![\w-]){re.escape(n)}(?![\w-])", text) for n in names)
 
 
+_COMMENT_LINE = re.compile(r"^\s*(#|//|rem\s|REM\s|::)")
+
+
+def _strip_comments(text: str) -> str:
+    """R375 개선 13 (2026-12-01): 호출 관계 추적에서 주석은 의존이 아니다 — 주석만 있는 줄과 줄 끝 « # …» 주석을 뺀다.
+    실측: merge-to-target.py 참조 11파일 중 8곳이 주석·로그 문구라 «공통 모듈 8개 이상 참조» 로 매번 전체 회귀.
+    보수적: 문서 문자열·코드 안 문자열은 그대로 둔다(경로 문자열 실행일 수 있음) · 따옴표 짝이 안 맞으면 줄을 자르지 않는다."""
+    out = []
+    for ln in text.splitlines():
+        if _COMMENT_LINE.match(ln):
+            continue
+        for m in re.finditer(r"\s#\s", ln):       # 따옴표 짝이 맞는 첫 « # » = 주석 시작 (따옴표 안 # 는 건너뜀)
+            head = ln[:m.start()]
+            if head.count('"') % 2 == 0 and head.count("'") % 2 == 0:
+                ln = head.rstrip()
+                break
+        out.append(ln)
+    return "\n".join(out)
+
+
+def _py_refs(text: str, names: set) -> Optional[bool]:
+    """R375 개선 12 (2026-12-01): Python 파일은 AST 로 참조 판정 — import 모듈 조각 · 식별자(Name·Attribute) ·
+    문자열 중 이름과 정확히 같거나(importlib 등록표) 경로·파일 참조(이름 뒤 «.확장자» 또는 앞 «/»)만 참조로 본다.
+    문서 문자열·안내 문장 속 낱말 언급은 의존이 아니다(전체 회귀를 부르던 거짓 참조). 문법 오류면 None → 글자 판정으로 대체."""
+    import ast
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError):
+        return None
+    pat = re.compile(r"(?:(?<=/)|(?<=\\)|(?<![\w-]))(%s)(?=\.\w+|/)" % "|".join(re.escape(n) for n in names)) if names else None
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            if any(seg in names for a in node.names for seg in a.name.split(".")):
+                return True
+        elif isinstance(node, ast.ImportFrom):
+            segs = (node.module or "").split(".") + [a.name for a in node.names]
+            if any(s in names for s in segs):
+                return True
+        elif isinstance(node, ast.Name) and node.id in names:
+            return True
+        elif isinstance(node, ast.Attribute) and node.attr in names:
+            return True
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+            s = node.value
+            if s in names or (pat and len(s) < 2000 and pat.search(s) and (" " not in s.strip() or "/" in s or "\\" in s)):
+                return True
+            if pat and ("bash " in s or "python " in s or s.endswith((".py", ".sh", ".ps1"))) and pat.search(s):
+                return True
+    return False
+
+
+def _refs(path: str, text: str, names: set) -> bool:
+    if path.endswith(".py"):
+        r = _py_refs(text, names)
+        if r is not None:
+            return r
+    return _mentions(_strip_comments(text), names)
+
+
+def _hook_registrations(cwd: Path) -> Dict[str, str]:
+    """R375 개선 12: hook 설정 관계 — {파일 경로(저장소 기준): 등록 위치}. settings.json 의 hook 명령 안 스크립트 경로 +
+    tool-dispatch.py 등록표의 모듈 이름(hooks/tool·hooks/prompt 아래 .py). 읽기 실패는 빈 사전(관계 미사용)."""
+    regs: Dict[str, str] = {}
+    try:
+        d = json.loads((cwd / ".claude" / "settings.json").read_text(encoding="utf-8"))
+        for ev, arr in (d.get("hooks") or {}).items():
+            for g in arr or []:
+                for h in g.get("hooks") or []:
+                    for m in re.finditer(r"\$CLAUDE_PROJECT_DIR/([\w./-]+\.(?:sh|py|ps1))|\s(\.claude/[\w./-]+\.(?:sh|py|ps1))",
+                                         h.get("command") or ""):
+                        regs.setdefault(m.group(1) or m.group(2), "settings.json %s" % ev)
+    except (OSError, ValueError, AttributeError):
+        pass
+    td = cwd / ".claude" / "hooks" / "tool-dispatch.py"
+    try:
+        txt = td.read_text(encoding="utf-8", errors="replace")
+        for mod in re.findall(r'^\s*\("[\w-]+",\s*"(\w+)",', txt, re.M):
+            for sub in ("tool", "prompt"):
+                if (cwd / ".claude" / "hooks" / sub / (mod + ".py")).is_file():
+                    regs.setdefault(".claude/hooks/%s/%s.py" % (sub, mod), "tool-dispatch 등록")
+    except OSError:
+        pass
+    return regs
+
+
 _COLLECT_CACHE: Dict[str, Any] = {}
 
 
@@ -427,7 +512,7 @@ def impact_selection(cwd: Path, changed: List[str]) -> Dict[str, Any]:
             v = _name_variants(src)
             if not v:
                 continue
-            users = [p for p in corpus if p not in seen and p != src and _mentions(_text(p), v)]
+            users = [p for p in corpus if p not in seen and p != src and _refs(p, _text(p), v)]   # 개선 13·12 (주석·문장 언급 제외)
             # 2단계도 같은 상한 (2026-11-15): 죽은 web 멘션 모듈 삭제 → 1단계 호출자 web/app.py(같은 낱말) →
             #   2단계에서 'app' 이름으로 넓혀 시험 278개를 파일 단위로 골랐고(e2e 포함) 900초 초과로 blocked ·
             #   dev 회차가 61분에 끊겼다. 공통 모듈을 거치면 전체 회귀(405초)가 더 빠르고 정확하다.
@@ -461,6 +546,18 @@ def impact_selection(cwd: Path, changed: List[str]) -> Dict[str, Any]:
             continue
         for t in files & tset:
             why.setdefault(t, "과거 같은 파일과 함께 수정됨")
+    # R375 개선 12: hook 으로 등록된 파일이 바뀌었는데 그 파일을 직접 다루는 시험이 없으면 범위를 확정할 수 없다 → 전체 회귀
+    regs = _hook_registrations(cwd)
+    hooked = {p: regs[p.replace("\\", "/")] for p in code if p.replace("\\", "/") in regs}
+    if hooked and not full:
+        for p in hooked:
+            v = _name_variants(p)
+            direct = [t for t in tests if v and t.endswith(".py") and _refs(t, _text(t), v)]
+            for t in direct:
+                why.setdefault(t, "hook 등록 파일(%s)을 직접 시험" % hooked[p])
+            if not direct:
+                full = "hook 등록 파일 %s (%s) 를 직접 다루는 시험이 없음" % (p, hooked[p])
+                break
     n_sel = sum(1 for t in why if t.endswith(".py"))
     if n_sel > _TESTS_FULL and not full:
         full = "영향 시험 %d개 — 파일 단위 실행보다 전체 회귀가 빠름" % n_sel
@@ -578,6 +675,72 @@ class _CommitWatch:
                 "used_gb": round(max(0.0, start_free - min(f for _, f in self.samples)), 2), "samples": len(self.samples)}
 
 
+def _gate_conditions() -> Dict[str, Any]:
+    """R375 개선 15·16 (2026-12-01): 회귀 시간이 같은 코드에서도 1.6~2배 흔들려(실측) 회차 비교가 불가능했다 →
+    실행 조건(스왑·메모리 상위 프로세스·동시 python/claude 프로세스·Windows Defender 실행 여부·코어 수)을 함께 남긴다.
+    측정 실패는 error 로 기록 (0 으로 만들지 않음)."""
+    c: Dict[str, Any] = {}
+    try:
+        import psutil
+        c["swap_pct"] = psutil.swap_memory().percent
+        c["cpu_count"] = psutil.cpu_count()
+        procs = []
+        for pr in psutil.process_iter(["name", "memory_info"]):
+            try:
+                procs.append((pr.info["memory_info"].rss, pr.info["name"] or ""))
+            except Exception:  # noqa: BLE001 — 접근 거부·종료 = 건너뜀
+                pass
+        procs.sort(reverse=True)
+        c["top_rss_mb"] = [[n, round(r / 2 ** 20)] for r, n in procs[:5]]
+        low = [n.lower() for _, n in procs]
+        c["python_procs"] = sum(1 for n in low if n.startswith("python"))
+        c["claude_procs"] = sum(1 for n in low if n.startswith("claude"))
+        c["defender_running"] = "msmpeng.exe" in low
+    except Exception as e:  # noqa: BLE001
+        c["error"] = type(e).__name__
+    return c
+
+
+def _wt_code_fp(cwd: Path) -> str:
+    """작업 트리 코드 상태 지문 — 스테이징 안 된 수정·미추적 코드 파일의 경로·크기·수정 시각 (시험은 작업 트리에서 돌므로
+    인덱스 지문만으로는 «같은 조건» 이 아니다 · 조회 실패 = 빈 값 → 재사용 안 함)."""
+    import hashlib
+    out = _run_git_in(cwd, ["-c", "core.quotepath=off", "status", "--porcelain=v1", "-uall"])
+    if out is None:
+        return ""
+    rows = []
+    for ln in out.splitlines():
+        path = ln[3:].split(" -> ")[-1].strip().strip('"')
+        if not path.lower().endswith(_CODE_EXT) or ln[:2] in ("M ", "A ", "D ", "R "):   # 스테이징만 된 것은 인덱스 지문이 담당
+            continue
+        if path.startswith((".claude/state/", ".claude/logs/", ".claude/context-cache/")) or "__pycache__/" in path:
+            continue                                  # 실행 상태·게이트 자신의 결과(regression-gate.json 등)는 시험 입력이 아님 (실측: 매 실행 지문 변경)
+        try:
+            st = (cwd / path).stat()
+            rows.append("%s|%s|%d|%d" % (ln[:2], path, st.st_size, st.st_mtime_ns))
+        except OSError:
+            rows.append("%s|%s|-" % (ln[:2], path))
+    return "wt:" + hashlib.sha1("\n".join(sorted(rows)).encode("utf-8")).hexdigest()
+
+
+def _gate_history_append(cwd: Path, res: Dict[str, Any]) -> None:
+    """회차 비교용 append-only 이력 (<저장소>/.claude/logs/regression-gate-history.jsonl) — 결과·시간·실행 조건 한 줄."""
+    m = re.search(r"(\d+) passed.*? in ([\d.]+)s", str(res.get("summary") or ""))
+    md = res.get("memory_during") or {}
+    row = {"at": res.get("at"), "tree": res.get("tree"), "status": res.get("status"), "full": bool(res.get("full")),
+           "passed": int(m.group(1)) if m else None, "sec": float(m.group(2)) if m else None,
+           "tests_selected": len(res.get("tests") or []), "memory_wait": res.get("memory_wait"),
+           "during": {k: md.get(k) for k in ("cpu_avg", "cpu_ge90", "start_pct", "peak_pct", "used_gb")},
+           "conditions": res.get("conditions_start"), "reused_from": res.get("reused_from")}
+    try:
+        hp = cwd / ".claude" / "logs" / "regression-gate-history.jsonl"
+        hp.parent.mkdir(parents=True, exist_ok=True)
+        with open(hp, "a", encoding="utf-8") as f:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+
+
 def _wait_memory_for_heavy(res: Dict[str, Any]) -> str | None:
     """STD-MEMORY-001: 무거운 전체 회귀 전 commit 메모리 80%↑면 75% 이하까지 대기 · 90%↑가 계속되면 실행 보류(blocked).
     측정 불가는 막지 않는다 (기록만). 메모리 부족을 이유로 시험을 생략·PASS 처리하지 않는다."""
@@ -618,6 +781,8 @@ def _wait_memory_for_heavy(res: Dict[str, Any]) -> str | None:
             res["memory_wait"]["reason"] = "여유 충분 (commit %.2fGB ≥ %.1f · 물리 %.2fGB ≥ %.1f)" % (
                 cm["free_gb"], need_commit, cm["phys_free_gb"], need_phys)
             return None
+        if "top_rss_mb" not in res.get("memory_wait_cause", {}):   # 개선 16: 실제로 기다리는 경우에만 상위 프로세스 1회 기록
+            res["memory_wait_cause"] = _gate_conditions()        #   (여유 충분으로 바로 진행하는 경로엔 수집 비용 ~1초 X · 게이트 시험 실측)
         if waited >= wait_max:
             if pct >= block:
                 return "메모리 %s%% — %d초 대기 후에도 %s%% 이상 · 전체 회귀 보류 (메모리 회복 후 다시 실행)" % (pct, wait_max, block)
@@ -1328,12 +1493,28 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
     code = [p for p in staged if p.lower().endswith(_CODE_EXT)]
     res: Dict[str, Any] = {"tree": tree, "code_tree": code_fingerprint(cwd), "at": int(_t.time()), "changed_code": code,
                            "tests": [], "failures": [], "baseline_failures": [], "new_failures": []}
+    res["conditions_start"] = _gate_conditions()          # 개선 15
+    res["wt_code"] = _wt_code_fp(cwd)                     # 항목 6: 재사용 판정용 작업 트리 코드 상태
+    _prev = {}
     try:   # R352: 직전 게이트들의 '실행 중 commit 증가량' 이력을 이어받음 (메모리 판정의 예상 사용량 근거)
         _prev = json.loads((cwd / REGRESSION_STAMP).read_text(encoding="utf-8"))
         if isinstance(_prev.get("memory_history"), list):
             res["memory_history"] = [x for x in _prev["memory_history"] if isinstance(x, (int, float))][-5:]
     except (OSError, ValueError, AttributeError):
-        pass
+        _prev = {}
+    # R375 원장 항목 6 체크포인트: 같은 스테이징 트리·같은 코드 지문으로 이미 통과했으면 다시 돌리지 않고 그 결과를 재사용
+    #   (커밋 훅 거부 등으로 같은 내용 게이트를 또 부르면 25분 전체 회귀 반복 · 실측) — 트리·지문이 하나라도 바뀌면 무효 ·
+    #   6시간 넘은 결과·통과 아닌 결과는 재사용 X · REGRESSION_GATE_NO_REUSE=1 이면 항상 새로 실행
+    if (isinstance(_prev, dict) and tree and _prev.get("tree") == tree and _prev.get("code_tree") == res["code_tree"]
+            and _prev.get("status") == "pass" and _prev.get("wt_code") == res["wt_code"] and not force_full and os.environ.get("REGRESSION_GATE_NO_REUSE") != "1"
+            and 0 <= int(_t.time()) - int(_prev.get("at") or 0) <= 6 * 3600):
+        reused = dict(_prev)
+        reused["reused_from"] = _prev.get("at")
+        reused["at"] = int(_t.time())
+        stamp = cwd / REGRESSION_STAMP
+        stamp.write_text(json.dumps(reused, ensure_ascii=False, indent=1), encoding="utf-8")
+        _gate_history_append(cwd, reused)
+        return reused
     try:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import repair_sandbox as _sb
@@ -1435,10 +1616,25 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
                     picks = sorted(fails) if len(fails) <= 200 else sorted({f.split("::")[0] for f in fails})
                     base_tests = [t for t in picks if (wt / t.split("::")[0]).exists()]
                     bfails, bsummary, _brc = _pytest_failures(wt, base_tests, timeout) if base_tests else (set(), "", 5)
+                    # R375 원장 항목 6 비교 비대칭: 작업 트리는 전체 실행(부하·순서 영향) · 기준선은 표적 실행이라 조건이 달랐다 →
+                    #   작업 트리도 같은 표적으로 다시 돌려 «표적 대 표적» 으로 비교 · 전체에서만 실패하고 양쪽 표적에서 통과 = 순서·부하 의존 →
+                    #   통과로 보지 않고 blocked(확인 필요) · 표적에서도 실패하고 기준선은 통과 = 회귀
+                    cfails, csummary, _crc = _pytest_failures(cwd, picks, timeout)
                     res["baseline_summary"] = bsummary
+                    res["rerun_summary"] = csummary
                     res["baseline_failures"] = sorted(bfails)
-                    res["new_failures"] = sorted(fails - bfails)
-                    res["status"] = "regression" if res["new_failures"] else "preexisting"
+                    res["rerun_failures"] = sorted(cfails)
+                    res["new_failures"] = sorted(cfails - bfails)
+                    full_only = sorted((fails - cfails) - bfails)
+                    res["full_only_failures"] = full_only
+                    if res["new_failures"]:
+                        res["status"] = "regression"
+                    elif full_only:
+                        res["status"] = "blocked"
+                        res["reason"] = ("전체 실행에서만 실패하고 같은 조건 표적 재시험(작업 트리·기준선)에서는 통과 — 순서·부하 의존 "
+                                         "(통과로 보지 않음 · 확인 필요): " + ", ".join(full_only[:5]))
+                    else:
+                        res["status"] = "preexisting"
                 except Exception as e:  # noqa: BLE001 — 기준선 못 돌리면 신규 여부를 모른다 → 차단
                     res["status"] = "blocked"
                     res["reason"] = "기준선(HEAD) 시험 실행 불가: %s" % e
@@ -1462,6 +1658,7 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
     stamp = cwd / REGRESSION_STAMP
     stamp.parent.mkdir(parents=True, exist_ok=True)
     stamp.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
+    _gate_history_append(cwd, res)                        # 개선 15: 회차 비교 이력
     try:  # §78 회귀 결과를 현재 요청 추적에 (근거 = regression-gate.json)
         import importlib.util as ilu
         spec = ilu.spec_from_file_location("_gate_trace", str(Path(__file__).resolve().with_name("trace.py")))

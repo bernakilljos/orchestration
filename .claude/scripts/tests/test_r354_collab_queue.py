@@ -8,6 +8,8 @@
 import importlib.util
 import json
 import os
+
+import pytest
 import subprocess
 import sys
 import time
@@ -20,6 +22,16 @@ ROOT = Path(__file__).resolve().parents[3]
 LEDGER = ROOT / ".claude" / "scripts" / "request-ledger.py"
 NEXT = ROOT / ".claude" / "scripts" / "auto-save-next-actions.py"
 
+
+
+
+@pytest.fixture(autouse=True)
+def _ci_session_env(monkeypatch):
+    """R375 개선 26 (2026-12-01): 독립 CI(Windows)에는 Claude Code 세션 식별자가 없어 read 거부·대기 rc 6 으로 4건 실패했다
+    (로컬은 실제 세션 환경이 있어 통과 — 환경 의존 시험) → 세션 변수가 없을 때만 기본값. «세션 없음» 을 시험하는 경우는
+    각 시험이 delenv 로 지우므로 그대로 (실제 세션 환경이 있으면 건드리지 않음)."""
+    if not (os.environ.get("CLAUDE_CODE_SESSION_ID") or os.environ.get("CLAUDE_SESSION_ID")):
+        monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "pytest-ci-session")
 
 def _ledger(r: Path, *args):
     env = {**os.environ, "CLAUDE_PROJECT_DIR": str(r), "PYTHONUTF8": "1"}
