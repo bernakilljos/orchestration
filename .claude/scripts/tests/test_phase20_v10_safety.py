@@ -364,7 +364,7 @@ def _urgent_sup(tmp_path, monkeypatch):
     monkeypatch.setattr(sup, "DB", tmp_path / "orca.db")
     sup.ensure_schema()
     order = []
-    monkeypatch.setattr(sup, "execute_goal", lambda gid: order.append((gid, time.perf_counter())) or
+    monkeypatch.setattr(sup, "execute_goal", lambda gid, owner_token=None: order.append((gid, time.perf_counter())) or
                         {"executed": 0, "verified": 0, "failed": 0})
     monkeypatch.setattr(sup, "_count_goal_tasks", lambda gid: 0)
     monkeypatch.setattr(sup, "_all_tasks_verified", lambda gid: False)

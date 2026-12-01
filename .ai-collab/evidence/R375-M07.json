@@ -1,0 +1,72 @@
+{
+ "metric": "M07",
+ "measured_at": "2026-12-01T09:01:51+00:00",
+ "sha": "6ab2b95be26e51211c6fe8f812863b8814af8168",
+ "env": {
+  "os": "Windows-11-10.0.26300-SP0",
+  "python": "3.14.2",
+  "cpu_count": 16,
+  "ram_total_gb": 15.7,
+  "ram_used_pct": 71.5,
+  "python_procs": 11,
+  "claude_procs": 3
+ },
+ "scenarios": [
+  {
+   "scenario": "전파 무결성",
+   "where": "설치",
+   "target": "IFRS_PJT",
+   "ok": true,
+   "evidence": "kit-merge-provenance.json"
+  },
+  {
+   "scenario": "전파 무결성",
+   "where": "설치",
+   "target": "ICMAI_PJT",
+   "ok": true,
+   "evidence": "kit-merge-provenance.json"
+  },
+  {
+   "scenario": "전파 무결성",
+   "where": "설치",
+   "target": "INotification",
+   "ok": true,
+   "evidence": "kit-merge-provenance.json"
+  },
+  {
+   "scenario": "전파 무결성",
+   "where": "설치",
+   "target": "AiTokenDash",
+   "ok": true,
+   "evidence": "kit-merge-provenance.json"
+  },
+  {
+   "scenario": "게이트 실행 기록",
+   "where": "실운영",
+   "n": 0,
+   "status_counts": {},
+   "ok": null,
+   "evidence": ".claude/logs/regression-gate-history.jsonl (메인 저장소 실행분만 · worktree 실행은 각 worktree 에 기록)"
+  }
+ ],
+ "score_measured_subset": 100.0,
+ "score": "UNKNOWN",
+ "target": 95,
+ "required_scenarios_not_yet_measured": [
+  "정상 실행(실제 세션 시작~종료)",
+  "재시작 복구",
+  "중단 복구(강제 종료 뒤 재개)",
+  "동시 세션(실운영)",
+  "데이터 무결성(원장·state 손상 0)"
+ ],
+ "session_evidence_this_round": [
+  "대기 루프 메모리 부족 강제 종료 → 재시작 (Claude Code 알림 · 이 세션 다수)",
+  "55차 게이트 메모리 부족 강제 종료 → 잔여 0 확인 후 재실행 pass",
+  "57차 게이트 부하 perf_regression → 단독 재실행"
+ ],
+ "formula": "100×성공/전체 필수 시나리오 (58차 제안) · 데이터 손실·권한 우회 = 불합격",
+ "limits": [
+  "필수 시나리오 5종 중 실운영 자동 판정 근거가 아직 없는 항목은 UNKNOWN (임의 점수 X)"
+ ],
+ "measure_wall_s": 0.0
+}

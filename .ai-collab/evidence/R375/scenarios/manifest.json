@@ -1,0 +1,43 @@
+{
+ "scenario": "59차 대표 시나리오 6종 (질문·작업 중 질문·개발·Hook·협업·장애 복구)",
+ "tested_sha": "3520b9d24574ed7aaa6083d42eb80a8148750e7f",
+ "env": {
+  "os": "Windows-11-10.0.26300-SP0",
+  "python": "3.14.2",
+  "cpu_count": 16,
+  "ram_total_gb": 15.7,
+  "ram_used_pct": 62.5,
+  "python_procs": 7,
+  "claude_procs": 3
+ },
+ "command": "session-history-db.py --question-latency · rq_probe(review_items on blob 4d6e2e6a) · 기존 profile/failure-replay 재사용",
+ "at": "2026-12-01T11:51:57+00:00",
+ "artifacts": [
+  {
+   "path": "collab-review-parse.txt",
+   "sha256": "09b38ceef007d75d0a3b3249b7c0b1ba58c0bb91aad9eb33005241c0a0c3baaf",
+   "bytes": 4645
+  },
+  {
+   "path": "question-latency.txt",
+   "sha256": "a5f10e22658951def3b6212940de31e160b7359f1b4e91eafd8a0b9fd9e9297c",
+   "bytes": 3421
+  },
+  {
+   "path": "summary.md",
+   "sha256": "dd1c96cc98882a5321466ee6a9c88aea56930353cf5cce1b330e556a41274afa",
+   "bytes": 2194
+  }
+ ],
+ "units": "초·건수",
+ "sample": "질문 n=33 (7일)",
+ "limits": [
+  "화면 PNG 미확인 (캡처 차단 hook · 우회 X)",
+  "개발 시나리오 = 이번 회차 실제 수정·역검증"
+ ],
+ "metric_mapping": {
+  "M03": "질문 첫 글 응답",
+  "M06": "Hook profile",
+  "M07": "장애 복구 격리 재현"
+ }
+}

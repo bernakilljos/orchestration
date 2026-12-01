@@ -110,6 +110,43 @@ def test_prior_round_items_persist_after_new_round(tmp_path):
     assert before <= after and len(after) == 3
 
 
+BODY_58 = (BODY_1 + "\n## 58차 사용자 추가 지시 — 실측 완료 게이트\n기존 유지.\n- P1 M01 동적 에이전트 검증\n- P1 M07 운영 안정성\n"
+           "다음 보고 필수: M01~M07 각각 원시 증거\n\n## 59차 사용자 추가 지시 — 실제 실행 증거\n목적: 설명.\n"
+           "1. 대표 실제 시나리오 실행\n2. CLI 화면 캡처\n\n## 60차 사용자 추가 지시 — 심층\n- P1 변이 테스트\n- P2 장애 퍼징\n"
+           "산출물: mutation-results.json\n")
+
+
+def test_user_instruction_sections_numbered_and_required_lines_queued(tmp_path):
+    """61차 P0: «## …검토» 만 인식해 58~60차 «사용자 추가 지시» 절·번호 목록·필수 산출물 줄이 빠지던 것."""
+    r = _repo(tmp_path)
+    _review(r, "R9010", "changes_requested", BODY_58)
+    st_p = r / ".ai-collab" / "state.json"
+    st = json.loads(st_p.read_text(encoding="utf-8")) if st_p.is_file() else {}
+    blob = subprocess.run(["git", "-C", str(r), "hash-object", "-w", "--stdin"], input=BODY_1, capture_output=True,
+                          text=True, encoding="utf-8").stdout.strip()            # 답한 판 = 2차 검토까지
+    st.setdefault("requests", {})["R9010"] = {"answered": {".ai-collab/reviews/R9010.md": blob}}
+    st_p.write_text(json.dumps(st, ensure_ascii=False), encoding="utf-8")
+    text = "\n".join(_lines(r))
+    for want in ("M01 동적", "M07 운영", "다음 보고 필수", "대표 실제 시나리오", "CLI 화면", "변이 테스트", "장애 퍼징", "산출물"):
+        assert want in text, (want, text)
+    assert "원장 동시 기록" not in text                               # 답한 판에 있던 절 = 다시 넣지 않음
+    assert len(_lines(r)) == 8                                         # 반복 = 중복 0
+
+
+def test_edited_section_same_title_queues_new_items(tmp_path):
+    """61차: 같은 제목 절을 고쳐 쓰면 새 지시도 큐에 (제목만 대조하던 것 → 절 전체 글)."""
+    r = _repo(tmp_path)
+    _review(r, "R9011", "changes_requested", BODY_1)
+    st_p = r / ".ai-collab" / "state.json"
+    st = json.loads(st_p.read_text(encoding="utf-8")) if st_p.is_file() else {}
+    blob = subprocess.run(["git", "-C", str(r), "hash-object", "-w", "--stdin"], input=BODY_1, capture_output=True,
+                          text=True, encoding="utf-8").stdout.strip()
+    st.setdefault("requests", {})["R9011"] = {"answered": {".ai-collab/reviews/R9011.md": blob}}
+    st_p.write_text(json.dumps(st, ensure_ascii=False), encoding="utf-8")
+    _review(r, "R9011", "changes_requested", BODY_1 + "- P0 같은 절에 덧붙인 새 지적\n")
+    assert any("덧붙인 새 지적" in ln for ln in _lines(r))
+
+
 def test_external_hint_classifies_owner(tmp_path):
     r = _repo(tmp_path)
     _review(r, "R9009", "changes_requested", "## 1차 독립 검토\n- P1 운영 DB 스키마 승인 후 열 추가\n- P1 큐 함수 수정\n")

@@ -1,0 +1,38 @@
+{
+ "scenario": "성능 프로파일: tool-dispatch.py pre (Bash 입력)",
+ "tested_sha": "3520b9d24574ed7aaa6083d42eb80a8148750e7f",
+ "env": {
+  "os": "Windows-11-10.0.26300-SP0",
+  "python": "3.14.2",
+  "cpu_count": 16,
+  "ram_total_gb": 15.7,
+  "ram_used_pct": 62.6,
+  "python_procs": 7,
+  "claude_procs": 3
+ },
+ "command": "python -X utf8 -m cProfile -o pre-N.prof .claude/hooks/tool-dispatch.py pre < input.json (3회 · 평균)",
+ "at": "2026-12-01T11:51:56+00:00",
+ "artifacts": [
+  {
+   "path": "input.json",
+   "sha256": "22b3f3b0f92bca91e3a12b7c4749bc87c2aac349fc7eab2c64d3b38f73fc771e",
+   "bytes": 132
+  },
+  {
+   "path": "profile-summary.json",
+   "sha256": "39cf2faa807d85bbb9f0340c6752cf4af011042ec6f66b2de2ad0ecf67b08b01",
+   "bytes": 5327
+  }
+ ],
+ "units": "초 (cProfile 계측 포함)",
+ "sample": "3회",
+ "limits": [
+  "cProfile 계측 overhead 포함 — 상대 비교용",
+  "자식 hook 스레드 내부는 join 대기로만 보임",
+  "flame graph 미생성 (도구 미설치) — 함수별 표로 대체",
+  ".prof 원본은 크기·경로 포함으로 저장 안 함"
+ ],
+ "metric_mapping": {
+  "M03": "pre 지연 구성 (import 0.19초 · 스레드 join 0.15초 중첩)"
+ }
+}

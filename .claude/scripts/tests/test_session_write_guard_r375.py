@@ -201,8 +201,43 @@ def test_55_lock_failure_pre_holds_only_on_visible_conflict(tmp_path, monkeypatc
     monkeypatch.setattr(m, "_Locked", _NoLock)
     assert m.run_action(_ctx("SESSION-B", f), "pre").rc == 2       # 충돌이 보이면 잠금 실패여도 보류
     before = _store(m)
-    assert m.run_action(_ctx("SESSION-B", r / "free.py"), "pre") is None   # 충돌 없음 = 통과 (오차단 X)
+    # 61차 P0: 다른 파일이라도 동시 세션(A)이 살아 있는데 예약 불가 = 두 쓰기 허용 위험 → 보류 (재시도)
+    res = m.run_action(_ctx("SESSION-B", r / "free.py"), "pre")
+    assert res is not None and res.rc == 2 and "다시 시도" in res.err
     assert _store(m) == before                                      # 예약은 남기지 않음 (잠금 없이 변경 X)
+
+
+def test_61_lock_failure_single_session_passes(tmp_path, monkeypatch):
+    """61차: 이 세션뿐이면 잠금 실패여도 통과 (단일 사용자 오차단 X) · 원장 불변 · 진단 기록."""
+    m, r = _mod(tmp_path, monkeypatch)
+    m.run_action(_ctx("SESSION-ONLY", r / "a.py"), "post")
+    before = _store(m)
+    monkeypatch.setattr(m, "_Locked", _NoLock)
+    assert m.run_action(_ctx("SESSION-ONLY", r / "free.py"), "pre") is None
+    assert _store(m) == before
+    log = (r / ".claude" / "logs" / "session-write-guard.jsonl").read_text(encoding="utf-8")
+    assert "pre-lock-failed-no-reservation" in log
+
+
+def test_61_reserve_save_failure_holds_only_with_other_live_session(tmp_path, monkeypatch):
+    m, r = _mod(tmp_path, monkeypatch)
+    monkeypatch.setattr(m, "_save", lambda d: False)
+    assert m.run_action(_ctx("SESSION-ONLY", r / "x.py"), "pre") is None     # 단일 세션 = 통과
+    monkeypatch.undo()
+    m2, r2 = m, r
+    m2.run_action(_ctx("SESSION-A", r2 / "a.py"), "post")                    # 다른 세션 A 살아 있음
+    monkeypatch.setattr(m2, "_save", lambda d: False)
+    res = m2.run_action(_ctx("SESSION-B", r2 / "y.py"), "pre")
+    assert res is not None and res.rc == 2 and "저장 실패" in res.err
+
+
+def test_61_concurrent_pre_from_two_sessions_one_held(tmp_path, monkeypatch):
+    """동시 pre: 같은 새 파일을 두 세션이 거의 동시에 pre → 첫 예약 뒤 둘째는 보류 (잠금 안에서 판정·예약)."""
+    m, r = _mod(tmp_path, monkeypatch)
+    f = r / "same_new.py"
+    a = m.run_action(_ctx("SESSION-A", f), "pre")
+    b = m.run_action(_ctx("SESSION-B", f), "pre")
+    assert a is None and b is not None and b.rc == 2
 
 
 def test_55_late_post_does_not_overwrite_new_owner(tmp_path, monkeypatch):

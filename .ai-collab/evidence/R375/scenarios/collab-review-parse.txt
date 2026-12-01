@@ -1,0 +1,38 @@
+37 Counter({'P1': 18, 'P0': 8, 'R': 3, 'P2': 2, 'N1': 1, 'N2': 1, 'N3': 1, 'N4': 1, 'N5': 1, 'N6': 1})
+P0 session_write_guard.run_action: lk.held=False여도 post에서 _save 실행, pre는 
+P0 independent_verifier: 실행 전후 입력 불일치에도 status pass 유지하고 reusable=False만 
+P1 supervisor: _CLAIM_TOKENS가 goal_id별 전역이고 호출자가 _release_claim(goal_id)로
+P0 ai-collab-report.py _review_queue: covered에 원장 열린 항목 하나라도 있으면 해당 요청 전체
+P0 review_items/review_item_key/cmd_review_item_done: 150자 절단 후 키 생성으로 같은
+P0 own-cleanup._pycache_regenerable: rel_inside 분기는 실제 파일 유형/링크 검사 생략, 원본
+P1 question_latency: 짧은 typed 입력을 질문으로 간주하고 직전 30초 무응답을 실제 백그라운드 대기로 간주하는
+P1 MCP 시험은 MCP_REFRESH_NO_RETRY=1 및 모의 출력만 사용하므로 실제 재시도/장애 격리 증거 아님. 기존 동
+P1 M01 동적 에이전트: 실제 capability 선택 및 fallback을 작업 유형 5종×정상/장애/자원제약으로 검증. 사전
+P1 M02 AI 판단: 기존 작업 유형별 최소 20개 대표 사례에 사전 고정 요구사항/금지조건/정답 rubric 적용, 독립 판정
+P1 M03 실행속도: 실제 제품 대표 작업(질문 즉답, 큐, MCP, 검증) 동일 환경/입력 cold/warm 각 가능하면 10회
+P1 M04 CPU: M03 동일 실행에서 프로세스 트리 CPU seconds/평균·peak CPU/peak RSS, 16GB 환경
+P1 M05 토큰: 실제 CLI/provider usage에서 input/output/cache read/write, 재시도·실패 
+P1 M06 Hook: 이벤트/세션/입력/정책별 실제 호출 횟수, wall/CPU/RSS, critical path와 비동기 누적 
+P1 M07 운영 안정성: 실제 Windows 정상 실행/재시작/중단 복구/동시 세션/데이터 무결성 시나리오별 성공률, 설치/격리/
+R 다음 보고 필수: M01~M07 각각 기존 구현 경로, 실제 실행 명령, SHA, 환경, 표본수/분모, 원시 증거 경로, 실제
+N1 대표 실제 시나리오: 간단 질문, 복합 개발, 작업 중 질문, 기존 기능 개선, 지시 변경, 오류 자가치유, MCP 장애, 메
+N2 CLI 화면: 시작/작업 중/질문 응답/완료/오류·복구의 실제 터미널 PNG 캡처(가능하면 실제 해상도, 잘림 없는 상태줄 포
+N3 실행 증거: correlation ID로 사용자 요청(비식별), 실제 observable plan/선택 이유 요약(숨은 추론 
+N4 A/B: 순수 Claude CLI와 orchestration을 동일 모델/입력/격리 초기 상태/환경에서 비교. 순수 CLI도 
+N5 GitHub 증거 계약: 기존 증거 경로가 있으면 재사용, 없으면 .ai-collab/evidence/R375/<run-id>
+N6 독립 개선 루프: ChatGPT는 실제 원격 이미지/trace/metrics/diff를 읽어 관측 사실과 추정 구분, 기존 4
+P1 변이 테스트: 핵심 승인/회귀 게이트/동시성/복구/협업 경로의 격리 복사본에서 조건 반전·경계값·예외 처리 변이를 표적 실행.
+P1 AI 행동 및 과거 실패 재현: 기존 실제 보고/사용자 요구에서 지시 누락, 하드코딩, 중복 Hook, 승인 오판, 허위 완료
+P1 성능: 대표 실제 실행의 CPU sampling/call stack 및 wall critical path, process tr
+P1 구조: 실제 AST/import/call/config/Hook 등록에서 의존성·순환·fan-in/out·변경 영향 그래프 생성
+P1 스케줄링/권한: 우선순위 역전, starvation, 다중 의존, 중복 claim, 설정 조합, 최소 권한 및 정상 작업 오차
+P2 장애/퍼징: 격리 fixture에서 MCP timeout, 파일 잠금, 네트워크 단절 모의, 손상 JSON, 비정상 입력/길이
+P2 장시간/배포: 승인된 자원 예산 내 반복 작업 및 idle/restart 시 RSS 추세, 열린 핸들/자식 프로세스/큐 증가와
+R 산출물: 59차 evidence manifest 재사용, 실제 생성한 flamegraph.svg/png, dependency-
+R 실행 순서: 다음 보고에서 기존 구현 매핑과 P1 대표 최소 4종(표적 변이, 과거 실패 재현, 실제 성능 profile, 실
+P0 user_approval.natural_approval_target: 삭제 단어 포함만으로 단일 대기 data_loss를 승인
+P0 ai-collab-report.review_items: 머리 정규식이 '## .*검토'만 인식하고 다음 ##에서 절을 종료하므
+P0 session_write_guard.run_action: pre-lock-failed-no-reservation 및 pre-r
+P1 supervisor: _LeaseKeeper.lost는 execute_goal 실행 중 부작용을 막지 못하고 종료 후 소유 확
+P1 own-cleanup._pyc_pairs_source: 헤더 magic 및 허용 flags 검증이 없어 임의 파일도 mtime
+P1 58~60차 및 VISUAL-EVIDENCE-01: 실제 CLI PNG/manifest/trace/profile/변이/의존성 

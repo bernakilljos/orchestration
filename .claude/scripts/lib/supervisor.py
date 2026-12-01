@@ -145,8 +145,10 @@ def create_repair_goal(rule_id: str, category: str, total_recurrences: int, snip
     )
 
 
-def advance(goal_id: int, to_status: str, reason: str = "", actor: str = "supervisor") -> bool:
-    """상태 전환 CAS. 허용 안 되는 전환은 거부."""
+def advance(goal_id: int, to_status: str, reason: str = "", actor: str = "supervisor", owner_token=None) -> bool:
+    """상태 전환 CAS. 허용 안 되는 전환은 거부.
+    61차 P1 fencing: owner_token(문자열) 을 주면 같은 UPDATE 안에서 현재 상태·claim 소유 토큰이 그대로일 때만 바꾼다
+    (lease 를 잃은 늦은 실행 결과가 새 소유자의 상태를 덮지 않음 · 소유 확인과 상태 갱신 사이 경합 제거)."""
     if to_status not in VALID_STATES:
         return False
     ensure_schema()
@@ -173,9 +175,12 @@ def advance(goal_id: int, to_status: str, reason: str = "", actor: str = "superv
             "UPDATE goals SET status=?, retry_count=?, updated_at=?, "
             "completed_at=COALESCE(?, completed_at), "
             "failure_reason=CASE WHEN ?='FAILED' THEN ? ELSE failure_reason END "
-            "WHERE goal_id=?",
+            "WHERE goal_id=?" + (" AND status=? AND executor_claim_by=?" if isinstance(owner_token, str) and owner_token else ""),
             (to_status, new_retry, now, completed_at, to_status, reason, goal_id)
+            + ((current, owner_token) if isinstance(owner_token, str) and owner_token else ())
         )
+        if isinstance(owner_token, str) and owner_token and c.total_changes == 0:
+            return False                                  # 소유 상실·상태 변경됨 → 전환 기록 안 함
         c.execute(
             "INSERT INTO goal_transitions (goal_id, from_status, to_status, reason, actor, ts) "
             "VALUES (?, ?, ?, ?, ?, ?)",
@@ -278,9 +283,9 @@ def advance_all_pending(dry_run: bool = False, auto_execute: bool = True,
             tok = _should_auto_execute(goal_id)
             if tok:
                 # 55차 검토: 실행 단위 토큰 명시 전달 · 실행 중 lease 갱신(죽으면 만료로 회수) · 끝난 뒤 소유 확인 후에만 상태 기록
-                with _LeaseKeeper(goal_id, tok):
-                    exec_result = execute_goal(goal_id)
-                if not _claim_owned(goal_id, tok):
+                with _LeaseKeeper(goal_id, tok) as _lk:
+                    exec_result = execute_goal(goal_id, owner_token=tok)   # 61차: task 마다 소유 확인 (상실 시 남은 task 중단)
+                if _lk.lost or not _claim_owned(goal_id, tok):
                     details.append({"goal_id": goal_id, "action": "skip(claim 소유 상실 — 다른 실행자 소유 · 결과 상태 기록 안 함)"})
                     continue
                 executed_goals.append({"goal_id": goal_id, "executed": exec_result.get("executed", 0),
@@ -291,17 +296,17 @@ def advance_all_pending(dry_run: bool = False, auto_execute: bool = True,
                 all_verified = _all_tasks_verified(goal_id)
                 has_unverified = _any_task_unverified(goal_id)
                 if total_tasks > 0 and all_verified:
-                    advance(goal_id, "VERIFIED", f"auto: all {total_tasks} tasks verified", "supervisor:auto")
+                    advance(goal_id, "VERIFIED", f"auto: all {total_tasks} tasks verified", "supervisor:auto", owner_token=tok)
                     details.append({"goal_id": goal_id, "from": "RUNNING", "to": "VERIFIED",
                                     "tasks": total_tasks})
                 elif exec_result.get("failed", 0) > 0:
-                    advance(goal_id, "REPAIRING", f"auto: {exec_result.get('failed')} tasks failed", "supervisor:auto")
+                    advance(goal_id, "REPAIRING", f"auto: {exec_result.get('failed')} tasks failed", "supervisor:auto", owner_token=tok)
                     details.append({"goal_id": goal_id, "from": "RUNNING", "to": "REPAIRING",
                                     "failed_tasks": exec_result.get("failed"),
                                     "self_heal": _heal_enqueue(goal_id)})
                 elif has_unverified:
                     # cmd exit=0 but verify fail (NOT OK · Traceback 등) → REPAIRING
-                    advance(goal_id, "REPAIRING", "auto: verify failed (fail-closed)", "supervisor:auto")
+                    advance(goal_id, "REPAIRING", "auto: verify failed (fail-closed)", "supervisor:auto", owner_token=tok)
                     details.append({"goal_id": goal_id, "from": "RUNNING", "to": "REPAIRING",
                                     "reason": "verify_fail"})
                 # claim 해제 — 다음 사이클 재사용 (실행 완료) · 이 실행의 토큰으로만
@@ -1076,7 +1081,7 @@ def _verify_output_passed(stdout: str, stderr: str, exit_code: int,
     return True
 
 
-def execute_goal(goal_id: int) -> dict:
+def execute_goal(goal_id: int, owner_token=None) -> dict:
     """goal_tasks 조회 → tasks (JSON) 에서 cmd 추출 → runner.run → verify.
     사용자 지시 5 "허용된 명령 범위 내에서만" · _is_allowed_cmd 체크 필수.
     반환: {goal_id, executed, verified, failed, skipped_disallowed, details}."""
@@ -1101,6 +1106,10 @@ def execute_goal(goal_id: int) -> dict:
             (goal_id,)
         ).fetchall()
     for task_id, task_file, status in rows:
+        if isinstance(owner_token, str) and owner_token and not _claim_owned(goal_id, owner_token):
+            results["stopped_claim_lost"] = True           # 61차 P1: lease 상실 = 남은 task 부작용 실행 X (다른 실행자 소유)
+            results["details"].append({"task_id": task_id, "status": "stopped_claim_lost"})
+            break
         try:
             spec_obj = _json.loads(task_file) if task_file else {}
         except Exception:

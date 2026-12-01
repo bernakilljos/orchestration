@@ -29,6 +29,18 @@ _DELETE_INTENT = re.compile(r"(지워|지우|삭제|없애|rm\b|delete)", re.I)
 _NEGATION = re.compile(r"(지우지\s*마|삭제하지\s*마|없애지\s*마|하지\s*마|말고|금지|안\s*돼|안\s*된|보류|취소|멈춰|no\b|don'?t)", re.I)
 _NL_MAX_LEN = 80
 _NL_MAX_AGE = 1800
+# 61차 P0: 삭제 낱말 포함만으로 승인하던 것 → 명확한 긍정 명령(문장 끝이 삭제 명령형)일 때만.
+#   질문·인용·조건·부정(«않아도»·«안 해도»)·다른 대상(경로·파일 이름이 대기 명령에 없음)이면 승인 X.
+_IMPERATIVE_END = re.compile(
+    r"(지워|지워\s*줘|지워\s*주세요|지워요|지워라|지우세요|지워\s*버려|삭제\s*해|삭제\s*해\s*줘|삭제\s*해\s*주세요|삭제\s*하세요|"
+    r"삭제\s*해요|삭제\s*하라|없애|없애\s*줘|없애\s*주세요|없애요|delete\s+it|delete)$", re.I)
+_TRAILING = re.compile(r"[\s.!~ㅇㅋ^]+$")
+_NOT_COMMAND = re.compile(
+    r"(\?|？|어떻게|뭐|왜|무엇|어디|까$|나요|냐|니$|"                 # 질문
+    r"[\"'“”‘’«»「」『』`]|라고|이라고|적혀|따르면|써\s*있|쓰여|"     # 인용
+    r"하면|거면|면\s|경우|다면|려면|"                                   # 조건
+    r"않|안\s*해도|안\s*지워|필요\s*없|하지\s*말|아니)", re.I)          # 부정
+_TARGET_TOKEN = re.compile(r"[\w.-]*[/\\][\w./\\-]*|[\w-]+\.[A-Za-z0-9]{1,8}\b")
 
 
 def natural_approval_target(prompt: str, waiting: list) -> str | None:
@@ -36,13 +48,19 @@ def natural_approval_target(prompt: str, waiting: list) -> str | None:
     p = (prompt or "").strip()
     if not p or "\n" in p or "<" in p or len(p) > _NL_MAX_LEN or p.startswith("/"):
         return None
-    if not _DELETE_INTENT.search(p) or _NEGATION.search(p):
+    if not _DELETE_INTENT.search(p) or _NEGATION.search(p) or _NOT_COMMAND.search(p):
         return None
+    if not _IMPERATIVE_END.search(_TRAILING.sub("", p)):
+        return None                                   # 문장 끝이 삭제 명령형이 아님 (서술·인용·질문) → 모호 = 승인 X
     if len(waiting) != 1:
         return None
     w = waiting[0]
     if w.get("category") != "data_loss" or not (0 <= int(w.get("age_sec") or 0) <= _NL_MAX_AGE):
         return None
+    cmd = (w.get("command_preview") or "").lower()
+    for tok in _TARGET_TOKEN.findall(p):              # 대상을 말했으면 대기 명령의 대상과 일치해야 함
+        if tok.lower().strip("./\\") not in cmd:
+            return None
     return w.get("task_id") or None
 
 

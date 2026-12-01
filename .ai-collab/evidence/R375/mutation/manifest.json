@@ -1,0 +1,41 @@
+{
+ "scenario": "60차 P1 표적 변이 시험",
+ "tested_sha": "3520b9d24574ed7aaa6083d42eb80a8148750e7f",
+ "env": {
+  "os": "Windows-11-10.0.26300-SP0",
+  "python": "3.14.2",
+  "cpu_count": 16,
+  "ram_total_gb": 15.7,
+  "ram_used_pct": 62.5,
+  "python_procs": 7,
+  "claude_procs": 3
+ },
+ "command": "python .claude/scripts/quality-baseline.py mutate",
+ "at": "2026-12-01T11:51:56+00:00",
+ "artifacts": [
+  {
+   "path": "findings.md",
+   "sha256": "99df7a02b03b081f86e64e18b8f1eea23a0df7eb705b8e94324d6e3a2616b459",
+   "bytes": 1168
+  },
+  {
+   "path": "mutation-results.json",
+   "sha256": "34a5ad5815d8997092c5340bf3e0c00f0dcb26c29d740756dc0b37ddd658b198",
+   "bytes": 6749
+  }
+ ],
+ "units": "변이 1개 = 표적 시험 1회",
+ "sample": "13 변이",
+ "limits": [
+  "표적 변이 13개 (전수 변이 아님 · 승인·게이트·동시성·복구·협업 핵심 경계만)",
+  "equivalent 판정은 수동 검토 필요 (survived 를 그대로 보고)",
+  "각 변이 = 표적 시험 파일 1개 (-x 첫 실패에서 멈춤)",
+  "survived #3 분석 findings.md"
+ ],
+ "metric_mapping": {
+  "40지표": [
+   "회귀 방지",
+   "검증 신뢰도"
+  ]
+ }
+}

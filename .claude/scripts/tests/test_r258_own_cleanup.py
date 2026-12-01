@@ -568,7 +568,8 @@ def test_r375c_ignored_user_file_kept_regenerable_cache_removed(env, tmp_path, m
     (work / "x.py").write_text("", encoding="utf-8")
     _git("add", ".", cwd=work); _git("commit", "-qm", "src", cwd=work); _git("push", "-q", "origin", "HEAD", cwd=work)
     assert "무시된 파일" in (oc._unpushed(ended) or "")                     # 57차: 이름만 맞는 가짜 pyc(머리 없음) = 증거 부족 → 보존
-    _real_pyc(work / "x.py", work / "__pycache__" / "x.pyc")
+    (work / "__pycache__" / "x.pyc").unlink()                            # 61차: 태그 없는 이름 = Python 이 만들지 않는 이름 → 보존 대상이라 치움
+    _real_pyc(work / "x.py", work / "__pycache__" / ("x." + _TAG + ".pyc"))
     assert oc._unpushed(ended) is None                                   # 원본에서 실제로 만든 pyc(머리 일치) = 지워도 됨
     (work / ".env").write_text("K=1", encoding="utf-8")
     assert "무시된 파일" in (oc._unpushed(ended) or "")                     # .env 같은 무시 파일 = 보존
@@ -583,16 +584,19 @@ def test_r375_ledger_c_pycache_needs_per_file_source_pair(env, tmp_path, monkeyp
     _git("add", ".", cwd=work); _git("commit", "-qm", "src", cwd=work); _git("push", "-q", "origin", "HEAD", cwd=work)
     pc = work / "__pycache__"
     pc.mkdir()
-    _real_pyc(work / "mod.py", pc / "mod.cpython-314.pyc")
+    _real_pyc(work / "mod.py", pc / ("mod." + _TAG + ".pyc"))
     assert oc._unpushed(ended) is None                                   # 원본 짝 있는 캐시 = 지워도 됨 (종전과 같음)
-    (pc / "zz_orphan_8f3a.cpython-314.pyc").write_bytes(b"0")            # 임의 이름 · 원본 소스 없음
+    (pc / ("zz_orphan_8f3a." + _TAG + ".pyc")).write_bytes(b"0")            # 임의 이름 · 원본 소스 없음
     assert "무시된 파일" in (oc._unpushed(ended) or "")
-    (pc / "zz_orphan_8f3a.cpython-314.pyc").unlink()
+    (pc / ("zz_orphan_8f3a." + _TAG + ".pyc")).unlink()
     (pc / "메모 새 경로.txt").write_text("사용자 파일", encoding="utf-8")   # .pyc 아님 (한글·공백 이름)
     assert "무시된 파일" in (oc._unpushed(ended) or "")
     (pc / "메모 새 경로.txt").unlink()
     (pc / "sub").mkdir()                                                 # 캐시 안 하위 폴더 = 판정 불가 → 보존
     assert "무시된 파일" in (oc._unpushed(ended) or "")
+
+
+_TAG = sys.implementation.cache_tag   # 61차: 고정 cpython-314 대신 실행 중 인터프리터 태그
 
 
 def _real_pyc(src, cfile, hashed=False):
@@ -610,21 +614,21 @@ def test_r375_57_pycache_header_link_and_stale_source(env, tmp_path, monkeypatch
     _git("add", ".", cwd=work); _git("commit", "-qm", "src", cwd=work); _git("push", "-q", "origin", "HEAD", cwd=work)
     pc = work / "__pycache__"
     pc.mkdir()
-    _real_pyc(work / "a.py", pc / "a.cpython-314.pyc")
-    _real_pyc(work / "b.py", pc / "b.cpython-314.pyc", hashed=True)   # 해시 기반 pyc
+    _real_pyc(work / "a.py", pc / ("a." + _TAG + ".pyc"))
+    _real_pyc(work / "b.py", pc / ("b." + _TAG + ".pyc"), hashed=True)   # 해시 기반 pyc
     assert oc._unpushed(ended) is None
-    (pc / "b.cpython-314.pyc").write_bytes((pc / "a.cpython-314.pyc").read_bytes())   # 이름은 b · 내용은 a 의 캐시
+    (pc / ("b." + _TAG + ".pyc")).write_bytes((pc / ("a." + _TAG + ".pyc")).read_bytes())   # 이름은 b · 내용은 a 의 캐시
     assert "무시된 파일" in (oc._unpushed(ended) or "")
-    _real_pyc(work / "b.py", pc / "b.cpython-314.pyc", hashed=True)
+    _real_pyc(work / "b.py", pc / ("b." + _TAG + ".pyc"), hashed=True)
     (work / "a.py").write_text("A = 22222\n", encoding="utf-8")       # 원본이 바뀜 (크기 다름) = 낡은 캐시
     _git("add", ".", cwd=work); _git("commit", "-qm", "chg", cwd=work); _git("push", "-q", "origin", "HEAD", cwd=work)
     oc._REMOTE_TIPS.clear()                                            # 같은 시험 안 push 뒤 원격 조회 캐시 비움 (운영은 실행마다 새로)
     assert "무시된 파일" in (oc._unpushed(ended) or "")                 # 증거 부족 → 보존
-    _real_pyc(work / "a.py", pc / "a.cpython-314.pyc")
+    _real_pyc(work / "a.py", pc / ("a." + _TAG + ".pyc"))
     assert oc._unpushed(ended) is None
     target = tmp_path / "outside.pyc"
-    target.write_bytes((pc / "a.cpython-314.pyc").read_bytes())
-    link = pc / "a2.cpython-314.pyc"
+    target.write_bytes((pc / ("a." + _TAG + ".pyc")).read_bytes())
+    link = pc / ("a2." + _TAG + ".pyc")
     (work / "a2.py").write_text("A = 22222\n", encoding="utf-8")
     try:
         os.symlink(str(target), str(link))
@@ -1297,3 +1301,28 @@ def test_r375i_unreachable_remote_kept(env, tmp_path, monkeypatch):
     _git("remote", "set-url", "origin", str(tmp_path / "없는-원격.git"), cwd=work)
     oc._REMOTE_TIPS.clear()
     assert "원격 확인 실패" in (oc._unpushed(ended) or "")
+
+
+def test_r375_61_pyc_magic_flags_and_body_required(tmp_path):
+    """61차 P1: 머리 magic·허용 flags·code 본문 확인 — mtime/크기만 맞춘 임의 파일·머리만 있는 파일·다른 버전 태그 = 보존."""
+    src = tmp_path / "m.py"
+    src.write_text("M = 1\n", encoding="utf-8")
+    good = tmp_path / ("m." + _TAG + ".pyc")
+    _real_pyc(src, good)
+    assert oc._pyc_pairs_source(str(good), str(src)) is True
+    raw = good.read_bytes()
+    cases = {
+        "bad_magic": b"\x00\x00\r\n" + raw[4:],
+        "bad_flags": raw[:4] + (4).to_bytes(4, "little") + raw[8:],
+        "header_only": raw[:16],
+        "bad_body": raw[:16] + b"not marshal data",
+    }
+    for name, data in cases.items():
+        p = tmp_path / ("m_" + name + "." + _TAG + ".pyc")
+        p.write_bytes(data)
+        st = src.stat()
+        os.utime(str(src), (st.st_atime, st.st_mtime))
+        assert oc._pyc_pairs_source(str(p), str(src)) is False, name
+    other = tmp_path / "m.cpython-00.pyc"                                 # 다른 버전 태그 = magic 대조 불가 → 보존
+    other.write_bytes(raw)
+    assert oc._pyc_pairs_source(str(other), str(src)) is False

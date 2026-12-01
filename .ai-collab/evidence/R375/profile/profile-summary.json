@@ -1,0 +1,264 @@
+{
+ "task": "tool-dispatch.py pre (Bash 입력 · 회귀 게이트 성능 항목과 같은 입력)",
+ "runs": 3,
+ "mean_total_s": 0.2286,
+ "top_cumulative": [
+  {
+   "func": "~:0:<built-in method builtins.exec>",
+   "calls": 41,
+   "cum_s": 0.2285
+  },
+  {
+   "func": "tool-dispatch.py:1:<module>",
+   "calls": 1,
+   "cum_s": 0.2285
+  },
+  {
+   "func": "tool-dispatch.py:617:main",
+   "calls": 1,
+   "cum_s": 0.2024
+  },
+  {
+   "func": "<frozen importlib._bootstrap_external>:753:exec_module",
+   "calls": 39,
+   "cum_s": 0.192
+  },
+  {
+   "func": "<frozen importlib._bootstrap>:483:_call_with_frames_removed",
+   "calls": 108,
+   "cum_s": 0.1583
+  },
+  {
+   "func": "threading.py:1097:join",
+   "calls": 11,
+   "cum_s": 0.15
+  },
+  {
+   "func": "~:0:<method 'join' of '_thread._ThreadHandle' objects>",
+   "calls": 11,
+   "cum_s": 0.1489
+  },
+  {
+   "func": "threading.py:1030:_bootstrap",
+   "calls": 11,
+   "cum_s": 0.1461
+  },
+  {
+   "func": "threading.py:1065:_bootstrap_inner",
+   "calls": 11,
+   "cum_s": 0.146
+  },
+  {
+   "func": "~:0:<method 'run' of '_contextvars.Context' objects>",
+   "calls": 11,
+   "cum_s": 0.1428
+  },
+  {
+   "func": "threading.py:1013:run",
+   "calls": 11,
+   "cum_s": 0.1427
+  },
+  {
+   "func": "tool-dispatch.py:150:_run_one",
+   "calls": 11,
+   "cum_s": 0.1421
+  },
+  {
+   "func": "<frozen importlib._bootstrap>:1360:_find_and_load",
+   "calls": 46,
+   "cum_s": 0.1137
+  },
+  {
+   "func": "<frozen importlib._bootstrap>:1308:_find_and_load_unlocked",
+   "calls": 46,
+   "cum_s": 0.1126
+  },
+  {
+   "func": "tool-dispatch.py:142:_load_module",
+   "calls": 11,
+   "cum_s": 0.1047
+  },
+  {
+   "func": "<frozen importlib._bootstrap>:914:_load_unlocked",
+   "calls": 39,
+   "cum_s": 0.1039
+  },
+  {
+   "func": "__init__.py:330:_compile",
+   "calls": 112,
+   "cum_s": 0.0717
+  },
+  {
+   "func": "<frozen importlib._bootstrap_external>:826:get_code",
+   "calls": 39,
+   "cum_s": 0.0687
+  },
+  {
+   "func": "_compiler.py:757:compile",
+   "calls": 90,
+   "cum_s": 0.0685
+  },
+  {
+   "func": "__init__.py:287:compile",
+   "calls": 71,
+   "cum_s": 0.0673
+  },
+  {
+   "func": "<frozen importlib._bootstrap_external>:947:get_data",
+   "calls": 39,
+   "cum_s": 0.0544
+  },
+  {
+   "func": "~:0:<built-in method _io.open_code>",
+   "calls": 39,
+   "cum_s": 0.048
+  },
+  {
+   "func": "__init__.py:1:<module>",
+   "calls": 5,
+   "cum_s": 0.0454
+  },
+  {
+   "func": "_parser.py:963:parse",
+   "calls": 90,
+   "cum_s": 0.0343
+  },
+  {
+   "func": "_parser.py:452:_parse_sub",
+   "calls": 261,
+   "cum_s": 0.0333
+  }
+ ],
+ "top_self": [
+  {
+   "func": "~:0:<built-in method _io.open_code>",
+   "calls": 39,
+   "self_s": 0.048
+  },
+  {
+   "func": "~:0:<built-in method _imp.create_dynamic>",
+   "calls": 3,
+   "self_s": 0.0148
+  },
+  {
+   "func": "_parser.py:512:_parse",
+   "calls": 571,
+   "self_s": 0.0129
+  },
+  {
+   "func": "_compiler.py:39:_compile",
+   "calls": 890,
+   "self_s": 0.0102
+  },
+  {
+   "func": "<frozen importlib._bootstrap_external>:101:_path_join",
+   "calls": 946,
+   "self_s": 0.0081
+  },
+  {
+   "func": "~:0:<built-in method marshal.loads>",
+   "calls": 39,
+   "self_s": 0.008
+  },
+  {
+   "func": "_compiler.py:248:_optimize_charset",
+   "calls": 303,
+   "self_s": 0.0079
+  },
+  {
+   "func": "~:0:<built-in method nt.stat>",
+   "calls": 279,
+   "self_s": 0.0079
+  },
+  {
+   "func": "~:0:<method 'append' of 'list' objects>",
+   "calls": 18835,
+   "self_s": 0.0046
+  },
+  {
+   "func": "_parser.py:168:__getitem__",
+   "calls": 8452,
+   "self_s": 0.0046
+  },
+  {
+   "func": "~:0:<method '__exit__' of '_io._IOBase' objects>",
+   "calls": 44,
+   "self_s": 0.004
+  },
+  {
+   "func": "threading.py:1065:_bootstrap_inner",
+   "calls": 11,
+   "self_s": 0.0031
+  },
+  {
+   "func": "~:0:<built-in method builtins.len>",
+   "calls": 12163,
+   "self_s": 0.0031
+  },
+  {
+   "func": "~:0:<method 'read' of '_io.BufferedReader' objects>",
+   "calls": 40,
+   "self_s": 0.0031
+  },
+  {
+   "func": "~:0:<built-in method builtins.__build_class__>",
+   "calls": 124,
+   "self_s": 0.0028
+  },
+  {
+   "func": "~:0:<method 'join' of '_thread._ThreadHandle' objects>",
+   "calls": 11,
+   "self_s": 0.0028
+  },
+  {
+   "func": "~:0:<built-in method _imp.exec_dynamic>",
+   "calls": 3,
+   "self_s": 0.0027
+  },
+  {
+   "func": "_parser.py:178:getwidth",
+   "calls": 946,
+   "self_s": 0.0026
+  },
+  {
+   "func": "~:0:<built-in method builtins.isinstance>",
+   "calls": 10307,
+   "self_s": 0.0024
+  },
+  {
+   "func": "<frozen importlib._bootstrap_external>:1357:find_spec",
+   "calls": 185,
+   "self_s": 0.0024
+  },
+  {
+   "func": "~:0:<built-in method nt._path_exists>",
+   "calls": 197,
+   "self_s": 0.0023
+  },
+  {
+   "func": "_parser.py:261:get",
+   "calls": 4418,
+   "self_s": 0.0023
+  },
+  {
+   "func": "_parser.py:452:_parse_sub",
+   "calls": 261,
+   "self_s": 0.0023
+  },
+  {
+   "func": "~:0:<built-in method nt.mkdir>",
+   "calls": 4,
+   "self_s": 0.0021
+  },
+  {
+   "func": "~:0:<built-in method _io.open>",
+   "calls": 4,
+   "self_s": 0.0021
+  }
+ ],
+ "limits": [
+  "cProfile = 결정적 프로파일러 (계측 overhead 로 실제보다 느림 · 상대 비교용)",
+  "자식 프로세스(spawn hook) 내부는 포함 안 됨 (wall 은 subprocess 대기로만 보임)",
+  "flame graph SVG 는 도구(flameprof·gprof2dot+graphviz) 미설치로 미생성 — 함수별 누적/자체 시간 표로 대체"
+ ]
+}

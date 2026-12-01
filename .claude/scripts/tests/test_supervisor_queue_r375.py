@@ -13,7 +13,7 @@ def _sup(tmp_path, monkeypatch):
     monkeypatch.setattr(sup, "DB", tmp_path / "orca.db")
     sup.ensure_schema()
     order = []
-    monkeypatch.setattr(sup, "execute_goal", lambda gid: order.append(gid) or {"executed": 0, "verified": 0, "failed": 0})
+    monkeypatch.setattr(sup, "execute_goal", lambda gid, owner_token=None: order.append(gid) or {"executed": 0, "verified": 0, "failed": 0})
     monkeypatch.setattr(sup, "_count_goal_tasks", lambda gid: 0)
     monkeypatch.setattr(sup, "_all_tasks_verified", lambda gid: False)
     monkeypatch.setattr(sup, "_any_task_unverified", lambda gid: False)
@@ -194,7 +194,7 @@ def test_55_late_completion_after_takeover_records_no_result(tmp_path, monkeypat
     monkeypatch.setenv("SUPERVISOR_LEASE_RENEW_SEC", "0")      # 갱신 끔 = 실행자가 멈춘 상황
     takeover = {}
 
-    def slow_exec(gid):                                         # 실행 도중 만료 + 다른 실행자 B 가 가져감
+    def slow_exec(gid, owner_token=None):                                         # 실행 도중 만료 + 다른 실행자 B 가 가져감
         _expire(sup, gid)
         takeover["b"] = sup._try_claim_goal(gid, "B", lease_s=300)
         return {"executed": 1, "verified": 1, "failed": 0}
@@ -223,3 +223,56 @@ def test_55_lease_keeper_renews_while_running_and_stops(tmp_path, monkeypatch):
     with sup._LeaseKeeper(g, other_tok, every=0.05) as lk2:     # 남의 토큰 = 갱신 실패 → lost 표시 후 중단
         time.sleep(0.2)
     assert lk2.lost and lk2.renewed == 0
+
+
+def test_61_advance_with_stale_token_is_fenced(tmp_path, monkeypatch):
+    """61차 P1 fencing: 소유 토큰이 바뀐 뒤 늦은 실행자의 상태 전환은 같은 UPDATE 안에서 거부 (전환 기록도 없음)."""
+    sup = _claim_db(tmp_path, monkeypatch)
+    g = sup.create_goal("fencing")
+    with sqlite3.connect(str(sup.DB)) as c:
+        c.execute("UPDATE goals SET status='RUNNING' WHERE goal_id=?", (g,))
+    old = sup._try_claim_goal(g, "A", lease_s=300)
+    _expire(sup, g)
+    new = sup._try_claim_goal(g, "B", lease_s=300)
+    assert sup.advance(g, "VERIFIED", "늦은 A", "t", owner_token=old) is False
+    assert sup.show_goal(g)["status"] == "RUNNING"
+    with sqlite3.connect(str(sup.DB)) as c:
+        n = c.execute("SELECT COUNT(*) FROM goal_transitions WHERE goal_id=? AND to_status='VERIFIED'", (g,)).fetchone()[0]
+    assert n == 0
+    assert sup.advance(g, "VERIFIED", "소유자 B", "t", owner_token=new) is True
+    assert sup.show_goal(g)["status"] == "VERIFIED"
+
+
+def test_61_execute_goal_stops_remaining_tasks_after_claim_lost(tmp_path, monkeypatch):
+    """61차 P1: 실행 중 claim 을 잃으면 남은 task 의 부작용(명령 실행)을 하지 않음."""
+    sup = _claim_db(tmp_path, monkeypatch)
+    g = sup.create_goal("중단")
+    tok = sup._try_claim_goal(g, "A", lease_s=300)
+    with sqlite3.connect(str(sup.DB)) as c:
+        c.execute("CREATE TABLE IF NOT EXISTS tasks (task_id TEXT PRIMARY KEY, task_file TEXT, status TEXT, completed_at INTEGER)")   # 임시 시험 DB 최소 열
+        for i in range(3):
+            tid = "t61-%d" % i
+            c.execute("INSERT INTO tasks (task_id, task_file, status) VALUES (?,?,?)",   # NOT NULL 열 채우기 (스키마 변화에 견딤)
+                      (tid, '{"cmd": "echo hi"}', "pending"))
+            c.execute("INSERT INTO goal_tasks (goal_id, task_id, sequence) VALUES (?,?,?)", (g, tid, i))
+    ran = []
+
+    class _R:
+        @staticmethod
+        def run(cmd, **kw):
+            ran.append(kw.get("task_id"))
+            if len(ran) == 1:                                  # 첫 task 도중 다른 실행자가 가져감
+                _expire(sup, g)
+                sup._try_claim_goal(g, "B", lease_s=300)
+            return {"exit_code": 0}
+    import importlib.util as ilu
+    from types import SimpleNamespace
+    real_spec, real_mod = ilu.spec_from_file_location, ilu.module_from_spec
+    fake = SimpleNamespace(name="_runner", loader=SimpleNamespace(exec_module=lambda m: None))
+    monkeypatch.setattr(ilu, "spec_from_file_location", lambda n, p, *a, **k: fake if n == "_runner" else real_spec(n, p, *a, **k))
+    monkeypatch.setattr(ilu, "module_from_spec", lambda spec: _R if spec is fake else real_mod(spec))
+    monkeypatch.setattr(sup, "_check_approval_gate", lambda cmd: {})
+    monkeypatch.setattr(sup, "_is_allowed_cmd", lambda cmd: True)
+    res = sup.execute_goal(g, owner_token=tok)   # 대역 runner 에 없는 속성 접근 = 이미 1건 이후 경로 (대역은 run 만)
+    assert ran == ["t61-0"]
+    assert res.get("stopped_claim_lost") is True

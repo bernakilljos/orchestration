@@ -767,12 +767,31 @@ def test_natural_delete_instruction_approves_single_recent_data_loss(tmp_root):
     "<pasted_content id='q'>\n지워\n</pasted_content id='q'>",   # 붙여 넣기
     "보고서에 따르면 " + "가" * 90 + " 지워",          # 긴 글 (붙여 넣은 문서 가능성)
     "확인해줘",                                    # 삭제 의도 없음
+    # 61차 P0: 질문·인용·조건·부정·다른 대상 = 승인 X
+    "삭제하면 어떻게 돼?",
+    "보고서에 삭제라고 적혀 있어",
+    "삭제하지 않아도 돼",
+    "안 지워도 돼",
+    "지우는 게 맞나",
+    "삭제 필요 없어",
+    "other/dir 지워",
+    "report.md 삭제해",
+    "삭제 완료됐어",
 ])
 def test_natural_instruction_not_approval_when_conditions_fail(tmp_root, text):
     tid = "appr-0000000000a2"
     gate.request_approval(tid, "rm -r -- tmpdir", "data_loss", "d")
     assert _prompt(tmp_root, text) is None
     assert gate.status(tid)["approval_state"] == "waiting"
+
+
+@pytest.mark.parametrize("text", ["지워", "지워줘", "삭제해 주세요", "tmpdir 지워", "앞으로 알아서 지워"])
+def test_natural_instruction_clear_command_matching_target_approves(tmp_root, text):
+    tid = "appr-0000000000a3"
+    gate.request_approval(tid, "rm -r -- tmpdir", "data_loss", "d")
+    out = _prompt(tmp_root, text)
+    assert out and "승인 기록됨" in out
+    assert gate.status(tid)["approval_state"] == "approved"
 
 
 def test_natural_instruction_requires_exactly_one_recent_data_loss(tmp_root):
