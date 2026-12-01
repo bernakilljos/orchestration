@@ -290,7 +290,8 @@
           "session": "3188621148ac",
           "attempt": 1
         }
-      ]
+      ],
+      "report_pushed_at": "2026-12-01T12:27:06+00:00"
     }
   },
   "last_head": "e76332cc6355b5795ad5370fe68a51892ec4e6bf",
@@ -432,10 +433,10 @@
     },
     ".ai-collab/reviews/R375.md": {
       "blob": "4d6e2e6a95a34c4140b600866044fd744f876c85",
-      "at": "2026-12-01T11:31:20+00:00",
+      "at": "2026-12-01T12:27:06+00:00",
       "n": 1,
       "first": "2026-12-01T10:41:37+00:00",
-      "wh": "3520b9d24574ed7aaa6083d42eb80a8148750e7f",
+      "wh": "e76332cc6355b5795ad5370fe68a51892ec4e6bf",
       "sid": "3188621148ac",
       "frr": true
     }
@@ -500,6 +501,51 @@
       "rid": "R375",
       "evidence": "3520b9d2 (57·58차) · 수정 전 판 역검증 FAIL→후 통과 · 게이트 1640 passed 12 skipped",
       "at": "2026-12-01T10:10:25+00:00"
+    },
+    "dbc4b488894fc888": {
+      "rid": "R375",
+      "evidence": "e76332cc user_approval 명령형·대상 일치 · 수정 전 16표본 16승인→7 · 시험 21 passed",
+      "at": "2026-12-01T12:28:39+00:00"
+    },
+    "35ab26524f410cee": {
+      "rid": "R375",
+      "evidence": "e76332cc 검토·지시 절·번호·필수 줄·절 전체 대조·옛 키 충돌 · 실제 R375 58~61차 37항목 · 시험 9 passed",
+      "at": "2026-12-01T12:28:39+00:00"
+    },
+    "6534ed8935532d62": {
+      "rid": "R375",
+      "evidence": "e76332cc 잠금·예약 저장 실패+다른 세션 생존=보류 · 단일=통과 · 시험 19 passed · 수정 전 2 FAIL",
+      "at": "2026-12-01T12:28:40+00:00"
+    },
+    "805260ffbf989fcf": {
+      "rid": "R375",
+      "evidence": "e76332cc advance(owner_token) 같은 UPDATE fencing · execute_goal task 단위 소유 확인 · 수정 전 2 FAIL",
+      "at": "2026-12-01T12:28:40+00:00"
+    },
+    "88a9efc0c0f40a74": {
+      "rid": "R375",
+      "evidence": "e76332cc cache_tag·MAGIC_NUMBER·flags 0/1/3·marshal 본문 · 수정 전 FAIL",
+      "at": "2026-12-01T12:28:40+00:00"
+    },
+    "6cda522276237dc7": {
+      "rid": "R375",
+      "evidence": "e76332cc evidence/R375/mutation 13변이 killed 12 survived 1(분석 findings.md)",
+      "at": "2026-12-01T12:28:41+00:00"
+    },
+    "30b6cbabe97b15a7": {
+      "rid": "R375",
+      "evidence": "e76332cc evidence/R375/profile cProfile 함수별 누적·자체 표 · flame graph 미설치 한계 명시",
+      "at": "2026-12-01T12:28:41+00:00"
+    },
+    "81d2fc526e9e5dd2": {
+      "rid": "R375",
+      "evidence": "e76332cc evidence/R375/depgraph 노드150 간선258 static/dynamic/hook 구분 순환0",
+      "at": "2026-12-01T12:28:41+00:00"
+    },
+    "9b988cfb4bd1a09c": {
+      "rid": "R375",
+      "evidence": "e76332cc P1 대표 4종 실제 실행·증거 push (a57fafc1 보고 60차 절)",
+      "at": "2026-12-01T12:28:42+00:00"
     }
   },
   "review_items_seen": {
@@ -742,6 +788,54 @@
       "first_at": "2026-12-01T12:26:27+00:00",
       "owner": "claude",
       "legacy": "f2ae90234a5d"
+    },
+    "dbc4b488894fc888": {
+      "rid": "R375",
+      "prio": "P0",
+      "text": "user_approval.natural_approval_target: 삭제 단어 포함만으로 단일 대기 data_loss를 승인하여 질문(예: '삭제하면 어떻게 돼?'), 인용('보고서에 삭제라고 적혀 있어'), 다른 대상 지시, '삭제하지 않아도 돼'도 승인 가능(코드 판독). 사용자 직접 명령 편의는 유지하되 명확한 긍정 명령 및 현재 제시된 대상/범위 일치가 확인될 때만 승인. 모호하면 짧은 확인, 질문/인용/조건/부정/다른 대상/다른 세션/대기 교체 경합은 승인 금지. 실제 위험 실행 없이 격리 DB에서 승인 상태 검증. 기존 테스트는 이 사례 누락. 사용자 승인 대신 처리 금지.",
+      "first_at": "2026-12-01T12:27:12+00:00",
+      "owner": "claude",
+      "legacy": "6904bf930194"
+    },
+    "35ab26524f410cee": {
+      "rid": "R375",
+      "prio": "P0",
+      "text": "ai-collab-report.review_items: 머리 정규식이 '## .*검토'만 인식하고 다음 ##에서 절을 종료하므로 실제 58~60차 '사용자 추가 지시' 절이 자동 큐에서 누락된다. 61차 이전까지 실제 리뷰 전체 형태를 fixture로 사용해 58차 M01~M07, 59차 번호 목록, 60차 P1/P2 및 미완료 지시가 모두 전달되는지 확인. 명시적 구조화 ID/절 계약 또는 기존 파서 확장, 번호 목록의 필수 산출물도 누락 금지. 중복 방지 및 기존 원장 보존. answered blob 조회 실패/같은 제목 수정/legacy 키 충돌도 검증. 기존 완료 기록 임의 삭제 금지.",
+      "first_at": "2026-12-01T12:27:12+00:00",
+      "owner": "claude",
+      "legacy": "7638b3563a79"
+    },
+    "6534ed8935532d62": {
+      "rid": "R375",
+      "prio": "P0",
+      "text": "session_write_guard.run_action: pre-lock-failed-no-reservation 및 pre-reserve-save-failed는 여전히 통과한다. 실제 동시 세션에서 예약 불가 시 두 쓰기 허용 위험. 충돌 위험과 단일 세션 정상 경로를 구분하고 안전한 재시도/보류 계약, 저장 실패·동시 pre·늦은 post fixture. 기존 잠금 실패 원장 불변 개선 유지.",
+      "first_at": "2026-12-01T12:27:12+00:00",
+      "owner": "claude",
+      "legacy": "81c51121b587"
+    },
+    "805260ffbf989fcf": {
+      "rid": "R375",
+      "prio": "P1",
+      "text": "supervisor: _LeaseKeeper.lost는 execute_goal 실행 중 부작용을 막지 못하고 종료 후 소유 확인도 상태 갱신과 별도 쿼리. 실제 실행 경로에서 갱신 실패/재claim/늦은 결과의 부작용 및 상태 변경을 소유 토큰 조건으로 검증, 안전한 중단 또는 fencing/idempotency 검토. 기존 토큰 갱신 유지.",
+      "first_at": "2026-12-01T12:27:12+00:00",
+      "owner": "claude",
+      "legacy": "126455109d44"
+    },
+    "88a9efc0c0f40a74": {
+      "rid": "R375",
+      "prio": "P1",
+      "text": "own-cleanup._pyc_pairs_source: 헤더 magic 및 허용 flags 검증이 없어 임의 파일도 mtime/size 또는 hash 일치로 통과 가능. 실제 재생성 증거 불충분하면 보존. 격리 fixture에서 잘못된 magic/flags/헤더만 있는 파일 및 원본 변경 시험. 운영 삭제 금지.",
+      "first_at": "2026-12-01T12:27:12+00:00",
+      "owner": "claude",
+      "legacy": "f675c8ad15bc"
+    },
+    "8e950af5bad95291": {
+      "rid": "R375",
+      "prio": "P1",
+      "text": "58~60차 및 VISUAL-EVIDENCE-01: 실제 CLI PNG/manifest/trace/profile/변이/의존성 증거와 7개 실측 기준선 우선 제출. CLI 상태/명령/오류/승인/역할/해상도/제품 SHA/미확인 분모를 실제 동적 등록 경로에서 발견해 기록. 기존 59차 증거 계약 재사용. 이미지 없는 상태에서 UX 점수 상승 금지. 위 파서 누락 수정 후 실제 58~60차 수신/큐/보고 연결을 증거로 확인.",
+      "first_at": "2026-12-01T12:27:12+00:00",
+      "owner": "claude",
+      "legacy": "10cd86a378b9"
     }
   }
 }
