@@ -2495,6 +2495,20 @@ def main() -> None:
                 break
             _p = _u
 
+    # 2026-12-01 사용자 «미측정·이 폴더 기록 없음 이라고 하지 마» — 세션 중 다른 저장소(추가 작업 폴더)로 cd 하면
+    #   Claude Code 가 cwd 를 그 저장소로 넘겨 그쪽(설치본 · 이 세션 기록 0건) DB 를 읽어 디자인·개발·품질추세·요청·이력·비용
+    #   6줄이 «기록 없음» 이 됐다 (실측: AiTokenDash 설치본 orca.db 11/30 이후 기록 0 · 세션 기록은 kit orca.db).
+    #   훅은 세션 프로젝트(workspace.project_dir = CLAUDE_PROJECT_DIR)에 기록한다 → 기록 정본 = 세션 프로젝트.
+    #   일부 게이지는 상대 경로(.claude/…)로 읽어 실행 위치도 함께 옮긴다. 세션 프로젝트에 기록 폴더가 없을 때만 cwd 유지.
+    _pd = (data.get("workspace") or {}).get("project_dir") or os.environ.get("CLAUDE_PROJECT_DIR") or ""
+    if (cwd and _pd and os.path.normcase(os.path.abspath(_pd)) != os.path.normcase(os.path.abspath(cwd))
+            and os.path.isdir(os.path.join(_pd, ".claude", "state"))):
+        cwd = os.path.abspath(_pd)
+        try:
+            os.chdir(cwd)
+        except OSError:
+            pass  # noqa: BLE001 — 옮기지 못하면 절대 경로(cwd) 게이지만 채워진다
+
     # 상한 정본 = Claude Code 가 주는 context_window.context_window_size. 없을 때만 표 추정.
     _cw = data.get("context_window") or {}
     if isinstance(_cw.get("context_window_size"), int) and _cw["context_window_size"] > 0:

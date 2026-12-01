@@ -240,3 +240,31 @@ def test_r275_unchecked_design_shows_not_checked(tmp_path):
     logs.mkdir(parents=True)
     (logs / "design-gate.log").write_text("[2026-11-16 10:00:00] BASELINE statusline · 10줄\n", encoding="utf-8")
     assert "임의변경 미검사" in SL._control_line(str(tmp_path))                     # 검사 기록 없음 = 0 아님
+
+
+def _gauge_root(monkeypatch, capsys, tmp_path, src, project_dir):
+    """main() 이 extra_gauges 에 넘기는 기록 폴더를 잡는다 (cwd = 설치본이 있는 다른 저장소)."""
+    other = tmp_path / "other-repo"
+    (other / ".claude" / "state").mkdir(parents=True)
+    seen = {}
+    m = _load("sl_root_%d" % len(str(project_dir)), src)
+    monkeypatch.setattr(m, "extra_gauges", lambda c, d=None: (seen.setdefault("cwd", c), {})[1])
+    monkeypatch.delenv("CLAUDE_PROJECT_DIR", raising=False)
+    monkeypatch.chdir(other)
+    data = {"session_id": "t", "cwd": str(other), "workspace": {"current_dir": str(other), "project_dir": str(project_dir)}}
+    monkeypatch.setattr(sys, "stdin", __import__("io").StringIO(json.dumps(data)))
+    m.main()
+    capsys.readouterr()
+    return os.path.normcase(os.path.abspath(seen["cwd"])), other
+
+
+def test_statusline_reads_session_project_records_when_cwd_is_other_repo(monkeypatch, capsys, tmp_path):
+    """2026-12-01 사용자 «미측정·이 폴더 기록 없음 이라고 하지 마»: 세션 중 다른 저장소(설치본 · 기록 0건)로 cd 해도
+    기록 정본 = 세션 프로젝트(workspace.project_dir · 훅이 쓰는 곳) · 세션 프로젝트가 그 저장소 자체면 그대로."""
+    proj = tmp_path / "session-proj"
+    (proj / ".claude" / "state").mkdir(parents=True)
+    got, _ = _gauge_root(monkeypatch, capsys, tmp_path, KIT / ".claude/scripts/statusline_context.py", proj)
+    assert got == os.path.normcase(os.path.abspath(proj))
+    # 세션 프로젝트 = 그 저장소 자체 → 그 저장소 기록 (정직한 미측정 유지 · 다른 곳 값을 빌려오지 않음)
+    got2, other = _gauge_root(monkeypatch, capsys, tmp_path / "b", KIT / ".claude/scripts/statusline_context.py", tmp_path / "b" / "other-repo")
+    assert got2 == os.path.normcase(os.path.abspath(other))
