@@ -274,29 +274,29 @@
       "items_sig": "94f8ac673544"
     },
     "R375": {
-      "head_commit": "6d78efbceea75317f1d15b3282337b3e5963f9a6",
-      "base_commit": "3e0585148c8934ab5c643bc809067db00573957f",
-      "range_tip": "6d78efbceea75317f1d15b3282337b3e5963f9a6",
+      "head_commit": "7e7493c46001ed60c0f47fdf2ed14e46328c4b0a",
+      "base_commit": "6d78efbceea75317f1d15b3282337b3e5963f9a6",
+      "range_tip": "7e7493c46001ed60c0f47fdf2ed14e46328c4b0a",
       "status": "PARTIAL",
       "report": "reports/R375.md",
-      "reported_at": "2026-12-01T00:13:03+00:00",
+      "reported_at": "2026-12-01T03:39:24+00:00",
       "reviewed": false,
       "items_sig": "84b06bedb087",
-      "report_blob": "ad85d608c40526df08348e629bde864c211c4950",
+      "report_blob": "d485a065d6476598e7d39b7142679e3a60e8e9ca",
       "report_eps": [
         {
           "path": ".ai-collab/reviews/R375.md",
-          "blob": "a1040f3636aa4e4442028e5373178ac1d1e2557a",
+          "blob": "8b5b0c7c8207d9bbde99d30fcac377e41eefecb9",
           "session": "3188621148ac",
-          "attempt": 1
+          "attempt": 3
         }
       ],
       "answered": {
-        ".ai-collab/reviews/R375.md": "a1040f3636aa4e4442028e5373178ac1d1e2557a"
+        ".ai-collab/reviews/R375.md": "8b5b0c7c8207d9bbde99d30fcac377e41eefecb9"
       }
     }
   },
-  "last_head": "6d78efbceea75317f1d15b3282337b3e5963f9a6",
+  "last_head": "7e7493c46001ed60c0f47fdf2ed14e46328c4b0a",
   "seen": {
     ".ai-collab/requests/R329.md": "02f50b98f2798e1038348bd6b6b8696a3c7c6f90",
     ".ai-collab/requests/R332.md": "37119dbcac04fc796584685ce8f8186ad5144911",
@@ -321,7 +321,7 @@
     ".ai-collab/reviews/R354.md": "9e4d909cb0246bb632287eec81db086852a9d62f",
     ".ai-collab/requests/R375.md": "09e9bedaca3d4b80d91edd429f6a1807616f83db"
   },
-  "last_poll_hit": "2026-12-01T00:00:40+00:00",
+  "last_poll_hit": "2026-12-01T03:33:01+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -343,7 +343,7 @@
     "R351": "f8000065585ac4d6f6d5e2e8af0c3fa7e5ea5c83",
     "R353": "c839445a89b6943ee02158de3075848c1f6dd940",
     "R354": "be25922efa600c839e07676bd6e40396773dcd7b",
-    "R375": "6d78efbceea75317f1d15b3282337b3e5963f9a6"
+    "R375": "7e7493c46001ed60c0f47fdf2ed14e46328c4b0a"
   },
   "inflight": {
     ".ai-collab/requests/R347.md": {
@@ -434,11 +434,11 @@
       "n": 3
     },
     ".ai-collab/reviews/R375.md": {
-      "blob": "a1040f3636aa4e4442028e5373178ac1d1e2557a",
-      "at": "2026-12-01T00:00:40+00:00",
-      "n": 1,
-      "first": "2026-11-30T23:39:55+00:00",
-      "wh": "3e0585148c8934ab5c643bc809067db00573957f",
+      "blob": "8b5b0c7c8207d9bbde99d30fcac377e41eefecb9",
+      "at": "2026-12-01T03:33:01+00:00",
+      "n": 3,
+      "first": "2026-12-01T01:10:00+00:00",
+      "wh": "7e7493c46001ed60c0f47fdf2ed14e46328c4b0a",
       "sid": "3188621148ac"
     }
   }
