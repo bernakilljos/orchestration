@@ -1311,35 +1311,78 @@ def _open_queue() -> list:
 
 _REVIEW_ITEM_RX = re.compile(r"^\s*[-*]\s*(P[0-3])\b[\s:.)\-]*(\S.*)$", re.M)
 _RID_RX = re.compile(r"[A-Z]{1,2}\d{1,6}")
+# 57차 검토: 외부 승인·사용자 증거가 필요한 지시를 모두 [claude] 로 분류하지 말 것 (보수적 단서 — 맞으면 external)
+_EXTERNAL_HINT = re.compile(r"(사용자\s*(?:승인|결정|캡처|화면\s*캡처)\s*(?:필요|후|대기)|유료\s*(?:호출|API)\s*(?:승인|필요)|"
+                            r"운영\s*DB\s*(?:변경|스키마)\s*승인|대상\s*PC\s*에서\s*(?:확인|실측))")
 
 
-def review_items(text: str) -> list:
-    """R375 [F]: 검토 파일 «최신 절»(마지막 '## …검토' 머리부터 다음 '## ' 전까지 · 머리 없으면 본문 전체)의
-    `- P0/P1/P2/P3 …` 지시 줄 → [(우선순위, 글 150자)] (머리 YAML·이전 회차 지적은 제외 = 이미 처리된 회차 재수행 X)."""
+def _norm_text(t: str) -> str:
+    return " ".join((t or "").split())
+
+
+def review_items(text: str, answered_text: str = "") -> list:
+    """R375 [F]·57차: 검토 지시 줄 `- P0/P1/P2/P3 …` → [(우선순위, 정규화한 전체 글)] (150자 절단 없음 — 표시만 줄임).
+    대상 절 = 마지막 보고가 답한 검토 판(answered_text)에 없던 «## …검토» 절 전부 (보고 뒤 여러 회차가 쌓여도 이전 미완료 지시가
+    사라지지 않음) · 답한 판을 모르면 최신 절만 (옛 회차 대량 유입 방지)."""
     body = text.replace("\r\n", "\n")
     heads = [m.start() for m in re.finditer(r"(?m)^## .*검토", body)]
-    sec = body[heads[-1]:] if heads else body
-    nxt = re.search(r"(?m)^## ", sec[3:])
-    if nxt:
-        sec = sec[:nxt.start() + 3]
-    return [(m.group(1), " ".join(m.group(2).split())[:150]) for m in _REVIEW_ITEM_RX.finditer(sec)]
-
-
-def review_item_key(rid: str, text: str) -> str:
-    import hashlib
-    return hashlib.sha1(f"{rid}|{text}".encode("utf-8")).hexdigest()[:12]
-
-
-def _review_queue(st: dict, covered: set) -> list:
-    """R375 [F]: 임의 요청 ID 의 changes_requested 검토 → 자동 큐 [(rid, [(우선, 글, 키)…])].
-    원장에 열린 하위 항목이 있는 요청(covered)은 원장이 정본이라 제외 · 끝낸 항목(state review_items_done 키)은 다시 넣지 않음 ·
-    판정은 _verdict_of 와 같은 기준(정확히 changes_requested + reviewed_commit 40자리가 저장소에 있음)."""
-    done = st.get("review_items_done") or {}
+    if not heads:
+        secs = [body]
+    else:
+        bounds = heads + [len(body)]
+        allsec = []
+        for i, s in enumerate(heads):
+            nxt = re.search(r"(?m)^## ", body[s + 3:bounds[i + 1]] if i + 1 < len(heads) else body[s + 3:])
+            e = s + 3 + nxt.start() if nxt else (bounds[i + 1] if i + 1 < len(heads) else len(body))
+            allsec.append(body[s:e])
+        ans = answered_text.replace("\r\n", "\n") if answered_text else ""
+        new = [sc for sc in allsec if ans and sc.splitlines()[0].strip() not in ans]
+        secs = new or allsec[-1:]
     out = []
+    for sec in secs:
+        out += [(m.group(1), _norm_text(m.group(2))) for m in _REVIEW_ITEM_RX.finditer(sec)]
+    return out
+
+
+def review_item_key(rid: str, prio: str, text: str) -> str:
+    """57차 검토: 안정 항목 ID = sha1(요청 ID | 우선순위 | 정규화한 전체 글) 16자리 (같은 접두사 다른 지시·우선순위 구분)."""
+    import hashlib
+    return hashlib.sha1(f"{rid}|{prio}|{_norm_text(text)}".encode("utf-8")).hexdigest()[:16]
+
+
+def _legacy_review_key(rid: str, text: str) -> str:
+    """8857dde0 판 키(150자 절단·우선순위 없음 · 12자리) — 그때 완료 기록한 항목 호환."""
+    import hashlib
+    return hashlib.sha1(f"{rid}|{_norm_text(text)[:150]}".encode("utf-8")).hexdigest()[:12]
+
+
+def _ledger_item_texts() -> dict:
+    """원장 항목 매핑 — {요청 ID: {정규화 글…, '@키'…}} (원장 항목 글이 검토 지시와 같거나 «@<키>» 를 담으면 원장이 정본)."""
+    out: dict = {}
+    for r in _load(LEDGER, {}).get("requests", []):
+        s = out.setdefault(r.get("id") or "", set())
+        for x in r.get("items") or []:
+            t = _norm_text(x.get("text") or "")
+            s.add(t)
+            s.update(re.findall(r"@([0-9a-f]{12,16})", t))
+    return out
+
+
+def _review_queue(st: dict, covered=None, record: bool = True) -> list:
+    """R375 [F]·57차: changes_requested 검토 지시 → 자동 큐 [(rid, [항목 dict…], 주석)].
+    - 요청 전체가 아니라 항목 단위로 원장과 대조 (원장 항목 글 일치 또는 «@키» = 원장 정본 · 미매핑 지시는 큐에 남김)
+    - 처음 본 항목은 review_items_seen 에 기록 (최신 절에서 밀려나도 열린 채 유지) · 완료(review_items_done)·옛 키 완료는 제외
+    - 머리 request_id 가 파일 이름과 다르면 제외 · reviewed_commit 이 마지막 보고 SHA 와 다르면 주석으로 표시
+    covered 인자는 호환용(무시) — 종전 «원장에 열린 항목이 하나라도 있으면 요청 전체 제외» 가 별개 신규 결함을 숨겼다."""
+    done = st.get("review_items_done") or {}
+    seen = st.setdefault("review_items_seen", {})
+    ledger = _ledger_item_texts()
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     rdir = ROOT / ".ai-collab" / "reviews"
-    for p in sorted(rdir.glob("*.md")) if rdir.is_dir() else []:
-        rid = p.stem
-        if not _RID_RX.fullmatch(rid) or rid in covered:
+    files = {p.stem: p for p in sorted(rdir.glob("*.md"))} if rdir.is_dir() else {}
+    notes = {}
+    for rid, p in files.items():
+        if not _RID_RX.fullmatch(rid):
             continue
         try:
             txt = p.read_text(encoding="utf-8", errors="replace")
@@ -1347,26 +1390,81 @@ def _review_queue(st: dict, covered: set) -> list:
             continue
         fm = _frontmatter(txt) or {}
         c = fm.get("reviewed_commit", "")
+        if fm.get("request_id", "") != rid:
+            continue                                   # 57차: 머리 request_id 와 파일 이름이 같아야 그 요청의 검토
         if fm.get("verdict") != "changes_requested" or not _SHA40.fullmatch(c) or _full_commit(c) != c.lower():
             continue
-        items = [(pr, t, review_item_key(rid, t)) for pr, t in review_items(txt)]
-        items = [x for x in items if x[2] not in done]
-        if items:
-            out.append((rid, items))
-    return out
+        rent = (st.get("requests") or {}).get(rid) or {}
+        head = rent.get("head_commit", "") or rent.get("head", "")
+        ablob = ((rent.get("answered") or {}).get(f".ai-collab/reviews/{rid}.md") or "") if isinstance(rent.get("answered"), dict) else ""
+        answered_text = (_git("cat-file", "-p", ablob) or "") if re.fullmatch(r"[0-9a-f]{40}", ablob or "") else ""
+        if head and not c.lower().startswith(head.lower()[:7]) and not head.lower().startswith(c.lower()[:7]):
+            notes[rid] = "검토 대상 %s ≠ 마지막 보고 %s" % (c[:8], head[:8])
+        for pr, t in review_items(txt, answered_text):
+            k = review_item_key(rid, pr, t)
+            if k not in seen and record:
+                seen[k] = {"rid": rid, "prio": pr, "text": t, "first_at": now,
+                           "owner": "external" if _EXTERNAL_HINT.search(t) else "claude", "legacy": _legacy_review_key(rid, t)}
+    out = {}
+    for k, v in seen.items():
+        rid = v.get("rid", "")
+        if rid not in files or k in done or v.get("legacy") in done:
+            continue
+        lt = ledger.get(rid) or set()
+        if v.get("text") in lt or k in lt or k[:12] in lt:
+            continue                                   # 원장 항목이 정본
+        out.setdefault(rid, []).append(dict(v, key=k))
+    return [(rid, sorted(items, key=lambda x: (x.get("prio", "P9"), x.get("first_at", ""))), notes.get(rid, ""))
+            for rid, items in sorted(out.items())]
+
+
+def _active_review_item(st: dict, rid: str, key: str):
+    """그 요청의 실제 검토 항목인가 — 기록(review_items_seen)에 없으면 현재 검토 파일로 한 번 새로 고친 뒤 판정
+    (queue --no-write 로 키를 본 직후 완료해도 거부되지 않게 · 임의 키·다른 요청 키는 여전히 거부)."""
+    v = (st.get("review_items_seen") or {}).get(key)
+    if not (isinstance(v, dict) and v.get("rid") == rid):
+        _review_queue(st)
+        v = (st.get("review_items_seen") or {}).get(key)
+    return v if isinstance(v, dict) and v.get("rid") == rid else None
 
 
 @_locked
 def cmd_review_item_done(rid: str, key: str, evidence: str) -> int:
-    """R375 [F]: 검토에서 자동으로 만든 큐 항목 완료 기록 (근거 필수) — 같은 키는 다음 큐에 다시 나오지 않는다."""
+    """R375 [F]·57차: 검토 자동 항목 완료 — 근거 필수 · 그 요청의 실제 활성 항목 키여야 함(임의 키·다른 요청 키 거부) ·
+    이미 완료면 거부(이력 보존) · 다시 필요하면 review-item-reopen."""
     if not evidence.strip():
         print("[ai-collab] 근거(--evidence) 필수", file=sys.stderr)
         return 2
     st = _state()
-    st.setdefault("review_items_done", {})[key] = {"rid": rid, "evidence": evidence[:300],
-                                                   "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    v = _active_review_item(st, rid, key)
+    if not v:
+        print(f"[ai-collab] {rid} 의 활성 검토 항목 키가 아님: {key} (queue 로 키 확인)", file=sys.stderr)
+        return 2
+    done = st.setdefault("review_items_done", {})
+    if key in done:
+        print(f"[ai-collab] 이미 완료된 항목: {key} (다시 열려면 review-item-reopen)", file=sys.stderr)
+        return 2
+    done[key] = {"rid": rid, "evidence": evidence[:300], "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     _save_state(st)
     print(f"[ai-collab] {rid} 검토 항목 {key} 완료 기록")
+    return 0
+
+
+@_locked
+def cmd_review_item_reopen(rid: str, key: str, reason: str) -> int:
+    """57차: 재발한 같은 결함 = 명시 재개 — 완료 기록은 지우지 않고 이력(review_items_history)으로 옮긴 뒤 다시 열림."""
+    if not reason.strip():
+        print("[ai-collab] 재개 사유(--reason) 필수", file=sys.stderr)
+        return 2
+    st = _state()
+    done = st.setdefault("review_items_done", {})
+    if not _active_review_item(st, rid, key) or key not in done or (done[key] or {}).get("rid") != rid:
+        print(f"[ai-collab] {rid} 의 완료된 검토 항목이 아님: {key}", file=sys.stderr)
+        return 2
+    st.setdefault("review_items_history", []).append({"key": key, "rid": rid, "done": done.pop(key), "reopen_reason": reason[:300],
+                                                      "at": datetime.now(timezone.utc).isoformat(timespec="seconds")})
+    _save_state(st)
+    print(f"[ai-collab] {rid} 검토 항목 {key} 재개")
     return 0
 
 
@@ -1387,11 +1485,20 @@ def cmd_queue(write: bool = True, quiet: bool = False) -> int:
             n_claude += not ext
             lines.append(f"- {rid}#{x.get('i')} [{'external' if ext else 'claude'}] {(x.get('text') or '')[:140]}")
     # R375 [F]: 원장에 항목이 없는 요청 ID 의 changes_requested 검토 → 지시 줄 자동 큐 (끝낸 키 제외 · 중복 0)
-    rq = _review_queue(_state(), {rid for rid, _s, items, _u in q if items})
-    for rid, items in rq:
-        for pr, t, k in items:
-            n_claude += 1
-            lines.append(f"- {rid}@{k} [claude] (검토 {pr}) {t[:130]}")
+    # 57차: 항목 단위 원장 대조 · 처음 본 항목 기록(최신 절에서 밀려나도 유지) · 외부 단서 = [external]
+    _st = _state()
+    rq = _review_queue(_st)
+    if write and _st.get("review_items_seen"):
+        # review_items_seen 기록 (잠금 안 · --no-write 는 저장 X) — 저장 실패는 기존 계약대로 stderr 만 남기고 계속
+        #   (R354 장애 주입 시험: 종전 _save_state 직접 호출이 state.tmp 쓰기 실패 예외로 queue 자체를 죽였다 · 58차 게이트 5건)
+        _save_state_quiet(_st, "검토 자동 항목 기록")
+    for rid, items, note in rq:
+        for x in items:
+            ext = x.get("owner") == "external"
+            n_ext += ext
+            n_claude += not ext
+            lines.append(f"- {rid}@{x['key']} [{'external' if ext else 'claude'}] (검토 {x.get('prio')}) {x.get('text', '')[:130]}"
+                         + (f" · {note}" if note else ""))
     head = (f"협업 요청 {len(q) + len(rq)}건 · 실행 가능 [claude] {n_claude} · 외부 증거 필요 [external] {n_ext}"
             f" · 미정리 {sum(1 for *_, u in q if u)} (정본: request-ledger.json items + 검토 자동 항목 · 완료: "
             f"ai-collab-report.py review-item-done <ID> <키> --evidence … · 갱신: ai-collab-report.py queue)")
@@ -2385,6 +2492,9 @@ def main(argv: list) -> int:
     if op == "review-item-done" and len(argv) >= 3:      # R375 [F]
         opts = dict(zip(argv[3::2], argv[4::2]))
         return cmd_review_item_done(argv[1], argv[2], opts.get("--evidence", ""))
+    if op == "review-item-reopen" and len(argv) >= 3:    # 57차: 재발 결함 명시 재개
+        opts = dict(zip(argv[3::2], argv[4::2]))
+        return cmd_review_item_reopen(argv[1], argv[2], opts.get("--reason", ""))
     if op == "ack" and len(argv) >= 2:
         return cmd_ack(argv[1])
     if op == "wait":

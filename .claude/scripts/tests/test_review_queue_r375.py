@@ -1,8 +1,5 @@
-"""R375 원장 [F] — 임의 요청 ID 의 새 review 가 changes_requested 이면 자동 큐 생성 · 완료 항목 중복 수행 0.
-
-수정 전 실패: _open_queue 는 «원장 행 + 보고(PARTIAL·BLOCKED)» 가 있는 요청만 큐에 넣어, 보고한 적 없는 새 요청 ID 의
-changes_requested 검토 지시는 큐·재개 주입 어디에도 나타나지 않았다 (실측: R375 54차 P0·P1 4건이 큐 0건).
-격리: tmp git 저장소 (운영 state·원장 미접촉)."""
+"""R375 원장 [F]·57차 — changes_requested 검토 지시 자동 큐: 항목 단위 원장 대조 · 전체 글 키 · 활성 키 검증 · 재개 ·
+request_id 확인 · 보고 뒤 쌓인 이전 회차 유지 · 외부 단서 분류. 격리: tmp git 저장소 (운영 state·원장 미접촉)."""
 import json
 import os
 import subprocess
@@ -25,10 +22,10 @@ def _head(r: Path) -> str:
     return subprocess.run(["git", "-C", str(r), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
 
 
-def _review(r: Path, rid: str, verdict: str, body: str, commit: str = ""):
+def _review(r: Path, rid: str, verdict: str, body: str, commit: str = "", req_id: str = ""):
     d = r / ".ai-collab" / "reviews"
     d.mkdir(parents=True, exist_ok=True)
-    (d / f"{rid}.md").write_text(f'---\nrequest_id: "{rid}"\nverdict: "{verdict}"\nreviewed_commit: "{commit or _head(r)}"\n---\n'
+    (d / f"{rid}.md").write_text(f'---\nrequest_id: "{req_id or rid}"\nverdict: "{verdict}"\nreviewed_commit: "{commit or _head(r)}"\n---\n'
                                  + body, encoding="utf-8")
 
 
@@ -36,68 +33,86 @@ BODY_1 = ("# 검토\n\n## 1차 독립 검토\n- P0 옛 지적 (이미 처리된 
           "## 2차 독립 검토 (2026-12-01)\n01 분석 …\n- P0 원장 동시 기록 손실 방지\n- P1 큐 굶주림 상한 명시\n- 참고 문장 (P 아님)\n")
 
 
-def _queue_lines(r: Path):
-    out = _run(r, "queue", "--no-write")
+def _lines(r: Path):
+    out = _run(r, "queue")                                         # write = 처음 본 항목 기록
     assert out.returncode == 0, out.stderr
     return [ln for ln in out.stdout.splitlines() if "@" in ln and ln.startswith("- ")]
 
 
+def _key(ln: str) -> str:
+    return ln.split("@", 1)[1].split()[0]
+
+
 def test_new_request_id_changes_requested_review_is_auto_queued(tmp_path):
     r = _repo(tmp_path)
-    _review(r, "R9001", "changes_requested", BODY_1)                # 원장·보고 기록 없는 새 요청 ID
-    lines = _queue_lines(r)
-    assert len(lines) == 2, lines                                   # 최신 절의 P 줄만 (옛 회차·일반 문장 제외)
+    _review(r, "R9001", "changes_requested", BODY_1)
+    lines = _lines(r)
+    assert len(lines) == 2, lines                                  # 최신 절의 P 줄만 (보고 전 = 옛 회차 대량 유입 X)
     assert any("원장 동시 기록 손실" in ln and "(검토 P0)" in ln for ln in lines)
-    assert any("굶주림 상한" in ln and "(검토 P1)" in ln for ln in lines)
     assert not any("옛 지적" in ln for ln in lines)
 
 
-def test_done_items_are_never_requeued_and_repeat_is_idempotent(tmp_path):
+def test_done_requires_active_key_and_evidence_and_reopen(tmp_path):
     r = _repo(tmp_path)
     _review(r, "R9002", "changes_requested", BODY_1)
-    first = _queue_lines(r)
-    assert _queue_lines(r) == first                                 # 반복 실행해도 같은 목록 (중복 0)
-    key = first[0].split("@", 1)[1].split()[0]
-    assert _run(r, "review-item-done", "R9002", key).returncode == 2  # 근거 없으면 거부
-    assert _run(r, "review-item-done", "R9002", key, "--evidence", "커밋 abc 시험 통과").returncode == 0
-    again = _queue_lines(r)
-    assert len(again) == 1 and key not in again[0]                  # 끝낸 항목 재수행 0
+    first = _lines(r)
+    assert _lines(r) == first                                      # 반복 = 같은 목록 (중복 0)
+    k = _key(first[0])
+    assert _run(r, "review-item-done", "R9002", k).returncode == 2                       # 근거 없음
+    assert _run(r, "review-item-done", "R9002", "0" * 16, "--evidence", "x").returncode == 2   # 임의 키
+    assert _run(r, "review-item-done", "R9999", k, "--evidence", "x").returncode == 2     # 다른 요청
+    assert _run(r, "review-item-done", "R9002", k, "--evidence", "커밋 abc").returncode == 0
+    assert _run(r, "review-item-done", "R9002", k, "--evidence", "또").returncode == 2     # 이미 완료
+    assert all(k not in ln for ln in _lines(r))
+    assert _run(r, "review-item-reopen", "R9002", k).returncode == 2                     # 사유 없음
+    assert _run(r, "review-item-reopen", "R9002", k, "--reason", "재발").returncode == 0
+    assert any(k in ln for ln in _lines(r))                                              # 다시 열림
     st = json.loads((r / ".ai-collab" / "state.json").read_text(encoding="utf-8"))
-    assert st["review_items_done"][key]["evidence"].startswith("커밋 abc")
+    assert st["review_items_history"][0]["done"]["evidence"] == "커밋 abc"                # 완료 이력 보존
 
 
-def test_approved_or_invalid_verdict_or_unknown_commit_not_queued(tmp_path):
+def test_same_prefix_different_instructions_get_distinct_keys(tmp_path):
     r = _repo(tmp_path)
-    _review(r, "R9003", "approved", BODY_1)
-    _review(r, "R9004", "Changes_Requested", BODY_1)                # 대소문자 다름 = 판정 아님
-    _review(r, "R9005", "changes_requested", BODY_1, commit="0" * 40)  # 저장소에 없는 커밋
-    assert _queue_lines(r) == []
+    pre = "가" * 160
+    _review(r, "R9003", "changes_requested", f"## 1차 독립 검토\n- P0 {pre} 끝A\n- P0 {pre} 끝B\n- P1 {pre} 끝A\n")
+    keys = {_key(ln) for ln in _lines(r)}
+    assert len(keys) == 3                                          # 150자 절단 충돌·우선순위 구분
 
 
-def test_ledger_items_stay_canonical_no_double_listing(tmp_path):
+def test_request_id_mismatch_or_invalid_verdict_not_queued(tmp_path):
+    r = _repo(tmp_path)
+    _review(r, "R9004", "changes_requested", BODY_1, req_id="R1234")   # 머리 request_id ≠ 파일 이름
+    _review(r, "R9005", "approved", BODY_1)
+    _review(r, "R9006", "changes_requested", BODY_1, commit="0" * 40)  # 저장소에 없는 커밋
+    assert _lines(r) == []
+
+
+def test_item_level_ledger_mapping_keeps_unmapped_new_defects(tmp_path):
+    """57차 P0: 종전엔 원장에 열린 항목이 하나라도 있으면 그 요청의 신규 검토 전체가 빠졌다 → 항목 단위 대조."""
     r = _repo(tmp_path)
     led_p = r / ".claude" / "state" / "request-ledger.json"
-    st_p = r / ".ai-collab" / "state.json"
     led = json.loads(led_p.read_text(encoding="utf-8"))
-    led["requests"].append({"id": "R9006", "desc": "보고된 요청", "status": "verified", "verification": "PARTIAL",
-                            "items": [{"i": 1, "text": "원장 항목", "state": "open", "owner": "claude"}]})
+    led["requests"].append({"id": "R9007", "desc": "보고된 요청", "status": "verified", "verification": "PARTIAL",
+                            "items": [{"i": 1, "text": "원장 동시 기록 손실 방지", "state": "open", "owner": "claude"}]})
     led_p.write_text(json.dumps(led, ensure_ascii=False), encoding="utf-8")
-    st = json.loads(st_p.read_text(encoding="utf-8")) if st_p.is_file() else {}
-    st.setdefault("requests", {})["R9006"] = {"status": "PARTIAL"}
-    st_p.parent.mkdir(parents=True, exist_ok=True)
-    st_p.write_text(json.dumps(st, ensure_ascii=False), encoding="utf-8")
-    _review(r, "R9006", "changes_requested", BODY_1)
-    out = _run(r, "queue", "--no-write").stdout
-    assert "R9006#1" in out and "R9006@" not in out                 # 원장 항목이 있으면 원장이 정본 (검토 자동 항목 중복 X)
-
-
-def test_new_review_round_brings_only_new_items(tmp_path):
-    r = _repo(tmp_path)
     _review(r, "R9007", "changes_requested", BODY_1)
-    for ln in _queue_lines(r):
-        k = ln.split("@", 1)[1].split()[0]
-        _run(r, "review-item-done", "R9007", k, "--evidence", "처리")
-    assert _queue_lines(r) == []
-    _review(r, "R9007", "changes_requested", BODY_1 + "\n## 3차 독립 검토\n- P0 새 지적 하나\n- P1 큐 굶주림 상한 명시\n")
-    lines = _queue_lines(r)
-    assert len(lines) == 1 and "새 지적 하나" in lines[0]            # 같은 글(이미 끝낸 키)은 새 회차에도 재수행 X
+    lines = _lines(r)
+    assert len(lines) == 1 and "굶주림 상한" in lines[0]            # 원장과 같은 글 = 원장 정본 · 별개 신규 결함은 큐에 남음
+
+
+def test_prior_round_items_persist_after_new_round(tmp_path):
+    """57차 P0: 최신 절만 읽어 다음 회차가 오면 이전 미완료 지시가 사라지던 것 → 처음 본 항목은 기록돼 계속 열림."""
+    r = _repo(tmp_path)
+    _review(r, "R9008", "changes_requested", BODY_1)
+    before = {_key(ln) for ln in _lines(r)}
+    _review(r, "R9008", "changes_requested", BODY_1 + "\n## 3차 독립 검토\n- P0 새 지적 하나\n")
+    after = {_key(ln) for ln in _lines(r)}
+    assert before <= after and len(after) == 3
+
+
+def test_external_hint_classifies_owner(tmp_path):
+    r = _repo(tmp_path)
+    _review(r, "R9009", "changes_requested", "## 1차 독립 검토\n- P1 운영 DB 스키마 승인 후 열 추가\n- P1 큐 함수 수정\n")
+    lines = _lines(r)
+    assert any("[external]" in ln and "운영 DB" in ln for ln in lines)
+    assert any("[claude]" in ln and "큐 함수" in ln for ln in lines)

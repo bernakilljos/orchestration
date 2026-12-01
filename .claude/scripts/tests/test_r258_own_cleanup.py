@@ -567,7 +567,9 @@ def test_r375c_ignored_user_file_kept_regenerable_cache_removed(env, tmp_path, m
     assert "무시된 파일" in (oc._unpushed(ended) or "")                     # 4차 검토: 이름만 맞고 원본 소스 없음 = 보존
     (work / "x.py").write_text("", encoding="utf-8")
     _git("add", ".", cwd=work); _git("commit", "-qm", "src", cwd=work); _git("push", "-q", "origin", "HEAD", cwd=work)
-    assert oc._unpushed(ended) is None                                   # 다시 만들 수 있다는 증거(옆 원본 소스)까지 = 지워도 됨
+    assert "무시된 파일" in (oc._unpushed(ended) or "")                     # 57차: 이름만 맞는 가짜 pyc(머리 없음) = 증거 부족 → 보존
+    _real_pyc(work / "x.py", work / "__pycache__" / "x.pyc")
+    assert oc._unpushed(ended) is None                                   # 원본에서 실제로 만든 pyc(머리 일치) = 지워도 됨
     (work / ".env").write_text("K=1", encoding="utf-8")
     assert "무시된 파일" in (oc._unpushed(ended) or "")                     # .env 같은 무시 파일 = 보존
 
@@ -581,7 +583,7 @@ def test_r375_ledger_c_pycache_needs_per_file_source_pair(env, tmp_path, monkeyp
     _git("add", ".", cwd=work); _git("commit", "-qm", "src", cwd=work); _git("push", "-q", "origin", "HEAD", cwd=work)
     pc = work / "__pycache__"
     pc.mkdir()
-    (pc / "mod.cpython-314.pyc").write_bytes(b"0")
+    _real_pyc(work / "mod.py", pc / "mod.cpython-314.pyc")
     assert oc._unpushed(ended) is None                                   # 원본 짝 있는 캐시 = 지워도 됨 (종전과 같음)
     (pc / "zz_orphan_8f3a.cpython-314.pyc").write_bytes(b"0")            # 임의 이름 · 원본 소스 없음
     assert "무시된 파일" in (oc._unpushed(ended) or "")
@@ -591,6 +593,53 @@ def test_r375_ledger_c_pycache_needs_per_file_source_pair(env, tmp_path, monkeyp
     (pc / "메모 새 경로.txt").unlink()
     (pc / "sub").mkdir()                                                 # 캐시 안 하위 폴더 = 판정 불가 → 보존
     assert "무시된 파일" in (oc._unpushed(ended) or "")
+
+
+def _real_pyc(src, cfile, hashed=False):
+    import py_compile
+    mode = py_compile.PycInvalidationMode.CHECKED_HASH if hashed else py_compile.PycInvalidationMode.TIMESTAMP
+    py_compile.compile(str(src), cfile=str(cfile), doraise=True, invalidation_mode=mode)
+
+
+def test_r375_57_pycache_header_link_and_stale_source(env, tmp_path, monkeypatch):
+    """57차 검토: 이름만 맞는 임의 pyc·링크·원본 변경(낡은 캐시)·해시 기반 pyc 를 머리(PEP 552)로 판정."""
+    ended, work = _clean_pair(env, tmp_path, monkeypatch)
+    (work / ".gitignore").write_text("__pycache__/\n", encoding="utf-8")
+    (work / "a.py").write_text("A = 1\n", encoding="utf-8")
+    (work / "b.py").write_text("BBB = 1\n", encoding="utf-8")         # 크기 다르게 (시각 기반 pyc 는 mtime·크기만 대조 = Python 자체 기준과 같은 한계)
+    _git("add", ".", cwd=work); _git("commit", "-qm", "src", cwd=work); _git("push", "-q", "origin", "HEAD", cwd=work)
+    pc = work / "__pycache__"
+    pc.mkdir()
+    _real_pyc(work / "a.py", pc / "a.cpython-314.pyc")
+    _real_pyc(work / "b.py", pc / "b.cpython-314.pyc", hashed=True)   # 해시 기반 pyc
+    assert oc._unpushed(ended) is None
+    (pc / "b.cpython-314.pyc").write_bytes((pc / "a.cpython-314.pyc").read_bytes())   # 이름은 b · 내용은 a 의 캐시
+    assert "무시된 파일" in (oc._unpushed(ended) or "")
+    _real_pyc(work / "b.py", pc / "b.cpython-314.pyc", hashed=True)
+    (work / "a.py").write_text("A = 22222\n", encoding="utf-8")       # 원본이 바뀜 (크기 다름) = 낡은 캐시
+    _git("add", ".", cwd=work); _git("commit", "-qm", "chg", cwd=work); _git("push", "-q", "origin", "HEAD", cwd=work)
+    oc._REMOTE_TIPS.clear()                                            # 같은 시험 안 push 뒤 원격 조회 캐시 비움 (운영은 실행마다 새로)
+    assert "무시된 파일" in (oc._unpushed(ended) or "")                 # 증거 부족 → 보존
+    _real_pyc(work / "a.py", pc / "a.cpython-314.pyc")
+    assert oc._unpushed(ended) is None
+    target = tmp_path / "outside.pyc"
+    target.write_bytes((pc / "a.cpython-314.pyc").read_bytes())
+    link = pc / "a2.cpython-314.pyc"
+    (work / "a2.py").write_text("A = 22222\n", encoding="utf-8")
+    try:
+        os.symlink(str(target), str(link))
+    except (OSError, NotImplementedError):
+        pytest.skip("심볼릭 링크 권한 없음 (링크 판정은 _regular_file 단위 시험)")
+    assert "무시된 파일" in (oc._unpushed(ended) or "")                 # 링크 pyc = 보존
+
+
+def test_r375_57_regular_file_rejects_links_and_dirs(tmp_path):
+    f = tmp_path / "f.py"
+    f.write_text("x", encoding="utf-8")
+    assert oc._regular_file(str(f)) is not None
+    assert oc._regular_file(str(tmp_path)) is None                      # 디렉터리
+    assert oc._regular_file(str(tmp_path / "없음.py")) is None
+    assert oc._pyc_pairs_source(str(tmp_path / "없음.pyc"), str(f)) is False
 
 
 def test_r375c_untracked_hidden_by_repo_config_still_kept(env, tmp_path, monkeypatch):

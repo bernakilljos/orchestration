@@ -119,12 +119,23 @@ def test_54_failed_missing_and_cycle_are_held_for_human(tmp_path, monkeypatch):
 
 def test_54_continuous_urgent_inflow_has_bounded_starvation():
     import supervisor as sup
-    bound = sup.starvation_bound_h()
-    assert bound == 100                                        # 기본 정책 = 1000 / 10
+    bound = sup.starvation_bound_h(worst=False)
+    assert bound == 100                                        # 보너스 없는 새 긴급 = 1000 / 10
     now = int(time.time())
     plain = lambda h: sup._queue_score((1, "RUNNING", "", "", 500, now - int(h * 3600), 0), now)[0]
     fresh_urgent = sup._queue_score((2, "PENDING", "", "", 24, now, 1), now)[0]
     assert plain(bound - 1) < fresh_urgent < plain(bound + 1)  # 상한 시간 뒤엔 새 긴급보다 앞섬 (무한 밀림 X)
+
+
+def test_55_worst_case_bound_includes_question_and_repair_bonus():
+    """55차 검토: 새 긴급 goal 이 사용자 질문·재발 수리 보너스까지 받으면 상한이 더 길다 — 기본 = (1000+300+100)/10 = 140시간."""
+    import supervisor as sup
+    worst = sup.starvation_bound_h()
+    assert worst == 140
+    now = int(time.time())
+    plain = lambda h: sup._queue_score((1, "RUNNING", "", "", 900, now - int(h * 3600), 0), now)[0]
+    urgent_q_repair = sup._queue_score((2, "PENDING", "REPAIR", "user:p", 24, now, 1), now)[0]
+    assert plain(worst - 1) < urgent_q_repair < plain(worst + 1)
 
 
 def test_54_policy_weights_configurable(monkeypatch):
@@ -133,29 +144,82 @@ def test_54_policy_weights_configurable(monkeypatch):
     monkeypatch.setenv("SUPERVISOR_AGING_PER_H", "50")
     importlib.reload(sup)
     try:
-        assert sup.starvation_bound_h() == 20
+        assert sup.starvation_bound_h(worst=False) == 20 and sup.starvation_bound_h() == 28
         monkeypatch.setenv("SUPERVISOR_AGING_PER_H", "0")
         importlib.reload(sup)
         assert sup.starvation_bound_h() is None                # 나이 가중치 0 = 상한 없음 (정직 표시)
+        for bad in ("inf", "nan", "-5", "x"):                  # 55차: 유한한 0 이상만 · 그 밖은 기본값
+            monkeypatch.setenv("SUPERVISOR_AGING_PER_H", bad)
+            importlib.reload(sup)
+            assert sup._AGING_PER_H == 10, bad
     finally:
         monkeypatch.delenv("SUPERVISOR_AGING_PER_H")
         importlib.reload(sup)
 
 
-def test_54_expired_claim_cannot_be_released_by_previous_owner(tmp_path, monkeypatch):
+def _claim_db(tmp_path, monkeypatch):
     import supervisor as sup
     monkeypatch.setattr(sup, "DB", tmp_path / "orca.db")
     sup.ensure_schema()
-    g = sup.create_goal("claim 경합")
-    assert sup._try_claim_goal(g, "w", lease_s=300)
-    old_tok = sup._CLAIM_TOKENS.pop(g)
-    with sqlite3.connect(str(sup.DB)) as c:                    # lease 만료
-        c.execute("UPDATE goals SET executor_claim_at=executor_claim_at-1000 WHERE goal_id=?", (g,))
-    assert sup._try_claim_goal(g, "w", lease_s=300)            # 새 실행자가 가져감
-    new_tok = sup._CLAIM_TOKENS[g]
-    assert new_tok != old_tok
-    assert sup._release_claim(g, token=old_tok) is False       # 이전 실행자 해제 시도 = 무효 (종전: 새 claim 이 풀렸다)
+    return sup
+
+
+def _expire(sup, g):
     with sqlite3.connect(str(sup.DB)) as c:
-        assert c.execute("SELECT executor_claim_by FROM goals WHERE goal_id=?", (g,)).fetchone()[0] == new_tok
-    assert sup._release_claim(g) is True                       # 자기 토큰은 해제
-    assert sup._release_claim(g) is False                      # 토큰 모름 = 해제 안 함
+        c.execute("UPDATE goals SET executor_claim_at=executor_claim_at-1000 WHERE goal_id=?", (g,))
+
+
+def test_55_same_process_reclaim_old_executor_cannot_release_new(tmp_path, monkeypatch):
+    """55차 검토: goal_id 별 전역 토큰을 꺼내던 구조 → 같은 프로세스에서 lease 만료 뒤 재claim 하면 이전 실행자가 새 토큰을
+    꺼내 새 claim 을 풀 수 있었다 → 토큰은 호출자가 받아 명시 전달."""
+    sup = _claim_db(tmp_path, monkeypatch)
+    g = sup.create_goal("claim 경합")
+    old_tok = sup._try_claim_goal(g, "w", lease_s=300)
+    assert isinstance(old_tok, str) and old_tok
+    _expire(sup, g)
+    new_tok = sup._try_claim_goal(g, "w", lease_s=300)          # 같은 프로세스 · 같은 worker_id
+    assert new_tok and new_tok != old_tok
+    assert sup._release_claim(g, old_tok) is False             # 이전 실행자
+    assert sup._release_claim(g) is False                      # 토큰 생략 = 해제 안 함 (전역 꺼내기 없음)
+    assert sup._claim_owned(g, new_tok) and not sup._claim_owned(g, old_tok)
+    assert sup._release_claim(g, new_tok) is True
+
+
+def test_55_late_completion_after_takeover_records_no_result(tmp_path, monkeypatch):
+    """실제 호출 경로: 실행자 A 가 실행하는 동안 lease 가 만료되고 B 가 claim 을 가져가면, A 의 늦은 완료는 결과 상태를 기록하지 않음."""
+    sup = _claim_db(tmp_path, monkeypatch)
+    g = sup.create_goal("늦은 완료")
+    with sqlite3.connect(str(sup.DB)) as c:
+        c.execute("UPDATE goals SET status='RUNNING' WHERE goal_id=?", (g,))
+    monkeypatch.setenv("SUPERVISOR_LEASE_RENEW_SEC", "0")      # 갱신 끔 = 실행자가 멈춘 상황
+    takeover = {}
+
+    def slow_exec(gid):                                         # 실행 도중 만료 + 다른 실행자 B 가 가져감
+        _expire(sup, gid)
+        takeover["b"] = sup._try_claim_goal(gid, "B", lease_s=300)
+        return {"executed": 1, "verified": 1, "failed": 0}
+    monkeypatch.setattr(sup, "execute_goal", slow_exec)
+    monkeypatch.setattr(sup, "_count_goal_tasks", lambda gid: 1)
+    monkeypatch.setattr(sup, "_all_tasks_verified", lambda gid: True)
+    monkeypatch.setattr(sup, "_any_task_unverified", lambda gid: False)
+    import importlib  # noqa: F401
+    res = sup.advance_all_pending()
+    assert takeover["b"]
+    assert any("소유 상실" in d.get("action", "") for d in res["details"] if d.get("goal_id") == g)
+    assert sup.show_goal(g)["status"] == "RUNNING"              # A 가 VERIFIED 로 기록하지 않음
+    assert sup._claim_owned(g, takeover["b"])                   # B 의 claim 그대로 (A 가 풀지 않음)
+
+
+def test_55_lease_keeper_renews_while_running_and_stops(tmp_path, monkeypatch):
+    sup = _claim_db(tmp_path, monkeypatch)
+    g = sup.create_goal("lease 갱신")
+    tok = sup._try_claim_goal(g, "w", lease_s=300)
+    _expire(sup, g)                                             # 만료 직전 상태로 만든 뒤
+    with sup._LeaseKeeper(g, tok, every=0.05) as lk:
+        time.sleep(0.3)
+    assert lk.renewed >= 1 and not lk.lost
+    assert not sup._try_claim_goal(g, "other", lease_s=300)     # 갱신됐으니 다른 실행자가 못 가져감
+    other_tok = "w#0-fake"
+    with sup._LeaseKeeper(g, other_tok, every=0.05) as lk2:     # 남의 토큰 = 갱신 실패 → lost 표시 후 중단
+        time.sleep(0.2)
+    assert lk2.lost and lk2.renewed == 0

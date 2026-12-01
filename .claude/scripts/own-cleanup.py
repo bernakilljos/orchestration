@@ -352,23 +352,61 @@ def _pycache_regenerable(base: str, rel_inside: list) -> bool:
     `<모듈>.<태그>.pyc` 이고 상위 폴더에 `<모듈>.py` 원본이 실제로 있을 때만 재생성 가능 (하위 폴더·링크·읽기 실패 = 보존)."""
     src_dir = os.path.dirname(base)
     try:
-        if rel_inside:                                   # 상태가 폴더 안 파일 하나를 가리킴 → 그 파일만 판정
+        if _is_link(base) or not stat.S_ISDIR(os.lstat(base).st_mode):
+            return False                                 # 57차: 캐시 폴더 자체가 링크·정션·파일이면 보존
+        if rel_inside:                                   # 상태가 폴더 안 파일 하나를 가리킴 → 그 파일만 판정 (같은 검사 적용)
             names = ["/".join(rel_inside)]
         else:
             with os.scandir(base) as it:
-                ents = list(it)
-            if any(e.is_dir(follow_symlinks=False) or _is_link(e.path) for e in ents):
-                return False
-            names = [e.name for e in ents]
+                names = [e.name for e in it]
     except OSError:
         return False
     if not names:
         return True                                      # 빈 캐시 폴더
     for n in names:
         m = _PYC_RX.fullmatch(n) if "/" not in n else None
-        if not m or not os.path.isfile(os.path.join(src_dir, m.group("mod") + ".py")):
+        if not m or not _pyc_pairs_source(os.path.join(base, n), os.path.join(src_dir, m.group("mod") + ".py")):
             return False
     return True
+
+
+def _regular_file(p: str):
+    """링크·정션·디렉터리가 아닌 일반 파일이면 lstat 결과 · 아니면 None (os.path.isfile 은 링크를 따라가 쓰지 않음)."""
+    try:
+        st = os.lstat(p)
+    except OSError:
+        return None
+    if not stat.S_ISREG(st.st_mode) or _is_link(p):
+        return None
+    return st
+
+
+def _pyc_pairs_source(pyc: str, src: str) -> bool:
+    """57차 검토: .pyc 가 그 원본 .py 에서 만들어진 캐시라는 증거 — 둘 다 일반 파일(링크 X) + pyc 머리(PEP 552)의 원본 정보가 일치.
+    시각 기반(flags 0) = 원본 mtime·크기(각 32비트) 일치 · 해시 기반(flags bit0) = importlib.util.source_hash 일치.
+    머리를 못 읽음·불일치(원본이 바뀐 낡은 캐시 포함) = 증거 부족 → 보존."""
+    import importlib.util
+    pst, sst = _regular_file(pyc), _regular_file(src)
+    if not pst or not sst:
+        return False
+    try:
+        with open(pyc, "rb") as f:
+            head = f.read(16)
+    except OSError:
+        return False
+    if len(head) < 16:
+        return False
+    flags = int.from_bytes(head[4:8], "little")
+    if flags == 0:
+        mt, sz = int.from_bytes(head[8:12], "little"), int.from_bytes(head[12:16], "little")
+        return mt == (int(sst.st_mtime) & 0xFFFFFFFF) and sz == (sst.st_size & 0xFFFFFFFF)
+    if flags & 0x1:
+        try:
+            with open(src, "rb") as f:
+                return importlib.util.source_hash(f.read()) == head[8:16]
+        except OSError:
+            return False
+    return False
 
 
 def _regenerable(rel: str, repo: str = "") -> bool:

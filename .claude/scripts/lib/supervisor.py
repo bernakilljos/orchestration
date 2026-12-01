@@ -275,8 +275,14 @@ def advance_all_pending(dry_run: bool = False, auto_execute: bool = True,
         # 2026-10-27 사용자 지시 "RUNNING 상태에서 execute 자동 호출"
         # GENERAL workflow + RUNNING + goal_tasks 있음 + auto_execute → execute_goal
         if status == "RUNNING" and wtype == "GENERAL" and auto_execute and not dry_run:
-            if _should_auto_execute(goal_id):
-                exec_result = execute_goal(goal_id)
+            tok = _should_auto_execute(goal_id)
+            if tok:
+                # 55차 검토: 실행 단위 토큰 명시 전달 · 실행 중 lease 갱신(죽으면 만료로 회수) · 끝난 뒤 소유 확인 후에만 상태 기록
+                with _LeaseKeeper(goal_id, tok):
+                    exec_result = execute_goal(goal_id)
+                if not _claim_owned(goal_id, tok):
+                    details.append({"goal_id": goal_id, "action": "skip(claim 소유 상실 — 다른 실행자 소유 · 결과 상태 기록 안 함)"})
+                    continue
                 executed_goals.append({"goal_id": goal_id, "executed": exec_result.get("executed", 0),
                                        "verified": exec_result.get("verified", 0),
                                        "failed": exec_result.get("failed", 0)})
@@ -298,8 +304,8 @@ def advance_all_pending(dry_run: bool = False, auto_execute: bool = True,
                     advance(goal_id, "REPAIRING", "auto: verify failed (fail-closed)", "supervisor:auto")
                     details.append({"goal_id": goal_id, "from": "RUNNING", "to": "REPAIRING",
                                     "reason": "verify_fail"})
-                # claim 해제 — 다음 사이클 재사용 (실행 완료)
-                _release_claim(goal_id)
+                # claim 해제 — 다음 사이클 재사용 (실행 완료) · 이 실행의 토큰으로만
+                _release_claim(goal_id, tok)
         # REPAIRING 자동 재시도 (사용자 지시 P1 "REPAIRING 전환만으로 완료 아님")
         if status == "REPAIRING" and wtype == "GENERAL" and auto_execute and not dry_run:
             retry, max_r = _get_retry_count(goal_id)
@@ -321,9 +327,11 @@ def advance_all_pending(dry_run: bool = False, auto_execute: bool = True,
 
 
 def _wenv(name: str, default: float) -> float:
+    """정책 가중치 — 유한한 0 이상 값만 (55차 검토: inf·nan 이 그대로 들어가 점수·굶주림 상한이 깨지던 것)."""
+    import math
     try:
         v = float(os.environ.get(name, ""))
-        return v if v >= 0 else default
+        return v if math.isfinite(v) and v >= 0 else default
     except ValueError:
         return default
 
@@ -338,11 +346,15 @@ _QUESTION_W = _wenv("SUPERVISOR_QUESTION_W", 300)
 _REPAIR_W = _wenv("SUPERVISOR_REPAIR_W", 100)
 
 
-def starvation_bound_h() -> float | None:
-    """일반 goal 이 새로 유입되는 긴급 goal 을 앞서기까지의 최대 대기(시간) — 나이 가중치 0 이거나 상한이 긴급 가중치 이하면 None(상한 없음)."""
-    if _AGING_PER_H <= 0 or _AGING_CAP <= _URGENT_W:
+def starvation_bound_h(worst: bool = True) -> float | None:
+    """보너스 없는 일반 goal 이 «새로 유입되는» 긴급 goal 을 앞서기까지의 최대 대기(시간).
+    55차 검토: 새 긴급 goal 이 사용자 질문·재발 수리 보너스까지 받으면 상한이 더 길다 →
+    worst=True(기본) = (긴급 + 질문 + 수리) / 나이 가중치 · worst=False = 긴급만 비교.
+    나이 가중치 0 이거나 나이 상한이 비교 점수 이하면 앞설 수 없음 = None (정직 표시)."""
+    gap = _URGENT_W + ((_QUESTION_W + _REPAIR_W) if worst else 0)
+    if _AGING_PER_H <= 0 or _AGING_CAP <= gap:
         return None
-    return _URGENT_W / _AGING_PER_H
+    return gap / _AGING_PER_H
 
 
 def _queue_score(row, now: int) -> tuple:
@@ -462,35 +474,91 @@ def _try_claim_goal(goal_id: int, worker_id: str = "supervisor:auto", lease_s: i
                 "OR executor_claim_at < ?)",
                 (token, now, goal_id, stale_cutoff)
             )
-            if cur.rowcount == 1:
-                _CLAIM_TOKENS[goal_id] = token
-                return True
-            return False
+            return token if cur.rowcount == 1 else ""   # 55차: 토큰 자체를 반환 (참/거짓 의미는 종전과 같음 · 전역 보관 X)
     except Exception:
-        return False
+        return ""
 
 
-_CLAIM_TOKENS: dict = {}
-
-
-def _release_claim(goal_id: int, token: str | None = None) -> bool:
-    """실행 완료 후 claim 해제 — 54차 검토: 자기 소유 토큰일 때만 (lease 만료 뒤 다른 워커가 가져간 claim 을
-    이전 실행자가 풀지 못하게). 토큰을 모르면 해제하지 않는다 (lease 만료로 회수됨). 반환 = 실제 해제 여부."""
+def _release_claim(goal_id: int, token=None) -> bool:
+    """실행 완료 후 claim 해제 — 자기 실행 토큰일 때만. 55차 검토: goal_id 별 전역 토큰을 꺼내 쓰던 것을 없앰
+    (같은 프로세스에서 lease 만료 뒤 재claim 하면 이전 실행자가 새 토큰을 꺼내 새 claim 을 풀 수 있었다) →
+    호출자가 받은 토큰을 명시해 넘긴다 · 문자열 토큰이 아니면(없음·시험 대역) 해제하지 않는다. 반환 = 실제 해제 여부."""
     import sqlite3 as _s
-    tok = token or _CLAIM_TOKENS.pop(goal_id, None)
-    if not tok:
+    if not isinstance(token, str) or not token:
         return False
     try:
         with _s.connect(str(DB), timeout=10) as c:
             cur = c.execute("UPDATE goals SET executor_claim_by=NULL, executor_claim_at=0 WHERE goal_id=? AND executor_claim_by=?",
-                            (goal_id, tok))
+                            (goal_id, token))
             return cur.rowcount == 1
     except Exception:
         return False
 
 
-def _should_auto_execute(goal_id: int) -> bool:
-    """원자적 claim 시도 · 성공 시 True (실제 실행 가능) · 실패 시 다른 워커 처리 중."""
+def _claim_owned(goal_id: int, token) -> bool:
+    """이 실행 토큰이 아직 claim 을 소유하나 (결과 상태 기록 직전 확인). 문자열 토큰이 아니면(시험 대역 True) 소유로 본다 ·
+    조회 실패 = 소유 아님 (결과를 기록하지 않음 = 안전 쪽)."""
+    import sqlite3 as _s
+    if not isinstance(token, str):
+        return bool(token)
+    try:
+        with _s.connect(str(DB), timeout=10) as c:
+            r = c.execute("SELECT executor_claim_by FROM goals WHERE goal_id=?", (goal_id,)).fetchone()
+            return bool(r) and r[0] == token
+    except Exception:
+        return False
+
+
+def _renew_claim(goal_id: int, token) -> bool:
+    """lease 갱신 — 자기 토큰일 때만 executor_claim_at 을 지금으로."""
+    import sqlite3 as _s
+    if not isinstance(token, str) or not token:
+        return False
+    try:
+        with _s.connect(str(DB), timeout=10) as c:
+            cur = c.execute("UPDATE goals SET executor_claim_at=? WHERE goal_id=? AND executor_claim_by=?",
+                            (int(time.time()), goal_id, token))
+            return cur.rowcount == 1
+    except Exception:
+        return False
+
+
+class _LeaseKeeper:
+    """실행하는 동안 lease 를 주기적으로 갱신 (기본 lease 300초의 1/3) — 실행 프로세스가 살아 있으면 만료되지 않고,
+    죽으면 갱신이 멈춰 만료 → 다른 실행자가 회수 (55차 검토: 만료 뒤 이전 실행이 계속되는 중복 실행 위험)."""
+
+    def __init__(self, goal_id: int, token, every: float | None = None):
+        self.goal_id, self.token = goal_id, token
+        self.every = every if every is not None else _wenv("SUPERVISOR_LEASE_RENEW_SEC", 100)
+        self._stop = None
+        self.renewed = 0
+        self.lost = False
+
+    def _run(self):
+        while not self._stop.wait(self.every):
+            if _renew_claim(self.goal_id, self.token):
+                self.renewed += 1
+            else:
+                self.lost = True
+                return
+
+    def __enter__(self):
+        import threading
+        if isinstance(self.token, str) and self.token and self.every > 0:
+            self._stop = threading.Event()
+            self._t = threading.Thread(target=self._run, daemon=True)
+            self._t.start()
+        return self
+
+    def __exit__(self, *a):
+        if self._stop is not None:
+            self._stop.set()
+            self._t.join(timeout=5)
+        return False
+
+
+def _should_auto_execute(goal_id: int):
+    """원자적 claim 시도 · 성공 시 실행 토큰(참) · 실패 시 ""(다른 워커 처리 중) — 토큰은 해제·소유 확인에 명시 전달."""
     return _try_claim_goal(goal_id)
 
 

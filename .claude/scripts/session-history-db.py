@@ -469,40 +469,58 @@ def cmd_stats(args):
         print("  %-14s %d" % (r["end_reason"], r["c"]))
 
 
-def question_latency(conn, days: float = 7.0, max_len: int = 60) -> dict:
-    """R375 원장 [J] (2026-12-01): 사용자 직접 질문 응답 지연 — 기존 기록(prompts·turns)만 읽음 (새 저장소·상주 X).
-    질문 = 사용자가 직접 입력(source typed) · 짧은 글(max_len 자 이하) · 붙여 넣기·작업 알림 제외.
-    first = 질문 뒤 첫 어시스턴트 기록까지(초) · done = 다음 프롬프트 전 마지막 어시스턴트 기록까지(초 · 답을 마친 시점 근사).
-    idle_before = 질문 직전 30초 동안 어시스턴트 기록이 없었음 (= 백그라운드 작업을 기다리던 중일 가능성 · 근사).
-    한계: 어시스턴트 기록 시각 = 응답 블록 기록 시각이라 화면 표시 시각과 다를 수 있음 · 백그라운드 실행 여부는 직접 기록이 없어 근사."""
-    from datetime import datetime as _dt, timedelta as _td
+def _utc(s):
+    """기록 시각 → UTC aware datetime (Z·+09:00·naive 혼합 정규화 · naive = UTC 로 봄) · 못 읽으면 None."""
+    from datetime import datetime as _dt, timezone as _tz
+    try:
+        d = _dt.fromisoformat((s or "").replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return d.replace(tzinfo=_tz.utc) if d.tzinfo is None else d.astimezone(_tz.utc)
 
-    def _t(s):
-        try:
-            return _dt.fromisoformat((s or "").replace("Z", "+00:00"))
-        except ValueError:
-            return None
-    since = (_dt.now().astimezone() - _td(days=days)).isoformat()
-    qs = conn.execute("SELECT session_id, ts, text FROM prompts WHERE source='typed' AND ts >= ? ORDER BY ts",
-                      (since.replace("+00:00", "Z"),)).fetchall()
+
+def question_latency(conn, days: float = 7.0, max_len: int = 60, now=None) -> dict:
+    """R375 원장 [J]·57차: 사용자 직접 질문 응답 지연 — 기존 기록(prompts·turns·tool_calls)만 읽음 (새 저장소·상주 X).
+    질문 = 사용자가 직접 입력(source typed) · 짧은 글(max_len 자 이하) · 붙여 넣기·작업 알림 제외 (근사 — 질문 여부를 판정하지 않음).
+    시각은 모두 UTC 로 정규화해 비교 (57차: 문자열 SQL 비교·naive/aware 혼합 제거).
+    first_any = 첫 어시스턴트 기록 · first_text = 첫 «글이 있는» 응답(text_len>0 · 사용자에게 보이는 답) · done = 다음 프롬프트 전 마지막 기록.
+    wait = 질문 시각에 실제로 백그라운드 회귀 게이트/대기 루프가 돌고 있었나 — run_in_background 로 시작한 regression-gate·
+      ai-collab wait 호출 뒤 그 작업의 완료 알림(task-notification) 전 (도구 기록 근거 · 없으면 False) · idle_before 는 보조 근사.
+    미응답(글 응답 없음)은 따로 센다 (0 으로 섞지 않음)."""
+    from datetime import datetime as _dt, timedelta as _td, timezone as _tz
+    now = now or _dt.now(_tz.utc)
+    since = now - _td(days=days)
     rows = []
+    qs = conn.execute("SELECT session_id, ts, text FROM prompts WHERE source='typed' ORDER BY ts").fetchall()
     for q in qs:
         text = (q["text"] or "").strip()
-        if not text or len(text) > max_len or text.startswith("<"):
+        t0 = _utc(q["ts"])
+        if not text or len(text) > max_len or text.startswith("<") or not t0 or t0 < since:
             continue
-        t0 = _t(q["ts"])
-        if not t0:
-            continue
-        nxt = conn.execute("SELECT MIN(ts) m FROM prompts WHERE session_id=? AND ts > ? AND source IN ('typed','system','queued')",
-                           (q["session_id"], q["ts"])).fetchone()["m"]
-        win = conn.execute("SELECT MIN(ts) a, MAX(ts) b FROM turns WHERE session_id=? AND ts > ? AND (? IS NULL OR ts < ?)",
-                           (q["session_id"], q["ts"], nxt, nxt)).fetchone()
-        prev = conn.execute("SELECT MAX(ts) m FROM turns WHERE session_id=? AND ts < ?", (q["session_id"], q["ts"])).fetchone()["m"]
-        ta, tb, tp = _t(win["a"]), _t(win["b"]), _t(prev)
-        rows.append({"session": q["session_id"][:8], "ts": q["ts"], "text": text,
-                     "first": round((ta - t0).total_seconds(), 1) if ta else None,
+        sid = q["session_id"]
+        later = [(_utc(r["ts"]), r["source"]) for r in conn.execute(
+            "SELECT ts, source FROM prompts WHERE session_id=? AND source IN ('typed','system','queued')", (sid,))]
+        nxt = min((t for t, _s in later if t and t > t0), default=None)
+        turns = [(_utc(r["ts"]), int(r["text_len"] or 0)) for r in conn.execute(
+            "SELECT ts, text_len FROM turns WHERE session_id=?", (sid,))]
+        win = sorted((t, tl) for t, tl in turns if t and t > t0 and (nxt is None or t < nxt))
+        prev = max((t for t, _tl in turns if t and t < t0), default=None)
+        fa = win[0][0] if win else None
+        ft = next((t for t, tl in win if tl > 0), None)
+        tb = win[-1][0] if win else None
+        # 실제 대기 중 여부: 질문 전 마지막 regression-gate/wait 백그라운드 시작 뒤, 다음 task-notification 이 질문 뒤에 왔나
+        starts = [_utc(r["ts"]) for r in conn.execute(
+            "SELECT ts FROM tool_calls WHERE session_id=? AND tool_name='Bash' AND input_brief LIKE '%run_in_background%' "
+            "AND (input_brief LIKE '%regression-gate%' OR input_brief LIKE '%ai-collab-report.py wait%')", (sid,))]
+        last_start = max((s for s in starts if s and s < t0), default=None)
+        notes = [_utc(r["ts"]) for r in conn.execute(
+            "SELECT ts FROM prompts WHERE session_id=? AND text LIKE '<task-notification>%'", (sid,))]
+        waiting = bool(last_start and not any(n and last_start < n <= t0 for n in notes))
+        rows.append({"session": sid[:8], "ts": t0.isoformat(timespec="seconds"), "text": text,
+                     "first_any": round((fa - t0).total_seconds(), 1) if fa else None,
+                     "first_text": round((ft - t0).total_seconds(), 1) if ft else None,
                      "done": round((tb - t0).total_seconds(), 1) if tb else None,
-                     "idle_before": bool(tp is None or (t0 - tp).total_seconds() >= 30)})
+                     "waiting_bg": waiting, "idle_before": bool(prev is None or (t0 - prev).total_seconds() >= 30)})
 
     def _q(vals, p):
         vals = sorted(v for v in vals if v is not None)
@@ -513,21 +531,23 @@ def question_latency(conn, days: float = 7.0, max_len: int = 60) -> dict:
         hi = min(lo + 1, len(vals) - 1)
         return round(vals[lo] + (vals[hi] - vals[lo]) * (k - lo), 1)
     summ = {}
-    for label, sel in (("전체", rows), ("대기 중(직전 30초 무응답)", [r for r in rows if r["idle_before"]])):
-        summ[label] = {"n": len(sel), "first_p50": _q([r["first"] for r in sel], .5), "first_p95": _q([r["first"] for r in sel], .95),
+    for label, sel in (("전체", rows), ("백그라운드 게이트·대기 중", [r for r in rows if r["waiting_bg"]]),
+                       ("대기 중 근사(직전 30초 무응답)", [r for r in rows if r["idle_before"]])):
+        summ[label] = {"n": len(sel), "unanswered": sum(1 for r in sel if r["first_text"] is None),
+                       "first_text_p50": _q([r["first_text"] for r in sel], .5), "first_text_p95": _q([r["first_text"] for r in sel], .95),
                        "done_p50": _q([r["done"] for r in sel], .5), "done_p95": _q([r["done"] for r in sel], .95)}
     return {"rows": rows, "summary": summ}
 
 
 def cmd_question_latency(args):
     res = question_latency(connect(), days=args.days)
-    print("=== 사용자 직접 질문 응답 지연 (최근 %s일 · 직접 입력·%d자 이하) ===" % (args.days, 60))
+    print("=== 사용자 직접 질문 응답 지연 (최근 %s일 · 직접 입력·%d자 이하 · UTC) ===" % (args.days, 60))
     for k, v in res["summary"].items():
-        print("  %-22s n=%-3d 첫 응답 p50 %s초 p95 %s초 · 답 마침 p50 %s초 p95 %s초"
-              % (k, v["n"], v["first_p50"], v["first_p95"], v["done_p50"], v["done_p95"]))
+        print("  %-26s n=%-3d 미응답 %d · 첫 글 응답 p50 %s초 p95 %s초 · 답 마침 p50 %s초 p95 %s초"
+              % (k, v["n"], v["unanswered"], v["first_text_p50"], v["first_text_p95"], v["done_p50"], v["done_p95"]))
     for r in res["rows"][-args.limit:]:
-        print("  %s %s 첫 %s초 · 마침 %s초 · %s · %s" % (r["ts"][:19], r["session"], r["first"], r["done"],
-                                                    "대기중" if r["idle_before"] else "작업중", r["text"][:40]))
+        print("  %s %s 첫 글 %s초 · 마침 %s초 · %s · %s자" % (r["ts"][:19], r["session"], r["first_text"], r["done"],
+                                                      "게이트·대기 중" if r["waiting_bg"] else "-", len(r["text"])))
 
 
 def cmd_crashes(args):

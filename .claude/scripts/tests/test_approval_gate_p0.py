@@ -749,3 +749,43 @@ def test_r375_50_concurrent_consume_and_record_are_single_shot(tmp_root):
         outs = [json.loads(p.communicate(timeout=120)[0].decode("utf-8").strip().splitlines()[-1]) for p in procs]
         assert not [o for o in outs if "err" in o], outs
         assert sum(1 for o in outs if o["r"] == ok) == 1, outs
+
+
+# ── 2026-12-01 사용자 지시 «앞으로 approve 중요하지만 지시하면»: 직접 삭제 지시 = 승인 (보수 조건) ──
+def test_natural_delete_instruction_approves_single_recent_data_loss(tmp_root):
+    tid = "appr-0000000000a1"
+    gate.request_approval(tid, "rm -r -- tmpdir", "data_loss", "rm -r — 폴더 삭제")
+    out = _prompt(tmp_root, "쫌 알아서 지워")
+    assert out and "승인 기록됨" in out and "직접 삭제 지시" in out
+    st = gate.status(tid)
+    assert st["approval_state"] == "approved" and st["approved_by"] == gate.USER_APPROVER
+
+
+@pytest.mark.parametrize("text", [
+    "지우지 마",                                   # 부정
+    "그 폴더는 삭제하지 말고 보류",                  # 부정
+    "<pasted_content id='q'>\n지워\n</pasted_content id='q'>",   # 붙여 넣기
+    "보고서에 따르면 " + "가" * 90 + " 지워",          # 긴 글 (붙여 넣은 문서 가능성)
+    "확인해줘",                                    # 삭제 의도 없음
+])
+def test_natural_instruction_not_approval_when_conditions_fail(tmp_root, text):
+    tid = "appr-0000000000a2"
+    gate.request_approval(tid, "rm -r -- tmpdir", "data_loss", "d")
+    assert _prompt(tmp_root, text) is None
+    assert gate.status(tid)["approval_state"] == "waiting"
+
+
+def test_natural_instruction_requires_exactly_one_recent_data_loss(tmp_root):
+    a, b = "appr-0000000000b1", "appr-0000000000b2"
+    gate.request_approval(a, "rm -r -- d1", "data_loss", "d")
+    gate.request_approval(b, "rm -r -- d2", "data_loss", "d")
+    assert _prompt(tmp_root, "지워") is None                          # 2건 = 어느 것인지 모름 → 승인 X
+    assert gate.status(a)["approval_state"] == gate.status(b)["approval_state"] == "waiting"
+    gate.reject(b, gate.USER_APPROVER, "시험")
+    with sqlite3.connect(gate.get_db_path()) as c:                    # 남은 1건을 31분 전 요청으로
+        c.execute("UPDATE tasks SET created_at=? WHERE task_id=?", (int(time.time()) - 1860, a))
+    assert _prompt(tmp_root, "지워") is None                          # 30분 넘음 → 승인 X
+    c_id = "appr-0000000000b3"
+    gate.reject(a, gate.USER_APPROVER, "시험")
+    gate.request_approval(c_id, "git push --force origin main", "irreversible", "d")
+    assert _prompt(tmp_root, "지워") is None                          # data_loss 아님 → 승인 X

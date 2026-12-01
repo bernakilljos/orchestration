@@ -84,14 +84,33 @@ def _load() -> dict:
         return {}
 
 
-def _save(d: dict) -> None:
+def _save(d: dict) -> bool:
+    """저장 성공 여부 반환 (55차 검토: 실패를 삼켜 예약 성공 여부를 알 수 없던 것).
+    24시간 정리: 오래된 기록이라도 소유 세션이 살아 있으면(대화 기록 갱신) 남긴다 (살아 있는 미커밋 소유 기록 삭제 X)."""
     now = time.time()
-    d = {k: v for k, v in d.items() if isinstance(v, dict) and now - _ts(v) < _KEEP_SEC}
+    keep = {}
+    for k, v in d.items():
+        if not isinstance(v, dict):
+            continue
+        if now - _ts(v) < _KEEP_SEC or (v.get("transcript") and _owner_alive(v, now - _ts(v))):
+            keep[k] = v
     try:
         _STORE.parent.mkdir(parents=True, exist_ok=True)
         tmp = _STORE.with_name(_STORE.name + f".{os.getpid()}.tmp")
-        tmp.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+        tmp.write_text(json.dumps(keep, ensure_ascii=False), encoding="utf-8")
         os.replace(tmp, _STORE)
+        return True
+    except OSError:
+        return False
+
+
+def _diag(event: str, **kw) -> None:
+    """진단 기록 (append-only · 공유 원장이 아님) — 잠금 실패·저장 실패·늦은 post 충돌."""
+    try:
+        p = _ROOT / ".claude" / "logs" / "session-write-guard.jsonl"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with open(p, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"at": time.time(), "event": event, **kw}, ensure_ascii=False) + "\n")
     except OSError:
         pass
 
@@ -176,35 +195,49 @@ def run_action(ctx, action):
     with _Locked() as lk:
         d = _load()
         if action == "post":
+            if not lk.held:                              # 55차: 잠금 없이 공유 원장 변경 X (진단만)
+                _diag("post-lock-failed", key=key, sid=sid[:8])
+                return None
+            cur = d.get(key) if isinstance(d.get(key), dict) else {}
+            # 55차: 예약 만료 뒤 늦게 온 post 가 다른 세션의 살아 있는 기록을 덮지 않음 → 충돌 진단 기록 (쓰기 자체는 이미 일어남)
+            if cur.get("sid") not in (None, "", sid) and decide(d, key, fp, sid, now):
+                _diag("late-post-conflict", key=key, sid=sid[:8], owner=str(cur.get("sid"))[:8], owner_kind=cur.get("kind"))
+                return None
             d[key] = {"sid": sid, "ts": now, "kind": "write", "transcript": transcript}
-            _save(d)
+            if not _save(d):
+                _diag("post-save-failed", key=key, sid=sid[:8])
             return None
-        msg = decide(d, key, fp, sid, now)
+        msg = decide(d, key, fp, sid, now)              # 판정은 잠금 실패여도 읽기로 수행 (충돌이 보이면 보류)
         if msg:
             return Result(2, "", msg)
-        if lk.held:                                    # 통과 = 이 세션 예약 (잠금 안에서만 · 원자적)
-            prev = d.get(key) if isinstance(d.get(key), dict) else {}
-            if not (prev.get("sid") == sid and prev.get("kind") == "write"):
-                d[key] = {"sid": sid, "ts": now, "kind": "reserve", "transcript": transcript}
-                _save(d)
+        if not lk.held:                                  # 충돌은 안 보이지만 예약 불가 → 통과 + 진단 (단일 사용자 오차단 X)
+            _diag("pre-lock-failed-no-reservation", key=key, sid=sid[:8])
+            return None
+        prev = d.get(key) if isinstance(d.get(key), dict) else {}
+        if not (prev.get("sid") == sid and prev.get("kind") == "write"):
+            d[key] = {"sid": sid, "ts": now, "kind": "reserve", "transcript": transcript}
+            if not _save(d):
+                _diag("pre-reserve-save-failed", key=key, sid=sid[:8])
     return None
 
 
 def release(path: str) -> bool:
-    """명시적 인계 — 그 파일 기록 삭제."""
-    with _Locked():
+    """명시적 인계 — 그 파일 기록 삭제 (55차: 잠금을 잡았을 때만 · 못 잡으면 아무것도 바꾸지 않고 False)."""
+    with _Locked() as lk:
+        if not lk.held:
+            _diag("release-lock-failed", key=_key(path))
+            return False
         d = _load()
         k = _key(path)
         if k in d:
             del d[k]
-            _save(d)
-            return True
+            return _save(d)
     return False
 
 
 if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "release":
-        print("인계 완료" if release(sys.argv[2]) else "기록 없음")
+        print("인계 완료" if release(sys.argv[2]) else "인계 안 됨 (기록 없음 · 잠금 실패 · 저장 실패 — logs/session-write-guard.jsonl)")
         sys.exit(0)
     print("사용: python session_write_guard.py release <경로>")
     sys.exit(2)

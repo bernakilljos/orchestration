@@ -207,6 +207,44 @@ def test_54_inputs_changed_during_run_is_not_reusable(tmp_path, monkeypatch):
         return real(c) if calls["n"] == 1 else "wt:바뀜"             # 시험 뒤 재계산 때 다른 값
     monkeypatch.setattr(iv, "_wt_code_fp", fp)
     res = iv.regression_gate(r)
-    assert res["status"] == "pass" and res["reusable"] is False and "wt_code" in res["inputs_changed"]
+    # 55차: 입력이 바뀐 실행은 합격 증거가 아님 → 상태 inputs_changed (원래 결과는 status_measured 로 보존 · 커밋 훅 차단)
+    assert res["status"] == "inputs_changed" and res["status_measured"] == "pass"
+    assert res["reusable"] is False and "wt_code" in res["inputs_changed"]
+    assert _stamp(r)["status"] == "inputs_changed"
     monkeypatch.setattr(iv, "_wt_code_fp", real)
     assert "reused_from" not in iv.regression_gate(r)               # 재사용 금지 기록이라 새로 실행
+
+
+# ── 55차 독립 검토: 손상 tested_at · 빈 code_tree · pytest 환경 입력 ──
+
+def test_55_damaged_tested_at_never_reuses_and_does_not_crash(tmp_path):
+    r = _repo(tmp_path)
+    _touch_src(r, "d")
+    iv.regression_gate(r)
+    for bad in ("깨짐", None, -5, 10 ** 13):
+        d = _stamp(r)
+        d["tested_at"] = bad
+        d["status"] = "pass"
+        d.pop("reusable", None)
+        (r / iv.REGRESSION_STAMP).write_text(json.dumps(d), encoding="utf-8")
+        res = iv.regression_gate(r)
+        assert "reused_from" not in res and res["status"] == "pass", bad
+
+
+def test_55_empty_code_tree_never_reuses(tmp_path, monkeypatch):
+    r = _repo(tmp_path)
+    _touch_src(r, "e2")
+    iv.regression_gate(r)
+    monkeypatch.setattr(iv, "code_fingerprint", lambda c: "")
+    iv.regression_gate(r)
+    assert "reused_from" not in iv.regression_gate(r)
+
+
+def test_55_pytest_env_inputs_change_env_fingerprint(tmp_path, monkeypatch):
+    r = _repo(tmp_path)
+    base = iv._gate_env_fp(r)
+    assert base.startswith("env:")
+    monkeypatch.setenv("PYTEST_ADDOPTS", "-k nothing")
+    assert iv._gate_env_fp(r) != base                       # 시험 선택에 영향 = 다른 지문 → 재사용 X
+    monkeypatch.delenv("PYTEST_ADDOPTS")
+    assert iv._gate_env_fp(r) == base

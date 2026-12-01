@@ -743,10 +743,30 @@ def _gate_env_fp(cwd: Path) -> str:
         ptv = getattr(_pt, "__version__", "?")
     except Exception:  # noqa: BLE001 — pytest 없으면 판 불명으로 기록 (시험 자체가 실패할 것)
         ptv = "none"
+    # 55차 검토: 시험 선택·실행에 영향을 주는 입력 추가 — PYTEST_*(PYTEST_ADDOPTS·PYTEST_PLUGINS 등) 환경 변수 ·
+    #   설치된 pytest 플러그인(pytest11 진입점 이름·판) · pytest.ini·conftest 는 스테이징 트리(tree)에 이미 포함
     envs = sorted("%s=%s" % (k, v) for k, v in os.environ.items()
-                  if k.startswith(("REGRESSION_GATE_", "ORCA_GATE_")) and k != "REGRESSION_GATE_NO_REUSE" or k == "PYTHONPATH")
-    raw = "|".join([sys.version, ptv, pol, head] + envs)
+                  if (k.startswith(("REGRESSION_GATE_", "ORCA_GATE_", "PYTEST_")) and k != "REGRESSION_GATE_NO_REUSE")
+                  or k == "PYTHONPATH")
+    try:
+        from importlib import metadata as _md
+        eps = _md.entry_points()
+        sel = eps.select(group="pytest11") if hasattr(eps, "select") else eps.get("pytest11", [])
+        plugins = sorted("%s=%s" % (e.name, getattr(getattr(e, "dist", None), "version", "?")) for e in sel)
+    except Exception:  # noqa: BLE001 — 플러그인 목록을 못 얻으면 지문 불명 = 재사용 안 함
+        return ""
+    raw = "|".join([sys.version, ptv, pol, head] + envs + ["plugins:" + ",".join(plugins)])
     return "env:" + hashlib.sha1(raw.encode("utf-8")).hexdigest()
+
+
+def _tested_at(prev: Dict[str, Any]) -> int:
+    """기록의 최초 실제 시험 시각 — 없거나 손상(숫자 아님·음수·미래)이면 -1 (= 재사용 안 함 · 55차 검토: int() 예외로 게이트가 죽던 것)."""
+    try:
+        v = int(prev.get("tested_at"))
+    except (TypeError, ValueError):
+        return -10 ** 12
+    import time as _t
+    return v if 0 < v <= int(_t.time()) + 60 else -10 ** 12
 
 
 def _write_stamp(cwd: Path, res: Dict[str, Any]) -> None:
@@ -1557,7 +1577,8 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
             and _prev.get("status") == "pass" and res["wt_code"] and _prev.get("wt_code") == res["wt_code"]
             and res["env_fp"] and _prev.get("env_fp") == res["env_fp"] and _prev.get("reusable", True) is not False
             and not force_full and os.environ.get("REGRESSION_GATE_NO_REUSE") != "1"
-            and 0 <= int(_t.time()) - int(_prev.get("tested_at") or 0) <= 6 * 3600):
+            and res["code_tree"] and _prev.get("code_tree") == res["code_tree"]   # 55차: 빈 code_tree 끼리 재사용 X
+            and 0 <= int(_t.time()) - _tested_at(_prev) <= 6 * 3600):           # 55차: 손상 tested_at = 재사용 X
         reused = dict(_prev)
         reused["reused_from"] = _prev.get("at")
         reused["at"] = int(_t.time())                     # 이번 호출 시각 (기록용) · tested_at 은 그대로
@@ -1712,6 +1733,12 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
         if changed:
             res["reusable"] = False
             res["inputs_changed"] = changed
+            # 55차 검토: 상태를 그대로 pass 로 두면 커밋 훅(pre-commit-full-check.sh · 상태 pass·preexisting·skip 만 허용)이
+            #   «이 트리의 합격 증거» 로 받아들였다 → 원래 결과는 진단용으로 보존하고 상태는 inputs_changed(커밋 불가 · 다시 실행)
+            if res.get("status") in ("pass", "preexisting"):
+                res["status_measured"] = res["status"]
+                res["status"] = "inputs_changed"
+                res["reason"] = "시험 도중 입력이 바뀜 (%s) — 결과는 진단용 · 이 트리의 합격 증거 아님 · 다시 실행" % ", ".join(changed)
     _write_stamp(cwd, res)
     _gate_history_append(cwd, res)                        # 개선 15: 회차 비교 이력
     try:  # §78 회귀 결과를 현재 요청 추적에 (근거 = regression-gate.json)

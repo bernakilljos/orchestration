@@ -801,3 +801,43 @@ def test_r375_ledger_e_registry_change_between_runs_no_code_change(tmp_path):
     assert s2["streaks"]["srv-new-7"]["fail_streak"] == 1 and s2["servers"]["srv-a"] == "connected"
     assert s2["registered"] == {"srv-a": "user", "srv-new-7": "user"} and s2["missing"] == []
     assert (s2["connected"], s2["failed"]) == (1, 1)
+
+
+def test_r375_57_mcp_real_retry_path_persistent_failure_isolated(tmp_path):
+    """57차 검토: MCP_REFRESH_NO_RETRY=1·모의 출력만으로는 재시도·격리 증거가 아님 → 재시도를 켠 실제 경로(가짜 claude 실행 파일)에서
+    1개 서버가 재시도 뒤에도 계속 실패하면 그 서버만 failed·연속 실패 누적 · 나머지는 connected (운영 증거와는 별개 · 격리 시험)."""
+    import os as _o
+    import subprocess as _sp
+    import sys as _s
+    root = tmp_path / "kit"
+    (root / ".claude" / "scripts").mkdir(parents=True)
+    src = (KIT / ".claude/scripts/refresh-mcp-status.sh").read_text(encoding="utf-8")
+    (root / ".claude/scripts/refresh-mcp-status.sh").write_text(src, encoding="utf-8", newline="\n")
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    cnt = tmp_path / "calls"
+    (fake / "claude").write_text(
+        f'#!/usr/bin/env bash\nn=$(cat "{cnt.as_posix()}" 2>/dev/null || echo 0); echo $((n+1)) > "{cnt.as_posix()}"\n'
+        'echo "good: x - ✔ Connected"\necho "bad: y - ✗ Failed to connect"\n', encoding="utf-8", newline="\n")
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / ".claude.json").write_text(json.dumps({"mcpServers": {"good": {}, "bad": {}}}), encoding="utf-8")
+    _s.path.insert(0, str(KIT / ".claude" / "hooks" / "prompt"))
+    from _common import bash_exe
+    env = {**_o.environ, "MCP_REFRESH_RETRY_SEC": "0", "MCP_HOME": str(home)}
+    env.pop("MCP_REFRESH_NO_RETRY", None)
+    env.pop("MCP_LIST_OUTPUT", None)
+
+    def run():
+        r = _sp.run([bash_exe(), "-c", f'export PATH="$(cygpath -u "{fake}" 2>/dev/null || echo "{fake.as_posix()}"):$PATH"; '
+                     f'chmod +x "$(dirname "$0")/../../bin/claude" 2>/dev/null; bash "$0"',
+                     str(root / ".claude/scripts/refresh-mcp-status.sh")], env=env, capture_output=True, text=True,
+                    encoding="utf-8", errors="replace", timeout=60)
+        assert r.returncode == 0, r.stderr
+        return json.loads((root / ".claude/state/mcp-status.json").read_text(encoding="utf-8"))
+    s1 = run()
+    assert int(cnt.read_text().strip()) == 2                           # 실패가 보여 실제로 재확인 (claude 2회 호출)
+    assert s1["servers"] == {"bad": "failed", "good": "connected"} and s1["streaks"]["bad"]["fail_streak"] == 1
+    s2 = run()
+    assert int(cnt.read_text().strip()) == 4 and s2["streaks"]["bad"]["fail_streak"] == 2
+    assert s2["streaks"]["good"]["fail_streak"] == 0 and s2["servers"]["good"] == "connected"

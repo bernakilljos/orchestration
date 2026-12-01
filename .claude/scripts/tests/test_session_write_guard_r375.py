@@ -164,3 +164,92 @@ def test_concurrent_posts_from_processes_lose_nothing(tmp_path, monkeypatch):
         assert p.wait(timeout=120) == 0
     d = json.loads(m._STORE.read_text(encoding="utf-8"))
     assert len(d) == 3 * n, len(d)                              # 잠금 없으면 load→save 경합으로 일부 손실
+
+
+# ── 55차 독립 검토: 잠금 실패·저장 실패 시 공유 원장 불변 · 늦은 post · 24시간 정리 · 인계 잠금 · 단일 사용자 오차단 ──
+
+class _NoLock:
+    def __enter__(self):
+        self.held = False
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+def _store(m):
+    return json.loads(m._STORE.read_text(encoding="utf-8")) if m._STORE.is_file() else {}
+
+
+def test_55_lock_failure_post_does_not_touch_store(tmp_path, monkeypatch):
+    m, r = _mod(tmp_path, monkeypatch)
+    f = r / "a.py"
+    m.run_action(_ctx("SESSION-A", f), "post")
+    before = _store(m)
+    monkeypatch.setattr(m, "_Locked", _NoLock)
+    m.run_action(_ctx("SESSION-B", r / "b.py"), "post")
+    assert _store(m) == before                                    # 공유 원장 불변
+    log = (r / ".claude" / "logs" / "session-write-guard.jsonl").read_text(encoding="utf-8")
+    assert "post-lock-failed" in log                               # 진단 기록
+
+
+def test_55_lock_failure_pre_holds_only_on_visible_conflict(tmp_path, monkeypatch):
+    m, r = _mod(tmp_path, monkeypatch)
+    f = r / "a.py"
+    f.write_text("x = 9\n", encoding="utf-8")
+    m.run_action(_ctx("SESSION-A", f), "post")
+    monkeypatch.setattr(m, "_Locked", _NoLock)
+    assert m.run_action(_ctx("SESSION-B", f), "pre").rc == 2       # 충돌이 보이면 잠금 실패여도 보류
+    before = _store(m)
+    assert m.run_action(_ctx("SESSION-B", r / "free.py"), "pre") is None   # 충돌 없음 = 통과 (오차단 X)
+    assert _store(m) == before                                      # 예약은 남기지 않음 (잠금 없이 변경 X)
+
+
+def test_55_late_post_does_not_overwrite_new_owner(tmp_path, monkeypatch):
+    m, r = _mod(tmp_path, monkeypatch)
+    f = r / "new_file.py"
+    m.run_action(_ctx("SESSION-A", f), "pre")                      # A 예약
+    monkeypatch.setenv("SESSION_WRITE_RESERVE_SEC", "0")
+    time.sleep(0.01)
+    assert m.run_action(_ctx("SESSION-B", f), "pre") is None       # A 예약 만료 → B 예약
+    monkeypatch.setenv("SESSION_WRITE_RESERVE_SEC", "120")
+    m.run_action(_ctx("SESSION-A", f), "post")                     # A 의 늦은 post
+    assert _store(m)[m._key(str(f))]["sid"] == "SESSION-B"         # 새 소유자 기록 유지
+    log = (r / ".claude" / "logs" / "session-write-guard.jsonl").read_text(encoding="utf-8")
+    assert "late-post-conflict" in log
+
+
+def test_55_day_prune_keeps_alive_owner_record(tmp_path, monkeypatch):
+    m, r = _mod(tmp_path, monkeypatch)
+    tr = tmp_path / "alive.jsonl"
+    tr.write_text("{}\n", encoding="utf-8")
+    m._STORE.parent.mkdir(parents=True, exist_ok=True)
+    old = time.time() - 2 * 86400
+    m._STORE.write_text(json.dumps({"alive.py": {"sid": "A", "ts": old, "kind": "write", "transcript": str(tr)},
+                                    "dead.py": {"sid": "D", "ts": old, "kind": "write", "transcript": str(tmp_path / "gone.jsonl")},
+                                    "plain.py": {"sid": "P", "ts": old, "kind": "write"}}), encoding="utf-8")
+    m.run_action(_ctx("SESSION-X", r / "a.py"), "post")
+    d = _store(m)
+    assert "alive.py" in d and "dead.py" not in d and "plain.py" not in d
+
+
+def test_55_release_requires_lock(tmp_path, monkeypatch):
+    m, r = _mod(tmp_path, monkeypatch)
+    f = r / "a.py"
+    m.run_action(_ctx("SESSION-A", f), "post")
+    monkeypatch.setattr(m, "_Locked", _NoLock)
+    assert m.release(str(f)) is False and m._key(str(f)) in _store(m)
+    monkeypatch.undo()
+
+
+def test_55_single_user_many_edits_never_held(tmp_path, monkeypatch):
+    """정상 단일 사용자 오차단 실측: 같은 세션이 파일 30개를 pre/post 반복 → 보류 0."""
+    m, r = _mod(tmp_path, monkeypatch)
+    held = 0
+    for i in range(30):
+        f = r / ("f%d.py" % (i % 7))
+        res = m.run_action(_ctx("SESSION-ONLY", f), "pre")
+        held += bool(res)
+        f.write_text("v=%d\n" % i, encoding="utf-8")
+        m.run_action(_ctx("SESSION-ONLY", f), "post")
+    assert held == 0
