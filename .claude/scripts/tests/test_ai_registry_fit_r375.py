@@ -58,3 +58,35 @@ def test_fallback_chain_filters_by_tokens():
     ch = ar.fallback_chain("big-default", 450)
     assert "small-default2" not in ch and "bal" not in ch and "long" in ch
     assert "fb" not in ch                                            # 500 < 450+100
+
+
+@pytest.mark.parametrize("tok", [-1, "100", 1.5, True])
+def test_63_invalid_tokens_never_fit(tok):
+    assert ar.fits("big-default", tok) is False
+
+
+@pytest.mark.parametrize("reserve", [-5, "x", 1.5])
+def test_63_invalid_reserve_fails_closed(monkeypatch, reserve):
+    import copy
+    reg = copy.deepcopy(REG)
+    reg["routing_thresholds"]["output_reserve_tokens"] = reserve
+    monkeypatch.setattr(ar, "_CACHE", reg)
+    assert ar.fits("big-default", 10) is False
+    assert ar.fits("big-default", 0) is True                       # 크기 모름 = 활성만 (reserve 미사용)
+
+
+def test_63_fallback_chain_excludes_inactive_even_without_tokens():
+    assert "down" not in ar.fallback_chain("big-default", 0)
+
+
+def test_63_router_holds_instead_of_forcing_default_when_nothing_fits(monkeypatch):
+    """실제 소비자 router.route: registry 가 None 이면 기존 분기가 context 를 보지 않고 기본 모델을 강제 선택하던 것 → WAIT + 분할 사유."""
+    import router as rt
+    monkeypatch.setattr(rt, "registry_preferred", lambda *a, **k: None)
+    monkeypatch.setattr(rt, "check_daily_rollover", lambda *a, **k: None)   # 운영 orca.db 접근 차단 (격리)
+    monkeypatch.setattr(rt, "is_breaker_tripped", lambda *a, **k: False)
+    monkeypatch.setattr(rt, "is_quota_exceeded", lambda *a, **k: False)
+    d = rt.route(rt.TaskType.DESIGN, 10 ** 7)
+    assert d.ai == rt.AiChoice.WAIT and "분할" in d.reason
+    d2 = rt.route(rt.TaskType.DESIGN, -3)
+    assert d2.ai == rt.AiChoice.WAIT

@@ -1,0 +1,95 @@
+{
+ "metric": "M05",
+ "request_id": "R375",
+ "run_id": "20261201T143848-0ec41e",
+ "measured_at": "2026-12-01T14:38:48+00:00",
+ "sha": "cdba37c74f5f066c9ed75cded49d907bb49b5656",
+ "code_state": {
+  "head": "cdba37c74f5f066c9ed75cded49d907bb49b5656",
+  "dirty_files": 10,
+  "work_tree_code_sha256": "d25d69f81a314c8e124aebdbb550846057e95e5dd5f6767a58ed44b9315eb1b1"
+ },
+ "env": {
+  "os": "Windows-11-10.0.26300-SP0",
+  "python": "3.14.2",
+  "cpu_count": 16,
+  "ram_total_gb": 15.7,
+  "ram_used_pct": 68.1,
+  "python_procs": 7,
+  "claude_procs": 3,
+  "cpu_busy_pct_1s": 35.4
+ },
+ "window_days": 7,
+ "turns": 6887,
+ "raw_records": 15770,
+ "duplicate_request_records": 8883,
+ "usage_missing": 0,
+ "usage_partial_requests": 0,
+ "usage_conflict_requests": 0,
+ "totals_complete": true,
+ "bad_ts_excluded": 0,
+ "future_ts_excluded": 345,
+ "invalid_request_id_records": 0,
+ "subagent_requests": 85,
+ "unit": "provider 요청(request_id) 단위 · request_id 없는 기록은 기록 단위",
+ "typed_prompts": 43,
+ "sessions": 3,
+ "totals": {
+  "input_tokens": 13622,
+  "output_tokens": 7212776,
+  "cache_read": 2666561767,
+  "cache_create": 22148865
+ },
+ "cache_read_share_of_input": 0.9918,
+ "per_turn_total_p50": 348424.0,
+ "per_turn_total_p95": 703989.6,
+ "per_typed_prompt_total": 62696210.0,
+ "turns_with_zero_usage": 1,
+ "by_model": {
+  "claude-opus-5-5": {
+   "turns": 6856,
+   "input_tokens": 13422,
+   "output_tokens": 7191917,
+   "cache_read": 2663489860,
+   "cache_create": 21853670
+  },
+  "claude-haiku-5-5": {
+   "turns": 7,
+   "input_tokens": 14,
+   "output_tokens": 10558,
+   "cache_read": 459840,
+   "cache_create": 148621
+  },
+  "claude-haiku-4-5-20251001": {
+   "turns": 23,
+   "input_tokens": 186,
+   "output_tokens": 10301,
+   "cache_read": 2612067,
+   "cache_create": 146574
+  },
+  "<synthetic>": {
+   "turns": 1,
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cache_read": 0,
+   "cache_create": 0
+  }
+ },
+ "budget": null,
+ "score": "UNKNOWN",
+ "score_reason": "토큰 예산 정본 없음 (기존 요구사항·설정에서 찾지 못함) — 실측값만 제출 · 누락(usage 0)은 0 으로 세지 않고 따로 표시",
+ "limits": [
+  "성공 판정이 기록에 없어 '성공당' 분모는 직접 입력 수 근사",
+  "서브에이전트 usage 는 별도 transcript — sessions.db 적재 범위만",
+  "동일 모델·입력 A/B 는 유료 호출 필요 (승인 범위 밖 — 미실시)"
+ ],
+ "fixed_window_now": "2026-12-01T13:10:05+00:00",
+ "compare_with_run": "2026-12-01T13:10:05+00:00",
+ "previous_62_totals": {
+  "input_tokens": 13401,
+  "output_tokens": 7123669,
+  "cache_read": 2611346853,
+  "cache_create": 21286677
+ },
+ "previous_62_turns": 6772
+}

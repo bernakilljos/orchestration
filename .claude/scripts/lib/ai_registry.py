@@ -152,12 +152,18 @@ def fits(name: str, tokens: int = 0) -> bool:
     tokens 가 0(크기 모름)이면 활성 여부만 · context_window 미등록 모델은 큰 입력에 쓰지 않음(판정 불가 = 안 맞음)."""
     if not is_available(name):
         return False
-    if not tokens or tokens <= 0:
-        return True
+    if isinstance(tokens, bool) or not isinstance(tokens, int) or tokens < 0:
+        return False                                   # 63차: 음수·숫자 아님 = 잘못된 입력 → 맞지 않음 (fail closed)
+    if tokens == 0:
+        return True                                    # 크기 모름 = 활성 여부만 (호출자가 크기를 모를 때 종전 우선순위)
     cw = get_context_window(name)
     if not cw:
         return False
-    reserve = get_routing_threshold("output_reserve_tokens") or 0
+    reserve = (_load().get("routing_thresholds") or {}).get("output_reserve_tokens")   # 원값 (int() 변환 예외 회피 · 형식 검사)
+    if reserve is None:
+        reserve = 0
+    if isinstance(reserve, bool) or not isinstance(reserve, int) or reserve < 0:
+        return False                                   # 63차: 설정 출력 여유가 잘못됨 = 판정 불가 → 맞지 않음
     return tokens + reserve <= cw
 
 
@@ -238,8 +244,7 @@ def fallback_chain(primary: str, tokens: int = 0) -> list:
     except (ValueError, IndexError):
         pass
 
-    if tokens and tokens > 0:                       # 62차: fallback 도 같은 입력+출력 여유 검증 (tokens 인자를 쓰지 않던 것)
-        chain = [n for n in chain if fits(n, tokens)]
+    chain = [n for n in chain if fits(n, tokens)]   # 62·63차: 크기와 무관하게 같은 검증 (0 = 활성만 · 음수 = 모두 제외)
     return chain[:5]  # 최대 5개
 
 

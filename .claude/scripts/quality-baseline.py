@@ -86,27 +86,95 @@ def _utc(s):
     return d.replace(tzinfo=timezone.utc) if d.tzinfo is None else d.astimezone(timezone.utc)
 
 
-def _save(mid: str, payload: dict) -> Path:
-    EVID.mkdir(parents=True, exist_ok=True)
-    p = EVID / f"R375-{mid}.json"
-    # 62차: 과거 증거 덮어쓰기 금지 — 최신판 이름(R375-<M>.json · 기존 호환)은 유지하되 실행마다 runs/<UTC>-<M>.json 사본 ·
-    #   덮어쓰기 전 판이 사본에 없으면 먼저 보존 (요청 ID 는 환경 변수 QUALITY_RUN_REQUEST 로 바꿀 수 있음)
-    runs = EVID / os.environ.get("QUALITY_RUN_REQUEST", "R375") / "runs"
-    runs.mkdir(parents=True, exist_ok=True)
-    if p.is_file():
+_REQ_RX = re.compile(r"R\d{1,6}")
+_MID_RX = re.compile(r"M\d{2}")
+
+
+class EvidenceError(RuntimeError):
+    """63차 P0: 기존 증거를 보존하지 못했거나 경로가 잘못됨 → 최신판을 덮어쓰지 않고 중단."""
+
+
+def _atomic_write(path: Path, data: bytes) -> None:
+    """같은 폴더 임시 파일에 쓰고 fsync 뒤 os.replace (중간에 죽어도 반쯤 쓴 증거가 남지 않음)."""
+    import tempfile
+    fd, tmp = tempfile.mkstemp(prefix="." + path.name + ".", suffix=".tmp", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        for i in range(40):                              # 63차: Windows 동시 교체 = 공유 위반(WinError 5·32) → 짧게 재시도 (상한 약 2초)
+            try:
+                os.replace(tmp, path)
+                break
+            except PermissionError:
+                if i == 39:
+                    raise
+                time.sleep(0.05)
+    except BaseException:
         try:
-            old = json.loads(p.read_text(encoding="utf-8"))
-            tag = re.sub(r"[^0-9A-Za-z]", "", str(old.get("measured_at", "")))[:15] or "unknown"
-            keep = runs / f"{tag}-{mid}.json"
-            if not keep.exists():
-                keep.write_bytes(p.read_bytes().replace(b"\r\n", b"\n"))
-        except (OSError, ValueError):
+            os.unlink(tmp)
+        except OSError:
             pass
-    payload = {"metric": mid, "measured_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "sha": _sha(), "code_state": _code_state(),
+        raise
+
+
+def _exclusive_write(path: Path, data: bytes) -> bool:
+    """이미 있으면 쓰지 않음(False) — 실행 사본은 덮어쓰지 않는다 (O_EXCL)."""
+    try:
+        fd = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0))
+    except FileExistsError:
+        return False
+    with os.fdopen(fd, "wb") as f:
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
+    return True
+
+
+def _run_id() -> str:
+    """고유 실행 ID = UTC 초 + 6자 무작위 (같은 초·동시 실행 충돌 방지)."""
+    import secrets
+    return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S") + "-" + secrets.token_hex(3)
+
+
+def _save(mid: str, payload: dict) -> Path:
+    """63차 P0: 요청 ID 검증·격리(QUALITY_RUN_REQUEST = R<숫자> 만 · 최신판도 그 요청 이름 · 기본 R375 호환) ·
+    실행마다 고유 ID 사본(O_EXCL · 같은 초 덮어쓰기 없음) · 최신판 원자적 쓰기 · 덮어쓰기 전 판 보존 실패 = 중단(EvidenceError)."""
+    req = os.environ.get("QUALITY_RUN_REQUEST", "R375")
+    if not _REQ_RX.fullmatch(req or "") or not _MID_RX.fullmatch(mid or ""):
+        raise EvidenceError("잘못된 요청 ID·지표 이름: %r %r (R<숫자>·M<2자리> 만 · 경로 이탈 방지)" % (req, mid))
+    EVID.mkdir(parents=True, exist_ok=True)
+    p = EVID / f"{req}-{mid}.json"
+    runs = EVID / req / "runs"
+    runs.mkdir(parents=True, exist_ok=True)
+    if runs.resolve().parent.parent != EVID.resolve():
+        raise EvidenceError("증거 폴더 경로 이탈: %s" % runs)
+    if p.is_file():
+        raw = p.read_bytes().replace(b"\r\n", b"\n")
+        try:
+            old = json.loads(raw.decode("utf-8"))
+            tag = re.sub(r"[^0-9A-Za-z-]", "", str(old.get("run_id") or old.get("measured_at") or ""))[:32] or "unknown"
+        except (ValueError, UnicodeDecodeError):
+            tag = "damaged"                                # 손상 JSON 도 그대로 보존 (내용 판정 없이 바이트 보존)
+        import hashlib
+        digest = hashlib.sha256(raw).hexdigest()[:12]
+        keep = runs / f"{tag}-{mid}-prev-{digest}.json"
+        same = [q for q in runs.glob(f"*-{mid}*.json") if q.is_file() and q.read_bytes() == raw]
+        if not same:
+            try:
+                if not _exclusive_write(keep, raw) and keep.read_bytes() != raw:
+                    raise EvidenceError("이전 증거 보존 실패 (같은 이름 다른 내용): %s" % keep)
+            except OSError as e:
+                raise EvidenceError("이전 증거 보존 실패: %s" % e) from e
+    rid = _run_id()
+    payload = {"metric": mid, "request_id": req, "run_id": rid,
+               "measured_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "sha": _sha(), "code_state": _code_state(),
                "env": _env(), **payload}
-    p.write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")   # 61차: LF 고정 (커밋 정규화 뒤에도 manifest SHA256 일치)
-    tag = re.sub(r"[^0-9A-Za-z]", "", payload["measured_at"])[:15]
-    (runs / f"{tag}-{mid}.json").write_bytes(p.read_bytes())
+    data = json.dumps(payload, ensure_ascii=False, indent=1).encode("utf-8")
+    if not _exclusive_write(runs / f"{rid}-{mid}.json", data):
+        raise EvidenceError("실행 사본 이름 충돌: %s" % rid)
+    _atomic_write(p, data)                              # 61차 LF 고정 (bytes 그대로 · 줄바꿈 변환 없음)
     return p
 
 
@@ -138,25 +206,45 @@ def m05(days: float = 7.0, conn=None, now=None) -> dict:
     cols = {r[1] for r in conn.execute("PRAGMA table_info(turns)")}
     sel = "session_id, ts, model, input_tokens, output_tokens, cache_read, cache_create" + (
         ", request_id" if "request_id" in cols else "") + (", agent_id" if "agent_id" in cols else "")
-    raw_turns, bad_ts = [], 0
+    raw_turns, bad_ts, future_ts = [], 0, 0
     for r in conn.execute("SELECT " + sel + " FROM turns"):
         t = _utc(r["ts"])
         if t is None:
             bad_ts += 1                                  # 62차: 잘못된 시각을 기간 시작으로 바꿔 넣던 것 → 제외하고 수만 기록
             continue
+        if t > now + timedelta(minutes=5):
+            future_ts += 1                               # 63차: 미래 시각 = 기간 밖 (시계 오류 · 제외하고 수 기록)
+            continue
         if t >= since:
             raw_turns.append(r)
-    # 62차 M05: 같은 provider 요청(request_id)의 여러 assistant 기록이 같은 usage 를 반복 → 요청 단위 1건으로 (실측: 7일 16441 기록 ·
-    #   요청 7180 · 같은 요청 안 usage 값이 다른 경우 0) · request_id 없는 기록은 기록 단위 그대로
-    seen_req, turns, dup_records = set(), [], 0
+    # 62·63차 M05: 같은 provider 요청(request_id)의 여러 assistant 기록 → 요청 단위로 묶은 뒤 «완전한 usage»(4값 모두 있음) 선택 ·
+    #   종전 «첫 행만» 은 NULL 이 먼저 오면 유효 usage 를 버림 · 완전한 행끼리 값이 다르면 = 충돌(합계에서 빼고 UNKNOWN 표시) ·
+    #   부분 NULL 만 있는 요청 = usage_partial · request_id 형식(req_…)이 아니면 요청 단위 병합 안 함(기록 단위 · 수 기록)
+    groups, turns, dup_records, bad_rid = {}, [], 0, 0
     for r in raw_turns:
         rid = r["request_id"] if "request_id" in cols else None
+        if rid and not re.fullmatch(r"req_[A-Za-z0-9]{8,64}", str(rid)):
+            bad_rid += 1
+            rid = None
         if rid:
-            if rid in seen_req:
-                dup_records += 1
-                continue
-            seen_req.add(rid)
-        turns.append(r)
+            groups.setdefault(rid, []).append(r)
+        else:
+            turns.append(r)
+    conflicts, partial = [], []
+    for rid, rows in groups.items():
+        dup_records += len(rows) - 1
+        full = [x for x in rows if all(x[k] is not None for k in _K)]
+        vals = {tuple(int(x[k]) for k in _K) for x in full}
+        if len(vals) > 1:
+            conflicts.append(rid)
+            continue
+        if full:
+            turns.append(full[0])
+        elif any(any(x[k] is not None for k in _K) for x in rows):
+            partial.append(rid)
+            turns.append(max(rows, key=lambda x: sum(1 for k in _K if x[k] is not None)))
+        else:
+            turns.append(rows[0])
     missing = [r for r in turns if all(r[k] is None for k in _K)]   # usage 자체 없음 = 누락 (0 으로 세지 않음)
     measured = [r for r in turns if not all(r[k] is None for k in _K)]
     typed = [r for r in conn.execute("SELECT session_id, ts FROM prompts WHERE source='typed'") if (_utc(r["ts"]) or since - timedelta(days=1)) >= since]
@@ -174,7 +262,9 @@ def m05(days: float = 7.0, conn=None, now=None) -> dict:
                 for r in measured]                       # 62차: 누락(NULL) 기록은 백분위에서 제외
     zero_usage = sum(1 for v in per_turn if v == 0)
     return {"window_days": days, "turns": len(turns), "raw_records": len(raw_turns), "duplicate_request_records": dup_records,
-            "usage_missing": len(missing), "bad_ts_excluded": bad_ts, "subagent_requests": subagent,
+            "usage_missing": len(missing), "usage_partial_requests": len(partial), "usage_conflict_requests": len(conflicts),
+            "totals_complete": not conflicts,             # 63차: 충돌 요청이 있으면 합계 불완전 (UNKNOWN 근거)
+            "bad_ts_excluded": bad_ts, "future_ts_excluded": future_ts, "invalid_request_id_records": bad_rid, "subagent_requests": subagent,
             "unit": "provider 요청(request_id) 단위 · request_id 없는 기록은 기록 단위",
             "typed_prompts": len(typed), "sessions": len({r["session_id"] for r in turns}),
             "totals": tot, "cache_read_share_of_input": round(tot["cache_read"] / all_in, 4) if all_in else None,
@@ -248,6 +338,7 @@ def m06(days: float = 7.0, conn=None, now=None, res_path: Path | None = None, pr
     per_hook = {}
     dup_events = 0
     call_rows = 0                                   # 62차: 호출 단위 기록(calls)이 있는 이벤트만 중복 판정 분모
+    unverified_rows, cross_row_dups, seen_cid = 0, 0, set()
     outcome_n = {}
     for d in rows:
         e = d.get("event") or "?"
@@ -257,7 +348,16 @@ def m06(days: float = 7.0, conn=None, now=None, res_path: Path | None = None, pr
         #   같은 이벤트·같은 상관 ID 안에서 같은 이름이 2회 이상 = 중복 ([spawn] 수거 행은 같은 hook 의 후반부라 제외) ·
         #   다른 상관 ID(다른 도구 호출) 는 정당한 재실행·재시도라 중복 아님
         calls = d.get("calls")
+        # 63차: cid 없음·빈 calls = 중복 여부 미검증 (분모에서 빼고 따로 셈) · 같은 (event, cid) 가 여러 행 = 디스패처 중복 실행
+        if isinstance(calls, list) and (not calls or not d.get("cid")):
+            unverified_rows += 1
+            calls = None
         if isinstance(calls, list):
+            ck = (e, d.get("cid"))
+            if ck in seen_cid:
+                dup_events += 1                         # 같은 도구 호출·같은 이벤트에 디스패처 행이 2개 이상
+                cross_row_dups += 1
+            seen_cid.add(ck)
             call_rows += 1
             names = [c.get("name") for c in calls if isinstance(c, dict) and not str(c.get("name", "")).endswith("[spawn]")]
             if len(names) != len(set(names)):
@@ -286,7 +386,7 @@ def m06(days: float = 7.0, conn=None, now=None, res_path: Path | None = None, pr
         score = round(100 * (0.5 * exec_rate + 0.3 * nodup + 0.2 * budget_ok), 1)
     return {"window_days": days, "hook_events": len(ev), "executed": ok, "exec_failures": fail, "exec_success_rate": round(exec_rate, 4) if exec_rate is not None else None,
             "exec_failures_by_hook": dict(sorted(fails_by_hook.items(), key=lambda x: -x[1])[:15]),
-            "dispatcher_events": len(rows), "dispatcher_events_with_calls": call_rows, "dispatcher_dup_events": dup_events,
+            "dispatcher_events": len(rows), "dispatcher_events_with_calls": call_rows, "dispatcher_dup_events": dup_events, "cross_row_dup_events": cross_row_dups, "unverified_rows": unverified_rows,
             "nodup_ratio": round(nodup, 4) if nodup is not None else None,
             "dispatcher_call_outcomes": outcome_n,          # ok · block(정책 차단) · error(실행 오류) · timeout · spawn — 차단과 오류 구분
             "settings_registration": _settings_duplicates(),

@@ -193,6 +193,18 @@ def route(
         except Exception:
             _registry_fb = []
 
+    # 63차 M01: registry 가 «맞는 모델 없음»(None) 을 줬는데 아래 기존 분기가 context 를 보지 않고 기본 모델을 강제 선택하던 것 →
+    #   입력 크기를 알고(>0) 등록된 활성 모델 중 하나도 맞지 않으면 보류(WAIT) + 분할 필요 사유 (억지 선택 X)
+    #   입력 추정이 음수 = 잘못된 입력 → 보류
+    try:
+        from ai_registry import fits as _fits, list_models as _lm
+        if estimated_tokens < 0:
+            return RouteDecision(ai=AiChoice.WAIT, reason="입력 토큰 추정이 음수 — 잘못된 입력 (보류)")
+        if estimated_tokens > 0 and not _registry_pref and _lm() and not any(_fits(n, estimated_tokens) for n in _lm()):
+            return RouteDecision(ai=AiChoice.WAIT, reason="context 초과 — 입력+출력 여유가 맞는 활성 모델 없음 · 입력 분할 필요 (보류)")
+    except ImportError:
+        pass
+
     # P0b H1·H2 fix (2026-10-28): 하드코딩 임계값 (200·500k·800k) 제거
     # ai-registry.yaml routing_thresholds 참조 · 모델 추가 시 YAML 만 수정
     try:

@@ -1,21 +1,23 @@
 {
  "metric": "M01",
- "measured_at": "2026-12-01T13:10:00+00:00",
- "sha": "3ad942e1d6d2f8a42d223d95870eac8c12cadd85",
+ "request_id": "R375",
+ "run_id": "20261201T143909-1f4228",
+ "measured_at": "2026-12-01T14:39:09+00:00",
+ "sha": "cdba37c74f5f066c9ed75cded49d907bb49b5656",
  "code_state": {
-  "head": "3ad942e1d6d2f8a42d223d95870eac8c12cadd85",
-  "dirty_files": 14,
-  "work_tree_code_sha256": "1d89a032e061691483e2a059738a3b6ff7cb77dd66ac3a075bbf13984f882806"
+  "head": "cdba37c74f5f066c9ed75cded49d907bb49b5656",
+  "dirty_files": 10,
+  "work_tree_code_sha256": "d25d69f81a314c8e124aebdbb550846057e95e5dd5f6767a58ed44b9315eb1b1"
  },
  "env": {
   "os": "Windows-11-10.0.26300-SP0",
   "python": "3.14.2",
   "cpu_count": 16,
   "ram_total_gb": 15.7,
-  "ram_used_pct": 71.9,
-  "python_procs": 8,
+  "ram_used_pct": 72.7,
+  "python_procs": 7,
   "claude_procs": 3,
-  "cpu_busy_pct_1s": 73.2
+  "cpu_busy_pct_1s": 54.6
  },
  "cases": [
   {
@@ -203,5 +205,5 @@
   "작업 유형 5종 × 조건 3종 = 15 사례 (표본 적음)",
   "장애 = 레지스트리 availability 표시 모의 (실제 API 장애 아님)"
  ],
- "measure_wall_s": 0.14
+ "measure_wall_s": 0.27
 }
