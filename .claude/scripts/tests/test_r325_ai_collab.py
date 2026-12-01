@@ -1448,53 +1448,120 @@ def test_r375_43_lock_state_three_way(tmp_path):
 
 
 
-# ---- R375 51차 (사용자 추가 지시 10 · 운영 관측성): 협업 단계 상관 ID ----
+# ---- R375 51·52차 (사용자 추가 지시 10 · 운영 관측성): 협업 단계 전달 단위 키 ----
 
 
-def test_r375_51_poll_records_deliver_with_correlation_id(tmp_path):
-    """전달 단계가 <요청 ID>@<blob> 상관 ID 로 타임라인·공용 trace 에 남고, 없는 구간은 미측정으로 표시."""
+def _tl_rows(r):
+    p = r / ".claude" / "logs" / "ai-collab-timeline.jsonl"
+    return [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines()] if p.exists() else []
+
+
+def test_r375_52_poll_records_attempt_then_delivered_with_full_key(tmp_path):
+    """52차: 상태 저장·출력 전 = delivery-attempt · 출력 성공 뒤 = delivered · 키 = 경로·전체 blob·세션·attempt."""
     r = _repo(tmp_path)
     other = _origin(tmp_path, r)
     _push_file(other, ".ai-collab/requests/R8.md", '---\nrequest_id: "R8"\n---\n지시 A\n')
     assert _run(r, "poll").returncode == 0
-    rows = [json.loads(x) for x in (r / ".claude" / "logs" / "ai-collab-timeline.jsonl").read_text(encoding="utf-8").splitlines()]
-    assert [x["step"] for x in rows] == ["deliver"] and rows[0]["cid"].startswith("R8@") and len(rows[0]["cid"]) == 15
-    tr = (r / ".claude" / "logs" / "trace-events.jsonl").read_text(encoding="utf-8")
-    assert "collab:" + rows[0]["cid"] in tr
+    rows = _tl_rows(r)
+    assert [x["step"] for x in rows] == ["delivery-attempt", "delivered"]
+    assert rows[1]["path"] == ".ai-collab/requests/R8.md" and len(rows[1]["blob"]) == 40 and rows[1]["attempt"] == 0
+    assert "collab:" in (r / ".claude" / "logs" / "trace-events.jsonl").read_text(encoding="utf-8")
     out = _run(r, "timeline", "R8")
-    assert out.returncode == 0 and "전달→종료 미측정" in out.stdout
+    assert out.returncode == 0 and "전달→종료 판별 불가" in out.stdout
 
 
-def test_r375_51_timeline_summary_spans_and_unmeasured():
+def test_r375_52_report_after_ack_keeps_received_version_and_push_is_separate(tmp_path):
+    """52차 P0: 종전은 _ack·저장 뒤 inflight 에서 판을 읽어 ACK 로 빠진 판의 보고 단계가 누락됐다 ·
+    원격 반영은 다음 확인에서 원격 reports blob 이 같을 때만 report-pushed."""
+    r = _repo(tmp_path)
+    other = _origin(tmp_path, r)
+    _push_file(other, ".ai-collab/requests/R1.md", '---\nrequest_id: "R1"\n---\n지시\n')
+    assert _run(r, "poll").returncode == 0
+    subprocess.run(["git", "-C", str(r), "pull", "-q", "--no-rebase", "origin", "main"], check=True, capture_output=True)
+    _commit(r, "c.txt", "작업")
+    assert _run(r, "report", "R1").returncode == 0
+    assert ".ai-collab/requests/R1.md" not in (_state(r).get("inflight") or {})      # ACK 로 빠짐
+    gen = [x for x in _tl_rows(r) if x["step"] == "report-generated"]
+    assert len(gen) == 1 and gen[0]["path"] == ".ai-collab/requests/R1.md"
+    assert not [x for x in _tl_rows(r) if x["step"] == "report-pushed"]               # 아직 push 안 함
+    subprocess.run(["git", "-C", str(r), "add", ".ai-collab"], check=True)
+    subprocess.run(["git", "-C", str(r), "commit", "-q", "-m", "보고 (R1)"], check=True)
+    subprocess.run(["git", "-C", str(r), "push", "-q", "origin", "main"], check=True)
+    _run(r, "poll")
+    pushed = [x for x in _tl_rows(r) if x["step"] == "report-pushed"]
+    assert len(pushed) == 1 and pushed[0]["blob"] == gen[0]["blob"]
+    _run(r, "poll")
+    assert len([x for x in _tl_rows(r) if x["step"] == "report-pushed"]) == 1           # 1회만
+
+
+def test_r375_52_timeline_summary_keys_order_and_invalid_rows():
     mod = _load_module()
-    rows = [{"at": "2026-12-01T00:00:00+00:00", "cid": "R1@a", "step": "deliver"},
-            {"at": "2026-12-01T00:00:05+00:00", "cid": "R1@a", "step": "exit"},
-            {"at": "2026-12-01T00:00:20+00:00", "cid": "R1@a", "step": "rewait"},
-            {"at": "2026-12-01T00:10:00+00:00", "cid": "R1@a", "step": "report"},
-            {"at": "2026-12-01T00:00:00+00:00", "cid": "R2@b", "step": "deliver"},
-            {"at": "깨진 시각", "cid": "R2@b", "step": "exit"}]
-    s = {x["cid"]: x for x in mod.timeline_summary(rows)}
-    assert s["R1@a"] == {"cid": "R1@a", "deliver_exit": 5.0, "exit_rewait": 15.0, "deliver_report": 600.0}
-    assert s["R2@b"]["deliver_exit"] is None and s["R2@b"]["deliver_report"] is None
+    B = "b" * 40
+
+    def ev(step, t, s="S1", a=0, path=".ai-collab/reviews/R1.md", blob=B):
+        return {"at": f"2026-12-01T00:{t}+00:00", "step": step, "path": path, "blob": blob, "session": s, "attempt": a}
+    rows = [ev("delivered", "00:00"), ev("exit", "00:05"), ev("rewait", "00:20"), ev("report-generated", "10:00"),
+            ev("report-pushed", "11:00"),
+            ev("exit", "00:00", a=1), ev("delivered", "00:10", a=1),                 # 순서 뒤섞임 (재전달 attempt 1)
+            ev("delivered", "00:00", s="S2"), ev("report-generated", "05:00", s="S2"),  # 다른 세션 · 종료 누락
+            ev("delivery-attempt", "00:00", s="S3"),                                    # 시도만
+            {"at": "2026-12-01T00:00:00", "step": "delivered", "path": "x", "blob": B, "session": "S", "attempt": 0},  # naive
+            {"at": "2026-12-01T00:00:00+00:00", "step": "이상한단계", "path": "x", "blob": B, "session": "S", "attempt": 0},
+            {"at": "2026-12-01T00:00:00+00:00", "step": "exit", "path": "x", "blob": B, "session": "S", "attempt": "0"}]
+    res, bad = mod.timeline_summary(rows)
+    k = {(x["session"], x["attempt"]): x for x in res}
+    assert bad == 3
+    assert (k[("S1", 0)]["deliver_exit"], k[("S1", 0)]["exit_rewait"], k[("S1", 0)]["deliver_report"],
+            k[("S1", 0)]["report_push"]) == (5.0, 15.0, 600.0, 60.0)
+    assert k[("S1", 1)]["deliver_exit"] is None                                  # 종료가 전달보다 앞 = 판별 불가
+    assert k[("S2", 0)]["deliver_exit"] is None and k[("S2", 0)]["deliver_report"] == 300.0
+    assert k[("S3", 0)]["attempt_only"] is True
 
 
-def test_r375_51_wait_exit_and_rewait_carry_correlation_id(monkeypatch, tmp_path):
-    """루프가 전달하고 끝나면 종료 기록에 상관 ID · 다음 루프의 재대기 공백 기록·타임라인이 같은 ID 로 이어짐 · 격리 실행은 공용 trace X."""
+def test_r375_52_timeline_bounded_read_reports_incomplete(monkeypatch, tmp_path):
+    mod = _load_module()
+    monkeypatch.setattr(mod, "WAIT_DIR", tmp_path / ".claude" / "state" / "ai-collab-wait.d")
+    tp = mod._timeline_path()
+    tp.parent.mkdir(parents=True)
+    good = json.dumps({"at": "2026-12-01T00:00:00+00:00", "step": "delivered", "path": "p/R1.md", "blob": "c" * 40,
+                       "session": "S", "attempt": 0})
+    tp.write_text("깨진 줄\n" + (good + "\n") * 400, encoding="utf-8")
+    rows, info = mod._read_timeline(max_bytes=4096)
+    assert info["truncated"] and 0 < len(rows) < 400 and info["bad"] == 0
+    rows, info = mod._read_timeline(max_bytes=10 ** 7)
+    assert not info["truncated"] and info["bad"] == 1 and len(rows) == 400
+    monkeypatch.setenv("AI_COLLAB_TIMELINE_MAX_BYTES", "4096")
+    assert mod.cmd_timeline("R1") == 1                                            # 불완전 조회 = rc 1 (숨기지 않음)
+
+
+def test_r375_52_wait_exit_rewait_and_reset_between_runs(monkeypatch, tmp_path, capsys):
+    """종료 기록·재대기가 같은 전달 단위 키로 이어짐 · 실행 시작마다 _LAST_DELIVERED 초기화(이전 호출 혼입 X) · 격리 실행은 공용 trace X ·
+    타임라인 쓰기 실패는 대기를 막지 않고 stderr 로 진단."""
     mod = _load_module()
     monkeypatch.setattr(mod, "WAIT_DIR", tmp_path / ".claude" / "state" / "ai-collab-wait.d")
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "상관-시험-세션")
     monkeypatch.setattr("time.sleep", lambda s: None)
+    stale = mod._ep(".ai-collab/reviews/OLD.md", "d" * 40, "S", 0)
+    mod._LAST_DELIVERED.append(stale)                                             # 이전 호출 잔여
+    cur = mod._ep(".ai-collab/reviews/R9.md", "e" * 40, "상관-시험-세션", 0)
 
     def poll():
-        mod._LAST_DELIVERED.append("R9@abcdef012345")
+        mod._LAST_DELIVERED.append(cur)
         return 0
     monkeypatch.setattr(mod, "cmd_poll", poll)
-    called = []
-    monkeypatch.setattr(mod, "_timeline_cid", (lambda orig: lambda *a, **k: (called.append(a), orig(*a, **k)))(mod._timeline_cid))
     assert mod.cmd_wait(interval=0.0, max_sec=60) == 0
     assert mod.cmd_wait(interval=0.0, max_sec=60) == 0
     gaps = [json.loads(x) for x in (tmp_path / ".claude" / "logs" / "ai-collab-wait-gaps.jsonl").read_text(encoding="utf-8").splitlines()]
-    assert gaps[-1]["cids"] == ["R9@abcdef012345"]
-    steps = [json.loads(x)["step"] for x in (tmp_path / ".claude" / "logs" / "ai-collab-timeline.jsonl").read_text(encoding="utf-8").splitlines()]
-    assert steps[:3] == ["exit", "rewait", "exit"]
+    assert gaps[-1]["eps"] == [cur]
+    rows = _tl_rows(tmp_path)
+    assert [x["step"] for x in rows][:3] == ["exit", "rewait", "exit"] and all(x["path"].endswith("R9.md") for x in rows)
     assert not (tmp_path / ".claude" / "logs" / "trace-events.jsonl").exists()
+    real_open = open
+
+    def bad_open(f, *a, **k):
+        if str(f).endswith("ai-collab-timeline.jsonl"):
+            raise PermissionError("쓰기 거부 주입")
+        return real_open(f, *a, **k)
+    monkeypatch.setattr("builtins.open", bad_open)
+    assert mod.cmd_wait(interval=0.0, max_sec=60) == 0
+    assert "타임라인 파일 기록 실패" in capsys.readouterr().err

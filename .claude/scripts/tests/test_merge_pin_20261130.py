@@ -1459,3 +1459,129 @@ def test_run_tree_timeout_reaps_grandchild(tmp_path):
             break
         time.sleep(0.1)
     assert not alive()
+
+
+
+# ---- R375 52차 P0/P1: 핸들 기반 삭제 · 원본 불변 · 외부 append 미절단 · 무출력 정지 deadline · 손자 회수 UNKNOWN ----
+
+
+def _swap_on_first_lstat(m, monkeypatch, f, body=b"foreign"):
+    real = os.lstat
+    done = {"v": False}
+
+    def racing(p, *a, **k):
+        st = real(p, *a, **k)
+        if not done["v"] and str(p) == str(f):
+            done["v"] = True
+            os.unlink(f)
+            f.write_bytes(body)
+        return st
+    monkeypatch.setattr(m.os, "lstat", racing)
+    return real
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows 핸들 기반 삭제")
+def test_own_unlink_windows_never_moves_foreign_file(tmp_path, monkeypatch):
+    """52차 P0: 격리 이름 이동 방식은 남의 파일을 잠시 옮겼다 → Windows 는 핸들 신원 확인 삭제라 이동 자체가 없음."""
+    m = _load()
+    f = tmp_path / ".x.tmp"
+    m._own_create(f, b"mine")
+    real = _swap_on_first_lstat(m, monkeypatch, f)
+    monkeypatch.setattr(m.os, "rename", lambda *a, **k: (_ for _ in ()).throw(AssertionError("이동 발생")))
+    m._own_unlink(f)
+    monkeypatch.setattr(m.os, "lstat", real)
+    assert f.read_bytes() == b"foreign" and not list(tmp_path.glob("*kit-drop*"))
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows 핸들 기반 삭제")
+def test_win_delete_if_ident_matches_python_stat(tmp_path):
+    """실측 결함 회귀: 32비트 볼륨 일련번호로 비교하면 내 파일도 불일치로 보여 임시 파일이 남았다 → FileIdInfo."""
+    m = _load()
+    f = tmp_path / ".y.tmp"
+    ident = m._own_create(f, b"x")
+    assert m._win_delete_if_ident(f, (ident[0], ident[1] + 1)) is False and f.exists()
+    assert m._win_delete_if_ident(f, ident) is True and not f.exists()
+
+
+def test_own_unlink_fallback_kept_with_warning_when_restore_fails(tmp_path, monkeypatch):
+    """대체 경로(POSIX·Windows 판정 불가): 되돌리기 실패 = 격리 이름으로 보존 + 경고 (삭제 X · 원래 경로 부재는 한계로 기록)."""
+    m = _load()
+    m._REC_WARN.clear()
+    f = tmp_path / ".z.tmp"
+    m._own_create(f, b"mine")
+    monkeypatch.setattr(m, "_win_delete_if_ident", lambda *a: None)
+    real = _swap_on_first_lstat(m, monkeypatch, f)
+    monkeypatch.setattr(m.os, "link", lambda *a, **k: (_ for _ in ()).throw(OSError(1, "링크 불가 주입")))
+    m._own_unlink(f)
+    monkeypatch.setattr(m.os, "lstat", real)
+    kept = list(tmp_path.glob("*kit-drop*"))
+    assert len(kept) == 1 and kept[0].read_bytes() == b"foreign"
+    assert any("보존" in w for w in m._REC_WARN)
+
+
+def test_own_create_src_changed_during_copy_fails(tmp_path, monkeypatch):
+    """52차 P0: 청크 복사 중 원본이 바뀌면 섞인 내용 — 불변 스냅샷 아님 = 실패."""
+    m = _load()
+    src = tmp_path / "src.bin"
+    src.write_bytes(b"A" * (3 * 1024 * 1024))
+    real = m._write_all
+    n = {"v": 0}
+
+    def write_and_mutate(fd, data):
+        n["v"] += 1
+        if n["v"] == 1:
+            with open(src, "ab") as g:
+                g.write(b"B" * 10)
+        return real(fd, data)
+    monkeypatch.setattr(m, "_write_all", write_and_mutate)
+    with pytest.raises(OSError):
+        m._own_create(tmp_path / ".t.tmp", src=src)
+
+
+def test_recovery_external_append_is_never_truncated(env, monkeypatch):
+    """52차 P0: 잠금을 따르지 않는 외부 writer 가 그 사이 이어 쓰면 잘라내기가 남의 증거를 지운다 → 길이가 안 맞으면 잘라내지 않음."""
+    m, tgt, run = env
+    m._REC_WARN.clear()
+    lp = tgt / ".claude" / "state" / "kit-merge-recovery.jsonl"
+    lp.write_text('{"stage": "intent", "dst": "a", "aside": "b"}\n', encoding="utf-8")
+    real = os.write
+    calls = {"n": 0}
+
+    def half_then_external(fd, b):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            w = real(fd, bytes(b[: len(b) // 2]))
+            with open(lp, "ab") as g:
+                g.write(b'{"external": 1}\n')
+            return w
+        return 0
+    monkeypatch.setattr(m.os, "write", half_then_external)
+    assert m._recovery_append(lp, {"stage": "intent", "dst": "x", "aside": "y"}) is False
+    monkeypatch.setattr(m.os, "write", real)
+    assert b'{"external": 1}' in lp.read_bytes()
+    assert any("잘라내지 않음" in w for w in m._REC_WARN)
+
+
+def test_extract_silent_hung_child_respects_deadline(env, monkeypatch, tmp_path):
+    """52차 P1: 출력 없이 멈춘 자식 — blocking read 뒤 deadline 검사만으로는 상한을 넘길 수 있다 → 감시 스레드가 종료·회수."""
+    import subprocess
+    import time
+    m, tgt, run = env
+    real_popen = subprocess.Popen
+
+    def hung(cmd, *a, **k):
+        return real_popen([sys.executable, "-c", "import time; time.sleep(60)"], *a, **k)
+    monkeypatch.setattr(m.subprocess, "Popen", hung)
+    t0 = time.monotonic()
+    why = m._extract_snapshot("HEAD", tmp_path / "out", time.monotonic() + 1.5)
+    assert time.monotonic() - t0 < 15 and why and "시간 초과" in why
+
+
+def test_run_tree_reap_unknown_without_psutil(tmp_path, monkeypatch):
+    import subprocess
+    m = _load()
+    monkeypatch.setitem(sys.modules, "psutil", None)                 # import psutil → ImportError
+    env = {k: os.environ[k] for k in ("SYSTEMROOT", "PATH", "TEMP", "TMP") if k in os.environ}
+    with pytest.raises(subprocess.TimeoutExpired) as ei:
+        m._run_tree([sys.executable, "-c", "import time; time.sleep(30)"], str(tmp_path), env, 1)
+    assert ei.value.reap == "psutil 없음"

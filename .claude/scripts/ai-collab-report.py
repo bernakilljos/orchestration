@@ -540,8 +540,15 @@ def cmd_report(rid: str, base: str = "", status: str = "", head_override: str = 
             print(f"[ai-collab] 경고: head {head[:8]} 는 {p} 의 지금 판(원격 {src[:8] or '확인 불가'})에 대한 응답 계약 미충족 — "
                   "그 판을 받기 전 커밋·리뷰가 본 커밋과 같음·출처 확인 불가 중 하나 → 재전달됩니다 "
                   "(판을 병합한 뒤의 작업 커밋으로 보고)", file=sys.stderr)
+    # 52차 P0: ⓐ 종전은 _ack·_save_state 뒤 inflight 에서 판을 읽어, ACK 로 inflight 에서 빠진 판의 보고 단계가 누락됐다 →
+    #   ACK 전에 받은 판(경로·전체 blob·세션·attempt)을 캡처 ⓑ 보고서 blob 을 남겨 실제 원격 반영(push)은 다음 확인에서 별도 이벤트
+    _eps = [_ep(_p, _e.get("blob", ""), _e.get("sid", ""), _e.get("n", 0))
+            for _p, _e in ((f".ai-collab/{_k}/{rid}.md", (st.get("inflight", {}).get(f".ai-collab/{_k}/{rid}.md") or {}))
+                           for _k in ("reviews", "requests")) if _e.get("blob")]
+    _rb = _git("hash-object", str(out))
     st["requests"][rid] = {"head_commit": head, "base_commit": base, "range_tip": tip, "status": status,
                            "report": f"reports/{rid}.md", "reported_at": now, "reviewed": False, "items_sig": sig,
+                           **({"report_blob": _rb, "report_eps": _eps} if _rb else {}),
                            **({"answered": answered} if answered else {}),
                            **({"head_override": True, "head_override_reason": reason} if head_override else {})}
     st["last_head"] = tip          # 마지막 «작업» 커밋 · 이 보고서를 올리는 게시 커밋(.ai-collab/ 만 변경)은 그 뒤에 생긴다
@@ -555,12 +562,9 @@ def cmd_report(rid: str, base: str = "", status: str = "", head_override: str = 
             else:                                # R375 40차 P1: 전체판 검증 필요 판 = read 증거 없으면 확정 X (보고는 게시)
                 print(f"[ai-collab] 처리 확정 보류: {rpath} 는 전체판 검증 필요 — `read {rpath}` 로 전체판을 받은 뒤 ack",
                       file=sys.stderr)
-    _save_state(st)
-    for _kind in ("reviews", "requests"):                # 51차: 받은(inflight) 판에 보고 단계 연결 · 받은 판 없으면 기록 X
-        _p = f".ai-collab/{_kind}/{rid}.md"
-        _b = (st.get("inflight", {}).get(_p) or {}).get("blob")
-        if _b:
-            _timeline("report", _p, _b, status=status, head=head[:12])
+    _save_state(st)                                      # 실패 = 예외 → report-generated 기록 X
+    for _e in _eps:
+        _timeline_ep("report-generated", _e, status=status, head=head[:12], report_blob=_rb[:12])
     cmd_queue(quiet=True)    # R354: 보고 직후 남은 일 큐 갱신
     print(f"[ai-collab] {out.relative_to(ROOT)} · {base[:8]}..{head[:8]} · 파일 {len(files)} · 상태 {status}")
     return 0
@@ -1138,6 +1142,7 @@ def cmd_poll() -> int:
 
 @_locked
 def _poll_apply() -> int:
+    _PENDING_DELIV.clear()
     st = _state()
     seen = st.setdefault("seen", {})
     inflight = st.setdefault("inflight", {})
@@ -1235,8 +1240,17 @@ def _poll_apply() -> int:
             ent["read_blob"], ent["read_sid"] = blob, ent["sid"]
         inflight[path] = ent
         changed = True
-        _LAST_DELIVERED.append(_cid(path, blob))
-        _timeline("deliver", path, blob, redelivery=same)
+        _e = _ep(path, blob, ent["sid"], ent["n"])
+        _PENDING_DELIV.append(_e)
+        _timeline_ep("delivery-attempt", _e, redelivery=same)   # 52차: 상태 저장·출력 전 = 시도 (전달 확정 아님)
+    # 52차 P0: 보고서의 실제 원격 반영 — 원격 reports/<ID>.md blob = 보고 때 남긴 blob 이면 report-pushed (1회)
+    for _rid, _ent in (st.get("requests") or {}).items():
+        if isinstance(_ent, dict) and _ent.get("report_blob") and not _ent.get("report_pushed_at") and \
+                _report_blobs().get(f".ai-collab/reports/{_rid}.md") == _ent["report_blob"]:
+            _ent["report_pushed_at"] = now.isoformat(timespec="seconds")
+            changed = True
+            for _e in _ent.get("report_eps") or []:
+                _timeline_ep("report-pushed", _e, report_blob=_ent["report_blob"][:12])
     _gc_save()
     _write_pending_cache([f"- {'리뷰' if '/reviews/' in p else '지시'} {Path(p).stem}: 미처리 (`{p}`)"
                           for p in [x["path"] for x in new] + busy], ok=True)
@@ -1255,6 +1269,10 @@ def _poll_apply() -> int:
               f"{f' (보고됨·미확정 {len(reported)}건 · ' + (f'남은 실행 가능 항목 {left} → next-actions collab)' if left >= 0 else '재개 큐 기록 실패 — stderr·state.json queue_error)') if reported else ''}")
         return 3
     print(json.dumps(new, ensure_ascii=False, indent=1))
+    sys.stdout.flush()                                   # 출력 실패 = 예외 → delivered 기록 X
+    for _e in _PENDING_DELIV:                            # 52차: 상태 저장·출력까지 성공한 판만 «전달됨»
+        _timeline_ep("delivered", _e)
+        _LAST_DELIVERED.append(_e)
     return 0
 
 
@@ -1686,6 +1704,7 @@ def cmd_wait(interval: float = 300.0, max_sec: float = 7 * 86400.0) -> int:
     rc = 3
     try:                                       # 43차: 잠금을 잡은 뒤의 모든 단계(계측·루프·정리)는 이 try 안 → 예외에도 반납
         try:
+            _LAST_DELIVERED.clear()                # 52차: 이전 호출의 전달 혼입 방지 (실행 시작마다 초기화)
             _wait_gap_record(tag)
         except Exception as e:  # noqa: BLE001 — 계측 실패가 대기 자체를 막지 않게 (기록만)
             print(f"[ai-collab] 재대기 공백 계측 실패: {type(e).__name__}", file=sys.stderr)
@@ -1697,9 +1716,9 @@ def cmd_wait(interval: float = 300.0, max_sec: float = 7 * 86400.0) -> int:
             if rc in (0, 4):                   # 전달·BLOCKED 로 끝남 = 세션이 처리 후 다시 켜야 함 → 끝난 시각 기록 (세션별 파일)
                 _atomic_json(_wait_exit_path(tag), {"at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                                                     "rc": rc, "session": tag, "pid": os.getpid(),
-                                                    "cids": list(dict.fromkeys(_LAST_DELIVERED))})   # 51차: 상관 ID
-                for c in dict.fromkeys(_LAST_DELIVERED):
-                    _timeline_cid("exit", c, rc=rc)
+                                                    "eps": list(_LAST_DELIVERED)})   # 52차: 전달 단위 키
+                for _e in _LAST_DELIVERED:
+                    _timeline_ep("exit", _e, rc=rc)
         except OSError:
             pass
         finally:
@@ -1753,44 +1772,55 @@ def _wait_gap_record(tag: str) -> None:
         gp.parent.mkdir(parents=True, exist_ok=True)
         with open(gp, "a", encoding="utf-8") as f:
             f.write(json.dumps({"exit_at": ex["at"], "exit_rc": ex.get("rc"), "restart_at": now.isoformat(timespec="seconds"),
-                                "gap_sec": round(gap, 1), "session": tag, "cids": ex.get("cids") or []},
+                                "gap_sec": round(gap, 1), "session": tag, "eps": ex.get("eps") or []},
                                ensure_ascii=False) + "\n")
-        for c in ex.get("cids") or []:                   # 51차: 전달 → 재대기 연결 (상관 ID)
-            _timeline_cid("rewait", c, gap_sec=round(gap, 1))
+        for _e in ex.get("eps") or []:                   # 전달 → 재대기 연결 (같은 전달 단위 키)
+            if isinstance(_e, dict):
+                _timeline_ep("rewait", _e, gap_sec=round(gap, 1))
         path.unlink(missing_ok=True)
         print(f"[ai-collab] 재대기 공백 {int(gap)}초 (직전 루프 종료 {ex['at']} → 지금 재시작)", file=sys.stderr)
     except (OSError, ValueError, TypeError):
         pass
 
 
-_LAST_DELIVERED: list = []   # 51차: 이 프로세스(루프)가 전달한 상관 ID
+_LAST_DELIVERED: list = []   # 이 루프가 «전달됨» 으로 확정한 전달 단위 키 (cmd_wait 시작마다 초기화)
+_PENDING_DELIV: list = []    # 이번 poll 의 전달 시도 (출력 성공 뒤 delivered)
+_TL_STEPS = ("delivery-attempt", "delivered", "exit", "rewait", "report-generated", "report-pushed")
+_TL_WARNED: set = set()
 
 
-def _cid(path: str, blob: str) -> str:
-    """상관 ID = <요청 ID>@<판 blob 앞 12자> (같은 요청의 다른 판은 다른 ID · 같은 판 재전달은 같은 ID)."""
-    return f"{Path(path).stem}@{(blob or '')[:12]}"
+def _ep(path: str, blob: str, session: str, attempt) -> dict:
+    """R375 52차 P1 전달 단위 키 — 경로·전체 blob·세션·attempt (종전 요청 stem + blob 12자는 재전달·다른 세션을 섞었다)."""
+    return {"path": path, "blob": blob or "", "session": session or "", "attempt": int(attempt or 0)}
+
+
+def _ep_key(e: dict) -> str:
+    return f"{e.get('path')}|{e.get('blob')}|{e.get('session')}|{e.get('attempt')}"
 
 
 def _timeline_path() -> Path:
     return WAIT_DIR.parent.parent / "logs" / "ai-collab-timeline.jsonl"
 
 
-def _timeline(step: str, path: str, blob: str, **extra) -> None:
-    _timeline_cid(step, _cid(path, blob), **extra)
+def _tl_warn(kind: str, e: Exception) -> None:
+    """계측 실패는 작업을 막지 않되 진단 가능하게 (종류별 1회 stderr)."""
+    if kind not in _TL_WARNED:
+        _TL_WARNED.add(kind)
+        print(f"[ai-collab] 타임라인 {kind} 실패({type(e).__name__}) — 작업은 계속 · 계측 누락", file=sys.stderr)
 
 
-def _timeline_cid(step: str, cid: str, **extra) -> None:
-    """R375 51차 (사용자 추가 지시 10 · 운영 관측성): 협업 단계(deliver·exit·rewait·report)를 상관 ID 로 append-only 기록 +
-    공용 trace(lib/trace.py · kind collab) 에도 같은 ID 로 남김. 계측 실패는 대기·보고를 막지 않음 (조용히 0건 · 꾸며 넣지 않음)."""
-    row = {"at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "cid": cid, "step": step,
-           "session": _session_tag(), **extra}
+def _timeline_ep(step: str, e: dict, **extra) -> None:
+    """R375 51·52차 (사용자 추가 지시 10 · 운영 관측성): 협업 단계를 전달 단위 키로 append-only 기록 + 공용 trace(kind collab).
+    단계: delivery-attempt(상태 저장·출력 전) · delivered(출력 성공) · exit · rewait · report-generated(상태 저장 성공) · report-pushed(원격 blob 일치)."""
+    row = {"at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "step": step, **e,
+           "rid": Path(e.get("path") or "").stem, **extra}
     try:
         tp = _timeline_path()
         tp.parent.mkdir(parents=True, exist_ok=True)
         with open(tp, "a", encoding="utf-8") as f:
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
-    except OSError:
-        pass
+    except OSError as ex:
+        _tl_warn("파일 기록", ex)
     if WAIT_DIR != ROOT / ".claude" / "state" / "ai-collab-wait.d":
         return                                       # 시험 등으로 state 를 격리한 실행 = 공용 trace(운영 DB) 에 쓰지 않음
     try:
@@ -1801,57 +1831,111 @@ def _timeline_cid(step: str, cid: str, **extra) -> None:
             mod = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(mod)
             sys.modules[name] = mod
-        sys.modules[name].emit("collab", step, "info", trace_id="collab:" + cid, detail=extra or None)
-    except Exception:  # noqa: BLE001 — 공용 trace 실패 = 파일 기록만
-        pass
+        tid = "collab:" + hashlib_sha1(_ep_key(e))
+        if sys.modules[name].emit("collab", step, "info", trace_id=tid, detail={**e, **extra}) == "none":
+            raise OSError("trace 기록 0건")
+    except Exception as ex:  # noqa: BLE001 — 공용 trace 실패 = 파일 기록만
+        _tl_warn("공용 trace", ex)
 
 
-def timeline_summary(rows: list) -> list:
-    """상관 ID 별 단계 시각 → 구간 지연(초). 기록 없는 구간 = None (미측정 · 0 으로 쓰지 않음).
-    구간: 전달→루프 종료(deliver_exit) · 종료→재대기(exit_rewait) · 전달→보고(deliver_report)."""
-    by: dict = {}
-    for r in rows:
-        if not isinstance(r, dict) or not r.get("cid") or not r.get("step"):
-            continue
+def hashlib_sha1(text: str) -> str:
+    import hashlib
+    return hashlib.sha1(text.encode("utf-8")).hexdigest()[:16]
+
+
+def _read_timeline(max_bytes: int = None) -> tuple:
+    """타임라인을 끝에서 max_bytes(AI_COLLAB_TIMELINE_MAX_BYTES · 기본 8MB) 만 줄 단위로 읽음 → (행, 정보).
+    정보 = {"truncated": 앞부분 생략, "bad": 해석 불가 줄 수, "error": 읽기 실패} — 불완전 조회를 숨기지 않음."""
+    if max_bytes is None:
         try:
-            t = datetime.fromisoformat(r["at"])
-        except (KeyError, ValueError, TypeError):
+            max_bytes = max(1024, int(os.environ.get("AI_COLLAB_TIMELINE_MAX_BYTES", 8 * 1024 * 1024)))
+        except ValueError:
+            max_bytes = 8 * 1024 * 1024
+    rows, info = [], {"truncated": False, "bad": 0, "error": ""}
+    try:
+        with open(_timeline_path(), "rb") as f:
+            size = f.seek(0, 2)
+            if size > max_bytes:
+                f.seek(size - max_bytes)
+                f.readline()                             # 잘린 첫 줄 버림
+                info["truncated"] = True
+            else:
+                f.seek(0)
+            for ln in f:
+                try:
+                    rows.append(json.loads(ln.decode("utf-8")))
+                except (ValueError, UnicodeDecodeError):
+                    info["bad"] += 1
+    except FileNotFoundError:
+        pass
+    except OSError as e:
+        info["error"] = type(e).__name__
+    return rows, info
+
+
+def timeline_summary(rows: list) -> tuple:
+    """전달 단위(경로·전체 blob·세션·attempt) 별 구간 지연(초) → (결과, 무효 행 수).
+    구간: 전달→종료 · 종료→재대기 · 전달→보고 생성 · 보고 생성→원격 반영. 각 단계는 앞 단계 «이후» 의 첫 기록만 연결 —
+    앞 단계가 없거나 순서가 뒤집히면 None(판별 불가 · 0 으로 쓰지 않음). 시각은 시간대가 있는 ISO 만 (naive 섞임 = 무효)."""
+    by, bad = {}, 0
+    for r in rows:
+        ok = (isinstance(r, dict) and r.get("step") in _TL_STEPS and isinstance(r.get("path"), str) and r.get("path")
+              and isinstance(r.get("blob"), str) and r.get("blob") and isinstance(r.get("session"), str)
+              and isinstance(r.get("attempt"), int) and isinstance(r.get("at"), str))
+        t = None
+        if ok:
+            try:
+                t = datetime.fromisoformat(r["at"])
+            except ValueError:
+                t = None
+        if not ok or t is None or t.tzinfo is None:
+            bad += 1
             continue
-        d = by.setdefault(r["cid"], {})
-        if r["step"] == "deliver":
-            d.setdefault("deliver", t)                   # 첫 전달 기준
-        else:
-            d[r["step"]] = max(d.get(r["step"], t), t) if r["step"] == "report" else d.get(r["step"], t)
+        by.setdefault(_ep_key(r), {"rid": Path(r["path"]).stem, "blob": r["blob"], "session": r["session"],
+                                   "attempt": r["attempt"], "ev": []})["ev"].append((t, r["step"]))
+
+    def first_after(ev, step, after):
+        c = [t for t, s in ev if s == step and (after is None or t >= after)]
+        return min(c) if c else None
 
     def span(a, b):
-        return round((b - a).total_seconds(), 1) if a and b and b >= a else None
+        return round((b - a).total_seconds(), 1) if a is not None and b is not None else None
     out = []
-    for cid, d in by.items():
-        out.append({"cid": cid, "deliver_exit": span(d.get("deliver"), d.get("exit")),
-                    "exit_rewait": span(d.get("exit"), d.get("rewait")),
-                    "deliver_report": span(d.get("deliver"), d.get("report"))})
-    return out
+    for key, d in by.items():
+        ev = d["ev"]
+        dl = first_after(ev, "delivered", None)
+        ex = first_after(ev, "exit", dl) if dl else None
+        rw = first_after(ev, "rewait", ex) if ex else None
+        rg = first_after(ev, "report-generated", dl) if dl else None
+        rp = first_after(ev, "report-pushed", rg) if rg else None
+        out.append({"rid": d["rid"], "blob": d["blob"], "session": d["session"], "attempt": d["attempt"],
+                    "attempt_only": dl is None and any(s == "delivery-attempt" for _, s in ev),
+                    "deliver_exit": span(dl, ex), "exit_rewait": span(ex, rw),
+                    "deliver_report": span(dl, rg), "report_push": span(rg, rp)})
+    return out, bad
 
 
 def cmd_timeline(rid: str = "") -> int:
-    rows = []
-    try:
-        for ln in _timeline_path().read_text(encoding="utf-8").splitlines():
-            try:
-                rows.append(json.loads(ln))
-            except ValueError:
-                continue
-    except OSError:
-        pass
-    res = [x for x in timeline_summary(rows) if not rid or x["cid"].split("@")[0] == rid]
+    rows, info = _read_timeline()
+    res, bad = timeline_summary(rows)
+    res = [x for x in res if not rid or x["rid"] == rid]
+    notes = ([f"앞부분 생략(상한 초과)"] if info["truncated"] else []) + \
+            ([f"해석 불가 줄 {info['bad'] + bad}"] if info["bad"] + bad else []) + \
+            ([f"읽기 실패 {info['error']}"] if info["error"] else [])
+    if notes:
+        print("[ai-collab] 불완전 조회: " + " · ".join(notes))
     if not res:
-        print("[ai-collab] 단계 지연: 미측정 (상관 ID 기록 없음)")
+        print("[ai-collab] 단계 지연: 미측정 (전달 기록 없음)")
         return 3
-    f = lambda v: "미측정" if v is None else f"{v:.0f}초"
+    f = lambda v: "판별 불가" if v is None else f"{v:.0f}초"
     for x in res:
-        print(f"[ai-collab] {x['cid']} · 전달→종료 {f(x['deliver_exit'])} · 종료→재대기 {f(x['exit_rewait'])} · "
-              f"전달→보고 {f(x['deliver_report'])}")
-    return 0
+        head = f"{x['rid']}@{x['blob'][:12]} · 세션 {x['session'][:8] or '?'} · attempt {x['attempt']}"
+        if x["attempt_only"]:
+            print(f"[ai-collab] {head} · 전달 시도만 기록(출력·저장 확정 없음)")
+            continue
+        print(f"[ai-collab] {head} · 전달→종료 {f(x['deliver_exit'])} · 종료→재대기 {f(x['exit_rewait'])} · "
+              f"전달→보고 {f(x['deliver_report'])} · 보고→원격 반영 {f(x['report_push'])}")
+    return 0 if not notes else 1
 
 
 def cmd_wait_gaps() -> int:

@@ -754,12 +754,23 @@ def _own_create(path: Path, data: bytes = None, fsync: bool = False, src: Path =
         st = os.fstat(fd)
         _OWNED[str(path)] = (st.st_dev, st.st_ino)
         if src is not None:
+            # 52차 P0: 청크 복사 중 원본이 바뀌거나 링크로 교체되면 섞인 내용이 될 수 있다 → 열기 전 lstat·연 뒤 fstat·복사 후 fstat 신원·크기·수정 시각이
+            #   모두 같아야 함 (다르면 OSError = 쓰지 않음) · 링크 원본 거부
+            import stat as _st
+            l0 = os.lstat(src)
+            if not _st.S_ISREG(l0.st_mode) or getattr(l0, "st_file_attributes", 0) & 0x400:
+                raise OSError(22, "원본이 일반 파일이 아님(링크 등)")
+            sig = lambda x: (x.st_dev, x.st_ino, x.st_size, x.st_mtime_ns)
             with open(src, "rb") as f:
+                if sig(os.fstat(f.fileno())) != sig(l0):
+                    raise OSError(5, "원본이 열기 전후로 바뀜")
                 while True:
                     chunk = f.read(_COPY_CHUNK)
                     if not chunk:
                         break
                     _write_all(fd, chunk)
+                if sig(os.fstat(f.fileno())) != sig(l0) or sig(os.lstat(src)) != sig(l0):
+                    raise OSError(5, "원본이 복사 중 바뀜 — 불변 스냅샷 아님")
         else:
             _write_all(fd, data)
         if fsync:
@@ -787,6 +798,46 @@ def _own_check(path: Path) -> bool:
 # 51차: 정리 중 남의 파일로 확인돼 되돌리지 못하면 격리 이름으로 남기고 _REC_WARN 에 기록 (요약 표시 · 삭제 X)
 
 
+def _win_delete_if_ident(path: Path, ident) -> "bool | None":
+    """R375 52차 P0 (Windows): 경로를 핸들로 열어(링크 안 따라감) 그 핸들의 신원(볼륨 일련번호·파일 인덱스)이 생성 때와 같을 때만
+    같은 핸들에 삭제 표시(FileDispositionInfo) — 확인과 삭제가 같은 파일 객체라 그 사이 경로를 바꿔도 남의 파일을 지우거나 옮기지 않음.
+    → True 삭제 · False 다른 파일(손대지 않음) · None 판정·삭제 불가(호출부가 대체 경로)."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+    except ImportError:
+        return None
+
+    class _FID(ctypes.Structure):                       # FILE_ID_INFO — Python os.stat 의 st_dev·st_ino 와 같은 원천 (실측: 32비트 일련번호는 다름)
+        _fields_ = [("vol", ctypes.c_ulonglong), ("fid", ctypes.c_ubyte * 16)]
+    try:
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.CreateFileW.restype = wintypes.HANDLE
+        k32.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD,
+                                    wintypes.DWORD, wintypes.HANDLE]
+        k32.GetFileInformationByHandleEx.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+        k32.SetFileInformationByHandle.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+        k32.CloseHandle.argtypes = [wintypes.HANDLE]
+    except (OSError, AttributeError):
+        return None
+    DELETE, READ_ATTR, SHARE_ALL, OPEN_EXISTING = 0x00010000, 0x80, 0x7, 3
+    FLAGS = 0x00200000 | 0x02000000                      # OPEN_REPARSE_POINT (링크 안 따라감) · BACKUP_SEMANTICS
+    h = k32.CreateFileW(str(path), DELETE | READ_ATTR, SHARE_ALL, None, OPEN_EXISTING, FLAGS, None)
+    if h is None or h == wintypes.HANDLE(-1).value:
+        return None
+    try:
+        info = _FID()
+        if not k32.GetFileInformationByHandleEx(h, 18, ctypes.byref(info), ctypes.sizeof(info)):   # 18 = FileIdInfo
+            return None
+        idx = int.from_bytes(bytes(info.fid), "little")
+        if (info.vol, idx) != (ident[0], ident[1]):
+            return False                                 # 지금 그 경로는 다른 파일 — 손대지 않음 (이동도 X)
+        flag = ctypes.c_ubyte(1)
+        return True if k32.SetFileInformationByHandle(h, 4, ctypes.byref(flag), 1) else None
+    finally:
+        k32.CloseHandle(h)
+
+
 def _own_unlink(path: Path) -> None:
     """내가 만든 임시 파일만 지움 — 지금 그 경로의 파일 신원이 생성 때와 같을 때만 (부모 교체·다른 실행이 같은 이름을 만든 경우 보존).
     51차 P0: 종전 lstat → unlink 사이에 경로를 남의 파일로 바꾸면 그 파일을 지웠다 (확인-사용 경합) →
@@ -802,6 +853,10 @@ def _own_unlink(path: Path) -> None:
         return
     if (st.st_dev, st.st_ino) != ident:
         return
+    if os.name == "nt":                                  # 52차 P0: 핸들 기반 신원 확인 삭제 (남의 파일 이동 없음)
+        if _win_delete_if_ident(path, ident) is not None:
+            return
+    # 대체 경로(POSIX · Windows 판정 불가): 격리 이름 이동 후 재확인 — 남의 파일이면 되돌림 (한계: 이동 자체는 일어남)
     import uuid
     q = Path(path).with_name(f".{Path(path).name}.kit-drop.{uuid.uuid4().hex[:16]}")
     try:
@@ -979,13 +1034,29 @@ def _recovery_append(lp, rec: dict) -> bool:
                 return False
             try:
                 start = os.fstat(fd).st_size
+                data = line.encode("utf-8")
+                done = [0]
                 try:
-                    _write_all(fd, line.encode("utf-8"))
+                    view = memoryview(data)
+                    while view:
+                        n = os.write(fd, view)
+                        if n <= 0:
+                            raise OSError(5, "쓰기가 진행되지 않음(짧은 쓰기)")
+                        done[0] += n
+                        view = view[n:]
                     os.fsync(fd)
                 except OSError:
+                    # 52차 P0: 잠금을 따르지 않는 외부 writer 가 그 사이 이어 썼으면 잘라내기가 남의 증거를 지운다 →
+                    #   지금 길이 = 시작 길이 + 내가 쓴 바이트일 때만 잘라냄 · 아니면 손대지 않고 경고 (기존 증거 임의 절단 금지)
                     try:
-                        os.ftruncate(fd, start)
-                        os.fsync(fd)
+                        cur = os.fstat(fd).st_size
+                        if cur == start + done[0]:
+                            if done[0]:
+                                os.ftruncate(fd, start)
+                                os.fsync(fd)
+                        else:
+                            _REC_WARN.append(f"{lp}: 복구 원장 기록 실패 · 그 사이 다른 기록이 붙어 잘라내지 않음"
+                                             f"(시작 {start}·내 쓰기 {done[0]}·현재 {cur}) — 마지막 줄 손상 가능 · 확인 필요")
                     except OSError as e2:
                         _REC_WARN.append(f"{lp}: 복구 원장 부분 행 잘라내기 실패({type(e2).__name__}) — 마지막 줄 손상 가능 · 확인 필요")
                     return False
@@ -1980,7 +2051,8 @@ def _extract_snapshot(head: str, dest: Path, deadline: float):
             except subprocess.TimeoutExpired:
                 why = "커밋 판 추출 시간 초과(git 종료 대기)"
     except (OSError, tarfile.TarError) as e:
-        why = why or f"커밋 판 풀기 실패({type(e).__name__})"
+        # 52차: 감시 스레드가 deadline 에 git 을 끊으면 tar 가 ReadError — 원인은 «시간 초과» (풀기 실패로 잘못 분류하던 것)
+        why = why or ("커밋 판 추출 시간 초과" if timed_out["v"] else f"커밋 판 풀기 실패({type(e).__name__})")
     finally:
         if proc.poll() is None:
             try:
@@ -2015,23 +2087,28 @@ def _run_tree(cmd, cwd: str, env: dict, timeout: float):
         out, _ = proc.communicate(timeout=timeout)
         return proc.returncode, out
     except subprocess.TimeoutExpired:
-        kids = []
+        kids, reap = [], "ok"
         try:
             import psutil
             kids = psutil.Process(proc.pid).children(recursive=True)
-        except Exception:  # noqa: BLE001 — psutil 없음·이미 종료 = 직계만
-            kids = []
+        except ImportError:
+            reap = "psutil 없음"
+        except Exception as e:  # noqa: BLE001 — 접근 거부·이미 종료 등 = 손자 확인 불가
+            reap = f"자식 목록 조회 실패({type(e).__name__})"
         for k in kids:
             try:
                 k.kill()
-            except Exception:  # noqa: BLE001
-                pass
+            except Exception as e:  # noqa: BLE001
+                if type(e).__name__ != "NoSuchProcess":
+                    reap = f"손자 종료 실패({type(e).__name__})"
         proc.kill()
         try:
             proc.communicate(timeout=10)
         except subprocess.SubprocessError:
             pass
-        raise
+        ex = subprocess.TimeoutExpired(cmd, timeout)
+        ex.reap = reap                                   # 52차: 손자 회수 확인 불가 = UNKNOWN 으로 판정문에 표시
+        raise ex
 
 
 _SL_CHILD = r"""
@@ -2100,8 +2177,10 @@ def _kit_statusline_verdict():
                 try:
                     rc, outb = _run_tree([sys.executable, "-E", "-X", "utf8", "-c", _SL_CHILD, str(td)], str(td), env, left)
                     res = json.loads(outb.decode("utf-8", "replace").strip().splitlines()[-1]) if rc == 0 else None
-                except subprocess.TimeoutExpired:
-                    res, v = None, (None, "격리 렌더 시간 초과 — 자식·손자 종료 (UNKNOWN)")
+                except subprocess.TimeoutExpired as te:
+                    _r = getattr(te, "reap", "ok")
+                    res, v = None, (None, "격리 렌더 시간 초과 — 자식·손자 종료 (UNKNOWN)" if _r == "ok"
+                                    else f"격리 렌더 시간 초과 — 자식 종료 · 손자 회수 확인 불가({_r}) (UNKNOWN)")
                 except (OSError, ValueError, IndexError) as e:
                     res, v = None, (None, f"격리 렌더 결과 해석 실패({type(e).__name__}) (UNKNOWN)")
                 if isinstance(res, dict):
