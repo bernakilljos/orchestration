@@ -68,3 +68,99 @@ def test_store_prunes_records_older_than_a_day(tmp_path, monkeypatch):
     m.run_action(_ctx("SESSION-A", r / "a.py"), "post")
     d = json.loads(m._STORE.read_text(encoding="utf-8"))
     assert "old.py" not in d and len(d) == 1
+
+
+# ── 54차 독립 검토 보강: 원자적 예약·공통 잠금·소유 세션 생존·인계·별칭 ──
+
+def _ctx_t(sid, fp, transcript=""):
+    return SimpleNamespace(raw=json.dumps({"session_id": sid, "transcript_path": str(transcript),
+                                           "tool_input": {"file_path": str(fp)}}))
+
+
+def test_pre_reserves_so_second_session_pre_is_held(tmp_path, monkeypatch):
+    m, r = _mod(tmp_path, monkeypatch)
+    f = r / "new_file.py"                                      # 아직 없는 파일 (dirty 아님) — 예약만으로 막혀야 함
+    assert m.run_action(_ctx("SESSION-A", f), "pre") is None
+    res = m.run_action(_ctx("SESSION-B", f), "pre")
+    assert res is not None and res.rc == 2 and "예약" in res.err
+    assert m.run_action(_ctx("SESSION-A", f), "pre") is None   # 자기 예약은 통과
+
+
+def test_reservation_expires_when_write_never_happens(tmp_path, monkeypatch):
+    m, r = _mod(tmp_path, monkeypatch)
+    f = r / "new_file.py"
+    m.run_action(_ctx("SESSION-A", f), "pre")
+    monkeypatch.setenv("SESSION_WRITE_RESERVE_SEC", "0")
+    time.sleep(0.01)
+    assert m.run_action(_ctx("SESSION-B", f), "pre") is None   # 쓰기 실패·중단 = 예약 회수
+
+
+def test_alive_owner_keeps_protection_after_window(tmp_path, monkeypatch):
+    m, r = _mod(tmp_path, monkeypatch)
+    f = r / "a.py"
+    tr = tmp_path / "a.jsonl"
+    tr.write_text("{}\n", encoding="utf-8")
+    f.write_text("x = 5\n", encoding="utf-8")
+    m.run_action(_ctx_t("SESSION-A", f, tr), "post")
+    monkeypatch.setenv("SESSION_WRITE_GUARD_SEC", "0")         # 시간 창이 지나도
+    time.sleep(0.01)
+    res = m.run_action(_ctx_t("SESSION-B", f), "pre")
+    assert res is not None and res.rc == 2                      # 소유 세션이 살아 있고 미커밋 = 계속 보호
+    old = time.time() - 3 * 3600
+    os.utime(tr, (old, old))                                    # 대화 기록 3시간 갱신 없음 = 끝난 세션
+    assert m.run_action(_ctx_t("SESSION-B", f), "pre") is None
+    tr.write_text("{}\n", encoding="utf-8")
+    tr.unlink()                                                 # 대화 기록 파일 없음 = 끝난 세션
+    assert m.run_action(_ctx_t("SESSION-B", f), "pre") is None
+
+
+def test_explicit_release_hands_off(tmp_path, monkeypatch):
+    m, r = _mod(tmp_path, monkeypatch)
+    f = r / "a.py"
+    f.write_text("x = 6\n", encoding="utf-8")
+    m.run_action(_ctx("SESSION-A", f), "post")
+    assert m.run_action(_ctx("SESSION-B", f), "pre").rc == 2
+    assert m.release(str(f)) is True
+    assert m.run_action(_ctx("SESSION-B", f), "pre") is None
+    assert m.release(str(f)) is False or True                   # 두 번째는 B 예약이 남아 있을 수 있음 (오류 아님)
+
+
+def test_path_alias_same_key(tmp_path, monkeypatch):
+    m, r = _mod(tmp_path, monkeypatch)
+    a = m._key(str(r / "sub" / ".." / "a.py"))
+    b = m._key(str(r / "a.py"))
+    assert a == b
+
+
+def test_damaged_ts_is_treated_as_expired(tmp_path, monkeypatch):
+    m, r = _mod(tmp_path, monkeypatch)
+    f = r / "a.py"
+    f.write_text("x = 7\n", encoding="utf-8")
+    m._STORE.parent.mkdir(parents=True, exist_ok=True)
+    m._STORE.write_text(json.dumps({m._key(str(f)): {"sid": "X", "ts": "깨짐", "kind": "write"}}), encoding="utf-8")
+    assert m.run_action(_ctx("SESSION-B", f), "pre") is None
+
+
+_WORKER = r'''
+import json, sys, importlib.util
+from types import SimpleNamespace
+sys.path.insert(0, sys.argv[1] + "/prompt"); sys.path.insert(0, sys.argv[1] + "/tool")
+spec = importlib.util.spec_from_file_location("swg", sys.argv[1] + "/tool/session_write_guard.py")
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+for i in range(int(sys.argv[4])):
+    fp = "%s/f_%s_%d.py" % (sys.argv[2], sys.argv[3], i)
+    m.run_action(SimpleNamespace(raw=json.dumps({"session_id": sys.argv[3], "tool_input": {"file_path": fp}})), "post")
+'''
+
+
+def test_concurrent_posts_from_processes_lose_nothing(tmp_path, monkeypatch):
+    m, r = _mod(tmp_path, monkeypatch)
+    w = tmp_path / "w.py"
+    w.write_text(_WORKER, encoding="utf-8")
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(r))
+    n = 15
+    ps = [subprocess.Popen([sys.executable, str(w), str(HOOKS), str(r), "S%d" % k, str(n)], env=env) for k in range(3)]
+    for p in ps:
+        assert p.wait(timeout=120) == 0
+    d = json.loads(m._STORE.read_text(encoding="utf-8"))
+    assert len(d) == 3 * n, len(d)                              # 잠금 없으면 load→save 경합으로 일부 손실

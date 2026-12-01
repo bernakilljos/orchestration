@@ -115,3 +115,98 @@ def test_item6_failure_only_in_full_run_is_blocked_not_regression(tmp_path):
     res = iv.regression_gate(r)
     assert res["status"] == "blocked" and res["full_only_failures"] and not res["new_failures"], res
     assert "순서·부하 의존" in res["reason"]
+
+
+# ── 54차 독립 검토: 재사용 만료 무한 연장·내용 지문·조회 실패·환경 변경·force_full·원자적 기록·실행 중 입력 변경 ──
+
+def _stamp(r):
+    return json.loads((r / iv.REGRESSION_STAMP).read_text(encoding="utf-8"))
+
+
+def test_54_reuse_does_not_extend_expiry(tmp_path):
+    r = _repo(tmp_path)
+    _touch_src(r, "e")
+    first = iv.regression_gate(r)
+    assert first["status"] == "pass" and first["tested_at"] == first["at"]
+    d = _stamp(r)
+    d["tested_at"] = d["at"] = d["tested_at"] - 5 * 3600            # 5시간 전 실제 시험
+    (r / iv.REGRESSION_STAMP).write_text(json.dumps(d), encoding="utf-8")
+    again = iv.regression_gate(r)
+    assert again.get("reused_from") and again["tested_at"] == d["tested_at"]   # 재사용해도 최초 시험 시각 유지
+    d = _stamp(r)
+    d["tested_at"] -= 2 * 3600                                       # 최초 시험이 7시간 전이면 (at 은 방금 갱신됐어도)
+    (r / iv.REGRESSION_STAMP).write_text(json.dumps(d), encoding="utf-8")
+    assert "reused_from" not in iv.regression_gate(r)                # 만료 = 새로 실행
+
+
+def test_54_same_size_and_mtime_content_change_is_detected(tmp_path):
+    r = _repo(tmp_path)
+    _touch_src(r, "c")
+    h = r / "src" / "helper.py"
+    h.write_text("V = 1\n", encoding="utf-8")
+    st = h.stat()
+    first = iv.regression_gate(r)
+    assert first["status"] == "pass"
+    h.write_text("V = 2\n", encoding="utf-8")                        # 같은 크기
+    os.utime(h, ns=(st.st_atime_ns, st.st_mtime_ns))                 # 같은 수정 시각
+    assert "reused_from" not in iv.regression_gate(r)
+
+
+def test_54_empty_fingerprint_never_reuses(tmp_path, monkeypatch):
+    r = _repo(tmp_path)
+    _touch_src(r, "z")
+    iv.regression_gate(r)
+    monkeypatch.setattr(iv, "_wt_code_fp", lambda c: "")             # 조회 실패
+    first = iv.regression_gate(r)
+    assert "reused_from" not in first
+    assert "reused_from" not in iv.regression_gate(r)               # 빈 값끼리 같아도 재사용 X
+    monkeypatch.undo()
+    monkeypatch.setattr(iv, "_gate_env_fp", lambda c: "")
+    assert "reused_from" not in iv.regression_gate(r)
+
+
+def test_54_env_or_head_change_invalidates(tmp_path, monkeypatch):
+    r = _repo(tmp_path)
+    _touch_src(r, "v")
+    iv.regression_gate(r)
+    assert iv.regression_gate(r).get("reused_from")
+    monkeypatch.setenv("REGRESSION_GATE_TIMEOUT_SEC", "1234")        # 게이트 관련 환경 변경
+    assert "reused_from" not in iv.regression_gate(r)
+    assert iv.regression_gate(r).get("reused_from")
+    (r / "README.md").write_text("x\n", encoding="utf-8")
+    _git(r, "add", "README.md")
+    _git(r, "commit", "-q", "-m", "head 이동")                       # 기준선(HEAD) 변경
+    _touch_src(r, "v")
+    assert "reused_from" not in iv.regression_gate(r)
+
+
+def test_54_force_full_never_reuses(tmp_path):
+    r = _repo(tmp_path)
+    _touch_src(r, "f")
+    iv.regression_gate(r)
+    assert "reused_from" not in iv.regression_gate(r, force_full=True)
+
+
+def test_54_stamp_written_atomically_without_leftovers(tmp_path):
+    r = _repo(tmp_path)
+    _touch_src(r, "a")
+    iv.regression_gate(r)
+    iv.regression_gate(r)
+    left = [p.name for p in (r / ".claude" / "state").iterdir() if p.name.endswith(".tmp")]
+    assert left == [] and _stamp(r)["status"] == "pass"
+
+
+def test_54_inputs_changed_during_run_is_not_reusable(tmp_path, monkeypatch):
+    r = _repo(tmp_path)
+    _touch_src(r, "m")
+    real = iv._wt_code_fp
+    calls = {"n": 0}
+
+    def fp(c):
+        calls["n"] += 1
+        return real(c) if calls["n"] == 1 else "wt:바뀜"             # 시험 뒤 재계산 때 다른 값
+    monkeypatch.setattr(iv, "_wt_code_fp", fp)
+    res = iv.regression_gate(r)
+    assert res["status"] == "pass" and res["reusable"] is False and "wt_code" in res["inputs_changed"]
+    monkeypatch.setattr(iv, "_wt_code_fp", real)
+    assert "reused_from" not in iv.regression_gate(r)               # 재사용 금지 기록이라 새로 실행

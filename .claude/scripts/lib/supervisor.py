@@ -218,8 +218,10 @@ def advance_all_pending(dry_run: bool = False, auto_execute: bool = True,
     #   점수 = 긴급 1000 + 대기 시간(시간당 10 · 상한 1500 → 오래 기다린 일반 goal 이 계속 밀리지 않음) + 사용자 질문 300 + 재발 수리 100
     #   의존 = source_ref 의 'after:<goal_id>' — 그 goal 이 끝나기(VERIFIED·FAILED) 전에는 이번 주기에서 건너뜀 (사유 기록)
     #   동점은 기존 순서(긴급 → 등록순) 유지 (안정 정렬)
+    #   54차 검토: 의존은 after:N 여러 개 전부 · 선행 FAILED = 실행하지 않고 사람 판단(보류 사유) · 없는 goal = 보류 · 순환 = 보류
     with sqlite3.connect(str(DB)) as c:
-        done_ids = {r[0] for r in c.execute("SELECT goal_id FROM goals WHERE status IN ('VERIFIED','FAILED')")}
+        status_of = {r[0]: r[1] for r in c.execute("SELECT goal_id, status FROM goals")}
+        refs = {r[0]: r[1] for r in c.execute("SELECT goal_id, source_ref FROM goals")}
     scored = []
     for row in rows:
         score, why = _queue_score(row, now)
@@ -227,9 +229,9 @@ def advance_all_pending(dry_run: bool = False, auto_execute: bool = True,
     scored.sort(key=lambda x: -x[0])
     rows = []
     for score, why, row in scored:
-        dep = _depends_on(row[3])
-        if dep and dep not in done_ids:
-            details.append({"goal_id": row[0], "action": f"skip(의존 goal {dep} 미완료)", "score": score})
+        block = _dependency_block(row[0], refs, status_of)
+        if block:
+            details.append({"goal_id": row[0], "action": f"skip({block})", "score": score})
             continue
         details.append({"goal_id": row[0], "action": "queue", "score": score, "why": why})
         rows.append(row)
@@ -318,7 +320,29 @@ def advance_all_pending(dry_run: bool = False, auto_execute: bool = True,
             "timestamp": now}
 
 
-_AGING_PER_H, _AGING_CAP, _URGENT_W, _QUESTION_W, _REPAIR_W = 10, 1500, 1000, 300, 100
+def _wenv(name: str, default: float) -> float:
+    try:
+        v = float(os.environ.get(name, ""))
+        return v if v >= 0 else default
+    except ValueError:
+        return default
+
+
+# 54차 검토: 고정 가중치 → 환경 변수로 정책화 (기본값은 종전과 같음 · 운영 동작 변경 없음).
+#   굶주림 상한: 일반 goal 은 대기 URGENT_W / AGING_PER_H 시간(기본 100시간)이 지나면 새로 들어오는 긴급 goal 보다 앞선다
+#   (긴급 goal 도 같은 속도로 나이 들므로, 먼저 온 긴급은 계속 앞서지만 «새로 계속 유입되는» 긴급은 일반 goal 을 무한히 밀지 못함).
+_AGING_PER_H = _wenv("SUPERVISOR_AGING_PER_H", 10)
+_AGING_CAP = _wenv("SUPERVISOR_AGING_CAP", 1500)
+_URGENT_W = _wenv("SUPERVISOR_URGENT_W", 1000)
+_QUESTION_W = _wenv("SUPERVISOR_QUESTION_W", 300)
+_REPAIR_W = _wenv("SUPERVISOR_REPAIR_W", 100)
+
+
+def starvation_bound_h() -> float | None:
+    """일반 goal 이 새로 유입되는 긴급 goal 을 앞서기까지의 최대 대기(시간) — 나이 가중치 0 이거나 상한이 긴급 가중치 이하면 None(상한 없음)."""
+    if _AGING_PER_H <= 0 or _AGING_CAP <= _URGENT_W:
+        return None
+    return _URGENT_W / _AGING_PER_H
 
 
 def _queue_score(row, now: int) -> tuple:
@@ -348,6 +372,44 @@ def _depends_on(source_ref) -> int:
     import re
     m = re.search(r"(?:^|[\s,;|])after:(\d+)", source_ref or "")
     return int(m.group(1)) if m else 0
+
+
+def _depends_all(source_ref) -> list:
+    """54차 검토: 'after:<id>' 전부 (중복 제거·순서 유지) — 종전 _depends_on 은 첫 번째만 봤다."""
+    import re
+    out = []
+    for m in re.finditer(r"(?:^|[\s,;|])after:(\d+)", source_ref or ""):
+        g = int(m.group(1))
+        if g not in out:
+            out.append(g)
+    return out
+
+
+def _dependency_block(goal_id: int, refs: dict, status_of: dict) -> str:
+    """실행을 막는 의존 사유 (없으면 '') — 없는 goal · 순환 · 선행 실패 · 선행 미완료 (선행 VERIFIED 만 통과)."""
+    deps = _depends_all(refs.get(goal_id))
+    if not deps:
+        return ""
+    # 순환: goal_id 에서 의존을 따라가다 자신으로 돌아오면 순환 (방문 상한 = goal 수)
+    stack, seen = list(deps), set()
+    while stack:
+        g = stack.pop()
+        if g == goal_id:
+            return "순환 의존 — 사람 판단 필요"
+        if g in seen or g not in refs:
+            continue
+        seen.add(g)
+        stack.extend(_depends_all(refs.get(g)))
+    missing = [g for g in deps if g not in status_of]
+    if missing:
+        return "의존 goal %s 없음 — 사람 판단 필요" % ",".join(map(str, missing))
+    failed = [g for g in deps if status_of.get(g) == "FAILED"]
+    if failed:
+        return "선행 goal %s 실패 — 자동 진행 안 함 · 사람 판단 필요" % ",".join(map(str, failed))
+    pending = [g for g in deps if status_of.get(g) != "VERIFIED"]
+    if pending:
+        return "의존 goal %s 미완료" % ",".join(map(str, pending))
+    return ""
 
 
 def _heal_module():
@@ -380,8 +442,11 @@ def _try_claim_goal(goal_id: int, worker_id: str = "supervisor:auto", lease_s: i
     lease_s 초과 claim 은 stale 로 간주 · 다른 워커가 take-over 가능 (만료 복구).
     반환: True = claim 성공 · False = 이미 다른 워커가 처리 중."""
     import sqlite3 as _s
+    import uuid as _uuid
     now = int(time.time())
     stale_cutoff = now - lease_s
+    # 54차 검토: 소유 토큰 — 같은 worker_id 를 여러 프로세스가 써도 claim 마다 고유 (해제는 자기 토큰일 때만)
+    token = "%s#%d-%s" % (worker_id, os.getpid(), _uuid.uuid4().hex[:10])
     try:
         with _s.connect(str(DB), timeout=10, isolation_level="IMMEDIATE") as c:
             # 컬럼 lazy add (idempotent)
@@ -395,22 +460,33 @@ def _try_claim_goal(goal_id: int, worker_id: str = "supervisor:auto", lease_s: i
                 "UPDATE goals SET executor_claim_by=?, executor_claim_at=? "
                 "WHERE goal_id=? AND (executor_claim_by IS NULL OR executor_claim_by='' "
                 "OR executor_claim_at < ?)",
-                (worker_id, now, goal_id, stale_cutoff)
+                (token, now, goal_id, stale_cutoff)
             )
-            return cur.rowcount == 1
+            if cur.rowcount == 1:
+                _CLAIM_TOKENS[goal_id] = token
+                return True
+            return False
     except Exception:
         return False
 
 
-def _release_claim(goal_id: int) -> None:
-    """실행 완료 후 claim 해제 (다른 워커가 다음 사이클에 재사용 가능)."""
+_CLAIM_TOKENS: dict = {}
+
+
+def _release_claim(goal_id: int, token: str | None = None) -> bool:
+    """실행 완료 후 claim 해제 — 54차 검토: 자기 소유 토큰일 때만 (lease 만료 뒤 다른 워커가 가져간 claim 을
+    이전 실행자가 풀지 못하게). 토큰을 모르면 해제하지 않는다 (lease 만료로 회수됨). 반환 = 실제 해제 여부."""
     import sqlite3 as _s
+    tok = token or _CLAIM_TOKENS.pop(goal_id, None)
+    if not tok:
+        return False
     try:
         with _s.connect(str(DB), timeout=10) as c:
-            c.execute("UPDATE goals SET executor_claim_by=NULL, executor_claim_at=0 WHERE goal_id=?",
-                      (goal_id,))
+            cur = c.execute("UPDATE goals SET executor_claim_by=NULL, executor_claim_at=0 WHERE goal_id=? AND executor_claim_by=?",
+                            (goal_id, tok))
+            return cur.rowcount == 1
     except Exception:
-        pass
+        return False
 
 
 def _should_auto_execute(goal_id: int) -> bool:

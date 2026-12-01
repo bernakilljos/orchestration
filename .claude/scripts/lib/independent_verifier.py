@@ -715,12 +715,56 @@ def _wt_code_fp(cwd: Path) -> str:
             continue
         if path.startswith((".claude/state/", ".claude/logs/", ".claude/context-cache/")) or "__pycache__/" in path:
             continue                                  # 실행 상태·게이트 자신의 결과(regression-gate.json 등)는 시험 입력이 아님 (실측: 매 실행 지문 변경)
+        # 54차 검토: 크기·mtime 만으로는 같은 크기·같은 시각 변경을 놓친다 → 내용 해시 (대상 = 미스테이징·미추적 코드뿐이라 적다)
         try:
-            st = (cwd / path).stat()
-            rows.append("%s|%s|%d|%d" % (ln[:2], path, st.st_size, st.st_mtime_ns))
+            h = hashlib.sha1()
+            with open(cwd / path, "rb") as f:
+                for chunk in iter(lambda: f.read(1 << 20), b""):
+                    h.update(chunk)
+            rows.append("%s|%s|%s" % (ln[:2], path, h.hexdigest()))
         except OSError:
-            rows.append("%s|%s|-" % (ln[:2], path))
+            return ""                                 # 읽기 실패 = 지문 불명 → 재사용 안 함 (빈 값끼리 같다고 보지 않음)
     return "wt:" + hashlib.sha1("\n".join(sorted(rows)).encode("utf-8")).hexdigest()
+
+
+def _gate_env_fp(cwd: Path) -> str:
+    """54차 검토: 재사용 조건 = 같은 실행 환경·검증 정책·기준선 — Python 판·pytest 판·게이트 관련 환경 변수·
+    이 검증기 파일 내용(정책)·HEAD(기준선 비교 대상). 하나라도 못 얻으면 빈 값 → 재사용 안 함."""
+    import hashlib
+    head = (_run_git_in(cwd, ["rev-parse", "HEAD"]) or "").strip()
+    if not head:
+        return ""
+    try:
+        pol = hashlib.sha1(Path(__file__).read_bytes()).hexdigest()
+    except OSError:
+        return ""
+    try:
+        import pytest as _pt
+        ptv = getattr(_pt, "__version__", "?")
+    except Exception:  # noqa: BLE001 — pytest 없으면 판 불명으로 기록 (시험 자체가 실패할 것)
+        ptv = "none"
+    envs = sorted("%s=%s" % (k, v) for k, v in os.environ.items()
+                  if k.startswith(("REGRESSION_GATE_", "ORCA_GATE_")) and k != "REGRESSION_GATE_NO_REUSE" or k == "PYTHONPATH")
+    raw = "|".join([sys.version, ptv, pol, head] + envs)
+    return "env:" + hashlib.sha1(raw.encode("utf-8")).hexdigest()
+
+
+def _write_stamp(cwd: Path, res: Dict[str, Any]) -> None:
+    """54차 검토: stamp 원자적 기록 — 임시 파일에 다 쓰고 os.replace (중간에 끊겨도 반쪽 JSON 이 남지 않음)."""
+    stamp = cwd / REGRESSION_STAMP
+    stamp.parent.mkdir(parents=True, exist_ok=True)
+    tmp = stamp.with_name("%s.%d.tmp" % (stamp.name, os.getpid()))
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(json.dumps(res, ensure_ascii=False, indent=1))
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, stamp)
+    finally:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
 
 
 def _gate_history_append(cwd: Path, res: Dict[str, Any]) -> None:
@@ -1494,7 +1538,9 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
     res: Dict[str, Any] = {"tree": tree, "code_tree": code_fingerprint(cwd), "at": int(_t.time()), "changed_code": code,
                            "tests": [], "failures": [], "baseline_failures": [], "new_failures": []}
     res["conditions_start"] = _gate_conditions()          # 개선 15
-    res["wt_code"] = _wt_code_fp(cwd)                     # 항목 6: 재사용 판정용 작업 트리 코드 상태
+    res["wt_code"] = _wt_code_fp(cwd)                     # 항목 6: 재사용 판정용 작업 트리 코드 상태 (내용 해시)
+    res["env_fp"] = _gate_env_fp(cwd)                     # 54차: 실행 환경·정책·HEAD
+    res["tested_at"] = res["at"]                          # 54차: 실제로 시험을 돌린 시각 (재사용해도 바뀌지 않음 · 만료 기준)
     _prev = {}
     try:   # R352: 직전 게이트들의 '실행 중 commit 증가량' 이력을 이어받음 (메모리 판정의 예상 사용량 근거)
         _prev = json.loads((cwd / REGRESSION_STAMP).read_text(encoding="utf-8"))
@@ -1505,14 +1551,17 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
     # R375 원장 항목 6 체크포인트: 같은 스테이징 트리·같은 코드 지문으로 이미 통과했으면 다시 돌리지 않고 그 결과를 재사용
     #   (커밋 훅 거부 등으로 같은 내용 게이트를 또 부르면 25분 전체 회귀 반복 · 실측) — 트리·지문이 하나라도 바뀌면 무효 ·
     #   6시간 넘은 결과·통과 아닌 결과는 재사용 X · REGRESSION_GATE_NO_REUSE=1 이면 항상 새로 실행
+    #   54차: 만료는 최초 실제 시험 시각(tested_at · 재사용으로 연장 X) 기준 · 지문·환경 지문이 빈 값(조회 실패)이면 재사용 X ·
+    #   실행 중 입력이 바뀐 결과(reusable False)는 재사용 X
     if (isinstance(_prev, dict) and tree and _prev.get("tree") == tree and _prev.get("code_tree") == res["code_tree"]
-            and _prev.get("status") == "pass" and _prev.get("wt_code") == res["wt_code"] and not force_full and os.environ.get("REGRESSION_GATE_NO_REUSE") != "1"
-            and 0 <= int(_t.time()) - int(_prev.get("at") or 0) <= 6 * 3600):
+            and _prev.get("status") == "pass" and res["wt_code"] and _prev.get("wt_code") == res["wt_code"]
+            and res["env_fp"] and _prev.get("env_fp") == res["env_fp"] and _prev.get("reusable", True) is not False
+            and not force_full and os.environ.get("REGRESSION_GATE_NO_REUSE") != "1"
+            and 0 <= int(_t.time()) - int(_prev.get("tested_at") or 0) <= 6 * 3600):
         reused = dict(_prev)
         reused["reused_from"] = _prev.get("at")
-        reused["at"] = int(_t.time())
-        stamp = cwd / REGRESSION_STAMP
-        stamp.write_text(json.dumps(reused, ensure_ascii=False, indent=1), encoding="utf-8")
+        reused["at"] = int(_t.time())                     # 이번 호출 시각 (기록용) · tested_at 은 그대로
+        _write_stamp(cwd, reused)
         _gate_history_append(cwd, reused)
         return reused
     try:
@@ -1655,9 +1704,15 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
             bad = [r for r in perf.get("items", []) if r.get("verdict") != "pass"]
             res["reason"] = "속도 검사 실패: " + " · ".join(
                 "%s %sms (%s)" % (r["name"], r.get("ms"), r.get("reason") or "측정 실패") for r in bad)
-    stamp = cwd / REGRESSION_STAMP
-    stamp.parent.mkdir(parents=True, exist_ok=True)
-    stamp.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
+    # 54차: 실행 전후 입력 일치 확인 — 시험 도중 작업 트리 코드·스테이징·HEAD 가 바뀌었으면 결과는 남기되 재사용 금지
+    #   (다른 세션이 작업 트리를 고칠 수 있어 상태를 실패로 바꾸지는 않는다 · 커밋 훅은 스테이징 트리 해시로 따로 대조)
+    if res.get("status") not in ("skip",) and tree:
+        after = {"tree": (_run_git_in(cwd, ["write-tree"]) or "").strip(), "wt_code": _wt_code_fp(cwd), "env_fp": _gate_env_fp(cwd)}
+        changed = [k for k in ("tree", "wt_code", "env_fp") if not after[k] or after[k] != res.get(k)]
+        if changed:
+            res["reusable"] = False
+            res["inputs_changed"] = changed
+    _write_stamp(cwd, res)
     _gate_history_append(cwd, res)                        # 개선 15: 회차 비교 이력
     try:  # §78 회귀 결과를 현재 요청 추적에 (근거 = regression-gate.json)
         import importlib.util as ilu
