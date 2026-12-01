@@ -274,27 +274,29 @@
       "items_sig": "94f8ac673544"
     },
     "R375": {
-      "head_commit": "e76332cc6355b5795ad5370fe68a51892ec4e6bf",
-      "base_commit": "0718845622deb37fe0b50f89bb9df6b95a97a096",
-      "range_tip": "e76332cc6355b5795ad5370fe68a51892ec4e6bf",
+      "head_commit": "e568c009cb7d695286d81d64818f2eb76877d093",
+      "base_commit": "e76332cc6355b5795ad5370fe68a51892ec4e6bf",
+      "range_tip": "e568c009cb7d695286d81d64818f2eb76877d093",
       "status": "PARTIAL",
       "report": "reports/R375.md",
-      "reported_at": "2026-12-01T12:26:25+00:00",
+      "reported_at": "2026-12-01T14:12:08+00:00",
       "reviewed": false,
       "items_sig": "dd510b0d2f7e",
-      "report_blob": "31e603b16a15095f2142f868ecdc8f4cf658d6cb",
+      "report_blob": "e043749a52bddbb23a9c69c2877de199afcf5ea8",
       "report_eps": [
         {
           "path": ".ai-collab/reviews/R375.md",
-          "blob": "4d6e2e6a95a34c4140b600866044fd744f876c85",
+          "blob": "cf0b0dfd5eda1f30c8c46e442aa1cbb5887448fa",
           "session": "3188621148ac",
-          "attempt": 1
+          "attempt": 2
         }
       ],
-      "report_pushed_at": "2026-12-01T12:27:06+00:00"
+      "answered": {
+        ".ai-collab/reviews/R375.md": "cf0b0dfd5eda1f30c8c46e442aa1cbb5887448fa"
+      }
     }
   },
-  "last_head": "e76332cc6355b5795ad5370fe68a51892ec4e6bf",
+  "last_head": "e568c009cb7d695286d81d64818f2eb76877d093",
   "seen": {
     ".ai-collab/requests/R329.md": "02f50b98f2798e1038348bd6b6b8696a3c7c6f90",
     ".ai-collab/requests/R332.md": "37119dbcac04fc796584685ce8f8186ad5144911",
@@ -319,7 +321,7 @@
     ".ai-collab/reviews/R354.md": "9e4d909cb0246bb632287eec81db086852a9d62f",
     ".ai-collab/requests/R375.md": "09e9bedaca3d4b80d91edd429f6a1807616f83db"
   },
-  "last_poll_hit": "2026-12-01T11:31:20+00:00",
+  "last_poll_hit": "2026-12-01T13:58:44+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -341,7 +343,7 @@
     "R351": "f8000065585ac4d6f6d5e2e8af0c3fa7e5ea5c83",
     "R353": "c839445a89b6943ee02158de3075848c1f6dd940",
     "R354": "be25922efa600c839e07676bd6e40396773dcd7b",
-    "R375": "e76332cc6355b5795ad5370fe68a51892ec4e6bf"
+    "R375": "e568c009cb7d695286d81d64818f2eb76877d093"
   },
   "inflight": {
     ".ai-collab/requests/R347.md": {
@@ -432,10 +434,10 @@
       "n": 3
     },
     ".ai-collab/reviews/R375.md": {
-      "blob": "4d6e2e6a95a34c4140b600866044fd744f876c85",
-      "at": "2026-12-01T12:27:06+00:00",
-      "n": 1,
-      "first": "2026-12-01T10:41:37+00:00",
+      "blob": "cf0b0dfd5eda1f30c8c46e442aa1cbb5887448fa",
+      "at": "2026-12-01T13:58:44+00:00",
+      "n": 2,
+      "first": "2026-12-01T12:57:33+00:00",
       "wh": "e76332cc6355b5795ad5370fe68a51892ec4e6bf",
       "sid": "3188621148ac",
       "frr": true
@@ -836,6 +838,54 @@
       "first_at": "2026-12-01T12:27:12+00:00",
       "owner": "claude",
       "legacy": "10cd86a378b9"
+    },
+    "a8f18f4aa8fb00d5": {
+      "rid": "R375",
+      "prio": "P1",
+      "text": "M01: ai_registry.preferred_for._first는 tier 첫 모델만 선택하며 context_window 검증 없음, fallback_chain도 tokens 인자를 사용하지 않음. 실제 M01 15개 중 resource 3개 실패(82점). 모든 경로에서 활성/능력/입력+출력 여유 context 검증을 공통 적용, 가능한 모델 없으면 명시적 분할/보류(임의 모델 강제 금지), 기존 정상 tier 우선순위 보존. 실제 호출 소비자까지 확인, 경계/미등록/장애/전부 부족 시험. 95 목표, 기존 15개 동일 비교.",
+      "first_at": "2026-12-01T12:58:13+00:00",
+      "owner": "claude",
+      "legacy": "807256ca6546"
+    },
+    "ba0f399347097728": {
+      "rid": "R375",
+      "prio": "P1",
+      "text": "M06: quality-baseline.m06의 names=list(hooks.keys())와 set 비교는 dict 키가 유일하므로 중복 검출 불가능. 97.7점 및 nodup=1은 검증 불가. 기존 dispatcher 계측 생산자에서 호출 단위 순서/횟수/correlation ID 보존, 중복과 정당한 재시도 구분, 정책 차단과 실행 오류 구분. 2회 동일 hook fixture로 검출 증명. 기존 pre p95 1155.5ms/600ms 충족 89.02%, post p95 1420.07ms; profile import/스레드 대기 중첩 분리 후 표적 최적화. 보안 검사 제거 금지.",
+      "first_at": "2026-12-01T12:58:13+00:00",
+      "owner": "claude",
+      "legacy": "4ae543632c92"
+    },
+    "3c13d617556a1875": {
+      "rid": "R375",
+      "prio": "P1",
+      "text": "M05: m05는 turns의 usage NULL을 0으로 합산하고 per_turn percentile에도 포함, 잘못된 ts를 since로 대체해 기간 내 포함. session-history-db turns는 uuid PK 및 request_id 별도이므로 동일 provider 요청의 복수 assistant 기록 usage 중복 가능성을 원본 비식별 표본과 대조(중복 확정 아님). 14582 turns/43 typed prompts/56억 cache read 토큰은 비용/성공당 수치로 확정 금지. 실제 request 단위 중복/누락/서브에이전트/기간 경계/작업 귀속 검증, read-only DB 연결 및 제한된 조회, 성공 분모 별도. 기존 cache read/write 구분 유지.",
+      "first_at": "2026-12-01T12:58:13+00:00",
+      "owner": "claude",
+      "legacy": "b04256b0d060"
+    },
+    "1b300d1ac57dbfbf": {
+      "rid": "R375",
+      "prio": "P1",
+      "text": "변이: independent_verifier 빈 지문 재사용 금지 제거 변이가 살아남음(12/13=92.31%). 실제 재사용 소비자 경로에서 빈/손상 지문 fixture로 거부 검증, 동일 변이 재실행 및 정상 캐시 재사용 보존. equivalent 여부 근거 명시.",
+      "first_at": "2026-12-01T12:58:13+00:00",
+      "owner": "claude",
+      "legacy": "0193c3114e5e"
+    },
+    "8df4da0f136b7be5": {
+      "rid": "R375",
+      "prio": "P1",
+      "text": "M02/03/04/07: M02 미제출, 승인 비용 내 독립 rubric 20사례 또는 차단 근거. M03 100은 기존 SLO 있는 일부 작업만, 실제 질문 p95 79.9초(n33), 작업 중 23초(n15) 개선 우선. M04 stdin 2종 CPU/RSS 누락, 동일 입력 안전한 계측으로 보완. M07 설치 전파 4건만 관측, 운영 5종 UNKNOWN 유지. 실제 Windows 안전한 정상/재시작/동시/무결성 증거, 위험 장애 유발 금지. 각 증거의 HEAD는 이전 커밋이며 dirty tree 가능성 있으므로 tested tree/실행 코드 해시 및 최신 변경 영향 재검증. quality-baseline의 R375 고정 산출물명은 기존 호환 유지하며 요청/실행 ID 동적화 검토, 과거 증거 덮어쓰기 금지.",
+      "first_at": "2026-12-01T12:58:13+00:00",
+      "owner": "claude",
+      "legacy": "563109fd2415"
+    },
+    "b30b3fbf21ed8d0e": {
+      "rid": "R375",
+      "prio": "P1",
+      "text": "VISUAL: PNG는 block_screen_capture로 차단 보고. 우회/Hook 해제 금지. 기존 허용 PTY/비식별 transcript 또는 사용자가 직접 제공한 캡처만 사용, 실제 화면 확인 전 UX 점수 보류. profile 함수 표는 flame graph 대체로 인정하되 CPU sampling 아님. 의존성 150노드/258간선/미해결 동적 13개, _common.py fan-in 73은 결함 자체 아님; 실제 변경 영향과 import 비용 대조, bash/동적 미확인 명시. 기존 59차 manifest 및 증거 경로 유지.",
+      "first_at": "2026-12-01T12:58:13+00:00",
+      "owner": "claude",
+      "legacy": "c31e6dfbd273"
     }
   }
 }
