@@ -77,12 +77,23 @@ def wait_memory(limit_pct: float, max_wait: float, poll: float = 15.0) -> dict:
         time.sleep(poll)
 
 
-def run_once(cmd: list, cwd: Path, timeout: float, poll: float = 0.5) -> dict:
-    """명령 1회 — wall · 트리 CPU(마지막으로 본 PID 별 누적값 합) · 트리 최대 RSS · rc."""
+def run_once(cmd: list, cwd: Path, timeout: float, poll: float = 0.5, stdin_bytes: bytes | None = None) -> dict:
+    """명령 1회 — wall · 트리 CPU(마지막으로 본 PID 별 누적값 합) · 트리 최대 RSS · rc.
+    62차: stdin_bytes 를 주면 표준 입력으로 넘김 (상태줄·pre 같은 stdin 작업도 같은 트리 CPU·RSS 계측)."""
     env = {**os.environ, "PYTHONIOENCODING": "utf-8", "CLAUDE_PROJECT_DIR": str(cwd)}
     t0 = time.time()
     p = subprocess.Popen(cmd, cwd=str(cwd), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                         stdin=subprocess.PIPE if stdin_bytes is not None else None,
                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    if stdin_bytes is not None:
+        def _feed():
+            try:
+                p.stdin.write(stdin_bytes)
+                p.stdin.close()
+            except OSError:
+                pass
+        import threading as _thr
+        _thr.Thread(target=_feed, daemon=True).start()
     cpu, peak, timed_out = {}, 0, False
     try:
         import psutil

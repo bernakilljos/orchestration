@@ -1,0 +1,61 @@
+{
+ "metric": "M05",
+ "measured_at": "2026-12-01T08:55:16+00:00",
+ "sha": "70660971b49f1996dd476adf78f1e032de16b749",
+ "env": {
+  "os": "Windows-11-10.0.26300-SP0",
+  "python": "3.14.2",
+  "cpu_count": 16,
+  "ram_total_gb": 15.7,
+  "ram_used_pct": 69.1,
+  "python_procs": 10,
+  "claude_procs": 3
+ },
+ "window_days": 7.0,
+ "turns": 14582,
+ "typed_prompts": 43,
+ "sessions": 3,
+ "totals": {
+  "input_tokens": 28679,
+  "output_tokens": 18888223,
+  "cache_read": 5601467333,
+  "cache_create": 48396124
+ },
+ "cache_read_share_of_input": 0.9914,
+ "per_turn_total_p50": 344966.0,
+ "per_turn_total_p95": 701292.55,
+ "per_typed_prompt_total": 131832101.4,
+ "turns_with_zero_usage": 0,
+ "by_model": {
+  "claude-haiku-5-5": {
+   "turns": 19,
+   "input_tokens": 38,
+   "output_tokens": 23655,
+   "cache_read": 1015048,
+   "cache_create": 626002
+  },
+  "claude-opus-5-5": {
+   "turns": 14514,
+   "input_tokens": 28243,
+   "output_tokens": 18842066,
+   "cache_read": 5595027204,
+   "cache_create": 47368259
+  },
+  "claude-haiku-4-5-20251001": {
+   "turns": 49,
+   "input_tokens": 398,
+   "output_tokens": 22502,
+   "cache_read": 5425081,
+   "cache_create": 401863
+  }
+ },
+ "budget": null,
+ "score": "UNKNOWN",
+ "score_reason": "토큰 예산 정본 없음 (기존 요구사항·설정에서 찾지 못함) — 실측값만 제출 · 누락(usage 0)은 0 으로 세지 않고 따로 표시",
+ "limits": [
+  "성공 판정이 기록에 없어 '성공당' 분모는 직접 입력 수 근사",
+  "서브에이전트 usage 는 별도 transcript — sessions.db 적재 범위만",
+  "동일 모델·입력 A/B 는 유료 호출 필요 (승인 범위 밖 — 미실시)"
+ ],
+ "measure_wall_s": 0.62
+}

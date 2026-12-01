@@ -1,52 +1,71 @@
 {
  "metric": "M05",
- "measured_at": "2026-12-01T08:55:16+00:00",
- "sha": "70660971b49f1996dd476adf78f1e032de16b749",
+ "measured_at": "2026-12-01T13:10:05+00:00",
+ "sha": "3ad942e1d6d2f8a42d223d95870eac8c12cadd85",
+ "code_state": {
+  "head": "3ad942e1d6d2f8a42d223d95870eac8c12cadd85",
+  "dirty_files": 14,
+  "work_tree_code_sha256": "1d89a032e061691483e2a059738a3b6ff7cb77dd66ac3a075bbf13984f882806"
+ },
  "env": {
   "os": "Windows-11-10.0.26300-SP0",
   "python": "3.14.2",
   "cpu_count": 16,
   "ram_total_gb": 15.7,
-  "ram_used_pct": 69.1,
-  "python_procs": 10,
-  "claude_procs": 3
+  "ram_used_pct": 72.5,
+  "python_procs": 12,
+  "claude_procs": 3,
+  "cpu_busy_pct_1s": 97.1
  },
  "window_days": 7.0,
- "turns": 14582,
+ "turns": 6772,
+ "raw_records": 15506,
+ "duplicate_request_records": 8734,
+ "usage_missing": 0,
+ "bad_ts_excluded": 0,
+ "subagent_requests": 85,
+ "unit": "provider 요청(request_id) 단위 · request_id 없는 기록은 기록 단위",
  "typed_prompts": 43,
  "sessions": 3,
  "totals": {
-  "input_tokens": 28679,
-  "output_tokens": 18888223,
-  "cache_read": 5601467333,
-  "cache_create": 48396124
+  "input_tokens": 13401,
+  "output_tokens": 7123669,
+  "cache_read": 2611346853,
+  "cache_create": 21286677
  },
- "cache_read_share_of_input": 0.9914,
- "per_turn_total_p50": 344966.0,
- "per_turn_total_p95": 701292.55,
- "per_typed_prompt_total": 131832101.4,
- "turns_with_zero_usage": 0,
+ "cache_read_share_of_input": 0.9919,
+ "per_turn_total_p50": 344986.0,
+ "per_turn_total_p95": 702608.1,
+ "per_typed_prompt_total": 61390014.0,
+ "turns_with_zero_usage": 1,
  "by_model": {
-  "claude-haiku-5-5": {
-   "turns": 19,
-   "input_tokens": 38,
-   "output_tokens": 23655,
-   "cache_read": 1015048,
-   "cache_create": 626002
-  },
   "claude-opus-5-5": {
-   "turns": 14514,
-   "input_tokens": 28243,
-   "output_tokens": 18842066,
-   "cache_read": 5595027204,
-   "cache_create": 47368259
+   "turns": 6741,
+   "input_tokens": 13201,
+   "output_tokens": 7102810,
+   "cache_read": 2608274946,
+   "cache_create": 20991482
+  },
+  "claude-haiku-5-5": {
+   "turns": 7,
+   "input_tokens": 14,
+   "output_tokens": 10558,
+   "cache_read": 459840,
+   "cache_create": 148621
   },
   "claude-haiku-4-5-20251001": {
-   "turns": 49,
-   "input_tokens": 398,
-   "output_tokens": 22502,
-   "cache_read": 5425081,
-   "cache_create": 401863
+   "turns": 23,
+   "input_tokens": 186,
+   "output_tokens": 10301,
+   "cache_read": 2612067,
+   "cache_create": 146574
+  },
+  "<synthetic>": {
+   "turns": 1,
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cache_read": 0,
+   "cache_create": 0
   }
  },
  "budget": null,
@@ -57,5 +76,5 @@
   "서브에이전트 usage 는 별도 transcript — sessions.db 적재 범위만",
   "동일 모델·입력 A/B 는 유료 호출 필요 (승인 범위 밖 — 미실시)"
  ],
- "measure_wall_s": 0.62
+ "measure_wall_s": 0.98
 }

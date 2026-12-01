@@ -248,3 +248,18 @@ def test_55_pytest_env_inputs_change_env_fingerprint(tmp_path, monkeypatch):
     assert iv._gate_env_fp(r) != base                       # 시험 선택에 영향 = 다른 지문 → 재사용 X
     monkeypatch.delenv("PYTEST_ADDOPTS")
     assert iv._gate_env_fp(r) == base
+
+
+def test_62_moved_or_damaged_stamp_with_empty_fingerprint_not_reused(tmp_path, monkeypatch):
+    """62차 변이 #3: 빈 지문 실행은 실행 뒤 점검(inputs_changed)으로도 막혀 이 줄만 지우는 변이가 살아남았다(정상 경로 등가) →
+    그 점검을 거치지 않은 stamp(옮겨 온 판·손상·옛 판)가 빈 wt_code 로 pass 를 담고 있어도 재사용 X — 이 줄이 유일한 방어."""
+    r = _repo(tmp_path)
+    _touch_src(r, "m3")
+    first = iv.regression_gate(r)
+    assert first["status"] == "pass"
+    st = json.loads((r / iv.REGRESSION_STAMP).read_text(encoding="utf-8"))
+    st["wt_code"] = ""                                               # 빈 지문인데 pass · reusable 표시 없음
+    st.pop("reusable", None)
+    (r / iv.REGRESSION_STAMP).write_text(json.dumps(st), encoding="utf-8")
+    monkeypatch.setattr(iv, "_wt_code_fp", lambda c: "")             # 지금도 조회 실패
+    assert "reused_from" not in iv.regression_gate(r)

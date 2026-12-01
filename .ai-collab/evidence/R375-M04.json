@@ -1,15 +1,21 @@
 {
  "metric": "M04",
- "measured_at": "2026-12-01T10:10:53+00:00",
- "sha": "3520b9d24574ed7aaa6083d42eb80a8148750e7f",
+ "measured_at": "2026-12-01T13:37:27+00:00",
+ "sha": "3ad942e1d6d2f8a42d223d95870eac8c12cadd85",
+ "code_state": {
+  "head": "3ad942e1d6d2f8a42d223d95870eac8c12cadd85",
+  "dirty_files": 15,
+  "work_tree_code_sha256": "1943e0791f50d003e1a3b4ad06d7d0e540aab9f2e02bb27042e6f5be86964a66"
+ },
  "env": {
   "os": "Windows-11-10.0.26300-SP0",
   "python": "3.14.2",
   "cpu_count": 16,
   "ram_total_gb": 15.7,
-  "ram_used_pct": 68.7,
-  "python_procs": 7,
-  "claude_procs": 3
+  "ram_used_pct": 60.8,
+  "python_procs": 8,
+  "claude_procs": 3,
+  "cpu_busy_pct_1s": 25.3
  },
  "runs_per_task": 10,
  "tasks": [
@@ -17,32 +23,32 @@
    "task": "상태줄 1회",
    "runs": 10,
    "failed": 0,
-   "tree_cpu_s_p50": null,
-   "peak_rss_mb_p50": null,
-   "peak_rss_mb_max": null
+   "tree_cpu_s_p50": 0.75,
+   "peak_rss_mb_p50": 50.0,
+   "peak_rss_mb_max": 58
   },
   {
    "task": "도구 호출 직전 검사",
    "runs": 10,
    "failed": 0,
-   "tree_cpu_s_p50": null,
-   "peak_rss_mb_p50": null,
-   "peak_rss_mb_max": null
+   "tree_cpu_s_p50": 0.25,
+   "peak_rss_mb_p50": 26.0,
+   "peak_rss_mb_max": 27
   },
   {
    "task": "협업 큐 조회",
    "runs": 10,
    "failed": 0,
-   "tree_cpu_s_p50": 0.28,
-   "peak_rss_mb_p50": 39.0,
-   "peak_rss_mb_max": 40
+   "tree_cpu_s_p50": 0.17,
+   "peak_rss_mb_p50": 31.0,
+   "peak_rss_mb_max": 33
   },
   {
    "task": "검증기 선택",
    "runs": 10,
    "failed": 0,
-   "tree_cpu_s_p50": 0.11,
-   "peak_rss_mb_p50": 20.0,
+   "tree_cpu_s_p50": 0.12,
+   "peak_rss_mb_p50": 19.0,
    "peak_rss_mb_max": 21
   }
  ],
@@ -51,7 +57,7 @@
  "score_reason": "작업당 CPU·RSS 예산 정본 없음 — 예산 근거 없이 점수 부여 금지(58차) · 기준선 실측만",
  "limits": [
   "트리 CPU = 0.05초 간격 표본 (짧은 자식 일부 누락 = 하한)",
-  "stdin 작업은 CPU 미측정(UNKNOWN)"
+  "짧은 작업(수백 ms)은 표본 간격 0.05초라 CPU 가 0 에 가깝게 잡힐 수 있음 (하한)"
  ],
- "measure_wall_s": 15.55
+ "measure_wall_s": 25.76
 }

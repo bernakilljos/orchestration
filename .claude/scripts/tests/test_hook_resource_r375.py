@@ -52,3 +52,16 @@ def test_resource_log_rotates_over_cap(tmp_path, monkeypatch):
     lp.write_bytes(b"x" * (5 * 1024 * 1024 + 1))
     m._write_resource_log("post", "Edit", 1.0, [])
     assert (lp.parent / "hook-resource.jsonl.1").exists() and lp.stat().st_size < 1024
+
+
+def test_62_calls_keep_order_duplicates_outcome_and_cid(tmp_path, monkeypatch):
+    """62차 M06: 이름 dict 는 같은 hook 2회 호출을 하나로 합침 → calls 에 호출 단위(순서·결과·상관 ID) 보존."""
+    m = _load()
+    monkeypatch.setattr(m, "ROOT", str(tmp_path))
+    (tmp_path / ".claude" / "logs").mkdir(parents=True)
+    m._write_resource_log("pre", "Bash", 5.0, [("a", 1.0, 0.5), ("a", 2.0, None), ("b", 1.0, 0.1)],
+                          ["ok", "block", "error"], "toolu_x")
+    row = json.loads((tmp_path / ".claude" / "logs" / "hook-resource.jsonl").read_text(encoding="utf-8"))
+    assert row["cid"] == "toolu_x"
+    assert [(c["seq"], c["name"], c["outcome"]) for c in row["calls"]] == [(0, "a", "ok"), (1, "a", "block"), (2, "b", "error")]
+    assert list(row["hooks"]) == ["a", "b"]                         # 종전 dict 는 호환 유지 (중복이 사라지는 것이 결함 원인)

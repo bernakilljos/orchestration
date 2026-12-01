@@ -1,15 +1,21 @@
 {
  "metric": "M03",
- "measured_at": "2026-12-01T10:10:53+00:00",
- "sha": "3520b9d24574ed7aaa6083d42eb80a8148750e7f",
+ "measured_at": "2026-12-01T13:37:26+00:00",
+ "sha": "3ad942e1d6d2f8a42d223d95870eac8c12cadd85",
+ "code_state": {
+  "head": "3ad942e1d6d2f8a42d223d95870eac8c12cadd85",
+  "dirty_files": 15,
+  "work_tree_code_sha256": "1943e0791f50d003e1a3b4ad06d7d0e540aab9f2e02bb27042e6f5be86964a66"
+ },
  "env": {
   "os": "Windows-11-10.0.26300-SP0",
   "python": "3.14.2",
   "cpu_count": 16,
   "ram_total_gb": 15.7,
-  "ram_used_pct": 68.7,
-  "python_procs": 7,
-  "claude_procs": 3
+  "ram_used_pct": 60.7,
+  "python_procs": 8,
+  "claude_procs": 3,
+  "cpu_busy_pct_1s": 26.6
  },
  "runs_per_task": 10,
  "tasks": [
@@ -17,82 +23,77 @@
    "task": "상태줄 1회",
    "runs": 10,
    "failed": 0,
-   "cold_ms": 618.0,
-   "warm_p50_ms": 629.0,
-   "warm_p95_ms": 747.4,
+   "cold_ms": 553.0,
+   "warm_p50_ms": 718.0,
+   "warm_p95_ms": 1187.0,
    "slo_ms": 900.0,
    "slo_source": "perf-budget.json",
-   "slo_ok_ratio": 1.0,
+   "slo_ok_ratio": 0.7,
    "raw": [
     {
-     "wall": 0.618,
+     "i": 0,
+     "wall": 0.553,
      "rc": 0,
-     "tree_cpu_sec": null,
-     "peak_tree_rss_mb": null,
-     "i": 0
+     "tree_cpu_sec": 1.17,
+     "peak_tree_rss_mb": 56,
+     "cpu_run_wall": 1.32
     },
     {
-     "wall": 0.733,
+     "i": 1,
+     "wall": 0.922,
      "rc": 0,
-     "tree_cpu_sec": null,
-     "peak_tree_rss_mb": null,
-     "i": 1
+     "tree_cpu_sec": 0.47,
+     "peak_tree_rss_mb": 48,
+     "cpu_run_wall": 0.77
     },
     {
-     "wall": 0.611,
+     "i": 2,
+     "wall": 1.195,
      "rc": 0,
-     "tree_cpu_sec": null,
-     "peak_tree_rss_mb": null,
-     "i": 2
+     "tree_cpu_sec": 0.53,
+     "peak_tree_rss_mb": 50,
+     "cpu_run_wall": 0.75
     },
     {
-     "wall": 0.617,
+     "i": 3,
+     "wall": 0.81,
      "rc": 0,
-     "tree_cpu_sec": null,
-     "peak_tree_rss_mb": null,
-     "i": 3
+     "tree_cpu_sec": 0.75,
+     "peak_tree_rss_mb": 49,
+     "cpu_run_wall": 1.08
     },
     {
-     "wall": 0.636,
+     "i": 4,
+     "wall": 0.575,
      "rc": 0,
-     "tree_cpu_sec": null,
-     "peak_tree_rss_mb": null,
-     "i": 4
+     "tree_cpu_sec": 1.23,
+     "peak_tree_rss_mb": 58,
+     "cpu_run_wall": 1.46
     },
     {
-     "wall": 0.584,
-     "rc": 0,
-     "tree_cpu_sec": null,
-     "peak_tree_rss_mb": null,
-     "i": 5
+     "i": 5,
+     "wall": 1.175,
+     "rc": 0
     },
     {
-     "wall": 0.757,
-     "rc": 0,
-     "tree_cpu_sec": null,
-     "peak_tree_rss_mb": null,
-     "i": 6
+     "i": 6,
+     "wall": 0.543,
+     "rc": 0
     },
     {
-     "wall": 0.651,
-     "rc": 0,
-     "tree_cpu_sec": null,
-     "peak_tree_rss_mb": null,
-     "i": 7
+     "i": 7,
+     "wall": 0.522,
+     "rc": 0
     },
     {
-     "wall": 0.599,
-     "rc": 0,
-     "tree_cpu_sec": null,
-     "peak_tree_rss_mb": null,
-     "i": 8
+     "i": 8,
+     "wall": 0.567,
+     "rc": 0
     },
     {
-     "wall": 0.629,
-     "rc": 0,
-     "tree_cpu_sec": null,
-     "peak_tree_rss_mb": null,
-     "i": 9
+     "i": 9,
+     "wall": 0.718,
+     "rc": 0
     }
    ]
   },
@@ -100,82 +101,77 @@
    "task": "도구 호출 직전 검사",
    "runs": 10,
    "failed": 0,
-   "cold_ms": 318.0,
-   "warm_p50_ms": 309.0,
-   "warm_p95_ms": 333.6,
+   "cold_ms": 443.0,
+   "warm_p50_ms": 241.0,
+   "warm_p95_ms": 255.8,
    "slo_ms": 600.0,
    "slo_source": "perf-budget.json",
    "slo_ok_ratio": 1.0,
    "raw": [
     {
-     "wall": 0.318,
+     "i": 0,
+     "wall": 0.443,
      "rc": 0,
-     "tree_cpu_sec": null,
-     "peak_tree_rss_mb": null,
-     "i": 0
+     "tree_cpu_sec": 0.19,
+     "peak_tree_rss_mb": 26,
+     "cpu_run_wall": 0.24
     },
     {
-     "wall": 0.33,
+     "i": 1,
+     "wall": 0.259,
      "rc": 0,
-     "tree_cpu_sec": null,
-     "peak_tree_rss_mb": null,
-     "i": 1
+     "tree_cpu_sec": 0.19,
+     "peak_tree_rss_mb": 26,
+     "cpu_run_wall": 0.25
     },
     {
-     "wall": 0.309,
+     "i": 2,
+     "wall": 0.247,
      "rc": 0,
-     "tree_cpu_sec": null,
-     "peak_tree_rss_mb": null,
-     "i": 2
+     "tree_cpu_sec": 0.25,
+     "peak_tree_rss_mb": 26,
+     "cpu_run_wall": 0.33
     },
     {
-     "wall": 0.28,
+     "i": 3,
+     "wall": 0.247,
      "rc": 0,
-     "tree_cpu_sec": null,
-     "peak_tree_rss_mb": null,
-     "i": 3
+     "tree_cpu_sec": 0.25,
+     "peak_tree_rss_mb": 27,
+     "cpu_run_wall": 0.34
     },
     {
-     "wall": 0.286,
+     "i": 4,
+     "wall": 0.205,
      "rc": 0,
-     "tree_cpu_sec": null,
-     "peak_tree_rss_mb": null,
-     "i": 4
+     "tree_cpu_sec": 0.38,
+     "peak_tree_rss_mb": 26,
+     "cpu_run_wall": 0.48
     },
     {
-     "wall": 0.316,
-     "rc": 0,
-     "tree_cpu_sec": null,
-     "peak_tree_rss_mb": null,
-     "i": 5
+     "i": 5,
+     "wall": 0.241,
+     "rc": 0
     },
     {
-     "wall": 0.325,
-     "rc": 0,
-     "tree_cpu_sec": null,
-     "peak_tree_rss_mb": null,
-     "i": 6
+     "i": 6,
+     "wall": 0.251,
+     "rc": 0
     },
     {
-     "wall": 0.336,
-     "rc": 0,
-     "tree_cpu_sec": null,
-     "peak_tree_rss_mb": null,
-     "i": 7
+     "i": 7,
+     "wall": 0.234,
+     "rc": 0
     },
     {
-     "wall": 0.307,
-     "rc": 0,
-     "tree_cpu_sec": null,
-     "peak_tree_rss_mb": null,
-     "i": 8
+     "i": 8,
+     "wall": 0.203,
+     "rc": 0
     },
     {
-     "wall": 0.307,
-     "rc": 0,
-     "tree_cpu_sec": null,
-     "peak_tree_rss_mb": null,
-     "i": 9
+     "i": 9,
+     "wall": 0.23,
+     "rc": 0
     }
    ]
   },
@@ -183,102 +179,77 @@
    "task": "협업 큐 조회",
    "runs": 10,
    "failed": 0,
-   "cold_ms": 410.0,
-   "warm_p50_ms": 390.0,
-   "warm_p95_ms": 432.0,
+   "cold_ms": 403.0,
+   "warm_p50_ms": 283.0,
+   "warm_p95_ms": 431.0,
    "slo_ms": 3000.0,
    "slo_source": "제안값(정본 없음)",
    "slo_ok_ratio": 1.0,
    "raw": [
     {
-     "wall": 0.41,
-     "tree_cpu_sec": 0.28,
-     "peak_tree_rss_mb": 39,
+     "i": 0,
+     "wall": 0.403,
      "rc": 0,
-     "timed_out": false,
-     "tail": "- R359#3 [external] MCP node 직접 실행 다음 세션 연결 실패 0 확인 (실패 시 --rollback)",
-     "i": 0
+     "tree_cpu_sec": 0.17,
+     "peak_tree_rss_mb": 33,
+     "cpu_run_wall": 0.25
     },
     {
-     "wall": 0.36,
-     "tree_cpu_sec": 0.23,
-     "peak_tree_rss_mb": 40,
+     "i": 1,
+     "wall": 0.409,
      "rc": 0,
-     "timed_out": false,
-     "tail": "- R359#3 [external] MCP node 직접 실행 다음 세션 연결 실패 0 확인 (실패 시 --rollback)",
-     "i": 1
+     "tree_cpu_sec": 0.17,
+     "peak_tree_rss_mb": 30,
+     "cpu_run_wall": 0.26
     },
     {
-     "wall": 0.44,
-     "tree_cpu_sec": 0.3,
-     "peak_tree_rss_mb": 40,
+     "i": 2,
+     "wall": 0.411,
      "rc": 0,
-     "timed_out": false,
-     "tail": "- R359#3 [external] MCP node 직접 실행 다음 세션 연결 실패 0 확인 (실패 시 --rollback)",
-     "i": 2
+     "tree_cpu_sec": 0.17,
+     "peak_tree_rss_mb": 32,
+     "cpu_run_wall": 0.27
     },
     {
-     "wall": 0.37,
-     "tree_cpu_sec": 0.28,
-     "peak_tree_rss_mb": 38,
+     "i": 3,
+     "wall": 0.439,
      "rc": 0,
-     "timed_out": false,
-     "tail": "- R359#3 [external] MCP node 직접 실행 다음 세션 연결 실패 0 확인 (실패 시 --rollback)",
-     "i": 3
+     "tree_cpu_sec": 0.19,
+     "peak_tree_rss_mb": 31,
+     "cpu_run_wall": 0.27
     },
     {
-     "wall": 0.39,
-     "tree_cpu_sec": 0.28,
-     "peak_tree_rss_mb": 39,
+     "i": 4,
+     "wall": 0.419,
      "rc": 0,
-     "timed_out": false,
-     "tail": "- R359#3 [external] MCP node 직접 실행 다음 세션 연결 실패 0 확인 (실패 시 --rollback)",
-     "i": 4
+     "tree_cpu_sec": 0.2,
+     "peak_tree_rss_mb": 30,
+     "cpu_run_wall": 0.26
     },
     {
-     "wall": 0.38,
-     "tree_cpu_sec": 0.27,
-     "peak_tree_rss_mb": 40,
-     "rc": 0,
-     "timed_out": false,
-     "tail": "- R359#3 [external] MCP node 직접 실행 다음 세션 연결 실패 0 확인 (실패 시 --rollback)",
-     "i": 5
+     "i": 5,
+     "wall": 0.231,
+     "rc": 0
     },
     {
-     "wall": 0.39,
-     "tree_cpu_sec": 0.22,
-     "peak_tree_rss_mb": 37,
-     "rc": 0,
-     "timed_out": false,
-     "tail": "- R359#3 [external] MCP node 직접 실행 다음 세션 연결 실패 0 확인 (실패 시 --rollback)",
-     "i": 6
+     "i": 6,
+     "wall": 0.283,
+     "rc": 0
     },
     {
-     "wall": 0.42,
-     "tree_cpu_sec": 0.28,
-     "peak_tree_rss_mb": 40,
-     "rc": 0,
-     "timed_out": false,
-     "tail": "- R359#3 [external] MCP node 직접 실행 다음 세션 연결 실패 0 확인 (실패 시 --rollback)",
-     "i": 7
+     "i": 7,
+     "wall": 0.259,
+     "rc": 0
     },
     {
-     "wall": 0.4,
-     "tree_cpu_sec": 0.23,
-     "peak_tree_rss_mb": 38,
-     "rc": 0,
-     "timed_out": false,
-     "tail": "- R359#3 [external] MCP node 직접 실행 다음 세션 연결 실패 0 확인 (실패 시 --rollback)",
-     "i": 8
+     "i": 8,
+     "wall": 0.26,
+     "rc": 0
     },
     {
-     "wall": 0.39,
-     "tree_cpu_sec": 0.34,
-     "peak_tree_rss_mb": 36,
-     "rc": 0,
-     "timed_out": false,
-     "tail": "- R359#3 [external] MCP node 직접 실행 다음 세션 연결 실패 0 확인 (실패 시 --rollback)",
-     "i": 9
+     "i": 9,
+     "wall": 0.258,
+     "rc": 0
     }
    ]
   },
@@ -286,114 +257,89 @@
    "task": "검증기 선택",
    "runs": 10,
    "failed": 0,
-   "cold_ms": 230.0,
-   "warm_p50_ms": 200.0,
-   "warm_p95_ms": 236.0,
+   "cold_ms": 188.0,
+   "warm_p50_ms": 282.0,
+   "warm_p95_ms": 394.2,
    "slo_ms": 1000.0,
    "slo_source": "제안값(정본 없음)",
    "slo_ok_ratio": 1.0,
    "raw": [
     {
-     "wall": 0.23,
-     "tree_cpu_sec": 0.11,
-     "peak_tree_rss_mb": 20,
+     "i": 0,
+     "wall": 0.188,
      "rc": 0,
-     "timed_out": false,
-     "tail": "3",
-     "i": 0
-    },
-    {
-     "wall": 0.2,
-     "tree_cpu_sec": 0.14,
-     "peak_tree_rss_mb": 19,
-     "rc": 0,
-     "timed_out": false,
-     "tail": "3",
-     "i": 1
-    },
-    {
-     "wall": 0.24,
      "tree_cpu_sec": 0.12,
      "peak_tree_rss_mb": 20,
-     "rc": 0,
-     "timed_out": false,
-     "tail": "3",
-     "i": 2
+     "cpu_run_wall": 0.22
     },
     {
-     "wall": 0.2,
-     "tree_cpu_sec": 0.16,
-     "peak_tree_rss_mb": 20,
+     "i": 1,
+     "wall": 0.141,
      "rc": 0,
-     "timed_out": false,
-     "tail": "3",
-     "i": 3
-    },
-    {
-     "wall": 0.18,
-     "tree_cpu_sec": 0.09,
+     "tree_cpu_sec": 0.19,
      "peak_tree_rss_mb": 21,
-     "rc": 0,
-     "timed_out": false,
-     "tail": "3",
-     "i": 4
+     "cpu_run_wall": 0.28
     },
     {
-     "wall": 0.2,
-     "tree_cpu_sec": 0.09,
-     "peak_tree_rss_mb": 20,
+     "i": 2,
+     "wall": 0.282,
      "rc": 0,
-     "timed_out": false,
-     "tail": "3",
-     "i": 5
+     "tree_cpu_sec": 0.19,
+     "peak_tree_rss_mb": 19,
+     "cpu_run_wall": 0.25
     },
     {
-     "wall": 0.15,
-     "tree_cpu_sec": 0.11,
-     "peak_tree_rss_mb": 20,
+     "i": 3,
+     "wall": 0.252,
      "rc": 0,
-     "timed_out": false,
-     "tail": "3",
-     "i": 6
-    },
-    {
-     "wall": 0.17,
      "tree_cpu_sec": 0.06,
      "peak_tree_rss_mb": 19,
-     "rc": 0,
-     "timed_out": false,
-     "tail": "3",
-     "i": 7
+     "cpu_run_wall": 0.16
     },
     {
-     "wall": 0.19,
-     "tree_cpu_sec": 0.09,
-     "peak_tree_rss_mb": 21,
+     "i": 4,
+     "wall": 0.275,
      "rc": 0,
-     "timed_out": false,
-     "tail": "3",
-     "i": 8
-    },
-    {
-     "wall": 0.23,
-     "tree_cpu_sec": 0.12,
+     "tree_cpu_sec": 0.08,
      "peak_tree_rss_mb": 19,
-     "rc": 0,
-     "timed_out": false,
-     "tail": "3",
-     "i": 9
+     "cpu_run_wall": 0.15
+    },
+    {
+     "i": 5,
+     "wall": 0.421,
+     "rc": 0
+    },
+    {
+     "i": 6,
+     "wall": 0.354,
+     "rc": 0
+    },
+    {
+     "i": 7,
+     "wall": 0.316,
+     "rc": 0
+    },
+    {
+     "i": 8,
+     "wall": 0.31,
+     "rc": 0
+    },
+    {
+     "i": 9,
+     "wall": 0.275,
+     "rc": 0
     }
    ]
   }
  ],
- "score_confirmed_slo": 100.0,
+ "score_confirmed_slo": 85.0,
  "score_note": "점수 = 기존 요구사항(perf-budget.json) SLO 가 있는 작업의 SLO 충족률 평균만 · 제안값 SLO 작업은 실측만(확정점수 보류)",
  "target": 95,
  "question_latency": "session-history-db.py --question-latency (실제 질문 응답 · 별도 증거)",
  "limits": [
-  "stdin 작업(상태줄·pre)은 subprocess.run 으로 wall 만 (트리 CPU 는 M04 에서 미측정 표시)",
+  "stdin 작업도 같은 run_once 계측 (62차 · 종전 wall 만)",
   "회귀 시험 시간과 별도 (제품 작업만)",
   "같은 PC 다른 세션 부하 포함 (env 기록)"
  ],
- "measure_wall_s": 15.55
+ "measure_wall_s": 25.76
 }

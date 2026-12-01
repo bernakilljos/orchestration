@@ -16,6 +16,7 @@ import argparse
 import json
 import os
 import platform
+import re
 import sqlite3
 import subprocess
 import sys
@@ -34,6 +35,25 @@ def _sha() -> str:
         return ""
 
 
+def _code_state() -> dict:
+    """62차: 증거의 HEAD 만으로는 미커밋 변경(dirty) 상태로 측정했는지 알 수 없음 → 실제 측정한 코드 상태 기록.
+    work_tree = 작업 트리 .claude/scripts·hooks·config 의 내용 해시(git stash create 없이 hash-object 로 계산) · dirty = HEAD 와 다른 파일 수."""
+    import hashlib
+    try:
+        out = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain", "--", ".claude/scripts", ".claude/hooks", ".claude/config"],
+                             capture_output=True, text=True, timeout=30).stdout.splitlines()
+        files = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-co", "--exclude-standard", "--", ".claude/scripts", ".claude/hooks",
+                                ".claude/config"], capture_output=True, text=True, timeout=30).stdout.splitlines()
+        h = hashlib.sha256()
+        for f in sorted(files):
+            fp = ROOT / f
+            if fp.is_file() and fp.suffix in (".py", ".sh", ".json", ".yaml", ".yml", ".ps1"):
+                h.update(f.encode("utf-8") + b"\0" + hashlib.sha256(fp.read_bytes()).digest())
+        return {"head": _sha(), "dirty_files": len(out), "work_tree_code_sha256": h.hexdigest()}
+    except (OSError, subprocess.SubprocessError):
+        return {"head": _sha(), "dirty_files": None, "work_tree_code_sha256": None}
+
+
 def _env() -> dict:
     out = {"os": platform.platform(), "python": sys.version.split()[0], "cpu_count": os.cpu_count()}
     try:
@@ -41,7 +61,8 @@ def _env() -> dict:
         vm = psutil.virtual_memory()
         out.update(ram_total_gb=round(vm.total / 2 ** 30, 1), ram_used_pct=vm.percent,
                    python_procs=sum(1 for p in psutil.process_iter(["name"]) if (p.info["name"] or "").lower().startswith("python")),
-                   claude_procs=sum(1 for p in psutil.process_iter(["name"]) if (p.info["name"] or "").lower().startswith("claude")))
+                   claude_procs=sum(1 for p in psutil.process_iter(["name"]) if (p.info["name"] or "").lower().startswith("claude")),
+                   cpu_busy_pct_1s=psutil.cpu_percent(interval=1.0))   # 62차: 측정 시점 PC 부하 (전후 비교 조건 확인용)
     except Exception:  # noqa: BLE001 — 미측정 표시
         out["psutil"] = "unavailable"
     return out
@@ -68,9 +89,24 @@ def _utc(s):
 def _save(mid: str, payload: dict) -> Path:
     EVID.mkdir(parents=True, exist_ok=True)
     p = EVID / f"R375-{mid}.json"
-    payload = {"metric": mid, "measured_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "sha": _sha(),
+    # 62차: 과거 증거 덮어쓰기 금지 — 최신판 이름(R375-<M>.json · 기존 호환)은 유지하되 실행마다 runs/<UTC>-<M>.json 사본 ·
+    #   덮어쓰기 전 판이 사본에 없으면 먼저 보존 (요청 ID 는 환경 변수 QUALITY_RUN_REQUEST 로 바꿀 수 있음)
+    runs = EVID / os.environ.get("QUALITY_RUN_REQUEST", "R375") / "runs"
+    runs.mkdir(parents=True, exist_ok=True)
+    if p.is_file():
+        try:
+            old = json.loads(p.read_text(encoding="utf-8"))
+            tag = re.sub(r"[^0-9A-Za-z]", "", str(old.get("measured_at", "")))[:15] or "unknown"
+            keep = runs / f"{tag}-{mid}.json"
+            if not keep.exists():
+                keep.write_bytes(p.read_bytes().replace(b"\r\n", b"\n"))
+        except (OSError, ValueError):
+            pass
+    payload = {"metric": mid, "measured_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "sha": _sha(), "code_state": _code_state(),
                "env": _env(), **payload}
     p.write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")   # 61차: LF 고정 (커밋 정규화 뒤에도 manifest SHA256 일치)
+    tag = re.sub(r"[^0-9A-Za-z]", "", payload["measured_at"])[:15]
+    (runs / f"{tag}-{mid}.json").write_bytes(p.read_bytes())
     return p
 
 
@@ -81,21 +117,53 @@ def _sessions_db():
     return c
 
 
+def _sessions_db_ro():
+    """62차: 측정은 읽기 전용 연결 (mode=ro · 운영 DB 쓰기 불가)."""
+    p = (ROOT / ".claude" / "state" / "sessions.db").resolve()
+    c = sqlite3.connect(p.as_uri() + "?mode=ro", uri=True)
+    c.row_factory = sqlite3.Row
+    return c
+
+
 # ── M05 토큰 ────────────────────────────────────────────────────────────────
 def m05(days: float = 7.0, conn=None, now=None) -> dict:
     """실제 CLI usage(transcript → sessions.db turns): input·output·cache read·cache create.
     단위 = 어시스턴트 기록(turn) · 세션 · 사용자 직접 입력 1건(작업 단위 근사: 다음 직접 입력 전까지의 모든 turn 합).
     «성공당» = 실패·재시도 포함 전체 비용 ÷ 직접 입력 수 (성공 판정 근거가 기록에 없어 분모는 작업 단위 근사 — 한계 명시).
     예산: 저장소에 토큰 예산 정본이 없어 점수 UNKNOWN (실측값만)."""
-    conn = conn or _sessions_db()
+    conn = conn or _sessions_db_ro()
     now = now or datetime.now(timezone.utc)
     since = now - timedelta(days=days)
-    turns = [r for r in conn.execute("SELECT session_id, ts, model, input_tokens, output_tokens, cache_read, cache_create "
-                                     "FROM turns") if (_utc(r["ts"]) or since) >= since]
-    typed = [r for r in conn.execute("SELECT session_id, ts FROM prompts WHERE source='typed'") if (_utc(r["ts"]) or since) >= since]
-    tot = {k: sum(int(r[k] or 0) for r in turns) for k in ("input_tokens", "output_tokens", "cache_read", "cache_create")}
+    _K = ("input_tokens", "output_tokens", "cache_read", "cache_create")
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(turns)")}
+    sel = "session_id, ts, model, input_tokens, output_tokens, cache_read, cache_create" + (
+        ", request_id" if "request_id" in cols else "") + (", agent_id" if "agent_id" in cols else "")
+    raw_turns, bad_ts = [], 0
+    for r in conn.execute("SELECT " + sel + " FROM turns"):
+        t = _utc(r["ts"])
+        if t is None:
+            bad_ts += 1                                  # 62차: 잘못된 시각을 기간 시작으로 바꿔 넣던 것 → 제외하고 수만 기록
+            continue
+        if t >= since:
+            raw_turns.append(r)
+    # 62차 M05: 같은 provider 요청(request_id)의 여러 assistant 기록이 같은 usage 를 반복 → 요청 단위 1건으로 (실측: 7일 16441 기록 ·
+    #   요청 7180 · 같은 요청 안 usage 값이 다른 경우 0) · request_id 없는 기록은 기록 단위 그대로
+    seen_req, turns, dup_records = set(), [], 0
+    for r in raw_turns:
+        rid = r["request_id"] if "request_id" in cols else None
+        if rid:
+            if rid in seen_req:
+                dup_records += 1
+                continue
+            seen_req.add(rid)
+        turns.append(r)
+    missing = [r for r in turns if all(r[k] is None for k in _K)]   # usage 자체 없음 = 누락 (0 으로 세지 않음)
+    measured = [r for r in turns if not all(r[k] is None for k in _K)]
+    typed = [r for r in conn.execute("SELECT session_id, ts FROM prompts WHERE source='typed'") if (_utc(r["ts"]) or since - timedelta(days=1)) >= since]
+    subagent = sum(1 for r in turns if "agent_id" in cols and r["agent_id"])
+    tot = {k: sum(int(r[k] or 0) for r in measured) for k in _K}
     by_model = {}
-    for r in turns:
+    for r in measured:
         m = r["model"] or "?"
         d = by_model.setdefault(m, {"turns": 0, "input_tokens": 0, "output_tokens": 0, "cache_read": 0, "cache_create": 0})
         d["turns"] += 1
@@ -103,9 +171,12 @@ def m05(days: float = 7.0, conn=None, now=None) -> dict:
             d[k] += int(r[k] or 0)
     all_in = tot["input_tokens"] + tot["cache_read"] + tot["cache_create"]
     per_turn = [int(r["input_tokens"] or 0) + int(r["output_tokens"] or 0) + int(r["cache_read"] or 0) + int(r["cache_create"] or 0)
-                for r in turns]
+                for r in measured]                       # 62차: 누락(NULL) 기록은 백분위에서 제외
     zero_usage = sum(1 for v in per_turn if v == 0)
-    return {"window_days": days, "turns": len(turns), "typed_prompts": len(typed), "sessions": len({r["session_id"] for r in turns}),
+    return {"window_days": days, "turns": len(turns), "raw_records": len(raw_turns), "duplicate_request_records": dup_records,
+            "usage_missing": len(missing), "bad_ts_excluded": bad_ts, "subagent_requests": subagent,
+            "unit": "provider 요청(request_id) 단위 · request_id 없는 기록은 기록 단위",
+            "typed_prompts": len(typed), "sessions": len({r["session_id"] for r in turns}),
             "totals": tot, "cache_read_share_of_input": round(tot["cache_read"] / all_in, 4) if all_in else None,
             "per_turn_total_p50": _pct(per_turn, .5), "per_turn_total_p95": _pct(per_turn, .95),
             "per_typed_prompt_total": round(sum(per_turn) / len(typed), 1) if typed else None,
@@ -145,7 +216,7 @@ def m06(days: float = 7.0, conn=None, now=None, res_path: Path | None = None, pr
       ÷ (실행됨 + non_blocking_error + cancelled) · 중복 없는 이벤트 비율 = 디스패처 1회 실행 안에 같은 hook 이름 2회 이상인 이벤트 제외 비율
       (+ settings.json 같은 이벤트·matcher·명령 중복 등록 수 별도) · 지연 예산 = perf-budget.json «도구 호출 직전 검사» budget_ms (pre 만 ·
       post·stop·sub 는 예산 정본 없음 → 충족률 계산에서 제외하고 실측만)."""
-    conn = conn or _sessions_db()
+    conn = conn or _sessions_db_ro()
     now = now or datetime.now(timezone.utc)
     since = now - timedelta(days=days)
     ev = [r for r in conn.execute("SELECT ts, hook_name, status FROM hook_events") if (_utc(r["ts"]) or since) >= since]
@@ -176,13 +247,24 @@ def m06(days: float = 7.0, conn=None, now=None, res_path: Path | None = None, pr
     by_event = {}
     per_hook = {}
     dup_events = 0
+    call_rows = 0                                   # 62차: 호출 단위 기록(calls)이 있는 이벤트만 중복 판정 분모
+    outcome_n = {}
     for d in rows:
         e = d.get("event") or "?"
         by_event.setdefault(e, []).append(float(d.get("total_ms") or 0))
         hooks = d.get("hooks") or {}
-        names = list(hooks.keys())
-        if len(names) != len(set(names)):
-            dup_events += 1
+        # 62차 M06: 종전 names=list(hooks.keys()) 는 dict 키라 늘 유일 → 중복 검출 불가(nodup 늘 1) · 호출 단위 calls 로 판정
+        #   같은 이벤트·같은 상관 ID 안에서 같은 이름이 2회 이상 = 중복 ([spawn] 수거 행은 같은 hook 의 후반부라 제외) ·
+        #   다른 상관 ID(다른 도구 호출) 는 정당한 재실행·재시도라 중복 아님
+        calls = d.get("calls")
+        if isinstance(calls, list):
+            call_rows += 1
+            names = [c.get("name") for c in calls if isinstance(c, dict) and not str(c.get("name", "")).endswith("[spawn]")]
+            if len(names) != len(set(names)):
+                dup_events += 1
+            for c in calls:
+                if isinstance(c, dict) and c.get("outcome"):
+                    outcome_n[c["outcome"]] = outcome_n.get(c["outcome"], 0) + 1
         for n, v in hooks.items():
             ph = per_hook.setdefault(n, {"calls": 0, "wall_ms": [], "cpu_ms": []})
             ph["calls"] += 1
@@ -194,14 +276,19 @@ def m06(days: float = 7.0, conn=None, now=None, res_path: Path | None = None, pr
     pre = by_event.get("pre", [])
     budget_ok = (sum(1 for v in pre if v <= pre_budget_ms) / len(pre)) if (pre and pre_budget_ms) else None
     exec_rate = ok / (ok + fail) if (ok + fail) else None
-    nodup = (1 - dup_events / len(rows)) if rows else None
+    nodup = (1 - dup_events / call_rows) if call_rows else None   # 호출 단위 기록이 없으면 UNKNOWN (검증 불가를 1 로 두지 않음)
+    min_rows = int(os.environ.get("QUALITY_M06_MIN_CALL_ROWS", "100") or 100)   # 62차: 표본 하한 (헌장 B1 · 적으면 점수 보류)
+    if dup_events == 0 and call_rows < min_rows:
+        nodup = None                                     # 중복이 보이면 표본이 적어도 결함 증거 · 0건은 표본 부족이면 판정 보류
     rss = [float(d["peak_rss_mb"]) for d in rows if d.get("peak_rss_mb") is not None]
     score = None
     if exec_rate is not None and nodup is not None and budget_ok is not None:
         score = round(100 * (0.5 * exec_rate + 0.3 * nodup + 0.2 * budget_ok), 1)
     return {"window_days": days, "hook_events": len(ev), "executed": ok, "exec_failures": fail, "exec_success_rate": round(exec_rate, 4) if exec_rate is not None else None,
             "exec_failures_by_hook": dict(sorted(fails_by_hook.items(), key=lambda x: -x[1])[:15]),
-            "dispatcher_events": len(rows), "dispatcher_dup_events": dup_events, "nodup_ratio": round(nodup, 4) if nodup is not None else None,
+            "dispatcher_events": len(rows), "dispatcher_events_with_calls": call_rows, "dispatcher_dup_events": dup_events,
+            "nodup_ratio": round(nodup, 4) if nodup is not None else None,
+            "dispatcher_call_outcomes": outcome_n,          # ok · block(정책 차단) · error(실행 오류) · timeout · spawn — 차단과 오류 구분
             "settings_registration": _settings_duplicates(),
             "latency_ms": {e: {"n": len(v), "p50": _pct(v, .5), "p95": _pct(v, .95)} for e, v in by_event.items()},
             "pre_budget_ms": pre_budget_ms, "pre_budget_ok_ratio": round(budget_ok, 4) if budget_ok is not None else None,
@@ -311,16 +398,18 @@ def m03_m04(runs: int = 10) -> tuple:
         for name, cmd, stdin, slo, src in _m03_tasks():
             rows = []
             for i in range(runs):
-                if stdin:
-                    t0 = time.time()
-                    r = subprocess.run(cmd, input=stdin.encode("utf-8"), cwd=str(ROOT), capture_output=True, timeout=120,
-                                       env={**os.environ, "CLAUDE_PROJECT_DIR": str(ROOT)},
-                                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-                    rec = {"wall": round(time.time() - t0, 3), "rc": r.returncode, "tree_cpu_sec": None, "peak_tree_rss_mb": None}
-                else:
-                    rec = abc.run_once(cmd, ROOT, timeout=120, poll=0.05)
-                rec["i"] = i
-                rows.append(rec)
+                # 62차: wall(M03) = 표본 조사 없는 실행 (psutil 0.05초 표본 조사가 수백 ms 작업의 wall 을 늘리는 관측 효과 제거)
+                t0 = time.perf_counter()
+                r = subprocess.run(cmd, input=stdin.encode("utf-8") if stdin else None, cwd=str(ROOT), capture_output=True, timeout=120,
+                                   env={**os.environ, "CLAUDE_PROJECT_DIR": str(ROOT), "PYTHONIOENCODING": "utf-8"},
+                                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                rows.append({"i": i, "wall": round(time.perf_counter() - t0, 3), "rc": r.returncode})
+            # 62차 M04: CPU·RSS 는 별도 실행(같은 입력 · stdin 작업 포함 · run_once 트리 표본) — wall 과 섞지 않음
+            for j in range(max(3, runs // 2)):
+                c = abc.run_once(cmd, ROOT, timeout=120, poll=0.05, stdin_bytes=stdin.encode("utf-8") if stdin else None)
+                if c.get("rc") == 0:
+                    rows[min(j, len(rows) - 1)].update({"tree_cpu_sec": c.get("tree_cpu_sec"), "peak_tree_rss_mb": c.get("peak_tree_rss_mb"),
+                                                        "cpu_run_wall": c.get("wall")})
             ok_rows = [r for r in rows if r.get("rc") == 0]
             warm = [r["wall"] * 1000 for r in ok_rows if r["i"] > 0]
             slo_ok = sum(1 for r in rows if r.get("rc") == 0 and slo and r["wall"] * 1000 <= slo) / len(rows) if slo else None
@@ -341,13 +430,13 @@ def m03_m04(runs: int = 10) -> tuple:
            "score_confirmed_slo": round(100 * sum(t["slo_ok_ratio"] for t in confirmed) / len(confirmed), 1) if confirmed else "UNKNOWN",
            "score_note": "점수 = 기존 요구사항(perf-budget.json) SLO 가 있는 작업의 SLO 충족률 평균만 · 제안값 SLO 작업은 실측만(확정점수 보류)",
            "target": 95, "question_latency": "session-history-db.py --question-latency (실제 질문 응답 · 별도 증거)",
-           "limits": ["stdin 작업(상태줄·pre)은 subprocess.run 으로 wall 만 (트리 CPU 는 M04 에서 미측정 표시)",
+           "limits": ["stdin 작업도 같은 run_once 계측 (62차 · 종전 wall 만)",
                       "회귀 시험 시간과 별도 (제품 작업만)", "같은 PC 다른 세션 부하 포함 (env 기록)"]}
     m04 = {"runs_per_task": runs, "tasks": [{k: t[k] for k in ("task", "runs", "failed", "tree_cpu_s_p50", "peak_rss_mb_p50", "peak_rss_mb_max")}
                                             for t in tasks],
            "budget": None, "score": "UNKNOWN",
            "score_reason": "작업당 CPU·RSS 예산 정본 없음 — 예산 근거 없이 점수 부여 금지(58차) · 기준선 실측만",
-           "limits": ["트리 CPU = 0.05초 간격 표본 (짧은 자식 일부 누락 = 하한)", "stdin 작업은 CPU 미측정(UNKNOWN)"]}
+           "limits": ["트리 CPU = 0.05초 간격 표본 (짧은 자식 일부 누락 = 하한)", "짧은 작업(수백 ms)은 표본 간격 0.05초라 CPU 가 0 에 가깝게 잡힐 수 있음 (하한)"]}
     return m03, m04
 
 
@@ -418,7 +507,7 @@ def write_manifest(d: Path, scenario: str, command: str, units: str = "", sample
     for p in sorted(d.rglob("*")):
         if p.is_file() and p.name != "manifest.json":
             arts.append({"path": p.relative_to(d).as_posix(), "sha256": hashlib.sha256(p.read_bytes()).hexdigest(), "bytes": p.stat().st_size})
-    man = {"scenario": scenario, "tested_sha": _sha(), "env": _env(), "command": command,
+    man = {"scenario": scenario, "tested_sha": _sha(), "code_state": _code_state(), "env": _env(), "command": command,
            "at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "artifacts": arts, "units": units, "sample": sample,
            "limits": limits or [], "metric_mapping": mapping or {}}
     p = d / "manifest.json"
@@ -546,7 +635,7 @@ MUTANTS = [
     # 승인 경계 (자연어 승인)
     (".claude/hooks/prompt/user_approval.py", 'if len(waiting) != 1:', 'if len(waiting) < 1:',
      ".claude/scripts/tests/test_approval_gate_p0.py", "승인: 대기 요청 정확히 1건 → 1건 이상"),
-    (".claude/hooks/prompt/user_approval.py", 'if not _DELETE_INTENT.search(p) or _NEGATION.search(p):', 'if not _DELETE_INTENT.search(p):',
+    (".claude/hooks/prompt/user_approval.py", 'if not _DELETE_INTENT.search(p) or _NEGATION.search(p) or _NOT_COMMAND.search(p):', 'if not _DELETE_INTENT.search(p) or _NOT_COMMAND.search(p):',
      ".claude/scripts/tests/test_approval_gate_p0.py", "승인: 부정 표현 검사 제거"),
     (".claude/hooks/prompt/user_approval.py", 'w.get("category") != "data_loss"', 'w.get("category") == "never"',
      ".claude/scripts/tests/test_approval_gate_p0.py", "승인: data_loss 범주 제한 제거"),
@@ -573,7 +662,7 @@ MUTANTS = [
     # 협업
     (".claude/scripts/ai-collab-report.py", 'if fm.get("request_id", "") != rid:', 'if False:',
      ".claude/scripts/tests/test_review_queue_r375.py", "협업: request_id 대조 제거"),
-    (".claude/scripts/ai-collab-report.py", 'if rid not in files or k in done or v.get("legacy") in done:', 'if rid not in files:',
+    (".claude/scripts/ai-collab-report.py", 'if rid not in files or k in done or leg_ok:', 'if rid not in files:',
      ".claude/scripts/tests/test_review_queue_r375.py", "협업: 완료 항목 제외 제거 (중복 재수행)"),
 ]
 
@@ -599,6 +688,7 @@ def mutate(tree: str = "", run_id: str = "mutation", timeout: float = 600) -> di
             rec["result"] = "invalid"
             rec["why"] = "원문 %d회" % txt.count(orig)
             results.append(rec)
+            __import__("shutil").rmtree(d, ignore_errors=True)   # 62차: 무효 변이도 임시 사본 정리
             continue
         tgt.write_text(txt.replace(orig, mut), encoding="utf-8")
         cc = subprocess.run([sys.executable, "-m", "py_compile", str(tgt)], capture_output=True)
@@ -606,6 +696,7 @@ def mutate(tree: str = "", run_id: str = "mutation", timeout: float = 600) -> di
             rec["result"] = "invalid"
             rec["why"] = "문법 오류"
             results.append(rec)
+            __import__("shutil").rmtree(d, ignore_errors=True)   # 62차: 무효 변이도 임시 사본 정리
             continue
         t0 = time.time()
         try:
@@ -620,6 +711,8 @@ def mutate(tree: str = "", run_id: str = "mutation", timeout: float = 600) -> di
             rec["result"] = "timeout"
         rec["sec"] = round(time.time() - t0, 1)
         results.append(rec)
+        import shutil
+        shutil.rmtree(d, ignore_errors=True)           # 62차: 변이마다 만든 임시 사본 정리 (내가 만든 tempfile 폴더만)
     valid = [r for r in results if r["result"] in ("killed", "survived")]
     killed = sum(1 for r in valid if r["result"] == "killed")
     out = {"tree": tree, "mutants": len(results), "valid": len(valid), "killed": killed,
@@ -640,10 +733,11 @@ def main(argv=None) -> int:
     ap.add_argument("metric", choices=["m01", "m03", "m05", "m06", "m07", "depgraph", "mutate", "all"])
     ap.add_argument("--days", type=float, default=7.0)
     ap.add_argument("--runs", type=int, default=10)
+    ap.add_argument("--run-id", default="mutation", help="mutate 증거 폴더 이름 (62차: 이전 회차 증거 덮어쓰기 방지)")
     a = ap.parse_args(argv)
     todo = ["m01", "m05", "m06", "m07", "m03"] if a.metric == "all" else [a.metric]
     if a.metric == "mutate":
-        r = mutate()
+        r = mutate(run_id=a.run_id)
         print(json.dumps({k: r[k] for k in ("tree", "mutants", "valid", "killed", "mutation_score")}, ensure_ascii=False))
         for x in r["results"]:
             print(x["id"], x["result"], x["desc"], x.get("first_failed", ""), x.get("why", ""))

@@ -777,6 +777,9 @@ def test_natural_delete_instruction_approves_single_recent_data_loss(tmp_root):
     "other/dir 지워",
     "report.md 삭제해",
     "삭제 완료됐어",
+    # 62차 변이 #1: 명령형·부정 검사가 대부분을 함께 막아 부정 단어 검사만 지우는 변이가 살아남음 → 부정 단어 검사만 잡는 모호 문장
+    "그건 보류하고 지워",
+    "취소하고 지워",
 ])
 def test_natural_instruction_not_approval_when_conditions_fail(tmp_root, text):
     tid = "appr-0000000000a2"

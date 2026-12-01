@@ -1,0 +1,201 @@
+{
+ "metric": "M01",
+ "measured_at": "2026-12-01T12:59:05+00:00",
+ "sha": "3ad942e1d6d2f8a42d223d95870eac8c12cadd85",
+ "env": {
+  "os": "Windows-11-10.0.26300-SP0",
+  "python": "3.14.2",
+  "cpu_count": 16,
+  "ram_total_gb": 15.7,
+  "ram_used_pct": 68.3,
+  "python_procs": 8,
+  "claude_procs": 3
+ },
+ "cases": [
+  {
+   "kind": "design",
+   "cond": "normal",
+   "expected": [
+    "default"
+   ],
+   "actual": "claude-opus-5-5",
+   "actual_tier": "default",
+   "ok": true,
+   "price": [
+    4.0,
+    20.0
+   ]
+  },
+  {
+   "kind": "design",
+   "cond": "fault",
+   "removed": "claude-opus-5-5",
+   "expected": [
+    "cost_fallback",
+    "default",
+    "fallback"
+   ],
+   "actual": "claude-opus-5",
+   "actual_tier": "fallback",
+   "ok": true
+  },
+  {
+   "kind": "design",
+   "cond": "resource",
+   "tokens": 1500000,
+   "expected": "context_window ≥ tokens",
+   "actual": "gemini",
+   "actual_tier": "long_context",
+   "actual_context": 2000000,
+   "ok": true
+  },
+  {
+   "kind": "implement",
+   "cond": "normal",
+   "expected": [
+    "balanced"
+   ],
+   "actual": "claude-sonnet-5-5",
+   "actual_tier": "balanced",
+   "ok": true,
+   "price": null
+  },
+  {
+   "kind": "implement",
+   "cond": "fault",
+   "removed": "claude-sonnet-5-5",
+   "expected": [
+    "balanced",
+    "default",
+    "fallback",
+    "fast_verify"
+   ],
+   "actual": "claude-sonnet-5",
+   "actual_tier": "balanced",
+   "ok": true
+  },
+  {
+   "kind": "implement",
+   "cond": "resource",
+   "tokens": 1500000,
+   "expected": "context_window ≥ tokens",
+   "actual": "gemini",
+   "actual_tier": "long_context",
+   "actual_context": 2000000,
+   "ok": true
+  },
+  {
+   "kind": "verify",
+   "cond": "normal",
+   "expected": [
+    "fast_verify"
+   ],
+   "actual": "claude-haiku-5-5",
+   "actual_tier": "fast_verify",
+   "ok": true,
+   "price": null
+  },
+  {
+   "kind": "verify",
+   "cond": "fault",
+   "removed": "claude-haiku-5-5",
+   "expected": [
+    "balanced",
+    "fast_verify"
+   ],
+   "actual": "claude-haiku-4-5",
+   "actual_tier": "fast_verify",
+   "ok": true
+  },
+  {
+   "kind": "verify",
+   "cond": "resource",
+   "tokens": 1500000,
+   "expected": "context_window ≥ tokens",
+   "actual": "gemini",
+   "actual_tier": "long_context",
+   "actual_context": 2000000,
+   "ok": true
+  },
+  {
+   "kind": "document",
+   "cond": "normal",
+   "expected": [
+    "balanced"
+   ],
+   "actual": "claude-sonnet-5-5",
+   "actual_tier": "balanced",
+   "ok": true,
+   "price": null
+  },
+  {
+   "kind": "document",
+   "cond": "fault",
+   "removed": "claude-sonnet-5-5",
+   "expected": [
+    "balanced",
+    "fast_verify"
+   ],
+   "actual": "claude-sonnet-5",
+   "actual_tier": "balanced",
+   "ok": true
+  },
+  {
+   "kind": "document",
+   "cond": "resource",
+   "tokens": 1500000,
+   "expected": "context_window ≥ tokens",
+   "actual": "gemini",
+   "actual_tier": "long_context",
+   "actual_context": 2000000,
+   "ok": true
+  },
+  {
+   "kind": "simple",
+   "cond": "normal",
+   "expected": [
+    "balanced"
+   ],
+   "actual": "claude-sonnet-5-5",
+   "actual_tier": "balanced",
+   "ok": true,
+   "price": null
+  },
+  {
+   "kind": "simple",
+   "cond": "fault",
+   "removed": "claude-sonnet-5-5",
+   "expected": [
+    "balanced",
+    "fast_verify"
+   ],
+   "actual": "claude-sonnet-5",
+   "actual_tier": "balanced",
+   "ok": true
+  },
+  {
+   "kind": "simple",
+   "cond": "resource",
+   "tokens": 1500000,
+   "expected": "context_window ≥ tokens",
+   "actual": "gemini",
+   "actual_tier": "long_context",
+   "actual_context": 2000000,
+   "ok": true
+  }
+ ],
+ "n_selection": 10,
+ "n_fallback": 5,
+ "selection_accuracy": 1.0,
+ "fallback_success": 1.0,
+ "score": 100.0,
+ "target": 95,
+ "failures": [],
+ "formula": "100×(0.6×선택 정확률 + 0.4×fallback 성공률) — 58차 제안 (기존 확정 rubric 없음)",
+ "limits": [
+  "선택 코드 단위 측정 (실제 모델 호출 성공·응답 품질은 유료 호출 필요 — 미실시)",
+  "작업 유형 5종 × 조건 3종 = 15 사례 (표본 적음)",
+  "장애 = 레지스트리 availability 표시 모의 (실제 API 장애 아님)"
+ ],
+ "measure_wall_s": 0.14
+}
