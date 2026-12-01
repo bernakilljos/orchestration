@@ -293,7 +293,8 @@
       ],
       "answered": {
         ".ai-collab/reviews/R375.md": "cf0b0dfd5eda1f30c8c46e442aa1cbb5887448fa"
-      }
+      },
+      "report_pushed_at": "2026-12-01T14:12:38+00:00"
     }
   },
   "last_head": "e568c009cb7d695286d81d64818f2eb76877d093",
@@ -548,6 +549,26 @@
       "rid": "R375",
       "evidence": "e76332cc P1 대표 4종 실제 실행·증거 push (a57fafc1 보고 60차 절)",
       "at": "2026-12-01T12:28:42+00:00"
+    },
+    "a8f18f4aa8fb00d5": {
+      "rid": "R375",
+      "evidence": "e568c009 ai_registry.fits·preferred_for·fallback_chain context 검증 · M01 같은 15사례 82.0→100.0 · 시험 6 passed",
+      "at": "2026-12-01T14:14:46+00:00"
+    },
+    "ba0f399347097728": {
+      "rid": "R375",
+      "evidence": "e568c009 tool-dispatch calls·cid·outcome 생산자 + m06 호출 단위 중복 판정 · 2회 fixture 검출 · 119 이벤트 97.8",
+      "at": "2026-12-01T14:14:46+00:00"
+    },
+    "3c13d617556a1875": {
+      "rid": "R375",
+      "evidence": "e568c009 m05 request_id 단위·usage 누락·잘못된 ts 제외·mode=ro · 7일 중복 8734 기록 · cache read 26.1억",
+      "at": "2026-12-01T14:14:47+00:00"
+    },
+    "1b300d1ac57dbfbf": {
+      "rid": "R375",
+      "evidence": "e568c009 정상 경로 등가 근거(실행 뒤 점검) + 옮긴/손상 stamp 시험 · mutation-62 13/13 killed",
+      "at": "2026-12-01T14:14:47+00:00"
     }
   },
   "review_items_seen": {
