@@ -293,7 +293,8 @@
       ],
       "answered": {
         ".ai-collab/reviews/R375.md": "9179376cd9f5c135d7b9b45fd4df8a3f212d8066"
-      }
+      },
+      "report_pushed_at": "2026-12-01T15:19:36+00:00"
     }
   },
   "last_head": "6f30fe9c40d012a32823306091af6388f8f4df66",
@@ -567,6 +568,26 @@
       "rid": "R375",
       "evidence": "e568c009 정상 경로 등가 근거(실행 뒤 점검) + 옮긴/손상 stamp 시험 · mutation-62 13/13 killed",
       "at": "2026-12-01T14:14:47+00:00"
+    },
+    "ebf664f20a1c789f": {
+      "rid": "R375",
+      "evidence": "6f30fe9c _save 요청 ID·지표 검증·고유 실행 ID O_EXCL·원자적 쓰기·이전판 바이트 보존 실패 = EvidenceError · 시험 6종 · 수정 전 FAIL",
+      "at": "2026-12-01T15:21:41+00:00"
+    },
+    "cdd1ffe4c6ed5080": {
+      "rid": "R375",
+      "evidence": "6f30fe9c 요청 묶음 완전 usage·충돌 합계 제외·부분 NULL·미래·ID 형식 · 순서 뒤집기 동일 · 62차 고정 기간 재측정 충돌 0",
+      "at": "2026-12-01T15:21:42+00:00"
+    },
+    "9a7c53c394211d3f": {
+      "rid": "R375",
+      "evidence": "6f30fe9c 같은 (event, cid) 행 간 중복·cid 없음/빈 calls 미검증 · 618 이벤트 중복 0",
+      "at": "2026-12-01T15:21:42+00:00"
+    },
+    "4167e27c7868ee0a": {
+      "rid": "R375",
+      "evidence": "6f30fe9c fits 잘못된 토큰·reserve fail closed · fallback 크기 무관 · router 맞는 모델 없음 = WAIT 분할 · e2e 65/65",
+      "at": "2026-12-01T15:21:43+00:00"
     }
   },
   "review_items_seen": {
