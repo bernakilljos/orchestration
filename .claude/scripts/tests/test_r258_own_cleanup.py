@@ -572,6 +572,27 @@ def test_r375c_ignored_user_file_kept_regenerable_cache_removed(env, tmp_path, m
     assert "무시된 파일" in (oc._unpushed(ended) or "")                     # .env 같은 무시 파일 = 보존
 
 
+def test_r375_ledger_c_pycache_needs_per_file_source_pair(env, tmp_path, monkeypatch):
+    """R375 원장 [C] (2026-12-01): 옆에 .py 가 하나라도 있으면 __pycache__ 를 폴더째 캐시로 봐 — 원본 없는 임의 이름 .pyc ·
+    .pyc 가 아닌 사용자 파일까지 «소스 같다는 주장» 만으로 지웠다 → 파일마다 <모듈>.py 원본 짝이 있어야 재생성 가능."""
+    ended, work = _clean_pair(env, tmp_path, monkeypatch)
+    (work / ".gitignore").write_text("__pycache__/\n", encoding="utf-8")
+    (work / "mod.py").write_text("", encoding="utf-8")
+    _git("add", ".", cwd=work); _git("commit", "-qm", "src", cwd=work); _git("push", "-q", "origin", "HEAD", cwd=work)
+    pc = work / "__pycache__"
+    pc.mkdir()
+    (pc / "mod.cpython-314.pyc").write_bytes(b"0")
+    assert oc._unpushed(ended) is None                                   # 원본 짝 있는 캐시 = 지워도 됨 (종전과 같음)
+    (pc / "zz_orphan_8f3a.cpython-314.pyc").write_bytes(b"0")            # 임의 이름 · 원본 소스 없음
+    assert "무시된 파일" in (oc._unpushed(ended) or "")
+    (pc / "zz_orphan_8f3a.cpython-314.pyc").unlink()
+    (pc / "메모 새 경로.txt").write_text("사용자 파일", encoding="utf-8")   # .pyc 아님 (한글·공백 이름)
+    assert "무시된 파일" in (oc._unpushed(ended) or "")
+    (pc / "메모 새 경로.txt").unlink()
+    (pc / "sub").mkdir()                                                 # 캐시 안 하위 폴더 = 판정 불가 → 보존
+    assert "무시된 파일" in (oc._unpushed(ended) or "")
+
+
 def test_r375c_untracked_hidden_by_repo_config_still_kept(env, tmp_path, monkeypatch):
     ended, work = _clean_pair(env, tmp_path, monkeypatch)
     _git("config", "status.showUntrackedFiles", "no", cwd=work)          # 저장소 설정이 미추적 파일을 숨겨도

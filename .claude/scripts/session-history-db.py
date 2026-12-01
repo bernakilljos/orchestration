@@ -469,6 +469,67 @@ def cmd_stats(args):
         print("  %-14s %d" % (r["end_reason"], r["c"]))
 
 
+def question_latency(conn, days: float = 7.0, max_len: int = 60) -> dict:
+    """R375 원장 [J] (2026-12-01): 사용자 직접 질문 응답 지연 — 기존 기록(prompts·turns)만 읽음 (새 저장소·상주 X).
+    질문 = 사용자가 직접 입력(source typed) · 짧은 글(max_len 자 이하) · 붙여 넣기·작업 알림 제외.
+    first = 질문 뒤 첫 어시스턴트 기록까지(초) · done = 다음 프롬프트 전 마지막 어시스턴트 기록까지(초 · 답을 마친 시점 근사).
+    idle_before = 질문 직전 30초 동안 어시스턴트 기록이 없었음 (= 백그라운드 작업을 기다리던 중일 가능성 · 근사).
+    한계: 어시스턴트 기록 시각 = 응답 블록 기록 시각이라 화면 표시 시각과 다를 수 있음 · 백그라운드 실행 여부는 직접 기록이 없어 근사."""
+    from datetime import datetime as _dt, timedelta as _td
+
+    def _t(s):
+        try:
+            return _dt.fromisoformat((s or "").replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    since = (_dt.now().astimezone() - _td(days=days)).isoformat()
+    qs = conn.execute("SELECT session_id, ts, text FROM prompts WHERE source='typed' AND ts >= ? ORDER BY ts",
+                      (since.replace("+00:00", "Z"),)).fetchall()
+    rows = []
+    for q in qs:
+        text = (q["text"] or "").strip()
+        if not text or len(text) > max_len or text.startswith("<"):
+            continue
+        t0 = _t(q["ts"])
+        if not t0:
+            continue
+        nxt = conn.execute("SELECT MIN(ts) m FROM prompts WHERE session_id=? AND ts > ? AND source IN ('typed','system','queued')",
+                           (q["session_id"], q["ts"])).fetchone()["m"]
+        win = conn.execute("SELECT MIN(ts) a, MAX(ts) b FROM turns WHERE session_id=? AND ts > ? AND (? IS NULL OR ts < ?)",
+                           (q["session_id"], q["ts"], nxt, nxt)).fetchone()
+        prev = conn.execute("SELECT MAX(ts) m FROM turns WHERE session_id=? AND ts < ?", (q["session_id"], q["ts"])).fetchone()["m"]
+        ta, tb, tp = _t(win["a"]), _t(win["b"]), _t(prev)
+        rows.append({"session": q["session_id"][:8], "ts": q["ts"], "text": text,
+                     "first": round((ta - t0).total_seconds(), 1) if ta else None,
+                     "done": round((tb - t0).total_seconds(), 1) if tb else None,
+                     "idle_before": bool(tp is None or (t0 - tp).total_seconds() >= 30)})
+
+    def _q(vals, p):
+        vals = sorted(v for v in vals if v is not None)
+        if not vals:
+            return None
+        k = (len(vals) - 1) * p
+        lo = int(k)
+        hi = min(lo + 1, len(vals) - 1)
+        return round(vals[lo] + (vals[hi] - vals[lo]) * (k - lo), 1)
+    summ = {}
+    for label, sel in (("전체", rows), ("대기 중(직전 30초 무응답)", [r for r in rows if r["idle_before"]])):
+        summ[label] = {"n": len(sel), "first_p50": _q([r["first"] for r in sel], .5), "first_p95": _q([r["first"] for r in sel], .95),
+                       "done_p50": _q([r["done"] for r in sel], .5), "done_p95": _q([r["done"] for r in sel], .95)}
+    return {"rows": rows, "summary": summ}
+
+
+def cmd_question_latency(args):
+    res = question_latency(connect(), days=args.days)
+    print("=== 사용자 직접 질문 응답 지연 (최근 %s일 · 직접 입력·%d자 이하) ===" % (args.days, 60))
+    for k, v in res["summary"].items():
+        print("  %-22s n=%-3d 첫 응답 p50 %s초 p95 %s초 · 답 마침 p50 %s초 p95 %s초"
+              % (k, v["n"], v["first_p50"], v["first_p95"], v["done_p50"], v["done_p95"]))
+    for r in res["rows"][-args.limit:]:
+        print("  %s %s 첫 %s초 · 마침 %s초 · %s · %s" % (r["ts"][:19], r["session"], r["first"], r["done"],
+                                                    "대기중" if r["idle_before"] else "작업중", r["text"][:40]))
+
+
 def cmd_crashes(args):
     conn = connect()
     print("=== 컨텍스트 70% 이상 간 세션 (얼어붙기 쉬운 구간) ===")
@@ -554,9 +615,13 @@ def main():
     ap.add_argument("--session", help="세션 상세 (앞 8자리로도 됨)")
     ap.add_argument("--sql", help="임의 SELECT")
     ap.add_argument("--limit", type=int, default=40)
+    ap.add_argument("--question-latency", action="store_true", help="사용자 직접 질문 응답 지연 (R375 [J])")
+    ap.add_argument("--days", type=float, default=7.0)
     a = ap.parse_args()
 
-    if a.ingest:
+    if a.question_latency:
+        cmd_question_latency(a)
+    elif a.ingest:
         cmd_ingest(a)
     elif a.crashes:
         cmd_crashes(a)

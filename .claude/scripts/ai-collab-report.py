@@ -1309,6 +1309,67 @@ def _open_queue() -> list:
     return out
 
 
+_REVIEW_ITEM_RX = re.compile(r"^\s*[-*]\s*(P[0-3])\b[\s:.)\-]*(\S.*)$", re.M)
+_RID_RX = re.compile(r"[A-Z]{1,2}\d{1,6}")
+
+
+def review_items(text: str) -> list:
+    """R375 [F]: 검토 파일 «최신 절»(마지막 '## …검토' 머리부터 다음 '## ' 전까지 · 머리 없으면 본문 전체)의
+    `- P0/P1/P2/P3 …` 지시 줄 → [(우선순위, 글 150자)] (머리 YAML·이전 회차 지적은 제외 = 이미 처리된 회차 재수행 X)."""
+    body = text.replace("\r\n", "\n")
+    heads = [m.start() for m in re.finditer(r"(?m)^## .*검토", body)]
+    sec = body[heads[-1]:] if heads else body
+    nxt = re.search(r"(?m)^## ", sec[3:])
+    if nxt:
+        sec = sec[:nxt.start() + 3]
+    return [(m.group(1), " ".join(m.group(2).split())[:150]) for m in _REVIEW_ITEM_RX.finditer(sec)]
+
+
+def review_item_key(rid: str, text: str) -> str:
+    import hashlib
+    return hashlib.sha1(f"{rid}|{text}".encode("utf-8")).hexdigest()[:12]
+
+
+def _review_queue(st: dict, covered: set) -> list:
+    """R375 [F]: 임의 요청 ID 의 changes_requested 검토 → 자동 큐 [(rid, [(우선, 글, 키)…])].
+    원장에 열린 하위 항목이 있는 요청(covered)은 원장이 정본이라 제외 · 끝낸 항목(state review_items_done 키)은 다시 넣지 않음 ·
+    판정은 _verdict_of 와 같은 기준(정확히 changes_requested + reviewed_commit 40자리가 저장소에 있음)."""
+    done = st.get("review_items_done") or {}
+    out = []
+    rdir = ROOT / ".ai-collab" / "reviews"
+    for p in sorted(rdir.glob("*.md")) if rdir.is_dir() else []:
+        rid = p.stem
+        if not _RID_RX.fullmatch(rid) or rid in covered:
+            continue
+        try:
+            txt = p.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        fm = _frontmatter(txt) or {}
+        c = fm.get("reviewed_commit", "")
+        if fm.get("verdict") != "changes_requested" or not _SHA40.fullmatch(c) or _full_commit(c) != c.lower():
+            continue
+        items = [(pr, t, review_item_key(rid, t)) for pr, t in review_items(txt)]
+        items = [x for x in items if x[2] not in done]
+        if items:
+            out.append((rid, items))
+    return out
+
+
+@_locked
+def cmd_review_item_done(rid: str, key: str, evidence: str) -> int:
+    """R375 [F]: 검토에서 자동으로 만든 큐 항목 완료 기록 (근거 필수) — 같은 키는 다음 큐에 다시 나오지 않는다."""
+    if not evidence.strip():
+        print("[ai-collab] 근거(--evidence) 필수", file=sys.stderr)
+        return 2
+    st = _state()
+    st.setdefault("review_items_done", {})[key] = {"rid": rid, "evidence": evidence[:300],
+                                                   "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    _save_state(st)
+    print(f"[ai-collab] {rid} 검토 항목 {key} 완료 기록")
+    return 0
+
+
 @_locked
 def cmd_queue(write: bool = True, quiet: bool = False) -> int:
     """R354: 남은 일 큐를 출력하고 next-actions 의 collab 블록에 적는다 (세션 재시작·compact 뒤 재개 주입 · 나이 무관).
@@ -1325,9 +1386,16 @@ def cmd_queue(write: bool = True, quiet: bool = False) -> int:
             n_ext += ext
             n_claude += not ext
             lines.append(f"- {rid}#{x.get('i')} [{'external' if ext else 'claude'}] {(x.get('text') or '')[:140]}")
-    head = (f"협업 요청 {len(q)}건 · 실행 가능 [claude] {n_claude} · 외부 증거 필요 [external] {n_ext}"
-            f" · 미정리 {sum(1 for *_, u in q if u)} (정본: request-ledger.json items · 갱신: ai-collab-report.py queue)")
-    body = (head + "\n" + "\n".join(lines)) if q else ""
+    # R375 [F]: 원장에 항목이 없는 요청 ID 의 changes_requested 검토 → 지시 줄 자동 큐 (끝낸 키 제외 · 중복 0)
+    rq = _review_queue(_state(), {rid for rid, _s, items, _u in q if items})
+    for rid, items in rq:
+        for pr, t, k in items:
+            n_claude += 1
+            lines.append(f"- {rid}@{k} [claude] (검토 {pr}) {t[:130]}")
+    head = (f"협업 요청 {len(q) + len(rq)}건 · 실행 가능 [claude] {n_claude} · 외부 증거 필요 [external] {n_ext}"
+            f" · 미정리 {sum(1 for *_, u in q if u)} (정본: request-ledger.json items + 검토 자동 항목 · 완료: "
+            f"ai-collab-report.py review-item-done <ID> <키> --evidence … · 갱신: ai-collab-report.py queue)")
+    body = (head + "\n" + "\n".join(lines)) if (q or rq) else ""
     if not quiet:
         print(body or "[ai-collab] 남은 협업 요청 없음")
     if write:
@@ -2314,6 +2382,9 @@ def main(argv: list) -> int:
         return 0
     if op == "queue":
         return 1 if cmd_queue(write="--no-write" not in argv[1:]) < 0 else 0
+    if op == "review-item-done" and len(argv) >= 3:      # R375 [F]
+        opts = dict(zip(argv[3::2], argv[4::2]))
+        return cmd_review_item_done(argv[1], argv[2], opts.get("--evidence", ""))
     if op == "ack" and len(argv) >= 2:
         return cmd_ack(argv[1])
     if op == "wait":

@@ -343,6 +343,34 @@ def _git_repos(p: Path, deadline: float | None = None):
                 yield e.path, f"폴더 판정 실패 ({type(ex).__name__})"
 
 
+_PYC_RX = re.compile(r"^(?P<mod>[^.]+)(?:\.[A-Za-z0-9_-]+)*\.pyc$")
+
+
+def _pycache_regenerable(base: str, rel_inside: list) -> bool:
+    """R375 원장 [C] (2026-12-01): __pycache__ 는 «옆에 .py 가 하나라도 있으면» 폴더째 캐시로 봤다 → 원본 소스 없는 .pyc·
+    .pyc 가 아닌 파일(사용자가 둔 파일)까지 «소스 같다는 주장» 만으로 지워졌다. 이제 폴더 안 파일 하나하나가
+    `<모듈>.<태그>.pyc` 이고 상위 폴더에 `<모듈>.py` 원본이 실제로 있을 때만 재생성 가능 (하위 폴더·링크·읽기 실패 = 보존)."""
+    src_dir = os.path.dirname(base)
+    try:
+        if rel_inside:                                   # 상태가 폴더 안 파일 하나를 가리킴 → 그 파일만 판정
+            names = ["/".join(rel_inside)]
+        else:
+            with os.scandir(base) as it:
+                ents = list(it)
+            if any(e.is_dir(follow_symlinks=False) or _is_link(e.path) for e in ents):
+                return False
+            names = [e.name for e in ents]
+    except OSError:
+        return False
+    if not names:
+        return True                                      # 빈 캐시 폴더
+    for n in names:
+        m = _PYC_RX.fullmatch(n) if "/" not in n else None
+        if not m or not os.path.isfile(os.path.join(src_dir, m.group("mod") + ".py")):
+            return False
+    return True
+
+
 def _regenerable(rel: str, repo: str = "") -> bool:
     """무시된 경로 rel 이 «이름 + 다시 만들 수 있다는 증거» 를 둘 다 갖춘 캐시 안에 있나."""
     import fnmatch
@@ -353,8 +381,11 @@ def _regenerable(rel: str, repo: str = "") -> bool:
             if not fnmatch.fnmatch(x, pat):
                 continue
             base = os.path.join(repo, *parts[:i + 1])
-            if glob.glob(os.path.join(glob.escape(base), *ev.split("/"))):
-                return True
+            if not glob.glob(os.path.join(glob.escape(base), *ev.split("/"))):
+                continue
+            if x == "__pycache__":                       # [C]: 이름+옆 소스만으로는 부족 — 파일별 원본 짝 확인
+                return _pycache_regenerable(base, parts[i + 1:])
+            return True
     return False
 
 

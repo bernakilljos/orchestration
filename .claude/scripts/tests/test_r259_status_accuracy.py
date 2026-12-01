@@ -767,3 +767,37 @@ def test_r375_i5_mcp_fail_streak_and_isolation_candidate(tmp_path):
     assert d["streaks"]["alpha"]["fail_streak"] == 0 and d["failed"] == 1
     d = run("alpha: node a - ✔ Connected\nbeta: node b - ✔ Connected")
     assert d["streaks"]["beta"]["fail_streak"] == 0 and d["isolate_candidates"] == []
+
+
+def test_r375_ledger_e_registry_change_between_runs_no_code_change(tmp_path):
+    """R375 원장 [E] (2026-12-01): 등록 목록이 실행 사이에 바뀌어도(서버 추가·제거) 코드 수정 없이 발견·상태·연속 실패 기록이
+    따라간다 · 제거된 서버의 연속 실패 기록은 버림 · 새 서버 고장 1개가 나머지 상태를 막지 않음."""
+    import os as _o
+    import subprocess as _sp
+    import sys as _s
+    root = tmp_path / "kit"
+    (root / ".claude" / "scripts").mkdir(parents=True)
+    src = (KIT / ".claude/scripts/refresh-mcp-status.sh").read_text(encoding="utf-8")
+    (root / ".claude/scripts/refresh-mcp-status.sh").write_text(src, encoding="utf-8", newline="\n")
+    home = tmp_path / "home"
+    home.mkdir()
+    _s.path.insert(0, str(KIT / ".claude" / "hooks" / "prompt"))
+    from _common import bash_exe
+    out = tmp_path / "status.json"
+
+    def run(reg, listing):
+        (home / ".claude.json").write_text(json.dumps({"mcpServers": {n: {} for n in reg}}), encoding="utf-8")
+        env = {**_o.environ, "MCP_LIST_OUTPUT": "\n".join(listing), "MCP_REFRESH_NO_RETRY": "1", "MCP_HOME": str(home),
+               "MCP_STATUS_OUT": str(out)}
+        r = _sp.run([bash_exe(), str(root / ".claude/scripts/refresh-mcp-status.sh")], env=env, capture_output=True,
+                    text=True, encoding="utf-8", errors="replace", timeout=60)
+        assert r.returncode == 0, r.stderr
+        return json.loads(out.read_text(encoding="utf-8"))
+
+    s1 = run(["srv-a", "srv-b"], ["srv-a: node a - ✔ Connected", "srv-b: node b - ✗ Failed to connect"])
+    assert s1["streaks"]["srv-b"]["fail_streak"] == 1 and s1["servers"]["srv-a"] == "connected"
+    s2 = run(["srv-a", "srv-new-7"], ["srv-a: node a - ✔ Connected", "srv-new-7: npx x - ✗ Failed to connect"])
+    assert set(s2["streaks"]) == {"srv-a", "srv-new-7"}                 # 제거된 srv-b 기록 버림 · 새 서버 자동 발견
+    assert s2["streaks"]["srv-new-7"]["fail_streak"] == 1 and s2["servers"]["srv-a"] == "connected"
+    assert s2["registered"] == {"srv-a": "user", "srv-new-7": "user"} and s2["missing"] == []
+    assert (s2["connected"], s2["failed"]) == (1, 1)
