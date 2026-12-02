@@ -14,6 +14,7 @@ Returns RouteDecision with selected AI, thinking budget, caching flag, and fallb
 from dataclasses import dataclass, field
 from typing import Optional, List
 from enum import Enum
+import os
 import sys
 from pathlib import Path
 
@@ -152,6 +153,11 @@ def route(
     Returns:
         RouteDecision with routing choice and metadata
     """
+    # 65차 P1: 입력 크기 추정의 형식 검증 — bool(True=1)·실수·None(누락) 을 정상 크기로 보지 않는다 (추정하지 않고 보류)
+    if isinstance(estimated_tokens, bool) or not isinstance(estimated_tokens, int):
+        return RouteDecision(ai=AiChoice.WAIT, reason="입력 토큰 추정 형식 오류 (%s) — 크기를 추정하지 않고 보류"
+                             % type(estimated_tokens).__name__)
+
     check_daily_rollover()
 
     # Step 1: Check budget breaker
@@ -378,6 +384,18 @@ def route(
     if not selected_ai and size_rejected:
         return RouteDecision(ai=AiChoice.WAIT, reason="context 초과 — 후보 %s 모두 입력+출력 여유 부족 · 입력 분할 필요 (보류)"
                              % ", ".join(size_rejected))
+    # 65차 P1: registry 를 못 읽어 크기 검증이 불가(UNKNOWN)한데 입력이 크면 검증 없이 고르지 않고 분할 보류 ·
+    #   작은 입력(기본 64000 미만 · 가장 작은 활성 창 200k − 출력 여유 128k 보다 낮게 둔 안전 상한)은 종전 enum 동작 유지
+    try:
+        _unv_max = int(os.environ.get("ORCA_ROUTE_UNVERIFIED_MAX_TOKENS", "64000"))
+    except ValueError:
+        _unv_max = 64000
+    if selected_ai and size_unverified and estimated_tokens >= _unv_max:
+        return RouteDecision(ai=AiChoice.WAIT, reason="context 크기 검증 불가(UNKNOWN · registry 비어 있음·읽기 실패) + 입력 %d ≥ %d — "
+                             "검증 없이 선택하지 않고 입력 분할 필요 (보류)" % (estimated_tokens, _unv_max))
+    # 65차 P1: 반환 fallback_chain 도 실행 경계에서 안전한 후보만 — 선택 모델 제외 · quota OK · 크기 맞음(검증 가능할 때)
+    safe_fallback = [a for a in fallback_chain
+                     if a not in (None, selected_ai, AiChoice.WAIT, AiChoice.BREAKER) and quota_map.get(a, False) and _ok_size(a)]
 
     # Step 6: If all exceeded, return WAIT
     if not selected_ai:
@@ -419,7 +437,7 @@ def route(
         worker_count=4 if selected_ai == AiChoice.CODEX else 1,
         reason=reason,
         estimated_cost_usd=estimated_cost,
-        fallback_chain=fallback_chain,
+        fallback_chain=safe_fallback,
     )
 
 

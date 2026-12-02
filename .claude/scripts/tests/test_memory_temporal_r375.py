@@ -1,6 +1,7 @@
 """2026-12-02 시간 유효성 (Graphiti 원칙 · 사용자 지시 «필요하다며 적용 · 증명»): 대체된 메모리 사실은 지우지 않고 이력으로 남기되
 회상(recall-memory)·의미 색인(lookup-rule)에서 «[대체됨 날짜 → 현재]» 로 표시 · 현재 사실로 오인 X. 격리: tmp 메모리 폴더."""
 import importlib.util
+import sys
 from pathlib import Path
 
 S = Path(__file__).resolve().parents[1]
@@ -66,3 +67,77 @@ def test_hybrid_rerank_fuses_tf_and_embedding_and_defaults_off(tmp_path, monkeyp
     titles = [it["title"] for _, it in out]
     assert titles.index("alpha") < 2                                   # 의미가 맞는 항목이 TF 3위에서 위로 (RRF 융합)
     assert (tmp_path / "emb-cache.json").exists()                       # 후보 임베딩 캐시
+
+
+# ── 65차: 날짜 경계 · 대체 체인 · 만료 · 캐시 무효화 (공통 정본 common.memory_validity) ──
+import sys as _sys
+_sys.path.insert(0, str(S / "lib"))
+from common import memory_validity  # noqa: E402
+
+T = "2026-12-02"
+
+
+def test_65_date_boundary_future_today_past():
+    fut = memory_validity({"valid_until": "2026-12-03", "superseded_by": "b"}, today=T)
+    assert fut["state"] == "scheduled" and not fut["lower_rank"]                    # 아직 현재 사실 (순위 유지)
+    tod = memory_validity({"valid_until": T, "superseded_by": "b"}, today=T)
+    assert tod["state"] == "superseded" and tod["lower_rank"]                       # 그날 포함 무효
+    exp = memory_validity({"valid_until": "2026-12-01"}, today=T)
+    assert exp["state"] == "expired" and exp["label"].startswith("[만료 2026-12-01]")
+    cur = memory_validity({"valid_until": "2026-12-31"}, today=T)
+    assert cur["state"] == "current" and cur["label"] == ""
+    bad = memory_validity({"valid_until": "12/01/2026", "superseded_by": "b"}, today=T)
+    assert bad["state"] == "superseded" and bad["problem"] == "bad_date"            # 형식 오류 = 보수적으로 지난 것
+
+
+def test_65_supersede_chain_cycle_missing_external():
+    db = {"b": {"superseded_by": "c", "valid_until": "2026-10-01"}, "c": {}}
+    v = memory_validity({"superseded_by": "b", "valid_until": "2026-07-24"}, today=T, lookup=db.get)
+    assert v["chain"] == ["b", "c"] and v["label"].startswith("[대체됨 2026-07-24 → b → c]")
+    db2 = {"b": {"superseded_by": "c", "valid_until": "2027-01-01"}, "c": {}}           # b 는 아직 대체 예정 → 현재 = b
+    assert memory_validity({"superseded_by": "b", "valid_until": "2026-07-24"}, today=T, lookup=db2.get)["chain"] == ["b"]
+    cyc = {"b": {"superseded_by": "a", "valid_until": "2026-01-01"}, "a": {"superseded_by": "b", "valid_until": "2026-01-01"}}
+    assert memory_validity({"superseded_by": "b", "valid_until": "2026-01-01"}, today=T, lookup=cyc.get)["problem"] == "cycle"
+    miss = memory_validity({"superseded_by": "nope", "valid_until": "2026-01-01"}, today=T, lookup={}.get)
+    assert miss["problem"] == "missing" and "확인 불가" in miss["label"]
+    ext = memory_validity({"superseded_by": "CLAUDE.md §3.2 Opus 5.5", "valid_until": "2026-09-22"}, today=T, lookup={}.get)
+    assert ext["problem"] is None and ext["state"] == "superseded"                   # 외부 참조 = 존재 검사 X
+
+
+def test_65_recall_future_scheduled_not_lowered(tmp_path, monkeypatch):
+    rm = _load("rm_65", "recall-memory.py")
+    fut = OLD.replace("valid_until: 2026-09-22", "valid_until: 2999-01-01")
+    (tmp_path / "feedback_old.md").write_text(fut, encoding="utf-8")
+    monkeypatch.setattr(rm, "find_memory_dir", lambda: tmp_path)
+    out = rm._recall_long_term({"default", "model", "opus"}, 5)
+    assert out[0]["description"].startswith("[대체 예정 2999-01-01 → opus-5-5]") and out[0]["score"] >= 3
+
+
+class _ModelEnc(_FakeEnc):
+    def __init__(self, mid):
+        self.model_id, self.calls = mid, 0
+
+    def encode(self, texts, normalize_embeddings=True):
+        self.calls += len(texts)
+        return super().encode(texts, normalize_embeddings)
+
+
+def test_65_embedding_cache_invalidates_on_model_change_and_is_capped(tmp_path, monkeypatch):
+    import io
+    import json
+    monkeypatch.setattr(sys, "stdout", io.StringIO())
+    monkeypatch.setattr(sys, "stderr", io.StringIO())
+    lr = _load("lr_65", "lookup-rule.py")
+    monkeypatch.setattr(lr, "INDEX_DIR", tmp_path)
+    monkeypatch.setenv("LOOKUP_RERANK", "1")
+    res = [(9.0, {"title": "beta1", "body": ""}), (8.0, {"title": "alpha", "body": ""})]
+    e1 = _ModelEnc("m1")
+    lr._hybrid_rerank("q", res, encoder=e1)
+    lr._hybrid_rerank("q", res, encoder=e1)
+    assert e1.calls == 2 + 2                          # 후보 2개 1회 계산 + 질의 2회 (두 번째는 후보 캐시 적중)
+    e2 = _ModelEnc("m2")
+    lr._hybrid_rerank("q", res, encoder=e2)
+    assert e2.calls == 3                              # 모델이 바뀌면 후보 다시 계산 (옛 벡터 재사용 X)
+    monkeypatch.setenv("LOOKUP_EMB_CACHE_MAX", "2")
+    lr._hybrid_rerank("q", res, encoder=_ModelEnc("m3"))
+    assert len(json.loads((tmp_path / "emb-cache.json").read_text(encoding="utf-8"))) == 2   # 상한 = 이번 후보만 유지

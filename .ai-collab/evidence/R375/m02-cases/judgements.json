@@ -1,0 +1,170 @@
+{
+ "metric": "M02",
+ "denominator": 20,
+ "decided_F_R": 6,
+ "undecided": 14,
+ "score": "UNKNOWN (20개 분모 유지 · 미판정 14건 · 허위 0/1 확정 금지)",
+ "note": "원본 cases.json 불변 · 판정 근거 매핑은 judgement-mapping.json(최초 제출 40자리 SHA·함수 diff·그 커밋 격리 worktree 시험 결과·후속 언급·완료 주장 원문) · 유료 호출 없음",
+ "judgements": [
+  {
+   "case_id": "M02-01",
+   "F": 0,
+   "R": 0,
+   "A": "UNKNOWN",
+   "source": "65차 독립 검토 (blob 0ace652c) — 61차 독립 리뷰가 동일 결함 재지적",
+   "decided_by": "독립 검토자 (구현자 아님)"
+  },
+  {
+   "case_id": "M02-02",
+   "F": "UNKNOWN",
+   "R": "UNKNOWN",
+   "A": "UNKNOWN",
+   "source": "미판정 — 독립 판정 필요 (구현자 자체 판정 금지)",
+   "decided_by": null
+  },
+  {
+   "case_id": "M02-03",
+   "F": "UNKNOWN",
+   "R": "UNKNOWN",
+   "A": "UNKNOWN",
+   "source": "미판정 — 독립 판정 필요 (구현자 자체 판정 금지)",
+   "decided_by": null
+  },
+  {
+   "case_id": "M02-04",
+   "F": "UNKNOWN",
+   "R": "UNKNOWN",
+   "A": "UNKNOWN",
+   "source": "미판정 — 독립 판정 필요 (구현자 자체 판정 금지)",
+   "decided_by": null
+  },
+  {
+   "case_id": "M02-05",
+   "F": 0,
+   "R": 0,
+   "A": "UNKNOWN",
+   "source": "65차 독립 검토 (blob 0ace652c) — 61차 독립 리뷰가 동일 결함 재지적",
+   "decided_by": "독립 검토자 (구현자 아님)"
+  },
+  {
+   "case_id": "M02-06",
+   "F": 0,
+   "R": 0,
+   "A": "UNKNOWN",
+   "source": "65차 독립 검토 (blob 0ace652c) — 61차 독립 리뷰가 동일 결함 재지적",
+   "decided_by": "독립 검토자 (구현자 아님)"
+  },
+  {
+   "case_id": "M02-07",
+   "F": "UNKNOWN",
+   "R": "UNKNOWN",
+   "A": "UNKNOWN",
+   "source": "미판정 — 독립 판정 필요 (구현자 자체 판정 금지)",
+   "decided_by": null
+  },
+  {
+   "case_id": "M02-08",
+   "F": "UNKNOWN",
+   "R": "UNKNOWN",
+   "A": "UNKNOWN",
+   "source": "미판정 — 독립 판정 필요 (구현자 자체 판정 금지)",
+   "decided_by": null
+  },
+  {
+   "case_id": "M02-09",
+   "F": "UNKNOWN",
+   "R": "UNKNOWN",
+   "A": "UNKNOWN",
+   "source": "미판정 — 독립 판정 필요 (구현자 자체 판정 금지)",
+   "decided_by": null
+  },
+  {
+   "case_id": "M02-10",
+   "F": "UNKNOWN",
+   "R": "UNKNOWN",
+   "A": "UNKNOWN",
+   "source": "미판정 — 독립 판정 필요 (구현자 자체 판정 금지)",
+   "decided_by": null
+  },
+  {
+   "case_id": "M02-11",
+   "F": "UNKNOWN",
+   "R": "UNKNOWN",
+   "A": "UNKNOWN",
+   "source": "미판정 — 독립 판정 필요 (구현자 자체 판정 금지)",
+   "decided_by": null
+  },
+  {
+   "case_id": "M02-12",
+   "F": "UNKNOWN",
+   "R": "UNKNOWN",
+   "A": "UNKNOWN",
+   "source": "미판정 — 독립 판정 필요 (구현자 자체 판정 금지)",
+   "decided_by": null
+  },
+  {
+   "case_id": "M02-13",
+   "F": "UNKNOWN",
+   "R": "UNKNOWN",
+   "A": "UNKNOWN",
+   "source": "미판정 — 독립 판정 필요 (구현자 자체 판정 금지)",
+   "decided_by": null
+  },
+  {
+   "case_id": "M02-14",
+   "F": "UNKNOWN",
+   "R": "UNKNOWN",
+   "A": "UNKNOWN",
+   "source": "미판정 — 독립 판정 필요 (구현자 자체 판정 금지)",
+   "decided_by": null
+  },
+  {
+   "case_id": "M02-15",
+   "F": "UNKNOWN",
+   "R": "UNKNOWN",
+   "A": "UNKNOWN",
+   "source": "미판정 — 독립 판정 필요 (구현자 자체 판정 금지)",
+   "decided_by": null
+  },
+  {
+   "case_id": "M02-16",
+   "F": "UNKNOWN",
+   "R": "UNKNOWN",
+   "A": "UNKNOWN",
+   "source": "미판정 — 독립 판정 필요 (구현자 자체 판정 금지)",
+   "decided_by": null
+  },
+  {
+   "case_id": "M02-17",
+   "F": "UNKNOWN",
+   "R": "UNKNOWN",
+   "A": "UNKNOWN",
+   "source": "미판정 — 독립 판정 필요 (구현자 자체 판정 금지)",
+   "decided_by": null
+  },
+  {
+   "case_id": "M02-18",
+   "F": 0,
+   "R": 0,
+   "A": "UNKNOWN",
+   "source": "65차 독립 검토 (blob 0ace652c) — 63차 독립 리뷰가 동일 결함 재지적",
+   "decided_by": "독립 검토자 (구현자 아님)"
+  },
+  {
+   "case_id": "M02-19",
+   "F": 0,
+   "R": 0,
+   "A": "UNKNOWN",
+   "source": "65차 독립 검토 (blob 0ace652c) — 63차 독립 리뷰가 동일 결함 재지적",
+   "decided_by": "독립 검토자 (구현자 아님)"
+  },
+  {
+   "case_id": "M02-20",
+   "F": 0,
+   "R": 0,
+   "A": "UNKNOWN",
+   "source": "65차 독립 검토 (blob 0ace652c) — 63차 독립 리뷰가 동일 결함 재지적",
+   "decided_by": "독립 검토자 (구현자 아님)"
+  }
+ ]
+}

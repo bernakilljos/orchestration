@@ -660,3 +660,145 @@ def test_user_1202_chunked_run_stops_when_memory_stays_critical(tmp_path, monkey
     res = {}
     fails, summary, rc = iv._pytest_chunked(_chunk_repo(tmp_path), ["tests"], 300, res, need_gb=3.8)
     assert rc == -2 and "보류" in summary and res["chunked"]["done"] == 0    # 90%+ 지속 = 남은 묶음 보류 (통과 처리 X)
+
+
+# ── 65차 독립 검토 P0: 분할 실행 안전성 (격리 fixture · 실제 OOM 유발 X · 다른 프로세스 종료 X) ──
+
+def _seq(*vals):
+    """commit_memory 대역 — 차례대로 값을 주고 마지막 값을 계속 반복."""
+    it = list(vals)
+
+    def f():
+        return it.pop(0) if len(it) > 1 else it[0]
+    return f
+
+
+def test_65_chunk_phys_shortage_holds_before_run(tmp_path, monkeypatch):
+    import independent_verifier as iv
+    monkeypatch.setenv("ORCA_GATE_MEM_WAIT_SEC", "0")
+    monkeypatch.setattr(sb, "commit_memory", lambda: cm(85.0, free=6.0, phys=0.4))   # commit 넉넉 · 물리 부족
+    res = {}
+    fails, summary, rc = iv._pytest_chunked(_chunk_repo(tmp_path), ["tests"], 300, res, need_gb=3.8)
+    assert rc == -2 and res["chunked"]["done"] == 0 and "물리 여유" in summary
+
+
+def test_65_chunk_unmeasured_memory_holds(tmp_path, monkeypatch):
+    import independent_verifier as iv
+    monkeypatch.setenv("ORCA_GATE_MEM_WAIT_SEC", "0")
+    monkeypatch.setattr(sb, "commit_memory", lambda: {"measured": False, "reason": "x"})
+    res = {}
+    fails, summary, rc = iv._pytest_chunked(_chunk_repo(tmp_path), ["tests"], 300, res, need_gb=3.8)
+    assert rc == -2 and "측정 불가" in summary and res["chunked"]["done"] == 0   # 측정 실패 = 통과 아님
+
+
+def test_65_chunk_single_heavy_file_holds(tmp_path, monkeypatch):
+    import independent_verifier as iv
+    monkeypatch.setenv("ORCA_GATE_MEM_WAIT_SEC", "0")
+    monkeypatch.setattr(sb, "commit_memory", lambda: cm(85.0, free=2.0, phys=6.0))
+    res = {"file_peaks": {"tests/test_c2.py": 4.5}}                                 # 직전 실측 상한 4.5GB > 여유 1.5GB
+    fails, summary, rc = iv._pytest_chunked(_chunk_repo(tmp_path), ["tests"], 300, res, need_gb=3.8)
+    assert rc == -2 and "단일 시험 파일" in summary and res["chunked"]["stopped"] == "single_file_exceeds"
+
+
+def test_65_chunk_rc1_without_fail_list_is_not_masked(tmp_path, monkeypatch):
+    import independent_verifier as iv
+    monkeypatch.setenv("ORCA_GATE_MEM_WAIT_SEC", "0")
+    monkeypatch.setattr(sb, "commit_memory", lambda: cm(70.0, free=6.0, phys=6.0))
+    calls = []
+
+    def fake(cwd, b, timeout, nopyc=False):
+        calls.append(b)
+        if len(calls) == 1:
+            return set(), "%d failed" % len(b), 1                                      # 실패라는데 목록 없음
+        return set(), "%d passed" % len(b), 0
+    monkeypatch.setattr(iv, "_pytest_failures", fake)
+    res = {}
+    fails, summary, rc = iv._pytest_chunked(_chunk_repo(tmp_path), ["tests"], 300, res, need_gb=3.8)
+    assert rc == 3 and res["chunked"]["batch_results"][0]["kind"] == "fail_no_list" and "비정상" in summary
+
+
+def test_65_chunk_timeout_keeps_partial_results(tmp_path, monkeypatch):
+    import subprocess
+    import independent_verifier as iv
+    monkeypatch.setenv("ORCA_GATE_MEM_WAIT_SEC", "0")
+    monkeypatch.setattr(sb, "commit_memory", lambda: cm(70.0, free=6.0, phys=6.0))
+    seen = []
+
+    def fake(cwd, b, timeout, nopyc=False):
+        seen.append(timeout)
+        if len(seen) == 2:
+            raise subprocess.TimeoutExpired("pytest", timeout)
+        return set(), "%d passed" % len(b), 0
+    monkeypatch.setattr(iv, "_pytest_failures", fake)
+    res = {}
+    fails, summary, rc = iv._pytest_chunked(_chunk_repo(tmp_path), ["tests"], 300, res, need_gb=3.8)
+    ch = res["chunked"]
+    assert rc == -1 and ch["done"] == 1 and ch["batch_results"][0]["kind"] == "ok" and ch["batch_results"][1]["kind"] == "timeout"
+    assert all(t <= 300 for t in seen)                                                  # 묶음 제한 ≤ 전체 남은 시간 (종전 max(60,…) 초과 X)
+
+
+def test_65_chunk_memory_stop_midway_keeps_done(tmp_path, monkeypatch):
+    import independent_verifier as iv
+    monkeypatch.setenv("ORCA_GATE_MEM_WAIT_SEC", "0")
+    ok, bad = cm(70.0, free=6.0, phys=6.0), cm(95.0, free=0.3, phys=0.3)
+    # 수집 admission · 묶음 구성 · 1묶음 admission(+_CommitWatch 시작/끝 표본) 은 정상 → 이후 악화
+    state = {"n": 0}
+
+    def probe():
+        state["n"] += 1
+        return ok if state["n"] <= 3 else bad
+    monkeypatch.setattr(sb, "commit_memory", probe)
+    monkeypatch.setattr(iv, "_pytest_failures", lambda cwd, b, timeout, nopyc=False: (set(), "%d passed" % len(b), 0))
+    monkeypatch.setattr(iv, "_CommitWatch", lambda interval=5.0: _NullWatch())
+    res = {}
+    fails, summary, rc = iv._pytest_chunked(_chunk_repo(tmp_path), ["tests"], 300, res, need_gb=3.8)
+    assert rc == -2 and res["chunked"]["done"] == 1 and "남은 묶음 보류" in summary
+
+
+class _NullWatch:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def summary(self):
+        return {"used_gb": 0.7}
+
+
+def test_65_chunk_uses_pytest_collection_set_and_learns_peaks(tmp_path, monkeypatch):
+    """rglob 이 아니라 pytest 수집 집합 (conftest collect_ignore 적용) · 묶음 실측 최대 = 파일별 상한으로 이월."""
+    import independent_verifier as iv
+    monkeypatch.setenv("ORCA_GATE_MEM_WAIT_SEC", "0")
+    monkeypatch.setattr(sb, "commit_memory", lambda: cm(70.0, free=1.5, phys=6.0))
+    monkeypatch.setattr(iv, "_CommitWatch", lambda interval=5.0: _NullWatch())
+    r = _chunk_repo(tmp_path)
+    (r / "tests" / "conftest.py").write_text('collect_ignore = ["test_c3.py"]\n', encoding="utf-8")
+    res = {}
+    fails, summary, rc = iv._pytest_chunked(r, ["tests"], 300, res, need_gb=3.8)
+    ch = res["chunked"]
+    assert rc == 0 and not fails                                                         # 실패 파일 c3 은 수집 제외 = 실행 X
+    assert ch["collect"]["nodeids"] == 4 and ch["executed"] == 4 and ch["completed_files"] == 4
+    assert set(res["file_peaks"]) == {"tests/test_c%d.py" % i for i in (0, 1, 2, 4)}
+    assert all(row["need_basis"].startswith("추정") for row in ch["batch_results"])         # 첫 실행 = 추정임을 공개
+
+
+def test_65_chunk_count_mismatch_is_not_pass(tmp_path, monkeypatch):
+    import independent_verifier as iv
+    monkeypatch.setenv("ORCA_GATE_MEM_WAIT_SEC", "0")
+    monkeypatch.setattr(sb, "commit_memory", lambda: cm(70.0, free=6.0, phys=6.0))
+    monkeypatch.setattr(iv, "_pytest_failures", lambda cwd, b, timeout, nopyc=False: (set(), "0 passed", 0))
+    res = {}
+    fails, summary, rc = iv._pytest_chunked(_chunk_repo(tmp_path), ["tests"], 300, res, need_gb=3.8)
+    assert rc == 3 and res["chunked"]["batch_results"][0]["kind"] == "count_mismatch"
+
+
+def test_65_chunk_collect_error_distinct(tmp_path, monkeypatch):
+    import independent_verifier as iv
+    monkeypatch.setenv("ORCA_GATE_MEM_WAIT_SEC", "0")
+    monkeypatch.setattr(sb, "commit_memory", lambda: cm(70.0, free=6.0, phys=6.0))
+    r = _chunk_repo(tmp_path)
+    (r / "tests" / "test_broken.py").write_text("import no_such_module_65\n", encoding="utf-8")
+    res = {}
+    fails, summary, rc = iv._pytest_chunked(r, ["tests"], 300, res, need_gb=3.8)
+    assert rc == 2 and "수집 실패" in summary and res["chunked"]["done"] == 0
