@@ -90,11 +90,15 @@ def _recall_long_term(keywords: set, top_n: int) -> list:
         score = score_memory(content, keywords)
         if score > 0:
             fm = parse_frontmatter(content)
+            desc = fm.get("description", "")[:200]
+            if fm.get("superseded_by"):   # 2026-12-02 시간 유효성: 대체된 사실 = 이력 표시 + 순위 낮춤 (현재 사실로 주입 X)
+                desc = "[대체됨 %s → %s] %s" % (fm.get("valid_until", "?"), fm["superseded_by"], desc)
+                score = max(1, score // 3)
             matches.append({
                 "tier": "long",
                 "file": mf.name,
                 "name": fm.get("name", mf.stem),
-                "description": fm.get("description", "")[:200],
+                "description": desc,
                 "score": score,
             })
     matches.sort(key=lambda x: -x["score"])

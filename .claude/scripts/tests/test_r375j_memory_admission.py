@@ -614,3 +614,49 @@ def test_truncated_children_keep_reservation(monkeypatch, tmp_path):
     dead.wait()
     e = {"pid": dead.pid, "start": 1.0, "pids": [], "pids_truncated": True}
     assert sb._holder_state(e) == "unknown"                               # 자식을 다 못 붙였으면 «전부 종료» 단정 X
+
+
+def test_64_gate_holds_when_headroom_below_expected_peak_after_wait(monkeypatch):
+    """64차 P0: 63차 실제 강제 종료 = 88.6%·commit 여유 2.93GB 에서 300초 대기 뒤 그대로 시작 → 직전 게이트들의 실측 증가량
+    (최대 2.19GB × 1.5 + 0.5 = 3.79GB) 보다 여유가 작으면 보류. 여유가 넉넉하면 종전대로 순차 진행 (오차단 X)."""
+    import independent_verifier as iv
+    monkeypatch.setenv("ORCA_GATE_MEM_WAIT_SEC", "0")
+    hist = [1.8, 1.9, 1.31, 1.66, 2.19]                                     # 실제 regression-gate.json memory_history
+    monkeypatch.setattr(sb, "commit_memory", lambda: cm(88.6, free=2.93, phys=4.56))
+    res = {"memory_history": hist}
+    msg = iv._wait_memory_for_heavy(res)
+    assert msg and "예상 최대 사용량" in msg and "보류" in msg
+    assert "여유 부족" in res["memory_wait"]["reason"]
+    monkeypatch.setattr(sb, "commit_memory", lambda: cm(85.0, free=6.0, phys=6.0))
+    assert iv._wait_memory_for_heavy({"memory_history": hist}) is None       # 여유 충분 = 진행
+
+
+def _chunk_repo(tmp_path):
+    d = tmp_path / "crepo" / "tests"
+    d.mkdir(parents=True)
+    for i in range(5):
+        body = "def test_ok():\n    assert True\n" if i != 3 else "def test_bad():\n    assert False\n"
+        (d / ("test_c%d.py" % i)).write_text(body, encoding="utf-8")
+    return tmp_path / "crepo"
+
+
+def test_user_1202_chunked_run_completes_under_low_headroom(tmp_path, monkeypatch):
+    """사용자 지시 2026-12-02 «메모리가 없어도 할 수 있게»: 여유가 예상 최대 사용량보다 작으면 보류 대신 분할 실행 → 결과 합산."""
+    import independent_verifier as iv
+    monkeypatch.setenv("ORCA_GATE_MEM_WAIT_SEC", "0")
+    monkeypatch.setattr(sb, "commit_memory", lambda: cm(85.0, free=1.5, phys=4.0))
+    r = _chunk_repo(tmp_path)
+    res = {}
+    fails, summary, rc = iv._pytest_chunked(r, ["tests"], 300, res, need_gb=3.8)
+    assert res["chunked"]["batches"] >= 2 and res["chunked"]["done"] == res["chunked"]["batches"]
+    assert rc == 1 and any("test_c3.py::test_bad" in f for f in fails)
+    assert "4 passed" in summary and "1 failed" in summary
+
+
+def test_user_1202_chunked_run_stops_when_memory_stays_critical(tmp_path, monkeypatch):
+    import independent_verifier as iv
+    monkeypatch.setenv("ORCA_GATE_MEM_WAIT_SEC", "0")
+    monkeypatch.setattr(sb, "commit_memory", lambda: cm(95.0, free=0.5, phys=1.0))
+    res = {}
+    fails, summary, rc = iv._pytest_chunked(_chunk_repo(tmp_path), ["tests"], 300, res, need_gb=3.8)
+    assert rc == -2 and "보류" in summary and res["chunked"]["done"] == 0    # 90%+ 지속 = 남은 묶음 보류 (통과 처리 X)

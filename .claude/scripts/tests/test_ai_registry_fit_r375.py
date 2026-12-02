@@ -90,3 +90,19 @@ def test_63_router_holds_instead_of_forcing_default_when_nothing_fits(monkeypatc
     assert d.ai == rt.AiChoice.WAIT and "분할" in d.reason
     d2 = rt.route(rt.TaskType.DESIGN, -3)
     assert d2.ai == rt.AiChoice.WAIT
+
+
+def test_64_router_final_choice_always_fits_or_waits(monkeypatch):
+    """64차: registry 선택이 None 이어도 다른 활성 모델 하나가 맞으면 하드코딩 분기(DESIGN → Opus 1M)로 내려가 맞지 않는 모델을
+    고르던 것 → 최종 선택 모델 자체를 검증 (실제 운영 레지스트리 · 상태 DB 는 대역)."""
+    import router as rt
+    monkeypatch.setattr(ar, "_CACHE", None)                          # 실제 ai-registry.yaml
+    monkeypatch.setattr(rt, "registry_preferred", lambda *a, **k: None)
+    monkeypatch.setattr(rt, "check_daily_rollover", lambda *a, **k: None)
+    monkeypatch.setattr(rt, "is_breaker_tripped", lambda *a, **k: False)
+    monkeypatch.setattr(rt, "is_quota_exceeded", lambda *a, **k: False)
+    for kind in (rt.TaskType.DESIGN, rt.TaskType.IMPLEMENT, rt.TaskType.VERIFY, rt.TaskType.DOCUMENT, rt.TaskType.SIMPLE):
+        d = rt.route(kind, 1_500_000)
+        assert d.ai == rt.AiChoice.WAIT or ar.fits(d.ai.value, 1_500_000), (kind, d.ai, d.reason)
+        d0 = rt.route(kind, 1000)
+        assert d0.ai != rt.AiChoice.WAIT                              # 작은 입력 = 종전 우선순위 (오차단 X)

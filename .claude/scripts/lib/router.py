@@ -348,15 +348,36 @@ def route(
             _registry_decided = True
 
     # Step 5: Check preferred AI quota
+    # 64차 M01: 최종 선택 모델 자체가 입력+출력 여유에 맞는지 모든 경로에서 검증 — registry 선택이 None 이어도 다른 활성 모델
+    #   하나가 맞으면 아래 하드코딩 분기로 내려와 맞지 않는 모델(예: 1M 창에 150만 토큰)을 고르던 것 → quota OK 이면서 맞는
+    #   첫 후보 · 후보가 전부 안 맞으면 WAIT(분할) · 크기 모름(0) = 종전 동작 · registry 를 못 읽으면 종전 동작(검증 불가 표시)
+    size_unverified = []
+
+    def _ok_size(ai) -> bool:
+        if estimated_tokens <= 0:
+            return True
+        try:
+            from ai_registry import fits as _f2, get_model as _gm, list_models as _lm2
+            if not _lm2():                               # registry 비어 있음·손상 = 크기 검증 불가 → 종전 enum 동작 + 사유 명시
+                size_unverified.append(ai.value)
+                return True
+            return _f2(ai.value, estimated_tokens) if _gm(ai.value) else False
+        except ImportError:
+            size_unverified.append(ai.value)
+            return True
     selected_ai = None
-    if quota_map.get(preferred_ai, False):
-        selected_ai = preferred_ai
-    else:
-        # Walk fallback chain
-        for ai in fallback_chain:
-            if quota_map.get(ai, False):
-                selected_ai = ai
-                break
+    size_rejected = []
+    for ai in [preferred_ai] + [a for a in fallback_chain if a != preferred_ai]:
+        if ai is None or not quota_map.get(ai, False):
+            continue
+        if not _ok_size(ai):
+            size_rejected.append(ai.value)
+            continue
+        selected_ai = ai
+        break
+    if not selected_ai and size_rejected:
+        return RouteDecision(ai=AiChoice.WAIT, reason="context 초과 — 후보 %s 모두 입력+출력 여유 부족 · 입력 분할 필요 (보류)"
+                             % ", ".join(size_rejected))
 
     # Step 6: If all exceeded, return WAIT
     if not selected_ai:
@@ -387,6 +408,8 @@ def route(
     if use_thinking:
         reason += f" + thinking({thinking_budget})"
     reason += offload_note
+    if size_unverified:
+        reason += " [context 크기 검증 불가 — registry 비어 있음·읽기 실패]"
 
     return RouteDecision(
         ai=selected_ai,

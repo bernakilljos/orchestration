@@ -1878,7 +1878,9 @@ def test_memory_wait_skips_only_when_absolute_headroom_is_enough(monkeypatch):
     assert out is None and dt < 0.5 and "여유 충분" in res["memory_wait"]["reason"]
     low = {"percent": 87.5, "free_gb": 3.22, "phys_free_gb": 2.3}                       # 물리 여유 부족 (강제 종료 시점 값)
     out, res, dt = run(low)
-    assert out is None and dt >= 0.9 and "reason" not in res["memory_wait"], low       # 기다린 뒤 순차 진행 (종전)
+    # 기다린 뒤 순차 진행 (종전) → 64차 P0: 예상 최대 사용량보다 여유가 작으면 대기 함수는 보류 사유를 돌려주고
+    #   regression_gate 가 그 사유를 보고 분할 실행으로 전환 (강제 종료 시점 값에서 그대로 진행하지 않음)
+    assert out and "예상 최대 사용량" in out and dt >= 0.9 and "여유 부족" in res["memory_wait"]["reason"], low
     # R375 독립 검토 864fda9d: commit 여유가 공통 최소값(min_commit_free_gb 2GB) 미만이면 대기 만료 뒤에도 진행하지 않는다
     #   (종전: 87.5% · 여유 1.2GB 를 기다린 뒤 그대로 진행 = 절대 여유 부족 무시 · memory_gate 는 같은 값에서 이미 거부)
     out, res, dt = run({"percent": 87.5, "free_gb": 1.2, "phys_free_gb": 4.66})
@@ -2335,7 +2337,8 @@ def test_r352_memory_need_from_measured_history_and_watch(monkeypatch):
     out, res, dt = run({"percent": 85.0, "free_gb": 6.0, "phys_free_gb": 8.0}, [3.0])    # 여유 6 ≥ 필요 5 → 즉시
     assert out is None and dt < 0.5 and "여유 충분" in res["memory_wait"]["reason"]
     out, res, dt = run({"percent": 85.0, "free_gb": 4.0, "phys_free_gb": 8.0}, [3.0])    # 고정 2.0 이면 통과했을 값 → 이력상 부족 → 대기
-    assert out is None and dt >= 0.9 and "reason" not in res["memory_wait"]
+    # 64차 P0: 대기 뒤에도 이력상 필요량(5.0)보다 작으면 보류 사유 반환 (게이트는 분할 실행으로 전환 · 종전 = 그대로 진행)
+    assert out and "예상 최대 사용량" in out and dt >= 0.9 and "여유 부족" in res["memory_wait"]["reason"]
     out, res, dt = run({"percent": 92.0, "free_gb": 9.0, "phys_free_gb": 9.0}, [0.5])    # 90%+ = 여유와 무관하게 보류
     assert out and "보류" in out
     monkeypatch.delenv("ORCA_GATE_MEM_ABSOLUTE", raising=False)

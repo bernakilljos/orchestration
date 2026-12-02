@@ -1,0 +1,434 @@
+{
+ "metric": "M06",
+ "request_id": "R375",
+ "run_id": "20261201T155411-22194f",
+ "measured_at": "2026-12-01T15:54:11+00:00",
+ "sha": "8973babad7db99b23049f32676f64669d846c2e3",
+ "code_state": {
+  "head": "8973babad7db99b23049f32676f64669d846c2e3",
+  "dirty_files": 10,
+  "work_tree_code_sha256": "9fea6cc3bf5b9940362886860ce727190bd9907a81409ed3e28c996328d9e3e3"
+ },
+ "env": {
+  "os": "Windows-11-10.0.26300-SP0",
+  "python": "3.14.2",
+  "cpu_count": 16,
+  "ram_total_gb": 15.7,
+  "ram_used_pct": 72.6,
+  "python_procs": 10,
+  "claude_procs": 4,
+  "cpu_busy_pct_1s": 92.8
+ },
+ "window_days": 7.0,
+ "hook_events": 5621,
+ "executed": 5613,
+ "exec_failures": 8,
+ "exec_success_rate": 0.9986,
+ "exec_failures_by_hook": {
+  "SessionStart:compact": 2,
+  "UserPromptSubmit": 2,
+  "PostToolUse:Bash": 2,
+  "Stop": 2
+ },
+ "dispatcher_events": 4881,
+ "dispatcher_events_with_calls": 915,
+ "dispatcher_dup_events": 0,
+ "cross_row_dup_events": 0,
+ "unverified_rows": 3966,
+ "nodup_ratio": 1.0,
+ "dispatcher_call_outcomes": {
+  "ok": 8272,
+  "block": 6,
+  "spawn": 80
+ },
+ "settings_registration": {
+  "registered": 54,
+  "duplicates": []
+ },
+ "latency_ms": {
+  "post": {
+   "n": 2439,
+   "p50": 151.5,
+   "p95": 1199.17
+  },
+  "pre": {
+   "n": 2407,
+   "p50": 151.8,
+   "p95": 1312.67
+  },
+  "sub": {
+   "n": 35,
+   "p50": 58.1,
+   "p95": 245.11
+  }
+ },
+ "pre_budget_ms": 600.0,
+ "pre_budget_ok_ratio": 0.8995,
+ "dispatcher_peak_rss_mb": {
+  "n": 4873,
+  "p50": 22.6,
+  "max": 36.2
+ },
+ "per_hook": {
+  "pre-commit-full-check[spawn]": {
+   "calls": 80,
+   "wall_p50": 1839.65,
+   "wall_p95": 3646.18,
+   "wall_total_s": 177.8,
+   "cpu_total_s": 17.7
+  },
+  "approval-gate-detect": {
+   "calls": 1896,
+   "wall_p50": 48.6,
+   "wall_p95": 182.72,
+   "wall_total_s": 139.1,
+   "cpu_total_s": 84.5
+  },
+  "pre-commit-secrets[spawn]": {
+   "calls": 112,
+   "wall_p50": 957.05,
+   "wall_p95": 2334.32,
+   "wall_total_s": 132.2,
+   "cpu_total_s": 12.3
+  },
+  "check-js-syntax": {
+   "calls": 501,
+   "wall_p50": 8.7,
+   "wall_p95": 1040.7,
+   "wall_total_s": 119.8,
+   "cpu_total_s": 10.3
+  },
+  "korean-report-drift": {
+   "calls": 2439,
+   "wall_p50": 31.8,
+   "wall_p95": 123.64,
+   "wall_total_s": 118.3,
+   "cpu_total_s": 69.3
+  },
+  "approval-gate-result": {
+   "calls": 1658,
+   "wall_p50": 45.0,
+   "wall_p95": 169.34,
+   "wall_total_s": 112.6,
+   "cpu_total_s": 64.6
+  },
+  "post_write_pycheck": {
+   "calls": 501,
+   "wall_p50": 93.3,
+   "wall_p95": 493.7,
+   "wall_total_s": 80.4,
+   "cpu_total_s": 38.4
+  },
+  "secret-scan[spawn]": {
+   "calls": 84,
+   "wall_p50": 805.2,
+   "wall_p95": 2005.11,
+   "wall_total_s": 76.3,
+   "cpu_total_s": 9.3
+  },
+  "session-write-guard": {
+   "calls": 952,
+   "wall_p50": 38.15,
+   "wall_p95": 138.39,
+   "wall_total_s": 54.1,
+   "cpu_total_s": 14.6
+  },
+  "pre-build-reminder": {
+   "calls": 1761,
+   "wall_p50": 17.1,
+   "wall_p95": 72.1,
+   "wall_total_s": 49.0,
+   "cpu_total_s": 25.7
+  },
+  "block-visible-windows": {
+   "calls": 1761,
+   "wall_p50": 14.1,
+   "wall_p95": 71.2,
+   "wall_total_s": 48.1,
+   "cpu_total_s": 21.5
+  },
+  "post-edit-ping-pong": {
+   "calls": 501,
+   "wall_p50": 53.1,
+   "wall_p95": 212.8,
+   "wall_total_s": 47.3,
+   "cpu_total_s": 13.4
+  },
+  "log_bash_command": {
+   "calls": 1896,
+   "wall_p50": 13.6,
+   "wall_p95": 53.52,
+   "wall_total_s": 42.8,
+   "cpu_total_s": 24.4
+  },
+  "hook-09-ocr-verify[spawn]": {
+   "calls": 1,
+   "wall_p50": 41197.2,
+   "wall_p95": 41197.2,
+   "wall_total_s": 41.2,
+   "cpu_total_s": 0.7
+  },
+  "block_dangerous_bash": {
+   "calls": 1896,
+   "wall_p50": 12.4,
+   "wall_p95": 56.3,
+   "wall_total_s": 41.1,
+   "cpu_total_s": 20.4
+  },
+  "enforce-file-naming": {
+   "calls": 501,
+   "wall_p50": 57.7,
+   "wall_p95": 155.7,
+   "wall_total_s": 37.7,
+   "cpu_total_s": 18.3
+  },
+  "detect-demo-pattern": {
+   "calls": 501,
+   "wall_p50": 37.7,
+   "wall_p95": 174.3,
+   "wall_total_s": 29.4,
+   "cpu_total_s": 16.9
+  },
+  "periodic-snapshot": {
+   "calls": 2439,
+   "wall_p50": 4.2,
+   "wall_p95": 49.82,
+   "wall_total_s": 29.2,
+   "cpu_total_s": 11.4
+  },
+  "check-js-syntax[spawn]": {
+   "calls": 21,
+   "wall_p50": 1119.2,
+   "wall_p95": 2279.1,
+   "wall_total_s": 26.2,
+   "cpu_total_s": 2.7
+  },
+  "orca-heartbeat": {
+   "calls": 2439,
+   "wall_p50": 5.9,
+   "wall_p95": 30.0,
+   "wall_total_s": 26.1,
+   "cpu_total_s": 7.8
+  },
+  "hook-01-pre-task": {
+   "calls": 491,
+   "wall_p50": 31.0,
+   "wall_p95": 125.25,
+   "wall_total_s": 25.2,
+   "cpu_total_s": 11.6
+  },
+  "post-edit-bg": {
+   "calls": 501,
+   "wall_p50": 27.2,
+   "wall_p95": 162.7,
+   "wall_total_s": 24.5,
+   "cpu_total_s": 11.6
+  },
+  "ensure-ps1-bom": {
+   "calls": 2397,
+   "wall_p50": 3.5,
+   "wall_p95": 18.64,
+   "wall_total_s": 18.2,
+   "cpu_total_s": 3.8
+  },
+  "verify-after-edit-logger": {
+   "calls": 501,
+   "wall_p50": 21.8,
+   "wall_p95": 92.3,
+   "wall_total_s": 17.9,
+   "cpu_total_s": 9.8
+  },
+  "detect-asset-creation": {
+   "calls": 491,
+   "wall_p50": 20.7,
+   "wall_p95": 76.4,
+   "wall_total_s": 15.6,
+   "cpu_total_s": 8.2
+  },
+  "pre-commit-full-check": {
+   "calls": 1896,
+   "wall_p50": 3.8,
+   "wall_p95": 16.92,
+   "wall_total_s": 12.6,
+   "cpu_total_s": 4.7
+  },
+  "pre-commit-secrets": {
+   "calls": 1896,
+   "wall_p50": 3.3,
+   "wall_p95": 16.7,
+   "wall_total_s": 12.5,
+   "cpu_total_s": 3.7
+  },
+  "block-file-deletion": {
+   "calls": 1896,
+   "wall_p50": 3.25,
+   "wall_p95": 17.45,
+   "wall_total_s": 12.3,
+   "cpu_total_s": 3.7
+  },
+  "hook-09-ocr-verify": {
+   "calls": 1646,
+   "wall_p50": 3.9,
+   "wall_p95": 16.98,
+   "wall_total_s": 11.4,
+   "cpu_total_s": 2.4
+  },
+  "block-screen-capture": {
+   "calls": 1896,
+   "wall_p50": 2.3,
+   "wall_p95": 14.03,
+   "wall_total_s": 9.9,
+   "cpu_total_s": 2.0
+  },
+  "secret-scan": {
+   "calls": 1896,
+   "wall_p50": 1.95,
+   "wall_p95": 10.72,
+   "wall_total_s": 8.5,
+   "cpu_total_s": 1.2
+  },
+  "scope-lock": {
+   "calls": 491,
+   "wall_p50": 8.2,
+   "wall_p95": 30.45,
+   "wall_total_s": 6.6,
+   "cpu_total_s": 2.4
+  },
+  "verify-teaching-doc-sections": {
+   "calls": 501,
+   "wall_p50": 5.3,
+   "wall_p95": 30.8,
+   "wall_total_s": 5.3,
+   "cpu_total_s": 1.2
+  },
+  "check-korean-only": {
+   "calls": 501,
+   "wall_p50": 4.7,
+   "wall_p95": 26.7,
+   "wall_total_s": 4.6,
+   "cpu_total_s": 0.9
+  },
+  "markdown_formatter": {
+   "calls": 501,
+   "wall_p50": 3.1,
+   "wall_p95": 25.5,
+   "wall_total_s": 4.2,
+   "cpu_total_s": 0.6
+  },
+  "prevent-whitespace-png": {
+   "calls": 501,
+   "wall_p50": 3.5,
+   "wall_p95": 19.1,
+   "wall_total_s": 4.0,
+   "cpu_total_s": 0.8
+  },
+  "block-tricks": {
+   "calls": 491,
+   "wall_p50": 4.2,
+   "wall_p95": 18.4,
+   "wall_total_s": 3.9,
+   "cpu_total_s": 1.6
+  },
+  "propagate-rule-change": {
+   "calls": 501,
+   "wall_p50": 3.6,
+   "wall_p95": 19.4,
+   "wall_total_s": 3.8,
+   "cpu_total_s": 0.7
+  },
+  "block-version-suffix": {
+   "calls": 491,
+   "wall_p50": 2.8,
+   "wall_p95": 14.2,
+   "wall_total_s": 3.8,
+   "cpu_total_s": 0.5
+  },
+  "check-indentation": {
+   "calls": 501,
+   "wall_p50": 3.4,
+   "wall_p95": 19.6,
+   "wall_total_s": 3.7,
+   "cpu_total_s": 0.8
+  },
+  "check-hardcoded-paths": {
+   "calls": 491,
+   "wall_p50": 3.5,
+   "wall_p95": 15.15,
+   "wall_total_s": 3.5,
+   "cpu_total_s": 0.9
+  },
+  "check-html-balance": {
+   "calls": 501,
+   "wall_p50": 3.1,
+   "wall_p95": 21.9,
+   "wall_total_s": 3.3,
+   "cpu_total_s": 0.4
+  },
+  "protect-critical-files": {
+   "calls": 491,
+   "wall_p50": 2.4,
+   "wall_p95": 12.35,
+   "wall_total_s": 3.3,
+   "cpu_total_s": 0.5
+  },
+  "check-mojibake": {
+   "calls": 491,
+   "wall_p50": 2.3,
+   "wall_p95": 12.5,
+   "wall_total_s": 3.0,
+   "cpu_total_s": 0.5
+  },
+  "check-claude-md-size": {
+   "calls": 491,
+   "wall_p50": 2.5,
+   "wall_p95": 15.8,
+   "wall_total_s": 3.0,
+   "cpu_total_s": 0.4
+  },
+  "prevent-version-suffix": {
+   "calls": 491,
+   "wall_p50": 2.7,
+   "wall_p95": 14.2,
+   "wall_total_s": 2.7,
+   "cpu_total_s": 0.6
+  },
+  "prevent-emoji-in-code": {
+   "calls": 491,
+   "wall_p50": 2.6,
+   "wall_p95": 14.15,
+   "wall_total_s": 2.6,
+   "cpu_total_s": 0.5
+  },
+  "block-korean-removal": {
+   "calls": 491,
+   "wall_p50": 2.2,
+   "wall_p95": 13.1,
+   "wall_total_s": 2.4,
+   "cpu_total_s": 0.3
+  },
+  "log-subagent": {
+   "calls": 35,
+   "wall_p50": 32.7,
+   "wall_p95": 133.97,
+   "wall_total_s": 1.6,
+   "cpu_total_s": 0.5
+  },
+  "track-agent-dispatch": {
+   "calls": 55,
+   "wall_p50": 18.4,
+   "wall_p95": 53.61,
+   "wall_total_s": 1.4,
+   "cpu_total_s": 0.6
+  }
+ },
+ "score": 97.9,
+ "target": 95,
+ "formula": "100×(0.5×실행 성공률 + 0.3×중복 없는 이벤트 비율 + 0.2×pre 지연 예산 충족률) — 58차 제안 산식 (기존 확정 rubric 없음)",
+ "limits": [
+  "hook_events 는 공식 hook 결과 기록 (디스패처 안 개별 hook 성공 여부는 별도 기록 없음)",
+  "중복 판정 = 같은 이벤트 안 같은 이름 2회 이상 + settings 동일 등록 (의미 동일 다른 이름 중복은 52차 조사로 미입증)",
+  "post·stop·sub 는 지연 예산 정본이 없어 충족률에서 제외",
+  "CPU 는 Windows 15.6ms 단위"
+ ],
+ "measure_wall_s": 1.26
+}

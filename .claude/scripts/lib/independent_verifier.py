@@ -853,8 +853,94 @@ def _wait_memory_for_heavy(res: Dict[str, Any]) -> str | None:
             if starved:
                 return "메모리 %s%% · commit 여유 %sGB · 물리 여유 %sGB — %d초 대기 후에도 절대 여유 부족 · 전체 회귀 보류" % (
                     pct, cm.get("free_gb"), cm.get("phys_free_gb"), wait_max)
-            return None                              # 80~90%: 병렬 없이 순차 실행 (pytest 단일 프로세스)
+            # 64차 P0: 종전 «80~90% 면 대기 뒤 그대로 순차 실행» → 실제 Claude Code 강제 종료 재발(63차 · 88.6% 에서 시작).
+            #   대기 뒤에도 commit·물리 여유가 «직전 게이트들의 실측 증가량 × 여유» 보다 작으면 새 고부하 실행 보류(blocked) ·
+            #   다시 실행하면 같은 판정을 반복(제한 재시도 = 대기 상한 ORCA_GATE_MEM_WAIT_SEC) · IDE·Claude 종료 X · 통과 처리 X
+            if (cm.get("free_gb") or 0) < need_commit or (cm.get("phys_free_gb") or 0) < need_phys:
+                res["memory_wait"]["reason"] = "예상 최대 사용량보다 여유 부족 (commit %.2fGB < %.1f 또는 물리 %.2fGB < %.1f)" % (
+                    cm.get("free_gb") or 0, need_commit, cm.get("phys_free_gb") or 0, need_phys)
+                return ("메모리 %s%% · commit 여유 %sGB · 물리 여유 %sGB — %d초 대기 후에도 시험 예상 최대 사용량(commit %.1fGB · 물리 %.1fGB) "
+                        "보다 여유가 작음 · 전체 회귀 보류 (메모리 회복 후 다시 실행)" % (
+                            pct, cm.get("free_gb"), cm.get("phys_free_gb"), wait_max, need_commit, need_phys))
+            return None                              # 80~90%·예상 사용량 여유 있음: 병렬 없이 순차 실행 (pytest 단일 프로세스)
         _t.sleep(min(15.0, max(0.2, wait_max / 20)))
+
+
+def _expand_test_files(cwd: Path, tests: List[str]) -> List[str]:
+    """시험 대상(폴더·파일·nodeid) → 시험 파일 목록 (분할 실행용 · 정렬 = 재현 가능)."""
+    out = []
+    for t in tests:
+        p = cwd / t.split("::")[0]
+        if p.is_dir():
+            out += sorted(x.relative_to(cwd).as_posix() for x in p.rglob("test_*.py") if "__pycache__" not in x.parts)
+        else:
+            out.append(t)
+    seen, uniq = set(), []
+    for t in out:
+        if t not in seen:
+            seen.add(t)
+            uniq.append(t)
+    return uniq
+
+
+def _pytest_chunked(cwd: Path, tests: List[str], timeout: int, res: Dict[str, Any], need_gb: float):
+    """사용자 지시 2026-12-02 «메모리가 없어도 할 수 있게» — 여유가 예상 최대 사용량보다 작으면 전체 회귀를 한 프로세스로
+    돌리지 않고 시험 파일을 묶음으로 나눠 묶음마다 새 pytest 프로세스로 차례대로 실행 (묶음이 끝나면 메모리 반환 → 최대 사용량 ↓).
+    묶음 수 = 예상 필요량 ÷ 지금 여유 (ORCA_GATE_CHUNKS 로 고정 가능) · 묶음 시작 전마다 여유 확인 · 90%+ 가 상한 시간 넘게 계속되면
+    남은 묶음 보류(blocked · 끝난 묶음 결과는 진단으로 보존) · 실패 nodeid·요약 합산 → 이후 기준선 비교는 종전과 같음."""
+    import math
+    import re as _re
+    import time as _t
+    files = _expand_test_files(cwd, tests)
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import repair_sandbox as _sb
+        probe, block = _sb.commit_memory, _sb.admission_thresholds()["block_pct"]
+    except Exception:  # noqa: BLE001
+        probe, block = (lambda: {}), 90
+    cm = probe() or {}
+    free = max(0.5, float(cm.get("free_gb") or 0.5) - 0.5)
+    try:
+        n = int(os.environ.get("ORCA_GATE_CHUNKS", "0"))
+    except ValueError:
+        n = 0
+    n = n if n > 0 else max(2, math.ceil(need_gb / free))
+    n = min(n, max(1, len(files)))
+    size = math.ceil(len(files) / n)
+    batches = [files[i:i + size] for i in range(0, len(files), size)]
+    try:
+        wait_max = float(os.environ.get("ORCA_GATE_MEM_WAIT_SEC", "300"))
+    except ValueError:
+        wait_max = 300.0
+    per_need = max(0.8, need_gb / len(batches))
+    fails, rcs, counts, done = set(), [], {"passed": 0, "failed": 0, "skipped": 0, "error": 0}, 0
+    t_all = _t.time()
+    for i, b in enumerate(batches):
+        t0 = _t.time()
+        while True:                                       # 묶음마다 admission (여유가 묶음 예상량 이상 · 90% 미만)
+            c = probe() or {}
+            if not c.get("measured") or ((c.get("percent") or 0) < block and (c.get("free_gb") or 0) >= per_need):
+                break
+            if _t.time() - t0 >= wait_max:
+                res["chunked"] = {"batches": len(batches), "done": done, "per_batch_need_gb": round(per_need, 2),
+                                  "files": len(files), "stopped_at": i, "memory": c}
+                return fails, "분할 실행 %d/%d 묶음 뒤 메모리 %s%% · 여유 %sGB — 남은 묶음 보류" % (
+                    done, len(batches), c.get("percent"), c.get("free_gb")), -2
+            _t.sleep(min(15.0, max(0.2, wait_max / 20)))
+        f, summ, rc = _pytest_failures(cwd, b, max(60, int(timeout - (_t.time() - t_all))))
+        fails |= f
+        rcs.append(rc)
+        done += 1
+        for k in counts:
+            m = _re.search(r"(\d+) %s" % k, summ or "")
+            counts[k] += int(m.group(1)) if m else 0
+    res["chunked"] = {"batches": len(batches), "done": done, "per_batch_need_gb": round(per_need, 2), "files": len(files),
+                      "rcs": rcs, "reason": "여유가 예상 최대 사용량보다 작아 분할 실행"}
+    bad = [r for r in rcs if r not in (0, 1, 5)]
+    rc = bad[0] if bad else (1 if fails else (0 if 0 in rcs else 5))
+    summary = "분할 %d묶음 · %d passed · %d failed · %d skipped · %d error · %.1f초" % (
+        len(batches), counts["passed"], counts["failed"], counts["skipped"], counts["error"], _t.time() - t_all)
+    return fails, summary, rc
 
 
 def _configured_test_dirs(cwd: Path) -> List[str]:
@@ -1639,6 +1725,14 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
         res["runners_not_run"] = runners
         res["same_pattern"] = same_pattern_candidates(cwd, limit=10)
         mem_block = _wait_memory_for_heavy(res) if (sel["full"] and tests and not dirty) else None
+        # 사용자 지시 2026-12-02: 보류 사유가 «예상 최대 사용량보다 여유 부족»(90% 미만)이면 보류 대신 분할 실행 · 90%+·절대 여유 부족은 보류 유지
+        chunk_need = None
+        if (mem_block and tests and isinstance(res.get("memory_wait"), dict)
+                and "예상 최대 사용량" in str(res["memory_wait"].get("reason", ""))
+                and os.environ.get("REGRESSION_GATE_NO_CHUNK") != "1"):
+            chunk_need = _gate_mem_need(res.get("memory_history"))[0]
+            res["memory_wait"]["action"] = "분할 실행으로 전환 (보류 대신)"
+            mem_block = None
         if sel["full"] and not tests and not dirty:
             res["status"] = "blocked"
             res["reason"] = "전체 회귀가 필요하지만 실행할 시험 폴더를 찾지 못함 (pytest.ini testpaths 확인)"
@@ -1655,13 +1749,16 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
             watch = _CommitWatch()
             try:
                 with watch:
-                    fails, summary, rc = _pytest_failures(cwd, tests, timeout)
+                    if chunk_need:
+                        fails, summary, rc = _pytest_chunked(cwd, tests, timeout, res, chunk_need)
+                    else:
+                        fails, summary, rc = _pytest_failures(cwd, tests, timeout)
             except subprocess.TimeoutExpired:
                 fails, summary, rc = set(), "시간 초과 %ds" % timeout, -1
             mem = watch.summary()
             if mem:   # R352: 예상 추가 사용량 실측 (전체 회귀만 이력에 남김 — 부분 시험과 섞지 않음)
                 res["memory_during"] = mem
-                if sel["full"]:
+                if sel["full"] and not chunk_need:   # 분할 실행 증가량은 전체 실행 이력과 섞지 않음 (필요량 과소 추정 방지)
                     res["memory_history"] = (res.get("memory_history") or [])[-4:] + [mem["used_gb"]]
             res["summary"] = summary
             res["failures"] = sorted(fails)
