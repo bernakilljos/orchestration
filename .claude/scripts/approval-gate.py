@@ -529,6 +529,14 @@ def consume_approval(task_id: str, ttl: int = APPROVAL_TTL_SEC, artifacts: dict 
             "UPDATE tasks SET approval_state = 'consumed', status = 'running', risk_detail = ? " + cond,
             (_merge_detail(row[1], consumed_at=now),) + args,
         ).rowcount
+        if n != 1 and row[0] == "approved":
+            # 2026-12-02 (사용자 지시) — ttl 이 지나 쓸 수 없는 승인이 'approved' 로 남아, 같은 작업 재사용 판정이 그 번호만
+            #   가리키고 새 요청을 만들지 않는 교착(appr-08220d80dd1d). 쓸 수 없는 승인은 만료로 닫는다(허가 아님 · fail-closed).
+            conn.execute(
+                "UPDATE tasks SET approval_state = 'expired', status = 'cancelled', risk_detail = ? "
+                "WHERE task_id = ? AND approval_state = 'approved'",
+                (_merge_detail(row[1], expire_reason="ttl_expired", checked_at=now), task_id),
+            )
         conn.commit()
         return "consumed" if n == 1 else "none"
     finally:

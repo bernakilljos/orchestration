@@ -842,6 +842,15 @@ def _run(ctx, box):
             op = _hl.sha256((op + "\n" + json.dumps(arts, sort_keys=True, ensure_ascii=True)).encode("utf-8")).hexdigest()[:16]
         same_op = mod.find_request("op", op, ("approved", "waiting")) if op else None
         if same_op:
+            # 2026-12-02 (사용자 지시) — 실행 가능 시간(ttl)이 지난 «승인됨» 을 계속 재사용 안내해 새 요청이 영영 안 생기던 교착
+            #   (appr-08220d80dd1d) → 만료로 닫고 새 요청 등록으로 넘어간다(허가 아님 · 새 번호는 사용자 승인 필요).
+            _st0 = mod.status(same_op) or {}
+            if (_st0.get("approval_state") == "approved"
+                    and int(_st0.get("approved_at") or 0) < int(time.time()) - int(getattr(mod, "APPROVAL_TTL_SEC", 1800))):
+                # 승인 당시 내용 그대로 넘겨 «내용 바뀜» 분기를 피한다 → ttl 밖이라 소비되지 않고 expired(ttl_expired) 로 닫힌다
+                mod.consume_approval(same_op, artifacts=(_st0.get("risk_detail") or {}).get("artifacts") or {})
+                same_op = None
+        if same_op:
             st = mod.status(same_op) or {}
             orig = ((st.get("risk_detail") or {}).get("command") or "")[:300]
             state = st.get("approval_state") or ""

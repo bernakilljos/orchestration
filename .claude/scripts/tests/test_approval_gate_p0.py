@@ -150,6 +150,9 @@ def test_approval_expires(tmp_root):
     with sqlite3.connect(gate.get_db_path()) as c:
         c.execute("UPDATE tasks SET approved_at=? WHERE task_id=?", (int(time.time()) - gate.APPROVAL_TTL_SEC - 5, tid))
     assert gate.consume_approval(tid) == "none"
+    # 2026-12-02: 시간이 지난 승인은 'approved' 로 남지 않고 만료로 닫힌다 (같은 작업 재사용 교착 방지 · 허가 아님)
+    assert (gate.status(tid) or {}).get("approval_state") == "expired"
+    assert gate.consume_approval(tid) == "none"
 
 
 def _prompt(tmp_root, text):
