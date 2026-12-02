@@ -43,7 +43,12 @@ def _cells(s: str) -> int:
         from wcwidth import wcwidth as _wc
     except Exception:
         def _wc(ch):
-            return 2 if ord(ch) > 0x2E7F else 1
+            # 2026-12-02 wcwidth 없을 때 — 폭 0(모양 선택자 FE00~FE0F·ZWJ·결합 문자) · 넓은 글자·이모지 2 · 나머지 1 (wcwidth 와 같은 결과 · 종전 FE0F 를 2칸으로 세어 │ 가 13→15 로 밀렸다)
+            import unicodedata as _u
+            o = ord(ch)
+            if 0xFE00 <= o <= 0xFE0F or o == 0x200D or _u.combining(ch) or _u.category(ch) in ("Mn", "Me", "Cf"):
+                return 0
+            return 2 if (_u.east_asian_width(ch) in ("W", "F") or 0x1F300 <= o <= 0x1FAFF) else 1
     return sum(max(_wc(ch), 0) for ch in s)
 
 
