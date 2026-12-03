@@ -2184,3 +2184,67 @@ def test_r375_81_spool_drain_concurrent_producer_exactly_once(tmp_path):
     r2 = m.spool_drain(db, budget=5)
     assert r1["status"] in ("drained", "stalled", "budget", "rounds") and r2["status"] in ("drained", "empty")
     assert sorted(_t_rows(db)) == list(range(1, 81))                           # 누락·중복 0
+
+
+def test_r375_82_spool_drain_periodic_interval_retry_lock(tmp_path, monkeypatch):
+    """82차 P1: 주기 drain 정본 — 결과를 본 뒤 기록 · 정상이면 600초 · 남은 것 있으면 120초 뒤 재시도 · 동시 실행 = skip:busy ·
+    DB 경로는 인자/ORCHESTRATION_ROOT 존중."""
+    import proc_lock as pl
+    m = _sdb_mod()
+    db = _t_db(tmp_path)
+    for x in (1, 2):
+        _t_spool_one(m, db, x)
+    t0 = 1_000_000.0
+    fd = pl.try_lock(str(m.spool_dir(db)) + ".lock")                          # 소비자 잠금 = stalled
+    try:
+        r = m.spool_drain_periodic(db, now=t0)
+    finally:
+        pl.release(fd)
+    assert r["periodic"] == "ran" and r["status"] == "stalled"
+    assert (db.with_name("spool-drain-last")).read_text(encoding="ascii").split() == [str(int(t0)), "stalled"]   # 실행 «뒤» 기록
+    assert m.spool_drain_periodic(db, now=t0 + 60)["periodic"] == "skip:interval"          # 재시도 간격 안
+    r = m.spool_drain_periodic(db, now=t0 + m.SPOOL_DRAIN_RETRY_SEC + 1)                   # 120초 뒤 재시도 (종전 600초 막힘)
+    assert r["periodic"] == "ran" and r["status"] == "drained" and sorted(_t_rows(db)) == [1, 2]
+    assert m.spool_drain_periodic(db, now=t0 + m.SPOOL_DRAIN_RETRY_SEC + 200)["periodic"] == "skip:interval"   # 정상 = 600초
+    lk = pl.try_lock(str(db.with_name("spool-drain-last")) + ".lock")
+    try:
+        assert m.spool_drain_periodic(db, now=t0 + 10_000)["periodic"] == "skip:busy"         # 동시 실행
+    finally:
+        pl.release(lk)
+    root = tmp_path / "proj"
+    (root / ".claude" / "state").mkdir(parents=True)
+    monkeypatch.setenv("ORCHESTRATION_ROOT", str(root))
+    sqlite3.connect(root / ".claude" / "state" / "orca.db").close()
+    assert m.spool_drain_periodic()["status"] == "empty"                                  # 경로 override = 그 DB
+    assert (root / ".claude" / "state" / "spool-drain-last").exists()
+
+
+def test_r375_82_stop_snapshot_drain_events_and_no_python(tmp_path):
+    """82차: 압축 전후만 drain (SessionEnd = 동기 10초 훅이라 제외) · python 없으면 건너뜀 기록 · 두 복제본 동일."""
+    import shutil
+    import subprocess
+    bash = shutil.which("bash")
+    if not bash:
+        pytest.skip("bash 없음")
+    a = (ROOT / ".claude" / "hooks" / "stop-snapshot.sh").read_bytes()
+    b = (ROOT / "plugins" / "exec_session_guard" / "hooks" / "stop-snapshot.sh").read_bytes()
+    assert a == b
+    proj = tmp_path / "p"
+    hooks = proj / "plugins" / "exec_session_guard" / "hooks"
+    hooks.mkdir(parents=True)
+    shutil.copy2(ROOT / "plugins" / "exec_session_guard" / "hooks" / "stop-snapshot.sh", hooks / "stop-snapshot.sh")
+    (proj / ".claude" / "scripts" / "lib").mkdir(parents=True)
+    for f in ("state_db.py", "proc_lock.py"):
+        shutil.copy2(ROOT / ".claude" / "scripts" / "lib" / f, proj / ".claude" / "scripts" / "lib" / f)
+    (proj / ".claude" / "state").mkdir(parents=True)
+    sqlite3.connect(proj / ".claude" / "state" / "orca.db").close()
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(proj), ORCHESTRATION_ROOT=str(proj))
+    log = proj / ".claude" / "context-cache" / "guard.log"
+    for ev in ("SessionEnd", "PreCompact"):
+        subprocess.run([bash, str(hooks / "stop-snapshot.sh"), ev], cwd=proj, env=env, capture_output=True, timeout=60)
+    t = log.read_text(encoding="utf-8")
+    assert "[spool-drain SessionEnd]" not in t and "[spool-drain PreCompact]" in t and '"periodic": "ran"' in t
+    nopy = dict(env, PATH=str(Path(bash).parent))                                    # python 없는 PATH
+    if shutil.which("python", path=nopy["PATH"]) is None and shutil.which("python3", path=nopy["PATH"]) is None:
+        subprocess.run([bash, str(hooks / "stop-snapshot.sh"), "PostCompact"], cwd=proj, env=nopy, capture_output=True, timeout=60)
+        assert "python 없음" in log.read_text(encoding="utf-8")

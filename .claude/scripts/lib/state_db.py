@@ -778,6 +778,50 @@ def spool_drain(db_path, budget: Optional[float] = None, rounds: int = 200) -> d
           "left_sec": round(max(0.0, sess.remaining()), 3)}
 
 
+SPOOL_DRAIN_OK_SEC = 600                 # 정상(empty·drained) 뒤 다음 주기 drain 간격
+SPOOL_DRAIN_RETRY_SEC = 120              # 남은 것 있음(stalled·budget·rounds·error) 뒤 재시도 간격 (짧게 · 무한 반복 X)
+
+
+def spool_drain_periodic(db_path=None, now: Optional[float] = None) -> dict:
+  """R375 82차: 주기 경로(압축 전후 훅 등) 정본 — 종전 bash 는 시각 파일을 읽고-쓰기(비원자) · 실행 «전» 기록이라 실패·경합 뒤에도
+  600초 재시도가 막혔다. 여기서 ① 같은 시각 파일 잠금(proc_lock · 다른 실행 중이면 skip:busy) ② 결과를 본 «뒤» «<시각> <상태>» 기록
+  ③ 지난 결과가 정상이면 SPOOL_DRAIN_OK_SEC · 아니면 SPOOL_DRAIN_RETRY_SEC 뒤 다시. DB 경로 = get_db_path() (ORCHESTRATION_ROOT 존중).
+  반환 = spool_drain 결과 + {'periodic': 'ran'|'skip:interval'|'skip:busy'|'skip:lock-unknown'}."""
+  db = Path(db_path) if db_path else get_db_path()
+  now = time.time() if now is None else now
+  stamp = db.with_name("spool-drain-last")
+  try:
+    import sys as _sys
+    _sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import proc_lock as pl
+  except Exception:  # noqa: BLE001
+    return {"periodic": "skip:lock-unknown", "status": ""}
+  fd = pl.try_lock(str(stamp) + ".lock")
+  if fd is None:
+    return {"periodic": "skip:busy", "status": ""}
+  try:
+    try:
+      last_ts, last_st = stamp.read_text(encoding="ascii", errors="replace").split()[:2]
+      last_ts = float(last_ts)
+    except (OSError, ValueError):
+      last_ts, last_st = 0.0, ""
+    wait = SPOOL_DRAIN_OK_SEC if last_st in ("empty", "drained") else SPOOL_DRAIN_RETRY_SEC
+    if last_ts and 0 <= now - last_ts < wait:
+      return {"periodic": "skip:interval", "status": last_st, "next_in": round(wait - (now - last_ts))}
+    r = spool_drain(db)
+    st = r.get("status", "") or "unknown"
+    tmp = stamp.with_name(stamp.name + ".tmp")
+    try:
+      tmp.write_text(f"{now:.0f} {st.split(':')[0]}", encoding="ascii")
+      os.replace(tmp, stamp)
+    except OSError:
+      pass
+    r["periodic"] = "ran"
+    return r
+  finally:
+    pl.release(fd)
+
+
 def ensure_history_tables(conn) -> None:
   """이력 테이블 4종 (conversations·session_summary·problem_solutions·file_audit). Idempotent.
 

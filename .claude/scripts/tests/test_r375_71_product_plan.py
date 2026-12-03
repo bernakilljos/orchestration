@@ -150,3 +150,34 @@ def test_r375_81_scan_limit_disclosed_deterministic_and_bounded_read(tmp_path, m
         return real(f, limit)
     monkeypatch.setattr(td, "_read_head", spy)
     assert td.classify_product(str(big))["kind"] != "web" and seen and max(seen) <= td.READ_LIMIT
+
+
+def test_r375_82_bundled_decided_before_counting_and_declared_modules(tmp_path, monkeypatch):
+    """82차 P1: 동봉 판정을 먼저 정한다 — 같은 폴더의 정렬상 앞선 서버 코드도 집계 X · 루트 manifest(workspaces)가 선언한 하위 모듈은
+    자체 LICENSE 가 있어도 제품 · 탐색 불완전이면 «없어서 비적용» = 미판정 · override 명시 제외는 그대로 N/A."""
+    t = tmp_path / "tool"
+    _w(t, "pyproject.toml", "[project]\nname='t'\n[project.scripts]\nt='t:main'\n")
+    _w(t, "vendor/aa_server.py", "from flask import Flask\n")                     # 정렬상 manifest(package.json)보다 앞
+    _w(t, "vendor/package.json", json.dumps({"dependencies": {"express": "4"}}))
+    _w(t, "vendor/LICENSE", "MIT")
+    c = td.classify_product(str(t))
+    assert c["kind"] == "cli" and c["scan"]["bundled"] == ["vendor"] and not any("서버·라우트" in e for e in c["evidence"])
+    mono = tmp_path / "mono"
+    _w(mono, "package.json", json.dumps({"workspaces": ["packages/*"]}))
+    _w(mono, "packages/web/package.json", json.dumps({"dependencies": {"react": "18"}}))
+    _w(mono, "packages/web/LICENSE", "MIT")
+    c = td.classify_product(str(mono))
+    assert c["kind"] == "web" and c["scan"]["product_modules"] == ["packages/web"] and c["scan"]["bundled"] == []
+    cl = tmp_path / "cl"
+    _w(cl, "pyproject.toml", "[project]\nname='c'\n[project.scripts]\nc='c:main'\n")
+    for i in range(12):
+        _w(cl, f"a{i:02d}.md", "#\n")
+    _w(cl, "zz/server.py", "from fastapi import FastAPI\n")                       # 상한 뒤 웹 진입점
+    _w(cl, ".claude/product-profile.json", json.dumps({"indicators": {"exclude": ["M01"]}}))
+    monkeypatch.setattr(td, "WALK_LIMIT", 8)
+    d = td.product_plan(str(cl))
+    ind = {i["id"]: i for i in d["indicators"]}
+    assert d["classification"]["scan"]["complete"] is False
+    assert ind["M01"]["applies"] is False and "override" in ind["M01"]["reason"]   # 명시 제외 = N/A 유지
+    assert all(i["applies"] in (True, None) for k, i in ind.items() if k != "M01")  # 근거 없는 비적용 확정 X
+    assert d["denominator"]["undecided"] >= 1
