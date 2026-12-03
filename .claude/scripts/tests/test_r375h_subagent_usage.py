@@ -63,7 +63,7 @@ def test_record_from_transcript_tokens_known_cost_unknown_no_budget(tmp_path):
     r = subprocess.run([sys.executable, "-X", "utf8", str(REC), "--ai", "claude", "--model", "subagent-x",
                         "--usage-from-transcript", str(t), "--latency-ms", "1000", "--success", "1",
                         "--error-class", "outcome_unknown", "--task-id", "subagent-1"],
-                       env=env, capture_output=True, text=True, timeout=60)
+                       env=env, capture_output=True, text=True, encoding="utf-8", timeout=60)
     assert r.returncode == 0, r.stderr
     rows, budget = _db_rows(tmp_path)
     assert rows == [(4 + 300 + 50, 25, None, 1, "outcome_unknown")]
@@ -76,7 +76,7 @@ def test_record_without_transcript_stays_unknown(tmp_path):
     _init_db(tmp_path, env)
     r = subprocess.run([sys.executable, "-X", "utf8", str(REC), "--ai", "claude", "--model", "subagent-x",
                         "--usage-from-transcript", str(tmp_path / "없음.jsonl"), "--latency-ms", "5",
-                        "--success", "1", "--error-class", "outcome_unknown"], env=env, capture_output=True, text=True,
+                        "--success", "1", "--error-class", "outcome_unknown"], env=env, capture_output=True, text=True, encoding="utf-8",
                        timeout=60)
     assert r.returncode == 0, r.stderr
     rows, _ = _db_rows(tmp_path)

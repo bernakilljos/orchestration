@@ -411,7 +411,7 @@ def test_11_real_syntax_error_demo(r):
     import subprocess
     pr = subprocess.run(
         ["python", "-X", "utf8", str(bad_file)],
-        capture_output=True, text=True, timeout=10,
+        capture_output=True, text=True, encoding="utf-8", timeout=10,
     )
     r.rec("real python SyntaxError reproduced",
           pr.returncode != 0 and "SyntaxError" in (pr.stderr or ""),
@@ -548,4 +548,8 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    # UTF-8 모드 없이(cp949 콘솔) 돌려도 '—'·한글 출력에서 죽지 않게 (L003 잔여 ③ · 11-30)
+    for _s in (sys.stdout, sys.stderr):
+        if hasattr(_s, "reconfigure"):
+            _s.reconfigure(encoding="utf-8", errors="replace")
     sys.exit(main(sys.argv))

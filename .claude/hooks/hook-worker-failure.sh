@@ -22,7 +22,7 @@ mkdir -p "$LEARNING_DIR"
 INPUT=$(cat)
 
 # 워커 실패 인지 여부 판단: Bash 도구이고 명령이 codex-auto/gemini-auto/claude-auto 포함
-cmd=$(echo "$INPUT" | python -c "
+cmd=$(echo "$INPUT" | python -X utf8 -c "
 import json, sys
 try:
     data = json.load(sys.stdin)
@@ -47,7 +47,7 @@ if [ "$is_worker" != "true" ]; then
 fi
 
 # 실패 정보 추출
-fail_data=$(echo "$INPUT" | python -c "
+fail_data=$(echo "$INPUT" | python -X utf8 -c "
 import json, sys, datetime
 try:
     data = json.load(sys.stdin)
@@ -79,7 +79,7 @@ fi
     echo '{"failures": []}' > "$PATTERNS_FILE"
   fi
 
-  ${PYTHON:-python} - "$PATTERNS_FILE" "$fail_data" <<'PYEOF'
+  ${PYTHON:-python} -X utf8 - "$PATTERNS_FILE" "$fail_data" <<'PYEOF'
 import json, sys
 path = sys.argv[1]
 entry = json.loads(sys.argv[2])

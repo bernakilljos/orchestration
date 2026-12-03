@@ -195,7 +195,7 @@ def test_killed_writer_mid_save_recovers_fast_without_loss(tmp_path):
         "open(str(m.LEDGER)+'.%d.tmp'%os.getpid(),'w').write('{\"requests\": [');"   # 쓰는 도중 상태
         "print('locked',flush=True);time.sleep(60)")
     p = subprocess.Popen([sys.executable, "-X", "utf8", "-c", code, str(LEDGER_PY)], env=_env(tmp_path),
-                         stdout=subprocess.PIPE, text=True)
+                         stdout=subprocess.PIPE, text=True, encoding="utf-8")
     assert p.stdout.readline().strip() == "locked"
     lock = tmp_path / ".claude" / "state" / "request-ledger.json.lock"
     assert lock.exists()
@@ -241,7 +241,7 @@ def test_live_lock_owner_is_not_stolen(tmp_path, monkeypatch):
             "m=importlib.util.module_from_spec(sp);sp.loader.exec_module(m);m._Lock().__enter__();"
             "print('locked',flush=True);time.sleep(60)")
     p = subprocess.Popen([sys.executable, "-X", "utf8", "-c", code, str(LEDGER_PY)], env=_env(tmp_path),
-                         stdout=subprocess.PIPE, text=True)
+                         stdout=subprocess.PIPE, text=True, encoding="utf-8")
     try:
         assert p.stdout.readline().strip() == "locked"
         assert _lock_free(tmp_path) is False          # 살아 있는 동안 못 잡음

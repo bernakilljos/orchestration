@@ -2352,7 +2352,15 @@ def _merge_settings_file(target: Path, backup: Path, apply: bool, report: list, 
 
 def _record_apply(target: Path, note: str) -> None:
     """R270: 실제 반영(--apply)마다 kit 로그에 1줄 — 상태줄 READY 의 «배포» 표시 원천 (종전엔 git post-merge 자동 병합만 기록해
-    수동·제한 전파는 늘 ❌ 로 보였다). 기록 실패는 전파 결과를 바꾸지 않는다."""
+    수동·제한 전파는 늘 ❌ 로 보였다). 기록 실패는 전파 결과를 바꾸지 않는다.
+    11-22 바로잡기(lottoclaude 437e6d43e · 11-25 kit 강제 전파가 지워 11-30 kit 에 되살림): 임시 폴더 대상(시험의 tmp_path)은
+    기록하지 않는다 — lottoclaude 로그 134줄이 전부 pytest 대상이었고 그 mtime 이 상태줄 «배포 ✅» 를 거짓으로 켰다."""
+    try:
+        import tempfile
+        if Path(target).resolve().is_relative_to(Path(tempfile.gettempdir()).resolve()):
+            return
+    except (OSError, ValueError):
+        pass
     try:
         lp = KIT / ".claude" / "logs" / "merge-to-target.log"
         lp.parent.mkdir(parents=True, exist_ok=True)

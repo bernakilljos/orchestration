@@ -452,6 +452,26 @@ _NON_EXEC_CMDS = {"rm", "del", "erase", "ls", "dir", "cat", "type", "head", "tai
                   "test-path", "get-content", "gc"}
 _NON_EXEC_GIT = {"add", "rm", "diff", "log", "show", "status", "blame"}
 _RX_INDIRECT_EXEC = re.compile(r"\b(?:eval|source|xargs|iex|invoke-expression)\b|\$\(|`", re.I)
+#: 2026-11-21 사이클 1080: `git diff -- x.bat | head -30` 의 x.bat 을 실행으로 보고 본문 setx 로 차단(사이클 1079 2회).
+#:   파이프 뒤 단계가 전부 출력만 거르는 명령이면 내용이 실행될 길이 없다 — sed(e 명령)·awk(system)·셸·xargs 는 제외.
+_PIPE_READ_ONLY = {"head", "tail", "grep", "egrep", "fgrep", "wc", "sort", "uniq", "cut", "less", "more", "nl"}
+
+
+def _pipe_tail_read_only(text: str, bar: int) -> bool:
+    """text[bar] 의 '|' 뒤 파이프 단계가 모두 읽기 전용 필터인가 (확실할 때만 True)."""
+    i = bar
+    while i < len(text) and text[i] == "|" and text[i:i + 2] != "||":
+        start = i + 1
+        ends = [j for j in (text.find(c, start) for c in ";&|\n)") if j != -1]
+        end = min(ends) if ends else len(text)
+        stage = text[start:end]
+        if _RX_INDIRECT_EXEC.search(stage) or re.search(r"[<>]", stage):
+            return False
+        words = stage.split()
+        if not words or os.path.basename(words[0].strip("\"'")).lower() not in _PIPE_READ_ONLY:
+            return False
+        i = end
+    return not (i < len(text) and text[i] == ")")   # ( … | head ) | bash — 묶음 출력이 어디로 갈지 여기서 모름
 
 
 def _non_exec_operand(text: str, pos: int) -> bool:
@@ -481,8 +501,9 @@ def _non_exec_operand(text: str, pos: int) -> bool:
     seg_end = min(ends) if ends else len(text)
     if _RX_INDIRECT_EXEC.search(text[seg_start:seg_end]):
         return False   # 같은 명령 구간의 eval·source·xargs·$()·백틱
-    if seg_end < len(text) and text[seg_end] == "|" and text[seg_end:seg_end + 2] != "||":
-        return False   # 출력이 다음 명령으로 넘어감 (cat x.sh | bash)
+    if (seg_end < len(text) and text[seg_end] == "|" and text[seg_end:seg_end + 2] != "||"
+            and not _pipe_tail_read_only(text, seg_end)):
+        return False   # 출력이 다음 명령으로 넘어감 (cat x.sh | bash) — head·grep 같은 필터뿐이면 실행 아님
     words = [w for w in re.split(r"\s+", text[seg_start:pos].strip()) if w]
     while words and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", words[0]):
         words.pop(0)   # VAR=x 접두
