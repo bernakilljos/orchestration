@@ -11,49 +11,25 @@
 
 set -uo pipefail
 
-# Windows Store python.exe 스텁 회피
-SCRIPT_DIR="$(cd "$(dirname "$0")/../../.." && pwd)"
-source "$SCRIPT_DIR/.claude/hooks/find-python.sh" 2>/dev/null || PYTHON=""
-
-# CLAUDE_PROJECT_DIR 가 정본 — 없을 때 pwd 로 빠지면 cd 한 소스 폴더 안에 .claude/ 가 생긴다(10-26 nextjs/src/app/pet)
+# 파이썬 없이 bash 만 쓴다 (12-03) — 전엔 find-python + python 2번(빈 기계 0.6~0.9초)이라
+# 회차 끝 SessionEnd 훅들과 겹치면 10초 제한에 걸려 취소됐다(loop-dev.log 'Hook cancelled' 10회 · 11-30~12-03).
+# session_id 는 영문·숫자·- 만 남겨 JSON 을 깨지 않게 한다.
 REPO_ROOT="${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "$0")/../.." && pwd)}"
 STATE_DIR="$REPO_ROOT/.claude/state"
 LOG="$STATE_DIR/token-usage.jsonl"
 
-mkdir -p "$STATE_DIR"
+[ -d "$STATE_DIR" ] || mkdir -p "$STATE_DIR"
 
-# stdin 파싱 (없어도 OK)
-INPUT=$(cat 2>/dev/null || echo '{}')
+# stdin 파싱 (없어도 OK) — 외부 프로세스 없이 bash 내장만 (정규식 [[ =~ ]] · printf 시각)
+INPUT=$(cat 2>/dev/null || true)
+re='"session_id"[[:space:]]*:[[:space:]]*"([A-Za-z0-9_-]*)"'
+session_id="unknown"
+if [[ $INPUT =~ $re ]] && [ -n "${BASH_REMATCH[1]}" ]; then session_id="${BASH_REMATCH[1]}"; fi
 
-session_id=$(echo "$INPUT" | ${PYTHON:-python} -c "
-import json, sys
-try:
-    d = json.load(sys.stdin)
-    print(d.get('session_id', 'unknown'))
-except Exception:
-    print('unknown')
-" 2>/dev/null || echo "unknown")
+TZ=UTC0 printf -v ts '%(%Y-%m-%dT%H:%M:%SZ)T' -1
 
-ts=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-
-# JSON Lines append
-# 토큰 수치는 N/A (Claude Code 네이티브 export 없음)
-${PYTHON:-python} -c "
-import json
-entry = {
-    'ts': '$ts',
-    'session': '$session_id',
-    'event': 'session_end',
-    'tokens': {
-        'input': None,
-        'output': None,
-        'cache_read': None,
-        'cache_write': None,
-        'note': 'Claude Code does not export via hook; fill via /cost or SDK'
-    },
-    'est_cost_usd': None
-}
-print(json.dumps(entry, ensure_ascii=False))
-" >> "$LOG" 2>/dev/null || true
+# JSON Lines append — 토큰 수치는 N/A (Claude Code 네이티브 export 없음) · 형식은 종전 json.dumps 와 같다
+printf '{"ts": "%s", "session": "%s", "event": "session_end", "tokens": {"input": null, "output": null, "cache_read": null, "cache_write": null, "note": "Claude Code does not export via hook; fill via /cost or SDK"}, "est_cost_usd": null}\n' \
+  "$ts" "$session_id" >> "$LOG" 2>/dev/null || true
 
 echo '{"continue": true}'
