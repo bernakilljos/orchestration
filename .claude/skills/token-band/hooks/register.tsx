@@ -171,7 +171,7 @@ export const register: Register = on => {
       <Text key={String(i)} color={x.color} bold={x.bold} dimColor={x.dim}>{x.text}</Text>
     ))
     const row = (icon: string, label: string, color: string, body: JSX.Element | JSX.Element[], key: string) => (
-      <Text key={key}>
+      <Text key={key} wrap="truncate-end">
         <Text color={color}>{icon} {label}</Text>
         <Text color={C.sep}>│ </Text>
         {body}
@@ -205,9 +205,8 @@ export const register: Register = on => {
       multiEl = <Text color={C.sep}>집계 대기</Text>
     }
 
-    return (
-      <Box flexDirection="column">
-        <Text>
+    const tokenRow = (
+        <Text key="tok" wrap="truncate-end">
           <Text color={C.label} bold>🧠️ 토큰    </Text>
           <Text color={C.sep}>│ </Text>
           {ctxPct === undefined ? (
@@ -227,12 +226,32 @@ export const register: Register = on => {
           {cacheEl}
           {band && band.fast ? [<Text key="fsp"> </Text>, ...segs(band.fast)] : null}
         </Text>
-        {subLines.map((s, i) =>
-          i === 0
-            ? row('🤖️', '서브    ', C.magenta, s === '실행 중 없음' ? <Text color={C.sep}>{s}</Text> : segs(s), 'sub0')
-            : <Text key={'sub' + i}>{'           '}<Text color={C.sep}>│ </Text>{segs(s)}</Text>)}
-        {row('👥️', '멀티    ', C.magenta, multiEl, 'multi')}
-      </Box>
     )
+    const subRows: JSX.Element[] = subLines.map((s, i) =>
+      i === 0
+        ? row('🤖️', '서브    ', C.magenta, s === '실행 중 없음' ? <Text color={C.sep}>{s}</Text> : segs(s), 'sub0')
+        : <Text key={'sub' + i} wrap="truncate-end">{'           '}<Text color={C.sep}>│ </Text>{segs(s)}</Text>)
+    // 2026-12-03 사용자 «↓ 4 more 가 뭐야»: 띠 칸(maxRows)보다 줄이 많으면 접혀서 토큰 줄도 안 보였다 →
+    //   칸에 맞춰 토큰 → 서브 첫 줄 → 멀티 → 서브 나머지 순으로 넣고, 서브 뒷줄이 잘리면 «외 N» 을 서브 첫 줄 끝에
+    // R375 76차 P1: 공식 계약 maxRows = 띠가 쓸 수 있는 전체 줄 수 (넘치면 스크롤) — 0 이면 그리지 않음(종전 Math.max(1, …) 가 1줄 강제) ·
+    //   각 줄은 wrap="truncate-end" 로 1줄 고정 (긴 팀명·한글 폭 줄바꿈으로 maxRows 를 넘던 것) · 칸이 1~2 라 서브·멀티 줄이 빠지면
+    //   마지막 보이는 줄 끝에 «서브 N · 멀티 M» 집계 (숨긴 정보도 확인 가능)
+    const multiRow = row('👥️', '멀티    ', C.magenta, multiEl, 'multi')
+    const cap = Math.floor(Number(e.props.maxRows))
+    if (!Number.isFinite(cap) || cap <= 0) return next(e)
+    const lines: JSX.Element[] = [tokenRow, ...subRows.slice(0, 1), multiRow, ...subRows.slice(1)].slice(0, cap)
+    const cut = subRows.length - 1 - Math.max(0, cap - 3)
+    if (cut > 0 && cap >= 3) {
+      lines[1] = <Text key="sub0c" wrap="truncate-end">{subRows.slice(0, 1)}<Text color={C.sep}> 외 {cut}줄</Text></Text>
+    }
+    const teamN = agents.filter(a => a.kind === 'in_process_teammate').length
+    const hid: string[] = []
+    if (cap < 2) hid.push(`서브 ${subsRun.length}`)
+    if (cap < 3) hid.push(`멀티 ${teamN}`)
+    if (hid.length) {
+      const last = lines.length - 1
+      lines[last] = <Text key="last+" wrap="truncate-end">{lines[last]}<Text color={C.sep}> · {hid.join(' · ')}</Text></Text>
+    }
+    return <Box flexDirection="column">{lines}</Box>
   })
 }

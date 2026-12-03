@@ -713,7 +713,9 @@ def _wt_code_fp(cwd: Path) -> str:
         path = ln[3:].split(" -> ")[-1].strip().strip('"')
         if not path.lower().endswith(_CODE_EXT) or ln[:2] in ("M ", "A ", "D ", "R "):   # 스테이징만 된 것은 인덱스 지문이 담당
             continue
-        if path.startswith((".claude/state/", ".claude/logs/", ".claude/context-cache/")) or "__pycache__/" in path:
+        # R375 73차 실측: 협업 대기 루프가 게이트 도중 .ai-collab/state.json(수신 상태)을 써 «입력 바뀜» 오탐 → 실행 상태로 제외
+        if path.startswith((".claude/state/", ".claude/logs/", ".claude/context-cache/")) or path == ".ai-collab/state.json" \
+                or "__pycache__/" in path:
             continue                                  # 실행 상태·게이트 자신의 결과(regression-gate.json 등)는 시험 입력이 아님 (실측: 매 실행 지문 변경)
         # 54차 검토: 크기·mtime 만으로는 같은 크기·같은 시각 변경을 놓친다 → 내용 해시 (대상 = 미스테이징·미추적 코드뿐이라 적다)
         try:

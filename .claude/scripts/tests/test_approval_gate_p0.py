@@ -894,7 +894,7 @@ def test_r68_routine_kind_temp_delete_only_under_temp_claude(tmp_path):
     root.mkdir(exist_ok=True)
     d = Path(tempfile.mkdtemp(prefix="r68-", dir=root))
     pp = gate.is_plain_push
-    assert agd.routine_kind(f"rm -rf {d}", str(tmp_path), "data_loss", pp) == "temp_delete"
+    assert agd.routine_kind(f"rm -rf '{d}'", str(tmp_path), "data_loss", pp) == "temp_delete"   # 75차: bash 인자 기준 — 역슬래시 경로는 따옴표
     assert agd.routine_kind(f"rm -rf {d.as_posix()}/x.txt", str(tmp_path), "data_loss", pp) == "temp_delete"
     assert agd.routine_kind(f"rm -rf {root}", str(tmp_path), "data_loss", pp) == ""                    # 루트 자체
     assert agd.routine_kind(f"rm -rf {d}/*", str(tmp_path), "data_loss", pp) == ""                     # 와일드카드
@@ -909,7 +909,7 @@ def test_r69_trusted_intent_requires_command_scope_session(tmp_path):
     대상(저장소·브랜치·경로) 일치."""
     push = {"branch": "main", "repo": "orchestration_v1", "other_repos": ["AiTokenDash", "INotification"],
             "top": os.path.normcase(str(ROOT)), "same_as_session": True}
-    ok = _r68_transcript(tmp_path, [_r68_human("66차까지 하고 push 하고 67차 해")])
+    ok = _r68_transcript(tmp_path, [_r68_human("66차까지 하고 이 저장소 push 하고 67차 해")])   # 75차: 명시 대상 필수
     assert agd.trusted_intent(_r68_payload(ok), "push", info=push) is True
     bad = {
         "부정": [_r68_human("push 하지 마")],
@@ -983,7 +983,7 @@ def test_r68_truth_table_and_counterexamples(tmp_root, tmp_path, monkeypatch):
         ctx = _common.Ctx(json.dumps(payload, ensure_ascii=False))
         ctx.project_dir = str(ROOT)
         return agd.run(ctx)
-    rm = f"rm -rf {d}"
+    rm = f"rm -rf '{d}'"                                            # 75차: bash 가 받는 인자 = 적힌 경로
     assert run(rm, True, False) is None and run(rm, False, True) is None and run(rm, True, True) is None
     assert run(rm, False, False) is not None                                                            # 둘 다 거짓 = 기존 정책
     monkeypatch.setenv("CLAUDE_PERMISSION_MODE", "bypassPermissions")
@@ -1069,3 +1069,59 @@ def test_r73_ci_tilde_only_mid_word_allowed(tmp_path):
     for cmd in ("rm -rf ~/x", "rm -rf ~", "rm ~user/x"):
         assert agd.routine_kind(cmd, str(tmp_path), "data_loss", pp) == "", cmd
     assert agd._PATH_TOKEN.findall(r"C:\Users\RUNNER~1\AppData\Local\Temp\claude\r68 지워줘") == [r"C:\Users\RUNNER~1\AppData\Local\Temp\claude\r68"]
+
+
+
+def test_r375_75_intent_clause_keeps_dots_commas_quotes(tmp_path):
+    """75차 P0: 절 나누기가 경로·브랜치의 점과 쉼표에서 대상을 잃지 않는다 · 인용 공백 경로 통째 · 질문 «?» 유지 · 낱말만 X."""
+    import tempfile
+    root = Path(tempfile.gettempdir()) / "claude"
+    root.mkdir(exist_ok=True)
+    d = Path(tempfile.mkdtemp(prefix="r75.d-", dir=root))           # 점 포함 폴더
+    a, b = d / "a.txt", d / "b.v1.2"
+    a.write_text("x", encoding="utf-8")
+    b.write_text("x", encoding="utf-8")
+    sp = d / "my dir"
+    sp.mkdir()
+    one = {"paths": [agd._norm_path(str(a))]}
+    two = {"paths": [agd._norm_path(str(a)), agd._norm_path(str(b))]}
+    assert agd._split_clauses(f"{a}, {b} 지워줘. 끝.")[0] == f"{a}, {b} 지워줘."
+    assert agd._intent_scope_ok(f"{a}, {b} 지워줘.", "temp_delete", two) is True               # 쉼표 다중 대상 (점 포함 이름)
+    assert agd._intent_scope_ok(f"{a} 지워줘.", "temp_delete", two) is False                   # 다중 대상 일부
+    assert agd._intent_scope_ok(f"{a}, {b} 지워줘.", "temp_delete", one) is False              # 지시가 더 넓음
+    assert agd._said_paths(f'"{sp}" 지워줘') == [str(sp)]                                      # 공백 인용 경로 통째
+    assert agd._intent_scope_ok(f'"{sp}" 지워줘', "temp_delete", {"paths": [agd._norm_path(str(sp))]}) is True
+    assert agd._intent_scope_ok(f"{sp} 지워줘", "temp_delete", {"paths": [agd._norm_path(str(sp))]}) is False   # 인용 없으면 조각 = 불일치
+    cl = agd._split_clauses(f"{a} 지워줘?")
+    assert cl == [f"{a} 지워줘?"]                                                               # 질문 부호 유지 (판정은 _NOT_COMMAND)
+    push = {"branch": "release/1.2", "repo": "orchestration_v1", "other_repos": ["AiTokenDash"],
+            "top": os.path.normcase(str(ROOT)), "same_as_session": True}
+    assert agd._intent_scope_ok("orchestration_v1 브랜치 release/1.2 push 해.", "push", push) is True
+    assert agd._intent_scope_ok("이 저장소 push 해", "push", push) is True                       # 명시적 현재 저장소
+    assert agd._intent_scope_ok("push 해", "push", push) is False                               # 75차: 대상 없는 절 = 기존 정책
+    assert agd._intent_scope_ok("orchestration_v1 브랜치 release/1.3 push 해", "push", push) is False
+    assert agd._intent_scope_ok("orchestration_v1 하고 AiTokenDash push 해", "push", push) is False
+    assert agd._intent_scope_ok(f'"{ROOT}" push 해', "push", push) is True
+    for p in (a, b):
+        p.unlink()
+    sp.rmdir()
+    d.rmdir()
+
+
+def test_r375_75_temp_delete_judges_bash_words(tmp_path):
+    """75차: 판정 = bash 가 실제로 받는 인자 — 따옴표 없는 역슬래시 경로는 bash 에서 «C:Users…» 로 바뀌므로 일반 작업 아님 ·
+    따옴표·슬래시 경로는 같은 대상 · 닫히지 않은 따옴표 = 아님."""
+    import tempfile
+    root = Path(tempfile.gettempdir()) / "claude"
+    root.mkdir(exist_ok=True)
+    d = Path(tempfile.mkdtemp(prefix="r75w-", dir=root))
+    pp = gate.is_plain_push
+    rm = "r" + "m -rf "
+    assert agd._bash_words(rm + "C:\\Users\\x")[-1] == "C:Usersx"
+    if "\\" in str(d):
+        assert agd.routine_kind(rm + str(d), str(tmp_path), "data_loss", pp) == ""              # 실행 대상 ≠ 적힌 글자
+    assert agd.routine_kind(rm + "'" + str(d) + "'", str(tmp_path), "data_loss", pp) == "temp_delete"
+    assert agd.routine_kind(rm + d.as_posix(), str(tmp_path), "data_loss", pp) == "temp_delete"
+    assert agd.routine_kind(rm + "'" + str(d), str(tmp_path), "data_loss", pp) == ""
+    assert agd.routine_checks("temp_delete", rm + "'" + str(d) + "'", str(tmp_path))["paths"] == [agd._norm_path(str(d))]
+    d.rmdir()

@@ -263,3 +263,18 @@ def test_62_moved_or_damaged_stamp_with_empty_fingerprint_not_reused(tmp_path, m
     (r / iv.REGRESSION_STAMP).write_text(json.dumps(st), encoding="utf-8")
     monkeypatch.setattr(iv, "_wt_code_fp", lambda c: "")             # 지금도 조회 실패
     assert "reused_from" not in iv.regression_gate(r)
+
+
+def test_r375_73_collab_state_write_is_not_input_change(tmp_path):
+    """73차 실측: 협업 대기 루프가 게이트 도중 .ai-collab/state.json 을 써 inputs_changed 오탐 → 그 파일은 지문 밖 · 다른 코드 변경은 그대로 감지."""
+    r = _repo(tmp_path)
+    (r / ".ai-collab").mkdir()
+    st = r / ".ai-collab" / "state.json"
+    st.write_text("{}", encoding="utf-8")
+    _git(r, "add", ".")
+    _git(r, "commit", "-qm", "state")
+    before = iv._wt_code_fp(r)
+    st.write_text('{"requests": {}}', encoding="utf-8")
+    assert iv._wt_code_fp(r) == before
+    (r / ".ai-collab" / "other.json").write_text("{}", encoding="utf-8")   # 다른 json 은 여전히 입력
+    assert iv._wt_code_fp(r) != before

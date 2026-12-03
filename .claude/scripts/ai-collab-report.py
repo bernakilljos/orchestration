@@ -475,6 +475,7 @@ def cmd_report(rid: str, base: str = "", status: str = "", head_override: str = 
             prev_blob = ent["report_blob"]
             ent["report_blob"] = cur_blob
             ent["report_body_updated_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            ent["reviewed"] = False                  # 75차: 새 본문은 아직 검토 전 (이전 검토 귀속은 head+본문 blob 으로만 — _review_approves)
             ent.pop("report_pushed_at", None)        # 새 본문은 아직 원격 반영 전 — 다음 확인에서 다시 관측
             st["requests"][rid] = ent
             _save_state(st)
@@ -712,9 +713,11 @@ def _frontmatter(txt: str):
     return None                                    # 닫는 --- 없음
 
 
-def _review_approves(rid: str, head: str) -> bool:
+def _review_approves(rid: str, head: str, body_blob: str = "") -> bool:
     """reviews/<rid>.md 맨 앞 YAML 머리의 verdict 가 approved 이고 reviewed_commit(40자 SHA)이 보고서 head_commit 과 같을 때만 True.
-    본문·인용문 값·중복 키·누락·잘못된 값·다른(이전) 커밋 검토·파일 없음 = False (보고서 유지)."""
+    본문·인용문 값·중복 키·누락·잘못된 값·다른(이전) 커밋 검토·파일 없음 = False (보고서 유지).
+    R375 75차 P0: body_blob 을 주면(같은 head 에서 본문이 갱신된 보고서) 검토 머리의 reviewed_report_blob 이 그 본문 blob 과 같아야 —
+      head 만 같은 이전 승인을 새 본문 승인으로 보지 않는다 (값 없음·다름 = False)."""
     p = COLLAB / "reviews" / f"{rid}.md"
     try:
         fm = _frontmatter(p.read_text(encoding="utf-8", errors="replace"))
@@ -726,7 +729,9 @@ def _review_approves(rid: str, head: str) -> bool:
     commit = fm.get("reviewed_commit", "")
     if verdict not in _VERDICTS or verdict != "approved":   # changes_requested·pending·오타 = 보존
         return False
-    return bool(_SHA40.fullmatch(commit)) and commit == head   # R329: 전체 40자 SHA 정확 일치
+    if not (bool(_SHA40.fullmatch(commit)) and commit == head):   # R329: 전체 40자 SHA 정확 일치
+        return False
+    return not body_blob or fm.get("reviewed_report_blob", "") == body_blob
 
 
 @_locked
@@ -736,7 +741,8 @@ def cmd_prune() -> int:
     gone = []
     for rid, ent in list(st["requests"].items()):
         # R329 (외부 검토): 검토 파일이 «있기만» 하면 지우던 것 → 명시 승인 + 승인한 커밋 = 이 보고서 커밋일 때만
-        if _review_approves(rid, ent.get("head_commit", "")) and ent.get("status") == "PASS" and ent.get("report"):
+        body = ent.get("report_blob", "") if ent.get("report_body_updated_at") else ""   # 75차: 본문 갱신 뒤 = 그 본문을 본 승인만
+        if _review_approves(rid, ent.get("head_commit", ""), body) and ent.get("status") == "PASS" and ent.get("report"):
             p = COLLAB / ent.get("report", f"reports/{rid}.md")
             if p.is_file() and p.resolve().is_relative_to((COLLAB / "reports").resolve()):
                 p.unlink()

@@ -1731,3 +1731,30 @@ def test_r375_70_report_rerun_records_final_body_blob_without_regenerating(tmp_p
     assert ent["report_blob"] == same
     again = _run(r, "report", "R1")
     assert again.returncode == 0 and "중복 생성 X" in again.stdout                   # 본문 그대로 = 변경 없음
+
+
+
+def test_r375_75_body_update_not_approved_by_previous_review(tmp_path):
+    """75차 P0: 같은 head 에서 본문을 고친 뒤 head 만 같은 이전 승인으로 새 본문을 정리(prune)하지 않는다 · reviewed=False ·
+    새 본문 blob 을 명시한 승인만 정리."""
+    import subprocess as _sp
+    r = _repo(tmp_path)
+    _run(r, "report", "R1")
+    rep = r / ".ai-collab" / "reports" / "R1.md"
+    h = _state(r)["requests"]["R1"]["head_commit"]
+    rev = r / ".ai-collab" / "reviews"
+    rev.mkdir(parents=True, exist_ok=True)
+    with open(rep, "a", encoding="utf-8") as f:
+        f.write("\n## 추가 절\n새 본문\n")
+    out = _run(r, "report", "R1").stdout
+    assert "본문 갱신 기록" in out
+    ent = _state(r)["requests"]["R1"]
+    new_blob = _sp.run(["git", "hash-object", str(rep)], capture_output=True, text=True).stdout.strip()
+    assert ent["report_blob"] == new_blob and ent["reviewed"] is False
+    for body in (f'---\nverdict: "approved"\nreviewed_commit: "{h}"\n---\n',                               # 이전 승인 (본문 blob 없음)
+                 f'---\nverdict: "approved"\nreviewed_commit: "{h}"\nreviewed_report_blob: "0000000"\n---\n'):  # 다른 본문
+        (rev / "R1.md").write_text(body, encoding="utf-8")
+        assert "정리 0건" in _run(r, "prune").stdout and rep.exists(), body
+    (rev / "R1.md").write_text(f'---\nverdict: "approved"\nreviewed_commit: "{h}"\nreviewed_report_blob: "{new_blob}"\n---\n',
+                               encoding="utf-8")
+    assert "정리 1건: R1" in _run(r, "prune").stdout and not rep.exists()

@@ -778,6 +778,17 @@ _INTENT_NEG = re.compile(r"(하지\s*마|하지\s*말|말고|금지|안\s*돼|�
 _INTENT_MAX_AGE = 1800
 
 
+def _bash_words(c: str):
+    """R375 75차: bash 가 실제로 받는 인자 (shlex posix = 따옴표·역슬래시 처리) — 판정과 실행 대상이 같아야 한다.
+    예: 따옴표 없는 `rm -rf C:\\Users\\x` 는 bash 에서 `C:Usersx`(드라이브 상대 경로) 가 되므로 그 값으로 판정 (종전: 적힌 글자 그대로 판정 →
+    승인 판정 대상과 실제 삭제 대상이 달랐다). 파싱 실패(닫히지 않은 따옴표 등) = None (일반 작업 아님)."""
+    import shlex
+    try:
+        return shlex.split(c, posix=True)
+    except ValueError:
+        return None
+
+
 def _win_path(p: str) -> str:
     """bash 표기(/c/x/y) → C:/x/y · 따옴표 제거 (그 밖은 그대로)."""
     p = p.strip().strip("\"'")
@@ -827,10 +838,10 @@ def routine_kind(raw_cmd: str, raw_cwd: str, category: str, is_plain_push) -> st
         #   (종전: 모든 «~» 거부 → 사용자 이름이 8자 넘는 PC·CI 의 TEMP 아래 경로가 늘 거부됨)
         if re.search(r"[;&|`$<>()*?\[\]{}\n]", c):
             return ""
-        parts = c.split()
-        if any(p.startswith("~") for p in parts):
+        if any(w.startswith("~") for w in c.split()):
             return ""
-        if len(parts) < 2 or parts[0] != "rm":
+        parts = _bash_words(c)
+        if not parts or len(parts) < 2 or parts[0] != "rm":
             return ""
         paths = [p for p in parts[1:] if not re.fullmatch(r"-[rRf]+|--", p)]
         if not paths or any(p.startswith("-") for p in paths):
@@ -886,6 +897,36 @@ _TEMP_WORDS = re.compile(r"(임시|temp|tmp|scratch|스크래치|시험\s*파일
 _PATH_TOKEN = re.compile(r"(?:[A-Za-z]:[\\/]|/[A-Za-z]/|[~.]{0,2}[\\/])?[\w.-]+(?:[\\/][\w.~-]+)+[\\/]?")   # 73차 CI: 가운데 «~» (짧은 이름 RUNNER~1) 포함
 
 
+_QUOTED = re.compile(r'"([^"\n]+)"|\'([^\'\n]+)\'|`([^`\n]+)`|「([^」\n]+)」|“([^”\n]+)”')
+
+
+def _said_paths(clause: str) -> list:
+    """75차 P0: 지시 속 경로 — 인용 구간(공백 포함)이 경로처럼 보이면 통째로 · 인용 밖은 _PATH_TOKEN (종전: 공백 경로가 조각남)."""
+    out = []
+    for m in _QUOTED.finditer(clause):
+        q = next(g for g in m.groups() if g is not None)
+        if re.search(r"[\\/]", q) and not re.match(r"[a-z]+://", q, re.I):
+            out.append(q)
+    out += _PATH_TOKEN.findall(_QUOTED.sub(" ", clause))
+    return out
+
+
+def _split_clauses(text: str) -> list:
+    """75차 P0: 절 나누기 — 인용 구간은 통째로 보존 · 마침표·물음표·느낌표는 뒤가 공백·끝일 때만 경계 (a.txt·v1.2·release/1.2 보존) ·
+    쉼표는 경계 아님 (다중 대상 «a, b 지워» 한 절) · 줄바꿈은 경계 · 끝 구두점은 절에 붙인 채 (질문 «?» 판정 유지)."""
+    keep = []
+
+    def _ph(m):
+        keep.append(m.group(0))
+        return "\x00%d\x00" % (len(keep) - 1)
+    t = _QUOTED.sub(_ph, text)
+    parts = [x for x in re.split(r"(?<=[.!?。])(?=\s)|\n", t) if x and x.strip()]
+    return [re.sub(r"\x00(\d+)\x00", lambda m: keep[int(m.group(1))], x).strip() for x in parts]
+
+
+_CUR_REPO = re.compile(r"(이\s*저장소|현재\s*저장소|지금\s*저장소|이\s*레포|현재\s*레포|this\s+repo|current\s+repo|여기)", re.I)
+
+
 def _norm_path(p: str) -> str:
     return os.path.normcase(os.path.realpath(_win_path(p.rstrip(".,!?;:)\"'")))).rstrip("\\/")
 
@@ -897,7 +938,7 @@ def _intent_scope_ok(clause: str, kind: str, info: dict) -> bool:
     push: 대상 저장소 = 세션 작업 저장소(routine_checks 가 확인한 same_as_session)일 때만 · 지시에 저장소 경로·다른 등록 이름·
           브랜치가 있으면 전부 이 대상과 같아야 함."""
     if kind == "temp_delete":
-        said = {_norm_path(t) for t in _PATH_TOKEN.findall(clause)}
+        said = {_norm_path(t) for t in _said_paths(clause)}
         cmd = {os.path.normcase(p).rstrip("\\/") for p in info.get("paths", ())}
         return bool(said) and said == cmd
     if kind == "push":
@@ -908,12 +949,18 @@ def _intent_scope_ok(clause: str, kind: str, info: dict) -> bool:
             if n and re.search(r"(?<![\w.-])" + re.escape(n.lower()) + r"(?![\w.-])", low):
                 return False
         for b in re.findall(r"(?:브랜치|branch)\s*[:=]?\s*([A-Za-z0-9][A-Za-z0-9._/-]*)", clause):
-            if b != info.get("branch"):
+            if b.rstrip(".") != info.get("branch"):
                 return False
-        for tok in _PATH_TOKEN.findall(clause):
-            if _norm_path(tok) != os.path.normcase(info.get("top", "")).rstrip("\\/"):
+        top = os.path.normcase(info.get("top", "")).rstrip("\\/")
+        # 브랜치로 적힌 이름(release/1.2 등 «/» 포함)은 경로 대조에서 뺀다 — 위에서 브랜치로 정확히 대조함
+        toks = _said_paths(re.sub(r"(?:브랜치|branch)\s*[:=]?\s*[A-Za-z0-9][A-Za-z0-9._/-]*", " ", clause))
+        for tok in toks:
+            if _norm_path(tok) != top:
                 return False
-        return True
+        # 75차 P0: 명시 대상 필수 — 이 저장소 경로·등록 이름·«이/현재 저장소» 중 하나가 절에 있어야 (종전: 대상 없는 «push 해» 도 통과)
+        name = (info.get("repo") or "").lower()
+        named = bool(name) and re.search(r"(?<![\w.-])" + re.escape(name) + r"(?![\w.-])", low) is not None
+        return bool(toks) or named or bool(_CUR_REPO.search(clause))
     return False
 
 
@@ -962,7 +1009,7 @@ def trusted_intent(payload: dict, kind: str, now: float | None = None, info: dic
         if now - ts > _INTENT_MAX_AGE:
             return False
         # 70차 P0: 질문 부호(?)를 지우기 전에 판정 — 절 끝 구두점을 절에 붙인 채 나눈다
-        clauses = [c for c in re.findall(r"[^.!?。\n,]+[.!?。]*", text) if word.search(c)]
+        clauses = [c for c in _split_clauses(text) if word.search(c)]   # 75차: 점·쉼표·인용 보존 (종전 [^.!?。\n,]+ 는 경로·브랜치를 잘랐다)
         if not clauses:
             continue
         c = clauses[-1]
@@ -1004,7 +1051,10 @@ def routine_checks(kind: str, raw_cmd: str, raw_cwd: str) -> dict:
                 "same_as_session": bool(top) and top == _git_top(raw_cwd or "."),
                 "other_repos": [n for n in set(others + [kit]) if n and n.lower() != repo.lower()]}
     if kind == "temp_delete":
-        paths = [_norm_path(p) for p in c.split()[1:] if not p.startswith("-")]
+        words = _bash_words(c) or []
+        paths = [_norm_path(p) for p in words[1:] if not re.fullmatch(r"-[rRf]+|--", p)]
+        if not paths:
+            raise _ArtifactRefused("삭제 경로 없음")
         return {"paths": paths}
     raise _ArtifactRefused("일반 작업 아님")
 
