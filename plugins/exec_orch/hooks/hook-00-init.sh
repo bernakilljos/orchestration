@@ -14,7 +14,29 @@ mkdir -p "$PROJECT/docs/adr" \
          "$PROJECT/.claude/tasks" \
          "$PROJECT/.claude/learning"
 
-if [ -f "$INIT_BAT" ]; then
+# 2026-12-03 R594: SessionStart 에서 10.7초로 3회 버려짐 — init.bat 은 cmd.exe + where.exe 6번(빈 기계 0.5초)이라
+#   훅 28개가 함께 뜨면 프로세스 생성이 밀렸다. 같은 일(폴더·deploy-config·CLI 확인)을 bash 내장으로 같은 출력으로 한다 (0.02초).
+#   where 처럼 PATHEXT(.exe·.cmd·.bat) 도 찾는다 (codex-a·gemini-a 는 .bat 만 있다). 예전 방식: HOOK00_USE_INIT_BAT=1
+_h00_has() { local e; for e in "" .exe .cmd .bat; do command -v "$1$e" >/dev/null 2>&1 && return 0; done; return 1; }
+if [ -f "$INIT_BAT" ] && [ "${HOOK00_USE_INIT_BAT:-0}" != "1" ]; then
+  printf '\n==============================\n HOOK-00 Init\n==============================\n[OK] Folders ready\n'
+  if [ ! -f "$PROJECT/.claude/deploy-config.env" ]; then
+    if [ -f "$PROJECT/.claude/deploy-config.env.example" ]; then
+      cp "$PROJECT/.claude/deploy-config.env.example" "$PROJECT/.claude/deploy-config.env" 2>/dev/null \
+        && echo "[OK] deploy-config.env created - edit server info"
+    fi
+  else
+    echo "[OK] deploy-config.env exists"
+  fi
+  printf '\n=== CLI Check ===\n'
+  _h00_has claude   && echo "[OK] claude    " || echo "[X]  claude    - https://docs.anthropic.com/claude-code"
+  _h00_has codex    && echo "[OK] codex     " || echo "[X]  codex     - npm install -g @openai/codex"
+  _h00_has codex-a  && echo "[OK] codex-a   " || echo "[X]  codex-a   - npm install -g @openai/codex"
+  _h00_has gemini   && echo "[OK] gemini    " || echo "[X]  gemini    - npm install -g @google/gemini-cli"
+  _h00_has gemini-a && echo "[OK] gemini-a  " || echo "[X]  gemini-a  - npm install -g @google/gemini-cli"
+  _h00_has git      && echo "[OK] git       " || echo "[X]  git       - https://git-scm.com"
+  printf '\n[DONE] Init complete\n'
+elif [ -f "$INIT_BAT" ]; then
   if command -v cmd.exe >/dev/null 2>&1; then
     cmd.exe //c "$INIT_BAT" "$PROJECT" 2>&1 || echo "[HOOK-00] init.bat 실행 실패 (계속 진행)"
   else
