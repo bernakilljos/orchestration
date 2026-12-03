@@ -855,10 +855,14 @@ def test_66_chunk_real_run_collection_set_exact_ids_and_learns_peaks(tmp_path, m
     monkeypatch.setenv("ORCA_GATE_MEM_WAIT_SEC", "0")
     monkeypatch.setattr(sb, "commit_memory", lambda: cm(70.0, free=1.5, phys=6.0))
     r = _chunk_repo(tmp_path)
-    (r / "tests" / "conftest.py").write_text('collect_ignore = ["test_c3.py"]\n', encoding="utf-8")
+    # 73차 CI: 학습 조건 = 묶음 프로세스 메모리 표본 2개 이상(0.5초 간격) — 빠른 CI 기계는 작은 묶음이 0.5초 안에 끝나 표본 1개 →
+    #   학습 0 (KeyError 'ctx'). 운영 조건(표본 2 이상)은 그대로 두고 시험 묶음이 표본 간격보다 오래 살게 한다
+    (r / "tests" / "conftest.py").write_text('import time\ncollect_ignore = ["test_c3.py"]\n\n\ndef pytest_sessionfinish(session):\n'
+                                             '    time.sleep(1.2)\n', encoding="utf-8")
     res = {}
     fails, summary, rc = iv._pytest_chunked(r, ["tests"], 300, res, need_gb=3.8)
     ch = res["chunked"]
+    assert all(row.get("peak_samples", 0) >= 2 for row in ch["batch_results"]), ch["batch_results"]   # 실패 시 원인(표본 수) 그대로 보임
     assert rc == 0 and not fails                                                         # 실패 파일 c3 은 수집 제외 = 실행 X
     assert ch["collect"]["nodeids"] == 4 and ch["executed"] == 4 and ch["completed_files"] == 4
     assert all(row["kind"] == "ok" and row["need_basis"].startswith("UNKNOWN") for row in ch["batch_results"])

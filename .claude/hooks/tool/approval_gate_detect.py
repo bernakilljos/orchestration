@@ -823,9 +823,13 @@ def routine_kind(raw_cmd: str, raw_cwd: str, category: str, is_plain_push) -> st
                     return "push"
         return ""
     if category == "data_loss":
-        if re.search(r"[;&|`$<>()*?\[\]{}~\n]", c):
+        # R375 73차 CI: «~» 는 낱말 첫 글자일 때만 셸이 홈으로 바꾼다 — Windows 짧은 이름(RUNNER~1)의 가운데 «~» 는 글자 그대로
+        #   (종전: 모든 «~» 거부 → 사용자 이름이 8자 넘는 PC·CI 의 TEMP 아래 경로가 늘 거부됨)
+        if re.search(r"[;&|`$<>()*?\[\]{}\n]", c):
             return ""
         parts = c.split()
+        if any(p.startswith("~") for p in parts):
+            return ""
         if len(parts) < 2 or parts[0] != "rm":
             return ""
         paths = [p for p in parts[1:] if not re.fullmatch(r"-[rRf]+|--", p)]
@@ -879,7 +883,7 @@ _INTENT_ACT = re.compile(r"(해|하고|하자|해줘|해\s*주세요|해라|해�
 _TEMP_WORDS = re.compile(r"(임시|temp|tmp|scratch|스크래치|시험\s*파일|테스트\s*파일)", re.I)
 
 
-_PATH_TOKEN = re.compile(r"(?:[A-Za-z]:[\\/]|/[A-Za-z]/|[~.]{0,2}[\\/])?[\w.-]+(?:[\\/][\w.-]+)+[\\/]?")
+_PATH_TOKEN = re.compile(r"(?:[A-Za-z]:[\\/]|/[A-Za-z]/|[~.]{0,2}[\\/])?[\w.-]+(?:[\\/][\w.~-]+)+[\\/]?")   # 73차 CI: 가운데 «~» (짧은 이름 RUNNER~1) 포함
 
 
 def _norm_path(p: str) -> str:

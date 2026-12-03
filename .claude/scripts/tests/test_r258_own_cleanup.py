@@ -630,6 +630,9 @@ def test_r375_57_pycache_header_link_and_stale_source(env, tmp_path, monkeypatch
     target.write_bytes((pc / ("a." + _TAG + ".pyc")).read_bytes())
     link = pc / ("a2." + _TAG + ".pyc")
     (work / "a2.py").write_text("A = 22222\n", encoding="utf-8")
+    # 73차 CI: a2.py 를 커밋 안 하면 «커밋 안 한 변경» 이 먼저 잡혀 링크 pyc 판정까지 못 감 (링크 권한 있는 CI 에서만 이 줄에 도달)
+    _git("add", ".", cwd=work); _git("commit", "-qm", "a2", cwd=work); _git("push", "-q", "origin", "HEAD", cwd=work)
+    oc._REMOTE_TIPS.clear()
     try:
         os.symlink(str(target), str(link))
     except (OSError, NotImplementedError):

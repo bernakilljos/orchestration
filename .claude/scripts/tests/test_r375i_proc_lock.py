@@ -120,9 +120,7 @@ def test_r375i_next_actions_missing_lib_never_reclaims(tmp_path):
     try:
         m = _load(_copy_without_lib(tmp_path, "auto-save-next-actions.py"), "asna_r375i")
         assert m._pid_alive(999999) is True
-        lp = tmp_path / "x.lock"
-        lp.write_text("999999 0", encoding="ascii")
-        assert m._holder_dead(lp) is False
+        assert m._holder_dead("999999 0") is False          # 73차: 읽어 둔 잠금 내용으로 판정 (회수는 _steal 이 같은 내용일 때만)
     finally:
         sys.modules.pop("_kit_proc_lock", None)
         if saved is not None:

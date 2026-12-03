@@ -1061,3 +1061,11 @@ def test_r73_expire_if_stale_does_not_touch_refreshed_approval(tmp_root):
     assert _r73_row("appr-r73g") == ("expired", "ttl_expired")
     gate.request_approval("appr-r73g", "x", "data_loss", "d", artifacts={"a": "1"})            # 같은 작업 재등록 = 새 대기
     assert gate.status("appr-r73g")["approval_state"] == "waiting"
+
+
+def test_r73_ci_tilde_only_mid_word_allowed(tmp_path):
+    """73차 CI: Windows 짧은 이름 가운데 «~»(RUNNER~1) 는 글자 그대로 허용 · 낱말 첫 «~»(셸 홈 확장)는 계속 거부."""
+    pp = gate.is_plain_push
+    for cmd in ("rm -rf ~/x", "rm -rf ~", "rm ~user/x"):
+        assert agd.routine_kind(cmd, str(tmp_path), "data_loss", pp) == "", cmd
+    assert agd._PATH_TOKEN.findall(r"C:\Users\RUNNER~1\AppData\Local\Temp\claude\r68 지워줘") == [r"C:\Users\RUNNER~1\AppData\Local\Temp\claude\r68"]
