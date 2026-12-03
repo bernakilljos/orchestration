@@ -907,7 +907,8 @@ def test_r68_routine_kind_temp_delete_only_under_temp_claude(tmp_path):
 def test_r69_trusted_intent_requires_command_scope_session(tmp_path):
     """69차 P0: 낱말+부정어만이 아니라 — 실행을 시키는 말 · 질문/인용/조건 아님(user_approval 정본) · 같은 세션 · 시각 정상 ·
     대상(저장소·브랜치·경로) 일치."""
-    push = {"branch": "main", "repo": "orchestration_v1", "other_repos": ["AiTokenDash", "INotification"]}
+    push = {"branch": "main", "repo": "orchestration_v1", "other_repos": ["AiTokenDash", "INotification"],
+            "top": os.path.normcase(str(ROOT)), "same_as_session": True}
     ok = _r68_transcript(tmp_path, [_r68_human("66차까지 하고 push 하고 67차 해")])
     assert agd.trusted_intent(_r68_payload(ok), "push", info=push) is True
     bad = {
@@ -933,11 +934,31 @@ def test_r69_trusted_intent_requires_command_scope_session(tmp_path):
     assert agd.trusted_intent(_r68_payload(broken), "push", info=push) is False                       # 깨진 줄·시각 없음
     assert agd.trusted_intent({"transcript_path": ok}, "push", info=push) is False                    # 훅 session_id 없음
     assert agd.trusted_intent({}, "push", info=push) is False
-    tmpinfo = {"paths": [os.path.normcase(str(Path(tempfile_root()) / "x"))]}
-    assert agd.trusted_intent(_r68_payload(_r68_transcript(tmp_path, [_r68_human("임시 폴더 정리해줘")])), "temp_delete",
-                              info=tmpinfo) is True
-    assert agd.trusted_intent(_r68_payload(_r68_transcript(tmp_path, [_r68_human("다 지워")])), "temp_delete",
-                              info=tmpinfo) is False                                                    # 대상 없는 삭제 지시
+    assert agd.trusted_intent(_r68_payload(ok), "push", info={**push, "same_as_session": False}) is False   # 세션 저장소 아님
+    assert agd.trusted_intent(_r68_payload(_r68_transcript(tmp_path, [_r68_human(f"{ROOT} push 해")])), "push",
+                              info=push) is True                                                        # 대상 경로 정확히 일치
+    assert agd.trusted_intent(_r68_payload(_r68_transcript(tmp_path, [_r68_human(f"{ROOT / 'sub'} push 해")])), "push",
+                              info=push) is False                                                       # 다른 경로
+
+
+def test_r70_temp_delete_intent_requires_exact_path_set(tmp_path):
+    """70차 P0: 임시 삭제 = 지시에 적힌 경로 집합(정규화) == 명령 경로 집합 · 낱말만·부분 문자열·상위 경로·비슷한 이름·다중 대상 일부 X."""
+    r = Path(tempfile_root())
+    a, b = str(r / "r70a"), str(r / "r70b")
+    two = {"paths": [os.path.normcase(a), os.path.normcase(b)]}
+    one = {"paths": [os.path.normcase(a)]}
+
+    def says(text, info):
+        return agd.trusted_intent(_r68_payload(_r68_transcript(tmp_path, [_r68_human(text)])), "temp_delete", info=info)
+    assert says(f"{a} 지워줘", one) is True
+    assert says(f"{a} {b} 지워줘", two) is True
+    assert says("임시 폴더 정리해줘", one) is False                       # 경로 없는 낱말만
+    assert says(f"{a} 지워줘", two) is False                             # 다중 대상 중 일부만 지시
+    assert says(f"{a} {b} 지워줘", one) is False                         # 지시가 더 넓음
+    assert says(f"{r} 지워줘", one) is False                             # 상위 경로
+    assert says(f"{a}x 지워줘", one) is False                            # 비슷한 이름
+    assert says(f"{a} 지워줘?", one) is False                            # 물음표 질문 (구두점 제거 전 판정)
+    assert says(f"{a} 지웠어?", one) is False
 
 
 def tempfile_root():
@@ -952,7 +973,7 @@ def test_r68_truth_table_and_counterexamples(tmp_root, tmp_path, monkeypatch):
     root = Path(tempfile.gettempdir()) / "claude"
     root.mkdir(exist_ok=True)
     d = Path(tempfile.mkdtemp(prefix="r68t-", dir=root))
-    yes = _r68_transcript(tmp_path, [_r68_human("임시 폴더 정리해줘 지워")])
+    yes = _r68_transcript(tmp_path, [_r68_human(f"{d} 지워줘")])   # 70차: 경로를 정확히 말한 지시만 근거
     no = _r68_transcript(tmp_path, [_r68_human("상태 보고만 해줘")])
 
     def run(cmd, intent, bypass):

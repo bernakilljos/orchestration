@@ -1,0 +1,226 @@
+import { atom, read, update } from 'claude-code'
+import type { Register, SessionRateLimit } from 'claude-code'
+
+import type { CacheLife } from '../types'
+
+// 상태줄(.claude/scripts/statusline_context.py)의 «🧠 토큰» 줄을 입력창 위 띠로 옮긴 것.
+// 형식·색 임계는 그 파일과 같게 둔다: 막대 8칸(█/▒) · 50 초과 노랑 · 80 이상 빨강 · 100 이상 굵은 빨강 · 그 밖 초록.
+// 색 값은 VS Code 터미널 기본 ANSI 팔레트 (상태줄이 쓰는 ANSI 36·32·33·31·90 과 같은 색).
+const C = { label: '#11A8CD', green: '#0DBC79', yellow: '#E5E510', red: '#CD3131', sep: '#666666', magenta: '#BC3FBC' }
+
+const cacheLife = atom({ plugin: 'token-band', key: 'cacheLife' } as const, null as CacheLife)
+const HOUR = 3_600_000
+const FIVE_MIN = 300_000
+const tick = atom({ plugin: 'token-band', key: 'tick' } as const, 0)
+
+const bar = (pct: number, w = 8) => {
+  const p = Math.max(0, Math.min(100, pct))
+  const filled = Math.round((p / 100) * w)
+  return '█'.repeat(filled) + '▒'.repeat(w - filled)
+}
+
+const tone = (pct: number) => (pct >= 80 ? C.red : pct > 50 ? C.yellow : C.green)
+
+const fmtTokens = (n: number) =>
+  n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1_000 ? `${Math.round(n / 1_000)}K` : String(n)
+
+const two = (n: number) => String(n).padStart(2, '0')
+
+// 상태줄이 쓰는 ANSI 색 코드 → VS Code 터미널 기본 팔레트 (같은 색으로 보이게)
+const ANSI: Record<string, string> = {
+  '30': '#000000', '31': '#CD3131', '32': '#0DBC79', '33': '#E5E510', '34': '#2472C8', '35': '#BC3FBC',
+  '36': '#11A8CD', '37': '#E5E5E5', '90': '#666666', '91': '#F14C4C', '92': '#23D18B', '93': '#F5F543',
+  '94': '#3B8EEA', '95': '#D670D6', '96': '#29B8DB', '97': '#E5E5E5',
+}
+type Seg = { text: string; color?: string; bold?: boolean; dim?: boolean }
+
+// "\x1b[1;31m글자\x1b[0m" → 색·굵기 조각들 (상태줄 band-lines.json 의 원문을 그대로 그리기 위함)
+const parseAnsi = (s: string): Seg[] => {
+  const out: Seg[] = []
+  let cur: Omit<Seg, 'text'> = {}
+  const re = /\x1b\[([0-9;]*)m/g
+  let last = 0
+  let m: RegExpExecArray | null
+  while ((m = re.exec(s)) !== null) {
+    if (m.index > last) out.push({ text: s.slice(last, m.index), ...cur })
+    for (const code of (m[1] || '0').split(';')) {
+      if (code === '0' || code === '') cur = {}
+      else if (code === '1') cur = { ...cur, bold: true }
+      else if (code === '2') cur = { ...cur, dim: true }
+      else if (code === '22') cur = { ...cur, bold: false, dim: false }
+      else if (code === '39') cur = { ...cur, color: undefined }
+      else if (ANSI[code]) cur = { ...cur, color: ANSI[code] }
+    }
+    last = re.lastIndex
+  }
+  if (last < s.length) out.push({ text: s.slice(last), ...cur })
+  return out.map(x => ({ ...x, text: x.text.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '') })).filter(x => x.text)
+}
+
+type BandLines = { ts: number; sub: string[]; fast?: string }
+
+const parseBand = (text: string): BandLines | null => {
+  try {
+    const d = JSON.parse(text)
+    return d && Array.isArray(d.sub) && typeof d.ts === 'number' ? (d as BandLines) : null
+  } catch {
+    return null
+  }
+}
+
+// 상태줄 _fmt_reset 과 같음: 오늘이면 «2:50pm», 다른 날이면 «12/10 8:00am»
+const fmtReset = (iso: string | undefined, now: Date) => {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  const hr = d.getHours() % 12 || 12
+  const clock = `${hr}:${two(d.getMinutes())}${d.getHours() < 12 ? 'am' : 'pm'}`
+  const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()
+  return sameDay ? clock : `${d.getMonth() + 1}/${d.getDate()} ${clock}`
+}
+
+export const register: Register = on => {
+  on('session.start', async ($, e, next) => {
+    // 시각 표시가 멈추지 않게 30초마다 다시 그림
+    $.clock.every(30_000, () => update($, tick, n => n + 1))
+    return next(e)
+  })
+
+  // 프롬프트 캐시 수명: 캐시를 읽거나 쓴 응답이 오면 그 시각부터 유효시간이 다시 시작된다.
+  //   유효시간 = 그 응답이 1시간 캐시로 썼으면(ephemeral_1h_input_tokens > 0) 1h · 그 밖에 이미 1h 로 확인된 세션이면 1h 유지 · 아니면 5m
+  on('turn.step', async function* ($, e, next) {
+    const r = yield* next(e)
+    const u = r.usage
+    if (u && (u.cache_read_input_tokens > 0 || u.cache_creation_input_tokens > 0)) {
+      const at = await $.clock.now()
+      const oneHour = (u.ephemeral_1h_input_tokens ?? 0) > 0
+      const fiveMin = (u.ephemeral_5m_input_tokens ?? 0) > 0
+      await update($, cacheLife, prev => ({
+        lastAt: at,
+        ttlMs: oneHour ? HOUR : fiveMin ? FIVE_MIN : prev ? prev.ttlMs : FIVE_MIN,
+      }))
+      await update($, tick, n => n + 1)
+    }
+    return r
+  })
+
+  // 사용량이 바뀌면 다시 그림
+  on('session.measure', async ($, e, next) => {
+    await update($, tick, n => n + 1)
+    return next(e)
+  })
+
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    if (e.props.hasSurvey) return next(e)
+    await read($, tick)
+    const life = await read($, cacheLife)
+    const usage = await $.session.usage()
+    const now = new Date(await $.clock.now())
+    const { Box, Text } = $.ui.resolve(e)
+
+    const ctx = usage.context
+    const ctxPct = ctx.percent ?? (ctx.tokens !== undefined && ctx.window > 0 ? (ctx.tokens / ctx.window) * 100 : undefined)
+    const limit = (kind: string): SessionRateLimit | undefined => usage.rateLimits.find(r => r.kind === kind)
+    const sep = <Text color={C.sep}> · </Text>
+
+    const gauge = (name: string, r: SessionRateLimit | undefined) => {
+      if (!r) return <Text>{name} (집계 대기)</Text>
+      const reset = fmtReset(r.resetsAt, now)
+      return (
+        <Text>
+          <Text color={tone(r.percentUsed)} bold={r.percentUsed >= 100}>
+            {name} {bar(r.percentUsed)} {r.percentUsed.toFixed(0)}%
+          </Text>
+          {reset ? ` (reset ${reset})` : ''}
+        </Text>
+      )
+    }
+
+    const clock = `${two(now.getMonth() + 1)}/${two(now.getDate())} ${two(now.getHours())}:${two(now.getMinutes())}`
+    // «캐시 살아있음 (1h 만료 11:47am)» · 지났으면 «캐시 만료됨 (11:47am)» · 이번 세션 응답 전이면 «캐시 집계 전»
+    const cacheEl = (() => {
+      if (!life) return <Text color={C.sep}>캐시 집계 전</Text>
+      const exp = new Date(life.lastAt + life.ttlMs)
+      const ttl = life.ttlMs >= HOUR ? '1h' : '5m'
+      const hr = exp.getHours() % 12 || 12
+      const at = `${hr}:${two(exp.getMinutes())}${exp.getHours() < 12 ? 'am' : 'pm'}`
+      return now.getTime() < exp.getTime()
+        ? <Text><Text color={C.green}>캐시 살아있음</Text> ({ttl} 만료 {at})</Text>
+        : <Text><Text color={C.red}>캐시 만료됨</Text> ({at})</Text>
+    })()
+
+    // 서브 = 상태줄이 렌더마다 계산해 남긴 band-lines.json (계산 정본은 statusline_context.py) — 그릴 때마다 다시 읽음
+    let band: BandLines | null = null
+    try {
+      band = parseBand(await $.fs.read(`${await $.session.root()}/.claude/state/band-lines.json`))
+    } catch {
+      band = null
+    }
+    const ageMin = band ? Math.floor((now.getTime() / 1000 - band.ts) / 60) : 0
+    const stale = band && ageMin >= 5 ? <Text color={C.sep}> ({ageMin}분 전)</Text> : null
+    const segs = (s: string) => parseAnsi(s).map((x, i) => (
+      <Text key={String(i)} color={x.color} bold={x.bold} dimColor={x.dim}>{x.text}</Text>
+    ))
+    const row = (icon: string, label: string, color: string, body: JSX.Element | JSX.Element[], key: string) => (
+      <Text key={key}>
+        <Text color={color}>{icon} {label}</Text>
+        <Text color={C.sep}>│ </Text>
+        {body}
+      </Text>
+    )
+    const subLines = band ? (band.sub.length ? band.sub : ['실행 중 없음']) : null
+    // 멀티 = Agent Teams 팀원 ($.agent.list() 의 in_process_teammate) — 상태별 개수 + 이름
+    let multiEl: JSX.Element
+    try {
+      const team = (await $.agent.list()).filter(a => a.kind === 'in_process_teammate')
+      if (!team.length) {
+        multiEl = <Text color={C.sep}>실행 중 없음</Text>
+      } else {
+        const run = team.filter(a => a.status === 'running' || a.status === 'pending').length
+        const idle = team.filter(a => a.status === 'idle' || a.status === 'waiting').length
+        const done = team.length - run - idle
+        const names = team.slice(0, 4).map(a => a.name || a.teammateId || a.type).join(', ')
+        multiEl = (
+          <Text>
+            팀원 {team.length} (<Text color={run ? C.green : C.sep}>실행 {run}</Text> · 대기 {idle} · 종료 {done})
+            <Text color={C.sep}> · {names}{team.length > 4 ? ` 외 ${team.length - 4}` : ''}</Text>
+          </Text>
+        )
+      }
+    } catch {
+      multiEl = <Text color={C.sep}>집계 대기</Text>
+    }
+
+    return (
+      <Box flexDirection="column">
+        <Text>
+          <Text color={C.label} bold>🧠️ 토큰    </Text>
+          <Text color={C.sep}>│ </Text>
+          {ctxPct === undefined ? (
+            <Text>{'▒'.repeat(8)} ⏳</Text>
+          ) : (
+            <Text color={tone(ctxPct)} bold={ctxPct >= 100}>
+              {bar(ctxPct)} {ctxPct.toFixed(0)}% ({fmtTokens(ctx.tokens ?? 0)}/{fmtTokens(ctx.window)})
+            </Text>
+          )}
+          {sep}
+          {gauge('세션', limit('five_hour'))}
+          {sep}
+          {gauge('주간', limit('seven_day'))}
+          {sep}
+          <Text>{clock}</Text>
+          {sep}
+          {cacheEl}
+          {band && band.fast ? [<Text key="fsp"> </Text>, ...segs(band.fast)] : null}
+        </Text>
+        {subLines === null
+          ? row('🤖️', '서브    ', C.magenta, <Text color={C.sep}>집계 대기</Text>, 'sub0')
+          : subLines.map((s, i) =>
+              i === 0
+                ? row('🤖️', '서브    ', C.magenta, [...segs(s), ...(stale ? [stale] : [])], 'sub0')
+                : <Text key={'sub' + i}>{'           '}<Text color={C.sep}>│ </Text>{segs(s)}</Text>)}
+        {row('👥️', '멀티    ', C.magenta, multiEl, 'multi')}
+      </Box>
+    )
+  })
+}

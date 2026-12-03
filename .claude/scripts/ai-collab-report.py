@@ -466,6 +466,21 @@ def cmd_report(rid: str, base: str = "", status: str = "", head_override: str = 
     import hashlib as _h
     sig = _h.sha1(sig.encode("utf-8")).hexdigest()[:12]
     if ent.get("head_commit") == head and ent.get("status") == status and ent.get("items_sig", sig) == sig:
+        # R375 70차 P0-3: 머리 갱신 뒤 차수 절을 덧붙이면 state.report_blob 이 절 추가 전 blob 으로 남았다 (69차 실측 e1824441 ↔ 50196251).
+        #   같은 head·상태 = 보고서를 다시 만들지 않는다(중복 방지 유지) · 단 본문이 바뀌었으면 state 의 report_blob 만 최종 본문으로 갱신
+        #   (재생성·head·base·reported_at 은 그대로 · 수동 state 수정 대신 이 명령이 정본)
+        rpt = COLLAB / "reports" / f"{rid}.md"
+        cur_blob = _git("hash-object", str(rpt)) if rpt.is_file() else ""
+        if cur_blob and ent.get("report_blob") and cur_blob != ent["report_blob"]:
+            prev_blob = ent["report_blob"]
+            ent["report_blob"] = cur_blob
+            ent["report_body_updated_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            ent.pop("report_pushed_at", None)        # 새 본문은 아직 원격 반영 전 — 다음 확인에서 다시 관측
+            st["requests"][rid] = ent
+            _save_state(st)
+            print(f"[ai-collab] 본문 갱신 기록 — {rid} report_blob {prev_blob[:8]} → {cur_blob[:8]} "
+                  f"(head {head[:8]}·{status} 그대로 · 보고서 재생성 X)")
+            return 0
         print(f"[ai-collab] 변경 없음 — {rid} 는 이미 {head[:8]}·{status} 로 보고됨 (중복 생성 X)")
         return 0
     if mine:

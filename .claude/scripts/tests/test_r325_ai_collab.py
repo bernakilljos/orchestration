@@ -1710,3 +1710,24 @@ def test_r375_i14_review_rounds_and_accuracy(monkeypatch):
     assert s["rounds"] == 2 and s["first_pass_rate"] is None and s["status"].startswith("UNKNOWN")
     s2 = mod.accuracy_summary(rounds * 3, min_n=5)
     assert s2["first_pass_rate"] == 0.5 and s2["approved"] == 3
+
+
+def test_r375_70_report_rerun_records_final_body_blob_without_regenerating(tmp_path):
+    """R375 70차 P0-3: report 뒤 차수 절을 덧붙이고 같은 head·상태로 다시 report → 보고서 재생성 없이 state.report_blob 만 최종 본문 ·
+    본문이 그대로면 «변경 없음» (중복 방지 유지)."""
+    r = _repo(tmp_path)
+    assert _run(r, "report", "R1").returncode == 0
+    rpt = r / ".ai-collab" / "reports" / "R1.md"
+    b0 = _state(r)["requests"]["R1"]["report_blob"]
+    head0 = _state(r)["requests"]["R1"]["head_commit"]
+    rpt.write_text(rpt.read_text(encoding="utf-8") + "\n## 1차\n- 절 추가\n", encoding="utf-8")
+    body = rpt.read_text(encoding="utf-8")
+    out = _run(r, "report", "R1")
+    ent = _state(r)["requests"]["R1"]
+    assert out.returncode == 0 and "본문 갱신 기록" in out.stdout, out.stdout
+    assert ent["report_blob"] != b0 and ent["head_commit"] == head0 and "report_body_updated_at" in ent
+    assert rpt.read_text(encoding="utf-8") == body                                   # 재생성 X (덧붙인 절 보존)
+    same = subprocess.run(["git", "hash-object", str(rpt)], capture_output=True, text=True).stdout.strip()
+    assert ent["report_blob"] == same
+    again = _run(r, "report", "R1")
+    assert again.returncode == 0 and "중복 생성 X" in again.stdout                   # 본문 그대로 = 변경 없음

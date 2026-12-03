@@ -2868,7 +2868,7 @@ def main() -> None:
     # 2026-12-03 R421 사용자 지시: 토큰 줄은 입력창 위 띠(mod .claude/skills/token-band)로 옮겼다 → 상태줄에선 주석 처리(숨김).
     #   동결 레이아웃이라 줄을 지우지 않고 원래 코드는 아래 주석으로 둔다. mod 가 없는 설치 대상은 토큰 줄을 그대로 보여 준다.
     # out = [_row("토큰", SEP.join(tok_parts))]
-    #   STATUSLINE_NO_BAND=1 = 띠 무시(동결 11줄 배치 그대로) — design-gate·배치 계약 시험이 동결 기준을 검사할 때 씀 (띠는 이 PC 로컬 덧씌움)
+    #   STATUSLINE_NO_BAND=1 = 띠 무시(동결 11줄 배치 그대로) — design-gate·배치 계약 시험이 동결 기준을 검사할 때 씀 (띠 mod 는 저장소에 포함돼 모든 PC·대상에 전파 · 동결 기준은 띠 없는 11줄)
     _band = (os.environ.get("STATUSLINE_NO_BAND") != "1" and bool(cwd)
              and os.path.isdir(os.path.join(cwd, ".claude", "skills", "token-band")))
     out = [] if _band else [_row("토큰", SEP.join(tok_parts))]

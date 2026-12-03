@@ -11,6 +11,10 @@ MSG = '{\n  "systemMessage": "[pre-build] 빌드 전 5중박기 reminder (놓치
 
 
 def run(ctx):
+    # R375 70차 P1 속도 (원인별 profile: echo 같은 일반 명령에도 bash+jq 를 띄워 매 Bash 호출 약 10ms):
+    #   원본 sh 는 빌더 명령이 아니면 아무것도 출력하지 않고 끝난다 → 입력 전체(명령 포함)에 패턴이 없으면 띄우지 않는다 (결과 동일 · 상위 집합 검사)
+    if not _BUILD.search(ctx.raw or ""):
+        return None
     if has_jq():
         return Spawn(REL)
     cmd = tool_command(ctx)

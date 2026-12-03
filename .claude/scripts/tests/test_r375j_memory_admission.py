@@ -958,28 +958,28 @@ def test_66_collect_with_ini_verbose_addopts_and_rootdir_paths(tmp_path, monkeyp
     assert rc == 0 and ids == ["tests/test_a.py::test_one"] and where[ids[0]] == "sub/tests/test_a.py"
 
 
-def _param_repo(tmp_path):
+def _param_repo(tmp_path, volatile=True):
     """모듈을 불러올 때 tempfile.mkdtemp 경로를 매개변수 id 에 넣는 시험 (66차 실측 오탐과 같은 구조) + 고정 매개변수 시험."""
     d = tmp_path / "prepo" / "tests"
     d.mkdir(parents=True)
-    src = ["import tempfile", "import pytest", "D = tempfile.mkdtemp(prefix='agd-')", "",
+    src = ["import tempfile", "import pytest", ("D = tempfile.mkdtemp(prefix='agd-')" if volatile else "D = 'fixed-agd-dir'"), "",
            "@pytest.mark.parametrize('x', [D + '/a', D + '/b'])", "def test_p(x):", "    assert x", "",
            "@pytest.mark.parametrize('y', ['k', 'm'])", "def test_s(y):", "    assert y", ""]
     (d / "test_p.py").write_text(chr(10).join(src), encoding="utf-8")
     return tmp_path / "prepo"
 
 
-@pytest.mark.parametrize("mode,ok", [("real_tmp_path", True), ("same_fn_other_params", False), ("other_fn", False),
-                                     ("normalized_duplicate", False), ("plain_id_renamed", False)])
-def test_69_stable_nodeid_contract(tmp_path, monkeypatch, mode, ok):
-    """69차 P0: 임시 폴더 이름(mkdtemp 무작위)만 다른 id = 안정 식별로 1:1 대응 → 통과(volatile_tmp_ids 기록) ·
-    같은 함수·같은 개수라도 다른 사례·다른 함수·정규화 후 중복·고정 id 이름 변경 = nodeid_mismatch."""
+@pytest.mark.parametrize("mode,ok", [("exact", True), ("real_tmp_path", False), ("same_fn_other_params", False),
+                                     ("other_fn", False), ("normalized_duplicate", False), ("plain_id_renamed", False)])
+def test_70_exact_nodeid_contract(tmp_path, monkeypatch, mode, ok):
+    """70차 P0: 수집·실행 nodeid 가 정확히 같을 때만 정상 · 임시 폴더 이름만 다른 id 도 정확한 대응이 아니므로 nodeid_mismatch
+    (비결정 id 는 시험 쪽 고정 명시 id 로 해결) · 같은 함수·같은 개수 다른 사례·다른 함수·중복·이름 변경 = nodeid_mismatch."""
     import tempfile
     import independent_verifier as iv
     monkeypatch.setenv("ORCA_GATE_MEM_WAIT_SEC", "0")
     monkeypatch.setenv("ORCA_GATE_CHUNKS", "1")
     monkeypatch.setattr(sb, "commit_memory", lambda: cm(70.0, free=6.0, phys=6.0))
-    repo = _param_repo(tmp_path)
+    repo = _param_repo(tmp_path, volatile=(mode != "exact"))
     ids0, _w, _rc, _s = iv._pytest_collect(repo, ["tests"], 120)
     p_ids = [x for x in ids0 if "::test_p[" in x]
     assert len(p_ids) == 2 and all("agd-" in x for x in p_ids)
@@ -991,7 +991,9 @@ def test_69_stable_nodeid_contract(tmp_path, monkeypatch, mode, ok):
 
     def run(args):
         ids = list(ids0)
-        if mode == "real_tmp_path":
+        if mode == "exact":
+            pass
+        elif mode == "real_tmp_path":
             ids = [swap(x) if "::test_p[" in x else x for x in ids]
         elif mode == "same_fn_other_params":
             ids = [x.replace("::test_s[k]", "::test_s[z]").replace("::test_s[m]", "::test_s[w]") for x in ids]
@@ -1010,6 +1012,5 @@ def test_69_stable_nodeid_contract(tmp_path, monkeypatch, mode, ok):
     os.rmdir(other)
     if ok:
         assert rc == 0 and rows[0]["kind"] == "ok", (rc, rows)
-        assert rows[0]["volatile_tmp_ids"]["tests"] == 2
     else:
-        assert rc == 3 and rows[0]["kind"] == "nodeid_mismatch" and "volatile_tmp_ids" not in rows[0], (rc, rows)
+        assert rc == 3 and rows[0]["kind"] == "nodeid_mismatch", (rc, rows)

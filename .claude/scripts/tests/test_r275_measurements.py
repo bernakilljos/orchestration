@@ -162,7 +162,7 @@ def _render_with_gauges(monkeypatch, capsys, gauges, columns):
     m = _load("sl_contract", KIT / ".claude/scripts/statusline_context.py")
     monkeypatch.setattr(m, "extra_gauges", lambda *a, **k: dict(gauges))
     monkeypatch.setenv("COLUMNS", str(columns))
-    monkeypatch.setenv("STATUSLINE_NO_BAND", "1")   # R421: 동결 11줄 배치 계약 (띠 mod 는 PC 로컬)
+    monkeypatch.setenv("STATUSLINE_NO_BAND", "1")   # R421: 동결 11줄 배치 계약 (띠 mod 유무와 무관한 동결 기준)
     monkeypatch.setattr(sys, "stdin", __import__("io").StringIO("{}"))
     capsys.readouterr()
     m.main()

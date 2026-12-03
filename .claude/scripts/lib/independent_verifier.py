@@ -921,26 +921,6 @@ def _test_bases(cwd: Path) -> List[Path]:
     return bases
 
 
-_VOLATILE_TMP_RX = None
-
-
-def _stable_nodeid(nodeid: str) -> str:
-    """69차 P0 안정 식별: nodeid 안의 «실행 PC 임시 폴더 + 구분자 + <접두어>무작위 8자(tempfile.mkdtemp 형식)» 만 <TMP> 로 바꾼다.
-    임시 폴더는 실행 PC 의 tempfile.gettempdir() 실경로에서 동적으로 (Windows 표기·슬래시 표기·/c/… 표기·\\\\ 이스케이프 모두) —
-    그 밖의 글자는 그대로라 다른 매개변수 값·다른 함수는 다른 값으로 남는다."""
-    global _VOLATILE_TMP_RX
-    if _VOLATILE_TMP_RX is None:
-        import tempfile
-        t = os.path.realpath(tempfile.gettempdir())
-        vs = {t, t.replace("\\", "/")}
-        if re.match(r"^[A-Za-z]:", t):
-            vs.add("/" + t[0].lower() + t[2:].replace("\\", "/"))
-        vs |= {v.replace("\\", "\\\\") for v in list(vs)}
-        alt = "|".join(re.escape(v) for v in sorted(vs, key=len, reverse=True))
-        _VOLATILE_TMP_RX = re.compile(r"(?i)(" + alt + r")([\\/]+)([A-Za-z0-9_.-]*?)[a-z0-9_]{8}(?=$|[\\/\]\-\"' ,)])")
-    return _VOLATILE_TMP_RX.sub(lambda m: m.group(1) + m.group(2) + m.group(3) + "<TMP>", nodeid)
-
-
 def _pytest_collect(cwd: Path, tests: List[str], timeout: float):
     """65·66차 P0: 분할 실행의 분모 = pytest 가 실제로 수집하는 **정확한 nodeid 목록** (ini testpaths·conftest collect_ignore·
     파라미터 그대로). 반환 (nodeid 목록[순서], nodeid→저장소 루트 기준 파일, 종료 코드, 요약).
@@ -1224,17 +1204,9 @@ def _pytest_chunked(cwd: Path, tests: List[str], timeout: int, res: Dict[str, An
         row["executed"] = len(term)
         missing, extra = sorted(set(expect) - ran), sorted(ran - set(expect))
         dups = sorted({x for x in term if term.count(x) > 1}) if len(term) != len(ran) else []
-        # 67차 P0 → 69차 P0 (66차 실측 오탐): 매개변수 id 에 수집 때 만든 임시 폴더 이름(mkdtemp 무작위 8자)이 들어가 수집·실행 프로세스의
-        #   id 가 달라졌다. 69차: «같은 함수·같은 개수» 만으로 지우면 다른 사례로 바뀌어도 통과 → 안정 식별 계약으로:
-        #   id 안의 «실행 PC 임시 폴더/<접두어+무작위 8자>» 만 <TMP> 로 바꾼 값이 누락·추가 사이에 1:1 로 정확히 같을 때만 대조에서 뺀다.
-        #   그 밖의 차이(다른 매개변수 값·다른 함수·개수·중복)는 그대로 nodeid_mismatch.
-        if missing and extra and not dups:
-            from collections import Counter as _Ctr
-            nm, ne = _Ctr(map(_stable_nodeid, missing)), _Ctr(map(_stable_nodeid, extra))
-            if nm == ne and all(v == 1 for v in nm.values()) and all(_stable_nodeid(x) != x for x in missing + extra):
-                row["volatile_tmp_ids"] = {"tests": len(missing),
-                                           "functions": sorted({x.split("[", 1)[0] for x in missing})[:5]}
-                missing, extra = [], []
+        # 70차 P0: 정규식으로 «임시 폴더처럼 보이는» id 를 맞추던 69차 방식 제거 — 실제 생성된 임시 경로인지 확인할 수 없어
+        #   같은 접두어의 다른 실제 사례도 같은 것으로 볼 수 있었다. 비결정 id 를 만들던 시험은 고정 명시 id 로 고치고
+        #   (test_approval_gate_mentions §84 ids=) 여기서는 수집 nodeid 와 실행 nodeid 가 정확히 같을 때만 정상 (그 밖 = nodeid_mismatch).
         if rows is None:
             row["kind"] = "outcomes_unavailable"     # 실행 기록 플러그인이 동작 안 함 — 정확한 대조 불가 = 통과 아님
         elif rc == 1 and not f_:
@@ -1529,6 +1501,21 @@ def staged_syntax_check(cwd: Path, files: List[str]) -> Dict[str, Any]:
             elif ext in (".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx", ".vue"):
                 need = {"node": node, "ts": tsc or _nearest_ts_pkg(p), "jsx": _sh.which("esbuild")}
                 key = "ts" if ext in (".ts", ".tsx") else ("jsx" if ext == ".jsx" else "node")
+                # R430 동적: tsc·TS 패키지가 없는 PC 에서도 Claude Code mod(.claude-plugin/plugin.json + hooks/hooks.json 아래 .ts/.tsx)는
+                #   Claude Code 가 있는 곳이면 늘 있는 `claude plugin validate` 로 엔진과 같은 방식으로 컴파일·검사 (rc 0 = 통과 · 그 밖 = 오류)
+                if key == "ts" and not need["ts"]:
+                    mroot = next((d for d in p.resolve().parents
+                                  if (d / ".claude-plugin" / "plugin.json").is_file() and (d / "hooks" / "hooks.json").is_file()), None)
+                    ccli = _sh.which("claude")
+                    if mroot and ccli:
+                        r = subprocess.run([ccli, "plugin", "validate", str(mroot)], capture_output=True, text=True,
+                                           encoding="utf-8", errors="replace", timeout=180)
+                        if r.returncode == 0:
+                            checked.append(rel)
+                        else:
+                            msg = "\n".join(ln for ln in (r.stdout + r.stderr).splitlines() if "✘" in ln or "error" in ln.lower())
+                            errors.append({"file": rel, "error": ("claude plugin validate: " + (msg or r.stdout))[:600]})
+                        continue
                 if not (bash and hook.is_file() and node and need[key]):
                     unchecked.append(rel + " (%s 없음)" % ("tsc" if key == "ts" else "esbuild" if key == "jsx" else "node"))
                     continue

@@ -879,26 +879,37 @@ _INTENT_ACT = re.compile(r"(해|하고|하자|해줘|해\s*주세요|해라|해�
 _TEMP_WORDS = re.compile(r"(임시|temp|tmp|scratch|스크래치|시험\s*파일|테스트\s*파일)", re.I)
 
 
+_PATH_TOKEN = re.compile(r"(?:[A-Za-z]:[\\/]|/[A-Za-z]/|[~.]{0,2}[\\/])?[\w.-]+(?:[\\/][\w.-]+)+[\\/]?")
+
+
+def _norm_path(p: str) -> str:
+    return os.path.normcase(os.path.realpath(_win_path(p.rstrip(".,!?;:)\"'")))).rstrip("\\/")
+
+
 def _intent_scope_ok(clause: str, kind: str, info: dict) -> bool:
-    """69차 P0: 지시의 대상이 이 명령의 대상과 맞는가 — 지시에 다른 저장소·다른 브랜치·다른 경로가 있으면 X.
-    push: 다른 등록 저장소 이름·다른 브랜치 이름 언급 = X · temp_delete: 임시 낱말 또는 명령 경로 그대로 언급 필요."""
-    low = clause.lower()
+    """70차 P0: 지시의 대상 = 이 명령의 대상 «정확히» (부분 문자열·낱말만으로 허용 X).
+    temp_delete: 지시에 적힌 경로 집합(정규화) == 명령 경로 집합 — 다중 대상 중 하나라도 빠지거나 더 있으면 X · 상위 경로·비슷한 이름 X ·
+                 경로 없이 «임시 정리» 같은 말만 = X.
+    push: 대상 저장소 = 세션 작업 저장소(routine_checks 가 확인한 same_as_session)일 때만 · 지시에 저장소 경로·다른 등록 이름·
+          브랜치가 있으면 전부 이 대상과 같아야 함."""
+    if kind == "temp_delete":
+        said = {_norm_path(t) for t in _PATH_TOKEN.findall(clause)}
+        cmd = {os.path.normcase(p).rstrip("\\/") for p in info.get("paths", ())}
+        return bool(said) and said == cmd
     if kind == "push":
-        if any(n and n.lower() in low for n in info.get("other_repos", ())):
+        if not info.get("same_as_session"):
             return False
+        low = clause.lower()
+        for n in info.get("other_repos", ()):
+            if n and re.search(r"(?<![\w.-])" + re.escape(n.lower()) + r"(?![\w.-])", low):
+                return False
         for b in re.findall(r"(?:브랜치|branch)\s*[:=]?\s*([A-Za-z0-9][A-Za-z0-9._/-]*)", clause):
             if b != info.get("branch"):
                 return False
-        for tok in re.findall(r"[\w.-]*[/\\][\w./\\-]*", clause):
-            if os.path.basename(tok.rstrip("/\\")).lower() not in (info.get("repo", "").lower(), ""):
+        for tok in _PATH_TOKEN.findall(clause):
+            if _norm_path(tok) != os.path.normcase(info.get("top", "")).rstrip("\\/"):
                 return False
         return True
-    if kind == "temp_delete":
-        toks = re.findall(r"[\w.-]*[/\\][\w./\\-]*", clause)
-        if toks:
-            paths = [os.path.normcase(p) for p in info.get("paths", ())]
-            return all(any(os.path.normcase(_win_path(t)).rstrip("\\/") in p for p in paths) for t in toks)
-        return bool(_TEMP_WORDS.search(clause))
     return False
 
 
@@ -946,7 +957,8 @@ def trusted_intent(payload: dict, kind: str, now: float | None = None, info: dic
             continue                      # 미래 시각 = 근거 아님
         if now - ts > _INTENT_MAX_AGE:
             return False
-        clauses = [c for c in re.split(r"[.!?。\n,]+|(?<=하고)\s|(?<=해)\s", text) if word.search(c)]
+        # 70차 P0: 질문 부호(?)를 지우기 전에 판정 — 절 끝 구두점을 절에 붙인 채 나눈다
+        clauses = [c for c in re.findall(r"[^.!?。\n,]+[.!?。]*", text) if word.search(c)]
         if not clauses:
             continue
         c = clauses[-1]
@@ -983,10 +995,12 @@ def routine_checks(kind: str, raw_cmd: str, raw_cwd: str) -> dict:
             pass
         repo = os.path.basename(os.path.realpath(tgt).rstrip("\\/"))
         kit = os.path.basename(os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")))
-        return {"head": head, "branch": sc["git:branch"], "repo": repo,
+        top = _git_top(tgt)
+        return {"head": head, "branch": sc["git:branch"], "repo": repo, "top": top,
+                "same_as_session": bool(top) and top == _git_top(raw_cwd or "."),
                 "other_repos": [n for n in set(others + [kit]) if n and n.lower() != repo.lower()]}
     if kind == "temp_delete":
-        paths = [os.path.normcase(os.path.realpath(_win_path(p))) for p in c.split()[1:] if not p.startswith("-")]
+        paths = [_norm_path(p) for p in c.split()[1:] if not p.startswith("-")]
         return {"paths": paths}
     raise _ArtifactRefused("일반 작업 아님")
 
