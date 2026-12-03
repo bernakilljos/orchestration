@@ -811,12 +811,13 @@ def spool_drain_periodic(db_path=None, now: Optional[float] = None) -> dict:
     r = spool_drain(db)
     st = r.get("status", "") or "unknown"
     tmp = stamp.with_name(stamp.name + ".tmp")
+    r["periodic"] = "ran"
     try:
       tmp.write_text(f"{now:.0f} {st.split(':')[0]}", encoding="ascii")
       os.replace(tmp, stamp)
-    except OSError:
-      pass
-    r["periodic"] = "ran"
+    except OSError as e:                                   # 83차: drain 결과와 별개로 «간격 기록 실패» 를 드러낸다 (다음 호출이 간격 없이 다시 돎)
+      r["periodic"] = "ran:stamp-failed"
+      r["stamp_error"] = type(e).__name__
     return r
   finally:
     pl.release(fd)

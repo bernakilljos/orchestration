@@ -65,7 +65,7 @@ def test_r375_71_plan_indicators_wbs_by_kind_and_denominator(tmp_path):
     c = [x["id"] for x in td.product_plan(str(fx["cli"]))["wbs"]]
     assert "W5b" in c and "W5a" not in c                                                         # CLI 에 웹 UI 강제 X
     u = td.product_plan(str(fx["unknown"]))
-    assert [x["id"] for x in u["wbs"]] == ["W1"]
+    assert [x["id"] for x in u["wbs"]] == ["W1", "W9"] and "형태 미확인" in u["wbs"][1]["step"]   # 83차: 미판정 해소 단계
     assert all(i["applies"] is None and i["status"] == "미판정" for i in u["indicators"])      # 81차: 미판정 ≠ 확정 비적용
     assert u["denominator"]["undecided"] == 7 and u["denominator"]["applicable"] == 0
 
@@ -181,3 +181,40 @@ def test_r375_82_bundled_decided_before_counting_and_declared_modules(tmp_path, 
     assert ind["M01"]["applies"] is False and "override" in ind["M01"]["reason"]   # 명시 제외 = N/A 유지
     assert all(i["applies"] in (True, None) for k, i in ind.items() if k != "M01")  # 근거 없는 비적용 확정 X
     assert d["denominator"]["undecided"] >= 1
+
+
+def test_r375_83_bundled_excluded_from_all_counts_glob_exact_and_decl_issues(tmp_path):
+    """83차 P1: 동봉 폴더의 html·코드·문서·스크립트도 판정 집계 제외(전체 통계는 별도) · workspace glob 정확 매칭(packages/*/web 은
+    packages/x/web 만 · packages/x/tool 은 아님) · 선언 manifest 형식 오류 = 불확실 근거 + 미완전 + WBS 미판정 해소 단계 · LICENSE 단독 = 추정 표기."""
+    t = tmp_path / "t"
+    _w(t, "pyproject.toml", "[project]\nname='t'\n[project.scripts]\nt='t:main'\n")
+    _w(t, "vendor/package.json", json.dumps({"name": "v"}))
+    _w(t, "vendor/LICENSE", "MIT")
+    _w(t, "vendor/index.html", "<html></html>")
+    _w(t, "vendor/app.js", "console.log(1)\n")
+    for i in range(6):
+        _w(t, f"vendor/docs/d{i}.md", "#\n")
+    c = td.classify_product(str(t))
+    assert c["kind"] == "cli" and c["files"]["html"] == 0 and c["scan"]["bundled_files"] >= 9          # 동봉 html 이 정적 화면 근거 X
+    assert any("추정" in e for e in c["evidence"]) and "추정" in c["scan"]["bundled_basis"]
+    d = tmp_path / "d"
+    for i in range(8):
+        _w(d, f"g{i}.md", "#\n")
+    _w(d, "vendor/package.json", json.dumps({"name": "v"}))
+    _w(d, "vendor/LICENSE", "MIT")
+    _w(d, "vendor/run.bat", "@echo off\n")
+    assert td.classify_product(str(d))["kind"] == "docs"                                               # 동봉 스크립트 = CLI 근거 X
+    g = tmp_path / "g"
+    _w(g, "package.json", json.dumps({"workspaces": ["packages/*/web"]}))
+    for sub in ("packages/a/web", "packages/a/tool"):
+        _w(g, sub + "/package.json", json.dumps({"dependencies": {"react": "18"}} if sub.endswith("web") else {"bin": {"x": "x.js"}}))
+        _w(g, sub + "/LICENSE", "MIT")
+    c = td.classify_product(str(g))
+    assert c["scan"]["product_modules"] == ["packages/a/web"] and c["scan"]["bundled"] == ["packages/a/tool"]
+    bad = tmp_path / "bad"
+    _w(bad, "package.json", "{깨짐")
+    _w(bad, "x.py", "print(1)\n")
+    dp = td.product_plan(str(bad))
+    sc = dp["classification"]["scan"]
+    assert sc["declared_issues"] and sc["complete"] is False
+    assert any(w["id"] == "W9" and "하위 모듈 선언 확인 불가" in w["step"] for w in dp["wbs"])

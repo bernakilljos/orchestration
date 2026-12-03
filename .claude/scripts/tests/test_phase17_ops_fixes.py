@@ -2248,3 +2248,23 @@ def test_r375_82_stop_snapshot_drain_events_and_no_python(tmp_path):
     if shutil.which("python", path=nopy["PATH"]) is None and shutil.which("python3", path=nopy["PATH"]) is None:
         subprocess.run([bash, str(hooks / "stop-snapshot.sh"), "PostCompact"], cwd=proj, env=nopy, capture_output=True, timeout=60)
         assert "python 없음" in log.read_text(encoding="utf-8")
+
+
+def test_r375_83_spool_drain_periodic_stamp_write_failure_reported(tmp_path, monkeypatch):
+    """83차 P1: drain 은 성공했는데 간격 기록이 실패하면 결과에 분리 표시 (종전 삼킴) · 데이터는 정확히 1회 · 다음 호출은 다시 돎."""
+    m = _sdb_mod()
+    db = _t_db(tmp_path)
+    _t_spool_one(m, db, 7)
+    real = m.os.replace
+
+    def bad_replace(a, b, _r=real):
+        if str(b).endswith("spool-drain-last"):
+            raise PermissionError("locked")
+        return _r(a, b)
+    monkeypatch.setattr(m.os, "replace", bad_replace)
+    r = m.spool_drain_periodic(db, now=1_000_000.0)
+    assert r["status"] == "drained" and r["periodic"] == "ran:stamp-failed" and r["stamp_error"] == "PermissionError"
+    assert sorted(_t_rows(db)) == [7]
+    monkeypatch.setattr(m.os, "replace", real)
+    r2 = m.spool_drain_periodic(db, now=1_000_001.0)
+    assert r2["periodic"] == "ran" and r2["status"] == "empty" and sorted(_t_rows(db)) == [7]   # 기록이 없었으니 간격 없이 다시 · 중복 X

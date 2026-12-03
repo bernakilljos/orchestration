@@ -594,33 +594,59 @@ def _manifest_flags(m: Path, rel: str, ev: List[str], entries: List[str]) -> tup
     return web, cli, lib
 
 
-def _declared_modules(pp: Path) -> List[str]:
-    """82차: 루트 배포 manifest 가 «이 제품의 일부» 로 선언한 하위 폴더 — package.json workspaces · pom.xml <module> ·
-    settings.gradle(.kts) include · *.sln 프로젝트 경로 (와일드카드는 접두로). 읽기 실패 = 없음."""
-    out: List[str] = []
-    t = _read_head(pp / "package.json", 2_000_000) if (pp / "package.json").is_file() else None
-    if t:
+def _declared_modules(pp: Path):
+    """82·83차: 루트 배포 manifest 가 «이 제품의 일부» 로 선언한 하위 폴더 패턴 — package.json workspaces · pom.xml <module> ·
+    settings.gradle(.kts) include · *.sln 프로젝트 경로. 반환 (패턴 목록, 문제 목록) — 패턴은 glob 그대로(접두 단순화 X · packages/*/web 은
+    packages/<한 단계>/web 만) · 읽기 실패·형식 오류는 문제 목록으로 (조용히 «선언 없음» 처리 X)."""
+    pats: List[str] = []
+    issues: List[str] = []
+
+    def _rd(f: Path, lim: int):
+        if not f.is_file():
+            return None
+        t = _read_head(f, lim)
+        if t is None:
+            issues.append(f"{f.name} 읽기 실패")
+        return t
+    t = _rd(pp / "package.json", 2_000_000)
+    if t is not None:
         try:
             d = json.loads(t)
         except ValueError:
             d = None
-        ws = d.get("workspaces") if isinstance(d, dict) else None
-        if isinstance(ws, dict):
-            ws = ws.get("packages")
-        if isinstance(ws, list):
-            out += [w.split("*")[0].rstrip("/") for w in ws if isinstance(w, str) and w.split("*")[0].strip("/")]
-    t = _read_head(pp / "pom.xml", 2_000_000) if (pp / "pom.xml").is_file() else None
+            issues.append("package.json 형식 오류 (workspaces 확인 불가)")
+        if isinstance(d, dict):
+            ws = d.get("workspaces")
+            if isinstance(ws, dict):
+                ws = ws.get("packages")
+            if ws is not None and not isinstance(ws, list):
+                issues.append("package.json workspaces 형식 미지원")
+            elif isinstance(ws, list):
+                pats += [w.strip().strip("/").removeprefix("./") for w in ws if isinstance(w, str) and w.strip().strip("/")]
+    t = _rd(pp / "pom.xml", 2_000_000)
     if t:
-        out += [m.strip().strip("/") for m in re.findall(r"<module>([^<]+)</module>", t)]
+        pats += [m.strip().strip("/") for m in re.findall(r"<module>([^<]+)</module>", t)]
     for g in ("settings.gradle", "settings.gradle.kts"):
-        t = _read_head(pp / g, 500_000) if (pp / g).is_file() else None
+        t = _rd(pp / g, 500_000)
         if t:
             for inc in re.findall(r"include\s*\(?\s*([^\n)]+)", t):
-                out += [x.strip(" '\":").replace(":", "/") for x in inc.split(",") if x.strip(" '\":")]
+                pats += [x.strip(" '\":").replace(":", "/") for x in inc.split(",") if x.strip(" '\":")]
     for sln in sorted(pp.glob("*.sln")):
-        t = _read_head(sln, 2_000_000) or ""
-        out += [x.replace("\\", "/").rsplit("/", 1)[0] for x in re.findall(r'"([^"]+\.(?:cs|vb|fs)proj)"', t) if "/" in x.replace("\\", "/")]
-    return sorted({o for o in out if o})
+        t = _rd(sln, 2_000_000) or ""
+        pats += [x.replace("\\", "/").rsplit("/", 1)[0] for x in re.findall(r'"([^"]+\.(?:cs|vb|fs)proj)"', t) if "/" in x.replace("\\", "/")]
+    return sorted({x for x in pats if x}), issues
+
+
+def _matches_declared(parent: str, pats: List[str]) -> bool:
+    """폴더가 선언 패턴과 정확히 맞거나(glob · 경로 단계 수 동일) 선언 폴더 안이면 참."""
+    import fnmatch
+    parts = parent.split("/")
+    for pat in pats:
+        pp_ = pat.split("/")
+        for k in range(len(pp_), len(parts) + 1):        # parent 자체 또는 parent 의 조상이 패턴과 같은 단계 수로 맞으면
+            if k == len(pp_) and all(fnmatch.fnmatchcase(a, b) for a, b in zip(parts[:k], pp_)):
+                return True
+    return False
 
 
 def classify_product(project_path: str) -> Dict[str, Any]:
@@ -642,7 +668,7 @@ def classify_product(project_path: str) -> Dict[str, Any]:
     read_fail = 0
     # 81차: 하위 폴더 manifest 가 그 폴더 자체 라이선스 파일을 가지면 독립 배포 패키지(동봉 도구) — 제품 형태 판정에서 뺀다 (이름 하드코딩 X)
     files = list(_walk_files(pp, stats=walk))           # 82차: 먼저 전부 모은 뒤(상한 안) 동봉 여부를 정하고 분류 — 정렬상 앞선 코드가 먼저 집계되던 것
-    declared = _declared_modules(pp)
+    declared, decl_issues = _declared_modules(pp)
     bundled: List[str] = []
     product_modules: List[str] = []
     for f in files:
@@ -650,7 +676,7 @@ def classify_product(project_path: str) -> Dict[str, Any]:
         parent = "/".join(rel.split("/")[:-1])
         if not parent or rel.count("/") > 3 or f.name not in _MANIFESTS or not any(f.parent.glob("LICENSE*")):
             continue
-        if any(parent == d or parent.startswith(d + "/") or d.startswith(parent + "/") for d in declared):
+        if _matches_declared(parent, declared):
             product_modules.append(parent)             # 루트 manifest 가 선언한 하위 모듈 = 제품 (LICENSE 가 있어도)
         elif not any(parent.startswith(b + "/") for b in bundled):
             bundled.append(parent)
@@ -662,22 +688,25 @@ def classify_product(project_path: str) -> Dict[str, Any]:
             if sub in bundled:
                 return True
         return False
+    bundled_files = 0
     for f in files:
         rel = str(f.relative_to(pp)).replace("\\", "/")
         depth = rel.count("/")
         ext = f.suffix.lower()
-        if depth <= 3 and (f.name in _MANIFESTS or f.name.startswith("requirements") and ext == ".txt" or ext == ".csproj"):
-            if _bundled(rel):
+        if _bundled(rel):                               # 83차: 동봉 도구 파일은 판정 집계 전체(코드·문서·html·스크립트·manifest)에서 제외
+            bundled_files += 1
+            if depth <= 3 and f.name in _MANIFESTS:
                 manifests.append(rel + " (동봉 도구 · 판정 제외)")
-            else:
-                manifests.append(rel)
-                w, c_, l_ = _manifest_flags(f, rel, ev, entries)
-                web, cli, lib = web or w, cli or c_, lib or l_
+            continue
+        if depth <= 3 and (f.name in _MANIFESTS or f.name.startswith("requirements") and ext == ".txt" or ext == ".csproj"):
+            manifests.append(rel)
+            w, c_, l_ = _manifest_flags(f, rel, ev, entries)
+            web, cli, lib = web or w, cli or c_, lib or l_
         if ext in _DOC_EXT:
             n_doc += 1
         elif ext in _CODE_EXT_P:
             n_code += 1
-            if (len(web_code) < 5 or len(py_cli) < 8) and not _bundled(rel):
+            if len(web_code) < 5 or len(py_cli) < 8:
                 head = _read_head(f)
                 if head is None:
                     read_fail += 1
@@ -722,14 +751,17 @@ def classify_product(project_path: str) -> Dict[str, Any]:
         kind = "unknown"
         ev.append(f"판정 근거 부족 (manifest {len(manifests)} · 코드 {n_code} · 문서 {n_doc})")
     scan = {"limit": WALK_LIMIT, "truncated": bool(walk.get("truncated")), "walk_errors": int(walk.get("walk_errors", 0)),
-            "read_fail": read_fail, "bundled": bundled, "product_modules": product_modules}
-    scan["complete"] = not (scan["truncated"] or scan["walk_errors"] or read_fail)
+            "read_fail": read_fail, "bundled": bundled, "product_modules": product_modules, "bundled_files": bundled_files,
+            "declared_issues": decl_issues, "bundled_basis": ("LICENSE 추정 (배포 관계 명시 없음)" if bundled else "")}
+    scan["complete"] = not (scan["truncated"] or scan["walk_errors"] or read_fail or decl_issues)
+    if decl_issues:
+        ev.append("하위 모듈 선언 확인 불가: " + ", ".join(decl_issues[:3]) + " — 동봉 판정 불확실")
     if product_modules:
         ev.append("루트 manifest 가 선언한 하위 모듈(자체 LICENSE 있어도 제품): " + ", ".join(product_modules[:3]))
     if scan["truncated"] or scan["walk_errors"] or read_fail:
         ev.append(f"탐색 불완전 (상한 {WALK_LIMIT} 도달 {scan['truncated']} · 폴더 오류 {scan['walk_errors']} · 읽기 실패 {read_fail}) — 판정은 본 범위 기준")
     if bundled:
-        ev.append("동봉 도구(독립 라이선스 하위 패키지) 판정 제외: " + ", ".join(bundled[:3]))
+        ev.append("동봉 도구 추정(자체 LICENSE · 루트 선언 없음) 판정 제외: " + ", ".join(bundled[:3]) + f" · 파일 {bundled_files}개")
     out = {"ok": True, "path": str(pp), "kind": kind, "observed_kind": kind, "kinds": kinds, "manifests": sorted(set(manifests))[:20],
            "entrypoints": entries[:8], "files": {"code": n_code, "docs": n_doc, "html": html_pages}, "evidence": ev,
            "ai_workflow": (pp / ".claude").is_dir(), "scan": scan}
@@ -808,6 +840,12 @@ def product_plan(project_path: str) -> Dict[str, Any]:
         else:
             ind.append({"id": mid, "name": name, "applies": False, "reason": no, "value": "N/A"})
     wbs = [{"id": wid, "step": step, "status": "UNKNOWN"} for wid, step, kinds in _WBS if c["kind"] in kinds]
+    if any(i["applies"] is None for i in ind):        # 83차: 미판정이 남으면 해소 단계를 계획에 (빠뜨리지 않게)
+        sc = c.get("scan") or {}
+        why = [w for w, on in (("형태 미확인", c["kind"] == "unknown"), ("탐색 상한", sc.get("truncated")),
+                               ("폴더 오류", sc.get("walk_errors")), ("읽기 실패", sc.get("read_fail")),
+                               ("하위 모듈 선언 확인 불가", sc.get("declared_issues"))) if on]
+        wbs.append({"id": "W9", "step": "미판정 해소 — " + " · ".join(why) + " 원인 확인 후 지표 재평가", "status": "UNKNOWN"})
     applied = [i for i in ind if i["applies"]]
     undecided = [i for i in ind if i["applies"] is None]
     return {"ok": True, "dry_run": True, "classification": c, "indicators": ind,
