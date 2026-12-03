@@ -274,6 +274,17 @@ def hash_content(content: str, length: int = 16) -> str:
 
 
 _RX_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def _valid_date(s: str) -> bool:
+    """66차: 형식뿐 아니라 실제 달력 날짜인지 (2026-02-30 = 거짓)."""
+    if not _RX_DATE.match(s or ""):
+        return False
+    try:
+        datetime.strptime(s, "%Y-%m-%d")
+        return True
+    except ValueError:
+        return False
 _RX_SLUG = re.compile(r"^[A-Za-z0-9_-]+$")
 
 
@@ -288,7 +299,7 @@ def memory_validity(fm: Dict[str, Any], today: Optional[str] = None, lookup=None
     vu = str(fm.get("valid_until") or "").strip()
     sup = str(fm.get("superseded_by") or "").strip()
     out: Dict[str, Any] = {"state": "current", "label": "", "chain": [], "problem": None, "lower_rank": False}
-    bad_date = bool(vu) and not _RX_DATE.match(vu)
+    bad_date = bool(vu) and not _valid_date(vu)
     if bad_date:
         out["problem"] = "bad_date"
     due = (not vu) or bad_date or vu <= today       # 날짜 형식 오류 = 보수적으로 이미 지난 것으로 본다
@@ -297,7 +308,10 @@ def memory_validity(fm: Dict[str, Any], today: Optional[str] = None, lookup=None
         return out
     if sup:
         chain, seen, cur = [sup], set(), sup
-        while lookup is not None and _RX_SLUG.match(cur) and len(chain) <= 10:
+        while lookup is not None and _RX_SLUG.match(cur):
+            if len(chain) > 10:
+                out["problem"] = "depth_exceeded"          # 66차: 10단계 초과를 문제 없음으로 끝내지 않음
+                break
             if cur in seen:
                 out["problem"] = "cycle"
                 break
@@ -308,15 +322,24 @@ def memory_validity(fm: Dict[str, Any], today: Optional[str] = None, lookup=None
                 break
             n_sup = str(nxt.get("superseded_by") or "").strip()
             n_vu = str(nxt.get("valid_until") or "").strip()
-            if not n_sup or (n_vu and _RX_DATE.match(n_vu) and n_vu > today):
-                break                                   # 대상이 현재 사실 (또는 아직 대체 예정)
+            if n_vu and not _valid_date(n_vu):
+                out["problem"] = "target_bad_date"
+                break
+            if not n_sup:
+                if n_vu and n_vu <= today:
+                    out["problem"] = "target_expired"      # 66차: 대체 대상이 대체 없이 만료 — 현재 사실처럼 끝내지 않음
+                break                                   # 대상이 현재 사실
+            if n_vu and n_vu > today:
+                break                                   # 대상이 아직 대체 예정 = 현재 사실
             if n_sup in chain:
                 out["problem"] = "cycle"
                 break
             chain.append(n_sup)
             cur = n_sup
         out["chain"] = chain
-        note = {"missing": " (대체 대상 확인 불가)", "cycle": " (대체 순환)", "bad_date": " (날짜 형식 오류)"}.get(out["problem"], "")
+        note = {"missing": " (대체 대상 확인 불가)", "cycle": " (대체 순환)", "bad_date": " (날짜 형식 오류)",
+                "target_expired": " (대체 대상도 만료)", "target_bad_date": " (대체 대상 날짜 오류)",
+                "depth_exceeded": " (대체 체인 10단계 초과)"}.get(out["problem"], "")
         out.update(state="superseded", lower_rank=True,
                    label="[대체됨 %s → %s]%s " % (vu or "?", " → ".join(chain), note))
         return out

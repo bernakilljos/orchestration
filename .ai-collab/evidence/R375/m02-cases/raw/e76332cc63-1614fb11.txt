@@ -1,0 +1,12 @@
+============================= test session starts =============================
+platform win32 -- Python 3.14.2, pytest-9.1.1, pluggy-1.6.0
+rootdir: C:\Users\ja205\AppData\Local\Temp\m02wt-g3lw9cv5\wt\.claude\scripts
+configfile: pytest.ini
+plugins: anyio-4.12.1, langsmith-0.7.26, platformdirs-4.13.0, mock-3.16.0
+collected 1 item
+
+tests\test_r258_own_cleanup.py .                                         [100%]
+
+=========================== short test summary info ===========================
+PASSED tests/test_r258_own_cleanup.py::test_r375_61_pyc_magic_flags_and_body_required
+============================== 1 passed in 0.61s ==============================

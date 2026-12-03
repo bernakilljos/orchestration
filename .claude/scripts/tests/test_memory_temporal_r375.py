@@ -141,3 +141,22 @@ def test_65_embedding_cache_invalidates_on_model_change_and_is_capped(tmp_path, 
     monkeypatch.setenv("LOOKUP_EMB_CACHE_MAX", "2")
     lr._hybrid_rerank("q", res, encoder=_ModelEnc("m3"))
     assert len(json.loads((tmp_path / "emb-cache.json").read_text(encoding="utf-8"))) == 2   # 상한 = 이번 후보만 유지
+
+
+def test_66_calendar_target_expired_and_depth_exceeded():
+    """66차 P1: 달력에 없는 날짜 · 대체 대상이 대체 없이 만료 · 10단계 초과를 문제로 구분 (원본 삭제 X · 표시만)."""
+    from common import _valid_date
+    assert not _valid_date("2026-02-30") and not _valid_date("2026-13-01") and _valid_date("2024-02-29")
+    assert memory_validity({"valid_until": "2026-02-30", "superseded_by": "b"}, today=T)["problem"] == "bad_date"
+    assert memory_validity({"valid_until": "2026-02-30"}, today=T)["state"] == "expired"
+    exp = memory_validity({"superseded_by": "b", "valid_until": "2026-07-01"}, today=T, lookup={"b": {"valid_until": "2026-10-01"}}.get)
+    assert exp["problem"] == "target_expired" and "대체 대상도 만료" in exp["label"]
+    ok = memory_validity({"superseded_by": "b", "valid_until": "2026-07-01"}, today=T, lookup={"b": {"valid_until": "2027-01-01"}}.get)
+    assert ok["problem"] is None                                                     # 대상이 아직 유효 = 정상
+    bad = memory_validity({"superseded_by": "b", "valid_until": "2026-07-01"}, today=T, lookup={"b": {"valid_until": "2026-02-30"}}.get)
+    assert bad["problem"] == "target_bad_date"
+    chain = {"n%d" % i: {"superseded_by": "n%d" % (i + 1), "valid_until": "2026-01-01"} for i in range(20)}
+    deep = memory_validity({"superseded_by": "n0", "valid_until": "2026-01-01"}, today=T, lookup=chain.get)
+    assert deep["problem"] == "depth_exceeded" and "10단계 초과" in deep["label"]
+    ten = {"n%d" % i: ({"superseded_by": "n%d" % (i + 1), "valid_until": "2026-01-01"} if i < 9 else {}) for i in range(10)}
+    assert memory_validity({"superseded_by": "n0", "valid_until": "2026-01-01"}, today=T, lookup=ten.get)["problem"] is None

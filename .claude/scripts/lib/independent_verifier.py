@@ -866,27 +866,170 @@ def _wait_memory_for_heavy(res: Dict[str, Any]) -> str | None:
         _t.sleep(min(15.0, max(0.2, wait_max / 20)))
 
 
+def _peaks_ctx() -> str:
+    """file_peaks 를 다시 써도 되는 실행 환경 표식 — Python 판 + pytest 판 (바뀌면 이전 관측 무효)."""
+    try:
+        from importlib.metadata import version as _ver
+        pv = _ver("pytest")
+    except Exception:  # noqa: BLE001
+        pv = "?"
+    return "py%d.%d.%d|pytest %s" % (sys.version_info[0], sys.version_info[1], sys.version_info[2], pv)
+
+
+def _clean_file_peaks(raw) -> Dict[str, Any]:
+    """stamp 의 file_peaks 이월 정화 (66차 계약) — {"ctx": 환경 표식, "peaks": {파일: {"gb": 유한 숫자 0~1024, "ids": 수집 nodeid 해시}}} 만.
+    환경 표식이 지금과 다르면 전부 버림 · 항목 값이 bool·문자열·음수·NaN·무한대·범위 밖·ids 없음 = 버림 ·
+    65차 이전 평평한 형식({파일: 숫자} = 시스템 전체 commit 증가량의 최소 관측값 · 파일 상한으로 안전하지 않음)은 통째로 버림."""
+    import math
+    if not isinstance(raw, dict) or raw.get("ctx") != _peaks_ctx() or not isinstance(raw.get("peaks"), dict):
+        return {}
+    out = {}
+    for k, v in raw["peaks"].items():
+        if not isinstance(v, dict):
+            continue
+        gb, ids = v.get("gb"), v.get("ids")
+        if isinstance(gb, bool) or not isinstance(gb, (int, float)) or not isinstance(ids, str) or not ids:
+            continue
+        gb = float(gb)
+        if math.isfinite(gb) and 0 <= gb < 1024:
+            out[str(k)] = {"gb": gb, "ids": ids}
+    return {"ctx": raw["ctx"], "peaks": out} if out else {}
+
+
+def _mem_reading(c: Dict[str, Any]):
+    """66차 P0: 분할 admission 이 쓸 측정값 검증 — (정상 여부, 사유). percent·free_gb·phys_free_gb 셋 다 유한 숫자(bool 제외)·
+    0 이상(percent 는 0~100)이어야 함. 키 누락·None·NaN·무한대·음수·잘못된 타입 = 측정 불가로 보고 보류 (공통 admission 은
+    phys 키가 없으면 그 검사를 건너뛰지만, 분할 고부하 실행은 두 여유를 모두 확인해야 시작 · 더 엄격)."""
+    import math
+    if not isinstance(c, dict) or not c.get("measured"):
+        return False, "메모리 측정 불가"
+    for k, hi in (("percent", 100.0), ("free_gb", None), ("phys_free_gb", None)):
+        v = c.get(k)
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(float(v)) or float(v) < 0 \
+                or (hi is not None and float(v) > hi):
+            return False, "메모리 측정값 이상 (%s=%r)" % (k, v)
+    return True, ""
+
+
+def _test_bases(cwd: Path) -> List[Path]:
+    """nodeid 의 파일 부분 = pytest rootdir 기준 → 저장소 루트 기준으로 바꿀 후보 폴더 (루트 + 등록된 pytest.ini 폴더)."""
+    bases = [cwd]
+    for ini in (_run_git_in(cwd, ["ls-files", "*pytest.ini"]) or "").split():
+        b = (cwd / ini).parent
+        if b not in bases:
+            bases.append(b)
+    return bases
+
+
 def _pytest_collect(cwd: Path, tests: List[str], timeout: float):
-    """65차 P0: 분할 실행의 분모 = pytest 가 실제로 수집하는 집합 (ini testpaths·conftest collect_ignore·fixture 계약 그대로).
-    (파일 순서 목록, 파일별 수집 개수, 종료 코드, 요약) — 디렉터리를 rglob 으로 펼치면 collect_ignore 가 빠져 집합이 달라진다."""
+    """65·66차 P0: 분할 실행의 분모 = pytest 가 실제로 수집하는 **정확한 nodeid 목록** (ini testpaths·conftest collect_ignore·
+    파라미터 그대로). 반환 (nodeid 목록[순서], nodeid→저장소 루트 기준 파일, 종료 코드, 요약).
+    출력 형식 고정 `--verbosity=-1` — ini 의 addopts=-v 와 -q 가 상쇄되면 트리 형식이 나와 0건으로 읽던 결함(66차 전 실측: 1732건 수집
+    인데 0건 판독). nodeid 파일 부분은 rootdir 기준이라 실제로 있는 폴더를 찾아 루트 기준으로 바꾼다 (없으면 그대로 → 실행 대조에서 걸림)."""
     env = {**os.environ, "PYTHONUTF8": "1"}
     env.pop("CLAUDE_PROJECT_DIR", None)
-    r = subprocess.run([sys.executable, "-X", "utf8", "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider",
+    r = subprocess.run([sys.executable, "-X", "utf8", "-m", "pytest", "--collect-only", "--verbosity=-1", "-p", "no:cacheprovider",
                         "--color=no", *tests], cwd=str(cwd), capture_output=True, text=True, encoding="utf-8",
-                       errors="replace", timeout=max(1.0, timeout), env=env)
+                       errors="replace", timeout=timeout, env=env)
     out = _RX_ANSI.sub("", r.stdout + r.stderr)
-    order, counts = [], {}
+    bases = _test_bases(cwd)
+    ids, where = [], {}
     for ln in out.splitlines():
         ln = ln.strip()
-        if "::" not in ln or ln.startswith(("ERROR", "FAILED", "=")):
+        if "::" not in ln or ln.startswith(("ERROR", "FAILED", "=")) or " " in ln.split("::")[0]:
             continue
         f = ln.split("::")[0].replace("\\", "/")
-        if f not in counts:
-            order.append(f)
-            counts[f] = 0
-        counts[f] += 1
+        ids.append(ln)
+        if ln not in where:
+            hit = next((b for b in bases if (b / f).is_file()), None)
+            where[ln] = (hit / f).relative_to(cwd).as_posix() if hit else f
     summary = (out.strip().splitlines() or [""])[-1][:200]
-    return order, counts, r.returncode, summary
+    return ids, where, r.returncode, summary
+
+
+_BATCH_PLUGIN = '''"""분할 실행 묶음의 실제 실행 nodeid 기록 (independent_verifier 가 임시 폴더에 만들어 -p 로 불러옴)."""
+import json
+import os
+
+_OUT = os.environ.get("ORCA_BATCH_OUTCOMES")
+
+
+def pytest_runtest_logreport(report):
+    if not _OUT:
+        return
+    if report.when == "call" or (report.when == "setup" and report.outcome != "passed") or \\
+            (report.when == "teardown" and report.outcome == "failed"):
+        with open(_OUT, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"id": report.nodeid, "when": report.when, "outcome": report.outcome}) + "\\n")
+'''
+
+
+def _pytest_batch(cwd: Path, args: List[str], timeout: float):
+    """66차: 묶음 하나 실행 — (실패 nodeid 집합, 요약, 종료 코드, 실행 기록[{id,when,outcome}] 또는 None, 프로세스 최대 commit GB 또는 None, 표본 수).
+    최대 commit = 그 pytest 프로세스 자신의 peak_pagefile(Windows · 다른 프로그램 변동과 무관) · 그 외 OS 는 RSS 최대 폴링값.
+    시간 초과 = 프로세스 트리 종료 후 TimeoutExpired 다시 발생 (Popen.communicate 는 시간 초과에도 자식을 안 죽이므로 직접)."""
+    import tempfile
+    import threading
+    try:
+        import psutil
+    except Exception:  # noqa: BLE001
+        psutil = None
+    with tempfile.TemporaryDirectory(prefix="orca-batch-") as td:
+        (Path(td) / "orca_batch_outcomes.py").write_text(_BATCH_PLUGIN, encoding="utf-8")
+        outp = Path(td) / "outcomes.jsonl"
+        env = {**os.environ, "PYTHONUTF8": "1", "ORCA_BATCH_OUTCOMES": str(outp),
+               "PYTHONPATH": td + os.pathsep + os.environ.get("PYTHONPATH", "")}
+        env.pop("CLAUDE_PROJECT_DIR", None)
+        p = subprocess.Popen([sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--tb=no", "-rfE",
+                              "--color=no", "-p", "orca_batch_outcomes", *args], cwd=str(cwd), stdout=subprocess.PIPE,
+                             stderr=subprocess.STDOUT, env=env)
+        peak, samples, stop = [0.0], [0], threading.Event()
+
+        def _poll():
+            if psutil is None:
+                return
+            try:
+                pr = psutil.Process(p.pid)
+            except Exception:  # noqa: BLE001
+                return
+            while not stop.is_set():
+                try:
+                    mi = pr.memory_info()
+                    v = getattr(mi, "peak_pagefile", None) or mi.rss
+                    peak[0] = max(peak[0], v / 2 ** 30)
+                    samples[0] += 1
+                except Exception:  # noqa: BLE001
+                    return
+                stop.wait(0.5)
+        th = threading.Thread(target=_poll, daemon=True)
+        th.start()
+        try:
+            raw, _ = p.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            if psutil is not None:
+                try:
+                    for ch in psutil.Process(p.pid).children(recursive=True):
+                        ch.kill()
+                except Exception:  # noqa: BLE001
+                    pass
+            p.kill()
+            p.communicate()
+            raise
+        finally:
+            stop.set()
+            th.join(timeout=2)
+        out = _RX_ANSI.sub("", raw.decode("utf-8", "replace"))
+        fails = {m.replace("\\", "/") for m in _RX_FAILED.findall(out)}
+        summary = (out.strip().splitlines() or [""])[-1][:200]
+        rows = None
+        if outp.exists():
+            rows = []
+            for ln in outp.read_text(encoding="utf-8", errors="replace").splitlines():
+                try:
+                    rows.append(json.loads(ln))
+                except ValueError:
+                    continue
+        return fails, summary, p.returncode, rows, (round(peak[0], 3) if samples[0] else None), samples[0]
 
 
 _RX_OUTCOME = re.compile(r"(\d+) (passed|failed|skipped|error|errors|xfailed|xpassed|deselected)\b")
@@ -896,20 +1039,24 @@ def _pytest_chunked(cwd: Path, tests: List[str], timeout: int, res: Dict[str, An
     """사용자 지시 2026-12-02 «메모리가 없어도 할 수 있게» — 여유가 예상 최대 사용량보다 작으면 전체 회귀를 한 프로세스로
     돌리지 않고 시험 파일을 묶음으로 나눠 묶음마다 새 pytest 프로세스로 차례대로 실행 (묶음이 끝나면 메모리 반환).
 
-    65차 독립 검토 P0 반영 (종전 결함 → 지금):
-    - 묶음 admission 이 commit 여유만 보고 측정 실패도 통과 → commit·물리 여유 동시 확인 · 측정 실패 = 그 묶음 실행 안 함(보류)
-    - per_need = 필요량÷묶음수(실측 아님) → 묶음 필요량 = 그 묶음 파일들의 «실측 상한»(직전 분할 실행에서 그 파일이 든 묶음의
-      최대 commit 증가량 · file_peaks) 중 최대 · 실측 없는 파일이 있으면 종전 추정을 쓰되 need_basis=«추정» 으로 공개
-    - 단일 고부하 파일 미보장 → 실측 상한이 지금 여유보다 큰 파일은 혼자 돌려도 부족 → 실행 전에 보류
-    - 묶음 timeout = max(60, 남은 시간) 이라 전체 예산 초과 → 전체 monotonic 기한 · 남은 시간 없으면 중간 결과 보존 후 시간 초과
-    - rc=1·실패 목록 빈 묶음이 다른 묶음 rc=0 에 묻힘 → 묶음별 종류(ok·fail·fail_no_list·empty·collect_error·error·timeout)를
-      그대로 기록하고 하나라도 비정상이면 최종도 비정상
-    - rglob 파일 목록 ≠ pytest 수집 집합 → `--collect-only` 결과로 묶음 구성 · 묶음별 실행 개수 ≥ 수집 개수 대조 (분모 공개)
-    반환 rc: 0 통과 · 1 실패(실패 목록 있음) · -1 시간 초과 · -2 메모리 보류 · 2 수집 실패 · 3 실행 오류·분모 불일치 · 5 수집 0."""
+    65차: 수집 집합 · commit+물리 admission · 측정 실패 보류 · 단일 파일 부족 보류 · 전체 기한 · 묶음 종류 구분.
+    66차 독립 검토 반영:
+    - admission 측정값 = percent·free_gb·phys_free_gb 모두 유한 숫자일 때만 (누락·None·NaN·inf·음수·타입 오류 = 보류)
+    - 단일 monotonic 기한: 대기마다 먼저 확인 · 대기 시간 ≤ 남은 시간 · 남은 시간 < 1초면 새 프로세스 0
+    - 파일 필요량 = 그 파일이 든 묶음 pytest 프로세스 자신의 최대 commit 관측값 중 **최대**(보수적) × 1.2 + 0.2GB ·
+      완료(ok·fail)·표본 있는 묶음만 학습 · 환경 표식·파일별 수집 nodeid 해시가 같을 때만 재사용 · 미측정 = UNKNOWN(추정 표시)
+    - 정확한 nodeid 대조: 묶음마다 실제 실행된 nodeid 를 플러그인으로 기록 → 수집 nodeid 와 누락·초과·중복 하나라도 = 비정상 ·
+      특정 nodeid 만 선택된 파일은 그 nodeid 만 넘김(파일 전체 실행으로 다른 시험이 섞이지 않게)
+    반환 rc: 0 통과 · 1 실패 · -1 시간 초과 · -2 메모리 보류 · 2 수집 실패 · 3 비정상 묶음 · 5 수집 0."""
+    import hashlib
     import math
     import time as _t
     deadline = _t.monotonic() + max(1, int(timeout))
     t_all = _t.monotonic()
+    min_spawn = 1.0
+
+    def _left() -> float:
+        return deadline - _t.monotonic()
     try:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import repair_sandbox as _sb
@@ -924,62 +1071,90 @@ def _pytest_chunked(cwd: Path, tests: List[str], timeout: int, res: Dict[str, An
         phys_min = max(0.0, float(os.environ.get("ORCA_GATE_CHUNK_PHYS_MIN_GB", "1.5")))   # 묶음 하나 시작에 남길 물리 여유 하한
     except ValueError:
         phys_min = 1.5
-    peaks = {k: v for k, v in (res.get("file_peaks") or {}).items() if isinstance(v, (int, float))}
+    ctx = _peaks_ctx()
+    store = _clean_file_peaks(res.get("file_peaks"))
+    peaks = dict(store.get("peaks") or {})
     info: Dict[str, Any] = {"reason": "여유가 예상 최대 사용량보다 작아 분할 실행", "need_gb": round(need_gb, 2),
                             "batches": 0, "done": 0, "batch_results": []}
     res["chunked"] = info
+    fails: set = set()
 
     def _admit(need: float):
-        """(진행 여부, 마지막 측정값, 사유) — commit·물리 동시 · 측정 실패 = 진행 안 함 · 대기 상한·전체 기한 안에서만 대기."""
+        """(진행 여부, 마지막 측정값, 사유) — 기한 먼저 · 측정값 검증 · commit·물리 동시 · 대기 ≤ 남은 시간."""
         t0 = _t.monotonic()
+        c: Dict[str, Any] = {}
         while True:
+            if _left() <= min_spawn:     # 66차: «<» 이면 남은 시간이 정확히 min_spawn 일 때 sleep(0) 무한 반복 (가상 시계 시험이 잡음)
+                return False, c, "전체 기한 소진 — 새 프로세스를 시작하지 않음"
             c = probe() or {}
-            if not c.get("measured") or c.get("percent") is None:
-                return False, c, "메모리 측정 불가 — 무거운 실행을 시작하지 않음"
-            fr, ph = float(c.get("free_gb") or 0), float(c.get("phys_free_gb") or 0)
-            phys_ok = ("phys_free_gb" not in c) or ph >= max(phys_min, need)
-            if float(c["percent"]) < block and fr >= need and phys_ok:
+            ok, why = _mem_reading(c)
+            if not ok:
+                return False, c, why + " — 무거운 실행을 시작하지 않음"
+            fr, ph = float(c["free_gb"]), float(c["phys_free_gb"])
+            if float(c["percent"]) < block and fr >= need and ph >= max(phys_min, need):
                 return True, c, ""
-            if _t.monotonic() - t0 >= wait_max or _t.monotonic() >= deadline:
-                return False, c, "메모리 %s%% · commit 여유 %.2fGB · 물리 여유 %s — 묶음 예상 %.2fGB 를 감당 못 함" % (
-                    c.get("percent"), fr, ("%.2fGB" % ph) if "phys_free_gb" in c else "미측정", need)
-            _t.sleep(min(15.0, max(0.2, wait_max / 20)))
+            if _t.monotonic() - t0 >= wait_max:
+                return False, c, "메모리 %s%% · commit 여유 %.2fGB · 물리 여유 %.2fGB — 묶음 예상 %.2fGB 를 감당 못 함" % (
+                    c["percent"], fr, ph, need)
+            nap = min(15.0, max(0.2, wait_max / 20), wait_max - (_t.monotonic() - t0), _left() - min_spawn)
+            if nap <= 0:                 # 대기 상한·기한 어느 쪽이든 더 기다릴 시간이 없음 → 바쁜 반복 없이 종료
+                return False, c, ("전체 기한 소진 — 새 프로세스를 시작하지 않음" if _left() <= min_spawn + 1e-9 else
+                                  "메모리 %s%% — 대기 상한 도달" % c.get("percent"))
+            _t.sleep(nap)
 
     def _finish(rc: int, summary: str):
         info["sec"] = round(_t.monotonic() - t_all, 1)
-        res["file_peaks"] = {k: round(v, 3) for k, v in peaks.items()}
+        res["file_peaks"] = {"ctx": ctx, "peaks": peaks} if peaks else {}
         return fails, summary, rc
 
-    fails: set = set()
     # 1) 수집 — 수집 자체도 import 로 메모리를 쓰므로 최소 여유 확인 뒤
     ok, c, why = _admit(min(need_gb, 1.0))
     if not ok:
-        info["stopped"] = "memory_before_collect"
+        info["stopped"] = "memory_before_collect" if "기한" not in why else "timeout"
         info["memory"] = c
-        return _finish(-2, "분할 실행 보류 — " + why)
+        return _finish(-2 if "기한" not in why else -1, "분할 실행 보류 — " + why)
     try:
-        order, ccount, crc, csum = _pytest_collect(cwd, tests, deadline - _t.monotonic())
+        ids, where, crc, csum = _pytest_collect(cwd, tests, _left())
     except subprocess.TimeoutExpired:
         info["stopped"] = "timeout_collect"
         return _finish(-1, "분할 실행 수집 중 시간 초과 %ds" % timeout)
-    info["collect"] = {"rc": crc, "files": len(order), "nodeids": sum(ccount.values()), "summary": csum}
-    if crc == 5 or (crc == 0 and not order):
+    dup_ids = sorted({x for x in ids if ids.count(x) > 1}) if len(ids) != len(set(ids)) else []
+    info["collect"] = {"rc": crc, "nodeids": len(ids), "files": len({where[x] for x in ids}), "summary": csum,
+                       "duplicate_nodeids": dup_ids[:10]}
+    if crc == 5 or (crc == 0 and not ids):
         return _finish(5, "분할 실행 — 수집된 시험 0건 (%s)" % csum)
     if crc != 0:
         info["stopped"] = "collect_error"
         return _finish(2, "분할 실행 — 수집 실패 rc=%s (%s)" % (crc, csum))
-    # 2) 묶음 구성 — 실측 상한이 지금 여유보다 큰 파일은 혼자 돌려도 부족 → 실행 전에 보류
+    if dup_ids:
+        info["stopped"] = "collect_duplicate"
+        return _finish(3, "분할 실행 — 수집 nodeid 중복 %d건 (%s)" % (len(dup_ids), dup_ids[0]))
+    by_file: Dict[str, List[str]] = {}
+    for x in ids:
+        by_file.setdefault(where[x], []).append(x)
+    order = list(by_file)
+    ids_hash = {f: hashlib.sha1("\n".join(sorted(v)).encode("utf-8")).hexdigest()[:12] for f, v in by_file.items()}
+    sel = [t.split("::")[0].replace("\\", "/").rstrip("/") for t in tests if "::" not in t]
+
+    def _whole(f: str) -> bool:
+        return any(f == s or f.startswith(s + "/") or s in ("", ".") for s in sel)
+
+    def _known(f: str):
+        v = peaks.get(f)
+        return v["gb"] * 1.2 + 0.2 if (v and v.get("ids") == ids_hash[f]) else None
+    # 2) 묶음 구성 — 실측 상한(+여유)이 지금 여유보다 큰 파일은 혼자 돌려도 부족 → 실행 전에 보류
     cm0 = probe() or {}
-    if not cm0.get("measured"):
+    ok0, why0 = _mem_reading(cm0)
+    if not ok0:
         info["stopped"] = "memory_unmeasured"
-        return _finish(-2, "분할 실행 보류 — 메모리 측정 불가")
-    avail = max(0.0, float(cm0.get("free_gb") or 0) - 0.5)
-    too_big = sorted(f for f in order if peaks.get(f, 0) > avail)
+        return _finish(-2, "분할 실행 보류 — " + why0)
+    avail = max(0.0, float(cm0["free_gb"]) - 0.5)
+    too_big = sorted(f for f in order if (_known(f) or 0) > avail)
     if too_big:
         info["stopped"] = "single_file_exceeds"
-        info["too_big"] = {f: peaks[f] for f in too_big[:10]}
-        return _finish(-2, "분할 실행 보류 — 단일 시험 파일도 여유보다 큼 (%s 실측 상한 %.2fGB > 여유 %.2fGB)" % (
-            too_big[0], peaks[too_big[0]], avail))
+        info["too_big"] = {f: round(_known(f), 2) for f in too_big[:10]}
+        return _finish(-2, "분할 실행 보류 — 단일 시험 파일도 여유보다 큼 (%s 필요 %.2fGB > 여유 %.2fGB)" % (
+            too_big[0], _known(too_big[0]), avail))
     try:
         n = int(os.environ.get("ORCA_GATE_CHUNKS", "0"))
     except ValueError:
@@ -994,62 +1169,63 @@ def _pytest_chunked(cwd: Path, tests: List[str], timeout: int, res: Dict[str, An
     totals = {"passed": 0, "failed": 0, "skipped": 0, "error": 0, "xfailed": 0, "xpassed": 0}
     bad_kind = None
     for i, b in enumerate(batches):
-        known = [peaks[f] for f in b if f in peaks]
-        need_b = max(known) if len(known) == len(b) else max([est] + known)
-        basis = "실측 상한" if len(known) == len(b) else "추정 (실측 %d/%d 파일)" % (len(known), len(b))
-        row = {"i": i, "files": len(b), "collected": sum(ccount[f] for f in b), "need_gb": round(need_b, 2), "need_basis": basis}
+        known = [_known(f) for f in b]
+        kv = [k for k in known if k is not None]
+        need_b = max(kv) if len(kv) == len(b) else max([est] + kv)
+        basis = "실측 상한+여유" if len(kv) == len(b) else "UNKNOWN 포함 — 추정 (실측 %d/%d 파일)" % (len(kv), len(b))
+        expect = [x for f in b for x in by_file[f]]
+        row = {"i": i, "files": len(b), "collected": len(expect), "need_gb": round(need_b, 2), "need_basis": basis}
         info["batch_results"].append(row)
-        if _t.monotonic() >= deadline - 1:
-            row["kind"] = "not_run_timeout"
-            info["stopped"] = "timeout"
-            break
         ok, c, why = _admit(need_b)
         if not ok:
-            row["kind"] = "not_run_memory"
+            timed = "기한" in why
+            row["kind"] = "not_run_timeout" if timed else "not_run_memory"
             row["memory"] = c
-            info["stopped"] = "memory"
+            info["stopped"] = "timeout" if timed else "memory"
             info["stop_reason"] = why
             break
-        watch = _CommitWatch(interval=2.0)
+        args = []
+        for f in b:
+            args += [f] if _whole(f) else [f + "::" + x.split("::", 1)[1] for x in by_file[f]]
         t0 = _t.monotonic()
         try:
-            with watch:
-                f, summ, rc = _pytest_failures(cwd, b, max(1, int(deadline - _t.monotonic())))
+            f_, summ, rc, rows, peak, nsamp = _pytest_batch(cwd, args, _left())
         except subprocess.TimeoutExpired:
             row.update(kind="timeout", sec=round(_t.monotonic() - t0, 1))
             info["stopped"] = "timeout"
             break
-        row["sec"] = round(_t.monotonic() - t0, 1)
-        row["rc"] = rc
-        row["summary"] = summ
-        m = watch.summary()
-        if m and isinstance(m.get("used_gb"), (int, float)):
-            row["peak_gb"] = m["used_gb"]
-            for fn in b:   # 묶음 최대 증가량 = 그 묶음 각 파일 단독 사용량의 상한 · 여러 번 관측하면 더 작은 상한(더 촘촘)을 유지
-                peaks[fn] = min(peaks.get(fn, m["used_gb"]), m["used_gb"])
+        row.update(sec=round(_t.monotonic() - t0, 1), rc=rc, summary=summ, peak_gb=peak, peak_samples=nsamp)
         got = {}
         for num, k in _RX_OUTCOME.findall(summ or ""):
             k = "error" if k == "errors" else k
             got[k] = got.get(k, 0) + int(num)
-        executed = sum(v for k, v in got.items() if k != "deselected")
-        row["executed"] = executed
-        if rc == 1 and not f:
-            row["kind"] = "fail_no_list"      # 실패라는데 어떤 시험인지 모름 — 다른 묶음 통과로 덮지 않는다
-        elif rc == 1:
-            row["kind"] = "fail"
+        term = [r_["id"] for r_ in (rows or []) if r_.get("when") in ("call", "setup")]
+        ran = set(term)
+        row["executed"] = len(term)
+        missing, extra = sorted(set(expect) - ran), sorted(ran - set(expect))
+        dups = sorted({x for x in term if term.count(x) > 1}) if len(term) != len(ran) else []
+        if rows is None:
+            row["kind"] = "outcomes_unavailable"     # 실행 기록 플러그인이 동작 안 함 — 정확한 대조 불가 = 통과 아님
+        elif rc == 1 and not f_:
+            row["kind"] = "fail_no_list"
         elif rc == 5:
-            row["kind"] = "empty"             # 수집 단계엔 있던 시험이 묶음 실행에선 0건 — 분모 불일치
+            row["kind"] = "empty"
         elif rc in (2, 4):
             row["kind"] = "collect_error"
-        elif rc != 0:
+        elif rc not in (0, 1):
             row["kind"] = "error"
-        elif executed < row["collected"]:
-            row["kind"] = "count_mismatch"    # 수집 N 건 중 일부만 실행됨
+        elif missing or extra or dups:
+            row["kind"] = "nodeid_mismatch"
+            row["missing"], row["extra"], row["duplicate"] = missing[:10], extra[:10], dups[:10]
+            row["mismatch_counts"] = {"missing": len(missing), "extra": len(extra), "duplicate": len(dups)}
         else:
-            row["kind"] = "ok"
-        if row["kind"] == "fail" and executed < row["collected"]:
-            row["kind"] = "count_mismatch"
-        fails |= f
+            row["kind"] = "fail" if rc == 1 else "ok"
+        if row["kind"] in ("ok", "fail") and peak is not None and nsamp >= 2:
+            for fn in b:                  # 묶음 프로세스 최대 commit ≥ 그 묶음 각 파일 단독 사용량 → 관측 중 최대를 보수적 상한으로
+                prev = peaks.get(fn)
+                keep = prev["gb"] if (prev and prev.get("ids") == ids_hash[fn]) else 0.0
+                peaks[fn] = {"gb": max(keep, peak), "ids": ids_hash[fn]}
+        fails |= f_
         for k in totals:
             totals[k] += got.get(k, 0)
         info["done"] = i + 1
@@ -1779,9 +1955,9 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
         _prev = json.loads((cwd / REGRESSION_STAMP).read_text(encoding="utf-8"))
         if isinstance(_prev.get("memory_history"), list):
             res["memory_history"] = [x for x in _prev["memory_history"] if isinstance(x, (int, float))][-5:]
-        if isinstance(_prev.get("file_peaks"), dict):   # 65차: 분할 실행에서 실측한 파일별 최대 사용량 상한 (GB) 이월
-            res["file_peaks"] = {str(k): float(v) for k, v in _prev["file_peaks"].items()
-                                 if isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v < 1024}
+        peaks = _clean_file_peaks(_prev.get("file_peaks"))   # 65차: 분할 실행에서 실측한 파일별 최대 사용량 상한 (GB) 이월
+        if peaks:
+            res["file_peaks"] = peaks
     except (OSError, ValueError, AttributeError):
         _prev = {}
     # R375 원장 항목 6 체크포인트: 같은 스테이징 트리·같은 코드 지문으로 이미 통과했으면 다시 돌리지 않고 그 결과를 재사용
