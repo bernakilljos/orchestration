@@ -734,6 +734,39 @@ def _review_approves(rid: str, head: str, body_blob: str = "") -> bool:
     return not body_blob or fm.get("reviewed_report_blob", "") == body_blob
 
 
+def _prune_verified(p: Path, rid: str, ent: dict) -> str:
+    """R375 77차 P0: 삭제 직전 실제 파일 검증 — 지운 경우 "" · 보존 사유 반환.
+    ① 현재 파일 blob == state.report_blob (report 재실행 없이 본문이 바뀌었거나 기록이 없으면 = 미확인 → 보존)
+    ② 검토 머리에 reviewed_report_blob 이 있으면 그것도 같아야 (호환: 없으면 head 승인 + ① 로 판정 · 본문 갱신 보고서는 _review_approves 가 필수로 요구)
+    ③ 다른 쓰기와의 경합: 이름을 바꿔 떼어 낸 뒤 다시 해시 — 다르면 되돌린다 (그 자리에 새 파일이 생겼으면 덮지 않고 떼어 낸 파일 이름을 알림)."""
+    want = ent.get("report_blob") or ""
+    cur = _git("hash-object", str(p)) if p.is_file() else ""
+    if not want or not cur:
+        return "보고서 blob 기록 없음·확인 불가 (미확인 = 보존)"
+    if cur != want:
+        return f"현재 본문 {cur[:8]} ≠ 보고 기록 {want[:8]} (report 재실행 전 변경 = 승인 대상 아님)"
+    try:
+        fm = _frontmatter((COLLAB / "reviews" / f"{rid}.md").read_text(encoding="utf-8", errors="replace")) or {}
+    except OSError:
+        fm = {}
+    rb = fm.get("reviewed_report_blob", "")
+    if rb and rb != cur:
+        return f"검토한 본문 {rb[:8]} ≠ 현재 {cur[:8]}"
+    aside = p.with_name(f"{p.name}.prune.{os.getpid()}")
+    try:
+        os.replace(p, aside)
+    except OSError as e:
+        return f"떼어 내기 실패 {type(e).__name__}"
+    got = _git("hash-object", str(aside))
+    if got == want:
+        aside.unlink()
+        return ""
+    if not p.exists():
+        os.replace(aside, p)
+        return f"떼어 내는 사이 본문이 바뀜 {got[:8]} — 되돌림"
+    return f"떼어 내는 사이 새 파일이 생김 — 떼어 낸 본문은 {aside.name} 로 보존"
+
+
 @_locked
 def cmd_prune() -> int:
     """검토 끝난(reviewed) 완료(PASS) 보고서만 지운다 · 미완료·승인 대기·검토 전은 남긴다 · 내용은 Git 이력에 보존."""
@@ -745,7 +778,10 @@ def cmd_prune() -> int:
         if _review_approves(rid, ent.get("head_commit", ""), body) and ent.get("status") == "PASS" and ent.get("report"):
             p = COLLAB / ent.get("report", f"reports/{rid}.md")
             if p.is_file() and p.resolve().is_relative_to((COLLAB / "reports").resolve()):
-                p.unlink()
+                why = _prune_verified(p, rid, ent)
+                if why:
+                    print(f"[ai-collab] 정리 보류 {rid} — {why}", file=sys.stderr)
+                    continue
             ent["report"] = ""
             ent["pruned_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
             gone.append(rid)

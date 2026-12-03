@@ -249,8 +249,15 @@ export const register: Register = on => {
     if (cap < 2) hid.push(`서브 ${subsRun.length}`)
     if (cap < 3) hid.push(`멀티 ${teamN}`)
     if (hid.length) {
+      // R375 77차 P1: 같은 Text 끝에 붙이면 좁은 폭(bodyColumns)에서 줄 끝 생략과 함께 집계가 잘렸다 →
+      //   한 줄 Box 안에서 본문은 줄어들고(flexShrink 1 · 끝 생략) 집계는 줄어들지 않게(flexShrink 0) 따로 둔다
       const last = lines.length - 1
-      lines[last] = <Text key="last+" wrap="truncate-end">{lines[last]}<Text color={C.sep}> · {hid.join(' · ')}</Text></Text>
+      lines[last] = (
+        <Box key="last+" flexDirection="row">
+          <Box flexShrink={1}>{lines[last]}</Box>
+          <Box flexShrink={0}><Text key="agg" color={C.sep}> · {hid.join(' · ')}</Text></Box>
+        </Box>
+      )
     }
     return <Box flexDirection="column">{lines}</Box>
   })

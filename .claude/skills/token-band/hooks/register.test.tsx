@@ -2,8 +2,8 @@ import { expect, test } from 'claude-code/testing'
 
 // R375 76차 P1: 띠 칸(maxRows) 0/1/2/3/다수 — 칸을 넘지 않고, 빠진 서브·멀티는 집계로 보이고, 0 이면 그리지 않는다
 const BAND = { plugin: 'token-band', surface: 'terminal', component: 'AbovePrompt' } as const
-const props = (maxRows: number) => ({
-  maxRows, bodyColumns: 100, hasSurvey: false, isCollapsed: false, isWorking: false,
+const props = (maxRows: number, bodyColumns = 100) => ({
+  maxRows, bodyColumns, hasSurvey: false, isCollapsed: false, isWorking: false,
   scroll: { bodyRows: Math.max(0, maxRows - 1), offset: 0 },
 }) as never
 
@@ -40,4 +40,14 @@ test('maxRows 0 이면 띠를 그리지 않는다', async ($, on) => {
   const ui = await $.ui.mount({ ...BAND, props: props(0) })
   expect(await ui.find({ type: 'Text', text: /토큰/ })).toBeUndefined()
   await ui.unmount()
+})
+
+test('좁은 폭·긴 팀원 이름에서도 집계는 줄어들지 않는 칸에 따로 (77차)', async ($, on) => {
+  answer(on)
+  for (const cols of [24, 40]) {
+    const ui = await $.ui.mount({ ...BAND, props: props(1, cols) })
+    const agg = await ui.find({ type: 'Text', text: /^ · 서브 \d · 멀티 \d$/ })
+    expect(agg).toBeDefined()                       // 집계가 본문 Text 안에 섞이지 않은 별도 Text
+    await ui.unmount()
+  }
 })

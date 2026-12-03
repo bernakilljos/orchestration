@@ -1758,3 +1758,33 @@ def test_r375_75_body_update_not_approved_by_previous_review(tmp_path):
     (rev / "R1.md").write_text(f'---\nverdict: "approved"\nreviewed_commit: "{h}"\nreviewed_report_blob: "{new_blob}"\n---\n',
                                encoding="utf-8")
     assert "정리 1건: R1" in _run(r, "prune").stdout and not rep.exists()
+
+
+def test_r375_77_prune_rechecks_actual_file_blob(tmp_path):
+    """77차 P0: 같은 head 승인 뒤 report 재실행 없이 본문이 바뀌면(외부 쓰기) 정리하지 않는다 · 검토 머리 reviewed_report_blob 이 다르면 보존 ·
+    blob 기록 없는 옛 항목 = 미확인 보존 · 정상(파일 = 기록 = 승인)만 정리 · 떼어 낸 임시 파일이 남지 않는다."""
+    import json as _j
+    r = _repo(tmp_path)
+    _run(r, "report", "R1")
+    rep = r / ".ai-collab" / "reports" / "R1.md"
+    h = _state(r)["requests"]["R1"]["head_commit"]
+    rev = r / ".ai-collab" / "reviews"
+    rev.mkdir(parents=True, exist_ok=True)
+    (rev / "R1.md").write_text(f'---\nverdict: "approved"\nreviewed_commit: "{h}"\n---\n', encoding="utf-8")
+    orig = rep.read_bytes()
+    rep.write_bytes(orig + "\n외부 추가\n".encode("utf-8"))                     # report 재실행 없이 본문 변경
+    out = _run(r, "prune")
+    assert "정리 0건" in out.stdout and "정리 보류 R1" in out.stderr and rep.exists()
+    rep.write_bytes(orig)
+    (rev / "R1.md").write_text(f'---\nverdict: "approved"\nreviewed_commit: "{h}"\nreviewed_report_blob: "deadbeef"\n---\n', encoding="utf-8")
+    assert "정리 0건" in _run(r, "prune").stdout and rep.exists()              # 검토한 본문이 다름
+    stf = r / ".ai-collab" / "state.json"
+    st = _j.loads(stf.read_text(encoding="utf-8"))
+    blob = st["requests"]["R1"].pop("report_blob")
+    stf.write_text(_j.dumps(st, ensure_ascii=False), encoding="utf-8")
+    (rev / "R1.md").write_text(f'---\nverdict: "approved"\nreviewed_commit: "{h}"\n---\n', encoding="utf-8")
+    assert "정리 0건" in _run(r, "prune").stdout and rep.exists()              # 기록 없음 = 미확인
+    st["requests"]["R1"]["report_blob"] = blob
+    stf.write_text(_j.dumps(st, ensure_ascii=False), encoding="utf-8")
+    assert "정리 1건: R1" in _run(r, "prune").stdout and not rep.exists()      # 정상
+    assert not list((r / ".ai-collab" / "reports").glob("*.prune.*"))
