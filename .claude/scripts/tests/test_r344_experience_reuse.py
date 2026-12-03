@@ -20,7 +20,7 @@ def _db(tmp_path, rows):
     c = sqlite3.connect(p)
     c.execute("CREATE TABLE problem_solutions (id INTEGER PRIMARY KEY, problem TEXT, solution TEXT, category TEXT, "
               "reusable_score INTEGER, verified INTEGER, hit_count INTEGER, session_id TEXT, experience_type TEXT, "
-              "apply_count INTEGER, last_hit_ts TEXT)")
+              "apply_count INTEGER, last_hit_ts TEXT, files_modified TEXT DEFAULT '', commands_run TEXT DEFAULT '')")
     c.executemany("INSERT INTO problem_solutions (id,problem,solution,category,reusable_score,verified,hit_count,session_id,"
                   "experience_type,apply_count) VALUES (?,?,?,?,?,?,?,?,?,?)", rows)
     c.commit()
@@ -34,6 +34,7 @@ def test_single_word_overlap_not_injected_and_apply_beats_hits(tmp_path, monkeyp
         (2, "회귀 게이트 메모리 대기 낭비", "절대 여유 판정", "perf", 9, 1, 3, "", None, 5),            # 2개 겹침 · 적용 5
         (3, "회귀 게이트 메모리 대기 반복", "대기 시간 조정", "perf", 9, 1, 900, "", None, 0),          # 2개 겹침 · 노출만 많음
     ]))
+    sqlite3.connect(ie.DB).execute("UPDATE problem_solutions SET files_modified='lib/x.py' WHERE id=3").connection.commit()   # 83차: 검증 = 근거 필요
     got = ie._find_experiences(["회귀", "게이트", "claude", "메모리"], top=3, current_project="C:/pjt/orchestration_v1")
     ids = [r[0] for r in got]
     assert 1 not in ids                     # 무관 기록(낱말 1개 일치) 제외
@@ -42,6 +43,7 @@ def test_single_word_overlap_not_injected_and_apply_beats_hits(tmp_path, monkeyp
 
 def test_notification_prompt_skipped_without_hit_update(tmp_path, monkeypatch):
     db = _db(tmp_path, [(2, "회귀 게이트 메모리 대기", "x", "perf", 9, 1, 3, "", None, 0)])
+    sqlite3.connect(db).execute("UPDATE problem_solutions SET files_modified='lib/x.py' WHERE id=2").connection.commit()   # 83차: 근거
     monkeypatch.setattr(ie, "DB", db)
     ctx = SimpleNamespace(payload={"prompt": "<task-notification>\n<task-id>abc</task-id> 회귀 게이트 메모리 완료"},
                           project_dir="C:/pjt/orchestration_v1")

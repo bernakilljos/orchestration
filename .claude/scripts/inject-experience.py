@@ -48,24 +48,18 @@ def _extract_keywords(text: str, top_n: int = 5) -> list:
 
 
 def _find_experiences(keywords: list, top: int = 3) -> list:
-    """verified=1 OR score>=8 solutions 중 키워드 매치 top-K."""
-    if not keywords or not os.path.exists(DB):
-        return []
-    with sqlite3.connect(DB) as c:
-        rows = c.execute(
-            "SELECT id, problem, solution, category, reusable_score, verified, hit_count, COALESCE(apply_count, 0) "
-            "FROM problem_solutions "
-            "WHERE verified=1 OR reusable_score >= 8"
-        ).fetchall()
-    # 각 row 와 키워드 일치 점수
-    scored = []
-    for r in rows:
-        text = ((r[1] or "") + " " + (r[2] or "") + " " + (r[3] or "")).lower()
-        score = sum(1 for kw in keywords if kw in text)
-        if score >= min(2, len(keywords)):   # R344 관련성 하한 (훅판 inject_experience 와 같은 기준)
-            scored.append((score, r))
-    scored.sort(key=lambda x: (-x[0], -(x[1][4] or 0), -(x[1][7] or 0)))   # R344: 노출 수(hit) 말고 적용 수(apply)
-    return [r for _, r in scored[:top]]
+    """R375 83차: 훅판(.claude/hooks/prompt/inject_experience.py) 정본 재사용 — 같은 검색을 두 곳에 따로 두면 기준이 어긋난다
+    (근거 있는 것만 «검증» · 붙여 넣은 원문·모델 이름 나열 제외 · 프로젝트 marker 동적). 반환 행 = (id, problem, solution, category,
+    score, 검증 여부(근거 기준), hit_count)."""
+    import importlib.util
+    hp = os.path.join(ROOT, ".claude", "hooks", "prompt")
+    if hp not in sys.path:
+        sys.path.insert(0, hp)
+    spec = importlib.util.spec_from_file_location("inject_experience_hook", os.path.join(hp, "inject_experience.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    rows = mod._find_experiences(keywords, top=top, current_project=ROOT)
+    return [(r[0], r[1], r[2], r[3], r[4], 1 if r[-1] == "verified" else 0, r[6]) for r in rows]
 
 
 def _update_hits(ids: list) -> None:

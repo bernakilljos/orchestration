@@ -72,32 +72,35 @@ def run(ctx):
             if "last_hit_ts" not in cols:
                 c.execute("ALTER TABLE problem_solutions ADD COLUMN last_hit_ts TIMESTAMP")
             sol_rows = c.execute(
-                f"SELECT id, category, substr(problem,1,120), substr(solution,1,200), files_modified, reusable_score FROM problem_solutions WHERE ({like2}) ORDER BY reusable_score DESC, ts DESC LIMIT 3",
+                f"SELECT id, category, substr(problem,1,400), substr(solution,1,400), files_modified, reusable_score, verified, commands_run, COALESCE(apply_count, 0) FROM problem_solutions WHERE ({like2}) ORDER BY reusable_score DESC, ts DESC LIMIT 12",
                 params2,
             ).fetchall()
-            if sol_rows:
+            # 83차: 붙여 넣은 원문·내용 없는 해결책은 제외 · 근거 있는 verified 만 «검증» · 나머지 «후보» (상위 3건)
+            from _common import experience_evidence
+            shown = []
+            for row in sol_rows:
+                sid_s, cat, prob, sol, files, score, ver, cmds, applied = row
+                ok, why = experience_evidence(prob, sol, files, cmds, applied)
+                if why in ("문제가 붙여 넣은 원문", "해결책 내용 없음(모델 이름 나열)"):
+                    continue
+                shown.append((sid_s, cat, prob[:120], sol[:200], files, score, "검증" if (ver and ok) else "후보"))
+                if len(shown) >= 3:
+                    break
+            if shown:
                 out.append("")
-                out.append("## 재사용 가능한 해결책 (자동 조회)")
+                out.append("## 재사용 가능한 해결책 (자동 조회 · 근거 있는 것만 «검증»)")
                 hit_ids = []
-                for sid_s, cat, prob, sol, files, score in sol_rows:
-                    out.append(f"- [{cat} - ★{score}] 문제: {prob}")
+                for sid_s, cat, prob, sol, files, score, tag in shown:
+                    out.append(f"- [{tag} · {cat} - ★{score}] 문제: {prob}")
                     if sol:
                         out.append(f"  해결: {sol}")
                     if files:
                         out.append(f"  파일: {files[:150]}")
                     hit_ids.append(sid_s)
-                # hit_count 증가 · verified 승급 · score 상향
+                # 83차: 노출 수만 기록 — 노출 3회로 verified=1·점수 상향하던 자기 강화 루프 제거 (R344 · 검증은 실제 적용·근거로만)
                 for hid in hit_ids:
                     c.execute(
-                        "UPDATE problem_solutions SET hit_count=COALESCE(hit_count,0)+1, "
-                        "last_hit_ts=CURRENT_TIMESTAMP, "
-                        "reusable_score=CASE "
-                        "WHEN COALESCE(hit_count,0)+1 >= 10 THEN 10 "
-                        "WHEN COALESCE(hit_count,0)+1 >= 5 THEN MAX(reusable_score, 9) "
-                        "WHEN COALESCE(hit_count,0)+1 >= 3 THEN MAX(reusable_score, 8) "
-                        "ELSE MAX(reusable_score, 6) END, "
-                        "verified=CASE WHEN COALESCE(hit_count,0)+1 >= 3 THEN 1 ELSE verified END "
-                        "WHERE id=?",
+                        "UPDATE problem_solutions SET hit_count=COALESCE(hit_count,0)+1, last_hit_ts=CURRENT_TIMESTAMP WHERE id=?",
                         (hid,),
                     )
                 c.commit()

@@ -8,7 +8,7 @@ import re
 import sqlite3
 from datetime import datetime
 
-from _common import Ctx, ROOT
+from _common import Ctx, ROOT, experience_evidence, project_markers
 
 
 DB = ROOT / ".claude" / "state" / "orca.db"
@@ -35,9 +35,12 @@ def _find_experiences(keywords, top=3, current_project=None):
         return []
     try:
         with sqlite3.connect(str(DB)) as c:
+            have = {r[1] for r in c.execute("PRAGMA table_info(problem_solutions)")}
+            fcol = "files_modified" if "files_modified" in have else "''"      # 83차: 옛 스키마(열 없음)도 빈 근거로 읽음
+            ccol = "commands_run" if "commands_run" in have else "''"
             rows = c.execute(
                 "SELECT id, problem, solution, category, reusable_score, verified, hit_count, session_id, experience_type, "
-                "COALESCE(apply_count, 0) "
+                f"COALESCE(apply_count, 0), {fcol}, {ccol} "
                 "FROM problem_solutions "
                 "WHERE (verified=1 OR reusable_score >= 8) "
                 "AND (experience_type IS NULL OR experience_type NOT IN ('ARCHIVED','STALE'))"
@@ -50,19 +53,7 @@ def _find_experiences(keywords, top=3, current_project=None):
     #   verified=0 + 소속 불명 (session_id 비어있음) = SKIP
     #   verified=0 + 다른 프로젝트 marker 포함 = SKIP
     #   verified=0 + 소속 현재 프로젝트 = PASS
-    other_project_markers = set()
-    cp_lower = (str(current_project) if current_project else "").lower()
-    if "ifrs" in cp_lower:
-        other_project_markers = {"icmai", "icm", "orchestration"}
-        own_markers = {"ifrs"}
-    elif "icmai" in cp_lower or "/icm" in cp_lower:
-        other_project_markers = {"ifrs", "orchestration"}
-        own_markers = {"icmai", "icm"}
-    elif "orchestration" in cp_lower:
-        other_project_markers = {"ifrs", "icmai", "icm"}
-        own_markers = {"orchestration"}
-    else:
-        own_markers = set()
+    own_markers, other_project_markers = project_markers(current_project)   # 83차: 제품 이름 하드코딩 → 등록 대상에서 동적
     scored = []
     for r in rows:
         text = ((r[1] or "") + " " + (r[2] or "") + " " + (r[3] or "")).lower()
@@ -78,10 +69,15 @@ def _find_experiences(keywords, top=3, current_project=None):
             scored.append((s, r))
             continue
         if verified_flag == 1:
+            # 83차: verified 깃발만으로 «검증» 이 아님 — 실제 근거가 없으면 후보로 낮춰 프로젝트 격리 규칙(아래)을 그대로 적용
+            ok, _why = experience_evidence(r[1], r[2], r[10] if len(r) > 10 else "", r[11] if len(r) > 11 else "", r[9])
+            if not ok:
+                verified_flag = 0
+        if verified_flag == 1:
             # 검증된 지식은 전역 (단 명시된 다른 프로젝트 marker 는 제외)
             if any(m in session or m in text for m in other_project_markers):
                 continue
-            scored.append((s, r))
+            scored.append((s, r + ("verified",)))
             continue
         # verified=0 : strict project match 필요
         if not current_project:
@@ -90,8 +86,8 @@ def _find_experiences(keywords, top=3, current_project=None):
         if any(m in session or m in text for m in other_project_markers):
             continue
         # 자기 프로젝트 marker 포함 or kit (orchestration) 공통일 때만 통과
-        if own_markers and any(m in session or m in text for m in own_markers):
-            scored.append((s, r))
+        if own_markers and any(m in session or m in text for m in own_markers) and experience_evidence(r[1], r[2], r[10] if len(r) > 10 else "", r[11] if len(r) > 11 else "", r[9])[1] not in ("문제가 붙여 넣은 원문", "해결책 내용 없음(모델 이름 나열)"):
+            scored.append((s, r + ("candidate",)))
             continue
         # 소속 불명 (own_markers 매치 X · other 매치 X) → skip (defect #2 fix)
         continue
@@ -135,7 +131,7 @@ def run(ctx: Ctx):
         exp_type = row[8] if len(row) > 8 else None
         if exp_type in ("PROMOTED", "CORE"):
             status_tag = "[CORE 승격]"
-        elif verified:
+        elif row[-1] == "verified":
             status_tag = "[검증완료 ✅]"
         else:
             status_tag = "[후보 ⭐ 미검증]"

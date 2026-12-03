@@ -1,0 +1,120 @@
+"""R375 83차 수직 기능 2 — 검증 경험 검색: 노출 수로 verified 승격 X · 근거 있는 것만 «검증» · 붙여 넣은 원문·모델 이름 나열 제외 ·
+프로젝트 marker 동적(등록 대상) · 격리 임시 DB (운영 DB 미사용)."""
+import json
+import sqlite3
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / ".claude" / "hooks" / "prompt"))
+import _common  # noqa: E402
+import inject_experience as ie  # noqa: E402
+
+
+def _db(tmp: Path) -> Path:
+    db = tmp / "orca.db"
+    c = sqlite3.connect(db)
+    c.execute("CREATE TABLE problem_solutions (id INTEGER PRIMARY KEY, ts TEXT, session_id TEXT, problem TEXT, category TEXT, keywords TEXT, "
+              "approach TEXT, solution TEXT, files_modified TEXT, commands_run TEXT, verified INTEGER DEFAULT 0, reusable_score INTEGER DEFAULT 5, "
+              "problem_hash TEXT, hit_count INTEGER DEFAULT 0, last_hit_ts TEXT, experience_type TEXT, apply_count INTEGER DEFAULT 0, last_apply_ts TEXT)")
+    rows = [
+        (1, "s-x", '<pasted_content id="1">회귀 게이트 메모리 분할 실행</pasted_content>', "claude | codex | claude", "", "", 1, 10),   # 붙여 넣은 원문 + 모델 나열
+        (2, "s-x", "회귀 게이트 메모리 분할 실행 실패 원인", "claude | codex", "", "", 1, 10),                                          # 모델 나열
+        (3, "s-x", "회귀 게이트 메모리 분할 실행 nodeid 불일치", "수집 nodeid 와 실행 nodeid 를 정확 비교하도록 _pytest_chunked 수정",
+         ".claude/scripts/lib/independent_verifier.py", "pytest tests/test_r375j_memory_admission.py", 1, 9),                         # 근거 있는 검증
+        (4, "s-x", "회귀 게이트 메모리 분할 실행 시간 초과", "기한을 단일 monotonic 으로 통일하고 대기 상한을 남은 시간과 비교", "", "", 1, 9),  # 근거 없음
+    ]
+    for rid, sid, prob, sol, files, cmds, ver, score in rows:
+        c.execute("INSERT INTO problem_solutions (id, session_id, problem, solution, files_modified, commands_run, verified, reusable_score, category) "
+                  "VALUES (?,?,?,?,?,?,?,?, 'dev')", (rid, sid, prob, sol, files, cmds, ver, score))
+    c.commit()
+    c.close()
+    return db
+
+
+def test_r375_83_evidence_rules():
+    ev = _common.experience_evidence
+    assert ev('<pasted_content id="1">x</pasted_content>', "실제 해결 문장이 충분히 길다", "a.py")[0] is False
+    assert ev("문제", "claude | codex | haiku", "a.py") == (False, "해결책 내용 없음(모델 이름 나열)")
+    assert ev("문제", "짧음", "a.py") == (True, "")                                            # 길이 임의 상수 X (짧은 한국어 해결책 허용)
+    assert ev("문제", "충분히 긴 실제 해결 설명 문장입니다 여기", "", "", 0)[1].startswith("적용 근거 없음")
+    assert ev("문제", "충분히 긴 실제 해결 설명 문장입니다 여기", "", "", 2) == (True, "")     # 실제 적용 기록도 근거
+
+
+def test_r375_83_inject_shows_only_evidence_backed_as_verified(tmp_path, monkeypatch):
+    db = _db(tmp_path)
+    monkeypatch.setattr(ie, "DB", db)
+    monkeypatch.setattr(_common, "ROOT", tmp_path)                                   # 등록 대상 없음
+    rows = ie._find_experiences(["회귀", "게이트", "메모리", "분할"], top=5, current_project=str(tmp_path / "kit"))
+    got = {r[0]: r[-1] for r in rows}
+    assert got.get(3) == "verified"                                                  # 근거 있는 것만 검증
+    assert 1 not in got and 2 not in got                                              # 원문·모델 나열 = 노출 X
+    assert got.get(4) in (None, "candidate")                                          # 근거 없는 verified = 검증 아님
+
+
+def test_r375_83_project_markers_dynamic(tmp_path, monkeypatch):
+    st = tmp_path / ".claude" / "state"
+    st.mkdir(parents=True)
+    (st / "merge-targets.txt").write_text("# 주석\nC:/work/AlphaApp\nD:/x/BetaSvc\n", encoding="utf-8")
+    monkeypatch.setattr(_common, "ROOT", tmp_path / "kitroot")
+    (tmp_path / "kitroot" / ".claude" / "state").mkdir(parents=True)
+    (tmp_path / "kitroot" / ".claude" / "state" / "merge-targets.txt").write_text((st / "merge-targets.txt").read_text(encoding="utf-8"),
+                                                                                  encoding="utf-8")
+    own, others = _common.project_markers("C:/work/AlphaApp")
+    assert own == {"alphaapp"} and others == {"betasvc", "kitroot"}                  # 제품 이름 하드코딩 X
+
+
+def test_r375_83_lookup_history_no_promotion_by_exposure(tmp_path, monkeypatch):
+    """노출만으로 verified·점수 상향 X (종전 3회 노출 = verified=1)."""
+    import lookup_history as lh
+    src = Path(lh.__file__).read_text(encoding="utf-8")
+    assert "verified=CASE" not in src and "reusable_score=CASE" not in src
+    db = _db(tmp_path)
+    c = sqlite3.connect(db)
+    c.execute("UPDATE problem_solutions SET verified=0, reusable_score=5 WHERE id=4")
+    c.commit()
+    for _ in range(5):                                                               # 같은 갱신 문장 5회 = 노출 5회
+        c.execute("UPDATE problem_solutions SET hit_count=COALESCE(hit_count,0)+1, last_hit_ts=CURRENT_TIMESTAMP WHERE id=?", (4,))
+    c.commit()
+    assert c.execute("SELECT verified, reusable_score, hit_count FROM problem_solutions WHERE id=4").fetchone() == (0, 5, 5)
+
+
+def test_r375_83_save_solution_uses_real_commits_and_strips_pasted(tmp_path, monkeypatch):
+    """83차 생산자: 해결책 = 세션 동안 실제 커밋 제목 · 파일 = 그 커밋 변경 파일 · 문제 = 붙여 넣은 원문 제거 · 원문뿐이면 기록 안 함 ·
+    커밋 없는 세션 = 해결책 빈 값 (검증 근거로 쓰이지 않음). 격리 저장소·임시 DB."""
+    import importlib.util
+    import subprocess
+    spec = importlib.util.spec_from_file_location("ss83", ROOT / ".claude" / "scripts" / "save_solution.py")
+    ss = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ss)
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    g = lambda *a: subprocess.run(["git", "-C", str(repo), *a], capture_output=True, text=True, check=True)
+    g("init", "-q")
+    g("config", "user.email", "t@t")
+    g("config", "user.name", "t")
+    (repo / "a.py").write_text("x = 1\n", encoding="utf-8")
+    g("add", ".")
+    g("commit", "-qm", "fix: 분할 실행 nodeid 정확 비교")
+    db = tmp_path / "orca.db"
+    c = sqlite3.connect(db)
+    c.execute("CREATE TABLE conversations (session_id TEXT, role TEXT, turn INTEGER, content TEXT, ts TEXT DEFAULT CURRENT_TIMESTAMP)")
+    c.execute("CREATE TABLE activations (name TEXT, ts TEXT DEFAULT CURRENT_TIMESTAMP)")
+    c.execute("INSERT INTO conversations (session_id, role, turn, content, ts) VALUES ('s1','user',1,?, '2000-01-01 00:00:00')",
+              ('<pasted_content id="1">긴 인계문 claude codex</pasted_content> 회귀 게이트 분할 실행 고쳐줘',))
+    c.execute("INSERT INTO conversations (session_id, role, turn, content, ts) VALUES ('s2','user',1,?, '2000-01-01 00:00:00')",
+              ('<pasted_content id="2">원문뿐</pasted_content>',))
+    c.commit()
+    c.close()
+    monkeypatch.setattr(ss, "DB", db)
+    monkeypatch.setattr(ss, "ROOT", repo)
+    d = ss._capture_session("s1")
+    assert "pasted_content" not in d["problem"] and "회귀 게이트 분할 실행" in d["problem"]
+    assert "nodeid 정확 비교" in d["solution"] and d["files_modified"] == "a.py"
+    assert _common.experience_evidence(d["problem"], d["solution"], d["files_modified"])[0] is True
+    assert ss._capture_session("s2") == {}                                            # 원문뿐 = 기록 안 함
+    monkeypatch.setattr(ss, "ROOT", tmp_path / "없는저장소")
+    d = ss._capture_session("s1")
+    assert d["solution"] == "" and _common.experience_evidence(d["problem"], d["solution"], d["files_modified"])[0] is False

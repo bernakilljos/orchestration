@@ -500,3 +500,48 @@ def trace_emit(*a, **kw) -> str:
         return m.emit(*a, **kw)
     except Exception:  # noqa: BLE001
         return "none"
+
+
+# ── R375 83차 수직 기능 2: 경험 검색 공통 판정 (inject_experience · lookup_history 정본 1곳) ──
+_AI_TOKENS = {"claude", "codex", "gemini", "haiku", "grok", "gpt", "sonnet", "opus", "fable", "mythos", "unknown"}
+
+
+def experience_evidence(problem, solution, files="", commands="", apply_count=0):
+    """«검증된 경험» 으로 보여 줄 근거가 있나 → (bool, 사유). verified 깃발만으로 믿지 않는다 —
+    종전 lookup_history 가 «3번 노출» 만으로 verified=1 로 올려(R344: 조회 수 = 노출 수) 붙여 넣은 원문·모델 이름 나열뿐인 기록이
+    검증완료로 매 프롬프트 주입됐다 (실측: 상위 verified 5건 전부 해결책이 'claude | codex …')."""
+    p = (problem or "").lstrip()
+    s = (solution or "").strip()
+    if "<pasted_content" in p[:400]:
+        return False, "문제가 붙여 넣은 원문"
+    toks = [t for t in re.split(r"[\s|,·/]+", s.lower()) if t]
+    if not toks or all(t in _AI_TOKENS for t in toks):
+        return False, "해결책 내용 없음(모델 이름 나열)"
+    if not ((files or "").strip() or (commands or "").strip() or int(apply_count or 0) > 0):
+        return False, "적용 근거 없음(파일·명령·적용 기록)"
+    return True, ""
+
+
+def project_markers(current_project):
+    """프로젝트 격리 marker — 현재 프로젝트 폴더 이름 + 등록된 전파 대상(.claude/state/merge-targets.txt)·kit 이름에서 동적으로
+    (종전: ifrs·icmai·orchestration 제품 이름 하드코딩). 반환 (own, others) — 소문자 이름 집합."""
+    names = set()
+    try:
+        for ln in (ROOT / ".claude" / "state" / "merge-targets.txt").read_text(encoding="utf-8", errors="replace").splitlines():
+            ln = ln.strip()
+            if ln and not ln.startswith("#"):
+                names.add(Path(ln).name.lower())
+    except OSError:
+        pass
+    names.add(ROOT.name.lower())
+
+    def _forms(n: str) -> set:                       # 이름 + 끝 버전 꼬리(_v1·-2 등)를 뗀 형태 (기록에는 짧은 이름으로 남는 경우)
+        base = re.sub(r"[_\-]?v?\d+$", "", n)
+        return {n, base} if base and len(base) >= 3 else {n}
+    own = _forms(Path(str(current_project)).name.lower()) if current_project else set()
+    own.discard("")
+    others = set()
+    for n in names:
+        if n and n not in own:
+            others |= _forms(n)
+    return own, others - own

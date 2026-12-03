@@ -56,43 +56,58 @@ def _extract_keywords(text: str, k: int = 8) -> str:
     return ",".join(seen)
 
 
+_PASTED_RX = re.compile(r"<pasted_content[^>]*>.*?</pasted_content[^>]*>", re.S)
+
+
+def _session_commits(since_utc: str, root: Path = None) -> tuple:
+    """R375 83차: 세션 시작(UTC) 이후 이 저장소의 실제 커밋 — (제목 목록, 변경 파일 목록). git 실패 = 빈 값 (지어내지 않음)."""
+    import subprocess
+    root = root or ROOT
+    try:
+        out = subprocess.run(["git", "-C", str(root), "log", f"--since={since_utc} +0000", "--format=%x1e%h %s", "--name-only"],
+                             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=15).stdout
+    except (OSError, subprocess.SubprocessError):
+        return [], []
+    subjects, files = [], []
+    for block in out.split("\x1e"):
+        lines = [x for x in block.splitlines() if x.strip()]
+        if not lines:
+            continue
+        subjects.append(lines[0][:200])
+        files += lines[1:]
+    return subjects, sorted(set(files))
+
+
 def _capture_session(session_id: str = None) -> dict:
-    """이번 세션의 최근 대화-결정-파일-명령 종합."""
+    """이번 세션의 문제·해결 근거 종합.
+    R375 83차: 종전 solution = decisions.ai_classified(라우팅된 모델 이름 «claude | codex …») · problem = 붙여 넣은 원문 포함 →
+    원장 135건 전부가 근거 없는 기록이었고(실측) 그것이 «검증» 경험으로 매 프롬프트 주입됐다. 이제
+      problem  = 사용자 지시에서 붙여 넣은 원문(<pasted_content>) 을 걷어 낸 글 (남는 게 없으면 기록 안 함)
+      solution = 세션 동안 이 저장소의 실제 커밋 제목 · files_modified = 그 커밋들이 바꾼 파일 (없으면 빈 값 = 검증 근거 없음)
+      approach = 활동 기록(종전과 같음)."""
     sid = session_id or _sid()
     if not DB.exists():
         return {}
     with sqlite3.connect(str(DB)) as c:
-        # 최근 사용자 프롬프트 (첫 문제)
         user_prompts = c.execute(
             "SELECT content FROM conversations WHERE session_id=? AND role='user' ORDER BY turn LIMIT 5",
             (sid,),
         ).fetchall()
         if not user_prompts:
             return {}
-        problem = " ".join(p[0][:200] for p in user_prompts)[:1000]
-
-        # 세션의 활동 요약
+        cleaned = [_PASTED_RX.sub(" ", p[0] or "").strip() for p in user_prompts]
+        cleaned = [x for x in cleaned if x and not x.lstrip().startswith("<task-notification>")]
+        problem = " ".join(x[:200] for x in cleaned)[:1000].strip()
+        if not problem:
+            return {}
+        first_ts = c.execute("SELECT MIN(ts) FROM conversations WHERE session_id=?", (sid,)).fetchone()[0]
         activations = c.execute(
             "SELECT name FROM activations WHERE ts >= datetime('now','-2 hours') ORDER BY ts DESC LIMIT 20"
         ).fetchall()
-
-        # 파일 audit
-        try:
-            files = c.execute(
-                "SELECT path, action FROM file_audit WHERE session_id=? ORDER BY ts DESC LIMIT 20",
-                (sid,),
-            ).fetchall()
-        except sqlite3.OperationalError:
-            files = []
-
-        # 최근 결정
-        decisions = c.execute(
-            "SELECT ai_classified FROM decisions WHERE ts >= datetime('now','-2 hours') ORDER BY ts DESC LIMIT 10"
-        ).fetchall()
-
+    subjects, files = _session_commits(str(first_ts)) if first_ts else ([], [])
     approach = " | ".join(a[0] for a in activations if a[0])[:1500]
-    solution = " | ".join(d[0] for d in decisions if d[0])[:2000]
-    files_str = ",".join(sorted(set(f[0] for f in files)))[:1500]
+    solution = " | ".join(subjects)[:2000]
+    files_str = ",".join(files)[:1500]
 
     return {
         "session_id": sid,
