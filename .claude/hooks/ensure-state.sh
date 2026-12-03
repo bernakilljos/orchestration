@@ -32,6 +32,10 @@ fi
 
 ( cd "$PROJECT_DIR/.claude/scripts/lib" && "$PY" -X utf8 -c "import state_db, supervisor, runner, self_healing; state_db.init_schema(); supervisor.ensure_schema(); runner._ensure_schema(); self_healing._ensure_heal_schema()" ) >>"$LOG" 2>&1 && echo "[$TS] schema ok" >>"$LOG" || echo "[$TS] schema FAIL" >>"$LOG"
 
+# R375 80차: 훅 기록 스풀 소비 보장 — 훅 경로는 남은 예산이 짧으면 재생을 건너뛰어 느린 기계에서 스풀이 영영 안 비워졌다 →
+#   세션 시작(비동기)마다 큰 예산(ORCA_SPOOL_DRAIN_SEC · 기본 5초)으로 진행이 멈출 때까지 소비 · 결과는 로그에만
+( cd "$PROJECT_DIR/.claude/scripts/lib" && "$PY" -X utf8 -c "import state_db; print('spool-drain', state_db.spool_drain(state_db.get_db_path()))" ) >>"$LOG" 2>&1 || echo "[$TS] spool-drain FAIL" >>"$LOG"
+
 AUD="$PROJECT_DIR/.claude/state/hardcoded-audit.json"
 if [ ! -f "$AUD" ] || [ $(( $(date +%s) - $(stat -c %Y "$AUD" 2>/dev/null || echo 0) )) -gt 21600 ]; then
   "$PY" -X utf8 "$PROJECT_DIR/.claude/scripts/audit-hardcoded.py" >>"$LOG" 2>&1 || true

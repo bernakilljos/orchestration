@@ -694,6 +694,48 @@ def bounded_insert(db_path, kind: str, ops: list, budget: Optional[float] = None
     sess.close()
 
 
+SPOOL_DRAIN_SEC_DEFAULT = 5.0
+
+
+def spool_drain(db_path, budget: Optional[float] = None, rounds: int = 200) -> dict:
+  """R375 80차: 스풀 소비 보장 경로 — 훅 기록(bounded_insert)은 남은 시간이 0.05초 이하면 재생·이관을 건너뛴다(spool_replay 첫 줄) →
+  느린 기계(CI·바쁜 PC)에서는 본 기록이 0.5초 예산을 거의 다 써 재생이 영영 시작되지 않았다 (실측: 예산 0.1초 40회 호출 = 이관 0 ·
+  데이터는 보존된 채 계속 쌓임). 세션 시작(ensure-state.sh · 비동기)에서 큰 예산으로 진행이 멈출 때까지 반복.
+  budget = ORCA_SPOOL_DRAIN_SEC (0.5~60 · 기본 5초) · 반환 {'applied', 'rounds', 'left_sec', 'status'}."""
+  import math
+  if budget is None:
+    try:
+      budget = float(os.environ.get("ORCA_SPOOL_DRAIN_SEC", SPOOL_DRAIN_SEC_DEFAULT))
+      if not (math.isfinite(budget) and 0.5 <= budget <= 60):
+        budget = SPOOL_DRAIN_SEC_DEFAULT
+    except (TypeError, ValueError):
+      budget = SPOOL_DRAIN_SEC_DEFAULT
+  if not Path(db_path).exists():
+    return {"applied": 0, "rounds": 0, "left_sec": budget, "status": "skip:DB 없음"}
+  sess = BoundedSession(db_path, budget)
+  applied = n = 0
+  status = "done"
+  try:
+    sp = spool_path(db_path)
+    for n in range(1, rounds + 1):
+      before = (sp.exists(), sp.with_name(sp.name + ".migrating").exists(),
+                sp.with_name(sp.name + ".migrating.pos").read_bytes() if sp.with_name(sp.name + ".migrating.pos").exists() else b"")
+      k = spool_replay(sess, db_path)
+      applied += k
+      after = (sp.exists(), sp.with_name(sp.name + ".migrating").exists(),
+               sp.with_name(sp.name + ".migrating.pos").read_bytes() if sp.with_name(sp.name + ".migrating.pos").exists() else b"")
+      if sess.remaining() <= 0.05:
+        status = "budget"
+        break
+      if k == 0 and after == before:          # 이번 회차 진행 없음 (반영 0 · 이관 상태 그대로) = 끝 또는 다른 쪽이 잡고 있음
+        break
+  except Exception as e:  # noqa: BLE001 — 소비 경로 실패는 다음 세션에 다시 (데이터는 스풀에 그대로)
+    status = f"error:{type(e).__name__}"
+  finally:
+    sess.close()
+  return {"applied": applied, "rounds": n, "left_sec": round(max(0.0, sess.remaining()), 3), "status": status}
+
+
 def ensure_history_tables(conn) -> None:
   """이력 테이블 4종 (conversations·session_summary·problem_solutions·file_audit). Idempotent.
 

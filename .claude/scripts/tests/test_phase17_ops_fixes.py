@@ -2051,6 +2051,7 @@ def test_r375_spool_big_line_skip_progress_resumes(tmp_path, monkeypatch):
 
 def test_r375_spool_big_line_blank_prefix_preserved(tmp_path, monkeypatch):
     """23차 검토 P0: 상한 초과 줄의 앞부분이 공백뿐이면 held 없이 건너뛰어 원본을 지우던 결함 → 큰 줄은 내용과 무관하게 보존 · 뒤 정상 줄은 이관."""
+    monkeypatch.setenv("ORCA_HOOK_DB_TIMEOUT", "5")                       # 80차: 이관 정확성 시험 = 기계 속도와 분리 (느린 CI 는 0.5초 예산을 본 기록이 다 써 재생이 시작 안 됨 · 그 기아는 아래 spool_drain 시험이 따로)
     m = _sdb_mod()
     db = _t_db(tmp_path)
     monkeypatch.setattr(m, "SPOOL_EVENT_MAX_BYTES", 200)
@@ -2083,16 +2084,18 @@ def _t_assert_unknown(m, db, mig):
     assert any(x.name.startswith(mig.name + ".") for x in (m.spool_dir(db) / "unknown").iterdir())
 
 
-def test_r375_spool_initial_checkpoint_with_progress_preserved(tmp_path):
+def test_r375_spool_initial_checkpoint_with_progress_preserved(tmp_path, monkeypatch):
     """23차 검토 P0: 초기 상태(size=-1)인데 pos=EOF 인 유효 JSON → identity 를 채우고 끝으로 판정해 원본을 지우던 결함 → 상태 계약 위반 · unknown/ 보존."""
+    monkeypatch.setenv("ORCA_HOOK_DB_TIMEOUT", "5")                       # 80차: 이관 정확성 시험 = 기계 속도와 분리 (느린 CI 는 0.5초 예산을 본 기록이 다 써 재생이 시작 안 됨 · 그 기아는 아래 spool_drain 시험이 따로)
     m = _sdb_mod()
     db = _t_db(tmp_path)
     mig = _t_forged_ckpt(m, db, lambda m, mig, s: {"gen": "aaaaaaaaaaaa", "pos": s, "idx": 0, "size": -1, "head": "", "held": 0})
     _t_assert_unknown(m, db, mig)
 
 
-def test_r375_spool_skip_not_at_pos_preserved(tmp_path):
+def test_r375_spool_skip_not_at_pos_preserved(tmp_path, monkeypatch):
     """23차 검토: skip[0] 이 저장 위치와 다르면(멈춘 줄 시작이 아님) 진행 증거 불일치 → unknown/ 보존."""
+    monkeypatch.setenv("ORCA_HOOK_DB_TIMEOUT", "5")                       # 80차: 이관 정확성 시험 = 기계 속도와 분리 (느린 CI 는 0.5초 예산을 본 기록이 다 써 재생이 시작 안 됨 · 그 기아는 아래 spool_drain 시험이 따로)
     m = _sdb_mod()
     db = _t_db(tmp_path)
     mig = _t_forged_ckpt(m, db, lambda m, mig, s: {"gen": "aaaaaaaaaaaa", "pos": 0, "idx": 0, "size": s, "head": m._head_sig(mig),
@@ -2100,10 +2103,36 @@ def test_r375_spool_skip_not_at_pos_preserved(tmp_path):
     _t_assert_unknown(m, db, mig)
 
 
-def test_r375_spool_pos_not_line_boundary_preserved(tmp_path):
+def test_r375_spool_pos_not_line_boundary_preserved(tmp_path, monkeypatch):
     """23차 검토: 저장 위치가 줄 경계가 아니면(앞 바이트 ≠ 줄바꿈) 진행 증거 불일치 → unknown/ 보존 (줄 중간부터 이관 X)."""
+    monkeypatch.setenv("ORCA_HOOK_DB_TIMEOUT", "5")                       # 80차: 이관 정확성 시험 = 기계 속도와 분리 (느린 CI 는 0.5초 예산을 본 기록이 다 써 재생이 시작 안 됨 · 그 기아는 아래 spool_drain 시험이 따로)
     m = _sdb_mod()
     db = _t_db(tmp_path)
     mig = _t_forged_ckpt(m, db, lambda m, mig, s: {"gen": "aaaaaaaaaaaa", "pos": 3, "idx": 0, "size": s, "head": m._head_sig(mig),
                                                   "held": 0, **m._file_ident(mig)})
     _t_assert_unknown(m, db, mig)
+
+
+def test_r375_80_spool_starves_under_tight_hook_budget_and_drain_completes(tmp_path, monkeypatch):
+    """80차 (CI Windows 실패 원인): 훅 예산이 짧으면(느린 기계) 본 기록 뒤 남은 시간 ≤0.05초라 재생·이관이 시작되지 않아 스풀이 영영 안 비워졌다
+    (데이터는 보존) → spool_drain(세션 시작 · 큰 예산)이 이관을 끝내고 큰 줄은 held 에 내용 그대로 · 정상 줄은 정확히 1회."""
+    m = _sdb_mod()
+    db = _t_db(tmp_path)
+    monkeypatch.setattr(m, "SPOOL_EVENT_MAX_BYTES", 200)
+    monkeypatch.setenv("ORCA_HOOK_DB_TIMEOUT", "0.05")                          # 느린 기계 흉내 (예산 하한)
+    ok = json.dumps({"kind": "t", "ops": [["INSERT INTO t VALUES(?)", [2]]]})
+    m.spool_path(db).write_bytes(b" " * 300 + b'{"secret":"tail"}\n' + ok.encode() + b"\n")
+    for _ in range(10):
+        m.bounded_insert(db, "t", [("INSERT INTO t VALUES(?)", [100])])
+    assert sorted(x for x in _t_rows(db) if x < 100) == []                     # 훅 경로만으로는 진행 0 (기아 재현)
+    assert m.spool_path(db).exists() or m.spool_path(db).with_name(m.spool_path(db).name + ".migrating").exists()   # 데이터 보존
+    r = m.spool_drain(db, budget=5)
+    assert r["status"] == "done" and r["applied"] >= 1
+    assert sorted(x for x in _t_rows(db) if x < 100) == [2]
+    held = list((m.spool_dir(db) / "held").iterdir())
+    assert any(b'"secret":"tail"' in x.read_bytes() for x in held)
+    r2 = m.spool_drain(db, budget=5)
+    assert r2["applied"] == 0 and sorted(x for x in _t_rows(db) if x < 100) == [2]   # 다시 돌려도 중복 반영 X
+    monkeypatch.setenv("ORCA_SPOOL_DRAIN_SEC", "nan")
+    assert m.spool_drain(db)["status"] == "done"                               # 잘못된 설정값 = 기본 5초
+    assert m.spool_drain(tmp_path / "없음.db")["status"].startswith("skip")
