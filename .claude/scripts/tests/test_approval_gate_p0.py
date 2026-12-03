@@ -1000,3 +1000,64 @@ def test_r69_secret_scan_not_skipped_by_cd_prefix():
     for cmd, want in ((f"cd {ROOT} && {G} {P} origin main", True), (f"{G} {P} origin main", True), ("echo hi", False)):
         ctx = _common.Ctx(json.dumps({"tool_name": "Bash", "tool_input": {"command": cmd}}))
         assert (secret_scan.run(ctx) is not None) is want, cmd
+
+
+# ── R375 73차 P0: consume_approval 원인 구분·원자 갱신 · 만료 전용 조건부 경로 ──
+def _r73_set(tid, **cols):
+    conn = sqlite3.connect(str(gate.get_db_path()))
+    try:
+        conn.execute("UPDATE tasks SET %s WHERE task_id = ?" % ", ".join("%s = ?" % k for k in cols), (*cols.values(), tid))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def _r73_row(tid):
+    st = gate.status(tid) or {}
+    return st.get("approval_state"), (st.get("risk_detail") or {}).get("expire_reason")
+
+
+def _r73_new(tid, arts=None, by=None):
+    gate.request_approval(tid, "x", "data_loss", "d", artifacts=arts or {"a": "1"})
+    gate.approve(tid, by or gate.USER_APPROVER)
+
+
+def test_r73_consume_distinguishes_reasons_and_ttl_boundary(tmp_root):
+    ttl, now = gate.APPROVAL_TTL_SEC, int(time.time())
+    _r73_new("appr-r73a")
+    _r73_set("appr-r73a", approved_at=now - ttl + 5)                                         # 경계 안
+    assert gate.consume_approval("appr-r73a", artifacts={"a": "1"}) == "consumed"
+    _r73_new("appr-r73b")
+    _r73_set("appr-r73b", approved_at=now - ttl - 5)                                         # 시간 만료
+    assert gate.consume_approval("appr-r73b", artifacts={"a": "1"}) == "none"
+    assert _r73_row("appr-r73b") == ("expired", "ttl_expired")
+    _r73_new("appr-r73c")
+    _r73_set("appr-r73c", approved_at=now - ttl - 5)                                         # 만료 + 내용 변경 → 만료가 사유
+    assert gate.consume_approval("appr-r73c", artifacts={"a": "2"}) == "none"
+    assert _r73_row("appr-r73c") == ("expired", "ttl_expired")
+    _r73_new("appr-r73d")                                                                     # 내용만 변경
+    assert gate.consume_approval("appr-r73d", artifacts={"a": "2"}) == "changed"
+    assert _r73_row("appr-r73d") == ("expired", "script_changed")
+    _r73_new("appr-r73e", by="broker")                                                        # 잘못된 승인자
+    assert gate.consume_approval("appr-r73e", artifacts={"a": "1"}) == "none"
+    assert _r73_row("appr-r73e") == ("expired", "wrong_approver")
+    assert gate.consume_approval("appr-r73e", artifacts={"a": "1"}) == "none"                # 이미 닫힘 = 재사용 X
+
+
+def test_r73_expire_if_stale_does_not_touch_refreshed_approval(tmp_root):
+    """조회 뒤 사용자가 같은 작업을 다시 승인(approved_at 갱신)했으면 만료 전용 경로는 아무것도 바꾸지 않는다 → 새 승인은 그대로 1회 소비 가능."""
+    ttl, now = gate.APPROVAL_TTL_SEC, int(time.time())
+    _r73_new("appr-r73f")
+    old = now - ttl - 60
+    _r73_set("appr-r73f", approved_at=old)
+    _r73_set("appr-r73f", approved_at=now)                                                    # 동시 갱신(재승인) 흉내
+    assert gate.expire_if_stale("appr-r73f", old) is False
+    assert _r73_row("appr-r73f")[0] == "approved"
+    assert gate.consume_approval("appr-r73f", artifacts={"a": "1"}) == "consumed"
+    _r73_new("appr-r73g")
+    _r73_set("appr-r73g", approved_at=old)
+    assert gate.expire_if_stale("appr-r73g", now) is False                                   # 다른 세대 값 = 변경 X
+    assert gate.expire_if_stale("appr-r73g", old) is True                                    # 같은 세대 + 실제 만료
+    assert _r73_row("appr-r73g") == ("expired", "ttl_expired")
+    gate.request_approval("appr-r73g", "x", "data_loss", "d", artifacts={"a": "1"})            # 같은 작업 재등록 = 새 대기
+    assert gate.status("appr-r73g")["approval_state"] == "waiting"

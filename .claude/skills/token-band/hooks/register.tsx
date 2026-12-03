@@ -156,8 +156,17 @@ export const register: Register = on => {
     } catch {
       band = null
     }
-    const ageMin = band ? Math.floor((now.getTime() / 1000 - band.ts) / 60) : 0
-    const stale = band && ageMin >= 5 ? <Text color={C.sep}> ({ageMin}분 전)</Text> : null
+    // R430: 상태줄 자료(band-lines.json)는 상태줄이 다시 그려질 때만 갱신돼 긴 작업·대기 중엔 묵는다 → «(N분 전)» 표시가
+    //   «서브가 N분 전에 끝남» 으로 읽혔다. 서브 실행 여부는 공식 API($.agent.list) 로 실시간 판정하고, 실행 중일 때만 상태줄의 자세한
+    //   내용을 쓰되 60초 넘게 묵었으면 실시간 목록으로 그린다 (시각 표시 없음).
+    const ageSec = band ? now.getTime() / 1000 - band.ts : Infinity
+    let agents: Awaited<ReturnType<typeof $.agent.list>> = []
+    try {
+      agents = await $.agent.list()
+    } catch {
+      agents = []
+    }
+    const subsRun = agents.filter(a => a.kind === 'local_agent' && (a.status === 'running' || a.status === 'pending'))
     const segs = (s: string) => parseAnsi(s).map((x, i) => (
       <Text key={String(i)} color={x.color} bold={x.bold} dimColor={x.dim}>{x.text}</Text>
     ))
@@ -168,11 +177,16 @@ export const register: Register = on => {
         {body}
       </Text>
     )
-    const subLines = band ? (band.sub.length ? band.sub : ['실행 중 없음']) : null
+    const subLines: string[] = !subsRun.length
+      ? ['실행 중 없음']
+      : (band && ageSec < 60 && band.sub.length && !(band.sub[0] ?? '').includes('실행 중 없음'))
+        ? band.sub
+        : [`실행 ${subsRun.length} · ` + subsRun.slice(0, 4).map(a => a.description || a.name || a.type).join(', ')
+           + (subsRun.length > 4 ? ` 외 ${subsRun.length - 4}` : '')]
     // 멀티 = Agent Teams 팀원 ($.agent.list() 의 in_process_teammate) — 상태별 개수 + 이름
     let multiEl: JSX.Element
     try {
-      const team = (await $.agent.list()).filter(a => a.kind === 'in_process_teammate')
+      const team = agents.filter(a => a.kind === 'in_process_teammate')
       if (!team.length) {
         multiEl = <Text color={C.sep}>실행 중 없음</Text>
       } else {
@@ -213,12 +227,10 @@ export const register: Register = on => {
           {cacheEl}
           {band && band.fast ? [<Text key="fsp"> </Text>, ...segs(band.fast)] : null}
         </Text>
-        {subLines === null
-          ? row('🤖️', '서브    ', C.magenta, <Text color={C.sep}>집계 대기</Text>, 'sub0')
-          : subLines.map((s, i) =>
-              i === 0
-                ? row('🤖️', '서브    ', C.magenta, [...segs(s), ...(stale ? [stale] : [])], 'sub0')
-                : <Text key={'sub' + i}>{'           '}<Text color={C.sep}>│ </Text>{segs(s)}</Text>)}
+        {subLines.map((s, i) =>
+          i === 0
+            ? row('🤖️', '서브    ', C.magenta, s === '실행 중 없음' ? <Text color={C.sep}>{s}</Text> : segs(s), 'sub0')
+            : <Text key={'sub' + i}>{'           '}<Text color={C.sep}>│ </Text>{segs(s)}</Text>)}
         {row('👥️', '멀티    ', C.magenta, multiEl, 'multi')}
       </Box>
     )

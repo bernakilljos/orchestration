@@ -498,20 +498,48 @@ def consume_approval(task_id: str, ttl: int = APPROVAL_TTL_SEC, artifacts: dict 
       'consumed' = 사용자 프롬프트 승인 · ttl 안 · 승인 때 스크립트 내용과 같음 → 1회 통과
       'changed'  = 승인 뒤 스크립트 내용이 바뀜 → 그 승인 만료 · 호출자가 새로 요청 (fail-closed)
       'waiting'  = 아직 승인 대기 (새 요청 번호 만들지 않음)
-      'none'     = 행 없음·거부·만료·이미 사용 → 호출자가 새로 요청 (기존 행 재사용)
-    """
-    conn = sqlite3.connect(str(get_db_path()))
+      'none'     = 행 없음·거부·만료·이미 사용·잘못된 승인자·동시 갱신 → 호출자가 새로 요청 (기존 행 재사용)
+    R375 73차 P0: 한 트랜잭션(BEGIN IMMEDIATE)에서 행을 다시 읽고 원인을 구분해 기록한다 —
+      승인자 다름(wrong_approver) · 시간 만료(ttl_expired) · 내용 바뀜(script_changed) 은 각각 다른 사유로 만료 ·
+      모든 갱신은 «방금 읽은 같은 승인 세대(approved_at·approved_by·상태)» 조건 — 그 사이 다른 갱신이 있으면 바꾸지 않고 none
+      (종전: 내용 바뀜 분기는 ttl 조건으로 갱신 0건이면 만료 처리 없이 none · 같은 내용 분기는 실패 원인을 모두 ttl_expired 로 기록)."""
+    conn = sqlite3.connect(str(get_db_path()), timeout=5, isolation_level=None)
     try:
-        row = conn.execute("SELECT approval_state, risk_detail FROM tasks WHERE task_id = ?", (task_id,)).fetchone()
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute("SELECT approval_state, risk_detail, approved_by, approved_at FROM tasks WHERE task_id = ?",
+                           (task_id,)).fetchone()
         if not row:
+            conn.execute("ROLLBACK")
             return "none"
-        if row[0] == "waiting":
+        state, detail, by, at = row
+        if state == "waiting":
+            conn.execute("ROLLBACK")
             return "waiting"
+        if state != "approved":
+            conn.execute("ROLLBACK")
+            return "none"
         now = int(time.time())
-        cond = "WHERE task_id = ? AND approval_state = 'approved' AND approved_by = ? AND approved_at >= ?"
-        args = (task_id, USER_APPROVER, now - ttl)
+        gen = "WHERE task_id = ? AND approval_state = 'approved' AND approved_by IS ? AND approved_at IS ?"
+        gargs = (task_id, by, at)
+
+        def _close(reason: str, **kv) -> bool:
+            n = conn.execute("UPDATE tasks SET approval_state = 'expired', status = 'cancelled', risk_detail = ? " + gen,
+                             (_merge_detail(detail, expire_reason=reason, checked_at=now, **kv),) + gargs).rowcount
+            return n == 1
+        if by != USER_APPROVER:
+            ok = _close("wrong_approver", approved_by_seen=by)
+            conn.execute("COMMIT" if ok else "ROLLBACK")
+            return "none"
         try:
-            approved_arts = (json.loads(row[1]) if row[1] else {}).get("artifacts")
+            at_i = int(at)
+        except (TypeError, ValueError):
+            at_i = None
+        if at_i is None or at_i < now - ttl:
+            ok = _close("ttl_expired", approved_at_seen=at)
+            conn.execute("COMMIT" if ok else "ROLLBACK")
+            return "none"
+        try:
+            approved_arts = (json.loads(detail) if detail else {}).get("artifacts")
         except (json.JSONDecodeError, AttributeError):
             approved_arts = None
         # 2026-11-09: 양쪽 비교 — 승인 때 없던 항목(예: push 의 git:HEAD)이 실행 때 생겨도 '다름' (종전: 승인 쪽이 비면 통과)
@@ -519,26 +547,51 @@ def consume_approval(task_id: str, ttl: int = APPROVAL_TTL_SEC, artifacts: dict 
         if approved_arts != (artifacts or {}):
             changed = sorted(p for p in set(approved_arts) | set(artifacts or {})
                              if approved_arts.get(p) != (artifacts or {}).get(p))
-            n = conn.execute(
-                "UPDATE tasks SET approval_state = 'expired', status = 'cancelled', risk_detail = ? " + cond,
-                (_merge_detail(row[1], expire_reason="script_changed", changed=changed, checked_at=now),) + args,
-            ).rowcount
-            conn.commit()
-            return "changed" if n == 1 else "none"
-        n = conn.execute(
-            "UPDATE tasks SET approval_state = 'consumed', status = 'running', risk_detail = ? " + cond,
-            (_merge_detail(row[1], consumed_at=now),) + args,
-        ).rowcount
-        if n != 1 and row[0] == "approved":
-            # 2026-12-02 (사용자 지시) — ttl 이 지나 쓸 수 없는 승인이 'approved' 로 남아, 같은 작업 재사용 판정이 그 번호만
-            #   가리키고 새 요청을 만들지 않는 교착(appr-08220d80dd1d). 쓸 수 없는 승인은 만료로 닫는다(허가 아님 · fail-closed).
-            conn.execute(
-                "UPDATE tasks SET approval_state = 'expired', status = 'cancelled', risk_detail = ? "
-                "WHERE task_id = ? AND approval_state = 'approved'",
-                (_merge_detail(row[1], expire_reason="ttl_expired", checked_at=now), task_id),
-            )
-        conn.commit()
+            ok = _close("script_changed", changed=changed)
+            conn.execute("COMMIT" if ok else "ROLLBACK")
+            return "changed" if ok else "none"
+        n = conn.execute("UPDATE tasks SET approval_state = 'consumed', status = 'running', risk_detail = ? " + gen,
+                         (_merge_detail(detail, consumed_at=now),) + gargs).rowcount
+        conn.execute("COMMIT" if n == 1 else "ROLLBACK")
         return "consumed" if n == 1 else "none"
+    except sqlite3.Error:
+        try:
+            conn.execute("ROLLBACK")
+        except sqlite3.Error:
+            pass
+        return "none"                    # 내부 오류 = 허가 아님 (fail-closed)
+    finally:
+        conn.close()
+
+
+def expire_if_stale(task_id: str, approved_at_seen, ttl: int = APPROVAL_TTL_SEC) -> bool:
+    """R375 73차 P0: 만료 전용 조건부 경로 — 호출자가 읽은 «같은 승인 세대(approved_at)» 가 그대로이고 실제로 ttl 이 지났을 때만
+    expired(ttl_expired) 로 닫는다. 그 사이 새로 승인됐거나(approved_at 바뀜) 이미 다른 상태면 아무것도 바꾸지 않는다 (소비 X).
+    반환 = 이번 호출로 만료됐는지."""
+    conn = sqlite3.connect(str(get_db_path()), timeout=5, isolation_level=None)
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute("SELECT risk_detail FROM tasks WHERE task_id = ? AND approval_state = 'approved' AND approved_at IS ?",
+                           (task_id, approved_at_seen)).fetchone()
+        now = int(time.time())
+        try:
+            stale = row is not None and int(approved_at_seen) < now - ttl
+        except (TypeError, ValueError):
+            stale = row is not None
+        if not stale:
+            conn.execute("ROLLBACK")
+            return False
+        n = conn.execute("UPDATE tasks SET approval_state = 'expired', status = 'cancelled', risk_detail = ? "
+                         "WHERE task_id = ? AND approval_state = 'approved' AND approved_at IS ?",
+                         (_merge_detail(row[0], expire_reason="ttl_expired", checked_at=now), task_id, approved_at_seen)).rowcount
+        conn.execute("COMMIT" if n == 1 else "ROLLBACK")
+        return n == 1
+    except sqlite3.Error:
+        try:
+            conn.execute("ROLLBACK")
+        except sqlite3.Error:
+            pass
+        return False
     finally:
         conn.close()
 

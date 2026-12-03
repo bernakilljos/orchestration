@@ -91,14 +91,17 @@ def test_concurrent_request_registration_is_single_row_without_errors(root):
     assert _rows(root, tid) == [("waiting",)]
 
 
-def _mutant(tmp: Path, old: str, new: str) -> Path:
+def _mutant(tmp: Path, old: str, new: str, *more) -> Path:
+    """more = 추가 (old, new) 쌍 — 방어가 여러 겹이면 같은 결함을 만들려고 겹마다 지운다 (73차: 트랜잭션 안 상태 재확인 + 갱신 조건)."""
     src = GATE.read_text(encoding="utf-8")
-    assert src.count(old) >= 1, old
+    for o, n in ((old, new),) + tuple(more):
+        assert src.count(o) >= 1, o
+        src = src.replace(o, n, 1)
     import shutil
     d = tmp / "mutant_scripts"
     shutil.copytree(GATE.parent / "lib", d / "lib", ignore=shutil.ignore_patterns("__pycache__"))   # 자기 위치 기준 lib 를 찾는다
     p = d / "approval-gate.py"
-    p.write_text(src.replace(old, new, 1), encoding="utf-8")
+    p.write_text(src, encoding="utf-8")
     return p
 
 
@@ -108,8 +111,12 @@ def test_fault_injection_consume_without_condition_is_detected(root, tmp_path):
     tid = "appr-0000000000e8"
     g.request_approval(tid, "x", "irreversible", "d")
     g.approve(tid, g.USER_APPROVER)
-    mut = _mutant(tmp_path, "AND approval_state = 'approved' AND approved_by = ? AND approved_at >= ?\"",
-                  "AND approved_by = ? AND approved_at >= ?\"")
+    # 73차: consume_approval 은 BEGIN IMMEDIATE 안에서 상태를 다시 읽고(approved 아니면 none) 갱신 조건에도 상태를 둔다 →
+    # 소비 조건 결함 = 두 겹(상태 재확인 · 갱신 조건의 상태) 모두 지운 변형
+    mut = _mutant(tmp_path, "gen = \"WHERE task_id = ? AND approval_state = 'approved' AND approved_by IS ? AND approved_at IS ?\"",
+                  "gen = \"WHERE task_id = ? AND approved_by IS ? AND approved_at IS ?\"",
+                  ("        if state != \"approved\":\n            conn.execute(\"ROLLBACK\")\n            return \"none\"\n        now = int(time.time())",
+                   "        now = int(time.time())"))
     outs = _race(mut, root, tid, "consume")
     assert sum(1 for o in outs if o.get("r") == "consumed") > 1, outs   # 변형은 여러 번 성공 → 정상 판은 1번 (50차 시험)
 

@@ -1107,9 +1107,13 @@ def _run(ctx, box):
             _st0 = mod.status(same_op) or {}
             if (_st0.get("approval_state") == "approved"
                     and int(_st0.get("approved_at") or 0) < int(time.time()) - int(getattr(mod, "APPROVAL_TTL_SEC", 1800))):
-                # 승인 당시 내용 그대로 넘겨 «내용 바뀜» 분기를 피한다 → ttl 밖이라 소비되지 않고 expired(ttl_expired) 로 닫힌다
-                mod.consume_approval(same_op, artifacts=(_st0.get("risk_detail") or {}).get("artifacts") or {})
-                same_op = None
+                # R375 73차 P0: consume_approval 을 빌려 쓰면 조회 뒤 새로 갱신된 유효 승인을 소비할 수 있었다 →
+                #   만료 전용 조건부 경로(읽은 승인 세대 그대로 + 실제 ttl 경과일 때만) · 처리 뒤 상태를 다시 읽어 새 요청 여부 판단
+                if hasattr(mod, "expire_if_stale"):
+                    mod.expire_if_stale(same_op, _st0.get("approved_at"))
+                _st1 = mod.status(same_op) or {}
+                if _st1.get("approval_state") not in ("approved", "waiting"):
+                    same_op = None
         if same_op:
             st = mod.status(same_op) or {}
             orig = ((st.get("risk_detail") or {}).get("command") or "")[:300]
