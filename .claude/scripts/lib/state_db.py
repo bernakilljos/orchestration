@@ -697,11 +697,37 @@ def bounded_insert(db_path, kind: str, ops: list, budget: Optional[float] = None
 SPOOL_DRAIN_SEC_DEFAULT = 5.0
 
 
+def spool_backlog(db_path, cap: int = 5000) -> dict:
+  """남은 소비 대상 — 예전 단일 스풀·이관 중 파일·폴더 이벤트(.json·.inflight) 개수 (held/·unknown/ 보관분은 자동 재생 대상이 아니라 제외).
+  cap 까지만 셈 (넘으면 capped) · 나열 실패 = error."""
+  sp = spool_path(db_path)
+  d = spool_dir(db_path)
+  out = {"legacy": sp.exists(), "migrating": sp.with_name(sp.name + ".migrating").exists(), "events": 0, "capped": False, "error": ""}
+  try:
+    if d.is_dir():
+      with os.scandir(d) as it:
+        for e in it:
+          if e.is_file() and (e.name.endswith(".json") or e.name.endswith(".inflight")):
+            out["events"] += 1
+            if out["events"] >= cap:
+              out["capped"] = True
+              break
+  except OSError as e:
+    out["error"] = type(e).__name__
+  out["pending"] = bool(out["legacy"] or out["migrating"] or out["events"] or out["error"])
+  return out
+
+
 def spool_drain(db_path, budget: Optional[float] = None, rounds: int = 200) -> dict:
-  """R375 80차: 스풀 소비 보장 경로 — 훅 기록(bounded_insert)은 남은 시간이 0.05초 이하면 재생·이관을 건너뛴다(spool_replay 첫 줄) →
+  """R375 80·81차: 스풀 소비 보장 경로 — 훅 기록(bounded_insert)은 남은 시간이 0.05초 이하면 재생·이관을 건너뛴다(spool_replay 첫 줄) →
   느린 기계(CI·바쁜 PC)에서는 본 기록이 0.5초 예산을 거의 다 써 재생이 영영 시작되지 않았다 (실측: 예산 0.1초 40회 호출 = 이관 0 ·
-  데이터는 보존된 채 계속 쌓임). 세션 시작(ensure-state.sh · 비동기)에서 큰 예산으로 진행이 멈출 때까지 반복.
-  budget = ORCA_SPOOL_DRAIN_SEC (0.5~60 · 기본 5초) · 반환 {'applied', 'rounds', 'left_sec', 'status'}."""
+  데이터는 보존된 채 계속 쌓임). 세션 시작(ensure-state.sh)·압축 전후(stop-snapshot.sh · 10분 간격)에서 큰 예산으로 반복.
+  status (81차 · 진행 없음·회차 소진을 done 으로 보고하던 것 교정):
+    empty    = 시작부터 소비 대상 없음      drained  = 소비 후 남은 것 없음
+    stalled  = 진행 없음인데 남은 것 있음 (다른 소비자 잠금·처리 불가 항목)
+    budget   = 시간 예산 소진 · 남은 것 있음  rounds = 회차 상한 소진 · 남은 것 있음
+    error:<종류> = 예외 (데이터는 스풀에 그대로)  skip:DB 없음
+  budget = ORCA_SPOOL_DRAIN_SEC (0.5~60 · 기본 5초) · 반환 {'status','applied','rounds','before','after','left_sec'}."""
   import math
   if budget is None:
     try:
@@ -711,29 +737,45 @@ def spool_drain(db_path, budget: Optional[float] = None, rounds: int = 200) -> d
     except (TypeError, ValueError):
       budget = SPOOL_DRAIN_SEC_DEFAULT
   if not Path(db_path).exists():
-    return {"applied": 0, "rounds": 0, "left_sec": budget, "status": "skip:DB 없음"}
+    return {"status": "skip:DB 없음", "applied": 0, "rounds": 0, "before": None, "after": None, "left_sec": budget}
+  before = spool_backlog(db_path)
+  if not before["pending"]:
+    return {"status": "empty", "applied": 0, "rounds": 0, "before": before, "after": before, "left_sec": budget}
   sess = BoundedSession(db_path, budget)
   applied = n = 0
-  status = "done"
+  status = ""
+  sp = spool_path(db_path)
+  posf = sp.with_name(sp.name + ".migrating.pos")
+
+  def _shape():
+    try:
+      pos = posf.read_bytes() if posf.exists() else b""
+    except OSError:
+      pos = b"?"
+    return (spool_backlog(db_path), pos)
   try:
-    sp = spool_path(db_path)
     for n in range(1, rounds + 1):
-      before = (sp.exists(), sp.with_name(sp.name + ".migrating").exists(),
-                sp.with_name(sp.name + ".migrating.pos").read_bytes() if sp.with_name(sp.name + ".migrating.pos").exists() else b"")
+      s0 = _shape()
       k = spool_replay(sess, db_path)
       applied += k
-      after = (sp.exists(), sp.with_name(sp.name + ".migrating").exists(),
-               sp.with_name(sp.name + ".migrating.pos").read_bytes() if sp.with_name(sp.name + ".migrating.pos").exists() else b"")
+      s1 = _shape()
+      if not s1[0]["pending"]:
+        status = "drained"
+        break
       if sess.remaining() <= 0.05:
         status = "budget"
         break
-      if k == 0 and after == before:          # 이번 회차 진행 없음 (반영 0 · 이관 상태 그대로) = 끝 또는 다른 쪽이 잡고 있음
+      if k == 0 and s1 == s0:
+        status = "stalled"
         break
-  except Exception as e:  # noqa: BLE001 — 소비 경로 실패는 다음 세션에 다시 (데이터는 스풀에 그대로)
+    else:
+      status = "rounds"
+  except Exception as e:  # noqa: BLE001 — 소비 경로 실패는 다음 주기에 다시 (데이터는 스풀에 그대로)
     status = f"error:{type(e).__name__}"
   finally:
     sess.close()
-  return {"applied": applied, "rounds": n, "left_sec": round(max(0.0, sess.remaining()), 3), "status": status}
+  return {"status": status, "applied": applied, "rounds": n, "before": before, "after": spool_backlog(db_path),
+          "left_sec": round(max(0.0, sess.remaining()), 3)}
 
 
 def ensure_history_tables(conn) -> None:

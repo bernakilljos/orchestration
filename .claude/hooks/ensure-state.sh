@@ -34,7 +34,8 @@ fi
 
 # R375 80차: 훅 기록 스풀 소비 보장 — 훅 경로는 남은 예산이 짧으면 재생을 건너뛰어 느린 기계에서 스풀이 영영 안 비워졌다 →
 #   세션 시작(비동기)마다 큰 예산(ORCA_SPOOL_DRAIN_SEC · 기본 5초)으로 진행이 멈출 때까지 소비 · 결과는 로그에만
-( cd "$PROJECT_DIR/.claude/scripts/lib" && "$PY" -X utf8 -c "import state_db; print('spool-drain', state_db.spool_drain(state_db.get_db_path()))" ) >>"$LOG" 2>&1 || echo "[$TS] spool-drain FAIL" >>"$LOG"
+#   81차: 결과 상태를 그대로 기록 — empty·drained 만 정상 · stalled·budget·rounds·error 는 WARN 줄 (종전: error 도 종료 0 으로 묻혔다)
+( cd "$PROJECT_DIR/.claude/scripts/lib" && "$PY" -X utf8 -c "import state_db, sys; r = state_db.spool_drain(state_db.get_db_path()); print('spool-drain', r); sys.exit(0 if r['status'] in ('empty', 'drained') or r['status'].startswith('skip') else 3)" ) >>"$LOG" 2>&1 || echo "[$TS] spool-drain WARN (상태가 정상 아님 — 위 줄 참고 · 데이터는 스풀에 보존)" >>"$LOG"
 
 AUD="$PROJECT_DIR/.claude/state/hardcoded-audit.json"
 if [ ! -f "$AUD" ] || [ $(( $(date +%s) - $(stat -c %Y "$AUD" 2>/dev/null || echo 0) )) -gt 21600 ]; then

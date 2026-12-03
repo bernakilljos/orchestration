@@ -2127,12 +2127,60 @@ def test_r375_80_spool_starves_under_tight_hook_budget_and_drain_completes(tmp_p
     assert sorted(x for x in _t_rows(db) if x < 100) == []                     # 훅 경로만으로는 진행 0 (기아 재현)
     assert m.spool_path(db).exists() or m.spool_path(db).with_name(m.spool_path(db).name + ".migrating").exists()   # 데이터 보존
     r = m.spool_drain(db, budget=5)
-    assert r["status"] == "done" and r["applied"] >= 1
+    assert r["status"] == "drained" and r["applied"] >= 1 and r["after"]["pending"] is False
     assert sorted(x for x in _t_rows(db) if x < 100) == [2]
     held = list((m.spool_dir(db) / "held").iterdir())
     assert any(b'"secret":"tail"' in x.read_bytes() for x in held)
     r2 = m.spool_drain(db, budget=5)
-    assert r2["applied"] == 0 and sorted(x for x in _t_rows(db) if x < 100) == [2]   # 다시 돌려도 중복 반영 X
+    assert r2["status"] == "empty" and r2["applied"] == 0 and sorted(x for x in _t_rows(db) if x < 100) == [2]   # 중복 반영 X
     monkeypatch.setenv("ORCA_SPOOL_DRAIN_SEC", "nan")
-    assert m.spool_drain(db)["status"] == "done"                               # 잘못된 설정값 = 기본 5초
+    assert m.spool_drain(db)["status"] == "empty"                              # 잘못된 설정값 = 기본 5초
     assert m.spool_drain(tmp_path / "없음.db")["status"].startswith("skip")
+
+
+def test_r375_81_spool_drain_status_truthful(tmp_path, monkeypatch):
+    """81차 P0: 진행 없음·회차 소진·오류를 done 으로 보고하지 않는다 — 잠금 경합 = stalled · rounds=1 잔량 = rounds · 예외 = error ·
+    잠금이 풀리면 이어서 drained · 정확히 1회 반영 · 원본 보존."""
+    import proc_lock as pl
+    m = _sdb_mod()
+    db = _t_db(tmp_path)
+    for x in range(1, 31):
+        _t_spool_one(m, db, x)
+    fd = pl.try_lock(str(m.spool_dir(db)) + ".lock")                          # 다른 소비자가 잡고 있음
+    assert fd is not None
+    try:
+        r = m.spool_drain(db, budget=3)
+        assert r["status"] == "stalled" and r["applied"] == 0 and r["after"]["events"] == 30
+    finally:
+        pl.release(fd)
+    monkeypatch.setattr(m, "spool_replay", lambda sess, dbp, max_events=20, _r=m.spool_replay: _r(sess, dbp, max_events=5))
+    r = m.spool_drain(db, budget=5, rounds=1)
+    assert r["status"] == "rounds" and r["applied"] == 5 and r["after"]["events"] == 25   # 회차 상한 · 잔량 보고
+    r = m.spool_drain(db, budget=5)
+    assert r["status"] == "drained" and r["applied"] == 25
+    assert sorted(_t_rows(db)) == list(range(1, 31))                           # 정확히 1회
+    _t_spool_one(m, db, 99)
+
+    def boom(sess, dbp, max_events=20):
+        raise OSError("disk")
+    monkeypatch.setattr(m, "spool_replay", boom)
+    r = m.spool_drain(db, budget=5)
+    assert r["status"] == "error:OSError" and r["after"]["events"] == 1        # 오류 = 보고 · 이벤트 보존
+
+
+def test_r375_81_spool_drain_concurrent_producer_exactly_once(tmp_path):
+    """81차 P0: drain 도중 다른 프로세스가 계속 스풀에 쓰는 경우 — 끝난 뒤 남은 것은 다음 drain 이 · 전체 정확히 1회 반영."""
+    import subprocess
+    import sys as _sys
+    m = _sdb_mod()
+    db = _t_db(tmp_path)
+    for x in range(1, 41):
+        _t_spool_one(m, db, x)
+    code = ("import importlib.util,sys\nspec=importlib.util.spec_from_file_location('s', sys.argv[1]);m=importlib.util.module_from_spec(spec)\n"
+            "spec.loader.exec_module(m)\nfor x in range(41, 81):\n    m.spool_append(sys.argv[2], 't', [['INSERT INTO t VALUES(?)', [x]]], 'test')\n")
+    prod = subprocess.Popen([_sys.executable, "-X", "utf8", "-c", code, str(ROOT / ".claude" / "scripts" / "lib" / "state_db.py"), str(db)])
+    r1 = m.spool_drain(db, budget=5)
+    prod.wait(timeout=60)
+    r2 = m.spool_drain(db, budget=5)
+    assert r1["status"] in ("drained", "stalled", "budget", "rounds") and r2["status"] in ("drained", "empty")
+    assert sorted(_t_rows(db)) == list(range(1, 81))                           # 누락·중복 0

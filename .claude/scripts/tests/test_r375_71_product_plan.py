@@ -65,7 +65,9 @@ def test_r375_71_plan_indicators_wbs_by_kind_and_denominator(tmp_path):
     c = [x["id"] for x in td.product_plan(str(fx["cli"]))["wbs"]]
     assert "W5b" in c and "W5a" not in c                                                         # CLI 에 웹 UI 강제 X
     u = td.product_plan(str(fx["unknown"]))
-    assert [x["id"] for x in u["wbs"]] == ["W1"] and {i["id"]: i["applies"] for i in u["indicators"]}["M07"] is False
+    assert [x["id"] for x in u["wbs"]] == ["W1"]
+    assert all(i["applies"] is None and i["status"] == "미판정" for i in u["indicators"])      # 81차: 미판정 ≠ 확정 비적용
+    assert u["denominator"]["undecided"] == 7 and u["denominator"]["applicable"] == 0
 
 
 def test_r375_71_dry_run_no_writes_idempotent_and_name_independent(tmp_path):
@@ -94,3 +96,57 @@ def test_r375_71_user_override_conflict_and_exclude(tmp_path):
     _w(fx["cli"], ".claude/product-profile.json", json.dumps({"kind": "rocket"}))
     assert td.classify_product(str(fx["cli"]))["kind"] == "cli"                                  # 허용 밖 값 = 무시
     assert td.product_plan(str(tmp_path / "없음"))["ok"] is False
+
+
+def test_r375_81_manifest_types_override_types_and_code_only_server(tmp_path):
+    """81차 P1: 배열·null package.json · 숫자 exclude = 예외 없이 근거 기록 · 서버 코드만 있는 대상 = web (종전 정규식에 백스페이스 바이트가 들어가
+    fastapi·flask·Spring 표기를 못 잡음) · 독립 라이선스 하위 패키지 = 동봉 도구로 판정 제외 · 코드 근거 웹 + 최상위 실행 스크립트 여럿 = mixed."""
+    a = tmp_path / "arr"
+    _w(a, "package.json", "[1, 2]")
+    _w(a, "x.py", "print(1)\n")
+    c = td.classify_product(str(a))
+    assert c["ok"] and any("형식 오류" in e for e in c["evidence"])
+    n = tmp_path / "null"
+    _w(n, "package.json", "null")
+    _w(n, ".claude/product-profile.json", json.dumps({"indicators": {"exclude": 7}}))
+    assert td.product_plan(str(n))["ok"] is True                                   # 숫자 exclude = 무시 (예외 X)
+    srv = tmp_path / "srv"
+    _w(srv, "app/main.py", "from fastapi import FastAPI\napp = FastAPI()\n")
+    assert td.classify_product(str(srv))["kind"] == "web"
+    jv = tmp_path / "jv"
+    _w(jv, "src/Ctl.java", "@RestController\nclass Ctl {}\n")
+    assert td.classify_product(str(jv))["kind"] == "web"
+    tool = tmp_path / "tool"
+    _w(tool, "pyproject.toml", "[project]\nname='t'\n[project.scripts]\nt='t:main'\n")
+    _w(tool, "vendor/ui/package.json", json.dumps({"dependencies": {"react": "18"}}))
+    _w(tool, "vendor/ui/LICENSE", "MIT")
+    c = td.classify_product(str(tool))
+    assert c["kind"] == "cli" and c["scan"]["bundled"] == ["vendor/ui"]            # 동봉 웹 도구 = 제품 형태 아님
+    kit = tmp_path / "kit"
+    _w(kit, "dash.py", "import http.server\n")
+    _w(kit, "a.bat", "@echo off\n")
+    _w(kit, "b.ps1", "Write-Output 1\n")
+    c = td.classify_product(str(kit))
+    assert c["kind"] == "mixed" and any("웹 근거가 코드뿐" in e for e in c["evidence"])
+
+
+def test_r375_81_scan_limit_disclosed_deterministic_and_bounded_read(tmp_path, monkeypatch):
+    """81차 P1: 탐색 상한 도달·폴더 오류·읽기 실패를 결과에 공개 · 이름순 결정적 · 큰 파일은 앞부분만 읽는다."""
+    r = tmp_path / "many"
+    for i in range(30):
+        _w(r, f"d{i:02d}/f.md", "# 문서\n")
+    monkeypatch.setattr(td, "WALK_LIMIT", 10)
+    a = td.classify_product(str(r))
+    b = td.classify_product(str(r))
+    assert a["scan"]["truncated"] is True and any("탐색 불완전" in e for e in a["evidence"])
+    assert a == b                                                                    # 반복 결과 동일
+    big = tmp_path / "big"
+    _w(big, "pad.py", "#" * 200_000 + "\nfrom flask import Flask\n")                # 서버 import 가 읽기 한도 밖
+    seen = []
+    real = td._read_head
+
+    def spy(f, limit=td.READ_LIMIT):
+        seen.append(limit)
+        return real(f, limit)
+    monkeypatch.setattr(td, "_read_head", spy)
+    assert td.classify_product(str(big))["kind"] != "web" and seen and max(seen) <= td.READ_LIMIT

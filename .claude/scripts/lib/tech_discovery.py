@@ -509,37 +509,62 @@ _SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "__pycache__", "dist", "b
 OVERRIDE_FILE = ".claude/product-profile.json"     # 대상 고유 override (kind·indicators.exclude) — 전파가 덮지 않는 대상 소유 파일
 
 
-def _walk_files(root: Path, limit: int = 4000):
+WALK_LIMIT = 4000
+READ_LIMIT = 30000
+
+
+def _walk_files(root: Path, limit: Optional[int] = None, stats: Optional[Dict[str, Any]] = None):
+    """81차: 이름순 결정적 탐색 · 상한 도달·폴더 읽기 실패를 stats 에 남긴다 (종전 조용히 끊김·OS 나열 순서) · 상한은 호출 시점 WALK_LIMIT."""
+    limit = WALK_LIMIT if limit is None else limit
     n = 0
-    for dp, dns, fns in os.walk(root):
-        dns[:] = [d for d in dns if d not in _SKIP_DIRS and not d.startswith(".")]
-        for f in fns:
+    st = stats if stats is not None else {}
+    st.setdefault("truncated", False)
+    st.setdefault("walk_errors", 0)
+
+    def _err(_e):
+        st["walk_errors"] += 1
+    for dp, dns, fns in os.walk(root, onerror=_err):
+        dns[:] = sorted(d for d in dns if d not in _SKIP_DIRS and not d.startswith("."))
+        for f in sorted(fns):
             n += 1
             if n > limit:
+                st["truncated"] = True
                 return
             yield Path(dp) / f
 
 
 _MANIFESTS = ("package.json", "pyproject.toml", "pom.xml", "build.gradle", "go.mod", "Cargo.toml")
-_WEB_CODE = re.compile(r"(?m)^\s*(?:from|import)\s+(fastapi|flask|aiohttp|django|uvicorn|starlette|http\.server|tornado)|"
-                       r"@(?:RestController|Controller|RequestMapping|GetMapping)|app\.(?:get|post|listen)\(|"
-                       r"\[(?:ApiController|HttpGet|Route)|createServer\(|express\(\)")
+_WEB_CODE = re.compile(r"(?m)^\s*(?:from|import)\s+(fastapi|flask|aiohttp|django|uvicorn|starlette|http\.server|tornado)\b|"
+                       r"@(?:RestController|Controller|RequestMapping|GetMapping)\b|\bapp\.(?:get|post|listen)\(|"
+                       r"\[(?:ApiController|HttpGet|Route)\b|createServer\(|express\(\)")
+
+
+def _read_head(f: Path, limit: int = READ_LIMIT) -> Optional[str]:
+    """81차: 앞부분만 실제로 읽는다 (종전 read_text 전체 뒤 자르기) · 실패 = None."""
+    try:
+        with open(f, "r", encoding="utf-8", errors="replace") as fh:
+            return fh.read(limit)
+    except OSError:
+        return None
 
 
 def _manifest_flags(m: Path, rel: str, ev: List[str], entries: List[str]) -> tuple:
-    """manifest 1개 → (web, cli, lib) · 근거는 ev·entries 에 (상대 경로 포함)."""
+    """manifest 1개 → (web, cli, lib) · 근거는 ev·entries 에 (상대 경로 포함) · 읽기·형식 오류도 근거로 남긴다."""
     web = cli = lib = False
-    try:
-        t = m.read_text(encoding="utf-8", errors="replace")
-    except OSError:
+    t = _read_head(m, 2_000_000)
+    if t is None:
+        ev.append(f"{rel} 읽기 실패")
         return web, cli, lib
     low = t.lower()
     if m.name == "package.json":
         try:
             d = json.loads(t)
         except ValueError:
-            d = {}
-        deps = {k.lower() for sec in ("dependencies", "devDependencies") for k in (d.get(sec) or {})}
+            d = None
+        if not isinstance(d, dict):                      # 81차: 배열·null·숫자 package.json = 형식 오류 (예외 X)
+            ev.append(f"{rel} 형식 오류 (객체 아님)")
+            return web, cli, lib
+        deps = {k.lower() for sec in ("dependencies", "devDependencies") for k in (d.get(sec) if isinstance(d.get(sec), dict) else {})}
         hit = sorted(deps & set(_WEB_DEPS))
         if hit:
             web = True
@@ -584,22 +609,40 @@ def classify_product(project_path: str) -> Dict[str, Any]:
     web_code: List[str] = []
     scripts: List[str] = []
     py_cli: List[str] = []
-    for f in _walk_files(pp):
+    walk: Dict[str, Any] = {}
+    read_fail = 0
+    # 81차: 하위 폴더 manifest 가 그 폴더 자체 라이선스 파일을 가지면 독립 배포 패키지(동봉 도구) — 제품 형태 판정에서 뺀다 (이름 하드코딩 X)
+    bundled: List[str] = []
+
+    def _bundled(rel: str) -> bool:
+        parts = rel.split("/")[:-1]
+        for i in range(1, len(parts) + 1):
+            sub = "/".join(parts[:i])
+            if sub in bundled:
+                return True
+        return False
+    for f in _walk_files(pp, stats=walk):
         rel = str(f.relative_to(pp)).replace("\\", "/")
         depth = rel.count("/")
         ext = f.suffix.lower()
         if depth <= 3 and (f.name in _MANIFESTS or f.name.startswith("requirements") and ext == ".txt" or ext == ".csproj"):
-            manifests.append(rel)
-            w, c_, l_ = _manifest_flags(f, rel, ev, entries)
-            web, cli, lib = web or w, cli or c_, lib or l_
+            parent = "/".join(rel.split("/")[:-1])
+            if parent and not _bundled(rel) and any(f.parent.glob("LICENSE*")) and f.name in _MANIFESTS:
+                bundled.append(parent)
+            if _bundled(rel):
+                manifests.append(rel + " (동봉 도구 · 판정 제외)")
+            else:
+                manifests.append(rel)
+                w, c_, l_ = _manifest_flags(f, rel, ev, entries)
+                web, cli, lib = web or w, cli or c_, lib or l_
         if ext in _DOC_EXT:
             n_doc += 1
         elif ext in _CODE_EXT_P:
             n_code += 1
-            if len(web_code) < 5 or len(entries) < 8:
-                try:
-                    head = f.read_text(encoding="utf-8", errors="replace")[:30000]
-                except OSError:
+            if (len(web_code) < 5 or len(py_cli) < 8) and not _bundled(rel):
+                head = _read_head(f)
+                if head is None:
+                    read_fail += 1
                     head = ""
                 if len(web_code) < 5 and _WEB_CODE.search(head):
                     web_code.append(rel)
@@ -609,6 +652,7 @@ def classify_product(project_path: str) -> Dict[str, Any]:
             html_pages += 1
         elif ext in (".bat", ".ps1", ".sh", ".cmd") and depth <= 1:
             scripts.append(rel)
+    web_manifest = web                                    # manifest 가 웹 의존성을 선언했나 (코드 근거와 구분)
     if web_code:
         web = True
         ev.append("서버·라우트 코드: " + ", ".join(web_code[:3]))
@@ -624,9 +668,10 @@ def classify_product(project_path: str) -> Dict[str, Any]:
         ev.append(f"웹 제품 안 명령줄 도구 {len(py_cli)}개 (형태 판정 제외)")
     if scripts and not cli:
         entries += scripts[:4]
-        if not web:
+        # 81차: 웹 근거가 코드뿐(manifest 웹 의존성 없음)이고 최상위 실행 스크립트가 여럿이면 명령줄 진입점도 제품 형태 (로컬 화면을 곁들인 CLI 도구)
+        if not web or (not web_manifest and len(scripts) >= 2):
             cli = True
-            ev.append("실행 스크립트: " + ", ".join(scripts[:3]))
+            ev.append("실행 스크립트: " + ", ".join(scripts[:3]) + ("" if not web else " (웹 근거가 코드뿐 · 최상위 실행 스크립트 여럿)"))
     kinds = [k for k, on in (("web", web), ("cli", cli)) if on]
     if not kinds and lib:
         kinds = ["library"]
@@ -638,9 +683,15 @@ def classify_product(project_path: str) -> Dict[str, Any]:
     else:
         kind = "unknown"
         ev.append(f"판정 근거 부족 (manifest {len(manifests)} · 코드 {n_code} · 문서 {n_doc})")
+    scan = {"limit": WALK_LIMIT, "truncated": bool(walk.get("truncated")), "walk_errors": int(walk.get("walk_errors", 0)),
+            "read_fail": read_fail, "bundled": bundled}
+    if scan["truncated"] or scan["walk_errors"] or read_fail:
+        ev.append(f"탐색 불완전 (상한 {WALK_LIMIT} 도달 {scan['truncated']} · 폴더 오류 {scan['walk_errors']} · 읽기 실패 {read_fail}) — 판정은 본 범위 기준")
+    if bundled:
+        ev.append("동봉 도구(독립 라이선스 하위 패키지) 판정 제외: " + ", ".join(bundled[:3]))
     out = {"ok": True, "path": str(pp), "kind": kind, "observed_kind": kind, "kinds": kinds, "manifests": sorted(set(manifests))[:20],
            "entrypoints": entries[:8], "files": {"code": n_code, "docs": n_doc, "html": html_pages}, "evidence": ev,
-           "ai_workflow": (pp / ".claude").is_dir()}
+           "ai_workflow": (pp / ".claude").is_dir(), "scan": scan}
     ov = _read_override(pp)
     if ov.get("kind"):
         out["kind"] = ov["kind"]
@@ -660,7 +711,9 @@ def _read_override(pp: Path) -> Dict[str, Any]:
         return {}
     k = d.get("kind")
     ok_k = k if k in ("web", "cli", "library", "docs", "mixed") else None
-    ex = [x for x in (d.get("indicators") or {}).get("exclude", []) if isinstance(x, str)] if isinstance(d.get("indicators"), dict) else []
+    ind = d.get("indicators")
+    raw = ind.get("exclude") if isinstance(ind, dict) else None
+    ex = [x for x in raw if isinstance(x, str)] if isinstance(raw, list) else []     # 81차: 숫자·문자열 하나 = 무시 (예외 X)
     return {"kind": ok_k, "exclude": ex}
 
 
@@ -698,6 +751,10 @@ def product_plan(project_path: str) -> Dict[str, Any]:
     ex = set(_read_override(Path(c["path"])).get("exclude", []))
     ind = []
     for mid, name, cond, yes, no in _INDICATORS:
+        if c["kind"] == "unknown" and mid not in ex:
+            ind.append({"id": mid, "name": name, "applies": None, "reason": "형태 미판정 — 적용 여부 판단 보류", "value": "UNKNOWN",
+                        "status": "미판정"})
+            continue
         if mid in ex:
             ind.append({"id": mid, "name": name, "applies": False, "reason": f"사용자 override 제외 ({OVERRIDE_FILE})", "value": "N/A"})
         elif cond(c):
@@ -706,8 +763,9 @@ def product_plan(project_path: str) -> Dict[str, Any]:
             ind.append({"id": mid, "name": name, "applies": False, "reason": no, "value": "N/A"})
     wbs = [{"id": wid, "step": step, "status": "UNKNOWN"} for wid, step, kinds in _WBS if c["kind"] in kinds]
     applied = [i for i in ind if i["applies"]]
+    undecided = [i for i in ind if i["applies"] is None]
     return {"ok": True, "dry_run": True, "classification": c, "indicators": ind,
-            "denominator": {"applicable": len(applied), "total": len(ind), "measured": 0},
+            "denominator": {"applicable": len(applied), "undecided": len(undecided), "total": len(ind), "measured": 0},
             "wbs": wbs, "writes": [], "note": "계획만 — 대상 파일 변경 없음 · 지표 값은 실측 전 UNKNOWN (점수 생성 X)"}
 
 

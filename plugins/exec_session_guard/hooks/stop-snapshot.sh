@@ -48,6 +48,15 @@ fi
 #    Stop 은 턴마다 발생하므로 한 줄만 갱신 (비용).
 case "$EVENT" in
   PreCompact|PostCompact|SessionEnd)
+    # R375 81차: 오래 열린 세션은 세션 시작 drain 이후 생긴 스풀 기아를 못 푼다 → 압축 전후(비동기 훅)에 10분 간격으로 같은 정본 drain
+    _ST=".claude/state/spool-drain-last"
+    _NOW=$(date +%s); _LAST=$(cat "$_ST" 2>/dev/null || echo 0)
+    case "$_LAST" in ''|*[!0-9]*) _LAST=0 ;; esac
+    if [ $((_NOW - _LAST)) -ge 600 ] && [ -f ".claude/state/orca.db" ]; then
+      echo "$_NOW" > "$_ST" 2>/dev/null
+      _PY="$(command -v python 2>/dev/null || command -v python3 2>/dev/null)"
+      [ -n "$_PY" ] && ( cd .claude/scripts/lib && "$_PY" -X utf8 -c "import state_db, json; r = state_db.spool_drain(state_db.get_db_path()); print('[spool-drain $EVENT]', json.dumps({k: r[k] for k in ('status', 'applied', 'rounds')}, ensure_ascii=False))" ) >> "$LOG" 2>&1
+    fi
     if _regen_snapshot; then
       printf "
 ### Last Hook Record
