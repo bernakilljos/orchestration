@@ -11,6 +11,13 @@ LAST="$PROJECT_DIR/.claude/state/last-git-fetch-prompt"
 LOG="$PROJECT_DIR/.claude/logs/user-prompt-fetch.log"
 mkdir -p "$PROJECT_DIR/.claude/state" "$PROJECT_DIR/.claude/logs"
 
+# 12-03: 백그라운드 결과는 알림 파일로 — 훅 stdout 을 물려받으면 Claude Code 가 fetch 끝까지 기다린다 (session-start-git-fetch.sh 와 같은 파일)
+NOTICE="$PROJECT_DIR/.claude/state/git-fetch-notice.txt"
+if [ -s "$NOTICE" ]; then
+  while IFS= read -r _line || [ -n "$_line" ]; do printf '%s\n' "$_line"; done < "$NOTICE"
+  rm -f "$NOTICE"
+fi
+
 NOW=$(date +%s)
 if [ -f "$LAST" ]; then
   PREV=$(cat "$LAST" 2>/dev/null || echo 0)
@@ -78,13 +85,11 @@ cd "$PROJECT_DIR" 2>/dev/null || exit 0
 
   if [ "$PULL_RC" -eq 0 ]; then
     echo "[$TS] auto-pulled behind=$BEHIND" >> "$LOG"
-    echo ""
-    echo "[GIT] 다른 세션 push $BEHIND건 자동 pull 완료 (prompt hook)"
+    printf '\n[GIT] (%s) 다른 세션 push %s건 자동 pull 완료 (prompt hook)\n' "$TS" "$BEHIND" >> "$NOTICE"
   else
     echo "[$TS] auto-pull FAILED behind=$BEHIND" >> "$LOG"
-    echo ""
-    echo "[GIT] 자동 pull 실패 (history.md 외 conflict) · behind=$BEHIND"
+    printf '\n[GIT] (%s) 자동 pull 실패 (history.md 외 conflict) · behind=%s\n' "$TS" "$BEHIND" >> "$NOTICE"
   fi
-) &
+) </dev/null >/dev/null 2>&1 &
 
 exit 0

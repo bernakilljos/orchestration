@@ -375,6 +375,9 @@
                            kit 에 스크립트+등록을 함께 둬야 sync 가 오히려 유지해 준다.
       session-start-load-snapshot  SessionStart 에서 이전 문맥 주입 (미등록 시 새 세션 백지 시작)
                          · bash 내장만 쓰고 외부 프로세스는 stat 1개 (2026-12-03: 훅 28개가 겹쳐 10.3초로 2회 버려졌다)
+      session-start-git-fetch  SessionStart 에서 origin fetch·자동 pull (1시간 1회 · 백그라운드)
+                         · 백그라운드는 입출력을 끊고 결과는 .claude/state/git-fetch-notice.txt → 다음 세션 시작에 표시
+                           (2026-12-03: 훅 stdout 을 물려받아 fetch 끝까지 기다리다 10.3초로 버려졌다)
 
     ◆ 디자인 & 문서
       ppt-pitfalls       13 common mistakes

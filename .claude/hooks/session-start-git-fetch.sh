@@ -13,7 +13,15 @@
 
 PROJECT_DIR="${CLAUDE_PROJECT_DIR:-$PWD}"
 LOG="$PROJECT_DIR/.claude/logs/session-git-fetch.log"
-mkdir -p "$PROJECT_DIR/.claude/logs"
+mkdir -p "$PROJECT_DIR/.claude/logs" "$PROJECT_DIR/.claude/state"
+
+# 12-03: 백그라운드 결과 알림은 파일로 남기고 다음 세션 시작에 보여 준다 — 백그라운드가 훅의 stdout 을 물려받으면
+#   Claude Code 가 fetch·ls-remote 가 끝날 때까지 기다려 10.3초 제한에 버려졌다 (hook_cancelled · 원격 2GB 저장소)
+NOTICE="$PROJECT_DIR/.claude/state/git-fetch-notice.txt"
+if [ -s "$NOTICE" ]; then
+  while IFS= read -r _line || [ -n "$_line" ]; do printf '%s\n' "$_line"; done < "$NOTICE"
+  rm -f "$NOTICE"
+fi
 
 # 1h throttle
 LAST_FETCH="$PROJECT_DIR/.claude/state/last-git-fetch"
@@ -98,14 +106,18 @@ cd "$PROJECT_DIR" 2>/dev/null || exit 0
 
   if [ "$PULL_RC" -eq 0 ]; then
     echo "[$TS] auto-pulled behind=$BEHIND ahead=$AHEAD" >> "$LOG"
-    echo ""
-    echo "[GIT] 다른 세션 push $BEHIND건 자동 pull 완료"
-    git log --oneline -$BEHIND 2>/dev/null | sed 's/^/  - /'
+    {
+      echo ""
+      echo "[GIT] ($TS) 다른 세션 push $BEHIND건 자동 pull 완료"
+      git log --oneline -$BEHIND 2>/dev/null | sed 's/^/  - /'
+    } >> "$NOTICE"
   else
     echo "[$TS] auto-pull FAILED behind=$BEHIND (conflict beyond history.md)" >> "$LOG"
-    echo ""
-    echo "[GIT] 자동 pull 실패 (history.md 외 conflict) · behind=$BEHIND · 수동 pull 필요"
+    {
+      echo ""
+      echo "[GIT] ($TS) 자동 pull 실패 (history.md 외 conflict) · behind=$BEHIND · 수동 pull 필요"
+    } >> "$NOTICE"
   fi
-) &
+) </dev/null >/dev/null 2>&1 &
 
 exit 0
