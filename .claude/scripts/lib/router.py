@@ -14,6 +14,7 @@ Returns RouteDecision with selected AI, thinking budget, caching flag, and fallb
 from dataclasses import dataclass, field
 from typing import Optional, List
 from enum import Enum
+import os
 import sys
 from pathlib import Path
 
@@ -152,6 +153,11 @@ def route(
     Returns:
         RouteDecision with routing choice and metadata
     """
+    # 65차 P1: 입력 크기 추정의 형식 검증 — bool(True=1)·실수·None(누락) 을 정상 크기로 보지 않는다 (추정하지 않고 보류)
+    if isinstance(estimated_tokens, bool) or not isinstance(estimated_tokens, int):
+        return RouteDecision(ai=AiChoice.WAIT, reason="입력 토큰 추정 형식 오류 (%s) — 크기를 추정하지 않고 보류"
+                             % type(estimated_tokens).__name__)
+
     check_daily_rollover()
 
     # Step 1: Check budget breaker
@@ -348,15 +354,48 @@ def route(
             _registry_decided = True
 
     # Step 5: Check preferred AI quota
+    # 64차 M01: 최종 선택 모델 자체가 입력+출력 여유에 맞는지 모든 경로에서 검증 — registry 선택이 None 이어도 다른 활성 모델
+    #   하나가 맞으면 아래 하드코딩 분기로 내려와 맞지 않는 모델(예: 1M 창에 150만 토큰)을 고르던 것 → quota OK 이면서 맞는
+    #   첫 후보 · 후보가 전부 안 맞으면 WAIT(분할) · 크기 모름(0) = 종전 동작 · registry 를 못 읽으면 종전 동작(검증 불가 표시)
+    size_unverified = []
+
+    def _ok_size(ai) -> bool:
+        if estimated_tokens <= 0:
+            return True
+        try:
+            from ai_registry import fits as _f2, get_model as _gm, list_models as _lm2
+            if not _lm2():                               # registry 비어 있음·손상 = 크기 검증 불가 → 종전 enum 동작 + 사유 명시
+                size_unverified.append(ai.value)
+                return True
+            return _f2(ai.value, estimated_tokens) if _gm(ai.value) else False
+        except ImportError:
+            size_unverified.append(ai.value)
+            return True
     selected_ai = None
-    if quota_map.get(preferred_ai, False):
-        selected_ai = preferred_ai
-    else:
-        # Walk fallback chain
-        for ai in fallback_chain:
-            if quota_map.get(ai, False):
-                selected_ai = ai
-                break
+    size_rejected = []
+    for ai in [preferred_ai] + [a for a in fallback_chain if a != preferred_ai]:
+        if ai is None or not quota_map.get(ai, False):
+            continue
+        if not _ok_size(ai):
+            size_rejected.append(ai.value)
+            continue
+        selected_ai = ai
+        break
+    if not selected_ai and size_rejected:
+        return RouteDecision(ai=AiChoice.WAIT, reason="context 초과 — 후보 %s 모두 입력+출력 여유 부족 · 입력 분할 필요 (보류)"
+                             % ", ".join(size_rejected))
+    # 65차 P1: registry 를 못 읽어 크기 검증이 불가(UNKNOWN)한데 입력이 크면 검증 없이 고르지 않고 분할 보류 ·
+    #   작은 입력(기본 64000 미만 · 가장 작은 활성 창 200k − 출력 여유 128k 보다 낮게 둔 안전 상한)은 종전 enum 동작 유지
+    try:
+        _unv_max = int(os.environ.get("ORCA_ROUTE_UNVERIFIED_MAX_TOKENS", "64000"))
+    except ValueError:
+        _unv_max = 64000
+    if selected_ai and size_unverified and estimated_tokens >= _unv_max:
+        return RouteDecision(ai=AiChoice.WAIT, reason="context 크기 검증 불가(UNKNOWN · registry 비어 있음·읽기 실패) + 입력 %d ≥ %d — "
+                             "검증 없이 선택하지 않고 입력 분할 필요 (보류)" % (estimated_tokens, _unv_max))
+    # 65차 P1: 반환 fallback_chain 도 실행 경계에서 안전한 후보만 — 선택 모델 제외 · quota OK · 크기 맞음(검증 가능할 때)
+    safe_fallback = [a for a in fallback_chain
+                     if a not in (None, selected_ai, AiChoice.WAIT, AiChoice.BREAKER) and quota_map.get(a, False) and _ok_size(a)]
 
     # Step 6: If all exceeded, return WAIT
     if not selected_ai:
@@ -387,6 +426,8 @@ def route(
     if use_thinking:
         reason += f" + thinking({thinking_budget})"
     reason += offload_note
+    if size_unverified:
+        reason += " [context 크기 검증 불가 — registry 비어 있음·읽기 실패]"
 
     return RouteDecision(
         ai=selected_ai,
@@ -396,7 +437,7 @@ def route(
         worker_count=4 if selected_ai == AiChoice.CODEX else 1,
         reason=reason,
         estimated_cost_usd=estimated_cost,
-        fallback_chain=fallback_chain,
+        fallback_chain=safe_fallback,
     )
 
 

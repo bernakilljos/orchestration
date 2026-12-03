@@ -1,0 +1,41 @@
+diff --git a/.claude/scripts/ai-collab-report.py b/.claude/scripts/ai-collab-report.py
+index 810a9e9b..b0dcbed2 100644
+--- a/.claude/scripts/ai-collab-report.py
++++ b/.claude/scripts/ai-collab-report.py
+@@ -1310,6 +1310,10 @@ def _open_queue() -> list:
+ 
+ 
+ _REVIEW_ITEM_RX = re.compile(r"^\s*[-*]\s*(P[0-3])\b[\s:.)\-]*(\S.*)$", re.M)
++# 61차 P0: «## …검토» 만 인식해 58~60차 «사용자 추가 지시» 절과 번호 목록·필수 산출물 줄이 큐에서 빠지던 것
++_REVIEW_HEAD_RX = re.compile(r"(?m)^## .*(?:검토|지시)")
++_REVIEW_NUM_RX = re.compile(r"^\s*(\d{1,2})\.\s+(\S.*)$", re.M)
++_REVIEW_REQ_RX = re.compile(r"^\s*(다음 보고 필수|산출물|실행 순서)\s*[:：]\s*(\S.*)$", re.M)
+ _RID_RX = re.compile(r"[A-Z]{1,2}\d{1,6}")
+ # 57차 검토: 외부 승인·사용자 증거가 필요한 지시를 모두 [claude] 로 분류하지 말 것 (보수적 단서 — 맞으면 external)
+ _EXTERNAL_HINT = re.compile(r"(사용자\s*(?:승인|결정|캡처|화면\s*캡처)\s*(?:필요|후|대기)|유료\s*(?:호출|API)\s*(?:승인|필요)|"
+@@ -1325,7 +1329,7 @@ def review_items(text: str, answered_text: str = "") -> list:
+     대상 절 = 마지막 보고가 답한 검토 판(answered_text)에 없던 «## …검토» 절 전부 (보고 뒤 여러 회차가 쌓여도 이전 미완료 지시가
+     사라지지 않음) · 답한 판을 모르면 최신 절만 (옛 회차 대량 유입 방지)."""
+     body = text.replace("\r\n", "\n")
+-    heads = [m.start() for m in re.finditer(r"(?m)^## .*검토", body)]
++    heads = [m.start() for m in re.finditer(_REVIEW_HEAD_RX, body)]   # 61차: «사용자 추가 지시» 절도 포함
+     if not heads:
+         secs = [body]
+     else:
+@@ -1336,11 +1340,15 @@ def review_items(text: str, answered_text: str = "") -> list:
+             e = s + 3 + nxt.start() if nxt else (bounds[i + 1] if i + 1 < len(heads) else len(body))
+             allsec.append(body[s:e])
+         ans = answered_text.replace("\r\n", "\n") if answered_text else ""
+-        new = [sc for sc in allsec if ans and sc.splitlines()[0].strip() not in ans]
++        # 61차: 제목만이 아니라 절 전체 글로 대조 — 같은 제목 절을 고쳐 쓴 경우도 새 내용으로 봄 (같은 항목은 키로 중복 제거)
++        ans_n = _norm_text(ans) if ans else ""
++        new = [sc for sc in allsec if ans and _norm_text(sc) not in ans_n]
+         secs = new or allsec[-1:]
+     out = []
+     for sec in secs:
+         out += [(m.group(1), _norm_text(m.group(2))) for m in _REVIEW_ITEM_RX.finditer(sec)]
++        out += [("N" + m.group(1), _norm_text(m.group(2))) for m in _REVIEW_NUM_RX.finditer(sec)]     # 번호 목록 지시
++        out += [("R", _norm_text(m.group(1) + ": " + m.group(2))) for m in _REVIEW_REQ_RX.finditer(sec)]  # 필수 산출물·순서
+     return out
+ 
+ 

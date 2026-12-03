@@ -119,17 +119,36 @@ def _atomic_write(path: Path, data: bytes) -> None:
         raise
 
 
-def _exclusive_write(path: Path, data: bytes) -> bool:
-    """이미 있으면 쓰지 않음(False) — 실행 사본은 덮어쓰지 않는다 (O_EXCL)."""
+def _is_junction(path: Path) -> bool:
     try:
-        fd = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0))
-    except FileExistsError:
+        return bool(getattr(os.path, "isjunction", lambda _p: False)(str(path)))
+    except OSError:
+        return True                                    # 판정 불가 = 거부 쪽
+
+
+def _exclusive_write(path: Path, data: bytes) -> bool:
+    """이미 있으면 쓰지 않음(False) — 실행 사본은 덮어쓰지 않는다.
+    64차 P0: 종전 O_EXCL 로 대상에 바로 쓰면 write·fsync 실패 시 부분 파일이 대상 이름으로 남았다 → 같은 폴더 임시 파일에
+    전부 쓰고 fsync 한 뒤 os.link(대상이 있으면 실패 = 배타 · 원자적)로 이름을 붙임 · 실패하면 임시 파일만 지움(대상 이름 X)."""
+    import tempfile
+    if path.exists() or path.is_symlink():
         return False
-    with os.fdopen(fd, "wb") as f:
-        f.write(data)
-        f.flush()
-        os.fsync(f.fileno())
-    return True
+    fd, tmp = tempfile.mkstemp(prefix="." + path.name + ".", suffix=".part", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        try:
+            os.link(tmp, path)                        # 대상이 이미 있으면 FileExistsError (덮어쓰기 X)
+        except FileExistsError:
+            return False
+        return True
+    finally:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
 
 
 def _run_id() -> str:
@@ -144,14 +163,21 @@ def _save(mid: str, payload: dict) -> Path:
     req = os.environ.get("QUALITY_RUN_REQUEST", "R375")
     if not _REQ_RX.fullmatch(req or "") or not _MID_RX.fullmatch(mid or ""):
         raise EvidenceError("잘못된 요청 ID·지표 이름: %r %r (R<숫자>·M<2자리> 만 · 경로 이탈 방지)" % (req, mid))
-    EVID.mkdir(parents=True, exist_ok=True)
+    # 64차 P0: 폴더를 만들기 전에 경로 검증 — 증거 폴더·요청 폴더·runs·최신판이 링크/정션이면 거부 (경로 밖으로 쓰기·읽기 X)
     p = EVID / f"{req}-{mid}.json"
     runs = EVID / req / "runs"
+    for q in (EVID, EVID / req, runs, p):
+        if q.is_symlink() or (q.exists() and _is_junction(q)):
+            raise EvidenceError("링크·정션 경로 거부: %s" % q)
+    if p.exists() and not p.is_file():
+        raise EvidenceError("최신판 경로가 일반 파일이 아님: %s" % p)
+    EVID.mkdir(parents=True, exist_ok=True)
     runs.mkdir(parents=True, exist_ok=True)
     if runs.resolve().parent.parent != EVID.resolve():
         raise EvidenceError("증거 폴더 경로 이탈: %s" % runs)
+    # 동시 실행 순서 계약: 실행 사본(runs/)은 모두 보존 · 최신판(<요청>-<M>.json)은 마지막으로 교체한 실행이 남음(last-writer-wins)
     if p.is_file():
-        raw = p.read_bytes().replace(b"\r\n", b"\n")
+        raw = p.read_bytes()                               # 64차 P0: 원본 바이트 그대로 (줄바꿈 변환 X · 해시도 원본 기준)
         try:
             old = json.loads(raw.decode("utf-8"))
             tag = re.sub(r"[^0-9A-Za-z-]", "", str(old.get("run_id") or old.get("measured_at") or ""))[:32] or "unknown"
@@ -230,26 +256,56 @@ def m05(days: float = 7.0, conn=None, now=None) -> dict:
             groups.setdefault(rid, []).append(r)
         else:
             turns.append(r)
-    conflicts, partial = [], []
+    def _valid(v):                                   # 64차: 음수·숫자 아님 = 잘못된 값 (0 으로 세지 않음)
+        return isinstance(v, int) and not isinstance(v, bool) and v >= 0
+
+    def _uid(x):                                     # 동률 선택을 행 순서와 무관하게 (uuid 사전순)
+        return str(x["uuid"]) if "uuid" in x.keys() and x["uuid"] is not None else ""
+    conflicts, partial, invalid_vals = [], [], []
     for rid, rows in groups.items():
         dup_records += len(rows) - 1
+        bad = [x for x in rows if any(x[k] is not None and not _valid(x[k]) for k in _K)]
+        if bad:
+            invalid_vals.append(rid)
+            continue
         full = [x for x in rows if all(x[k] is not None for k in _K)]
         vals = {tuple(int(x[k]) for k in _K) for x in full}
         if len(vals) > 1:
             conflicts.append(rid)
             continue
         if full:
-            turns.append(full[0])
-        elif any(any(x[k] is not None for k in _K) for x in rows):
-            partial.append(rid)
-            turns.append(max(rows, key=lambda x: sum(1 for k in _K if x[k] is not None)))
-        else:
-            turns.append(rows[0])
+            turns.append(sorted(full, key=_uid)[0])
+            continue
+        part = [x for x in rows if any(x[k] is not None for k in _K)]
+        if part:
+            pv = {tuple(x[k] for k in _K) for x in part}
+            merged = {}
+            for k in _K:                             # 부분 행끼리 같은 칸 값이 다르면 = 부분 충돌
+                ks = {x[k] for x in part if x[k] is not None}
+                if len(ks) > 1:
+                    merged = None
+                    break
+                merged[k] = next(iter(ks)) if ks else None
+            if merged is None or len(pv) < 1:
+                conflicts.append(rid)
+                continue
+            partial.append(dict(merged))
+            continue
+        turns.append(sorted(rows, key=_uid)[0])
+    singles_bad = [r for r in turns if any(r[k] is not None and not _valid(r[k]) for k in _K)]
+    turns = [r for r in turns if r not in singles_bad]
     missing = [r for r in turns if all(r[k] is None for k in _K)]   # usage 자체 없음 = 누락 (0 으로 세지 않음)
-    measured = [r for r in turns if not all(r[k] is None for k in _K)]
-    typed = [r for r in conn.execute("SELECT session_id, ts FROM prompts WHERE source='typed'") if (_utc(r["ts"]) or since - timedelta(days=1)) >= since]
+    single_partial = [r for r in turns if any(r[k] is None for k in _K) and not all(r[k] is None for k in _K)]
+    measured = [r for r in turns if all(r[k] is not None for k in _K)]   # 64차: 완전 합계 = 4값 모두 있는 요청만
+
+    def _in_window(ts):                              # 64차: typed prompt 도 같은 기간 (잘못된 시각·미래 제외)
+        t = _utc(ts)
+        return t is not None and since <= t <= now + timedelta(minutes=5)
+    typed = [r for r in conn.execute("SELECT session_id, ts FROM prompts WHERE source='typed'") if _in_window(r["ts"])]
     subagent = sum(1 for r in turns if "agent_id" in cols and r["agent_id"])
-    tot = {k: sum(int(r[k] or 0) for r in measured) for k in _K}
+    tot = {k: sum(int(r[k]) for r in measured) for k in _K}
+    part_rows = partial + [{k: r[k] for k in _K} for r in single_partial]
+    lower = {k: tot[k] + sum(int(x[k] or 0) for x in part_rows) for k in _K}   # 관측 하한 (부분 usage 의 있는 값만 더함)
     by_model = {}
     for r in measured:
         m = r["model"] or "?"
@@ -262,8 +318,11 @@ def m05(days: float = 7.0, conn=None, now=None) -> dict:
                 for r in measured]                       # 62차: 누락(NULL) 기록은 백분위에서 제외
     zero_usage = sum(1 for v in per_turn if v == 0)
     return {"window_days": days, "turns": len(turns), "raw_records": len(raw_turns), "duplicate_request_records": dup_records,
-            "usage_missing": len(missing), "usage_partial_requests": len(partial), "usage_conflict_requests": len(conflicts),
-            "totals_complete": not conflicts,             # 63차: 충돌 요청이 있으면 합계 불완전 (UNKNOWN 근거)
+            "usage_missing": len(missing), "usage_partial_requests": len(part_rows), "usage_conflict_requests": len(conflicts),
+            "usage_invalid_value_requests": len(invalid_vals) + len(singles_bad),
+            # 64차: 충돌·부분·누락·잘못된 값·잘못된 ID 가 하나라도 있으면 완전 합계 아님 (종전 «충돌 없음» 만 보던 것)
+            "totals_complete": not (conflicts or part_rows or missing or invalid_vals or singles_bad or bad_rid),
+            "totals_observed_lower_bound": lower,
             "bad_ts_excluded": bad_ts, "future_ts_excluded": future_ts, "invalid_request_id_records": bad_rid, "subagent_requests": subagent,
             "unit": "provider 요청(request_id) 단위 · request_id 없는 기록은 기록 단위",
             "typed_prompts": len(typed), "sessions": len({r["session_id"] for r in turns}),
@@ -349,19 +408,20 @@ def m06(days: float = 7.0, conn=None, now=None, res_path: Path | None = None, pr
         #   다른 상관 ID(다른 도구 호출) 는 정당한 재실행·재시도라 중복 아님
         calls = d.get("calls")
         # 63차: cid 없음·빈 calls = 중복 여부 미검증 (분모에서 빼고 따로 셈) · 같은 (event, cid) 가 여러 행 = 디스패처 중복 실행
-        if isinstance(calls, list) and (not calls or not d.get("cid")):
-            unverified_rows += 1
+        if not isinstance(calls, list) or not calls or not d.get("cid"):
+            unverified_rows += 1                        # 64차: calls 없는 옛 행·빈 calls·cid 없음 모두 미검증으로 공개
             calls = None
         if isinstance(calls, list):
             ck = (e, d.get("cid"))
-            if ck in seen_cid:
-                dup_events += 1                         # 같은 도구 호출·같은 이벤트에 디스패처 행이 2개 이상
-                cross_row_dups += 1
+            cross = ck in seen_cid                      # 같은 도구 호출·같은 이벤트에 디스패처 행이 2개 이상
             seen_cid.add(ck)
             call_rows += 1
             names = [c.get("name") for c in calls if isinstance(c, dict) and not str(c.get("name", "")).endswith("[spawn]")]
-            if len(names) != len(set(names)):
-                dup_events += 1
+            inner = len(names) != len(set(names))
+            if cross:
+                cross_row_dups += 1
+            if cross or inner:
+                dup_events += 1                         # 64차: 행당 최대 1번 (행 간·행 내가 겹쳐도 분모 초과 X)
             for c in calls:
                 if isinstance(c, dict) and c.get("outcome"):
                     outcome_n[c["outcome"]] = outcome_n.get(c["outcome"], 0) + 1

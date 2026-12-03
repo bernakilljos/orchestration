@@ -90,3 +90,62 @@ def test_63_router_holds_instead_of_forcing_default_when_nothing_fits(monkeypatc
     assert d.ai == rt.AiChoice.WAIT and "분할" in d.reason
     d2 = rt.route(rt.TaskType.DESIGN, -3)
     assert d2.ai == rt.AiChoice.WAIT
+
+
+def test_64_router_final_choice_always_fits_or_waits(monkeypatch):
+    """64차: registry 선택이 None 이어도 다른 활성 모델 하나가 맞으면 하드코딩 분기(DESIGN → Opus 1M)로 내려가 맞지 않는 모델을
+    고르던 것 → 최종 선택 모델 자체를 검증 (실제 운영 레지스트리 · 상태 DB 는 대역)."""
+    import router as rt
+    monkeypatch.setattr(ar, "_CACHE", None)                          # 실제 ai-registry.yaml
+    monkeypatch.setattr(rt, "registry_preferred", lambda *a, **k: None)
+    monkeypatch.setattr(rt, "check_daily_rollover", lambda *a, **k: None)
+    monkeypatch.setattr(rt, "is_breaker_tripped", lambda *a, **k: False)
+    monkeypatch.setattr(rt, "is_quota_exceeded", lambda *a, **k: False)
+    for kind in (rt.TaskType.DESIGN, rt.TaskType.IMPLEMENT, rt.TaskType.VERIFY, rt.TaskType.DOCUMENT, rt.TaskType.SIMPLE):
+        d = rt.route(kind, 1_500_000)
+        assert d.ai == rt.AiChoice.WAIT or ar.fits(d.ai.value, 1_500_000), (kind, d.ai, d.reason)
+        d0 = rt.route(kind, 1000)
+        assert d0.ai != rt.AiChoice.WAIT                              # 작은 입력 = 종전 우선순위 (오차단 X)
+
+
+def _iso_router(monkeypatch, quota_out=()):
+    import router as rt
+    monkeypatch.setattr(rt, "check_daily_rollover", lambda *a, **k: None)          # 운영 orca.db 접근 차단 (격리)
+    monkeypatch.setattr(rt, "is_breaker_tripped", lambda *a, **k: False)
+    monkeypatch.setattr(rt, "is_quota_exceeded", lambda name, *a, **k: name in quota_out)
+    import usage_offload as _uo
+    monkeypatch.setattr(_uo, "offload_target", lambda *a, **k: None)                # 사용률 위임 끔 (결정적)
+    return rt
+
+
+def test_65_router_rejects_bool_float_none_tokens(monkeypatch):
+    rt = _iso_router(monkeypatch)
+    for bad in (True, False, 5000.0, None, "5000"):
+        d = rt.route(rt.TaskType.DESIGN, bad)
+        assert d.ai == rt.AiChoice.WAIT and "형식 오류" in d.reason, bad
+
+
+def test_65_router_returned_fallback_chain_is_safe(monkeypatch):
+    """반환 fallback_chain = 선택 모델 제외 · quota 초과 제외 · 크기 안 맞는 후보 제외 (실제 운영 레지스트리)."""
+    monkeypatch.setattr(ar, "_CACHE", None)
+    rt = _iso_router(monkeypatch, quota_out=("gemini",))
+    for kind in (rt.TaskType.DESIGN, rt.TaskType.IMPLEMENT, rt.TaskType.VERIFY, rt.TaskType.DOCUMENT, rt.TaskType.SIMPLE):
+        for tok in (1000, 300_000, 900_000, 1_500_000):
+            d = rt.route(kind, tok)
+            if d.ai == rt.AiChoice.WAIT:
+                assert d.fallback_chain == []
+                continue
+            assert d.ai not in d.fallback_chain
+            for fb in d.fallback_chain:
+                assert fb.value != "gemini" and ar.fits(fb.value, tok), (kind, tok, fb)
+
+
+def test_65_router_registry_unknown_large_input_holds_small_keeps_contract(monkeypatch):
+    rt = _iso_router(monkeypatch)
+    monkeypatch.setattr(ar, "_CACHE", {})                                            # registry 비어 있음·손상
+    small = rt.route(rt.TaskType.DESIGN, 5000)
+    assert small.ai not in (rt.AiChoice.WAIT, rt.AiChoice.BREAKER) and "검증 불가" in small.reason   # 종전 계약 + UNKNOWN 표시
+    big = rt.route(rt.TaskType.DESIGN, 500_000)
+    assert big.ai == rt.AiChoice.WAIT and "UNKNOWN" in big.reason and "분할" in big.reason
+    monkeypatch.setenv("ORCA_ROUTE_UNVERIFIED_MAX_TOKENS", "1000000")
+    assert rt.route(rt.TaskType.DESIGN, 500_000).ai != rt.AiChoice.WAIT              # 이름 붙인 설정으로만 조정

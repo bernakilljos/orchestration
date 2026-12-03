@@ -76,6 +76,8 @@ def signature(text: str) -> dict:
 def render_statusline(columns: int = 250) -> str:
     env = dict(os.environ, COLUMNS=str(columns), CLAUDE_PROJECT_DIR=str(ROOT), PYTHONIOENCODING="utf-8")
     env.pop("STATUSLINE_MAX_COLS", None)
+    env["STATUSLINE_NO_BAND"] = "1"   # R421: 동결 기준 = 띠(mod token-band) 없는 11줄 배치 · 띠는 PC 로컬 덧씌움이라 검사에서 뺀다
+    env["STATUSLINE_HEAVY_TTL"] = "0"  # R425: 검사는 캐시 없이 지금 값으로
     try:
         r = subprocess.run([sys.executable, "-X", "utf8", str(SL)], input=b"{}", capture_output=True, env=env, timeout=60,
                            cwd=str(ROOT))

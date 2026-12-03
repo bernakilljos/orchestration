@@ -1,0 +1,12 @@
+============================= test session starts =============================
+platform win32 -- Python 3.14.2, pytest-9.1.1, pluggy-1.6.0
+rootdir: C:\Users\ja205\AppData\Local\Temp\m02wt-rqpaax9m\wt\.claude\scripts
+configfile: pytest.ini
+plugins: anyio-4.12.1, langsmith-0.7.26, platformdirs-4.13.0, mock-3.16.0
+collected 1 item
+
+tests\test_supervisor_queue_r375.py .                                    [100%]
+
+=========================== short test summary info ===========================
+PASSED tests/test_supervisor_queue_r375.py::test_55_same_process_reclaim_old_executor_cannot_release_new
+============================== 1 passed in 0.49s ==============================

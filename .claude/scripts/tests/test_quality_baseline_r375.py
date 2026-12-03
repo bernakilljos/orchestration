@@ -2,6 +2,7 @@
 격리: 시험용 sqlite(메모리)·tmp 기록 파일만 (운영 sessions.db·로그 미접촉)."""
 import importlib.util
 import json
+import os
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -178,3 +179,91 @@ def test_63_m06_same_cid_two_rows_is_duplicate_retry_and_pre_post_are_not(tmp_pa
     r = qb.m06(days=7, conn=_db(), now=NOW, res_path=_res(tmp_path, rows), pre_budget_ms=600)
     assert r["cross_row_dup_events"] == 1 and r["dispatcher_dup_events"] == 1
     assert r["unverified_rows"] == 2 and r["dispatcher_events_with_calls"] == 4
+
+
+def test_64_previous_bytes_preserved_exactly_including_crlf(evid):
+    evid.mkdir(parents=True)
+    orig = b'{"a": 1}\r\n{broken\r\n'
+    (evid / "R375-M07.json").write_bytes(orig)
+    qb._save("M07", {"score": 1})
+    kept = list((evid / "R375" / "runs").glob("*-M07-prev-*.json"))
+    import hashlib
+    assert kept and kept[0].read_bytes() == orig                    # 줄바꿈 변환 없이 원본 그대로
+    assert hashlib.sha256(orig).hexdigest()[:12] in kept[0].name
+
+
+def test_64_partial_write_failure_leaves_no_evidence_file(evid, monkeypatch):
+    evid.mkdir(parents=True)
+    target = evid / "x.json"
+    real_fsync = os.fsync
+
+    def bad_fsync(fd):
+        raise OSError("disk error")
+    monkeypatch.setattr(os, "fsync", bad_fsync)
+    with pytest.raises(OSError):
+        qb._exclusive_write(target, b"data")
+    monkeypatch.setattr(os, "fsync", real_fsync)
+    assert not target.exists()                                      # 부분 파일이 증거 이름으로 남지 않음
+    assert not list(evid.glob("*.part"))                            # 임시 파일도 정리
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows 정션 시험")
+def test_64_junction_request_dir_rejected(evid, tmp_path, monkeypatch):
+    import subprocess
+    evid.mkdir(parents=True)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    r = subprocess.run(["cmd", "/c", "mklink", "/J", str(evid / "R777"), str(outside)], capture_output=True)
+    if r.returncode != 0:
+        pytest.skip("정션 생성 불가")
+    monkeypatch.setenv("QUALITY_RUN_REQUEST", "R777")
+    with pytest.raises(qb.EvidenceError):
+        qb._save("M01", {"score": 1})
+    assert not list(outside.rglob("*"))                             # 정션 너머에 아무것도 안 씀
+
+
+def test_64_m05_totals_complete_false_on_partial_missing_invalid_and_lower_bound():
+    c = _db()
+    rows = [("a", "s", _ts(1), "m", "req_AAAAAAAA1", 1, 1, 10, 0, None),               # 완전
+            ("b", "s", _ts(1), "m", "req_BBBBBBBB2", 5, None, None, None, None),        # 부분 (5 만 있음)
+            ("c", "s", _ts(1), "m", "req_CCCCCCCC3", -3, 1, 1, 1, None),                # 음수 = 잘못된 값
+            ("d", "s", _ts(1), "m", None, None, None, None, None, None)]                # 누락
+    c.executemany("INSERT INTO turns VALUES (?,?,?,?,?,?,?,?,?,?)", rows)
+    c.executemany("INSERT INTO prompts VALUES (?,?,?)", [("s", _ts(2), "typed"), ("s", "bad", "typed"),
+                                                         ("s", (NOW + timedelta(days=2)).isoformat(), "typed"),
+                                                         ("s", (NOW - timedelta(days=30)).isoformat(), "typed")])
+    r = qb.m05(days=7, conn=c, now=NOW)
+    assert r["totals_complete"] is False
+    assert r["totals"]["input_tokens"] == 1                              # 완전 합계 = 완전한 요청만
+    assert r["totals_observed_lower_bound"]["input_tokens"] == 6         # 관측 하한 = 부분 값 더함
+    assert r["usage_invalid_value_requests"] == 1 and r["usage_missing"] == 1
+    assert r["typed_prompts"] == 1                                       # 같은 기간만 (잘못된 시각·미래·기간 밖 제외)
+
+
+def test_64_m05_partial_conflict_and_tie_order_independent():
+    c = _db()
+    rows = [("x2", "s", _ts(1), "m", "req_PPPPPPPP1", 5, None, None, None, None),
+            ("x1", "s", _ts(1), "m", "req_PPPPPPPP1", 6, None, None, None, None),       # 부분끼리 값 충돌
+            ("y2", "s", _ts(1), "m", "req_TTTTTTTT1", 1, 1, 1, 1, None),
+            ("y1", "s", _ts(1), "m", "req_TTTTTTTT1", 1, 1, 1, 1, None)]                # 동률 (같은 값)
+    c.executemany("INSERT INTO turns VALUES (?,?,?,?,?,?,?,?,?,?)", rows)
+    r = qb.m05(days=7, conn=c, now=NOW)
+    assert r["usage_conflict_requests"] == 1
+    rev = _db()
+    rev.executemany("INSERT INTO turns VALUES (?,?,?,?,?,?,?,?,?,?)", list(reversed(rows)))
+    r2 = qb.m05(days=7, conn=rev, now=NOW)
+    assert r2["totals"] == r["totals"] and r2["usage_conflict_requests"] == 1
+
+
+def test_64_m06_dup_counted_once_per_row_and_score_in_range(tmp_path, monkeypatch):
+    """64차: 같은 행에서 행 간·행 내 중복이 겹치면 dup_events 가 두 번 더해져 분모 초과 가능 → 행당 1번."""
+    monkeypatch.setenv("QUALITY_M06_MIN_CALL_ROWS", "1")
+    at = NOW.timestamp() - 60
+    two = [{"seq": 0, "name": "a", "outcome": "ok"}, {"seq": 1, "name": "a", "outcome": "ok"}]
+    rows = [{"at": at, "event": "pre", "total_ms": 1, "cid": "t1", "calls": two},
+            {"at": at, "event": "pre", "total_ms": 1, "cid": "t1", "calls": two},        # 행 간 + 행 내 동시
+            {"at": at, "event": "pre", "total_ms": 1, "hooks": {"a": [1, 1]}}]          # 옛 형식 = 미검증 공개
+    r = qb.m06(days=7, conn=_db(), now=NOW, res_path=_res(tmp_path, rows), pre_budget_ms=600)
+    assert r["dispatcher_dup_events"] == 2 and r["dispatcher_events_with_calls"] == 2  # 분모 초과 X
+    assert 0.0 <= r["nodup_ratio"] <= 1.0
+    assert r["unverified_rows"] >= 1                                     # calls 없는 옛 행도 미검증으로 공개

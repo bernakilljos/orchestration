@@ -100,6 +100,32 @@
 
 ---
 
+## Update 2026-12-02 — 10/13 이후 변화 (메모리·RAG·VLM·표준·모델)
+
+> 근거: 웹 검색 2026-12-02 (집계 사이트는 이름·날짜가 서로 다름 → **[웹·미검증]** 표시) + 메모리 레퍼런스. 벤치마크는 대부분 업체 자체 측정.
+
+| 영역 | 10/13 문서 기준 | 지금 (12월) |
+|---|---|---|
+| 메모리 | 카탈로그 #23 «2027-2030» 미래 기술 (MemGPT·Letta·Mem0 이름만) | **이미 실서비스** · Mem0 토큰 효율 알고리즘(LoCoMo 92.5 [자체 측정]) · Mem0g 그래프(시간 추론 +29.6) — 그래프는 **유료 플랫폼 전용** · Zep Graphiti 시간 그래프(LongMemEval 71.2%) · Letta 장기 실행 에이전트 · 재현 시 주장치와 차이 보고 |
+| RAG | GraphRAG 정의 | **Agentic RAG**(근거 충분성 판단 후 재검색) 표준 · **하이브리드 + reranker 기본** · GraphRAG 는 단계적 도입 · ColBERT 계열 late interaction |
+| VLM·OCR | Qwen 3.8 «멀티모달» | Qwen 3.8 오픈 비전 평가 1위 69.5% [단일 리더보드] · Phi-4-reasoning-vision(오픈 · GUI 조작) · OCRVerse(차트·웹·그림 통합 OCR) · Step3-VL-10B · GPT-5.6 컴퓨터 조작 · Claude computer_toolset_20260801 |
+| 표준 | MCP·A2A·ACP 소개 | MCP = 인프라 (Google I/O 2026) · A2A 실서비스 150개 조직 [2차 출처] · **WebMCP** (W3C 표준안 · Chrome 149 시범) |
+| 최상위 모델 | Opus 5.5 · GPT-5.6 Sol | **Claude Fable 5.2 / Mythos 5.2** (11/9 · $8/$40) · GPT-6.2 Astra·Sol · GPT-6 Cyber [웹·미검증] · Gemini 4 [웹·미검증] · 순위 Fable 5.2 1위 [단일 출처] |
+| 오픈·로컬 | Qwen 3.8-27B · Llama 4 | Gemma 4 (Apache 2.0) · Mistral Large 4 오픈웨이트 · Qwen4-Max · Kimi K3.1 [웹·미검증] |
+| 개발 방식 | 멀티에이전트 nesting depth 3 | 코딩 에이전트 = 일상 인프라 · 병목이 «코드 리뷰·판단» 으로 이동 · 단일 벤더 접근 리스크 (Cursor 의 OpenAI 접근 상실 11/12 [웹]) |
+| 영상·월드모델 | Sora 2·Veo 3·Genie 3 예상 | 이번 검색에서 새 1차 근거 미확인 |
+
+**지도(종합지도 pptx + docs/ssj md 7개 · 12-02 절 제외)에 없던 기술 — 검색으로 확인 (0회)**: Graphiti(시간 지식 그래프) · LongMemEval/LoCoMo · Agentic RAG · Hybrid search · Contextual Retrieval · Late chunking · ColPali · OCR 전용 VLM(OCRVerse·olmOCR 계열) · Phi-4-reasoning-vision · WebMCP · RLVR(검증 가능 보상 강화학습) · Model merging · Spec-driven development · Vibe coding · Guardrails · Structured output · Prompt caching · Gemma 4 · Mistral Large 4 · Kimi
+**1~2회 언급뿐 (얕음)**: Zep · Mem0 · Reranker · Speculative decoding · KV cache 압축 · GRPO · Deep Research · 실시간 음성 에이전트 · LLM-as-judge
+**충분히 다룸**: World model(24) · Video 생성(25) · VLA(22) · MCP(28) · MoE·Mamba(16) · Federated(17)
+→ 큰 그림(로봇·월드모델)은 충분 · **실무 부품(RAG·메모리·OCR)** 이 비어 있음 = 아래 kit 갭과 같은 곳
+
+**우리 kit 갭**: 시간 추론 메모리(Graphiti 방식) 없음 · RAG reranker 미배선 · OCR 은 Tesseract (로컬 VLM 미적용) · A2A 는 단일 PC 라 불필요.
+
+출처: thursdai.news/releases/2026-11 · capitalandcompute.net (11월 모델) · simonwillison.net (2026 in LLMs) · thenewstack.io (biggest AI moments 2026) · mem0.ai/blog/locomo-benchmark · atlan.com (agent memory 2026) · dev.to (State of RAG 2026 · MCP/A2A/WebMCP 2026) · playground.roboflow.com/evals · huggingface.co/blog/ocr-open-models · arXiv 2603.03975 · 2601.21639
+
+---
+
 ## Update 2026-10-13 — H2 최종 정리 · 실전 임팩트
 
 **2026 H2 기술 판도 6가지 변화**:

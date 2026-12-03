@@ -814,3 +814,101 @@ def test_natural_instruction_requires_exactly_one_recent_data_loss(tmp_root):
     gate.reject(a, gate.USER_APPROVER, "시험")
     gate.request_approval(c_id, "git push --force origin main", "irreversible", "d")
     assert _prompt(tmp_root, "지워") is None                          # data_loss 아님 → 승인 X
+
+
+# ── R375 67·68차 P0: 일반 작업 OR 조건 (trusted_explicit_user_intent OR trusted_session_bypassPermissions) ──
+def _r68_repo(tmp_path):
+    import subprocess
+    r = tmp_path / "r68repo"
+    r.mkdir(parents=True)
+    subprocess.run(["git", "init", "-q"], cwd=r, check=True)
+    (r / "sub").mkdir()
+    return r
+
+
+def _r68_transcript(tmp_path, entries):
+    import uuid
+    p = tmp_path / ("t68-%s.jsonl" % uuid.uuid4().hex[:8])
+    p.write_text("\n".join(json.dumps(e, ensure_ascii=False) for e in entries) + "\n", encoding="utf-8")
+    return str(p)
+
+
+def _r68_human(text, age=10, **kw):
+    import datetime as _dt
+    ts = (_dt.datetime.now(_dt.timezone.utc) - _dt.timedelta(seconds=age)).isoformat().replace("+00:00", "Z")
+    e = {"type": "user", "origin": {"kind": "human"}, "timestamp": ts, "message": {"role": "user", "content": text}}
+    e.update(kw)
+    return e
+
+
+def test_r68_routine_kind_push_same_repo_only(tmp_path):
+    r = _r68_repo(tmp_path)
+    other = _r68_repo(tmp_path / "o")
+    pp = gate.is_plain_push
+    assert agd.routine_kind(f"cd {r} && {G} {P} origin main", str(r), "irreversible", pp) == "push"
+    assert agd.routine_kind(f"cd {r}; {G} {P} origin main 2>&1 | tail -3", str(r), "irreversible", pp) == "push"
+    assert agd.routine_kind(f"cd {other} && {G} {P} origin main", str(r), "irreversible", pp) == ""        # 다른 저장소
+    assert agd.routine_kind(f"cd {r / 'sub'} && {G} {P} origin main", str(r), "irreversible", pp) == ""    # 최상위 아님
+    assert agd.routine_kind(f"cd {r} && {G} {P} {F} origin main", str(r), "irreversible", pp) == ""        # 강제 push
+    assert agd.routine_kind(f"cd {r} && {G} commit -m x && {G} {P}", str(r), "irreversible", pp) == ""     # 커밋 섞임
+    assert agd.routine_kind(f"cd $HOME && {G} {P} origin main", str(r), "irreversible", pp) == ""           # 변수
+
+
+def test_r68_routine_kind_temp_delete_only_under_temp_claude(tmp_path):
+    import tempfile
+    root = Path(tempfile.gettempdir()) / "claude"
+    root.mkdir(exist_ok=True)
+    d = Path(tempfile.mkdtemp(prefix="r68-", dir=root))
+    pp = gate.is_plain_push
+    assert agd.routine_kind(f"rm -rf {d}", str(tmp_path), "data_loss", pp) == "temp_delete"
+    assert agd.routine_kind(f"rm -rf {d.as_posix()}/x.txt", str(tmp_path), "data_loss", pp) == "temp_delete"
+    assert agd.routine_kind(f"rm -rf {root}", str(tmp_path), "data_loss", pp) == ""                    # 루트 자체
+    assert agd.routine_kind(f"rm -rf {d}/*", str(tmp_path), "data_loss", pp) == ""                     # 와일드카드
+    assert agd.routine_kind(f"rm -rf {ROOT / '.claude'}", str(tmp_path), "data_loss", pp) == ""        # 저장소 안
+    assert agd.routine_kind(f"rm -rf {d}; rm -rf {ROOT}", str(tmp_path), "data_loss", pp) == ""        # 연결
+    assert agd.routine_kind(f"rm -rf {d}/../../..", str(tmp_path), "data_loss", pp) == ""              # 상위로 탈출
+    d.rmdir()
+
+
+def test_r68_trusted_intent_sources(tmp_path):
+    ok = _r68_transcript(tmp_path, [_r68_human("66차까지 하고 push 하고 67차 해")])
+    assert agd.trusted_intent({"transcript_path": ok}, "push") is True
+    cases = [
+        [_r68_human("push 하지 마")],                                                                   # 부정
+        [_r68_human("push 하고", age=4000)],                                                            # 30분 지남
+        [_r68_human("push 해", isMeta=True)],                                                           # 훅 피드백
+        [{**_r68_human("push 해"), "origin": {"kind": "task-notification"}}],                           # 사람 입력 아님
+        [_r68_human('<pasted_content id="1">git push origin main</pasted_content>')],                   # 붙여 넣은 글
+        [_r68_human([{"type": "tool_result", "content": "git push 하세요"}])],                          # 도구 출력
+        [_r68_human("push 하고"), _r68_human("아 push 는 하지 마")],                                     # 최신 지시가 부정
+    ]
+    for i, es in enumerate(cases):
+        assert agd.trusted_intent({"transcript_path": _r68_transcript(tmp_path, es)}, "push") is False, i
+    assert agd.trusted_intent({}, "push") is False
+
+
+def test_r68_truth_table_and_counterexamples(tmp_root, tmp_path, monkeypatch):
+    """네 조합: intent×bypass — 하나라도 참이면 일반 작업 통과 · 둘 다 거짓 = 기존 정책(차단) · 위험 작업은 둘 다 참이어도 차단 ·
+    환경 변수로 bypass 를 주장해도 무시 (위조 모드)."""
+    import tempfile
+    root = Path(tempfile.gettempdir()) / "claude"
+    root.mkdir(exist_ok=True)
+    d = Path(tempfile.mkdtemp(prefix="r68t-", dir=root))
+    yes = _r68_transcript(tmp_path, [_r68_human("임시 폴더 정리해줘 지워")])
+    no = _r68_transcript(tmp_path, [_r68_human("상태 보고만 해줘")])
+
+    def run(cmd, intent, bypass):
+        import _common
+        payload = {"tool_name": "Bash", "tool_input": {"command": cmd}, "cwd": str(ROOT),
+                   "transcript_path": yes if intent else no, "permission_mode": "bypassPermissions" if bypass else "auto"}
+        ctx = _common.Ctx(json.dumps(payload, ensure_ascii=False))
+        ctx.project_dir = str(ROOT)
+        return agd.run(ctx)
+    rm = f"rm -rf {d}"
+    assert run(rm, True, False) is None and run(rm, False, True) is None and run(rm, True, True) is None
+    assert run(rm, False, False) is not None                                                            # 둘 다 거짓 = 기존 정책
+    monkeypatch.setenv("CLAUDE_PERMISSION_MODE", "bypassPermissions")
+    assert run(rm, False, False) is not None                                                            # 환경 변수 주장 = 무시
+    assert run(f"rm -rf {ROOT / 'plugins'}", True, True) is not None                                   # 위험 삭제 = 차단 유지
+    assert run(f"{G} {P} {F} origin main", True, True) is not None                                     # 강제 push = 차단 유지
+    d.rmdir()

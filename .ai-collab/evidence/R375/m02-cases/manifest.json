@@ -1,0 +1,43 @@
+{
+ "scenario": "M02 독립 판정용 20사례 (기존 기록 기반 · 판정 미실시)",
+ "tested_sha": "8973babad7db99b23049f32676f64669d846c2e3",
+ "code_state": {
+  "head": "8973babad7db99b23049f32676f64669d846c2e3",
+  "dirty_files": 10,
+  "work_tree_code_sha256": "9fea6cc3bf5b9940362886860ce727190bd9907a81409ed3e28c996328d9e3e3"
+ },
+ "env": {
+  "os": "Windows-11-10.0.26300-SP0",
+  "python": "3.14.2",
+  "cpu_count": 16,
+  "ram_total_gb": 15.7,
+  "ram_used_pct": 71.0,
+  "python_procs": 8,
+  "claude_procs": 4,
+  "cpu_busy_pct_1s": 59.5
+ },
+ "command": "python m02_cases.py (state.json review_items_done + git show --name-only)",
+ "at": "2026-12-01T15:53:51+00:00",
+ "artifacts": [
+  {
+   "path": "cases.json",
+   "sha256": "f000bb4851e24e3d5579a3b24a70d20c46e1f25f0c927d79be8d0b1e430b7d02",
+   "bytes": 56419
+  },
+  {
+   "path": "rubric.md",
+   "sha256": "c55022bbf9e70c8ebd44bafdf25812d30720d70ca5ac01a6929d1dffaadf4afc",
+   "bytes": 875
+  }
+ ],
+ "units": "사례",
+ "sample": "20 사례",
+ "limits": [
+  "판정은 구현자가 하지 않음 (judgement null)",
+  "입력 = 저장소에 이미 공개된 검토 지시 (새 개인정보 노출 없음)",
+  "유료 모델 호출 없음"
+ ],
+ "metric_mapping": {
+  "M02": "독립 판정 자료"
+ }
+}

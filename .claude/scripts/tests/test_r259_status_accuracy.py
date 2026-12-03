@@ -193,8 +193,9 @@ def test_r264_queue_oldest_waiting_later_running_and_counts_change():
 
 def test_r264_statusline_request_line_shows_queue_first():
     src = (KIT / ".claude/scripts/statusline_context.py").read_text(encoding="utf-8")
-    i = src.index('_qp = [f"남은{_q[\'remaining\']}"')
-    assert i > 0 and 'f"대기{len(_q[\'waiting\'])}' in src and '"다음" + "→".join(_nx[:2])' in src
+    # R428: 요청 줄 = «남은N (번호) · 점검필요K · 완료 a/b · 보류d» (사용자 «헷갈려» · 옛 형식은 todo 없는 옛 원장용으로만 남음)
+    i = src.index('f"\\033[1;{_c2}m남은{len(_td)}"')
+    assert i > 0 and 'f" · 점검필요{len(_ck)}' in src and '_q.get("todo")' in src
 
 
 def test_r264_plain_declarative_directive_is_registered_but_report_is_not():

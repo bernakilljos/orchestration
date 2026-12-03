@@ -1,0 +1,46 @@
+diff --git a/.claude/hooks/tool/session_write_guard.py b/.claude/hooks/tool/session_write_guard.py
+index 0a36eef1..719ff4ab 100644
+--- a/.claude/hooks/tool/session_write_guard.py
++++ b/.claude/hooks/tool/session_write_guard.py
+@@ -163,6 +163,18 @@ def _owner_alive(rec: dict, age: float) -> bool:
+     return age <= _window()
+ 
+ 
++def _other_live_session(store: dict, sid: str, now: float) -> bool:
++    """61차 P0: 원장에 다른 세션의 살아 있는 기록이 있나 (동시 세션 = 예약 없이 쓰면 충돌 위험) — 판정만."""
++    for v in store.values():
++        if isinstance(v, dict) and v.get("sid") not in (None, "", sid) and _owner_alive(v, now - _ts(v)):
++            return True
++    return False
++
++
++_HOLD_MSG = ("[세션 쓰기 보호] {fp} — 다른 세션이 동시에 작업 중인데 쓰기 예약을 {why}. 충돌을 막기 위해 이번 쓰기를 보류합니다 "
++             "(잠시 뒤 같은 작업을 다시 시도하세요 · 진단: logs/session-write-guard.jsonl).")
++
++
+ def decide(store: dict, key: str, fp: str, sid: str, now: float):
+     """판정만 (부작용 없음) → None(통과) 또는 보류 메시지."""
+     rec = store.get(key)
+@@ -210,14 +222,18 @@ def run_action(ctx, action):
+         msg = decide(d, key, fp, sid, now)              # 판정은 잠금 실패여도 읽기로 수행 (충돌이 보이면 보류)
+         if msg:
+             return Result(2, "", msg)
+-        if not lk.held:                                  # 충돌은 안 보이지만 예약 불가 → 통과 + 진단 (단일 사용자 오차단 X)
+-            _diag("pre-lock-failed-no-reservation", key=key, sid=sid[:8])
+-            return None
++        # 61차 P0: 예약 불가 = 동시 세션이 살아 있으면 보류(재시도) · 이 세션뿐이면 통과 + 진단 (단일 사용자 오차단 X)
++        multi = _other_live_session(d, sid, now)
++        if not lk.held:
++            _diag("pre-lock-failed-no-reservation", key=key, sid=sid[:8], held=bool(multi))
++            return Result(2, "", _HOLD_MSG.format(fp=fp, why="잡지 못했습니다(잠금 실패)")) if multi else None
+         prev = d.get(key) if isinstance(d.get(key), dict) else {}
+         if not (prev.get("sid") == sid and prev.get("kind") == "write"):
+             d[key] = {"sid": sid, "ts": now, "kind": "reserve", "transcript": transcript}
+             if not _save(d):
+-                _diag("pre-reserve-save-failed", key=key, sid=sid[:8])
++                _diag("pre-reserve-save-failed", key=key, sid=sid[:8], held=bool(multi))
++                if multi:
++                    return Result(2, "", _HOLD_MSG.format(fp=fp, why="저장하지 못했습니다(저장 실패)"))
+     return None
+ 
+ 
