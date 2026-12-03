@@ -39,17 +39,15 @@ except Exception:
 
 
 def _cells(s: str) -> int:
-    try:
-        from wcwidth import wcwidth as _wc
-    except Exception:
-        def _wc(ch):
-            # 2026-12-02 wcwidth 없을 때 — 폭 0(모양 선택자 FE00~FE0F·ZWJ·결합 문자) · 넓은 글자·이모지 2 · 나머지 1 (wcwidth 와 같은 결과 · 종전 FE0F 를 2칸으로 세어 │ 가 13→15 로 밀렸다)
-            import unicodedata as _u
-            o = ord(ch)
-            if 0xFE00 <= o <= 0xFE0F or o == 0x200D or _u.combining(ch) or _u.category(ch) in ("Mn", "Me", "Cf"):
-                return 0
-            return 2 if (_u.east_asian_width(ch) in ("W", "F") or 0x1F300 <= o <= 0x1FAFF) else 1
-    return sum(max(_wc(ch), 0) for ch in s)
+    """화면 칸 수 — R375 73차 P1: 상태줄과 같은 정본(statusline_context.cell_width) 재사용.
+    종전 글자별 합은 ZWJ 가족 이모지 11칸(정본 7)·폭 1 글자 뒤 VS16(⚠️) 1칸(정본 2)·키캡 1칸(정본 2) 으로 상태줄 계산과 달랐다."""
+    import sys as _sys
+    from pathlib import Path as _P
+    _d = str(_P(__file__).resolve().parent)
+    if _d not in _sys.path:
+        _sys.path.insert(0, _d)
+    from statusline_context import cell_width
+    return cell_width(s)
 
 
 def signature(text: str) -> dict:

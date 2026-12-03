@@ -179,10 +179,51 @@ def _fast_wcswidth(s: str) -> int:
                 from wcwidth import wcswidth as _ws
                 return _ws(s)
             except Exception:  # noqa: BLE001
-                return sum(2 if _ud.east_asian_width(c) in ("W", "F") else 1 for c in s)
+                return _fallback_wcswidth(s)
         total += _fast_w1(ch)
         prev = ch
     return total
+
+
+def _fallback_wcswidth(s: str) -> int:
+    """R375 73차 P1: wcwidth 가 없는 PC 의 대체 — wcwidth.wcswidth 와 같은 결합 규칙 (종전: 글자마다 넓으면 2 · 나머지 1 →
+    결합 문자 «á» 3칸·ZWJ 가족 이모지 13칸으로 PC 마다 정렬이 달랐다). 제어 문자 = -1 (wcswidth 와 같음) · 폭 0 = 모양 선택자·ZWJ·결합·서식 ·
+    ZWJ 뒤 글자 = 0 (앞 글자와 한 모양) · 폭 1 글자 뒤 VS16 = 그 글자를 2칸으로 · 넓은 글자·이모지 2."""
+    import unicodedata as _ud
+    total, prev_w, after_zwj = 0, 0, False
+    for ch in s:
+        o = ord(ch)
+        if o < 0x20 or 0x7F <= o < 0xA0:
+            return -1
+        if o == 0x200D:
+            after_zwj = True
+            continue
+        if o == 0xFE0F:
+            if prev_w == 1:
+                total += 1
+                prev_w = 2
+            continue
+        if 0xFE00 <= o <= 0xFE0E or _ud.combining(ch) or _ud.category(ch) in ("Mn", "Me", "Cf"):
+            continue
+        if 0x1F3FB <= o <= 0x1F3FF and prev_w == 2:   # 피부색 수정자 = 앞 이모지와 한 모양
+            continue
+        w = 2 if (_ud.east_asian_width(ch) in ("W", "F") or 0x1F300 <= o <= 0x1FAFF) else 1
+        if after_zwj:
+            after_zwj = False
+            continue
+        total += w
+        prev_w = w
+    return total
+
+
+def cell_width(s: str) -> int:
+    """화면 칸 수 정본 (R375 73차 P1 · 상태줄 _width 와 design-gate._cells 공용) — ANSI 색·CHA 제거 · C0/C1 제어 문자는 칸을 차지하지 않음 ·
+    나머지는 wcwidth.wcswidth 와 같은 규칙 (_fast_wcswidth · wcwidth 없으면 _fallback_wcswidth)."""
+    import re as _re
+    plain = _re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", s)
+    plain = "".join(c for c in plain if not (ord(c) < 0x20 or 0x7F <= ord(c) < 0xA0))
+    w = _fast_wcswidth(plain)
+    return w if w >= 0 else len(plain)
 
 
 _GIT_CACHE_TTL = 3.0
@@ -2778,21 +2819,8 @@ def main() -> None:
     }
 
     # visible width (wcwidth · ANSI 제외) · col 통일용 (2026-10-16 사용자 명시)
-    try:
-        _wcs = _fast_wcswidth   # R426 (위 _fast_wcwidth 설명)
-        def _width(s):
-            import re as _re
-            plain = _re.sub(r"\[[0-9;]*[mG]", "", s)
-            w = _wcs(plain)
-            return w if w and w > 0 else len(plain)
-    except ImportError:
-        import unicodedata as _ud
-        def _width(s):
-            import re as _re
-            plain = _re.sub(r"\[[0-9;]*[mG]", "", s)
-            # 2026-12-02 — 폭 0(모양 선택자·ZWJ·결합) · 넓은 글자·이모지 2 (wcwidth 와 같은 결과)
-            return sum(0 if (0xFE00 <= ord(ch) <= 0xFE0F or ord(ch) == 0x200D or _ud.combining(ch) or _ud.category(ch) in ("Mn", "Me", "Cf"))
-                       else 2 if (_ud.east_asian_width(ch) in ("W", "F") or 0x1F300 <= ord(ch) <= 0x1FAFF) else 1 for ch in plain)
+    # R375 73차 P1: 정본 cell_width 하나로 (종전 try/except 두 갈래가 각자 규칙 · design-gate._cells 도 따로 → 결과가 서로 달랐다)
+    _width = cell_width
 
 
     # 2026-10-27 사용자 공백 삽입 통일 · DRIFT → 기 준 룰

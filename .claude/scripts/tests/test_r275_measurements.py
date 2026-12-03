@@ -358,3 +358,24 @@ def test_r421_band_hides_token_and_sub_rows(monkeypatch, capsys, tmp_path):
     assert bl["sub"] and "fast on" in bl["fast"]
     full = render(True)
     assert "토큰" in full and "서브" in full and len(full.splitlines()) == len(out.splitlines()) + 2
+
+
+_W73 = ["토큰", "🧠️ 토큰", "🧠 토큰", "👨‍👩‍👧 가족", "áb", "⚠️", "⚠", "1️⃣", "✅", "😀", "ｗｉｄｅ", "é",
+        "👍🏽", "🏳️‍🌈", "🧑🏾‍💻", "abc 한글 ⚠️ 1️⃣", "│ "]
+
+
+def test_r375_73_width_single_source_and_fallback_matches_wcwidth():
+    """73차 P1: 상태줄 _width·design-gate._cells = 정본 cell_width 하나 · wcwidth 없는 PC 의 대체 규칙도 wcwidth.wcswidth 와 같은 값
+    (종전 design-gate 글자별 합: ZWJ 가족 11·⚠️ 1·키캡 1 · 대체 규칙: «á» 3·가족 13 → PC·검사기마다 │ 위치가 달랐다) · ANSI·제어 문자 0칸."""
+    root = Path(__file__).resolve().parents[1]
+    sys.path.insert(0, str(root))
+    import statusline_context as sc
+    spec = importlib.util.spec_from_file_location("dg73", root / "design-gate.py")
+    dg = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(dg)
+    wc = pytest.importorskip("wcwidth")
+    for s in _W73:
+        assert sc._fallback_wcswidth(s) == wc.wcswidth(s), s
+        assert sc.cell_width(s) == dg._cells(s) == wc.wcswidth(s), s
+    assert sc.cell_width("\x1b[31m토큰\x1b[0m\x07") == 4 and sc.cell_width("\x1b[18G│ x") == 3
+    assert sc._fallback_wcswidth("a\x07") == -1                          # wcswidth 와 같은 제어 문자 신호 (cell_width 는 제거 후 측정)
