@@ -1,0 +1,28 @@
+{
+ "generated": "2026-12-03T11:52:08",
+ "source": ".claude/logs/approval-gate.log (운영 · 판정만 재실행 · 명령 실행 없음)",
+ "period": [
+  "2026-10-26",
+  "2026-12-03"
+ ],
+ "denominator": {
+  "BLOCK": 2192,
+  "REFUSED": 956
+ },
+ "policy_allowed_routine_that_were_blocked": 3,
+ "routine_kinds": {
+  "push": 3
+ },
+ "routine_examples": [
+  "cd /c/pjt/orchestration_v1; git push origin main 2>&1 | tail -2",
+  "cd /c/pjt/orchestration_v1; git push -q origin main 2>&1 | tail -3; git status -sb | head -1",
+  "cd /c/pjt/orchestration_v1; git push origin main 2>&1 | tail -2"
+ ],
+ "cd_then_push_total": 97,
+ "after": "OR 조건(사용자 직접 지시 · bypassPermissions) 하나라도 참이면 위 일반 작업 재승인 0 · 둘 다 거짓이면 기존 정책 · 그 밖의 위험 범주 차단 유지",
+ "limits": [
+  "transcript origin.kind=human 은 실제 기록에서 관측한 필드 (공식 hooks 문서에 transcript 스키마 없음 · [추정])",
+  "예약 작업(cron) 프롬프트의 origin 값은 이번 세션 기록에 없어 미확인",
+  "정상 명시 지시 실행 성공률·지연은 다음 세션 실사용 관측 필요"
+ ]
+}

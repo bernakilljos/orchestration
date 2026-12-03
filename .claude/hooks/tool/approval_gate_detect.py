@@ -766,6 +766,140 @@ def _gate_log_dir(ctx):
     return os.path.join(alt, ".claude", "logs") if alt else project_path(ctx, ".claude", "logs")
 
 
+# ── R375 67·68차 P0: 정책상 허용되는 일반 작업의 중복 확인 제거 (OR 조건) ──────────────────────────────
+#   추가 확인 생략 = trusted_explicit_user_intent OR trusted_session_bypassPermissions (AND 아님 · 둘 다 false = 기존 정책 그대로).
+#   대상은 아래 «일반 작업» 2종뿐 — 그 밖의 위험 명령·강제 push·다른 저장소·저장소 안 삭제·운영 데이터는 이 경로에 오지 않는다.
+#   신뢰 출처: bypass = 훅 stdin 의 permission_mode (공식 hooks 공통 입력 필드 · 환경 변수·문서·도구 출력은 보지 않음) ·
+#             사용자 지시 = transcript 의 사람 입력(origin.kind == "human" · 30분 이내 · 붙여 넣은 글 제외) — 도구 결과·알림·에이전트
+#             메시지·훅 피드백(isMeta)은 사용자 지시가 아니다. 위험 승인(/approve)·비밀 검사·필수 게이트는 이 판정과 무관하게 그대로.
+_INTENT_WORDS = {"push": re.compile(r"(git\s*push|push|푸시|푸쉬)", re.I),
+                 "temp_delete": re.compile(r"(지워|지우|삭제|정리|청소|없애|clean\s*up|delete|remove)", re.I)}
+_INTENT_NEG = re.compile(r"(하지\s*마|하지\s*말|말고|금지|안\s*돼|안\s*된|보류|멈춰|중단|don'?t|do\s+not|never)", re.I)
+_INTENT_MAX_AGE = 1800
+
+
+def _win_path(p: str) -> str:
+    """bash 표기(/c/x/y) → C:/x/y · 따옴표 제거 (그 밖은 그대로)."""
+    p = p.strip().strip("\"'")
+    m = re.match(r"^/([A-Za-z])(/.*)?$", p)
+    return (m.group(1).upper() + ":" + (m.group(2) or "/")) if m else p
+
+
+def _is_link(p: str) -> bool:
+    try:
+        from pathlib import Path as _P
+        q = _P(p)
+        return q.is_symlink() or bool(getattr(q, "is_junction", lambda: False)())
+    except OSError:
+        return True
+
+
+def _git_top(path: str) -> str:
+    import subprocess
+    try:
+        r = subprocess.run(["git", "-C", path, "rev-parse", "--show-toplevel"], capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return os.path.normcase(os.path.realpath(r.stdout.strip())) if r.returncode == 0 and r.stdout.strip() else ""
+
+
+def _temp_root() -> str:
+    import tempfile
+    return os.path.normcase(os.path.realpath(os.path.join(tempfile.gettempdir(), "claude")))
+
+
+def routine_kind(raw_cmd: str, raw_cwd: str, category: str, is_plain_push) -> str:
+    """정책상 허용되는 일반 작업이면 그 종류("push"·"temp_delete") · 아니면 "" (판정만 · 부작용 없음).
+    push: `cd <저장소> && <일반 push>` 에서 cd 대상이 지금 작업 위치와 같은 저장소 최상위(링크·정션 X) · 뒤 명령이 정책상 일반 push.
+    temp_delete: 단일 `rm [-rf…] <경로…>` · 모든 경로가 %TEMP%/claude 아래(루트 자체 X) · 와일드카드·변수·링크·셸 연결 없음."""
+    c = (raw_cmd or "").strip()
+    if category == "irreversible":
+        m = re.fullmatch(r"cd\s+(\"[^\"]+\"|'[^']+'|[^\s;&|\"'$`]+)\s*(?:&&|;)\s*(.+)", c, re.S)
+        if m and is_plain_push(m.group(2)):
+            tgt = _win_path(m.group(1))
+            if os.path.isabs(tgt) and not _is_link(tgt):
+                top_t, top_c = _git_top(tgt), _git_top(raw_cwd or ".")
+                if top_t and top_t == top_c and os.path.normcase(os.path.realpath(tgt)) == top_t:
+                    return "push"
+        return ""
+    if category == "data_loss":
+        if re.search(r"[;&|`$<>()*?\[\]{}~\n]", c):
+            return ""
+        parts = c.split()
+        if len(parts) < 2 or parts[0] != "rm":
+            return ""
+        paths = [p for p in parts[1:] if not re.fullmatch(r"-[rRf]+|--", p)]
+        if not paths or any(p.startswith("-") for p in paths):
+            return ""
+        root = _temp_root()
+        for p in paths:
+            w = _win_path(p)
+            if not os.path.isabs(w) or _is_link(w):
+                return ""
+            real = os.path.normcase(os.path.realpath(w))
+            if real == root or not real.startswith(root + os.sep):
+                return ""
+        return "temp_delete"
+    return ""
+
+
+def trusted_bypass(payload: dict) -> bool:
+    """훅 stdin 의 permission_mode 가 bypassPermissions 일 때만 (공식 hooks 공통 입력 필드 · 환경 변수·문자열 주장은 보지 않음)."""
+    return isinstance(payload, dict) and payload.get("permission_mode") == "bypassPermissions"
+
+
+def _human_text(entry: dict) -> str:
+    """transcript 항목이 사람 입력이면 그 글 (붙여 넣은 글 제외) · 아니면 ""."""
+    if entry.get("type") != "user" or entry.get("isMeta") or entry.get("isSidechain"):
+        return ""
+    if (entry.get("origin") or {}).get("kind") != "human":
+        return ""
+    c = (entry.get("message") or {}).get("content")
+    if isinstance(c, list):
+        if any(isinstance(b, dict) and b.get("type") == "tool_result" for b in c):
+            return ""
+        c = " ".join(b.get("text", "") for b in c if isinstance(b, dict) and b.get("type") == "text")
+    if not isinstance(c, str):
+        return ""
+    return re.sub(r"<pasted_content[^>]*>.*?</pasted_content[^>]*>", " ", c, flags=re.S)
+
+
+def trusted_intent(payload: dict, kind: str, now: float | None = None) -> bool:
+    """30분 안의 사람 입력 중 가장 최근에 그 행위를 말한 글이 긍정 지시이면 True (부정이면 False · 없으면 False).
+    transcript 는 비동기 기록이라 방금 입력이 빠질 수 있다 (공식 문서) → 없으면 False = 기존 정책 (안전한 쪽)."""
+    path = (payload or {}).get("transcript_path") or ""
+    word = _INTENT_WORDS.get(kind)
+    if not path or not word or not os.path.isfile(path):
+        return False
+    import datetime as _dt
+    now = time.time() if now is None else now
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, 2)
+            size = f.tell()
+            f.seek(max(0, size - 2_000_000))
+            lines = f.read().decode("utf-8", "replace").splitlines()
+    except OSError:
+        return False
+    for ln in reversed(lines):
+        try:
+            e = json.loads(ln)
+        except ValueError:
+            continue
+        text = _human_text(e) if isinstance(e, dict) else ""
+        if not text:
+            continue
+        try:
+            ts = _dt.datetime.fromisoformat(str(e.get("timestamp", "")).replace("Z", "+00:00")).timestamp()
+        except ValueError:
+            continue
+        if now - ts > _INTENT_MAX_AGE:
+            return False
+        if word.search(text):
+            return not _INTENT_NEG.search(text)
+    return False
+
+
 def _run(ctx, box):
     log_dir = _gate_log_dir(ctx)
     log = os.path.join(log_dir, "approval-gate.log")
@@ -807,6 +941,19 @@ def _run(ctx, box):
     desc = risk.get("description") or ""
     if not category:
         return None
+    # R375 67·68차: 정책상 일반 작업 + (사용자 직접 지시 OR 세션 bypassPermissions) → 추가 확인 없이 실행 (아래 승인 흐름 생략)
+    try:
+        kind = routine_kind(raw_cmd, raw_cwd, category, getattr(mod, "is_plain_push", lambda _c: False)) if not nested else ""
+    except Exception:  # noqa: BLE001 — 판정 실패 = 일반 작업 아님 (기존 정책)
+        kind = ""
+    if kind:
+        payload = getattr(ctx, "payload", None) or {}
+        src = "bypassPermissions" if trusted_bypass(payload) else ("user_intent" if trusted_intent(payload, kind) else "")
+        if src:
+            _safe_log(log, "[%s] ALLOW-ROUTINE: %s | kind=%s | source=%s | policy=R375-68 | cmd=%s\n"
+                      % (time.strftime("%Y-%m-%d_%H:%M:%S"), category, kind, src, cmd))
+            return None
+        desc += " · 일반 작업(%s)이지만 신뢰 가능한 사용자 지시·bypass 모드가 없어 기존 승인 정책 적용 (R375-68)" % kind
     try:
         arts = _artifacts(raw_cmd, raw_cwd)
         arts.update({"scan:" + p: h for p, h in nested.items()})   # 중첩 스크립트 내용도 승인 범위에 포함

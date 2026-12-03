@@ -96,11 +96,7 @@ def _ledger_label(desc: str, cells: int = LEDGER_LABEL_CELLS) -> str:
     s = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", s)
     s = re.sub(r"[\x00-\x1f\x7f]+", " ", s)
     s = re.sub(r"\s+", " ", s.split("(")[0]).strip()
-    try:
-        from wcwidth import wcwidth as _wc
-    except Exception:
-        def _wc(ch):
-            return 2 if ord(ch) > 0x2E7F else 1
+    _wc = _fast_wcwidth   # R426: wcwidth 가져오기(렌더당 약 105ms) 대신 — 결과 동일 증명된 구역만 내장 계산 · 그 밖은 wcwidth
     widths = [max(_wc(ch), 0) for ch in s]
     if sum(widths) <= cells:
         return s
@@ -124,6 +120,64 @@ def _memo(key, fn):
         except Exception:
             _MEMO[key] = None
     return _MEMO[key]
+
+
+# R426 상태줄 속도: `import wcwidth` 가 렌더당 약 105ms (전체 약 400ms 의 1/4 · -X importtime 실측) → 글자 폭은 내장 unicodedata 로 센다.
+#   단 wcwidth 0.9 와 결과가 같다고 전수 대조된 구역만 (유니코드 할당 글자 151,963자 중 불일치 583자는 모두 아래 구역 밖 ·
+#   구역 안 불일치 6자 U+2028·2029·302E·302F·3164·FFA0 은 제외) — 그 밖의 글자·이모지 결합(ZWJ·VS15·피부색·폭 1 글자 뒤 VS16)이
+#   나오면 그때만 wcwidth 를 가져와 원래 계산 그대로. 시험: tests/test_r275_measurements.py::test_r426_fast_width_matches_wcwidth
+_FAST_W_RANGES = ((0x20, 0x7E), (0xA0, 0x24F), (0x1100, 0x11FF), (0x2000, 0x2027), (0x202A, 0x2BFF),
+                  (0x3000, 0x302D), (0x3030, 0x30FF), (0x3130, 0x3163), (0x3165, 0x318F), (0x3400, 0x4DBF), (0x4E00, 0x9FFF),
+                  (0xAC00, 0xD7A3), (0xFE00, 0xFE0F), (0xFF00, 0xFF9F), (0xFFA1, 0xFFEF), (0x1F300, 0x1F3FA), (0x1F400, 0x1F64F),
+                  (0x1F680, 0x1F6FF), (0x1F900, 0x1F9FF), (0x1FA70, 0x1FAFF))
+
+
+def _fast_safe(o: int) -> bool:
+    for a, b in _FAST_W_RANGES:
+        if o < a:
+            return False
+        if o <= b:
+            return True
+    return False
+
+
+def _fast_w1(ch: str) -> int:
+    import unicodedata as _ud
+    o = ord(ch)
+    if 0xFE00 <= o <= 0xFE0F or o in (0x200B, 0x200C, 0x200D, 0x2060):
+        return 0
+    cat = _ud.category(ch)
+    if cat in ("Mn", "Me") or (cat == "Cf" and o != 0xAD) or 0x1160 <= o <= 0x11FF:
+        return 0
+    return 2 if _ud.east_asian_width(ch) in ("W", "F") else 1
+
+
+def _fast_wcwidth(ch: str) -> int:
+    """wcwidth.wcwidth(ch) 와 같은 값 — 증명된 구역은 내장 계산 · 그 밖은 wcwidth (없으면 종전 대체 규칙)."""
+    if _fast_safe(ord(ch)):
+        return _fast_w1(ch)
+    try:
+        from wcwidth import wcwidth as _w
+        return _w(ch)
+    except Exception:  # noqa: BLE001
+        return 2 if ord(ch) > 0x2E7F else 1
+
+
+def _fast_wcswidth(s: str) -> int:
+    """wcwidth.wcswidth(s) 와 같은 값 — 모든 글자가 증명된 구역이고 결합 규칙(VS15·폭 1 글자 뒤 VS16)이 없을 때만 내장 계산."""
+    import unicodedata as _ud
+    total, prev = 0, None
+    for ch in s:
+        o = ord(ch)
+        if not _fast_safe(o) or o in (0xFE0E, 0x200D) or (o == 0xFE0F and (prev is None or _ud.east_asian_width(prev) not in ("W", "F"))):
+            try:
+                from wcwidth import wcswidth as _ws
+                return _ws(s)
+            except Exception:  # noqa: BLE001
+                return sum(2 if _ud.east_asian_width(c) in ("W", "F") else 1 for c in s)
+        total += _fast_w1(ch)
+        prev = ch
+    return total
 
 
 _GIT_CACHE_TTL = 3.0
@@ -220,6 +274,77 @@ def _cached_cmd(cwd, key, argv, ttl):
             except Exception:
                 pass  # noqa: BLE001
     return r.returncode, r.stdout, 0
+
+
+_HEAVY_TTL_FILE = "statusline-ttl-cache.json"
+
+
+def _heavy_ttl() -> float:
+    """R425 무거운 계산(최근 로그·통제·비용) 재사용 시간(초) · STATUSLINE_HEAVY_TTL 로 조정 · 0 = 끔."""
+    try:
+        return max(0.0, float(os.environ.get("STATUSLINE_HEAVY_TTL", "30")))
+    except ValueError:
+        return 30.0
+
+
+def _ttl_value(cwd, key, fn):
+    """R425 렌더(프로세스)마다 다시 하던 무거운 계산을 _heavy_ttl() 초 동안 재사용 — _cached_cmd 와 같은 방식
+    (cwd/.claude/state 의 JSON · 성공 값만 저장 · 임시 파일 + os.replace 원자 쓰기 · 읽기·쓰기 실패 = 그냥 계산).
+    None(미측정) 은 저장하지 않는다 — 미측정이 30초 동안 굳지 않게."""
+    import time as _t
+    ttl = _heavy_ttl()
+    if ttl <= 0 or not cwd:
+        return fn()
+    f = os.path.join(cwd, ".claude", "state", _HEAVY_TTL_FILE)
+    try:
+        with open(f, "r", encoding="utf-8") as _f:
+            c = json.load(_f)
+    except Exception:  # noqa: BLE001
+        c = {}
+    e = c.get(key) if isinstance(c, dict) else None
+    now = _t.time()
+    if isinstance(e, dict) and 0 <= now - float(e.get("ts", 0)) < ttl and "v" in e:
+        return e["v"]
+    v = fn()
+    if v is None or not os.path.isdir(os.path.dirname(f)):
+        return v
+    c = c if isinstance(c, dict) else {}
+    c[key] = {"ts": now, "v": v}
+    _tmp = f"{f}.{os.getpid()}.tmp"
+    try:
+        with open(_tmp, "w", encoding="utf-8") as _f:
+            json.dump(c, _f, ensure_ascii=False)
+        os.replace(_tmp, f)
+    except Exception:  # noqa: BLE001
+        try:
+            os.remove(_tmp)
+        except Exception:  # noqa: BLE001
+            pass
+    return v
+
+
+def recent_log_issues(cwd: str):
+    """R425: _recent_log_issues_raw 를 _ttl_value 로 재사용 (반환 형태 그대로 tuple)."""
+    v = _ttl_value(cwd, "logs", lambda: (lambda r: list(r) if r is not None else None)(_recent_log_issues_raw(cwd)))
+    return tuple(v) if isinstance(v, list) else v
+
+
+def _control_line(cwd: str) -> str:
+    """R425: _control_line_raw 를 _ttl_value 로 재사용."""
+    return _ttl_value(cwd, "control", lambda: _control_line_raw(cwd))
+
+
+def cost_daily_ledger(cwd: str, model_id: str) -> dict:
+    """R425: 날짜별 비용 장부 갱신(대화 기록 스캔)을 _ttl_value 로 재사용 — 모델별 키."""
+    return _ttl_value(cwd, "cost_days|" + (model_id or ""), lambda: _cost_daily_ledger_raw(cwd, model_id))
+
+
+def session_cost(jsonl_path: str, model_id: str) -> float:
+    """R425: 세션 대화 기록 비용 스캔을 재사용 — 장부와 같은 나이로 맞춰 delta(공식값-기록 추정) 가 어긋나지 않게.
+    캐시 위치 = 그 대화 기록의 프로젝트(스크립트 기준 저장소 루트)."""
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    return _ttl_value(root, "session_cost|%s|%s" % (os.path.basename(jsonl_path or ""), model_id or ""),
+                      lambda: _session_cost_raw(jsonl_path, model_id))
 
 
 def _age_txt(sec):
@@ -433,11 +558,7 @@ def _fit_cells(line: str, cells: int) -> str:
     #   참고: wcwidth 가져오기 자체(렌더당 약 59ms)는 아래 칸 맞춤 계산이 늘 쓰므로 여기서 줄어들지 않는다 (11-23 프로파일)
     if sum(1 if ord(ch) < 0x1100 else 2 for ch in re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", line)) <= cells:
         return line
-    try:
-        from wcwidth import wcwidth as _wc
-    except Exception:
-        def _wc(ch):
-            return 2 if ord(ch) > 0x2E7F else 1
+    _wc = _fast_wcwidth   # R426: wcwidth 가져오기(렌더당 약 105ms) 대신 — 결과 동일 증명된 구역만 내장 계산 · 그 밖은 wcwidth
     parts = re.split(r"(\x1b\[[0-9;]*[A-Za-z])", line)
     if sum(max(_wc(ch), 0) for p in parts[::2] for ch in p) <= cells:
         return line
@@ -645,7 +766,7 @@ def _guess_edits(lines, cut: float, window: float = 7200):
     return n
 
 
-def _control_line(cwd: str) -> str:
+def _control_line_raw(cwd: str) -> str:
     """R270 통제 줄 — 기존 기록만 사용 (새 훅·감시 X) · 최근 24시간.
       승인차단 = logs/approval-gate.log 의 BLOCK 줄 (pytest 임시 폴더 시험 명령 제외)
       검증skip = logs/trace-events.jsonl 의 regression-gate 가 blocked·unknown 으로 끝난 횟수 (검증이 완료되지 않은 채 끝남)
@@ -710,7 +831,7 @@ def _control_line(cwd: str) -> str:
     return "[90m" + " · ".join(parts) + "[0m"
 
 
-def recent_log_issues(cwd: str):
+def _recent_log_issues_raw(cwd: str):
     """(critical, error, warn, repeat_max, top_source) — 줄 안 시각이 최근 24h 인 것만 센다.
 
     2026-10-06: 예전엔 «24h 안에 갱신된 로그의 마지막 500줄»을 시각 무관하게 셌고 WARN·skip 까지
@@ -906,7 +1027,7 @@ def _jsonl_cost(jsonl_path: str, default_model: str = "", ts_prefix: str = "") -
     return _scan_jsonl(jsonl_path, default_model, ts_prefix)[0]
 
 
-def session_cost(jsonl_path: str, model_id: str) -> float:
+def _session_cost_raw(jsonl_path: str, model_id: str) -> float:
     return _jsonl_cost(jsonl_path, model_id)
 
 
@@ -961,7 +1082,7 @@ _COST_DAILY_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 COST_AVG_DAYS = 30
 
 
-def cost_daily_ledger(cwd: str, model_id: str) -> dict:
+def _cost_daily_ledger_raw(cwd: str, model_id: str) -> dict:
     """R361 날짜별 비용 장부 {"YYYY-MM-DD": USD} — 이 프로젝트 대화 기록(jsonl) 비용을 날짜별로 남긴다.
 
     배경: 월·연 비용을 «지금 남아 있는 jsonl» 로만 더했는데 Claude Code 가 오래된 대화 기록을 정리해
@@ -2194,7 +2315,16 @@ def extra_gauges(cwd, data=None):
             # R264 (사용자 지시 "묻지 않아도 상태줄만 보고 알 수 있어야"): 같은 세션 미완료 현황을 맨 앞에 —
             #   잘려도 남게 · 원장에서 동적으로 (번호 고정 X) · 대기(승인 필요·차단)는 «다음» 과 분리 · 누적 완료 수는 뒤로
             _q = _ls.get("queue") or {}
-            if _q.get("remaining"):
+            # R428 (사용자 «헷갈려 · 끝난 것인지 안 끝난 것인지 모르잖아»): 남은 = 이번 세션 내가 할 일(번호) · 점검필요 = 외부 확인만 남음 ·
+            #   완료/보류 = 전체 누적 — 실행·대기·다음·검증·진행·범위외·오등록 은 뺀다 (요청 줄 값만 · 라벨·폭·위치 불변)
+            if "todo" in _q:
+                _td, _ck = _q.get("todo") or [], _q.get("check") or []
+                _ids = "·".join(_td[:3]) + (f"+{len(_td) - 3}" if len(_td) > 3 else "")
+                _c2 = "32" if not _td else ("31" if _ls["current_blocking"] else "33")
+                ledger_line = (f"\033[1;{_c2}m남은{len(_td)}" + (f" ({_ids})" if _ids else "") + "\033[0m"
+                               + f" · 점검필요{len(_ck)} · 완료 {_ls['completed']}/{_ls['total']}"
+                               + (f" · 보류{_ls['deferred']}" if _ls.get("deferred") else ""))
+            elif _q.get("remaining"):
                 # 요청 줄은 오른쪽 절반이라 실제 폭(186칸)에서 45칸 안팎만 보인다 → 짧게 · 중요한 순 (남은·실행·대기·다음)
                 _qp = [f"남은{_q['remaining']}", f"실행{_q['running'] or '-'}"]
                 if not _q.get("running") and _q.get("last"):
@@ -2644,7 +2774,7 @@ def main() -> None:
 
     # visible width (wcwidth · ANSI 제외) · col 통일용 (2026-10-16 사용자 명시)
     try:
-        from wcwidth import wcswidth as _wcs
+        _wcs = _fast_wcswidth   # R426 (위 _fast_wcwidth 설명)
         def _width(s):
             import re as _re
             plain = _re.sub(r"\[[0-9;]*[mG]", "", s)
@@ -2669,8 +2799,7 @@ def main() -> None:
     def align_label(label: str, target: int = None) -> str:
         """품질추세 8셀 기준 라벨 뒤 패딩 · target 명시 시 그 값 사용. ANSI 없는 순수 라벨만."""
         try:
-            from wcwidth import wcswidth as _wcs
-            w = _wcs(label)
+            w = _fast_wcswidth(label)   # R426
         except ImportError:
             import unicodedata as _ud
             w = sum(2 if _ud.east_asian_width(c) in ("W","F") else 1 for c in label)
@@ -2729,7 +2858,13 @@ def main() -> None:
     if _lim:
         tok_parts.append(SEP.join(_lim))
     tok_parts.append(clock)
-    out = [_row("토큰", SEP.join(tok_parts))]
+    # 2026-12-03 R421 사용자 지시: 토큰 줄은 입력창 위 띠(mod .claude/skills/token-band)로 옮겼다 → 상태줄에선 주석 처리(숨김).
+    #   동결 레이아웃이라 줄을 지우지 않고 원래 코드는 아래 주석으로 둔다. mod 가 없는 설치 대상은 토큰 줄을 그대로 보여 준다.
+    # out = [_row("토큰", SEP.join(tok_parts))]
+    #   STATUSLINE_NO_BAND=1 = 띠 무시(동결 11줄 배치 그대로) — design-gate·배치 계약 시험이 동결 기준을 검사할 때 씀 (띠는 이 PC 로컬 덧씌움)
+    _band = (os.environ.get("STATUSLINE_NO_BAND") != "1" and bool(cwd)
+             and os.path.isdir(os.path.join(cwd, ".claude", "skills", "token-band")))
+    out = [] if _band else [_row("토큰", SEP.join(tok_parts))]
 
     # 2026-10-16 사용자 명시 레이아웃 (재구성): 토큰 / 쌍쌍 / 품질+요청3 / 인프라단독+오류단독+쌍 / 비용
     _d = gauges.get("design") or ""
@@ -2746,7 +2881,8 @@ def main() -> None:
     _history = gauges.get("history") or ""
     cost = gauges.get("cost") or ""
     _fast = gauges.get("fast") or ""
-    if _trend and _fast:
+    # 2026-12-03 R421 사용자 지시: «fast on» 은 띠(mod token-band) 토큰 줄 끝으로 옮김 — 띠가 있으면 여기선 붙이지 않음 (band-lines.json 의 fast)
+    if _trend and _fast and not _band:
         _trend = f"{_trend} · {_fast}"
 
     # 그룹 1: 토큰 (단독) · 이미 out[0] 에 있음
@@ -2781,7 +2917,22 @@ def main() -> None:
     # 2026-10-19 사용자 "서브 1줄로 이력 안보여" — 서브 멀티 라인 + 이력 분리
     #   agent_str 가 \n 분리면 각 줄 _row 렌더 (첫 줄 서브 라벨 · 나머지 continuation)
     _agent_lines = _agents.split("\n") if _agents else [""]
-    if _agent_lines and _agent_lines[0]:
+    # 2026-12-03 R421 사용자 지시: 서브 줄도 입력창 위 띠(mod token-band)로 옮김 — 띠가 있으면 상태줄에선 숨기고
+    #   같은 내용(색 코드 그대로)을 band-lines.json 으로 넘긴다 (계산 정본은 여기 1곳 · mod 는 읽어서 그리기만).
+    if _band:
+        try:
+            import time
+            _bl = os.path.join(cwd, ".claude", "state", "band-lines.json")
+            _tmp = "%s.%d.tmp" % (_bl, os.getpid())
+            _sub = [x for x in _agent_lines if x] or ["\x1b[90m실행 중 없음\x1b[0m"]
+            with open(_tmp, "w", encoding="utf-8") as _f:
+                json.dump({"v": 1, "ts": time.time(), "sub": _sub, "fast": _fast}, _f, ensure_ascii=False)
+            os.replace(_tmp, _bl)
+        except Exception:  # noqa: BLE001 — 띠 자료 쓰기 실패 = 띠가 «집계 대기» 로 보임 (상태줄 출력은 그대로)
+            pass
+    if _band:
+        pass
+    elif _agent_lines and _agent_lines[0]:
         out.append(_row("서브", _agent_lines[0]))
         # 2026-10-27 사용자 명시 — continuation 보조 행 정렬 수정 (서브 FREEZE 대상 아님 · 보조 행만)
         # LABEL_WIDTH["서브"]=11 재사용 (하드코딩 X · _row 와 pipe col 매칭)

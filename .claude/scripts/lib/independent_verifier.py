@@ -1204,6 +1204,15 @@ def _pytest_chunked(cwd: Path, tests: List[str], timeout: int, res: Dict[str, An
         row["executed"] = len(term)
         missing, extra = sorted(set(expect) - ran), sorted(ran - set(expect))
         dups = sorted({x for x in term if term.count(x) > 1}) if len(term) != len(ran) else []
+        # 67차 P0 (66차 실측 오탐): 매개변수 id 에 수집 때 만든 값(임시 폴더 이름 등)이 들어가면 수집·실행 프로세스가 서로 다른 id 를
+        #   만들어 같은 시험 8건이 «누락 8 + 추가 8» 로 보였다. → 누락·추가가 전부 매개변수 시험이고 같은 함수별 개수가 정확히 같을 때만
+        #   «매개변수 id 비결정» 으로 따로 기록하고 대조에서 뺀다. 함수 이름이 다르거나·개수가 다르거나·매개변수 없는 id·중복 = 그대로 비정상.
+        if missing and extra and not dups and all("[" in x for x in missing + extra):
+            from collections import Counter as _Ctr
+            _fn = lambda x: x.split("[", 1)[0]   # noqa: E731
+            if _Ctr(map(_fn, missing)) == _Ctr(map(_fn, extra)):
+                row["param_id_unstable"] = {"tests": len(missing), "functions": sorted(set(map(_fn, missing)))[:5]}
+                missing, extra = [], []
         if rows is None:
             row["kind"] = "outcomes_unavailable"     # 실행 기록 플러그인이 동작 안 함 — 정확한 대조 불가 = 통과 아님
         elif rc == 1 and not f_:

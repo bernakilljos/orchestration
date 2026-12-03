@@ -162,6 +162,7 @@ def _render_with_gauges(monkeypatch, capsys, gauges, columns):
     m = _load("sl_contract", KIT / ".claude/scripts/statusline_context.py")
     monkeypatch.setattr(m, "extra_gauges", lambda *a, **k: dict(gauges))
     monkeypatch.setenv("COLUMNS", str(columns))
+    monkeypatch.setenv("STATUSLINE_NO_BAND", "1")   # R421: 동결 11줄 배치 계약 (띠 mod 는 PC 로컬)
     monkeypatch.setattr(sys, "stdin", __import__("io").StringIO("{}"))
     capsys.readouterr()
     m.main()
@@ -199,7 +200,7 @@ def test_r275_real_statusline_matches_committed_baseline():
     why = _has_operational_data()
     if why:
         pytest.skip(f"NOT_VERIFIED 운영 통합: {why} · 구조 계약은 test_r275_statusline_layout_contract_with_fixture 가 검증")
-    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(KIT), PYTHONIOENCODING="utf-8")
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(KIT), PYTHONIOENCODING="utf-8", STATUSLINE_NO_BAND="1")
     m = _load("dg_real", KIT / ".claude/scripts/design-gate.py")
     base = json.loads((KIT / ".claude/design-baseline/statusline.json").read_text(encoding="utf-8"))
     out = subprocess.run([sys.executable, "-X", "utf8", str(KIT / ".claude/scripts/statusline_context.py")], input=b"{}",
@@ -296,3 +297,64 @@ def test_r375_53_chdir_failure_keeps_single_root(monkeypatch, capsys, tmp_path):
     capsys.readouterr()
     norm = lambda x: os.path.normcase(os.path.abspath(x))
     assert norm(seen["cwd"]) == norm(seen["proc"]) == norm(other)
+
+
+def test_r426_fast_width_matches_wcwidth():
+    """R426 속도: 내장 폭 계산이 wcwidth 와 같은 값 (한 글자 전수 + 결합 이모지 섞은 무작위 문자열) · 상태줄 모듈 로드는 wcwidth 를 안 불러옴."""
+    wc = pytest.importorskip("wcwidth")
+    import random
+    import unicodedata as ud
+    m = _load("sl_r426", KIT / ".claude/scripts/statusline_context.py")
+    bad = [o for o in list(range(0x20, 0xD800)) + list(range(0xE000, 0x30000))
+           if ud.category(chr(o)) != "Cn" and m._fast_wcwidth(chr(o)) != wc.wcwidth(chr(o))]
+    assert bad == [], [hex(o) for o in bad[:10]]
+    pool = [chr(o) for a, b in m._FAST_W_RANGES for o in range(a, b + 1, 7) if ud.category(chr(o)) != "Cn"]
+    pool += ["‍", "️", "︎", "\U0001F3FB", "क", "ः", "\U0001F1F0", "👨‍👩‍👧", "⚠️", "₩"]
+    rnd = random.Random(426)
+    for _ in range(20000):
+        s = "".join(rnd.choice(pool) for _ in range(rnd.randint(1, 12)))
+        assert m._fast_wcswidth(s) == wc.wcswidth(s), repr(s)
+    # 역검증: 구역 밖 글자(데바나가리 결합 부호)는 원래 계산으로 넘어가 같은 값
+    assert m._fast_wcwidth("ः") == wc.wcwidth("ः")
+
+
+def test_r425_heavy_ttl_cache(monkeypatch, tmp_path):
+    """R425: 무거운 계산은 TTL 안에서 재사용 · None(미측정)은 저장 안 함 · TTL 0 = 매번 계산."""
+    m = _load("sl_r425", KIT / ".claude/scripts/statusline_context.py")
+    (tmp_path / ".claude" / "state").mkdir(parents=True)
+    calls = []
+    fn = lambda: (calls.append(1), {"n": len(calls)})[1]   # noqa: E731
+    monkeypatch.setenv("STATUSLINE_HEAVY_TTL", "30")
+    assert m._ttl_value(str(tmp_path), "k", fn) == {"n": 1}
+    assert m._ttl_value(str(tmp_path), "k", fn) == {"n": 1} and len(calls) == 1      # 재사용
+    none_calls = []
+    assert m._ttl_value(str(tmp_path), "u", lambda: none_calls.append(1)) is None
+    assert m._ttl_value(str(tmp_path), "u", lambda: none_calls.append(1)) is None and len(none_calls) == 2   # 미측정은 굳지 않음
+    monkeypatch.setenv("STATUSLINE_HEAVY_TTL", "0")
+    m._ttl_value(str(tmp_path), "k", fn)
+    assert len(calls) == 2                                                            # 0 = 끔
+
+
+def test_r421_band_hides_token_and_sub_rows(monkeypatch, capsys, tmp_path):
+    """R421: 띠 mod(.claude/skills/token-band)가 있으면 토큰·서브 줄을 숨기고 band-lines.json 에 서브·fast 를 남김 ·
+    STATUSLINE_NO_BAND=1 이면 동결 11줄 그대로 (역검증)."""
+    m = _load("sl_r421", KIT / ".claude/scripts/statusline_context.py")
+    (tmp_path / ".claude" / "skills" / "token-band").mkdir(parents=True)
+    (tmp_path / ".claude" / "state").mkdir(parents=True)
+    g = dict(_GAUGE_FIXTURE, fast="\x1b[32mfast on\x1b[0m")
+    monkeypatch.setattr(m, "extra_gauges", lambda *a, **k: dict(g))
+    monkeypatch.setenv("COLUMNS", "250")
+    data = json.dumps({"session_id": "t", "cwd": str(tmp_path), "workspace": {"current_dir": str(tmp_path)}})
+
+    def render(no_band):
+        monkeypatch.setenv("STATUSLINE_NO_BAND", "1" if no_band else "0")
+        monkeypatch.setattr(sys, "stdin", __import__("io").StringIO(data))
+        capsys.readouterr()
+        m.main()
+        return capsys.readouterr().out
+    out = render(False)
+    assert "토큰" not in out and "서브" not in out and "fast on" not in out and "이력" in out
+    bl = json.loads((tmp_path / ".claude" / "state" / "band-lines.json").read_text(encoding="utf-8"))
+    assert bl["sub"] and "fast on" in bl["fast"]
+    full = render(True)
+    assert "토큰" in full and "서브" in full and len(full.splitlines()) == len(out.splitlines()) + 2

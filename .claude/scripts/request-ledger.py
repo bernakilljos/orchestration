@@ -632,7 +632,11 @@ def queue_view(reqs: list, cur) -> dict:
         if cur.get("status") == "verified":
             _lab = {"PARTIAL": "부분", "BLOCKED": "차단", "FAIL": "실패"}.get(cur.get("verification"), "검증")
         last = cur["id"] + _lab
-    return {"remaining": len(open_), "running": running, "last": last,
+    # R428 (사용자 «끝난 것인지 안 끝난 것인지 모르잖아» · «점검 필요하면 보류 옆에 점검필요 숫자»):
+    #   todo = 이번 세션에서 Claude 가 아직 할 일 · check = 점검필요(승인·차단·외부 확인만 남음) — 상태줄 요청 줄이 이 둘로 보인다
+    todo = [r["id"] for r in open_ if not _why(r)]
+    check = [r["id"] for r in open_ if _why(r)]
+    return {"remaining": len(open_), "running": running, "last": last, "todo": todo, "check": check,
             "next": [_tag(r) for r in open_ if r is not cur and not _why(r)],
             "waiting": [f"{r['id']} {_why(r)}" for r in open_ if r is not cur and _why(r)],
             "oldest": open_[0]["id"] if open_ else ""}

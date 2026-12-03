@@ -955,3 +955,45 @@ def test_66_collect_with_ini_verbose_addopts_and_rootdir_paths(tmp_path, monkeyp
     monkeypatch.setattr(iv, "_test_bases", lambda cwd: [cwd, sub])
     ids, where, rc, summ = iv._pytest_collect(root, ["sub/tests"], 120)
     assert rc == 0 and ids == ["tests/test_a.py::test_one"] and where[ids[0]] == "sub/tests/test_a.py"
+
+
+def _param_repo(tmp_path):
+    d = tmp_path / "prepo" / "tests"
+    d.mkdir(parents=True)
+    (d / "test_p.py").write_text("import pytest\n\n@pytest.mark.parametrize('x', ['a', 'b'])\ndef test_p(x):\n    assert x\n",
+                                 encoding="utf-8")
+    (d / "test_q.py").write_text("def test_ok():\n    assert True\n", encoding="utf-8")
+    return tmp_path / "prepo"
+
+
+@pytest.mark.parametrize("mode,ok", [("same_fn_new_ids", True), ("other_fn", False), ("count_differs", False),
+                                     ("plain_id_renamed", False)])
+def test_67_param_id_unstable_vs_real_mismatch(tmp_path, monkeypatch, mode, ok):
+    """67차 P0 (66차 실측 오탐): 같은 함수·같은 개수로 매개변수 id 만 달라진 것 = 비결정 id (통과 · 따로 기록) ·
+    다른 함수·개수 차이·매개변수 없는 id 의 이름 변경 = 그대로 nodeid_mismatch."""
+    import independent_verifier as iv
+    monkeypatch.setenv("ORCA_GATE_MEM_WAIT_SEC", "0")
+    monkeypatch.setenv("ORCA_GATE_CHUNKS", "1")
+    monkeypatch.setattr(sb, "commit_memory", lambda: cm(70.0, free=6.0, phys=6.0))
+
+    def run(args):
+        ids = ["tests/test_p.py::test_p[a]", "tests/test_p.py::test_p[b]", "tests/test_q.py::test_ok"]
+        if mode == "same_fn_new_ids":
+            ids[:2] = ["tests/test_p.py::test_p[a-tmp9]", "tests/test_p.py::test_p[b-tmp9]"]
+        elif mode == "other_fn":
+            ids[:2] = ["tests/test_p.py::test_z[a]", "tests/test_p.py::test_z[b]"]
+        elif mode == "count_differs":
+            ids[:2] = ["tests/test_p.py::test_p[a-tmp9]"]
+        else:
+            ids[2] = "tests/test_q.py::test_renamed"
+        rows = [{"id": x, "when": "call", "outcome": "passed"} for x in ids]
+        return set(), "%d passed" % len(rows), 0, rows, 0.5, 5
+    monkeypatch.setattr(iv, "_pytest_batch", _fake_batch([run]))
+    res = {}
+    fails, summary, rc = iv._pytest_chunked(_param_repo(tmp_path), ["tests"], 300, res, need_gb=3.8)
+    rows = res["chunked"]["batch_results"]
+    if ok:
+        assert rc == 0 and rows[0]["kind"] == "ok", (rc, rows)
+        assert rows[0]["param_id_unstable"] == {"tests": 2, "functions": ["tests/test_p.py::test_p"]}
+    else:
+        assert rc == 3 and rows[0]["kind"] == "nodeid_mismatch" and "param_id_unstable" not in rows[0], (rc, rows)
