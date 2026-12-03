@@ -45,6 +45,10 @@ def _writes_itself(text: str, fname: str) -> bool:
             continue
         if ("open(" in line and re.search(r"""['"][wa]b?\+?['"]""", line)) or ".write_text(" in line:
             return True
+        # 2026-12-04: 임시 파일에 쓴 뒤 원자 교체(os.replace(tmp, 대상) · shutil.move) 도 쓰기 —
+        #   statusline_context.py 의 band-lines.json 이 이 형식이라 'hook 미연결' 오탐이 매 세션 FAIL 로 찍혔다.
+        if any(re.search(r"(?:os\.replace|os\.rename|shutil\.move)\([^,]+,\s*" + n + r"\s*\)", line) for n in names[1:]):
+            return True
     return False
 
 
