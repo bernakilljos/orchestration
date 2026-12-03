@@ -2,6 +2,7 @@
 정상·저메모리·회복·진동(히스테리시스)·작업 비용·여유 중복 소비·측정 불가·정책값 검증·상태 기록(잠금·미래 시각)·
 호출부(broker 접수 중 재판정·회귀 게이트 절대 여유·run_dag wave 재판정) 정합. (2026-11-28 독립 검토 864fda9d 반례 포함)"""
 import json
+import os
 import sys
 import threading
 from pathlib import Path
@@ -958,42 +959,57 @@ def test_66_collect_with_ini_verbose_addopts_and_rootdir_paths(tmp_path, monkeyp
 
 
 def _param_repo(tmp_path):
+    """모듈을 불러올 때 tempfile.mkdtemp 경로를 매개변수 id 에 넣는 시험 (66차 실측 오탐과 같은 구조) + 고정 매개변수 시험."""
     d = tmp_path / "prepo" / "tests"
     d.mkdir(parents=True)
-    (d / "test_p.py").write_text("import pytest\n\n@pytest.mark.parametrize('x', ['a', 'b'])\ndef test_p(x):\n    assert x\n",
-                                 encoding="utf-8")
-    (d / "test_q.py").write_text("def test_ok():\n    assert True\n", encoding="utf-8")
+    src = ["import tempfile", "import pytest", "D = tempfile.mkdtemp(prefix='agd-')", "",
+           "@pytest.mark.parametrize('x', [D + '/a', D + '/b'])", "def test_p(x):", "    assert x", "",
+           "@pytest.mark.parametrize('y', ['k', 'm'])", "def test_s(y):", "    assert y", ""]
+    (d / "test_p.py").write_text(chr(10).join(src), encoding="utf-8")
     return tmp_path / "prepo"
 
 
-@pytest.mark.parametrize("mode,ok", [("same_fn_new_ids", True), ("other_fn", False), ("count_differs", False),
-                                     ("plain_id_renamed", False)])
-def test_67_param_id_unstable_vs_real_mismatch(tmp_path, monkeypatch, mode, ok):
-    """67차 P0 (66차 실측 오탐): 같은 함수·같은 개수로 매개변수 id 만 달라진 것 = 비결정 id (통과 · 따로 기록) ·
-    다른 함수·개수 차이·매개변수 없는 id 의 이름 변경 = 그대로 nodeid_mismatch."""
+@pytest.mark.parametrize("mode,ok", [("real_tmp_path", True), ("same_fn_other_params", False), ("other_fn", False),
+                                     ("normalized_duplicate", False), ("plain_id_renamed", False)])
+def test_69_stable_nodeid_contract(tmp_path, monkeypatch, mode, ok):
+    """69차 P0: 임시 폴더 이름(mkdtemp 무작위)만 다른 id = 안정 식별로 1:1 대응 → 통과(volatile_tmp_ids 기록) ·
+    같은 함수·같은 개수라도 다른 사례·다른 함수·정규화 후 중복·고정 id 이름 변경 = nodeid_mismatch."""
+    import tempfile
     import independent_verifier as iv
     monkeypatch.setenv("ORCA_GATE_MEM_WAIT_SEC", "0")
     monkeypatch.setenv("ORCA_GATE_CHUNKS", "1")
     monkeypatch.setattr(sb, "commit_memory", lambda: cm(70.0, free=6.0, phys=6.0))
+    repo = _param_repo(tmp_path)
+    ids0, _w, _rc, _s = iv._pytest_collect(repo, ["tests"], 120)
+    p_ids = [x for x in ids0 if "::test_p[" in x]
+    assert len(p_ids) == 2 and all("agd-" in x for x in p_ids)
+    other = tempfile.mkdtemp(prefix="agd-")                  # 실행 프로세스가 만든 다른 임시 폴더 (같은 접두어)
+
+    def swap(x):
+        import re
+        return re.sub(r"agd-[a-z0-9_]{8}", os.path.basename(other), x)
 
     def run(args):
-        ids = ["tests/test_p.py::test_p[a]", "tests/test_p.py::test_p[b]", "tests/test_q.py::test_ok"]
-        if mode == "same_fn_new_ids":
-            ids[:2] = ["tests/test_p.py::test_p[a-tmp9]", "tests/test_p.py::test_p[b-tmp9]"]
+        ids = list(ids0)
+        if mode == "real_tmp_path":
+            ids = [swap(x) if "::test_p[" in x else x for x in ids]
+        elif mode == "same_fn_other_params":
+            ids = [x.replace("::test_s[k]", "::test_s[z]").replace("::test_s[m]", "::test_s[w]") for x in ids]
         elif mode == "other_fn":
-            ids[:2] = ["tests/test_p.py::test_z[a]", "tests/test_p.py::test_z[b]"]
-        elif mode == "count_differs":
-            ids[:2] = ["tests/test_p.py::test_p[a-tmp9]"]
+            ids = [swap(x).replace("::test_p[", "::test_q[") for x in ids]
+        elif mode == "normalized_duplicate":
+            ids = [swap(p_ids[0]) if "::test_p[" in x else x for x in ids]      # 두 사례가 같은 사례 하나로
         else:
-            ids[2] = "tests/test_q.py::test_renamed"
+            ids = [swap(x) if "::test_p[" in x else x.replace("::test_s[k]", "::test_s_renamed[k]") for x in ids]
         rows = [{"id": x, "when": "call", "outcome": "passed"} for x in ids]
         return set(), "%d passed" % len(rows), 0, rows, 0.5, 5
     monkeypatch.setattr(iv, "_pytest_batch", _fake_batch([run]))
     res = {}
-    fails, summary, rc = iv._pytest_chunked(_param_repo(tmp_path), ["tests"], 300, res, need_gb=3.8)
+    fails, summary, rc = iv._pytest_chunked(repo, ["tests"], 300, res, need_gb=3.8)
     rows = res["chunked"]["batch_results"]
+    os.rmdir(other)
     if ok:
         assert rc == 0 and rows[0]["kind"] == "ok", (rc, rows)
-        assert rows[0]["param_id_unstable"] == {"tests": 2, "functions": ["tests/test_p.py::test_p"]}
+        assert rows[0]["volatile_tmp_ids"]["tests"] == 2
     else:
-        assert rc == 3 and rows[0]["kind"] == "nodeid_mismatch" and "param_id_unstable" not in rows[0], (rc, rows)
+        assert rc == 3 and rows[0]["kind"] == "nodeid_mismatch" and "volatile_tmp_ids" not in rows[0], (rc, rows)

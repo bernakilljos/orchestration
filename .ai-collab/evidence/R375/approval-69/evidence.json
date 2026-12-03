@@ -1,0 +1,61 @@
+{
+ "generated": "2026-12-03T13:25:28",
+ "review": "69차 독립 검토 ec087ef4 (reviewed_commit 2bcbc0ce)",
+ "reverse_verification_on_6f556d3a": {
+  "approval": [
+   "test_r69_routine_checks_run_existing_push_validation FAIL",
+   "test_r69_trusted_intent_requires_command_scope_session FAIL",
+   "test_r69_secret_scan_not_skipped_by_cd_prefix FAIL"
+  ],
+  "nodeid": [
+   "test_69_stable_nodeid_contract[real_tmp_path-True] FAIL (새 기록 키 없음)",
+   "test_69_stable_nodeid_contract[same_fn_other_params-False] FAIL (같은 함수·같은 개수 다른 사례를 통과시킴 = 검토 반례 재현)"
+  ]
+ },
+ "after": {
+  "approval_r68_r69": "6 passed",
+  "nodeid_69_plus_66": "10 passed"
+ },
+ "intent_counterexamples_rejected": [
+  "부정",
+  "30분 지남",
+  "미래 시각",
+  "훅 피드백(isMeta)",
+  "사람 입력 아님",
+  "붙여 넣은 글",
+  "도구 출력",
+  "최신 언급이 부정",
+  "질문",
+  "단순 언급",
+  "다른 저장소",
+  "다른 브랜치",
+  "다른 세션",
+  "조건",
+  "깨진 줄·시각 없음",
+  "훅 session_id 없음",
+  "대상 없는 삭제 지시"
+ ],
+ "routine_checks_rejected": [
+  "명령 브랜치가 현재 브랜치와 다름",
+  "해시 지정 push(기존 _push_head 거부)",
+  "분리 HEAD",
+  "HEAD 없음"
+ ],
+ "secret_scan": "cd 접두사 push 도 검사 (종전 건너뜀) · pre_commit_secrets·block_file_deletion 은 승인 훅과 별도 실행(디스패처가 PRE 훅을 각각 실행하고 하나라도 rc 2 면 차단)",
+ "duplicate_confirmation_survey_7d": {
+  "denominator": 46,
+  "edit_write": "승인 게이트 대상 아님 (Bash·PowerShell 만) → 중복 확인 0",
+  "test_run_only": 0,
+  "test_with_delete": 1,
+  "capture_with_delete": 2,
+  "delete": 13,
+  "push": 8,
+  "note": "운영 approval-gate.log 2026-11-27~12-03 · 위험 정책 확대 없음"
+ },
+ "not_measured": [
+  "실제 허용 작업 성공률·지연(다음 세션 실사용)",
+  "허용 transcript/PNG manifest",
+  "16GB 동일 작업량 비교",
+  "전체 분할 성공 재실측"
+ ]
+}
