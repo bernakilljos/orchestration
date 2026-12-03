@@ -35,6 +35,7 @@ from __future__ import annotations
 import os
 import sys
 import json
+import re
 import sqlite3
 import time
 from pathlib import Path
@@ -498,6 +499,218 @@ def summary_report(project_path: str = "") -> Dict[str, Any]:
     }
 
 
+# ── R375 71~72차 수직 기능 1: 제품 분류 → 적용 지표 → WBS → dry-run (기존 discovery 확장 · 제품명 하드코딩 X) ──
+# 판정 근거 = 대상의 실제 manifest·진입점·파일 구성 (이름·경로로 분기하지 않음) · 쓰기 없음 (dry-run) · 사용자 override 파일 존중.
+_WEB_DEPS = ("react", "vue", "svelte", "next", "nuxt", "@angular/core", "vite", "express", "fastapi", "flask", "django",
+             "spring-boot-starter-web", "microsoft.aspnetcore")
+_DOC_EXT = (".md", ".docx", ".pptx", ".pdf", ".txt", ".rst", ".xlsx")
+_CODE_EXT_P = (".py", ".js", ".ts", ".tsx", ".jsx", ".cs", ".java", ".go", ".rs", ".vue", ".kt", ".cpp", ".c")
+_SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "__pycache__", "dist", "build", "bin", "obj", ".claude", ".ai-collab", "target"}
+OVERRIDE_FILE = ".claude/product-profile.json"     # 대상 고유 override (kind·indicators.exclude) — 전파가 덮지 않는 대상 소유 파일
+
+
+def _walk_files(root: Path, limit: int = 4000):
+    n = 0
+    for dp, dns, fns in os.walk(root):
+        dns[:] = [d for d in dns if d not in _SKIP_DIRS and not d.startswith(".")]
+        for f in fns:
+            n += 1
+            if n > limit:
+                return
+            yield Path(dp) / f
+
+
+_MANIFESTS = ("package.json", "pyproject.toml", "pom.xml", "build.gradle", "go.mod", "Cargo.toml")
+_WEB_CODE = re.compile(r"(?m)^\s*(?:from|import)\s+(fastapi|flask|aiohttp|django|uvicorn|starlette|http\.server|tornado)|"
+                       r"@(?:RestController|Controller|RequestMapping|GetMapping)|app\.(?:get|post|listen)\(|"
+                       r"\[(?:ApiController|HttpGet|Route)|createServer\(|express\(\)")
+
+
+def _manifest_flags(m: Path, rel: str, ev: List[str], entries: List[str]) -> tuple:
+    """manifest 1개 → (web, cli, lib) · 근거는 ev·entries 에 (상대 경로 포함)."""
+    web = cli = lib = False
+    try:
+        t = m.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return web, cli, lib
+    low = t.lower()
+    if m.name == "package.json":
+        try:
+            d = json.loads(t)
+        except ValueError:
+            d = {}
+        deps = {k.lower() for sec in ("dependencies", "devDependencies") for k in (d.get(sec) or {})}
+        hit = sorted(deps & set(_WEB_DEPS))
+        if hit:
+            web = True
+            ev.append(f"{rel} 웹 의존성: " + ", ".join(hit[:4]))
+        if d.get("bin"):
+            cli = True
+            entries.append(rel + ":bin")
+        if d.get("main") or d.get("exports"):
+            lib = True
+    elif m.name == "pyproject.toml":
+        if "[project.scripts]" in t or "[tool.poetry.scripts]" in t:
+            cli = True
+            entries.append(rel + ":scripts")
+        elif "[project]" in t:
+            lib = True
+    elif m.name.startswith("requirements") or m.name in ("pom.xml", "build.gradle") or m.suffix == ".csproj":
+        hit = [w for w in ("fastapi", "flask", "django", "aiohttp", "spring-boot-starter-web", "microsoft.net.sdk.web", "aspnetcore")
+               if w in low]
+        if hit:
+            web = True
+            ev.append(f"{rel} 웹 의존성: " + ", ".join(hit))
+        elif m.suffix == ".csproj" and "<outputtype>exe</outputtype>" in low:
+            cli = True
+            entries.append(rel + ":Exe")
+        elif m.name in ("pom.xml", "build.gradle") or m.suffix == ".csproj":
+            lib = True
+    return web, cli, lib
+
+
+def classify_product(project_path: str) -> Dict[str, Any]:
+    """대상의 실제 구성으로 제품 형태 판정 — kind ∈ web·cli·library·docs·mixed·unknown · 근거(evidence)·진입점·manifest 함께.
+    manifest 는 3단계 하위 폴더까지 (모노레포·백엔드/화면 분리 구성) · 코드의 서버 import·라우트 표기도 웹 근거 ·
+    override(.claude/product-profile.json 의 kind)가 있으면 그것을 쓰되 관측과 다르면 conflict 로 남긴다."""
+    pp = Path(project_path).resolve()
+    if not pp.is_dir():
+        return {"ok": False, "reason": f"폴더 없음: {pp}", "kind": "unknown"}
+    ev: List[str] = []
+    manifests: List[str] = []
+    entries: List[str] = []
+    web = cli = lib = False
+    n_doc = n_code = html_pages = 0
+    web_code: List[str] = []
+    scripts: List[str] = []
+    py_cli: List[str] = []
+    for f in _walk_files(pp):
+        rel = str(f.relative_to(pp)).replace("\\", "/")
+        depth = rel.count("/")
+        ext = f.suffix.lower()
+        if depth <= 3 and (f.name in _MANIFESTS or f.name.startswith("requirements") and ext == ".txt" or ext == ".csproj"):
+            manifests.append(rel)
+            w, c_, l_ = _manifest_flags(f, rel, ev, entries)
+            web, cli, lib = web or w, cli or c_, lib or l_
+        if ext in _DOC_EXT:
+            n_doc += 1
+        elif ext in _CODE_EXT_P:
+            n_code += 1
+            if len(web_code) < 5 or len(entries) < 8:
+                try:
+                    head = f.read_text(encoding="utf-8", errors="replace")[:30000]
+                except OSError:
+                    head = ""
+                if len(web_code) < 5 and _WEB_CODE.search(head):
+                    web_code.append(rel)
+                if ext == ".py" and "__main__" in head and ("argparse" in head or "sys.argv" in head) and len(py_cli) < 8:
+                    py_cli.append(rel)
+        elif ext in (".html", ".htm"):
+            html_pages += 1
+        elif ext in (".bat", ".ps1", ".sh", ".cmd") and depth <= 1:
+            scripts.append(rel)
+    if web_code:
+        web = True
+        ev.append("서버·라우트 코드: " + ", ".join(web_code[:3]))
+    if html_pages and n_code and not web:
+        web = True
+        ev.append(f"화면 html {html_pages}개 + 코드 (정적 화면)")
+    # 웹 제품 안의 명령줄 도구(시험·증거·배포 보조)는 제품 형태가 아니다 — 웹 근거가 있으면 manifest 가 선언한 CLI 만 CLI 로 본다
+    if py_cli and not web:
+        cli = True
+        entries += py_cli
+        ev.append("명령줄 진입점: " + ", ".join(py_cli[:3]))
+    elif py_cli:
+        ev.append(f"웹 제품 안 명령줄 도구 {len(py_cli)}개 (형태 판정 제외)")
+    if scripts and not cli:
+        entries += scripts[:4]
+        if not web:
+            cli = True
+            ev.append("실행 스크립트: " + ", ".join(scripts[:3]))
+    kinds = [k for k, on in (("web", web), ("cli", cli)) if on]
+    if not kinds and lib:
+        kinds = ["library"]
+    if kinds:
+        kind = kinds[0] if len(kinds) == 1 else "mixed"
+    elif n_doc and n_doc >= max(1, n_code) * 3:
+        kind = "docs"
+        ev.append(f"문서 {n_doc}개 · 코드 {n_code}개")
+    else:
+        kind = "unknown"
+        ev.append(f"판정 근거 부족 (manifest {len(manifests)} · 코드 {n_code} · 문서 {n_doc})")
+    out = {"ok": True, "path": str(pp), "kind": kind, "observed_kind": kind, "kinds": kinds, "manifests": sorted(set(manifests))[:20],
+           "entrypoints": entries[:8], "files": {"code": n_code, "docs": n_doc, "html": html_pages}, "evidence": ev,
+           "ai_workflow": (pp / ".claude").is_dir()}
+    ov = _read_override(pp)
+    if ov.get("kind"):
+        out["kind"] = ov["kind"]
+        out["override"] = {"kind": ov["kind"], "file": OVERRIDE_FILE}
+        if ov["kind"] != kind:
+            out["conflict"] = f"override {ov['kind']} ≠ 관측 {kind} — override 사용 · 관측 근거 보존"
+    return out
+
+
+def _read_override(pp: Path) -> Dict[str, Any]:
+    f = pp / OVERRIDE_FILE
+    try:
+        d = json.loads(f.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(d, dict):
+        return {}
+    k = d.get("kind")
+    ok_k = k if k in ("web", "cli", "library", "docs", "mixed") else None
+    ex = [x for x in (d.get("indicators") or {}).get("exclude", []) if isinstance(x, str)] if isinstance(d.get("indicators"), dict) else []
+    return {"kind": ok_k, "exclude": ex}
+
+
+# 지표 = 기존 측정 정본 quality-baseline.py 의 M01~M07 (새 지표 생성 X) — 적용 조건만 제품 형태로 판정 · 값은 측정 전 UNKNOWN
+_INDICATORS = (
+    ("M01", "모델 선택·대체 성공", lambda c: c["ai_workflow"], "AI 개발 흐름(.claude) 있음", "AI 개발 흐름 없음"),
+    ("M02", "AI 행동 holdout 판정", lambda c: c["ai_workflow"], "AI 개발 흐름 있음", "AI 개발 흐름 없음"),
+    ("M03", "응답 시간 p95", lambda c: c["kind"] in ("web", "cli", "mixed"), "실행 진입점 있음", "실행 진입점 없는 형태"),
+    ("M04", "CPU·최대 RSS", lambda c: c["kind"] in ("web", "cli", "mixed", "library"), "실행 코드 있음", "실행 코드 없음"),
+    ("M05", "토큰 사용", lambda c: c["ai_workflow"], "AI 개발 흐름 있음", "AI 개발 흐름 없음"),
+    ("M06", "Hook 실행 성공·부하", lambda c: c["ai_workflow"], "AI 개발 흐름 있음", "AI 개발 흐름 없음"),
+    ("M07", "운영 시나리오(설치·복구·격리)", lambda c: c["kind"] != "unknown", "형태 판정됨", "형태 미확인 — 먼저 분류"),
+)
+# WBS = 71차 공통 개발 방법론 단계 · 형태별 적용 (CLI·문서에 웹 UI/DB/다중 사용자 강제 X)
+_WBS = (
+    ("W1", "제품 발견 (목적·요구·manifest·진입점·업무 기능·데이터·외부 연동·환경·위험)", ("web", "cli", "library", "docs", "mixed", "unknown")),
+    ("W2", "WBS·의존성·완료 기준", ("web", "cli", "library", "docs", "mixed")),
+    ("W3", "아키텍처·프레임워크 (기존 구조 보존)", ("web", "cli", "library", "mixed")),
+    ("W4", "공통 기반 재사용", ("web", "cli", "library", "mixed")),
+    ("W5a", "화면·라우트·메뉴·권한·CRUD·상태", ("web", "mixed")),
+    ("W5b", "CLI 명령·오류·종료 코드·도움말", ("cli", "mixed")),
+    ("W5c", "API·데이터 매핑", ("web", "library", "mixed")),
+    ("W5d", "문서 품질 (구조·정확성·출처 연결)", ("docs",)),
+    ("W6", "품질·제품화 검증 (적용 지표 실측)", ("web", "cli", "library", "docs", "mixed")),
+    ("W7", "설치·배포·복구·운영", ("web", "cli", "library", "mixed")),
+    ("W8", "지속 개선 (재발 경험 기록·조회)", ("web", "cli", "library", "docs", "mixed")),
+)
+
+
+def product_plan(project_path: str) -> Dict[str, Any]:
+    """dry-run 계획 — 분류 → 적용 지표(적용/비적용 사유 · 값 UNKNOWN) → 형태별 WBS. 대상에 아무것도 쓰지 않는다 (멱등)."""
+    c = classify_product(project_path)
+    if not c.get("ok"):
+        return {"ok": False, "classification": c}
+    ex = set(_read_override(Path(c["path"])).get("exclude", []))
+    ind = []
+    for mid, name, cond, yes, no in _INDICATORS:
+        if mid in ex:
+            ind.append({"id": mid, "name": name, "applies": False, "reason": f"사용자 override 제외 ({OVERRIDE_FILE})", "value": "N/A"})
+        elif cond(c):
+            ind.append({"id": mid, "name": name, "applies": True, "reason": yes, "value": "UNKNOWN", "status": "미측정"})
+        else:
+            ind.append({"id": mid, "name": name, "applies": False, "reason": no, "value": "N/A"})
+    wbs = [{"id": wid, "step": step, "status": "UNKNOWN"} for wid, step, kinds in _WBS if c["kind"] in kinds]
+    applied = [i for i in ind if i["applies"]]
+    return {"ok": True, "dry_run": True, "classification": c, "indicators": ind,
+            "denominator": {"applicable": len(applied), "total": len(ind), "measured": 0},
+            "wbs": wbs, "writes": [], "note": "계획만 — 대상 파일 변경 없음 · 지표 값은 실측 전 UNKNOWN (점수 생성 X)"}
+
+
 def main(argv):
     if len(argv) < 2:
         print("usage: tech_discovery.py {analyze|domain-list|evidence|gap|coverage|summary|ensure}")
@@ -519,6 +732,13 @@ def main(argv):
                              "ORDER BY candidate_id DESC LIMIT 30").fetchall()
         print(json.dumps(rows, ensure_ascii=False, indent=2))
         return 0
+    if cmd in ("classify", "plan"):
+        if len(argv) < 3:
+            print(f"usage: tech_discovery.py {cmd} <project_path>")
+            return 2
+        r = classify_product(argv[2]) if cmd == "classify" else product_plan(argv[2])
+        print(json.dumps(r, ensure_ascii=False, indent=2))
+        return 0 if r.get("ok") else 1
     if cmd == "ensure":
         _ensure_schema()
         print("[tech_discovery] schema ensured · 20 seed domains loaded")

@@ -379,3 +379,48 @@ def test_r375_73_width_single_source_and_fallback_matches_wcwidth():
         assert sc.cell_width(s) == dg._cells(s) == wc.wcswidth(s), s
     assert sc.cell_width("\x1b[31m토큰\x1b[0m\x07") == 4 and sc.cell_width("\x1b[18G│ x") == 3
     assert sc._fallback_wcswidth("a\x07") == -1                          # wcswidth 와 같은 제어 문자 신호 (cell_width 는 제거 후 측정)
+
+
+_FIXED78 = {"토큰": 4, "🧠️ 토큰": 7, "a️": 1, "⚠️": 2, "1️⃣": 2, "#️⃣": 2,
+            "\U0001f468‍\U0001f469‍\U0001f467": 2, "\U0001f1f0\U0001f1f7": 2, "\U0001f1f0\U0001f1f7\U0001f1ef\U0001f1f5": 4,
+            "\U0001f1f0": 2, "\U0001f44d\U0001f3fd": 2, "가\U0001f3fb": 4, "각": 2, "áb": 2, "ｗ": 2,
+            "­": 1, " x": 1}
+
+
+def test_r375_78_width_fixed_expectations_without_wcwidth():
+    """78차: wcwidth 없이도 항상 실행되는 고정 기대값 — 별도 프로세스에서 wcwidth 를 막고(sys.modules None) 대체 규칙·정본 cell_width 측정
+    (73차 시험은 importorskip 이라 의존성 없는 환경에서 통째 건너뛰었다) · ANSI·제어 문자 0칸."""
+    root = Path(__file__).resolve().parents[1]
+    code = ("import sys, json\n"
+            "sys.modules['wcwidth'] = None\n"
+            "sys.path[:0] = [%r, %r]\n"
+            "import statusline_context as sc\n"
+            "cases = json.loads(sys.stdin.read())\n"
+            "print(json.dumps({k: [sc._fallback_wcswidth(k), sc.cell_width(k)] for k in cases}))\n") % (str(root), str(root / "lib"))
+    r = subprocess.run([sys.executable, "-X", "utf8", "-c", code], input=json.dumps(list(_FIXED78)), capture_output=True,
+                       text=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stderr
+    got = json.loads(r.stdout)
+    assert {k: v[0] for k, v in got.items()} == _FIXED78
+    assert {k: v[1] for k, v in got.items()} == _FIXED78
+    sys.path.insert(0, str(root))
+    import statusline_context as sc
+    assert sc.cell_width("\x1b[1;31m⚠️\x1b[0m\x07 a️") == 4
+
+
+def test_r375_78_fallback_matches_installed_wcwidth_broad():
+    """78차: 설치된 wcwidth 와 대체 규칙 대조 (할당 글자 × 결합 6종) — wcwidth 있을 때만 · 고정 기대값은 위 시험이 별도로 보장."""
+    wc = pytest.importorskip("wcwidth")
+    import unicodedata as u
+    root = Path(__file__).resolve().parents[1]
+    sys.path.insert(0, str(root))
+    import statusline_context as sc
+    bad = []
+    for o in list(range(0x21, 0x7F)) + list(range(0xA0, 0x3000)) + list(range(0xAC00, 0xAC10)) + list(range(0x1F000, 0x1FB00)):
+        ch = chr(o)
+        if u.category(ch) == "Cn":
+            continue
+        for s in (ch + "️", ch, "가" + ch, ch + "⃣", "\U0001f600" + ch, "\U0001f1f0" + ch):
+            if sc._fallback_wcswidth(s) != wc.wcswidth(s):
+                bad.append((hex(o), s))
+    assert not bad, (getattr(wc, "__version__", "?"), bad[:10], len(bad))

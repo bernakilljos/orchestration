@@ -160,12 +160,7 @@ def _fast_wcwidth(ch: str) -> int:
         from wcwidth import wcwidth as _w
         return _w(ch)
     except Exception:  # noqa: BLE001
-        # 2026-12-02 wcwidth 없을 때 — 폭 0(모양 선택자 FE00~FE0F·ZWJ·결합 문자) · 넓은 글자·이모지 2 · 나머지 1 (종전 FE0F 를 2칸으로 세어 │ 가 13→15 로 밀렸다)
-        import unicodedata as _u
-        o = ord(ch)
-        if 0xFE00 <= o <= 0xFE0F or o == 0x200D or _u.combining(ch) or _u.category(ch) in ("Mn", "Me", "Cf"):
-            return 0
-        return 2 if (_u.east_asian_width(ch) in ("W", "F") or 0x1F300 <= o <= 0x1FAFF) else 1
+        return _fallback_w1(ch)   # 78차: 대체 규칙 정본 하나
 
 
 def _fast_wcswidth(s: str) -> int:
@@ -185,12 +180,64 @@ def _fast_wcswidth(s: str) -> int:
     return total
 
 
-def _fallback_wcswidth(s: str) -> int:
-    """R375 73차 P1: wcwidth 가 없는 PC 의 대체 — wcwidth.wcswidth 와 같은 결합 규칙 (종전: 글자마다 넓으면 2 · 나머지 1 →
-    결합 문자 «á» 3칸·ZWJ 가족 이모지 13칸으로 PC 마다 정렬이 달랐다). 제어 문자 = -1 (wcswidth 와 같음) · 폭 0 = 모양 선택자·ZWJ·결합·서식 ·
-    ZWJ 뒤 글자 = 0 (앞 글자와 한 모양) · 폭 1 글자 뒤 VS16 = 그 글자를 2칸으로 · 넓은 글자·이모지 2."""
+# 폭 1 글자 뒤 VS16(U+FE0F) 이 2칸이 되는 글자 = 표준 emoji-variation 대상 (데이터 출처: wcwidth 0.9.2 table_vs16 · Unicode 9.0.0 ·
+#   그 밖의 폭 1 글자 + VS16 은 1칸 그대로 — 78차 검토 반례 «a+FE0F» = 1)
+_VS16_BASES = (
+    (0x23, 0x23), (0x2A, 0x2A), (0x30, 0x39), (0xA9, 0xA9), (0xAE, 0xAE), (0x203C, 0x203C), (0x2049, 0x2049), (0x2122,
+    0x2122), (0x2139, 0x2139), (0x2194, 0x2199), (0x21A9, 0x21AA), (0x2328, 0x2328), (0x23CF, 0x23CF), (0x23ED,
+    0x23EF), (0x23F1, 0x23F2), (0x23F8, 0x23FA), (0x24C2, 0x24C2), (0x25AA, 0x25AB), (0x25B6, 0x25B6), (0x25C0,
+    0x25C0), (0x25FB, 0x25FC), (0x2600, 0x2604), (0x260E, 0x260E), (0x2611, 0x2611), (0x2618, 0x2618), (0x261D,
+    0x261D), (0x2620, 0x2620), (0x2622, 0x2623), (0x2626, 0x2626), (0x262A, 0x262A), (0x262E, 0x262F), (0x2638,
+    0x263A), (0x2640, 0x2640), (0x2642, 0x2642), (0x265F, 0x2660), (0x2663, 0x2663), (0x2665, 0x2666), (0x2668,
+    0x2668), (0x267B, 0x267B), (0x267E, 0x267E), (0x2692, 0x2692), (0x2694, 0x2697), (0x2699, 0x2699), (0x269B,
+    0x269C), (0x26A0, 0x26A0), (0x26A7, 0x26A7), (0x26B0, 0x26B1), (0x26C8, 0x26C8), (0x26CF, 0x26CF), (0x26D1,
+    0x26D1), (0x26D3, 0x26D3), (0x26E9, 0x26E9), (0x26F0, 0x26F1), (0x26F4, 0x26F4), (0x26F7, 0x26F9), (0x2702,
+    0x2702), (0x2708, 0x2709), (0x270C, 0x270D), (0x270F, 0x270F), (0x2712, 0x2712), (0x2714, 0x2714), (0x2716,
+    0x2716), (0x271D, 0x271D), (0x2721, 0x2721), (0x2733, 0x2734), (0x2744, 0x2744), (0x2747, 0x2747), (0x2763,
+    0x2764), (0x27A1, 0x27A1), (0x2934, 0x2935), (0x2B05, 0x2B07), (0x1F170, 0x1F171), (0x1F17E, 0x1F17F), (0x1F321,
+    0x1F321), (0x1F324, 0x1F32C), (0x1F336, 0x1F336), (0x1F37D, 0x1F37D), (0x1F396, 0x1F397), (0x1F399, 0x1F39B),
+    (0x1F39E, 0x1F39F), (0x1F3CB, 0x1F3CE), (0x1F3D4, 0x1F3DF), (0x1F3F3, 0x1F3F3), (0x1F3F5, 0x1F3F5), (0x1F3F7,
+    0x1F3F7), (0x1F43F, 0x1F43F), (0x1F441, 0x1F441), (0x1F4FD, 0x1F4FD), (0x1F549, 0x1F54A), (0x1F56F, 0x1F570),
+    (0x1F573, 0x1F579), (0x1F587, 0x1F587), (0x1F58A, 0x1F58D), (0x1F590, 0x1F590), (0x1F5A5, 0x1F5A5), (0x1F5A8,
+    0x1F5A8), (0x1F5B1, 0x1F5B2), (0x1F5BC, 0x1F5BC), (0x1F5C2, 0x1F5C4), (0x1F5D1, 0x1F5D3), (0x1F5DC, 0x1F5DE),
+    (0x1F5E1, 0x1F5E1), (0x1F5E3, 0x1F5E3), (0x1F5E8, 0x1F5E8), (0x1F5EF, 0x1F5EF), (0x1F5F3, 0x1F5F3), (0x1F5FA,
+    0x1F5FA), (0x1F6CB, 0x1F6CB), (0x1F6CD, 0x1F6CF), (0x1F6E0, 0x1F6E5), (0x1F6E9, 0x1F6E9), (0x1F6F0, 0x1F6F0),
+    (0x1F6F3, 0x1F6F3)
+)
+_PREPENDED_CF = (0xAD, 0x600, 0x601, 0x602, 0x603, 0x604, 0x605, 0x6DD, 0x70F, 0x890, 0x891, 0x8E2, 0x110BD, 0x110CD)
+
+
+def _in_ranges(o: int, ranges) -> bool:
+    lo, hi = 0, len(ranges) - 1
+    while lo <= hi:
+        mid = (lo + hi) // 2
+        a, b = ranges[mid]
+        if o < a:
+            hi = mid - 1
+        elif o > b:
+            lo = mid + 1
+        else:
+            return True
+    return False
+
+
+def _fallback_w1(ch: str) -> int:
+    """글자 하나 폭 (wcwidth 0.9 계약 근사) — 0: 결합·서식(앞붙음 표시 문자 제외)·모양 선택자·ZWJ·한글 중성/종성·띄어쓰기 결합(Mc)·줄/문단 구분자."""
     import unicodedata as _ud
-    total, prev_w, after_zwj = 0, 0, False
+    o = ord(ch)
+    if 0xFE00 <= o <= 0xFE0F or o in (0x200B, 0x200C, 0x200D, 0x2060, 0x2028, 0x2029) or 0x1160 <= o <= 0x11FF or 0xD7B0 <= o <= 0xD7FF:
+        return 0
+    cat = _ud.category(ch)
+    if cat in ("Mn", "Me", "Mc") or (cat == "Cf" and o not in _PREPENDED_CF):
+        return 0
+    return 2 if (_ud.east_asian_width(ch) in ("W", "F") or 0x1F1E6 <= o <= 0x1F1FF) else 1   # 지역 표시 문자(국기 조각) = 2 (wcwidth 표)
+
+
+def _fallback_wcswidth(s: str) -> int:
+    """R375 73·78차: wcwidth 가 없는 PC 의 대체 — wcwidth.wcswidth 와 같은 결합 규칙을 근사 (지원 계약: 아래 시험 범위 ·
+    그 밖은 근사 [미검증]). 제어 문자 = -1 · ZWJ 뒤 글자 = 0 (앞 글자와 한 모양) · 폭 1 글자 뒤 VS16 = 표준 대상(_VS16_BASES)일 때만 2칸 ·
+    피부색 수정자 = 앞 이모지와 한 모양 · 나머지 _fallback_w1."""
+    total, prev_w, prev_o, after_zwj, ri_open = 0, 0, None, False, False
     for ch in s:
         o = ord(ch)
         if o < 0x20 or 0x7F <= o < 0xA0:
@@ -199,20 +246,24 @@ def _fallback_wcswidth(s: str) -> int:
             after_zwj = True
             continue
         if o == 0xFE0F:
-            if prev_w == 1:
+            if prev_w == 1 and prev_o is not None and _in_ranges(prev_o, _VS16_BASES):
                 total += 1
                 prev_w = 2
             continue
-        if 0xFE00 <= o <= 0xFE0E or _ud.combining(ch) or _ud.category(ch) in ("Mn", "Me", "Cf"):
+        if 0x1F3FB <= o <= 0x1F3FF and prev_o is not None and 0x1F000 <= prev_o <= 0x1FAFF:
+            continue                                   # 피부색 수정자 = 앞 이모지와 한 모양 (이모지 뒤일 때만)
+        if 0x1F1E6 <= o <= 0x1F1FF and ri_open:
+            ri_open = False
+            continue                                   # 지역 표시 문자 둘 = 국기 하나
+        w = _fallback_w1(ch)
+        if w == 0:
             continue
-        if 0x1F3FB <= o <= 0x1F3FF and prev_w == 2:   # 피부색 수정자 = 앞 이모지와 한 모양
-            continue
-        w = 2 if (_ud.east_asian_width(ch) in ("W", "F") or 0x1F300 <= o <= 0x1FAFF) else 1
         if after_zwj:
             after_zwj = False
             continue
+        ri_open = 0x1F1E6 <= o <= 0x1F1FF
         total += w
-        prev_w = w
+        prev_w, prev_o = w, o
     return total
 
 

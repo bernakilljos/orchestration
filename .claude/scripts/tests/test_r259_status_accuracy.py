@@ -257,8 +257,11 @@ def test_r270_merge_apply_records_deploy_log(tmp_path, monkeypatch):
     """R270: 전파 반영 1회 = kit 로그 1줄 (READY «배포» 원천) · 기록 위치는 kit (시험은 임시 폴더로 돌림)."""
     mt = _load("mt_r270", KIT / ".claude/scripts/merge-to-target.py")
     monkeypatch.setattr(mt, "KIT", tmp_path)
-    mt._record_apply(tmp_path / "T", "--only 2개 · 판정 정상")
-    t = (tmp_path / ".claude" / "logs" / "merge-to-target.log").read_text(encoding="utf-8")
+    log = tmp_path / ".claude" / "logs" / "merge-to-target.log"
+    mt._record_apply(tmp_path / "T", "임시 대상")                        # 11-30 계약(2028d863): 임시 폴더 대상(시험) = 기록 X
+    assert not log.exists()
+    mt._record_apply(Path(tmp_path.anchor) / "r270-real-target", "--only 2개 · 판정 정상")   # 임시 폴더 밖 대상 (경로만 · 파일 생성 X)
+    t = log.read_text(encoding="utf-8")
     assert "APPLY" in t and "--only 2개" in t and t.count("\n") == 1
 
 
