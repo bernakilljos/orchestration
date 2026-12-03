@@ -349,6 +349,91 @@ def _mentions(text: str, names: set) -> bool:
     return any(re.search(rf"(?<![\w-]){re.escape(n)}(?![\w-])", text) for n in names)
 
 
+_COMMENT_LINE = re.compile(r"^\s*(#|//|rem\s|REM\s|::)")
+
+
+def _strip_comments(text: str) -> str:
+    """R375 개선 13 (2026-12-01): 호출 관계 추적에서 주석은 의존이 아니다 — 주석만 있는 줄과 줄 끝 « # …» 주석을 뺀다.
+    실측: merge-to-target.py 참조 11파일 중 8곳이 주석·로그 문구라 «공통 모듈 8개 이상 참조» 로 매번 전체 회귀.
+    보수적: 문서 문자열·코드 안 문자열은 그대로 둔다(경로 문자열 실행일 수 있음) · 따옴표 짝이 안 맞으면 줄을 자르지 않는다."""
+    out = []
+    for ln in text.splitlines():
+        if _COMMENT_LINE.match(ln):
+            continue
+        for m in re.finditer(r"\s#\s", ln):       # 따옴표 짝이 맞는 첫 « # » = 주석 시작 (따옴표 안 # 는 건너뜀)
+            head = ln[:m.start()]
+            if head.count('"') % 2 == 0 and head.count("'") % 2 == 0:
+                ln = head.rstrip()
+                break
+        out.append(ln)
+    return "\n".join(out)
+
+
+def _py_refs(text: str, names: set) -> Optional[bool]:
+    """R375 개선 12 (2026-12-01): Python 파일은 AST 로 참조 판정 — import 모듈 조각 · 식별자(Name·Attribute) ·
+    문자열 중 이름과 정확히 같거나(importlib 등록표) 경로·파일 참조(이름 뒤 «.확장자» 또는 앞 «/»)만 참조로 본다.
+    문서 문자열·안내 문장 속 낱말 언급은 의존이 아니다(전체 회귀를 부르던 거짓 참조). 문법 오류면 None → 글자 판정으로 대체."""
+    import ast
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError):
+        return None
+    pat = re.compile(r"(?:(?<=/)|(?<=\\)|(?<![\w-]))(%s)(?=\.\w+|/)" % "|".join(re.escape(n) for n in names)) if names else None
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            if any(seg in names for a in node.names for seg in a.name.split(".")):
+                return True
+        elif isinstance(node, ast.ImportFrom):
+            segs = (node.module or "").split(".") + [a.name for a in node.names]
+            if any(s in names for s in segs):
+                return True
+        elif isinstance(node, ast.Name) and node.id in names:
+            return True
+        elif isinstance(node, ast.Attribute) and node.attr in names:
+            return True
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+            s = node.value
+            if s in names or (pat and len(s) < 2000 and pat.search(s) and (" " not in s.strip() or "/" in s or "\\" in s)):
+                return True
+            if pat and ("bash " in s or "python " in s or s.endswith((".py", ".sh", ".ps1"))) and pat.search(s):
+                return True
+    return False
+
+
+def _refs(path: str, text: str, names: set) -> bool:
+    if path.endswith(".py"):
+        r = _py_refs(text, names)
+        if r is not None:
+            return r
+    return _mentions(_strip_comments(text), names)
+
+
+def _hook_registrations(cwd: Path) -> Dict[str, str]:
+    """R375 개선 12: hook 설정 관계 — {파일 경로(저장소 기준): 등록 위치}. settings.json 의 hook 명령 안 스크립트 경로 +
+    tool-dispatch.py 등록표의 모듈 이름(hooks/tool·hooks/prompt 아래 .py). 읽기 실패는 빈 사전(관계 미사용)."""
+    regs: Dict[str, str] = {}
+    try:
+        d = json.loads((cwd / ".claude" / "settings.json").read_text(encoding="utf-8"))
+        for ev, arr in (d.get("hooks") or {}).items():
+            for g in arr or []:
+                for h in g.get("hooks") or []:
+                    for m in re.finditer(r"\$CLAUDE_PROJECT_DIR/([\w./-]+\.(?:sh|py|ps1))|\s(\.claude/[\w./-]+\.(?:sh|py|ps1))",
+                                         h.get("command") or ""):
+                        regs.setdefault(m.group(1) or m.group(2), "settings.json %s" % ev)
+    except (OSError, ValueError, AttributeError):
+        pass
+    td = cwd / ".claude" / "hooks" / "tool-dispatch.py"
+    try:
+        txt = td.read_text(encoding="utf-8", errors="replace")
+        for mod in re.findall(r'^\s*\("[\w-]+",\s*"(\w+)",', txt, re.M):
+            for sub in ("tool", "prompt"):
+                if (cwd / ".claude" / "hooks" / sub / (mod + ".py")).is_file():
+                    regs.setdefault(".claude/hooks/%s/%s.py" % (sub, mod), "tool-dispatch 등록")
+    except OSError:
+        pass
+    return regs
+
+
 _COLLECT_CACHE: Dict[str, Any] = {}
 
 
@@ -427,7 +512,7 @@ def impact_selection(cwd: Path, changed: List[str]) -> Dict[str, Any]:
             v = _name_variants(src)
             if not v:
                 continue
-            users = [p for p in corpus if p not in seen and p != src and _mentions(_text(p), v)]
+            users = [p for p in corpus if p not in seen and p != src and _refs(p, _text(p), v)]   # 개선 13·12 (주석·문장 언급 제외)
             # 2단계도 같은 상한 (2026-11-15): 죽은 web 멘션 모듈 삭제 → 1단계 호출자 web/app.py(같은 낱말) →
             #   2단계에서 'app' 이름으로 넓혀 시험 278개를 파일 단위로 골랐고(e2e 포함) 900초 초과로 blocked ·
             #   dev 회차가 61분에 끊겼다. 공통 모듈을 거치면 전체 회귀(405초)가 더 빠르고 정확하다.
@@ -461,6 +546,18 @@ def impact_selection(cwd: Path, changed: List[str]) -> Dict[str, Any]:
             continue
         for t in files & tset:
             why.setdefault(t, "과거 같은 파일과 함께 수정됨")
+    # R375 개선 12: hook 으로 등록된 파일이 바뀌었는데 그 파일을 직접 다루는 시험이 없으면 범위를 확정할 수 없다 → 전체 회귀
+    regs = _hook_registrations(cwd)
+    hooked = {p: regs[p.replace("\\", "/")] for p in code if p.replace("\\", "/") in regs}
+    if hooked and not full:
+        for p in hooked:
+            v = _name_variants(p)
+            direct = [t for t in tests if v and t.endswith(".py") and _refs(t, _text(t), v)]
+            for t in direct:
+                why.setdefault(t, "hook 등록 파일(%s)을 직접 시험" % hooked[p])
+            if not direct:
+                full = "hook 등록 파일 %s (%s) 를 직접 다루는 시험이 없음" % (p, hooked[p])
+                break
     n_sel = sum(1 for t in why if t.endswith(".py"))
     if n_sel > _TESTS_FULL and not full:
         full = "영향 시험 %d개 — 파일 단위 실행보다 전체 회귀가 빠름" % n_sel
@@ -578,6 +675,138 @@ class _CommitWatch:
                 "used_gb": round(max(0.0, start_free - min(f for _, f in self.samples)), 2), "samples": len(self.samples)}
 
 
+def _gate_conditions() -> Dict[str, Any]:
+    """R375 개선 15·16 (2026-12-01): 회귀 시간이 같은 코드에서도 1.6~2배 흔들려(실측) 회차 비교가 불가능했다 →
+    실행 조건(스왑·메모리 상위 프로세스·동시 python/claude 프로세스·Windows Defender 실행 여부·코어 수)을 함께 남긴다.
+    측정 실패는 error 로 기록 (0 으로 만들지 않음)."""
+    c: Dict[str, Any] = {}
+    try:
+        import psutil
+        c["swap_pct"] = psutil.swap_memory().percent
+        c["cpu_count"] = psutil.cpu_count()
+        procs = []
+        for pr in psutil.process_iter(["name", "memory_info"]):
+            try:
+                procs.append((pr.info["memory_info"].rss, pr.info["name"] or ""))
+            except Exception:  # noqa: BLE001 — 접근 거부·종료 = 건너뜀
+                pass
+        procs.sort(reverse=True)
+        c["top_rss_mb"] = [[n, round(r / 2 ** 20)] for r, n in procs[:5]]
+        low = [n.lower() for _, n in procs]
+        c["python_procs"] = sum(1 for n in low if n.startswith("python"))
+        c["claude_procs"] = sum(1 for n in low if n.startswith("claude"))
+        c["defender_running"] = "msmpeng.exe" in low
+    except Exception as e:  # noqa: BLE001
+        c["error"] = type(e).__name__
+    return c
+
+
+def _wt_code_fp(cwd: Path) -> str:
+    """작업 트리 코드 상태 지문 — 스테이징 안 된 수정·미추적 코드 파일의 경로·크기·수정 시각 (시험은 작업 트리에서 돌므로
+    인덱스 지문만으로는 «같은 조건» 이 아니다 · 조회 실패 = 빈 값 → 재사용 안 함)."""
+    import hashlib
+    out = _run_git_in(cwd, ["-c", "core.quotepath=off", "status", "--porcelain=v1", "-uall"])
+    if out is None:
+        return ""
+    rows = []
+    for ln in out.splitlines():
+        path = ln[3:].split(" -> ")[-1].strip().strip('"')
+        if not path.lower().endswith(_CODE_EXT) or ln[:2] in ("M ", "A ", "D ", "R "):   # 스테이징만 된 것은 인덱스 지문이 담당
+            continue
+        # R375 73차 실측: 협업 대기 루프가 게이트 도중 .ai-collab/state.json(수신 상태)을 써 «입력 바뀜» 오탐 → 실행 상태로 제외
+        if path.startswith((".claude/state/", ".claude/logs/", ".claude/context-cache/")) or path == ".ai-collab/state.json" \
+                or "__pycache__/" in path:
+            continue                                  # 실행 상태·게이트 자신의 결과(regression-gate.json 등)는 시험 입력이 아님 (실측: 매 실행 지문 변경)
+        # 54차 검토: 크기·mtime 만으로는 같은 크기·같은 시각 변경을 놓친다 → 내용 해시 (대상 = 미스테이징·미추적 코드뿐이라 적다)
+        try:
+            h = hashlib.sha1()
+            with open(cwd / path, "rb") as f:
+                for chunk in iter(lambda: f.read(1 << 20), b""):
+                    h.update(chunk)
+            rows.append("%s|%s|%s" % (ln[:2], path, h.hexdigest()))
+        except OSError:
+            return ""                                 # 읽기 실패 = 지문 불명 → 재사용 안 함 (빈 값끼리 같다고 보지 않음)
+    return "wt:" + hashlib.sha1("\n".join(sorted(rows)).encode("utf-8")).hexdigest()
+
+
+def _gate_env_fp(cwd: Path) -> str:
+    """54차 검토: 재사용 조건 = 같은 실행 환경·검증 정책·기준선 — Python 판·pytest 판·게이트 관련 환경 변수·
+    이 검증기 파일 내용(정책)·HEAD(기준선 비교 대상). 하나라도 못 얻으면 빈 값 → 재사용 안 함."""
+    import hashlib
+    head = (_run_git_in(cwd, ["rev-parse", "HEAD"]) or "").strip()
+    if not head:
+        return ""
+    try:
+        pol = hashlib.sha1(Path(__file__).read_bytes()).hexdigest()
+    except OSError:
+        return ""
+    try:
+        import pytest as _pt
+        ptv = getattr(_pt, "__version__", "?")
+    except Exception:  # noqa: BLE001 — pytest 없으면 판 불명으로 기록 (시험 자체가 실패할 것)
+        ptv = "none"
+    # 55차 검토: 시험 선택·실행에 영향을 주는 입력 추가 — PYTEST_*(PYTEST_ADDOPTS·PYTEST_PLUGINS 등) 환경 변수 ·
+    #   설치된 pytest 플러그인(pytest11 진입점 이름·판) · pytest.ini·conftest 는 스테이징 트리(tree)에 이미 포함
+    envs = sorted("%s=%s" % (k, v) for k, v in os.environ.items()
+                  if (k.startswith(("REGRESSION_GATE_", "ORCA_GATE_", "PYTEST_")) and k != "REGRESSION_GATE_NO_REUSE")
+                  or k == "PYTHONPATH")
+    try:
+        from importlib import metadata as _md
+        eps = _md.entry_points()
+        sel = eps.select(group="pytest11") if hasattr(eps, "select") else eps.get("pytest11", [])
+        plugins = sorted("%s=%s" % (e.name, getattr(getattr(e, "dist", None), "version", "?")) for e in sel)
+    except Exception:  # noqa: BLE001 — 플러그인 목록을 못 얻으면 지문 불명 = 재사용 안 함
+        return ""
+    raw = "|".join([sys.version, ptv, pol, head] + envs + ["plugins:" + ",".join(plugins)])
+    return "env:" + hashlib.sha1(raw.encode("utf-8")).hexdigest()
+
+
+def _tested_at(prev: Dict[str, Any]) -> int:
+    """기록의 최초 실제 시험 시각 — 없거나 손상(숫자 아님·음수·미래)이면 -1 (= 재사용 안 함 · 55차 검토: int() 예외로 게이트가 죽던 것)."""
+    try:
+        v = int(prev.get("tested_at"))
+    except (TypeError, ValueError):
+        return -10 ** 12
+    import time as _t
+    return v if 0 < v <= int(_t.time()) + 60 else -10 ** 12
+
+
+def _write_stamp(cwd: Path, res: Dict[str, Any]) -> None:
+    """54차 검토: stamp 원자적 기록 — 임시 파일에 다 쓰고 os.replace (중간에 끊겨도 반쪽 JSON 이 남지 않음)."""
+    stamp = cwd / REGRESSION_STAMP
+    stamp.parent.mkdir(parents=True, exist_ok=True)
+    tmp = stamp.with_name("%s.%d.tmp" % (stamp.name, os.getpid()))
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(json.dumps(res, ensure_ascii=False, indent=1))
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, stamp)
+    finally:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+
+
+def _gate_history_append(cwd: Path, res: Dict[str, Any]) -> None:
+    """회차 비교용 append-only 이력 (<저장소>/.claude/logs/regression-gate-history.jsonl) — 결과·시간·실행 조건 한 줄."""
+    m = re.search(r"(\d+) passed.*? in ([\d.]+)s", str(res.get("summary") or ""))
+    md = res.get("memory_during") or {}
+    row = {"at": res.get("at"), "tree": res.get("tree"), "status": res.get("status"), "full": bool(res.get("full")),
+           "passed": int(m.group(1)) if m else None, "sec": float(m.group(2)) if m else None,
+           "tests_selected": len(res.get("tests") or []), "memory_wait": res.get("memory_wait"),
+           "during": {k: md.get(k) for k in ("cpu_avg", "cpu_ge90", "start_pct", "peak_pct", "used_gb")},
+           "conditions": res.get("conditions_start"), "reused_from": res.get("reused_from")}
+    try:
+        hp = cwd / ".claude" / "logs" / "regression-gate-history.jsonl"
+        hp.parent.mkdir(parents=True, exist_ok=True)
+        with open(hp, "a", encoding="utf-8") as f:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+
+
 def _wait_memory_for_heavy(res: Dict[str, Any]) -> str | None:
     """STD-MEMORY-001: 무거운 전체 회귀 전 commit 메모리 80%↑면 75% 이하까지 대기 · 90%↑가 계속되면 실행 보류(blocked).
     측정 불가는 막지 않는다 (기록만). 메모리 부족을 이유로 시험을 생략·PASS 처리하지 않는다."""
@@ -618,14 +847,408 @@ def _wait_memory_for_heavy(res: Dict[str, Any]) -> str | None:
             res["memory_wait"]["reason"] = "여유 충분 (commit %.2fGB ≥ %.1f · 물리 %.2fGB ≥ %.1f)" % (
                 cm["free_gb"], need_commit, cm["phys_free_gb"], need_phys)
             return None
+        if "top_rss_mb" not in res.get("memory_wait_cause", {}):   # 개선 16: 실제로 기다리는 경우에만 상위 프로세스 1회 기록
+            res["memory_wait_cause"] = _gate_conditions()        #   (여유 충분으로 바로 진행하는 경로엔 수집 비용 ~1초 X · 게이트 시험 실측)
         if waited >= wait_max:
             if pct >= block:
                 return "메모리 %s%% — %d초 대기 후에도 %s%% 이상 · 전체 회귀 보류 (메모리 회복 후 다시 실행)" % (pct, wait_max, block)
             if starved:
                 return "메모리 %s%% · commit 여유 %sGB · 물리 여유 %sGB — %d초 대기 후에도 절대 여유 부족 · 전체 회귀 보류" % (
                     pct, cm.get("free_gb"), cm.get("phys_free_gb"), wait_max)
-            return None                              # 80~90%: 병렬 없이 순차 실행 (pytest 단일 프로세스)
+            # 64차 P0: 종전 «80~90% 면 대기 뒤 그대로 순차 실행» → 실제 Claude Code 강제 종료 재발(63차 · 88.6% 에서 시작).
+            #   대기 뒤에도 commit·물리 여유가 «직전 게이트들의 실측 증가량 × 여유» 보다 작으면 새 고부하 실행 보류(blocked) ·
+            #   다시 실행하면 같은 판정을 반복(제한 재시도 = 대기 상한 ORCA_GATE_MEM_WAIT_SEC) · IDE·Claude 종료 X · 통과 처리 X
+            if (cm.get("free_gb") or 0) < need_commit or (cm.get("phys_free_gb") or 0) < need_phys:
+                res["memory_wait"]["reason"] = "예상 최대 사용량보다 여유 부족 (commit %.2fGB < %.1f 또는 물리 %.2fGB < %.1f)" % (
+                    cm.get("free_gb") or 0, need_commit, cm.get("phys_free_gb") or 0, need_phys)
+                return ("메모리 %s%% · commit 여유 %sGB · 물리 여유 %sGB — %d초 대기 후에도 시험 예상 최대 사용량(commit %.1fGB · 물리 %.1fGB) "
+                        "보다 여유가 작음 · 전체 회귀 보류 (메모리 회복 후 다시 실행)" % (
+                            pct, cm.get("free_gb"), cm.get("phys_free_gb"), wait_max, need_commit, need_phys))
+            return None                              # 80~90%·예상 사용량 여유 있음: 병렬 없이 순차 실행 (pytest 단일 프로세스)
         _t.sleep(min(15.0, max(0.2, wait_max / 20)))
+
+
+def _peaks_ctx() -> str:
+    """file_peaks 를 다시 써도 되는 실행 환경 표식 — Python 판 + pytest 판 (바뀌면 이전 관측 무효)."""
+    try:
+        from importlib.metadata import version as _ver
+        pv = _ver("pytest")
+    except Exception:  # noqa: BLE001
+        pv = "?"
+    return "py%d.%d.%d|pytest %s" % (sys.version_info[0], sys.version_info[1], sys.version_info[2], pv)
+
+
+def _clean_file_peaks(raw) -> Dict[str, Any]:
+    """stamp 의 file_peaks 이월 정화 (66차 계약) — {"ctx": 환경 표식, "peaks": {파일: {"gb": 유한 숫자 0~1024, "ids": 수집 nodeid 해시}}} 만.
+    환경 표식이 지금과 다르면 전부 버림 · 항목 값이 bool·문자열·음수·NaN·무한대·범위 밖·ids 없음 = 버림 ·
+    65차 이전 평평한 형식({파일: 숫자} = 시스템 전체 commit 증가량의 최소 관측값 · 파일 상한으로 안전하지 않음)은 통째로 버림."""
+    import math
+    if not isinstance(raw, dict) or raw.get("ctx") != _peaks_ctx() or not isinstance(raw.get("peaks"), dict):
+        return {}
+    out = {}
+    for k, v in raw["peaks"].items():
+        if not isinstance(v, dict):
+            continue
+        gb, ids = v.get("gb"), v.get("ids")
+        if isinstance(gb, bool) or not isinstance(gb, (int, float)) or not isinstance(ids, str) or not ids:
+            continue
+        gb = float(gb)
+        if math.isfinite(gb) and 0 <= gb < 1024:
+            out[str(k)] = {"gb": gb, "ids": ids}
+    return {"ctx": raw["ctx"], "peaks": out} if out else {}
+
+
+def _mem_reading(c: Dict[str, Any]):
+    """66차 P0: 분할 admission 이 쓸 측정값 검증 — (정상 여부, 사유). percent·free_gb·phys_free_gb 셋 다 유한 숫자(bool 제외)·
+    0 이상(percent 는 0~100)이어야 함. 키 누락·None·NaN·무한대·음수·잘못된 타입 = 측정 불가로 보고 보류 (공통 admission 은
+    phys 키가 없으면 그 검사를 건너뛰지만, 분할 고부하 실행은 두 여유를 모두 확인해야 시작 · 더 엄격)."""
+    import math
+    if not isinstance(c, dict) or not c.get("measured"):
+        return False, "메모리 측정 불가"
+    for k, hi in (("percent", 100.0), ("free_gb", None), ("phys_free_gb", None)):
+        v = c.get(k)
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(float(v)) or float(v) < 0 \
+                or (hi is not None and float(v) > hi):
+            return False, "메모리 측정값 이상 (%s=%r)" % (k, v)
+    return True, ""
+
+
+def _test_bases(cwd: Path) -> List[Path]:
+    """nodeid 의 파일 부분 = pytest rootdir 기준 → 저장소 루트 기준으로 바꿀 후보 폴더 (루트 + 등록된 pytest.ini 폴더)."""
+    bases = [cwd]
+    for ini in (_run_git_in(cwd, ["ls-files", "*pytest.ini"]) or "").split():
+        b = (cwd / ini).parent
+        if b not in bases:
+            bases.append(b)
+    return bases
+
+
+def _pytest_collect(cwd: Path, tests: List[str], timeout: float):
+    """65·66차 P0: 분할 실행의 분모 = pytest 가 실제로 수집하는 **정확한 nodeid 목록** (ini testpaths·conftest collect_ignore·
+    파라미터 그대로). 반환 (nodeid 목록[순서], nodeid→저장소 루트 기준 파일, 종료 코드, 요약).
+    출력 형식 고정 `--verbosity=-1` — ini 의 addopts=-v 와 -q 가 상쇄되면 트리 형식이 나와 0건으로 읽던 결함(66차 전 실측: 1732건 수집
+    인데 0건 판독). nodeid 파일 부분은 rootdir 기준이라 실제로 있는 폴더를 찾아 루트 기준으로 바꾼다 (없으면 그대로 → 실행 대조에서 걸림)."""
+    env = {**os.environ, "PYTHONUTF8": "1"}
+    env.pop("CLAUDE_PROJECT_DIR", None)
+    r = subprocess.run([sys.executable, "-X", "utf8", "-m", "pytest", "--collect-only", "--verbosity=-1", "-p", "no:cacheprovider",
+                        "--color=no", *tests], cwd=str(cwd), capture_output=True, text=True, encoding="utf-8",
+                       errors="replace", timeout=timeout, env=env)
+    out = _RX_ANSI.sub("", r.stdout + r.stderr)
+    bases = _test_bases(cwd)
+    ids, where = [], {}
+    for ln in out.splitlines():
+        ln = ln.strip()
+        if "::" not in ln or ln.startswith(("ERROR", "FAILED", "=")) or " " in ln.split("::")[0]:
+            continue
+        f = ln.split("::")[0].replace("\\", "/")
+        ids.append(ln)
+        if ln not in where:
+            hit = next((b for b in bases if (b / f).is_file()), None)
+            where[ln] = (hit / f).relative_to(cwd).as_posix() if hit else f
+    summary = (out.strip().splitlines() or [""])[-1][:200]
+    return ids, where, r.returncode, summary
+
+
+_BATCH_PLUGIN = '''"""분할 실행 묶음의 실제 실행 nodeid 기록 (independent_verifier 가 임시 폴더에 만들어 -p 로 불러옴)."""
+import json
+import os
+
+_OUT = os.environ.get("ORCA_BATCH_OUTCOMES")
+
+
+def pytest_runtest_logreport(report):
+    if not _OUT:
+        return
+    if report.when == "call" or (report.when == "setup" and report.outcome != "passed") or \\
+            (report.when == "teardown" and report.outcome == "failed"):
+        with open(_OUT, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"id": report.nodeid, "when": report.when, "outcome": report.outcome}) + "\\n")
+'''
+
+
+def _pytest_batch(cwd: Path, args: List[str], timeout: float):
+    """66차: 묶음 하나 실행 — (실패 nodeid 집합, 요약, 종료 코드, 실행 기록[{id,when,outcome}] 또는 None, 프로세스 최대 commit GB 또는 None, 표본 수).
+    최대 commit = 그 pytest 프로세스 자신의 peak_pagefile(Windows · 다른 프로그램 변동과 무관) · 그 외 OS 는 RSS 최대 폴링값.
+    시간 초과 = 프로세스 트리 종료 후 TimeoutExpired 다시 발생 (Popen.communicate 는 시간 초과에도 자식을 안 죽이므로 직접)."""
+    import tempfile
+    import threading
+    try:
+        import psutil
+    except Exception:  # noqa: BLE001
+        psutil = None
+    with tempfile.TemporaryDirectory(prefix="orca-batch-") as td:
+        (Path(td) / "orca_batch_outcomes.py").write_text(_BATCH_PLUGIN, encoding="utf-8")
+        outp = Path(td) / "outcomes.jsonl"
+        env = {**os.environ, "PYTHONUTF8": "1", "ORCA_BATCH_OUTCOMES": str(outp),
+               "PYTHONPATH": td + os.pathsep + os.environ.get("PYTHONPATH", "")}
+        env.pop("CLAUDE_PROJECT_DIR", None)
+        p = subprocess.Popen([sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--tb=no", "-rfE",
+                              "--color=no", "-p", "orca_batch_outcomes", *args], cwd=str(cwd), stdout=subprocess.PIPE,
+                             stderr=subprocess.STDOUT, env=env)
+        peak, samples, stop = [0.0], [0], threading.Event()
+
+        def _poll():
+            if psutil is None:
+                return
+            try:
+                pr = psutil.Process(p.pid)
+            except Exception:  # noqa: BLE001
+                return
+            while not stop.is_set():
+                try:
+                    mi = pr.memory_info()
+                    v = getattr(mi, "peak_pagefile", None) or mi.rss
+                    peak[0] = max(peak[0], v / 2 ** 30)
+                    samples[0] += 1
+                except Exception:  # noqa: BLE001
+                    return
+                stop.wait(0.5)
+        th = threading.Thread(target=_poll, daemon=True)
+        th.start()
+        try:
+            raw, _ = p.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            if psutil is not None:
+                try:
+                    for ch in psutil.Process(p.pid).children(recursive=True):
+                        ch.kill()
+                except Exception:  # noqa: BLE001
+                    pass
+            p.kill()
+            p.communicate()
+            raise
+        finally:
+            stop.set()
+            th.join(timeout=2)
+        out = _RX_ANSI.sub("", raw.decode("utf-8", "replace"))
+        fails = {m.replace("\\", "/") for m in _RX_FAILED.findall(out)}
+        summary = (out.strip().splitlines() or [""])[-1][:200]
+        rows = None
+        if outp.exists():
+            rows = []
+            for ln in outp.read_text(encoding="utf-8", errors="replace").splitlines():
+                try:
+                    rows.append(json.loads(ln))
+                except ValueError:
+                    continue
+        return fails, summary, p.returncode, rows, (round(peak[0], 3) if samples[0] else None), samples[0]
+
+
+_RX_OUTCOME = re.compile(r"(\d+) (passed|failed|skipped|error|errors|xfailed|xpassed|deselected)\b")
+
+
+def _pytest_chunked(cwd: Path, tests: List[str], timeout: int, res: Dict[str, Any], need_gb: float):
+    """사용자 지시 2026-12-02 «메모리가 없어도 할 수 있게» — 여유가 예상 최대 사용량보다 작으면 전체 회귀를 한 프로세스로
+    돌리지 않고 시험 파일을 묶음으로 나눠 묶음마다 새 pytest 프로세스로 차례대로 실행 (묶음이 끝나면 메모리 반환).
+
+    65차: 수집 집합 · commit+물리 admission · 측정 실패 보류 · 단일 파일 부족 보류 · 전체 기한 · 묶음 종류 구분.
+    66차 독립 검토 반영:
+    - admission 측정값 = percent·free_gb·phys_free_gb 모두 유한 숫자일 때만 (누락·None·NaN·inf·음수·타입 오류 = 보류)
+    - 단일 monotonic 기한: 대기마다 먼저 확인 · 대기 시간 ≤ 남은 시간 · 남은 시간 < 1초면 새 프로세스 0
+    - 파일 필요량 = 그 파일이 든 묶음 pytest 프로세스 자신의 최대 commit 관측값 중 **최대**(보수적) × 1.2 + 0.2GB ·
+      완료(ok·fail)·표본 있는 묶음만 학습 · 환경 표식·파일별 수집 nodeid 해시가 같을 때만 재사용 · 미측정 = UNKNOWN(추정 표시)
+    - 정확한 nodeid 대조: 묶음마다 실제 실행된 nodeid 를 플러그인으로 기록 → 수집 nodeid 와 누락·초과·중복 하나라도 = 비정상 ·
+      특정 nodeid 만 선택된 파일은 그 nodeid 만 넘김(파일 전체 실행으로 다른 시험이 섞이지 않게)
+    반환 rc: 0 통과 · 1 실패 · -1 시간 초과 · -2 메모리 보류 · 2 수집 실패 · 3 비정상 묶음 · 5 수집 0."""
+    import hashlib
+    import math
+    import time as _t
+    deadline = _t.monotonic() + max(1, int(timeout))
+    t_all = _t.monotonic()
+    min_spawn = 1.0
+
+    def _left() -> float:
+        return deadline - _t.monotonic()
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import repair_sandbox as _sb
+        probe, block = _sb.commit_memory, _sb.admission_thresholds()["block_pct"]
+    except Exception:  # noqa: BLE001
+        probe, block = (lambda: {}), 90
+    try:
+        wait_max = float(os.environ.get("ORCA_GATE_MEM_WAIT_SEC", "300"))
+    except ValueError:
+        wait_max = 300.0
+    try:
+        phys_min = max(0.0, float(os.environ.get("ORCA_GATE_CHUNK_PHYS_MIN_GB", "1.5")))   # 묶음 하나 시작에 남길 물리 여유 하한
+    except ValueError:
+        phys_min = 1.5
+    ctx = _peaks_ctx()
+    store = _clean_file_peaks(res.get("file_peaks"))
+    peaks = dict(store.get("peaks") or {})
+    info: Dict[str, Any] = {"reason": "여유가 예상 최대 사용량보다 작아 분할 실행", "need_gb": round(need_gb, 2),
+                            "batches": 0, "done": 0, "batch_results": []}
+    res["chunked"] = info
+    fails: set = set()
+
+    def _admit(need: float):
+        """(진행 여부, 마지막 측정값, 사유) — 기한 먼저 · 측정값 검증 · commit·물리 동시 · 대기 ≤ 남은 시간."""
+        t0 = _t.monotonic()
+        c: Dict[str, Any] = {}
+        while True:
+            if _left() <= min_spawn:     # 66차: «<» 이면 남은 시간이 정확히 min_spawn 일 때 sleep(0) 무한 반복 (가상 시계 시험이 잡음)
+                return False, c, "전체 기한 소진 — 새 프로세스를 시작하지 않음"
+            c = probe() or {}
+            ok, why = _mem_reading(c)
+            if not ok:
+                return False, c, why + " — 무거운 실행을 시작하지 않음"
+            fr, ph = float(c["free_gb"]), float(c["phys_free_gb"])
+            if float(c["percent"]) < block and fr >= need and ph >= max(phys_min, need):
+                return True, c, ""
+            if _t.monotonic() - t0 >= wait_max:
+                return False, c, "메모리 %s%% · commit 여유 %.2fGB · 물리 여유 %.2fGB — 묶음 예상 %.2fGB 를 감당 못 함" % (
+                    c["percent"], fr, ph, need)
+            nap = min(15.0, max(0.2, wait_max / 20), wait_max - (_t.monotonic() - t0), _left() - min_spawn)
+            if nap <= 0:                 # 대기 상한·기한 어느 쪽이든 더 기다릴 시간이 없음 → 바쁜 반복 없이 종료
+                return False, c, ("전체 기한 소진 — 새 프로세스를 시작하지 않음" if _left() <= min_spawn + 1e-9 else
+                                  "메모리 %s%% — 대기 상한 도달" % c.get("percent"))
+            _t.sleep(nap)
+
+    def _finish(rc: int, summary: str):
+        info["sec"] = round(_t.monotonic() - t_all, 1)
+        res["file_peaks"] = {"ctx": ctx, "peaks": peaks} if peaks else {}
+        return fails, summary, rc
+
+    # 1) 수집 — 수집 자체도 import 로 메모리를 쓰므로 최소 여유 확인 뒤
+    ok, c, why = _admit(min(need_gb, 1.0))
+    if not ok:
+        info["stopped"] = "memory_before_collect" if "기한" not in why else "timeout"
+        info["memory"] = c
+        return _finish(-2 if "기한" not in why else -1, "분할 실행 보류 — " + why)
+    try:
+        ids, where, crc, csum = _pytest_collect(cwd, tests, _left())
+    except subprocess.TimeoutExpired:
+        info["stopped"] = "timeout_collect"
+        return _finish(-1, "분할 실행 수집 중 시간 초과 %ds" % timeout)
+    dup_ids = sorted({x for x in ids if ids.count(x) > 1}) if len(ids) != len(set(ids)) else []
+    info["collect"] = {"rc": crc, "nodeids": len(ids), "files": len({where[x] for x in ids}), "summary": csum,
+                       "duplicate_nodeids": dup_ids[:10]}
+    if crc == 5 or (crc == 0 and not ids):
+        return _finish(5, "분할 실행 — 수집된 시험 0건 (%s)" % csum)
+    if crc != 0:
+        info["stopped"] = "collect_error"
+        return _finish(2, "분할 실행 — 수집 실패 rc=%s (%s)" % (crc, csum))
+    if dup_ids:
+        info["stopped"] = "collect_duplicate"
+        return _finish(3, "분할 실행 — 수집 nodeid 중복 %d건 (%s)" % (len(dup_ids), dup_ids[0]))
+    by_file: Dict[str, List[str]] = {}
+    for x in ids:
+        by_file.setdefault(where[x], []).append(x)
+    order = list(by_file)
+    ids_hash = {f: hashlib.sha1("\n".join(sorted(v)).encode("utf-8")).hexdigest()[:12] for f, v in by_file.items()}
+    sel = [t.split("::")[0].replace("\\", "/").rstrip("/") for t in tests if "::" not in t]
+
+    def _whole(f: str) -> bool:
+        return any(f == s or f.startswith(s + "/") or s in ("", ".") for s in sel)
+
+    def _known(f: str):
+        v = peaks.get(f)
+        return v["gb"] * 1.2 + 0.2 if (v and v.get("ids") == ids_hash[f]) else None
+    # 2) 묶음 구성 — 실측 상한(+여유)이 지금 여유보다 큰 파일은 혼자 돌려도 부족 → 실행 전에 보류
+    cm0 = probe() or {}
+    ok0, why0 = _mem_reading(cm0)
+    if not ok0:
+        info["stopped"] = "memory_unmeasured"
+        return _finish(-2, "분할 실행 보류 — " + why0)
+    avail = max(0.0, float(cm0["free_gb"]) - 0.5)
+    too_big = sorted(f for f in order if (_known(f) or 0) > avail)
+    if too_big:
+        info["stopped"] = "single_file_exceeds"
+        info["too_big"] = {f: round(_known(f), 2) for f in too_big[:10]}
+        return _finish(-2, "분할 실행 보류 — 단일 시험 파일도 여유보다 큼 (%s 필요 %.2fGB > 여유 %.2fGB)" % (
+            too_big[0], _known(too_big[0]), avail))
+    try:
+        n = int(os.environ.get("ORCA_GATE_CHUNKS", "0"))
+    except ValueError:
+        n = 0
+    n = n if n > 0 else max(2, math.ceil(need_gb / max(0.5, avail)))
+    n = min(n, len(order))
+    size = math.ceil(len(order) / n)
+    batches = [order[i:i + size] for i in range(0, len(order), size)]
+    info["batches"] = len(batches)
+    info["files"] = len(order)
+    est = need_gb / len(batches)
+    totals = {"passed": 0, "failed": 0, "skipped": 0, "error": 0, "xfailed": 0, "xpassed": 0}
+    bad_kind = None
+    for i, b in enumerate(batches):
+        known = [_known(f) for f in b]
+        kv = [k for k in known if k is not None]
+        need_b = max(kv) if len(kv) == len(b) else max([est] + kv)
+        basis = "실측 상한+여유" if len(kv) == len(b) else "UNKNOWN 포함 — 추정 (실측 %d/%d 파일)" % (len(kv), len(b))
+        expect = [x for f in b for x in by_file[f]]
+        row = {"i": i, "files": len(b), "collected": len(expect), "need_gb": round(need_b, 2), "need_basis": basis}
+        info["batch_results"].append(row)
+        ok, c, why = _admit(need_b)
+        if not ok:
+            timed = "기한" in why
+            row["kind"] = "not_run_timeout" if timed else "not_run_memory"
+            row["memory"] = c
+            info["stopped"] = "timeout" if timed else "memory"
+            info["stop_reason"] = why
+            break
+        args = []
+        for f in b:
+            args += [f] if _whole(f) else [f + "::" + x.split("::", 1)[1] for x in by_file[f]]
+        t0 = _t.monotonic()
+        try:
+            f_, summ, rc, rows, peak, nsamp = _pytest_batch(cwd, args, _left())
+        except subprocess.TimeoutExpired:
+            row.update(kind="timeout", sec=round(_t.monotonic() - t0, 1))
+            info["stopped"] = "timeout"
+            break
+        row.update(sec=round(_t.monotonic() - t0, 1), rc=rc, summary=summ, peak_gb=peak, peak_samples=nsamp)
+        got = {}
+        for num, k in _RX_OUTCOME.findall(summ or ""):
+            k = "error" if k == "errors" else k
+            got[k] = got.get(k, 0) + int(num)
+        term = [r_["id"] for r_ in (rows or []) if r_.get("when") in ("call", "setup")]
+        ran = set(term)
+        row["executed"] = len(term)
+        missing, extra = sorted(set(expect) - ran), sorted(ran - set(expect))
+        dups = sorted({x for x in term if term.count(x) > 1}) if len(term) != len(ran) else []
+        # 70차 P0: 정규식으로 «임시 폴더처럼 보이는» id 를 맞추던 69차 방식 제거 — 실제 생성된 임시 경로인지 확인할 수 없어
+        #   같은 접두어의 다른 실제 사례도 같은 것으로 볼 수 있었다. 비결정 id 를 만들던 시험은 고정 명시 id 로 고치고
+        #   (test_approval_gate_mentions §84 ids=) 여기서는 수집 nodeid 와 실행 nodeid 가 정확히 같을 때만 정상 (그 밖 = nodeid_mismatch).
+        if rows is None:
+            row["kind"] = "outcomes_unavailable"     # 실행 기록 플러그인이 동작 안 함 — 정확한 대조 불가 = 통과 아님
+        elif rc == 1 and not f_:
+            row["kind"] = "fail_no_list"
+        elif rc == 5:
+            row["kind"] = "empty"
+        elif rc in (2, 4):
+            row["kind"] = "collect_error"
+        elif rc not in (0, 1):
+            row["kind"] = "error"
+        elif missing or extra or dups:
+            row["kind"] = "nodeid_mismatch"
+            row["missing"], row["extra"], row["duplicate"] = missing[:10], extra[:10], dups[:10]
+            row["mismatch_counts"] = {"missing": len(missing), "extra": len(extra), "duplicate": len(dups)}
+        else:
+            row["kind"] = "fail" if rc == 1 else "ok"
+        if row["kind"] in ("ok", "fail") and peak is not None and nsamp >= 2:
+            for fn in b:                  # 묶음 프로세스 최대 commit ≥ 그 묶음 각 파일 단독 사용량 → 관측 중 최대를 보수적 상한으로
+                prev = peaks.get(fn)
+                keep = prev["gb"] if (prev and prev.get("ids") == ids_hash[fn]) else 0.0
+                peaks[fn] = {"gb": max(keep, peak), "ids": ids_hash[fn]}
+        fails |= f_
+        for k in totals:
+            totals[k] += got.get(k, 0)
+        info["done"] = i + 1
+        if row["kind"] not in ("ok", "fail") and bad_kind is None:
+            bad_kind = row["kind"]
+    info["totals"] = totals
+    info["executed"] = sum(r.get("executed", 0) for r in info["batch_results"])
+    info["completed_files"] = sum(r["files"] for r in info["batch_results"] if r.get("kind") in ("ok", "fail"))
+    head = "분할 %d/%d묶음 · 수집 %d · 실행 %d · %d passed · %d failed · %d skipped · %d error · %.1f초" % (
+        info["done"], len(batches), info["collect"]["nodeids"], info["executed"], totals["passed"], totals["failed"],
+        totals["skipped"], totals["error"], _t.monotonic() - t_all)
+    if info.get("stopped") == "memory":
+        return _finish(-2, head + " — 남은 묶음 보류: " + info.get("stop_reason", ""))
+    if info.get("stopped") == "timeout":
+        return _finish(-1, head + " — 전체 기한 %ds 초과 (끝난 묶음 결과 보존)" % timeout)
+    if bad_kind:
+        return _finish(3, head + " — 비정상 묶음 (%s)" % bad_kind)
+    return _finish(1 if fails else 0, head)
 
 
 def _configured_test_dirs(cwd: Path) -> List[str]:
@@ -880,6 +1503,21 @@ def staged_syntax_check(cwd: Path, files: List[str]) -> Dict[str, Any]:
             elif ext in (".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx", ".vue"):
                 need = {"node": node, "ts": tsc or _nearest_ts_pkg(p), "jsx": _sh.which("esbuild")}
                 key = "ts" if ext in (".ts", ".tsx") else ("jsx" if ext == ".jsx" else "node")
+                # R430 동적: tsc·TS 패키지가 없는 PC 에서도 Claude Code mod(.claude-plugin/plugin.json + hooks/hooks.json 아래 .ts/.tsx)는
+                #   Claude Code 가 있는 곳이면 늘 있는 `claude plugin validate` 로 엔진과 같은 방식으로 컴파일·검사 (rc 0 = 통과 · 그 밖 = 오류)
+                if key == "ts" and not need["ts"]:
+                    mroot = next((d for d in p.resolve().parents
+                                  if (d / ".claude-plugin" / "plugin.json").is_file() and (d / "hooks" / "hooks.json").is_file()), None)
+                    ccli = _sh.which("claude")
+                    if mroot and ccli:
+                        r = subprocess.run([ccli, "plugin", "validate", str(mroot)], capture_output=True, text=True,
+                                           encoding="utf-8", errors="replace", timeout=180)
+                        if r.returncode == 0:
+                            checked.append(rel)
+                        else:
+                            msg = "\n".join(ln for ln in (r.stdout + r.stderr).splitlines() if "✘" in ln or "error" in ln.lower())
+                            errors.append({"file": rel, "error": ("claude plugin validate: " + (msg or r.stdout))[:600]})
+                        continue
                 if not (bash and hook.is_file() and node and need[key]):
                     unchecked.append(rel + " (%s 없음)" % ("tsc" if key == "ts" else "esbuild" if key == "jsx" else "node"))
                     continue
@@ -1328,12 +1966,37 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
     code = [p for p in staged if p.lower().endswith(_CODE_EXT)]
     res: Dict[str, Any] = {"tree": tree, "code_tree": code_fingerprint(cwd), "at": int(_t.time()), "changed_code": code,
                            "tests": [], "failures": [], "baseline_failures": [], "new_failures": []}
+    res["conditions_start"] = _gate_conditions()          # 개선 15
+    res["wt_code"] = _wt_code_fp(cwd)                     # 항목 6: 재사용 판정용 작업 트리 코드 상태 (내용 해시)
+    res["env_fp"] = _gate_env_fp(cwd)                     # 54차: 실행 환경·정책·HEAD
+    res["tested_at"] = res["at"]                          # 54차: 실제로 시험을 돌린 시각 (재사용해도 바뀌지 않음 · 만료 기준)
+    _prev = {}
     try:   # R352: 직전 게이트들의 '실행 중 commit 증가량' 이력을 이어받음 (메모리 판정의 예상 사용량 근거)
         _prev = json.loads((cwd / REGRESSION_STAMP).read_text(encoding="utf-8"))
         if isinstance(_prev.get("memory_history"), list):
             res["memory_history"] = [x for x in _prev["memory_history"] if isinstance(x, (int, float))][-5:]
+        peaks = _clean_file_peaks(_prev.get("file_peaks"))   # 65차: 분할 실행에서 실측한 파일별 최대 사용량 상한 (GB) 이월
+        if peaks:
+            res["file_peaks"] = peaks
     except (OSError, ValueError, AttributeError):
-        pass
+        _prev = {}
+    # R375 원장 항목 6 체크포인트: 같은 스테이징 트리·같은 코드 지문으로 이미 통과했으면 다시 돌리지 않고 그 결과를 재사용
+    #   (커밋 훅 거부 등으로 같은 내용 게이트를 또 부르면 25분 전체 회귀 반복 · 실측) — 트리·지문이 하나라도 바뀌면 무효 ·
+    #   6시간 넘은 결과·통과 아닌 결과는 재사용 X · REGRESSION_GATE_NO_REUSE=1 이면 항상 새로 실행
+    #   54차: 만료는 최초 실제 시험 시각(tested_at · 재사용으로 연장 X) 기준 · 지문·환경 지문이 빈 값(조회 실패)이면 재사용 X ·
+    #   실행 중 입력이 바뀐 결과(reusable False)는 재사용 X
+    if (isinstance(_prev, dict) and tree and _prev.get("tree") == tree and _prev.get("code_tree") == res["code_tree"]
+            and _prev.get("status") == "pass" and res["wt_code"] and _prev.get("wt_code") == res["wt_code"]
+            and res["env_fp"] and _prev.get("env_fp") == res["env_fp"] and _prev.get("reusable", True) is not False
+            and not force_full and os.environ.get("REGRESSION_GATE_NO_REUSE") != "1"
+            and res["code_tree"] and _prev.get("code_tree") == res["code_tree"]   # 55차: 빈 code_tree 끼리 재사용 X
+            and 0 <= int(_t.time()) - _tested_at(_prev) <= 6 * 3600):           # 55차: 손상 tested_at = 재사용 X
+        reused = dict(_prev)
+        reused["reused_from"] = _prev.get("at")
+        reused["at"] = int(_t.time())                     # 이번 호출 시각 (기록용) · tested_at 은 그대로
+        _write_stamp(cwd, reused)
+        _gate_history_append(cwd, reused)
+        return reused
     try:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import repair_sandbox as _sb
@@ -1388,6 +2051,14 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
         res["runners_not_run"] = runners
         res["same_pattern"] = same_pattern_candidates(cwd, limit=10)
         mem_block = _wait_memory_for_heavy(res) if (sel["full"] and tests and not dirty) else None
+        # 사용자 지시 2026-12-02: 보류 사유가 «예상 최대 사용량보다 여유 부족»(90% 미만)이면 보류 대신 분할 실행 · 90%+·절대 여유 부족은 보류 유지
+        chunk_need = None
+        if (mem_block and tests and isinstance(res.get("memory_wait"), dict)
+                and "예상 최대 사용량" in str(res["memory_wait"].get("reason", ""))
+                and os.environ.get("REGRESSION_GATE_NO_CHUNK") != "1"):
+            chunk_need = _gate_mem_need(res.get("memory_history"))[0]
+            res["memory_wait"]["action"] = "분할 실행으로 전환 (보류 대신)"
+            mem_block = None
         if sel["full"] and not tests and not dirty:
             res["status"] = "blocked"
             res["reason"] = "전체 회귀가 필요하지만 실행할 시험 폴더를 찾지 못함 (pytest.ini testpaths 확인)"
@@ -1404,13 +2075,16 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
             watch = _CommitWatch()
             try:
                 with watch:
-                    fails, summary, rc = _pytest_failures(cwd, tests, timeout)
+                    if chunk_need:
+                        fails, summary, rc = _pytest_chunked(cwd, tests, timeout, res, chunk_need)
+                    else:
+                        fails, summary, rc = _pytest_failures(cwd, tests, timeout)
             except subprocess.TimeoutExpired:
                 fails, summary, rc = set(), "시간 초과 %ds" % timeout, -1
             mem = watch.summary()
             if mem:   # R352: 예상 추가 사용량 실측 (전체 회귀만 이력에 남김 — 부분 시험과 섞지 않음)
                 res["memory_during"] = mem
-                if sel["full"]:
+                if sel["full"] and not chunk_need:   # 분할 실행 증가량은 전체 실행 이력과 섞지 않음 (필요량 과소 추정 방지)
                     res["memory_history"] = (res.get("memory_history") or [])[-4:] + [mem["used_gb"]]
             res["summary"] = summary
             res["failures"] = sorted(fails)
@@ -1435,10 +2109,25 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
                     picks = sorted(fails) if len(fails) <= 200 else sorted({f.split("::")[0] for f in fails})
                     base_tests = [t for t in picks if (wt / t.split("::")[0]).exists()]
                     bfails, bsummary, _brc = _pytest_failures(wt, base_tests, timeout) if base_tests else (set(), "", 5)
+                    # R375 원장 항목 6 비교 비대칭: 작업 트리는 전체 실행(부하·순서 영향) · 기준선은 표적 실행이라 조건이 달랐다 →
+                    #   작업 트리도 같은 표적으로 다시 돌려 «표적 대 표적» 으로 비교 · 전체에서만 실패하고 양쪽 표적에서 통과 = 순서·부하 의존 →
+                    #   통과로 보지 않고 blocked(확인 필요) · 표적에서도 실패하고 기준선은 통과 = 회귀
+                    cfails, csummary, _crc = _pytest_failures(cwd, picks, timeout)
                     res["baseline_summary"] = bsummary
+                    res["rerun_summary"] = csummary
                     res["baseline_failures"] = sorted(bfails)
-                    res["new_failures"] = sorted(fails - bfails)
-                    res["status"] = "regression" if res["new_failures"] else "preexisting"
+                    res["rerun_failures"] = sorted(cfails)
+                    res["new_failures"] = sorted(cfails - bfails)
+                    full_only = sorted((fails - cfails) - bfails)
+                    res["full_only_failures"] = full_only
+                    if res["new_failures"]:
+                        res["status"] = "regression"
+                    elif full_only:
+                        res["status"] = "blocked"
+                        res["reason"] = ("전체 실행에서만 실패하고 같은 조건 표적 재시험(작업 트리·기준선)에서는 통과 — 순서·부하 의존 "
+                                         "(통과로 보지 않음 · 확인 필요): " + ", ".join(full_only[:5]))
+                    else:
+                        res["status"] = "preexisting"
                 except Exception as e:  # noqa: BLE001 — 기준선 못 돌리면 신규 여부를 모른다 → 차단
                     res["status"] = "blocked"
                     res["reason"] = "기준선(HEAD) 시험 실행 불가: %s" % e
@@ -1459,9 +2148,22 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
             bad = [r for r in perf.get("items", []) if r.get("verdict") != "pass"]
             res["reason"] = "속도 검사 실패: " + " · ".join(
                 "%s %sms (%s)" % (r["name"], r.get("ms"), r.get("reason") or "측정 실패") for r in bad)
-    stamp = cwd / REGRESSION_STAMP
-    stamp.parent.mkdir(parents=True, exist_ok=True)
-    stamp.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
+    # 54차: 실행 전후 입력 일치 확인 — 시험 도중 작업 트리 코드·스테이징·HEAD 가 바뀌었으면 결과는 남기되 재사용 금지
+    #   (다른 세션이 작업 트리를 고칠 수 있어 상태를 실패로 바꾸지는 않는다 · 커밋 훅은 스테이징 트리 해시로 따로 대조)
+    if res.get("status") not in ("skip",) and tree:
+        after = {"tree": (_run_git_in(cwd, ["write-tree"]) or "").strip(), "wt_code": _wt_code_fp(cwd), "env_fp": _gate_env_fp(cwd)}
+        changed = [k for k in ("tree", "wt_code", "env_fp") if not after[k] or after[k] != res.get(k)]
+        if changed:
+            res["reusable"] = False
+            res["inputs_changed"] = changed
+            # 55차 검토: 상태를 그대로 pass 로 두면 커밋 훅(pre-commit-full-check.sh · 상태 pass·preexisting·skip 만 허용)이
+            #   «이 트리의 합격 증거» 로 받아들였다 → 원래 결과는 진단용으로 보존하고 상태는 inputs_changed(커밋 불가 · 다시 실행)
+            if res.get("status") in ("pass", "preexisting"):
+                res["status_measured"] = res["status"]
+                res["status"] = "inputs_changed"
+                res["reason"] = "시험 도중 입력이 바뀜 (%s) — 결과는 진단용 · 이 트리의 합격 증거 아님 · 다시 실행" % ", ".join(changed)
+    _write_stamp(cwd, res)
+    _gate_history_append(cwd, res)                        # 개선 15: 회차 비교 이력
     try:  # §78 회귀 결과를 현재 요청 추적에 (근거 = regression-gate.json)
         import importlib.util as ilu
         spec = ilu.spec_from_file_location("_gate_trace", str(Path(__file__).resolve().with_name("trace.py")))

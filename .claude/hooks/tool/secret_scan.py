@@ -12,6 +12,10 @@ def run(ctx):
     if "git commit" not in inp and "git push" not in inp:
         return None
     cmd = bash_field(inp, "command")
+    # R375 69차 P0: 승인 게이트가 `cd <같은 저장소> && git push` 를 일반 작업으로 통과시키므로, 앞의 cd 하나 때문에
+    #   비밀 검사를 건너뛰지 않게 한다 (종전: startswith 라 cd 접두사면 검사 0)
+    import re
+    cmd = re.sub(r"^\s*cd\s+(\"[^\"]+\"|'[^']+'|[^\s;&|]+)\s*(?:&&|;)\s*", "", cmd, count=1)
     if cmd.startswith("git commit") or cmd.startswith("git push"):
         return Spawn(".claude/hooks/secret-scan.sh")
     return None

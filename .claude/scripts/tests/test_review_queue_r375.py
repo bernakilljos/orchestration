@@ -1,0 +1,155 @@
+"""R375 원장 [F]·57차 — changes_requested 검토 지시 자동 큐: 항목 단위 원장 대조 · 전체 글 키 · 활성 키 검증 · 재개 ·
+request_id 확인 · 보고 뒤 쌓인 이전 회차 유지 · 외부 단서 분류. 격리: tmp git 저장소 (운영 state·원장 미접촉)."""
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_r325_ai_collab import _repo, _run  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _ci_session_env(monkeypatch):
+    if not (os.environ.get("CLAUDE_CODE_SESSION_ID") or os.environ.get("CLAUDE_SESSION_ID")):
+        monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "pytest-ci-session")
+
+
+def _head(r: Path) -> str:
+    return subprocess.run(["git", "-C", str(r), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+
+
+def _review(r: Path, rid: str, verdict: str, body: str, commit: str = "", req_id: str = ""):
+    d = r / ".ai-collab" / "reviews"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / f"{rid}.md").write_text(f'---\nrequest_id: "{req_id or rid}"\nverdict: "{verdict}"\nreviewed_commit: "{commit or _head(r)}"\n---\n'
+                                 + body, encoding="utf-8")
+
+
+BODY_1 = ("# 검토\n\n## 1차 독립 검토\n- P0 옛 지적 (이미 처리된 회차)\n\n"
+          "## 2차 독립 검토 (2026-12-01)\n01 분석 …\n- P0 원장 동시 기록 손실 방지\n- P1 큐 굶주림 상한 명시\n- 참고 문장 (P 아님)\n")
+
+
+def _lines(r: Path):
+    out = _run(r, "queue")                                         # write = 처음 본 항목 기록
+    assert out.returncode == 0, out.stderr
+    return [ln for ln in out.stdout.splitlines() if "@" in ln and ln.startswith("- ")]
+
+
+def _key(ln: str) -> str:
+    return ln.split("@", 1)[1].split()[0]
+
+
+def test_new_request_id_changes_requested_review_is_auto_queued(tmp_path):
+    r = _repo(tmp_path)
+    _review(r, "R9001", "changes_requested", BODY_1)
+    lines = _lines(r)
+    assert len(lines) == 2, lines                                  # 최신 절의 P 줄만 (보고 전 = 옛 회차 대량 유입 X)
+    assert any("원장 동시 기록 손실" in ln and "(검토 P0)" in ln for ln in lines)
+    assert not any("옛 지적" in ln for ln in lines)
+
+
+def test_done_requires_active_key_and_evidence_and_reopen(tmp_path):
+    r = _repo(tmp_path)
+    _review(r, "R9002", "changes_requested", BODY_1)
+    first = _lines(r)
+    assert _lines(r) == first                                      # 반복 = 같은 목록 (중복 0)
+    k = _key(first[0])
+    assert _run(r, "review-item-done", "R9002", k).returncode == 2                       # 근거 없음
+    assert _run(r, "review-item-done", "R9002", "0" * 16, "--evidence", "x").returncode == 2   # 임의 키
+    assert _run(r, "review-item-done", "R9999", k, "--evidence", "x").returncode == 2     # 다른 요청
+    assert _run(r, "review-item-done", "R9002", k, "--evidence", "커밋 abc").returncode == 0
+    assert _run(r, "review-item-done", "R9002", k, "--evidence", "또").returncode == 2     # 이미 완료
+    assert all(k not in ln for ln in _lines(r))
+    assert _run(r, "review-item-reopen", "R9002", k).returncode == 2                     # 사유 없음
+    assert _run(r, "review-item-reopen", "R9002", k, "--reason", "재발").returncode == 0
+    assert any(k in ln for ln in _lines(r))                                              # 다시 열림
+    st = json.loads((r / ".ai-collab" / "state.json").read_text(encoding="utf-8"))
+    assert st["review_items_history"][0]["done"]["evidence"] == "커밋 abc"                # 완료 이력 보존
+
+
+def test_same_prefix_different_instructions_get_distinct_keys(tmp_path):
+    r = _repo(tmp_path)
+    pre = "가" * 160
+    _review(r, "R9003", "changes_requested", f"## 1차 독립 검토\n- P0 {pre} 끝A\n- P0 {pre} 끝B\n- P1 {pre} 끝A\n")
+    keys = {_key(ln) for ln in _lines(r)}
+    assert len(keys) == 3                                          # 150자 절단 충돌·우선순위 구분
+
+
+def test_request_id_mismatch_or_invalid_verdict_not_queued(tmp_path):
+    r = _repo(tmp_path)
+    _review(r, "R9004", "changes_requested", BODY_1, req_id="R1234")   # 머리 request_id ≠ 파일 이름
+    _review(r, "R9005", "approved", BODY_1)
+    _review(r, "R9006", "changes_requested", BODY_1, commit="0" * 40)  # 저장소에 없는 커밋
+    assert _lines(r) == []
+
+
+def test_item_level_ledger_mapping_keeps_unmapped_new_defects(tmp_path):
+    """57차 P0: 종전엔 원장에 열린 항목이 하나라도 있으면 그 요청의 신규 검토 전체가 빠졌다 → 항목 단위 대조."""
+    r = _repo(tmp_path)
+    led_p = r / ".claude" / "state" / "request-ledger.json"
+    led = json.loads(led_p.read_text(encoding="utf-8"))
+    led["requests"].append({"id": "R9007", "desc": "보고된 요청", "status": "verified", "verification": "PARTIAL",
+                            "items": [{"i": 1, "text": "원장 동시 기록 손실 방지", "state": "open", "owner": "claude"}]})
+    led_p.write_text(json.dumps(led, ensure_ascii=False), encoding="utf-8")
+    _review(r, "R9007", "changes_requested", BODY_1)
+    lines = _lines(r)
+    assert len(lines) == 1 and "굶주림 상한" in lines[0]            # 원장과 같은 글 = 원장 정본 · 별개 신규 결함은 큐에 남음
+
+
+def test_prior_round_items_persist_after_new_round(tmp_path):
+    """57차 P0: 최신 절만 읽어 다음 회차가 오면 이전 미완료 지시가 사라지던 것 → 처음 본 항목은 기록돼 계속 열림."""
+    r = _repo(tmp_path)
+    _review(r, "R9008", "changes_requested", BODY_1)
+    before = {_key(ln) for ln in _lines(r)}
+    _review(r, "R9008", "changes_requested", BODY_1 + "\n## 3차 독립 검토\n- P0 새 지적 하나\n")
+    after = {_key(ln) for ln in _lines(r)}
+    assert before <= after and len(after) == 3
+
+
+BODY_58 = (BODY_1 + "\n## 58차 사용자 추가 지시 — 실측 완료 게이트\n기존 유지.\n- P1 M01 동적 에이전트 검증\n- P1 M07 운영 안정성\n"
+           "다음 보고 필수: M01~M07 각각 원시 증거\n\n## 59차 사용자 추가 지시 — 실제 실행 증거\n목적: 설명.\n"
+           "1. 대표 실제 시나리오 실행\n2. CLI 화면 캡처\n\n## 60차 사용자 추가 지시 — 심층\n- P1 변이 테스트\n- P2 장애 퍼징\n"
+           "산출물: mutation-results.json\n")
+
+
+def test_user_instruction_sections_numbered_and_required_lines_queued(tmp_path):
+    """61차 P0: «## …검토» 만 인식해 58~60차 «사용자 추가 지시» 절·번호 목록·필수 산출물 줄이 빠지던 것."""
+    r = _repo(tmp_path)
+    _review(r, "R9010", "changes_requested", BODY_58)
+    st_p = r / ".ai-collab" / "state.json"
+    st = json.loads(st_p.read_text(encoding="utf-8")) if st_p.is_file() else {}
+    blob = subprocess.run(["git", "-C", str(r), "hash-object", "-w", "--stdin"], input=BODY_1, capture_output=True,
+                          text=True, encoding="utf-8").stdout.strip()            # 답한 판 = 2차 검토까지
+    st.setdefault("requests", {})["R9010"] = {"answered": {".ai-collab/reviews/R9010.md": blob}}
+    st_p.write_text(json.dumps(st, ensure_ascii=False), encoding="utf-8")
+    text = "\n".join(_lines(r))
+    for want in ("M01 동적", "M07 운영", "다음 보고 필수", "대표 실제 시나리오", "CLI 화면", "변이 테스트", "장애 퍼징", "산출물"):
+        assert want in text, (want, text)
+    assert "원장 동시 기록" not in text                               # 답한 판에 있던 절 = 다시 넣지 않음
+    assert len(_lines(r)) == 8                                         # 반복 = 중복 0
+
+
+def test_edited_section_same_title_queues_new_items(tmp_path):
+    """61차: 같은 제목 절을 고쳐 쓰면 새 지시도 큐에 (제목만 대조하던 것 → 절 전체 글)."""
+    r = _repo(tmp_path)
+    _review(r, "R9011", "changes_requested", BODY_1)
+    st_p = r / ".ai-collab" / "state.json"
+    st = json.loads(st_p.read_text(encoding="utf-8")) if st_p.is_file() else {}
+    blob = subprocess.run(["git", "-C", str(r), "hash-object", "-w", "--stdin"], input=BODY_1, capture_output=True,
+                          text=True, encoding="utf-8").stdout.strip()
+    st.setdefault("requests", {})["R9011"] = {"answered": {".ai-collab/reviews/R9011.md": blob}}
+    st_p.write_text(json.dumps(st, ensure_ascii=False), encoding="utf-8")
+    _review(r, "R9011", "changes_requested", BODY_1 + "- P0 같은 절에 덧붙인 새 지적\n")
+    assert any("덧붙인 새 지적" in ln for ln in _lines(r))
+
+
+def test_external_hint_classifies_owner(tmp_path):
+    r = _repo(tmp_path)
+    _review(r, "R9009", "changes_requested", "## 1차 독립 검토\n- P1 운영 DB 스키마 승인 후 열 추가\n- P1 큐 함수 수정\n")
+    lines = _lines(r)
+    assert any("[external]" in ln and "운영 DB" in ln for ln in lines)
+    assert any("[claude]" in ln and "큐 함수" in ln for ln in lines)

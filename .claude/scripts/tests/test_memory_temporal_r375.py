@@ -1,0 +1,162 @@
+"""2026-12-02 시간 유효성 (Graphiti 원칙 · 사용자 지시 «필요하다며 적용 · 증명»): 대체된 메모리 사실은 지우지 않고 이력으로 남기되
+회상(recall-memory)·의미 색인(lookup-rule)에서 «[대체됨 날짜 → 현재]» 로 표시 · 현재 사실로 오인 X. 격리: tmp 메모리 폴더."""
+import importlib.util
+import sys
+from pathlib import Path
+
+S = Path(__file__).resolve().parents[1]
+
+
+def _load(name, file):
+    spec = importlib.util.spec_from_file_location(name, S / file)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+OLD = "---\nname: opus-5-launch\ndescription: Opus 5 new default model\nmetadata:\n  valid_until: 2026-09-22\n  superseded_by: opus-5-5\n  type: reference\n---\nOpus 5 is default\n"
+CUR = "---\nname: opus-5-5\ndescription: Opus 5.5 default model now\nmetadata:\n  type: reference\n---\nOpus 5.5 default\n"
+
+
+def test_recall_marks_superseded_and_ranks_current_first(tmp_path, monkeypatch):
+    rm = _load("rm_t", "recall-memory.py")
+    (tmp_path / "feedback_old.md").write_text(OLD, encoding="utf-8")
+    (tmp_path / "feedback_cur.md").write_text(CUR, encoding="utf-8")
+    monkeypatch.setattr(rm, "find_memory_dir", lambda: tmp_path)
+    out = rm._recall_long_term({"default", "model", "opus"}, 5)
+    assert out[0]["file"] == "feedback_cur.md"                       # 현재 사실이 먼저
+    old = [x for x in out if x["file"] == "feedback_old.md"][0]
+    assert old["description"].startswith("[대체됨 2026-09-22 → opus-5-5]")   # 지우지 않고 이력 표시
+
+
+def test_lookup_index_marks_superseded(tmp_path, monkeypatch):
+    import io
+    import sys
+    monkeypatch.setattr(sys, "stdout", io.StringIO())                  # lookup-rule 는 import 때 stdout.buffer 를 감쌈 → 버퍼 없는 대역 (시험 뒤 원복)
+    monkeypatch.setattr(sys, "stderr", io.StringIO())
+    lr = _load("lr_t", "lookup-rule.py")
+    d = tmp_path / "x" / "memory"
+    d.mkdir(parents=True)
+    (d / "reference_old.md").write_text(OLD, encoding="utf-8")
+    monkeypatch.setattr(lr, "TARGETS", [("memory", tmp_path, "**/memory/*.md")])
+    monkeypatch.setattr(lr, "extract_claude_md_rules", lambda: [])
+    idx = lr.build_index()
+    assert idx[0]["title"].startswith("[대체됨 2026-09-22 → opus-5-5]")
+    assert idx[0]["body"].startswith("[과거 사실")
+
+
+class _FakeEnc:
+    """의미 유사도 대역 — 'alpha' 를 담은 글은 질의와 같은 방향."""
+    def encode(self, texts, normalize_embeddings=True):
+        return [[1.0, 0.0] if ("alpha" in t or t == "q") else [0.0, 1.0] for t in texts]
+
+
+def test_hybrid_rerank_fuses_tf_and_embedding_and_defaults_off(tmp_path, monkeypatch):
+    import io
+    import sys
+    monkeypatch.setattr(sys, "stdout", io.StringIO())
+    monkeypatch.setattr(sys, "stderr", io.StringIO())
+    lr = _load("lr_h", "lookup-rule.py")
+    monkeypatch.setattr(lr, "INDEX_DIR", tmp_path)
+    res = [(9.0, {"title": "beta1", "body": ""}), (8.0, {"title": "beta2", "body": ""}), (7.0, {"title": "alpha", "body": ""})]
+    monkeypatch.delenv("LOOKUP_RERANK", raising=False)
+    assert lr._hybrid_rerank("q", res, encoder=_FakeEnc()) == res and lr.LAST_MODE["mode"] == "tf"   # 기본 꺼짐 = 종전 순위
+    monkeypatch.setenv("LOOKUP_RERANK", "1")
+    out = lr._hybrid_rerank("q", res, encoder=_FakeEnc())
+    assert lr.LAST_MODE["mode"].startswith("hybrid")
+    titles = [it["title"] for _, it in out]
+    assert titles.index("alpha") < 2                                   # 의미가 맞는 항목이 TF 3위에서 위로 (RRF 융합)
+    assert (tmp_path / "emb-cache.json").exists()                       # 후보 임베딩 캐시
+
+
+# ── 65차: 날짜 경계 · 대체 체인 · 만료 · 캐시 무효화 (공통 정본 common.memory_validity) ──
+import sys as _sys
+_sys.path.insert(0, str(S / "lib"))
+from common import memory_validity  # noqa: E402
+
+T = "2026-12-02"
+
+
+def test_65_date_boundary_future_today_past():
+    fut = memory_validity({"valid_until": "2026-12-03", "superseded_by": "b"}, today=T)
+    assert fut["state"] == "scheduled" and not fut["lower_rank"]                    # 아직 현재 사실 (순위 유지)
+    tod = memory_validity({"valid_until": T, "superseded_by": "b"}, today=T)
+    assert tod["state"] == "superseded" and tod["lower_rank"]                       # 그날 포함 무효
+    exp = memory_validity({"valid_until": "2026-12-01"}, today=T)
+    assert exp["state"] == "expired" and exp["label"].startswith("[만료 2026-12-01]")
+    cur = memory_validity({"valid_until": "2026-12-31"}, today=T)
+    assert cur["state"] == "current" and cur["label"] == ""
+    bad = memory_validity({"valid_until": "12/01/2026", "superseded_by": "b"}, today=T)
+    assert bad["state"] == "superseded" and bad["problem"] == "bad_date"            # 형식 오류 = 보수적으로 지난 것
+
+
+def test_65_supersede_chain_cycle_missing_external():
+    db = {"b": {"superseded_by": "c", "valid_until": "2026-10-01"}, "c": {}}
+    v = memory_validity({"superseded_by": "b", "valid_until": "2026-07-24"}, today=T, lookup=db.get)
+    assert v["chain"] == ["b", "c"] and v["label"].startswith("[대체됨 2026-07-24 → b → c]")
+    db2 = {"b": {"superseded_by": "c", "valid_until": "2027-01-01"}, "c": {}}           # b 는 아직 대체 예정 → 현재 = b
+    assert memory_validity({"superseded_by": "b", "valid_until": "2026-07-24"}, today=T, lookup=db2.get)["chain"] == ["b"]
+    cyc = {"b": {"superseded_by": "a", "valid_until": "2026-01-01"}, "a": {"superseded_by": "b", "valid_until": "2026-01-01"}}
+    assert memory_validity({"superseded_by": "b", "valid_until": "2026-01-01"}, today=T, lookup=cyc.get)["problem"] == "cycle"
+    miss = memory_validity({"superseded_by": "nope", "valid_until": "2026-01-01"}, today=T, lookup={}.get)
+    assert miss["problem"] == "missing" and "확인 불가" in miss["label"]
+    ext = memory_validity({"superseded_by": "CLAUDE.md §3.2 Opus 5.5", "valid_until": "2026-09-22"}, today=T, lookup={}.get)
+    assert ext["problem"] is None and ext["state"] == "superseded"                   # 외부 참조 = 존재 검사 X
+
+
+def test_65_recall_future_scheduled_not_lowered(tmp_path, monkeypatch):
+    rm = _load("rm_65", "recall-memory.py")
+    fut = OLD.replace("valid_until: 2026-09-22", "valid_until: 2999-01-01")
+    (tmp_path / "feedback_old.md").write_text(fut, encoding="utf-8")
+    monkeypatch.setattr(rm, "find_memory_dir", lambda: tmp_path)
+    out = rm._recall_long_term({"default", "model", "opus"}, 5)
+    assert out[0]["description"].startswith("[대체 예정 2999-01-01 → opus-5-5]") and out[0]["score"] >= 3
+
+
+class _ModelEnc(_FakeEnc):
+    def __init__(self, mid):
+        self.model_id, self.calls = mid, 0
+
+    def encode(self, texts, normalize_embeddings=True):
+        self.calls += len(texts)
+        return super().encode(texts, normalize_embeddings)
+
+
+def test_65_embedding_cache_invalidates_on_model_change_and_is_capped(tmp_path, monkeypatch):
+    import io
+    import json
+    monkeypatch.setattr(sys, "stdout", io.StringIO())
+    monkeypatch.setattr(sys, "stderr", io.StringIO())
+    lr = _load("lr_65", "lookup-rule.py")
+    monkeypatch.setattr(lr, "INDEX_DIR", tmp_path)
+    monkeypatch.setenv("LOOKUP_RERANK", "1")
+    res = [(9.0, {"title": "beta1", "body": ""}), (8.0, {"title": "alpha", "body": ""})]
+    e1 = _ModelEnc("m1")
+    lr._hybrid_rerank("q", res, encoder=e1)
+    lr._hybrid_rerank("q", res, encoder=e1)
+    assert e1.calls == 2 + 2                          # 후보 2개 1회 계산 + 질의 2회 (두 번째는 후보 캐시 적중)
+    e2 = _ModelEnc("m2")
+    lr._hybrid_rerank("q", res, encoder=e2)
+    assert e2.calls == 3                              # 모델이 바뀌면 후보 다시 계산 (옛 벡터 재사용 X)
+    monkeypatch.setenv("LOOKUP_EMB_CACHE_MAX", "2")
+    lr._hybrid_rerank("q", res, encoder=_ModelEnc("m3"))
+    assert len(json.loads((tmp_path / "emb-cache.json").read_text(encoding="utf-8"))) == 2   # 상한 = 이번 후보만 유지
+
+
+def test_66_calendar_target_expired_and_depth_exceeded():
+    """66차 P1: 달력에 없는 날짜 · 대체 대상이 대체 없이 만료 · 10단계 초과를 문제로 구분 (원본 삭제 X · 표시만)."""
+    from common import _valid_date
+    assert not _valid_date("2026-02-30") and not _valid_date("2026-13-01") and _valid_date("2024-02-29")
+    assert memory_validity({"valid_until": "2026-02-30", "superseded_by": "b"}, today=T)["problem"] == "bad_date"
+    assert memory_validity({"valid_until": "2026-02-30"}, today=T)["state"] == "expired"
+    exp = memory_validity({"superseded_by": "b", "valid_until": "2026-07-01"}, today=T, lookup={"b": {"valid_until": "2026-10-01"}}.get)
+    assert exp["problem"] == "target_expired" and "대체 대상도 만료" in exp["label"]
+    ok = memory_validity({"superseded_by": "b", "valid_until": "2026-07-01"}, today=T, lookup={"b": {"valid_until": "2027-01-01"}}.get)
+    assert ok["problem"] is None                                                     # 대상이 아직 유효 = 정상
+    bad = memory_validity({"superseded_by": "b", "valid_until": "2026-07-01"}, today=T, lookup={"b": {"valid_until": "2026-02-30"}}.get)
+    assert bad["problem"] == "target_bad_date"
+    chain = {"n%d" % i: {"superseded_by": "n%d" % (i + 1), "valid_until": "2026-01-01"} for i in range(20)}
+    deep = memory_validity({"superseded_by": "n0", "valid_until": "2026-01-01"}, today=T, lookup=chain.get)
+    assert deep["problem"] == "depth_exceeded" and "10단계 초과" in deep["label"]
+    ten = {"n%d" % i: ({"superseded_by": "n%d" % (i + 1), "valid_until": "2026-01-01"} if i < 9 else {}) for i in range(10)}
+    assert memory_validity({"superseded_by": "n0", "valid_until": "2026-01-01"}, today=T, lookup=ten.get)["problem"] is None

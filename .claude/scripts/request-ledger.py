@@ -637,7 +637,11 @@ def queue_view(reqs: list, cur) -> dict:
         if cur.get("status") == "verified":
             _lab = {"PARTIAL": "부분", "BLOCKED": "차단", "FAIL": "실패"}.get(cur.get("verification"), "검증")
         last = cur["id"] + _lab
-    return {"remaining": len(open_), "running": running, "last": last,
+    # R428 (사용자 «끝난 것인지 안 끝난 것인지 모르잖아» · «점검 필요하면 보류 옆에 점검필요 숫자»):
+    #   todo = 이번 세션에서 Claude 가 아직 할 일 · check = 점검필요(승인·차단·외부 확인만 남음) — 상태줄 요청 줄이 이 둘로 보인다
+    todo = [r["id"] for r in open_ if not _why(r)]
+    check = [r["id"] for r in open_ if _why(r)]
+    return {"remaining": len(open_), "running": running, "last": last, "todo": todo, "check": check,
             "next": [_tag(r) for r in open_ if r is not cur and not _why(r)],
             "waiting": [f"{r['id']} {_why(r)}" for r in open_ if r is not cur and _why(r)],
             "oldest": open_[0]["id"] if open_ else ""}
@@ -687,8 +691,100 @@ def item_counts(r: dict) -> tuple:
     return sum(1 for x in items if x.get("state") in ("done", "na")), len(items)
 
 
-def cmd_item(rid: str, idx: str, state: str, evidence: str = "") -> int:
-    """하위 항목 상태 기록 · idx = 항목 번호(i) 1개 또는 쉼표·범위 (예: 1,3,5-7) · done·na 는 근거 필수."""
+def _commit_evidence(shas) -> list:
+    """R375 47차 P1 (원장 항목 7): 작업 원장 항목 ↔ 커밋·원격 도달 증거 — 커밋 제목의 요청 번호가 아니라 원장 항목에 SHA 를 직접 연결.
+    각 SHA 를 실제 커밋으로 확인(없으면 ValueError) · 원격 추적 가지에 들어 있는지(git branch -r --contains) 를 확인한 시각과 함께 기록.
+    원격 도달은 «이 PC 가 마지막으로 fetch 한 원격 추적 가지 기준» (fetch 안 했으면 늦게 보일 수 있음 — 기록에 기준 명시)."""
+    import subprocess
+    out = []
+    for sha in shas or []:
+        sha = (sha or "").strip()
+        if not sha:
+            continue
+        try:
+            r = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--verify", "-q", sha + "^{commit}"],
+                               capture_output=True, text=True, timeout=30)
+        except (OSError, subprocess.SubprocessError) as e:
+            raise ValueError(f"git 실행 실패 ({type(e).__name__})")
+        full = r.stdout.strip()
+        if r.returncode != 0 or not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", full):
+            raise ValueError(f"커밋 아님·없음: {sha}")
+        try:
+            # 별칭 ref(refs/remotes/<원격>/HEAD → 짧은 이름이 «origin» 하나로 나옴)는 실제 가지가 아니라 제외 — 47차 실측: 목록에 «origin» 이 끼었다
+            br = subprocess.run(["git", "-C", str(ROOT), "branch", "-r", "--contains", full, "--format=%(refname)|%(symref)"],
+                                capture_output=True, text=True, timeout=30)
+            remote = sorted({ln.split("|", 1)[0][len("refs/remotes/"):] for ln in br.stdout.splitlines()
+                             if ln.startswith("refs/remotes/") and not ln.split("|", 1)[-1].strip()}) \
+                if br.returncode == 0 else None
+        except (OSError, subprocess.SubprocessError):
+            remote = None
+
+        import time as _tm
+        deadline = _tm.monotonic() + 60                  # 50차: 이 SHA 증거 수집 전체 시간 상한
+
+        def _g(*a, t=30):
+            left = deadline - _tm.monotonic()
+            if left <= 0:
+                return None
+            try:
+                return subprocess.run(["git", "-C", str(ROOT), *a], capture_output=True, text=True, timeout=min(t, left))
+            except (OSError, subprocess.SubprocessError):
+                return None
+        # 50차 P1: HEAD·가지·upstream 을 따로 여러 번 조회하면 그 사이 바뀔 수 있었다 → HEAD 를 SHA 하나로 확정하고 모든 판정이 그 SHA 기준
+        hd = _g("rev-parse", "--verify", "-q", "HEAD^{commit}")
+        head = hd.stdout.strip() if hd is not None and hd.returncode == 0 else ""
+        if not head:
+            raise ValueError("HEAD 확인 실패")
+        # 49차 P1: ⓐ 현재 가지 역사에 없는 커밋(다른 가지·무관 커밋)은 이 작업의 완료 증거로 인정하지 않음 (거부)
+        anc = _g("merge-base", "--is-ancestor", full, head)
+        if anc is None or anc.returncode not in (0, 1):
+            raise ValueError(f"가지 역사 확인 실패: {sha}")
+        if anc.returncode == 1:
+            raise ValueError(f"현재 가지 역사에 없는 커밋(다른 가지·무관 커밋): {sha}")
+        br_r = _g("symbolic-ref", "-q", "--short", "HEAD")
+        branch = br_r.stdout.strip() if br_r is not None and br_r.returncode == 0 else ""   # 빈 값 = 분리된 HEAD
+        files_r = _g("show", "--name-only", "--format=", full)
+        files = ([f for f in files_r.stdout.splitlines() if f.strip()]
+                 if files_r is not None and files_r.returncode == 0 else None)         # 50차: 조회 실패 = None (0개와 구분)
+        # ⓑ 실제 원격 확인 (ls-remote 1회 · 네트워크) 과 로컬 추적 ref 포함을 구분 · 각각 True/False/None(조회 실패) + 원인
+        live, tip, remote_url, live_why = None, "", "", ""
+        up = _g("rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}") if branch else None
+        upstream = up.stdout.strip() if up is not None and up.returncode == 0 else ""
+        if "/" in upstream:
+            rname, rbranch = upstream.split("/", 1)
+            ur = _g("remote", "get-url", rname)
+            remote_url = ur.stdout.strip() if ur is not None and ur.returncode == 0 else ""
+            lr = _g("ls-remote", rname, "refs/heads/" + rbranch, t=20)
+            if lr is None:
+                live_why = "ls-remote 실행 실패·시간 초과"
+            elif lr.returncode != 0:
+                live_why = f"ls-remote 실패 rc {lr.returncode}"
+            elif not lr.stdout.split():
+                live_why = "원격에 그 가지 없음"
+            else:
+                tip = lr.stdout.split()[0]
+                a2 = _g("merge-base", "--is-ancestor", full, tip)
+                if a2 is None or a2.returncode not in (0, 1):
+                    live_why = "원격 tip 객체가 이 PC 에 없음(fetch 필요) — 판정 불가"
+                else:
+                    live = a2.returncode == 0
+        else:
+            live_why = "upstream 미설정" if branch else "분리된 HEAD"
+        out.append({"sha": full, "repo": str(ROOT), "head": head, "branch": branch, "upstream": upstream,
+                    "remote_url": remote_url, "remote_tip": tip, "remote_live_why": live_why,
+                    "remote": remote,
+                    "reached": (None if remote is None else bool(remote)),          # 로컬 추적 ref 기준 · None = 조회 실패 (미도달과 구분)
+                    "remote_live": live,                                          # 실제 원격 가지 tip 기준 · None = 조회 실패·미확인
+                    "files": (files[:30] if files is not None else None), "files_n": (len(files) if files is not None else None),
+                    "basis": "reached = 원격 추적 가지(마지막 fetch 기준) · remote_live = ls-remote 실제 원격 tip · "
+                             "원격 도달은 목표 달성 증거가 아님(작업 결과 검증은 별도)",
+                    "checked_at": datetime.now().isoformat(timespec="seconds")})
+    return out
+
+
+def cmd_item(rid: str, idx: str, state: str, evidence: str = "", commits=None) -> int:
+    """하위 항목 상태 기록 · idx = 항목 번호(i) 1개 또는 쉼표·범위 (예: 1,3,5-7) · done·na 는 근거 필수.
+    47차: --commit <sha> (여러 번) = 실제 커밋 확인 + 원격 도달 증거를 항목에 연결 (없는 SHA = 거부 · 기록 안 함)."""
     if state not in ITEM_STATES[1:]:
         print(f"[ledger] ✗ 상태는 done·partial·na 중 하나", file=sys.stderr)
         return 2
@@ -703,6 +799,11 @@ def cmd_item(rid: str, idx: str, state: str, evidence: str = "") -> int:
             want |= set(range(a, b + 1))
         elif part.isdigit():
             want.add(int(part))
+    try:
+        cev = _commit_evidence(commits)
+    except ValueError as e:
+        print(f"[ledger] ✗ 커밋 연결 거부: {e}", file=sys.stderr)
+        return 2
     data = _load()
     for r in (data or {}).get("requests", []):
         if r["id"].lower() == rid.lower():
@@ -712,6 +813,8 @@ def cmd_item(rid: str, idx: str, state: str, evidence: str = "") -> int:
                 return 2
             for x in hit:
                 x["state"], x["evidence"] = state, evidence[:200]
+                if cev:                                  # 같은 SHA 다시 연결 = 원격 도달 재확인(최신 값으로 교체)
+                    x["commits"] = [c for c in x.get("commits") or [] if c.get("sha") not in {n["sha"] for n in cev}] + cev
             _save(data)
             d, t = item_counts(r)
             print(f"[ledger] {rid} 항목 {sorted(want)} → {state} · {d}/{t}")
@@ -971,6 +1074,139 @@ def cmd_complete(rid: str, evidence: str = "", verification: str = "", user_appr
             return 0
     print(f"[ledger] {rid} not found", file=sys.stderr)
     return 2
+
+
+_TOKEN_RX = re.compile(r"[A-Za-z][A-Za-z0-9_.-]{2,}|[가-힣]{2,}")
+_GENERIC = {"해줘", "하고", "그리고", "처리", "전부", "모두", "수정", "확인", "push", "commit", "the", "and"}
+
+
+def _keywords(req: dict) -> set:
+    text = " ".join([req.get("desc") or ""] + [i.get("text") or "" for i in (req.get("items") or [])])
+    return {t.lower() for t in _TOKEN_RX.findall(text) if t.lower() not in _GENERIC}
+
+
+def scope_check(req: dict, changed: list, scope_globs: list) -> dict:
+    """R375 개선 3 (2026-12-01): 요구사항 ↔ 변경 파일 자동 대조 — 판정은 [추정](낱말·범위 일치 기반) 이며 정본 판정이 아니다.
+    missing      = 근거 없이 열린 하위 항목 (요구 누락 후보)
+    out_of_scope = 변경 파일 중 원문·항목 낱말에도, /scope 범위(glob)에도 걸리지 않는 파일 (범위 이탈 후보)
+    matched      = 낱말 또는 범위로 연결된 변경 파일."""
+    import fnmatch
+    kws = _keywords(req)
+    missing = ["#%s %s" % (i.get("i"), (i.get("text") or "")[:120]) for i in (req.get("items") or [])
+               if i.get("state") not in ("done", "na") or not i.get("evidence")]
+    matched, oos = [], []
+    for f in changed:
+        low = f.lower().replace("\\", "/")
+        parts = set(re.split(r"[/._-]+", low)) | {low.rsplit("/", 1)[-1]}
+        by_kw = any(k in parts or (len(k) >= 4 and k in low) for k in kws)
+        by_scope = any(fnmatch.fnmatch(low, g.lower()) or fnmatch.fnmatch(low, g.lower().lstrip("./")) for g in scope_globs)
+        (matched if (by_kw or by_scope) else oos).append(f)
+    return {"rid": req.get("id"), "basis": "[추정] 낱말·/scope 범위 일치 — 확인 후 판단 (정본 아님)",
+            "missing": missing, "out_of_scope": oos, "matched": matched, "changed_n": len(changed)}
+
+
+def _git_context(req: dict) -> dict:
+    """현재 HEAD·가지·미커밋 파일 + 요청 시각 이후 제목에 요청 ID 가 든 커밋 (읽기만)."""
+    import subprocess
+
+    def g(*a):
+        try:
+            r = subprocess.run(["git", "-C", str(ROOT), *a], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                               timeout=30)
+            return r.stdout if r.returncode == 0 else None
+        except (OSError, subprocess.SubprocessError):
+            return None
+    rid = req.get("id") or ""
+    log = g("log", f"--since={req.get('ts') or '1970-01-01'}", "--format=%h %s") or ""
+    return {"head": (g("rev-parse", "--short", "HEAD") or "").strip() or None,
+            "branch": (g("symbolic-ref", "-q", "--short", "HEAD") or "").strip() or None,
+            "dirty": [ln[3:] for ln in (g("-c", "core.quotepath=off", "status", "--porcelain=v1") or "").splitlines() if len(ln) > 3],
+            "commits": [ln for ln in log.splitlines() if re.search(r"(?<![A-Za-z0-9])" + re.escape(rid) + r"(?![0-9])", ln)][:20]}
+
+
+def resume_text(req: dict, git: dict) -> str:
+    """R375 개선 6 (2026-12-01): 작업 하나의 SHA·완료 항목·남은 항목·시험 증거·승인 상태를 한 번에 — 재개용 읽기 전용 요약.
+    위험 작업(push·삭제·승인 필요)은 자동으로 다시 실행하지 않는다는 표시를 붙인다 (판단은 재개하는 쪽)."""
+    items = req.get("items") or []
+    out = [f"[재개] {req.get('id')} · 상태 {req.get('status')}{(' · ' + req['verification']) if req.get('verification') else ''}"
+           f" · 등록 {req.get('ts', '?')}",
+           "원문: " + " ".join((req.get("desc") or "").split())[:400]]
+    for i in items:
+        mark = "완료" if i.get("state") == "done" else "해당없음" if i.get("state") == "na" else "부분" if i.get("state") == "partial" else "열림"
+        ev = (i.get("evidence") or "")[:120]
+        cm = ", ".join((c.get("sha") or "")[:8] for c in (i.get("commits") or []) if isinstance(c, dict))
+        out.append(f"  #{i.get('i')} [{mark}] {(i.get('text') or '')[:100]}" + (f" · 근거: {ev}" if ev else " · 근거 없음")
+                   + (f" · 커밋 {cm}" if cm else ""))
+    if not items:
+        out.append("  (하위 항목 없음 — 원문 기준으로 판단)")
+    if req.get("evidence"):
+        out.append("요청 근거: " + str(req["evidence"])[:200])
+    appr = req.get("status") == "approval_required" or bool(req.get("approval_required"))
+    out.append("승인: " + ("사용자 승인 필요 — 승인 전 실행 X" if appr else "승인 대기 없음"))
+    out.append(f"git: HEAD {git.get('head') or '확인 불가'} · 가지 {git.get('branch') or '분리/확인 불가'} · 미커밋 {len(git.get('dirty') or [])}개"
+               + (" (다른 세션 변경 포함 가능)" if git.get("dirty") else ""))
+    if git.get("commits"):
+        out.append("요청 ID 가 든 커밋: " + " | ".join(git["commits"][:8]))
+    out.append("주의: push·삭제·운영 변경·승인 필요 작업은 이 요약만으로 다시 실행하지 않음 (상태 재확인 후)")
+    return "\n".join(out)
+
+
+def _changed_since(req: dict) -> list:
+    """요청 시각 이후 커밋된 바뀐 파일 + 지금 작업 트리 변경(다른 세션 변경이 섞일 수 있음 · 그 사실은 basis 에)."""
+    import subprocess
+    ts = req.get("ts") or ""
+    files = set()
+    if ts:
+        r = subprocess.run(["git", "-C", str(ROOT), "log", f"--since={ts}", "--name-only", "--format="],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
+        files |= {x.strip() for x in r.stdout.splitlines() if x.strip()}
+    r = subprocess.run(["git", "-C", str(ROOT), "-c", "core.quotepath=off", "status", "--porcelain=v1"],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
+    files |= {ln[3:].split(" -> ")[-1].strip().strip('"') for ln in r.stdout.splitlines() if len(ln) > 3}
+    return sorted(f for f in files if not f.startswith((".claude/state/", ".claude/logs/")))
+
+
+def _scope_globs() -> list:
+    try:
+        cfg = json.loads((ROOT / ".claude" / "state" / "scope-lock.json").read_text(encoding="utf-8"))
+        return list(cfg.get("paths") or []) if cfg.get("active") else []
+    except (OSError, ValueError):
+        return []
+
+
+_FORBID_RX = re.compile(r"(금지|하지\s*마|하지\s*말|말\s*것|말고|안\s*돼|X|절대)")
+
+
+def compact_brief(reqs: list, session: str = "", max_chars: int = 3000) -> str:
+    """R375 개선 2 (2026-12-01): compact 뒤에는 고정 규칙 7줄만 다시 들어가 진행 중 요청의 원문·금지·완료조건·증거가 사라졌다 →
+    이 세션(없으면 최근)의 미완료 요청을 원문 일부 · 금지 문장(추출 · 원문 그대로) · 열린 하위 항목(완료조건) · 끝난 항목 근거 수로 요약.
+    정본은 원장 — 이 출력은 재주입용 요약이며 길이 상한(max_chars)을 넘으면 «…생략» 으로 표시 (숨기지 않음)."""
+    open_reqs = [r for r in reqs if r.get("status") not in ("completed", "out_of_scope", "invalid_registration")]
+    mine = [r for r in open_reqs if session and r.get("session_id") == session]
+    pick = (mine or open_reqs)[-5:]
+    if not pick:
+        return "[원장] 진행 중 요청 없음"
+    out = ["[원장 재주입 · compact 뒤 · 정본 = request-ledger.json] 진행 중 요청 %d건%s" % (
+        len(pick), " (이 세션)" if mine else " (최근 · 세션 일치 없음)")]
+    for r in reversed(pick):
+        desc = " ".join((r.get("desc") or "").split())
+        out.append("- %s [%s%s] 원문: %s" % (r.get("id"), r.get("status"), ("·" + r["verification"]) if r.get("verification") else "",
+                                           desc[:300] + ("…" if len(desc) > 300 else "")))
+        forbid = [ln.strip() for ln in (r.get("desc") or "").splitlines() if ln.strip() and _FORBID_RX.search(ln)]
+        if forbid:
+            out.append("  금지·제약(원문 추출): " + " / ".join(f[:160] for f in forbid[:5]))
+        items = r.get("items") or []
+        opened = [i for i in items if i.get("state") not in ("done", "na")]
+        done = [i for i in items if i.get("state") in ("done", "na")]
+        if opened:
+            out.append("  완료조건(열린 항목 %d/%d): " % (len(opened), len(items)) + " · ".join(
+                "#%s %s" % (i.get("i"), (i.get("text") or "")[:90]) for i in opened[:8]))
+        if done:
+            out.append("  끝난 항목 %d (근거 있는 것 %d)" % (len(done), sum(1 for i in done if i.get("evidence"))))
+        if r.get("report_mode"):
+            out.append("  보고 시점: %s" % r["report_mode"])
+    text = "\n".join(out)
+    return text if len(text) <= max_chars else text[:max_chars - 20] + "\n…생략(상한 초과)"
 
 
 def cmd_status() -> int:
@@ -1327,6 +1563,7 @@ def main() -> int:
     p_item.add_argument("idx", help="항목 번호 (예: 3 · 1,4 · 2-5)")
     p_item.add_argument("state", help="done · partial · na")
     p_item.add_argument("--evidence", default="", help="done=실행 증거 · na=해당 없음 사유")
+    p_item.add_argument("--commit", action="append", default=[], help="47차: 연결할 커밋 SHA (여러 번) — 실재·원격 도달 확인 후 기록")
     p_ia = sub.add_parser("item-add")    # R354 보고 뒤 남은 일 (owner claude·external)
     p_ia.add_argument("rid")
     p_ia.add_argument("text")
@@ -1341,6 +1578,13 @@ def main() -> int:
     p_cx.add_argument("--evidence", default="", help="na 사유")
 
     sub.add_parser("status")
+    p_rs = sub.add_parser("resume")          # R375 개선 6: 작업 단위 체크포인트 복원 (읽기 전용 · 위험 작업 자동 재실행 X)
+    p_rs.add_argument("rid")
+    p_sc = sub.add_parser("scope-check")     # R375 개선 3: 요구 누락·범위 이탈 후보 자동 대조
+    p_sc.add_argument("rid")
+    p_cb = sub.add_parser("compact-brief")   # R375 개선 2: compact 뒤 진행 중 요청의 원문·금지·완료조건·증거 재주입
+    p_cb.add_argument("--session", default="")
+    p_cb.add_argument("--max-chars", type=int, default=3000)
     sub.add_parser("gate")
     sub.add_parser("clear")
     sub.add_parser("to-goals")
@@ -1377,9 +1621,28 @@ def _dispatch(ap, args) -> int:
     if args.op == "invalid-registration":
         return cmd_invalid_registration(args.rid, args.reason, args.detected_by)
     if args.op == "item":
-        return cmd_item(args.rid, args.idx, args.state, args.evidence)
+        return cmd_item(args.rid, args.idx, args.state, args.evidence, args.commit)
     if args.op == "item-add":
         return cmd_item_add(args.rid, args.text, args.owner)
+    if args.op == "resume":
+        req = next((r for r in (_load() or {}).get("requests", []) if r["id"].lower() == args.rid.lower()), None)
+        if req is None:
+            print(f"요청 없음: {args.rid}")
+            return 2
+        print(resume_text(req, _git_context(req)))
+        return 0
+    if args.op == "scope-check":
+        req = next((r for r in (_load() or {}).get("requests", []) if r["id"].lower() == args.rid.lower()), None)
+        if req is None:
+            print(f"요청 없음: {args.rid}")
+            return 2
+        res = scope_check(req, _changed_since(req), _scope_globs())
+        print(json.dumps(res, ensure_ascii=False, indent=1))
+        return 1 if (res["missing"] or res["out_of_scope"]) else 0
+    if args.op == "compact-brief":
+        print(compact_brief((_load() or {}).get("requests", []), args.session or os.environ.get("CLAUDE_CODE_SESSION_ID", ""),
+                            args.max_chars))
+        return 0
     if args.op == "items":
         for r in (_load() or {}).get("requests", []):
             if r["id"].lower() == args.rid.lower():
@@ -1387,6 +1650,13 @@ def _dispatch(ap, args) -> int:
                 print(f"{r['id']} 하위 요구사항 {d}/{t}")
                 for x in r.get("items") or []:
                     print(f"  {x['i']:>2} [{x['state']:7s}]{' [external]' if x.get('owner') == 'external' else ''} {x['text'][:90]}" + (f"  ← {x['evidence'][:60]}" if x.get("evidence") else ""))
+                    for c in x.get("commits") or []:   # 47·49차: 연결된 커밋 · 추적 ref 도달 · 실제 원격 도달
+                        tri = {True: "도달", False: "미도달", None: "확인 실패"}
+                        print(f"       커밋 {c['sha'][:10]} · 추적 ref " + (", ".join(c["remote"]) if c.get("remote")
+                              else tri[c.get("reached")]) + f" · 실제 원격 {tri[c.get('remote_live')]}"
+                              + (f" · 파일 {c['files_n']}개" if c.get("files_n") is not None else " · 파일 조회 실패")
+                              + (f" · 원격 tip {c['remote_tip'][:10]}" if c.get("remote_tip") else "")
+                              + (f" · {c['remote_live_why']}" if c.get("remote_live_why") else "") + f" ({c.get('checked_at', '')})")
                 return 0
         return 2
     if args.op == "status":

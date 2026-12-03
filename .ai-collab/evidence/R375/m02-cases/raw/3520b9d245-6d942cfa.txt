@@ -1,0 +1,12 @@
+============================= test session starts =============================
+platform win32 -- Python 3.14.2, pytest-9.1.1, pluggy-1.6.0
+rootdir: C:\Users\ja205\AppData\Local\Temp\m02wt-_fhb1u6v\wt\.claude\scripts
+configfile: pytest.ini
+plugins: anyio-4.12.1, langsmith-0.7.26, platformdirs-4.13.0, mock-3.16.0
+collected 1 item
+
+tests\test_r259_status_accuracy.py .                                     [100%]
+
+=========================== short test summary info ===========================
+PASSED tests/test_r259_status_accuracy.py::test_r375_57_mcp_real_retry_path_persistent_failure_isolated
+============================== 1 passed in 4.34s ==============================

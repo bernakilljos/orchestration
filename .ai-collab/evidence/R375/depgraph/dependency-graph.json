@@ -1,0 +1,1623 @@
+{
+ "nodes": 150,
+ "edges": 258,
+ "edges_by_kind": {
+  "static-import": 169,
+  "dynamic-literal": 43,
+  "hook-registration": 46
+ },
+ "unresolved_dynamic_calls": 13,
+ "parse_fail": [],
+ "files_scanned": 299,
+ "fan_in_top": [
+  [
+   ".claude/hooks/prompt/_common.py",
+   73
+  ],
+  [
+   ".claude/scripts/lib/state_db.py",
+   22
+  ],
+  [
+   ".claude/scripts/lib/supervisor.py",
+   10
+  ],
+  [
+   ".claude/scripts/lib/repair_sandbox.py",
+   8
+  ],
+  [
+   ".claude/scripts/lib/trace.py",
+   7
+  ],
+  [
+   ".claude/scripts/lib/proc_lock.py",
+   7
+  ],
+  [
+   ".claude/scripts/lib/independent_verifier.py",
+   7
+  ],
+  [
+   ".claude/scripts/lib/redact.py",
+   5
+  ],
+  [
+   ".claude/scripts/approval-gate.py",
+   4
+  ],
+  [
+   ".claude/scripts/lib/pricing.py",
+   4
+  ],
+  [
+   ".claude/scripts/lib/ai_registry.py",
+   4
+  ],
+  [
+   ".claude/scripts/rag-recall.py",
+   4
+  ],
+  [
+   ".claude/scripts/request-ledger.py",
+   3
+  ],
+  [
+   ".claude/scripts/lib/usage_offload.py",
+   3
+  ],
+  [
+   ".claude/scripts/lib/real_repair_chain.py",
+   3
+  ],
+  [
+   ".claude/scripts/lib/planner.py",
+   3
+  ],
+  [
+   ".claude/scripts/lib/router.py",
+   3
+  ],
+  [
+   ".claude/scripts/lib/backoff.py",
+   3
+  ],
+  [
+   ".claude/scripts/recurrence-tracker.py",
+   2
+  ],
+  [
+   ".claude/scripts/lib/auto_goal_from_prompt.py",
+   2
+  ]
+ ],
+ "fan_out_top": [
+  [
+   ".claude/hooks/tool-dispatch.py",
+   46
+  ],
+  [
+   ".claude/scripts/lib/platform_api.py",
+   7
+  ],
+  [
+   ".claude/scripts/request-ledger.py",
+   6
+  ],
+  [
+   ".claude/scripts/lib/self_healing.py",
+   6
+  ],
+  [
+   ".claude/scripts/lib/real_repair_chain.py",
+   5
+  ],
+  [
+   ".claude/scripts/init-state-db.py",
+   4
+  ],
+  [
+   ".claude/scripts/lib/router.py",
+   4
+  ],
+  [
+   ".claude/scripts/route.py",
+   4
+  ],
+  [
+   ".claude/scripts/test-router.py",
+   4
+  ],
+  [
+   ".claude/hooks/prompt/ledger_auto_register.py",
+   3
+  ],
+  [
+   ".claude/hooks/prompt/recurrence_tracker.py",
+   3
+  ],
+  [
+   ".claude/scripts/ai-collab-report.py",
+   3
+  ],
+  [
+   ".claude/scripts/haiku-validate.py",
+   3
+  ],
+  [
+   ".claude/scripts/rag-adaptive.py",
+   3
+  ],
+  [
+   ".claude/scripts/resume-last-24h.py",
+   3
+  ],
+  [
+   ".claude/scripts/statusline_context.py",
+   3
+  ],
+  [
+   ".claude/scripts/test-h1-h2-h4-e2e.py",
+   3
+  ],
+  [
+   ".claude/scripts/test-watchdog.py",
+   3
+  ],
+  [
+   ".claude/scripts/watchdog.py",
+   3
+  ],
+  [
+   ".claude/hooks/prompt-dispatch.py",
+   2
+  ]
+ ],
+ "cycles_found": 0,
+ "cycles_sample": [],
+ "isolated_files": [
+  ".claude/hooks/block-korean-removal.py",
+  ".claude/hooks/block-tricks.py",
+  ".claude/hooks/block_dangerous_bash.py",
+  ".claude/hooks/log_bash_command.py",
+  ".claude/hooks/markdown_formatter.py",
+  ".claude/hooks/post_write_pycheck.py",
+  ".claude/hooks/prompt/inject_compact_reminder.py",
+  ".claude/hooks/prompt/user_approval.py",
+  ".claude/scripts/adaptive-audit.py",
+  ".claude/scripts/adaptive-measure.py",
+  ".claude/scripts/adaptive-schema-migrate.py",
+  ".claude/scripts/add-how-to-100.py",
+  ".claude/scripts/add-itcen-sheets.py",
+  ".claude/scripts/add-timeouts-to-http.py",
+  ".claude/scripts/analyze-itcen-ppt.py",
+  ".claude/scripts/apply-skill-standards.py",
+  ".claude/scripts/arch-diagram-pptx.py",
+  ".claude/scripts/artifact-freshness-report.py",
+  ".claude/scripts/audit-bat-lines.py",
+  ".claude/scripts/audit-escape-helpers.py",
+  ".claude/scripts/audit-hardcoded.py",
+  ".claude/scripts/audit-install-dryrun.py",
+  ".claude/scripts/audit-mojibake.py",
+  ".claude/scripts/audit-tokens.py",
+  ".claude/scripts/auto-explore-on-task.py",
+  ".claude/scripts/auto-optimize-image.py",
+  ".claude/scripts/build-100-areas-v2.py",
+  ".claude/scripts/build-100-areas-v3.py",
+  ".claude/scripts/build-100-areas.py",
+  ".claude/scripts/build-300-products.py",
+  ".claude/scripts/build-3000-products.py",
+  ".claude/scripts/build-arch-lecture-doc.py",
+  ".claude/scripts/build-intro-evolution-diagram.py",
+  ".claude/scripts/build-itcen-ppt-proposal.py",
+  ".claude/scripts/build-korean-diagrams.py",
+  ".claude/scripts/build-korean-html-diagrams.py",
+  ".claude/scripts/capture-browser-errors.py",
+  ".claude/scripts/classify-illustration-clip-v2.py",
+  ".claude/scripts/classify-illustration-etc-v3.py",
+  ".claude/scripts/classify-task.py",
+  ".claude/scripts/classify-ui-categories.py",
+  ".claude/scripts/collect-design-refs.py",
+  ".claude/scripts/context-usage-pct.py",
+  ".claude/scripts/cost-dashboard.py",
+  ".claude/scripts/crawl-collectui-v6.py",
+  ".claude/scripts/daily-artifact-refresh.py",
+  ".claude/scripts/dashboard.py",
+  ".claude/scripts/dedupe-agent.py",
+  ".claude/scripts/dedupe-rule.py",
+  ".claude/scripts/dedupe-skill.py",
+  ".claude/scripts/design-gate.py",
+  ".claude/scripts/detect-system.py",
+  ".claude/scripts/diet-audit.py",
+  ".claude/scripts/download-getdesign-md.py",
+  ".claude/scripts/download-getdesign-preview.py",
+  ".claude/scripts/drift-detect.py",
+  ".claude/scripts/expire-stale.py",
+  ".claude/scripts/export-cross-ide-rules.py",
+  ".claude/scripts/external-watchdog.py",
+  ".claude/scripts/final-verification.py",
+  ".claude/scripts/fix_bom.py",
+  ".claude/scripts/fix_mojibake.py",
+  ".claude/scripts/generate-final-ppt.py",
+  ".claude/scripts/generate-isds-ppt.py",
+  ".claude/scripts/generate-music-plugin.py",
+  ".claude/scripts/generate-new-plugins.py",
+  ".claude/scripts/generate-offline-cowork.py",
+  ".claude/scripts/golden-test.py",
+  ".claude/scripts/hook-profile.py",
+  ".claude/scripts/hourglass-audit.py",
+  ".claude/scripts/inject-experience.py",
+  ".claude/scripts/inject-lecturer-intros.py",
+  ".claude/scripts/inspect-office-docs.py",
+  ".claude/scripts/integrated-audit.py",
+  ".claude/scripts/kit-stats.py",
+  ".claude/scripts/learn-style.py",
+  ".claude/scripts/learn-user-patterns.py",
+  ".claude/scripts/learning-report.py",
+  ".claude/scripts/lib/__init__.py",
+  ".claude/scripts/lib/async_http.py",
+  ".claude/scripts/lib/common.py",
+  ".claude/scripts/lib/context_reducer.py",
+  ".claude/scripts/lib/file_lock_poller.py",
+  ".claude/scripts/lib/page_layout_tracker.py",
+  ".claude/scripts/lib/secrets_vault.py",
+  ".claude/scripts/lib/snapshot.py",
+  ".claude/scripts/lib/task_state.py",
+  ".claude/scripts/lib/validate.py",
+  ".claude/scripts/lib/verifier_registry.py",
+  ".claude/scripts/log-activation.py",
+  ".claude/scripts/log-decision.py",
+  ".claude/scripts/lookup-rule.py",
+  ".claude/scripts/make-itcen-proposal.py",
+  ".claude/scripts/mark-applied.py",
+  ".claude/scripts/mcp-direct-launch.py",
+  ".claude/scripts/memory-candidate.py",
+  ".claude/scripts/merge-to-target.py",
+  ".claude/scripts/nightly-optimize.py",
+  ".claude/scripts/notify_desktop.py",
+  ".claude/scripts/plugin-overview.py",
+  ".claude/scripts/precommit-encoding-check.py",
+  ".claude/scripts/promote-experience.py",
+  ".claude/scripts/promote-solutions.py",
+  ".claude/scripts/rag-agentic.py",
+  ".claude/scripts/rag-graph.py",
+  ".claude/scripts/recall-memory.py",
+  ".claude/scripts/render-motion.py",
+  ".claude/scripts/render-ppt-multi.py",
+  ".claude/scripts/render-screens.py",
+  ".claude/scripts/reorder-chapters.py",
+  ".claude/scripts/replace-with-llama.py",
+  ".claude/scripts/resolve-plugin-order.py",
+  ".claude/scripts/rollback-skill-frontmatter.py",
+  ".claude/scripts/sandbox-integrity-baseline.py",
+  ".claude/scripts/save_solution.py",
+  ".claude/scripts/scan-mojibake.py",
+  ".claude/scripts/session-snapshot-save.py",
+  ".claude/scripts/statusline_user_spec.py",
+  ".claude/scripts/suggest-build-deploy.py",
+  ".claude/scripts/suggest-command-from-context.py",
+  ".claude/scripts/suggest-learned-patterns.py",
+  ".claude/scripts/switch-prompt-hooks.py",
+  ".claude/scripts/sync-assistant-from-jsonl.py",
+  ".claude/scripts/sync-plugins.py",
+  ".claude/scripts/target-test-isolated.py",
+  ".claude/scripts/test-haiku.py",
+  ".claude/scripts/test-phase1-vertical-poc.py",
+  ".claude/scripts/test-statusline-widths.py",
+  ".claude/scripts/track-determinism.py",
+  ".claude/scripts/update-claude-md.py",
+  ".claude/scripts/update-ppt-page-numbers.py",
+  ".claude/scripts/validate-plugin-schema.py",
+  ".claude/scripts/verify-docx-pages.py",
+  ".claude/scripts/verify-docx-structure.py",
+  ".claude/scripts/verify-docx-visual.py",
+  ".claude/scripts/verify-fresh-clone.py",
+  ".claude/scripts/verify-frontend.py",
+  ".claude/scripts/verify-hook-scope.py",
+  ".claude/scripts/verify-image-fit.py",
+  ".claude/scripts/verify-image-whitespace.py",
+  ".claude/scripts/verify-improvement.py",
+  ".claude/scripts/verify-no-mojibake.py",
+  ".claude/scripts/verify-office-package.py",
+  ".claude/scripts/verify-ppt-overflow.py",
+  ".claude/scripts/verify-render-coverage.py",
+  ".claude/scripts/verify-teaching-doc-sections.py",
+  ".claude/scripts/web-cli-auto-bridge.py",
+  ".claude/scripts/webtech-sync.py",
+  ".claude/scripts/weekly-audit.py",
+  ".claude/scripts/workflow-run.py",
+  ".claude/scripts/workflow-test-repair.py"
+ ],
+ "edge_list": [
+  {
+   "from": ".claude/hooks/prompt-dispatch.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/prompt-dispatch.py",
+   "to": ".claude/hooks/prompt/user_prompt_auto_planner.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/prompt/_common.py",
+   "to": ".claude/scripts/lib/trace.py",
+   "kind": "dynamic-literal"
+  },
+  {
+   "from": ".claude/hooks/prompt/aggregate_rule_adherence.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/prompt/auto_explore_on_task.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/prompt/collab_notice.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/prompt/detect_deflection.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/prompt/detect_efficiency.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/prompt/detect_repeat_request.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/prompt/detect_user_emotion.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/prompt/inject_experience.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/prompt/ledger_auto_register.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/prompt/ledger_auto_register.py",
+   "to": ".claude/scripts/lib/redact.py",
+   "kind": "dynamic-literal"
+  },
+  {
+   "from": ".claude/hooks/prompt/ledger_auto_register.py",
+   "to": ".claude/scripts/request-ledger.py",
+   "kind": "dynamic-literal"
+  },
+  {
+   "from": ".claude/hooks/prompt/lookup_history.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/prompt/periodic_rules_reminder.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/prompt/recurrence_tracker.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/prompt/recurrence_tracker.py",
+   "to": ".claude/hooks/prompt/ledger_auto_register.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/prompt/recurrence_tracker.py",
+   "to": ".claude/scripts/recurrence-tracker.py",
+   "kind": "dynamic-literal"
+  },
+  {
+   "from": ".claude/hooks/prompt/save_user_prompt.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/prompt/suggest_command_from_context.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/prompt/suggest_skills.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/prompt/surface_log_errors.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/prompt/update_notice.py",
+   "to": ".claude/scripts/lib/proc_lock.py",
+   "kind": "dynamic-literal"
+  },
+  {
+   "from": ".claude/hooks/prompt/update_notice.py",
+   "to": ".claude/scripts/request-ledger.py",
+   "kind": "dynamic-literal"
+  },
+  {
+   "from": ".claude/hooks/prompt/usage_offload_notice.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/prompt/usage_offload_notice.py",
+   "to": ".claude/scripts/lib/usage_offload.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/prompt/user_prompt_auto_planner.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/prompt/user_prompt_auto_planner.py",
+   "to": ".claude/scripts/lib/auto_goal_from_prompt.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/prompt/websearch_trigger_detect.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/prompt/update_notice.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/approval_gate_detect.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/block_dangerous_bash.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/block_file_deletion.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/block_korean_removal.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/block_screen_capture.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/block_tricks.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/block_version_suffix.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/block_visible_windows.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/check_claude_md_size.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/check_hardcoded_paths.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/check_html_balance.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/check_indentation.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/check_js_syntax.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/check_korean_only.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/check_mojibake.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/detect_asset_creation.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/detect_demo_pattern.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/enforce_file_naming.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/ensure_ps1_bom.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/heartbeat.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/hook_01_pre_task.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/hook_09_ocr_verify.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/korean_report_drift.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/log_bash_command.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/log_subagent.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/markdown_formatter.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/periodic_snapshot.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/post_edit_bg.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/post_edit_checks.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/post_edit_ping_pong.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/post_write_pycheck.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/pre_build_reminder.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/pre_commit_full_check.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/pre_commit_secrets.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/prevent_emoji_in_code.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/prevent_version_suffix.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/prevent_whitespace_png.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/propagate_rule_change.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/protect_critical_files.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/scope_lock.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/secret_scan.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/session_write_guard.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/track_agent_dispatch.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool-dispatch.py",
+   "to": ".claude/hooks/tool/verify_after_edit_logger.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": ".claude/hooks/tool/approval_gate_detect.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/approval_gate_detect.py",
+   "to": ".claude/hooks/tool/ensure_ps1_bom.py",
+   "kind": "dynamic-literal"
+  },
+  {
+   "from": ".claude/hooks/tool/block_dangerous_bash.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/block_file_deletion.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/block_korean_removal.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/block_screen_capture.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/block_tricks.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/block_version_suffix.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/block_visible_windows.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/check_claude_md_size.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/check_hardcoded_paths.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/check_html_balance.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/check_indentation.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/check_js_syntax.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/check_js_syntax.py",
+   "to": ".claude/scripts/lib/independent_verifier.py",
+   "kind": "dynamic-literal"
+  },
+  {
+   "from": ".claude/hooks/tool/check_korean_only.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/check_mojibake.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/detect_asset_creation.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/detect_demo_pattern.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/enforce_file_naming.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/ensure_ps1_bom.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/heartbeat.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/hook_01_pre_task.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/hook_09_ocr_verify.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/korean_report_drift.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/korean_report_drift.py",
+   "to": ".claude/scripts/standing-requirements.py",
+   "kind": "dynamic-literal"
+  },
+  {
+   "from": ".claude/hooks/tool/log_bash_command.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/log_bash_command.py",
+   "to": ".claude/scripts/lib/redact.py",
+   "kind": "dynamic-literal"
+  },
+  {
+   "from": ".claude/hooks/tool/log_subagent.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/markdown_formatter.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/periodic_snapshot.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/post_edit_bg.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/post_edit_checks.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/post_edit_ping_pong.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/post_edit_ping_pong.py",
+   "to": ".claude/scripts/anti-ping-pong.py",
+   "kind": "dynamic-literal"
+  },
+  {
+   "from": ".claude/hooks/tool/post_write_pycheck.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/pre_build_reminder.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/pre_commit_full_check.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/pre_commit_full_check.py",
+   "to": ".claude/scripts/lib/independent_verifier.py",
+   "kind": "dynamic-literal"
+  },
+  {
+   "from": ".claude/hooks/tool/pre_commit_infra_check.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/pre_commit_secrets.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/prevent_emoji_in_code.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/prevent_version_suffix.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/prevent_whitespace_png.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/propagate_rule_change.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/protect_critical_files.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/scope_lock.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/scope_lock.py",
+   "to": ".claude/scripts/scope-lock.py",
+   "kind": "dynamic-literal"
+  },
+  {
+   "from": ".claude/hooks/tool/secret_scan.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/session_write_guard.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/session_write_guard.py",
+   "to": ".claude/scripts/lib/proc_lock.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/track_agent_dispatch.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/hooks/tool/verify_after_edit_logger.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/aggregate-rule-adherence.py",
+   "to": ".claude/hooks/prompt/recurrence_tracker.py",
+   "kind": "dynamic-literal"
+  },
+  {
+   "from": ".claude/scripts/aggregate-rule-adherence.py",
+   "to": ".claude/scripts/recurrence-tracker.py",
+   "kind": "dynamic-literal"
+  },
+  {
+   "from": ".claude/scripts/ai-collab-report.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/ai-collab-report.py",
+   "to": ".claude/scripts/lib/proc_lock.py",
+   "kind": "dynamic-literal"
+  },
+  {
+   "from": ".claude/scripts/ai-collab-report.py",
+   "to": ".claude/scripts/lib/trace.py",
+   "kind": "dynamic-literal"
+  },
+  {
+   "from": ".claude/scripts/anti-ping-pong.py",
+   "to": ".claude/scripts/lib/state_db.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/approval-gate.py",
+   "to": ".claude/scripts/lib/config.py",
+   "kind": "dynamic-literal"
+  },
+  {
+   "from": ".claude/scripts/approval-gate.py",
+   "to": ".claude/scripts/lib/state_db.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/audit-15-axes.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/audit-all.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/audit_file_write.py",
+   "to": ".claude/scripts/lib/state_db.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/auto-dispatch.py",
+   "to": ".claude/scripts/lib/independent_verifier.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/auto-save-next-actions.py",
+   "to": ".claude/scripts/lib/proc_lock.py",
+   "kind": "dynamic-literal"
+  },
+  {
+   "from": ".claude/scripts/demo-brand-illustration.py",
+   "to": ".claude/scripts/lib/builder_helpers.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/diagnose-failure.py",
+   "to": ".claude/scripts/lib/self_healing.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/haiku-validate.py",
+   "to": ".claude/scripts/lib/pricing.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/haiku-validate.py",
+   "to": ".claude/scripts/lib/prompt_cache.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/haiku-validate.py",
+   "to": ".claude/scripts/lib/state_db.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/health-check.py",
+   "to": ".claude/scripts/request-ledger.py",
+   "kind": "dynamic-literal"
+  },
+  {
+   "from": ".claude/scripts/init-state-db.py",
+   "to": ".claude/scripts/lib/runner.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/init-state-db.py",
+   "to": ".claude/scripts/lib/self_healing.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/init-state-db.py",
+   "to": ".claude/scripts/lib/state_db.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/init-state-db.py",
+   "to": ".claude/scripts/lib/supervisor.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/lib/agent_registry.py",
+   "to": ".claude/scripts/lib/real_repair_chain.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/lib/agent_registry.py",
+   "to": ".claude/scripts/lib/repair_sandbox.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/lib/auto_goal_from_prompt.py",
+   "to": ".claude/scripts/lib/planner.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/lib/auto_goal_from_prompt.py",
+   "to": ".claude/scripts/lib/supervisor.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/lib/broker.py",
+   "to": ".claude/scripts/approval-gate.py",
+   "kind": "dynamic-literal"
+  },
+  {
+   "from": ".claude/scripts/lib/broker.py",
+   "to": ".claude/scripts/lib/repair_sandbox.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/lib/builder_helpers.py",
+   "to": ".claude/scripts/lib/brand_tokens.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/lib/builder_helpers.py",
+   "to": ".claude/scripts/lib/illustration_lookup.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/lib/conversation_logger.py",
+   "to": ".claude/scripts/lib/redact.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/lib/illustration_lookup.py",
+   "to": ".claude/scripts/lib/pollinations_client.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/lib/independent_verifier.py",
+   "to": ".claude/scripts/lib/repair_sandbox.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/lib/independent_verifier.py",
+   "to": ".claude/scripts/lib/trace.py",
+   "kind": "dynamic-literal"
+  },
+  {
+   "from": ".claude/scripts/lib/ops_metrics.py",
+   "to": ".claude/scripts/lib/repair_sandbox.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/lib/planner.py",
+   "to": ".claude/scripts/lib/supervisor.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/lib/platform_api.py",
+   "to": ".claude/scripts/approval-gate.py",
+   "kind": "dynamic-literal"
+  },
+  {
+   "from": ".claude/scripts/lib/platform_api.py",
+   "to": ".claude/scripts/lib/agent_registry.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/lib/platform_api.py",
+   "to": ".claude/scripts/lib/ops_metrics.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/lib/platform_api.py",
+   "to": ".claude/scripts/lib/planner.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/lib/platform_api.py",
+   "to": ".claude/scripts/lib/state_db.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/lib/platform_api.py",
+   "to": ".claude/scripts/lib/supervisor.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/lib/platform_api.py",
+   "to": ".claude/scripts/lib/tech_discovery.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/lib/pre_task_check.py",
+   "to": ".claude/scripts/lib/state_db.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/lib/real_repair_chain.py",
+   "to": ".claude/scripts/lib/independent_verifier.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/lib/real_repair_chain.py",
+   "to": ".claude/scripts/lib/repair_sandbox.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/lib/real_repair_chain.py",
+   "to": ".claude/scripts/lib/runner.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/lib/real_repair_chain.py",
+   "to": ".claude/scripts/lib/state_db.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/lib/real_repair_chain.py",
+   "to": ".claude/scripts/lib/supervisor.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/lib/record_call.py",
+   "to": ".claude/scripts/lib/state_db.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/lib/repair_sandbox.py",
+   "to": ".claude/scripts/lib/proc_lock.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/lib/router.py",
+   "to": ".claude/scripts/lib/ai_registry.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/lib/router.py",
+   "to": ".claude/scripts/lib/pricing.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/lib/router.py",
+   "to": ".claude/scripts/lib/state_db.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/lib/router.py",
+   "to": ".claude/scripts/lib/usage_offload.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/lib/self_healing.py",
+   "to": ".claude/scripts/lib/independent_verifier.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/lib/self_healing.py",
+   "to": ".claude/scripts/lib/planner.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/lib/self_healing.py",
+   "to": ".claude/scripts/lib/real_repair_chain.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/lib/self_healing.py",
+   "to": ".claude/scripts/lib/repair_sandbox.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/lib/self_healing.py",
+   "to": ".claude/scripts/lib/state_db.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/lib/self_healing.py",
+   "to": ".claude/scripts/lib/supervisor.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/lib/state_db.py",
+   "to": ".claude/scripts/lib/proc_lock.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/lib/tech_discovery.py",
+   "to": ".claude/scripts/lib/real_repair_chain.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/lib/tech_discovery.py",
+   "to": ".claude/scripts/lib/supervisor.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/lib/trace.py",
+   "to": ".claude/scripts/lib/redact.py",
+   "kind": "dynamic-literal"
+  },
+  {
+   "from": ".claude/scripts/lib/trace.py",
+   "to": ".claude/scripts/lib/structured_logger.py",
+   "kind": "dynamic-literal"
+  },
+  {
+   "from": ".claude/scripts/lib/watchdog_helpers.py",
+   "to": ".claude/scripts/lib/backoff.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/lib/watchdog_helpers.py",
+   "to": ".claude/scripts/lib/state_db.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/lib/worker_git.py",
+   "to": ".claude/scripts/approval-gate.py",
+   "kind": "dynamic-literal"
+  },
+  {
+   "from": ".claude/scripts/lib/worker_git.py",
+   "to": ".claude/scripts/lib/repair_sandbox.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/lib/worker_heartbeat.py",
+   "to": ".claude/scripts/lib/state_db.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/metrics-report.py",
+   "to": ".claude/scripts/lib/state_db.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/migrate-approval-gate.py",
+   "to": ".claude/scripts/lib/state_db.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/orca-10min-loop.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/orca-10min-loop.py",
+   "to": ".claude/scripts/lib/repair_sandbox.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/own-cleanup.py",
+   "to": ".claude/scripts/approval-gate.py",
+   "kind": "dynamic-literal"
+  },
+  {
+   "from": ".claude/scripts/own-cleanup.py",
+   "to": ".claude/scripts/lib/proc_lock.py",
+   "kind": "dynamic-literal"
+  },
+  {
+   "from": ".claude/scripts/quality-baseline.py",
+   "to": ".claude/scripts/ab-compare.py",
+   "kind": "dynamic-literal"
+  },
+  {
+   "from": ".claude/scripts/quality-baseline.py",
+   "to": ".claude/scripts/lib/ai_registry.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/quality-self-check.py",
+   "to": ".claude/scripts/standing-requirements.py",
+   "kind": "dynamic-literal"
+  },
+  {
+   "from": ".claude/scripts/rag-adaptive.py",
+   "to": ".claude/scripts/rag-corrective.py",
+   "kind": "dynamic-literal"
+  },
+  {
+   "from": ".claude/scripts/rag-adaptive.py",
+   "to": ".claude/scripts/rag-hyde.py",
+   "kind": "dynamic-literal"
+  },
+  {
+   "from": ".claude/scripts/rag-adaptive.py",
+   "to": ".claude/scripts/rag-recall.py",
+   "kind": "dynamic-literal"
+  },
+  {
+   "from": ".claude/scripts/rag-corrective.py",
+   "to": ".claude/scripts/rag-recall.py",
+   "kind": "dynamic-literal"
+  },
+  {
+   "from": ".claude/scripts/rag-hyde.py",
+   "to": ".claude/scripts/rag-recall.py",
+   "kind": "dynamic-literal"
+  },
+  {
+   "from": ".claude/scripts/rag-multimodal.py",
+   "to": ".claude/scripts/rag-recall.py",
+   "kind": "dynamic-literal"
+  },
+  {
+   "from": ".claude/scripts/recurrence-tracker.py",
+   "to": ".claude/scripts/lib/independent_verifier.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/recurrence-tracker.py",
+   "to": ".claude/scripts/lib/supervisor.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/request-ledger.py",
+   "to": ".claude/scripts/lib/auto_goal_from_prompt.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/request-ledger.py",
+   "to": ".claude/scripts/lib/config.py",
+   "kind": "dynamic-literal"
+  },
+  {
+   "from": ".claude/scripts/request-ledger.py",
+   "to": ".claude/scripts/lib/independent_verifier.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/request-ledger.py",
+   "to": ".claude/scripts/lib/ledger_goal_integrity.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/request-ledger.py",
+   "to": ".claude/scripts/lib/supervisor.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/request-ledger.py",
+   "to": ".claude/scripts/lib/trace.py",
+   "kind": "dynamic-literal"
+  },
+  {
+   "from": ".claude/scripts/resume-last-24h.py",
+   "to": ".claude/scripts/ai-collab-report.py",
+   "kind": "dynamic-literal"
+  },
+  {
+   "from": ".claude/scripts/resume-last-24h.py",
+   "to": ".claude/scripts/auto-save-next-actions.py",
+   "kind": "dynamic-literal"
+  },
+  {
+   "from": ".claude/scripts/resume-last-24h.py",
+   "to": ".claude/scripts/lib/trace.py",
+   "kind": "dynamic-literal"
+  },
+  {
+   "from": ".claude/scripts/route.py",
+   "to": ".claude/scripts/lib/ai_registry.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/route.py",
+   "to": ".claude/scripts/lib/router.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/route.py",
+   "to": ".claude/scripts/lib/state_db.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/route.py",
+   "to": ".claude/scripts/lib/usage_offload.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/session-history-db.py",
+   "to": ".claude/scripts/lib/redact.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/standing-requirements.py",
+   "to": ".claude/scripts/lib/trace.py",
+   "kind": "dynamic-literal"
+  },
+  {
+   "from": ".claude/scripts/statusline_context.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/statusline_context.py",
+   "to": ".claude/scripts/lib/pricing.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/statusline_context.py",
+   "to": ".claude/scripts/lib/trace.py",
+   "kind": "dynamic-literal"
+  },
+  {
+   "from": ".claude/scripts/test-h1-h2-h4-e2e.py",
+   "to": ".claude/scripts/lib/ai_registry.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/test-h1-h2-h4-e2e.py",
+   "to": ".claude/scripts/lib/router.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/test-h1-h2-h4-e2e.py",
+   "to": ".claude/scripts/route.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/test-metrics.py",
+   "to": ".claude/scripts/lib/record_call.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/test-metrics.py",
+   "to": ".claude/scripts/lib/state_db.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/test-phase1-e2e-real.py",
+   "to": ".claude/scripts/lib/supervisor.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/test-router.py",
+   "to": ".claude/scripts/lib/pricing.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/test-router.py",
+   "to": ".claude/scripts/lib/router.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/test-router.py",
+   "to": ".claude/scripts/lib/state_db.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/test-router.py",
+   "to": ".claude/scripts/route.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/test-state-db.py",
+   "to": ".claude/scripts/lib/state_db.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/test-watchdog.py",
+   "to": ".claude/scripts/lib/backoff.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/test-watchdog.py",
+   "to": ".claude/scripts/lib/state_db.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/test-watchdog.py",
+   "to": ".claude/scripts/lib/watchdog_helpers.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/test-workflow-full-chain-e2e.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/test-workflow-run-e2e.py",
+   "to": ".claude/hooks/prompt/_common.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/verify-after-edit-logger.py",
+   "to": ".claude/scripts/lib/state_db.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/watchdog.py",
+   "to": ".claude/scripts/lib/backoff.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/watchdog.py",
+   "to": ".claude/scripts/lib/state_db.py",
+   "kind": "static-import"
+  },
+  {
+   "from": ".claude/scripts/watchdog.py",
+   "to": ".claude/scripts/lib/watchdog_helpers.py",
+   "kind": "static-import"
+  },
+  {
+   "from": "settings.json:SessionEnd",
+   "to": ".claude/scripts/session-history-db.py",
+   "kind": "hook-registration"
+  },
+  {
+   "from": "settings.json:SessionStart",
+   "to": ".claude/scripts/session-history-db.py",
+   "kind": "hook-registration"
+  }
+ ]
+}

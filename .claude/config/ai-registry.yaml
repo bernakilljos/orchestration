@@ -212,6 +212,7 @@ routing_thresholds:
   medium_task_tokens: 20000  # 보통 — Sonnet
   large_task_tokens: 200000  # 대량 리서치 — Opus
   recall_task_tokens: 800000  # 초장기 recall — Gemini Flash
+  output_reserve_tokens: 128000  # 62차: 선택 시 입력 + 출력 여유가 context_window 안이어야 함 (출력 상한 128k 모델 기준)
   # 각 모델 context_window 80% 이상 사용 시 다음 티어로 승격
 
 # ----- Thinking budget (H2 참조) -----

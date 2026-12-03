@@ -1,7 +1,7 @@
 {
- "ts": "2026-11-16 16:22:51",
+ "ts": "2026-11-30 17:21:36",
  "columns": 250,
- "rows": 10,
+ "rows": 11,
  "items": [
   {
    "label": "🧠️토큰",
@@ -72,6 +72,13 @@
    "cha": null,
    "right": "💚️HEALTH",
    "rbar": 14
+  },
+  {
+   "label": "💰️비용",
+   "bar": 13,
+   "cha": null,
+   "right": null,
+   "rbar": null
   }
  ]
 }

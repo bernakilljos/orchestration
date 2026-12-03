@@ -1,0 +1,44 @@
+{
+ "scenario": "60차 P1 실제 의존성 그래프",
+ "tested_sha": "3520b9d24574ed7aaa6083d42eb80a8148750e7f",
+ "env": {
+  "os": "Windows-11-10.0.26300-SP0",
+  "python": "3.14.2",
+  "cpu_count": 16,
+  "ram_total_gb": 15.7,
+  "ram_used_pct": 62.4,
+  "python_procs": 8,
+  "claude_procs": 3
+ },
+ "command": "python .claude/scripts/quality-baseline.py depgraph",
+ "at": "2026-12-01T11:51:56+00:00",
+ "artifacts": [
+  {
+   "path": "dependency-graph.json",
+   "sha256": "26a7c40e1fe01efddfcf8da9ee8576a23dcceb78d300eb310553ae1fb0c92804",
+   "bytes": 43631
+  },
+  {
+   "path": "dependency-graph.svg",
+   "sha256": "f41e44bc50bda013c26d5d3970147b0085a437780a6f03985ece8ae865acdacd",
+   "bytes": 163682
+  }
+ ],
+ "units": "노드=소스 파일·hook 등록 지점 · 간선=의존",
+ "sample": "scripts·hooks 아래 .py 전체(tests 제외)",
+ "limits": [
+  "동적 import 중 경로를 리터럴로 못 찾은 호출은 간선 없이 개수만",
+  "bash 스크립트 간 호출은 미포함",
+  "그림은 fan-in 상위 부분 그래프 (전체는 json)"
+ ],
+ "metric_mapping": {
+  "40지표": [
+   "모듈화",
+   "유지보수",
+   "영향 분석"
+  ],
+  "M": [
+   "M06(hook 등록 경로)"
+  ]
+ }
+}

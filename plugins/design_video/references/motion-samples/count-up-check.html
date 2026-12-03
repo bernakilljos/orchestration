@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>숫자 카운트업 · 체크 그리기 (모션 샘플)</title>
+<style>
+  /* R375 개선 9 샘플 — 숫자 카운트업 + 체크 라인 드로잉 + 카드 등장. CSS 변수·@property 로 숫자를 애니메이션 (JS 타이머 X → 결정적 캡처) */
+  @property --n { syntax: "<integer>"; inherits: false; initial-value: 0; }
+  :root { --bg: #0f172a; --fg: #e2e8f0; --accent: #22c55e; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
+    font-family: "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
+  .stage { display: flex; height: 100%; align-items: center; justify-content: center; gap: 48px; }
+  .card { padding: 40px 56px; border-radius: 20px; background: #1e293b; animation: rise 0.8s ease-out both; }
+  .label { font-size: 28px; opacity: 0.8; }
+  .num { font-size: 120px; font-weight: 800; counter-reset: n var(--n); animation: count 2.2s ease-out 0.3s both; }
+  .num::after { content: counter(n) "%"; }
+  svg path { stroke: var(--accent); stroke-width: 14; fill: none; stroke-linecap: round; stroke-linejoin: round;
+    stroke-dasharray: 200; stroke-dashoffset: 200; animation: draw 0.9s ease-in-out 1.8s forwards; }
+  @keyframes rise { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes count { from { --n: 0; } to { --n: 98; } }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  @media (prefers-reduced-motion: reduce) {
+    .card, .num, svg path { animation: none; }
+    .num { --n: 98; }
+    svg path { stroke-dashoffset: 0; }
+  }
+</style>
+</head>
+<body>
+  <div class="stage">
+    <div class="card"><div class="label">검증 통과율</div><div class="num"></div></div>
+    <svg width="180" height="180" viewBox="0 0 100 100" aria-label="완료 체크"><path d="M20 52 L42 72 L80 30"/></svg>
+  </div>
+</body>
+</html>

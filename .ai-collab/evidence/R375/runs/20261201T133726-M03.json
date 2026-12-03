@@ -1,0 +1,345 @@
+{
+ "metric": "M03",
+ "measured_at": "2026-12-01T13:37:26+00:00",
+ "sha": "3ad942e1d6d2f8a42d223d95870eac8c12cadd85",
+ "code_state": {
+  "head": "3ad942e1d6d2f8a42d223d95870eac8c12cadd85",
+  "dirty_files": 15,
+  "work_tree_code_sha256": "1943e0791f50d003e1a3b4ad06d7d0e540aab9f2e02bb27042e6f5be86964a66"
+ },
+ "env": {
+  "os": "Windows-11-10.0.26300-SP0",
+  "python": "3.14.2",
+  "cpu_count": 16,
+  "ram_total_gb": 15.7,
+  "ram_used_pct": 60.7,
+  "python_procs": 8,
+  "claude_procs": 3,
+  "cpu_busy_pct_1s": 26.6
+ },
+ "runs_per_task": 10,
+ "tasks": [
+  {
+   "task": "상태줄 1회",
+   "runs": 10,
+   "failed": 0,
+   "cold_ms": 553.0,
+   "warm_p50_ms": 718.0,
+   "warm_p95_ms": 1187.0,
+   "slo_ms": 900.0,
+   "slo_source": "perf-budget.json",
+   "slo_ok_ratio": 0.7,
+   "raw": [
+    {
+     "i": 0,
+     "wall": 0.553,
+     "rc": 0,
+     "tree_cpu_sec": 1.17,
+     "peak_tree_rss_mb": 56,
+     "cpu_run_wall": 1.32
+    },
+    {
+     "i": 1,
+     "wall": 0.922,
+     "rc": 0,
+     "tree_cpu_sec": 0.47,
+     "peak_tree_rss_mb": 48,
+     "cpu_run_wall": 0.77
+    },
+    {
+     "i": 2,
+     "wall": 1.195,
+     "rc": 0,
+     "tree_cpu_sec": 0.53,
+     "peak_tree_rss_mb": 50,
+     "cpu_run_wall": 0.75
+    },
+    {
+     "i": 3,
+     "wall": 0.81,
+     "rc": 0,
+     "tree_cpu_sec": 0.75,
+     "peak_tree_rss_mb": 49,
+     "cpu_run_wall": 1.08
+    },
+    {
+     "i": 4,
+     "wall": 0.575,
+     "rc": 0,
+     "tree_cpu_sec": 1.23,
+     "peak_tree_rss_mb": 58,
+     "cpu_run_wall": 1.46
+    },
+    {
+     "i": 5,
+     "wall": 1.175,
+     "rc": 0
+    },
+    {
+     "i": 6,
+     "wall": 0.543,
+     "rc": 0
+    },
+    {
+     "i": 7,
+     "wall": 0.522,
+     "rc": 0
+    },
+    {
+     "i": 8,
+     "wall": 0.567,
+     "rc": 0
+    },
+    {
+     "i": 9,
+     "wall": 0.718,
+     "rc": 0
+    }
+   ]
+  },
+  {
+   "task": "도구 호출 직전 검사",
+   "runs": 10,
+   "failed": 0,
+   "cold_ms": 443.0,
+   "warm_p50_ms": 241.0,
+   "warm_p95_ms": 255.8,
+   "slo_ms": 600.0,
+   "slo_source": "perf-budget.json",
+   "slo_ok_ratio": 1.0,
+   "raw": [
+    {
+     "i": 0,
+     "wall": 0.443,
+     "rc": 0,
+     "tree_cpu_sec": 0.19,
+     "peak_tree_rss_mb": 26,
+     "cpu_run_wall": 0.24
+    },
+    {
+     "i": 1,
+     "wall": 0.259,
+     "rc": 0,
+     "tree_cpu_sec": 0.19,
+     "peak_tree_rss_mb": 26,
+     "cpu_run_wall": 0.25
+    },
+    {
+     "i": 2,
+     "wall": 0.247,
+     "rc": 0,
+     "tree_cpu_sec": 0.25,
+     "peak_tree_rss_mb": 26,
+     "cpu_run_wall": 0.33
+    },
+    {
+     "i": 3,
+     "wall": 0.247,
+     "rc": 0,
+     "tree_cpu_sec": 0.25,
+     "peak_tree_rss_mb": 27,
+     "cpu_run_wall": 0.34
+    },
+    {
+     "i": 4,
+     "wall": 0.205,
+     "rc": 0,
+     "tree_cpu_sec": 0.38,
+     "peak_tree_rss_mb": 26,
+     "cpu_run_wall": 0.48
+    },
+    {
+     "i": 5,
+     "wall": 0.241,
+     "rc": 0
+    },
+    {
+     "i": 6,
+     "wall": 0.251,
+     "rc": 0
+    },
+    {
+     "i": 7,
+     "wall": 0.234,
+     "rc": 0
+    },
+    {
+     "i": 8,
+     "wall": 0.203,
+     "rc": 0
+    },
+    {
+     "i": 9,
+     "wall": 0.23,
+     "rc": 0
+    }
+   ]
+  },
+  {
+   "task": "협업 큐 조회",
+   "runs": 10,
+   "failed": 0,
+   "cold_ms": 403.0,
+   "warm_p50_ms": 283.0,
+   "warm_p95_ms": 431.0,
+   "slo_ms": 3000.0,
+   "slo_source": "제안값(정본 없음)",
+   "slo_ok_ratio": 1.0,
+   "raw": [
+    {
+     "i": 0,
+     "wall": 0.403,
+     "rc": 0,
+     "tree_cpu_sec": 0.17,
+     "peak_tree_rss_mb": 33,
+     "cpu_run_wall": 0.25
+    },
+    {
+     "i": 1,
+     "wall": 0.409,
+     "rc": 0,
+     "tree_cpu_sec": 0.17,
+     "peak_tree_rss_mb": 30,
+     "cpu_run_wall": 0.26
+    },
+    {
+     "i": 2,
+     "wall": 0.411,
+     "rc": 0,
+     "tree_cpu_sec": 0.17,
+     "peak_tree_rss_mb": 32,
+     "cpu_run_wall": 0.27
+    },
+    {
+     "i": 3,
+     "wall": 0.439,
+     "rc": 0,
+     "tree_cpu_sec": 0.19,
+     "peak_tree_rss_mb": 31,
+     "cpu_run_wall": 0.27
+    },
+    {
+     "i": 4,
+     "wall": 0.419,
+     "rc": 0,
+     "tree_cpu_sec": 0.2,
+     "peak_tree_rss_mb": 30,
+     "cpu_run_wall": 0.26
+    },
+    {
+     "i": 5,
+     "wall": 0.231,
+     "rc": 0
+    },
+    {
+     "i": 6,
+     "wall": 0.283,
+     "rc": 0
+    },
+    {
+     "i": 7,
+     "wall": 0.259,
+     "rc": 0
+    },
+    {
+     "i": 8,
+     "wall": 0.26,
+     "rc": 0
+    },
+    {
+     "i": 9,
+     "wall": 0.258,
+     "rc": 0
+    }
+   ]
+  },
+  {
+   "task": "검증기 선택",
+   "runs": 10,
+   "failed": 0,
+   "cold_ms": 188.0,
+   "warm_p50_ms": 282.0,
+   "warm_p95_ms": 394.2,
+   "slo_ms": 1000.0,
+   "slo_source": "제안값(정본 없음)",
+   "slo_ok_ratio": 1.0,
+   "raw": [
+    {
+     "i": 0,
+     "wall": 0.188,
+     "rc": 0,
+     "tree_cpu_sec": 0.12,
+     "peak_tree_rss_mb": 20,
+     "cpu_run_wall": 0.22
+    },
+    {
+     "i": 1,
+     "wall": 0.141,
+     "rc": 0,
+     "tree_cpu_sec": 0.19,
+     "peak_tree_rss_mb": 21,
+     "cpu_run_wall": 0.28
+    },
+    {
+     "i": 2,
+     "wall": 0.282,
+     "rc": 0,
+     "tree_cpu_sec": 0.19,
+     "peak_tree_rss_mb": 19,
+     "cpu_run_wall": 0.25
+    },
+    {
+     "i": 3,
+     "wall": 0.252,
+     "rc": 0,
+     "tree_cpu_sec": 0.06,
+     "peak_tree_rss_mb": 19,
+     "cpu_run_wall": 0.16
+    },
+    {
+     "i": 4,
+     "wall": 0.275,
+     "rc": 0,
+     "tree_cpu_sec": 0.08,
+     "peak_tree_rss_mb": 19,
+     "cpu_run_wall": 0.15
+    },
+    {
+     "i": 5,
+     "wall": 0.421,
+     "rc": 0
+    },
+    {
+     "i": 6,
+     "wall": 0.354,
+     "rc": 0
+    },
+    {
+     "i": 7,
+     "wall": 0.316,
+     "rc": 0
+    },
+    {
+     "i": 8,
+     "wall": 0.31,
+     "rc": 0
+    },
+    {
+     "i": 9,
+     "wall": 0.275,
+     "rc": 0
+    }
+   ]
+  }
+ ],
+ "score_confirmed_slo": 85.0,
+ "score_note": "점수 = 기존 요구사항(perf-budget.json) SLO 가 있는 작업의 SLO 충족률 평균만 · 제안값 SLO 작업은 실측만(확정점수 보류)",
+ "target": 95,
+ "question_latency": "session-history-db.py --question-latency (실제 질문 응답 · 별도 증거)",
+ "limits": [
+  "stdin 작업도 같은 run_once 계측 (62차 · 종전 wall 만)",
+  "회귀 시험 시간과 별도 (제품 작업만)",
+  "같은 PC 다른 세션 부하 포함 (env 기록)"
+ ],
+ "measure_wall_s": 25.76
+}

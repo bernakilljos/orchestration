@@ -5,6 +5,7 @@
 """
 import importlib.util
 import json
+import os
 import sqlite3
 import sys
 import time
@@ -149,6 +150,9 @@ def test_approval_expires(tmp_root):
     gate.approve(tid, gate.USER_APPROVER)
     with sqlite3.connect(gate.get_db_path()) as c:
         c.execute("UPDATE tasks SET approved_at=? WHERE task_id=?", (int(time.time()) - gate.APPROVAL_TTL_SEC - 5, tid))
+    assert gate.consume_approval(tid) == "none"
+    # 2026-12-02: 시간이 지난 승인은 'approved' 로 남지 않고 만료로 닫힌다 (같은 작업 재사용 교착 방지 · 허가 아님)
+    assert (gate.status(tid) or {}).get("approval_state") == "expired"
     assert gate.consume_approval(tid) == "none"
 
 
@@ -716,3 +720,408 @@ def test_r363_no_notice_for_withdrawn_other_category_or_old(tmp_root):
     cat3 = gate.status(_tid(agd.run(_hook(cmd3, str(tmp_root)))))["risk_category"] if hasattr(gate, "status") else None
     other = gate.recent_waiting("cost" if cat3 != "cost" else "data_loss")
     assert other == []                                                 # 다른 범주 대기 요청은 섞이지 않음
+
+
+_RACE_CHILD = r"""
+import importlib.util, sys, time, json
+spec = importlib.util.spec_from_file_location("g", sys.argv[1])
+g = importlib.util.module_from_spec(spec); spec.loader.exec_module(g)
+start = float(sys.argv[3])
+while time.time() < start:
+    time.sleep(0.001)
+try:
+    r = g.consume_approval(sys.argv[2]) if sys.argv[4] == "consume" else g.record_result(sys.argv[2], "finished")
+    print(json.dumps({"r": r}))
+except Exception as e:
+    print(json.dumps({"err": type(e).__name__ + ": " + str(e)}))
+"""
+
+
+def test_r375_50_concurrent_consume_and_record_are_single_shot(tmp_root):
+    """R375 원장 항목 5 (승인 Hook 동시성): 같은 승인을 여러 프로세스가 동시에 소비·결과 기록해도 정확히 1번만 성공 ·
+    잠금 경합 예외로 hook 이 죽지 않음 (조건부 UPDATE 1회 = 원자적 · 실측으로 확인)."""
+    import os as _os
+    import subprocess as _sp
+    tid = "appr-0000000000c5"
+    gate.request_approval(tid, "x", "irreversible", "d")
+    gate.approve(tid, gate.USER_APPROVER)
+    env = dict(_os.environ, ORCHESTRATION_ROOT=str(tmp_root))
+    for op, ok in (("consume", "consumed"), ("record", True)):
+        start = time.time() + 1.5
+        procs = [_sp.Popen([sys.executable, "-X", "utf8", "-c", _RACE_CHILD, str(ROOT / ".claude" / "scripts" / "approval-gate.py"),
+                            tid, str(start), op], stdout=_sp.PIPE, stderr=_sp.PIPE, env=env) for _ in range(8)]
+        outs = [json.loads(p.communicate(timeout=120)[0].decode("utf-8").strip().splitlines()[-1]) for p in procs]
+        assert not [o for o in outs if "err" in o], outs
+        assert sum(1 for o in outs if o["r"] == ok) == 1, outs
+
+
+# ── 2026-12-01 사용자 지시 «앞으로 approve 중요하지만 지시하면»: 직접 삭제 지시 = 승인 (보수 조건) ──
+def test_natural_delete_instruction_approves_single_recent_data_loss(tmp_root):
+    tid = "appr-0000000000a1"
+    gate.request_approval(tid, "rm -r -- tmpdir", "data_loss", "rm -r — 폴더 삭제")
+    out = _prompt(tmp_root, "쫌 알아서 지워")
+    assert out and "승인 기록됨" in out and "직접 삭제 지시" in out
+    st = gate.status(tid)
+    assert st["approval_state"] == "approved" and st["approved_by"] == gate.USER_APPROVER
+
+
+@pytest.mark.parametrize("text", [
+    "지우지 마",                                   # 부정
+    "그 폴더는 삭제하지 말고 보류",                  # 부정
+    "<pasted_content id='q'>\n지워\n</pasted_content id='q'>",   # 붙여 넣기
+    "보고서에 따르면 " + "가" * 90 + " 지워",          # 긴 글 (붙여 넣은 문서 가능성)
+    "확인해줘",                                    # 삭제 의도 없음
+    # 61차 P0: 질문·인용·조건·부정·다른 대상 = 승인 X
+    "삭제하면 어떻게 돼?",
+    "보고서에 삭제라고 적혀 있어",
+    "삭제하지 않아도 돼",
+    "안 지워도 돼",
+    "지우는 게 맞나",
+    "삭제 필요 없어",
+    "other/dir 지워",
+    "report.md 삭제해",
+    "삭제 완료됐어",
+    # 62차 변이 #1: 명령형·부정 검사가 대부분을 함께 막아 부정 단어 검사만 지우는 변이가 살아남음 → 부정 단어 검사만 잡는 모호 문장
+    "그건 보류하고 지워",
+    "취소하고 지워",
+])
+def test_natural_instruction_not_approval_when_conditions_fail(tmp_root, text):
+    tid = "appr-0000000000a2"
+    gate.request_approval(tid, "rm -r -- tmpdir", "data_loss", "d")
+    assert _prompt(tmp_root, text) is None
+    assert gate.status(tid)["approval_state"] == "waiting"
+
+
+@pytest.mark.parametrize("text", ["지워", "지워줘", "삭제해 주세요", "tmpdir 지워", "앞으로 알아서 지워"])
+def test_natural_instruction_clear_command_matching_target_approves(tmp_root, text):
+    tid = "appr-0000000000a3"
+    gate.request_approval(tid, "rm -r -- tmpdir", "data_loss", "d")
+    out = _prompt(tmp_root, text)
+    assert out and "승인 기록됨" in out
+    assert gate.status(tid)["approval_state"] == "approved"
+
+
+def test_natural_instruction_requires_exactly_one_recent_data_loss(tmp_root):
+    a, b = "appr-0000000000b1", "appr-0000000000b2"
+    gate.request_approval(a, "rm -r -- d1", "data_loss", "d")
+    gate.request_approval(b, "rm -r -- d2", "data_loss", "d")
+    assert _prompt(tmp_root, "지워") is None                          # 2건 = 어느 것인지 모름 → 승인 X
+    assert gate.status(a)["approval_state"] == gate.status(b)["approval_state"] == "waiting"
+    gate.reject(b, gate.USER_APPROVER, "시험")
+    with sqlite3.connect(gate.get_db_path()) as c:                    # 남은 1건을 31분 전 요청으로
+        c.execute("UPDATE tasks SET created_at=? WHERE task_id=?", (int(time.time()) - 1860, a))
+    assert _prompt(tmp_root, "지워") is None                          # 30분 넘음 → 승인 X
+    c_id = "appr-0000000000b3"
+    gate.reject(a, gate.USER_APPROVER, "시험")
+    gate.request_approval(c_id, "git push --force origin main", "irreversible", "d")
+    assert _prompt(tmp_root, "지워") is None                          # data_loss 아님 → 승인 X
+
+
+# ── R375 67·68·69차 P0: 일반 작업 OR 조건 (trusted_explicit_user_intent OR trusted_session_bypassPermissions) ──
+_R68_SID = "sess-r68"
+
+
+def _r68_repo(tmp_path, commit=True):
+    import subprocess
+    r = tmp_path / "r68repo"
+    r.mkdir(parents=True)
+    g = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
+    subprocess.run(g + ["init", "-q", "-b", "main"], cwd=r, check=True)
+    subprocess.run(g + ["remote", "add", "origin", "https://example.invalid/r.git"], cwd=r, check=True)
+    (r / "sub").mkdir()
+    if commit:
+        (r / "f.txt").write_text("x", encoding="utf-8")
+        subprocess.run(g + ["add", "-A"], cwd=r, check=True)
+        subprocess.run(g + ["commit", "-q", "-m", "c"], cwd=r, check=True)
+    return r
+
+
+def _r68_transcript(tmp_path, entries, raw_lines=()):
+    import uuid
+    p = tmp_path / ("t68-%s.jsonl" % uuid.uuid4().hex[:8])
+    p.write_text("\n".join([json.dumps(e, ensure_ascii=False) for e in entries] + list(raw_lines)) + "\n", encoding="utf-8")
+    return str(p)
+
+
+def _r68_human(text, age=10, sid=_R68_SID, **kw):
+    import datetime as _dt
+    ts = (_dt.datetime.now(_dt.timezone.utc) - _dt.timedelta(seconds=age)).isoformat().replace("+00:00", "Z")
+    e = {"type": "user", "origin": {"kind": "human"}, "sessionId": sid, "timestamp": ts,
+         "message": {"role": "user", "content": text}}
+    e.update(kw)
+    return e
+
+
+def _r68_payload(tp):
+    return {"transcript_path": tp, "session_id": _R68_SID}
+
+
+def test_r68_routine_kind_push_same_repo_only(tmp_path):
+    r = _r68_repo(tmp_path)
+    other = _r68_repo(tmp_path / "o")
+    pp = gate.is_plain_push
+    assert agd.routine_kind(f"cd {r} && {G} {P} origin main", str(r), "irreversible", pp) == "push"
+    assert agd.routine_kind(f"cd {r}; {G} {P} origin main 2>&1 | tail -3", str(r), "irreversible", pp) == "push"
+    assert agd.routine_kind(f"cd {other} && {G} {P} origin main", str(r), "irreversible", pp) == ""        # 다른 저장소
+    assert agd.routine_kind(f"cd {r / 'sub'} && {G} {P} origin main", str(r), "irreversible", pp) == ""    # 최상위 아님
+    assert agd.routine_kind(f"cd {r} && {G} {P} {F} origin main", str(r), "irreversible", pp) == ""        # 강제 push
+    assert agd.routine_kind(f"cd {r} && {G} commit -m x && {G} {P}", str(r), "irreversible", pp) == ""     # 커밋 섞임
+    assert agd.routine_kind(f"cd $HOME && {G} {P} origin main", str(r), "irreversible", pp) == ""           # 변수
+
+
+def test_r69_routine_checks_run_existing_push_validation(tmp_path):
+    """69차 P0: 일반 push 도 기존 필수 검증(_push_head·_push_scope)을 먼저 — 실패하면 일반 작업으로 통과시키지 않는다."""
+    import subprocess
+    r = _r68_repo(tmp_path)
+    info = agd.routine_checks("push", f"cd {r} && {G} {P} origin main", str(r))
+    assert info["branch"] == "main" and len(info["head"]) >= 40
+    with pytest.raises(agd._ArtifactRefused):
+        agd.routine_checks("push", f"cd {r} && {G} {P} origin dev", str(r))                          # 다른 브랜치 이름
+    head = info["head"]
+    with pytest.raises(agd._ArtifactRefused):
+        agd.routine_checks("push", f"cd {r} && {G} {P} origin {head[:12]}", str(r))                   # 해시 지정 (기존 거부)
+    subprocess.run(["git", "checkout", "-q", "--detach"], cwd=r, check=True)
+    with pytest.raises(agd._ArtifactRefused):
+        agd.routine_checks("push", f"cd {r} && {G} {P} origin main", str(r))                          # 분리 HEAD
+    empty = _r68_repo(tmp_path / "e", commit=False)
+    with pytest.raises(agd._ArtifactRefused):
+        agd.routine_checks("push", f"cd {empty} && {G} {P} origin main", str(empty))                  # HEAD 없음
+
+
+def test_r68_routine_kind_temp_delete_only_under_temp_claude(tmp_path):
+    import tempfile
+    root = Path(tempfile.gettempdir()) / "claude"
+    root.mkdir(exist_ok=True)
+    d = Path(tempfile.mkdtemp(prefix="r68-", dir=root))
+    pp = gate.is_plain_push
+    assert agd.routine_kind(f"rm -rf '{d}'", str(tmp_path), "data_loss", pp) == "temp_delete"   # 75차: bash 인자 기준 — 역슬래시 경로는 따옴표
+    assert agd.routine_kind(f"rm -rf {d.as_posix()}/x.txt", str(tmp_path), "data_loss", pp) == "temp_delete"
+    assert agd.routine_kind(f"rm -rf {root}", str(tmp_path), "data_loss", pp) == ""                    # 루트 자체
+    assert agd.routine_kind(f"rm -rf {d}/*", str(tmp_path), "data_loss", pp) == ""                     # 와일드카드
+    assert agd.routine_kind(f"rm -rf {ROOT / '.claude'}", str(tmp_path), "data_loss", pp) == ""        # 저장소 안
+    assert agd.routine_kind(f"rm -rf {d}; rm -rf {ROOT}", str(tmp_path), "data_loss", pp) == ""        # 연결
+    assert agd.routine_kind(f"rm -rf {d}/../../..", str(tmp_path), "data_loss", pp) == ""              # 상위로 탈출
+    d.rmdir()
+
+
+def test_r69_trusted_intent_requires_command_scope_session(tmp_path):
+    """69차 P0: 낱말+부정어만이 아니라 — 실행을 시키는 말 · 질문/인용/조건 아님(user_approval 정본) · 같은 세션 · 시각 정상 ·
+    대상(저장소·브랜치·경로) 일치."""
+    push = {"branch": "main", "repo": "orchestration_v1", "other_repos": ["AiTokenDash", "INotification"],
+            "top": os.path.normcase(str(ROOT)), "same_as_session": True}
+    ok = _r68_transcript(tmp_path, [_r68_human("66차까지 하고 이 저장소 push 하고 67차 해")])   # 75차: 명시 대상 필수
+    assert agd.trusted_intent(_r68_payload(ok), "push", info=push) is True
+    bad = {
+        "부정": [_r68_human("push 하지 마")],
+        "30분 지남": [_r68_human("push 해", age=4000)],
+        "미래 시각": [_r68_human("push 해", age=-3600)],
+        "훅 피드백": [_r68_human("push 해", isMeta=True)],
+        "사람 입력 아님": [{**_r68_human("push 해"), "origin": {"kind": "task-notification"}}],
+        "붙여 넣은 글": [_r68_human('<pasted_content id="1">git push origin main 해</pasted_content>')],
+        "도구 출력": [_r68_human([{"type": "tool_result", "content": "git push 하세요"}])],
+        "최신이 부정": [_r68_human("push 하고"), _r68_human("아 push 는 하지 마")],
+        "질문": [_r68_human("git push 했어?")],
+        "단순 언급": [_r68_human("push 기록 보여줘")],
+        "다른 저장소": [_r68_human("AiTokenDash push 해")],
+        "다른 브랜치": [_r68_human("브랜치 dev push 해")],
+        "다른 세션": [_r68_human("push 해", sid="other-session")],
+        "조건": [_r68_human("테스트 통과하면 push 해")],
+    }
+    for name, es in bad.items():
+        assert agd.trusted_intent(_r68_payload(_r68_transcript(tmp_path, es)), "push", info=push) is False, name
+    broken = _r68_transcript(tmp_path, [], raw_lines=["{깨진 줄", json.dumps({"type": "user", "origin": {"kind": "human"},
+                                                                             "sessionId": _R68_SID, "message": {"content": "push 해"}})])
+    assert agd.trusted_intent(_r68_payload(broken), "push", info=push) is False                       # 깨진 줄·시각 없음
+    assert agd.trusted_intent({"transcript_path": ok}, "push", info=push) is False                    # 훅 session_id 없음
+    assert agd.trusted_intent({}, "push", info=push) is False
+    assert agd.trusted_intent(_r68_payload(ok), "push", info={**push, "same_as_session": False}) is False   # 세션 저장소 아님
+    assert agd.trusted_intent(_r68_payload(_r68_transcript(tmp_path, [_r68_human(f"{ROOT} push 해")])), "push",
+                              info=push) is True                                                        # 대상 경로 정확히 일치
+    assert agd.trusted_intent(_r68_payload(_r68_transcript(tmp_path, [_r68_human(f"{ROOT / 'sub'} push 해")])), "push",
+                              info=push) is False                                                       # 다른 경로
+
+
+def test_r70_temp_delete_intent_requires_exact_path_set(tmp_path):
+    """70차 P0: 임시 삭제 = 지시에 적힌 경로 집합(정규화) == 명령 경로 집합 · 낱말만·부분 문자열·상위 경로·비슷한 이름·다중 대상 일부 X."""
+    r = Path(tempfile_root())
+    a, b = str(r / "r70a"), str(r / "r70b")
+    two = {"paths": [os.path.normcase(a), os.path.normcase(b)]}
+    one = {"paths": [os.path.normcase(a)]}
+
+    def says(text, info):
+        return agd.trusted_intent(_r68_payload(_r68_transcript(tmp_path, [_r68_human(text)])), "temp_delete", info=info)
+    assert says(f"{a} 지워줘", one) is True
+    assert says(f"{a} {b} 지워줘", two) is True
+    assert says("임시 폴더 정리해줘", one) is False                       # 경로 없는 낱말만
+    assert says(f"{a} 지워줘", two) is False                             # 다중 대상 중 일부만 지시
+    assert says(f"{a} {b} 지워줘", one) is False                         # 지시가 더 넓음
+    assert says(f"{r} 지워줘", one) is False                             # 상위 경로
+    assert says(f"{a}x 지워줘", one) is False                            # 비슷한 이름
+    assert says(f"{a} 지워줘?", one) is False                            # 물음표 질문 (구두점 제거 전 판정)
+    assert says(f"{a} 지웠어?", one) is False
+
+
+def tempfile_root():
+    import tempfile
+    return os.path.realpath(os.path.join(tempfile.gettempdir(), "claude"))
+
+
+def test_r68_truth_table_and_counterexamples(tmp_root, tmp_path, monkeypatch):
+    """네 조합: intent×bypass — 하나라도 참이면 일반 작업 통과 · 둘 다 거짓 = 기존 정책(차단) · 위험 작업은 둘 다 참이어도 차단 ·
+    환경 변수로 bypass 를 주장해도 무시 (위조 모드)."""
+    import tempfile
+    root = Path(tempfile.gettempdir()) / "claude"
+    root.mkdir(exist_ok=True)
+    d = Path(tempfile.mkdtemp(prefix="r68t-", dir=root))
+    yes = _r68_transcript(tmp_path, [_r68_human(f"{d} 지워줘")])   # 70차: 경로를 정확히 말한 지시만 근거
+    no = _r68_transcript(tmp_path, [_r68_human("상태 보고만 해줘")])
+
+    def run(cmd, intent, bypass):
+        import _common
+        payload = {"tool_name": "Bash", "tool_input": {"command": cmd}, "cwd": str(ROOT), "session_id": _R68_SID,
+                   "transcript_path": yes if intent else no, "permission_mode": "bypassPermissions" if bypass else "auto"}
+        ctx = _common.Ctx(json.dumps(payload, ensure_ascii=False))
+        ctx.project_dir = str(ROOT)
+        return agd.run(ctx)
+    rm = f"rm -rf '{d}'"                                            # 75차: bash 가 받는 인자 = 적힌 경로
+    assert run(rm, True, False) is None and run(rm, False, True) is None and run(rm, True, True) is None
+    assert run(rm, False, False) is not None                                                            # 둘 다 거짓 = 기존 정책
+    monkeypatch.setenv("CLAUDE_PERMISSION_MODE", "bypassPermissions")
+    assert run(rm, False, False) is not None                                                            # 환경 변수 주장 = 무시
+    assert run(f"rm -rf {ROOT / 'plugins'}", True, True) is not None                                   # 위험 삭제 = 차단 유지
+    assert run(f"{G} {P} {F} origin main", True, True) is not None                                     # 강제 push = 차단 유지
+    d.rmdir()
+
+
+def test_r69_secret_scan_not_skipped_by_cd_prefix():
+    """69차 P0: 일반 작업으로 통과하는 `cd <저장소> && git push` 도 비밀 검사(secret_scan)는 그대로 돈다 (종전: startswith 라 건너뜀)."""
+    import _common
+    import secret_scan
+    for cmd, want in ((f"cd {ROOT} && {G} {P} origin main", True), (f"{G} {P} origin main", True), ("echo hi", False)):
+        ctx = _common.Ctx(json.dumps({"tool_name": "Bash", "tool_input": {"command": cmd}}))
+        assert (secret_scan.run(ctx) is not None) is want, cmd
+
+
+# ── R375 73차 P0: consume_approval 원인 구분·원자 갱신 · 만료 전용 조건부 경로 ──
+def _r73_set(tid, **cols):
+    conn = sqlite3.connect(str(gate.get_db_path()))
+    try:
+        conn.execute("UPDATE tasks SET %s WHERE task_id = ?" % ", ".join("%s = ?" % k for k in cols), (*cols.values(), tid))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def _r73_row(tid):
+    st = gate.status(tid) or {}
+    return st.get("approval_state"), (st.get("risk_detail") or {}).get("expire_reason")
+
+
+def _r73_new(tid, arts=None, by=None):
+    gate.request_approval(tid, "x", "data_loss", "d", artifacts=arts or {"a": "1"})
+    gate.approve(tid, by or gate.USER_APPROVER)
+
+
+def test_r73_consume_distinguishes_reasons_and_ttl_boundary(tmp_root):
+    ttl, now = gate.APPROVAL_TTL_SEC, int(time.time())
+    _r73_new("appr-r73a")
+    _r73_set("appr-r73a", approved_at=now - ttl + 5)                                         # 경계 안
+    assert gate.consume_approval("appr-r73a", artifacts={"a": "1"}) == "consumed"
+    _r73_new("appr-r73b")
+    _r73_set("appr-r73b", approved_at=now - ttl - 5)                                         # 시간 만료
+    assert gate.consume_approval("appr-r73b", artifacts={"a": "1"}) == "none"
+    assert _r73_row("appr-r73b") == ("expired", "ttl_expired")
+    _r73_new("appr-r73c")
+    _r73_set("appr-r73c", approved_at=now - ttl - 5)                                         # 만료 + 내용 변경 → 만료가 사유
+    assert gate.consume_approval("appr-r73c", artifacts={"a": "2"}) == "none"
+    assert _r73_row("appr-r73c") == ("expired", "ttl_expired")
+    _r73_new("appr-r73d")                                                                     # 내용만 변경
+    assert gate.consume_approval("appr-r73d", artifacts={"a": "2"}) == "changed"
+    assert _r73_row("appr-r73d") == ("expired", "script_changed")
+    _r73_new("appr-r73e", by="broker")                                                        # 잘못된 승인자
+    assert gate.consume_approval("appr-r73e", artifacts={"a": "1"}) == "none"
+    assert _r73_row("appr-r73e") == ("expired", "wrong_approver")
+    assert gate.consume_approval("appr-r73e", artifacts={"a": "1"}) == "none"                # 이미 닫힘 = 재사용 X
+
+
+def test_r73_expire_if_stale_does_not_touch_refreshed_approval(tmp_root):
+    """조회 뒤 사용자가 같은 작업을 다시 승인(approved_at 갱신)했으면 만료 전용 경로는 아무것도 바꾸지 않는다 → 새 승인은 그대로 1회 소비 가능."""
+    ttl, now = gate.APPROVAL_TTL_SEC, int(time.time())
+    _r73_new("appr-r73f")
+    old = now - ttl - 60
+    _r73_set("appr-r73f", approved_at=old)
+    _r73_set("appr-r73f", approved_at=now)                                                    # 동시 갱신(재승인) 흉내
+    assert gate.expire_if_stale("appr-r73f", old) is False
+    assert _r73_row("appr-r73f")[0] == "approved"
+    assert gate.consume_approval("appr-r73f", artifacts={"a": "1"}) == "consumed"
+    _r73_new("appr-r73g")
+    _r73_set("appr-r73g", approved_at=old)
+    assert gate.expire_if_stale("appr-r73g", now) is False                                   # 다른 세대 값 = 변경 X
+    assert gate.expire_if_stale("appr-r73g", old) is True                                    # 같은 세대 + 실제 만료
+    assert _r73_row("appr-r73g") == ("expired", "ttl_expired")
+    gate.request_approval("appr-r73g", "x", "data_loss", "d", artifacts={"a": "1"})            # 같은 작업 재등록 = 새 대기
+    assert gate.status("appr-r73g")["approval_state"] == "waiting"
+
+
+def test_r73_ci_tilde_only_mid_word_allowed(tmp_path):
+    """73차 CI: Windows 짧은 이름 가운데 «~»(RUNNER~1) 는 글자 그대로 허용 · 낱말 첫 «~»(셸 홈 확장)는 계속 거부."""
+    pp = gate.is_plain_push
+    for cmd in ("rm -rf ~/x", "rm -rf ~", "rm ~user/x"):
+        assert agd.routine_kind(cmd, str(tmp_path), "data_loss", pp) == "", cmd
+    assert agd._PATH_TOKEN.findall(r"C:\Users\RUNNER~1\AppData\Local\Temp\claude\r68 지워줘") == [r"C:\Users\RUNNER~1\AppData\Local\Temp\claude\r68"]
+
+
+
+def test_r375_75_intent_clause_keeps_dots_commas_quotes(tmp_path):
+    """75차 P0: 절 나누기가 경로·브랜치의 점과 쉼표에서 대상을 잃지 않는다 · 인용 공백 경로 통째 · 질문 «?» 유지 · 낱말만 X."""
+    import tempfile
+    root = Path(tempfile.gettempdir()) / "claude"
+    root.mkdir(exist_ok=True)
+    d = Path(tempfile.mkdtemp(prefix="r75.d-", dir=root))           # 점 포함 폴더
+    a, b = d / "a.txt", d / "b.v1.2"
+    a.write_text("x", encoding="utf-8")
+    b.write_text("x", encoding="utf-8")
+    sp = d / "my dir"
+    sp.mkdir()
+    one = {"paths": [agd._norm_path(str(a))]}
+    two = {"paths": [agd._norm_path(str(a)), agd._norm_path(str(b))]}
+    assert agd._split_clauses(f"{a}, {b} 지워줘. 끝.")[0] == f"{a}, {b} 지워줘."
+    assert agd._intent_scope_ok(f"{a}, {b} 지워줘.", "temp_delete", two) is True               # 쉼표 다중 대상 (점 포함 이름)
+    assert agd._intent_scope_ok(f"{a} 지워줘.", "temp_delete", two) is False                   # 다중 대상 일부
+    assert agd._intent_scope_ok(f"{a}, {b} 지워줘.", "temp_delete", one) is False              # 지시가 더 넓음
+    assert agd._said_paths(f'"{sp}" 지워줘') == [str(sp)]                                      # 공백 인용 경로 통째
+    assert agd._intent_scope_ok(f'"{sp}" 지워줘', "temp_delete", {"paths": [agd._norm_path(str(sp))]}) is True
+    assert agd._intent_scope_ok(f"{sp} 지워줘", "temp_delete", {"paths": [agd._norm_path(str(sp))]}) is False   # 인용 없으면 조각 = 불일치
+    cl = agd._split_clauses(f"{a} 지워줘?")
+    assert cl == [f"{a} 지워줘?"]                                                               # 질문 부호 유지 (판정은 _NOT_COMMAND)
+    push = {"branch": "release/1.2", "repo": "orchestration_v1", "other_repos": ["AiTokenDash"],
+            "top": os.path.normcase(str(ROOT)), "same_as_session": True}
+    assert agd._intent_scope_ok("orchestration_v1 브랜치 release/1.2 push 해.", "push", push) is True
+    assert agd._intent_scope_ok("이 저장소 push 해", "push", push) is True                       # 명시적 현재 저장소
+    assert agd._intent_scope_ok("push 해", "push", push) is False                               # 75차: 대상 없는 절 = 기존 정책
+    assert agd._intent_scope_ok("orchestration_v1 브랜치 release/1.3 push 해", "push", push) is False
+    assert agd._intent_scope_ok("orchestration_v1 하고 AiTokenDash push 해", "push", push) is False
+    assert agd._intent_scope_ok(f'"{ROOT}" push 해', "push", push) is True
+    for p in (a, b):
+        p.unlink()
+    sp.rmdir()
+    d.rmdir()
+
+
+def test_r375_75_temp_delete_judges_bash_words(tmp_path):
+    """75차: 판정 = bash 가 실제로 받는 인자 — 따옴표 없는 역슬래시 경로는 bash 에서 «C:Users…» 로 바뀌므로 일반 작업 아님 ·
+    따옴표·슬래시 경로는 같은 대상 · 닫히지 않은 따옴표 = 아님."""
+    import tempfile
+    root = Path(tempfile.gettempdir()) / "claude"
+    root.mkdir(exist_ok=True)
+    d = Path(tempfile.mkdtemp(prefix="r75w-", dir=root))
+    pp = gate.is_plain_push
+    rm = "r" + "m -rf "
+    assert agd._bash_words(rm + "C:\\Users\\x")[-1] == "C:Usersx"
+    if "\\" in str(d):
+        assert agd.routine_kind(rm + str(d), str(tmp_path), "data_loss", pp) == ""              # 실행 대상 ≠ 적힌 글자
+    assert agd.routine_kind(rm + "'" + str(d) + "'", str(tmp_path), "data_loss", pp) == "temp_delete"
+    assert agd.routine_kind(rm + d.as_posix(), str(tmp_path), "data_loss", pp) == "temp_delete"
+    assert agd.routine_kind(rm + "'" + str(d), str(tmp_path), "data_loss", pp) == ""
+    assert agd.routine_checks("temp_delete", rm + "'" + str(d) + "'", str(tmp_path))["paths"] == [agd._norm_path(str(d))]
+    d.rmdir()

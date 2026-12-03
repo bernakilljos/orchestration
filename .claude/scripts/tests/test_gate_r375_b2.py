@@ -1,0 +1,280 @@
+"""R375 개선 13·15·16 · 원장 항목 6 (2026-12-01) — 회귀 게이트: 주석 참조 제외 · 실행 조건·이력 · 같은 조건 재사용 · 표적 대 표적 비교.
+격리: 모든 저장소 tmp_path (운영 게이트 기록 미접촉)."""
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SCRIPTS / "lib"))
+import independent_verifier as iv  # noqa: E402
+
+
+def _git(r, *a):
+    return subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", *a], cwd=str(r), check=True,
+                          capture_output=True, text=True)
+
+
+def _repo(tmp_path, test_body=None):
+    r = tmp_path / "repo"
+    (r / "src").mkdir(parents=True)
+    (r / "tests").mkdir()
+    (r / "src" / "mod.py").write_text("def a():\n    return 1\n", encoding="utf-8")
+    (r / "tests" / "test_mod.py").write_text(test_body or (
+        "import sys, pathlib\nsys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / 'src'))\n"
+        "import mod\n\ndef test_a():\n    assert mod.a() == 1\n"), encoding="utf-8")
+    _git(r, "init", "-q")
+    _git(r, "add", "-A")
+    _git(r, "commit", "-q", "-m", "base")
+    return r
+
+
+def _touch_src(r, tag):
+    (r / "src" / "mod.py").write_text("def a():\n    return 1\n# %s\n" % tag, encoding="utf-8")
+    _git(r, "add", "src/mod.py")
+
+
+def test_i13_strip_comments_keeps_code_and_strings():
+    t = "# merge-to-target 주석\nx = 1  # merge-to-target 끝 주석\ncmd = 'merge-to-target.py --all'\nrem merge-to-target\n"
+    out = iv._strip_comments(t)
+    assert "주석" not in out and "끝 주석" not in out and "merge-to-target.py --all" in out
+    assert iv._strip_comments('s = "a # b"  # c') == 's = "a # b"'                # 따옴표 안 # 는 자르지 않음
+
+
+def test_i13_comment_only_references_do_not_force_full(tmp_path):
+    """주석에만 이름이 나오는 파일 8개는 «공통 모듈 참조» 로 세지 않음 · 코드로 8개 참조하면 종전대로 전체 회귀."""
+    r = _repo(tmp_path)
+    (r / "src" / "hub_mod.py").write_text("def h():\n    return 1\n", encoding="utf-8")
+    for i in range(8):
+        (r / "src" / ("c%d.py" % i)).write_text("# hub_mod 를 참고만 함\nX = %d\n" % i, encoding="utf-8")
+    _git(r, "add", "-A")
+    _git(r, "commit", "-q", "-m", "c")
+    (r / "src" / "hub_mod.py").write_text("def h():\n    return 2\n", encoding="utf-8")
+    sel = iv.impact_selection(r, ["src/hub_mod.py"])
+    assert not sel["full"] or "공통 모듈" not in sel["full"], sel
+    for i in range(8):
+        (r / "src" / ("c%d.py" % i)).write_text("import hub_mod\nX = %d\n" % i, encoding="utf-8")
+    _git(r, "add", "-A")
+    sel = iv.impact_selection(r, ["src/hub_mod.py"])
+    assert sel["full"] and "공통 모듈" in sel["full"], sel
+
+
+def test_i15_conditions_and_history_recorded(tmp_path):
+    r = _repo(tmp_path)
+    _touch_src(r, "1")
+    res = iv.regression_gate(r)
+    assert res["status"] == "pass", res
+    c = res["conditions_start"]
+    assert ("swap_pct" in c and "top_rss_mb" in c and "python_procs" in c) or "error" in c
+    rows = [json.loads(x) for x in (r / ".claude" / "logs" / "regression-gate-history.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert rows[-1]["status"] == "pass" and rows[-1]["passed"] == 1 and rows[-1]["sec"] is not None and rows[-1]["conditions"]
+
+
+def test_i16_memory_wait_records_cause(tmp_path, monkeypatch):
+    """메모리 대기에 들어가면 그 순간 메모리 상위 프로세스를 기록 (대기 원인 추적)."""
+    import repair_sandbox as sb
+    seq = iter([{"measured": True, "percent": 85.0, "free_gb": 9, "phys_free_gb": 9},
+                {"measured": True, "percent": 70.0, "free_gb": 9, "phys_free_gb": 9}])
+    monkeypatch.setattr(sb, "commit_memory", lambda: next(seq))
+    monkeypatch.setattr(sb, "memory_admission", lambda cm, est_gb=0: {"level": "ok"})
+    monkeypatch.setenv("ORCA_GATE_MEM_WAIT_SEC", "5")
+    monkeypatch.setattr("time.sleep", lambda s: None)
+    res = {}
+    assert iv._wait_memory_for_heavy(res) is None
+    assert "top_rss_mb" in res["memory_wait_cause"] or "error" in res["memory_wait_cause"]
+
+
+def test_item6_same_tree_pass_is_reused_and_invalidated(tmp_path, monkeypatch):
+    """같은 스테이징 트리·코드 지문·작업 트리 코드 상태로 이미 통과 = 재사용 · 미추적 코드 파일이 생기거나 NO_REUSE 면 새로 실행."""
+    r = _repo(tmp_path)
+    _touch_src(r, "1")
+    first = iv.regression_gate(r)
+    assert first["status"] == "pass" and "reused_from" not in first
+    again = iv.regression_gate(r)
+    assert again["status"] == "pass" and again["reused_from"] == first["at"]
+    (r / "src" / "new_helper.py").write_text("Y = 1\n", encoding="utf-8")          # 미추적 코드 = 조건 다름
+    assert "reused_from" not in iv.regression_gate(r)
+    third = iv.regression_gate(r)
+    assert third.get("reused_from")
+    monkeypatch.setenv("REGRESSION_GATE_NO_REUSE", "1")
+    assert "reused_from" not in iv.regression_gate(r)
+
+
+def test_item6_failure_only_in_full_run_is_blocked_not_regression(tmp_path):
+    """작업 트리는 전체 실행·기준선은 표적 실행이라 조건이 달랐다 — 순서 의존으로 전체에서만 실패하는 시험을 «신규 회귀» 로 오판.
+    수정: 작업 트리도 같은 표적으로 다시 돌려 비교 · 양쪽 표적 통과 = 순서·부하 의존 → blocked(통과 아님)."""
+    body = ("import os, sys, pathlib\nsys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / 'src'))\n"
+            "import mod\n\ndef test_a():\n    os.environ['R375_ORDER_FLAG'] = '1'\n    assert mod.a() == 1\n\n"
+            "def test_b():\n    assert os.environ.get('R375_ORDER_FLAG') != '1'\n")
+    r = _repo(tmp_path, body)
+    _touch_src(r, "1")
+    os.environ.pop("R375_ORDER_FLAG", None)
+    res = iv.regression_gate(r)
+    assert res["status"] == "blocked" and res["full_only_failures"] and not res["new_failures"], res
+    assert "순서·부하 의존" in res["reason"]
+
+
+# ── 54차 독립 검토: 재사용 만료 무한 연장·내용 지문·조회 실패·환경 변경·force_full·원자적 기록·실행 중 입력 변경 ──
+
+def _stamp(r):
+    return json.loads((r / iv.REGRESSION_STAMP).read_text(encoding="utf-8"))
+
+
+def test_54_reuse_does_not_extend_expiry(tmp_path):
+    r = _repo(tmp_path)
+    _touch_src(r, "e")
+    first = iv.regression_gate(r)
+    assert first["status"] == "pass" and first["tested_at"] == first["at"]
+    d = _stamp(r)
+    d["tested_at"] = d["at"] = d["tested_at"] - 5 * 3600            # 5시간 전 실제 시험
+    (r / iv.REGRESSION_STAMP).write_text(json.dumps(d), encoding="utf-8")
+    again = iv.regression_gate(r)
+    assert again.get("reused_from") and again["tested_at"] == d["tested_at"]   # 재사용해도 최초 시험 시각 유지
+    d = _stamp(r)
+    d["tested_at"] -= 2 * 3600                                       # 최초 시험이 7시간 전이면 (at 은 방금 갱신됐어도)
+    (r / iv.REGRESSION_STAMP).write_text(json.dumps(d), encoding="utf-8")
+    assert "reused_from" not in iv.regression_gate(r)                # 만료 = 새로 실행
+
+
+def test_54_same_size_and_mtime_content_change_is_detected(tmp_path):
+    r = _repo(tmp_path)
+    _touch_src(r, "c")
+    h = r / "src" / "helper.py"
+    h.write_text("V = 1\n", encoding="utf-8")
+    st = h.stat()
+    first = iv.regression_gate(r)
+    assert first["status"] == "pass"
+    h.write_text("V = 2\n", encoding="utf-8")                        # 같은 크기
+    os.utime(h, ns=(st.st_atime_ns, st.st_mtime_ns))                 # 같은 수정 시각
+    assert "reused_from" not in iv.regression_gate(r)
+
+
+def test_54_empty_fingerprint_never_reuses(tmp_path, monkeypatch):
+    r = _repo(tmp_path)
+    _touch_src(r, "z")
+    iv.regression_gate(r)
+    monkeypatch.setattr(iv, "_wt_code_fp", lambda c: "")             # 조회 실패
+    first = iv.regression_gate(r)
+    assert "reused_from" not in first
+    assert "reused_from" not in iv.regression_gate(r)               # 빈 값끼리 같아도 재사용 X
+    monkeypatch.undo()
+    monkeypatch.setattr(iv, "_gate_env_fp", lambda c: "")
+    assert "reused_from" not in iv.regression_gate(r)
+
+
+def test_54_env_or_head_change_invalidates(tmp_path, monkeypatch):
+    r = _repo(tmp_path)
+    _touch_src(r, "v")
+    iv.regression_gate(r)
+    assert iv.regression_gate(r).get("reused_from")
+    monkeypatch.setenv("REGRESSION_GATE_TIMEOUT_SEC", "1234")        # 게이트 관련 환경 변경
+    assert "reused_from" not in iv.regression_gate(r)
+    assert iv.regression_gate(r).get("reused_from")
+    (r / "README.md").write_text("x\n", encoding="utf-8")
+    _git(r, "add", "README.md")
+    _git(r, "commit", "-q", "-m", "head 이동")                       # 기준선(HEAD) 변경
+    _touch_src(r, "v")
+    assert "reused_from" not in iv.regression_gate(r)
+
+
+def test_54_force_full_never_reuses(tmp_path):
+    r = _repo(tmp_path)
+    _touch_src(r, "f")
+    iv.regression_gate(r)
+    assert "reused_from" not in iv.regression_gate(r, force_full=True)
+
+
+def test_54_stamp_written_atomically_without_leftovers(tmp_path):
+    r = _repo(tmp_path)
+    _touch_src(r, "a")
+    iv.regression_gate(r)
+    iv.regression_gate(r)
+    left = [p.name for p in (r / ".claude" / "state").iterdir() if p.name.endswith(".tmp")]
+    assert left == [] and _stamp(r)["status"] == "pass"
+
+
+def test_54_inputs_changed_during_run_is_not_reusable(tmp_path, monkeypatch):
+    r = _repo(tmp_path)
+    _touch_src(r, "m")
+    real = iv._wt_code_fp
+    calls = {"n": 0}
+
+    def fp(c):
+        calls["n"] += 1
+        return real(c) if calls["n"] == 1 else "wt:바뀜"             # 시험 뒤 재계산 때 다른 값
+    monkeypatch.setattr(iv, "_wt_code_fp", fp)
+    res = iv.regression_gate(r)
+    # 55차: 입력이 바뀐 실행은 합격 증거가 아님 → 상태 inputs_changed (원래 결과는 status_measured 로 보존 · 커밋 훅 차단)
+    assert res["status"] == "inputs_changed" and res["status_measured"] == "pass"
+    assert res["reusable"] is False and "wt_code" in res["inputs_changed"]
+    assert _stamp(r)["status"] == "inputs_changed"
+    monkeypatch.setattr(iv, "_wt_code_fp", real)
+    assert "reused_from" not in iv.regression_gate(r)               # 재사용 금지 기록이라 새로 실행
+
+
+# ── 55차 독립 검토: 손상 tested_at · 빈 code_tree · pytest 환경 입력 ──
+
+def test_55_damaged_tested_at_never_reuses_and_does_not_crash(tmp_path):
+    r = _repo(tmp_path)
+    _touch_src(r, "d")
+    iv.regression_gate(r)
+    for bad in ("깨짐", None, -5, 10 ** 13):
+        d = _stamp(r)
+        d["tested_at"] = bad
+        d["status"] = "pass"
+        d.pop("reusable", None)
+        (r / iv.REGRESSION_STAMP).write_text(json.dumps(d), encoding="utf-8")
+        res = iv.regression_gate(r)
+        assert "reused_from" not in res and res["status"] == "pass", bad
+
+
+def test_55_empty_code_tree_never_reuses(tmp_path, monkeypatch):
+    r = _repo(tmp_path)
+    _touch_src(r, "e2")
+    iv.regression_gate(r)
+    monkeypatch.setattr(iv, "code_fingerprint", lambda c: "")
+    iv.regression_gate(r)
+    assert "reused_from" not in iv.regression_gate(r)
+
+
+def test_55_pytest_env_inputs_change_env_fingerprint(tmp_path, monkeypatch):
+    r = _repo(tmp_path)
+    base = iv._gate_env_fp(r)
+    assert base.startswith("env:")
+    monkeypatch.setenv("PYTEST_ADDOPTS", "-k nothing")
+    assert iv._gate_env_fp(r) != base                       # 시험 선택에 영향 = 다른 지문 → 재사용 X
+    monkeypatch.delenv("PYTEST_ADDOPTS")
+    assert iv._gate_env_fp(r) == base
+
+
+def test_62_moved_or_damaged_stamp_with_empty_fingerprint_not_reused(tmp_path, monkeypatch):
+    """62차 변이 #3: 빈 지문 실행은 실행 뒤 점검(inputs_changed)으로도 막혀 이 줄만 지우는 변이가 살아남았다(정상 경로 등가) →
+    그 점검을 거치지 않은 stamp(옮겨 온 판·손상·옛 판)가 빈 wt_code 로 pass 를 담고 있어도 재사용 X — 이 줄이 유일한 방어."""
+    r = _repo(tmp_path)
+    _touch_src(r, "m3")
+    first = iv.regression_gate(r)
+    assert first["status"] == "pass"
+    st = json.loads((r / iv.REGRESSION_STAMP).read_text(encoding="utf-8"))
+    st["wt_code"] = ""                                               # 빈 지문인데 pass · reusable 표시 없음
+    st.pop("reusable", None)
+    (r / iv.REGRESSION_STAMP).write_text(json.dumps(st), encoding="utf-8")
+    monkeypatch.setattr(iv, "_wt_code_fp", lambda c: "")             # 지금도 조회 실패
+    assert "reused_from" not in iv.regression_gate(r)
+
+
+def test_r375_73_collab_state_write_is_not_input_change(tmp_path):
+    """73차 실측: 협업 대기 루프가 게이트 도중 .ai-collab/state.json 을 써 inputs_changed 오탐 → 그 파일은 지문 밖 · 다른 코드 변경은 그대로 감지."""
+    r = _repo(tmp_path)
+    (r / ".ai-collab").mkdir()
+    st = r / ".ai-collab" / "state.json"
+    st.write_text("{}", encoding="utf-8")
+    _git(r, "add", ".")
+    _git(r, "commit", "-qm", "state")
+    before = iv._wt_code_fp(r)
+    st.write_text('{"requests": {}}', encoding="utf-8")
+    assert iv._wt_code_fp(r) == before
+    (r / ".ai-collab" / "other.json").write_text("{}", encoding="utf-8")   # 다른 json 은 여전히 입력
+    assert iv._wt_code_fp(r) != before

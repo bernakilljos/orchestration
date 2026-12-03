@@ -162,6 +162,7 @@ def _render_with_gauges(monkeypatch, capsys, gauges, columns):
     m = _load("sl_contract", KIT / ".claude/scripts/statusline_context.py")
     monkeypatch.setattr(m, "extra_gauges", lambda *a, **k: dict(gauges))
     monkeypatch.setenv("COLUMNS", str(columns))
+    monkeypatch.setenv("STATUSLINE_NO_BAND", "1")   # R421: 동결 11줄 배치 계약 (띠 mod 유무와 무관한 동결 기준)
     monkeypatch.setattr(sys, "stdin", __import__("io").StringIO("{}"))
     capsys.readouterr()
     m.main()
@@ -174,9 +175,15 @@ def test_r275_statusline_layout_contract_with_fixture(monkeypatch, capsys):
     base = json.loads((KIT / ".claude/design-baseline/statusline.json").read_text(encoding="utf-8"))
     out = _render_with_gauges(monkeypatch, capsys, _GAUGE_FIXTURE, base.get("columns", 250))
     assert not m.compare(base, m.signature(out)), m.compare(base, m.signature(out))
-    # 역검증: 게이지 하나가 비면 줄 구조가 달라져 탐지돼야 한다 (통과만 보는 시험 X)
-    broken = dict(_GAUGE_FIXTURE, design="", dev="")
-    assert m.compare(base, m.signature(_render_with_gauges(monkeypatch, capsys, broken, base.get("columns", 250))))
+    # 2026-11-30 계약 변경 (사용자 «공통도 우리 11줄과 동일하게»): 게이지가 비어도 줄을 빼지 않고 «미측정» 으로 같은 구조 유지
+    empty = dict(_GAUGE_FIXTURE, design="", dev="", history="", cost="")
+    e_out = _render_with_gauges(monkeypatch, capsys, empty, base.get("columns", 250))
+    assert not m.compare(base, m.signature(e_out)), m.compare(base, m.signature(e_out))
+    assert "미측정 · 이 폴더 기록 없음" in e_out
+    # 역검증: 실제로 줄이 빠지면(구조 변경) 탐지돼야 한다 (통과만 보는 시험 X)
+    lines = out.splitlines()
+    dropped = "\n".join(ln for ln in lines if "이력" not in ln)
+    assert m.compare(base, m.signature(dropped))
 
 
 def _has_operational_data() -> str:
@@ -193,7 +200,7 @@ def test_r275_real_statusline_matches_committed_baseline():
     why = _has_operational_data()
     if why:
         pytest.skip(f"NOT_VERIFIED 운영 통합: {why} · 구조 계약은 test_r275_statusline_layout_contract_with_fixture 가 검증")
-    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(KIT), PYTHONIOENCODING="utf-8")
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(KIT), PYTHONIOENCODING="utf-8", STATUSLINE_NO_BAND="1")
     m = _load("dg_real", KIT / ".claude/scripts/design-gate.py")
     base = json.loads((KIT / ".claude/design-baseline/statusline.json").read_text(encoding="utf-8"))
     out = subprocess.run([sys.executable, "-X", "utf8", str(KIT / ".claude/scripts/statusline_context.py")], input=b"{}",
@@ -234,3 +241,141 @@ def test_r275_unchecked_design_shows_not_checked(tmp_path):
     logs.mkdir(parents=True)
     (logs / "design-gate.log").write_text("[2026-11-16 10:00:00] BASELINE statusline · 10줄\n", encoding="utf-8")
     assert "임의변경 미검사" in SL._control_line(str(tmp_path))                     # 검사 기록 없음 = 0 아님
+
+
+def _gauge_root(monkeypatch, capsys, tmp_path, src, project_dir):
+    """main() 이 extra_gauges 에 넘기는 기록 폴더를 잡는다 (cwd = 설치본이 있는 다른 저장소)."""
+    other = tmp_path / "other-repo"
+    (other / ".claude" / "state").mkdir(parents=True)
+    seen = {}
+    m = _load("sl_root_%d" % len(str(project_dir)), src)
+    monkeypatch.setattr(m, "extra_gauges", lambda c, d=None: (seen.setdefault("cwd", c), {})[1])
+    monkeypatch.delenv("CLAUDE_PROJECT_DIR", raising=False)
+    monkeypatch.chdir(other)
+    data = {"session_id": "t", "cwd": str(other), "workspace": {"current_dir": str(other), "project_dir": str(project_dir)}}
+    monkeypatch.setattr(sys, "stdin", __import__("io").StringIO(json.dumps(data)))
+    m.main()
+    capsys.readouterr()
+    return os.path.normcase(os.path.abspath(seen["cwd"])), other
+
+
+def test_statusline_reads_session_project_records_when_cwd_is_other_repo(monkeypatch, capsys, tmp_path):
+    """2026-12-01 사용자 «미측정·이 폴더 기록 없음 이라고 하지 마»: 세션 중 다른 저장소(설치본 · 기록 0건)로 cd 해도
+    기록 정본 = 세션 프로젝트(workspace.project_dir · 훅이 쓰는 곳) · 세션 프로젝트가 그 저장소 자체면 그대로."""
+    proj = tmp_path / "session-proj"
+    (proj / ".claude" / "state").mkdir(parents=True)
+    got, _ = _gauge_root(monkeypatch, capsys, tmp_path, KIT / ".claude/scripts/statusline_context.py", proj)
+    assert got == os.path.normcase(os.path.abspath(proj))
+    # 세션 프로젝트 = 그 저장소 자체 → 그 저장소 기록 (정직한 미측정 유지 · 다른 곳 값을 빌려오지 않음)
+    got2, other = _gauge_root(monkeypatch, capsys, tmp_path / "b", KIT / ".claude/scripts/statusline_context.py", tmp_path / "b" / "other-repo")
+    assert got2 == os.path.normcase(os.path.abspath(other))
+
+
+
+def test_r375_53_chdir_failure_keeps_single_root(monkeypatch, capsys, tmp_path):
+    """R375 53차 P1: chdir 이 실패해도 cwd 변수만 세션 프로젝트로 바꾸면 상대 경로 게이지(실행 위치)와 절대 경로 게이지가
+    서로 다른 저장소를 읽었다 → 실패하면 둘 다 원래 위치(정본 단일)."""
+    proj = tmp_path / "session-proj"
+    (proj / ".claude" / "state").mkdir(parents=True)
+    other = tmp_path / "other-repo"
+    (other / ".claude" / "state").mkdir(parents=True)
+    seen = {}
+    m = _load("sl_chdir_fail", KIT / ".claude/scripts/statusline_context.py")
+    monkeypatch.setattr(m, "extra_gauges", lambda c, d=None: (seen.update(cwd=c, proc=os.getcwd()), {})[1])
+    monkeypatch.delenv("CLAUDE_PROJECT_DIR", raising=False)
+    monkeypatch.chdir(other)
+    real = os.chdir
+
+    def deny(p):
+        if os.path.normcase(os.path.abspath(str(p))) == os.path.normcase(os.path.abspath(proj)):
+            raise PermissionError("접근 거부 주입")
+        return real(p)
+    monkeypatch.setattr(m.os, "chdir", deny)
+    data = {"session_id": "t", "cwd": str(other), "workspace": {"current_dir": str(other), "project_dir": str(proj)}}
+    monkeypatch.setattr(sys, "stdin", __import__("io").StringIO(json.dumps(data)))
+    m.main()
+    capsys.readouterr()
+    norm = lambda x: os.path.normcase(os.path.abspath(x))
+    assert norm(seen["cwd"]) == norm(seen["proc"]) == norm(other)
+
+
+def test_r426_fast_width_matches_wcwidth():
+    """R426 속도: 내장 폭 계산이 wcwidth 와 같은 값 (한 글자 전수 + 결합 이모지 섞은 무작위 문자열) · 상태줄 모듈 로드는 wcwidth 를 안 불러옴."""
+    wc = pytest.importorskip("wcwidth")
+    import random
+    import unicodedata as ud
+    m = _load("sl_r426", KIT / ".claude/scripts/statusline_context.py")
+    bad = [o for o in list(range(0x20, 0xD800)) + list(range(0xE000, 0x30000))
+           if ud.category(chr(o)) != "Cn" and m._fast_wcwidth(chr(o)) != wc.wcwidth(chr(o))]
+    assert bad == [], [hex(o) for o in bad[:10]]
+    pool = [chr(o) for a, b in m._FAST_W_RANGES for o in range(a, b + 1, 7) if ud.category(chr(o)) != "Cn"]
+    pool += ["‍", "️", "︎", "\U0001F3FB", "क", "ः", "\U0001F1F0", "👨‍👩‍👧", "⚠️", "₩"]
+    rnd = random.Random(426)
+    for _ in range(20000):
+        s = "".join(rnd.choice(pool) for _ in range(rnd.randint(1, 12)))
+        assert m._fast_wcswidth(s) == wc.wcswidth(s), repr(s)
+    # 역검증: 구역 밖 글자(데바나가리 결합 부호)는 원래 계산으로 넘어가 같은 값
+    assert m._fast_wcwidth("ः") == wc.wcwidth("ः")
+
+
+def test_r425_heavy_ttl_cache(monkeypatch, tmp_path):
+    """R425: 무거운 계산은 TTL 안에서 재사용 · None(미측정)은 저장 안 함 · TTL 0 = 매번 계산."""
+    m = _load("sl_r425", KIT / ".claude/scripts/statusline_context.py")
+    (tmp_path / ".claude" / "state").mkdir(parents=True)
+    calls = []
+    fn = lambda: (calls.append(1), {"n": len(calls)})[1]   # noqa: E731
+    monkeypatch.setenv("STATUSLINE_HEAVY_TTL", "30")
+    assert m._ttl_value(str(tmp_path), "k", fn) == {"n": 1}
+    assert m._ttl_value(str(tmp_path), "k", fn) == {"n": 1} and len(calls) == 1      # 재사용
+    none_calls = []
+    assert m._ttl_value(str(tmp_path), "u", lambda: none_calls.append(1)) is None
+    assert m._ttl_value(str(tmp_path), "u", lambda: none_calls.append(1)) is None and len(none_calls) == 2   # 미측정은 굳지 않음
+    monkeypatch.setenv("STATUSLINE_HEAVY_TTL", "0")
+    m._ttl_value(str(tmp_path), "k", fn)
+    assert len(calls) == 2                                                            # 0 = 끔
+
+
+def test_r421_band_hides_token_and_sub_rows(monkeypatch, capsys, tmp_path):
+    """R421: 띠 mod(.claude/skills/token-band)가 있으면 토큰·서브 줄을 숨기고 band-lines.json 에 서브·fast 를 남김 ·
+    STATUSLINE_NO_BAND=1 이면 동결 11줄 그대로 (역검증)."""
+    m = _load("sl_r421", KIT / ".claude/scripts/statusline_context.py")
+    (tmp_path / ".claude" / "skills" / "token-band").mkdir(parents=True)
+    (tmp_path / ".claude" / "state").mkdir(parents=True)
+    g = dict(_GAUGE_FIXTURE, fast="\x1b[32mfast on\x1b[0m")
+    monkeypatch.setattr(m, "extra_gauges", lambda *a, **k: dict(g))
+    monkeypatch.setenv("COLUMNS", "250")
+    data = json.dumps({"session_id": "t", "cwd": str(tmp_path), "workspace": {"current_dir": str(tmp_path)}})
+
+    def render(no_band):
+        monkeypatch.setenv("STATUSLINE_NO_BAND", "1" if no_band else "0")
+        monkeypatch.setattr(sys, "stdin", __import__("io").StringIO(data))
+        capsys.readouterr()
+        m.main()
+        return capsys.readouterr().out
+    out = render(False)
+    assert "토큰" not in out and "서브" not in out and "fast on" not in out and "이력" in out
+    bl = json.loads((tmp_path / ".claude" / "state" / "band-lines.json").read_text(encoding="utf-8"))
+    assert bl["sub"] and "fast on" in bl["fast"]
+    full = render(True)
+    assert "토큰" in full and "서브" in full and len(full.splitlines()) == len(out.splitlines()) + 2
+
+
+_W73 = ["토큰", "🧠️ 토큰", "🧠 토큰", "👨‍👩‍👧 가족", "áb", "⚠️", "⚠", "1️⃣", "✅", "😀", "ｗｉｄｅ", "é",
+        "👍🏽", "🏳️‍🌈", "🧑🏾‍💻", "abc 한글 ⚠️ 1️⃣", "│ "]
+
+
+def test_r375_73_width_single_source_and_fallback_matches_wcwidth():
+    """73차 P1: 상태줄 _width·design-gate._cells = 정본 cell_width 하나 · wcwidth 없는 PC 의 대체 규칙도 wcwidth.wcswidth 와 같은 값
+    (종전 design-gate 글자별 합: ZWJ 가족 11·⚠️ 1·키캡 1 · 대체 규칙: «á» 3·가족 13 → PC·검사기마다 │ 위치가 달랐다) · ANSI·제어 문자 0칸."""
+    root = Path(__file__).resolve().parents[1]
+    sys.path.insert(0, str(root))
+    import statusline_context as sc
+    spec = importlib.util.spec_from_file_location("dg73", root / "design-gate.py")
+    dg = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(dg)
+    wc = pytest.importorskip("wcwidth")
+    for s in _W73:
+        assert sc._fallback_wcswidth(s) == wc.wcswidth(s), s
+        assert sc.cell_width(s) == dg._cells(s) == wc.wcswidth(s), s
+    assert sc.cell_width("\x1b[31m토큰\x1b[0m\x07") == 4 and sc.cell_width("\x1b[18G│ x") == 3
+    assert sc._fallback_wcswidth("a\x07") == -1                          # wcswidth 와 같은 제어 문자 신호 (cell_width 는 제거 후 측정)

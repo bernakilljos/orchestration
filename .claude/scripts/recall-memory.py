@@ -76,12 +76,35 @@ def score_memory(mem_content: str, keywords: set) -> int:
     return score
 
 
+def _validity_tools(mem_dir: Path):
+    """(판정 함수, 이름→frontmatter 조회) — 공통 정본을 못 읽으면 종전처럼 superseded_by 만 보고 표시 (조용한 무시 X)."""
+    names = {}
+    for p in mem_dir.glob("*.md"):
+        try:
+            f = parse_frontmatter(p.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        names.setdefault(p.stem, f)
+        if f.get("name"):
+            names.setdefault(f["name"], f)
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+        from common import memory_validity
+        return memory_validity, names.get
+    except Exception:  # noqa: BLE001
+        def _legacy(fm, lookup=None):
+            sup = fm.get("superseded_by")
+            return {"label": ("[대체됨 %s → %s] " % (fm.get("valid_until", "?"), sup)) if sup else "", "lower_rank": bool(sup)}
+        return _legacy, names.get
+
+
 def _recall_long_term(keywords: set, top_n: int) -> list:
     """장기 = ~/.claude/projects/<proj>/memory/feedback_*.md"""
     mem_dir = find_memory_dir()
     if mem_dir is None:
         return []
     matches = []
+    validity, lookup = _validity_tools(mem_dir)
     for mf in mem_dir.glob("feedback_*.md"):
         try:
             content = mf.read_text(encoding="utf-8")
@@ -90,11 +113,18 @@ def _recall_long_term(keywords: set, top_n: int) -> list:
         score = score_memory(content, keywords)
         if score > 0:
             fm = parse_frontmatter(content)
+            desc = fm.get("description", "")[:200]
+            # 2026-12-02 시간 유효성 · 65차: 날짜 경계(미래 = 대체 예정)·대체 체인·만료를 공통 정본(common.memory_validity)으로 판정
+            v = validity(fm, lookup=lookup)
+            if v["label"]:
+                desc = v["label"] + desc
+            if v["lower_rank"]:   # 대체됨·만료 = 이력 표시 + 순위 낮춤 (현재 사실로 주입 X)
+                score = max(1, score // 3)
             matches.append({
                 "tier": "long",
                 "file": mf.name,
                 "name": fm.get("name", mf.stem),
-                "description": fm.get("description", "")[:200],
+                "description": desc,
                 "score": score,
             })
     matches.sort(key=lambda x: -x["score"])

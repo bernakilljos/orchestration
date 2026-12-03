@@ -193,8 +193,9 @@ def test_r264_queue_oldest_waiting_later_running_and_counts_change():
 
 def test_r264_statusline_request_line_shows_queue_first():
     src = (KIT / ".claude/scripts/statusline_context.py").read_text(encoding="utf-8")
-    i = src.index('_qp = [f"남은{_q[\'remaining\']}"')
-    assert i > 0 and 'f"대기{len(_q[\'waiting\'])}' in src and '"다음" + "→".join(_nx[:2])' in src
+    # R428: 요청 줄 = «남은N (번호) · 점검필요K · 완료 a/b · 보류d» (사용자 «헷갈려» · 옛 형식은 todo 없는 옛 원장용으로만 남음)
+    i = src.index('f"\\033[1;{_c2}m남은{len(_td)}"')
+    assert i > 0 and 'f" · 점검필요{len(_ck)}' in src and '_q.get("todo")' in src
 
 
 def test_r264_plain_declarative_directive_is_registered_but_report_is_not():
@@ -621,3 +622,223 @@ def test_r375e_mcp_status_per_server_and_registered_diff(tmp_path):
     assert st["missing"] == ["gamma"]                                   # 등록됐는데 목록에 없음
     assert st["unregistered"] == ["plugin-x"]                           # 다른 프로젝트 등록(nope)은 섞이지 않음
     assert not (root / ".claude/state/mcp-status.json").exists()        # 격리 경로에만 씀
+
+
+def test_r375_47_item_commit_link_records_existence_and_remote_reach(tmp_path, monkeypatch):
+    """R375 47차 (원장 항목 7): 작업 원장 항목 ↔ 커밋·원격 도달 — 커밋 제목 번호가 아니라 원장에 SHA 를 직접 연결.
+    없는 SHA 는 거부(기록 안 함) · push 전 = 원격 미도달 · push 뒤 같은 SHA 재연결 = 도달로 갱신."""
+    import subprocess as sp
+    L = _ledger(tmp_path, monkeypatch)
+    repo, bare = tmp_path / "repo", tmp_path / "remote.git"
+    sp.run(["git", "init", "-q", "--bare", str(bare)], check=True)
+    repo.mkdir()
+    for a in (["init", "-q"], ["config", "user.email", "t@t"], ["config", "user.name", "t"],
+              ["remote", "add", "origin", str(bare)]):
+        sp.run(["git", "-C", str(repo), *a], check=True)
+    (repo / "f.txt").write_text("x\n", encoding="utf-8")
+    sp.run(["git", "-C", str(repo), "add", "-A"], check=True)
+    sp.run(["git", "-C", str(repo), "commit", "-qm", "작업"], check=True)
+    sha = sp.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    monkeypatch.setattr(L, "ROOT", repo)
+    assert L.cmd_item("R1", "1", "done", "증거", ["0" * 40]) == 2               # 없는 커밋 = 거부
+    assert "commits" not in L._load()["requests"][0]["items"][0]
+    assert L.cmd_item("R1", "1", "done", "증거", [sha[:10]]) == 0
+    c = L._load()["requests"][0]["items"][0]["commits"]
+    assert c[0]["sha"] == sha and c[0]["reached"] is False                       # push 전 = 미도달
+    br = sp.run(["git", "-C", str(repo), "branch", "--show-current"], capture_output=True, text=True).stdout.strip()
+    sp.run(["git", "-C", str(repo), "push", "-q", "origin", br], check=True, capture_output=True)
+    sp.run(["git", "-C", str(repo), "remote", "set-head", "origin", br], check=True, capture_output=True)   # origin/HEAD 별칭 = 실제 가지 아님(목록에서 빠져야)
+    assert L.cmd_item("R1", "1", "done", "증거", [sha]) == 0
+    c = L._load()["requests"][0]["items"][0]["commits"]
+    assert len(c) == 1 and c[0]["reached"] is True and c[0]["remote"] == [f"origin/{br}"]
+
+
+def _ledger_repo(tmp_path, monkeypatch):
+    import subprocess as sp
+    L = _ledger(tmp_path, monkeypatch)
+    repo, bare = tmp_path / "repo", tmp_path / "remote.git"
+    sp.run(["git", "init", "-q", "--bare", str(bare)], check=True)
+    repo.mkdir()
+    for a in (["init", "-q"], ["config", "user.email", "t@t"], ["config", "user.name", "t"], ["remote", "add", "origin", str(bare)]):
+        sp.run(["git", "-C", str(repo), *a], check=True)
+    (repo / "f.txt").write_text("x\n", encoding="utf-8")
+    sp.run(["git", "-C", str(repo), "add", "-A"], check=True)
+    sp.run(["git", "-C", str(repo), "commit", "-qm", "작업"], check=True)
+    br = sp.run(["git", "-C", str(repo), "branch", "--show-current"], capture_output=True, text=True).stdout.strip()
+    sp.run(["git", "-C", str(repo), "push", "-q", "-u", "origin", br], check=True, capture_output=True)
+    monkeypatch.setattr(L, "ROOT", repo)
+    return L, repo, br
+
+
+def test_r375_49_commit_evidence_tristate_and_live_remote(tmp_path, monkeypatch):
+    """49차 P1: 조회 실패(remote=None)도 reached=False 로 저장돼 미도달과 섞였다 → True/False/None · 추적 ref 와 실제 원격(ls-remote) 구분."""
+    import subprocess as sp
+    L, repo, br = _ledger_repo(tmp_path, monkeypatch)
+    (repo / "g.txt").write_text("y\n", encoding="utf-8")
+    sp.run(["git", "-C", str(repo), "add", "-A"], check=True)
+    sp.run(["git", "-C", str(repo), "commit", "-qm", "push 전"], check=True)
+    local = sp.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    assert L.cmd_item("R1", "1", "done", "e", [local]) == 0
+    c = L._load()["requests"][0]["items"][0]["commits"][0]
+    assert c["reached"] is False and c["remote_live"] is False and c["files"] == ["g.txt"] and c["branch"] == br
+    real = sp.run
+
+    def branch_fails(args, *a, **k):
+        if isinstance(args, list) and "branch" in args and "-r" in args:
+            raise OSError("조회 실패")
+        return real(args, *a, **k)
+    monkeypatch.setattr(sp, "run", branch_fails)
+    assert L.cmd_item("R1", "2", "done", "e", [local]) == 0
+    c2 = L._load()["requests"][0]["items"][1]["commits"][0]
+    assert c2["reached"] is None                                              # 조회 실패 ≠ 미도달
+
+
+def test_r375_49_commit_from_other_branch_is_rejected(tmp_path, monkeypatch):
+    import subprocess as sp
+    L, repo, br = _ledger_repo(tmp_path, monkeypatch)
+    sp.run(["git", "-C", str(repo), "checkout", "-qb", "다른가지"], check=True)
+    (repo / "h.txt").write_text("z\n", encoding="utf-8")
+    sp.run(["git", "-C", str(repo), "add", "-A"], check=True)
+    sp.run(["git", "-C", str(repo), "commit", "-qm", "무관"], check=True)
+    other = sp.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    sp.run(["git", "-C", str(repo), "checkout", "-q", br], check=True)
+    assert L.cmd_item("R1", "1", "done", "e", [other]) == 2                     # 현재 가지 역사에 없는 커밋 = 증거 아님
+    assert "commits" not in L._load()["requests"][0]["items"][0]
+
+
+
+def test_r375_50_commit_evidence_fixed_head_tip_and_file_query_failure(tmp_path, monkeypatch):
+    """50차 P1: HEAD 확정 SHA · 원격 tip·URL·실패 원인 기록 · 바뀐 파일 조회 실패 = None (0개와 구분)."""
+    import subprocess as sp
+    L, repo, br = _ledger_repo(tmp_path, monkeypatch)
+    sha = sp.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    assert L.cmd_item("R1", "1", "done", "e", [sha]) == 0
+    c = L._load()["requests"][0]["items"][0]["commits"][0]
+    assert c["head"] == sha and c["remote_tip"] == sha and c["remote_live"] is True and c["remote_url"]
+    real = sp.run
+
+    def show_fails(args, *a, **k):
+        if isinstance(args, list) and "show" in args and "--name-only" in args:
+            raise OSError("조회 실패")
+        return real(args, *a, **k)
+    monkeypatch.setattr(sp, "run", show_fails)
+    assert L.cmd_item("R1", "2", "done", "e", [sha]) == 0
+    c2 = L._load()["requests"][0]["items"][1]["commits"][0]
+    assert c2["files"] is None and c2["files_n"] is None
+
+
+def test_r375_50_no_upstream_records_reason(tmp_path, monkeypatch):
+    import subprocess as sp
+    L, repo, br = _ledger_repo(tmp_path, monkeypatch)
+    sp.run(["git", "-C", str(repo), "branch", "--unset-upstream"], check=True)
+    sha = sp.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    assert L.cmd_item("R1", "1", "done", "e", [sha]) == 0
+    c = L._load()["requests"][0]["items"][0]["commits"][0]
+    assert c["remote_live"] is None and "upstream" in c["remote_live_why"]
+
+
+def test_r375_i5_mcp_fail_streak_and_isolation_candidate(tmp_path):
+    """개선 5: 장애 서버를 매번 «실패» 로만 표시했다 → 서버별 연속 실패·시작 시각 · 연속 3회 이상 = 격리 후보(조치 안내 · 자동 해제 X) ·
+    회복하면 0 으로 초기화."""
+    import os as _o
+    import subprocess as _sp
+    import sys as _s
+    root = tmp_path / "kit"
+    (root / ".claude" / "scripts").mkdir(parents=True)
+    src = (KIT / ".claude/scripts/refresh-mcp-status.sh").read_text(encoding="utf-8")
+    (root / ".claude/scripts/refresh-mcp-status.sh").write_text(src, encoding="utf-8", newline="\n")
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / ".claude.json").write_text(json.dumps({"mcpServers": {"alpha": {}, "beta": {}}}), encoding="utf-8")
+    _s.path.insert(0, str(KIT / ".claude" / "hooks" / "prompt"))
+    from _common import bash_exe
+    out = tmp_path / "status.json"
+
+    def run(listing):
+        env = {**_o.environ, "MCP_LIST_OUTPUT": listing, "MCP_REFRESH_NO_RETRY": "1", "MCP_HOME": str(home),
+               "MCP_STATUS_OUT": str(out)}
+        _sp.run([bash_exe(), str(root / ".claude/scripts/refresh-mcp-status.sh")], env=env, capture_output=True, timeout=60)
+        return json.loads(out.read_text(encoding="utf-8"))
+    bad = "alpha: node a - ✔ Connected\nbeta: node b - ✗ Failed to connect"
+    for _ in range(2):
+        d = run(bad)
+    assert d["streaks"]["beta"]["fail_streak"] == 2 and d["isolate_candidates"] == []
+    d = run(bad)
+    assert [c["server"] for c in d["isolate_candidates"]] == ["beta"] and "자동 실행 X" in d["isolate_candidates"][0]["action"]
+    assert d["streaks"]["alpha"]["fail_streak"] == 0 and d["failed"] == 1
+    d = run("alpha: node a - ✔ Connected\nbeta: node b - ✔ Connected")
+    assert d["streaks"]["beta"]["fail_streak"] == 0 and d["isolate_candidates"] == []
+
+
+def test_r375_ledger_e_registry_change_between_runs_no_code_change(tmp_path):
+    """R375 원장 [E] (2026-12-01): 등록 목록이 실행 사이에 바뀌어도(서버 추가·제거) 코드 수정 없이 발견·상태·연속 실패 기록이
+    따라간다 · 제거된 서버의 연속 실패 기록은 버림 · 새 서버 고장 1개가 나머지 상태를 막지 않음."""
+    import os as _o
+    import subprocess as _sp
+    import sys as _s
+    root = tmp_path / "kit"
+    (root / ".claude" / "scripts").mkdir(parents=True)
+    src = (KIT / ".claude/scripts/refresh-mcp-status.sh").read_text(encoding="utf-8")
+    (root / ".claude/scripts/refresh-mcp-status.sh").write_text(src, encoding="utf-8", newline="\n")
+    home = tmp_path / "home"
+    home.mkdir()
+    _s.path.insert(0, str(KIT / ".claude" / "hooks" / "prompt"))
+    from _common import bash_exe
+    out = tmp_path / "status.json"
+
+    def run(reg, listing):
+        (home / ".claude.json").write_text(json.dumps({"mcpServers": {n: {} for n in reg}}), encoding="utf-8")
+        env = {**_o.environ, "MCP_LIST_OUTPUT": "\n".join(listing), "MCP_REFRESH_NO_RETRY": "1", "MCP_HOME": str(home),
+               "MCP_STATUS_OUT": str(out)}
+        r = _sp.run([bash_exe(), str(root / ".claude/scripts/refresh-mcp-status.sh")], env=env, capture_output=True,
+                    text=True, encoding="utf-8", errors="replace", timeout=60)
+        assert r.returncode == 0, r.stderr
+        return json.loads(out.read_text(encoding="utf-8"))
+
+    s1 = run(["srv-a", "srv-b"], ["srv-a: node a - ✔ Connected", "srv-b: node b - ✗ Failed to connect"])
+    assert s1["streaks"]["srv-b"]["fail_streak"] == 1 and s1["servers"]["srv-a"] == "connected"
+    s2 = run(["srv-a", "srv-new-7"], ["srv-a: node a - ✔ Connected", "srv-new-7: npx x - ✗ Failed to connect"])
+    assert set(s2["streaks"]) == {"srv-a", "srv-new-7"}                 # 제거된 srv-b 기록 버림 · 새 서버 자동 발견
+    assert s2["streaks"]["srv-new-7"]["fail_streak"] == 1 and s2["servers"]["srv-a"] == "connected"
+    assert s2["registered"] == {"srv-a": "user", "srv-new-7": "user"} and s2["missing"] == []
+    assert (s2["connected"], s2["failed"]) == (1, 1)
+
+
+def test_r375_57_mcp_real_retry_path_persistent_failure_isolated(tmp_path):
+    """57차 검토: MCP_REFRESH_NO_RETRY=1·모의 출력만으로는 재시도·격리 증거가 아님 → 재시도를 켠 실제 경로(가짜 claude 실행 파일)에서
+    1개 서버가 재시도 뒤에도 계속 실패하면 그 서버만 failed·연속 실패 누적 · 나머지는 connected (운영 증거와는 별개 · 격리 시험)."""
+    import os as _o
+    import subprocess as _sp
+    import sys as _s
+    root = tmp_path / "kit"
+    (root / ".claude" / "scripts").mkdir(parents=True)
+    src = (KIT / ".claude/scripts/refresh-mcp-status.sh").read_text(encoding="utf-8")
+    (root / ".claude/scripts/refresh-mcp-status.sh").write_text(src, encoding="utf-8", newline="\n")
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    cnt = tmp_path / "calls"
+    (fake / "claude").write_text(
+        f'#!/usr/bin/env bash\nn=$(cat "{cnt.as_posix()}" 2>/dev/null || echo 0); echo $((n+1)) > "{cnt.as_posix()}"\n'
+        'echo "good: x - ✔ Connected"\necho "bad: y - ✗ Failed to connect"\n', encoding="utf-8", newline="\n")
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / ".claude.json").write_text(json.dumps({"mcpServers": {"good": {}, "bad": {}}}), encoding="utf-8")
+    _s.path.insert(0, str(KIT / ".claude" / "hooks" / "prompt"))
+    from _common import bash_exe
+    env = {**_o.environ, "MCP_REFRESH_RETRY_SEC": "0", "MCP_HOME": str(home)}
+    env.pop("MCP_REFRESH_NO_RETRY", None)
+    env.pop("MCP_LIST_OUTPUT", None)
+
+    def run():
+        r = _sp.run([bash_exe(), "-c", f'export PATH="$(cygpath -u "{fake}" 2>/dev/null || echo "{fake.as_posix()}"):$PATH"; '
+                     f'chmod +x "$(dirname "$0")/../../bin/claude" 2>/dev/null; bash "$0"',
+                     str(root / ".claude/scripts/refresh-mcp-status.sh")], env=env, capture_output=True, text=True,
+                    encoding="utf-8", errors="replace", timeout=60)
+        assert r.returncode == 0, r.stderr
+        return json.loads((root / ".claude/state/mcp-status.json").read_text(encoding="utf-8"))
+    s1 = run()
+    assert int(cnt.read_text().strip()) == 2                           # 실패가 보여 실제로 재확인 (claude 2회 호출)
+    assert s1["servers"] == {"bad": "failed", "good": "connected"} and s1["streaks"]["bad"]["fail_streak"] == 1
+    s2 = run()
+    assert int(cnt.read_text().strip()) == 4 and s2["streaks"]["bad"]["fail_streak"] == 2
+    assert s2["streaks"]["good"]["fail_streak"] == 0 and s2["servers"]["good"] == "connected"

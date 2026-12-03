@@ -1,6 +1,8 @@
 """R325·R326 .ai-collab 보고서 — 중복 생성 X · 새 커밋이면 갱신 · 검토 끝난 PASS 만 정리 · 요청 검증만(실행 X) · 공백·한글 경로."""
 import json
 import os
+
+import pytest
 import subprocess
 import sys
 from pathlib import Path
@@ -9,8 +11,37 @@ ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = ROOT / ".claude" / "scripts" / "ai-collab-report.py"
 
 
+_REPO_TPL: dict = {}
+
+
+
+
+@pytest.fixture(autouse=True)
+def _ci_session_env(monkeypatch):
+    """R375 개선 26 (2026-12-01): 독립 CI(Windows)에는 Claude Code 세션 식별자가 없어 read 거부·대기 rc 6 으로 4건 실패했다
+    (로컬은 실제 세션 환경이 있어 통과 — 환경 의존 시험) → 세션 변수가 없을 때만 기본값. «세션 없음» 을 시험하는 경우는
+    각 시험이 delenv 로 지우므로 그대로 (실제 세션 환경이 있으면 건드리지 않음)."""
+    if not (os.environ.get("CLAUDE_CODE_SESSION_ID") or os.environ.get("CLAUDE_SESSION_ID")):
+        monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "pytest-ci-session")
+
 def _repo(tmp: Path) -> Path:
+    """R375 개선 17 (2026-12-01): 이 파일 49개 시험이 같은 내용 저장소를 git 6회 호출로 매번 새로 만들었다(1회 약 1.4초 실측) →
+    한 번 만든 원본을 복사(약 0.12초) · 내용·커밋·원장 파일은 그대로 같음 (각 시험은 독립 사본)."""
+    import shutil
+    import tempfile
+    tpl = _REPO_TPL.get("p")
+    if tpl is None or not tpl.exists():
+        base = Path(tempfile.mkdtemp(prefix="r325-tpl-"))
+        tpl = _repo_build(base / "작업 폴더")
+        _REPO_TPL["p"] = tpl
+        import atexit
+        atexit.register(shutil.rmtree, str(base), True)
     r = tmp / "작업 폴더"                              # 공백·한글 경로
+    shutil.copytree(tpl, r)
+    return r
+
+
+def _repo_build(r: Path) -> Path:
     (r / ".claude" / "state").mkdir(parents=True)
     for a in (["init", "-q", "-b", "main"], ["config", "user.email", "t@t"], ["config", "user.name", "t"]):
         subprocess.run(["git", "-C", str(r), *a], check=True)
@@ -507,10 +538,14 @@ def _load_module():
     return mod
 
 
-def test_wait_survives_transient_git_timeout(monkeypatch):
+def test_wait_survives_transient_git_timeout(monkeypatch, tmp_path):
     """R355: git 조회가 한 번 시간 초과(TimeoutExpired)로 예외를 던지면 대기 전체가 죽던 것 (11-23 실측 · log origin/main 30초) →
     일시 실패로 세고 다음 주기에 다시 확인 · 연속 3회면 종전대로 2."""
     mod = _load_module()
+    # R375 41차: 실제 kit 의 생존 표시·재대기 기록을 건드리지 않게 격리 (종전은 실제 WAIT_DIR 에 표시를 썼고,
+    #   41차 중복 루프 검사가 실제로 돌고 있는 같은 세션 루프를 보고 rc 5 를 냄)
+    monkeypatch.setattr(mod, "WAIT_DIR", tmp_path / ".claude" / "state" / "ai-collab-wait.d")
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "일시실패-시험-세션")      # 43차: 세션 없음 = rc 6 보류
     calls = iter([subprocess.TimeoutExpired(["git"], 30), OSError("일시"), 0])
 
     def poll():
@@ -1199,3 +1234,527 @@ def test_r375_40_cut_diff_delivery_marks_full_read_required(tmp_path, monkeypatc
     text = mod._delivery_text({"seen": {".ai-collab/reviews/R1.md": "a" * 40}}, ".ai-collab/reviews/R1.md", "b" * 40)
     first = text.split("\n", 1)[0]
     assert "잘림" in first and "[전체판 검증 필요]" in first
+
+
+# ---- R375 41차 검토 P0 ----
+
+
+def _long_review_kit(tmp_path, monkeypatch, session="받은-세션"):
+    """이전 판 없이 긴 리뷰(가운데 본문 통째로 빠짐 · 마지막 절은 짧음)를 실제 poll 경로로 받음."""
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", session)
+    r = _repo(tmp_path)
+    other = _origin(tmp_path, r)
+    body = "\n".join("중간 지시 " + str(i) for i in range(6000))
+    _push_file(other, ".ai-collab/reviews/R1.md",
+               f'---\nrequest_id: "R1"\nverdict: "changes_requested"\nreviewed_commit: "{_rev(r)}"\n---\n'
+               f"# 리뷰\n{body}\n\n## 마지막 절\n짧음\n")
+    out = _run(r, "poll")
+    assert out.returncode == 0, (out.stdout, out.stderr)
+    return r, out
+
+
+def test_r375_41_head_and_last_section_fallback_always_requires_full_read(tmp_path, monkeypatch):
+    """R375 41차 검토 P0: 머리말+마지막 절 대체 전달은 마지막 절이 짧아도 본문이 빠졌다 → 항상 [전체판 검증 필요] (실제 전달 경로)."""
+    r, out = _long_review_kit(tmp_path, monkeypatch)
+    assert '"full_read_required": true' in out.stdout and "[전체판 검증 필요]" in out.stdout
+    assert _state(r)["inflight"][".ai-collab/reviews/R1.md"].get("frr") is True
+
+
+def test_r375_41_real_path_ack_needs_read_by_receiving_session(tmp_path, monkeypatch):
+    """실제 전달 경로: frr 판은 read 전 ack 거부 · 전달받은 세션이 read 하면 ack 허용 (수동 _mark_frr 없이)."""
+    r, _ = _long_review_kit(tmp_path, monkeypatch)
+    assert _run(r, "ack", "R1").returncode == 2
+    rd = _run(r, "read", ".ai-collab/reviews/R1.md")
+    assert rd.returncode == 0 and "중간 지시 5999" in rd.stdout
+    ok = _run(r, "ack", "R1")
+    assert ok.returncode == 0, (ok.stdout, ok.stderr)
+
+
+def test_r375_41_other_session_cannot_read_on_behalf(tmp_path, monkeypatch):
+    """다른 세션의 읽기는 전달받은 세션의 증거가 아니다 — read 거부 · 기록 없음 · ack 계속 거부."""
+    r, _ = _long_review_kit(tmp_path, monkeypatch, session="받은-세션")
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "다른-세션")
+    rd = _run(r, "read", ".ai-collab/reviews/R1.md")
+    assert rd.returncode == 2 and "다른 세션" in rd.stderr
+    assert "read_blob" not in _state(r)["inflight"][".ai-collab/reviews/R1.md"]
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "받은-세션")
+    assert _run(r, "ack", "R1").returncode == 2
+
+
+def test_r375_41_read_output_failure_records_nothing(tmp_path, monkeypatch):
+    """전체판 출력이 실패하면(파이프 끊김) 읽기 기록 안 함."""
+    import os as _os
+    r, _ = _long_review_kit(tmp_path, monkeypatch)
+    probe = _PROBE_HEAD + (
+        "class Broken:\n"
+        "    def write(self, s): raise BrokenPipeError(32, 'pipe')\n"
+        "    def flush(self): raise BrokenPipeError(32, 'pipe')\n"
+        "sys.stdout = Broken()\n"
+        "rc = m.cmd_read('.ai-collab/reviews/R1.md')\n"
+        "sys.stderr.write('RC=' + str(rc))\n")
+    out = subprocess.run([sys.executable, "-X", "utf8", "-c", probe, str(SCRIPT)], capture_output=True, text=True,
+                         encoding="utf-8", errors="replace", env={**_os.environ, "CLAUDE_PROJECT_DIR": str(r)})
+    assert "RC=2" in out.stderr and "출력 실패" in out.stderr, out.stderr
+    assert "read_blob" not in _state(r)["inflight"][".ai-collab/reviews/R1.md"]
+
+
+def test_r375_41_wait_restart_gap_is_measured_and_appended(tmp_path):
+    """R375 41차 검토 P0: 재대기 지연을 운영 메모리 대신 실제로 잼 — 직전 루프 종료 시각 → 재시작까지 공백 append · 요약.
+    42차: 종료 기록은 세션별 파일 (다른 세션 기록은 소비하지 않음)."""
+    import os as _os
+    from datetime import datetime, timedelta, timezone
+    r = _repo(tmp_path)
+    mod = _load_module()
+    env = {**_os.environ, "CLAUDE_PROJECT_DIR": str(r), "CLAUDE_CODE_SESSION_ID": "계측-세션"}
+    tag = __import__("hashlib").sha1("계측-세션".encode("utf-8")).hexdigest()[:12]
+    st = r / ".claude" / "state"
+    ex = st / f"ai-collab-wait-exit.{tag}.json"
+    other = st / "ai-collab-wait-exit.다른세션태그.json"
+    for p in (ex, other):
+        p.write_text(json.dumps({"at": (datetime.now(timezone.utc) - timedelta(seconds=90)).isoformat(timespec="seconds"),
+                                 "rc": 0}), encoding="utf-8")
+    probe = _PROBE_HEAD + "m._wait_gap_record(m._session_tag())\n"
+    out = subprocess.run([sys.executable, "-X", "utf8", "-c", probe, str(SCRIPT)], capture_output=True, text=True,
+                         encoding="utf-8", errors="replace", env=env)
+    assert "재대기 공백" in out.stderr, out.stderr
+    rows = (r / ".claude" / "logs" / "ai-collab-wait-gaps.jsonl").read_text(encoding="utf-8").splitlines()
+    assert len(rows) == 1 and 85 <= json.loads(rows[0])["gap_sec"] <= 150
+    assert not ex.exists()                                   # 한 번만 계측 (중복 기록 X)
+    assert other.exists()                                    # 다른 세션의 종료 기록은 건드리지 않음 (42차)
+    s = _run(r, "wait-gaps")
+    assert s.returncode == 0 and "표본 1" in s.stdout
+
+
+def test_r375_41_wait_gaps_empty_is_unmeasured_not_zero(tmp_path):
+    r = _repo(tmp_path)
+    s = _run(r, "wait-gaps")
+    assert s.returncode == 3 and "미측정" in s.stdout
+
+
+def test_r375_41_same_session_duplicate_wait_is_refused(tmp_path, monkeypatch):
+    """같은 세션의 대기 루프가 실행권(세션별 OS 잠금)을 쥐고 있으면 겹쳐 실행하지 않음 (rc 5) — 중복 전달 방지.
+    42차: 생존 표시 파일이 아니라 OS 잠금이 정본 (표시만 있고 잠금이 없으면 = 죽은 루프 → 실행)."""
+    import os as _os
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "같은-세션")
+    r = _repo(tmp_path)
+    tag = __import__("hashlib").sha1("같은-세션".encode("utf-8")).hexdigest()[:12]
+    lock = r / ".claude" / "state" / "ai-collab-wait.d" / f"session-{tag}.lock"
+    holder = subprocess.Popen([sys.executable, "-c", (
+        "import sys, time, importlib.util\n"
+        "s = importlib.util.spec_from_file_location('pl', sys.argv[1]); pl = importlib.util.module_from_spec(s)\n"
+        "s.loader.exec_module(pl)\n"
+        "fd = pl.try_lock(sys.argv[2]); print('OK' if fd is not None else 'NO', flush=True); time.sleep(30)\n"),
+        str(ROOT / ".claude" / "scripts" / "lib" / "proc_lock.py"), str(lock)], stdout=subprocess.PIPE, text=True)
+    try:
+        assert holder.stdout.readline().strip() == "OK"
+        out = _run(r, "wait", "--interval", "1", "--max-sec", "3")
+        assert out.returncode == 5 and "이미 돌고 있음" in out.stderr, (out.stdout, out.stderr)
+    finally:
+        holder.kill()
+        holder.wait()
+    # 잠금 주인이 죽으면 OS 가 해제 → 같은 세션이 다시 실행권을 얻음 (PID 재사용·표시 파일 잔여와 무관)
+    again = subprocess.run([sys.executable, "-X", "utf8", str(SCRIPT), "wait", "--interval", "1", "--max-sec", "3"], capture_output=True,
+                           text=True, encoding="utf-8", errors="replace", timeout=60,
+                           env={**_os.environ, "CLAUDE_PROJECT_DIR": str(r), "PYTHONUTF8": "1"})
+    assert again.returncode != 5, again.stderr
+
+
+def test_r375_42_two_simultaneous_waits_only_one_runs(tmp_path, monkeypatch):
+    """R375 42차 검토 P0: 같은 세션 두 루프를 동시에 띄우면 (조회와 표시 생성 사이 틈) 둘 다 통과하던 것 → 정확히 하나만 실행."""
+    import os as _os
+    import time as _t
+    r, _ = _lease_kit(tmp_path)
+    env = {**_os.environ, "CLAUDE_PROJECT_DIR": str(r), "PYTHONUTF8": "1", "CLAUDE_CODE_SESSION_ID": "동시-세션"}
+    cmd = [sys.executable, "-X", "utf8", str(SCRIPT), "wait", "--interval", "1"]
+    ps = [subprocess.Popen(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                           encoding="utf-8", errors="replace") for _ in range(2)]
+    try:
+        _t.sleep(4)
+        rcs = [p.poll() for p in ps]
+        assert rcs.count(5) == 1 and rcs.count(None) == 1, rcs        # 하나는 거부(5) · 하나는 실행 중
+    finally:
+        for p in ps:
+            if p.poll() is None:
+                p.kill()
+            p.wait()
+
+
+def test_r375_42_no_session_is_unknown_not_same_session(tmp_path, monkeypatch):
+    """세션 식별자가 없으면 같은 세션 판정·계측을 하지 않음 (빈 sid 끼리 같은 세션으로 보지 않음) · read 증거도 기록 안 함."""
+    monkeypatch.delenv("CLAUDE_CODE_SESSION_ID", raising=False)
+    monkeypatch.delenv("CLAUDE_SESSION_ID", raising=False)
+    r, _ = _lease_kit(tmp_path)
+    rd = _run(r, "read", ".ai-collab/reviews/R1.md")
+    assert rd.returncode == 2 and "세션 식별자 없음" in rd.stderr
+    mod = _load_module()
+    assert mod._full_read_ok({"frr": True, "read_blob": "b", "read_sid": "", "sid": ""}, "b") is False
+
+
+def test_r375_41_wait_records_follow_wait_dir_isolation(monkeypatch, tmp_path):
+    """재대기 계측 파일은 WAIT_DIR 기준 — 시험이 WAIT_DIR 을 격리하면 실제 kit 기록을 건드리지 않는다
+    (41차 게이트 1차에서 격리 안 된 시험이 실제 ai-collab-wait-exit.json·gaps 로그에 써서 계측이 오염됨)."""
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "격리-시험-세션")
+    mod = _load_module()
+    wd = tmp_path / ".claude" / "state" / "ai-collab-wait.d"
+    monkeypatch.setattr(mod, "WAIT_DIR", wd)
+    monkeypatch.setattr(mod, "cmd_poll", lambda: 0)
+    monkeypatch.setattr("time.sleep", lambda s: None)
+    tag = mod._session_tag()
+    real_state = mod.ROOT / ".claude" / "state"
+    before = sorted(p.name for p in real_state.glob("ai-collab-wait-exit*.json"))
+    assert mod.cmd_wait(interval=0.0, max_sec=60) == 0
+    assert (tmp_path / ".claude" / "state" / f"ai-collab-wait-exit.{tag}.json").exists()   # 42차: 세션별 파일
+    assert sorted(p.name for p in real_state.glob("ai-collab-wait-exit*.json")) == before
+    assert not (real_state / f"ai-collab-wait-exit.{tag}.json").exists()
+
+
+# ---- R375 43차 검토 P0: 실행권 3분류 · 소유권 불명 = 보류 · 예외에도 잠금 반납 ----
+
+
+def test_r375_43_wait_without_session_is_held_not_run(tmp_path, monkeypatch):
+    monkeypatch.delenv("CLAUDE_CODE_SESSION_ID", raising=False)
+    monkeypatch.delenv("CLAUDE_SESSION_ID", raising=False)
+    mod = _load_module()
+    monkeypatch.setattr(mod, "WAIT_DIR", tmp_path / "s" / "ai-collab-wait.d")
+    called = []
+    monkeypatch.setattr(mod, "cmd_poll", lambda: called.append(1) or 0)
+    assert mod.cmd_wait(interval=0.0, max_sec=5) == 6 and not called      # 자동 전달(poll) 자체를 하지 않음
+
+
+def test_r375_43_lock_module_missing_or_lock_unknown_is_held(tmp_path, monkeypatch):
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "보류-시험")
+    mod = _load_module()
+    monkeypatch.setattr(mod, "WAIT_DIR", tmp_path / "s" / "ai-collab-wait.d")
+    monkeypatch.setattr(mod, "cmd_poll", lambda: 0)
+    monkeypatch.setattr(mod, "_pl", lambda: None)                          # 모듈 로드 실패
+    assert mod.cmd_wait(interval=0.0, max_sec=5) == 6
+    real = _load_module()._pl()
+
+    class Unknown:
+        ACQUIRED, BUSY, UNKNOWN = real.ACQUIRED, real.BUSY, real.UNKNOWN
+
+        def lock_state(self, p):
+            return real.UNKNOWN, None                                      # 권한·경로 오류
+    monkeypatch.setattr(mod, "_pl", lambda: Unknown())
+    assert mod.cmd_wait(interval=0.0, max_sec=5) == 6
+
+
+def test_r375_43_lock_released_even_when_gap_record_and_loop_raise(tmp_path, monkeypatch):
+    """잠금을 잡은 뒤 계측·루프가 예외를 내도 finally 에서 실행권 반납 → 같은 세션이 곧바로 다시 실행권을 얻음."""
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "예외-시험")
+    mod = _load_module()
+    wd = tmp_path / "s" / "ai-collab-wait.d"
+    monkeypatch.setattr(mod, "WAIT_DIR", wd)
+
+    def boom(tag):
+        raise RuntimeError("계측 실패")
+
+    def loop_boom(*a):
+        raise RuntimeError("루프 실패")
+    monkeypatch.setattr(mod, "_wait_gap_record", boom)
+    monkeypatch.setattr(mod, "_wait_loop", loop_boom)
+    import pytest as _pt
+    with _pt.raises(RuntimeError):
+        mod.cmd_wait(interval=0.0, max_sec=5)
+    pl = mod._pl()
+    st, fd = pl.lock_state(wd / f"session-{mod._session_tag()}.lock")
+    assert st == pl.ACQUIRED
+    pl.release(fd)
+
+
+def test_r375_43_lock_state_three_way(tmp_path):
+    mod = _load_module()
+    pl = mod._pl()
+    p = tmp_path / "a.lock"
+    st, fd = pl.lock_state(p)
+    assert st == pl.ACQUIRED
+    other = subprocess.run([sys.executable, "-c", (
+        "import importlib.util, sys\n"
+        "s = importlib.util.spec_from_file_location('pl', sys.argv[1]); pl = importlib.util.module_from_spec(s)\n"
+        "s.loader.exec_module(pl); print(pl.lock_state(sys.argv[2])[0])\n"),
+        str(ROOT / ".claude" / "scripts" / "lib" / "proc_lock.py"), str(p)], capture_output=True, text=True)
+    assert other.stdout.strip() == pl.BUSY
+    pl.release(fd)
+    assert pl.lock_state(tmp_path)[0] == pl.UNKNOWN                        # 폴더 경로 = 열기 오류 = 판정 불가
+
+
+
+# ---- R375 51·52차 (사용자 추가 지시 10 · 운영 관측성): 협업 단계 전달 단위 키 ----
+
+
+def _tl_rows(r):
+    p = r / ".claude" / "logs" / "ai-collab-timeline.jsonl"
+    return [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines()] if p.exists() else []
+
+
+def test_r375_52_poll_records_attempt_then_delivered_with_full_key(tmp_path):
+    """52차: 상태 저장·출력 전 = delivery-attempt · 출력 성공 뒤 = delivered · 키 = 경로·전체 blob·세션·attempt."""
+    r = _repo(tmp_path)
+    other = _origin(tmp_path, r)
+    _push_file(other, ".ai-collab/requests/R8.md", '---\nrequest_id: "R8"\n---\n지시 A\n')
+    assert _run(r, "poll").returncode == 0
+    rows = _tl_rows(r)
+    assert [x["step"] for x in rows] == ["delivery-attempt", "delivered"]
+    assert rows[1]["path"] == ".ai-collab/requests/R8.md" and len(rows[1]["blob"]) == 40 and rows[1]["attempt"] == 0
+    assert "collab:" in (r / ".claude" / "logs" / "trace-events.jsonl").read_text(encoding="utf-8")
+    out = _run(r, "timeline", "R8")
+    assert out.returncode == 0 and "전달→종료 판별 불가" in out.stdout
+
+
+def test_r375_52_report_after_ack_keeps_received_version_and_push_is_separate(tmp_path):
+    """52차 P0: 종전은 _ack·저장 뒤 inflight 에서 판을 읽어 ACK 로 빠진 판의 보고 단계가 누락됐다 ·
+    원격 반영은 다음 확인에서 원격 reports blob 이 같을 때만 report-pushed."""
+    r = _repo(tmp_path)
+    other = _origin(tmp_path, r)
+    _push_file(other, ".ai-collab/requests/R1.md", '---\nrequest_id: "R1"\n---\n지시\n')
+    assert _run(r, "poll").returncode == 0
+    subprocess.run(["git", "-C", str(r), "pull", "-q", "--no-rebase", "origin", "main"], check=True, capture_output=True)
+    _commit(r, "c.txt", "작업")
+    assert _run(r, "report", "R1").returncode == 0
+    assert ".ai-collab/requests/R1.md" not in (_state(r).get("inflight") or {})      # ACK 로 빠짐
+    gen = [x for x in _tl_rows(r) if x["step"] == "report-generated"]
+    assert len(gen) == 1 and gen[0]["path"] == ".ai-collab/requests/R1.md"
+    assert not [x for x in _tl_rows(r) if x["step"] == "report-pushed"]               # 아직 push 안 함
+    subprocess.run(["git", "-C", str(r), "add", ".ai-collab"], check=True)
+    subprocess.run(["git", "-C", str(r), "commit", "-q", "-m", "보고 (R1)"], check=True)
+    subprocess.run(["git", "-C", str(r), "push", "-q", "origin", "main"], check=True)
+    _run(r, "poll")
+    pushed = [x for x in _tl_rows(r) if x["step"] == "report-pushed"]
+    assert len(pushed) == 1 and pushed[0]["blob"] == gen[0]["blob"]
+    _run(r, "poll")
+    assert len([x for x in _tl_rows(r) if x["step"] == "report-pushed"]) == 1           # 1회만
+
+
+def test_r375_52_timeline_summary_keys_order_and_invalid_rows():
+    mod = _load_module()
+    B = "b" * 40
+
+    def ev(step, t, s="S1", a=0, path=".ai-collab/reviews/R1.md", blob=B):
+        return {"at": f"2026-12-01T00:{t}+00:00", "step": step, "path": path, "blob": blob, "session": s, "attempt": a}
+    rows = [ev("delivered", "00:00"), ev("exit", "00:05"), ev("rewait", "00:20"), ev("report-generated", "10:00"),
+            ev("report-pushed", "11:00"),
+            ev("exit", "00:00", a=1), ev("delivered", "00:10", a=1),                 # 순서 뒤섞임 (재전달 attempt 1)
+            ev("delivered", "00:00", s="S2"), ev("report-generated", "05:00", s="S2"),  # 다른 세션 · 종료 누락
+            ev("delivery-attempt", "00:00", s="S3"),                                    # 시도만
+            {"at": "2026-12-01T00:00:00", "step": "delivered", "path": "x", "blob": B, "session": "S", "attempt": 0},  # naive
+            {"at": "2026-12-01T00:00:00+00:00", "step": "이상한단계", "path": "x", "blob": B, "session": "S", "attempt": 0},
+            {"at": "2026-12-01T00:00:00+00:00", "step": "exit", "path": "x", "blob": B, "session": "S", "attempt": "0"}]
+    res, bad = mod.timeline_summary(rows)
+    k = {(x["session"], x["attempt"]): x for x in res}
+    assert bad == 3
+    assert (k[("S1", 0)]["deliver_exit"], k[("S1", 0)]["exit_rewait"], k[("S1", 0)]["deliver_report"],
+            k[("S1", 0)]["report_push"]) == (5.0, 15.0, 600.0, 60.0)
+    assert k[("S1", 1)]["deliver_exit"] is None                                  # 종료가 전달보다 앞 = 판별 불가
+    assert k[("S2", 0)]["deliver_exit"] is None and k[("S2", 0)]["deliver_report"] == 300.0
+    assert k[("S3", 0)]["attempt_only"] is True
+
+
+def test_r375_52_timeline_bounded_read_reports_incomplete(monkeypatch, tmp_path):
+    mod = _load_module()
+    monkeypatch.setattr(mod, "WAIT_DIR", tmp_path / ".claude" / "state" / "ai-collab-wait.d")
+    tp = mod._timeline_path()
+    tp.parent.mkdir(parents=True)
+    good = json.dumps({"at": "2026-12-01T00:00:00+00:00", "step": "delivered", "path": "p/R1.md", "blob": "c" * 40,
+                       "session": "S", "attempt": 0})
+    tp.write_text("깨진 줄\n" + (good + "\n") * 400, encoding="utf-8")
+    rows, info = mod._read_timeline(max_bytes=4096)
+    assert info["truncated"] and 0 < len(rows) < 400 and info["bad"] == 0
+    rows, info = mod._read_timeline(max_bytes=10 ** 7)
+    assert not info["truncated"] and info["bad"] == 1 and len(rows) == 400
+    monkeypatch.setenv("AI_COLLAB_TIMELINE_MAX_BYTES", "4096")
+    assert mod.cmd_timeline("R1") == 1                                            # 불완전 조회 = rc 1 (숨기지 않음)
+
+
+def test_r375_52_wait_exit_rewait_and_reset_between_runs(monkeypatch, tmp_path, capsys):
+    """종료 기록·재대기가 같은 전달 단위 키로 이어짐 · 실행 시작마다 _LAST_DELIVERED 초기화(이전 호출 혼입 X) · 격리 실행은 공용 trace X ·
+    타임라인 쓰기 실패는 대기를 막지 않고 stderr 로 진단."""
+    mod = _load_module()
+    monkeypatch.setattr(mod, "WAIT_DIR", tmp_path / ".claude" / "state" / "ai-collab-wait.d")
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "상관-시험-세션")
+    monkeypatch.setattr("time.sleep", lambda s: None)
+    stale = mod._ep(".ai-collab/reviews/OLD.md", "d" * 40, "S", 0)
+    mod._LAST_DELIVERED.append(stale)                                             # 이전 호출 잔여
+    cur = mod._ep(".ai-collab/reviews/R9.md", "e" * 40, "상관-시험-세션", 0)
+
+    def poll():
+        mod._LAST_DELIVERED.append(cur)
+        return 0
+    monkeypatch.setattr(mod, "cmd_poll", poll)
+    assert mod.cmd_wait(interval=0.0, max_sec=60) == 0
+    assert mod.cmd_wait(interval=0.0, max_sec=60) == 0
+    gaps = [json.loads(x) for x in (tmp_path / ".claude" / "logs" / "ai-collab-wait-gaps.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert gaps[-1]["eps"] == [cur]
+    rows = _tl_rows(tmp_path)
+    assert [x["step"] for x in rows][:3] == ["exit", "rewait", "exit"] and all(x["path"].endswith("R9.md") for x in rows)
+    assert not (tmp_path / ".claude" / "logs" / "trace-events.jsonl").exists()
+    real_open = open
+
+    def bad_open(f, *a, **k):
+        if str(f).endswith("ai-collab-timeline.jsonl"):
+            raise PermissionError("쓰기 거부 주입")
+        return real_open(f, *a, **k)
+    monkeypatch.setattr("builtins.open", bad_open)
+    assert mod.cmd_wait(interval=0.0, max_sec=60) == 0
+    assert "타임라인 파일 기록 실패" in capsys.readouterr().err
+
+
+
+def test_r375_i21_killed_loop_gap_is_recorded_and_only_own_dead_marker_removed(monkeypatch, tmp_path):
+    """개선 21: 강제 종료된 루프는 종료 기록이 없어 재대기 공백이 측정되지 않았다 → 같은 세션의 죽은 표시로 하한 기록 · 다른 세션 표시는 보존."""
+    import socket
+    from datetime import datetime, timedelta, timezone
+    mod = _load_module()
+    wd = tmp_path / ".claude" / "state" / "ai-collab-wait.d"
+    wd.mkdir(parents=True)
+    monkeypatch.setattr(mod, "WAIT_DIR", wd)
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "강제종료-시험-세션")
+    monkeypatch.setattr("time.sleep", lambda s: None)
+    monkeypatch.setattr(mod, "_pid_alive", lambda pid: False)
+    beat = (datetime.now(timezone.utc) - timedelta(seconds=600)).isoformat(timespec="seconds")
+    base = {"host": socket.gethostname(), "root": str(mod.ROOT), "interval": 300, "beat": beat, "started": beat}
+    (wd / "h-111.json").write_text(json.dumps({**base, "pid": 111, "session": "강제종료-시험-세션"}), encoding="utf-8")
+    (wd / "h-222.json").write_text(json.dumps({**base, "pid": 222, "session": "다른-세션"}), encoding="utf-8")
+    monkeypatch.setattr(mod, "cmd_poll", lambda: 0)
+    assert mod.cmd_wait(interval=0.0, max_sec=60) == 0
+    gaps = [json.loads(x) for x in (tmp_path / ".claude" / "logs" / "ai-collab-wait-gaps.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert len(gaps) == 1 and gaps[0]["exit_rc"] == "killed" and gaps[0]["killed_pid"] == 111 and gaps[0]["gap_sec"] >= 600
+    assert not (wd / "h-111.json").exists() and (wd / "h-222.json").exists()
+
+
+
+# ---- R375 53차 P1 타임라인 읽기 상한 · 개선 18 회차 토큰 ----
+
+
+def test_r375_53_timeline_read_caps_lines_bytes_and_long_line(monkeypatch, tmp_path):
+    mod = _load_module()
+    monkeypatch.setattr(mod, "WAIT_DIR", tmp_path / ".claude" / "state" / "ai-collab-wait.d")
+    tp = mod._timeline_path()
+    tp.parent.mkdir(parents=True)
+    good = json.dumps({"at": "2026-12-01T00:00:00+00:00", "step": "delivered", "path": "p/R1.md", "blob": "c" * 40,
+                       "session": "S", "attempt": 0})
+    tp.write_text("x" * (70 * 1024) + "\n" + (good + "\n") * 50, encoding="utf-8")   # 64KB 넘는 긴 줄 1개
+    rows, info = mod._read_timeline(max_bytes=10 ** 7, max_lines=20)
+    assert info["bad"] >= 1 and info["lines_capped"] and len(rows) == 20
+    rows, info = mod._read_timeline(max_bytes=2048)
+    assert info["truncated"] and info["first_line_dropped"] and info["read_bytes"] <= 2048 and rows
+    monkeypatch.setenv("AI_COLLAB_TIMELINE_MAX_BYTES", str(10 ** 12))              # 상한 초과 값 = 64MB 로 제한
+    assert mod._tl_env_int("AI_COLLAB_TIMELINE_MAX_BYTES", 1, 1024, mod._TL_MAX_BYTES_CAP) == mod._TL_MAX_BYTES_CAP
+
+
+def test_r375_i18_session_tokens_between_dedupes_and_windows(tmp_path):
+    mod = _load_module()
+    t = tmp_path / "s.jsonl"
+    rows = [
+        {"timestamp": "2026-12-01T00:00:10Z", "message": {"id": "m1", "usage": {"input_tokens": 5, "output_tokens": 1}}},
+        {"timestamp": "2026-12-01T00:00:11Z", "message": {"id": "m1", "usage": {"input_tokens": 5, "output_tokens": 7,
+                                                                                    "cache_read_input_tokens": 100}}},
+        {"timestamp": "2026-12-01T00:05:00Z", "message": {"id": "m2", "usage": {"input_tokens": 2, "output_tokens": 3,
+                                                                                    "cache_creation_input_tokens": 9}}},
+        {"timestamp": "2026-12-01T01:00:00Z", "message": {"id": "m3", "usage": {"input_tokens": 999}}},   # 구간 밖
+        {"timestamp": "2026-12-01T00:01:00Z", "type": "user", "message": {"content": "질문"}},
+    ]
+    t.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in rows) + "\n깨진 줄 \"usage\"\n", encoding="utf-8")
+    from datetime import datetime, timezone
+    got = mod.session_tokens_between(t, datetime(2026, 12, 1, 0, 0, tzinfo=timezone.utc), datetime(2026, 12, 1, 0, 30, tzinfo=timezone.utc))
+    assert got == {"input": 7, "output": 10, "cache_read": 100, "cache_create": 9, "messages": 2}
+    assert mod.session_tokens_between(tmp_path / "없음.jsonl", datetime.now(timezone.utc), datetime.now(timezone.utc)) == {}
+
+
+def test_r375_i18_round_tokens_unmeasured_without_delivery_or_transcript(monkeypatch, tmp_path):
+    mod = _load_module()
+    monkeypatch.setattr(mod, "WAIT_DIR", tmp_path / ".claude" / "state" / "ai-collab-wait.d")
+    e = mod._ep(".ai-collab/reviews/R1.md", "a" * 40, "S", 0)
+    assert mod._round_tokens(e) is None                                          # 전달 기록 없음 = 미측정
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "nonexistent-session-0000")
+    mod._timeline_ep("delivered", e)
+    assert mod._round_tokens(e) is None                                          # 대화 기록 없음 = 미측정 (0 X)
+
+
+def test_r375_i23_queue_refresh_runs_outside_state_lock(monkeypatch, capsys):
+    """개선 23: 재개 큐 갱신(자식 프로세스 최대 30초)을 state 잠금 안에서 돌려 report·ack 가 기다렸다 → 잠금 밖에서 실행."""
+    mod = _load_module()
+    calls = []
+    monkeypatch.setattr(mod.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a[0], 0, "", ""))
+    monkeypatch.setattr(mod, "_remote_ref", lambda: "origin/main")
+    monkeypatch.setattr(mod, "_work_head", lambda *a, **k: "")
+
+    def fake_apply():
+        calls.append(("apply", mod._LOCK_DEPTH[0]))
+        mod._POLL_POST["reported"] = ["R1"]
+        mod._POLL_POST["busy"] = []
+        return 3
+    monkeypatch.setattr(mod, "_poll_apply", fake_apply)
+    monkeypatch.setattr(mod, "cmd_queue", lambda quiet=False: calls.append(("queue", mod._LOCK_DEPTH[0])) or 2)
+    assert mod.cmd_poll() == 3
+    assert ("queue", 0) in calls                                               # 잠금 밖
+    assert "남은 실행 가능 항목 2" in capsys.readouterr().out
+
+
+def test_r375_i14_review_rounds_and_accuracy(monkeypatch):
+    """개선 14: 판단 정확성 분모 = 독립 검토 회차(reviewed_commit 이 바뀐 커밋) · 표본 부족 = UNKNOWN."""
+    mod = _load_module()
+    bodies = {"c1": 'request_id: "R9"\nverdict: "changes_requested"\nreviewed_commit: "aaa"\n',
+              "c2": 'request_id: "R9"\nverdict: "changes_requested"\nreviewed_commit: "aaa"\n',   # 같은 회차 재편집
+              "c3": 'request_id: "R9"\nverdict: "approved"\nreviewed_commit: "bbb"\n'}
+
+    def fake_git(*a):
+        if a[0] == "log":
+            return "c1\nc2\nc3\n"
+        if a[0] == "show":
+            return bodies[a[1].split(":", 1)[0]]
+        return ""
+    monkeypatch.setattr(mod, "_git", fake_git)
+    rounds = mod.review_rounds("R9")
+    assert [(r["round"], r["verdict"]) for r in rounds] == [(1, "changes_requested"), (2, "approved")]
+    s = mod.accuracy_summary(rounds, min_n=5)
+    assert s["rounds"] == 2 and s["first_pass_rate"] is None and s["status"].startswith("UNKNOWN")
+    s2 = mod.accuracy_summary(rounds * 3, min_n=5)
+    assert s2["first_pass_rate"] == 0.5 and s2["approved"] == 3
+
+
+def test_r375_70_report_rerun_records_final_body_blob_without_regenerating(tmp_path):
+    """R375 70차 P0-3: report 뒤 차수 절을 덧붙이고 같은 head·상태로 다시 report → 보고서 재생성 없이 state.report_blob 만 최종 본문 ·
+    본문이 그대로면 «변경 없음» (중복 방지 유지)."""
+    r = _repo(tmp_path)
+    assert _run(r, "report", "R1").returncode == 0
+    rpt = r / ".ai-collab" / "reports" / "R1.md"
+    b0 = _state(r)["requests"]["R1"]["report_blob"]
+    head0 = _state(r)["requests"]["R1"]["head_commit"]
+    rpt.write_text(rpt.read_text(encoding="utf-8") + "\n## 1차\n- 절 추가\n", encoding="utf-8")
+    body = rpt.read_text(encoding="utf-8")
+    out = _run(r, "report", "R1")
+    ent = _state(r)["requests"]["R1"]
+    assert out.returncode == 0 and "본문 갱신 기록" in out.stdout, out.stdout
+    assert ent["report_blob"] != b0 and ent["head_commit"] == head0 and "report_body_updated_at" in ent
+    assert rpt.read_text(encoding="utf-8") == body                                   # 재생성 X (덧붙인 절 보존)
+    same = subprocess.run(["git", "hash-object", str(rpt)], capture_output=True, text=True).stdout.strip()
+    assert ent["report_blob"] == same
+    again = _run(r, "report", "R1")
+    assert again.returncode == 0 and "중복 생성 X" in again.stdout                   # 본문 그대로 = 변경 없음
+
+
+
+def test_r375_75_body_update_not_approved_by_previous_review(tmp_path):
+    """75차 P0: 같은 head 에서 본문을 고친 뒤 head 만 같은 이전 승인으로 새 본문을 정리(prune)하지 않는다 · reviewed=False ·
+    새 본문 blob 을 명시한 승인만 정리."""
+    import subprocess as _sp
+    r = _repo(tmp_path)
+    _run(r, "report", "R1")
+    rep = r / ".ai-collab" / "reports" / "R1.md"
+    h = _state(r)["requests"]["R1"]["head_commit"]
+    rev = r / ".ai-collab" / "reviews"
+    rev.mkdir(parents=True, exist_ok=True)
+    with open(rep, "a", encoding="utf-8") as f:
+        f.write("\n## 추가 절\n새 본문\n")
+    out = _run(r, "report", "R1").stdout
+    assert "본문 갱신 기록" in out
+    ent = _state(r)["requests"]["R1"]
+    new_blob = _sp.run(["git", "hash-object", str(rep)], capture_output=True, text=True).stdout.strip()
+    assert ent["report_blob"] == new_blob and ent["reviewed"] is False
+    for body in (f'---\nverdict: "approved"\nreviewed_commit: "{h}"\n---\n',                               # 이전 승인 (본문 blob 없음)
+                 f'---\nverdict: "approved"\nreviewed_commit: "{h}"\nreviewed_report_blob: "0000000"\n---\n'):  # 다른 본문
+        (rev / "R1.md").write_text(body, encoding="utf-8")
+        assert "정리 0건" in _run(r, "prune").stdout and rep.exists(), body
+    (rev / "R1.md").write_text(f'---\nverdict: "approved"\nreviewed_commit: "{h}"\nreviewed_report_blob: "{new_blob}"\n---\n',
+                               encoding="utf-8")
+    assert "정리 1건: R1" in _run(r, "prune").stdout and not rep.exists()

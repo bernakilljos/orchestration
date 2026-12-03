@@ -137,13 +137,39 @@ def _pid_alive(pid: int) -> bool:
     return sys.modules[name].pid_alive(pid, unknown=True)
 
 
-def _holder_dead(lp: Path) -> bool:
-    """잠금 파일 «<pid> <시각>» 의 pid 가 죽었나 (내 pid·형식 오류·읽기 실패 = False)."""
+def _holder_dead(seen: str) -> bool:
+    """읽어 둔 잠금 내용 «<pid> <시각> <표식>» 의 pid 가 죽었나 (내 pid·형식 오류 = False)."""
     try:
-        pid = int(lp.read_text(encoding="ascii", errors="replace").split()[0])
-    except (OSError, ValueError, IndexError):
+        pid = int(seen.split()[0])
+    except (ValueError, IndexError):
         return False
     return pid != os.getpid() and not _pid_alive(pid)
+
+
+_MINE = {"token": ""}
+
+
+def _steal(lp: Path, seen: str) -> None:
+    """R375 73차 CI(동시 9개 갱신 유실): 판정(죽은 주인·30초 경과) 뒤 바로 unlink 하면 그 사이 새로 잡힌 남의 잠금을 지울 수 있다 (TOCTOU) →
+    이름을 바꿔 떼어 낸 뒤 내용이 판정 때 읽은 것과 같을 때만 버리고, 다르면(새 주인) 링크로 되돌린다 (그 자리에 이미 다른 잠금이 있으면 덮지 않음)."""
+    side = lp.with_name(f"{lp.name}.stale.{os.getpid()}.{time.monotonic_ns()}")
+    try:
+        os.rename(lp, side)
+    except OSError:
+        return
+    try:
+        got = side.read_text(encoding="ascii", errors="replace")
+    except OSError:
+        got = None
+    if got != seen:
+        try:
+            os.link(side, lp)
+        except OSError:
+            pass
+    try:
+        side.unlink()
+    except OSError:
+        pass
 
 
 def _acquire() -> bool:
@@ -152,16 +178,19 @@ def _acquire() -> bool:
     while True:
         try:
             fd = os.open(str(lp), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-            os.write(fd, f"{os.getpid()} {time.time()}".encode())
+            tok = f"{os.getpid()} {time.time()} {os.urandom(6).hex()}"
+            os.write(fd, tok.encode())
             os.close(fd)
+            _MINE["token"] = tok
             return True
         except FileExistsError:
             try:
                 # R371 후속 (2026-11-26 실측): 주인이 죽은 잠금도 30초(STALE) 를 다 기다렸다 — Stop·SessionEnd 경로는
                 #   이 쓰기를 10초에 끊어(tool-dispatch.py) 결국 유실 + 10초 지연 → 잠금에 적힌 pid 가 이 PC 에서 죽었으면 즉시 회수
                 #   (pid 를 못 읽거나 살아 있으면 종전대로 30초 기준 · 회수 경합은 update() 의 내용 해시 검사가 막음)
-                if time.time() - lp.stat().st_mtime > LOCK_STALE_SEC or _holder_dead(lp):
-                    lp.unlink()   # 죽은 writer 가 남긴 잠금
+                seen = lp.read_text(encoding="ascii", errors="replace")
+                if time.time() - lp.stat().st_mtime > LOCK_STALE_SEC or (seen and _holder_dead(seen)):
+                    _steal(lp, seen)   # 죽은 writer 가 남긴 잠금 — 판정한 그 잠금일 때만 회수
                     continue
             except OSError:
                 pass
@@ -171,10 +200,14 @@ def _acquire() -> bool:
 
 
 def _release() -> None:
+    """내가 잡은 잠금(표식 일치)일 때만 지운다 — 종전: 무조건 unlink 라 회수 경합 뒤 남의 잠금까지 지워 연쇄 중복 진입."""
+    lp = _lock_path()
     try:
-        _lock_path().unlink()
+        if _MINE["token"] and lp.read_text(encoding="ascii", errors="replace") == _MINE["token"]:
+            lp.unlink()
     except OSError:
         pass
+    _MINE["token"] = ""
 
 
 def _sha(b: bytes) -> str:

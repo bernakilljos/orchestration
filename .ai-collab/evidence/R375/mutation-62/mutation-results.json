@@ -1,0 +1,147 @@
+{
+ "tree": "5b5497ec7f6851e913cb0bc240edf14136877e28",
+ "mutants": 13,
+ "valid": 13,
+ "killed": 13,
+ "survived": [],
+ "invalid": [],
+ "timeout": [],
+ "mutation_score": 1.0,
+ "results": [
+  {
+   "id": 0,
+   "file": ".claude/hooks/prompt/user_approval.py",
+   "desc": "승인: 대기 요청 정확히 1건 → 1건 이상",
+   "test": ".claude/scripts/tests/test_approval_gate_p0.py",
+   "result": "killed",
+   "pytest_tail": "======================= 1 failed, 214 passed in 13.53s ========================",
+   "first_failed": ".claude\\scripts\\tests\\test_approval_gate_p0.py::test_natural_instruction_requires_exactly_one_recent_data_loss",
+   "sec": 16.0
+  },
+  {
+   "id": 1,
+   "file": ".claude/hooks/prompt/user_approval.py",
+   "desc": "승인: 부정 표현 검사 제거",
+   "test": ".claude/scripts/tests/test_approval_gate_p0.py",
+   "result": "killed",
+   "pytest_tail": "======================= 1 failed, 207 passed in 13.01s ========================",
+   "first_failed": ".claude\\scripts\\tests\\test_approval_gate_p0.py::test_natural_instruction_not_approval_when_conditions_fail[\\uadf8\\uac74",
+   "sec": 15.1
+  },
+  {
+   "id": 2,
+   "file": ".claude/hooks/prompt/user_approval.py",
+   "desc": "승인: data_loss 범주 제한 제거",
+   "test": ".claude/scripts/tests/test_approval_gate_p0.py",
+   "result": "killed",
+   "pytest_tail": "======================= 1 failed, 214 passed in 13.66s ========================",
+   "first_failed": ".claude\\scripts\\tests\\test_approval_gate_p0.py::test_natural_instruction_requires_exactly_one_recent_data_loss",
+   "sec": 16.6
+  },
+  {
+   "id": 3,
+   "file": ".claude/scripts/lib/independent_verifier.py",
+   "desc": "게이트: 빈 지문 재사용 금지 제거",
+   "test": ".claude/scripts/tests/test_gate_r375_b2.py",
+   "result": "killed",
+   "pytest_tail": "================== 1 failed, 16 passed in 120.36s (0:02:00) ===================",
+   "first_failed": ".claude\\scripts\\tests\\test_gate_r375_b2.py::test_62_moved_or_damaged_stamp_with_empty_fingerprint_not_reused",
+   "sec": 122.5
+  },
+  {
+   "id": 4,
+   "file": ".claude/scripts/lib/independent_verifier.py",
+   "desc": "게이트: 만료 6시간 → 600시간 (경계값)",
+   "test": ".claude/scripts/tests/test_gate_r375_b2.py",
+   "result": "killed",
+   "pytest_tail": "======================== 1 failed, 6 passed in 33.36s =========================",
+   "first_failed": ".claude\\scripts\\tests\\test_gate_r375_b2.py::test_54_reuse_does_not_extend_expiry",
+   "sec": 35.8
+  },
+  {
+   "id": 5,
+   "file": ".claude/scripts/lib/independent_verifier.py",
+   "desc": "게이트: 입력 변경 시 합격 증거 차단 제거",
+   "test": ".claude/scripts/tests/test_gate_r375_b2.py",
+   "result": "killed",
+   "pytest_tail": "=================== 1 failed, 12 passed in 89.07s (0:01:29) ===================",
+   "first_failed": ".claude\\scripts\\tests\\test_gate_r375_b2.py::test_54_inputs_changed_during_run_is_not_reusable",
+   "sec": 91.4
+  },
+  {
+   "id": 6,
+   "file": ".claude/hooks/tool/session_write_guard.py",
+   "desc": "세션 보호: 잠금 실패 post 차단 제거",
+   "test": ".claude/scripts/tests/test_session_write_guard_r375.py",
+   "result": "killed",
+   "pytest_tail": "======================== 1 failed, 10 passed in 4.40s =========================",
+   "first_failed": ".claude\\scripts\\tests\\test_session_write_guard_r375.py::test_55_lock_failure_post_does_not_touch_store",
+   "sec": 6.5
+  },
+  {
+   "id": 7,
+   "file": ".claude/hooks/tool/session_write_guard.py",
+   "desc": "세션 보호: 예약 보류 조건 반전",
+   "test": ".claude/scripts/tests/test_session_write_guard_r375.py",
+   "result": "killed",
+   "pytest_tail": "========================= 1 failed, 3 passed in 2.04s =========================",
+   "first_failed": ".claude\\scripts\\tests\\test_session_write_guard_r375.py::test_pre_reserves_so_second_session_pre_is_held",
+   "sec": 4.1
+  },
+  {
+   "id": 8,
+   "file": ".claude/scripts/lib/supervisor.py",
+   "desc": "claim: 소유 토큰 조건 제거 (항상 참)",
+   "test": ".claude/scripts/tests/test_supervisor_queue_r375.py",
+   "result": "killed",
+   "pytest_tail": "========================= 1 failed, 9 passed in 0.90s =========================",
+   "first_failed": ".claude\\scripts\\tests\\test_supervisor_queue_r375.py::test_55_same_process_reclaim_old_executor_cannot_release_new",
+   "sec": 3.0
+  },
+  {
+   "id": 9,
+   "file": ".claude/scripts/lib/supervisor.py",
+   "desc": "의존: 선행 실패 보류 제거",
+   "test": ".claude/scripts/tests/test_supervisor_queue_r375.py",
+   "result": "killed",
+   "pytest_tail": "========================= 1 failed, 5 passed in 1.01s =========================",
+   "first_failed": ".claude\\scripts\\tests\\test_supervisor_queue_r375.py::test_54_failed_missing_and_cycle_are_held_for_human",
+   "sec": 3.0
+  },
+  {
+   "id": 10,
+   "file": ".claude/scripts/own-cleanup.py",
+   "desc": "정리: pyc 머리 대조 제거",
+   "test": ".claude/scripts/tests/test_r258_own_cleanup.py",
+   "result": "killed",
+   "pytest_tail": "======================== 1 failed, 34 passed in 19.86s ========================",
+   "first_failed": ".claude\\scripts\\tests\\test_r258_own_cleanup.py::test_r375_57_pycache_header_link_and_stale_source",
+   "sec": 21.9
+  },
+  {
+   "id": 11,
+   "file": ".claude/scripts/ai-collab-report.py",
+   "desc": "협업: request_id 대조 제거",
+   "test": ".claude/scripts/tests/test_review_queue_r375.py",
+   "result": "killed",
+   "pytest_tail": "========================= 1 failed, 3 passed in 5.72s =========================",
+   "first_failed": ".claude\\scripts\\tests\\test_review_queue_r375.py::test_request_id_mismatch_or_invalid_verdict_not_queued",
+   "sec": 7.7
+  },
+  {
+   "id": 12,
+   "file": ".claude/scripts/ai-collab-report.py",
+   "desc": "협업: 완료 항목 제외 제거 (중복 재수행)",
+   "test": ".claude/scripts/tests/test_review_queue_r375.py",
+   "result": "killed",
+   "pytest_tail": "========================= 1 failed, 1 passed in 4.20s =========================",
+   "first_failed": ".claude\\scripts\\tests\\test_review_queue_r375.py::test_done_requires_active_key_and_evidence_and_reopen",
+   "sec": 6.1
+  }
+ ],
+ "limits": [
+  "표적 변이 13개 (전수 변이 아님 · 승인·게이트·동시성·복구·협업 핵심 경계만)",
+  "equivalent 판정은 수동 검토 필요 (survived 를 그대로 보고)",
+  "각 변이 = 표적 시험 파일 1개 (-x 첫 실패에서 멈춤)"
+ ]
+}

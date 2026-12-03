@@ -787,6 +787,299 @@ def _gate_log_dir(ctx):
     return os.path.join(alt, ".claude", "logs") if alt else project_path(ctx, ".claude", "logs")
 
 
+# ── R375 67·68차 P0: 정책상 허용되는 일반 작업의 중복 확인 제거 (OR 조건) ──────────────────────────────
+#   추가 확인 생략 = trusted_explicit_user_intent OR trusted_session_bypassPermissions (AND 아님 · 둘 다 false = 기존 정책 그대로).
+#   대상은 아래 «일반 작업» 2종뿐 — 그 밖의 위험 명령·강제 push·다른 저장소·저장소 안 삭제·운영 데이터는 이 경로에 오지 않는다.
+#   신뢰 출처: bypass = 훅 stdin 의 permission_mode (공식 hooks 공통 입력 필드 · 환경 변수·문서·도구 출력은 보지 않음) ·
+#             사용자 지시 = transcript 의 사람 입력(origin.kind == "human" · 30분 이내 · 붙여 넣은 글 제외) — 도구 결과·알림·에이전트
+#             메시지·훅 피드백(isMeta)은 사용자 지시가 아니다. 위험 승인(/approve)·비밀 검사·필수 게이트는 이 판정과 무관하게 그대로.
+_INTENT_WORDS = {"push": re.compile(r"(git\s*push|push|푸시|푸쉬)", re.I),
+                 "temp_delete": re.compile(r"(지워|지우|삭제|정리|청소|없애|clean\s*up|delete|remove)", re.I)}
+_INTENT_NEG = re.compile(r"(하지\s*마|하지\s*말|말고|금지|안\s*돼|안\s*된|보류|멈춰|중단|don'?t|do\s+not|never)", re.I)
+_INTENT_MAX_AGE = 1800
+
+
+def _bash_words(c: str):
+    """R375 75차: bash 가 실제로 받는 인자 (shlex posix = 따옴표·역슬래시 처리) — 판정과 실행 대상이 같아야 한다.
+    예: 따옴표 없는 `rm -rf C:\\Users\\x` 는 bash 에서 `C:Usersx`(드라이브 상대 경로) 가 되므로 그 값으로 판정 (종전: 적힌 글자 그대로 판정 →
+    승인 판정 대상과 실제 삭제 대상이 달랐다). 파싱 실패(닫히지 않은 따옴표 등) = None (일반 작업 아님)."""
+    import shlex
+    try:
+        return shlex.split(c, posix=True)
+    except ValueError:
+        return None
+
+
+def _win_path(p: str) -> str:
+    """bash 표기(/c/x/y) → C:/x/y · 따옴표 제거 (그 밖은 그대로)."""
+    p = p.strip().strip("\"'")
+    m = re.match(r"^/([A-Za-z])(/.*)?$", p)
+    return (m.group(1).upper() + ":" + (m.group(2) or "/")) if m else p
+
+
+def _is_link(p: str) -> bool:
+    try:
+        from pathlib import Path as _P
+        q = _P(p)
+        return q.is_symlink() or bool(getattr(q, "is_junction", lambda: False)())
+    except OSError:
+        return True
+
+
+def _git_top(path: str) -> str:
+    import subprocess
+    try:
+        r = subprocess.run(["git", "-C", path, "rev-parse", "--show-toplevel"], capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return os.path.normcase(os.path.realpath(r.stdout.strip())) if r.returncode == 0 and r.stdout.strip() else ""
+
+
+def _temp_root() -> str:
+    import tempfile
+    return os.path.normcase(os.path.realpath(os.path.join(tempfile.gettempdir(), "claude")))
+
+
+def routine_kind(raw_cmd: str, raw_cwd: str, category: str, is_plain_push) -> str:
+    """정책상 허용되는 일반 작업이면 그 종류("push"·"temp_delete") · 아니면 "" (판정만 · 부작용 없음).
+    push: `cd <저장소> && <일반 push>` 에서 cd 대상이 지금 작업 위치와 같은 저장소 최상위(링크·정션 X) · 뒤 명령이 정책상 일반 push.
+    temp_delete: 단일 `rm [-rf…] <경로…>` · 모든 경로가 %TEMP%/claude 아래(루트 자체 X) · 와일드카드·변수·링크·셸 연결 없음."""
+    c = (raw_cmd or "").strip()
+    if category == "irreversible":
+        m = re.fullmatch(r"cd\s+(\"[^\"]+\"|'[^']+'|[^\s;&|\"'$`]+)\s*(?:&&|;)\s*(.+)", c, re.S)
+        if m and is_plain_push(m.group(2)):
+            tgt = _win_path(m.group(1))
+            if os.path.isabs(tgt) and not _is_link(tgt):
+                top_t, top_c = _git_top(tgt), _git_top(raw_cwd or ".")
+                if top_t and top_t == top_c and os.path.normcase(os.path.realpath(tgt)) == top_t:
+                    return "push"
+        return ""
+    if category == "data_loss":
+        # R375 73차 CI: «~» 는 낱말 첫 글자일 때만 셸이 홈으로 바꾼다 — Windows 짧은 이름(RUNNER~1)의 가운데 «~» 는 글자 그대로
+        #   (종전: 모든 «~» 거부 → 사용자 이름이 8자 넘는 PC·CI 의 TEMP 아래 경로가 늘 거부됨)
+        if re.search(r"[;&|`$<>()*?\[\]{}\n]", c):
+            return ""
+        if any(w.startswith("~") for w in c.split()):
+            return ""
+        parts = _bash_words(c)
+        if not parts or len(parts) < 2 or parts[0] != "rm":
+            return ""
+        paths = [p for p in parts[1:] if not re.fullmatch(r"-[rRf]+|--", p)]
+        if not paths or any(p.startswith("-") for p in paths):
+            return ""
+        root = _temp_root()
+        for p in paths:
+            w = _win_path(p)
+            if not os.path.isabs(w) or _is_link(w):
+                return ""
+            real = os.path.normcase(os.path.realpath(w))
+            if real == root or not real.startswith(root + os.sep):
+                return ""
+        return "temp_delete"
+    return ""
+
+
+def trusted_bypass(payload: dict) -> bool:
+    """훅 stdin 의 permission_mode 가 bypassPermissions 일 때만 (공식 hooks 공통 입력 필드 · 환경 변수·문자열 주장은 보지 않음)."""
+    return isinstance(payload, dict) and payload.get("permission_mode") == "bypassPermissions"
+
+
+def _human_text(entry: dict) -> str:
+    """transcript 항목이 사람 입력이면 그 글 (붙여 넣은 글 제외) · 아니면 ""."""
+    if entry.get("type") != "user" or entry.get("isMeta") or entry.get("isSidechain"):
+        return ""
+    if (entry.get("origin") or {}).get("kind") != "human":
+        return ""
+    c = (entry.get("message") or {}).get("content")
+    if isinstance(c, list):
+        if any(isinstance(b, dict) and b.get("type") == "tool_result" for b in c):
+            return ""
+        c = " ".join(b.get("text", "") for b in c if isinstance(b, dict) and b.get("type") == "text")
+    if not isinstance(c, str):
+        return ""
+    return re.sub(r"<pasted_content[^>]*>.*?</pasted_content[^>]*>", " ", c, flags=re.S)
+
+
+def _ua():
+    """사용자 승인 훅(prompt/user_approval.py)의 «명령이 아닌 글» 판정(질문·인용·조건·부정 · R61 차)을 그대로 재사용 (정본 1곳)."""
+    import importlib.util
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "prompt", "user_approval.py")
+    spec = importlib.util.spec_from_file_location("_ua_for_gate", path)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+# 69차 P0: 행위 낱말 + 실행을 시키는 말(명령·요청·청유)이 같은 절에 있어야 지시 — 단순 언급·질문·서술은 아님
+_INTENT_ACT = re.compile(r"(해|하고|하자|해줘|해\s*주세요|해라|해요|하세요|하셈|진행|올려|올리고|지워|지우고|정리해|삭제해|비워|please|go\s+ahead|do\s+it|now)", re.I)
+_TEMP_WORDS = re.compile(r"(임시|temp|tmp|scratch|스크래치|시험\s*파일|테스트\s*파일)", re.I)
+
+
+_PATH_TOKEN = re.compile(r"(?:[A-Za-z]:[\\/]|/[A-Za-z]/|[~.]{0,2}[\\/])?[\w.-]+(?:[\\/][\w.~-]+)+[\\/]?")   # 73차 CI: 가운데 «~» (짧은 이름 RUNNER~1) 포함
+
+
+_QUOTED = re.compile(r'"([^"\n]+)"|\'([^\'\n]+)\'|`([^`\n]+)`|「([^」\n]+)」|“([^”\n]+)”')
+
+
+def _said_paths(clause: str) -> list:
+    """75차 P0: 지시 속 경로 — 인용 구간(공백 포함)이 경로처럼 보이면 통째로 · 인용 밖은 _PATH_TOKEN (종전: 공백 경로가 조각남)."""
+    out = []
+    for m in _QUOTED.finditer(clause):
+        q = next(g for g in m.groups() if g is not None)
+        if re.search(r"[\\/]", q) and not re.match(r"[a-z]+://", q, re.I):
+            out.append(q)
+    out += _PATH_TOKEN.findall(_QUOTED.sub(" ", clause))
+    return out
+
+
+def _split_clauses(text: str) -> list:
+    """75차 P0: 절 나누기 — 인용 구간은 통째로 보존 · 마침표·물음표·느낌표는 뒤가 공백·끝일 때만 경계 (a.txt·v1.2·release/1.2 보존) ·
+    쉼표는 경계 아님 (다중 대상 «a, b 지워» 한 절) · 줄바꿈은 경계 · 끝 구두점은 절에 붙인 채 (질문 «?» 판정 유지)."""
+    keep = []
+
+    def _ph(m):
+        keep.append(m.group(0))
+        return "\x00%d\x00" % (len(keep) - 1)
+    t = _QUOTED.sub(_ph, text)
+    parts = [x for x in re.split(r"(?<=[.!?。])(?=\s)|\n", t) if x and x.strip()]
+    return [re.sub(r"\x00(\d+)\x00", lambda m: keep[int(m.group(1))], x).strip() for x in parts]
+
+
+_CUR_REPO = re.compile(r"(이\s*저장소|현재\s*저장소|지금\s*저장소|이\s*레포|현재\s*레포|this\s+repo|current\s+repo|여기)", re.I)
+
+
+def _norm_path(p: str) -> str:
+    return os.path.normcase(os.path.realpath(_win_path(p.rstrip(".,!?;:)\"'")))).rstrip("\\/")
+
+
+def _intent_scope_ok(clause: str, kind: str, info: dict) -> bool:
+    """70차 P0: 지시의 대상 = 이 명령의 대상 «정확히» (부분 문자열·낱말만으로 허용 X).
+    temp_delete: 지시에 적힌 경로 집합(정규화) == 명령 경로 집합 — 다중 대상 중 하나라도 빠지거나 더 있으면 X · 상위 경로·비슷한 이름 X ·
+                 경로 없이 «임시 정리» 같은 말만 = X.
+    push: 대상 저장소 = 세션 작업 저장소(routine_checks 가 확인한 same_as_session)일 때만 · 지시에 저장소 경로·다른 등록 이름·
+          브랜치가 있으면 전부 이 대상과 같아야 함."""
+    if kind == "temp_delete":
+        said = {_norm_path(t) for t in _said_paths(clause)}
+        cmd = {os.path.normcase(p).rstrip("\\/") for p in info.get("paths", ())}
+        return bool(said) and said == cmd
+    if kind == "push":
+        if not info.get("same_as_session"):
+            return False
+        low = clause.lower()
+        for n in info.get("other_repos", ()):
+            if n and re.search(r"(?<![\w.-])" + re.escape(n.lower()) + r"(?![\w.-])", low):
+                return False
+        for b in re.findall(r"(?:브랜치|branch)\s*[:=]?\s*([A-Za-z0-9][A-Za-z0-9._/-]*)", clause):
+            if b.rstrip(".") != info.get("branch"):
+                return False
+        top = os.path.normcase(info.get("top", "")).rstrip("\\/")
+        # 브랜치로 적힌 이름(release/1.2 등 «/» 포함)은 경로 대조에서 뺀다 — 위에서 브랜치로 정확히 대조함
+        toks = _said_paths(re.sub(r"(?:브랜치|branch)\s*[:=]?\s*[A-Za-z0-9][A-Za-z0-9._/-]*", " ", clause))
+        for tok in toks:
+            if _norm_path(tok) != top:
+                return False
+        # 75차 P0: 명시 대상 필수 — 이 저장소 경로·등록 이름·«이/현재 저장소» 중 하나가 절에 있어야 (종전: 대상 없는 «push 해» 도 통과)
+        name = (info.get("repo") or "").lower()
+        named = bool(name) and re.search(r"(?<![\w.-])" + re.escape(name) + r"(?![\w.-])", low) is not None
+        return bool(toks) or named or bool(_CUR_REPO.search(clause))
+    return False
+
+
+def trusted_intent(payload: dict, kind: str, now: float | None = None, info: dict | None = None) -> bool:
+    """사용자 직접 지시 근거 (69차 P0 강화):
+    · 출처 = transcript 의 사람 입력(origin.kind=human) 중 이 세션(sessionId == 훅 session_id) · 30분 이내 · 미래 시각 X
+    · 붙여 넣은 글·도구 출력·isMeta·사이드체인 제외 · 깨진 줄·시각 없는 항목은 근거 아님
+    · 가장 최근에 그 행위를 말한 절이 «실행을 시키는 말» 이고 질문·인용·조건·부정(user_approval 정본 재사용)이 아니며
+      대상(저장소·브랜치·경로)이 이 명령과 맞을 때만 True — 아니면 False (기존 정책 · 안전한 쪽)."""
+    payload = payload or {}
+    path = payload.get("transcript_path") or ""
+    sid = payload.get("session_id") or ""
+    word = _INTENT_WORDS.get(kind)
+    if not path or not sid or not word or not os.path.isfile(path):
+        return False
+    import datetime as _dt
+    now = time.time() if now is None else now
+    try:
+        not_cmd = _ua()._NOT_COMMAND
+    except Exception:  # noqa: BLE001 — 판정 정본을 못 불러오면 근거 없음
+        return False
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, 2)
+            size = f.tell()
+            f.seek(max(0, size - 2_000_000))
+            lines = f.read().decode("utf-8", "replace").splitlines()
+    except OSError:
+        return False
+    for ln in reversed(lines):
+        try:
+            e = json.loads(ln)
+        except ValueError:
+            continue
+        if not isinstance(e, dict) or e.get("sessionId") != sid:
+            continue
+        text = _human_text(e)
+        if not text:
+            continue
+        try:
+            ts = _dt.datetime.fromisoformat(str(e.get("timestamp", "")).replace("Z", "+00:00")).timestamp()
+        except ValueError:
+            continue
+        if ts - now > 60:
+            continue                      # 미래 시각 = 근거 아님
+        if now - ts > _INTENT_MAX_AGE:
+            return False
+        # 70차 P0: 질문 부호(?)를 지우기 전에 판정 — 절 끝 구두점을 절에 붙인 채 나눈다
+        clauses = [c for c in _split_clauses(text) if word.search(c)]   # 75차: 점·쉼표·인용 보존 (종전 [^.!?。\n,]+ 는 경로·브랜치를 잘랐다)
+        if not clauses:
+            continue
+        c = clauses[-1]
+        if _INTENT_NEG.search(c) or not_cmd.search(c) or not _INTENT_ACT.search(c):
+            return False
+        return _intent_scope_ok(c, kind, info or {})
+    return False
+
+
+def routine_checks(kind: str, raw_cmd: str, raw_cwd: str) -> dict:
+    """69차 P0: 일반 작업도 기존 필수 검증을 먼저 — push = 대상 저장소에서 _push_head(올라갈 HEAD 확정·해시/--all/--mirror 거부) ·
+    _push_scope(브랜치·원격) · 분리 HEAD X · 명령에 브랜치가 있으면 현재 브랜치와 같아야 함 · temp_delete = 경로 목록.
+    실패 = _ArtifactRefused (호출부가 기존 승인 흐름으로). 반환 = 판정 근거(로그·지시 대상 대조용)."""
+    c = (raw_cmd or "").strip()
+    if kind == "push":
+        m = re.fullmatch(r"cd\s+(\"[^\"]+\"|'[^']+'|[^\s;&|\"'$`]+)\s*(?:&&|;)\s*(.+)", c, re.S)
+        if not m:
+            raise _ArtifactRefused("일반 push 형태 아님")
+        tgt, push = _win_path(m.group(1)), m.group(2)
+        head = _push_head(push, tgt)
+        if not head:
+            raise _ArtifactRefused("push 대상 HEAD 없음")
+        sc = _push_scope(tgt, head)
+        if sc.get("git:branch") in ("", "(detached)"):
+            raise _ArtifactRefused("분리 HEAD — 브랜치 확정 불가")
+        named = re.findall(r"\borigin\s+(?:HEAD|([A-Za-z0-9][A-Za-z0-9._/-]*))", push)
+        if any(b and b != sc["git:branch"] for b in named):
+            raise _ArtifactRefused("명령의 브랜치가 현재 브랜치와 다름")
+        others = []
+        try:
+            lst = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "state", "merge-targets.txt")
+            others = [os.path.basename(x.strip().rstrip("\\/")) for x in open(lst, encoding="utf-8") if x.strip()]
+        except OSError:
+            pass
+        repo = os.path.basename(os.path.realpath(tgt).rstrip("\\/"))
+        kit = os.path.basename(os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")))
+        top = _git_top(tgt)
+        return {"head": head, "branch": sc["git:branch"], "repo": repo, "top": top,
+                "same_as_session": bool(top) and top == _git_top(raw_cwd or "."),
+                "other_repos": [n for n in set(others + [kit]) if n and n.lower() != repo.lower()]}
+    if kind == "temp_delete":
+        words = _bash_words(c) or []
+        paths = [_norm_path(p) for p in words[1:] if not re.fullmatch(r"-[rRf]+|--", p)]
+        if not paths:
+            raise _ArtifactRefused("삭제 경로 없음")
+        return {"paths": paths}
+    raise _ArtifactRefused("일반 작업 아님")
+
+
 def _run(ctx, box):
     log_dir = _gate_log_dir(ctx)
     log = os.path.join(log_dir, "approval-gate.log")
@@ -828,6 +1121,27 @@ def _run(ctx, box):
     desc = risk.get("description") or ""
     if not category:
         return None
+    # R375 67·68차: 정책상 일반 작업 + (사용자 직접 지시 OR 세션 bypassPermissions) → 추가 확인 없이 실행 (아래 승인 흐름 생략)
+    try:
+        kind = routine_kind(raw_cmd, raw_cwd, category, getattr(mod, "is_plain_push", lambda _c: False)) if not nested else ""
+    except Exception:  # noqa: BLE001 — 판정 실패 = 일반 작업 아님 (기존 정책)
+        kind = ""
+    if kind:
+        payload = getattr(ctx, "payload", None) or {}
+        try:   # 69차 P0: 기존 필수 검증(올라갈 HEAD·브랜치·원격·해시/--all 거부)을 먼저 — 실패면 기존 승인 흐름 그대로
+            info = routine_checks(kind, raw_cmd, raw_cwd)
+        except _ArtifactRefused as e:
+            info = None
+            desc += " · 일반 작업(%s) 필수 검증 실패: %s (R375-69)" % (kind, e)
+        if info is not None:
+            src = ("bypassPermissions" if trusted_bypass(payload)
+                   else ("user_intent" if trusted_intent(payload, kind, info=info) else ""))
+            if src:
+                _safe_log(log, "[%s] ALLOW-ROUTINE: %s | kind=%s | source=%s | policy=R375-68/69 | head=%s | branch=%s | cmd=%s\n"
+                          % (time.strftime("%Y-%m-%d_%H:%M:%S"), category, kind, src, (info.get("head") or "")[:12],
+                             info.get("branch", ""), cmd))
+                return None
+            desc += " · 일반 작업(%s)이지만 신뢰 가능한 사용자 지시·bypass 모드가 없어 기존 승인 정책 적용 (R375-68)" % kind
     try:
         arts = _artifacts(raw_cmd, raw_cwd)
         arts.update({"scan:" + p: h for p, h in nested.items()})   # 중첩 스크립트 내용도 승인 범위에 포함
@@ -862,6 +1176,19 @@ def _run(ctx, box):
             import hashlib as _hl
             op = _hl.sha256((op + "\n" + json.dumps(arts, sort_keys=True, ensure_ascii=True)).encode("utf-8")).hexdigest()[:16]
         same_op = mod.find_request("op", op, ("approved", "waiting")) if op else None
+        if same_op:
+            # 2026-12-02 (사용자 지시) — 실행 가능 시간(ttl)이 지난 «승인됨» 을 계속 재사용 안내해 새 요청이 영영 안 생기던 교착
+            #   (appr-08220d80dd1d) → 만료로 닫고 새 요청 등록으로 넘어간다(허가 아님 · 새 번호는 사용자 승인 필요).
+            _st0 = mod.status(same_op) or {}
+            if (_st0.get("approval_state") == "approved"
+                    and int(_st0.get("approved_at") or 0) < int(time.time()) - int(getattr(mod, "APPROVAL_TTL_SEC", 1800))):
+                # R375 73차 P0: consume_approval 을 빌려 쓰면 조회 뒤 새로 갱신된 유효 승인을 소비할 수 있었다 →
+                #   만료 전용 조건부 경로(읽은 승인 세대 그대로 + 실제 ttl 경과일 때만) · 처리 뒤 상태를 다시 읽어 새 요청 여부 판단
+                if hasattr(mod, "expire_if_stale"):
+                    mod.expire_if_stale(same_op, _st0.get("approved_at"))
+                _st1 = mod.status(same_op) or {}
+                if _st1.get("approval_state") not in ("approved", "waiting"):
+                    same_op = None
         if same_op:
             st = mod.status(same_op) or {}
             orig = ((st.get("risk_detail") or {}).get("command") or "")[:300]

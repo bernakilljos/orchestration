@@ -1,0 +1,17 @@
+============================= test session starts =============================
+platform win32 -- Python 3.14.2, pytest-9.1.1, pluggy-1.6.0
+rootdir: C:\Users\ja205\AppData\Local\Temp\m02wt-ik6ekg6c\wt\.claude\scripts
+configfile: pytest.ini
+plugins: anyio-4.12.1, langsmith-0.7.26, platformdirs-4.13.0, mock-3.16.0
+collected 6 items
+
+tests\test_session_write_guard_r375.py ......                            [100%]
+
+=========================== short test summary info ===========================
+PASSED tests/test_session_write_guard_r375.py::test_55_lock_failure_post_does_not_touch_store
+PASSED tests/test_session_write_guard_r375.py::test_55_lock_failure_pre_holds_only_on_visible_conflict
+PASSED tests/test_session_write_guard_r375.py::test_55_late_post_does_not_overwrite_new_owner
+PASSED tests/test_session_write_guard_r375.py::test_55_day_prune_keeps_alive_owner_record
+PASSED tests/test_session_write_guard_r375.py::test_55_release_requires_lock
+PASSED tests/test_session_write_guard_r375.py::test_55_single_user_many_edits_never_held
+============================== 6 passed in 3.14s ==============================

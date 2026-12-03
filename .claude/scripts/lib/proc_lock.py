@@ -127,6 +127,35 @@ def os_lock(fd: int) -> bool:
         return False
 
 
+ACQUIRED, BUSY = "acquired", "busy"     # UNKNOWN 은 위 pid_state 와 같은 값 재사용
+
+
+def lock_state(path):
+    """try_lock 의 3분류판 — (ACQUIRED, fd) · (BUSY, None) = 다른 프로세스가 잡고 있음 · (UNKNOWN, None) = 파일 열기·권한·
+    기타 오류라 경합인지 판정 불가.
+    R375 43차 검토 P0: try_lock 은 접근 오류와 실제 경합을 모두 None 으로 돌려, 호출부가 «다른 루프가 돈다» 와 «확인 못 함» 을
+    구별하지 못했다 (소유권 불명인데 중복으로 판정·또는 그 반대)."""
+    import errno as _e
+    try:
+        os.makedirs(os.path.dirname(str(path)) or ".", exist_ok=True)
+        fd = os.open(str(path), os.O_RDWR | os.O_CREAT, 0o644)
+    except OSError:
+        return UNKNOWN, None
+    try:
+        if os.name == "nt":
+            import msvcrt
+            os.lseek(fd, 0, os.SEEK_SET)
+            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return ACQUIRED, fd
+    except OSError as ex:
+        os.close(fd)
+        busy = {_e.EACCES, _e.EAGAIN, getattr(_e, "EWOULDBLOCK", _e.EAGAIN), getattr(_e, "EDEADLK", 36), 36}
+        return (BUSY if ex.errno in busy else UNKNOWN), None
+
+
 def try_lock(path) -> int | None:
     """잠금 파일을 열고(없으면 만듦 · 지우지 않음) 비차단 잠금 — 잡으면 fd, 다른 프로세스가 잡고 있으면 None."""
     try:

@@ -36,6 +36,9 @@ def _repo(tmp_path, upstream=True):
 
 def _run(r):
     env = dict(os.environ, PROJECT_ROOT=str(r))
+    # R375 개선 24: 실제 Hook 실행에는 PYTHONIOENCODING·PYTHONUTF8 이 없다 — 시험이 그 환경을 그대로 재현 (종전: 게이트가 넣은 변수로 한글 파일명 깨짐을 놓침)
+    for k in ("PYTHONIOENCODING", "PYTHONUTF8"):
+        env.pop(k, None)
     p = subprocess.run([BASH, str(HOOK)], cwd=str(r), env=env, capture_output=True, text=True, encoding="utf-8",
                        errors="replace", timeout=120)
     return p.returncode, p.stdout + p.stderr

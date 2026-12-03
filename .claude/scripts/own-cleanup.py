@@ -343,6 +343,89 @@ def _git_repos(p: Path, deadline: float | None = None):
                 yield e.path, f"폴더 판정 실패 ({type(ex).__name__})"
 
 
+_PYC_RX = re.compile(r"^(?P<mod>[^.]+)(?:\.[A-Za-z0-9_-]+)*\.pyc$")
+
+
+def _pycache_regenerable(base: str, rel_inside: list) -> bool:
+    """R375 원장 [C] (2026-12-01): __pycache__ 는 «옆에 .py 가 하나라도 있으면» 폴더째 캐시로 봤다 → 원본 소스 없는 .pyc·
+    .pyc 가 아닌 파일(사용자가 둔 파일)까지 «소스 같다는 주장» 만으로 지워졌다. 이제 폴더 안 파일 하나하나가
+    `<모듈>.<태그>.pyc` 이고 상위 폴더에 `<모듈>.py` 원본이 실제로 있을 때만 재생성 가능 (하위 폴더·링크·읽기 실패 = 보존)."""
+    src_dir = os.path.dirname(base)
+    try:
+        if _is_link(base) or not stat.S_ISDIR(os.lstat(base).st_mode):
+            return False                                 # 57차: 캐시 폴더 자체가 링크·정션·파일이면 보존
+        if rel_inside:                                   # 상태가 폴더 안 파일 하나를 가리킴 → 그 파일만 판정 (같은 검사 적용)
+            names = ["/".join(rel_inside)]
+        else:
+            with os.scandir(base) as it:
+                names = [e.name for e in it]
+    except OSError:
+        return False
+    if not names:
+        return True                                      # 빈 캐시 폴더
+    for n in names:
+        m = _PYC_RX.fullmatch(n) if "/" not in n else None
+        if not m or not _pyc_pairs_source(os.path.join(base, n), os.path.join(src_dir, m.group("mod") + ".py")):
+            return False
+    return True
+
+
+def _regular_file(p: str):
+    """링크·정션·디렉터리가 아닌 일반 파일이면 lstat 결과 · 아니면 None (os.path.isfile 은 링크를 따라가 쓰지 않음)."""
+    try:
+        st = os.lstat(p)
+    except OSError:
+        return None
+    if not stat.S_ISREG(st.st_mode) or _is_link(p):
+        return None
+    return st
+
+
+def _pyc_pairs_source(pyc: str, src: str) -> bool:
+    """57차 검토: .pyc 가 그 원본 .py 에서 만들어진 캐시라는 증거 — 둘 다 일반 파일(링크 X) + pyc 머리(PEP 552)의 원본 정보가 일치.
+    시각 기반(flags 0) = 원본 mtime·크기(각 32비트) 일치 · 해시 기반(flags bit0) = importlib.util.source_hash 일치.
+    머리를 못 읽음·불일치(원본이 바뀐 낡은 캐시 포함) = 증거 부족 → 보존."""
+    import importlib.util
+    import marshal
+    pst, sst = _regular_file(pyc), _regular_file(src)
+    if not pst or not sst:
+        return False
+    # 61차 P1: 머리 magic·허용 flags·본문(code 객체)까지 확인 — 임의 파일이 mtime/크기·해시만 맞춰 통과하던 것.
+    #   지금 인터프리터의 cache_tag 이름(…cpython-3XX.pyc)일 때만 판정 (다른 버전 캐시 = magic 대조 불가 → 증거 부족 → 보존)
+    tag = getattr(sys.implementation, "cache_tag", None)
+    if not tag or not os.path.basename(pyc).endswith("." + tag + ".pyc") and not os.path.basename(pyc).endswith("." + tag + ".opt-1.pyc") \
+            and not os.path.basename(pyc).endswith("." + tag + ".opt-2.pyc"):
+        return False
+    try:
+        with open(pyc, "rb") as f:
+            data = f.read(8 * 1024 * 1024 + 1)
+    except OSError:
+        return False
+    head = data[:16]
+    if len(head) < 16 or len(data) <= 16 or len(data) > 8 * 1024 * 1024:
+        return False                                   # 머리만 있음·지나치게 큼 = 증거 부족
+    if head[:4] != importlib.util.MAGIC_NUMBER:
+        return False
+    flags = int.from_bytes(head[4:8], "little")
+    if flags not in (0, 1, 3):                         # PEP 552: bit0 해시 기반 · bit1 check_source · 그 밖 = 알 수 없는 형식
+        return False
+    try:
+        if type(marshal.loads(data[16:])).__name__ != "code":
+            return False
+    except (ValueError, EOFError, TypeError):
+        return False
+    if flags == 0:
+        mt, sz = int.from_bytes(head[8:12], "little"), int.from_bytes(head[12:16], "little")
+        return mt == (int(sst.st_mtime) & 0xFFFFFFFF) and sz == (sst.st_size & 0xFFFFFFFF)
+    if flags & 0x1:
+        try:
+            with open(src, "rb") as f:
+                return importlib.util.source_hash(f.read()) == head[8:16]
+        except OSError:
+            return False
+    return False
+
+
 def _regenerable(rel: str, repo: str = "") -> bool:
     """무시된 경로 rel 이 «이름 + 다시 만들 수 있다는 증거» 를 둘 다 갖춘 캐시 안에 있나."""
     import fnmatch
@@ -353,8 +436,11 @@ def _regenerable(rel: str, repo: str = "") -> bool:
             if not fnmatch.fnmatch(x, pat):
                 continue
             base = os.path.join(repo, *parts[:i + 1])
-            if glob.glob(os.path.join(glob.escape(base), *ev.split("/"))):
-                return True
+            if not glob.glob(os.path.join(glob.escape(base), *ev.split("/"))):
+                continue
+            if x == "__pycache__":                       # [C]: 이름+옆 소스만으로는 부족 — 파일별 원본 짝 확인
+                return _pycache_regenerable(base, parts[i + 1:])
+            return True
     return False
 
 

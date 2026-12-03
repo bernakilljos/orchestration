@@ -1,0 +1,19 @@
+{
+ "tests": [
+  ".claude/scripts/tests"
+ ],
+ "collect1": {
+  "n": 1772,
+  "rc": 0,
+  "sec": 24.2
+ },
+ "collect2": {
+  "n": 1772,
+  "rc": 0,
+  "sec": 21.4
+ },
+ "only_in_1": [],
+ "only_in_2": [],
+ "diff_count": 0,
+ "dup1": 0
+}

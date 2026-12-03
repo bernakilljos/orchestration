@@ -1,0 +1,36 @@
+{
+ "scenario": "과거 실패 재현 (기존 fixture 시험 7개 파일)",
+ "tested_sha": "3520b9d24574ed7aaa6083d42eb80a8148750e7f",
+ "env": {
+  "os": "Windows-11-10.0.26300-SP0",
+  "python": "3.14.2",
+  "cpu_count": 16,
+  "ram_total_gb": 15.7,
+  "ram_used_pct": 62.7,
+  "python_procs": 8,
+  "claude_procs": 3
+ },
+ "command": "python -X utf8 -m pytest -q -p no:cacheprovider --junitxml=junit.xml (7개 파일)",
+ "at": "2026-12-01T11:51:56+00:00",
+ "artifacts": [
+  {
+   "path": "failure-replay.md",
+   "sha256": "748148f169bd89390c148620a058026d2fb6a2b2b4ad1655de3a8919d5bf2683",
+   "bytes": 2419
+  },
+  {
+   "path": "junit.xml",
+   "sha256": "ba407608af1d339a7ccd67a4cc15dd105eb1c8630c8435be05ce6a71f04e8cfc",
+   "bytes": 48042
+  }
+ ],
+ "units": "시험 건수·초",
+ "sample": "342 passed · 2 skipped",
+ "limits": [
+  "코드 경로 재현 — AI 행동 holdout 독립 판정 아님 (UNKNOWN)"
+ ],
+ "metric_mapping": {
+  "M02": "UNKNOWN (독립 판정 필요)",
+  "M07": "데이터 무결성 시나리오 일부 (격리)"
+ }
+}

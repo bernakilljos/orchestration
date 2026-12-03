@@ -364,7 +364,7 @@ def _urgent_sup(tmp_path, monkeypatch):
     monkeypatch.setattr(sup, "DB", tmp_path / "orca.db")
     sup.ensure_schema()
     order = []
-    monkeypatch.setattr(sup, "execute_goal", lambda gid: order.append((gid, time.perf_counter())) or
+    monkeypatch.setattr(sup, "execute_goal", lambda gid, owner_token=None: order.append((gid, time.perf_counter())) or
                         {"executed": 0, "verified": 0, "failed": 0})
     monkeypatch.setattr(sup, "_count_goal_tasks", lambda gid: 0)
     monkeypatch.setattr(sup, "_all_tasks_verified", lambda gid: False)
@@ -1683,8 +1683,9 @@ def _impact_repo(tmp_path):
     (r / "tests").mkdir()
     (r / "lib" / "core_util.py").write_text("def f():\n    return 1\n", encoding="utf-8")
     (r / "lib" / "mid-layer.py").write_text("import core_util\n", encoding="utf-8")         # 1단계 호출자
-    (r / "app_entry.py").write_text("# runs lib/mid-layer.py\n", encoding="utf-8")        # 2단계 호출자 (이름 변형 -)
-    (r / "tests" / "test_app.py").write_text("# exercises app_entry\n", encoding="utf-8")
+    # R375 개선 12·13: 주석은 의존이 아니므로 2단계 호출자는 실제 코드 참조(경로 문자열 실행)로 둔다 (이름 변형 -)
+    (r / "app_entry.py").write_text('import subprocess\nsubprocess.run(["python", "lib/mid-layer.py"])\n', encoding="utf-8")
+    (r / "tests" / "test_app.py").write_text("import app_entry  # exercises app_entry\n", encoding="utf-8")
     (r / "tests" / "test_unrelated.py").write_text("x = 1\n", encoding="utf-8")
     _git(r, "init", "-q")
     _git(r, "add", "-A")
@@ -1845,6 +1846,7 @@ def test_regression_gate_memory_throttle_end_to_end(tmp_path, monkeypatch):
     assert res["memory_wait"]["percent"] == 74 and time.time() - t0 >= 0.5
     monkeypatch.setattr(sb, "commit_memory", lambda: {"measured": True, "percent": 95})
     monkeypatch.setenv("ORCA_GATE_MEM_WAIT_SEC", "1")
+    monkeypatch.setenv("REGRESSION_GATE_NO_REUSE", "1")   # R375 개선 30: 같은 트리 통과 결과 재사용을 끄고 throttle 경로만 시험
     res = iv.regression_gate(r)
     assert res["status"] == "blocked" and "보류" in res["reason"] and not res.get("summary"), res   # 시험 생략 PASS 아님
     stamp = json.loads((r / iv.REGRESSION_STAMP).read_text(encoding="utf-8"))
@@ -1876,7 +1878,9 @@ def test_memory_wait_skips_only_when_absolute_headroom_is_enough(monkeypatch):
     assert out is None and dt < 0.5 and "여유 충분" in res["memory_wait"]["reason"]
     low = {"percent": 87.5, "free_gb": 3.22, "phys_free_gb": 2.3}                       # 물리 여유 부족 (강제 종료 시점 값)
     out, res, dt = run(low)
-    assert out is None and dt >= 0.9 and "reason" not in res["memory_wait"], low       # 기다린 뒤 순차 진행 (종전)
+    # 기다린 뒤 순차 진행 (종전) → 64차 P0: 예상 최대 사용량보다 여유가 작으면 대기 함수는 보류 사유를 돌려주고
+    #   regression_gate 가 그 사유를 보고 분할 실행으로 전환 (강제 종료 시점 값에서 그대로 진행하지 않음)
+    assert out and "예상 최대 사용량" in out and dt >= 0.9 and "여유 부족" in res["memory_wait"]["reason"], low
     # R375 독립 검토 864fda9d: commit 여유가 공통 최소값(min_commit_free_gb 2GB) 미만이면 대기 만료 뒤에도 진행하지 않는다
     #   (종전: 87.5% · 여유 1.2GB 를 기다린 뒤 그대로 진행 = 절대 여유 부족 무시 · memory_gate 는 같은 값에서 이미 거부)
     out, res, dt = run({"percent": 87.5, "free_gb": 1.2, "phys_free_gb": 4.66})
@@ -2007,8 +2011,10 @@ def test_merge_to_target_only_option_limits_changes(tmp_path):
     r = run("--only", ".claude/commands/approvals.md", "--apply")
     assert r.returncode == 0 and "kit-only" in r.stdout, r.stdout + r.stderr
     files = sorted(p.relative_to(tgt).as_posix() for p in tgt.rglob("*") if p.is_file() and "backups" not in p.parts)
+    # R375 44차: 대상 쪽 공통 잠금 파일(.claude/state/kit-merge.lock)은 대상 도구와의 잠금 계약 파일로 함께 남는다 (manifest 와 같은 폴더)
     assert files == [".claude/commands/approvals.md", ".claude/commands/reject.md", ".claude/settings.json",
-                     ".claude/state/kit-merge-manifest.json"], files
+                     ".claude/state/kit-merge-manifest.json", ".claude/state/kit-merge-provenance.json",
+                     ".claude/state/kit-merge.lock"], files   # 45차: 원본 blob ↔ 쓴 바이트 기록(provenance)도 manifest 옆
     assert (tgt / ".claude" / "settings.json").read_text(encoding="utf-8") == '{"x": 1}\n'
     r2 = run("--only", ".claude/commands/reject.md", "--apply")
     assert r2.returncode == 1 and "target-custom" in r2.stdout
@@ -2331,7 +2337,8 @@ def test_r352_memory_need_from_measured_history_and_watch(monkeypatch):
     out, res, dt = run({"percent": 85.0, "free_gb": 6.0, "phys_free_gb": 8.0}, [3.0])    # 여유 6 ≥ 필요 5 → 즉시
     assert out is None and dt < 0.5 and "여유 충분" in res["memory_wait"]["reason"]
     out, res, dt = run({"percent": 85.0, "free_gb": 4.0, "phys_free_gb": 8.0}, [3.0])    # 고정 2.0 이면 통과했을 값 → 이력상 부족 → 대기
-    assert out is None and dt >= 0.9 and "reason" not in res["memory_wait"]
+    # 64차 P0: 대기 뒤에도 이력상 필요량(5.0)보다 작으면 보류 사유 반환 (게이트는 분할 실행으로 전환 · 종전 = 그대로 진행)
+    assert out and "예상 최대 사용량" in out and dt >= 0.9 and "여유 부족" in res["memory_wait"]["reason"]
     out, res, dt = run({"percent": 92.0, "free_gb": 9.0, "phys_free_gb": 9.0}, [0.5])    # 90%+ = 여유와 무관하게 보류
     assert out and "보류" in out
     monkeypatch.delenv("ORCA_GATE_MEM_ABSOLUTE", raising=False)

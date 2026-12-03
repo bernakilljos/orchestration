@@ -54,6 +54,7 @@ PRE = [
     ("prevent-emoji-in-code", "prevent_emoji_in_code", "Edit|Write", 3, None),
     ("prevent-version-suffix", "prevent_version_suffix", "Edit|Write", 3, None),
     ("scope-lock", "scope_lock", "Edit|Write", 3, None),
+    ("session-write-guard", "session_write_guard", "Edit|Write", 5, "pre"),   # R375 개선 8: 다른 세션 미커밋 파일 쓰기 보류
     ("ensure-ps1-bom", "ensure_ps1_bom", "Bash|PowerShell", 3, None),
     ("block-screen-capture", "block_screen_capture", "Bash|PowerShell", 3, None),
     ("block-visible-windows", "block_visible_windows", "Bash", 60, None),
@@ -80,6 +81,7 @@ POST = [
     ("check-js-syntax", "check_js_syntax", "Edit|Write", 5, None),
     ("check-html-balance", "check_html_balance", "Edit|Write", 5, None),
     ("enforce-file-naming", "enforce_file_naming", "Edit|Write", 60, None),
+    ("session-write-guard", "session_write_guard", "Edit|Write", 5, "post"),  # R375 개선 8: 세션별 쓴 파일 기록
     ("hook-09-ocr-verify", "hook_09_ocr_verify", "Bash", 60, None),
     # 2026-11-09: 소비된 승인의 실행 결과 기록 (승인 소비 ≠ 실행 성공) · 실패·중단은 PostToolUse 가 안 와 consumed/running = 결과 미확인
     ("approval-gate-result", "approval_gate_detect", "Bash|PowerShell", 5, "post"),
@@ -146,6 +148,7 @@ def _load_module(modname: str):
 
 
 def _run_one(ctx, modname: str, action, box: dict) -> None:
+    c0 = time.thread_time()                     # R375 개선 19: 이 훅 스레드가 실제로 쓴 CPU 시간 (벽시계와 분리)
     try:
         mod = _load_module(modname)
         box["out"] = mod.run_action(ctx, action) if action else mod.run(ctx)
@@ -153,6 +156,74 @@ def _run_one(ctx, modname: str, action, box: dict) -> None:
         box["err"] = f"{type(e).__name__}: {e}"
         import traceback  # R375 23차: 실패 때만 불러옴 (매 도구 호출 약 46ms 불러오기 비용 제거)
         box["tb"] = traceback.format_exc(limit=3).strip().splitlines()[-1]
+    finally:
+        box["cpu_ms"] = (time.thread_time() - c0) * 1000
+
+
+def _child_cpu_ms(proc):
+    """끝난 자식 프로세스의 CPU 시간(사용자+커널, ms) — Windows 는 Popen 이 쥔 핸들로 GetProcessTimes · 그 외/실패 = None (미측정)."""
+    if os.name != "nt" or proc is None:
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+        h = getattr(proc, "_handle", None)
+        if h is None:
+            return None
+        ft = [wintypes.FILETIME() for _ in range(4)]
+        if not ctypes.windll.kernel32.GetProcessTimes(wintypes.HANDLE(int(h)), *[ctypes.byref(x) for x in ft]):
+            return None
+        val = lambda f: ((f.dwHighDateTime << 32) | f.dwLowDateTime) / 10000.0
+        return val(ft[2]) + val(ft[3])
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _peak_rss_mb():
+    """이 디스패처 프로세스의 최대 메모리(MB) — Windows PeakWorkingSetSize · POSIX ru_maxrss · 실패 = None."""
+    try:
+        if os.name == "nt":
+            import ctypes
+            from ctypes import wintypes
+
+            class _PMC(ctypes.Structure):
+                _fields_ = [("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD), ("PeakWorkingSetSize", ctypes.c_size_t),
+                            ("WorkingSetSize", ctypes.c_size_t), ("a", ctypes.c_size_t), ("b", ctypes.c_size_t),
+                            ("c", ctypes.c_size_t), ("d", ctypes.c_size_t), ("PagefileUsage", ctypes.c_size_t),
+                            ("PeakPagefileUsage", ctypes.c_size_t)]
+            pmc = _PMC()
+            pmc.cb = ctypes.sizeof(pmc)
+            k = ctypes.windll.kernel32
+            k.GetCurrentProcess.restype = wintypes.HANDLE
+            gpmi = ctypes.windll.psapi.GetProcessMemoryInfo
+            # 인자 형식 지정 필수 — 없으면 의사 핸들(-1)이 int 변환 OverflowError (실측) → 늘 None 이었다
+            gpmi.argtypes = [wintypes.HANDLE, ctypes.POINTER(_PMC), wintypes.DWORD]
+            if gpmi(k.GetCurrentProcess(), ctypes.byref(pmc), pmc.cb):
+                return round(pmc.PeakWorkingSetSize / 2 ** 20, 1)
+            return None
+        import resource
+        return round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024, 1)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _write_resource_log(event: str, tname: str, total_ms: float, cpu: list, outcomes=None, cid: str = "") -> None:
+    """R375 개선 19: 훅별 [벽시계 ms, CPU ms] + 디스패처 최대 메모리 → .claude/logs/hook-resource.jsonl (5MB 넘으면 .1 로 1개만 보관)."""
+    try:
+        p = os.path.join(ROOT, ".claude", "logs", "hook-resource.jsonl")
+        if os.path.exists(p) and os.path.getsize(p) > 5 * 1024 * 1024:
+            os.replace(p, p + ".1")
+        row = {"at": round(time.time(), 3), "event": event, "tool": tname, "total_ms": round(total_ms, 1),
+               "peak_rss_mb": _peak_rss_mb(),
+               "hooks": {n: [round(w, 1), (round(c, 1) if isinstance(c, (int, float)) else None)] for n, w, c in cpu},
+               # 62차 M06: 이름 dict 는 같은 hook 2회 호출을 하나로 합쳐 중복 검출 불가 → 호출 단위 순서·결과·상관 ID 보존
+               "cid": cid or None,
+               "calls": [{"seq": i, "name": n, "wall_ms": round(w, 1), "cpu_ms": (round(c, 1) if isinstance(c, (int, float)) else None),
+                          "outcome": (outcomes[i] if outcomes and i < len(outcomes) else None)} for i, (n, w, c) in enumerate(cpu)]}
+        with open(p, "a", encoding="utf-8") as f:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    except Exception:  # noqa: BLE001 — 계측 실패가 도구 실행을 막지 않게
+        pass
 
 
 def _spawn_start(sp, raw_bytes: bytes) -> dict:
@@ -521,6 +592,22 @@ def _stop_main(event: str) -> int:
     elif others:
         mrc, mout, _merr, _plain = _merge(others)
         out = mout
+    # 2026-11-30: Claude Code 새 버전이 설치됐는데 이 세션은 옛 버전이면, 재시작 안전 시점(백그라운드 작업 0)에만 한 줄 알림
+    #   (자동 재시작은 하지 않음 — 세션·백그라운드 작업 강제 종료 · 판정 정본 prompt/update_notice.py · 실패해도 Stop 영향 없음)
+    if rc == 0:
+        upd = None
+        try:
+            from pathlib import Path
+            from update_notice import notice as _update_notice
+            upd = _update_notice(_as_json(raw_bytes.decode("utf-8", "replace")) or {},
+                                 Path(os.environ.get("CLAUDE_PROJECT_DIR") or ROOT))
+        except Exception as e:  # noqa: BLE001
+            problems.append(f"update-notice 실패: {type(e).__name__}")
+        if upd:
+            j = _as_json(out) if out else {}
+            j = j if isinstance(j, dict) else {}
+            j["systemMessage"] = (str(j["systemMessage"]) + "\n" if j.get("systemMessage") else "") + upd
+            out = json.dumps(j, ensure_ascii=False)
     if out:
         sys.stdout.buffer.write(_enc(out))
         sys.stdout.buffer.flush()
@@ -553,6 +640,8 @@ def main(argv) -> int:
     entries = [h for h in TABLE[event] if re.fullmatch(h[2], tname)]
     results: list = []  # [(name, Result|None)]
     timings: list = []
+    cpu: list = []      # 개선 19: (name, 벽시계 ms, CPU ms|None)
+    outcomes: list = []  # 62차: cpu 와 같은 순서의 결과 (ok·block(정책 차단 rc 2)·error(실행 오류)·timeout·spawn)
     problems: list = []
     spawns: list = []  # (index, name, box, timeout)
 
@@ -569,6 +658,10 @@ def main(argv) -> int:
         th.join(float(tmo) + 3.0)
         ms = (time.perf_counter() - t0) * 1000
         timings.append((name, ms))
+        cpu.append((name, ms, box.get("cpu_ms") if not th.is_alive() else None))
+        outcomes.append("timeout" if th.is_alive() else "error" if "err" in box else
+                        "spawn" if isinstance(box.get("out"), Spawn) else
+                        ("block" if getattr(box.get("out"), "rc", 0) == 2 else "ok"))
         if th.is_alive():
             problems.append(f"TIMEOUT {name}: {tmo}s 초과 (결과 버림)")
             results.append((name, None))
@@ -590,6 +683,8 @@ def main(argv) -> int:
         remain = min(tmo - (now - sb.get("t0", now)), max(1.0, TOTAL_BUDGET_SEC + 5 - (now - t_start)))
         res, perr = _spawn_collect(sb, remain)
         timings.append((name + "[spawn]", (time.perf_counter() - sb.get("t0", t_start)) * 1000))
+        cpu.append((name + "[spawn]", timings[-1][1], _child_cpu_ms(sb.get("proc"))))
+        outcomes.append("error" if perr else ("block" if getattr(res, "rc", 0) == 2 else "ok"))
         if perr:
             problems.append(f"SPAWN {name}: {perr}")
         results[idx] = (name, res)
@@ -620,6 +715,11 @@ def main(argv) -> int:
         lines.append(f"[{ts_iso_tz()}]   plain-stdout(JSON 과 병합 불가로 로그만): " + " | ".join(
             s.strip().replace("\n", " / ")[:200] for s in plain))
     write_dispatch_log(os.path.join(ROOT, ".claude", "logs", "tool-dispatch.log"), lines)
+    try:
+        _cid = str(json.loads(raw or "{}").get("tool_use_id") or "")[:64]
+    except Exception:  # noqa: BLE001
+        _cid = ""
+    _write_resource_log(event, tname, total, cpu, outcomes, _cid)
     if event == "post" or (event == "pre" and rc == 2):   # §78 도구 시도 기록 (성공 = post · 차단 = pre rc 2 · 실패 = PostToolUseFailure)
         try:
             from _common import trace_emit

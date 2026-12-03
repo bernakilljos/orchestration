@@ -272,6 +272,83 @@ def hash_content(content: str, length: int = 16) -> str:
     """
     return hashlib.sha256(content.encode('utf-8')).hexdigest()[:length]
 
+
+_RX_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def _valid_date(s: str) -> bool:
+    """66차: 형식뿐 아니라 실제 달력 날짜인지 (2026-02-30 = 거짓)."""
+    if not _RX_DATE.match(s or ""):
+        return False
+    try:
+        datetime.strptime(s, "%Y-%m-%d")
+        return True
+    except ValueError:
+        return False
+_RX_SLUG = re.compile(r"^[A-Za-z0-9_-]+$")
+
+
+def memory_validity(fm: Dict[str, Any], today: Optional[str] = None, lookup=None) -> Dict[str, Any]:
+    """65차: 메모리 사실의 시간 유효성 판정 (Graphiti valid_to 원칙 · recall-memory·lookup-rule 공통 정본).
+
+    valid_until = 그 사실이 더 이상 참이 아니게 된 날(그날 포함 무효). superseded_by = 대체한 메모리 이름(또는 외부 참조 문구).
+    state: current(현재) · scheduled(대체 예정 — 아직 현재) · superseded(대체됨) · expired(만료 — 대체 없음)
+    lookup(name) -> frontmatter dict | None: 대체 체인을 따라가 현재 사실까지 (순환·없는 대상 = problem 기록 · 최대 10단계).
+    이름 형식([A-Za-z0-9_-])이 아닌 대체 대상은 외부 참조(예: 'CLAUDE.md §3.2')로 보고 존재 검사를 하지 않는다."""
+    today = today or datetime.now().strftime("%Y-%m-%d")
+    vu = str(fm.get("valid_until") or "").strip()
+    sup = str(fm.get("superseded_by") or "").strip()
+    out: Dict[str, Any] = {"state": "current", "label": "", "chain": [], "problem": None, "lower_rank": False}
+    bad_date = bool(vu) and not _valid_date(vu)
+    if bad_date:
+        out["problem"] = "bad_date"
+    due = (not vu) or bad_date or vu <= today       # 날짜 형식 오류 = 보수적으로 이미 지난 것으로 본다
+    if sup and not due:
+        out.update(state="scheduled", label="[대체 예정 %s → %s] " % (vu, sup))
+        return out
+    if sup:
+        chain, seen, cur = [sup], set(), sup
+        while lookup is not None and _RX_SLUG.match(cur):
+            if len(chain) > 10:
+                out["problem"] = "depth_exceeded"          # 66차: 10단계 초과를 문제 없음으로 끝내지 않음
+                break
+            if cur in seen:
+                out["problem"] = "cycle"
+                break
+            seen.add(cur)
+            nxt = lookup(cur)
+            if nxt is None:
+                out["problem"] = out["problem"] or "missing"
+                break
+            n_sup = str(nxt.get("superseded_by") or "").strip()
+            n_vu = str(nxt.get("valid_until") or "").strip()
+            if n_vu and not _valid_date(n_vu):
+                out["problem"] = "target_bad_date"
+                break
+            if not n_sup:
+                if n_vu and n_vu <= today:
+                    out["problem"] = "target_expired"      # 66차: 대체 대상이 대체 없이 만료 — 현재 사실처럼 끝내지 않음
+                break                                   # 대상이 현재 사실
+            if n_vu and n_vu > today:
+                break                                   # 대상이 아직 대체 예정 = 현재 사실
+            if n_sup in chain:
+                out["problem"] = "cycle"
+                break
+            chain.append(n_sup)
+            cur = n_sup
+        out["chain"] = chain
+        note = {"missing": " (대체 대상 확인 불가)", "cycle": " (대체 순환)", "bad_date": " (날짜 형식 오류)",
+                "target_expired": " (대체 대상도 만료)", "target_bad_date": " (대체 대상 날짜 오류)",
+                "depth_exceeded": " (대체 체인 10단계 초과)"}.get(out["problem"], "")
+        out.update(state="superseded", lower_rank=True,
+                   label="[대체됨 %s → %s]%s " % (vu or "?", " → ".join(chain), note))
+        return out
+    if vu and (bad_date or vu <= today):
+        out.update(state="expired", lower_rank=True,
+                   label="[만료 %s]%s " % (vu, " (날짜 형식 오류)" if bad_date else ""))
+    return out
+
+
 if __name__ == '__main__':
     # Test
     log('INFO', 'common.py loaded')

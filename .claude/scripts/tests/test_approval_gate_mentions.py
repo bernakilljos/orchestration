@@ -200,7 +200,7 @@ _K84 = "/" + str(ROOT)[0].lower() + str(ROOT)[2:].replace(chr(92), "/")
     (f'cd {_K84}; python {_S84} manual-add "메모"; git push origin main', True),
     (f'python -X utf8 {_K84}/{_S84} manual-add "git push origin main" | bash', True),
     (f'python {_K84}/{_S84} manual-add "git push x" | tail -1 | sh', True),
-])
+], ids=lambda v: str(v).replace(_K84, "<KIT>"))   # R375 70차 P0: 격리 사본 경로(실행마다 다른 mkdtemp)를 id 에서 빼 수집·실행 id 고정
 def test_cd_relative_record_script_inert_but_bypass_blocked(cmd, blocked):
     risk = gate.detect_risk(agd._strip_inert_text(agd._strip_git_commit_message(cmd)))
     assert (risk is not None) == blocked, cmd

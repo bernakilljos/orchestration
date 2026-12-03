@@ -39,6 +39,40 @@ fi
 trap '[ $? -eq 0 ] && [ "$HEAD_NOW" != "unknown" ] && printf "%s" "$HEAD_NOW" > "$STAMP"' EXIT
 echo "=== sync $SOURCE -> $TARGET ==="
 
+# 2026-12-01 R375 개선 20: Stop 훅에서 HEAD 가 바뀔 때마다 kit 전체 robocopy(+ 전체 .bat 정규화)라 p95 30.7초(훅 제한 30초) 실측 →
+#   직전 동기화 커밋이 있으면 그 사이 «커밋된» 바뀐 파일만 커밋 판 그대로 복사(작업 트리 중간 편집 미전파 · 대상 삭제 X 동일)
+#   · 제외 규칙·복사 범위는 전체 동기화와 같게 · 하나라도 실패하거나 판정 불가면 아래 전체 동기화로 (조용한 누락 X)
+PREV="$(cat "$STAMP" 2>/dev/null)"
+if [ "${SYNC_IF_CHANGED:-}" = "1" ] && [ -n "$PREV" ] && [ "$HEAD_NOW" != "unknown" ] \
+    && git -C "$SOURCE" cat-file -e "${PREV}^{commit}" 2>/dev/null \
+    && CHANGED="$(git -C "$SOURCE" diff --name-only --no-renames --diff-filter=ACMT "$PREV" "$HEAD_NOW" 2>/dev/null)"; then
+  N=0; IFAIL=0
+  while IFS= read -r rel; do
+    [ -z "$rel" ] && continue
+    case "$rel" in
+      .git/*|*/node_modules/*|*.pptx|*.png|docs/ini/*|.claude/state/*|.claude/tasks/locks/*|.claude/tasks/done/*|.claude/context-cache/*|.claude_backup_*/*|*/.is-kit-root) continue ;;
+    esac
+    case "$rel" in
+      .claude/*|.claude-plugin/*|plugins/*|outputs/*|setup/*|AGENTS.md|CLAUDE.md|GEMINI.md|guide.txt|install*.bat|install*.ps1) ;;
+      *) continue ;;
+    esac
+    mkdir -p "$(dirname "$TARGET/$rel")" || { IFAIL=1; continue; }
+    if [[ "$rel" == *.bat ]]; then             # 전체 동기화와 같은 CRLF 계약
+      git -C "$SOURCE" show "$HEAD_NOW:$rel" 2>/dev/null | sed 's/\r*$/\r/' > "$TARGET/$rel.kitsync.tmp" \
+        && mv -f "$TARGET/$rel.kitsync.tmp" "$TARGET/$rel" || IFAIL=1
+    else
+      git -C "$SOURCE" show "$HEAD_NOW:$rel" > "$TARGET/$rel.kitsync.tmp" 2>/dev/null \
+        && mv -f "$TARGET/$rel.kitsync.tmp" "$TARGET/$rel" || IFAIL=1
+    fi
+    N=$((N+1))
+  done <<< "$CHANGED"
+  if [ "$IFAIL" -eq 0 ]; then
+    echo "[OK] 증분 동기화 ${N}개 (${PREV:0:8}..${HEAD_NOW:0:8} · 커밋 판 · 대상 삭제 X)"
+    exit 0
+  fi
+  echo "[WARN] 증분 복사 일부 실패 — 전체 동기화로 진행"
+fi
+
 # rsync 있으면 우선
 # 2026-10-26 fix (사용자 명시 defect #1): --delete-after 제거 (대상 파일 삭제 금지)
 #   additive-only: 소스에 없는 파일은 target 에 보존 (운영 target 안전)

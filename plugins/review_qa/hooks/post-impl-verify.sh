@@ -66,7 +66,7 @@ if command -v python &>/dev/null; then
     while IFS= read -r -d '' f; do
       echo "[VERIFY FAIL] Python syntax error: $f"
       ERRORS=$((ERRORS+1))
-    done < <(python -c "
+    done < <(python -X utf8 -c "
 import sys
 for p in sys.argv[1:]:
     try:
@@ -133,7 +133,7 @@ done
 while IFS= read -r -d '' docx; do
   [ -f "$PROJECT_ROOT/$docx" ] || continue
   if [ -f "$PROJECT_ROOT/.claude/scripts/verify-docx-structure.py" ]; then
-    RESULT=$(python "$PROJECT_ROOT/.claude/scripts/verify-docx-structure.py" "$PROJECT_ROOT/$docx" 2>&1 || true)
+    RESULT=$(python -X utf8 "$PROJECT_ROOT/.claude/scripts/verify-docx-structure.py" "$PROJECT_ROOT/$docx" 2>&1 || true)
     if echo "$RESULT" | grep -q 'FAIL'; then
       echo "[VERIFY FAIL] docx structure: $docx"
       echo "$RESULT" | head -5
@@ -141,7 +141,7 @@ while IFS= read -r -d '' docx; do
     fi
   fi
   if [ -f "$PROJECT_ROOT/.claude/scripts/verify-docx-pages.py" ]; then
-    RESULT=$(python "$PROJECT_ROOT/.claude/scripts/verify-docx-pages.py" "$PROJECT_ROOT/$docx" 2>&1 || true)
+    RESULT=$(python -X utf8 "$PROJECT_ROOT/.claude/scripts/verify-docx-pages.py" "$PROJECT_ROOT/$docx" 2>&1 || true)
     if echo "$RESULT" | grep -q 'FAIL'; then
       echo "[VERIFY FAIL] docx pages: $docx"
       echo "$RESULT" | head -5
@@ -153,7 +153,7 @@ done < <(changed_files '\.docx$')
 while IFS= read -r -d '' pptx; do
   [ -f "$PROJECT_ROOT/$pptx" ] || continue
   if [ -f "$PROJECT_ROOT/.claude/scripts/verify-ppt-overflow.py" ]; then
-    RESULT=$(python "$PROJECT_ROOT/.claude/scripts/verify-ppt-overflow.py" 2>&1 || true)
+    RESULT=$(python -X utf8 "$PROJECT_ROOT/.claude/scripts/verify-ppt-overflow.py" 2>&1 || true)
     if echo "$RESULT" | grep -q '\[!\]'; then
       echo "[VERIFY WARN] pptx overflow suspects: $pptx (manual Read tool 검증 권장)"
     fi
@@ -176,7 +176,7 @@ fi
 if [ -f "$PROJECT_ROOT/.claude/scripts/verify-image-whitespace.py" ]; then
   while IFS= read -r -d '' dir; do
     [ -d "$PROJECT_ROOT/$dir" ] || continue
-    RESULT=$(python "$PROJECT_ROOT/.claude/scripts/verify-image-whitespace.py" "$PROJECT_ROOT/$dir" 2>&1 || true)
+    RESULT=$(python -X utf8 "$PROJECT_ROOT/.claude/scripts/verify-image-whitespace.py" "$PROJECT_ROOT/$dir" 2>&1 || true)
     if echo "$RESULT" | grep -q 'WARN'; then
       echo "[VERIFY WARN] PNG whitespace in $dir (≥5% blank)"
     fi

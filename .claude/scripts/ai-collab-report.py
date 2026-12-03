@@ -329,7 +329,8 @@ def _save_state(st: dict) -> None:
 
 def _state() -> dict:
     st = _load(STATE, {})
-    st.setdefault("repository", _repo_slug())
+    if "repository" not in st:                  # 개선 23: setdefault 는 인자를 먼저 계산해 매번 git remote 를 불렀다
+        st["repository"] = _repo_slug()
     st.setdefault("requests", {})
     return st
 
@@ -465,6 +466,22 @@ def cmd_report(rid: str, base: str = "", status: str = "", head_override: str = 
     import hashlib as _h
     sig = _h.sha1(sig.encode("utf-8")).hexdigest()[:12]
     if ent.get("head_commit") == head and ent.get("status") == status and ent.get("items_sig", sig) == sig:
+        # R375 70차 P0-3: 머리 갱신 뒤 차수 절을 덧붙이면 state.report_blob 이 절 추가 전 blob 으로 남았다 (69차 실측 e1824441 ↔ 50196251).
+        #   같은 head·상태 = 보고서를 다시 만들지 않는다(중복 방지 유지) · 단 본문이 바뀌었으면 state 의 report_blob 만 최종 본문으로 갱신
+        #   (재생성·head·base·reported_at 은 그대로 · 수동 state 수정 대신 이 명령이 정본)
+        rpt = COLLAB / "reports" / f"{rid}.md"
+        cur_blob = _git("hash-object", str(rpt)) if rpt.is_file() else ""
+        if cur_blob and ent.get("report_blob") and cur_blob != ent["report_blob"]:
+            prev_blob = ent["report_blob"]
+            ent["report_blob"] = cur_blob
+            ent["report_body_updated_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            ent["reviewed"] = False                  # 75차: 새 본문은 아직 검토 전 (이전 검토 귀속은 head+본문 blob 으로만 — _review_approves)
+            ent.pop("report_pushed_at", None)        # 새 본문은 아직 원격 반영 전 — 다음 확인에서 다시 관측
+            st["requests"][rid] = ent
+            _save_state(st)
+            print(f"[ai-collab] 본문 갱신 기록 — {rid} report_blob {prev_blob[:8]} → {cur_blob[:8]} "
+                  f"(head {head[:8]}·{status} 그대로 · 보고서 재생성 X)")
+            return 0
         print(f"[ai-collab] 변경 없음 — {rid} 는 이미 {head[:8]}·{status} 로 보고됨 (중복 생성 X)")
         return 0
     if mine:
@@ -540,8 +557,15 @@ def cmd_report(rid: str, base: str = "", status: str = "", head_override: str = 
             print(f"[ai-collab] 경고: head {head[:8]} 는 {p} 의 지금 판(원격 {src[:8] or '확인 불가'})에 대한 응답 계약 미충족 — "
                   "그 판을 받기 전 커밋·리뷰가 본 커밋과 같음·출처 확인 불가 중 하나 → 재전달됩니다 "
                   "(판을 병합한 뒤의 작업 커밋으로 보고)", file=sys.stderr)
+    # 52차 P0: ⓐ 종전은 _ack·_save_state 뒤 inflight 에서 판을 읽어, ACK 로 inflight 에서 빠진 판의 보고 단계가 누락됐다 →
+    #   ACK 전에 받은 판(경로·전체 blob·세션·attempt)을 캡처 ⓑ 보고서 blob 을 남겨 실제 원격 반영(push)은 다음 확인에서 별도 이벤트
+    _eps = [_ep(_p, _e.get("blob", ""), _e.get("sid", ""), _e.get("n", 0))
+            for _p, _e in ((f".ai-collab/{_k}/{rid}.md", (st.get("inflight", {}).get(f".ai-collab/{_k}/{rid}.md") or {}))
+                           for _k in ("reviews", "requests")) if _e.get("blob")]
+    _rb = _git("hash-object", str(out))
     st["requests"][rid] = {"head_commit": head, "base_commit": base, "range_tip": tip, "status": status,
                            "report": f"reports/{rid}.md", "reported_at": now, "reviewed": False, "items_sig": sig,
+                           **({"report_blob": _rb, "report_eps": _eps} if _rb else {}),
                            **({"answered": answered} if answered else {}),
                            **({"head_override": True, "head_override_reason": reason} if head_override else {})}
     st["last_head"] = tip          # 마지막 «작업» 커밋 · 이 보고서를 올리는 게시 커밋(.ai-collab/ 만 변경)은 그 뒤에 생긴다
@@ -555,7 +579,10 @@ def cmd_report(rid: str, base: str = "", status: str = "", head_override: str = 
             else:                                # R375 40차 P1: 전체판 검증 필요 판 = read 증거 없으면 확정 X (보고는 게시)
                 print(f"[ai-collab] 처리 확정 보류: {rpath} 는 전체판 검증 필요 — `read {rpath}` 로 전체판을 받은 뒤 ack",
                       file=sys.stderr)
-    _save_state(st)
+    _save_state(st)                                      # 실패 = 예외 → report-generated 기록 X
+    for _e in _eps:
+        _tk = _round_tokens(_e)                          # 개선 18: 전달→보고 구간 토큰 (미측정 = None)
+        _timeline_ep("report-generated", _e, status=status, head=head[:12], report_blob=_rb[:12], tokens=_tk)
     cmd_queue(quiet=True)    # R354: 보고 직후 남은 일 큐 갱신
     print(f"[ai-collab] {out.relative_to(ROOT)} · {base[:8]}..{head[:8]} · 파일 {len(files)} · 상태 {status}")
     return 0
@@ -686,9 +713,11 @@ def _frontmatter(txt: str):
     return None                                    # 닫는 --- 없음
 
 
-def _review_approves(rid: str, head: str) -> bool:
+def _review_approves(rid: str, head: str, body_blob: str = "") -> bool:
     """reviews/<rid>.md 맨 앞 YAML 머리의 verdict 가 approved 이고 reviewed_commit(40자 SHA)이 보고서 head_commit 과 같을 때만 True.
-    본문·인용문 값·중복 키·누락·잘못된 값·다른(이전) 커밋 검토·파일 없음 = False (보고서 유지)."""
+    본문·인용문 값·중복 키·누락·잘못된 값·다른(이전) 커밋 검토·파일 없음 = False (보고서 유지).
+    R375 75차 P0: body_blob 을 주면(같은 head 에서 본문이 갱신된 보고서) 검토 머리의 reviewed_report_blob 이 그 본문 blob 과 같아야 —
+      head 만 같은 이전 승인을 새 본문 승인으로 보지 않는다 (값 없음·다름 = False)."""
     p = COLLAB / "reviews" / f"{rid}.md"
     try:
         fm = _frontmatter(p.read_text(encoding="utf-8", errors="replace"))
@@ -700,7 +729,9 @@ def _review_approves(rid: str, head: str) -> bool:
     commit = fm.get("reviewed_commit", "")
     if verdict not in _VERDICTS or verdict != "approved":   # changes_requested·pending·오타 = 보존
         return False
-    return bool(_SHA40.fullmatch(commit)) and commit == head   # R329: 전체 40자 SHA 정확 일치
+    if not (bool(_SHA40.fullmatch(commit)) and commit == head):   # R329: 전체 40자 SHA 정확 일치
+        return False
+    return not body_blob or fm.get("reviewed_report_blob", "") == body_blob
 
 
 @_locked
@@ -710,7 +741,8 @@ def cmd_prune() -> int:
     gone = []
     for rid, ent in list(st["requests"].items()):
         # R329 (외부 검토): 검토 파일이 «있기만» 하면 지우던 것 → 명시 승인 + 승인한 커밋 = 이 보고서 커밋일 때만
-        if _review_approves(rid, ent.get("head_commit", "")) and ent.get("status") == "PASS" and ent.get("report"):
+        body = ent.get("report_blob", "") if ent.get("report_body_updated_at") else ""   # 75차: 본문 갱신 뒤 = 그 본문을 본 승인만
+        if _review_approves(rid, ent.get("head_commit", ""), body) and ent.get("status") == "PASS" and ent.get("report"):
             p = COLLAB / ent.get("report", f"reports/{rid}.md")
             if p.is_file() and p.resolve().is_relative_to((COLLAB / "reports").resolve()):
                 p.unlink()
@@ -1096,7 +1128,8 @@ def _delivery_text(st: dict, path: str, blob: str, prev_inflight: str = "") -> s
     last = full.rfind("\n## ")
     tail = full[last + 1:] if last > fm_end else full[-_DELIVER_MAX:]
     cut = len(tail) > _DELIVER_DIFF_MAX
-    return (f"{note}{' [전체판 검증 필요]' if cut else ''} 머리말 + 마지막 절만{' (마지막 절도 잘림)' if cut else ''}\n"
+    # R375 41차 검토 P0: 이 경로는 비교할 이전 판이 없어 본문 가운데를 통째로 뺀다 → 마지막 절이 짧아도 항상 전체판 요구
+    return (f"{note} [전체판 검증 필요] 머리말 + 마지막 절만{' (마지막 절도 잘림)' if cut else ''}\n"
             + full[:fm_end].rstrip() + "\n…\n" + tail[:_DELIVER_DIFF_MAX])
 
 
@@ -1123,15 +1156,28 @@ def cmd_poll() -> int:
     # R375 39차 검토: 잠금 밖에서 reflog·작업 커밋을 미리 계산해 두고(_PCACHE) 잠금 안에서는 재사용 · 끝나면 비움
     _PCACHE.clear()
     _PCACHE["on"] = True                         # 재사용은 이 poll 안에서만 (다른 명령·다음 poll 은 새로 계산)
+    _POLL_POST.clear()
     try:
         _work_head()
-        return _poll_apply()
+        rc = _poll_apply()
     finally:
         _PCACHE.clear()
+    post = dict(_POLL_POST)
+    _POLL_POST.clear()
+    reported, busy = post.get("reported") or [], post.get("busy")
+    left = cmd_queue(quiet=True) if reported else 0   # R354: 다시 깨우지 않는 대신 남은 일을 재개 큐에 남김 (개선 23: 잠금 밖)
+    if busy is not None:
+        print(f"[ai-collab] 새 요청·검토 없음{f' (처리 중 {len(busy)}건: ' + ' '.join(busy) + ')' if busy else ''}"
+              f"{f' (보고됨·미확정 {len(reported)}건 · ' + (f'남은 실행 가능 항목 {left} → next-actions collab)' if left >= 0 else '재개 큐 기록 실패 — stderr·state.json queue_error)') if reported else ''}")
+    return rc
+
+
+_POLL_POST: dict = {}   # 개선 23: 잠금 안 판정 결과 → 잠금 밖 후처리(큐 갱신·출력)
 
 
 @_locked
 def _poll_apply() -> int:
+    _PENDING_DELIV.clear()
     st = _state()
     seen = st.setdefault("seen", {})
     inflight = st.setdefault("inflight", {})
@@ -1225,10 +1271,22 @@ def _poll_apply() -> int:
                "wh": _work_head(), "sid": _session_tag()}
         if frr or (same and cur.get("frr")):
             ent["frr"] = True
-        if same and cur.get("read_blob") == blob:
-            ent["read_blob"] = blob
+        if same and cur.get("read_blob") == blob and cur.get("read_sid", "") == ent["sid"]:   # 41차: 같은 세션 재전달만 승계
+            ent["read_blob"], ent["read_sid"] = blob, ent["sid"]
         inflight[path] = ent
         changed = True
+        _e = _ep(path, blob, ent["sid"], ent["n"])
+        _PENDING_DELIV.append(_e)
+        _timeline_ep("delivery-attempt", _e, redelivery=same)   # 52차: 상태 저장·출력 전 = 시도 (전달 확정 아님)
+    # 52차 P0: 보고서의 원격 반영 관측 — 원격 reports/<ID>.md blob = 보고 때 남긴 blob 이면 report-pushed (1회)
+    #   53차: 이 시각은 실제 push 시각이 아니라 «다음 확인에서 원격에서 본 시각»(observed) · 출력 flush 도 소비자 ACK 가 아님
+    for _rid, _ent in (st.get("requests") or {}).items():
+        if isinstance(_ent, dict) and _ent.get("report_blob") and not _ent.get("report_pushed_at") and \
+                _report_blobs().get(f".ai-collab/reports/{_rid}.md") == _ent["report_blob"]:
+            _ent["report_pushed_at"] = now.isoformat(timespec="seconds")
+            changed = True
+            for _e in _ent.get("report_eps") or []:
+                _timeline_ep("report-pushed", _e, report_blob=_ent["report_blob"][:12], basis="원격 관측 시각(실제 push 시각 아님)")
     _gc_save()
     _write_pending_cache([f"- {'리뷰' if '/reviews/' in p else '지시'} {Path(p).stem}: 미처리 (`{p}`)"
                           for p in [x["path"] for x in new] + busy], ok=True)
@@ -1239,14 +1297,19 @@ def _poll_apply() -> int:
     for p in unread:
         print(f"[ai-collab] 읽기 실패 — {p} {remote.get(p, '')[:8]} 원문을 읽지 못했거나 blob 해시 불일치 (전달·수신 기록 안 함 · 다음 주기 재시도)",
               file=sys.stderr)
-    left = cmd_queue(quiet=True) if reported else 0   # R354: 다시 깨우지 않는 대신 남은 일을 재개 큐에 남김
+    # R375 개선 23 (2026-12-01): 재개 큐 갱신(cmd_queue · 자식 프로세스 최대 30초)과 «새 요청 없음» 출력은 잠금 밖(cmd_poll)으로 —
+    #   종전은 state 잠금을 쥔 채 실행해 그동안 report·ack 가 기다렸다 · 판정·기록 결과는 그대로 넘긴다
+    _POLL_POST["reported"] = list(reported)
     if not new and unread:
         return 2                               # 읽기 실패 = 실패 (정상 무변경 3 과 구별 · wait 는 다음 주기 재시도)
     if not new:
-        print(f"[ai-collab] 새 요청·검토 없음{f' (처리 중 {len(busy)}건: ' + ' '.join(busy) + ')' if busy else ''}"
-              f"{f' (보고됨·미확정 {len(reported)}건 · ' + (f'남은 실행 가능 항목 {left} → next-actions collab)' if left >= 0 else '재개 큐 기록 실패 — stderr·state.json queue_error)') if reported else ''}")
+        _POLL_POST["busy"] = list(busy)
         return 3
     print(json.dumps(new, ensure_ascii=False, indent=1))
+    sys.stdout.flush()                                   # 출력 실패 = 예외 → delivered 기록 X
+    for _e in _PENDING_DELIV:                            # 52차: 상태 저장·출력까지 성공한 판만 «전달됨»
+        _timeline_ep("delivered", _e)
+        _LAST_DELIVERED.append(_e)
     return 0
 
 
@@ -1267,6 +1330,177 @@ def _open_queue() -> list:
     return out
 
 
+_REVIEW_ITEM_RX = re.compile(r"^\s*[-*]\s*(P[0-3])\b[\s:.)\-]*(\S.*)$", re.M)
+# 61차 P0: «## …검토» 만 인식해 58~60차 «사용자 추가 지시» 절과 번호 목록·필수 산출물 줄이 큐에서 빠지던 것
+_REVIEW_HEAD_RX = re.compile(r"(?m)^## .*(?:검토|지시)")
+_REVIEW_NUM_RX = re.compile(r"^\s*(\d{1,2})\.\s+(\S.*)$", re.M)
+_REVIEW_REQ_RX = re.compile(r"^\s*(다음 보고 필수|산출물|실행 순서)\s*[:：]\s*(\S.*)$", re.M)
+_RID_RX = re.compile(r"[A-Z]{1,2}\d{1,6}")
+# 57차 검토: 외부 승인·사용자 증거가 필요한 지시를 모두 [claude] 로 분류하지 말 것 (보수적 단서 — 맞으면 external)
+_EXTERNAL_HINT = re.compile(r"(사용자\s*(?:승인|결정|캡처|화면\s*캡처)\s*(?:필요|후|대기)|유료\s*(?:호출|API)\s*(?:승인|필요)|"
+                            r"운영\s*DB\s*(?:변경|스키마)\s*승인|대상\s*PC\s*에서\s*(?:확인|실측))")
+
+
+def _norm_text(t: str) -> str:
+    return " ".join((t or "").split())
+
+
+def review_items(text: str, answered_text: str = "") -> list:
+    """R375 [F]·57차: 검토 지시 줄 `- P0/P1/P2/P3 …` → [(우선순위, 정규화한 전체 글)] (150자 절단 없음 — 표시만 줄임).
+    대상 절 = 마지막 보고가 답한 검토 판(answered_text)에 없던 «## …검토» 절 전부 (보고 뒤 여러 회차가 쌓여도 이전 미완료 지시가
+    사라지지 않음) · 답한 판을 모르면 최신 절만 (옛 회차 대량 유입 방지)."""
+    body = text.replace("\r\n", "\n")
+    heads = [m.start() for m in re.finditer(_REVIEW_HEAD_RX, body)]   # 61차: «사용자 추가 지시» 절도 포함
+    if not heads:
+        secs = [body]
+    else:
+        bounds = heads + [len(body)]
+        allsec = []
+        for i, s in enumerate(heads):
+            nxt = re.search(r"(?m)^## ", body[s + 3:bounds[i + 1]] if i + 1 < len(heads) else body[s + 3:])
+            e = s + 3 + nxt.start() if nxt else (bounds[i + 1] if i + 1 < len(heads) else len(body))
+            allsec.append(body[s:e])
+        ans = answered_text.replace("\r\n", "\n") if answered_text else ""
+        # 61차: 제목만이 아니라 절 전체 글로 대조 — 같은 제목 절을 고쳐 쓴 경우도 새 내용으로 봄 (같은 항목은 키로 중복 제거)
+        ans_n = _norm_text(ans) if ans else ""
+        new = [sc for sc in allsec if ans and _norm_text(sc) not in ans_n]
+        secs = new or allsec[-1:]
+    out = []
+    for sec in secs:
+        out += [(m.group(1), _norm_text(m.group(2))) for m in _REVIEW_ITEM_RX.finditer(sec)]
+        out += [("N" + m.group(1), _norm_text(m.group(2))) for m in _REVIEW_NUM_RX.finditer(sec)]     # 번호 목록 지시
+        out += [("R", _norm_text(m.group(1) + ": " + m.group(2))) for m in _REVIEW_REQ_RX.finditer(sec)]  # 필수 산출물·순서
+    return out
+
+
+def review_item_key(rid: str, prio: str, text: str) -> str:
+    """57차 검토: 안정 항목 ID = sha1(요청 ID | 우선순위 | 정규화한 전체 글) 16자리 (같은 접두사 다른 지시·우선순위 구분)."""
+    import hashlib
+    return hashlib.sha1(f"{rid}|{prio}|{_norm_text(text)}".encode("utf-8")).hexdigest()[:16]
+
+
+def _legacy_review_key(rid: str, text: str) -> str:
+    """8857dde0 판 키(150자 절단·우선순위 없음 · 12자리) — 그때 완료 기록한 항목 호환."""
+    import hashlib
+    return hashlib.sha1(f"{rid}|{_norm_text(text)[:150]}".encode("utf-8")).hexdigest()[:12]
+
+
+def _ledger_item_texts() -> dict:
+    """원장 항목 매핑 — {요청 ID: {정규화 글…, '@키'…}} (원장 항목 글이 검토 지시와 같거나 «@<키>» 를 담으면 원장이 정본)."""
+    out: dict = {}
+    for r in _load(LEDGER, {}).get("requests", []):
+        s = out.setdefault(r.get("id") or "", set())
+        for x in r.get("items") or []:
+            t = _norm_text(x.get("text") or "")
+            s.add(t)
+            s.update(re.findall(r"@([0-9a-f]{12,16})", t))
+    return out
+
+
+def _review_queue(st: dict, covered=None, record: bool = True) -> list:
+    """R375 [F]·57차: changes_requested 검토 지시 → 자동 큐 [(rid, [항목 dict…], 주석)].
+    - 요청 전체가 아니라 항목 단위로 원장과 대조 (원장 항목 글 일치 또는 «@키» = 원장 정본 · 미매핑 지시는 큐에 남김)
+    - 처음 본 항목은 review_items_seen 에 기록 (최신 절에서 밀려나도 열린 채 유지) · 완료(review_items_done)·옛 키 완료는 제외
+    - 머리 request_id 가 파일 이름과 다르면 제외 · reviewed_commit 이 마지막 보고 SHA 와 다르면 주석으로 표시
+    covered 인자는 호환용(무시) — 종전 «원장에 열린 항목이 하나라도 있으면 요청 전체 제외» 가 별개 신규 결함을 숨겼다."""
+    done = st.get("review_items_done") or {}
+    seen = st.setdefault("review_items_seen", {})
+    ledger = _ledger_item_texts()
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    rdir = ROOT / ".ai-collab" / "reviews"
+    files = {p.stem: p for p in sorted(rdir.glob("*.md"))} if rdir.is_dir() else {}
+    notes = {}
+    for rid, p in files.items():
+        if not _RID_RX.fullmatch(rid):
+            continue
+        try:
+            txt = p.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        fm = _frontmatter(txt) or {}
+        c = fm.get("reviewed_commit", "")
+        if fm.get("request_id", "") != rid:
+            continue                                   # 57차: 머리 request_id 와 파일 이름이 같아야 그 요청의 검토
+        if fm.get("verdict") != "changes_requested" or not _SHA40.fullmatch(c) or _full_commit(c) != c.lower():
+            continue
+        rent = (st.get("requests") or {}).get(rid) or {}
+        head = rent.get("head_commit", "") or rent.get("head", "")
+        ablob = ((rent.get("answered") or {}).get(f".ai-collab/reviews/{rid}.md") or "") if isinstance(rent.get("answered"), dict) else ""
+        answered_text = (_git("cat-file", "-p", ablob) or "") if re.fullmatch(r"[0-9a-f]{40}", ablob or "") else ""
+        if head and not c.lower().startswith(head.lower()[:7]) and not head.lower().startswith(c.lower()[:7]):
+            notes[rid] = "검토 대상 %s ≠ 마지막 보고 %s" % (c[:8], head[:8])
+        for pr, t in review_items(txt, answered_text):
+            k = review_item_key(rid, pr, t)
+            if k not in seen and record:
+                seen[k] = {"rid": rid, "prio": pr, "text": t, "first_at": now,
+                           "owner": "external" if _EXTERNAL_HINT.search(t) else "claude", "legacy": _legacy_review_key(rid, t)}
+    out = {}
+    # 61차: 옛 12자 키(150자 절단)가 같은 항목이 둘 이상이면 옛 완료 기록이 어느 것인지 알 수 없음 → 옛 키 완료 인정 X
+    from collections import Counter
+    leg_n = Counter((v.get("rid"), v.get("legacy")) for v in seen.values() if isinstance(v, dict) and v.get("legacy"))
+    for k, v in seen.items():
+        rid = v.get("rid", "")
+        leg_ok = v.get("legacy") in done and leg_n[(rid, v.get("legacy"))] == 1
+        if rid not in files or k in done or leg_ok:
+            continue
+        lt = ledger.get(rid) or set()
+        if v.get("text") in lt or k in lt or k[:12] in lt:
+            continue                                   # 원장 항목이 정본
+        out.setdefault(rid, []).append(dict(v, key=k))
+    return [(rid, sorted(items, key=lambda x: (x.get("prio", "P9"), x.get("first_at", ""))), notes.get(rid, ""))
+            for rid, items in sorted(out.items())]
+
+
+def _active_review_item(st: dict, rid: str, key: str):
+    """그 요청의 실제 검토 항목인가 — 기록(review_items_seen)에 없으면 현재 검토 파일로 한 번 새로 고친 뒤 판정
+    (queue --no-write 로 키를 본 직후 완료해도 거부되지 않게 · 임의 키·다른 요청 키는 여전히 거부)."""
+    v = (st.get("review_items_seen") or {}).get(key)
+    if not (isinstance(v, dict) and v.get("rid") == rid):
+        _review_queue(st)
+        v = (st.get("review_items_seen") or {}).get(key)
+    return v if isinstance(v, dict) and v.get("rid") == rid else None
+
+
+@_locked
+def cmd_review_item_done(rid: str, key: str, evidence: str) -> int:
+    """R375 [F]·57차: 검토 자동 항목 완료 — 근거 필수 · 그 요청의 실제 활성 항목 키여야 함(임의 키·다른 요청 키 거부) ·
+    이미 완료면 거부(이력 보존) · 다시 필요하면 review-item-reopen."""
+    if not evidence.strip():
+        print("[ai-collab] 근거(--evidence) 필수", file=sys.stderr)
+        return 2
+    st = _state()
+    v = _active_review_item(st, rid, key)
+    if not v:
+        print(f"[ai-collab] {rid} 의 활성 검토 항목 키가 아님: {key} (queue 로 키 확인)", file=sys.stderr)
+        return 2
+    done = st.setdefault("review_items_done", {})
+    if key in done:
+        print(f"[ai-collab] 이미 완료된 항목: {key} (다시 열려면 review-item-reopen)", file=sys.stderr)
+        return 2
+    done[key] = {"rid": rid, "evidence": evidence[:300], "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    _save_state(st)
+    print(f"[ai-collab] {rid} 검토 항목 {key} 완료 기록")
+    return 0
+
+
+@_locked
+def cmd_review_item_reopen(rid: str, key: str, reason: str) -> int:
+    """57차: 재발한 같은 결함 = 명시 재개 — 완료 기록은 지우지 않고 이력(review_items_history)으로 옮긴 뒤 다시 열림."""
+    if not reason.strip():
+        print("[ai-collab] 재개 사유(--reason) 필수", file=sys.stderr)
+        return 2
+    st = _state()
+    done = st.setdefault("review_items_done", {})
+    if not _active_review_item(st, rid, key) or key not in done or (done[key] or {}).get("rid") != rid:
+        print(f"[ai-collab] {rid} 의 완료된 검토 항목이 아님: {key}", file=sys.stderr)
+        return 2
+    st.setdefault("review_items_history", []).append({"key": key, "rid": rid, "done": done.pop(key), "reopen_reason": reason[:300],
+                                                      "at": datetime.now(timezone.utc).isoformat(timespec="seconds")})
+    _save_state(st)
+    print(f"[ai-collab] {rid} 검토 항목 {key} 재개")
+    return 0
+
+
 @_locked
 def cmd_queue(write: bool = True, quiet: bool = False) -> int:
     """R354: 남은 일 큐를 출력하고 next-actions 의 collab 블록에 적는다 (세션 재시작·compact 뒤 재개 주입 · 나이 무관).
@@ -1283,9 +1517,25 @@ def cmd_queue(write: bool = True, quiet: bool = False) -> int:
             n_ext += ext
             n_claude += not ext
             lines.append(f"- {rid}#{x.get('i')} [{'external' if ext else 'claude'}] {(x.get('text') or '')[:140]}")
-    head = (f"협업 요청 {len(q)}건 · 실행 가능 [claude] {n_claude} · 외부 증거 필요 [external] {n_ext}"
-            f" · 미정리 {sum(1 for *_, u in q if u)} (정본: request-ledger.json items · 갱신: ai-collab-report.py queue)")
-    body = (head + "\n" + "\n".join(lines)) if q else ""
+    # R375 [F]: 원장에 항목이 없는 요청 ID 의 changes_requested 검토 → 지시 줄 자동 큐 (끝낸 키 제외 · 중복 0)
+    # 57차: 항목 단위 원장 대조 · 처음 본 항목 기록(최신 절에서 밀려나도 유지) · 외부 단서 = [external]
+    _st = _state()
+    rq = _review_queue(_st)
+    if write and _st.get("review_items_seen"):
+        # review_items_seen 기록 (잠금 안 · --no-write 는 저장 X) — 저장 실패는 기존 계약대로 stderr 만 남기고 계속
+        #   (R354 장애 주입 시험: 종전 _save_state 직접 호출이 state.tmp 쓰기 실패 예외로 queue 자체를 죽였다 · 58차 게이트 5건)
+        _save_state_quiet(_st, "검토 자동 항목 기록")
+    for rid, items, note in rq:
+        for x in items:
+            ext = x.get("owner") == "external"
+            n_ext += ext
+            n_claude += not ext
+            lines.append(f"- {rid}@{x['key']} [{'external' if ext else 'claude'}] (검토 {x.get('prio')}) {x.get('text', '')[:130]}"
+                         + (f" · {note}" if note else ""))
+    head = (f"협업 요청 {len(q) + len(rq)}건 · 실행 가능 [claude] {n_claude} · 외부 증거 필요 [external] {n_ext}"
+            f" · 미정리 {sum(1 for *_, u in q if u)} (정본: request-ledger.json items + 검토 자동 항목 · 완료: "
+            f"ai-collab-report.py review-item-done <ID> <키> --evidence … · 갱신: ai-collab-report.py queue)")
+    body = (head + "\n" + "\n".join(lines)) if (q or rq) else ""
     if not quiet:
         print(body or "[ai-collab] 남은 협업 요청 없음")
     if write:
@@ -1649,10 +1899,473 @@ def cmd_wait(interval: float = 300.0, max_sec: float = 7 * 86400.0) -> int:
         _hb_prune()                            # 이 장비의 죽은 루프 표시 정리 (OOM·강제 종료로 남은 것)
     except OSError:
         pass
-    try:
-        return _wait_loop(interval, max_sec, t0, started)
+    # R375 41차 검토 P0: 재대기 계약 — ⓐ 같은 세션의 살아 있는 루프가 이미 있으면 겹쳐 돌리지 않음(중복 전달 방지 · rc 5)
+    #   ⓑ 직전 루프가 전달하고 끝난 시각 → 이번 재시작까지의 공백을 실제로 재서 append 기록 (운영 메모리만으로 «재발 방지» 주장 X)
+    # R375 42차 검토 P0: 생존 표시 조회(_same_session_loop)와 표시 생성 사이에 원자적 소유권이 없어 동시 시작 둘 다 통과 가능 →
+    #   세션별 OS 잠금(lib/proc_lock · 소유자가 죽으면 OS 가 해제 = PID 재사용 무관)으로 실행권을 원자적으로 확보 ·
+    #   세션 식별자가 없으면 같은 세션인지 판정 불가(UNKNOWN) — 잠금·계측 없이 실행 (빈 sid 끼리 같은 세션으로 보지 않음)
+    # R375 43차 검토 P0: 소유권 불명(세션 ID 없음 · 잠금 모듈 로드 실패 · 잠금 파일 접근 오류)이면 잠금 없이 돌던 것 →
+    #   자동 전달(처리 중 기록·임대)을 하지 않도록 실행 보류 rc 6 · 잠금 결과는 ACQUIRED/BUSY/UNKNOWN 3분류(lock_state)
+    tag = _session_tag()
+    if not tag:
+        print("[ai-collab] 세션 식별자 없음 — 실행권 소유 판정 불가(UNKNOWN) · 자동 전달 보류 (rc 6 · Claude 세션 안에서 실행)",
+              file=sys.stderr)
+        return 6
+    pl = _pl()
+    if pl is None or not hasattr(pl, "lock_state"):
+        print("[ai-collab] 잠금 정본(lib/proc_lock.py)을 불러오지 못함 — 실행권 판정 불가(UNKNOWN) · 자동 전달 보류 (rc 6)",
+              file=sys.stderr)
+        return 6
+    state, claim = pl.lock_state(WAIT_DIR / f"session-{tag}.lock")
+    if state == pl.BUSY:
+        dup = _same_session_loop()
+        print(f"[ai-collab] 같은 세션의 대기 루프가 이미 돌고 있음 (실행권 잠금 보유 중"
+              f"{' · pid ' + str(dup.get('pid')) if dup else ''}) — 겹쳐 실행 안 함", file=sys.stderr)
+        return 5
+    if state != pl.ACQUIRED:
+        print("[ai-collab] 실행권 잠금 파일 접근 오류 — 경합인지 판정 불가(UNKNOWN) · 자동 전달 보류 (rc 6)", file=sys.stderr)
+        return 6
+    rc = 3
+    try:                                       # 43차: 잠금을 잡은 뒤의 모든 단계(계측·루프·정리)는 이 try 안 → 예외에도 반납
+        try:
+            _LAST_DELIVERED.clear()                # 52차: 이전 호출의 전달 혼입 방지 (실행 시작마다 초기화)
+            _wait_gap_record(tag)
+        except Exception as e:  # noqa: BLE001 — 계측 실패가 대기 자체를 막지 않게 (기록만)
+            print(f"[ai-collab] 재대기 공백 계측 실패: {type(e).__name__}", file=sys.stderr)
+        rc = _wait_loop(interval, max_sec, t0, started)
+        return rc
     finally:                                   # 끝날 때 내 표시만 지운다 (프로세스별 파일이라 다른 루프 표시와 경합 없음)
-        _hb_file().unlink(missing_ok=True)
+        try:
+            _hb_file().unlink(missing_ok=True)
+            if rc in (0, 4):                   # 전달·BLOCKED 로 끝남 = 세션이 처리 후 다시 켜야 함 → 끝난 시각 기록 (세션별 파일)
+                _atomic_json(_wait_exit_path(tag), {"at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                                                    "rc": rc, "session": tag, "pid": os.getpid(),
+                                                    "eps": list(_LAST_DELIVERED)})   # 52차: 전달 단위 키
+                for _e in _LAST_DELIVERED:
+                    _timeline_ep("exit", _e, rc=rc)
+        except OSError:
+            pass
+        finally:
+            pl.release(claim)                  # 실행권 반납 (파일은 남김 · 프로세스가 죽어도 OS 가 해제)
+
+
+def _wait_exit_path(tag: str = "") -> Path:
+    """마지막 «전달하고 끝남» 시각 (재시작 공백 계측 기준) — WAIT_DIR 과 같은 state 폴더 (시험이 WAIT_DIR 을 격리하면 함께 격리).
+    R375 42차 검토 P0: 저장소 공용 단일 파일이라 다른 세션이 덮어쓰기·소비·삭제 → 세션별 파일 (tag 없음 = 옛 공용 파일 경로)."""
+    return WAIT_DIR.parent / (f"ai-collab-wait-exit.{tag}.json" if tag else "ai-collab-wait-exit.json")
+
+
+def _wait_gaps_path() -> Path:
+    """재시작 공백 기록 (append-only · 계측 보존) — <.claude>/logs (WAIT_DIR 기준으로 계산)."""
+    return WAIT_DIR.parent.parent / "logs" / "ai-collab-wait-gaps.jsonl"
+
+
+def _same_session_loop() -> dict:
+    """이 장비·저장소에서 같은 세션이 띄운 살아 있는 다른 대기 루프 (세션 밖이면 판정하지 않음 = {})."""
+    me = os.environ.get("CLAUDE_SESSION_ID") or os.environ.get("CLAUDE_CODE_SESSION_ID") or ""
+    if not me:
+        return {}
+    now = datetime.now(timezone.utc)
+    try:
+        files = sorted(WAIT_DIR.glob("*.json"))
+    except OSError:
+        return {}
+    for f in files:
+        r = _hb_judge(_load(f, {}), now)
+        if r.get("alive") and r.get("session") == me and int(r.get("pid") or 0) != os.getpid():
+            return r
+    return {}
+
+
+def _wait_gap_record(tag: str) -> None:
+    """직전 루프가 전달하고 끝난 뒤 이번 루프가 켜지기까지의 공백(초)을 WAIT_GAPS 에 한 줄 추가하고 표시.
+    42차: 이 세션의 종료 기록만 소비 (호출부가 세션 실행권 잠금을 쥔 상태 = 같은 세션 두 루프가 동시에 소비 X) ·
+    옛 공용 파일은 그 기록의 세션이 나와 같을 때만 (다른 세션 기록은 건드리지 않음)."""
+    path = _wait_exit_path(tag)
+    ex = _load(path, {})
+    if not (isinstance(ex, dict) and ex.get("at")):
+        legacy = _load(_wait_exit_path(), {})
+        if isinstance(legacy, dict) and legacy.get("at") and legacy.get("session") == tag:
+            path, ex = _wait_exit_path(), legacy
+        else:
+            _killed_gap_record(tag)
+            return
+    try:
+        now = datetime.now(timezone.utc)
+        gap = (now - datetime.fromisoformat(ex["at"])).total_seconds()
+        gp = _wait_gaps_path()
+        gp.parent.mkdir(parents=True, exist_ok=True)
+        with open(gp, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"exit_at": ex["at"], "exit_rc": ex.get("rc"), "restart_at": now.isoformat(timespec="seconds"),
+                                "gap_sec": round(gap, 1), "session": tag, "eps": ex.get("eps") or []},
+                               ensure_ascii=False) + "\n")
+        for _e in ex.get("eps") or []:                   # 전달 → 재대기 연결 (같은 전달 단위 키)
+            if isinstance(_e, dict):
+                _timeline_ep("rewait", _e, gap_sec=round(gap, 1))
+        path.unlink(missing_ok=True)
+        print(f"[ai-collab] 재대기 공백 {int(gap)}초 (직전 루프 종료 {ex['at']} → 지금 재시작)", file=sys.stderr)
+    except (OSError, ValueError, TypeError):
+        pass
+
+
+_LAST_DELIVERED: list = []   # 이 루프가 «전달됨» 으로 확정한 전달 단위 키 (cmd_wait 시작마다 초기화)
+_PENDING_DELIV: list = []    # 이번 poll 의 전달 시도 (출력 성공 뒤 delivered)
+_TL_STEPS = ("delivery-attempt", "delivered", "exit", "rewait", "report-generated", "report-pushed")
+_TL_WARNED: set = set()
+
+
+def _ep(path: str, blob: str, session: str, attempt) -> dict:
+    """R375 52차 P1 전달 단위 키 — 경로·전체 blob·세션·attempt (종전 요청 stem + blob 12자는 재전달·다른 세션을 섞었다)."""
+    return {"path": path, "blob": blob or "", "session": session or "", "attempt": int(attempt or 0)}
+
+
+def _ep_key(e: dict) -> str:
+    return f"{e.get('path')}|{e.get('blob')}|{e.get('session')}|{e.get('attempt')}"
+
+
+def _timeline_path() -> Path:
+    return WAIT_DIR.parent.parent / "logs" / "ai-collab-timeline.jsonl"
+
+
+def _tl_warn(kind: str, e: Exception) -> None:
+    """계측 실패는 작업을 막지 않되 진단 가능하게 (종류별 1회 stderr)."""
+    if kind not in _TL_WARNED:
+        _TL_WARNED.add(kind)
+        print(f"[ai-collab] 타임라인 {kind} 실패({type(e).__name__}) — 작업은 계속 · 계측 누락", file=sys.stderr)
+
+
+def _timeline_ep(step: str, e: dict, **extra) -> None:
+    """R375 51·52차 (사용자 추가 지시 10 · 운영 관측성): 협업 단계를 전달 단위 키로 append-only 기록 + 공용 trace(kind collab).
+    단계: delivery-attempt(상태 저장·출력 전) · delivered(출력 성공) · exit · rewait · report-generated(상태 저장 성공) · report-pushed(원격 blob 일치)."""
+    row = {"at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "step": step, **e,
+           "rid": Path(e.get("path") or "").stem, **extra}
+    try:
+        tp = _timeline_path()
+        tp.parent.mkdir(parents=True, exist_ok=True)
+        with open(tp, "a", encoding="utf-8") as f:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    except OSError as ex:
+        _tl_warn("파일 기록", ex)
+    if WAIT_DIR != ROOT / ".claude" / "state" / "ai-collab-wait.d":
+        return                                       # 시험 등으로 state 를 격리한 실행 = 공용 trace(운영 DB) 에 쓰지 않음
+    try:
+        import importlib.util
+        name = "_collab_trace"
+        if name not in sys.modules:
+            spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().parent / "lib" / "trace.py")
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            sys.modules[name] = mod
+        tid = "collab:" + hashlib_sha1(_ep_key(e))
+        if sys.modules[name].emit("collab", step, "info", trace_id=tid, detail={**e, **extra}) == "none":
+            raise OSError("trace 기록 0건")
+    except Exception as ex:  # noqa: BLE001 — 공용 trace 실패 = 파일 기록만
+        _tl_warn("공용 trace", ex)
+
+
+def hashlib_sha1(text: str) -> str:
+    import hashlib
+    return hashlib.sha1(text.encode("utf-8")).hexdigest()[:16]
+
+
+def _transcript_path():
+    """이 세션의 Claude Code 대화 기록(jsonl) — ~/.claude/projects/*/<세션 ID>.jsonl (읽기 전용 · 못 찾으면 None)."""
+    sid = os.environ.get("CLAUDE_CODE_SESSION_ID") or os.environ.get("CLAUDE_SESSION_ID") or ""
+    if not re.fullmatch(r"[0-9A-Za-z-]{8,64}", sid):
+        return None
+    base = Path(os.environ.get("CLAUDE_CONFIG_DIR") or (Path.home() / ".claude")) / "projects"
+    try:
+        hits = sorted(base.glob(f"*/{sid}.jsonl"))
+    except OSError:
+        return None
+    return hits[0] if hits else None
+
+
+def session_tokens_between(path, t0: datetime, t1: datetime) -> dict:
+    """대화 기록에서 t0~t1 사이 assistant 메시지의 usage 합계 → {input, output, cache_read, cache_create, messages} · 실패 = {}.
+    같은 메시지가 여러 줄로 나뉘어 기록되면 message.id 기준 마지막 값만 센다 (중복 합산 방지)."""
+    by_id = {}
+    try:
+        with open(path, "rb") as f:
+            for raw in f:
+                if b'"usage"' not in raw:
+                    continue
+                try:
+                    d = json.loads(raw.decode("utf-8"))
+                    ts = datetime.fromisoformat(str(d.get("timestamp", "")).replace("Z", "+00:00"))
+                except (ValueError, UnicodeDecodeError):
+                    continue
+                if ts.tzinfo is None or not (t0 <= ts <= t1):
+                    continue
+                msg = d.get("message") or {}
+                u = msg.get("usage") or {}
+                if not isinstance(u, dict):
+                    continue
+                by_id[msg.get("id") or d.get("uuid") or len(by_id)] = u
+    except OSError:
+        return {}
+    tot = {"input": 0, "output": 0, "cache_read": 0, "cache_create": 0, "messages": len(by_id)}
+    for u in by_id.values():
+        tot["input"] += int(u.get("input_tokens") or 0)
+        tot["output"] += int(u.get("output_tokens") or 0)
+        tot["cache_read"] += int(u.get("cache_read_input_tokens") or 0)
+        tot["cache_create"] += int(u.get("cache_creation_input_tokens") or 0)
+    return tot
+
+
+def _round_tokens(e: dict):
+    """개선 18: 이 전달 단위의 delivered 시각부터 지금까지 토큰 — 전달 기록·대화 기록이 없으면 None (0 으로 쓰지 않음)."""
+    rows, _info = _read_timeline()
+    t0 = None
+    for r in rows:
+        if r.get("step") == "delivered" and _ep_key(r) == _ep_key(e):
+            try:
+                t = datetime.fromisoformat(r["at"])
+            except (KeyError, ValueError, TypeError):
+                continue
+            t0 = t if t0 is None else min(t0, t)
+    tp = _transcript_path()
+    if t0 is None or tp is None:
+        return None
+    tot = session_tokens_between(tp, t0, datetime.now(timezone.utc))
+    return tot or None
+
+
+_TL_MAX_BYTES_CAP = 64 * 1024 * 1024
+_TL_MAX_LINE = 64 * 1024
+
+
+def _tl_env_int(name: str, default: int, lo: int, hi: int) -> int:
+    try:
+        return min(hi, max(lo, int(os.environ.get(name, default))))
+    except ValueError:
+        return default
+
+
+def _read_timeline(max_bytes: int = None, max_lines: int = None) -> tuple:
+    """타임라인을 «연 순간의 파일 끝» 까지만, 끝에서 max_bytes 안에서 줄 단위로 읽음 → (행, 정보).
+    R375 53차 P1: 종전은 하한만 있고 상한이 없었으며 seek 뒤 EOF 까지 읽어 동시 append·긴 줄이면 예산을 넘었다 →
+      바이트 상한(AI_COLLAB_TIMELINE_MAX_BYTES 기본 8MB · 최대 64MB) · 줄 수 상한(AI_COLLAB_TIMELINE_MAX_LINES 기본 200000) ·
+      한 줄 64KB 초과 = 해석하지 않고 손상으로 셈 · 연 뒤 붙은 내용은 읽지 않음(스냅샷 끝).
+    정보 = truncated(앞부분 생략) · first_line_dropped(잘린 첫 줄 버림) · lines_capped · bad · read_bytes · error — 불완전 조회를 숨기지 않음."""
+    if max_bytes is None:
+        max_bytes = _tl_env_int("AI_COLLAB_TIMELINE_MAX_BYTES", 8 * 1024 * 1024, 1024, _TL_MAX_BYTES_CAP)
+    max_bytes = min(max(1024, int(max_bytes)), _TL_MAX_BYTES_CAP)
+    if max_lines is None:
+        max_lines = _tl_env_int("AI_COLLAB_TIMELINE_MAX_LINES", 200000, 1, 5000000)
+    rows = []
+    info = {"truncated": False, "first_line_dropped": False, "lines_capped": False, "bad": 0, "read_bytes": 0, "error": ""}
+    try:
+        with open(_timeline_path(), "rb") as f:
+            end = f.seek(0, 2)                           # 스냅샷 끝 — 이후 append 는 읽지 않음
+            start = max(0, end - max_bytes)
+            f.seek(start)
+            budget = end - start
+            if start > 0:
+                info["truncated"] = True
+                first = f.readline(min(budget, _TL_MAX_LINE + 1))
+                budget -= len(first)
+                info["first_line_dropped"] = True
+                info["read_bytes"] += len(first)
+            n = 0
+            while budget > 0:
+                ln = f.readline(min(budget, _TL_MAX_LINE + 1))
+                if not ln:
+                    break
+                budget -= len(ln)
+                info["read_bytes"] += len(ln)
+                if len(ln) > _TL_MAX_LINE or (not ln.endswith(b"\n") and budget > 0):
+                    info["bad"] += 1                     # 너무 긴 줄 — 해석하지 않고 줄바꿈까지 버림 (나머지 조각을 줄로 세지 않음)
+                    while budget > 0 and not ln.endswith(b"\n"):
+                        ln = f.readline(min(budget, _TL_MAX_LINE + 1))
+                        if not ln:
+                            break
+                        budget -= len(ln)
+                        info["read_bytes"] += len(ln)
+                    continue
+                n += 1
+                if n > max_lines:
+                    info["lines_capped"] = True
+                    break
+                try:
+                    rows.append(json.loads(ln.decode("utf-8")))
+                except (ValueError, UnicodeDecodeError):
+                    info["bad"] += 1
+    except FileNotFoundError:
+        pass
+    except OSError as e:
+        info["error"] = type(e).__name__
+    return rows, info
+
+
+def timeline_summary(rows: list) -> tuple:
+    """전달 단위(경로·전체 blob·세션·attempt) 별 구간 지연(초) → (결과, 무효 행 수).
+    구간: 전달→종료 · 종료→재대기 · 전달→보고 생성 · 보고 생성→원격 반영. 각 단계는 앞 단계 «이후» 의 첫 기록만 연결 —
+    앞 단계가 없거나 순서가 뒤집히면 None(판별 불가 · 0 으로 쓰지 않음). 시각은 시간대가 있는 ISO 만 (naive 섞임 = 무효)."""
+    by, bad = {}, 0
+    for r in rows:
+        ok = (isinstance(r, dict) and r.get("step") in _TL_STEPS and isinstance(r.get("path"), str) and r.get("path")
+              and isinstance(r.get("blob"), str) and r.get("blob") and isinstance(r.get("session"), str)
+              and isinstance(r.get("attempt"), int) and isinstance(r.get("at"), str))
+        t = None
+        if ok:
+            try:
+                t = datetime.fromisoformat(r["at"])
+            except ValueError:
+                t = None
+        if not ok or t is None or t.tzinfo is None:
+            bad += 1
+            continue
+        by.setdefault(_ep_key(r), {"rid": Path(r["path"]).stem, "blob": r["blob"], "session": r["session"],
+                                   "attempt": r["attempt"], "ev": []})["ev"].append((t, r["step"]))
+
+    def first_after(ev, step, after):
+        c = [t for t, s in ev if s == step and (after is None or t >= after)]
+        return min(c) if c else None
+
+    def span(a, b):
+        return round((b - a).total_seconds(), 1) if a is not None and b is not None else None
+    out = []
+    for key, d in by.items():
+        ev = d["ev"]
+        dl = first_after(ev, "delivered", None)
+        ex = first_after(ev, "exit", dl) if dl else None
+        rw = first_after(ev, "rewait", ex) if ex else None
+        rg = first_after(ev, "report-generated", dl) if dl else None
+        rp = first_after(ev, "report-pushed", rg) if rg else None
+        out.append({"rid": d["rid"], "blob": d["blob"], "session": d["session"], "attempt": d["attempt"],
+                    "attempt_only": dl is None and any(s == "delivery-attempt" for _, s in ev),
+                    "deliver_exit": span(dl, ex), "exit_rewait": span(ex, rw),
+                    "deliver_report": span(dl, rg), "report_push": span(rg, rp)})
+    return out, bad
+
+
+def cmd_timeline(rid: str = "") -> int:
+    rows, info = _read_timeline()
+    res, bad = timeline_summary(rows)
+    res = [x for x in res if not rid or x["rid"] == rid]
+    notes = ([f"앞부분 생략(상한 초과 · 잘린 첫 줄 버림)"] if info["truncated"] else []) + \
+            (["줄 수 상한 도달"] if info.get("lines_capped") else []) + \
+            ([f"해석 불가 줄 {info['bad'] + bad}"] if info["bad"] + bad else []) + \
+            ([f"읽기 실패 {info['error']}"] if info["error"] else [])
+    if notes:
+        print("[ai-collab] 불완전 조회: " + " · ".join(notes))
+    if not res:
+        print("[ai-collab] 단계 지연: 미측정 (전달 기록 없음)")
+        return 3
+    f = lambda v: "판별 불가" if v is None else f"{v:.0f}초"
+    for x in res:
+        head = f"{x['rid']}@{x['blob'][:12]} · 세션 {x['session'][:8] or '?'} · attempt {x['attempt']}"
+        if x["attempt_only"]:
+            print(f"[ai-collab] {head} · 전달 시도만 기록(출력·저장 확정 없음)")
+            continue
+        print(f"[ai-collab] {head} · 전달→종료 {f(x['deliver_exit'])} · 종료→재대기 {f(x['exit_rewait'])} · "
+              f"전달→보고 {f(x['deliver_report'])} · 보고→원격 관측 {f(x['report_push'])}")
+    return 0 if not notes else 1
+
+
+def _killed_gap_record(tag: str) -> None:
+    """R375 개선 21 (2026-12-01): 메모리 부족 정리 등으로 루프가 강제 종료되면 종료 기록이 없어 재대기 공백이 측정되지 않았다
+    (실측: 강제 종료된 pid 3616 의 생존 표시가 남아 있었음 — 정상 종료는 표시를 지운다) →
+    같은 장비·저장소·세션의 «죽은» 루프 표시가 있으면 마지막 박동 시각부터를 공백 하한으로 기록(exit_rc killed) 후 그 표시만 정리.
+    살아 있거나 다른 세션·다른 장비 표시는 건드리지 않음."""
+    me = os.environ.get("CLAUDE_SESSION_ID") or os.environ.get("CLAUDE_CODE_SESSION_ID") or ""
+    if not me:
+        return
+    now = datetime.now(timezone.utc)
+    try:
+        files = sorted(WAIT_DIR.glob("*.json"))
+    except OSError:
+        return
+    for f in files:
+        hb = _load(f, {})
+        if not isinstance(hb, dict) or hb.get("session") != me or int(hb.get("pid") or 0) == os.getpid():
+            continue
+        j = _hb_judge(hb, now)
+        if j.get("alive") or j.get("why") in ("다른 장비·저장소 표시", "표시 손상") or not hb.get("beat"):
+            continue
+        try:
+            gap = (now - datetime.fromisoformat(hb["beat"])).total_seconds()
+            gp = _wait_gaps_path()
+            gp.parent.mkdir(parents=True, exist_ok=True)
+            with open(gp, "a", encoding="utf-8") as fh:
+                fh.write(json.dumps({"exit_at": hb["beat"], "exit_rc": "killed", "restart_at": now.isoformat(timespec="seconds"),
+                                     "gap_sec": round(gap, 1), "session": tag, "killed_pid": hb.get("pid"),
+                                     "basis": "마지막 박동부터(하한) · " + str(j.get("why"))}, ensure_ascii=False) + "\n")
+            f.unlink(missing_ok=True)
+            print(f"[ai-collab] 직전 루프 비정상 종료 감지(pid {hb.get('pid')} · {j.get('why')}) — 마지막 박동 {hb['beat']} 부터 "
+                  f"재대기 공백 {int(gap)}초 이상", file=sys.stderr)
+        except (OSError, ValueError, TypeError):
+            continue
+
+
+_APPROVED = ("approved", "accept", "accepted", "pass", "lgtm", "verified")
+
+
+def review_rounds(rid: str = "") -> list:
+    """R375 개선 14 (2026-12-01): 독립 검토 회차 = reviews/<ID>.md 이력에서 reviewed_commit 이 바뀐 커밋 · 각 회차의 verdict.
+    → [{rid, round, reviewed_commit, verdict, commit}] (git 이력이 정본 · 조회 실패 = 빈 목록)."""
+    out = []
+    files = [f".ai-collab/reviews/{rid}.md"] if rid else sorted(
+        ln for ln in _git("ls-files", ".ai-collab/reviews").splitlines() if ln.endswith(".md"))
+    for f in files:
+        prev = None
+        n = 0
+        for c in _git("log", "--reverse", "--format=%H", "--", f).split():
+            body = _git("show", f"{c}:{f}")
+            if not body:
+                continue
+            fm = {}
+            for ln in body.splitlines()[:30]:
+                m = re.match(r'^(verdict|reviewed_commit):\s*"?([^"\s]*)"?', ln)
+                if m:
+                    fm[m.group(1)] = m.group(2)
+            rc = fm.get("reviewed_commit") or ""
+            if rc and rc != prev:
+                n += 1
+                out.append({"rid": Path(f).stem, "round": n, "reviewed_commit": rc[:12], "verdict": (fm.get("verdict") or "").lower(),
+                            "commit": c[:12]})
+                prev = rc
+    return out
+
+
+def accuracy_summary(rounds: list, min_n: int = 5) -> dict:
+    """분모 = 독립 검토 회차 수 · 분자 = 승인 판정 회차 · 표본 < min_n = UNKNOWN (비율 만들지 않음)."""
+    n = len(rounds)
+    appr = sum(1 for r in rounds if r["verdict"] in _APPROVED)
+    chg = sum(1 for r in rounds if "change" in r["verdict"] or "reject" in r["verdict"])
+    return {"rounds": n, "approved": appr, "changes_requested": chg, "other": n - appr - chg,
+            "first_pass_rate": (round(appr / n, 3) if n >= min_n else None),
+            "status": "measured" if n >= min_n else "UNKNOWN(표본 %d<%d)" % (n, min_n),
+            "basis": "독립 검토(ChatGPT) 회차별 판정 · 구현자 자기 평가 아님"}
+
+
+def cmd_accuracy(rid: str = "") -> int:
+    s = accuracy_summary(review_rounds(rid))
+    rate = "판별 불가" if s["first_pass_rate"] is None else f"{s['first_pass_rate'] * 100:.1f}%"
+    print(f"[ai-collab] 독립 검토 {s['rounds']}회 · 승인 {s['approved']} · 수정 요구 {s['changes_requested']} · 기타 {s['other']} · "
+          f"첫 통과율 {rate} ({s['status']} · {s['basis']})")
+    return 0 if s["rounds"] else 3
+
+
+def cmd_wait_gaps() -> int:
+    """재시작 공백 계측 요약 — 표본 수·p50·p95·최대 (표본 0 = 미측정 · 0초로 쓰지 않음)."""
+    rows = []
+    try:
+        for ln in _wait_gaps_path().read_text(encoding="utf-8").splitlines():
+            try:
+                rows.append(float(json.loads(ln)["gap_sec"]))
+            except (ValueError, KeyError, TypeError):
+                continue
+    except OSError:
+        pass
+    if not rows:
+        print("[ai-collab] 재대기 공백: 미측정 (기록 없음)")
+        return 3
+    rows.sort()
+    q = lambda p: rows[min(len(rows) - 1, int(round(p * (len(rows) - 1))))]
+    print(f"[ai-collab] 재대기 공백 표본 {len(rows)} · p50 {q(0.5):.0f}초 · p95 {q(0.95):.0f}초 · 최대 {rows[-1]:.0f}초")
+    return 0
 
 
 def _wait_loop(interval: float, max_sec: float, t0: float, started: str) -> int:
@@ -1681,8 +2394,13 @@ def _wait_loop(interval: float, max_sec: float, t0: float, started: str) -> int:
 
 
 def _full_read_ok(cur: dict, blob: str) -> bool:
-    """R375 40차 검토 P1: 전체판 검증 필요(frr)로 전달된 판은 그 blob 전체판을 read 로 받은 기록이 있어야 처리 확정 가능."""
-    return not cur.get("frr") or cur.get("read_blob") == blob
+    """R375 40차 검토 P1: 전체판 검증 필요(frr)로 전달된 판은 그 blob 전체판을 read 로 받은 기록이 있어야 처리 확정 가능.
+    R375 41차 검토 P0: 다른 세션의 읽기 기록 승계 차단 — 읽은 세션(read_sid) = 전달받은 세션(sid) 일 때만 (읽음 ≠ 이해·완료)."""
+    if not cur.get("frr"):
+        return True
+    # 42차: 빈 sid 끼리 일치는 세션 증거가 아니다 (세션 밖 실행) — 읽은 세션이 비어 있으면 인정하지 않음
+    rs = cur.get("read_sid", "")
+    return cur.get("read_blob") == blob and bool(rs) and rs == cur.get("sid", "")
 
 
 @_locked
@@ -1698,8 +2416,23 @@ def cmd_read(path: str) -> int:
     if full is None:
         print(f"[ai-collab] read 실패: blob {cur['blob'][:8]} 읽기·해시 대조 실패 (기록 안 함)", file=sys.stderr)
         return 2
-    sys.stdout.write(full if full.endswith("\n") else full + "\n")
+    # R375 41차 검토 P0: ⓐ 전달받은 세션만 읽기 기록 (다른 세션이 대신 읽은 기록 승계 X) ⓑ 출력·flush 가 실패하면
+    #   (파이프 끊김 등) 전체판이 전달되지 않은 것 → 기록하지 않음
+    if not _session_tag():
+        print(f"[ai-collab] read 거부: 세션 식별자 없음 — 전달받은 세션의 읽기 증거로 기록할 수 없음 (UNKNOWN)", file=sys.stderr)
+        return 2
+    if cur.get("sid", "") != _session_tag():
+        print(f"[ai-collab] read 거부: {p} 는 다른 세션이 전달받음 — 그 세션이 읽거나, 상한 뒤 재전달받은 세션이 읽어야 함",
+              file=sys.stderr)
+        return 2
+    try:
+        sys.stdout.write(full if full.endswith("\n") else full + "\n")
+        sys.stdout.flush()
+    except (OSError, ValueError) as e:
+        print(f"[ai-collab] read 실패: 전체판 출력 실패 ({type(e).__name__}) — 읽기 기록 안 함", file=sys.stderr)
+        return 2
     cur["read_blob"] = cur["blob"]
+    cur["read_sid"] = cur.get("sid", "")
     cur["read_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
     _save_state(st)
     print(f"[ai-collab] 전체판 받음 기록: {p} · blob {cur['blob'][:8]} · {len(full)}자", file=sys.stderr)
@@ -1766,6 +2499,12 @@ def main(argv: list) -> int:
         return cmd_check_requests()
     if op == "read" and len(argv) >= 2:
         return cmd_read(argv[1])
+    if op == "wait-gaps":
+        return cmd_wait_gaps()
+    if op == "accuracy":
+        return cmd_accuracy(argv[1] if len(argv) > 1 else "")
+    if op == "timeline":
+        return cmd_timeline(argv[1] if len(argv) > 1 else "")
     if op == "pending":
         lines = pending_lines()
         print("\n".join(lines) if lines else "[ai-collab] 미처리 지시·리뷰 없음")
@@ -1783,6 +2522,12 @@ def main(argv: list) -> int:
         return 0
     if op == "queue":
         return 1 if cmd_queue(write="--no-write" not in argv[1:]) < 0 else 0
+    if op == "review-item-done" and len(argv) >= 3:      # R375 [F]
+        opts = dict(zip(argv[3::2], argv[4::2]))
+        return cmd_review_item_done(argv[1], argv[2], opts.get("--evidence", ""))
+    if op == "review-item-reopen" and len(argv) >= 3:    # 57차: 재발 결함 명시 재개
+        opts = dict(zip(argv[3::2], argv[4::2]))
+        return cmd_review_item_reopen(argv[1], argv[2], opts.get("--reason", ""))
     if op == "ack" and len(argv) >= 2:
         return cmd_ack(argv[1])
     if op == "wait":

@@ -1,0 +1,439 @@
+{
+ "metric": "M03",
+ "measured_at": "2026-12-01T13:07:56+00:00",
+ "sha": "3ad942e1d6d2f8a42d223d95870eac8c12cadd85",
+ "env": {
+  "os": "Windows-11-10.0.26300-SP0",
+  "python": "3.14.2",
+  "cpu_count": 16,
+  "ram_total_gb": 15.7,
+  "ram_used_pct": 72.5,
+  "python_procs": 8,
+  "claude_procs": 3
+ },
+ "runs_per_task": 10,
+ "tasks": [
+  {
+   "task": "상태줄 1회",
+   "runs": 10,
+   "failed": 0,
+   "cold_ms": 1160.0,
+   "warm_p50_ms": 1390.0,
+   "warm_p95_ms": 2680.0,
+   "slo_ms": 900.0,
+   "slo_source": "perf-budget.json",
+   "slo_ok_ratio": 0.1,
+   "raw": [
+    {
+     "wall": 1.16,
+     "tree_cpu_sec": 0.86,
+     "peak_tree_rss_mb": 48,
+     "rc": 0,
+     "timed_out": false,
+     "tail": "  \u001b[33m💰️ 비용    \u001b[0m\u001b[90m│\u001b[0m \u001b[36m미측정 · 이 폴더 기록 없음\u001b[0m",
+     "i": 0
+    },
+    {
+     "wall": 3.24,
+     "tree_cpu_sec": 2.41,
+     "peak_tree_rss_mb": 70,
+     "rc": 0,
+     "timed_out": false,
+     "tail": "  \u001b[33m💰️ 비용    \u001b[0m\u001b[90m│\u001b[0m \u001b[36m미측정 · 이 폴더 기록 없음\u001b[0m",
+     "i": 1
+    },
+    {
+     "wall": 1.39,
+     "tree_cpu_sec": 1.19,
+     "peak_tree_rss_mb": 58,
+     "rc": 0,
+     "timed_out": false,
+     "tail": "  \u001b[33m💰️ 비용    \u001b[0m\u001b[90m│\u001b[0m \u001b[36m미측정 · 이 폴더 기록 없음\u001b[0m",
+     "i": 2
+    },
+    {
+     "wall": 0.63,
+     "tree_cpu_sec": 0.45,
+     "peak_tree_rss_mb": 49,
+     "rc": 0,
+     "timed_out": false,
+     "tail": "  \u001b[33m💰️ 비용    \u001b[0m\u001b[90m│\u001b[0m \u001b[36m미측정 · 이 폴더 기록 없음\u001b[0m",
+     "i": 3
+    },
+    {
+     "wall": 1.52,
+     "tree_cpu_sec": 1.14,
+     "peak_tree_rss_mb": 50,
+     "rc": 0,
+     "timed_out": false,
+     "tail": "  \u001b[33m💰️ 비용    \u001b[0m\u001b[90m│\u001b[0m \u001b[36m미측정 · 이 폴더 기록 없음\u001b[0m",
+     "i": 4
+    },
+    {
+     "wall": 1.61,
+     "tree_cpu_sec": 1.14,
+     "peak_tree_rss_mb": 58,
+     "rc": 0,
+     "timed_out": false,
+     "tail": "  \u001b[33m💰️ 비용    \u001b[0m\u001b[90m│\u001b[0m \u001b[36m미측정 · 이 폴더 기록 없음\u001b[0m",
+     "i": 5
+    },
+    {
+     "wall": 1.39,
+     "tree_cpu_sec": 1.06,
+     "peak_tree_rss_mb": 50,
+     "rc": 0,
+     "timed_out": false,
+     "tail": "  \u001b[33m💰️ 비용    \u001b[0m\u001b[90m│\u001b[0m \u001b[36m미측정 · 이 폴더 기록 없음\u001b[0m",
+     "i": 6
+    },
+    {
+     "wall": 1.09,
+     "tree_cpu_sec": 0.81,
+     "peak_tree_rss_mb": 48,
+     "rc": 0,
+     "timed_out": false,
+     "tail": "  \u001b[33m💰️ 비용    \u001b[0m\u001b[90m│\u001b[0m \u001b[36m미측정 · 이 폴더 기록 없음\u001b[0m",
+     "i": 7
+    },
+    {
+     "wall": 1.84,
+     "tree_cpu_sec": 1.42,
+     "peak_tree_rss_mb": 57,
+     "rc": 0,
+     "timed_out": false,
+     "tail": "  \u001b[33m💰️ 비용    \u001b[0m\u001b[90m│\u001b[0m \u001b[36m미측정 · 이 폴더 기록 없음\u001b[0m",
+     "i": 8
+    },
+    {
+     "wall": 1.07,
+     "tree_cpu_sec": 0.75,
+     "peak_tree_rss_mb": 49,
+     "rc": 0,
+     "timed_out": false,
+     "tail": "  \u001b[33m💰️ 비용    \u001b[0m\u001b[90m│\u001b[0m \u001b[36m미측정 · 이 폴더 기록 없음\u001b[0m",
+     "i": 9
+    }
+   ]
+  },
+  {
+   "task": "도구 호출 직전 검사",
+   "runs": 10,
+   "failed": 0,
+   "cold_ms": 360.0,
+   "warm_p50_ms": 710.0,
+   "warm_p95_ms": 828.0,
+   "slo_ms": 600.0,
+   "slo_source": "perf-budget.json",
+   "slo_ok_ratio": 0.3,
+   "raw": [
+    {
+     "wall": 0.36,
+     "tree_cpu_sec": 0.2,
+     "peak_tree_rss_mb": 28,
+     "rc": 0,
+     "timed_out": false,
+     "tail": "",
+     "i": 0
+    },
+    {
+     "wall": 0.45,
+     "tree_cpu_sec": 0.34,
+     "peak_tree_rss_mb": 27,
+     "rc": 0,
+     "timed_out": false,
+     "tail": "",
+     "i": 1
+    },
+    {
+     "wall": 0.81,
+     "tree_cpu_sec": 0.5,
+     "peak_tree_rss_mb": 26,
+     "rc": 0,
+     "timed_out": false,
+     "tail": "",
+     "i": 2
+    },
+    {
+     "wall": 0.75,
+     "tree_cpu_sec": 0.41,
+     "peak_tree_rss_mb": 27,
+     "rc": 0,
+     "timed_out": false,
+     "tail": "",
+     "i": 3
+    },
+    {
+     "wall": 0.71,
+     "tree_cpu_sec": 0.48,
+     "peak_tree_rss_mb": 26,
+     "rc": 0,
+     "timed_out": false,
+     "tail": "",
+     "i": 4
+    },
+    {
+     "wall": 0.64,
+     "tree_cpu_sec": 0.44,
+     "peak_tree_rss_mb": 27,
+     "rc": 0,
+     "timed_out": false,
+     "tail": "",
+     "i": 5
+    },
+    {
+     "wall": 0.75,
+     "tree_cpu_sec": 0.45,
+     "peak_tree_rss_mb": 28,
+     "rc": 0,
+     "timed_out": false,
+     "tail": "",
+     "i": 6
+    },
+    {
+     "wall": 0.68,
+     "tree_cpu_sec": 0.48,
+     "peak_tree_rss_mb": 26,
+     "rc": 0,
+     "timed_out": false,
+     "tail": "",
+     "i": 7
+    },
+    {
+     "wall": 0.55,
+     "tree_cpu_sec": 0.38,
+     "peak_tree_rss_mb": 28,
+     "rc": 0,
+     "timed_out": false,
+     "tail": "",
+     "i": 8
+    },
+    {
+     "wall": 0.84,
+     "tree_cpu_sec": 0.56,
+     "peak_tree_rss_mb": 26,
+     "rc": 0,
+     "timed_out": false,
+     "tail": "",
+     "i": 9
+    }
+   ]
+  },
+  {
+   "task": "협업 큐 조회",
+   "runs": 10,
+   "failed": 0,
+   "cold_ms": 730.0,
+   "warm_p50_ms": 520.0,
+   "warm_p95_ms": 604.0,
+   "slo_ms": 3000.0,
+   "slo_source": "제안값(정본 없음)",
+   "slo_ok_ratio": 1.0,
+   "raw": [
+    {
+     "wall": 0.73,
+     "tree_cpu_sec": 0.48,
+     "peak_tree_rss_mb": 32,
+     "rc": 0,
+     "timed_out": false,
+     "tail": "- R375@d24ba7eca0a0e5fb [claude] (검토 R) 산출물: 59차 evidence manifest 재사용, 실제 생성한 flamegraph.svg/png, dependency-graph.svg, timeline.svg, resource-series.json 및 chart, mutat",
+     "i": 0
+    },
+    {
+     "wall": 0.53,
+     "tree_cpu_sec": 0.38,
+     "peak_tree_rss_mb": 33,
+     "rc": 0,
+     "timed_out": false,
+     "tail": "- R375@d24ba7eca0a0e5fb [claude] (검토 R) 산출물: 59차 evidence manifest 재사용, 실제 생성한 flamegraph.svg/png, dependency-graph.svg, timeline.svg, resource-series.json 및 chart, mutat",
+     "i": 1
+    },
+    {
+     "wall": 0.46,
+     "tree_cpu_sec": 0.3,
+     "peak_tree_rss_mb": 30,
+     "rc": 0,
+     "timed_out": false,
+     "tail": "- R375@d24ba7eca0a0e5fb [claude] (검토 R) 산출물: 59차 evidence manifest 재사용, 실제 생성한 flamegraph.svg/png, dependency-graph.svg, timeline.svg, resource-series.json 및 chart, mutat",
+     "i": 2
+    },
+    {
+     "wall": 0.41,
+     "tree_cpu_sec": 0.33,
+     "peak_tree_rss_mb": 33,
+     "rc": 0,
+     "timed_out": false,
+     "tail": "- R375@d24ba7eca0a0e5fb [claude] (검토 R) 산출물: 59차 evidence manifest 재사용, 실제 생성한 flamegraph.svg/png, dependency-graph.svg, timeline.svg, resource-series.json 및 chart, mutat",
+     "i": 3
+    },
+    {
+     "wall": 0.48,
+     "tree_cpu_sec": 0.34,
+     "peak_tree_rss_mb": 30,
+     "rc": 0,
+     "timed_out": false,
+     "tail": "- R375@d24ba7eca0a0e5fb [claude] (검토 R) 산출물: 59차 evidence manifest 재사용, 실제 생성한 flamegraph.svg/png, dependency-graph.svg, timeline.svg, resource-series.json 및 chart, mutat",
+     "i": 4
+    },
+    {
+     "wall": 0.48,
+     "tree_cpu_sec": 0.25,
+     "peak_tree_rss_mb": 31,
+     "rc": 0,
+     "timed_out": false,
+     "tail": "- R375@d24ba7eca0a0e5fb [claude] (검토 R) 산출물: 59차 evidence manifest 재사용, 실제 생성한 flamegraph.svg/png, dependency-graph.svg, timeline.svg, resource-series.json 및 chart, mutat",
+     "i": 5
+    },
+    {
+     "wall": 0.58,
+     "tree_cpu_sec": 0.44,
+     "peak_tree_rss_mb": 31,
+     "rc": 0,
+     "timed_out": false,
+     "tail": "- R375@d24ba7eca0a0e5fb [claude] (검토 R) 산출물: 59차 evidence manifest 재사용, 실제 생성한 flamegraph.svg/png, dependency-graph.svg, timeline.svg, resource-series.json 및 chart, mutat",
+     "i": 6
+    },
+    {
+     "wall": 0.62,
+     "tree_cpu_sec": 0.41,
+     "peak_tree_rss_mb": 34,
+     "rc": 0,
+     "timed_out": false,
+     "tail": "- R375@d24ba7eca0a0e5fb [claude] (검토 R) 산출물: 59차 evidence manifest 재사용, 실제 생성한 flamegraph.svg/png, dependency-graph.svg, timeline.svg, resource-series.json 및 chart, mutat",
+     "i": 7
+    },
+    {
+     "wall": 0.52,
+     "tree_cpu_sec": 0.38,
+     "peak_tree_rss_mb": 31,
+     "rc": 0,
+     "timed_out": false,
+     "tail": "- R375@d24ba7eca0a0e5fb [claude] (검토 R) 산출물: 59차 evidence manifest 재사용, 실제 생성한 flamegraph.svg/png, dependency-graph.svg, timeline.svg, resource-series.json 및 chart, mutat",
+     "i": 8
+    },
+    {
+     "wall": 0.57,
+     "tree_cpu_sec": 0.38,
+     "peak_tree_rss_mb": 31,
+     "rc": 0,
+     "timed_out": false,
+     "tail": "- R375@d24ba7eca0a0e5fb [claude] (검토 R) 산출물: 59차 evidence manifest 재사용, 실제 생성한 flamegraph.svg/png, dependency-graph.svg, timeline.svg, resource-series.json 및 chart, mutat",
+     "i": 9
+    }
+   ]
+  },
+  {
+   "task": "검증기 선택",
+   "runs": 10,
+   "failed": 0,
+   "cold_ms": 550.0,
+   "warm_p50_ms": 400.0,
+   "warm_p95_ms": 512.0,
+   "slo_ms": 1000.0,
+   "slo_source": "제안값(정본 없음)",
+   "slo_ok_ratio": 1.0,
+   "raw": [
+    {
+     "wall": 0.55,
+     "tree_cpu_sec": 0.33,
+     "peak_tree_rss_mb": 20,
+     "rc": 0,
+     "timed_out": false,
+     "tail": "3",
+     "i": 0
+    },
+    {
+     "wall": 0.36,
+     "tree_cpu_sec": 0.2,
+     "peak_tree_rss_mb": 20,
+     "rc": 0,
+     "timed_out": false,
+     "tail": "3",
+     "i": 1
+    },
+    {
+     "wall": 0.36,
+     "tree_cpu_sec": 0.25,
+     "peak_tree_rss_mb": 21,
+     "rc": 0,
+     "timed_out": false,
+     "tail": "3",
+     "i": 2
+    },
+    {
+     "wall": 0.4,
+     "tree_cpu_sec": 0.27,
+     "peak_tree_rss_mb": 20,
+     "rc": 0,
+     "timed_out": false,
+     "tail": "3",
+     "i": 3
+    },
+    {
+     "wall": 0.52,
+     "tree_cpu_sec": 0.31,
+     "peak_tree_rss_mb": 21,
+     "rc": 0,
+     "timed_out": false,
+     "tail": "3",
+     "i": 4
+    },
+    {
+     "wall": 0.5,
+     "tree_cpu_sec": 0.23,
+     "peak_tree_rss_mb": 21,
+     "rc": 0,
+     "timed_out": false,
+     "tail": "3",
+     "i": 5
+    },
+    {
+     "wall": 0.43,
+     "tree_cpu_sec": 0.23,
+     "peak_tree_rss_mb": 20,
+     "rc": 0,
+     "timed_out": false,
+     "tail": "3",
+     "i": 6
+    },
+    {
+     "wall": 0.41,
+     "tree_cpu_sec": 0.25,
+     "peak_tree_rss_mb": 21,
+     "rc": 0,
+     "timed_out": false,
+     "tail": "3",
+     "i": 7
+    },
+    {
+     "wall": 0.4,
+     "tree_cpu_sec": 0.27,
+     "peak_tree_rss_mb": 21,
+     "rc": 0,
+     "timed_out": false,
+     "tail": "3",
+     "i": 8
+    },
+    {
+     "wall": 0.29,
+     "tree_cpu_sec": 0.19,
+     "peak_tree_rss_mb": 20,
+     "rc": 0,
+     "timed_out": false,
+     "tail": "3",
+     "i": 9
+    }
+   ]
+  }
+ ],
+ "score_confirmed_slo": 20.0,
+ "score_note": "점수 = 기존 요구사항(perf-budget.json) SLO 가 있는 작업의 SLO 충족률 평균만 · 제안값 SLO 작업은 실측만(확정점수 보류)",
+ "target": 95,
+ "question_latency": "session-history-db.py --question-latency (실제 질문 응답 · 별도 증거)",
+ "limits": [
+  "stdin 작업도 같은 run_once 계측 (62차 · 종전 wall 만)",
+  "회귀 시험 시간과 별도 (제품 작업만)",
+  "같은 PC 다른 세션 부하 포함 (env 기록)"
+ ],
+ "measure_wall_s": 31.12
+}

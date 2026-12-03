@@ -8,6 +8,12 @@ import subprocess
 import sys
 from pathlib import Path
 
+if __name__ != "__main__":
+    # 2026-12-01 실측: pytest 에 이 파일 경로를 직접 넘기면 import 되며 pytest 인자(-q·-p)를 작업 폴더로 써서
+    #   저장소 루트에 '-p/repo' 를 만들었다 → 스크립트로 실행될 때만 동작 (test_phase20 은 subprocess 로 실행 = 영향 없음)
+    import pytest
+    pytest.skip("chain_e2e_driver 는 시험이 아니라 subprocess 드라이버", allow_module_level=True)
+
 KIT = Path(sys.argv[1]).resolve()
 WORK = Path(sys.argv[2]).resolve()
 T = WORK / "repo"

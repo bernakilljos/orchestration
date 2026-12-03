@@ -225,3 +225,23 @@ def test_r371f_live_holder_lock_is_respected(tmp_path):
     m.LOCK_WAIT_SEC = 0.5
     assert m.set_block("collab", "새 줄") is False
     assert _utf8(m.OUT).replace("\r\n", "\n") == "수동 지시 유지\n" and m._lock_path().exists()
+
+
+def test_r375_73_steal_restores_new_holder_and_release_keeps_foreign_lock(tmp_path, monkeypatch):
+    """73차 CI 유실 원인: 판정 뒤 unlink 가 그 사이 잡힌 남의 잠금을 지웠고 해제가 표식 확인 없이 지웠다."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("asna73", SCRIPT)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    lp = tmp_path / "next-actions.md.lock"
+    lp.write_text("2 1.0 new-holder", encoding="ascii")            # 판정 때는 죽은 주인 «1 …» 을 봤는데 지금은 새 주인
+    m._steal(lp, "1 0.5 dead")
+    assert lp.read_text(encoding="ascii") == "2 1.0 new-holder"    # 되돌림 = 새 주인 잠금 유지
+    m._steal(lp, "2 1.0 new-holder")
+    assert not lp.exists()                                          # 판정한 바로 그 잠금 = 회수
+    monkeypatch.setattr(m, "_lock_path", lambda: lp)
+    lp.write_text("3 2.0 other", encoding="ascii")
+    m._MINE["token"] = "9 9.0 mine"
+    m._release()
+    assert lp.read_text(encoding="ascii") == "3 2.0 other"         # 남의 잠금은 해제가 지우지 않음
+    assert not list(tmp_path.glob("*.stale.*"))

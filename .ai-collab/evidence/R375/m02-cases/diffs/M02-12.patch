@@ -1,0 +1,37 @@
+diff --git a/.claude/scripts/lib/supervisor.py b/.claude/scripts/lib/supervisor.py
+index dd759fd7..10c934b9 100644
+--- a/.claude/scripts/lib/supervisor.py
++++ b/.claude/scripts/lib/supervisor.py
+@@ -278,9 +283,9 @@ def advance_all_pending(dry_run: bool = False, auto_execute: bool = True,
+             tok = _should_auto_execute(goal_id)
+             if tok:
+                 # 55차 검토: 실행 단위 토큰 명시 전달 · 실행 중 lease 갱신(죽으면 만료로 회수) · 끝난 뒤 소유 확인 후에만 상태 기록
+-                with _LeaseKeeper(goal_id, tok):
+-                    exec_result = execute_goal(goal_id)
+-                if not _claim_owned(goal_id, tok):
++                with _LeaseKeeper(goal_id, tok) as _lk:
++                    exec_result = execute_goal(goal_id, owner_token=tok)   # 61차: task 마다 소유 확인 (상실 시 남은 task 중단)
++                if _lk.lost or not _claim_owned(goal_id, tok):
+                     details.append({"goal_id": goal_id, "action": "skip(claim 소유 상실 — 다른 실행자 소유 · 결과 상태 기록 안 함)"})
+                     continue
+                 executed_goals.append({"goal_id": goal_id, "executed": exec_result.get("executed", 0),
+@@ -1076,7 +1081,7 @@ def _verify_output_passed(stdout: str, stderr: str, exit_code: int,
+     return True
+ 
+ 
+-def execute_goal(goal_id: int) -> dict:
++def execute_goal(goal_id: int, owner_token=None) -> dict:
+     """goal_tasks 조회 → tasks (JSON) 에서 cmd 추출 → runner.run → verify.
+     사용자 지시 5 "허용된 명령 범위 내에서만" · _is_allowed_cmd 체크 필수.
+     반환: {goal_id, executed, verified, failed, skipped_disallowed, details}."""
+@@ -1101,6 +1106,10 @@ def execute_goal(goal_id: int) -> dict:
+             (goal_id,)
+         ).fetchall()
+     for task_id, task_file, status in rows:
++        if isinstance(owner_token, str) and owner_token and not _claim_owned(goal_id, owner_token):
++            results["stopped_claim_lost"] = True           # 61차 P1: lease 상실 = 남은 task 부작용 실행 X (다른 실행자 소유)
++            results["details"].append({"task_id": task_id, "status": "stopped_claim_lost"})
++            break
+         try:
+             spec_obj = _json.loads(task_file) if task_file else {}
+         except Exception:

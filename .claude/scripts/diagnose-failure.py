@@ -43,11 +43,19 @@ def diagnose(report: str) -> dict:
     for pat, label in PATTERNS:
         if re.search(pat, report, re.IGNORECASE):
             causes.append(label)
-    return {
+    out = {
         "report_len": len(report),
         "root_cause_candidates": causes or ["unknown"],
-        "note": "stub · 매칭 기반 · 실 LLM 분석은 다음 세션",
+        "note": "매칭 기반 (원문 확인 필요)",
     }
+    # R375 개선 4: 범주·대응은 정본(lib/self_healing.failure_policy) 하나로 — 이 표는 후보 표시용으로만 유지
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+        from self_healing import failure_policy
+        out["policy"] = failure_policy(report)
+    except Exception as e:  # noqa: BLE001 — 정책 모듈을 못 불러오면 후보만 (UNKNOWN 보존)
+        out["policy"] = {"category": "unknown", "action": "hold", "next": "정책 모듈 불러오기 실패: %s" % type(e).__name__}
+    return out
 
 
 def main() -> int:

@@ -39,12 +39,15 @@ except Exception:
 
 
 def _cells(s: str) -> int:
-    try:
-        from wcwidth import wcwidth as _wc
-    except Exception:
-        def _wc(ch):
-            return 2 if ord(ch) > 0x2E7F else 1
-    return sum(max(_wc(ch), 0) for ch in s)
+    """화면 칸 수 — R375 73차 P1: 상태줄과 같은 정본(statusline_context.cell_width) 재사용.
+    종전 글자별 합은 ZWJ 가족 이모지 11칸(정본 7)·폭 1 글자 뒤 VS16(⚠️) 1칸(정본 2)·키캡 1칸(정본 2) 으로 상태줄 계산과 달랐다."""
+    import sys as _sys
+    from pathlib import Path as _P
+    _d = str(_P(__file__).resolve().parent)
+    if _d not in _sys.path:
+        _sys.path.insert(0, _d)
+    from statusline_context import cell_width
+    return cell_width(s)
 
 
 def signature(text: str) -> dict:
@@ -71,6 +74,8 @@ def signature(text: str) -> dict:
 def render_statusline(columns: int = 250) -> str:
     env = dict(os.environ, COLUMNS=str(columns), CLAUDE_PROJECT_DIR=str(ROOT), PYTHONIOENCODING="utf-8")
     env.pop("STATUSLINE_MAX_COLS", None)
+    env["STATUSLINE_NO_BAND"] = "1"   # R421: 동결 기준 = 띠(mod token-band) 없는 11줄 배치 · 띠는 동결 배치 위의 덧씌움이라 검사에서 뺀다 (mod 는 저장소 포함 · R430 동적)
+    env["STATUSLINE_HEAVY_TTL"] = "0"  # R425: 검사는 캐시 없이 지금 값으로
     try:
         r = subprocess.run([sys.executable, "-X", "utf8", str(SL)], input=b"{}", capture_output=True, env=env, timeout=60,
                            cwd=str(ROOT))
@@ -83,6 +88,9 @@ def compare(base: dict, cur: dict) -> list:
     diffs = []
     if base.get("rows") != cur.get("rows"):
         diffs.append(f"줄 수 {base.get('rows')} → {cur.get('rows')}")
+    # R375 50차: zip 은 짧은 쪽에서 멈춰 항목 수가 다르면(줄 수 같아도) 남는 항목을 비교하지 않았다
+    if len(base.get("items", [])) != len(cur.get("items", [])):
+        diffs.append(f"항목 수 {len(base.get('items', []))} → {len(cur.get('items', []))}")
     for i, (b, c) in enumerate(zip(base.get("items", []), cur.get("items", [])), 1):
         for k, name in (("label", "왼쪽 라벨"), ("bar", "왼쪽 │ 칸"), ("cha", "왼쪽 │ CHA 칸"), ("right", "오른쪽 라벨"),
                         ("rbar", "오른쪽 │ 폭")):

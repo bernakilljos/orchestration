@@ -1,0 +1,27 @@
+diff --git a/.claude/scripts/lib/independent_verifier.py b/.claude/scripts/lib/independent_verifier.py
+index 7aa36690..9ae74d3d 100644
+--- a/.claude/scripts/lib/independent_verifier.py
++++ b/.claude/scripts/lib/independent_verifier.py
+@@ -1557,7 +1577,8 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
+             and _prev.get("status") == "pass" and res["wt_code"] and _prev.get("wt_code") == res["wt_code"]
+             and res["env_fp"] and _prev.get("env_fp") == res["env_fp"] and _prev.get("reusable", True) is not False
+             and not force_full and os.environ.get("REGRESSION_GATE_NO_REUSE") != "1"
+-            and 0 <= int(_t.time()) - int(_prev.get("tested_at") or 0) <= 6 * 3600):
++            and res["code_tree"] and _prev.get("code_tree") == res["code_tree"]   # 55차: 빈 code_tree 끼리 재사용 X
++            and 0 <= int(_t.time()) - _tested_at(_prev) <= 6 * 3600):           # 55차: 손상 tested_at = 재사용 X
+         reused = dict(_prev)
+         reused["reused_from"] = _prev.get("at")
+         reused["at"] = int(_t.time())                     # 이번 호출 시각 (기록용) · tested_at 은 그대로
+@@ -1712,6 +1733,12 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
+         if changed:
+             res["reusable"] = False
+             res["inputs_changed"] = changed
++            # 55차 검토: 상태를 그대로 pass 로 두면 커밋 훅(pre-commit-full-check.sh · 상태 pass·preexisting·skip 만 허용)이
++            #   «이 트리의 합격 증거» 로 받아들였다 → 원래 결과는 진단용으로 보존하고 상태는 inputs_changed(커밋 불가 · 다시 실행)
++            if res.get("status") in ("pass", "preexisting"):
++                res["status_measured"] = res["status"]
++                res["status"] = "inputs_changed"
++                res["reason"] = "시험 도중 입력이 바뀜 (%s) — 결과는 진단용 · 이 트리의 합격 증거 아님 · 다시 실행" % ", ".join(changed)
+     _write_stamp(cwd, res)
+     _gate_history_append(cwd, res)                        # 개선 15: 회차 비교 이력
+     try:  # §78 회귀 결과를 현재 요청 추적에 (근거 = regression-gate.json)

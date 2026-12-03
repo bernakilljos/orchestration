@@ -123,6 +123,50 @@ def _v_size(ctx: dict) -> Tuple[bool, str]:
     return (sz > int(ctx["min_bytes"]), f"size={sz}")
 
 
+# R375 개선 7 (2026-12-01): 유형별 검증기는 따로 있지만(verify-*.py) 변경 파일 유형을 보고 고르는 곳이 없었다 →
+#   변경 파일 → (유형, 검증 명령, 근거) 선택표 · 실행은 호출부가 결정 (여기서는 선택만 · 없는 스크립트는 제외하고 사유 기록)
+_TYPE_RULES = [
+    # (판정 함수, 유형, [검증 스크립트 · {f}=파일], 설명)
+    (lambda p: p.endswith(".docx"), "문서(docx)", ["verify-docx-structure.py {f}", "verify-docx-pages.py {f}", "verify-office-package.py {f}"],
+     "빈 문단·쪽 넘김·패키지 손상"),
+    (lambda p: p.endswith((".pptx", ".xlsx", ".hwpx")), "Office 패키지", ["verify-office-package.py {f}"], "zip 패키지 무결성"),
+    (lambda p: "/slides/" in p or p.endswith(".slide.png"), "PPT 슬라이드 이미지", ["verify-ppt-overflow.py"], "하단·우측 잘림"),
+    (lambda p: p.endswith((".png", ".jpg", ".jpeg")), "이미지", ["verify-image-fit.py {f}", "verify-image-whitespace.py {f}"],
+     "매체 비율·바깥 여백"),
+    (lambda p: p.endswith((".html", ".vue", ".tsx", ".jsx", ".css")), "UI·화면", ["verify-frontend.py"], "콘솔 오류·4xx/5xx (URL 필요)"),
+    (lambda p: p.endswith(".md") and "/docs/" in "/" + p, "교재·문서(md)", ["verify-no-mojibake.py {f}", "verify-teaching-doc-sections.py {f}"],
+     "깨진 글자·필수 절"),
+    (lambda p: p.endswith(("plugin.json",)), "플러그인 설정", ["validate-plugin-schema.py", "verify-no-mojibake.py {f}"], "스키마·깨진 글자"),
+    (lambda p: p.endswith((".md", ".txt", ".json", ".yml", ".yaml")), "텍스트·설정", ["verify-no-mojibake.py {f}"], "깨진 글자"),
+]   # 구체 규칙이 먼저 — 첫 일치만 적용
+
+
+def select_verifiers(changed: list, scripts_dir: Optional[Path] = None) -> dict:
+    """변경 파일 목록 → {"plan": [{file, type, cmds, why}], "unknown": [유형 미분류 파일], "missing": [없는 검증 스크립트]}.
+    코드(.py·.sh 등)는 회귀 게이트가 담당하므로 여기서는 «코드 외 산출물» 만 고른다 (중복 실행 X)."""
+    sd = Path(scripts_dir) if scripts_dir else ROOT / ".claude" / "scripts"
+    plan, unknown, missing = [], [], set()
+    code_ext = (".py", ".sh", ".ps1", ".bat", ".cmd", ".js", ".ts", ".java", ".go")
+    for f in changed:
+        p = f.replace("\\", "/").lower()
+        if p.endswith(code_ext):
+            continue
+        hit = False
+        for test, kind, cmds, why in _TYPE_RULES:
+            if not test(p):
+                continue
+            hit = True
+            ok_cmds = []
+            for c in cmds:
+                script = c.split(" ", 1)[0]
+                (ok_cmds.append(c.replace("{f}", f)) if (sd / script).is_file() else missing.add(script))
+            plan.append({"file": f, "type": kind, "cmds": ok_cmds, "why": why})
+            break
+        if not hit:
+            unknown.append(f)
+    return {"plan": plan, "unknown": unknown, "missing": sorted(missing)}
+
+
 def list_verifiers() -> list:
     """등록된 verifier 목록."""
     return [{"id": k, "required_keys": v[1]} for k, v in _REGISTRY.items()]

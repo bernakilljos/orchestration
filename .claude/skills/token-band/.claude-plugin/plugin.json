@@ -1,0 +1,1 @@
+{ "name": "token-band", "version": "0.1.0", "description": "입력창 위 띠: 상태줄 토큰 줄(컨텍스트·세션·주간·시각) + 캐시 히트율", "types": "./types/index.d.ts" }

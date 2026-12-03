@@ -322,3 +322,31 @@ def test_real_false_positive_withdraw_reason():   # appr-739c70c388b5 원문 형
     assert flagged(cmd.replace("withdraw", "approve"), CWD)                    # 자기 승인은 그대로 차단
     assert flagged(cmd + " ; " + PUSH, CWD)                                    # 연결 명령은 그대로 검사
     assert flagged('python -X utf8 .claude/scripts/approval-gate.py withdraw x "$(' + PUSH + ')"', CWD)   # 명령 치환은 가리지 않음
+
+
+def test_r430_mod_ts_checked_by_claude_plugin_validate_when_no_tsc(tmp_path, monkeypatch):
+    """R430 동적: tsc·TS 패키지가 없는 PC 에서 Claude Code mod 의 .tsx 는 `claude plugin validate` 로 검사 —
+    정상 = checked · 문법 오류 = errors · mod 폴더가 아니면 종전대로 unchecked (claude CLI 없으면 건너뜀)."""
+    if not shutil.which("claude"):
+        pytest.skip("claude CLI 없음 — 이 경로는 Claude Code 가 있는 PC 에서만 판정")
+    real_which = shutil.which
+    monkeypatch.setattr(iv._sh if hasattr(iv, "_sh") else shutil, "which",
+                        lambda n, *a, **k: None if n in ("tsc", "esbuild") else real_which(n, *a, **k))
+
+    def mod(name, body):
+        d = tmp_path / name
+        (d / ".claude-plugin").mkdir(parents=True)
+        (d / "hooks").mkdir()
+        (d / ".claude-plugin" / "plugin.json").write_text(json.dumps({"name": name, "version": "0.1.0", "description": "x"}),
+                                                          encoding="utf-8")
+        (d / "hooks" / "hooks.json").write_text(json.dumps({"modules": ["./register.tsx"]}), encoding="utf-8")
+        (d / "hooks" / "register.tsx").write_text(body, encoding="utf-8")
+        return name + "/hooks/register.tsx"
+    good = mod("goodmod", "export const register = (on) => {\n  on('session.start', async ($, e, next) => next(e))\n}\n")
+    bad = mod("badmod", "export const register = (on) => {\n  on('session.start', async ($, e, next) => { return next(e)\n")
+    (tmp_path / "plain").mkdir()
+    (tmp_path / "plain" / "x.tsx").write_text("const a = 1\n", encoding="utf-8")
+    r = iv.staged_syntax_check(tmp_path, [good, bad, "plain/x.tsx"])
+    assert good in r["checked"], r
+    assert any(e["file"] == bad for e in r["errors"]), r
+    assert any(u.startswith("plain/x.tsx") for u in r["unchecked"]), r                 # mod 폴더 아님 = 종전 미검증

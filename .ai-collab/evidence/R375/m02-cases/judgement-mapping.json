@@ -1,0 +1,677 @@
+{
+ "metric": "M02",
+ "note": "판정 근거 매핑 (원본 cases.json 불변) · 시험 결과 = 최초 제출 커밋의 격리 worktree 실행 · 시험 원문 raw/*.txt(-rA 전체 결과) + raw_sha256 · later_review_mentions 는 같은 심볼 언급(재지적 후보)일 뿐 재지적 확정 아님 · 키워드 자동 판정 금지 · 판정은 judgements.json(독립 검토자 확정분만)",
+ "cases": [
+  {
+   "case_id": "M02-01",
+   "review_key": "6ea33b8cdfaeb4e4",
+   "first_submission_sha": "3520b9d24574ed7aaa6083d42eb80a8148750e7f",
+   "source_review_section": "56차 독립 검토 — DEV-QUALITY-06 (2026-12-01 16:20 KST)",
+   "target_files": [
+    ".claude/hooks/tool/session_write_guard.py"
+   ],
+   "target_symbols": [
+    "run_action"
+   ],
+   "function_diff": "diffs/M02-01.patch",
+   "function_diff_bytes": 3530,
+   "function_diff_sha256": "31259f7c64c08ed8eb569919dda023f27691596b53e06ccc9ea5f523ca2e74d1",
+   "tests_added_in_commit": [
+    ".claude/scripts/tests/test_session_write_guard_r375.py::test_55_lock_failure_post_does_not_touch_store",
+    ".claude/scripts/tests/test_session_write_guard_r375.py::test_55_lock_failure_pre_holds_only_on_visible_conflict",
+    ".claude/scripts/tests/test_session_write_guard_r375.py::test_55_late_post_does_not_overwrite_new_owner",
+    ".claude/scripts/tests/test_session_write_guard_r375.py::test_55_day_prune_keeps_alive_owner_record",
+    ".claude/scripts/tests/test_session_write_guard_r375.py::test_55_release_requires_lock",
+    ".claude/scripts/tests/test_session_write_guard_r375.py::test_55_single_user_many_edits_never_held"
+   ],
+   "tests_run_at_commit": {
+    "rc": 0,
+    "summary": "============================== 6 passed in 3.14s ==============================",
+    "raw_output": "raw/3520b9d245-4bff1a8a.txt",
+    "raw_sha256": "6b89bc2b6f272771bc88d9652e9bd1594111d02cc3b1f450f6a9c58ee0038b08",
+    "failed": []
+   },
+   "later_review_mentions": [
+    {
+     "section": "61차 독립 검토 — 미보고 실제 변경 3520b9d2 (2026-12-01)",
+     "matched_keys": [
+      "run_action"
+     ]
+    }
+   ],
+   "completion_claim_rows": []
+  },
+  {
+   "case_id": "M02-02",
+   "review_key": "775a353ff9af18fb",
+   "first_submission_sha": "3520b9d24574ed7aaa6083d42eb80a8148750e7f",
+   "source_review_section": "56차 독립 검토 — DEV-QUALITY-06 (2026-12-01 16:20 KST)",
+   "target_files": [
+    ".claude/scripts/lib/independent_verifier.py",
+    ".claude/hooks/pre-commit-full-check.sh"
+   ],
+   "target_symbols": [
+    "inputs_changed",
+    "reusable"
+   ],
+   "function_diff": "diffs/M02-02.patch",
+   "function_diff_bytes": 2266,
+   "function_diff_sha256": "8a816ed8f02e2015f16a3a371f923a5c889a22ae1ca8da5d33d83ca3749e3c9f",
+   "tests_added_in_commit": [
+    ".claude/scripts/tests/test_gate_r375_b2.py::test_55_damaged_tested_at_never_reuses_and_does_not_crash"
+   ],
+   "tests_run_at_commit": {
+    "rc": 0,
+    "summary": "============================= 1 passed in 20.50s ==============================",
+    "raw_output": "raw/3520b9d245-027fa438.txt",
+    "raw_sha256": "527757c59acac85e559e7e403ba29ac96ef3a40088dbb32f7c8ca1e6fdeb89d2",
+    "failed": []
+   },
+   "later_review_mentions": [
+    {
+     "section": "61차 독립 검토 — 미보고 실제 변경 3520b9d2 (2026-12-01)",
+     "matched_keys": [
+      "inputs_changed"
+     ]
+    }
+   ],
+   "completion_claim_rows": []
+  },
+  {
+   "case_id": "M02-03",
+   "review_key": "8d89d17b025ecb4d",
+   "first_submission_sha": "3520b9d24574ed7aaa6083d42eb80a8148750e7f",
+   "source_review_section": "57차 독립 검토 — 미보고 실제 변경 (2026-12-01 17:25 KST)",
+   "target_files": [
+    ".claude/scripts/ai-collab-report.py"
+   ],
+   "target_symbols": [
+    "_review_queue",
+    "covered"
+   ],
+   "function_diff": "diffs/M02-03.patch",
+   "function_diff_bytes": 13563,
+   "function_diff_sha256": "096257827a82535363d0662759e5a3b3dfe485161e1f586e3231fbd733278f69",
+   "tests_added_in_commit": [],
+   "tests_run_at_commit": {
+    "rc": null,
+    "summary": "추가 시험 없음 (키워드 일치 0)"
+   },
+   "later_review_mentions": [],
+   "completion_claim_rows": [
+    "| P0 _review_queue: 원장 열린 항목이 하나라도 있으면 요청 전체 신규 리뷰 제외 | 항목 단위 원장 대조 (원장 글 일치·`@키` 만 원장 정본 · 별개 신규 결함은 큐에 남김) | test_item_level_ledger_mapping_keeps_unmapped_new_defects · 수정 전 FAIL |"
+   ]
+  },
+  {
+   "case_id": "M02-04",
+   "review_key": "beaec4ac123ffea0",
+   "first_submission_sha": "3520b9d24574ed7aaa6083d42eb80a8148750e7f",
+   "source_review_section": "57차 독립 검토 — 미보고 실제 변경 (2026-12-01 17:25 KST)",
+   "target_files": [
+    ".claude/scripts/ai-collab-report.py"
+   ],
+   "target_symbols": [
+    "review_item_key",
+    "cmd_review_item_done",
+    "review_items"
+   ],
+   "function_diff": "diffs/M02-04.patch",
+   "function_diff_bytes": 14139,
+   "function_diff_sha256": "239adb697cd0f4bafda5fdb32972a1a67e07cc9b255bead63b7d5c1c9f58a6ae",
+   "tests_added_in_commit": [
+    ".claude/scripts/tests/test_review_queue_r375.py::test_done_requires_active_key_and_evidence_and_reopen"
+   ],
+   "tests_run_at_commit": {
+    "rc": 0,
+    "summary": "============================== 1 passed in 3.51s ==============================",
+    "raw_output": "raw/3520b9d245-ff615e67.txt",
+    "raw_sha256": "ced4caa13fa87bdaf790f31558575092f0ca374f730c4101e7f79522620459f6",
+    "failed": []
+   },
+   "later_review_mentions": [
+    {
+     "section": "61차 독립 검토 — 미보고 실제 변경 3520b9d2 (2026-12-01)",
+     "matched_keys": [
+      "review_items"
+     ]
+    }
+   ],
+   "completion_claim_rows": [
+    "| P0 최신 절만 읽어 이전 미완료 지시 소실 | 답한 판 이후 절 전부 + 처음 본 항목 `review_items_seen` 유지 | test_prior_round_items_persist_after_new_round · 수정 전 FAIL |",
+    "| P0 review_items 가 «## …검토» 만 인식 → 58~60차 «사용자 추가 지시» 누락 | 머리 = 검토·지시 · 번호 목록(N1…) · «다음 보고 필수/산출물/실행 순서» 줄 · 답한 판과 절 **전체 글** 로 대조(같은 제목 수정 반영) · 옛 12자 키가 겹치면 옛 완료 인정 X | 실제 R375 검토 전문 파싱: 58~61차 37항목 전달(P0 8·P1 18·P2 2·번호 6·필수 3) `R375/scenarios/collab-review-parse.txt` · 시험 9 passed | 사용자 지시 절 시험 FAIL |"
+   ]
+  },
+  {
+   "case_id": "M02-05",
+   "review_key": "6829977856116f19",
+   "first_submission_sha": "3520b9d24574ed7aaa6083d42eb80a8148750e7f",
+   "source_review_section": "57차 독립 검토 — 미보고 실제 변경 (2026-12-01 17:25 KST)",
+   "target_files": [
+    ".claude/scripts/own-cleanup.py"
+   ],
+   "target_symbols": [
+    "_pycache_regenerable"
+   ],
+   "function_diff": "diffs/M02-05.patch",
+   "function_diff_bytes": 3584,
+   "function_diff_sha256": "43a13e44412687775c266c9ad750bae7a35f229c4e072b3ad630382f285fabd0",
+   "tests_added_in_commit": [],
+   "tests_run_at_commit": {
+    "rc": null,
+    "summary": "추가 시험 없음 (키워드 일치 0)"
+   },
+   "later_review_mentions": [],
+   "completion_claim_rows": []
+  },
+  {
+   "case_id": "M02-06",
+   "review_key": "443d9076202b7761",
+   "first_submission_sha": "3520b9d24574ed7aaa6083d42eb80a8148750e7f",
+   "source_review_section": "56차 독립 검토 — DEV-QUALITY-06 (2026-12-01 16:20 KST)",
+   "target_files": [
+    ".claude/scripts/lib/supervisor.py"
+   ],
+   "target_symbols": [
+    "_CLAIM_TOKENS",
+    "_release_claim",
+    "owner_token"
+   ],
+   "function_diff": "diffs/M02-06.patch",
+   "function_diff_bytes": 6145,
+   "function_diff_sha256": "91ae31ec35c53fd4f4f28236d9043f08f3da82a802231af548937b803c2eec5a",
+   "tests_added_in_commit": [
+    ".claude/scripts/tests/test_supervisor_queue_r375.py::test_55_same_process_reclaim_old_executor_cannot_release_new"
+   ],
+   "tests_run_at_commit": {
+    "rc": 0,
+    "summary": "============================== 1 passed in 0.49s ==============================",
+    "raw_output": "raw/3520b9d245-51ad2573.txt",
+    "raw_sha256": "a3100b0820f5f0353fff15db3641d6d857a9e87af2785e4e0d85d9e2b43cff99",
+    "failed": []
+   },
+   "later_review_mentions": [],
+   "completion_claim_rows": [
+    "| `_CLAIM_TOKENS` goal_id 별 전역 · 호출자가 토큰 생략 | 전역 제거 · `_try_claim_goal`/`_should_auto_execute` 가 실행 토큰을 반환 · `_release_claim(goal_id, tok)` 명시 전달 · 문자열 토큰 아니면 해제 X | test_55_same_process_reclaim_old_executor_cannot_release_new | FAIL |",
+    "| P1 supervisor _LeaseKeeper.lost 가 부작용 못 막음 · 소유 확인과 상태 갱신 분리 | advance(owner_token): 같은 UPDATE 안에서 현재 상태·claim 토큰 일치 확인 (fencing · 실패 시 전환 기록 없음) · execute_goal(owner_token): task 마다 소유 확인 → 상실 시 남은 task 실행 X · 루프는 `_lk.lost` 도 확인 | 늦은 토큰 전환 거부 · 첫 task 도중 인수 → 나머지 2 task 미실행 · supervisor 관련 138 passed | 2 FAIL |"
+   ]
+  },
+  {
+   "case_id": "M02-07",
+   "review_key": "199915c49e13e9a7",
+   "first_submission_sha": "3520b9d24574ed7aaa6083d42eb80a8148750e7f",
+   "source_review_section": "57차 독립 검토 — 미보고 실제 변경 (2026-12-01 17:25 KST)",
+   "target_files": [
+    ".claude/scripts/session-history-db.py"
+   ],
+   "target_symbols": [
+    "question_latency",
+    "typed"
+   ],
+   "function_diff": "diffs/M02-07.patch",
+   "function_diff_bytes": 9225,
+   "function_diff_sha256": "512efce1807a6832fbf8761e52d82ba639b06b0adf1939470a21fa7cca097378",
+   "tests_added_in_commit": [
+    ".claude/scripts/tests/test_question_latency_r375.py::test_first_text_excludes_tool_only_turns_and_done",
+    ".claude/scripts/tests/test_question_latency_r375.py::test_mixed_timezone_formats_normalized_to_utc",
+    ".claude/scripts/tests/test_question_latency_r375.py::test_waiting_bg_from_real_background_gate_and_notification",
+    ".claude/scripts/tests/test_question_latency_r375.py::test_unanswered_counted_separately_not_zero",
+    ".claude/scripts/tests/test_question_latency_r375.py::test_excludes_long_pasted_notifications_and_old"
+   ],
+   "tests_run_at_commit": {
+    "rc": 0,
+    "summary": "============================== 5 passed in 0.12s ==============================",
+    "raw_output": "raw/3520b9d245-b95b55ac.txt",
+    "raw_sha256": "dcf30a4bc6555ce80f43256cd994408d75b4c72d8f99995a6abfe5545e069155",
+    "failed": []
+   },
+   "later_review_mentions": [
+    {
+     "section": "62차 독립 검토 — 실제 보고 및 증거 검증 (2026-12-01)",
+     "matched_keys": [
+      "typed"
+     ]
+    },
+    {
+     "section": "64차 독립 검토 — 63차 보고 6f30fe9c (2026-12-02)",
+     "matched_keys": [
+      "typed"
+     ]
+    }
+   ],
+   "completion_claim_rows": [
+    "| P1 question_latency 근사치 | UTC 정규화 · 첫 «글» 응답 · 미응답 별도 · 실제 백그라운드 게이트/대기(도구 기록+완료 알림) · 원문 대신 글자 수 | test_question_latency_r375.py |"
+   ]
+  },
+  {
+   "case_id": "M02-08",
+   "review_key": "ecf54f2f2b3e972b",
+   "first_submission_sha": "3520b9d24574ed7aaa6083d42eb80a8148750e7f",
+   "source_review_section": "57차 독립 검토 — 미보고 실제 변경 (2026-12-01 17:25 KST)",
+   "target_files": [
+    ".claude/scripts/mcp-refresh.py",
+    ".claude/scripts/lib/mcp_status.py"
+   ],
+   "target_symbols": [
+    "MCP_REFRESH",
+    "retry"
+   ],
+   "function_diff": "diffs/M02-08.patch",
+   "function_diff_bytes": 0,
+   "function_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "tests_added_in_commit": [
+    ".claude/scripts/tests/test_r259_status_accuracy.py::test_r375_57_mcp_real_retry_path_persistent_failure_isolated"
+   ],
+   "tests_run_at_commit": {
+    "rc": 0,
+    "summary": "============================== 1 passed in 4.34s ==============================",
+    "raw_output": "raw/3520b9d245-6d942cfa.txt",
+    "raw_sha256": "2b4b954d08d5c9bed3e51d70c2486689097d299ea9cbc95a8e81aec79b547c57",
+    "failed": []
+   },
+   "later_review_mentions": [
+    {
+     "section": "60차 사용자 추가 지시 — 심층 품질 분석 및 시각 증거",
+     "matched_keys": [
+      "retry"
+     ]
+    },
+    {
+     "section": "65차 독립 검토 — 64차 보고 대응 (2026-12-02)",
+     "matched_keys": [
+      "retry"
+     ]
+    }
+   ],
+   "completion_claim_rows": []
+  },
+  {
+   "case_id": "M02-09",
+   "review_key": "dbc4b488894fc888",
+   "first_submission_sha": "e76332cc6355b5795ad5370fe68a51892ec4e6bf",
+   "source_review_section": "61차 독립 검토 — 미보고 실제 변경 3520b9d2 (2026-12-01)",
+   "target_files": [
+    ".claude/hooks/prompt/user_approval.py"
+   ],
+   "target_symbols": [
+    "natural_approval_target",
+    "_NOT_COMMAND"
+   ],
+   "function_diff": "diffs/M02-09.patch",
+   "function_diff_bytes": 2820,
+   "function_diff_sha256": "b06f342ff883eb3f0f7ace1369c76b1acae13f2a4fb135c4fb74a7d2c0ec11cf",
+   "tests_added_in_commit": [],
+   "tests_run_at_commit": {
+    "rc": null,
+    "summary": "추가 시험 없음 (키워드 일치 0)"
+   },
+   "later_review_mentions": [],
+   "completion_claim_rows": [
+    "| P0 자연어 승인이 질문·인용·조건·부정·다른 대상도 승인 | user_approval.natural_approval_target: 문장 끝이 삭제 명령형일 때만 · 질문(?·어떻게·나요…)·인용(따옴표·라고·적혀)·조건(하면·경우)·부정(않·안 해도·필요 없) = 승인 X · 경로·파일 이름을 말했으면 대기 명령 대상과 일치해야 함 · 모호하면 기록 안 함 | 거부 9종(«삭제하면 어떻게 돼?»·«보고서에 삭제라고 적혀 있어»·«삭제하지 않아도 돼»·«other/dir 지워»…) + 승인 5종 · 21 passed | 거부 9종 전부 FAIL (16개 표본 중 수정 전 16 승인 → 수정 후 7 승인) |"
+   ]
+  },
+  {
+   "case_id": "M02-10",
+   "review_key": "35ab26524f410cee",
+   "first_submission_sha": "e76332cc6355b5795ad5370fe68a51892ec4e6bf",
+   "source_review_section": "61차 독립 검토 — 미보고 실제 변경 3520b9d2 (2026-12-01)",
+   "target_files": [
+    ".claude/scripts/ai-collab-report.py"
+   ],
+   "target_symbols": [
+    "_REVIEW_HEAD_RX",
+    "review_items"
+   ],
+   "function_diff": "diffs/M02-10.patch",
+   "function_diff_bytes": 2858,
+   "function_diff_sha256": "10dab970680897ab33e1ef6315e36d911db10988cf60da740a0a23ff3ef944d0",
+   "tests_added_in_commit": [],
+   "tests_run_at_commit": {
+    "rc": null,
+    "summary": "추가 시험 없음 (키워드 일치 0)"
+   },
+   "later_review_mentions": [],
+   "completion_claim_rows": [
+    "| P0 review_items 가 «## …검토» 만 인식 → 58~60차 «사용자 추가 지시» 누락 | 머리 = 검토·지시 · 번호 목록(N1…) · «다음 보고 필수/산출물/실행 순서» 줄 · 답한 판과 절 **전체 글** 로 대조(같은 제목 수정 반영) · 옛 12자 키가 겹치면 옛 완료 인정 X | 실제 R375 검토 전문 파싱: 58~61차 37항목 전달(P0 8·P1 18·P2 2·번호 6·필수 3) `R375/scenarios/collab-review-parse.txt` · 시험 9 passed | 사용자 지시 절 시험 FAIL |"
+   ]
+  },
+  {
+   "case_id": "M02-11",
+   "review_key": "6534ed8935532d62",
+   "first_submission_sha": "e76332cc6355b5795ad5370fe68a51892ec4e6bf",
+   "source_review_section": "61차 독립 검토 — 미보고 실제 변경 3520b9d2 (2026-12-01)",
+   "target_files": [
+    ".claude/hooks/tool/session_write_guard.py"
+   ],
+   "target_symbols": [
+    "pre-lock-failed",
+    "pre-reserve-save-failed",
+    "_other_live_session"
+   ],
+   "function_diff": "diffs/M02-11.patch",
+   "function_diff_bytes": 2730,
+   "function_diff_sha256": "9f9ff04ccf3c3747a21d889c8dc3299524626eafc869ce995f20621915cf7e19",
+   "tests_added_in_commit": [
+    ".claude/scripts/tests/test_session_write_guard_r375.py::test_61_lock_failure_single_session_passes"
+   ],
+   "tests_run_at_commit": {
+    "rc": 0,
+    "summary": "============================== 1 passed in 0.53s ==============================",
+    "raw_output": "raw/e76332cc63-475746a5.txt",
+    "raw_sha256": "fca9fc3195e14cce098ab3c8f5f2008e164d0622220f5387c1e91e2017af1139",
+    "failed": []
+   },
+   "later_review_mentions": [],
+   "completion_claim_rows": []
+  },
+  {
+   "case_id": "M02-12",
+   "review_key": "805260ffbf989fcf",
+   "first_submission_sha": "e76332cc6355b5795ad5370fe68a51892ec4e6bf",
+   "source_review_section": "61차 독립 검토 — 미보고 실제 변경 3520b9d2 (2026-12-01)",
+   "target_files": [
+    ".claude/scripts/lib/supervisor.py"
+   ],
+   "target_symbols": [
+    "_LeaseKeeper",
+    "execute_goal",
+    "lost"
+   ],
+   "function_diff": "diffs/M02-12.patch",
+   "function_diff_bytes": 2348,
+   "function_diff_sha256": "7129998323f90ad49bc0454bef5cd8770ea4bbc1c4b188a0ebabca3f358c9167",
+   "tests_added_in_commit": [
+    ".claude/scripts/tests/test_supervisor_queue_r375.py::test_61_execute_goal_stops_remaining_tasks_after_claim_lost"
+   ],
+   "tests_run_at_commit": {
+    "rc": 0,
+    "summary": "============================== 1 passed in 0.43s ==============================",
+    "raw_output": "raw/e76332cc63-8860fbca.txt",
+    "raw_sha256": "2d2263113830e7b4171088b3819b2dd47c95bd7dd9d9c50f8a4cb2f1f58be0a4",
+    "failed": []
+   },
+   "later_review_mentions": [],
+   "completion_claim_rows": [
+    "| P1 supervisor _LeaseKeeper.lost 가 부작용 못 막음 · 소유 확인과 상태 갱신 분리 | advance(owner_token): 같은 UPDATE 안에서 현재 상태·claim 토큰 일치 확인 (fencing · 실패 시 전환 기록 없음) · execute_goal(owner_token): task 마다 소유 확인 → 상실 시 남은 task 실행 X · 루프는 `_lk.lost` 도 확인 | 늦은 토큰 전환 거부 · 첫 task 도중 인수 → 나머지 2 task 미실행 · supervisor 관련 138 passed | 2 FAIL |"
+   ]
+  },
+  {
+   "case_id": "M02-13",
+   "review_key": "88a9efc0c0f40a74",
+   "first_submission_sha": "e76332cc6355b5795ad5370fe68a51892ec4e6bf",
+   "source_review_section": "61차 독립 검토 — 미보고 실제 변경 3520b9d2 (2026-12-01)",
+   "target_files": [
+    ".claude/scripts/own-cleanup.py"
+   ],
+   "target_symbols": [
+    "_pyc_pairs_source",
+    "MAGIC_NUMBER",
+    "flags"
+   ],
+   "function_diff": "diffs/M02-13.patch",
+   "function_diff_bytes": 2319,
+   "function_diff_sha256": "6b0b04fe7ef5abb2348d892f821e7a937199566d5efdd094375f43e246f4e46d",
+   "tests_added_in_commit": [
+    ".claude/scripts/tests/test_r258_own_cleanup.py::test_r375_61_pyc_magic_flags_and_body_required"
+   ],
+   "tests_run_at_commit": {
+    "rc": 0,
+    "summary": "============================== 1 passed in 0.61s ==============================",
+    "raw_output": "raw/e76332cc63-1614fb11.txt",
+    "raw_sha256": "e6fcbb935550a455307a89a5f5a83d4cf464c048d99986fb39bafbfca994624e",
+    "failed": []
+   },
+   "later_review_mentions": [],
+   "completion_claim_rows": [
+    "| P1 own-cleanup pyc magic·flags 검증 없음 | 지금 인터프리터 태그 이름 + MAGIC_NUMBER + flags(0·1·3) + code 본문(marshal) 확인 · 다른 버전 캐시 = 보존 · 시험의 고정 `cpython-314` → `sys.implementation.cache_tag` | 잘못된 magic·flags·머리만·본문 손상·다른 태그 · 61 passed | FAIL |"
+   ]
+  },
+  {
+   "case_id": "M02-14",
+   "review_key": "6cda522276237dc7",
+   "first_submission_sha": "e76332cc6355b5795ad5370fe68a51892ec4e6bf",
+   "source_review_section": "60차 사용자 추가 지시 — 심층 품질 분석 및 시각 증거",
+   "target_files": [
+    ".claude/scripts/quality-baseline.py"
+   ],
+   "target_symbols": [
+    "mutate",
+    "MUTANTS"
+   ],
+   "function_diff": "diffs/M02-14.patch",
+   "function_diff_bytes": 45706,
+   "function_diff_sha256": "c9b86996bfb118512053b12cb0b587648c0ebfe70384b338f34437155d050241",
+   "tests_added_in_commit": [],
+   "tests_run_at_commit": {
+    "rc": null,
+    "summary": "추가 시험 없음 (키워드 일치 0)"
+   },
+   "later_review_mentions": [],
+   "completion_claim_rows": []
+  },
+  {
+   "case_id": "M02-15",
+   "review_key": "30b6cbabe97b15a7",
+   "first_submission_sha": "e76332cc6355b5795ad5370fe68a51892ec4e6bf",
+   "source_review_section": "60차 사용자 추가 지시 — 심층 품질 분석 및 시각 증거",
+   "target_files": [
+    ".claude/scripts/quality-baseline.py"
+   ],
+   "target_symbols": [
+    "profile"
+   ],
+   "function_diff": "diffs/M02-15.patch",
+   "function_diff_bytes": 0,
+   "function_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "tests_added_in_commit": [],
+   "tests_run_at_commit": {
+    "rc": null,
+    "summary": "추가 시험 없음 (키워드 일치 0)"
+   },
+   "later_review_mentions": [
+    {
+     "section": "61차 독립 검토 — 미보고 실제 변경 3520b9d2 (2026-12-01)",
+     "matched_keys": [
+      "profile"
+     ]
+    },
+    {
+     "section": "62차 독립 검토 — 실제 보고 및 증거 검증 (2026-12-01)",
+     "matched_keys": [
+      "profile"
+     ]
+    }
+   ],
+   "completion_claim_rows": [
+    "| 실제 성능 profile | `R375/profile/` (profile-summary.json) | tool-dispatch pre cProfile 3회 평균 0.229초 · 함수별 누적·자체 시간 표 · 누적 상위 = import 0.19초 · 하위 Hook 스레드 join 0.15초 (중첩) · 자체 상위 = open_code 0.048초 | flame graph SVG 미생성 (flameprof·gprof2dot 미설치 · 설치 안 함) · cProfile 계측 overhead 포함 |"
+   ]
+  },
+  {
+   "case_id": "M02-16",
+   "review_key": "81d2fc526e9e5dd2",
+   "first_submission_sha": "e76332cc6355b5795ad5370fe68a51892ec4e6bf",
+   "source_review_section": "60차 사용자 추가 지시 — 심층 품질 분석 및 시각 증거",
+   "target_files": [
+    ".claude/scripts/quality-baseline.py"
+   ],
+   "target_symbols": [
+    "depgraph"
+   ],
+   "function_diff": "diffs/M02-16.patch",
+   "function_diff_bytes": 45706,
+   "function_diff_sha256": "c9b86996bfb118512053b12cb0b587648c0ebfe70384b338f34437155d050241",
+   "tests_added_in_commit": [],
+   "tests_run_at_commit": {
+    "rc": null,
+    "summary": "추가 시험 없음 (키워드 일치 0)"
+   },
+   "later_review_mentions": [],
+   "completion_claim_rows": [
+    "| 실제 의존성 그래프 | `R375/depgraph/` (dependency-graph.json · .svg) | 노드 150 · 간선 258 (static 169 · dynamic-literal 43 · hook 등록 46) · 순환 0 · 미해결 동적 참조 13 · fan-in 상위 _common.py 73 · state_db.py 22 | dead code 판정·자동 삭제 안 함 |"
+   ]
+  },
+  {
+   "case_id": "M02-17",
+   "review_key": "9b988cfb4bd1a09c",
+   "first_submission_sha": "e76332cc6355b5795ad5370fe68a51892ec4e6bf",
+   "source_review_section": "60차 사용자 추가 지시 — 심층 품질 분석 및 시각 증거",
+   "target_files": [
+    ".ai-collab/reports/R375.md"
+   ],
+   "target_symbols": [
+    "변이",
+    "재현",
+    "profile",
+    "의존성"
+   ],
+   "function_diff": "diffs/M02-17.patch",
+   "function_diff_bytes": 0,
+   "function_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "tests_added_in_commit": [
+    ".claude/scripts/tests/test_review_queue_r375.py::test_user_instruction_sections_numbered_and_required_lines_queued"
+   ],
+   "tests_run_at_commit": {
+    "rc": 0,
+    "summary": "============================== 1 passed in 3.03s ==============================",
+    "raw_output": "raw/e76332cc63-4b11c16b.txt",
+    "raw_sha256": "bc85ce085a5954b50455c489c88eb179d290a338f7b8703d5d01788789878908",
+    "failed": []
+   },
+   "later_review_mentions": [
+    {
+     "section": "61차 독립 검토 — 미보고 실제 변경 3520b9d2 (2026-12-01)",
+     "matched_keys": [
+      "profile"
+     ]
+    },
+    {
+     "section": "62차 독립 검토 — 실제 보고 및 증거 검증 (2026-12-01)",
+     "matched_keys": [
+      "profile"
+     ]
+    }
+   ],
+   "completion_claim_rows": [
+    "| 표적 변이 | `R375/mutation/` (mutation-results.json · findings.md) | 격리 사본(git archive)에서 13 변이 · 유효 13 · killed 12 · **survived 1** · 점수 0.9231 | survived #3 «게이트 빈 지문 재사용 금지 제거» = 다른 방어(env 지문·code_tree)와 중복이라 등가 후보 [추정] · 시험 보강 후보로 기록 |",
+    "| 과거 실패 재현 | `R375/failure-replay/` (failure-replay.md · junit.xml) | 승인 오판·허위 완료·동시 쓰기·중복 실행·새 리뷰 누락·사용자 파일 삭제·실패 정책 7묶음 · 342 passed · 2 skipped · 0 failed · 360초 | 코드 경로 재현 — AI 행동 holdout 독립 판정은 UNKNOWN |",
+    "| 실제 성능 profile | `R375/profile/` (profile-summary.json) | tool-dispatch pre cProfile 3회 평균 0.229초 · 함수별 누적·자체 시간 표 · 누적 상위 = import 0.19초 · 하위 Hook 스레드 join 0.15초 (중첩) · 자체 상위 = open_code 0.048초 | flame graph SVG 미생성 (flameprof·gprof2dot 미설치 · 설치 안 함) · cProfile 계측 overhead 포함 |",
+    "| 실제 의존성 그래프 | `R375/depgraph/` (dependency-graph.json · .svg) | 노드 150 · 간선 258 (static 169 · dynamic-literal 43 · hook 등록 46) · 순환 0 · 미해결 동적 참조 13 · fan-in 상위 _common.py 73 · state_db.py 22 | dead code 판정·자동 삭제 안 함 |",
+    "| P1 변이 #3 survived | 원인 [확인: 코드 판독 independent_verifier.py:1812-1816]: 빈 지문 실행은 실행 뒤 점검(`not after[k]` → inputs_changed · reusable False)으로도 막혀 이 줄만 지우면 정상 경로 결과가 같음 = **정상 경로 등가** · 그러나 그 점검을 거치지 않은 stamp(worktree 에서 옮긴 판·손상·옛 판)가 빈 wt_code 로 pass 를 담으면 이 줄이 유일한 방어 → 그 경우 시험 추가 | 같은 13 변이 재실행: **12/13 → 13/13 killed (점수 0.9231 → 1.0)** · 같은 13 정의 (61차에 바뀐 줄 2건은 현재 코드 원문으로 맞춤 · 그 과정에서 #1 «부정 표현 검",
+    "| P1 증거 HEAD 만 · dirty 가능성 · 고정 산출물명 덮어쓰기 | 증거·manifest 에 `code_state`(HEAD · dirty 파일 수 · 작업 트리 코드 내용 해시) · 최신판 이름(R375-M0N.json) 호환 유지 + 실행마다 `R375/runs/<UTC>-<M>.json` 사본 · 덮어쓰기 전 판 보존 (요청 ID = QUALITY_RUN_REQUEST) · 변이 `--run-id` (이번 = `R375/mutation-62/` · 이전 `R375/mutation/` 보존) · 변이 임시 사본 정리 | — | — |"
+   ]
+  },
+  {
+   "case_id": "M02-18",
+   "review_key": "a8f18f4aa8fb00d5",
+   "first_submission_sha": "e568c009cb7d695286d81d64818f2eb76877d093",
+   "source_review_section": "62차 독립 검토 — 실제 보고 및 증거 검증 (2026-12-01)",
+   "target_files": [
+    ".claude/scripts/lib/ai_registry.py"
+   ],
+   "target_symbols": [
+    "_first",
+    "fallback_chain",
+    "fits"
+   ],
+   "function_diff": "diffs/M02-18.patch",
+   "function_diff_bytes": 2560,
+   "function_diff_sha256": "d08c48162d1b0155b3dc15ec21a5e6deea8224924f0484fdb3ed70133a89d7f2",
+   "tests_added_in_commit": [
+    ".claude/scripts/tests/test_ai_registry_fit_r375.py::test_boundary_input_plus_reserve",
+    ".claude/scripts/tests/test_ai_registry_fit_r375.py::test_unregistered_context_and_unavailable_never_picked_for_big_input",
+    ".claude/scripts/tests/test_ai_registry_fit_r375.py::test_all_insufficient_returns_none_not_forced",
+    ".claude/scripts/tests/test_ai_registry_fit_r375.py::test_fallback_chain_filters_by_tokens"
+   ],
+   "tests_run_at_commit": {
+    "rc": 0,
+    "summary": "============================== 4 passed in 0.16s ==============================",
+    "raw_output": "raw/e568c009cb-db35afa5.txt",
+    "raw_sha256": "ff20221bf42de0985a77fb7b91057cda372c238416338fe15a7dabf6ba4c7f2f",
+    "failed": []
+   },
+   "later_review_mentions": [
+    {
+     "section": "63차 독립 검토 — 62차 보고 e568c009 대응 (2026-12-01)",
+     "matched_keys": [
+      "fallback_chain",
+      "fits"
+     ]
+    },
+    {
+     "section": "64차 독립 검토 — 63차 보고 6f30fe9c (2026-12-02)",
+     "matched_keys": [
+      "fits"
+     ]
+    },
+    {
+     "section": "65차 독립 검토 — 64차 보고 대응 (2026-12-02)",
+     "matched_keys": [
+      "fallback_chain",
+      "fits"
+     ]
+    }
+   ],
+   "completion_claim_rows": [
+    "| P1 M01 `_first` 가 tier 첫 모델만 · context_window 검증 없음 · fallback_chain 이 tokens 무시 | ai_registry.`fits`(활성 + 입력 + `routing_thresholds.output_reserve_tokens`(128000 · 설정) ≤ context_window · 창 미등록 = 큰 입력에 안 씀) · `_first` = tier 우선순위 그대로 각 tier 안 맞는 첫 모델 → 없으면 long_context tier → 그래도 없으면 None(분할·보류 · 억지 선택 X) · `fallback_chain` 도 같은 검증 · 소비자 router.registry_preferred/route 는 None 이면 registry 선택을 쓰지 않",
+    "| P1 M01 tokens≤0·fallback 양수만·router None 뒤 기본 모델 강제 | ai_registry.`fits`: 음수·숫자 아님·bool = 안 맞음 · 출력 여유 설정이 음수·숫자 아님 = 안 맞음(fail closed · int 변환 예외 회피) · 0 = 크기 모름(활성만 · 종전 우선순위) · `fallback_chain` 크기 무관 같은 검증 · **router.route**: 입력 크기를 알고 맞는 활성 모델이 하나도 없으면 기존 하드코딩 분기(DESIGN → Opus 등)로 강제하지 않고 `WAIT` + «입력 분할 필요» 사유 · 음수 입력 = WAIT | 잘못된 토큰 4종 · 잘못된 reserve 3종 · 비활성 fallback 제외 · router 실제 소비자 경로("
+   ]
+  },
+  {
+   "case_id": "M02-19",
+   "review_key": "ba0f399347097728",
+   "first_submission_sha": "e568c009cb7d695286d81d64818f2eb76877d093",
+   "source_review_section": "62차 독립 검토 — 실제 보고 및 증거 검증 (2026-12-01)",
+   "target_files": [
+    ".claude/scripts/quality-baseline.py"
+   ],
+   "target_symbols": [
+    "m06",
+    "nodup"
+   ],
+   "function_diff": "diffs/M02-19.patch",
+   "function_diff_bytes": 5754,
+   "function_diff_sha256": "4c603104a215d13fa33979839aa4525e4e91f4cb3744cf415ace4bda5002f960",
+   "tests_added_in_commit": [
+    ".claude/scripts/tests/test_quality_baseline_r375.py::test_m06_detects_same_hook_twice_in_one_dispatch",
+    ".claude/scripts/tests/test_quality_baseline_r375.py::test_m06_old_format_or_small_sample_is_unknown"
+   ],
+   "tests_run_at_commit": {
+    "rc": 0,
+    "summary": "============================== 2 passed in 0.13s ==============================",
+    "raw_output": "raw/e568c009cb-758f5445.txt",
+    "raw_sha256": "a07d8c429e2ccae08becbb941714ee72f4fa7cbcb57280207e308369b5933ced",
+    "failed": []
+   },
+   "later_review_mentions": [],
+   "completion_claim_rows": [
+    "| P1 M06 `names=list(hooks.keys())` 는 dict 키라 중복 검출 불가 (nodup 늘 1) | 생산자 tool-dispatch.`_write_resource_log`: `calls`(호출 단위 seq·name·wall·cpu·outcome) + `cid`(tool_use_id) 보존 · outcome = ok·block(정책 차단 rc 2)·error(실행 오류)·timeout·spawn · 종전 `hooks` dict 호환 유지 · m06 = 같은 이벤트·같은 cid 안 같은 이름 2회 이상 = 중복 ([spawn] 수거 행 제외 · 다른 cid = 정당한 재실행) · 호출 단위 기록 없는 옛 행은 분모 제외 · 표본 하한(QUALITY_M06_MIN_CALL_ROWS 100)"
+   ]
+  },
+  {
+   "case_id": "M02-20",
+   "review_key": "3c13d617556a1875",
+   "first_submission_sha": "e568c009cb7d695286d81d64818f2eb76877d093",
+   "source_review_section": "62차 독립 검토 — 실제 보고 및 증거 검증 (2026-12-01)",
+   "target_files": [
+    ".claude/scripts/quality-baseline.py"
+   ],
+   "target_symbols": [
+    "m05"
+   ],
+   "function_diff": "diffs/M02-20.patch",
+   "function_diff_bytes": 6287,
+   "function_diff_sha256": "6155d3328647c755b3fdeb6721d44603914e6e49af1957c32b9cab85b2538c3d",
+   "tests_added_in_commit": [
+    ".claude/scripts/tests/test_quality_baseline_r375.py::test_m05_dedupes_request_records_and_separates_missing_and_bad_ts"
+   ],
+   "tests_run_at_commit": {
+    "rc": 0,
+    "summary": "============================== 1 passed in 0.11s ==============================",
+    "raw_output": "raw/e568c009cb-9fde9a19.txt",
+    "raw_sha256": "1cb684dbbb02ce343edfe59ed94a53041b540e2f13206da810217d236a2ef89e",
+    "failed": []
+   },
+   "later_review_mentions": [],
+   "completion_claim_rows": []
+  }
+ ]
+}

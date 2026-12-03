@@ -1,0 +1,76 @@
+diff --git a/.claude/scripts/quality-baseline.py b/.claude/scripts/quality-baseline.py
+index 10fa0f7d..e70af828 100644
+--- a/.claude/scripts/quality-baseline.py
++++ b/.claude/scripts/quality-baseline.py
+@@ -145,7 +216,7 @@ def m06(days: float = 7.0, conn=None, now=None, res_path: Path | None = None, pr
+       ÷ (실행됨 + non_blocking_error + cancelled) · 중복 없는 이벤트 비율 = 디스패처 1회 실행 안에 같은 hook 이름 2회 이상인 이벤트 제외 비율
+       (+ settings.json 같은 이벤트·matcher·명령 중복 등록 수 별도) · 지연 예산 = perf-budget.json «도구 호출 직전 검사» budget_ms (pre 만 ·
+       post·stop·sub 는 예산 정본 없음 → 충족률 계산에서 제외하고 실측만)."""
+-    conn = conn or _sessions_db()
++    conn = conn or _sessions_db_ro()
+     now = now or datetime.now(timezone.utc)
+     since = now - timedelta(days=days)
+     ev = [r for r in conn.execute("SELECT ts, hook_name, status FROM hook_events") if (_utc(r["ts"]) or since) >= since]
+@@ -176,13 +247,24 @@ def m06(days: float = 7.0, conn=None, now=None, res_path: Path | None = None, pr
+     by_event = {}
+     per_hook = {}
+     dup_events = 0
++    call_rows = 0                                   # 62차: 호출 단위 기록(calls)이 있는 이벤트만 중복 판정 분모
++    outcome_n = {}
+     for d in rows:
+         e = d.get("event") or "?"
+         by_event.setdefault(e, []).append(float(d.get("total_ms") or 0))
+         hooks = d.get("hooks") or {}
+-        names = list(hooks.keys())
+-        if len(names) != len(set(names)):
+-            dup_events += 1
++        # 62차 M06: 종전 names=list(hooks.keys()) 는 dict 키라 늘 유일 → 중복 검출 불가(nodup 늘 1) · 호출 단위 calls 로 판정
++        #   같은 이벤트·같은 상관 ID 안에서 같은 이름이 2회 이상 = 중복 ([spawn] 수거 행은 같은 hook 의 후반부라 제외) ·
++        #   다른 상관 ID(다른 도구 호출) 는 정당한 재실행·재시도라 중복 아님
++        calls = d.get("calls")
++        if isinstance(calls, list):
++            call_rows += 1
++            names = [c.get("name") for c in calls if isinstance(c, dict) and not str(c.get("name", "")).endswith("[spawn]")]
++            if len(names) != len(set(names)):
++                dup_events += 1
++            for c in calls:
++                if isinstance(c, dict) and c.get("outcome"):
++                    outcome_n[c["outcome"]] = outcome_n.get(c["outcome"], 0) + 1
+         for n, v in hooks.items():
+             ph = per_hook.setdefault(n, {"calls": 0, "wall_ms": [], "cpu_ms": []})
+             ph["calls"] += 1
+@@ -194,14 +276,19 @@ def m06(days: float = 7.0, conn=None, now=None, res_path: Path | None = None, pr
+     pre = by_event.get("pre", [])
+     budget_ok = (sum(1 for v in pre if v <= pre_budget_ms) / len(pre)) if (pre and pre_budget_ms) else None
+     exec_rate = ok / (ok + fail) if (ok + fail) else None
+-    nodup = (1 - dup_events / len(rows)) if rows else None
++    nodup = (1 - dup_events / call_rows) if call_rows else None   # 호출 단위 기록이 없으면 UNKNOWN (검증 불가를 1 로 두지 않음)
++    min_rows = int(os.environ.get("QUALITY_M06_MIN_CALL_ROWS", "100") or 100)   # 62차: 표본 하한 (헌장 B1 · 적으면 점수 보류)
++    if dup_events == 0 and call_rows < min_rows:
++        nodup = None                                     # 중복이 보이면 표본이 적어도 결함 증거 · 0건은 표본 부족이면 판정 보류
+     rss = [float(d["peak_rss_mb"]) for d in rows if d.get("peak_rss_mb") is not None]
+     score = None
+     if exec_rate is not None and nodup is not None and budget_ok is not None:
+         score = round(100 * (0.5 * exec_rate + 0.3 * nodup + 0.2 * budget_ok), 1)
+     return {"window_days": days, "hook_events": len(ev), "executed": ok, "exec_failures": fail, "exec_success_rate": round(exec_rate, 4) if exec_rate is not None else None,
+             "exec_failures_by_hook": dict(sorted(fails_by_hook.items(), key=lambda x: -x[1])[:15]),
+-            "dispatcher_events": len(rows), "dispatcher_dup_events": dup_events, "nodup_ratio": round(nodup, 4) if nodup is not None else None,
++            "dispatcher_events": len(rows), "dispatcher_events_with_calls": call_rows, "dispatcher_dup_events": dup_events,
++            "nodup_ratio": round(nodup, 4) if nodup is not None else None,
++            "dispatcher_call_outcomes": outcome_n,          # ok · block(정책 차단) · error(실행 오류) · timeout · spawn — 차단과 오류 구분
+             "settings_registration": _settings_duplicates(),
+             "latency_ms": {e: {"n": len(v), "p50": _pct(v, .5), "p95": _pct(v, .95)} for e, v in by_event.items()},
+             "pre_budget_ms": pre_budget_ms, "pre_budget_ok_ratio": round(budget_ok, 4) if budget_ok is not None else None,
+@@ -640,10 +733,11 @@ def main(argv=None) -> int:
+     ap.add_argument("metric", choices=["m01", "m03", "m05", "m06", "m07", "depgraph", "mutate", "all"])
+     ap.add_argument("--days", type=float, default=7.0)
+     ap.add_argument("--runs", type=int, default=10)
++    ap.add_argument("--run-id", default="mutation", help="mutate 증거 폴더 이름 (62차: 이전 회차 증거 덮어쓰기 방지)")
+     a = ap.parse_args(argv)
+     todo = ["m01", "m05", "m06", "m07", "m03"] if a.metric == "all" else [a.metric]
+     if a.metric == "mutate":
+-        r = mutate()
++        r = mutate(run_id=a.run_id)
+         print(json.dumps({k: r[k] for k in ("tree", "mutants", "valid", "killed", "mutation_score")}, ensure_ascii=False))
+         for x in r["results"]:
+             print(x["id"], x["result"], x["desc"], x.get("first_failed", ""), x.get("why", ""))

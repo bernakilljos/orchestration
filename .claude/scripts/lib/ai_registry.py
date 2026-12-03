@@ -147,6 +147,26 @@ def select_by_use_case(use_case: str, availability: str = "active") -> list:
     return out
 
 
+def fits(name: str, tokens: int = 0) -> bool:
+    """62차 M01: 활성 모델이고 입력 tokens + 출력 여유(routing_thresholds.output_reserve_tokens)가 context_window 안인가.
+    tokens 가 0(크기 모름)이면 활성 여부만 · context_window 미등록 모델은 큰 입력에 쓰지 않음(판정 불가 = 안 맞음)."""
+    if not is_available(name):
+        return False
+    if isinstance(tokens, bool) or not isinstance(tokens, int) or tokens < 0:
+        return False                                   # 63차: 음수·숫자 아님 = 잘못된 입력 → 맞지 않음 (fail closed)
+    if tokens == 0:
+        return True                                    # 크기 모름 = 활성 여부만 (호출자가 크기를 모를 때 종전 우선순위)
+    cw = get_context_window(name)
+    if not cw:
+        return False
+    reserve = (_load().get("routing_thresholds") or {}).get("output_reserve_tokens")   # 원값 (int() 변환 예외 회피 · 형식 검사)
+    if reserve is None:
+        reserve = 0
+    if isinstance(reserve, bool) or not isinstance(reserve, int) or reserve < 0:
+        return False                                   # 63차: 설정 출력 여유가 잘못됨 = 판정 불가 → 맞지 않음
+    return tokens + reserve <= cw
+
+
 def preferred_for(task_kind: str, tokens: int = 0) -> Optional[str]:
     """task kind (design/implement/verify/document/simple/refactor) → preferred model.
 
@@ -165,10 +185,14 @@ def preferred_for(task_kind: str, tokens: int = 0) -> Optional[str]:
     recall = get_routing_threshold("recall_task_tokens") or 800000
 
     def _first(*tiers: str) -> Optional[str]:
-        for t in tiers:
-            lst = select_by_tier(t)
-            if lst:
-                return lst[0]
+        # 62차 M01: tier 첫 모델만 고르던 것 → 우선순위 tier 순서는 그대로, 각 tier 안에서 입력+출력 여유가 맞는 첫 모델 ·
+        #   우선 tier 에 맞는 모델이 없으면 큰 입력용 long_context tier 만 추가로 봄 · 그래도 없으면 None (= 분할·보류 ·
+        #   맞지 않는 모델을 억지로 고르지 않음 · 호출자 router 는 None 이면 registry 선택을 쓰지 않음)
+        order = list(tiers) + ([] if not tokens or "long_context" in tiers else ["long_context"])
+        for t in order:
+            for name in select_by_tier(t):
+                if fits(name, tokens):
+                    return name
         return None
 
     kind = (task_kind or "").lower()
@@ -220,6 +244,7 @@ def fallback_chain(primary: str, tokens: int = 0) -> list:
     except (ValueError, IndexError):
         pass
 
+    chain = [n for n in chain if fits(n, tokens)]   # 62·63차: 크기와 무관하게 같은 검증 (0 = 활성만 · 음수 = 모두 제외)
     return chain[:5]  # 최대 5개
 
 
