@@ -921,6 +921,26 @@ def _test_bases(cwd: Path) -> List[Path]:
     return bases
 
 
+_VOLATILE_TMP_RX = None
+
+
+def _stable_nodeid(nodeid: str) -> str:
+    """69차 P0 안정 식별: nodeid 안의 «실행 PC 임시 폴더 + 구분자 + <접두어>무작위 8자(tempfile.mkdtemp 형식)» 만 <TMP> 로 바꾼다.
+    임시 폴더는 실행 PC 의 tempfile.gettempdir() 실경로에서 동적으로 (Windows 표기·슬래시 표기·/c/… 표기·\\\\ 이스케이프 모두) —
+    그 밖의 글자는 그대로라 다른 매개변수 값·다른 함수는 다른 값으로 남는다."""
+    global _VOLATILE_TMP_RX
+    if _VOLATILE_TMP_RX is None:
+        import tempfile
+        t = os.path.realpath(tempfile.gettempdir())
+        vs = {t, t.replace("\\", "/")}
+        if re.match(r"^[A-Za-z]:", t):
+            vs.add("/" + t[0].lower() + t[2:].replace("\\", "/"))
+        vs |= {v.replace("\\", "\\\\") for v in list(vs)}
+        alt = "|".join(re.escape(v) for v in sorted(vs, key=len, reverse=True))
+        _VOLATILE_TMP_RX = re.compile(r"(?i)(" + alt + r")([\\/]+)([A-Za-z0-9_.-]*?)[a-z0-9_]{8}(?=$|[\\/\]\-\"' ,)])")
+    return _VOLATILE_TMP_RX.sub(lambda m: m.group(1) + m.group(2) + m.group(3) + "<TMP>", nodeid)
+
+
 def _pytest_collect(cwd: Path, tests: List[str], timeout: float):
     """65·66차 P0: 분할 실행의 분모 = pytest 가 실제로 수집하는 **정확한 nodeid 목록** (ini testpaths·conftest collect_ignore·
     파라미터 그대로). 반환 (nodeid 목록[순서], nodeid→저장소 루트 기준 파일, 종료 코드, 요약).
@@ -1204,14 +1224,16 @@ def _pytest_chunked(cwd: Path, tests: List[str], timeout: int, res: Dict[str, An
         row["executed"] = len(term)
         missing, extra = sorted(set(expect) - ran), sorted(ran - set(expect))
         dups = sorted({x for x in term if term.count(x) > 1}) if len(term) != len(ran) else []
-        # 67차 P0 (66차 실측 오탐): 매개변수 id 에 수집 때 만든 값(임시 폴더 이름 등)이 들어가면 수집·실행 프로세스가 서로 다른 id 를
-        #   만들어 같은 시험 8건이 «누락 8 + 추가 8» 로 보였다. → 누락·추가가 전부 매개변수 시험이고 같은 함수별 개수가 정확히 같을 때만
-        #   «매개변수 id 비결정» 으로 따로 기록하고 대조에서 뺀다. 함수 이름이 다르거나·개수가 다르거나·매개변수 없는 id·중복 = 그대로 비정상.
-        if missing and extra and not dups and all("[" in x for x in missing + extra):
+        # 67차 P0 → 69차 P0 (66차 실측 오탐): 매개변수 id 에 수집 때 만든 임시 폴더 이름(mkdtemp 무작위 8자)이 들어가 수집·실행 프로세스의
+        #   id 가 달라졌다. 69차: «같은 함수·같은 개수» 만으로 지우면 다른 사례로 바뀌어도 통과 → 안정 식별 계약으로:
+        #   id 안의 «실행 PC 임시 폴더/<접두어+무작위 8자>» 만 <TMP> 로 바꾼 값이 누락·추가 사이에 1:1 로 정확히 같을 때만 대조에서 뺀다.
+        #   그 밖의 차이(다른 매개변수 값·다른 함수·개수·중복)는 그대로 nodeid_mismatch.
+        if missing and extra and not dups:
             from collections import Counter as _Ctr
-            _fn = lambda x: x.split("[", 1)[0]   # noqa: E731
-            if _Ctr(map(_fn, missing)) == _Ctr(map(_fn, extra)):
-                row["param_id_unstable"] = {"tests": len(missing), "functions": sorted(set(map(_fn, missing)))[:5]}
+            nm, ne = _Ctr(map(_stable_nodeid, missing)), _Ctr(map(_stable_nodeid, extra))
+            if nm == ne and all(v == 1 for v in nm.values()) and all(_stable_nodeid(x) != x for x in missing + extra):
+                row["volatile_tmp_ids"] = {"tests": len(missing),
+                                           "functions": sorted({x.split("[", 1)[0] for x in missing})[:5]}
                 missing, extra = [], []
         if rows is None:
             row["kind"] = "outcomes_unavailable"     # 실행 기록 플러그인이 동작 안 함 — 정확한 대조 불가 = 통과 아님

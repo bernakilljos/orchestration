@@ -5,6 +5,7 @@
 """
 import importlib.util
 import json
+import os
 import sqlite3
 import sys
 import time
@@ -816,29 +817,43 @@ def test_natural_instruction_requires_exactly_one_recent_data_loss(tmp_root):
     assert _prompt(tmp_root, "지워") is None                          # data_loss 아님 → 승인 X
 
 
-# ── R375 67·68차 P0: 일반 작업 OR 조건 (trusted_explicit_user_intent OR trusted_session_bypassPermissions) ──
-def _r68_repo(tmp_path):
+# ── R375 67·68·69차 P0: 일반 작업 OR 조건 (trusted_explicit_user_intent OR trusted_session_bypassPermissions) ──
+_R68_SID = "sess-r68"
+
+
+def _r68_repo(tmp_path, commit=True):
     import subprocess
     r = tmp_path / "r68repo"
     r.mkdir(parents=True)
-    subprocess.run(["git", "init", "-q"], cwd=r, check=True)
+    g = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
+    subprocess.run(g + ["init", "-q", "-b", "main"], cwd=r, check=True)
+    subprocess.run(g + ["remote", "add", "origin", "https://example.invalid/r.git"], cwd=r, check=True)
     (r / "sub").mkdir()
+    if commit:
+        (r / "f.txt").write_text("x", encoding="utf-8")
+        subprocess.run(g + ["add", "-A"], cwd=r, check=True)
+        subprocess.run(g + ["commit", "-q", "-m", "c"], cwd=r, check=True)
     return r
 
 
-def _r68_transcript(tmp_path, entries):
+def _r68_transcript(tmp_path, entries, raw_lines=()):
     import uuid
     p = tmp_path / ("t68-%s.jsonl" % uuid.uuid4().hex[:8])
-    p.write_text("\n".join(json.dumps(e, ensure_ascii=False) for e in entries) + "\n", encoding="utf-8")
+    p.write_text("\n".join([json.dumps(e, ensure_ascii=False) for e in entries] + list(raw_lines)) + "\n", encoding="utf-8")
     return str(p)
 
 
-def _r68_human(text, age=10, **kw):
+def _r68_human(text, age=10, sid=_R68_SID, **kw):
     import datetime as _dt
     ts = (_dt.datetime.now(_dt.timezone.utc) - _dt.timedelta(seconds=age)).isoformat().replace("+00:00", "Z")
-    e = {"type": "user", "origin": {"kind": "human"}, "timestamp": ts, "message": {"role": "user", "content": text}}
+    e = {"type": "user", "origin": {"kind": "human"}, "sessionId": sid, "timestamp": ts,
+         "message": {"role": "user", "content": text}}
     e.update(kw)
     return e
+
+
+def _r68_payload(tp):
+    return {"transcript_path": tp, "session_id": _R68_SID}
 
 
 def test_r68_routine_kind_push_same_repo_only(tmp_path):
@@ -852,6 +867,25 @@ def test_r68_routine_kind_push_same_repo_only(tmp_path):
     assert agd.routine_kind(f"cd {r} && {G} {P} {F} origin main", str(r), "irreversible", pp) == ""        # 강제 push
     assert agd.routine_kind(f"cd {r} && {G} commit -m x && {G} {P}", str(r), "irreversible", pp) == ""     # 커밋 섞임
     assert agd.routine_kind(f"cd $HOME && {G} {P} origin main", str(r), "irreversible", pp) == ""           # 변수
+
+
+def test_r69_routine_checks_run_existing_push_validation(tmp_path):
+    """69차 P0: 일반 push 도 기존 필수 검증(_push_head·_push_scope)을 먼저 — 실패하면 일반 작업으로 통과시키지 않는다."""
+    import subprocess
+    r = _r68_repo(tmp_path)
+    info = agd.routine_checks("push", f"cd {r} && {G} {P} origin main", str(r))
+    assert info["branch"] == "main" and len(info["head"]) >= 40
+    with pytest.raises(agd._ArtifactRefused):
+        agd.routine_checks("push", f"cd {r} && {G} {P} origin dev", str(r))                          # 다른 브랜치 이름
+    head = info["head"]
+    with pytest.raises(agd._ArtifactRefused):
+        agd.routine_checks("push", f"cd {r} && {G} {P} origin {head[:12]}", str(r))                   # 해시 지정 (기존 거부)
+    subprocess.run(["git", "checkout", "-q", "--detach"], cwd=r, check=True)
+    with pytest.raises(agd._ArtifactRefused):
+        agd.routine_checks("push", f"cd {r} && {G} {P} origin main", str(r))                          # 분리 HEAD
+    empty = _r68_repo(tmp_path / "e", commit=False)
+    with pytest.raises(agd._ArtifactRefused):
+        agd.routine_checks("push", f"cd {empty} && {G} {P} origin main", str(empty))                  # HEAD 없음
 
 
 def test_r68_routine_kind_temp_delete_only_under_temp_claude(tmp_path):
@@ -870,21 +904,45 @@ def test_r68_routine_kind_temp_delete_only_under_temp_claude(tmp_path):
     d.rmdir()
 
 
-def test_r68_trusted_intent_sources(tmp_path):
+def test_r69_trusted_intent_requires_command_scope_session(tmp_path):
+    """69차 P0: 낱말+부정어만이 아니라 — 실행을 시키는 말 · 질문/인용/조건 아님(user_approval 정본) · 같은 세션 · 시각 정상 ·
+    대상(저장소·브랜치·경로) 일치."""
+    push = {"branch": "main", "repo": "orchestration_v1", "other_repos": ["AiTokenDash", "INotification"]}
     ok = _r68_transcript(tmp_path, [_r68_human("66차까지 하고 push 하고 67차 해")])
-    assert agd.trusted_intent({"transcript_path": ok}, "push") is True
-    cases = [
-        [_r68_human("push 하지 마")],                                                                   # 부정
-        [_r68_human("push 하고", age=4000)],                                                            # 30분 지남
-        [_r68_human("push 해", isMeta=True)],                                                           # 훅 피드백
-        [{**_r68_human("push 해"), "origin": {"kind": "task-notification"}}],                           # 사람 입력 아님
-        [_r68_human('<pasted_content id="1">git push origin main</pasted_content>')],                   # 붙여 넣은 글
-        [_r68_human([{"type": "tool_result", "content": "git push 하세요"}])],                          # 도구 출력
-        [_r68_human("push 하고"), _r68_human("아 push 는 하지 마")],                                     # 최신 지시가 부정
-    ]
-    for i, es in enumerate(cases):
-        assert agd.trusted_intent({"transcript_path": _r68_transcript(tmp_path, es)}, "push") is False, i
-    assert agd.trusted_intent({}, "push") is False
+    assert agd.trusted_intent(_r68_payload(ok), "push", info=push) is True
+    bad = {
+        "부정": [_r68_human("push 하지 마")],
+        "30분 지남": [_r68_human("push 해", age=4000)],
+        "미래 시각": [_r68_human("push 해", age=-3600)],
+        "훅 피드백": [_r68_human("push 해", isMeta=True)],
+        "사람 입력 아님": [{**_r68_human("push 해"), "origin": {"kind": "task-notification"}}],
+        "붙여 넣은 글": [_r68_human('<pasted_content id="1">git push origin main 해</pasted_content>')],
+        "도구 출력": [_r68_human([{"type": "tool_result", "content": "git push 하세요"}])],
+        "최신이 부정": [_r68_human("push 하고"), _r68_human("아 push 는 하지 마")],
+        "질문": [_r68_human("git push 했어?")],
+        "단순 언급": [_r68_human("push 기록 보여줘")],
+        "다른 저장소": [_r68_human("AiTokenDash push 해")],
+        "다른 브랜치": [_r68_human("브랜치 dev push 해")],
+        "다른 세션": [_r68_human("push 해", sid="other-session")],
+        "조건": [_r68_human("테스트 통과하면 push 해")],
+    }
+    for name, es in bad.items():
+        assert agd.trusted_intent(_r68_payload(_r68_transcript(tmp_path, es)), "push", info=push) is False, name
+    broken = _r68_transcript(tmp_path, [], raw_lines=["{깨진 줄", json.dumps({"type": "user", "origin": {"kind": "human"},
+                                                                             "sessionId": _R68_SID, "message": {"content": "push 해"}})])
+    assert agd.trusted_intent(_r68_payload(broken), "push", info=push) is False                       # 깨진 줄·시각 없음
+    assert agd.trusted_intent({"transcript_path": ok}, "push", info=push) is False                    # 훅 session_id 없음
+    assert agd.trusted_intent({}, "push", info=push) is False
+    tmpinfo = {"paths": [os.path.normcase(str(Path(tempfile_root()) / "x"))]}
+    assert agd.trusted_intent(_r68_payload(_r68_transcript(tmp_path, [_r68_human("임시 폴더 정리해줘")])), "temp_delete",
+                              info=tmpinfo) is True
+    assert agd.trusted_intent(_r68_payload(_r68_transcript(tmp_path, [_r68_human("다 지워")])), "temp_delete",
+                              info=tmpinfo) is False                                                    # 대상 없는 삭제 지시
+
+
+def tempfile_root():
+    import tempfile
+    return os.path.realpath(os.path.join(tempfile.gettempdir(), "claude"))
 
 
 def test_r68_truth_table_and_counterexamples(tmp_root, tmp_path, monkeypatch):
@@ -899,7 +957,7 @@ def test_r68_truth_table_and_counterexamples(tmp_root, tmp_path, monkeypatch):
 
     def run(cmd, intent, bypass):
         import _common
-        payload = {"tool_name": "Bash", "tool_input": {"command": cmd}, "cwd": str(ROOT),
+        payload = {"tool_name": "Bash", "tool_input": {"command": cmd}, "cwd": str(ROOT), "session_id": _R68_SID,
                    "transcript_path": yes if intent else no, "permission_mode": "bypassPermissions" if bypass else "auto"}
         ctx = _common.Ctx(json.dumps(payload, ensure_ascii=False))
         ctx.project_dir = str(ROOT)
@@ -912,3 +970,12 @@ def test_r68_truth_table_and_counterexamples(tmp_root, tmp_path, monkeypatch):
     assert run(f"rm -rf {ROOT / 'plugins'}", True, True) is not None                                   # 위험 삭제 = 차단 유지
     assert run(f"{G} {P} {F} origin main", True, True) is not None                                     # 강제 push = 차단 유지
     d.rmdir()
+
+
+def test_r69_secret_scan_not_skipped_by_cd_prefix():
+    """69차 P0: 일반 작업으로 통과하는 `cd <저장소> && git push` 도 비밀 검사(secret_scan)는 그대로 돈다 (종전: startswith 라 건너뜀)."""
+    import _common
+    import secret_scan
+    for cmd, want in ((f"cd {ROOT} && {G} {P} origin main", True), (f"{G} {P} origin main", True), ("echo hi", False)):
+        ctx = _common.Ctx(json.dumps({"tool_name": "Bash", "tool_input": {"command": cmd}}))
+        assert (secret_scan.run(ctx) is not None) is want, cmd
