@@ -1788,3 +1788,28 @@ def test_r375_77_prune_rechecks_actual_file_blob(tmp_path):
     stf.write_text(_j.dumps(st, ensure_ascii=False), encoding="utf-8")
     assert "정리 1건: R1" in _run(r, "prune").stdout and not rep.exists()      # 정상
     assert not list((r / ".ai-collab" / "reports").glob("*.prune.*"))
+
+
+def test_r375_79_prune_keeps_ledger_when_file_missing_or_outside(tmp_path):
+    """79차 P0: 파일이 없거나 reports 밖을 가리키면 정상 정리가 아니다 — 원장 report 를 비우지 않고 보류 사유."""
+    import json as _j
+    r = _repo(tmp_path)
+    _run(r, "report", "R1")
+    rep = r / ".ai-collab" / "reports" / "R1.md"
+    h = _state(r)["requests"]["R1"]["head_commit"]
+    rev = r / ".ai-collab" / "reviews"
+    rev.mkdir(parents=True, exist_ok=True)
+    (rev / "R1.md").write_text(f'---\nverdict: "approved"\nreviewed_commit: "{h}"\n---\n', encoding="utf-8")
+    body = rep.read_bytes()
+    rep.unlink()
+    out = _run(r, "prune")
+    assert "정리 0건" in out.stdout and "파일 없음" in out.stderr
+    assert _state(r)["requests"]["R1"]["report"] == "reports/R1.md"             # 원장 보존
+    stf = r / ".ai-collab" / "state.json"
+    st = _j.loads(stf.read_text(encoding="utf-8"))
+    st["requests"]["R1"]["report"] = "../outside.md"
+    stf.write_text(_j.dumps(st, ensure_ascii=False), encoding="utf-8")
+    (r / ".ai-collab" / "outside.md").write_bytes(body)
+    out = _run(r, "prune")
+    assert "정리 0건" in out.stdout and "reports 밖" in out.stderr and (r / ".ai-collab" / "outside.md").exists()
+    assert _state(r)["requests"]["R1"]["report"] == "../outside.md"

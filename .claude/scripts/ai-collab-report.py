@@ -777,11 +777,16 @@ def cmd_prune() -> int:
         body = ent.get("report_blob", "") if ent.get("report_body_updated_at") else ""   # 75차: 본문 갱신 뒤 = 그 본문을 본 승인만
         if _review_approves(rid, ent.get("head_commit", ""), body) and ent.get("status") == "PASS" and ent.get("report"):
             p = COLLAB / ent.get("report", f"reports/{rid}.md")
-            if p.is_file() and p.resolve().is_relative_to((COLLAB / "reports").resolve()):
-                why = _prune_verified(p, rid, ent)
-                if why:
-                    print(f"[ai-collab] 정리 보류 {rid} — {why}", file=sys.stderr)
-                    continue
+            # 79차 P0: 파일이 없거나 reports 밖을 가리키면 «정상 정리» 가 아니다 — 종전엔 검증을 건너뛰고 원장 report 를 비웠다
+            try:
+                inside = p.resolve().is_relative_to((COLLAB / "reports").resolve())
+            except (OSError, ValueError):
+                inside = False
+            why = ("보고서 경로가 reports 밖 (원장 보존)" if not inside else
+                   "보고서 파일 없음 — 정리 대상 확인 불가 (원장 보존)" if not p.is_file() else _prune_verified(p, rid, ent))
+            if why:
+                print(f"[ai-collab] 정리 보류 {rid} — {why}", file=sys.stderr)
+                continue
             ent["report"] = ""
             ent["pruned_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
             gone.append(rid)

@@ -22,9 +22,39 @@ LOG="$STATE_DIR/token-usage.jsonl"
 
 # stdin 파싱 (없어도 OK) — 외부 프로세스 없이 bash 내장만 (정규식 [[ =~ ]] · printf 시각)
 INPUT=$(cat 2>/dev/null || true)
-re='"session_id"[[:space:]]*:[[:space:]]*"([A-Za-z0-9_-]*)"'
+# R375 79차: 종전 정규식은 중첩 객체 안의 session_id·깨진 JSON 도 정본으로 봤다 → 최상위(깊이 1) 키만 · 문자열 안 따옴표·역슬래시 인식 ·
+#   괄호 짝이 안 맞거나 최상위가 객체가 아니면 unknown (종전 python json.loads 와 같은 결과 · 값은 영문·숫자·_- 만 허용)
 session_id="unknown"
-if [[ $INPUT =~ $re ]] && [ -n "${BASH_REMATCH[1]}" ]; then session_id="${BASH_REMATCH[1]}"; fi
+_sid_top() {
+  local s="$1" n=${#1} i=0 d=0 q=0 esc=0 c key="" tok="" want=0 found=""
+  local t="${s#"${s%%[![:space:]]*}"}"
+  [ "${t:0:1}" = "{" ] || return 1
+  for ((i = 0; i < n; i++)); do
+    c="${s:i:1}"
+    if [ $q -eq 1 ]; then
+      if [ $esc -eq 1 ]; then esc=0; tok+="\\$c"; continue; fi
+      if [ "$c" = "\\" ]; then esc=1; continue; fi
+      if [ "$c" = '"' ]; then
+        q=0
+        if [ $d -eq 1 ] && [ $want -eq 1 ]; then [ -z "$found" ] && found="$tok"; want=0
+        elif [ $d -eq 1 ]; then key="$tok"; fi
+        continue
+      fi
+      tok+="$c"; continue
+    fi
+    case "$c" in
+      '"') q=1; tok="" ;;
+      '{'|'[') d=$((d + 1)) ;;
+      '}'|']') d=$((d - 1)); [ $d -lt 0 ] && return 1 ;;
+      ':') [ $d -eq 1 ] && [ "$key" = "session_id" ] && want=1 ;;
+      ',') [ $d -eq 1 ] && { key=""; want=0; } ;;
+    esac
+  done
+  [ $d -eq 0 ] && [ $q -eq 0 ] || return 1
+  [[ $found =~ ^[A-Za-z0-9_-]+$ ]] || return 1
+  printf '%s' "$found"
+}
+if _v=$(_sid_top "$INPUT"); then session_id="$_v"; fi
 
 TZ=UTC0 printf -v ts '%(%Y-%m-%dT%H:%M:%SZ)T' -1
 
