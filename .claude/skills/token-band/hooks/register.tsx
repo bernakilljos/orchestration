@@ -191,9 +191,8 @@ export const register: Register = on => {
       multiEl = <Text color={C.sep}>집계 대기</Text>
     }
 
-    return (
-      <Box flexDirection="column">
-        <Text>
+    const tokenRow = (
+        <Text key="tok">
           <Text color={C.label} bold>🧠️ 토큰    </Text>
           <Text color={C.sep}>│ </Text>
           {ctxPct === undefined ? (
@@ -213,14 +212,22 @@ export const register: Register = on => {
           {cacheEl}
           {band && band.fast ? [<Text key="fsp"> </Text>, ...segs(band.fast)] : null}
         </Text>
-        {subLines === null
-          ? row('🤖️', '서브    ', C.magenta, <Text color={C.sep}>집계 대기</Text>, 'sub0')
+    )
+    const subRows: JSX.Element[] = subLines === null
+          ? [row('🤖️', '서브    ', C.magenta, <Text color={C.sep}>집계 대기</Text>, 'sub0')]
           : subLines.map((s, i) =>
               i === 0
                 ? row('🤖️', '서브    ', C.magenta, [...segs(s), ...(stale ? [stale] : [])], 'sub0')
-                : <Text key={'sub' + i}>{'           '}<Text color={C.sep}>│ </Text>{segs(s)}</Text>)}
-        {row('👥️', '멀티    ', C.magenta, multiEl, 'multi')}
-      </Box>
-    )
+                : <Text key={'sub' + i}>{'           '}<Text color={C.sep}>│ </Text>{segs(s)}</Text>)
+    // 2026-12-03 사용자 «↓ 4 more 가 뭐야»: 띠 칸(maxRows)보다 줄이 많으면 접혀서 토큰 줄도 안 보였다 →
+    //   칸에 맞춰 토큰 → 서브 첫 줄 → 멀티 → 서브 나머지 순으로 넣고, 서브 뒷줄이 잘리면 «외 N» 을 서브 첫 줄 끝에
+    const multiRow = row('👥️', '멀티    ', C.magenta, multiEl, 'multi')
+    const cap = Math.max(1, e.props.maxRows || 1)
+    const lines: JSX.Element[] = [tokenRow, ...subRows.slice(0, 1), multiRow, ...subRows.slice(1)].slice(0, cap)
+    const cut = subRows.length - 1 - Math.max(0, cap - 3)
+    if (cut > 0 && cap >= 2) {
+      lines[1] = <Text key="sub0c">{subRows.slice(0, 1)}<Text color={C.sep}> 외 {cut}줄</Text></Text>
+    }
+    return <Box flexDirection="column">{lines}</Box>
   })
 }
