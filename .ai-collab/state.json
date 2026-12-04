@@ -274,15 +274,15 @@
       "items_sig": "94f8ac673544"
     },
     "R375": {
-      "head_commit": "34d592e711cf93977f3bbb9a8a4f14ed4ace1808",
-      "base_commit": "28e1b735",
-      "range_tip": "34d592e711cf93977f3bbb9a8a4f14ed4ace1808",
+      "head_commit": "270dad021ea8b950285ad3cf967b5018517a8080",
+      "base_commit": "34d592e7",
+      "range_tip": "270dad021ea8b950285ad3cf967b5018517a8080",
       "status": "PARTIAL",
       "report": "reports/R375.md",
-      "reported_at": "2026-12-04T13:53:57+00:00",
+      "reported_at": "2026-12-04T14:31:22+00:00",
       "reviewed": false,
       "items_sig": "dd510b0d2f7e",
-      "report_blob": "e5bd79c6cbfbfe504dca33a2241ccc4a8c3387bd",
+      "report_blob": "7cef0cb77e8fec089c45029e402fdec7cfda689e",
       "report_eps": [
         {
           "path": ".ai-collab/reviews/R375.md",
@@ -293,7 +293,7 @@
       ]
     }
   },
-  "last_head": "34d592e711cf93977f3bbb9a8a4f14ed4ace1808",
+  "last_head": "270dad021ea8b950285ad3cf967b5018517a8080",
   "seen": {
     ".ai-collab/requests/R329.md": "02f50b98f2798e1038348bd6b6b8696a3c7c6f90",
     ".ai-collab/requests/R332.md": "37119dbcac04fc796584685ce8f8186ad5144911",
@@ -340,7 +340,7 @@
     "R351": "f8000065585ac4d6f6d5e2e8af0c3fa7e5ea5c83",
     "R353": "c839445a89b6943ee02158de3075848c1f6dd940",
     "R354": "be25922efa600c839e07676bd6e40396773dcd7b",
-    "R375": "34d592e711cf93977f3bbb9a8a4f14ed4ace1808"
+    "R375": "270dad021ea8b950285ad3cf967b5018517a8080"
   },
   "inflight": {
     ".ai-collab/requests/R347.md": {
@@ -1346,6 +1346,30 @@
       "first_at": "2026-12-04T12:24:57+00:00",
       "owner": "claude",
       "legacy": "db280f2ef068"
+    },
+    "215bca86a9625021": {
+      "rid": "R375",
+      "prio": "N1",
+      "text": "기존 ai-collab-report/원장/큐의 동적 seen-done-reopen 계약을 사용해 모든 관련 요청의 미완료 key를 최신 리뷰·보고·실제 작업 SHA·CI·운영 증거와 대조. 기존 완료 증거가 충분한 항목은 재개발 없이 기존 정상 완료 경로로 정합화하고 독립 승인과 구현 완료를 분리. 증거 부족/실패/차단은 유지. 누락된 최신 리뷰 항목을 기존 수신 경로로 반영, 중복 key/의미 중복은 원본 추적 유지하며 연결. 원장 직접 조작·삭제·일괄 완료 금지.",
+      "first_at": "2026-12-04T14:31:24+00:00",
+      "owner": "claude",
+      "legacy": "460b658f1fb9"
+    },
+    "ed50aa607f53fc60": {
+      "rid": "R375",
+      "prio": "N2",
+      "text": "실행 가능 P0(개발 연속성/회귀 분리/승인 및 데이터 안전/실제 상태) 우선, 이후 기존 P1/P2 및 오래된 미완료 항목을 의존성·위험·자원·소유권 기준으로 처리. 전체 회귀 중 독립 개발 계속, 관련 작업만 대기. 기존 작업 범위/합격 기준 유지, 신규 기능·새 엔진·새 R·중복 대규모 보고서 금지. 중간 보고 후 활성 세션에서 다음 실행 가능 항목 실제 착수; 사용자 승인·자원·오프라인 등 차단 사유와 재개 조건 명시. 3PC 중복 실행 및 충돌 방지.",
+      "first_at": "2026-12-04T14:31:24+00:00",
+      "owner": "claude",
+      "legacy": "491b8b2017a9"
+    },
+    "2e8804e82f8b894a": {
+      "rid": "R375",
+      "prio": "N3",
+      "text": "매 정상 작업 보고에 시작 잔여/신규 유입/증거로 완료/재개/종료 잔여 수와 key별 근거 SHA·시험·운영 여부·차단 이유를 기존 양식에 간결하게 기록. 시작+유입+재개-완료=종료(중복 정합화는 별도 근거) 대조. 실제 개발·시험·push·전파·운영 상태 구분, 완료 수 부풀리기 금지. DEV-QUALITY-06 및 기존 성능/캡처 기준 유지. 이번 지시는 기존 잔여 처리 순서와 완료 정합성 강화이며 별도 기능 구현 과제 아님. 기존 reviewed_commit/changes_requested 유지. 최신 원장 이후 실제 완료는 미검증.",
+      "first_at": "2026-12-04T14:31:24+00:00",
+      "owner": "claude",
+      "legacy": "f25b9c51d00f"
     }
   }
 }
