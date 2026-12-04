@@ -252,16 +252,23 @@ def main() -> int:
             last_pass[k] = {"session": sid, "at": now, **v}
         elif last_pass.get(k, {}).get("session") == sid:   # 같은 세션을 다시 판정해 PASS 가 아니면 이전 PASS 증거 철회
             last_pass.pop(k)
-    STATE.parent.mkdir(parents=True, exist_ok=True)
-    STATE.write_text(json.dumps({"checked_at": now, "session": sid, "latest": res, "last_pass": last_pass},
-                                ensure_ascii=False, indent=1), encoding="utf-8")
-    LOG.parent.mkdir(parents=True, exist_ok=True)
     body = " · ".join(f"{k}={v['result']}" for k, v in res.items())
     # R259: 같은 세션의 같은 판정을 Stop 마다 다시 적어 FAIL 1건이 «24h error 14» 로 부풀고 READY 를 0 으로 끌어내렸다
-    #   → 판정(세션·결과)이 바뀔 때만 한 줄 · 최신 판정은 위 STATE 에 매번 저장
-    if not (prev.get("session") == sid and
-            {k: (v or {}).get("result") for k, v in (prev.get("latest") or {}).items()} ==
-            {k: v["result"] for k, v in res.items()} and LOG.exists()):
+    #   → 판정(세션·결과)이 바뀔 때만 한 줄 · 최신 판정은 STATE 에 매번 저장
+    # 2026-12-04 사용자 «[!] error 46 뭔지 모르겠다»: 기억이 «마지막 세션 1개» 라 세션 2개가 번갈아 끝나면 매번 다시 적어
+    #   같은 Q12 FAIL 이 46건으로 보였다 → 세션별 마지막 기록 판정(logged)으로 비교 (최근 20 세션만 보관)
+    logged = {k: v for k, v in (prev.get("logged") or {}).items() if isinstance(v, str)}
+    if prev.get("session") and prev.get("latest") and prev["session"] not in logged:   # 옛 형식 상태 → 이어받기
+        logged[prev["session"]] = " · ".join(f"{k}={(v or {}).get('result')}" for k, v in prev["latest"].items())
+    write_log = not (logged.get(sid) == body and LOG.exists())
+    logged.pop(sid, None)
+    logged[sid] = body
+    logged = dict(list(logged.items())[-20:])
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    STATE.write_text(json.dumps({"checked_at": now, "session": sid, "latest": res, "last_pass": last_pass, "logged": logged},
+                                ensure_ascii=False, indent=1), encoding="utf-8")
+    LOG.parent.mkdir(parents=True, exist_ok=True)
+    if write_log:
         with open(LOG, "a", encoding="utf-8") as f:
             f.write(f"{now} {sid[:8]} {body}\n")
     for k, v in res.items():

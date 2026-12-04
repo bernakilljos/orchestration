@@ -1851,6 +1851,10 @@ def prompt_notice(max_age: float = 600.0, spawn=None) -> str:
     대기 루프가 살아 있으면 "" (그 루프가 Claude 를 깨운다 · 중복 실행 X).
     죽어 있으면 ① 미처리 줄 ② 확인 결과가 없거나 손상이면 UNKNOWN (7차 검토: 빈 캐시를 «없음» 으로 보이게 하지 않음)
     ③ 미처리 없음이어도 «루프 꺼짐» 1줄 — 결과가 max_age 보다 오래됐으면 백그라운드 갱신을 띄운다 (실행은 1개만)."""
+    if not COLLAB.is_dir():
+        # R375 88차: 협업 폴더가 없는 프로젝트(전파받은 대상 등)에서 매 프롬프트 «UNKNOWN · 루프 꺼짐» 문구와 백그라운드
+        #   git fetch 가 붙었다 — 협업 채널은 그 프로젝트에 .ai-collab 이 있을 때만 (형상관리와 무관)
+        return ""
     w = wait_alive()
     if w.get("alive"):
         return ""

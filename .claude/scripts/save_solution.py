@@ -130,6 +130,78 @@ def _session_commits(since_utc: str, root: Path = None, touched=None, max_count:
     return subjects, sorted(set(files)), shas, uncertain
 
 
+def _vcs():
+    sys.path.insert(0, str(Path(__file__).resolve().parent / "lib")) if str(Path(__file__).resolve().parent / "lib") not in sys.path else None
+    import vcs_capability   # 형상관리 capability 정본 (88차)
+    return vcs_capability
+
+
+def _session_evidence(first_ts: str, touched: dict, root: Path = None) -> dict:
+    """R375 88차: 형상관리 종류별 세션 변경 근거 — 대상은 Git만·SVN만·둘 다·없음일 수 있다.
+
+    git  : 커밋 안 내용 == 이 세션이 쓴 해시일 때만 확정 커밋 (87차 계약 그대로) · 증거 유형 git SHA
+    svn  : 이 세션이 쓴 해시 == 지금 작업본 내용인 파일만 · 증거 = 저장소 UUID + 리비전 + 경로 + 파일 해시 (원격 조회·커밋 X)
+    none : 이 세션이 쓴 해시 == 지금 내용인 파일 manifest (가짜 커밋·롤백 보장 X)
+    둘 다: 파일마다 가장 가까운 루트 쪽 · 같은 깊이 = 모호 → 근거 제외 + 사유 · 탐지 실패(unknown)·도구 없음 = 근거 없음 + 사유
+    반환 {subjects, files, evidence(commands_run 문자열 조각 목록), uncertain[(sha, 제목)], notes[]}."""
+    root = Path(root or ROOT)
+    vc = _vcs()
+    det = vc.detect(root)
+    res = {"subjects": [], "files": [], "evidence": [], "uncertain": [], "notes": [], "kind": det["kind"]}
+    if det["kind"] == "unknown":
+        res["notes"].append("형상관리 탐지 실패: " + " · ".join(det["reasons"] or ["사유 없음"]))
+        return res
+    groups: dict = {}
+    for rel, hs in touched.items():
+        k = vc.owner(det, root / rel) or "none"
+        groups.setdefault(k, {})[rel] = hs
+    if "ambiguous" in groups:
+        res["notes"].append("관리 범위 모호(같은 깊이 git·svn) 파일 %d개 근거 제외" % len(groups.pop("ambiguous")))
+    for r in det["reasons"]:
+        res["notes"].append(r)
+    if groups.get("git"):
+        if det["tool_ok"].get("git"):
+            groot = Path(det["roots"]["git"])
+            sub = {str((root / k).resolve().relative_to(groot.resolve())).replace("\\", "/"): v for k, v in groups["git"].items()}
+            s, f, shas, unc = _session_commits(first_ts, root=groot, touched=sub)
+            res["subjects"] += s
+            res["files"] += f
+            res["uncertain"] += unc
+            if shas:
+                res["evidence"].append("commits " + ",".join(shas))
+        else:
+            res["notes"].append("git 도구 없음 — git 관리 파일 %d개 근거 미확인" % len(groups["git"]))
+    for kind in ("svn", "none"):
+        part = groups.get(kind)
+        if not part:
+            continue
+        if kind == "svn" and not det["tool_ok"].get("svn"):
+            res["notes"].append("svn 도구 없음 — svn 관리 파일 %d개 근거 미확인" % len(part))
+            continue
+        cur = vc.manifest(root, list(part))
+        mine = sorted(rel for rel, h in cur.items() if h and not h.startswith("skip") and h in {x for x in part[rel] if x})
+        if not mine:
+            continue
+        res["files"] += mine
+        tag = ",".join("%s:%s" % (rel, cur[rel]) for rel in mine[:20])
+        if kind == "svn":
+            ident = vc.wc_identity(det, "svn")
+            mod = set(vc.svn_modified(det) or [])
+            sroot = Path(det["roots"]["svn"]).resolve()
+            nmod = sum(1 for rel in mine if str((root / rel).resolve().relative_to(sroot)).replace("\\", "/") in mod)
+            if ident:
+                res["evidence"].append("svn uuid=%s r%s %s manifest %s" % (ident["uuid"], ident["revision"], ident["path"], tag))
+            else:
+                res["evidence"].append("svn(식별 조회 실패) manifest " + tag)
+            res["subjects"].append("세션 변경 svn 작업본 r%s · 파일 %d (미커밋 %d)" % (
+                ident["revision"] if ident else "?", len(mine), nmod))
+        else:
+            res["evidence"].append("manifest " + tag)
+            res["subjects"].append("세션 변경 (형상관리 없음) · 파일 %d" % len(mine))
+    res["files"] = sorted(set(res["files"]))
+    return res
+
+
 def _touched_files(c, sid: str, root: Path = None) -> dict:
     """file_audit 의 이 세션 기록 → {저장소 상대 경로: 이 세션이 쓴 해시 집합} (저장소 밖 경로 제외 · hash 열 없는 옛 DB = 빈 집합)."""
     root = (root or ROOT).resolve()
@@ -179,10 +251,15 @@ def _capture_session(session_id: str = None) -> dict:
         activations = c.execute(
             "SELECT name FROM activations WHERE ts >= datetime('now','-2 hours') ORDER BY ts DESC LIMIT 20"
         ).fetchall()
-    subjects, files, shas, uncertain = _session_commits(str(first_ts), touched=touched) if first_ts else ([], [], [], [])
+    # 88차: 형상관리 종류별 근거 (git 커밋 · svn 작업본 식별 + 파일 해시 · 없음 = manifest) — git 전제 제거
+    ev = _session_evidence(str(first_ts), touched) if first_ts else {"subjects": [], "files": [], "evidence": [],
+                                                                      "uncertain": [], "notes": [], "kind": ""}
+    subjects, files, uncertain = ev["subjects"], ev["files"], ev["uncertain"]
     approach = " | ".join(a[0] for a in activations if a[0])[:1500]
     if uncertain:   # 87차: 귀속 불확실 커밋은 해결책·근거가 아니라 참고 정보로만 (후보)
         approach = ("귀속 불확실 커밋: " + " · ".join(f"{s[:12]} {t[:60]}" for s, t in uncertain[:5]) + " | " + approach)[:1500]
+    if ev["notes"]:
+        approach = (("형상관리 %s: " % (ev["kind"] or "?")) + " · ".join(ev["notes"][:3]) + " | " + approach)[:1500]
     solution = " | ".join(subjects)[:2000]
     files_str = ",".join(files)[:1500]
 
@@ -194,7 +271,7 @@ def _capture_session(session_id: str = None) -> dict:
         "approach": approach,
         "solution": solution,
         "files_modified": files_str,
-        "commands_run": ("commits " + ",".join(shas)) if shas else "",
+        "commands_run": " | ".join(ev["evidence"])[:1500],
     }
 
 

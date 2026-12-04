@@ -71,6 +71,22 @@ models:
     verified_at: "2026-10-28"
     verification_method: "docs_only"
 
+  claude-fable-5-2:
+    provider: anthropic
+    api_id: "claude-fable-5-2"
+    tier: mythos_class
+    context_window: 1000000
+    output_limit: 128000
+    pricing_input_per_mtok: 8.0
+    pricing_output_per_mtok: 40.0
+    budget_cap_pct: 50  # 2026-12-04 사용자 «Fable 50%» · 요금제 공식 상한과 같은 기준
+    availability: active
+    data_retention_days: 30
+    use_cases: [independent_review, judge, hard_debug, long_running, vision_heavy]
+    verified_from: "CLAUDE.md § 3.2 (Fable 5.2 · 2026-11-09 · $8/$40)"
+    verified_at: "2026-12-04"
+    verification_method: "docs_only"
+
   claude-fable-5-1:
     provider: anthropic
     tier: mythos_class
@@ -78,7 +94,7 @@ models:
     output_limit: 128000
     pricing_input_per_mtok: 10.0
     pricing_output_per_mtok: 50.0
-    budget_cap_pct: 20  # H3 fix — 일일 budget 20% cap (fable-5 특수 분기 → 속성)
+    budget_cap_pct: 50  # 2026-12-04 사용자 «Fable 50% 까지» — Max 요금제 공식 상한(주간 사용량 50% · 넘으면 기본 모델로 자동 전환)과 같은 기준 (종전 20)
     availability: active
     data_retention_days: 30
     use_cases: [mythos_class, long_running, vision_heavy]
@@ -90,7 +106,7 @@ models:
     output_limit: 128000
     pricing_input_per_mtok: 10.0
     pricing_output_per_mtok: 50.0
-    budget_cap_pct: 20  # H3 fix
+    budget_cap_pct: 50  # 2026-12-04 Fable 5.1 과 같은 기준 (종전 20)
     availability: active
     data_retention_days: 30
 

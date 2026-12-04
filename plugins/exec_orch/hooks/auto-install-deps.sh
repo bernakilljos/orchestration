@@ -74,10 +74,36 @@ for n, e in (d.get('mcpServers') or {}).items():
   # name : install command (cmd /c npx for Windows shell-cross-compat)
   CORE_MCP=(
     "playwright|claude mcp add playwright -s user -- cmd /c npx -y @playwright/mcp"
-    "sequential-thinking|claude mcp add sequential-thinking -s user -- cmd /c npx -y @modelcontextprotocol/server-sequential-thinking"
     "fetch|claude mcp add fetch -s user -- uvx mcp-server-fetch"  # npm @modelcontextprotocol/server-fetch 는 404 (2026-10-02 npm view) · 정본은 PyPI mcp-server-fetch
-    "context7|claude mcp add context7 -s user -- cmd /c npx -y @upstash/context7-mcp"
   )
+  # 2026-12-04 사용자 «대체 수단 있으면 꺼» — 30일 사용 0회(sessions.db tool_calls 20,162건 중) · 세션마다 서버 1개씩 떠 메모리 차지:
+  #   sequential-thinking(→ 모델 자체 사고) · context7(→ WebSearch·web-fetch) · mermaid(→ arch-* 스킬) · canva-dev(→ claude.ai Canva 연결)
+  #   · filesystem(→ 내장 Read/Write/Edit). 다른 PC 에도 같게: 등록돼 있으면 해제 (사용자 범위 · filesystem 은 이 프로젝트 local 범위도).
+  #   다시 쓰려면 claude mcp add … 로 등록하고 아래 목록에서 이름을 빼면 된다.
+  RETIRED_MCP="sequential-thinking mermaid canva-dev filesystem"
+  for NAME in $RETIRED_MCP; do
+    if echo "$MCP_LIST" | grep -qE "^${NAME}:"; then
+      echo "[$TS] retiring MCP (user): $NAME" >> "$LOG"
+      claude mcp remove "$NAME" -s user >> "$LOG" 2>&1 || true
+    fi
+  done
+  # context7(라이브러리 최신 문서 · 개발용) = 운영사 원격 서버로 (PC 프로세스 0개 · 세션 수와 무관) — 로컬 stdio 등록이면 원격으로 바꿈.
+  #   로컬 공유 게이트웨이(mcp-proxy 0.15.2)는 HTTP·SSE·stateless 모두 세션마다 서버를 따로 띄워 공유가 안 됨 (2026-12-04 실측 3회)
+  C7_URL="https://mcp.context7.com/mcp"
+  if ! echo "$MCP_LIST" | grep -qE "^context7: ${C7_URL}"; then
+    echo "[$TS] context7 → 원격 ($C7_URL)" >> "$LOG"
+    echo "$MCP_LIST" | grep -qE "^context7:" && claude mcp remove context7 -s user >> "$LOG" 2>&1
+    claude mcp add --transport http -s user context7 "$C7_URL" >> "$LOG" 2>&1 || true
+  fi
+  if python -X utf8 -c "
+import json, os, sys
+d = json.load(open(os.path.join(os.path.expanduser('~'), '.claude.json'), encoding='utf-8'))
+p = os.path.abspath(sys.argv[1]).replace(chr(92), '/')
+sys.exit(0 if any(os.path.abspath(k).replace(chr(92), '/').lower() == p.lower() and 'filesystem' in (v.get('mcpServers') or {}) for k, v in (d.get('projects') or {}).items()) else 1)
+" "$PROJECT_DIR" 2>/dev/null; then
+    echo "[$TS] retiring MCP (local): filesystem" >> "$LOG"
+    (cd "$PROJECT_DIR" && claude mcp remove filesystem -s local >> "$LOG" 2>&1) || true
+  fi
 
   for entry in "${CORE_MCP[@]}"; do
     NAME="${entry%%|*}"

@@ -232,3 +232,22 @@ def test_same_verdict_same_session_logged_once(tmp_path, monkeypatch):
     lines = (tmp_path / "q.log").read_text(encoding="utf-8").splitlines()
     assert len(lines) == 2 and "Q12_startup=PASS" in lines[-1]
     assert json.loads((tmp_path / "q.json").read_text(encoding="utf-8"))["latest"]["Q12_startup"]["result"] == "PASS"
+
+
+def test_two_sessions_alternating_logged_once_each(tmp_path, monkeypatch):
+    """2026-12-04 사용자 «[!] error 46»: 세션 2개가 번갈아 Stop 하면 «마지막 세션 1개» 기억으로는 매번 다시 적었다 — 세션별 1줄."""
+    import sys as _s
+    monkeypatch.setattr(qsc, "STATE", tmp_path / "q.json")
+    monkeypatch.setattr(qsc, "LOG", tmp_path / "q.log")
+    monkeypatch.setattr(qsc, "_async_hooks", lambda: set())
+    trs = []
+    for name in ("sessA", "sessB"):
+        tr = tmp_path / (name + ".jsonl")
+        tr.write_text(json.dumps(_hook(10988, "hook-00-init.sh")) + "\n", encoding="utf-8")
+        trs.append(tr)
+    for _ in range(5):
+        for tr in trs:
+            monkeypatch.setattr(_s, "argv", ["q", "--transcript", str(tr)])
+            qsc.main()
+    lines = (tmp_path / "q.log").read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 2 and {ln.split()[2] for ln in lines} == {"sessA", "sessB"}

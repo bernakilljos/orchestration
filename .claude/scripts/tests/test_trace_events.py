@@ -344,10 +344,12 @@ def test_verify_line_reads_regression_record_with_age(sl, proj):
     f.write_text(json.dumps({"status": "pass", "at": _t.time(), "summary": "== 447 passed in 3s ==", "new_failures": []}), encoding="utf-8")
     v = _plain(sl.extra_gauges(str(proj), {})["verify"])
     assert "447통과" in v and "신규실패 0" in v
-    f.write_text(json.dumps({"status": "pass", "at": _t.time() - 9 * 86400, "summary": "== 447 passed ==", "new_failures": []}), encoding="utf-8")
+    old_at = _t.time() - 9 * 86400
+    f.write_text(json.dumps({"status": "pass", "at": old_at, "summary": "== 447 passed ==", "new_failures": []}), encoding="utf-8")
     sl._MEMO.clear()
     v = _plain(sl.extra_gauges(str(proj), {})["verify"])
-    assert "447통과" not in v and "9일 전" in v
+    # 2026-12-04 사용자 «날짜가 없어 확인이 어렵다»: 시각 표기가 «N일 전» → 공통 _when(오늘 HH:MM · 다른 날 MM/DD) — 기대값도 같은 함수로 계산
+    assert "447통과" not in v and sl._when(old_at) in v, v
 
 
 def test_rate_limit_cache_keeps_collection_time(sl, proj, monkeypatch):

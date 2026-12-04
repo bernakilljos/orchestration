@@ -37,7 +37,7 @@ def _child_creationflags() -> int:
         return 0x08000000
 
 
-def _spawn_refresh(script: str) -> None:
+def _spawn_refresh(script: str, argv=None) -> None:
     """R355: 상태줄이 끝나면 함께 정리되는 작업 묶음 안에서 띄운 MCP 재측정(claude mcp list ~11초)이 결과를 못 쓰고 사라지던 것
     (11-23 실측: 마커 09:46 · 결과 파일 08:39 그대로 · 직접 실행은 8/8 성공) → Windows 는 작업 묶음 밖(BREAKAWAY)으로 띄우고,
     그것이 막힌 환경이면 종전 방식으로 한 번 더."""
@@ -47,7 +47,7 @@ def _spawn_refresh(script: str) -> None:
     base = _child_creationflags()   # R376: DETACHED_PROCESS 가 CREATE_NO_WINDOW 를 무효화 → 재측정 bash 의 자식마다 콘솔 창이 떴다
     for flags in ((base | 0x01000000, base) if os.name == "nt" else (0,)):   # 0x01000000 = CREATE_BREAKAWAY_FROM_JOB
         try:
-            _sp.Popen([_bash_exe(), script], stdout=_sp.DEVNULL, stderr=_sp.DEVNULL, stdin=_sp.DEVNULL,
+            _sp.Popen(argv or [_bash_exe(), script], stdout=_sp.DEVNULL, stderr=_sp.DEVNULL, stdin=_sp.DEVNULL,
                       creationflags=flags, start_new_session=(os.name != "nt"))
             return
         except OSError:
@@ -305,8 +305,9 @@ def _git_porcelain(cwd):
                     return None
                 _p = _up
         import subprocess as _sp
-        r = _sp.run(["git", "--no-optional-locks", "status", "--porcelain"], cwd=cwd, capture_output=True,
-                    text=True, encoding="utf-8", errors="replace", timeout=3)
+        r = _sp.run(["git", "--no-optional-locks", "status", "--porcelain"], cwd=cwd, capture_output=True, stdin=_sp.DEVNULL,
+                    text=True, encoding="utf-8", errors="replace", timeout=3,
+                    creationflags=_child_creationflags())   # 92차 P0-1: 콘솔 없는 부모에서 git 콘솔 창이 뜨지 않게 (R376 정본)
         if r.returncode != 0:
             return None
         lines = r.stdout.splitlines()
@@ -355,7 +356,8 @@ def _cached_cmd(cwd, key, argv, ttl):
     if e and now - float(e.get("ts", 0)) < ttl and e.get("argv") == argv:
         return e.get("rc"), e.get("out", ""), now - float(e["ts"])
     try:
-        r = _sp.run(argv, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5)
+        r = _sp.run(argv, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5,
+                    stdin=_sp.DEVNULL, creationflags=_child_creationflags())   # 92차 P0-1 (R376 정본 · 종전 누락)
     except Exception:
         return None, "", 0
     if r.returncode == 0:
@@ -422,8 +424,14 @@ def _ttl_value(cwd, key, fn):
 
 def recent_log_issues(cwd: str):
     """R425: _recent_log_issues_raw 를 _ttl_value 로 재사용 (반환 형태 그대로 tuple)."""
-    v = _ttl_value(cwd, "logs", lambda: (lambda r: list(r) if r is not None else None)(_recent_log_issues_raw(cwd)))
-    return tuple(v) if isinstance(v, list) else v
+    # 2026-12-04: 캐시 값에 고유 오류 수(6번째)도 저장 — 캐시를 쓴 렌더에서 _LOG_UNIQUE_ERRS 가 비어 READY 감점·표시가 줄 수로 돌아가던 것
+    global _LOG_UNIQUE_ERRS
+    v = _ttl_value(cwd, "logs2", lambda: (lambda r: list(r) + [_LOG_UNIQUE_ERRS] if r is not None else None)(_recent_log_issues_raw(cwd)))
+    if isinstance(v, list):
+        if len(v) > 5 and isinstance(v[5], int):
+            _LOG_UNIQUE_ERRS = v[5]
+        return tuple(v[:5])
+    return v
 
 
 def _control_line(cwd: str) -> str:
@@ -445,10 +453,19 @@ def session_cost(jsonl_path: str, model_id: str) -> float:
 
 
 def _age_txt(sec):
-    """측정 시각 표시 — 1시간 미만은 표시 안 함."""
-    if sec is None or sec < 3600:
+    """측정 시각 표시 — 항상 «MM/DD HH:MM»(회색) (2026-12-04 사용자 «체크만 있고 날짜가 없어 확인이 어렵다» · 종전: 1시간 미만 숨김·«N시간 전»).
+    sec = 측정 후 지난 초 · None·음수(미래 시각) = 표시 안 함 (지어내지 않음)."""
+    if sec is None or sec < 0:
         return ""
-    return f" ({int(sec // 86400)}일 전)" if sec >= 86400 else f" ({int(sec // 3600)}시간 전)"
+    import time as _t
+    return " \x1b[90m%s\x1b[0m" % _when(_t.time() - sec)
+
+
+def _when(epoch):
+    """시각 짧은 표기 공통 — 오늘이면 «HH:MM», 다른 날이면 «MM/DD» (한 줄 130칸 제한 안에서 오른쪽 칸이 잘리지 않게 · 2026-12-04)."""
+    import time as _t
+    lt, now = _t.localtime(epoch), _t.localtime()
+    return _t.strftime("%H:%M", lt) if lt[:3] == now[:3] else _t.strftime("%m/%d", lt)
 
 
 def _ledger_summary(cwd: str):
@@ -1003,7 +1020,9 @@ def _recent_log_issues_raw(cwd: str):
                 # 반복 집계 — 같은 (log, msg key) 몇 번
                 if c or e:
                     mk = msg_key_re.search(ln)
-                    key = (base, mk.group(0)[:30] if mk else ln[:30].strip())
+                    # 2026-12-04: 줄 앞 30자에 시각·세션 ID 가 들어 있어 같은 메시지도 매번 다른 키(반복 1×) → 시각·해시·숫자를 지우고 비교
+                    key = (base, mk.group(0)[:30] if mk else
+                           _re.sub(r"20\d\d-\d\d-\d\d[ T][\d:.]+|\b[0-9a-f]{8,}\b|\d+", "#", ln).strip()[:60])
                     repeat_cnt[key] += 1
         except Exception:
             continue
@@ -1277,6 +1296,226 @@ def fmt_tokens(n: int) -> str:
     return str(n)
 
 
+_HW_TONE = {"crit": "31;1", "warn": "33", "ok": "90"}   # 띠 하드웨어 색 (상태줄 색 체계: 빨강 실패·노랑 주의·회색 값)
+# 띠 «push 완료 HH:MM» 표시 시간 — 사용자 지정 30분 (2026-12-04 «30분 뒤면 사라지게») · 환경 변수로 바꿀 수 있음
+_PUSH_SHOW_SEC = int(os.environ.get("BAND_PUSH_SHOW_MIN", "30")) * 60
+
+
+def _git_common_dir(start: str):
+    """위로 올라가며 .git 을 찾아 공통 git 폴더 반환 (.git 이 파일 = worktree → gitdir·commondir 따라감) · 없으면 None. 하위 프로세스 없음."""
+    p = os.path.abspath(start or ".")
+    while True:
+        g = os.path.join(p, ".git")
+        if os.path.isdir(g):
+            return g
+        if os.path.isfile(g):
+            try:
+                with open(g, encoding="utf-8") as f:
+                    line = f.read().strip()
+                gd = line.split(":", 1)[1].strip() if line.startswith("gitdir:") else ""
+                gd = gd if os.path.isabs(gd) else os.path.join(p, gd)
+                cd = os.path.join(gd, "commondir")
+                if os.path.isfile(cd):
+                    with open(cd, encoding="utf-8") as f:
+                        c = f.read().strip()
+                    return os.path.normpath(c if os.path.isabs(c) else os.path.join(gd, c))
+                return gd
+            except Exception:  # noqa: BLE001
+                return None
+        q = os.path.dirname(p)
+        if q == p:
+            return None
+        p = q
+
+
+def _band_push(cwd: str, now=None) -> str:
+    """띠 «push 완료 HH:MM» — 원격 추적 브랜치 기록(logs/refs/remotes/**)의 «update by push» 중 가장 최근 것이
+    _PUSH_SHOW_SEC 안이면 표시 (원격·브랜치 이름을 정하지 않음 · git 없는 프로젝트 = 빈 값)."""
+    import time as _t
+    g = _git_common_dir(cwd)
+    base = os.path.join(g, "logs", "refs", "remotes") if g else ""
+    if not base or not os.path.isdir(base):
+        return ""
+    latest = 0
+    for root, _dirs, files in os.walk(base):
+        for fn in files:
+            try:
+                with open(os.path.join(root, fn), "rb") as f:
+                    f.seek(0, 2)
+                    f.seek(max(0, f.tell() - 8192))
+                    tail = f.read().decode("utf-8", "replace").splitlines()
+            except OSError:
+                continue
+            for ln in tail:
+                if "\tupdate by push" in ln:
+                    m = re.search(r"> (\d{9,}) [+-]\d{4}\t", ln)
+                    if m:
+                        latest = max(latest, int(m.group(1)))
+    now = _t.time() if now is None else now
+    # 2026-12-04 사용자 «무조건 나오게 · 안 보여서 말하는 거» (30분 뒤 사라지게 했더니 push 했는지 볼 곳이 없었다):
+    #   30분 안 = «push 완료 HH:MM» · 그 뒤 = «push <짧은 시각>»(오늘 HH:MM · 다른 날 MM/DD) · 기록 없음 = «push 기록 없음»
+    #   + 올릴 커밋이 쌓여 있으면 «· 대기 N커밋» (upstream 대비 · 공통 명령 캐시)
+    if not latest:
+        txt = "push 기록 없음"
+    elif 0 <= now - latest <= _PUSH_SHOW_SEC:
+        txt = "push 완료 %s" % _t.strftime("%H:%M", _t.localtime(latest))
+    else:
+        txt = "push %s" % _when(latest)
+    ahead = _ahead_count(cwd)
+    return txt + (" · 대기 %d커밋" % ahead if ahead else "")
+
+
+def _ahead_count(cwd: str) -> int:
+    """upstream 보다 앞선 로컬 커밋 수 (git rev-list --count @{u}..HEAD · 60초 캐시) · 실패·upstream 없음 = 0.
+    성능(2026-12-04 실측 git 1회 76ms): HEAD 와 원격 추적 브랜치가 같은 커밋이면 git 을 띄우지 않고 0 (파일만 읽음)."""
+    try:
+        g = _git_common_dir(cwd)
+        if g:
+            with open(os.path.join(g, "HEAD"), encoding="utf-8") as f:
+                h = f.read().strip()
+            if h.startswith("ref: refs/heads/"):
+                br = h[len("ref: refs/heads/"):]
+                def _sha(rel):
+                    p = os.path.join(g, *rel.split("/"))
+                    if os.path.isfile(p):
+                        with open(p, encoding="utf-8") as f2:
+                            return f2.read().strip()
+                    try:
+                        with open(os.path.join(g, "packed-refs"), encoding="utf-8") as f2:
+                            for ln in f2:
+                                if ln.rstrip().endswith(" " + rel):
+                                    return ln.split(" ", 1)[0]
+                    except OSError:
+                        pass
+                    return ""
+                local, up = _sha("refs/heads/" + br), _sha("refs/remotes/origin/" + br)
+                if local and (not up or local == up):
+                    return 0
+                # 두 커밋 조합이 지난번과 같으면 저장해 둔 값 (git 다시 안 띄움 · 커밋·fetch 때만 다시 셈)
+                memo = os.path.join(cwd, ".claude", "state", "push-ahead.json")
+                try:
+                    with open(memo, encoding="utf-8") as f2:
+                        m = json.load(f2)
+                    if m.get("local") == local and m.get("up") == up and isinstance(m.get("n"), int):
+                        return m["n"]
+                except Exception:  # noqa: BLE001
+                    pass
+                import subprocess as _sp
+                r = _sp.run(["git", "-C", cwd, "rev-list", "--count", "%s..%s" % (up, local)], capture_output=True,
+                            text=True, timeout=10, stdin=_sp.DEVNULL,
+                            creationflags=_child_creationflags())
+                n = int(r.stdout.strip()) if r.returncode == 0 and r.stdout.strip().isdigit() else 0
+                try:
+                    tmp = "%s.%d.tmp" % (memo, os.getpid())
+                    with open(tmp, "w", encoding="utf-8") as f2:
+                        json.dump({"local": local, "up": up, "n": n}, f2)
+                    os.replace(tmp, memo)
+                except OSError:
+                    pass
+                return n
+            return 0   # 브랜치가 아님(detached HEAD · 게이트 worktree 등) = 올릴 대상 브랜치 없음
+    except Exception:  # noqa: BLE001
+        pass
+    return 0
+
+
+def _band_hw(cwd: str) -> str:
+    """띠 «하드웨어» — CPU(직전 렌더 대비 사용률)·RAM(물리)·디스크(프로젝트 드라이브 용량) (2026-12-04 사용자 «작업관리자로 보기 싫다 · 조건도»).
+    대기 없음: CPU 는 직전 렌더 때 남긴 cpu_times 와의 차이 (첫 렌더 = «측정 중»). psutil 이 없으면 빈 값 (띠는 하드웨어 칸 생략).
+    색 = 메모리 admission 임계값 정본(repair_sandbox.admission_thresholds 진입선·차단선) · 정본 값은 공통 캐시(_ttl_value)로 재사용해 매 렌더 불러오는 지연을 없앤다
+    (2026-12-04 사용자 «동적으로» — 종전 «75% 미만이면 정본을 불러오지 않는다» 의 75 는 임의 값이라 제거 · 드라이브 개수 제한도 제거)."""
+    try:
+        import psutil
+    except Exception:  # noqa: BLE001
+        return ""
+    try:
+        t = psutil.cpu_times()
+        tot = float(sum(t))
+        busy = tot - float(t.idle)
+        st = os.path.join(cwd, ".claude", "state", "band-hw-cpu.json")
+        cpu = None
+        try:
+            with open(st, encoding="utf-8") as f:
+                prev = json.load(f)
+            dt = tot - float(prev["tot"])
+            if dt > 0:
+                cpu = max(0.0, min(100.0, (busy - float(prev["busy"])) / dt * 100))
+        except Exception:  # noqa: BLE001 — 첫 렌더·파일 깨짐 = 이번엔 «측정 중»
+            pass
+        tmp = "%s.%d.tmp" % (st, os.getpid())
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"tot": tot, "busy": busy}, f)
+        os.replace(tmp, st)
+        vm = psutil.virtual_memory()
+        ram = float(vm.percent)
+        threads = psutil.cpu_count() or 0
+        # 2026-12-04 사용자 «총 몇에 몇 · D: 있으면 D: 도 · 동적으로»: 고정 드라이브 전부 (USB·네트워크·CD 제외 · 장치 목록에서 읽음)
+        disks = []
+        for p in psutil.disk_partitions(all=False):
+            if "cdrom" in p.opts or (os.name == "nt" and "fixed" not in p.opts) or not p.fstype:
+                continue
+            try:
+                u = psutil.disk_usage(p.mountpoint)
+            except Exception:  # noqa: BLE001 — 잠긴·빠진 드라이브는 건너뜀
+                continue
+            disks.append((p.device.rstrip("\\/") or p.mountpoint, u.used, u.total, float(u.percent)))   # 개수 제한 없음 · 넘치면 띠가 폭에 맞춰 자름
+    except Exception:  # noqa: BLE001
+        return ""
+
+    def _load_th():
+        try:
+            sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+            from repair_sandbox import admission_thresholds
+            th = admission_thresholds()
+            return [th["constrained_pct"], th["block_pct"]]
+        except Exception:  # noqa: BLE001 — 정본을 못 읽으면 색 없이 숫자만 (임의 기준 X · 미저장)
+            return None
+    # 정본 임계값은 공통 캐시(_ttl_value · 무거운 계산 재사용 정본)로 — 매 렌더 import 비용 없이 늘 정본 값으로 판정
+    th = _ttl_value(cwd, "hw_thresholds", _load_th)
+    warn, crit = (th if isinstance(th, list) and len(th) == 2 else (None, None))
+
+    def col(v):
+        return (_HW_TONE["crit"] if crit is not None and v >= crit else
+                _HW_TONE["warn"] if warn is not None and v >= warn else _HW_TONE["ok"])
+
+    def gb(b):
+        return "%.1f" % (b / 2 ** 30) if b < 100 * 2 ** 30 else "%d" % round(b / 2 ** 30)
+    cpu_s = ("\x1b[90mCPU 측정 중\x1b[0m" if cpu is None else
+             "CPU \x1b[%sm%d%%\x1b[0m" % (col(cpu), round(cpu))) + ("\x1b[90m(%d스레드)\x1b[0m" % threads if threads else "")
+    # 사용자 «%도 나와야지»: 비율(색) + 사용/전체 총량
+    parts = [cpu_s, "RAM \x1b[%sm%d%%\x1b[0m\x1b[90m(%s/%sGB)\x1b[0m" % (col(ram), round(ram), gb(vm.used), gb(vm.total))]
+    parts += ["%s \x1b[%sm%d%%\x1b[0m\x1b[90m(%s/%sGB)\x1b[0m" % (name, col(pct), round(pct), gb(used), gb(total)) for name, used, total, pct in disks]
+    return " · ".join(parts)
+
+
+def _band_hw_cached(cwd: str) -> str:
+    """띠 하드웨어 값 — 렌더는 저장된 값만 읽고, 오래됐으면 백그라운드(--band-hw)로 다시 잰다.
+    성능(2026-12-04 회귀 게이트 실측): psutil 불러오기·측정이 렌더마다 ≈50ms → 렌더 경로에서 제거.
+    갱신 주기 = 환경 변수 BAND_HW_SEC (기본 20초)."""
+    import time
+    st = os.path.join(cwd, ".claude", "state", "band-hw.json")
+    val, age = "", None
+    try:
+        with open(st, encoding="utf-8") as f:
+            d = json.load(f)
+        val, age = str(d.get("hw") or ""), time.time() - float(d.get("ts") or 0)
+    except Exception:  # noqa: BLE001 — 첫 렌더 = 아직 값 없음 (띠는 하드웨어 칸 생략)
+        pass
+    if age is None or age >= float(os.environ.get("BAND_HW_SEC", "20")):
+        _spawn_refresh("", [sys.executable, "-X", "utf8", os.path.abspath(__file__), "--band-hw", cwd])
+    return val
+
+
+def _band_hw_worker(cwd: str) -> int:
+    import time
+    st = os.path.join(cwd, ".claude", "state", "band-hw.json")
+    tmp = "%s.%d.tmp" % (st, os.getpid())
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump({"ts": time.time(), "hw": _band_hw(cwd)}, f, ensure_ascii=False)
+    os.replace(tmp, st)
+    return 0
+
+
 def render(tokens: int, limit: int, exact_model: bool, no_usage: bool) -> str:
     if no_usage:
         return f"{EMPTY * 8} ⏳"
@@ -1498,6 +1737,69 @@ def _compute_readiness(cwd, crits, errs, warns, hc_total, logs_unmeasured=False)
     else:
         score_colored = f"\033[1;31m{final}/100\033[0m"
     return score_colored, grade, verify_icon, deploy_icon
+
+
+def _collab_times(cwd):
+    """(검토 시각, 보고 시각) «MM/DD HH:MM» — 원격 추적 브랜치(origin/<현재 브랜치>)에서 .ai-collab/reviews · reports 를 마지막으로 바꾼 커밋 시각.
+    협업 폴더 없음·git 없음·조회 실패 = None (지어내지 않음). git 2회 = 공통 명령 캐시(_cached_cmd) 60초."""
+    # 회귀 게이트 성능 실측(2026-12-04): git log 2회 = 175ms → 상태줄 216→400ms 로 성능 회귀 차단 —
+    #   git 없이 «이 PC 에 반영된 시각» = 검토·보고 파일의 최신 수정 시각 (pull·병합·보고 작성 때 바뀜 · 수 ms)
+    if not os.path.isdir(os.path.join(cwd, ".ai-collab")):
+        return None
+    out = []
+    for sub in ("reviews", "reports"):
+        d = os.path.join(cwd, ".ai-collab", sub)
+        try:
+            latest = max((e.stat().st_mtime for e in os.scandir(d) if e.is_file() and e.name.endswith(".md")), default=0)
+        except OSError:
+            latest = 0
+        out.append(_when(latest) if latest else "")
+    return tuple(out) if all(out) else None
+
+
+def _ready_times(cwd):
+    """🎯 READY 의 «언제» (2026-12-04 사용자 «배포 체크돼 있지만 날짜가 없어 · 검증도 · 전파가 있으면 전파를»).
+    검증 = test-cache.json ts · 배포 = 등록 대상(merge-targets.txt)마다 .claude/state/kit-merge-manifest.json 수정 시각(그 대상에 실제 전파된 시각)
+    중 최신 · 최신 = kit 의 마지막 커밋 이후에 전파된 대상 수 / 등록 대상 수. 읽을 수 없으면 해당 칸 빈 값 (지어내지 않음)."""
+    import time as _t
+    out = {"verify": "", "deploy": "", "fresh": None, "total": 0}
+    try:
+        with open(os.path.join(cwd, ".claude", "state", "test-cache.json"), encoding="utf-8") as f:
+            ts = str(json.load(f).get("ts") or "")
+        if len(ts) >= 16:
+            from datetime import datetime as _vdt
+            out["verify"] = _when(_vdt.fromisoformat(ts[:19]).timestamp())
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        with open(os.path.join(cwd, ".claude", "state", "merge-targets.txt"), encoding="utf-8") as f:
+            targets = [ln.strip() for ln in f if ln.strip() and not ln.lstrip().startswith("#")]
+    except Exception:  # noqa: BLE001
+        targets = []
+    if not targets:
+        return out
+    g = _git_common_dir(cwd)
+    head_t = 0.0
+    if g:
+        try:   # 커밋 시각 대신 HEAD 가 가리키는 ref 파일의 수정 시각(커밋·병합·pull 때 바뀜) — 하위 프로세스 없이
+            with open(os.path.join(g, "HEAD"), encoding="utf-8") as f:
+                h = f.read().strip()
+            ref = os.path.join(g, *h[5:].split("/")) if h.startswith("ref: ") else os.path.join(g, "HEAD")
+            head_t = os.path.getmtime(ref) if os.path.exists(ref) else 0.0
+        except Exception:  # noqa: BLE001
+            head_t = 0.0
+    times = []
+    for tgt in targets:
+        try:
+            times.append(os.path.getmtime(os.path.join(tgt, ".claude", "state", "kit-merge-manifest.json")))
+        except OSError:
+            times.append(0.0)
+    latest = max(times)
+    out["total"] = len(targets)
+    if latest:
+        out["deploy"] = _when(latest)
+        out["fresh"] = sum(1 for t in times if t and t >= head_t) if head_t else None
+    return out
 
 
 def _compute_impact(cwd):
@@ -2022,8 +2324,8 @@ def extra_gauges(cwd, data=None):
                         _spawn_refresh(os.path.join(cwd, ".claude", "scripts", "refresh-mcp-status.sh"))
                 except Exception:
                     pass  # noqa: BLE001
-            # 4h 넘으면 몇 시간 전 값인지 적는다 (예전 "?" 는 뜻이 안 보였다)
-            stale = f" ({int(age // 3600)}h 전)" if age > 14400 else ""
+            # 측정 시각 항상 표시 (2026-12-04 사용자 «날짜가 없어 확인이 어렵다» · 종전: 4시간 넘을 때만 «Nh 전») — 공통 _age_txt
+            stale = _age_txt(age)
             tot = ok + fail
             tail.append((f"MCP {ok}/{tot}" if not fail else f"[!] MCP {ok}/{tot} ({fail} 실패)") + stale)
             mcp_shown = True
@@ -2432,6 +2734,8 @@ def extra_gauges(cwd, data=None):
                     _nx = [n.replace("부분", "") for n in _q["next"]]
                     _qp.append("다음" + "→".join(_nx[:2]) + (f"+{len(_nx) - 2}" if len(_nx) > 2 else ""))
                 ledger_line = f"\033[1;{color}m" + " · ".join(_qp) + "\033[0m · " + " ".join(_cnt)
+            # 2026-12-04 사용자 «날짜가 필요한 것 · 협업 상태»: ChatGPT 최신 검토 · 내 최신 보고 시각 — 협업 폴더(.ai-collab)가 있는 프로젝트만
+            #   → 요청 줄은 한 줄 130칸 제한에서 끝이 잘려 보이지 않았으므로 자리가 남는 이력 줄 끝으로 옮겼다 (아래 history_line 다음)
             # §87 (2026-11-11 사용자 지시 R237 · 개발 줄 오른쪽 값만 일시 동결 해제 후 재동결): 현재 요청 진행 표시 ·
             #   PARTIAL·BLOCKED(verified)·승인대기 를 «개발완료» 로 보이면 거짓 → 확인필요 · 현재 요청 없음 = 표시 안 함
             _dev_st = _dev_progress(_cs)   # 개발중(파랑)·개발완료(초록)·확인필요(노랑) 대응표 정본 = _dev_progress
@@ -2475,6 +2779,10 @@ def extra_gauges(cwd, data=None):
     err_parts = []
     _c_safe = locals().get("_log_crits", 0) or 0
     _e_safe = locals().get("_log_errs", 0) or 0
+    # 2026-12-04 사용자 «[!] error 46 뭔지 모르겠다»: 같은 판정 1건(Q12 FAIL)이 46줄로 적혀 오류 46개로 보였다 →
+    #   표시도 READY 감점(R268)과 같은 «고유 오류 수» · 같은 오류가 몇 번 반복됐는지는 옆 «반복 N×» 칸
+    if _e_safe and isinstance(_LOG_UNIQUE_ERRS, int) and 0 < _LOG_UNIQUE_ERRS <= _e_safe:
+        _e_safe = _LOG_UNIQUE_ERRS
     _w_safe = locals().get("_log_warns", 0) or 0
     _rpt_safe = locals().get("_log_rpt", 0) or 0
     _top_safe = locals().get("_log_top", "") or ""
@@ -2501,7 +2809,13 @@ def extra_gauges(cwd, data=None):
         cwd, _c_safe, _e_safe, _w_safe, locals().get("_hc_total", 0),
         logs_unmeasured=bool(locals().get("_log_unmeasured")),
     )
-    ready_line = f"{_ready_score} · 검증 {_verify_icon} · 배포 {_deploy_icon} · 품질 {_ready_grade}"
+    # 2026-12-04 사용자 «체크만 있고 날짜가 없어 확인이 어렵다»: 검증·배포 옆에 시각(회색) · 배포 = 최신 커밋 이후 전파된 대상 수/등록 대상 수
+    _rt = _ready_times(cwd)
+    _vt = f" \033[90m{_rt['verify']}\033[0m" if _rt["verify"] else ""
+    _dt = (f" \033[90m{_rt['deploy']}" + (f" ({_rt['fresh']}/{_rt['total']})" if _rt["fresh"] is not None else "") + "\033[0m") if _rt["deploy"] else ""
+    _pu = _band_push(cwd)   # 2026-12-04 사용자 «push 상태 무조건 나오게» — 띠와 같은 정본
+    ready_line = (f"{_ready_score} · 검증 {_verify_icon}{_vt} · 배포 {_deploy_icon}{_dt}"
+                  + (f" · \033[90m{_pu}\033[0m" if _pu else "") + f" · 품질 {_ready_grade}")
 
     # 🧪 영향 (2026-10-16 · 지금은 git diff --stat 만 측정 · 나머지는 「⏳」)
     impact_line = _compute_impact(cwd)
@@ -2563,7 +2877,8 @@ def extra_gauges(cwd, data=None):
                 _gen_age = (_qdt.now() - _qdt.fromisoformat(str(_ra.get("generated_at")))).total_seconds()
             except Exception:
                 pass
-            trend_line = (f"디자인 재발 {_tr(rec.get('design'))} · 개발 재발 {_tr(rec.get('dev'))}"
+            # 2026-12-04 사용자 «기간이 없어»: 재발률 = 누적(recurrence-tracker 재발 규칙/전체 규칙) · 화살표 = 최근 7일 대 30일 → 줄 끝에 한 번만
+            trend_line = (f"디자인 재발 {_tr(rec.get('design'))} · 개발 재발 {_tr(rec.get('dev'))} [90m누적·7일↔30일[0m"
                           + _age_txt(_gen_age))
     except Exception:
         pass
@@ -2633,6 +2948,14 @@ def extra_gauges(cwd, data=None):
                             f"파일 {_file} · 재발 {_rr}룰({_re}건) · 솔루션 {_sol}")
     except Exception:
         pass
+    # 2026-12-04 사용자 «날짜가 필요한 것 · 협업 상태»: ChatGPT 최신 검토 · 내 최신 보고 시각 — 협업 폴더(.ai-collab)가 있는 프로젝트만 ·
+    #   요청 줄은 130칸에서 잘려 자리가 남는 이력 줄 끝에
+    try:
+        _cl = _collab_times(cwd)
+        if _cl and history_line:
+            history_line += f" · \033[90m협업 검토 {_cl[0]} · 보고 {_cl[1]}\033[0m"
+    except Exception:
+        pass
 
     # 🧭 DRIFT · 💚 HEALTH (2026-10-16 사용자 명시 — 비용 위 한 쌍 · 청록 라벨 + 상태색 값)
     #   DRIFT: core/rule/hook/agent 변경 수 · frozen 여부 · release-manifest baseline 대비
@@ -2656,6 +2979,21 @@ def extra_gauges(cwd, data=None):
             _rc, _out, _ = _cached_cmd(cwd, "health", [sys.executable, "-X", "utf8", _hc, "status"], 600)
             if _rc == 0 and _out.strip():
                 health_line = _out.strip()
+            # 2026-12-04 사용자 «HEALTH 최근 11/23 이 부분도»: 점검 4초(실측) — 마지막 점검이 HEALTH_RESCAN_HOURS(기본 24) 넘으면
+            #   정본 백그라운드 실행(_spawn_refresh · NO_SPAWN 존중 · 창 없음)으로 재점검 · 10분 안 중복 방지 표식
+            try:
+                with open(os.path.join(cwd, ".claude", "state", "health-check.json"), encoding="utf-8") as _hf:
+                    _hl = json.load(_hf).get("last_check")
+                from datetime import datetime as _hdt
+                _hage = (_hdt.now() - _hdt.fromisoformat(_hl)).total_seconds() if _hl else None
+            except Exception:  # noqa: BLE001
+                _hage = None
+            if _hage is None or _hage > float(os.environ.get("HEALTH_RESCAN_HOURS", "24")) * 3600:
+                _hmk = os.path.join(cwd, ".claude", "state", "health-rescan.started")
+                import time as _htm
+                if not os.path.exists(_hmk) or _htm.time() - os.path.getmtime(_hmk) > 600:
+                    open(_hmk, "w").close()
+                    _spawn_refresh(_hc, [sys.executable, "-X", "utf8", _hc, "scan"])
     except Exception:
         pass
 
@@ -3026,7 +3364,7 @@ def main() -> None:
             _tmp = "%s.%d.tmp" % (_bl, os.getpid())
             _sub = [x for x in _agent_lines if x] or ["\x1b[90m실행 중 없음\x1b[0m"]
             with open(_tmp, "w", encoding="utf-8") as _f:
-                json.dump({"v": 1, "ts": time.time(), "sub": _sub, "fast": _fast}, _f, ensure_ascii=False)
+                json.dump({"v": 1, "ts": time.time(), "sub": _sub, "fast": _fast, "hw": _band_hw_cached(cwd), "push": _band_push(cwd)}, _f, ensure_ascii=False)
             os.replace(_tmp, _bl)
         except Exception:  # noqa: BLE001 — 띠 자료 쓰기 실패 = 띠가 «집계 대기» 로 보임 (상태줄 출력은 그대로)
             pass
@@ -3162,6 +3500,11 @@ def _render_store(key: str, out: str) -> None:
 
 def _cli() -> None:
     """R356: 진입점 — 래퍼가 모듈로 import 해 부른다 (스크립트 직접 실행은 .pyc 를 못 써 렌더마다 2,600줄 컴파일 ≈95ms · 11-23 실측)."""
+    if len(sys.argv) >= 3 and sys.argv[1] == "--band-hw":
+        try:
+            sys.exit(_band_hw_worker(sys.argv[2]))
+        except Exception:
+            sys.exit(1)
     if len(sys.argv) >= 3 and sys.argv[1] == "--impact-worker":
         try:
             sys.exit(_impact_worker(sys.argv[2]))

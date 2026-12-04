@@ -4,7 +4,7 @@ description: |
   Haiku 4.5 격리 채점관. task 결과를 4차원 0~10 점수화하고 JSON 만 반환.
   메인 컨텍스트를 더럽히지 않고 평가만 수행. /score-task 가 우회 호출 가능.
 tools: Read, Bash
-model: haiku
+model: fable  # 2026-12-04 사용자 «Fable 활용» — 구현(Opus)과 다른 모델로 독립 검토 · 주간 50% 상한은 요금제가 보장
 color: green
 ---
 

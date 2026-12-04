@@ -53,9 +53,25 @@ def _best(*vals: str) -> str:
     return max(vals, key=_RANK.__getitem__) if vals else NO
 
 
+def _names_file(value, fname: str) -> bool:
+    """문자열 값이 그 파일(이름)을 가리키나 — 88차: 부분 문자열(`fname in 값`)은 `old-band-lines.json`·`band-lines.json.tmp`·
+    다른 접두사도 YES 였다 → 구분자 정규화 뒤 **마지막 경로 조각이 정확히 같을 때만** (`%s/x.json` 서식 문자열 포함)."""
+    if not isinstance(value, str):
+        return False
+    v = value.replace("\\", "/").rstrip("/")
+    head, _, last = v.rpartition("/")
+    if last != fname:
+        return False
+    # 폴더 부분이 비었거나 서식 자리표시뿐(f"{d}/x" 의 "/x" · "%s/x") = 폴더는 변수가 정함 → 그 파일 조각
+    if re.fullmatch(r"(?:%[a-z]|\{[^}]*\})*", head):
+        return True
+    # 폴더가 적혀 있으면 상태 파일 위치(.claude/state/<이름>)와 같아야 — 같은 이름 다른 폴더(logs/x.json 등)는 다른 파일
+    return head == "state" or head.endswith("/state")
+
+
 def _const_mentions(node, fname: str) -> bool:
-    """식 안의 문자열 상수(f-string 조각 포함)에 fname 이 들어 있나."""
-    return any(isinstance(n, ast.Constant) and isinstance(n.value, str) and fname in n.value for n in ast.walk(node))
+    """식 안의 문자열 상수(f-string 조각 포함) 중 그 파일을 가리키는 것이 있나 (_names_file 정확 비교)."""
+    return any(isinstance(n, ast.Constant) and _names_file(n.value, fname) for n in ast.walk(node))
 
 
 def _dotted(node) -> str | None:
@@ -162,16 +178,27 @@ class _PyIndex:
         if expr is None or depth > _DERIVED_DEPTH:
             return UNKNOWN if expr is not None else NO
         if isinstance(expr, ast.Constant):
-            return YES if isinstance(expr.value, str) and fname in expr.value else NO
+            return YES if _names_file(expr.value, fname) else NO
         if isinstance(expr, ast.Name):
             return self.resolve(expr.id, line, scope, fname, depth)
         if isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.Div):     # Path / "x.json"
             if isinstance(expr.right, ast.Constant) and isinstance(expr.right.value, str):
-                return YES if fname in expr.right.value else NO   # 마지막 조각이 상수면 그것이 파일을 정한다
+                return YES if _names_file(expr.right.value, fname) else NO   # 마지막 조각이 상수면 그것이 파일을 정한다
             return _best(self.refers(expr.left, line, scope, fname, depth), self.refers(expr.right, line, scope, fname, depth))
         if isinstance(expr, (ast.BinOp, ast.JoinedStr)):   # 문자열 더하기·% 서식·f-string
+            # 88차: 파일을 정하는 것은 **끝 조각** — `d + "/x.json"` · f"{d}/x.json" · "%s/x.json" % d 만 그 파일 ·
+            #   `"x.json" + ".tmp"` · f"{p}.tmp"(p=x.json) 처럼 뒤에 붙으면 다른 파일(임시) · 끝 조각이 변수면 미확인
+            tail = None
+            if isinstance(expr, ast.JoinedStr) and expr.values:
+                tail = expr.values[-1]
+            elif isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.Add):
+                tail = expr.right
+            elif isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.Mod):
+                tail = expr.left                            # 서식 문자열 자체가 경로 모양
+            if isinstance(tail, ast.Constant) and _names_file(tail.value, fname):
+                return YES
             if _const_mentions(expr, fname):
-                return YES                                  # 상수에 이름이 직접 = 그 경로
+                return UNKNOWN                              # 이름은 있으나 끝 조각이 아님 = 정적으로 못 정함
             parts = [self.refers(n, line, scope, fname, depth) for n in ast.walk(expr) if isinstance(n, ast.Name)]
             return NO if YES in parts else (UNKNOWN if UNKNOWN in parts else NO)   # 대상 경로 + 접미사 = 다른 파일(임시)
         if isinstance(expr, ast.Call):
@@ -180,7 +207,7 @@ class _PyIndex:
             args = list(expr.args) + [k.value for k in expr.keywords]
             if key in _PATH_FUNCS:
                 if expr.args and isinstance(expr.args[-1], ast.Constant) and isinstance(expr.args[-1].value, str):
-                    return YES if fname in expr.args[-1].value else NO   # os.path.join(…, "x.json") 마지막 조각
+                    return YES if _names_file(expr.args[-1].value, fname) else NO   # os.path.join(…, "x.json") 마지막 조각
                 return _best(*[self.refers(a, line, scope, fname, depth) for a in args]) if args else NO
             if isinstance(f, ast.Attribute) and f.attr in _PATH_METHODS:
                 return _best(self.refers(f.value, line, scope, fname, depth),

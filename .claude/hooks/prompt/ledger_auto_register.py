@@ -118,6 +118,7 @@ def _intent_text(prompt: str) -> tuple:
     return pasted, "pasted_report"
 
 
+_ASKING_RE = re.compile(r"궁금해서|궁금한\s*거|물어보(?:는|려고|자|기)?|물어\s*봐")   # «궁금해서 물어봐» = 질문 표지 (2026-12-04)
 _QUESTION_FORM_RE = re.compile(r"\?|뭐야|뭔가요|어떻게\s*(?:돼|되|해야)|이유|왜\s|맞아|인가요|일까|었나|었어\s*$")
 _DO_FIRST_RE = re.compile(r"(?:해서|하고|끝내고|마치고|끝나면|다\s*되면)\s*\S{0,12}\s*(?:다시\s*)?보고"
                           r"|다\s*하고|다\s*해\s*(?:줘|라|$)|다\s*끝내|하라고\s*(?:몇|했|말)"
@@ -159,6 +160,13 @@ def _classify(text: str) -> str:
         # 질문 접미사
         if low.endswith(_QUESTION_SUFFIX):
             return "question"
+    # 2026-12-04 사용자 «질문은 (요청으로) 하지 마»: 긴 질문도 질문 — 종전엔 60자 미만에서만 «?» 끝을 질문으로 봐서
+    #   «… 지시문 없어도 되지 않을까? 궁금해서 물어보» 같은 긴 질문이 아래 «해» 등에 걸려 실행 요청으로 등록됐다 (R455·R462 실측)
+    #   → 마지막 문장이 질문으로 끝나거나 «궁금해서·물어보» 가 있으면 길이와 무관하게 질문 (먼저 하고 보고 형태는 위에서 이미 실행)
+    _last = [x.strip() for x in re.split(r"[\n.!。]+", low) if x.strip()]
+    _last = _last[-1] if _last else low
+    if _ASKING_RE.search(low) or _last.endswith(_QUESTION_SUFFIX) or _last.endswith("?"):
+        return "question"
     # 실행 요청 (한글/영어 명령형)
     for k in _EXEC_KEYWORDS:
         if k in low:

@@ -453,3 +453,20 @@ def test_r257_operation_noun_alone_is_not_approval_but_targets_are():
     for s in ("운영 DB 수정해줘", "운영    서버 설정 변경해줘", "운영 반영해줘", "운영에 배포해줘",
               "운영 환경에 적용해줘", "운영 데이터 지워줘", "운영에 올려줘"):
         assert "운영" in M._needs_approval(s), s
+
+
+def test_long_questions_are_questions_not_requests():
+    """2026-12-04 사용자 «질문은 (요청으로) 하지 마»: 긴 질문도 질문 (종전엔 60자 미만만) · 지시는 그대로 실행."""
+    import importlib.util
+    from pathlib import Path as _P
+    spec = importlib.util.spec_from_file_location(
+        "lar_q", _P(__file__).resolve().parents[2] / "hooks" / "prompt" / "ledger_auto_register.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    for q in ("push는 된거야?",
+              "그리고 품질 D면 A나 S가 될때까지 계속 증명하고 보완하면 지시문없어도 되지 않을까? 궁금해서 물어보.",
+              "그리고 개발은 회귀테스트하나?\n\n음.. 개발을 다하고 보고하기전에 전체 회귀 테스트로 변경하면 어때?",
+              "궁금한거 물어봐"):
+        assert m._classify(q) == "question", q
+    for d in ("응 push해", "띠 한줄더 추가하고 push하고 지시문 개발반영해"):
+        assert m._classify(d) == "execute", d

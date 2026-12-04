@@ -58,7 +58,7 @@ const parseAnsi = (s: string): Seg[] => {
   return out.map(x => ({ ...x, text: x.text.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '') })).filter(x => x.text)
 }
 
-type BandLines = { ts: number; sub: string[]; fast?: string }
+type BandLines = { ts: number; sub: string[]; fast?: string; hw?: string; push?: string }
 
 // /context 항목 이름 → 한국어 (표시용 · 표에 없는 이름은 원래 이름 그대로 · 판정은 kind 로만)
 const KO_CAT: Record<string, string> = {
@@ -282,6 +282,11 @@ export const register: Register = on => {
         <Text color={C.label}>  컨텍스트 내역 </Text>
         <Text color={C.sep}>│ </Text>
         {ctxMix.items.length ? <Text>{ctxMix.items.join(' · ')}</Text> : <Text color={C.sep}>집계 대기</Text>}
+        {/* 2026-12-04 사용자 «하드웨어 | cpu ram HDD · 작업관리자로 보기 싫다»: 값·색은 상태줄(statusline_context._band_hw)이 계산 · 여기는 그리기만 */}
+        {band && band.hw ? [<Text key="hwsep" color={C.sep}>  │ </Text>, <Text key="hwl" color={C.label}>하드웨어 </Text>, ...segs(band.hw),
+          ...(ageSec > 60 ? [<Text key="hwage" color={C.sep}> · {Math.floor(ageSec / 60)}분 전 값</Text>] : [])] : null}
+        {/* 2026-12-04 사용자 «push 했으면 push 완료 17:07 · 30분 뒤 사라지게»: 판정·시간 창은 상태줄(_band_push)이 · 여기는 그리기만 */}
+        {band && band.push ? [<Text key="pushsep" color={C.sep}>  │ </Text>, <Text key="push" color={C.green}>{band.push}</Text>] : null}
       </Text>
     )
     const projRow = row('📁️', '프로젝트', C.label, projBody, 'proj')

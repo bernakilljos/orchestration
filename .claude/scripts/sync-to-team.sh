@@ -19,6 +19,11 @@
 set -e
 
 SOURCE="$(cd "$(dirname "$0")/../.." && pwd)"
+# R375 88차: 이 스크립트는 전파로 대상 프로젝트에도 복사되고 Stop 마다 돈다 — 대상에서 돌면 형제 폴더의 팀 저장소를
+#   대상 내용으로 덮을 수 있었다 (git 없으면 HEAD 판정 불가 → 전체 복사). 전파받은 대상(= merge-to-target 기록 있음)이면 종료.
+if [ -f "$SOURCE/.claude/state/kit-merge-manifest.json" ]; then
+  exit 0
+fi
 TARGET="${1:-${SOURCE%/*}/orchestration_v1_team}"
 
 if [ ! -d "$TARGET" ]; then

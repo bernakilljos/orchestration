@@ -3,6 +3,8 @@ import importlib.util
 import json
 from pathlib import Path
 
+import pytest
+
 _P = Path(__file__).resolve().parents[1] / "verify-fresh-clone.py"
 _spec = importlib.util.spec_from_file_location("verify_fresh_clone", _P)
 vfc = importlib.util.module_from_spec(_spec)
@@ -158,3 +160,18 @@ def test_main_dynamic_writer_hook_is_unknown_not_pass(tmp_path, monkeypatch, cap
     root = _repo(tmp_path, 'N = "band-lines.json"\ndef save(p):\n    open(p, "w").write("x")\n')
     rc, out = _run_main(monkeypatch, root, capsys)
     assert rc == 2 and "[UNKNOWN] state/band-lines.json" in out and "PASS" not in out
+
+
+# ---- 88차: 부분 문자열이 아니라 정확한 파일명·위치 비교 ----
+@pytest.mark.parametrize("src,want", [
+    ('open(os.path.join(d, "old-band-lines.json"), "w").write("x")\n', "no"),          # 접두사
+    ('open(os.path.join(d, "band-lines.json.bak"), "w").write("x")\n', "no"),         # 접미사
+    ('open(".claude/logs/band-lines.json", "w").write("x")\n', "no"),                # 같은 이름 다른 폴더
+    ('open(".claude/state/band-lines.json", "w").write("x")\n', "yes"),              # 정상 위치
+    ('open(f"{d}/band-lines.json", "w").write("x")\n', "yes"),                       # 끝 조각 상수
+    ('p = "band-lines.json"\nopen(f"{p}.tmp", "w").write("x")\n', "no"),             # 뒤에 접미사 = 다른 파일
+    ('open(f"{d}/band-lines.json{sfx}", "w").write("x")\n', "unknown"),              # 끝 조각이 변수 = 미확인
+    ('open("%s/band-lines.json" % d, "w").write("x")\n', "yes"),                     # 서식 문자열 경로
+])
+def test_exact_filename_and_location(src, want):
+    assert vfc._py_write_status(src, F) == want

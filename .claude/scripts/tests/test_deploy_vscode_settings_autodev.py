@@ -1,0 +1,65 @@
+"""R375 91차 AUTO_DEV — deploy-vscode-settings 격리 시험 (가짜 HOME/APPDATA · 실제 VS Code 설정 미접촉).
+1 다른 PC 첫 실행: 옛 .vscode(limit 8 · 기록 없음) → 프로젝트에서 limit 제거 · 기본 프로필 사용자 설정에 limit 1
+2 그 PC 에서 바꾼 값 보존 (기록 있음 · 사용자 설정 값 직접 변경)
+3 템플릿 값 변경 → 지난 템플릿 값 그대로인 키만 갱신
+4 멱등 (두 번째 실행 무출력)
+5 VS Code 없는 PC = 사용자 설정 만들지 않음
+6 주석 있는 사용자 설정 = 건드리지 않음"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / ".claude" / "hooks" / "prompt"))
+from _common import bash_exe  # noqa: E402
+
+
+def test_deploy_vscode_settings_autodev(tmp_path):
+    proj, appdata = tmp_path / "proj", tmp_path / "appdata"
+    (proj / ".claude" / "hooks").mkdir(parents=True)
+    (proj / "setup" / "templates").mkdir(parents=True)
+    (proj / ".vscode").mkdir()
+    hook = proj / ".claude" / "hooks" / "deploy-vscode-settings.sh"
+    shutil.copy(ROOT / "plugins" / "exec_orch" / "hooks" / "deploy-vscode-settings.sh", hook)
+    tpl = proj / "setup" / "templates"
+    wt, ut = tpl / "vscode-settings.template.json", tpl / "vscode-user-autodev.template.json"
+    ws, us = proj / ".vscode" / "settings.json", appdata / "Code" / "User" / "settings.json"
+    home = tmp_path / "home"
+    env = {**os.environ, "APPDATA": str(appdata), "HOME": str(home), "USERPROFILE": str(home)}
+
+    def run():
+        return subprocess.run([bash_exe(), str(hook)], capture_output=True, text=True, encoding="utf-8", env=env).stdout.strip()
+
+    def j(p):
+        return json.loads(p.read_text(encoding="utf-8"))
+
+    wt.write_text(json.dumps({"files.exclude": {"a": True}}), encoding="utf-8")
+    ut.write_text(json.dumps({"workbench.editor.limit.value": 1, "python.languageServer": "None"}), encoding="utf-8")
+    # 5 VS Code 없는 PC + 1 프로젝트 쪽 옛 값 제거
+    ws.write_text(json.dumps({"workbench.editor.limit.value": 8, "files.exclude": {"a": True}, "mine": 1}), encoding="utf-8")
+    run()
+    assert not us.exists(), "VS Code 없는 PC 에 사용자 설정 생성"
+    assert "workbench.editor.limit.value" not in j(ws) and j(ws)["mine"] == 1
+    # 1 VS Code 있는 PC 첫 실행
+    us.parent.mkdir(parents=True)
+    us.write_text(json.dumps({"editor.fontSize": 14}), encoding="utf-8")
+    run()
+    assert j(us) == {"editor.fontSize": 14, "workbench.editor.limit.value": 1, "python.languageServer": "None"}, j(us)
+    # 2 그 PC 에서 바꾼 값 보존
+    u = j(us)
+    u["python.languageServer"] = "Pylance"
+    us.write_text(json.dumps(u), encoding="utf-8")
+    assert run() == "" and j(us)["python.languageServer"] == "Pylance"
+    # 3 템플릿 변경 → 지난 값 그대로인 키만 갱신
+    ut.write_text(json.dumps({"workbench.editor.limit.value": 2, "python.languageServer": "Jedi"}), encoding="utf-8")
+    run()
+    assert j(us)["workbench.editor.limit.value"] == 2 and j(us)["python.languageServer"] == "Pylance", j(us)
+    # 4 멱등
+    assert run() == ""
+    # 6 주석 있는 사용자 설정
+    us.write_text('{\n  // 주석\n  "x": 1\n}', encoding="utf-8")
+    out = run()
+    assert us.read_text(encoding="utf-8").startswith("{\n  // 주석") and "해석 불가" in out

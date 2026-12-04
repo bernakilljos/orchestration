@@ -254,18 +254,37 @@ def _save_state(d: dict) -> None:
         json.dump(d, f, indent=2, ensure_ascii=False)
 
 
+# 2026-12-04 사용자 «HEALTH 50/100 · 최근 11/23 · 다음 12/23 이 부분도»: 점검은 4초(실측)라 월 1회만 할 이유가 없다 →
+#   마지막 점검이 이 시간보다 오래되면 상태줄이 뒤에서 다시 점검 (월간 보고서 문서는 그대로 30일) · 환경 변수로 바꿀 수 있음
+RESCAN_HOURS = float(os.environ.get("HEALTH_RESCAN_HOURS", "24"))
+REPORT_DAYS = 30
+
+
+def needs_rescan(state: dict = None) -> bool:
+    """마지막 점검이 RESCAN_HOURS 보다 오래됐나 (기록 없음 = 예). 재점검을 띄우는 쪽은 상태줄의 정본 백그라운드 실행
+    (statusline_context._spawn_refresh — STATUSLINE_NO_SPAWN 존중 · 창 없음 · 작업 묶음 밖) — 이 스크립트는 프로세스를 띄우지 않는다
+    (회귀 게이트 실측: 여기서 분리 프로세스로 띄웠더니 격리 렌더 폴더를 붙잡아 kit-sl 임시 폴더가 남고 DETACHED 금지 시험에 걸림)."""
+    last = (state if state is not None else _load_state()).get("last_check")
+    if not last:
+        return True
+    try:
+        return (datetime.now() - datetime.fromisoformat(last)).total_seconds() > RESCAN_HOURS * 3600
+    except ValueError:
+        return True
+
+
 def status_line() -> str:
-    """statusline 용 짧은 한 줄: 96/100 · 최근 10/16 · 다음 11/16"""
+    """statusline 용 짧은 한 줄: 70/100 · 최근 12/04 17:40 · 다음 12/05 17:40 (오래되면 뒤에서 다시 점검)"""
     state = _load_state()
     score = state.get("last_score", 0)
     last_ts = state.get("last_check")
     if last_ts:
         try:
             last_dt = datetime.fromisoformat(last_ts)
-            last_str = last_dt.strftime("%m/%d")
-            next_dt = last_dt + timedelta(days=30)
-            next_str = next_dt.strftime("%m/%d")
-            days_left = (next_dt - datetime.now()).days
+            last_str = last_dt.strftime("%m/%d %H:%M")
+            next_dt = last_dt + timedelta(hours=RESCAN_HOURS)
+            next_str = next_dt.strftime("%m/%d %H:%M")
+            days_left = (next_dt - datetime.now()).total_seconds()
         except Exception:
             last_str = "?"; next_str = "?"; days_left = 0
     else:
@@ -327,21 +346,22 @@ def main() -> None:
         print(status_line())
     elif cmd == "scan":
         print(json.dumps(scan_and_save(), indent=2, ensure_ascii=False, default=str))
-    elif cmd == "report":
-        res = scan_and_save()
-        p = gen_report(res)
-        print(f"report: {p}")
-    elif cmd == "monthly":
+    elif cmd in ("report", "monthly"):
+        # 2026-12-04: 점검(scan)은 이제 매일 돌므로 월간 보고서는 «마지막 점검» 이 아니라 «마지막 보고서» 날짜(last_report)로 판단
+        #   (종전 기준이면 매일 점검이 날짜를 갱신해 월간 보고서가 영영 안 만들어짐)
         state = _load_state()
-        last_ts = state.get("last_check")
-        if last_ts:
-            last_dt = datetime.fromisoformat(last_ts)
-            if (datetime.now() - last_dt).days < 30:
-                print(f"skip: 지난 점검 {(datetime.now() - last_dt).days} 일 전")
+        last_ts = state.get("last_report")
+        if cmd == "monthly" and last_ts:
+            gap = (datetime.now() - datetime.fromisoformat(last_ts)).days
+            if gap < REPORT_DAYS:
+                print(f"skip: 지난 보고서 {gap} 일 전")
                 return
         res = scan_and_save()
         p = gen_report(res)
-        print(f"monthly report: {p}")
+        state = _load_state()
+        state["last_report"] = res["ts"]
+        _save_state(state)
+        print(f"{'monthly ' if cmd == 'monthly' else ''}report: {p}")
     else:
         print(f"unknown: {cmd}", file=sys.stderr)
         sys.exit(2)

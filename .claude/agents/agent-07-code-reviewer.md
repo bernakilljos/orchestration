@@ -5,7 +5,7 @@ description: |
   결과만 구조화 마크다운으로 반환. git diff·변경 파일·CLAUDE.md 규칙 기준 점검.
   사용 시점: 커밋 직전·PR 생성 전·완료 보고 전.
 tools: Read, Grep, Glob, Bash
-model: sonnet
+model: fable  # 2026-12-04 사용자 «Fable 활용» — 구현(Opus)과 다른 모델로 독립 검토 · 주간 50% 상한은 요금제가 보장
 color: cyan
 ---
 

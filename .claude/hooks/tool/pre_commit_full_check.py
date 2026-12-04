@@ -40,19 +40,82 @@ def is_svn_commit_invocation(cmd: str) -> bool:
     return bool(_RX_SVN_COMMIT_AT_CMD.search(cmd))
 
 
+def _secret_patterns(root):
+    """비밀값 패턴 정본 = .claude/hooks/secret-scan.sh 의 SECRET_PATTERNS (복제하지 않고 실행 때 읽는다)."""
+    import os
+    try:
+        here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))     # 이 훅이 설치된 .claude/hooks (대상에 전파 전이어도)
+        src = open(os.path.join(here, "secret-scan.sh"), encoding="utf-8").read()
+        block = src.split("SECRET_PATTERNS=(", 1)[1].split("\n)", 1)[0]
+        return [re.compile(p) for p in re.findall(r"^\s*'([^']+)'", block, re.M)]
+    except (OSError, IndexError, re.error):
+        return None
+
+
+def _svn_secret_scan(root, changed):
+    """R375 88차: svn commit 에 비밀값 검사가 0 이었다(secret_scan·pre-commit-secrets 가 git 문자열에만 반응 · svn commit 은 곧 중앙 반영) →
+    작업본 수정·추가 파일을 git 경로와 같은 규칙(위험 파일명 · 패턴)으로 검사. 확인 불가 = 차단 (fail-closed)."""
+    from pathlib import Path
+    def _block(msg):
+        return Result(2, "", "\n[X] [BLOCK] svn commit 전 비밀값 검사\n  - %s\n" % msg)
+    if changed is None:
+        return _block("svn status 로 수정 파일을 확인하지 못함 — 비밀값 검사 여부를 확정할 수 없어 차단")
+    pats = _secret_patterns(root)
+    if pats is None:
+        return _block("비밀값 패턴 정본(secret-scan.sh) 을 읽지 못함 — 차단")
+    found = []
+    for rel in changed:
+        low = rel.lower()
+        if low.startswith("docs/ini/"):
+            continue                                   # git 경로와 같은 허용 목록
+        name = low.rsplit("/", 1)[-1]
+        if name.endswith(".env") or name.startswith(".env") or "secret" in name or "credentials" in name:
+            found.append("%s (위험 파일명)" % rel)
+            continue
+        try:
+            text = (Path(root) / rel).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        if any(p.search(text) for p in pats):
+            found.append("%s (secret 패턴 감지)" % rel)
+    if found:
+        return _block("Secret 감지 — commit 차단: " + " / ".join(found[:10]) + " | 값 제거 후 svn:ignore 처리하고 재시도")
+    return None
+
+
 def _svn_syntax_gate(ctx):
     import importlib.util
     import json
     import os
     from pathlib import Path
     root = Path(ctx.project_dir)
-    if not (root / ".svn").is_dir():
-        return None   # SVN 작업본이 아닌 프로젝트 — 해당 없음
     run_cmd = "python -X utf8 .claude/scripts/lib/independent_verifier.py syntax-gate"
 
     def _block(msg):
         return Result(2, "", "\n[X] [BLOCK] svn commit 전 변경 소스 문법 게이트\n  - %s\n  - 실행: %s (수정 파일이 바뀌면 다시)\n"
                       % (msg, run_cmd))
+    # R375 88차: 종전 «루트에 .svn 이 없으면 해당 없음» = 프로젝트가 작업본 하위 폴더면 검사 없이 통과 →
+    #   형상관리 capability 정본으로 위쪽까지 탐지 · 작업본 아님 = 해당 없음 · 도구 실행 불가·하위 폴더 = 사유 표시 후 차단
+    try:
+        spec = importlib.util.spec_from_file_location(
+            "_vcs_cap", os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+                                     "scripts", "lib", "vcs_capability.py"))   # 이 훅과 함께 설치된 kit 판
+        vcap = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(vcap)
+        det = vcap.detect(root)
+    except Exception as e:  # noqa: BLE001
+        return _block("형상관리 탐지 실패 (%s) — svn commit 검사 여부를 확정할 수 없어 차단" % type(e).__name__)
+    svn_root = det.get("roots", {}).get("svn")
+    if not svn_root:
+        return None   # SVN 작업본이 아닌 프로젝트 — 해당 없음
+    if not det.get("tool_ok", {}).get("svn"):
+        return _block("svn 도구를 실행할 수 없어 수정 파일을 확인 못 함 (설치·PATH 확인)")
+    if Path(svn_root).resolve() != root.resolve():
+        return _block("프로젝트 폴더가 SVN 작업본(%s)의 하위 폴더 — 작업본 전체 변경을 이 프로젝트 기록으로 검사할 수 없어 차단"
+                      " (작업본 루트에서 커밋하거나 범위를 확인)" % svn_root)
+    sec = _svn_secret_scan(root, vcap.svn_modified(det))
+    if sec:
+        return sec
     try:
         spec = importlib.util.spec_from_file_location(
             "_iv_svn_gate", os.path.join(str(root), ".claude", "scripts", "lib", "independent_verifier.py"))

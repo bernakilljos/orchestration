@@ -4,6 +4,7 @@
 #   먼저 만들어진 PC 에는 나중에 템플릿에 추가한 성능 설정(search.followSymlinks 등)이 영원히 안 들어갔다.
 #   → 없으면 생성 · 있으면 «템플릿에만 있는 키·하위 항목» 만 채움 (그 PC 에서 바꾼 값은 보존 · 병합 키를 코드에 두지 않음).
 #   주석·끝 쉼표 등으로 JSON 해석이 안 되는 파일은 건드리지 않고 한 줄 기록. 바뀐 게 없으면 쓰지 않음 (멱등).
+# 2026-12-04 R375 91차 AUTO_DEV: VS Code 기본 프로필 사용자 설정에 경량 템플릿(vscode-user-autodev) 적용 · 다른 프로필은 영향 없음.
 
 set -e
 
@@ -31,47 +32,100 @@ fi
 PYBIN="$PY"
 [ ! -x "$PYBIN" ] && command -v python >/dev/null 2>&1 && PYBIN="python" || true
 
-"$PYBIN" -X utf8 - "$SRC" "$DST" "$PY" <<'PYEOF'
+"$PYBIN" -X utf8 - "$ROOT" "$PY" <<'PYEOF'
 import json, os, sys, pathlib
-src, dst, py = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), sys.argv[3]
-tmpl = json.loads(src.read_text(encoding="utf-8"))
-tmpl = {k: (py if v == "__PYTHON_PATH__" else v) for k, v in tmpl.items()}   # 자리표시 = 이 PC 의 python (동적)
+root, py = pathlib.Path(sys.argv[1]), sys.argv[2]
 
 
-def merge(cur, add):
-    """add 에만 있는 것만 cur 에 채움 · 반환 = 채운 항목 수. 값이 다르면 cur(그 PC 설정) 유지."""
+def sync(src, dst, rec_p, create, drop=()):
+    """템플릿 → 설정 파일. 반환 = 바뀐 항목 수 (None = 손대지 않음).
+    - 없는 키·하위 항목 채움 (그 PC 에서 바꾼 값 보존)
+    - 2026-12-04 사용자 «VS Code 최소 기능 · 다른 PC·세션도 전파»: 지난번 적용 템플릿 값(rec)과 같은 값은 새 템플릿 값으로 갱신 ·
+      템플릿에서 빠진 키는 지난 값 그대로일 때만 제거. 기록이 없으면 1회 템플릿 값으로 맞춤 (단일 사용자 PC · 2026-11-11 범위)."""
+    if not src.is_file():
+        return None
+    tmpl = json.loads(src.read_text(encoding="utf-8"))
+    tmpl = {k: (py if v == "__PYTHON_PATH__" else v) for k, v in tmpl.items()}   # 자리표시 = 이 PC 의 python (동적)
+    if dst.is_file():
+        try:
+            cur = json.loads(dst.read_text(encoding="utf-8-sig") or "{}")
+        except ValueError as e:
+            print(f"[deploy-vscode-settings] {dst} JSON 해석 불가(주석·끝 쉼표 등) — 건드리지 않음: {e}")
+            return None
+        if not isinstance(cur, dict):
+            return None
+    elif create:
+        cur = {}
+    else:
+        return None
+    try:
+        rec = json.loads(rec_p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        rec = None
     n = 0
-    for k, v in add.items():
-        if k not in cur:
+
+    def merge(c, a):
+        m = 0
+        for k, v in a.items():
+            if k not in c:
+                c[k] = v
+                m += 1
+            elif isinstance(c[k], dict) and isinstance(v, dict):
+                m += merge(c[k], v)
+            elif isinstance(c[k], list) and isinstance(v, list):
+                for x in v:
+                    if x not in c[k]:
+                        c[k].append(x)
+                        m += 1
+        return m
+
+    n += merge(cur, tmpl)
+    for k, v in tmpl.items():
+        if k == "python.defaultInterpreterPath" or cur.get(k) == v:
+            continue
+        if rec is None or (k in rec and cur.get(k) == rec[k]):
             cur[k] = v
             n += 1
-        elif isinstance(cur[k], dict) and isinstance(v, dict):
-            n += merge(cur[k], v)
-        elif isinstance(cur[k], list) and isinstance(v, list):
-            for x in v:
-                if x not in cur[k]:
-                    cur[k].append(x)
-                    n += 1
+    for k in list((rec or {}).keys()):
+        if k not in tmpl and k in cur and cur[k] == rec[k]:
+            del cur[k]
+            n += 1
+    for k in drop:                                # 기본 프로필에서 관리하는 키 = 프로젝트 설정에서 제거 (프로젝트 값이 프로필 값을 덮지 않게)
+        if k in cur and k not in tmpl:
+            del cur[k]
+            n += 1
+    if rec != tmpl:
+        try:
+            rec_p.parent.mkdir(parents=True, exist_ok=True)
+            rec_p.write_text(json.dumps(tmpl, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        except OSError:
+            pass
+    if n:
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        tmp = dst.with_name(dst.name + f".{os.getpid()}.tmp")
+        tmp.write_text(json.dumps(cur, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        os.replace(tmp, dst)
+        print(f"[deploy-vscode-settings] {dst} 템플릿 항목 {n}개 추가·갱신·제거 (그 PC 에서 바꾼 값은 유지)")
     return n
 
 
-if dst.is_file():
-    try:
-        cur = json.loads(dst.read_text(encoding="utf-8-sig") or "{}")
-    except ValueError as e:
-        print(f"[deploy-vscode-settings] {dst} JSON 해석 불가(주석·끝 쉼표 등) — 건드리지 않음: {e}")
-        sys.exit(0)
-    if not isinstance(cur, dict):
-        sys.exit(0)
-    added = merge(cur, tmpl)
-    if not added:
-        sys.exit(0)
-    msg = f"{dst} 템플릿 항목 {added}개 추가 (기존 값 유지)"
-else:
-    cur, msg = tmpl, f"{dst} created (interpreter={py})"
-tmp = dst.with_name(dst.name + f".{os.getpid()}.tmp")
-tmp.write_text(json.dumps(cur, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-os.replace(tmp, dst)
-print(f"[deploy-vscode-settings] {msg}")
+tpl = root / "setup" / "templates"
+# ① 프로젝트(.vscode) — 감시·검색 제외 등 성능 설정
+try:
+    user_keys = set(json.loads((tpl / "vscode-user-autodev.template.json").read_text(encoding="utf-8")))
+except (OSError, ValueError):
+    user_keys = set()
+sync(tpl / "vscode-settings.template.json", root / ".vscode" / "settings.json",
+     root / ".claude" / "state" / "vscode-template-applied.json", True, user_keys)
+# ② VS Code 기본 프로필 사용자 설정 = 경량 AUTO_DEV (R375 91차 · 탭 1개·언어 서버 끔).
+#    다른 프로필(«일반개발» 등)은 각자 settings.json 이라 영향 없음 · VS Code 가 없는 PC 는 건너뜀 (생성 X).
+home = pathlib.Path.home()
+cands = [pathlib.Path(os.environ["APPDATA"]) / "Code" / "User"] if os.environ.get("APPDATA") else []
+cands += [home / "Library" / "Application Support" / "Code" / "User", home / ".config" / "Code" / "User"]
+user_dir = next((c for c in cands if c.is_dir()), None)
+if user_dir:
+    sync(tpl / "vscode-user-autodev.template.json", user_dir / "settings.json",
+         user_dir / ".orch-autodev-applied.json", False)
 PYEOF
+
 exit 0

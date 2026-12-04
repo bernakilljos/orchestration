@@ -2268,3 +2268,20 @@ def test_r375_83_spool_drain_periodic_stamp_write_failure_reported(tmp_path, mon
     monkeypatch.setattr(m.os, "replace", real)
     r2 = m.spool_drain_periodic(db, now=1_000_001.0)
     assert r2["periodic"] == "ran" and r2["status"] == "empty" and sorted(_t_rows(db)) == [7]   # 기록이 없었으니 간격 없이 다시 · 중복 X
+
+
+def test_r375_92_statusline_every_child_process_sets_creationflags():
+    """92차 P0-1 (2026-12-04): 상태줄은 콘솔 없는 부모에서 자주 돈다 → 자식(git 등)마다 creationflags 가 없으면 Windows 가
+    새 콘솔 창을 만든다. 종전 _cached_cmd·_git_porcelain 의 subprocess.run 2곳이 누락이었다. 상태줄의 모든 run/Popen/call 호출이
+    creationflags 를 직접 주거나 **kw(그 사전에 creationflags 를 넣는 경로)로 넘기는지 AST 로 전수 확인."""
+    import ast
+    src = (Path(__file__).resolve().parents[1] / "statusline_context.py").read_text(encoding="utf-8")
+    missing = []
+    for n in ast.walk(ast.parse(src)):
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in ("run", "Popen", "call", "check_call", "check_output"):
+            if ast.unparse(n.func.value) not in ("_sp", "subprocess", "_sp_d", "_sp_h"):
+                continue
+            kws = [k.arg for k in n.keywords]
+            if "creationflags" not in kws and None not in kws:
+                missing.append(n.lineno)
+    assert missing == [], "creationflags 없는 자식 프로세스 호출: %s" % missing
