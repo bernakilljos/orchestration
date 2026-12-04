@@ -12,6 +12,7 @@ const cacheLife = atom({ plugin: 'token-band', key: 'cacheLife' } as const, null
 const HOUR = 3_600_000
 const FIVE_MIN = 300_000
 const tick = atom({ plugin: 'token-band', key: 'tick' } as const, 0)
+let lastBeat = 0 // 띠 표시(band-alive-<세션>.json)를 마지막으로 쓴 시각 (ms)
 
 const bar = (pct: number, w = 8) => {
   const p = Math.max(0, Math.min(100, pct))
@@ -239,6 +240,17 @@ export const register: Register = on => {
     const multiRow = row('👥️', '멀티    ', C.magenta, multiEl, 'multi')
     const cap = Math.floor(Number(e.props.maxRows))
     if (!Number.isFinite(cap) || cap <= 0) return next(e)
+    // 2026-12-04: 띠가 이 세션에서 실제로 그려졌다는 표시 — 상태줄은 이게 최근(BAND_ALIVE_SEC)에 있을 때만 토큰·서브 줄을 숨긴다
+    //   (종전엔 폴더만 보고 숨겨, mod 를 아직 안 읽은 세션은 토큰이 어디에도 안 보였다). 30초에 한 번만 쓴다.
+    if (now.getTime() - lastBeat >= 30_000) {
+      lastBeat = now.getTime()
+      try {
+        const root = await $.session.root()
+        await $.fs.write(`${root}/.claude/state/band-alive-${await $.session.id()}.json`, JSON.stringify({ ts: lastBeat / 1000 }))
+      } catch {
+        // 쓰기 실패 = 상태줄이 토큰 줄을 그대로 보여 준다 (중복일 뿐 사라지지 않음)
+      }
+    }
     const lines: JSX.Element[] = [tokenRow, ...subRows.slice(0, 1), multiRow, ...subRows.slice(1)].slice(0, cap)
     const cut = subRows.length - 1 - Math.max(0, cap - 3)
     if (cut > 0 && cap >= 3) {
