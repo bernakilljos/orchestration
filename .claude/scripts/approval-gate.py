@@ -369,7 +369,8 @@ def new_request(command: str, category: str, detail: str, artifacts: dict | None
     return task_id
 
 
-def request_approval(task_id: str, command: str, category: str, detail: str, artifacts: dict | None = None) -> dict:
+def request_approval(task_id: str, command: str, category: str, detail: str, artifacts: dict | None = None,
+                     session: str = "") -> dict:
     """task 를 waiting_approval state 로 전환.
 
     artifacts = {스크립트 경로: sha256} — 명령이 실행하는 파일의 승인 시점 내용 (2026-11-09).
@@ -385,6 +386,8 @@ def request_approval(task_id: str, command: str, category: str, detail: str, art
         row = cur.fetchone()
         now = int(time.time())
         risk = {"command": command, "detail": detail}
+        if session:
+            risk["session"] = session   # R375 리뷰 P0: 자연어 승인은 같은 세션 요청만 (new_request 와 같은 기록)
         if artifacts:
             risk["artifacts"] = artifacts
         risk_json = json.dumps(risk, ensure_ascii=False)

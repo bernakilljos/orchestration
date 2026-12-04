@@ -159,7 +159,7 @@ def test_approval_expires(tmp_root):
 def _prompt(tmp_root, text):
     import _common
     import user_approval
-    ctx = _common.Ctx(json.dumps({"prompt": text}))
+    ctx = _common.Ctx(json.dumps({"prompt": text, "session_id": "s1"}))   # 실제 훅 입력처럼 세션 id 포함 (R375 리뷰: 세션 모르면 자연어 승인 X)
     ctx.project_dir = str(ROOT)          # approval-gate.py 원본을 불러오되 DB 는 ORCHESTRATION_ROOT(임시)
     return user_approval.run(ctx)
 
@@ -758,7 +758,7 @@ def test_r375_50_concurrent_consume_and_record_are_single_shot(tmp_root):
 # ── 2026-12-01 사용자 지시 «앞으로 approve 중요하지만 지시하면»: 직접 삭제 지시 = 승인 (보수 조건) ──
 def test_natural_delete_instruction_approves_single_recent_data_loss(tmp_root):
     tid = "appr-0000000000a1"
-    gate.request_approval(tid, "rm -r -- tmpdir", "data_loss", "rm -r — 폴더 삭제")
+    gate.request_approval(tid, "rm -r -- tmpdir", "data_loss", "rm -r — 폴더 삭제", session="s1")
     out = _prompt(tmp_root, "쫌 알아서 지워")
     assert out and "승인 기록됨" in out and "직접 삭제 지시" in out
     st = gate.status(tid)
@@ -787,7 +787,7 @@ def test_natural_delete_instruction_approves_single_recent_data_loss(tmp_root):
 ])
 def test_natural_instruction_not_approval_when_conditions_fail(tmp_root, text):
     tid = "appr-0000000000a2"
-    gate.request_approval(tid, "rm -r -- tmpdir", "data_loss", "d")
+    gate.request_approval(tid, "rm -r -- tmpdir", "data_loss", "d", session="s1")
     assert _prompt(tmp_root, text) is None
     assert gate.status(tid)["approval_state"] == "waiting"
 
@@ -795,7 +795,7 @@ def test_natural_instruction_not_approval_when_conditions_fail(tmp_root, text):
 @pytest.mark.parametrize("text", ["지워", "지워줘", "삭제해 주세요", "tmpdir 지워", "앞으로 알아서 지워"])
 def test_natural_instruction_clear_command_matching_target_approves(tmp_root, text):
     tid = "appr-0000000000a3"
-    gate.request_approval(tid, "rm -r -- tmpdir", "data_loss", "d")
+    gate.request_approval(tid, "rm -r -- tmpdir", "data_loss", "d", session="s1")
     out = _prompt(tmp_root, text)
     assert out and "승인 기록됨" in out
     assert gate.status(tid)["approval_state"] == "approved"
@@ -803,8 +803,8 @@ def test_natural_instruction_clear_command_matching_target_approves(tmp_root, te
 
 def test_natural_instruction_requires_exactly_one_recent_data_loss(tmp_root):
     a, b = "appr-0000000000b1", "appr-0000000000b2"
-    gate.request_approval(a, "rm -r -- d1", "data_loss", "d")
-    gate.request_approval(b, "rm -r -- d2", "data_loss", "d")
+    gate.request_approval(a, "rm -r -- d1", "data_loss", "d", session="s1")
+    gate.request_approval(b, "rm -r -- d2", "data_loss", "d", session="s1")
     assert _prompt(tmp_root, "지워") is None                          # 2건 = 어느 것인지 모름 → 승인 X
     assert gate.status(a)["approval_state"] == gate.status(b)["approval_state"] == "waiting"
     gate.reject(b, gate.USER_APPROVER, "시험")
@@ -1140,7 +1140,7 @@ def test_r375_natural_approval_is_scoped_to_prompt_session(tmp_root):
     요청에 만든 세션을 기록하고, 자연어 승인은 프롬프트 세션의 요청만 후보 — 다른 세션 요청은 그대로 대기 (혼용·임의 취소 X)."""
     a = gate.new_request("rm -r -- da", "data_loss", "d", None, "base-a", "scope-a", session="sA")
     b = gate.new_request("rm -r -- db", "data_loss", "d", None, "base-b", "scope-b", session="sB")
-    assert _prompt(tmp_root, "지워") is None                              # 세션 모름 + 2건 = 모호 → 승인 X (종전 그대로)
+    assert _prompt_s(tmp_root, "지워", "") is None                        # 세션 모름 = 자연어 승인 안 함 (34d592e7 표적 검토)
     assert _prompt_s(tmp_root, "지워", "sC") is None                      # 그 세션 요청 없음
     out = _prompt_s(tmp_root, "지워", "sA")
     assert out and "승인 기록됨" in out and a in out
@@ -1149,3 +1149,13 @@ def test_r375_natural_approval_is_scoped_to_prompt_session(tmp_root):
     gate.request_approval(legacy, "rm -r -- dl", "data_loss", "d")
     assert _prompt_s(tmp_root, "지워", "sB") and gate.status(legacy)["approval_state"] == "waiting"
     assert gate.status(b)["approval_state"] == "approved"
+
+
+def test_r375_no_session_never_natural_approves_single_other_request(tmp_root):
+    """34d592e7 표적 검토: 세션 id 가 없을 때 종전엔 전체 대기 목록으로 되돌아가 다른 세션 요청 1건이 승인될 수 있었다 → 승인 X."""
+    a = gate.new_request("rm -r -- dx", "data_loss", "d", None, "base-x", "scope-x", session="sOther")
+    assert _prompt_s(tmp_root, "지워", "") is None and gate.status(a)["approval_state"] == "waiting"
+    legacy = "appr-0000000000d1"
+    gate.request_approval(legacy, "rm -r -- dy", "data_loss", "d")      # 세션 기록 없는 요청 1건도 마찬가지
+    gate.reject(a, gate.USER_APPROVER, "시험")
+    assert _prompt_s(tmp_root, "지워", "") is None and gate.status(legacy)["approval_state"] == "waiting"

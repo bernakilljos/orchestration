@@ -45,16 +45,35 @@ def worktree_path(repo: Path) -> Path:
 
 
 def env_key() -> str:
-    """재사용 조건에 넣는 실행 환경 (R375 리뷰 22:07): 파이썬 판·OS. 시험 정책은 worktree 안 판정 코드(트리)에 포함."""
+    """재사용 조건에 넣는 실행 환경 지문 (R375 리뷰 22:07 · 34d592e7 표적): 실행 파일·파이썬 판·OS + 설치된 패키지(이름=버전) 목록 해시.
+    시험 정책(pytest.ini·perf-budget·시험 코드)은 worktree 트리에 포함돼 트리 지문으로 반영. 원문 대신 해시만 저장 (민감 환경값 X).
+    패키지 목록을 못 읽으면 None = 재사용 금지 (영향 환경 미확정)."""
+    if "v" in _ENV_CACHE:          # 한 프로세스 안에서는 환경이 바뀌지 않음 (패키지 목록 읽기 ≈6초 · 1회만)
+        return _ENV_CACHE["v"]
+    _ENV_CACHE["v"] = _env_key_raw()
+    return _ENV_CACHE["v"]
+
+
+_ENV_CACHE: dict = {}
+
+
+def _env_key_raw() -> str | None:
+    import hashlib
     import platform
-    return "%s|%s" % (platform.python_version(), platform.platform(terse=True))
+    try:
+        from importlib import metadata
+        pkgs = sorted("%s==%s" % ((d.metadata.get("Name") or "").lower(), d.version) for d in metadata.distributions())
+    except Exception:  # noqa: BLE001
+        return None
+    raw = "|".join([sys.executable, platform.python_version(), platform.platform(terse=True)] + pkgs)
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
 
 
 def reusable(result: dict | None, tree: str, head: str = "") -> bool:
     """같은 트리 · 같은 HEAD(기준선) · 같은 실행 환경 · 통과 · 이 도구가 만든 기록일 때만 재사용."""
     iso = (result or {}).get("isolated") or {}
     return (bool(result) and result.get("tree") == tree and result.get("status") == "pass"
-            and iso.get("head") == head and iso.get("env") == env_key())
+            and iso.get("head") == head and iso.get("env") is not None and iso.get("env") == env_key())
 
 
 def publish(repo: Path, tree: str, result_file: Path) -> bool:

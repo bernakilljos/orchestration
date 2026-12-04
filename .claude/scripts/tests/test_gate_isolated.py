@@ -108,3 +108,18 @@ def test_stale_or_mismatched_result_never_published(tmp_path, monkeypatch):
     assert gi.run(repo, _fake("pass", 0, calls)) == 0 and len(calls) == n          # 같은 트리·HEAD = 재사용
     _git(repo, "commit", "-qm", "c2")                                               # 인덱스 트리 그대로 · HEAD 만 바뀜
     assert gi.run(repo, _fake("pass", 0, calls)) == 0 and len(calls) == n + 1      # HEAD 바뀜 = 다시 시험
+
+
+def test_env_change_or_unknown_env_blocks_reuse(tmp_path, monkeypatch):
+    """34d592e7 표적 검토: 같은 트리·HEAD 라도 실행 환경 지문(실행 파일·파이썬·OS·설치 패키지)이 바뀌거나 못 읽으면 재사용 금지."""
+    repo = _repo(tmp_path)
+    monkeypatch.setenv("ORCH_GATE_WORKTREE", str(tmp_path / "wt"))
+    calls = []
+    monkeypatch.setattr(gi, "env_key", lambda: "envA")
+    assert gi.run(repo, _fake("pass", 0, calls)) == 0
+    assert gi.run(repo, _fake("pass", 0, calls)) == 0 and len(calls) == 1      # 같은 환경 = 재사용
+    monkeypatch.setattr(gi, "env_key", lambda: "envB")                          # 패키지 판 변경 등
+    assert gi.run(repo, _fake("pass", 0, calls)) == 0 and len(calls) == 2
+    monkeypatch.setattr(gi, "env_key", lambda: None)                            # 환경 미확정
+    assert gi.run(repo, _fake("pass", 0, calls)) == 0 and len(calls) == 3
+    assert gi.run(repo, _fake("pass", 0, calls)) == 0 and len(calls) == 4      # None 끼리도 재사용 X

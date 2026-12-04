@@ -214,11 +214,24 @@ def _sha(b: bytes) -> str:
     return hashlib.sha256(b).hexdigest()
 
 
+def _unsaved(reason: str) -> None:
+    """R375 리뷰(34d592e7 표적): 갱신 실패가 Stop 경로(answer·goals)에서 조용히 사라지지 않게 미저장 기록을 남긴다
+    (원장·기존 내용은 그대로 · 사유·명령·시각만 · 내용 원문 저장 X)."""
+    try:
+        log = OUT.parent.parent / "logs" / "next-actions-unsaved.log"
+        log.parent.mkdir(parents=True, exist_ok=True)
+        with open(log, "a", encoding="utf-8") as f:
+            f.write(f"[{time.strftime('%Y-%m-%dT%H:%M:%S')}] pid={os.getpid()} cmd={' '.join(sys.argv[1:2]) or 'answer'} 미저장: {reason}\n")
+    except OSError:
+        pass
+
+
 def update(mutate) -> bool:
-    """mutate(manual, blocks) -> (manual, blocks). 잠금 안에서 최신 내용 위에 적용."""
+    """mutate(manual, blocks) -> (manual, blocks). 잠금 안에서 최신 내용 위에 적용. 실패 = False + 미저장 기록."""
     OUT.parent.mkdir(parents=True, exist_ok=True)
     if not _acquire():
         print("[next-actions] 잠금 대기 초과 — 이번 갱신 건너뜀 (기존 내용 유지)", file=sys.stderr)
+        _unsaved("잠금 대기 초과")
         return False
     try:
         for _ in range(3):
@@ -245,8 +258,10 @@ def update(mutate) -> bool:
                     time.sleep(0.05 * (1 + i % 4))
             tmp.unlink(missing_ok=True)
             print("[next-actions] 파일 교체가 계속 거부돼 갱신 건너뜀 (기존 내용 유지)", file=sys.stderr)
+            _unsaved("파일 교체 거부(공유 위반) 재시도 소진")
             return False
         print("[next-actions] 동시 변경이 계속돼 갱신 건너뜀 (기존 내용 유지)", file=sys.stderr)
+        _unsaved("동시 변경 반복")
         return False
     finally:
         _release()
@@ -330,10 +345,8 @@ def cmd_answer() -> int:
         return 0   # 섹션 없음 — 기존 유지
     body = sections.strip()
     if not body or (EMPTY_MARKERS.search(body) and len(body) < 60):
-        set_block("answer", None)   # «완료» — 자동 블록만 비움 (수동 지시는 유지)
-        return 0
-    set_block("answer", body)
-    return 0
+        return 0 if set_block("answer", None) else 1   # «완료» — 자동 블록만 비움 (수동 지시는 유지) · 실패 = 1 (훅은 || true)
+    return 0 if set_block("answer", body) else 1
 
 
 def cmd_goals(raw: str) -> int:
@@ -343,8 +356,7 @@ def cmd_goals(raw: str) -> int:
         print("[next-actions] goals 입력이 JSON 아님 — 기존 유지", file=sys.stderr)
         return 0
     if not goals:
-        set_block("goals", None)
-        return 0
+        return 0 if set_block("goals", None) else 1
     # R364 (2026-11-23): BLOCKED goal 은 «확인 질문 없이 이어서 진행» 대상이 아니다 (외부 입력·권한 대기) — 21건이 매 세션
     #   재개 지시와 함께 주입되던 결함 → 건수 1줄만. 시각도 본문에 넣지 않는다 (매번 내용이 달라져 파일 mtime 이 늘 최신 →
     #   resume 의 24시간 조건이 무력화되던 원인 · 목록이 바뀔 때만 다시 쓴다).
@@ -359,8 +371,7 @@ def cmd_goals(raw: str) -> int:
     if blocked:
         parts.append(f"BLOCKED goal {blocked} 건 — 외부 입력·권한 대기라 자동 재개 대상 아님 (목록: `python .claude/scripts/lib/supervisor.py active`)")
     parts.append("복구: `python .claude/scripts/lib/supervisor.py active` · `... advance-all`")
-    set_block("goals", "\n\n".join(parts))
-    return 0
+    return 0 if set_block("goals", "\n\n".join(parts)) else 1   # 실패 = 1 · 미저장 기록 (훅은 || true 로 세션을 막지 않음)
 
 
 def main(argv) -> int:

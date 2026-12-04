@@ -54,8 +54,9 @@ def natural_approval_target(prompt: str, waiting: list, session: str = "") -> st
         return None
     if not _IMPERATIVE_END.search(_TRAILING.sub("", p)):
         return None                                   # 문장 끝이 삭제 명령형이 아님 (서술·인용·질문) → 모호 = 승인 X
-    if session:
-        waiting = [w for w in waiting if w.get("session") == session]
+    if not session:
+        return None   # R375 리뷰(34d592e7 표적): 세션을 모르면 다른 세션 요청 1건이 후보가 될 수 있어 자연어 승인 안 함 (명시 /approve 만)
+    waiting = [w for w in waiting if w.get("session") == session]
     if len(waiting) != 1:
         return None
     w = waiting[0]
