@@ -72,23 +72,27 @@ def run(ctx):
             if "last_hit_ts" not in cols:
                 c.execute("ALTER TABLE problem_solutions ADD COLUMN last_hit_ts TIMESTAMP")
             sol_rows = c.execute(
-                f"SELECT id, category, substr(problem,1,400), substr(solution,1,400), files_modified, reusable_score, verified, commands_run, COALESCE(apply_count, 0) FROM problem_solutions WHERE ({like2}) ORDER BY reusable_score DESC, ts DESC LIMIT 12",
+                f"SELECT id, category, problem, solution, files_modified, reusable_score, verified, commands_run, COALESCE(apply_count, 0), "
+                f"session_id, experience_type FROM problem_solutions WHERE ({like2}) "
+                "AND (experience_type IS NULL OR experience_type NOT IN ('ARCHIVED','STALE')) ORDER BY reusable_score DESC, ts DESC LIMIT 12",
                 params2,
             ).fetchall()
-            # 83차: 붙여 넣은 원문·내용 없는 해결책은 제외 · 근거 있는 verified 만 «검증» · 나머지 «후보» (상위 3건)
-            from _common import experience_evidence
+            # 87차: 등급 정본(experience_tier) 하나로 — 경험 주입·search·promote 와 같은 계약 (검증 = 근거 + 독립 성공 기록 ·
+            #   원문/모델 나열 노출 X · 보관·폐기 제외) · 해결책 판 지문은 잘리지 않은 원문으로 계산 (표시만 자름)
+            from _common import experience_tier
+            label = {"verified": "검증", "evidence": "근거 있는 후보", "candidate": "후보"}
             shown = []
             for row in sol_rows:
-                sid_s, cat, prob, sol, files, score, ver, cmds, applied = row
-                ok, why = experience_evidence(prob, sol, files, cmds, applied)
-                if why in ("문제가 붙여 넣은 원문", "해결책 내용 없음(모델 이름 나열)"):
+                sid_s, cat, prob, sol, files, score, ver, cmds, applied, origin, etype = row
+                tier = experience_tier(ver, prob, sol, files, cmds, applied, etype, eid=sid_s, origin_session=origin)
+                if tier is None:
                     continue
-                shown.append((sid_s, cat, prob[:120], sol[:200], files, score, "검증" if (ver and ok) else "후보"))
+                shown.append((sid_s, cat, (prob or "")[:120], (sol or "")[:200], files, score, label[tier]))
                 if len(shown) >= 3:
                     break
             if shown:
                 out.append("")
-                out.append("## 재사용 가능한 해결책 (자동 조회 · 근거 있는 것만 «검증»)")
+                out.append("## 재사용 가능한 해결책 (자동 조회 · «검증» = 근거 + 다른 세션의 성공 기록)")
                 hit_ids = []
                 for sid_s, cat, prob, sol, files, score, tag in shown:
                     out.append(f"- [{tag} · {cat} - ★{score}] 문제: {prob}")

@@ -60,6 +60,13 @@ const parseAnsi = (s: string): Seg[] => {
 
 type BandLines = { ts: number; sub: string[]; fast?: string }
 
+// /context 항목 이름 → 한국어 (표시용 · 표에 없는 이름은 원래 이름 그대로 · 판정은 kind 로만)
+const KO_CAT: Record<string, string> = {
+  'Messages': '대화', 'System prompt': '시스템', 'System tools': '시스템 도구', 'MCP tools': 'MCP 도구',
+  'Custom agents': '에이전트', 'Memory files': '메모리', 'Skills': '스킬', 'Tool results': '도구 결과',
+}
+const ctxMix: { at: number; items: string[] } = { at: 0, items: [] }
+
 const parseBand = (text: string): BandLines | null => {
   try {
     const d = JSON.parse(text)
@@ -251,11 +258,40 @@ export const register: Register = on => {
     //   각 줄은 wrap="truncate-end" 로 1줄 고정 (긴 팀명·한글 폭 줄바꿈으로 maxRows 를 넘던 것) · 칸이 1~2 라 서브·멀티 줄이 빠지면
     //   마지막 보이는 줄 끝에 «서브 N · 멀티 M» 집계 (숨긴 정보도 확인 가능)
     const multiRow = row('👥️', '멀티    ', C.magenta, multiEl, 'multi')
-    // 2026-12-04 사용자 «띠가 4줄인데 왜 · 3줄»: 띠는 최대 3줄(토큰·서브·멀티) — 서브 뒷줄은 서브 첫 줄 끝 «외 N줄» 로 접는다
-    const cap = Math.min(3, Math.floor(Number(e.props.maxRows)))
+    // 2026-12-04 사용자 지시: 프로젝트 줄 = 프로젝트명 + 컨텍스트 내역 — 어느 PC·프로젝트에나 있는 값만 (버전관리·스택 같은
+    //   환경마다 없을 수 있는 값은 넣지 않는다). 내역 = $.session.usage({ breakdown: 'summary' }) (로컬 추정 · API 호출 X) 의
+    //   차지 중(kind 'used') 항목을 큰 순서대로 비율 — 항목은 엔진이 주는 대로(고정 목록 X) · 이름만 한국어로 · 30초에 한 번 계산
+    const rootName = (await $.session.root()).replace(/[\\/]+$/, '').split(/[\\/]/).pop() || ''
+    if (now.getTime() - ctxMix.at >= 30_000) {
+      ctxMix.at = now.getTime()
+      try {
+        const cats = ((await $.session.usage({ breakdown: 'summary' })).context.breakdown?.categories ?? [])
+          .filter(c => c.kind === 'used' && c.tokens > 0)
+        const total = cats.reduce((s, c) => s + c.tokens, 0)
+        ctxMix.items = total > 0
+          ? [...cats].sort((a, b) => b.tokens - a.tokens).slice(0, 4)
+              .map(c => `${KO_CAT[c.name] ?? c.name} ${Math.round((c.tokens / total) * 100)}%`)
+          : []
+      } catch {
+        ctxMix.items = []
+      }
+    }
+    const projBody = (
+      <Text>
+        <Text bold>{rootName}</Text>
+        <Text color={C.label}>  컨텍스트 내역 </Text>
+        <Text color={C.sep}>│ </Text>
+        {ctxMix.items.length ? <Text>{ctxMix.items.join(' · ')}</Text> : <Text color={C.sep}>집계 대기</Text>}
+      </Text>
+    )
+    const projRow = row('📁️', '프로젝트', C.label, projBody, 'proj')
+    const cap = Math.floor(Number(e.props.maxRows))
     if (!Number.isFinite(cap) || cap <= 0) return next(e)
-    const lines: JSX.Element[] = [tokenRow, ...subRows.slice(0, 1), multiRow, ...subRows.slice(1)].slice(0, cap)
-    const cut = subRows.length - 1 - Math.max(0, cap - 3)
+    const teamN0 = agents.filter(a => a.kind === 'in_process_teammate').length
+    // 칸이 4줄 미만이고 팀원이 없으면 비어 있는 멀티 자리에 프로젝트 줄 (팀원이 있으면 멀티 먼저)
+    const tail = teamN0 === 0 && cap < 4 ? [projRow, multiRow] : [multiRow, projRow]
+    const lines: JSX.Element[] = [tokenRow, ...subRows.slice(0, 1), ...tail, ...subRows.slice(1)].slice(0, cap)
+    const cut = subRows.length - 1 - Math.max(0, cap - 4)
     if (cut > 0 && cap >= 3) {
       lines[1] = <Text key="sub0c" wrap="truncate-end">{subRows.slice(0, 1)}<Text color={C.sep}> 외 {cut}줄</Text></Text>
     }
