@@ -278,12 +278,34 @@ def set_block(name: str, body: str | None) -> bool:
 
 
 # ── 재개용 텍스트 (resume-last-24h.py) ───────────────────────────────
+def unsaved_since_last_write() -> list:
+    """마지막 성공 저장(next-actions.md 수정 시각) 이후의 미저장 기록 줄 (없으면 [])."""
+    log = OUT.parent.parent / "logs" / "next-actions-unsaved.log"
+    try:
+        last_ok = OUT.stat().st_mtime if OUT.exists() else 0.0
+        if not log.is_file() or log.stat().st_mtime <= last_ok:
+            return []
+        rows = []
+        for ln in log.read_text(encoding="utf-8", errors="replace").splitlines():
+            m = re.match(r"\[(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})\]", ln)
+            if m and time.mktime(time.strptime(m.group(1), "%Y-%m-%dT%H:%M:%S")) > last_ok:
+                rows.append(ln.split("미저장:", 1)[-1].strip() + " @" + m.group(1)[5:16].replace("T", " "))
+        return rows[-20:]
+    except (OSError, ValueError):
+        return []
+
+
 def resume_text(max_age_sec: float) -> str:
     """수동 지시는 나이와 무관하게 항상 · 자동 블록은 max_age 안일 때만."""
     if not OUT.exists():
         return ""
     manual, blocks = parse(read_robust())
     out = []
+    warn = unsaved_since_last_write()
+    if warn:   # R375 리뷰(b9c3a8a9 검토): 저장 실패를 다음 세션이 자동으로 이어받음 — 아래 목록이 지난 세션 마지막 상태보다 오래됐을 수 있음
+        out.append("### ⚠ 지난 세션의 «이어서 할 일» 저장 실패 %d건 (마지막 성공 저장 이후 · 최근: %s)\n"
+                   "아래 목록은 실패 직전 상태일 수 있다 — 직전 대화 기록·git log 로 마지막 작업을 확인하고 이어서 진행 "
+                   "(다음 저장이 성공하면 이 경고는 사라진다)" % (len(warn), warn[-1]))
     if manual.strip():
         out.append("### 수동 작업 지시 (사람이 남김 · 오래돼도 유지)\n" + manual.strip())
     try:

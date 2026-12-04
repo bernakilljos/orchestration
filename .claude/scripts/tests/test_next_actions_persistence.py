@@ -269,3 +269,49 @@ def test_r375_update_failure_is_reported_and_keeps_existing_content(tmp_path):
     r = subprocess.run([sys.executable, "-X", "utf8", str(SCRIPT), "manual-add", "새 지시"], env=env,
                        capture_output=True, text=True, encoding="utf-8", timeout=60)
     assert r.returncode == 0 and "새 지시" in _utf8(na) and "기존 지시" in _utf8(na)
+
+
+def _load_module(tmp_path, monkeypatch):
+    import importlib.util as _ilu
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(tmp_path))
+    spec = _ilu.spec_from_file_location("_na_mod_%d" % id(tmp_path), SCRIPT)
+    m = _ilu.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def test_r375_stop_paths_and_replace_failure_are_consumed_by_next_session(tmp_path, monkeypatch):
+    """b9c3a8a9 검토: Stop 호출자(goals)의 잠금 실패 · os.replace 실패 주입 → 종료 코드/False · 기존 내용 보존 · 미저장 기록 ·
+    다음 세션 resume_text 가 경고를 자동으로 붙임 · 다음 저장 성공 뒤 경고 사라짐 (로그만·수동 재입력으로 완료 처리 X)."""
+    m = _load_module(tmp_path, monkeypatch)
+    st = tmp_path / ".claude" / "state"
+    st.mkdir(parents=True, exist_ok=True)
+    assert m.OUT == st / "next-actions.md", m.OUT
+    m.OUT.write_text("# 수동 지시\n기존 지시\n", encoding="utf-8")
+    old = os.path.getmtime(m.OUT) - 120
+    os.utime(m.OUT, (old, old))
+    # goals (Stop 경로) — 잠금 실패
+    lock = m._lock_path()
+    lock.write_text("%d 9999999999 keep" % os.getpid(), encoding="ascii")
+    monkeypatch.setattr(m, "LOCK_WAIT_SEC", 0.2)
+    assert m.cmd_goals(json.dumps([{"goal_id": 1, "description": "목표"}], ensure_ascii=False)) == 1
+    lock.unlink()
+    # os.replace 실패 주입 (Windows 공유 위반 모사)
+    real = m.os.replace
+
+    def deny(a, b):
+        if str(b) == str(m.OUT):
+            raise PermissionError("공유 위반 모사")
+        return real(a, b)
+    monkeypatch.setattr(m.os, "replace", deny)
+    monkeypatch.setattr(m.time, "sleep", lambda s: None)
+    assert m.set_block("goals", "새 목표 블록") is False
+    monkeypatch.setattr(m.os, "replace", real)
+    assert "기존 지시" in _utf8(m.OUT) and "새 목표 블록" not in _utf8(m.OUT)          # 기존 내용 보존
+    assert not list(st.glob("next-actions.md.tmp.*"))                                   # 임시 파일 정리
+    log = (tmp_path / ".claude" / "logs" / "next-actions-unsaved.log").read_text(encoding="utf-8")
+    assert "잠금 대기 초과" in log and "교체 거부" in log
+    txt = m.resume_text(3600)
+    assert "저장 실패 2건" in txt and "기존 지시" in txt                                 # 다음 세션 자동 소비
+    assert m.set_block("goals", "새 목표 블록") is True                                   # 원인 해소 후 정상 저장
+    assert "저장 실패" not in m.resume_text(3600)                                         # 경고 사라짐

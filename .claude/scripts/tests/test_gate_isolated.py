@@ -147,3 +147,17 @@ def test_real_env_key_tracks_affecting_env_vars_without_raw_values(monkeypatch):
     assert gi.env_key() != base
     monkeypatch.setitem(gi._ENV_CACHE, "pkgs", None)
     assert gi.env_key() is None
+
+
+def test_env_key_structural_collision(monkeypatch):
+    """b9c3a8a9 검토: 값 안에 구분자·다른 변수 형태(«|PYTEST_PLUGINS=x»)를 넣어도 별도 변수 설정과 지문이 달라야 함 (정규 직렬화)."""
+    monkeypatch.setitem(gi._ENV_CACHE, "pkgs", ["pkg==1.0"])
+    for k in list(gi.os.environ):
+        if k in gi.ENV_AFFECTING or k.startswith(gi.ENV_AFFECTING_PREFIX):
+            monkeypatch.delenv(k, raising=False)
+    monkeypatch.setenv("PYTEST_ADDOPTS", "-q|PYTEST_PLUGINS=x")
+    a = gi.env_key()
+    monkeypatch.setenv("PYTEST_ADDOPTS", "-q")
+    monkeypatch.setenv("PYTEST_PLUGINS", "x")
+    b = gi.env_key()
+    assert a and b and a != b

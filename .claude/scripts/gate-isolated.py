@@ -56,9 +56,11 @@ def env_key() -> str | None:
     pkgs = _ENV_CACHE["pkgs"]
     if pkgs is None:
         return None
-    envs = sorted("%s=%s" % (k, v) for k, v in os.environ.items()
-                  if (k in ENV_AFFECTING or k.startswith(ENV_AFFECTING_PREFIX)) and k not in ENV_IGNORED)
-    raw = "|".join([sys.executable, platform.python_version(), platform.platform(terse=True)] + pkgs + envs)
+    envs = {k: v for k, v in os.environ.items()
+            if (k in ENV_AFFECTING or k.startswith(ENV_AFFECTING_PREFIX)) and k not in ENV_IGNORED}
+    # R375 리뷰(b9c3a8a9 검토): 구분자로 이어 붙이면 값 안의 «|이름=값» 이 별도 변수와 같은 문자열이 됨 → 구조화된 정규 직렬화(JSON)
+    raw = json.dumps({"exe": sys.executable, "py": platform.python_version(), "os": platform.platform(terse=True),
+                      "pkgs": pkgs, "env": envs}, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
 
 
