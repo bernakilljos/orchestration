@@ -118,15 +118,34 @@ cd "$PROJECT_DIR" 2>/dev/null || exit 0
 
   # ③ 미커밋 변경 파일을 원격도 바꿨으면 자동 pull 하지 않는다 (2026-12-05 R375 · 04:01 실측: guide.txt 겹침으로
   #    stash pop 실패 → 작업 트리가 변경 없는 새 HEAD 로 남아 진행 중 세션의 수정·시험 대상이 통째로 사라짐 · 보관은 유지됐지만 세션은 모름)
-  _dirty=$(git -c core.quotepath=off status --porcelain 2>/dev/null | cut -c4- | sed 's/.* -> //')
-  if [ -n "$_dirty" ]; then
-    _up=$(git -c core.quotepath=off diff --name-only HEAD "$REF" 2>/dev/null)
-    _ov=$(printf '%s\n' "$_dirty" | grep -Fx -f <(printf '%s\n' "$_up") 2>/dev/null | head -3 | tr '\n' ' ')
-    if [ -n "$_ov" ]; then
-      echo "[$TS] SKIP_OVERLAP${TAG:+ $TAG} 미커밋 변경과 원격 변경이 같은 파일 ($_ov) · behind=$BEHIND — 자동 pull 안 함" >> "$LOG"
-      _notice "" "[GIT] ($TS) 원격에 새 커밋 $BEHIND건 · 미커밋 변경 파일($_ov)을 원격도 바꿔 자동 pull 안 함 (커밋 후 병합)"
-      exit 0
+  #    R375 리뷰(cb70a05a 검토): 줄 파싱(cut/sed ' -> ')은 rename 원본 누락·이름에 ' -> ' 포함·따옴표 처리·조회 실패=빈 출력 문제
+  #    → NUL 구분(-z)으로 양쪽 경로(rename 은 새·원래 이름 둘 다) · 원격 쪽 --no-renames(지운 원래 이름도 포함) · 조회 실패 = pull 안 함
+  _ovf="$GITDIR/auto-pull-overlap.$BASHPID"
+  if ! git status --porcelain=v1 -z --untracked-files=all > "$_ovf.st" 2>/dev/null \
+     || ! git diff --name-only --no-renames -z HEAD "$REF" > "$_ovf.up" 2>/dev/null; then
+    rm -f "$_ovf.st" "$_ovf.up"
+    echo "[$TS] SKIP_QUERY_FAIL${TAG:+ $TAG} 미커밋·원격 변경 목록 조회 실패 · behind=$BEHIND — 자동 pull 안 함" >> "$LOG"
+    _notice "" "[GIT] ($TS) 원격에 새 커밋 $BEHIND건 · 변경 목록 조회 실패로 자동 pull 안 함"
+    exit 0
+  fi
+  declare -A _UP=()
+  while IFS= read -r -d '' _p; do _UP["$_p"]=1; done < "$_ovf.up"
+  _ov=""
+  _next_is_orig=0
+  while IFS= read -r -d '' _rec; do
+    if [ "$_next_is_orig" = 1 ]; then _p="$_rec"; _next_is_orig=0
+    else
+      _p="${_rec:3}"
+      case "${_rec:0:1}${_rec:1:1}" in R*|C*|?R|?C) _next_is_orig=1 ;; esac
     fi
+    if [ -n "$_p" ] && [ -n "${_UP[$_p]:-}" ]; then _ov="$_ov$_p "; fi
+  done < "$_ovf.st"
+  rm -f "$_ovf.st" "$_ovf.up"
+  _ov=$(printf '%s' "$_ov" | cut -c1-300)
+  if [ -n "$_ov" ]; then
+    echo "[$TS] SKIP_OVERLAP${TAG:+ $TAG} 미커밋 변경과 원격 변경이 같은 파일 ($_ov) · behind=$BEHIND — 자동 pull 안 함" >> "$LOG"
+    _notice "" "[GIT] ($TS) 원격에 새 커밋 $BEHIND건 · 미커밋 변경 파일($_ov)을 원격도 바꿔 자동 pull 안 함 (커밋 후 병합)"
+    exit 0
   fi
 
   # 자동 pull 시도 (B안 승격)

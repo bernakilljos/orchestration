@@ -11,7 +11,7 @@ R375 P0 «회귀 시험 대기 중 독립 개발 계속» (2026-12-04 리뷰 4bd
   4. 결과는 트리 지문별 파일(state/regression-gate.<트리 12자>.json)에 보관 ·
      메인 인덱스가 아직 같은 트리일 때만 정본 state/regression-gate.json 으로 복사 (바뀌었으면 «다시 스테이징됨» 으로 알리고 복사 안 함)
   5. 같은 트리·같은 코드 지문으로 이미 통과한 결과가 있으면 다시 돌리지 않음 (중복 시험 방지)
-잠금: state/gate-isolated.lock (다른 격리 게이트가 돌고 있으면 기다리지 않고 종료 코드 3)
+잠금: state/gate-isolated.lock — 정본 proc_lock 커널 잠금 (주인이 죽으면 OS 가 해제 · 파일은 지우지 않음 · 다른 격리 게이트가 돌면 기다리지 않고 종료 코드 3 · 상태 확인 불가 = 1)
 종료 코드 = regression-gate 와 같음 (0 통과 · 2 회귀 · 1 차단·미검증) + 3 잠금 · 4 정본 복사 안 함(인덱스 바뀜)
 """
 from __future__ import annotations
@@ -119,22 +119,21 @@ def run(repo: Path, runner=None) -> int:
         ok = publish(repo, tree, keep)
         print(f"[gate-isolated] 같은 트리 {tree[:8]} 통과 결과 재사용 · 정본 {'복사' if ok else '복사 안 함(인덱스 바뀜)'}")
         return 0 if ok else 4
+    # R375 리뷰(cb70a05a 검토): 파일 존재 잠금 + 죽은 주인 회수(읽기→판정→unlink)는 두 회수자 경합 때 새 주인 잠금을 지울 수 있다(TOCTOU)
+    #   → 정본 proc_lock.lock_state 커널 잠금 재사용: 주인이 죽으면 OS 가 풀고 · 잠금 파일은 지우지 않으며 · 남의 잠금을 건드릴 경로 없음
     lock = state / "gate-isolated.lock"
-    fd = None
-    for _ in range(2):
-        try:
-            fd = os.open(str(lock), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-            break
-        except FileExistsError:
-            if not _reclaim_dead_lock(lock):
-                print(f"[gate-isolated] 다른 격리 게이트 실행 중 ({lock.name}) — 종료")
-                return 3
-    if fd is None:
-        print(f"[gate-isolated] 잠금 회수 뒤에도 획득 실패 ({lock.name}) — 종료")
+    pl = _proc_lib()
+    if pl is None:
+        print("[gate-isolated] 잠금 모듈(proc_lock) 적재 실패 — 실행 안 함 (미검증)")
+        return 1
+    st, fd = pl.lock_state(lock)
+    if st == pl.BUSY:
+        print(f"[gate-isolated] 다른 격리 게이트 실행 중 ({lock.name}) — 종료")
         return 3
+    if st != pl.ACQUIRED:
+        print(f"[gate-isolated] 잠금 상태 확인 불가 ({lock.name}) — 실행 안 함 (미검증)")
+        return 1
     try:
-        os.write(fd, f"{os.getpid()} {tree} {_proc_start(os.getpid())}".encode())
-        os.close(fd)
         wt = worktree_path(repo)
         if not (wt / ".git").exists():
             if _git(repo, "worktree", "add", "--detach", str(wt), head) is None:
@@ -169,10 +168,7 @@ def run(repo: Path, runner=None) -> int:
         print(f"[gate-isolated] 종료 코드 {rc} · 결과 {keep.name} · 정본 {'복사' if ok else '복사 안 함 — 시험 중 다시 스테이징됨'}")
         return rc if ok or rc != 0 else 4
     finally:
-        try:
-            lock.unlink()
-        except OSError:
-            pass
+        pl.release(fd)   # 자기 fd 만 풀고 닫음 (파일은 남김 · 다른 주인 잠금에 영향 없음)
 
 
 def _proc_lib():
@@ -184,38 +180,6 @@ def _proc_lib():
         return None
     finally:
         sys.path.pop(0)
-
-
-def _proc_start(pid: int) -> str:
-    pl = _proc_lib()
-    return (pl.proc_start(pid) if pl else "") or "-"
-
-
-def _reclaim_dead_lock(lock: Path) -> bool:
-    """주인이 죽은 잠금만 회수 (2026-12-05 실측: 메모리 부족으로 강제 종료된 게이트 pid 22092 의 잠금이 남아 다음 실행이 계속 종료 3).
-    판정 = proc_lock 정본 — pid 가 DEAD 이거나, 기록된 시작 시각이 지금 그 pid 의 시작 시각과 다름(pid 재사용).
-    확인 불가(UNKNOWN)·내용 못 읽음 = 회수 안 함 (살아 있는 게이트와 겹쳐 돌지 않게)."""
-    pl = _proc_lib()
-    try:
-        parts = lock.read_text(encoding="utf-8", errors="replace").split()
-        pid = int(parts[0])
-    except (OSError, ValueError, IndexError):
-        return False
-    if pl is None or pid == os.getpid():
-        return False
-    st = pl.pid_state(pid)
-    started = parts[2] if len(parts) > 2 else ""
-    dead = st == pl.DEAD or (st == pl.ALIVE and started not in ("", "-") and pl.proc_start(pid) not in ("", started))
-    if not dead:
-        return False
-    try:
-        lock.unlink()
-    except FileNotFoundError:
-        pass
-    except OSError:
-        return False
-    print(f"[gate-isolated] 주인이 끝난 잠금 회수 (pid {pid})")
-    return True
 
 
 def _default_runner(wt: Path) -> int:

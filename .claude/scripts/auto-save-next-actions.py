@@ -332,6 +332,8 @@ def unsaved_since_last_write() -> list:
                 ok = float(meta[label]) if label in meta else (file_ok if label == "?" else 0.0)
             except (TypeError, ValueError):
                 ok = 0.0
+            if ok != ok or ok in (float("inf"), float("-inf")) or isinstance(meta.get(label), bool):
+                ok = 0.0   # cb70a05a 검토: NaN(비교가 늘 거짓)·Infinity(늘 큼)·true(1.0)는 변환은 되지만 경고를 숨김 → 성공 기록 없음
             if ts > ok:
                 rows.append(("[%s] " % label if label != "?" else "") + ln.split("미저장:", 1)[-1].strip()
                             + " @" + m.group(1)[5:16].replace("T", " "))

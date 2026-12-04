@@ -379,7 +379,9 @@ def test_r375_unsaved_warning_meta_corruption_and_fixed_clock(tmp_path, monkeypa
         lock.unlink()
     fail("goals")
     meta = m._saved_meta_path()
-    for bad in ('{"goals": "abc"}', '{"goals": null}', '{"goals": [1]}', "{깨짐"):
+    for bad in ('{"goals": "abc"}', '{"goals": null}', '{"goals": [1]}', "{깨짐",
+                '{"goals": NaN}', '{"goals": Infinity}', '{"goals": "Infinity"}', '{"goals": "nan"}',
+                '{"goals": true}'):   # cb70a05a 검토: 변환은 되지만 비교가 경고를 숨기던 값
         meta.write_text(bad, encoding="utf-8")
         assert "저장 실패 1건" in m.resume_text(3600), bad
     # 메타 교체 실패 → 성공 시각이 안 남으면 경고 유지 (숨김 X)

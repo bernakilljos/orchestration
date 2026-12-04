@@ -183,3 +183,62 @@ def test_r375_79_token_log_top_level_session_id(tmp_path):
             subprocess.run([BASH, str(hook)], input=inp, env=dict(os.environ, CLAUDE_PROJECT_DIR=str(tmp_path)),
                            capture_output=True, text=True, encoding="utf-8", timeout=30)
             assert json.loads(log.read_text(encoding="utf-8"))["session"] == want, (hook.name, inp)
+
+
+
+def _remote_commit(other, fn):
+    fn(other)
+    _g(other, "add", "-A")
+    _g(other, "commit", "-qm", "remote change")
+    _g(other, "push", "-q", "origin", "main")
+
+
+@pytest.mark.parametrize("case", ["local_delete_remote_modify", "remote_rename_local_modify", "arrow_in_name"])
+def test_r375_overlap_nul_paths_rename_and_special_names(tmp_path, case):
+    """R375 cb70a05a 검토: 줄 파싱(cut/sed ' -> ') 대신 NUL 구분 양쪽 경로 —
+    로컬 삭제 + 원격 수정 · 원격 rename(원래 이름 삭제) + 로컬 수정 · 이름에 ' -> ' 포함 → 모두 겹침으로 판정 (pull·stash 없음)."""
+    work, other = _setup(tmp_path)
+    if case == "arrow_in_name":
+        # Windows 는 이름에 '>' 를 못 써 ' -> ' 는 POSIX 에서만 · Windows 는 인용이 필요한 이름(공백·한글 — 종전 줄 파싱은 인용 부호째 비교)
+        name = "x -> y.txt" if os.name != "nt" else "공백 있는 한글 파일.txt"
+        (work / name).write_text("base\n", encoding="utf-8")
+        _g(work, "add", name)
+        _g(work, "commit", "-qm", "arrow")
+        _g(work, "pull", "-q", "--rebase", "origin", "main")
+        _g(work, "push", "-q", "origin", "main")
+        _g(other, "pull", "-q", "origin", "main")
+        _remote_commit(other, lambda o: (o / name).write_text("remote\n", encoding="utf-8"))
+        (work / name).write_text("local\n", encoding="utf-8")
+        want = name
+    elif case == "local_delete_remote_modify":
+        _remote_commit(other, lambda o: (o / "b.txt").write_text("b-remote\n", encoding="utf-8"))
+        (work / "b.txt").unlink()
+        (work / "b2.txt").write_text("moved\n", encoding="utf-8")
+        want = "b.txt"
+    else:
+        _remote_commit(other, lambda o: _g(o, "mv", "b.txt", "b-renamed.txt"))
+        (work / "b.txt").write_text("b-local\n", encoding="utf-8")
+        want = "b.txt"
+    head0 = _g(work, "rev-parse", "HEAD")
+    _run(work)
+    lg = _logs(work)
+    assert "SKIP_OVERLAP" in lg and want in lg, lg[-600:]
+    assert _g(work, "rev-parse", "HEAD") == head0 and _g(work, "stash", "list") == ""
+
+
+def test_r375_overlap_query_failure_skips_pull(tmp_path):
+    """변경 목록 조회(git status -z) 실패 = 빈 목록으로 보고 pull 하지 않는다 (SKIP_QUERY_FAIL · 미커밋 변경 보존)."""
+    work, _ = _setup(tmp_path)
+    (work / "b.txt").write_text("b-local\n", encoding="utf-8")
+    real = shutil.which("git")
+    fake = tmp_path / "fakebin"
+    fake.mkdir()
+    (fake / "git").write_text('#!/bin/sh\ncase "$*" in *"porcelain=v1 -z"*) exit 128 ;; esac\nexec "%s" "$@"\n'
+                              % real.replace("\\", "/"), encoding="utf-8", newline="\n")
+    os.chmod(fake / "git", 0o755)
+    head0 = _g(work, "rev-parse", "HEAD")
+    _run(work, env_extra={"PATH": str(fake) + os.pathsep + os.environ.get("PATH", "")})
+    lg = _logs(work)
+    assert "SKIP_QUERY_FAIL" in lg and "auto-pulled" not in lg, lg[-600:]
+    assert _g(work, "rev-parse", "HEAD") == head0
+    assert (work / "b.txt").read_text(encoding="utf-8") == "b-local\n"

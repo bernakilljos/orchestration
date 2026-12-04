@@ -70,9 +70,12 @@ def test_publish_reuse_restage_lock_and_failure(tmp_path, monkeypatch):
     assert json.loads((repo / gi.GATE_REL).read_text(encoding="utf-8"))["tree"] == tree
     assert (repo / ".claude" / "state" / f"regression-gate.{tree3[:12]}.json").is_file()
     # 4 잠금
-    (repo / ".claude" / "state" / "gate-isolated.lock").write_text(f"{os.getpid()} x", encoding="utf-8")   # 살아 있는 주인(이 시험 프로세스) — pid 1 은 Windows 에서 죽은 pid 라 회수됨
-    assert gi.run(repo, _fake("pass", 0, calls)) == 3
-    (repo / ".claude" / "state" / "gate-isolated.lock").unlink()
+    holder = _hold_lock(repo / ".claude" / "state" / "gate-isolated.lock")   # 다른 프로세스가 커널 잠금 보유
+    try:
+        assert gi.run(repo, _fake("pass", 0, calls)) == 3
+    finally:
+        holder.kill()
+        holder.wait()
     # 5 실패 = 실행기 종료 코드 · 재사용 안 함
     n = len(calls)
     assert gi.run(repo, _fake("regression", 2, calls)) == 2
@@ -164,34 +167,62 @@ def test_env_key_structural_collision(monkeypatch):
     assert a and b and a != b
 
 
-def test_dead_or_reused_lock_owner_is_reclaimed_live_is_kept(tmp_path, monkeypatch):
-    """2026-12-05 실측: 메모리 부족으로 강제 종료된 게이트(pid 22092)의 잠금이 남아 다음 실행이 계속 종료 3.
-    주인 죽음·pid 재사용(시작 시각 다름) = 회수 후 실행 · 살아 있는 주인(시작 시각 일치)·내용 못 읽음 = 종료 3 그대로."""
+def _hold_lock(lock):
+    """다른 프로세스가 정본 proc_lock 커널 잠금을 잡고 «held» 를 찍은 뒤 대기."""
     import sys
+    code = ("import sys,time;sys.path.insert(0,sys.argv[1]);import proc_lock as p;"
+            "st,fd=p.lock_state(sys.argv[2]);print(st,flush=True);time.sleep(120)")
+    pr = subprocess.Popen([sys.executable, "-c", code, str(ROOT / ".claude" / "scripts" / "lib"), str(lock)],
+                          stdout=subprocess.PIPE, text=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    assert pr.stdout.readline().strip() == "acquired"
+    return pr
+
+
+def test_kernel_lock_busy_forced_kill_release_concurrent_and_unknown(tmp_path, monkeypatch):
+    """R375 cb70a05a 검토: 잠금 회수(읽기→판정→unlink) TOCTOU 제거 — 정본 proc_lock 커널 잠금.
+    ① 다른 프로세스 보유 = 종료 3 · 실행기 안 부름 · 잠금 파일 그대로 ② 보유자 강제 종료 = OS 가 풀어 바로 실행(회수 단계 없음)
+    ③ 옛 형식 잠금 파일 내용(죽은 pid)은 막지 않음 ④ 같은 저장소 동시 실행 = 하나만 실행(barrier) ⑤ 잠금 상태 확인 불가 = 종료 1 · 실행 안 함
+    ⑥ 정상 종료 뒤 파일은 남고 잠금은 풀림(남의 잠금을 지우는 경로 없음)."""
+    import threading
     repo = _repo(tmp_path)
     monkeypatch.setenv("ORCH_GATE_WORKTREE", str(tmp_path / "wt"))
     lock = repo / ".claude" / "state" / "gate-isolated.lock"
     lock.parent.mkdir(parents=True, exist_ok=True)
     calls = []
-    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    dead = subprocess.Popen([sys.executable, "-c", "pass"], creationflags=flags)
-    dead.wait()
-    live = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], creationflags=flags)
-    try:
-        start = gi._proc_start(live.pid)
-        lock.write_text(f"{live.pid} t {start}", encoding="utf-8")           # 살아 있는 주인 = 유지
-        assert gi.run(repo, _fake("pass", 0, calls)) == 3 and lock.exists() and not calls
-        lock.write_text("garbage", encoding="utf-8")                          # 못 읽음 = 회수 안 함
-        assert gi.run(repo, _fake("pass", 0, calls)) == 3 and not calls
-        if start != "-":
-            lock.write_text(f"{live.pid} t 123", encoding="utf-8")            # pid 재사용(시작 시각 다름) = 회수
-            assert gi.run(repo, _fake("pass", 0, calls)) == 0 and len(calls) == 1
-            (repo / "a.py").write_text("x = 9\n", encoding="utf-8")
-            _git(repo, "add", "a.py")
-        lock.write_text(f"{dead.pid} t -", encoding="utf-8")                  # 주인 죽음 = 회수 후 실행
-        n = len(calls)
-        assert gi.run(repo, _fake("pass", 0, calls)) == 0 and len(calls) == n + 1
-        assert not lock.exists()                                              # 실행 끝나면 자기 잠금 해제
-    finally:
-        live.kill()
-        live.wait()
+    h = _hold_lock(lock)
+    assert gi.run(repo, _fake("pass", 0, calls)) == 3 and not calls and lock.exists()      # ①
+    h.kill()                                                                              # ② 강제 종료
+    h.wait()
+    lock.write_text("22092 deadbeef 123", encoding="utf-8")                               # ③ 옛 형식 잔여 내용
+    assert gi.run(repo, _fake("pass", 0, calls)) == 0 and len(calls) == 1
+    assert lock.exists()                                                                  # ⑥ 파일은 남김
+    pl = gi._proc_lib()
+    st, fd = pl.lock_state(lock)
+    assert st == pl.ACQUIRED                                                              # ⑥ 잠금은 풀림
+    pl.release(fd)
+    # ④ 동시 실행: A 가 실행기 안에서 B 의 시도를 기다림 → B 는 종료 3
+    (repo / "a.py").write_text("x = 5\n", encoding="utf-8")
+    _git(repo, "add", "a.py")
+    started, done_b, res = threading.Event(), threading.Event(), {}
+
+    def slow(wt):
+        started.set()
+        done_b.wait(60)
+        return _fake("pass", 0, calls)(wt)
+    ta = threading.Thread(target=lambda: res.setdefault("a", gi.run(repo, slow)))
+    ta.start()
+    assert started.wait(60)
+    res["b"] = gi.run(repo, _fake("pass", 0, calls))
+    done_b.set()
+    ta.join(120)
+    assert res == {"a": 0, "b": 3}
+    # ⑤ 확인 불가
+    real = pl.lock_state
+    monkeypatch.setattr(gi, "_proc_lib", lambda: type("P", (), {"lock_state": staticmethod(lambda p: ("unknown", None)),
+                                                               "BUSY": "busy", "ACQUIRED": "acquired",
+                                                               "release": staticmethod(lambda fd: None)})())
+    (repo / "a.py").write_text("x = 6\n", encoding="utf-8")
+    _git(repo, "add", "a.py")
+    n = len(calls)
+    assert gi.run(repo, _fake("pass", 0, calls)) == 1 and len(calls) == n
+    assert real is not None
