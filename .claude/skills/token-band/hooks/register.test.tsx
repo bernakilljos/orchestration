@@ -62,3 +62,14 @@ test('띠를 그리면 세션별 표시(band-alive-<세션>.json)를 남긴다 �
   expect(writes.some(p => p.split('\\').join('/').endsWith('/.claude/state/band-alive-sid-1.json'))).toBe(true)
   await ui.unmount()
 })
+
+test('칸이 0 이어도 표시는 남긴다 — 상태줄이 칸을 다 먹어 띠가 영영 못 뜨던 교착 (2026-12-04)', async ($, on) => {
+  answer(on, Date.UTC(2026, 11, 3, 10, 0, 0))   // 앞 시험들의 30초 제한에 안 걸리게
+  on('session.id', () => ({ value: 'sid-0' }))
+  const writes: string[] = []
+  on('fs.write', (_$: unknown, e: any) => { writes.push(String(e.path)); return { value: undefined } })
+  const ui = await $.ui.mount({ ...BAND, props: props(0) })
+  expect(await ui.find({ type: 'Text', text: /토큰/ })).toBeUndefined()   // 0 칸이면 그리지는 않음
+  expect(writes.some(p => p.split('\\').join('/').endsWith('/.claude/state/band-alive-sid-0.json'))).toBe(true)
+  await ui.unmount()
+})

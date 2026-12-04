@@ -118,6 +118,19 @@ export const register: Register = on => {
     const usage = await $.session.usage()
     const now = new Date(await $.clock.now())
     const { Box, Text } = $.ui.resolve(e)
+    // 2026-12-04: 이 세션에서 띠 mod 가 살아 있다는 표시 — 상태줄은 이게 최근(BAND_ALIVE_SEC)에 있을 때만 토큰·서브 줄을 숨긴다
+    //   (종전엔 폴더만 보고 숨겨, mod 를 아직 안 읽은 세션은 토큰이 어디에도 안 보였다). 30초에 한 번만 쓴다.
+    //   칸(maxRows) 검사보다 먼저 쓴다: 상태줄이 토큰 줄까지 다 그리면 입력창 아래 칸을 다 먹어 maxRows 가 0 이 되고,
+    //   그 상태에서 표시를 안 쓰면 상태줄도 안 줄어 띠가 영영 못 뜬다 (2026-12-04 실측: 낮은 VS Code 터미널 maxRows 0).
+    if (now.getTime() - lastBeat >= 30_000) {
+      lastBeat = now.getTime()
+      try {
+        const root = await $.session.root()
+        await $.fs.write(`${root}/.claude/state/band-alive-${await $.session.id()}.json`, JSON.stringify({ ts: lastBeat / 1000 }))
+      } catch {
+        // 쓰기 실패 = 상태줄이 토큰 줄을 그대로 보여 준다 (중복일 뿐 사라지지 않음)
+      }
+    }
 
     const ctx = usage.context
     const ctxPct = ctx.percent ?? (ctx.tokens !== undefined && ctx.window > 0 ? (ctx.tokens / ctx.window) * 100 : undefined)
@@ -240,17 +253,6 @@ export const register: Register = on => {
     const multiRow = row('👥️', '멀티    ', C.magenta, multiEl, 'multi')
     const cap = Math.floor(Number(e.props.maxRows))
     if (!Number.isFinite(cap) || cap <= 0) return next(e)
-    // 2026-12-04: 띠가 이 세션에서 실제로 그려졌다는 표시 — 상태줄은 이게 최근(BAND_ALIVE_SEC)에 있을 때만 토큰·서브 줄을 숨긴다
-    //   (종전엔 폴더만 보고 숨겨, mod 를 아직 안 읽은 세션은 토큰이 어디에도 안 보였다). 30초에 한 번만 쓴다.
-    if (now.getTime() - lastBeat >= 30_000) {
-      lastBeat = now.getTime()
-      try {
-        const root = await $.session.root()
-        await $.fs.write(`${root}/.claude/state/band-alive-${await $.session.id()}.json`, JSON.stringify({ ts: lastBeat / 1000 }))
-      } catch {
-        // 쓰기 실패 = 상태줄이 토큰 줄을 그대로 보여 준다 (중복일 뿐 사라지지 않음)
-      }
-    }
     const lines: JSX.Element[] = [tokenRow, ...subRows.slice(0, 1), multiRow, ...subRows.slice(1)].slice(0, cap)
     const cut = subRows.length - 1 - Math.max(0, cap - 3)
     if (cut > 0 && cap >= 3) {
