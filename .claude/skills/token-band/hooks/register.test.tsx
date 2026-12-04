@@ -8,11 +8,11 @@ const props = (maxRows: number, bodyColumns = 100) => ({
 }) as never
 
 // 시험 환경엔 엔진 아래 응답자가 없다 → 사용량·세션 경로·파일·에이전트 목록을 고정값으로 (서브 1·팀원 2 실행 중)
-const answer = (on: any, at = Date.UTC(2026, 11, 3, 8, 0, 0)) => {
+const answer = (on: any, at = Date.UTC(2026, 11, 3, 8, 0, 0), bandText?: string) => {
   on('session.usage', () => ({ value: { context: { percent: 40, tokens: 400000, window: 1000000 }, rateLimits: [] } }))
   on('clock.now', () => ({ value: at }))
   on('session.root', () => ({ value: 'C:/kit' }))
-  on('fs.read', () => ({ value: undefined }))
+  on('fs.read', () => ({ value: bandText }))
   on('agent.list', () => ({ value: [
     { kind: 'local_agent', status: 'running', name: 'a', type: 't', description: '조사' },
     { kind: 'in_process_teammate', status: 'running', name: 'm1', type: 't' },
@@ -71,5 +71,15 @@ test('칸이 0 이어도 표시는 남긴다 — 상태줄이 칸을 다 먹어 
   const ui = await $.ui.mount({ ...BAND, props: props(0) })
   expect(await ui.find({ type: 'Text', text: /토큰/ })).toBeUndefined()   // 0 칸이면 그리지는 않음
   expect(writes.some(p => p.split('\\').join('/').endsWith('/.claude/state/band-alive-sid-0.json'))).toBe(true)
+  await ui.unmount()
+})
+
+test('칸이 넉넉해도 띠는 최대 3줄 — 서브 뒷줄은 «외 N줄» 로 접힘 (2026-12-04 «띠가 4줄»)', async ($, on) => {
+  const at = Date.UTC(2026, 11, 3, 11, 0, 0)
+  answer(on, at, JSON.stringify({ ts: at / 1000, sub: ['실행 1 · 조사', '  └ a 단계', '  └ b 단계'] }))
+  const ui = await $.ui.mount({ ...BAND, props: props(10) })
+  expect(await ui.find({ type: 'Text', text: /외 2줄/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /b 단계/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /멀티 / })).toBeDefined()
   await ui.unmount()
 })

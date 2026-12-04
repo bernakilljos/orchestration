@@ -251,7 +251,8 @@ export const register: Register = on => {
     //   각 줄은 wrap="truncate-end" 로 1줄 고정 (긴 팀명·한글 폭 줄바꿈으로 maxRows 를 넘던 것) · 칸이 1~2 라 서브·멀티 줄이 빠지면
     //   마지막 보이는 줄 끝에 «서브 N · 멀티 M» 집계 (숨긴 정보도 확인 가능)
     const multiRow = row('👥️', '멀티    ', C.magenta, multiEl, 'multi')
-    const cap = Math.floor(Number(e.props.maxRows))
+    // 2026-12-04 사용자 «띠가 4줄인데 왜 · 3줄»: 띠는 최대 3줄(토큰·서브·멀티) — 서브 뒷줄은 서브 첫 줄 끝 «외 N줄» 로 접는다
+    const cap = Math.min(3, Math.floor(Number(e.props.maxRows)))
     if (!Number.isFinite(cap) || cap <= 0) return next(e)
     const lines: JSX.Element[] = [tokenRow, ...subRows.slice(0, 1), multiRow, ...subRows.slice(1)].slice(0, cap)
     const cut = subRows.length - 1 - Math.max(0, cap - 3)
