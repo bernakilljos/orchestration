@@ -7,6 +7,7 @@
 import importlib.util
 import json
 import subprocess
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -40,7 +41,7 @@ def _fake(status, rc, calls, before=None):
             before()
         p = wt / ".claude" / "state" / "regression-gate.json"
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(json.dumps({"tree": _git(wt, "write-tree"), "status": status}), encoding="utf-8")
+        p.write_text(json.dumps({"tree": _git(wt, "write-tree"), "status": status, "at": int(time.time())}), encoding="utf-8")
         return rc
     return runner
 
@@ -75,3 +76,35 @@ def test_publish_reuse_restage_lock_and_failure(tmp_path, monkeypatch):
     n = len(calls)
     assert gi.run(repo, _fake("regression", 2, calls)) == 2
     assert gi.run(repo, _fake("regression", 2, calls)) == 2 and len(calls) == n + 2
+
+
+def test_stale_or_mismatched_result_never_published(tmp_path, monkeypatch):
+    """R375 리뷰 22:07: 재사용 폴더의 지난 PASS 결과 + 이번 실행기 결과 없음/다른 트리/종료 코드 불일치 → 정본 오염 0 ·
+    같은 트리라도 HEAD 가 바뀌면 재사용하지 않고 다시 시험."""
+    repo = _repo(tmp_path)
+    monkeypatch.setenv("ORCH_GATE_WORKTREE", str(tmp_path / "wt"))
+    calls = []
+    assert gi.run(repo, _fake("pass", 0, calls)) == 0
+    gate = repo / gi.GATE_REL
+    before = gate.read_bytes()
+    (repo / "a.py").write_text("x = 5\n", encoding="utf-8")
+    _git(repo, "add", "a.py")
+
+    def no_result(wt):                    # 실행기가 결과를 못 만듦 (지난 PASS 파일은 시작 때 치워짐)
+        calls.append(wt)
+        return 0
+    assert gi.run(repo, no_result) == 1 and gate.read_bytes() == before
+
+    def other_tree(wt):
+        p = wt / gi.GATE_REL
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps({"tree": "0" * 40, "status": "pass", "at": int(time.time())}), encoding="utf-8")
+        return 0
+    assert gi.run(repo, other_tree) == 1 and gate.read_bytes() == before
+    assert gi.run(repo, _fake("regression", 0, calls)) == 1 and gate.read_bytes() == before   # 종료 0 인데 상태 실패 = 불일치
+    # 같은 트리 · 다른 HEAD(기준선) → 재사용 X
+    assert gi.run(repo, _fake("pass", 0, calls)) == 0
+    n = len(calls)
+    assert gi.run(repo, _fake("pass", 0, calls)) == 0 and len(calls) == n          # 같은 트리·HEAD = 재사용
+    _git(repo, "commit", "-qm", "c2")                                               # 인덱스 트리 그대로 · HEAD 만 바뀜
+    assert gi.run(repo, _fake("pass", 0, calls)) == 0 and len(calls) == n + 1      # HEAD 바뀜 = 다시 시험

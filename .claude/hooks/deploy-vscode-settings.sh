@@ -65,6 +65,8 @@ def sync(src, dst, rec_p, create, drop=()):
         rec = json.loads(rec_p.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         rec = None
+    if not isinstance(rec, dict):   # R375 리뷰 22:07: null·목록·문자열 기록 = 소유 기록 없음 (문자열이면 «k in rec» 가 부분 문자열 판정이 됨)
+        rec = None
     n = 0
 
     def merge(c, a):

@@ -2320,7 +2320,13 @@ def test_r375_gate_loop_state_is_per_session(tmp_path):
     last = _gate(tmp_path, reqs, {"session_id": "sA", "stop_hook_active": True})
     assert last.returncode == 0 and "loop" in last.stderr, last.stderr
     st = tmp_path / ".claude" / "state"
-    assert (st / "stop-gate-loop-sA.json").is_file() and (st / "stop-gate-loop-sB.json").is_file()
-    assert json.loads((st / "stop-gate-loop-sB.json").read_text(encoding="utf-8"))["count"] == 1
+    fa, fb = list(st.glob("stop-gate-loop-sA-*.json")), list(st.glob("stop-gate-loop-sB-*.json"))
+    assert len(fa) == 1 and len(fb) == 1
+    assert json.loads(fb[0].read_text(encoding="utf-8"))["count"] == 1
     _gate(tmp_path, [_r("R1", "completed")], {"session_id": "sA"})                       # A 통과 → A 상태만 정리
-    assert not (st / "stop-gate-loop-sA.json").exists() and (st / "stop-gate-loop-sB.json").is_file()
+    assert not fa[0].exists() and fb[0].is_file()
+    # R375 리뷰 22:07: 정규화·절단 뒤 같아지는 서로 다른 세션 id 도 다른 파일 (원문 해시)
+    long_a, long_b = "x" * 45 + "/1", "x" * 45 + "/2"
+    _gate(tmp_path, reqs, {"session_id": long_a, "stop_hook_active": False})
+    _gate(tmp_path, reqs, {"session_id": long_b, "stop_hook_active": False})
+    assert len(list(st.glob("stop-gate-loop-" + "x" * 40 + "-*.json"))) == 2

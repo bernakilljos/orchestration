@@ -43,8 +43,10 @@ _NOT_COMMAND = re.compile(
 _TARGET_TOKEN = re.compile(r"[\w.-]*[/\\][\w./\\-]*|[\w-]+\.[A-Za-z0-9]{1,8}\b")
 
 
-def natural_approval_target(prompt: str, waiting: list) -> str | None:
-    """자연어 삭제 지시를 승인으로 볼 대상 task_id (조건 미충족이면 None) — 판정만 (부작용 없음)."""
+def natural_approval_target(prompt: str, waiting: list, session: str = "") -> str | None:
+    """자연어 삭제 지시를 승인으로 볼 대상 task_id (조건 미충족이면 None) — 판정만 (부작용 없음).
+    R375 리뷰 P0 (2026-12-04 · 다른 세션 프로세스 종료 요청과 섞여 자연어 승인이 안 되던 것): 프롬프트의 세션 id 를 알면
+    그 세션이 만든 대기 요청만 후보 (다른 세션·세션 기록 없는 옛 요청은 제외 = 명시 /approve 로만) · 모르면 종전대로 전체."""
     p = (prompt or "").strip()
     if not p or "\n" in p or "<" in p or len(p) > _NL_MAX_LEN or p.startswith("/"):
         return None
@@ -52,6 +54,8 @@ def natural_approval_target(prompt: str, waiting: list) -> str | None:
         return None
     if not _IMPERATIVE_END.search(_TRAILING.sub("", p)):
         return None                                   # 문장 끝이 삭제 명령형이 아님 (서술·인용·질문) → 모호 = 승인 X
+    if session:
+        waiting = [w for w in waiting if w.get("session") == session]
     if len(waiting) != 1:
         return None
     w = waiting[0]
@@ -74,7 +78,7 @@ def run(ctx):
             return None
         gate = _gate(ctx)
         try:
-            tid = natural_approval_target(prompt, gate.list_waiting())
+            tid = natural_approval_target(prompt, gate.list_waiting(), ctx.field("session_id"))
         except Exception:  # noqa: BLE001 — 목록 조회 실패 = 승인 기록 안 함 (fail closed)
             return None
         if not tid:

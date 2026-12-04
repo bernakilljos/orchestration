@@ -324,13 +324,16 @@ def recent_waiting(category: str, within_sec: int = 1800, exclude_scope: str = "
 
 
 def new_request(command: str, category: str, detail: str, artifacts: dict | None, base: str, scope: str,
-                op: str = "") -> str:
-    """항상 새 번호로 새 대기 요청 행을 만든다 (기존 행 수정 없음). op = 작업 지문 (operation_key)."""
+                op: str = "", session: str = "") -> str:
+    """항상 새 번호로 새 대기 요청 행을 만든다 (기존 행 수정 없음). op = 작업 지문 (operation_key).
+    session = 요청을 만든 Claude 세션 id (R375 리뷰 P0 2026-12-04 · 자연어 승인이 다른 세션 요청과 섞이지 않게 기록만)."""
     import hashlib as _h
     task_id = "appr-" + _h.sha256(("%s\n%s\n%s" % (scope, time.time_ns(), os.urandom(8).hex())).encode()).hexdigest()[:12]
     risk = {"command": command, "detail": detail, "base": base, "scope": scope}
     if op:
         risk["op"] = op
+    if session:
+        risk["session"] = session
     if artifacts:
         risk["artifacts"] = artifacts
     # R375 리뷰 1: find_request → new_request 사이 동시 요청 경합으로 같은 범위·작업 번호가 둘 생기지 않게 —
@@ -693,6 +696,7 @@ def list_waiting() -> list:
                 "category": cat,
                 "command_preview": (d.get("command") or "")[:120],
                 "detail": d.get("detail", ""),
+                "session": d.get("session", ""),
                 "age_sec": int(time.time()) - (ts or 0),
             })
         return out

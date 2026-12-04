@@ -1214,10 +1214,14 @@ def _run(ctx, box):
                         % ", ".join(prev))
             if mod.find_request("base", task_id, ("approved", "waiting")):
                 desc = "승인 뒤 실행 대상(스크립트 내용·올라갈 커밋 등)이 바뀌어 이전 요청을 쓰지 않음 — 새 요청 확인 후 승인 · " + desc
+            sess = str((getattr(ctx, "payload", None) or {}).get("session_id") or "")
             try:
-                req_id = mod.new_request(cmd, category, desc, arts, task_id, scope, op=op)
-            except TypeError:   # 옛 approval-gate (op 인자 없음)
-                req_id = mod.new_request(cmd, category, desc, arts, task_id, scope)
+                req_id = mod.new_request(cmd, category, desc, arts, task_id, scope, op=op, session=sess)
+            except TypeError:   # 옛 approval-gate (op·session 인자 없음)
+                try:
+                    req_id = mod.new_request(cmd, category, desc, arts, task_id, scope, op=op)
+                except TypeError:
+                    req_id = mod.new_request(cmd, category, desc, arts, task_id, scope)
             _safe_log(log, "[%s] REQUEST: %s | task_id=%s | scope=%s\n"
                       % (time.strftime("%Y-%m-%d_%H:%M:%S"), category, req_id, scope))
     except Exception as e:  # noqa: BLE001

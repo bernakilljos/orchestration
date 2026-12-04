@@ -1279,8 +1279,12 @@ def _stop_hook_payload() -> dict:
 def _gate_loop_file(sid: str) -> Path:
     """R375 리뷰 P0 (2026-12-04): 반복 해제 상태를 세션별 파일로 — 종전 공유 파일 1개라 세션 B 의 기록이 A 의 횟수를 지우고
     한 세션의 Stop 통과(reset)가 다른 세션 상태까지 삭제했다. 세션 id 가 없으면(터미널 직접 실행) 종전 공유 파일."""
-    safe = "".join(c for c in (sid or "") if c.isalnum() or c in "-_")[:64]
-    return GATE_LOOP_FILE.with_name(f"stop-gate-loop-{safe}.json") if safe else GATE_LOOP_FILE
+    if not sid:
+        return GATE_LOOP_FILE
+    import hashlib as _hl
+    # R375 리뷰 22:07: 문자 정규화·절단만 하면 다른 세션 id 가 같은 파일명이 될 수 있음 → 원문 해시를 붙여 충돌 방지
+    safe = "".join(c for c in sid if c.isalnum() or c in "-_")[:40]
+    return GATE_LOOP_FILE.with_name(f"stop-gate-loop-{safe}-{_hl.sha256(sid.encode('utf-8')).hexdigest()[:10]}.json")
 
 
 def _gate_loop_reset() -> None:

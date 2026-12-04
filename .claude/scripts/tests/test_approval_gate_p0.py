@@ -1125,3 +1125,27 @@ def test_r375_75_temp_delete_judges_bash_words(tmp_path):
     assert agd.routine_kind(rm + "'" + str(d), str(tmp_path), "data_loss", pp) == ""
     assert agd.routine_checks("temp_delete", rm + "'" + str(d) + "'", str(tmp_path))["paths"] == [agd._norm_path(str(d))]
     d.rmdir()
+
+
+def _prompt_s(tmp_root, text, session):
+    import _common
+    import user_approval
+    ctx = _common.Ctx(json.dumps({"prompt": text, "session_id": session}))
+    ctx.project_dir = str(ROOT)
+    return user_approval.run(ctx)
+
+
+def test_r375_natural_approval_is_scoped_to_prompt_session(tmp_root):
+    """R375 리뷰 P0 (2026-12-04 화면): 이 세션 삭제 요청 + 다른 세션 프로세스 종료 요청이 함께 대기해 «지워» 가 승인되지 않던 것.
+    요청에 만든 세션을 기록하고, 자연어 승인은 프롬프트 세션의 요청만 후보 — 다른 세션 요청은 그대로 대기 (혼용·임의 취소 X)."""
+    a = gate.new_request("rm -r -- da", "data_loss", "d", None, "base-a", "scope-a", session="sA")
+    b = gate.new_request("rm -r -- db", "data_loss", "d", None, "base-b", "scope-b", session="sB")
+    assert _prompt(tmp_root, "지워") is None                              # 세션 모름 + 2건 = 모호 → 승인 X (종전 그대로)
+    assert _prompt_s(tmp_root, "지워", "sC") is None                      # 그 세션 요청 없음
+    out = _prompt_s(tmp_root, "지워", "sA")
+    assert out and "승인 기록됨" in out and a in out
+    assert gate.status(a)["approval_state"] == "approved" and gate.status(b)["approval_state"] == "waiting"
+    legacy = "appr-0000000000c9"                                          # 세션 기록 없는 옛 요청 = 세션을 아는 자연어 승인 후보 아님
+    gate.request_approval(legacy, "rm -r -- dl", "data_loss", "d")
+    assert _prompt_s(tmp_root, "지워", "sB") and gate.status(legacy)["approval_state"] == "waiting"
+    assert gate.status(b)["approval_state"] == "approved"

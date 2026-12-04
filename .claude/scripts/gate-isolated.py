@@ -44,8 +44,17 @@ def worktree_path(repo: Path) -> Path:
     return Path(os.environ.get("ORCH_GATE_WORKTREE") or Path(tempfile.gettempdir()) / f"orch-gate-{tag}")
 
 
-def reusable(result: dict | None, tree: str) -> bool:
-    return bool(result) and result.get("tree") == tree and result.get("status") == "pass"
+def env_key() -> str:
+    """재사용 조건에 넣는 실행 환경 (R375 리뷰 22:07): 파이썬 판·OS. 시험 정책은 worktree 안 판정 코드(트리)에 포함."""
+    import platform
+    return "%s|%s" % (platform.python_version(), platform.platform(terse=True))
+
+
+def reusable(result: dict | None, tree: str, head: str = "") -> bool:
+    """같은 트리 · 같은 HEAD(기준선) · 같은 실행 환경 · 통과 · 이 도구가 만든 기록일 때만 재사용."""
+    iso = (result or {}).get("isolated") or {}
+    return (bool(result) and result.get("tree") == tree and result.get("status") == "pass"
+            and iso.get("head") == head and iso.get("env") == env_key())
 
 
 def publish(repo: Path, tree: str, result_file: Path) -> bool:
@@ -74,7 +83,7 @@ def run(repo: Path, runner=None) -> int:
         prev = json.loads(keep.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         prev = None
-    if reusable(prev, tree):
+    if reusable(prev, tree, head):
         ok = publish(repo, tree, keep)
         print(f"[gate-isolated] 같은 트리 {tree[:8]} 통과 결과 재사용 · 정본 {'복사' if ok else '복사 안 함(인덱스 바뀜)'}")
         return 0 if ok else 4
@@ -96,12 +105,27 @@ def run(repo: Path, runner=None) -> int:
             print(f"[gate-isolated] worktree 에 트리 {tree[:8]} 펼치기 실패")
             return 1
         print(f"[gate-isolated] 트리 {tree[:8]} (HEAD {head[:8]}) 시험 시작 · 폴더 {wt} · 메인 작업 트리는 계속 개발 가능")
-        rc = (runner or _default_runner)(wt)
         src = wt / GATE_REL
-        if not src.is_file():
-            print("[gate-isolated] 게이트 결과 파일 없음 — 미검증")
+        try:
+            src.unlink()   # R375 리뷰 22:07: 재사용 폴더에 남은 지난 결과를 새 결과로 착각해 복사하지 않게 시작 전에 치움
+        except FileNotFoundError:
+            pass
+        import time
+        started = int(time.time())
+        rc = (runner or _default_runner)(wt)
+        try:
+            res = json.loads(src.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            print("[gate-isolated] 이번 실행의 게이트 결과 없음·깨짐 — 미검증 (정본 미변경)")
             return 1
-        shutil.copyfile(src, keep)
+        if res.get("tree") != tree or int(res.get("at") or 0) < started - 1:
+            print(f"[gate-isolated] 결과가 이번 실행 것이 아님 (tree {str(res.get('tree'))[:8]} · at {res.get('at')}) — 미검증 (정본 미변경)")
+            return 1
+        if (rc == 0) != (res.get("status") in ("pass", "preexisting", "skip", "not_triggered", "none")):
+            print(f"[gate-isolated] 종료 코드 {rc} 와 결과 상태 {res.get('status')} 불일치 — 미검증 (정본 미변경)")
+            return 1
+        res["isolated"] = {"head": head, "env": env_key(), "started": started}
+        keep.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
         ok = publish(repo, tree, keep)
         print(f"[gate-isolated] 종료 코드 {rc} · 결과 {keep.name} · 정본 {'복사' if ok else '복사 안 함 — 시험 중 다시 스테이징됨'}")
         return rc if ok or rc != 0 else 4

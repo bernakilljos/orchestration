@@ -75,3 +75,22 @@ def test_deploy_vscode_settings_autodev(tmp_path):
     us.write_text('{\n  // 주석\n  "x": 1\n}', encoding="utf-8")
     out = run()
     assert us.read_text(encoding="utf-8").startswith("{\n  // 주석") and "해석 불가" in out
+
+
+def test_non_dict_ownership_record_is_treated_as_none(tmp_path):
+    """R375 리뷰 22:07: JSON 으로는 유효하지만 사전이 아닌 소유 기록(null·목록·문자열) = 기록 없음 — 문자열 기록이면
+    «k in rec» 가 부분 문자열로 참이 되어 사용자 값을 덮을 수 있었다."""
+    proj, appdata = tmp_path / "proj", tmp_path / "appdata"
+    (proj / ".claude" / "hooks").mkdir(parents=True)
+    (proj / "setup" / "templates").mkdir(parents=True)
+    hook = proj / ".claude" / "hooks" / "deploy-vscode-settings.sh"
+    shutil.copy(ROOT / "plugins" / "exec_orch" / "hooks" / "deploy-vscode-settings.sh", hook)
+    (proj / "setup" / "templates" / "vscode-user-autodev.template.json").write_text(json.dumps({"a.b": 1}), encoding="utf-8")
+    us = appdata / "Code" / "User" / "settings.json"
+    us.parent.mkdir(parents=True)
+    env = {**os.environ, "APPDATA": str(appdata), "HOME": str(tmp_path / "h"), "USERPROFILE": str(tmp_path / "h")}
+    for bad in ("null", "[\"a.b\"]", "\"a.b\""):
+        us.write_text(json.dumps({"a.b": 5}), encoding="utf-8")
+        (us.parent / ".orch-autodev-applied.json").write_text(bad, encoding="utf-8")
+        subprocess.run([bash_exe(), str(hook)], capture_output=True, env=env)
+        assert json.loads(us.read_text(encoding="utf-8"))["a.b"] == 5, bad

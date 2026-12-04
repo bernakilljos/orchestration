@@ -235,8 +235,17 @@ def update(mutate) -> bool:
             if new.replace("\r\n", "\n") == read_robust().replace("\r\n", "\n"):   # R364: write_text 가 Windows 에서 CRLF 로 써 늘 «다름» → 매번 재기록·mtime 최신 (24h 조건 무력화)
                 tmp.unlink(missing_ok=True)
                 return True
-            os.replace(tmp, OUT)
-            return True
+            # 2026-12-04 회귀 게이트 부하 중 동시 쓰기 시험 간헐 실패: Windows 는 다른 프로세스가 OUT 을 읽는 순간
+            #   os.replace 가 PermissionError(공유 위반) — 종전엔 잡지 않아 프로세스가 죽고 그 지시가 사라졌다 → 짧게 재시도
+            for i in range(40):
+                try:
+                    os.replace(tmp, OUT)
+                    return True
+                except PermissionError:
+                    time.sleep(0.05 * (1 + i % 4))
+            tmp.unlink(missing_ok=True)
+            print("[next-actions] 파일 교체가 계속 거부돼 갱신 건너뜀 (기존 내용 유지)", file=sys.stderr)
+            return False
         print("[next-actions] 동시 변경이 계속돼 갱신 건너뜀 (기존 내용 유지)", file=sys.stderr)
         return False
     finally:
