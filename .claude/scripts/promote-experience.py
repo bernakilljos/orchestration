@@ -3,10 +3,11 @@
 r"""
 promote-experience — 검증된 경험을 CORE 승격 (A3).
 
-승격 조건 (사용자 명시 "검증된 개선만"):
-  1. problem_solutions 중 verified=1 AND reusable_score >= 8
-  2. hit_count >= 3 (실제 재사용 입증)
-  3. recurrence_improvements 중 status='VERIFIED' AND verified=1
+승격 조건 (사용자 명시 "검증된 개선만" · 2026-12-04 R375 87차):
+  1. problem_solutions 중 등급 정본(_common.experience_tier) = verified
+     (근거 + 만든 세션이 아닌 세션의 근거 있는 success 기록 · 최근 결과 success) AND reusable_score >= 8
+     — 종전 hit_count >= 3 은 노출 수라 재사용 입증이 아니었다
+  2. recurrence_improvements 중 status='VERIFIED' AND verified=1
 
 승격 효과:
   - experience_type 를 'PROMOTED' 또는 'CORE' 로 마크
@@ -32,16 +33,27 @@ ROOT = os.environ.get("CLAUDE_PROJECT_DIR") or os.path.abspath(
 DB = os.path.join(ROOT, ".claude", "state", "orca.db")
 
 
+def _tier_fn():
+    hp = os.path.join(ROOT, ".claude", "hooks", "prompt")
+    if hp not in sys.path:
+        sys.path.insert(0, hp)
+    from _common import experience_tier   # 등급 정본 (경험 주입·lookup_history·search 와 같은 계약)
+    return experience_tier
+
+
 def _candidates():
+    tier = _tier_fn()
     with sqlite3.connect(DB) as c:
-        # 1) problem_solutions
-        sol_rows = c.execute(
-            "SELECT id, problem, reusable_score, hit_count, verified, experience_type "
-            "FROM problem_solutions "
-            "WHERE verified=1 AND reusable_score >= 8 AND hit_count >= 3 "
-            "AND (experience_type IS NULL OR experience_type != 'PROMOTED') "
+        # 1) problem_solutions — 87차: 종전 verified=1·score≥8·hits≥3 은 노출 수(hits)와 수동 깃발로 승격했다 →
+        #    등급 정본이 «verified»(근거 + 다른 세션의 근거 있는 성공 기록 · 최근 결과 success) 인 것만 · 보관·폐기·이미 승격 제외
+        rows = c.execute(
+            "SELECT id, problem, reusable_score, hit_count, verified, experience_type, solution, files_modified, commands_run, "
+            "COALESCE(apply_count,0), session_id FROM problem_solutions "
+            "WHERE reusable_score >= 8 AND (experience_type IS NULL OR experience_type NOT IN ('PROMOTED','CORE','ARCHIVED','STALE')) "
             "ORDER BY hit_count DESC"
         ).fetchall()
+        sol_rows = [r[:6] for r in rows
+                    if tier(r[4], r[1], r[6], r[7], r[8], r[9], r[5], eid=r[0], origin_session=r[10]) == "verified"]
         # 2) recurrence_improvements verified
         imp_rows = c.execute(
             "SELECT improvement_id, rule_id, pre_metric, post_metric, status "
@@ -54,7 +66,7 @@ def cmd_list():
     sol_rows, imp_rows = _candidates()
     print(f"=== 승격 후보 · solutions {len(sol_rows)} + improvements {len(imp_rows)} ===")
     print()
-    print(f"[solutions] verified=1 · score≥8 · hits≥3 · PROMOTED 아님")
+    print(f"[solutions] 등급 verified(근거 + 다른 세션 성공 기록) · score≥8 · 승격·보관 아님")
     for r in sol_rows:
         p = (r[1] or "")[:60]
         print(f"  #{r[0]:>3} score={r[2]} hits={r[3]} · {p}")
@@ -66,6 +78,10 @@ def cmd_list():
 
 def cmd_mark(args):
     sid = int(args[0])
+    if sid not in {r[0] for r in _candidates()[0]} and "--force" not in args:
+        # 87차: 수동 마크도 같은 계약 — 근거·독립 성공 기록 없는 승격 차단 (사용자 명시 --force 만 예외)
+        print(f"[GUARD] solution #{sid} 는 등급 verified 가 아님 (근거 + 다른 세션의 근거 있는 성공 기록 필요) · 승격 안 함")
+        sys.exit(1)
     now = datetime.now().isoformat(timespec="seconds")
     with sqlite3.connect(DB) as c:
         c.execute(

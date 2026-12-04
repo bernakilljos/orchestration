@@ -522,15 +522,66 @@ def experience_evidence(problem, solution, files="", commands="", apply_count=0)
     return True, ""
 
 
-def experience_tier(verified, problem, solution, files="", commands="", apply_count=0, exp_type=None):
-    """84차: 표시 등급 정본 — «검증완료» 는 verified + 근거 + 실제 재사용 기록(apply_count>0) 일 때만 · 근거만 있으면 «근거 있는 후보» ·
-    근거 없으면 «후보» · 원문/모델 나열은 None(노출 X). CORE/PROMOTED 승격도 같은 근거 검사 (승격 자체를 근거로 보지 않음 —
-    승격 경로 promote-experience 가 노출 기반 verified 를 입력으로 썼다).
-    한계: verified 깃발을 세운 주체(독립 검토 여부)는 원장에 기록되지 않음 → 독립 승인 경로는 미구현 [미검증]."""
+_OUTCOME_CACHE: dict = {}
+
+
+def content_fingerprint(solution, files="", commands="") -> str:
+    """87차: 해결책 판(내용) 지문 — 같은 문제의 다른 해결책이 과거 검증·성공 기록을 물려받지 않게 판별 (운영 스키마 변경 없이)."""
+    import hashlib
+    raw = "\x1f".join(((solution or "").strip(), (files or "").strip(), (commands or "").strip()))
+    return hashlib.sha256(raw.encode("utf-8", "replace")).hexdigest()[:12]
+
+
+def experience_outcomes(eid, path=None) -> list:
+    """87차: 재사용 결과 기록(mark-applied.py --result success|fail --evidence …) — 해결책 id 의 결과 목록 (오래된 순).
+    한 줄 JSON = {id, fingerprint, result, session_id, origin_session, evidence, ts} · 깨진 줄은 무시 · 파일 수정 시각으로 캐시."""
+    p = Path(path) if path else ROOT / ".claude" / "state" / "experience-outcomes.jsonl"   # ROOT 를 호출 때 읽음 (시험 격리)
+    try:
+        st = p.stat()
+    except OSError:
+        return []
+    key = (str(p), st.st_mtime_ns, st.st_size)
+    if _OUTCOME_CACHE.get("key") != key:
+        by: dict = {}
+        try:
+            for ln in p.read_text(encoding="utf-8", errors="replace").splitlines():
+                try:
+                    d = json.loads(ln)
+                except ValueError:
+                    continue
+                if isinstance(d, dict) and d.get("id") is not None:
+                    by.setdefault(str(d["id"]), []).append(d)
+        except OSError:
+            return []
+        _OUTCOME_CACHE.clear()
+        _OUTCOME_CACHE.update(key=key, by=by)
+    return list(_OUTCOME_CACHE["by"].get(str(eid), []))
+
+
+def experience_tier(verified, problem, solution, files="", commands="", apply_count=0, exp_type=None,
+                    eid=None, origin_session=None, outcomes=None):
+    """표시 등급 정본 (84차 → 87차 검토 반영).
+
+    None      = 붙여 넣은 원문·모델 이름 나열 (노출 X · CORE/PROMOTED 승격이어도)
+    verified  = 근거 + **독립 성공 기록** — 이 해결책 판(content_fingerprint)에 대해, 그 해결책을 만든 세션(origin_session)이
+                아닌 세션이 근거와 함께 success 를 남겼고 가장 최근 결과가 success 일 때만.
+                verified 깃발(수동 manual 포함)·apply_count(적용 횟수 ≠ 성공)·승격(experience_type)만으로는 검증완료가 아니다.
+    evidence  = 근거(파일·명령·적용 기록)는 있으나 독립 성공 기록 없음 = «근거 있는 후보»
+    candidate = 근거 없음 · 또는 가장 최근 재사용 결과가 fail
+    outcomes 를 주지 않으면 eid 로 experience-outcomes.jsonl 에서 읽는다."""
     ok, why = experience_evidence(problem, solution, files, commands, apply_count)
     if why in ("문제가 붙여 넣은 원문", "해결책 내용 없음(모델 이름 나열)"):
         return None
-    if ok and verified and int(apply_count or 0) > 0:
+    if outcomes is None:
+        outcomes = experience_outcomes(eid) if eid is not None else []
+    fp = content_fingerprint(solution, files, commands)
+    mine = [o for o in outcomes if o.get("fingerprint") == fp and o.get("result") in ("success", "fail")]
+    if mine and mine[-1].get("result") == "fail":
+        return "candidate"
+    origin = (origin_session or "").strip()
+    indep = [o for o in mine if o.get("result") == "success" and (o.get("evidence") or "").strip()
+             and (o.get("session_id") or "").strip() and o.get("session_id") != origin]
+    if ok and indep:
         return "verified"
     if ok:
         return "evidence"

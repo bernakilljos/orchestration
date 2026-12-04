@@ -5,11 +5,16 @@ r"""mark-applied — hit (검색됨) vs apply (실제 적용) 구분 (2026-10-19
 사용자 명시: "검색됐다는 것과 실제 적용했다는 것은 다름"
 
 사용:
-  python mark-applied.py <id>       # apply_count++ 수동 마킹
-  python mark-applied.py stats      # hit vs apply 비율 통계
+  python mark-applied.py <id>                                              # apply_count++ (적용함 · 성공 판정 아님)
+  python mark-applied.py <id> --result success|fail --evidence "<커밋·시험>"   # 적용 + 결과 기록 (87차)
+  python mark-applied.py stats                                             # hit vs apply 비율 통계
+
+87차: 적용 횟수(apply_count)는 성공 증거가 아니다 — 결과(success/fail)·근거·기록한 세션·해결책 판 지문을
+  .claude/state/experience-outcomes.jsonl 에 한 줄씩 남긴다 (운영 DB 스키마 변경 없음). 등급 정본 _common.experience_tier 가
+  «만든 세션이 아닌 세션의 근거 있는 success» 를 검증완료 조건으로 읽는다.
 """
 from __future__ import annotations
-import os, sqlite3, sys
+import json, os, sqlite3, sys
 from datetime import datetime
 
 try:
@@ -23,14 +28,45 @@ ROOT = os.environ.get("CLAUDE_PROJECT_DIR") or os.path.abspath(
 DB = os.path.join(ROOT, ".claude", "state", "orca.db")
 
 
-def mark(sid: int):
+def _fingerprint(solution, files, commands) -> str:
+    hp = os.path.join(ROOT, ".claude", "hooks", "prompt")
+    if hp not in sys.path:
+        sys.path.insert(0, hp)
+    from _common import content_fingerprint   # 정본 지문 (등급 판정과 같은 함수)
+    return content_fingerprint(solution, files, commands)
+
+
+def mark(sid: int, result: str = "", evidence: str = "", outcomes_path: str = "") -> int:
+    if result and result not in ("success", "fail"):
+        print("--result 는 success 또는 fail", file=sys.stderr)
+        return 2
+    if result and not evidence.strip():
+        print("--result 에는 --evidence <커밋 SHA·시험 명령·결과> 가 필요 (근거 없는 성공 기록 금지)", file=sys.stderr)
+        return 2
     now = datetime.now().isoformat(timespec="seconds")
     with sqlite3.connect(DB) as c:
+        row = c.execute("SELECT session_id, solution, files_modified, commands_run FROM problem_solutions WHERE id=?",
+                        (sid,)).fetchone()
+        if not row:
+            print(f"solution #{sid} 없음", file=sys.stderr)
+            return 2
         c.execute(
             "UPDATE problem_solutions SET apply_count = COALESCE(apply_count,0) + 1, last_apply_ts=? WHERE id=?",
             (now, sid)
         )
-    print(f"[OK] solution #{sid} apply_count++ ({now})")
+    if result:
+        rec = {"id": sid, "fingerprint": _fingerprint(row[1], row[2], row[3]), "result": result,
+               "session_id": os.environ.get("CLAUDE_CODE_SESSION_ID", ""), "origin_session": row[0] or "",
+               "evidence": evidence.strip()[:500], "ts": now}
+        p = outcomes_path or os.path.join(ROOT, ".claude", "state", "experience-outcomes.jsonl")
+        with open(p, "a", encoding="utf-8") as f:               # 덧붙이기만 (기존 결과 보존)
+            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        same = rec["session_id"] and rec["session_id"] == rec["origin_session"]
+        print(f"[OK] solution #{sid} apply_count++ · 결과 {result} 기록"
+              + (" (만든 세션과 같은 세션 = 독립 성공으로 세지 않음)" if same else ""))
+    else:
+        print(f"[OK] solution #{sid} apply_count++ ({now}) · 결과 미기록 = 성공 판정 아님")
+    return 0
 
 
 def stats():
@@ -58,11 +94,13 @@ def main():
     if not args or args[0] == "stats":
         stats()
     else:
+        opts = dict(zip(args[1::2], args[2::2]))
         try:
-            mark(int(args[0]))
+            sid = int(args[0])
         except ValueError:
             print(f"ID 숫자 필요: {args[0]}", file=sys.stderr)
             sys.exit(2)
+        sys.exit(mark(sid, opts.get("--result", ""), opts.get("--evidence", "")))
 
 
 if __name__ == "__main__":

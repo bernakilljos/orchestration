@@ -28,6 +28,19 @@ def _db(tmp_path, rows):
     return p
 
 
+def _success(tmp_path, monkeypatch, eid, solution, files):
+    """87차: 검증완료 = 근거 + 다른 세션의 근거 있는 성공 기록 — 격리 ROOT 의 결과 파일에 기록."""
+    import json
+    import _common
+    monkeypatch.setattr(_common, "ROOT", tmp_path)
+    st = tmp_path / ".claude" / "state"
+    st.mkdir(parents=True, exist_ok=True)
+    rec = {"id": eid, "fingerprint": _common.content_fingerprint(solution, files, ""), "result": "success",
+           "session_id": "s-other", "origin_session": "", "evidence": "pytest 통과"}
+    with (st / "experience-outcomes.jsonl").open("a", encoding="utf-8") as f:
+        f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+
+
 def test_single_word_overlap_not_injected_and_apply_beats_hits(tmp_path, monkeypatch):
     monkeypatch.setattr(ie, "DB", _db(tmp_path, [
         (1, "세션 인계문 붙여넣기 claude 새 세션", "claude", "commit", 10, 1, 1128, "", None, 0),       # 낱말 1개만 겹침 (claude)
@@ -35,6 +48,7 @@ def test_single_word_overlap_not_injected_and_apply_beats_hits(tmp_path, monkeyp
         (3, "회귀 게이트 메모리 대기 반복", "대기 시간 조정", "perf", 9, 1, 900, "", None, 0),          # 2개 겹침 · 노출만 많음
     ]))
     sqlite3.connect(ie.DB).execute("UPDATE problem_solutions SET files_modified='lib/x.py' WHERE id=3").connection.commit()   # 83차: 검증 = 근거 필요
+    _success(tmp_path, monkeypatch, 2, "절대 여유 판정", "")         # 87차: 2 만 다른 세션 성공 기록 (적용 5 = 근거 · 성공은 결과 기록으로)
     got = ie._find_experiences(["회귀", "게이트", "claude", "메모리"], top=3, current_project="C:/pjt/orchestration_v1")
     ids = [r[0] for r in got]
     assert 1 not in ids                     # 무관 기록(낱말 1개 일치) 제외
@@ -44,6 +58,7 @@ def test_single_word_overlap_not_injected_and_apply_beats_hits(tmp_path, monkeyp
 def test_notification_prompt_skipped_without_hit_update(tmp_path, monkeypatch):
     db = _db(tmp_path, [(2, "회귀 게이트 메모리 대기", "x", "perf", 9, 1, 3, "", None, 0)])
     sqlite3.connect(db).execute("UPDATE problem_solutions SET files_modified='lib/x.py', apply_count=1 WHERE id=2").connection.commit()   # 83·84차: 근거+재사용
+    _success(tmp_path, monkeypatch, 2, "x", "lib/x.py")               # 87차: 검증완료 = 근거 + 다른 세션 성공 기록
     monkeypatch.setattr(ie, "DB", db)
     ctx = SimpleNamespace(payload={"prompt": "<task-notification>\n<task-id>abc</task-id> 회귀 게이트 메모리 완료"},
                           project_dir="C:/pjt/orchestration_v1")

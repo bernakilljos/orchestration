@@ -44,10 +44,23 @@ def test_r375_83_evidence_rules():
     assert ev("문제", "충분히 긴 실제 해결 설명 문장입니다 여기", "", "", 2) == (True, "")     # 실제 적용 기록도 근거
 
 
+def _outcome(root: Path, eid, solution, files, commands, result="success", session="s-other", evidence="pytest 통과 sha abc"):
+    """87차: 재사용 결과 기록 (mark-applied --result 와 같은 형식) — 격리 ROOT 의 state 에."""
+    st = root / ".claude" / "state"
+    st.mkdir(parents=True, exist_ok=True)
+    rec = {"id": eid, "fingerprint": _common.content_fingerprint(solution, files, commands), "result": result,
+           "session_id": session, "origin_session": "s-x", "evidence": evidence, "ts": "2026-12-04T00:00:00"}
+    with (st / "experience-outcomes.jsonl").open("a", encoding="utf-8") as f:
+        f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+
+
 def test_r375_83_inject_shows_only_evidence_backed_as_verified(tmp_path, monkeypatch):
     db = _db(tmp_path)
     monkeypatch.setattr(ie, "DB", db)
     monkeypatch.setattr(_common, "ROOT", tmp_path)                                   # 등록 대상 없음
+    # 87차: 검증완료 = 근거 + 다른 세션의 근거 있는 성공 기록 (apply_count 만으로는 아님)
+    _outcome(tmp_path, 3, "수집 nodeid 와 실행 nodeid 를 정확 비교하도록 _pytest_chunked 수정",
+             ".claude/scripts/lib/independent_verifier.py", "pytest tests/test_r375j_memory_admission.py")
     rows = ie._find_experiences(["회귀", "게이트", "메모리", "분할"], top=5, current_project=str(tmp_path / "kit"))
     got = {r[0]: r[-1] for r in rows}
     assert got.get(3) == "verified"                                                  # 근거 있는 것만 검증
@@ -103,8 +116,10 @@ def test_r375_83_save_solution_uses_real_commits_and_strips_pasted(tmp_path, mon
     c = sqlite3.connect(db)
     c.execute("CREATE TABLE conversations (session_id TEXT, role TEXT, turn INTEGER, content TEXT, ts TEXT DEFAULT CURRENT_TIMESTAMP)")
     c.execute("CREATE TABLE activations (name TEXT, ts TEXT DEFAULT CURRENT_TIMESTAMP)")
-    c.execute("CREATE TABLE file_audit (session_id TEXT, path TEXT, ts TEXT)")
-    c.execute("INSERT INTO file_audit VALUES ('s1', ?, '2000-01-01')", (str(repo / "a.py"),))         # 84차: 이 세션이 실제 수정한 파일
+    c.execute("CREATE TABLE file_audit (session_id TEXT, path TEXT, ts TEXT, hash TEXT)")
+    import hashlib as _h                                                                  # 87차: 이 세션이 쓴 내용 해시 = 커밋 내용 → 확정 귀속
+    c.execute("INSERT INTO file_audit VALUES ('s1', ?, '2000-01-01', ?)",
+              (str(repo / "a.py"), _h.sha256((repo / "a.py").read_bytes()).hexdigest()[:16]))
     c.execute("INSERT INTO conversations (session_id, role, turn, content, ts) VALUES ('s1','user',1,?, '2000-01-01 00:00:00')",
               ('<pasted_content id="1">긴 인계문 claude codex</pasted_content> 회귀 게이트 분할 실행 고쳐줘',))
     c.execute("INSERT INTO conversations (session_id, role, turn, content, ts) VALUES ('s2','user',1,?, '2000-01-01 00:00:00')",
@@ -129,9 +144,11 @@ def test_r375_84_tiers_attribution_and_history_preserved(tmp_path, monkeypatch):
     import importlib.util
     import subprocess
     t = _common.experience_tier
-    assert t(1, "문제", "실제 해결 설명", "a.py", "", 0) == "evidence"
-    assert t(1, "문제", "실제 해결 설명", "a.py", "", 3) == "verified"
-    assert t(0, "문제", "실제 해결 설명", "a.py", "", 3) == "evidence"
+    assert t(1, "문제", "실제 해결 설명", "a.py", "", 0, outcomes=[]) == "evidence"
+    assert t(1, "문제", "실제 해결 설명", "a.py", "", 3, outcomes=[]) == "evidence"      # 87차: 적용 횟수 ≠ 성공 → 검증완료 아님
+    ok = [{"fingerprint": _common.content_fingerprint("실제 해결 설명", "a.py", ""), "result": "success",
+           "session_id": "s-2", "evidence": "pytest 통과"}]
+    assert t(0, "문제", "실제 해결 설명", "a.py", "", 3, origin_session="s-1", outcomes=ok) == "verified"
     assert t(1, '<pasted_content id="1">x</pasted_content>', "claude | codex", "", "", 9, "CORE") is None
     spec = importlib.util.spec_from_file_location("ss84", ROOT / ".claude" / "scripts" / "save_solution.py")
     ss = importlib.util.module_from_spec(spec)
@@ -150,9 +167,14 @@ def test_r375_84_tiers_attribution_and_history_preserved(tmp_path, monkeypatch):
     (repo / ".ai-collab" / "r.md").write_text("검토\n", encoding="utf-8")
     g("add", ".")
     g("commit", "-qm", "review: 검토 문서만")
-    subj, files, shas = ss._session_commits("2000-01-01 00:00:00", root=repo, touched={"mine.py", ".ai-collab/r.md"})
-    assert subj == [s for s in subj if "내 세션" in s] and len(subj) == 1 and files == ["mine.py"] and len(shas) == 1
-    assert ss._session_commits("2000-01-01 00:00:00", root=repo, touched=set()) == ([], [], [])
+    import hashlib as _h
+    mine_h = _h.sha256((repo / "mine.py").read_bytes()).hexdigest()[:16]
+    subj, files, shas, unc = ss._session_commits("2000-01-01 00:00:00", root=repo,
+                                                 touched={"mine.py": {mine_h}, ".ai-collab/r.md": set()})
+    assert subj == [s for s in subj if "내 세션" in s] and len(subj) == 1 and files == ["mine.py"] and len(shas[0]) == 40
+    assert ss._session_commits("2000-01-01 00:00:00", root=repo, touched=set()) == ([], [], [], [])
+    s2 = ss._session_commits("2000-01-01 00:00:00", root=repo, touched={"mine.py"})     # 87차: 해시 없는 겹침 = 불확실 (확정 X)
+    assert s2[0] == [] and len(s2[3]) == 1 and "내 세션" in s2[3][0][1]
     db = tmp_path / "orca.db"
     c = sqlite3.connect(db)
     c.execute("CREATE TABLE problem_solutions (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT DEFAULT CURRENT_TIMESTAMP, session_id TEXT, problem TEXT, "

@@ -73,3 +73,22 @@ test('칸이 0 이어도 표시는 남긴다 — 상태줄이 칸을 다 먹어 
   expect(writes.some(p => p.split('\\').join('/').endsWith('/.claude/state/band-alive-sid-0.json'))).toBe(true)
   await ui.unmount()
 })
+
+// 2026-12-04 사용자 지시: 프로젝트 줄 = 프로젝트명 + 컨텍스트 내역 (엔진 breakdown 의 used 항목 비율 · 이름 한국어 · 모르는 이름은 그대로)
+test('프로젝트 줄: 폴더 이름 + 컨텍스트 내역 · 칸 3 팀원 없음이면 멀티 대신', async ($, on) => {
+  on('session.usage', () => ({ value: { context: { percent: 40, tokens: 400000, window: 1000000, breakdown: { categories: [
+    { name: 'Messages', tokens: 620, kind: 'used', isDeferred: false, color: 'x' },
+    { name: 'Tool results', tokens: 210, kind: 'used', isDeferred: false, color: 'x' },
+    { name: 'New thing', tokens: 170, kind: 'used', isDeferred: false, color: 'x' },
+    { name: 'Free space', tokens: 9000, kind: 'free', isDeferred: false, color: 'x' },
+  ] } }, rateLimits: [] } }))
+  on('clock.now', () => ({ value: Date.UTC(2026, 11, 3, 8, 0, 0) }))
+  on('session.root', () => ({ value: 'C:/work/AlphaApp' }))
+  on('fs.read', () => ({ value: undefined }))
+  on('agent.list', () => ({ value: [] }))
+  const ui = await $.ui.mount({ ...BAND, props: props(3) })
+  expect(await ui.find({ type: 'Text', text: /AlphaApp/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /대화 62% · 도구 결과 21% · New thing 17%/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /멀티 / })).toBeUndefined()
+  await ui.unmount()
+})

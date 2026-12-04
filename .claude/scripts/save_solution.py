@@ -62,51 +62,93 @@ _PASTED_RX = re.compile(r"<pasted_content[^>]*>.*?</pasted_content[^>]*>", re.S)
 _COLLAB_ONLY = (".ai-collab/",)          # 협업 검토·보고 문서만 바꾼 커밋 = 해결 근거 아님
 
 
-def _session_commits(since_utc: str, root: Path = None, touched=None, max_count: int = 200, timeout: float = 5.0) -> tuple:
-    """R375 83·84차: 세션 시작(UTC) 이후 커밋 중 **이 세션이 실제로 수정한 파일(touched · file_audit 저장소 상대 경로)과 겹치는 것만** —
-    시간 범위만으로 귀속하면 동시 세션·검토 전용·무관 커밋이 이 세션 해결책이 됐다 (84차 검토). touched 가 None 이면 겹침 검사 없이(시험·수동용) ·
-    빈 집합이면 귀속 없음. 협업 문서만 바꾼 커밋 제외. SessionEnd 동기 훅(30초 제한)이라 개수·시간 상한 · 실패 = 빈 값 (지어내지 않음).
-    반환 (제목 목록, 변경 파일 목록, 커밋 SHA 목록)."""
+def _blob_matches(root: Path, sha: str, path: str, hashes: set, timeout: float) -> bool:
+    """그 커밋의 파일 내용이 이 세션이 file_audit 에 남긴 쓰기 해시(sha256 앞 16)와 같은가 —
+    작업 트리는 CRLF·저장소는 LF 일 수 있어 두 형태 모두 비교 (audit_file_write._sha16 과 같은 계산)."""
+    import subprocess
+    try:
+        blob = subprocess.run(["git", "-C", str(root), "show", f"{sha}:{path}"], capture_output=True, timeout=timeout).stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+    forms = {blob, blob.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")}
+    return any(hashlib.sha256(f).hexdigest()[:16] in hashes for f in forms)
+
+
+def _session_commits(since_utc: str, root: Path = None, touched=None, max_count: int = 200, timeout: float = 5.0,
+                     max_blob_checks: int = 40) -> tuple:
+    """세션 시작(UTC) 이후 커밋 중 이 세션 해결책으로 귀속할 것 (R375 83·84·87차).
+
+    touched = None   : 겹침 검사 없음 (시험·수동용) → 전부 확정
+    touched = set    : 이 세션 수정 파일과 겹치는 커밋만 → 해시 정보가 없으니 **귀속 불확실**
+    touched = dict   : {저장소 상대 경로: 이 세션이 쓴 해시 집합} → 겹치는 파일 중 하나라도 커밋 내용 == 이 세션이 쓴 해시면 확정 ·
+                       아니면(동시 세션이 같은 파일을 뒤에 고침 · 해시 없음 'skip:*' · 확인 상한 초과 · git 실패) 귀속 불확실
+    87차 검토: 파일 교집합만으로는 같은 파일을 고친 동시 세션 커밋까지 귀속됐다 → 확정만 해결책 근거, 불확실은 후보 정보.
+    협업 문서만 바꾼 커밋 제외 · 전체 SHA(%H) · 경로 따옴표 없이(core.quotepath=off · -z) · SessionEnd 동기 훅(30초)이라 개수·시간 상한 ·
+    실패 = 빈 값 (지어내지 않음). 반환 (확정 제목, 확정 파일, 확정 SHA, 불확실 [(SHA, 제목)])."""
     import subprocess
     root = root or ROOT
     if touched is not None and not touched:
-        return [], [], []
+        return [], [], [], []
     try:
-        out = subprocess.run(["git", "-C", str(root), "log", f"--since={since_utc} +0000", f"--max-count={max_count}",
-                              "--format=%x1e%h %s", "--name-only"],
+        out = subprocess.run(["git", "-c", "core.quotepath=off", "-C", str(root), "log", f"--since={since_utc} +0000",
+                              f"--max-count={max_count}", "-z", "--format=%x1e%H %s", "--name-only"],
                              capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout).stdout
     except (OSError, subprocess.SubprocessError):
-        return [], [], []
-    subjects, files, shas = [], [], []
+        return [], [], [], []
+    subjects, files, shas, uncertain = [], [], [], []
+    checks = 0
     for block in out.split("\x1e"):
-        lines = [x for x in block.splitlines() if x.strip()]
-        if not lines:
+        head, _, rest = block.partition("\n")
+        head = head.strip("\x00").strip()
+        if not head:
             continue
-        changed = [x.strip() for x in lines[1:]]
+        changed = [x for x in rest.split("\x00") if x.strip()]
+        changed = [x.strip("\n") for x in changed]
         if not changed or all(x.startswith(_COLLAB_ONLY) for x in changed):
             continue
-        if touched is not None and not (set(changed) & touched):
-            continue
-        subjects.append(lines[0][:200])
-        shas.append(lines[0].split()[0])
+        sha = head.split()[0]
+        if touched is not None:
+            overlap = sorted(set(changed) & set(touched))
+            if not overlap:
+                continue
+            confirmed = False
+            if isinstance(touched, dict):
+                for pth in overlap:
+                    hs = {h for h in touched.get(pth, ()) if h and not h.startswith("skip")}
+                    if not hs or checks >= max_blob_checks:
+                        continue
+                    checks += 1
+                    if _blob_matches(root, sha, pth, hs, timeout):
+                        confirmed = True
+                        break
+            if not confirmed:
+                uncertain.append((sha, head[len(sha):].strip()[:200]))
+                continue
+        subjects.append(head[:200])
+        shas.append(sha)
         files += changed
-    return subjects, sorted(set(files)), shas
+    return subjects, sorted(set(files)), shas, uncertain
 
 
-def _touched_files(c, sid: str, root: Path = None) -> set:
-    """file_audit 의 이 세션 기록 경로 → 저장소 상대 경로 집합 (저장소 밖 경로는 제외)."""
+def _touched_files(c, sid: str, root: Path = None) -> dict:
+    """file_audit 의 이 세션 기록 → {저장소 상대 경로: 이 세션이 쓴 해시 집합} (저장소 밖 경로 제외 · hash 열 없는 옛 DB = 빈 집합)."""
     root = (root or ROOT).resolve()
-    out = set()
+    out: dict = {}
     try:
-        rows = c.execute("SELECT DISTINCT path FROM file_audit WHERE session_id=?", (sid,)).fetchall()
+        rows = c.execute("SELECT path, hash FROM file_audit WHERE session_id=?", (sid,)).fetchall()
     except sqlite3.OperationalError:
-        return out
-    for (pth,) in rows:
+        try:
+            rows = [(p, None) for (p,) in c.execute("SELECT DISTINCT path FROM file_audit WHERE session_id=?", (sid,)).fetchall()]
+        except sqlite3.OperationalError:
+            return out
+    for pth, h in rows:
         try:
             rel = Path(pth).resolve().relative_to(root)
         except (ValueError, OSError):
             continue
-        out.add(str(rel).replace("\\", "/"))
+        s = out.setdefault(str(rel).replace("\\", "/"), set())
+        if h:
+            s.add(str(h))
     return out
 
 
@@ -137,8 +179,10 @@ def _capture_session(session_id: str = None) -> dict:
         activations = c.execute(
             "SELECT name FROM activations WHERE ts >= datetime('now','-2 hours') ORDER BY ts DESC LIMIT 20"
         ).fetchall()
-    subjects, files, shas = _session_commits(str(first_ts), touched=touched) if first_ts else ([], [], [])
+    subjects, files, shas, uncertain = _session_commits(str(first_ts), touched=touched) if first_ts else ([], [], [], [])
     approach = " | ".join(a[0] for a in activations if a[0])[:1500]
+    if uncertain:   # 87차: 귀속 불확실 커밋은 해결책·근거가 아니라 참고 정보로만 (후보)
+        approach = ("귀속 불확실 커밋: " + " · ".join(f"{s[:12]} {t[:60]}" for s, t in uncertain[:5]) + " | " + approach)[:1500]
     solution = " | ".join(subjects)[:2000]
     files_str = ",".join(files)[:1500]
 
@@ -154,54 +198,84 @@ def _capture_session(session_id: str = None) -> dict:
     }
 
 
+def _common_mod():
+    hp = str(ROOT / ".claude" / "hooks" / "prompt")
+    if hp not in sys.path:
+        sys.path.insert(0, hp)
+    import _common   # 등급·지문 정본 (경험 주입·lookup_history·promote 와 같은 계약)
+    return _common
+
+
 def save(data: dict, verified: int = 0, reusable_score: int = 5) -> int | None:
+    """문제 1건 저장 (R375 84 → 87차).
+
+    같은 문제(problem_hash) 재저장:
+      · 해결책 판(solution·files·commands 지문)이 같음 = 같은 내용 → 기록 정보(세션·키워드·접근)만 갱신 · 검증·적용·조회·유형 이력 보존 ·
+        verified·score 는 낮추지 않음
+      · 빈 해결책(근거 없는 자동 재저장) → 기존 해결책·근거 그대로 (빈 값으로 덮지 않음)
+      · 다른 내용 + 기존 행에 이력(verified · apply_count · 결과 기록 · 승격)이 있음 → 기존 행은 그대로 두고 **판 행**으로 새로 저장
+        (problem_hash = 원 해시 + '~' + 판 지문 · 검증·적용·결과 0 에서 시작) — 87차: 다른 해결책이 과거 검증을 물려받던 결함
+      · 다른 내용 + 기존 행에 이력 없음 → 해결책·파일·명령을 **한 출처로 통째** 교체 (빈 칸을 옛 값과 섞지 않음)
+    운영 스키마 변경 없음 (기존 열만 사용)."""
     if not data or not data.get("problem"):
         return None
+    cm = _common_mod()
     ph = hashlib.sha256(data["problem"].encode("utf-8", errors="replace")).hexdigest()[:16]
+    sol, files, cmds = data.get("solution", ""), data.get("files_modified", ""), data.get("commands_run", "")
+    fp = cm.content_fingerprint(sol, files, cmds)
+    meta = (data.get("session_id", _sid()), data.get("category", "general"), data.get("keywords", ""), data.get("approach", ""))
+    insert = ("INSERT INTO problem_solutions (session_id,problem,category,keywords,approach,solution,files_modified,commands_run,"
+              "verified,reusable_score,problem_hash) VALUES(?,?,?,?,?,?,?,?,?,?,?)")
     with sqlite3.connect(str(DB)) as c:
         try:
-            cur = c.execute(
-                # R375 84차: INSERT OR REPLACE 는 같은 problem_hash(UNIQUE) 행을 지우고 새로 넣어 기존 검증·적용·조회·유형 이력이 사라졌다 →
-                #   내용 칸만 갱신 · verified 는 낮추지 않음(MAX) · hit/apply/experience_type/ts 보존
-                """INSERT INTO problem_solutions
-                   (session_id,problem,category,keywords,approach,solution,files_modified,commands_run,verified,reusable_score,problem_hash)
-                   VALUES(?,?,?,?,?,?,?,?,?,?,?)
-                   ON CONFLICT(problem_hash) DO UPDATE SET
-                     session_id=excluded.session_id, category=excluded.category, keywords=excluded.keywords,
-                     approach=excluded.approach,
-                     solution=CASE WHEN excluded.solution <> '' THEN excluded.solution ELSE problem_solutions.solution END,
-                     files_modified=CASE WHEN excluded.files_modified <> '' THEN excluded.files_modified ELSE problem_solutions.files_modified END,
-                     commands_run=CASE WHEN excluded.commands_run <> '' THEN excluded.commands_run ELSE problem_solutions.commands_run END,
-                     verified=MAX(problem_solutions.verified, excluded.verified),
-                     reusable_score=MAX(problem_solutions.reusable_score, excluded.reusable_score)""",
-                (
-                    data.get("session_id", _sid()),
-                    data["problem"],
-                    data.get("category", "general"),
-                    data.get("keywords", ""),
-                    data.get("approach", ""),
-                    data.get("solution", ""),
-                    data.get("files_modified", ""),
-                    data.get("commands_run", ""),
-                    verified,
-                    reusable_score,
-                    ph,
-                ),
-            )
+            have = {r[1] for r in c.execute("PRAGMA table_info(problem_solutions)")}
+            ac = "COALESCE(apply_count,0)" if "apply_count" in have else "0"
+            et = "experience_type" if "experience_type" in have else "NULL"
+            row = c.execute(f"SELECT id, solution, files_modified, commands_run, verified, {ac}, {et} FROM problem_solutions "
+                            "WHERE problem_hash=?", (ph,)).fetchone()
+            if row is None:
+                c.execute(insert, (meta[0], data["problem"], *meta[1:], sol, files, cmds, verified, reusable_score, ph))
+                c.commit()
+                return c.execute("SELECT id FROM problem_solutions WHERE problem_hash=?", (ph,)).fetchone()[0]
+            rid, osol, ofiles, ocmds, over, oapply, otype = row
+            same = cm.content_fingerprint(osol, ofiles, ocmds) == fp
+            empty_new = not (sol or "").strip()
+            if same or empty_new:
+                c.execute("UPDATE problem_solutions SET session_id=?, category=?, keywords=?, approach=?, "
+                          "verified=MAX(verified, ?), reusable_score=MAX(reusable_score, ?) WHERE id=?",
+                          (*meta, verified, reusable_score, rid))
+                c.commit()
+                return rid
+            history = bool(over) or int(oapply or 0) > 0 or (otype or "") in ("PROMOTED", "CORE") or bool(cm.experience_outcomes(rid))
+            if history:
+                vh = f"{ph}~{fp}"
+                vrow = c.execute("SELECT id FROM problem_solutions WHERE problem_hash=?", (vh,)).fetchone()
+                if vrow:
+                    c.execute("UPDATE problem_solutions SET session_id=?, category=?, keywords=?, approach=? WHERE id=?", (*meta, vrow[0]))
+                    c.commit()
+                    return vrow[0]
+                c.execute(insert, (meta[0], data["problem"], *meta[1:], sol, files, cmds, verified, reusable_score, vh))
+                c.commit()
+                return c.execute("SELECT id FROM problem_solutions WHERE problem_hash=?", (vh,)).fetchone()[0]
+            c.execute("UPDATE problem_solutions SET session_id=?, category=?, keywords=?, approach=?, solution=?, files_modified=?, "
+                      "commands_run=?, verified=?, reusable_score=? WHERE id=?",
+                      (*meta, sol, files, cmds, verified, reusable_score, rid))
             c.commit()
-            row = c.execute("SELECT id FROM problem_solutions WHERE problem_hash=?", (ph,)).fetchone()
-            return row[0] if row else cur.lastrowid
+            return rid
         except Exception as e:
             sys.stderr.write(f"[save-solution] {e}\n")
             return None
 
 
-def search(query: str, top_k: int = 5) -> list[dict]:
+def search(query: str, top_k: int = 5, current_project=None) -> list[dict]:
+    """87차: 공통 신뢰·범위 계약 — 보관·폐기(ARCHIVED·STALE) 제외 · 원문/모델 나열(등급 None) 제외 · 다른 프로젝트 marker 기록은
+    검증 등급만 · 결과마다 등급(tier) 표시 · 정렬 = 등급 → 점수 → 최신 (종전: 필터 없이 점수순)."""
     if not DB.exists() or not query:
         return []
     kws = re.findall(r"[가-힣a-zA-Z]{3,}", query)[:5]
     if not kws:
         return []
+    cm = _common_mod()
     where = " OR ".join(
         "keywords LIKE ? OR problem LIKE ? OR category LIKE ?" for _ in kws
     )
@@ -209,24 +283,33 @@ def search(query: str, top_k: int = 5) -> list[dict]:
     for k in kws:
         params.extend([f"%{k}%", f"%{k}%", f"%{k}%"])
     with sqlite3.connect(str(DB)) as c:
+        have = {r[1] for r in c.execute("PRAGMA table_info(problem_solutions)")}
+        ac = "COALESCE(apply_count,0)" if "apply_count" in have else "0"
+        et = "experience_type" if "experience_type" in have else "NULL"
         rows = c.execute(
-            f"""SELECT ts, category, problem, approach, solution, files_modified, reusable_score
-                FROM problem_solutions WHERE {where}
-                ORDER BY reusable_score DESC, ts DESC LIMIT ?""",
-            (*params, top_k),
+            f"""SELECT ts, category, problem, approach, solution, files_modified, reusable_score, id, verified, commands_run,
+                       {ac}, {et}, session_id
+                FROM problem_solutions WHERE ({where})
+                ORDER BY reusable_score DESC, ts DESC LIMIT 200""",
+            params,
         ).fetchall()
-    return [
-        {
-            "ts": r[0],
-            "category": r[1],
-            "problem": r[2][:200],
-            "approach": r[3][:300] if r[3] else "",
-            "solution": r[4][:400] if r[4] else "",
-            "files_modified": r[5][:200] if r[5] else "",
-            "reusable_score": r[6],
-        }
-        for r in rows
-    ]
+    _own, others = cm.project_markers(current_project or ROOT)
+    rank = {"verified": 0, "evidence": 1, "candidate": 2}
+    out = []
+    for r in rows:
+        if (r[11] or "") in ("ARCHIVED", "STALE"):
+            continue
+        tier = cm.experience_tier(r[8], r[2], r[4], r[5], r[9], r[10], r[11], eid=r[7], origin_session=r[12])
+        if tier is None:
+            continue
+        text = ((r[12] or "") + " " + (r[2] or "") + " " + (r[4] or "")).lower()
+        if tier != "verified" and any(m in text for m in others):
+            continue
+        out.append({"id": r[7], "ts": r[0], "category": r[1], "problem": (r[2] or "")[:200],
+                    "approach": r[3][:300] if r[3] else "", "solution": r[4][:400] if r[4] else "",
+                    "files_modified": r[5][:200] if r[5] else "", "reusable_score": r[6], "tier": tier})
+    out.sort(key=lambda d: (rank[d["tier"]], -(d["reusable_score"] or 0)))
+    return out[:top_k]
 
 
 if __name__ == "__main__":
@@ -264,8 +347,9 @@ if __name__ == "__main__":
         query = " ".join(sys.argv[2:])
         results = search(query, top_k=5)
         print(f"## 검색: {query} - {len(results)} 결과")
+        label = {"verified": "검증", "evidence": "근거 있는 후보", "candidate": "후보"}
         for r in results:
-            print(f"\n[{r['category']} - score={r['reusable_score']} - {r['ts']}]")
+            print(f"\n[#{r['id']} {label[r['tier']]} · {r['category']} - score={r['reusable_score']} - {r['ts']}]")
             print(f"  문제: {r['problem']}")
             if r['solution']:
                 print(f"  해결: {r['solution']}")

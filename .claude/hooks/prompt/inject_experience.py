@@ -7,6 +7,7 @@ from __future__ import annotations
 import re
 import sqlite3
 from datetime import datetime
+from pathlib import Path
 
 from _common import Ctx, ROOT, experience_evidence, experience_tier, project_markers
 
@@ -26,6 +27,14 @@ def _extract_keywords(text, top_n=5):
     return [w for w, _ in sorted_w[:top_n]]
 
 
+def _own_db(current_project) -> bool:
+    """읽는 DB 가 현재 프로젝트의 state DB 인가 (DB = <프로젝트>/.claude/state/orca.db)."""
+    try:
+        return bool(current_project) and Path(str(current_project)).resolve() == DB.resolve().parents[2]
+    except (OSError, IndexError):
+        return False
+
+
 def _find_experiences(keywords, top=3, current_project=None):
     """프로젝트 격리 (2026-10-19 #4):
        - PROMOTED/CORE 는 전역 공유
@@ -42,8 +51,9 @@ def _find_experiences(keywords, top=3, current_project=None):
                 "SELECT id, problem, solution, category, reusable_score, verified, hit_count, session_id, experience_type, "
                 f"COALESCE(apply_count, 0), {fcol}, {ccol} "
                 "FROM problem_solutions "
-                "WHERE (verified=1 OR reusable_score >= 8) "
-                "AND (experience_type IS NULL OR experience_type NOT IN ('ARCHIVED','STALE'))"
+                # 87차: 종전 (verified=1 OR score≥8) 이 자동 캡처 후보(verified=0 · score 5)를 빼 «후보 → 검증 → 재사용» 이 시작조차 안 됐다 →
+                #   보관·폐기만 빼고 전부 읽고 등급(experience_tier)·프로젝트 격리로 거른다
+                "WHERE (experience_type IS NULL OR experience_type NOT IN ('ARCHIVED','STALE'))"
             ).fetchall()
     except Exception:
         return []
@@ -63,9 +73,12 @@ def _find_experiences(keywords, top=3, current_project=None):
         exp_type = r[8] or ""
         session = (r[7] or "").lower()
         verified_flag = r[5] or 0
-        tier = experience_tier(r[5], r[1], r[2], r[10] if len(r) > 10 else "", r[11] if len(r) > 11 else "", r[9], exp_type)
+        tier = experience_tier(r[5], r[1], r[2], r[10] if len(r) > 10 else "", r[11] if len(r) > 11 else "", r[9], exp_type,
+                               eid=r[0], origin_session=r[7])
         if tier is None:
             continue                                     # 84차: 원문·모델 나열은 CORE 승격이어도 노출 X (승격 우회 제거)
+        if tier != "verified" and not any(kw in (r[1] or "").lower() for kw in keywords):
+            continue                                     # 87차: 후보는 문제 문장에 질의 낱말이 있어야 (해결책 칸의 긴 커밋 제목 목록만으로 통과 = 오염)
         if tier == "verified":
             if any(m in session or m in text for m in other_project_markers):
                 continue
@@ -82,7 +95,12 @@ def _find_experiences(keywords, top=3, current_project=None):
         if own_markers and any(m in session or m in text for m in own_markers):
             scored.append((s, r + (tier,)))
             continue
-        # 소속 불명 (own_markers 매치 X · other 매치 X) → skip (defect #2 fix)
+        # 87차: 이 DB 가 현재 프로젝트의 것(ROOT == current_project)이면 기록은 이 프로젝트 세션이 남긴 것 — 자동 후보는 세션 ID(uuid)라
+        #   프로젝트 이름이 없어 «소속 불명» 으로 전부 빠졌다 (다른 프로젝트 marker 는 위에서 이미 제외)
+        if _own_db(current_project):
+            scored.append((s, r + (tier,)))
+            continue
+        # 소속 불명 (own_markers 매치 X · other 매치 X · 다른 프로젝트 DB) → skip (defect #2 fix)
         continue
     # R344: 동점 정렬을 hit_count(주입될 때마다 +1 = 노출 수)로 하면 한 번 뽑힌 기록이 계속 뽑히는 자기 강화 고리 →
     #   실제 적용 기록(apply_count · mark-applied) 으로
@@ -123,7 +141,7 @@ def run(ctx: Ctx):
         eid, problem, solution, category, score, verified, hits = row[0], row[1], row[2], row[3], row[4], row[5], row[6]
         exp_type = row[8] if len(row) > 8 else None
         if row[-1] == "verified":
-            status_tag = "[검증완료 ✅ 근거+재사용]"
+            status_tag = "[검증완료 ✅ 근거+독립 성공 기록]"
         elif row[-1] == "evidence":
             status_tag = "[근거 있는 후보]"
         else:
@@ -134,5 +152,5 @@ def run(ctx: Ctx):
         if s_short.strip():
             L.append(f"   → {s_short}")
     L.append("")
-    L.append("*적용 시 `python .claude/scripts/mark-applied.py <id>` · 후보 는 참고만 · 검증완료만 적극 재사용*")
+    L.append("*적용 결과는 `python .claude/scripts/mark-applied.py <id> --result success|fail --evidence <커밋·시험>` · 후보 는 참고만 · 검증완료만 적극 재사용*")
     return "\n".join(L)
