@@ -44,29 +44,40 @@ def worktree_path(repo: Path) -> Path:
     return Path(os.environ.get("ORCH_GATE_WORKTREE") or Path(tempfile.gettempdir()) / f"orch-gate-{tag}")
 
 
-def env_key() -> str:
-    """재사용 조건에 넣는 실행 환경 지문 (R375 리뷰 22:07 · 34d592e7 표적): 실행 파일·파이썬 판·OS + 설치된 패키지(이름=버전) 목록 해시.
-    시험 정책(pytest.ini·perf-budget·시험 코드)은 worktree 트리에 포함돼 트리 지문으로 반영. 원문 대신 해시만 저장 (민감 환경값 X).
-    패키지 목록을 못 읽으면 None = 재사용 금지 (영향 환경 미확정)."""
-    if "v" in _ENV_CACHE:          # 한 프로세스 안에서는 환경이 바뀌지 않음 (패키지 목록 읽기 ≈6초 · 1회만)
-        return _ENV_CACHE["v"]
-    _ENV_CACHE["v"] = _env_key_raw()
-    return _ENV_CACHE["v"]
+def env_key() -> str | None:
+    """재사용 조건에 넣는 실행 환경 지문 (R375 리뷰 22:07 · 34d592e7 표적 · 270dad02 검토):
+    실행 파일·파이썬 판·OS + 설치된 패키지(이름=버전) + 시험 결과에 영향을 주는 환경 변수(ENV_AFFECTING · 값은 해시에만).
+    시험 정책(pytest.ini·perf-budget·시험 코드)은 worktree 트리에 포함돼 트리 지문으로 반영. 원문 저장 X.
+    패키지 목록을 못 읽으면 None = 재사용 금지 (영향 환경 미확정). 패키지 목록만 프로세스당 1회(≈6초) · 환경 변수는 매번 읽음."""
+    import hashlib
+    import platform
+    if "pkgs" not in _ENV_CACHE:
+        _ENV_CACHE["pkgs"] = _packages()
+    pkgs = _ENV_CACHE["pkgs"]
+    if pkgs is None:
+        return None
+    envs = sorted("%s=%s" % (k, v) for k, v in os.environ.items()
+                  if (k in ENV_AFFECTING or k.startswith(ENV_AFFECTING_PREFIX)) and k not in ENV_IGNORED)
+    raw = "|".join([sys.executable, platform.python_version(), platform.platform(terse=True)] + pkgs + envs)
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
 
 
 _ENV_CACHE: dict = {}
 
 
-def _env_key_raw() -> str | None:
-    import hashlib
-    import platform
+def _packages() -> list | None:
     try:
         from importlib import metadata
-        pkgs = sorted("%s==%s" % ((d.metadata.get("Name") or "").lower(), d.version) for d in metadata.distributions())
+        return sorted("%s==%s" % ((d.metadata.get("Name") or "").lower(), d.version) for d in metadata.distributions())
     except Exception:  # noqa: BLE001
         return None
-    raw = "|".join([sys.executable, platform.python_version(), platform.platform(terse=True)] + pkgs)
-    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+
+
+# 시험 수집·실행·게이트 판정에 영향을 주는 환경 변수 (이름 목록 · 값은 해시로만)
+ENV_AFFECTING = ("PYTHONPATH", "PYTHONHASHSEED", "PYTHONUTF8", "PYTHONDONTWRITEBYTECODE", "PYTEST_ADDOPTS",
+                 "PYTEST_PLUGINS", "STATUSLINE_CACHE_SEC", "STATUSLINE_HEAVY_TTL")
+ENV_AFFECTING_PREFIX = ("REGRESSION_GATE_", "ORCH_")
+ENV_IGNORED = ("ORCH_GATE_WORKTREE",)   # 격리 폴더 위치는 시험 결과와 무관
 
 
 def reusable(result: dict | None, tree: str, head: str = "") -> bool:

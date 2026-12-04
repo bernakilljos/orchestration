@@ -123,3 +123,27 @@ def test_env_change_or_unknown_env_blocks_reuse(tmp_path, monkeypatch):
     monkeypatch.setattr(gi, "env_key", lambda: None)                            # 환경 미확정
     assert gi.run(repo, _fake("pass", 0, calls)) == 0 and len(calls) == 3
     assert gi.run(repo, _fake("pass", 0, calls)) == 0 and len(calls) == 4      # None 끼리도 재사용 X
+
+
+def test_real_env_key_tracks_affecting_env_vars_without_raw_values(monkeypatch):
+    """270dad02 검토: mock 이 아닌 실제 env_key — 영향 환경 변수(PYTHONPATH·PYTEST_ADDOPTS·REGRESSION_GATE_*·ORCH_*)가 바뀌면 지문 변경 ·
+    무관 변수·격리 폴더 위치는 무시 · 값 원문이 지문에 남지 않음 · 패키지 목록 미확정 = None."""
+    monkeypatch.setitem(gi._ENV_CACHE, "pkgs", ["pkg==1.0"])
+    for k in list(gi.os.environ):
+        if k in gi.ENV_AFFECTING or k.startswith(gi.ENV_AFFECTING_PREFIX):
+            monkeypatch.delenv(k, raising=False)
+    base = gi.env_key()
+    assert base and len(base) == 16
+    monkeypatch.setenv("UNRELATED_VAR_X", "1")
+    monkeypatch.setenv("ORCH_GATE_WORKTREE", "/somewhere")
+    assert gi.env_key() == base
+    for k, v in (("PYTHONPATH", "secret-path-value"), ("PYTEST_ADDOPTS", "-x"), ("REGRESSION_GATE_FULL", "1"), ("ORCH_SOMETHING", "a")):
+        monkeypatch.setenv(k, v)
+        kk = gi.env_key()
+        assert kk != base and "secret" not in kk
+        monkeypatch.delenv(k)
+        assert gi.env_key() == base
+    monkeypatch.setitem(gi._ENV_CACHE, "pkgs", ["pkg==2.0"])
+    assert gi.env_key() != base
+    monkeypatch.setitem(gi._ENV_CACHE, "pkgs", None)
+    assert gi.env_key() is None

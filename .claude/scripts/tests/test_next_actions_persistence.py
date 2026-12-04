@@ -245,3 +245,27 @@ def test_r375_73_steal_restores_new_holder_and_release_keeps_foreign_lock(tmp_pa
     m._release()
     assert lp.read_text(encoding="ascii") == "3 2.0 other"         # 남의 잠금은 해제가 지우지 않음
     assert not list(tmp_path.glob("*.stale.*"))
+
+
+def test_r375_update_failure_is_reported_and_keeps_existing_content(tmp_path):
+    """270dad02 검토: 잠금·교체 실패 주입 → 호출자(manual-add·answer)가 실패 종료 코드를 받고 · 기존 내용 보존 ·
+    미저장 기록 남음 · 실패 원인이 사라지면 다음 실행에서 정상 기록 (재개)."""
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(tmp_path), PYTHONIOENCODING="utf-8")
+    st = tmp_path / ".claude" / "state"
+    st.mkdir(parents=True)
+    na = st / "next-actions.md"
+    na.write_text("# 수동 지시\n기존 지시\n", encoding="utf-8")
+    lock = st / "next-actions.md.lock"
+    lock.write_text("%d 9999999999 keep" % os.getpid(), encoding="ascii")   # 살아 있는 프로세스(이 시험) 가 잡은 잠금 = 회수 불가
+    code = ("import importlib.util,sys;s=importlib.util.spec_from_file_location('m',sys.argv[1]);m=importlib.util.module_from_spec(s);"
+            "s.loader.exec_module(m);m.LOCK_WAIT_SEC=0.3;sys.argv=['x']+sys.argv[2:];sys.exit(m.main(sys.argv))")
+    r = subprocess.run([sys.executable, "-X", "utf8", "-c", code, str(SCRIPT), "manual-add", "새 지시"], env=env,
+                       capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 1, r.stderr
+    assert "새 지시" not in _utf8(na) and "기존 지시" in _utf8(na)                  # 기존 내용 보존
+    log = tmp_path / ".claude" / "logs" / "next-actions-unsaved.log"
+    assert log.is_file() and "잠금 대기 초과" in log.read_text(encoding="utf-8")
+    lock.unlink()                                                                   # 원인 해소 → 재개
+    r = subprocess.run([sys.executable, "-X", "utf8", str(SCRIPT), "manual-add", "새 지시"], env=env,
+                       capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0 and "새 지시" in _utf8(na) and "기존 지시" in _utf8(na)
