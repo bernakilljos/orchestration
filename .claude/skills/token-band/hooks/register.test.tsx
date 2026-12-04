@@ -20,13 +20,17 @@ const answer = (on: any, at = Date.UTC(2026, 11, 3, 8, 0, 0)) => {
   ] }))
 }
 
-test('띠는 토큰 줄 1줄만 — 서브 줄 없음 · 팀원이 있으면 토큰 줄 끝에 멀티 집계 (2026-12-04 «띠가 3줄»)', async ($, on) => {
+test('maxRows 에 맞춰 줄 수를 넘지 않고 빠진 줄은 집계', async ($, on) => {
   answer(on)
   for (const cap of [1, 2, 3, 6]) {
     const ui = await $.ui.mount({ ...BAND, props: props(cap) })
-    expect(await ui.find({ type: 'Text', text: /토큰/ })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: /서브/ })).toBeUndefined()        // 서브는 상태줄에
-    expect(await ui.find({ type: 'Text', text: /^ · 멀티 2\(실행 1\)$/ })).toBeDefined()
+    const tok = await ui.find({ type: 'Text', text: /토큰/ })
+    expect(tok).toBeDefined()
+    const multi = await ui.find({ type: 'Text', text: /멀티 / })
+    const agg = await ui.find({ type: 'Text', text: /· 멀티 \d/ })
+    if (cap < 3) expect(agg).toBeDefined()
+    else expect(multi).toBeDefined()
+    if (cap < 2) expect(await ui.find({ type: 'Text', text: /· 서브 \d/ })).toBeDefined()
     await ui.unmount()
   }
 })
@@ -38,11 +42,12 @@ test('maxRows 0 이면 띠를 그리지 않는다', async ($, on) => {
   await ui.unmount()
 })
 
-test('좁은 폭에서도 멀티 집계는 줄어들지 않는 칸에 따로 (77차)', async ($, on) => {
+test('좁은 폭·긴 팀원 이름에서도 집계는 줄어들지 않는 칸에 따로 (77차)', async ($, on) => {
   answer(on)
   for (const cols of [24, 40]) {
     const ui = await $.ui.mount({ ...BAND, props: props(1, cols) })
-    expect(await ui.find({ type: 'Text', text: /^ · 멀티 \d\(실행 \d\)$/ })).toBeDefined()   // 본문 Text 에 섞이지 않은 별도 Text
+    const agg = await ui.find({ type: 'Text', text: /^ · 서브 \d · 멀티 \d$/ })
+    expect(agg).toBeDefined()                       // 집계가 본문 Text 안에 섞이지 않은 별도 Text
     await ui.unmount()
   }
 })
@@ -62,10 +67,8 @@ test('칸이 0 이어도 표시는 남긴다 — 상태줄이 칸을 다 먹어 
   answer(on, Date.UTC(2026, 11, 3, 10, 0, 0))   // 앞 시험들의 30초 제한에 안 걸리게
   on('session.id', () => ({ value: 'sid-0' }))
   const writes: string[] = []
-  const bodies: string[] = []
-  on('fs.write', (_$: unknown, e: any) => { writes.push(String(e.path)); bodies.push(String(e.content ?? e.text ?? e.data ?? '')); return { value: undefined } })
+  on('fs.write', (_$: unknown, e: any) => { writes.push(String(e.path)); return { value: undefined } })
   const ui = await $.ui.mount({ ...BAND, props: props(0) })
-  expect(bodies.some(b => b.includes('"drawn":false') && b.includes('"rows":0'))).toBe(true)   // 못 그렸다고 적음 → 상태줄이 토큰 유지
   expect(await ui.find({ type: 'Text', text: /토큰/ })).toBeUndefined()   // 0 칸이면 그리지는 않음
   expect(writes.some(p => p.split('\\').join('/').endsWith('/.claude/state/band-alive-sid-0.json'))).toBe(true)
   await ui.unmount()

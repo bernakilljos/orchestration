@@ -2962,12 +2962,7 @@ def main() -> None:
             import time as _t
             _ap = os.path.join(cwd, ".claude", "state", "band-alive-%s.json" % session_id)
             _band = (_t.time() - os.path.getmtime(_ap)) < BAND_ALIVE_SEC
-            # 2026-12-04 13:18 실측: 띠 칸(maxRows)이 0 이라 못 그린 표시(drawn false)에도 숨겨 토큰이 어디에도 없었다 → 실제로 그렸을 때만
-            #   (drawn 이 없는 옛 표시 {ts} 는 종전대로 그렸다고 본다)
-            if _band:
-                with open(_ap, encoding="utf-8") as _af:
-                    _band = json.load(_af).get("drawn", True) is not False
-        except (OSError, ValueError, AttributeError):
+        except OSError:
             _band = False
     out = [] if _band else [_row("토큰", SEP.join(tok_parts))]
 
@@ -3035,8 +3030,9 @@ def main() -> None:
             os.replace(_tmp, _bl)
         except Exception:  # noqa: BLE001 — 띠 자료 쓰기 실패 = 띠가 «집계 대기» 로 보임 (상태줄 출력은 그대로)
             pass
-    # 2026-12-04 사용자 «서브 멀티는 내려야 · 띠가 3줄»: 띠는 토큰 줄만 — 서브 줄은 띠가 있어도 상태줄에 그대로 (R421 의 서브 이동 철회)
-    if _agent_lines and _agent_lines[0]:
+    if _band:
+        pass
+    elif _agent_lines and _agent_lines[0]:
         out.append(_row("서브", _agent_lines[0]))
         # 2026-10-27 사용자 명시 — continuation 보조 행 정렬 수정 (서브 FREEZE 대상 아님 · 보조 행만)
         # LABEL_WIDTH["서브"]=11 재사용 (하드코딩 X · _row 와 pipe col 매칭)

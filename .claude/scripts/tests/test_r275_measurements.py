@@ -336,7 +336,7 @@ def test_r425_heavy_ttl_cache(monkeypatch, tmp_path):
 
 
 def test_r421_band_hides_token_and_sub_rows(monkeypatch, capsys, tmp_path):
-    """R421: 띠 mod(.claude/skills/token-band)가 살아 있으면 토큰 줄만 숨기고(서브는 2026-12-04 부터 상태줄 유지) band-lines.json 에 서브·fast 를 남김 ·
+    """R421: 띠 mod(.claude/skills/token-band)가 있으면 토큰·서브 줄을 숨기고 band-lines.json 에 서브·fast 를 남김 ·
     STATUSLINE_NO_BAND=1 이면 동결 11줄 그대로 (역검증)."""
     m = _load("sl_r421", KIT / ".claude/scripts/statusline_context.py")
     (tmp_path / ".claude" / "skills" / "token-band").mkdir(parents=True)
@@ -359,20 +359,15 @@ def test_r421_band_hides_token_and_sub_rows(monkeypatch, capsys, tmp_path):
     alive = tmp_path / ".claude" / "state" / "band-alive-t.json"
     alive.write_text("{}", encoding="utf-8")
     out = render(False)
-    # 2026-12-04 사용자 «서브 멀티는 내려야 · 띠가 3줄»: 띠가 떠도 서브 줄은 상태줄에 남는다 (토큰·fast 만 띠로)
-    assert "토큰" not in out and "서브" in out and "fast on" not in out and "이력" in out
+    assert "토큰" not in out and "서브" not in out and "fast on" not in out and "이력" in out
     bl = json.loads((tmp_path / ".claude" / "state" / "band-lines.json").read_text(encoding="utf-8"))
     assert bl["sub"] and "fast on" in bl["fast"]
-    alive.write_text('{"ts": 1, "drawn": false, "rows": 0}', encoding="utf-8")   # 칸 0 이라 못 그림 = 토큰은 상태줄에 (13:18 실측)
-    assert "토큰" in render(False)
-    alive.write_text('{"ts": 1, "drawn": true, "rows": 3}', encoding="utf-8")
-    assert "토큰" not in render(False)
     old = __import__("time").time() - 3600                                # 오래된 표시(띠 꺼짐 · 1시간 전) = 다시 보임
     os.utime(alive, (old, old))
     assert "토큰" in render(False)
     alive.write_text("{}", encoding="utf-8")
     full = render(True)
-    assert "토큰" in full and "서브" in full and len(full.splitlines()) == len(out.splitlines()) + 1
+    assert "토큰" in full and "서브" in full and len(full.splitlines()) == len(out.splitlines()) + 2
 
 
 _W73 = ["토큰", "🧠️ 토큰", "🧠 토큰", "👨‍👩‍👧 가족", "áb", "⚠️", "⚠", "1️⃣", "✅", "😀", "ｗｉｄｅ", "é",
