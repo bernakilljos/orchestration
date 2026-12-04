@@ -59,23 +59,55 @@ def _extract_keywords(text: str, k: int = 8) -> str:
 _PASTED_RX = re.compile(r"<pasted_content[^>]*>.*?</pasted_content[^>]*>", re.S)
 
 
-def _session_commits(since_utc: str, root: Path = None) -> tuple:
-    """R375 83차: 세션 시작(UTC) 이후 이 저장소의 실제 커밋 — (제목 목록, 변경 파일 목록). git 실패 = 빈 값 (지어내지 않음)."""
+_COLLAB_ONLY = (".ai-collab/",)          # 협업 검토·보고 문서만 바꾼 커밋 = 해결 근거 아님
+
+
+def _session_commits(since_utc: str, root: Path = None, touched=None, max_count: int = 200, timeout: float = 5.0) -> tuple:
+    """R375 83·84차: 세션 시작(UTC) 이후 커밋 중 **이 세션이 실제로 수정한 파일(touched · file_audit 저장소 상대 경로)과 겹치는 것만** —
+    시간 범위만으로 귀속하면 동시 세션·검토 전용·무관 커밋이 이 세션 해결책이 됐다 (84차 검토). touched 가 None 이면 겹침 검사 없이(시험·수동용) ·
+    빈 집합이면 귀속 없음. 협업 문서만 바꾼 커밋 제외. SessionEnd 동기 훅(30초 제한)이라 개수·시간 상한 · 실패 = 빈 값 (지어내지 않음).
+    반환 (제목 목록, 변경 파일 목록, 커밋 SHA 목록)."""
     import subprocess
     root = root or ROOT
+    if touched is not None and not touched:
+        return [], [], []
     try:
-        out = subprocess.run(["git", "-C", str(root), "log", f"--since={since_utc} +0000", "--format=%x1e%h %s", "--name-only"],
-                             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=15).stdout
+        out = subprocess.run(["git", "-C", str(root), "log", f"--since={since_utc} +0000", f"--max-count={max_count}",
+                              "--format=%x1e%h %s", "--name-only"],
+                             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout).stdout
     except (OSError, subprocess.SubprocessError):
-        return [], []
-    subjects, files = [], []
+        return [], [], []
+    subjects, files, shas = [], [], []
     for block in out.split("\x1e"):
         lines = [x for x in block.splitlines() if x.strip()]
         if not lines:
             continue
+        changed = [x.strip() for x in lines[1:]]
+        if not changed or all(x.startswith(_COLLAB_ONLY) for x in changed):
+            continue
+        if touched is not None and not (set(changed) & touched):
+            continue
         subjects.append(lines[0][:200])
-        files += lines[1:]
-    return subjects, sorted(set(files))
+        shas.append(lines[0].split()[0])
+        files += changed
+    return subjects, sorted(set(files)), shas
+
+
+def _touched_files(c, sid: str, root: Path = None) -> set:
+    """file_audit 의 이 세션 기록 경로 → 저장소 상대 경로 집합 (저장소 밖 경로는 제외)."""
+    root = (root or ROOT).resolve()
+    out = set()
+    try:
+        rows = c.execute("SELECT DISTINCT path FROM file_audit WHERE session_id=?", (sid,)).fetchall()
+    except sqlite3.OperationalError:
+        return out
+    for (pth,) in rows:
+        try:
+            rel = Path(pth).resolve().relative_to(root)
+        except (ValueError, OSError):
+            continue
+        out.add(str(rel).replace("\\", "/"))
+    return out
 
 
 def _capture_session(session_id: str = None) -> dict:
@@ -101,10 +133,11 @@ def _capture_session(session_id: str = None) -> dict:
         if not problem:
             return {}
         first_ts = c.execute("SELECT MIN(ts) FROM conversations WHERE session_id=?", (sid,)).fetchone()[0]
+        touched = _touched_files(c, sid)
         activations = c.execute(
             "SELECT name FROM activations WHERE ts >= datetime('now','-2 hours') ORDER BY ts DESC LIMIT 20"
         ).fetchall()
-    subjects, files = _session_commits(str(first_ts)) if first_ts else ([], [])
+    subjects, files, shas = _session_commits(str(first_ts), touched=touched) if first_ts else ([], [], [])
     approach = " | ".join(a[0] for a in activations if a[0])[:1500]
     solution = " | ".join(subjects)[:2000]
     files_str = ",".join(files)[:1500]
@@ -117,7 +150,7 @@ def _capture_session(session_id: str = None) -> dict:
         "approach": approach,
         "solution": solution,
         "files_modified": files_str,
-        "commands_run": "",
+        "commands_run": ("commits " + ",".join(shas)) if shas else "",
     }
 
 
@@ -128,9 +161,19 @@ def save(data: dict, verified: int = 0, reusable_score: int = 5) -> int | None:
     with sqlite3.connect(str(DB)) as c:
         try:
             cur = c.execute(
-                """INSERT OR REPLACE INTO problem_solutions
+                # R375 84차: INSERT OR REPLACE 는 같은 problem_hash(UNIQUE) 행을 지우고 새로 넣어 기존 검증·적용·조회·유형 이력이 사라졌다 →
+                #   내용 칸만 갱신 · verified 는 낮추지 않음(MAX) · hit/apply/experience_type/ts 보존
+                """INSERT INTO problem_solutions
                    (session_id,problem,category,keywords,approach,solution,files_modified,commands_run,verified,reusable_score,problem_hash)
-                   VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                   VALUES(?,?,?,?,?,?,?,?,?,?,?)
+                   ON CONFLICT(problem_hash) DO UPDATE SET
+                     session_id=excluded.session_id, category=excluded.category, keywords=excluded.keywords,
+                     approach=excluded.approach,
+                     solution=CASE WHEN excluded.solution <> '' THEN excluded.solution ELSE problem_solutions.solution END,
+                     files_modified=CASE WHEN excluded.files_modified <> '' THEN excluded.files_modified ELSE problem_solutions.files_modified END,
+                     commands_run=CASE WHEN excluded.commands_run <> '' THEN excluded.commands_run ELSE problem_solutions.commands_run END,
+                     verified=MAX(problem_solutions.verified, excluded.verified),
+                     reusable_score=MAX(problem_solutions.reusable_score, excluded.reusable_score)""",
                 (
                     data.get("session_id", _sid()),
                     data["problem"],
@@ -146,7 +189,8 @@ def save(data: dict, verified: int = 0, reusable_score: int = 5) -> int | None:
                 ),
             )
             c.commit()
-            return cur.lastrowid
+            row = c.execute("SELECT id FROM problem_solutions WHERE problem_hash=?", (ph,)).fetchone()
+            return row[0] if row else cur.lastrowid
         except Exception as e:
             sys.stderr.write(f"[save-solution] {e}\n")
             return None

@@ -23,12 +23,13 @@ def _db(tmp: Path) -> Path:
         (1, "s-x", '<pasted_content id="1">회귀 게이트 메모리 분할 실행</pasted_content>', "claude | codex | claude", "", "", 1, 10),   # 붙여 넣은 원문 + 모델 나열
         (2, "s-x", "회귀 게이트 메모리 분할 실행 실패 원인", "claude | codex", "", "", 1, 10),                                          # 모델 나열
         (3, "s-x", "회귀 게이트 메모리 분할 실행 nodeid 불일치", "수집 nodeid 와 실행 nodeid 를 정확 비교하도록 _pytest_chunked 수정",
-         ".claude/scripts/lib/independent_verifier.py", "pytest tests/test_r375j_memory_admission.py", 1, 9),                         # 근거 있는 검증
+         ".claude/scripts/lib/independent_verifier.py", "pytest tests/test_r375j_memory_admission.py", 1, 9),                         # 근거 있는 검증 (+재사용 아래)
         (4, "s-x", "회귀 게이트 메모리 분할 실행 시간 초과", "기한을 단일 monotonic 으로 통일하고 대기 상한을 남은 시간과 비교", "", "", 1, 9),  # 근거 없음
     ]
     for rid, sid, prob, sol, files, cmds, ver, score in rows:
         c.execute("INSERT INTO problem_solutions (id, session_id, problem, solution, files_modified, commands_run, verified, reusable_score, category) "
                   "VALUES (?,?,?,?,?,?,?,?, 'dev')", (rid, sid, prob, sol, files, cmds, ver, score))
+    c.execute("UPDATE problem_solutions SET apply_count=2 WHERE id=3")                  # 84차: 검증완료 = 근거 + 실제 재사용 기록
     c.commit()
     c.close()
     return db
@@ -102,6 +103,8 @@ def test_r375_83_save_solution_uses_real_commits_and_strips_pasted(tmp_path, mon
     c = sqlite3.connect(db)
     c.execute("CREATE TABLE conversations (session_id TEXT, role TEXT, turn INTEGER, content TEXT, ts TEXT DEFAULT CURRENT_TIMESTAMP)")
     c.execute("CREATE TABLE activations (name TEXT, ts TEXT DEFAULT CURRENT_TIMESTAMP)")
+    c.execute("CREATE TABLE file_audit (session_id TEXT, path TEXT, ts TEXT)")
+    c.execute("INSERT INTO file_audit VALUES ('s1', ?, '2000-01-01')", (str(repo / "a.py"),))         # 84차: 이 세션이 실제 수정한 파일
     c.execute("INSERT INTO conversations (session_id, role, turn, content, ts) VALUES ('s1','user',1,?, '2000-01-01 00:00:00')",
               ('<pasted_content id="1">긴 인계문 claude codex</pasted_content> 회귀 게이트 분할 실행 고쳐줘',))
     c.execute("INSERT INTO conversations (session_id, role, turn, content, ts) VALUES ('s2','user',1,?, '2000-01-01 00:00:00')",
@@ -118,3 +121,53 @@ def test_r375_83_save_solution_uses_real_commits_and_strips_pasted(tmp_path, mon
     monkeypatch.setattr(ss, "ROOT", tmp_path / "없는저장소")
     d = ss._capture_session("s1")
     assert d["solution"] == "" and _common.experience_evidence(d["problem"], d["solution"], d["files_modified"])[0] is False
+
+
+def test_r375_84_tiers_attribution_and_history_preserved(tmp_path, monkeypatch):
+    """84차 P0: 등급 — 근거만 = «근거 있는 후보» · 근거+재사용 기록 = «검증완료» · CORE 승격이어도 원문/모델 나열은 노출 X ·
+    커밋 귀속 = 이 세션 수정 파일과 겹치는 커밋만 (동시 세션 커밋·검토 문서 전용 커밋 제외) · 재저장이 검증·적용·조회 이력을 덮지 않음."""
+    import importlib.util
+    import subprocess
+    t = _common.experience_tier
+    assert t(1, "문제", "실제 해결 설명", "a.py", "", 0) == "evidence"
+    assert t(1, "문제", "실제 해결 설명", "a.py", "", 3) == "verified"
+    assert t(0, "문제", "실제 해결 설명", "a.py", "", 3) == "evidence"
+    assert t(1, '<pasted_content id="1">x</pasted_content>', "claude | codex", "", "", 9, "CORE") is None
+    spec = importlib.util.spec_from_file_location("ss84", ROOT / ".claude" / "scripts" / "save_solution.py")
+    ss = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ss)
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    g = lambda *a: subprocess.run(["git", "-C", str(repo), *a], capture_output=True, text=True, check=True)
+    g("init", "-q")
+    g("config", "user.email", "t@t")
+    g("config", "user.name", "t")
+    for name, msg in (("mine.py", "fix: 내 세션 수정"), ("other.py", "fix: 동시 세션 수정")):
+        (repo / name).write_text("x\n", encoding="utf-8")
+        g("add", name)
+        g("commit", "-qm", msg)
+    (repo / ".ai-collab").mkdir()
+    (repo / ".ai-collab" / "r.md").write_text("검토\n", encoding="utf-8")
+    g("add", ".")
+    g("commit", "-qm", "review: 검토 문서만")
+    subj, files, shas = ss._session_commits("2000-01-01 00:00:00", root=repo, touched={"mine.py", ".ai-collab/r.md"})
+    assert subj == [s for s in subj if "내 세션" in s] and len(subj) == 1 and files == ["mine.py"] and len(shas) == 1
+    assert ss._session_commits("2000-01-01 00:00:00", root=repo, touched=set()) == ([], [], [])
+    db = tmp_path / "orca.db"
+    c = sqlite3.connect(db)
+    c.execute("CREATE TABLE problem_solutions (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT DEFAULT CURRENT_TIMESTAMP, session_id TEXT, problem TEXT, "
+              "category TEXT, keywords TEXT, approach TEXT, solution TEXT, files_modified TEXT, commands_run TEXT, verified INTEGER DEFAULT 0, "
+              "reusable_score INTEGER DEFAULT 5, problem_hash TEXT UNIQUE, hit_count INTEGER DEFAULT 0, last_hit_ts TEXT, experience_type TEXT, "
+              "apply_count INTEGER DEFAULT 0, last_apply_ts TEXT)")
+    c.commit()
+    c.close()
+    monkeypatch.setattr(ss, "DB", db)
+    data = {"session_id": "s1", "problem": "같은 문제", "solution": "첫 해결", "files_modified": "a.py"}
+    rid = ss.save(data, verified=1, reusable_score=9)
+    c = sqlite3.connect(db)
+    c.execute("UPDATE problem_solutions SET hit_count=7, apply_count=2, experience_type='PROMOTED' WHERE id=?", (rid,))
+    c.commit()
+    rid2 = ss.save({**data, "solution": "", "files_modified": ""}, verified=0, reusable_score=5)   # 같은 문제 자동 재저장 (근거 없음)
+    row = c.execute("SELECT id, verified, reusable_score, hit_count, apply_count, experience_type, solution, files_modified "
+                    "FROM problem_solutions").fetchall()
+    assert rid2 == rid and row == [(rid, 1, 9, 7, 2, "PROMOTED", "첫 해결", "a.py")]           # 이력·근거 보존 (종전 REPLACE 는 전부 초기화)

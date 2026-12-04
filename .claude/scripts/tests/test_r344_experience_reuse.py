@@ -38,12 +38,12 @@ def test_single_word_overlap_not_injected_and_apply_beats_hits(tmp_path, monkeyp
     got = ie._find_experiences(["회귀", "게이트", "claude", "메모리"], top=3, current_project="C:/pjt/orchestration_v1")
     ids = [r[0] for r in got]
     assert 1 not in ids                     # 무관 기록(낱말 1개 일치) 제외
-    assert ids[:2] == [2, 3]                # 같은 관련도면 노출 수(900) 가 아니라 실제 적용(5) 이 앞
+    assert ids[0] == 2                      # 같은 관련도면 노출 수(900) 가 아니라 실제 적용(5) 이 앞 (84차: 재사용 기록 없는 3 은 «검증» 아님)
 
 
 def test_notification_prompt_skipped_without_hit_update(tmp_path, monkeypatch):
     db = _db(tmp_path, [(2, "회귀 게이트 메모리 대기", "x", "perf", 9, 1, 3, "", None, 0)])
-    sqlite3.connect(db).execute("UPDATE problem_solutions SET files_modified='lib/x.py' WHERE id=2").connection.commit()   # 83차: 근거
+    sqlite3.connect(db).execute("UPDATE problem_solutions SET files_modified='lib/x.py', apply_count=1 WHERE id=2").connection.commit()   # 83·84차: 근거+재사용
     monkeypatch.setattr(ie, "DB", db)
     ctx = SimpleNamespace(payload={"prompt": "<task-notification>\n<task-id>abc</task-id> 회귀 게이트 메모리 완료"},
                           project_dir="C:/pjt/orchestration_v1")

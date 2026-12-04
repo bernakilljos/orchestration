@@ -8,7 +8,7 @@ import re
 import sqlite3
 from datetime import datetime
 
-from _common import Ctx, ROOT, experience_evidence, project_markers
+from _common import Ctx, ROOT, experience_evidence, experience_tier, project_markers
 
 
 DB = ROOT / ".claude" / "state" / "orca.db"
@@ -63,22 +63,15 @@ def _find_experiences(keywords, top=3, current_project=None):
         exp_type = r[8] or ""
         session = (r[7] or "").lower()
         verified_flag = r[5] or 0
-        is_core = exp_type in ("PROMOTED", "CORE")
-        if is_core:
-            # CORE 승격 적합성 전제 (승격 자체가 공유 승인)
-            scored.append((s, r))
-            continue
-        if verified_flag == 1:
-            # 83차: verified 깃발만으로 «검증» 이 아님 — 실제 근거가 없으면 후보로 낮춰 프로젝트 격리 규칙(아래)을 그대로 적용
-            ok, _why = experience_evidence(r[1], r[2], r[10] if len(r) > 10 else "", r[11] if len(r) > 11 else "", r[9])
-            if not ok:
-                verified_flag = 0
-        if verified_flag == 1:
-            # 검증된 지식은 전역 (단 명시된 다른 프로젝트 marker 는 제외)
+        tier = experience_tier(r[5], r[1], r[2], r[10] if len(r) > 10 else "", r[11] if len(r) > 11 else "", r[9], exp_type)
+        if tier is None:
+            continue                                     # 84차: 원문·모델 나열은 CORE 승격이어도 노출 X (승격 우회 제거)
+        if tier == "verified":
             if any(m in session or m in text for m in other_project_markers):
                 continue
             scored.append((s, r + ("verified",)))
             continue
+        # 근거만 있거나 없음 = 후보 규칙(프로젝트 격리)
         # verified=0 : strict project match 필요
         if not current_project:
             # current_project 모름 → verified 아닌 경험 skip (안전)
@@ -86,8 +79,8 @@ def _find_experiences(keywords, top=3, current_project=None):
         if any(m in session or m in text for m in other_project_markers):
             continue
         # 자기 프로젝트 marker 포함 or kit (orchestration) 공통일 때만 통과
-        if own_markers and any(m in session or m in text for m in own_markers) and experience_evidence(r[1], r[2], r[10] if len(r) > 10 else "", r[11] if len(r) > 11 else "", r[9])[1] not in ("문제가 붙여 넣은 원문", "해결책 내용 없음(모델 이름 나열)"):
-            scored.append((s, r + ("candidate",)))
+        if own_markers and any(m in session or m in text for m in own_markers):
+            scored.append((s, r + (tier,)))
             continue
         # 소속 불명 (own_markers 매치 X · other 매치 X) → skip (defect #2 fix)
         continue
@@ -129,10 +122,10 @@ def run(ctx: Ctx):
     for i, row in enumerate(exps, 1):
         eid, problem, solution, category, score, verified, hits = row[0], row[1], row[2], row[3], row[4], row[5], row[6]
         exp_type = row[8] if len(row) > 8 else None
-        if exp_type in ("PROMOTED", "CORE"):
-            status_tag = "[CORE 승격]"
-        elif row[-1] == "verified":
-            status_tag = "[검증완료 ✅]"
+        if row[-1] == "verified":
+            status_tag = "[검증완료 ✅ 근거+재사용]"
+        elif row[-1] == "evidence":
+            status_tag = "[근거 있는 후보]"
         else:
             status_tag = "[후보 ⭐ 미검증]"
         p_short = (problem or "")[:80].replace("\n", " ")

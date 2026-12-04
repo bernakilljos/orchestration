@@ -522,6 +522,21 @@ def experience_evidence(problem, solution, files="", commands="", apply_count=0)
     return True, ""
 
 
+def experience_tier(verified, problem, solution, files="", commands="", apply_count=0, exp_type=None):
+    """84차: 표시 등급 정본 — «검증완료» 는 verified + 근거 + 실제 재사용 기록(apply_count>0) 일 때만 · 근거만 있으면 «근거 있는 후보» ·
+    근거 없으면 «후보» · 원문/모델 나열은 None(노출 X). CORE/PROMOTED 승격도 같은 근거 검사 (승격 자체를 근거로 보지 않음 —
+    승격 경로 promote-experience 가 노출 기반 verified 를 입력으로 썼다).
+    한계: verified 깃발을 세운 주체(독립 검토 여부)는 원장에 기록되지 않음 → 독립 승인 경로는 미구현 [미검증]."""
+    ok, why = experience_evidence(problem, solution, files, commands, apply_count)
+    if why in ("문제가 붙여 넣은 원문", "해결책 내용 없음(모델 이름 나열)"):
+        return None
+    if ok and verified and int(apply_count or 0) > 0:
+        return "verified"
+    if ok:
+        return "evidence"
+    return "candidate"
+
+
 def project_markers(current_project):
     """프로젝트 격리 marker — 현재 프로젝트 폴더 이름 + 등록된 전파 대상(.claude/state/merge-targets.txt)·kit 이름에서 동적으로
     (종전: ifrs·icmai·orchestration 제품 이름 하드코딩). 반환 (own, others) — 소문자 이름 집합."""
