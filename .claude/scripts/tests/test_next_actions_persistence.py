@@ -315,3 +315,51 @@ def test_r375_stop_paths_and_replace_failure_are_consumed_by_next_session(tmp_pa
     assert "저장 실패 2건" in txt and "기존 지시" in txt                                 # 다음 세션 자동 소비
     assert m.set_block("goals", "새 목표 블록") is True                                   # 원인 해소 후 정상 저장
     assert "저장 실패" not in m.resume_text(3600)                                         # 경고 사라짐
+
+
+def test_r375_unsaved_warning_edge_cases(tmp_path, monkeypatch):
+    """8aef8f89 검토: ① 같은 초 안 성공 직후 실패도 경고 (정밀 시각) ② next-actions.md 가 없는 최초 저장 실패도 경고 ·
+    resume-last-24h 의 «빈 이력 + 파일 없음» 조기 반환 경로에서도 전달 ③ 다른 블록(answer) 성공이 goals 실패를 숨기지 않음 ·
+    같은 블록 성공 뒤에만 소멸."""
+    m = _load_module(tmp_path, monkeypatch)
+    st = tmp_path / ".claude" / "state"
+    st.mkdir(parents=True, exist_ok=True)
+    lock = m._lock_path()
+    monkeypatch.setattr(m, "LOCK_WAIT_SEC", 0.1)
+    # ② 최초 저장 실패 (파일 없음)
+    lock.write_text("%d 9999999999 keep" % os.getpid(), encoding="ascii")
+    assert m.set_block("goals", "G1") is False
+    lock.unlink()
+    assert not m.OUT.exists()
+    t = m.resume_text(3600)
+    assert "저장 실패 1건" in t and "[goals]" in t
+    # ③ 다른 블록 성공은 goals 실패를 가리지 않음
+    assert m.set_block("answer", "A1") is True
+    assert "저장 실패 1건" in m.resume_text(3600)
+    # ① 같은 초: goals 성공 직후 goals 실패
+    assert m.set_block("goals", "G2") is True
+    assert "저장 실패" not in m.resume_text(3600)
+    lock.write_text("%d 9999999999 keep" % os.getpid(), encoding="ascii")
+    assert m.set_block("goals", "G3") is False
+    lock.unlink()
+    assert "저장 실패 1건" in m.resume_text(3600)
+    assert m.set_block("goals", "G4") is True
+    assert "저장 실패" not in m.resume_text(3600)
+
+
+def test_r375_resume_entry_path_surfaces_first_save_failure(tmp_path):
+    """8aef8f89 검토: 실제 resume 진입 경로 — 이력 없음 + next-actions.md 없음 + 미저장 기록만 있음 → 세션 시작 주입에 경고가 나와야 함."""
+    import shutil
+    sd = tmp_path / ".claude" / "scripts"
+    sd.mkdir(parents=True)
+    for n in ("resume-last-24h.py", "auto-save-next-actions.py"):
+        shutil.copy(ROOT / ".claude" / "scripts" / n, sd / n)
+    (tmp_path / ".claude" / "state").mkdir()
+    lg = tmp_path / ".claude" / "logs"
+    lg.mkdir()
+    (lg / "next-actions-unsaved.log").write_text(
+        "[2026-12-05T01:00:00] ts=%.6f block=goals pid=1 cmd=goals 미저장: 잠금 대기 초과\n" % time.time(), encoding="utf-8")
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(tmp_path), PYTHONIOENCODING="utf-8")
+    r = subprocess.run([sys.executable, "-X", "utf8", str(sd / "resume-last-24h.py")], env=env, capture_output=True,
+                       text=True, encoding="utf-8", errors="replace", timeout=120)
+    assert "저장 실패 1건" in r.stdout, (r.stdout[-800:], r.stderr[-800:])

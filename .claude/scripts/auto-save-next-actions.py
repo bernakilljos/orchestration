@@ -214,24 +214,51 @@ def _sha(b: bytes) -> str:
     return hashlib.sha256(b).hexdigest()
 
 
-def _unsaved(reason: str) -> None:
-    """R375 리뷰(34d592e7 표적): 갱신 실패가 Stop 경로(answer·goals)에서 조용히 사라지지 않게 미저장 기록을 남긴다
-    (원장·기존 내용은 그대로 · 사유·명령·시각만 · 내용 원문 저장 X)."""
+def _unsaved_log() -> Path:
+    return OUT.parent.parent / "logs" / "next-actions-unsaved.log"
+
+
+def _saved_meta_path() -> Path:
+    return OUT.with_name("next-actions.saved.json")
+
+
+def _unsaved(reason: str, label: str = "?") -> None:
+    """R375 리뷰(34d592e7 표적·8aef8f89 검토): 갱신 실패가 Stop 경로(answer·goals)에서 조용히 사라지지 않게 미저장 기록을 남긴다
+    (원장·기존 내용은 그대로 · 사유·명령·블록·정밀 시각만 · 내용 원문 저장 X)."""
     try:
-        log = OUT.parent.parent / "logs" / "next-actions-unsaved.log"
+        log = _unsaved_log()
         log.parent.mkdir(parents=True, exist_ok=True)
         with open(log, "a", encoding="utf-8") as f:
-            f.write(f"[{time.strftime('%Y-%m-%dT%H:%M:%S')}] pid={os.getpid()} cmd={' '.join(sys.argv[1:2]) or 'answer'} 미저장: {reason}\n")
+            f.write(f"[{time.strftime('%Y-%m-%dT%H:%M:%S')}] ts={time.time():.6f} block={label} pid={os.getpid()} "
+                    f"cmd={' '.join(sys.argv[1:2]) or 'answer'} 미저장: {reason}\n")
     except OSError:
         pass
 
 
-def update(mutate) -> bool:
-    """mutate(manual, blocks) -> (manual, blocks). 잠금 안에서 최신 내용 위에 적용. 실패 = False + 미저장 기록."""
+def _mark_saved(label: str) -> None:
+    """블록별 마지막 성공 시각(정밀) — 다른 블록의 성공이 이 블록의 미복구 실패를 가리지 않게 (8aef8f89 검토)."""
+    mp = _saved_meta_path()
+    try:
+        try:
+            meta = json.loads(mp.read_text(encoding="utf-8"))
+            meta = meta if isinstance(meta, dict) else {}
+        except (OSError, ValueError):
+            meta = {}
+        meta[label] = time.time()
+        tmp = mp.with_name(f"{mp.name}.{os.getpid()}.tmp")
+        tmp.write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, mp)
+    except OSError:
+        pass
+
+
+def update(mutate, label: str = "?") -> bool:
+    """mutate(manual, blocks) -> (manual, blocks). 잠금 안에서 최신 내용 위에 적용. 실패 = False + 미저장 기록.
+    label = 바꾸는 블록 이름 (answer·goals·collab·manual) — 성공 시 그 블록의 마지막 성공 시각 기록."""
     OUT.parent.mkdir(parents=True, exist_ok=True)
     if not _acquire():
         print("[next-actions] 잠금 대기 초과 — 이번 갱신 건너뜀 (기존 내용 유지)", file=sys.stderr)
-        _unsaved("잠금 대기 초과")
+        _unsaved("잠금 대기 초과", label)
         return False
     try:
         for _ in range(3):
@@ -247,21 +274,23 @@ def update(mutate) -> bool:
                 continue
             if new.replace("\r\n", "\n") == read_robust().replace("\r\n", "\n"):   # R364: write_text 가 Windows 에서 CRLF 로 써 늘 «다름» → 매번 재기록·mtime 최신 (24h 조건 무력화)
                 tmp.unlink(missing_ok=True)
+                _mark_saved(label)
                 return True
             # 2026-12-04 회귀 게이트 부하 중 동시 쓰기 시험 간헐 실패: Windows 는 다른 프로세스가 OUT 을 읽는 순간
             #   os.replace 가 PermissionError(공유 위반) — 종전엔 잡지 않아 프로세스가 죽고 그 지시가 사라졌다 → 짧게 재시도
             for i in range(40):
                 try:
                     os.replace(tmp, OUT)
+                    _mark_saved(label)
                     return True
                 except PermissionError:
                     time.sleep(0.05 * (1 + i % 4))
             tmp.unlink(missing_ok=True)
             print("[next-actions] 파일 교체가 계속 거부돼 갱신 건너뜀 (기존 내용 유지)", file=sys.stderr)
-            _unsaved("파일 교체 거부(공유 위반) 재시도 소진")
+            _unsaved("파일 교체 거부(공유 위반) 재시도 소진", label)
             return False
         print("[next-actions] 동시 변경이 계속돼 갱신 건너뜀 (기존 내용 유지)", file=sys.stderr)
-        _unsaved("동시 변경 반복")
+        _unsaved("동시 변경 반복", label)
         return False
     finally:
         _release()
@@ -274,38 +303,56 @@ def set_block(name: str, body: str | None) -> bool:
         else:
             blocks.pop(name, None)
         return manual, blocks
-    return update(_m)
+    return update(_m, name)
 
 
 # ── 재개용 텍스트 (resume-last-24h.py) ───────────────────────────────
 def unsaved_since_last_write() -> list:
-    """마지막 성공 저장(next-actions.md 수정 시각) 이후의 미저장 기록 줄 (없으면 [])."""
-    log = OUT.parent.parent / "logs" / "next-actions-unsaved.log"
+    """블록별 마지막 성공 이후의 미저장 기록 줄 (없으면 []) — 8aef8f89 검토:
+    정밀 시각(ts=) 비교(같은 초 성공 직후 실패 누락 X) · 다른 블록 성공은 이 블록 실패를 지우지 않음 ·
+    옛 형식 줄(ts·block 없음)은 파일 수정 시각을 기준으로 · next-actions.md 가 아직 없어도(최초 저장 실패) 반환."""
+    log = _unsaved_log()
     try:
-        last_ok = OUT.stat().st_mtime if OUT.exists() else 0.0
-        if not log.is_file() or log.stat().st_mtime <= last_ok:
+        if not log.is_file():
             return []
+        try:
+            meta = json.loads(_saved_meta_path().read_text(encoding="utf-8"))
+            meta = meta if isinstance(meta, dict) else {}
+        except (OSError, ValueError):
+            meta = {}
+        file_ok = OUT.stat().st_mtime if OUT.exists() else 0.0
         rows = []
         for ln in log.read_text(encoding="utf-8", errors="replace").splitlines():
-            m = re.match(r"\[(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})\]", ln)
-            if m and time.mktime(time.strptime(m.group(1), "%Y-%m-%dT%H:%M:%S")) > last_ok:
-                rows.append(ln.split("미저장:", 1)[-1].strip() + " @" + m.group(1)[5:16].replace("T", " "))
+            m = re.match(r"\[(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})\](?: ts=([0-9.]+))?(?: block=(\S+))?", ln)
+            if not m:
+                continue
+            ts = float(m.group(2)) if m.group(2) else time.mktime(time.strptime(m.group(1), "%Y-%m-%dT%H:%M:%S"))
+            label = m.group(3) or "?"
+            ok = float(meta[label]) if label in meta else (file_ok if label == "?" else 0.0)
+            if ts > ok:
+                rows.append(("[%s] " % label if label != "?" else "") + ln.split("미저장:", 1)[-1].strip()
+                            + " @" + m.group(1)[5:16].replace("T", " "))
         return rows[-20:]
     except (OSError, ValueError):
         return []
 
 
+def _unsaved_warning(rows: list) -> str:
+    return ("### ⚠ 지난 세션의 «이어서 할 일» 저장 실패 %d건 (블록별 마지막 성공 저장 이후 · 최근: %s)\n"
+            "아래 목록은 실패 직전 상태일 수 있다 — 직전 대화 기록·git log 로 마지막 작업을 확인하고 이어서 진행 "
+            "(같은 블록 저장이 성공하면 이 경고는 사라진다 · 경고 표시 ≠ 작업 재개 완료)" % (len(rows), rows[-1]))
+
+
 def resume_text(max_age_sec: float) -> str:
     """수동 지시는 나이와 무관하게 항상 · 자동 블록은 max_age 안일 때만."""
     if not OUT.exists():
-        return ""
+        warn0 = unsaved_since_last_write()   # 8aef8f89 검토: 최초 저장부터 실패해 파일이 없어도 경고는 전달
+        return _unsaved_warning(warn0) if warn0 else ""
     manual, blocks = parse(read_robust())
     out = []
     warn = unsaved_since_last_write()
     if warn:   # R375 리뷰(b9c3a8a9 검토): 저장 실패를 다음 세션이 자동으로 이어받음 — 아래 목록이 지난 세션 마지막 상태보다 오래됐을 수 있음
-        out.append("### ⚠ 지난 세션의 «이어서 할 일» 저장 실패 %d건 (마지막 성공 저장 이후 · 최근: %s)\n"
-                   "아래 목록은 실패 직전 상태일 수 있다 — 직전 대화 기록·git log 로 마지막 작업을 확인하고 이어서 진행 "
-                   "(다음 저장이 성공하면 이 경고는 사라진다)" % (len(warn), warn[-1]))
+        out.append(_unsaved_warning(warn))
     if manual.strip():
         out.append("### 수동 작업 지시 (사람이 남김 · 오래돼도 유지)\n" + manual.strip())
     try:
@@ -408,9 +455,9 @@ def main(argv) -> int:
         line = " ".join(argv[2:]).strip()
         if not line:
             return 2
-        return 0 if update(lambda m, b: ((m + "\n" if m else "") + line, b)) else 1
+        return 0 if update(lambda m, b: ((m + "\n" if m else "") + line, b), "manual") else 1
     if cmd == "manual-clear":
-        return 0 if update(lambda m, b: ("", b)) else 1
+        return 0 if update(lambda m, b: ("", b), "manual") else 1
     if cmd == "show":
         sys.stdout.write(read_robust())
         return 0

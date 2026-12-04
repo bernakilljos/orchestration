@@ -180,7 +180,9 @@ def main():
     body = "\n".join(p for p in parts if p).strip()
     # 2026-11-12 (R245): 이력이 비어 있으면(새 DB·다른 머신) next-actions 에 할 일이 있어도 아무것도 주입하지 않고
     #   끝났다 — 이어서 할 일이 있으면 본문이 없어도 진행한다.
-    if not body and not (ROOT / ".claude" / "state" / "next-actions.md").is_file():
+    # 8aef8f89 검토: 최초 저장부터 실패해 next-actions.md 가 없어도 미저장 기록이 있으면 경고를 전달해야 한다
+    if (not body and not (ROOT / ".claude" / "state" / "next-actions.md").is_file()
+            and not (ROOT / ".claude" / "logs" / "next-actions-unsaved.log").is_file()):
         return  # 복구할 거 없음
     body = _sanitize(body)[:MAX_CHARS]
     header = f"# 자동 복구 (최근 {CUTOFF_HOURS}h · resume-last-24h.py)\n"
