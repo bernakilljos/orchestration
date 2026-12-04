@@ -2962,7 +2962,12 @@ def main() -> None:
             import time as _t
             _ap = os.path.join(cwd, ".claude", "state", "band-alive-%s.json" % session_id)
             _band = (_t.time() - os.path.getmtime(_ap)) < BAND_ALIVE_SEC
-        except OSError:
+            # 2026-12-04 13:18 실측: 띠 칸(maxRows)이 0 이라 못 그린 표시(drawn false)에도 숨겨 토큰이 어디에도 없었다 → 실제로 그렸을 때만
+            #   (drawn 이 없는 옛 표시 {ts} 는 종전대로 그렸다고 본다)
+            if _band:
+                with open(_ap, encoding="utf-8") as _af:
+                    _band = json.load(_af).get("drawn", True) is not False
+        except (OSError, ValueError, AttributeError):
             _band = False
     out = [] if _band else [_row("토큰", SEP.join(tok_parts))]
 

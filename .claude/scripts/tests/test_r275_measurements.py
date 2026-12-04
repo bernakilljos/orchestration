@@ -363,6 +363,10 @@ def test_r421_band_hides_token_and_sub_rows(monkeypatch, capsys, tmp_path):
     assert "토큰" not in out and "서브" in out and "fast on" not in out and "이력" in out
     bl = json.loads((tmp_path / ".claude" / "state" / "band-lines.json").read_text(encoding="utf-8"))
     assert bl["sub"] and "fast on" in bl["fast"]
+    alive.write_text('{"ts": 1, "drawn": false, "rows": 0}', encoding="utf-8")   # 칸 0 이라 못 그림 = 토큰은 상태줄에 (13:18 실측)
+    assert "토큰" in render(False)
+    alive.write_text('{"ts": 1, "drawn": true, "rows": 3}', encoding="utf-8")
+    assert "토큰" not in render(False)
     old = __import__("time").time() - 3600                                # 오래된 표시(띠 꺼짐 · 1시간 전) = 다시 보임
     os.utime(alive, (old, old))
     assert "토큰" in render(False)

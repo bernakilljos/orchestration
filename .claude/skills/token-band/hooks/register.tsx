@@ -13,6 +13,7 @@ const HOUR = 3_600_000
 const FIVE_MIN = 300_000
 const tick = atom({ plugin: 'token-band', key: 'tick' } as const, 0)
 let lastBeat = 0 // 띠 표시(band-alive-<세션>.json)를 마지막으로 쓴 시각 (ms)
+let lastDrawn: boolean | null = null // 마지막으로 적은 «그렸나» — 바뀌면 바로 다시 쓴다
 
 const bar = (pct: number, w = 8) => {
   const p = Math.max(0, Math.min(100, pct))
@@ -122,11 +123,17 @@ export const register: Register = on => {
     //   (종전엔 폴더만 보고 숨겨, mod 를 아직 안 읽은 세션은 토큰이 어디에도 안 보였다). 30초에 한 번만 쓴다.
     //   칸(maxRows) 검사보다 먼저 쓴다: 상태줄이 토큰 줄까지 다 그리면 입력창 아래 칸을 다 먹어 maxRows 가 0 이 되고,
     //   그 상태에서 표시를 안 쓰면 상태줄도 안 줄어 띠가 영영 못 뜬다 (2026-12-04 실측: 낮은 VS Code 터미널 maxRows 0).
-    if (now.getTime() - lastBeat >= 30_000) {
+    //   2026-12-04 13:18 실측: 표시만 남기고 칸이 0 이라 못 그리면 상태줄이 토큰을 숨겨 토큰이 어디에도 없었다 →
+    //   표시에 «그렸나(drawn)·칸 수(rows)» 를 같이 적고, 상태줄은 drawn 일 때만 숨긴다. drawn 이 바뀌면 30초를 기다리지 않고 바로 쓴다.
+    const rowsNow = Math.floor(Number(e.props.maxRows))
+    const drawnNow = Number.isFinite(rowsNow) && rowsNow > 0
+    if (now.getTime() - lastBeat >= 30_000 || drawnNow !== lastDrawn) {
       lastBeat = now.getTime()
+      lastDrawn = drawnNow
       try {
         const root = await $.session.root()
-        await $.fs.write(`${root}/.claude/state/band-alive-${await $.session.id()}.json`, JSON.stringify({ ts: lastBeat / 1000 }))
+        await $.fs.write(`${root}/.claude/state/band-alive-${await $.session.id()}.json`,
+          JSON.stringify({ ts: lastBeat / 1000, drawn: drawnNow, rows: Number.isFinite(rowsNow) ? rowsNow : null }))
       } catch {
         // 쓰기 실패 = 상태줄이 토큰 줄을 그대로 보여 준다 (중복일 뿐 사라지지 않음)
       }

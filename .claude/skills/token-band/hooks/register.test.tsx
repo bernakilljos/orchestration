@@ -62,8 +62,10 @@ test('칸이 0 이어도 표시는 남긴다 — 상태줄이 칸을 다 먹어 
   answer(on, Date.UTC(2026, 11, 3, 10, 0, 0))   // 앞 시험들의 30초 제한에 안 걸리게
   on('session.id', () => ({ value: 'sid-0' }))
   const writes: string[] = []
-  on('fs.write', (_$: unknown, e: any) => { writes.push(String(e.path)); return { value: undefined } })
+  const bodies: string[] = []
+  on('fs.write', (_$: unknown, e: any) => { writes.push(String(e.path)); bodies.push(String(e.content ?? e.text ?? e.data ?? '')); return { value: undefined } })
   const ui = await $.ui.mount({ ...BAND, props: props(0) })
+  expect(bodies.some(b => b.includes('"drawn":false') && b.includes('"rows":0'))).toBe(true)   // 못 그렸다고 적음 → 상태줄이 토큰 유지
   expect(await ui.find({ type: 'Text', text: /토큰/ })).toBeUndefined()   // 0 칸이면 그리지는 않음
   expect(writes.some(p => p.split('\\').join('/').endsWith('/.claude/state/band-alive-sid-0.json'))).toBe(true)
   await ui.unmount()
