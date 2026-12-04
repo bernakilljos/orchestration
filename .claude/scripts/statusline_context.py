@@ -3360,11 +3360,21 @@ def main() -> None:
     if _band_mod:  # 띠 자료는 mod 가 있으면 늘 남긴다 (띠가 처음 그려질 때부터 서브·fast 를 쓰게)
         try:
             import time
+            _sub = [x for x in _agent_lines if x] or ["\x1b[90m실행 중 없음\x1b[0m"]
+            _pay = {"v": 1, "ts": time.time(), "sid": session_id, "sub": _sub, "fast": _fast, "hw": _band_hw_cached(cwd), "push": _band_push(cwd)}
+            # 92차 P0 세션 격리 (2026-12-04): 종전 cwd 공유 파일 1개라 같은 폴더의 세션 A·B 가 서로의 서브·fast 를 덮어 그렸다
+            #   → 세션별 파일(band-lines-<세션>.json)을 정본으로 · 옛 mod 호환용 공유 파일도 계속 씀(새 mod 는 세션 파일 우선 + sid 대조)
+            #   (공유 파일은 경로를 직접 적어 씀 — verify-fresh-clone 이 AST 로 «band-lines.json 을 쓰는 곳»을 추적한다)
+            if session_id:
+                _sl = os.path.join(cwd, ".claude", "state", "band-lines-%s.json" % session_id)
+                _stmp = "%s.%d.tmp" % (_sl, os.getpid())
+                with open(_stmp, "w", encoding="utf-8") as _f:
+                    json.dump(_pay, _f, ensure_ascii=False)
+                os.replace(_stmp, _sl)
             _bl = os.path.join(cwd, ".claude", "state", "band-lines.json")
             _tmp = "%s.%d.tmp" % (_bl, os.getpid())
-            _sub = [x for x in _agent_lines if x] or ["\x1b[90m실행 중 없음\x1b[0m"]
             with open(_tmp, "w", encoding="utf-8") as _f:
-                json.dump({"v": 1, "ts": time.time(), "sub": _sub, "fast": _fast, "hw": _band_hw_cached(cwd), "push": _band_push(cwd)}, _f, ensure_ascii=False)
+                json.dump(_pay, _f, ensure_ascii=False)
             os.replace(_tmp, _bl)
         except Exception:  # noqa: BLE001 — 띠 자료 쓰기 실패 = 띠가 «집계 대기» 로 보임 (상태줄 출력은 그대로)
             pass

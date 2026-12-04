@@ -130,6 +130,10 @@ done
 find "$PROJECT_ROOT/.claude/state" -maxdepth 2 -type f \( -name "*.tmp" -o -name "*.lock-test" \) -mtime +3 2>/dev/null | while read -r f; do
   rm -f "$f" && log "state tmp 3d+: $f"
 done
+# 세션별 띠 표시 자료 band-lines-<세션>.json · band-alive-<세션>.json (2일+ · 92차 세션 격리로 세션마다 생김 · 상태줄·mod 가 다시 만듦)
+find "$PROJECT_ROOT/.claude/state" -maxdepth 1 -type f \( -name "band-lines-*.json" -o -name "band-alive-*.json" \) -mtime +2 2>/dev/null | while read -r f; do
+  rm -f "$f" && log "band 세션 자료 2d+: $f"
+done
 # cleanup-summary-*.md 자체 30일+ 삭제 (요약 파일 retention)
 find "$PROJECT_ROOT/.claude/state" -maxdepth 1 -type f -name "cleanup-summary-*.md" -mtime +30 2>/dev/null | while read -r f; do
   rm -f "$f" && log "cleanup-summary 30d+: $f"

@@ -134,3 +134,31 @@ test('하드웨어 옆 push 완료: push 값이 있을 때만', async ($, on) =>
   expect(await ui.find({ type: 'Text', text: /push 완료/ })).toBeUndefined()
   await ui.unmount()
 })
+
+// 92차 P0 세션 격리 (2026-12-04): 같은 폴더의 세션 A·B 가 공유 band-lines.json 을 서로 덮어 다른 세션의 서브·하드웨어를 그렸다
+//   → 이 세션 파일(band-lines-<세션>.json) 우선 · 공유 파일은 sid 가 없거나 이 세션일 때만
+test('띠 자료 세션 격리: 세션 파일 우선 · 다른 세션 sid 공유 파일은 버림 · sid 없는 옛 공유 파일은 사용', async ($, on) => {
+  const at = Date.UTC(2026, 11, 3, 12, 0, 0)
+  on('session.usage', () => ({ value: { context: { percent: 40, tokens: 400000, window: 1000000 }, rateLimits: [] } }))
+  on('clock.now', () => ({ value: at }))
+  on('session.root', () => ({ value: 'C:/work/AlphaApp' }))
+  on('session.id', () => ({ value: 'sid-A' }))
+  on('agent.list', () => ({ value: [] }))
+  const files: Record<string, string | undefined> = {}
+  on('fs.read', ($x: any, e: any) => ({ value: files[String(e?.path ?? $x?.path ?? '').split(/[\\/]/).pop() as string] }))   // 경로 구분자 = 엔진 OS 기준 (Windows 는 역슬래시)
+  const own = (hw: string) => JSON.stringify({ v: 1, ts: at / 1000 - 5, sid: 'sid-A', sub: [], hw })
+  files['band-lines-sid-A.json'] = own('CPU 1%')
+  files['band-lines.json'] = JSON.stringify({ v: 1, ts: at / 1000 - 5, sid: 'sid-B', sub: [], hw: 'CPU 99%' })
+  let ui = await $.ui.mount({ ...BAND, props: props(4) })
+  expect(await ui.find({ type: 'Text', text: /CPU 1%/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /CPU 99%/ })).toBeUndefined()
+  await ui.unmount()
+  delete files['band-lines-sid-A.json']          // 이 세션 파일 없음 + 공유 파일은 다른 세션 것 → 하드웨어 칸 없음
+  ui = await $.ui.mount({ ...BAND, props: props(4) })
+  expect(await ui.find({ type: 'Text', text: /CPU 99%/ })).toBeUndefined()
+  await ui.unmount()
+  files['band-lines.json'] = JSON.stringify({ v: 1, ts: at / 1000 - 5, sub: [], hw: 'CPU 7%' })   // 옛 상태줄(sid 없음) 호환
+  ui = await $.ui.mount({ ...BAND, props: props(4) })
+  expect(await ui.find({ type: 'Text', text: /CPU 7%/ })).toBeDefined()
+  await ui.unmount()
+})

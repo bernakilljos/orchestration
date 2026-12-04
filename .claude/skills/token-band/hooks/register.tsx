@@ -58,7 +58,7 @@ const parseAnsi = (s: string): Seg[] => {
   return out.map(x => ({ ...x, text: x.text.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '') })).filter(x => x.text)
 }
 
-type BandLines = { ts: number; sub: string[]; fast?: string; hw?: string; push?: string }
+type BandLines = { ts: number; sid?: string; sub: string[]; fast?: string; hw?: string; push?: string }
 
 // /context 항목 이름 → 한국어 (표시용 · 표에 없는 이름은 원래 이름 그대로 · 판정은 kind 로만)
 const KO_CAT: Record<string, string> = {
@@ -171,11 +171,27 @@ export const register: Register = on => {
     })()
 
     // 서브 = 상태줄이 렌더마다 계산해 남긴 band-lines.json (계산 정본은 statusline_context.py) — 그릴 때마다 다시 읽음
+    // 92차 P0 세션 격리: 이 세션 파일(band-lines-<세션>.json)을 먼저 · 없으면(옛 상태줄) 공유 파일 · 다른 세션 sid 가 적힌 값은 버림
     let band: BandLines | null = null
-    try {
-      band = parseBand(await $.fs.read(`${await $.session.root()}/.claude/state/band-lines.json`))
-    } catch {
-      band = null
+    {
+      const st = `${await $.session.root()}/.claude/state`
+      let sid = ''
+      try {
+        sid = await $.session.id()
+      } catch {
+        sid = ''   // 세션 id 를 못 받으면 공유 파일만 (종전 동작)
+      }
+      for (const name of [`band-lines-${sid}.json`, 'band-lines.json']) {
+        try {
+          const b = parseBand(await $.fs.read(`${st}/${name}`))
+          if (b && (!b.sid || b.sid === sid)) {
+            band = b
+            break
+          }
+        } catch {
+          // 파일 없음 = 다음 후보
+        }
+      }
     }
     // R430: 상태줄 자료(band-lines.json)는 상태줄이 다시 그려질 때만 갱신돼 긴 작업·대기 중엔 묵는다 → «(N분 전)» 표시가
     //   «서브가 N분 전에 끝남» 으로 읽혔다. 서브 실행 여부는 공식 API($.agent.list) 로 실시간 판정하고, 실행 중일 때만 상태줄의 자세한
