@@ -274,26 +274,26 @@
       "items_sig": "94f8ac673544"
     },
     "R375": {
-      "head_commit": "28e1b735c05cd6326412e6dcdd3d291a8d29c3ad",
-      "base_commit": "38b271c6",
-      "range_tip": "28e1b735c05cd6326412e6dcdd3d291a8d29c3ad",
+      "head_commit": "34d592e711cf93977f3bbb9a8a4f14ed4ace1808",
+      "base_commit": "28e1b735",
+      "range_tip": "34d592e711cf93977f3bbb9a8a4f14ed4ace1808",
       "status": "PARTIAL",
       "report": "reports/R375.md",
-      "reported_at": "2026-12-04T12:24:01+00:00",
+      "reported_at": "2026-12-04T13:53:57+00:00",
       "reviewed": false,
       "items_sig": "dd510b0d2f7e",
-      "report_blob": "5a1aa0c85b403acae14376fdddabb19acf0f021b",
+      "report_blob": "e5bd79c6cbfbfe504dca33a2241ccc4a8c3387bd",
       "report_eps": [
         {
           "path": ".ai-collab/reviews/R375.md",
-          "blob": "93bbde425626ba45fbb9beae8187a66ff6de0bcf",
+          "blob": "14925fe04abd9f4cc73d0f57c520d407c066a05a",
           "session": "3188621148ac",
           "attempt": 0
         }
       ]
     }
   },
-  "last_head": "28e1b735c05cd6326412e6dcdd3d291a8d29c3ad",
+  "last_head": "34d592e711cf93977f3bbb9a8a4f14ed4ace1808",
   "seen": {
     ".ai-collab/requests/R329.md": "02f50b98f2798e1038348bd6b6b8696a3c7c6f90",
     ".ai-collab/requests/R332.md": "37119dbcac04fc796584685ce8f8186ad5144911",
@@ -318,7 +318,7 @@
     ".ai-collab/reviews/R354.md": "9e4d909cb0246bb632287eec81db086852a9d62f",
     ".ai-collab/requests/R375.md": "09e9bedaca3d4b80d91edd429f6a1807616f83db"
   },
-  "last_poll_hit": "2026-12-04T10:05:40+00:00",
+  "last_poll_hit": "2026-12-04T12:24:54+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -340,7 +340,7 @@
     "R351": "f8000065585ac4d6f6d5e2e8af0c3fa7e5ea5c83",
     "R353": "c839445a89b6943ee02158de3075848c1f6dd940",
     "R354": "be25922efa600c839e07676bd6e40396773dcd7b",
-    "R375": "28e1b735c05cd6326412e6dcdd3d291a8d29c3ad"
+    "R375": "34d592e711cf93977f3bbb9a8a4f14ed4ace1808"
   },
   "inflight": {
     ".ai-collab/requests/R347.md": {
@@ -431,13 +431,12 @@
       "n": 3
     },
     ".ai-collab/reviews/R375.md": {
-      "blob": "93bbde425626ba45fbb9beae8187a66ff6de0bcf",
-      "at": "2026-12-04T10:05:40+00:00",
+      "blob": "14925fe04abd9f4cc73d0f57c520d407c066a05a",
+      "at": "2026-12-04T12:24:54+00:00",
       "n": 0,
-      "first": "2026-12-04T10:05:40+00:00",
-      "wh": "55dd312bf6bfdd9f770c11c61453fbedd56e8cc6",
-      "sid": "3188621148ac",
-      "frr": true
+      "first": "2026-12-04T12:24:54+00:00",
+      "wh": "28e1b735c05cd6326412e6dcdd3d291a8d29c3ad",
+      "sid": "3188621148ac"
     }
   },
   "review_items_done": {
@@ -1315,6 +1314,38 @@
       "first_at": "2026-12-04T10:37:04+00:00",
       "owner": "claude",
       "legacy": "13e48fa8262c"
+    },
+    "83ba34cc6468ff39": {
+      "rid": "R375",
+      "prio": "N1",
+      "text": "기존 P0를 다음 실행 가능한 작업 우선으로 즉시 구현·검증: 개발/표적시험/전체회귀/Push/전파/운영검증 상태와 의존성을 분리. 전체회귀 RUNNING/FAILED/BLOCKED만으로 독립 개발 큐 전체를 멈추지 말고 실제 실행 가능한 다음 작업을 선택하여 착수. 동일 파일/공통 계약/실패 영향 의존 작업만 대기; 자원 부족/사용자 중단/승인 필요는 실제 이유와 재개 조건 기록. 중간 보고나 백그라운드 존재를 전체 작업 완료로 해석 금지.",
+      "first_at": "2026-12-04T12:24:57+00:00",
+      "owner": "claude",
+      "legacy": "1df69aa45deb"
+    },
+    "152e78e383eb1a15": {
+      "rid": "R375",
+      "prio": "N2",
+      "text": "기존 worktree/스냅샷/큐/lock/admission 재사용. 회귀 입력 불변 tree+환경+시험 정책 지문 고정, 시험 중 개발은 격리된 작업 공간에서 수행, 결과 및 lock은 작업/지문별 격리. 동일 지문 중복 시험 방지, 변경 영향 기반 표적 시험 및 기존 필수 전체 게이트 유지. 로컬 개발 진행과 운영 승격 분리; 기존 승인된 검증 전용 경로만 사용, 운영 main/자동 전파/중앙 SVN commit의 검증 경계 우회 금지. 검증되지 않은 코드의 일반 운영 전파 금지. 전파는 검증된 버전으로 계속 가능하되 현재 개발 스냅샷과 혼용 금지. Git/SVN/NONE 및 PC/프로젝트 동적 탐지, 특정 R/PC/브랜치 하드코딩 금지.",
+      "first_at": "2026-12-04T12:24:57+00:00",
+      "owner": "claude",
+      "legacy": "d1670a725401"
+    },
+    "d65df684fc4ad2fd": {
+      "rid": "R375",
+      "prio": "N3",
+      "text": "실제 합격 시험: A 전체 회귀를 격리 실행하는 동안 독립 B의 실제 소스 변경+표적 시험 착수/완료 시각 기록; A 실패 시 B 독립 진행 및 A 의존 C 차단; A 시험 중 B 변경이 A 결과를 오염시키지 않음; 정상 완료/실패/timeout/취소/재시작/다중 PC/자원 부족에서 정확한 재개·상태 및 미검증 전파 차단. 자원 부족이면 병렬 강제하지 말고 가용 작업/대기 사유 표시. 기존 statusline/웹 관제에 개발·시험·전파 각각 실제 상태와 다음 작업 표시. 불필요한 전체 회귀 반복/게이트 완화/가짜 PASS 금지.",
+      "first_at": "2026-12-04T12:24:57+00:00",
+      "owner": "claude",
+      "legacy": "5eaceee0262b"
+    },
+    "6c10e7c9bce10481": {
+      "rid": "R375",
+      "prio": "N4",
+      "text": "DEV-QUALITY-06: 동일 부하 전후 개발 유휴시간, 회귀시간, 작업 완료량, CPU/RAM/commit/토큰 및 전파 정확성 실측. 실제 파일·함수·SHA·명령·기대/관찰·로그/CI/허용 화면 및 실패/미실행 기록. 계획만 제출하지 말고 최소 수직 실행 증거 우선. 기존 리뷰의 판정/보고 SHA 유지, 신규 R 없음. 실제 Windows 운영 미검증, 점수 상향 없음.",
+      "first_at": "2026-12-04T12:24:57+00:00",
+      "owner": "claude",
+      "legacy": "db280f2ef068"
     }
   }
 }
