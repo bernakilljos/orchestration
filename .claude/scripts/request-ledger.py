@@ -1276,9 +1276,16 @@ def _stop_hook_payload() -> dict:
     return _STOP_PAYLOAD
 
 
+def _gate_loop_file(sid: str) -> Path:
+    """R375 리뷰 P0 (2026-12-04): 반복 해제 상태를 세션별 파일로 — 종전 공유 파일 1개라 세션 B 의 기록이 A 의 횟수를 지우고
+    한 세션의 Stop 통과(reset)가 다른 세션 상태까지 삭제했다. 세션 id 가 없으면(터미널 직접 실행) 종전 공유 파일."""
+    safe = "".join(c for c in (sid or "") if c.isalnum() or c in "-_")[:64]
+    return GATE_LOOP_FILE.with_name(f"stop-gate-loop-{safe}.json") if safe else GATE_LOOP_FILE
+
+
 def _gate_loop_reset() -> None:
     try:
-        GATE_LOOP_FILE.unlink()
+        _gate_loop_file(_stop_hook_payload().get("session_id", "")).unlink()
     except Exception:
         pass
 
@@ -1289,8 +1296,9 @@ def _gate_loop_exceeded(blocking: list) -> bool:
     payload = _stop_hook_payload()
     key = ",".join(sorted(r["id"] + ":" + r["status"] for r in blocking))
     sid = payload.get("session_id", "")
+    loop_file = _gate_loop_file(sid)
     try:
-        st = json.loads(GATE_LOOP_FILE.read_text(encoding="utf-8"))
+        st = json.loads(loop_file.read_text(encoding="utf-8"))
     except Exception:
         st = {}
     same = st.get("key") == key and st.get("session_id") == sid
@@ -1304,7 +1312,7 @@ def _gate_loop_exceeded(blocking: list) -> bool:
     st["count"] = int(st.get("count", 0)) + 1
     if st["count"] > GATE_LOOP_MAX:
         try:
-            GATE_LOOP_FILE.write_text(json.dumps({"key": key, "session_id": sid, "count": st["count"], "released": True},
+            loop_file.write_text(json.dumps({"key": key, "session_id": sid, "count": st["count"], "released": True},
                                                  ensure_ascii=False), encoding="utf-8")
         except Exception:
             pass
@@ -1320,7 +1328,7 @@ def _gate_loop_exceeded(blocking: list) -> bool:
         print("[request-ledger] " + line.strip(), file=sys.stderr)
         return True
     try:
-        GATE_LOOP_FILE.write_text(json.dumps(st, ensure_ascii=False), encoding="utf-8")
+        loop_file.write_text(json.dumps(st, ensure_ascii=False), encoding="utf-8")
     except Exception:
         pass
     return False

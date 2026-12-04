@@ -2307,3 +2307,20 @@ def test_r375_91_consoleless_spawn_is_logged_once_per_caller(tmp_path, monkeypat
     c._CONSOLELESS_SEEN.clear()
     caller()
     assert (tmp_path / ".claude" / "logs" / "consoleless-spawn.jsonl.1").exists() and len(log.read_text(encoding="utf-8").splitlines()) == 1
+
+
+def test_r375_gate_loop_state_is_per_session(tmp_path):
+    """R375 리뷰 P0 (2026-12-04): 반복 해제 상태가 공유 파일 1개라 세션 B 의 Stop 이 A 의 횟수를 지워 A 가 끝없이 막혔다
+    (종전: A 3회 → B 1회 → A 다시 1회부터). 세션별 파일이면 B 가 끼어도 A 는 4번째에 해제 · A 의 통과(reset)가 B 상태를 안 지움."""
+    reqs = [_r("R1", "pending")]
+    assert _gate(tmp_path, reqs, {"session_id": "sA", "stop_hook_active": False}).returncode == 2
+    assert _gate(tmp_path, reqs, {"session_id": "sA", "stop_hook_active": True}).returncode == 2
+    assert _gate(tmp_path, reqs, {"session_id": "sA", "stop_hook_active": True}).returncode == 2
+    assert _gate(tmp_path, reqs, {"session_id": "sB", "stop_hook_active": False}).returncode == 2   # 다른 세션이 끼어듦
+    last = _gate(tmp_path, reqs, {"session_id": "sA", "stop_hook_active": True})
+    assert last.returncode == 0 and "loop" in last.stderr, last.stderr
+    st = tmp_path / ".claude" / "state"
+    assert (st / "stop-gate-loop-sA.json").is_file() and (st / "stop-gate-loop-sB.json").is_file()
+    assert json.loads((st / "stop-gate-loop-sB.json").read_text(encoding="utf-8"))["count"] == 1
+    _gate(tmp_path, [_r("R1", "completed")], {"session_id": "sA"})                       # A 통과 → A 상태만 정리
+    assert not (st / "stop-gate-loop-sA.json").exists() and (st / "stop-gate-loop-sB.json").is_file()
