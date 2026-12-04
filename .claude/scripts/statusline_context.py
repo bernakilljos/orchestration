@@ -2948,8 +2948,22 @@ def main() -> None:
     #   동결 레이아웃이라 줄을 지우지 않고 원래 코드는 아래 주석으로 둔다. mod 가 없는 설치 대상은 토큰 줄을 그대로 보여 준다.
     # out = [_row("토큰", SEP.join(tok_parts))]
     #   STATUSLINE_NO_BAND=1 = 띠 무시(동결 11줄 배치 그대로) — design-gate·배치 계약 시험이 동결 기준을 검사할 때 씀 (띠 mod 는 저장소에 포함돼 모든 PC·대상에 전파 · 동결 기준은 띠 없는 11줄)
-    _band = (os.environ.get("STATUSLINE_NO_BAND") != "1" and bool(cwd)
-             and os.path.isdir(os.path.join(cwd, ".claude", "skills", "token-band")))
+    _band_mod = (os.environ.get("STATUSLINE_NO_BAND") != "1" and bool(cwd)
+                 and os.path.isdir(os.path.join(cwd, ".claude", "skills", "token-band")))
+    # 2026-12-04 사용자 «pull 받고 전파했는데 토큰이 안 보여»: 폴더만 보고 숨기면 mod 를 아직 안 읽은 세션(띠 도입 전에 연 세션)은
+    #   상태줄·띠 어디에도 토큰이 없다 → 띠가 이 세션에서 실제로 그려졌다는 표시(mod 가 남기는 band-alive-<세션>.json)가
+    #   BAND_ALIVE_SEC 안에 있을 때만 숨긴다. 띠는 30초마다 다시 그려 표시를 갱신한다 (register.tsx).
+    # BASIS: agreed(2026-12-04, 띠 갱신 주기 30초의 4배 — 한두 번 그리기를 놓쳐도 줄이 깜빡이지 않게 고른 값 · 도출식 없음.
+    #   한계: 띠가 꺼진 뒤 최대 이 시간 동안은 토큰이 어디에도 안 보인다 — 그게 길면 값을 줄이고 mod 갱신 주기도 같이 줄인다.)
+    BAND_ALIVE_SEC = 120
+    _band = False
+    if _band_mod and session_id:
+        try:
+            import time as _t
+            _ap = os.path.join(cwd, ".claude", "state", "band-alive-%s.json" % session_id)
+            _band = (_t.time() - os.path.getmtime(_ap)) < BAND_ALIVE_SEC
+        except OSError:
+            _band = False
     out = [] if _band else [_row("토큰", SEP.join(tok_parts))]
 
     # 2026-10-16 사용자 명시 레이아웃 (재구성): 토큰 / 쌍쌍 / 품질+요청3 / 인프라단독+오류단독+쌍 / 비용
@@ -3005,7 +3019,7 @@ def main() -> None:
     _agent_lines = _agents.split("\n") if _agents else [""]
     # 2026-12-03 R421 사용자 지시: 서브 줄도 입력창 위 띠(mod token-band)로 옮김 — 띠가 있으면 상태줄에선 숨기고
     #   같은 내용(색 코드 그대로)을 band-lines.json 으로 넘긴다 (계산 정본은 여기 1곳 · mod 는 읽어서 그리기만).
-    if _band:
+    if _band_mod:  # 띠 자료는 mod 가 있으면 늘 남긴다 (띠가 처음 그려질 때부터 서브·fast 를 쓰게)
         try:
             import time
             _bl = os.path.join(cwd, ".claude", "state", "band-lines.json")

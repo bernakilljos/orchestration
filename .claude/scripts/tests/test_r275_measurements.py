@@ -352,10 +352,20 @@ def test_r421_band_hides_token_and_sub_rows(monkeypatch, capsys, tmp_path):
         capsys.readouterr()
         m.main()
         return capsys.readouterr().out
+    # 2026-12-04: 폴더만 있고 이 세션에서 띠가 아직 안 그려졌으면(표시 없음) 토큰 줄을 그대로 보여 준다 (토큰 실종 방지)
+    no_alive = render(False)
+    assert "토큰" in no_alive and "서브" in no_alive
+    assert (tmp_path / ".claude" / "state" / "band-lines.json").exists()   # 띠 자료는 처음부터 남김
+    alive = tmp_path / ".claude" / "state" / "band-alive-t.json"
+    alive.write_text("{}", encoding="utf-8")
     out = render(False)
     assert "토큰" not in out and "서브" not in out and "fast on" not in out and "이력" in out
     bl = json.loads((tmp_path / ".claude" / "state" / "band-lines.json").read_text(encoding="utf-8"))
     assert bl["sub"] and "fast on" in bl["fast"]
+    old = __import__("time").time() - 3600                                # 오래된 표시(띠 꺼짐 · 1시간 전) = 다시 보임
+    os.utime(alive, (old, old))
+    assert "토큰" in render(False)
+    alive.write_text("{}", encoding="utf-8")
     full = render(True)
     assert "토큰" in full and "서브" in full and len(full.splitlines()) == len(out.splitlines()) + 2
 
