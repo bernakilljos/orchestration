@@ -12,7 +12,11 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
 PS1 = ROOT / "setup" / "scripts" / "claude-terminal.ps1"
-pytestmark = pytest.mark.skipif(os.name != "nt" or not shutil.which("powershell"), reason="Windows PowerShell 전용")
+pytestmark = [
+    pytest.mark.skipif(os.name != "nt" or not shutil.which("powershell"), reason="Windows PowerShell 전용"),
+    # 실행기는 kit 도구 (setup/scripts 는 대상에 전파되지 않음 · 대상 격리 시험 사본도 .claude·plugins 만) → 없는 곳은 해당 없음
+    pytest.mark.skipif(not PS1.is_file(), reason="claude-terminal.ps1 없음 (kit 밖 대상)"),
+]
 
 
 def _dry(project, env=None):
