@@ -1072,12 +1072,14 @@ def _recovery_append(lp, rec: dict) -> bool:
 
 
 def _ledger_lock(lp: Path):
-    """복구 원장 공통 잠금 — <원장>.lock 을 proc_lock 으로 잡음 (최대 KIT_LEDGER_LOCK_WAIT 초 대기 · 기본 5) · 못 잡음·잠금 불가 = None."""
+    """복구 원장 공통 잠금 — <원장>.lock 을 proc_lock 으로 잡음 (최대 KIT_LEDGER_LOCK_WAIT 초 대기 · 기본 30) · 못 잡음·잠금 불가 = None.
+    R375 f49df0aa 검토(필수 Windows CI 실패): 기본 5초면 fsync 가 느린 환경에서 8 writer × 25 순차 기록 중 일부가 대기 초과로 거부돼
+    원장 줄이 빠졌다 (느린 fsync 40ms 모사로 200건 중 2건 실패 재현) → next-actions(R371 · 30초) 와 같은 기준."""
     import time as _t
     pl = _proc_lock()
     if pl is None or not hasattr(pl, "lock_state"):
         return None
-    end = _t.monotonic() + _sl_limit("KIT_LEDGER_LOCK_WAIT", 5, 60)
+    end = _t.monotonic() + _sl_limit("KIT_LEDGER_LOCK_WAIT", 30, 120)
     while True:
         st, fd = pl.lock_state(Path(str(lp) + ".lock"))
         if st == "acquired":

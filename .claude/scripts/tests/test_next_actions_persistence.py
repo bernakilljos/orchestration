@@ -363,3 +363,41 @@ def test_r375_resume_entry_path_surfaces_first_save_failure(tmp_path):
     r = subprocess.run([sys.executable, "-X", "utf8", str(sd / "resume-last-24h.py")], env=env, capture_output=True,
                        text=True, encoding="utf-8", errors="replace", timeout=120)
     assert "저장 실패 1건" in r.stdout, (r.stdout[-800:], r.stderr[-800:])
+
+
+def test_r375_unsaved_warning_meta_corruption_and_fixed_clock(tmp_path, monkeypatch):
+    """f49df0aa 검토: 메타 손상(값 문자열·null·목록 · JSON 깨짐) · 메타 교체 실패 → 경고 보존(전체 누락 X) ·
+    같은 시각(시계 고정)·시계 역행에서 실패가 성공보다 뒤면 경고 · 같은 블록의 이후 성공 = 더 새로운 완전한 상태라 경고 소멸(의도)."""
+    m = _load_module(tmp_path, monkeypatch)
+    (tmp_path / ".claude" / "state").mkdir(parents=True, exist_ok=True)
+    lock = m._lock_path()
+    monkeypatch.setattr(m, "LOCK_WAIT_SEC", 0.1)
+
+    def fail(block):
+        lock.write_text("%d 9999999999 keep" % os.getpid(), encoding="ascii")
+        assert m.set_block(block, "X") is False
+        lock.unlink()
+    fail("goals")
+    meta = m._saved_meta_path()
+    for bad in ('{"goals": "abc"}', '{"goals": null}', '{"goals": [1]}', "{깨짐"):
+        meta.write_text(bad, encoding="utf-8")
+        assert "저장 실패 1건" in m.resume_text(3600), bad
+    # 메타 교체 실패 → 성공 시각이 안 남으면 경고 유지 (숨김 X)
+    meta.unlink()
+    real = m.os.replace
+    monkeypatch.setattr(m.os, "replace", lambda a, b: (_ for _ in ()).throw(OSError("meta 교체 실패")) if str(b) == str(meta) else real(a, b))
+    assert m.set_block("goals", "G") is True
+    assert "저장 실패 1건" in m.resume_text(3600)
+    monkeypatch.setattr(m.os, "replace", real)
+    # 시계 고정: 같은 시각 성공 → 그 뒤 같은 시각 실패는 «뒤가 아님» 이므로 성공 시각보다 큰 경우만 경고 — 정밀 시각 0.001 차이로 구분
+    m._unsaved_log().unlink()                           # 시계 고정 구간은 새 기록부터 (앞 구간은 실제 시각으로 남음)
+    clock = [1000.0]
+    monkeypatch.setattr(m.time, "time", lambda: clock[0])
+    assert m.set_block("goals", "G1") is True
+    assert "저장 실패" not in m.resume_text(3600)
+    clock[0] = 1000.001
+    fail("goals")
+    assert "저장 실패 1건" in m.resume_text(3600)
+    clock[0] = 999.0                                    # 시계 역행 뒤 성공 → 실패(1000.001)보다 앞 = 경고 유지
+    assert m.set_block("goals", "G2") is True
+    assert "저장 실패 1건" in m.resume_text(3600)

@@ -116,6 +116,19 @@ cd "$PROJECT_DIR" 2>/dev/null || exit 0
     exit 0
   fi
 
+  # ③ 미커밋 변경 파일을 원격도 바꿨으면 자동 pull 하지 않는다 (2026-12-05 R375 · 04:01 실측: guide.txt 겹침으로
+  #    stash pop 실패 → 작업 트리가 변경 없는 새 HEAD 로 남아 진행 중 세션의 수정·시험 대상이 통째로 사라짐 · 보관은 유지됐지만 세션은 모름)
+  _dirty=$(git -c core.quotepath=off status --porcelain 2>/dev/null | cut -c4- | sed 's/.* -> //')
+  if [ -n "$_dirty" ]; then
+    _up=$(git -c core.quotepath=off diff --name-only HEAD "$REF" 2>/dev/null)
+    _ov=$(printf '%s\n' "$_dirty" | grep -Fx -f <(printf '%s\n' "$_up") 2>/dev/null | head -3 | tr '\n' ' ')
+    if [ -n "$_ov" ]; then
+      echo "[$TS] SKIP_OVERLAP${TAG:+ $TAG} 미커밋 변경과 원격 변경이 같은 파일 ($_ov) · behind=$BEHIND — 자동 pull 안 함" >> "$LOG"
+      _notice "" "[GIT] ($TS) 원격에 새 커밋 $BEHIND건 · 미커밋 변경 파일($_ov)을 원격도 바꿔 자동 pull 안 함 (커밋 후 병합)"
+      exit 0
+    fi
+  fi
+
   # 자동 pull 시도 (B안 승격)
   STASH_MSG="auto-pull${TAG:+-$TAG}-$NOW-$BASHPID"
   STASH_REF=""

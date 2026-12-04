@@ -1641,3 +1641,27 @@ def test_i28_recovery_ledger_junction_leaf_is_refused(env, tmp_path):
         pytest.skip("정션 생성 불가")
     assert m._recovery_append(lp, {"stage": "intent", "dst": "x", "aside": "y"}) is False
     assert list(outside.iterdir()) == []
+
+
+def test_recovery_concurrent_appends_survive_slow_fsync(env, monkeypatch):
+    """f49df0aa 검토(필수 Windows CI 실패 · test_recovery_concurrent_appends_all_lines_valid): 기본 잠금 대기 5초면 fsync 가 느린 러너에서
+    8×25 순차 기록 일부가 대기 초과로 거부돼 줄이 빠졌다 (느린 fsync 모사 200건 중 2건 재현) → 기본 30초 · 같은 모사에서 전부 기록."""
+    import threading
+    import time as _t
+    m, lp = _ledger(env)
+    monkeypatch.delenv("KIT_LEDGER_LOCK_WAIT", raising=False)
+    real = os.fsync
+    monkeypatch.setattr(os, "fsync", lambda fd: (_t.sleep(0.03), real(fd))[1])
+    res = []
+
+    def w(i):
+        for j in range(25):
+            res.append(m._recovery_append(lp, {"stage": "intent", "dst": f"d{i}-{j}", "aside": "y" * 200}))
+    ths = [threading.Thread(target=w, args=(i,)) for i in range(8)]
+    for t in ths:
+        t.start()
+    for t in ths:
+        t.join(300)
+    lines = lp.read_text(encoding="utf-8").splitlines()
+    assert all(res) and len(res) == 200
+    assert len(lines) == 201 and all(json.loads(x) for x in lines)

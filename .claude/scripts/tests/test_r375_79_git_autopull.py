@@ -118,17 +118,35 @@ def test_r375_79_lock_held_by_live_process_skips(tmp_path):
 
 
 def test_r375_79_restore_conflict_keeps_stash(tmp_path):
+    """2026-12-05: 같은 파일을 원격도 바꿨으면 stash·pull 자체를 하지 않는다 (종전: pull 후 복원 실패 → 작업 트리에서 변경이 사라짐).
+    04:01 실측 — guide.txt 겹침으로 진행 중 세션의 미커밋 수정 11파일이 stash 로만 남고 작업 트리는 새 HEAD."""
     work, other = _setup(tmp_path)
     (other / "b.txt").write_text("b-remote\n", encoding="utf-8")            # 같은 파일을 원격도 바꿈
     _g(other, "commit", "-qam", "b remote")
     _g(other, "push", "-q", "origin", "main")
+    head0 = _g(work, "rev-parse", "HEAD")
     (work / "b.txt").write_text("b-local\n", encoding="utf-8")
     _run(work)
     lg = _logs(work)
-    assert "RESTORE_FAIL" in lg                                            # 같은 파일 원격 변경 = 복원 충돌
-    assert "auto-pull" in _g(work, "stash", "list")                        # 보관 유지 (자동 버리기 X)
-    assert "복원 실패" in _notices(work) and "자동 pull 완료" in _notices(work)   # 두 알림 모두 (서로 덮지 않음)
-    assert "b-local" in _g(work, "stash", "show", "-p", "stash@{0}")       # 사용자 변경 내용 그대로 남아 있음
+    assert "SKIP_OVERLAP" in lg and "b.txt" in lg and "RESTORE_FAIL" not in lg
+    assert _g(work, "rev-parse", "HEAD") == head0                          # pull 안 함
+    assert _g(work, "stash", "list") == ""                                 # 보관도 안 함
+    assert (work / "b.txt").read_text(encoding="utf-8") == "b-local\n"     # 작업 트리 변경 그대로
+    assert "자동 pull 안 함" in _notices(work)
+
+
+def test_r375_79_non_overlapping_dirty_still_pulls(tmp_path):
+    """겹치지 않는 미커밋 변경은 종전처럼 보관 → pull → 복원 (겹침 검사가 자동 pull 을 막지 않음 · 역검증 짝)."""
+    work, other = _setup(tmp_path)
+    (other / "c2.txt").write_text("remote-only\n", encoding="utf-8")
+    _g(other, "add", "c2.txt")
+    _g(other, "commit", "-qm", "c2 remote")
+    _g(other, "push", "-q", "origin", "main")
+    (work / "b.txt").write_text("b-local\n", encoding="utf-8")
+    _run(work)
+    lg = _logs(work)
+    assert "SKIP_OVERLAP" not in lg and "auto-pulled" in lg and "restore=ok" in lg
+    assert (work / "c2.txt").exists() and (work / "b.txt").read_text(encoding="utf-8") == "b-local\n"
 
 
 def test_r375_79_notice_files_consumed_atomically_and_prompt_uses_same_body(tmp_path):

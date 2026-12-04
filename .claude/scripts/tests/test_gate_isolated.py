@@ -6,6 +6,7 @@
 5 실패 결과 = 실행기 종료 코드 그대로 · 재사용 안 함"""
 import importlib.util
 import json
+import os
 import subprocess
 import time
 from pathlib import Path
@@ -69,7 +70,7 @@ def test_publish_reuse_restage_lock_and_failure(tmp_path, monkeypatch):
     assert json.loads((repo / gi.GATE_REL).read_text(encoding="utf-8"))["tree"] == tree
     assert (repo / ".claude" / "state" / f"regression-gate.{tree3[:12]}.json").is_file()
     # 4 잠금
-    (repo / ".claude" / "state" / "gate-isolated.lock").write_text("1 x", encoding="utf-8")
+    (repo / ".claude" / "state" / "gate-isolated.lock").write_text(f"{os.getpid()} x", encoding="utf-8")   # 살아 있는 주인(이 시험 프로세스) — pid 1 은 Windows 에서 죽은 pid 라 회수됨
     assert gi.run(repo, _fake("pass", 0, calls)) == 3
     (repo / ".claude" / "state" / "gate-isolated.lock").unlink()
     # 5 실패 = 실행기 종료 코드 · 재사용 안 함
@@ -161,3 +162,36 @@ def test_env_key_structural_collision(monkeypatch):
     monkeypatch.setenv("PYTEST_PLUGINS", "x")
     b = gi.env_key()
     assert a and b and a != b
+
+
+def test_dead_or_reused_lock_owner_is_reclaimed_live_is_kept(tmp_path, monkeypatch):
+    """2026-12-05 실측: 메모리 부족으로 강제 종료된 게이트(pid 22092)의 잠금이 남아 다음 실행이 계속 종료 3.
+    주인 죽음·pid 재사용(시작 시각 다름) = 회수 후 실행 · 살아 있는 주인(시작 시각 일치)·내용 못 읽음 = 종료 3 그대로."""
+    import sys
+    repo = _repo(tmp_path)
+    monkeypatch.setenv("ORCH_GATE_WORKTREE", str(tmp_path / "wt"))
+    lock = repo / ".claude" / "state" / "gate-isolated.lock"
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    calls = []
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    dead = subprocess.Popen([sys.executable, "-c", "pass"], creationflags=flags)
+    dead.wait()
+    live = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], creationflags=flags)
+    try:
+        start = gi._proc_start(live.pid)
+        lock.write_text(f"{live.pid} t {start}", encoding="utf-8")           # 살아 있는 주인 = 유지
+        assert gi.run(repo, _fake("pass", 0, calls)) == 3 and lock.exists() and not calls
+        lock.write_text("garbage", encoding="utf-8")                          # 못 읽음 = 회수 안 함
+        assert gi.run(repo, _fake("pass", 0, calls)) == 3 and not calls
+        if start != "-":
+            lock.write_text(f"{live.pid} t 123", encoding="utf-8")            # pid 재사용(시작 시각 다름) = 회수
+            assert gi.run(repo, _fake("pass", 0, calls)) == 0 and len(calls) == 1
+            (repo / "a.py").write_text("x = 9\n", encoding="utf-8")
+            _git(repo, "add", "a.py")
+        lock.write_text(f"{dead.pid} t -", encoding="utf-8")                  # 주인 죽음 = 회수 후 실행
+        n = len(calls)
+        assert gi.run(repo, _fake("pass", 0, calls)) == 0 and len(calls) == n + 1
+        assert not lock.exists()                                              # 실행 끝나면 자기 잠금 해제
+    finally:
+        live.kill()
+        live.wait()

@@ -120,13 +120,20 @@ def run(repo: Path, runner=None) -> int:
         print(f"[gate-isolated] 같은 트리 {tree[:8]} 통과 결과 재사용 · 정본 {'복사' if ok else '복사 안 함(인덱스 바뀜)'}")
         return 0 if ok else 4
     lock = state / "gate-isolated.lock"
-    try:
-        fd = os.open(str(lock), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-    except FileExistsError:
-        print(f"[gate-isolated] 다른 격리 게이트 실행 중 ({lock.name}) — 종료")
+    fd = None
+    for _ in range(2):
+        try:
+            fd = os.open(str(lock), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            break
+        except FileExistsError:
+            if not _reclaim_dead_lock(lock):
+                print(f"[gate-isolated] 다른 격리 게이트 실행 중 ({lock.name}) — 종료")
+                return 3
+    if fd is None:
+        print(f"[gate-isolated] 잠금 회수 뒤에도 획득 실패 ({lock.name}) — 종료")
         return 3
     try:
-        os.write(fd, f"{os.getpid()} {tree}".encode())
+        os.write(fd, f"{os.getpid()} {tree} {_proc_start(os.getpid())}".encode())
         os.close(fd)
         wt = worktree_path(repo)
         if not (wt / ".git").exists():
@@ -166,6 +173,49 @@ def run(repo: Path, runner=None) -> int:
             lock.unlink()
         except OSError:
             pass
+
+
+def _proc_lib():
+    sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+    try:
+        import proc_lock
+        return proc_lock
+    except Exception:  # noqa: BLE001
+        return None
+    finally:
+        sys.path.pop(0)
+
+
+def _proc_start(pid: int) -> str:
+    pl = _proc_lib()
+    return (pl.proc_start(pid) if pl else "") or "-"
+
+
+def _reclaim_dead_lock(lock: Path) -> bool:
+    """주인이 죽은 잠금만 회수 (2026-12-05 실측: 메모리 부족으로 강제 종료된 게이트 pid 22092 의 잠금이 남아 다음 실행이 계속 종료 3).
+    판정 = proc_lock 정본 — pid 가 DEAD 이거나, 기록된 시작 시각이 지금 그 pid 의 시작 시각과 다름(pid 재사용).
+    확인 불가(UNKNOWN)·내용 못 읽음 = 회수 안 함 (살아 있는 게이트와 겹쳐 돌지 않게)."""
+    pl = _proc_lib()
+    try:
+        parts = lock.read_text(encoding="utf-8", errors="replace").split()
+        pid = int(parts[0])
+    except (OSError, ValueError, IndexError):
+        return False
+    if pl is None or pid == os.getpid():
+        return False
+    st = pl.pid_state(pid)
+    started = parts[2] if len(parts) > 2 else ""
+    dead = st == pl.DEAD or (st == pl.ALIVE and started not in ("", "-") and pl.proc_start(pid) not in ("", started))
+    if not dead:
+        return False
+    try:
+        lock.unlink()
+    except FileNotFoundError:
+        pass
+    except OSError:
+        return False
+    print(f"[gate-isolated] 주인이 끝난 잠금 회수 (pid {pid})")
+    return True
 
 
 def _default_runner(wt: Path) -> int:

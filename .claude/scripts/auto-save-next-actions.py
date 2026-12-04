@@ -174,7 +174,7 @@ def _steal(lp: Path, seen: str) -> None:
 
 def _acquire() -> bool:
     lp = _lock_path()
-    deadline = time.time() + LOCK_WAIT_SEC
+    deadline = time.monotonic() + LOCK_WAIT_SEC   # f49df0aa 검토: 벽시계(time.time) 고정·역행 때 대기가 끝나지 않던 것 → 단조 시계
     while True:
         try:
             fd = os.open(str(lp), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
@@ -194,7 +194,7 @@ def _acquire() -> bool:
                     continue
             except OSError:
                 pass
-            if time.time() > deadline:
+            if time.monotonic() > deadline:
                 return False
             time.sleep(0.05)
 
@@ -328,7 +328,10 @@ def unsaved_since_last_write() -> list:
                 continue
             ts = float(m.group(2)) if m.group(2) else time.mktime(time.strptime(m.group(1), "%Y-%m-%dT%H:%M:%S"))
             label = m.group(3) or "?"
-            ok = float(meta[label]) if label in meta else (file_ok if label == "?" else 0.0)
+            try:   # f49df0aa 검토: 손상된 메타 값(문자열·null·목록)이 TypeError/ValueError 로 경고 전체를 지우지 않게 — 그 블록은 «성공 기록 없음»
+                ok = float(meta[label]) if label in meta else (file_ok if label == "?" else 0.0)
+            except (TypeError, ValueError):
+                ok = 0.0
             if ts > ok:
                 rows.append(("[%s] " % label if label != "?" else "") + ln.split("미저장:", 1)[-1].strip()
                             + " @" + m.group(1)[5:16].replace("T", " "))
