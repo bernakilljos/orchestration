@@ -1,5 +1,6 @@
 """R375 91차 AUTO_DEV — deploy-vscode-settings 격리 시험 (가짜 HOME/APPDATA · 실제 VS Code 설정 미접촉).
-1 다른 PC 첫 실행: 옛 .vscode(limit 8 · 기록 없음) → 프로젝트에서 limit 제거 · 기본 프로필 사용자 설정에 limit 1
+1 다른 PC 첫 실행: 옛 .vscode(limit 8 · 소유 기록 없음) → 소유 불명이라 보존(R375 리뷰 21:09) · 소유 기록 값 그대로면 제거 ·
+  사용자 설정은 없는 키만 채우고 기존 사용자 값(limit 5)은 덮지 않고 보류 알림
 2 그 PC 에서 바꾼 값 보존 (기록 있음 · 사용자 설정 값 직접 변경)
 3 템플릿 값 변경 → 지난 템플릿 값 그대로인 키만 갱신
 4 멱등 (두 번째 실행 무출력)
@@ -42,17 +43,28 @@ def test_deploy_vscode_settings_autodev(tmp_path):
     ws.write_text(json.dumps({"workbench.editor.limit.value": 8, "files.exclude": {"a": True}, "mine": 1}), encoding="utf-8")
     run()
     assert not us.exists(), "VS Code 없는 PC 에 사용자 설정 생성"
-    assert "workbench.editor.limit.value" not in j(ws) and j(ws)["mine"] == 1
-    # 1 VS Code 있는 PC 첫 실행
-    us.parent.mkdir(parents=True)
-    us.write_text(json.dumps({"editor.fontSize": 14}), encoding="utf-8")
+    assert j(ws)["workbench.editor.limit.value"] == 8 and j(ws)["mine"] == 1, "소유 기록 없는 프로젝트 값을 지움"
+    rec_ws = proj / ".claude" / "state" / "vscode-template-applied.json"
+    rec_ws.write_text(json.dumps({"files.exclude": {"a": True}, "workbench.editor.limit.value": 8}), encoding="utf-8")
     run()
-    assert j(us) == {"editor.fontSize": 14, "workbench.editor.limit.value": 1, "python.languageServer": "None"}, j(us)
+    assert "workbench.editor.limit.value" not in j(ws) and j(ws)["mine"] == 1, "소유 기록 값 그대로인 키를 안 지움"
+    # 1 VS Code 있는 PC 첫 실행 (기록 없음 · 사용자가 이미 limit 5)
+    us.parent.mkdir(parents=True)
+    us.write_text(json.dumps({"editor.fontSize": 14, "workbench.editor.limit.value": 5}), encoding="utf-8")
+    out = run()
+    assert j(us) == {"editor.fontSize": 14, "workbench.editor.limit.value": 5, "python.languageServer": "None"}, j(us)
+    assert "보류 1개" in out and "workbench.editor.limit.value" in out, out
+    assert run() == "", "보류 알림이 매번 반복"
+    u = j(us)
+    u["workbench.editor.limit.value"] = 1          # 사용자가 템플릿 값으로 맞추면 다음부터 관리 소유
+    us.write_text(json.dumps(u), encoding="utf-8")
+    run()
     # 2 그 PC 에서 바꾼 값 보존
     u = j(us)
     u["python.languageServer"] = "Pylance"
     us.write_text(json.dumps(u), encoding="utf-8")
-    assert run() == "" and j(us)["python.languageServer"] == "Pylance"
+    out = run()
+    assert "보류 1개" in out and j(us)["python.languageServer"] == "Pylance"
     # 3 템플릿 변경 → 지난 값 그대로인 키만 갱신
     ut.write_text(json.dumps({"workbench.editor.limit.value": 2, "python.languageServer": "Jedi"}), encoding="utf-8")
     run()

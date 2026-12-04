@@ -41,7 +41,10 @@ def sync(src, dst, rec_p, create, drop=()):
     """템플릿 → 설정 파일. 반환 = 바뀐 항목 수 (None = 손대지 않음).
     - 없는 키·하위 항목 채움 (그 PC 에서 바꾼 값 보존)
     - 2026-12-04 사용자 «VS Code 최소 기능 · 다른 PC·세션도 전파»: 지난번 적용 템플릿 값(rec)과 같은 값은 새 템플릿 값으로 갱신 ·
-      템플릿에서 빠진 키는 지난 값 그대로일 때만 제거. 기록이 없으면 1회 템플릿 값으로 맞춤 (단일 사용자 PC · 2026-11-11 범위)."""
+      템플릿에서 빠진 키는 지난 값 그대로일 때만 제거.
+    - R375 리뷰(21:09) 소유권 계약: 기록이 없거나 깨졌으면(첫 설치) 없는 키만 채우고 기존 사용자 값은 덮지 않음(보류 목록 출력) ·
+      기록에는 «지금 템플릿 값과 같은 키» = 관리 소유가 확인된 키만 남김 → 보류한 사용자 값은 다음 실행에도 덮지 않음 ·
+      drop(프로필로 옮긴 키) 은 소유 기록 값 그대로이거나 프로필 값과 같을 때만 제거."""
     if not src.is_file():
         return None
     tmpl = json.loads(src.read_text(encoding="utf-8"))
@@ -83,21 +86,25 @@ def sync(src, dst, rec_p, create, drop=()):
     for k, v in tmpl.items():
         if k == "python.defaultInterpreterPath" or cur.get(k) == v:
             continue
-        if rec is None or (k in rec and cur.get(k) == rec[k]):
+        if rec is not None and k in rec and cur.get(k) == rec[k]:
             cur[k] = v
             n += 1
     for k in list((rec or {}).keys()):
         if k not in tmpl and k in cur and cur[k] == rec[k]:
             del cur[k]
             n += 1
-    for k in drop:                                # 기본 프로필에서 관리하는 키 = 프로젝트 설정에서 제거 (프로젝트 값이 프로필 값을 덮지 않게)
-        if k in cur and k not in tmpl:
+    for k, pv in dict(drop).items():              # 기본 프로필에서 관리하는 키 = 프로젝트 설정에서 제거 (프로젝트 값이 프로필 값을 덮지 않게)
+        if k in cur and k not in tmpl and ((rec and k in rec and cur[k] == rec[k]) or cur[k] == pv):
             del cur[k]
             n += 1
-    if rec != tmpl:
+    held = sorted(k for k, v in tmpl.items() if k != "python.defaultInterpreterPath" and cur.get(k) != v)
+    owned = {k: v for k, v in tmpl.items() if cur.get(k) == v or k == "python.defaultInterpreterPath"}
+    if rec != owned:   # 보류 목록은 소유 기록이 바뀔 때만 1번 알림 (매 세션 반복 출력 X)
+        if held:
+            print(f"[deploy-vscode-settings] {dst} 사용자 값과 달라 보류 {len(held)}개(덮지 않음): {', '.join(held[:8])}")
         try:
             rec_p.parent.mkdir(parents=True, exist_ok=True)
-            rec_p.write_text(json.dumps(tmpl, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            rec_p.write_text(json.dumps(owned, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         except OSError:
             pass
     if n:
@@ -112,9 +119,9 @@ def sync(src, dst, rec_p, create, drop=()):
 tpl = root / "setup" / "templates"
 # ① 프로젝트(.vscode) — 감시·검색 제외 등 성능 설정
 try:
-    user_keys = set(json.loads((tpl / "vscode-user-autodev.template.json").read_text(encoding="utf-8")))
+    user_keys = dict(json.loads((tpl / "vscode-user-autodev.template.json").read_text(encoding="utf-8")))
 except (OSError, ValueError):
-    user_keys = set()
+    user_keys = {}
 sync(tpl / "vscode-settings.template.json", root / ".vscode" / "settings.json",
      root / ".claude" / "state" / "vscode-template-applied.json", True, user_keys)
 # ② VS Code 기본 프로필 사용자 설정 = 경량 AUTO_DEV (R375 91차 · 탭 1개·언어 서버 끔).
