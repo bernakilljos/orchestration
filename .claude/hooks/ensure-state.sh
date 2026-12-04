@@ -42,5 +42,11 @@ if [ ! -f "$AUD" ] || [ $(( $(date +%s) - $(stat -c %Y "$AUD" 2>/dev/null || ech
   "$PY" -X utf8 "$PROJECT_DIR/.claude/scripts/audit-hardcoded.py" >>"$LOG" 2>&1 || true
 fi
 # 새 PC 재발 방지 검사 (DDL · state 생성기 hook 연결) — 결과는 로그에만
-"$PY" -X utf8 "$PROJECT_DIR/.claude/scripts/verify-fresh-clone.py" >>"$LOG" 2>&1 || echo "[$TS] verify-fresh-clone FAIL" >>"$LOG"
+#   2026-12-04 85차: 종료 코드 2 = UNKNOWN (생성기 쓰기 대상을 정적으로 확정 못 함 · PASS 아님 · FAIL 과 구분해 기록)
+"$PY" -X utf8 "$PROJECT_DIR/.claude/scripts/verify-fresh-clone.py" >>"$LOG" 2>&1
+case $? in
+  0) ;;
+  2) echo "[$TS] verify-fresh-clone UNKNOWN" >>"$LOG" ;;
+  *) echo "[$TS] verify-fresh-clone FAIL" >>"$LOG" ;;
+esac
 exit 0
