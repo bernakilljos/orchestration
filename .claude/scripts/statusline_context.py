@@ -3030,9 +3030,8 @@ def main() -> None:
             os.replace(_tmp, _bl)
         except Exception:  # noqa: BLE001 — 띠 자료 쓰기 실패 = 띠가 «집계 대기» 로 보임 (상태줄 출력은 그대로)
             pass
-    if _band:
-        pass
-    elif _agent_lines and _agent_lines[0]:
+    # 2026-12-04 사용자 «서브 멀티는 내려야 · 띠가 3줄»: 띠는 토큰 줄만 — 서브 줄은 띠가 있어도 상태줄에 그대로 (R421 의 서브 이동 철회)
+    if _agent_lines and _agent_lines[0]:
         out.append(_row("서브", _agent_lines[0]))
         # 2026-10-27 사용자 명시 — continuation 보조 행 정렬 수정 (서브 FREEZE 대상 아님 · 보조 행만)
         # LABEL_WIDTH["서브"]=11 재사용 (하드코딩 X · _row 와 pipe col 매칭)

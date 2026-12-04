@@ -20,17 +20,13 @@ const answer = (on: any, at = Date.UTC(2026, 11, 3, 8, 0, 0)) => {
   ] }))
 }
 
-test('maxRows 에 맞춰 줄 수를 넘지 않고 빠진 줄은 집계', async ($, on) => {
+test('띠는 토큰 줄 1줄만 — 서브 줄 없음 · 팀원이 있으면 토큰 줄 끝에 멀티 집계 (2026-12-04 «띠가 3줄»)', async ($, on) => {
   answer(on)
   for (const cap of [1, 2, 3, 6]) {
     const ui = await $.ui.mount({ ...BAND, props: props(cap) })
-    const tok = await ui.find({ type: 'Text', text: /토큰/ })
-    expect(tok).toBeDefined()
-    const multi = await ui.find({ type: 'Text', text: /멀티 / })
-    const agg = await ui.find({ type: 'Text', text: /· 멀티 \d/ })
-    if (cap < 3) expect(agg).toBeDefined()
-    else expect(multi).toBeDefined()
-    if (cap < 2) expect(await ui.find({ type: 'Text', text: /· 서브 \d/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /토큰/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /서브/ })).toBeUndefined()        // 서브는 상태줄에
+    expect(await ui.find({ type: 'Text', text: /^ · 멀티 2\(실행 1\)$/ })).toBeDefined()
     await ui.unmount()
   }
 })
@@ -42,12 +38,11 @@ test('maxRows 0 이면 띠를 그리지 않는다', async ($, on) => {
   await ui.unmount()
 })
 
-test('좁은 폭·긴 팀원 이름에서도 집계는 줄어들지 않는 칸에 따로 (77차)', async ($, on) => {
+test('좁은 폭에서도 멀티 집계는 줄어들지 않는 칸에 따로 (77차)', async ($, on) => {
   answer(on)
   for (const cols of [24, 40]) {
     const ui = await $.ui.mount({ ...BAND, props: props(1, cols) })
-    const agg = await ui.find({ type: 'Text', text: /^ · 서브 \d · 멀티 \d$/ })
-    expect(agg).toBeDefined()                       // 집계가 본문 Text 안에 섞이지 않은 별도 Text
+    expect(await ui.find({ type: 'Text', text: /^ · 멀티 \d\(실행 \d\)$/ })).toBeDefined()   // 본문 Text 에 섞이지 않은 별도 Text
     await ui.unmount()
   }
 })
