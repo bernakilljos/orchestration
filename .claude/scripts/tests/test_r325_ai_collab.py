@@ -1841,3 +1841,69 @@ def test_r377_every_subprocess_run_hides_console_from_consoleless_parent():
         if "creationflags" not in call and "_cf()" not in call:
             bad.append(src[:m.start()].count("\n") + 1)
     assert not bad, f"creationflags 없는 subprocess 호출 줄: {bad}"
+
+
+def _load_acr(name="acr_cf"):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(name, SCRIPT)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def test_r375_cf_flags_behavior_kwargs_and_no_path_growth(monkeypatch):
+    """R375 c7b3b9dc 검토: 정적 문자열 검색 대신 실제 값·전달 검증 —
+    Windows 콘솔 있음(0)/없음(CREATE_NO_WINDOW)/정본 import 실패/옛 정본 시그니처 · 비Windows {} · subprocess.run 에 실제 kwargs 전달 ·
+    _cf 경유 depth=2·직접 depth=1 · sys.path 누적 없음."""
+    import types
+    m = _load_acr()
+    seen = []
+
+    def fake(depth=0, val=[0]):
+        seen.append(depth)
+        return val[0]
+    m._CF_FN["fn"] = fake
+    if os.name == "nt":
+        fake.__defaults__[1][0] = 0
+        assert m._cf() == {"creationflags": 0} and seen[-1] == 2           # 콘솔 있음 = 상속(0) · _cf 경유 depth 2
+        fake.__defaults__[1][0] = 0x08000000
+        assert m._cf() == {"creationflags": 0x08000000}                     # 콘솔 없음
+        assert m._child_creationflags() == 0x08000000 and seen[-1] == 1      # 직접 호출 depth 1
+        cap = {}
+        monkeypatch.setattr(m.subprocess, "run", lambda *a, **k: (cap.update(k), types.SimpleNamespace(returncode=0, stdout="x\n"))[1])
+        assert m._git("status") == "x" and cap.get("creationflags") == 0x08000000   # 실제 호출 kwargs 로 전달
+        monkeypatch.undo()
+        m._CF_FN["fn"] = None                                                # 정본 import 실패
+        assert m._child_creationflags() == 0x08000000
+        m._CF_FN["fn"] = lambda: 0                                           # depth 없는 옛 정본 (전파 혼재)
+        assert m._child_creationflags() == 0
+        m._CF_FN.clear()                                                     # 실제 정본 1회 로드 · 경로 원복
+        p = str(ROOT / ".claude" / "hooks" / "prompt")
+        before = sys.path.count(p)
+        for _ in range(3):
+            assert m._child_creationflags() in (0, 0x08000000)
+        assert sys.path.count(p) == before and callable(m._CF_FN.get("fn"))
+    real_os = m.os
+    monkeypatch.setattr(m, "os", types.SimpleNamespace(name="posix", environ=real_os.environ))
+    assert m._cf() == {} and m._child_creationflags() == 0                  # 비Windows = 플래그 없음
+
+
+def test_r375_consoleless_log_records_real_caller_through_wrappers(tmp_path, monkeypatch):
+    """래퍼(depth) 를 거쳐도 계측이 래퍼가 아니라 실제 호출 줄을 기록 (종전: _cf 한 곳으로 축약)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("common_cf", ROOT / ".claude" / "hooks" / "prompt" / "_common.py")
+    c = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(c)
+    monkeypatch.setattr(c, "ROOT", tmp_path)
+    c._CONSOLELESS_SEEN.clear()
+
+    def flags_like():          # child_creationflags 자리 (frame 1)
+        c._log_consoleless(1)
+
+    def wrapper():             # 래퍼 1단 (frame 2)
+        flags_like()
+    import inspect
+    line = inspect.currentframe().f_lineno + 1
+    wrapper()                  # 실제 호출 위치 (frame 3)
+    rec = json.loads((tmp_path / ".claude" / "logs" / "consoleless-spawn.jsonl").read_text(encoding="utf-8").splitlines()[-1])
+    assert rec["caller"] == "test_r325_ai_collab.py:%d" % line, rec

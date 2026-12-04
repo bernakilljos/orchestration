@@ -115,11 +115,12 @@ def msys_path(p) -> str:
 _BASH_CACHE: list = []
 
 
-def child_creationflags() -> int:
+def child_creationflags(depth: int = 0) -> int:
     """자식 프로세스 생성 플래그 (R363 · 2026-11-23). 부모에게 콘솔이 붙어 있으면 0 (자식이 그 숨은 콘솔을 물려받아 conhost 가 새로 안 생김)
     · 콘솔이 없으면 CREATE_NO_WINDOW (콘솔 앱이 새 콘솔을 만들며 창이 보이는 것 방지).
     근거 실측: Stop 훅 18개를 CREATE_NO_WINDOW 로 띄우면 훅마다 conhost 1개(평균 6.7MB)씩 새로 생겼다.
-    판정 = GetConsoleProcessList (숨은 콘솔은 GetConsoleWindow 가 NULL 일 수 있어 쓰지 않음)."""
+    판정 = GetConsoleProcessList (숨은 콘솔은 GetConsoleWindow 가 NULL 일 수 있어 쓰지 않음).
+    depth = 이 함수를 감싼 래퍼 단 수 (R375 c7b3b9dc 검토: 래퍼 경유 시 계측 호출 위치가 래퍼 한 곳으로 축약되던 것 → 실제 호출 위치 기록)."""
     if os.name != "nt":
         return 0
     try:
@@ -127,19 +128,19 @@ def child_creationflags() -> int:
         buf = (ctypes.c_uint32 * 1)()
         if ctypes.windll.kernel32.GetConsoleProcessList(buf, 1) > 0:
             return 0
-        _log_consoleless()
+        _log_consoleless(depth)
         return 0x08000000
     except Exception:  # noqa: BLE001
         return 0x08000000
 
 
-def _log_consoleless() -> None:
+def _log_consoleless(depth: int = 0) -> None:
     """91차 P0 반복 창 계측 (2026-12-04): 콘솔 없는 프로세스가 자식을 띄우는 지점만 기록한다.
     이런 부모의 자식 중 creationflags 를 안 주는 호출이 새 콘솔 창을 만든다 — 어느 스크립트·호출 위치인지 남겨 원인을 좁힌다.
     프로세스당 같은 호출 위치는 1번만 · 파일 512KB 넘으면 .1 로 한 번 돌려 씀 · 실패는 조용히 무시(계측이 작업을 막지 않음)."""
     try:
         try:
-            fr = sys._getframe(2)   # 0 = 여기 · 1 = child_creationflags · 2 = 그것을 부른 곳 (inspect.stack 은 소스를 읽어 느림)
+            fr = sys._getframe(2 + max(0, int(depth)))   # 0 = 여기 · 1 = child_creationflags · 2 = 그것을 부른 곳 (+ 래퍼 단 수) (inspect.stack 은 소스를 읽어 느림)
             where = "%s:%s" % (os.path.basename(fr.f_code.co_filename), fr.f_lineno)
         except ValueError:
             where = "?"

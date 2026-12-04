@@ -36,7 +36,7 @@ _RID = re.compile(r"^[A-Z]{1,2}\d{1,6}$")   # 2026-11-25: 원장 R### 외에 Cha
 def _cf() -> dict:
     """R377 (2026-12-04): pythonw(loop-runner) 같은 콘솔 없는 부모에서 git·python 을 부르면 자식마다 새 콘솔 창이 0.3초 보였다
     (기본 터미널 = Windows Terminal · 10분마다 수십 창 · 창 감시기 실측 20:37·20:58). 정본 판정(_child_creationflags: 부모에 콘솔 있으면 0)."""
-    return {"creationflags": _child_creationflags()} if os.name == "nt" else {}
+    return {"creationflags": _child_creationflags(depth=2)} if os.name == "nt" else {}
 
 
 
@@ -1886,19 +1886,41 @@ def prompt_notice(max_age: float = 600.0, spawn=None) -> str:
     return f"[협업 폴더 미처리 · 대기 루프 꺼짐 · {when}]\n" + "\n".join(lines[:8]) + f"\n→ 처리 후 {_RESTART}"
 
 
-def _child_creationflags() -> int:
+def _child_creationflags(depth: int = 1) -> int:
     """분리 실행 플래그 — 정본 hooks/prompt/_common.child_creationflags (R363): 부모에 콘솔이 있으면 0(상속) · 없으면 CREATE_NO_WINDOW.
     R376 (2026-11-29): 종전 CREATE_NO_WINDOW | DETACHED_PROCESS 는 MS 문서대로 DETACHED 가 NO_WINDOW 를 무시시켜 자식에 콘솔이 없었고,
     refresh 가 부르는 git(약 30회/회차)마다 새 콘솔 창이 보였다 (실측 재현: 두 플래그 조합 → 1창/호출 · CREATE_NO_WINDOW 단독 → 0창).
-    정본을 못 불러오면 CREATE_NO_WINDOW 만 (DETACHED 는 다시 쓰지 않는다)."""
+    정본을 못 불러오면 CREATE_NO_WINDOW 만 (DETACHED 는 다시 쓰지 않는다).
+    R375 c7b3b9dc 검토: 매 호출 sys.path.insert 누적 제거(정본 함수는 1회만 불러와 보관 · 경로는 바로 원복) ·
+    depth = 래퍼 단 수 (직접 호출 1 · _cf 경유 2) — 정본 계측이 실제 subprocess 호출 위치를 기록."""
     if os.name != "nt":
         return 0
+    # 정본 이름(child_creationflags) 그대로 부른다 — 창 플래그 출처 AST 검사(test_r376)가 정본 헬퍼로 인식하는 형태
+    child_creationflags = _CF_FN.get("fn")
+    if child_creationflags is None and "fn" not in _CF_FN:
+        p = str(ROOT / ".claude" / "hooks" / "prompt")
+        sys.path.insert(0, p)
+        try:
+            from _common import child_creationflags
+        except Exception:  # noqa: BLE001
+            child_creationflags = None
+        finally:
+            try:
+                sys.path.remove(p)
+            except ValueError:
+                pass
+        _CF_FN["fn"] = child_creationflags
+    if child_creationflags is None:
+        return 0x08000000
     try:
-        sys.path.insert(0, str(ROOT / ".claude" / "hooks" / "prompt"))
-        from _common import child_creationflags
+        return child_creationflags(depth)
+    except TypeError:   # depth 인자 없는 옛 정본(전파 직후 혼재)
         return child_creationflags()
     except Exception:  # noqa: BLE001
         return 0x08000000
+
+
+_CF_FN: dict = {}
 
 
 def _spawn_refresh(spawn=None) -> bool:
