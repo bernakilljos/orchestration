@@ -125,9 +125,40 @@ def child_creationflags() -> int:
     try:
         import ctypes
         buf = (ctypes.c_uint32 * 1)()
-        return 0 if ctypes.windll.kernel32.GetConsoleProcessList(buf, 1) > 0 else 0x08000000
+        if ctypes.windll.kernel32.GetConsoleProcessList(buf, 1) > 0:
+            return 0
+        _log_consoleless()
+        return 0x08000000
     except Exception:  # noqa: BLE001
         return 0x08000000
+
+
+def _log_consoleless() -> None:
+    """91차 P0 반복 창 계측 (2026-12-04): 콘솔 없는 프로세스가 자식을 띄우는 지점만 기록한다.
+    이런 부모의 자식 중 creationflags 를 안 주는 호출이 새 콘솔 창을 만든다 — 어느 스크립트·호출 위치인지 남겨 원인을 좁힌다.
+    프로세스당 같은 호출 위치는 1번만 · 파일 512KB 넘으면 .1 로 한 번 돌려 씀 · 실패는 조용히 무시(계측이 작업을 막지 않음)."""
+    try:
+        try:
+            fr = sys._getframe(2)   # 0 = 여기 · 1 = child_creationflags · 2 = 그것을 부른 곳 (inspect.stack 은 소스를 읽어 느림)
+            where = "%s:%s" % (os.path.basename(fr.f_code.co_filename), fr.f_lineno)
+        except ValueError:
+            where = "?"
+        if where in _CONSOLELESS_SEEN:
+            return
+        _CONSOLELESS_SEEN.add(where)
+        log = ROOT / ".claude" / "logs" / "consoleless-spawn.jsonl"
+        log.parent.mkdir(parents=True, exist_ok=True)
+        if log.exists() and log.stat().st_size > 512 * 1024:
+            os.replace(log, log.with_suffix(".jsonl.1"))
+        rec = {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "pid": os.getpid(), "ppid": os.getppid(),
+               "script": os.path.basename(sys.argv[0]) if sys.argv and sys.argv[0] else "?", "caller": where}
+        with open(log, "a", encoding="utf-8") as f:
+            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    except Exception:  # noqa: BLE001
+        pass
+
+
+_CONSOLELESS_SEEN: set = set()
 
 
 def bash_exe() -> str:

@@ -2285,3 +2285,25 @@ def test_r375_92_statusline_every_child_process_sets_creationflags():
             if "creationflags" not in kws and None not in kws:
                 missing.append(n.lineno)
     assert missing == [], "creationflags 없는 자식 프로세스 호출: %s" % missing
+
+
+def test_r375_91_consoleless_spawn_is_logged_once_per_caller(tmp_path, monkeypatch):
+    """91차 P0 반복 창 계측: 콘솔 없는 부모가 자식을 띄우면(child_creationflags 가 CREATE_NO_WINDOW 반환) 호출 위치를 1번만 기록 ·
+    콘솔 있는 부모는 기록 안 함 · 512KB 넘으면 한 번 돌려 씀."""
+    import importlib
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "hooks" / "prompt"))
+    c = importlib.import_module("_common")
+    monkeypatch.setattr(c, "ROOT", tmp_path)
+    monkeypatch.setattr(c, "_CONSOLELESS_SEEN", set())
+    log = tmp_path / ".claude" / "logs" / "consoleless-spawn.jsonl"
+
+    def caller():
+        return c._log_consoleless_probe()
+    monkeypatch.setattr(c, "_log_consoleless_probe", lambda: c._log_consoleless(), raising=False)
+    caller(); caller()
+    rows = [json.loads(x) for x in log.read_text(encoding="utf-8").splitlines()]
+    assert len(rows) == 1 and rows[0]["pid"] == os.getpid() and ":" in rows[0]["caller"]
+    log.write_bytes(b"x" * (512 * 1024 + 1))
+    c._CONSOLELESS_SEEN.clear()
+    caller()
+    assert (tmp_path / ".claude" / "logs" / "consoleless-spawn.jsonl.1").exists() and len(log.read_text(encoding="utf-8").splitlines()) == 1
