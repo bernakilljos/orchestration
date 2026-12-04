@@ -163,61 +163,26 @@ export const register: Register = on => {
         : <Text><Text color={C.red}>캐시 만료됨</Text> ({at})</Text>
     })()
 
-    // 서브 = 상태줄이 렌더마다 계산해 남긴 band-lines.json (계산 정본은 statusline_context.py) — 그릴 때마다 다시 읽음
+    // fast 표시 = 상태줄이 렌더마다 계산해 남긴 band-lines.json (계산 정본은 statusline_context.py) — 그릴 때마다 다시 읽음
     let band: BandLines | null = null
     try {
       band = parseBand(await $.fs.read(`${await $.session.root()}/.claude/state/band-lines.json`))
     } catch {
       band = null
     }
-    // R430: 상태줄 자료(band-lines.json)는 상태줄이 다시 그려질 때만 갱신돼 긴 작업·대기 중엔 묵는다 → «(N분 전)» 표시가
-    //   «서브가 N분 전에 끝남» 으로 읽혔다. 서브 실행 여부는 공식 API($.agent.list) 로 실시간 판정하고, 실행 중일 때만 상태줄의 자세한
-    //   내용을 쓰되 60초 넘게 묵었으면 실시간 목록으로 그린다 (시각 표시 없음).
-    const ageSec = band ? now.getTime() / 1000 - band.ts : Infinity
+    // 2026-12-04 사용자 «서브 멀티는 내려야 · 띠가 3줄»: 띠 = 토큰 줄 1줄만. 서브는 상태줄(정본 statusline_context.py)에 그대로 둔다 ·
+    //   멀티(Agent Teams 팀원)는 상태줄에 줄이 없어 팀원이 있을 때만 토큰 줄 끝에 «· 멀티 N(실행 r)» 로 짧게 붙인다.
     let agents: Awaited<ReturnType<typeof $.agent.list>> = []
     try {
       agents = await $.agent.list()
     } catch {
       agents = []
     }
-    const subsRun = agents.filter(a => a.kind === 'local_agent' && (a.status === 'running' || a.status === 'pending'))
+    const team = agents.filter(a => a.kind === 'in_process_teammate')
+    const teamRun = team.filter(a => a.status === 'running' || a.status === 'pending').length
     const segs = (s: string) => parseAnsi(s).map((x, i) => (
       <Text key={String(i)} color={x.color} bold={x.bold} dimColor={x.dim}>{x.text}</Text>
     ))
-    const row = (icon: string, label: string, color: string, body: JSX.Element | JSX.Element[], key: string) => (
-      <Text key={key} wrap="truncate-end">
-        <Text color={color}>{icon} {label}</Text>
-        <Text color={C.sep}>│ </Text>
-        {body}
-      </Text>
-    )
-    const subLines: string[] = !subsRun.length
-      ? ['실행 중 없음']
-      : (band && ageSec < 60 && band.sub.length && !(band.sub[0] ?? '').includes('실행 중 없음'))
-        ? band.sub
-        : [`실행 ${subsRun.length} · ` + subsRun.slice(0, 4).map(a => a.description || a.name || a.type).join(', ')
-           + (subsRun.length > 4 ? ` 외 ${subsRun.length - 4}` : '')]
-    // 멀티 = Agent Teams 팀원 ($.agent.list() 의 in_process_teammate) — 상태별 개수 + 이름
-    let multiEl: JSX.Element
-    try {
-      const team = agents.filter(a => a.kind === 'in_process_teammate')
-      if (!team.length) {
-        multiEl = <Text color={C.sep}>실행 중 없음</Text>
-      } else {
-        const run = team.filter(a => a.status === 'running' || a.status === 'pending').length
-        const idle = team.filter(a => a.status === 'idle' || a.status === 'waiting').length
-        const done = team.length - run - idle
-        const names = team.slice(0, 4).map(a => a.name || a.teammateId || a.type).join(', ')
-        multiEl = (
-          <Text>
-            팀원 {team.length} (<Text color={run ? C.green : C.sep}>실행 {run}</Text> · 대기 {idle} · 종료 {done})
-            <Text color={C.sep}> · {names}{team.length > 4 ? ` 외 ${team.length - 4}` : ''}</Text>
-          </Text>
-        )
-      }
-    } catch {
-      multiEl = <Text color={C.sep}>집계 대기</Text>
-    }
 
     const tokenRow = (
         <Text key="tok" wrap="truncate-end">
@@ -241,38 +206,18 @@ export const register: Register = on => {
           {band && band.fast ? [<Text key="fsp"> </Text>, ...segs(band.fast)] : null}
         </Text>
     )
-    const subRows: JSX.Element[] = subLines.map((s, i) =>
-      i === 0
-        ? row('🤖️', '서브    ', C.magenta, s === '실행 중 없음' ? <Text color={C.sep}>{s}</Text> : segs(s), 'sub0')
-        : <Text key={'sub' + i} wrap="truncate-end">{'           '}<Text color={C.sep}>│ </Text>{segs(s)}</Text>)
-    // 2026-12-03 사용자 «↓ 4 more 가 뭐야»: 띠 칸(maxRows)보다 줄이 많으면 접혀서 토큰 줄도 안 보였다 →
-    //   칸에 맞춰 토큰 → 서브 첫 줄 → 멀티 → 서브 나머지 순으로 넣고, 서브 뒷줄이 잘리면 «외 N» 을 서브 첫 줄 끝에
-    // R375 76차 P1: 공식 계약 maxRows = 띠가 쓸 수 있는 전체 줄 수 (넘치면 스크롤) — 0 이면 그리지 않음(종전 Math.max(1, …) 가 1줄 강제) ·
-    //   각 줄은 wrap="truncate-end" 로 1줄 고정 (긴 팀명·한글 폭 줄바꿈으로 maxRows 를 넘던 것) · 칸이 1~2 라 서브·멀티 줄이 빠지면
-    //   마지막 보이는 줄 끝에 «서브 N · 멀티 M» 집계 (숨긴 정보도 확인 가능)
-    const multiRow = row('👥️', '멀티    ', C.magenta, multiEl, 'multi')
+    // R375 76차 P1: 공식 계약 maxRows = 띠가 쓸 수 있는 전체 줄 수 — 0 이면 그리지 않음
     const cap = Math.floor(Number(e.props.maxRows))
     if (!Number.isFinite(cap) || cap <= 0) return next(e)
-    const lines: JSX.Element[] = [tokenRow, ...subRows.slice(0, 1), multiRow, ...subRows.slice(1)].slice(0, cap)
-    const cut = subRows.length - 1 - Math.max(0, cap - 3)
-    if (cut > 0 && cap >= 3) {
-      lines[1] = <Text key="sub0c" wrap="truncate-end">{subRows.slice(0, 1)}<Text color={C.sep}> 외 {cut}줄</Text></Text>
-    }
-    const teamN = agents.filter(a => a.kind === 'in_process_teammate').length
-    const hid: string[] = []
-    if (cap < 2) hid.push(`서브 ${subsRun.length}`)
-    if (cap < 3) hid.push(`멀티 ${teamN}`)
-    if (hid.length) {
-      // R375 77차 P1: 같은 Text 끝에 붙이면 좁은 폭(bodyColumns)에서 줄 끝 생략과 함께 집계가 잘렸다 →
-      //   한 줄 Box 안에서 본문은 줄어들고(flexShrink 1 · 끝 생략) 집계는 줄어들지 않게(flexShrink 0) 따로 둔다
-      const last = lines.length - 1
-      lines[last] = (
-        <Box key="last+" flexDirection="row">
-          <Box flexShrink={1}>{lines[last]}</Box>
-          <Box flexShrink={0}><Text key="agg" color={C.sep}> · {hid.join(' · ')}</Text></Box>
+    // R375 77차 P1: 집계는 같은 Text 끝이 아니라 한 줄 Box 의 줄어들지 않는 칸(flexShrink 0)에 따로 — 좁은 폭에서도 보이게
+    const lines: JSX.Element[] = [team.length
+      ? (
+        <Box key="tok+" flexDirection="row">
+          <Box flexShrink={1}>{tokenRow}</Box>
+          <Box flexShrink={0}><Text key="agg" color={C.sep}> · 멀티 {team.length}(실행 {teamRun})</Text></Box>
         </Box>
       )
-    }
+      : tokenRow]
     return <Box flexDirection="column">{lines}</Box>
   })
 }
