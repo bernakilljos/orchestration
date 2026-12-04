@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""격리 회귀 게이트 — 지금 스테이징한 트리를 별도 worktree 에서 시험하는 동안 메인 작업 트리 개발을 계속한다.
+
+R375 P0 «회귀 시험 대기 중 독립 개발 계속» (2026-12-04 리뷰 4bdf040d) · 종전엔 같은 절차를 매번 손으로 했다
+(worktree read-tree → regression-gate → 결과 복사 · 복사를 커밋과 한 명령에 넣으면 훅이 먼저 돌아 stale 로 막힘).
+
+흐름:
+  1. 메인 인덱스 트리 지문(write-tree)을 고정 — 시험 입력 = 이 트리 (시험 중 메인 작업 트리를 바꿔도 결과 오염 X)
+  2. 저장소별 worktree 1개 재사용 (<임시 폴더>/orch-gate-<저장소 경로 해시>) · HEAD 로 soft reset 후 트리 펼침
+  3. 그 worktree 안의 independent_verifier.py regression-gate 실행 (판정 정본 그대로 · 게이트 완화 X)
+  4. 결과는 트리 지문별 파일(state/regression-gate.<트리 12자>.json)에 보관 ·
+     메인 인덱스가 아직 같은 트리일 때만 정본 state/regression-gate.json 으로 복사 (바뀌었으면 «다시 스테이징됨» 으로 알리고 복사 안 함)
+  5. 같은 트리·같은 코드 지문으로 이미 통과한 결과가 있으면 다시 돌리지 않음 (중복 시험 방지)
+잠금: state/gate-isolated.lock (다른 격리 게이트가 돌고 있으면 기다리지 않고 종료 코드 3)
+종료 코드 = regression-gate 와 같음 (0 통과 · 2 회귀 · 1 차단·미검증) + 3 잠금 · 4 정본 복사 안 함(인덱스 바뀜)
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+GATE_REL = Path(".claude") / "state" / "regression-gate.json"
+
+
+def _git(cwd: Path, *args: str, timeout: int = 600) -> str | None:
+    try:
+        r = subprocess.run(["git", *args], cwd=str(cwd), capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=timeout, stdin=subprocess.DEVNULL,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return r.stdout if r.returncode == 0 else None
+
+
+def worktree_path(repo: Path) -> Path:
+    """저장소마다 고정된 격리 폴더 (사용자명·경로 하드코딩 없음 · 임시 폴더 기준)."""
+    tag = hashlib.sha256(str(repo.resolve()).lower().encode("utf-8")).hexdigest()[:10]
+    return Path(os.environ.get("ORCH_GATE_WORKTREE") or Path(tempfile.gettempdir()) / f"orch-gate-{tag}")
+
+
+def reusable(result: dict | None, tree: str) -> bool:
+    return bool(result) and result.get("tree") == tree and result.get("status") == "pass"
+
+
+def publish(repo: Path, tree: str, result_file: Path) -> bool:
+    """메인 인덱스가 시험한 트리와 같을 때만 정본으로 복사."""
+    now = (_git(repo, "write-tree") or "").strip()
+    if now != tree:
+        return False
+    dst = repo / GATE_REL
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dst.with_name(dst.name + f".{os.getpid()}.tmp")
+    shutil.copyfile(result_file, tmp)
+    os.replace(tmp, dst)
+    return True
+
+
+def run(repo: Path, runner=None) -> int:
+    state = repo / ".claude" / "state"
+    state.mkdir(parents=True, exist_ok=True)
+    tree = (_git(repo, "write-tree") or "").strip()
+    head = (_git(repo, "rev-parse", "HEAD") or "").strip()
+    if not tree or not head:
+        print("[gate-isolated] git 저장소가 아니거나 인덱스를 읽을 수 없음 — 실행 안 함")
+        return 1
+    keep = state / f"regression-gate.{tree[:12]}.json"
+    try:
+        prev = json.loads(keep.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        prev = None
+    if reusable(prev, tree):
+        ok = publish(repo, tree, keep)
+        print(f"[gate-isolated] 같은 트리 {tree[:8]} 통과 결과 재사용 · 정본 {'복사' if ok else '복사 안 함(인덱스 바뀜)'}")
+        return 0 if ok else 4
+    lock = state / "gate-isolated.lock"
+    try:
+        fd = os.open(str(lock), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except FileExistsError:
+        print(f"[gate-isolated] 다른 격리 게이트 실행 중 ({lock.name}) — 종료")
+        return 3
+    try:
+        os.write(fd, f"{os.getpid()} {tree}".encode())
+        os.close(fd)
+        wt = worktree_path(repo)
+        if not (wt / ".git").exists():
+            if _git(repo, "worktree", "add", "--detach", str(wt), head) is None:
+                print(f"[gate-isolated] worktree 생성 실패: {wt}")
+                return 1
+        if _git(wt, "reset", "-q", "--soft", head) is None or _git(wt, "read-tree", "-u", "--reset", tree) is None:
+            print(f"[gate-isolated] worktree 에 트리 {tree[:8]} 펼치기 실패")
+            return 1
+        print(f"[gate-isolated] 트리 {tree[:8]} (HEAD {head[:8]}) 시험 시작 · 폴더 {wt} · 메인 작업 트리는 계속 개발 가능")
+        rc = (runner or _default_runner)(wt)
+        src = wt / GATE_REL
+        if not src.is_file():
+            print("[gate-isolated] 게이트 결과 파일 없음 — 미검증")
+            return 1
+        shutil.copyfile(src, keep)
+        ok = publish(repo, tree, keep)
+        print(f"[gate-isolated] 종료 코드 {rc} · 결과 {keep.name} · 정본 {'복사' if ok else '복사 안 함 — 시험 중 다시 스테이징됨'}")
+        return rc if ok or rc != 0 else 4
+    finally:
+        try:
+            lock.unlink()
+        except OSError:
+            pass
+
+
+def _default_runner(wt: Path) -> int:
+    env = {**os.environ, "REGRESSION_GATE_TIMEOUT_SEC": os.environ.get("REGRESSION_GATE_TIMEOUT_SEC", "3600")}
+    env.pop("CLAUDE_PROJECT_DIR", None)
+    r = subprocess.run([sys.executable, "-X", "utf8", str(wt / ".claude" / "scripts" / "lib" / "independent_verifier.py"),
+                        "regression-gate"], cwd=str(wt), env=env, stdin=subprocess.DEVNULL,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    return r.returncode
+
+
+if __name__ == "__main__":
+    root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[2]
+    sys.exit(run(root))

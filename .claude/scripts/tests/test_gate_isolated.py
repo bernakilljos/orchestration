@@ -1,0 +1,77 @@
+"""R375 P0 «회귀 대기 중 독립 개발» — gate-isolated.py 격리 시험 (가짜 게이트 실행기 · 실제 회귀 시험 미실행).
+1 시험 중 메인 인덱스 그대로 → 정본 regression-gate.json 복사
+2 시험 중 메인에서 다시 스테이징 → 트리별 결과만 보관 · 정본 복사 안 함 (종료 4)
+3 같은 트리 통과 결과 재사용 (실행기 다시 안 부름)
+4 다른 격리 게이트 실행 중(잠금) → 종료 3
+5 실패 결과 = 실행기 종료 코드 그대로 · 재사용 안 함"""
+import importlib.util
+import json
+import subprocess
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+_spec = importlib.util.spec_from_file_location("gate_isolated", ROOT / ".claude" / "scripts" / "gate-isolated.py")
+gi = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(gi)
+
+
+def _git(cwd, *a):
+    return subprocess.run(["git", *a], cwd=str(cwd), capture_output=True, text=True, check=True).stdout.strip()
+
+
+def _repo(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    _git(repo, "config", "user.email", "t@example.invalid")
+    _git(repo, "config", "user.name", "t")
+    (repo / "a.py").write_text("x = 1\n", encoding="utf-8")
+    _git(repo, "add", "a.py")
+    _git(repo, "commit", "-qm", "init")
+    (repo / "a.py").write_text("x = 2\n", encoding="utf-8")
+    _git(repo, "add", "a.py")
+    return repo
+
+
+def _fake(status, rc, calls, before=None):
+    def runner(wt):
+        calls.append(wt)
+        if before:
+            before()
+        p = wt / ".claude" / "state" / "regression-gate.json"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps({"tree": _git(wt, "write-tree"), "status": status}), encoding="utf-8")
+        return rc
+    return runner
+
+
+def test_publish_reuse_restage_lock_and_failure(tmp_path, monkeypatch):
+    repo = _repo(tmp_path)
+    monkeypatch.setenv("ORCH_GATE_WORKTREE", str(tmp_path / "wt"))
+    tree = _git(repo, "write-tree")
+    calls = []
+    # 1 정본 복사 · worktree 에서 시험한 트리 = 메인 인덱스 트리
+    assert gi.run(repo, _fake("pass", 0, calls)) == 0
+    gate = json.loads((repo / gi.GATE_REL).read_text(encoding="utf-8"))
+    assert gate["tree"] == tree and gate["status"] == "pass" and len(calls) == 1
+    # 3 같은 트리 재사용
+    assert gi.run(repo, _fake("pass", 0, calls)) == 0 and len(calls) == 1
+    # 2 시험 중 메인에서 다시 스테이징 → 정본 그대로(옛 트리) · 종료 4
+    (repo / "a.py").write_text("x = 3\n", encoding="utf-8")
+    _git(repo, "add", "a.py")
+    tree3 = _git(repo, "write-tree")
+
+    def restage():
+        (repo / "a.py").write_text("x = 4\n", encoding="utf-8")
+        _git(repo, "add", "a.py")
+    assert gi.run(repo, _fake("pass", 0, calls, before=restage)) == 4
+    assert json.loads((repo / gi.GATE_REL).read_text(encoding="utf-8"))["tree"] == tree
+    assert (repo / ".claude" / "state" / f"regression-gate.{tree3[:12]}.json").is_file()
+    # 4 잠금
+    (repo / ".claude" / "state" / "gate-isolated.lock").write_text("1 x", encoding="utf-8")
+    assert gi.run(repo, _fake("pass", 0, calls)) == 3
+    (repo / ".claude" / "state" / "gate-isolated.lock").unlink()
+    # 5 실패 = 실행기 종료 코드 · 재사용 안 함
+    n = len(calls)
+    assert gi.run(repo, _fake("regression", 2, calls)) == 2
+    assert gi.run(repo, _fake("regression", 2, calls)) == 2 and len(calls) == n + 2
