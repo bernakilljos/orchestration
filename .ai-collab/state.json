@@ -584,6 +584,16 @@
       "rid": "R375",
       "evidence": "6f30fe9c fits 잘못된 토큰·reserve fail closed · fallback 크기 무관 · router 맞는 모델 없음 = WAIT 분할 · e2e 65/65",
       "at": "2026-12-01T15:21:43+00:00"
+    },
+    "21cc446697cdd0ab": {
+      "rid": "R375",
+      "evidence": "7ef6da10: _stable_nodeid 일반 정규화 제거(현재 코드에 함수 없음 [확인]) · 비결정 시험만 고정 ids(test_approval_gate_mentions.py:203 mkdtemp 경로를 <KIT>) · 일반 매개변수 보존 · 2026-12-04 23:55 재실측: pytest 수집 2회 1897건 nodeid 집합 동일(시간 줄만 차이)",
+      "at": "2026-12-04T14:37:43+00:00"
+    },
+    "83dc167dba66e070": {
+      "rid": "R375",
+      "evidence": "7ef6da10: _intent_scope_ok temp_delete = 지시 경로 집합(정규화)==명령 경로 집합 · 다중 대상 누락·초과·상위 경로·비슷한 이름·경로 없는 말 = 거부 (approval_gate_detect.py:955~) · test_r70_temp_delete_intent_requires_exact_path_set 2026-12-04 재실행 통과",
+      "at": "2026-12-04T14:37:43+00:00"
     }
   },
   "review_items_seen": {
