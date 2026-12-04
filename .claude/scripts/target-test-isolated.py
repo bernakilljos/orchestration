@@ -29,7 +29,8 @@ from pathlib import Path
 
 COPY_DIRS = (".claude", "plugins")
 COPY_FILES = ("CLAUDE.md", "guide.txt", "pytest.ini")
-IGNORE = shutil.ignore_patterns("backups", "logs", "__pycache__", ".pytest_cache", "node_modules", "worktrees")
+# 2026-12-04: 대상에 열린 세션이 있으면 SQLite 임시 파일(-wal·-shm)이 복사 도중 생겼다 사라져 copytree 가 죽었다(ICM 실측) → 사본에 넣지 않음
+IGNORE = shutil.ignore_patterns("backups", "logs", "__pycache__", ".pytest_cache", "node_modules", "worktrees", "*-wal", "*-shm")
 GLOBAL_ITEMS = ("commands", "skills", "agents", "CLAUDE.md", "settings.json")
 
 

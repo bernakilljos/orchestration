@@ -171,6 +171,9 @@ def _render_with_gauges(monkeypatch, capsys, gauges, columns):
 
 def test_r275_statusline_layout_contract_with_fixture(monkeypatch, capsys):
     """운영 데이터 없이도 항상 실행 — 실제 상태줄 조립·라벨·│ 위치가 승인 기준과 같은지 (값만 fixture)."""
+    # 2026-12-04: 승인 기준(design-baseline)은 kit 에만 있다(전파 안 함 · merge-to-target 은 kit 커밋에서 직접 읽음) → 대상 격리 검증에선 건너뜀
+    if not (KIT / ".claude" / "design-baseline" / "statusline.json").exists():
+        pytest.skip("승인 기준 없음 (kit 전용 · 대상에는 전파하지 않음)")
     m = _load("dg_contract", KIT / ".claude/scripts/design-gate.py")
     base = json.loads((KIT / ".claude/design-baseline/statusline.json").read_text(encoding="utf-8"))
     out = _render_with_gauges(monkeypatch, capsys, _GAUGE_FIXTURE, base.get("columns", 250))
@@ -344,6 +347,9 @@ def test_r421_band_hides_token_and_sub_rows(monkeypatch, capsys, tmp_path):
     g = dict(_GAUGE_FIXTURE, fast="\x1b[32mfast on\x1b[0m")
     monkeypatch.setattr(m, "extra_gauges", lambda *a, **k: dict(g))
     monkeypatch.setenv("COLUMNS", "250")
+    # 2026-12-04: 상태줄은 CLAUDE_PROJECT_DIR(세션 프로젝트)를 cwd 보다 우선한다 → 실행 환경에 있으면 tmp_path 대신 그 폴더에 기록해
+    #   대상 격리 검증(target-test-isolated 가 이 값을 사본으로 준다)에서만 실패했다 · 시험은 tmp_path 만 보게 지운다
+    monkeypatch.delenv("CLAUDE_PROJECT_DIR", raising=False)
     data = json.dumps({"session_id": "t", "cwd": str(tmp_path), "workspace": {"current_dir": str(tmp_path)}})
 
     def render(no_band):
