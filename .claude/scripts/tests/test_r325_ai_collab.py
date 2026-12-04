@@ -1813,3 +1813,31 @@ def test_r375_79_prune_keeps_ledger_when_file_missing_or_outside(tmp_path):
     out = _run(r, "prune")
     assert "정리 0건" in out.stdout and "reports 밖" in out.stderr and (r / ".ai-collab" / "outside.md").exists()
     assert _state(r)["requests"]["R1"]["report"] == "../outside.md"
+
+
+def test_r377_every_subprocess_run_hides_console_from_consoleless_parent():
+    """R377 (2026-12-04): pythonw(loop-runner) 가 refresh 를 띄우면 그 안의 git 호출마다 Windows Terminal 창이 0.3초 보였다.
+    ai-collab-report.py 의 모든 subprocess.run/Popen 은 creationflags(정본 _child_creationflags · 콘솔 있으면 0) 를 넘겨야 한다."""
+    import re as _re
+    src = (ROOT / ".claude" / "scripts" / "ai-collab-report.py").read_text(encoding="utf-8")
+    bad = []
+    for m in _re.finditer(r"subprocess\.(run|Popen)\(", src):
+        k = m.end(); depth = 1; q = None
+        while depth:
+            c = src[k]
+            if q:
+                if c == "\\":
+                    k += 1
+                elif c == q:
+                    q = None
+            elif c in "\"'":
+                q = c
+            elif c == "(":
+                depth += 1
+            elif c == ")":
+                depth -= 1
+            k += 1
+        call = src[m.start():k]
+        if "creationflags" not in call and "_cf()" not in call:
+            bad.append(src[:m.start()].count("\n") + 1)
+    assert not bad, f"creationflags 없는 subprocess 호출 줄: {bad}"

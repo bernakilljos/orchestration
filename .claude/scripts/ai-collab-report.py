@@ -33,10 +33,17 @@ GATE = ROOT / ".claude" / "state" / "regression-gate.json"
 _RID = re.compile(r"^[A-Z]{1,2}\d{1,6}$")   # 2026-11-25: 원장 R### 외에 ChatGPT 지시서 ID(L001 등) 허용 · 원장에는 "[L001] …" 로 등록
 
 
+def _cf() -> dict:
+    """R377 (2026-12-04): pythonw(loop-runner) 같은 콘솔 없는 부모에서 git·python 을 부르면 자식마다 새 콘솔 창이 0.3초 보였다
+    (기본 터미널 = Windows Terminal · 10분마다 수십 창 · 창 감시기 실측 20:37·20:58). 정본 판정(_child_creationflags: 부모에 콘솔 있으면 0)."""
+    return {"creationflags": _child_creationflags()} if os.name == "nt" else {}
+
+
+
 def _git(*args: str) -> str:
     try:   # R355: 시간 초과·실행 실패 예외 = 실패(반환 코드≠0)와 같게 빈 값 (예외로 대기 전체가 죽던 것)
         r = subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True, encoding="utf-8",
-                           errors="replace", timeout=30)
+                           errors="replace", timeout=30, **_cf())
     except (subprocess.SubprocessError, OSError) as e:
         print(f"[ai-collab] git {' '.join(args[:2])} 실패: {type(e).__name__}", file=sys.stderr)
         return ""
@@ -81,7 +88,7 @@ def _git_batch(lines: list, mode: str) -> bytes:
         return b""
     try:
         r = subprocess.run(["git", "-C", str(ROOT), "cat-file", f"--{mode}"], input=("\n".join(lines) + "\n").encode("utf-8"),
-                           capture_output=True, timeout=30)
+                           capture_output=True, timeout=30, **_cf())
         return r.stdout if r.returncode == 0 else b""
     except (subprocess.SubprocessError, OSError):
         return b""
@@ -158,7 +165,7 @@ def _is_ancestor(a: str, b: str) -> bool:
 def _git_ok(*args: str) -> bool:
     """반환 코드만 보는 git (merge-base --is-ancestor 처럼 출력 없이 참/거짓을 코드로 내는 명령) · 실행 실패 = False."""
     try:
-        return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, timeout=30).returncode == 0
+        return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, timeout=30, **_cf()).returncode == 0
     except (subprocess.SubprocessError, OSError):
         return False
 
@@ -268,7 +275,7 @@ def _local_commits() -> list:
     try:
         r = subprocess.run(["git", "-C", str(ROOT), "reflog", "-n", str(lim), "--date=unix",
                             "--format=%H%x1f%gd%x1f%gs", "HEAD"], capture_output=True, text=True,
-                           encoding="utf-8", errors="replace", timeout=30)
+                           encoding="utf-8", errors="replace", timeout=30, **_cf())
         so = getattr(r, "stdout", None)              # 출력이 문자열이 아니면(대체 실행기 등) 조회 실패로 = UNKNOWN
         ok = r.returncode == 0 and isinstance(so, str)
         lines = so.splitlines() if ok else []
@@ -1023,7 +1030,7 @@ def pending_lines(fetch_timeout: float = 8.0) -> list:
     out = []
     try:
         r = subprocess.run(["git", "-C", str(ROOT), "fetch", "-q", "origin"], capture_output=True, text=True,
-                           timeout=fetch_timeout)
+                           timeout=fetch_timeout, **_cf())
         if r.returncode != 0:
             out.append(f"(원격 확인 실패 — 마지막으로 받아 둔 {_remote_ref()} 기준)")
     except (subprocess.SubprocessError, OSError):
@@ -1121,10 +1128,10 @@ def _read_blob(blob: str):
     #   조용히 바꿔 «검증된 원문» 이 아니게 됐다 → 엄격 디코딩 · 실패 = None
     try:
         lim = int(os.environ.get("AI_COLLAB_BLOB_MAX", str(_BLOB_MAX)))
-        s = subprocess.run(["git", "-C", str(ROOT), "cat-file", "-s", blob], capture_output=True, text=True, timeout=30)
+        s = subprocess.run(["git", "-C", str(ROOT), "cat-file", "-s", blob], capture_output=True, text=True, timeout=30, **_cf())
         if s.returncode != 0 or not s.stdout.strip().isdigit() or int(s.stdout) > lim:
             return None
-        r = subprocess.run(["git", "-C", str(ROOT), "cat-file", "blob", blob], capture_output=True, timeout=30)
+        r = subprocess.run(["git", "-C", str(ROOT), "cat-file", "blob", blob], capture_output=True, timeout=30, **_cf())
     except (subprocess.SubprocessError, OSError, ValueError):
         return None
     if r.returncode != 0:
@@ -1182,7 +1189,7 @@ def cmd_poll() -> int:
     임대 시간 안 = 다른 주기·세션이 같은 요청을 겹쳐 받지 않음 · 지나면 다시 전달 (중단·재시작 복구)."""
     _LAST_CT.clear()
     try:
-        r = subprocess.run(["git", "-C", str(ROOT), "fetch", "-q", "origin"], capture_output=True, text=True, timeout=60)
+        r = subprocess.run(["git", "-C", str(ROOT), "fetch", "-q", "origin"], capture_output=True, text=True, timeout=60, **_cf())
     except (subprocess.SubprocessError, OSError) as e:   # R355: 시간 초과 = fetch 실패 (2)
         print(f"[ai-collab] fetch 실패: {type(e).__name__}", file=sys.stderr)
         return 2
@@ -1586,7 +1593,7 @@ def cmd_queue(write: bool = True, quiet: bool = False) -> int:
         err = ""
         try:
             r = subprocess.run([sys.executable, "-X", "utf8", str(na), "collab"], input=body.encode("utf-8"),
-                               env={**os.environ, "CLAUDE_PROJECT_DIR": str(ROOT)}, capture_output=True, timeout=30)
+                               env={**os.environ, "CLAUDE_PROJECT_DIR": str(ROOT)}, capture_output=True, timeout=30, **_cf())
             if r.returncode != 0:
                 tail = (r.stderr or b"").decode("utf-8", "replace").strip().splitlines()[-1:] or [""]
                 err = f"rc={r.returncode} {tail[0][:200]}"
