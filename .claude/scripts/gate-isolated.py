@@ -162,7 +162,14 @@ def run(repo: Path, runner=None) -> int:
         if (rc == 0) != (res.get("status") in ("pass", "preexisting", "skip", "not_triggered", "none")):
             print(f"[gate-isolated] 종료 코드 {rc} 와 결과 상태 {res.get('status')} 불일치 — 미검증 (정본 미변경)")
             return 1
-        res["isolated"] = {"head": head, "env": env_key(), "started": started}
+        import platform
+        # R354 리뷰(3c6ac8be): 게이트 결과를 독립 재현할 수 있게 — 재현 명령·실행 파일·판·OS·시작/종료 시각·실행기 PID·대상 트리/HEAD
+        #   (환경 변수·패키지 원문은 남기지 않고 env 지문만 · 경로는 저장소 기준 상대)
+        res["isolated"] = {"head": head, "env": env_key(), "started": started, "ended": int(time.time()),
+                           "runner_pid": _RUN_INFO.get("pid"), "python": platform.python_version(),
+                           "platform": platform.platform(terse=True), "exe": os.path.basename(sys.executable),
+                           "repro": f"git worktree add --detach <폴더> {head[:12]} && (cd <폴더> && git read-tree -u --reset {tree[:12]}"
+                                    f" && python -X utf8 .claude/scripts/lib/independent_verifier.py regression-gate)"}
         keep.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
         ok = publish(repo, tree, keep)
         print(f"[gate-isolated] 종료 코드 {rc} · 결과 {keep.name} · 정본 {'복사' if ok else '복사 안 함 — 시험 중 다시 스테이징됨'}")
@@ -185,10 +192,14 @@ def _proc_lib():
 def _default_runner(wt: Path) -> int:
     env = {**os.environ, "REGRESSION_GATE_TIMEOUT_SEC": os.environ.get("REGRESSION_GATE_TIMEOUT_SEC", "3600")}
     env.pop("CLAUDE_PROJECT_DIR", None)
-    r = subprocess.run([sys.executable, "-X", "utf8", str(wt / ".claude" / "scripts" / "lib" / "independent_verifier.py"),
-                        "regression-gate"], cwd=str(wt), env=env, stdin=subprocess.DEVNULL,
-                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    return r.returncode
+    p = subprocess.Popen([sys.executable, "-X", "utf8", str(wt / ".claude" / "scripts" / "lib" / "independent_verifier.py"),
+                          "regression-gate"], cwd=str(wt), env=env, stdin=subprocess.DEVNULL,
+                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    _RUN_INFO["pid"] = p.pid
+    return p.wait()
+
+
+_RUN_INFO: dict = {}
 
 
 if __name__ == "__main__":
