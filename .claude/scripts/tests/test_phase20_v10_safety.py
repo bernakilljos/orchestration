@@ -2417,3 +2417,32 @@ def test_r372_merge_settings_env_mcp_timeout_only_if_missing():
     assert out["env"] == {"A": "1", "MCP_TIMEOUT": "90000"}
     assert m.merge_settings(kit, {"hooks": {}, "env": {"MCP_TIMEOUT": "120000"}}, [])["env"] == {"MCP_TIMEOUT": "120000"}
     assert m.merge_settings(kit, out, []) == out
+
+
+def test_r375_merge_settings_replaces_direct_statusline_but_keeps_user_command():
+    """2026-12-05 주차 실측: 대상 statusLine 이 `python -X utf8 "$CLAUDE_PROJECT_DIR/.claude/scripts/statusline_context.py"` (옛 정본 직접 호출)
+    이면 교체 조건에 안 걸려 kit 래퍼 포인터로 안 바뀌고 옛 한 줄 패널이 남았다 → 직접 호출 형태(세 root 표기)는 교체 ·
+    사용자가 직접 만든 다른 명령은 보존 · 전역 옛 스크립트(root 없음)는 종전대로 교체 · 이미 같으면 보고 없음 · 멱등."""
+    m = _m2t_mod()
+    wrap = {"type": "command", "command": 'bash "$CLAUDE_PROJECT_DIR/.claude/scripts/statusline-wrapper.sh"', "refreshInterval": 60}
+    kit = {"hooks": {}, "statusLine": wrap}
+    for root in ("$CLAUDE_PROJECT_DIR", "${CLAUDE_PROJECT_DIR}", "%CLAUDE_PROJECT_DIR%"):
+        rep = []
+        out = m.merge_settings(kit, {"hooks": {}, "statusLine": {"type": "command", "command": f'python -X utf8 "{root}/.claude/scripts/statusline_context.py"'}}, rep)
+        assert out["statusLine"] == wrap and any("statusLine → kit 포인터" in r and "직접 호출" in r for r in rep), (root, rep)
+    rep = []
+    out = m.merge_settings(kit, {"hooks": {}, "statusLine": {"type": "command", "command": "python .claude/statusline_context.py"}}, rep)
+    assert out["statusLine"] == wrap and any("statusLine → kit 포인터" in r for r in rep)          # 전역 옛 스크립트 (종전 규칙)
+    rep = []
+    out = m.merge_settings(kit, {"hooks": {}}, rep)
+    assert out["statusLine"] == wrap                                                                 # 없음 → 추가
+    user = {"type": "command", "command": "echo 내가 만든 상태줄"}
+    rep = []
+    out = m.merge_settings(kit, {"hooks": {}, "statusLine": user}, rep)
+    assert out["statusLine"] == user and not any("statusLine" in r for r in rep)                     # 사용자 명령 보존
+    user2 = {"type": "command", "command": 'python -X utf8 "$CLAUDE_PROJECT_DIR/.claude/scripts/statusline_context.py" --mine'}
+    assert m.merge_settings(kit, {"hooks": {}, "statusLine": user2}, [])["statusLine"] == user2     # 토큰 구조가 다르면 직접 호출 아님 = 보존
+    rep = []
+    out = m.merge_settings(kit, {"hooks": {}, "statusLine": dict(wrap)}, rep)
+    assert out["statusLine"] == wrap and not any("statusLine" in r for r in rep)                     # 이미 같음 → 보고 없음
+    assert m.merge_settings(kit, out, []) == out

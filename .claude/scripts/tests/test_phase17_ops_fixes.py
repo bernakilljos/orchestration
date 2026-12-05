@@ -268,9 +268,11 @@ def test_r356_six_guards_golden_runs_in_background_unless_block_flag(tmp_path):
         (tmp_path / d).mkdir(parents=True, exist_ok=True)
     shutil.copy(ROOT / ".claude/hooks/stop-six-guards.sh", tmp_path / ".claude/hooks/stop-six-guards.sh")
     (tmp_path / ".claude/settings.json").write_text('{"x":"stop-request-ledger-gate.sh stop-standing-gate.sh"}', encoding="utf-8")
+    # 2026-12-05 (lottoclaude 실측 3회 · 12-04 20:53 · 12-04 · 12-05 10:58 full_only): 가짜 골든 3초·supervisor 2초에 판정 dt<2.5 는
+    #   bash+python 기동만으로 부하 때 2.5초를 넘겨 커밋을 막았다(여유 0.5초) → 가짜 지연 9초·7초 · 판정 dt<6 · 차단 플래그 dt>=9 (여유 3초+ · 뜻 동일)
     (tmp_path / ".claude/scripts/golden-test.py").write_text(
-        "import time,sys\ntime.sleep(3)\nprint('총 1/2 PASS')\n", encoding="utf-8")
-    (tmp_path / ".claude/scripts/lib/supervisor.py").write_text("import time\ntime.sleep(2)\n", encoding="utf-8")
+        "import time,sys\ntime.sleep(9)\nprint('총 1/2 PASS')\n", encoding="utf-8")
+    (tmp_path / ".claude/scripts/lib/supervisor.py").write_text("import time\ntime.sleep(7)\n", encoding="utf-8")
     for a in (["init", "-q"], ["config", "user.email", "t@t"], ["config", "user.name", "t"]):
         subprocess.run(["git", "-C", str(tmp_path), *a], check=True)
     env = {**os.environ, "CLAUDE_PROJECT_DIR": str(tmp_path), "PYTHONUTF8": "1"}
@@ -282,9 +284,9 @@ def test_r356_six_guards_golden_runs_in_background_unless_block_flag(tmp_path):
                            text=True, encoding="utf-8", env=env, timeout=60, cwd=tmp_path)
         return r, time.time() - t
     r, dt = hook()
-    assert r.returncode == 0 and dt < 2.5, (dt, r.stderr)                   # 3초 골든·2초 supervisor 를 기다리지 않음
+    assert r.returncode == 0 and dt < 6, (dt, r.stderr)                     # 9초 골든·7초 supervisor 를 기다리지 않음 (부하 여유 3초+)
     cache = tmp_path / ".claude/state/six-guards-golden.txt"
-    for _ in range(40):
+    for _ in range(60):
         if cache.exists() and "1/2" in cache.read_text(encoding="utf-8"):
             break
         time.sleep(0.25)
@@ -294,7 +296,7 @@ def test_r356_six_guards_golden_runs_in_background_unless_block_flag(tmp_path):
     (tmp_path / ".claude/state/golden-test.block-on-fail").write_text("", encoding="utf-8")
     cache.unlink()
     r, dt = hook()
-    assert r.returncode == 2 and "block-on-fail" in r.stderr and dt >= 3     # 차단 플래그 = 동기 실행·차단 (종전 계약)
+    assert r.returncode == 2 and "block-on-fail" in r.stderr and dt >= 9     # 차단 플래그 = 동기 실행·차단 (종전 계약)
 
 
 def test_r356_standing_gate_parallel_checks_and_shell_path_parse(tmp_path):

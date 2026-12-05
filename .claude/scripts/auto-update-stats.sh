@@ -10,10 +10,20 @@ CLAUDE_MD="CLAUDE.md"
 [ -f "$CLAUDE_MD" ] || exit 0
 
 # 실제 카운트
-PLUGINS=$(ls -d plugins/*/ 2>/dev/null | grep -v _template | wc -l | tr -d ' ')
-RULES=$(ls .claude/rules/*.md 2>/dev/null | wc -l | tr -d ' ')
-HOOKS=$(find plugins -path "*/hooks/*.sh" -type f 2>/dev/null | wc -l | tr -d ' ')
-SCRIPTS=$(ls .claude/scripts/*.{sh,py} 2>/dev/null | wc -l | tr -d ' ')
+# 2026-12-05 (lottoclaude 실측 · kit 정본 반영): 작업 트리(ls·find)로 세면 커밋 안 된 파일(전파만 된 스크립트 3개)까지 들어가
+#   본 작업본 383 ≠ 격리 worktree(커밋 트리) 380 → 격리 게이트 사전 준비가 매번 «CLAUDE.md 동반 누락» 으로 멈췄다.
+#   git 저장소면 인덱스(git ls-files = 커밋될 트리)를 기준으로 센다 · git 저장소가 아니면 종전 방식(ls·find) 그대로.
+if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  PLUGINS=$(git ls-files -- plugins 2>/dev/null | awk -F/ 'NF>2 && $2!="_template"{print $2}' | sort -u | wc -l | tr -d ' ')
+  RULES=$(git ls-files -- ':(glob).claude/rules/*.md' 2>/dev/null | wc -l | tr -d ' ')
+  HOOKS=$(git ls-files -- 'plugins/*/hooks/*.sh' 2>/dev/null | wc -l | tr -d ' ')
+  SCRIPTS=$(git ls-files -- ':(glob).claude/scripts/*.sh' ':(glob).claude/scripts/*.py' 2>/dev/null | wc -l | tr -d ' ')
+else
+  PLUGINS=$(ls -d plugins/*/ 2>/dev/null | grep -v _template | wc -l | tr -d ' ')
+  RULES=$(ls .claude/rules/*.md 2>/dev/null | wc -l | tr -d ' ')
+  HOOKS=$(find plugins -path "*/hooks/*.sh" -type f 2>/dev/null | wc -l | tr -d ' ')
+  SCRIPTS=$(ls .claude/scripts/*.{sh,py} 2>/dev/null | wc -l | tr -d ' ')
+fi
 TODAY=$(date +%Y-%m-%d)
 
 NEW_LINE="> **현재 상태** ($TODAY): plugins $PLUGINS stable + 0 spec-only - rules $RULES - hooks $HOOKS - scripts $SCRIPTS"

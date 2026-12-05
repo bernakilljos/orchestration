@@ -178,7 +178,7 @@ def _count_at_least(d: Path, n: int, scan_sec: Optional[float] = None):
       c = k = 0
       for e in it:
         k += 1
-        if k % 100 == 0 and time.monotonic() > end:
+        if k % 100 == 0 and time.monotonic() >= end:   # >= : Windows monotonic 해상도(~15.6ms) 안에서 끝나는 훑기도 상한 0초면 잡힘 (12-05)
           return None
         if e.name.endswith(".json"):
           c += 1
