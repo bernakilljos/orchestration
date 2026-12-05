@@ -69,12 +69,47 @@ LOCK_STALE_SEC = 30.0
 
 
 # ── 읽기 ─────────────────────────────────────────────────────────────
+class _ReadFail(OSError):
+    """파일은 있는데 읽지 못함 (공유 위반 재시도 소진 등) — «빈 내용» 과 구분해야 남의 지시를 덮지 않는다."""
+
+
+def _read_bytes_retry(path: Path, tries: int = 40) -> bytes | None:
+    """없으면 None · 있으면 bytes · Windows 공유 위반(PermissionError — 다른 프로세스의 교체·백신 검사 순간)은 짧게 재시도 ·
+    끝내 못 읽으면 _ReadFail. R375 f59fda98 검토(필수 Windows CI 실패 test_concurrent_sessions_no_lost_update):
+    종전 read_robust 가 PermissionError 를 «빈 파일» 로 돌려 그 위에 새 내용을 써 다른 세션 지시가 사라졌고,
+    update 의 OUT.read_bytes() 는 예외로 프로세스가 죽었다."""
+    last = None
+    for i in range(tries):
+        try:
+            return path.read_bytes()
+        except FileNotFoundError:
+            return None
+        except PermissionError as e:
+            last = e
+            time.sleep(0.05 * (1 + i % 4))
+        except OSError as e:
+            raise _ReadFail(str(e)) from e
+    raise _ReadFail(f"읽기 거부(공유 위반) 재시도 {tries}회 소진: {last}")
+
+
+def _decode(b: bytes) -> str:
+    for enc in ("utf-8-sig", "cp949"):
+        try:
+            return b.decode(enc)
+        except UnicodeDecodeError:
+            continue
+    return b.decode("utf-8", "replace")
+
+
 def read_robust(path: Path = None) -> str:
-    """UTF-8 → cp949 → UTF-8(replace). 인코딩이 섞인 파일 때문에 재개가 조용히 실패하지 않게."""
+    """UTF-8 → cp949 → UTF-8(replace). 인코딩이 섞인 파일 때문에 재개가 조용히 실패하지 않게.
+    표시·재개용 (못 읽으면 ""). 갱신 경로는 _read_bytes_retry 로 «못 읽음» 을 구분한다."""
     path = path or OUT
     try:
-        b = path.read_bytes()
+        b = _read_bytes_retry(path)
     except OSError:
+        return ""
+    if b is None:
         return ""
     for enc in ("utf-8-sig", "cp949"):
         try:
@@ -262,29 +297,60 @@ def update(mutate, label: str = "?") -> bool:
         return False
     try:
         for _ in range(3):
-            before = OUT.read_bytes() if OUT.exists() else b""
-            manual, blocks = parse(read_robust())
+            try:
+                before = _read_bytes_retry(OUT) or b""
+            except _ReadFail as e:   # 못 읽었는데 빈 내용으로 보고 쓰면 남의 지시가 사라진다 → 갱신 중단·기존 보존
+                print(f"[next-actions] 기존 파일을 읽지 못해 갱신 건너뜀 (기존 내용 유지): {e}", file=sys.stderr)
+                _unsaved("기존 파일 읽기 실패(공유 위반)", label)
+                return False
+            manual, blocks = parse(_decode(before))
             manual, blocks = mutate(manual, dict(blocks))
             new = render(manual, blocks)
             tmp = OUT.with_name(f"{OUT.name}.tmp.{os.getpid()}")
             tmp.write_text(new, encoding="utf-8")
-            now = OUT.read_bytes() if OUT.exists() else b""
+            try:
+                now = _read_bytes_retry(OUT) or b""
+            except _ReadFail as e:
+                tmp.unlink(missing_ok=True)
+                print(f"[next-actions] 교체 직전 재확인 읽기 실패 — 갱신 건너뜀 (기존 내용 유지): {e}", file=sys.stderr)
+                _unsaved("교체 직전 읽기 실패(공유 위반)", label)
+                return False
             if _sha(now) != _sha(before):   # 잠금 밖 쓰기가 끼어듦 → 버리고 최신 위에 다시
                 tmp.unlink(missing_ok=True)
                 continue
-            if new.replace("\r\n", "\n") == read_robust().replace("\r\n", "\n"):   # R364: write_text 가 Windows 에서 CRLF 로 써 늘 «다름» → 매번 재기록·mtime 최신 (24h 조건 무력화)
+            if new.replace("\r\n", "\n") == _decode(now).replace("\r\n", "\n"):   # R364: write_text 가 Windows 에서 CRLF 로 써 늘 «다름» → 매번 재기록·mtime 최신 (24h 조건 무력화)
                 tmp.unlink(missing_ok=True)
                 _mark_saved(label)
                 return True
             # 2026-12-04 회귀 게이트 부하 중 동시 쓰기 시험 간헐 실패: Windows 는 다른 프로세스가 OUT 을 읽는 순간
             #   os.replace 가 PermissionError(공유 위반) — 종전엔 잡지 않아 프로세스가 죽고 그 지시가 사라졌다 → 짧게 재시도
-            for i in range(40):
+            #   (f59fda98 검토 · 전체 회귀 부하 실측: 40회≈5초 재시도 × 8 세션 대기가 잠금 상한 30초를 넘겨 일부가 잠금 대기 초과 →
+            #    아래 제자리 덮어쓰기 대체 경로가 안전하므로 교체 재시도는 8회≈0.6초로 줄여 잠금 점유를 짧게)
+            for i in range(8):
                 try:
                     os.replace(tmp, OUT)
                     _mark_saved(label)
                     return True
                 except PermissionError:
                     time.sleep(0.05 * (1 + i % 4))
+            # R375 f59fda98 검토: 다른 프로세스가 파일을 열고 있으면(삭제 공유 없이 연 읽기 핸들) 교체는 계속 거부된다 →
+            #   잠금을 쥔 상태에서 같은 파일을 제자리 덮어쓰기 (열기 기본 공유 = 읽기·쓰기 허용이라 막히지 않음 · 원자성 대신 잠금이 순서 보장)
+            #   쓰기 직전 내용이 before 와 같을 때만 · 실패하면 종전대로 미저장 기록
+            try:
+                cur = _read_bytes_retry(OUT) or b""
+                if _sha(cur) == _sha(before):
+                    data = tmp.read_bytes()
+                    with open(OUT, "r+b" if OUT.exists() else "wb") as f:
+                        f.seek(0)
+                        f.write(data)
+                        f.truncate()
+                        f.flush()
+                        os.fsync(f.fileno())
+                    tmp.unlink(missing_ok=True)
+                    _mark_saved(label)
+                    return True
+            except OSError:
+                pass
             tmp.unlink(missing_ok=True)
             print("[next-actions] 파일 교체가 계속 거부돼 갱신 건너뜀 (기존 내용 유지)", file=sys.stderr)
             _unsaved("파일 교체 거부(공유 위반) 재시도 소진", label)

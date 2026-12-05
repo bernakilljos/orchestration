@@ -539,8 +539,12 @@ def cmd_report(rid: str, base: str = "", status: str = "", head_override: str = 
             if title and title not in _GENERATED_SECTIONS:
                 kept.append(sec.rstrip())
     final = "\n".join(lines).rstrip() + "\n" + ("\n" + "\n\n".join(kept) + "\n" if kept else "")
+    # R375 f59fda98 검토: CI 증거 판정은 이번에 새로 쓰거나 바뀐 줄만 (직전 보고 blob 에 이미 있던 줄 = 과거 기록 보존 · 감사는 truth-check)
+    _prev_blob = str(ent.get("report_blob") or "")
+    _prev_txt = (_git("cat-file", "-p", _prev_blob) if re.fullmatch(r"[0-9a-f]{40}", _prev_blob) else "") or ""
     bad = truth_violations(final, _probe_installed() if _CLAIM_INSTALLED.search(final) else None,
-                           gate_status=str(gate.get("status") or ""))
+                           gate_status=str(gate.get("status") or ""),
+                           ci_known_lines={ln.strip() for ln in _prev_txt.splitlines() if ln.strip()})
     if bad:      # R371 C1: 실제 상태와 어긋난 보고는 쓰지 않는다
         for b in bad:
             print(f"[ai-collab] 진실 게이트 위반 — 게시 거부: {b}", file=sys.stderr)
@@ -606,8 +610,66 @@ _RUNNING = re.compile(r"\bRUNNING\b|회귀[^\n]{0,20}진행\s*중")
 # R369 리뷰(4ab26a34): 원격 CI 실행 증거 없이 «CI PASS·성공·통과» 주장 금지 → «원격 CI 증거 없음» 으로 보고
 _CLAIM_CI = re.compile(r"\bCI(?:\s+\w+)?\s*[:=]?\s*(?:전부\s*|모두\s*)?(?:PASS|성공|통과|green|success)\b"
                        r"|(?:Actions|Test Matrix|Security Scan)[^\n]{0,40}?(?:success|성공|통과)", re.I)   # «CI · 수리 첫 통과율» 같은 나열은 주장 아님
-_CI_EVIDENCE = re.compile(r"actions/runs/\d+|\b\d{9,12}\b")
 _CI_NEGATED = re.compile(r"증거\s*없음|미확인|없음|미실행|NOT_VERIFIED|아님|안\s*됨|못", re.I)
+# R375 f59fda98 검토: 임의 9~12자리 숫자·다른 저장소 run 링크만으로 통과하던 것 → 구조화 증거
+#   = 이 저장소(origin) 의 github.com/<소유자>/<저장소>/actions/runs/<id> 링크 + 대상 커밋 SHA(7~40자) ·
+#   실제 조회(run head·conclusion) 와 일치해야 통과 · 조회 불가 = «[미확인]» 표기 필요 (부정 표기 줄은 주장 아님)
+_CI_RUN = re.compile(r"github\.com/([\w.-]+/[\w.-]+)/actions/runs/(\d+)")
+_SHA_TOKEN = re.compile(r"\b[0-9a-f]{7,40}\b")
+_CI_CACHE: dict = {}
+
+
+def _origin_slug() -> str:
+    url = _git("remote", "get-url", "origin") or ""
+    m = re.search(r"github\.com[:/]([\w.-]+/[\w.-]+?)(?:\.git)?/?$", url.strip())
+    return m.group(1).lower() if m else ""
+
+
+def _ci_lookup(slug: str, run_id: str):
+    """공개 GitHub REST 로 run 의 head_sha·conclusion 조회 · 실패·꺼짐(ORCH_CI_LOOKUP=0) = None (미확인).
+    보내는 것 = 저장소 이름·run 번호뿐 (인증·개인 정보 없음)."""
+    key = (slug, run_id)
+    if key in _CI_CACHE:
+        return _CI_CACHE[key]
+    res = None
+    if os.environ.get("ORCH_CI_LOOKUP", "1") != "0":
+        try:
+            import urllib.request
+            req = urllib.request.Request(f"https://api.github.com/repos/{slug}/actions/runs/{run_id}",
+                                         headers={"Accept": "application/vnd.github+json", "User-Agent": "kit-truth-gate"})
+            with urllib.request.urlopen(req, timeout=5) as r:   # noqa: S310 — 고정 https 호스트
+                d = json.loads(r.read().decode("utf-8"))
+            res = {"head_sha": str(d.get("head_sha") or ""), "conclusion": str(d.get("conclusion") or "")}
+        except Exception:  # noqa: BLE001 — 네트워크·한도·없는 run = 미확인
+            res = None
+    _CI_CACHE[key] = res
+    return res
+
+
+def _ci_claim_violation(lines: list, i: int, slug: str, lookup) -> str | None:
+    """i 번째 줄의 CI 성공 주장 1건 판정 → 위반 사유 또는 None."""
+    cand = [lines[i]]
+    for j in (i - 1, i + 1):   # 앞뒤 줄 증거는 그 줄이 다른 CI 주장이 아닐 때만 (인접한 다른 주장의 증거를 빌려 쓰지 않게)
+        if 0 <= j < len(lines) and not _CLAIM_CI.search(lines[j]):
+            cand.append(lines[j])
+    near = " ".join(cand)
+    runs = [(s.lower(), rid) for s, rid in _CI_RUN.findall(near)]
+    if not runs:
+        return "원격 CI 실행 증거(이 저장소 actions/runs 링크) 없이 CI 성공 주장 — «원격 CI 증거 없음» 으로"
+    mine = [r for r in runs if slug and r[0] == slug]
+    if not mine:
+        return f"다른 저장소의 CI 실행 링크({runs[0][0]}) — 이 저장소({slug or '확인 불가'}) 증거 아님"
+    shas = [s for s in _SHA_TOKEN.findall(near.replace(mine[0][1], "")) if not s.isdigit()]
+    if not shas:
+        return "CI 실행 링크에 대상 커밋 SHA(7~40자)가 없음 — 어느 커밋의 결과인지 확인 불가"
+    got = lookup(*mine[0])
+    if got is None:
+        return "CI 실행 결과 조회 불가 — «[미확인]» 표기 필요 (성공 단정 금지)"
+    if got["conclusion"] != "success":
+        return f"CI 실행 결론이 {got['conclusion'] or '미완료'} — 성공 주장과 불일치"
+    if not any(got["head_sha"].startswith(s) for s in shas):
+        return f"CI 실행 대상 커밋 {got['head_sha'][:12]} 이 보고서 SHA({shas[0]})와 다름"
+    return None
 
 
 def _probe_installed():
@@ -630,7 +692,7 @@ def _commit_exists(sha: str) -> bool:
 
 
 def truth_violations(text: str, installed=None, exists=os.path.exists, gate_status: str = "",
-                     commit_exists=_commit_exists) -> list:
+                     commit_exists=_commit_exists, ci_lookup=None, repo_slug=None, ci_known_lines=frozenset()) -> list:
     """보고서 본문과 실제 상태 대조 → 위반 목록 (빈 목록 = 통과). 사실값은 인자로 받아 시험에서 바꿔 끼운다.
     R371 후속 리뷰: 설치 상태 UNKNOWN 인데 설치 주장 · 삭제 주장과 경로가 다른 줄 · head 누락 · 형식만 맞는 가짜 SHA 도 막는다."""
     fm = _frontmatter(text) or {}
@@ -638,7 +700,11 @@ def truth_violations(text: str, installed=None, exists=os.path.exists, gate_stat
     head = str(fm.get("head_commit") or "").strip()
     lines = text.splitlines()
     out = []
+    # 직전 보고에 이미 있던 줄(ci_known_lines)은 설치·삭제·CI 주장 모두 다시 판정하지 않는다 — 과거 기록 보존
+    #   (R375 다른 PC 16da0a51 실측: 옛 절의 UI 문자열이 설치 주장으로 판정돼 보고 등록 자체가 거부됨)
     for ln in lines:
+        if ln.strip() in ci_known_lines:
+            continue
         if _CLAIM_INSTALLED.search(ln) and not re.search(r"installed\s*[:=]\s*false|NOT_INSTALLED|미설치", ln, re.I):
             if installed is False:
                 out.append(f"설치 주장인데 실측 installed:false — {ln.strip()[:100]}")
@@ -646,7 +712,7 @@ def truth_violations(text: str, installed=None, exists=os.path.exists, gate_stat
                 out.append(f"설치 상태 확인 불가(UNKNOWN)인데 설치 주장 — {ln.strip()[:100]}")
             break
     for i, ln in enumerate(lines):
-        if _CLAIM_DELETED.search(ln):
+        if _CLAIM_DELETED.search(ln) and ln.strip() not in ci_known_lines:
             near = " ".join(lines[max(0, i - 1):i + 3])          # 주장과 경로가 다른 줄(앞 1·뒤 2줄)이어도 대조
             for p in dict.fromkeys(_WIN_PATH.findall(near)):
                 if exists(p.rstrip(".")):
@@ -654,11 +720,15 @@ def truth_violations(text: str, installed=None, exists=os.path.exists, gate_stat
     body_running = any(_RUNNING.search(ln) for ln in lines)
     if status == "PASS" and (gate_status.lower() == "running" or body_running):
         out.append("회귀 게이트가 RUNNING(진행 중)인데 상태 PASS")
+    slug = None
     for i, ln in enumerate(lines):
-        if _CLAIM_CI.search(ln) and not _CI_NEGATED.search(ln):
-            near = " ".join(lines[max(0, i - 1):i + 2])          # 실행 번호·링크가 앞뒤 줄에 있어도 증거로 인정
-            if not _CI_EVIDENCE.search(near):
-                out.append(f"원격 CI 실행 증거(실행 번호·actions/runs 링크) 없이 CI 성공 주장 — «원격 CI 증거 없음» 으로 — {ln.strip()[:100]}")
+        if _CLAIM_CI.search(ln) and not _CI_NEGATED.search(ln) and ln.strip() not in ci_known_lines:
+            # 실행 번호·링크가 앞뒤 줄에 있어도 증거로 인정 (단 그 줄이 다른 CI 주장이 아닐 때만 — _ci_claim_violation)
+            if slug is None:
+                slug = (repo_slug if repo_slug is not None else _origin_slug()).lower()
+            why = _ci_claim_violation(lines, i, slug, ci_lookup or _ci_lookup)
+            if why:
+                out.append(f"{why} — {ln.strip()[:100]}")   # 원격 CI 실행 증거 없이 CI 성공 주장 → «원격 CI 증거 없음» 으로
     claims_done = status == "PASS" or bool(_CLAIM_DEPLOYED.search(text))
     if claims_done and not _HEX40.match(head):
         out.append(f"head_commit 이 실제 40자리 SHA 가 아님({head or '누락'}) — PASS·DEPLOYED·DONE 주장 불가")

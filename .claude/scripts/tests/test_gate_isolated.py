@@ -237,7 +237,29 @@ def test_r354_result_records_reproduction_metadata(tmp_path, monkeypatch):
     tree, head = _git(repo, "write-tree"), _git(repo, "rev-parse", "HEAD")
     assert gi.run(repo, _fake("pass", 0, [])) == 0
     iso = json.loads((repo / gi.GATE_REL).read_text(encoding="utf-8"))["isolated"]
-    assert head[:12] in iso["repro"] and tree[:12] in iso["repro"] and "regression-gate" in iso["repro"]
+    assert head in iso["repro"] and tree in iso["repro"] and "regression-gate" in iso["repro"]     # 전체 SHA
+    assert iso["head"] == head and iso["tree"] == tree and iso["tree_in_head"] is False         # 스테이징 트리 = 커밋 전
+    assert f"REGRESSION_GATE_TIMEOUT_SEC={iso['timeout_sec']}" in iso["repro"] and iso["env"] in iso["repro"]
     assert iso["python"] == platform.python_version() and iso["platform"] and iso["exe"]
     assert iso["ended"] >= iso["started"] and "runner_pid" in iso
     assert str(tmp_path) not in json.dumps(iso, ensure_ascii=False)          # 절대 경로 미기록
+
+
+
+def test_r375_default_runner_records_real_pid(tmp_path, monkeypatch):
+    """R375 f59fda98 검토: fake 실행기는 PID 키만 확인 → 실제 기본 실행기로 검증기 프로세스를 띄워 그 프로세스가 스스로 적은 PID 와 대조."""
+    repo = _repo(tmp_path)
+    lib = repo / ".claude" / "scripts" / "lib"
+    lib.mkdir(parents=True)
+    (lib / "independent_verifier.py").write_text(
+        "import json, os, subprocess, time\n"
+        "tree = subprocess.run(['git', 'write-tree'], capture_output=True, text=True).stdout.strip()\n"
+        "p = os.path.join('.claude', 'state', 'regression-gate.json')\n"
+        "os.makedirs(os.path.dirname(p), exist_ok=True)\n"
+        "json.dump({'tree': tree, 'status': 'pass', 'at': int(time.time()), 'self_pid': os.getpid()}, open(p, 'w'))\n",
+        encoding="utf-8")
+    _git(repo, "add", ".claude/scripts/lib/independent_verifier.py")
+    monkeypatch.setenv("ORCH_GATE_WORKTREE", str(tmp_path / "wt"))
+    assert gi.run(repo) == 0
+    res = json.loads((repo / gi.GATE_REL).read_text(encoding="utf-8"))
+    assert res["isolated"]["runner_pid"] == res["self_pid"] and res["isolated"]["runner_pid"] != os.getpid()

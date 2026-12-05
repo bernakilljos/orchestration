@@ -24,14 +24,55 @@ def _run(cmd, cwd, timeout=None):
     # R375 리뷰(88f5b2c0 · 전파 솔루션 공통 대기): 종전 timeout 없음 → 대상의 tools/run_quick_tests.py 가 .py 편집마다
     #   디스패처 상한(30+3초)까지 도구 호출을 붙잡고, 결과를 버린 뒤에도 자식이 남았다. subprocess.run 은 timeout 이면 자식을 종료한다.
     #   시간 초과 = 종료 코드 None (호출부가 «미확인» 으로 표시 · PASS 아님)
+    # R375 f59fda98 검토: subprocess.run 의 timeout 은 직계 자식만 끝내 손자(시험이 띄운 하위 프로세스)가 남았다 →
+    #   시간 초과면 프로세스 트리 전체 종료 (Windows taskkill /T · POSIX 새 세션 killpg) · 창 플래그는 정본 child_creationflags
+    from _common import child_creationflags
+    posix = os.name != "nt"
+    p = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, shell=False, stdin=subprocess.DEVNULL,
+                         creationflags=0 if posix else child_creationflags(), start_new_session=posix)
     try:
-        p = subprocess.run(cmd, cwd=cwd, capture_output=True, shell=False, timeout=timeout, stdin=subprocess.DEVNULL,
-                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        out, err = p.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
+        _kill_tree(p)
+        try:
+            p.communicate(timeout=5)
+        except (subprocess.TimeoutExpired, OSError, ValueError):
+            pass
         return None, "", f"시간 초과 {timeout}초"
     enc = py_child_encoding()
-    return (p.returncode, p.stdout.decode(enc, "replace").replace("\r\n", "\n").strip(),
-            p.stderr.decode(enc, "replace").replace("\r\n", "\n").strip())
+    return (p.returncode, out.decode(enc, "replace").replace("\r\n", "\n").strip(),
+            err.decode(enc, "replace").replace("\r\n", "\n").strip())
+
+
+def _kill_tree(p) -> None:
+    import subprocess
+    try:
+        if os.name == "nt":
+            from _common import child_creationflags
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True, timeout=10,
+                           stdin=subprocess.DEVNULL, creationflags=child_creationflags())
+        else:
+            import signal
+            os.killpg(p.pid, signal.SIGKILL)
+    except (OSError, subprocess.SubprocessError):
+        pass
+    try:
+        p.kill()
+    except OSError:
+        pass
+
+
+def _quick_timeout() -> float:
+    """QUICK_TESTS_TIMEOUT_SEC — 유한 1~25초만 (NaN·Infinity·음수·과대값·형식 오류 = 기본 20초 ·
+    디스패처 훅 상한 30초 안에서 끝나도록 25초 상한)."""
+    import math
+    try:
+        v = float(os.environ.get("QUICK_TESTS_TIMEOUT_SEC", "20"))
+    except ValueError:
+        return 20.0
+    if not math.isfinite(v) or v <= 0:
+        return 20.0
+    return min(max(v, 1.0), 25.0)
 
 
 def _emit(obj) -> Result:
@@ -80,10 +121,7 @@ def run(ctx):
         if rel_norm.startswith(core_prefixes):
             qt = os.path.join(project_dir, "tools", "run_quick_tests.py")
             if os.path.exists(qt):
-                try:
-                    qt_sec = max(1.0, float(os.environ.get("QUICK_TESTS_TIMEOUT_SEC", "20")))
-                except ValueError:
-                    qt_sec = 20.0
+                qt_sec = _quick_timeout()
                 rc2, out2, err2 = _run([sys.executable, qt], cwd=project_dir, timeout=qt_sec)
                 if rc2 is None:
                     lines.append(f"[SKIP] quick_tests 시간 초과({qt_sec:g}초) — 결과 미확인 (통과 아님 · 커밋 전 회귀 게이트에서 확인)")

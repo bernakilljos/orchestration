@@ -2360,3 +2360,45 @@ def test_r375_post_write_quick_tests_timeout_reports_unverified(tmp_path, monkey
     assert took < 10, took                                                   # 30초 시험을 끝까지 기다리지 않음
     assert "시간 초과" in out["systemMessage"] and "[OK] quick_tests" not in out["systemMessage"]
     assert "[OK] py_compile OK" in out["systemMessage"]
+
+
+def _pwp_mod():
+    sys.path.insert(0, str(ROOT / ".claude" / "hooks" / "prompt"))
+    sys.path.insert(0, str(ROOT / ".claude" / "hooks" / "tool"))
+    try:
+        spec = importlib.util.spec_from_file_location("pwp_r375b", ROOT / ".claude" / "hooks" / "tool" / "post_write_pycheck.py")
+        pw = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(pw)
+        return pw
+    finally:
+        sys.path.pop(0)
+        sys.path.pop(0)
+
+
+@pytest.mark.parametrize("val,want", [("nan", 20.0), ("inf", 20.0), ("-inf", 20.0), ("1e9", 25.0), ("0", 20.0),
+                                      ("-3", 20.0), ("abc", 20.0), ("0.2", 1.0), ("7", 7.0)])
+def test_r375_quick_tests_timeout_is_finite_and_bounded(monkeypatch, val, want):
+    """R375 f59fda98 검토: NaN·Infinity·과대·음수·형식 오류 설정이 무제한·즉시 시간 초과를 만들지 않게 — 유한 1~25초."""
+    monkeypatch.setenv("QUICK_TESTS_TIMEOUT_SEC", val)
+    assert _pwp_mod()._quick_timeout() == want
+
+
+def test_r375_quick_tests_timeout_kills_grandchildren(tmp_path, monkeypatch):
+    """시간 초과 때 직계 자식만이 아니라 시험이 띄운 손자 프로세스까지 종료 (종전 subprocess.run timeout = 직계만)."""
+    import time as _t
+    import types
+    pw = _pwp_mod()
+    marker = tmp_path / "grandchild-alive.txt"
+    (tmp_path / "tools").mkdir()
+    (tmp_path / "tools" / "run_quick_tests.py").write_text(
+        "import subprocess, sys, time\n"
+        "subprocess.Popen([sys.executable, '-c', 'import time,sys; time.sleep(4); open(sys.argv[1],\"w\").write(\"x\")', %r])\n"
+        "time.sleep(30)\n" % str(marker), encoding="utf-8")
+    (tmp_path / "tools" / "x.py").write_text("x = 1\n", encoding="utf-8")
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(tmp_path))
+    monkeypatch.setenv("QUICK_TESTS_TIMEOUT_SEC", "1.5")
+    raw = json.dumps({"tool_input": {"file_path": os.path.join("tools", "x.py")}})
+    res = pw.run(types.SimpleNamespace(raw=raw, raw_bytes=raw.encode("utf-8")))
+    assert "시간 초과" in json.loads(res.out)["systemMessage"]
+    _t.sleep(5)
+    assert not marker.exists()                                               # 손자도 종료됨

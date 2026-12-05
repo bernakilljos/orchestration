@@ -430,25 +430,68 @@ def test_r375g_notice_unknown_when_no_cache(monkeypatch):
     assert "UNKNOWN" in m.prompt_notice(spawn=spawned.append)
 
 
+
+_SLUG = "o/r"
+_RUNS = {"111": {"head_sha": "abcdef1234567890", "conclusion": "success"},
+         "222": {"head_sha": "abcdef1234567890", "conclusion": "failure"},
+         "333": {"head_sha": "9999999aaaaaaa", "conclusion": "success"}}
+
+
+def _ci(text, known=frozenset()):
+    t = '---\nstatus: "PARTIAL"\nhead_commit: "PENDING"\n---\n' + text + "\n"
+    return [v for v in m.truth_violations(t, installed=None, exists=lambda p: False, repo_slug=_SLUG,
+                                          ci_lookup=lambda s, r: _RUNS.get(r), ci_known_lines=known)
+            if "CI" in v or "SHA" in v]
+
+
 @pytest.mark.parametrize("line,bad", [
-    ("- CI PASS", True),                                                    # 증거 없는 주장
-    ("- CI: 성공", True),
-    ("- Test Matrix 6개 작업 모두 success", True),
-    ("- CI Windows success", True),
-    ("- CI PASS (Actions 47433330650)", False),                             # 실행 번호
-    ("- CI 성공 https://github.com/o/r/actions/runs/123", False),            # 실행 링크
-    ("- 원격 CI 증거 없음", False),                                          # 정직 표기
-    ("- CI 성공 여부 미확인", False),
-    ("### 9차 추가 (CI · 수리 첫 통과율)", False),                            # 나열 (주장 아님)
-    ("- 상태 의미(push·CI·작업 PASS)", False),
+    ("- CI PASS", "증거"),                                                                  # 증거 없음
+    ("- CI PASS (Actions 47433330650)", "증거"),                                            # 임의 숫자만 = 증거 아님
+    ("- CI 성공 abcdef1 https://github.com/x/y/actions/runs/111", "다른 저장소"),            # 다른 저장소
+    ("- CI 성공 https://github.com/o/r/actions/runs/111", "SHA"),                           # 대상 커밋 없음
+    ("- CI 성공 abcdef1 https://github.com/o/r/actions/runs/222", "결론"),                  # 실패한 run
+    ("- CI 성공 abcdef1 https://github.com/o/r/actions/runs/333", "다름"),                  # 다른 커밋의 run
+    ("- CI 성공 abcdef1 https://github.com/o/r/actions/runs/444", "조회 불가"),             # 조회 불가 → [미확인] 필요
+    ("- CI 성공 abcdef1 https://github.com/o/r/actions/runs/111", None),                   # 구조화·일치 = 통과
+    ("- CI 성공 [미확인] abcdef1 https://github.com/o/r/actions/runs/444", None),           # 정직 표기
+    ("- 원격 CI 증거 없음", None),
+    ("### 9차 추가 (CI · 수리 첫 통과율)", None),
+    ("- 상태 의미(push·CI·작업 PASS)", None),
 ])
-def test_r369_ci_claim_requires_remote_run_evidence(line, bad):
-    """R369 리뷰(4ab26a34): CI 가 없거나 실행 증거가 없으면 «CI PASS» 대신 «원격 CI 증거 없음» — 증거 없는 CI 성공 주장은 게시 거부."""
-    text = '---\nstatus: "PARTIAL"\nhead_commit: "PENDING"\n---\n' + line + "\n"
-    got = [v for v in m.truth_violations(text, installed=None, exists=lambda p: False) if "CI 실행 증거" in v]
-    assert bool(got) == bad, (line, got)
+def test_r375_ci_claim_structured_evidence(line, bad):
+    """R369 4ab26a34 → R375 f59fda98 검토: 임의 9~12자리 숫자·다른 저장소 링크 통과 금지 · 이 저장소 run 링크 + 대상 SHA +
+    실제 조회 head·conclusion 일치 · 조회 불가 = [미확인] 표기 필요."""
+    got = _ci(line)
+    if bad is None:
+        assert not got, (line, got)
+    else:
+        assert got and bad in got[0], (line, got)
 
 
-def test_r369_ci_evidence_on_adjacent_line_counts():
-    text = '---\nstatus: "PARTIAL"\n---\n- CI 성공\n  - 실행 47433330572\n'
-    assert not [v for v in m.truth_violations(text, installed=None, exists=lambda p: False) if "CI" in v]
+def test_r375_ci_adjacent_other_claim_does_not_lend_evidence():
+    """앞뒤 줄 증거는 그 줄이 다른 CI 주장이 아닐 때만 — 인접한 다른 주장의 링크를 빌려 쓰지 않는다."""
+    ok = "- CI 성공\n  - 근거 abcdef1 https://github.com/o/r/actions/runs/111"
+    assert not _ci(ok)
+    borrow = "- CI PASS\n- CI 성공 abcdef1 https://github.com/o/r/actions/runs/111"
+    got = _ci(borrow)
+    assert len(got) == 1 and "증거" in got[0]
+
+
+def test_r375_ci_check_skips_lines_already_in_previous_report():
+    """보고 게시 때는 직전 보고에 이미 있던 줄은 다시 판정하지 않는다 (과거 기록 보존) · 새 줄만 판정."""
+    old = "- CI PASS (Actions 47433330650)"
+    assert _ci(old) and not _ci(old, known={old})
+    assert _ci(old + "\n- CI 성공", known={old})                                          # 새 줄은 판정
+
+
+def test_r375_install_and_delete_claims_in_previous_report_are_preserved():
+    """다른 PC 16da0a51 실측: 옛 절의 UI 문자열(«설치 완료» 등)이 설치 주장으로 판정돼 보고 등록이 거부됐다 →
+    직전 보고에 있던 줄은 설치·삭제 주장도 다시 판정하지 않음 · 새 줄은 그대로 판정."""
+    old = "- 화면 버튼 문구: 설치 완료"
+    t = '---\nstatus: "PARTIAL"\nhead_commit: "PENDING"\n---\n' + old + "\n"
+    assert m.truth_violations(t, installed=None, exists=lambda p: False)                      # 새 줄이면 판정
+    assert not m.truth_violations(t, installed=None, exists=lambda p: False, ci_known_lines={old})
+    dele = r"- C:\tmp\x 삭제 완료"
+    t2 = '---\nstatus: "PARTIAL"\n---\n' + dele + "\n"
+    assert m.truth_violations(t2, installed=None, exists=lambda p: True)
+    assert not m.truth_violations(t2, installed=None, exists=lambda p: True, ci_known_lines={dele})

@@ -305,7 +305,16 @@ def test_r375_stop_paths_and_replace_failure_are_consumed_by_next_session(tmp_pa
         return real(a, b)
     monkeypatch.setattr(m.os, "replace", deny)
     monkeypatch.setattr(m.time, "sleep", lambda s: None)
+    # f59fda98 검토 이후: 교체만 거부되면 잠금 쥔 채 제자리 덮어쓰기로 저장된다 → 미저장 경로는 제자리 쓰기까지 막아 확인
+    import builtins
+
+    def deny_open(path, mode="r", *a, **k):
+        if str(path) == str(m.OUT) and any(c in mode for c in "wa+"):
+            raise PermissionError("제자리 쓰기 거부 모사")
+        return builtins.open(path, mode, *a, **k)
+    monkeypatch.setattr(m, "open", deny_open, raising=False)
     assert m.set_block("goals", "새 목표 블록") is False
+    monkeypatch.delattr(m, "open", raising=False)
     monkeypatch.setattr(m.os, "replace", real)
     assert "기존 지시" in _utf8(m.OUT) and "새 목표 블록" not in _utf8(m.OUT)          # 기존 내용 보존
     assert not list(st.glob("next-actions.md.tmp.*"))                                   # 임시 파일 정리
@@ -403,3 +412,85 @@ def test_r375_unsaved_warning_meta_corruption_and_fixed_clock(tmp_path, monkeypa
     clock[0] = 999.0                                    # 시계 역행 뒤 성공 → 실패(1000.001)보다 앞 = 경고 유지
     assert m.set_block("goals", "G2") is True
     assert "저장 실패 1건" in m.resume_text(3600)
+
+
+def test_r375_read_sharing_violation_retried_or_aborts_without_loss(tmp_path, monkeypatch):
+    """R375 f59fda98 검토(필수 Windows CI 실패): 잠금 안 읽기가 PermissionError(공유 위반)이면 종전 read_robust 가 «빈 파일» 로 보고
+    그 위에 써 다른 세션 지시가 사라졌다 → 짧게 재시도 · 끝내 못 읽으면 갱신 중단(False)·기존 내용 그대로·미저장 기록."""
+    m = _load_module(tmp_path, monkeypatch)
+    (tmp_path / ".claude" / "state").mkdir(parents=True, exist_ok=True)
+    m.OUT.write_text("기존 지시 A\n", encoding="utf-8")
+    real = type(m.OUT).read_bytes
+    left = {"n": 3}
+
+    def flaky(self):
+        if self == m.OUT and left["n"] > 0:
+            left["n"] -= 1
+            raise PermissionError(13, "공유 위반 주입")
+        return real(self)
+    monkeypatch.setattr(type(m.OUT), "read_bytes", flaky)
+    assert m.update(lambda mn, b: ((mn + "\n" if mn else "") + "새 지시 B", b), "manual") is True
+    t = real(m.OUT).decode("utf-8")
+    assert "기존 지시 A" in t and "새 지시 B" in t                        # 재시도 후 보존 (빈 내용으로 덮지 않음)
+    left["n"] = 10 ** 6                                                    # 계속 거부
+    monkeypatch.setattr(m, "time", type("T", (), {"sleep": staticmethod(lambda s: None), "time": staticmethod(__import__("time").time),
+                                                  "monotonic": staticmethod(__import__("time").monotonic),
+                                                  "strftime": staticmethod(__import__("time").strftime)}))
+    before = real(m.OUT)
+    assert m.update(lambda mn, b: (mn + "\n새 지시 C", b), "manual") is False
+    assert real(m.OUT) == before                                           # 기존 그대로
+    log = (tmp_path / ".claude" / "logs" / "next-actions-unsaved.log").read_text(encoding="utf-8")
+    assert "읽기 실패" in log
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows 공유 위반 재현")
+def test_r375_concurrent_sessions_with_live_reader_keep_all(tmp_path):
+    """8 세션 + goals 동시 쓰기 중 다른 프로세스가 파일을 계속 열어 읽음(Windows 는 열린 파일 교체·읽기 충돌) → 지시 전부 보존·잠금 정리."""
+    import threading
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(tmp_path), PYTHONIOENCODING="utf-8")
+    st = tmp_path / ".claude" / "state"
+    st.mkdir(parents=True)
+    out = st / "next-actions.md"
+    out.write_text("시작\n", encoding="utf-8")
+    stop = threading.Event()
+
+    def reader():
+        while not stop.is_set():
+            try:
+                with open(out, "rb") as f:
+                    f.read()
+                    __import__("time").sleep(0.002)
+            except OSError:
+                pass
+    th = threading.Thread(target=reader, daemon=True)
+    th.start()
+    try:
+        for _ in range(2):                                                 # 반복
+            procs = [subprocess.Popen([sys.executable, "-X", "utf8", str(SCRIPT), "manual-add", f"r{_}세션{i} 지시"], env=env)
+                     for i in range(8)]
+            for p in procs:
+                p.wait(timeout=120)
+            assert all(p.returncode == 0 for p in procs), [p.returncode for p in procs]
+    finally:
+        stop.set()
+        th.join(5)
+    t = _utf8(out)
+    assert all(f"r{k}세션{i} 지시" in t for k in range(2) for i in range(8)), t
+    assert not (st / "next-actions.md.lock").exists()
+
+
+def test_r375_replace_denied_falls_back_to_in_place_write_under_lock(tmp_path, monkeypatch):
+    """f59fda98 검토: 다른 프로세스가 파일을 열어 os.replace 가 계속 거부돼도 잠금 쥔 채 제자리 덮어쓰기로 저장 · 기존 지시 보존 ·
+    미저장 기록 없음 · 임시 파일 정리."""
+    m = _load_module(tmp_path, monkeypatch)
+    st = tmp_path / ".claude" / "state"
+    st.mkdir(parents=True, exist_ok=True)
+    m.OUT.write_text("# 수동 지시\n기존 지시\n", encoding="utf-8")
+    real = m.os.replace
+    monkeypatch.setattr(m.os, "replace", lambda a, b: (_ for _ in ()).throw(PermissionError("공유 위반")) if str(b) == str(m.OUT) else real(a, b))
+    monkeypatch.setattr(m.time, "sleep", lambda s: None)
+    assert m.set_block("goals", "새 목표 블록") is True
+    t = _utf8(m.OUT)
+    assert "기존 지시" in t and "새 목표 블록" in t
+    assert not list(st.glob("next-actions.md.tmp.*"))
+    assert not (tmp_path / ".claude" / "logs" / "next-actions-unsaved.log").exists()

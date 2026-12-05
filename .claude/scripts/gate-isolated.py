@@ -165,11 +165,17 @@ def run(repo: Path, runner=None) -> int:
         import platform
         # R354 리뷰(3c6ac8be): 게이트 결과를 독립 재현할 수 있게 — 재현 명령·실행 파일·판·OS·시작/종료 시각·실행기 PID·대상 트리/HEAD
         #   (환경 변수·패키지 원문은 남기지 않고 env 지문만 · 경로는 저장소 기준 상대)
-        res["isolated"] = {"head": head, "env": env_key(), "started": started, "ended": int(time.time()),
+        # R375 f59fda98 검토: 축약 SHA 는 다른 clone 에서 모호·없을 수 있음 → 전체 SHA · repro 는 실제 실행기와 같은 timeout 환경 ·
+        #   인덱스 트리는 커밋 전엔 이 저장소에만 있음(커밋 뒤 같은 트리 = 커밋 트리) → tree_in_head 로 표시
+        _tmo = os.environ.get("REGRESSION_GATE_TIMEOUT_SEC", "3600")
+        _head_tree = (_git(repo, "rev-parse", f"{head}^{{tree}}") or "").strip()
+        res["isolated"] = {"head": head, "tree": tree, "env": env_key(), "started": started, "ended": int(time.time()),
                            "runner_pid": _RUN_INFO.get("pid"), "python": platform.python_version(),
                            "platform": platform.platform(terse=True), "exe": os.path.basename(sys.executable),
-                           "repro": f"git worktree add --detach <폴더> {head[:12]} && (cd <폴더> && git read-tree -u --reset {tree[:12]}"
-                                    f" && python -X utf8 .claude/scripts/lib/independent_verifier.py regression-gate)"}
+                           "timeout_sec": _tmo, "tree_in_head": _head_tree == tree,
+                           "repro": f"git worktree add --detach <폴더> {head} && cd <폴더> && git read-tree -u --reset {tree}"
+                                    f" && REGRESSION_GATE_TIMEOUT_SEC={_tmo} python -X utf8 .claude/scripts/lib/independent_verifier.py regression-gate"
+                                    f" (env 지문 {env_key()} 일치 확인 · 트리가 커밋 전이면 이 저장소에서만 · 커밋 뒤 커밋 SHA 로)"}
         keep.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
         ok = publish(repo, tree, keep)
         print(f"[gate-isolated] 종료 코드 {rc} · 결과 {keep.name} · 정본 {'복사' if ok else '복사 안 함 — 시험 중 다시 스테이징됨'}")
