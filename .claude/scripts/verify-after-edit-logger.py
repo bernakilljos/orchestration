@@ -75,7 +75,8 @@ def record_edit(file_path: str, db_path=None, timeout: float = None, budget: flo
         "SELECT ?, ?, COUNT(*) + 1, CASE WHEN COUNT(*) > 0 THEN 'repeat_edit_1h' ELSE 'first_edit_1h' END "
         "FROM verify_after_edit_patterns WHERE file_path = ? AND ts > ?",
         [now.strftime("%Y-%m-%d %H:%M:%S"), fp, fp, since])],
-        budget=budget, setup=("""CREATE TABLE IF NOT EXISTS verify_after_edit_patterns (
+        budget=budget, stream="verify_after_edit_patterns",   # 12-05 P0-4: edit_count 가 앞 기록 수로 정해짐 = 순서 의존 흐름
+        setup=("""CREATE TABLE IF NOT EXISTS verify_after_edit_patterns (
             id INTEGER PRIMARY KEY AUTOINCREMENT, ts TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             file_path TEXT NOT NULL, edit_count INTEGER DEFAULT 1, last_user_requery_ts TIMESTAMP,
             requery_pattern TEXT, reason TEXT)""",))

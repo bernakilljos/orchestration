@@ -192,6 +192,15 @@ def _count_at_least(d: Path, n: int, scan_sec: Optional[float] = None):
 def spool_append(db_path, kind: str, ops: list, why: str, setup: tuple = ()) -> str:
   """기록 못 한 이벤트를 파일 1개로 원자 생성 (임시 파일 → os.replace) — 재생과 같은 파일을 만지지 않아 경쟁 유실 없음.
   반환: 'spooled' | 'spool-full'(상한 · 진단 로그) | 'spool-fail:<오류>'."""
+  return _spool_write(db_path, kind, ops, why, setup)[0]
+
+
+def _spool_write(db_path, kind: str, ops: list, why: str, setup: tuple = (), stream: Optional[str] = None,
+                 seq: Optional[int] = None):
+  """spool_append 본체 — (상태, 이벤트 ID) 반환 (ID 는 기록 성공 때만).
+  R375 FIFO(12-05 사용자 합의 P0-4): stream 이 있으면 파일 이름에 흐름·순번을 넣는다 —
+    순번 있음 = 'o~<흐름>~<순번16자리>~<ID>.json' (흐름 잠금 아래 원자 할당) ·
+    순번 없음 = 'i~<흐름>~<접수 시각>~<ID>.json' (잠금을 예산 안에 못 잡은 접수 · 소비자가 잠금 아래 시각 순으로 순번 부여)."""
   import uuid
   d = spool_dir(db_path)
   try:
@@ -199,30 +208,36 @@ def spool_append(db_path, kind: str, ops: list, why: str, setup: tuple = ()) -> 
     full = _count_at_least(d, SPOOL_MAX_EVENTS)
     if full:
       _spool_diag(db_path, f"spool full ({kind}) — 대기 {SPOOL_MAX_EVENTS}건 이상 · 이번 기록 미보관 · {why}")
-      return "spool-full"
+      return "spool-full", None
     if full is None:                        # R375 26차: 상한 확인이 시간 안에 안 끝남 → 유실보다 보존 (상한 초과 가능성은 진단에 남김)
       _spool_diag(db_path, f"spool 상한 확인 시간 초과 ({kind}) — {SPOOL_WRITE_SCAN_SEC}초 안에 다 못 셈 · 보존 우선으로 기록 · {why}")
-    eid = f"{time.time_ns():020d}-{os.getpid()}-{uuid.uuid4().hex[:12]}"
-    data = json.dumps({"id": eid, "gen": SPOOL_GEN, "ts": time.time(), "kind": kind, "why": why,
-                       "setup": [[str(x), []] for x in setup], "ops": [[str(o[0]), list(o[1])] for o in ops]},
-                      ensure_ascii=False)
+    tns = time.time_ns()
+    eid = f"{tns:020d}-{os.getpid()}-{uuid.uuid4().hex[:12]}"
+    rec = {"id": eid, "gen": SPOOL_GEN, "ts": time.time(), "kind": kind, "why": why,
+           "setup": [[str(x), []] for x in setup], "ops": [[str(o[0]), list(o[1])] for o in ops]}
+    if stream is not None:
+      rec["stream"], rec["seq"] = stream, seq
+      stem = f"o~{stream}~{int(seq):016d}~{eid}" if seq is not None else f"i~{stream}~{tns:020d}~{eid}"
+    else:
+      stem = eid
+    data = json.dumps(rec, ensure_ascii=False)
     if len(data.encode("utf-8")) > SPOOL_EVENT_MAX_BYTES:
       _spool_diag(db_path, f"spool event too large ({kind}) — 이번 기록 미보관 · {why}")
-      return "spool-fail:too-large"
-    tmp = d / f".tmp-{eid}"
+      return "spool-fail:too-large", None
+    tmp = d / f".tmp-{stem}"
     with open(tmp, "w", encoding="utf-8") as f:
       f.write(data)
       f.flush()
       t_fs = time.monotonic()
       os.fsync(f.fileno())                  # 내용을 디스크에 내린 뒤 이름 공개 (전원 장애 때 반쪽 이벤트 X)
       t_fs = time.monotonic() - t_fs
-    os.replace(tmp, d / f"{eid}.json")
+    os.replace(tmp, d / f"{stem}.json")
     if t_fs > SPOOL_FSYNC_WARN_SEC:         # R375 26차: fsync 는 생략하지 않음 · 예산 밖 OS I/O 지연만 별도 기록
       _spool_diag(db_path, f"spool fsync 지연 {t_fs * 1000:.0f}ms ({kind}) — 내구성 위해 생략 X · {why}")
-    return "spooled"
+    return "spooled", eid
   except Exception as e:  # noqa: BLE001
     _spool_diag(db_path, f"spool append 실패 ({kind}): {type(e).__name__} · {why}")
-    return f"spool-fail:{type(e).__name__}"
+    return f"spool-fail:{type(e).__name__}", None
 
 
 def _spool_diag(db_path, msg: str) -> None:
@@ -482,6 +497,288 @@ def _applied(sess: "BoundedSession", eid: str):
     return None
 
 
+SPOOL_RETRY_MAX = 5                     # 일시 실패(디스크 I/O 등 · 잠금 경합·예산 소진 제외) 재시도 상한 → 넘으면 failed/ 격리
+_TRANSIENT_IO = ("disk i/o", "disk is full", "unable to open", "database or disk is full", "readonly database")
+
+
+def _record_error(db_path, d: Path, name: str, err: str) -> None:
+  """격리한 이벤트 옆에 오류 원문 보존 (failed/<이름>.error.json · 원본 이벤트 파일은 _park 가 그대로 옮김)."""
+  try:
+    f = d / "failed" / f"{name}.error.json"
+    f.parent.mkdir(exist_ok=True)
+    f.write_text(json.dumps({"name": name, "error": err[:2000], "at": time.strftime("%Y-%m-%d %H:%M:%S")},
+                            ensure_ascii=False), encoding="utf-8")
+  except OSError as e:
+    _spool_diag(db_path, f"오류 원문 보존 실패 {name}: {type(e).__name__}")
+
+
+def _bump_attempt(d: Path, eid: str) -> int:
+  """일시 실패 횟수 +1 (attempts/<ID> · 원자 교체) — 읽기 실패는 0 에서 다시 셈 (상한이 조금 늘 뿐 유실 X)."""
+  p = d / "attempts" / eid
+  try:
+    n = int(p.read_text(encoding="ascii").strip() or 0)
+  except (OSError, ValueError):
+    n = 0
+  n += 1
+  try:
+    p.parent.mkdir(exist_ok=True)
+    tmp = p.with_name(p.name + ".tmp")
+    tmp.write_text(str(n), encoding="ascii")
+    os.replace(tmp, p)
+  except OSError:
+    pass
+  return n
+
+
+def _clear_attempt(d: Path, eid) -> None:
+  if isinstance(eid, str):
+    try:
+      os.unlink(d / "attempts" / eid)
+    except OSError:
+      pass
+
+
+def _apply_one(sess: "BoundedSession", db_path, d: Path, name: str) -> str:
+  """스풀 이벤트 1건 반영 — 'applied' | 'dup'(이미 반영 · SQL 재실행 X) | 'gone'(다른 소비자가 가져감) |
+  'wait'(잠금 경합·예산 소진 = 배압 · 횟수 안 셈) | 'retry'(일시 실패 · 횟수 셈) | 'failed'(영구 실패·재시도 상한 · failed/ 격리) |
+  'held'(손상·허용 밖 · held/ 보존). 반영 증거(hook_spool_applied)는 이벤트 SQL 과 같은 트랜잭션 (커밋 직후 ACK 전 종료도 중복 0)."""
+  src, inf = d / name, d / (name[:-5] + ".inflight")
+  try:
+    os.replace(src, inf)
+  except OSError:
+    return "gone"
+  try:
+    with open(inf, "rb") as f:
+      raw = f.read(SPOOL_EVENT_MAX_BYTES + 1)
+    rec = json.loads(raw.decode("utf-8")) if len(raw) <= SPOOL_EVENT_MAX_BYTES else None
+  except (OSError, ValueError):
+    rec = None
+  if not _valid_event(rec):
+    _park(db_path, inf, "held", "손상·크기 초과·허용 밖 문장 (아무것도 실행 안 함)")
+    return "held"
+  dup = False
+  try:
+    for stmt, params in rec.get("setup") or []:
+      sess.sql(stmt, params)
+    try:
+      sess.sql("INSERT INTO hook_spool_applied(event_id, kind, applied_at) VALUES(?, ?, ?)",
+               (rec["id"], str(rec.get("kind") or ""), time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime())))
+    except sqlite3.IntegrityError:
+      dup = True                             # 이미 반영된 이벤트 (이관 재시작·중단 후 재생성) → SQL 재실행 X
+    if not dup:
+      for stmt, params in rec["ops"]:
+        sess.sql(stmt, params)
+      sess.commit()
+    else:
+      sess.conn.rollback()
+  except Exception as e:  # noqa: BLE001
+    try:
+      sess.conn.rollback()
+    except Exception:  # noqa: BLE001
+      pass
+    msg = str(e).lower()
+    if isinstance(e, TimeoutError) or _is_busy(e):     # 배압 → 원래 이름으로 되돌리고 중단 (이벤트 탓 아님 · 횟수 X)
+      try:
+        os.replace(inf, src)
+      except OSError:
+        pass                                 # 남은 .inflight 는 다음 회차가 증거로 결정
+      return "wait"
+    if isinstance(e, sqlite3.OperationalError) and any(k in msg for k in _TRANSIENT_IO):
+      n = _bump_attempt(d, rec["id"])
+      if n < SPOOL_RETRY_MAX:
+        _spool_diag(db_path, f"일시 실패 {n}/{SPOOL_RETRY_MAX} {name}: {e}")
+        try:
+          os.replace(inf, src)
+        except OSError:
+          pass
+        return "retry"
+      err = f"일시 실패 재시도 상한 {SPOOL_RETRY_MAX}회 초과 {type(e).__name__}: {e}"
+    else:
+      err = f"영구 오류 {type(e).__name__}: {e}"
+    _park(db_path, inf, "failed", err)
+    _record_error(db_path, d, name, err)
+    _clear_attempt(d, rec["id"])
+    return "failed"
+  _clear_attempt(d, rec["id"])
+  try:
+    os.unlink(inf)
+  except OSError:
+    try:
+      os.replace(inf, d / (name[:-5] + ".done"))
+    except OSError:
+      pass                                   # 남은 .inflight 는 다음 회차가 증거로 정리 (재생 X)
+  return "dup" if dup else "applied"
+
+
+_STREAM_NAME_OK = set("abcdefghijklmnopqrstuvwxyz0123456789_")
+
+
+def _stream_ok(s) -> bool:
+  return isinstance(s, str) and 0 < len(s) <= 48 and set(s) <= _STREAM_NAME_OK
+
+
+def _stream_lock(d: Path, s: str) -> Path:
+  return Path(str(d) + f".stream-{s}.lock")
+
+
+def _stream_counter(d: Path, s: str) -> Path:
+  return Path(str(d) + f".stream-{s}.seq")
+
+
+def _stream_blocked(d: Path, s: str):
+  """막힌 흐름 표시 (blocked/<흐름>.json) — 앞 이벤트가 영구 실패로 격리돼 뒤 이벤트가 대기 중. 반환 = 표시 내용 dict 또는 None."""
+  p = d / "blocked" / f"{s}.json"
+  try:
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
+  except (OSError, ValueError):
+    return {"error": "표시 파일 읽기 실패 — 막힘으로 간주"}
+
+
+def _block_stream(db_path, d: Path, s: str, name: str, why: str) -> None:
+  try:
+    p = d / "blocked" / f"{s}.json"
+    p.parent.mkdir(exist_ok=True)
+    tmp = p.with_name(p.name + ".tmp")
+    tmp.write_text(json.dumps({"stream": s, "event": name, "reason": why, "at": time.strftime("%Y-%m-%d %H:%M:%S")},
+                              ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, p)
+    _spool_diag(db_path, f"흐름 {s} 막힘 — {name} 격리 · 뒤 이벤트 대기 (표시 blocked/{s}.json 확인·해결 뒤 지우면 재개) · {why}")
+  except OSError as e:
+    _spool_diag(db_path, f"흐름 {s} 막힘 표시 실패 {type(e).__name__} — 소비자는 이번 회차 이 흐름 중단")
+
+
+def _seq_of(name: str) -> int:
+  try:
+    return int(name.split("~", 3)[2])
+  except (IndexError, ValueError):
+    return -1
+
+
+def _stream_scan(d: Path, s: str, scan_sec: Optional[float] = None):
+  """흐름 s 의 남은 이벤트 확인 — (있음 True/False · 확인 못 함 None, 폴더 안 최대 순번).
+  순번 이벤트(.json·.inflight)·순번 전 접수(i~)·쓰는 중 접수(.tmp-i~) 모두 '남음'. failed·held 보관분의 순번도 최대값에 넣는다
+  (카운터 파일이 사라져도 순번이 되돌아가지 않게)."""
+  end = time.monotonic() + (SPOOL_WRITE_SCAN_SEC if scan_sec is None else scan_sec)
+  po, pi, pt = f"o~{s}~", f"i~{s}~", f".tmp-i~{s}~"
+  pend, mx, k = False, 0, 0
+  try:
+    for sub in (d, d / "failed", d / "held"):
+      if not sub.is_dir():
+        continue
+      with os.scandir(sub) as it:
+        for e in it:
+          k += 1
+          if k % 100 == 0 and time.monotonic() >= end:
+            return None, mx
+          nm = e.name
+          if nm.startswith(po):
+            mx = max(mx, _seq_of(nm))
+            if sub is d and (nm.endswith(".json") or nm.endswith(".inflight")):
+              pend = True
+          elif sub is d and (nm.startswith(pi) or nm.startswith(pt)):
+            pend = True
+  except OSError:
+    return None, mx
+  return pend, mx
+
+
+def _next_seq(d: Path, s: str, floor: int = 0) -> int:
+  """흐름 잠금을 잡은 쪽만 호출 — 다음 순번 = max(카운터, 폴더 최대 순번)+1 · 이벤트를 공개하기 전에 카운터를 fsync 로 먼저 내린다
+  (중단되면 순번에 빈칸만 생기고 같은 순번 재사용 X · 빈칸은 오름차순 소비라 무해)."""
+  p = _stream_counter(d, s)
+  try:
+    cur = int(p.read_text(encoding="ascii").strip() or 0)
+  except FileNotFoundError:
+    cur = 0
+  except (OSError, ValueError):
+    cur = 0                                  # 손상 → 폴더 최대 순번(floor)으로 복구
+  n = max(cur, int(floor)) + 1
+  tmp = p.with_name(p.name + ".tmp")
+  with open(tmp, "w", encoding="ascii") as f:
+    f.write(str(n))
+    f.flush()
+    os.fsync(f.fileno())
+  os.replace(tmp, p)
+  return n
+
+
+def _sequence_intake(d: Path, s: str, floor: int) -> int:
+  """흐름 잠금 보유자만 — 보이는 순번 전 접수(i~)를 접수 시각 순으로 순번 부여 (자기 순번보다 먼저).
+  12-05 실측: 소비자만 부여하면 잠금 대기 초과로 i~ 접수된 앞 이벤트가 같은 프로세스의 다음 이벤트(o~)보다 큰 순번을 받아
+  순서가 뒤집혔다 (6 프로세스×25건 · 한 프로세스 안 0,2,3,1). 반환 = 마지막 부여 순번(없으면 floor)."""
+  mx = floor
+  pre = f"i~{s}~"
+  with os.scandir(d) as it:
+    intake = sorted(e.name for e in it if e.name.startswith(pre) and e.name.endswith(".json"))
+  for n in intake:
+    eid = n.split("~", 3)[3][:-5]
+    seq = _next_seq(d, s, mx)
+    mx = seq
+    os.replace(d / n, d / f"o~{s}~{seq:016d}~{eid}.json")
+  return mx
+
+
+def _pl_mod():
+  import sys as _sys
+  _sys.path.insert(0, str(Path(__file__).resolve().parent))
+  import proc_lock as pl
+  return pl
+
+
+def _replay_ordered(sess: "BoundedSession", db_path, d: Path, ordn: list, quota: int) -> int:
+  """순서 의존 흐름 소비 (논리적 단일 writer = 스풀 잠금 보유자) — 흐름마다:
+  ① 흐름 잠금 비차단 시도(잡혀 있으면 writer 가 순번 할당·기록 중 → 이번 회차 건너뜀)
+  ② 막힌 흐름이면 건너뜀 ③ 순번 전 접수(i~)를 접수 시각 순으로 순번 부여 ④ 순번 오름차순으로 반영 —
+  배압·일시 실패면 그 흐름만 멈춤 · 영구 실패·손상이면 격리 + 흐름 막힘(뒤 이벤트 대기) · 다른 흐름은 계속. 반환 = 반영 수."""
+  pl = _pl_mod()
+  streams = sorted({n.split("~", 2)[1] for n in ordn if n.count("~") >= 3})
+  done = 0
+  for s in streams:
+    if quota <= 0 or sess.remaining() <= 0.05:
+      break
+    if not _stream_ok(s):
+      continue
+    fd = pl.try_lock(str(_stream_lock(d, s)))
+    if fd is None:
+      continue
+    try:
+      if _stream_blocked(d, s) is not None:
+        continue
+      pend, mx = _stream_scan(d, s, scan_sec=max(0.0, min(0.2, sess.remaining() - 0.05)))
+      if pend is None:
+        continue                             # 남은 이벤트를 다 못 봄 → 머리(가장 작은 순번) 확정 불가 · 다음 회차
+      try:
+        cur = int(_stream_counter(d, s).read_text(encoding="ascii").strip() or 0)
+      except (OSError, ValueError):
+        cur = 0
+      mx = max(mx, cur)
+      with os.scandir(d) as it:
+        if any(e.name.startswith(f"o~{s}~") and e.name.endswith(".inflight") for e in it):
+          continue                           # 판단 보류 점유 파일 (증거 조회 실패) → 머리 확정 불가
+      _sequence_intake(d, s, mx)
+      with os.scandir(d) as it:
+        names = [e.name for e in it if e.name.startswith(f"o~{s}~")]
+      ordered = sorted((x for x in names if x.startswith(f"o~{s}~") and x.endswith(".json")), key=_seq_of)
+      for name in ordered:
+        if quota <= 0 or sess.remaining() <= 0.05:
+          break
+        quota -= 1
+        r = _apply_one(sess, db_path, d, name)
+        if r == "applied":
+          done += 1
+          continue
+        if r in ("dup", "gone"):
+          continue
+        if r in ("failed", "held"):
+          _block_stream(db_path, d, s, name, f"{r} — 순서 의존 후속은 해결 전까지 대기")
+        break                                # wait·retry·failed·held = 이 흐름은 여기서 멈춤 (순서 보존)
+    except Exception as e:  # noqa: BLE001 — 이 흐름만 중단 (데이터는 스풀에 그대로)
+      _spool_diag(db_path, f"흐름 {s} 소비 중단: {type(e).__name__}")
+    finally:
+      pl.release(fd)
+  return done
+
+
 def spool_replay(sess: "BoundedSession", db_path, max_events: int = 20) -> int:
   """남은 시간 안에서 오래된 이벤트부터 반영 — 반영한 이벤트 수.
   멱등 소비 계약 (R375 18차 검토): 반영 증거 hook_spool_applied(event_id) 를 이벤트 SQL 과 **같은 트랜잭션**에 기록.
@@ -494,9 +791,7 @@ def spool_replay(sess: "BoundedSession", db_path, max_events: int = 20) -> int:
   if (not d.exists() and not sp0.exists() and not sp0.with_name(sp0.name + ".migrating").exists()) or sess.remaining() <= 0.05:
     return 0
   try:
-    import sys as _sys
-    _sys.path.insert(0, str(Path(__file__).resolve().parent))
-    import proc_lock as pl
+    pl = _pl_mod()
   except Exception:  # noqa: BLE001
     return 0
   fd = pl.try_lock(str(d) + ".lock")
@@ -593,61 +888,26 @@ def spool_replay(sess: "BoundedSession", db_path, max_events: int = 20) -> int:
     # (R375 27차: 커서 기록은 아래 처리 뒤로 옮김) 다 훑었으면 커서 초기화 · 상한에 걸렸으면 다음 회차는 그 뒤부터
     #   커서는 힌트 — 못 쓰면 다음 회차가 처음부터 (정확성 영향 X)
     attempted = set()
-    for name in heapq.nsmallest(max_events, names):
+    uno = [n for n in names if not n.startswith(("o~", "i~"))]
+    ordn = [n for n in names if n.startswith(("o~", "i~"))]
+    attempted.update(ordn)                       # 순서 흐름은 자체 나열로 처리 (커서 계산에서 제외)
+    # FIFO 기아 방지 (12-05 P0-4): 독립·순서 이벤트가 다 남아 있으면 회차 몫을 반씩 · 한쪽이 비면 전부
+    q_ord = 0
+    if ordn:
+      q_ord = (max_events + 1) // 2 if uno else max_events
+      if list_cut:
+        _spool_diag(db_path, "폴더 나열이 상한에서 끊김 — 순서 흐름 머리 확정 불가 · 이번 회차 순서 흐름 건너뜀")
+      else:
+        done += _replay_ordered(sess, db_path, d, ordn, q_ord)
+    for name in heapq.nsmallest(max_events - min(q_ord, len(ordn)), uno):
       if sess.remaining() <= 0.05:
         break
       attempted.add(name)
-      src, inf = d / name, d / (name[:-5] + ".inflight")
-      try:
-        os.replace(src, inf)
-      except OSError:
-        continue
-      try:
-        with open(inf, "rb") as f:
-          raw = f.read(SPOOL_EVENT_MAX_BYTES + 1)
-        rec = json.loads(raw.decode("utf-8")) if len(raw) <= SPOOL_EVENT_MAX_BYTES else None
-      except (OSError, ValueError):
-        rec = None
-      if not _valid_event(rec):
-        _park(db_path, inf, "held", "손상·크기 초과·허용 밖 문장 (아무것도 실행 안 함)")
-        continue
-      dup = False
-      try:
-        for stmt, params in rec.get("setup") or []:
-          sess.sql(stmt, params)
-        try:
-          sess.sql("INSERT INTO hook_spool_applied(event_id, kind, applied_at) VALUES(?, ?, ?)",
-                   (rec["id"], str(rec.get("kind") or ""), time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime())))
-        except sqlite3.IntegrityError:
-          dup = True                             # 이미 반영된 이벤트 (이관 재시작·중단 후 재생성) → SQL 재실행 X
-        if not dup:
-          for stmt, params in rec["ops"]:
-            sess.sql(stmt, params)
-          sess.commit()
-        else:
-          sess.conn.rollback()
-      except Exception as e:  # noqa: BLE001
-        try:
-          sess.conn.rollback()
-        except Exception:  # noqa: BLE001
-          pass
-        if isinstance(e, TimeoutError) or _is_busy(e):     # 일시적 → 원래 이름으로 되돌리고 중단
-          try:
-            os.replace(inf, src)
-          except OSError:
-            pass                                 # 남은 .inflight 는 다음 회차가 증거로 결정
-          break
-        _park(db_path, inf, "failed", f"영구 오류 {type(e).__name__}: {e}")
-        continue
-      if not dup:
+      r = _apply_one(sess, db_path, d, name)
+      if r == "applied":
         done += 1
-      try:
-        os.unlink(inf)
-      except OSError:
-        try:
-          os.replace(inf, d / (name[:-5] + ".done"))
-        except OSError:
-          pass                                   # 남은 .inflight 는 다음 회차가 증거로 정리 (재생 X)
+      elif r in ("wait", "retry"):
+        break                                    # 배압·일시 실패 → 이번 회차 중단 (다음 회차 이어서)
     # 커서는 **처리 뒤** 기록 (R375 27차: 처리 전에 전진해 못 다룬 이벤트를 건너뛰던 것) — 다 훑었으면 초기화 ·
     #   끊겼으면 마지막 검사 이름 · 단 이번에 검사했지만 손대지 못한 이벤트가 있으면 그 이름 바로 앞까지만
     new_cur = (last or "") if (capped or list_cut) else ""
@@ -668,12 +928,20 @@ def spool_replay(sess: "BoundedSession", db_path, max_events: int = 20) -> int:
   return done
 
 
-def bounded_insert(db_path, kind: str, ops: list, budget: Optional[float] = None, setup: tuple = ()) -> str:
+def bounded_insert(db_path, kind: str, ops: list, budget: Optional[float] = None, setup: tuple = (),
+                   stream: Optional[str] = None) -> str:
   """훅 기록 정본 — setup(CREATE IF NOT EXISTS) + ops(INSERT) 를 전체 마감 안에서 · 실패는 스풀(setup 동봉) · 성공하면 스풀 이어 쓰기.
   ops 에 발생 시각을 명시 값으로 넣을 것 (재생 때 DEFAULT CURRENT_TIMESTAMP 로 시각이 바뀌지 않게).
+  ACK 계약 (12-05 P0-4): 'ok*' = 이 이벤트의 DB commit 확인 · 'spooled' = 내구 접수(fsync 된 스풀 파일 · commit 미확인 · 나중에 정확히 한 번 반영).
+  stream (순서 의존 흐름 이름 · 소문자·숫자·_ 48자 이하): 흐름 안에서는 접수 순서대로 반영 — _bounded_insert_ordered 참고.
+  stream 없음 = 독립 흐름 (순서 보장 X · 종전 동작).
   반환: 'ok' | 'ok+replay<n>' | 'spooled' | 'spool-full' | 'spool-fail:..' | 'skip:DB 없음'."""
   if not Path(db_path).exists():
     return "skip:DB 없음"
+  if stream is not None:
+    if not _stream_ok(stream):
+      raise ValueError(f"stream 이름 형식 오류: {stream!r}")
+    return _bounded_insert_ordered(db_path, kind, ops, budget, setup, stream)
   sess = None
   try:
     sess = BoundedSession(db_path, budget)
@@ -692,6 +960,117 @@ def bounded_insert(db_path, kind: str, ops: list, budget: Optional[float] = None
     return f"ok+replay{n}" if n else "ok"
   finally:
     sess.close()
+
+
+def _bounded_insert_ordered(db_path, kind: str, ops: list, budget, setup: tuple, stream: str) -> str:
+  """순서 의존 흐름 기록 — 흐름 잠금(커널 · 예산 안에서만 대기) 아래:
+  ① 남은 이벤트·막힘 확인 ② 남은 것·막힘 없으면 바로 commit(ACK · 순번 불필요) · commit 실패면 잠금 보유 중 순번 받아 스풀 ·
+     남은 것·막힘 있으면 먼저 접수된 i~ 에 순번 부여 → 자기 순번(카운터 fsync 먼저) 받아 스풀 (앞 이벤트 뒤에 줄 섬 · 바로 commit 하면 순서가 뒤집힘).
+  잠금을 예산 안에 못 잡으면 순번 없이 접수(i~) — 소비자가 잠금 아래 접수 시각 순으로 순번 부여 (유실보다 보존).
+  잠금을 놓은 뒤 남은 예산으로 재생 · 이 이벤트가 반영되면 'ok+replay<n>'(ACK) · 아니면 'spooled'(내구 접수)."""
+  b = hook_db_budget() if budget is None else float(budget)
+  deadline = time.monotonic() + b
+  d = spool_dir(db_path)
+  ops_l = [list(o) for o in ops]
+  try:
+    d.mkdir(parents=True, exist_ok=True)
+    pl = _pl_mod()
+  except Exception as e:  # noqa: BLE001
+    return spool_append(db_path, kind, ops_l, f"stream-prep:{type(e).__name__}", setup)
+  fd = None
+  while True:
+    st, fd = pl.lock_state(str(_stream_lock(d, stream)))
+    if st == pl.ACQUIRED or st != pl.BUSY or deadline - time.monotonic() <= 0.06:
+      break
+    time.sleep(0.01)
+  if fd is None:
+    return _spool_write(db_path, kind, ops_l, f"stream-lock-{st}", setup, stream, None)[0]
+  eid, result = None, None
+  try:
+    pend, mx = _stream_scan(d, stream, scan_sec=max(0.0, min(SPOOL_WRITE_SCAN_SEC, deadline - time.monotonic() - 0.05)))
+    blocked = _stream_blocked(d, stream) is not None
+
+    def _spool_seq(why):
+      # 순번은 스풀에 남길 때만 할당 (12-05 실측: 바로 commit 경로까지 카운터 fsync 를 하면 경합 없는 p50 12.0→21.1ms ·
+      #   바로 commit 한 이벤트는 파일이 없어 순번 비교 대상이 아니고, 폴더 최대 순번이 하한을 지켜 순번이 되돌아가지 않음)
+      try:
+        mx2 = _sequence_intake(d, stream, mx) if pend is not False else mx   # 먼저 접수된 i~ 를 자기보다 앞 순번으로
+        seq = _next_seq(d, stream, mx2)
+      except Exception as e:  # noqa: BLE001 — 순번 기록 실패 → 순번 없이 접수 (소비자가 나중에 부여)
+        return _spool_write(db_path, kind, ops_l, f"stream-seq:{type(e).__name__}·{why}", setup, stream, None)
+      return _spool_write(db_path, kind, ops_l, why, setup, stream, seq)
+    if pend is False and not blocked:
+      sess = None
+      try:
+        sess = BoundedSession(db_path, max(0.0, deadline - time.monotonic()))
+        for stmt in setup:
+          sess.sql(stmt)
+        for stmt, params in ops:
+          sess.sql(stmt, params)
+        sess.commit()
+        result = "ok"
+      except Exception as e:  # noqa: BLE001 — 잠금·시간 초과·디스크 = 잠금 보유 중 순번 받아 스풀 (순서 유지)
+        if sess is not None:
+          sess.close()
+          sess = None
+        result, eid = _spool_seq(type(e).__name__)
+      finally:
+        if sess is not None:
+          sess.close()
+    else:
+      result, eid = _spool_seq("stream-blocked" if blocked else ("stream-pending" if pend else "stream-scan-unknown"))
+  finally:
+    pl.release(fd)
+  left = deadline - time.monotonic()
+  if left <= 0.05 or not (result == "ok" or result == "spooled"):
+    return result
+  sess = None
+  try:
+    sess = BoundedSession(db_path, left)
+    n = spool_replay(sess, db_path)
+    if result == "ok":
+      return f"ok+replay{n}" if n else "ok"
+    acked = _applied(sess, eid) if eid else None
+    return f"ok+replay{n}" if acked else "spooled"
+  except Exception:  # noqa: BLE001 — 재생 실패는 접수 결과를 바꾸지 않음
+    return result
+  finally:
+    if sess is not None:
+      sess.close()
+
+
+def spool_stats(db_path) -> dict:
+  """접수·보류·격리 대조용 현황 (12-05 P0-4) — 독립 대기(json) · 순번 대기(o~) · 순번 전 접수(i~) · 점유(inflight) ·
+  held · failed(오류 원문 .error.json 제외) · unknown · 막힌 흐름 목록 · 흐름별 카운터. 나열 실패는 error."""
+  d = spool_dir(db_path)
+  out = {"json": 0, "ordered": 0, "intake": 0, "inflight": 0, "held": 0, "failed": 0, "unknown": 0,
+         "blocked": [], "counters": {}, "error": ""}
+  try:
+    if d.is_dir():
+      with os.scandir(d) as it:
+        for e in it:
+          nm = e.name
+          if not e.is_file():
+            continue
+          if nm.endswith(".inflight"):
+            out["inflight"] += 1
+          elif nm.endswith(".json"):
+            out["ordered" if nm.startswith("o~") else "intake" if nm.startswith("i~") else "json"] += 1
+      for sub in ("held", "failed", "unknown"):
+        p = d / sub
+        if p.is_dir():
+          out[sub] = sum(1 for e in os.scandir(p) if e.is_file() and not e.name.endswith(".error.json"))
+      bp = d / "blocked"
+      if bp.is_dir():
+        out["blocked"] = sorted(e.name[:-5] for e in os.scandir(bp) if e.name.endswith(".json"))
+    for c in d.parent.glob(d.name + ".stream-*.seq"):
+      try:
+        out["counters"][c.name[len(d.name) + 8:-4]] = int(c.read_text(encoding="ascii").strip() or 0)
+      except (OSError, ValueError):
+        out["counters"][c.name[len(d.name) + 8:-4]] = None
+  except OSError as e:
+    out["error"] = type(e).__name__
+  return out
 
 
 SPOOL_DRAIN_SEC_DEFAULT = 5.0

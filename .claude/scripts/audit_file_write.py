@@ -53,7 +53,8 @@ def log_action(action: str, path: str, reason: str = "", actor: str = "claude") 
     ts = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")   # 발생 시각 명시 (스풀 재생 때 시각 보존)
     r = _sdb.bounded_insert(DB, "file_audit", [(
         "INSERT INTO file_audit(ts,session_id,action,path,size,hash,actor,reason) VALUES(?,?,?,?,?,?,?,?)",
-        [ts, sid, action, str(p), size, ph, actor, reason[:500]])])
+        [ts, sid, action, str(p), size, ph, actor, reason[:500]])],
+        stream="file_audit")                      # 12-05 P0-4: 감사 기록은 접수 순서가 의미 = 순서 의존 흐름
     if not r.startswith("ok"):
         sys.stderr.write(f"[audit-file] {r}\n")
     return r

@@ -1147,7 +1147,11 @@ def test_r375_record_edit_bounded_utc_normalized(tmp_path, monkeypatch):
         lock.execute("ROLLBACK")
         lock.close()
     monkeypatch.setenv("ORCA_HOOK_DB_TIMEOUT", "5")                         # 재생 계약 단계 = 충분한 예산
-    assert m.record_edit("C:/x/c.py", db_path=db) == "ok+replay1"              # 다음 성공 때 스풀분 이어 씀
+    # 12-05 P0-4: verify_after_edit_patterns = 순서 의존 흐름 → c.py 는 남은 b.py 뒤에 줄 서고(바로 commit 하면 순서 뒤집힘)
+    #   재생이 b → c 순으로 둘 다 반영 · c 자신의 commit 이 확인됐으므로 ok(ACK) · 재생 수 2
+    assert m.record_edit("C:/x/c.py", db_path=db) == "ok+replay2"
+    got = [r[0] for r in sqlite3.connect(db).execute("SELECT file_path FROM verify_after_edit_patterns ORDER BY id").fetchall()]
+    assert [g.lower().replace("\\", "/")[-4:] for g in got[-2:]] == ["b.py", "c.py"]
     assert not (tmp_path / "hook-db-spool.jsonl").exists()
     assert m.record_edit("", db_path=db) == "skip:경로 없음"
     assert m.record_edit("C:/x/a.py", db_path=tmp_path / "none.db") == "skip:DB 없음"
