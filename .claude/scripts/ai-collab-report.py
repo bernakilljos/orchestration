@@ -603,6 +603,11 @@ _CLAIM_DELETED = re.compile(r"DELETE_DONE|삭제\s*(완료|됨)|Test-Path\s*=?\s
 _WIN_PATH = re.compile(r"[A-Za-z]:\\[^\s`'\"|)(\]*,·]+")
 _CLAIM_DEPLOYED = re.compile(r"\b(DEPLOYED|DONE)\b|배포\s*완료")
 _RUNNING = re.compile(r"\bRUNNING\b|회귀[^\n]{0,20}진행\s*중")
+# R369 리뷰(4ab26a34): 원격 CI 실행 증거 없이 «CI PASS·성공·통과» 주장 금지 → «원격 CI 증거 없음» 으로 보고
+_CLAIM_CI = re.compile(r"\bCI(?:\s+\w+)?\s*[:=]?\s*(?:전부\s*|모두\s*)?(?:PASS|성공|통과|green|success)\b"
+                       r"|(?:Actions|Test Matrix|Security Scan)[^\n]{0,40}?(?:success|성공|통과)", re.I)   # «CI · 수리 첫 통과율» 같은 나열은 주장 아님
+_CI_EVIDENCE = re.compile(r"actions/runs/\d+|\b\d{9,12}\b")
+_CI_NEGATED = re.compile(r"증거\s*없음|미확인|없음|미실행|NOT_VERIFIED|아님|안\s*됨|못", re.I)
 
 
 def _probe_installed():
@@ -649,6 +654,11 @@ def truth_violations(text: str, installed=None, exists=os.path.exists, gate_stat
     body_running = any(_RUNNING.search(ln) for ln in lines)
     if status == "PASS" and (gate_status.lower() == "running" or body_running):
         out.append("회귀 게이트가 RUNNING(진행 중)인데 상태 PASS")
+    for i, ln in enumerate(lines):
+        if _CLAIM_CI.search(ln) and not _CI_NEGATED.search(ln):
+            near = " ".join(lines[max(0, i - 1):i + 2])          # 실행 번호·링크가 앞뒤 줄에 있어도 증거로 인정
+            if not _CI_EVIDENCE.search(near):
+                out.append(f"원격 CI 실행 증거(실행 번호·actions/runs 링크) 없이 CI 성공 주장 — «원격 CI 증거 없음» 으로 — {ln.strip()[:100]}")
     claims_done = status == "PASS" or bool(_CLAIM_DEPLOYED.search(text))
     if claims_done and not _HEX40.match(head):
         out.append(f"head_commit 이 실제 40자리 SHA 가 아님({head or '누락'}) — PASS·DEPLOYED·DONE 주장 불가")

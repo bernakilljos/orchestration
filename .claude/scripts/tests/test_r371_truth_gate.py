@@ -428,3 +428,27 @@ def test_r375g_notice_unknown_when_no_cache(monkeypatch):
     assert "UNKNOWN" in t and "대기 루프 꺼짐" in t and len(spawned) == 1
     m.PENDING_CACHE.write_text("{깨진", encoding="utf-8")
     assert "UNKNOWN" in m.prompt_notice(spawn=spawned.append)
+
+
+@pytest.mark.parametrize("line,bad", [
+    ("- CI PASS", True),                                                    # 증거 없는 주장
+    ("- CI: 성공", True),
+    ("- Test Matrix 6개 작업 모두 success", True),
+    ("- CI Windows success", True),
+    ("- CI PASS (Actions 47433330650)", False),                             # 실행 번호
+    ("- CI 성공 https://github.com/o/r/actions/runs/123", False),            # 실행 링크
+    ("- 원격 CI 증거 없음", False),                                          # 정직 표기
+    ("- CI 성공 여부 미확인", False),
+    ("### 9차 추가 (CI · 수리 첫 통과율)", False),                            # 나열 (주장 아님)
+    ("- 상태 의미(push·CI·작업 PASS)", False),
+])
+def test_r369_ci_claim_requires_remote_run_evidence(line, bad):
+    """R369 리뷰(4ab26a34): CI 가 없거나 실행 증거가 없으면 «CI PASS» 대신 «원격 CI 증거 없음» — 증거 없는 CI 성공 주장은 게시 거부."""
+    text = '---\nstatus: "PARTIAL"\nhead_commit: "PENDING"\n---\n' + line + "\n"
+    got = [v for v in m.truth_violations(text, installed=None, exists=lambda p: False) if "CI 실행 증거" in v]
+    assert bool(got) == bad, (line, got)
+
+
+def test_r369_ci_evidence_on_adjacent_line_counts():
+    text = '---\nstatus: "PARTIAL"\n---\n- CI 성공\n  - 실행 47433330572\n'
+    assert not [v for v in m.truth_violations(text, installed=None, exists=lambda p: False) if "CI" in v]

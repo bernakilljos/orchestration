@@ -293,7 +293,8 @@
       ],
       "answered": {
         ".ai-collab/reviews/R375.md": "f3520312ade71aea08441507d1907139dd42e2cf"
-      }
+      },
+      "report_pushed_at": "2026-12-04T23:53:01+00:00"
     }
   },
   "last_head": "14da73c7fad7cd5bb7a347d7c0e5ebebd6f627f9",
@@ -321,7 +322,7 @@
     ".ai-collab/reviews/R354.md": "9e4d909cb0246bb632287eec81db086852a9d62f",
     ".ai-collab/requests/R375.md": "09e9bedaca3d4b80d91edd429f6a1807616f83db"
   },
-  "last_poll_hit": "2026-12-04T23:39:50+00:00",
+  "last_poll_hit": "2026-12-05T00:48:57+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -434,13 +435,12 @@
       "n": 3
     },
     ".ai-collab/reviews/R375.md": {
-      "blob": "f3520312ade71aea08441507d1907139dd42e2cf",
-      "at": "2026-12-04T23:39:50+00:00",
-      "n": 1,
-      "first": "2026-12-04T23:19:09+00:00",
-      "wh": "cb70a05ad3126980a4f3f7aa8ccd036fe6aa3636",
-      "sid": "3188621148ac",
-      "frr": true
+      "blob": "ae4bef258d2cc85dacb9dcb0abc84f023e130272",
+      "at": "2026-12-05T00:48:57+00:00",
+      "n": 0,
+      "first": "2026-12-05T00:48:57+00:00",
+      "wh": "14da73c7fad7cd5bb7a347d7c0e5ebebd6f627f9",
+      "sid": "3188621148ac"
     }
   },
   "review_items_done": {
@@ -598,6 +598,41 @@
       "rid": "R375",
       "evidence": "7ef6da10: _intent_scope_ok temp_delete = 지시 경로 집합(정규화)==명령 경로 집합 · 다중 대상 누락·초과·상위 경로·비슷한 이름·경로 없는 말 = 거부 (approval_gate_detect.py:955~) · test_r70_temp_delete_intent_requires_exact_path_set 2026-12-04 재실행 통과",
       "at": "2026-12-04T14:37:43+00:00"
+    },
+    "db7148574b83b8df": {
+      "rid": "R369",
+      "evidence": "5e531876 ai-collab-report.truth_violations·truth-check CLI · test_r371_truth_gate.py: installed:false·Test-Path=True(경로 정확)·회귀 RUNNING·head PENDING 차단 시험 8건",
+      "at": "2026-12-05T00:46:53+00:00"
+    },
+    "e49215932e91287b": {
+      "rid": "R371",
+      "evidence": "5e531876 진실 게이트 구현+표적 시험 (test_installed_claim_blocked_when_not_installed·test_delete_claim_blocked_when_target_exists·test_running_regression_cannot_be_pass·test_pending_head_cannot_be_pass_or_deployed·test_cli_truth_check_exit_code)",
+      "at": "2026-12-05T00:46:54+00:00"
+    },
+    "6915cb014246d258": {
+      "rid": "R371",
+      "evidence": "fb2895a5 reports/R370.md:23 'Git 이력에서 확인되지 않음 · 실제 생성 주체 UNKNOWN' · R369 과거 시점 표기",
+      "at": "2026-12-05T00:46:54+00:00"
+    },
+    "e273b1cf56dd3303": {
+      "rid": "R371",
+      "evidence": "5e531876 block_dangerous_bash._system_dir_write 구간별 판정 · test_r370_sysdir_write_guard.py test_r371_bypass_forms_blocked 6형태(cd 이동 후 쓰기·-Path 뒤·-FilePath·따옴표·${env:}·$env:windir) + test_r371_no_false_positive 4형태",
+      "at": "2026-12-05T00:46:54+00:00"
+    },
+    "511dc814fdfb0d3e": {
+      "rid": "R371",
+      "evidence": "reports/R371.md:23 A4 격리 fixture rc=0 PASS vs 실환경 NOT_VERIFIED(제약: 허용 범위 System32·시험 파일 생성 금지) 명시 유지 — 항목 요구(불가 시 명시적 제약 유지) 충족",
+      "at": "2026-12-05T00:46:54+00:00"
+    },
+    "9f98b07daa2fb70f": {
+      "rid": "R369",
+      "evidence": "f0a81e76 reports/R370.md 작성·push: 원인 UNKNOWN(§15·23·24) · 정규식 Hook 범위 · 표적 시험 · §3 안전 자동 정리(own-cleanup 재사용)",
+      "at": "2026-12-05T00:46:55+00:00"
+    },
+    "73528adea835da79": {
+      "rid": "R369",
+      "evidence": "fb2895a5 reports/R363~R368 head_commit PENDING→fadbd05b(R357~R366 일괄 구현 커밋 · 커밋 메시지로 확인) · commit_link verified · 커밋/전파 단계 분리 DONE 표기 · R367 최신 상태 줄에 f0a81e76·진실 게이트 연결",
+      "at": "2026-12-05T00:47:23+00:00"
     }
   },
   "review_items_seen": {
