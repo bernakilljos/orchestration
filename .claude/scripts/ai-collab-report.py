@@ -1698,6 +1698,9 @@ def cmd_queue(write: bool = True, quiet: bool = False) -> int:
     head = (f"협업 요청 {len(q) + len(rq)}건 · 실행 가능 [claude] {n_claude} · 외부 증거 필요 [external] {n_ext}"
             f" · 미정리 {sum(1 for *_, u in q if u)} (정본: request-ledger.json items + 검토 자동 항목 · 완료: "
             f"ai-collab-report.py review-item-done <ID> <키> --evidence … · 갱신: ai-collab-report.py queue)")
+    nxt = _next_candidate(q, rq)
+    if nxt:                                    # R375 12-05 P0-1·P0-2: ChatGPT 연결 없이도 로컬 원장·검토 항목에서 다음 1건 제시
+        head += f"\n다음 실행 후보 (자체 판단 · 외부 독립 승인 아님): {nxt}"
     body = (head + "\n" + "\n".join(lines)) if (q or rq) else ""
     if not quiet:
         print(body or "[ai-collab] 남은 협업 요청 없음")
@@ -1736,6 +1739,34 @@ def cmd_queue(write: bool = True, quiet: bool = False) -> int:
             _log_queue_line(f"[RESOLVED] {_QUEUE_LOG_MARK}{f' (ref={ref})' if ref else ''} — 다음 queue 에서 복구됨 (재개 큐 재생성 완료)")
         # (queue_error 해제 저장은 해소 표시 앞으로 옮김 · R354 11차)
     return n_claude
+
+
+def _prio_rank(x: dict) -> int:
+    """우선순위 숫자 — 칸 값이 P<n> 이면 n · 번호형(N1 등)이면 본문의 첫 «P<n>» · 없으면 9 (문자열 비교로 N1 이 P0 앞에 서던 것 방지)."""
+    m = re.fullmatch(r"P(\d)", str(x.get("prio") or "")) or re.search(r"\bP(\d)\b", str(x.get("text") or ""))
+    return int(m.group(1)) if m else 9
+
+
+def _next_candidate(q, rq) -> str:
+    """다음 실행 후보 1건 — 외부 증거 필요([external]) 제외 · 검토 항목은 우선순위(P0→P9)·처음 본 순 · 없으면 원장 항목 오래된 요청 순.
+    순서 근거가 원장·검토 기록 안에만 있어 ChatGPT 미연결·오프라인에서도 같은 결과 (자체 판단 표시 · 승인 상태와 구분)."""
+    best = None
+    for rid, items, _note in rq:
+        for x in items:
+            if x.get("owner") == "external":
+                continue
+            k = (_prio_rank(x), str(x.get("first_at") or ""))
+            if best is None or k < best[0]:
+                best = (k, f"{rid}@{x.get('key')} (검토 {x.get('prio')}) {(x.get('text') or '')[:120]}")
+    if best:
+        return best[1]
+    for rid, _status, items, unlisted in q:
+        if unlisted:
+            continue
+        for x in items:
+            if x.get("owner") != "external":
+                return f"{rid}#{x.get('i')} {(x.get('text') or '')[:120]}"
+    return ""
 
 
 _QUEUE_LOG_MARK = "collab 재개 큐 기록 실패"

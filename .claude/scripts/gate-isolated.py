@@ -102,7 +102,72 @@ def publish(repo: Path, tree: str, result_file: Path) -> bool:
     return True
 
 
-def run(repo: Path, runner=None) -> int:
+def _reuse_log(repo: Path, event: str, tree: str, **kw) -> None:
+    """중복 실행 감소 측정용 기록 (.claude/logs/gate-reuse.log · JSON 줄 · 재사용·공유·실행·대기 이벤트)."""
+    try:
+        import time
+        p = repo / ".claude" / "logs" / "gate-reuse.log"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with open(p, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"at": int(time.time()), "event": event, "tree": tree[:12], **kw}, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+
+
+def _share_wait_sec() -> float:
+    import math
+    try:
+        v = float(os.environ.get("ORCH_GATE_SHARE_WAIT_SEC") or (float(os.environ.get("REGRESSION_GATE_TIMEOUT_SEC", "3600")) + 300))
+        return v if math.isfinite(v) and 0 <= v <= 86400 else 3900.0
+    except ValueError:
+        return 3900.0
+
+
+def _wait_and_share(repo: Path, pl, lock: Path, running: Path, keep: Path, tree: str, head: str):
+    """R375 12-05 P0-3: 다른 격리 게이트가 «같은 트리·HEAD·실행 환경» 을 시험 중이면 끝날 때까지 기다려 결과 공유 (중복 실행 X).
+    반환: 종료 코드 · None = 공유 대상 아님(다른 트리 등 → 호출부가 종래대로 종료 3) · 'rerun' = 주인이 결과 없이 끝남(취소·강제 종료)."""
+    import time
+    try:
+        info = json.loads(running.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if info.get("tree") != tree or info.get("head") != head or info.get("env") is None or info.get("env") != env_key():
+        return None
+    print(f"[gate-isolated] 같은 트리 {tree[:8]} 시험 진행 중 (pid {info.get('pid')}) — 결과 공유 대기")
+    end = time.monotonic() + _share_wait_sec()
+    while True:
+        st, fd = pl.lock_state(lock)
+        if st == pl.ACQUIRED:
+            pl.release(fd)
+            break
+        if st != pl.BUSY:
+            print("[gate-isolated] 대기 중 잠금 상태 확인 불가 — 미검증")
+            return 1
+        if time.monotonic() >= end:
+            print("[gate-isolated] 공유 대기 시간 초과 — 종료 (미검증)")
+            _reuse_log(repo, "share-timeout", tree)
+            return 3
+        time.sleep(0.5)
+    try:
+        prev = json.loads(keep.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        prev = None
+    if reusable(prev, tree, head):
+        ok = publish(repo, tree, keep)
+        print(f"[gate-isolated] 진행 중이던 같은 트리 시험의 통과 결과 공유 · 정본 {'복사' if ok else '복사 안 함(인덱스 바뀜)'}")
+        _reuse_log(repo, "share-pass", tree)
+        return 0 if ok else 4
+    iso = (prev or {}).get("isolated") or {}
+    if (prev and prev.get("tree") == tree and iso.get("head") == head and iso.get("env") == info.get("env")
+            and int(iso.get("started") or 0) >= int(info.get("started") or 0)):
+        print(f"[gate-isolated] 진행 중이던 같은 트리 시험 결과 = {prev.get('status')} — 공유 (같은 입력 재실행 X · 고친 뒤 새 트리로)")
+        _reuse_log(repo, "share-fail", tree, status=prev.get("status"))
+        return 1
+    _reuse_log(repo, "share-owner-gone", tree)
+    return "rerun"
+
+
+def run(repo: Path, runner=None, _shared: bool = False) -> int:
     state = repo / ".claude" / "state"
     state.mkdir(parents=True, exist_ok=True)
     tree = (_git(repo, "write-tree") or "").strip()
@@ -118,6 +183,7 @@ def run(repo: Path, runner=None) -> int:
     if reusable(prev, tree, head):
         ok = publish(repo, tree, keep)
         print(f"[gate-isolated] 같은 트리 {tree[:8]} 통과 결과 재사용 · 정본 {'복사' if ok else '복사 안 함(인덱스 바뀜)'}")
+        _reuse_log(repo, "reuse", tree)
         return 0 if ok else 4
     # R375 리뷰(cb70a05a 검토): 파일 존재 잠금 + 죽은 주인 회수(읽기→판정→unlink)는 두 회수자 경합 때 새 주인 잠금을 지울 수 있다(TOCTOU)
     #   → 정본 proc_lock.lock_state 커널 잠금 재사용: 주인이 죽으면 OS 가 풀고 · 잠금 파일은 지우지 않으며 · 남의 잠금을 건드릴 경로 없음
@@ -127,13 +193,28 @@ def run(repo: Path, runner=None) -> int:
         print("[gate-isolated] 잠금 모듈(proc_lock) 적재 실패 — 실행 안 함 (미검증)")
         return 1
     st, fd = pl.lock_state(lock)
+    running = state / "gate-isolated.running.json"
     if st == pl.BUSY:
+        if not _shared:
+            r = _wait_and_share(repo, pl, lock, running, keep, tree, head)
+            if r == "rerun":
+                return run(repo, runner, _shared=True)    # 주인이 결과 없이 끝남 → 한 번만 직접 실행 (다시 막히면 종료 3)
+            if r is not None:
+                return r
         print(f"[gate-isolated] 다른 격리 게이트 실행 중 ({lock.name}) — 종료")
+        _reuse_log(repo, "busy", tree)
         return 3
     if st != pl.ACQUIRED:
         print(f"[gate-isolated] 잠금 상태 확인 불가 ({lock.name}) — 실행 안 함 (미검증)")
         return 1
     try:
+        import time as _t
+        try:   # 같은 입력 대기자가 결과를 공유하도록 진행 중 표시 (주인 판정은 잠금 · 이 파일은 정보용)
+            running.write_text(json.dumps({"tree": tree, "head": head, "env": env_key(), "pid": os.getpid(),
+                                           "started": int(_t.time())}), encoding="utf-8")
+        except OSError:
+            pass
+        _reuse_log(repo, "run", tree)
         wt = worktree_path(repo)
         if not (wt / ".git").exists():
             if _git(repo, "worktree", "add", "--detach", str(wt), head) is None:

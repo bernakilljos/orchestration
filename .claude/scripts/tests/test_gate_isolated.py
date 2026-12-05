@@ -200,22 +200,27 @@ def test_kernel_lock_busy_forced_kill_release_concurrent_and_unknown(tmp_path, m
     st, fd = pl.lock_state(lock)
     assert st == pl.ACQUIRED                                                              # ⑥ 잠금은 풀림
     pl.release(fd)
-    # ④ 동시 실행: A 가 실행기 안에서 B 의 시도를 기다림 → B 는 종료 3
+    # ④ 동시 실행 (12-05 P0-3): 같은 트리·HEAD·환경 = B 는 A 결과를 기다려 공유 (실행기 1회) · 다른 트리 = 종료 3 (아래 시험)
     (repo / "a.py").write_text("x = 5\n", encoding="utf-8")
     _git(repo, "add", "a.py")
-    started, done_b, res = threading.Event(), threading.Event(), {}
+    started, release_a, res = threading.Event(), threading.Event(), {}
+    n0 = len(calls)
 
     def slow(wt):
         started.set()
-        done_b.wait(60)
+        release_a.wait(60)
         return _fake("pass", 0, calls)(wt)
     ta = threading.Thread(target=lambda: res.setdefault("a", gi.run(repo, slow)))
     ta.start()
     assert started.wait(60)
-    res["b"] = gi.run(repo, _fake("pass", 0, calls))
-    done_b.set()
+    tb = threading.Thread(target=lambda: res.setdefault("b", gi.run(repo, _fake("pass", 0, calls))))
+    tb.start()
+    time.sleep(1.0)
+    assert "b" not in res                                                                 # B 는 대기 중 (종료 3 X)
+    release_a.set()
     ta.join(120)
-    assert res == {"a": 0, "b": 3}
+    tb.join(120)
+    assert res == {"a": 0, "b": 0} and len(calls) == n0 + 1                                # 실행기 1회 · 결과 공유
     # ⑤ 확인 불가
     real = pl.lock_state
     monkeypatch.setattr(gi, "_proc_lib", lambda: type("P", (), {"lock_state": staticmethod(lambda p: ("unknown", None)),
@@ -263,3 +268,55 @@ def test_r375_default_runner_records_real_pid(tmp_path, monkeypatch):
     assert gi.run(repo) == 0
     res = json.loads((repo / gi.GATE_REL).read_text(encoding="utf-8"))
     assert res["isolated"]["runner_pid"] == res["self_pid"] and res["isolated"]["runner_pid"] != os.getpid()
+
+
+def test_r375_inflight_same_tree_share_fail_owner_gone_and_other_tree(tmp_path, monkeypatch):
+    """12-05 P0-3: 진행 중 같은 입력 결과 공유 반례 - (1) 주인 실패 = 실패 공유(같은 입력 재실행 X - 다른 SHA 귀속 X)
+    (2) 주인이 결과 없이 강제 종료 = 대기자가 한 번 직접 실행 (3) 다른 트리 시험 중 = 종래대로 종료 3 - 기록은 gate-reuse.log."""
+    import threading
+    repo = _repo(tmp_path)
+    monkeypatch.setenv("ORCH_GATE_WORKTREE", str(tmp_path / "wt"))
+    monkeypatch.setattr(gi, "env_key", lambda: "envA")
+    calls, res = [], {}
+    started, rel = threading.Event(), threading.Event()
+
+    def slow_fail(wt):
+        started.set()
+        rel.wait(60)
+        return _fake("regression", 2, calls)(wt)
+    ta = threading.Thread(target=lambda: res.setdefault("a", gi.run(repo, slow_fail)))
+    ta.start()
+    assert started.wait(60)
+    tb = threading.Thread(target=lambda: res.setdefault("b", gi.run(repo, _fake("pass", 0, calls))))
+    tb.start()
+    time.sleep(0.8)
+    rel.set()
+    ta.join(120)
+    tb.join(120)
+    assert res == {"a": 2, "b": 1} and len(calls) == 1                     # (1) 실패 공유
+    g = repo / gi.GATE_REL
+    assert not g.exists() or json.loads(g.read_text(encoding="utf-8"))["status"] != "pass"
+    st_dir = repo / ".claude" / "state"                                    # (2) 주인 강제 종료
+    (st_dir / "gate-isolated.running.json").write_text(json.dumps({
+        "tree": _git(repo, "write-tree"), "head": _git(repo, "rev-parse", "HEAD"), "env": "envA", "pid": 1,
+        "started": int(time.time()) + 5}), encoding="utf-8")
+    h = _hold_lock(st_dir / "gate-isolated.lock")
+    killer = threading.Timer(1.0, h.kill)
+    killer.start()
+    n = len(calls)
+    assert gi.run(repo, _fake("pass", 0, calls)) == 0 and len(calls) == n + 1
+    killer.join()
+    h.wait()
+    (st_dir / "gate-isolated.running.json").write_text(json.dumps({     # (3) 다른 트리 시험 중
+        "tree": "0" * 40, "head": "x", "env": "envA", "pid": 1, "started": 0}), encoding="utf-8")
+    h = _hold_lock(st_dir / "gate-isolated.lock")
+    try:
+        (repo / "a.py").write_text("x = 9\n", encoding="utf-8")
+        _git(repo, "add", "a.py")
+        t0 = time.time()
+        assert gi.run(repo, _fake("pass", 0, calls)) == 3 and time.time() - t0 < 10
+    finally:
+        h.kill()
+        h.wait()
+    ev = [json.loads(x)["event"] for x in (repo / ".claude" / "logs" / "gate-reuse.log").read_text(encoding="utf-8").splitlines()]
+    assert "share-fail" in ev and "share-owner-gone" in ev and "busy" in ev

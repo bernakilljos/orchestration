@@ -1651,7 +1651,15 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
                 status = "no-change"                   # 쓸 것 없음 (정상)
             else:
                 status = "complete"
+            _mh = _kit_manifest_hash(snap)
+            _ver, _verr = (("", "시험(임시 폴더) 대상 — kit 버전 매핑에 기록 안 함") if _is_temp_target(target)
+                           else _release_version(_kit_head0, _mh))
+            if _verr:
+                print(f"    ⚠ 표시 버전 미할당: {_verr} (전파 결과는 그대로 · 버전 매핑 파일 확인)", file=sys.stderr)
             rec = {"run_id": uuid.uuid4().hex, "at": datetime.datetime.now().isoformat(timespec="seconds"),
+                   # R375 12-05 사용자 합의 10: 표시 버전(YYYY.MM.DD.NNN · KST) ↔ 정본 전체 SHA·manifest 해시 불변 매핑 ·
+                   #   상태 분리 = 정본(head) / 배포(status) / 설치·실제 실행 증거(이 기록 밖 · 미관측이면 미관측)
+                   "version": _ver, "version_error": _verr, "kit_manifest_sha256": _mh,
                    "scope": sorted(only) if only else "all", "head": _kit_head0, "rc": rc, "status": status,
                    "complete": status in ("complete", "no-change"),
                    "verification": {"mismatch": bad, "recovery_pending": len(pend), "recovery_unknown": pnotes,
@@ -2389,6 +2397,78 @@ def _merge_settings_file(target: Path, backup: Path, apply: bool, report: list, 
             sp.parent.mkdir(parents=True, exist_ok=True)
             sp.write_bytes(data)
     return changed
+
+
+def _is_temp_target(target: Path) -> bool:
+    try:
+        import tempfile
+        return Path(target).resolve().is_relative_to(Path(tempfile.gettempdir()).resolve())
+    except (OSError, ValueError):
+        return False
+
+
+_KST = datetime.timezone(datetime.timedelta(hours=9), "KST")   # 사용자 기준 시간대 (UTC+9 고정 · tzdata 없는 Windows 에서도 같은 값)
+
+
+def _kit_manifest_hash(snap) -> str:
+    """정본 manifest 해시 = 스냅샷 트리(경로→blob) 정렬 직렬화의 sha256 · 같은 커밋이면 같은 값 · 트리 없음(비Git) = ""."""
+    tree = getattr(snap, "tree", None) or {}
+    if not tree:
+        return ""
+    h = hashlib.sha256()
+    for p in sorted(tree):
+        h.update(p.encode("utf-8") + b"\0" + str(tree[p]).encode("ascii", "replace") + b"\n")
+    return h.hexdigest()
+
+
+def _release_version(head: str, manifest_hash: str, now: datetime.datetime | None = None, state_dir: Path | None = None):
+    """R375 12-05 사용자 합의 10: 표시 버전 YYYY.MM.DD.NNN (KST) — (정본 전체 SHA, manifest 해시) 키마다 한 번만 할당·불변.
+    같은 키 재시도·롤백 재적용 = 같은 버전 (날짜가 바뀌어도) · 새 키 = 그날 순번 +1 (kit 커널 잠금 아래 원자 할당 · 동시 전파 충돌 X).
+    매핑 파일 손상·잠금 불가 = 덮어쓰지 않고 ('', 사유) (불변 매핑을 깨지 않는 쪽). 반환 (버전, 오류)."""
+    if not re.fullmatch(r"[0-9a-f]{40}", head or ""):
+        return "", "정본 SHA 없음(비Git·확정 실패)"
+    sd = state_dir or (KIT / ".claude" / "state")
+    path = sd / "release-versions.json"
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+        import proc_lock as _pl
+        import time as _t
+        sd.mkdir(parents=True, exist_ok=True)
+        end = _t.monotonic() + 10
+        while True:
+            st, fd = _pl.lock_state(str(path) + ".lock")
+            if st == _pl.ACQUIRED:
+                break
+            if st != _pl.BUSY or _t.monotonic() >= end:
+                return "", f"버전 잠금 {st}"
+            _t.sleep(0.05)
+    except Exception as e:  # noqa: BLE001
+        return "", f"버전 잠금 준비 실패 {type(e).__name__}"
+    try:
+        try:
+            data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"by_key": {}, "versions": {}, "day": {}}
+        except (OSError, ValueError) as e:
+            return "", f"매핑 파일 손상·읽기 실패 {type(e).__name__} — 덮어쓰지 않음"
+        if not all(isinstance(data.get(k), dict) for k in ("by_key", "versions", "day")):
+            return "", "매핑 파일 형식 오류 — 덮어쓰지 않음"
+        key = f"{head}:{manifest_hash}"
+        if key in data["by_key"]:
+            return data["by_key"][key], ""
+        day = (now or datetime.datetime.now(_KST)).astimezone(_KST).strftime("%Y.%m.%d")
+        n = int(data["day"].get(day) or 0) + 1
+        ver = f"{day}.{n:03d}"
+        while ver in data["versions"]:           # 방어: 순번 표가 어긋나도 기존 버전 재사용 X
+            n += 1
+            ver = f"{day}.{n:03d}"
+        data["day"][day] = n
+        data["by_key"][key] = ver
+        data["versions"][ver] = {"head": head, "manifest_sha256": manifest_hash,
+                                 "at": datetime.datetime.now(_KST).isoformat(timespec="seconds")}
+        if not _atomic_json(path, data):
+            return "", "매핑 기록 실패"
+        return ver, ""
+    finally:
+        _pl.release(fd)
 
 
 def _record_apply(target: Path, note: str) -> None:

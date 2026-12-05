@@ -153,3 +153,21 @@ def test_external_hint_classifies_owner(tmp_path):
     lines = _lines(r)
     assert any("[external]" in ln and "운영 DB" in ln for ln in lines)
     assert any("[claude]" in ln and "큐 함수" in ln for ln in lines)
+
+
+def test_r375_next_candidate_priority_offline_external_excluded():
+    """12-05 P0-1/P0-2: 다음 실행 후보 = 로컬 원장/검토 기록만으로 결정 (ChatGPT 미연결 무관) - external 제외 -
+    번호형(N1) 우선순위는 본문 P 등급으로 - 검토 후보 없으면 원장 항목."""
+    import importlib.util
+    p = Path(__file__).resolve().parents[1] / "ai-collab-report.py"
+    spec = importlib.util.spec_from_file_location("acr_next", p)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    rq = [("R1", [{"key": "a", "prio": "N1", "text": "**P1 운영:** x", "first_at": "1", "owner": "claude"},
+                  {"key": "b", "prio": "P0", "text": "외부", "first_at": "0", "owner": "external"},
+                  {"key": "c", "prio": "P0", "text": "자원", "first_at": "2", "owner": "claude"}], "")]
+    assert m._next_candidate([], rq).startswith("R1@c ")
+    assert m._next_candidate([], [("R1", [rq[0][1][0]], "")]).startswith("R1@a ")
+    q = [("R9", "PARTIAL", [{"i": 1, "text": "ext", "owner": "external"}, {"i": 2, "text": "do"}], False)]
+    assert m._next_candidate(q, [("R1", [rq[0][1][1]], "")]) == "R9#2 do"
+    assert m._next_candidate([], []) == ""
