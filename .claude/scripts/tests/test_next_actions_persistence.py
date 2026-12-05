@@ -97,7 +97,7 @@ def test_concurrent_sessions_no_lost_update(tmp_path):
         p.wait(timeout=60)
     t = _utf8(tmp_path / ".claude" / "state" / "next-actions.md")
     assert all(f"세션{i} 지시" in t for i in range(8)) and "동시 목표" in t
-    assert not (tmp_path / ".claude" / "state" / "next-actions.md.lock").exists()
+    assert _lock_free(tmp_path / ".claude" / "state" / "next-actions.md.lock")           # 잠금 풀림 (파일은 남는 OS 잠금)
 
 
 def test_stop_hook_end_to_end_keeps_manual_and_utf8(tmp_path):
@@ -110,6 +110,7 @@ def test_stop_hook_end_to_end_keeps_manual_and_utf8(tmp_path):
         "import json\nprint(json.dumps([{'goal_id':1,'description':'한글 목표 설명'}], ensure_ascii=False))\n",
         encoding="utf-8")
     (tmp_path / ".claude" / "scripts" / "auto-save-next-actions.py").write_bytes(SCRIPT.read_bytes())
+    (lib / "proc_lock.py").write_bytes((ROOT / ".claude" / "scripts" / "lib" / "proc_lock.py").read_bytes())   # OS 잠금 정본 (00470769 후속)
     hook = tmp_path / ".claude" / "hooks" / "stop-active-goals-resume.sh"
     hook.write_bytes((ROOT / ".claude" / "hooks" / "stop-active-goals-resume.sh").read_bytes())
     na = tmp_path / ".claude" / "state" / "next-actions.md"
@@ -207,9 +208,9 @@ def test_r371f_dead_holder_lock_reclaimed_immediately(tmp_path):
     잠금에 적힌 pid 가 죽었으면 즉시 회수 (격리 측정: 9개 동시 쓰기 유실 9→0 · 대기 29.6초→0.24초 이하)."""
     m = _load(tmp_path)
     m.OUT.write_text("수동 지시 유지\n", encoding="utf-8")
-    p = subprocess.Popen([sys.executable, "-c", "pass"])
-    p.wait()                                                     # 방금 끝난 프로세스 = 죽은 주인
-    m._lock_path().write_text(f"{p.pid} {time.time()}", encoding="ascii")
+    lib = str(ROOT / ".claude" / "scripts" / "lib")
+    subprocess.run([sys.executable, "-c", "import sys;sys.path.insert(0,sys.argv[1]);import proc_lock;"
+                    "assert proc_lock.try_lock(sys.argv[2]) is not None", lib, str(m._lock_path())], check=True)   # 잠근 채 죽은 주인
     m.LOCK_WAIT_SEC = 3.0
     t0 = time.perf_counter()
     assert m.set_block("collab", "새 줄") is True
@@ -221,30 +222,56 @@ def test_r371f_live_holder_lock_is_respected(tmp_path):
     """주인이 살아 있는 잠금은 회수하지 않는다 (대기 초과 = 건너뜀 · 기존 내용 유지)."""
     m = _load(tmp_path)
     m.OUT.write_text("수동 지시 유지\n", encoding="utf-8")
-    m._lock_path().write_text(f"{os.getppid()} {time.time()}", encoding="ascii")   # 살아 있는 부모 프로세스
+    fd = _hold(m._lock_path())                                    # 살아 있는 다른 주인
     m.LOCK_WAIT_SEC = 0.5
-    assert m.set_block("collab", "새 줄") is False
-    assert _utf8(m.OUT).replace("\r\n", "\n") == "수동 지시 유지\n" and m._lock_path().exists()
+    try:
+        assert m.set_block("collab", "새 줄") is False
+        assert _utf8(m.OUT).replace("\r\n", "\n") == "수동 지시 유지\n"
+    finally:
+        _unhold(fd)
 
 
-def test_r375_73_steal_restores_new_holder_and_release_keeps_foreign_lock(tmp_path, monkeypatch):
-    """73차 CI 유실 원인: 판정 뒤 unlink 가 그 사이 잡힌 남의 잠금을 지웠고 해제가 표식 확인 없이 지웠다."""
-    import importlib.util
-    spec = importlib.util.spec_from_file_location("asna73", SCRIPT)
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    lp = tmp_path / "next-actions.md.lock"
-    lp.write_text("2 1.0 new-holder", encoding="ascii")            # 판정 때는 죽은 주인 «1 …» 을 봤는데 지금은 새 주인
-    m._steal(lp, "1 0.5 dead")
-    assert lp.read_text(encoding="ascii") == "2 1.0 new-holder"    # 되돌림 = 새 주인 잠금 유지
-    m._steal(lp, "2 1.0 new-holder")
-    assert not lp.exists()                                          # 판정한 바로 그 잠금 = 회수
-    monkeypatch.setattr(m, "_lock_path", lambda: lp)
-    lp.write_text("3 2.0 other", encoding="ascii")
-    m._MINE["token"] = "9 9.0 mine"
+def _plib():
+    import importlib.util as _u
+    spec = _u.spec_from_file_location("_t_proc_lock", ROOT / ".claude" / "scripts" / "lib" / "proc_lock.py")
+    mod = _u.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _hold(path):
+    """살아 있는 다른 주인 = 실제 OS 잠금을 쥔다 (00470769 후속: 잠금이 OS 잠금으로 바뀜 · pid 를 적어 흉내 X)."""
+    fd = _plib().try_lock(path)
+    assert fd is not None
+    return fd
+
+
+def _unhold(fd):
+    _plib().release(fd)
+
+
+def _lock_free(path) -> bool:
+    fd = _plib().try_lock(path)
+    if fd is None:
+        return False
+    _plib().release(fd)
+    return True
+
+
+def test_r375_73_release_keeps_foreign_lock_and_no_steal(tmp_path, monkeypatch):
+    """73차 CI·00470769 후속: 해제는 내가 쥔 잠금만 푼다 · 회수(steal) 경로 자체가 없다 (OS 잠금) — 남의 잠금은 그대로."""
+    m = _load_module(tmp_path, monkeypatch)
+    (tmp_path / ".claude" / "state").mkdir(parents=True, exist_ok=True)
+    fd = _hold(m._lock_path())
+    try:
+        m._release()                                                # 내 잠금 없음 = 아무것도 안 함
+        assert not _lock_free(m._lock_path())                       # 남의 잠금 유지
+        assert not hasattr(m, "_steal") and not hasattr(m, "_holder_dead")
+    finally:
+        _unhold(fd)
+    assert m._acquire() is True and not _lock_free(m._lock_path())
     m._release()
-    assert lp.read_text(encoding="ascii") == "3 2.0 other"         # 남의 잠금은 해제가 지우지 않음
-    assert not list(tmp_path.glob("*.stale.*"))
+    assert _lock_free(m._lock_path())
 
 
 def test_r375_update_failure_is_reported_and_keeps_existing_content(tmp_path):
@@ -256,7 +283,7 @@ def test_r375_update_failure_is_reported_and_keeps_existing_content(tmp_path):
     na = st / "next-actions.md"
     na.write_text("# 수동 지시\n기존 지시\n", encoding="utf-8")
     lock = st / "next-actions.md.lock"
-    lock.write_text("%d 9999999999 keep" % os.getpid(), encoding="ascii")   # 살아 있는 프로세스(이 시험) 가 잡은 잠금 = 회수 불가
+    fd = _hold(lock)                                                                # 살아 있는 프로세스(이 시험)가 쥔 OS 잠금
     code = ("import importlib.util,sys;s=importlib.util.spec_from_file_location('m',sys.argv[1]);m=importlib.util.module_from_spec(s);"
             "s.loader.exec_module(m);m.LOCK_WAIT_SEC=0.3;sys.argv=['x']+sys.argv[2:];sys.exit(m.main(sys.argv))")
     r = subprocess.run([sys.executable, "-X", "utf8", "-c", code, str(SCRIPT), "manual-add", "새 지시"], env=env,
@@ -265,7 +292,7 @@ def test_r375_update_failure_is_reported_and_keeps_existing_content(tmp_path):
     assert "새 지시" not in _utf8(na) and "기존 지시" in _utf8(na)                  # 기존 내용 보존
     log = tmp_path / ".claude" / "logs" / "next-actions-unsaved.log"
     assert log.is_file() and "잠금 대기 초과" in log.read_text(encoding="utf-8")
-    lock.unlink()                                                                   # 원인 해소 → 재개
+    _unhold(fd)                                                                     # 원인 해소 → 재개
     r = subprocess.run([sys.executable, "-X", "utf8", str(SCRIPT), "manual-add", "새 지시"], env=env,
                        capture_output=True, text=True, encoding="utf-8", timeout=60)
     assert r.returncode == 0 and "새 지시" in _utf8(na) and "기존 지시" in _utf8(na)
@@ -291,11 +318,10 @@ def test_r375_stop_paths_and_replace_failure_are_consumed_by_next_session(tmp_pa
     old = os.path.getmtime(m.OUT) - 120
     os.utime(m.OUT, (old, old))
     # goals (Stop 경로) — 잠금 실패
-    lock = m._lock_path()
-    lock.write_text("%d 9999999999 keep" % os.getpid(), encoding="ascii")
+    fd = _hold(m._lock_path())
     monkeypatch.setattr(m, "LOCK_WAIT_SEC", 0.2)
     assert m.cmd_goals(json.dumps([{"goal_id": 1, "description": "목표"}], ensure_ascii=False)) == 1
-    lock.unlink()
+    _unhold(fd)
     # os.replace 실패 주입 (Windows 공유 위반 모사)
     real = m.os.replace
 
@@ -336,9 +362,9 @@ def test_r375_unsaved_warning_edge_cases(tmp_path, monkeypatch):
     lock = m._lock_path()
     monkeypatch.setattr(m, "LOCK_WAIT_SEC", 0.1)
     # ② 최초 저장 실패 (파일 없음)
-    lock.write_text("%d 9999999999 keep" % os.getpid(), encoding="ascii")
+    fd = _hold(lock)
     assert m.set_block("goals", "G1") is False
-    lock.unlink()
+    _unhold(fd)
     assert not m.OUT.exists()
     t = m.resume_text(3600)
     assert "저장 실패 1건" in t and "[goals]" in t
@@ -348,9 +374,9 @@ def test_r375_unsaved_warning_edge_cases(tmp_path, monkeypatch):
     # ① 같은 초: goals 성공 직후 goals 실패
     assert m.set_block("goals", "G2") is True
     assert "저장 실패" not in m.resume_text(3600)
-    lock.write_text("%d 9999999999 keep" % os.getpid(), encoding="ascii")
+    fd = _hold(lock)
     assert m.set_block("goals", "G3") is False
-    lock.unlink()
+    _unhold(fd)
     assert "저장 실패 1건" in m.resume_text(3600)
     assert m.set_block("goals", "G4") is True
     assert "저장 실패" not in m.resume_text(3600)
@@ -383,9 +409,9 @@ def test_r375_unsaved_warning_meta_corruption_and_fixed_clock(tmp_path, monkeypa
     monkeypatch.setattr(m, "LOCK_WAIT_SEC", 0.1)
 
     def fail(block):
-        lock.write_text("%d 9999999999 keep" % os.getpid(), encoding="ascii")
+        fd = _hold(lock)
         assert m.set_block(block, "X") is False
-        lock.unlink()
+        _unhold(fd)
     fail("goals")
     meta = m._saved_meta_path()
     for bad in ('{"goals": "abc"}', '{"goals": null}', '{"goals": [1]}', "{깨짐",
@@ -476,7 +502,7 @@ def test_r375_concurrent_sessions_with_live_reader_keep_all(tmp_path):
         th.join(5)
     t = _utf8(out) + "".join(_utf8(x) for x in st.glob("next-actions.md.pending.*"))   # 정본 + 보류 파일 = 유실 0
     assert all(f"r{k}세션{i} 지시" in t for k in range(2) for i in range(8)), t
-    assert not (st / "next-actions.md.lock").exists()
+    assert _lock_free(st / "next-actions.md.lock")
 
 
 def test_r375_replace_denied_keeps_new_content_in_pending_file(tmp_path, monkeypatch):
@@ -551,6 +577,95 @@ def test_r375_lock_timeout_manual_add_intent_kept_and_applied_once(tmp_path, mon
     assert m.main(["x", "manual-add", "다음 지시"]) == 0
     t = m.OUT.read_text(encoding="utf-8")
     assert t.count("잃으면 안 되는 지시") == 1 and "다음 지시" in t and not m.pending_files()
-    m._write_intent({"manual_add": "다음 지시"}, "manual")                               # 이미 있는 줄 = 덧붙이지 않음 (멱등)
+    # 00470769: 같은 문구 «재요청»(새 의도 ID) = 또 덧붙임 · 같은 의도 «재생»(이미 적용한 ID) = 건너뜀
+    m._write_intent({"manual_add": "다음 지시"}, "manual")
     assert m.main(["x", "manual-add", "셋째"]) == 0
-    assert m.OUT.read_text(encoding="utf-8").count("다음 지시") == 1 and not m.pending_files()
+    assert m.OUT.read_text(encoding="utf-8").count("다음 지시") == 2 and not m.pending_files()
+    eid = m._intents_applied()[-1]
+    pf = m.OUT.with_name(m.OUT.name + ".pending.20990101T000000.1." + eid)
+    pf.write_text(m.json.dumps({"id": eid, "label": "manual", "at": 0, "manual_add": "다음 지시"}), encoding="utf-8")
+    assert m.main(["x", "manual-add", "넷째"]) == 0
+    assert m.OUT.read_text(encoding="utf-8").count("다음 지시") == 2 and not pf.exists()   # 재생 = 중복 X · 파일 정리
+
+
+def test_r375_0047_intent_recheck_external_edit_w_recovery_and_write_failure(tmp_path, monkeypatch):
+    """00470769: 의도 반영 직전 외부 편집 = 덮지 않고 의도 보존 · 중간 종료로 남은 .w(완전 JSON·30초+) = 복구 · 임시 쓰기 실패 = 의도 보존·rc 1."""
+    import os as _os
+    m = _load_module(tmp_path, monkeypatch)
+    st = tmp_path / ".claude" / "state"
+    st.mkdir(parents=True, exist_ok=True)
+    m.OUT.write_text("# 수동 지시\n기존\n", encoding="utf-8")
+    m._write_intent({"manual_add": "보존할 지시"}, "manual")
+    real = m._read_bytes_retry
+    calls = {"n": 0}
+
+    def edited(path, tries=40):                       # 반영 직전 재확인 읽기 때 외부 편집이 낀 것처럼
+        calls["n"] += 1
+        b = real(path, tries)
+        return (b or b"") + "외부 편집\n".encode("utf-8") if calls["n"] == 2 else b
+    monkeypatch.setattr(m, "_read_bytes_retry", edited)
+    m._acquire()
+    try:
+        assert m._recover_pending() == 0
+    finally:
+        m._release()
+    monkeypatch.setattr(m, "_read_bytes_retry", real)
+    assert [p for p in m.pending_files() if not p.name.endswith(".w")]                      # 의도 보존
+    assert "보존할 지시" not in m.OUT.read_text(encoding="utf-8")
+    assert m.main(["x", "manual-add", "다음"]) == 0
+    assert m.OUT.read_text(encoding="utf-8").count("보존할 지시") == 1
+    w = m.OUT.with_name(m.OUT.name + ".pending.20990101T000000.1.abc.w")
+    w.write_text(m.json.dumps({"id": "abc", "label": "manual", "at": 0, "manual_add": "중간 종료 지시"}), encoding="utf-8")
+    old = __import__("time").time() - 120
+    _os.utime(w, (old, old))
+    assert m.main(["x", "manual-add", "그다음"]) == 0
+    assert "중간 종료 지시" in m.OUT.read_text(encoding="utf-8") and not w.exists()
+    real_wt = m.Path.write_text
+    monkeypatch.setattr(m.Path, "write_text", lambda self, *a, **k: (_ for _ in ()).throw(OSError("디스크 가득"))
+                        if ".tmp." in self.name else real_wt(self, *a, **k))
+    assert m.main(["x", "manual-add", "디스크 실패 지시"]) == 1
+    monkeypatch.setattr(m.Path, "write_text", real_wt)
+    assert any("디스크 실패 지시" in p.read_text(encoding="utf-8") for p in m.pending_files() if not p.name.endswith(".w"))
+
+
+def test_r375_0047_acquire_waits_for_busy_lock_and_conflict_pending_applies_line(tmp_path, monkeypatch):
+    """00470769 후속: 잠금이 잠시 다른 주인에게 있으면 기한 안 재시도 ·
+    교체 거부로 남은 전체 내용 보류의 기준 해시가 어긋나도 manual-add 의도로 줄 단위 반영 (영영 미반영 X)."""
+    m = _load_module(tmp_path, monkeypatch)
+    st = tmp_path / ".claude" / "state"
+    st.mkdir(parents=True, exist_ok=True)
+    m.OUT.write_text("# 수동 지시\n기존\n", encoding="utf-8")
+    pl = m._pl()
+    real_try = pl.try_lock
+    n = {"k": 0}
+
+    def flaky(path):
+        if n["k"] < 3:                                              # 다른 주인이 잠깐 쥔 상태 3회
+            n["k"] += 1
+            return None
+        return real_try(path)
+    monkeypatch.setattr(pl, "try_lock", flaky)
+    assert m._acquire() is True and n["k"] == 3
+    m._release()
+    monkeypatch.setattr(pl, "try_lock", real_try)
+    tmp = m.OUT.with_name("x.tmp")
+    tmp.write_text("# 옛 기준 위 전체 내용\n", encoding="utf-8")
+    m._write_pending(tmp, b"other-base", "manual", {"manual_add": "충돌 보류 지시"})          # 기준 해시 불일치
+    assert m.main(["x", "manual-add", "다음"]) == 0
+    t = m.OUT.read_text(encoding="utf-8")
+    assert "충돌 보류 지시" in t and "옛 기준 위 전체 내용" not in t and not m.pending_files()
+
+
+def test_r375_0047_unexpected_exception_keeps_intent(tmp_path, monkeypatch):
+    """예기치 못한 예외로 끝나도(fatal) manual-add 지시는 의도 보류로 남는다 (rc 1 = 실패 명시 + 보존)."""
+    import subprocess as _sp
+    st = tmp_path / ".claude" / "state"
+    st.mkdir(parents=True)
+    (st / "next-actions.md").write_text("시작\n", encoding="utf-8")
+    (st / "next-actions.md.lock").mkdir()                                                    # 잠금 자리에 폴더 = 비정상 상태
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(tmp_path), PYTHONIOENCODING="utf-8")
+    r = _sp.run([sys.executable, "-X", "utf8", str(SCRIPT), "manual-add", "예외에도 남길 지시"], env=env, capture_output=True,
+                timeout=120)
+    assert r.returncode == 1
+    blob = "".join(p.read_text(encoding="utf-8") for p in st.glob("next-actions.md.pending.*"))
+    assert "예외에도 남길 지시" in blob or "예외에도 남길 지시" in (st / "next-actions.md").read_text(encoding="utf-8")

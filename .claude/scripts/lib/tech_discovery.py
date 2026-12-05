@@ -539,13 +539,20 @@ _WEB_CODE = re.compile(r"(?m)^\s*(?:from|import)\s+(fastapi|flask|aiohttp|django
                        r"\[(?:ApiController|HttpGet|Route)\b|createServer\(|express\(\)")
 
 
+_READ_LOG: Optional[list] = None          # 합의 17·00470769: 분류가 실제로 읽은 입력 (경로, 상한, 내용 해시) — 캐시 재사용 때 다시 대조
+
+
 def _read_head(f: Path, limit: int = READ_LIMIT) -> Optional[str]:
-    """81차: 앞부분만 실제로 읽는다 (종전 read_text 전체 뒤 자르기) · 실패 = None."""
+    """81차: 앞부분만 실제로 읽는다 (종전 read_text 전체 뒤 자르기) · 실패 = None. 기록 중이면 읽은 내용의 해시를 남긴다."""
     try:
         with open(f, "r", encoding="utf-8", errors="replace") as fh:
-            return fh.read(limit)
+            t = fh.read(limit)
     except OSError:
-        return None
+        t = None
+    if _READ_LOG is not None:
+        import hashlib
+        _READ_LOG.append((str(f), limit, hashlib.sha256(t.encode("utf-8", "replace")).hexdigest()[:24] if t is not None else None))
+    return t
 
 
 def _manifest_flags(m: Path, rel: str, ev: List[str], entries: List[str]) -> tuple:
@@ -795,12 +802,35 @@ def _classify_fingerprint(pp: Path) -> str:
         except OSError:
             h.update(f"{f}\0stat-fail\n".encode("utf-8", "replace"))
     h.update(f"T{st.get('truncated')}E{st.get('walk_errors')}".encode())
+    h.update(f"AI{(pp / '.claude').is_dir()}".encode())   # 00470769: 분류의 별도 입력(ai_workflow = .claude 존재) — 숨김 폴더라 탐색 밖
     for extra in (pp / OVERRIDE_FILE, *[pp / m for m in _MANIFESTS], *sorted(pp.glob("*.sln")), pp / "settings.gradle", pp / "settings.gradle.kts"):
         try:
-            h.update(extra.name.encode() + b"=" + extra.read_bytes())      # 루트 선언·override 는 내용까지 (크기 같은 수정도 잡음)
+            with open(extra, "rb") as fh:                  # 00470769: 상한 있는 읽기 (분류의 manifest 읽기 상한과 같은 2MB)
+                h.update(extra.name.encode() + b"=" + fh.read(2_000_000))
         except OSError:
             h.update(extra.name.encode() + b"=-")
     return h.hexdigest()[:32]
+
+
+_CACHE_KEYS = ("ok", "kind", "observed_kind", "path", "scan", "evidence", "files")
+
+
+def _reads_still_same(reads) -> bool:
+    """캐시 재사용 전: 분류가 읽었던 입력을 같은 상한으로 다시 읽어 내용 해시가 모두 같은지 (크기·시각이 같은 내용 변경도 잡음)."""
+    import hashlib
+    if not isinstance(reads, list):
+        return False
+    for ent in reads:
+        try:
+            path, limit, want = ent
+            with open(path, "r", encoding="utf-8", errors="replace") as fh:
+                t = fh.read(int(limit))
+            got = hashlib.sha256(t.encode("utf-8", "replace")).hexdigest()[:24]
+        except (OSError, ValueError, TypeError):
+            got = None
+        if got != want:
+            return False
+    return True
 
 
 def classify_product_cached(project_path: str) -> Dict[str, Any]:
@@ -817,23 +847,39 @@ def classify_product_cached(project_path: str) -> Dict[str, Any]:
     cf = CACHE_DIR / (hashlib.sha256(str(pp).lower().encode("utf-8")).hexdigest()[:24] + ".json")
     try:
         d = json.loads(cf.read_text(encoding="utf-8"))
-        if isinstance(d, dict) and d.get("fp") == fp and d.get("path") == str(pp) and isinstance(d.get("result"), dict):
-            r = d["result"]
-            r["cache"], r["fingerprint"] = "hit", fp
-            return r
-    except (OSError, ValueError):
+        res = d.get("result") if isinstance(d, dict) else None
+        if (isinstance(res, dict) and d.get("fp") == fp and d.get("path") == str(pp) and all(k in res for k in _CACHE_KEYS)
+                and res.get("ok") is True and res.get("path") == str(pp) and (res.get("scan") or {}).get("complete") is True
+                and _reads_still_same(d.get("reads"))):     # 00470769: 필수 필드·완전 탐색·실제로 읽은 입력 내용까지 같을 때만
+            res["cache"], res["fingerprint"] = "hit", fp
+            return res
+    except (OSError, ValueError, AttributeError):
         pass
-    r = classify_product(project_path)
+    global _READ_LOG
+    _READ_LOG = []
+    try:
+        r = classify_product(project_path)
+        reads = _READ_LOG
+    finally:
+        _READ_LOG = None
     r["fingerprint"] = fp
-    if r.get("ok") and (r.get("scan") or {}).get("complete"):
+    stable = _classify_fingerprint(pp) == fp            # 00470769: 분석 도중 바뀌면 오래된 지문에 새 결과를 묶지 않음
+    if not stable:
+        r["cache_note"] = "분석 중 입력 변경 — 저장 X"
+    if r.get("ok") and (r.get("scan") or {}).get("complete") and stable:
+        import uuid
+        tmp = cf.with_name(f".{cf.name}.{os.getpid()}.{uuid.uuid4().hex[:8]}.tmp")    # 동시 저장 = 고유 임시 이름
         try:
             CACHE_DIR.mkdir(parents=True, exist_ok=True)
-            tmp = cf.with_name(f".{cf.name}.{os.getpid()}.tmp")
             tmp.write_text(json.dumps({"fp": fp, "path": str(pp), "saved": datetime.now().isoformat(timespec="seconds"),
-                                       "result": r}, ensure_ascii=False), encoding="utf-8")
+                                       "reads": [[str(Path(a).resolve()), b, c] for a, b, c in reads], "result": r},
+                                      ensure_ascii=False), encoding="utf-8")
             os.replace(tmp, cf)
         except OSError:
-            pass
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
     r["cache"] = "miss"
     return r
 

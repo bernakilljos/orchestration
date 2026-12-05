@@ -204,3 +204,22 @@ def test_r375_19_replan_sticky_history_and_reasons():
     st2 = {"replan_history": [{"at": "x"}] * 60}
     m._plan_next(st2, [], [("R1", [a], "")], True)
     assert len(st2["replan_history"]) == m.REPLAN_KEEP
+
+
+def test_r375_0047_replan_stale_release_and_blocked_excluded():
+    """00470769: 같은 후보가 고착 기한을 넘기면(차단돼도 큐에 남는 경우) 다음 후보로 넘기고 이유 기록 · 차단 표시 항목은 후보 아님."""
+    import importlib.util
+    p = Path(__file__).resolve().parents[1] / "ai-collab-report.py"
+    spec = importlib.util.spec_from_file_location("acr_replan2", p)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    m._save_state_quiet = lambda st, why: True
+    a = {"key": "a", "prio": "P1", "text": "A", "first_at": "1", "owner": "claude"}
+    b = {"key": "b", "prio": "P1", "text": "B", "first_at": "2", "owner": "claude"}
+    st = {"next_candidate": {"id": "R1@a", "since": "2000-01-01T00:00:00+00:00"}}
+    out = m._plan_next(st, [], [("R1", [a, b], "")], True)
+    assert out.startswith("R1@b ") and "고착 기한 초과" in st["replan_history"][-1]["reason"]
+    st2 = {"next_candidate": {"id": "R1@a", "since": m.datetime.now(m.timezone.utc).isoformat()}}
+    assert m._plan_next(st2, [], [("R1", [a, b], "")], True).startswith("R1@a ")          # 기한 안 = 고착 유지
+    c = {**a, "key": "c", "prio": "P0", "status": "blocked"}
+    assert m._next_candidate([], [("R1", [c, b], "")]).startswith("R1@b ")               # 차단 항목 제외

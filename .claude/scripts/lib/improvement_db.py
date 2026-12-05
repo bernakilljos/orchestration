@@ -697,11 +697,11 @@ def _is_link(f: Path, st=None) -> bool:
     return _stat.S_ISLNK(st.st_mode) or bool(getattr(st, "st_file_attributes", 0) & 0x400)
 
 
-def _allowed_targets(allowed) -> Optional[set]:
+def _allowed_targets(allowed) -> set:
+    """승인 대상 목록 — 인자 또는 ORCH_KNOWLEDGE_ALLOWED_TARGETS · 00470769: 미설정 = 빈 집합 = 수신 안 함 (fail closed)."""
     if allowed is not None:
         return set(allowed)
-    env = {x.strip() for x in os.environ.get("ORCH_KNOWLEDGE_ALLOWED_TARGETS", "").split(",") if x.strip()}
-    return env or None
+    return {x.strip() for x in os.environ.get("ORCH_KNOWLEDGE_ALLOWED_TARGETS", "").split(",") if x.strip()}
 
 
 def import_artifacts(c: sqlite3.Connection, incoming: Path, rejected_dir: Optional[Path] = None, max_files: int = 5000,
@@ -722,6 +722,10 @@ def import_artifacts(c: sqlite3.Connection, incoming: Path, rejected_dir: Option
         return out
     rj = Path(rejected_dir) if rejected_dir else inc.parent / "rejected"
     allow = _allowed_targets(allowed_targets)
+    if not allow:
+        out["refused"] = "승인 대상 미설정 — 수신 안 함 (allowed_targets 또는 ORCH_KNOWLEDGE_ALLOWED_TARGETS)"
+        return out
+    known_all = {r[0]: (r[1], r[2]) for r in c.execute("SELECT path, size, mtime_ns FROM received_files")}   # 1회 적재 (파일마다 SQL X)
 
     def _reject(f, why):
         out["rejected"] += 1
@@ -740,16 +744,17 @@ def import_artifacts(c: sqlite3.Connection, incoming: Path, rejected_dir: Option
             rel = f.relative_to(inc).as_posix()
         except (OSError, ValueError):
             continue
-        known = c.execute("SELECT size, mtime_ns FROM received_files WHERE path=?", (rel,)).fetchone()
-        if known and known[0] == st.st_size and known[1] == st.st_mtime_ns:
-            out["skipped_known"] += 1                      # 이미 처리 · 바뀌지 않음 → 상한에 세지 않음
+        link = _is_link(f, st) or any(_is_link(inc / q) for q in f.relative_to(inc).parents if str(q) != ".")
+        known = known_all.get(rel)
+        if not link and known and known[0] == st.st_size and known[1] == st.st_mtime_ns:
+            out["skipped_known"] += 1                      # 이미 처리 · 바뀌지 않음 → 상한에 세지 않음 (링크 검사는 그보다 먼저)
             continue
         if done >= max_files:
             out["more"] = True
             break
         done += 1
         out["seen"] += 1
-        if _is_link(f, st) or any(_is_link(inc / q) for q in f.relative_to(inc).parents if str(q) != "."):
+        if link:
             _reject(f, "링크 경로 거부")
             continue
         if st.st_size > _ART_MAX_BYTES:
@@ -759,8 +764,13 @@ def import_artifacts(c: sqlite3.Connection, incoming: Path, rejected_dir: Option
             _reject(f, "대상 폴더 없음(knowledge/incoming/<대상>/ 만 허용)")
             continue
         try:
-            raw = f.read_bytes()
+            with open(f, "rb") as fh:
+                raw = fh.read(_ART_MAX_BYTES + 1)
+                same_file = os.fstat(fh.fileno()).st_size == st.st_size
         except OSError:
+            continue
+        if not same_file or len(raw) != st.st_size:      # 검사(lstat)와 읽기 사이에 바뀜 = 이번 회차 건너뜀 (원장 기록 X → 다음 회차 다시)
+            out["changed_during_read"] = out.get("changed_during_read", 0) + 1
             continue
         a, why = _validate_artifact(raw)
         if a is None:
@@ -773,7 +783,7 @@ def import_artifacts(c: sqlite3.Connection, incoming: Path, rejected_dir: Option
         if f.parent.name != tgt:
             _reject(f, "대상 경로 불일치(폴더 ≠ 산물 target)")
             continue
-        if allow is not None and tgt not in allow:
+        if tgt not in allow:
             _reject(f, "승인 대상 아님")
             continue
         ref = f"{a['event_id']}@{tgt}"
@@ -1037,6 +1047,7 @@ def analyze_incoming(c: sqlite3.Connection, min_targets: int = 2, incremental: b
 
 FTS_SCAN_CHARS = 4000                  # 질의 문장을 이만큼까지 본다 (7abc19b0: 앞 300자만 보던 누락)
 FTS_MAX_TERMS = 24
+SEARCH_SCAN_MAX = 200                   # 실패 대조로 빠진 만큼 더 보는 상한 (조회 비용 묶음)
 RETRIEVAL_KEEP = 20_000                 # retrieval_log 보존 행 상한 (무제한 증가 방지 · 오래된 순 정리)
 
 
@@ -1087,26 +1098,36 @@ def search(c: sqlite3.Connection, query: str, env: str = "", version_sha: str = 
                 "reason": ("검증된 개선 — 현재 코드·환경에서 다시 검증 후 적용" if st == "verified"
                            else f"과거 {st} — 같은 조건이면 다시 시도하지 말 것 · {why or ''}".strip())}
     if fq:
-        order = "ORDER BY " + (exact + ", " if exact else "") + "bm25(improvements_fts) LIMIT ?"
-        rows = c.execute(cols.format("'verified'") + ok_cond + order, (fq, *ok_args, *ok_args, max(1, k) * 2)).fetchall()
-        for r in rows:
-            it = _item(r)
-            fails = c.execute("SELECT id, status, conditions, env FROM improvements WHERE title = ? AND status IN ('failed','rolled_back')",
-                              (it["title"],)).fetchall()
-            same = [f for f in fails if _norm(f[2]) == _norm(it["conditions"])
-                    and (not f[3] or not it["env"] or f[3] == it["env"]) and (not env or not f[3] or f[3] == env)]
-            if same:
-                it["reason"] = f"동일 조건 실패 이력 #{same[0][0]}({same[0][1]}) — 추천 X (조건이 다른지 먼저 확인)"
-                conflicted.append(it)
-                continue
-            rec.append(it)
+        order = "ORDER BY " + (exact + ", " if exact else "") + "bm25(improvements_fts) LIMIT ? OFFSET ?"
+        page, off = max(1, k) * 2, 0
+        while len(rec) < k and off < SEARCH_SCAN_MAX:      # 00470769: 상위 k×2 가 모두 충돌이어도 뒤 적합 지식을 찾도록 한정 반복
+            rows = c.execute(cols.format("'verified'") + ok_cond + order, (fq, *ok_args, *ok_args, page, off)).fetchall()
+            for r in rows:
+                it = _item(r)
+                meth = (c.execute("SELECT method FROM improvements WHERE id=?", (it["id"],)).fetchone() or [None])[0]
+                fails = c.execute("SELECT id, status, conditions, env, method, version_sha FROM improvements WHERE title = ? "
+                                  "AND status IN ('failed','rolled_back')", (it["title"],)).fetchall()
+                same = [f for f in fails if _norm(f[2]) == _norm(it["conditions"])
+                        and (not f[3] or not it["env"] or f[3] == it["env"]) and (not env or not f[3] or f[3] == env)
+                        and (not f[4] or not meth or _norm(f[4]) == _norm(meth))
+                        and (not f[5] or not it["version_sha"] or f[5] == it["version_sha"])]
+                if same:
+                    it["reason"] = f"동일 조건 실패 이력 #{same[0][0]}({same[0][1]}) — 추천 X (조건이 다른지 먼저 확인)"
+                    conflicted.append(it)
+                    continue
+                rec.append(it)
+                if len(rec) >= k:
+                    break
+            if len(rows) < page:
+                break
+            off += page
         rec = rec[:k]
         if given:
             excluded = c.execute("SELECT COUNT(*) FROM improvements_fts JOIN improvements i ON i.id = improvements_fts.rowid "
                                  "WHERE improvements_fts MATCH ? AND i.status = 'verified' AND NOT (1 " + ok_cond + ")",
                                  (fq, *ok_args)).fetchone()[0]
-        avoid = [_item(r) for r in c.execute(cols.format("'failed','rolled_back'") + "ORDER BY bm25(improvements_fts) LIMIT ?",
-                                             (fq, max(1, k))).fetchall()]
+        avoid = [_item(r) for r in c.execute(cols.format("'failed','rolled_back'") + ok_cond + "ORDER BY bm25(improvements_fts) LIMIT ?",
+                                             (fq, *ok_args, max(1, k))).fetchall()]          # 00470769: 피할 것도 같은 조건만
     ms = (time.perf_counter() - t0) * 1000
     est = sum(len(json.dumps(x, ensure_ascii=False)) for x in rec + avoid) // 4
     rid, log_err = None, ""

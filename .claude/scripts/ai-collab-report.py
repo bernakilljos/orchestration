@@ -1794,9 +1794,12 @@ def _next_candidate(q, rq) -> str:
 def _candidates(q, rq) -> list:
     """후보 목록 [(순위 키, ID, 표시 문구)] — 외부 증거 필요 제외 · 검토 항목(P0→P9·처음 본 순) 다음 원장 항목(요청 순)."""
     out = []
+
+    def _blocked(x):                                   # 00470769: 차단 표시 항목은 실행 후보 아님 (상태·표시 둘 다)
+        return bool(x.get("blocked")) or str(x.get("status") or "").lower() == "blocked"
     for rid, items, _note in rq:
         for x in items:
-            if x.get("owner") != "external":
+            if x.get("owner") != "external" and not _blocked(x):
                 out.append(((_prio_rank(x), str(x.get("first_at") or "")), f"{rid}@{x.get('key')}",
                             f"{rid}@{x.get('key')} (검토 {x.get('prio')}) {(x.get('text') or '')[:120]}"))
     n = 0
@@ -1804,13 +1807,14 @@ def _candidates(q, rq) -> list:
         if unlisted:
             continue
         for x in items:
-            if x.get("owner") != "external":
+            if x.get("owner") != "external" and not _blocked(x):
                 n += 1
                 out.append(((10, f"{n:06d}"), f"{rid}#{x.get('i')}", f"{rid}#{x.get('i')} {(x.get('text') or '')[:120]}"))
     return sorted(out, key=lambda c: c[0])
 
 
 REPLAN_KEEP = 50
+REPLAN_STALE_SEC = float(os.environ.get("AI_COLLAB_REPLAN_STALE_SEC", str(6 * 3600)))   # 같은 후보 고착 상한 (기아 방지)
 
 
 def _plan_next(st: dict, q, rq, write: bool) -> str:
@@ -1839,6 +1843,13 @@ def _plan_next(st: dict, q, rq, write: bool) -> str:
             reason = f"더 높은 우선순위 도착 (P{best[0][0]} < 이전 P{cur[0][0]})" if best[0][0] < 10 else "우선순위 변경"
         else:
             pick = cur                                   # 고착 — 같은·낮은 순위로는 바꾸지 않음
+            try:
+                age = (datetime.now(timezone.utc) - datetime.fromisoformat(str(prev.get("since")))).total_seconds()
+            except (ValueError, TypeError):
+                age = 0.0
+            others = [c for c in cands if c[1] != cur[1]]
+            if age > REPLAN_STALE_SEC and others:      # 00470769: 차단돼도 큐에 남아 영원히 고착되는 것 방지 — 다음 후보로 넘기고 이유 기록
+                pick, reason = others[0], f"고착 기한 초과 {int(age // 3600)}시간 (기아 방지 · 차단 가능성 확인 필요)"
     else:
         reason = "첫 계획"
     if write and (not prev or pick[1] != prev.get("id")):

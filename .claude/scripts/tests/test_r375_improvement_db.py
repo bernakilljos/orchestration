@@ -909,3 +909,80 @@ def test_review7abc_ack_requires_fetch_push_url_and_junction_rejected(tmp_path, 
     (d2 / "conflict" / "a.json").write_text("0", encoding="utf-8")
     m._move_aside(d2 / "a.json", "conflict")
     assert len(list((d2 / "conflict").glob("a.json*"))) == 2
+
+
+# ── 00470769 검토 반례 ──────────────────────────────────────────────────────────────
+import pytest as _pytest  # noqa: E402
+
+
+@_pytest.fixture(autouse=True)
+def _approved_targets(monkeypatch):
+    # 00470769: 승인 대상 미설정 = 수신 안 함(fail closed) — 이 파일의 시험 대상 ID 만 승인 (pcQ 는 일부러 제외)
+    monkeypatch.setenv("ORCH_KNOWLEDGE_ALLOWED_TARGETS", "pcA,pcB,pcC,pcD,pcX,pcY,pcZ")
+
+
+def test_review0047_import_fail_closed_link_before_known_and_changed_during_read(tmp_path, monkeypatch):
+    m = _m()
+    _exp(m, tmp_path, "pcA", "승인 시험 지식", "verified")
+    dst = m.connect(tmp_path / "dst" / "improvement.db")
+    monkeypatch.delenv("ORCH_KNOWLEDGE_ALLOWED_TARGETS")
+    r = m.import_artifacts(dst, tmp_path / "in")
+    assert r["refused"] and r["seen"] == 0                                               # 승인 목록 없음 = 수신 X
+    monkeypatch.setenv("ORCH_KNOWLEDGE_ALLOWED_TARGETS", "pcA")
+    assert m.import_artifacts(dst, tmp_path / "in")["candidate"] == 1
+    # 같은 이벤트 ID · 다른 내용 = 해시 불일치로 기각 (duplicate 로 묻히지 않음)
+    import json as _j
+    f = next((tmp_path / "in" / "pcA").glob("*.json"))
+    a = _j.loads(f.read_text(encoding="utf-8"))
+    (tmp_path / "in" / "pcA" / "same_id_other.json").write_text(_j.dumps({**a, "effect": "다른 내용"}), encoding="utf-8")
+    r = m.import_artifacts(dst, tmp_path / "in", rejected_dir=tmp_path / "rej")
+    assert r["rejected"] == 1 and "내용 해시 불일치(변조·손상)" in r["reasons"] and r["duplicate"] == 0
+    # 읽는 사이 크기가 바뀜 = 이번 회차 건너뜀 · 원장 기록 X
+    g = _exp(m, tmp_path, "pcA", "읽는 중 변경 지식", "verified")[0]
+    real_open = open
+
+    def grow_open(path, mode="r", *a2, **k2):
+        if str(path) == str(g) and "b" in mode:
+            with real_open(path, "ab") as w:
+                w.write(b" ")
+        return real_open(path, mode, *a2, **k2)
+    monkeypatch.setattr("builtins.open", grow_open)
+    r = m.import_artifacts(dst, tmp_path / "in")
+    monkeypatch.undo()
+    monkeypatch.setenv("ORCH_KNOWLEDGE_ALLOWED_TARGETS", "pcA")
+    assert r.get("changed_during_read") == 1
+    assert not dst.execute("SELECT 1 FROM received_files WHERE path LIKE ?", ("%" + g.name,)).fetchone()
+    assert m.import_artifacts(dst, tmp_path / "in")["candidate"] == 1                   # 다음 회차 반영
+    dst.close()
+
+
+def test_review0047_search_scans_past_conflicts_method_version_and_avoid_condition(tmp_path, monkeypatch):
+    m, p = _m(), _db(tmp_path, monkeypatch)
+    c = m.connect(p)
+    for i in range(6):                                                                   # 상위 충돌 6건 (k=2 → 첫 쪽 4건 모두 충돌)
+        t = f"순번 잠금 순번 잠금 충돌 {i}"
+        v, _ = m.add_improvement(c, t, "", "방법A", "")
+        m.set_result(c, v, "verified", after_ref="r", evidence_sha="abcdef1")
+        c.execute("INSERT INTO improvements (created_at, title, method, status) VALUES ('t', ?, '방법A', 'failed')", (t,))
+    good, _ = m.add_improvement(c, "순번 해결", "", "방법B", "")
+    m.set_result(c, good, "verified", after_ref="r", evidence_sha="abcdef2")
+    c.commit()
+    r = m.search(c, "순번 잠금", k=2)
+    assert good in [x["id"] for x in r["recommend"]] and len(r["conflicted"]) == 6        # 뒤 적합 지식 누락 X
+    # 방법이 다르면 같은 제목 실패여도 충돌 아님
+    t = "방법 다른 지식"
+    v, _ = m.add_improvement(c, t, "", "새 방법", "")
+    m.set_result(c, v, "verified", after_ref="r", evidence_sha="abcdef3")
+    c.execute("INSERT INTO improvements (created_at, title, method, status) VALUES ('t', ?, '옛 방법', 'failed')", (t,))
+    c.commit()
+    assert v in [x["id"] for x in m.search(c, "방법 다른 지식")["recommend"]]
+    # 피할 것도 조건 적용: 다른 환경 실패는 avoid 에 안 나옴
+    c.execute("INSERT INTO improvements (created_at, title, status, env) VALUES ('t', '환경 실패 지식', 'failed', 'pcB')")
+    c.execute("INSERT INTO improvements (created_at, title, status, env) VALUES ('t', '환경 실패 지식', 'failed', 'pcA')")
+    c.commit()
+    for iid in [x[0] for x in c.execute("SELECT id FROM improvements WHERE title='환경 실패 지식'")]:
+        m._fts_sync(c, iid)
+    c.commit()
+    av = m.search(c, "환경 실패 지식", env="pcA")["avoid"]
+    assert [x["env"] for x in av] == ["pcA"]
+    c.close()

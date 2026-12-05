@@ -65,7 +65,6 @@ _RX_BLOCK = re.compile(r"<!-- AUTO:(\w+) BEGIN -->\n?(.*?)<!-- AUTO:\1 END -->\n
 _LEGACY_MARK = "# 이어서 할 일 — 자동 재기록"
 BLOCK_ORDER = ("collab", "goals", "answer")   # R354: collab = PARTIAL 보고 뒤 남은 큐 (ai-collab-report.py queue)
 LOCK_WAIT_SEC = 30.0   # R371: 8초면 부하 중(전체 회귀 실행) 9개 동시 쓰기 중 일부가 대기 초과로 갱신을 건너뛰어 지시가 빠졌다 → 오래된 잠금 기준과 같게
-LOCK_STALE_SEC = 30.0
 
 
 # ── 읽기 ─────────────────────────────────────────────────────────────
@@ -155,10 +154,8 @@ def _lock_path() -> Path:
     return OUT.with_name(OUT.name + ".lock")
 
 
-def _pid_alive(pid: int) -> bool:
-    """이 PC 의 프로세스 생존 (Windows = OpenProcess+종료 코드 · 그 밖 = kill 0). 확인 불가 = 살아 있다고 봄 (회수 안 함)."""
-    # 정본 = lib/proc_lock.pid_alive (R375 7차 검토: 같은 판정이 세 곳에 따로 있었고 Windows 핸들 반환형 미지정)
-    #   접근 거부(5) = 존재함 · 없는 pid = 87 · STILL_ACTIVE = 259 — 판정 세부는 정본 쪽에 유지
+def _pl():
+    """잠금 정본 lib/proc_lock (OS 잠금 · ai-collab-report·merge-to-target·own-cleanup 과 같은 정본) — 못 불러오면 None."""
     name = "_kit_proc_lock"
     if name not in sys.modules:
         import importlib.util
@@ -166,83 +163,42 @@ def _pid_alive(pid: int) -> bool:
             spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().parent / "lib" / "proc_lock.py")
             mod = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(mod)
-        except Exception:  # noqa: BLE001 — R375 8차: 정본 못 불러옴 = 생존 확인 불가 = 살아 있다고 봄 (잠금 회수 X)
-            return True
+        except Exception:  # noqa: BLE001 — 정본 없음 = 잠금 없이 쓰지 않음 (호출자가 실패·의도 보존)
+            return None
         sys.modules[name] = mod
-    return sys.modules[name].pid_alive(pid, unknown=True)
+    return sys.modules[name]
 
 
-def _holder_dead(seen: str) -> bool:
-    """읽어 둔 잠금 내용 «<pid> <시각> <표식>» 의 pid 가 죽었나 (내 pid·형식 오류 = False)."""
-    try:
-        pid = int(seen.split()[0])
-    except (ValueError, IndexError):
-        return False
-    return pid != os.getpid() and not _pid_alive(pid)
-
-
-_MINE = {"token": ""}
-
-
-def _steal(lp: Path, seen: str) -> None:
-    """R375 73차 CI(동시 9개 갱신 유실): 판정(죽은 주인·30초 경과) 뒤 바로 unlink 하면 그 사이 새로 잡힌 남의 잠금을 지울 수 있다 (TOCTOU) →
-    이름을 바꿔 떼어 낸 뒤 내용이 판정 때 읽은 것과 같을 때만 버리고, 다르면(새 주인) 링크로 되돌린다 (그 자리에 이미 다른 잠금이 있으면 덮지 않음)."""
-    side = lp.with_name(f"{lp.name}.stale.{os.getpid()}.{time.monotonic_ns()}")
-    try:
-        os.rename(lp, side)
-    except OSError:
-        return
-    try:
-        got = side.read_text(encoding="ascii", errors="replace")
-    except OSError:
-        got = None
-    if got != seen:
-        try:
-            os.link(side, lp)
-        except OSError:
-            pass
-    try:
-        side.unlink()
-    except OSError:
-        pass
+_MINE = {"fd": None}
 
 
 def _acquire() -> bool:
+    """00470769 후속 (부하 재현 실측: 잠금 회수 STEAL 8회 · 최대 점유 2.67초인데도 회수 → 동시 쓰기로 저장 성공(rc 0) 지시 유실):
+    종전 «O_EXCL 파일 + 죽은 주인 판정 후 이름 바꿔 회수» 는 주인이 정상 종료·재생성되는 사이 새 주인의 잠금을 떼어 낼 수 있었다(TOCTOU) →
+    OS 잠금(proc_lock.try_lock · 프로세스가 죽으면 OS 가 풀어 줌 · 시각·pid 추측 회수 없음)으로 교체. 잠금 파일은 지우지 않는다.
+    정본을 못 불러오면 False (잠금 없이 쓰지 않음)."""
+    pl = _pl()
+    if pl is None:
+        return False
     lp = _lock_path()
-    deadline = time.monotonic() + LOCK_WAIT_SEC   # f49df0aa 검토: 벽시계(time.time) 고정·역행 때 대기가 끝나지 않던 것 → 단조 시계
+    deadline = time.monotonic() + LOCK_WAIT_SEC   # f49df0aa 검토: 단조 시계
     while True:
-        try:
-            fd = os.open(str(lp), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-            tok = f"{os.getpid()} {time.time()} {os.urandom(6).hex()}"
-            os.write(fd, tok.encode())
-            os.close(fd)
-            _MINE["token"] = tok
+        fd = pl.try_lock(lp)
+        if fd is not None:
+            _MINE["fd"] = fd
             return True
-        except FileExistsError:
-            try:
-                # R371 후속 (2026-11-26 실측): 주인이 죽은 잠금도 30초(STALE) 를 다 기다렸다 — Stop·SessionEnd 경로는
-                #   이 쓰기를 10초에 끊어(tool-dispatch.py) 결국 유실 + 10초 지연 → 잠금에 적힌 pid 가 이 PC 에서 죽었으면 즉시 회수
-                #   (pid 를 못 읽거나 살아 있으면 종전대로 30초 기준 · 회수 경합은 update() 의 내용 해시 검사가 막음)
-                seen = lp.read_text(encoding="ascii", errors="replace")
-                if time.time() - lp.stat().st_mtime > LOCK_STALE_SEC or (seen and _holder_dead(seen)):
-                    _steal(lp, seen)   # 죽은 writer 가 남긴 잠금 — 판정한 그 잠금일 때만 회수
-                    continue
-            except OSError:
-                pass
-            if time.monotonic() > deadline:
-                return False
-            time.sleep(0.05)
+        if time.monotonic() > deadline:
+            return False
+        time.sleep(0.05)
 
 
 def _release() -> None:
-    """내가 잡은 잠금(표식 일치)일 때만 지운다 — 종전: 무조건 unlink 라 회수 경합 뒤 남의 잠금까지 지워 연쇄 중복 진입."""
-    lp = _lock_path()
-    try:
-        if _MINE["token"] and lp.read_text(encoding="ascii", errors="replace") == _MINE["token"]:
-            lp.unlink()
-    except OSError:
-        pass
-    _MINE["token"] = ""
+    """내가 잡은 OS 잠금만 푼다 (남의 잠금은 다른 핸들이라 영향 없음)."""
+    fd, _MINE["fd"] = _MINE["fd"], None
+    if fd is not None:
+        pl = _pl()
+        if pl is not None:
+            pl.release(fd)
 
 
 def _sha(b: bytes) -> str:
@@ -291,13 +247,14 @@ def pending_files() -> list:
     return sorted(OUT.parent.glob(f"{OUT.name}.pending.*"))
 
 
-def _write_pending(tmp: Path, before: bytes, label: str) -> Path:
+def _write_pending(tmp: Path, before: bytes, label: str, intent: dict | None = None) -> Path:
     """보류 저장 1건 = JSON {id, base_sha(교체 직전 정본 해시), label, at, text(새 완전한 내용)} · 새 이름으로 원자 이름 바꾸기."""
     import uuid
     eid = uuid.uuid4().hex[:12]
     pend = OUT.with_name(f"{OUT.name}.pending.{time.strftime('%Y%m%dT%H%M%S')}.{os.getpid()}.{eid}")
     side = pend.with_name(pend.name + ".w")
-    rec = {"id": eid, "base_sha": _sha(before), "label": label, "at": time.time(), "text": tmp.read_text(encoding="utf-8")}
+    rec = {"id": eid, "base_sha": _sha(before), "label": label, "at": time.time(), "text": tmp.read_text(encoding="utf-8"),
+           **(intent or {})}   # 00470769 후속: manual-add 는 의도도 담아 기준 해시가 어긋나도 줄 단위로 반영 (충돌 보존 = 영영 미반영 방지)
     side.write_text(json.dumps(rec, ensure_ascii=False), encoding="utf-8")
     os.replace(side, pend)
     tmp.unlink(missing_ok=True)
@@ -314,7 +271,10 @@ def _write_intent(intent: dict, label: str) -> str:
     side = pend.with_name(pend.name + ".w")
     try:
         OUT.parent.mkdir(parents=True, exist_ok=True)
-        side.write_text(json.dumps({"id": eid, "label": label, "at": time.time(), **intent}, ensure_ascii=False), encoding="utf-8")
+        with open(side, "w", encoding="utf-8") as fh:  # 00470769: 원자 이름 바꾸기 전 디스크 반영(fsync) — 원자성과 내구성 구분
+            fh.write(json.dumps({"id": eid, "label": label, "at": time.time(), **intent}, ensure_ascii=False))
+            fh.flush()
+            os.fsync(fh.fileno())
         os.replace(side, pend)
         return pend.name
     except OSError as e:
@@ -332,14 +292,55 @@ def _keep_unsaved_tmp(tmp: Path) -> str:
         return tmp.name
 
 
+INTENT_APPLIED_KEEP = 500
+
+
+def _intents_applied_path() -> Path:
+    return OUT.with_name("next-actions.intents-applied.json")
+
+
+def _intents_applied() -> list:
+    try:
+        v = json.loads(_intents_applied_path().read_text(encoding="utf-8"))
+        return v if isinstance(v, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def _mark_intent_applied(eid: str) -> None:
+    ids = (_intents_applied() + [eid])[-INTENT_APPLIED_KEEP:]
+    p = _intents_applied_path()
+    t = p.with_name(f"{p.name}.{os.getpid()}.tmp")
+    try:
+        t.write_text(json.dumps(ids), encoding="utf-8")
+        os.replace(t, p)
+    except OSError:
+        t.unlink(missing_ok=True)
+
+
+def _adopt_stale_w(min_age: float = 30.0) -> None:
+    """중간 종료로 남은 의도 쓰기 파일(.w) — 완전한 JSON(의도·전체 내용)이고 min_age 초 지났으면 정식 보류 이름으로 (불완전 = 보존)."""
+    for w in OUT.parent.glob(f"{OUT.name}.pending.*.w"):
+        try:
+            if time.time() - w.stat().st_mtime < min_age:
+                continue
+            rec = json.loads(w.read_text(encoding="utf-8"))
+            if isinstance(rec, dict) and ("manual_add" in rec or "text" in rec):
+                os.replace(w, w.with_name(w.name[:-2]))
+        except (OSError, ValueError):
+            continue
+
+
 def _recover_pending() -> int:
     """잠금 안에서 보류 저장을 시간순으로 · 기준 해시 == 지금 정본 해시일 때만 원자 교체로 반영하고 보류 파일 삭제 (멱등).
     다르면(이후 정본이 바뀜 = 충돌) 반영하지 않고 보존 → 다음 세션 경고가 알림 (임의 병합·덮어쓰기 X). 반환 = 반영 건수."""
     n = 0
+    _adopt_stale_w()
     try:
         cur = _read_bytes_retry(OUT) or b""
     except OSError:
         return 0
+    applied = set(_intents_applied())
     for pf in pending_files():
         if pf.name.endswith(".w"):
             continue
@@ -349,17 +350,24 @@ def _recover_pending() -> int:
                 continue
         except (OSError, ValueError):
             continue                                   # 옛 형식·손상 = 보존 (지우지 않음)
-        if "manual_add" in rec:                        # 의도 보류 = 지금 정본 위에 그 줄이 없을 때만 덧붙임 (멱등 · 기준 해시 불필요)
+        if "manual_add" in rec:                        # 의도 보류 = 아직 적용 안 한 의도 ID 면 지금 정본 위에 덧붙임
             line = str(rec["manual_add"]).strip()
-            manual, blocks = parse(_decode(cur))
-            if line and line not in manual.split("\n"):
+            eid = str(rec.get("id") or pf.name)
+            # 00470769: 같은 문구 재요청은 새 의도(새 ID)라 또 덧붙이고, 같은 의도 재생(삭제 실패·중간 종료 뒤)은 ID 기록으로 건너뜀
+            if line and eid not in applied:
+                manual, blocks = parse(_decode(cur))
                 t2 = OUT.with_name(f"{OUT.name}.tmp.{os.getpid()}")
                 try:
                     t2.write_text(render((manual + "\n" if manual else "") + line, blocks), encoding="utf-8")
+                    if _sha(_read_bytes_retry(OUT) or b"") != _sha(cur):   # 00470769: 교체 직전 재확인 — 외부 편집이 끼면 덮지 않고 보존
+                        t2.unlink(missing_ok=True)
+                        break
                     os.replace(t2, OUT)
                 except OSError:
                     t2.unlink(missing_ok=True)
                     break                              # 교체 거부 = 의도 파일 보존 · 다음 기회에
+                _mark_intent_applied(eid)
+                applied.add(eid)
             pf.unlink(missing_ok=True)
             _mark_saved(str(rec.get("label") or "manual"))
             n += 1
@@ -412,7 +420,12 @@ def update(mutate, label: str = "?", intent: dict | None = None) -> bool:
             manual, blocks = mutate(manual, dict(blocks))
             new = render(manual, blocks)
             tmp = OUT.with_name(f"{OUT.name}.tmp.{os.getpid()}")
-            tmp.write_text(new, encoding="utf-8")
+            try:
+                tmp.write_text(new, encoding="utf-8")
+            except OSError as e:                       # 00470769: 디스크·권한 실패도 의도 보존 + 명시 실패
+                tmp.unlink(missing_ok=True)
+                print(f"[next-actions] 임시 파일 쓰기 실패 — 갱신 건너뜀: {e}", file=sys.stderr)
+                return _fail(f"임시 파일 쓰기 실패({type(e).__name__})")
             try:
                 now = _read_bytes_retry(OUT) or b""
             except _ReadFail as e:
@@ -437,13 +450,15 @@ def update(mutate, label: str = "?", intent: dict | None = None) -> bool:
                     return True
                 except PermissionError:
                     time.sleep(0.05 * (1 + i % 4))
+                except OSError:                        # 00470769: 공유 위반 외 교체 실패 = 재시도 없이 아래 보류 저장으로
+                    break
             # R375 0e15bbec 검토: 종전 제자리 덮어쓰기(r+b·truncate)는 원자성이 없어 중간 종료·디스크 오류 때 부분 내용이 보일 수 있었다 →
             #   제거 · 정본은 원자 교체로만 바꾼다 · 교체가 끝내 거부되면 새 완전한 내용을 보류 파일(next-actions.md.pending.<시각>.<pid>)로
             #   원자 이름 바꾸기로 보존(내구성 · 지시 유실 0) · 정본은 기존 그대로 · 미저장 기록에 보류 파일 경로 · 다음 세션 경고에 표시
             #   abd6da1a 검토: 이름에 고유 ID(같은 초·같은 pid 충돌 방지) · 기준 해시·블록 라벨·새 내용 보존 → 다음 갱신이 잠금 아래 멱등 복구 ·
             #   보류 쓰기 실패 = 새 내용 임시 파일을 지우지 않고 증거로 남김(명시 실패)
             try:
-                pend = _write_pending(tmp, before, label)
+                pend = _write_pending(tmp, before, label, intent)
                 kept = f" · 새 내용 보존: {pend.name}"
             except OSError:
                 kept = f" · 보류 파일 보존 실패 — 새 내용 임시 파일 남김: {_keep_unsaved_tmp(tmp)}"
@@ -642,4 +657,7 @@ if __name__ == "__main__":
         # R354 검토 P1: Stop·SessionEnd 훅(answer·goals) 은 세션을 막지 않게 0 유지 ·
         #   collab·manual-* 는 호출자가 실패를 알아야 하므로 1 (종전: 전부 0 → 재개 큐 기록 실패가 성공처럼 보임)
         _cmd = sys.argv[1] if len(sys.argv) > 1 else "answer"
+        if _cmd == "manual-add" and " ".join(sys.argv[2:]).strip():   # 00470769 후속: 예기치 못한 예외에도 지시는 의도 보류로 보존
+            _unsaved(f"예외 {type(e).__name__} · 의도 보존: {_write_intent({'manual_add': ' '.join(sys.argv[2:]).strip()}, 'manual')}",
+                     "manual")
         sys.exit(0 if _cmd in ("answer", "goals") else 1)

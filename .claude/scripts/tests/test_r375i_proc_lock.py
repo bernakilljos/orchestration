@@ -114,13 +114,12 @@ def _copy_without_lib(tmp_path: Path, name: str) -> Path:
 
 
 def test_r375i_next_actions_missing_lib_never_reclaims(tmp_path):
-    """next-actions: 정본을 못 불러오면 «살아 있다» (잠금 회수 X) — 예전엔 FileNotFoundError 가 올라와 훅이 죽었다."""
+    """next-actions: 정본을 못 불러오면 잠금을 잡지 않음(쓰기 X · 호출자가 실패·의도 보존) — 예전엔 FileNotFoundError 로 훅이 죽었다."""
     sys.modules.pop("_kit_proc_lock", None)
     saved = sys.modules.pop("_kit_proc_lock", None)
     try:
         m = _load(_copy_without_lib(tmp_path, "auto-save-next-actions.py"), "asna_r375i")
-        assert m._pid_alive(999999) is True
-        assert m._holder_dead("999999 0") is False          # 73차: 읽어 둔 잠금 내용으로 판정 (회수는 _steal 이 같은 내용일 때만)
+        assert m._acquire() is False                        # 00470769 후속: OS 잠금 정본 없음 = 잠금 없이 쓰지 않음 (회수 경로 자체 없음)
     finally:
         sys.modules.pop("_kit_proc_lock", None)
         if saved is not None:

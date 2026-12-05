@@ -271,3 +271,48 @@ def test_r375_17_incomplete_scan_not_cached(tmp_path, monkeypatch):
     assert r1["scan"]["truncated"] and r1["cache"] == "miss"
     assert td.classify_product_cached(str(p))["cache"] == "miss"                        # 불완전 판정은 굳히지 않음
     assert not list(td.CACHE_DIR.glob("*.json"))
+
+
+def test_r375_0047_cache_hidden_input_same_size_mtime_mid_change_corrupt_and_big_manifest(tmp_path, monkeypatch):
+    """00470769: 숨김 입력(.claude 존재) 생성·삭제 = 재분석 · 크기·시각이 같은 내용 변경도 실제로 읽은 입력 해시로 잡음 ·
+    분석 도중 변경 = 저장 X · 필수 필드 빠진 유효 JSON = 재분석 · 큰 manifest 도 상한 읽기."""
+    p = tmp_path / "proj"
+    _w(p, "pyproject.toml", "[project]\nname='x'\n[project.scripts]\nx='x:main'\n")
+    _w(p, "x.py", "def main():\n    pass\n")
+    r1 = td.classify_product_cached(str(p))
+    assert r1["cache"] == "miss" and r1["ai_workflow"] is False
+    (p / ".claude").mkdir()
+    r2 = td.classify_product_cached(str(p))
+    assert r2["cache"] == "miss" and r2["ai_workflow"] is True                           # 숨김 입력 생성 = 재분석
+    (p / ".claude").rmdir()
+    assert td.classify_product_cached(str(p))["ai_workflow"] is False
+    assert td.classify_product_cached(str(p))["cache"] == "hit"
+    f = p / "x.py"
+    st = f.stat()
+    f.write_bytes(b"from fastapi import FastAPI\n".ljust(st.st_size, b" ")[: st.st_size])  # 같은 바이트 크기
+    os.utime(f, ns=(st.st_atime_ns, st.st_mtime_ns))                                     # 같은 수정 시각
+    assert f.stat().st_size == st.st_size and f.stat().st_mtime_ns == st.st_mtime_ns
+    r3 = td.classify_product_cached(str(p))
+    assert r3["cache"] == "miss"                                                         # 읽은 입력 해시로 변경 감지
+    # 분석 도중 변경 = 저장 X
+    real = td.classify_product
+
+    def mutate(pp):
+        out = real(pp)
+        _w(p, "late.py", "print(1)\n")
+        return out
+    monkeypatch.setattr(td, "classify_product", mutate)
+    for c in td.CACHE_DIR.glob("*.json"):
+        c.unlink()
+    r4 = td.classify_product_cached(str(p))
+    assert r4["cache"] == "miss" and "분석 중 입력 변경" in r4.get("cache_note", "") and not list(td.CACHE_DIR.glob("*.json"))
+    monkeypatch.setattr(td, "classify_product", real)
+    td.classify_product_cached(str(p))
+    cf = next(td.CACHE_DIR.glob("*.json"))
+    d = json.loads(cf.read_text(encoding="utf-8"))
+    d["result"].pop("scan")
+    cf.write_text(json.dumps(d), encoding="utf-8")                                       # 유효 JSON · 필수 필드 빠짐
+    assert td.classify_product_cached(str(p))["cache"] == "miss"
+    _w(p, "package.json", json.dumps({"name": "big", "description": "x" * 3_000_000}))  # 3MB manifest
+    r5 = td.classify_product_cached(str(p))
+    assert r5["ok"] and r5["cache"] == "miss" and not list(td.CACHE_DIR.glob("*.tmp")) and not list(td.CACHE_DIR.glob(".*.tmp"))
