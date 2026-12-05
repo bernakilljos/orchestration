@@ -308,6 +308,25 @@ def test_statusline_check_uses_hash_and_trusted_kit_verdict_without_running_targ
     assert not marker.exists(), "대상 상태줄 코드가 실행됨 (신뢰 안 된 코드 실행 금지)"
 
 
+def test_statusline_check_flags_direct_form_when_kit_uses_wrapper(tmp_path, monkeypatch):
+    """2026-12-05 주차 실측: 상태줄 스크립트 둘(wrapper·context)의 해시가 kit 과 같아도 대상 settings 가 statusline_context.py 직접 호출(옛 형태)
+    이면 옛 한 줄 패널이 나온다 — 종전 사후 점검은 이 형태를 정상으로 통과시켰다 → kit 이 래퍼 경유면 ⚠ · 래퍼 경유 대상은 통과."""
+    m = _load()
+    wrapper_cmd = 'bash "$CLAUDE_PROJECT_DIR/.claude/scripts/statusline-wrapper.sh"'
+    kit = _sl_root(tmp_path, "kit", "x = 1\n", settings_cmd=wrapper_cmd)
+    (kit / ".claude" / "scripts" / "statusline-wrapper.sh").write_text("#!/bin/bash\npython x\n", encoding="utf-8")
+    direct = _sl_root(tmp_path, "direct", "x = 1\n")                               # 기본값 = 직접 호출 형태
+    (direct / ".claude" / "scripts" / "statusline-wrapper.sh").write_text("#!/bin/bash\npython x\n", encoding="utf-8")
+    good = _sl_root(tmp_path, "good", "x = 1\n", settings_cmd=wrapper_cmd)
+    (good / ".claude" / "scripts" / "statusline-wrapper.sh").write_text("#!/bin/bash\npython x\n", encoding="utf-8")
+    monkeypatch.setattr(m, "KIT", kit)
+    monkeypatch.setattr(m, "_kit_statusline_verdict", lambda: (True, "kit 렌더 11줄 = 승인 기준선"))
+    bad = m._statusline_check(direct)
+    assert bad.startswith("⚠") and "직접 호출" in bad and "포인터 교체" in bad
+    assert not m._statusline_check(good).startswith("⚠") and "해시 일치" in m._statusline_check(good)
+    assert m._statusline_cmd_form(wrapper_cmd) == "wrapper" and m._statusline_cmd_form("echo x") == ""
+
+
 def test_statusline_check_unknown_or_bad_kit_is_not_success(tmp_path, monkeypatch):
     """kit 렌더 실패 = UNKNOWN (같음으로 표시 X) · kit 가 기준선과 다르면 ⚠ (kit·대상이 같이 틀려도 성공 X)."""
     m = _load()
@@ -1533,7 +1552,13 @@ def test_win_delete_if_ident_matches_python_stat(tmp_path):
     f = tmp_path / ".y.tmp"
     ident = m._own_create(f, b"x")
     assert m._win_delete_if_ident(f, (ident[0], ident[1] + 1)) is False and f.exists()
+    assert m._win_delete_if_ident(f, (ident[0] ^ 1, ident[1])) is False and f.exists()       # 다른 볼륨
     assert m._win_delete_if_ident(f, ident) is True and not f.exists()
+    # 12-05: Python 3.11 이하는 st_dev 가 64비트 일련번호의 하위 32비트 — 실행 Python 과 무관하게 두 형태 모두 «내 파일»
+    for dev in (ident[0] & 0xFFFFFFFF, ident[0]):
+        g = tmp_path / f".w{dev}.tmp"
+        gi = m._own_create(g, b"x")
+        assert m._win_delete_if_ident(g, (dev if gi[0] == ident[0] else gi[0], gi[1])) is True and not g.exists()
 
 
 def test_own_unlink_fallback_kept_with_warning_when_restore_fails(tmp_path, monkeypatch):

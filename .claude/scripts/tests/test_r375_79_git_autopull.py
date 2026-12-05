@@ -242,3 +242,23 @@ def test_r375_overlap_query_failure_skips_pull(tmp_path):
     assert "SKIP_QUERY_FAIL" in lg and "auto-pulled" not in lg, lg[-600:]
     assert _g(work, "rev-parse", "HEAD") == head0
     assert (work / "b.txt").read_text(encoding="utf-8") == "b-local\n"
+
+
+def test_r375_stash_restore_failure_keeps_stash_and_notifies(tmp_path):
+    """R375 bacc9eb7 검토 표적 시험 (stash 복원 실패): pull 뒤 자기 stash 복원(pop --index)이 실패하면 보관을 버리지 않고(stash 유지)
+    RESTORE_FAIL 기록 + 알림 (자동 drop X · pull 은 된 상태)."""
+    work, other = _setup(tmp_path)
+    (work / "b.txt").write_text("b-local\n", encoding="utf-8")
+    real = shutil.which("git")
+    fake = tmp_path / "fakebin"
+    fake.mkdir()
+    (fake / "git").write_text('#!/bin/sh\ncase "$*" in *"stash pop"*) exit 128 ;; esac\nexec "%s" "$@"\n'
+                              % real.replace("\\", "/"), encoding="utf-8", newline="\n")
+    os.chmod(fake / "git", 0o755)
+    head0 = _g(work, "rev-parse", "HEAD")
+    _run(work, env_extra={"PATH": str(fake) + os.pathsep + os.environ.get("PATH", "")})
+    lg = _logs(work)
+    assert "RESTORE_FAIL" in lg and "restore=kept" in lg, lg[-600:]
+    assert _g(work, "rev-parse", "HEAD") != head0                           # pull 은 됐고
+    assert "auto-pull-" in _g(work, "stash", "list")                        # 보관은 남아 있음 (자동 drop X)
+    assert "복원 실패" in _notices(work)

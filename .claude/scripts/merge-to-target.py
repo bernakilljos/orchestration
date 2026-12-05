@@ -49,6 +49,9 @@ TREES = [
     ".claude/config",   # §84 공통 정책(자원 상한·자동 실행 허용 목록·검증 패턴·모델 등록) — 대상 스크립트가 읽는데 전파 안 돼 기본값으로 동작
     # R389 (2026-11-24): 대상에도 등록된 deploy-vscode-settings 훅이 읽는 템플릿 — 전파 안 돼 IFRS 는 훅이 아무것도 못 하고 끝났다
     "setup/templates/vscode-settings.template.json",
+    # 2026-12-05 사용자 «경량화 버전도 다 전파»: 같은 훅이 VS Code 사용자 설정(기본 프로필)에 적용하는 경량 템플릿 — 전파 안 돼
+    #   주차·lottoclaude 의 훅은 템플릿 없음으로 사용자 설정 경량화를 건너뛰었다 (kit 에만 12-04 적용)
+    "setup/templates/vscode-user-autodev.template.json",
 ]
 SKIP_PARTS = {"__pycache__", "backups", "state", "logs", "tasks", "context-cache", "learning",
               ".pytest_cache", ".mypy_cache", ".ruff_cache"}   # 캐시 = 공통 기능 아님 (1110 §72: IFRS·ICMAI 로 전파됐던 결함)
@@ -639,11 +642,16 @@ def merge_settings(kit: dict, tgt: dict, report: list) -> dict:
     for k in add_env:
         tenv[k] = kenv[k]
     report.append(f"settings.env +{len(add_env)}")
-    # statusLine: 없거나 전역 옛 스크립트를 가리키면 kit 포인터로
+    # statusLine: 없거나 · 전역 옛 스크립트를 가리키거나 · kit 의 statusline_context.py 를 직접 부르는 옛 정본 형태면 kit 포인터로
+    #   (2026-12-05 주차 실측: kit 은 statusline-wrapper.sh 경유인데 대상은 `python -X utf8 "$CLAUDE_PROJECT_DIR/.claude/scripts/statusline_context.py"`
+    #    직접 호출이라 교체 조건에 안 걸려 그대로 남음 → 11줄 패널 대신 옛 한 줄 · 사용자 직접 지적) · 사용자가 직접 만든 다른 명령은 보존
     sl = (out.get("statusLine") or {}).get("command", "")
-    if not sl or ".claude/statusline_context.py" in sl.replace("\\", "/") and "$CLAUDE_PROJECT_DIR" not in sl:
+    ksl = (kit.get("statusLine") or {}).get("command", "")
+    if kit.get("statusLine") and sl != ksl and (
+            not sl or (".claude/statusline_context.py" in sl.replace("\\", "/") and "$CLAUDE_PROJECT_DIR" not in sl)
+            or _statusline_cmd_form(sl) == "direct"):
         out["statusLine"] = kit.get("statusLine")
-        report.append("settings.statusLine → kit 포인터")
+        report.append("settings.statusLine → kit 포인터" + (" (statusline_context.py 직접 호출 → 정본)" if sl else ""))
     # 없는 최상위 키만
     for k, v in kit.items():
         if k not in out:
@@ -830,7 +838,10 @@ def _win_delete_if_ident(path: Path, ident) -> "bool | None":
         if not k32.GetFileInformationByHandleEx(h, 18, ctypes.byref(info), ctypes.sizeof(info)):   # 18 = FileIdInfo
             return None
         idx = int.from_bytes(bytes(info.fid), "little")
-        if (info.vol, idx) != (ident[0], ident[1]):
+        # 12-05: os.lstat().st_dev 는 Python 3.12+ 에서 64비트 볼륨 일련번호, 3.11 이하는 그 하위 32비트
+        #   (실측 3.11.9 0x46945b67 · 3.14.4 0xf646949846945b67) → 3.11 에선 내 임시 파일도 늘 «다른 파일» 로 보여 376개가 남았다
+        vol_ok = info.vol == ident[0] or (ident[0] <= 0xFFFFFFFF and (info.vol & 0xFFFFFFFF) == ident[0])
+        if not vol_ok or idx != ident[1]:
             return False                                 # 지금 그 경로는 다른 파일 — 손대지 않음 (이동도 X)
         flag = ctypes.c_ubyte(1)
         return True if k32.SetFileInformationByHandle(h, 4, ctypes.byref(flag), 1) else None
@@ -2204,6 +2215,24 @@ def _kit_statusline_verdict():
     return v
 
 
+def _statusline_cmd_form(cmd: str) -> str:
+    """settings.statusLine.command 의 정본 형태 판정 — 'wrapper' (bash <root>/.claude/scripts/statusline-wrapper.sh) ·
+    'direct' (python -X utf8 <root>/.claude/scripts/statusline_context.py · 옛 정본) · '' (그 밖 = 사용자 명령·없음).
+    토큰 구조로 대조 (부분 문자열 X) · root 는 $CLAUDE_PROJECT_DIR 세 표기. 2026-12-05: merge_settings 교체 조건과 사후 점검이 같은 판정을 쓴다."""
+    import shlex
+    sd = ".claude/scripts/"
+    try:
+        toks = shlex.split((cmd or "").replace("\\", "/"), posix=True)
+    except ValueError:
+        return ""
+    roots = ("$CLAUDE_PROJECT_DIR/", "%CLAUDE_PROJECT_DIR%/", "${CLAUDE_PROJECT_DIR}/")
+    if len(toks) == 2 and toks[0] == "bash" and toks[1] in [r + sd + "statusline-wrapper.sh" for r in roots]:
+        return "wrapper"
+    if len(toks) == 4 and toks[:3] == ["python", "-X", "utf8"] and toks[3] in [r + sd + "statusline_context.py" for r in roots]:
+        return "direct"
+    return ""
+
+
 def _statusline_check(target: Path) -> str:
     """2026-11-30 사용자 «push·전파·pull 할 때 상태줄이 우리 11줄과 같은지 체크» (표시만 · rc 영향 없음).
     43차: 대상 코드는 실행하지 않는다 — ① 대상 상태줄 스크립트 = kit 정본(해시 일치) ② 대상 settings 의 statusLine 이 그 스크립트를 가리킴
@@ -2225,15 +2254,19 @@ def _statusline_check(target: Path) -> str:
     try:
         cmd = str((json.loads((target / ".claude" / "settings.json").read_text(encoding="utf-8")).get("statusLine") or {})
                   .get("command") or "")
-        toks = shlex.split(cmd.replace("\\", "/"), posix=True)
     except (OSError, ValueError, AttributeError):
-        toks = []
-    roots = ("$CLAUDE_PROJECT_DIR/", "%CLAUDE_PROJECT_DIR%/", "${CLAUDE_PROJECT_DIR}/")
-    via_wrapper = len(toks) == 2 and toks[0] == "bash" and toks[1] in [r + sd + "statusline-wrapper.sh" for r in roots]
-    direct = (len(toks) == 4 and toks[:3] == ["python", "-X", "utf8"]
-              and toks[3] in [r + sd + "statusline_context.py" for r in roots])
+        cmd = ""
+    form = _statusline_cmd_form(cmd)
+    via_wrapper, direct = form == "wrapper", form == "direct"
     if not (via_wrapper or direct):
         return "⚠ 상태줄 점검: 대상 settings 의 statusLine 명령이 정본 형태가 아님 (" + (cmd[:80] or "없음") + ")"
+    # 2026-12-05 주차 실측: kit 이 래퍼 경유인데 대상이 직접 호출이면 같은 코드라도 패널이 다르게 나온다 (옛 한 줄) → 정상 통과 X
+    try:
+        kcmd = str((json.loads((KIT / ".claude" / "settings.json").read_text(encoding="utf-8")).get("statusLine") or {}).get("command") or "")
+    except (OSError, ValueError, AttributeError):
+        kcmd = ""
+    if direct and _statusline_cmd_form(kcmd) == "wrapper":
+        return "⚠ 상태줄 점검: 대상 settings 의 statusLine 이 statusline_context.py 직접 호출(옛 형태) — kit 은 statusline-wrapper.sh 경유 · 포인터 교체 필요"
     if via_wrapper:
         wk, wt = _sha_kit(sd + "statusline-wrapper.sh"), _sha_file_eol(target / sd / "statusline-wrapper.sh")
         if not wk or not wt:

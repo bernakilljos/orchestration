@@ -99,7 +99,7 @@ def scan_similar_files(root: Path, threshold: float = 0.8) -> list:
     floor = threshold
     partial = False
     for i, a in enumerate(names):
-        if time.monotonic() > t_end:
+        if time.monotonic() >= t_end:   # >= : Windows monotonic 해상도(~15.6ms) · 상한 0초 시험이 같은 tick 에서 놓치던 것 (12-05)
             partial = True
             break
         la = len(a)
