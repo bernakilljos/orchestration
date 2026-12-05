@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import Optional
 
 _LIB = Path(__file__).resolve().parent
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 MAX_MEASURES = 200_000                  # 측정 행 상한 (prune 명시 호출 때만 오래된 순 정리)
 MAX_TEXT = 4000                         # 텍스트 칸 상한 (검색 비용·용량 묶음)
 STATUSES = ("proposed", "verified", "failed", "rolled_back", "invalidated")
@@ -100,7 +100,16 @@ def init(c: sqlite3.Connection) -> int:
     return max(cur, SCHEMA_VERSION)
 
 
-_MIGRATIONS: list = [(1, [])]           # 1 = 위 _DDL (최초판)
+_MIGRATIONS: list = [
+    (1, []),                            # 1 = 위 _DDL (최초판)
+    # 2 = 사용자 합의 27: 날짜(KST 발생일 YYYYMMDD 정수)+일별 순번 · 멱등 event_id · trace_id · 기록 시각(발생 시각 at 과 분리)
+    (2, ["ALTER TABLE measurements ADD COLUMN day INTEGER", "ALTER TABLE measurements ADD COLUMN day_seq INTEGER",
+         "ALTER TABLE measurements ADD COLUMN event_id TEXT", "ALTER TABLE measurements ADD COLUMN trace_id TEXT",
+         "ALTER TABLE measurements ADD COLUMN recorded_at TEXT",
+         "CREATE UNIQUE INDEX IF NOT EXISTS ux_meas_event ON measurements(event_id) WHERE event_id IS NOT NULL",
+         "CREATE INDEX IF NOT EXISTS ix_meas_day_seq ON measurements(day, day_seq)"]),
+]
+_ENSURED: set = set()                   # 이 프로세스에서 스키마·마이그레이션 확인한 DB 경로
 
 
 # ── 24 측정 수집 (훅·작업 경로 · 비차단) ─────────────────────────────────────────────
@@ -108,23 +117,35 @@ _MIGRATIONS: list = [(1, [])]           # 1 = 위 _DDL (최초판)
 def record_measure(kind: str, value: Optional[float], unit: str = "", task_type: str = "", env: str = "",
                    version_sha: str = "", wall_sec: Optional[float] = None, task_sec: Optional[float] = None, n: int = 1,
                    source: str = "", evidence_sha: str = "", note: str = "", path: Optional[Path] = None,
-                   budget: Optional[float] = None) -> str:
+                   budget: Optional[float] = None, event_id: str = "", trace_id: str = "",
+                   occurred: Optional[float] = None) -> str:
     """측정 1건 — 기존 FIFO·ACK 경로(state_db.bounded_insert · 흐름 improvement_measure) 재사용.
-    value None = 미측정(NULL) · 실패해도 스풀(내구 접수) · 반환 = bounded_insert 결과('ok*'·'spooled'·...)."""
+    value None = 미측정(NULL) · 실패해도 스풀(내구 접수) · 반환 = bounded_insert 결과('ok*'·'spooled'·...).
+    27: day = 발생 시각(occurred · 없으면 지금)의 KST 날짜 YYYYMMDD · day_seq = 그 날 안에서 DB 기록(발급) 순서 —
+    commit 하는 한 문장 안에서 MAX+1 로 원자 발급(SQLite 단일 기록자) · 재생으로 늦게 기록되면 발생 순서와 다를 수 있음(인과 순서 아님) ·
+    event_id(없으면 새로) 가 이미 있으면 넣지 않음(직접 기록·재생 중복 0) · recorded_at = 실제 기록 시각."""
     import math
     if value is not None and not (isinstance(value, (int, float)) and math.isfinite(value)):
         value = None                    # NaN·Inf·문자 = 미측정 (근거 없는 값 저장 X)
+    import uuid
     p = Path(path) if path else db_path()
-    if not p.exists():
-        connect(p).close()              # 첫 기록 전에 스키마 (bounded_insert 는 DB 가 있어야 기록)
+    if str(p) not in _ENSURED:
+        connect(p).close()              # 스키마·마이그레이션 (프로세스당 1회 · bounded_insert 는 DB 가 있어야 기록)
+        _ENSURED.add(str(p))
+    ts = time.time() if occurred is None else float(occurred)
+    day = int(time.strftime("%Y%m%d", time.gmtime(ts + 9 * 3600)))   # KST(UTC+9 고정)
+    eid = _clean(event_id, 64) or uuid.uuid4().hex
     if str(_LIB) not in sys.path:
         sys.path.insert(0, str(_LIB))
     import state_db
     return state_db.bounded_insert(p, "improvement_measure", [(
         "INSERT INTO measurements (at, kind, task_type, env, version_sha, unit, value, wall_sec, task_sec, n, source, "
-        "evidence_sha, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        [_now(), _clean(kind, 80), _clean(task_type, 80), _clean(env, 200), _clean(version_sha, 64), _clean(unit, 20), value,
-         wall_sec, task_sec, int(n or 0), _clean(source, 200), _clean(evidence_sha, 64), _clean(note, 500)])],
+        "evidence_sha, note, day, day_seq, event_id, trace_id, recorded_at) "
+        "SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(day_seq), 0) + 1 FROM measurements WHERE day = ?), "
+        "?, ?, strftime('%Y-%m-%d %H:%M:%S', 'now') WHERE NOT EXISTS (SELECT 1 FROM measurements WHERE event_id = ?)",
+        [time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(ts)), _clean(kind, 80), _clean(task_type, 80), _clean(env, 200), _clean(version_sha, 64), _clean(unit, 20), value,
+         wall_sec, task_sec, int(n or 0), _clean(source, 200), _clean(evidence_sha, 64), _clean(note, 500),
+         day, day, eid, _clean(trace_id, 64), eid])],
         budget=budget, setup=tuple(_DDL[:3]), stream="improvement_measure")
 
 

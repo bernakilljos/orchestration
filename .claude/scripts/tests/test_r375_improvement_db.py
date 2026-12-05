@@ -120,3 +120,82 @@ def test_cli_roundtrip(tmp_path, monkeypatch):
     assert m.main(["result", "1", "verified"]) == 1
     assert m.main(["search", "CLI"]) == 0 and m.main(["stats"]) == 0
     assert os.path.exists(p)
+
+
+def test_27_day_seq_kst_boundary_idempotent_event_and_replay(tmp_path, monkeypatch):
+    """27: day = KST 발생일 · day_seq = 그날 기록 순 1,2,3 · 날짜 경계(UTC 15:00 = KST 다음날 0시) · 같은 event_id 재기록 = 1행 ·
+    잠금 중 스풀 → 재생 + 같은 event_id 직접 기록 = 1행 (중복 0) · 발생 시각(at)과 기록 시각(recorded_at) 분리."""
+    import calendar
+    m, p = _m(), _db(tmp_path, monkeypatch)
+    t0 = calendar.timegm((2026, 12, 5, 14, 59, 0))                       # KST 12-05 23:59
+    t1 = calendar.timegm((2026, 12, 5, 15, 0, 1))                        # KST 12-06 00:00:01
+    for i in range(3):
+        assert m.record_measure("k", i, path=p, budget=2.0, occurred=t0).startswith("ok")
+    assert m.record_measure("k", 9, path=p, budget=2.0, occurred=t1).startswith("ok")
+    assert m.record_measure("k", 1, path=p, budget=2.0, occurred=t0, event_id="E1").startswith("ok")
+    assert m.record_measure("k", 1, path=p, budget=2.0, occurred=t0, event_id="E1").startswith("ok")   # 재시도
+    rows = sqlite3.connect(str(p)).execute("SELECT day, day_seq, event_id, at, recorded_at FROM measurements ORDER BY id").fetchall()
+    assert [(r[0], r[1]) for r in rows] == [(20261205, 1), (20261205, 2), (20261205, 3), (20261206, 1), (20261205, 4)]
+    assert sum(1 for r in rows if r[2] == "E1") == 1 and rows[0][3] == "2026-12-05 14:59:00" and rows[0][4]
+    lock = sqlite3.connect(str(p), timeout=0, isolation_level=None)
+    lock.execute("BEGIN IMMEDIATE")
+    try:
+        assert m.record_measure("k", 2, path=p, budget=0.2, occurred=t1, event_id="E2") == "spooled"
+    finally:
+        lock.rollback()
+        lock.close()
+    assert m.record_measure("k", 2, path=p, budget=3.0, occurred=t1, event_id="E2").startswith("ok")   # 같은 ID 직접 기록 + 재생
+    import importlib.util as iu
+    spec = iu.spec_from_file_location("sdb_imp27", LIB / "state_db.py")
+    sdb = iu.module_from_spec(spec)
+    spec.loader.exec_module(sdb)
+    sdb.spool_drain(p, budget=5)
+    c = sqlite3.connect(str(p))
+    assert c.execute("SELECT COUNT(*) FROM measurements WHERE event_id='E2'").fetchone()[0] == 1
+    assert c.execute("SELECT day_seq FROM measurements WHERE event_id='E2'").fetchone()[0] == 2
+
+
+def test_27_migration_from_v1_keeps_rows(tmp_path, monkeypatch):
+    m, p = _m(), _db(tmp_path, monkeypatch)
+    p.parent.mkdir(parents=True)
+    c = sqlite3.connect(str(p))
+    for s in m._DDL:
+        c.execute(s)
+    c.execute("INSERT INTO meta VALUES('schema_version', '1')")
+    c.execute("INSERT INTO measurements (at, kind, value) VALUES ('t', 'old', 1)")
+    c.commit()
+    c.close()
+    c = m.connect(p)
+    assert c.execute("SELECT v FROM meta WHERE k='schema_version'").fetchone()[0] == "2"
+    assert c.execute("SELECT kind, value, day FROM measurements").fetchall() == [("old", 1.0, None)]
+    c.close()
+    assert m.record_measure("new", 2, path=p, budget=2.0).startswith("ok")
+
+
+_W27 = r"""
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("imp_w", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+for i in range(int(sys.argv[3])):
+    r = m.record_measure("c", i, path=sys.argv[2], occurred=1764900000.0)
+    print(r)
+"""
+
+
+def test_27_concurrent_writers_unique_contiguous_day_seq(tmp_path, monkeypatch):
+    import subprocess
+    import sys
+    m, p = _m(), _db(tmp_path, monkeypatch)
+    m.connect(p).close()
+    nowin = 0x08000000 if os.name == "nt" else 0
+    env = {k: v for k, v in os.environ.items() if k != "ORCA_HOOK_DB_TIMEOUT"}
+    ps = [subprocess.Popen([sys.executable, "-c", _W27, str(LIB / "improvement_db.py"), str(p), "20"], stdout=subprocess.PIPE,
+                           text=True, creationflags=nowin, env=env) for _ in range(4)]
+    outs = [x.communicate(timeout=180)[0].split() for x in ps]
+    assert all(r.startswith("ok") or r == "spooled" for o in outs for r in o)
+    import importlib.util as iu
+    spec = iu.spec_from_file_location("sdb_imp27c", LIB / "state_db.py")
+    sdb = iu.module_from_spec(spec)
+    spec.loader.exec_module(sdb)
+    sdb.spool_drain(p, budget=10)
+    seqs = sorted(r[0] for r in sqlite3.connect(str(p)).execute("SELECT day_seq FROM measurements WHERE kind='c'"))
+    assert seqs == list(range(1, 81))
