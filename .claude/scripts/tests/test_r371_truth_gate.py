@@ -512,3 +512,13 @@ def test_r375_negation_applies_per_claim_segment():
     """줄 어딘가의 «없음» 이 같은 줄의 다른 CI 성공 주장까지 면제하지 않는다 (· ; | 구간 단위)."""
     assert _ci("- 원격 증거 없음 · CI PASS")                                  # 다른 구간의 성공 주장은 판정
     assert not _ci("- CI PASS 증거 없음")                                     # 같은 구간 부정 = 주장 아님
+
+
+def test_r375_unchanged_claim_with_changed_adjacent_evidence_is_rechecked():
+    """abd6da1a 검토: 주장 줄은 같고 바로 아래 증거 줄(SHA·run 링크)만 바뀌면 다시 판정 (과거 보존 생략은 주장+앞뒤 모두 불변일 때만)."""
+    prev = "## 절\n- CI 성공\n  - 근거 abcdef1 https://github.com/o/r/actions/runs/111\n"
+    same = prev
+    changed = "## 절\n- CI 성공\n  - 근거 abcdef1 https://github.com/o/r/actions/runs/222\n"   # 실패 run 으로 바뀜
+    assert not _ci(same, known=prev)
+    got = _ci(changed, known=prev)
+    assert got and "결론" in got[0], got

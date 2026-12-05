@@ -28,10 +28,12 @@ def _run(cmd, cwd, timeout=None):
     #   시간 초과면 프로세스 트리 전체 종료 (Windows taskkill /T · POSIX 새 세션 killpg) · 창 플래그는 정본 child_creationflags
     from _common import child_creationflags
     posix = os.name != "nt"
+    import time as _time
+    start = _time.monotonic()                     # abd6da1a 검토: 예산은 프로세스 시작 전부터 (생성 지연 포함)
     p = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, shell=False, stdin=subprocess.DEVNULL,
                          creationflags=0 if posix else child_creationflags(), start_new_session=posix)
     try:
-        out, err = p.communicate(timeout=timeout)
+        out, err = p.communicate(timeout=None if timeout is None else max(0.0, timeout - (_time.monotonic() - start)))
     except subprocess.TimeoutExpired:
         # R375 0e15bbec 검토: 25+10+5초가 디스패처 30초를 넘던 것 → 정리 예산 5초(taskkill)+회수 2초 · 상한 20초와 합쳐 최대 27초
         cleaned = _kill_tree(p)
@@ -54,7 +56,7 @@ def _kill_tree(p) -> bool:
             from _common import child_creationflags
             r = subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True, timeout=5,
                                stdin=subprocess.DEVNULL, creationflags=child_creationflags())
-            ok = r.returncode == 0 or p.poll() is not None   # 자식이 먼저 끝나 «찾을 수 없음» 이어도 직계는 종료
+            ok = r.returncode == 0   # abd6da1a 검토: 직계가 먼저 끝나 taskkill 이 «찾을 수 없음» 이면 손자 생존을 배제 못함 → 미확인
         else:
             import signal
             os.killpg(p.pid, signal.SIGKILL)

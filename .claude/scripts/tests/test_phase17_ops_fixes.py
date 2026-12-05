@@ -1117,12 +1117,15 @@ def _logger_script():
     return m
 
 
-def test_r375_record_edit_bounded_utc_normalized(tmp_path):
+def test_r375_record_edit_bounded_utc_normalized(tmp_path, monkeypatch):
     import re
     import sqlite3
     m = _logger_script()
     db = tmp_path / "orca.db"
     sqlite3.connect(db).close()
+    # R375 abd6da1a CI 검토: 즉시 기록·재생 계약은 그 단계에만 충분한 예산을 명시해 결정적으로
+    #   (느린 러너에서 0.5초를 본 기록이 다 써 'spooled'·재생 생략) · 잠금 단계는 기본 예산 그대로
+    monkeypatch.setenv("ORCA_HOOK_DB_TIMEOUT", "5")
     a1, a2 = ("C:\\X\\a.py", "c:/x/./a.py") if os.name == "nt" else ("/x/a.py", "/x/./a.py")   # 플랫폼별 동등 표기
     assert m.record_edit(a1, db_path=db) == "ok"
     assert m.record_edit(a2, db_path=db) == "ok"                             # 같은 파일 다른 표기 → 같은 경로로 셈
@@ -1133,6 +1136,7 @@ def test_r375_record_edit_bounded_utc_normalized(tmp_path):
     assert [r[2] for r in rows] == [1, 2] and len({r[1] for r in rows}) == 1
     assert all(r[3] is None for r in rows)                                    # 반복 수정만으로 재질의 단정 X
     assert rows[1][4] == "repeat_edit_1h" and re.fullmatch(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d", rows[0][0])   # UTC 한 형식
+    monkeypatch.delenv("ORCA_HOOK_DB_TIMEOUT", raising=False)                # 잠금 단계 = 기본 예산 0.5초
     lock = sqlite3.connect(db, isolation_level=None)
     lock.execute("BEGIN EXCLUSIVE")                                           # 다른 쪽이 DB 를 잠금
     try:
@@ -1142,6 +1146,7 @@ def test_r375_record_edit_bounded_utc_normalized(tmp_path):
     finally:
         lock.execute("ROLLBACK")
         lock.close()
+    monkeypatch.setenv("ORCA_HOOK_DB_TIMEOUT", "5")                         # 재생 계약 단계 = 충분한 예산
     assert m.record_edit("C:/x/c.py", db_path=db) == "ok+replay1"              # 다음 성공 때 스풀분 이어 씀
     assert not (tmp_path / "hook-db-spool.jsonl").exists()
     assert m.record_edit("", db_path=db) == "skip:경로 없음"
@@ -1223,6 +1228,7 @@ def test_r375_hook_db_writes_bounded_under_lock(tmp_path, monkeypatch):
     finally:
         lock.execute("ROLLBACK")
         lock.close()
+    monkeypatch.setenv("ORCA_HOOK_DB_TIMEOUT", "5")                         # abd6da1a CI 검토: 재생 계약 단계만 충분한 예산 (잠금 단계는 기본)
     out["audit_file_write"].log_action("write", str(tmp_path / "x.py"), "t")
     assert sqlite3.connect(db).execute("SELECT COUNT(*) FROM file_audit").fetchone()[0] == 2   # 잠금 중 1건은 스풀 → 이번에 함께 반영 (유실 0)
 
@@ -1263,7 +1269,7 @@ def test_r375_bounded_session_total_deadline_and_spool_integrity(tmp_path):
     (d / "00000000000000000001-x.json").write_text("{broken", encoding="utf-8")
     (d / "00000000000000000002-x.json").write_text(json.dumps(
         {"id": "e2", "ops": [["DELETE FROM t", []]]}), encoding="utf-8")   # 재생 허용 안 됨
-    assert m.bounded_insert(db, "t", [("INSERT INTO t VALUES(?)", [99])]).startswith("ok+replay1")
+    assert m.bounded_insert(db, "t", [("INSERT INTO t VALUES(?)", [99])], budget=5).startswith("ok+replay1")   # abd6da1a CI 검토: 재생 계약 = 충분한 예산 명시
     assert sqlite3.connect(db).execute("SELECT COUNT(*) FROM t").fetchone()[0] == 6
     held = sorted(x.name for x in (d / "held").iterdir())
     assert len(held) == 2 and not list(d.glob("*.json"))                    # 손상·비허용은 지우지 않고 held/ 보존 (앞을 막지 않음)
@@ -1356,7 +1362,7 @@ def test_r375_spool_replay_cursor_no_fixed_prefix_starvation(tmp_path):
         (d / (".tmp-%06d" % i)).write_text("{")
     _t_spool_one(m, db, 5)
     for x in (100, 101, 102):
-        m.bounded_insert(db, "t", [("INSERT INTO t VALUES(?)", [x])])
+        m.bounded_insert(db, "t", [("INSERT INTO t VALUES(?)", [x])], budget=5)   # abd6da1a CI 검토: 재생 계약 = 충분한 예산 명시 (느린 러너에서 재생 생략 → 5 미반영)
     assert 5 in _t_rows(db), _t_rows(db)
     assert len(list(d.glob(".tmp-*"))) == m.SPOOL_SCAN_MAX + 1          # 젊은 임시 파일은 그대로 (지우지 않음)
 
@@ -2459,3 +2465,44 @@ def test_r375_ping_pong_locked_db_spools_then_replays_exactly_once(tmp_path, mon
     assert _sdb.spool_drain(db, budget=5)["status"] == "empty"               # 재소비해도 중복 없음
     log = tmp_path / ".claude" / "logs" / "anti-ping-pong.log"
     assert not log.exists() or "미저장" not in log.read_text(encoding="utf-8")
+
+
+def test_r375_slow_runner_eventual_exactly_once(tmp_path, monkeypatch):
+    """R375 abd6da1a CI 검토: 느린 환경 계약 — 기본 예산을 본 기록이 다 써 재생이 생략돼도(최소 예산 0.05초 모사) 명시 소비(spool_drain)
+    뒤에는 정확히 한 번 반영 (유실·중복 0 · 값 보존). 즉시 계약(위 시험들)과 분리."""
+    m = _sdb_mod()
+    db = tmp_path / "orca.db"
+    c = sqlite3.connect(db)
+    c.execute("CREATE TABLE t(x)")
+    c.commit()
+    c.close()
+    lock = sqlite3.connect(db, isolation_level=None)
+    lock.execute("BEGIN EXCLUSIVE")
+    try:
+        rs = [m.bounded_insert(db, "t", [("INSERT INTO t VALUES(?)", [i])], budget=0.05) for i in range(3)]
+    finally:
+        lock.execute("ROLLBACK")
+        lock.close()
+    assert rs == ["spooled"] * 3
+    r = m.bounded_insert(db, "t", [("INSERT INTO t VALUES(?)", [9])], budget=0.05)   # 느린 러너: 재생 여유 없음 가능
+    assert r.startswith("ok") or r == "spooled", r
+    assert m.spool_drain(db, budget=30)["status"] in ("drained", "empty")
+    rows = sorted(x[0] for x in sqlite3.connect(db).execute("SELECT x FROM t"))
+    assert rows == [0, 1, 2, 9], rows                                         # 정확히 한 번
+    assert m.spool_drain(db, budget=5)["status"] == "empty"
+
+
+def test_r375_kill_tree_reports_unverified_when_child_exited_first(monkeypatch):
+    """abd6da1a 검토: taskkill 이 실패(직계가 먼저 끝나 «찾을 수 없음» 포함)하면 손자 생존을 배제 못함 → False(정리 미확인)."""
+    import subprocess as sp
+    import types
+    pw = _pwp_mod()
+    done = types.SimpleNamespace(pid=999999, poll=lambda: 0, kill=lambda: None)
+    if os.name == "nt":
+        monkeypatch.setattr(sp, "run", lambda *a, **k: types.SimpleNamespace(returncode=128))
+        assert pw._kill_tree(done) is False
+        monkeypatch.setattr(sp, "run", lambda *a, **k: types.SimpleNamespace(returncode=0))
+        assert pw._kill_tree(done) is True
+    else:
+        monkeypatch.setattr(os, "killpg", lambda *a: (_ for _ in ()).throw(ProcessLookupError()))
+        assert pw._kill_tree(done) is False

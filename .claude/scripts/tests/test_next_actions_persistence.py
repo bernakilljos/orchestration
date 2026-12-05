@@ -497,3 +497,38 @@ def test_r375_replace_denied_keeps_new_content_in_pending_file(tmp_path, monkeyp
     assert not list(st.glob("next-actions.md.tmp.*"))
     log = (tmp_path / ".claude" / "logs" / "next-actions-unsaved.log").read_text(encoding="utf-8")
     assert pend[0].name in log
+
+
+def test_r375_pending_unique_ids_idempotent_recovery_and_conflict(tmp_path, monkeypatch):
+    """abd6da1a 검토: ① 같은 초·같은 pid 두 번 실패 → 보류 파일 2개(고유 ID) ② 교체 가능해진 뒤 다른 블록 갱신 = 보류 먼저 반영(기준 해시 일치)
+    후 새 변경 · 지시 누락·중복 0 · 보류 삭제 ③ 이후 정본이 바뀐 보류 = 충돌 → 반영 안 함·보존·resume 경고 ④ 보류 쓰기 실패 = 새 내용 임시 파일 남김."""
+    m = _load_module(tmp_path, monkeypatch)
+    st = tmp_path / ".claude" / "state"
+    st.mkdir(parents=True, exist_ok=True)
+    m.OUT.write_text("# 수동 지시\n기존 지시\n", encoding="utf-8")
+    real = m.os.replace
+    deny = {"on": True}
+    monkeypatch.setattr(m.os, "replace", lambda a, b: (_ for _ in ()).throw(PermissionError("공유 위반")) if deny["on"] and str(b) == str(m.OUT) else real(a, b))
+    monkeypatch.setattr(m.time, "sleep", lambda s: None)
+    real_sf = m.time.strftime                                                          # 같은 초 고정 (재귀 방지 · 원래 함수 보관)
+    monkeypatch.setattr(m.time, "strftime", lambda f, *a: "20261205T000000" if f == "%Y%m%dT%H%M%S" else real_sf(f, *a))
+    assert m.update(lambda mn, b: (mn + "\n지시 A", b), "manual") is False
+    assert m.update(lambda mn, b: (mn + "\n지시 B", b), "manual") is False
+    pend = [p for p in m.pending_files() if not p.name.endswith(".w")]
+    assert len(pend) == 2 and len({p.name for p in pend}) == 2                       # ① 고유 이름
+    assert "보류 저장 2건" in m.resume_text(3600)
+    deny["on"] = False
+    assert m.set_block("goals", "목표 G") is True                                      # ② 보류 1건 반영 후 새 변경
+    t = _utf8(m.OUT)
+    assert t.count("지시 A") + t.count("지시 B") == 1 and "목표 G" in t and t.count("기존 지시") == 1
+    left = [p for p in m.pending_files() if not p.name.endswith(".w")]
+    assert len(left) == 1                                                             # ③ 둘째는 기준이 달라져 충돌 → 보존
+    assert "보류 저장 1건" in m.resume_text(3600)
+    assert m.set_block("goals", "목표 H") is True
+    assert len([p for p in m.pending_files() if not p.name.endswith(".w")]) == 1        # 충돌은 계속 보존 (임의 반영 X)
+    # ④ 보류 쓰기 실패
+    deny["on"] = True
+    monkeypatch.setattr(m, "_write_pending", lambda *a: (_ for _ in ()).throw(OSError("디스크")))
+    assert m.update(lambda mn, b: (mn + "\n지시 C", b), "manual") is False
+    kept = list(st.glob("next-actions.md.unsaved.*"))
+    assert len(kept) == 1 and "지시 C" in _utf8(kept[0])

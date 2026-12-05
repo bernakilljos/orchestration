@@ -287,6 +287,70 @@ def _mark_saved(label: str) -> None:
         pass
 
 
+def pending_files() -> list:
+    return sorted(OUT.parent.glob(f"{OUT.name}.pending.*"))
+
+
+def _write_pending(tmp: Path, before: bytes, label: str) -> Path:
+    """보류 저장 1건 = JSON {id, base_sha(교체 직전 정본 해시), label, at, text(새 완전한 내용)} · 새 이름으로 원자 이름 바꾸기."""
+    import uuid
+    eid = uuid.uuid4().hex[:12]
+    pend = OUT.with_name(f"{OUT.name}.pending.{time.strftime('%Y%m%dT%H%M%S')}.{os.getpid()}.{eid}")
+    side = pend.with_name(pend.name + ".w")
+    rec = {"id": eid, "base_sha": _sha(before), "label": label, "at": time.time(), "text": tmp.read_text(encoding="utf-8")}
+    side.write_text(json.dumps(rec, ensure_ascii=False), encoding="utf-8")
+    os.replace(side, pend)
+    tmp.unlink(missing_ok=True)
+    return pend
+
+
+def _keep_unsaved_tmp(tmp: Path) -> str:
+    """보류 저장마저 실패하면 새 내용 임시 파일을 지우지 않고 고유 이름으로 남김 (같은 pid 다음 갱신이 덮지 않게)."""
+    import uuid
+    keep = OUT.with_name(f"{OUT.name}.unsaved.{uuid.uuid4().hex[:12]}")
+    try:
+        os.replace(tmp, keep)
+        return keep.name
+    except OSError:
+        return tmp.name
+
+
+def _recover_pending() -> int:
+    """잠금 안에서 보류 저장을 시간순으로 · 기준 해시 == 지금 정본 해시일 때만 원자 교체로 반영하고 보류 파일 삭제 (멱등).
+    다르면(이후 정본이 바뀜 = 충돌) 반영하지 않고 보존 → 다음 세션 경고가 알림 (임의 병합·덮어쓰기 X). 반환 = 반영 건수."""
+    n = 0
+    try:
+        cur = _read_bytes_retry(OUT) or b""
+    except OSError:
+        return 0
+    for pf in pending_files():
+        if pf.name.endswith(".w"):
+            continue
+        try:
+            rec = json.loads(pf.read_text(encoding="utf-8"))
+            if not isinstance(rec, dict) or "text" not in rec:
+                continue
+        except (OSError, ValueError):
+            continue                                   # 옛 형식·손상 = 보존 (지우지 않음)
+        if rec.get("base_sha") != _sha(cur):
+            continue                                   # 충돌 = 보존
+        t2 = OUT.with_name(f"{OUT.name}.tmp.{os.getpid()}")
+        try:
+            t2.write_text(rec["text"], encoding="utf-8")
+            os.replace(t2, OUT)
+        except OSError:
+            t2.unlink(missing_ok=True)
+            break                                      # 아직 교체 거부 = 다음 기회에
+        pf.unlink(missing_ok=True)
+        _mark_saved(str(rec.get("label") or "?"))
+        n += 1
+        try:
+            cur = _read_bytes_retry(OUT) or b""
+        except OSError:
+            break
+    return n
+
+
 def update(mutate, label: str = "?") -> bool:
     """mutate(manual, blocks) -> (manual, blocks). 잠금 안에서 최신 내용 위에 적용. 실패 = False + 미저장 기록.
     label = 바꾸는 블록 이름 (answer·goals·collab·manual) — 성공 시 그 블록의 마지막 성공 시각 기록."""
@@ -296,6 +360,7 @@ def update(mutate, label: str = "?") -> bool:
         _unsaved("잠금 대기 초과", label)
         return False
     try:
+        _recover_pending()   # abd6da1a 검토: 지난 보류 저장을 기준 해시가 맞을 때만 먼저 반영 (멱등 · 충돌은 보존)
         for _ in range(3):
             try:
                 before = _read_bytes_retry(OUT) or b""
@@ -336,13 +401,13 @@ def update(mutate, label: str = "?") -> bool:
             # R375 0e15bbec 검토: 종전 제자리 덮어쓰기(r+b·truncate)는 원자성이 없어 중간 종료·디스크 오류 때 부분 내용이 보일 수 있었다 →
             #   제거 · 정본은 원자 교체로만 바꾼다 · 교체가 끝내 거부되면 새 완전한 내용을 보류 파일(next-actions.md.pending.<시각>.<pid>)로
             #   원자 이름 바꾸기로 보존(내구성 · 지시 유실 0) · 정본은 기존 그대로 · 미저장 기록에 보류 파일 경로 · 다음 세션 경고에 표시
-            pend = OUT.with_name(f"{OUT.name}.pending.{time.strftime('%Y%m%dT%H%M%S')}.{os.getpid()}")
+            #   abd6da1a 검토: 이름에 고유 ID(같은 초·같은 pid 충돌 방지) · 기준 해시·블록 라벨·새 내용 보존 → 다음 갱신이 잠금 아래 멱등 복구 ·
+            #   보류 쓰기 실패 = 새 내용 임시 파일을 지우지 않고 증거로 남김(명시 실패)
             try:
-                os.replace(tmp, pend)
+                pend = _write_pending(tmp, before, label)
                 kept = f" · 새 내용 보존: {pend.name}"
             except OSError:
-                tmp.unlink(missing_ok=True)
-                kept = " · 보류 파일 보존도 실패"
+                kept = f" · 보류 파일 보존 실패 — 새 내용 임시 파일 남김: {_keep_unsaved_tmp(tmp)}"
             print(f"[next-actions] 파일 교체가 계속 거부돼 정본은 기존 내용 유지{kept}", file=sys.stderr)
             _unsaved(f"파일 교체 거부(공유 위반) 재시도 소진{kept}", label)
             return False
@@ -415,6 +480,10 @@ def resume_text(max_age_sec: float) -> str:
     warn = unsaved_since_last_write()
     if warn:   # R375 리뷰(b9c3a8a9 검토): 저장 실패를 다음 세션이 자동으로 이어받음 — 아래 목록이 지난 세션 마지막 상태보다 오래됐을 수 있음
         out.append(_unsaved_warning(warn))
+    pend = [p.name for p in pending_files() if not p.name.endswith(".w")]
+    if pend:   # abd6da1a 검토: 반영 못 한 보류 저장(교체 거부 지속 또는 이후 정본 변경 = 충돌)은 완료가 아님 — 직접 확인 필요
+        out.append("### ⚠ 반영 안 된 보류 저장 %d건 (%s) — 다음 저장 때 기준이 같으면 자동 반영 · 다르면 충돌이라 내용 확인 후 수동 반영"
+                   % (len(pend), ", ".join(pend[:3])))
     if manual.strip():
         out.append("### 수동 작업 지시 (사람이 남김 · 오래돼도 유지)\n" + manual.strip())
     try:

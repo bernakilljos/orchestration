@@ -749,8 +749,15 @@ def truth_violations(text: str, installed=None, exists=os.path.exists, gate_stat
     if status == "PASS" and (gate_status.lower() == "running" or body_running):
         out.append("회귀 게이트가 RUNNING(진행 중)인데 상태 PASS")
     slug = None
+    # abd6da1a 검토: 주장 줄이 그대로여도 앞뒤 증거 줄(SHA·링크)이 바뀌면 다시 판정 — 주장+앞뒤 줄 모두 변하지 않았을 때만 생략
+    #   (빈 줄·머리 구분선·제목 줄은 증거가 아니므로 이웃 판정에서 제외)
+    def _evidence_neighbor(j):
+        t = lines[j].strip()
+        return bool(t) and t != "---" and not t.startswith("#")
+    ci_known = {k for k in known_idx
+                if all(j in known_idx for j in (k - 1, k + 1) if 0 <= j < len(lines) and _evidence_neighbor(j))}
     for i, ln in enumerate(lines):
-        if i not in known_idx and _ci_claim_not_negated(ln):
+        if i not in ci_known and _ci_claim_not_negated(ln):
             # 실행 번호·링크가 앞뒤 줄에 있어도 증거로 인정 (단 그 줄이 다른 CI 주장이 아닐 때만 — _ci_claim_violation)
             if slug is None:
                 slug = (repo_slug if repo_slug is not None else _origin_slug()).lower()
