@@ -1,0 +1,327 @@
+"""개선 전용 DB + RAG (R375 12-05 사용자 합의 24·25 · 사용자 승인 예외로 신설 — 기존 이력 orca.db 와 논리·물리 분리).
+
+왜 따로: orca.db 는 대화·감사·작업 이력 정본이라 스키마를 바꾸지 않는다(운영 DB 변경 승인 경계). 개선 가설·전후 측정·검증·부작용·
+롤백을 한곳에 모아 «검증된 근거만» 다시 꺼내 쓰려면 별도 경량 저장소가 필요하다. SQLite + FTS5 (상주 서버·벡터 모델 없음).
+
+위치: <프로젝트>/.claude/state/improvement/improvement.db (PC·솔루션별 독립 · ORCH_IMPROVEMENT_DB 로 바꿀 수 있음).
+  하위 폴더인 이유: state_db 스풀 폴더가 DB 옆에 생기므로 orca.db 와 같은 폴더면 두 DB 의 스풀이 섞인다.
+
+계약
+- 측정(24): record_measure → state_db.bounded_insert(stream="improvement_measure") 재사용 (FIFO·ACK·멱등·복구 · 실패해도 스풀 · 호출자 비차단).
+  미측정 = value NULL · wall_sec(벽시계) 와 task_sec(작업별) 분리 · 비밀 원문·프롬프트 원문 수집 X (텍스트는 redact.mask).
+- 개선(25): add_improvement → proposed · set_result 로 verified/failed/rolled_back · invalidate 로 무효화(오래된·상충 근거).
+  같은 제목·같은 적용 조건의 실패 개선은 다시 등록 거부(재추천 방지 · 조건이 다르면 허용).
+- 검색(RAG): search = FTS5 bm25 + 상태 verified 만 «추천» · failed/rolled_back 은 «피할 것» 으로 따로 · 환경·버전 일치 가산 ·
+  결과마다 출처 ID·증거 SHA·검증 시각·이유 · current_pass 는 항상 False (과거 결과 ≠ 현재 PASS · 현재 코드에서 다시 검증).
+  검색마다 retrieval_log(질의 해시·반환 ID·소요 ms·추정 토큰) · mark_applied 로 실제 적용/오적용 기록 → stats 의 적중률.
+  ORCH_IMPROVEMENT_RAG=0 이면 검색 비활성 (효과 없으면 끌 수 있음).
+- 운영: 스키마 버전·마이그레이션(meta.schema_version) · backup(SQLite 온라인 백업) · prune 은 명시 호출만(측정 행 상한 초과분 오래된 순).
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import sqlite3
+import sys
+import time
+from pathlib import Path
+from typing import Optional
+
+_LIB = Path(__file__).resolve().parent
+SCHEMA_VERSION = 1
+MAX_MEASURES = 200_000                  # 측정 행 상한 (prune 명시 호출 때만 오래된 순 정리)
+MAX_TEXT = 4000                         # 텍스트 칸 상한 (검색 비용·용량 묶음)
+STATUSES = ("proposed", "verified", "failed", "rolled_back", "invalidated")
+
+_DDL = [
+    "CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)",
+    "CREATE TABLE IF NOT EXISTS measurements (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, kind TEXT NOT NULL, "
+    "task_type TEXT, env TEXT, version_sha TEXT, unit TEXT, value REAL, wall_sec REAL, task_sec REAL, n INTEGER, "
+    "source TEXT, evidence_sha TEXT, note TEXT)",
+    "CREATE INDEX IF NOT EXISTS ix_meas_kind_at ON measurements(kind, at)",
+    "CREATE TABLE IF NOT EXISTS improvements (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, updated_at TEXT, "
+    "title TEXT NOT NULL, hypothesis TEXT, method TEXT, conditions TEXT, env TEXT, version_sha TEXT, status TEXT NOT NULL, "
+    "baseline_ref TEXT, after_ref TEXT, effect TEXT, side_effects TEXT, evidence_sha TEXT, verified_at TEXT, reason TEXT, "
+    "superseded_by INTEGER)",
+    "CREATE INDEX IF NOT EXISTS ix_imp_status ON improvements(status)",
+    # 독립 FTS5 표 (rowid = improvements.id) — 외부 콘텐츠형에 일반 DELETE 를 쓰면 색인이 손상됨 (12-05 시험 «disk image is malformed»)
+    "CREATE VIRTUAL TABLE IF NOT EXISTS improvements_fts USING fts5(title, hypothesis, method, conditions, effect)",
+    "CREATE TABLE IF NOT EXISTS retrieval_log (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, query_sha TEXT, "
+    "returned TEXT, avoided TEXT, applied TEXT, misapplied TEXT, ms REAL, est_tokens INTEGER)",
+]
+
+
+def db_path(root: Optional[Path] = None) -> Path:
+    env = os.environ.get("ORCH_IMPROVEMENT_DB")
+    if env:
+        return Path(env)
+    base = Path(root) if root else _LIB.parents[2]
+    return base / ".claude" / "state" / "improvement" / "improvement.db"
+
+
+def _now() -> str:
+    return time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime())
+
+
+def _clean(t, limit: int = MAX_TEXT) -> Optional[str]:
+    """비밀 가림(정본 redact.mask) + 길이 상한 · None 유지."""
+    if t is None:
+        return None
+    if str(_LIB) not in sys.path:
+        sys.path.insert(0, str(_LIB))
+    import redact
+    return redact.mask(str(t))[:limit]
+
+
+def connect(path: Optional[Path] = None) -> sqlite3.Connection:
+    p = Path(path) if path else db_path()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    c = sqlite3.connect(str(p), timeout=5)
+    c.execute("PRAGMA journal_mode=WAL")
+    init(c)
+    return c
+
+
+def init(c: sqlite3.Connection) -> int:
+    """스키마 준비 + 마이그레이션 (새 판은 아래 _MIGRATIONS 에 순서대로 추가 · 내려가는 마이그레이션 X)."""
+    for s in _DDL:
+        c.execute(s)
+    row = c.execute("SELECT v FROM meta WHERE k='schema_version'").fetchone()
+    cur = int(row[0]) if row else 0
+    for ver, stmts in _MIGRATIONS:
+        if ver > cur:
+            for s in stmts:
+                c.execute(s)
+            cur = ver
+    c.execute("INSERT OR REPLACE INTO meta(k, v) VALUES('schema_version', ?)", (str(max(cur, SCHEMA_VERSION)),))
+    c.commit()
+    return max(cur, SCHEMA_VERSION)
+
+
+_MIGRATIONS: list = [(1, [])]           # 1 = 위 _DDL (최초판)
+
+
+# ── 24 측정 수집 (훅·작업 경로 · 비차단) ─────────────────────────────────────────────
+
+def record_measure(kind: str, value: Optional[float], unit: str = "", task_type: str = "", env: str = "",
+                   version_sha: str = "", wall_sec: Optional[float] = None, task_sec: Optional[float] = None, n: int = 1,
+                   source: str = "", evidence_sha: str = "", note: str = "", path: Optional[Path] = None,
+                   budget: Optional[float] = None) -> str:
+    """측정 1건 — 기존 FIFO·ACK 경로(state_db.bounded_insert · 흐름 improvement_measure) 재사용.
+    value None = 미측정(NULL) · 실패해도 스풀(내구 접수) · 반환 = bounded_insert 결과('ok*'·'spooled'·...)."""
+    import math
+    if value is not None and not (isinstance(value, (int, float)) and math.isfinite(value)):
+        value = None                    # NaN·Inf·문자 = 미측정 (근거 없는 값 저장 X)
+    p = Path(path) if path else db_path()
+    if not p.exists():
+        connect(p).close()              # 첫 기록 전에 스키마 (bounded_insert 는 DB 가 있어야 기록)
+    if str(_LIB) not in sys.path:
+        sys.path.insert(0, str(_LIB))
+    import state_db
+    return state_db.bounded_insert(p, "improvement_measure", [(
+        "INSERT INTO measurements (at, kind, task_type, env, version_sha, unit, value, wall_sec, task_sec, n, source, "
+        "evidence_sha, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [_now(), _clean(kind, 80), _clean(task_type, 80), _clean(env, 200), _clean(version_sha, 64), _clean(unit, 20), value,
+         wall_sec, task_sec, int(n or 0), _clean(source, 200), _clean(evidence_sha, 64), _clean(note, 500)])],
+        budget=budget, setup=tuple(_DDL[:3]), stream="improvement_measure")
+
+
+# ── 25 개선 기록 ─────────────────────────────────────────────────────────────────
+
+def _norm(t) -> str:
+    return re.sub(r"\s+", " ", str(t or "")).strip().lower()
+
+
+def add_improvement(c: sqlite3.Connection, title: str, hypothesis: str = "", method: str = "", conditions: str = "",
+                    env: str = "", version_sha: str = "", baseline_ref: str = "") -> tuple:
+    """제안 등록 → (id, '') · 같은 제목·같은 조건의 실패/롤백 개선이 있으면 (None, 사유) (재추천 방지)."""
+    for (st, cond, iid) in c.execute("SELECT status, conditions, id FROM improvements WHERE title=?",
+                                     (_clean(_norm(title), 300),)).fetchall():
+        if st in ("failed", "rolled_back") and _norm(cond) == _norm(conditions):
+            return None, f"같은 조건의 실패 개선 #{iid}({st}) — 재등록 거부 (조건을 바꾸면 허용)"
+    cur = c.execute("INSERT INTO improvements (created_at, title, hypothesis, method, conditions, env, version_sha, status, "
+                    "baseline_ref) VALUES (?, ?, ?, ?, ?, ?, ?, 'proposed', ?)",
+                    (_now(), _clean(_norm(title), 300), _clean(hypothesis), _clean(method), _clean(conditions), _clean(env, 200),
+                     _clean(version_sha, 64), _clean(baseline_ref, 500)))
+    iid = cur.lastrowid
+    _fts_sync(c, iid)
+    c.commit()
+    return iid, ""
+
+
+def set_result(c: sqlite3.Connection, iid: int, status: str, after_ref: str = "", effect: str = "", side_effects: str = "",
+               evidence_sha: str = "", reason: str = "") -> str:
+    """검증 결과 기록 — verified 는 증거 SHA·전후 참조 필수 (근거 없는 개선율 X). 반환 '' 또는 거부 사유."""
+    if status not in STATUSES:
+        return f"상태 오류 {status}"
+    if status == "verified" and not (re.fullmatch(r"[0-9a-f]{7,40}", evidence_sha or "") and after_ref):
+        return "verified 는 증거 SHA 와 변경 후 측정 참조가 필요"
+    n = c.execute("UPDATE improvements SET status=?, after_ref=?, effect=?, side_effects=?, evidence_sha=?, reason=?, "
+                  "updated_at=?, verified_at=CASE WHEN ?='verified' THEN ? ELSE verified_at END WHERE id=?",
+                  (status, _clean(after_ref, 500), _clean(effect), _clean(side_effects), _clean(evidence_sha, 64),
+                   _clean(reason, 500), _now(), status, _now(), iid)).rowcount
+    if not n:
+        return f"#{iid} 없음"
+    _fts_sync(c, iid)
+    c.commit()
+    return ""
+
+
+def invalidate(c: sqlite3.Connection, iid: int, reason: str, superseded_by: Optional[int] = None) -> str:
+    """오래된·상충 근거 무효화 (행은 보존 · 추천 대상에서만 빠짐)."""
+    n = c.execute("UPDATE improvements SET status='invalidated', reason=?, superseded_by=?, updated_at=? WHERE id=?",
+                  (_clean(reason, 500), superseded_by, _now(), iid)).rowcount
+    c.commit()
+    return "" if n else f"#{iid} 없음"
+
+
+def _fts_sync(c: sqlite3.Connection, iid: int) -> None:
+    row = c.execute("SELECT title, hypothesis, method, conditions, effect FROM improvements WHERE id=?", (iid,)).fetchone()
+    c.execute("DELETE FROM improvements_fts WHERE rowid=?", (iid,))
+    if row:
+        c.execute("INSERT INTO improvements_fts(rowid, title, hypothesis, method, conditions, effect) VALUES (?, ?, ?, ?, ?, ?)",
+                  (iid, *[x or "" for x in row]))
+
+
+# ── RAG 검색 ───────────────────────────────────────────────────────────────────────
+
+def _fts_query(q: str) -> str:
+    toks = [t for t in re.findall(r"[\w가-힣]+", q or "") if len(t) >= 2][:12]
+    return " OR ".join('"' + t.replace('"', "") + '"' for t in toks)
+
+
+def search(c: sqlite3.Connection, query: str, env: str = "", version_sha: str = "", k: int = 5) -> dict:
+    """검증된 근거만 추천 · 실패·롤백은 «피할 것» · 무효·제안은 제외. 반환 {'recommend','avoid','retrieval_id','ms','disabled'}."""
+    if os.environ.get("ORCH_IMPROVEMENT_RAG", "1") == "0":
+        return {"recommend": [], "avoid": [], "retrieval_id": None, "ms": 0.0, "disabled": True}
+    t0 = time.perf_counter()
+    fq = _fts_query(query)
+    rec, avoid = [], []
+    if fq:
+        rows = c.execute("SELECT i.id, i.title, i.status, i.evidence_sha, i.verified_at, i.env, i.version_sha, i.conditions, "
+                         "i.effect, i.reason, bm25(improvements_fts) FROM improvements_fts JOIN improvements i "
+                         "ON i.id = improvements_fts.rowid WHERE improvements_fts MATCH ? ORDER BY bm25(improvements_fts) "
+                         "LIMIT ?", (fq, max(1, k) * 4)).fetchall()
+        for (iid, title, st, sha, vat, ienv, iver, cond, eff, why, score) in rows:
+            bonus = (0.5 if env and ienv == env else 0) + (0.5 if version_sha and iver == version_sha else 0)
+            item = {"id": iid, "title": title, "status": st, "evidence_sha": sha, "verified_at": vat, "conditions": cond,
+                    "effect": eff, "score": round(-score + bonus, 4), "current_pass": False,
+                    "reason": ("검증된 개선 — 현재 코드·환경에서 다시 검증 후 적용" if st == "verified"
+                               else f"과거 {st} — 같은 조건이면 다시 시도하지 말 것 · {why or ''}".strip())}
+            if st == "verified":
+                rec.append(item)
+            elif st in ("failed", "rolled_back"):
+                avoid.append(item)
+        rec = sorted(rec, key=lambda x: -x["score"])[:k]
+        avoid = avoid[:k]
+    ms = (time.perf_counter() - t0) * 1000
+    est = sum(len(json.dumps(x, ensure_ascii=False)) for x in rec + avoid) // 4
+    cur = c.execute("INSERT INTO retrieval_log (at, query_sha, returned, avoided, ms, est_tokens) VALUES (?, ?, ?, ?, ?, ?)",
+                    (_now(), hashlib.sha256((query or "").encode("utf-8")).hexdigest()[:16],
+                     json.dumps([x["id"] for x in rec]), json.dumps([x["id"] for x in avoid]), round(ms, 3), est))
+    c.commit()
+    return {"recommend": rec, "avoid": avoid, "retrieval_id": cur.lastrowid, "ms": round(ms, 3), "disabled": False}
+
+
+def mark_applied(c: sqlite3.Connection, retrieval_id: int, applied: list, misapplied: list = ()) -> None:
+    """검색 결과 중 실제 적용한 것·잘못 적용(현재 조건에 안 맞음)한 것 기록 → stats 적중률·오적용률."""
+    c.execute("UPDATE retrieval_log SET applied=?, misapplied=? WHERE id=?",
+              (json.dumps(list(applied)), json.dumps(list(misapplied)), retrieval_id))
+    c.commit()
+
+
+def stats(c: sqlite3.Connection) -> dict:
+    st = dict(c.execute("SELECT status, COUNT(*) FROM improvements GROUP BY status").fetchall())
+    rows = c.execute("SELECT returned, applied, misapplied, ms, est_tokens FROM retrieval_log").fetchall()
+    ret = app = mis = 0
+    ms = []
+    for r, a, m, t, _ in rows:
+        ret += len(json.loads(r or "[]"))
+        app += len(json.loads(a or "[]"))
+        mis += len(json.loads(m or "[]"))
+        ms.append(t or 0)
+    judged = sum(1 for _r, a, _m, _t, _e in rows if a is not None)
+    return {"improvements": st, "measurements": c.execute("SELECT COUNT(*) FROM measurements").fetchone()[0],
+            "retrievals": len(rows), "judged": judged, "returned": ret, "applied": app, "misapplied": mis,
+            "hit_rate": (round(app / ret, 3) if ret and judged else None),       # 판정 기록이 없으면 미측정(None)
+            "misapply_rate": (round(mis / ret, 3) if ret and judged else None),
+            "avg_ms": (round(sum(ms) / len(ms), 3) if ms else None),
+            "schema_version": int(c.execute("SELECT v FROM meta WHERE k='schema_version'").fetchone()[0])}
+
+
+# ── 운영 ───────────────────────────────────────────────────────────────────────────
+
+def backup(c: sqlite3.Connection, dst: Path) -> Path:
+    Path(dst).parent.mkdir(parents=True, exist_ok=True)
+    out = sqlite3.connect(str(dst))
+    try:
+        c.backup(out)
+    finally:
+        out.close()
+    return Path(dst)
+
+
+def prune(c: sqlite3.Connection, max_rows: int = MAX_MEASURES) -> int:
+    """명시 호출만 — 측정 행이 상한을 넘은 만큼 오래된 순으로 정리 (개선·검색 기록은 건드리지 않음)."""
+    n = c.execute("SELECT COUNT(*) FROM measurements").fetchone()[0]
+    extra = n - int(max_rows)
+    if extra <= 0:
+        return 0
+    c.execute("DELETE FROM measurements WHERE id IN (SELECT id FROM measurements ORDER BY id LIMIT ?)", (extra,))
+    c.commit()
+    return extra
+
+
+def main(argv: list) -> int:
+    import argparse
+    ap = argparse.ArgumentParser(description="개선 전용 DB + RAG (R375 12-05 사용자 합의 24·25)")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("init")
+    sub.add_parser("stats")
+    a = sub.add_parser("add")
+    a.add_argument("title")
+    a.add_argument("--hypothesis", default="")
+    a.add_argument("--method", default="")
+    a.add_argument("--conditions", default="")
+    a.add_argument("--baseline", default="")
+    r = sub.add_parser("result")
+    r.add_argument("id", type=int)
+    r.add_argument("status", choices=STATUSES)
+    r.add_argument("--after", default="")
+    r.add_argument("--effect", default="")
+    r.add_argument("--side-effects", default="")
+    r.add_argument("--evidence", default="")
+    r.add_argument("--reason", default="")
+    s = sub.add_parser("search")
+    s.add_argument("query")
+    s.add_argument("-k", type=int, default=5)
+    b = sub.add_parser("backup")
+    b.add_argument("dst")
+    ns = ap.parse_args(argv)
+    c = connect()
+    try:
+        if ns.cmd == "init":
+            print(f"schema {stats(c)['schema_version']} · {db_path()}")
+        elif ns.cmd == "stats":
+            print(json.dumps(stats(c), ensure_ascii=False))
+        elif ns.cmd == "add":
+            iid, err = add_improvement(c, ns.title, ns.hypothesis, ns.method, ns.conditions, baseline_ref=ns.baseline)
+            print(err or f"#{iid} proposed")
+            return 1 if err else 0
+        elif ns.cmd == "result":
+            err = set_result(c, ns.id, ns.status, ns.after, ns.effect, ns.side_effects, ns.evidence, ns.reason)
+            print(err or f"#{ns.id} {ns.status}")
+            return 1 if err else 0
+        elif ns.cmd == "search":
+            print(json.dumps(search(c, ns.query, k=ns.k), ensure_ascii=False, indent=1))
+        elif ns.cmd == "backup":
+            print(backup(c, Path(ns.dst)))
+    finally:
+        c.close()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

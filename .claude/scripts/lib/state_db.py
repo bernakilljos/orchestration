@@ -538,10 +538,21 @@ def _clear_attempt(d: Path, eid) -> None:
       pass
 
 
-def _apply_one(sess: "BoundedSession", db_path, d: Path, name: str) -> str:
+def _apply_one(sess: "BoundedSession", db_path, d: Path, name: str, before_park=None) -> str:
   """스풀 이벤트 1건 반영 — 'applied' | 'dup'(이미 반영 · SQL 재실행 X) | 'gone'(다른 소비자가 가져감) |
   'wait'(잠금 경합·예산 소진 = 배압 · 횟수 안 셈) | 'retry'(일시 실패 · 횟수 셈) | 'failed'(영구 실패·재시도 상한 · failed/ 격리) |
-  'held'(손상·허용 밖 · held/ 보존). 반영 증거(hook_spool_applied)는 이벤트 SQL 과 같은 트랜잭션 (커밋 직후 ACK 전 종료도 중복 0)."""
+  'held'(손상·허용 밖 · held/ 보존). 반영 증거(hook_spool_applied)는 이벤트 SQL 과 같은 트랜잭션 (커밋 직후 ACK 전 종료도 중복 0).
+  before_park(종류, 사유) → bool: 순서 흐름은 격리 «전에» 막힘 표시를 내구 기록 · False 면 격리하지 않고 원래 이름으로 되돌려 'wait'
+  (0bf5acf1 검토: 격리 → 표시 순서면 그 사이 종료·표시 실패 때 후속이 앞 실패를 건너뜀)."""
+
+  def _guard(kind, why):
+    if before_park is None or before_park(kind, why):
+      return True
+    try:
+      os.replace(inf, src)
+    except OSError:
+      pass                                 # 남은 .inflight 는 흐름 소비가 머리 확정 불가로 보고 멈춤 (건너뛰지 않음)
+    return False
   src, inf = d / name, d / (name[:-5] + ".inflight")
   try:
     os.replace(src, inf)
@@ -554,6 +565,8 @@ def _apply_one(sess: "BoundedSession", db_path, d: Path, name: str) -> str:
   except (OSError, ValueError):
     rec = None
   if not _valid_event(rec):
+    if not _guard("held", "손상·크기 초과·허용 밖 문장"):
+      return "wait"
     _park(db_path, inf, "held", "손상·크기 초과·허용 밖 문장 (아무것도 실행 안 함)")
     return "held"
   dup = False
@@ -595,6 +608,8 @@ def _apply_one(sess: "BoundedSession", db_path, d: Path, name: str) -> str:
       err = f"일시 실패 재시도 상한 {SPOOL_RETRY_MAX}회 초과 {type(e).__name__}: {e}"
     else:
       err = f"영구 오류 {type(e).__name__}: {e}"
+    if not _guard("failed", err):
+      return "wait"
     _park(db_path, inf, "failed", err)
     _record_error(db_path, d, name, err)
     _clear_attempt(d, rec["id"])
@@ -634,17 +649,35 @@ def _stream_blocked(d: Path, s: str):
     return {"error": "표시 파일 읽기 실패 — 막힘으로 간주"}
 
 
-def _block_stream(db_path, d: Path, s: str, name: str, why: str) -> None:
+def _block_stream(db_path, d: Path, s: str, name: str, why: str) -> bool:
+  """막힘 표시를 내구 기록(fsync → 원자 교체) — 반환 = 성공. 0bf5acf1 검토: 격리를 먼저 하고 표시를 나중에 쓰면 그 사이 종료·ENOSPC 때
+  후속이 앞 실패를 건너뛰었다 → 호출부(_apply_one before_park)가 표시 성공 뒤에만 격리 · 실패면 머리를 제자리에 둠(fail closed)."""
   try:
     p = d / "blocked" / f"{s}.json"
     p.parent.mkdir(exist_ok=True)
     tmp = p.with_name(p.name + ".tmp")
-    tmp.write_text(json.dumps({"stream": s, "event": name, "reason": why, "at": time.strftime("%Y-%m-%d %H:%M:%S")},
-                              ensure_ascii=False), encoding="utf-8")
+    with open(tmp, "w", encoding="utf-8") as f:
+      f.write(json.dumps({"stream": s, "event": name, "reason": why, "at": time.strftime("%Y-%m-%d %H:%M:%S")},
+                         ensure_ascii=False))
+      f.flush()
+      os.fsync(f.fileno())
     os.replace(tmp, p)
-    _spool_diag(db_path, f"흐름 {s} 막힘 — {name} 격리 · 뒤 이벤트 대기 (표시 blocked/{s}.json 확인·해결 뒤 지우면 재개) · {why}")
+    _spool_diag(db_path, f"흐름 {s} 막힘 — {name} 격리 · 뒤 이벤트 대기 (해결 뒤 spool_unblock 또는 blocked/{s}.json 삭제로 재개) · {why}")
+    return True
   except OSError as e:
-    _spool_diag(db_path, f"흐름 {s} 막힘 표시 실패 {type(e).__name__} — 소비자는 이번 회차 이 흐름 중단")
+    _spool_diag(db_path, f"흐름 {s} 막힘 표시 실패 {type(e).__name__} — 격리하지 않고 머리를 제자리에 둠 (다음 회차 재시도)")
+    return False
+
+
+def spool_unblock(db_path, stream: str) -> bool:
+  """운영자 해제 — 막힌 흐름 표시 삭제 (격리 원본·오류 원문은 failed/·held/ 에 그대로 보존). 반환 = 표시가 있었고 지움."""
+  if not _stream_ok(stream):
+    raise ValueError(f"stream 이름 형식 오류: {stream!r}")
+  try:
+    os.unlink(spool_dir(db_path) / "blocked" / f"{stream}.json")
+    return True
+  except FileNotFoundError:
+    return False
 
 
 def _seq_of(name: str) -> int:
@@ -702,20 +735,31 @@ def _next_seq(d: Path, s: str, floor: int = 0) -> int:
   return n
 
 
-def _sequence_intake(d: Path, s: str, floor: int) -> int:
+def _sequence_intake(d: Path, s: str, floor: int, deadline: Optional[float] = None):
   """흐름 잠금 보유자만 — 보이는 순번 전 접수(i~)를 접수 시각 순으로 순번 부여 (자기 순번보다 먼저).
   12-05 실측: 소비자만 부여하면 잠금 대기 초과로 i~ 접수된 앞 이벤트가 같은 프로세스의 다음 이벤트(o~)보다 큰 순번을 받아
-  순서가 뒤집혔다 (6 프로세스×25건 · 한 프로세스 안 0,2,3,1). 반환 = 마지막 부여 순번(없으면 floor)."""
+  순서가 뒤집혔다 (6 프로세스×25건 · 한 프로세스 안 0,2,3,1).
+  0bf5acf1 검토: 나열·정렬·순번별 fsync 에 마감 검사가 없어 대량 접수·느린 디스크에서 예산을 넘을 수 있었다 → deadline 을 주면
+  나열 500항목마다·순번마다 확인하고 남은 접수는 그대로 둔다(접수 시각 순 앞부분부터 부여 · 건너뛰기 없음).
+  반환 = (마지막 부여 순번(없으면 floor), 보이는 접수를 다 부여했나)."""
   mx = floor
   pre = f"i~{s}~"
+  intake, k = [], 0
   with os.scandir(d) as it:
-    intake = sorted(e.name for e in it if e.name.startswith(pre) and e.name.endswith(".json"))
-  for n in intake:
+    for e in it:
+      k += 1
+      if deadline is not None and k % 500 == 0 and time.monotonic() >= deadline:
+        return mx, False
+      if e.name.startswith(pre) and e.name.endswith(".json"):
+        intake.append(e.name)
+  for n in sorted(intake):
+    if deadline is not None and time.monotonic() >= deadline:
+      return mx, False
     eid = n.split("~", 3)[3][:-5]
     seq = _next_seq(d, s, mx)
     mx = seq
     os.replace(d / n, d / f"o~{s}~{seq:016d}~{eid}.json")
-  return mx
+  return mx, True
 
 
 def _pl_mod():
@@ -755,22 +799,31 @@ def _replay_ordered(sess: "BoundedSession", db_path, d: Path, ordn: list, quota:
       with os.scandir(d) as it:
         if any(e.name.startswith(f"o~{s}~") and e.name.endswith(".inflight") for e in it):
           continue                           # 판단 보류 점유 파일 (증거 조회 실패) → 머리 확정 불가
-      _sequence_intake(d, s, mx)
+      _sequence_intake(d, s, mx, deadline=time.monotonic() + max(0.0, sess.remaining() - 0.1))
+      names, k, cut = [], 0, False
       with os.scandir(d) as it:
-        names = [e.name for e in it if e.name.startswith(f"o~{s}~")]
+        for e in it:
+          k += 1
+          if k % 500 == 0 and sess.remaining() <= 0.1:
+            cut = True
+            break
+          if e.name.startswith(f"o~{s}~"):
+            names.append(e.name)
+      if cut:
+        continue                             # 다 못 봄 → 머리 확정 불가 (부분 목록으로 앞 이벤트 건너뛰지 않음)
       ordered = sorted((x for x in names if x.startswith(f"o~{s}~") and x.endswith(".json")), key=_seq_of)
       for name in ordered:
         if quota <= 0 or sess.remaining() <= 0.05:
           break
         quota -= 1
-        r = _apply_one(sess, db_path, d, name)
+        r = _apply_one(sess, db_path, d, name,
+                       before_park=lambda kind, why, _n=name: _block_stream(
+                           db_path, d, s, _n, f"{kind} — 순서 의존 후속은 해결 전까지 대기 · {why}"))
         if r == "applied":
           done += 1
           continue
         if r in ("dup", "gone"):
           continue
-        if r in ("failed", "held"):
-          _block_stream(db_path, d, s, name, f"{r} — 순서 의존 후속은 해결 전까지 대기")
         break                                # wait·retry·failed·held = 이 흐름은 여기서 멈춤 (순서 보존)
     except Exception as e:  # noqa: BLE001 — 이 흐름만 중단 (데이터는 스풀에 그대로)
       _spool_diag(db_path, f"흐름 {s} 소비 중단: {type(e).__name__}")
@@ -975,8 +1028,8 @@ def _bounded_insert_ordered(db_path, kind: str, ops: list, budget, setup: tuple,
   try:
     d.mkdir(parents=True, exist_ok=True)
     pl = _pl_mod()
-  except Exception as e:  # noqa: BLE001
-    return spool_append(db_path, kind, ops_l, f"stream-prep:{type(e).__name__}", setup)
+  except Exception as e:  # noqa: BLE001 — 0bf5acf1 검토: 일반 스풀로 떨어지면 순서 계약 소실 → 흐름 유지한 순번 없는 접수(실패면 spool-fail 명시)
+    return _spool_write(db_path, kind, ops_l, f"stream-prep:{type(e).__name__}", setup, stream, None)[0]
   fd = None
   while True:
     st, fd = pl.lock_state(str(_stream_lock(d, stream)))
@@ -994,7 +1047,9 @@ def _bounded_insert_ordered(db_path, kind: str, ops: list, budget, setup: tuple,
       # 순번은 스풀에 남길 때만 할당 (12-05 실측: 바로 commit 경로까지 카운터 fsync 를 하면 경합 없는 p50 12.0→21.1ms ·
       #   바로 commit 한 이벤트는 파일이 없어 순번 비교 대상이 아니고, 폴더 최대 순번이 하한을 지켜 순번이 되돌아가지 않음)
       try:
-        mx2 = _sequence_intake(d, stream, mx) if pend is not False else mx   # 먼저 접수된 i~ 를 자기보다 앞 순번으로
+        mx2, all_done = (_sequence_intake(d, stream, mx, deadline=deadline - 0.05) if pend is not False else (mx, True))
+        if not all_done:                     # 앞선 접수를 다 순번 매기지 못함 → 자기도 순번 없이 접수 (앞지르지 않음)
+          return _spool_write(db_path, kind, ops_l, f"stream-intake-backlog·{why}", setup, stream, None)
         seq = _next_seq(d, stream, mx2)
       except Exception as e:  # noqa: BLE001 — 순번 기록 실패 → 순번 없이 접수 (소비자가 나중에 부여)
         return _spool_write(db_path, kind, ops_l, f"stream-seq:{type(e).__name__}·{why}", setup, stream, None)

@@ -135,7 +135,7 @@ def test_poison_quarantines_blocks_stream_others_continue(tmp_path):
     # 막힌 동안 새 접수도 바로 commit 하지 않고 뒤에 줄 선다
     assert m.bounded_insert(db, "t", _op(1, 3), budget=2.0, setup=SETUP, stream="s1") == "spooled"
     assert sorted(_rows(db)) == [(2, 1), (3, 1)]
-    os.unlink(d / "blocked" / "s1.json")                 # 운영자가 원인 확인 후 표시 해제 → 재개 (격리 원본은 보존)
+    assert m.spool_unblock(db, "s1") is True             # 운영자가 원인 확인 후 해제 → 재개 (격리 원본은 보존)
     m.spool_drain(db, budget=5)
     assert [r for r in _rows(db) if r[0] == 1] == [(1, 2), (1, 3)]
     assert m.spool_stats(db)["failed"] == 1
@@ -393,3 +393,76 @@ def test_consumer_killed_midway_replay_exactly_once_in_order(tmp_path):
     mid = len(_rows(db))
     assert m.spool_drain(db, budget=60)["status"] in ("drained", "empty")
     assert _rows(db) == [(1, i) for i in range(300)], mid
+
+
+def _poison_head_and_follower(m, db):
+    h = _hold(db)
+    assert m.bounded_insert(db, "t", [("INSERT INTO no_such_table (x) VALUES (?)", [1])], budget=0.2, stream="s1") == "spooled"
+    assert m.bounded_insert(db, "t", _op(1, 2), budget=0.2, setup=SETUP, stream="s1") == "spooled"
+    h.rollback()
+    h.close()
+
+
+def test_block_marker_failure_keeps_head_in_place_fail_closed(tmp_path, monkeypatch):
+    """0bf5acf1 검토: 막힘 표시 쓰기 실패(ENOSPC 등) → 머리를 격리하지 않고 제자리 · 후속 선반영 0 · 표시가 되면 그때 격리·막힘."""
+    m, db = _m(), _db(tmp_path)
+    _poison_head_and_follower(m, db)
+    real = m._block_stream
+    monkeypatch.setattr(m, "_block_stream", lambda *a, **k: False)
+    for _ in range(3):
+        m.spool_drain(db, budget=3)
+    st = m.spool_stats(db)
+    assert _rows(db) == [] and st["failed"] == 0 and st["ordered"] == 2 and st["blocked"] == []
+    monkeypatch.setattr(m, "_block_stream", real)
+    m.spool_drain(db, budget=3)
+    st = m.spool_stats(db)
+    assert _rows(db) == [] and st["failed"] == 1 and st["blocked"] == ["s1"] and st["ordered"] == 1
+
+
+def test_kill_after_marker_before_park_follower_waits(tmp_path):
+    """표시를 쓴 직후(격리 전) 종료 재현: 표시만 있고 머리는 제자리 → 재시작 소비에서도 후속 반영 0."""
+    m, db = _m(), _db(tmp_path)
+    _poison_head_and_follower(m, db)
+    d = m.spool_dir(db)
+    head = sorted(p.name for p in d.iterdir() if p.name.startswith("o~s1~"))[0]
+    assert m._block_stream(db, d, "s1", head, "시험: 표시 뒤 종료")
+    m.spool_drain(db, budget=3)
+    assert _rows(db) == [] and m.spool_stats(db)["ordered"] == 2
+
+
+def test_stream_prep_failure_keeps_stream_contract(tmp_path, monkeypatch):
+    """0bf5acf1 검토: 준비 예외가 일반 스풀(순서 없음)로 떨어지던 경로 → 흐름 유지한 순번 없는 접수 · 다음 소비에서 순서대로."""
+    m, db = _m(), _db(tmp_path)
+    real = m._pl_mod
+    monkeypatch.setattr(m, "_pl_mod", lambda: (_ for _ in ()).throw(ImportError("x")))
+    assert m.bounded_insert(db, "t", _op(1, 1), budget=0.5, setup=SETUP, stream="s1") == "spooled"
+    assert m.spool_stats(db)["intake"] == 1 and m.spool_stats(db)["json"] == 0
+    monkeypatch.setattr(m, "_pl_mod", real)
+    assert m.bounded_insert(db, "t", _op(1, 2), budget=2.0, setup=SETUP, stream="s1").startswith("ok")
+    assert _rows(db) == [(1, 1), (1, 2)]
+
+
+def test_large_intake_backlog_writer_stays_in_budget_and_order(tmp_path, monkeypatch):
+    """0bf5acf1 검토: 대량 순번 전 접수 + 느린 순번 기록(fsync)에서도 writer 는 예산 안 · 다 못 매기면 자기도 접수(앞지르기 X) · 최종 순서 보존."""
+    m, db = _m(), _db(tmp_path)
+    pl = m._pl_mod()
+    d = m.spool_dir(db)
+    d.mkdir(parents=True, exist_ok=True)
+    fd = pl.try_lock(str(m._stream_lock(d, "s1")))
+    try:
+        for i in range(300):
+            assert m.bounded_insert(db, "t", _op(1, i), budget=0.05, setup=SETUP, stream="s1") == "spooled"
+    finally:
+        pl.release(fd)
+    real = m._next_seq
+    monkeypatch.setattr(m, "_next_seq", lambda *a, **k: (time.sleep(0.004), real(*a, **k))[1])
+    lat = []
+    for i in range(300, 305):
+        t0 = time.perf_counter()
+        r = m.bounded_insert(db, "t", _op(1, i), budget=0.5, setup=SETUP, stream="s1")
+        lat.append(time.perf_counter() - t0)
+        assert r in ("spooled",) or r.startswith("ok"), r
+    assert max(lat) < 0.9, lat                                  # 예산 0.5초 + 마지막 fsync·이름 교체 여유
+    monkeypatch.setattr(m, "_next_seq", real)
+    assert m.spool_drain(db, budget=60)["status"] in ("drained", "empty")
+    assert _rows(db) == [(1, i) for i in range(305)]
