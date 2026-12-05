@@ -636,7 +636,7 @@ def _validate_artifact(raw: bytes):
 
 def import_artifacts(c: sqlite3.Connection, incoming: Path, rejected_dir: Optional[Path] = None) -> dict:
     """37~40: 수신 지식 산물 → improvements «수신 후보»(proposed · 원격 상태는 conditions 에만 기록 · 미검증 자동 승격 X).
-    같은 내용(event_id) = 1회 (source_ref = event_id) · 같은 제목에 다른 상태의 지식이 이미 있으면 conflict 로 표시(reason) ·
+    같은 대상의 같은 내용 = 1회 (source_ref = event_id@대상) · 다른 대상이 보낸 같은 내용은 따로(독립 대상 수 집계) · 같은 제목에 다른 상태의 지식이 이미 있으면 conflict 로 표시(reason) ·
     검증 실패 파일 = rejected_dir 로 옮겨 보존(사유 .reason.txt) · 받은 내용은 데이터로만 저장(명령 실행 X).
     반환 {'seen','candidate','duplicate','conflict','rejected','reasons'}."""
     out = {"seen": 0, "candidate": 0, "duplicate": 0, "conflict": 0, "rejected": 0, "reasons": {}}
@@ -644,7 +644,7 @@ def import_artifacts(c: sqlite3.Connection, incoming: Path, rejected_dir: Option
     if not inc.is_dir():
         return out
     rj = Path(rejected_dir) if rejected_dir else inc.parent / "rejected"
-    for f in sorted(inc.glob("*.json")):
+    for f in sorted(inc.rglob("*.json")):              # knowledge/incoming/<대상 ID>/*.json 구조 (대상별 하위 폴더)
         out["seen"] += 1
         try:
             raw = f.read_bytes()
@@ -661,7 +661,7 @@ def import_artifacts(c: sqlite3.Connection, incoming: Path, rejected_dir: Option
             except OSError:
                 pass
             continue
-        ref = a["event_id"]
+        ref = f"{a['event_id']}@{a.get('target') or '?'}"   # 같은 대상·같은 내용 = 1회 · 다른 대상의 같은 내용 = 따로(독립 대상 수 집계 · 44~45)
         if c.execute("SELECT 1 FROM improvements WHERE source_ref=?", (ref,)).fetchone():
             out["duplicate"] += 1
             continue
@@ -726,6 +726,45 @@ def ack_outbox(outbox: Path, repo: Path, tid: str = "", remote_ref: str = "origi
         sent.mkdir(exist_ok=True)
         os.replace(f, sent / f.name)
         out["acked"] += 1
+    return out
+
+
+_REMOTE_RX = re.compile(r"원격 상태=(\w+) 근거=(\w*) 대상=([0-9a-zA-Z_-]*)")
+
+
+def analyze_incoming(c: sqlite3.Connection, min_targets: int = 2, incremental: bool = True) -> dict:
+    """44~45: 수신 후보(source_ref ka:) 통합 분석 — 제목별로 서로 다른 대상 수와 원격 상태 분포 ·
+    같은 상태가 min_targets 이상 독립 대상에서 왔으면 «공통 후보» · 상태가 갈리면 «충돌» · 결과는 승격이 아니라 보고용
+    (이 PC 재현·전후 측정 → set_result 로만 verified). 증분: meta 'incoming_analyzed_id' 이후 새 후보가 있는 제목만 다시 봄
+    (늦게 도착한 자료 = 다음 분석) · incremental=False = 전체. 반환 {'titles','common','conflict','single','new_rows','last_id'}."""
+    last = 0
+    if incremental:
+        row = c.execute("SELECT v FROM meta WHERE k='incoming_analyzed_id'").fetchone()
+        last = int(row[0]) if row else 0
+    new = c.execute("SELECT id, title FROM improvements WHERE source_ref LIKE 'ka:%' AND id > ? ORDER BY id", (last,)).fetchall()
+    titles = sorted({t for _, t in new})
+    out = {"titles": len(titles), "common": [], "conflict": [], "single": 0, "new_rows": len(new),
+           "last_id": new[-1][0] if new else last}
+    for t in titles:
+        dist = {}
+        for (cond,) in c.execute("SELECT conditions FROM improvements WHERE source_ref LIKE 'ka:%' AND title=? AND status != 'invalidated'",
+                                 (t,)):
+            m = _REMOTE_RX.search(cond or "")
+            if not m:
+                continue
+            dist.setdefault(m.group(1), set()).add(m.group(3))
+        if len(dist) > 1:
+            out["conflict"].append({"title": t, "status_targets": {k: len(v) for k, v in dist.items()}})
+        elif dist:
+            st, tg = next(iter(dist.items()))
+            if len(tg) >= min_targets:
+                out["common"].append({"title": t, "status": st, "targets": len(tg),
+                                      "note": "공통 후보 — 독립 대상 여러 곳 · 이 PC 재현·전후 검증 전 승격 X"})
+            else:
+                out["single"] += 1
+    if incremental and new:
+        c.execute("INSERT OR REPLACE INTO meta(k, v) VALUES('incoming_analyzed_id', ?)", (str(out["last_id"]),))
+        c.commit()
     return out
 
 

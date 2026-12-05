@@ -578,3 +578,39 @@ def test_41_43_stage_and_ack_only_after_remote_has_same_content(tmp_path, monkey
     assert m.ack_outbox(ob, work, tid="pcX") == {"acked": 1, "pending": 0}             # 원격 확인 뒤 ACK
     assert len(list((ob / "sent").glob("*.json"))) == 1 and not list(ob.glob("*.json"))
     assert m.ack_outbox(ob, work, tid="pcX") == {"acked": 0, "pending": 0}             # 멱등
+
+
+def test_44_45_analyze_incoming_common_conflict_incremental_no_promotion(tmp_path, monkeypatch):
+    """44~45: 대상 2곳이 같은 verified = 공통 후보 · 대상별 상태가 갈림 = 충돌 · 1곳 = 단일 · 승격 X ·
+    증분: 다시 돌리면 새 후보 0 · 늦게 온 3번째 대상 자료 = 다음 분석에서 그 제목만."""
+    import json as _j
+    m = _m()
+
+    def make(tid, title, status):
+        d = tmp_path / f"src_{tid}_{abs(hash(title)) % 1000}" / "improvement.db"
+        c = m.connect(d)
+        i, _ = m.add_improvement(c, title, "", "방법", "")
+        if status == "verified":
+            m.set_result(c, i, "verified", after_ref="r", evidence_sha="abcdef1")
+        else:
+            m.set_result(c, i, status, reason="x")
+        ob = tmp_path / "in" / tid                                      # 대상별 하위 폴더 (knowledge/incoming/<대상>)
+        m.export_artifacts(c, ob, tid=tid)
+        c.close()
+    make("pcA", "공통 지식 갑", "verified")
+    make("pcB", "공통 지식 갑", "verified")
+    make("pcA", "충돌 지식 을", "verified")
+    make("pcB", "충돌 지식 을", "failed")
+    make("pcA", "단일 지식 병", "verified")
+    dst = m.connect(tmp_path / "dst" / "improvement.db")
+    m.import_artifacts(dst, tmp_path / "in")
+    r = m.analyze_incoming(dst)
+    assert [x["title"] for x in r["common"]] == ["공통 지식 갑"] and r["common"][0]["targets"] == 2
+    assert [x["title"] for x in r["conflict"]] == ["충돌 지식 을"] and r["single"] == 1
+    assert {x[0] for x in dst.execute("SELECT status FROM improvements")} == {"proposed"}      # 승격 X
+    assert m.analyze_incoming(dst)["new_rows"] == 0                                            # 증분
+    make("pcC", "단일 지식 병", "verified")                                                     # 늦게 도착
+    m.import_artifacts(dst, tmp_path / "in")
+    r2 = m.analyze_incoming(dst)
+    assert r2["titles"] == 1 and [x["title"] for x in r2["common"]] == ["단일 지식 병"]
+    dst.close()
