@@ -1240,6 +1240,15 @@ def _sdb_mod():
     return m
 
 
+def _sdb_mod_replay():
+    """R375 271936d2·abd6da1a CI 검토: 스풀 재생·이관 «의미» 시험 전용 — 느린 러너에서 기본 0.5초를 본 기록이 다 써 재생이 생략되면
+    시간 문제로 의미 시험이 실패했다 → 이 적재본만 기본 예산 5초 (환경 변수가 있으면 그대로 · 전역·정본 기본값 불변 ·
+    시간·기아 계약 시험(_sdb_mod · 명시 budget)은 그대로)."""
+    m = _sdb_mod()
+    m.HOOK_DB_BUDGET_DEFAULT = 5.0
+    return m
+
+
 @pytest.mark.parametrize("raw,want", [("abc", 0.5), ("nan", 0.5), ("-1", 0.5), ("inf", 0.5), ("99", 0.5),
                                       ("0.01", 0.5), ("1.5", 1.5), ("", 0.5)])
 def test_r375_hook_db_budget_env_validated(monkeypatch, raw, want):
@@ -1459,7 +1468,7 @@ def test_r375_spool_writer_slow_fsync_recorded_not_skipped(tmp_path, monkeypatch
 
 def test_r375_spool_permanent_error_does_not_block_queue(tmp_path):
     """영구 오류 이벤트(테이블 없음 등)가 맨 앞에 있어도 뒤 이벤트는 반영 · 그 이벤트는 failed/ 보관 (삭제 X · 진단)."""
-    m = _sdb_mod()
+    m = _sdb_mod_replay()
     db = _t_db(tmp_path)
     assert m.spool_append(db, "x", [["INSERT INTO no_such_table VALUES(?)", [1]]], "test") == "spooled"
     _t_spool_one(m, db, 7)
@@ -1472,7 +1481,7 @@ def test_r375_spool_permanent_error_does_not_block_queue(tmp_path):
 
 def test_r375_spool_append_during_replay_not_lost(tmp_path, monkeypatch):
     """7차 검토 P0-1 반례: 재생 도중(점유·삭제 직전) 다른 writer 가 스풀 → 예전 판은 그 기록이 사라짐(DB=[9,1]·스풀 없음)."""
-    m = _sdb_mod()
+    m = _sdb_mod_replay()
     db = _t_db(tmp_path)
     _t_spool_one(m, db, 1)
     real_replace, real_unlink, fired = m.os.replace, m.os.unlink, []
@@ -1503,7 +1512,7 @@ def test_r375_spool_append_during_replay_not_lost(tmp_path, monkeypatch):
 @pytest.mark.parametrize("done_fails", [False, True])
 def test_r375_spool_ack_failure_no_duplicate(tmp_path, monkeypatch, done_fails):
     """7차 검토 P0-2 반례: DB commit 뒤 스풀 정리 실패 → 예전 판은 다음 회차에 같은 기록 재반영(DB=[9,1,10,1])."""
-    m = _sdb_mod()
+    m = _sdb_mod_replay()
     db = _t_db(tmp_path)
     _t_spool_one(m, db, 1)
     real_replace, real_unlink = m.os.replace, m.os.unlink
@@ -1531,7 +1540,7 @@ def test_r375_spool_ack_failure_no_duplicate(tmp_path, monkeypatch, done_fails):
 
 def test_r375_spool_event_prevalidated_no_partial_commit(tmp_path):
     """7차 검토 P0-3 반례: 한 이벤트에 INSERT(1)+DELETE → 예전 판은 앞 INSERT 까지 커밋(DB=[9,1,2])."""
-    m = _sdb_mod()
+    m = _sdb_mod_replay()
     db = _t_db(tmp_path)
     d = m.spool_dir(db)
     d.mkdir()
@@ -1547,7 +1556,7 @@ def test_r375_spool_event_prevalidated_no_partial_commit(tmp_path):
 
 def test_r375_spool_legacy_file_migrated_once(tmp_path):
     """예전 단일 파일 스풀(JSON 줄)은 이벤트 파일로 1회 이관 후 반영 · 손상 줄은 held/ 보존."""
-    m = _sdb_mod()
+    m = _sdb_mod_replay()
     db = _t_db(tmp_path)
     m.spool_path(db).write_text(json.dumps({"kind": "t", "ops": [["INSERT INTO t VALUES(?)", [5]]]}) + "\n{bad\n",
                                 encoding="utf-8")
@@ -1593,7 +1602,7 @@ def _t_inflight(m, db, x, eid, gen=True):
 
 def test_r375_spool_crash_after_claim_is_replayed(tmp_path):
     """18차 검토 P0: 점유 직후·commit 직전 종료로 남은 .inflight → 반영 증거 없음 = commit 안 됨 → 재생 (영구 미반영 X)."""
-    m = _sdb_mod()
+    m = _sdb_mod_replay()
     db = _t_db(tmp_path)
     _t_inflight(m, db, 1, "00000000000000000001-claim")
     assert m.bounded_insert(db, "t", [("INSERT INTO t VALUES(?)", [9])]) == "ok+replay1"
@@ -1603,7 +1612,7 @@ def test_r375_spool_crash_after_claim_is_replayed(tmp_path):
 
 def test_r375_spool_crash_after_commit_not_replayed(tmp_path):
     """commit 직후·삭제 전 종료 → 증거 있음 → 정리만 (재생 X · 중복 X)."""
-    m = _sdb_mod()
+    m = _sdb_mod_replay()
     db = _t_db(tmp_path)
     c = sqlite3.connect(db)
     c.execute(m.SPOOL_APPLIED_DDL)
@@ -1619,7 +1628,7 @@ def test_r375_spool_crash_after_commit_not_replayed(tmp_path):
 
 def test_r375_spool_crash_mid_transaction_rolls_back_and_replays(tmp_path, monkeypatch):
     """SQL 실행 뒤 commit 직전 종료 → 증거·데이터 모두 rollback (원자성) → 다음 회차 재생 1회."""
-    m = _sdb_mod()
+    m = _sdb_mod_replay()
     db = _t_db(tmp_path)
     _t_spool_one(m, db, 1)
 
@@ -1647,7 +1656,7 @@ def test_r375_spool_crash_mid_transaction_rolls_back_and_replays(tmp_path, monke
 def test_r375_spool_concurrent_consumers_no_duplicate(tmp_path):
     """동시 소비자 여러 개 → OS 잠금 + 반영 증거로 이벤트당 정확히 1회."""
     import threading
-    m = _sdb_mod()
+    m = _sdb_mod_replay()
     db = _t_db(tmp_path)
     for x in range(1, 31):
         _t_spool_one(m, db, x)
@@ -1670,7 +1679,7 @@ def test_r375_spool_concurrent_consumers_no_duplicate(tmp_path):
 
 def test_r375_spool_legacy_migration_interrupted_no_duplicate(tmp_path, monkeypatch):
     """18차 검토 P0: 이관 도중 실패 → 그 회차는 소비 안 함 · 재시작해도 같은 이벤트 1회만 (결정적 id + 반영 증거)."""
-    m = _sdb_mod()
+    m = _sdb_mod_replay()
     db = _t_db(tmp_path)
     lines = [json.dumps({"kind": "t", "ts": i, "ops": [["INSERT INTO t VALUES(?)", [i]]]}) for i in range(1, 6)]
     m.spool_path(db).write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -1695,7 +1704,7 @@ def test_r375_spool_legacy_migration_interrupted_no_duplicate(tmp_path, monkeypa
 
 def test_r375_spool_legacy_migration_bounded_batches(tmp_path, monkeypatch):
     """큰 예전 스풀은 SPOOL_MIGRATE_BATCH 줄씩 · 진행 위치 기록 후 다음 회차 이어서 (한 회차 전체 읽기·쓰기 X)."""
-    m = _sdb_mod()
+    m = _sdb_mod_replay()
     db = _t_db(tmp_path)
     monkeypatch.setattr(m, "SPOOL_MIGRATE_BATCH", 3)
     lines = [json.dumps({"kind": "t", "ts": i, "ops": [["INSERT INTO t VALUES(?)", [i]]]}) for i in range(1, 8)]
@@ -1715,7 +1724,7 @@ def _t_legacy(m, db, xs):
 
 def test_r375_spool_upgrade_old_inflight_not_replayed(tmp_path):
     """19차 검토 P0: 이전 판(세대 없음)이 commit 뒤 정리 실패로 남긴 .inflight → 증거 없어도 재생 X · unknown/ 보존."""
-    m = _sdb_mod()
+    m = _sdb_mod_replay()
     db = _t_db(tmp_path)
     c = sqlite3.connect(db)
     c.execute("INSERT INTO t VALUES(1)")                                    # 이전 판이 이미 반영한 상태
@@ -1728,7 +1737,7 @@ def test_r375_spool_upgrade_old_inflight_not_replayed(tmp_path):
 
 
 def test_r375_spool_new_events_carry_generation(tmp_path):
-    m = _sdb_mod()
+    m = _sdb_mod_replay()
     db = _t_db(tmp_path)
     assert m.spool_append(db, "t", [("INSERT INTO t VALUES(?)", [1])], "x") == "spooled"
     rec = json.loads(next(m.spool_dir(db).glob("*.json")).read_text(encoding="utf-8"))
@@ -1737,7 +1746,7 @@ def test_r375_spool_new_events_carry_generation(tmp_path):
 
 def test_r375_spool_stale_checkpoint_not_reused_for_new_file(tmp_path):
     """19차 검토 P0: 이전 이관의 진행 파일이 남은 채 새 예전 스풀 파일이 오면 → 새 세대로 처음부터 (건너뛰기·원본 삭제 X)."""
-    m = _sdb_mod()
+    m = _sdb_mod_replay()
     db = _t_db(tmp_path)
     pos_f = m.spool_path(db).with_name("hook-db-spool.jsonl.migrating.pos")
     pos_f.write_text("200 5", encoding="ascii")                           # 직전 판 형식 진행 파일이 정리 실패로 남음
@@ -1749,7 +1758,7 @@ def test_r375_spool_stale_checkpoint_not_reused_for_new_file(tmp_path):
 
 def test_r375_spool_same_content_separate_files_both_applied(tmp_path):
     """같은 내용의 별도 예전 스풀 파일 2개 → 세대가 달라 각각 반영 (내용 해시 id 충돌로 두 번째가 사라지지 않음)."""
-    m = _sdb_mod()
+    m = _sdb_mod_replay()
     db = _t_db(tmp_path)
     for _ in range(2):
         _t_legacy(m, db, [1, 2])
@@ -1759,7 +1768,7 @@ def test_r375_spool_same_content_separate_files_both_applied(tmp_path):
 
 
 def test_r375_spool_checkpoint_size_mismatch_preserves_original(tmp_path):
-    m = _sdb_mod()
+    m = _sdb_mod_replay()
     db = _t_db(tmp_path)
     mig = m.spool_path(db).with_name("hook-db-spool.jsonl.migrating")
     mig.write_text(json.dumps({"kind": "t", "ops": [["INSERT INTO t VALUES(?)", [1]]]}) + "\n", encoding="utf-8")
@@ -1774,7 +1783,7 @@ def test_r375_spool_checkpoint_size_mismatch_preserves_original(tmp_path):
 
 def test_r375_spool_oversize_legacy_line_keeps_original(tmp_path, monkeypatch):
     """상한 초과 줄은 읽기량 묶음 · 나머지 줄은 이관 · 원본은 끝나도 held/ 보존."""
-    m = _sdb_mod()
+    m = _sdb_mod_replay()
     db = _t_db(tmp_path)
     monkeypatch.setattr(m, "SPOOL_EVENT_MAX_BYTES", 200)
     big = json.dumps({"kind": "t", "ops": [["INSERT INTO t VALUES(?)", ["x" * 1000]]]})
@@ -1788,7 +1797,7 @@ def test_r375_spool_oversize_legacy_line_keeps_original(tmp_path, monkeypatch):
 
 def test_r375_spool_old_format_checkpoint_resumes_idempotently(tmp_path, monkeypatch):
     """19차 판(1cc2334b)이 남긴 'pos idx' 체크포인트 → 같은 id(파일 해시)로 이어 감 · 이미 만든 이벤트와 중복 X."""
-    m = _sdb_mod()
+    m = _sdb_mod_replay()
     db = _t_db(tmp_path)
     monkeypatch.setattr(m, "SPOOL_MIGRATE_BATCH", 2)
     _t_legacy(m, db, [1, 2, 3, 4])
@@ -1825,7 +1834,7 @@ def _t_lines(m, db, xs, bad=False):
 
 def test_r375_spool_two_damaged_batches_both_preserved(tmp_path):
     """20차 검토 P0: 손상 줄이 있는 예전 스풀 배치 2개를 차례로 이관 → 원본 2개 모두 보존 (같은 이름 덮어쓰기 X)."""
-    m = _sdb_mod()
+    m = _sdb_mod_replay()
     db = _t_db(tmp_path)
     for xs in ([1], [2]):
         _t_lines(m, db, xs, bad=True)
@@ -1838,7 +1847,7 @@ def test_r375_spool_two_damaged_batches_both_preserved(tmp_path):
 
 def test_r375_spool_park_failure_keeps_checkpoint(tmp_path, monkeypatch):
     """보존 이동이 실패하면 체크포인트를 지우지 않고 '이관 끝' 로그도 남기지 않음 → 다음 회차 재시도."""
-    m = _sdb_mod()
+    m = _sdb_mod_replay()
     db = _t_db(tmp_path)
     _t_lines(m, db, [1], bad=True)
     mig, pos_f = _t_mig(m, db)
@@ -1862,7 +1871,7 @@ def test_r375_spool_park_failure_keeps_checkpoint(tmp_path, monkeypatch):
 
 def test_r375_spool_corrupt_checkpoint_preserved_not_reidentified(tmp_path, monkeypatch):
     """20차 검토 P0: 세대 id 로 일부 이벤트를 만든 뒤 체크포인트가 손상 → 파일 해시 id 로 다시 만들지 않음 · 원본·체크포인트 unknown/ 보존."""
-    m = _sdb_mod()
+    m = _sdb_mod_replay()
     db = _t_db(tmp_path)
     monkeypatch.setattr(m, "SPOOL_MIGRATE_BATCH", 2)
     _t_lines(m, db, [1, 2, 3, 4])
@@ -1878,7 +1887,7 @@ def test_r375_spool_corrupt_checkpoint_preserved_not_reidentified(tmp_path, monk
 
 
 def test_r375_spool_negative_offset_checkpoint_preserved(tmp_path):
-    m = _sdb_mod()
+    m = _sdb_mod_replay()
     db = _t_db(tmp_path)
     mig, pos_f = _t_mig(m, db)
     mig.write_text(json.dumps({"kind": "t", "ops": [["INSERT INTO t VALUES(?)", [1]]]}) + chr(10), encoding="utf-8")
@@ -1891,7 +1900,7 @@ def test_r375_spool_negative_offset_checkpoint_preserved(tmp_path):
 
 def test_r375_spool_same_size_swapped_file_preserved(tmp_path, monkeypatch):
     """이관 중 크기가 같은 다른 파일로 바뀜 → 앞부분 해시 불일치 → 원본 보존 · 이어 붙이기 X."""
-    m = _sdb_mod()
+    m = _sdb_mod_replay()
     db = _t_db(tmp_path)
     monkeypatch.setattr(m, "SPOOL_MIGRATE_BATCH", 2)
     _t_lines(m, db, [1, 2, 3, 4])
@@ -1907,7 +1916,7 @@ def test_r375_spool_same_size_swapped_file_preserved(tmp_path, monkeypatch):
 
 def test_r375_spool_missing_checkpoint_with_v1_events_preserved(tmp_path):
     """체크포인트 없는 이관 + 901fbe1a 판 이관 이벤트(다른 id 규칙) 잔존 → 근거 부족 · 자동 이관 X · 보존."""
-    m = _sdb_mod()
+    m = _sdb_mod_replay()
     db = _t_db(tmp_path)
     mig, pos_f = _t_mig(m, db)
     mig.write_text(json.dumps({"kind": "t", "ops": [["INSERT INTO t VALUES(?)", [1]]]}) + chr(10), encoding="utf-8")
@@ -1923,7 +1932,7 @@ def test_r375_spool_missing_checkpoint_with_v1_events_preserved(tmp_path):
 
 def test_r375_spool_checkpoint_deleted_after_batch_not_reapplied(tmp_path, monkeypatch):
     """21차 검토 P0: 새 세대 첫 배치 적용 뒤 체크포인트만 사라짐 → 파일 해시 id 로 재생성(중복) X · 원본 unknown/ 보존."""
-    m = _sdb_mod()
+    m = _sdb_mod_replay()
     db = _t_db(tmp_path)
     monkeypatch.setattr(m, "SPOOL_MIGRATE_BATCH", 2)
     _t_lines(m, db, [1, 2, 3, 4])
@@ -1939,7 +1948,7 @@ def test_r375_spool_checkpoint_deleted_after_batch_not_reapplied(tmp_path, monke
 
 def test_r375_spool_tail_changed_same_head_preserved(tmp_path, monkeypatch):
     """21차 검토 P0: 앞 64KB 같고 뒤만 바뀐 같은 크기 파일 → 파일 identity(수정 시각) 불일치로 보존 · 이어 붙이기 X."""
-    m = _sdb_mod()
+    m = _sdb_mod_replay()
     db = _t_db(tmp_path)
     monkeypatch.setattr(m, "SPOOL_MIGRATE_BATCH", 2)
     import hashlib
@@ -1959,7 +1968,7 @@ def test_r375_spool_tail_changed_same_head_preserved(tmp_path, monkeypatch):
 
 def test_r375_spool_oversize_checkpoint_rejected(tmp_path):
     """체크포인트 읽기는 4KB 상한 — 정상 JSON 뒤에 4KB 를 넘는 꼬리가 붙으면 잘라 읽고 통과시키지 않음 (형식 밖 → 보존)."""
-    m = _sdb_mod()
+    m = _sdb_mod_replay()
     db = _t_db(tmp_path)
     mig, pos_f = _t_mig(m, db)
     mig.write_text(json.dumps({"kind": "t", "ops": [["INSERT INTO t VALUES(?)", [1]]]}) + chr(10), encoding="utf-8")
@@ -1972,7 +1981,7 @@ def test_r375_spool_oversize_checkpoint_rejected(tmp_path):
 
 def test_r375_spool_stale_checkpoint_preserved_before_new_batch(tmp_path):
     """원본 없이 남은 체크포인트(보존 이동 실패 잔존 등) → 새 배치 시작 전 unknown/ 으로 보존 (새 세대가 덮어쓰지 않음)."""
-    m = _sdb_mod()
+    m = _sdb_mod_replay()
     db = _t_db(tmp_path)
     mig, pos_f = _t_mig(m, db)
     old = json.dumps({"gen": "eeeeeeeeeeee", "pos": 7, "idx": 1, "size": 30, "head": "", "held": 0})
@@ -1987,7 +1996,7 @@ def test_r375_spool_stale_checkpoint_preserved_before_new_batch(tmp_path):
 
 def test_r375_spool_stale_checkpoint_park_failure_blocks_new_batch(tmp_path, monkeypatch):
     """남은 체크포인트 보존 이동이 실패하면 새 배치를 시작하지 않음 → 증거 내용 그대로 · 원본 이름 바꾸기 X · 다음 회차 재시도."""
-    m = _sdb_mod()
+    m = _sdb_mod_replay()
     db = _t_db(tmp_path)
     mig, pos_f = _t_mig(m, db)
     old = json.dumps({"gen": "ffffffffffff", "pos": 7, "idx": 1, "size": 30, "head": "", "held": 0})
@@ -2010,7 +2019,7 @@ def test_r375_spool_stale_checkpoint_park_failure_blocks_new_batch(tmp_path, mon
 
 def test_r375_spool_identityless_progress_checkpoint_preserved(tmp_path, monkeypatch):
     """22차 검토 P0: 11b61cbe 판 JSON 진행 체크포인트(size·head 있음 · identity 없음) → 업그레이드 뒤 identity 를 뒤늦게 채워 이어받지 않음 · 원본 unknown/ 보존."""
-    m = _sdb_mod()
+    m = _sdb_mod_replay()
     db = _t_db(tmp_path)
     monkeypatch.setattr(m, "SPOOL_MIGRATE_BATCH", 2)
     import hashlib
@@ -2049,7 +2058,7 @@ def _t_big_tail(m, db, monkeypatch, mb):
 
 def test_r375_spool_big_line_stall_at_eof_not_finished(tmp_path, monkeypatch):
     """22차 검토 P0: 큰 줄 건너뛰기가 EOF 직전 마감으로 멈추면 읽던 위치 기준 끝 판정으로 원본을 지우던 결함 → 저장 위치 기준 · 원본 유지."""
-    m = _sdb_mod()
+    m = _sdb_mod_replay()
     db = _t_db(tmp_path)
     d, (mig, pos_f) = _t_big_tail(m, db, monkeypatch, 1)
     m._migrate_legacy(db, d, _T_Budget(3))                                 # 첫 줄 · 큰 줄 시작 · 1MB 읽고 마감
@@ -2064,7 +2073,7 @@ def test_r375_spool_big_line_stall_at_eof_not_finished(tmp_path, monkeypatch):
 
 def test_r375_spool_big_line_skip_progress_resumes(tmp_path, monkeypatch):
     """22차 검토: 회차마다 마감이 짧아도 큰 줄을 처음부터 다시 읽지 않고 지난 도달 위치부터 → 유한 회차 안에 끝남 (기아 X)."""
-    m = _sdb_mod()
+    m = _sdb_mod_replay()
     db = _t_db(tmp_path)
     d, (mig, pos_f) = _t_big_tail(m, db, monkeypatch, 4)
     for _ in range(8):
@@ -2077,7 +2086,7 @@ def test_r375_spool_big_line_skip_progress_resumes(tmp_path, monkeypatch):
 def test_r375_spool_big_line_blank_prefix_preserved(tmp_path, monkeypatch):
     """23차 검토 P0: 상한 초과 줄의 앞부분이 공백뿐이면 held 없이 건너뛰어 원본을 지우던 결함 → 큰 줄은 내용과 무관하게 보존 · 뒤 정상 줄은 이관."""
     monkeypatch.setenv("ORCA_HOOK_DB_TIMEOUT", "5")                       # 80차: 이관 정확성 시험 = 기계 속도와 분리 (느린 CI 는 0.5초 예산을 본 기록이 다 써 재생이 시작 안 됨 · 그 기아는 아래 spool_drain 시험이 따로)
-    m = _sdb_mod()
+    m = _sdb_mod_replay()
     db = _t_db(tmp_path)
     monkeypatch.setattr(m, "SPOOL_EVENT_MAX_BYTES", 200)
     ok = json.dumps({"kind": "t", "ops": [["INSERT INTO t VALUES(?)", [2]]]})
@@ -2112,7 +2121,7 @@ def _t_assert_unknown(m, db, mig):
 def test_r375_spool_initial_checkpoint_with_progress_preserved(tmp_path, monkeypatch):
     """23차 검토 P0: 초기 상태(size=-1)인데 pos=EOF 인 유효 JSON → identity 를 채우고 끝으로 판정해 원본을 지우던 결함 → 상태 계약 위반 · unknown/ 보존."""
     monkeypatch.setenv("ORCA_HOOK_DB_TIMEOUT", "5")                       # 80차: 이관 정확성 시험 = 기계 속도와 분리 (느린 CI 는 0.5초 예산을 본 기록이 다 써 재생이 시작 안 됨 · 그 기아는 아래 spool_drain 시험이 따로)
-    m = _sdb_mod()
+    m = _sdb_mod_replay()
     db = _t_db(tmp_path)
     mig = _t_forged_ckpt(m, db, lambda m, mig, s: {"gen": "aaaaaaaaaaaa", "pos": s, "idx": 0, "size": -1, "head": "", "held": 0})
     _t_assert_unknown(m, db, mig)
@@ -2121,7 +2130,7 @@ def test_r375_spool_initial_checkpoint_with_progress_preserved(tmp_path, monkeyp
 def test_r375_spool_skip_not_at_pos_preserved(tmp_path, monkeypatch):
     """23차 검토: skip[0] 이 저장 위치와 다르면(멈춘 줄 시작이 아님) 진행 증거 불일치 → unknown/ 보존."""
     monkeypatch.setenv("ORCA_HOOK_DB_TIMEOUT", "5")                       # 80차: 이관 정확성 시험 = 기계 속도와 분리 (느린 CI 는 0.5초 예산을 본 기록이 다 써 재생이 시작 안 됨 · 그 기아는 아래 spool_drain 시험이 따로)
-    m = _sdb_mod()
+    m = _sdb_mod_replay()
     db = _t_db(tmp_path)
     mig = _t_forged_ckpt(m, db, lambda m, mig, s: {"gen": "aaaaaaaaaaaa", "pos": 0, "idx": 0, "size": s, "head": m._head_sig(mig),
                                                   "held": 0, "skip": [3, s], **m._file_ident(mig)})
@@ -2131,7 +2140,7 @@ def test_r375_spool_skip_not_at_pos_preserved(tmp_path, monkeypatch):
 def test_r375_spool_pos_not_line_boundary_preserved(tmp_path, monkeypatch):
     """23차 검토: 저장 위치가 줄 경계가 아니면(앞 바이트 ≠ 줄바꿈) 진행 증거 불일치 → unknown/ 보존 (줄 중간부터 이관 X)."""
     monkeypatch.setenv("ORCA_HOOK_DB_TIMEOUT", "5")                       # 80차: 이관 정확성 시험 = 기계 속도와 분리 (느린 CI 는 0.5초 예산을 본 기록이 다 써 재생이 시작 안 됨 · 그 기아는 아래 spool_drain 시험이 따로)
-    m = _sdb_mod()
+    m = _sdb_mod_replay()
     db = _t_db(tmp_path)
     mig = _t_forged_ckpt(m, db, lambda m, mig, s: {"gen": "aaaaaaaaaaaa", "pos": 3, "idx": 0, "size": s, "head": m._head_sig(mig),
                                                   "held": 0, **m._file_ident(mig)})
