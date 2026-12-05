@@ -171,3 +171,36 @@ def test_r375_next_candidate_priority_offline_external_excluded():
     q = [("R9", "PARTIAL", [{"i": 1, "text": "ext", "owner": "external"}, {"i": 2, "text": "do"}], False)]
     assert m._next_candidate(q, [("R1", [rq[0][1][1]], "")]) == "R9#2 do"
     assert m._next_candidate([], []) == ""
+
+
+def test_r375_19_replan_sticky_history_and_reasons():
+    """합의 19: 같은 순위로는 후보를 바꾸지 않음(반복 재계획 방지) · 더 높은 우선순위·이전 후보 완료 때만 바꾸고 이유 기록 ·
+    바뀔 때만 이력 · --no-write 는 저장 X · 이력 상한."""
+    import importlib.util
+    p = Path(__file__).resolve().parents[1] / "ai-collab-report.py"
+    spec = importlib.util.spec_from_file_location("acr_replan", p)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    saved = []
+    m._save_state_quiet = lambda st, why: saved.append(why) or True
+    st = {}
+    a = {"key": "a", "prio": "P1", "text": "A", "first_at": "2", "owner": "claude"}
+    b = {"key": "b", "prio": "P1", "text": "B", "first_at": "1", "owner": "claude"}       # 같은 순위·더 먼저 본 항목
+    c = {"key": "c", "prio": "P0", "text": "C", "first_at": "3", "owner": "claude"}
+    assert m._plan_next(st, [], [("R1", [a], "")], True).startswith("R1@a ")
+    assert st["next_candidate"]["id"] == "R1@a" and st["replan_history"][-1]["reason"] == "첫 계획"
+    out = m._plan_next(st, [], [("R1", [a, b], "")], True)
+    assert out.startswith("R1@a ") and len(st["replan_history"]) == 1                     # 고착 · 이력 추가 X
+    assert m._next_candidate([], [("R1", [a, b], "")]).startswith("R1@b ")              # 고착 없는 순수 정렬은 종전 그대로
+    out = m._plan_next(st, [], [("R1", [a, b, c], "")], True)
+    assert out.startswith("R1@c ") and "더 높은 우선순위" in out and st["replan_history"][-1]["from"] == "R1@a"
+    out = m._plan_next(st, [], [("R1", [a, b], "")], True)                               # c 완료
+    assert st["replan_history"][-1]["reason"] == "이전 후보 완료·큐에서 사라짐" and st["next_candidate"]["id"] == "R1@b"
+    n = len(st["replan_history"])
+    m._plan_next(st, [], [("R1", [a, b, c], "")], False)                                 # --no-write = 판단만
+    assert len(st["replan_history"]) == n and st["next_candidate"]["id"] == "R1@b"
+    assert m._plan_next(st, [], [], True) == "" and "next_candidate" not in st
+    assert st["replan_history"][-1]["reason"] == "남은 실행 후보 없음"
+    st2 = {"replan_history": [{"at": "x"}] * 60}
+    m._plan_next(st2, [], [("R1", [a], "")], True)
+    assert len(st2["replan_history"]) == m.REPLAN_KEEP

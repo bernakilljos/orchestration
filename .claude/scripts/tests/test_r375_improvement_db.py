@@ -521,15 +521,16 @@ def test_37_40_import_untrusted_candidates_only_dedupe_conflict_reject(tmp_path,
     b, _ = m.add_improvement(ca, "공통 반례 지식", "", "전역 잠금", "windows")
     m.set_result(ca, b, "failed", reason="느림")
     inc = tmp_path / "incoming"
-    m.export_artifacts(ca, inc, engine_sha="300f7617", tid="pcA")
+    pa = inc / "pcA"                                                                     # 대상 폴더 의무 (7abc19b0)
+    m.export_artifacts(ca, pa, engine_sha="300f7617", tid="pcA")
     ca.close()
-    good = sorted(inc.glob("*.json"))
+    good = sorted(pa.glob("*.json"))
     assert len(good) == 2
     t = _j.loads(good[0].read_text(encoding="utf-8"))
     t["effect"] = "변조된 효과"
-    (inc / "tampered.json").write_text(_j.dumps(t, ensure_ascii=False), encoding="utf-8")
-    (inc / "extra.json").write_text(_j.dumps({**t, "cmd": "rm -rf /"}), encoding="utf-8")
-    (inc / "schema.json").write_text(_j.dumps({**_j.loads(good[1].read_text(encoding="utf-8")), "schema": 99}), encoding="utf-8")
+    (pa / "tampered.json").write_text(_j.dumps(t, ensure_ascii=False), encoding="utf-8")
+    (pa / "extra.json").write_text(_j.dumps({**t, "cmd": "rm -rf /"}), encoding="utf-8")
+    (pa / "schema.json").write_text(_j.dumps({**_j.loads(good[1].read_text(encoding="utf-8")), "schema": 99}), encoding="utf-8")
     dst = tmp_path / "b" / "improvement.db"
     cb = m.connect(dst)
     pre, _ = m.add_improvement(cb, "공통 반례 지식", "", "로컬", "")
@@ -540,8 +541,9 @@ def test_37_40_import_untrusted_candidates_only_dedupe_conflict_reject(tmp_path,
     st = [x[0] for x in cb.execute("SELECT status FROM improvements WHERE source_ref LIKE 'ka:%'")]
     assert st == ["proposed", "proposed"]                                                  # 원격 verified 도 후보
     assert not [x for x in m.search(cb, "공통 스풀 순번 지식")["recommend"] if str(x["source_ref"] or "").startswith("ka:")]   # 수신 후보는 추천 X
-    assert len(list((tmp_path / "rejected").glob("*.reason.txt"))) == 3 and len(list(inc.glob("*.json"))) == 2
-    assert m.import_artifacts(cb, inc, rejected_dir=tmp_path / "rejected")["duplicate"] == 2   # 멱등
+    assert len(list((tmp_path / "rejected").glob("*.reason.txt"))) == 3 and len(list(pa.glob("*.json"))) == 2
+    r2 = m.import_artifacts(cb, inc, rejected_dir=tmp_path / "rejected")
+    assert r2["skipped_known"] == 2 and r2["seen"] == 0                                  # 멱등 (원장으로 건너뜀 · 7abc19b0)
     cb.close()
 
 
@@ -567,10 +569,11 @@ def test_41_43_stage_and_ack_only_after_remote_has_same_content(tmp_path, monkey
     g("add", "README", cwd=work)
     g("commit", "-qm", "init", cwd=work)
     g("push", "-q", "origin", "main", cwd=work)
-    assert m.stage_outbox(ob, work, tid="pcX")["staged"] == 1
-    assert m.stage_outbox(ob, work, tid="pcX")["same"] == 1
-    assert m.ack_outbox(ob, work, tid="pcX")["refused"]                                 # 승인 원격 미설정 = ACK 거부
     U = str(remote)
+    assert m.stage_outbox(ob, work, tid="pcX")["refused"]                               # 승인 원격 미설정 = 복사도 안 함 (7abc19b0)
+    assert m.stage_outbox(ob, work, tid="pcX", approved_url=U)["staged"] == 1
+    assert m.stage_outbox(ob, work, tid="pcX", approved_url=U)["same"] == 1
+    assert m.ack_outbox(ob, work, tid="pcX")["refused"]                                 # 승인 원격 미설정 = ACK 거부
     r0 = m.ack_outbox(ob, work, tid="pcX", approved_url=U)
     assert (r0["acked"], r0["pending"]) == (0, 1)                                       # 커밋 전 = 대기
     g("add", "knowledge", cwd=work)
@@ -632,11 +635,15 @@ def test_review44_stage_rejects_bad_tid_other_target_conflict_and_search_filters
     m.set_result(c, a, "verified", after_ref="r", evidence_sha="abcdef1")
     ob = tmp_path / "ob"
     m.export_artifacts(c, ob, tid="pcX")
+    import subprocess as _sp
     repo = tmp_path / "repo"
     repo.mkdir()
+    U = "https://example.invalid/Org/Repo.git"
+    _sp.run(["git", "init", "-q", str(repo)], check=True, capture_output=True)
+    _sp.run(["git", "-C", str(repo), "remote", "add", "origin", U], check=True, capture_output=True)
     import pytest as _pt
     with _pt.raises(ValueError):
-        m.stage_outbox(ob, repo, tid="../x")                                            # 대상 ID 형식 오류
+        m.stage_outbox(ob, repo, tid="../x", approved_url=U)                            # 대상 ID 형식 오류
     f = next(ob.glob("*.json"))
     other = ob / "other.json"                                                            # 다른 대상 산물(재검증 실패)
     art = _j.loads(f.read_text(encoding="utf-8"))
@@ -644,7 +651,7 @@ def test_review44_stage_rejects_bad_tid_other_target_conflict_and_search_filters
     dst = repo / "knowledge" / "incoming" / "pcX"
     dst.mkdir(parents=True)
     (dst / f.name).write_text("다른 내용", encoding="utf-8")                            # 같은 이름·다른 내용
-    r = m.stage_outbox(ob, repo, tid="pcX")
+    r = m.stage_outbox(ob, repo, tid="pcX", approved_url=U)
     assert r["conflict"] == 1 and r["invalid"] == 1 and r["staged"] == 0
     assert (dst / f.name).read_text(encoding="utf-8") == "다른 내용"                    # 덮어쓰기 X
     assert (ob / "conflict" / f.name).exists() and (ob / "invalid" / "other.json").exists()
@@ -698,3 +705,207 @@ def test_review44_import_folder_target_mismatch_legacy_migration_method_fp_and_s
     saved = dst.execute("SELECT v FROM meta WHERE k='incoming_analysis_last'").fetchone()[0]
     assert "상태 바뀌는 지식" in saved                                                  # 결과 저장 = 커서와 같은 트랜잭션
     dst.close()
+
+
+# ── 7abc19b0 검토 반례 (검색·가벼운 연결) ─────────────────────────────────────────────
+
+
+def test_review7abc_search_sql_condition_prefilter_unscoped_conflict_and_log(tmp_path, monkeypatch):
+    m, p = _m(), _db(tmp_path, monkeypatch)
+    c = m.connect(p)
+    for i in range(8):                                                                   # 다른 환경 · 강하게 맞는 상위 8건
+        a, _ = m.add_improvement(c, f"잠금 순번 흐름 잠금 순번 {i}", "", "잠금 순번 흐름", "", env="pcB")
+        m.set_result(c, a, "verified", after_ref="r", evidence_sha="abcdef1")
+    ok, _ = m.add_improvement(c, "잠금 해결", "", "", "", env="pcA")                    # 같은 환경 · 약한 일치 1건
+    m.set_result(c, ok, "verified", after_ref="r", evidence_sha="abcdef2")
+    r = m.search(c, "잠금 순번 흐름", env="pcA", k=2)
+    assert [x["id"] for x in r["recommend"]] == [ok] and r["excluded_by_condition"] == 8      # 상위 불일치가 밀어내지 않음
+    assert r["recommend"][0]["condition_match"] == "일치"
+    un, _ = m.add_improvement(c, "잠금 미기록 조건", "", "", "")                            # 조건 미기록 = 별도 표시 · 일치 뒤
+    m.set_result(c, un, "verified", after_ref="r", evidence_sha="abcdef3")
+    r = m.search(c, "잠금", env="pcA", k=5)
+    assert [x["id"] for x in r["recommend"]][:1] == [ok] and {x["id"]: x["condition_match"] for x in r["recommend"]}[un] == "미기록"
+    # 같은 제목·같은 조건 실패 이력 = 추천 X (conflicted)
+    v, _ = m.add_improvement(c, "캐시 무효화 순서", "", "", "조건X")
+    m.set_result(c, v, "verified", after_ref="r", evidence_sha="abcdef4")
+    c.execute("INSERT INTO improvements (created_at, title, conditions, status) VALUES ('t', '캐시 무효화 순서', '조건X', 'failed')")
+    c.commit()
+    r = m.search(c, "캐시 무효화 순서")
+    assert v not in [x["id"] for x in r["recommend"]] and [x["id"] for x in r["conflicted"]] == [v] and "동일 조건 실패" in r["note"]
+    c.close()
+    # 기록 쓰기 실패(읽기 전용) = 추천은 유지 · log_error 로 구분
+    ro = sqlite3.connect(f"file:{p.resolve().as_posix()}?mode=ro", uri=True)
+    r = m.search(ro, "잠금", env="pcA", k=1)
+    assert [x["id"] for x in r["recommend"]] == [ok] and r["retrieval_id"] is None and r["log_error"]
+    ro.close()
+    # 기록 상한 (100건마다 정리)
+    monkeypatch.setattr(m, "RETRIEVAL_KEEP", 5)
+    c = m.connect(p)
+    for _ in range(120):
+        m.search(c, "잠금")
+    assert c.execute("SELECT COUNT(*) FROM retrieval_log").fetchone()[0] <= 5 + 99
+    c.close()
+
+
+def test_review7abc_connect_light_no_create_bad_schema_closed_and_long_prompt(tmp_path, monkeypatch):
+    import os as _os
+    m, p = _m(), _db(tmp_path, monkeypatch)
+    c = m.connect(p)
+    a, _ = m.add_improvement(c, "스풀 순번 흐름", "", "", "")
+    m.set_result(c, a, "verified", after_ref="r", evidence_sha="abcdef1")
+    c.close()
+    gone = tmp_path / "gone" / "improvement.db"
+    gone.parent.mkdir()
+    monkeypatch.setattr(m.Path, "is_file", lambda self: True)                            # is_file 직후 파일이 사라진 경합
+    import pytest as _pt
+    with _pt.raises(sqlite3.Error):
+        m.connect_light(gone)
+    assert not gone.exists()                                                             # 빈 DB 를 만들지 않음
+    monkeypatch.undo()
+    bad = tmp_path / "bad.db"
+    b = sqlite3.connect(str(bad))
+    b.execute("CREATE TABLE meta (k TEXT PRIMARY KEY, v TEXT)")
+    b.execute("INSERT INTO meta VALUES ('schema_version', 'abc')")
+    b.commit()
+    b.close()
+    with _pt.raises(RuntimeError):
+        m.connect_light(bad)
+    _os.remove(bad)                                                                      # 연결이 닫혔어야 Windows 에서 삭제 가능
+    c = m.connect(p)
+    long_q = "가나다 " * 120 + "스풀 순번"                                                # 앞 300자 뒤에 핵심 낱말
+    assert [x["id"] for x in m.search(c, long_q)["recommend"]] == [a]
+    c.close()
+
+
+# ── 7abc19b0 검토 반례 (송수신·분석) ──────────────────────────────────────────────────
+
+
+def _exp(m, tmp_path, tid, title, status, method="방법", cond="", sent_at=None, sub="in"):
+    import json as _j
+    d = m.connect(tmp_path / f"s_{tid}_{abs(hash((title, status, method, cond, sent_at))) % 100000}" / "improvement.db")
+    i, _ = m.add_improvement(d, title, "", method, cond)
+    if status == "verified":
+        m.set_result(d, i, "verified", after_ref="r", evidence_sha="abcdef1")
+    else:
+        m.set_result(d, i, status, reason="x")
+    ob = tmp_path / sub / tid
+    before = set(ob.glob("*.json")) if ob.is_dir() else set()
+    m.export_artifacts(d, ob, tid=tid)
+    d.close()
+    new = sorted(set(ob.glob("*.json")) - before)
+    if sent_at is not None:
+        for f in new:                                                                    # 발신 시각은 내용 해시 밖 (순서 시험용)
+            a = _j.loads(f.read_text(encoding="utf-8"))
+            a["created_at"] = sent_at
+            f.write_text(_j.dumps(a, ensure_ascii=False, sort_keys=True), encoding="utf-8")
+    return new
+
+
+def test_review7abc_import_no_starvation_ledger_targets_and_unique_reject(tmp_path, monkeypatch):
+    import json as _j
+    m = _m()
+    for i in range(4):
+        _exp(m, tmp_path, "pcA", f"기아 시험 지식 {i}", "verified")
+    for i in range(3):
+        _exp(m, tmp_path, "pcB", f"기아 시험 지식 {i}", "verified")                     # 같은 제목·같은 내용 = 같은 파일 이름, 다른 대상
+    dst = m.connect(tmp_path / "dst" / "improvement.db")
+    inc = tmp_path / "in"
+    seen = []
+    for _ in range(4):
+        r = m.import_artifacts(dst, inc, rejected_dir=tmp_path / "rej", max_files=3)
+        seen.append(r["seen"])
+    assert seen == [3, 3, 1, 0]                                                          # 5001번째 기아 X (처리분은 상한에 안 셈)
+    assert dst.execute("SELECT COUNT(*) FROM improvements WHERE remote_meta IS NOT NULL").fetchone()[0] == 7
+    names_a = {f.name for f in (inc / "pcA").glob("*.json")}
+    assert names_a & {f.name for f in (inc / "pcB").glob("*.json")}                     # 두 대상 같은 이름 둘 다 반영
+    f0 = sorted((inc / "pcA").glob("*.json"))[0]
+    f0.write_bytes(f0.read_bytes() + b" ")                                               # 바뀐 파일 = 다시 봄
+    assert m.import_artifacts(dst, inc, rejected_dir=tmp_path / "rej")["seen"] == 1
+    # 승인 대상 밖 · 대상 폴더 없음 · 같은 이름 기각 고유 보존
+    bad = _j.loads(f0.read_text(encoding="utf-8"))
+    for sub in ("pcZ", "pcY"):
+        (inc / sub).mkdir()
+        (inc / sub / "same.json").write_text(_j.dumps({**bad, "target": sub, "effect": "변조"}), encoding="utf-8")
+    (inc / "root.json").write_bytes(f0.read_bytes())
+    _exp(m, tmp_path, "pcQ", "승인 밖 대상 지식", "verified")
+    r = m.import_artifacts(dst, inc, rejected_dir=tmp_path / "rej", allowed_targets={"pcA", "pcB", "pcZ", "pcY"})
+    assert r["reasons"].get("승인 대상 아님") == 1 and r["reasons"].get("대상 폴더 없음(knowledge/incoming/<대상>/ 만 허용)") == 1
+    assert len(list((tmp_path / "rej").glob("same.json*"))) == 4                         # 같은 이름 2건 + 사유 2건 · 덮어쓰기 X
+    dst.close()
+
+
+def test_review7abc_legacy_meta_and_analyze_order_invalidation_weak(tmp_path, monkeypatch):
+    import json as _j
+    m = _m()
+    _exp(m, tmp_path, "pcA", "순서 지식", "verified", sent_at="2026-12-06 10:00:00")
+    _exp(m, tmp_path, "pcB", "순서 지식", "verified", sent_at="2026-12-06 10:00:00")
+    dst = m.connect(tmp_path / "dst" / "improvement.db")
+    m.import_artifacts(dst, tmp_path / "in")
+    a1 = m.analyze_incoming(dst)
+    assert [x["title"] for x in a1["common"]] == ["순서 지식"] and a1["common"][0]["evidence_kinds"] == ["commit"]
+    _exp(m, tmp_path, "pcA", "순서 지식", "failed", sent_at="2000-01-01 00:00:00")      # 늦게 도착한 «옛» 산물
+    m.import_artifacts(dst, tmp_path / "in")
+    a2 = m.analyze_incoming(dst)
+    assert not a2["conflict"] and [x["title"] for x in a2["common"]] == ["순서 지식"]   # 옛 상태를 최신으로 오인 X
+    vid = dst.execute("SELECT id FROM improvements WHERE json_extract(remote_meta,'$.target')='pcA' "
+                      "AND json_extract(remote_meta,'$.status')='verified'").fetchone()[0]
+    m.invalidate(dst, vid, "재현 실패")
+    a3 = m.analyze_incoming(dst)
+    assert a3["new_rows"] == 1 and not a3["conflict"] and a3["single"] == 1             # 무효화 = 커서가 봄 · 옛 failed 부활 X
+    _exp(m, tmp_path, "pcA", "근거 없음 지식", "failed")
+    _exp(m, tmp_path, "pcB", "근거 없음 지식", "failed")
+    m.import_artifacts(dst, tmp_path / "in")
+    assert m.analyze_incoming(dst)["weak"] == 1                                          # 근거 없는 동일 상태 = 공통 X
+    # 옛 키 이관 = 메타 채움 + 분석 다시
+    new = _exp(m, tmp_path, "pcC", "이관 지식", "verified", sub="in2")
+    art = _j.loads(new[0].read_text(encoding="utf-8"))
+    dst.execute("INSERT INTO improvements (created_at, title, status, source_ref) VALUES ('t', '이관 지식', 'proposed', ?)",
+                (art["event_id"],))
+    dst.commit()
+    r = m.import_artifacts(dst, tmp_path / "in2")
+    assert r["migrated"] == 1
+    meta = dst.execute("SELECT remote_meta FROM improvements WHERE source_ref=?", (art["event_id"] + "@pcC",)).fetchone()[0]
+    assert _j.loads(meta)["target"] == "pcC" and m.analyze_incoming(dst)["new_rows"] == 1
+    dst.close()
+
+
+def test_review7abc_ack_requires_fetch_push_url_and_junction_rejected(tmp_path, monkeypatch):
+    import os as _os
+    import subprocess as sp
+    m, p = _m(), _db(tmp_path, monkeypatch)
+    c = m.connect(p)
+    a, _ = m.add_improvement(c, "송신 반례 지식 둘", "", "방법", "")
+    m.set_result(c, a, "verified", after_ref="r", evidence_sha="abcdef1")
+    ob = tmp_path / "ob"
+    m.export_artifacts(c, ob, tid="pcX")
+    c.close()
+    repo = tmp_path / "repo"
+    U = "https://example.invalid/Org/Repo.git"
+    sp.run(["git", "init", "-q", str(repo)], check=True, capture_output=True)
+    sp.run(["git", "-C", str(repo), "remote", "add", "origin", U], check=True, capture_output=True)
+    assert "fetch 없이" in m.ack_outbox(ob, repo, tid="pcX", approved_url=U, fetch=False)["refused"]
+    assert m._norm_url("HTTPS://Example.INVALID/Org/Repo.git") == m._norm_url(U)          # host 대소문자만 무시
+    assert m._norm_url("https://example.invalid/org/repo") != m._norm_url(U)              # 경로 대소문자는 구분
+    sp.run(["git", "-C", str(repo), "remote", "set-url", "--push", "origin", "https://example.invalid/Other/X.git"], check=True,
+           capture_output=True)
+    assert "push" in m.stage_outbox(ob, repo, tid="pcX", approved_url=U)["refused"]       # fetch·push URL 다르면 복사 X
+    assert "push" in m.ack_outbox(ob, repo, tid="pcX", approved_url=U)["refused"]
+    sp.run(["git", "-C", str(repo), "remote", "set-url", "--push", "origin", U], check=True, capture_output=True)
+    if _os.name == "nt":                                                                  # 정션(재분석 지점) = 링크로 거부
+        target = tmp_path / "elsewhere"
+        target.mkdir()
+        r = sp.run(["cmd", "/c", "mklink", "/J", str(repo / "knowledge"), str(target)], capture_output=True,
+                   creationflags=0x08000000)
+        assert r.returncode == 0, r.stderr
+        import pytest as _pt
+        with _pt.raises(ValueError):
+            m.stage_outbox(ob, repo, tid="pcX", approved_url=U)
+        assert not list(target.rglob("*.json"))
+    # 같은 이름 충돌 2회 = conflict/ 에 둘 다 보존
+    d2 = tmp_path / "plain"
+    d2.mkdir()
+    (d2 / "a.json").write_text("1", encoding="utf-8")
+    (d2 / "conflict").mkdir()
+    (d2 / "conflict" / "a.json").write_text("0", encoding="utf-8")
+    m._move_aside(d2 / "a.json", "conflict")
+    assert len(list((d2 / "conflict").glob("a.json*"))) == 2

@@ -532,3 +532,25 @@ def test_r375_pending_unique_ids_idempotent_recovery_and_conflict(tmp_path, monk
     assert m.update(lambda mn, b: (mn + "\n지시 C", b), "manual") is False
     kept = list(st.glob("next-actions.md.unsaved.*"))
     assert len(kept) == 1 and "지시 C" in _utf8(kept[0])
+
+
+def test_r375_lock_timeout_manual_add_intent_kept_and_applied_once(tmp_path, monkeypatch):
+    """게이트 부하 실측(16 동시 manual-add 중 1건 유실): 잠금 대기 초과·동시 변경 반복 실패에도 덧붙일 줄을 의도 보류 파일로 보존 →
+    다음 갱신이 잠금 아래 1회만 반영 (재반영·중복 X) · 의도 파일 삭제."""
+    m = _load_module(tmp_path, monkeypatch)
+    st = tmp_path / ".claude" / "state"
+    st.mkdir(parents=True, exist_ok=True)
+    m.OUT.write_text("# 수동 지시\n기존 지시\n", encoding="utf-8")
+    monkeypatch.setattr(m, "_acquire", lambda: False)
+    assert m.main(["x", "manual-add", "잃으면 안 되는 지시"]) == 1
+    pend = [p for p in m.pending_files() if not p.name.endswith(".w")]
+    assert len(pend) == 1 and "잃으면 안 되는 지시" in pend[0].read_text(encoding="utf-8")
+    assert "잃으면 안 되는 지시" not in m.OUT.read_text(encoding="utf-8")                # 정본은 그대로
+    monkeypatch.undo()
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(tmp_path))
+    assert m.main(["x", "manual-add", "다음 지시"]) == 0
+    t = m.OUT.read_text(encoding="utf-8")
+    assert t.count("잃으면 안 되는 지시") == 1 and "다음 지시" in t and not m.pending_files()
+    m._write_intent({"manual_add": "다음 지시"}, "manual")                               # 이미 있는 줄 = 덧붙이지 않음 (멱등)
+    assert m.main(["x", "manual-add", "셋째"]) == 0
+    assert m.OUT.read_text(encoding="utf-8").count("다음 지시") == 1 and not m.pending_files()

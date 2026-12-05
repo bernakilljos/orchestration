@@ -1735,7 +1735,7 @@ def cmd_queue(write: bool = True, quiet: bool = False) -> int:
     head = (f"협업 요청 {len(q) + len(rq)}건 · 실행 가능 [claude] {n_claude} · 외부 증거 필요 [external] {n_ext}"
             f" · 미정리 {sum(1 for *_, u in q if u)} (정본: request-ledger.json items + 검토 자동 항목 · 완료: "
             f"ai-collab-report.py review-item-done <ID> <키> --evidence … · 갱신: ai-collab-report.py queue)")
-    nxt = _next_candidate(q, rq)
+    nxt = _plan_next(_st, q, rq, write)            # R375 합의 19: 고착(동순위 뒤집기 X) + 바뀔 때만 이력·이유 기록
     if nxt:                                    # R375 12-05 P0-1·P0-2: ChatGPT 연결 없이도 로컬 원장·검토 항목에서 다음 1건 제시
         head += f"\n다음 실행 후보 (자체 판단 · 외부 독립 승인 아님): {nxt}"
     body = (head + "\n" + "\n".join(lines)) if (q or rq) else ""
@@ -1787,23 +1787,68 @@ def _prio_rank(x: dict) -> int:
 def _next_candidate(q, rq) -> str:
     """다음 실행 후보 1건 — 외부 증거 필요([external]) 제외 · 검토 항목은 우선순위(P0→P9)·처음 본 순 · 없으면 원장 항목 오래된 요청 순.
     순서 근거가 원장·검토 기록 안에만 있어 ChatGPT 미연결·오프라인에서도 같은 결과 (자체 판단 표시 · 승인 상태와 구분)."""
-    best = None
+    c = _candidates(q, rq)                      # 합의 19: 후보 순서 정본 1곳
+    return c[0][2] if c else ""
+
+
+def _candidates(q, rq) -> list:
+    """후보 목록 [(순위 키, ID, 표시 문구)] — 외부 증거 필요 제외 · 검토 항목(P0→P9·처음 본 순) 다음 원장 항목(요청 순)."""
+    out = []
     for rid, items, _note in rq:
         for x in items:
-            if x.get("owner") == "external":
-                continue
-            k = (_prio_rank(x), str(x.get("first_at") or ""))
-            if best is None or k < best[0]:
-                best = (k, f"{rid}@{x.get('key')} (검토 {x.get('prio')}) {(x.get('text') or '')[:120]}")
-    if best:
-        return best[1]
+            if x.get("owner") != "external":
+                out.append(((_prio_rank(x), str(x.get("first_at") or "")), f"{rid}@{x.get('key')}",
+                            f"{rid}@{x.get('key')} (검토 {x.get('prio')}) {(x.get('text') or '')[:120]}"))
+    n = 0
     for rid, _status, items, unlisted in q:
         if unlisted:
             continue
         for x in items:
             if x.get("owner") != "external":
-                return f"{rid}#{x.get('i')} {(x.get('text') or '')[:120]}"
-    return ""
+                n += 1
+                out.append(((10, f"{n:06d}"), f"{rid}#{x.get('i')}", f"{rid}#{x.get('i')} {(x.get('text') or '')[:120]}"))
+    return sorted(out, key=lambda c: c[0])
+
+
+REPLAN_KEEP = 50
+
+
+def _plan_next(st: dict, q, rq, write: bool) -> str:
+    """R375 합의 19 동적 재계획: 이전 후보(state next_candidate)가 아직 큐에 있고 새 1순위가 «우선순위 숫자» 로 엄격히 앞서지 않으면
+    이전 후보 유지 (같은 순위·처음 본 시각 차이로 후보가 왔다 갔다 하는 반복 재계획 방지) · 후보가 바뀔 때만 replan_history 에
+    {at, from, to, reason} 1건 (최근 REPLAN_KEEP 건) · 이유 = 이전 후보 완료·사라짐 / 더 높은 우선순위 도착 / 첫 계획.
+    write=False(--no-write)면 판단만 하고 저장 X. 저장은 호출자 흐름의 _save_state_quiet (실패해도 queue 는 계속)."""
+    cands = _candidates(q, rq)
+    if not cands:
+        if write and st.get("next_candidate"):
+            st.setdefault("replan_history", []).append({"at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                                                        "from": st["next_candidate"].get("id"), "to": None,
+                                                        "reason": "남은 실행 후보 없음"})
+            st["replan_history"] = st["replan_history"][-REPLAN_KEEP:]
+            st.pop("next_candidate", None)
+            _save_state_quiet(st, "재계획 이력")
+        return ""
+    best = cands[0]
+    prev = st.get("next_candidate") if isinstance(st.get("next_candidate"), dict) else None
+    pick, reason = best, ""
+    if prev:
+        cur = next((c for c in cands if c[1] == prev.get("id")), None)
+        if cur is None:
+            reason = "이전 후보 완료·큐에서 사라짐"
+        elif best[1] != cur[1] and best[0][0] < cur[0][0]:
+            reason = f"더 높은 우선순위 도착 (P{best[0][0]} < 이전 P{cur[0][0]})" if best[0][0] < 10 else "우선순위 변경"
+        else:
+            pick = cur                                   # 고착 — 같은·낮은 순위로는 바꾸지 않음
+    else:
+        reason = "첫 계획"
+    if write and (not prev or pick[1] != prev.get("id")):
+        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        st.setdefault("replan_history", []).append({"at": now, "from": prev.get("id") if prev else None, "to": pick[1],
+                                                    "reason": reason})
+        st["replan_history"] = st["replan_history"][-REPLAN_KEEP:]
+        st["next_candidate"] = {"id": pick[1], "since": now}
+        _save_state_quiet(st, "재계획 이력")
+    return pick[2] + (f" · 재계획 이유: {reason}" if reason and (not prev or pick[1] != prev.get("id")) else "")
 
 
 _QUEUE_LOG_MARK = "collab 재개 큐 기록 실패"

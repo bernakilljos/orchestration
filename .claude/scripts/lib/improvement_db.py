@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import Optional
 
 _LIB = Path(__file__).resolve().parent
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 MAX_MEASURES = 200_000                  # 측정 행 상한 (prune 명시 호출 때만 오래된 순 정리)
 MAX_TEXT = 4000                         # 텍스트 칸 상한 (검색 비용·용량 묶음)
 STATUSES = ("proposed", "verified", "failed", "rolled_back", "invalidated")
@@ -90,15 +90,18 @@ def connect_light(path: Path) -> sqlite3.Connection:
     p = Path(path)
     if not p.is_file():
         raise FileNotFoundError(str(p))
-    c = sqlite3.connect(str(p), timeout=0.2)
+    from urllib.parse import quote
+    # 7abc19b0 검토: is_file 뒤 파일이 지워지면 일반 connect 가 빈 DB 를 새로 만들었다 → mode=rw (없으면 실패 · 절대 생성 X)
+    c = sqlite3.connect(f"file:{quote(p.resolve().as_posix())}?mode=rw", uri=True, timeout=0.2)
     try:
         row = c.execute("SELECT v FROM meta WHERE k='schema_version'").fetchone()
-    except sqlite3.Error:
+        ver = int(row[0]) if row else None             # 손상 값(숫자 아님) = ValueError → 닫고 거부
+    except (sqlite3.Error, ValueError, TypeError) as e:
         c.close()
-        raise
-    if not row or int(row[0]) != SCHEMA_VERSION:
+        raise RuntimeError(f"스키마 판 읽기 실패 — 가벼운 연결 안 함 ({type(e).__name__})") from e
+    if ver != SCHEMA_VERSION:
         c.close()
-        raise RuntimeError(f"스키마 판 {row[0] if row else '없음'} ≠ {SCHEMA_VERSION} — 가벼운 연결 안 함")
+        raise RuntimeError(f"스키마 판 {ver if ver is not None else '없음'} ≠ {SCHEMA_VERSION} — 가벼운 연결 안 함")
     return c
 
 
@@ -151,6 +154,14 @@ _MIGRATIONS: list = [
     (4, ["CREATE INDEX IF NOT EXISTS ix_meas_group ON measurements(kind, task_type, env, version_sha, at)"]),
     # 5 = 44c85183 검토: 수신 산물 구조화 메타(JSON · 정규식 파싱 대신) — 상태·근거 종류·대상·엔진·해결 방법 지문
     (5, ["ALTER TABLE improvements ADD COLUMN remote_meta TEXT"]),
+    # 6 = 7abc19b0 검토: 수신 행 변경 순번(remote_seq · 삽입·이관·무효화마다 증가 → 분석 커서가 id 대신 이것을 봄) ·
+    #     받은 파일 원장(received_files · 처리한 파일을 다시 세지 않아 max_files 기아 방지)
+    (6, ["ALTER TABLE improvements ADD COLUMN remote_seq INTEGER",
+         "UPDATE improvements SET remote_seq = id WHERE remote_meta IS NOT NULL",
+         "INSERT OR REPLACE INTO meta(k, v) SELECT 'remote_seq', CAST(COALESCE(MAX(id), 0) AS TEXT) FROM improvements",
+         "INSERT OR IGNORE INTO meta(k, v) SELECT 'incoming_analyzed_seq', v FROM meta WHERE k = 'incoming_analyzed_id'",
+         "CREATE INDEX IF NOT EXISTS ix_imp_remote_seq ON improvements(remote_seq)",
+         "CREATE TABLE IF NOT EXISTS received_files (path TEXT PRIMARY KEY, size INTEGER, mtime_ns INTEGER, result TEXT, at TEXT)"]),
 ]
 _ENSURED: set = set()                   # 이 프로세스에서 스키마·마이그레이션 확인한 DB 경로
 
@@ -245,6 +256,7 @@ def set_result(c: sqlite3.Connection, iid: int, status: str, after_ref: str = ""
     if not n:
         return f"#{iid} 없음"
     _fts_sync(c, iid)
+    _bump_remote(c, iid)
     c.commit()
     return ""
 
@@ -253,8 +265,20 @@ def invalidate(c: sqlite3.Connection, iid: int, reason: str, superseded_by: Opti
     """오래된·상충 근거 무효화 (행은 보존 · 추천 대상에서만 빠짐)."""
     n = c.execute("UPDATE improvements SET status='invalidated', reason=?, superseded_by=?, updated_at=? WHERE id=?",
                   (_clean(reason, 500), superseded_by, _now(), iid)).rowcount
+    if n:
+        _bump_remote(c, iid)                           # 수신 행 무효화도 분석 커서가 보게 (이전 상태 부활 방지)
     c.commit()
     return "" if n else f"#{iid} 없음"
+
+
+def _bump_remote(c: sqlite3.Connection, iid: int) -> None:
+    """수신 행(remote_meta 있음)이면 변경 순번 remote_seq 를 새로 발급 — 같은 트랜잭션 안 (호출자가 commit)."""
+    if not c.execute("SELECT 1 FROM improvements WHERE id=? AND remote_meta IS NOT NULL", (iid,)).fetchone():
+        return
+    row = c.execute("SELECT v FROM meta WHERE k='remote_seq'").fetchone()
+    n = (int(row[0]) if row and str(row[0]).isdigit() else 0) + 1
+    c.execute("INSERT OR REPLACE INTO meta(k, v) VALUES('remote_seq', ?)", (str(n),))
+    c.execute("UPDATE improvements SET remote_seq=? WHERE id=?", (n, iid))
 
 
 def _fts_sync(c: sqlite3.Connection, iid: int) -> None:
@@ -654,32 +678,86 @@ def _validate_artifact(raw: bytes):
     return a, ""
 
 
-def import_artifacts(c: sqlite3.Connection, incoming: Path, rejected_dir: Optional[Path] = None, max_files: int = 5000) -> dict:
+def _unique_dest(d: Path, name: str) -> Path:
+    """격리·보존 폴더의 같은 이름 파일을 덮지 않는 대상 경로 (있으면 .<8자리> 접미)."""
+    import uuid
+    t = d / name
+    while t.exists() or t.is_symlink():
+        t = d / f"{name}.{uuid.uuid4().hex[:8]}"
+    return t
+
+
+def _is_link(f: Path, st=None) -> bool:
+    """심볼릭 링크 또는 Windows 재분석 지점(정션 등) — os.lstat 속성으로 판정 (realpath 비교는 둘 다 링크를 풀어 정션을 못 잡음)."""
+    import stat as _stat
+    try:
+        st = st or os.lstat(f)
+    except OSError:
+        return False
+    return _stat.S_ISLNK(st.st_mode) or bool(getattr(st, "st_file_attributes", 0) & 0x400)
+
+
+def _allowed_targets(allowed) -> Optional[set]:
+    if allowed is not None:
+        return set(allowed)
+    env = {x.strip() for x in os.environ.get("ORCH_KNOWLEDGE_ALLOWED_TARGETS", "").split(",") if x.strip()}
+    return env or None
+
+
+def import_artifacts(c: sqlite3.Connection, incoming: Path, rejected_dir: Optional[Path] = None, max_files: int = 5000,
+                     allowed_targets=None) -> dict:
     """37~40: 수신 지식 산물 → improvements «수신 후보»(proposed · 미검증 자동 승격 X · 추천 X).
-    44c85183 검토 반영: ① 폴더 구조 knowledge/incoming/<대상>/ 의 대상 이름 = 산물 target 이어야 함(불일치·빈·'?' 대상 = 기각) ·
-    ② 구조화 메타 remote_meta(JSON: status·evidence_kind·target·engine·method_fp) 저장(정규식 파싱 X) ·
-    ③ 출처 키 = event_id@대상 · 옛 키(event_id 만) 행이 있으면 새 키로 멱등 이관(중복 행 X) · ④ 한 번에 max_files 까지(나머지는 다음 회차).
-    기각 = rejected 폴더 + 사유 파일 · 받은 내용은 데이터로만(실행 X). 반환 {'seen','candidate','duplicate','migrated','conflict','rejected','reasons','more'}."""
-    out = {"seen": 0, "candidate": 0, "duplicate": 0, "migrated": 0, "conflict": 0, "rejected": 0, "reasons": {}, "more": False}
+    44c85183: 폴더 대상 = 산물 target · 구조화 메타 · event_id@대상 · 옛 키 이관.
+    7abc19b0 검토 반영: ① 받은 파일 원장(received_files: 상대 경로·크기·수정 시각)으로 이미 처리한 파일은 max_files 에 세지 않음
+    (종전 정렬 앞쪽 max_files 개를 매번 다시 봐 그 뒤 파일이 영원히 처리되지 않던 기아) · 크기·시각이 바뀐 파일만 다시 · 중복도 원장에 기록 ·
+    ② 읽기 전에 링크(심볼릭·정션) 거부·크기 제한 · knowledge/incoming 바로 아래 파일 거부(대상 폴더 필수) · 승인 대상 목록
+    (allowed_targets 또는 ORCH_KNOWLEDGE_ALLOWED_TARGETS)이 있으면 그 밖 대상 거부 — 폴더·target 일치는 발신 인증이 아님(Git 출처 검증 미구현) ·
+    ③ 옛 키 이관 때 remote_meta 도 채우고 변경 순번 발급(분석이 다시 봄) · ④ 메타에 조건 지문 cond_fp·발신 순서(created_at) ·
+    ⑤ 기각 파일은 같은 이름을 덮지 않고 고유 이름으로 보존. 반환 {'seen','candidate','duplicate','migrated','conflict','rejected',
+    'reasons','more','skipped_known'}."""
+    out = {"seen": 0, "candidate": 0, "duplicate": 0, "migrated": 0, "conflict": 0, "rejected": 0, "reasons": {}, "more": False,
+           "skipped_known": 0}
     inc = Path(incoming)
     if not inc.is_dir():
         return out
     rj = Path(rejected_dir) if rejected_dir else inc.parent / "rejected"
+    allow = _allowed_targets(allowed_targets)
 
     def _reject(f, why):
         out["rejected"] += 1
         out["reasons"][why] = out["reasons"].get(why, 0) + 1
         try:
             rj.mkdir(parents=True, exist_ok=True)
-            os.replace(f, rj / f.name)
-            (rj / (f.name + ".reason.txt")).write_text(why, encoding="utf-8")
+            d = _unique_dest(rj, f.name)
+            os.replace(f, d)
+            (rj / (d.name + ".reason.txt")).write_text(why, encoding="utf-8")
         except OSError:
             pass
-    files = sorted(inc.rglob("*.json"))
-    if len(files) > max_files:
-        files, out["more"] = files[:max_files], True
-    for f in files:
+    done = 0
+    for f in sorted(inc.rglob("*.json")):
+        try:
+            st = os.lstat(f)
+            rel = f.relative_to(inc).as_posix()
+        except (OSError, ValueError):
+            continue
+        known = c.execute("SELECT size, mtime_ns FROM received_files WHERE path=?", (rel,)).fetchone()
+        if known and known[0] == st.st_size and known[1] == st.st_mtime_ns:
+            out["skipped_known"] += 1                      # 이미 처리 · 바뀌지 않음 → 상한에 세지 않음
+            continue
+        if done >= max_files:
+            out["more"] = True
+            break
+        done += 1
         out["seen"] += 1
+        if _is_link(f, st) or any(_is_link(inc / q) for q in f.relative_to(inc).parents if str(q) != "."):
+            _reject(f, "링크 경로 거부")
+            continue
+        if st.st_size > _ART_MAX_BYTES:
+            _reject(f, "크기 초과")
+            continue
+        if f.parent == inc:
+            _reject(f, "대상 폴더 없음(knowledge/incoming/<대상>/ 만 허용)")
+            continue
         try:
             raw = f.read_bytes()
         except OSError:
@@ -692,32 +770,47 @@ def import_artifacts(c: sqlite3.Connection, incoming: Path, rejected_dir: Option
         if not _TID_OK.match(tgt):
             _reject(f, "대상 ID 없음·형식 오류")
             continue
-        if f.parent != inc and f.parent.name != tgt:
+        if f.parent.name != tgt:
             _reject(f, "대상 경로 불일치(폴더 ≠ 산물 target)")
             continue
+        if allow is not None and tgt not in allow:
+            _reject(f, "승인 대상 아님")
+            continue
         ref = f"{a['event_id']}@{tgt}"
+        title = _clean(_norm(a["title"]), 300)
+        meta = {"status": a["status"], "evidence_kind": a.get("evidence_kind"), "target": tgt, "engine": a.get("engine_sha"),
+                "method_fp": hashlib.sha256(_norm(a.get("method")).encode("utf-8")).hexdigest()[:16],
+                "cond_fp": hashlib.sha256(_norm(a.get("conditions")).encode("utf-8")).hexdigest()[:16],
+                "sent_at": str(a.get("created_at") or "")[:19]}
+        result = ""
         if c.execute("SELECT 1 FROM improvements WHERE source_ref=?", (ref,)).fetchone():
             out["duplicate"] += 1
-            continue
-        legacy = c.execute("SELECT id FROM improvements WHERE source_ref=?", (a["event_id"],)).fetchone()
-        if legacy:                                             # 옛 키 → 새 키 멱등 이관
-            c.execute("UPDATE improvements SET source_ref=? WHERE id=?", (ref, legacy[0]))
-            out["migrated"] += 1
-            continue
-        title = _clean(_norm(a["title"]), 300)
-        mfp = hashlib.sha256(_norm(a.get("method")).encode("utf-8")).hexdigest()[:16]
-        meta = {"status": a["status"], "evidence_kind": a.get("evidence_kind"), "target": tgt, "engine": a.get("engine_sha"),
-                "method_fp": mfp}
-        others = {r[0] for r in c.execute("SELECT status FROM improvements WHERE title=? AND status != 'invalidated'", (title,))}
-        conflict = bool(others - {"proposed", a["status"]})
-        cur = c.execute("INSERT INTO improvements (created_at, title, method, conditions, status, effect, evidence_sha, reason, source_ref, "
-                        "remote_meta) VALUES (?, ?, ?, ?, 'proposed', ?, ?, ?, ?, ?)",
-                        (_now(), title, _clean(a.get("method")), _clean(a.get("conditions"), 1000), _clean(a.get("effect")),
-                         a.get("evidence_sha"),
-                         ("수신 후보 — 충돌(기존 상태 " + ",".join(sorted(others)) + ") · 독립 검증 전") if conflict
-                         else "수신 후보 — 독립 검증 전 (자동 승격 X)", ref, json.dumps(meta, ensure_ascii=False)))
-        _fts_sync(c, cur.lastrowid)
-        out["conflict" if conflict else "candidate"] += 1
+            result = "duplicate"
+        else:
+            legacy = c.execute("SELECT id FROM improvements WHERE source_ref=?", (a["event_id"],)).fetchone()
+            if legacy:                                     # 옛 키 → 새 키 멱등 이관 + 구조화 메타 + 변경 순번
+                c.execute("UPDATE improvements SET source_ref=?, remote_meta=? WHERE id=?",
+                          (ref, json.dumps(meta, ensure_ascii=False), legacy[0]))
+                _bump_remote(c, legacy[0])
+                out["migrated"] += 1
+                result = "migrated"
+            else:
+                others = {r[0] for r in c.execute("SELECT status FROM improvements WHERE title=? AND status != 'invalidated'", (title,))}
+                conflict = bool(others - {"proposed", a["status"]})
+                cur = c.execute("INSERT INTO improvements (created_at, title, method, conditions, status, effect, evidence_sha, reason, "
+                                "source_ref, remote_meta) VALUES (?, ?, ?, ?, 'proposed', ?, ?, ?, ?, ?)",
+                                (_now(), title, _clean(a.get("method")), _clean(a.get("conditions"), 1000), _clean(a.get("effect")),
+                                 a.get("evidence_sha"),
+                                 ("수신 후보 — 충돌(기존 상태 " + ",".join(sorted(others)) + ") · 독립 검증 전") if conflict
+                                 else "수신 후보 — 독립 검증 전 (자동 승격 X)", ref, json.dumps(meta, ensure_ascii=False)))
+                _fts_sync(c, cur.lastrowid)
+                _bump_remote(c, cur.lastrowid)
+                result = "conflict" if conflict else "candidate"
+                out[result] += 1
+        c.execute("INSERT OR REPLACE INTO received_files (path, size, mtime_ns, result, at) VALUES (?, ?, ?, ?, ?)",
+                  (rel, st.st_size, st.st_mtime_ns, result, _now()))
+        if done % 500 == 0:
+            c.commit()                                     # 큰 묶음 중간 진행 보존
     c.commit()
     return out
 
@@ -727,16 +820,16 @@ _TID_OK = re.compile(r"^[0-9A-Za-z_-]{1,64}$")
 
 
 def _safe_dir(base: Path, rel: str) -> Path:
-    """base 아래 rel 폴더 — 경로 구성 요소에 링크(심볼릭·정션)가 있거나 base 밖으로 풀리면 ValueError (44c85183 검토)."""
+    """base 아래 rel 폴더 — 경로 구성 요소가 링크(심볼릭·Windows 정션 등 재분석 지점 · os.lstat 속성 판정)이거나 base 밖으로 풀리면 ValueError."""
     b = Path(base).resolve()
     cur = b
     for part in Path(rel).parts:
         cur = cur / part
-        if cur.is_symlink() or (os.name == "nt" and cur.exists() and os.path.realpath(cur) != str(cur.resolve())):
+        if _is_link(cur):
             raise ValueError(f"링크 경로 거부: {cur}")
     cur.mkdir(parents=True, exist_ok=True)
-    if not cur.resolve().is_relative_to(b):
-        raise ValueError(f"저장소 밖 경로 거부: {cur}")
+    if _is_link(cur) or not cur.resolve().is_relative_to(b):
+        raise ValueError(f"저장소 밖·링크 경로 거부: {cur}")
     return cur
 
 
@@ -744,12 +837,41 @@ def _move_aside(f: Path, sub: str) -> None:
     try:
         d = f.parent / sub
         d.mkdir(exist_ok=True)
-        os.replace(f, d / f.name)
+        os.replace(f, _unique_dest(d, f.name))         # 같은 이름 증거를 덮지 않음
     except OSError:
         pass
 
 
-def stage_outbox(outbox: Path, repo: Path, tid: str = "") -> dict:
+def _norm_url(u: str) -> str:
+    """원격 URL 비교 형태 — 끝 /·.git 제거 · URL 이면 scheme·host 만 소문자(경로는 대소문자 유지) · 로컬 경로는 Windows 에서만 소문자."""
+    u = (u or "").strip().replace("\\", "/").rstrip("/").removesuffix(".git")
+    if "://" in u:
+        sch, rest = u.split("://", 1)
+        host, _, path = rest.partition("/")
+        return f"{sch.lower()}://{host.lower()}/{path}"
+    return u.lower() if os.name == "nt" else u
+
+
+def _approved_remote(repo: Path, remote: str, approved_url: str) -> str:
+    """'' = 승인 원격 확인 통과 · 아니면 거부 사유 — 승인 URL(인자 또는 ORCH_KNOWLEDGE_REMOTE_URL) 필수 · fetch URL 과 push URL 이 모두 같아야."""
+    import subprocess
+    want = approved_url or os.environ.get("ORCH_KNOWLEDGE_REMOTE_URL", "")
+    if not want:
+        return "승인 원격 미설정 — 진행 안 함"
+    nowin = 0x08000000 if os.name == "nt" else 0
+    urls = []
+    for extra in ([], ["--push"]):
+        try:
+            urls.append(subprocess.run(["git", "-C", str(repo), "remote", "get-url", *extra, remote], capture_output=True, text=True,
+                                       timeout=15, creationflags=nowin).stdout.strip())
+        except (OSError, subprocess.SubprocessError):
+            urls.append("")
+    if not all(urls) or any(_norm_url(x) != _norm_url(want) for x in urls):
+        return "승인 원격 불일치(fetch·push URL) — 진행 안 함"
+    return ""
+
+
+def stage_outbox(outbox: Path, repo: Path, tid: str = "", remote: str = "origin", approved_url: str = "") -> dict:
     """41~43: 로컬 대기열 산물 → 정본 저장소 작업 트리 knowledge/incoming/<대상 ID>/ (push 는 기존 일반 push · 이 함수 밖).
     44c85183 검토 반영: 대상 ID 형식 검사 · 경로 containment·링크 거부 · 송신 직전 산물 재검증(_validate_artifact · 대상 일치) ·
     기존 같은 이름 파일이 다른 내용이면 덮지 않고 outbox/conflict/ 로 격리 · 쓰기 = 고유 임시 파일 → 하드링크로 원자 생성(이미 있으면 실패 = 동시 실행 안전) ·
@@ -758,7 +880,11 @@ def stage_outbox(outbox: Path, repo: Path, tid: str = "") -> dict:
     tid = tid or target_id()
     if not _TID_OK.match(tid):
         raise ValueError(f"대상 ID 형식 오류: {tid!r}")
-    out = {"staged": 0, "same": 0, "conflict": 0, "invalid": 0}
+    out = {"staged": 0, "same": 0, "conflict": 0, "invalid": 0, "refused": ""}
+    why = _approved_remote(Path(repo), remote, approved_url)   # 7abc19b0: 복사 전에 승인 원격(fetch·push URL) 확인
+    if why:
+        out["refused"] = why
+        return out
     ob = Path(outbox)
     dst = _safe_dir(Path(repo), f"{KNOWLEDGE_INCOMING}/{tid}")
     for f in sorted(ob.glob("*.json")):
@@ -800,45 +926,44 @@ def stage_outbox(outbox: Path, repo: Path, tid: str = "") -> dict:
 def ack_outbox(outbox: Path, repo: Path, tid: str = "", remote: str = "origin", branch: str = "main",
                approved_url: str = "", fetch: bool = True) -> dict:
     """41~43: 원격 정본에 같은 내용이 있을 때만 outbox/sent/ (마지막 성공 ACK = 체크포인트).
-    44c85183 검토 반영: ① 승인 원격 확인 — remote URL 이 approved_url(또는 ORCH_KNOWLEDGE_REMOTE_URL)과 다르거나 미설정이면 ACK 안 함
-    ② fetch=True 면 확인 전에 remote/branch 를 받아 로컬 캐시만 보지 않음(실패 = 오프라인 → 대기) ③ 읽은 바이트로 비교하고 옮기기 직전
-    다시 읽어 같을 때만 이동(사이에 바뀌면 대기) · 이 확인은 «원격 커밋 존재» 까지이며 수신 측 처리 영수증은 별도(import_artifacts 결과)."""
+    7abc19b0 검토 반영: ① fetch=False = ACK 안 함(로컬 캐시만으로 판단 금지) ② 승인 원격 = fetch·push URL 모두 일치(_approved_remote)
+    ③ fetch 뒤 원격의 실제 브랜치 SHA(ls-remote)와 remote-tracking SHA 가 같을 때만, 그 SHA 를 고정해 비교 ④ 읽은 바이트 비교 + 옮기기 직전 재대조
+    ⑤ sent/ 이동은 같은 이름을 덮지 않음. 이 확인은 «원격 커밋 존재» 까지 — 수신 측 처리 영수증(import_artifacts 원장)은 별도이며 영수증 전 최종 완료 아님."""
     import subprocess
     nowin = 0x08000000 if os.name == "nt" else 0
-    out = {"acked": 0, "pending": 0, "refused": ""}
+    out = {"acked": 0, "pending": 0, "refused": "", "remote_sha": ""}
     tid = tid or target_id()
     if not _TID_OK.match(tid):
         raise ValueError(f"대상 ID 형식 오류: {tid!r}")
-    want = approved_url or os.environ.get("ORCH_KNOWLEDGE_REMOTE_URL", "")
-    try:
-        url = subprocess.run(["git", "-C", str(repo), "remote", "get-url", remote], capture_output=True, text=True, timeout=15,
-                             creationflags=nowin).stdout.strip()
-    except (OSError, subprocess.SubprocessError):
-        url = ""
-    norm = lambda u: u.rstrip("/").removesuffix(".git").lower().replace("\\", "/")   # noqa: E731
-    if not want or not url or norm(url) != norm(want):
-        out["refused"] = "승인 원격 미설정·불일치 — ACK 안 함"
-        out["pending"] = len(list(Path(outbox).glob("*.json")))
-        return out
-    if fetch:
-        try:
-            r = subprocess.run(["git", "-C", str(repo), "fetch", "--quiet", remote, branch], capture_output=True, timeout=120,
-                               creationflags=nowin)
-            if r.returncode != 0:
-                out["refused"] = "원격 받기 실패(오프라인 등) — 대기"
-                out["pending"] = len(list(Path(outbox).glob("*.json")))
-                return out
-        except (OSError, subprocess.SubprocessError):
-            out["refused"] = "원격 받기 실패 — 대기"
-            out["pending"] = len(list(Path(outbox).glob("*.json")))
-            return out
     ob = Path(outbox)
+
+    def _wait(why):
+        out["refused"] = why
+        out["pending"] = len(list(ob.glob("*.json")))
+        return out
+    if not fetch:
+        return _wait("fetch 없이 ACK 안 함 — 로컬 캐시만으로 판단 금지")
+    why = _approved_remote(Path(repo), remote, approved_url)
+    if why:
+        return _wait(why)
+
+    def _git(*a, timeout=60):
+        return subprocess.run(["git", "-C", str(repo), *a], capture_output=True, timeout=timeout, creationflags=nowin)
+    try:
+        if _git("fetch", "--quiet", remote, branch, timeout=120).returncode != 0:
+            return _wait("원격 받기 실패(오프라인 등) — 대기")
+        local = _git("rev-parse", f"{remote}/{branch}").stdout.decode().strip()
+        ls = _git("ls-remote", remote, f"refs/heads/{branch}").stdout.decode().split()
+    except (OSError, subprocess.SubprocessError):
+        return _wait("원격 확인 실패 — 대기")
+    if not local or not ls or ls[0] != local:
+        return _wait("원격 브랜치 SHA 와 받은 기준 불일치 — 대기")
+    out["remote_sha"] = local
     rel_dir = f"{KNOWLEDGE_INCOMING}/{tid}"
     for f in sorted(ob.glob("*.json")):
         try:
             mine = f.read_bytes()
-            r = subprocess.run(["git", "-C", str(repo), "show", f"{remote}/{branch}:{rel_dir}/{f.name}"], capture_output=True,
-                               timeout=30, creationflags=nowin)
+            r = _git("show", f"{local}:{rel_dir}/{f.name}", timeout=30)
             ok = r.returncode == 0 and r.stdout == mine and f.read_bytes() == mine
         except (OSError, subprocess.SubprocessError):
             ok = False
@@ -847,105 +972,163 @@ def ack_outbox(outbox: Path, repo: Path, tid: str = "", remote: str = "origin", 
             continue
         sent = ob / "sent"
         sent.mkdir(exist_ok=True)
-        os.replace(f, sent / f.name)
+        os.replace(f, _unique_dest(sent, f.name))
         out["acked"] += 1
     return out
 
 
 def analyze_incoming(c: sqlite3.Connection, min_targets: int = 2, incremental: bool = True) -> dict:
-    """44~45: 수신 후보 통합 분석 — 묶음 키 = (제목, 해결 방법 지문 method_fp) · 같은 제목이라도 해결책이 다르면 따로.
-    44c85183 검토 반영: 구조화 메타(remote_meta)만 사용(정규식 X) · 대상 ID 형식 불량·빈 대상 제외 · (묶음, 대상)마다 가장 최근 행만
-    (같은 대상의 상태 변경·재송신 = 최신 상태로 재분석) · 결과를 meta 'incoming_analysis_last' 에 저장하고 같은 트랜잭션에서 커서 갱신
-    (중간 종료 = 둘 다 안 바뀜 → 다음 회차 그대로 다시). 승격 X. 반환 {'groups','common','conflict','single','new_rows','last_id'}."""
+    """44~45: 수신 후보 통합 분석 — 승격 X.
+    7abc19b0 검토 반영: ① 묶음 키 = (제목, 해결 방법 지문, 조건 지문) ② (묶음, 대상)마다 «발신 순서»(산물 created_at → 그다음 id) 가장 늦은 행 —
+    늦게 도착한 오래된 산물이 최신으로 오인되지 않음 ③ 무효화된 행도 순서 계산에 포함해 그 대상의 최신이 무효면 그 대상을 뺀다(이전 상태 부활 X)
+    ④ 커서 = 변경 순번 remote_seq (삽입·이관·무효화가 모두 잡힘 · id 커서가 놓치던 것) ⑤ 공통 후보는 근거 종류(commit·outcome)가 모두 있을 때만 ·
+    엔진 판 수·근거 종류 표시 · 근거 없는 동일 상태 = weak. 결과는 meta 'incoming_analysis_last' 에 커서와 같은 트랜잭션.
+    반환 {'groups','common','conflict','weak','single','new_rows','last_seq'}."""
     last = 0
     if incremental:
-        row = c.execute("SELECT v FROM meta WHERE k='incoming_analyzed_id'").fetchone()
-        last = int(row[0]) if row else 0
-    new = c.execute("SELECT id, title, json_extract(remote_meta, '$.method_fp') FROM improvements "
-                    "WHERE remote_meta IS NOT NULL AND id > ? ORDER BY id", (last,)).fetchall()
-    keys = sorted({(t, fp) for _, t, fp in new})
-    out = {"groups": len(keys), "common": [], "conflict": [], "single": 0, "new_rows": len(new),
-           "last_id": new[-1][0] if new else last}
-    for (t, fp) in keys:
+        row = c.execute("SELECT v FROM meta WHERE k='incoming_analyzed_seq'").fetchone()
+        last = int(row[0]) if row and str(row[0]).isdigit() else 0
+    new = c.execute("SELECT title, json_extract(remote_meta, '$.method_fp'), json_extract(remote_meta, '$.cond_fp'), remote_seq "
+                    "FROM improvements WHERE remote_meta IS NOT NULL AND remote_seq > ? ORDER BY remote_seq", (last,)).fetchall()
+    keys = sorted({(t, fp, cf) for t, fp, cf, _ in new}, key=lambda k: tuple(str(x) for x in k))
+    out = {"groups": len(keys), "common": [], "conflict": [], "weak": 0, "single": 0, "new_rows": len(new),
+           "last_seq": new[-1][3] if new else last}
+    for (t, fp, cf) in keys:
         latest = {}
-        for (iid, meta) in c.execute("SELECT id, remote_meta FROM improvements WHERE remote_meta IS NOT NULL AND title=? "
-                                     "AND json_extract(remote_meta, '$.method_fp') IS ? AND status != 'invalidated' ORDER BY id",
-                                     (t, fp)):
+        for (iid, meta, local) in c.execute(
+                "SELECT id, remote_meta, status FROM improvements WHERE remote_meta IS NOT NULL AND title=? "
+                "AND json_extract(remote_meta, '$.method_fp') IS ? AND json_extract(remote_meta, '$.cond_fp') IS ?", (t, fp, cf)):
             try:
                 m = json.loads(meta)
             except ValueError:
                 continue
             tg = str(m.get("target") or "")
-            if _TID_OK.match(tg):
-                latest[tg] = m.get("status")                   # 대상마다 최신 행이 덮어씀
+            if not _TID_OK.match(tg):
+                continue
+            order = (str(m.get("sent_at") or ""), iid)
+            if tg not in latest or order > latest[tg][0]:
+                latest[tg] = (order, m, local)
+        live = {tg: v for tg, v in latest.items() if v[2] != "invalidated"}     # 최신이 무효 = 그 대상 제외
         dist = {}
-        for tg, st in latest.items():
-            dist.setdefault(st, set()).add(tg)
+        for tg, (_o, m, _l) in live.items():
+            dist.setdefault(m.get("status"), set()).add(tg)
         if len(dist) > 1:
-            out["conflict"].append({"title": t, "method_fp": fp, "status_targets": {k: len(v) for k, v in dist.items()}})
+            out["conflict"].append({"title": t, "method_fp": fp, "cond_fp": cf, "status_targets": {k: len(v) for k, v in dist.items()}})
         elif dist:
             st, tg = next(iter(dist.items()))
-            if len(tg) >= min_targets:
-                out["common"].append({"title": t, "method_fp": fp, "status": st, "targets": len(tg),
-                                      "note": "공통 후보 — 독립 대상 여러 곳·같은 해결 방법 · 이 PC 재현·전후 검증 전 승격 X"})
+            kinds = sorted({str(live[x][1].get("evidence_kind")) for x in tg})
+            engines = len({live[x][1].get("engine") for x in tg})
+            if len(tg) >= min_targets and all(k in ("commit", "outcome") for k in kinds):
+                out["common"].append({"title": t, "method_fp": fp, "cond_fp": cf, "status": st, "targets": len(tg),
+                                      "evidence_kinds": kinds, "engines": engines,
+                                      "note": "공통 후보 — 독립 대상 여러 곳·같은 해결 방법·같은 조건 · 이 PC 재현·전후 검증 전 승격 X"})
+            elif len(tg) >= min_targets:
+                out["weak"] += 1                           # 같은 상태지만 근거 없는 대상 포함
             else:
                 out["single"] += 1
     if incremental and new:
         c.execute("INSERT OR REPLACE INTO meta(k, v) VALUES('incoming_analysis_last', ?)", (json.dumps(out, ensure_ascii=False),))
-        c.execute("INSERT OR REPLACE INTO meta(k, v) VALUES('incoming_analyzed_id', ?)", (str(out["last_id"]),))
+        c.execute("INSERT OR REPLACE INTO meta(k, v) VALUES('incoming_analyzed_seq', ?)", (str(out["last_seq"]),))
         c.commit()
     return out
 
 
 # ── RAG 검색 ───────────────────────────────────────────────────────────────────────
 
+FTS_SCAN_CHARS = 4000                  # 질의 문장을 이만큼까지 본다 (7abc19b0: 앞 300자만 보던 누락)
+FTS_MAX_TERMS = 24
+RETRIEVAL_KEEP = 20_000                 # retrieval_log 보존 행 상한 (무제한 증가 방지 · 오래된 순 정리)
+
+
 def _fts_query(q: str) -> str:
-    toks = [t for t in re.findall(r"[\w가-힣]+", q or "") if len(t) >= 2][:12]
+    """질의 → FTS OR 식 — 앞 FTS_SCAN_CHARS 자 안의 서로 다른 2글자+ 낱말 최대 FTS_MAX_TERMS 개 (긴 낱말 우선 · 같은 길이는 등장 순)."""
+    seen, toks = set(), []
+    for t in re.findall(r"[\w가-힣]+", (q or "")[:FTS_SCAN_CHARS]):
+        if len(t) >= 2 and t.lower() not in seen:
+            seen.add(t.lower())
+            toks.append(t)
+    toks = sorted(toks, key=lambda t: -len(t))[:FTS_MAX_TERMS]
     return " OR ".join('"' + t.replace('"', "") + '"' for t in toks)
 
 
 def search(c: sqlite3.Connection, query: str, env: str = "", version_sha: str = "", k: int = 5) -> dict:
     """검증된 근거만 추천 · 실패·롤백은 «피할 것» · 무효·제안은 제외.
-    44c85183 검토 반영: ① 상태별로 SQL 에서 먼저 걸러 각각 LIMIT (종전: 전체 상위 k×4 를 뽑은 뒤 상태 필터 → 후보가 검증 결과를 밀어냄)
-    ② env·version_sha 를 주면 «명시적으로 다른» 기록은 추천에서 제외(값이 비어 있는 기록은 허용·표시) — 단순 가점 X
-    ③ 결과 없음 구분: '근거 부족'(검증 지식 자체 없음) vs '조건 불일치'(있지만 env·버전이 다름).
-    반환 {'recommend','avoid','excluded_by_condition','retrieval_id','ms','disabled','note'}."""
+    44c85183: 상태별 SQL 선필터 · 근거 부족 vs 조건 불일치 구분.
+    7abc19b0 검토 반영: ① env·version_sha 조건도 SQL 에서 먼저 거른다 (종전 LIMIT k×4 뒤 걸러 상위 불일치가 적합 결과를 밀어냄) —
+    조건 일치 → 조건 미기록 순으로 채우고 항목마다 condition_match(일치·미기록·미지정) 표시 ② 같은 제목·같은 조건(conditions)·같은/미기록 env 의
+    실패·롤백 이력이 있는 verified 는 추천에서 빼고 conflicted 로 (재시도 방지) ③ 검색 기록(retrieval_log) 쓰기 실패는 추천을 없애지 않음 —
+    log_error 로 구분 · 기록은 RETRIEVAL_KEEP 행 상한(100건마다 오래된 순 정리).
+    반환 {'recommend','avoid','conflicted','excluded_by_condition','retrieval_id','log_error','ms','disabled','note'}."""
     if os.environ.get("ORCH_IMPROVEMENT_RAG", "1") == "0":
-        return {"recommend": [], "avoid": [], "excluded_by_condition": 0, "retrieval_id": None, "ms": 0.0, "disabled": True,
-                "note": "꺼짐(ORCH_IMPROVEMENT_RAG=0)"}
+        return {"recommend": [], "avoid": [], "conflicted": [], "excluded_by_condition": 0, "retrieval_id": None, "log_error": "",
+                "ms": 0.0, "disabled": True, "note": "꺼짐(ORCH_IMPROVEMENT_RAG=0)"}
     t0 = time.perf_counter()
     fq = _fts_query(query)
-    rec, avoid, excluded = [], [], 0
-    sel = ("SELECT i.id, i.title, i.status, i.evidence_sha, i.verified_at, i.env, i.version_sha, i.conditions, i.effect, i.reason, "
-           "bm25(improvements_fts), i.source_ref FROM improvements_fts JOIN improvements i ON i.id = improvements_fts.rowid "
-           "WHERE improvements_fts MATCH ? AND i.status IN ({}) ORDER BY bm25(improvements_fts) LIMIT ?")
+    rec, avoid, conflicted, excluded = [], [], [], 0
+    cols = ("SELECT i.id, i.title, i.status, i.evidence_sha, i.verified_at, i.env, i.version_sha, i.conditions, i.effect, i.reason, "
+            "bm25(improvements_fts), i.source_ref FROM improvements_fts JOIN improvements i ON i.id = improvements_fts.rowid "
+            "WHERE improvements_fts MATCH ? AND i.status IN ({}) ")
+    given = [(col, val) for col, val in (("env", env), ("version_sha", version_sha)) if val]
+    ok_cond = "".join(f"AND (i.{col} IS NULL OR i.{col} = '' OR i.{col} = ?) " for col, _ in given)
+    ok_args = [v for _, v in given]
+    exact = " + ".join(f"(CASE WHEN i.{col} = ? THEN 0 ELSE 1 END)" for col, _ in given)
 
     def _item(r):
         (iid, title, st, sha, vat, ienv, iver, cond, eff, why, score, src) = r
+        if not given:
+            cm = "미지정"
+        elif all((ienv if col == "env" else iver) == val for col, val in given):
+            cm = "일치"
+        else:
+            cm = "미기록"
         return {"id": iid, "title": title, "status": st, "evidence_sha": sha, "verified_at": vat, "conditions": cond, "env": ienv,
                 "version_sha": iver, "effect": eff, "score": round(-score, 4), "current_pass": False, "source_ref": src,
-                "condition_match": ("일치" if (env and ienv == env) or (version_sha and iver == version_sha) else "미기록·미지정"),
+                "condition_match": cm,
                 "reason": ("검증된 개선 — 현재 코드·환경에서 다시 검증 후 적용" if st == "verified"
                            else f"과거 {st} — 같은 조건이면 다시 시도하지 말 것 · {why or ''}".strip())}
     if fq:
-        for r in c.execute(sel.format("'verified'"), (fq, max(1, k) * 4)).fetchall():
+        order = "ORDER BY " + (exact + ", " if exact else "") + "bm25(improvements_fts) LIMIT ?"
+        rows = c.execute(cols.format("'verified'") + ok_cond + order, (fq, *ok_args, *ok_args, max(1, k) * 2)).fetchall()
+        for r in rows:
             it = _item(r)
-            if (env and it["env"] and it["env"] != env) or (version_sha and it["version_sha"] and it["version_sha"] != version_sha):
-                excluded += 1                                  # 명시적으로 다른 조건 = 추천 X
+            fails = c.execute("SELECT id, status, conditions, env FROM improvements WHERE title = ? AND status IN ('failed','rolled_back')",
+                              (it["title"],)).fetchall()
+            same = [f for f in fails if _norm(f[2]) == _norm(it["conditions"])
+                    and (not f[3] or not it["env"] or f[3] == it["env"]) and (not env or not f[3] or f[3] == env)]
+            if same:
+                it["reason"] = f"동일 조건 실패 이력 #{same[0][0]}({same[0][1]}) — 추천 X (조건이 다른지 먼저 확인)"
+                conflicted.append(it)
                 continue
             rec.append(it)
         rec = rec[:k]
-        avoid = [_item(r) for r in c.execute(sel.format("'failed','rolled_back'"), (fq, max(1, k))).fetchall()]
+        if given:
+            excluded = c.execute("SELECT COUNT(*) FROM improvements_fts JOIN improvements i ON i.id = improvements_fts.rowid "
+                                 "WHERE improvements_fts MATCH ? AND i.status = 'verified' AND NOT (1 " + ok_cond + ")",
+                                 (fq, *ok_args)).fetchone()[0]
+        avoid = [_item(r) for r in c.execute(cols.format("'failed','rolled_back'") + "ORDER BY bm25(improvements_fts) LIMIT ?",
+                                             (fq, max(1, k))).fetchall()]
     ms = (time.perf_counter() - t0) * 1000
     est = sum(len(json.dumps(x, ensure_ascii=False)) for x in rec + avoid) // 4
-    cur = c.execute("INSERT INTO retrieval_log (at, query_sha, returned, avoided, ms, est_tokens) VALUES (?, ?, ?, ?, ?, ?)",
-                    (_now(), hashlib.sha256((query or "").encode("utf-8")).hexdigest()[:16],
-                     json.dumps([x["id"] for x in rec]), json.dumps([x["id"] for x in avoid]), round(ms, 3), est))
-    c.commit()
-    note = "" if rec else ("조건 불일치 — 검증 지식은 있으나 env·버전이 다름 (그대로 적용 X)" if excluded
+    rid, log_err = None, ""
+    try:
+        cur = c.execute("INSERT INTO retrieval_log (at, query_sha, returned, avoided, ms, est_tokens) VALUES (?, ?, ?, ?, ?, ?)",
+                        (_now(), hashlib.sha256((query or "").encode("utf-8")).hexdigest()[:16],
+                         json.dumps([x["id"] for x in rec]), json.dumps([x["id"] for x in avoid]), round(ms, 3), est))
+        rid = cur.lastrowid
+        if rid and rid % 100 == 0:                     # 100건마다 상한 정리 (매번 COUNT X)
+            c.execute("DELETE FROM retrieval_log WHERE id <= ?", (rid - RETRIEVAL_KEEP,))
+        c.commit()
+    except sqlite3.Error as e:                         # 잠금·읽기 전용 등 — 추천은 그대로 · 기록 실패만 표시
+        log_err = f"{type(e).__name__}: {str(e)[:120]}"
+        try:
+            c.rollback()
+        except sqlite3.Error:
+            pass
+    note = "" if rec else ("동일 조건 실패 이력 — 검증 기록과 실패 기록이 같은 조건 (재시도 X)" if conflicted
+                           else "조건 불일치 — 검증 지식은 있으나 env·버전이 다름 (그대로 적용 X)" if excluded
                            else "근거 부족 — 검증된 개선 지식 없음 (추측으로 채우지 말 것)")
-    return {"recommend": rec, "avoid": avoid, "excluded_by_condition": excluded, "retrieval_id": cur.lastrowid,
-            "ms": round(ms, 3), "disabled": False, "note": note}
+    return {"recommend": rec, "avoid": avoid, "conflicted": conflicted, "excluded_by_condition": excluded, "retrieval_id": rid,
+            "log_error": log_err, "ms": round(ms, 3), "disabled": False, "note": note}
 
 
 def mark_applied(c: sqlite3.Connection, retrieval_id: int, applied: list, misapplied: list = ()) -> None:

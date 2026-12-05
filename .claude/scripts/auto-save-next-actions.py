@@ -304,6 +304,23 @@ def _write_pending(tmp: Path, before: bytes, label: str) -> Path:
     return pend
 
 
+def _write_intent(intent: dict, label: str) -> str:
+    """잠금 대기 초과·동시 변경 반복·읽기 실패처럼 새 내용을 만들지 못한 실패에서도 지시를 잃지 않게 «의도»(예: 덧붙일 수동 지시 한 줄)를
+    보류 파일로 원자 보존 (R375 게이트 부하 실측: 16 동시 manual-add 중 1건이 잠금 대기 초과로 rc=1 만 남기고 사라짐).
+    다음 갱신이 잠금 아래 _recover_pending 에서 멱등 반영 (이미 있으면 덧붙이지 않음). 반환 = 파일 이름 또는 실패 사유."""
+    import uuid
+    eid = uuid.uuid4().hex[:12]
+    pend = OUT.with_name(f"{OUT.name}.pending.{time.strftime('%Y%m%dT%H%M%S')}.{os.getpid()}.{eid}")
+    side = pend.with_name(pend.name + ".w")
+    try:
+        OUT.parent.mkdir(parents=True, exist_ok=True)
+        side.write_text(json.dumps({"id": eid, "label": label, "at": time.time(), **intent}, ensure_ascii=False), encoding="utf-8")
+        os.replace(side, pend)
+        return pend.name
+    except OSError as e:
+        return f"의도 보존 실패: {e}"
+
+
 def _keep_unsaved_tmp(tmp: Path) -> str:
     """보류 저장마저 실패하면 새 내용 임시 파일을 지우지 않고 고유 이름으로 남김 (같은 pid 다음 갱신이 덮지 않게)."""
     import uuid
@@ -328,10 +345,29 @@ def _recover_pending() -> int:
             continue
         try:
             rec = json.loads(pf.read_text(encoding="utf-8"))
-            if not isinstance(rec, dict) or "text" not in rec:
+            if not isinstance(rec, dict) or ("text" not in rec and "manual_add" not in rec):
                 continue
         except (OSError, ValueError):
             continue                                   # 옛 형식·손상 = 보존 (지우지 않음)
+        if "manual_add" in rec:                        # 의도 보류 = 지금 정본 위에 그 줄이 없을 때만 덧붙임 (멱등 · 기준 해시 불필요)
+            line = str(rec["manual_add"]).strip()
+            manual, blocks = parse(_decode(cur))
+            if line and line not in manual.split("\n"):
+                t2 = OUT.with_name(f"{OUT.name}.tmp.{os.getpid()}")
+                try:
+                    t2.write_text(render((manual + "\n" if manual else "") + line, blocks), encoding="utf-8")
+                    os.replace(t2, OUT)
+                except OSError:
+                    t2.unlink(missing_ok=True)
+                    break                              # 교체 거부 = 의도 파일 보존 · 다음 기회에
+            pf.unlink(missing_ok=True)
+            _mark_saved(str(rec.get("label") or "manual"))
+            n += 1
+            try:
+                cur = _read_bytes_retry(OUT) or b""
+            except OSError:
+                break
+            continue
         if rec.get("base_sha") != _sha(cur):
             continue                                   # 충돌 = 보존
         t2 = OUT.with_name(f"{OUT.name}.tmp.{os.getpid()}")
@@ -351,14 +387,19 @@ def _recover_pending() -> int:
     return n
 
 
-def update(mutate, label: str = "?") -> bool:
+def update(mutate, label: str = "?", intent: dict | None = None) -> bool:
     """mutate(manual, blocks) -> (manual, blocks). 잠금 안에서 최신 내용 위에 적용. 실패 = False + 미저장 기록.
-    label = 바꾸는 블록 이름 (answer·goals·collab·manual) — 성공 시 그 블록의 마지막 성공 시각 기록."""
+    label = 바꾸는 블록 이름 (answer·goals·collab·manual) — 성공 시 그 블록의 마지막 성공 시각 기록.
+    intent = 새 내용을 못 만든 실패(잠금 대기 초과·읽기 실패·동시 변경 반복)에서 보존할 의도 (manual-add 의 줄) — 다음 갱신이 멱등 반영."""
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    if not _acquire():
-        print("[next-actions] 잠금 대기 초과 — 이번 갱신 건너뜀 (기존 내용 유지)", file=sys.stderr)
-        _unsaved("잠금 대기 초과", label)
+
+    def _fail(why: str) -> bool:
+        kept = f" · 의도 보존: {_write_intent(intent, label)}" if intent else ""
+        _unsaved(why + kept, label)
         return False
+    if not _acquire():
+        print("[next-actions] 잠금 대기 초과 — 이번 갱신 건너뜀 (기존 내용 유지 · 의도는 보류 파일로)", file=sys.stderr)
+        return _fail("잠금 대기 초과")
     try:
         _recover_pending()   # abd6da1a 검토: 지난 보류 저장을 기준 해시가 맞을 때만 먼저 반영 (멱등 · 충돌은 보존)
         for _ in range(3):
@@ -366,8 +407,7 @@ def update(mutate, label: str = "?") -> bool:
                 before = _read_bytes_retry(OUT) or b""
             except _ReadFail as e:   # 못 읽었는데 빈 내용으로 보고 쓰면 남의 지시가 사라진다 → 갱신 중단·기존 보존
                 print(f"[next-actions] 기존 파일을 읽지 못해 갱신 건너뜀 (기존 내용 유지): {e}", file=sys.stderr)
-                _unsaved("기존 파일 읽기 실패(공유 위반)", label)
-                return False
+                return _fail("기존 파일 읽기 실패(공유 위반)")
             manual, blocks = parse(_decode(before))
             manual, blocks = mutate(manual, dict(blocks))
             new = render(manual, blocks)
@@ -378,8 +418,7 @@ def update(mutate, label: str = "?") -> bool:
             except _ReadFail as e:
                 tmp.unlink(missing_ok=True)
                 print(f"[next-actions] 교체 직전 재확인 읽기 실패 — 갱신 건너뜀 (기존 내용 유지): {e}", file=sys.stderr)
-                _unsaved("교체 직전 읽기 실패(공유 위반)", label)
-                return False
+                return _fail("교체 직전 읽기 실패(공유 위반)")
             if _sha(now) != _sha(before):   # 잠금 밖 쓰기가 끼어듦 → 버리고 최신 위에 다시
                 tmp.unlink(missing_ok=True)
                 continue
@@ -412,8 +451,7 @@ def update(mutate, label: str = "?") -> bool:
             _unsaved(f"파일 교체 거부(공유 위반) 재시도 소진{kept}", label)
             return False
         print("[next-actions] 동시 변경이 계속돼 갱신 건너뜀 (기존 내용 유지)", file=sys.stderr)
-        _unsaved("동시 변경 반복", label)
-        return False
+        return _fail("동시 변경 반복")
     finally:
         _release()
 
@@ -586,7 +624,7 @@ def main(argv) -> int:
         line = " ".join(argv[2:]).strip()
         if not line:
             return 2
-        return 0 if update(lambda m, b: ((m + "\n" if m else "") + line, b), "manual") else 1
+        return 0 if update(lambda m, b: ((m + "\n" if m else "") + line, b), "manual", intent={"manual_add": line}) else 1
     if cmd == "manual-clear":
         return 0 if update(lambda m, b: ("", b), "manual") else 1
     if cmd == "show":
