@@ -524,6 +524,79 @@ def cause_candidates(c: sqlite3.Connection, kind: str, min_samples: int = MIN_SA
             "note": "상관관계 후보 — 확정 원인 아님 (같은 조건 재현·전후 검증 필요)"}
 
 
+# ── 34~36 지식 산물 내보내기: 허용 필드 · 비식별 · 비밀 검사 실패 = 차단 · 로컬 내구 대기열 ───────────────
+
+EXPORT_FIELDS = ("title", "method", "conditions", "effect", "status")   # 허용 필드만 (원문 로그·소스·DB 행 전체 X)
+_USER_PATH = re.compile(r"[A-Za-z]:[\\/]+Users[\\/]+[^\\/\s]+|/home/[^/\s]+|/Users/[^/\s]+", re.I)
+ARTIFACT_SCHEMA = 1
+
+
+def target_id(root: Optional[Path] = None) -> str:
+    """비식별 대상 ID = sha256(호스트 이름 + 프로젝트 경로)[:16] — 원래 이름·경로는 내보내지 않음."""
+    import socket
+    base = str(Path(root) if root else _LIB.parents[2])
+    return hashlib.sha256(f"{socket.gethostname()}|{base}".encode("utf-8")).hexdigest()[:16]
+
+
+def _artifact_blocked(fields: dict) -> str:
+    """비밀·개인 경로 검사 — '' = 통과 · 아니면 차단 사유 (fail closed: 가림이 원문을 바꾸면 그 항목은 내보내지 않음)."""
+    if str(_LIB) not in sys.path:
+        sys.path.insert(0, str(_LIB))
+    import redact
+    for k, v in fields.items():
+        s = str(v or "")
+        if redact.mask(s) != s:
+            return f"비밀 의심({k})"
+        if _USER_PATH.search(s):
+            return f"사용자 경로({k})"
+    return ""
+
+
+def export_artifacts(c: sqlite3.Connection, outbox: Path, engine_sha: str = "", tid: str = "",
+                     statuses: tuple = ("verified", "failed", "rolled_back")) -> dict:
+    """34~36: 개선 DB → 지식 산물 JSON (로컬 내구 대기열 outbox/<event_id>.json · 원자 교체 · 같은 내용 = 같은 ID = 1회).
+    내용 = 허용 필드 + 상태 + 증거 SHA(형식 검사) + 결과 참조 종류(outcome 여부만) + 스키마·엔진 판·비식별 대상 ID·날짜+순번.
+    검증된 지식(verified)과 반례(failed·rolled_back)만 · proposed(미검증)·invalidated 는 보내지 않음.
+    비밀·사용자 경로 검사 실패 = 그 항목 차단(blocked 수 · 사유) · 네트워크 송신은 이 함수 밖(41~43 · 승인 경계)."""
+    out = {"seen": 0, "queued": 0, "exists": 0, "blocked": 0, "reasons": {}}
+    ob = Path(outbox)
+    ob.mkdir(parents=True, exist_ok=True)
+    tid = tid or target_id()
+    day = int(time.strftime("%Y%m%d", time.gmtime(time.time() + 9 * 3600)))
+    seq = 0
+    qs = ",".join("?" * len(statuses))
+    rows = c.execute(f"SELECT id, title, method, conditions, effect, status, evidence_sha, after_ref FROM improvements "
+                     f"WHERE status IN ({qs}) ORDER BY id", statuses).fetchall()
+    for (iid, title, method, cond, eff, st, sha, after) in rows:
+        out["seen"] += 1
+        fields = {"title": title, "method": method, "conditions": cond, "effect": eff, "status": st}
+        why = _artifact_blocked(fields)
+        if why:
+            out["blocked"] += 1
+            out["reasons"][why] = out["reasons"].get(why, 0) + 1
+            continue
+        body = {k: fields[k] for k in EXPORT_FIELDS}
+        body["evidence_sha"] = sha if (sha and re.fullmatch(r"[0-9a-f]{7,40}", sha)) else None
+        body["evidence_kind"] = "outcome" if str(after or "").startswith("outcome:") else ("commit" if body["evidence_sha"] else "none")
+        h = hashlib.sha256(json.dumps(body, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()
+        eid = f"ka:{h[:32]}"
+        f = ob / f"{eid.replace(':', '_')}.json"
+        if f.exists():
+            out["exists"] += 1
+            continue
+        seq += 1
+        art = {"event_id": eid, "content_sha256": h, "schema": ARTIFACT_SCHEMA, "engine_sha": engine_sha[:40] or None,
+               "target": tid, "day": day, "day_seq": seq, "created_at": _now(), "validation": "local", **body}
+        tmp = f.with_name(f.name + ".tmp")
+        with open(tmp, "w", encoding="utf-8") as fh:
+            fh.write(json.dumps(art, ensure_ascii=False, sort_keys=True))
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, f)
+        out["queued"] += 1
+    return out
+
+
 # ── RAG 검색 ───────────────────────────────────────────────────────────────────────
 
 def _fts_query(q: str) -> str:

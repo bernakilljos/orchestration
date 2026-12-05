@@ -478,3 +478,31 @@ def test_review_init_concurrent_first_connect_future_schema_and_rollback(tmp_pat
         pass
     cols = [r[1] for r in sqlite3.connect(str(q)).execute("PRAGMA table_info(measurements)")]
     assert "zz" not in cols                                                              # 중간 실패 = 전체 롤백
+
+
+def test_34_36_export_artifacts_whitelist_block_secret_path_idempotent(tmp_path, monkeypatch):
+    """34~36: 허용 필드만 · verified·실패 반례만(proposed·invalidated X) · 비밀·사용자 경로 = 차단(fail closed) ·
+    같은 내용 = 같은 ID = 1회 · 비식별 대상 ID · 원자 기록(.tmp 잔여 0)."""
+    import json as _j
+    m, p = _m(), _db(tmp_path, monkeypatch)
+    c = m.connect(p)
+    a, _ = m.add_improvement(c, "스풀 순번 공통 지식", "흐름 잠금 순번", "흐름 잠금 + 순번", "windows")
+    m.set_result(c, a, "verified", after_ref="test 3/3", effect="순서 위반 0", evidence_sha="c4f11ce3")
+    b, _ = m.add_improvement(c, "전역 직렬화 반례", "", "전역 잠금", "windows")
+    m.set_result(c, b, "failed", reason="p95 2배")
+    d, _ = m.add_improvement(c, "미검증 제안", "", "x", "")
+    e, _ = m.add_improvement(c, "경로 노출 지식", "", r"C:\Users\someone\proj 에서 실행", "")
+    m.set_result(c, e, "verified", after_ref="r", evidence_sha="abcdef1")
+    c.execute("UPDATE improvements SET effect=? WHERE id=?", ("토큰 ghp_" + "C" * 30, b))     # 원본에 비밀이 섞인 경우
+    c.commit()
+    ob = tmp_path / "outbox"
+    r = m.export_artifacts(c, ob, engine_sha="7f82ccdc", tid="t1")
+    assert r["seen"] == 3 and r["queued"] == 1 and r["blocked"] == 2                       # d(proposed) 제외 · b 비밀 · e 경로
+    files = list(ob.glob("*.json"))
+    art = _j.loads(files[0].read_text(encoding="utf-8"))
+    assert set(art) >= {"event_id", "content_sha256", "schema", "target", "day", "day_seq", "title", "status", "evidence_sha"}
+    assert art["target"] == "t1" and art["evidence_kind"] == "commit" and "hypothesis" not in art and "source_ref" not in art
+    assert m.export_artifacts(c, ob, tid="t1")["exists"] == 1 and len(list(ob.glob("*.json"))) == 1   # 멱등
+    assert not list(ob.glob("*.tmp"))
+    assert len(m.target_id()) == 16
+    c.close()
