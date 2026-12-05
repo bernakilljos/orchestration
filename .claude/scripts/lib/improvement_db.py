@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import Optional
 
 _LIB = Path(__file__).resolve().parent
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 MAX_MEASURES = 200_000                  # 측정 행 상한 (prune 명시 호출 때만 오래된 순 정리)
 MAX_TEXT = 4000                         # 텍스트 칸 상한 (검색 비용·용량 묶음)
 STATUSES = ("proposed", "verified", "failed", "rolled_back", "invalidated")
@@ -108,6 +108,9 @@ _MIGRATIONS: list = [
          "ALTER TABLE measurements ADD COLUMN recorded_at TEXT",
          "CREATE UNIQUE INDEX IF NOT EXISTS ux_meas_event ON measurements(event_id) WHERE event_id IS NOT NULL",
          "CREATE INDEX IF NOT EXISTS ix_meas_day_seq ON measurements(day, day_seq)"]),
+    # 3 = 사용자 합의 30: 지식 산물 출처(orca.db 행 등) — 같은 출처는 한 번만 (중복 없는 장기 보존)
+    (3, ["ALTER TABLE improvements ADD COLUMN source_ref TEXT",
+         "CREATE UNIQUE INDEX IF NOT EXISTS ux_imp_source ON improvements(source_ref) WHERE source_ref IS NOT NULL"]),
 ]
 _ENSURED: set = set()                   # 이 프로세스에서 스키마·마이그레이션 확인한 DB 경로
 
@@ -206,6 +209,43 @@ def _fts_sync(c: sqlite3.Connection, iid: int) -> None:
                   (iid, *[x or "" for x in row]))
 
 
+# ── 30 지식 산물: 기존 이력 → 개선 DB (읽기 전용 · 중복 없음) ───────────────────────────────
+
+_SHA_RX = re.compile(r"\b[0-9a-f]{7,40}\b")
+
+
+def ingest_problem_solutions(c: sqlite3.Connection, orca_db: Path, limit: int = 5000) -> dict:
+    """orca.db problem_solutions → improvements (사용자 합의 30) — orca.db 는 읽기 전용(mode=ro)으로만 연다(핵심 이력 정본 불변).
+    verified=1 이고 해결 글·실행 명령에 커밋 SHA 가 있으면 verified(증거 SHA·출처 기록) · 그 밖은 proposed(미검증 분리) ·
+    출처 source_ref = 'orca:problem_solutions:<id>' 유일 → 다시 돌려도 중복 0 · 텍스트는 비밀 가림. 반환 {'seen','added','verified','skipped'}."""
+    src = sqlite3.connect(f"file:{Path(orca_db).as_posix()}?mode=ro", uri=True, timeout=5)
+    out = {"seen": 0, "added": 0, "verified": 0, "skipped": 0}
+    try:
+        rows = src.execute("SELECT id, problem, category, approach, solution, commands_run, files_modified, verified "
+                           "FROM problem_solutions ORDER BY id LIMIT ?", (int(limit),)).fetchall()
+    finally:
+        src.close()
+    for (pid, problem, cat, approach, solution, cmds, files, ver) in rows:
+        out["seen"] += 1
+        ref = f"orca:problem_solutions:{pid}"
+        if c.execute("SELECT 1 FROM improvements WHERE source_ref=?", (ref,)).fetchone():
+            out["skipped"] += 1
+            continue
+        m = _SHA_RX.search(f"{solution or ''} {cmds or ''}")
+        verified = bool(ver) and m is not None
+        cur = c.execute("INSERT INTO improvements (created_at, title, hypothesis, method, conditions, status, effect, evidence_sha, "
+                        "verified_at, reason, source_ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        (_now(), _clean(_norm(problem), 300), _clean(approach), _clean(solution), _clean(f"category={cat or ''} files={files or ''}", 500),
+                         "verified" if verified else "proposed", _clean(solution, 500), m.group(0) if verified else None,
+                         _now() if verified else None,
+                         "기존 이력에서 가져옴 — " + ("검증 표시+커밋 SHA" if verified else "미검증(검증 표시 또는 SHA 없음)"), ref))
+        _fts_sync(c, cur.lastrowid)
+        out["added"] += 1
+        out["verified"] += verified
+    c.commit()
+    return out
+
+
 # ── RAG 검색 ───────────────────────────────────────────────────────────────────────
 
 def _fts_query(q: str) -> str:
@@ -222,13 +262,13 @@ def search(c: sqlite3.Connection, query: str, env: str = "", version_sha: str = 
     rec, avoid = [], []
     if fq:
         rows = c.execute("SELECT i.id, i.title, i.status, i.evidence_sha, i.verified_at, i.env, i.version_sha, i.conditions, "
-                         "i.effect, i.reason, bm25(improvements_fts) FROM improvements_fts JOIN improvements i "
+                         "i.effect, i.reason, bm25(improvements_fts), i.source_ref FROM improvements_fts JOIN improvements i "
                          "ON i.id = improvements_fts.rowid WHERE improvements_fts MATCH ? ORDER BY bm25(improvements_fts) "
                          "LIMIT ?", (fq, max(1, k) * 4)).fetchall()
-        for (iid, title, st, sha, vat, ienv, iver, cond, eff, why, score) in rows:
+        for (iid, title, st, sha, vat, ienv, iver, cond, eff, why, score, src) in rows:
             bonus = (0.5 if env and ienv == env else 0) + (0.5 if version_sha and iver == version_sha else 0)
             item = {"id": iid, "title": title, "status": st, "evidence_sha": sha, "verified_at": vat, "conditions": cond,
-                    "effect": eff, "score": round(-score + bonus, 4), "current_pass": False,
+                    "effect": eff, "score": round(-score + bonus, 4), "current_pass": False, "source_ref": src,
                     "reason": ("검증된 개선 — 현재 코드·환경에서 다시 검증 후 적용" if st == "verified"
                                else f"과거 {st} — 같은 조건이면 다시 시도하지 말 것 · {why or ''}".strip())}
             if st == "verified":
@@ -243,7 +283,8 @@ def search(c: sqlite3.Connection, query: str, env: str = "", version_sha: str = 
                     (_now(), hashlib.sha256((query or "").encode("utf-8")).hexdigest()[:16],
                      json.dumps([x["id"] for x in rec]), json.dumps([x["id"] for x in avoid]), round(ms, 3), est))
     c.commit()
-    return {"recommend": rec, "avoid": avoid, "retrieval_id": cur.lastrowid, "ms": round(ms, 3), "disabled": False}
+    return {"recommend": rec, "avoid": avoid, "retrieval_id": cur.lastrowid, "ms": round(ms, 3), "disabled": False,
+            "note": "" if rec else "근거 부족 — 검증된 개선 지식 없음 (추측으로 채우지 말 것)"}
 
 
 def mark_applied(c: sqlite3.Connection, retrieval_id: int, applied: list, misapplied: list = ()) -> None:
