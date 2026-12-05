@@ -765,8 +765,9 @@ def import_artifacts(c: sqlite3.Connection, incoming: Path, rejected_dir: Option
             continue
         try:
             with open(f, "rb") as fh:
+                fs = os.fstat(fh.fileno())                 # def4400d: 열린 핸들 기준 정체(ino·dev)·크기·시각이 lstat 때와 같아야 (사이 교체·링크 바꿔치기 = 보류)
+                same_file = (fs.st_size, fs.st_mtime_ns, fs.st_ino, fs.st_dev) == (st.st_size, st.st_mtime_ns, st.st_ino, st.st_dev)
                 raw = fh.read(_ART_MAX_BYTES + 1)
-                same_file = os.fstat(fh.fileno()).st_size == st.st_size
         except OSError:
             continue
         if not same_file or len(raw) != st.st_size:      # 검사(lstat)와 읽기 사이에 바뀜 = 이번 회차 건너뜀 (원장 기록 X → 다음 회차 다시)
@@ -1047,6 +1048,7 @@ def analyze_incoming(c: sqlite3.Connection, min_targets: int = 2, incremental: b
 
 FTS_SCAN_CHARS = 4000                  # 질의 문장을 이만큼까지 본다 (7abc19b0: 앞 300자만 보던 누락)
 FTS_MAX_TERMS = 24
+FAIL_SCAN_MAX = 200                     # 후보마다 대조하는 실패 이력 상한 (최근 순)
 SEARCH_SCAN_MAX = 200                   # 실패 대조로 빠진 만큼 더 보는 상한 (조회 비용 묶음)
 RETRIEVAL_KEEP = 20_000                 # retrieval_log 보존 행 상한 (무제한 증가 방지 · 오래된 순 정리)
 
@@ -1075,7 +1077,7 @@ def search(c: sqlite3.Connection, query: str, env: str = "", version_sha: str = 
                 "ms": 0.0, "disabled": True, "note": "꺼짐(ORCH_IMPROVEMENT_RAG=0)"}
     t0 = time.perf_counter()
     fq = _fts_query(query)
-    rec, avoid, conflicted, excluded = [], [], [], 0
+    rec, avoid, conflicted, excluded, capped = [], [], [], 0, False
     cols = ("SELECT i.id, i.title, i.status, i.evidence_sha, i.verified_at, i.env, i.version_sha, i.conditions, i.effect, i.reason, "
             "bm25(improvements_fts), i.source_ref FROM improvements_fts JOIN improvements i ON i.id = improvements_fts.rowid "
             "WHERE improvements_fts MATCH ? AND i.status IN ({}) ")
@@ -1098,7 +1100,7 @@ def search(c: sqlite3.Connection, query: str, env: str = "", version_sha: str = 
                 "reason": ("검증된 개선 — 현재 코드·환경에서 다시 검증 후 적용" if st == "verified"
                            else f"과거 {st} — 같은 조건이면 다시 시도하지 말 것 · {why or ''}".strip())}
     if fq:
-        order = "ORDER BY " + (exact + ", " if exact else "") + "bm25(improvements_fts) LIMIT ? OFFSET ?"
+        order = "ORDER BY " + (exact + ", " if exact else "") + "bm25(improvements_fts), i.id LIMIT ? OFFSET ?"   # def4400d: 동률 = id 로 안정 순서
         page, off = max(1, k) * 2, 0
         while len(rec) < k and off < SEARCH_SCAN_MAX:      # 00470769: 상위 k×2 가 모두 충돌이어도 뒤 적합 지식을 찾도록 한정 반복
             rows = c.execute(cols.format("'verified'") + ok_cond + order, (fq, *ok_args, *ok_args, page, off)).fetchall()
@@ -1106,7 +1108,7 @@ def search(c: sqlite3.Connection, query: str, env: str = "", version_sha: str = 
                 it = _item(r)
                 meth = (c.execute("SELECT method FROM improvements WHERE id=?", (it["id"],)).fetchone() or [None])[0]
                 fails = c.execute("SELECT id, status, conditions, env, method, version_sha FROM improvements WHERE title = ? "
-                                  "AND status IN ('failed','rolled_back')", (it["title"],)).fetchall()
+                                  "AND status IN ('failed','rolled_back') ORDER BY id DESC LIMIT ?", (it["title"], FAIL_SCAN_MAX)).fetchall()
                 same = [f for f in fails if _norm(f[2]) == _norm(it["conditions"])
                         and (not f[3] or not it["env"] or f[3] == it["env"]) and (not env or not f[3] or f[3] == env)
                         and (not f[4] or not meth or _norm(f[4]) == _norm(meth))
@@ -1121,6 +1123,8 @@ def search(c: sqlite3.Connection, query: str, env: str = "", version_sha: str = 
             if len(rows) < page:
                 break
             off += page
+        if len(rec) < k and off >= SEARCH_SCAN_MAX:
+            capped = True                                  # def4400d: 상한 도달을 숨기지 않음
         rec = rec[:k]
         if given:
             excluded = c.execute("SELECT COUNT(*) FROM improvements_fts JOIN improvements i ON i.id = improvements_fts.rowid "
@@ -1149,7 +1153,8 @@ def search(c: sqlite3.Connection, query: str, env: str = "", version_sha: str = 
                            else "조건 불일치 — 검증 지식은 있으나 env·버전이 다름 (그대로 적용 X)" if excluded
                            else "근거 부족 — 검증된 개선 지식 없음 (추측으로 채우지 말 것)")
     return {"recommend": rec, "avoid": avoid, "conflicted": conflicted, "excluded_by_condition": excluded, "retrieval_id": rid,
-            "log_error": log_err, "ms": round(ms, 3), "disabled": False, "note": note}
+            "log_error": log_err, "ms": round(ms, 3), "disabled": False, "scan_capped": capped,
+            "note": note + (" · 조회 상한 도달(뒤 후보 미확인)" if capped else "")}
 
 
 def mark_applied(c: sqlite3.Connection, retrieval_id: int, applied: list, misapplied: list = ()) -> None:

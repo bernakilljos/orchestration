@@ -1848,7 +1848,13 @@ def _plan_next(st: dict, q, rq, write: bool) -> str:
             except (ValueError, TypeError):
                 age = 0.0
             others = [c for c in cands if c[1] != cur[1]]
-            if age > REPLAN_STALE_SEC and others:      # 00470769: 차단돼도 큐에 남아 영원히 고착되는 것 방지 — 다음 후보로 넘기고 이유 기록
+            rid0 = re.split(r"[@#]", cur[1])[0]
+            try:                                       # def4400d: 그 요청이 기한 안에 보고(진행)됐으면 실제 진행 중 = 넘기지 않음
+                rep_at = datetime.fromisoformat(str(((st.get("requests") or {}).get(rid0) or {}).get("reported_at")))
+                active = (datetime.now(timezone.utc) - rep_at).total_seconds() <= REPLAN_STALE_SEC
+            except (ValueError, TypeError):
+                active = False
+            if age > REPLAN_STALE_SEC and others and not active:      # 00470769: 차단돼도 큐에 남아 영원히 고착되는 것 방지 — 다음 후보로 넘기고 이유 기록
                 pick, reason = others[0], f"고착 기한 초과 {int(age // 3600)}시간 (기아 방지 · 차단 가능성 확인 필요)"
     else:
         reason = "첫 계획"

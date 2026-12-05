@@ -539,7 +539,9 @@ _WEB_CODE = re.compile(r"(?m)^\s*(?:from|import)\s+(fastapi|flask|aiohttp|django
                        r"\[(?:ApiController|HttpGet|Route)\b|createServer\(|express\(\)")
 
 
-_READ_LOG: Optional[list] = None          # 합의 17·00470769: 분류가 실제로 읽은 입력 (경로, 상한, 내용 해시) — 캐시 재사용 때 다시 대조
+import threading as _threading
+_TL = _threading.local()                  # 합의 17·def4400d: 분류가 실제로 읽은 입력 기록 — 호출(스레드)별 (전역이면 동시 분류가 섞임)
+READS_LIMIT_MAX = 2_000_000
 
 
 def _read_head(f: Path, limit: int = READ_LIMIT) -> Optional[str]:
@@ -549,9 +551,10 @@ def _read_head(f: Path, limit: int = READ_LIMIT) -> Optional[str]:
             t = fh.read(limit)
     except OSError:
         t = None
-    if _READ_LOG is not None:
+    log = getattr(_TL, "log", None)
+    if log is not None:
         import hashlib
-        _READ_LOG.append((str(f), limit, hashlib.sha256(t.encode("utf-8", "replace")).hexdigest()[:24] if t is not None else None))
+        log.append((str(f), limit, hashlib.sha256(t.encode("utf-8", "replace")).hexdigest()[:24] if t is not None else None))
     return t
 
 
@@ -815,19 +818,25 @@ def _classify_fingerprint(pp: Path) -> str:
 _CACHE_KEYS = ("ok", "kind", "observed_kind", "path", "scan", "evidence", "files")
 
 
-def _reads_still_same(reads) -> bool:
-    """캐시 재사용 전: 분류가 읽었던 입력을 같은 상한으로 다시 읽어 내용 해시가 모두 같은지 (크기·시각이 같은 내용 변경도 잡음)."""
+def _reads_still_same(reads, root: Optional[Path] = None) -> bool:
+    """캐시 재사용 전·저장 전: 분류가 읽었던 입력을 같은 상한으로 다시 읽어 내용 해시가 모두 같은지 (크기·시각이 같은 내용 변경도 잡음).
+    def4400d: 캐시가 준 경로·상한을 그대로 믿지 않음 — 항목 형식 · 경로가 프로젝트(root) 안 · 상한 1~READS_LIMIT_MAX · 아니면 False(재분석)."""
     import hashlib
     if not isinstance(reads, list):
         return False
+    base = Path(root).resolve() if root else None
     for ent in reads:
         try:
             path, limit, want = ent
+            if not isinstance(path, str) or not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= READS_LIMIT_MAX:
+                return False
+            if base is not None and not Path(path).resolve().is_relative_to(base):
+                return False
             with open(path, "r", encoding="utf-8", errors="replace") as fh:
                 t = fh.read(int(limit))
             got = hashlib.sha256(t.encode("utf-8", "replace")).hexdigest()[:24]
         except (OSError, ValueError, TypeError):
-            got = None
+            return False                               # 형식 오류·읽기 실패 = 재사용 X (재분석)
         if got != want:
             return False
     return True
@@ -849,21 +858,21 @@ def classify_product_cached(project_path: str) -> Dict[str, Any]:
         d = json.loads(cf.read_text(encoding="utf-8"))
         res = d.get("result") if isinstance(d, dict) else None
         if (isinstance(res, dict) and d.get("fp") == fp and d.get("path") == str(pp) and all(k in res for k in _CACHE_KEYS)
-                and res.get("ok") is True and res.get("path") == str(pp) and (res.get("scan") or {}).get("complete") is True
-                and _reads_still_same(d.get("reads"))):     # 00470769: 필수 필드·완전 탐색·실제로 읽은 입력 내용까지 같을 때만
+                and res.get("ok") is True and res.get("path") == str(pp) and isinstance(res.get("scan"), dict)
+                and res["scan"].get("complete") is True and _reads_still_same(d.get("reads"), pp)):     # 00470769: 필수 필드·완전 탐색·실제로 읽은 입력 내용까지 같을 때만
             res["cache"], res["fingerprint"] = "hit", fp
             return res
     except (OSError, ValueError, AttributeError):
         pass
-    global _READ_LOG
-    _READ_LOG = []
+    _TL.log = []
     try:
         r = classify_product(project_path)
-        reads = _READ_LOG
+        reads = [[str(Path(a).resolve()), b, c] for a, b, c in _TL.log]
     finally:
-        _READ_LOG = None
+        _TL.log = None
     r["fingerprint"] = fp
-    stable = _classify_fingerprint(pp) == fp            # 00470769: 분석 도중 바뀌면 오래된 지문에 새 결과를 묶지 않음
+    # 00470769·def4400d: 분석 도중 바뀌면 저장 X — 구조 지문 + 실제로 읽은 입력 내용 둘 다 분석 뒤 다시 확인
+    stable = _classify_fingerprint(pp) == fp and _reads_still_same(reads, pp)
     if not stable:
         r["cache_note"] = "분석 중 입력 변경 — 저장 X"
     if r.get("ok") and (r.get("scan") or {}).get("complete") and stable:
@@ -872,7 +881,7 @@ def classify_product_cached(project_path: str) -> Dict[str, Any]:
         try:
             CACHE_DIR.mkdir(parents=True, exist_ok=True)
             tmp.write_text(json.dumps({"fp": fp, "path": str(pp), "saved": datetime.now().isoformat(timespec="seconds"),
-                                       "reads": [[str(Path(a).resolve()), b, c] for a, b, c in reads], "result": r},
+                                       "reads": reads, "result": r},
                                       ensure_ascii=False), encoding="utf-8")
             os.replace(tmp, cf)
         except OSError:

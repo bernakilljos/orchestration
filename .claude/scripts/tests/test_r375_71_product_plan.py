@@ -316,3 +316,36 @@ def test_r375_0047_cache_hidden_input_same_size_mtime_mid_change_corrupt_and_big
     _w(p, "package.json", json.dumps({"name": "big", "description": "x" * 3_000_000}))  # 3MB manifest
     r5 = td.classify_product_cached(str(p))
     assert r5["ok"] and r5["cache"] == "miss" and not list(td.CACHE_DIR.glob("*.tmp")) and not list(td.CACHE_DIR.glob(".*.tmp"))
+
+
+def test_r375_def4400d_threads_isolated_and_tampered_reads_rejected(tmp_path):
+    """def4400d: 읽기 기록이 스레드별(동시 두 프로젝트 섞임 X) · 캐시의 reads 경로가 프로젝트 밖·상한 이상·형식 오류면 재분석."""
+    import threading
+    ps = []
+    for nm in ("a", "b"):
+        p = tmp_path / nm
+        _w(p, "pyproject.toml", "[project]\nname='%s'\n[project.scripts]\nx='x:main'\n" % nm)
+        for i in range(30):
+            _w(p, f"m{i}.py", "def f():\n    return %d\n" % i)
+        ps.append(p)
+    out = {}
+
+    def run(p):
+        out[p.name] = td.classify_product_cached(str(p))
+    th = [threading.Thread(target=run, args=(p,)) for p in ps]
+    [t.start() for t in th]
+    [t.join() for t in th]
+    for cf in td.CACHE_DIR.glob("*.json"):
+        d = json.loads(cf.read_text(encoding="utf-8"))
+        root = str(Path(d["path"]).resolve())
+        assert d["reads"] and all(str(Path(x[0]).resolve()).startswith(root) for x in d["reads"])   # 섞임 X
+    p = ps[0]
+    assert td.classify_product_cached(str(p))["cache"] == "hit"
+    outside = tmp_path / "outside.txt"
+    outside.write_text("x", encoding="utf-8")
+    for bad in ([[str(outside), 10, "x"]], [[str(p / "m0.py"), 10 ** 9, "x"]], [["a", "b"]], "not-a-list"):
+        cf = next(c for c in td.CACHE_DIR.glob("*.json") if json.loads(c.read_text(encoding="utf-8"))["path"] == str(p.resolve()))
+        d = json.loads(cf.read_text(encoding="utf-8"))
+        d["reads"] = bad
+        cf.write_text(json.dumps(d), encoding="utf-8")
+        assert td.classify_product_cached(str(p))["cache"] == "miss", bad

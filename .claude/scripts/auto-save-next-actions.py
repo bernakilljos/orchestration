@@ -292,30 +292,13 @@ def _keep_unsaved_tmp(tmp: Path) -> str:
         return tmp.name
 
 
-INTENT_APPLIED_KEEP = 500
+_INTENT_MARK = re.compile(r"<!--i:([0-9a-f]{6,32})-->")
 
 
-def _intents_applied_path() -> Path:
-    return OUT.with_name("next-actions.intents-applied.json")
-
-
-def _intents_applied() -> list:
-    try:
-        v = json.loads(_intents_applied_path().read_text(encoding="utf-8"))
-        return v if isinstance(v, list) else []
-    except (OSError, ValueError):
-        return []
-
-
-def _mark_intent_applied(eid: str) -> None:
-    ids = (_intents_applied() + [eid])[-INTENT_APPLIED_KEEP:]
-    p = _intents_applied_path()
-    t = p.with_name(f"{p.name}.{os.getpid()}.tmp")
-    try:
-        t.write_text(json.dumps(ids), encoding="utf-8")
-        os.replace(t, p)
-    except OSError:
-        t.unlink(missing_ok=True)
+def _intent_applied(manual: str, eid: str) -> bool:
+    """def4400d: 적용 여부 = 정본 안 표식 «<!--i:ID-->» (덧붙인 줄과 같은 원자 교체로 기록 → 교체 직후 종료·ID 기록 실패·보류 삭제 실패에도
+    재생 중복 X · 별도 ID 파일·개수 상한 없음). 같은 문구의 별개 요청은 ID 가 달라 따로 반영."""
+    return f"<!--i:{eid}-->" in manual
 
 
 def _adopt_stale_w(min_age: float = 30.0) -> None:
@@ -340,7 +323,6 @@ def _recover_pending() -> int:
         cur = _read_bytes_retry(OUT) or b""
     except OSError:
         return 0
-    applied = set(_intents_applied())
     for pf in pending_files():
         if pf.name.endswith(".w"):
             continue
@@ -353,12 +335,14 @@ def _recover_pending() -> int:
         if "manual_add" in rec:                        # 의도 보류 = 아직 적용 안 한 의도 ID 면 지금 정본 위에 덧붙임
             line = str(rec["manual_add"]).strip()
             eid = str(rec.get("id") or pf.name)
-            # 00470769: 같은 문구 재요청은 새 의도(새 ID)라 또 덧붙이고, 같은 의도 재생(삭제 실패·중간 종료 뒤)은 ID 기록으로 건너뜀
-            if line and eid not in applied:
-                manual, blocks = parse(_decode(cur))
+            # 00470769·def4400d: 같은 문구 재요청은 새 ID 라 또 덧붙이고, 같은 의도 재생은 정본 안 표식으로 건너뜀 (단일 원자 교체)
+            if not re.fullmatch(r"[0-9a-f]{6,32}", eid):
+                eid = _sha(pf.name.encode("utf-8"))[:12]      # 옛 형식·ID 없음 = 파일 이름으로 안정 ID (반영 없이 지우지 않음)
+            manual, blocks = parse(_decode(cur))
+            if line and not _intent_applied(manual, eid):
                 t2 = OUT.with_name(f"{OUT.name}.tmp.{os.getpid()}")
                 try:
-                    t2.write_text(render((manual + "\n" if manual else "") + line, blocks), encoding="utf-8")
+                    t2.write_text(render((manual + "\n" if manual else "") + f"{line} <!--i:{eid}-->", blocks), encoding="utf-8")
                     if _sha(_read_bytes_retry(OUT) or b"") != _sha(cur):   # 00470769: 교체 직전 재확인 — 외부 편집이 끼면 덮지 않고 보존
                         t2.unlink(missing_ok=True)
                         break
@@ -366,8 +350,6 @@ def _recover_pending() -> int:
                 except OSError:
                     t2.unlink(missing_ok=True)
                     break                              # 교체 거부 = 의도 파일 보존 · 다음 기회에
-                _mark_intent_applied(eid)
-                applied.add(eid)
             pf.unlink(missing_ok=True)
             _mark_saved(str(rec.get("label") or "manual"))
             n += 1
@@ -381,6 +363,9 @@ def _recover_pending() -> int:
         t2 = OUT.with_name(f"{OUT.name}.tmp.{os.getpid()}")
         try:
             t2.write_text(rec["text"], encoding="utf-8")
+            if _sha(_read_bytes_retry(OUT) or b"") != _sha(cur):   # def4400d: 전체 내용 보류도 교체 직전 재확인
+                t2.unlink(missing_ok=True)
+                break
             os.replace(t2, OUT)
         except OSError:
             t2.unlink(missing_ok=True)
@@ -399,12 +384,14 @@ def update(mutate, label: str = "?", intent: dict | None = None) -> bool:
     """mutate(manual, blocks) -> (manual, blocks). 잠금 안에서 최신 내용 위에 적용. 실패 = False + 미저장 기록.
     label = 바꾸는 블록 이름 (answer·goals·collab·manual) — 성공 시 그 블록의 마지막 성공 시각 기록.
     intent = 새 내용을 못 만든 실패(잠금 대기 초과·읽기 실패·동시 변경 반복)에서 보존할 의도 (manual-add 의 줄) — 다음 갱신이 멱등 반영."""
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-
     def _fail(why: str) -> bool:
         kept = f" · 의도 보존: {_write_intent(intent, label)}" if intent else ""
         _unsaved(why + kept, label)
         return False
+    try:
+        OUT.parent.mkdir(parents=True, exist_ok=True)
+    except OSError as e:                               # def4400d: 폴더 준비 실패도 저장 안 됨으로 명시 (의도 보존 시도)
+        return _fail(f"폴더 준비 실패({type(e).__name__})")
     if not _acquire():
         print("[next-actions] 잠금 대기 초과 — 이번 갱신 건너뜀 (기존 내용 유지 · 의도는 보류 파일로)", file=sys.stderr)
         return _fail("잠금 대기 초과")
@@ -443,15 +430,26 @@ def update(mutate, label: str = "?", intent: dict | None = None) -> bool:
             #   os.replace 가 PermissionError(공유 위반) — 종전엔 잡지 않아 프로세스가 죽고 그 지시가 사라졌다 → 짧게 재시도
             #   (f59fda98 검토 · 전체 회귀 부하 실측: 40회≈5초 재시도 × 8 세션 대기가 잠금 상한 30초를 넘겨 일부가 잠금 대기 초과 →
             #    아래 제자리 덮어쓰기 대체 경로가 안전하므로 교체 재시도는 8회≈0.6초로 줄여 잠금 점유를 짧게)
+            changed = False
             for i in range(20):
+                if i:                                  # def4400d: 재시도마다 정본 재확인 — 사이에 외부 편집이 들어오면 덮지 않고 최신 위에 다시
+                    try:
+                        if _sha(_read_bytes_retry(OUT) or b"") != _sha(before):
+                            changed = True
+                            break
+                    except _ReadFail:
+                        pass
                 try:
                     os.replace(tmp, OUT)
-                    _mark_saved(label)
+                    _mark_saved(label)                 # 메타 기록 실패는 저장 성공을 바꾸지 않음 (_mark_saved 가 삼키고 경고 유지 · 기존 계약)
                     return True
                 except PermissionError:
                     time.sleep(0.05 * (1 + i % 4))
                 except OSError:                        # 00470769: 공유 위반 외 교체 실패 = 재시도 없이 아래 보류 저장으로
                     break
+            if changed:
+                tmp.unlink(missing_ok=True)
+                continue
             # R375 0e15bbec 검토: 종전 제자리 덮어쓰기(r+b·truncate)는 원자성이 없어 중간 종료·디스크 오류 때 부분 내용이 보일 수 있었다 →
             #   제거 · 정본은 원자 교체로만 바꾼다 · 교체가 끝내 거부되면 새 완전한 내용을 보류 파일(next-actions.md.pending.<시각>.<pid>)로
             #   원자 이름 바꾸기로 보존(내구성 · 지시 유실 0) · 정본은 기존 그대로 · 미저장 기록에 보류 파일 경로 · 다음 세션 경고에 표시

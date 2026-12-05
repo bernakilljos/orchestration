@@ -193,7 +193,9 @@ def admission_thresholds(pol: Optional[dict] = None) -> dict:
          "margin": g("ORCA_ESTIMATE_MARGIN", "estimate_margin", 1.2, 1, 10),
          "max_parallel": int(g("ORCA_AGENT_MAX_PARALLEL", "agent_max_parallel", 3, 1, 64)),
          "constrained_parallel": int(g("ORCA_MEM_CONSTRAINED_PARALLEL", "mem_constrained_parallel", 1, 1, 64)),
-         "state_ttl_sec": g("ORCA_MEM_STATE_TTL_SEC", "mem_state_ttl_sec", 3600, 1, 86400)}
+         "state_ttl_sec": g("ORCA_MEM_STATE_TTL_SEC", "mem_state_ttl_sec", 3600, 1, 86400),
+         # R375 사용자 합의 8: 완화(더 느슨한 단계로) 전환은 최소 유지 시간이 지나야 — 경계에서 단일↔다중이 진동하지 않게 (강화는 즉시)
+         "min_hold_sec": g("ORCA_MEM_MIN_HOLD_SEC", "mem_min_hold_sec", 60, 0, 3600)}
     t["block_pct"] = max(t["block_pct"], t["constrained_pct"])        # 상한 < 진입선 = 설정 실수 → 진입선으로
     t["resume_pct"] = min(t["resume_pct"], t["constrained_pct"])      # 재개선 > 진입선 = 진동 → 진입선으로
     t["gap"] = t["constrained_pct"] - t["resume_pct"]
@@ -300,17 +302,39 @@ def _admission_state_path() -> Optional[Path]:
     return OPERATIONAL_STATE_FILE.with_name("memory-admission.json")
 
 
-def _read_prior(path: Path, ttl: float) -> Optional[str]:
-    """직전 단계 — 없음·손상·미래 시각(시계 오류)·TTL 지남·모르는 값 = None."""
+def _read_prior(path: Path, ttl: float, with_since: bool = False):
+    """직전 단계 — 없음·손상·미래 시각(시계 오류)·TTL 지남·모르는 값 = None.
+    with_since=True 면 (단계, 그 단계에 들어선 시각 since · 없으면 ts) — 합의 8 최소 유지 시간 판정용."""
     try:
         st = json.loads(path.read_text(encoding="utf-8"))
         ts, lvl = float(st.get("ts", 0)), st.get("level")
+        since = float(st.get("since", ts))
     except Exception:  # noqa: BLE001
-        return None
+        return (None, None) if with_since else None
     now = time.time()
     if not (now - ttl <= ts <= now + 60) or lvl not in ("normal", "constrained", "blocked"):
-        return None
-    return lvl
+        return (None, None) if with_since else None
+    if not (since <= now + 60):
+        since = ts
+    return (lvl, since) if with_since else lvl
+
+
+_LEVEL_RANK = {"normal": 0, "unknown": 1, "constrained": 2, "blocked": 3}
+
+
+def execution_grade(adm: dict) -> dict:
+    """R375 사용자 합의 8: 단계 → 실행 등급 (정책 이름표 · 임계값은 admission_thresholds 정본 · 등급별 숫자 하드코딩 X).
+    S = 다중(정책 max_parallel) · A = 제한 다중(측정 불완전 등 · 선택 작업 제한) · B = 단일(constrained) · C = 최소 복구(새 작업 0 · 진행 중 작업은 끄지 않음)."""
+    lvl, par = adm.get("level"), int(adm.get("max_parallel") or 0)
+    if lvl == "blocked" or par == 0:
+        g, d = "C", "최소 복구 — 새 작업 시작 X (활성 작업 무단 종료 X)"
+    elif lvl == "constrained" or par == 1:
+        g, d = "B", "단일 실행 — 선택 작업 미룸"
+    elif lvl == "unknown":
+        g, d = "A", "제한 다중 — 측정 불완전 · 선택 작업 제한"
+    else:
+        g, d = "S", f"다중 실행 (최대 {par})"
+    return {"grade": g, "desc": d, "max_parallel": par}
 
 
 def admission_now(cm: Optional[dict] = None, pol: Optional[dict] = None, est_gb: Optional[float] = None) -> dict:
@@ -323,6 +347,7 @@ def admission_now(cm: Optional[dict] = None, pol: Optional[dict] = None, est_gb:
     if not path:
         adm = memory_admission(cm, pol, None, est_gb)
         adm["prior"], adm["state_written"] = None, False
+        adm.update(execution_grade(adm))
         return adm
     pl, fd = None, None
     with _ADM_THREAD_LOCK:
@@ -337,15 +362,26 @@ def admission_now(cm: Optional[dict] = None, pol: Optional[dict] = None, est_gb:
         except Exception:  # noqa: BLE001 — 잠금 모듈 없음 = 기록 안 함
             pl, fd = None, None
         try:
-            prior = _read_prior(path, t["state_ttl_sec"])
+            prior, since = _read_prior(path, t["state_ttl_sec"], with_since=True)
             adm = memory_admission(cm, pol, prior, est_gb)
             adm["prior"], adm["state_written"] = prior, False
+            now = time.time()
+            # 합의 8 최소 유지 시간: 직전보다 «느슨한» 단계로 가려 해도 직전 단계에 들어선 지 min_hold_sec 가 안 지났으면 직전 단계 유지
+            if (prior and since and adm["level"] != "unknown" and _LEVEL_RANK[adm["level"]] < _LEVEL_RANK[prior]
+                    and now - since < t["min_hold_sec"]):
+                keep = memory_admission(cm, pol, None, est_gb) if prior != "blocked" else None
+                par = 0 if prior == "blocked" else min(t["max_parallel"], t["constrained_parallel"], int((keep or {}).get("max_parallel") or 0))
+                adm.update({"level": prior, "max_parallel": par, "defer_optional": True,
+                            "reason": adm["reason"] + f" · 최소 유지 {t['min_hold_sec']:.0f}초 미충족 → {prior} 유지 ({now - since:.0f}초 경과)"})
+            new_since = since if (prior == adm["level"] and since) else now
+            adm.update(execution_grade(adm))
+            adm["since"] = new_since
             if fd is not None and adm["level"] != "unknown":
                 try:
                     path.parent.mkdir(parents=True, exist_ok=True)
                     tmp = path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
                     tmp.write_text(json.dumps({"level": adm["level"], "percent": adm["commit"].get("percent"),
-                                               "ts": time.time()}), encoding="utf-8")
+                                               "ts": now, "since": new_since}), encoding="utf-8")
                     os.replace(tmp, path)
                     adm["state_written"] = True
                 except Exception:  # noqa: BLE001 — 기록 실패는 판정에 영향 없음

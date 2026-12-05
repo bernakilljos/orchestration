@@ -986,3 +986,33 @@ def test_review0047_search_scans_past_conflicts_method_version_and_avoid_conditi
     av = m.search(c, "환경 실패 지식", env="pcA")["avoid"]
     assert [x["env"] for x in av] == ["pcA"]
     c.close()
+
+
+def test_review_def4400d_handle_identity_and_scan_capped(tmp_path, monkeypatch):
+    """def4400d: lstat 과 열린 핸들의 정체(ino·dev·크기·시각)가 다르면 보류(원장 X) · 검색 조회 상한 도달을 scan_capped·note 로 표시."""
+    m = _m()
+    f = _exp(m, tmp_path, "pcA", "정체 시험 지식", "verified")[0]
+    dst = m.connect(tmp_path / "dst" / "improvement.db")
+    real_fstat = m.os.fstat
+
+    class Fake:
+        def __init__(self, s):
+            self.st_size, self.st_mtime_ns, self.st_dev = s.st_size, s.st_mtime_ns, s.st_dev
+            self.st_ino = s.st_ino + 1                                                     # 다른 파일로 바뀌었다고 가정
+    monkeypatch.setattr(m.os, "fstat", lambda fd: Fake(real_fstat(fd)))
+    r = m.import_artifacts(dst, tmp_path / "in")
+    assert r.get("changed_during_read") == 1 and r["candidate"] == 0
+    monkeypatch.setattr(m.os, "fstat", real_fstat)
+    assert m.import_artifacts(dst, tmp_path / "in")["candidate"] == 1
+    c = m.connect(tmp_path / "s" / "improvement.db")
+    for i in range(5):
+        t = f"상한 충돌 {i}"
+        v, _ = m.add_improvement(c, t, "", "", "")
+        m.set_result(c, v, "verified", after_ref="r", evidence_sha="abcdef1")
+        c.execute("INSERT INTO improvements (created_at, title, status) VALUES ('t', ?, 'failed')", (t,))
+    c.commit()
+    monkeypatch.setattr(m, "SEARCH_SCAN_MAX", 2)
+    r = m.search(c, "상한 충돌", k=1)
+    assert r["recommend"] == [] and r["scan_capped"] is True and "조회 상한 도달" in r["note"]
+    c.close()
+    dst.close()

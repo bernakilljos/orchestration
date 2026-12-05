@@ -581,7 +581,7 @@ def test_r375_lock_timeout_manual_add_intent_kept_and_applied_once(tmp_path, mon
     m._write_intent({"manual_add": "다음 지시"}, "manual")
     assert m.main(["x", "manual-add", "셋째"]) == 0
     assert m.OUT.read_text(encoding="utf-8").count("다음 지시") == 2 and not m.pending_files()
-    eid = m._intents_applied()[-1]
+    eid = m._INTENT_MARK.findall(m.OUT.read_text(encoding="utf-8"))[-1]                 # def4400d: 적용 ID = 정본 안 표식
     pf = m.OUT.with_name(m.OUT.name + ".pending.20990101T000000.1." + eid)
     pf.write_text(m.json.dumps({"id": eid, "label": "manual", "at": 0, "manual_add": "다음 지시"}), encoding="utf-8")
     assert m.main(["x", "manual-add", "넷째"]) == 0
@@ -669,3 +669,38 @@ def test_r375_0047_unexpected_exception_keeps_intent(tmp_path, monkeypatch):
     assert r.returncode == 1
     blob = "".join(p.read_text(encoding="utf-8") for p in st.glob("next-actions.md.pending.*"))
     assert "예외에도 남길 지시" in blob or "예외에도 남길 지시" in (st / "next-actions.md").read_text(encoding="utf-8")
+
+
+def test_r375_def4400d_marker_single_commit_legacy_id_and_retry_recheck(tmp_path, monkeypatch):
+    """def4400d: 적용 표식이 정본과 같은 교체로 기록 → 교체 직후 종료(보류 남음) 재생 중복 X · ID 없는 옛 보류도 반영(지우기만 X) ·
+    교체 재시도 중 외부 편집 = 덮지 않고 최신 위에 다시."""
+    m = _load_module(tmp_path, monkeypatch)
+    st = tmp_path / ".claude" / "state"
+    st.mkdir(parents=True, exist_ok=True)
+    m.OUT.write_text("# 수동 지시\n기존\n", encoding="utf-8")
+    m._write_intent({"manual_add": "표식 지시"}, "manual")
+    pend = [p for p in m.pending_files() if not p.name.endswith(".w")][0]
+    keep = pend.read_bytes()
+    assert m.main(["x", "manual-add", "다음"]) == 0
+    pend.write_bytes(keep)                                                                   # 교체 직후 종료로 보류가 남은 상황
+    assert m.main(["x", "manual-add", "그다음"]) == 0
+    assert m.OUT.read_text(encoding="utf-8").count("표식 지시") == 1 and not pend.exists()
+    legacy = m.OUT.with_name(m.OUT.name + ".pending.20990101T000000.1.legacy")
+    legacy.write_text(m.json.dumps({"label": "manual", "manual_add": "옛 형식 지시"}), encoding="utf-8")
+    assert m.main(["x", "manual-add", "셋째"]) == 0
+    assert "옛 형식 지시" in m.OUT.read_text(encoding="utf-8") and not legacy.exists()
+    real = m.os.replace
+    n = {"k": 0}
+
+    def deny_then_edit(a, b):
+        if str(b) == str(m.OUT) and n["k"] == 0:
+            n["k"] = 1
+            with open(m.OUT, "a", encoding="utf-8") as f:                                     # 재시도 사이 외부 편집
+                f.write("외부 편집 줄\n")
+            raise PermissionError("공유 위반")
+        return real(a, b)
+    monkeypatch.setattr(m.os, "replace", deny_then_edit)
+    monkeypatch.setattr(m.time, "sleep", lambda s: None)
+    assert m.main(["x", "manual-add", "넷째"]) == 0
+    t = m.OUT.read_text(encoding="utf-8")
+    assert "외부 편집 줄" in t and "넷째" in t                                                # 덮지 않음

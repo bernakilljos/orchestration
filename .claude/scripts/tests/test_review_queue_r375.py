@@ -223,3 +223,20 @@ def test_r375_0047_replan_stale_release_and_blocked_excluded():
     assert m._plan_next(st2, [], [("R1", [a, b], "")], True).startswith("R1@a ")          # 기한 안 = 고착 유지
     c = {**a, "key": "c", "prio": "P0", "status": "blocked"}
     assert m._next_candidate([], [("R1", [c, b], "")]).startswith("R1@b ")               # 차단 항목 제외
+
+
+def test_r375_def4400d_stale_release_skips_active_request():
+    """def4400d: 고착 기한이 지나도 그 요청이 기한 안에 보고(진행)됐으면 실제 진행 중으로 보고 넘기지 않음."""
+    import importlib.util
+    p = Path(__file__).resolve().parents[1] / "ai-collab-report.py"
+    spec = importlib.util.spec_from_file_location("acr_replan3", p)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    m._save_state_quiet = lambda st, why: True
+    a = {"key": "a", "prio": "P1", "text": "A", "first_at": "1", "owner": "claude"}
+    b = {"key": "b", "prio": "P1", "text": "B", "first_at": "2", "owner": "claude"}
+    now = m.datetime.now(m.timezone.utc).isoformat()
+    st = {"next_candidate": {"id": "R1@a", "since": "2000-01-01T00:00:00+00:00"}, "requests": {"R1": {"reported_at": now}}}
+    assert m._plan_next(st, [], [("R1", [a, b], "")], True).startswith("R1@a ")              # 진행 중 = 유지
+    st["requests"]["R1"]["reported_at"] = "2000-01-01T00:00:00+00:00"
+    assert m._plan_next(st, [], [("R1", [a, b], "")], True).startswith("R1@b ")              # 보고 없음 = 기아 방지 이관

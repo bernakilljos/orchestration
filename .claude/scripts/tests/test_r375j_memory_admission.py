@@ -1018,3 +1018,27 @@ def test_70_exact_nodeid_contract(tmp_path, monkeypatch, mode, ok):
         assert rc == 0 and rows[0]["kind"] == "ok", (rc, rows)
     else:
         assert rc == 3 and rows[0]["kind"] == "nodeid_mismatch", (rc, rows)
+
+
+def test_r375_8_min_hold_relax_delayed_tighten_immediate_and_grades(tmp_path, monkeypatch):
+    """사용자 합의 8: 강화(느슨→엄격)는 즉시 · 완화는 직전 단계 진입 뒤 min_hold_sec 가 지나야 (경계 진동 방지) ·
+    등급 = S 다중 · A 제한 다중(측정 불완전) · B 단일 · C 최소 복구(새 작업 0) — 숫자는 정책 정본에서."""
+    import time
+    st = tmp_path / "adm.json"
+    monkeypatch.setenv("ORCA_MEM_ADMISSION_STATE", str(st))
+    pol = {**POL, "mem_min_hold_sec": 30}
+    a = sb.admission_now(cm(91), pol, est_gb=0)
+    assert a["level"] == "blocked" and a["grade"] == "C" and a["max_parallel"] == 0           # 강화 즉시
+    b = sb.admission_now(cm(50), pol, est_gb=0)                                              # 크게 회복해도
+    assert b["level"] == "blocked" and "최소 유지" in b["reason"] and b["grade"] == "C"      # 유지 시간 전 = 완화 X
+    d = json.loads(st.read_text(encoding="utf-8"))
+    d["since"] = time.time() - 31                                                            # 유지 시간 경과
+    st.write_text(json.dumps(d), encoding="utf-8")
+    c = sb.admission_now(cm(50), pol, est_gb=0)
+    assert c["level"] == "normal" and c["grade"] == "S" and c["max_parallel"] >= 1
+    e = sb.admission_now(cm(85), pol, est_gb=0)                                              # 다시 강화 = 즉시
+    assert e["level"] == "constrained" and e["grade"] == "B"
+    assert sb.execution_grade({"level": "unknown", "max_parallel": 2})["grade"] == "A"
+    pol0 = {**POL, "mem_min_hold_sec": 0}                                                    # 유지 시간 0 = 종전 히스테리시스만
+    sb.admission_now(cm(91), pol0, est_gb=0)
+    assert sb.admission_now(cm(50), pol0, est_gb=0)["level"] == "normal"
