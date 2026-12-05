@@ -274,29 +274,29 @@
       "items_sig": "94f8ac673544"
     },
     "R375": {
-      "head_commit": "abd6da1ae9753029689b29ca1a65995ca94223ea",
-      "base_commit": "0e15bbec",
-      "range_tip": "abd6da1ae9753029689b29ca1a65995ca94223ea",
+      "head_commit": "271936d24cdee3c8f0a9e64a58704c4c15d8d27d",
+      "base_commit": "abd6da1a",
+      "range_tip": "271936d24cdee3c8f0a9e64a58704c4c15d8d27d",
       "status": "PARTIAL",
       "report": "reports/R375.md",
-      "reported_at": "2026-12-05T06:38:15+00:00",
+      "reported_at": "2026-12-05T08:15:01+00:00",
       "reviewed": false,
       "items_sig": "dd510b0d2f7e",
-      "report_blob": "ce87810ca8a03d03b8ef5e2abf06f00370422a28",
+      "report_blob": "9225851ab309499ba622dae44e36c825d1c21393",
       "report_eps": [
         {
           "path": ".ai-collab/reviews/R375.md",
-          "blob": "da8678b981459d5f67c9509d0a8e97e7aadc56ef",
+          "blob": "680caa4f63293bb5820b2fca495e8fdd2e3f9ab5",
           "session": "3188621148ac",
-          "attempt": 0
+          "attempt": 1
         }
       ],
       "answered": {
-        ".ai-collab/reviews/R375.md": "da8678b981459d5f67c9509d0a8e97e7aadc56ef"
+        ".ai-collab/reviews/R375.md": "680caa4f63293bb5820b2fca495e8fdd2e3f9ab5"
       }
     }
   },
-  "last_head": "abd6da1ae9753029689b29ca1a65995ca94223ea",
+  "last_head": "271936d24cdee3c8f0a9e64a58704c4c15d8d27d",
   "seen": {
     ".ai-collab/requests/R329.md": "02f50b98f2798e1038348bd6b6b8696a3c7c6f90",
     ".ai-collab/requests/R332.md": "37119dbcac04fc796584685ce8f8186ad5144911",
@@ -322,7 +322,7 @@
     ".ai-collab/requests/R375.md": "09e9bedaca3d4b80d91edd429f6a1807616f83db",
     ".ai-collab/reviews/R375.md": "e8a1ffa3cadcc12d8c6f16b024c88c5bd4e380cd"
   },
-  "last_poll_hit": "2026-12-05T06:02:44+00:00",
+  "last_poll_hit": "2026-12-05T08:00:05+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -344,7 +344,7 @@
     "R351": "f8000065585ac4d6f6d5e2e8af0c3fa7e5ea5c83",
     "R353": "c839445a89b6943ee02158de3075848c1f6dd940",
     "R354": "be25922efa600c839e07676bd6e40396773dcd7b",
-    "R375": "abd6da1ae9753029689b29ca1a65995ca94223ea"
+    "R375": "271936d24cdee3c8f0a9e64a58704c4c15d8d27d"
   },
   "inflight": {
     ".ai-collab/requests/R347.md": {
@@ -435,11 +435,11 @@
       "n": 3
     },
     ".ai-collab/reviews/R375.md": {
-      "blob": "da8678b981459d5f67c9509d0a8e97e7aadc56ef",
-      "at": "2026-12-05T06:02:44+00:00",
-      "n": 0,
-      "first": "2026-12-05T06:02:44+00:00",
-      "wh": "0e15bbeceb7f347e02e208656820a45288e08ce9",
+      "blob": "680caa4f63293bb5820b2fca495e8fdd2e3f9ab5",
+      "at": "2026-12-05T08:00:05+00:00",
+      "n": 1,
+      "first": "2026-12-05T07:39:29+00:00",
+      "wh": "abd6da1ae9753029689b29ca1a65995ca94223ea",
       "sid": "3188621148ac"
     }
   },
@@ -1432,6 +1432,14 @@
       "first_at": "2026-12-05T04:15:11+00:00",
       "owner": "claude",
       "legacy": "d32a95bb1fdb"
+    },
+    "c0ad0d2df62c5bc4": {
+      "rid": "R375",
+      "prio": "P0",
+      "text": "보류 저장: auto-save-next-actions.py update 339행 pending 이름 초 단위+PID로 동일 프로세스 같은 초 재시도 충돌 가능, 전체 스냅샷은 이후 정본 변경과 병합되지 않으면 지시 누락. 보류 이름 변경 실패 시 tmp.unlink로 신규 내용 폐기. 고유 이벤트 ID와 원본/변경 블록 및 기준 해시를 보존하고 기존 잠금 아래 충돌 검출·멱등 복구; 보류 실패 시 가능한 원본 임시 증거 보존, 명시 실패. 같은 초 동일 PID, 다른 블록/같은 블록 후속 성공, 재시작·강제 종료·디스크 실패 시험. 정본/보류 합집합만으로 완료 판정 금지; 실제 재개 경로에서 지시 누락/중복 0.",
+      "first_at": "2026-12-05T07:39:52+00:00",
+      "owner": "claude",
+      "legacy": "ca13bc491150"
     }
   }
 }
