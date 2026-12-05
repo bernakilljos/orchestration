@@ -274,27 +274,29 @@
       "items_sig": "94f8ac673544"
     },
     "R375": {
-      "head_commit": "0e15bbeceb7f347e02e208656820a45288e08ce9",
-      "base_commit": "f59fda98",
-      "range_tip": "0e15bbeceb7f347e02e208656820a45288e08ce9",
+      "head_commit": "abd6da1ae9753029689b29ca1a65995ca94223ea",
+      "base_commit": "0e15bbec",
+      "range_tip": "abd6da1ae9753029689b29ca1a65995ca94223ea",
       "status": "PARTIAL",
       "report": "reports/R375.md",
-      "reported_at": "2026-12-05T04:06:40+00:00",
+      "reported_at": "2026-12-05T06:38:15+00:00",
       "reviewed": false,
       "items_sig": "dd510b0d2f7e",
-      "report_blob": "781832c7085f851df70b16e0cc6c06ba873f9fd0",
+      "report_blob": "ce87810ca8a03d03b8ef5e2abf06f00370422a28",
       "report_eps": [
         {
           "path": ".ai-collab/reviews/R375.md",
-          "blob": "3d87980565f7a14ed3a2ec743715f2fa7164a958",
+          "blob": "da8678b981459d5f67c9509d0a8e97e7aadc56ef",
           "session": "3188621148ac",
-          "attempt": 1
+          "attempt": 0
         }
       ],
-      "report_pushed_at": "2026-12-05T04:07:32+00:00"
+      "answered": {
+        ".ai-collab/reviews/R375.md": "da8678b981459d5f67c9509d0a8e97e7aadc56ef"
+      }
     }
   },
-  "last_head": "0e15bbeceb7f347e02e208656820a45288e08ce9",
+  "last_head": "abd6da1ae9753029689b29ca1a65995ca94223ea",
   "seen": {
     ".ai-collab/requests/R329.md": "02f50b98f2798e1038348bd6b6b8696a3c7c6f90",
     ".ai-collab/requests/R332.md": "37119dbcac04fc796584685ce8f8186ad5144911",
@@ -320,7 +322,7 @@
     ".ai-collab/requests/R375.md": "09e9bedaca3d4b80d91edd429f6a1807616f83db",
     ".ai-collab/reviews/R375.md": "e8a1ffa3cadcc12d8c6f16b024c88c5bd4e380cd"
   },
-  "last_poll_hit": "2026-12-05T04:07:32+00:00",
+  "last_poll_hit": "2026-12-05T06:02:44+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -342,7 +344,7 @@
     "R351": "f8000065585ac4d6f6d5e2e8af0c3fa7e5ea5c83",
     "R353": "c839445a89b6943ee02158de3075848c1f6dd940",
     "R354": "be25922efa600c839e07676bd6e40396773dcd7b",
-    "R375": "0e15bbeceb7f347e02e208656820a45288e08ce9"
+    "R375": "abd6da1ae9753029689b29ca1a65995ca94223ea"
   },
   "inflight": {
     ".ai-collab/requests/R347.md": {
@@ -431,6 +433,14 @@
       "blob": "45bc8ef8c382dc40747131a39fcdb3e5a9061a0e",
       "at": "2026-11-26T15:06:29+00:00",
       "n": 3
+    },
+    ".ai-collab/reviews/R375.md": {
+      "blob": "da8678b981459d5f67c9509d0a8e97e7aadc56ef",
+      "at": "2026-12-05T06:02:44+00:00",
+      "n": 0,
+      "first": "2026-12-05T06:02:44+00:00",
+      "wh": "0e15bbeceb7f347e02e208656820a45288e08ce9",
+      "sid": "3188621148ac"
     }
   },
   "review_items_done": {
@@ -1414,6 +1424,14 @@
       "first_at": "2026-12-04T14:31:24+00:00",
       "owner": "claude",
       "legacy": "f25b9c51d00f"
+    },
+    "0349bc554e92f631": {
+      "rid": "R375",
+      "prio": "P0",
+      "text": "auto-save-next-actions.py update: 읽기 실패와 빈 파일 분리 및 짧은 재시도는 보존. 그러나 os.replace 실패 후 r+b write/truncate/fsync는 원자성을 잃으며 중간 종료·디스크 오류·잠금 미참여 독자가 부분 내용을 볼 수 있다. 예외 뒤 기존 내용 유지라는 출력도 보장되지 않는다. 제자리 덮어쓰기 제거 또는 기존 정본 원자 게시/복구 계약으로 안전한 대체 구현, 미저장 작업의 내구성 있는 재시도와 원본 보존. 공유 위반 지속·부분 write·truncate/fsync 실패·강제 종료·동시 읽기/쓰기 반례에서 기존 또는 완전한 신규 내용만 노출, 지시 누락 0, 실패 명시. 운영 파일 직접 시험 금지. Windows CI 반복 및 대기/CPU/RAM 실측.",
+      "first_at": "2026-12-05T04:15:11+00:00",
+      "owner": "claude",
+      "legacy": "d32a95bb1fdb"
     }
   }
 }
