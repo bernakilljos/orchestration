@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import Optional
 
 _LIB = Path(__file__).resolve().parent
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 MAX_MEASURES = 200_000                  # 측정 행 상한 (prune 명시 호출 때만 오래된 순 정리)
 MAX_TEXT = 4000                         # 텍스트 칸 상한 (검색 비용·용량 묶음)
 STATUSES = ("proposed", "verified", "failed", "rolled_back", "invalidated")
@@ -84,20 +84,38 @@ def connect(path: Optional[Path] = None) -> sqlite3.Connection:
     return c
 
 
+class FutureSchema(RuntimeError):
+    """DB 스키마가 이 코드보다 새 판 — 내려가는 마이그레이션 X · 쓰기 거부 (코드 갱신 필요)."""
+
+
 def init(c: sqlite3.Connection) -> int:
-    """스키마 준비 + 마이그레이션 (새 판은 아래 _MIGRATIONS 에 순서대로 추가 · 내려가는 마이그레이션 X)."""
-    for s in _DDL:
-        c.execute(s)
-    row = c.execute("SELECT v FROM meta WHERE k='schema_version'").fetchone()
-    cur = int(row[0]) if row else 0
-    for ver, stmts in _MIGRATIONS:
-        if ver > cur:
-            for s in stmts:
+    """스키마 준비 + 마이그레이션 (새 판은 아래 _MIGRATIONS 에 순서대로 추가 · 내려가는 마이그레이션 X).
+    21043f78 검토: 동시 최초 연결이 둘 다 ALTER 를 돌려 «duplicate column» · 중간 실패 반쯤 적용 위험 →
+    BEGIN IMMEDIATE(기록 잠금) 안에서 판 번호를 다시 읽고 적용 · 예외 = ROLLBACK(SQLite DDL 트랜잭션) · 미래 판 = FutureSchema."""
+    old = c.isolation_level
+    c.isolation_level = None
+    try:
+        c.execute("BEGIN IMMEDIATE")
+        try:
+            for s in _DDL:
                 c.execute(s)
-            cur = ver
-    c.execute("INSERT OR REPLACE INTO meta(k, v) VALUES('schema_version', ?)", (str(max(cur, SCHEMA_VERSION)),))
-    c.commit()
-    return max(cur, SCHEMA_VERSION)
+            row = c.execute("SELECT v FROM meta WHERE k='schema_version'").fetchone()
+            cur = int(row[0]) if row else 0
+            if cur > SCHEMA_VERSION:
+                raise FutureSchema(f"DB 스키마 {cur} > 이 코드 {SCHEMA_VERSION} — 쓰기 거부 (kit 갱신 필요)")
+            for ver, stmts in _MIGRATIONS:
+                if ver > cur:
+                    for s in stmts:
+                        c.execute(s)
+                    cur = ver
+            c.execute("INSERT OR REPLACE INTO meta(k, v) VALUES('schema_version', ?)", (str(cur),))
+            c.execute("COMMIT")
+        except BaseException:
+            c.execute("ROLLBACK")
+            raise
+    finally:
+        c.isolation_level = old
+    return cur
 
 
 _MIGRATIONS: list = [
@@ -111,6 +129,8 @@ _MIGRATIONS: list = [
     # 3 = 사용자 합의 30: 지식 산물 출처(orca.db 행 등) — 같은 출처는 한 번만 (중복 없는 장기 보존)
     (3, ["ALTER TABLE improvements ADD COLUMN source_ref TEXT",
          "CREATE UNIQUE INDEX IF NOT EXISTS ux_imp_source ON improvements(source_ref) WHERE source_ref IS NOT NULL"]),
+    # 4 = 21043f78 검토: 회귀 감지를 같은 조건(도구·환경·버전)·발생 시각 기준으로 → 조건+시각 인덱스
+    (4, ["CREATE INDEX IF NOT EXISTS ix_meas_group ON measurements(kind, task_type, env, version_sha, at)"]),
 ]
 _ENSURED: set = set()                   # 이 프로세스에서 스키마·마이그레이션 확인한 DB 경로
 
@@ -175,16 +195,32 @@ def add_improvement(c: sqlite3.Connection, title: str, hypothesis: str = "", met
     return iid, ""
 
 
+def verified_contract(evidence_sha: str, after_ref: str) -> str:
+    """verified 증거 계약 (set_result·ingest 공통 · 21043f78 검토로 하나로 통일) — '' = 충족 · 아니면 사유.
+    after_ref(변경 후 측정·결과 기록 참조) 필수 + (evidence_sha 가 7~40자리 커밋 SHA 형식 또는 after_ref 가 'outcome:' 결과 기록 참조).
+    커밋 SHA 와 결과 기록 참조를 섞지 않는다: evidence_sha 칸에는 SHA 만."""
+    if not after_ref:
+        return "verified 는 변경 후 측정·결과 기록 참조(after_ref)가 필요"
+    if evidence_sha and not re.fullmatch(r"[0-9a-f]{7,40}", evidence_sha):
+        return "evidence_sha 칸에는 커밋 SHA(7~40자리 16진)만"
+    if not evidence_sha and not after_ref.startswith("outcome:"):
+        return "verified 는 증거 커밋 SHA 또는 결과 기록 참조(outcome:…)가 필요"
+    return ""
+
+
 def set_result(c: sqlite3.Connection, iid: int, status: str, after_ref: str = "", effect: str = "", side_effects: str = "",
                evidence_sha: str = "", reason: str = "") -> str:
-    """검증 결과 기록 — verified 는 증거 SHA·전후 참조 필수 (근거 없는 개선율 X). 반환 '' 또는 거부 사유."""
+    """검증 결과 기록 (수동) — verified 는 verified_contract 충족 필요 (근거 없는 개선율 X). 반환 '' 또는 거부 사유.
+    수동으로 정한 결과는 자동 가져오기(ingest)가 덮어쓰지 않는다 (reason 이 자동 표시로 시작하지 않음)."""
     if status not in STATUSES:
         return f"상태 오류 {status}"
-    if status == "verified" and not (re.fullmatch(r"[0-9a-f]{7,40}", evidence_sha or "") and after_ref):
-        return "verified 는 증거 SHA 와 변경 후 측정 참조가 필요"
+    if status == "verified":
+        why = verified_contract(evidence_sha, after_ref)
+        if why:
+            return why
     n = c.execute("UPDATE improvements SET status=?, after_ref=?, effect=?, side_effects=?, evidence_sha=?, reason=?, "
                   "updated_at=?, verified_at=CASE WHEN ?='verified' THEN ? ELSE verified_at END WHERE id=?",
-                  (status, _clean(after_ref, 500), _clean(effect), _clean(side_effects), _clean(evidence_sha, 64),
+                  (status, _clean(after_ref, 500), _clean(effect), _clean(side_effects), _clean(evidence_sha, 64) or None,
                    _clean(reason, 500), _now(), status, _now(), iid)).rowcount
     if not n:
         return f"#{iid} 없음"
@@ -209,9 +245,11 @@ def _fts_sync(c: sqlite3.Connection, iid: int) -> None:
                   (iid, *[x or "" for x in row]))
 
 
-# ── 30 지식 산물: 기존 이력 → 개선 DB (읽기 전용 · 중복 없음) ───────────────────────────────
+# ── 30 지식 산물: 기존 이력 → 개선 DB (읽기 전용 · 증분 갱신) ───────────────────────────────
 
 _SHA_RX = re.compile(r"\b[0-9a-f]{7,40}\b")
+AUTO_REASON = "기존 이력 등급 정본 = "  # 자동 가져오기가 관리하는 행 표시 (이 접두어가 아니면 수동 결과 → 덮어쓰지 않음)
+INGEST_BATCH = 1000
 
 
 def _tier_mod():
@@ -222,91 +260,202 @@ def _tier_mod():
     return _common
 
 
-def ingest_problem_solutions(c: sqlite3.Connection, orca_db: Path, limit: int = 5000, outcomes_of=None) -> dict:
-    """orca.db problem_solutions → improvements (사용자 합의 30) — orca.db 는 읽기 전용(mode=ro)으로만 연다(핵심 이력 정본 불변).
-    등급은 기존 정본 _common.experience_tier 그대로 (12-05 실측: 날 칸 verified 는 수동 등재만 켜져 139건 중 0 —
-    정본 판정 = 근거 + 다른 세션의 근거 있는 성공 기록 · 날 칸을 따로 읽으면 정본 우회):
-      verified → verified (증거 = 해결 글·명령의 커밋 SHA 또는 결과 기록 참조) · evidence/candidate → proposed(미검증 분리 · 추천 X) ·
-      None(붙여 넣은 원문 등) → 가져오지 않음. 출처 source_ref = 'orca:problem_solutions:<id>' 유일 → 재실행 중복 0 · 비밀 가림.
-    outcomes_of(eid) → 결과 기록 목록 (시험용 주입 · 기본 = 정본이 experience-outcomes.jsonl 에서 읽음).
-    반환 {'seen','added','verified','evidence','candidate','excluded','skipped'}."""
+def _git_commit(sha: str, repo: Optional[Path] = None) -> bool:
+    """해결 글 안 16진 문자열이 실제 커밋인지 (임의 16진 패턴을 증거 SHA 로 쓰지 않게)."""
+    import subprocess
+    try:
+        r = subprocess.run(["git", "-C", str(repo or _LIB.parents[2]), "cat-file", "-t", sha], capture_output=True,
+                           text=True, timeout=10, creationflags=0x08000000 if os.name == "nt" else 0)
+        return r.stdout.strip() == "commit"
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def ingest_problem_solutions(c: sqlite3.Connection, orca_db: Path, outcomes_of=None, commit_exists=None) -> dict:
+    """orca.db problem_solutions → improvements (사용자 합의 30) — orca.db 는 읽기 전용(mode=ro · 핵심 이력 정본 불변).
+    등급 = 기존 정본 _common.experience_tier (근거 + 다른 세션의 근거 있는 성공 기록만 verified · 붙여 넣은 원문 = None).
+    21043f78 검토 반영 — 증분 갱신(이미 있는 출처도 매번 정본 등급을 다시 계산):
+      · proposed → verified 승격 (후속 성공) · verified → proposed 강등 (최근 결과 실패 등) · 원본 행이 없어지면 invalidated ·
+        정본 None 으로 바뀌면 invalidated · 수동 결과(reason 이 AUTO_REASON 접두가 아님)는 그대로 둠
+      · 개수 제한 없음: id 오름차순 INGEST_BATCH 묶음으로 끝까지 (같은 실행 안 커서 · 다시 돌려도 결과 같음 = 재시작 안전)
+      · verified 증거 = verified_contract 그대로: after_ref = 'outcome:<id>:<지문>' · evidence_sha 는 해결 글·명령 안 16진이 실제 커밋일 때만
+    outcomes_of(eid)·commit_exists(sha) = 시험 주입. 반환 {'seen','added','updated','promoted','demoted','invalidated',
+    'unchanged','manual_kept','excluded','verified','evidence','candidate'}."""
     cm = _tier_mod()
+    isc = commit_exists or _git_commit
+    out = dict.fromkeys(("seen", "added", "updated", "promoted", "demoted", "invalidated", "unchanged", "manual_kept",
+                         "excluded", "verified", "evidence", "candidate"), 0)
     src = sqlite3.connect(f"file:{Path(orca_db).as_posix()}?mode=ro", uri=True, timeout=5)
-    out = {"seen": 0, "added": 0, "verified": 0, "evidence": 0, "candidate": 0, "excluded": 0, "skipped": 0}
+    seen_refs = set()
     try:
         have = {r[1] for r in src.execute("PRAGMA table_info(problem_solutions)")}
         col = lambda n, d="NULL": n if n in have else d   # noqa: E731 — 옛 스키마 호환
-        rows = src.execute(f"SELECT id, problem, category, approach, solution, commands_run, files_modified, verified, "
-                           f"{col('apply_count', '0')}, {col('experience_type')}, {col('session_id')} "
-                           "FROM problem_solutions ORDER BY id LIMIT ?", (int(limit),)).fetchall()
+        last = -1
+        while True:
+            rows = src.execute(f"SELECT id, problem, category, approach, solution, commands_run, files_modified, verified, "
+                               f"{col('apply_count', '0')}, {col('experience_type')}, {col('session_id')} "
+                               "FROM problem_solutions WHERE id > ? ORDER BY id LIMIT ?", (last, INGEST_BATCH)).fetchall()
+            if not rows:
+                break
+            last = rows[-1][0]
+            for (pid, problem, cat, approach, solution, cmds, files, ver, applied, etype, sess) in rows:
+                out["seen"] += 1
+                ref = f"orca:problem_solutions:{pid}"
+                seen_refs.add(ref)
+                kw = {"eid": pid, "origin_session": sess}
+                if outcomes_of is not None:
+                    kw["outcomes"] = outcomes_of(pid)
+                tier = cm.experience_tier(ver, problem, solution, files or "", cmds or "", applied or 0, etype, **kw)
+                ex = c.execute("SELECT id, status, reason FROM improvements WHERE source_ref=?", (ref,)).fetchone()
+                if ex and not str(ex[2] or "").startswith(AUTO_REASON):
+                    out["manual_kept"] += 1                   # 수동 검증·실패 이력 보존
+                    continue
+                if tier is None:
+                    out["excluded"] += 1
+                    if ex and ex[1] != "invalidated":
+                        c.execute("UPDATE improvements SET status='invalidated', reason=?, updated_at=? WHERE id=?",
+                                  (AUTO_REASON + "None(노출 제외로 바뀜)", _now(), ex[0]))
+                        out["invalidated"] += 1
+                    continue
+                out[tier] += 1
+                verified = tier == "verified"
+                fp = cm.content_fingerprint(solution, files or "", cmds or "")
+                after = f"outcome:{pid}:{fp}" if verified else None
+                sha = None
+                if verified:
+                    for m in _SHA_RX.finditer(f"{solution or ''} {cmds or ''}"):
+                        if isc(m.group(0)):
+                            sha = m.group(0)
+                            break
+                    if verified_contract(sha or "", after):
+                        verified = False                       # 계약 불충족 = 미검증으로 (근거 없는 verified X)
+                status = "verified" if verified else "proposed"
+                vals = (_clean(_norm(problem), 300), _clean(approach), _clean(solution),
+                        _clean(f"category={cat or ''} files={files or ''}", 500), status, _clean(solution, 500), sha, after,
+                        AUTO_REASON + tier)
+                if ex is None:
+                    cur = c.execute("INSERT INTO improvements (created_at, title, hypothesis, method, conditions, status, effect, "
+                                    "evidence_sha, after_ref, reason, verified_at, source_ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                                    (_now(), *vals, _now() if verified else None, ref))
+                    _fts_sync(c, cur.lastrowid)
+                    out["added"] += 1
+                    continue
+                prev = ex[1]
+                if prev == status and prev != "invalidated":
+                    out["unchanged"] += 1
+                    continue
+                c.execute("UPDATE improvements SET title=?, hypothesis=?, method=?, conditions=?, status=?, effect=?, evidence_sha=?, "
+                          "after_ref=?, reason=?, updated_at=?, verified_at=CASE WHEN ?='verified' THEN ? ELSE verified_at END "
+                          "WHERE id=?", (*vals, _now(), status, _now(), ex[0]))
+                _fts_sync(c, ex[0])
+                out["updated"] += 1
+                out["promoted" if status == "verified" else "demoted"] += prev == "verified" or status == "verified"
     finally:
         src.close()
-    for (pid, problem, cat, approach, solution, cmds, files, ver, applied, etype, sess) in rows:
-        out["seen"] += 1
-        ref = f"orca:problem_solutions:{pid}"
-        if c.execute("SELECT 1 FROM improvements WHERE source_ref=?", (ref,)).fetchone():
-            out["skipped"] += 1
-            continue
-        kw = {"eid": pid, "origin_session": sess}
-        if outcomes_of is not None:
-            kw["outcomes"] = outcomes_of(pid)
-        tier = cm.experience_tier(ver, problem, solution, files or "", cmds or "", applied or 0, etype, **kw)
-        if tier is None:
-            out["excluded"] += 1
-            continue
-        out[tier] += 1
-        m = _SHA_RX.search(f"{solution or ''} {cmds or ''}")
-        verified = tier == "verified"
-        cur = c.execute("INSERT INTO improvements (created_at, title, hypothesis, method, conditions, status, effect, evidence_sha, "
-                        "verified_at, reason, source_ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                        (_now(), _clean(_norm(problem), 300), _clean(approach), _clean(solution),
-                         _clean(f"category={cat or ''} files={files or ''}", 500), "verified" if verified else "proposed",
-                         _clean(solution, 500), (m.group(0) if m else f"outcome:{pid}") if verified else None,
-                         _now() if verified else None, f"기존 이력 등급 정본 = {tier}", ref))
-        _fts_sync(c, cur.lastrowid)
-        out["added"] += 1
+    for (iid, ref, st) in c.execute("SELECT id, source_ref, status FROM improvements WHERE source_ref LIKE 'orca:problem_solutions:%' "
+                                    "AND reason LIKE ? AND status != 'invalidated'", (AUTO_REASON + "%",)).fetchall():
+        if ref not in seen_refs:                               # 원본 행 삭제 → 무효화 (행 보존 · 추천 X)
+            c.execute("UPDATE improvements SET status='invalidated', reason=?, updated_at=? WHERE id=?",
+                      (AUTO_REASON + "원본 행 없음", _now(), iid))
+            out["invalidated"] += 1
     c.commit()
     return out
 
 
-def ingest_hook_resource(c: sqlite3.Connection, path: Path, limit: int = 100000) -> dict:
-    """24: 기존 훅 계측(.claude/logs/hook-resource.jsonl · 도구 호출마다 total_ms·peak_rss_mb) → measurements (명시 실행 · 일괄 1 트랜잭션).
-    kind = hook_total_ms:<pre|post…> · hook_peak_rss_mb:<…> · task_type = 도구 이름 · occurred = 기록의 at · event_id = 줄 내용 해시+지표
-    (다시 돌려도 중복 0) · day/day_seq 는 27 계약 그대로 · 깨진 줄은 건너뛰고 셈. 원문(명령·경로)은 저장하지 않음."""
-    out = {"lines": 0, "added": 0, "dup": 0, "bad": 0}
+_EVENT_OK = re.compile(r"^[a-z_]{1,20}$")
+HOOK_TS_MIN = 1577836800.0              # 2020-01-01 (이보다 이른 시각 = 손상 값)
+
+
+def _file_sig(path: Path, n: int) -> str:
+    """파일 정체성 — 앞 n 바이트 해시 (n = 지난번에 이미 읽은 범위 최대 4KB · 회전·교체 감지 · 잘림은 크기로 따로).
+    고정 4KB 를 쓰면 4KB 보다 작은 파일은 줄이 붙을 때마다 해시가 바뀌어 매번 처음부터 다시 읽었다(12-05 시험에서 발견)."""
+    try:
+        with open(path, "rb") as f:
+            return hashlib.sha256(f.read(max(0, int(n)))).hexdigest()[:16]
+    except OSError:
+        return ""
+
+
+def ingest_hook_resource(c: sqlite3.Connection, path: Path, max_lines: int = 200000) -> dict:
+    """24·27: 기존 훅 계측(.claude/logs/hook-resource.jsonl) → measurements (명시 실행 · 일괄).
+    21043f78 검토 반영 — 증분 체크포인트: meta 'hook_resource_ckpt' = {경로·바이트 위치·앞 4KB 지문} · 같은 파일이면 그 위치부터 ·
+      파일이 작아짐(잘림)·이미 읽은 앞부분(최대 4KB) 지문 바뀜(회전·교체) = 처음부터 (event_id 멱등이라 중복 0) · 줄 끝 개행 없는 마지막 줄 = 쓰는 중 → 다음 회차 ·
+      max_lines 마다 끊고 위치 기록 (반복 비용 묶음) · 체크포인트는 같은 트랜잭션 (예외 = 전부 롤백 · 위치 안 바뀜).
+    값 검증: 객체 아님·at 비유한·2020 이전·지금+1일 이후 = bad · 지표 NaN/Inf·문자 = 그 지표 생략 · event 이름은 [a-z_]{1,20} 만(아니면 'other').
+    event_id = 줄 내용 해시+지표 (같은 내용 줄 = 같은 사건 · 기록은 at·cid 를 담아 실제 중복 줄은 없음 [가정]). 원문(명령·경로) 저장 X."""
+    import math
+    out = {"lines": 0, "added": 0, "dup": 0, "bad": 0, "partial": 0, "restart": False, "offset": 0}
     sql = ("INSERT INTO measurements (at, kind, task_type, unit, value, n, source, day, day_seq, event_id, recorded_at) "
            "SELECT ?, ?, ?, ?, ?, 1, 'hook-resource.jsonl', ?, (SELECT COALESCE(MAX(day_seq), 0) + 1 FROM measurements WHERE day = ?), "
            "?, strftime('%Y-%m-%d %H:%M:%S', 'now') WHERE NOT EXISTS (SELECT 1 FROM measurements WHERE event_id = ?)")
-    with open(path, "rb") as f:
-        for i, raw in enumerate(f):
-            if i >= limit:
-                break
-            out["lines"] += 1
-            try:
-                rec = json.loads(raw.decode("utf-8"))
-                ts = float(rec["at"])
-            except (ValueError, KeyError, TypeError, UnicodeDecodeError):
-                out["bad"] += 1
-                continue
-            h = hashlib.sha256(raw.strip()).hexdigest()[:24]
-            day = int(time.strftime("%Y%m%d", time.gmtime(ts + 9 * 3600)))
-            at = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(ts))
-            ev = str(rec.get("event") or "")[:20]
-            for metric, unit in (("total_ms", "ms"), ("peak_rss_mb", "MB")):
-                v = rec.get(metric)
-                if not isinstance(v, (int, float)):
+    p = Path(path)
+    try:
+        size = p.stat().st_size
+    except OSError:
+        return out
+    row = c.execute("SELECT v FROM meta WHERE k='hook_resource_ckpt'").fetchone()
+    ck = {}
+    try:
+        ck = json.loads(row[0]) if row else {}
+    except ValueError:
+        ck = {}
+    same = ck.get("path") == str(p) and ck.get("sig") == _file_sig(p, int(ck.get("sig_len") or 0))
+    off = int(ck.get("offset") or 0) if same else 0
+    if off > size:
+        off = 0
+    out["restart"] = bool(row) and off == 0 and size > 0
+    now = time.time()
+    try:
+        with open(p, "rb") as f:
+            f.seek(off)
+            while out["lines"] < max_lines:
+                raw = f.readline()
+                if not raw:
+                    break
+                if not raw.endswith(b"\n"):
+                    out["partial"] += 1                       # 쓰는 중인 마지막 줄 → 위치 전진 X
+                    break
+                off += len(raw)
+                out["lines"] += 1
+                try:
+                    rec = json.loads(raw.decode("utf-8"))
+                    if not isinstance(rec, dict):
+                        raise ValueError("객체 아님")
+                    ts = float(rec["at"])
+                    if not math.isfinite(ts) or ts < HOOK_TS_MIN or ts > now + 86400:
+                        raise ValueError("시각 범위 밖")
+                except (ValueError, KeyError, TypeError, UnicodeDecodeError, OverflowError):
+                    out["bad"] += 1
                     continue
-                eid = f"hr:{h}:{metric}"
-                n = c.execute(sql, (at, f"hook_{metric}:{ev}", _clean(str(rec.get("tool") or ""), 40), unit, float(v), day, day, eid, eid)).rowcount
-                out["added" if n else "dup"] += 1
-    c.commit()
+                h = hashlib.sha256(raw.strip()).hexdigest()[:24]
+                day = int(time.strftime("%Y%m%d", time.gmtime(ts + 9 * 3600)))
+                at = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(ts))
+                ev = str(rec.get("event") or "")
+                ev = ev if _EVENT_OK.match(ev) else "other"
+                for metric, unit in (("total_ms", "ms"), ("peak_rss_mb", "MB")):
+                    v = rec.get(metric)
+                    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+                        continue
+                    eid = f"hr:{h}:{metric}"
+                    n = c.execute(sql, (at, f"hook_{metric}:{ev}", _clean(str(rec.get("tool") or ""), 40), unit, float(v), day, day,
+                                        eid, eid)).rowcount
+                    out["added" if n else "dup"] += 1
+        n = min(4096, off)
+        c.execute("INSERT OR REPLACE INTO meta(k, v) VALUES('hook_resource_ckpt', ?)",
+                  (json.dumps({"path": str(p), "offset": off, "sig": _file_sig(p, n), "sig_len": n}),))
+        c.commit()
+    except BaseException:
+        c.rollback()
+        raise
+    out["offset"] = off
     return out
 
 
 # ── 28·29 패턴 감지·원인 후보 (확정 아님 · 확정은 재현+전후 검증 = recurrence-tracker set_root_cause/set_fix_result) ──
 
-MIN_SAMPLES = 5                         # 구간별 최소 표본 (미달 = 판정 안 함 · 미측정)
+MIN_SAMPLES = 5                         # 그룹·구간별 최소 표본 (미달 = 판정 안 함 · 미측정)
 REGRESSION_RATIO = 1.5                  # 최근 중앙값 / 기준 중앙값 이 이 이상이면 회귀 후보
+GROUP_MAX = 500                         # 한 번에 보는 조건 그룹 수 상한 (조회 비용 묶음)
 
 
 def _median(v: list) -> float:
@@ -316,45 +465,62 @@ def _median(v: list) -> float:
 
 
 def detect_regressions(c: sqlite3.Connection, recent: int = 20, baseline: int = 100, min_samples: int = MIN_SAMPLES,
-                       ratio: float = REGRESSION_RATIO) -> dict:
-    """29: kind 별 최근 recent 건 vs 그 앞 baseline 건 중앙값 비교 (값 NULL = 미측정 제외 · 저장 순서 = id).
-    반환 {'candidates': [...], 'unmeasured': [kind…(표본 부족)], 'ms': 감지 비용} · 후보는 «확정 아님» —
-    같은 조건 재현·전후 측정으로 확정해야 한다 (상관 ≠ 원인)."""
+                       ratio: float = REGRESSION_RATIO, require_meta: bool = True) -> dict:
+    """29: 같은 조건 그룹(kind·task_type·env·version_sha)마다 발생 시각(at) 기준 최근 recent 건 vs 그 앞 baseline 건 중앙값 비교.
+    21043f78 검토 반영: kind 만 묶고 id(기록 순)로 비교하면 다른 도구·환경·버전·늦은 재생을 회귀로 오인 → 조건 그룹 + 발생 시각 순 ·
+    env·version_sha 가 비면(메타데이터 누락) 미측정 (require_meta=False 면 비교 · 결과에 표시) · 기준 중앙값 0·표본 부족 = 미측정.
+    반환 {'candidates','unmeasured':[{group, why}], 'ms'} · 후보 = «확정 아님» (같은 조건 재현·전후 측정으로 확정)."""
     t0 = time.perf_counter()
     out, unmeasured = [], []
-    for (kind,) in c.execute("SELECT DISTINCT kind FROM measurements").fetchall():
-        vals = [r[0] for r in c.execute("SELECT value FROM measurements WHERE kind=? AND value IS NOT NULL ORDER BY id DESC LIMIT ?",
-                                        (kind, recent + baseline)).fetchall()]
+    groups = c.execute("SELECT kind, task_type, env, version_sha, COUNT(*) FROM measurements WHERE value IS NOT NULL "
+                       "GROUP BY kind, task_type, env, version_sha LIMIT ?", (GROUP_MAX,)).fetchall()
+    for (kind, tt, env, ver, n) in groups:
+        g = {"kind": kind, "task_type": tt, "env": env, "version_sha": ver}
+        if require_meta and (not env or not ver):
+            unmeasured.append({"group": g, "why": "메타데이터 누락(env·version_sha) — 같은 조건 비교 불가"})
+            continue
+        vals = [r[0] for r in c.execute(
+            "SELECT value FROM measurements WHERE kind=? AND task_type IS ? AND env IS ? AND version_sha IS ? AND value IS NOT NULL "
+            "ORDER BY at DESC, id DESC LIMIT ?", (kind, tt, env, ver, recent + baseline)).fetchall()]
         rec, base = vals[:recent], vals[recent:]
         if len(rec) < min_samples or len(base) < min_samples:
-            unmeasured.append(kind)
+            unmeasured.append({"group": g, "why": f"표본 부족(최근 {len(rec)} · 기준 {len(base)} < {min_samples})"})
             continue
         mr, mb = _median(rec), _median(base)
-        if mb > 0 and mr / mb >= ratio:
-            out.append({"kind": kind, "recent_median": mr, "baseline_median": mb, "ratio": round(mr / mb, 3),
-                        "n_recent": len(rec), "n_baseline": len(base), "status": "후보 — 확정 아님(재현·전후 검증 필요)"})
+        if mb <= 0:
+            unmeasured.append({"group": g, "why": "기준 중앙값 0 — 비율 판정 불가"})
+            continue
+        if mr / mb >= ratio:
+            out.append({**g, "recent_median": mr, "baseline_median": mb, "ratio": round(mr / mb, 3), "n_recent": len(rec),
+                        "n_baseline": len(base), "meta_complete": bool(env and ver),
+                        "status": "후보 — 확정 아님(재현·전후 검증 필요)"})
     return {"candidates": out, "unmeasured": unmeasured, "ms": round((time.perf_counter() - t0) * 1000, 3)}
 
 
-def cause_candidates(c: sqlite3.Connection, kind: str, min_samples: int = MIN_SAMPLES) -> dict:
-    """28: 같은 kind 의 느린 쪽(상위 25%) vs 나머지에서 env·version_sha·task_type 값 비율 차이 — «상관관계 후보» 만.
-    표본 부족이면 판정 안 함. 확정 원인으로 저장 금지 (재현·전후 검증 뒤 recurrence-tracker 로 기록)."""
-    rows = c.execute("SELECT value, env, version_sha, task_type FROM measurements WHERE kind=? AND value IS NOT NULL",
-                     (kind,)).fetchall()
+def cause_candidates(c: sqlite3.Connection, kind: str, min_samples: int = MIN_SAMPLES, limit: int = 20000) -> dict:
+    """28: 같은 kind 의 느린 쪽(값이 75번째 백분위 이상) vs 나머지에서 env·version_sha·task_type 값 비율 차이 — «상관관계 후보» 만.
+    21043f78 검토 반영: 동일 값이면 느린 쪽 전체·나머지 0 이 되어 허위 후보 → 두 그룹 모두 min_samples
+    이상이어야 판정 (전부 같은 값 = 나머지 0 = 미측정) · 아니면 미측정 · 조회 상한 limit(최근 발생 시각 순). 확정 원인 저장 금지 (재현·전후 검증 뒤 recurrence-tracker)."""
+    rows = c.execute("SELECT value, env, version_sha, task_type FROM measurements WHERE kind=? AND value IS NOT NULL "
+                     "ORDER BY at DESC, id DESC LIMIT ?", (kind, int(limit))).fetchall()
     if len(rows) < min_samples * 2:
         return {"kind": kind, "candidates": [], "note": f"표본 {len(rows)} < {min_samples * 2} — 판정 안 함(미측정)"}
     vals = sorted(r[0] for r in rows)
     cut = vals[int(len(vals) * 0.75)]
     slow = [r for r in rows if r[0] >= cut]
     rest = [r for r in rows if r[0] < cut]
+    if len(slow) < min_samples or len(rest) < min_samples:
+        return {"kind": kind, "candidates": [], "n_slow": len(slow), "n_rest": len(rest),
+                "note": f"그룹 표본 부족(느림 {len(slow)} · 나머지 {len(rest)} < {min_samples}) — 동률·편중 · 판정 안 함(미측정)"}
     cands = []
     for idx, field in ((1, "env"), (2, "version_sha"), (3, "task_type")):
         for v in {r[idx] for r in slow if r[idx]}:
             ps = sum(1 for r in slow if r[idx] == v) / len(slow)
-            pr = (sum(1 for r in rest if r[idx] == v) / len(rest)) if rest else 0.0
+            pr = sum(1 for r in rest if r[idx] == v) / len(rest)
             if ps - pr >= 0.3:
                 cands.append({"field": field, "value": v, "slow_share": round(ps, 3), "rest_share": round(pr, 3)})
-    return {"kind": kind, "n_slow": len(slow), "n_rest": len(rest), "candidates": sorted(cands, key=lambda x: x["rest_share"] - x["slow_share"]),
+    return {"kind": kind, "n_slow": len(slow), "n_rest": len(rest),
+            "candidates": sorted(cands, key=lambda x: x["rest_share"] - x["slow_share"]),
             "note": "상관관계 후보 — 확정 원인 아님 (같은 조건 재현·전후 검증 필요)"}
 
 

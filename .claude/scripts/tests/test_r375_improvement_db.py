@@ -66,7 +66,9 @@ def test_improvement_lifecycle_rag_and_failed_not_recommended(tmp_path, monkeypa
     a, _ = m.add_improvement(c, "훅 DB 스풀 순번", "순서 의존 흐름 FIFO", "흐름 잠금 + 순번", "windows python3.14")
     b, _ = m.add_improvement(c, "스풀 전체 직렬화", "단일 writer 로 전부 직렬", "전역 잠금", "windows python3.14")
     d, _ = m.add_improvement(c, "스풀 오래된 근거", "옛 방식", "x", "")
-    assert "증거 SHA" in m.set_result(c, a, "verified", after_ref="", evidence_sha="")             # 근거 없는 verified 거부
+    assert "after_ref" in m.set_result(c, a, "verified", after_ref="", evidence_sha="")            # 근거 없는 verified 거부
+    assert "커밋 SHA" in m.set_result(c, a, "verified", after_ref="r", evidence_sha="")             # SHA·결과 참조 둘 다 없음
+    assert "SHA(7~40" in m.set_result(c, a, "verified", after_ref="r", evidence_sha="outcome:1")    # SHA 칸에 다른 것 X
     assert m.set_result(c, a, "verified", after_ref="test_r375_fifo_ack 3회", effect="순서 위반 0",
                         evidence_sha="c4f11ce3") == ""
     assert m.set_result(c, b, "failed", reason="p95 2배 · 개발 직렬화") == ""
@@ -226,10 +228,11 @@ def test_30_ingest_problem_solutions_readonly_dedupe_verified_split_and_no_evide
 
     def outcomes(eid):                                                     # 다른 세션(S-B)의 근거 있는 성공 = 1번만
         return [{"fingerprint": fp1, "result": "success", "evidence": "test 3/3", "session_id": "S-B"}] if eid == 1 else []
-    r = m.ingest_problem_solutions(c, orca, outcomes_of=outcomes)
-    assert r["seen"] == 4 and r["verified"] == 1 and r["added"] + r["excluded"] == 4 and r["skipped"] == 0
-    r2 = m.ingest_problem_solutions(c, orca, outcomes_of=outcomes)
-    assert r2["added"] == 0 and r2["skipped"] == r["added"]                                          # 중복 0
+    isc = lambda s: s == "c4f11ce3"                                        # noqa: E731 — 실제 커밋으로 인정할 SHA (시험 주입)
+    r = m.ingest_problem_solutions(c, orca, outcomes_of=outcomes, commit_exists=isc)
+    assert r["seen"] == 4 and r["verified"] == 1 and r["added"] + r["excluded"] == 4
+    r2 = m.ingest_problem_solutions(c, orca, outcomes_of=outcomes, commit_exists=isc)
+    assert r2["added"] == 0 and r2["unchanged"] == r["added"]                                        # 중복 0
     assert hashlib.sha256(orca.read_bytes()).hexdigest() == before                                   # 원본 불변
     st = dict(c.execute("SELECT source_ref, status FROM improvements").fetchall())
     assert st["orca:problem_solutions:1"] == "verified" and st["orca:problem_solutions:3"] == "proposed"   # 수동 깃발만 = 미검증
@@ -246,20 +249,22 @@ def test_28_29_regression_and_cause_candidates_are_candidates_with_sample_floor(
     28: 느린 쪽에 몰린 env 값 = 상관관계 후보 · 표본 부족 = 판정 안 함 · 모두 «확정 아님» 표기."""
     m, p = _m(), _db(tmp_path, monkeypatch)
     c = m.connect(p)
-    ins = "INSERT INTO measurements (at, kind, value, env) VALUES ('t', ?, ?, ?)"
+    ins = "INSERT INTO measurements (kind, value, env, at, version_sha, task_type) VALUES (?, ?, ?, ?, 'v1', 'Bash')"
     for i in range(30):
-        c.execute(ins, ("hook_ms", 10 + (i % 3), "pcA"))                     # 기준 (오래된 것 먼저)
+        c.execute(ins, ("hook_ms", 10 + (i % 3), "pcA", f"t{i:03d}"))           # 기준 (오래된 것 먼저)
     for i in range(20):
-        c.execute(ins, ("hook_ms", 30 + (i % 3), "pcB" if i % 4 else "pcA"))   # 최근 3배 · 대부분 pcB
+        c.execute(ins, ("hook_ms", 30 + (i % 3), "pcA", f"t{100 + i:03d}"))     # 최근 3배 (같은 조건)
     for i in range(50):
-        c.execute(ins, ("steady", 5, "pcA"))                                  # 변화 없음
+        c.execute(ins, ("steady", 5, "pcA", f"t{i:03d}"))                       # 변화 없음
     for i in range(3):
-        c.execute(ins, ("rare", 1, "pcA"))                                    # 표본 부족
+        c.execute(ins, ("rare", 1, "pcA", f"t{i:03d}"))                         # 표본 부족
+    for i in range(40):                                                          # 원인 후보용: 느린 쪽에 pcB 몰림
+        c.execute(ins, ("mix", 50 if i % 4 == 0 else 10 + (i % 3), "pcB" if i % 4 == 0 else "pcA", f"t{i:03d}"))
     c.commit()
     r = m.detect_regressions(c)
     assert [x["kind"] for x in r["candidates"]] == ["hook_ms"] and r["candidates"][0]["ratio"] >= 2.5
-    assert "확정 아님" in r["candidates"][0]["status"] and "rare" in r["unmeasured"] and r["ms"] >= 0
-    cc = m.cause_candidates(c, "hook_ms")
+    assert "확정 아님" in r["candidates"][0]["status"] and any(u["group"]["kind"] == "rare" for u in r["unmeasured"]) and r["ms"] >= 0
+    cc = m.cause_candidates(c, "mix")
     assert any(x["field"] == "env" and x["value"] == "pcB" for x in cc["candidates"]) and "확정 원인 아님" in cc["note"]
     assert m.cause_candidates(c, "rare")["candidates"] == [] and "판정 안 함" in m.cause_candidates(c, "rare")["note"]
     c.close()
@@ -276,10 +281,200 @@ def test_24_ingest_existing_hook_resource_idempotent_bad_line_counted(tmp_path, 
              _j.dumps({"at": 1764946801.0, "event": "post", "tool": "Edit", "total_ms": 120.0})]
     src.write_text("\n".join(lines) + "\n", encoding="utf-8")
     c = m.connect(p)
-    assert m.ingest_hook_resource(c, src) == {"lines": 3, "added": 3, "dup": 0, "bad": 1}
-    assert m.ingest_hook_resource(c, src) == {"lines": 3, "added": 0, "dup": 3, "bad": 1}
+    r1 = m.ingest_hook_resource(c, src)
+    assert (r1["lines"], r1["added"], r1["dup"], r1["bad"]) == (3, 3, 0, 1)
+    r2 = m.ingest_hook_resource(c, src)                                   # 체크포인트: 새 줄 없음 = 읽은 줄 0
+    assert (r2["lines"], r2["added"]) == (0, 0)
     rows = c.execute("SELECT kind, task_type, value, day FROM measurements ORDER BY id").fetchall()
     assert rows[0] == ("hook_total_ms:pre", "Bash", 90.5, 20251205) and rows[2][0] == "hook_total_ms:post"
     assert rows[0][3] == 20251205 and rows[2][3] == 20251206                   # UTC 14:59:59 / 15:00:01 = KST 23:59 / 다음날
     assert "secret-ish" not in str(c.execute("SELECT * FROM measurements").fetchall())
     c.close()
+
+
+# ── 21043f78 검토 반례 ─────────────────────────────────────────────────────────────
+
+
+def _orca(tmp_path, rows):
+    orca = tmp_path / "orca_r.db"
+    s = sqlite3.connect(str(orca))
+    s.execute("CREATE TABLE IF NOT EXISTS problem_solutions (id INTEGER PRIMARY KEY, problem TEXT, category TEXT, approach TEXT, "
+              "solution TEXT, commands_run TEXT, files_modified TEXT, verified INTEGER, apply_count INTEGER, experience_type TEXT, "
+              "session_id TEXT)")
+    s.executemany("INSERT OR REPLACE INTO problem_solutions VALUES (?, ?, 'c', 'a', ?, 'git log', '.claude/scripts/lib/state_db.py', "
+                  "0, 1, NULL, 'S-A')", rows)
+    s.commit()
+    s.close()
+    return orca
+
+
+def test_review_30_incremental_promote_demote_invalidate_manual_kept_batches(tmp_path, monkeypatch):
+    m, p = _m(), _db(tmp_path, monkeypatch)
+    cm = m._tier_mod()
+    sol = "고침 abcdef1 커밋"
+    orca = _orca(tmp_path, [(1, "증분 승격 대상 문제", sol), (2, "수동 결과 보존 문제", sol)])
+    fp = cm.content_fingerprint(sol, ".claude/scripts/lib/state_db.py", "git log")
+    res = {"o": []}
+    outc = lambda eid: res["o"] if eid == 1 else []                                  # noqa: E731
+    isc = lambda s: s == "abcdef1"                                                     # noqa: E731
+    c = m.connect(p)
+    r = m.ingest_problem_solutions(c, orca, outcomes_of=outc, commit_exists=isc)
+    st = lambda: dict(c.execute("SELECT source_ref, status FROM improvements").fetchall())   # noqa: E731
+    assert st()["orca:problem_solutions:1"] == "proposed"
+    iid2 = c.execute("SELECT id FROM improvements WHERE source_ref='orca:problem_solutions:2'").fetchone()[0]
+    assert m.set_result(c, iid2, "failed", reason="수동 확인: 재현 실패") == ""          # 수동 결과
+    res["o"] = [{"fingerprint": fp, "result": "success", "evidence": "3/3", "session_id": "S-B"}]
+    r = m.ingest_problem_solutions(c, orca, outcomes_of=outc, commit_exists=isc)
+    assert st()["orca:problem_solutions:1"] == "verified" and r["promoted"] == 1 and r["manual_kept"] == 1
+    row = c.execute("SELECT evidence_sha, after_ref FROM improvements WHERE source_ref='orca:problem_solutions:1'").fetchone()
+    assert row[0] == "abcdef1" and row[1].startswith("outcome:1:") and m.verified_contract(row[0], row[1]) == ""
+    assert st()["orca:problem_solutions:2"] == "failed"                                # 수동 실패 보존
+    res["o"] = res["o"] + [{"fingerprint": fp, "result": "fail", "evidence": "회귀", "session_id": "S-C"}]
+    r = m.ingest_problem_solutions(c, orca, outcomes_of=outc, commit_exists=isc)
+    assert st()["orca:problem_solutions:1"] == "proposed" and r["demoted"] == 1         # 최근 실패 = 강등
+    assert m.search(c, "증분 승격 대상 문제")["recommend"] == []
+    s = sqlite3.connect(str(orca))
+    s.execute("DELETE FROM problem_solutions WHERE id=1")
+    s.commit()
+    s.close()
+    r = m.ingest_problem_solutions(c, orca, outcomes_of=outc, commit_exists=isc)
+    assert st()["orca:problem_solutions:1"] == "invalidated" and r["invalidated"] == 1   # 원본 삭제 = 무효화 (행 보존)
+    many = _orca(tmp_path / "x" if (tmp_path / "x").mkdir() is None else tmp_path,
+                 [(i, f"대량 문제 {i} 해결 기록", f"해결 {i} 기록 내용") for i in range(1, 2501)])
+    monkeypatch.setattr(m, "INGEST_BATCH", 1000)
+    r = m.ingest_problem_solutions(c, many, outcomes_of=lambda e: [], commit_exists=isc)
+    assert r["seen"] == 2500                                                             # 5000·1000 경계 없이 끝까지
+    c.close()
+
+
+def test_review_30_hex_that_is_not_commit_is_not_evidence(tmp_path, monkeypatch):
+    m, p = _m(), _db(tmp_path, monkeypatch)
+    cm = m._tier_mod()
+    sol = "값 deadbeef1234 를 바꿈"
+    orca = _orca(tmp_path, [(1, "16진이지만 커밋 아님 문제", sol)])
+    fp = cm.content_fingerprint(sol, ".claude/scripts/lib/state_db.py", "git log")
+    c = m.connect(p)
+    m.ingest_problem_solutions(c, orca, commit_exists=lambda s: False,
+                               outcomes_of=lambda e: [{"fingerprint": fp, "result": "success", "evidence": "ok", "session_id": "S-B"}])
+    row = c.execute("SELECT status, evidence_sha, after_ref FROM improvements").fetchone()
+    assert row[0] == "verified" and row[1] is None and row[2].startswith("outcome:1:")   # 결과 기록 참조로만 · SHA 칸 비움
+    c.close()
+
+
+def test_review_24_checkpoint_resume_truncate_rotate_partial_bad_values_rollback(tmp_path, monkeypatch):
+    import json as _j
+    m, p = _m(), _db(tmp_path, monkeypatch)
+    src = tmp_path / "hr.jsonl"
+    line = lambda at, ev="pre", ms=10.0: _j.dumps({"at": at, "event": ev, "tool": "Bash", "total_ms": ms}) + "\n"   # noqa: E731
+    base = 1764900000.0
+    src.write_text(line(base) + line(base + 1), encoding="utf-8")
+    c = m.connect(p)
+    assert m.ingest_hook_resource(c, src)["added"] == 2
+    with open(src, "a", encoding="utf-8") as f:                                         # 이어 쓰기 + 쓰는 중 줄
+        f.write(line(base + 2) + '{"at": ' + str(base + 3))
+    r = m.ingest_hook_resource(c, src)
+    assert (r["lines"], r["added"], r["partial"]) == (1, 1, 1)                          # 새 1줄만 · 미완성 줄 위치 전진 X
+    with open(src, "a", encoding="utf-8") as f:
+        f.write(', "event": "pre", "total_ms": 5}\n')
+    assert m.ingest_hook_resource(c, src)["added"] == 1                                 # 완성되면 그때 1건
+    src.write_text(line(base), encoding="utf-8")                                         # 잘림 (같은 첫 줄 · 크기 작아짐)
+    r = m.ingest_hook_resource(c, src)
+    assert r["restart"] is True and r["added"] == 0 and r["dup"] == 1                   # 처음부터 · 멱등 = 중복 0
+    bad = ("[1, 2]\n" + _j.dumps({"at": float("nan"), "total_ms": 1}).replace("NaN", "NaN") + "\n"
+           + line(base + 10 ** 9) + line(1000.0) + line(base + 5, ev="DROP TABLE x", ms=float("inf")) + line(base + 6, ev="Weird!"))
+    src.write_text(bad, encoding="utf-8")                                                # 회전(첫 4KB 다름)
+    r = m.ingest_hook_resource(c, src)
+    assert r["restart"] is True and r["bad"] == 4 and r["added"] == 1                  # 비객체·NaN·미래·2020 이전 / inf 지표 생략
+    assert c.execute("SELECT kind FROM measurements WHERE kind LIKE 'hook_total_ms:other'").fetchone() is not None
+    assert "DROP" not in str(c.execute("SELECT kind FROM measurements").fetchall())
+    src.write_text(line(base + 100) + line(base + 101), encoding="utf-8")
+    before = (c.execute("SELECT COUNT(*) FROM measurements").fetchone()[0], c.execute("SELECT v FROM meta WHERE k='hook_resource_ckpt'").fetchone())
+    real = m._clean
+    calls = {"n": 0}
+
+    def boom(*a, **k):
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise OSError("디스크 오류 시험")
+        return real(*a, **k)
+    monkeypatch.setattr(m, "_clean", boom)
+    try:
+        m.ingest_hook_resource(c, src)
+        assert False, "예외가 나야 함"
+    except OSError:
+        pass
+    monkeypatch.setattr(m, "_clean", real)
+    after = (c.execute("SELECT COUNT(*) FROM measurements").fetchone()[0], c.execute("SELECT v FROM meta WHERE k='hook_resource_ckpt'").fetchone())
+    assert after == before                                                               # 롤백: 행·체크포인트 그대로
+    c.close()
+
+
+def test_review_28_29_ties_env_mix_late_replay_missing_meta(tmp_path, monkeypatch):
+    m, p = _m(), _db(tmp_path, monkeypatch)
+    c = m.connect(p)
+    ins = "INSERT INTO measurements (kind, value, env, version_sha, task_type, at) VALUES (?, ?, ?, ?, 'Bash', ?)"
+    for i in range(50):
+        c.execute(ins, ("same", 50, "pcA", "v1", f"t{i:03d}"))                          # 동일값 50건
+    for i in range(60):                                                                  # 환경 혼합: pcB 는 원래 3배 느림
+        c.execute(ins, ("envmix", 10, "pcA", "v1", f"t{i:03d}"))
+    for i in range(60):
+        c.execute(ins, ("envmix", 30, "pcB", "v1", f"t{100 + i:03d}"))
+    for i in range(60):                                                                  # 늦은 재생: 옛 발생(느림)이 나중에 기록됨
+        c.execute(ins, ("late", 10, "pcA", "v1", f"t{100 + i:03d}"))
+    for i in range(30):
+        c.execute(ins, ("late", 40, "pcA", "v1", f"t{i:03d}"))
+    for i in range(60):
+        c.execute(ins, ("nometa", 10 if i < 40 else 50, "pcA", None, f"t{i:03d}"))
+    c.commit()
+    assert "판정 안 함" in m.cause_candidates(c, "same")["note"]                           # 동률 = 미측정 (허위 후보 0)
+    r = m.detect_regressions(c)
+    kinds = [x["kind"] for x in r["candidates"]]
+    assert "envmix" not in kinds and "late" not in kinds and "same" not in kinds        # 조건별·발생 시각 순 = 오인 0
+    assert any(u["group"]["kind"] == "nometa" and "메타데이터" in u["why"] for u in r["unmeasured"])
+    r2 = m.detect_regressions(c, require_meta=False)
+    assert any(x["kind"] == "nometa" and x["meta_complete"] is False for x in r2["candidates"])
+    plan = " ".join(str(x) for x in c.execute(
+        "EXPLAIN QUERY PLAN SELECT value FROM measurements WHERE kind='late' AND task_type IS 'Bash' AND env IS 'pcA' "
+        "AND version_sha IS 'v1' AND value IS NOT NULL ORDER BY at DESC, id DESC LIMIT 120").fetchall())
+    assert "ix_meas_group" in plan                                                       # 조건+시각 인덱스 사용
+    c.close()
+
+
+_INIT = r"""
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("imp_i", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+c = m.connect(sys.argv[2]); print(c.execute("SELECT v FROM meta WHERE k='schema_version'").fetchone()[0]); c.close()
+"""
+
+
+def test_review_init_concurrent_first_connect_future_schema_and_rollback(tmp_path, monkeypatch):
+    import subprocess
+    import sys
+    m, p = _m(), _db(tmp_path, monkeypatch)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    nowin = 0x08000000 if os.name == "nt" else 0
+    ps = [subprocess.Popen([sys.executable, "-c", _INIT, str(LIB / "improvement_db.py"), str(p)], stdout=subprocess.PIPE,
+                           stderr=subprocess.PIPE, text=True, creationflags=nowin) for _ in range(5)]
+    res = [x.communicate(timeout=120) for x in ps]
+    assert all(x.returncode == 0 for x in ps), [r[1][-300:] for r in res]
+    assert {r[0].strip() for r in res} == {str(m.SCHEMA_VERSION)}                         # 동시 최초 연결 · 중복 ALTER 오류 0
+    c = sqlite3.connect(str(p))
+    c.execute("UPDATE meta SET v=? WHERE k='schema_version'", (str(m.SCHEMA_VERSION + 1),))
+    c.commit()
+    c.close()
+    try:
+        m.connect(p)
+        assert False, "미래 스키마는 거부"
+    except m.FutureSchema:
+        pass
+    q = tmp_path / "rb.db"
+    monkeypatch.setattr(m, "_MIGRATIONS", m._MIGRATIONS + [(m.SCHEMA_VERSION + 1, [
+        "ALTER TABLE measurements ADD COLUMN zz INTEGER", "THIS IS NOT SQL"])])
+    monkeypatch.setattr(m, "SCHEMA_VERSION", m.SCHEMA_VERSION + 1)
+    try:
+        m.connect(q)
+        assert False, "중간 실패"
+    except sqlite3.OperationalError:
+        pass
+    cols = [r[1] for r in sqlite3.connect(str(q)).execute("PRAGMA table_info(measurements)")]
+    assert "zz" not in cols                                                              # 중간 실패 = 전체 롤백
