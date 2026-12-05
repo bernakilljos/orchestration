@@ -506,3 +506,40 @@ def test_34_36_export_artifacts_whitelist_block_secret_path_idempotent(tmp_path,
     assert not list(ob.glob("*.tmp"))
     assert len(m.target_id()) == 16
     c.close()
+
+
+def test_37_40_import_untrusted_candidates_only_dedupe_conflict_reject(tmp_path, monkeypatch):
+    """37~40: 다른 대상이 내보낸 산물 수신 → 원격 verified 도 proposed(자동 승격 X · 추천 X) · 같은 내용 1회 ·
+    같은 제목 다른 상태 = 충돌 표시 · 변조(해시 불일치)·허용 밖 키·비밀·스키마 판 다름 = 기각(격리 보존 + 사유)."""
+    import json as _j
+    m = _m()
+    src_db = tmp_path / "a" / "improvement.db"
+    monkeypatch.setenv("ORCH_IMPROVEMENT_DB", str(src_db))
+    ca = m.connect(src_db)
+    a, _ = m.add_improvement(ca, "공통 스풀 순번 지식", "", "흐름 잠금", "windows")
+    m.set_result(ca, a, "verified", after_ref="3/3", evidence_sha="c4f11ce3", effect="순서 위반 0")
+    b, _ = m.add_improvement(ca, "공통 반례 지식", "", "전역 잠금", "windows")
+    m.set_result(ca, b, "failed", reason="느림")
+    inc = tmp_path / "incoming"
+    m.export_artifacts(ca, inc, engine_sha="300f7617", tid="pcA")
+    ca.close()
+    good = sorted(inc.glob("*.json"))
+    assert len(good) == 2
+    t = _j.loads(good[0].read_text(encoding="utf-8"))
+    t["effect"] = "변조된 효과"
+    (inc / "tampered.json").write_text(_j.dumps(t, ensure_ascii=False), encoding="utf-8")
+    (inc / "extra.json").write_text(_j.dumps({**t, "cmd": "rm -rf /"}), encoding="utf-8")
+    (inc / "schema.json").write_text(_j.dumps({**_j.loads(good[1].read_text(encoding="utf-8")), "schema": 99}), encoding="utf-8")
+    dst = tmp_path / "b" / "improvement.db"
+    cb = m.connect(dst)
+    pre, _ = m.add_improvement(cb, "공통 반례 지식", "", "로컬", "")
+    m.set_result(cb, pre, "verified", after_ref="r", evidence_sha="abcdef1")              # 같은 제목 · 다른 상태(로컬 verified)
+    r = m.import_artifacts(cb, inc, rejected_dir=tmp_path / "rejected")
+    assert r["seen"] == 5 and r["candidate"] == 1 and r["conflict"] == 1 and r["rejected"] == 3
+    assert set(r["reasons"]) == {"내용 해시 불일치(변조·손상)", "허용 밖 키·객체 아님", "스키마 판 다름(99)"}
+    st = [x[0] for x in cb.execute("SELECT status FROM improvements WHERE source_ref LIKE 'ka:%'")]
+    assert st == ["proposed", "proposed"]                                                  # 원격 verified 도 후보
+    assert not [x for x in m.search(cb, "공통 스풀 순번 지식")["recommend"] if str(x["source_ref"] or "").startswith("ka:")]   # 수신 후보는 추천 X
+    assert len(list((tmp_path / "rejected").glob("*.reason.txt"))) == 3 and len(list(inc.glob("*.json"))) == 2
+    assert m.import_artifacts(cb, inc, rejected_dir=tmp_path / "rejected")["duplicate"] == 2   # 멱등
+    cb.close()

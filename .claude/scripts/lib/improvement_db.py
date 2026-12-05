@@ -597,6 +597,91 @@ def export_artifacts(c: sqlite3.Connection, outbox: Path, engine_sha: str = "", 
     return out
 
 
+_ART_KEYS = {"event_id", "content_sha256", "schema", "engine_sha", "target", "day", "day_seq", "created_at", "validation",
+             "title", "method", "conditions", "effect", "status", "evidence_sha", "evidence_kind"}
+_ART_MAX_BYTES = 32 * 1024
+
+
+def _validate_artifact(raw: bytes):
+    """수신 지식 산물 검증 (신뢰하지 않는 데이터) — (산물 dict, '') 또는 (None, 기각 사유). 내용은 실행하지 않는다."""
+    if len(raw) > _ART_MAX_BYTES:
+        return None, "크기 초과"
+    try:
+        a = json.loads(raw.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        return None, "JSON 아님"
+    if not isinstance(a, dict) or set(a) - _ART_KEYS:
+        return None, "허용 밖 키·객체 아님"
+    if a.get("schema") != ARTIFACT_SCHEMA:
+        return None, f"스키마 판 다름({a.get('schema')!r})"
+    for k in EXPORT_FIELDS:
+        if a.get(k) is not None and not isinstance(a.get(k), str):
+            return None, f"{k} 형식 오류"
+    if not a.get("title") or a.get("status") not in STATUSES:
+        return None, "제목 없음·상태 값 오류"
+    sha = a.get("evidence_sha")
+    if sha is not None and not (isinstance(sha, str) and re.fullmatch(r"[0-9a-f]{7,40}", sha)):
+        return None, "evidence_sha 형식 오류"
+    body = {k: a.get(k) for k in EXPORT_FIELDS}
+    body["evidence_sha"] = sha
+    body["evidence_kind"] = a.get("evidence_kind")
+    h = hashlib.sha256(json.dumps(body, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()
+    if a.get("content_sha256") != h or a.get("event_id") != f"ka:{h[:32]}":
+        return None, "내용 해시 불일치(변조·손상)"
+    why = _artifact_blocked({k: a.get(k) for k in EXPORT_FIELDS})
+    if why:
+        return None, why
+    return a, ""
+
+
+def import_artifacts(c: sqlite3.Connection, incoming: Path, rejected_dir: Optional[Path] = None) -> dict:
+    """37~40: 수신 지식 산물 → improvements «수신 후보»(proposed · 원격 상태는 conditions 에만 기록 · 미검증 자동 승격 X).
+    같은 내용(event_id) = 1회 (source_ref = event_id) · 같은 제목에 다른 상태의 지식이 이미 있으면 conflict 로 표시(reason) ·
+    검증 실패 파일 = rejected_dir 로 옮겨 보존(사유 .reason.txt) · 받은 내용은 데이터로만 저장(명령 실행 X).
+    반환 {'seen','candidate','duplicate','conflict','rejected','reasons'}."""
+    out = {"seen": 0, "candidate": 0, "duplicate": 0, "conflict": 0, "rejected": 0, "reasons": {}}
+    inc = Path(incoming)
+    if not inc.is_dir():
+        return out
+    rj = Path(rejected_dir) if rejected_dir else inc.parent / "rejected"
+    for f in sorted(inc.glob("*.json")):
+        out["seen"] += 1
+        try:
+            raw = f.read_bytes()
+        except OSError:
+            continue
+        a, why = _validate_artifact(raw)
+        if a is None:
+            out["rejected"] += 1
+            out["reasons"][why] = out["reasons"].get(why, 0) + 1
+            try:
+                rj.mkdir(parents=True, exist_ok=True)
+                os.replace(f, rj / f.name)
+                (rj / (f.name + ".reason.txt")).write_text(why, encoding="utf-8")
+            except OSError:
+                pass
+            continue
+        ref = a["event_id"]
+        if c.execute("SELECT 1 FROM improvements WHERE source_ref=?", (ref,)).fetchone():
+            out["duplicate"] += 1
+            continue
+        title = _clean(_norm(a["title"]), 300)
+        others = {r[0] for r in c.execute("SELECT status FROM improvements WHERE title=? AND status != 'invalidated'", (title,))}
+        conflict = bool(others - {"proposed", a["status"]})
+        cur = c.execute("INSERT INTO improvements (created_at, title, method, conditions, status, effect, evidence_sha, reason, source_ref) "
+                        "VALUES (?, ?, ?, ?, 'proposed', ?, ?, ?, ?)",
+                        (_now(), title, _clean(a.get("method")),
+                         _clean(f"원격 상태={a['status']} 근거={a.get('evidence_kind')} 대상={a.get('target')} 엔진={a.get('engine_sha')} | "
+                                f"{a.get('conditions') or ''}", 1000),
+                         _clean(a.get("effect")), a.get("evidence_sha"),
+                         ("수신 후보 — 충돌(기존 상태 " + ",".join(sorted(others)) + ") · 독립 검증 전") if conflict
+                         else "수신 후보 — 독립 검증 전 (자동 승격 X)", ref))
+        _fts_sync(c, cur.lastrowid)
+        out["conflict" if conflict else "candidate"] += 1
+    c.commit()
+    return out
+
+
 # ── RAG 검색 ───────────────────────────────────────────────────────────────────────
 
 def _fts_query(q: str) -> str:
