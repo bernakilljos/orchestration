@@ -269,6 +269,95 @@ def ingest_problem_solutions(c: sqlite3.Connection, orca_db: Path, limit: int = 
     return out
 
 
+def ingest_hook_resource(c: sqlite3.Connection, path: Path, limit: int = 100000) -> dict:
+    """24: 기존 훅 계측(.claude/logs/hook-resource.jsonl · 도구 호출마다 total_ms·peak_rss_mb) → measurements (명시 실행 · 일괄 1 트랜잭션).
+    kind = hook_total_ms:<pre|post…> · hook_peak_rss_mb:<…> · task_type = 도구 이름 · occurred = 기록의 at · event_id = 줄 내용 해시+지표
+    (다시 돌려도 중복 0) · day/day_seq 는 27 계약 그대로 · 깨진 줄은 건너뛰고 셈. 원문(명령·경로)은 저장하지 않음."""
+    out = {"lines": 0, "added": 0, "dup": 0, "bad": 0}
+    sql = ("INSERT INTO measurements (at, kind, task_type, unit, value, n, source, day, day_seq, event_id, recorded_at) "
+           "SELECT ?, ?, ?, ?, ?, 1, 'hook-resource.jsonl', ?, (SELECT COALESCE(MAX(day_seq), 0) + 1 FROM measurements WHERE day = ?), "
+           "?, strftime('%Y-%m-%d %H:%M:%S', 'now') WHERE NOT EXISTS (SELECT 1 FROM measurements WHERE event_id = ?)")
+    with open(path, "rb") as f:
+        for i, raw in enumerate(f):
+            if i >= limit:
+                break
+            out["lines"] += 1
+            try:
+                rec = json.loads(raw.decode("utf-8"))
+                ts = float(rec["at"])
+            except (ValueError, KeyError, TypeError, UnicodeDecodeError):
+                out["bad"] += 1
+                continue
+            h = hashlib.sha256(raw.strip()).hexdigest()[:24]
+            day = int(time.strftime("%Y%m%d", time.gmtime(ts + 9 * 3600)))
+            at = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(ts))
+            ev = str(rec.get("event") or "")[:20]
+            for metric, unit in (("total_ms", "ms"), ("peak_rss_mb", "MB")):
+                v = rec.get(metric)
+                if not isinstance(v, (int, float)):
+                    continue
+                eid = f"hr:{h}:{metric}"
+                n = c.execute(sql, (at, f"hook_{metric}:{ev}", _clean(str(rec.get("tool") or ""), 40), unit, float(v), day, day, eid, eid)).rowcount
+                out["added" if n else "dup"] += 1
+    c.commit()
+    return out
+
+
+# ── 28·29 패턴 감지·원인 후보 (확정 아님 · 확정은 재현+전후 검증 = recurrence-tracker set_root_cause/set_fix_result) ──
+
+MIN_SAMPLES = 5                         # 구간별 최소 표본 (미달 = 판정 안 함 · 미측정)
+REGRESSION_RATIO = 1.5                  # 최근 중앙값 / 기준 중앙값 이 이 이상이면 회귀 후보
+
+
+def _median(v: list) -> float:
+    s = sorted(v)
+    n = len(s)
+    return s[n // 2] if n % 2 else (s[n // 2 - 1] + s[n // 2]) / 2
+
+
+def detect_regressions(c: sqlite3.Connection, recent: int = 20, baseline: int = 100, min_samples: int = MIN_SAMPLES,
+                       ratio: float = REGRESSION_RATIO) -> dict:
+    """29: kind 별 최근 recent 건 vs 그 앞 baseline 건 중앙값 비교 (값 NULL = 미측정 제외 · 저장 순서 = id).
+    반환 {'candidates': [...], 'unmeasured': [kind…(표본 부족)], 'ms': 감지 비용} · 후보는 «확정 아님» —
+    같은 조건 재현·전후 측정으로 확정해야 한다 (상관 ≠ 원인)."""
+    t0 = time.perf_counter()
+    out, unmeasured = [], []
+    for (kind,) in c.execute("SELECT DISTINCT kind FROM measurements").fetchall():
+        vals = [r[0] for r in c.execute("SELECT value FROM measurements WHERE kind=? AND value IS NOT NULL ORDER BY id DESC LIMIT ?",
+                                        (kind, recent + baseline)).fetchall()]
+        rec, base = vals[:recent], vals[recent:]
+        if len(rec) < min_samples or len(base) < min_samples:
+            unmeasured.append(kind)
+            continue
+        mr, mb = _median(rec), _median(base)
+        if mb > 0 and mr / mb >= ratio:
+            out.append({"kind": kind, "recent_median": mr, "baseline_median": mb, "ratio": round(mr / mb, 3),
+                        "n_recent": len(rec), "n_baseline": len(base), "status": "후보 — 확정 아님(재현·전후 검증 필요)"})
+    return {"candidates": out, "unmeasured": unmeasured, "ms": round((time.perf_counter() - t0) * 1000, 3)}
+
+
+def cause_candidates(c: sqlite3.Connection, kind: str, min_samples: int = MIN_SAMPLES) -> dict:
+    """28: 같은 kind 의 느린 쪽(상위 25%) vs 나머지에서 env·version_sha·task_type 값 비율 차이 — «상관관계 후보» 만.
+    표본 부족이면 판정 안 함. 확정 원인으로 저장 금지 (재현·전후 검증 뒤 recurrence-tracker 로 기록)."""
+    rows = c.execute("SELECT value, env, version_sha, task_type FROM measurements WHERE kind=? AND value IS NOT NULL",
+                     (kind,)).fetchall()
+    if len(rows) < min_samples * 2:
+        return {"kind": kind, "candidates": [], "note": f"표본 {len(rows)} < {min_samples * 2} — 판정 안 함(미측정)"}
+    vals = sorted(r[0] for r in rows)
+    cut = vals[int(len(vals) * 0.75)]
+    slow = [r for r in rows if r[0] >= cut]
+    rest = [r for r in rows if r[0] < cut]
+    cands = []
+    for idx, field in ((1, "env"), (2, "version_sha"), (3, "task_type")):
+        for v in {r[idx] for r in slow if r[idx]}:
+            ps = sum(1 for r in slow if r[idx] == v) / len(slow)
+            pr = (sum(1 for r in rest if r[idx] == v) / len(rest)) if rest else 0.0
+            if ps - pr >= 0.3:
+                cands.append({"field": field, "value": v, "slow_share": round(ps, 3), "rest_share": round(pr, 3)})
+    return {"kind": kind, "n_slow": len(slow), "n_rest": len(rest), "candidates": sorted(cands, key=lambda x: x["rest_share"] - x["slow_share"]),
+            "note": "상관관계 후보 — 확정 원인 아님 (같은 조건 재현·전후 검증 필요)"}
+
+
 # ── RAG 검색 ───────────────────────────────────────────────────────────────────────
 
 def _fts_query(q: str) -> str:

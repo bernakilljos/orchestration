@@ -239,3 +239,47 @@ def test_30_ingest_problem_solutions_readonly_dedupe_verified_split_and_no_evide
     assert m.search(c, "검증 없는 해결")["recommend"] == []
     assert "근거 부족" in m.search(c, "전혀 없는 주제 zzqq")["note"]
     c.close()
+
+
+def test_28_29_regression_and_cause_candidates_are_candidates_with_sample_floor(tmp_path, monkeypatch):
+    """29: 기준 대비 최근 중앙값 1.5배 = 회귀 후보 · 표본 부족 = 미측정 · 변화 없음 = 후보 0(오탐 0) · 감지 비용 기록.
+    28: 느린 쪽에 몰린 env 값 = 상관관계 후보 · 표본 부족 = 판정 안 함 · 모두 «확정 아님» 표기."""
+    m, p = _m(), _db(tmp_path, monkeypatch)
+    c = m.connect(p)
+    ins = "INSERT INTO measurements (at, kind, value, env) VALUES ('t', ?, ?, ?)"
+    for i in range(30):
+        c.execute(ins, ("hook_ms", 10 + (i % 3), "pcA"))                     # 기준 (오래된 것 먼저)
+    for i in range(20):
+        c.execute(ins, ("hook_ms", 30 + (i % 3), "pcB" if i % 4 else "pcA"))   # 최근 3배 · 대부분 pcB
+    for i in range(50):
+        c.execute(ins, ("steady", 5, "pcA"))                                  # 변화 없음
+    for i in range(3):
+        c.execute(ins, ("rare", 1, "pcA"))                                    # 표본 부족
+    c.commit()
+    r = m.detect_regressions(c)
+    assert [x["kind"] for x in r["candidates"]] == ["hook_ms"] and r["candidates"][0]["ratio"] >= 2.5
+    assert "확정 아님" in r["candidates"][0]["status"] and "rare" in r["unmeasured"] and r["ms"] >= 0
+    cc = m.cause_candidates(c, "hook_ms")
+    assert any(x["field"] == "env" and x["value"] == "pcB" for x in cc["candidates"]) and "확정 원인 아님" in cc["note"]
+    assert m.cause_candidates(c, "rare")["candidates"] == [] and "판정 안 함" in m.cause_candidates(c, "rare")["note"]
+    c.close()
+
+
+def test_24_ingest_existing_hook_resource_idempotent_bad_line_counted(tmp_path, monkeypatch):
+    """24: 기존 계측 hook-resource.jsonl -> measurements · 지표 2개(total_ms·peak_rss_mb) · 깨진 줄은 세고 건너뜀 · 재실행 중복 0 ·
+    day = KST · 명령 원문 저장 X."""
+    import json as _j
+    m, p = _m(), _db(tmp_path, monkeypatch)
+    src = tmp_path / "hook-resource.jsonl"
+    lines = [_j.dumps({"at": 1764946799.0, "event": "pre", "tool": "Bash", "total_ms": 90.5, "peak_rss_mb": 22.0, "cmd": "secret-ish"}),
+             "{깨진 줄",
+             _j.dumps({"at": 1764946801.0, "event": "post", "tool": "Edit", "total_ms": 120.0})]
+    src.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    c = m.connect(p)
+    assert m.ingest_hook_resource(c, src) == {"lines": 3, "added": 3, "dup": 0, "bad": 1}
+    assert m.ingest_hook_resource(c, src) == {"lines": 3, "added": 0, "dup": 3, "bad": 1}
+    rows = c.execute("SELECT kind, task_type, value, day FROM measurements ORDER BY id").fetchall()
+    assert rows[0] == ("hook_total_ms:pre", "Bash", 90.5, 20251205) and rows[2][0] == "hook_total_ms:post"
+    assert rows[0][3] == 20251205 and rows[2][3] == 20251206                   # UTC 14:59:59 / 15:00:01 = KST 23:59 / 다음날
+    assert "secret-ish" not in str(c.execute("SELECT * FROM measurements").fetchall())
+    c.close()
