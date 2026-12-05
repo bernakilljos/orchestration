@@ -859,7 +859,8 @@ def classify_product_cached(project_path: str) -> Dict[str, Any]:
         res = d.get("result") if isinstance(d, dict) else None
         if (isinstance(res, dict) and d.get("fp") == fp and d.get("path") == str(pp) and all(k in res for k in _CACHE_KEYS)
                 and res.get("ok") is True and res.get("path") == str(pp) and isinstance(res.get("scan"), dict)
-                and res["scan"].get("complete") is True and _reads_still_same(d.get("reads"), pp)):     # 00470769: 필수 필드·완전 탐색·실제로 읽은 입력 내용까지 같을 때만
+                and res["scan"].get("complete") is True and _reads_still_same(d.get("reads"), pp)
+                and (d.get("reads") or not ((res.get("files") or {}).get("code") or res.get("manifests")))):   # 6468f2a4: 코드·manifest 가 있는데 읽은 입력 0 = 손상     # 00470769: 필수 필드·완전 탐색·실제로 읽은 입력 내용까지 같을 때만
             res["cache"], res["fingerprint"] = "hit", fp
             return res
     except (OSError, ValueError, AttributeError):

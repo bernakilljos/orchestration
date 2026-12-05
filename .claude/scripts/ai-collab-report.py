@@ -1791,6 +1791,19 @@ def _next_candidate(q, rq) -> str:
     return c[0][2] if c else ""
 
 
+@_locked
+def cmd_claim(cand_id: str) -> int:
+    """6468f2a4: 후보 ID(예: R375@key · R9#2) 진행 표시 — state claims[ID] = 지금 (UTC · 최근 200개) · 잠금 안 읽기→쓰기."""
+    if not re.fullmatch(r"R\d+[@#][\w.-]{1,80}", cand_id or ""):
+        print(f"[ai-collab] 후보 ID 형식 오류: {cand_id!r}", file=sys.stderr)
+        return 2
+    st = _state()
+    cl = st.setdefault("claims", {})
+    cl[cand_id] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    st["claims"] = dict(sorted(cl.items(), key=lambda kv: kv[1])[-200:])
+    return 0 if _save_state_quiet(st, "claim") else 1
+
+
 def _candidates(q, rq) -> list:
     """후보 목록 [(순위 키, ID, 표시 문구)] — 외부 증거 필요 제외 · 검토 항목(P0→P9·처음 본 순) 다음 원장 항목(요청 순)."""
     out = []
@@ -1848,10 +1861,10 @@ def _plan_next(st: dict, q, rq, write: bool) -> str:
             except (ValueError, TypeError):
                 age = 0.0
             others = [c for c in cands if c[1] != cur[1]]
-            rid0 = re.split(r"[@#]", cur[1])[0]
-            try:                                       # def4400d: 그 요청이 기한 안에 보고(진행)됐으면 실제 진행 중 = 넘기지 않음
-                rep_at = datetime.fromisoformat(str(((st.get("requests") or {}).get(rid0) or {}).get("reported_at")))
-                active = (datetime.now(timezone.utc) - rep_at).total_seconds() <= REPLAN_STALE_SEC
+            try:                                       # 6468f2a4: 진행 중 판정 = 그 «후보» 의 claim 시각 (요청 단위 보고 시각 X · 미래 시각 X)
+                cl = datetime.fromisoformat(str((st.get("claims") or {}).get(cur[1])))
+                d = (datetime.now(timezone.utc) - cl).total_seconds()
+                active = -60 <= d <= REPLAN_STALE_SEC
             except (ValueError, TypeError):
                 active = False
             if age > REPLAN_STALE_SEC and others and not active:      # 00470769: 차단돼도 큐에 남아 영원히 고착되는 것 방지 — 다음 후보로 넘기고 이유 기록
@@ -2841,6 +2854,8 @@ def main(argv: list) -> int:
         return 0
     if op == "queue":
         return 1 if cmd_queue(write="--no-write" not in argv[1:]) < 0 else 0
+    if op == "claim" and len(argv) >= 2:                 # 6468f2a4: 후보별 진행 표시(heartbeat) — 고착 기한 안이면 다른 후보로 넘기지 않음
+        return cmd_claim(argv[1])
     if op == "review-item-done" and len(argv) >= 3:      # R375 [F]
         opts = dict(zip(argv[3::2], argv[4::2]))
         return cmd_review_item_done(argv[1], argv[2], opts.get("--evidence", ""))

@@ -767,7 +767,11 @@ def import_artifacts(c: sqlite3.Connection, incoming: Path, rejected_dir: Option
             with open(f, "rb") as fh:
                 fs = os.fstat(fh.fileno())                 # def4400d: 열린 핸들 기준 정체(ino·dev)·크기·시각이 lstat 때와 같아야 (사이 교체·링크 바꿔치기 = 보류)
                 same_file = (fs.st_size, fs.st_mtime_ns, fs.st_ino, fs.st_dev) == (st.st_size, st.st_mtime_ns, st.st_ino, st.st_dev)
-                raw = fh.read(_ART_MAX_BYTES + 1)
+                raw = fh.read(_ART_MAX_BYTES + 1) if same_file else b""   # 6468f2a4: 불일치면 읽지 않음
+                if same_file:                              # 6468f2a4: 읽은 뒤에도 핸들·경로 정체·시각 재확인 (읽는 중 변경 = 보류)
+                    f2, p2 = os.fstat(fh.fileno()), os.lstat(f)
+                    same_file = all((x.st_size, x.st_mtime_ns, x.st_ino, x.st_dev) == (st.st_size, st.st_mtime_ns, st.st_ino, st.st_dev)
+                                    for x in (f2, p2))
         except OSError:
             continue
         if not same_file or len(raw) != st.st_size:      # 검사(lstat)와 읽기 사이에 바뀜 = 이번 회차 건너뜀 (원장 기록 X → 다음 회차 다시)
@@ -1107,8 +1111,16 @@ def search(c: sqlite3.Connection, query: str, env: str = "", version_sha: str = 
             for r in rows:
                 it = _item(r)
                 meth = (c.execute("SELECT method FROM improvements WHERE id=?", (it["id"],)).fetchone() or [None])[0]
+                # 6468f2a4: env·version 은 SQL 에서 먼저 거르고(같거나 미기록) 상한+1 까지 · 상한을 넘으면 «대조 불완전» = 추천 보류
                 fails = c.execute("SELECT id, status, conditions, env, method, version_sha FROM improvements WHERE title = ? "
-                                  "AND status IN ('failed','rolled_back') ORDER BY id DESC LIMIT ?", (it["title"], FAIL_SCAN_MAX)).fetchall()
+                                  "AND status IN ('failed','rolled_back') AND (env IS NULL OR env = '' OR ? = '' OR env = ?) "
+                                  "AND (version_sha IS NULL OR version_sha = '' OR ? = '' OR version_sha = ?) ORDER BY id DESC LIMIT ?",
+                                  (it["title"], it["env"] or "", it["env"] or "", it["version_sha"] or "", it["version_sha"] or "",
+                                   FAIL_SCAN_MAX + 1)).fetchall()
+                if len(fails) > FAIL_SCAN_MAX:
+                    it["reason"] = f"실패 이력 대조 불완전(상한 {FAIL_SCAN_MAX} 초과) — 추천 보류"
+                    conflicted.append(it)
+                    continue
                 same = [f for f in fails if _norm(f[2]) == _norm(it["conditions"])
                         and (not f[3] or not it["env"] or f[3] == it["env"]) and (not env or not f[3] or f[3] == env)
                         and (not f[4] or not meth or _norm(f[4]) == _norm(meth))

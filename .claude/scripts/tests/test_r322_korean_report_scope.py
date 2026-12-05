@@ -144,3 +144,34 @@ def test_r375_18_resolve_setting_precedence_managed_invalid_and_unknown(tmp_path
     (proj / ".claude" / "settings.local.json").unlink()
     assert m._effective_setting_ok({"setting_key": "language", "expect": "Korean"}) == "PASS"
     assert m._effective_setting("language") == ("Korean", str(proj / ".claude" / "settings.json"))
+
+
+def test_r375_6468_resolve_access_error_null_and_secret_mask(tmp_path, monkeypatch):
+    """6468f2a4: 접근 실패 ≠ 없음(invalid + errors) · 상위 null 값도 출처 · effective 출력의 비밀 값 가림."""
+    import json as _j
+    m = _m()
+    proj = tmp_path / "proj"
+    (proj / ".claude").mkdir(parents=True)
+    home = tmp_path / "home"
+    (home / ".claude").mkdir(parents=True)
+    monkeypatch.setattr(m, "ROOT", proj)
+    monkeypatch.setattr(m.Path, "home", classmethod(lambda cls: home))
+    monkeypatch.setenv("ORCH_MANAGED_SETTINGS", str(tmp_path / "none.json"))
+    (proj / ".claude" / "settings.local.json").write_text(_j.dumps({"language": None}), encoding="utf-8")
+    (proj / ".claude" / "settings.json").write_text(_j.dumps({"language": "Korean"}), encoding="utf-8")
+    r = m.resolve_setting("language")
+    assert r["scope"] == "project-local" and r["value"] is None                            # 상위 null 도 출처
+    real_stat = m.Path.stat
+
+    def deny(self, *a, **k):
+        if self.name == "settings.local.json":
+            raise PermissionError("접근 거부")
+        return real_stat(self, *a, **k)
+    monkeypatch.setattr(m.Path, "stat", deny)
+    r = m.resolve_setting("language")
+    assert r["chain"][1]["status"] == "invalid" and any("접근 실패" in e for e in r["errors"])
+    assert m._effective_setting_ok({"setting_key": "language", "expect": "Korean"}) == "UNKNOWN"
+    monkeypatch.setattr(m.Path, "stat", real_stat)
+    masked = m.mask_setting("env", {"ANTHROPIC_API_KEY": "sk-abc", "MCP_TIMEOUT": "90000", "n": 3})
+    assert masked == {"ANTHROPIC_API_KEY": "***", "MCP_TIMEOUT": "***", "n": 3}
+    assert m.mask_setting("language", "Korean") == "Korean"

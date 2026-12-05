@@ -326,12 +326,13 @@ def execution_grade(adm: dict) -> dict:
     """R375 사용자 합의 8: 단계 → 실행 등급 (정책 이름표 · 임계값은 admission_thresholds 정본 · 등급별 숫자 하드코딩 X).
     S = 다중(정책 max_parallel) · A = 제한 다중(측정 불완전 등 · 선택 작업 제한) · B = 단일(constrained) · C = 최소 복구(새 작업 0 · 진행 중 작업은 끄지 않음)."""
     lvl, par = adm.get("level"), int(adm.get("max_parallel") or 0)
+    # 6468f2a4: 등급은 단계(level)로 정하고 설명의 허용량은 실제 max_parallel 그대로 (정책이 constrained_parallel≥2 여도 «단일» 이라 쓰지 않음)
     if lvl == "blocked" or par == 0:
         g, d = "C", "최소 복구 — 새 작업 시작 X (활성 작업 무단 종료 X)"
-    elif lvl == "constrained" or par == 1:
-        g, d = "B", "단일 실행 — 선택 작업 미룸"
     elif lvl == "unknown":
-        g, d = "A", "제한 다중 — 측정 불완전 · 선택 작업 제한"
+        g, d = "A", f"제한 실행 — 측정 불완전 · 선택 작업 제한 · 새로 시작 최대 {par}"
+    elif lvl == "constrained":
+        g, d = "B", ("단일 실행" if par == 1 else f"제한 실행 (최대 {par})") + " — 선택 작업 미룸"
     else:
         g, d = "S", f"다중 실행 (최대 {par})"
     return {"grade": g, "desc": d, "max_parallel": par}

@@ -295,6 +295,16 @@ def _keep_unsaved_tmp(tmp: Path) -> str:
 _INTENT_MARK = re.compile(r"<!--i:([0-9a-f]{6,32})-->")
 
 
+def _legacy_applied_ids() -> set:
+    """6468f2a4: 표식 도입 전 판(next-actions.intents-applied.json)에 «적용됨» 으로 기록된 ID — 업그레이드 뒤 남은 보류 재생 중복 방지.
+    읽기 전용(파일은 지우지 않음 · 운영 기록 보존) · 손상·없음 = 빈 집합."""
+    try:
+        v = json.loads(OUT.with_name("next-actions.intents-applied.json").read_text(encoding="utf-8"))
+        return {str(x) for x in v} if isinstance(v, list) else set()
+    except (OSError, ValueError):
+        return set()
+
+
 def _intent_applied(manual: str, eid: str) -> bool:
     """def4400d: 적용 여부 = 정본 안 표식 «<!--i:ID-->» (덧붙인 줄과 같은 원자 교체로 기록 → 교체 직후 종료·ID 기록 실패·보류 삭제 실패에도
     재생 중복 X · 별도 ID 파일·개수 상한 없음). 같은 문구의 별개 요청은 ID 가 달라 따로 반영."""
@@ -323,6 +333,7 @@ def _recover_pending() -> int:
         cur = _read_bytes_retry(OUT) or b""
     except OSError:
         return 0
+    legacy_ids = _legacy_applied_ids()
     for pf in pending_files():
         if pf.name.endswith(".w"):
             continue
@@ -333,13 +344,13 @@ def _recover_pending() -> int:
         except (OSError, ValueError):
             continue                                   # 옛 형식·손상 = 보존 (지우지 않음)
         if "manual_add" in rec:                        # 의도 보류 = 아직 적용 안 한 의도 ID 면 지금 정본 위에 덧붙임
-            line = str(rec["manual_add"]).strip()
+            line = _INTENT_MARK.sub("", str(rec["manual_add"])).strip()   # 6468f2a4: 사용자 문구 안 표식 모양 = 제거 (적용 오인 방지)
             eid = str(rec.get("id") or pf.name)
             # 00470769·def4400d: 같은 문구 재요청은 새 ID 라 또 덧붙이고, 같은 의도 재생은 정본 안 표식으로 건너뜀 (단일 원자 교체)
             if not re.fullmatch(r"[0-9a-f]{6,32}", eid):
                 eid = _sha(pf.name.encode("utf-8"))[:12]      # 옛 형식·ID 없음 = 파일 이름으로 안정 ID (반영 없이 지우지 않음)
             manual, blocks = parse(_decode(cur))
-            if line and not _intent_applied(manual, eid):
+            if line and not _intent_applied(manual, eid) and eid not in legacy_ids:
                 t2 = OUT.with_name(f"{OUT.name}.tmp.{os.getpid()}")
                 try:
                     t2.write_text(render((manual + "\n" if manual else "") + f"{line} <!--i:{eid}-->", blocks), encoding="utf-8")
@@ -438,7 +449,7 @@ def update(mutate, label: str = "?", intent: dict | None = None) -> bool:
                             changed = True
                             break
                     except _ReadFail:
-                        pass
+                        break                          # 6468f2a4: 재확인 읽기 실패 = 교체 금지 → 아래 보류 저장(의도 포함)으로
                 try:
                     os.replace(tmp, OUT)
                     _mark_saved(label)                 # 메타 기록 실패는 저장 성공을 바꾸지 않음 (_mark_saved 가 삼키고 경고 유지 · 기존 계약)
@@ -634,7 +645,7 @@ def main(argv) -> int:
     if cmd == "collab":   # R354: ai-collab-report.py queue 가 stdin 으로 본문 전달 (빈 본문 = 블록 제거)
         return 0 if set_block("collab", sys.stdin.buffer.read().decode("utf-8", "replace")) else 1
     if cmd == "manual-add":
-        line = " ".join(argv[2:]).strip()
+        line = _INTENT_MARK.sub("", " ".join(argv[2:])).strip()   # 6468f2a4: 사용자가 표식 모양을 넣어도 적용 기록으로 오인 X
         if not line:
             return 2
         return 0 if update(lambda m, b: ((m + "\n" if m else "") + line, b), "manual", intent={"manual_add": line}) else 1

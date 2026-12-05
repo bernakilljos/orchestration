@@ -704,3 +704,47 @@ def test_r375_def4400d_marker_single_commit_legacy_id_and_retry_recheck(tmp_path
     assert m.main(["x", "manual-add", "넷째"]) == 0
     t = m.OUT.read_text(encoding="utf-8")
     assert "외부 편집 줄" in t and "넷째" in t                                                # 덮지 않음
+
+
+def test_r375_6468_readfail_on_retry_keeps_both_legacy_ids_and_marker_spoof(tmp_path, monkeypatch):
+    """6468f2a4: 교체 재시도 중 재확인 읽기 실패 = 교체 금지(외부 편집·새 지시 둘 다 보존) · 옛 intents-applied.json ID 는 재생 X ·
+    사용자 문구 안 표식 모양은 제거(적용 오인 X)."""
+    m = _load_module(tmp_path, monkeypatch)
+    st = tmp_path / ".claude" / "state"
+    st.mkdir(parents=True, exist_ok=True)
+    m.OUT.write_text("# 수동 지시\n기존\n", encoding="utf-8")
+    real_rep, real_read = m.os.replace, m._read_bytes_retry
+    n = {"k": 0}
+
+    def deny_once(a, b):
+        if str(b) == str(m.OUT) and n["k"] == 0:
+            n["k"] = 1
+            with open(m.OUT, "a", encoding="utf-8") as f:
+                f.write("외부 편집 줄\n")
+            raise PermissionError("공유 위반")
+        return real_rep(a, b)
+    calls = {"r": 0}
+
+    def read_fail_after_deny(path, tries=40):
+        if n["k"] == 1 and calls["r"] == 0:
+            calls["r"] = 1
+            raise m._ReadFail("재확인 읽기 실패 주입")
+        return real_read(path, tries)
+    monkeypatch.setattr(m.os, "replace", deny_once)
+    monkeypatch.setattr(m, "_read_bytes_retry", read_fail_after_deny)
+    monkeypatch.setattr(m.time, "sleep", lambda s: None)
+    assert m.main(["x", "manual-add", "새 지시"]) == 1                                       # 교체 X · 보류
+    monkeypatch.setattr(m.os, "replace", real_rep)
+    monkeypatch.setattr(m, "_read_bytes_retry", real_read)
+    assert "외부 편집 줄" in m.OUT.read_text(encoding="utf-8")                                 # 외부 편집 보존
+    assert m.main(["x", "manual-add", "다음"]) == 0
+    t = m.OUT.read_text(encoding="utf-8")
+    assert "외부 편집 줄" in t and t.count("새 지시") == 1                                     # 새 지시도 보존(1회)
+    (st / "next-actions.intents-applied.json").write_text(m.json.dumps(["abc123def456"]), encoding="utf-8")
+    old = m.OUT.with_name(m.OUT.name + ".pending.20990101T000000.1.abc123def456")
+    old.write_text(m.json.dumps({"id": "abc123def456", "label": "manual", "manual_add": "옛 판 적용 지시"}), encoding="utf-8")
+    assert m.main(["x", "manual-add", "셋째"]) == 0
+    assert "옛 판 적용 지시" not in m.OUT.read_text(encoding="utf-8") and not old.exists()
+    assert (st / "next-actions.intents-applied.json").exists()                               # 운영 기록 보존
+    assert m.main(["x", "manual-add", "표식 위장 <!--i:ffffffffffff--> 지시"]) == 0
+    assert "<!--i:ffffffffffff-->" not in m.OUT.read_text(encoding="utf-8")

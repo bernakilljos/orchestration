@@ -1042,3 +1042,14 @@ def test_r375_8_min_hold_relax_delayed_tighten_immediate_and_grades(tmp_path, mo
     pol0 = {**POL, "mem_min_hold_sec": 0}                                                    # 유지 시간 0 = 종전 히스테리시스만
     sb.admission_now(cm(91), pol0, est_gb=0)
     assert sb.admission_now(cm(50), pol0, est_gb=0)["level"] == "normal"
+
+
+def test_r375_6468_grade_desc_matches_allowed_parallel():
+    """6468f2a4: 등급 설명의 허용량 = 실제 max_parallel (constrained_parallel≥2 정책에서 «단일» 오기 X) · unknown = A."""
+    g = sb.execution_grade({"level": "constrained", "max_parallel": 2})
+    assert g["grade"] == "B" and "최대 2" in g["desc"] and "단일" not in g["desc"]
+    assert "단일" in sb.execution_grade({"level": "constrained", "max_parallel": 1})["desc"]
+    u = sb.execution_grade({"level": "unknown", "max_parallel": 1})
+    assert u["grade"] == "A" and "측정 불완전" in u["desc"]
+    a = sb.memory_admission(cm(85), {**POL, "mem_constrained_parallel": 2}, None, 0)
+    assert a["level"] == "constrained" and sb.execution_grade(a)["max_parallel"] == a["max_parallel"]

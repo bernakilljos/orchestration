@@ -136,7 +136,17 @@ def resolve_setting(key: str) -> dict:
     out = {"key": key, "value": None, "source": None, "scope": None, "chain": [], "errors": []}
     for scope, p in _settings_chain():
         ent = {"scope": scope, "file": str(p)}
-        if not p.exists():
+        try:
+            p.stat()
+            present = True
+        except FileNotFoundError:
+            present = False
+        except OSError as e:                           # 6468f2a4: 접근 거부 등 = «없음» 과 구분 (위에 있으면 하위 값 확정 불가)
+            ent["status"] = "invalid"
+            out["errors"].append(f"{scope} 설정 접근 실패({type(e).__name__})")
+            out["chain"].append(ent)
+            continue
+        if not present:
             ent["status"] = "missing"
         else:
             try:
@@ -155,6 +165,22 @@ def resolve_setting(key: str) -> dict:
                 ent["status"] = "set(가려짐)" if key in d else "absent"
         out["chain"].append(ent)
     return out
+
+
+_SECRET_KEY = __import__("re").compile(r"(?i)(token|secret|password|passwd|api[_-]?key|credential|auth|env)")
+
+
+def mask_setting(key: str, value):
+    """6468f2a4: effective CLI 출력용 — 비밀 의심 key(env·token·key·secret 등)의 문자열 값과 dict/list 안 문자열은 가림 (구조·형식은 유지)."""
+    def _m(k, v):
+        if isinstance(v, dict):
+            return {kk: _m(kk, vv) for kk, vv in v.items()}
+        if isinstance(v, list):
+            return [_m(k, x) for x in v]
+        if isinstance(v, str) and (_SECRET_KEY.search(str(k)) or _SECRET_KEY.search(key)):
+            return "***" if v else v
+        return v
+    return _m(key, value)
 
 
 def _effective_setting(key: str):
@@ -466,7 +492,10 @@ def main() -> int:
     p_eff.add_argument("key")
     args = ap.parse_args()
     if args.op == "effective":
-        print(json.dumps(resolve_setting(args.key), ensure_ascii=False, indent=1))
+        r = resolve_setting(args.key)
+        r["value"] = mask_setting(args.key, r["value"])
+        r["note"] = "파일 기반 후보 판정 — 명령줄 인자·환경 변수·관리형 다른 출처·설정별 병합 규칙은 미반영 (실제 Claude 적용값과 다를 수 있음)"
+        print(json.dumps(r, ensure_ascii=False, indent=1))
         return 0
     if args.op == "add":
         return cmd_add(args.rid, args.rtype, args.rule, args.verify_pattern, args.verify_target)

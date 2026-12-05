@@ -236,7 +236,11 @@ def test_r375_def4400d_stale_release_skips_active_request():
     a = {"key": "a", "prio": "P1", "text": "A", "first_at": "1", "owner": "claude"}
     b = {"key": "b", "prio": "P1", "text": "B", "first_at": "2", "owner": "claude"}
     now = m.datetime.now(m.timezone.utc).isoformat()
-    st = {"next_candidate": {"id": "R1@a", "since": "2000-01-01T00:00:00+00:00"}, "requests": {"R1": {"reported_at": now}}}
-    assert m._plan_next(st, [], [("R1", [a, b], "")], True).startswith("R1@a ")              # 진행 중 = 유지
-    st["requests"]["R1"]["reported_at"] = "2000-01-01T00:00:00+00:00"
-    assert m._plan_next(st, [], [("R1", [a, b], "")], True).startswith("R1@b ")              # 보고 없음 = 기아 방지 이관
+    # 6468f2a4: 진행 중 = 그 «후보» 의 claim (같은 R 의 다른 후보 보고·요청 단위 보고 시각은 진행 증거 아님)
+    st = {"next_candidate": {"id": "R1@a", "since": "2000-01-01T00:00:00+00:00"}, "requests": {"R1": {"reported_at": now}},
+          "claims": {"R1@b": now}}
+    assert m._plan_next(st, [], [("R1", [a, b], "")], True).startswith("R1@b ")              # a 는 claim 없음 = 이관
+    st = {"next_candidate": {"id": "R1@a", "since": "2000-01-01T00:00:00+00:00"}, "claims": {"R1@a": now}}
+    assert m._plan_next(st, [], [("R1", [a, b], "")], True).startswith("R1@a ")              # a claim = 진행 중 유지
+    st = {"next_candidate": {"id": "R1@a", "since": "2000-01-01T00:00:00+00:00"}, "claims": {"R1@a": "2999-01-01T00:00:00+00:00"}}
+    assert m._plan_next(st, [], [("R1", [a, b], "")], True).startswith("R1@b ")              # 미래 시각 claim = 무효

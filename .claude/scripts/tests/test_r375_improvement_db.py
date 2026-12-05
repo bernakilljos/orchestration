@@ -1016,3 +1016,27 @@ def test_review_def4400d_handle_identity_and_scan_capped(tmp_path, monkeypatch):
     assert r["recommend"] == [] and r["scan_capped"] is True and "조회 상한 도달" in r["note"]
     c.close()
     dst.close()
+
+
+def test_review6468_old_same_condition_failure_beyond_limit_held(tmp_path, monkeypatch):
+    """6468f2a4: 실패 대조 상한을 넘으면(오래된 같은 조건 실패를 못 볼 수 있음) 추천 보류 · env 다른 실패는 SQL 에서 미리 제외."""
+    m, p = _m(), _db(tmp_path, monkeypatch)
+    c = m.connect(p)
+    monkeypatch.setattr(m, "FAIL_SCAN_MAX", 5)
+    t = "상한 넘는 실패 지식"
+    v, _ = m.add_improvement(c, t, "", "", "조건A", env="pcA")                              # 검증본 먼저 (같은 조건 실패가 있으면 등록 거부 계약)
+    m.set_result(c, v, "verified", after_ref="r", evidence_sha="abcdef1")
+    c.execute("INSERT INTO improvements (created_at, title, conditions, status, env) VALUES ('t', ?, '조건A', 'failed', 'pcA')", (t,))
+    for i in range(6):
+        c.execute("INSERT INTO improvements (created_at, title, conditions, status, env) VALUES ('t', ?, ?, 'failed', 'pcA')", (t, f"다른{i}"))
+    c.commit()
+    r = m.search(c, t, env="pcA")
+    assert v not in [x["id"] for x in r["recommend"]] and "대조 불완전" in r["conflicted"][0]["reason"]
+    t2 = "다른 환경 실패만 지식"
+    v2, _ = m.add_improvement(c, t2, "", "", "조건A", env="pcA")
+    m.set_result(c, v2, "verified", after_ref="r", evidence_sha="abcdef2")
+    for i in range(7):
+        c.execute("INSERT INTO improvements (created_at, title, conditions, status, env) VALUES ('t', ?, '조건A', 'failed', 'pcB')", (t2,))
+    c.commit()
+    assert v2 in [x["id"] for x in m.search(c, t2, env="pcA")["recommend"]]                 # pcB 실패는 미리 제외 → 상한 X
+    c.close()
