@@ -645,12 +645,13 @@ def merge_settings(kit: dict, tgt: dict, report: list) -> dict:
     # statusLine: 없거나 · 전역 옛 스크립트를 가리키거나 · kit 의 statusline_context.py 를 직접 부르는 옛 정본 형태면 kit 포인터로
     #   (2026-12-05 주차 실측: kit 은 statusline-wrapper.sh 경유인데 대상은 `python -X utf8 "$CLAUDE_PROJECT_DIR/.claude/scripts/statusline_context.py"`
     #    직접 호출이라 교체 조건에 안 걸려 그대로 남음 → 11줄 패널 대신 옛 한 줄 · 사용자 직접 지적) · 사용자가 직접 만든 다른 명령은 보존
-    sl = (out.get("statusLine") or {}).get("command", "")
+    #   R375 리뷰(2d347bf2): 옛 전역 경로를 부분 문자열로 보면 사용자 복합 명령(… && …)도 교체될 수 있었다 → 토큰 형태(legacy·direct)만 ·
+    #   교체해도 사용자가 둔 비명령 설정(명령·type·refreshInterval 외 키)은 보존 (kit 값이 우선 · 나머지는 그대로)
+    cur_sl = out.get("statusLine") or {}
+    sl = cur_sl.get("command", "") if isinstance(cur_sl, dict) else ""
     ksl = (kit.get("statusLine") or {}).get("command", "")
-    if kit.get("statusLine") and sl != ksl and (
-            not sl or (".claude/statusline_context.py" in sl.replace("\\", "/") and "$CLAUDE_PROJECT_DIR" not in sl)
-            or _statusline_cmd_form(sl) == "direct"):
-        out["statusLine"] = kit.get("statusLine")
+    if kit.get("statusLine") and sl != ksl and (not sl or _statusline_cmd_form(sl) in ("direct", "legacy")):
+        out["statusLine"] = {**(cur_sl if isinstance(cur_sl, dict) else {}), **kit.get("statusLine")}
         report.append("settings.statusLine → kit 포인터" + (" (statusline_context.py 직접 호출 → 정본)" if sl else ""))
     # 없는 최상위 키만
     for k, v in kit.items():
@@ -2230,6 +2231,11 @@ def _statusline_cmd_form(cmd: str) -> str:
         return "wrapper"
     if len(toks) == 4 and toks[:3] == ["python", "-X", "utf8"] and toks[3] in [r + sd + "statusline_context.py" for r in roots]:
         return "direct"
+    # 'legacy' = 전역(~/.claude) 옛 스크립트를 root 변수 없이 부르는 단일 명령 (python[3] [-X utf8] <경로>/.claude/statusline_context.py) ·
+    #   토큰이 더 붙은 복합 명령(&&·| 등)은 사용자 명령으로 본다 (R375 리뷰 2d347bf2)
+    if 2 <= len(toks) <= 4 and toks[0] in ("python", "python3") and toks[-1].endswith(".claude/statusline_context.py") \
+            and "CLAUDE_PROJECT_DIR" not in toks[-1] and all(t in ("-X", "utf8") for t in toks[1:-1]):
+        return "legacy"
     return ""
 
 

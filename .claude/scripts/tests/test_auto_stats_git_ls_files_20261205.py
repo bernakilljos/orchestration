@@ -81,6 +81,30 @@ def test_git_repo_counts_index_not_working_tree(tmp_path):
     assert rc == 0 and _stats(root).endswith("scripts 3"), _stats(root)
 
 
+def test_git_ls_files_failure_exits_nonzero_and_keeps_claude_md(tmp_path):
+    """R375 리뷰(2d347bf2): `git ls-files | wc -l` 은 git 실패가 wc 성공에 가려져 0 으로 집계될 수 있었다 → 실패 = 종료 2 · CLAUDE.md 그대로."""
+    root = tmp_path / "repo"
+    root.mkdir()
+    _layout(root)
+    _g(root, "init", "-q")
+    _g(root, "config", "user.email", "t@t")
+    _g(root, "config", "user.name", "t")
+    _g(root, "add", "-A")
+    _g(root, "commit", "-qm", "base")
+    real = shutil.which("git").replace("\\", "/")
+    fake = tmp_path / "fakebin"
+    fake.mkdir()
+    (fake / "git").write_text('#!/bin/sh\ncase "$*" in *"ls-files"*) echo "shim: fail" >&2; exit 128 ;; esac\nexec "%s" "$@"\n' % real,
+                              encoding="utf-8", newline="\n")
+    os.chmod(fake / "git", 0o755)
+    before = (root / "CLAUDE.md").read_text(encoding="utf-8")
+    r = subprocess.run([BASH, str(SCRIPT)], cwd=root, capture_output=True, text=True, encoding="utf-8", timeout=60,
+                       env=dict(os.environ, CLAUDE_PROJECT_DIR=str(root), PATH=str(fake) + os.pathsep + os.environ.get("PATH", "")))
+    assert r.returncode == 2 and "ls-files 실패" in r.stderr, (r.returncode, r.stderr)
+    assert (root / "CLAUDE.md").read_text(encoding="utf-8") == before            # 0 집계로 덮지 않음
+    assert "plugins 0 " not in before
+
+
 def test_non_git_dir_keeps_legacy_working_tree_count(tmp_path):
     root = tmp_path / "plain"
     root.mkdir()

@@ -14,10 +14,18 @@ CLAUDE_MD="CLAUDE.md"
 #   본 작업본 383 ≠ 격리 worktree(커밋 트리) 380 → 격리 게이트 사전 준비가 매번 «CLAUDE.md 동반 누락» 으로 멈췄다.
 #   git 저장소면 인덱스(git ls-files = 커밋될 트리)를 기준으로 센다 · git 저장소가 아니면 종전 방식(ls·find) 그대로.
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-  PLUGINS=$(git ls-files -- plugins 2>/dev/null | awk -F/ 'NF>2 && $2!="_template"{print $2}' | sort -u | wc -l | tr -d ' ')
-  RULES=$(git ls-files -- ':(glob).claude/rules/*.md' 2>/dev/null | wc -l | tr -d ' ')
-  HOOKS=$(git ls-files -- 'plugins/*/hooks/*.sh' 2>/dev/null | wc -l | tr -d ' ')
-  SCRIPTS=$(git ls-files -- ':(glob).claude/scripts/*.sh' ':(glob).claude/scripts/*.py' 2>/dev/null | wc -l | tr -d ' ')
+  # R375 리뷰(2d347bf2): `git ls-files | wc -l` 은 git 실패가 마지막 wc 의 성공에 가려져 0 으로 집계될 수 있다
+  #   → 목록을 먼저 변수로 받고(실패 = 비정상 종료 2 · CLAUDE.md 보존), 센 뒤 집계
+  _gl() { local out; out=$(git ls-files -- "$@" 2>/dev/null) || return 1; printf '%s\n' "$out"; }
+  _fail() { echo "[auto-stats] git ls-files 실패 — 집계 안 함 · CLAUDE.md 보존 (종료 2)" >&2; exit 2; }
+  _PL=$(_gl plugins) || _fail
+  _RL=$(_gl ':(glob).claude/rules/*.md') || _fail
+  _HL=$(_gl 'plugins/*/hooks/*.sh') || _fail
+  _SL=$(_gl ':(glob).claude/scripts/*.sh' ':(glob).claude/scripts/*.py') || _fail
+  PLUGINS=$(printf '%s\n' "$_PL" | awk -F/ 'NF>2 && $2!="_template"{print $2}' | sort -u | grep -c .)
+  RULES=$(printf '%s\n' "$_RL" | grep -c .)
+  HOOKS=$(printf '%s\n' "$_HL" | grep -c .)
+  SCRIPTS=$(printf '%s\n' "$_SL" | grep -c .)
 else
   PLUGINS=$(ls -d plugins/*/ 2>/dev/null | grep -v _template | wc -l | tr -d ' ')
   RULES=$(ls .claude/rules/*.md 2>/dev/null | wc -l | tr -d ' ')

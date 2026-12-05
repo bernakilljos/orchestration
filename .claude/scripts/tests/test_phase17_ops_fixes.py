@@ -270,8 +270,12 @@ def test_r356_six_guards_golden_runs_in_background_unless_block_flag(tmp_path):
     (tmp_path / ".claude/settings.json").write_text('{"x":"stop-request-ledger-gate.sh stop-standing-gate.sh"}', encoding="utf-8")
     # 2026-12-05 (lottoclaude 실측 3회 · 12-04 20:53 · 12-04 · 12-05 10:58 full_only): 가짜 골든 3초·supervisor 2초에 판정 dt<2.5 는
     #   bash+python 기동만으로 부하 때 2.5초를 넘겨 커밋을 막았다(여유 0.5초) → 가짜 지연 9초·7초 · 판정 dt<6 · 차단 플래그 dt>=9 (여유 3초+ · 뜻 동일)
+    # R375 리뷰(2d347bf2): 시간 허용치 확대는 증거가 아니다 → 장벽(marker) 기반 — 가짜 골든이 시작 표지를 쓰고 9초 뒤 끝 표지를 쓴다.
+    #   훅이 돌아온 순간 «시작됨·안 끝남» 이면 비동기 반환, 차단 플래그 때 «끝남» 이면 동기 실행. dt 는 진단용만.
+    started, done = tmp_path / ".claude/state/golden.started", tmp_path / ".claude/state/golden.done"
     (tmp_path / ".claude/scripts/golden-test.py").write_text(
-        "import time,sys\ntime.sleep(9)\nprint('총 1/2 PASS')\n", encoding="utf-8")
+        f"import time,sys,pathlib\npathlib.Path({str(started)!r}).write_text('1')\ntime.sleep(9)\n"
+        f"pathlib.Path({str(done)!r}).write_text('1')\nprint('총 1/2 PASS')\n", encoding="utf-8")
     (tmp_path / ".claude/scripts/lib/supervisor.py").write_text("import time\ntime.sleep(7)\n", encoding="utf-8")
     for a in (["init", "-q"], ["config", "user.email", "t@t"], ["config", "user.name", "t"]):
         subprocess.run(["git", "-C", str(tmp_path), *a], check=True)
@@ -284,7 +288,12 @@ def test_r356_six_guards_golden_runs_in_background_unless_block_flag(tmp_path):
                            text=True, encoding="utf-8", env=env, timeout=60, cwd=tmp_path)
         return r, time.time() - t
     r, dt = hook()
-    assert r.returncode == 0 and dt < 6, (dt, r.stderr)                     # 9초 골든·7초 supervisor 를 기다리지 않음 (부하 여유 3초+)
+    assert r.returncode == 0, (dt, r.stderr)
+    for _ in range(40):                                                      # 백그라운드 골든이 시작 표지를 쓸 때까지 (부하 여유)
+        if started.exists():
+            break
+        time.sleep(0.25)
+    assert started.exists() and not done.exists(), (dt, r.stderr)           # 장벽: 골든은 시작됐지만 안 끝났는데 훅은 이미 돌아옴 = 비동기
     cache = tmp_path / ".claude/state/six-guards-golden.txt"
     for _ in range(60):
         if cache.exists() and "1/2" in cache.read_text(encoding="utf-8"):
@@ -295,8 +304,9 @@ def test_r356_six_guards_golden_runs_in_background_unless_block_flag(tmp_path):
     assert r.returncode == 0 and "Golden Test 1/2" in r.stderr               # 직전 결과로 경고 (차단 X)
     (tmp_path / ".claude/state/golden-test.block-on-fail").write_text("", encoding="utf-8")
     cache.unlink()
+    done.unlink()
     r, dt = hook()
-    assert r.returncode == 2 and "block-on-fail" in r.stderr and dt >= 9     # 차단 플래그 = 동기 실행·차단 (종전 계약)
+    assert r.returncode == 2 and "block-on-fail" in r.stderr and done.exists()   # 차단 플래그 = 동기 실행·차단 (훅이 돌아올 때 골든은 이미 끝남)
 
 
 def test_r356_standing_gate_parallel_checks_and_shell_path_parse(tmp_path):
