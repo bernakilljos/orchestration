@@ -22,7 +22,7 @@ paths:
 | **nested `.claude/.claude/`** | 폴더 | 즉시 | `PROJECT_ROOT` 계산 버그 잔재 |
 | **임시 파일** | `*.bak`, `*.orig`, `*.tmp`, `*.swp`, `*~` | 3일 | 편집기 자동 백업 |
 | **작업 log** | `docs/screens/_*.log` | 3일 | 크롤링·분류 완료 후 잔재 |
-| **시스템 log** | `.claude/logs/*.log` | 14일 | watchdog·hook trace 장기 보존 |
+| **시스템 log** | `.claude/logs/*.log` | 2달력월 (KST · 2026-12-05 R375 사용자 합의 26 · 종전 14일) | 일반 실행 로그만 · approval·audit·ledger·recover 이름 로그 제외 · 날짜 계산 실패 = 정리 안 함 |
 | **완료 task** | `.claude/tasks/done/*` | 30일 | task-instruction 완료 후 |
 | **tool result cache** | `~/.claude/projects/<proj>/tool-results/*` | 7일 | fetch_html·fetch_json 캐시 |
 | **빈 task 폴더** | `.claude/tasks/{done,locks,...}` (empty) | 즉시 | 잔존 빈 디렉토리 |
@@ -58,7 +58,7 @@ grep -rn ">nul\|2>nul" plugins/ .claude/
 /cleanup docs                 # 90일+ docs/YYYY-MM-DD/ → archive
 /cleanup screens              # 14일+ 분석 이미지
 /cleanup state                # 30일+ state 캐시
-/cleanup logs                 # 14일+ logs
+/cleanup logs                 # 2달력월+ 일반 logs (KST · 자동 정리와 같은 기준)
 /cleanup tasks                # 30일+ done tasks
 /cleanup plugins              # spec-only 휴면 90일+ deprecated 후보
 /cleanup all [--apply]        # 전체

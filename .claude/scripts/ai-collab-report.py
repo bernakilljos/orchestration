@@ -477,7 +477,7 @@ def cmd_report(rid: str, base: str = "", status: str = "", head_override: str = 
         #   같은 head·상태 = 보고서를 다시 만들지 않는다(중복 방지 유지) · 단 본문이 바뀌었으면 state 의 report_blob 만 최종 본문으로 갱신
         #   (재생성·head·base·reported_at 은 그대로 · 수동 state 수정 대신 이 명령이 정본)
         rpt = COLLAB / "reports" / f"{rid}.md"
-        cur_blob = _git("hash-object", str(rpt)) if rpt.is_file() else ""
+        cur_blob = _git("hash-object", "-w", str(rpt)) if rpt.is_file() else ""   # 12-05: -w — 커밋 전 다음 보고의 비교 기준이 사라지지 않게
         if cur_blob and ent.get("report_blob") and cur_blob != ent["report_blob"]:
             prev_blob = ent["report_blob"]
             ent["report_blob"] = cur_blob
@@ -573,7 +573,7 @@ def cmd_report(rid: str, base: str = "", status: str = "", head_override: str = 
     _eps = [_ep(_p, _e.get("blob", ""), _e.get("sid", ""), _e.get("n", 0))
             for _p, _e in ((f".ai-collab/{_k}/{rid}.md", (st.get("inflight", {}).get(f".ai-collab/{_k}/{rid}.md") or {}))
                            for _k in ("reviews", "requests")) if _e.get("blob")]
-    _rb = _git("hash-object", str(out))
+    _rb = _git("hash-object", "-w", str(out))   # 12-05: 객체 저장 — 보고 커밋 전에 다음 report 를 돌리면 직전 원문이 없어 과거 줄까지 재검사되던 것
     st["requests"][rid] = {"head_commit": head, "base_commit": base, "range_tip": tip, "status": status,
                            "report": f"reports/{rid}.md", "reported_at": now, "reviewed": False, "items_sig": sig,
                            **({"report_blob": _rb, "report_eps": _eps} if _rb else {}),

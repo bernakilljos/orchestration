@@ -60,10 +60,16 @@ find "$PROJECT_ROOT/docs/screens" -maxdepth 1 -type f -name "_*.log" -mtime +$DA
   rm -f "$f" && log "screens log 3일+: $f"
 done
 
-# 5. .claude/logs/*.log 14일+ (장기 보존)
-find "$PROJECT_ROOT/.claude/logs" -maxdepth 2 -type f -name "*.log" -mtime +14 2>/dev/null | while read -r f; do
-  rm -f "$f" && log "logs 14일+: $f"
-done
+# 5. .claude/logs/*.log — 일반 로그 2달력월 보존 (KST 기준 · R375 12-05 사용자 합의 26 · 종전 14일)
+#    기준 = KST 오늘에서 2개월 전 날짜 0시 · 그보다 오래 안 바뀐 일반 로그만 · 승인·감사·원장·복구 증거 로그는 제외 ·
+#    날짜 계산 실패 = 아무것도 지우지 않음 (보존 쪽)
+LOG_CUTOFF="$(TZ=KST-9 date -d '2 months ago' '+%Y-%m-%d 00:00:00' 2>/dev/null || true)"
+if [ -n "$LOG_CUTOFF" ]; then
+  find "$PROJECT_ROOT/.claude/logs" -maxdepth 2 -type f -name "*.log" ! -newermt "$LOG_CUTOFF" \
+    ! -iname "*approval*" ! -iname "*audit*" ! -iname "*ledger*" ! -iname "*recover*" 2>/dev/null | while read -r f; do
+    rm -f "$f" && log "logs 2개월+ (KST $LOG_CUTOFF 이전): $f"
+  done
+fi
 
 # 6. .claude/tasks/done/ 30일+ 완료 task
 find "$PROJECT_ROOT/.claude/tasks/done" -maxdepth 2 -type f -mtime +30 2>/dev/null | while read -r f; do

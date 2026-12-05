@@ -309,7 +309,7 @@ SQLite 기반 quota·budget 관리 → 자동 fallback + 지수 backoff.
 | C6 | 위험 작업 승인 없이 실행 X (HITL Approval Gate) — `DROP TABLE`·`rm -rf`·`git push --force`·`sudo`·`curl\|bash`·`npm publish`·`docker push prod`·`terraform apply -auto-approve`·Batch 1000+ | 5 카테고리 (data_loss·security·cost·system·irreversible) · `approval-gate-rules.md` · `approval-gate.py detect` |
 | C7 | 멈춤 방지 — 파일 잠금·네트워크·권한 fail 시 즉시 `sys.exit` X · 60초 폴링·지수 backoff·대안 도구 | 사용자 노동 떠넘김 X · `best-practices.md § 멈춤 방지` |
 | C8 | 같은 파일 동시 수정 X (Writer=1) | 다중 워커 race condition · `file-locking-policy.md` |
-| C9 | 오염 파일 자동 정리 — `nul`·nested `.claude/.claude/`·3일+ bak/tmp/orig·14일+ logs·30일+ done · SessionStart hook 매 세션 | `cleanup-policy.md` · `cleanup-pollution.sh` |
+| C9 | 오염 파일 자동 정리 — `nul`·nested `.claude/.claude/`·3일+ bak/tmp/orig·2달력월+ 일반 logs(KST · 증거 로그 제외)·30일+ done · SessionStart hook 매 세션 | `cleanup-policy.md` · `cleanup-pollution.sh` |
 | C10 | install 순서 강제 — kit 편집 → commit → sync → install → 검증 (Phase 1~3 미완 = Phase 4 위반) | `pre-install-lock.sh` 감지 · `best-practices.md § install 순서` |
 
 ### D. 조사·보고 규율

@@ -1907,3 +1907,14 @@ def test_r375_consoleless_log_records_real_caller_through_wrappers(tmp_path, mon
     wrapper()                  # 실제 호출 위치 (frame 3)
     rec = json.loads((tmp_path / ".claude" / "logs" / "consoleless-spawn.jsonl").read_text(encoding="utf-8").splitlines()[-1])
     assert rec["caller"] == "test_r325_ai_collab.py:%d" % line, rec
+
+
+def test_r375_report_blob_object_persisted_before_commit(tmp_path):
+    """12-05: report_blob 이 해시만 기록되고 객체는 저장되지 않아, 보고서를 커밋하기 전에 다음 report 를 돌리면
+    직전 원문을 못 읽고(빈 문자열) 과거 줄 전체를 다시 판정했다 -> 객체를 저장해 커밋 전에도 cat-file 로 읽힘."""
+    r = _repo(tmp_path)
+    assert _run(r, "report", "R1").returncode == 0
+    b = _state(r)["requests"]["R1"].get("report_blob")
+    assert b
+    got = subprocess.run(["git", "-C", str(r), "cat-file", "-e", b], capture_output=True)
+    assert got.returncode == 0                                              # 커밋 전에도 객체 존재
