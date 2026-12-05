@@ -522,3 +522,27 @@ def test_r375_unchanged_claim_with_changed_adjacent_evidence_is_rechecked():
     assert not _ci(same, known=prev)
     got = _ci(changed, known=prev)
     assert got and "결론" in got[0], got
+
+
+def test_r375_12_wrong_sha_and_stale_gate_pass_rejected_unknown_is_not_violation():
+    """12-05 사용자 합의 12 (위반 주입 역검증): 새 줄의 «작업 <없는 SHA>» = 위반 · «게이트 … 트리 X … N passed» 인데
+    이 PC 기록이 regression = 위반 · 기록 없음 = 미확인(위반 X) · 숫자만(1955 passed) SHA 오인 X · 직전 보고와 같은 줄은 생략."""
+    exists = lambda s: s.startswith("abc1234")                                  # noqa: E731
+    rec = {"deadbeef": "regression", "abc12345": "pass"}.get
+    body = ("---\nstatus: \"PARTIAL\"\n---\n"
+            "- 작업 abc1234f 반영\n"
+            "- 작업 fedcba98 반영\n"
+            "- 게이트(격리): abc1234f 트리 abc12345 1955 passed\n"
+            "- 게이트(격리): x 트리 deadbeef 10 passed\n"
+            "- 게이트(격리): y 트리 0badc0de 3 passed\n"
+            "- 시험 1955 passed\n")
+    v = m.truth_violations(body, installed=True, commit_exists=exists, ci_lookup=lambda *a: None, repo_slug="o/r",
+                           gate_record=rec)
+    joined = " | ".join(v)
+    assert "fedcba98" in joined and "abc1234f" not in joined.split("fedcba98")[0]
+    assert "deadbeef" in joined and "regression" in joined
+    assert "0badc0de" not in joined                                              # 기록 없음 = 미확인
+    assert len(v) == 2, v
+    prev = body                                                                  # 같은 줄이 직전 보고에 있으면 재판정 X
+    assert m.truth_violations(body, installed=True, commit_exists=exists, ci_lookup=lambda *a: None, repo_slug="o/r",
+                              gate_record=rec, ci_known_lines=prev) == []

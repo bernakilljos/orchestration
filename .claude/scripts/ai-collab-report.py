@@ -691,6 +691,28 @@ def _commit_exists(sha: str) -> bool:
     return _git("cat-file", "-t", sha) == "commit"
 
 
+# 12-05 사용자 합의 12 — «작업|커밋|commit <SHA>» (a~f 가 하나 이상 섞인 7~40자리만 · «1955 passed» 같은 숫자 오인 X)
+_WORK_SHA = re.compile(r"(?:작업|커밋|commit)\s+(?=[0-9a-f]*[a-f])([0-9a-f]{7,40})\b")
+# «게이트 … 트리 <해시> … N passed» (같은 줄)
+_GATE_TREE = re.compile(r"게이트[^\n]{0,60}?트리\s+([0-9a-f]{7,40})\b[^\n]{0,40}?\d+\s+passed")
+
+
+def _gate_record(prefix: str):
+    """이 PC 의 격리 게이트 트리별 기록(.claude/state/regression-gate.<트리12>.json) 상태 — 'pass'·'regression' 등 · 없음 = None(미확인)."""
+    d = ROOT / ".claude" / "state"
+    try:
+        for f in d.glob(f"regression-gate.{prefix[:12]}*.json"):
+            try:
+                r = json.loads(f.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if str(r.get("tree") or "").startswith(prefix):
+                return str(r.get("status") or "")
+    except OSError:
+        return None
+    return None
+
+
 def _unchanged_line_indexes(prev, lines: list) -> set:
     """직전 보고와 줄 정렬해 변하지 않은 위치의 줄 번호 집합 (prev = 본문 문자열 · 줄 집합(옛 호출) · 없음)."""
     if not prev:
@@ -717,7 +739,8 @@ def _ci_claim_not_negated(ln: str) -> bool:
 
 
 def truth_violations(text: str, installed=None, exists=os.path.exists, gate_status: str = "",
-                     commit_exists=_commit_exists, ci_lookup=None, repo_slug=None, ci_known_lines=frozenset()) -> list:
+                     commit_exists=_commit_exists, ci_lookup=None, repo_slug=None, ci_known_lines=frozenset(),
+                     gate_record=None) -> list:
     """보고서 본문과 실제 상태 대조 → 위반 목록 (빈 목록 = 통과). 사실값은 인자로 받아 시험에서 바꿔 끼운다.
     R371 후속 리뷰: 설치 상태 UNKNOWN 인데 설치 주장 · 삭제 주장과 경로가 다른 줄 · head 누락 · 형식만 맞는 가짜 SHA 도 막는다."""
     fm = _frontmatter(text) or {}
@@ -764,6 +787,20 @@ def truth_violations(text: str, installed=None, exists=os.path.exists, gate_stat
             why = _ci_claim_violation(lines, i, slug, ci_lookup or _ci_lookup)
             if why:
                 out.append(f"{why} — {ln.strip()[:100]}")   # 원격 CI 실행 증거 없이 CI 성공 주장 → «원격 CI 증거 없음» 으로
+    # 12-05 사용자 합의 12: 새로 쓴 줄의 «작업/커밋 <SHA>» 가 저장소에 없으면 위반 (잘못된 SHA) ·
+    #   «게이트 … 트리 <해시> … passed» 가 이 PC 게이트 기록과 다르면 위반 (오래된·다른 트리 PASS) · 기록 없음 = 미확인(위반 X · 다른 PC)
+    rec = gate_record if gate_record is not None else _gate_record
+    for i, ln in enumerate(lines):
+        if i in known_idx:
+            continue
+        for m in _WORK_SHA.finditer(ln):
+            if not commit_exists(m.group(1)):
+                out.append(f"저장소에 없는 커밋 SHA 주장({m.group(1)}) — {ln.strip()[:100]}")
+        g = _GATE_TREE.search(ln)
+        if g:
+            st_ = rec(g.group(1))
+            if st_ is not None and st_ != "pass":
+                out.append(f"게이트 통과 주장인데 트리 {g.group(1)} 의 이 PC 기록 = {st_} — {ln.strip()[:100]}")
     claims_done = status == "PASS" or bool(_CLAIM_DEPLOYED.search(text))
     if claims_done and not _HEX40.match(head):
         out.append(f"head_commit 이 실제 40자리 SHA 가 아님({head or '누락'}) — PASS·DEPLOYED·DONE 주장 불가")
