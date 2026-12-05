@@ -569,15 +569,20 @@ def test_41_43_stage_and_ack_only_after_remote_has_same_content(tmp_path, monkey
     g("push", "-q", "origin", "main", cwd=work)
     assert m.stage_outbox(ob, work, tid="pcX")["staged"] == 1
     assert m.stage_outbox(ob, work, tid="pcX")["same"] == 1
-    assert m.ack_outbox(ob, work, tid="pcX") == {"acked": 0, "pending": 1}             # 커밋 전 = 대기
+    assert m.ack_outbox(ob, work, tid="pcX")["refused"]                                 # 승인 원격 미설정 = ACK 거부
+    U = str(remote)
+    r0 = m.ack_outbox(ob, work, tid="pcX", approved_url=U)
+    assert (r0["acked"], r0["pending"]) == (0, 1)                                       # 커밋 전 = 대기
     g("add", "knowledge", cwd=work)
     g("commit", "-qm", "knowledge", cwd=work)
-    assert m.ack_outbox(ob, work, tid="pcX")["pending"] == 1                           # 로컬 커밋만 = 원격 아님 → 대기
+    assert m.ack_outbox(ob, work, tid="pcX", approved_url=U)["pending"] == 1            # 로컬 커밋만 = fetch 해도 원격 없음 → 대기
     g("push", "-q", "origin", "main", cwd=work)
     g("fetch", "-q", cwd=work)
-    assert m.ack_outbox(ob, work, tid="pcX") == {"acked": 1, "pending": 0}             # 원격 확인 뒤 ACK
+    r1 = m.ack_outbox(ob, work, tid="pcX", approved_url=U)
+    assert (r1["acked"], r1["pending"]) == (1, 0)                                       # 원격 확인 뒤 ACK
     assert len(list((ob / "sent").glob("*.json"))) == 1 and not list(ob.glob("*.json"))
-    assert m.ack_outbox(ob, work, tid="pcX") == {"acked": 0, "pending": 0}             # 멱등
+    r2 = m.ack_outbox(ob, work, tid="pcX", approved_url=U)
+    assert (r2["acked"], r2["pending"]) == (0, 0)                                       # 멱등
 
 
 def test_44_45_analyze_incoming_common_conflict_incremental_no_promotion(tmp_path, monkeypatch):
@@ -612,5 +617,84 @@ def test_44_45_analyze_incoming_common_conflict_incremental_no_promotion(tmp_pat
     make("pcC", "단일 지식 병", "verified")                                                     # 늦게 도착
     m.import_artifacts(dst, tmp_path / "in")
     r2 = m.analyze_incoming(dst)
-    assert r2["titles"] == 1 and [x["title"] for x in r2["common"]] == ["단일 지식 병"]
+    assert r2["groups"] == 1 and [x["title"] for x in r2["common"]] == ["단일 지식 병"]
+    dst.close()
+
+
+# ── 44c85183 검토 반례 ─────────────────────────────────────────────────────────────
+
+
+def test_review44_stage_rejects_bad_tid_other_target_conflict_and_search_filters(tmp_path, monkeypatch):
+    import json as _j
+    m, p = _m(), _db(tmp_path, monkeypatch)
+    c = m.connect(p)
+    a, _ = m.add_improvement(c, "송신 반례 지식", "", "방법 갑", "")
+    m.set_result(c, a, "verified", after_ref="r", evidence_sha="abcdef1")
+    ob = tmp_path / "ob"
+    m.export_artifacts(c, ob, tid="pcX")
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    import pytest as _pt
+    with _pt.raises(ValueError):
+        m.stage_outbox(ob, repo, tid="../x")                                            # 대상 ID 형식 오류
+    f = next(ob.glob("*.json"))
+    other = ob / "other.json"                                                            # 다른 대상 산물(재검증 실패)
+    art = _j.loads(f.read_text(encoding="utf-8"))
+    other.write_text(_j.dumps({**art, "target": "pcY"}), encoding="utf-8")
+    dst = repo / "knowledge" / "incoming" / "pcX"
+    dst.mkdir(parents=True)
+    (dst / f.name).write_text("다른 내용", encoding="utf-8")                            # 같은 이름·다른 내용
+    r = m.stage_outbox(ob, repo, tid="pcX")
+    assert r["conflict"] == 1 and r["invalid"] == 1 and r["staged"] == 0
+    assert (dst / f.name).read_text(encoding="utf-8") == "다른 내용"                    # 덮어쓰기 X
+    assert (ob / "conflict" / f.name).exists() and (ob / "invalid" / "other.json").exists()
+    assert not list(dst.glob("*.tmp"))
+    # 검색: 상태별 조회 · 조건 불일치 구분
+    for i in range(12):
+        m.add_improvement(c, f"후보 많은 주제 {i}", "", "주제 방법", "")              # 미검증 후보 다수
+    v, _ = m.add_improvement(c, "후보 많은 주제 검증본", "", "주제 방법", "", env="pcA")
+    m.set_result(c, v, "verified", after_ref="r", evidence_sha="abcdef2")
+    assert [x["id"] for x in m.search(c, "후보 많은 주제", k=1)["recommend"]] == [v]     # 후보가 밀어내지 않음
+    s = m.search(c, "후보 많은 주제", env="pcB")
+    assert s["recommend"] == [] and s["excluded_by_condition"] == 1 and "조건 불일치" in s["note"]
+    assert "근거 부족" in m.search(c, "전혀 없는 zzqq")["note"]
+    c.close()
+
+
+def test_review44_import_folder_target_mismatch_legacy_migration_method_fp_and_state_change(tmp_path, monkeypatch):
+    import json as _j
+    m = _m()
+
+    def export(tid, title, method, status, sha="abcdef1"):
+        d = m.connect(tmp_path / f"s_{tid}_{abs(hash(title + method + status)) % 10000}" / "improvement.db")
+        i, _ = m.add_improvement(d, title, "", method, "")
+        if status == "verified":
+            m.set_result(d, i, "verified", after_ref="r", evidence_sha=sha)
+        else:
+            m.set_result(d, i, status, reason="x")
+        m.export_artifacts(d, tmp_path / "in" / tid, tid=tid)
+        d.close()
+    export("pcA", "같은 제목 지식", "방법 하나", "verified")
+    export("pcB", "같은 제목 지식", "방법 둘", "verified")                              # 같은 제목 · 다른 방법
+    export("pcC", "상태 바뀌는 지식", "방법", "verified")
+    export("pcD", "상태 바뀌는 지식", "방법", "verified")
+    f = next((tmp_path / "in" / "pcA").glob("*.json"))
+    wrong = tmp_path / "in" / "pcZ"
+    wrong.mkdir()
+    (wrong / f.name).write_bytes(f.read_bytes())                                         # 폴더 ≠ 산물 target
+    dst = m.connect(tmp_path / "dst" / "improvement.db")
+    art = _j.loads(next((tmp_path / "in" / "pcD").glob("*.json")).read_text(encoding="utf-8"))
+    dst.execute("INSERT INTO improvements (created_at, title, status, source_ref) VALUES ('t', 'x', 'proposed', ?)", (art["event_id"],))
+    dst.commit()                                                                         # 옛 키(event_id 만) 행
+    r = m.import_artifacts(dst, tmp_path / "in", rejected_dir=tmp_path / "rej")
+    assert r["rejected"] == 1 and "대상 경로 불일치(폴더 ≠ 산물 target)" in r["reasons"] and r["migrated"] == 1
+    assert dst.execute("SELECT COUNT(*) FROM improvements WHERE source_ref=?", (art["event_id"],)).fetchone()[0] == 0
+    a1 = m.analyze_incoming(dst)
+    assert not [x for x in a1["common"] if x["title"] == "같은 제목 지식"]               # 다른 방법 = 공통 후보 X
+    export("pcC", "상태 바뀌는 지식", "방법", "failed")                                  # 같은 대상의 상태 변경(최신 = failed)
+    m.import_artifacts(dst, tmp_path / "in", rejected_dir=tmp_path / "rej")
+    a2 = m.analyze_incoming(dst)
+    assert any(x["title"] == "상태 바뀌는 지식" for x in a2["conflict"])               # pcC 최신 failed vs pcD verified
+    saved = dst.execute("SELECT v FROM meta WHERE k='incoming_analysis_last'").fetchone()[0]
+    assert "상태 바뀌는 지식" in saved                                                  # 결과 저장 = 커서와 같은 트랜잭션
     dst.close()
