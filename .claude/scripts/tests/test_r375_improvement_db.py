@@ -456,7 +456,7 @@ def test_review_init_concurrent_first_connect_future_schema_and_rollback(tmp_pat
     ps = [subprocess.Popen([sys.executable, "-c", _INIT, str(LIB / "improvement_db.py"), str(p)], stdout=subprocess.PIPE,
                            stderr=subprocess.PIPE, text=True, creationflags=nowin) for _ in range(5)]
     res = [x.communicate(timeout=120) for x in ps]
-    assert all(x.returncode == 0 for x in ps), [r[1][-300:] for r in res]
+    assert all(x.returncode == 0 for x in ps), [" | ".join(r[1].splitlines()[-6:]) for r in res]   # 12-06: 예외 줄까지 한 줄로 (요약이 첫 줄바꿈에서 잘림)
     assert {r[0].strip() for r in res} == {str(m.SCHEMA_VERSION)}                         # 동시 최초 연결 · 중복 ALTER 오류 0
     c = sqlite3.connect(str(p))
     c.execute("UPDATE meta SET v=? WHERE k='schema_version'", (str(m.SCHEMA_VERSION + 1),))

@@ -403,8 +403,10 @@ def cmd_report(rid: str, base: str = "", status: str = "", head_override: str = 
         return 2
     reqs = _load(LEDGER, {}).get("requests", [])
     # 원장 ID 그대로(R589) 또는 외부 지시서 ID 를 desc 머리에 "[L001] …" 로 적어 등록한 원장 항목 (2026-11-25)
-    req = next((r for r in reqs if r.get("id") == rid), None) \
-        or next((r for r in reqs if re.match(r"^\s*\[" + re.escape(rid) + r"\]", r.get("desc") or "")), None)
+    # 12-06 R369·R371 미등록 원인: 원장 번호(로컬 프롬프트 자동 번호)와 협업 요청 번호가 같은데 내용이 다른 «ID 충돌» →
+    #   명시 연결(desc 머리 [R369])을 같은 번호 항목보다 먼저 쓴다 (명시가 없으면 종전대로 같은 번호)
+    req = next((r for r in reqs if re.match(r"^\s*\[" + re.escape(rid) + r"\]", r.get("desc") or "")), None) \
+        or next((r for r in reqs if r.get("id") == rid), None)
     if req is None:
         print(f"[ai-collab] 원장에 없는 요청: {rid} (원장 id 또는 desc 머리 [{rid}])", file=sys.stderr)
         return 2
@@ -542,7 +544,11 @@ def cmd_report(rid: str, base: str = "", status: str = "", head_override: str = 
     # R375 f59fda98 검토: CI 증거 판정은 이번에 새로 쓰거나 바뀐 줄만 (직전 보고 blob 에 이미 있던 줄 = 과거 기록 보존 · 감사는 truth-check)
     _prev_blob = str(ent.get("report_blob") or "")
     _prev_txt = (_git("cat-file", "-p", _prev_blob) if re.fullmatch(r"[0-9a-f]{40}", _prev_blob) else "") or ""
-    bad = truth_violations(final, _probe_installed() if _CLAIM_INSTALLED.search(final) else None,
+    # 12-06 R369 재등록 실측: 자동 생성 «## 커밋» 줄은 git 커밋 제목 인용(사실)인데 제목 속 «CI 성공 주장 게시 거부» 같은 글자가
+    #   CI 성공 주장으로 오탐돼 게시가 막혔다 → 이번에 생성한 커밋 목록 줄만 검사 본문에서 뺀다 (판정 규칙·사람이 쓴 줄 검사는 그대로)
+    _commit_lines = {f"- {c}" for c in commits} if mine else set()
+    _check = "\n".join(ln for ln in final.split("\n") if ln not in _commit_lines)
+    bad = truth_violations(_check, _probe_installed() if _CLAIM_INSTALLED.search(final) else None,
                            gate_status=str(gate.get("status") or ""),
                            ci_known_lines=_prev_txt)   # 직전 보고 본문 — 줄 정렬로 변하지 않은 위치만 건너뜀
     if bad:      # R371 C1: 실제 상태와 어긋난 보고는 쓰지 않는다
@@ -1678,6 +1684,7 @@ def cmd_review_item_done(rid: str, key: str, evidence: str) -> int:
         print(f"[ai-collab] 이미 완료된 항목: {key} (다시 열려면 review-item-reopen)", file=sys.stderr)
         return 2
     done[key] = {"rid": rid, "evidence": evidence[:300], "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    (st.get("claims") or {}).pop(f"{rid}@{key}", None)     # f4f848dc: 완료 = claim 해제 (같은 잠금 안 읽기→쓰기)
     _save_state(st)
     print(f"[ai-collab] {rid} 검토 항목 {key} 완료 기록")
     return 0
@@ -1804,6 +1811,17 @@ def cmd_claim(cand_id: str) -> int:
     return 0 if _save_state_quiet(st, "claim") else 1
 
 
+@_locked
+def cmd_claim_heartbeat(rid: str) -> int:
+    """f4f848dc: 보고 성공 뒤 — 현재 다음 후보가 이 요청(rid) 소속이면 그 후보 claim 갱신 (다른 요청 후보는 건드리지 않음)."""
+    st = _state()
+    cur = (st.get("next_candidate") or {}).get("id") if isinstance(st.get("next_candidate"), dict) else None
+    if not cur or re.split(r"[@#]", cur)[0] != rid:
+        return 0
+    st.setdefault("claims", {})[cur] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return 0 if _save_state_quiet(st, "claim heartbeat") else 1
+
+
 def _candidates(q, rq) -> list:
     """후보 목록 [(순위 키, ID, 표시 문구)] — 외부 증거 필요 제외 · 검토 항목(P0→P9·처음 본 순) 다음 원장 항목(요청 순)."""
     out = []
@@ -1877,6 +1895,9 @@ def _plan_next(st: dict, q, rq, write: bool) -> str:
                                                     "reason": reason})
         st["replan_history"] = st["replan_history"][-REPLAN_KEEP:]
         st["next_candidate"] = {"id": pick[1], "since": now}
+        cl = st.setdefault("claims", {})               # f4f848dc: 후보 선택 = 작업 시작 claim (기존 수동 claim 호환 · 최근 200개)
+        cl[pick[1]] = now
+        st["claims"] = dict(sorted(cl.items(), key=lambda kv: str(kv[1]))[-200:])
         _save_state_quiet(st, "재계획 이력")
     return pick[2] + (f" · 재계획 이유: {reason}" if reason and (not prev or pick[1] != prev.get("id")) else "")
 
@@ -2825,8 +2846,11 @@ def main(argv: list) -> int:
     op = argv[0]
     if op == "report" and len(argv) >= 2:
         opts = dict(zip(argv[2::2], argv[3::2]))
-        return cmd_report(argv[1], opts.get("--base", ""), opts.get("--status", ""), opts.get("--head", ""),
-                          opts.get("--reason", ""))
+        rc = cmd_report(argv[1], opts.get("--base", ""), opts.get("--status", ""), opts.get("--head", ""),
+                        opts.get("--reason", ""))
+        if rc == 0:
+            cmd_claim_heartbeat(argv[1])                # f4f848dc: 보고 = 그 요청의 현재 후보 진행 heartbeat (기존 경로 연결)
+        return rc
     if op == "check-requests":
         return cmd_check_requests()
     if op == "read" and len(argv) >= 2:

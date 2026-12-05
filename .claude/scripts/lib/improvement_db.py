@@ -78,8 +78,18 @@ def _clean(t, limit: int = MAX_TEXT) -> Optional[str]:
 def connect(path: Optional[Path] = None) -> sqlite3.Connection:
     p = Path(path) if path else db_path()
     p.parent.mkdir(parents=True, exist_ok=True)
-    c = sqlite3.connect(str(p), timeout=5)
-    c.execute("PRAGMA journal_mode=WAL")
+    # 12-06 CI(4f952f60 Windows 필수 · 동시 최초 연결 시험 간헐 실패 · 직전 6회 통과): 느린 실행기에서 5초 잠금 대기 초과 추정 →
+    #   명시 연결은 30초 대기 · WAL 전환이 «locked» 면 짧게 재시도 (훅 경로 connect_light 는 0.2초 그대로)
+    c = sqlite3.connect(str(p), timeout=30)
+    for i in range(20):
+        try:
+            c.execute("PRAGMA journal_mode=WAL")
+            break
+        except sqlite3.OperationalError as e:
+            if "locked" not in str(e).lower() or i == 19:
+                c.close()
+                raise
+            time.sleep(0.05 * (i + 1))
     init(c)
     return c
 

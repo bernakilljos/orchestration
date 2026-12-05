@@ -244,3 +244,28 @@ def test_r375_def4400d_stale_release_skips_active_request():
     assert m._plan_next(st, [], [("R1", [a, b], "")], True).startswith("R1@a ")              # a claim = 진행 중 유지
     st = {"next_candidate": {"id": "R1@a", "since": "2000-01-01T00:00:00+00:00"}, "claims": {"R1@a": "2999-01-01T00:00:00+00:00"}}
     assert m._plan_next(st, [], [("R1", [a, b], "")], True).startswith("R1@b ")              # 미래 시각 claim = 무효
+
+
+def test_r375_f4f8_claim_auto_on_pick_heartbeat_and_release():
+    """f4f848dc: 후보 선택 = claim 자동 기록 · 보고 성공 = 그 요청 현재 후보 heartbeat · 완료 = 해제 · 다른 요청 후보는 무관."""
+    import importlib.util
+    p = Path(__file__).resolve().parents[1] / "ai-collab-report.py"
+    spec = importlib.util.spec_from_file_location("acr_claim4", p)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    saved = {}
+    m._save_state_quiet = lambda st, why: saved.update(st) or True
+    a = {"key": "a", "prio": "P1", "text": "A", "first_at": "1", "owner": "claude"}
+    st = {}
+    m._plan_next(st, [], [("R1", [a], "")], True)
+    assert "R1@a" in st["claims"]                                                           # 선택 = 시작 claim
+    old = "2000-01-01T00:00:00+00:00"
+    st["claims"]["R1@a"] = old
+    m._state = lambda: st
+    m._LOCK_DEPTH[0] = 1                                                                     # 잠금 통과(시험: 같은 프로세스 중첩)
+    try:
+        assert m.cmd_claim_heartbeat("R1") == 0 and st["claims"]["R1@a"] != old              # 보고 = heartbeat
+        st["claims"]["R1@a"] = old
+        assert m.cmd_claim_heartbeat("R2") == 0 and st["claims"]["R1@a"] == old              # 다른 요청 = 무관
+    finally:
+        m._LOCK_DEPTH[0] = 0

@@ -170,17 +170,34 @@ def resolve_setting(key: str) -> dict:
 _SECRET_KEY = __import__("re").compile(r"(?i)(token|secret|password|passwd|api[_-]?key|credential|auth|env)")
 
 
-def mask_setting(key: str, value):
-    """6468f2a4: effective CLI 출력용 — 비밀 의심 key(env·token·key·secret 등)의 문자열 값과 dict/list 안 문자열은 가림 (구조·형식은 유지)."""
-    def _m(k, v):
-        if isinstance(v, dict):
-            return {kk: _m(kk, vv) for kk, vv in v.items()}
-        if isinstance(v, list):
-            return [_m(k, x) for x in v]
-        if isinstance(v, str) and (_SECRET_KEY.search(str(k)) or _SECRET_KEY.search(key)):
-            return "***" if v else v
-        return v
-    return _m(key, value)
+def _redact():
+    lib = str(Path(__file__).resolve().parent / "lib")
+    if lib not in sys.path:
+        sys.path.insert(0, lib)
+    import redact
+    return redact
+
+
+def mask_setting(key: str, value, _depth: int = 0):
+    """6468f2a4·f4f848dc: effective CLI 출력 경계 가림 — 출력용 사본만 바꾸고 실제 설정은 건드리지 않음.
+    ① 모든 문자열에 공통 정본 lib/redact.mask (토큰·Bearer/Basic 헤더·URL 자격증명·password= 등) ② 비밀 의심 key(대소문자·-/_ 변형 ·
+    상위 key 상속)의 문자열 값 전체 가림 ③ dict/list 재귀 · 깊이 8 초과 = 알 수 없는 구조 → «[출력 보류]»."""
+    red = _redact()
+    if _depth > 8:
+        return "[출력 보류: 구조 깊음]"
+
+    def _secret_key(k) -> bool:
+        return bool(_SECRET_KEY.search(str(k).replace("-", "_")))
+    if isinstance(value, dict):
+        return {k: (("***" if v else v) if isinstance(v, str) and (_secret_key(k) or _secret_key(key))
+                    else mask_setting(k if not _secret_key(key) else key, v, _depth + 1)) for k, v in value.items()}
+    if isinstance(value, list):
+        return [mask_setting(key, x, _depth + 1) for x in value]
+    if isinstance(value, str):
+        if _secret_key(key):
+            return "***" if value else value
+        return red.mask(value)
+    return value
 
 
 def _effective_setting(key: str):

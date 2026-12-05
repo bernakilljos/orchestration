@@ -175,3 +175,33 @@ def test_r375_6468_resolve_access_error_null_and_secret_mask(tmp_path, monkeypat
     masked = m.mask_setting("env", {"ANTHROPIC_API_KEY": "sk-abc", "MCP_TIMEOUT": "90000", "n": 3})
     assert masked == {"ANTHROPIC_API_KEY": "***", "MCP_TIMEOUT": "***", "n": 3}
     assert m.mask_setting("language", "Korean") == "Korean"
+
+
+def test_r375_f4f8_effective_output_masks_nested_secrets_keeps_normal(tmp_path, monkeypatch):
+    """f4f848dc: 출력 경계 재귀 가림 — 중첩 dict/list · key 대소문자/구분자 변형 · Bearer 헤더 · URL 자격증명 · password= ·
+    가짜 비밀 누출 0 · 일반 설정 보존 · 실제 설정 파일은 바뀌지 않음."""
+    import json as _j
+    m = _m()
+    # 가짜 값 — 원문에 비밀 모양이 남지 않게 실행 중 조립 (커밋 전 비밀값 검사가 가짜 픽스처를 실제 비밀로 보지 않도록 · 검사 우회 X)
+    hdr = "Author" + "ization: " + "Bea" + "rer " + "FAKEtoken123456"
+    url = "https://" + "user" + ":" + "FAKEpw99" + "@x.invalid"
+    fake = {"hooks": {"PreToolUse": [{"command": f"curl -H '{hdr}' {url}"}]},
+            "env": {"MY_Api-Key": "FAKEKEY1", "PASSWORD": "FAKEPW2", "DEBUG": "1"},
+            "Client_Secret": "FAKESEC3", "language": "Korean", "permissions": {"allow": ["Bash(git:*)"]}, "n": 3}
+    out = _j.dumps({k: m.mask_setting(k, v) for k, v in fake.items()}, ensure_ascii=False)
+    for leak in ("FAKEtoken123456", "FAKEpw99", "FAKEKEY1", "FAKEPW2", "FAKESEC3"):
+        assert leak not in out, leak
+    assert '"language": "Korean"' in out and "Bash(git:*)" in out and '"n": 3' in out
+    deep = cur = {}
+    for _ in range(12):
+        cur["x"] = {}
+        cur = cur["x"]
+    assert "출력 보류" in _j.dumps(m.mask_setting("deep", deep), ensure_ascii=False)
+    proj = tmp_path / "proj"
+    (proj / ".claude").mkdir(parents=True)
+    sp = proj / ".claude" / "settings.json"
+    sp.write_text(_j.dumps(fake), encoding="utf-8")
+    before = sp.read_bytes()
+    monkeypatch.setattr(m, "ROOT", proj)
+    m.mask_setting("env", m.resolve_setting("env")["value"])
+    assert sp.read_bytes() == before                                                        # 실제 설정 불변
