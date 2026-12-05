@@ -84,6 +84,24 @@ def connect(path: Optional[Path] = None) -> sqlite3.Connection:
     return c
 
 
+def connect_light(path: Path) -> sqlite3.Connection:
+    """훅 경로용 가벼운 연결 — 이미 있는 DB 만 · 스키마 생성·마이그레이션 쓰기 없음 · 판이 이 코드와 다르면 RuntimeError
+    (호출부가 생략 · 판 맞추기는 명시 실행 connect() 가 담당). 바쁜 DB 대기 0.2초."""
+    p = Path(path)
+    if not p.is_file():
+        raise FileNotFoundError(str(p))
+    c = sqlite3.connect(str(p), timeout=0.2)
+    try:
+        row = c.execute("SELECT v FROM meta WHERE k='schema_version'").fetchone()
+    except sqlite3.Error:
+        c.close()
+        raise
+    if not row or int(row[0]) != SCHEMA_VERSION:
+        c.close()
+        raise RuntimeError(f"스키마 판 {row[0] if row else '없음'} ≠ {SCHEMA_VERSION} — 가벼운 연결 안 함")
+    return c
+
+
 class FutureSchema(RuntimeError):
     """DB 스키마가 이 코드보다 새 판 — 내려가는 마이그레이션 X · 쓰기 거부 (코드 갱신 필요)."""
 

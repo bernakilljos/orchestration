@@ -193,3 +193,34 @@ def test_r375_84_tiers_attribution_and_history_preserved(tmp_path, monkeypatch):
     row = c.execute("SELECT id, verified, reusable_score, hit_count, apply_count, experience_type, solution, files_modified "
                     "FROM problem_solutions").fetchall()
     assert rid2 == rid and row == [(rid, 1, 9, 7, 2, "PROMOTED", "첫 해결", "a.py")]           # 이력·근거 보존 (종전 REPLACE 는 전부 초기화)
+
+
+def test_r375_6_7_improvement_db_verified_only_injected_light_and_safe(tmp_path, monkeypatch):
+    """사용자 합의 6·7·25: 개선 DB 의 verified 만 최대 2건 주입 · DB 없음·끄기·근거 부족·판 다름 = 주입 0 · 훅이 DB 를 만들지 않음 ·
+    검색 기록(retrieval_log) 남음."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("imp_inj", ROOT / ".claude" / "scripts" / "lib" / "improvement_db.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    proj = tmp_path / "proj"
+    monkeypatch.delenv("ORCH_IMPROVEMENT_DB", raising=False)
+    assert ie._improvement_lines("스풀 순번 문제 해결", proj) == []                          # DB 없음
+    assert not m.db_path(proj).exists()                                                     # 훅이 만들지 않음
+    c = m.connect(m.db_path(proj))
+    a, _ = m.add_improvement(c, "스풀 순번 흐름 잠금", "", "흐름 잠금 순번", "")
+    m.set_result(c, a, "verified", after_ref="3/3", evidence_sha="c4f11ce3", effect="순서 위반 0")
+    m.add_improvement(c, "스풀 미검증 제안", "", "x", "")
+    c.close()
+    out = ie._improvement_lines("스풀 순번 문제 해결", proj)
+    assert out and "검증된 개선" in out[0] and any("c4f11ce3" in x for x in out) and not any("미검증" in x for x in out[1:])
+    n = sqlite3.connect(str(m.db_path(proj))).execute("SELECT COUNT(*) FROM retrieval_log").fetchone()[0]
+    assert n == 1
+    assert ie._improvement_lines("전혀 관계없는 zzqq", proj) == []                           # 근거 부족 = 주입 0
+    monkeypatch.setenv("ORCH_IMPROVEMENT_RAG", "0")
+    assert ie._improvement_lines("스풀 순번 문제 해결", proj) == []
+    monkeypatch.delenv("ORCH_IMPROVEMENT_RAG")
+    c = sqlite3.connect(str(m.db_path(proj)))
+    c.execute("UPDATE meta SET v='1' WHERE k='schema_version'")
+    c.commit()
+    c.close()
+    assert ie._improvement_lines("스풀 순번 문제 해결", proj) == []                          # 판 다름 = 가벼운 연결 안 함

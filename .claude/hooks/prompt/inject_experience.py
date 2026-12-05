@@ -6,6 +6,7 @@
 from __future__ import annotations
 import re
 import sqlite3
+import sys
 from datetime import datetime
 from pathlib import Path
 
@@ -132,8 +133,9 @@ def run(ctx: Ctx):
     kws = _extract_keywords(prompt)
     # 프로젝트 격리: 현재 project_dir 전달
     exps = _find_experiences(kws, top=3, current_project=ctx.project_dir)
+    imp = _improvement_lines(prompt, ctx.project_dir)
     if not exps:
-        return None
+        return "\n".join(imp) if imp else None
     _update_hits([e[0] for e in exps])
     # defect #3 fix 2026-10-26 — 검증 전 vs 검증된 경험 명시 구분
     L = ["## 📚 관련 경험 (A1 자동 주입 · [검증완료]/[후보] 명시 · 프로젝트 격리 적용)"]
@@ -153,4 +155,38 @@ def run(ctx: Ctx):
             L.append(f"   → {s_short}")
     L.append("")
     L.append("*적용 결과는 `python .claude/scripts/mark-applied.py <id> --result success|fail --evidence <커밋·시험>` · 후보 는 참고만 · 검증완료만 적극 재사용*")
+    if imp:
+        L.append("")
+        L.extend(imp)
     return "\n".join(L)
+
+
+def _improvement_lines(prompt: str, project_dir) -> list:
+    """R375 12-05 사용자 합의 6·7·25: 개선 DB(.claude/state/improvement/improvement.db)의 «검증된» 개선만 최대 2건 짧게 덧붙임.
+    DB 파일이 없으면(훅이 새로 만들지 않음)·ORCH_IMPROVEMENT_RAG=0·추천 없음(근거 부족) = 아무것도 안 넣음 ·
+    스키마 확인·마이그레이션 쓰기 없는 가벼운 연결 · 검색마다 retrieval_log 기록(적중률 측정) · 실패는 조용히 생략(주입 경로 비차단)."""
+    import os
+    try:
+        if os.environ.get("ORCH_IMPROVEMENT_RAG", "1") == "0":
+            return []
+        lib = Path(__file__).resolve().parents[2] / "scripts" / "lib"
+        sys.path.insert(0, str(lib))
+        import improvement_db as idb
+        base = Path(str(project_dir)) if project_dir else None
+        p = idb.db_path(base)
+        if not p.is_file():
+            return []
+        c = idb.connect_light(p)
+        try:
+            r = idb.search(c, prompt[:300], k=2)
+        finally:
+            c.close()
+        if not r.get("recommend"):
+            return []
+        out = ["## 🔧 검증된 개선 (개선 DB · 현재 코드에서 다시 검증 후 적용 · current_pass 아님)"]
+        for x in r["recommend"]:
+            out.append(f"- #{x['id']} {str(x['title'])[:80]} · 증거 {x.get('evidence_sha') or '-'} · {str(x.get('effect') or '')[:80]}")
+        out.append(f"*적용·오적용 기록: improvement_db.mark_applied(검색 {r.get('retrieval_id')}, [적용 id], [오적용 id])*")
+        return out
+    except Exception:  # noqa: BLE001 — 개선 DB 문제로 프롬프트 처리 막지 않음
+        return []
