@@ -544,7 +544,7 @@ def cmd_report(rid: str, base: str = "", status: str = "", head_override: str = 
     _prev_txt = (_git("cat-file", "-p", _prev_blob) if re.fullmatch(r"[0-9a-f]{40}", _prev_blob) else "") or ""
     bad = truth_violations(final, _probe_installed() if _CLAIM_INSTALLED.search(final) else None,
                            gate_status=str(gate.get("status") or ""),
-                           ci_known_lines={ln.strip() for ln in _prev_txt.splitlines() if ln.strip()})
+                           ci_known_lines=_prev_txt)   # 직전 보고 본문 — 줄 정렬로 변하지 않은 위치만 건너뜀
     if bad:      # R371 C1: 실제 상태와 어긋난 보고는 쓰지 않는다
         for b in bad:
             print(f"[ai-collab] 진실 게이트 위반 — 게시 거부: {b}", file=sys.stderr)
@@ -691,6 +691,31 @@ def _commit_exists(sha: str) -> bool:
     return _git("cat-file", "-t", sha) == "commit"
 
 
+def _unchanged_line_indexes(prev, lines: list) -> set:
+    """직전 보고와 줄 정렬해 변하지 않은 위치의 줄 번호 집합 (prev = 본문 문자열 · 줄 집합(옛 호출) · 없음)."""
+    if not prev:
+        return set()
+    if isinstance(prev, str):
+        import difflib
+        a = [x.strip() for x in prev.splitlines()]
+        b = [x.strip() for x in lines]
+        out = set()
+        for tag, _i1, _i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+            if tag == "equal":
+                out.update(range(j1, j2))
+        return out
+    return {k for k, ln in enumerate(lines) if ln.strip() in prev}
+
+
+def _ci_claim_not_negated(ln: str) -> bool:
+    """CI 성공 주장이 있고, 그 주장이 든 구간(· ; | 로 나눈 조각) 안에 부정 표기가 없으면 True —
+    줄 어딘가의 «없음» 이 다른 주장까지 면제하던 것 (0e15bbec 검토 · 주장 단위)."""
+    for seg in re.split(r"[·;|]", ln):
+        if _CLAIM_CI.search(seg) and not _CI_NEGATED.search(seg):
+            return True
+    return False
+
+
 def truth_violations(text: str, installed=None, exists=os.path.exists, gate_status: str = "",
                      commit_exists=_commit_exists, ci_lookup=None, repo_slug=None, ci_known_lines=frozenset()) -> list:
     """보고서 본문과 실제 상태 대조 → 위반 목록 (빈 목록 = 통과). 사실값은 인자로 받아 시험에서 바꿔 끼운다.
@@ -700,10 +725,13 @@ def truth_violations(text: str, installed=None, exists=os.path.exists, gate_stat
     head = str(fm.get("head_commit") or "").strip()
     lines = text.splitlines()
     out = []
-    # 직전 보고에 이미 있던 줄(ci_known_lines)은 설치·삭제·CI 주장 모두 다시 판정하지 않는다 — 과거 기록 보존
+    # 직전 보고에 이미 있던 줄은 설치·삭제·CI 주장 모두 다시 판정하지 않는다 — 과거 기록 보존
     #   (R375 다른 PC 16da0a51 실측: 옛 절의 UI 문자열이 설치 주장으로 판정돼 보고 등록 자체가 거부됨)
-    for ln in lines:
-        if ln.strip() in ci_known_lines:
+    #   R375 0e15bbec 검토: 문자열 집합이면 옛 성공 문장을 새 절에 복제해도 생략됨 → 직전 보고와 줄 정렬(difflib)로
+    #   «변하지 않은 위치» 의 줄만 건너뜀 (새로 끼운 줄 = 같은 문자열이라도 판정) · ci_known_lines 는 직전 보고 본문(문자열) 또는 줄 집합
+    known_idx = _unchanged_line_indexes(ci_known_lines, lines)
+    for k, ln in enumerate(lines):
+        if k in known_idx:
             continue
         if _CLAIM_INSTALLED.search(ln) and not re.search(r"installed\s*[:=]\s*false|NOT_INSTALLED|미설치", ln, re.I):
             if installed is False:
@@ -712,7 +740,7 @@ def truth_violations(text: str, installed=None, exists=os.path.exists, gate_stat
                 out.append(f"설치 상태 확인 불가(UNKNOWN)인데 설치 주장 — {ln.strip()[:100]}")
             break
     for i, ln in enumerate(lines):
-        if _CLAIM_DELETED.search(ln) and ln.strip() not in ci_known_lines:
+        if _CLAIM_DELETED.search(ln) and i not in known_idx:
             near = " ".join(lines[max(0, i - 1):i + 3])          # 주장과 경로가 다른 줄(앞 1·뒤 2줄)이어도 대조
             for p in dict.fromkeys(_WIN_PATH.findall(near)):
                 if exists(p.rstrip(".")):
@@ -722,7 +750,7 @@ def truth_violations(text: str, installed=None, exists=os.path.exists, gate_stat
         out.append("회귀 게이트가 RUNNING(진행 중)인데 상태 PASS")
     slug = None
     for i, ln in enumerate(lines):
-        if _CLAIM_CI.search(ln) and not _CI_NEGATED.search(ln) and ln.strip() not in ci_known_lines:
+        if i not in known_idx and _ci_claim_not_negated(ln):
             # 실행 번호·링크가 앞뒤 줄에 있어도 증거로 인정 (단 그 줄이 다른 CI 주장이 아닐 때만 — _ci_claim_violation)
             if slug is None:
                 slug = (repo_slug if repo_slug is not None else _origin_slug()).lower()

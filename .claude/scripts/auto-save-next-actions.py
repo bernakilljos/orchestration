@@ -326,34 +326,25 @@ def update(mutate, label: str = "?") -> bool:
             #   os.replace 가 PermissionError(공유 위반) — 종전엔 잡지 않아 프로세스가 죽고 그 지시가 사라졌다 → 짧게 재시도
             #   (f59fda98 검토 · 전체 회귀 부하 실측: 40회≈5초 재시도 × 8 세션 대기가 잠금 상한 30초를 넘겨 일부가 잠금 대기 초과 →
             #    아래 제자리 덮어쓰기 대체 경로가 안전하므로 교체 재시도는 8회≈0.6초로 줄여 잠금 점유를 짧게)
-            for i in range(8):
+            for i in range(20):
                 try:
                     os.replace(tmp, OUT)
                     _mark_saved(label)
                     return True
                 except PermissionError:
                     time.sleep(0.05 * (1 + i % 4))
-            # R375 f59fda98 검토: 다른 프로세스가 파일을 열고 있으면(삭제 공유 없이 연 읽기 핸들) 교체는 계속 거부된다 →
-            #   잠금을 쥔 상태에서 같은 파일을 제자리 덮어쓰기 (열기 기본 공유 = 읽기·쓰기 허용이라 막히지 않음 · 원자성 대신 잠금이 순서 보장)
-            #   쓰기 직전 내용이 before 와 같을 때만 · 실패하면 종전대로 미저장 기록
+            # R375 0e15bbec 검토: 종전 제자리 덮어쓰기(r+b·truncate)는 원자성이 없어 중간 종료·디스크 오류 때 부분 내용이 보일 수 있었다 →
+            #   제거 · 정본은 원자 교체로만 바꾼다 · 교체가 끝내 거부되면 새 완전한 내용을 보류 파일(next-actions.md.pending.<시각>.<pid>)로
+            #   원자 이름 바꾸기로 보존(내구성 · 지시 유실 0) · 정본은 기존 그대로 · 미저장 기록에 보류 파일 경로 · 다음 세션 경고에 표시
+            pend = OUT.with_name(f"{OUT.name}.pending.{time.strftime('%Y%m%dT%H%M%S')}.{os.getpid()}")
             try:
-                cur = _read_bytes_retry(OUT) or b""
-                if _sha(cur) == _sha(before):
-                    data = tmp.read_bytes()
-                    with open(OUT, "r+b" if OUT.exists() else "wb") as f:
-                        f.seek(0)
-                        f.write(data)
-                        f.truncate()
-                        f.flush()
-                        os.fsync(f.fileno())
-                    tmp.unlink(missing_ok=True)
-                    _mark_saved(label)
-                    return True
+                os.replace(tmp, pend)
+                kept = f" · 새 내용 보존: {pend.name}"
             except OSError:
-                pass
-            tmp.unlink(missing_ok=True)
-            print("[next-actions] 파일 교체가 계속 거부돼 갱신 건너뜀 (기존 내용 유지)", file=sys.stderr)
-            _unsaved("파일 교체 거부(공유 위반) 재시도 소진", label)
+                tmp.unlink(missing_ok=True)
+                kept = " · 보류 파일 보존도 실패"
+            print(f"[next-actions] 파일 교체가 계속 거부돼 정본은 기존 내용 유지{kept}", file=sys.stderr)
+            _unsaved(f"파일 교체 거부(공유 위반) 재시도 소진{kept}", label)
             return False
         print("[next-actions] 동시 변경이 계속돼 갱신 건너뜀 (기존 내용 유지)", file=sys.stderr)
         _unsaved("동시 변경 반복", label)

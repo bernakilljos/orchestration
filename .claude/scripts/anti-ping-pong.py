@@ -82,6 +82,12 @@ def record(path: str, diff: str, goal_id: int | None = None, session_id: str | N
         "INSERT INTO ping_pong_tracker (ts, path, hunk_hash, goal_id, session_id, diff_preview) VALUES (?, ?, ?, ?, ?, ?)",
         [ts, path, hunk, goal_id, session_id, diff[:200]])], setup=_PP_SETUP)
     if not r.startswith("ok"):
+        if r != "spooled":                         # R375 9f49ffab CI 검토: 스풀마저 실패(spool-full·spool-fail)는 조용히 사라지지 않게 증거 남김
+            try:
+                with open(DB.parent.parent / "logs" / "anti-ping-pong.log", "a", encoding="utf-8") as f:
+                    f.write(f"[{ts}] record 미저장 ({r}) path={path} hunk={hunk}\n")
+            except OSError:
+                pass
         return None                                # 스풀됨 = 횟수 미확인 (0 = 실제 0 회와 구분)
     sess = None
     try:                                           # 같은 hunk 반복 횟수 — 짧은 마감 안에서만

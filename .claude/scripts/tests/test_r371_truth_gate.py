@@ -495,3 +495,20 @@ def test_r375_install_and_delete_claims_in_previous_report_are_preserved():
     t2 = '---\nstatus: "PARTIAL"\n---\n' + dele + "\n"
     assert m.truth_violations(t2, installed=None, exists=lambda p: True)
     assert not m.truth_violations(t2, installed=None, exists=lambda p: True, ci_known_lines={dele})
+
+
+def test_r375_copied_old_claim_in_new_section_is_checked():
+    """0e15bbec 검토: 직전 보고에 있던 성공 문장을 새 절에 복제하면 다시 판정 (줄 정렬로 변하지 않은 위치만 생략)."""
+    old = "- CI PASS (Actions 47433330650)"
+    prev = "## 옛 절\n" + old + "\n"
+    same = prev
+    copied = prev + "## 새 절\n" + old + "\n"
+    assert not _ci(same, known=prev)                                         # 그대로 = 보존
+    got = _ci(copied, known=prev)
+    assert len(got) == 1                                                     # 새 절 복제본만 판정
+
+
+def test_r375_negation_applies_per_claim_segment():
+    """줄 어딘가의 «없음» 이 같은 줄의 다른 CI 성공 주장까지 면제하지 않는다 (· ; | 구간 단위)."""
+    assert _ci("- 원격 증거 없음 · CI PASS")                                  # 다른 구간의 성공 주장은 판정
+    assert not _ci("- CI PASS 증거 없음")                                     # 같은 구간 부정 = 주장 아님

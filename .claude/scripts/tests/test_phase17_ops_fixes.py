@@ -425,10 +425,17 @@ def test_r357_post_edit_ping_pong_in_process_keeps_korean(tmp_path, monkeypatch)
     pl = {"tool_name": "Edit", "tool_input": {"file_path": "C:/x/a.py", "new_string": "한글 수정\n" + "x" * 300}}
     assert m.run(Ctx(json.dumps(pl, ensure_ascii=False))) is None
     assert m.run(Ctx(json.dumps(pl, ensure_ascii=False))) is None
-    c = sqlite3.connect(str(tmp_path / ".claude" / "state" / "orca.db"))
+    # R375 9f49ffab CI 검토: 느린 러너에서 둘째 기록이 0.5초 예산을 넘으면 내구 스풀로 보관된다(정상 설계) → 스풀 소비 뒤 정확히 2행
+    #   (기대값 완화 아님 · 유실·중복 0 과 한글 보존을 함께 단언)
+    sys.path.insert(0, str(ROOT / ".claude" / "scripts" / "lib"))
+    import state_db as _sdb
+    db = tmp_path / ".claude" / "state" / "orca.db"
+    drained = _sdb.spool_drain(db, budget=30)
+    assert drained["status"] in ("empty", "drained"), drained
+    c = sqlite3.connect(str(db))
     rows = c.execute("select path, session_id, diff_preview from ping_pong_tracker").fetchall()
     c.close()
-    assert len(rows) == 2 and rows[0] == ("C:/x/a.py", "sess-r357", ("한글 수정\n" + "x" * 300)[:200])
+    assert len(rows) == 2 and rows[0] == ("C:/x/a.py", "sess-r357", ("한글 수정\n" + "x" * 300)[:200]) and rows[0] == rows[1]
     assert m.run(Ctx('{"tool_name":"Edit","tool_input":{}}')) is None   # 경로 없음 = 기록 안 함
 
 
@@ -2387,7 +2394,7 @@ def _pwp_mod():
         sys.path.pop(0)
 
 
-@pytest.mark.parametrize("val,want", [("nan", 20.0), ("inf", 20.0), ("-inf", 20.0), ("1e9", 25.0), ("0", 20.0),
+@pytest.mark.parametrize("val,want", [("nan", 20.0), ("inf", 20.0), ("-inf", 20.0), ("1e9", 20.0), ("0", 20.0),
                                       ("-3", 20.0), ("abc", 20.0), ("0.2", 1.0), ("7", 7.0)])
 def test_r375_quick_tests_timeout_is_finite_and_bounded(monkeypatch, val, want):
     """R375 f59fda98 검토: NaN·Infinity·과대·음수·형식 오류 설정이 무제한·즉시 시간 초과를 만들지 않게 — 유한 1~25초."""
@@ -2414,3 +2421,41 @@ def test_r375_quick_tests_timeout_kills_grandchildren(tmp_path, monkeypatch):
     assert "시간 초과" in json.loads(res.out)["systemMessage"]
     _t.sleep(5)
     assert not marker.exists()                                               # 손자도 종료됨
+
+
+def test_r375_ping_pong_locked_db_spools_then_replays_exactly_once(tmp_path, monkeypatch):
+    """R375 9f49ffab CI 검토: 잠긴 DB(느린 fsync 모사) → 기록은 응답을 붙잡지 않고 내구 스풀 · 잠금 해제 뒤 소비 = 정확히 2행
+    (유실·중복 0 · 한글 보존) · 스풀 실패가 아니면 미저장 로그 없음."""
+    import shutil
+    import time as _t
+    (tmp_path / "plugins").mkdir()
+    (tmp_path / ".claude" / "scripts").mkdir(parents=True)
+    (tmp_path / ".claude" / "state").mkdir()
+    (tmp_path / ".claude" / "logs").mkdir()
+    shutil.copy(ROOT / ".claude" / "scripts" / "anti-ping-pong.py", tmp_path / ".claude" / "scripts" / "anti-ping-pong.py")
+    monkeypatch.setenv("CLAUDE_SESSION_ID", "sess-lock")
+    monkeypatch.setenv("ORCA_HOOK_DB_TIMEOUT", "0.1")
+    m, Ctx = _tool_mod("post_edit_ping_pong", monkeypatch, tmp_path)
+    m._MOD = None
+    pl = {"tool_name": "Edit", "tool_input": {"file_path": "C:/x/b.py", "new_string": "잠금 중 한글 기록"}}
+    assert m.run(Ctx(json.dumps(pl, ensure_ascii=False))) is None            # 첫 기록 = 정상 (표 생성)
+    db = tmp_path / ".claude" / "state" / "orca.db"
+    hold = sqlite3.connect(str(db), timeout=0)
+    hold.execute("BEGIN EXCLUSIVE")                                          # 다른 쓰기 잠금 유지
+    t0 = _t.monotonic()
+    assert m.run(Ctx(json.dumps(pl, ensure_ascii=False))) is None
+    assert _t.monotonic() - t0 < 3                                            # 잠금을 끝까지 기다리지 않음
+    hold.rollback()
+    hold.close()
+    sys.path.insert(0, str(ROOT / ".claude" / "scripts" / "lib"))
+    import state_db as _sdb
+    assert _sdb.spool_backlog(db)["pending"]                                 # 둘째는 스풀에 보관
+    assert _sdb.spool_drain(db, budget=30)["status"] == "drained"
+    c = sqlite3.connect(str(db))
+    rows = c.execute("select diff_preview from ping_pong_tracker").fetchall()
+    c.close()
+    assert rows == [("잠금 중 한글 기록",), ("잠금 중 한글 기록",)]
+    assert not _sdb.spool_backlog(db)["pending"]
+    assert _sdb.spool_drain(db, budget=5)["status"] == "empty"               # 재소비해도 중복 없음
+    log = tmp_path / ".claude" / "logs" / "anti-ping-pong.log"
+    assert not log.exists() or "미저장" not in log.read_text(encoding="utf-8")

@@ -33,33 +33,38 @@ def _run(cmd, cwd, timeout=None):
     try:
         out, err = p.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
-        _kill_tree(p)
+        # R375 0e15bbec 검토: 25+10+5초가 디스패처 30초를 넘던 것 → 정리 예산 5초(taskkill)+회수 2초 · 상한 20초와 합쳐 최대 27초
+        cleaned = _kill_tree(p)
         try:
-            p.communicate(timeout=5)
+            p.communicate(timeout=2)
         except (subprocess.TimeoutExpired, OSError, ValueError):
-            pass
-        return None, "", f"시간 초과 {timeout}초"
+            cleaned = False
+        return None, "", f"시간 초과 {timeout}초" + ("" if cleaned else " · 프로세스 정리 미확인")
     enc = py_child_encoding()
     return (p.returncode, out.decode(enc, "replace").replace("\r\n", "\n").strip(),
             err.decode(enc, "replace").replace("\r\n", "\n").strip())
 
 
-def _kill_tree(p) -> None:
+def _kill_tree(p) -> bool:
+    """트리 종료 · 성공 여부 (taskkill 비정상 종료·시간 초과·권한 = False → 호출부가 «정리 미확인» 표시)."""
     import subprocess
+    ok = True
     try:
         if os.name == "nt":
             from _common import child_creationflags
-            subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True, timeout=10,
-                           stdin=subprocess.DEVNULL, creationflags=child_creationflags())
+            r = subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True, timeout=5,
+                               stdin=subprocess.DEVNULL, creationflags=child_creationflags())
+            ok = r.returncode == 0 or p.poll() is not None   # 자식이 먼저 끝나 «찾을 수 없음» 이어도 직계는 종료
         else:
             import signal
             os.killpg(p.pid, signal.SIGKILL)
     except (OSError, subprocess.SubprocessError):
-        pass
+        ok = False
     try:
         p.kill()
     except OSError:
         pass
+    return ok
 
 
 def _quick_timeout() -> float:
@@ -72,7 +77,7 @@ def _quick_timeout() -> float:
         return 20.0
     if not math.isfinite(v) or v <= 0:
         return 20.0
-    return min(max(v, 1.0), 25.0)
+    return min(max(v, 1.0), 20.0)   # 0e15bbec 검토: 정리 7초 포함 30초 안 → 상한 20초
 
 
 def _emit(obj) -> Result:

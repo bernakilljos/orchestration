@@ -470,27 +470,30 @@ def test_r375_concurrent_sessions_with_live_reader_keep_all(tmp_path):
                      for i in range(8)]
             for p in procs:
                 p.wait(timeout=120)
-            assert all(p.returncode == 0 for p in procs), [p.returncode for p in procs]
+            assert all(p.returncode in (0, 1) for p in procs), [p.returncode for p in procs]   # 1 = 실패 명시(보류 보존)
     finally:
         stop.set()
         th.join(5)
-    t = _utf8(out)
+    t = _utf8(out) + "".join(_utf8(x) for x in st.glob("next-actions.md.pending.*"))   # 정본 + 보류 파일 = 유실 0
     assert all(f"r{k}세션{i} 지시" in t for k in range(2) for i in range(8)), t
     assert not (st / "next-actions.md.lock").exists()
 
 
-def test_r375_replace_denied_falls_back_to_in_place_write_under_lock(tmp_path, monkeypatch):
-    """f59fda98 검토: 다른 프로세스가 파일을 열어 os.replace 가 계속 거부돼도 잠금 쥔 채 제자리 덮어쓰기로 저장 · 기존 지시 보존 ·
-    미저장 기록 없음 · 임시 파일 정리."""
+def test_r375_replace_denied_keeps_new_content_in_pending_file(tmp_path, monkeypatch):
+    """0e15bbec 검토: 제자리 덮어쓰기(원자성 없음) 제거 → 교체가 끝내 거부되면 정본은 기존 그대로 · 새 완전한 내용은 보류 파일로
+    원자 보존(지시 유실 0) · 실패 명시(False·미저장 기록에 보류 파일 이름) · 임시 파일 정리 · 부분 내용 노출 없음."""
     m = _load_module(tmp_path, monkeypatch)
     st = tmp_path / ".claude" / "state"
     st.mkdir(parents=True, exist_ok=True)
     m.OUT.write_text("# 수동 지시\n기존 지시\n", encoding="utf-8")
+    before = m.OUT.read_bytes()
     real = m.os.replace
     monkeypatch.setattr(m.os, "replace", lambda a, b: (_ for _ in ()).throw(PermissionError("공유 위반")) if str(b) == str(m.OUT) else real(a, b))
     monkeypatch.setattr(m.time, "sleep", lambda s: None)
-    assert m.set_block("goals", "새 목표 블록") is True
-    t = _utf8(m.OUT)
-    assert "기존 지시" in t and "새 목표 블록" in t
+    assert m.set_block("goals", "새 목표 블록") is False
+    assert m.OUT.read_bytes() == before                                            # 정본 = 기존 그대로 (부분 내용 없음)
+    pend = list(st.glob("next-actions.md.pending.*"))
+    assert len(pend) == 1 and "새 목표 블록" in _utf8(pend[0]) and "기존 지시" in _utf8(pend[0])   # 완전한 새 내용 보존
     assert not list(st.glob("next-actions.md.tmp.*"))
-    assert not (tmp_path / ".claude" / "logs" / "next-actions-unsaved.log").exists()
+    log = (tmp_path / ".claude" / "logs" / "next-actions-unsaved.log").read_text(encoding="utf-8")
+    assert pend[0].name in log
