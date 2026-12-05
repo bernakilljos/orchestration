@@ -274,29 +274,29 @@
       "items_sig": "94f8ac673544"
     },
     "R375": {
-      "head_commit": "c50b7dfd0b7ec5e420b72ab9ada235a815c8fb49",
-      "base_commit": "271936d2",
-      "range_tip": "c50b7dfd0b7ec5e420b72ab9ada235a815c8fb49",
+      "head_commit": "c4f11ce38077fcd232d979cf51e0d81f37e4b478",
+      "base_commit": "c50b7dfd",
+      "range_tip": "c4f11ce38077fcd232d979cf51e0d81f37e4b478",
       "status": "PARTIAL",
       "report": "reports/R375.md",
-      "reported_at": "2026-12-05T08:58:11+00:00",
+      "reported_at": "2026-12-05T11:33:32+00:00",
       "reviewed": false,
       "items_sig": "dd510b0d2f7e",
-      "report_blob": "9aa79c9d1e4c9ca36b8d482164a1b60546f3c396",
+      "report_blob": "5b4f5a41f957b16d62a4da65753583055e82f469",
       "report_eps": [
         {
           "path": ".ai-collab/reviews/R375.md",
-          "blob": "680caa4f63293bb5820b2fca495e8fdd2e3f9ab5",
+          "blob": "fc4c8b0a1b5c3e74c39fc79e6799ade4f569257a",
           "session": "3188621148ac",
-          "attempt": 1
+          "attempt": 0
         }
       ],
       "answered": {
-        ".ai-collab/reviews/R375.md": "680caa4f63293bb5820b2fca495e8fdd2e3f9ab5"
+        ".ai-collab/reviews/R375.md": "fc4c8b0a1b5c3e74c39fc79e6799ade4f569257a"
       }
     }
   },
-  "last_head": "c50b7dfd0b7ec5e420b72ab9ada235a815c8fb49",
+  "last_head": "c4f11ce38077fcd232d979cf51e0d81f37e4b478",
   "seen": {
     ".ai-collab/requests/R329.md": "02f50b98f2798e1038348bd6b6b8696a3c7c6f90",
     ".ai-collab/requests/R332.md": "37119dbcac04fc796584685ce8f8186ad5144911",
@@ -322,7 +322,7 @@
     ".ai-collab/requests/R375.md": "09e9bedaca3d4b80d91edd429f6a1807616f83db",
     ".ai-collab/reviews/R375.md": "e8a1ffa3cadcc12d8c6f16b024c88c5bd4e380cd"
   },
-  "last_poll_hit": "2026-12-05T08:00:05+00:00",
+  "last_poll_hit": "2026-12-05T11:27:59+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -344,7 +344,7 @@
     "R351": "f8000065585ac4d6f6d5e2e8af0c3fa7e5ea5c83",
     "R353": "c839445a89b6943ee02158de3075848c1f6dd940",
     "R354": "be25922efa600c839e07676bd6e40396773dcd7b",
-    "R375": "c50b7dfd0b7ec5e420b72ab9ada235a815c8fb49"
+    "R375": "c4f11ce38077fcd232d979cf51e0d81f37e4b478"
   },
   "inflight": {
     ".ai-collab/requests/R347.md": {
@@ -435,11 +435,11 @@
       "n": 3
     },
     ".ai-collab/reviews/R375.md": {
-      "blob": "680caa4f63293bb5820b2fca495e8fdd2e3f9ab5",
-      "at": "2026-12-05T08:00:05+00:00",
-      "n": 1,
-      "first": "2026-12-05T07:39:29+00:00",
-      "wh": "abd6da1ae9753029689b29ca1a65995ca94223ea",
+      "blob": "fc4c8b0a1b5c3e74c39fc79e6799ade4f569257a",
+      "at": "2026-12-05T11:27:59+00:00",
+      "n": 0,
+      "first": "2026-12-05T11:27:59+00:00",
+      "wh": "c50b7dfd0b7ec5e420b72ab9ada235a815c8fb49",
       "sid": "3188621148ac"
     }
   },
@@ -1440,6 +1440,46 @@
       "first_at": "2026-12-05T07:39:52+00:00",
       "owner": "claude",
       "legacy": "ca13bc491150"
+    },
+    "e76cb853f044f5e6": {
+      "rid": "R375",
+      "prio": "P0",
+      "text": "1 기존 loop/scheduler/ledger/Stop 호출 경로와 실제 적용 설정을 분석. 주기 및 이벤트 기반으로 잔여·의존성·소유권·heartbeat·실행 상태를 동적 판단하여 다음 실행 가능 과제를 제시하고 활성 세션에서 안전하게 재개. 정상 실행에는 개입하지 않고 중복 claim 방지. 사용자 중단/승인/자원/의존성 차단 존중, 닫힌 CLI 자동 실행 주장 금지. 기존 20분 주기 유지, 특정 ID/PC 하드코딩 금지.",
+      "first_at": "2026-12-05T10:32:25+00:00",
+      "owner": "claude",
+      "legacy": "bd4c624fc3da"
+    },
+    "6ca33c6e8659c0e2": {
+      "rid": "R375",
+      "prio": "P0",
+      "text": "2 ChatGPT 선택적 협업: 연결 여부와 무관하게 기존 로컬 원장·요청·보고·소스·시험 증거를 대조하여 누락/실패/미검증을 찾고 다음 개선 방향과 실행 가능한 과제를 자체 제시·진행. 외부 검토 미사용/오프라인/오류/재연결에서도 독립 개발 계속. 자체 검증과 외부 독립 승인 상태를 구분하고 필수 외부 승인 또는 운영 승격 게이트 우회 금지. 재연결 시 동일 ID/증거 SHA로 동기화 및 중복 방지. 새 LLM/상주 서비스 강제 금지.",
+      "first_at": "2026-12-05T10:32:25+00:00",
+      "owner": "claude",
+      "legacy": "dbc9af58c110"
+    },
+    "a3e1464e502874f6": {
+      "rid": "R375",
+      "prio": "P0",
+      "text": "3 기존 시험 캐시/불변 snapshot/lock/runner 재사용: 소스·의존성·환경·시험 정책 지문이 동일한 유효 결과만 재사용, 동일 진행 중 시험은 결과 공유, 영향 기반 표적 시험 우선. 필수 전체 회귀 및 실패 수정 후 검증 유지, 다른 SHA에 PASS 오귀속 금지. 실패/취소/환경 변경/동시 요청 반례 및 실제 중복 실행 감소 측정.",
+      "first_at": "2026-12-05T10:32:25+00:00",
+      "owner": "claude",
+      "legacy": "c4132dcbd0a9"
+    },
+    "476974b7b11dbac7": {
+      "rid": "R375",
+      "prio": "P0",
+      "text": "4 기존 lib/state_db.py bounded_insert/spool/replay/drain 및 모든 쓰기 호출 경로 전수 대조 후 기존 영속 스풀을 재사용해 FIFO+논리적 single writer+ACK 계약 보완. 접수 순서의 범위는 DB/순서 의존 스트림별로 명시, 동시 접수 순번 원자 할당, 고유 이벤트 ID 및 트랜잭션 내 멱등 처리, DB commit 확인 후 ACK, durable enqueue와 commit ACK 구분. 커밋 직후 ACK 전 종료에도 재생 중복 0. 일시 실패 제한 재시도, 영구 실패 원본/오류 보존 및 격리, 순서 의존 후속은 대기하고 독립 스트림만 계속. 짧은 트랜잭션/동적 배치/백프레셔 및 기존 읽기 동시성 유지, 개발 자체 직렬화 금지. 기존 0.5초 운영 응답 예산과 안전 계약 보존, 새 DB/상주 writer 강제 금지. 동시 다중 프로세스, 잠금, 느린 fsync, 강제 종료, 재시작, 디스크 실패, ACK 유실, 독성 이벤트, FIFO 기아 시험; 접수·보류·커밋·ACK·실패 수 대조, 유실/중복 0 및 순서 위반 0 입증. 운영 데이터 삭제 금지.",
+      "first_at": "2026-12-05T10:32:25+00:00",
+      "owner": "claude",
+      "legacy": "253f158bc06d"
+    },
+    "8ec5eb10864db827": {
+      "rid": "R375",
+      "prio": "P1",
+      "text": "5 기존 Hook/CPU/RAM/토큰 최적화 재개발 금지. 동일 부하 전후 호출/spawn 수, p50/p95, CPU/RSS/commit, 토큰/캐시, 개발 유휴시간, DB 큐 깊이/최고 대기/처리량/ACK 지연 실측 후 부족한 경로만 보완.",
+      "first_at": "2026-12-05T10:32:25+00:00",
+      "owner": "claude",
+      "legacy": "aca94bd87a79"
     }
   }
 }
