@@ -226,3 +226,18 @@ def test_kernel_lock_busy_forced_kill_release_concurrent_and_unknown(tmp_path, m
     n = len(calls)
     assert gi.run(repo, _fake("pass", 0, calls)) == 1 and len(calls) == n
     assert real is not None
+
+
+def test_r354_result_records_reproduction_metadata(tmp_path, monkeypatch):
+    """R354 리뷰(3c6ac8be): 게이트 결과에 독립 재현 근거 — 재현 명령(HEAD·트리 SHA)·파이썬 판·OS·실행 파일·시작/종료 시각·실행기 PID.
+    환경 변수·패키지 원문·절대 경로는 남기지 않는다 (env 는 지문만)."""
+    import platform
+    repo = _repo(tmp_path)
+    monkeypatch.setenv("ORCH_GATE_WORKTREE", str(tmp_path / "wt"))
+    tree, head = _git(repo, "write-tree"), _git(repo, "rev-parse", "HEAD")
+    assert gi.run(repo, _fake("pass", 0, [])) == 0
+    iso = json.loads((repo / gi.GATE_REL).read_text(encoding="utf-8"))["isolated"]
+    assert head[:12] in iso["repro"] and tree[:12] in iso["repro"] and "regression-gate" in iso["repro"]
+    assert iso["python"] == platform.python_version() and iso["platform"] and iso["exe"]
+    assert iso["ended"] >= iso["started"] and "runner_pid" in iso
+    assert str(tmp_path) not in json.dumps(iso, ensure_ascii=False)          # 절대 경로 미기록

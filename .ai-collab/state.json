@@ -322,7 +322,7 @@
     ".ai-collab/reviews/R354.md": "9e4d909cb0246bb632287eec81db086852a9d62f",
     ".ai-collab/requests/R375.md": "09e9bedaca3d4b80d91edd429f6a1807616f83db"
   },
-  "last_poll_hit": "2026-12-05T00:48:57+00:00",
+  "last_poll_hit": "2026-12-05T00:55:05+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -435,10 +435,10 @@
       "n": 3
     },
     ".ai-collab/reviews/R375.md": {
-      "blob": "ae4bef258d2cc85dacb9dcb0abc84f023e130272",
-      "at": "2026-12-05T00:48:57+00:00",
+      "blob": "5dd59d0505f9b7025cb1164b3247ebea14343e1f",
+      "at": "2026-12-05T00:55:05+00:00",
       "n": 0,
-      "first": "2026-12-05T00:48:57+00:00",
+      "first": "2026-12-05T00:55:05+00:00",
       "wh": "14da73c7fad7cd5bb7a347d7c0e5ebebd6f627f9",
       "sid": "3188621148ac"
     }
@@ -633,6 +633,11 @@
       "rid": "R369",
       "evidence": "fb2895a5 reports/R363~R368 head_commit PENDING→fadbd05b(R357~R366 일괄 구현 커밋 · 커밋 메시지로 확인) · commit_link verified · 커밋/전파 단계 분리 DONE 표기 · R367 최신 상태 줄에 f0a81e76·진실 게이트 연결",
       "at": "2026-12-05T00:47:23+00:00"
+    },
+    "c1b930bfbcd72ea3": {
+      "rid": "R371",
+      "evidence": "own-cleanup.py 재사용 · 2026-12-05 실측 TEMP 아래 b363*·acl363*·gate365* 잔여 0개 · 이 이름들은 KIT_TEMP_PREFIXES(기본 접두사)엔 없고 등록(own-artifacts)·만료 경로로만 정리 · 표적 시험 test_r258_own_cleanup.py 83건 중 링크(test_link_inside_temp_removed_without_following·test_r375e_resume_kept_when_link_target_changed)·경합(test_r375_recheck_",
+      "at": "2026-12-05T00:54:11+00:00"
     }
   },
   "review_items_seen": {

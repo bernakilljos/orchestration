@@ -17,11 +17,18 @@ from _common import Result, py_child_encoding, py_stdin_text
 _CODE = "import py_compile,sys; py_compile.compile(sys.argv[1], doraise=True); print('OK')"
 
 
-def _run(cmd, cwd):
+def _run(cmd, cwd, timeout=None):
     import subprocess
 
     # 원본: subprocess.run(..., text=True) - 부모(원본 프로세스) 의 기본 인코딩으로 자식 출력을 읽는다
-    p = subprocess.run(cmd, cwd=cwd, capture_output=True, shell=False)
+    # R375 리뷰(88f5b2c0 · 전파 솔루션 공통 대기): 종전 timeout 없음 → 대상의 tools/run_quick_tests.py 가 .py 편집마다
+    #   디스패처 상한(30+3초)까지 도구 호출을 붙잡고, 결과를 버린 뒤에도 자식이 남았다. subprocess.run 은 timeout 이면 자식을 종료한다.
+    #   시간 초과 = 종료 코드 None (호출부가 «미확인» 으로 표시 · PASS 아님)
+    try:
+        p = subprocess.run(cmd, cwd=cwd, capture_output=True, shell=False, timeout=timeout, stdin=subprocess.DEVNULL,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except subprocess.TimeoutExpired:
+        return None, "", f"시간 초과 {timeout}초"
     enc = py_child_encoding()
     return (p.returncode, p.stdout.decode(enc, "replace").replace("\r\n", "\n").strip(),
             p.stderr.decode(enc, "replace").replace("\r\n", "\n").strip())
@@ -56,7 +63,9 @@ def run(ctx):
             py_compile.compile(abs_path, doraise=True)
             rc = 0
         except Exception:
-            rc, _o, err = _run([sys.executable, "-c", _CODE, abs_path], cwd=project_dir)
+            rc, _o, err = _run([sys.executable, "-c", _CODE, abs_path], cwd=project_dir, timeout=15)
+            if rc is None:
+                rc = 1   # 문법 검사 자체가 시간 초과 = 실패로 되돌림 (통과로 보지 않음)
             if rc == 0:
                 err = ""
         if rc == 0:
@@ -71,8 +80,14 @@ def run(ctx):
         if rel_norm.startswith(core_prefixes):
             qt = os.path.join(project_dir, "tools", "run_quick_tests.py")
             if os.path.exists(qt):
-                rc2, out2, err2 = _run([sys.executable, qt], cwd=project_dir)
-                if rc2 == 0:
+                try:
+                    qt_sec = max(1.0, float(os.environ.get("QUICK_TESTS_TIMEOUT_SEC", "20")))
+                except ValueError:
+                    qt_sec = 20.0
+                rc2, out2, err2 = _run([sys.executable, qt], cwd=project_dir, timeout=qt_sec)
+                if rc2 is None:
+                    lines.append(f"[SKIP] quick_tests 시간 초과({qt_sec:g}초) — 결과 미확인 (통과 아님 · 커밋 전 회귀 게이트에서 확인)")
+                elif rc2 == 0:
                     lines.append("[OK] quick_tests OK")
                 else:
                     lines.append("[FAIL] quick_tests FAIL")

@@ -2330,3 +2330,33 @@ def test_r375_gate_loop_state_is_per_session(tmp_path):
     _gate(tmp_path, reqs, {"session_id": long_a, "stop_hook_active": False})
     _gate(tmp_path, reqs, {"session_id": long_b, "stop_hook_active": False})
     assert len(list(st.glob("stop-gate-loop-" + "x" * 40 + "-*.json"))) == 2
+
+
+def test_r375_post_write_quick_tests_timeout_reports_unverified(tmp_path, monkeypatch):
+    """R375 리뷰(88f5b2c0 · 전파 솔루션 공통 대기): .py 편집 후 대상의 tools/run_quick_tests.py 를 timeout 없이 기다리던 것 →
+    QUICK_TESTS_TIMEOUT_SEC 초과 = 자식 종료·«결과 미확인»(통과 아님) · 도구 호출을 상한 가까이 붙잡지 않음."""
+    import time as _t
+    import types
+    sys.path.insert(0, str(ROOT / ".claude" / "hooks" / "prompt"))
+    sys.path.insert(0, str(ROOT / ".claude" / "hooks" / "tool"))
+    try:
+        spec = importlib.util.spec_from_file_location("pwp_r375", ROOT / ".claude" / "hooks" / "tool" / "post_write_pycheck.py")
+        pw = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(pw)
+    finally:
+        sys.path.pop(0)
+        sys.path.pop(0)
+    (tmp_path / "tools").mkdir()
+    (tmp_path / "tools" / "run_quick_tests.py").write_text("import time\ntime.sleep(30)\n", encoding="utf-8")
+    (tmp_path / "tools" / "x.py").write_text("x = 1\n", encoding="utf-8")
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(tmp_path))
+    monkeypatch.setenv("QUICK_TESTS_TIMEOUT_SEC", "1")
+    raw = json.dumps({"tool_input": {"file_path": os.path.join("tools", "x.py")}})
+    ctx = types.SimpleNamespace(raw=raw, raw_bytes=raw.encode("utf-8"))
+    t0 = _t.monotonic()
+    res = pw.run(ctx)
+    took = _t.monotonic() - t0
+    out = json.loads(res.out)
+    assert took < 10, took                                                   # 30초 시험을 끝까지 기다리지 않음
+    assert "시간 초과" in out["systemMessage"] and "[OK] quick_tests" not in out["systemMessage"]
+    assert "[OK] py_compile OK" in out["systemMessage"]
