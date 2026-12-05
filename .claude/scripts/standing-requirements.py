@@ -111,24 +111,65 @@ def cmd_list(active_only: bool = False) -> int:
     return 0
 
 
+def _settings_chain() -> list:
+    """R375 합의 18: 설정 파일 우선순위 사슬 (높은 것부터) — 관리형(managed) > 프로젝트 local > 프로젝트 > 사용자.
+    관리형 경로는 하드코딩 X: 환경 변수 ORCH_MANAGED_SETTINGS 가 있으면 그것 · Windows = %ProgramFiles%\\ClaudeCode ·
+    macOS = /Library/Application Support/ClaudeCode · 그 밖 = /etc/claude-code (공식 문서 Settings files · managed-settings.json)."""
+    env = os.environ.get("ORCH_MANAGED_SETTINGS", "").strip()
+    if env:
+        managed = Path(env)
+    elif os.name == "nt":
+        managed = Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "ClaudeCode" / "managed-settings.json"
+    elif sys.platform == "darwin":
+        managed = Path("/Library/Application Support/ClaudeCode/managed-settings.json")
+    else:
+        managed = Path("/etc/claude-code/managed-settings.json")
+    return [("managed", managed), ("project-local", ROOT / ".claude" / "settings.local.json"),
+            ("project", ROOT / ".claude" / "settings.json"), ("user", Path.home() / ".claude" / "settings.json")]
+
+
+def resolve_setting(key: str) -> dict:
+    """설정 하나의 실제 적용 값과 출처·근거 사슬 — {'value','source','scope','chain':[{scope,file,status}],'errors':[...]}.
+    status = missing(파일 없음) · invalid(읽기/JSON 실패 · 객체 아님) · absent(키 없음) · set(값 있음).
+    상위 파일이 손상(invalid)이면 그 아래 값을 쓰더라도 errors 에 남긴다 — 실제 Claude Code 가 손상 파일을 어떻게 다루는지와 다를 수 있어
+    «하위 값 = 실제 적용» 으로 단정하지 않게 (종전: 손상 파일을 조용히 건너뜀)."""
+    out = {"key": key, "value": None, "source": None, "scope": None, "chain": [], "errors": []}
+    for scope, p in _settings_chain():
+        ent = {"scope": scope, "file": str(p)}
+        if not p.exists():
+            ent["status"] = "missing"
+        else:
+            try:
+                d = json.loads(p.read_text(encoding="utf-8"))
+                if not isinstance(d, dict):
+                    raise ValueError("객체 아님")
+            except Exception as e:  # noqa: BLE001
+                ent["status"] = "invalid"
+                out["errors"].append(f"{scope} 설정 손상({type(e).__name__}) — 그 아래 값은 실제 적용과 다를 수 있음")
+                out["chain"].append(ent)
+                continue
+            if key in d and out["source"] is None:
+                ent["status"] = "set"
+                out.update({"value": d[key], "source": str(p), "scope": scope})
+            else:
+                ent["status"] = "set(가려짐)" if key in d else "absent"
+        out["chain"].append(ent)
+    return out
+
+
 def _effective_setting(key: str):
-    """§84 Claude Code 공식 설정 우선순위로 실제 적용 값 — .claude/settings.local.json > .claude/settings.json >
-    ~/.claude/settings.json (code.claude.com/docs/en/settings.md · Settings precedence). (값, 파일) · 없으면 (None, None)."""
-    for p in (ROOT / ".claude" / "settings.local.json", ROOT / ".claude" / "settings.json",
-              Path.home() / ".claude" / "settings.json"):
-        try:
-            d = json.loads(p.read_text(encoding="utf-8"))
-        except Exception:
-            continue
-        if isinstance(d, dict) and key in d:
-            return d[key], str(p)
-    return None, None
+    """§84 실제 적용 값 (값, 파일) · 없으면 (None, None) — 정본 resolve_setting (관리형 포함 우선순위 · 손상 상위 파일은 errors)."""
+    r = resolve_setting(key)
+    return r["value"], r["source"]
 
 
 def _effective_setting_ok(r: dict) -> str:
-    val, _src = _effective_setting(r.get("setting_key", ""))
+    res = resolve_setting(r.get("setting_key", ""))
+    src_i = next((i for i, e in enumerate(res["chain"]) if e["status"] == "set"), len(res["chain"]))
+    if any(e["status"] == "invalid" for e in res["chain"][:src_i]):
+        return "UNKNOWN"                               # 합의 18: 출처보다 위 설정 손상 = 실제 적용값 확정 불가 (PASS 로 세지 않음)
     want = str(r.get("expect", ""))
-    return "PASS" if val is not None and str(val).strip().lower() == want.strip().lower() else "FAIL"
+    return "PASS" if res["value"] is not None and str(res["value"]).strip().lower() == want.strip().lower() else "FAIL"
 
 
 def _verify(r: dict) -> "str":
@@ -421,7 +462,12 @@ def main() -> int:
     p_res.add_argument("rid")
     p_dis = sub.add_parser("disable")
     p_dis.add_argument("rid")
+    p_eff = sub.add_parser("effective")              # 합의 18: 설정 하나의 실제 적용 값·출처·사슬·오류
+    p_eff.add_argument("key")
     args = ap.parse_args()
+    if args.op == "effective":
+        print(json.dumps(resolve_setting(args.key), ensure_ascii=False, indent=1))
+        return 0
     if args.op == "add":
         return cmd_add(args.rid, args.rtype, args.rule, args.verify_pattern, args.verify_target)
     if args.op == "list":

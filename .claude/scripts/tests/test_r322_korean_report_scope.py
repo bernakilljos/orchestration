@@ -113,3 +113,34 @@ def test_loop_prompt_is_not_a_user_request():
     assert m._is_system_notification("[LOOP] ai-collab 5분 주기 확인 — poll 실행 · 새 파일이면 주기 작업 해제")
     assert not m._is_system_notification("ai-collab poll 실행하고 주기 작업 해제해")
     assert not m._is_system_notification("[LOOP]없이 붙은 글")
+
+
+def test_r375_18_resolve_setting_precedence_managed_invalid_and_unknown(tmp_path, monkeypatch):
+    """사용자 합의 18: 실제 적용 값 = 관리형 > 프로젝트 local > 프로젝트 > 사용자 · 출처·사슬 표시 ·
+    출처보다 위 파일이 손상되면 errors 와 effective_setting 판정 UNKNOWN (조용히 건너뛰어 PASS 로 세지 않음)."""
+    import json as _j
+    m = _m()
+    proj = tmp_path / "proj"
+    (proj / ".claude").mkdir(parents=True)
+    home = tmp_path / "home"
+    (home / ".claude").mkdir(parents=True)
+    managed = tmp_path / "managed-settings.json"
+    monkeypatch.setattr(m, "ROOT", proj)
+    monkeypatch.setattr(m.Path, "home", classmethod(lambda cls: home))
+    monkeypatch.setenv("ORCH_MANAGED_SETTINGS", str(managed))
+    (home / ".claude" / "settings.json").write_text(_j.dumps({"language": "English"}), encoding="utf-8")
+    (proj / ".claude" / "settings.json").write_text(_j.dumps({"language": "Korean"}), encoding="utf-8")
+    r = m.resolve_setting("language")
+    assert (r["value"], r["scope"]) == ("Korean", "project") and [e["status"] for e in r["chain"]] == ["missing", "missing", "set", "set(가려짐)"]
+    managed.write_text(_j.dumps({"language": "Japanese"}), encoding="utf-8")
+    assert m.resolve_setting("language")["scope"] == "managed"                              # 관리형 최우선
+    managed.unlink()
+    (proj / ".claude" / "settings.local.json").write_text("{깨짐", encoding="utf-8")
+    r = m.resolve_setting("language")
+    assert r["value"] == "Korean" and r["errors"] and r["chain"][1]["status"] == "invalid"
+    assert m._effective_setting_ok({"setting_key": "language", "expect": "Korean"}) == "UNKNOWN"   # 위 파일 손상 = 확정 불가
+    (proj / ".claude" / "settings.local.json").write_text("[]", encoding="utf-8")            # 객체 아님도 손상
+    assert m.resolve_setting("language")["chain"][1]["status"] == "invalid"
+    (proj / ".claude" / "settings.local.json").unlink()
+    assert m._effective_setting_ok({"setting_key": "language", "expect": "Korean"}) == "PASS"
+    assert m._effective_setting("language") == ("Korean", str(proj / ".claude" / "settings.json"))
