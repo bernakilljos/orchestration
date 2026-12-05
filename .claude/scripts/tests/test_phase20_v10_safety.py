@@ -2446,3 +2446,13 @@ def test_r375_merge_settings_replaces_direct_statusline_but_keeps_user_command()
     out = m.merge_settings(kit, {"hooks": {}, "statusLine": dict(wrap)}, rep)
     assert out["statusLine"] == wrap and not any("statusLine" in r for r in rep)                     # 이미 같음 → 보고 없음
     assert m.merge_settings(kit, out, []) == out
+    # R375 리뷰(2d347bf2): 옛 전역 경로가 들어간 «복합 명령» 은 사용자 명령 = 보존 (종전 부분 문자열 분기는 교체했다) ·
+    #   교체할 때 사용자가 둔 비명령 설정(padding 등)은 남기고 kit 의 command·type·refreshInterval 만 덮는다
+    compound = {"type": "command", "command": "python .claude/statusline_context.py && echo mine"}
+    assert m.merge_settings(kit, {"hooks": {}, "statusLine": compound}, [])["statusLine"] == compound
+    assert m._statusline_cmd_form("python .claude/statusline_context.py") == "legacy"
+    assert m._statusline_cmd_form("python3 -X utf8 /home/u/.claude/statusline_context.py") == "legacy"
+    assert m._statusline_cmd_form(compound["command"]) == ""
+    extra = {"type": "command", "command": 'python -X utf8 "$CLAUDE_PROJECT_DIR/.claude/scripts/statusline_context.py"', "padding": 1, "refreshInterval": 5}
+    out = m.merge_settings(kit, {"hooks": {}, "statusLine": extra}, [])["statusLine"]
+    assert out == {**wrap, "padding": 1}, out                                                        # kit 값 우선 · 사용자 추가 키 보존
