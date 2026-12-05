@@ -218,3 +218,56 @@ def test_r375_83_bundled_excluded_from_all_counts_glob_exact_and_decl_issues(tmp
     sc = dp["classification"]["scan"]
     assert sc["declared_issues"] and sc["complete"] is False
     assert any(w["id"] == "W9" and "하위 모듈 선언 확인 불가" in w["step"] for w in dp["wbs"])
+
+
+# ── R375 합의 17: 분석 지문 공유 (변경 시만 다시 분석) ─────────────────────────────
+import pytest  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _isolated_cache(tmp_path_factory, monkeypatch):
+    monkeypatch.setattr(td, "CACHE_DIR", tmp_path_factory.mktemp("classify_cache"))   # 대상 스냅샷 범위 밖      # 실제 kit state 에 쓰지 않음
+    monkeypatch.delenv("ORCH_TECH_CACHE", raising=False)
+
+
+def test_r375_17_fingerprint_reuse_and_invalidation(tmp_path, monkeypatch):
+    p = tmp_path / "proj"
+    _w(p, "pyproject.toml", "[project]\nname='x'\n[project.scripts]\nx='x:main'\n")
+    _w(p, "x.py", "def main():\n    pass\n")
+    before = _snap(p)
+    r1 = td.classify_product_cached(str(p))
+    assert r1["cache"] == "miss" and r1["kind"] == "cli"
+    calls = []
+    real = td.classify_product
+    monkeypatch.setattr(td, "classify_product", lambda pp: calls.append(pp) or real(pp))
+    r2 = td.classify_product_cached(str(p))
+    assert r2["cache"] == "hit" and r2["kind"] == "cli" and r2["fingerprint"] == r1["fingerprint"] and calls == []
+    assert td.product_plan(str(p))["classification"]["cache"] == "hit"                   # 소비자(plan)도 공유
+    assert _snap(p) == before                                                            # 대상에 쓰지 않음
+    _w(p, "server.py", "from fastapi import FastAPI\napp = FastAPI()\n")                # 파일 추가 = 지문 변경
+    r3 = td.classify_product_cached(str(p))
+    assert r3["cache"] == "miss" and r3["fingerprint"] != r1["fingerprint"] and calls
+    # override 내용 변경(파일 크기 같게) = 지문 변경
+    _w(p, ".claude/product-profile.json", json.dumps({"kind": "web"}))
+    r4 = td.classify_product_cached(str(p))
+    _w(p, ".claude/product-profile.json", json.dumps({"kind": "cli"}))
+    r5 = td.classify_product_cached(str(p))
+    assert r4["kind"] == "web" and r5["kind"] == "cli" and r5["cache"] == "miss"
+    # 깨진 캐시 = 다시 분석 (예외 X) · 끄기
+    for f in td.CACHE_DIR.glob("*.json"):
+        f.write_text("{깨짐", encoding="utf-8")
+    assert td.classify_product_cached(str(p))["cache"] == "miss"
+    monkeypatch.setenv("ORCH_TECH_CACHE", "0")
+    assert td.classify_product_cached(str(p))["cache"] == "off"
+    assert not list(td.CACHE_DIR.glob("*.tmp")) and not list(td.CACHE_DIR.glob(".*.tmp"))
+
+
+def test_r375_17_incomplete_scan_not_cached(tmp_path, monkeypatch):
+    p = tmp_path / "big"
+    for i in range(6):
+        _w(p, f"m{i}.md", "# 문서\n")
+    monkeypatch.setattr(td, "WALK_LIMIT", 3)                                             # 상한 도달 = 불완전
+    r1 = td.classify_product_cached(str(p))
+    assert r1["scan"]["truncated"] and r1["cache"] == "miss"
+    assert td.classify_product_cached(str(p))["cache"] == "miss"                        # 불완전 판정은 굳히지 않음
+    assert not list(td.CACHE_DIR.glob("*.json"))

@@ -774,6 +774,70 @@ def classify_product(project_path: str) -> Dict[str, Any]:
     return out
 
 
+CACHE_DIR = STATE_DIR / "classify-cache"
+
+
+def _classify_fingerprint(pp: Path) -> str:
+    """R375 합의 17: 분류 입력 지문 — 탐색 범위(같은 _walk_files·상한) 파일의 상대 경로·크기·수정 시각 + override 내용 + 엔진 소스 해시 + 상한값.
+    하나라도 바뀌면 지문이 달라져 다시 분석 (내용만 바뀌고 크기·시각이 같으면 놓칠 수 있음 → 수정 시각 ns 포함). 탐색 오류는 지문에 포함(재사용 X)."""
+    import hashlib
+    h = hashlib.sha256()
+    try:
+        h.update(Path(__file__).read_bytes())
+    except OSError:
+        h.update(b"engine?")
+    h.update(f"{WALK_LIMIT}|{READ_LIMIT}".encode())
+    st: Dict[str, Any] = {}
+    for f in _walk_files(pp, stats=st):
+        try:
+            s = f.stat()
+            h.update(f"{f.relative_to(pp).as_posix()}\0{s.st_size}\0{s.st_mtime_ns}\n".encode("utf-8", "replace"))
+        except OSError:
+            h.update(f"{f}\0stat-fail\n".encode("utf-8", "replace"))
+    h.update(f"T{st.get('truncated')}E{st.get('walk_errors')}".encode())
+    for extra in (pp / OVERRIDE_FILE, *[pp / m for m in _MANIFESTS], *sorted(pp.glob("*.sln")), pp / "settings.gradle", pp / "settings.gradle.kts"):
+        try:
+            h.update(extra.name.encode() + b"=" + extra.read_bytes())      # 루트 선언·override 는 내용까지 (크기 같은 수정도 잡음)
+        except OSError:
+            h.update(extra.name.encode() + b"=-")
+    return h.hexdigest()[:32]
+
+
+def classify_product_cached(project_path: str) -> Dict[str, Any]:
+    """R375 합의 17: 같은 지문이면 저장된 분류 결과 재사용 (변경 시만 다시 분석) · 결과에 cache = hit|miss|off 와 지문 표시.
+    저장 = 프로젝트 경로별 1개 파일(원자 교체) · 깨진 캐시·다른 경로·다른 지문 = 다시 분석 · ORCH_TECH_CACHE=0 = 끔.
+    탐색이 불완전(scan.complete=False)한 결과는 저장하지 않는다 (불완전 판정을 굳히지 않음)."""
+    import hashlib
+    pp = Path(project_path).resolve()
+    if os.environ.get("ORCH_TECH_CACHE", "1") == "0" or not pp.is_dir():
+        r = classify_product(project_path)
+        r["cache"] = "off"
+        return r
+    fp = _classify_fingerprint(pp)
+    cf = CACHE_DIR / (hashlib.sha256(str(pp).lower().encode("utf-8")).hexdigest()[:24] + ".json")
+    try:
+        d = json.loads(cf.read_text(encoding="utf-8"))
+        if isinstance(d, dict) and d.get("fp") == fp and d.get("path") == str(pp) and isinstance(d.get("result"), dict):
+            r = d["result"]
+            r["cache"], r["fingerprint"] = "hit", fp
+            return r
+    except (OSError, ValueError):
+        pass
+    r = classify_product(project_path)
+    r["fingerprint"] = fp
+    if r.get("ok") and (r.get("scan") or {}).get("complete"):
+        try:
+            CACHE_DIR.mkdir(parents=True, exist_ok=True)
+            tmp = cf.with_name(f".{cf.name}.{os.getpid()}.tmp")
+            tmp.write_text(json.dumps({"fp": fp, "path": str(pp), "saved": datetime.now().isoformat(timespec="seconds"),
+                                       "result": r}, ensure_ascii=False), encoding="utf-8")
+            os.replace(tmp, cf)
+        except OSError:
+            pass
+    r["cache"] = "miss"
+    return r
+
+
 def _read_override(pp: Path) -> Dict[str, Any]:
     f = pp / OVERRIDE_FILE
     try:
@@ -818,7 +882,7 @@ _WBS = (
 
 def product_plan(project_path: str) -> Dict[str, Any]:
     """dry-run 계획 — 분류 → 적용 지표(적용/비적용 사유 · 값 UNKNOWN) → 형태별 WBS. 대상에 아무것도 쓰지 않는다 (멱등)."""
-    c = classify_product(project_path)
+    c = classify_product_cached(project_path)            # 합의 17: 지문 같으면 분류 재사용
     if not c.get("ok"):
         return {"ok": False, "classification": c}
     ex = set(_read_override(Path(c["path"])).get("exclude", []))
