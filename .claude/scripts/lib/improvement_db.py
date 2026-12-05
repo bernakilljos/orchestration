@@ -682,6 +682,53 @@ def import_artifacts(c: sqlite3.Connection, incoming: Path, rejected_dir: Option
     return out
 
 
+KNOWLEDGE_INCOMING = "knowledge/incoming"   # 정본 저장소 안 경량 산물 경로 (원본 DB·전체 로그 push X)
+
+
+def stage_outbox(outbox: Path, repo: Path, tid: str = "") -> dict:
+    """41~43: 로컬 대기열 산물 → 정본 저장소 작업 트리 knowledge/incoming/<대상 ID>/ 로 복사 (원자 교체 · 이미 같은 내용이면 건너뜀).
+    push 는 이 함수 밖 — 기존 GitHub 전파(일반 push · 승인 경계 그대로)로. 송신 완료는 ack_outbox 가 원격 트리에서 확인한 뒤에만."""
+    out = {"staged": 0, "same": 0}
+    ob = Path(outbox)
+    dst = Path(repo) / KNOWLEDGE_INCOMING / (tid or target_id())
+    for f in sorted(ob.glob("*.json")):
+        d = dst / f.name
+        data = f.read_bytes()
+        if d.exists() and d.read_bytes() == data:
+            out["same"] += 1
+            continue
+        d.parent.mkdir(parents=True, exist_ok=True)
+        tmp = d.with_name(d.name + ".tmp")
+        tmp.write_bytes(data)
+        os.replace(tmp, d)
+        out["staged"] += 1
+    return out
+
+
+def ack_outbox(outbox: Path, repo: Path, tid: str = "", remote_ref: str = "origin/main") -> dict:
+    """41~43: 원격 정본 트리(remote_ref)에 같은 내용의 산물이 실제로 있으면 그때만 outbox/sent/ 로 옮김 (체크포인트 = 마지막 성공 ACK).
+    원격 확인 실패(없음·다른 내용·git 오류) = 그대로 남김 → 다음 가동/연결 때 다시 (누락분만 · 멱등)."""
+    import subprocess
+    out = {"acked": 0, "pending": 0}
+    ob = Path(outbox)
+    rel_dir = f"{KNOWLEDGE_INCOMING}/{tid or target_id()}"
+    for f in sorted(ob.glob("*.json")):
+        try:
+            r = subprocess.run(["git", "-C", str(repo), "show", f"{remote_ref}:{rel_dir}/{f.name}"], capture_output=True, timeout=30,
+                               creationflags=0x08000000 if os.name == "nt" else 0)
+            ok = r.returncode == 0 and r.stdout == f.read_bytes()
+        except (OSError, subprocess.SubprocessError):
+            ok = False
+        if not ok:
+            out["pending"] += 1
+            continue
+        sent = ob / "sent"
+        sent.mkdir(exist_ok=True)
+        os.replace(f, sent / f.name)
+        out["acked"] += 1
+    return out
+
+
 # ── RAG 검색 ───────────────────────────────────────────────────────────────────────
 
 def _fts_query(q: str) -> str:

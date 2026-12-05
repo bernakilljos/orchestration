@@ -543,3 +543,38 @@ def test_37_40_import_untrusted_candidates_only_dedupe_conflict_reject(tmp_path,
     assert len(list((tmp_path / "rejected").glob("*.reason.txt"))) == 3 and len(list(inc.glob("*.json"))) == 2
     assert m.import_artifacts(cb, inc, rejected_dir=tmp_path / "rejected")["duplicate"] == 2   # 멱등
     cb.close()
+
+
+def test_41_43_stage_and_ack_only_after_remote_has_same_content(tmp_path, monkeypatch):
+    """41~43: 대기열 → 저장소 knowledge/incoming/<대상> 복사 · 원격(origin/main)에 같은 내용이 커밋·push 되기 전엔 ACK X(대기 유지) ·
+    push 뒤에만 sent/ 로 · 재실행 멱등 · 원격 내용이 다르면 ACK X."""
+    import subprocess as sp
+    m, p = _m(), _db(tmp_path, monkeypatch)
+    c = m.connect(p)
+    a, _ = m.add_improvement(c, "송신 시험 지식", "", "방법", "")
+    m.set_result(c, a, "verified", after_ref="r", evidence_sha="abcdef1")
+    ob = tmp_path / "outbox"
+    m.export_artifacts(c, ob, tid="pcX")
+    c.close()
+    remote = tmp_path / "remote.git"
+    work = tmp_path / "work"
+    g = lambda *a, cwd=None: sp.run(["git", *a], cwd=str(cwd) if cwd else None, capture_output=True, text=True, check=True)   # noqa: E731
+    g("init", "-q", "--bare", "-b", "main", str(remote))
+    g("clone", "-q", str(remote), str(work))
+    for k, v in (("user.email", "t@example.invalid"), ("user.name", "t")):
+        g("config", k, v, cwd=work)
+    (work / "README").write_text("x", encoding="utf-8")
+    g("add", "README", cwd=work)
+    g("commit", "-qm", "init", cwd=work)
+    g("push", "-q", "origin", "main", cwd=work)
+    assert m.stage_outbox(ob, work, tid="pcX")["staged"] == 1
+    assert m.stage_outbox(ob, work, tid="pcX")["same"] == 1
+    assert m.ack_outbox(ob, work, tid="pcX") == {"acked": 0, "pending": 1}             # 커밋 전 = 대기
+    g("add", "knowledge", cwd=work)
+    g("commit", "-qm", "knowledge", cwd=work)
+    assert m.ack_outbox(ob, work, tid="pcX")["pending"] == 1                           # 로컬 커밋만 = 원격 아님 → 대기
+    g("push", "-q", "origin", "main", cwd=work)
+    g("fetch", "-q", cwd=work)
+    assert m.ack_outbox(ob, work, tid="pcX") == {"acked": 1, "pending": 0}             # 원격 확인 뒤 ACK
+    assert len(list((ob / "sent").glob("*.json"))) == 1 and not list(ob.glob("*.json"))
+    assert m.ack_outbox(ob, work, tid="pcX") == {"acked": 0, "pending": 0}             # 멱등
