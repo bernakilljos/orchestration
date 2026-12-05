@@ -214,34 +214,57 @@ def _fts_sync(c: sqlite3.Connection, iid: int) -> None:
 _SHA_RX = re.compile(r"\b[0-9a-f]{7,40}\b")
 
 
-def ingest_problem_solutions(c: sqlite3.Connection, orca_db: Path, limit: int = 5000) -> dict:
+def _tier_mod():
+    hp = str(_LIB.parents[1] / "hooks" / "prompt")
+    if hp not in sys.path:
+        sys.path.insert(0, hp)
+    import _common   # 경험 등급 정본 (경험 주입·lookup_history·promote 와 같은 계약)
+    return _common
+
+
+def ingest_problem_solutions(c: sqlite3.Connection, orca_db: Path, limit: int = 5000, outcomes_of=None) -> dict:
     """orca.db problem_solutions → improvements (사용자 합의 30) — orca.db 는 읽기 전용(mode=ro)으로만 연다(핵심 이력 정본 불변).
-    verified=1 이고 해결 글·실행 명령에 커밋 SHA 가 있으면 verified(증거 SHA·출처 기록) · 그 밖은 proposed(미검증 분리) ·
-    출처 source_ref = 'orca:problem_solutions:<id>' 유일 → 다시 돌려도 중복 0 · 텍스트는 비밀 가림. 반환 {'seen','added','verified','skipped'}."""
+    등급은 기존 정본 _common.experience_tier 그대로 (12-05 실측: 날 칸 verified 는 수동 등재만 켜져 139건 중 0 —
+    정본 판정 = 근거 + 다른 세션의 근거 있는 성공 기록 · 날 칸을 따로 읽으면 정본 우회):
+      verified → verified (증거 = 해결 글·명령의 커밋 SHA 또는 결과 기록 참조) · evidence/candidate → proposed(미검증 분리 · 추천 X) ·
+      None(붙여 넣은 원문 등) → 가져오지 않음. 출처 source_ref = 'orca:problem_solutions:<id>' 유일 → 재실행 중복 0 · 비밀 가림.
+    outcomes_of(eid) → 결과 기록 목록 (시험용 주입 · 기본 = 정본이 experience-outcomes.jsonl 에서 읽음).
+    반환 {'seen','added','verified','evidence','candidate','excluded','skipped'}."""
+    cm = _tier_mod()
     src = sqlite3.connect(f"file:{Path(orca_db).as_posix()}?mode=ro", uri=True, timeout=5)
-    out = {"seen": 0, "added": 0, "verified": 0, "skipped": 0}
+    out = {"seen": 0, "added": 0, "verified": 0, "evidence": 0, "candidate": 0, "excluded": 0, "skipped": 0}
     try:
-        rows = src.execute("SELECT id, problem, category, approach, solution, commands_run, files_modified, verified "
+        have = {r[1] for r in src.execute("PRAGMA table_info(problem_solutions)")}
+        col = lambda n, d="NULL": n if n in have else d   # noqa: E731 — 옛 스키마 호환
+        rows = src.execute(f"SELECT id, problem, category, approach, solution, commands_run, files_modified, verified, "
+                           f"{col('apply_count', '0')}, {col('experience_type')}, {col('session_id')} "
                            "FROM problem_solutions ORDER BY id LIMIT ?", (int(limit),)).fetchall()
     finally:
         src.close()
-    for (pid, problem, cat, approach, solution, cmds, files, ver) in rows:
+    for (pid, problem, cat, approach, solution, cmds, files, ver, applied, etype, sess) in rows:
         out["seen"] += 1
         ref = f"orca:problem_solutions:{pid}"
         if c.execute("SELECT 1 FROM improvements WHERE source_ref=?", (ref,)).fetchone():
             out["skipped"] += 1
             continue
+        kw = {"eid": pid, "origin_session": sess}
+        if outcomes_of is not None:
+            kw["outcomes"] = outcomes_of(pid)
+        tier = cm.experience_tier(ver, problem, solution, files or "", cmds or "", applied or 0, etype, **kw)
+        if tier is None:
+            out["excluded"] += 1
+            continue
+        out[tier] += 1
         m = _SHA_RX.search(f"{solution or ''} {cmds or ''}")
-        verified = bool(ver) and m is not None
+        verified = tier == "verified"
         cur = c.execute("INSERT INTO improvements (created_at, title, hypothesis, method, conditions, status, effect, evidence_sha, "
                         "verified_at, reason, source_ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                        (_now(), _clean(_norm(problem), 300), _clean(approach), _clean(solution), _clean(f"category={cat or ''} files={files or ''}", 500),
-                         "verified" if verified else "proposed", _clean(solution, 500), m.group(0) if verified else None,
-                         _now() if verified else None,
-                         "기존 이력에서 가져옴 — " + ("검증 표시+커밋 SHA" if verified else "미검증(검증 표시 또는 SHA 없음)"), ref))
+                        (_now(), _clean(_norm(problem), 300), _clean(approach), _clean(solution),
+                         _clean(f"category={cat or ''} files={files or ''}", 500), "verified" if verified else "proposed",
+                         _clean(solution, 500), (m.group(0) if m else f"outcome:{pid}") if verified else None,
+                         _now() if verified else None, f"기존 이력 등급 정본 = {tier}", ref))
         _fts_sync(c, cur.lastrowid)
         out["added"] += 1
-        out["verified"] += verified
     c.commit()
     return out
 

@@ -202,28 +202,37 @@ def test_27_concurrent_writers_unique_contiguous_day_seq(tmp_path, monkeypatch):
 
 
 def test_30_ingest_problem_solutions_readonly_dedupe_verified_split_and_no_evidence_note(tmp_path, monkeypatch):
-    """30: 기존 이력(orca.db problem_solutions) -> 개선 DB · 원본 읽기 전용(바이트 불변) · verified+SHA 만 verified ·
+    """30: 기존 이력(orca.db problem_solutions) -> 개선 DB · 원본 읽기 전용(바이트 불변) · 등급 = 기존 정본 experience_tier
+    (근거 + 다른 세션의 근거 있는 성공 기록만 verified · 수동 verified 깃발만으로는 X) ·
     나머지 proposed(미검증 분리 · 추천 X) · 재실행 중복 0 · 비밀 가림 · 검색 없음 = 근거 부족 표시."""
     import hashlib
     m, p = _m(), _db(tmp_path, monkeypatch)
     orca = tmp_path / "orca.db"
     s = sqlite3.connect(str(orca))
     s.execute("CREATE TABLE problem_solutions (id INTEGER PRIMARY KEY, problem TEXT, category TEXT, approach TEXT, solution TEXT, "
-              "commands_run TEXT, files_modified TEXT, verified INTEGER)")
-    s.execute("INSERT INTO problem_solutions VALUES (1, '훅 DB 잠금 지연', 'perf', '스풀', '고침 c4f11ce3 커밋', 'git log', 'state_db.py', 1)")
-    s.execute("INSERT INTO problem_solutions VALUES (2, '검증 없는 해결', 'x', 'a', '그냥 고침', '', '', 0)")
-    s.execute("INSERT INTO problem_solutions VALUES (3, '검증 표시만', 'x', 'a', 'SHA 없음', '', '', 1)")
-    s.execute("INSERT INTO problem_solutions VALUES (4, '토큰 노출 ghp_" + "B" * 30 + "', 'sec', 'a', 'b', '', '', 0)")
+              "commands_run TEXT, files_modified TEXT, verified INTEGER, apply_count INTEGER, experience_type TEXT, session_id TEXT)")
+    s.execute("INSERT INTO problem_solutions VALUES (1, '훅 DB 잠금 지연', 'perf', '스풀', '고침 c4f11ce3 커밋', 'git log', "
+              "'.claude/scripts/lib/state_db.py', 1, 2, NULL, 'S-A')")
+    s.execute("INSERT INTO problem_solutions VALUES (2, '검증 없는 해결', 'x', 'a', '그냥 고침', '', '', 0, 0, NULL, 'S-A')")
+    s.execute("INSERT INTO problem_solutions VALUES (3, '검증 표시만', 'x', 'a', '수동 깃발만 있음 c4f11ce3', '', "
+              "'.claude/scripts/lib/state_db.py', 1, 0, NULL, 'S-A')")
+    s.execute("INSERT INTO problem_solutions VALUES (4, '토큰 노출 ghp_" + "B" * 30 + "', 'sec', 'a', 'b 해결', '', '', 0, 0, NULL, 'S-A')")
     s.commit()
     s.close()
     before = hashlib.sha256(orca.read_bytes()).hexdigest()
     c = m.connect(p)
-    r = m.ingest_problem_solutions(c, orca)
-    assert r == {"seen": 4, "added": 4, "verified": 1, "skipped": 0}
-    assert m.ingest_problem_solutions(c, orca) == {"seen": 4, "added": 0, "verified": 0, "skipped": 4}   # 중복 0
+    cm = m._tier_mod()
+    fp1 = cm.content_fingerprint("고침 c4f11ce3 커밋", ".claude/scripts/lib/state_db.py", "git log")
+
+    def outcomes(eid):                                                     # 다른 세션(S-B)의 근거 있는 성공 = 1번만
+        return [{"fingerprint": fp1, "result": "success", "evidence": "test 3/3", "session_id": "S-B"}] if eid == 1 else []
+    r = m.ingest_problem_solutions(c, orca, outcomes_of=outcomes)
+    assert r["seen"] == 4 and r["verified"] == 1 and r["added"] + r["excluded"] == 4 and r["skipped"] == 0
+    r2 = m.ingest_problem_solutions(c, orca, outcomes_of=outcomes)
+    assert r2["added"] == 0 and r2["skipped"] == r["added"]                                          # 중복 0
     assert hashlib.sha256(orca.read_bytes()).hexdigest() == before                                   # 원본 불변
     st = dict(c.execute("SELECT source_ref, status FROM improvements").fetchall())
-    assert st["orca:problem_solutions:1"] == "verified" and st["orca:problem_solutions:3"] == "proposed"
+    assert st["orca:problem_solutions:1"] == "verified" and st["orca:problem_solutions:3"] == "proposed"   # 수동 깃발만 = 미검증
     assert "ghp_" not in " ".join(x[0] for x in c.execute("SELECT title FROM improvements"))
     hit = m.search(c, "훅 DB 잠금 지연")
     assert [x["source_ref"] for x in hit["recommend"]] == ["orca:problem_solutions:1"] and hit["recommend"][0]["evidence_sha"] == "c4f11ce3"
