@@ -621,7 +621,7 @@
     ".ai-collab/requests/R373.md": "f1529c24dfdc67a96c1ed2e4781332266c07bc5c",
     ".ai-collab/requests/R374.md": "3ca10879f47f7100057810cf1929987bc8bb7c51"
   },
-  "last_poll_hit": "2026-12-06T12:30:41+00:00",
+  "last_poll_hit": "2026-12-06T13:21:52+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -696,9 +696,12 @@
       "n": 0
     },
     ".ai-collab/reviews/R369.md": {
-      "blob": "f2fb150ad65b5c9f23d31bc656351e1a48bab3ee",
-      "at": "2026-11-26T14:56:12+00:00",
-      "n": 2
+      "blob": "c3fc0440f9f804d18e0a30f34098c14a1d2c3dbf",
+      "at": "2026-12-06T13:21:52+00:00",
+      "n": 0,
+      "first": "2026-12-06T13:21:52+00:00",
+      "wh": "8524041ed77846bf56cfd550d6c0650d48cb9c27",
+      "sid": "3188621148ac"
     },
     ".ai-collab/reviews/R371.md": {
       "blob": "45bc8ef8c382dc40747131a39fcdb3e5a9061a0e",
@@ -914,6 +917,11 @@
       "rid": "R375",
       "evidence": "ChatGPT 개별 독립 판정 9c932e07 (CLOSURE-INDIVIDUAL-4c2cd07f3860f466 · ai-collab-approval verdict approved · evidence_sha 8524041e = 보고 head · 구현·표적시험 verified · review-approvals 판정 통과) · 작업 SHA 1e5a5b83 · 자동 적용 OFF 유지 · 수동 완료 경로",
       "at": "2026-12-06T11:29:39+00:00"
+    },
+    "4ab26a34bf98779b": {
+      "rid": "R369",
+      "evidence": "ChatGPT 개별 독립 판정 3c88aeca (CLOSURE-INDIVIDUAL-4ab26a34bf98779b · ai-collab-approval verdict approved · evidence_sha 70c34eca · CI증거없음표기·게이트로그재사용 verified · review-approvals 판정 통과) · 자동 적용 OFF 유지 · 수동 완료 경로",
+      "at": "2026-12-06T13:22:18+00:00"
     }
   },
   "review_items_seen": {
