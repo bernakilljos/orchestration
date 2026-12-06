@@ -405,8 +405,12 @@ def cmd_report(rid: str, base: str = "", status: str = "", head_override: str = 
     # 원장 ID 그대로(R589) 또는 외부 지시서 ID 를 desc 머리에 "[L001] …" 로 적어 등록한 원장 항목 (2026-11-25)
     # 12-06 R369·R371 미등록 원인: 원장 번호(로컬 프롬프트 자동 번호)와 협업 요청 번호가 같은데 내용이 다른 «ID 충돌» →
     #   명시 연결(desc 머리 [R369])을 같은 번호 항목보다 먼저 쓴다 (명시가 없으면 종전대로 같은 번호)
-    req = next((r for r in reqs if re.match(r"^\s*\[" + re.escape(rid) + r"\]", r.get("desc") or "")), None) \
-        or next((r for r in reqs if r.get("id") == rid), None)
+    explicit = [r for r in reqs if re.match(r"^\s*\[" + re.escape(rid) + r"\]", r.get("desc") or "")]
+    if len(explicit) > 1:                              # c0f93818: 명시 연결 중복 = 모호 — 같은 번호 fallback 으로 추측하지 않음
+        print(f"[ai-collab] 원장 명시 연결 [{rid}] 이 {len(explicit)}건 — 모호해서 등록 거부 ("
+              + ", ".join(str(r.get("id")) for r in explicit[:5]) + ")", file=sys.stderr)
+        return 2
+    req = explicit[0] if explicit else next((r for r in reqs if r.get("id") == rid), None)
     if req is None:
         print(f"[ai-collab] 원장에 없는 요청: {rid} (원장 id 또는 desc 머리 [{rid}])", file=sys.stderr)
         return 2
@@ -520,7 +524,8 @@ def cmd_report(rid: str, base: str = "", status: str = "", head_override: str = 
              f"# {rid} 작업 보고", "", f"- 요청 요약: {desc[:240]}", f"- 상태: {status}",
              f"- 근거(원장): {(req.get('evidence') or '기록 없음')[:600]}", "",
              "## 커밋", *[f"- {c}" for c in commits], "", "## 변경 파일", *[f"- `{f}`" for f in files], "",
-             "## 시험", f"- 회귀 게이트: {gate.get('status', '미실행')} · {str(gate.get('summary') or '').strip('= ')[:120]}",
+             "## 시험", f"- 회귀 게이트(등록 시점 최근 실행 · 트리 {str(gate.get('tree') or '?')[:8]} — 이 요청 구현 SHA 의 시험 아님): "
+                        f"{gate.get('status', '미실행')} · {str(gate.get('summary') or '').strip('= ')[:120]}",
              f"- 새 실패: {len(gate.get('new_failures') or [])}건", ""]
     open_items = [i for i in (req.get("items") or []) if i.get("state") not in ("done", "na")]
     if open_items or status != "PASS":
@@ -540,6 +545,13 @@ def cmd_report(rid: str, base: str = "", status: str = "", head_override: str = 
             title = sec[3:].split("\n", 1)[0].strip() if sec.startswith("## ") else ""
             if title and title not in _GENERATED_SECTIONS:
                 kept.append(sec.rstrip())
+            elif not title:
+                # c0f93818: 첫 «## » 앞(머리 다음) 사람이 쓴 본문이 버려지던 결함 — 생성 줄이 아닌 줄은 «기존 본문» 절로 보존
+                body = re.sub(r"(?s)^---\n.*?\n---\n", "", sec.replace("\r\n", "\n"), count=1)
+                own = [ln for ln in body.split("\n") if ln.strip() and not re.match(
+                    r"^(# " + re.escape(rid) + r" 작업 보고|- 요청 요약:|- 상태:|- 근거\(원장\):)", ln)]
+                if own:
+                    kept.insert(0, "## 기존 본문 (재등록 전 원문 보존)\n\n" + "\n".join(own))
     final = "\n".join(lines).rstrip() + "\n" + ("\n" + "\n\n".join(kept) + "\n" if kept else "")
     # R375 f59fda98 검토: CI 증거 판정은 이번에 새로 쓰거나 바뀐 줄만 (직전 보고 blob 에 이미 있던 줄 = 과거 기록 보존 · 감사는 truth-check)
     _prev_blob = str(ent.get("report_blob") or "")
@@ -547,7 +559,9 @@ def cmd_report(rid: str, base: str = "", status: str = "", head_override: str = 
     # 12-06 R369 재등록 실측: 자동 생성 «## 커밋» 줄은 git 커밋 제목 인용(사실)인데 제목 속 «CI 성공 주장 게시 거부» 같은 글자가
     #   CI 성공 주장으로 오탐돼 게시가 막혔다 → 이번에 생성한 커밋 목록 줄만 검사 본문에서 뺀다 (판정 규칙·사람이 쓴 줄 검사는 그대로)
     _commit_lines = {f"- {c}" for c in commits} if mine else set()
-    _check = "\n".join(ln for ln in final.split("\n") if ln not in _commit_lines)
+    _gen_n = len("\n".join(lines).rstrip().split("\n"))          # c0f93818: 제외는 생성 구간(앞 _gen_n 줄)만 — 사람이 쓴 같은 문자열은 검사
+    _fl = final.split("\n")
+    _check = "\n".join([ln for ln in _fl[:_gen_n] if ln not in _commit_lines] + _fl[_gen_n:])
     bad = truth_violations(_check, _probe_installed() if _CLAIM_INSTALLED.search(final) else None,
                            gate_status=str(gate.get("status") or ""),
                            ci_known_lines=_prev_txt)   # 직전 보고 본문 — 줄 정렬로 변하지 않은 위치만 건너뜀
@@ -1828,10 +1842,18 @@ def _candidates(q, rq) -> list:
 
     def _blocked(x):                                   # 00470769: 차단 표시 항목은 실행 후보 아님 (상태·표시 둘 다)
         return bool(x.get("blocked")) or str(x.get("status") or "").lower() == "blocked"
+    def _aged(x) -> int:
+        """c0f93818 결정 (a): 오래 기다린 후보 순위를 AGING_DAYS 마다 한 단계씩 올림 (상한 AGING_MAX) · N# 은 순위 아님 · 시각 오류 = 0."""
+        try:
+            d = (datetime.now(timezone.utc) - datetime.fromisoformat(str(x.get("first_at")))).total_seconds() / 86400
+        except (ValueError, TypeError):
+            return _prio_rank(x)
+        r = _prio_rank(x)                              # 바닥 1 — 오래 기다려도 P0 와 같은 순위가 되지 않음 (P0 는 계속 앞)
+        return r if r == 0 else max(1, r - min(AGING_MAX, int(max(0.0, d) // AGING_DAYS)))
     for rid, items, _note in rq:
         for x in items:
             if x.get("owner") != "external" and not _blocked(x):
-                out.append(((_prio_rank(x), str(x.get("first_at") or "")), f"{rid}@{x.get('key')}",
+                out.append(((_aged(x), str(x.get("first_at") or "")), f"{rid}@{x.get('key')}",
                             f"{rid}@{x.get('key')} (검토 {x.get('prio')}) {(x.get('text') or '')[:120]}"))
     n = 0
     for rid, _status, items, unlisted in q:
@@ -1845,6 +1867,8 @@ def _candidates(q, rq) -> list:
 
 
 REPLAN_KEEP = 50
+AGING_DAYS = float(os.environ.get("AI_COLLAB_AGING_DAYS", "1"))      # c0f93818 (a): 하루마다 한 단계
+AGING_MAX = int(os.environ.get("AI_COLLAB_AGING_MAX", "8"))          # 상한 — P9 후보도 최대 P1 까지 (P0 는 계속 앞)
 REPLAN_STALE_SEC = float(os.environ.get("AI_COLLAB_REPLAN_STALE_SEC", str(6 * 3600)))   # 같은 후보 고착 상한 (기아 방지)
 
 

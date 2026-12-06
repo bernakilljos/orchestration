@@ -269,3 +269,28 @@ def test_r375_f4f8_claim_auto_on_pick_heartbeat_and_release():
         assert m.cmd_claim_heartbeat("R2") == 0 and st["claims"]["R1@a"] == old              # 다른 요청 = 무관
     finally:
         m._LOCK_DEPTH[0] = 0
+
+
+def test_c0f9_aging_raises_old_candidates_with_cap_and_keeps_p0_first(monkeypatch):
+    """c0f93818 결정 (a): 오래 기다린 P9 가 새 P5 를 앞지름 · 상한(AGING_MAX) · 바닥 1 = P0 는 계속 앞 · external·blocked 제외 유지 · 시각 오류 = 원래 순위."""
+    import importlib.util
+    from datetime import datetime, timedelta, timezone
+    p = Path(__file__).resolve().parents[1] / "ai-collab-report.py"
+    spec = importlib.util.spec_from_file_location("acr_aging", p)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    now = datetime.now(timezone.utc)
+    ago = lambda d: (now - timedelta(days=d)).isoformat(timespec="seconds")
+    old9 = {"key": "old", "prio": "P9", "text": "x", "first_at": ago(30), "owner": "claude"}
+    new5 = {"key": "new", "prio": "P5", "text": "y", "first_at": ago(0), "owner": "claude"}
+    p0 = {"key": "p0", "prio": "P0", "text": "z", "first_at": ago(0), "owner": "claude"}
+    ext = {"key": "ext", "prio": "P9", "text": "e", "first_at": ago(99), "owner": "external"}
+    blk = {"key": "blk", "prio": "P9", "text": "b", "first_at": ago(99), "owner": "claude", "blocked": True}
+    ids = [c[1] for c in m._candidates([], [("R1", [new5, old9, ext, blk], "")])]
+    assert ids == ["R1@old", "R1@new"]                       # 30일 대기 P9 → 바닥 1 · 외부·차단 제외
+    ids = [c[1] for c in m._candidates([], [("R1", [old9, p0, new5], "")])]
+    assert ids[0] == "R1@p0"                                 # 무한 대기도 P0 를 넘지 못함
+    monkeypatch.setattr(m, "AGING_MAX", 2)
+    assert [c[1] for c in m._candidates([], [("R1", [new5, old9], "")])] == ["R1@new", "R1@old"]   # 상한 2 → P7
+    bad = dict(old9, first_at="시각아님")
+    assert m._candidates([], [("R1", [bad], "")])[0][0][0] == 9

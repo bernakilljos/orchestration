@@ -1918,3 +1918,25 @@ def test_r375_report_blob_object_persisted_before_commit(tmp_path):
     assert b
     got = subprocess.run(["git", "-C", str(r), "cat-file", "-e", b], capture_output=True)
     assert got.returncode == 0                                              # 커밋 전에도 객체 존재
+
+
+def test_c0f9_preamble_preserved_once_and_ambiguous_link_refused(tmp_path):
+    """c0f93818 검토: 첫 «## » 앞 사람이 쓴 본문 보존(재실행해도 1번) · 시험 줄 = 등록 시점 트리 표기 · 명시 연결 중복 = 거부."""
+    r = _repo(tmp_path)
+    rp = r / ".ai-collab" / "reports"
+    rp.mkdir(parents=True)
+    (rp / "R1.md").write_text("# R1 작업 보고\n\n사람이 쓴 원문 줄 A\n| 표 | 값 |\n\n## 판정\n\n- 유지\n", encoding="utf-8")
+    assert _run(r, "report", "R1").returncode == 0
+    t = (rp / "R1.md").read_text(encoding="utf-8")
+    assert t.count("## 기존 본문 (재등록 전 원문 보존)") == 1 and "사람이 쓴 원문 줄 A" in t and "| 표 | 값 |" in t
+    assert "## 판정" in t and "이 요청 구현 SHA 의 시험 아님" in t
+    _commit(r, "c.txt", "9")
+    assert _run(r, "report", "R1").returncode == 0
+    t2 = (rp / "R1.md").read_text(encoding="utf-8")
+    assert t2.count("## 기존 본문 (재등록 전 원문 보존)") == 1 and t2.count("사람이 쓴 원문 줄 A") == 1
+    led_p = r / ".claude" / "state" / "request-ledger.json"
+    led = json.loads(led_p.read_text(encoding="utf-8"))
+    led["requests"] += [{"id": "R7", "desc": "[L9] 하나", "status": "completed"}, {"id": "R8", "desc": "[L9] 둘", "status": "completed"}]
+    led_p.write_text(json.dumps(led, ensure_ascii=False), encoding="utf-8")
+    p = _run(r, "report", "L9")
+    assert p.returncode == 2 and "모호" in p.stderr
