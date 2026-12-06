@@ -2219,6 +2219,22 @@
       ],
       "evidence": "원문 요구 분리: 실측 기반 동적 admission·완화 지연/즉시 강화 · PC 하드코딩 금지·미관측 UNKNOWN · 90차 웹 관제 증분 표시",
       "at": "2026-12-06T12:54:58+00:00"
+    },
+    "5e8dcebbe9ffdefe": {
+      "names": [
+        "소유권기반판정",
+        "손상원장복구증거"
+      ],
+      "evidence": "분류 A(미착수) 근거: 12-04 이후 request-ledger.py·tool-dispatch.py 변경 커밋은 34d592e7 1건(자연어 승인 세션 · 다른 주제) — 이 요구 대응 커밋 없음",
+      "at": "2026-12-06T13:23:07+00:00"
+    },
+    "2edc2bbd42cd44f3": {
+      "names": [
+        "필수보조Hook분류",
+        "필수실패차단"
+      ],
+      "evidence": "분류 A(미착수) 근거: 12-04 이후 request-ledger.py·tool-dispatch.py 변경 커밋은 34d592e7 1건(자연어 승인 세션 · 다른 주제) — 이 요구 대응 커밋 없음",
+      "at": "2026-12-06T13:23:08+00:00"
     }
   },
   "review_items_criteria": {
@@ -2656,6 +2672,30 @@
         "state": "pending",
         "evidence": "",
         "at": "2026-12-06T12:54:59+00:00"
+      }
+    },
+    "5e8dcebbe9ffdefe": {
+      "소유권기반판정": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T13:23:07+00:00"
+      },
+      "손상원장복구증거": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T13:23:08+00:00"
+      }
+    },
+    "2edc2bbd42cd44f3": {
+      "필수보조Hook분류": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T13:23:08+00:00"
+      },
+      "필수실패차단": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T13:23:08+00:00"
       }
     }
   },
