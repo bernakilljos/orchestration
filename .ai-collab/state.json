@@ -621,7 +621,7 @@
     ".ai-collab/requests/R373.md": "f1529c24dfdc67a96c1ed2e4781332266c07bc5c",
     ".ai-collab/requests/R374.md": "3ca10879f47f7100057810cf1929987bc8bb7c51"
   },
-  "last_poll_hit": "2026-12-06T13:33:59+00:00",
+  "last_poll_hit": "2026-12-06T13:46:01+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -697,22 +697,33 @@
     },
     ".ai-collab/reviews/R369.md": {
       "blob": "c3fc0440f9f804d18e0a30f34098c14a1d2c3dbf",
-      "at": "2026-12-06T13:21:52+00:00",
-      "n": 0,
+      "at": "2026-12-06T13:46:01+00:00",
+      "n": 1,
       "first": "2026-12-06T13:21:52+00:00",
       "wh": "8524041ed77846bf56cfd550d6c0650d48cb9c27",
       "sid": "3188621148ac"
     },
     ".ai-collab/reviews/R371.md": {
-      "blob": "45bc8ef8c382dc40747131a39fcdb3e5a9061a0e",
-      "at": "2026-11-26T15:06:29+00:00",
-      "n": 3
+      "blob": "1c8541f8fe3a2f958b54d1c1f7b8cde1902a00b4",
+      "at": "2026-12-06T13:46:01+00:00",
+      "n": 0,
+      "first": "2026-12-06T13:46:01+00:00",
+      "wh": "8524041ed77846bf56cfd550d6c0650d48cb9c27",
+      "sid": "3188621148ac"
     },
     ".ai-collab/reviews/R375.md": {
-      "blob": "2f1777f5279ce42a19a24f3107c7b9bed75bebd4",
-      "at": "2026-12-06T13:33:59+00:00",
+      "blob": "e6371d1d6b38ccc84d1e97bbb2225762843efee6",
+      "at": "2026-12-06T13:40:04+00:00",
       "n": 0,
-      "first": "2026-12-06T13:33:59+00:00",
+      "first": "2026-12-06T13:40:04+00:00",
+      "wh": "8524041ed77846bf56cfd550d6c0650d48cb9c27",
+      "sid": "3188621148ac"
+    },
+    ".ai-collab/reviews/R354.md": {
+      "blob": "ce39318eb5175c0c433b938dc3701036dc2f70b3",
+      "at": "2026-12-06T13:40:04+00:00",
+      "n": 0,
+      "first": "2026-12-06T13:40:04+00:00",
       "wh": "8524041ed77846bf56cfd550d6c0650d48cb9c27",
       "sid": "3188621148ac"
     }
@@ -2340,8 +2351,8 @@
       },
       "B3동시요청": {
         "state": "external_blocked",
-        "evidence": "kit 수정 5e531876(중복 id 거부·대기열 2건 시험 PASS) · 설치본(ProgramData) 재설치에 관리자 승인 필요",
-        "at": "2026-12-06T04:24:09+00:00"
+        "evidence": "12-06 대조: 설치본 C:/ProgramData/orca-elevated/elevated-runner.ps1 SHA256 429e9611…(=fadbd05b 11-23판) ≠ kit 5e531876 872e4ddd…(중복 id 거부 1줄 추가) · 격리 시험 test_r365_elevated_task.py 12 passed(test_r371_b3_queued_requests_and_duplicate_id 포함) · 설치본 갱신 = 관리자 Install(UAC) 필요 · 사용자 결정 3b071ca5 B3 우선",
+        "at": "2026-12-06T13:46:08+00:00"
       },
       "C2Stop반복": {
         "state": "verified",
