@@ -274,25 +274,25 @@
       "items_sig": "94f8ac673544"
     },
     "R375": {
-      "head_commit": "5de837f0e2f025808f5116bcc0a57a75b886bf68",
-      "base_commit": "4f952f60",
-      "range_tip": "5de837f0e2f025808f5116bcc0a57a75b886bf68",
+      "head_commit": "9c7a7961de04fc0dbdb46bdcf9c39bd89e64e73d",
+      "base_commit": "5de837f0",
+      "range_tip": "9c7a7961de04fc0dbdb46bdcf9c39bd89e64e73d",
       "status": "PARTIAL",
       "report": "reports/R375.md",
-      "reported_at": "2026-12-05T23:58:12+00:00",
+      "reported_at": "2026-12-06T01:14:34+00:00",
       "reviewed": false,
       "items_sig": "dd510b0d2f7e",
-      "report_blob": "5e2b09734a06b1eca3e06c67998a996bdcbde334",
+      "report_blob": "2c6a28ed559cdcc1af61e97d04fc1cee97da69f4",
       "report_eps": [
         {
           "path": ".ai-collab/reviews/R375.md",
-          "blob": "cbc863797e6d788d4504fb32079c9fd3570b0357",
+          "blob": "c53bc4b2350e9b909058c0abef1c5ce50e5695d0",
           "session": "3188621148ac",
-          "attempt": 2
+          "attempt": 1
         }
       ],
       "answered": {
-        ".ai-collab/reviews/R375.md": "cbc863797e6d788d4504fb32079c9fd3570b0357"
+        ".ai-collab/reviews/R375.md": "c53bc4b2350e9b909058c0abef1c5ce50e5695d0"
       }
     },
     "R369": {
@@ -586,7 +586,7 @@
       "report_pushed_at": "2026-12-05T23:58:29+00:00"
     }
   },
-  "last_head": "5de837f0e2f025808f5116bcc0a57a75b886bf68",
+  "last_head": "9c7a7961de04fc0dbdb46bdcf9c39bd89e64e73d",
   "seen": {
     ".ai-collab/requests/R329.md": "02f50b98f2798e1038348bd6b6b8696a3c7c6f90",
     ".ai-collab/requests/R332.md": "37119dbcac04fc796584685ce8f8186ad5144911",
@@ -619,7 +619,7 @@
     ".ai-collab/requests/R373.md": "f1529c24dfdc67a96c1ed2e4781332266c07bc5c",
     ".ai-collab/requests/R374.md": "3ca10879f47f7100057810cf1929987bc8bb7c51"
   },
-  "last_poll_hit": "2026-12-06T00:38:57+00:00",
+  "last_poll_hit": "2026-12-06T00:59:19+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -641,7 +641,7 @@
     "R351": "f8000065585ac4d6f6d5e2e8af0c3fa7e5ea5c83",
     "R353": "c839445a89b6943ee02158de3075848c1f6dd940",
     "R354": "be25922efa600c839e07676bd6e40396773dcd7b",
-    "R375": "5de837f0e2f025808f5116bcc0a57a75b886bf68",
+    "R375": "9c7a7961de04fc0dbdb46bdcf9c39bd89e64e73d",
     "R369": "70c34eca48e5d80384a2434605540655da75f506",
     "R371": "70c34eca48e5d80384a2434605540655da75f506",
     "R366": "fadbd05b5186cc5274de92c867b7f61eae546623",
@@ -705,8 +705,8 @@
     },
     ".ai-collab/reviews/R375.md": {
       "blob": "c53bc4b2350e9b909058c0abef1c5ce50e5695d0",
-      "at": "2026-12-06T00:38:57+00:00",
-      "n": 0,
+      "at": "2026-12-06T00:59:19+00:00",
+      "n": 1,
       "first": "2026-12-06T00:38:57+00:00",
       "wh": "5de837f0e2f025808f5116bcc0a57a75b886bf68",
       "sid": "3188621148ac"
@@ -1818,6 +1818,6 @@
     "since": "2026-12-05T21:54:05+00:00"
   },
   "claims": {
-    "R375@0c0ed3991f93955d": "2026-12-05T23:58:15+00:00"
+    "R375@0c0ed3991f93955d": "2026-12-06T01:14:37+00:00"
   }
 }
