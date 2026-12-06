@@ -534,3 +534,19 @@ def test_8b0c_independent_required_key_refuses_manual_done(tmp_path):
     d = _run(r, "review-item-done", "R9201", ki, "--evidence", "커밋 abc")
     assert d.returncode == 2 and "독립 승인 필수" in d.stderr
     assert _run(r, "review-item-done", "R9201", kg, "--evidence", "커밋 abc").returncode == 0
+
+
+def test_a590_queue_display_marks_criteria_external_only(tmp_path):
+    """a5903246 표시 결함: 요구 기준 선언·전부 기록 + 남은 기준 전부 external_blocked 인 key 는 queue 목록에도 external 로 표시 ·
+    pending 이 하나라도 있으면 claude 그대로 (후보 제외와 같은 판정 _criteria_external_only)."""
+    r = _repo(tmp_path)
+    _review(r, "R9301", "changes_requested", "# 검토\n\n## 2차 독립 검토\n- P1 외부 대기 표시 대상\n")
+    k = _key(_lines(r)[0])
+    C = lambda *a: _run(r, "review-item-criterion", "R9301", k, *a)
+    assert _run(r, "review-item-criteria-required", "R9301", k, "a,b", "--evidence", "원문").returncode == 0
+    assert C("a", "verified", "--evidence", "x").returncode == 0
+    assert C("b", "pending").returncode == 0
+    assert any(f"@{k} [claude]" in ln for ln in _lines(r))
+    assert C("b", "external_blocked", "--evidence", "사용자 세션 필요").returncode == 0
+    ln = next(ln for ln in _lines(r) if f"@{k}" in ln)
+    assert "[external·하위 기준]" in ln

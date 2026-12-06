@@ -2063,10 +2063,12 @@ def cmd_queue(write: bool = True, quiet: bool = False) -> int:
         _save_state_quiet(_st, "검토 자동 항목 기록")
     for rid, items, note in rq:
         for x in items:
-            ext = x.get("owner") == "external"
+            crit_ext = _criteria_external_only(x)          # a5903246 표시 결함: 하위 기준이 전부 외부 대기면 표시도 external
+            ext = x.get("owner") == "external" or crit_ext
             n_ext += ext
             n_claude += not ext
-            lines.append(f"- {rid}@{x['key']} [{'external' if ext else 'claude'}] (검토 {x.get('prio')}) {x.get('text', '')[:130]}"
+            tag = "external·하위 기준" if crit_ext and x.get("owner") != "external" else ("external" if ext else "claude")
+            lines.append(f"- {rid}@{x['key']} [{tag}] (검토 {x.get('prio')}) {x.get('text', '')[:130]}"
                          + (f" · {note}" if note else ""))
     head = (f"협업 요청 {len(q) + len(rq)}건 · 실행 가능 [claude] {n_claude} · 외부 증거 필요 [external] {n_ext}"
             f" · 미정리 {sum(1 for *_, u in q if u)} (정본: request-ledger.json items + 검토 자동 항목 · 완료: "
@@ -2151,6 +2153,17 @@ def cmd_claim_heartbeat(rid: str) -> int:
     return 0 if _save_state_quiet(st, "claim heartbeat") else 1
 
 
+def _criteria_external_only(x: dict) -> bool:
+    """c0f93818 (b) + 8b0cb3e1 P0: 요구 기준 목록이 선언·전부 기록됐고 남은(verified 아닌) 하위 기준이 전부 external_blocked = 외부 대기
+    (pending 하나라도 = 실행 가능 · 임의 기준 하나로 외부 대기 처리 X) — 후보 제외와 queue 표시가 같은 판정을 쓴다."""
+    crit = x.get("criteria") or {}
+    req = x.get("required") or []
+    if not req or any(n not in crit for n in req):
+        return False
+    rest = [(c or {}).get("state") for c in crit.values() if (c or {}).get("state") != "verified"]
+    return bool(rest) and all(v == "external_blocked" for v in rest)
+
+
 def _candidates(q, rq) -> list:
     """후보 목록 [(순위 키, ID, 표시 문구)] — 외부 증거 필요 제외 · 검토 항목(P0→P9·처음 본 순) 다음 원장 항목(요청 순)."""
     out = []
@@ -2158,14 +2171,7 @@ def _candidates(q, rq) -> list:
     def _blocked(x):                                   # 00470769: 차단 표시 항목은 실행 후보 아님 (상태·표시 둘 다)
         if bool(x.get("blocked")) or str(x.get("status") or "").lower() == "blocked":
             return True
-        crit = x.get("criteria") or {}
-        req = x.get("required") or []
-        # c0f93818 (b): 남은(verified 아닌) 하위 기준이 전부 external_blocked = 외부 대기 · pending 하나라도 = 실행 가능
-        # 8b0cb3e1 P0: 요구 기준 목록이 선언되고 전부 기록된 경우에만 제외 (임의 기준 하나로 외부 대기 처리 X)
-        if not req or any(n not in crit for n in req):
-            return False
-        rest = [(c or {}).get("state") for c in crit.values() if (c or {}).get("state") != "verified"]
-        return bool(rest) and all(v == "external_blocked" for v in rest)
+        return _criteria_external_only(x)
     def _aged(x) -> int:
         """c0f93818 결정 (a): 오래 기다린 후보 순위를 AGING_DAYS 마다 한 단계씩 올림 (상한 AGING_MAX) · N# 은 순위 아님 · 시각 오류 = 0."""
         try:
