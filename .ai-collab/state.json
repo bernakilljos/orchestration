@@ -279,10 +279,10 @@
       "range_tip": "abed30e1a1fb297dd5e2ac3bbccf6c41ab8c8eff",
       "status": "PARTIAL",
       "report": "reports/R375.md",
-      "reported_at": "2026-12-06T04:05:40+00:00",
+      "reported_at": "2026-12-06T04:07:02+00:00",
       "reviewed": false,
-      "items_sig": "830828b8e087",
-      "report_blob": "ffabbcdb3f61489a36cddd84a3039f0145940e64",
+      "items_sig": "f93f88a99bd2",
+      "report_blob": "927ea4308c82b26f10b9ff1231489cd38accfac4",
       "report_eps": [
         {
           "path": ".ai-collab/reviews/R375.md",
@@ -1863,6 +1863,6 @@
     "since": "2026-12-05T21:54:05+00:00"
   },
   "claims": {
-    "R375@0c0ed3991f93955d": "2026-12-06T04:05:44+00:00"
+    "R375@0c0ed3991f93955d": "2026-12-06T04:07:05+00:00"
   }
 }
