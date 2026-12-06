@@ -1968,10 +1968,24 @@ def cmd_review_item_criteria_required(rid: str, key: str, names_csv: str, eviden
 def cmd_review_approvals(rid: str, apply: bool = False) -> int:
     """(c) 승인 신호 판정 출력 · --apply 면 통과한 것만 정상 완료 경로(하위 기준 verified 기록 → review_items_done)로 연결."""
     st = _state()
+    if apply and not _trust_remote_approval():
+        # dc884016: reflog·이메일 판별은 독립 주체 인증이 아님 → 기본은 판정만 · 적용은 사용자가 설정으로 신뢰를 켰을 때만 (수동 독립 확인 유지)
+        lines, nrej, _ = _run_approvals(rid, st, False)
+        for ln in lines:
+            print(ln)
+        if any("통과" in ln for ln in lines):
+            print(f"[ai-collab] {rid}: 통과한 신호도 자동 완료하지 않음 — 출처가 독립 주체로 인증되지 않음 · 수동 독립 확인 필요 "
+                  "(사용자가 AI_COLLAB_TRUST_REMOTE_APPROVAL=1 을 설정한 경우에만 --apply 적용)")
+        return 3 if nrej else 4
     lines, nrej, n = _run_approvals(rid, st, apply)
     for ln in lines:
         print(ln)
     return 3 if nrej else 0
+
+
+def _trust_remote_approval() -> bool:
+    """dc884016: 원격 승인 신호 자동 적용 신뢰 — 사용자 설정(환경 변수)만 · 기본 꺼짐."""
+    return os.environ.get("AI_COLLAB_TRUST_REMOTE_APPROVAL", "") == "1"
 
 
 def _run_approvals(rid: str, st: dict, apply: bool):
@@ -2040,7 +2054,7 @@ def cmd_queue(write: bool = True, quiet: bool = False) -> int:
         _st = _state()
         for rp in sorted(rdir.glob("*.md")):
             if _RID_RX.fullmatch(rp.stem) and "```ai-collab-approval" in (rp.read_text(encoding="utf-8", errors="replace")):
-                for ln in _run_approvals(rp.stem, _st, True)[0]:
+                for ln in _run_approvals(rp.stem, _st, _trust_remote_approval())[0]:   # dc884016: 기본 판정만
                     print(ln)
     q = _open_queue()
     lines, n_claude, n_ext = [], 0, 0

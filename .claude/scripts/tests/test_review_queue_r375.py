@@ -454,7 +454,7 @@ def _st(r):
     return json.loads((r / ".ai-collab" / "state.json").read_text(encoding="utf-8"))
 
 
-def test_c0f9_c_structured_approval_signal_trusted_remote_exact_sha(tmp_path):
+def test_c0f9_c_structured_approval_signal_trusted_remote_exact_sha(tmp_path, monkeypatch):
     """c0f93818 (c) + 8b0cb3e1: 원격 커밋판 승인 블록만 · verdict approved · evidence_sha = reviewed_commit = 마지막 보고 head ·
     요구 기준 선언·전부 verified · 자유 본문·일부 승인·오래된 SHA·작업본 위조·요구 목록 미선언 = 완료 X · 거부 = rc 3."""
     item = "항목 하나 승인 대상"
@@ -483,6 +483,12 @@ def test_c0f9_c_structured_approval_signal_trusted_remote_exact_sha(tmp_path):
     assert "원격 판과 다름" in _run(r, "review-approvals", "R1", "--apply").stdout            # 작업본 위조 X
     rp.write_text(orig, encoding="utf-8")
     assert key not in (_st(r).get("review_items_done") or {})
+    # dc884016: 기본(신뢰 설정 없음) = 판정만 · 통과해도 자동 완료 X · rc 4 · 큐 갱신도 적용 X
+    monkeypatch.delenv("AI_COLLAB_TRUST_REMOTE_APPROVAL", raising=False)
+    a = _run(r, "review-approvals", "R1", "--apply")
+    assert a.returncode == 4 and "수동 독립 확인 필요" in a.stdout
+    assert "완료 연결" not in _run(r, "queue").stdout and key not in (_st(r).get("review_items_done") or {})
+    monkeypatch.setenv("AI_COLLAB_TRUST_REMOTE_APPROVAL", "1")                               # 사용자가 신뢰를 켠 경우만
     a = _run(r, "queue")                                                                     # 큐 갱신(poll 연결) = 통과분 적용
     assert a.returncode == 0 and "1건 완료 연결" in a.stdout, a.stdout + a.stderr
     st = _st(r)
@@ -493,10 +499,11 @@ def test_c0f9_c_structured_approval_signal_trusted_remote_exact_sha(tmp_path):
     assert a.returncode == 3 and ("이미 사용된" in a.stdout or "이미 완료" in a.stdout)        # 같은 승인 재적용 X
 
 
-def test_8b0c_self_published_duplicate_and_replay_after_reopen_rejected(tmp_path):
+def test_8b0c_self_published_duplicate_and_replay_after_reopen_rejected(tmp_path, monkeypatch):
     """8b0cb3e1 P0·P1: 이 작업본이 만든 커밋(같은 main 쓰기 권한 CLI)의 승인 = 자체 게시 거부 · 같은 key 블록 2개 = 전부 거부 ·
     재개 뒤 같은 승인 블록 재적용 X(세대·이전 기준 이력 보존) · 추적 ref 가 오래되면 거부."""
     item = "항목 둘 재생 대상"
+    monkeypatch.setenv("AI_COLLAB_TRUST_REMOTE_APPROVAL", "1")                               # 적용 경로 반례 시험
     r, other, head, key = _appr_env(tmp_path, item)
     _push_review(r, other, head, item)
     _run(r, "queue")

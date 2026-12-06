@@ -156,24 +156,62 @@ def test_bash_exe_runs_coreutils_with_scheduler_like_path():
     assert "/a" in r.stdout.splitlines()[-1] and "command not found" not in r.stdout, r.stdout
 
 
+
+def _gate(tmp_path, body: str, code: int = 0, extra_env=None):
+    fake = tmp_path / "fake.py"
+    fake.write_text(body + f"\nsys.exit({code})\n", encoding="utf-8")
+    env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTEST_CMD": f"{Path(sys.executable).as_posix()} {fake.as_posix()}",
+           **(extra_env or {})}
+    return subprocess.run([BASH, GATE.as_posix()], capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
+
+
+def _notice(out: str, title: str) -> list:
+    return [l.split("::", 2)[2] for l in out.splitlines() if l.startswith(f"::notice title={title}::")]
+
+
 @pytest.mark.skipif(not BASH, reason="bash 없음")
 @pytest.mark.parametrize("code", [0, 1])
-def test_skipped_tests_emitted_as_one_notice_regardless_of_result(tmp_path, code):
-    """R371 C3: -rs 의 SKIPPED 줄을 통과·실패 무관하게 공개 주석 1건(::notice title=pytest-skipped)으로 — 러너에서 링크 시험이
-    실제 실행됐는지 인증 없이 확인 · % 이스케이프 · 3,500자 상한 · notice 한도(상세 8 + 이것 1 ≤ 10) · 종료 코드 그대로."""
-    fake = tmp_path / "fake.py"
-    fake.write_text("import sys\nfor i in range(60):\n    print(f'SKIPPED [1] t{i}.py:9: 링크 권한 없음 — NOT_VERIFIED 100% ' + 'z' * 60)\n"
-                    + ("print('FAILED tests/x.py::test_a - AssertionError')\n" if code else "")
-                    + f"sys.exit({code})\n", encoding="utf-8")
-    env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTEST_CMD": f"{Path(sys.executable).as_posix()} {fake.as_posix()}"}
-    r = subprocess.run([BASH, GATE.as_posix()], capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
-    sk = [l for l in r.stdout.splitlines() if l.startswith("::notice title=pytest-skipped::")]
-    assert r.returncode == code and len(sk) == 1, r.stdout[-600:]
-    body = sk[0].split("::", 2)[2]
-    assert body.startswith("[건너뜀] 60줄") and "SKIPPED [1] t0.py:9:" in body and "100%25" in body and len(body) <= 3500
+def test_skipped_notice_totals_truncation_ansi_crlf_and_redaction(tmp_path, code):
+    """R371 C3 + dc884016: 건너뜀 공개 주석 1건 — 총수·출력수·절단 여부 · ANSI 색·CRLF 섞여도 인식 · 40줄 초과 절단 표시 ·
+    사용자 홈·pytest-of-<사용자> 가림 · % 이스케이프 · 0건 명시 · 종료 코드 그대로 · notice 한도 10."""
+    body = ("import sys\nfor i in range(60):\n"
+            "    sys.stdout.write(f'\\x1b[33mSKIPPED [1] t{i}.py:9: 링크 권한 없음 C:\\\\Users\\\\alice\\\\x pytest-of-alice 100%\\x1b[0m\\r\\n')\n"
+            + ("print('FAILED tests/x.py::test_a - AssertionError')\n" if code else ""))
+    r = _gate(tmp_path, body, code)
+    sk = _notice(r.stdout, "pytest-skipped")
+    assert r.returncode == code and len(sk) == 1, r.stdout[-500:]
+    assert sk[0].startswith("[건너뜀] 총 60줄 · 출력 40줄 · 절단 있음(앞 40줄만)") and "SKIPPED [1] t0.py:9:" in sk[0]
+    assert "alice" not in sk[0] and "<user>" in sk[0] and "100%25" in sk[0] and "\x1b" not in sk[0] and len(sk[0]) <= 3520
     assert sum(l.startswith("::notice") for l in r.stdout.splitlines()) <= 10
-    empty = tmp_path / "empty.py"
-    empty.write_text("print('3 passed')\n", encoding="utf-8")
-    r2 = subprocess.run([BASH, GATE.as_posix()], capture_output=True, text=True, encoding="utf-8", errors="replace",
-                        env={**os.environ, "PYTEST_CMD": f"{Path(sys.executable).as_posix()} {empty.as_posix()}"})
-    assert "::notice title=pytest-skipped::[건너뜀] 0줄" in r2.stdout and r2.returncode == 0    # 건너뜀 0 도 명시
+    r2 = _gate(tmp_path, "import sys\nprint('3 passed')")
+    assert _notice(r2.stdout, "pytest-skipped")[0].startswith("[건너뜀] 총 0줄 · 출력 0줄 · 절단 없음") and r2.returncode == 0
+
+
+_JUNIT = """<?xml version="1.0"?><testsuites><testsuite>
+<testcase classname="tests.test_r363_e2e_sim" name="test_i_reparse_point_kept" time="0.2"/>
+<testcase classname="tests.test_a" name="test_skip" time="0.0"><skipped message="링크 권한 없음 C:\\Users\\alice\\t pytest-of-alice"/></testcase>
+<testcase classname="tests.test_a" name="test_fail" time="0.1"><failure message="boom"/></testcase>
+<testcase classname="tests.test_a" name="test_err" time="0.1"><error message="e"/></testcase>
+<testcase classname="tests.test_a" name="test_param[1]" time="0.1"/><testcase classname="tests.test_a" name="test_param[2]" time="0.1"/>
+</testsuite></testsuites>"""
+
+
+@pytest.mark.skipif(not BASH, reason="bash 없음")
+def test_tracked_tests_judged_from_junit_not_from_absence(tmp_path):
+    """dc884016: 추적 시험 결과를 junit 에서 직접 — passed·skipped(사유·가림)·failed·error·매개변수 전부·미수집(선택 제외) ·
+    결과 파일 없음 = 판정 불가 (SKIPPED 줄 부재로 PASS 판정 X)."""
+    trk = tmp_path / "trk.txt"
+    trk.write_text("# 주석\ntest_r363_e2e_sim.py::test_i_reparse_point_kept\ntest_a.py::test_skip\ntest_a.py::test_fail\n"
+                   "test_a.py::test_err\ntest_a.py::test_param\ntest_a.py::test_deselected\n", encoding="utf-8")
+    body = ("import sys\nj=[a.split('=',1)[1] for a in sys.argv if a.startswith('--junitxml=')]\n"
+            f"open(j[0],'w',encoding='utf-8').write({_JUNIT!r}) if j else None\nprint('3 passed')")
+    r = _gate(tmp_path, body, 0, {"CI_TRACKED_TESTS": trk.as_posix()})
+    t = _notice(r.stdout, "pytest-tracked")
+    assert len(t) == 1 and t[0].startswith("[추적] 대상 6건 · 결과 7줄"), r.stdout[-800:]
+    m = t[0]
+    assert "test_i_reparse_point_kept = passed (0.2s)" in m and "test_a.py::test_skip = skipped · 링크 권한 없음" in m
+    assert "test_a.py::test_fail = failed" in m and "test_a.py::test_err = error" in m
+    assert "test_a.py::test_param[1] = passed" in m and "test_a.py::test_param[2] = passed" in m
+    assert "test_a.py::test_deselected = 미수집" in m and "alice" not in m
+    r2 = _gate(tmp_path, "import sys\nprint('3 passed')", 0, {"CI_TRACKED_TESTS": trk.as_posix()})   # junit 안 만듦
+    assert "결과 파일 없음·파싱 실패 — 판정 불가" in _notice(r2.stdout, "pytest-tracked")[0]

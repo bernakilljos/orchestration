@@ -9,7 +9,11 @@ set -u
 #   주석은 공개 check-runs API 로 보여, 로컬에서 재현 안 되는 러너 전용 실패를 진단할 수 있다 (최대 20건 · 출력은 그대로 화면에도).
 OUT="${TMPDIR:-${TEMP:-/tmp}}/ci-pytest-gate.$$.log"
 set -o pipefail
-${PYTEST_CMD:-python -m pytest} "$@" 2>&1 | tee "$OUT"
+# dc884016: 추적 시험의 실제 결과를 junit 에서 직접 읽으려고 결과 파일을 함께 남김 (CI_PYTEST_JUNIT=0 이면 끔)
+JUNIT="$OUT.junit.xml"
+_jarg=()
+[ "${CI_PYTEST_JUNIT:-1}" = "0" ] || _jarg=("--junitxml=$JUNIT")
+${PYTEST_CMD:-python -m pytest} "$@" "${_jarg[@]}" 2>&1 | tee "$OUT"
 rc=$?
 set +o pipefail
 # R346 후속 5: -a = 로그에 NUL 등이 섞여도 텍스트로 읽음 (없으면 grep 이 줄 대신 "Binary file … matches" 만 냄 · Windows 러너 실측)
@@ -31,11 +35,23 @@ if [ "$rc" -ne 0 ]; then
 fi
 # 2026-12-06 (R371 C3): 건너뛴 시험(-rs 의 SKIPPED 줄)을 통과·실패 무관하게 공개 주석 1건으로 — 러너에서 링크 시험 등이
 #   실제로 실행됐는지(SKIPPED 아님) 인증 없이 확인 · notice 는 step 당 10건 한도(상세 8 + 이것 1) · 3,500자에서 자름
-grep -aE '^SKIPPED ' "$OUT" 2>/dev/null | head -40 | cut -c1-240 > "$OUT.skip"
-_nskip=$(grep -acE '^SKIPPED ' "$OUT" 2>/dev/null || true)
-{ echo "[건너뜀] ${_nskip:-0}줄 (-rs 기준)"; cat "$OUT.skip"; } | sed -e 's/%/%25/g' -e 's/\r//g' \
-  | awk '{ buf = buf $0 "%0A" } END { printf "::notice title=pytest-skipped::%s\n", substr(buf, 1, 3500) }'
-rm -f "$OUT.skip" 2>/dev/null
+# dc884016: ANSI 색·CR 제거 후 인식 · 총수/출력수/절단 여부를 머리줄에 · 사용자 홈 경로 사용자명 가림 (공개 주석 민감정보 제거)
+sed -e 's/\x1b\[[0-9;]*m//g' -e 's/\r$//' "$OUT" 2>/dev/null | grep -aE '^SKIPPED ' > "$OUT.skipall"
+_nskip=$(wc -l < "$OUT.skipall" | tr -d ' ')
+head -40 "$OUT.skipall" | cut -c1-240 | sed -E -e 's#([A-Za-z]:[\\/]+Users[\\/]+|/home/|/Users/)[^\\/ ]+#\1<user>#g' \
+  -e 's#pytest-of-[^\\/ ]+#pytest-of-<user>#g' > "$OUT.skip"
+_nout=$(wc -l < "$OUT.skip" | tr -d ' ')
+_cut="절단 없음"; [ "${_nskip:-0}" -gt "${_nout:-0}" ] && _cut="절단 있음(앞 ${_nout}줄만)"
+{ echo "[건너뜀] 총 ${_nskip:-0}줄 · 출력 ${_nout:-0}줄 · ${_cut} (-rs 기준)"; cat "$OUT.skip"; } | sed -e 's/%/%25/g' \
+  | awk '{ buf = buf $0 "%0A" } END { if (length(buf) > 3500) buf = substr(buf, 1, 3480) "%0A[3500자 절단]"; printf "::notice title=pytest-skipped::%s\n", buf }'
+rm -f "$OUT.skip" "$OUT.skipall" 2>/dev/null
+# dc884016: 추적 시험(ci-tracked-tests.txt)의 실제 결과를 junit 에서 직접 판정해 공개 주석 1건 (줄 부재로 PASS 판정 X)
+_trk="${CI_TRACKED_TESTS:-$(dirname "$0")/ci-tracked-tests.txt}"
+if [ -f "$_trk" ]; then
+  python -X utf8 "$(dirname "$0")/ci_tracked_tests.py" "$JUNIT" "$_trk" 2>&1 | sed -e 's/%/%25/g' -e 's/\r//g' \
+    | awk '{ buf = buf $0 "%0A" } END { printf "::notice title=pytest-tracked::%s\n", substr(buf, 1, 3500) }'
+fi
+rm -f "$JUNIT" 2>/dev/null
 grep -aE '^(FAILED|ERROR) ' "$OUT" 2>/dev/null | head -7 | while IFS= read -r line; do
   echo "::error title=pytest::${line}"
 done

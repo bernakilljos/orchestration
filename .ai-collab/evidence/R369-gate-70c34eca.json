@@ -1,0 +1,271 @@
+{
+ "tree": "1f18f73a7d4e67ce34239f85a8c5cf9fe052ef8f",
+ "code_tree": "16ac336db1ace16a8bd378caebb973514989cbed",
+ "at": 1796431873,
+ "changed_code": [
+  ".ai-collab/state.json",
+  ".claude/scripts/ai-collab-report.py",
+  ".claude/scripts/tests/test_r371_truth_gate.py"
+ ],
+ "tests": [
+  ".claude/scripts/tests/test_approval_gate_mentions.py",
+  ".claude/scripts/tests/test_approval_gate_p0.py",
+  ".claude/scripts/tests/test_approval_pipe_filter_c1080.py",
+  ".claude/scripts/tests/test_edit_syntax_feedback.py",
+  ".claude/scripts/tests/test_gate_r375_b2.py",
+  ".claude/scripts/tests/test_hook_resource_r375.py",
+  ".claude/scripts/tests/test_impact_ast_r375.py",
+  ".claude/scripts/tests/test_merge_pin_20261130.py",
+  ".claude/scripts/tests/test_next_actions_persistence.py",
+  ".claude/scripts/tests/test_phase17_ops_fixes.py",
+  ".claude/scripts/tests/test_phase19_ledger_goal_policy.py",
+  ".claude/scripts/tests/test_phase20_v10_safety.py",
+  ".claude/scripts/tests/test_propagate_rule_change_inproc.py",
+  ".claude/scripts/tests/test_quality_baseline_r375.py",
+  ".claude/scripts/tests/test_question_latency_r375.py",
+  ".claude/scripts/tests/test_r256_unverified_svn_push.py",
+  ".claude/scripts/tests/test_r258_own_cleanup.py",
+  ".claude/scripts/tests/test_r259_status_accuracy.py",
+  ".claude/scripts/tests/test_r275_measurements.py",
+  ".claude/scripts/tests/test_r308_recurrence_scope.py",
+  ".claude/scripts/tests/test_r322_korean_report_scope.py",
+  ".claude/scripts/tests/test_r323_push_scope.py",
+  ".claude/scripts/tests/test_r325_ai_collab.py",
+  ".claude/scripts/tests/test_r351_sync_protect_local_edit.py",
+  ".claude/scripts/tests/test_r354_collab_queue.py",
+  ".claude/scripts/tests/test_r354_post_impl_scope.py",
+  ".claude/scripts/tests/test_r354_task_grade_tag.py",
+  ".claude/scripts/tests/test_r363_e2e_sim.py",
+  ".claude/scripts/tests/test_r365_elevated_task.py",
+  ".claude/scripts/tests/test_r370_sysdir_write_guard.py",
+  ".claude/scripts/tests/test_r371_truth_gate.py",
+  ".claude/scripts/tests/test_r375_79_git_autopull.py",
+  ".claude/scripts/tests/test_r375_88_vcs_capability.py",
+  ".claude/scripts/tests/test_r375_same_operation.py",
+  ".claude/scripts/tests/test_r375g_merge_force_backup.py",
+  ".claude/scripts/tests/test_r375h_subagent_usage.py",
+  ".claude/scripts/tests/test_r375i_proc_lock.py",
+  ".claude/scripts/tests/test_r375j_memory_admission.py",
+  ".claude/scripts/tests/test_r384_ledger_tidy.py",
+  ".claude/scripts/tests/test_resume_collab_budget_20261126.py",
+  ".claude/scripts/tests/test_review_queue_r375.py",
+  ".claude/scripts/tests/test_session_write_guard_r375.py",
+  ".claude/scripts/tests/test_supervisor_queue_r375.py",
+  ".claude/scripts/tests/test_sync_to_team_incremental.py",
+  ".claude/scripts/tests/test_trace_events.py",
+  ".claude/scripts/tests/test_update_notice.py"
+ ],
+ "failures": [],
+ "baseline_failures": [],
+ "new_failures": [],
+ "conditions_start": {
+  "swap_pct": 15.8,
+  "cpu_count": 16,
+  "top_rss_mb": [
+   [
+    "claude.exe",
+    606
+   ],
+   [
+    "claude.exe",
+    522
+   ],
+   [
+    "MsMpEng.exe",
+    488
+   ],
+   [
+    "Code.exe",
+    450
+   ],
+   [
+    "claude.exe",
+    418
+   ]
+  ],
+  "python_procs": 10,
+  "claude_procs": 3,
+  "defender_running": true
+ },
+ "wt_code": "wt:da39a3ee5e6b4b0d3255bfef95601890afd80709",
+ "env_fp": "env:6eb708c8a6b92fdc7fdc293e23d79a4f14c978b7",
+ "tested_at": 1796431873,
+ "commit_memory_pct": 76.7,
+ "syntax_checked": [
+  ".ai-collab/state.json",
+  ".claude/scripts/ai-collab-report.py",
+  ".claude/scripts/tests/test_r371_truth_gate.py"
+ ],
+ "syntax_unchecked": [],
+ "syntax_errors": [],
+ "full": null,
+ "why": {
+  ".claude/scripts/tests/test_r371_truth_gate.py": "변경된 시험",
+  ".claude/scripts/tests/test_approval_gate_mentions.py": "변경 파일 또는 그 호출자를 참조",
+  ".claude/scripts/tests/test_approval_gate_p0.py": "변경 파일 또는 그 호출자를 참조",
+  ".claude/scripts/tests/test_approval_pipe_filter_c1080.py": "변경 파일 또는 그 호출자를 참조",
+  ".claude/scripts/tests/test_edit_syntax_feedback.py": "변경 파일 또는 그 호출자를 참조",
+  ".claude/scripts/tests/test_hook_resource_r375.py": "변경 파일 또는 그 호출자를 참조",
+  ".claude/scripts/tests/test_impact_ast_r375.py": "변경 파일 또는 그 호출자를 참조",
+  ".claude/scripts/tests/test_next_actions_persistence.py": "변경 파일 또는 그 호출자를 참조",
+  ".claude/scripts/tests/test_phase17_ops_fixes.py": "변경 파일 또는 그 호출자를 참조",
+  ".claude/scripts/tests/test_phase19_ledger_goal_policy.py": "변경 파일 또는 그 호출자를 참조",
+  ".claude/scripts/tests/test_phase20_v10_safety.py": "변경 파일 또는 그 호출자를 참조",
+  ".claude/scripts/tests/test_quality_baseline_r375.py": "변경 파일 또는 그 호출자를 참조",
+  ".claude/scripts/tests/test_r256_unverified_svn_push.py": "변경 파일 또는 그 호출자를 참조",
+  ".claude/scripts/tests/test_r258_own_cleanup.py": "변경 파일 또는 그 호출자를 참조",
+  ".claude/scripts/tests/test_r259_status_accuracy.py": "변경 파일 또는 그 호출자를 참조",
+  ".claude/scripts/tests/test_r322_korean_report_scope.py": "변경 파일 또는 그 호출자를 참조",
+  ".claude/scripts/tests/test_r323_push_scope.py": "변경 파일 또는 그 호출자를 참조",
+  ".claude/scripts/tests/test_r325_ai_collab.py": "변경 파일 또는 그 호출자를 참조",
+  ".claude/scripts/tests/test_r351_sync_protect_local_edit.py": "변경 파일 또는 그 호출자를 참조",
+  ".claude/scripts/tests/test_r354_collab_queue.py": "변경 파일 또는 그 호출자를 참조",
+  ".claude/scripts/tests/test_r354_task_grade_tag.py": "변경 파일 또는 그 호출자를 참조",
+  ".claude/scripts/tests/test_r363_e2e_sim.py": "변경 파일 또는 그 호출자를 참조",
+  ".claude/scripts/tests/test_r375_88_vcs_capability.py": "변경 파일 또는 그 호출자를 참조",
+  ".claude/scripts/tests/test_r375h_subagent_usage.py": "변경 파일 또는 그 호출자를 참조",
+  ".claude/scripts/tests/test_r375i_proc_lock.py": "변경 파일 또는 그 호출자를 참조",
+  ".claude/scripts/tests/test_resume_collab_budget_20261126.py": "변경 파일 또는 그 호출자를 참조",
+  ".claude/scripts/tests/test_sync_to_team_incremental.py": "변경 파일 또는 그 호출자를 참조",
+  ".claude/scripts/tests/test_trace_events.py": "변경 파일 또는 그 호출자를 참조",
+  ".claude/scripts/tests/test_update_notice.py": "변경 파일 또는 그 호출자를 참조",
+  ".claude/scripts/tests/test_r375_79_git_autopull.py": "과거 같은 파일과 함께 수정됨",
+  ".claude/scripts/tests/test_r375j_memory_admission.py": "과거 같은 파일과 함께 수정됨",
+  ".claude/scripts/tests/test_r275_measurements.py": "과거 같은 파일과 함께 수정됨",
+  ".claude/scripts/tests/test_gate_r375_b2.py": "과거 같은 파일과 함께 수정됨",
+  ".claude/scripts/tests/test_supervisor_queue_r375.py": "과거 같은 파일과 함께 수정됨",
+  ".claude/scripts/tests/test_review_queue_r375.py": "과거 같은 파일과 함께 수정됨",
+  ".claude/scripts/tests/test_session_write_guard_r375.py": "과거 같은 파일과 함께 수정됨",
+  ".claude/scripts/tests/test_question_latency_r375.py": "과거 같은 파일과 함께 수정됨",
+  ".claude/scripts/tests/test_r354_post_impl_scope.py": "과거 같은 파일과 함께 수정됨",
+  ".claude/scripts/tests/test_merge_pin_20261130.py": "과거 같은 파일과 함께 수정됨",
+  ".claude/scripts/tests/test_propagate_rule_change_inproc.py": "과거 같은 파일과 함께 수정됨",
+  ".claude/scripts/tests/test_r375g_merge_force_backup.py": "과거 같은 파일과 함께 수정됨",
+  ".claude/scripts/tests/test_r375_same_operation.py": "과거 같은 파일과 함께 수정됨",
+  ".claude/scripts/tests/test_r384_ledger_tidy.py": "과거 같은 파일과 함께 수정됨",
+  ".claude/scripts/tests/test_r308_recurrence_scope.py": "과거 같은 파일과 함께 수정됨",
+  ".claude/scripts/tests/test_r370_sysdir_write_guard.py": "과거 같은 파일과 함께 수정됨",
+  ".claude/scripts/tests/test_r365_elevated_task.py": "과거 같은 파일과 함께 수정됨"
+ },
+ "risk_tier": "medium",
+ "runners_not_run": [],
+ "same_pattern": [
+  {
+   "line": "\"blob\": \"f3520312ade71aea08441507d1907139dd42e2cf\",",
+   "where": [
+    ".ai-collab/state.json:289"
+   ],
+   "count": 1
+  }
+ ],
+ "memory_during": {
+  "cpu_avg": 44.1,
+  "cpu_max": 98.6,
+  "cpu_ge90": 13,
+  "cpu_samples": 381,
+  "cpu_top_when_saturated": [
+   {
+    "cpu": 96.9,
+    "top": [
+     [
+      15.5,
+      "MsMpEng.exe"
+     ],
+     [
+      5.5,
+      "System"
+     ],
+     [
+      5.4,
+      "python.exe"
+     ]
+    ]
+   },
+   {
+    "cpu": 98.2,
+    "top": [
+     [
+      19.2,
+      "MsMpEng.exe"
+     ],
+     [
+      14.3,
+      "System Idle Process"
+     ],
+     [
+      10.8,
+      "svchost.exe"
+     ]
+    ]
+   },
+   {
+    "cpu": 92.2,
+    "top": [
+     [
+      25.8,
+      "MsMpEng.exe"
+     ],
+     [
+      11.2,
+      "System Idle Process"
+     ],
+     [
+      6.4,
+      "svchost.exe"
+     ]
+    ]
+   },
+   {
+    "cpu": 98.3,
+    "top": [
+     [
+      24.9,
+      "MsMpEng.exe"
+     ],
+     [
+      5.8,
+      "python.exe"
+     ],
+     [
+      5.8,
+      "python.exe"
+     ]
+    ]
+   },
+   {
+    "cpu": 90.3,
+    "top": [
+     [
+      41.6,
+      "System Idle Process"
+     ],
+     [
+      22.0,
+      "MsMpEng.exe"
+     ],
+     [
+      4.7,
+      "java.exe"
+     ]
+    ]
+   }
+  ],
+  "start_pct": 76.8,
+  "peak_pct": 84.2,
+  "start_free_gb": 5.97,
+  "min_free_gb": 4.06,
+  "used_gb": 1.91,
+  "samples": 382
+ },
+ "summary": "================ 1409 passed, 10 skipped in 1920.82s (0:32:00) ================",
+ "status": "pass",
+ "perf": {
+  "items": [],
+  "status": "not_triggered"
+ },
+ "isolated": {
+  "head": "ae543530fe345062b4e19e01beb5f4947c437881",
+  "env": "ba21cba7e22ff75f",
+  "started": 1796431872
+ }
+}
