@@ -1054,3 +1054,66 @@ def test_review6468_old_same_condition_failure_beyond_limit_held(tmp_path, monke
     c.commit()
     assert v2 in [x["id"] for x in m.search(c, t2, env="pcA")["recommend"]]                 # pcB 실패는 미리 제외 → 상한 X
     c.close()
+
+
+def test_37211dd4_recheck_cursor_rotates_so_last_file_tamper_is_found(tmp_path, monkeypatch):
+    """37211dd4: recheck_known 이 매번 처음부터 max_files 까지만 봐 뒤쪽 파일 영구 기아 → 영속 커서로 순환 ·
+    작은 max_files 로 반복 호출하면 마지막 파일의 같은 크기·시각 변조도 결국 거부 · 정상 파일은 중복으로만 · 한 바퀴 뒤 커서 비움."""
+    import json as _j
+    import os as _os
+    m, p = _m(), _db(tmp_path, monkeypatch)
+    ca = m.connect(tmp_path / "a" / "improvement.db")
+    for i in range(5):
+        x, _ = m.add_improvement(ca, f"순환 지식 {i}", "", f"방법 {i}", "")
+        m.set_result(ca, x, "verified", after_ref="r", evidence_sha="abcdef1")
+    inc = tmp_path / "incoming"
+    m.export_artifacts(ca, inc / "pcR", engine_sha="300f7617", tid="pcR")
+    ca.close()
+    cb = m.connect(p)
+    monkeypatch.setenv("ORCH_KNOWLEDGE_ALLOWED_TARGETS", "pcR")
+    first = m.import_artifacts(cb, inc, rejected_dir=tmp_path / "rej")
+    assert first["candidate"] == 5
+    files = sorted((inc / "pcR").glob("*.json"))
+    last = files[-1]
+    st0 = _os.stat(last)
+    raw = last.read_bytes()
+    i = raw.index(b'"title"') + 10
+    last.write_bytes(raw[:i] + (b"X" if raw[i:i + 1] != b"X" else b"Y") + raw[i + 1:])
+    _os.utime(last, ns=(st0.st_atime_ns, st0.st_mtime_ns))
+    rejected = 0
+    cursors = []
+    for _ in range(4):                                                     # max_files 2 · 파일 5 → 3번이면 한 바퀴
+        r = m.import_artifacts(cb, inc, rejected_dir=tmp_path / "rej", max_files=2, recheck_known=True)
+        rejected += r["rejected"]
+        cursors.append(r.get("recheck_cursor"))
+    assert rejected == 1                                                   # 마지막 파일 변조가 순환으로 발견됨
+    assert "" in cursors                                                   # 한 바퀴 끝나면 커서 비움
+    assert not last.exists()                                               # 거부된 파일은 rejected 로 이동 (원장 보존)
+    cb.close()
+
+
+def test_37211dd4_cli_import_recheck_is_a_real_caller(tmp_path, monkeypatch, capsys):
+    """37211dd4: recheck_known 실제 호출 경로 없음 → CLI `import <incoming> --recheck` 로 연결 · 같은 크기·시각 변조를 CLI 로 거부."""
+    import json as _j
+    import os as _os
+    m, p = _m(), _db(tmp_path, monkeypatch)
+    ca = m.connect(tmp_path / "a" / "improvement.db")
+    x, _ = m.add_improvement(ca, "CLI 재검사 지식", "", "방법", "")
+    m.set_result(ca, x, "verified", after_ref="r", evidence_sha="abcdef1")
+    inc = tmp_path / "incoming"
+    m.export_artifacts(ca, inc / "pcC", engine_sha="300f7617", tid="pcC")
+    ca.close()
+    monkeypatch.setenv("ORCH_IMPROVEMENT_DB", str(p))
+    monkeypatch.setenv("ORCH_KNOWLEDGE_ALLOWED_TARGETS", "pcC")
+    assert m.main(["import", str(inc)]) == 0
+    assert _j.loads(capsys.readouterr().out.strip().splitlines()[-1])["candidate"] == 1
+    f = sorted((inc / "pcC").glob("*.json"))[0]
+    st0 = _os.stat(f)
+    raw = f.read_bytes()
+    i = raw.index(b'"title"') + 10
+    f.write_bytes(raw[:i] + (b"X" if raw[i:i + 1] != b"X" else b"Y") + raw[i + 1:])
+    _os.utime(f, ns=(st0.st_atime_ns, st0.st_mtime_ns))
+    assert m.main(["import", str(inc)]) == 0                               # 재검사 없이 = 크기·시각 같아 건너뜀
+    assert _j.loads(capsys.readouterr().out.strip().splitlines()[-1])["rejected"] == 0
+    assert m.main(["import", str(inc), "--recheck"]) == 0                  # CLI 재검사 = 변조 거부
+    assert _j.loads(capsys.readouterr().out.strip().splitlines()[-1])["rejected"] == 1

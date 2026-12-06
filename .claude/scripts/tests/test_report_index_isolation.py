@@ -49,9 +49,13 @@ def _bash():
 
 def _hook(r, hook, cmd):
     raw = json.dumps({"tool_input": {"command": cmd}}, ensure_ascii=False)
-    p = subprocess.run([_bash(), str(r / ".claude" / "hooks" / hook)], input=raw, capture_output=True, text=True,
+    bash = _bash()
+    p = subprocess.run([bash, str(r / ".claude" / "hooks" / hook)], input=raw, capture_output=True, text=True,
                        encoding="utf-8", cwd=r, env=dict(os.environ, CLAUDE_PROJECT_DIR=str(r)))
-    return 2 if (p.returncode == 2 or '"deny"' in p.stdout) else p.returncode
+    rc = 2 if (p.returncode == 2 or '"deny"' in p.stdout) else p.returncode
+    if rc not in (0, 2):                                   # 37211dd4: 예상 밖 rc(종전 CI 의 1) = 원인 출력을 잃지 않게 그대로 드러냄
+        raise AssertionError(f"훅 {hook} rc={p.returncode} bash={bash}\nstdout={p.stdout[-800:]}\nstderr={p.stderr[-1500:]}")
+    return rc
 
 
 def test_report_only_index_passes_while_main_index_has_ungated_code(tmp_path):

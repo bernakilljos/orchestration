@@ -264,6 +264,10 @@ def _run_inner(ctx):
             f = _msys_to_win(f.replace("\\", "/"))
             if re.match(r"[A-Za-z]:/", f):
                 p = f
+            elif os.name != "nt":
+                # 37211dd4: 비 Windows 에는 cygpath 가 없어 _posix_to_win 이 "" → 경로가 "/x.ps1" 로 깨져 스크립트 안 검사를 건너뛰었다
+                #   (Linux CI 3.14 rc 0 원인) → POSIX 경로는 그대로 사용
+                p = f if f.startswith("/") else base + "/" + f
             elif f.startswith("/"):
                 p = _posix_to_win(f)
             else:

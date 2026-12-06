@@ -751,7 +751,21 @@ def import_artifacts(c: sqlite3.Connection, incoming: Path, rejected_dir: Option
         except OSError:
             pass
     done = 0
-    for f in sorted(inc.rglob("*.json")):
+    files = sorted(inc.rglob("*.json"))
+    if recheck_known:
+        # 37211dd4: 재검사가 매번 정렬 처음부터 max_files 까지만 봐 뒤쪽 파일이 영구 기아 → 영속 커서(meta recheck_cursor)
+        #   다음 파일부터 순환 · 상한에서 멈추면 그 위치 저장 · 한 바퀴 끝나면 커서 비움 (커서 파일이 사라졌으면 그 다음 이름부터)
+        try:
+            row = c.execute("SELECT v FROM meta WHERE k='recheck_cursor'").fetchone()
+            cur_rel = row[0] if row else ""
+        except sqlite3.Error:
+            cur_rel = ""
+        if cur_rel:
+            rels = [x.relative_to(inc).as_posix() for x in files]
+            cut = next((i for i, r_ in enumerate(rels) if r_ > cur_rel), len(rels))
+            files = files[cut:]                    # 커서 다음부터 끝까지 (끝나면 커서 비움 → 다음 호출은 처음부터 = 공정한 순환)
+    last_rel = ""
+    for f in files:
         try:
             st = os.lstat(f)
             rel = f.relative_to(inc).as_posix()
@@ -766,6 +780,7 @@ def import_artifacts(c: sqlite3.Connection, incoming: Path, rejected_dir: Option
             out["more"] = True
             break
         done += 1
+        last_rel = rel
         out["seen"] += 1
         if link:
             _reject(f, "링크 경로 거부")
@@ -842,6 +857,12 @@ def import_artifacts(c: sqlite3.Connection, incoming: Path, rejected_dir: Option
                   (rel, st.st_size, st.st_mtime_ns, result, _now()))
         if done % 500 == 0:
             c.commit()                                     # 큰 묶음 중간 진행 보존
+    if recheck_known:
+        try:
+            c.execute("INSERT OR REPLACE INTO meta (k, v) VALUES ('recheck_cursor', ?)", (last_rel if out["more"] else "",))
+            out["recheck_cursor"] = last_rel if out["more"] else ""
+        except sqlite3.Error:
+            pass
     c.commit()
     return out
 
@@ -1259,6 +1280,10 @@ def main(argv: list) -> int:
     s.add_argument("-k", type=int, default=5)
     b = sub.add_parser("backup")
     b.add_argument("dst")
+    im = sub.add_parser("import")                     # 37211dd4: 재검사(recheck_known) 실제 호출 경로
+    im.add_argument("incoming")
+    im.add_argument("--recheck", action="store_true")
+    im.add_argument("--max-files", type=int, default=5000)
     ns = ap.parse_args(argv)
     c = connect()
     try:
@@ -1278,6 +1303,9 @@ def main(argv: list) -> int:
             print(json.dumps(search(c, ns.query, k=ns.k), ensure_ascii=False, indent=1))
         elif ns.cmd == "backup":
             print(backup(c, Path(ns.dst)))
+        elif ns.cmd == "import":
+            res = import_artifacts(c, Path(ns.incoming), max_files=ns.max_files, recheck_known=ns.recheck)
+            print(json.dumps(res, ensure_ascii=False, default=str))
     finally:
         c.close()
     return 0
