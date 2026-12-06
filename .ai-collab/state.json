@@ -274,25 +274,25 @@
       "items_sig": "94f8ac673544"
     },
     "R375": {
-      "head_commit": "efdffea9330e1280aefbc7d4f59e2c0a0ad0fce9",
-      "base_commit": "ab465329",
-      "range_tip": "efdffea9330e1280aefbc7d4f59e2c0a0ad0fce9",
+      "head_commit": "ef6149ddbd939aef20e9dc33085439546efff06d",
+      "base_commit": "efdffea9",
+      "range_tip": "ef6149ddbd939aef20e9dc33085439546efff06d",
       "status": "PARTIAL",
       "report": "reports/R375.md",
-      "reported_at": "2026-12-06T07:56:42+00:00",
+      "reported_at": "2026-12-06T08:41:25+00:00",
       "reviewed": false,
       "items_sig": "3ecf54453150",
-      "report_blob": "aed8b8af70eade440796ba83b5a1d09f875dd45a",
+      "report_blob": "8cb798591a58c0ce5fd0f96d49d303ceac45c880",
       "report_eps": [
         {
           "path": ".ai-collab/reviews/R375.md",
-          "blob": "0c077f9e10dcbc1f8a6dd3b440746a4ef69e9f31",
+          "blob": "6134e557eae8bb3d78d5cc499c1e27781391bfe8",
           "session": "3188621148ac",
           "attempt": 1
         }
       ],
       "answered": {
-        ".ai-collab/reviews/R375.md": "0c077f9e10dcbc1f8a6dd3b440746a4ef69e9f31"
+        ".ai-collab/reviews/R375.md": "6134e557eae8bb3d78d5cc499c1e27781391bfe8"
       }
     },
     "R369": {
@@ -586,7 +586,7 @@
       "report_pushed_at": "2026-12-05T23:58:29+00:00"
     }
   },
-  "last_head": "efdffea9330e1280aefbc7d4f59e2c0a0ad0fce9",
+  "last_head": "ef6149ddbd939aef20e9dc33085439546efff06d",
   "seen": {
     ".ai-collab/requests/R329.md": "02f50b98f2798e1038348bd6b6b8696a3c7c6f90",
     ".ai-collab/requests/R332.md": "37119dbcac04fc796584685ce8f8186ad5144911",
@@ -619,7 +619,7 @@
     ".ai-collab/requests/R373.md": "f1529c24dfdc67a96c1ed2e4781332266c07bc5c",
     ".ai-collab/requests/R374.md": "3ca10879f47f7100057810cf1929987bc8bb7c51"
   },
-  "last_poll_hit": "2026-12-06T06:24:32+00:00",
+  "last_poll_hit": "2026-12-06T08:31:20+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -641,7 +641,7 @@
     "R351": "f8000065585ac4d6f6d5e2e8af0c3fa7e5ea5c83",
     "R353": "c839445a89b6943ee02158de3075848c1f6dd940",
     "R354": "be25922efa600c839e07676bd6e40396773dcd7b",
-    "R375": "efdffea9330e1280aefbc7d4f59e2c0a0ad0fce9",
+    "R375": "ef6149ddbd939aef20e9dc33085439546efff06d",
     "R369": "70c34eca48e5d80384a2434605540655da75f506",
     "R371": "70c34eca48e5d80384a2434605540655da75f506",
     "R366": "fadbd05b5186cc5274de92c867b7f61eae546623",
@@ -704,11 +704,11 @@
       "n": 3
     },
     ".ai-collab/reviews/R375.md": {
-      "blob": "0c077f9e10dcbc1f8a6dd3b440746a4ef69e9f31",
-      "at": "2026-12-06T06:24:32+00:00",
+      "blob": "6134e557eae8bb3d78d5cc499c1e27781391bfe8",
+      "at": "2026-12-06T08:31:20+00:00",
       "n": 1,
-      "first": "2026-12-06T06:04:08+00:00",
-      "wh": "23d90d75b0385047b93119c08fa5da491de43539",
+      "first": "2026-12-06T08:10:57+00:00",
+      "wh": "efdffea9330e1280aefbc7d4f59e2c0a0ad0fce9",
       "sid": "3188621148ac"
     }
   },
@@ -1850,6 +1850,22 @@
       "first_at": "2026-12-06T06:09:23+00:00",
       "owner": "claude",
       "legacy": "2694298c6fa8"
+    },
+    "e238dbbde62ac923": {
+      "rid": "R375",
+      "prio": "P0",
+      "text": "기존 R375 범위에서 Linux 참고 단계의 실제 rc/수집·실행·실패·skip 수를 버전별 보고 및 상태 화면에 노출. continue-on-error를 유지하더라도 참고 실패를 PASS로 집계 금지. 최신 SHA 3.11에서 rc3 제거 및 실제 수집/실행 확인; Windows 두 시험은 실행 PASS 증거 유지. os.name 전역 변경이 다른 시험에도 있는지 동적 검색하고 플랫폼 경계 fixture 격리 검토.",
+      "first_at": "2026-12-06T08:16:12+00:00",
+      "owner": "claude",
+      "legacy": "05e6001b96a9"
+    },
+    "0a5cc4bd21061431": {
+      "rid": "R375",
+      "prio": "P1",
+      "text": "보고된 22건을 nodeid별로 플랫폼 전용/누락 의존성/실제 결함/미확인으로 분류. wcwidth는 기존 의존성 선언과 CI 설치 경로 대조, psutil private 필드는 지원 여부와 대체 측정 의미 확인. tmp 교체/own_unlink, flush closed file, MCP 재시도, 상대 cd, truth gate는 실제 호출 경로와 반례 검증 후 최소 수정. 단순 skip/xfail/조건 완화로 실패 숨기지 말고 플랫폼 전용이면 근거와 Windows 실행 증거. 기존 Windows 필수 게이트 유지, Linux 필수 승격은 실제 호환 범위 확인 후 판단. 독립 개발 계속, 표적 시험 및 기존 CI 재사용 우선.",
+      "first_at": "2026-12-06T08:16:12+00:00",
+      "owner": "claude",
+      "legacy": "9744f8ef7db4"
     }
   },
   "replan_history": [
@@ -1871,7 +1887,7 @@
     "since": "2026-12-05T21:54:05+00:00"
   },
   "claims": {
-    "R375@0c0ed3991f93955d": "2026-12-06T07:56:45+00:00"
+    "R375@0c0ed3991f93955d": "2026-12-06T08:41:28+00:00"
   },
   "review_items_required": {
     "275c8bb57eebd91c": {
