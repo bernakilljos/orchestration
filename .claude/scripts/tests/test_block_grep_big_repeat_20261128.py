@@ -88,7 +88,8 @@ def test_mechanism_superlinear_small_bounds(tmp_path):
         ps, pk, t0 = psutil.Process(p.pid), 0, time.time()
         while p.poll() is None:
             try:
-                pk = max(pk, ps.memory_info().private // 2 ** 20)
+                mi = ps.memory_info()   # e9b5a5b8: private 는 Windows 전용 필드 — Linux 는 같은 뜻의 피크 측정으로 rss(상주 메모리)
+                pk = max(pk, getattr(mi, "private", mi.rss) // 2 ** 20)
             except psutil.Error:
                 break
             if pk > 400 or time.time() - t0 > 20:

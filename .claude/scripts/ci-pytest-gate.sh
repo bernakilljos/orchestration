@@ -36,7 +36,7 @@ if [ "$rc" -ne 0 ]; then
   # 후속 7: 주석 메시지는 약 4KB 에서 잘림 (f2bc6458 run 실측) → 3,500자 조각 최대 8건 (notice 도 step 당 10건 한도)
   sed -e 's/%/%25/g' -e 's/\r//g' "$OUT.detail" | awk -v max=3500 '
     { line = $0 "%0A"; if (length(buf) + length(line) > max && buf != "") { print buf; buf = "" } buf = buf line }
-    END { if (buf != "") print buf }' | head -8 | awk '{ printf "::notice title=pytest-detail %d::%s\n", NR, $0 }'
+    END { if (buf != "") print buf }' | head -7 | awk '{ printf "::notice title=pytest-detail %d::%s\n", NR, $0 }'
   rm -f "$OUT.detail" 2>/dev/null
 fi
 # 2026-12-06 (R371 C3): 건너뛴 시험(-rs 의 SKIPPED 줄)을 통과·실패 무관하게 공개 주석 1건으로 — 러너에서 링크 시험 등이
@@ -57,6 +57,10 @@ if [ -f "$_trk" ]; then
   python -X utf8 "$(dirname "$0")/ci_tracked_tests.py" "$JUNIT" "$_trk" 2>&1 | sed -e 's/%/%25/g' -e 's/\r//g' \
     | awk '{ buf = buf $0 "%0A" } END { printf "::notice title=pytest-tracked::%s\n", substr(buf, 1, 3500) }'
 fi
+# e9b5a5b8 P0: 단계 집계 공개 주석 1건 — pytest 종료 코드 + junit 수집·통과·실패·오류·건너뜀 (continue-on-error 단계의 실패를 작업 success 와
+#   구분 · rc≠0·실패·오류·수집 0 = «PASS 로 세지 않음») · notice 한도: 상세 7 + 건너뜀 1 + 추적 1 + 집계 1 = 10
+python -X utf8 "$(dirname "$0")/ci_tracked_tests.py" --summary "$JUNIT" "$rc" 2>&1 | head -1 | sed -e 's/%/%25/g' -e 's/\r//g' \
+  | awk '{ printf "::notice title=pytest-summary::%s\n", substr($0, 1, 500) }'
 rm -f "$JUNIT" 2>/dev/null
 grep -aE '^(FAILED|ERROR) ' "$OUT" 2>/dev/null | head -7 | while IFS= read -r line; do
   echo "::error title=pytest::${line}"

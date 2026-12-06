@@ -686,6 +686,8 @@ _HEX40 = re.compile(r"^[0-9a-f]{40}$")
 _CLAIM_INSTALLED = re.compile(r"\bINSTALLED\b|installed\s*[:=]\s*true|설치\s*(완료|됨)", re.I)
 _CLAIM_DELETED = re.compile(r"DELETE_DONE|삭제\s*(완료|됨)|Test-Path\s*=?\s*False", re.I)
 _WIN_PATH = re.compile(r"[A-Za-z]:\\[^\s`'\"|)(\]*,·]+")
+# e9b5a5b8: Linux(원격 VPS 등)에선 삭제 주장 경로가 POSIX 절대 경로라 대조가 빠지던 것 — 구성 요소 2개 이상의 /a/b 형태만 (명령 /approve·URL 제외)
+_POSIX_PATH = re.compile(r"(?<![\w:/.])/(?:[\w.\-]+/)+[\w.\-]+")
 _CLAIM_DEPLOYED = re.compile(r"\b(DEPLOYED|DONE)\b|배포\s*완료")
 _RUNNING = re.compile(r"\bRUNNING\b|회귀[^\n]{0,20}진행\s*중")
 # R369 리뷰(4ab26a34): 원격 CI 실행 증거 없이 «CI PASS·성공·통과» 주장 금지 → «원격 CI 증거 없음» 으로 보고
@@ -725,6 +727,64 @@ def _ci_lookup(slug: str, run_id: str):
             res = None
     _CI_CACHE[key] = res
     return res
+
+
+def _gh_get(path: str, fetch=None):
+    """공개 GitHub REST GET (인증·개인 정보 없음 · 저장소 이름·SHA·번호만) → JSON 또는 None(실패·꺼짐 ORCH_CI_LOOKUP=0)."""
+    if fetch is not None:
+        return fetch(path)
+    if os.environ.get("ORCH_CI_LOOKUP", "1") == "0":
+        return None
+    try:
+        import urllib.request
+        req = urllib.request.Request("https://api.github.com/" + path.lstrip("/"),
+                                     headers={"Accept": "application/vnd.github+json", "User-Agent": "kit-ci-summary"})
+        with urllib.request.urlopen(req, timeout=10) as r:   # noqa: S310 — 고정 https 호스트
+            return json.loads(r.read().decode("utf-8"))
+    except Exception:  # noqa: BLE001 — 네트워크·한도·없는 SHA = 미확인
+        return None
+
+
+def ci_summary_rows(sha: str, slug: str, fetch=None) -> list:
+    """e9b5a5b8 P0: 커밋 SHA 의 Actions 작업별 표 — 작업 결론(continue-on-error 포함)과 pytest 단계 집계(pytest-summary 주석)를 분리.
+    rc≠0·실패·오류·집계 주석 없음 = «PASS 로 세지 않음» · 조회 실패 = 미확인 행."""
+    runs = _gh_get(f"repos/{slug}/actions/runs?head_sha={sha}", fetch)
+    if not isinstance(runs, dict):
+        return [{"job": "(조회 실패)", "conclusion": "미확인", "pytest": "미확인", "counted_pass": False}]
+    rows = []
+    for run in runs.get("workflow_runs") or []:
+        jobs = _gh_get(f"repos/{slug}/actions/runs/{run.get('id')}/jobs", fetch) or {}
+        for j in jobs.get("jobs") or []:
+            anns = _gh_get(f"repos/{slug}/check-runs/{j.get('id')}/annotations", fetch) or []
+            summ = next((a.get("message", "") for a in anns if isinstance(a, dict) and a.get("title") == "pytest-summary"), "")
+            gate = next((a.get("message", "") for a in anns if isinstance(a, dict) and "[ci-pytest-gate]" in a.get("message", "")), "")
+            if summ:
+                pyt = summ.strip()
+            elif gate:
+                pyt = gate.strip() + " (집계 주석 없음)"
+            else:
+                pyt = "pytest 단계 없음·집계 주석 없음"
+            ok = bool(summ) and summ.strip().endswith("· 통과") and summ.startswith("rc=0 ")
+            rows.append({"run": run.get("name") or "", "run_id": run.get("id"), "job": j.get("name") or "", "job_id": j.get("id"),
+                         "conclusion": j.get("conclusion") or j.get("status") or "", "pytest": pyt[:200],
+                         "counted_pass": ok or (not summ and not gate and j.get("conclusion") == "success")})
+    return rows or [{"job": "(실행 없음)", "conclusion": "원격 CI 증거 없음", "pytest": "-", "counted_pass": False}]
+
+
+def cmd_ci_summary(sha: str) -> int:
+    """ci-summary <SHA> — 작업 결론과 pytest 단계 결과를 분리한 표(보고서에 붙일 Markdown) · 작업 success 여도 pytest 실패면 PASS 아님."""
+    full = _full_commit(sha) or sha
+    slug = _repo_slug()
+    if not (slug and re.fullmatch(r"[0-9a-f]{7,40}", full)):
+        print("[ai-collab] 저장소 이름·SHA 확인 불가", file=sys.stderr)
+        return 2
+    rows = ci_summary_rows(full, slug)
+    print(f"| 작업 ({full[:8]}) | 작업 결론 | pytest 단계 (rc·수집·통과·실패·오류·건너뜀) | PASS 집계 |")
+    print("|---|---|---|---|")
+    for r in rows:
+        link = f" ([run](https://github.com/{slug}/actions/runs/{r['run_id']}))" if r.get("run_id") else ""
+        print(f"| {r['job']}{link} | {r['conclusion']} | {r['pytest']} | {'포함' if r['counted_pass'] else '제외'} |")
+    return 0 if all(r["counted_pass"] for r in rows) else 3
 
 
 def _ci_claim_violation(lines: list, i: int, slug: str, lookup) -> str | None:
@@ -846,7 +906,7 @@ def truth_violations(text: str, installed=None, exists=os.path.exists, gate_stat
     for i, ln in enumerate(lines):
         if _CLAIM_DELETED.search(ln) and i not in known_idx:
             near = " ".join(lines[max(0, i - 1):i + 3])          # 주장과 경로가 다른 줄(앞 1·뒤 2줄)이어도 대조
-            for p in dict.fromkeys(_WIN_PATH.findall(near)):
+            for p in dict.fromkeys(_WIN_PATH.findall(near) + _POSIX_PATH.findall(near)):
                 if exists(p.rstrip(".")):
                     out.append(f"삭제 주장인데 대상이 아직 있음(Test-Path True) — {p}")
     body_running = any(_RUNNING.search(ln) for ln in lines)
@@ -3274,6 +3334,8 @@ def main(argv: list) -> int:
         return cmd_poll()
     if op == "refresh":                         # prompt_notice 가 띄우는 백그라운드 갱신 1회 (사람이 직접 불러도 무해)
         return cmd_refresh()
+    if op == "ci-summary" and len(argv) >= 2:            # e9b5a5b8 P0: 작업 결론 ≠ pytest 단계 결과 (참고 단계 실패를 PASS 로 세지 않음)
+        return cmd_ci_summary(argv[1])
     if op == "alive":                           # 대기 루프 생존 판정 (진단용)
         print(json.dumps(wait_alive(), ensure_ascii=False))
         return 0

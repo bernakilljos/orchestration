@@ -230,3 +230,40 @@ def test_internal_error_lines_and_tail_in_detail_notice(tmp_path):
     d = " ".join(_notice(r.stdout, "pytest-detail 1"))
     assert r.returncode == 3 and "INTERNALERROR> AttributeError: boom" in d and "[출력 끝 40줄]" in d
     assert "alice" not in d and "/home/<user>" in d
+
+
+@pytest.mark.skipif(not BASH, reason="bash 없음")
+def test_summary_notice_counts_from_junit_and_never_pass_on_failure(tmp_path):
+    """e9b5a5b8 P0: pytest-summary 주석 1건 = rc + junit 수집·통과·실패·오류·건너뜀 · rc≠0·실패 = «PASS 로 세지 않음» ·
+    junit 없음 = 판정 불가 · notice 총 10건 이하."""
+    junit = ('<?xml version="1.0"?><testsuite><testcase classname="tests.t" name="a"/><testcase classname="tests.t" name="b">'
+             '<failure message="x"/></testcase><testcase classname="tests.t" name="c"><skipped message="s"/></testcase></testsuite>')
+    body = ("import sys\nj=[a.split('=',1)[1] for a in sys.argv if a.startswith('--junitxml=')]\n"
+            f"open(j[0],'w',encoding='utf-8').write({junit!r}) if j else None\nprint('FAILED tests/t.py::b')")
+    r = _gate(tmp_path, body, 1)
+    s = _notice(r.stdout, "pytest-summary")
+    assert len(s) == 1 and s[0] == "rc=1 · 수집 3 · 통과 1 · 실패 1 · 오류 0 · 건너뜀 1 · 실패·미완(PASS 로 세지 않음)", r.stdout[-400:]
+    assert sum(l.startswith("::notice") for l in r.stdout.splitlines()) <= 10
+    r2 = _gate(tmp_path, "import sys\nprint('ok')", 0)
+    assert "junit 없음·파싱 실패" in _notice(r2.stdout, "pytest-summary")[0]
+
+
+def test_ci_summary_rows_separate_job_conclusion_from_pytest_step():
+    """e9b5a5b8 P0: 작업 결론 success 여도 pytest 단계 rc≠0 이면 PASS 집계 제외 · 집계 주석 rc=0·통과만 포함 · 조회 실패 = 미확인."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("acr_cis", ROOT / ".claude" / "scripts" / "ai-collab-report.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    data = {
+        "repos/o/r/actions/runs?head_sha=abc": {"workflow_runs": [{"id": 1, "name": "Test Matrix"}]},
+        "repos/o/r/actions/runs/1/jobs": {"jobs": [{"id": 10, "name": "Win", "conclusion": "success"},
+                                                    {"id": 11, "name": "Py311", "conclusion": "success"},
+                                                    {"id": 12, "name": "Lint", "conclusion": "success"}]},
+        "repos/o/r/check-runs/10/annotations": [{"title": "pytest-summary", "message": "rc=0 · 수집 9 · 통과 9 · 실패 0 · 오류 0 · 건너뜀 0 · 통과"}],
+        "repos/o/r/check-runs/11/annotations": [{"title": "", "message": "[ci-pytest-gate] 시험 실패 (rc 1)"}],
+        "repos/o/r/check-runs/12/annotations": [],
+    }
+    rows = {r["job"]: r for r in m.ci_summary_rows("abc", "o/r", fetch=data.get)}
+    assert rows["Win"]["counted_pass"] and not rows["Py311"]["counted_pass"] and rows["Lint"]["counted_pass"]
+    assert "rc 1" in rows["Py311"]["pytest"]
+    assert m.ci_summary_rows("abc", "o/r", fetch=lambda p: None)[0]["conclusion"] == "미확인"

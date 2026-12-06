@@ -39,7 +39,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip setuptools wheel
           pip install -r requirements.txt
-          pip install pytest pytest-cov pytest-mock
+          pip install pytest pytest-cov pytest-mock psutil wcwidth python-pptx   # e9b5a5b8: Windows 필수 작업과 같은 시험 의존성 (Linux 만 누락 → wcwidth 시험 3건 ModuleNotFoundError)
 
       - name: Lint with ruff
         run: |

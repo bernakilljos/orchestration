@@ -546,3 +546,13 @@ def test_r375_12_wrong_sha_and_stale_gate_pass_rejected_unknown_is_not_violation
     prev = body                                                                  # 같은 줄이 직전 보고에 있으면 재판정 X
     assert m.truth_violations(body, installed=True, commit_exists=exists, ci_lookup=lambda *a: None, repo_slug="o/r",
                               gate_record=rec, ci_known_lines=prev) == []
+
+
+def test_e9b5_delete_claim_posix_path_checked_on_any_platform():
+    """e9b5a5b8: Linux 원격에서 삭제 주장 경로가 POSIX 절대 경로면 대조가 빠지던 결함 — /a/b 형태 경로도 존재 대조 ·
+    /approve 명령·URL·상대 경로는 경로로 보지 않음 (플랫폼 무관 · exists 주입)."""
+    seen = []
+    t = doc(body="DELETE_DONE /var/tmp/kit/shadow · /approve appr-1 · https://github.com/o/r · ./rel/x")
+    assert m.truth_violations(t, exists=lambda p: seen.append(p) or p == "/var/tmp/kit/shadow")
+    assert seen == ["/var/tmp/kit/shadow"]
+    assert not m.truth_violations(t, exists=lambda p: False)

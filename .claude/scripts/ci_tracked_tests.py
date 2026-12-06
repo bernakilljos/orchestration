@@ -29,7 +29,29 @@ def tracked(path: Path) -> list:
     return [ln.strip() for ln in lines if ln.strip() and not ln.lstrip().startswith("#")]
 
 
+def summary(junit: str, rc: str) -> str:
+    """e9b5a5b8 P0: 단계 결과 집계 한 줄 — pytest 종료 코드 + junit 수집·통과·실패·오류·건너뜀 (작업 success 와 구분 · 결과 없음 = 판정 불가)."""
+    try:
+        root = ET.parse(junit).getroot()
+    except (OSError, ET.ParseError) as e:
+        return f"rc={rc} · junit 없음·파싱 실패({type(e).__name__}) — 수집·실행 수 판정 불가"
+    n = f = e = s = 0
+    for tc in root.iter("testcase"):
+        n += 1
+        if tc.find("failure") is not None:
+            f += 1
+        elif tc.find("error") is not None:
+            e += 1
+        elif tc.find("skipped") is not None:
+            s += 1
+    verdict = "통과" if rc == "0" and f == 0 and e == 0 and n > 0 else "실패·미완(PASS 로 세지 않음)"
+    return f"rc={rc} · 수집 {n} · 통과 {n - f - e - s} · 실패 {f} · 오류 {e} · 건너뜀 {s} · {verdict}"
+
+
 def main(argv) -> int:
+    if len(argv) >= 4 and argv[1] == "--summary":
+        print(summary(argv[2], argv[3]))
+        return 0
     if len(argv) < 3:
         print("[추적] 사용법 오류 — junit 경로·목록 파일 필요")
         return 0
