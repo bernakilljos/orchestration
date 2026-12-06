@@ -282,7 +282,7 @@
       "reported_at": "2026-12-06T11:22:33+00:00",
       "reviewed": false,
       "items_sig": "3ecf54453150",
-      "report_blob": "f1ff5d98bce387276cd81a3a856e2d49f75ec9ed",
+      "report_blob": "1c300a956e2d83afba53d35bb8b40e7dc500fbbe",
       "report_eps": [
         {
           "path": ".ai-collab/reviews/R375.md",
@@ -294,7 +294,7 @@
       "answered": {
         ".ai-collab/reviews/R375.md": "13089ce5bafc3217bd5ec52ae0b54f44ca3097f1"
       },
-      "report_body_updated_at": "2026-12-06T11:24:11+00:00"
+      "report_body_updated_at": "2026-12-06T11:29:54+00:00"
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -620,7 +620,7 @@
     ".ai-collab/requests/R373.md": "f1529c24dfdc67a96c1ed2e4781332266c07bc5c",
     ".ai-collab/requests/R374.md": "3ca10879f47f7100057810cf1929987bc8bb7c51"
   },
-  "last_poll_hit": "2026-12-06T10:44:08+00:00",
+  "last_poll_hit": "2026-12-06T11:29:08+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -705,11 +705,11 @@
       "n": 3
     },
     ".ai-collab/reviews/R375.md": {
-      "blob": "13089ce5bafc3217bd5ec52ae0b54f44ca3097f1",
-      "at": "2026-12-06T11:08:52+00:00",
+      "blob": "24d37634549410e1cfd562ec0a83e6055d6141cd",
+      "at": "2026-12-06T11:29:08+00:00",
       "n": 0,
-      "first": "2026-12-06T10:44:08+00:00",
-      "wh": "df20a135cef91d16435ef13eb2722a4381303023",
+      "first": "2026-12-06T11:29:08+00:00",
+      "wh": "8524041ed77846bf56cfd550d6c0650d48cb9c27",
       "sid": "3188621148ac"
     }
   },
@@ -908,6 +908,11 @@
       "rid": "R371",
       "evidence": "own-cleanup.py 재사용 · 2026-12-05 실측 TEMP 아래 b363*·acl363*·gate365* 잔여 0개 · 이 이름들은 KIT_TEMP_PREFIXES(기본 접두사)엔 없고 등록(own-artifacts)·만료 경로로만 정리 · 표적 시험 test_r258_own_cleanup.py 83건 중 링크(test_link_inside_temp_removed_without_following·test_r375e_resume_kept_when_link_target_changed)·경합(test_r375_recheck_",
       "at": "2026-12-05T00:54:11+00:00"
+    },
+    "4c2cd07f3860f466": {
+      "rid": "R375",
+      "evidence": "ChatGPT 개별 독립 판정 9c932e07 (CLOSURE-INDIVIDUAL-4c2cd07f3860f466 · ai-collab-approval verdict approved · evidence_sha 8524041e = 보고 head · 구현·표적시험 verified · review-approvals 판정 통과) · 작업 SHA 1e5a5b83 · 자동 적용 OFF 유지 · 수동 완료 경로",
+      "at": "2026-12-06T11:29:39+00:00"
     }
   },
   "review_items_seen": {
@@ -1931,7 +1936,7 @@
     "since": "2026-12-05T21:54:05+00:00"
   },
   "claims": {
-    "R375@0c0ed3991f93955d": "2026-12-06T11:24:11+00:00"
+    "R375@0c0ed3991f93955d": "2026-12-06T11:29:54+00:00"
   },
   "review_items_required": {
     "275c8bb57eebd91c": {
