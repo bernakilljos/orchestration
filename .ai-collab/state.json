@@ -279,10 +279,10 @@
       "range_tip": "abed30e1a1fb297dd5e2ac3bbccf6c41ab8c8eff",
       "status": "PARTIAL",
       "report": "reports/R375.md",
-      "reported_at": "2026-12-06T04:24:32+00:00",
+      "reported_at": "2026-12-06T04:52:47+00:00",
       "reviewed": false,
-      "items_sig": "d5c61d6326f7",
-      "report_blob": "30f7b83469f298155c7e52de5f1c3980f1caa405",
+      "items_sig": "51d8dcea58bb",
+      "report_blob": "7498a4dfc50075850fd09d60ea6375db7929db14",
       "report_eps": [
         {
           "path": ".ai-collab/reviews/R375.md",
@@ -293,7 +293,8 @@
       ],
       "answered": {
         ".ai-collab/reviews/R375.md": "da0cb18163cd6e5abc6db8ba79110fb8eca245e5"
-      }
+      },
+      "report_body_updated_at": "2026-12-06T04:53:09+00:00"
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -1863,7 +1864,7 @@
     "since": "2026-12-05T21:54:05+00:00"
   },
   "claims": {
-    "R375@0c0ed3991f93955d": "2026-12-06T04:24:34+00:00"
+    "R375@0c0ed3991f93955d": "2026-12-06T04:53:09+00:00"
   },
   "review_items_required": {
     "275c8bb57eebd91c": {
@@ -1920,9 +1921,9 @@
         "at": "2026-12-06T04:24:05+00:00"
       },
       "ICMAI관측": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-06T04:24:05+00:00"
+        "state": "external_blocked",
+        "evidence": "ICMAI tool-dispatch.log 마지막 2026-11-10 16:50 (세션 도구 기록) · 11-30 17:51 mcp-health 는 IFRS 와 같은 분 = kit 전파 때 실행으로 추정(실제 SessionStart 아님) · 강제 세션 시작 금지(원문)",
+        "at": "2026-12-06T04:52:45+00:00"
       }
     },
     "3c6ac8be775552d6": {
@@ -1998,5 +1999,18 @@
         "at": "2026-12-06T04:24:09+00:00"
       }
     }
-  }
+  },
+  "review_items_history": [
+    {
+      "key": "275c8bb57eebd91c",
+      "rid": "R354",
+      "criterion": "ICMAI관측",
+      "from": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T04:24:05+00:00"
+      },
+      "at": "2026-12-06T04:52:45+00:00"
+    }
+  ]
 }
