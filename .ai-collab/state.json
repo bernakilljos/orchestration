@@ -610,18 +610,20 @@
     ".ai-collab/requests/R351.md": "20ed9079189a1b63bebd0de166784ddacc3840a6",
     ".ai-collab/requests/R353.md": "5905c8b27a96fa2565421e1089e947e4243906e3",
     ".ai-collab/requests/R354.md": "ebe0383ff95063df29d6d936dc1825f71e17d656",
-    ".ai-collab/reviews/R354.md": "9e4d909cb0246bb632287eec81db086852a9d62f",
+    ".ai-collab/reviews/R354.md": "3216f6de3eb3a62a6cb32cc87e37e4cc1f01d619",
     ".ai-collab/requests/R375.md": "09e9bedaca3d4b80d91edd429f6a1807616f83db",
-    ".ai-collab/reviews/R375.md": "e8a1ffa3cadcc12d8c6f16b024c88c5bd4e380cd",
+    ".ai-collab/reviews/R375.md": "e3be388ebe71c06d5060f2b532dff161330093f8",
     ".ai-collab/requests/R369.md": "55db4644307af3e59a1d7c19f20792155db4c746",
     ".ai-collab/requests/R371.md": "cf6c4f46e214a966017941d88699c12ff01c1f06",
     ".ai-collab/requests/R366.md": "fe6c1303780d6f02ca226f78411025aa10ea91f3",
     ".ai-collab/requests/R370.md": "227871a68ac971bba3df65441dc3aaddd553d744",
     ".ai-collab/requests/R372.md": "12ac22303e4901cc58db76394446da21e82bd3a9",
     ".ai-collab/requests/R373.md": "f1529c24dfdc67a96c1ed2e4781332266c07bc5c",
-    ".ai-collab/requests/R374.md": "3ca10879f47f7100057810cf1929987bc8bb7c51"
+    ".ai-collab/requests/R374.md": "3ca10879f47f7100057810cf1929987bc8bb7c51",
+    ".ai-collab/reviews/R371.md": "1c8541f8fe3a2f958b54d1c1f7b8cde1902a00b4",
+    ".ai-collab/reviews/R369.md": "c3fc0440f9f804d18e0a30f34098c14a1d2c3dbf"
   },
-  "last_poll_hit": "2026-12-06T14:37:58+00:00",
+  "last_poll_hit": "2026-12-06T16:49:03+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -694,38 +696,6 @@
       "blob": "6e35f5bffa166faa3ef9bba6ca1fb891177b41c1",
       "at": "2026-11-24T05:21:26+00:00",
       "n": 0
-    },
-    ".ai-collab/reviews/R369.md": {
-      "blob": "c3fc0440f9f804d18e0a30f34098c14a1d2c3dbf",
-      "at": "2026-12-06T14:26:19+00:00",
-      "n": 2,
-      "first": "2026-12-06T13:21:52+00:00",
-      "wh": "8524041ed77846bf56cfd550d6c0650d48cb9c27",
-      "sid": "3188621148ac"
-    },
-    ".ai-collab/reviews/R371.md": {
-      "blob": "1c8541f8fe3a2f958b54d1c1f7b8cde1902a00b4",
-      "at": "2026-12-06T14:09:03+00:00",
-      "n": 1,
-      "first": "2026-12-06T13:46:01+00:00",
-      "wh": "8524041ed77846bf56cfd550d6c0650d48cb9c27",
-      "sid": "3188621148ac"
-    },
-    ".ai-collab/reviews/R375.md": {
-      "blob": "a29e8beef25108bfadb56b0d0edd9e359137876c",
-      "at": "2026-12-06T14:37:58+00:00",
-      "n": 0,
-      "first": "2026-12-06T14:37:58+00:00",
-      "wh": "8524041ed77846bf56cfd550d6c0650d48cb9c27",
-      "sid": "3188621148ac"
-    },
-    ".ai-collab/reviews/R354.md": {
-      "blob": "3216f6de3eb3a62a6cb32cc87e37e4cc1f01d619",
-      "at": "2026-12-06T14:19:11+00:00",
-      "n": 1,
-      "first": "2026-12-06T13:51:27+00:00",
-      "wh": "8524041ed77846bf56cfd550d6c0650d48cb9c27",
-      "sid": "3188621148ac"
     }
   },
   "review_items_done": {
@@ -1960,6 +1930,22 @@
       "first_at": "2026-12-06T10:02:37+00:00",
       "owner": "claude",
       "legacy": "0ad1a8e54c64"
+    },
+    "c72fa64516d3412e": {
+      "rid": "R375",
+      "prio": "P0",
+      "text": "641ed5fa: pre-commit-full-check.sh는 인덱스 경로의 큰따옴표/공백을 허용하지만 secret-scan.sh는 CMD를 첫 큰따옴표에서 자르고 공백 경로를 제외하며 tool/secret_scan.py는 \\\\S+만 인식. 동일 실제 커밋을 검사기마다 다른 인덱스로 판단할 수 있는 소스상 불일치. 기존 공통 명령 파싱 경로 재사용하여 모든 검사기가 실제 동일 인덱스를 검사하거나 불명확한 경우 안전하게 거부하도록 보완. Windows 공백 경로, 인용 경로, 복합 명령, 기본/별도 인덱스의 비밀·코드 혼입 반례 시험; 정상 보고서 게시 유지. 실제 실행 전 취약점 재현 확정 아님.",
+      "first_at": "2026-12-06T16:18:20+00:00",
+      "owner": "claude",
+      "legacy": "eb2660f8b3ee"
+    },
+    "52603ca445b6b8d1": {
+      "rid": "R375",
+      "prio": "P0",
+      "text": "7f99667b: ai-collab-report.py _user_decision_commit은 임의 리뷰 diff에 USER-DECISION 문자열이 포함된 추가 줄만 확인하며 요청/key/criterion/결정 범위 및 원격 신뢰 출처와 연결하지 않는다. 기존 사용자 수용 근거는 보존하고 구조화된 실제 사용자 결정과 정확한 대상/범위/출처를 대조, 다른 key 재사용·무관한 문자열·미승인 로컬 커밋·금지 기준 이름 변형 반례를 거부. 사용자 승인 대행 금지.",
+      "first_at": "2026-12-06T16:18:20+00:00",
+      "owner": "claude",
+      "legacy": "70d9f00cc518"
     }
   },
   "replan_history": [
@@ -1981,7 +1967,26 @@
     "since": "2026-12-05T21:54:05+00:00"
   },
   "claims": {
-    "R375@0c0ed3991f93955d": "2026-12-06T11:37:24+00:00"
+    "R375@0c0ed3991f93955d": "2026-12-06T15:14:12+00:00",
+    "R375@f9a2bb9bac13e648": "2026-12-06T14:44:46+00:00",
+    "R375@0349bc554e92f631": "2026-12-06T14:51:52+00:00",
+    "R375@a3e1464e502874f6": "2026-12-06T15:01:55+00:00",
+    "R375@e94a469fed49cb54": "2026-12-06T15:10:17+00:00",
+    "R375@83ba34cc6468ff39": "2026-12-06T15:14:10+00:00",
+    "R375@d65df684fc4ad2fd": "2026-12-06T15:14:11+00:00",
+    "R375@0a40dc55dba103e6": "2026-12-06T15:14:11+00:00",
+    "R375@128b0e41e61f9feb": "2026-12-06T15:14:13+00:00",
+    "R375@4f1cfd1e128eb2d7": "2026-12-06T15:14:14+00:00",
+    "R375@e76cb853f044f5e6": "2026-12-06T15:14:15+00:00",
+    "R375@e48a23081b4c6394": "2026-12-06T15:14:29+00:00",
+    "R375@ed8d259286f83cb6": "2026-12-06T15:14:30+00:00",
+    "R375@544b050ee594a853": "2026-12-06T15:22:47+00:00",
+    "R375@862023713fa786e7": "2026-12-06T15:50:56+00:00",
+    "R375@0ba3b013ca07a1ee": "2026-12-06T15:50:56+00:00",
+    "R375@de48f2e0e81b470d": "2026-12-06T15:50:56+00:00",
+    "R375@c0ad0d2df62c5bc4": "2026-12-06T15:50:57+00:00",
+    "R375@6c231a9e41ec4e0b": "2026-12-06T15:51:05+00:00",
+    "R375@476974b7b11dbac7": "2026-12-06T17:04:51+00:00"
   },
   "review_items_required": {
     "275c8bb57eebd91c": {
@@ -2042,10 +2047,11 @@
       "names": [
         "구현",
         "표적시험",
-        "동일크기시각변경_provenance"
+        "동일크기시각변경",
+        "Git출처검증"
       ],
-      "evidence": "ChatGPT ee9331af 판정 보류 사유를 기준으로 추가(기존 key 유지 · 새 key 없음)",
-      "at": "2026-12-06T13:28:26+00:00"
+      "evidence": "ee9331af 보류 사유를 두 기준으로 분리 (같은 크기·시각 내용 변경 / Git 출처 발신 인증)",
+      "at": "2026-12-06T15:50:57+00:00"
     },
     "7adefb5daf2b0c61": {
       "names": [
@@ -2287,6 +2293,89 @@
       ],
       "evidence": "분류 A(미착수) 근거: 12-04 이후 request-ledger.py·tool-dispatch.py 변경 커밋은 34d592e7 1건(자연어 승인 세션 · 다른 주제) — 이 요구 대응 커밋 없음",
       "at": "2026-12-06T13:23:08+00:00"
+    },
+    "83ba34cc6468ff39": {
+      "names": [
+        "회귀중독립개발",
+        "상태의존성분리",
+        "A실패시의존C차단"
+      ],
+      "evidence": "원문 요구를 유한 완료 조건으로 분리 (12-07)",
+      "at": "2026-12-06T15:14:09+00:00"
+    },
+    "d65df684fc4ad2fd": {
+      "names": [
+        "B착수완료시각",
+        "A실패시B진행C차단",
+        "A결과오염없음"
+      ],
+      "evidence": "원문 요구를 유한 완료 조건으로 분리 (12-07)",
+      "at": "2026-12-06T15:14:10+00:00"
+    },
+    "0a40dc55dba103e6": {
+      "names": [
+        "D_E증거우선제출",
+        "독립개발회귀분리",
+        "동일트리결과재사용"
+      ],
+      "evidence": "원문 요구를 유한 완료 조건으로 분리 (12-07)",
+      "at": "2026-12-06T15:14:11+00:00"
+    },
+    "0c0ed3991f93955d": {
+      "names": [
+        "오탐원인실측",
+        "정상허용정상차단반례",
+        "전파대상적용"
+      ],
+      "evidence": "원문 요구를 유한 완료 조건으로 분리 (12-07)",
+      "at": "2026-12-06T15:14:12+00:00"
+    },
+    "128b0e41e61f9feb": {
+      "names": [
+        "정체원인전수분석",
+        "개선후정체실측"
+      ],
+      "evidence": "원문 요구를 유한 완료 조건으로 분리 (12-07)",
+      "at": "2026-12-06T15:14:13+00:00"
+    },
+    "4f1cfd1e128eb2d7": {
+      "names": [
+        "24시간작업호출토큰",
+        "CPU_RAM_시간분해"
+      ],
+      "evidence": "원문 요구를 유한 완료 조건으로 분리 (12-07)",
+      "at": "2026-12-06T15:14:13+00:00"
+    },
+    "e76cb853f044f5e6": {
+      "names": [
+        "루프스케줄러호출경로분석",
+        "heartbeat실행상태연결"
+      ],
+      "evidence": "원문 요구를 유한 완료 조건으로 분리 (12-07)",
+      "at": "2026-12-06T15:14:14+00:00"
+    },
+    "e48a23081b4c6394": {
+      "names": [
+        "PC별적용증거"
+      ],
+      "evidence": "원문: PC 3대 각각 증거 확보 전 전체 완료 주장 금지",
+      "at": "2026-12-06T15:14:29+00:00"
+    },
+    "ed8d259286f83cb6": {
+      "names": [
+        "refreshInterval적용"
+      ],
+      "evidence": "원문: statusline refreshInterval 지원·설치 버전 확인 후 60초 갱신",
+      "at": "2026-12-06T15:14:29+00:00"
+    },
+    "544b050ee594a853": {
+      "names": [
+        "주입경로결함수정",
+        "보존율중복률토큰지연실측",
+        "반례fixture"
+      ],
+      "evidence": "원문 분리: 입증된 결함만 수정 · 동일 작업 fixture 측정 · compact/재개/동시 프로젝트/한영/긴 요구/오래된 경험 반례",
+      "at": "2026-12-06T15:22:21+00:00"
     }
   },
   "review_items_criteria": {
@@ -2387,9 +2476,9 @@
         "at": "2026-12-06T09:54:58+00:00"
       },
       "legacyID오류_재생중복안전": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-06T13:28:26+00:00"
+        "state": "verified",
+        "evidence": "a29b2271 (게이트 2050 passed·새 실패 0 · 4곳 전파 해시 일치) · _legacy_applied_ids: 없음=빈 집합 · 있는데 못 읽음/형식 오류=None → 의도 반영 보류 · test_next_actions_persistence.py::test_r375_8fed_unreadable_legacy_ids_hold_intent_no_duplicate",
+        "at": "2026-12-06T15:50:56+00:00"
       }
     },
     "6c231a9e41ec4e0b": {
@@ -2404,9 +2493,19 @@
         "at": "2026-12-06T09:54:59+00:00"
       },
       "동일크기시각변경_provenance": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-06T13:28:26+00:00"
+        "state": "external_blocked",
+        "evidence": "12-07 두 기준으로 분리 대체: 동일크기시각변경 = verified(a29b2271) · Git출처검증 = external_blocked(발신 서명 키 필요) → 남은 부분은 Git 출처 외부 조건",
+        "at": "2026-12-06T15:51:05+00:00"
+      },
+      "동일크기시각변경": {
+        "state": "verified",
+        "evidence": "a29b2271 (게이트 2050 passed·새 실패 0 · 4곳 전파 해시 일치) · import_artifacts(recheck_known=True) 재검사 + 파일 이름≠내용 해시 거부 · test_r375_improvement_db 31 passed(같은 크기·시각 변조: 기본 건너뜀 한계 명시 · 재검사 거부)",
+        "at": "2026-12-06T15:50:57+00:00"
+      },
+      "Git출처검증": {
+        "state": "external_blocked",
+        "evidence": "발신 인증 = 산물 서명 또는 발신 전용 키 필요(e94a469f 와 같은 조건 · 원격 커밋 작성자 = 사용자 계정 · 서명 없음) → 사용자 결정 대기",
+        "at": "2026-12-06T15:50:57+00:00"
       }
     },
     "7adefb5daf2b0c61": {
@@ -2433,9 +2532,9 @@
         "at": "2026-12-06T09:55:02+00:00"
       },
       "CLI적용값대조": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-06T13:28:26+00:00"
+        "state": "verified",
+        "evidence": "12-06 대조: resolve_setting(language)=Korean(project .claude/settings.json · managed missing) · 실행 중 Claude Code 2.1.335 세션 지시 «Always respond in Korean» 관측 = 일치 · CLI 조회(claude config get language)는 이 판에서 인증 오류만 내고 값 미반환 → 자동 대조 시험 불가(관측 기록)",
+        "at": "2026-12-06T14:44:46+00:00"
       }
     },
     "0ba3b013ca07a1ee": {
@@ -2450,9 +2549,9 @@
         "at": "2026-12-06T09:55:03+00:00"
       },
       "작업시작heartbeat연결": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-06T13:28:27+00:00"
+        "state": "verified",
+        "evidence": "a29b2271 (게이트 2050 passed·새 실패 0 · 4곳 전파 해시 일치) · 하위 기준 기록(review-item-criterion) = 그 key claim 갱신 · review-item-done = 해제 · test_review_queue_r375 user_accepted 시험 claim 단언",
+        "at": "2026-12-06T15:50:56+00:00"
       }
     },
     "4c2cd07f3860f466": {
@@ -2479,9 +2578,9 @@
         "at": "2026-12-06T09:55:05+00:00"
       },
       "복원12건_원문SHA트리대조": {
-        "state": "verified",
-        "evidence": "R375.md «144a24cc 보완» 절 · 원문 12/12 일치 · head 24개 40자리 실존·main 조상 · 시험 줄 트리 0913d813(regression-gate stamp)=4f952f60 트리 · 같음 5 다름 7(보고서에 이미 명시)",
-        "at": "2026-12-06T14:33:57+00:00"
+        "state": "pending",
+        "evidence": "de635b7d 보류: 원문/트리 직접 대조 미완료 판정 (sha1 대조·트리 출처 연결 표는 R375.md «144a24cc 보완» 절에 보존)",
+        "at": "2026-12-06T16:18:09+00:00"
       }
     },
     "e94a469fed49cb54": {
@@ -2496,9 +2595,9 @@
         "at": "2026-12-06T09:55:06+00:00"
       },
       "독립주체인증_기준없음호환": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-06T13:34:29+00:00"
+        "state": "external_blocked",
+        "evidence": "12-07 확인: 원격 검토 커밋 작성자 = 사용자 GitHub 계정(bernakilljos)과 같음 · 서명 상태 %G?=N(서명 없음) → 작성자·reflog·email 로는 독립 주체(ChatGPT) 인증 불가 · 인증 = 검토 전용 서명 키(GPG/SSH signed commit) 또는 별도 계정 도입 필요 → 사용자 결정 대기 · 기준 없는 key 호환 통과는 기존 동작(자동 적용 OFF·수동 독립 확인 유지)",
+        "at": "2026-12-06T15:10:17+00:00"
       }
     },
     "e607d89e5db7815d": {
@@ -2525,9 +2624,9 @@
         "at": "2026-12-06T09:55:09+00:00"
       },
       "발생시각정확대조": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-06T13:34:29+00:00"
+        "state": "verified",
+        "evidence": "a29b2271 (게이트 2050 passed·새 실패 0 · 4곳 전파 해시 일치) · test_phase17_ops_fixes.py::test_r375_ping_pong_spool_keeps_event_time_and_schema — b.py 발생 시각을 record 직전·직후 UTC 창으로 정확 대조 · 역검증: 시각 10초 어긋남 주입 시 실패",
+        "at": "2026-12-06T15:50:56+00:00"
       }
     },
     "16f4499cfa651a27": {
@@ -2589,8 +2688,8 @@
       },
       "Windows반복_전후자원": {
         "state": "pending",
-        "evidence": "",
-        "at": "2026-12-06T13:28:25+00:00"
+        "evidence": "후(현재 판) 실측 12-06 23:47 Windows 11·Python 3.14.2·RAM 15.7GB: test_next_actions_persistence 5회 반복 전부 29 passed(rc 0) · 벽시계 54.1~64.9초 · 자식 CPU 10.6~12.5초 · 최대 RSS 225.5MB · 회귀 게이트 동시 실행 중 측정 · 전(수정 전 판) 미측정 → pending 유지",
+        "at": "2026-12-06T14:51:52+00:00"
       }
     },
     "c0ad0d2df62c5bc4": {
@@ -2605,9 +2704,9 @@
         "at": "2026-12-06T10:22:59+00:00"
       },
       "강제종료재시작_재개증거": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-06T13:28:25+00:00"
+        "state": "verified",
+        "evidence": "a29b2271 (게이트 2050 passed·새 실패 0 · 4곳 전파 해시 일치) · manual-add 교체 전 의도 선기록(fsync·ID 표식) · test_next_actions_persistence.py::test_r375_8fed_real_process_killed_before_replace_resumes_exactly_once (실제 자식 os._exit(9) → 새 프로세스 정확히 1번 반영)",
+        "at": "2026-12-06T15:50:57+00:00"
       }
     },
     "6ca33c6e8659c0e2": {
@@ -2622,9 +2721,9 @@
         "at": "2026-12-06T10:23:00+00:00"
       },
       "재연결동기화_독립개발E2E": {
-        "state": "verified",
-        "evidence": "R375.md «6ca33c6e 보완» 절 · 12-06 git log: 무검토 1h51m 중 작업 커밋 4 · 재연결 6회 1~6분 내 반영 · 지연 1건(15~19분) 결함으로 명시",
-        "at": "2026-12-06T14:34:25+00:00"
+        "state": "pending",
+        "evidence": "de635b7d 보류: 커밋 시각만으로 실제 오프라인 실행·ACK 멱등성 입증 부족 (12-07 wait 같은 세션 재전달 대기 계속·ACK 뒤 미병합 재전달 원인은 별도 기록)",
+        "at": "2026-12-06T16:18:09+00:00"
       }
     },
     "a3e1464e502874f6": {
@@ -2639,9 +2738,9 @@
         "at": "2026-12-06T10:23:00+00:00"
       },
       "환경정책지문_중복감소실측": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-06T13:34:31+00:00"
+        "state": "verified",
+        "evidence": "gate-reuse.log 실측(12-05~12-07): run 48회 · 트리 48개 모두 다름 · reuse/share 0 → 같은 입력 중복 실행 0이라 감소량 0(재사용 조건=트리·HEAD·env_key 일치) · 실제 낭비는 문서만 재스테이징 시 통과 결과 폐기(b0053e95 1498 passed 폐기→40cd2007 재실행 약 24분) → gate-isolated 코드 지문 일치 시 정본 복사로 수정(test_r375_641e_publish_when_only_collab_docs_restaged)",
+        "at": "2026-12-06T15:01:55+00:00"
       }
     },
     "476974b7b11dbac7": {
@@ -2659,6 +2758,16 @@
         "state": "pending",
         "evidence": "",
         "at": "2026-12-06T13:34:31+00:00"
+      },
+      "쓰기경로전수": {
+        "state": "verified",
+        "evidence": "1fd907bf: 쓰기 호출 파일 51개 정적 전수 · bounded 경로 사용 5 · 프롬프트 훅 3곳(inject_experience·lookup_history·hook-profile) sqlite timeout 0.5초 상한 · test_r375_83_experience 잠금 시험",
+        "at": "2026-12-06T17:04:51+00:00"
+      },
+      "운영예산유실중복순서집계": {
+        "state": "pending",
+        "evidence": "FIFO single writer·ACK·유실/중복/순서 운영 집계는 실측 미완 · 스풀 재사용 계약 미구현",
+        "at": "2026-12-06T17:04:51+00:00"
       }
     },
     "e59371322f67ad70": {
@@ -2685,9 +2794,9 @@
         "at": "2026-12-06T10:23:30+00:00"
       },
       "전체key배타분류_합계근거": {
-        "state": "verified",
-        "evidence": "R375.md «09f30179 보완 — 열린 key 전체 상호 배타 분류·합계 대조» 절 · 6분류 규칙 · 열린 key = 분류 합계 · state.json 기록만으로 판정",
-        "at": "2026-12-06T14:41:53+00:00"
+        "state": "pending",
+        "evidence": "de635b7d 보류: 합계 82 일치는 확인됐으나 원래 A~G 실행 단계 분류와 기준 기록 분류(A0/A2/B/E/F)가 다름 → 기준 미기록 54건을 미착수로 간주 X · 기존 표에 실행 단계·증거/담당/다음 행동 연결 필요",
+        "at": "2026-12-06T16:18:08+00:00"
       }
     },
     "4c49d4e0f4f755f4": {
@@ -2828,6 +2937,141 @@
         "state": "pending",
         "evidence": "",
         "at": "2026-12-06T13:23:08+00:00"
+      }
+    },
+    "83ba34cc6468ff39": {
+      "회귀중독립개발": {
+        "state": "verified",
+        "evidence": "격리 게이트 b0053e95(23:24~23:48 · 1498 passed) 실행 중 메인 작업본에서 소스 수정+표적 시험: 23:40 86202371 시험 강화·역검증 · 23:42 claim 연결+28 passed · 23:45 improvement_db 재검사+31 passed · 23:47 Windows 5회 반복 측정 (12-06 대화 기록 · gate-isolated 실행 표시)",
+        "at": "2026-12-06T15:14:09+00:00"
+      },
+      "상태의존성분리": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T15:14:10+00:00"
+      },
+      "A실패시의존C차단": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T15:14:10+00:00"
+      }
+    },
+    "d65df684fc4ad2fd": {
+      "B착수완료시각": {
+        "state": "verified",
+        "evidence": "격리 게이트 b0053e95(23:24~23:48 · 1498 passed) 실행 중 메인 작업본에서 소스 수정+표적 시험: 23:40 86202371 시험 강화·역검증 · 23:42 claim 연결+28 passed · 23:45 improvement_db 재검사+31 passed · 23:47 Windows 5회 반복 측정 (12-06 대화 기록 · gate-isolated 실행 표시)",
+        "at": "2026-12-06T15:14:10+00:00"
+      },
+      "A실패시B진행C차단": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T15:14:10+00:00"
+      },
+      "A결과오염없음": {
+        "state": "verified",
+        "evidence": "gate-isolated 는 시작 시 write-tree 고정 트리를 별도 worktree 에서 시험 · 메인 변경은 결과에 안 섞임(gate-isolated.py 1~12행 계약 · test_gate_isolated 10 passed)",
+        "at": "2026-12-06T15:14:11+00:00"
+      }
+    },
+    "0a40dc55dba103e6": {
+      "D_E증거우선제출": {
+        "state": "verified",
+        "evidence": "73de76f2·006183bb 중간 보고에 D/E 후보 증거 먼저 제출 → 개별 판정 3회(9c932e07·ee9331af·8fedc1cd)로 승인 5건",
+        "at": "2026-12-06T15:14:11+00:00"
+      },
+      "독립개발회귀분리": {
+        "state": "verified",
+        "evidence": "격리 게이트 b0053e95(23:24~23:48 · 1498 passed) 실행 중 메인 작업본에서 소스 수정+표적 시험: 23:40 86202371 시험 강화·역검증 · 23:42 claim 연결+28 passed · 23:45 improvement_db 재검사+31 passed · 23:47 Windows 5회 반복 측정 (12-06 대화 기록 · gate-isolated 실행 표시)",
+        "at": "2026-12-06T15:14:11+00:00"
+      },
+      "동일트리결과재사용": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T15:14:11+00:00"
+      }
+    },
+    "0c0ed3991f93955d": {
+      "오탐원인실측": {
+        "state": "verified",
+        "evidence": "12-06 실제 차단 6건 분류(R375.md «막는 지시문» 절) · 오탐 2건(창 예방 근거 글 속 .ps1 · 승인 게이트 heredoc 본문) 원인 재현(수정 전 rc 2)",
+        "at": "2026-12-06T15:14:12+00:00"
+      },
+      "정상허용정상차단반례": {
+        "state": "verified",
+        "evidence": "전파 4곳(AiTokenDash·INotification·IFRS·ICMAI)+kit approval-gate detect_risk 판정 대조 허용 3/3·차단 4/4 · test_block_visible_windows_quoted 3 · test_approval_gate_mentions 23 passed",
+        "at": "2026-12-06T15:14:12+00:00"
+      },
+      "전파대상적용": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T15:14:12+00:00"
+      }
+    },
+    "128b0e41e61f9feb": {
+      "정체원인전수분석": {
+        "state": "verified",
+        "evidence": "73de76f2 PRIORITY-CLOSURE 중간 보고 1 — 원장·커밋·대기열·도구 호출·토큰 실측 진단 · 12-06 추가 원인: 미ACK 재전달로 wait 반복 종료(85a51e4d 대응) · 보고서가 코드 게이트에 묶임(641ed5fa 대응)",
+        "at": "2026-12-06T15:14:13+00:00"
+      },
+      "개선후정체실측": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T15:14:13+00:00"
+      }
+    },
+    "4f1cfd1e128eb2d7": {
+      "24시간작업호출토큰": {
+        "state": "verified",
+        "evidence": "73de76f2: 최근 24시간 커밋 84(보고 전용 35·42%) · 대기열 프롬프트 427(사람 직접 2) · 도구 호출 2,108(오류 38) · 응답 턴 4,099 · 캐시 읽기 19.2억·출력 418만 토큰 (sessions.db·git log)",
+        "at": "2026-12-06T15:14:14+00:00"
+      },
+      "CPU_RAM_시간분해": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T15:14:14+00:00"
+      }
+    },
+    "e76cb853f044f5e6": {
+      "루프스케줄러호출경로분석": {
+        "state": "verified",
+        "evidence": "12-07 wait/poll 재전달 경로 분석(R375.md) — 같은 세션 미ACK 재전달·원격 실패 3회 종료·선택=claim·보고=heartbeat 원인 확인 · 코드 수정 게이트 진행 중",
+        "at": "2026-12-06T15:14:14+00:00"
+      },
+      "heartbeat실행상태연결": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T15:14:15+00:00"
+      }
+    },
+    "e48a23081b4c6394": {
+      "PC별적용증거": {
+        "state": "external_blocked",
+        "evidence": "사용자 범위 결정(2026-11-11 개인용 범위 재정의 · 11-13 노트북 3대 제외 = 단일 PC 1대)과 충돌 · 다른 PC 적용 증거는 그 PC 세션이 있어야 함 → 사용자 결정 대기 (이 PC 적용은 전파 4곳 판정 대조로 확인)",
+        "at": "2026-12-06T15:14:29+00:00"
+      }
+    },
+    "ed8d259286f83cb6": {
+      "refreshInterval적용": {
+        "state": "external_blocked",
+        "evidence": "상태줄 레이아웃·설정 동결(사용자 결정 2026-10-27 · operational-freeze.md 5조건 외 수정 금지) → 설정 변경은 사용자 동결 해제 결정 대기",
+        "at": "2026-12-06T15:14:30+00:00"
+      }
+    },
+    "544b050ee594a853": {
+      "주입경로결함수정": {
+        "state": "pending",
+        "evidence": "12-07 재판정: 지목 blob ae476463(55dd312b 판) 뒤 inject_experience 수정 3건(61b4476f·7c07a59d·f44f0b77)은 다른 결함 대상 — 지목된 prompt-dispatch 103~147 중복 제거·키워드/후보/정렬/top 상한 결함은 아직 측정·입증 전 → pending",
+        "at": "2026-12-06T15:22:47+00:00"
+      },
+      "보존율중복률토큰지연실측": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T15:22:21+00:00"
+      },
+      "반례fixture": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T15:22:22+00:00"
       }
     }
   },
@@ -3249,6 +3493,247 @@
         "at": "2026-12-06T13:34:31+00:00"
       },
       "at": "2026-12-06T14:41:53+00:00"
+    },
+    {
+      "key": "f9a2bb9bac13e648",
+      "rid": "R375",
+      "criterion": "CLI적용값대조",
+      "from": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T13:28:26+00:00"
+      },
+      "at": "2026-12-06T14:44:46+00:00"
+    },
+    {
+      "key": "a3e1464e502874f6",
+      "rid": "R375",
+      "criterion": "환경정책지문_중복감소실측",
+      "from": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T13:34:31+00:00"
+      },
+      "at": "2026-12-06T15:01:55+00:00"
+    },
+    {
+      "key": "e94a469fed49cb54",
+      "rid": "R375",
+      "criterion": "독립주체인증_기준없음호환",
+      "from": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T13:34:29+00:00"
+      },
+      "at": "2026-12-06T15:10:17+00:00"
+    },
+    {
+      "key": "83ba34cc6468ff39",
+      "rid": "R375",
+      "required_from": {
+        "names": [
+          "회귀중독립개발",
+          "상태의존성분리",
+          "A실패시의존C차단"
+        ],
+        "evidence": "원문 요구를 유한 완료 조건으로 분리 (12-07)",
+        "at": "2026-12-06T15:14:04+00:00"
+      },
+      "at": "2026-12-06T15:14:09+00:00"
+    },
+    {
+      "key": "d65df684fc4ad2fd",
+      "rid": "R375",
+      "required_from": {
+        "names": [
+          "B착수완료시각",
+          "A실패시B진행C차단",
+          "A결과오염없음"
+        ],
+        "evidence": "원문 요구를 유한 완료 조건으로 분리 (12-07)",
+        "at": "2026-12-06T15:14:04+00:00"
+      },
+      "at": "2026-12-06T15:14:10+00:00"
+    },
+    {
+      "key": "0a40dc55dba103e6",
+      "rid": "R375",
+      "required_from": {
+        "names": [
+          "D_E증거우선제출",
+          "독립개발회귀분리",
+          "동일트리결과재사용"
+        ],
+        "evidence": "원문 요구를 유한 완료 조건으로 분리 (12-07)",
+        "at": "2026-12-06T15:14:05+00:00"
+      },
+      "at": "2026-12-06T15:14:11+00:00"
+    },
+    {
+      "key": "0c0ed3991f93955d",
+      "rid": "R375",
+      "required_from": {
+        "names": [
+          "오탐원인실측",
+          "정상허용정상차단반례",
+          "전파대상적용"
+        ],
+        "evidence": "원문 요구를 유한 완료 조건으로 분리 (12-07)",
+        "at": "2026-12-06T15:14:06+00:00"
+      },
+      "at": "2026-12-06T15:14:12+00:00"
+    },
+    {
+      "key": "128b0e41e61f9feb",
+      "rid": "R375",
+      "required_from": {
+        "names": [
+          "정체원인전수분석",
+          "개선후정체실측"
+        ],
+        "evidence": "원문 요구를 유한 완료 조건으로 분리 (12-07)",
+        "at": "2026-12-06T15:14:07+00:00"
+      },
+      "at": "2026-12-06T15:14:13+00:00"
+    },
+    {
+      "key": "4f1cfd1e128eb2d7",
+      "rid": "R375",
+      "required_from": {
+        "names": [
+          "24시간작업호출토큰",
+          "CPU_RAM_시간분해"
+        ],
+        "evidence": "원문 요구를 유한 완료 조건으로 분리 (12-07)",
+        "at": "2026-12-06T15:14:08+00:00"
+      },
+      "at": "2026-12-06T15:14:13+00:00"
+    },
+    {
+      "key": "e76cb853f044f5e6",
+      "rid": "R375",
+      "required_from": {
+        "names": [
+          "루프스케줄러호출경로분석",
+          "heartbeat실행상태연결"
+        ],
+        "evidence": "원문 요구를 유한 완료 조건으로 분리 (12-07)",
+        "at": "2026-12-06T15:14:08+00:00"
+      },
+      "at": "2026-12-06T15:14:14+00:00"
+    },
+    {
+      "key": "544b050ee594a853",
+      "rid": "R375",
+      "criterion": "주입경로결함수정",
+      "from": {
+        "state": "verified",
+        "evidence": "검토 지목 blob ae476463 = 55dd312b 판 · 그 뒤 inject_experience 수정 커밋 3건: 61b4476f(개선 DB verified 최대 2건·근거 부족 0) · 7c07a59d(검색 조건 SQL 선필터·동일 조건 실패 대조·기록 실패 표시) · f44f0b77(next-actions OS 잠금 교체 묶음) · 12-07 정정: 앞 기록의 08deaac4·8a8ea542·55dd312b 는 검토 이전 커밋이라 제외",
+        "at": "2026-12-06T15:22:39+00:00"
+      },
+      "at": "2026-12-06T15:22:47+00:00"
+    },
+    {
+      "key": "862023713fa786e7",
+      "rid": "R375",
+      "criterion": "발생시각정확대조",
+      "from": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T13:34:29+00:00"
+      },
+      "at": "2026-12-06T15:50:56+00:00"
+    },
+    {
+      "key": "0ba3b013ca07a1ee",
+      "rid": "R375",
+      "criterion": "작업시작heartbeat연결",
+      "from": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T13:28:27+00:00"
+      },
+      "at": "2026-12-06T15:50:56+00:00"
+    },
+    {
+      "key": "de48f2e0e81b470d",
+      "rid": "R375",
+      "criterion": "legacyID오류_재생중복안전",
+      "from": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T13:28:26+00:00"
+      },
+      "at": "2026-12-06T15:50:56+00:00"
+    },
+    {
+      "key": "c0ad0d2df62c5bc4",
+      "rid": "R375",
+      "criterion": "강제종료재시작_재개증거",
+      "from": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T13:28:25+00:00"
+      },
+      "at": "2026-12-06T15:50:57+00:00"
+    },
+    {
+      "key": "6c231a9e41ec4e0b",
+      "rid": "R375",
+      "required_from": {
+        "names": [
+          "구현",
+          "표적시험",
+          "동일크기시각변경_provenance"
+        ],
+        "evidence": "ChatGPT ee9331af 판정 보류 사유를 기준으로 추가(기존 key 유지 · 새 key 없음)",
+        "at": "2026-12-06T13:28:26+00:00"
+      },
+      "at": "2026-12-06T15:50:57+00:00"
+    },
+    {
+      "key": "6c231a9e41ec4e0b",
+      "rid": "R375",
+      "criterion": "동일크기시각변경_provenance",
+      "from": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T13:28:26+00:00"
+      },
+      "at": "2026-12-06T15:51:05+00:00"
+    },
+    {
+      "key": "09f30179a04ab981",
+      "rid": "R375",
+      "criterion": "전체key배타분류_합계근거",
+      "from": {
+        "state": "verified",
+        "evidence": "R375.md «09f30179 보완 — 열린 key 전체 상호 배타 분류·합계 대조» 절 · 6분류 규칙 · 열린 key = 분류 합계 · state.json 기록만으로 판정",
+        "at": "2026-12-06T14:41:53+00:00"
+      },
+      "at": "2026-12-06T16:18:08+00:00"
+    },
+    {
+      "key": "144a24ccdb42cf92",
+      "rid": "R375",
+      "criterion": "복원12건_원문SHA트리대조",
+      "from": {
+        "state": "verified",
+        "evidence": "R375.md «144a24cc 보완» 절 · 원문 12/12 일치 · head 24개 40자리 실존·main 조상 · 시험 줄 트리 0913d813(regression-gate stamp)=4f952f60 트리 · 같음 5 다름 7(보고서에 이미 명시)",
+        "at": "2026-12-06T14:33:57+00:00"
+      },
+      "at": "2026-12-06T16:18:09+00:00"
+    },
+    {
+      "key": "6ca33c6e8659c0e2",
+      "rid": "R375",
+      "criterion": "재연결동기화_독립개발E2E",
+      "from": {
+        "state": "verified",
+        "evidence": "R375.md «6ca33c6e 보완» 절 · 12-06 git log: 무검토 1h51m 중 작업 커밋 4 · 재연결 6회 1~6분 내 반영 · 지연 1건(15~19분) 결함으로 명시",
+        "at": "2026-12-06T14:34:25+00:00"
+      },
+      "at": "2026-12-06T16:18:09+00:00"
     }
   ],
   "review_items_groups": {
