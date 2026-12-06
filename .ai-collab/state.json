@@ -2184,6 +2184,24 @@
       ],
       "evidence": "원문 요구 분리: 시험 중 격리 작업 공간 · 같은 지문 중복 시험 방지 · Git/SVN/NONE 동적 탐지",
       "at": "2026-12-06T11:53:12+00:00"
+    },
+    "8d8435a2e36fa43d": {
+      "names": [
+        "독립실행모드",
+        "의존성탐지_경로검증",
+        "기존기능보존"
+      ],
+      "evidence": "원문 요구 분리: Windows Terminal/PowerShell 독립 실행 · Claude 등 동적 탐지와 경로·인코딩·quoting·종료코드 검증 · MODS/statusline/Hook 등 보존",
+      "at": "2026-12-06T12:22:46+00:00"
+    },
+    "54b3547d28de11f6": {
+      "names": [
+        "공통모듈창방지",
+        "출력종료코드보존",
+        "의도적창정상표시"
+      ],
+      "evidence": "원문 요구 분리: 공통 실행 모듈 콘솔 방지 · stdout/stderr/exit/timeout 보존 · 의도적 터미널·관제·승인 창은 정상 표시",
+      "at": "2026-12-06T12:22:47+00:00"
     }
   },
   "review_items_criteria": {
@@ -2570,6 +2588,40 @@
         "state": "pending",
         "evidence": "",
         "at": "2026-12-06T11:53:13+00:00"
+      }
+    },
+    "8d8435a2e36fa43d": {
+      "독립실행모드": {
+        "state": "verified",
+        "evidence": "c8192580 setup/scripts 의 claude-terminal 실행기 · test_claude_terminal_launcher.py 2 passed(12-06 재실행)",
+        "at": "2026-12-06T12:22:47+00:00"
+      },
+      "의존성탐지_경로검증": {
+        "state": "verified",
+        "evidence": "c8192580 test_korean_space_quote_path(한글·공백·따옴표 경로) · test_missing_claude_is_reported_not_launched(미설치 탐지·실행 안 함) 12-06 통과",
+        "at": "2026-12-06T12:22:47+00:00"
+      },
+      "기존기능보존": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T12:22:47+00:00"
+      }
+    },
+    "54b3547d28de11f6": {
+      "공통모듈창방지": {
+        "state": "verified",
+        "evidence": "cb70a05a 창 플래그 정본 1회 로드 · test_r325_ai_collab.py::test_r375_cf_flags_behavior_kwargs_and_no_path_growth · test_r375_consoleless_log_records_real_caller_through_wrappers 12-06 통과",
+        "at": "2026-12-06T12:22:48+00:00"
+      },
+      "출력종료코드보존": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T12:22:48+00:00"
+      },
+      "의도적창정상표시": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T12:22:48+00:00"
       }
     }
   },
