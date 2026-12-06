@@ -294,7 +294,8 @@
       "answered": {
         ".ai-collab/reviews/R375.md": "13089ce5bafc3217bd5ec52ae0b54f44ca3097f1"
       },
-      "report_body_updated_at": "2026-12-06T11:37:24+00:00"
+      "report_body_updated_at": "2026-12-06T11:37:24+00:00",
+      "report_pushed_at": "2026-12-06T11:39:27+00:00"
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -620,7 +621,7 @@
     ".ai-collab/requests/R373.md": "f1529c24dfdc67a96c1ed2e4781332266c07bc5c",
     ".ai-collab/requests/R374.md": "3ca10879f47f7100057810cf1929987bc8bb7c51"
   },
-  "last_poll_hit": "2026-12-06T11:29:08+00:00",
+  "last_poll_hit": "2026-12-06T11:49:38+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -706,8 +707,8 @@
     },
     ".ai-collab/reviews/R375.md": {
       "blob": "24d37634549410e1cfd562ec0a83e6055d6141cd",
-      "at": "2026-12-06T11:29:08+00:00",
-      "n": 0,
+      "at": "2026-12-06T11:49:38+00:00",
+      "n": 1,
       "first": "2026-12-06T11:29:08+00:00",
       "wh": "8524041ed77846bf56cfd550d6c0650d48cb9c27",
       "sid": "3188621148ac"
@@ -2165,6 +2166,24 @@
       ],
       "evidence": "원문: AI 행동·과거 실패 재현 holdout 을 독립 판정",
       "at": "2026-12-06T11:23:53+00:00"
+    },
+    "fb80600f19e897a3": {
+      "names": [
+        "세션별격리",
+        "동시쓰기재현",
+        "잔여작업재개"
+      ],
+      "evidence": "원문 요구 3개(세션 간 덮어쓰기 격리 · 동시 쓰기 격리 재현 · 반복 해제 후 잔여 재개/대기 검증) 분리",
+      "at": "2026-12-06T11:53:11+00:00"
+    },
+    "152e78e383eb1a15": {
+      "names": [
+        "격리작업공간",
+        "동일지문중복방지",
+        "형상관리동적탐지"
+      ],
+      "evidence": "원문 요구 분리: 시험 중 격리 작업 공간 · 같은 지문 중복 시험 방지 · Git/SVN/NONE 동적 탐지",
+      "at": "2026-12-06T11:53:12+00:00"
     }
   },
   "review_items_criteria": {
@@ -2517,6 +2536,40 @@
         "state": "external_blocked",
         "evidence": "독립 판정 = 유료 외부 모델 호출 또는 ChatGPT 판정 필요 (next-actions «AI 행동 holdout 독립 판정(유료/외부)») · 비용 승인 범위 밖",
         "at": "2026-12-06T11:23:53+00:00"
+      }
+    },
+    "fb80600f19e897a3": {
+      "세션별격리": {
+        "state": "verified",
+        "evidence": "bfb3cae8 request-ledger stop-gate-loop-<세션>.json · test_phase17_ops_fixes.py::test_r375_gate_loop_state_is_per_session 12-06 재실행 통과",
+        "at": "2026-12-06T11:53:11+00:00"
+      },
+      "동시쓰기재현": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T11:53:11+00:00"
+      },
+      "잔여작업재개": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T11:53:11+00:00"
+      }
+    },
+    "152e78e383eb1a15": {
+      "격리작업공간": {
+        "state": "verified",
+        "evidence": "09a4b1e1 gate-isolated.py 저장소별 격리 worktree · test_gate_isolated.py 9 passed(12-06 재실행)",
+        "at": "2026-12-06T11:53:12+00:00"
+      },
+      "동일지문중복방지": {
+        "state": "verified",
+        "evidence": "3cfaae2f test_gate_isolated.py::test_r375_inflight_same_tree_share_fail_owner_gone_and_other_tree 12-06 재실행 통과",
+        "at": "2026-12-06T11:53:12+00:00"
+      },
+      "형상관리동적탐지": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T11:53:13+00:00"
       }
     }
   },
