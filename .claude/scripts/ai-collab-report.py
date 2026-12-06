@@ -254,6 +254,18 @@ _PCACHE: dict = {}       # 한 번의 poll 안에서만 쓰는 git 조회 결과
 _LOCAL_PICK = re.compile(r"(commit( \((amend|initial)\))?|cherry-pick|(pull|rebase)\b[^:(]* \((pick|reword|edit|squash|fixup)\)):")
 
 
+def _env_num(name: str, default, lo, hi, cast=float):
+    """282e2cce: 숫자 환경 변수 검증 — 비숫자·NaN·Inf·범위 밖 = 안전 기본값 (기존 _reflog_max·_lease_sec 의 try/기본값 방식과 같은 계약)."""
+    import math
+    try:
+        v = cast(float(os.environ.get(name, str(default))))
+    except (ValueError, TypeError, OverflowError):
+        return default
+    if isinstance(v, float) and not math.isfinite(v):
+        return default
+    return v if lo <= v <= hi else default
+
+
 def _reflog_max() -> int:
     try:
         return max(50, int(os.environ.get("AI_COLLAB_REFLOG_MAX", "5000")))
@@ -396,6 +408,53 @@ def _locked(fn):
     return wrap
 
 
+_GEN_END = "<!-- ai-collab:generated-end · 이 줄 아래는 등록 도구가 바꾸지 않음 -->"
+
+
+def _split_report_existing(text: str, rid: str):
+    """282e2cce: 기존 보고서에서 사람이 쓴 부분 — (표식 뒤 원문 그대로, [표식 없는 옛 판의 보존 절…]).
+    - 표식이 있으면 표식 뒤 전부를 한 글자도 바꾸지 않고 보존 (빈 줄·표·코드·같은 제목 그대로 · 재등록 멱등)
+    - 옛 판(표식 없음): 코드펜스 안 «## » 는 절 경계 아님 · 생성 제목(_GENERATED_SECTIONS)은 처음 나온 것만 생성 절, 뒤의 같은 제목 = 사람 절 ·
+      첫 «## » 앞은 생성 머리(H1·요약·상태·근거 연속 블록)만 빼고 빈 줄 포함 그대로 «기존 본문» 절로."""
+    t = text.replace("\r\n", "\n")
+    if _GEN_END in t:
+        return t.split(_GEN_END, 1)[1].lstrip("\n"), []
+    t = re.sub(r"(?s)^---\n.*?\n---\n", "", t, count=1)
+    secs, cur, fence = [], [], False
+    for ln in t.split("\n"):
+        if re.match(r"^\s*(```|~~~)", ln):
+            fence = not fence
+        if ln.startswith("## ") and not fence and cur:
+            secs.append("\n".join(cur))
+            cur = []
+        cur.append(ln)
+    if cur:
+        secs.append("\n".join(cur))
+    kept, seen_gen = [], set()
+    for sec in secs:
+        if sec.startswith("## "):
+            title = sec[3:].split("\n", 1)[0].strip()
+            if title in _GENERATED_SECTIONS and title not in seen_gen:
+                seen_gen.add(title)
+                continue
+            kept.append(sec.rstrip())
+            continue
+        ls = sec.split("\n")
+        i = 0
+        while i < len(ls) and not ls[i].strip():
+            i += 1
+        if i < len(ls) and ls[i] == f"# {rid} 작업 보고":
+            i += 1
+            while i < len(ls) and not ls[i].strip():
+                i += 1
+            while i < len(ls) and re.match(r"^- (요청 요약|상태|근거\(원장\)):", ls[i]):
+                i += 1
+        own = "\n".join(ls[i:]).strip("\n")
+        if own.strip():
+            kept.insert(0, "## 기존 본문 (재등록 전 원문 보존)\n\n" + own)
+    return "", kept
+
+
 @_locked
 def cmd_report(rid: str, base: str = "", status: str = "", head_override: str = "", reason: str = "") -> int:
     if not _RID.match(rid):
@@ -411,6 +470,14 @@ def cmd_report(rid: str, base: str = "", status: str = "", head_override: str = 
               + ", ".join(str(r.get("id")) for r in explicit[:5]) + ")", file=sys.stderr)
         return 2
     req = explicit[0] if explicit else next((r for r in reqs if r.get("id") == rid), None)
+    if req is not None and not explicit and (COLLAB / "requests" / f"{rid}.md").is_file():
+        if req.get("prompt_sha256") or req.get("prompt_hash"):
+            # 282e2cce: 외부 협업 요청(.ai-collab/requests/<rid>.md)인데 같은 번호 원장 항목이 사용자 프롬프트 자동 번호
+            #   (prompt_sha256 · R369·R371·R375 실측 충돌) = 다른 일 · 추측 연결 X · 원장 desc 머리 [<rid>] 로 명시 연결하라고 보류
+            #   (같은 번호로 직접 만든 원장 항목은 종전대로 연결 — 자동 번호 표지가 없음)
+            print(f"[ai-collab] {rid}: 외부 협업 요청인데 원장 명시 연결([{rid}]) 없음 · 같은 번호 원장 항목은 다른 일일 수 있어 보류 "
+                  f"(request-ledger.py add \"[{rid}] …\" 로 연결)", file=sys.stderr)
+            return 2
     if req is None:
         print(f"[ai-collab] 원장에 없는 요청: {rid} (원장 id 또는 desc 머리 [{rid}])", file=sys.stderr)
         return 2
@@ -527,6 +594,7 @@ def cmd_report(rid: str, base: str = "", status: str = "", head_override: str = 
              "## 시험", f"- 회귀 게이트(등록 시점 최근 실행 · 트리 {str(gate.get('tree') or '?')[:8]} — 이 요청 구현 SHA 의 시험 아님): "
                         f"{gate.get('status', '미실행')} · {str(gate.get('summary') or '').strip('= ')[:120]}",
              f"- 새 실패: {len(gate.get('new_failures') or [])}건", ""]
+    # (남은 문제 절 뒤에 _GEN_END 표식 — 다음 등록 때 표식 뒤는 한 글자도 바꾸지 않고 그대로 보존)
     open_items = [i for i in (req.get("items") or []) if i.get("state") not in ("done", "na")]
     if open_items or status != "PASS":
         lines += ["## 남은 문제", *[f"- [{i.get('i')}] {(i.get('text') or '')[:120]} ({i.get('state')}"
@@ -540,19 +608,12 @@ def cmd_report(rid: str, base: str = "", status: str = "", head_override: str = 
     # R354: 다시 만들 때 자동 생성 절(머리·커밋·변경 파일·시험·남은 문제)만 교체하고 사람이 쓴 절(판정·분석·표)은 원문 그대로 보존
     #   (종전: 통째로 다시 써서 상세 분석이 사라짐 → 항목만 갱신해도 보고서가 빈약해지던 것)
     kept = []
+    tail_keep = ""
     if out.is_file():
-        for sec in re.split(r"(?m)^(?=## )", out.read_text(encoding="utf-8", errors="replace")):
-            title = sec[3:].split("\n", 1)[0].strip() if sec.startswith("## ") else ""
-            if title and title not in _GENERATED_SECTIONS:
-                kept.append(sec.rstrip())
-            elif not title:
-                # c0f93818: 첫 «## » 앞(머리 다음) 사람이 쓴 본문이 버려지던 결함 — 생성 줄이 아닌 줄은 «기존 본문» 절로 보존
-                body = re.sub(r"(?s)^---\n.*?\n---\n", "", sec.replace("\r\n", "\n"), count=1)
-                own = [ln for ln in body.split("\n") if ln.strip() and not re.match(
-                    r"^(# " + re.escape(rid) + r" 작업 보고|- 요청 요약:|- 상태:|- 근거\(원장\):)", ln)]
-                if own:
-                    kept.insert(0, "## 기존 본문 (재등록 전 원문 보존)\n\n" + "\n".join(own))
-    final = "\n".join(lines).rstrip() + "\n" + ("\n" + "\n\n".join(kept) + "\n" if kept else "")
+        tail_keep, kept = _split_report_existing(out.read_text(encoding="utf-8", errors="replace"), rid)
+    lines.append(_GEN_END)
+    final = "\n".join(lines).rstrip() + "\n" + ("\n" + "\n\n".join(kept) + "\n" if kept else "") \
+        + ("\n" + tail_keep if tail_keep else "")      # 표식 뒤 = 빈 줄 1 + 원문 그대로 (첫 등록과 같은 모양 → 재등록 멱등)
     # R375 f59fda98 검토: CI 증거 판정은 이번에 새로 쓰거나 바뀐 줄만 (직전 보고 blob 에 이미 있던 줄 = 과거 기록 보존 · 감사는 truth-check)
     _prev_blob = str(ent.get("report_blob") or "")
     _prev_txt = (_git("cat-file", "-p", _prev_blob) if re.fullmatch(r"[0-9a-f]{40}", _prev_blob) else "") or ""
@@ -1666,7 +1727,8 @@ def _review_queue(st: dict, covered=None, record: bool = True) -> list:
         lt = ledger.get(rid) or set()
         if v.get("text") in lt or k in lt or k[:12] in lt:
             continue                                   # 원장 항목이 정본
-        out.setdefault(rid, []).append(dict(v, key=k))
+        crit = (st.get("review_items_criteria") or {}).get(k) or {}
+        out.setdefault(rid, []).append(dict(v, key=k, criteria=crit) if crit else dict(v, key=k))
     return [(rid, sorted(items, key=lambda x: (x.get("prio", "P9"), x.get("first_at", ""))), notes.get(rid, ""))
             for rid, items in sorted(out.items())]
 
@@ -1697,10 +1759,50 @@ def cmd_review_item_done(rid: str, key: str, evidence: str) -> int:
     if key in done:
         print(f"[ai-collab] 이미 완료된 항목: {key} (다시 열려면 review-item-reopen)", file=sys.stderr)
         return 2
+    crit = (st.get("review_items_criteria") or {}).get(key) or {}
+    notyet = sorted(n for n, c in crit.items() if (c or {}).get("state") != "verified")
+    if notyet:                                         # c0f93818 (b): 하위 기준 하나라도 verified 아니면 key 완료 X
+        print(f"[ai-collab] 하위 기준 미검증 {len(notyet)}건 — key 완료 거부: " + ", ".join(
+            f"{n}={crit[n].get('state')}" for n in notyet[:8]), file=sys.stderr)
+        return 2
     done[key] = {"rid": rid, "evidence": evidence[:300], "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     (st.get("claims") or {}).pop(f"{rid}@{key}", None)     # f4f848dc: 완료 = claim 해제 (같은 잠금 안 읽기→쓰기)
     _save_state(st)
     print(f"[ai-collab] {rid} 검토 항목 {key} 완료 기록")
+    return 0
+
+
+CRITERION_STATES = ("verified", "pending", "external_blocked")
+
+
+@_locked
+def cmd_review_item_criterion(rid: str, key: str, name: str, state: str, evidence: str) -> int:
+    """c0f93818 결정 (b): 기존 key 안 하위 기준별 상태 — verified·pending·external_blocked (신규 key 없음 · 전체 key 완료 기준 유지).
+    verified·external_blocked 는 근거 필수 · 완료된 key 는 거부(재개 후) · 상태 변경은 이력에 남김."""
+    if state not in CRITERION_STATES:
+        print(f"[ai-collab] 상태는 {'/'.join(CRITERION_STATES)} 중 하나: {state!r}", file=sys.stderr)
+        return 2
+    if not re.fullmatch(r"[\w.\-가-힣]{1,60}", name or ""):
+        print(f"[ai-collab] 하위 기준 이름 형식 오류: {name!r}", file=sys.stderr)
+        return 2
+    if state != "pending" and not evidence.strip():
+        print("[ai-collab] verified·external_blocked 는 근거(--evidence) 필수", file=sys.stderr)
+        return 2
+    st = _state()
+    if not _active_review_item(st, rid, key):
+        print(f"[ai-collab] {rid} 의 활성 검토 항목 키가 아님: {key}", file=sys.stderr)
+        return 2
+    if key in (st.get("review_items_done") or {}):
+        print(f"[ai-collab] 이미 완료된 항목: {key} (하위 기준을 바꾸려면 review-item-reopen)", file=sys.stderr)
+        return 2
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    crit = st.setdefault("review_items_criteria", {}).setdefault(key, {})
+    old = crit.get(name)
+    if old and old.get("state") != state:
+        st.setdefault("review_items_history", []).append({"key": key, "rid": rid, "criterion": name, "from": old, "at": now})
+    crit[name] = {"state": state, "evidence": evidence[:300], "at": now}
+    _save_state(st)
+    print(f"[ai-collab] {rid} 검토 항목 {key} 하위 기준 {name} = {state}")
     return 0
 
 
@@ -1841,19 +1943,28 @@ def _candidates(q, rq) -> list:
     out = []
 
     def _blocked(x):                                   # 00470769: 차단 표시 항목은 실행 후보 아님 (상태·표시 둘 다)
-        return bool(x.get("blocked")) or str(x.get("status") or "").lower() == "blocked"
+        if bool(x.get("blocked")) or str(x.get("status") or "").lower() == "blocked":
+            return True
+        st_ = [(c or {}).get("state") for c in (x.get("criteria") or {}).values()]
+        # c0f93818 (b): 남은(verified 아닌) 하위 기준이 전부 external_blocked = 외부 대기 · pending 하나라도 = 실행 가능
+        rest = [v for v in st_ if v != "verified"]
+        return bool(rest) and all(v == "external_blocked" for v in rest)
     def _aged(x) -> int:
         """c0f93818 결정 (a): 오래 기다린 후보 순위를 AGING_DAYS 마다 한 단계씩 올림 (상한 AGING_MAX) · N# 은 순위 아님 · 시각 오류 = 0."""
         try:
-            d = (datetime.now(timezone.utc) - datetime.fromisoformat(str(x.get("first_at")))).total_seconds() / 86400
-        except (ValueError, TypeError):
+            t = datetime.fromisoformat(str(x.get("first_at")))
+            if t.tzinfo is None:
+                t = t.replace(tzinfo=timezone.utc)     # 282e2cce: 시간대 없는 기록 = UTC 로 해석 (예외로 가중이 꺼지던 것)
+            d = (datetime.now(timezone.utc) - t).total_seconds() / 86400
+        except (ValueError, TypeError, OverflowError):
             return _prio_rank(x)
-        r = _prio_rank(x)                              # 바닥 1 — 오래 기다려도 P0 와 같은 순위가 되지 않음 (P0 는 계속 앞)
-        return r if r == 0 else max(1, r - min(AGING_MAX, int(max(0.0, d) // AGING_DAYS)))
+        r = _prio_rank(x)                              # 바닥 1 — 오래 기다려도 P0 와 같은 순위가 되지 않음 (P0 는 계속 앞 · 기아는 공정성 슬롯)
+        return r if r == 0 else max(1, r - min(_aging_max(), int(max(0.0, d) // _aging_days())))
     for rid, items, _note in rq:
         for x in items:
             if x.get("owner") != "external" and not _blocked(x):
-                out.append(((_aged(x), str(x.get("first_at") or "")), f"{rid}@{x.get('key')}",
+                out.append(((_aged(x), str(x.get("first_at") or ""), _prio_rank(x),
+                             bool(x.get("urgent")) or bool(_URGENT_RX.search(str(x.get("text") or "")))), f"{rid}@{x.get('key')}",
                             f"{rid}@{x.get('key')} (검토 {x.get('prio')}) {(x.get('text') or '')[:120]}"))
     n = 0
     for rid, _status, items, unlisted in q:
@@ -1862,14 +1973,38 @@ def _candidates(q, rq) -> list:
         for x in items:
             if x.get("owner") != "external" and not _blocked(x):
                 n += 1
-                out.append(((10, f"{n:06d}"), f"{rid}#{x.get('i')}", f"{rid}#{x.get('i')} {(x.get('text') or '')[:120]}"))
+                out.append(((10, f"{n:06d}", 10, False), f"{rid}#{x.get('i')}", f"{rid}#{x.get('i')} {(x.get('text') or '')[:120]}"))
     return sorted(out, key=lambda c: c[0])
 
 
 REPLAN_KEEP = 50
-AGING_DAYS = float(os.environ.get("AI_COLLAB_AGING_DAYS", "1"))      # c0f93818 (a): 하루마다 한 단계
-AGING_MAX = int(os.environ.get("AI_COLLAB_AGING_MAX", "8"))          # 상한 — P9 후보도 최대 P1 까지 (P0 는 계속 앞)
+def _aging_days() -> float:
+    """c0f93818 (a): 몇 일마다 한 단계 (기본 1 · 0.01~365 밖·비숫자 = 1)."""
+    return _env_num("AI_COLLAB_AGING_DAYS", 1.0, 0.01, 365.0)
+
+
+def _aging_max() -> int:
+    """상한 단계 (기본 8 · 0~9 밖·비숫자 = 8) — P9 후보도 최대 P1 까지."""
+    return _env_num("AI_COLLAB_AGING_MAX", 8, 0, 9, int)
+
+
+def _fair_p0_streak() -> int:
+    """282e2cce: 일반 P0 를 연속 몇 번 고른 뒤 가장 오래 기다린 비-P0 에 1 슬롯 (기본 3 · 1~50 밖 = 3 · 0 = 끔)."""
+    v = _env_num("AI_COLLAB_FAIR_P0_STREAK", 3, 0, 50, int)
+    return v
+
+
+_URGENT_RX = re.compile(r"긴급|사용자\s*(?:명시|최신)|운영\s*장애|보안\s*사고|데이터\s*손실")
 REPLAN_STALE_SEC = float(os.environ.get("AI_COLLAB_REPLAN_STALE_SEC", str(6 * 3600)))   # 같은 후보 고착 상한 (기아 방지)
+
+
+def _claim_active(st: dict, cid: str) -> bool:
+    """6468f2a4: 진행 중 판정 = 그 «후보» 의 claim 시각 (요청 단위 보고 시각 X · 미래 시각 X) · REPLAN_STALE_SEC 안."""
+    try:
+        d = (datetime.now(timezone.utc) - datetime.fromisoformat(str((st.get("claims") or {}).get(cid)))).total_seconds()
+        return -60 <= d <= REPLAN_STALE_SEC
+    except (ValueError, TypeError):
+        return False
 
 
 def _plan_next(st: dict, q, rq, write: bool) -> str:
@@ -1894,7 +2029,8 @@ def _plan_next(st: dict, q, rq, write: bool) -> str:
         cur = next((c for c in cands if c[1] == prev.get("id")), None)
         if cur is None:
             reason = "이전 후보 완료·큐에서 사라짐"
-        elif best[1] != cur[1] and best[0][0] < cur[0][0]:
+        elif best[1] != cur[1] and best[0][0] < cur[0][0] and not (_claim_active(st, cur[1]) and best[0][2] >= cur[0][2]):
+            # c0f93818 (a) 반례: 대기 가중만으로 올라온 후보는 진행 중(claim 활성) 후보를 빼앗지 않음 — 원래 등급이 더 높을 때만 교체
             reason = f"더 높은 우선순위 도착 (P{best[0][0]} < 이전 P{cur[0][0]})" if best[0][0] < 10 else "우선순위 변경"
         else:
             pick = cur                                   # 고착 — 같은·낮은 순위로는 바꾸지 않음
@@ -1903,17 +2039,21 @@ def _plan_next(st: dict, q, rq, write: bool) -> str:
             except (ValueError, TypeError):
                 age = 0.0
             others = [c for c in cands if c[1] != cur[1]]
-            try:                                       # 6468f2a4: 진행 중 판정 = 그 «후보» 의 claim 시각 (요청 단위 보고 시각 X · 미래 시각 X)
-                cl = datetime.fromisoformat(str((st.get("claims") or {}).get(cur[1])))
-                d = (datetime.now(timezone.utc) - cl).total_seconds()
-                active = -60 <= d <= REPLAN_STALE_SEC
-            except (ValueError, TypeError):
-                active = False
+            active = _claim_active(st, cur[1])
             if age > REPLAN_STALE_SEC and others and not active:      # 00470769: 차단돼도 큐에 남아 영원히 고착되는 것 방지 — 다음 후보로 넘기고 이유 기록
                 pick, reason = others[0], f"고착 기한 초과 {int(age // 3600)}시간 (기아 방지 · 차단 가능성 확인 필요)"
     else:
         reason = "첫 계획"
+    # 282e2cce 공정성 슬롯: 일반(긴급·사용자 명시 아님) P0 를 연속 N 번 새로 고르면 다음 한 번은 가장 오래 기다린 실행 가능 비-P0
+    #   (P0 가 끝없이 새로 들어와도 바닥 1 로 올라간 후보가 영구 기아 X · 긴급 P0 는 슬롯보다 앞 · 연속 수는 후보가 바뀔 때만 셈)
+    streak = int(st.get("p0_streak") or 0) if isinstance(st.get("p0_streak"), int) else 0
+    fair = _fair_p0_streak()
+    if fair and (not prev or pick[1] != prev.get("id")) and pick[0][2] == 0 and not pick[0][3] and streak >= fair:
+        waiting = sorted((c for c in cands if c[0][2] != 0 and c[0][2] < 10), key=lambda c: c[0][1])
+        if waiting:
+            pick, reason = waiting[0], f"공정성 슬롯 (일반 P0 연속 {streak}회 뒤 가장 오래 기다린 후보)"
     if write and (not prev or pick[1] != prev.get("id")):
+        st["p0_streak"] = streak + 1 if (pick[0][2] == 0 and not pick[0][3]) else 0
         now = datetime.now(timezone.utc).isoformat(timespec="seconds")
         st.setdefault("replan_history", []).append({"at": now, "from": prev.get("id") if prev else None, "to": pick[1],
                                                     "reason": reason})
@@ -2907,6 +3047,9 @@ def main(argv: list) -> int:
     if op == "review-item-done" and len(argv) >= 3:      # R375 [F]
         opts = dict(zip(argv[3::2], argv[4::2]))
         return cmd_review_item_done(argv[1], argv[2], opts.get("--evidence", ""))
+    if op == "review-item-criterion" and len(argv) >= 5:  # c0f93818 (b): 하위 기준 상태
+        opts = dict(zip(argv[5::2], argv[6::2]))
+        return cmd_review_item_criterion(argv[1], argv[2], argv[3], argv[4], opts.get("--evidence", ""))
     if op == "review-item-reopen" and len(argv) >= 3:    # 57차: 재발 결함 명시 재개
         opts = dict(zip(argv[3::2], argv[4::2]))
         return cmd_review_item_reopen(argv[1], argv[2], opts.get("--reason", ""))

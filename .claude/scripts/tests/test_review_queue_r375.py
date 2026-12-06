@@ -290,7 +290,119 @@ def test_c0f9_aging_raises_old_candidates_with_cap_and_keeps_p0_first(monkeypatc
     assert ids == ["R1@old", "R1@new"]                       # 30일 대기 P9 → 바닥 1 · 외부·차단 제외
     ids = [c[1] for c in m._candidates([], [("R1", [old9, p0, new5], "")])]
     assert ids[0] == "R1@p0"                                 # 무한 대기도 P0 를 넘지 못함
-    monkeypatch.setattr(m, "AGING_MAX", 2)
+    monkeypatch.setenv("AI_COLLAB_AGING_MAX", "2")
     assert [c[1] for c in m._candidates([], [("R1", [new5, old9], "")])] == ["R1@new", "R1@old"]   # 상한 2 → P7
     bad = dict(old9, first_at="시각아님")
     assert m._candidates([], [("R1", [bad], "")])[0][0][0] == 9
+
+
+def test_c0f9_b_criteria_states_gate_done_and_external_only_not_candidate(tmp_path):
+    """c0f93818 결정 (b): key 안 하위 기준 verified/pending/external_blocked — 상태·근거 검증 · 미검증 있으면 key 완료 거부 ·
+    남은 기준이 전부 외부 대기면 실행 후보 제외 · pending 하나라도 있으면 후보 유지 · 전부 verified 면 완료 허용 · 상태 변경 이력."""
+    import importlib.util
+    r = _repo(tmp_path)
+    _review(r, "R9101", "changes_requested", BODY_1)
+    k = _key(_lines(r)[0])
+    C = lambda *a: _run(r, "review-item-criterion", "R9101", k, *a)
+    assert C("ci", "done", "--evidence", "x").returncode == 2                 # 없는 상태
+    assert C("ci", "verified").returncode == 2                                 # 근거 없음
+    assert C("ci", "external_blocked").returncode == 2
+    assert C("a b", "pending").returncode == 2                                 # 이름 형식
+    assert _run(r, "review-item-criterion", "R9101", "0" * 16, "ci", "pending").returncode == 2   # 임의 키
+    assert C("코드", "verified", "--evidence", "커밋 abc").returncode == 0
+    assert C("ci", "external_blocked", "--evidence", "Actions 결과 대기").returncode == 0
+    assert C("캡처", "pending").returncode == 0
+    d = _run(r, "review-item-done", "R9101", k, "--evidence", "x")
+    assert d.returncode == 2 and "하위 기준 미검증" in d.stderr               # 전체 key 완료 기준 유지
+    p = Path(__file__).resolve().parents[1] / "ai-collab-report.py"
+    spec = importlib.util.spec_from_file_location("acr_crit", p)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    base = {"key": "x", "prio": "P1", "text": "t", "first_at": "1", "owner": "claude"}
+    mk = lambda **c: dict(base, criteria={n: {"state": v} for n, v in c.items()})
+    ids = lambda it: [c[1] for c in m._candidates([], [("R1", [it], "")])]
+    assert ids(mk(a="verified", b="external_blocked", c="pending")) == ["R1@x"]   # 외부 대기 때문에 독립 작업 중단 X
+    assert ids(mk(a="verified", b="external_blocked")) == []                       # 남은 것 = 외부뿐
+    assert ids(mk(a="verified")) == ["R1@x"]                                       # 완료 기록 대상
+    assert C("캡처", "verified", "--evidence", "캡처 파일").returncode == 0
+    assert C("ci", "verified", "--evidence", "Actions 성공").returncode == 0
+    assert _run(r, "review-item-done", "R9101", k, "--evidence", "전부 verified").returncode == 0
+    assert C("ci", "pending").returncode == 2                                  # 완료 뒤 변경 X (재개 후)
+    st = json.loads((r / ".ai-collab" / "state.json").read_text(encoding="utf-8"))
+    assert any(h.get("criterion") == "ci" and h["from"]["state"] == "external_blocked" for h in st["review_items_history"])
+
+
+def test_c0f9_aging_does_not_preempt_active_claim_but_real_priority_does():
+    """c0f93818 (a) 반례: 대기 가중만으로 올라온 후보는 claim 활성 후보를 빼앗지 않음 · 원래 등급이 더 높은 후보(P0)는 교체 ·
+    claim 이 오래돼 비활성이면 가중 후보로 교체."""
+    import importlib.util
+    from datetime import datetime, timedelta, timezone
+    p = Path(__file__).resolve().parents[1] / "ai-collab-report.py"
+    spec = importlib.util.spec_from_file_location("acr_aging_claim", p)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    m._save_state_quiet = lambda st, why: True
+    now = datetime.now(timezone.utc)
+    iso = lambda d: (now - timedelta(days=d)).isoformat(timespec="seconds")
+    cur = {"key": "cur", "prio": "P3", "text": "c", "first_at": iso(0), "owner": "claude"}
+    aged = {"key": "old", "prio": "P9", "text": "o", "first_at": iso(30), "owner": "claude"}   # 가중 → 1
+    p0 = {"key": "p0", "prio": "P0", "text": "z", "first_at": iso(0), "owner": "claude"}
+    st = {"next_candidate": {"id": "R1@cur", "since": iso(0)}, "claims": {"R1@cur": now.isoformat(timespec="seconds")}}
+    assert m._plan_next(st, [], [("R1", [cur, aged], "")], True).startswith("R1@cur")      # 활성 claim 유지
+    assert m._plan_next(st, [], [("R1", [cur, aged, p0], "")], True).startswith("R1@p0")   # 실제 P0 = 교체
+    st = {"next_candidate": {"id": "R1@cur", "since": iso(0)}, "claims": {"R1@cur": iso(2)}}
+    assert m._plan_next(st, [], [("R1", [cur, aged], "")], True).startswith("R1@old")      # claim 비활성 = 가중 반영
+
+
+def _acr(name):
+    import importlib.util
+    p = Path(__file__).resolve().parents[1] / "ai-collab-report.py"
+    spec = importlib.util.spec_from_file_location(name, p)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    m._save_state_quiet = lambda st, why: True
+    return m
+
+
+def test_282e_fair_slot_under_infinite_p0_supply_and_urgent_exempt(monkeypatch):
+    """282e2cce P1: P0 가 끝없이 새로 들어와도 일반 P0 연속 N(기본 3)번 뒤 가장 오래 기다린 비-P0 1 슬롯 (_plan_next 실제 선택) ·
+    긴급 P0 는 슬롯보다 앞 · 0 = 끔."""
+    from datetime import datetime, timedelta, timezone
+    m = _acr("acr_fair")
+    now = datetime.now(timezone.utc)
+    old = {"key": "old", "prio": "P9", "text": "오래된 일", "first_at": (now - timedelta(days=40)).isoformat(), "owner": "claude"}
+    st, picks = {}, []
+    for i in range(8):                                   # 매 회 이전 후보 완료 + 새 일반 P0 도착
+        p0 = {"key": f"p{i}", "prio": "P0", "text": f"새 일 {i}", "first_at": now.isoformat(), "owner": "claude"}
+        items = [p0] + ([old] if "R1@old" not in picks else [])
+        picks.append(m._plan_next(st, [], [("R1", items, "")], True).split()[0])
+    assert picks[:3] == ["R1@p0", "R1@p1", "R1@p2"] and picks[3] == "R1@old"     # 영구 기아 X
+    assert picks[4] == "R1@p4"
+    st = {"p0_streak": 5}
+    urg = {"key": "u", "prio": "P0", "text": "운영 장애 긴급 대응", "first_at": now.isoformat(), "owner": "claude"}
+    assert m._plan_next(st, [], [("R1", [urg, old], "")], True).startswith("R1@u")   # 긴급 P0 = 슬롯 예외
+    monkeypatch.setenv("AI_COLLAB_FAIR_P0_STREAK", "0")
+    st = {"p0_streak": 9}
+    assert m._plan_next(st, [], [("R1", [dict(urg, key="g", text="일반"), old], "")], True).startswith("R1@g")
+
+
+def test_282e_aging_env_validation_tz_and_future(monkeypatch):
+    """282e2cce P1: AGING 설정 0/음수/NaN/Inf/비숫자 = 안전 기본값 · 시간대 없는 기록 = UTC · 미래 시각 = 가중 0."""
+    from datetime import datetime, timedelta, timezone
+    m = _acr("acr_env")
+    for bad in ("0", "-1", "nan", "inf", "abc", "1e400"):
+        monkeypatch.setenv("AI_COLLAB_AGING_DAYS", bad)
+        assert m._aging_days() == 1.0, bad
+    for bad in ("10", "-1", "nan", "inf", "abc", "1e400"):
+        monkeypatch.setenv("AI_COLLAB_AGING_MAX", bad)
+        assert m._aging_max() == 8, bad
+    monkeypatch.setenv("AI_COLLAB_AGING_MAX", "0")
+    assert m._aging_max() == 0                           # 0 = 가중 끔 (유효 값)
+    monkeypatch.delenv("AI_COLLAB_AGING_DAYS")
+    monkeypatch.delenv("AI_COLLAB_AGING_MAX")
+    now = datetime.now(timezone.utc)
+    naive = {"key": "n", "prio": "P9", "text": "t", "owner": "claude",
+             "first_at": (now - timedelta(days=3)).replace(tzinfo=None).isoformat()}
+    fut = {"key": "f", "prio": "P9", "text": "t", "owner": "claude", "first_at": (now + timedelta(days=30)).isoformat()}
+    rank = lambda it: m._candidates([], [("R1", [it], "")])[0][0][0]
+    assert rank(naive) == 6 and rank(fut) == 9

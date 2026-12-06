@@ -1940,3 +1940,58 @@ def test_c0f9_preamble_preserved_once_and_ambiguous_link_refused(tmp_path):
     led_p.write_text(json.dumps(led, ensure_ascii=False), encoding="utf-8")
     p = _run(r, "report", "L9")
     assert p.returncode == 2 and "모호" in p.stderr
+
+
+def test_c0f9_commit_list_exclusion_only_generated_region(tmp_path):
+    """c0f93818: 자동 생성 «## 커밋» 줄(커밋 제목 인용)은 진실 검사 제외 · 사람이 쓴 절에 같은 문자열을 복사하면 그대로 검사(위장 차단)."""
+    r = _repo(tmp_path)
+    (r / "c.txt").write_text("x", encoding="utf-8")
+    subprocess.run(["git", "-C", str(r), "add", "c.txt"], check=True)
+    subprocess.run(["git", "-C", str(r), "commit", "-q", "-m", "CI 전부 성공 문구 인용 (R1)"], check=True)
+    ok = _run(r, "report", "R1")
+    assert ok.returncode == 0, ok.stderr                                   # 생성 구간 = 제외
+    rp = r / ".ai-collab" / "reports" / "R1.md"
+    line = next(ln for ln in rp.read_text(encoding="utf-8").splitlines() if "CI 전부 성공 문구 인용" in ln)
+    rp.write_text(rp.read_text(encoding="utf-8") + "\n## 메모\n\n" + line + "\n", encoding="utf-8")
+    _commit(r, "d.txt", "5")
+    bad = _run(r, "report", "R1")
+    assert bad.returncode != 0 and "CI 성공 주장" in (bad.stdout + bad.stderr)   # 사람 절 복사 = 검사
+
+
+def test_282e_legacy_split_fence_dup_title_blank_lines_and_marker_idempotent(tmp_path):
+    """282e2cce P1: 옛 판(표식 없음) — 코드펜스 안 «## » 는 경계 아님 · 생성 제목은 첫 번째만 생성 절 · 빈 줄·표 보존 ·
+    생성 접두사와 같은 사용자 문장(머리 블록 밖) 보존 · 등록 뒤 표식 아래는 재등록해도 바이트 동일."""
+    r = _repo(tmp_path)
+    rp = r / ".ai-collab" / "reports"
+    rp.mkdir(parents=True)
+    legacy = ("# R1 작업 보고\n\n- 요청 요약: 옛\n- 상태: PARTIAL\n\n사람 첫 문단\n\n\n| a | b |\n|---|---|\n\n- 상태: 사람이 쓴 같은 접두사 문장\n\n"
+              "## 커밋\n- 옛 생성\n\n## 판정\n\n```\n## 커밋\n코드 안 제목\n```\n\n## 커밋\n- 사람이 다시 쓴 같은 제목 절\n")
+    (rp / "R1.md").write_text(legacy, encoding="utf-8")
+    assert _run(r, "report", "R1").returncode == 0
+    t = (rp / "R1.md").read_text(encoding="utf-8")
+    keep = t.split("<!-- ai-collab:generated-end", 1)[1]
+    assert "사람 첫 문단\n\n\n| a | b |" in keep and "- 상태: 사람이 쓴 같은 접두사 문장" in keep
+    assert "```\n## 커밋\n코드 안 제목\n```" in keep and "- 사람이 다시 쓴 같은 제목 절" in keep
+    assert "- 옛 생성" not in t and "- 요청 요약: 옛" not in keep
+    _commit(r, "e.txt", "7")
+    assert _run(r, "report", "R1").returncode == 0
+    keep2 = (rp / "R1.md").read_text(encoding="utf-8").split("<!-- ai-collab:generated-end", 1)[1]
+    assert keep2 == keep                                                   # 재등록 멱등 (표식 아래 그대로)
+
+
+def test_282e_same_number_fallback_held_for_external_collab_request(tmp_path):
+    """282e2cce P1: 외부 협업 요청 파일이 있는데 원장 명시 연결 없음 + 검증 매핑 없음 = 같은 번호 fallback 보류 · 명시 연결하면 등록."""
+    r = _repo(tmp_path)
+    (r / ".ai-collab" / "requests").mkdir(parents=True)
+    (r / ".ai-collab" / "requests" / "R2.md").write_text("# R2 — 외부 요청\n", encoding="utf-8")
+    led_p = r / ".claude" / "state" / "request-ledger.json"
+    led = json.loads(led_p.read_text(encoding="utf-8"))
+    led["requests"][1]["prompt_sha256"] = "ab" * 32                     # 원장 R2 = 사용자 프롬프트 자동 번호 (다른 일)
+    led_p.write_text(json.dumps(led, ensure_ascii=False), encoding="utf-8")
+    p = _run(r, "report", "R2")
+    assert p.returncode == 2 and "명시 연결" in p.stderr
+    led_p = r / ".claude" / "state" / "request-ledger.json"
+    led = json.loads(led_p.read_text(encoding="utf-8"))
+    led["requests"].append({"id": "R50", "desc": "[R2] 외부 요청 연결", "status": "verified", "verification": "PARTIAL"})
+    led_p.write_text(json.dumps(led, ensure_ascii=False), encoding="utf-8")
+    assert _run(r, "report", "R2").returncode == 0
