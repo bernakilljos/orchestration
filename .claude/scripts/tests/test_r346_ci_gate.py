@@ -215,3 +215,16 @@ def test_tracked_tests_judged_from_junit_not_from_absence(tmp_path):
     assert "test_a.py::test_deselected = 미수집" in m and "alice" not in m
     r2 = _gate(tmp_path, "import sys\nprint('3 passed')", 0, {"CI_TRACKED_TESTS": trk.as_posix()})   # junit 안 만듦
     assert "결과 파일 없음·파싱 실패 — 판정 불가" in _notice(r2.stdout, "pytest-tracked")[0]
+
+
+@pytest.mark.skipif(not BASH, reason="bash 없음")
+def test_internal_error_lines_and_tail_in_detail_notice(tmp_path):
+    """2026-12-06: Linux 3.11 rc 3(pytest 내부 오류)인데 원인 줄이 주석에 없었다 → INTERNALERROR> 줄과 실패 줄 없을 때 출력 끝 40줄을
+    상세 주석에 · 사용자 홈 경로 가림 · 종료 코드 3 그대로."""
+    body = ("import sys\nprint('collecting ...')\nprint('INTERNALERROR> Traceback (most recent call last):')\n"
+            "print('INTERNALERROR>   File \"/home/alice/x/conftest.py\", line 9, in pytest_collectreport')\n"
+            "print('INTERNALERROR> AttributeError: boom')")
+    r = _gate(tmp_path, body, 3)
+    d = " ".join(_notice(r.stdout, "pytest-detail 1"))
+    assert r.returncode == 3 and "INTERNALERROR> AttributeError: boom" in d and "[출력 끝 40줄]" in d
+    assert "alice" not in d and "/home/<user>" in d

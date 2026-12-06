@@ -26,7 +26,13 @@ if [ "$rc" -ne 0 ]; then
     echo "[환경] git user.name=$(git config user.name 2>/dev/null || echo 없음) · core.longpaths=$(git config core.longpaths 2>/dev/null || echo 없음)"
     grep -aE '^(FAILED|ERROR) ' "$OUT" 2>/dev/null | head -60
     grep -aE '^(E  |_{3,} .+ _{3,}$|[^ ]+\.py:[0-9]+: )' "$OUT" 2>/dev/null | cut -c1-300 | head -200
-  } > "$OUT.detail"
+    # 2026-12-06: Linux 3.11 참고 단계가 4f952f60 이후 매번 rc 3(pytest 내부 오류)인데 원인 줄이 주석에 없었다 —
+    #   INTERNALERROR> 추적 줄과, 실패 줄이 없을 때(rc 2·3·4) 출력 끝 40줄을 함께 남긴다
+    grep -aE '^INTERNALERROR>' "$OUT" 2>/dev/null | cut -c1-300 | tail -60
+    if ! grep -aqE '^(FAILED|ERROR) ' "$OUT" 2>/dev/null; then
+      echo "[출력 끝 40줄]"; sed -e 's/\x1b\[[0-9;]*m//g' "$OUT" 2>/dev/null | tail -40 | cut -c1-300
+    fi
+  } | sed -E -e 's#([A-Za-z]:[\\/]+Users[\\/]+|/home/|/Users/)[^\\/ ]+#\1<user>#g' -e 's#pytest-of-[^\\/ ]+#pytest-of-<user>#g' > "$OUT.detail"
   # 후속 7: 주석 메시지는 약 4KB 에서 잘림 (f2bc6458 run 실측) → 3,500자 조각 최대 8건 (notice 도 step 당 10건 한도)
   sed -e 's/%/%25/g' -e 's/\r//g' "$OUT.detail" | awk -v max=3500 '
     { line = $0 "%0A"; if (length(buf) + length(line) > max && buf != "") { print buf; buf = "" } buf = buf line }
