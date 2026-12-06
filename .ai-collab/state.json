@@ -274,27 +274,26 @@
       "items_sig": "94f8ac673544"
     },
     "R375": {
-      "head_commit": "23d90d75b0385047b93119c08fa5da491de43539",
-      "base_commit": "777a626d",
-      "range_tip": "23d90d75b0385047b93119c08fa5da491de43539",
+      "head_commit": "394be4dac1847463706d0f351b688ef1c01bdd59",
+      "base_commit": "23d90d75",
+      "range_tip": "394be4dac1847463706d0f351b688ef1c01bdd59",
       "status": "PARTIAL",
       "report": "reports/R375.md",
-      "reported_at": "2026-12-06T05:27:33+00:00",
+      "reported_at": "2026-12-06T06:38:29+00:00",
       "reviewed": false,
       "items_sig": "51d8dcea58bb",
-      "report_blob": "d82e621e194ab64289f6a7cdacc2d10385d6653f",
+      "report_blob": "0eec62c181e1ead603dddd089eb16f1ad53b0312",
       "report_eps": [
         {
           "path": ".ai-collab/reviews/R375.md",
-          "blob": "da0cb18163cd6e5abc6db8ba79110fb8eca245e5",
+          "blob": "0c077f9e10dcbc1f8a6dd3b440746a4ef69e9f31",
           "session": "3188621148ac",
           "attempt": 1
         }
       ],
       "answered": {
-        ".ai-collab/reviews/R375.md": "da0cb18163cd6e5abc6db8ba79110fb8eca245e5"
-      },
-      "report_body_updated_at": "2026-12-06T05:52:41+00:00"
+        ".ai-collab/reviews/R375.md": "0c077f9e10dcbc1f8a6dd3b440746a4ef69e9f31"
+      }
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -587,7 +586,7 @@
       "report_pushed_at": "2026-12-05T23:58:29+00:00"
     }
   },
-  "last_head": "23d90d75b0385047b93119c08fa5da491de43539",
+  "last_head": "394be4dac1847463706d0f351b688ef1c01bdd59",
   "seen": {
     ".ai-collab/requests/R329.md": "02f50b98f2798e1038348bd6b6b8696a3c7c6f90",
     ".ai-collab/requests/R332.md": "37119dbcac04fc796584685ce8f8186ad5144911",
@@ -620,7 +619,7 @@
     ".ai-collab/requests/R373.md": "f1529c24dfdc67a96c1ed2e4781332266c07bc5c",
     ".ai-collab/requests/R374.md": "3ca10879f47f7100057810cf1929987bc8bb7c51"
   },
-  "last_poll_hit": "2026-12-06T03:47:22+00:00",
+  "last_poll_hit": "2026-12-06T06:24:32+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -642,7 +641,7 @@
     "R351": "f8000065585ac4d6f6d5e2e8af0c3fa7e5ea5c83",
     "R353": "c839445a89b6943ee02158de3075848c1f6dd940",
     "R354": "be25922efa600c839e07676bd6e40396773dcd7b",
-    "R375": "23d90d75b0385047b93119c08fa5da491de43539",
+    "R375": "394be4dac1847463706d0f351b688ef1c01bdd59",
     "R369": "70c34eca48e5d80384a2434605540655da75f506",
     "R371": "70c34eca48e5d80384a2434605540655da75f506",
     "R366": "fadbd05b5186cc5274de92c867b7f61eae546623",
@@ -705,11 +704,11 @@
       "n": 3
     },
     ".ai-collab/reviews/R375.md": {
-      "blob": "da0cb18163cd6e5abc6db8ba79110fb8eca245e5",
-      "at": "2026-12-06T03:47:22+00:00",
+      "blob": "0c077f9e10dcbc1f8a6dd3b440746a4ef69e9f31",
+      "at": "2026-12-06T06:24:32+00:00",
       "n": 1,
-      "first": "2026-12-06T03:26:59+00:00",
-      "wh": "51760a6df134f05f112e9a263c7c269e82a8f6f8",
+      "first": "2026-12-06T06:04:08+00:00",
+      "wh": "23d90d75b0385047b93119c08fa5da491de43539",
       "sid": "3188621148ac"
     }
   },
@@ -1843,6 +1842,14 @@
       "first_at": "2026-12-06T03:32:14+00:00",
       "owner": "claude",
       "legacy": "5a6ccbb3f3c1"
+    },
+    "16f4499cfa651a27": {
+      "rid": "R375",
+      "prio": "P1",
+      "text": "C3 증거: skip notice는 head -40, cut -c1-240, substr 3500으로 절단되고 grep은 줄 시작 SKIPPED만 인식한다. Linux 3.11 0줄과 타 버전 61줄 불일치도 보고됨. 특정 줄 부재만으로 실행 PASS 판정 금지. 기존 pytest 실행에서 대상 nodeid의 collected/executed/pass/skip/deselect 및 요약 일치 여부를 구조화해 확인(기존 결과 재사용 우선, 필요시 해당 표적만 실행). notice에 총수/출력수/절단 여부/파싱 실패 구분, ANSI·CRLF·0건·40줄 초과·선택 제외 반례 검증. 공개 주석 민감정보 제거. C3는 직접 확인 전 미검증으로 유지하고 로컬 권한 부족과 CI를 구분.",
+      "first_at": "2026-12-06T06:09:23+00:00",
+      "owner": "claude",
+      "legacy": "2694298c6fa8"
     }
   },
   "replan_history": [
@@ -1864,7 +1871,7 @@
     "since": "2026-12-05T21:54:05+00:00"
   },
   "claims": {
-    "R375@0c0ed3991f93955d": "2026-12-06T05:52:41+00:00"
+    "R375@0c0ed3991f93955d": "2026-12-06T06:38:33+00:00"
   },
   "review_items_required": {
     "275c8bb57eebd91c": {
@@ -1938,9 +1945,9 @@
         "at": "2026-12-06T04:24:06+00:00"
       },
       "로그": {
-        "state": "verified",
-        "evidence": ".ai-collab/evidence/R354-gate-4af1866c.json (command·environment·gate_stdout·base_head_before/published_commit·tree_match 필드 · 9892e12c 게시)",
-        "at": "2026-12-06T04:24:06+00:00"
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T06:04:57+00:00"
       },
       "전후SHA": {
         "state": "verified",
@@ -1968,13 +1975,13 @@
     "4ab26a34bf98779b": {
       "CI증거없음표기": {
         "state": "verified",
-        "evidence": "ai-collab-report truth_violations: actions/runs 링크 없는 CI 성공 주장 게시 거부 — 2026-12-06 R375 등록에서 실제 거부 2회 관측(9c7a7961·1e5a5b83 줄)",
-        "at": "2026-12-06T04:24:08+00:00"
+        "evidence": "R369 보고 head 70c34eca: actions/runs total_count 0 → R369.md 에 «원격 CI 증거 없음» 명시(2026-12-06 절) · CI 결과 주장 없음",
+        "at": "2026-12-06T06:05:21+00:00"
       },
       "게이트로그재사용": {
         "state": "verified",
-        "evidence": "보고서 «## 시험» 줄을 regression-gate.json 종료 기록(status·summary·tree)에서 생성 · 1e5a5b83/abed30e1 보고 줄 확인",
-        "at": "2026-12-06T04:24:08+00:00"
+        "evidence": "70c34eca 트리 1f18f73a 와 같은 트리의 기존 종료 기록 pass 1409 passed·10 skipped 재사용 · 원본 .ai-collab/evidence/R369-gate-70c34eca.json",
+        "at": "2026-12-06T06:05:21+00:00"
       }
     },
     "fd67a4f1f0ef34d2": {
@@ -1994,9 +2001,9 @@
         "at": "2026-12-06T04:24:09+00:00"
       },
       "C3링크시험": {
-        "state": "verified",
-        "evidence": "23d90d75 Windows 필수 작업(check-run 145967061023 · run 47613115922 success) pytest-skipped 주석 16줄 전체(1723자·잘림 없음)에 test_r363_e2e_sim.py:225 없음 = 러너에서 링크 시험 실행·통과 · 로컬은 권한 부족으로 SKIPPED",
-        "at": "2026-12-06T05:52:40+00:00"
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T06:04:50+00:00"
       }
     }
   },
@@ -2022,6 +2029,72 @@
         "at": "2026-12-06T04:24:09+00:00"
       },
       "at": "2026-12-06T05:52:40+00:00"
+    },
+    {
+      "key": "fd67a4f1f0ef34d2",
+      "rid": "R371",
+      "criterion": "C3링크시험",
+      "from": {
+        "state": "verified",
+        "evidence": "23d90d75 Windows 필수 작업(check-run 145967061023 · run 47613115922 success) pytest-skipped 주석 16줄 전체(1723자·잘림 없음)에 test_r363_e2e_sim.py:225 없음 = 러너에서 링크 시험 실행·통과 · 로컬은 권한 부족으로 SKIPPED",
+        "at": "2026-12-06T05:52:40+00:00"
+      },
+      "at": "2026-12-06T06:04:50+00:00"
+    },
+    {
+      "key": "4ab26a34bf98779b",
+      "rid": "R369",
+      "criterion": "CI증거없음표기",
+      "from": {
+        "state": "verified",
+        "evidence": "ai-collab-report truth_violations: actions/runs 링크 없는 CI 성공 주장 게시 거부 — 2026-12-06 R375 등록에서 실제 거부 2회 관측(9c7a7961·1e5a5b83 줄)",
+        "at": "2026-12-06T04:24:08+00:00"
+      },
+      "at": "2026-12-06T06:04:50+00:00"
+    },
+    {
+      "key": "4ab26a34bf98779b",
+      "rid": "R369",
+      "criterion": "게이트로그재사용",
+      "from": {
+        "state": "verified",
+        "evidence": "보고서 «## 시험» 줄을 regression-gate.json 종료 기록(status·summary·tree)에서 생성 · 1e5a5b83/abed30e1 보고 줄 확인",
+        "at": "2026-12-06T04:24:08+00:00"
+      },
+      "at": "2026-12-06T06:04:51+00:00"
+    },
+    {
+      "key": "3c6ac8be775552d6",
+      "rid": "R354",
+      "criterion": "로그",
+      "from": {
+        "state": "verified",
+        "evidence": ".ai-collab/evidence/R354-gate-4af1866c.json (command·environment·gate_stdout·base_head_before/published_commit·tree_match 필드 · 9892e12c 게시)",
+        "at": "2026-12-06T04:24:06+00:00"
+      },
+      "at": "2026-12-06T06:04:57+00:00"
+    },
+    {
+      "key": "4ab26a34bf98779b",
+      "rid": "R369",
+      "criterion": "CI증거없음표기",
+      "from": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T06:04:50+00:00"
+      },
+      "at": "2026-12-06T06:05:21+00:00"
+    },
+    {
+      "key": "4ab26a34bf98779b",
+      "rid": "R369",
+      "criterion": "게이트로그재사용",
+      "from": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T06:04:51+00:00"
+      },
+      "at": "2026-12-06T06:05:21+00:00"
     }
   ]
 }
