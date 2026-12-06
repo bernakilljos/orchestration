@@ -282,7 +282,7 @@
       "reported_at": "2026-12-06T06:58:38+00:00",
       "reviewed": false,
       "items_sig": "51d8dcea58bb",
-      "report_blob": "8352a780f3f5ebf657cc3098025d6441878bd627",
+      "report_blob": "c00129b7c631301e485bd094decafd931a2fa2ec",
       "report_eps": [
         {
           "path": ".ai-collab/reviews/R375.md",
@@ -293,7 +293,8 @@
       ],
       "answered": {
         ".ai-collab/reviews/R375.md": "0c077f9e10dcbc1f8a6dd3b440746a4ef69e9f31"
-      }
+      },
+      "report_body_updated_at": "2026-12-06T07:22:44+00:00"
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -1871,7 +1872,7 @@
     "since": "2026-12-05T21:54:05+00:00"
   },
   "claims": {
-    "R375@0c0ed3991f93955d": "2026-12-06T06:58:41+00:00"
+    "R375@0c0ed3991f93955d": "2026-12-06T07:22:44+00:00"
   },
   "review_items_required": {
     "275c8bb57eebd91c": {
@@ -2001,9 +2002,9 @@
         "at": "2026-12-06T04:24:09+00:00"
       },
       "C3링크시험": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-06T06:04:50+00:00"
+        "state": "verified",
+        "evidence": "394be4da Windows 필수 작업 check-run 145985131862 (run 47618859177 success) pytest-tracked 주석 = junit 직접 판정 test_r363_e2e_sim.py::test_i_reparse_point_kept passed 0.332s · Linux 3.12~3.14 skipped(Windows 전용) · 로컬은 WinError 1314 SKIPPED",
+        "at": "2026-12-06T07:22:43+00:00"
       }
     }
   },
@@ -2095,6 +2096,17 @@
         "at": "2026-12-06T06:04:51+00:00"
       },
       "at": "2026-12-06T06:05:21+00:00"
+    },
+    {
+      "key": "fd67a4f1f0ef34d2",
+      "rid": "R371",
+      "criterion": "C3링크시험",
+      "from": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T06:04:50+00:00"
+      },
+      "at": "2026-12-06T07:22:43+00:00"
     }
   ]
 }
