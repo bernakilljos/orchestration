@@ -610,7 +610,7 @@
     ".ai-collab/requests/R351.md": "20ed9079189a1b63bebd0de166784ddacc3840a6",
     ".ai-collab/requests/R353.md": "5905c8b27a96fa2565421e1089e947e4243906e3",
     ".ai-collab/requests/R354.md": "ebe0383ff95063df29d6d936dc1825f71e17d656",
-    ".ai-collab/reviews/R354.md": "3216f6de3eb3a62a6cb32cc87e37e4cc1f01d619",
+    ".ai-collab/reviews/R354.md": "a9d3eb202d2a3ae987ee97350da536bbd31675a2",
     ".ai-collab/requests/R375.md": "09e9bedaca3d4b80d91edd429f6a1807616f83db",
     ".ai-collab/reviews/R375.md": "87afbc09b23df75b158da33109446ab73e557103",
     ".ai-collab/requests/R369.md": "55db4644307af3e59a1d7c19f20792155db4c746",
@@ -623,7 +623,7 @@
     ".ai-collab/reviews/R371.md": "1c8541f8fe3a2f958b54d1c1f7b8cde1902a00b4",
     ".ai-collab/reviews/R369.md": "c3fc0440f9f804d18e0a30f34098c14a1d2c3dbf"
   },
-  "last_poll_hit": "2026-12-06T21:55:43+00:00",
+  "last_poll_hit": "2026-12-06T22:06:40+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -943,6 +943,11 @@
       "rid": "R375",
       "evidence": "155945a4 DECISION-6-20261207 ai-collab-approval approved · 신호 검증 통과 · 수동 종결(자동 적용 OFF)",
       "at": "2026-12-06T21:56:13+00:00"
+    },
+    "275c8bb57eebd91c": {
+      "rid": "R354",
+      "evidence": "23731629 USER-DECISION-R354-20261207: N1 사용자 범위 제외 종결 · 미관측 사실 보존(PASS 아님) · 두 기준 user_accepted",
+      "at": "2026-12-06T22:07:24+00:00"
     }
   },
   "review_items_seen": {
@@ -2399,14 +2404,16 @@
   "review_items_criteria": {
     "275c8bb57eebd91c": {
       "IFRS관측": {
-        "state": "external_blocked",
-        "evidence": "11-30 이후 IFRS 실제 세션 없음 — 사용자 세션 시작 필요(강제 시작 금지 원문)",
-        "at": "2026-12-06T04:24:05+00:00"
+        "state": "user_accepted",
+        "evidence": "23731629",
+        "at": "2026-12-06T22:07:13+00:00",
+        "decision": "23731629ef999e67a9ddbad9d0e2e2f1701bd214"
       },
       "ICMAI관측": {
-        "state": "external_blocked",
-        "evidence": "ICMAI tool-dispatch.log 마지막 2026-11-10 16:50 (세션 도구 기록) · 11-30 17:51 mcp-health 는 IFRS 와 같은 분 = kit 전파 때 실행으로 추정(실제 SessionStart 아님) · 강제 세션 시작 금지(원문)",
-        "at": "2026-12-06T04:52:45+00:00"
+        "state": "user_accepted",
+        "evidence": "23731629",
+        "at": "2026-12-06T22:07:14+00:00",
+        "decision": "23731629ef999e67a9ddbad9d0e2e2f1701bd214"
       }
     },
     "3c6ac8be775552d6": {
@@ -2551,8 +2558,8 @@
       },
       "CLI적용값대조": {
         "state": "pending",
-        "evidence": "155945a4 보류: claude config get language 인증 오류·값 미반환 · 세션 지시 문구 ≠ 실제 적용값 · 읽기 전용 확인 경로 또는 사용자 승인 한계 처리 필요",
-        "at": "2026-12-06T21:56:28+00:00"
+        "evidence": "12-07 읽기 전용 실측: 설정 파일 우선순위 local(키 없음) > project=Korean > user=Korean → 파일 기준 적용값 Korean · 'claude config get language' 는 여전히 값 미반환(권한 규칙 경고·커넥터 경고만 출력) → CLI 적용값 대조는 미완 유지",
+        "at": "2026-12-06T21:57:20+00:00"
       }
     },
     "0ba3b013ca07a1ee": {
@@ -3785,6 +3792,28 @@
         "at": "2026-12-06T15:01:55+00:00"
       },
       "at": "2026-12-06T21:56:28+00:00"
+    },
+    {
+      "key": "275c8bb57eebd91c",
+      "rid": "R354",
+      "criterion": "IFRS관측",
+      "from": {
+        "state": "external_blocked",
+        "evidence": "11-30 이후 IFRS 실제 세션 없음 — 사용자 세션 시작 필요(강제 시작 금지 원문)",
+        "at": "2026-12-06T04:24:05+00:00"
+      },
+      "at": "2026-12-06T22:07:13+00:00"
+    },
+    {
+      "key": "275c8bb57eebd91c",
+      "rid": "R354",
+      "criterion": "ICMAI관측",
+      "from": {
+        "state": "external_blocked",
+        "evidence": "ICMAI tool-dispatch.log 마지막 2026-11-10 16:50 (세션 도구 기록) · 11-30 17:51 mcp-health 는 IFRS 와 같은 분 = kit 전파 때 실행으로 추정(실제 SessionStart 아님) · 강제 세션 시작 금지(원문)",
+        "at": "2026-12-06T04:52:45+00:00"
+      },
+      "at": "2026-12-06T22:07:14+00:00"
     }
   ],
   "review_items_groups": {
