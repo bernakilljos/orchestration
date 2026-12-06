@@ -24,6 +24,15 @@ CMD="${CMD#\"}"          # 공백 없는 경우
 CMD="${CMD# \"}"         # 공백 있는 경우
 CMD="${CMD%%\"*}"
 
+# R375 641ed5fa: 보고서 전용 별도 인덱스 커밋(`GIT_INDEX_FILE=<리터럴 경로> git commit …`)도 그 인덱스로 검사한다 —
+#   종전엔 접두사 때문에 아래 'git commit'* 판정에서 빠져 검사가 0 이었다. 변수·공백 든 경로는 인덱스로 쓰지 않음(기본 인덱스 검사).
+case "$CMD" in
+  GIT_INDEX_FILE=*' git commit'*)
+    IDX="${CMD#GIT_INDEX_FILE=}"; IDX="${IDX%% git commit*}"
+    case "$IDX" in *'$'*|*' '*|'') ;; *) [ -f "$IDX" ] && export GIT_INDEX_FILE="$IDX" ;; esac
+    CMD="git commit${CMD#*git commit}" ;;
+esac
+
 # 실제로 git commit / push 로 시작하는지 정밀 확인
 case "$CMD" in
   'git commit'*|'git push'*) ;;

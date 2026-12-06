@@ -1709,7 +1709,9 @@ def code_fingerprint(cwd: Path) -> str:
     stale → 재실행 중 dev 회차 61분 시간 초과. pre-commit-full-check.sh 가 같은 식으로 계산해 비교한다."""
     import hashlib
     rows = [ln for ln in (_run_git_in(cwd, ["-c", "core.quotepath=off", "ls-files", "-s"]) or "").splitlines()
-            if ln.split("\t")[-1].lower().endswith(_CODE_EXT)]
+            if ln.split("\t")[-1].lower().endswith(_CODE_EXT) and not ln.split("\t")[-1].startswith(".ai-collab/")]
+    # R375 641ed5fa: .ai-collab/(협업 보고서·원장 state.json) 은 실행 코드가 아니다 — 보고서 게시만으로 지문이 바뀌어
+    #   통과한 게이트 결과를 버리던 것 제외 (pre-commit-full-check.sh 의 같은 계산과 일치)
     return hashlib.sha1("\n".join(rows).encode("utf-8")).hexdigest() if rows else ""
 
 

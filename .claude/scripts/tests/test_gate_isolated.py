@@ -320,3 +320,46 @@ def test_r375_inflight_same_tree_share_fail_owner_gone_and_other_tree(tmp_path, 
         h.wait()
     ev = [json.loads(x)["event"] for x in (repo / ".claude" / "logs" / "gate-reuse.log").read_text(encoding="utf-8").splitlines()]
     assert "share-fail" in ev and "share-owner-gone" in ev and "busy" in ev
+
+
+def test_r375_641e_publish_when_only_collab_docs_restaged(tmp_path):
+    """641ed5fa: 시험 중 .ai-collab 보고서·state.json 만 다시 스테이징 = 트리는 달라도 코드 지문 같음 → 정본 복사 ·
+    코드가 바뀌면 복사 안 함 (종전: 트리가 다르면 무조건 버림 → 통과한 게이트를 다시 돌림)."""
+    import shutil
+    repo = _repo(tmp_path)
+    lib = repo / ".claude" / "scripts" / "lib"
+    lib.mkdir(parents=True)
+    shutil.copy(ROOT / ".claude" / "scripts" / "lib" / "independent_verifier.py", lib / "independent_verifier.py")
+    _git(repo, "add", ".claude")
+    tested = _git(repo, "write-tree")
+    spec = importlib.util.spec_from_file_location("_iv_t", lib / "independent_verifier.py")
+    iv = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(iv)
+    res = tmp_path / "res.json"
+    res.write_text(json.dumps({"tree": tested, "code_tree": iv.code_fingerprint(repo), "status": "pass"}), encoding="utf-8")
+    (repo / ".ai-collab").mkdir()
+    (repo / ".ai-collab" / "state.json").write_text("{}\n", encoding="utf-8")
+    _git(repo, "add", ".ai-collab")                                          # 보고서·원장만 추가 스테이징
+    assert _git(repo, "write-tree") != tested
+    assert gi.publish(repo, tested, res) is True
+    assert json.loads((repo / gi.GATE_REL).read_text(encoding="utf-8"))["tree"] == tested
+    (repo / gi.GATE_REL).unlink()
+    (repo / "a.py").write_text("x = 3\n", encoding="utf-8")
+    _git(repo, "add", "a.py")                                                # 코드 변경
+    assert gi.publish(repo, tested, res) is False and not (repo / gi.GATE_REL).exists()
+
+
+def test_r375_85a5_reuse_stats_isolates_bad_lines_and_mixed_time(tmp_path):
+    """85a51e4d: gate-reuse.log 진단 — epoch 정수·ISO 문자열 시각 모두 · 깨진 줄은 bad 로만 세고 계속 (TypeError 로 전체 중단 X)."""
+    logs = tmp_path / ".claude" / "logs"
+    logs.mkdir(parents=True)
+    (logs / "gate-reuse.log").write_text(
+        '{"at": 100, "event": "run", "tree": "aaa"}\n'
+        '{"at": "2026-12-07T00:00:00+00:00", "event": "run", "tree": "aaa"}\n'
+        '{"at": 300, "event": "reuse", "tree": "aaa"}\n'
+        '깨진 줄\n'
+        '{"at": [1], "event": "run", "tree": "bbb"}\n', encoding="utf-8")
+    s = gi.reuse_stats(tmp_path)
+    assert s["runs"] == 2 and s["distinct_trees"] == 1 and s["same_tree_reruns"] == 1
+    assert s["reuse"] == 1 and s["bad"] == 2 and s["first"] == 100.0
+    assert gi.reuse_stats(tmp_path / "없음")["runs"] == 0                    # 파일 없음 = 빈 결과

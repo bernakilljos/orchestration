@@ -97,6 +97,14 @@ switch ($Action) {
       }
       $o.hashes_ok = $ok
     }
+    # R371 B3: hashes_ok 는 설치본끼리만 비교 → 옛 설치본도 정상으로 보였음. kit 정본(이 스크립트 옆 파일)과도 대조해 갱신 필요를 드러냄
+    $stale = @()
+    foreach ($f in $Files) {
+      $src = Join-Path $Here $f; $dst = Join-Path $Root $f
+      if ((Test-Path -LiteralPath $src) -and ((-not (Test-Path -LiteralPath $dst)) -or (Get-FileHash -LiteralPath $src -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $dst -Algorithm SHA256).Hash)) { $stale += $f }
+    }
+    $o.source_match = ($stale.Count -eq 0)
+    $o.stale = $stale
     $al = Join-Path $Root 'audit.log'
     if (Test-Path -LiteralPath $al) { $o.last_audit = @(Get-Content -LiteralPath $al -Tail 5 -Encoding utf8 | ForEach-Object { [string]$_ }) }
     $o | ConvertTo-Json -Compress

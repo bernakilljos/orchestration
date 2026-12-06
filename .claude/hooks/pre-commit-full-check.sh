@@ -22,6 +22,13 @@ echo "$CMD" | grep -qE 'git\s+commit' || exit 0
 PROJECT_DIR="${CLAUDE_PROJECT_DIR:-$(pwd)}"
 cd "$PROJECT_DIR" || exit 0
 
+# R375 641ed5fa: 보고서 전용 커밋이 별도 인덱스(`GIT_INDEX_FILE=<경로> git commit …`)를 쓰면 그 인덱스로 판정한다 —
+#   기본 인덱스에 올라 있는 무관한 코드·만료된 게이트 기록 때문에 보고서 게시가 막히던 교착 (12-06 23:30 실측).
+#   명령 앞에 직접 붙인 리터럴 경로 + 실존 파일만 인정 (변수·없는 파일 = 기본 인덱스 그대로 · 검사 자체는 생략하지 않음).
+IDX=$(printf '%s' "$CMD" | grep -oE 'GIT_INDEX_FILE=("[^"$]+"|[^[:space:];&|$"]+)[[:space:]]+git[[:space:]]+commit' | head -1 \
+  | sed -E 's/^GIT_INDEX_FILE=//; s/[[:space:]]+git[[:space:]]+commit$//; s/^"//; s/"$//')
+if [ -n "$IDX" ] && [ -f "$IDX" ]; then export GIT_INDEX_FILE="$IDX"; fi
+
 STAGED=$(git diff --cached --name-only 2>/dev/null)
 MISSING=""
 
@@ -81,7 +88,9 @@ fi
 #    확장자 목록 = independent_verifier._CODE_EXT (2026-11-15 R256: vue·jsx·mjs·cjs·json·java·xml·yml·go 가 빠져
 #    게이트가 검사 대상으로 보는 파일만 바꾼 커밋은 이 훅이 게이트를 요구하지 않았다 · 시험이 두 목록을 대조)
 #    PRECOMMIT_PREFLIGHT=1 (R350): 회귀 게이트가 시험 전에 이 훅을 미리보기로 불러 동반 파일 누락을 먼저 한 번에 받는다 — 이때는 게이트 자신을 검사하지 않음
-if [ "${PRECOMMIT_PREFLIGHT:-0}" != 1 ] && echo "$STAGED" | grep -qiE '\.(py|sh|ps1|psm1|bat|cmd|js|ts|tsx|vue|jsx|mjs|cjs|json|java|xml|yml|yaml|go)$' && [ -f .claude/scripts/lib/independent_verifier.py ]; then
+#    R375 641ed5fa: .ai-collab/ (협업 보고서·원장 state.json) 은 실행 코드가 아니다 — .json 확장자만으로 코드 게이트를 요구해
+#    보고서 게시가 막히던 것 제외 (커밋 대상에 실제 코드가 있으면 종전대로 게이트 필수).
+if [ "${PRECOMMIT_PREFLIGHT:-0}" != 1 ] && echo "$STAGED" | grep -v '^\.ai-collab/' | grep -qiE '\.(py|sh|ps1|psm1|bat|cmd|js|ts|tsx|vue|jsx|mjs|cjs|json|java|xml|yml|yaml|go)$' && [ -f .claude/scripts/lib/independent_verifier.py ]; then
   TREE=$(git write-tree 2>/dev/null || echo "")
   PYBIN=$(command -v python || command -v python3 || echo "")
   if [ -n "$TREE" ] && [ -n "$PYBIN" ]; then
@@ -93,7 +102,7 @@ except Exception: print('none'); sys.exit()
 if d.get('tree')==sys.argv[1]: print(d.get('status')); sys.exit()
 ext=('.py','.sh','.ps1','.psm1','.bat','.cmd','.js','.ts','.tsx','.vue','.jsx','.mjs','.cjs','.json','.java','.xml','.yml','.yaml','.go')
 out=subprocess.run(['git','-c','core.quotepath=off','ls-files','-s'],capture_output=True,text=True,encoding='utf-8',errors='replace').stdout
-rows=[l for l in out.splitlines() if l.split('\t')[-1].lower().endswith(ext)]
+rows=[l for l in out.splitlines() if l.split('\t')[-1].lower().endswith(ext) and not l.split('\t')[-1].startswith('.ai-collab/')]
 fp=hashlib.sha1('\n'.join(rows).encode('utf-8')).hexdigest() if rows else ''
 print(d.get('status') if fp and d.get('code_tree')==fp else 'stale')" "$TREE" 2>/dev/null || echo "none")
     case "$GATE" in

@@ -16,6 +16,8 @@ def run(ctx):
     #   비밀 검사를 건너뛰지 않게 한다 (종전: startswith 라 cd 접두사면 검사 0)
     import re
     cmd = re.sub(r"^\s*cd\s+(\"[^\"]+\"|'[^']+'|[^\s;&|]+)\s*(?:&&|;)\s*", "", cmd, count=1)
+    # R375 641ed5fa: `GIT_INDEX_FILE=<경로> git commit` (보고서 전용 별도 인덱스) 도 검사 — 접두사 때문에 검사 0 이던 빈틈
+    cmd = re.sub(r"^\s*GIT_INDEX_FILE=\S+\s+(?=git\s+commit)", "", cmd, count=1)
     if cmd.startswith("git commit") or cmd.startswith("git push"):
         return Spawn(".claude/hooks/secret-scan.sh")
     return None

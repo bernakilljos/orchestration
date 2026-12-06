@@ -295,14 +295,23 @@ def _keep_unsaved_tmp(tmp: Path) -> str:
 _INTENT_MARK = re.compile(r"<!--i:([0-9a-f]{6,32})-->")
 
 
-def _legacy_applied_ids() -> set:
+def _legacy_applied_ids():
     """6468f2a4: 표식 도입 전 판(next-actions.intents-applied.json)에 «적용됨» 으로 기록된 ID — 업그레이드 뒤 남은 보류 재생 중복 방지.
-    읽기 전용(파일은 지우지 않음 · 운영 기록 보존) · 손상·없음 = 빈 집합."""
+    읽기 전용(파일은 지우지 않음 · 운영 기록 보존) · 없음 = 빈 집합.
+    8fedc1cd 보류(de48f2e0): 종전엔 «있는데 못 읽음·손상» 도 빈 집합 → 이미 적용된 옛 의도를 다시 덧붙일 수 있었다 →
+    있는데 못 읽음·형식 오류 = None (알 수 없음 · 호출부가 그 회차 의도 반영을 보류)."""
+    f = OUT.with_name("next-actions.intents-applied.json")
     try:
-        v = json.loads(OUT.with_name("next-actions.intents-applied.json").read_text(encoding="utf-8"))
-        return {str(x) for x in v} if isinstance(v, list) else set()
-    except (OSError, ValueError):
+        raw = f.read_text(encoding="utf-8")
+    except FileNotFoundError:
         return set()
+    except OSError:
+        return None
+    try:
+        v = json.loads(raw)
+    except ValueError:
+        return None
+    return {str(x) for x in v} if isinstance(v, list) else None
 
 
 def _intent_applied(manual: str, eid: str) -> bool:
@@ -350,6 +359,8 @@ def _recover_pending() -> int:
             if not re.fullmatch(r"[0-9a-f]{6,32}", eid):
                 eid = _sha(pf.name.encode("utf-8"))[:12]      # 옛 형식·ID 없음 = 파일 이름으로 안정 ID (반영 없이 지우지 않음)
             manual, blocks = parse(_decode(cur))
+            if line and not _intent_applied(manual, eid) and legacy_ids is None:
+                continue                               # de48f2e0: 옛 적용 기록을 확인 못 함 = 덧붙이지 않고 보류 보존 (다음 회차 재시도)
             if line and not _intent_applied(manual, eid) and eid not in legacy_ids:
                 t2 = OUT.with_name(f"{OUT.name}.tmp.{os.getpid()}")
                 try:
@@ -648,7 +659,23 @@ def main(argv) -> int:
         line = _INTENT_MARK.sub("", " ".join(argv[2:])).strip()   # 6468f2a4: 사용자가 표식 모양을 넣어도 적용 기록으로 오인 X
         if not line:
             return 2
-        return 0 if update(lambda m, b: ((m + "\n" if m else "") + line, b), "manual", intent={"manual_add": line}) else 1
+        # 8fedc1cd 보류(c0ad0d2d) 실제 강제 종료 시험: 종전엔 의도를 «실패를 알아챈 경우» 에만 보존 → 정본 교체 직전 프로세스가 죽으면
+        #   지시가 사라졌다 → 교체 전에 의도를 보류 파일로 먼저 기록(fsync · WAL)하고 줄에 그 ID 표식을 붙임 · 성공하면 보류 삭제 ·
+        #   교체 직전 종료 = 다음 갱신이 보류를 반영 · 교체 직후 종료 = 표식으로 이미 반영 확인(재생 중복 0)
+        pre = _write_intent({"manual_add": line}, "manual")
+        m_id = re.search(r"\.([0-9a-f]{12})$", pre)
+        if not m_id:                                   # 선기록 실패 = 종전 경로 (실패 시 의도 보존 시도)
+            return 0 if update(lambda m, b: ((m + "\n" if m else "") + line, b), "manual", intent={"manual_add": line}) else 1
+        eid = m_id.group(1)
+
+        def _add(m, b):
+            if _intent_applied(m, eid):                # 잠금 안 _recover_pending 이 방금 이 보류를 반영했으면 다시 붙이지 않음
+                return m, b
+            return (m + "\n" if m else "") + f"{line} <!--i:{eid}-->", b
+        ok = update(_add, "manual")
+        if ok:
+            OUT.with_name(pre).unlink(missing_ok=True)
+        return 0 if ok else 1
     if cmd == "manual-clear":
         return 0 if update(lambda m, b: ("", b), "manual") else 1
     if cmd == "show":

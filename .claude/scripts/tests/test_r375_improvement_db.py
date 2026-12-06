@@ -544,6 +544,20 @@ def test_37_40_import_untrusted_candidates_only_dedupe_conflict_reject(tmp_path,
     assert len(list((tmp_path / "rejected").glob("*.reason.txt"))) == 3 and len(list(pa.glob("*.json"))) == 2
     r2 = m.import_artifacts(cb, inc, rejected_dir=tmp_path / "rejected")
     assert r2["skipped_known"] == 2 and r2["seen"] == 0                                  # 멱등 (원장으로 건너뜀 · 7abc19b0)
+    # ee9331af 보류(6c231a9e): 같은 크기·같은 수정 시각으로 내용만 바뀐 파일 — 기본은 건너뜀(한계) · 재검사는 거부
+    import os as _os
+    f0 = good[0]
+    st0 = _os.stat(f0)
+    raw0 = f0.read_bytes()
+    i = raw0.index(b'"title"') + 10
+    swapped = raw0[:i] + (b"X" if raw0[i:i + 1] != b"X" else b"Y") + raw0[i + 1:]       # 같은 길이 · 내용만 다름
+    f0.write_bytes(swapped)
+    _os.utime(f0, ns=(st0.st_atime_ns, st0.st_mtime_ns))
+    assert _os.stat(f0).st_size == st0.st_size and _os.stat(f0).st_mtime_ns == st0.st_mtime_ns
+    r3 = m.import_artifacts(cb, inc, rejected_dir=tmp_path / "rejected")
+    assert r3["skipped_known"] == 2 and r3["rejected"] == 0                              # 기본 = 크기·시각만 봄 (한계 그대로)
+    r4 = m.import_artifacts(cb, inc, rejected_dir=tmp_path / "rejected", recheck_known=True)
+    assert r4["rejected"] == 1 and r4["duplicate"] == 1                                  # 재검사 = 내용 바뀐 파일 거부 · 안 바뀐 파일은 중복
     cb.close()
 
 

@@ -27,6 +27,9 @@ case "$CMD" in
   *"git commit"*|*"git push"*) ;;
   *) exit 0 ;;
 esac
+# R375 641ed5fa: 보고서 전용 별도 인덱스 커밋(`GIT_INDEX_FILE=<리터럴 경로> git commit`)이면 그 인덱스를 검사 (gitleaks --staged·git diff --cached 모두 이 환경 변수를 따름)
+IDX=$(printf '%s' "$CMD" | sed -nE 's/^[[:space:]]*GIT_INDEX_FILE=([^[:space:]$"]+)[[:space:]]+git[[:space:]]+commit.*/\1/p')
+[ -n "$IDX" ] && [ -f "$IDX" ] && export GIT_INDEX_FILE="$IDX"
 
 # 자동 설치 (한 번만, async X — 즉시 실행 필요)
 INSTALL_SCRIPT="${PROJECT_ROOT}/.claude/scripts/install-sec-tools.sh"

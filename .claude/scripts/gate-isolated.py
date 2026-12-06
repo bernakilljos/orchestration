@@ -90,10 +90,22 @@ def reusable(result: dict | None, tree: str, head: str = "") -> bool:
 
 
 def publish(repo: Path, tree: str, result_file: Path) -> bool:
-    """메인 인덱스가 시험한 트리와 같을 때만 정본으로 복사."""
+    """메인 인덱스가 시험한 트리와 같을 때만 정본으로 복사 —
+    R375 641ed5fa: 트리가 달라도 코드 지문(code_fingerprint · .ai-collab/ 제외)이 시험 결과의 code_tree 와 같으면 복사
+    (시험 중 보고서·문서만 게시된 경우 · 커밋 훅이 같은 기준으로 허용 · 코드가 바뀌었으면 종전대로 복사 안 함)."""
     now = (_git(repo, "write-tree") or "").strip()
     if now != tree:
-        return False
+        try:
+            res = json.loads(Path(result_file).read_text(encoding="utf-8"))
+            import importlib.util
+            spec = importlib.util.spec_from_file_location("_iv_fp", repo / ".claude" / "scripts" / "lib" / "independent_verifier.py")
+            iv = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(iv)
+            fp = iv.code_fingerprint(repo)
+        except Exception:  # noqa: BLE001 — 지문 확인 불가 = 복사 안 함 (fail-closed)
+            return False
+        if not (fp and res.get("status") == "pass" and res.get("code_tree") == fp):
+            return False
     dst = repo / GATE_REL
     dst.parent.mkdir(parents=True, exist_ok=True)
     tmp = dst.with_name(dst.name + f".{os.getpid()}.tmp")
@@ -289,6 +301,53 @@ def _default_runner(wt: Path) -> int:
 _RUN_INFO: dict = {}
 
 
+def reuse_stats(repo: Path) -> dict:
+    """85a51e4d: gate-reuse.log 진단 — 실제 스키마(at = epoch 정수 · event · tree)를 읽되 줄 단위로 오류 격리
+    (깨진 줄·다른 형식 시각은 bad 로 세고 계속 · 진단 실패가 다른 작업을 멈추지 않음). 반환 {events, runs, distinct_trees,
+    same_tree_reruns, reuse, share, bad, first, last}."""
+    from collections import Counter
+    out = {"events": Counter(), "runs": 0, "distinct_trees": 0, "same_tree_reruns": 0, "reuse": 0, "share": 0, "bad": 0,
+           "first": None, "last": None}
+    trees: Counter = Counter()
+    try:
+        lines = (repo / ".claude" / "logs" / "gate-reuse.log").read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        lines = []
+    for ln in lines:
+        if not ln.strip():
+            continue
+        try:
+            e = json.loads(ln)
+            at = e.get("at")
+            at = float(at) if isinstance(at, (int, float)) else datetime_from_iso(str(at))
+            ev = str(e.get("event") or "")
+        except Exception:  # noqa: BLE001 — 한 줄 오류 = 그 줄만 bad
+            out["bad"] += 1
+            continue
+        out["events"][ev] += 1
+        out["first"] = at if out["first"] is None else min(out["first"], at)
+        out["last"] = at if out["last"] is None else max(out["last"], at)
+        if ev == "run":
+            trees[str(e.get("tree") or "")] += 1
+    out["runs"] = sum(trees.values())
+    out["distinct_trees"] = len(trees)
+    out["same_tree_reruns"] = out["runs"] - out["distinct_trees"]
+    out["reuse"] = sum(v for k, v in out["events"].items() if "reuse" in k)
+    out["share"] = sum(v for k, v in out["events"].items() if "share" in k)
+    out["events"] = dict(out["events"])
+    return out
+
+
+def datetime_from_iso(v: str) -> float:
+    from datetime import datetime, timezone
+    d = datetime.fromisoformat(v)
+    return (d if d.tzinfo else d.replace(tzinfo=timezone.utc)).timestamp()
+
+
 if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "--reuse-stats":
+        _root = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(__file__).resolve().parents[2]
+        print(json.dumps(reuse_stats(_root), ensure_ascii=False))
+        sys.exit(0)
     root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[2]
     sys.exit(run(root))

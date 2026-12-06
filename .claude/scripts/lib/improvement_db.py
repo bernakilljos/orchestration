@@ -715,7 +715,7 @@ def _allowed_targets(allowed) -> set:
 
 
 def import_artifacts(c: sqlite3.Connection, incoming: Path, rejected_dir: Optional[Path] = None, max_files: int = 5000,
-                     allowed_targets=None) -> dict:
+                     allowed_targets=None, recheck_known: bool = False) -> dict:
     """37~40: 수신 지식 산물 → improvements «수신 후보»(proposed · 미검증 자동 승격 X · 추천 X).
     44c85183: 폴더 대상 = 산물 target · 구조화 메타 · event_id@대상 · 옛 키 이관.
     7abc19b0 검토 반영: ① 받은 파일 원장(received_files: 상대 경로·크기·수정 시각)으로 이미 처리한 파일은 max_files 에 세지 않음
@@ -724,7 +724,10 @@ def import_artifacts(c: sqlite3.Connection, incoming: Path, rejected_dir: Option
     (allowed_targets 또는 ORCH_KNOWLEDGE_ALLOWED_TARGETS)이 있으면 그 밖 대상 거부 — 폴더·target 일치는 발신 인증이 아님(Git 출처 검증 미구현) ·
     ③ 옛 키 이관 때 remote_meta 도 채우고 변경 순번 발급(분석이 다시 봄) · ④ 메타에 조건 지문 cond_fp·발신 순서(created_at) ·
     ⑤ 기각 파일은 같은 이름을 덮지 않고 고유 이름으로 보존. 반환 {'seen','candidate','duplicate','migrated','conflict','rejected',
-    'reasons','more','skipped_known'}."""
+    'reasons','more','skipped_known'}.
+    ee9331af 보류(6c231a9e): 크기·수정 시각만 같으면 건너뛰어, 같은 크기·시각으로 내용만 바뀐 파일이 검사 없이 남았다 →
+    recheck_known=True 면 이미 받은 파일도 다시 읽어 검증 · 파일 이름(= 내용 해시 event_id) 과 내용 해시가 다르면 거부.
+    기본(False)은 종전대로 건너뜀(매 회차 전체 재읽기 비용) — 이 한계는 정기 재검사로 보완 · Git 출처(발신 인증) 검증은 여전히 미구현."""
     out = {"seen": 0, "candidate": 0, "duplicate": 0, "migrated": 0, "conflict": 0, "rejected": 0, "reasons": {}, "more": False,
            "skipped_known": 0}
     inc = Path(incoming)
@@ -756,7 +759,7 @@ def import_artifacts(c: sqlite3.Connection, incoming: Path, rejected_dir: Option
             continue
         link = _is_link(f, st) or any(_is_link(inc / q) for q in f.relative_to(inc).parents if str(q) != ".")
         known = known_all.get(rel)
-        if not link and known and known[0] == st.st_size and known[1] == st.st_mtime_ns:
+        if not recheck_known and not link and known and known[0] == st.st_size and known[1] == st.st_mtime_ns:
             out["skipped_known"] += 1                      # 이미 처리 · 바뀌지 않음 → 상한에 세지 않음 (링크 검사는 그보다 먼저)
             continue
         if done >= max_files:
@@ -790,6 +793,9 @@ def import_artifacts(c: sqlite3.Connection, incoming: Path, rejected_dir: Option
         a, why = _validate_artifact(raw)
         if a is None:
             _reject(f, why)
+            continue
+        if f.stem != str(a.get("event_id") or "").replace(":", "_"):
+            _reject(f, "파일 이름 ≠ 내용 해시(event_id) — 같은 이름으로 내용이 바뀜")
             continue
         tgt = str(a.get("target") or "")
         if not _TID_OK.match(tgt):

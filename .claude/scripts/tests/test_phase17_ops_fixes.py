@@ -1593,7 +1593,10 @@ def test_r375_ping_pong_spool_keeps_event_time_and_schema(tmp_path, monkeypatch)
     ts = ev["ops"][0][1][0]
     assert ev["setup"] and len(ts) == 19
     time.sleep(1.1)
+    from datetime import datetime as _dt, timezone as _tz
+    t_before = _dt.now(_tz.utc).replace(microsecond=0)
     n = m.record("b.py", "d", None, "s")
+    t_after = _dt.now(_tz.utc).replace(microsecond=0)
     # 8b0cb3e1 P1: 완화로 회귀를 숨기지 않게 — 반환값과 별도로 독립 DB 조회로 행·발생 시각·스키마·최종 횟수를 정확히 검사
     #   (0.5초 운영 예산·스풀 ACK 계약은 별도 시험 그대로: test_r375_hook_db_budget_env_validated · test_r375_spool_ack_failure_no_duplicate ·
     #    test_r375_80_spool_starves_under_tight_hook_budget_and_drain_completes)
@@ -1608,6 +1611,11 @@ def test_r375_ping_pong_spool_keeps_event_time_and_schema(tmp_path, monkeypatch)
     assert {"ts", "path", "hunk_hash", "goal_id", "session_id", "diff_preview"} <= set(cols)   # 스키마 (setup 동봉 재생)
     assert [r[0] for r in rows] == ["a.py", "b.py"] and all(r[3] == "s" for r in rows)    # 정확히 2행 · 중복 재생 0
     assert rows[0][1] == ts and len(rows[1][1]) == 19                                      # 재생돼도 발생 시각 그대로
+    # 8fedc1cd 보류(86202371): b.py 는 길이만 보던 것 → 실제 발생 시각 창 [record 호출 직전, 직후] 안 UTC 인지 정확 대조
+    #   (재생 시각·DB 기본 CURRENT_TIMESTAMP 로 바뀌면 창 밖 · 첫 행 a.py 보다 늦어야 함)
+    tb = _dt.strptime(rows[1][1], "%Y-%m-%d %H:%M:%S").replace(tzinfo=_tz.utc)
+    assert t_before <= tb <= t_after, (t_before, tb, t_after)
+    assert rows[1][1] > rows[0][1]
     assert cnt_b == 1 and n in (cnt_b, None)  # 반환값 = 실제 횟수(1) · 훅 지연 상한 0.2초 초과의 미확인(None)만 허용 (0·2+ = 결함)
 
 

@@ -302,3 +302,17 @@ def test_r375_same_as_head_crlf_file_and_changes(tmp_path):
     assert not agd._same_as_head("s.py", kw)
     (tmp_path / "n.py").write_bytes(b"x\r\n")
     assert not agd._same_as_head("n.py", kw)
+
+
+def test_r375_data_python_heredoc_report_text_not_flagged_nor_artifact_refused():
+    """12-06 R375 85107b6e 재현: 보고서를 쓰는 데이터 전용 python heredoc 본문 속 권한 상승 명령·.ps1 이름 = 실행 아님 ·
+    cd 가 같이 있어도 «상대 경로 스크립트 확정 불가» 로 막지 않음 · 프로세스를 띄우는 본문은 그대로 위험."""
+    elev = "Start-Process -FilePath powershell.exe " + "-Verb Run" + "As -ArgumentList elevated-task.ps1"
+    cmd = ("cd /c/pjt/x && python -X utf8 - <<'PYEOF'\np='r.md'\nraw=open(p,encoding='utf-8').read()\n"
+           f"sec='''| {elev} 승인 요청 | 정상 보안 |'''\nopen(p,'w',encoding='utf-8').write(raw+sec)\nPYEOF")
+    assert not flagged(cmd)
+    import json
+    raw = agd._extract_cmd(json.dumps({"command": cmd}, ensure_ascii=False))
+    assert agd._artifacts(agd._neutralize_py_data_heredoc(raw), "") == {}           # 확정 불가 예외 없음
+    bad = "cd /c/pjt/x && python - <<'PYEOF'\nimport subprocess\nsubprocess.run(['powershell','" + elev + "'])\nPYEOF"
+    assert flagged(bad)                                                              # 실행 가능한 본문 = 그대로 위험

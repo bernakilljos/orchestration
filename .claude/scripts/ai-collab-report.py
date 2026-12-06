@@ -1605,6 +1605,7 @@ def _poll_apply() -> int:
         # R375 39차 검토: 순서 변경을 보존하지 못한 전달 = 전체판 읽기가 필요하다는 표시를 따로 (전달 ≠ 읽음 · ACK 는 보고·ack 가)
         frr = "[전체판 검증 필요]" in text.split("\n", 1)[0]
         new.append({"path": path, "blob": blob, "text": text, "redelivery": same, "full_read_required": frr})
+        _POLL_SAME_SESSION.append(bool(same and cur.get("sid") and cur.get("sid") == _session_tag()))
         # R375 40차 검토 P1: full_read_required 는 표시일 뿐 읽음 증거가 아니다 → 전달 기록에 frr 를 남기고
         #   처리 확정(ack·report)은 `read <경로>` 로 그 blob 전체판을 받은 기록(read_blob)이 있을 때만
         ent = {"blob": blob, "at": now.isoformat(timespec="seconds"), "n": (n + 1) if same else 0,
@@ -1852,7 +1853,21 @@ def cmd_review_item_done(rid: str, key: str, evidence: str) -> int:
     return 0
 
 
-CRITERION_STATES = ("verified", "pending", "external_blocked")
+CRITERION_STATES = ("verified", "pending", "external_blocked", "user_accepted")
+_OK_STATES = ("verified", "user_accepted")
+_NO_ACCEPT_RX = re.compile(r"(?i)보안|권한|승인|독립|시험|테스트|회귀|운영승격|security|auth|test")   # 8645a33d·3b071ca5: 사용자 결정으로 한계 수용·운영 확인 분리한 기준 = 완료 게이트 통과 (검증 표기 아님)
+
+
+def _user_decision_commit(evidence: str) -> str:
+    """user_accepted 근거 = 실존 커밋 SHA 인데 그 커밋이 검토 파일(.ai-collab/reviews/)에 «USER-DECISION» 줄을 추가한 경우만 (자유 문장 X)."""
+    for s in re.findall(r"\b[0-9a-f]{7,40}\b", evidence or ""):
+        full = _git("rev-parse", "-q", "--verify", s + "^{commit}")
+        if not full:
+            continue
+        diff = _git("show", "--format=", "-U0", full, "--", ".ai-collab/reviews")
+        if any(ln.startswith("+") and "USER-DECISION" in ln for ln in diff.splitlines()):
+            return full
+    return ""
 
 
 @_locked
@@ -1866,21 +1881,37 @@ def cmd_review_item_criterion(rid: str, key: str, name: str, state: str, evidenc
         print(f"[ai-collab] 하위 기준 이름 형식 오류: {name!r}", file=sys.stderr)
         return 2
     if state != "pending" and not evidence.strip():
-        print("[ai-collab] verified·external_blocked 는 근거(--evidence) 필수", file=sys.stderr)
+        print("[ai-collab] verified·external_blocked·user_accepted 는 근거(--evidence) 필수", file=sys.stderr)
         return 2
+    decision = ""
+    if state == "user_accepted":
+        if _NO_ACCEPT_RX.search(name):                 # 7f99667b: 보안·권한·필수 시험·독립 승인·운영 승격 기준은 수용으로 우회 X (fail-closed)
+            print(f"[ai-collab] {name}: 보안·권한·시험·독립 승인·운영 승격 기준은 user_accepted 불가", file=sys.stderr)
+            return 2
+        decision = _user_decision_commit(evidence)
+        if not decision:
+            print("[ai-collab] user_accepted 근거에 «USER-DECISION» 절을 검토 파일에 추가한 실존 커밋 SHA 필요", file=sys.stderr)
+            return 2
     st = _state()
-    if not _active_review_item(st, rid, key):
+    v = _active_review_item(st, rid, key)
+    if not v:
         print(f"[ai-collab] {rid} 의 활성 검토 항목 키가 아님: {key}", file=sys.stderr)
         return 2
     if key in (st.get("review_items_done") or {}):
         print(f"[ai-collab] 이미 완료된 항목: {key} (하위 기준을 바꾸려면 review-item-reopen)", file=sys.stderr)
+        return 2
+    if decision and v.get("needs_independent"):        # 7f99667b: 독립 승인 필수 key 는 사용자 수용으로 닫지 않음
+        print(f"[ai-collab] {key} 는 독립 승인 필수 항목 — user_accepted 불가", file=sys.stderr)
         return 2
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     crit = st.setdefault("review_items_criteria", {}).setdefault(key, {})
     old = crit.get(name)
     if old and old.get("state") != state:
         st.setdefault("review_items_history", []).append({"key": key, "rid": rid, "criterion": name, "from": old, "at": now})
-    crit[name] = {"state": state, "evidence": evidence[:300], "at": now}
+    crit[name] = {"state": state, "evidence": evidence[:300], "at": now} | ({"decision": decision} if decision else {})
+    # ee9331af 보류(0ba3b013): claim 이 «다음 후보» 표시에만 쓰이고 실제 작업과 연결되지 않던 것 — 하위 기준 기록 = 그 key 를
+    #   지금 실제로 작업 중이라는 증거이므로 같은 잠금·저장 안에서 그 후보의 heartbeat 갱신 (완료 시 해제는 review-item-done 이 함)
+    st.setdefault("claims", {})[f"{rid}@{key}"] = now
     _save_state(st)
     print(f"[ai-collab] {rid} 검토 항목 {key} 하위 기준 {name} = {state}")
     return 0
@@ -1901,7 +1932,7 @@ def _criteria_gate(st: dict, key: str) -> str:
     missing = [n for n in req if n not in crit]
     if missing:
         return "요구 기준 미기록: " + ", ".join(missing[:8])
-    notyet = sorted(n for n, c in crit.items() if (c or {}).get("state") != "verified")
+    notyet = sorted(n for n, c in crit.items() if (c or {}).get("state") not in _OK_STATES)
     if notyet:
         return f"하위 기준 미검증 {len(notyet)}건: " + ", ".join(f"{n}={crit[n].get('state')}" for n in notyet[:8])
     return ""
@@ -2125,6 +2156,46 @@ def _run_approvals(rid: str, st: dict, apply: bool):
 
 
 @_locked
+def cmd_review_item_group(rid: str, name: str, keys_csv: str, evidence: str) -> int:
+    """af3ec81b 정합화: 같은 대표 구현을 공유하는 기존 key 묶음 기록 (첫 key = 대표) — key 삭제·완료 X · 원문 보존 · queue 표시만.
+    근거 = 묶음을 지시한 검토 커밋 SHA(.ai-collab/reviews 변경 커밋) 필수 · key 는 전부 그 요청의 활성 항목 · 이미 다른 묶음이면 거부."""
+    if not re.fullmatch(r"[\w.\-가-힣]{1,40}", name or ""):
+        print(f"[ai-collab] 묶음 이름 형식 오류: {name!r}", file=sys.stderr)
+        return 2
+    src = ""
+    for s in re.findall(r"\b[0-9a-f]{7,40}\b", evidence or ""):
+        full = _git("rev-parse", "-q", "--verify", s + "^{commit}")
+        if full and _git("show", "--name-only", "--format=", full, "--", ".ai-collab/reviews"):
+            src = full
+            break
+    if not src:
+        print("[ai-collab] 근거에 묶음을 지시한 검토 커밋 SHA 필요 (.ai-collab/reviews 변경 커밋)", file=sys.stderr)
+        return 2
+    st = _state()
+    seen = st.get("review_items_seen") or {}
+    keys = []
+    for p in [x.strip() for x in keys_csv.split(",") if x.strip()]:
+        hit = [k for k, v in seen.items() if k.startswith(p) and (v or {}).get("rid") == rid] if len(p) >= 8 else []
+        if len(hit) != 1:
+            print(f"[ai-collab] {rid} 의 활성 key 로 하나만 맞아야 함: {p} (일치 {len(hit)})", file=sys.stderr)
+            return 2
+        keys.append(hit[0])
+    if len(keys) < 2 or len(set(keys)) != len(keys):
+        print("[ai-collab] 묶음은 서로 다른 key 2개 이상", file=sys.stderr)
+        return 2
+    groups = st.setdefault("review_items_groups", {})
+    for g, gv in groups.items():
+        if g != name and set(gv.get("keys") or []) & set(keys):
+            print(f"[ai-collab] 이미 다른 묶음({g})에 있는 key 포함", file=sys.stderr)
+            return 2
+    groups[name] = {"rid": rid, "keys": keys, "rep": keys[0], "source": src, "evidence": evidence[:300],
+                    "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    _save_state(st)
+    print(f"[ai-collab] {rid} 묶음 {name}: key {len(keys)}개 · 대표 {keys[0][:8]} (근거 검토 {src[:8]})")
+    return 0
+
+
+@_locked
 def cmd_review_item_reopen(rid: str, key: str, reason: str) -> int:
     """57차: 재발한 같은 결함 = 명시 재개 — 완료 기록은 지우지 않고 이력(review_items_history)으로 옮긴 뒤 다시 열림."""
     if not reason.strip():
@@ -2185,6 +2256,10 @@ def cmd_queue(write: bool = True, quiet: bool = False) -> int:
             n_ext += ext
             n_claude += not ext
             tag = "external·하위 기준" if crit_ext and x.get("owner") != "external" else ("external" if ext else "claude")
+            grp = next(((g, gv.get("rep", "")) for g, gv in (_st.get("review_items_groups") or {}).items()
+                        if x["key"] in (gv.get("keys") or [])), None)
+            if grp:                                        # af3ec81b: 묶음 = 대표 구현 공유 · 차이 조건만 검증
+                tag += f"·묶음 {grp[0]}" + ("(대표)" if grp[1] == x["key"] else f"(대표 {grp[1][:8]})")
             lines.append(f"- {rid}@{x['key']} [{tag}] (검토 {x.get('prio')}) {x.get('text', '')[:130]}"
                          + (f" · {note}" if note else ""))
     head = (f"협업 요청 {len(q) + len(rq)}건 · 실행 가능 [claude] {n_claude} · 외부 증거 필요 [external] {n_ext}"
@@ -2277,7 +2352,7 @@ def _criteria_external_only(x: dict) -> bool:
     req = x.get("required") or []
     if not req or any(n not in crit for n in req):
         return False
-    rest = [(c or {}).get("state") for c in crit.values() if (c or {}).get("state") != "verified"]
+    rest = [(c or {}).get("state") for c in crit.values() if (c or {}).get("state") not in _OK_STATES]
     return bool(rest) and all(v == "external_blocked" for v in rest)
 
 
@@ -2867,6 +2942,7 @@ def _wait_gap_record(tag: str) -> None:
 
 _LAST_DELIVERED: list = []   # 이 루프가 «전달됨» 으로 확정한 전달 단위 키 (cmd_wait 시작마다 초기화)
 _PENDING_DELIV: list = []    # 이번 poll 의 전달 시도 (출력 성공 뒤 delivered)
+_POLL_SAME_SESSION: list = []   # 85a51e4d: 이번 poll 전달 항목별 «같은 세션에 같은 판 재전달» 여부 (wait 가 끝낼지 판단)
 _TL_STEPS = ("delivery-attempt", "delivered", "exit", "rewait", "report-generated", "report-pushed")
 _TL_WARNED: set = set()
 
@@ -3233,11 +3309,18 @@ def _wait_loop(interval: float, max_sec: float, t0: float, started: str) -> int:
             _hb_write(interval, started)       # R375 6차: 생존 표시 — 프롬프트 훅이 «루프 죽음» 을 알아채는 근거
         except OSError:
             pass
+        _POLL_SAME_SESSION.clear()
         try:
             rc = cmd_poll()
         except (subprocess.SubprocessError, OSError) as e:   # R355: 일시 조회 실패 예외 = fetch 실패와 같이 세고 다음 주기에 재시도
             print(f"[ai-collab] 확인 실패 (다음 주기 재시도): {type(e).__name__}", file=sys.stderr)
             rc = 2
+        if rc == 0 and _POLL_SAME_SESSION and all(_POLL_SAME_SESSION):
+            # 85a51e4d P0: 미ACK 검토의 같은 판이 같은 세션에 임대 만료로 재전달될 때마다 wait 가 끝나 독립 작업이 사용자 재지시까지 멈췄다 →
+            #   같은 세션 재전달만 있으면 알림만 남기고 계속 대기 (새 판·다른 세션 재전달·BLOCKED 는 종전대로 끝냄 · 재전달 기록·백오프는 poll 그대로)
+            print(f"[ai-collab] 같은 세션에 이미 전달된 미ACK 판 {len(_POLL_SAME_SESSION)}건 재알림 — 대기 계속 "
+                  "(처리했으면 ack · 판이 바뀌면 다시 끝남)", flush=True)
+            rc = 3
         if rc in (0, 4):                        # 4 = BLOCKED (설정 문제 · 기다려도 안 풀림 → 바로 끝내 알림)
             return rc
         fails = fails + 1 if rc == 2 else 0
@@ -3398,6 +3481,9 @@ def main(argv: list) -> int:
     if op == "review-item-criteria-required" and len(argv) >= 4:   # 8b0cb3e1 P0: 원래 요구 기준 목록
         opts = dict(zip(argv[4::2], argv[5::2]))
         return cmd_review_item_criteria_required(argv[1], argv[2], argv[3], opts.get("--evidence", ""))
+    if op == "review-item-group" and len(argv) >= 4:     # af3ec81b: 기존 key 묶음(대표 구현 공유) 기록
+        opts = dict(zip(argv[4::2], argv[5::2]))
+        return cmd_review_item_group(argv[1], argv[2], argv[3], opts.get("--evidence", ""))
     if op == "review-approvals" and len(argv) >= 2:      # c0f93818 (c): 구조화 승인 신호 판정 · --apply = 통과분 완료 연결
         return cmd_review_approvals(argv[1], "--apply" in argv[2:])
     if op == "review-item-reopen" and len(argv) >= 3:    # 57차: 재발 결함 명시 재개

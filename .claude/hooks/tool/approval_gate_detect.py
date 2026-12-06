@@ -217,7 +217,9 @@ def _neutralize_py_data_heredoc(cmd: str) -> str:
         head, tail_after, body = m.group(1), m.group(4), m.group(5)
         if "$(" in head or not _RX_OUT_TAIL.fullmatch(tail_after or "") or not _py_data_only(body):
             return m.group(0)
-        return "%s\n%s\n%s" % (head, re.sub(r"(?i)push", "pu_sh", body), m.group(6))
+        # 12-06 R375 85107b6e: push 글자만 지우던 것 → 본문 속 다른 위험 글자(권한 상승 명령·.ps1 이름 · 보고서 글)도 실행으로
+        #   읽혀 «cd + 상대 경로 스크립트» 차단이 났다. ast 로 «프로세스·셸 실행 불가 데이터 코드» 가 확정된 본문은 통째로 비운다.
+        return "%s\npass\n%s" % (head, m.group(6))
     return _RX_PY_HEREDOC.sub(_sub, cmd)
 
 
@@ -1143,7 +1145,7 @@ def _run(ctx, box):
                 return None
             desc += " · 일반 작업(%s)이지만 신뢰 가능한 사용자 지시·bypass 모드가 없어 기존 승인 정책 적용 (R375-68)" % kind
     try:
-        arts = _artifacts(raw_cmd, raw_cwd)
+        arts = _artifacts(_neutralize_py_data_heredoc(raw_cmd), raw_cwd)   # 데이터 코드 heredoc 본문 속 스크립트 이름 = 실행 아님
         arts.update({"scan:" + p: h for p, h in nested.items()})   # 중첩 스크립트 내용도 승인 범위에 포함
         head = _push_head(raw_cmd, raw_cwd)
         if head:

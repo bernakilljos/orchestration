@@ -181,6 +181,15 @@ def _opens_window(line: str, in_bash: bool = False) -> bool:
     return False
 
 
+def _keep_script_path_quote(m) -> str:
+    """따옴표 문자열이 «스크립트 경로 하나» 면 그대로(실행 대상일 수 있음) · 문장(설명·근거 글)이면 공백으로 지운다.
+    경로 = 내용이 .bat/.cmd/.ps1 로 끝나고 공백으로 나뉜 조각이 3개 이하 ("C:\\Program Files\\x.ps1" 유지)."""
+    s = m.group(0)[1:-1].strip()
+    if re.search(r"\.(bat|cmd|ps1)$", s, _I) and len(s.split()) <= 3:
+        return m.group(0)
+    return " "
+
+
 def _extract_cmd(inp: str) -> str:
     tag = '"command":'
     i = inp.find(tag)
@@ -241,7 +250,10 @@ def _run_inner(ctx):
             if m:
                 base = m.group(1)
         base = _msys_to_win(base.replace("\\", "/"))
-        rest = "\n".join(run_segs)
+        # 12-06 R375 85107b6e 오탐: --evidence "c8192580 setup/scripts/claude-terminal.ps1 · …" 처럼 따옴표 문장 안의 스크립트
+        #   이름(데이터)을 실행 대상으로 읽어 막았다 → 따옴표 문자열은 그 자체가 스크립트 경로일 때만 남긴다
+        #   (-File "C:\a b\x.ps1" · "run.bat" 은 유지 · 문장 속 언급은 제거 · 위 bare start 판정과 같은 원리).
+        rest = _RE_SHELL_QUOTED.sub(_keep_script_path_quote, "\n".join(run_segs))
         while True:
             m = _RE_FILE.search(rest)
             if not m:

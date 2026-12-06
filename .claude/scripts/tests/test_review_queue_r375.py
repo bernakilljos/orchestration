@@ -592,3 +592,86 @@ def test_e117_external_hint_ignores_category_names_quotes_and_meta():
             "IFRS 대상 PC 에서 확인 후 기록"]
     assert not any(m._external_hint(t) for t in meta), [t for t in meta if m._external_hint(t)]
     assert all(m._external_hint(t) for t in real), [t for t in real if not m._external_hint(t)]
+
+
+def _commit_all(r: Path, msg: str) -> str:
+    subprocess.run(["git", "-C", str(r), "add", "-A"], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(r), "commit", "-q", "-m", msg], check=True, capture_output=True)
+    return _head(r)
+
+
+def test_user_accepted_criterion_needs_user_decision_commit_and_passes_gate(tmp_path):
+    """8645a33d·3b071ca5: 사용자 결정으로 한계 수용·운영 확인 분리한 기준 = user_accepted — 근거는 검토 파일에 USER-DECISION 줄을
+    추가한 실존 커밋만 (자유 문장·관계없는 커밋 거부) · 완료 게이트 통과 · pending 이 남으면 여전히 거부."""
+    r = _repo(tmp_path)
+    _review(r, "R9501", "changes_requested", "# 검토\n\n## 2차 독립 검토\n- P1 상세 로그를 포함한 종결 증거 제출\n")
+    k = _key(_lines(r)[0])
+    plain = _commit_all(r, "review without decision")
+    rv = r / ".ai-collab" / "reviews" / "R9501.md"
+    rv.write_text(rv.read_text(encoding="utf-8") + "\n## USER-DECISION-R9501 — 요약 증거로 종결 인정\n", encoding="utf-8")
+    dec = _commit_all(r, "user decision")
+    C = lambda *a: _run(r, "review-item-criterion", "R9501", k, *a)
+    assert _run(r, "review-item-criteria-required", "R9501", k, "명령,로그", "--evidence", "원문").returncode == 0
+    assert C("명령", "verified", "--evidence", "커밋 확인").returncode == 0
+    assert C("로그", "user_accepted", "--evidence", "사용자가 받아들임").returncode == 2        # SHA 없음
+    assert C("로그", "user_accepted", "--evidence", f"결정 {plain[:8]}").returncode == 2       # USER-DECISION 없는 커밋
+    assert C("로그", "pending").returncode == 0
+    assert _run(r, "review-item-done", "R9501", k, "--evidence", "x").returncode == 2           # pending 남음
+    for bad in ("표적시험", "보안검사", "독립승인"):                                             # 7f99667b: 수용으로 우회 불가 기준
+        assert C(bad, "user_accepted", "--evidence", f"사용자 결정 {dec[:8]}").returncode == 2
+    assert C("로그", "user_accepted", "--evidence", f"사용자 결정 {dec[:8]} · 상세 로그 미생성 한계").returncode == 0
+    st = json.loads((r / ".ai-collab" / "state.json").read_text(encoding="utf-8"))
+    rec = st["review_items_criteria"][k]["로그"]
+    assert rec["decision"] == dec and rec["state"] == "user_accepted"                          # 출처 커밋 보존
+    assert any(h.get("criterion") == "로그" and (h.get("from") or {}).get("state") == "pending"
+               for h in st.get("review_items_history", []))                                      # pending 이력 보존
+    assert f"R9501@{k}" in st.get("claims", {})                                                # ee9331af 0ba3b013: 기준 기록 = 작업 heartbeat
+    assert _run(r, "review-item-done", "R9501", k, "--evidence", f"사용자 결정 {dec[:8]}").returncode == 0
+    st = json.loads((r / ".ai-collab" / "state.json").read_text(encoding="utf-8"))
+    assert f"R9501@{k}" not in st.get("claims", {})                                            # 완료 = heartbeat 해제
+
+
+def test_review_item_group_records_representative_and_queue_tag(tmp_path):
+    """af3ec81b: 대표 구현을 공유하는 기존 key 묶음 — 검토 커밋 근거 필수 · key 2개 이상·활성 key 만 · 다른 묶음 중복 거부 ·
+    queue 에 묶음·대표 표시 · key 삭제·완료 X."""
+    r = _repo(tmp_path)
+    _review(r, "R9502", "changes_requested", "# 검토\n\n## 2차 독립 검토\n- P1 원장 반복 해제 세션 분리\n- P1 원장 손상 복구 소유권 판정\n- P2 별개 항목\n")
+    ks = [_key(x) for x in _lines(r)]
+    src = _commit_all(r, "review")
+    G = lambda name, keys, ev: _run(r, "review-item-group", "R9502", name, keys, "--evidence", ev)
+    assert G("원장", f"{ks[0][:8]},{ks[1][:8]}", "근거 없음").returncode == 2                   # 검토 커밋 SHA 없음
+    assert G("원장", ks[0][:8], f"검토 {src[:8]}").returncode == 2                              # 1개
+    assert G("원장", f"{ks[0][:8]},{'f' * 8}", f"검토 {src[:8]}").returncode == 2               # 없는 key
+    ok = G("원장", f"{ks[0][:8]},{ks[1][:8]}", f"정합화 검토 {src[:8]}")
+    assert ok.returncode == 0 and "대표" in ok.stdout
+    assert G("다른", f"{ks[1][:8]},{ks[2][:8]}", f"검토 {src[:8]}").returncode == 2             # 이미 다른 묶음
+    lines = _lines(r)
+    assert any(f"@{ks[0]}" in x and "묶음 원장(대표)" in x for x in lines)
+    assert any(f"@{ks[1]}" in x and f"묶음 원장(대표 {ks[0][:8]})" in x for x in lines)
+    assert len(lines) == 3                                                                       # 삭제·완료 X
+
+
+def test_85a5_wait_keeps_waiting_on_same_session_redelivery_and_exits_on_new(monkeypatch):
+    """85a51e4d P0: 미ACK 같은 판이 같은 세션에 재전달 = 알림만 · 대기 계속(독립 작업 멈춤 방지) ·
+    새 판(또는 다른 세션 재전달)이 섞이면 종전대로 0 으로 끝남 · BLOCKED(4) 즉시 끝남."""
+    m = _acr("acr_85a5")
+    seq = [[True], [True, True], [False], ]
+    calls = {"n": 0}
+
+    def fake_poll():
+        kinds = seq[calls["n"]]
+        calls["n"] += 1
+        m._POLL_SAME_SESSION.extend(kinds)
+        return 0
+    monkeypatch.setattr(m, "cmd_poll", fake_poll)
+    monkeypatch.setattr(m, "_hb_write", lambda *a: None)
+    slept = []
+    import time as _t
+    monkeypatch.setattr(_t, "sleep", lambda s: slept.append(s))
+    rc = m._wait_loop(1.0, 10 ** 6, _t.time(), "s")
+    assert rc == 0 and calls["n"] == 3 and len(slept) == 2          # 재전달 2회는 대기 계속 · 새 판에서 끝남
+    seq[:] = [[True, False]]
+    calls["n"] = 0
+    assert m._wait_loop(1.0, 10 ** 6, _t.time(), "s") == 0 and calls["n"] == 1   # 새 판 섞임 = 즉시 끝남
+    monkeypatch.setattr(m, "cmd_poll", lambda: 4)
+    assert m._wait_loop(1.0, 10 ** 6, _t.time(), "s") == 4                       # BLOCKED 그대로

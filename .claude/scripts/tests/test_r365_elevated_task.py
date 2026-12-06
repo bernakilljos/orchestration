@@ -146,10 +146,25 @@ def test_status_reports_hash_tamper(layer):
     root, io, _ = layer
     rc, out = _run(S / "elevated-task.ps1", "-Action", "Status", "-Root", str(root), "-Io", str(io))
     st = _json_line(out)
-    assert rc == 0 and st["hashes_ok"] is True
+    assert rc == 0 and st["hashes_ok"] is True and st["source_match"] is True and st["stale"] == []
     (root / "elevated-runner.ps1").write_text("# x", encoding="utf-8")
     rc, out = _run(S / "elevated-task.ps1", "-Action", "Status", "-Root", str(root), "-Io", str(io))
     assert _json_line(out)["hashes_ok"] is False
+
+
+def test_r371_status_flags_stale_install_vs_kit_source(layer):
+    """R371 B3: 설치본이 자기 hashes.txt 와 맞아도(옛 설치) kit 정본과 다르면 source_match=False · stale 에 파일명."""
+    import hashlib
+    root, io, _ = layer
+    p = root / "elevated-runner.ps1"
+    p.write_text("# old install", encoding="utf-8")
+    h = hashlib.sha256(p.read_bytes()).hexdigest().upper()
+    lines = [l for l in (root / "hashes.txt").read_text(encoding="utf-8").splitlines() if not l.endswith(" elevated-runner.ps1")]
+    (root / "hashes.txt").write_text("\n".join(lines + [h + " elevated-runner.ps1"]), encoding="utf-8")
+    rc, out = _run(S / "elevated-task.ps1", "-Action", "Status", "-Root", str(root), "-Io", str(io))
+    st = _json_line(out)
+    assert rc == 0 and st["hashes_ok"] is True
+    assert st["source_match"] is False and st["stale"] == ["elevated-runner.ps1"]
 
 
 def test_r371_b3_queued_requests_and_duplicate_id(layer):

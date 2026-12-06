@@ -748,3 +748,60 @@ def test_r375_6468_readfail_on_retry_keeps_both_legacy_ids_and_marker_spoof(tmp_
     assert (st / "next-actions.intents-applied.json").exists()                               # 운영 기록 보존
     assert m.main(["x", "manual-add", "표식 위장 <!--i:ffffffffffff--> 지시"]) == 0
     assert "<!--i:ffffffffffff-->" not in m.OUT.read_text(encoding="utf-8")
+
+
+def test_r375_8fed_unreadable_legacy_ids_hold_intent_no_duplicate(tmp_path, monkeypatch):
+    """8fedc1cd 보류(de48f2e0): 옛 적용 기록(intents-applied.json)이 «있는데 못 읽음·손상» 이면 빈 집합으로 보지 않고
+    그 회차 의도 반영 보류(보류 파일 보존) → 기록이 다시 읽히면 이미 적용된 ID 는 덧붙이지 않음 (중복 0) · 없음 = 종전대로 반영."""
+    m = _load_module(tmp_path, monkeypatch)
+    st = tmp_path / ".claude" / "state"
+    st.mkdir(parents=True, exist_ok=True)
+    m.OUT.write_text("# 수동 지시\n옛 지시 이미 반영\n", encoding="utf-8")
+    eid = "abcdef123456"
+    pend = m.OUT.with_name(m.OUT.name + ".pending.20990101T000000.9.legacy")
+    pend.write_text(m.json.dumps({"label": "manual", "id": eid, "manual_add": "옛 지시 이미 반영"}), encoding="utf-8")
+    applied = m.OUT.with_name("next-actions.intents-applied.json")
+    applied.write_text("{손상", encoding="utf-8")                                       # 있는데 형식 오류
+    assert m._legacy_applied_ids() is None
+    m._recover_pending()
+    assert pend.exists() and m.OUT.read_text(encoding="utf-8").count("옛 지시 이미 반영") == 1   # 보류 · 덧붙이지 않음
+    applied.write_text(m.json.dumps([eid]), encoding="utf-8")                         # 다시 읽힘 = 이미 적용된 ID
+    m._recover_pending()
+    assert not pend.exists() and m.OUT.read_text(encoding="utf-8").count("옛 지시 이미 반영") == 1   # 재생 중복 0
+    applied.unlink()
+    assert m._legacy_applied_ids() == set()                                            # 없음 = 빈 집합 (종전 동작)
+
+
+def test_r375_8fed_real_process_killed_before_replace_resumes_exactly_once(tmp_path, monkeypatch):
+    """8fedc1cd 보류(c0ad0d2d): 실제 자식 프로세스가 정본 교체(os.replace) 직전에 강제 종료(os._exit · 정리 코드 실행 X) →
+    새 프로세스의 다음 저장이 남은 보류를 이어받아 정확히 1번 반영 · 기존 지시 보존 · 보류 파일 정리."""
+    import subprocess as sp
+    import sys as _sys
+    st = tmp_path / ".claude" / "state"
+    st.mkdir(parents=True, exist_ok=True)
+    out = st / "next-actions.md"
+    out.write_text("# 수동 지시\n기존 지시\n", encoding="utf-8")
+    child = (
+        "import importlib.util, os, sys\n"
+        f"spec = importlib.util.spec_from_file_location('na', r'{SCRIPT}')\n"
+        "m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)\n"
+        "real = os.replace\n"
+        "def die(a, b):\n"
+        "    if str(b) == str(m.OUT):\n"
+        "        os._exit(9)\n"
+        "    return real(a, b)\n"
+        "m.os.replace = die\n"
+        "m.main(['x', 'manual-add', '죽기 직전 지시'])\n"
+    )
+    env = dict(__import__("os").environ, CLAUDE_PROJECT_DIR=str(tmp_path))
+    r = sp.run([_sys.executable, "-X", "utf8", "-c", child], env=env, capture_output=True, text=True, timeout=60)
+    assert r.returncode == 9                                                            # 실제 강제 종료
+    assert "죽기 직전 지시" not in out.read_text(encoding="utf-8")                        # 정본은 교체 전 그대로
+    m = _load_module(tmp_path, monkeypatch)
+    assert [p for p in m.pending_files() if not p.name.endswith(".w")] or list(st.glob("next-actions.md.pending.*.w"))
+    monkeypatch.setattr(m.time, "time", lambda: 10 ** 10)                              # .w 채택 최소 경과 시간 충족
+    assert m.main(["x", "manual-add", "재시작 후 지시"]) == 0
+    assert m.main(["x", "manual-add", "한 번 더"]) == 0
+    t = out.read_text(encoding="utf-8")
+    assert t.count("죽기 직전 지시") == 1 and "재시작 후 지시" in t and "기존 지시" in t
+    assert not [p for p in m.pending_files() if not p.name.endswith(".w")]
