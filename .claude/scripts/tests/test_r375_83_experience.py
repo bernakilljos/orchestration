@@ -252,3 +252,19 @@ def test_review7abc_hook_passes_env_sanitizes_and_measures(tmp_path, monkeypatch
     assert "```" not in "\n".join(out) and not any(x.lstrip("- ").startswith("#") and "#" + str(ok) not in x for x in body)
     assert "\n" not in body[0] and "지시 아님" in out[0]
     assert ms < 2000                                                                     # 비차단 경로 (실측값은 보고서에)
+
+
+def test_476974b7_hit_update_does_not_hold_prompt_hook_on_locked_db(tmp_path, monkeypatch):
+    """476974b7 쓰기 경로 전수: 보조 조회수 쓰기(_update_hits)가 다른 쓰기 잠금에 걸려도 기본 5초가 아니라 0.5초 안에 포기 (실패 = 무시)."""
+    import time
+    db = _db(tmp_path)
+    monkeypatch.setattr(ie, "DB", db)
+    hold = sqlite3.connect(str(db), timeout=0, isolation_level=None)
+    hold.execute("BEGIN EXCLUSIVE")
+    try:
+        t0 = time.perf_counter()
+        ie._update_hits([1])
+        assert time.perf_counter() - t0 < 2.0
+    finally:
+        hold.execute("ROLLBACK")
+        hold.close()

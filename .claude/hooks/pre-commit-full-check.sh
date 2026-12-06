@@ -25,9 +25,17 @@ cd "$PROJECT_DIR" || exit 0
 # R375 641ed5fa: 보고서 전용 커밋이 별도 인덱스(`GIT_INDEX_FILE=<경로> git commit …`)를 쓰면 그 인덱스로 판정한다 —
 #   기본 인덱스에 올라 있는 무관한 코드·만료된 게이트 기록 때문에 보고서 게시가 막히던 교착 (12-06 23:30 실측).
 #   명령 앞에 직접 붙인 리터럴 경로 + 실존 파일만 인정 (변수·없는 파일 = 기본 인덱스 그대로 · 검사 자체는 생략하지 않음).
-IDX=$(printf '%s' "$CMD" | grep -oE 'GIT_INDEX_FILE=("[^"$]+"|[^[:space:];&|$"]+)[[:space:]]+git[[:space:]]+commit' | head -1 \
-  | sed -E 's/^GIT_INDEX_FILE=//; s/[[:space:]]+git[[:space:]]+commit$//; s/^"//; s/"$//')
-if [ -n "$IDX" ] && [ -f "$IDX" ]; then export GIT_INDEX_FILE="$IDX"; fi
+#   de635b7d P0: 검사기 3종(이 파일 · secret-scan.sh · sec_scan pre-commit-secrets.sh) 공통 형식 — 따옴표·공백·변수 없는 실존 경로만 ·
+#   명령에 GIT_INDEX_FILE 이 있는데 이 형식이 아니면 기본 인덱스로 대신 판정하지 않고 차단 (검사기마다 다른 인덱스를 보는 일 방지)
+if printf '%s' "$CMD" | grep -q 'GIT_INDEX_FILE'; then
+  IDX=$(printf '%s' "$CMD" | grep -oE 'GIT_INDEX_FILE=[^[:space:]"'"'"'$;&|`\\]+[[:space:]]+git[[:space:]]+commit' | head -1 \
+    | sed -E 's/^GIT_INDEX_FILE=//; s/[[:space:]]+git[[:space:]]+commit$//')
+  if [ -z "$IDX" ] || [ ! -f "$IDX" ]; then
+    echo "[X] [BLOCK] 별도 인덱스(GIT_INDEX_FILE) 형식 확인 불가 — 따옴표·공백·변수 없는 실존 경로를 git commit 바로 앞에만 허용" >&2
+    exit 2
+  fi
+  export GIT_INDEX_FILE="$IDX"
+fi
 
 STAGED=$(git diff --cached --name-only 2>/dev/null)
 MISSING=""

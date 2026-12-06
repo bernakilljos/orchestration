@@ -247,28 +247,26 @@ def test_r375_def4400d_stale_release_skips_active_request():
 
 
 def test_r375_f4f8_claim_auto_on_pick_heartbeat_and_release():
-    """f4f848dc: 후보 선택 = claim 자동 기록 · 보고 성공 = 그 요청 현재 후보 heartbeat · 완료 = 해제 · 다른 요청 후보는 무관."""
+    """323d02f7·556eae4c (종전 f4f848dc 대체): 후보 선택 = 예약(reservations)만 · claim(진척) 아님 → 선택만 된 후보는 진행 중이 아님 ·
+    보고는 claim 을 갱신하지 않음(함수 제거) · 실제 작업 claim 이 있는 후보만 고착 기한 뒤에도 보호."""
     import importlib.util
     p = Path(__file__).resolve().parents[1] / "ai-collab-report.py"
     spec = importlib.util.spec_from_file_location("acr_claim4", p)
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)
-    saved = {}
-    m._save_state_quiet = lambda st, why: saved.update(st) or True
+    m._save_state_quiet = lambda st, why: True
     a = {"key": "a", "prio": "P1", "text": "A", "first_at": "1", "owner": "claude"}
+    b = {"key": "b", "prio": "P1", "text": "B", "first_at": "2", "owner": "claude"}
     st = {}
-    m._plan_next(st, [], [("R1", [a], "")], True)
-    assert "R1@a" in st["claims"]                                                           # 선택 = 시작 claim
-    old = "2000-01-01T00:00:00+00:00"
-    st["claims"]["R1@a"] = old
-    m._state = lambda: st
-    m._LOCK_DEPTH[0] = 1                                                                     # 잠금 통과(시험: 같은 프로세스 중첩)
-    try:
-        assert m.cmd_claim_heartbeat("R1") == 0 and st["claims"]["R1@a"] != old              # 보고 = heartbeat
-        st["claims"]["R1@a"] = old
-        assert m.cmd_claim_heartbeat("R2") == 0 and st["claims"]["R1@a"] == old              # 다른 요청 = 무관
-    finally:
-        m._LOCK_DEPTH[0] = 0
+    m._plan_next(st, [], [("R1", [a, b], "")], True)
+    assert "R1@a" in st["reservations"] and "R1@a" not in st.get("claims", {})               # 선택 = 예약 · 착수 아님
+    assert not m._claim_active(st, "R1@a")
+    assert not hasattr(m, "cmd_claim_heartbeat")                                            # 보고 → claim 갱신 경로 제거
+    st["next_candidate"]["since"] = "2000-01-01T00:00:00+00:00"                              # 고착 기한 초과 · 착수 증거 없음
+    assert m._plan_next(st, [], [("R1", [a, b], "")], True).startswith("R1@b ")              # 미착수 예약은 독립 후보 B 를 막지 않음
+    st = {"next_candidate": {"id": "R1@a", "since": "2000-01-01T00:00:00+00:00"},
+          "claims": {"R1@a": m.datetime.now(m.timezone.utc).isoformat()}}
+    assert m._plan_next(st, [], [("R1", [a, b], "")], True).startswith("R1@a ")              # 실제 작업 claim = 보호 (탈취 X)
 
 
 def test_c0f9_aging_raises_old_candidates_with_cap_and_keeps_p0_first(monkeypatch):
@@ -601,20 +599,36 @@ def _commit_all(r: Path, msg: str) -> str:
 
 
 def test_user_accepted_criterion_needs_user_decision_commit_and_passes_gate(tmp_path):
-    """8645a33d·3b071ca5: 사용자 결정으로 한계 수용·운영 확인 분리한 기준 = user_accepted — 근거는 검토 파일에 USER-DECISION 줄을
-    추가한 실존 커밋만 (자유 문장·관계없는 커밋 거부) · 완료 게이트 통과 · pending 이 남으면 여전히 거부."""
+    """8645a33d·3b071ca5 + de635b7d P0: user_accepted 근거 = 원격(ChatGPT 역할 clone)이 이 요청 검토 파일에 넣은 USER-DECISION 절 ·
+    그 절에 이 key 와 기준 이름이 있어야 함 · 자유 문장·다른 key 절·이 작업본이 만든 로컬 커밋·원격에 없는 커밋 거부 ·
+    보안/시험/독립 승인 기준 이름 거부 · 완료 게이트 통과 · pending 이력·출처 커밋 보존."""
+    import subprocess as sp
+    from test_r325_ai_collab import _origin
     r = _repo(tmp_path)
+    other = _origin(tmp_path, r)
     _review(r, "R9501", "changes_requested", "# 검토\n\n## 2차 독립 검토\n- P1 상세 로그를 포함한 종결 증거 제출\n")
     k = _key(_lines(r)[0])
-    plain = _commit_all(r, "review without decision")
-    rv = r / ".ai-collab" / "reviews" / "R9501.md"
-    rv.write_text(rv.read_text(encoding="utf-8") + "\n## USER-DECISION-R9501 — 요약 증거로 종결 인정\n", encoding="utf-8")
-    dec = _commit_all(r, "user decision")
+    rv = other / ".ai-collab" / "reviews" / "R9501.md"
+    rv.parent.mkdir(parents=True, exist_ok=True)
+
+    def remote_commit(body, msg):
+        rv.write_text((rv.read_text(encoding="utf-8") if rv.exists() else "") + body, encoding="utf-8")
+        sp.run(["git", "-C", str(other), "add", "-A"], check=True)
+        sp.run(["git", "-C", str(other), "commit", "-qm", msg], check=True)
+        sp.run(["git", "-C", str(other), "push", "-q", "origin", "main"], check=True)
+        sp.run(["git", "-C", str(r), "fetch", "-q", "origin"], check=True)
+        return sp.run(["git", "-C", str(other), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    plain = remote_commit("\n## 일반 절\n내용\n", "plain")
+    other_key = remote_commit("\n## USER-DECISION-X\n다른 항목 ffffffff 로그 수용\n", "other key")
+    dec = remote_commit(f"\n## USER-DECISION-R9501 — {k[:12]} 로그 기준은 요약 증거로 종결 인정\n", "user decision")
+    local = _commit_all(r, "local decision")                                       # 이 작업본이 만든 커밋 (위조 후보)
     C = lambda *a: _run(r, "review-item-criterion", "R9501", k, *a)
     assert _run(r, "review-item-criteria-required", "R9501", k, "명령,로그", "--evidence", "원문").returncode == 0
     assert C("명령", "verified", "--evidence", "커밋 확인").returncode == 0
     assert C("로그", "user_accepted", "--evidence", "사용자가 받아들임").returncode == 2        # SHA 없음
     assert C("로그", "user_accepted", "--evidence", f"결정 {plain[:8]}").returncode == 2       # USER-DECISION 없는 커밋
+    assert C("로그", "user_accepted", "--evidence", f"결정 {other_key[:8]}").returncode == 2   # 다른 key 절 재사용
+    assert C("로그", "user_accepted", "--evidence", f"결정 {local[:8]}").returncode == 2       # 로컬 커밋 (원격 출처 아님)
     assert C("로그", "pending").returncode == 0
     assert _run(r, "review-item-done", "R9501", k, "--evidence", "x").returncode == 2           # pending 남음
     for bad in ("표적시험", "보안검사", "독립승인"):                                             # 7f99667b: 수용으로 우회 불가 기준
@@ -625,10 +639,29 @@ def test_user_accepted_criterion_needs_user_decision_commit_and_passes_gate(tmp_
     assert rec["decision"] == dec and rec["state"] == "user_accepted"                          # 출처 커밋 보존
     assert any(h.get("criterion") == "로그" and (h.get("from") or {}).get("state") == "pending"
                for h in st.get("review_items_history", []))                                      # pending 이력 보존
-    assert f"R9501@{k}" in st.get("claims", {})                                                # ee9331af 0ba3b013: 기준 기록 = 작업 heartbeat
+    assert f"R9501@{k}" in st.get("claims", {})                                                # 상태 변화(진척) = heartbeat
     assert _run(r, "review-item-done", "R9501", k, "--evidence", f"사용자 결정 {dec[:8]}").returncode == 0
     st = json.loads((r / ".ai-collab" / "state.json").read_text(encoding="utf-8"))
     assert f"R9501@{k}" not in st.get("claims", {})                                            # 완료 = heartbeat 해제
+
+
+def test_de63_pending_or_repeated_criterion_does_not_refresh_claim(tmp_path):
+    """de635b7d: pending 기록·같은 상태 반복 기록은 진척이 아니다 → claim 갱신 X · 상태 변화(verified)만 갱신."""
+    r = _repo(tmp_path)
+    _review(r, "R9503", "changes_requested", "# 검토\n\n## 2차 독립 검토\n- P1 기준 하나\n")
+    k = _key(_lines(r)[0])
+    st_p = r / ".ai-collab" / "state.json"
+    C = lambda *a: _run(r, "review-item-criterion", "R9503", k, *a)
+    assert C("구현", "pending").returncode == 0
+    assert f"R9503@{k}" not in json.loads(st_p.read_text(encoding="utf-8")).get("claims", {})
+    assert C("구현", "verified", "--evidence", "커밋 abc").returncode == 0
+    t1 = json.loads(st_p.read_text(encoding="utf-8"))["claims"][f"R9503@{k}"]
+    st = json.loads(st_p.read_text(encoding="utf-8"))
+    st["claims"][f"R9503@{k}"] = "2000-01-01T00:00:00+00:00"
+    st_p.write_text(json.dumps(st, ensure_ascii=False), encoding="utf-8")
+    assert C("구현", "verified", "--evidence", "같은 상태 반복").returncode == 0
+    assert json.loads(st_p.read_text(encoding="utf-8"))["claims"][f"R9503@{k}"] == "2000-01-01T00:00:00+00:00"
+    assert t1
 
 
 def test_review_item_group_records_representative_and_queue_tag(tmp_path):
@@ -675,3 +708,16 @@ def test_85a5_wait_keeps_waiting_on_same_session_redelivery_and_exits_on_new(mon
     assert m._wait_loop(1.0, 10 ** 6, _t.time(), "s") == 0 and calls["n"] == 1   # 새 판 섞임 = 즉시 끝남
     monkeypatch.setattr(m, "cmd_poll", lambda: 4)
     assert m._wait_loop(1.0, 10 ** 6, _t.time(), "s") == 4                       # BLOCKED 그대로
+
+
+def test_556e_wait_backs_off_on_remote_failures_instead_of_exiting(monkeypatch):
+    """556eae4c P0: 원격 확인 실패(rc 2)가 연속돼도 끝내지 않고 간격 1→2→4→4 배로 계속 · 성공 전달(0)에서 끝남."""
+    m = _acr("acr_556e")
+    rcs = iter([2, 2, 2, 2, 0])
+    monkeypatch.setattr(m, "cmd_poll", lambda: next(rcs))
+    monkeypatch.setattr(m, "_hb_write", lambda *a: None)
+    slept = []
+    import time as _t
+    monkeypatch.setattr(_t, "sleep", lambda s: slept.append(s))
+    assert m._wait_loop(10.0, 10 ** 6, _t.time(), "s") == 0
+    assert slept == [10.0, 20.0, 40.0, 40.0]

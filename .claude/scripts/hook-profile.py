@@ -80,8 +80,8 @@ def record_hook(
     else:
         status = "ok"
 
-    try:
-        with sqlite3.connect(str(DB)) as c:
+    try:   # 476974b7 전수: 훅 측정 기록이 기본 잠금 대기 5초로 훅을 붙잡지 않게 0.5초 (실패 = 기존대로 로그만)
+        with sqlite3.connect(str(DB), timeout=0.5) as c:
             c.execute(
                 """
                 INSERT INTO hook_profile (session_id, hook_name, duration_ms, status, error_msg)

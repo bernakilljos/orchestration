@@ -145,7 +145,7 @@ def test_poll_keeps_quiet_but_refreshes_queue(tmp_path):
 
 
 def test_fault_github_unreachable_then_recover_exactly_once(tmp_path):
-    """R346 P1 장애 실험 (격리 저장소): 원격 접속 실패 → poll 2·상태 무변경 · wait 는 연속 3회 실패에서만 2 (무한 재시도 X) ·
+    """R346 P1 장애 실험 (격리 저장소): 원격 접속 실패 → poll 2·상태 무변경 · wait 는 끝내지 않고 간격 늘리며 상한(max_sec)에서 3 (무한 재시도 X · 556eae4c) ·
     원격 복구 뒤 새 요청을 한 번만 전달 (임대 안 중복 X) · 복구 시간 측정."""
     import shutil as _sh
     r = _repo(tmp_path)
@@ -160,8 +160,9 @@ def test_fault_github_unreachable_then_recover_exactly_once(tmp_path):
     st_after = (r / ".ai-collab" / "state.json").read_text(encoding="utf-8") if (r / ".ai-collab" / "state.json").exists() else ""
     assert st_after == st_before                                               # 실패가 상태를 바꾸지 않음
     t0 = time.time()
-    w = _run(r, "wait", "--interval", "0.2", "--max-sec", "30")
-    assert w.returncode == 2 and time.time() - t0 < 25                         # 연속 3회 실패에서 끝남 (재시도 상한)
+    w = _run(r, "wait", "--interval", "0.2", "--max-sec", "3")
+    # 556eae4c P0 계약 변경: 원격 장애 = 끝내지 않고 간격 늘리며 계속 → 상한(max_sec)에서 3 (무한 재시도 X · 실패 알림 줄 남김)
+    assert w.returncode == 3 and time.time() - t0 < 25 and "원격 확인 연속 실패" in w.stderr
     moved.rename(bare)                                                         # 복구
     t1 = time.time()
     hit = _run(r, "poll")

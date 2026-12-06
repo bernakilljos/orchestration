@@ -113,8 +113,8 @@ def _update_hits(ids):
     if not ids:
         return
     now = datetime.now().isoformat(timespec="seconds")
-    try:
-        with sqlite3.connect(str(DB)) as c:
+    try:   # 476974b7 전수: 보조 조회수 기록이 기본 잠금 대기 5초로 프롬프트 훅을 붙잡지 않게 0.5초 (실패 = 기존대로 무시)
+        with sqlite3.connect(str(DB), timeout=0.5) as c:
             for i in ids:
                 c.execute(
                     "UPDATE problem_solutions SET hit_count = COALESCE(hit_count, 0) + 1, "

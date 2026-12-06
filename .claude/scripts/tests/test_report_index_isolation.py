@@ -38,9 +38,18 @@ def _idx(r, g, name, files):
     return p
 
 
+def _bash():
+    """Windows CI 의 PATH 첫 bash 는 Cygwin(경로·환경 해석 다름 → 훅 rc 1 · a29b2271 CI 실패 2건) — 기존 시험들과 같은 정본(find_bash · Git Bash) 재사용."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("orca_10min_loop_rix", KIT / ".claude" / "scripts" / "orca-10min-loop.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.find_bash() or "bash"
+
+
 def _hook(r, hook, cmd):
     raw = json.dumps({"tool_input": {"command": cmd}}, ensure_ascii=False)
-    p = subprocess.run(["bash", str(r / ".claude" / "hooks" / hook)], input=raw, capture_output=True, text=True,
+    p = subprocess.run([_bash(), str(r / ".claude" / "hooks" / hook)], input=raw, capture_output=True, text=True,
                        encoding="utf-8", cwd=r, env=dict(os.environ, CLAUDE_PROJECT_DIR=str(r)))
     return 2 if (p.returncode == 2 or '"deny"' in p.stdout) else p.returncode
 
@@ -71,3 +80,25 @@ def test_secret_in_report_only_index_is_still_blocked(tmp_path):
     clean = _idx(r, g, "clean", [".ai-collab/reports/R2.md"])
     assert _hook(r, "secret-scan.sh", f"GIT_INDEX_FILE={leak} {VERB} -m r") == 2   # 수정 전엔 접두사 때문에 검사 0 (통과)
     assert _hook(r, "secret-scan.sh", f"GIT_INDEX_FILE={clean} {VERB} -m r") == 0
+
+
+def test_de63_all_checkers_refuse_ambiguous_index_forms(tmp_path):
+    """de635b7d P0: 커밋 훅·비밀값 검사(secret-scan.sh) 같은 형식만 인정 — 따옴표·공백·변수 든 GIT_INDEX_FILE 은
+    기본 인덱스로 대신 검사하지 않고 둘 다 차단 (검사기마다 다른 인덱스를 보는 불일치 제거) · 정상 형식은 둘 다 통과."""
+    r, g = _repo(tmp_path)
+    (r / ".ai-collab" / "reports" / "R1.md").write_text("보고\n", encoding="utf-8")
+    ok_idx = _idx(r, g, "ok", [".ai-collab/reports/R1.md"])
+    sp_dir = r.parent / "공백 폴더"
+    sp_dir.mkdir()
+    sp_idx = (sp_dir / "idx").as_posix()
+    shutil.copy(ok_idx, sp_idx)
+    forms = [f'GIT_INDEX_FILE="{ok_idx}" {VERB} -m r',      # 따옴표
+             f"GIT_INDEX_FILE='{ok_idx}' {VERB} -m r",      # 작은따옴표
+             f"GIT_INDEX_FILE={sp_idx} {VERB} -m r",        # 공백 경로(따옴표 없이 = 잘림)
+             f'GIT_INDEX_FILE="{sp_idx}" {VERB} -m r',      # 공백 경로 따옴표
+             f"GIT_INDEX_FILE=$I {VERB} -m r"]              # 변수
+    for cmd in forms:
+        assert _hook(r, "pre-commit-full-check.sh", cmd) == 2, cmd
+        assert _hook(r, "secret-scan.sh", cmd) == 2, cmd
+    good = f"GIT_INDEX_FILE={ok_idx} {VERB} -m r"
+    assert _hook(r, "pre-commit-full-check.sh", good) == 0 and _hook(r, "secret-scan.sh", good) == 0

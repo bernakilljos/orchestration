@@ -28,8 +28,17 @@ case "$CMD" in
   *) exit 0 ;;
 esac
 # R375 641ed5fa: 보고서 전용 별도 인덱스 커밋(`GIT_INDEX_FILE=<리터럴 경로> git commit`)이면 그 인덱스를 검사 (gitleaks --staged·git diff --cached 모두 이 환경 변수를 따름)
-IDX=$(printf '%s' "$CMD" | sed -nE 's/^[[:space:]]*GIT_INDEX_FILE=([^[:space:]$"]+)[[:space:]]+git[[:space:]]+commit.*/\1/p')
-[ -n "$IDX" ] && [ -f "$IDX" ] && export GIT_INDEX_FILE="$IDX"
+# de635b7d P0: 검사기 3종 같은 형식 — 따옴표·공백·변수 없는 실존 경로만 · GIT_INDEX_FILE 이 있는데 형식이 다르면 차단 (기본 인덱스로 대신 검사 X)
+case "$CMD" in
+  *GIT_INDEX_FILE*)
+    IDX=$(printf '%s' "$CMD" | grep -oE 'GIT_INDEX_FILE=[^[:space:]"'"'"'$;&|`\\]+[[:space:]]+git[[:space:]]+commit' | head -1 \
+          | sed -E 's/^GIT_INDEX_FILE=//; s/[[:space:]]+git[[:space:]]+commit$//')
+    if [ -z "$IDX" ] || [ ! -f "$IDX" ]; then
+      printf '%s\n' '{"decision": "block", "reason": "sec_scan: 별도 인덱스(GIT_INDEX_FILE) 형식 확인 불가 — 따옴표·공백·변수 없는 실존 경로만 허용"}' >&2
+      exit 2
+    fi
+    export GIT_INDEX_FILE="$IDX" ;;
+esac
 
 # 자동 설치 (한 번만, async X — 즉시 실행 필요)
 INSTALL_SCRIPT="${PROJECT_ROOT}/.claude/scripts/install-sec-tools.sh"

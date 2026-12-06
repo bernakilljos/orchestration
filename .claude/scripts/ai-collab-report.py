@@ -1858,14 +1858,27 @@ _OK_STATES = ("verified", "user_accepted")
 _NO_ACCEPT_RX = re.compile(r"(?i)보안|권한|승인|독립|시험|테스트|회귀|운영승격|security|auth|test")   # 8645a33d·3b071ca5: 사용자 결정으로 한계 수용·운영 확인 분리한 기준 = 완료 게이트 통과 (검증 표기 아님)
 
 
-def _user_decision_commit(evidence: str) -> str:
-    """user_accepted 근거 = 실존 커밋 SHA 인데 그 커밋이 검토 파일(.ai-collab/reviews/)에 «USER-DECISION» 줄을 추가한 경우만 (자유 문장 X)."""
-    for s in re.findall(r"\b[0-9a-f]{7,40}\b", evidence or ""):
-        full = _git("rev-parse", "-q", "--verify", s + "^{commit}")
-        if not full:
+def _user_decision_commit(evidence: str, rid: str = "", key: str = "", name: str = "") -> str:
+    """user_accepted 근거 = 실존 커밋 SHA · 그 커밋이 이 요청의 검토 파일(.ai-collab/reviews/<rid>.md)에 «USER-DECISION» 절을 추가 ·
+    de635b7d P0: 추가된 절 본문에 이 key(앞 8자리)와 기준 이름(또는 앞 영숫자 토큰 · 예: B2재부팅 → B2)이 있어야 하고 ·
+    커밋이 원격 기본 브랜치에 있고(원격 신뢰 출처) 이 작업본이 만든 커밋(reflog)이 아니어야 함 (임의 문자열·다른 key 재사용·로컬 위조 거부)."""
+    if not (rid and key and name):
+        return ""
+    ref = _remote_ref()
+    mine = {c for c, _ts in _local_commits()}
+    tok = re.match(r"[A-Za-z0-9]+", name)
+    names = {name} | ({tok.group(0)} if tok and len(tok.group(0)) >= 2 else set())
+    for sha in re.findall(r"\b[0-9a-f]{7,40}\b", evidence or ""):
+        full = _git("rev-parse", "-q", "--verify", sha + "^{commit}")
+        if not full or full in mine or not ref:
             continue
-        diff = _git("show", "--format=", "-U0", full, "--", ".ai-collab/reviews")
-        if any(ln.startswith("+") and "USER-DECISION" in ln for ln in diff.splitlines()):
+        if subprocess.run(["git", "-C", str(ROOT), "merge-base", "--is-ancestor", full, ref],
+                          capture_output=True, **_cf()).returncode != 0:
+            continue
+        added = [ln[1:] for ln in _git("show", "--format=", "-U0", full, "--", f".ai-collab/reviews/{rid}.md").splitlines()
+                 if ln.startswith("+") and not ln.startswith("+++")]
+        body = "\n".join(added)
+        if "USER-DECISION" in body and key[:8] in body and any(n in body for n in names):
             return full
     return ""
 
@@ -1888,7 +1901,7 @@ def cmd_review_item_criterion(rid: str, key: str, name: str, state: str, evidenc
         if _NO_ACCEPT_RX.search(name):                 # 7f99667b: 보안·권한·필수 시험·독립 승인·운영 승격 기준은 수용으로 우회 X (fail-closed)
             print(f"[ai-collab] {name}: 보안·권한·시험·독립 승인·운영 승격 기준은 user_accepted 불가", file=sys.stderr)
             return 2
-        decision = _user_decision_commit(evidence)
+        decision = _user_decision_commit(evidence, rid, key, name)
         if not decision:
             print("[ai-collab] user_accepted 근거에 «USER-DECISION» 절을 검토 파일에 추가한 실존 커밋 SHA 필요", file=sys.stderr)
             return 2
@@ -1911,7 +1924,9 @@ def cmd_review_item_criterion(rid: str, key: str, name: str, state: str, evidenc
     crit[name] = {"state": state, "evidence": evidence[:300], "at": now} | ({"decision": decision} if decision else {})
     # ee9331af 보류(0ba3b013): claim 이 «다음 후보» 표시에만 쓰이고 실제 작업과 연결되지 않던 것 — 하위 기준 기록 = 그 key 를
     #   지금 실제로 작업 중이라는 증거이므로 같은 잠금·저장 안에서 그 후보의 heartbeat 갱신 (완료 시 해제는 review-item-done 이 함)
-    st.setdefault("claims", {})[f"{rid}@{key}"] = now
+    # de635b7d: pending 기록·같은 상태 반복 기록은 진척이 아니다 → 상태가 실제로 바뀌어 verified·user_accepted·external_blocked 가 될 때만
+    if state != "pending" and (not old or old.get("state") != state):
+        st.setdefault("claims", {})[f"{rid}@{key}"] = now
     _save_state(st)
     print(f"[ai-collab] {rid} 검토 항목 {key} 하위 기준 {name} = {state}")
     return 0
@@ -2334,17 +2349,6 @@ def cmd_claim(cand_id: str) -> int:
     return 0 if _save_state_quiet(st, "claim") else 1
 
 
-@_locked
-def cmd_claim_heartbeat(rid: str) -> int:
-    """f4f848dc: 보고 성공 뒤 — 현재 다음 후보가 이 요청(rid) 소속이면 그 후보 claim 갱신 (다른 요청 후보는 건드리지 않음)."""
-    st = _state()
-    cur = (st.get("next_candidate") or {}).get("id") if isinstance(st.get("next_candidate"), dict) else None
-    if not cur or re.split(r"[@#]", cur)[0] != rid:
-        return 0
-    st.setdefault("claims", {})[cur] = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    return 0 if _save_state_quiet(st, "claim heartbeat") else 1
-
-
 def _criteria_external_only(x: dict) -> bool:
     """c0f93818 (b) + 8b0cb3e1 P0: 요구 기준 목록이 선언·전부 기록됐고 남은(verified 아닌) 하위 기준이 전부 external_blocked = 외부 대기
     (pending 하나라도 = 실행 가능 · 임의 기준 하나로 외부 대기 처리 X) — 후보 제외와 queue 표시가 같은 판정을 쓴다."""
@@ -2474,9 +2478,11 @@ def _plan_next(st: dict, q, rq, write: bool) -> str:
                                                     "reason": reason})
         st["replan_history"] = st["replan_history"][-REPLAN_KEEP:]
         st["next_candidate"] = {"id": pick[1], "since": now}
-        cl = st.setdefault("claims", {})               # f4f848dc: 후보 선택 = 작업 시작 claim (기존 수동 claim 호환 · 최근 200개)
-        cl[pick[1]] = now
-        st["claims"] = dict(sorted(cl.items(), key=lambda kv: str(kv[1]))[-200:])
+        # 323d02f7·556eae4c P0: 종전 «후보 선택 = claim» 이라 선택만 된 후보가 실행 중처럼 보였다(진행 판정 _claim_active 오염) →
+        #   선택은 reservations(예약 · 진척 아님)에만 기록 · claim(실제 착수·진척)은 실제 작업(하위 기준 기록·수동 claim)만 갱신
+        rv = st.setdefault("reservations", {})
+        rv[pick[1]] = now
+        st["reservations"] = dict(sorted(rv.items(), key=lambda kv: str(kv[1]))[-200:])
         _save_state_quiet(st, "재계획 이력")
     return pick[2] + (f" · 재계획 이유: {reason}" if reason and (not prev or pick[1] != prev.get("id")) else "")
 
@@ -2822,7 +2828,7 @@ def cmd_refresh() -> int:
 def cmd_wait(interval: float = 300.0, max_sec: float = 7 * 86400.0) -> int:
     """R333: 세션 cron 이 5분마다 모델 턴을 깨워 poll 하던 것 (실측 192턴 · 모델 호출 397 · 캐시 읽기 1.37억 토큰이 모두 «없음») →
     셸이 혼자 poll 을 반복하고 새 파일이 있을 때(0)만 끝나 Claude 를 한 번 깨운다. Bash run_in_background 로 실행 (세션과 수명 같음 · 상주 서비스 X).
-    fetch 실패는 연속 3회일 때만 2 로 끝냄 (일시 장애로 확인이 멈추지 않게) · 시간 초과 = 3."""
+    fetch 실패는 끝내지 않고 간격 늘리기(최대 4배)로 계속 (556eae4c) · 시간 초과 = 3 · 같은 세션 재전달만 = 대기 계속 (85a51e4d)."""
     import time as _t
     t0 = _t.time()
     fails = 0
@@ -3324,13 +3330,16 @@ def _wait_loop(interval: float, max_sec: float, t0: float, started: str) -> int:
         if rc in (0, 4):                        # 4 = BLOCKED (설정 문제 · 기다려도 안 풀림 → 바로 끝내 알림)
             return rc
         fails = fails + 1 if rc == 2 else 0
-        if fails >= 3:
-            return 2
-        if _t.time() - t0 + interval > max_sec:
+        # 556eae4c P0: 종전 원격 확인 연속 실패 3회 = rc 2 로 끝남 → 호출자 재시작에 의존해 원격 장애 동안 검토 수신이 멈췄다 →
+        #   끝내지 않고 제한된 간격 늘리기(최대 4배)로 계속 (상한은 max_sec 그대로 · 성공하면 원래 간격)
+        wait_s = interval * min(2 ** max(fails - 1, 0), 4) if fails else interval
+        if fails:
+            print(f"[ai-collab] 원격 확인 연속 실패 {fails}회 — {int(wait_s)}초 뒤 다시 (끝내지 않음)", file=sys.stderr, flush=True)
+        if _t.time() - t0 + wait_s > max_sec:
             print("[ai-collab] 대기 시간 끝 — 새 요청·검토 없음")
             return 3
         sys.stdout.flush()
-        _t.sleep(interval)
+        _t.sleep(wait_s)
 
 
 def _full_read_ok(cur: dict, blob: str) -> bool:
@@ -3435,8 +3444,8 @@ def main(argv: list) -> int:
         opts = dict(zip(argv[2::2], argv[3::2]))
         rc = cmd_report(argv[1], opts.get("--base", ""), opts.get("--status", ""), opts.get("--head", ""),
                         opts.get("--reason", ""))
-        if rc == 0:
-            cmd_claim_heartbeat(argv[1])                # f4f848dc: 보고 = 그 요청의 현재 후보 진행 heartbeat (기존 경로 연결)
+        # 323d02f7·556eae4c: 보고 = 진척 아님 — 종전 보고 성공마다 «현재 다음 후보» claim 을 갱신해 같은 요청의 다른 key 보고가
+        #   유령 claim 을 유지했다 → 제거 (claim 은 실제 작업 key 의 하위 기준 기록·수동 claim 만)
         return rc
     if op == "check-requests":
         return cmd_check_requests()

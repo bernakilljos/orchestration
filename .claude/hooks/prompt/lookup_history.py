@@ -39,7 +39,7 @@ def run(ctx):
     out: list[str] = []
     c = None
     try:
-        c = sqlite3.connect(db)
+        c = sqlite3.connect(db, timeout=0.5)   # 476974b7 전수: 훅 안 보조 조회수 쓰기가 기본 잠금 대기 5초에 묶이지 않게
         like = " OR ".join(["content LIKE ?"] * len(kws))
         params = [f"%{k}%" for k in kws]
         rows = c.execute(

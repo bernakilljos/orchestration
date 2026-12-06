@@ -540,7 +540,7 @@ def _load_module():
 
 def test_wait_survives_transient_git_timeout(monkeypatch, tmp_path):
     """R355: git 조회가 한 번 시간 초과(TimeoutExpired)로 예외를 던지면 대기 전체가 죽던 것 (11-23 실측 · log origin/main 30초) →
-    일시 실패로 세고 다음 주기에 다시 확인 · 연속 3회면 종전대로 2."""
+    일시 실패로 세고 다음 주기에 다시 확인 · 556eae4c: 연속 실패도 끝내지 않고 상한(max_sec)까지 간격 늘리기 → 3."""
     mod = _load_module()
     # R375 41차: 실제 kit 의 생존 표시·재대기 기록을 건드리지 않게 격리 (종전은 실제 WAIT_DIR 에 표시를 썼고,
     #   41차 중복 루프 검사가 실제로 돌고 있는 같은 세션 루프를 보고 rc 5 를 냄)
@@ -560,7 +560,12 @@ def test_wait_survives_transient_git_timeout(monkeypatch, tmp_path):
     def always():
         raise subprocess.TimeoutExpired(["git"], 30)
     monkeypatch.setattr(mod, "cmd_poll", always)
-    assert mod.cmd_wait(interval=0.0, max_sec=60) == 2                     # 연속 3회 = 종전 계약 그대로
+    # 556eae4c P0 계약 변경: 연속 실패 = 끝내지 않고 간격 늘리기 → 상한(max_sec)에서 3 (종전: 연속 3회 = 2 로 끝나 호출자 재시작 의존)
+    import time as _tm
+    clock = {"t": 0.0}
+    monkeypatch.setattr(_tm, "time", lambda: clock["t"])
+    monkeypatch.setattr(_tm, "sleep", lambda s: clock.__setitem__("t", clock["t"] + s))
+    assert mod.cmd_wait(interval=1.0, max_sec=60) == 3
 
 
 def test_git_helper_timeout_returns_empty(monkeypatch):

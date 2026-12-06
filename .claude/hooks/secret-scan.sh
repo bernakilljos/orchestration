@@ -25,12 +25,20 @@ CMD="${CMD# \"}"         # 공백 있는 경우
 CMD="${CMD%%\"*}"
 
 # R375 641ed5fa: 보고서 전용 별도 인덱스 커밋(`GIT_INDEX_FILE=<리터럴 경로> git commit …`)도 그 인덱스로 검사한다 —
-#   종전엔 접두사 때문에 아래 'git commit'* 판정에서 빠져 검사가 0 이었다. 변수·공백 든 경로는 인덱스로 쓰지 않음(기본 인덱스 검사).
-case "$CMD" in
-  GIT_INDEX_FILE=*' git commit'*)
-    IDX="${CMD#GIT_INDEX_FILE=}"; IDX="${IDX%% git commit*}"
-    case "$IDX" in *'$'*|*' '*|'') ;; *) [ -f "$IDX" ] && export GIT_INDEX_FILE="$IDX" ;; esac
-    CMD="git commit${CMD#*git commit}" ;;
+#   종전엔 접두사 때문에 아래 'git commit'* 판정에서 빠져 검사가 0 이었다.
+# de635b7d P0: 검사기 3종(이 파일 · pre-commit-full-check.sh · sec_scan pre-commit-secrets.sh)이 같은 형식만 인정 —
+#   따옴표·공백·변수 없는 실존 경로를 «git commit» 바로 앞에 붙인 것 · 명령에 GIT_INDEX_FILE 이 있는데 이 형식이 아니면 차단(fail-closed ·
+#   종전엔 첫 큰따옴표에서 잘린 명령이 'git commit' 판정에서 빠져 검사 0)
+case "$INPUT" in
+  *GIT_INDEX_FILE*)
+    IDX=$(printf '%s' "$INPUT" | grep -oE 'GIT_INDEX_FILE=[^[:space:]"'"'"'$;&|`\\]+[[:space:]]+git[[:space:]]+commit' | head -1 \
+          | sed -E 's/^GIT_INDEX_FILE=//; s/[[:space:]]+git[[:space:]]+commit$//')
+    if [ -z "$IDX" ] || [ ! -f "$IDX" ]; then
+      printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"별도 인덱스(GIT_INDEX_FILE) 형식 확인 불가 — 따옴표·공백·변수 없는 실존 경로를 git commit 바로 앞에만 허용 (비밀값 검사 대상 확정 불가로 차단)"}}\n'
+      exit 0
+    fi
+    export GIT_INDEX_FILE="$IDX"
+    CMD="git commit" ;;
 esac
 
 # 실제로 git commit / push 로 시작하는지 정밀 확인
@@ -65,6 +73,9 @@ while IFS= read -r f; do
     docs/ini/*) continue ;;  # 내부 ini 허용 (사용자 명시 화이트리스트)
   esac
   case "$f" in
+    # 12-07 R375: 비밀값 검사기 자신(이름에 secret)이 «위험 파일명» 으로 막혀 검사기 수정 커밋이 불가 → 정확한 3경로만 이름 규칙 제외 ·
+    #   내용 검사(아래 grep 패턴)는 그대로 받는다 (다른 *secret*·*credentials* 파일 이름 규칙은 유지)
+    .claude/hooks/secret-scan.sh|.claude/hooks/tool/secret_scan.py|plugins/sec_scan/hooks/pre-commit-secrets.sh) ;;
     *.env|*.env.local|.env*|*secret*|*credentials*)
       FOUND="${FOUND} / $f (위험 파일명)"; continue ;;
   esac
