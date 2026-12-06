@@ -621,7 +621,7 @@
     ".ai-collab/requests/R373.md": "f1529c24dfdc67a96c1ed2e4781332266c07bc5c",
     ".ai-collab/requests/R374.md": "3ca10879f47f7100057810cf1929987bc8bb7c51"
   },
-  "last_poll_hit": "2026-12-06T14:09:03+00:00",
+  "last_poll_hit": "2026-12-06T14:19:11+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -721,8 +721,8 @@
     },
     ".ai-collab/reviews/R354.md": {
       "blob": "3216f6de3eb3a62a6cb32cc87e37e4cc1f01d619",
-      "at": "2026-12-06T13:51:27+00:00",
-      "n": 0,
+      "at": "2026-12-06T14:19:11+00:00",
+      "n": 1,
       "first": "2026-12-06T13:51:27+00:00",
       "wh": "8524041ed77846bf56cfd550d6c0650d48cb9c27",
       "sid": "3188621148ac"
