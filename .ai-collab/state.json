@@ -274,15 +274,15 @@
       "items_sig": "94f8ac673544"
     },
     "R375": {
-      "head_commit": "abed30e1a1fb297dd5e2ac3bbccf6c41ab8c8eff",
-      "base_commit": "51760a6d",
-      "range_tip": "abed30e1a1fb297dd5e2ac3bbccf6c41ab8c8eff",
+      "head_commit": "777a626d9e465c90dd033bcafc2f2a469f4d1f9f",
+      "base_commit": "abed30e1",
+      "range_tip": "777a626d9e465c90dd033bcafc2f2a469f4d1f9f",
       "status": "PARTIAL",
       "report": "reports/R375.md",
-      "reported_at": "2026-12-06T04:52:47+00:00",
+      "reported_at": "2026-12-06T05:20:32+00:00",
       "reviewed": false,
       "items_sig": "51d8dcea58bb",
-      "report_blob": "7498a4dfc50075850fd09d60ea6375db7929db14",
+      "report_blob": "5e60c0a811084d10b37a7c9c8039703afce34cc4",
       "report_eps": [
         {
           "path": ".ai-collab/reviews/R375.md",
@@ -293,8 +293,7 @@
       ],
       "answered": {
         ".ai-collab/reviews/R375.md": "da0cb18163cd6e5abc6db8ba79110fb8eca245e5"
-      },
-      "report_body_updated_at": "2026-12-06T04:53:09+00:00"
+      }
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -587,7 +586,7 @@
       "report_pushed_at": "2026-12-05T23:58:29+00:00"
     }
   },
-  "last_head": "abed30e1a1fb297dd5e2ac3bbccf6c41ab8c8eff",
+  "last_head": "777a626d9e465c90dd033bcafc2f2a469f4d1f9f",
   "seen": {
     ".ai-collab/requests/R329.md": "02f50b98f2798e1038348bd6b6b8696a3c7c6f90",
     ".ai-collab/requests/R332.md": "37119dbcac04fc796584685ce8f8186ad5144911",
@@ -642,7 +641,7 @@
     "R351": "f8000065585ac4d6f6d5e2e8af0c3fa7e5ea5c83",
     "R353": "c839445a89b6943ee02158de3075848c1f6dd940",
     "R354": "be25922efa600c839e07676bd6e40396773dcd7b",
-    "R375": "abed30e1a1fb297dd5e2ac3bbccf6c41ab8c8eff",
+    "R375": "777a626d9e465c90dd033bcafc2f2a469f4d1f9f",
     "R369": "70c34eca48e5d80384a2434605540655da75f506",
     "R371": "70c34eca48e5d80384a2434605540655da75f506",
     "R366": "fadbd05b5186cc5274de92c867b7f61eae546623",
@@ -1864,7 +1863,7 @@
     "since": "2026-12-05T21:54:05+00:00"
   },
   "claims": {
-    "R375@0c0ed3991f93955d": "2026-12-06T04:53:09+00:00"
+    "R375@0c0ed3991f93955d": "2026-12-06T05:20:35+00:00"
   },
   "review_items_required": {
     "275c8bb57eebd91c": {
