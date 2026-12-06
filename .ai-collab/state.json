@@ -282,7 +282,7 @@
       "reported_at": "2026-12-06T10:02:33+00:00",
       "reviewed": false,
       "items_sig": "3ecf54453150",
-      "report_blob": "6c3c0d7597c8dbdfe412dc2149f1610d4afa8bc2",
+      "report_blob": "0784a5e916c67086de099360ba407a543dcac62b",
       "report_eps": [
         {
           "path": ".ai-collab/reviews/R375.md",
@@ -293,7 +293,8 @@
       ],
       "answered": {
         ".ai-collab/reviews/R375.md": "715d8fb9214c088d61cf8f519972226386352ca8"
-      }
+      },
+      "report_body_updated_at": "2026-12-06T10:23:49+00:00"
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -705,10 +706,10 @@
     },
     ".ai-collab/reviews/R375.md": {
       "blob": "715d8fb9214c088d61cf8f519972226386352ca8",
-      "at": "2026-12-06T09:52:29+00:00",
+      "at": "2026-12-06T10:13:28+00:00",
       "n": 0,
       "first": "2026-12-06T09:52:29+00:00",
-      "wh": "3e4a28caa41f3a7d7d812edab4722186bc52697e",
+      "wh": "338c8385f686beb2b1be7c3a1f46451d8fc69f7b",
       "sid": "3188621148ac"
     }
   },
@@ -1930,7 +1931,7 @@
     "since": "2026-12-05T21:54:05+00:00"
   },
   "claims": {
-    "R375@0c0ed3991f93955d": "2026-12-06T10:02:38+00:00"
+    "R375@0c0ed3991f93955d": "2026-12-06T10:23:49+00:00"
   },
   "review_items_required": {
     "275c8bb57eebd91c": {
@@ -2081,6 +2082,70 @@
       ],
       "evidence": "검토 e9b5a5b8 의 이 항목 요구 = 코드 수정 + 반례 시험 (PRIORITY-CLOSURE-20261206 기준 선언)",
       "at": "2026-12-06T09:55:11+00:00"
+    },
+    "0349bc554e92f631": {
+      "names": [
+        "구현",
+        "표적시험"
+      ],
+      "evidence": "검토 fef781d9 의 이 항목 요구 = 코드 수정 + 반례 시험 (PRIORITY-CLOSURE-20261206 기준 선언)",
+      "at": "2026-12-06T10:22:58+00:00"
+    },
+    "c0ad0d2df62c5bc4": {
+      "names": [
+        "구현",
+        "표적시험"
+      ],
+      "evidence": "검토 e6299669 의 이 항목 요구 = 코드 수정 + 반례 시험 (PRIORITY-CLOSURE-20261206 기준 선언)",
+      "at": "2026-12-06T10:22:59+00:00"
+    },
+    "6ca33c6e8659c0e2": {
+      "names": [
+        "구현",
+        "표적시험"
+      ],
+      "evidence": "검토 9eb5a12a 의 이 항목 요구 = 코드 수정 + 반례 시험 (PRIORITY-CLOSURE-20261206 기준 선언)",
+      "at": "2026-12-06T10:22:59+00:00"
+    },
+    "a3e1464e502874f6": {
+      "names": [
+        "구현",
+        "표적시험"
+      ],
+      "evidence": "검토 9eb5a12a 의 이 항목 요구 = 코드 수정 + 반례 시험 (PRIORITY-CLOSURE-20261206 기준 선언)",
+      "at": "2026-12-06T10:23:00+00:00"
+    },
+    "476974b7b11dbac7": {
+      "names": [
+        "구현",
+        "표적시험"
+      ],
+      "evidence": "검토 9eb5a12a 의 이 항목 요구 = 코드 수정 + 반례 시험 (PRIORITY-CLOSURE-20261206 기준 선언)",
+      "at": "2026-12-06T10:23:01+00:00"
+    },
+    "e59371322f67ad70": {
+      "names": [
+        "구현",
+        "표적시험"
+      ],
+      "evidence": "검토 0bf5acf1 의 이 항목 요구 = 코드 수정 + 반례 시험 (PRIORITY-CLOSURE-20261206 기준 선언)",
+      "at": "2026-12-06T10:23:01+00:00"
+    },
+    "09f30179a04ab981": {
+      "names": [
+        "구현",
+        "증거"
+      ],
+      "evidence": "검토 30b28b22 PRIORITY-CLOSURE 항목 요구 = 분류·보고 산출물 + 기준별 증거",
+      "at": "2026-12-06T10:23:29+00:00"
+    },
+    "4c49d4e0f4f755f4": {
+      "names": [
+        "구현",
+        "증거"
+      ],
+      "evidence": "검토 30b28b22 PRIORITY-CLOSURE 항목 요구 = 분류·보고 산출물 + 기준별 증거",
+      "at": "2026-12-06T10:23:30+00:00"
     }
   },
   "review_items_criteria": {
@@ -2323,6 +2388,102 @@
         "state": "pending",
         "evidence": "",
         "at": "2026-12-06T09:55:12+00:00"
+      }
+    },
+    "0349bc554e92f631": {
+      "구현": {
+        "state": "verified",
+        "evidence": "작업 커밋 abd6da1a (검토 fef781d9 대응 · R375.md 해당 절)",
+        "at": "2026-12-06T10:22:58+00:00"
+      },
+      "표적시험": {
+        "state": "verified",
+        "evidence": "test_next_actions_persistence.py (next-actions 제자리 쓰기 제거·보류 파일 원자 보존) · 커밋 abd6da1a 의 격리 게이트 통과(R375.md 해당 절 수치)",
+        "at": "2026-12-06T10:22:58+00:00"
+      }
+    },
+    "c0ad0d2df62c5bc4": {
+      "구현": {
+        "state": "verified",
+        "evidence": "작업 커밋 271936d2 (검토 e6299669 대응 · R375.md 해당 절)",
+        "at": "2026-12-06T10:22:59+00:00"
+      },
+      "표적시험": {
+        "state": "verified",
+        "evidence": "test_next_actions_persistence.py (보류 저장 고유 ID·기준 해시 멱등 복구) · 커밋 271936d2 의 격리 게이트 통과(R375.md 해당 절 수치)",
+        "at": "2026-12-06T10:22:59+00:00"
+      }
+    },
+    "6ca33c6e8659c0e2": {
+      "구현": {
+        "state": "verified",
+        "evidence": "작업 커밋 3cfaae2f (검토 9eb5a12a 대응 · R375.md 해당 절)",
+        "at": "2026-12-06T10:23:00+00:00"
+      },
+      "표적시험": {
+        "state": "verified",
+        "evidence": "test_review_queue_r375.py (다음 실행 후보 — ChatGPT 연결 무관 로컬 원장) · 커밋 3cfaae2f 의 격리 게이트 통과(R375.md 해당 절 수치)",
+        "at": "2026-12-06T10:23:00+00:00"
+      }
+    },
+    "a3e1464e502874f6": {
+      "구현": {
+        "state": "verified",
+        "evidence": "작업 커밋 3cfaae2f (검토 9eb5a12a 대응 · R375.md 해당 절)",
+        "at": "2026-12-06T10:23:00+00:00"
+      },
+      "표적시험": {
+        "state": "verified",
+        "evidence": "test_gate_isolated.py (게이트 진행 중 같은 입력 결과 공유) · 커밋 3cfaae2f 의 격리 게이트 통과(R375.md 해당 절 수치)",
+        "at": "2026-12-06T10:23:00+00:00"
+      }
+    },
+    "476974b7b11dbac7": {
+      "구현": {
+        "state": "verified",
+        "evidence": "작업 커밋 c4f11ce3 (검토 9eb5a12a 대응 · R375.md 해당 절)",
+        "at": "2026-12-06T10:23:01+00:00"
+      },
+      "표적시험": {
+        "state": "verified",
+        "evidence": "test_r375_fifo_ack.py · test_phase17_ops_fixes.py (스풀 FIFO·ACK) · 커밋 c4f11ce3 의 격리 게이트 통과(R375.md 해당 절 수치)",
+        "at": "2026-12-06T10:23:01+00:00"
+      }
+    },
+    "e59371322f67ad70": {
+      "구현": {
+        "state": "verified",
+        "evidence": "작업 커밋 40046715 (검토 0bf5acf1 대응 · R375.md 해당 절)",
+        "at": "2026-12-06T10:23:01+00:00"
+      },
+      "표적시험": {
+        "state": "verified",
+        "evidence": "test_r375_fifo_ack.py (FIFO 막힘 표시 내구 선행·준비 예외 흐름 보존) · 커밋 40046715 의 격리 게이트 통과(R375.md 해당 절 수치)",
+        "at": "2026-12-06T10:23:02+00:00"
+      }
+    },
+    "09f30179a04ab981": {
+      "구현": {
+        "state": "verified",
+        "evidence": "R375.md «PRIORITY-CLOSURE-20261206 중간 보고 1» 절 · 보고 커밋 73de76f2 (push 완료)",
+        "at": "2026-12-06T10:23:30+00:00"
+      },
+      "증거": {
+        "state": "verified",
+        "evidence": "A~G 표(84건 합계 대조)·분류 규칙(하위 기준 기록 기준)·E 13건 커밋·시험 표 — 73de76f2",
+        "at": "2026-12-06T10:23:30+00:00"
+      }
+    },
+    "4c49d4e0f4f755f4": {
+      "구현": {
+        "state": "verified",
+        "evidence": "R375.md «PRIORITY-CLOSURE-20261206 중간 보고 1» 절 · 보고 커밋 73de76f2 (push 완료)",
+        "at": "2026-12-06T10:23:30+00:00"
+      },
+      "증거": {
+        "state": "verified",
+        "evidence": "요청 ID·기준/작업 SHA·기준별 파일·시험·ChatGPT/사용자 판단 분리 — 73de76f2 · 전체 회귀 종료 전 중간 게시",
+        "at": "2026-12-06T10:23:31+00:00"
       }
     }
   },
