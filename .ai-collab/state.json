@@ -282,7 +282,7 @@
       "reported_at": "2026-12-06T05:27:33+00:00",
       "reviewed": false,
       "items_sig": "51d8dcea58bb",
-      "report_blob": "d1ec795d36d5a585fd48b16295e8e6010ef8cdbe",
+      "report_blob": "d82e621e194ab64289f6a7cdacc2d10385d6653f",
       "report_eps": [
         {
           "path": ".ai-collab/reviews/R375.md",
@@ -293,7 +293,8 @@
       ],
       "answered": {
         ".ai-collab/reviews/R375.md": "da0cb18163cd6e5abc6db8ba79110fb8eca245e5"
-      }
+      },
+      "report_body_updated_at": "2026-12-06T05:52:41+00:00"
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -1863,7 +1864,7 @@
     "since": "2026-12-05T21:54:05+00:00"
   },
   "claims": {
-    "R375@0c0ed3991f93955d": "2026-12-06T05:27:37+00:00"
+    "R375@0c0ed3991f93955d": "2026-12-06T05:52:41+00:00"
   },
   "review_items_required": {
     "275c8bb57eebd91c": {
@@ -1993,9 +1994,9 @@
         "at": "2026-12-06T04:24:09+00:00"
       },
       "C3링크시험": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-06T04:24:09+00:00"
+        "state": "verified",
+        "evidence": "23d90d75 Windows 필수 작업(check-run 145967061023 · run 47613115922 success) pytest-skipped 주석 16줄 전체(1723자·잘림 없음)에 test_r363_e2e_sim.py:225 없음 = 러너에서 링크 시험 실행·통과 · 로컬은 권한 부족으로 SKIPPED",
+        "at": "2026-12-06T05:52:40+00:00"
       }
     }
   },
@@ -2010,6 +2011,17 @@
         "at": "2026-12-06T04:24:05+00:00"
       },
       "at": "2026-12-06T04:52:45+00:00"
+    },
+    {
+      "key": "fd67a4f1f0ef34d2",
+      "rid": "R371",
+      "criterion": "C3링크시험",
+      "from": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T04:24:09+00:00"
+      },
+      "at": "2026-12-06T05:52:40+00:00"
     }
   ]
 }
