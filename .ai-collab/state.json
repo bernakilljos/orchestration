@@ -282,7 +282,7 @@
       "reported_at": "2026-12-06T11:22:33+00:00",
       "reviewed": false,
       "items_sig": "3ecf54453150",
-      "report_blob": "de616d865013969e21d096cfdf7a6d38a7d17a0e",
+      "report_blob": "f1ff5d98bce387276cd81a3a856e2d49f75ec9ed",
       "report_eps": [
         {
           "path": ".ai-collab/reviews/R375.md",
@@ -293,7 +293,8 @@
       ],
       "answered": {
         ".ai-collab/reviews/R375.md": "13089ce5bafc3217bd5ec52ae0b54f44ca3097f1"
-      }
+      },
+      "report_body_updated_at": "2026-12-06T11:24:11+00:00"
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -1930,7 +1931,7 @@
     "since": "2026-12-05T21:54:05+00:00"
   },
   "claims": {
-    "R375@0c0ed3991f93955d": "2026-12-06T11:22:37+00:00"
+    "R375@0c0ed3991f93955d": "2026-12-06T11:24:11+00:00"
   },
   "review_items_required": {
     "275c8bb57eebd91c": {
@@ -2145,6 +2146,20 @@
       ],
       "evidence": "검토 30b28b22 PRIORITY-CLOSURE 항목 요구 = 분류·보고 산출물 + 기준별 증거",
       "at": "2026-12-06T10:23:30+00:00"
+    },
+    "b30b3fbf21ed8d0e": {
+      "names": [
+        "PNG캡처"
+      ],
+      "evidence": "원문: VISUAL PNG 는 block_screen_capture 로 차단 보고 · 우회/Hook 해제 금지",
+      "at": "2026-12-06T11:23:52+00:00"
+    },
+    "7ae27bbd7c3e42b0": {
+      "names": [
+        "독립판정"
+      ],
+      "evidence": "원문: AI 행동·과거 실패 재현 holdout 을 독립 판정",
+      "at": "2026-12-06T11:23:53+00:00"
     }
   },
   "review_items_criteria": {
@@ -2483,6 +2498,20 @@
         "state": "verified",
         "evidence": "요청 ID·기준/작업 SHA·기준별 파일·시험·ChatGPT/사용자 판단 분리 — 73de76f2 · 전체 회귀 종료 전 중간 게시",
         "at": "2026-12-06T10:23:31+00:00"
+      }
+    },
+    "b30b3fbf21ed8d0e": {
+      "PNG캡처": {
+        "state": "external_blocked",
+        "evidence": "block_screen_capture 훅이 화면 캡처를 막음 — 원문이 우회·해제 금지 · 허용 여부는 사용자 정책 결정",
+        "at": "2026-12-06T11:23:53+00:00"
+      }
+    },
+    "7ae27bbd7c3e42b0": {
+      "독립판정": {
+        "state": "external_blocked",
+        "evidence": "독립 판정 = 유료 외부 모델 호출 또는 ChatGPT 판정 필요 (next-actions «AI 행동 holdout 독립 판정(유료/외부)») · 비용 승인 범위 밖",
+        "at": "2026-12-06T11:23:53+00:00"
       }
     }
   },
