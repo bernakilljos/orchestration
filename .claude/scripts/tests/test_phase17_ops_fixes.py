@@ -1579,6 +1579,9 @@ def test_r375_ping_pong_spool_keeps_event_time_and_schema(tmp_path, monkeypatch)
     db = tmp_path / "orca.db"
     sqlite3.connect(db).close()                                             # 표 없음
     monkeypatch.setattr(m, "DB", db)
+    # 9c7a7961 Windows 필수 CI 간헐 실패(둘째 record → None): 느린 러너에서 기본 기록 예산 0.5초 안에 재생+삽입을 못 끝내면 스풀 →
+    #   이 시험은 «재생 때 발생 시각 보존» 의미 시험이라 c50b7dfd(_sdb_mod_replay)와 같이 이 적재본만 예산 5초 (정본 기본값 불변 · 시험 뒤 원복)
+    monkeypatch.setattr(m._sdb, "HOOK_DB_BUDGET_DEFAULT", 5.0)
     lock = sqlite3.connect(db, isolation_level=None)
     lock.execute("BEGIN EXCLUSIVE")
     try:
@@ -1590,9 +1593,10 @@ def test_r375_ping_pong_spool_keeps_event_time_and_schema(tmp_path, monkeypatch)
     ts = ev["ops"][0][1][0]
     assert ev["setup"] and len(ts) == 19
     time.sleep(1.1)
-    assert m.record("b.py", "d", None, "s") == 1
+    n = m.record("b.py", "d", None, "s")
+    assert n in (1, None)                    # 횟수 조회는 훅 지연 상한 0.2초(정본 설계) — 느린 러너의 미확인(None)은 허용 · 0·2+ 는 결함
     got = dict(sqlite3.connect(db).execute("SELECT path, ts FROM ping_pong_tracker"))
-    assert got["a.py"] == ts                                                # 재생돼도 발생 시각 그대로
+    assert got["a.py"] == ts and "b.py" in got                              # 재생돼도 발생 시각 그대로 · 둘째 기록도 반영
 
 
 def _t_inflight(m, db, x, eid, gen=True):
