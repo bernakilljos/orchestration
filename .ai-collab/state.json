@@ -274,27 +274,26 @@
       "items_sig": "94f8ac673544"
     },
     "R375": {
-      "head_commit": "338c8385f686beb2b1be7c3a1f46451d8fc69f7b",
-      "base_commit": "3e4a28ca",
-      "range_tip": "338c8385f686beb2b1be7c3a1f46451d8fc69f7b",
+      "head_commit": "8524041ed77846bf56cfd550d6c0650d48cb9c27",
+      "base_commit": "338c8385",
+      "range_tip": "8524041ed77846bf56cfd550d6c0650d48cb9c27",
       "status": "PARTIAL",
       "report": "reports/R375.md",
-      "reported_at": "2026-12-06T10:02:33+00:00",
+      "reported_at": "2026-12-06T11:22:33+00:00",
       "reviewed": false,
       "items_sig": "3ecf54453150",
-      "report_blob": "0784a5e916c67086de099360ba407a543dcac62b",
+      "report_blob": "de616d865013969e21d096cfdf7a6d38a7d17a0e",
       "report_eps": [
         {
           "path": ".ai-collab/reviews/R375.md",
-          "blob": "715d8fb9214c088d61cf8f519972226386352ca8",
+          "blob": "13089ce5bafc3217bd5ec52ae0b54f44ca3097f1",
           "session": "3188621148ac",
           "attempt": 0
         }
       ],
       "answered": {
-        ".ai-collab/reviews/R375.md": "715d8fb9214c088d61cf8f519972226386352ca8"
-      },
-      "report_body_updated_at": "2026-12-06T10:23:49+00:00"
+        ".ai-collab/reviews/R375.md": "13089ce5bafc3217bd5ec52ae0b54f44ca3097f1"
+      }
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -587,7 +586,7 @@
       "report_pushed_at": "2026-12-05T23:58:29+00:00"
     }
   },
-  "last_head": "338c8385f686beb2b1be7c3a1f46451d8fc69f7b",
+  "last_head": "8524041ed77846bf56cfd550d6c0650d48cb9c27",
   "seen": {
     ".ai-collab/requests/R329.md": "02f50b98f2798e1038348bd6b6b8696a3c7c6f90",
     ".ai-collab/requests/R332.md": "37119dbcac04fc796584685ce8f8186ad5144911",
@@ -620,7 +619,7 @@
     ".ai-collab/requests/R373.md": "f1529c24dfdc67a96c1ed2e4781332266c07bc5c",
     ".ai-collab/requests/R374.md": "3ca10879f47f7100057810cf1929987bc8bb7c51"
   },
-  "last_poll_hit": "2026-12-06T09:52:29+00:00",
+  "last_poll_hit": "2026-12-06T10:44:08+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -642,7 +641,7 @@
     "R351": "f8000065585ac4d6f6d5e2e8af0c3fa7e5ea5c83",
     "R353": "c839445a89b6943ee02158de3075848c1f6dd940",
     "R354": "be25922efa600c839e07676bd6e40396773dcd7b",
-    "R375": "338c8385f686beb2b1be7c3a1f46451d8fc69f7b",
+    "R375": "8524041ed77846bf56cfd550d6c0650d48cb9c27",
     "R369": "70c34eca48e5d80384a2434605540655da75f506",
     "R371": "70c34eca48e5d80384a2434605540655da75f506",
     "R366": "fadbd05b5186cc5274de92c867b7f61eae546623",
@@ -705,11 +704,11 @@
       "n": 3
     },
     ".ai-collab/reviews/R375.md": {
-      "blob": "715d8fb9214c088d61cf8f519972226386352ca8",
-      "at": "2026-12-06T10:13:28+00:00",
+      "blob": "13089ce5bafc3217bd5ec52ae0b54f44ca3097f1",
+      "at": "2026-12-06T11:08:52+00:00",
       "n": 0,
-      "first": "2026-12-06T09:52:29+00:00",
-      "wh": "338c8385f686beb2b1be7c3a1f46451d8fc69f7b",
+      "first": "2026-12-06T10:44:08+00:00",
+      "wh": "df20a135cef91d16435ef13eb2722a4381303023",
       "sid": "3188621148ac"
     }
   },
@@ -1882,7 +1881,7 @@
       "prio": "N2",
       "text": "모든 잔여 key를 A 미착수/B 개발 중/C 구현 완료 시험 대기/D 시험 완료 독립 검증 대기/E 완료 조건 충족 원장 반영 대기/F 외부 조건·사용자 승인 대기/G 중복 후보로 상호 배타적 분류하고 합계를 대조한다. ID/key, 기준별 증거 SHA·파일·로그, 차단 원인, 다음 행동, 의존성, 담당 주체를 기록한다. 중복 후보는 삭제하거나 임의 DONE하지 않는다. R354/R369/R371 장기 잔여와 R375 완료 후보 우선.",
       "first_at": "2026-12-06T10:02:37+00:00",
-      "owner": "external",
+      "owner": "claude",
       "legacy": "1ec651b40142",
       "needs_independent": true
     },
@@ -1908,7 +1907,7 @@
       "prio": "N5",
       "text": "첫 진단 및 D/E 완료 후보 증거는 전체 잔여 개발·회귀 종료를 기다리지 말고 기존 reports/R375.md에 즉시 중간 보고 및 push한다. 요청 ID/브랜치/기준·작업 SHA, 기준별 파일·함수, 환경·명령·기대/관찰·로그/CI, 실패/미실행 사유를 기록한다. 이후 개선 전후 및 실제 완료 증가를 후속 보고한다. ChatGPT 판단 필요 항목과 사용자 결정 필요 항목 분리. ChatGPT도 다음 독립 검토에서 완료 후보 검증을 우선하고 근거 없이 승인하지 않는다.",
       "first_at": "2026-12-06T10:02:37+00:00",
-      "owner": "external",
+      "owner": "claude",
       "legacy": "0ad1a8e54c64"
     }
   },
@@ -1931,7 +1930,7 @@
     "since": "2026-12-05T21:54:05+00:00"
   },
   "claims": {
-    "R375@0c0ed3991f93955d": "2026-12-06T10:23:49+00:00"
+    "R375@0c0ed3991f93955d": "2026-12-06T11:22:37+00:00"
   },
   "review_items_required": {
     "275c8bb57eebd91c": {
@@ -2586,6 +2585,22 @@
         "at": "2026-12-06T06:04:50+00:00"
       },
       "at": "2026-12-06T07:22:43+00:00"
+    },
+    {
+      "key": "09f30179a04ab981",
+      "rid": "R375",
+      "owner_from": "external",
+      "owner_to": "claude",
+      "evidence": "지시 글 안 분류 이름(«F 외부 조건·사용자 승인 대기»·«사용자 결정 필요 항목 분리») 언급에 외부 판정 정규식이 걸린 오분류 — 실제 Claude 실행 항목(73de76f2 로 수행)",
+      "at": "2026-12-06T10:24:53+00:00"
+    },
+    {
+      "key": "4c49d4e0f4f755f4",
+      "rid": "R375",
+      "owner_from": "external",
+      "owner_to": "claude",
+      "evidence": "지시 글 안 분류 이름(«F 외부 조건·사용자 승인 대기»·«사용자 결정 필요 항목 분리») 언급에 외부 판정 정규식이 걸린 오분류 — 실제 Claude 실행 항목(73de76f2 로 수행)",
+      "at": "2026-12-06T10:24:53+00:00"
     }
   ]
 }
