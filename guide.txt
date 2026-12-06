@@ -2871,3 +2871,4 @@ scheduler_only goal 33 등록 (PENDING · 수동 호출 X) · 다음 자연 사�
 - 2026-12-06 CI Linux 참고 실패 2차: test_r259 MCP 재시도 2건(가짜 claude 실행 권한 경로 오류 → os.chmod 직접) · test_approval_gate_mentions cd 상대 2건(_K84 가 Linux /tmp 를 //mp 로 망가뜨림 → 드라이브 경로만 변환) · wcwidth 0.9.6 vs 0.9.2 폭 차이(U+2630~2637)는 상태줄 FROZEN 이라 보류
 - 2026-12-06 merge-to-target: 임시 파일 소유 판정이 (장치·inode) 만 비교해 Linux inode 재사용 시 교체를 내 파일로 오판(교체 내용 설치·남의 파일 정리) → 쓰기 뒤 (장치·inode·크기·수정 시각 ns) 서명 _OWNED_SIG 를 _own_check·_own_unlink(이동 전후)에서 비교 · ctime 제외 · 서명 없으면 종전 판정
 - 2026-12-06 R375: ai-collab-report review-item-owner <ID> <키> claude|external --evidence — 외부 판정 정규식이 지시 글 안 분류 이름 언급에 걸린 오분류를 근거와 함께 정정(이력 보존)
+- 2026-12-06 R375 CLOSURE-DECISION: 외부 단서 판정을 _external_hint 로 구조화 — 분류 나열 라벨 뒤·«항목/분리/여부» 앞·인용부호 안 메타 언급은 external 로 바꾸지 않음 · 실제 차단 문장만 external · R375.md 에 완료 후보 21건 전체 key·40자리 SHA·시험 nodeid 표

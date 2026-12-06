@@ -563,15 +563,32 @@ def test_006b_owner_correction_with_evidence_and_history(tmp_path):
     """006183bb: 외부 판정 정규식이 지시 글 안의 «사용자 결정 필요» 언급에 걸려 external 로 기록된 Claude 항목 → 근거와 함께 정정 ·
     근거 없음·잘못된 값·임의 키 거부 · 이력 보존 · 정정 뒤 queue 표시 claude."""
     r = _repo(tmp_path)
-    _review(r, "R9401", "changes_requested", "# 검토\n\n## 2차 독립 검토\n- P1 보고서에 ChatGPT 판단 항목과 사용자 결정 필요 항목을 분리해 적는다\n")
+    _review(r, "R9401", "changes_requested", "# 검토\n\n## 2차 독립 검토\n- P1 대상 PC 에서 확인 후 기록하되 실제 대상이 없으면 격리된 모의 환경으로 대신 확인한다\n")
     ln = _lines(r)[0]
     k = _key(ln)
     assert "[external]" in ln                                                     # 오분류 재현
     O = lambda *a: _run(r, "review-item-owner", "R9401", k, *a)
     assert O("claude").returncode == 2 and O("nobody", "--evidence", "x").returncode == 2
     assert _run(r, "review-item-owner", "R9401", "0" * 16, "claude", "--evidence", "x").returncode == 2
-    ok = O("claude", "--evidence", "분류 이름 언급일 뿐 외부 조건 아님")
+    ok = O("claude", "--evidence", "격리 모의 fixture 로 Claude 가 직접 수행 가능 — 실제 대상 PC 불필요")
     assert ok.returncode == 0 and "담당 external → claude" in ok.stdout
     assert any(f"@{k} [claude]" in x for x in _lines(r))
     st = json.loads((r / ".ai-collab" / "state.json").read_text(encoding="utf-8"))
     assert st["review_items_history"][-1]["owner_from"] == "external" and st["review_items_history"][-1]["owner_to"] == "claude"
+
+
+def test_e117_external_hint_ignores_category_names_quotes_and_meta():
+    """e11733db: 분류 이름·메타·인용 언급만으로 external 로 바꾸지 않음 · 실제 차단 조건 문장은 external 유지 (반례 포함)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("acr_hint", Path(__file__).resolve().parents[1] / "ai-collab-report.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    meta = ["모든 잔여 key를 A 미착수/B 개발 중/E 완료 조건 충족/F 외부 조건·사용자 승인 대기/G 중복 후보로 분류",   # 30b28b22 N2
+            "ChatGPT 판단 필요 항목과 사용자 결정 필요 항목 분리",                                       # 30b28b22 N5
+            "보고에 «사용자 승인 대기» 라는 문구를 쓰지 말 것",
+            '표시 문구 "사용자 승인 필요" 를 상태 칸에 그대로 둔다']
+    real = ["P1 운영 DB 스키마 승인 후 열 추가",
+            "관리자 설치본 재설치는 사용자 승인 필요 — UAC",
+            "IFRS 대상 PC 에서 확인 후 기록"]
+    assert not any(m._external_hint(t) for t in meta), [t for t in meta if m._external_hint(t)]
+    assert all(m._external_hint(t) for t in real), [t for t in real if not m._external_hint(t)]

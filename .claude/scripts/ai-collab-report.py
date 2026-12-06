@@ -1682,6 +1682,21 @@ _EXTERNAL_HINT = re.compile(r"(사용자\s*(?:승인|결정|캡처|화면\s*캡�
                             r"운영\s*DB\s*(?:변경|스키마)\s*승인|대상\s*PC\s*에서\s*(?:확인|실측))")
 
 
+def _external_hint(text: str) -> bool:
+    """e11733db: 외부 단서 판정 — 분류 이름·메타 언급만으로 external 로 바꾸지 않음. 제외: ① 분류 나열 라벨 바로 뒤(«F 외부 조건·사용자 승인 대기»
+    처럼 앞 15자 안에 «A~G + 공백») ② 항목 종류를 말하는 경우(일치 직후 «항목»·«분리»·«여부») ③ 인용부호(«»·“”·"·') 안 · 실제 차단 조건 문장만 external."""
+    t = text or ""
+    for mt in _EXTERNAL_HINT.finditer(t):
+        before, after = t[max(0, mt.start() - 15):mt.start()], t[mt.end():mt.end() + 4].lstrip()
+        if re.search(r"(?:^|[\s/(])[A-G]\s", before) or re.match(r"(항목|분리|여부)", after):
+            continue
+        opens = sum(t[:mt.start()].count(c) for c in "«“") - sum(t[:mt.start()].count(c) for c in "»”")
+        if opens > 0 or t[:mt.start()].count('"') % 2 == 1:
+            continue
+        return True
+    return False
+
+
 def _norm_text(t: str) -> str:
     return " ".join((t or "").split())
 
@@ -1774,7 +1789,7 @@ def _review_queue(st: dict, covered=None, record: bool = True) -> list:
             k = review_item_key(rid, pr, t)
             if k not in seen and record:
                 seen[k] = {"rid": rid, "prio": pr, "text": t, "first_at": now,
-                           "owner": "external" if _EXTERNAL_HINT.search(t) else "claude", "legacy": _legacy_review_key(rid, t)}
+                           "owner": "external" if _external_hint(t) else "claude", "legacy": _legacy_review_key(rid, t)}
             if k in seen and _NEEDS_INDEP_RX.search(t) and not seen[k].get("needs_independent"):
                 seen[k]["needs_independent"] = True      # 8b0cb3e1 P0: 독립 승인 필수 key = 수동 완료 X (구조화 승인 신호만)
     out = {}
