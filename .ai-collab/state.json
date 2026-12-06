@@ -274,25 +274,25 @@
       "items_sig": "94f8ac673544"
     },
     "R375": {
-      "head_commit": "51760a6df134f05f112e9a263c7c269e82a8f6f8",
-      "base_commit": "7a030823",
-      "range_tip": "51760a6df134f05f112e9a263c7c269e82a8f6f8",
+      "head_commit": "abed30e1a1fb297dd5e2ac3bbccf6c41ab8c8eff",
+      "base_commit": "51760a6d",
+      "range_tip": "abed30e1a1fb297dd5e2ac3bbccf6c41ab8c8eff",
       "status": "PARTIAL",
       "report": "reports/R375.md",
-      "reported_at": "2026-12-06T03:24:09+00:00",
+      "reported_at": "2026-12-06T04:05:40+00:00",
       "reviewed": false,
-      "items_sig": "665f66b0cf05",
-      "report_blob": "deba8a6f9aba13522701ffa36fce01ab007e80df",
+      "items_sig": "830828b8e087",
+      "report_blob": "ffabbcdb3f61489a36cddd84a3039f0145940e64",
       "report_eps": [
         {
           "path": ".ai-collab/reviews/R375.md",
-          "blob": "3b8e029c6ac7276d9e1c9ac0f43ffd0b58e5d9d5",
+          "blob": "da0cb18163cd6e5abc6db8ba79110fb8eca245e5",
           "session": "3188621148ac",
           "attempt": 1
         }
       ],
       "answered": {
-        ".ai-collab/reviews/R375.md": "3b8e029c6ac7276d9e1c9ac0f43ffd0b58e5d9d5"
+        ".ai-collab/reviews/R375.md": "da0cb18163cd6e5abc6db8ba79110fb8eca245e5"
       }
     },
     "R369": {
@@ -586,7 +586,7 @@
       "report_pushed_at": "2026-12-05T23:58:29+00:00"
     }
   },
-  "last_head": "51760a6df134f05f112e9a263c7c269e82a8f6f8",
+  "last_head": "abed30e1a1fb297dd5e2ac3bbccf6c41ab8c8eff",
   "seen": {
     ".ai-collab/requests/R329.md": "02f50b98f2798e1038348bd6b6b8696a3c7c6f90",
     ".ai-collab/requests/R332.md": "37119dbcac04fc796584685ce8f8186ad5144911",
@@ -619,7 +619,7 @@
     ".ai-collab/requests/R373.md": "f1529c24dfdc67a96c1ed2e4781332266c07bc5c",
     ".ai-collab/requests/R374.md": "3ca10879f47f7100057810cf1929987bc8bb7c51"
   },
-  "last_poll_hit": "2026-12-06T01:45:34+00:00",
+  "last_poll_hit": "2026-12-06T03:47:22+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -641,7 +641,7 @@
     "R351": "f8000065585ac4d6f6d5e2e8af0c3fa7e5ea5c83",
     "R353": "c839445a89b6943ee02158de3075848c1f6dd940",
     "R354": "be25922efa600c839e07676bd6e40396773dcd7b",
-    "R375": "51760a6df134f05f112e9a263c7c269e82a8f6f8",
+    "R375": "abed30e1a1fb297dd5e2ac3bbccf6c41ab8c8eff",
     "R369": "70c34eca48e5d80384a2434605540655da75f506",
     "R371": "70c34eca48e5d80384a2434605540655da75f506",
     "R366": "fadbd05b5186cc5274de92c867b7f61eae546623",
@@ -704,11 +704,11 @@
       "n": 3
     },
     ".ai-collab/reviews/R375.md": {
-      "blob": "3b8e029c6ac7276d9e1c9ac0f43ffd0b58e5d9d5",
-      "at": "2026-12-06T01:45:34+00:00",
+      "blob": "da0cb18163cd6e5abc6db8ba79110fb8eca245e5",
+      "at": "2026-12-06T03:47:22+00:00",
       "n": 1,
-      "first": "2026-12-06T01:24:50+00:00",
-      "wh": "9c7a7961de04fc0dbdb46bdcf9c39bd89e64e73d",
+      "first": "2026-12-06T03:26:59+00:00",
+      "wh": "51760a6df134f05f112e9a263c7c269e82a8f6f8",
       "sid": "3188621148ac"
     }
   },
@@ -1004,7 +1004,8 @@
       "text": "`reports/R363~R369` 중 영향받은 보고서의 `head_commit`/링크를 실제 해당 구현 SHA로 갱신하고, 코드 push·격리 테스트·현장 설치·현장 삭제·사용자 목표·독립 검증을 각기 분리하라. 이미 기록된 현장 성공을 부정하거나 같은 삭제/UAC를 다시 요구하지 말 것.",
       "first_at": "2026-12-01T12:26:27+00:00",
       "owner": "claude",
-      "legacy": "d14f4d82c6f0"
+      "legacy": "d14f4d82c6f0",
+      "needs_independent": true
     },
     "9f98b07daa2fb70f": {
       "rid": "R369",
@@ -1540,7 +1541,8 @@
       "text": "웹 상세: 90차 기존 관제 재사용, 지시 ID/버전/ACK/해석 요약/실행/검증/보고/독립 판정/전파/실제 완료 연결, PC별 AUTO_DEV 버전·실제 적용·자원 추세, 프로세스 수/고아·반복 오류, 품질 근거·분모·비용·갱신시각 및 다음 행동. 화면에서 상태줄 항목의 근거를 확인 가능하게 연결(터미널 지원시 안전한 로컬 링크, 미지원 fallback). 원격 미관측 PC UNKNOWN, 로컬 loopback 보호/민감정보 제거/기존 완료 후 닫기 계약 유지. 별도 상주 엔진/중앙 수집 강제 금지.",
       "first_at": "2026-12-04T10:37:04+00:00",
       "owner": "claude",
-      "legacy": "523ca143cdaa"
+      "legacy": "523ca143cdaa",
+      "needs_independent": true
     },
     "c7b4fec5af35f57f": {
       "rid": "R375",
@@ -1676,7 +1678,8 @@
       "text": "기존 ai-collab-report/원장/큐의 동적 seen-done-reopen 계약을 사용해 모든 관련 요청의 미완료 key를 최신 리뷰·보고·실제 작업 SHA·CI·운영 증거와 대조. 기존 완료 증거가 충분한 항목은 재개발 없이 기존 정상 완료 경로로 정합화하고 독립 승인과 구현 완료를 분리. 증거 부족/실패/차단은 유지. 누락된 최신 리뷰 항목을 기존 수신 경로로 반영, 중복 key/의미 중복은 원본 추적 유지하며 연결. 원장 직접 조작·삭제·일괄 완료 금지.",
       "first_at": "2026-12-04T14:31:24+00:00",
       "owner": "claude",
-      "legacy": "460b658f1fb9"
+      "legacy": "460b658f1fb9",
+      "needs_independent": true
     },
     "ed50aa607f53fc60": {
       "rid": "R375",
@@ -1724,7 +1727,8 @@
       "text": "2 ChatGPT 선택적 협업: 연결 여부와 무관하게 기존 로컬 원장·요청·보고·소스·시험 증거를 대조하여 누락/실패/미검증을 찾고 다음 개선 방향과 실행 가능한 과제를 자체 제시·진행. 외부 검토 미사용/오프라인/오류/재연결에서도 독립 개발 계속. 자체 검증과 외부 독립 승인 상태를 구분하고 필수 외부 승인 또는 운영 승격 게이트 우회 금지. 재연결 시 동일 ID/증거 SHA로 동기화 및 중복 방지. 새 LLM/상주 서비스 강제 금지.",
       "first_at": "2026-12-05T10:32:25+00:00",
       "owner": "claude",
-      "legacy": "dbc9af58c110"
+      "legacy": "dbc9af58c110",
+      "needs_independent": true
     },
     "a3e1464e502874f6": {
       "rid": "R375",
@@ -1813,6 +1817,31 @@
       "first_at": "2026-12-06T01:30:26+00:00",
       "owner": "claude",
       "legacy": "fbba3cf4fb19"
+    },
+    "e94a469fed49cb54": {
+      "rid": "R375",
+      "prio": "P0",
+      "text": "독립 승인 신뢰: _approval_signals는 remote-tracking ref와 작업본 동일성만 검사하므로 같은 main 쓰기 권한의 CLI가 게시한 승인도 구분 못함. 기존 협업 주체의 검증 가능한 출처 및 최신 원격 판 확인을 재사용하고 확인 불가 시 수동 독립 확인 유지. 새 인증 시스템 강제 금지. cmd_review_item_done은 근거 문자열과 등록된 기준 상태만 검사하므로 독립 승인 필수 key에 기존 수동 경로로 완료 가능; 해당 key의 독립 승인 요구를 정본에서 강제하고 일반 key 호환 유지. 기준 목록이 비어 있거나 일부만 등록된 경우 임의 기준 하나로 완료/외부 대기 제외하지 않도록 원래 요구 기준의 완전성 검증. 자체 게시/오래된 ref/미등록 기준 반례.",
+      "first_at": "2026-12-06T03:32:14+00:00",
+      "owner": "claude",
+      "legacy": "a7435a307038",
+      "needs_independent": true
+    },
+    "e607d89e5db7815d": {
+      "rid": "R375",
+      "prio": "P1",
+      "text": "승인 재생: _approval_signals가 일괄 판정한 뒤 apply하므로 동일 key 블록 2개 모두 통과하여 중복 이력 가능. reopen은 기존 승인/verified 기준을 무효화하지 않아 같은 SHA의 과거 승인 재적용 가능. key별 중복/상충 거부, 재개 세대 및 승인 판 식별자 기록, 적용 직전 재검증, 이전 기준/승인 이력 보존. 실제 poll 연결 및 실패 반환 계약 검증. 원격 신호 없는 현재는 어떤 key도 승인하지 않음.",
+      "first_at": "2026-12-06T03:32:14+00:00",
+      "owner": "claude",
+      "legacy": "20ac67be2b6f"
+    },
+    "862023713fa786e7": {
+      "rid": "R375",
+      "prio": "P1",
+      "text": "Windows 실패 대응 7a030823 보고에서 의미 시험의 None 허용 및 5초 예산 변경: 실제 b.py 행·발생 시각·schema 및 최종 count 정확성을 독립 DB 조회로 확인하고 0.5초 운영 예산/스풀 ACK 계약은 별도 시험 유지. 단순 assertion 완화로 회귀 숨기지 말 것. 원인 미재현은 그대로 표시, DB 30초 연결 대기 비용 기존 과제 유지.",
+      "first_at": "2026-12-06T03:32:14+00:00",
+      "owner": "claude",
+      "legacy": "5a6ccbb3f3c1"
     }
   },
   "replan_history": [
@@ -1834,6 +1863,6 @@
     "since": "2026-12-05T21:54:05+00:00"
   },
   "claims": {
-    "R375@0c0ed3991f93955d": "2026-12-06T03:24:13+00:00"
+    "R375@0c0ed3991f93955d": "2026-12-06T04:05:44+00:00"
   }
 }
