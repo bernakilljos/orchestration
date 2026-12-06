@@ -621,7 +621,7 @@
     ".ai-collab/requests/R373.md": "f1529c24dfdc67a96c1ed2e4781332266c07bc5c",
     ".ai-collab/requests/R374.md": "3ca10879f47f7100057810cf1929987bc8bb7c51"
   },
-  "last_poll_hit": "2026-12-06T11:49:38+00:00",
+  "last_poll_hit": "2026-12-06T12:30:41+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -707,8 +707,8 @@
     },
     ".ai-collab/reviews/R375.md": {
       "blob": "24d37634549410e1cfd562ec0a83e6055d6141cd",
-      "at": "2026-12-06T11:49:38+00:00",
-      "n": 1,
+      "at": "2026-12-06T12:30:41+00:00",
+      "n": 2,
       "first": "2026-12-06T11:29:08+00:00",
       "wh": "8524041ed77846bf56cfd550d6c0650d48cb9c27",
       "sid": "3188621148ac"
@@ -2202,6 +2202,15 @@
       ],
       "evidence": "원문 요구 분리: 공통 실행 모듈 콘솔 방지 · stdout/stderr/exit/timeout 보존 · 의도적 터미널·관제·승인 창은 정상 표시",
       "at": "2026-12-06T12:22:47+00:00"
+    },
+    "148979f9252a0df7": {
+      "names": [
+        "동적admission_hysteresis",
+        "미관측UNKNOWN_하드코딩금지",
+        "웹관제표시"
+      ],
+      "evidence": "원문 요구 분리: 실측 기반 동적 admission·완화 지연/즉시 강화 · PC 하드코딩 금지·미관측 UNKNOWN · 90차 웹 관제 증분 표시",
+      "at": "2026-12-06T12:54:58+00:00"
     }
   },
   "review_items_criteria": {
@@ -2622,6 +2631,23 @@
         "state": "pending",
         "evidence": "",
         "at": "2026-12-06T12:22:48+00:00"
+      }
+    },
+    "148979f9252a0df7": {
+      "동적admission_hysteresis": {
+        "state": "verified",
+        "evidence": "8efd3ff6 admission 등급 S/A/B/C·완화 최소 유지 시간 · test_r375j_memory_admission.py 82 passed(12-06 재실행 · test_r375_8_min_hold_relax_delayed_tighten_immediate_and_grades 포함)",
+        "at": "2026-12-06T12:54:58+00:00"
+      },
+      "미관측UNKNOWN_하드코딩금지": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T12:54:58+00:00"
+      },
+      "웹관제표시": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T12:54:59+00:00"
       }
     }
   },
