@@ -621,7 +621,7 @@
     ".ai-collab/requests/R373.md": "f1529c24dfdc67a96c1ed2e4781332266c07bc5c",
     ".ai-collab/requests/R374.md": "3ca10879f47f7100057810cf1929987bc8bb7c51"
   },
-  "last_poll_hit": "2026-12-06T13:51:27+00:00",
+  "last_poll_hit": "2026-12-06T14:09:03+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -705,17 +705,17 @@
     },
     ".ai-collab/reviews/R371.md": {
       "blob": "1c8541f8fe3a2f958b54d1c1f7b8cde1902a00b4",
-      "at": "2026-12-06T13:46:01+00:00",
-      "n": 0,
+      "at": "2026-12-06T14:09:03+00:00",
+      "n": 1,
       "first": "2026-12-06T13:46:01+00:00",
       "wh": "8524041ed77846bf56cfd550d6c0650d48cb9c27",
       "sid": "3188621148ac"
     },
     ".ai-collab/reviews/R375.md": {
-      "blob": "e6371d1d6b38ccc84d1e97bbb2225762843efee6",
-      "at": "2026-12-06T13:40:04+00:00",
+      "blob": "f9b0061dbc23cafeb37407abe50aa44861e015c1",
+      "at": "2026-12-06T14:09:03+00:00",
       "n": 0,
-      "first": "2026-12-06T13:40:04+00:00",
+      "first": "2026-12-06T14:09:03+00:00",
       "wh": "8524041ed77846bf56cfd550d6c0650d48cb9c27",
       "sid": "3188621148ac"
     },
@@ -948,6 +948,16 @@
       "rid": "R375",
       "evidence": "ChatGPT 개별 독립 판정 8fedc1cd (CLOSURE-REMAINING-12-20261206 · CLOSURE-INDIVIDUAL-e59371322f67ad70 · ai-collab-approval approved · evidence_sha 8524041e · 구현·표적시험 verified · review-approvals 통과) · 자동 적용 OFF · 수동 완료 경로",
       "at": "2026-12-06T13:34:28+00:00"
+    },
+    "3c6ac8be775552d6": {
+      "rid": "R354",
+      "evidence": "사용자 결정 8645a33d 로 종결 · 명령·환경·전후SHA verified · 로그 user_accepted(상세 로그 미생성 한계)",
+      "at": "2026-12-06T14:13:38+00:00"
+    },
+    "fd67a4f1f0ef34d2": {
+      "rid": "R371",
+      "evidence": "사용자 결정 3b071ca5 로 개발 종결 · C2·C3·B3 verified(B3 설치본 872e4ddd · 중복 id 거부 실측) · B2 재부팅은 user_accepted 후속 운영 확인",
+      "at": "2026-12-06T14:13:39+00:00"
     }
   },
   "review_items_seen": {
@@ -1986,10 +1996,11 @@
       "names": [
         "명령",
         "환경",
+        "로그",
         "전후SHA"
       ],
-      "evidence": "사용자 결정 8645a33d(USER-DECISION-R354-20261206): gate 요약 stdout/stamp·명령·환경·전후 SHA 를 종결 증거로 인정 · 상세 pytest 로그 기준은 미생성 한계로 pending 보존(검증 표기 X)",
-      "at": "2026-12-06T13:51:57+00:00"
+      "evidence": "원래 요구 4개 복원 · 로그는 사용자 결정 8645a33d 로 한계 수용",
+      "at": "2026-12-06T14:13:38+00:00"
     },
     "6d00d98d5ac69c19": {
       "names": [
@@ -2303,9 +2314,9 @@
         "at": "2026-12-06T04:24:06+00:00"
       },
       "로그": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-06T06:04:57+00:00"
+        "state": "user_accepted",
+        "evidence": "사용자 결정 8645a33d USER-DECISION-R354-20261206: 기존 gate 요약 stdout/stamp 를 종결 증거로 인정 · 상세 pytest 로그 미생성 한계 보존(검증 아님 · 허위 생성 X · 재실행 X)",
+        "at": "2026-12-06T14:13:38+00:00"
       },
       "전후SHA": {
         "state": "verified",
@@ -2344,14 +2355,14 @@
     },
     "fd67a4f1f0ef34d2": {
       "B2재부팅": {
-        "state": "external_blocked",
-        "evidence": "사용자 재부팅 대기 · 원장 R470 (기준 부팅 2026-11-20 22:34 · 사용자 지시 12-06 «나중에 재부팅할게 db에 있으면 됨»)",
-        "at": "2026-12-06T04:24:09+00:00"
+        "state": "user_accepted",
+        "evidence": "사용자 결정 3b071ca5 USER-DECISION-B3-B2-20261206: R371 개발 종결 · B2 는 다음 실제 재부팅 때 SessionStart 경로로 확인·보고하는 후속 운영 확인으로 분리(강제 재부팅 X · 운영 PASS 아님)",
+        "at": "2026-12-06T14:13:39+00:00"
       },
       "B3동시요청": {
-        "state": "external_blocked",
-        "evidence": "12-06 대조: 설치본 C:/ProgramData/orca-elevated/elevated-runner.ps1 SHA256 429e9611…(=fadbd05b 11-23판) ≠ kit 5e531876 872e4ddd…(중복 id 거부 1줄 추가) · 격리 시험 test_r365_elevated_task.py 12 passed(test_r371_b3_queued_requests_and_duplicate_id 포함) · 설치본 갱신 = 관리자 Install(UAC) 필요 · 사용자 결정 3b071ca5 B3 우선",
-        "at": "2026-12-06T13:46:08+00:00"
+        "state": "verified",
+        "evidence": "12-06 22:57 관리자 Install(사용자 /approve appr-19125a42ad06 + UAC) → 설치본 elevated-runner.ps1 SHA256 872e4ddd…(=kit 5e531876) · Status source_match=true · 설치본 실측: 요청 r20261206225800-5d109daa(존재하지 않는 대상 code 3) 뒤 같은 id 재투입 → audit «중복 id 거부 (기존 결과 보존)» · outbox 해시 동일 · 격리 시험 13 passed",
+        "at": "2026-12-06T13:58:21+00:00"
       },
       "C2Stop반복": {
         "state": "verified",
@@ -3158,6 +3169,201 @@
         "at": "2026-12-06T04:24:06+00:00"
       },
       "at": "2026-12-06T13:51:57+00:00"
+    },
+    {
+      "key": "fd67a4f1f0ef34d2",
+      "rid": "R371",
+      "criterion": "B3동시요청",
+      "from": {
+        "state": "external_blocked",
+        "evidence": "12-06 대조: 설치본 C:/ProgramData/orca-elevated/elevated-runner.ps1 SHA256 429e9611…(=fadbd05b 11-23판) ≠ kit 5e531876 872e4ddd…(중복 id 거부 1줄 추가) · 격리 시험 test_r365_elevated_task.py 12 passed(test_r371_b3_queued_requests_and_duplicate_id 포함) · 설치본 갱신 = 관리자 Install(UAC) 필요 · 사용자 결정 3b071ca5 B3 우선",
+        "at": "2026-12-06T13:46:08+00:00"
+      },
+      "at": "2026-12-06T13:58:21+00:00"
+    },
+    {
+      "key": "3c6ac8be775552d6",
+      "rid": "R354",
+      "required_from": {
+        "names": [
+          "명령",
+          "환경",
+          "전후SHA"
+        ],
+        "evidence": "사용자 결정 8645a33d(USER-DECISION-R354-20261206): gate 요약 stdout/stamp·명령·환경·전후 SHA 를 종결 증거로 인정 · 상세 pytest 로그 기준은 미생성 한계로 pending 보존(검증 표기 X)",
+        "at": "2026-12-06T13:51:57+00:00"
+      },
+      "at": "2026-12-06T14:13:38+00:00"
+    },
+    {
+      "key": "3c6ac8be775552d6",
+      "rid": "R354",
+      "criterion": "로그",
+      "from": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T06:04:57+00:00"
+      },
+      "at": "2026-12-06T14:13:38+00:00"
+    },
+    {
+      "key": "fd67a4f1f0ef34d2",
+      "rid": "R371",
+      "criterion": "B2재부팅",
+      "from": {
+        "state": "external_blocked",
+        "evidence": "사용자 재부팅 대기 · 원장 R470 (기준 부팅 2026-11-20 22:34 · 사용자 지시 12-06 «나중에 재부팅할게 db에 있으면 됨»)",
+        "at": "2026-12-06T04:24:09+00:00"
+      },
+      "at": "2026-12-06T14:13:39+00:00"
     }
-  ]
+  ],
+  "review_items_groups": {
+    "원장반복해제": {
+      "rid": "R375",
+      "keys": [
+        "fb80600f19e897a3",
+        "5e8dcebbe9ffdefe"
+      ],
+      "rep": "fb80600f19e897a3",
+      "source": "af3ec81b2b82e7203f75439458087af6a10b2edc",
+      "evidence": "ChatGPT 정합화 검토 af3ec81b CLOSURE-RECONCILE-20261206 묶음표",
+      "at": "2026-12-06T14:13:19+00:00"
+    },
+    "hook실행종료": {
+      "rid": "R375",
+      "keys": [
+        "2edc2bbd42cd44f3",
+        "cfe06603e2b2c977"
+      ],
+      "rep": "2edc2bbd42cd44f3",
+      "source": "af3ec81b2b82e7203f75439458087af6a10b2edc",
+      "evidence": "ChatGPT 정합화 검토 af3ec81b CLOSURE-RECONCILE-20261206 묶음표",
+      "at": "2026-12-06T14:13:19+00:00"
+    },
+    "next-actions복구": {
+      "rid": "R375",
+      "keys": [
+        "0349bc554e92f631",
+        "c0ad0d2df62c5bc4",
+        "de48f2e0e81b470d"
+      ],
+      "rep": "0349bc554e92f631",
+      "source": "af3ec81b2b82e7203f75439458087af6a10b2edc",
+      "evidence": "ChatGPT 정합화 검토 af3ec81b CLOSURE-RECONCILE-20261206 묶음표",
+      "at": "2026-12-06T14:13:20+00:00"
+    },
+    "협업claim승인": {
+      "rid": "R375",
+      "keys": [
+        "0ba3b013ca07a1ee",
+        "e76cb853f044f5e6",
+        "215bca86a9625021",
+        "e94a469fed49cb54"
+      ],
+      "rep": "0ba3b013ca07a1ee",
+      "source": "af3ec81b2b82e7203f75439458087af6a10b2edc",
+      "evidence": "ChatGPT 정합화 검토 af3ec81b CLOSURE-RECONCILE-20261206 묶음표",
+      "at": "2026-12-06T14:13:20+00:00"
+    },
+    "검증지문": {
+      "rid": "R375",
+      "keys": [
+        "ce4fcf092c7f898a",
+        "a3e1464e502874f6",
+        "b21c61629f46b70b"
+      ],
+      "rep": "ce4fcf092c7f898a",
+      "source": "af3ec81b2b82e7203f75439458087af6a10b2edc",
+      "evidence": "ChatGPT 정합화 검토 af3ec81b CLOSURE-RECONCILE-20261206 묶음표",
+      "at": "2026-12-06T14:13:20+00:00"
+    },
+    "개발회귀분리": {
+      "rid": "R375",
+      "keys": [
+        "83ba34cc6468ff39",
+        "152e78e383eb1a15",
+        "d65df684fc4ad2fd",
+        "0a40dc55dba103e6"
+      ],
+      "rep": "83ba34cc6468ff39",
+      "source": "af3ec81b2b82e7203f75439458087af6a10b2edc",
+      "evidence": "ChatGPT 정합화 검토 af3ec81b CLOSURE-RECONCILE-20261206 묶음표",
+      "at": "2026-12-06T14:13:21+00:00"
+    },
+    "자원admission": {
+      "rid": "R375",
+      "keys": [
+        "148979f9252a0df7",
+        "8ec5eb10864db827",
+        "ac9d67bcf87381fe"
+      ],
+      "rep": "148979f9252a0df7",
+      "source": "af3ec81b2b82e7203f75439458087af6a10b2edc",
+      "evidence": "ChatGPT 정합화 검토 af3ec81b CLOSURE-RECONCILE-20261206 묶음표",
+      "at": "2026-12-06T14:13:21+00:00"
+    },
+    "AUTO_DEV": {
+      "rid": "R375",
+      "keys": [
+        "8d8435a2e36fa43d",
+        "0c626a65ae75b2e9",
+        "7d59cb7bc38b715b",
+        "4c547cb34b1aaccd"
+      ],
+      "rep": "8d8435a2e36fa43d",
+      "source": "af3ec81b2b82e7203f75439458087af6a10b2edc",
+      "evidence": "ChatGPT 정합화 검토 af3ec81b CLOSURE-RECONCILE-20261206 묶음표",
+      "at": "2026-12-06T14:13:22+00:00"
+    },
+    "원장정합화": {
+      "rid": "R375",
+      "keys": [
+        "09f30179a04ab981",
+        "2e8804e82f8b894a",
+        "ed50aa607f53fc60"
+      ],
+      "rep": "09f30179a04ab981",
+      "source": "af3ec81b2b82e7203f75439458087af6a10b2edc",
+      "evidence": "ChatGPT 정합화 검토 af3ec81b CLOSURE-RECONCILE-20261206 묶음표",
+      "at": "2026-12-06T14:13:23+00:00"
+    },
+    "화면증거": {
+      "rid": "R375",
+      "keys": [
+        "8e950af5bad95291",
+        "b30b3fbf21ed8d0e",
+        "83a1c38b52ce436f"
+      ],
+      "rep": "8e950af5bad95291",
+      "source": "af3ec81b2b82e7203f75439458087af6a10b2edc",
+      "evidence": "ChatGPT 정합화 검토 af3ec81b CLOSURE-RECONCILE-20261206 묶음표",
+      "at": "2026-12-06T14:13:23+00:00"
+    },
+    "독립판단holdout": {
+      "rid": "R375",
+      "keys": [
+        "7ae27bbd7c3e42b0",
+        "8785569513028f8d",
+        "fb767756261cadb9"
+      ],
+      "rep": "7ae27bbd7c3e42b0",
+      "source": "af3ec81b2b82e7203f75439458087af6a10b2edc",
+      "evidence": "ChatGPT 정합화 검토 af3ec81b CLOSURE-RECONCILE-20261206 묶음표",
+      "at": "2026-12-06T14:13:24+00:00"
+    },
+    "Windows-spawn": {
+      "rid": "R375",
+      "keys": [
+        "996f622c7f9e0b93",
+        "54b3547d28de11f6",
+        "791cb1066702f602",
+        "fc9d6559024bb150"
+      ],
+      "rep": "996f622c7f9e0b93",
+      "source": "af3ec81b2b82e7203f75439458087af6a10b2edc",
+      "evidence": "ChatGPT 정합화 검토 af3ec81b CLOSURE-RECONCILE-20261206 묶음표",
+      "at": "2026-12-06T14:13:25+00:00"
+    }
+  }
 }
