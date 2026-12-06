@@ -1690,3 +1690,26 @@ def test_recovery_concurrent_appends_survive_slow_fsync(env, monkeypatch):
     lines = lp.read_text(encoding="utf-8").splitlines()
     assert all(res) and len(res) == 200
     assert len(lines) == 201 and all(json.loads(x) for x in lines)
+
+
+def test_e9b5_inode_reuse_swap_detected_by_size_mtime_signature(tmp_path):
+    """e9b5a5b8 (Linux CI 원문): 지우고 바로 다시 만든 파일이 같은 inode 번호를 받으면 (장치·inode) 만으로는 교체를 못 가렸다 →
+    크기·수정 시각 서명으로 감지 · inode 재사용을 모든 플랫폼에서 흉내(신원을 새 파일 것으로 덮어씀) · 정리는 남의 파일 보존."""
+    import os
+    import time
+    m = _load()
+    p = tmp_path / ".x.tmp"
+    m._own_create(p, b"mine")
+    assert m._own_check(p)
+    p.unlink()
+    time.sleep(0.01)
+    p.write_bytes(b"EVIL-other")
+    st = os.lstat(p)
+    m._OWNED[str(p)] = (st.st_dev, st.st_ino)                       # inode 재사용 흉내 (Linux 실측 상황)
+    assert not m._own_check(p)                                        # 서명(크기·수정 시각) 불일치 = 내 파일 아님
+    m._own_unlink(p)
+    assert p.read_bytes() == b"EVIL-other"                            # 남의 파일 보존
+    q = tmp_path / ".y.tmp"
+    m._own_create(q, b"mine")
+    m._own_unlink(q)
+    assert not q.exists()                                             # 내 파일은 정상 정리 (POSIX 이동 후 재확인도 서명 일치)

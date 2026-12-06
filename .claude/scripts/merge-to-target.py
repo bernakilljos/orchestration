@@ -738,6 +738,7 @@ def _proc_lock():
 
 
 _OWNED: dict = {}   # 50차: 이 실행이 배타 생성한 임시 파일 → (장치, inode) · 정리는 이 신원이 그대로일 때만
+_OWNED_SIG: dict = {}   # e9b5a5b8: 경로 → (장치·inode·크기·수정 시각 ns) — inode 재사용 교체 감지
 
 
 _COPY_CHUNK = 1024 * 1024   # 51차: 원본 파일 복사 단위 (전체 적재 X)
@@ -784,9 +785,19 @@ def _own_create(path: Path, data: bytes = None, fsync: bool = False, src: Path =
             _write_all(fd, data)
         if fsync:
             os.fsync(fd)
+        st2 = os.fstat(fd)
+        # e9b5a5b8 (Linux CI 원문): 지우고 바로 다시 만들면 inode 번호가 재사용돼 (장치·inode) 만으로는 교체를 못 가렸다 →
+        #   쓰기 끝난 뒤 크기·수정 시각(ns)까지 서명 (변경 시각 ctime 은 이름 변경 때 바뀌어 제외)
+        _OWNED_SIG[str(path)] = (st2.st_dev, st2.st_ino, st2.st_size, st2.st_mtime_ns)
     finally:
         os.close(fd)
     return _OWNED[str(path)]
+
+
+def _sig_same(key: str, st) -> bool:
+    """e9b5a5b8: 생성 때 서명(장치·inode·크기·수정 시각)과 같은가 — 서명 기록이 없으면 종전 (장치·inode) 판정만."""
+    sig = _OWNED_SIG.get(key)
+    return sig is None or (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns) == sig
 
 
 def _own_check(path: Path) -> bool:
@@ -800,7 +811,7 @@ def _own_check(path: Path) -> bool:
         st = os.lstat(path)
     except OSError:
         return False
-    return ((st.st_dev, st.st_ino) == ident and _st.S_ISREG(st.st_mode)
+    return ((st.st_dev, st.st_ino) == ident and _sig_same(str(path), st) and _st.S_ISREG(st.st_mode)
             and not getattr(st, "st_file_attributes", 0) & 0x400 and getattr(st, "st_nlink", 1) == 1)
 
 
@@ -857,13 +868,15 @@ def _own_unlink(path: Path) -> None:
       ③ 내 것이면 격리 이름을 지움 · 남의 것이면 원래 이름으로 덮지 않고 되돌림(os.link no-clobber) — 못 되돌리면 격리 이름 그대로 남기고 기록.
       한계(정직): 비협조 프로세스가 격리 이름을 추측해 같은 순간 바꾸는 경합까지 막지는 못한다 (무작위 이름으로 창을 좁힘)."""
     ident = _OWNED.pop(str(path), None)
+    sig = _OWNED_SIG.pop(str(path), None)
     if ident is None:
         return
+    same = lambda x: (x.st_dev, x.st_ino) == ident and (sig is None or (x.st_dev, x.st_ino, x.st_size, x.st_mtime_ns) == sig)
     try:
         st = os.lstat(path)
     except OSError:
         return
-    if (st.st_dev, st.st_ino) != ident:
+    if not same(st):
         return
     if os.name == "nt":                                  # 52차 P0: 핸들 기반 신원 확인 삭제 (남의 파일 이동 없음)
         if _win_delete_if_ident(path, ident) is not None:
@@ -880,7 +893,7 @@ def _own_unlink(path: Path) -> None:
         return
     try:
         st2 = os.lstat(q)
-        mine = (st2.st_dev, st2.st_ino) == ident
+        mine = same(st2)
     except OSError:
         return
     if mine:
@@ -1122,6 +1135,8 @@ def _hardlink_ok(folder: Path) -> bool:
         ident = _own_create(a, b"x")                     # 50차: 배타 생성 · 소유 신원
         os.link(a, b)
         _OWNED[str(b)] = ident                           # 링크 = 같은 신원 (내가 만든 것)
+        if str(a) in _OWNED_SIG:                         # e9b5a5b8: 서명도 같음 (하드 링크는 크기·수정 시각 불변)
+            _OWNED_SIG[str(b)] = _OWNED_SIG[str(a)]
         ok = True
     except OSError:
         ok = False
