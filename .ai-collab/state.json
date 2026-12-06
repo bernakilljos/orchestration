@@ -621,7 +621,7 @@
     ".ai-collab/requests/R373.md": "f1529c24dfdc67a96c1ed2e4781332266c07bc5c",
     ".ai-collab/requests/R374.md": "3ca10879f47f7100057810cf1929987bc8bb7c51"
   },
-  "last_poll_hit": "2026-12-06T13:21:52+00:00",
+  "last_poll_hit": "2026-12-06T13:27:54+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -709,10 +709,10 @@
       "n": 3
     },
     ".ai-collab/reviews/R375.md": {
-      "blob": "24d37634549410e1cfd562ec0a83e6055d6141cd",
-      "at": "2026-12-06T12:30:41+00:00",
-      "n": 2,
-      "first": "2026-12-06T11:29:08+00:00",
+      "blob": "a25a3f864aef591a5329d54c550de1f34e8d7368",
+      "at": "2026-12-06T13:27:54+00:00",
+      "n": 0,
+      "first": "2026-12-06T13:27:54+00:00",
       "wh": "8524041ed77846bf56cfd550d6c0650d48cb9c27",
       "sid": "3188621148ac"
     }
@@ -922,6 +922,11 @@
       "rid": "R369",
       "evidence": "ChatGPT 개별 독립 판정 3c88aeca (CLOSURE-INDIVIDUAL-4ab26a34bf98779b · ai-collab-approval verdict approved · evidence_sha 70c34eca · CI증거없음표기·게이트로그재사용 verified · review-approvals 판정 통과) · 자동 적용 OFF 유지 · 수동 완료 경로",
       "at": "2026-12-06T13:22:18+00:00"
+    },
+    "7adefb5daf2b0c61": {
+      "rid": "R375",
+      "evidence": "ChatGPT 개별 독립 판정 ee9331af (CLOSURE-INDIVIDUAL-7adefb5daf2b0c61 · ai-collab-approval approved · evidence_sha 8524041e · 구현·표적시험 verified · review-approvals 통과) · 작업 SHA 4f952f60 · 자동 적용 OFF · 수동 완료 경로",
+      "at": "2026-12-06T13:28:24+00:00"
     }
   },
   "review_items_seen": {
@@ -1996,18 +2001,20 @@
     "de48f2e0e81b470d": {
       "names": [
         "구현",
-        "표적시험"
+        "표적시험",
+        "legacyID오류_재생중복안전"
       ],
-      "evidence": "검토 6468f2a4 의 이 항목 요구 = 코드 수정 + 반례 시험 (PRIORITY-CLOSURE-20261206 기준 선언)",
-      "at": "2026-12-06T09:54:58+00:00"
+      "evidence": "ChatGPT ee9331af 판정 보류 사유를 기준으로 추가(기존 key 유지 · 새 key 없음)",
+      "at": "2026-12-06T13:28:25+00:00"
     },
     "6c231a9e41ec4e0b": {
       "names": [
         "구현",
-        "표적시험"
+        "표적시험",
+        "동일크기시각변경_provenance"
       ],
-      "evidence": "검토 6468f2a4 의 이 항목 요구 = 코드 수정 + 반례 시험 (PRIORITY-CLOSURE-20261206 기준 선언)",
-      "at": "2026-12-06T09:54:59+00:00"
+      "evidence": "ChatGPT ee9331af 판정 보류 사유를 기준으로 추가(기존 key 유지 · 새 key 없음)",
+      "at": "2026-12-06T13:28:26+00:00"
     },
     "7adefb5daf2b0c61": {
       "names": [
@@ -2020,18 +2027,20 @@
     "f9a2bb9bac13e648": {
       "names": [
         "구현",
-        "표적시험"
+        "표적시험",
+        "CLI적용값대조"
       ],
-      "evidence": "검토 6468f2a4 의 이 항목 요구 = 코드 수정 + 반례 시험 (PRIORITY-CLOSURE-20261206 기준 선언)",
-      "at": "2026-12-06T09:55:01+00:00"
+      "evidence": "ChatGPT ee9331af 판정 보류 사유를 기준으로 추가(기존 key 유지 · 새 key 없음)",
+      "at": "2026-12-06T13:28:26+00:00"
     },
     "0ba3b013ca07a1ee": {
       "names": [
         "구현",
-        "표적시험"
+        "표적시험",
+        "작업시작heartbeat연결"
       ],
-      "evidence": "검토 6468f2a4 의 이 항목 요구 = 코드 수정 + 반례 시험 (PRIORITY-CLOSURE-20261206 기준 선언)",
-      "at": "2026-12-06T09:55:02+00:00"
+      "evidence": "ChatGPT ee9331af 판정 보류 사유를 기준으로 추가(기존 key 유지 · 새 key 없음)",
+      "at": "2026-12-06T13:28:26+00:00"
     },
     "4c2cd07f3860f466": {
       "names": [
@@ -2100,18 +2109,20 @@
     "0349bc554e92f631": {
       "names": [
         "구현",
-        "표적시험"
+        "표적시험",
+        "Windows반복_전후자원"
       ],
-      "evidence": "검토 fef781d9 의 이 항목 요구 = 코드 수정 + 반례 시험 (PRIORITY-CLOSURE-20261206 기준 선언)",
-      "at": "2026-12-06T10:22:58+00:00"
+      "evidence": "ChatGPT ee9331af 판정 보류 사유를 기준으로 추가(기존 key 유지 · 새 key 없음)",
+      "at": "2026-12-06T13:28:25+00:00"
     },
     "c0ad0d2df62c5bc4": {
       "names": [
         "구현",
-        "표적시험"
+        "표적시험",
+        "강제종료재시작_재개증거"
       ],
-      "evidence": "검토 e6299669 의 이 항목 요구 = 코드 수정 + 반례 시험 (PRIORITY-CLOSURE-20261206 기준 선언)",
-      "at": "2026-12-06T10:22:59+00:00"
+      "evidence": "ChatGPT ee9331af 판정 보류 사유를 기준으로 추가(기존 key 유지 · 새 key 없음)",
+      "at": "2026-12-06T13:28:25+00:00"
     },
     "6ca33c6e8659c0e2": {
       "names": [
@@ -2333,6 +2344,11 @@
         "state": "verified",
         "evidence": "test_next_actions_persistence.py · 커밋 4f952f60 의 격리 게이트 통과(R375.md 해당 절 수치)",
         "at": "2026-12-06T09:54:58+00:00"
+      },
+      "legacyID오류_재생중복안전": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T13:28:26+00:00"
       }
     },
     "6c231a9e41ec4e0b": {
@@ -2345,6 +2361,11 @@
         "state": "verified",
         "evidence": "test_r375_improvement_db.py · 커밋 4f952f60 의 격리 게이트 통과(R375.md 해당 절 수치)",
         "at": "2026-12-06T09:54:59+00:00"
+      },
+      "동일크기시각변경_provenance": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T13:28:26+00:00"
       }
     },
     "7adefb5daf2b0c61": {
@@ -2369,6 +2390,11 @@
         "state": "verified",
         "evidence": "test_r322_korean_report_scope.py · 커밋 4f952f60 의 격리 게이트 통과(R375.md 해당 절 수치)",
         "at": "2026-12-06T09:55:02+00:00"
+      },
+      "CLI적용값대조": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T13:28:26+00:00"
       }
     },
     "0ba3b013ca07a1ee": {
@@ -2381,6 +2407,11 @@
         "state": "verified",
         "evidence": "test_review_queue_r375.py · 커밋 4f952f60 의 격리 게이트 통과(R375.md 해당 절 수치)",
         "at": "2026-12-06T09:55:03+00:00"
+      },
+      "작업시작heartbeat연결": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T13:28:27+00:00"
       }
     },
     "4c2cd07f3860f466": {
@@ -2489,6 +2520,11 @@
         "state": "verified",
         "evidence": "test_next_actions_persistence.py (next-actions 제자리 쓰기 제거·보류 파일 원자 보존) · 커밋 abd6da1a 의 격리 게이트 통과(R375.md 해당 절 수치)",
         "at": "2026-12-06T10:22:58+00:00"
+      },
+      "Windows반복_전후자원": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T13:28:25+00:00"
       }
     },
     "c0ad0d2df62c5bc4": {
@@ -2501,6 +2537,11 @@
         "state": "verified",
         "evidence": "test_next_actions_persistence.py (보류 저장 고유 ID·기준 해시 멱등 복구) · 커밋 271936d2 의 격리 게이트 통과(R375.md 해당 절 수치)",
         "at": "2026-12-06T10:22:59+00:00"
+      },
+      "강제종료재시작_재개증거": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T13:28:25+00:00"
       }
     },
     "6ca33c6e8659c0e2": {
@@ -2814,6 +2855,84 @@
       "owner_to": "claude",
       "evidence": "지시 글 안 분류 이름(«F 외부 조건·사용자 승인 대기»·«사용자 결정 필요 항목 분리») 언급에 외부 판정 정규식이 걸린 오분류 — 실제 Claude 실행 항목(73de76f2 로 수행)",
       "at": "2026-12-06T10:24:53+00:00"
+    },
+    {
+      "key": "0349bc554e92f631",
+      "rid": "R375",
+      "required_from": {
+        "names": [
+          "구현",
+          "표적시험"
+        ],
+        "evidence": "검토 fef781d9 의 이 항목 요구 = 코드 수정 + 반례 시험 (PRIORITY-CLOSURE-20261206 기준 선언)",
+        "at": "2026-12-06T10:22:58+00:00"
+      },
+      "at": "2026-12-06T13:28:25+00:00"
+    },
+    {
+      "key": "c0ad0d2df62c5bc4",
+      "rid": "R375",
+      "required_from": {
+        "names": [
+          "구현",
+          "표적시험"
+        ],
+        "evidence": "검토 e6299669 의 이 항목 요구 = 코드 수정 + 반례 시험 (PRIORITY-CLOSURE-20261206 기준 선언)",
+        "at": "2026-12-06T10:22:59+00:00"
+      },
+      "at": "2026-12-06T13:28:25+00:00"
+    },
+    {
+      "key": "de48f2e0e81b470d",
+      "rid": "R375",
+      "required_from": {
+        "names": [
+          "구현",
+          "표적시험"
+        ],
+        "evidence": "검토 6468f2a4 의 이 항목 요구 = 코드 수정 + 반례 시험 (PRIORITY-CLOSURE-20261206 기준 선언)",
+        "at": "2026-12-06T09:54:58+00:00"
+      },
+      "at": "2026-12-06T13:28:25+00:00"
+    },
+    {
+      "key": "6c231a9e41ec4e0b",
+      "rid": "R375",
+      "required_from": {
+        "names": [
+          "구현",
+          "표적시험"
+        ],
+        "evidence": "검토 6468f2a4 의 이 항목 요구 = 코드 수정 + 반례 시험 (PRIORITY-CLOSURE-20261206 기준 선언)",
+        "at": "2026-12-06T09:54:59+00:00"
+      },
+      "at": "2026-12-06T13:28:26+00:00"
+    },
+    {
+      "key": "f9a2bb9bac13e648",
+      "rid": "R375",
+      "required_from": {
+        "names": [
+          "구현",
+          "표적시험"
+        ],
+        "evidence": "검토 6468f2a4 의 이 항목 요구 = 코드 수정 + 반례 시험 (PRIORITY-CLOSURE-20261206 기준 선언)",
+        "at": "2026-12-06T09:55:01+00:00"
+      },
+      "at": "2026-12-06T13:28:26+00:00"
+    },
+    {
+      "key": "0ba3b013ca07a1ee",
+      "rid": "R375",
+      "required_from": {
+        "names": [
+          "구현",
+          "표적시험"
+        ],
+        "evidence": "검토 6468f2a4 의 이 항목 요구 = 코드 수정 + 반례 시험 (PRIORITY-CLOSURE-20261206 기준 선언)",
+        "at": "2026-12-06T09:55:02+00:00"
+      },
+      "at": "2026-12-06T13:28:26+00:00"
     }
   ]
 }
