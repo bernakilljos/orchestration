@@ -333,6 +333,7 @@ def test_r355_mcp_refresh_retries_transient_failure(tmp_path):
         f'#!/usr/bin/env bash\nn=$(cat "{cnt.as_posix()}" 2>/dev/null || echo 0); echo $((n+1)) > "{cnt.as_posix()}"\n'
         'echo "a: x - ✔ Connected"\nif [ "$n" = 0 ]; then echo "b: y - ✗ Failed to connect"; else echo "b: y - ✔ Connected"; fi\n',
         encoding="utf-8", newline="\n")
+    _o.chmod(fake / "claude", 0o755)   # e9b5a5b8: 셸 안 chmod 경로(../../bin)가 실제 위치(../../../bin)와 달라 Linux 에선 실행 권한 없음 → 호출 0
     _s.path.insert(0, str(KIT / ".claude" / "hooks" / "prompt"))
     from _common import bash_exe
     env = {**_o.environ, "MCP_REFRESH_RETRY_SEC": "0"}
@@ -823,6 +824,7 @@ def test_r375_57_mcp_real_retry_path_persistent_failure_isolated(tmp_path):
     (fake / "claude").write_text(
         f'#!/usr/bin/env bash\nn=$(cat "{cnt.as_posix()}" 2>/dev/null || echo 0); echo $((n+1)) > "{cnt.as_posix()}"\n'
         'echo "good: x - ✔ Connected"\necho "bad: y - ✗ Failed to connect"\n', encoding="utf-8", newline="\n")
+    _o.chmod(fake / "claude", 0o755)   # e9b5a5b8: Linux 실행 권한 (셸 안 chmod 경로가 실제 위치와 달랐음)
     home = tmp_path / "home"
     home.mkdir()
     (home / ".claude.json").write_text(json.dumps({"mcpServers": {"good": {}, "bad": {}}}), encoding="utf-8")

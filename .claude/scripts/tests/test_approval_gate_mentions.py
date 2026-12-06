@@ -188,7 +188,8 @@ def test_commit_message_heredoc_mention_and_substitution():   # 2026-11-09 커�
 import pytest as _pt84
 
 _S84 = ".claude/scripts/auto-save-next-actions.py"
-_K84 = "/" + str(ROOT)[0].lower() + str(ROOT)[2:].replace(chr(92), "/")
+# e9b5a5b8: Windows 드라이브 경로만 Git Bash 형식(/c/...)으로 — Linux 의 /tmp/... 를 같은 식으로 바꿔 «//mp/...» 로 망가지던 시험 결함
+_K84 = ("/" + str(ROOT)[0].lower() + str(ROOT)[2:].replace(chr(92), "/")) if str(ROOT)[1:2] == ":" else str(ROOT)
 
 
 @_pt84.mark.parametrize("cmd,blocked", [
