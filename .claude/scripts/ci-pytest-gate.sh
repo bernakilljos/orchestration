@@ -29,6 +29,13 @@ if [ "$rc" -ne 0 ]; then
     END { if (buf != "") print buf }' | head -8 | awk '{ printf "::notice title=pytest-detail %d::%s\n", NR, $0 }'
   rm -f "$OUT.detail" 2>/dev/null
 fi
+# 2026-12-06 (R371 C3): 건너뛴 시험(-rs 의 SKIPPED 줄)을 통과·실패 무관하게 공개 주석 1건으로 — 러너에서 링크 시험 등이
+#   실제로 실행됐는지(SKIPPED 아님) 인증 없이 확인 · notice 는 step 당 10건 한도(상세 8 + 이것 1) · 3,500자에서 자름
+grep -aE '^SKIPPED ' "$OUT" 2>/dev/null | head -40 | cut -c1-240 > "$OUT.skip"
+_nskip=$(grep -acE '^SKIPPED ' "$OUT" 2>/dev/null || true)
+{ echo "[건너뜀] ${_nskip:-0}줄 (-rs 기준)"; cat "$OUT.skip"; } | sed -e 's/%/%25/g' -e 's/\r//g' \
+  | awk '{ buf = buf $0 "%0A" } END { printf "::notice title=pytest-skipped::%s\n", substr(buf, 1, 3500) }'
+rm -f "$OUT.skip" 2>/dev/null
 grep -aE '^(FAILED|ERROR) ' "$OUT" 2>/dev/null | head -7 | while IFS= read -r line; do
   echo "::error title=pytest::${line}"
 done

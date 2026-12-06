@@ -154,3 +154,26 @@ def test_bash_exe_runs_coreutils_with_scheduler_like_path():
                        capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stderr
     assert "/a" in r.stdout.splitlines()[-1] and "command not found" not in r.stdout, r.stdout
+
+
+@pytest.mark.skipif(not BASH, reason="bash 없음")
+@pytest.mark.parametrize("code", [0, 1])
+def test_skipped_tests_emitted_as_one_notice_regardless_of_result(tmp_path, code):
+    """R371 C3: -rs 의 SKIPPED 줄을 통과·실패 무관하게 공개 주석 1건(::notice title=pytest-skipped)으로 — 러너에서 링크 시험이
+    실제 실행됐는지 인증 없이 확인 · % 이스케이프 · 3,500자 상한 · notice 한도(상세 8 + 이것 1 ≤ 10) · 종료 코드 그대로."""
+    fake = tmp_path / "fake.py"
+    fake.write_text("import sys\nfor i in range(60):\n    print(f'SKIPPED [1] t{i}.py:9: 링크 권한 없음 — NOT_VERIFIED 100% ' + 'z' * 60)\n"
+                    + ("print('FAILED tests/x.py::test_a - AssertionError')\n" if code else "")
+                    + f"sys.exit({code})\n", encoding="utf-8")
+    env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTEST_CMD": f"{Path(sys.executable).as_posix()} {fake.as_posix()}"}
+    r = subprocess.run([BASH, GATE.as_posix()], capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
+    sk = [l for l in r.stdout.splitlines() if l.startswith("::notice title=pytest-skipped::")]
+    assert r.returncode == code and len(sk) == 1, r.stdout[-600:]
+    body = sk[0].split("::", 2)[2]
+    assert body.startswith("[건너뜀] 60줄") and "SKIPPED [1] t0.py:9:" in body and "100%25" in body and len(body) <= 3500
+    assert sum(l.startswith("::notice") for l in r.stdout.splitlines()) <= 10
+    empty = tmp_path / "empty.py"
+    empty.write_text("print('3 passed')\n", encoding="utf-8")
+    r2 = subprocess.run([BASH, GATE.as_posix()], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                        env={**os.environ, "PYTEST_CMD": f"{Path(sys.executable).as_posix()} {empty.as_posix()}"})
+    assert "::notice title=pytest-skipped::[건너뜀] 0줄" in r2.stdout and r2.returncode == 0    # 건너뜀 0 도 명시
