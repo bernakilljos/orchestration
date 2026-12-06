@@ -1806,6 +1806,105 @@ def cmd_review_item_criterion(rid: str, key: str, name: str, state: str, evidenc
     return 0
 
 
+_APPROVAL_RX = re.compile(r"(?ms)^```ai-collab-approval[ \t]*\n(.*?)^```[ \t]*$")
+
+
+def _approval_signals(rid: str, st: dict) -> list:
+    """c0f93818 결정 (c): 원격 검토 파일 안 구조화 승인 블록(```ai-collab-approval + JSON) 판정 → [{key, ok, why, sig}].
+    신뢰 경로 = 원격 기본 브랜치에 커밋된 검토 판(작업본 수정본 X · 작업본이 원격과 다르면 전부 거부) ·
+    필수: request_id = 파일 · verdict 정확히 "approved" · key = 이 요청의 활성 검토 항목 · evidence_sha = 40자리 실존 커밋 =
+    검토 머리 reviewed_commit = 이 요청 마지막 보고 head_commit (오래된 SHA X) · criteria = 기록된 하위 기준 전부 verified + 근거
+    (일부만 승인·자유 본문·Claude 자체 보고 = 완료 X · 전체 요청 verdict 와 별개)."""
+    ref = _remote_ref()
+    rel = f".ai-collab/reviews/{rid}.md"
+    if not ref:
+        return [{"key": "", "ok": False, "why": "원격 기본 브랜치 확인 불가"}]
+    remote = _git("show", f"{ref}:{rel}")
+    if not remote:
+        return []
+    lp = ROOT / rel
+    try:
+        local = lp.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n") if lp.is_file() else ""
+    except OSError:
+        local = ""
+    if local.strip() != remote.replace("\r\n", "\n").strip():
+        return [{"key": "", "ok": False, "why": "작업본 검토 파일이 원격 판과 다름 (원격 커밋판만 신뢰)"}]
+    fm = _frontmatter(remote) or {}
+    reviewed = str(fm.get("reviewed_commit") or "").lower()
+    head = str(((st.get("requests") or {}).get(rid) or {}).get("head_commit") or "").lower()
+    crit_all = st.get("review_items_criteria") or {}
+    out = []
+    for m in _APPROVAL_RX.finditer(remote.replace("\r\n", "\n")):
+        try:
+            sig = json.loads(m.group(1))
+        except ValueError:
+            out.append({"key": "", "ok": False, "why": "JSON 형식 오류"})
+            continue
+        if not isinstance(sig, dict):
+            out.append({"key": "", "ok": False, "why": "JSON 객체 아님"})
+            continue
+        key = str(sig.get("key") or "")
+        why = ""
+        ev = str(sig.get("evidence_sha") or "").lower()
+        crit = sig.get("criteria") if isinstance(sig.get("criteria"), dict) else {}
+        rec = crit_all.get(key) or {}
+        if sig.get("request_id") != rid:
+            why = "request_id 불일치"
+        elif sig.get("verdict") != "approved":
+            why = f"verdict 가 approved 아님 ({sig.get('verdict')!r})"
+        elif not _active_review_item(st, rid, key):
+            why = "이 요청의 활성 검토 항목 키 아님"
+        elif key in (st.get("review_items_done") or {}):
+            why = "이미 완료"
+        elif not (_SHA40.fullmatch(ev) and _full_commit(ev) == ev):
+            why = "evidence_sha 가 40자리 실존 커밋 아님"
+        elif ev != reviewed:
+            why = f"evidence_sha ≠ 검토 머리 reviewed_commit ({reviewed[:8] or '없음'})"
+        elif ev != head:
+            why = f"evidence_sha ≠ 이 요청 마지막 보고 head ({head[:8] or '없음'}) — 오래된·다른 SHA"
+        elif not crit:
+            why = "criteria 없음 (기준별 근거 필수)"
+        else:
+            bad = [n for n, c in crit.items() if not (isinstance(c, dict) and c.get("verdict") == "verified"
+                                                       and str(c.get("evidence") or "").strip())]
+            miss = sorted(set(rec) - set(crit))
+            if bad:
+                why = "기준 일부 미승인·근거 없음: " + ", ".join(sorted(bad)[:5])
+            elif miss:
+                why = "기록된 하위 기준 누락: " + ", ".join(miss[:5])
+        out.append({"key": key, "ok": not why, "why": why or "통과", "sig": sig})
+    return out
+
+
+@_locked
+def cmd_review_approvals(rid: str, apply: bool = False) -> int:
+    """(c) 승인 신호 판정 출력 · --apply 면 통과한 것만 정상 완료 경로(하위 기준 verified 기록 → review_items_done)로 연결."""
+    st = _state()
+    res = _approval_signals(rid, st)
+    if not res:
+        print(f"[ai-collab] {rid}: 구조화 승인 신호 없음")
+        return 0
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    n = 0
+    for r in res:
+        print(f"[ai-collab] {rid} 승인 신호 {r['key'] or '(키 없음)'}: {'통과' if r['ok'] else '거부'} — {r['why']}")
+        if not (apply and r["ok"]):
+            continue
+        sig, key = r["sig"], r["key"]
+        crit = st.setdefault("review_items_criteria", {}).setdefault(key, {})
+        for name, c in sig["criteria"].items():
+            crit[name] = {"state": "verified", "evidence": f"원격 승인 {sig['evidence_sha'][:8]}: {str(c.get('evidence'))[:240]}", "at": now}
+        st.setdefault("review_items_done", {})[key] = {"rid": rid, "at": now,
+                                                       "evidence": f"구조화 승인 신호 · evidence_sha {sig['evidence_sha']}"}
+        (st.get("claims") or {}).pop(f"{rid}@{key}", None)
+        st.setdefault("review_approvals", []).append({"rid": rid, "key": key, "evidence_sha": sig["evidence_sha"], "at": now})
+        n += 1
+    if n:
+        _save_state(st)
+        print(f"[ai-collab] {rid} 승인 신호 {n}건 완료 연결")
+    return 0
+
+
 @_locked
 def cmd_review_item_reopen(rid: str, key: str, reason: str) -> int:
     """57차: 재발한 같은 결함 = 명시 재개 — 완료 기록은 지우지 않고 이력(review_items_history)으로 옮긴 뒤 다시 열림."""
@@ -3050,6 +3149,8 @@ def main(argv: list) -> int:
     if op == "review-item-criterion" and len(argv) >= 5:  # c0f93818 (b): 하위 기준 상태
         opts = dict(zip(argv[5::2], argv[6::2]))
         return cmd_review_item_criterion(argv[1], argv[2], argv[3], argv[4], opts.get("--evidence", ""))
+    if op == "review-approvals" and len(argv) >= 2:      # c0f93818 (c): 구조화 승인 신호 판정 · --apply = 통과분 완료 연결
+        return cmd_review_approvals(argv[1], "--apply" in argv[2:])
     if op == "review-item-reopen" and len(argv) >= 3:    # 57차: 재발 결함 명시 재개
         opts = dict(zip(argv[3::2], argv[4::2]))
         return cmd_review_item_reopen(argv[1], argv[2], opts.get("--reason", ""))

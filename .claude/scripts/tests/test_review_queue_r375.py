@@ -406,3 +406,61 @@ def test_282e_aging_env_validation_tz_and_future(monkeypatch):
     fut = {"key": "f", "prio": "P9", "text": "t", "owner": "claude", "first_at": (now + timedelta(days=30)).isoformat()}
     rank = lambda it: m._candidates([], [("R1", [it], "")])[0][0][0]
     assert rank(naive) == 6 and rank(fut) == 9
+
+
+def test_c0f9_c_structured_approval_signal_trusted_remote_exact_sha(tmp_path):
+    """c0f93818 결정 (c): 원격 커밋판 검토의 ```ai-collab-approval JSON 만 · verdict approved · 활성 key · evidence_sha =
+    reviewed_commit = 마지막 보고 head · 기록된 하위 기준 전부 verified+근거 → --apply 로 정상 완료 · 일부 승인·오래된 SHA·
+    작업본 수정·자유 본문은 완료 X."""
+    import importlib.util
+    from test_r325_ai_collab import _origin, _push_file
+    r = _repo(tmp_path)
+    other = _origin(tmp_path, r)
+    subprocess.run(["git", "-C", str(r), "remote", "set-head", "origin", "-a"], check=True, capture_output=True)
+    assert _run(r, "report", "R1").returncode == 0
+    head = _head(r)
+    spec = importlib.util.spec_from_file_location("acr_appr", Path(__file__).resolve().parents[1] / "ai-collab-report.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    key = m.review_item_key("R1", "P1", "항목 하나 승인 대상")
+
+    def push_review(sig_json: str, reviewed=head, extra=""):
+        body = ("# 검토\n\n## 2차 독립 검토\n- P1 항목 하나 승인 대상\n" + extra +
+                ("\n```ai-collab-approval\n" + sig_json + "\n```\n" if sig_json else ""))
+        _push_file(other, ".ai-collab/reviews/R1.md",
+                   f'---\nrequest_id: "R1"\nverdict: "changes_requested"\nreviewed_commit: "{reviewed}"\n---\n' + body)
+        subprocess.run(["git", "-C", str(r), "pull", "-q", "--rebase", "origin", "main"], check=True, capture_output=True)
+
+    sig = lambda **kw: json.dumps({"request_id": "R1", "key": key, "evidence_sha": head, "verdict": "approved",
+                                   "criteria": {"코드": {"verdict": "verified", "evidence": "커밋 diff 확인"}}, **kw}, ensure_ascii=False)
+    push_review("", extra="자유 본문: 이 항목 승인합니다\n")
+    assert _run(r, "queue").returncode == 0
+    assert _run(r, "review-item-criterion", "R1", key, "코드", "pending").returncode == 0
+    assert _run(r, "review-item-criterion", "R1", key, "캡처", "pending").returncode == 0
+    a = _run(r, "review-approvals", "R1", "--apply")
+    assert "승인 신호 없음" in a.stdout                                     # 자유 본문 = 신호 아님
+    push_review(sig())
+    a = _run(r, "review-approvals", "R1", "--apply")
+    assert "기록된 하위 기준 누락: 캡처" in a.stdout                        # 일부만 승인
+    push_review(sig(criteria={"코드": {"verdict": "verified", "evidence": "x"}, "캡처": {"verdict": "pending", "evidence": "x"}}))
+    assert "기준 일부 미승인" in _run(r, "review-approvals", "R1", "--apply").stdout
+    full = {"코드": {"verdict": "verified", "evidence": "diff"}, "캡처": {"verdict": "verified", "evidence": "png 해시"}}
+    push_review(sig(criteria=full, verdict="partial"))
+    assert "approved 아님" in _run(r, "review-approvals", "R1", "--apply").stdout
+    old = subprocess.run(["git", "-C", str(r), "rev-parse", "HEAD~1"], capture_output=True, text=True).stdout.strip()
+    push_review(sig(criteria=full, evidence_sha=old), reviewed=old)
+    assert "마지막 보고 head" in _run(r, "review-approvals", "R1", "--apply").stdout   # 오래된 SHA
+    push_review(sig(criteria=full))
+    rp = r / ".ai-collab" / "reviews" / "R1.md"
+    orig = rp.read_text(encoding="utf-8")
+    rp.write_text(orig + "\n로컬 수정\n", encoding="utf-8")
+    assert "원격 판과 다름" in _run(r, "review-approvals", "R1", "--apply").stdout   # 작업본 위조 X
+    rp.write_text(orig, encoding="utf-8")
+    st = json.loads((r / ".ai-collab" / "state.json").read_text(encoding="utf-8"))
+    assert key not in (st.get("review_items_done") or {})                  # 여기까지 완료 0
+    a = _run(r, "review-approvals", "R1", "--apply")
+    assert a.returncode == 0 and "1건 완료 연결" in a.stdout, a.stdout + a.stderr
+    st = json.loads((r / ".ai-collab" / "state.json").read_text(encoding="utf-8"))
+    assert st["review_items_done"][key]["evidence"].endswith(head)
+    assert all(c["state"] == "verified" for c in st["review_items_criteria"][key].values())
+    assert "이미 완료" in _run(r, "review-approvals", "R1", "--apply").stdout
