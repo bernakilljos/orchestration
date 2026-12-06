@@ -274,25 +274,25 @@
       "items_sig": "94f8ac673544"
     },
     "R375": {
-      "head_commit": "9c7a7961de04fc0dbdb46bdcf9c39bd89e64e73d",
-      "base_commit": "5de837f0",
-      "range_tip": "9c7a7961de04fc0dbdb46bdcf9c39bd89e64e73d",
+      "head_commit": "1e5a5b83d481e5f60f56098c913d8a5881fde93e",
+      "base_commit": "9c7a7961",
+      "range_tip": "1e5a5b83d481e5f60f56098c913d8a5881fde93e",
       "status": "PARTIAL",
       "report": "reports/R375.md",
-      "reported_at": "2026-12-06T01:14:34+00:00",
+      "reported_at": "2026-12-06T02:11:00+00:00",
       "reviewed": false,
-      "items_sig": "dd510b0d2f7e",
-      "report_blob": "2c6a28ed559cdcc1af61e97d04fc1cee97da69f4",
+      "items_sig": "665f66b0cf05",
+      "report_blob": "1cbd90c62d66d331bfb58f86a62ae524470849c2",
       "report_eps": [
         {
           "path": ".ai-collab/reviews/R375.md",
-          "blob": "c53bc4b2350e9b909058c0abef1c5ce50e5695d0",
+          "blob": "3b8e029c6ac7276d9e1c9ac0f43ffd0b58e5d9d5",
           "session": "3188621148ac",
           "attempt": 1
         }
       ],
       "answered": {
-        ".ai-collab/reviews/R375.md": "c53bc4b2350e9b909058c0abef1c5ce50e5695d0"
+        ".ai-collab/reviews/R375.md": "3b8e029c6ac7276d9e1c9ac0f43ffd0b58e5d9d5"
       }
     },
     "R369": {
@@ -586,7 +586,7 @@
       "report_pushed_at": "2026-12-05T23:58:29+00:00"
     }
   },
-  "last_head": "9c7a7961de04fc0dbdb46bdcf9c39bd89e64e73d",
+  "last_head": "1e5a5b83d481e5f60f56098c913d8a5881fde93e",
   "seen": {
     ".ai-collab/requests/R329.md": "02f50b98f2798e1038348bd6b6b8696a3c7c6f90",
     ".ai-collab/requests/R332.md": "37119dbcac04fc796584685ce8f8186ad5144911",
@@ -619,7 +619,7 @@
     ".ai-collab/requests/R373.md": "f1529c24dfdc67a96c1ed2e4781332266c07bc5c",
     ".ai-collab/requests/R374.md": "3ca10879f47f7100057810cf1929987bc8bb7c51"
   },
-  "last_poll_hit": "2026-12-06T00:59:19+00:00",
+  "last_poll_hit": "2026-12-06T01:45:34+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -641,7 +641,7 @@
     "R351": "f8000065585ac4d6f6d5e2e8af0c3fa7e5ea5c83",
     "R353": "c839445a89b6943ee02158de3075848c1f6dd940",
     "R354": "be25922efa600c839e07676bd6e40396773dcd7b",
-    "R375": "9c7a7961de04fc0dbdb46bdcf9c39bd89e64e73d",
+    "R375": "1e5a5b83d481e5f60f56098c913d8a5881fde93e",
     "R369": "70c34eca48e5d80384a2434605540655da75f506",
     "R371": "70c34eca48e5d80384a2434605540655da75f506",
     "R366": "fadbd05b5186cc5274de92c867b7f61eae546623",
@@ -704,11 +704,11 @@
       "n": 3
     },
     ".ai-collab/reviews/R375.md": {
-      "blob": "c53bc4b2350e9b909058c0abef1c5ce50e5695d0",
-      "at": "2026-12-06T00:59:19+00:00",
+      "blob": "3b8e029c6ac7276d9e1c9ac0f43ffd0b58e5d9d5",
+      "at": "2026-12-06T01:45:34+00:00",
       "n": 1,
-      "first": "2026-12-06T00:38:57+00:00",
-      "wh": "5de837f0e2f025808f5116bcc0a57a75b886bf68",
+      "first": "2026-12-06T01:24:50+00:00",
+      "wh": "9c7a7961de04fc0dbdb46bdcf9c39bd89e64e73d",
       "sid": "3188621148ac"
     }
   },
@@ -1797,6 +1797,22 @@
       "first_at": "2026-12-05T21:22:59+00:00",
       "owner": "claude",
       "legacy": "3b3c89dcb6fe"
+    },
+    "4c2cd07f3860f466": {
+      "rid": "R375",
+      "prio": "P1",
+      "text": "_candidates/_aged: 바닥 1이라 지속 P0 공급 시 P9가 P1까지 올라가도 영구 기아 가능(기존 합의 목적 미충족). 필수 긴급 P0/사용자 명시 우선은 유지하되 일반 실행 가능 P0 연속 처리에 한정된 공정성 슬롯/대기 상한을 기존 planner에 적용하고 실제 무한 신규 공급 반례로 검증. AGING_DAYS/MAX 모듈 import 직접 변환은 0/음수/NaN/Inf/비숫자에서 예외 또는 잘못된 순위 가능; 기존 설정 검증 경로 재사용, 유효 범위 및 안전 기본값, 시간대/미래 시각 시험. _plan_next 실제 선택까지 확인.",
+      "first_at": "2026-12-06T01:30:26+00:00",
+      "owner": "claude",
+      "legacy": "6dccf243b2f2"
+    },
+    "144a24ccdb42cf92": {
+      "rid": "R375",
+      "prio": "P1",
+      "text": "cmd_report 원문 보존: own 필터가 빈 줄 및 생성 접두사와 같은 사용자 문장을 삭제하며 ## 제목 기반 분할은 사용자 작성 동일 제목/코드펜스 안 제목을 생성 절로 오인할 수 있음. 기존 생성 경계 식별을 명확히 하고 원문 공백/표/코드/동일 제목 보존 및 재등록 멱등성 시험. 명시 연결 0건이면 여전히 동일 번호 fallback이므로 외부 협업 요청에서 로컬 번호 충돌 재현; 검증된 기존 매핑만 허용하고 모호하면 보류. 기존 복원 12건의 원문/실제 SHA/시험 트리 대조 증거 제출.",
+      "first_at": "2026-12-06T01:30:26+00:00",
+      "owner": "claude",
+      "legacy": "fbba3cf4fb19"
     }
   },
   "replan_history": [
@@ -1818,6 +1834,6 @@
     "since": "2026-12-05T21:54:05+00:00"
   },
   "claims": {
-    "R375@0c0ed3991f93955d": "2026-12-06T01:14:37+00:00"
+    "R375@0c0ed3991f93955d": "2026-12-06T02:11:04+00:00"
   }
 }
