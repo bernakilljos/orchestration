@@ -1594,9 +1594,21 @@ def test_r375_ping_pong_spool_keeps_event_time_and_schema(tmp_path, monkeypatch)
     assert ev["setup"] and len(ts) == 19
     time.sleep(1.1)
     n = m.record("b.py", "d", None, "s")
-    assert n in (1, None)                    # 횟수 조회는 훅 지연 상한 0.2초(정본 설계) — 느린 러너의 미확인(None)은 허용 · 0·2+ 는 결함
-    got = dict(sqlite3.connect(db).execute("SELECT path, ts FROM ping_pong_tracker"))
-    assert got["a.py"] == ts and "b.py" in got                              # 재생돼도 발생 시각 그대로 · 둘째 기록도 반영
+    # 8b0cb3e1 P1: 완화로 회귀를 숨기지 않게 — 반환값과 별도로 독립 DB 조회로 행·발생 시각·스키마·최종 횟수를 정확히 검사
+    #   (0.5초 운영 예산·스풀 ACK 계약은 별도 시험 그대로: test_r375_hook_db_budget_env_validated · test_r375_spool_ack_failure_no_duplicate ·
+    #    test_r375_80_spool_starves_under_tight_hook_budget_and_drain_completes)
+    c = sqlite3.connect(db)
+    try:
+        cols = [r[1] for r in c.execute("PRAGMA table_info(ping_pong_tracker)")]
+        rows = c.execute("SELECT path, ts, hunk_hash, session_id FROM ping_pong_tracker ORDER BY path").fetchall()
+        hb = next(r[2] for r in rows if r[0] == "b.py")
+        cnt_b = c.execute("SELECT COUNT(*) FROM ping_pong_tracker WHERE path='b.py' AND hunk_hash=?", (hb,)).fetchone()[0]
+    finally:
+        c.close()
+    assert {"ts", "path", "hunk_hash", "goal_id", "session_id", "diff_preview"} <= set(cols)   # 스키마 (setup 동봉 재생)
+    assert [r[0] for r in rows] == ["a.py", "b.py"] and all(r[3] == "s" for r in rows)    # 정확히 2행 · 중복 재생 0
+    assert rows[0][1] == ts and len(rows[1][1]) == 19                                      # 재생돼도 발생 시각 그대로
+    assert cnt_b == 1 and n in (cnt_b, None)  # 반환값 = 실제 횟수(1) · 훅 지연 상한 0.2초 초과의 미확인(None)만 허용 (0·2+ = 결함)
 
 
 def _t_inflight(m, db, x, eid, gen=True):

@@ -310,6 +310,14 @@ def test_c0f9_b_criteria_states_gate_done_and_external_only_not_candidate(tmp_pa
     assert C("a b", "pending").returncode == 2                                 # 이름 형식
     assert _run(r, "review-item-criterion", "R9101", "0" * 16, "ci", "pending").returncode == 2   # 임의 키
     assert C("코드", "verified", "--evidence", "커밋 abc").returncode == 0
+    d = _run(r, "review-item-done", "R9101", k, "--evidence", "x")
+    assert d.returncode == 2 and "요구 기준 목록 미선언" in d.stderr         # 8b0cb3e1: 기준 하나로 완료 X
+    R = lambda *a: _run(r, "review-item-criteria-required", "R9101", k, *a)
+    assert R("코드,ci,캡처").returncode == 2                                  # 원문 인용 없음
+    assert R("코드,코드", "--evidence", "x").returncode == 2                  # 중복
+    assert R("코드,ci,캡처", "--evidence", "검토 원문: 코드·CI·캡처 증거").returncode == 0
+    d = _run(r, "review-item-done", "R9101", k, "--evidence", "x")
+    assert d.returncode == 2 and "요구 기준 미기록: ci, 캡처" in d.stderr
     assert C("ci", "external_blocked", "--evidence", "Actions 결과 대기").returncode == 0
     assert C("캡처", "pending").returncode == 0
     d = _run(r, "review-item-done", "R9101", k, "--evidence", "x")
@@ -319,11 +327,13 @@ def test_c0f9_b_criteria_states_gate_done_and_external_only_not_candidate(tmp_pa
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)
     base = {"key": "x", "prio": "P1", "text": "t", "first_at": "1", "owner": "claude"}
-    mk = lambda **c: dict(base, criteria={n: {"state": v} for n, v in c.items()})
+    mk = lambda **c: dict(base, criteria={n: {"state": v} for n, v in c.items()}, required=list(c))
     ids = lambda it: [c[1] for c in m._candidates([], [("R1", [it], "")])]
     assert ids(mk(a="verified", b="external_blocked", c="pending")) == ["R1@x"]   # 외부 대기 때문에 독립 작업 중단 X
     assert ids(mk(a="verified", b="external_blocked")) == []                       # 남은 것 = 외부뿐
     assert ids(mk(a="verified")) == ["R1@x"]                                       # 완료 기록 대상
+    assert ids(dict(mk(a="verified", b="external_blocked"), required=["a", "b", "c"])) == ["R1@x"]   # 요구 기준 c 미기록 = 제외 X
+    assert ids(dict(mk(a="verified", b="external_blocked"), required=[])) == ["R1@x"]                # 요구 목록 미선언 = 제외 X
     assert C("캡처", "verified", "--evidence", "캡처 파일").returncode == 0
     assert C("ci", "verified", "--evidence", "Actions 성공").returncode == 0
     assert _run(r, "review-item-done", "R9101", k, "--evidence", "전부 verified").returncode == 0
@@ -408,59 +418,119 @@ def test_282e_aging_env_validation_tz_and_future(monkeypatch):
     assert rank(naive) == 6 and rank(fut) == 9
 
 
-def test_c0f9_c_structured_approval_signal_trusted_remote_exact_sha(tmp_path):
-    """c0f93818 결정 (c): 원격 커밋판 검토의 ```ai-collab-approval JSON 만 · verdict approved · 활성 key · evidence_sha =
-    reviewed_commit = 마지막 보고 head · 기록된 하위 기준 전부 verified+근거 → --apply 로 정상 완료 · 일부 승인·오래된 SHA·
-    작업본 수정·자유 본문은 완료 X."""
+
+def _appr_env(tmp_path, item="항목 하나 승인 대상"):
     import importlib.util
-    from test_r325_ai_collab import _origin, _push_file
+    from test_r325_ai_collab import _origin
     r = _repo(tmp_path)
     other = _origin(tmp_path, r)
     subprocess.run(["git", "-C", str(r), "remote", "set-head", "origin", "-a"], check=True, capture_output=True)
     assert _run(r, "report", "R1").returncode == 0
-    head = _head(r)
     spec = importlib.util.spec_from_file_location("acr_appr", Path(__file__).resolve().parents[1] / "ai-collab-report.py")
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)
-    key = m.review_item_key("R1", "P1", "항목 하나 승인 대상")
+    return r, other, _head(r), m.review_item_key("R1", "P1", item)
 
-    def push_review(sig_json: str, reviewed=head, extra=""):
-        body = ("# 검토\n\n## 2차 독립 검토\n- P1 항목 하나 승인 대상\n" + extra +
-                ("\n```ai-collab-approval\n" + sig_json + "\n```\n" if sig_json else ""))
-        _push_file(other, ".ai-collab/reviews/R1.md",
-                   f'---\nrequest_id: "R1"\nverdict: "changes_requested"\nreviewed_commit: "{reviewed}"\n---\n' + body)
+
+def _push_review(r, other, head, item, sig_jsons=(), reviewed=None, extra="", by=None):
+    from test_r325_ai_collab import _push_file
+    body = "# 검토\n\n## 2차 독립 검토\n- P1 " + item + "\n" + extra + "".join(
+        "\n```ai-collab-approval\n" + sj + "\n```\n" for sj in sig_jsons)
+    fm = f'---\nrequest_id: "R1"\nverdict: "changes_requested"\nreviewed_commit: "{reviewed or head}"\n---\n'
+    who = by or other
+    subprocess.run(["git", "-C", str(who), "pull", "-q", "--rebase", "origin", "main"], check=True, capture_output=True)
+    _push_file(who, ".ai-collab/reviews/R1.md", fm + body)
+    if by is None:
         subprocess.run(["git", "-C", str(r), "pull", "-q", "--rebase", "origin", "main"], check=True, capture_output=True)
 
-    sig = lambda **kw: json.dumps({"request_id": "R1", "key": key, "evidence_sha": head, "verdict": "approved",
-                                   "criteria": {"코드": {"verdict": "verified", "evidence": "커밋 diff 확인"}}, **kw}, ensure_ascii=False)
-    push_review("", extra="자유 본문: 이 항목 승인합니다\n")
+
+def _sig(key, head, **kw):
+    base = {"request_id": "R1", "key": key, "evidence_sha": head, "verdict": "approved",
+            "criteria": {"코드": {"verdict": "verified", "evidence": "diff"}, "캡처": {"verdict": "verified", "evidence": "png 해시"}}}
+    return json.dumps({**base, **kw}, ensure_ascii=False)
+
+
+def _st(r):
+    return json.loads((r / ".ai-collab" / "state.json").read_text(encoding="utf-8"))
+
+
+def test_c0f9_c_structured_approval_signal_trusted_remote_exact_sha(tmp_path):
+    """c0f93818 (c) + 8b0cb3e1: 원격 커밋판 승인 블록만 · verdict approved · evidence_sha = reviewed_commit = 마지막 보고 head ·
+    요구 기준 선언·전부 verified · 자유 본문·일부 승인·오래된 SHA·작업본 위조·요구 목록 미선언 = 완료 X · 거부 = rc 3."""
+    item = "항목 하나 승인 대상"
+    r, other, head, key = _appr_env(tmp_path, item)
+    _push_review(r, other, head, item, extra="자유 본문: 이 항목 승인합니다\n")
     assert _run(r, "queue").returncode == 0
-    assert _run(r, "review-item-criterion", "R1", key, "코드", "pending").returncode == 0
-    assert _run(r, "review-item-criterion", "R1", key, "캡처", "pending").returncode == 0
-    a = _run(r, "review-approvals", "R1", "--apply")
-    assert "승인 신호 없음" in a.stdout                                     # 자유 본문 = 신호 아님
-    push_review(sig())
-    a = _run(r, "review-approvals", "R1", "--apply")
-    assert "기록된 하위 기준 누락: 캡처" in a.stdout                        # 일부만 승인
-    push_review(sig(criteria={"코드": {"verdict": "verified", "evidence": "x"}, "캡처": {"verdict": "pending", "evidence": "x"}}))
-    assert "기준 일부 미승인" in _run(r, "review-approvals", "R1", "--apply").stdout
+    assert "승인 신호 없음" in _run(r, "review-approvals", "R1", "--apply").stdout          # 자유 본문 = 신호 아님
     full = {"코드": {"verdict": "verified", "evidence": "diff"}, "캡처": {"verdict": "verified", "evidence": "png 해시"}}
-    push_review(sig(criteria=full, verdict="partial"))
-    assert "approved 아님" in _run(r, "review-approvals", "R1", "--apply").stdout
+    _push_review(r, other, head, item, [_sig(key, head)])
+    a = _run(r, "review-approvals", "R1", "--apply")
+    assert a.returncode == 3 and "요구 기준 목록 미선언" in a.stdout                       # 원래 기준 완전성 확인 불가
+    assert _run(r, "review-item-criteria-required", "R1", key, "코드,캡처,CI", "--evidence", "원문: 코드·캡처·CI").returncode == 0
+    assert "기록된 하위 기준 누락: CI" in _run(r, "review-approvals", "R1").stdout          # 일부만 승인
+    _push_review(r, other, head, item, [_sig(key, head, criteria={**full, "CI": {"verdict": "pending", "evidence": "x"}})])
+    assert "기준 일부 미승인" in _run(r, "review-approvals", "R1").stdout
+    full3 = {**full, "CI": {"verdict": "verified", "evidence": "run 링크"}}
+    _push_review(r, other, head, item, [_sig(key, head, criteria=full3, verdict="partial")])
+    assert "approved 아님" in _run(r, "review-approvals", "R1").stdout
     old = subprocess.run(["git", "-C", str(r), "rev-parse", "HEAD~1"], capture_output=True, text=True).stdout.strip()
-    push_review(sig(criteria=full, evidence_sha=old), reviewed=old)
-    assert "마지막 보고 head" in _run(r, "review-approvals", "R1", "--apply").stdout   # 오래된 SHA
-    push_review(sig(criteria=full))
+    _push_review(r, other, head, item, [_sig(key, old, criteria=full3)], reviewed=old)
+    assert "마지막 보고 head" in _run(r, "review-approvals", "R1").stdout                    # 오래된 SHA
+    _push_review(r, other, head, item, [_sig(key, head, criteria=full3)])
     rp = r / ".ai-collab" / "reviews" / "R1.md"
     orig = rp.read_text(encoding="utf-8")
     rp.write_text(orig + "\n로컬 수정\n", encoding="utf-8")
-    assert "원격 판과 다름" in _run(r, "review-approvals", "R1", "--apply").stdout   # 작업본 위조 X
+    assert "원격 판과 다름" in _run(r, "review-approvals", "R1", "--apply").stdout            # 작업본 위조 X
     rp.write_text(orig, encoding="utf-8")
-    st = json.loads((r / ".ai-collab" / "state.json").read_text(encoding="utf-8"))
-    assert key not in (st.get("review_items_done") or {})                  # 여기까지 완료 0
-    a = _run(r, "review-approvals", "R1", "--apply")
+    assert key not in (_st(r).get("review_items_done") or {})
+    a = _run(r, "queue")                                                                     # 큐 갱신(poll 연결) = 통과분 적용
     assert a.returncode == 0 and "1건 완료 연결" in a.stdout, a.stdout + a.stderr
-    st = json.loads((r / ".ai-collab" / "state.json").read_text(encoding="utf-8"))
+    st = _st(r)
     assert st["review_items_done"][key]["evidence"].endswith(head)
     assert all(c["state"] == "verified" for c in st["review_items_criteria"][key].values())
-    assert "이미 완료" in _run(r, "review-approvals", "R1", "--apply").stdout
+    assert st["review_approvals"][-1]["commit"] and st["review_approvals"][-1]["ident"]
+    a = _run(r, "review-approvals", "R1", "--apply")
+    assert a.returncode == 3 and ("이미 사용된" in a.stdout or "이미 완료" in a.stdout)        # 같은 승인 재적용 X
+
+
+def test_8b0c_self_published_duplicate_and_replay_after_reopen_rejected(tmp_path):
+    """8b0cb3e1 P0·P1: 이 작업본이 만든 커밋(같은 main 쓰기 권한 CLI)의 승인 = 자체 게시 거부 · 같은 key 블록 2개 = 전부 거부 ·
+    재개 뒤 같은 승인 블록 재적용 X(세대·이전 기준 이력 보존) · 추적 ref 가 오래되면 거부."""
+    item = "항목 둘 재생 대상"
+    r, other, head, key = _appr_env(tmp_path, item)
+    _push_review(r, other, head, item)
+    _run(r, "queue")
+    assert _run(r, "review-item-criteria-required", "R1", key, "코드,캡처", "--evidence", "원문").returncode == 0
+    _push_review(r, other, head, item, [_sig(key, head)], by=r)                              # 이 작업본이 직접 게시
+    a = _run(r, "review-approvals", "R1", "--apply")
+    assert a.returncode == 3 and "자체 게시" in a.stdout
+    _push_review(r, other, head, item, [_sig(key, head), _sig(key, head, criteria={"코드": {"verdict": "verified", "evidence": "다른"},
+                                                                                   "캡처": {"verdict": "verified", "evidence": "다른"}})])
+    assert "중복·상충" in _run(r, "review-approvals", "R1", "--apply").stdout
+    ok_sig = _sig(key, head, criteria={"코드": {"verdict": "verified", "evidence": "독립 diff 대조"},
+                                       "캡처": {"verdict": "verified", "evidence": "png sha256"}})
+    _push_review(r, other, head, item, [ok_sig])        # 같은 글을 이 작업본이 먼저 올렸다면 출처 = 자체 게시로 남음 → 다른 블록
+    from test_r325_ai_collab import _push_file
+    subprocess.run(["git", "-C", str(other), "pull", "-q", "--rebase", "origin", "main"], check=True, capture_output=True)
+    _push_file(other, "z.txt", "원격만 앞섬")                                                 # 추적 ref 오래됨 (fetch 전)
+    assert "추적 ref 가 오래됨" in _run(r, "review-approvals", "R1", "--apply").stdout
+    subprocess.run(["git", "-C", str(r), "pull", "-q", "--rebase", "origin", "main"], check=True, capture_output=True)
+    assert "1건 완료 연결" in _run(r, "review-approvals", "R1", "--apply").stdout
+    assert _run(r, "review-item-reopen", "R1", key, "--reason", "재발").returncode == 0
+    st = _st(r)
+    assert key not in (st.get("review_items_criteria") or {}) and st["review_items_gen"][key] == 1
+    assert st["review_items_history"][-1]["criteria_before"]["코드"]["state"] == "verified"   # 이전 기준 이력 보존
+    a = _run(r, "review-approvals", "R1", "--apply")
+    assert a.returncode == 3 and "재생 X" in a.stdout and key not in (_st(r).get("review_items_done") or {})
+
+
+def test_8b0c_independent_required_key_refuses_manual_done(tmp_path):
+    """8b0cb3e1 P0: 지시 글에 «독립 승인·검증·판정·확인» = 독립 승인 필수 key → 근거 문자열만으로 수동 완료 거부 · 일반 key 는 종전대로."""
+    r = _repo(tmp_path)
+    _review(r, "R9201", "changes_requested", "# 검토\n\n## 2차 독립 검토\n- P0 독립 승인 신뢰 경로 확보\n- P1 일반 항목\n")
+    lines = _lines(r)
+    ki = _key(next(ln for ln in lines if "독립 승인 신뢰" in ln))
+    kg = _key(next(ln for ln in lines if "일반 항목" in ln))
+    d = _run(r, "review-item-done", "R9201", ki, "--evidence", "커밋 abc")
+    assert d.returncode == 2 and "독립 승인 필수" in d.stderr
+    assert _run(r, "review-item-done", "R9201", kg, "--evidence", "커밋 abc").returncode == 0
