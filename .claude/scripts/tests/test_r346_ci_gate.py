@@ -94,6 +94,7 @@ def test_detail_annotation_split_under_message_limit(tmp_path):
     assert "FAILED tests/t0.py::test_0" in parts[0] and r.returncode == 1
 
 
+@pytest.mark.skipif(os.name != "nt", reason="Windows 실행기 탐색 로직 — Linux 에서 os.name 위장 시 pathlib WindowsPath 생성 불가 (3.11 은 실패 보고 단계에서 pytest 내부 오류 rc 3 로 전체 중단 · 2026-12-06 CI 원문)")
 def test_bash_exe_skips_wsl_launcher_and_honors_override(tmp_path, monkeypatch):
     """R346 후속 8: GitHub Windows 러너 실측 — ["bash",…] 가 System32\bash.exe (WSL 실행기) 로 가 'wsl.exe --install' 안내만 출력.
     정본 bash_exe 는 Windows 폴더·WindowsApps 별칭 bash 를 건너뛰고 git.exe 위치의 Git Bash 를 고른다."""
@@ -117,6 +118,7 @@ def test_bash_exe_skips_wsl_launcher_and_honors_override(tmp_path, monkeypatch):
     assert _common.bash_exe() == "X:/custom/bash.exe"            # 명시 지정 우선
 
 
+@pytest.mark.skipif(os.name != "nt", reason="Windows 실행기 탐색 로직 — Linux 에서 os.name 위장 시 pathlib WindowsPath 생성 불가 (3.11 은 실패 보고 단계에서 pytest 내부 오류 rc 3 로 전체 중단 · 2026-12-06 CI 원문)")
 def test_bash_exe_prefers_git_launcher_when_not_on_path(tmp_path, monkeypatch):
     """R354: PATH 에서 bash 를 못 찾아 git.exe 위치로 역산할 때(작업 스케줄러) usr\bin\bash.exe 를 고르면
     자기 폴더가 PATH 에 없어 dirname·grep 을 못 찾는다 (cleanup-pollution.sh 71회 실패) → Git\bin\bash.exe 런처 우선.
