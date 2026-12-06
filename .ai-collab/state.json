@@ -282,7 +282,7 @@
       "reported_at": "2026-12-06T11:22:33+00:00",
       "reviewed": false,
       "items_sig": "3ecf54453150",
-      "report_blob": "1c300a956e2d83afba53d35bb8b40e7dc500fbbe",
+      "report_blob": "67e0fa755ac8cb7047ab99f750cd7170cc11cc53",
       "report_eps": [
         {
           "path": ".ai-collab/reviews/R375.md",
@@ -294,7 +294,7 @@
       "answered": {
         ".ai-collab/reviews/R375.md": "13089ce5bafc3217bd5ec52ae0b54f44ca3097f1"
       },
-      "report_body_updated_at": "2026-12-06T11:29:54+00:00"
+      "report_body_updated_at": "2026-12-06T11:37:24+00:00"
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -1936,7 +1936,7 @@
     "since": "2026-12-05T21:54:05+00:00"
   },
   "claims": {
-    "R375@0c0ed3991f93955d": "2026-12-06T11:29:54+00:00"
+    "R375@0c0ed3991f93955d": "2026-12-06T11:37:24+00:00"
   },
   "review_items_required": {
     "275c8bb57eebd91c": {
