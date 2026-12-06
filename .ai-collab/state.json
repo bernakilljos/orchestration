@@ -274,15 +274,15 @@
       "items_sig": "94f8ac673544"
     },
     "R375": {
-      "head_commit": "ab46532955645e56a6d9af236e4bfba8cdee3cfe",
-      "base_commit": "394be4da",
-      "range_tip": "ab46532955645e56a6d9af236e4bfba8cdee3cfe",
+      "head_commit": "efdffea9330e1280aefbc7d4f59e2c0a0ad0fce9",
+      "base_commit": "ab465329",
+      "range_tip": "efdffea9330e1280aefbc7d4f59e2c0a0ad0fce9",
       "status": "PARTIAL",
       "report": "reports/R375.md",
-      "reported_at": "2026-12-06T06:58:38+00:00",
+      "reported_at": "2026-12-06T07:56:42+00:00",
       "reviewed": false,
-      "items_sig": "51d8dcea58bb",
-      "report_blob": "c00129b7c631301e485bd094decafd931a2fa2ec",
+      "items_sig": "3ecf54453150",
+      "report_blob": "aed8b8af70eade440796ba83b5a1d09f875dd45a",
       "report_eps": [
         {
           "path": ".ai-collab/reviews/R375.md",
@@ -293,8 +293,7 @@
       ],
       "answered": {
         ".ai-collab/reviews/R375.md": "0c077f9e10dcbc1f8a6dd3b440746a4ef69e9f31"
-      },
-      "report_body_updated_at": "2026-12-06T07:22:44+00:00"
+      }
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -587,7 +586,7 @@
       "report_pushed_at": "2026-12-05T23:58:29+00:00"
     }
   },
-  "last_head": "ab46532955645e56a6d9af236e4bfba8cdee3cfe",
+  "last_head": "efdffea9330e1280aefbc7d4f59e2c0a0ad0fce9",
   "seen": {
     ".ai-collab/requests/R329.md": "02f50b98f2798e1038348bd6b6b8696a3c7c6f90",
     ".ai-collab/requests/R332.md": "37119dbcac04fc796584685ce8f8186ad5144911",
@@ -642,7 +641,7 @@
     "R351": "f8000065585ac4d6f6d5e2e8af0c3fa7e5ea5c83",
     "R353": "c839445a89b6943ee02158de3075848c1f6dd940",
     "R354": "be25922efa600c839e07676bd6e40396773dcd7b",
-    "R375": "ab46532955645e56a6d9af236e4bfba8cdee3cfe",
+    "R375": "efdffea9330e1280aefbc7d4f59e2c0a0ad0fce9",
     "R369": "70c34eca48e5d80384a2434605540655da75f506",
     "R371": "70c34eca48e5d80384a2434605540655da75f506",
     "R366": "fadbd05b5186cc5274de92c867b7f61eae546623",
@@ -1872,7 +1871,7 @@
     "since": "2026-12-05T21:54:05+00:00"
   },
   "claims": {
-    "R375@0c0ed3991f93955d": "2026-12-06T07:22:44+00:00"
+    "R375@0c0ed3991f93955d": "2026-12-06T07:56:45+00:00"
   },
   "review_items_required": {
     "275c8bb57eebd91c": {
