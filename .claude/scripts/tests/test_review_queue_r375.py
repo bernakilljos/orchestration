@@ -557,3 +557,21 @@ def test_a590_queue_display_marks_criteria_external_only(tmp_path):
     assert C("b", "external_blocked", "--evidence", "사용자 세션 필요").returncode == 0
     ln = next(ln for ln in _lines(r) if f"@{k}" in ln)
     assert "[external·하위 기준]" in ln
+
+
+def test_006b_owner_correction_with_evidence_and_history(tmp_path):
+    """006183bb: 외부 판정 정규식이 지시 글 안의 «사용자 결정 필요» 언급에 걸려 external 로 기록된 Claude 항목 → 근거와 함께 정정 ·
+    근거 없음·잘못된 값·임의 키 거부 · 이력 보존 · 정정 뒤 queue 표시 claude."""
+    r = _repo(tmp_path)
+    _review(r, "R9401", "changes_requested", "# 검토\n\n## 2차 독립 검토\n- P1 보고서에 ChatGPT 판단 항목과 사용자 결정 필요 항목을 분리해 적는다\n")
+    ln = _lines(r)[0]
+    k = _key(ln)
+    assert "[external]" in ln                                                     # 오분류 재현
+    O = lambda *a: _run(r, "review-item-owner", "R9401", k, *a)
+    assert O("claude").returncode == 2 and O("nobody", "--evidence", "x").returncode == 2
+    assert _run(r, "review-item-owner", "R9401", "0" * 16, "claude", "--evidence", "x").returncode == 2
+    ok = O("claude", "--evidence", "분류 이름 언급일 뿐 외부 조건 아님")
+    assert ok.returncode == 0 and "담당 external → claude" in ok.stdout
+    assert any(f"@{k} [claude]" in x for x in _lines(r))
+    st = json.loads((r / ".ai-collab" / "state.json").read_text(encoding="utf-8"))
+    assert st["review_items_history"][-1]["owner_from"] == "external" and st["review_items_history"][-1]["owner_to"] == "claude"

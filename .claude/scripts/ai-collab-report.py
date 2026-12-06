@@ -2001,6 +2001,34 @@ def _approval_signals(rid: str, st: dict) -> list:
 
 
 @_locked
+def cmd_review_item_owner(rid: str, key: str, owner: str, evidence: str) -> int:
+    """006183bb 결함: 외부 판정 정규식이 지시 글 안의 분류 이름(«사용자 승인 대기»·«사용자 결정 필요» 등 언급)에 걸려 Claude 실행 항목을
+    external 로 기록 → 근거와 함께 담당 주체 정정 (claude|external) · 열린 활성 key 만 · 이전 값은 이력에 보존."""
+    if owner not in ("claude", "external"):
+        print(f"[ai-collab] 담당은 claude|external: {owner!r}", file=sys.stderr)
+        return 2
+    if not evidence.strip():
+        print("[ai-collab] 정정 근거(--evidence) 필수", file=sys.stderr)
+        return 2
+    st = _state()
+    v = _active_review_item(st, rid, key)
+    if not v or key in (st.get("review_items_done") or {}):
+        print(f"[ai-collab] {rid} 의 열린 활성 검토 항목 키가 아님: {key}", file=sys.stderr)
+        return 2
+    old = v.get("owner")
+    if old == owner:
+        print(f"[ai-collab] {key} 담당 이미 {owner}")
+        return 0
+    st.setdefault("review_items_history", []).append({"key": key, "rid": rid, "owner_from": old, "owner_to": owner,
+                                                      "evidence": evidence[:300],
+                                                      "at": datetime.now(timezone.utc).isoformat(timespec="seconds")})
+    st["review_items_seen"][key]["owner"] = owner
+    _save_state(st)
+    print(f"[ai-collab] {rid} 검토 항목 {key} 담당 {old} → {owner}")
+    return 0
+
+
+@_locked
 def cmd_review_item_criteria_required(rid: str, key: str, names_csv: str, evidence: str) -> int:
     """8b0cb3e1 P0: key 의 원래 요구 기준 목록 선언 — 원문 인용(--evidence) 필수 · 이름 형식 검증 · 바꾸면 이전 목록 이력 보존."""
     names = [n.strip() for n in (names_csv or "").split(",") if n.strip()]
@@ -3349,6 +3377,9 @@ def main(argv: list) -> int:
     if op == "review-item-criterion" and len(argv) >= 5:  # c0f93818 (b): 하위 기준 상태
         opts = dict(zip(argv[5::2], argv[6::2]))
         return cmd_review_item_criterion(argv[1], argv[2], argv[3], argv[4], opts.get("--evidence", ""))
+    if op == "review-item-owner" and len(argv) >= 4:     # 006183bb: 외부 판정 오분류 정정 (근거 필수 · 이력 보존)
+        opts = dict(zip(argv[4::2], argv[5::2]))
+        return cmd_review_item_owner(argv[1], argv[2], argv[3], opts.get("--evidence", ""))
     if op == "review-item-criteria-required" and len(argv) >= 4:   # 8b0cb3e1 P0: 원래 요구 기준 목록
         opts = dict(zip(argv[4::2], argv[5::2]))
         return cmd_review_item_criteria_required(argv[1], argv[2], argv[3], opts.get("--evidence", ""))
