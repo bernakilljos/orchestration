@@ -778,13 +778,35 @@ def test_0600_key_level_scope_closure_accepts_mismatched_criterion_names(tmp_pat
     quote = remote_commit(f"\n## USER-DECISION-G\n> N3 `{k}`: 범위 종결 (다른 글 인용)\n", "quoted")
     other_sec = remote_commit(f"\n## USER-DECISION-H\n- 결정 요약\n## 일반 메모\n- N3 `{k}`: 범위 종결\n", "other section")
     prefix = remote_commit(f"\n## USER-DECISION-I\n- N3 `{k[:8]}`: 범위 종결\n", "prefix only")
+    real = remote_commit(f"\n## USER-DECISION-R\n- N3 `{k}`: R340/R344 성능·비용 실측은 추후 별도 기존 큐에서 관리(미검증 유지). "
+                         f"HWPX/외부 의존 검증은 R354 일반 개발 종결 조건에서 제외하며 기존 증거와 타 요청의 독립 상태는 보존한다. "
+                         f"사용자 범위 조정으로 R354 잔여 종결 처리하되 기술 검증 PASS로 위장하지 말라.\n", "real 23731629 shape")
+    longer = remote_commit(f"\n## USER-DECISION-L\n- N3 `{k}ab`: 범위 종결\n", "longer key collision")
     ok = remote_commit(f"\n## USER-DECISION-D\n- N3 `{k}`: 사용자 범위 조정으로 잔여 종결 처리 (기술 PASS 아님)\n", "key closure")
     C = lambda n, ev: _run(r, "review-item-criterion", "R9502", k, n, "user_accepted", "--evidence", ev).returncode
     assert C("R340R344비용", f"결정 {no_close[:8]}") == 2
     assert C("R340R344비용", f"결정 {other_line[:8]}") == 2
     assert C("R340R344비용", f"결정 {split[:8]}") == 2
-    for bad in (neg1, neg2, quote, other_sec, prefix):                                    # ca613eb9: 부정·인용·다른 절·앞자리만
+    assert C("R347HWPX", f"결정 {real[:8]}") == 0                                          # 1a533778: 실제 결정 형태(설명 구절의 부정) = 수용
+    for bad in (neg1, neg2, quote, other_sec, prefix, longer):                            # ca613eb9: 부정·인용·다른 절·앞자리만 · 더 긴 key
         assert C("R340R344비용", f"결정 {bad[:8]}") == 2, bad
     assert C("표적시험", f"결정 {ok[:8]}") == 2                                              # 시험 기준은 종결 문구로도 수용 불가
     assert C("R340R344비용", f"결정 {ok[:8]}") == 0
     assert C("외부BLOCKED관리", f"결정 {ok[:8]}") == 0
+
+
+def test_1a53_scope_closure_clause_and_explicit_field():
+    """1a533778: 부정은 «종결» 이 든 구절 안에서만 판정 · 명시 결정 필드 우선 (필드 값 부정 = 거부)."""
+    import importlib.util
+    p = Path(__file__).resolve().parents[1] / "ai-collab-report.py"
+    spec = importlib.util.spec_from_file_location("acr_scope", p)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    f = m._scope_closure_affirmed
+    assert f("사용자 범위 조정으로 R354 잔여 종결 처리하되 기술 검증 PASS로 위장하지 말라.")
+    assert f("HWPX 검증은 종결 조건에서 제외하며 기존 증거는 보존한다.")
+    assert not f("종결 금지") and not f("종결하지 말라") and not f("이 항목 종결 처리는 금지")
+    assert not f("범위 제외 안 함") and not f("종결 보류")
+    assert f("- 결정: 범위 종결 · 설명: 다른 것은 하지 말라") and not f("- 결정: 종결 보류 · 설명: 범위 종결")
+    rx = m._key_token_rx("6d00d98d5ac69c19")
+    assert rx.search("`6d00d98d5ac69c19`") and not rx.search("6d00d98d5ac69c19ab") and not rx.search("aa6d00d98d5ac69c19")

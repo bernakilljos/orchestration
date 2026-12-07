@@ -1884,16 +1884,40 @@ def _user_decision_commit(evidence: str, rid: str = "", key: str = "", name: str
         #   (기준 이름이 원장 표기와 달라 N3 가 막히던 것 · 보안·시험·독립 승인 기준·needs_independent 거부는 호출부에서 그대로)
         #   ca613eb9 P0 보강: 같은 USER-DECISION 절 안(절 머리 ~ 다음 ## 전)의 줄만 · 전체 key(16자리) · 인용(>) 줄 제외 ·
         #   «종결 금지»·«종결하지 말라»·«범위 제외 안 함» 같은 부정 뒤따름 거부 · 같은 줄에 부정 단어(금지·말라·않·불가·보류) 있으면 거부
+        #   1a533778: 부정 판정을 줄 전체가 아니라 «종결» 이 든 구절 안에서만 (설명 구절의 «위장하지 말라» 가 정상 결정을 막던 회귀) ·
+        #   정확한 key 토큰(앞뒤 16진 아님) · 명시 결정 필드(결정: 종결 / 결정=범위 제외) 우선
         sec = False
+        key_rx = _key_token_rx(key)
         for ln in added:
             if ln.startswith("## "):
                 sec = "USER-DECISION" in ln
                 continue
-            if (sec and key in ln and not ln.lstrip().startswith(">")
-                    and re.search(r"(?:종결|범위\s*제외)(?!\s*(?:금지|하지|않|말|불가|보류|안\s*함))", ln)
-                    and not re.search(r"금지|말라|말 것|않는다|않음|불가|보류", ln)):
+            if not sec or ln.lstrip().startswith(">") or not key_rx.search(ln):
+                continue
+            if _scope_closure_affirmed(ln):
                 return full
     return ""
+
+
+_CLOSE_RX = re.compile(r"종결|범위\s*제외")
+_NEG_RX = re.compile(r"금지|하지\s*(?:말|않)|말라|말\s*것|않는다|않음|않고|불가|보류|안\s*함|하지\s*마")
+
+
+def _scope_closure_affirmed(line: str) -> bool:
+    """1a533778: 사용자 결정 한 줄이 그 key 의 범위 종결을 긍정하는가 — ① 명시 필드 `결정: 종결`·`결정=범위 제외` (필드 값에 부정 없음)
+    ② 없으면 구절(마침표·;·하되·하며·이고·이며·지만) 단위로 나눠 «종결/범위 제외» 가 든 구절 중 부정 없는 것이 하나라도 있으면 긍정 ·
+    다른 구절(설명)의 부정은 무관 · 종결 구절 자체가 부정이면 거부 (fail-closed)."""
+    m = re.search(r"결정\s*[:=]\s*([^·;|]+)", line)
+    if m:
+        val = m.group(1)
+        return bool(_CLOSE_RX.search(val)) and not _NEG_RX.search(val)
+    parts = re.split(r"[.;。]|\s*(?:하되|하며|이고|이며|지만|으나)\s*", line)
+    return any(_CLOSE_RX.search(p) and not _NEG_RX.search(p) for p in parts)
+
+
+def _key_token_rx(key: str):
+    """1a533778: 정확한 key 토큰 정규식 — 앞뒤가 16진 문자가 아닐 때만 일치 (더 긴 key 의 일부·접두 충돌 거부)."""
+    return re.compile(r"(?<![0-9a-fA-F])" + re.escape(key) + r"(?![0-9a-fA-F])")
 
 
 @_locked
