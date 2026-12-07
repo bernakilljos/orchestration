@@ -721,3 +721,63 @@ def test_556e_wait_backs_off_on_remote_failures_instead_of_exiting(monkeypatch):
     monkeypatch.setattr(_t, "sleep", lambda s: slept.append(s))
     assert m._wait_loop(10.0, 10 ** 6, _t.time(), "s") == 0
     assert slept == [10.0, 20.0, 40.0, 40.0]
+
+
+def test_0600_decision_pending_not_candidate_switches_to_independent_immediately():
+    """06004195 반례: A = 독립 승인 필수·기준 전부 verified(판정 대기) 이고 claim 활성(방금 기록) · B = pending 기준(실행 가능) · 원격 새 커밋 없음 →
+    A 고착 6시간을 기다리지 않고 즉시 B 선택(이유 = 이전 후보 사라짐) · A 는 후보·판정 재요청 대상 아님 · 외부 대기와 구분해 표시."""
+    import importlib.util
+    from datetime import datetime, timezone
+    p = Path(__file__).resolve().parents[1] / "ai-collab-report.py"
+    spec = importlib.util.spec_from_file_location("acr_decwait", p)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    m._save_state_quiet = lambda st, why: True
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    a = {"key": "a", "prio": "P0", "text": "A", "first_at": "1", "owner": "claude", "needs_independent": True, "required": ["구현", "시험"],
+         "criteria": {"구현": {"state": "verified"}, "시험": {"state": "user_accepted"}}}
+    b = {"key": "b", "prio": "P2", "text": "B", "first_at": "2", "owner": "claude", "required": ["측정"],
+         "criteria": {"측정": {"state": "pending"}}}
+    e = {"key": "e", "prio": "P1", "text": "E", "first_at": "0", "owner": "claude", "required": ["외부"],
+         "criteria": {"외부": {"state": "external_blocked"}}}
+    assert m._decision_pending(a) and not m._decision_pending(b) and not m._decision_pending(e)
+    assert not m._decision_pending({"needs_independent": True, "required": ["x", "y"], "criteria": {"x": {"state": "verified"}}})   # 요구 기준 미기록 = 판정 대기 아님
+    assert not m._decision_pending(dict(a, needs_independent=False))                     # 독립 승인 불필요 = 내가 닫을 완료 기록 대상(후보 유지)
+    st = {"next_candidate": {"id": "R1@a", "since": now}, "claims": {"R1@a": now}}       # A 가 이전 후보·claim 활성
+    out = m._plan_next(st, [], [("R1", [a, b, e], "")], True)
+    assert out.startswith("R1@b ") and st["next_candidate"]["id"] == "R1@b"
+    assert st["replan_history"][-1]["reason"] == "이전 후보 완료·큐에서 사라짐"           # 6시간 고착 만료 대기 아님
+    ids = [c[1] for c in m._candidates([], [("R1", [a, b, e], "")])]
+    assert ids == ["R1@b"]                                                               # A(판정 대기)·E(외부) 제외
+
+
+def test_0600_key_level_scope_closure_accepts_mismatched_criterion_names(tmp_path):
+    """06004195·23731629: 사용자 결정이 key 를 지목해 «종결»·«범위 제외» 를 한 줄에 적으면 기준 이름이 원장 표기와 달라도 수용 ·
+    key 만 있고 종결 없음 · 다른 key 줄의 종결 · 다른 줄로 흩어진 key·종결 · 보안/시험 기준 이름은 거부."""
+    import subprocess as sp
+    from test_r325_ai_collab import _origin
+    r = _repo(tmp_path)
+    other = _origin(tmp_path, r)
+    _review(r, "R9502", "changes_requested", "# 검토\n\n## 2차\n- P2 R340/R344 비용 실측과 HWPX 외부 검증\n")
+    k = _key(_lines(r)[0])
+    rv = other / ".ai-collab" / "reviews" / "R9502.md"
+    rv.parent.mkdir(parents=True, exist_ok=True)
+
+    def remote_commit(body, msg):
+        rv.write_text((rv.read_text(encoding="utf-8") if rv.exists() else "") + body, encoding="utf-8")
+        sp.run(["git", "-C", str(other), "add", "-A"], check=True)
+        sp.run(["git", "-C", str(other), "commit", "-qm", msg], check=True)
+        sp.run(["git", "-C", str(other), "push", "-q", "origin", "main"], check=True)
+        sp.run(["git", "-C", str(r), "fetch", "-q", "origin"], check=True)
+        return sp.run(["git", "-C", str(other), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    no_close = remote_commit(f"\n## USER-DECISION-A\n- N3 `{k}`: 성능 실측은 나중에\n", "no closure word")
+    other_line = remote_commit(f"\n## USER-DECISION-B\n- N9 `ffffffffffffffff`: 범위 종결\n- N3 `{k}`: 나중에\n", "closure on other key")
+    split = remote_commit(f"\n## USER-DECISION-C\n- `{k}` 검토\n- 위 항목 종결\n", "split lines")
+    ok = remote_commit(f"\n## USER-DECISION-D\n- N3 `{k}`: 사용자 범위 조정으로 잔여 종결 처리 (기술 PASS 아님)\n", "key closure")
+    C = lambda n, ev: _run(r, "review-item-criterion", "R9502", k, n, "user_accepted", "--evidence", ev).returncode
+    assert C("R340R344비용", f"결정 {no_close[:8]}") == 2
+    assert C("R340R344비용", f"결정 {other_line[:8]}") == 2
+    assert C("R340R344비용", f"결정 {split[:8]}") == 2
+    assert C("표적시험", f"결정 {ok[:8]}") == 2                                                # 시험 기준은 종결 문구로도 수용 불가
+    assert C("R340R344비용", f"결정 {ok[:8]}") == 0
+    assert C("외부BLOCKED관리", f"결정 {ok[:8]}") == 0

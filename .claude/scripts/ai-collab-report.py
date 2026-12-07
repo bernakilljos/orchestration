@@ -1880,6 +1880,10 @@ def _user_decision_commit(evidence: str, rid: str = "", key: str = "", name: str
         body = "\n".join(added)
         if "USER-DECISION" in body and key[:8] in body and any(n in body for n in names):
             return full
+        # 06004195·23731629: key 단위 범위 종결 — 같은 한 줄에 이 key(앞 8자리)와 «종결»·«범위 제외» 가 함께 있으면 그 key 의 기준 전체 수용
+        #   (기준 이름이 원장 표기와 달라 N3 가 막히던 것 · 보안·시험·독립 승인 기준·needs_independent 거부는 호출부에서 그대로)
+        if "USER-DECISION" in body and any(key[:8] in ln and re.search(r"종결|범위\s*제외", ln) for ln in added):
+            return full
     return ""
 
 
@@ -2264,22 +2268,28 @@ def cmd_queue(write: bool = True, quiet: bool = False) -> int:
         # review_items_seen 기록 (잠금 안 · --no-write 는 저장 X) — 저장 실패는 기존 계약대로 stderr 만 남기고 계속
         #   (R354 장애 주입 시험: 종전 _save_state 직접 호출이 state.tmp 쓰기 실패 예외로 queue 자체를 죽였다 · 58차 게이트 5건)
         _save_state_quiet(_st, "검토 자동 항목 기록")
+    n_dec = 0
     for rid, items, note in rq:
         for x in items:
             crit_ext = _criteria_external_only(x)          # a5903246 표시 결함: 하위 기준이 전부 외부 대기면 표시도 external
+            dec = _decision_pending(x) and x.get("owner") != "external"   # 06004195: 판정 대기 = 실행 가능과 따로 셈
             ext = x.get("owner") == "external" or crit_ext
             n_ext += ext
-            n_claude += not ext
-            tag = "external·하위 기준" if crit_ext and x.get("owner") != "external" else ("external" if ext else "claude")
+            n_dec += dec and not ext
+            n_claude += not ext and not dec
+            tag = ("external·하위 기준" if crit_ext and x.get("owner") != "external" else ("external" if ext else
+                   ("판정 대기" if dec else "claude")))
             grp = next(((g, gv.get("rep", "")) for g, gv in (_st.get("review_items_groups") or {}).items()
                         if x["key"] in (gv.get("keys") or [])), None)
             if grp:                                        # af3ec81b: 묶음 = 대표 구현 공유 · 차이 조건만 검증
                 tag += f"·묶음 {grp[0]}" + ("(대표)" if grp[1] == x["key"] else f"(대표 {grp[1][:8]})")
             lines.append(f"- {rid}@{x['key']} [{tag}] (검토 {x.get('prio')}) {x.get('text', '')[:130]}"
                          + (f" · {note}" if note else ""))
-    head = (f"협업 요청 {len(q) + len(rq)}건 · 실행 가능 [claude] {n_claude} · 외부 증거 필요 [external] {n_ext}"
+    head = (f"협업 요청 {len(q) + len(rq)}건 · 실행 가능 [claude] {n_claude}{(' · 판정 대기 ' + str(n_dec)) if n_dec else ''} · 외부 증거 필요 [external] {n_ext}"
             f" · 미정리 {sum(1 for *_, u in q if u)} (정본: request-ledger.json items + 검토 자동 항목 · 완료: "
             f"ai-collab-report.py review-item-done <ID> <키> --evidence … · 갱신: ai-collab-report.py queue)")
+    if n_dec:                                      # 06004195: 판정 대기(기준 전부 verified·남은 일 = 판정)는 실행 후보 아님 · 0 이면 표시 X
+        head += "\n판정 대기 항목은 실행 후보 아님 (다른 실행 가능 후보를 계속 고름 · 판정 재요청 안 함)"
     nxt = _plan_next(_st, q, rq, write)            # R375 합의 19: 고착(동순위 뒤집기 X) + 바뀔 때만 이력·이유 기록
     if nxt:                                    # R375 12-05 P0-1·P0-2: ChatGPT 연결 없이도 로컬 원장·검토 항목에서 다음 1건 제시
         head += f"\n다음 실행 후보 (자체 판단 · 외부 독립 승인 아님): {nxt}"
@@ -2360,14 +2370,27 @@ def _criteria_external_only(x: dict) -> bool:
     return bool(rest) and all(v == "external_blocked" for v in rest)
 
 
+def _decision_pending(x: dict) -> bool:
+    """06004195: 판정 대기 = 요구 기준 목록이 선언·전부 기록됐고 모든 하위 기준이 verified/user_accepted (남은 일 = ChatGPT 판정뿐) —
+    실행 후보가 아님 (내가 할 일 없음 · 이 후보에 고착돼 독립 실행 가능 후보 B 를 6시간 미루던 것 방지 · 판정 재요청도 하지 않음)."""
+    #   독립 승인 필수(needs_independent) key 만 — 아니면 기준 전부 verified = 내가 review-item-done 으로 닫을 «완료 기록 대상» (실행 후보 유지)
+    if not x.get("needs_independent"):
+        return False
+    crit = x.get("criteria") or {}
+    req = x.get("required") or []
+    if not req or any(n not in crit for n in req):
+        return False
+    return all((c or {}).get("state") in _OK_STATES for c in crit.values())
+
+
 def _candidates(q, rq) -> list:
-    """후보 목록 [(순위 키, ID, 표시 문구)] — 외부 증거 필요 제외 · 검토 항목(P0→P9·처음 본 순) 다음 원장 항목(요청 순)."""
+    """후보 목록 [(순위 키, ID, 표시 문구)] — 외부 증거 필요·판정 대기 제외 · 검토 항목(P0→P9·처음 본 순) 다음 원장 항목(요청 순)."""
     out = []
 
     def _blocked(x):                                   # 00470769: 차단 표시 항목은 실행 후보 아님 (상태·표시 둘 다)
         if bool(x.get("blocked")) or str(x.get("status") or "").lower() == "blocked":
             return True
-        return _criteria_external_only(x)
+        return _criteria_external_only(x) or _decision_pending(x)
     def _aged(x) -> int:
         """c0f93818 결정 (a): 오래 기다린 후보 순위를 AGING_DAYS 마다 한 단계씩 올림 (상한 AGING_MAX) · N# 은 순위 아님 · 시각 오류 = 0."""
         try:
