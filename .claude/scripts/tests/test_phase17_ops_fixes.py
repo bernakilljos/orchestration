@@ -2543,3 +2543,21 @@ def test_r375_kill_tree_reports_unverified_when_child_exited_first(monkeypatch):
     else:
         monkeypatch.setattr(os, "killpg", lambda *a: (_ for _ in ()).throw(ProcessLookupError()))
         assert pw._kill_tree(done) is False
+
+
+def test_fb80_concurrent_sessions_do_not_clobber_gate_loop_state(tmp_path):
+    """fb80600f 동시쓰기재현: 두 세션 Stop 을 실제 동시 프로세스로 4회씩 섞어 실행 → 세션별 파일이 서로 횟수를 지우지 않음 ·
+    각 세션은 자기 4번째(=GATE_LOOP_MAX+1)에 반복 해제 · 해제 뒤 같은 세션은 통과, 다른 세션 상태는 그대로."""
+    from concurrent.futures import ThreadPoolExecutor
+    reqs = [_r("R1", "pending")]
+    for i in range(4):
+        with ThreadPoolExecutor(max_workers=2) as ex:
+            fa = ex.submit(_gate, tmp_path, reqs, {"session_id": "sA", "stop_hook_active": i > 0})
+            fb = ex.submit(_gate, tmp_path, reqs, {"session_id": "sB", "stop_hook_active": i > 0})
+            ra, rb = fa.result(), fb.result()
+        expect = 0 if i == 3 else 2
+        assert ra.returncode == expect and rb.returncode == expect, (i, ra.stderr[-300:], rb.stderr[-300:])
+    st = tmp_path / ".claude" / "state"
+    for s in ("sA", "sB"):
+        f = list(st.glob(f"stop-gate-loop-{s}-*.json"))
+        assert len(f) == 1 and json.loads(f[0].read_text(encoding="utf-8")).get("released") is True
