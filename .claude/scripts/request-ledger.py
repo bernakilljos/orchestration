@@ -1393,8 +1393,13 @@ def stop_background_tasks(payload: dict) -> list:
     필드가 없는 옛 버전에서만 대화 기록(transcript_path)을 읽는다 (문서: 기록은 비동기라 늦을 수 있음 → 보조)."""
     tasks = payload.get("background_tasks")
     if isinstance(tasks, list):
+        # 12-07 실측: 상시 감시 루프(ai-collab-report.py wait · 새 검토가 올 때만 끝남)가 늘 running 이라
+        #   «결과를 기다리는 작업» 으로 세어져 미완료가 있어도 매 턴 Stop 허용 → 다음 프롬프트까지 작업 정지 (R489 「96% 까지 계속」 미수행)
+        #   → 상시 감시 명령은 제외 (결과 대기 작업 = 게이트·시험 등은 종전대로 · 패턴은 ORCH_STOP_IGNORE_BG_RX 로 조정)
+        ign = re.compile(os.environ.get("ORCH_STOP_IGNORE_BG_RX", r"ai-collab-report\.py\s+wait\b"))
         return sorted(str(x.get("id")) for x in tasks if isinstance(x, dict)
-                      and x.get("type") in BG_TASK_TYPES and str(x.get("status", "running")).lower() in ("running", "pending"))
+                      and x.get("type") in BG_TASK_TYPES and str(x.get("status", "running")).lower() in ("running", "pending")
+                      and not ign.search(str(x.get("command") or "")))
     return background_running(str(payload.get("transcript_path") or ""))
 
 

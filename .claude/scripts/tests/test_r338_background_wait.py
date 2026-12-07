@@ -77,3 +77,16 @@ def test_finished_quoted_monitor_old_or_missing_keep_blocking(tmp_path):
     for name, rows in cases.items():
         assert _gate(tmp_path, _write(tmp_path, rows)).returncode == 2, name
     assert _gate(tmp_path, "").returncode == 2                          # 기록 경로 없음 = 종전대로
+
+
+def test_permanent_collab_wait_loop_does_not_allow_stop(tmp_path):
+    """12-07 실측 결함: 상시 협업 대기 루프(ai-collab-report.py wait)는 결과를 기다리는 작업이 아니다 — 그것만 돌 때는 미완료가 있으면 막음 ·
+    대기 루프 + 실제 결과 대기 작업(게이트)이 함께 돌면 종전대로 허용 · 패턴은 ORCH_STOP_IGNORE_BG_RX 로 조정."""
+    _prompt(tmp_path, "로그인 버그 고쳐줘", SID)
+    loop = {"id": "b2qvmxyv2", "type": "shell", "status": "running", "description": "협업 대기 루프 재시작",
+            "command": "cd /c/pjt/orchestration_v1; python -X utf8 .claude/scripts/ai-collab-report.py wait --interval 300"}
+    gate = {"id": "b2mxb0umb", "type": "shell", "status": "running", "command": "python -X utf8 .claude/scripts/gate-isolated.py"}
+    assert _gate_payload(tmp_path, {"background_tasks": [loop]}).returncode == 2                 # 감시 루프만 = 계속 일하게 막음
+    g = _gate_payload(tmp_path, {"background_tasks": [loop, gate]})
+    assert g.returncode == 0 and "b2mxb0umb" in g.stderr and "b2qvmxyv2" not in g.stderr         # 실제 대기 작업만 근거
+    assert _gate_payload(tmp_path, {"background_tasks": [dict(loop, command="python ai-collab-report.py poll")]}).returncode == 0
