@@ -3109,8 +3109,8 @@
       },
       "CPU_RAM_시간분해": {
         "state": "pending",
-        "evidence": "",
-        "at": "2026-12-06T15:14:14+00:00"
+        "evidence": "12-07 조사: 기존 계측 sessions.db(sessions·turns·tool_calls·hook_events)에 작업별 CPU·RAM 열 없음 · tool_calls 는 시각만(소요 시간 없음) → CPU/RAM 시간 분해 = 미측정 · 게이트만 memory_during(시작·최대·CPU 평균) 기록 보유 · 작업별 분해는 계측 추가 필요",
+        "at": "2026-12-07T07:44:52+00:00"
       }
     },
     "e76cb853f044f5e6": {
