@@ -2561,3 +2561,18 @@ def test_fb80_concurrent_sessions_do_not_clobber_gate_loop_state(tmp_path):
     for s in ("sA", "sB"):
         f = list(st.glob(f"stop-gate-loop-{s}-*.json"))
         assert len(f) == 1 and json.loads(f[0].read_text(encoding="utf-8")).get("released") is True
+
+
+def test_fb80_release_keeps_item_open_and_blocks_again_on_new_session(tmp_path):
+    """fb80600f 잔여작업재개: 반복 해제(Stop 허용) ≠ 완료 — 해제 뒤에도 원장 항목은 pending 그대로(완료 위장 X) · 해제 사유를 stderr 에 밝힘 ·
+    새 세션(재개)에서는 같은 미완료로 다시 막아 잔여 작업을 이어 가게 함 · 진전(집합 변경)도 다시 막음."""
+    reqs = [_r("R1", "pending")]
+    for i in range(3):
+        assert _gate(tmp_path, reqs, {"session_id": "sA", "stop_hook_active": i > 0}).returncode == 2
+    rel = _gate(tmp_path, reqs, {"session_id": "sA", "stop_hook_active": True})
+    assert rel.returncode == 0 and "미완료 유지" in rel.stderr
+    led = json.loads((tmp_path / ".claude/state/request-ledger.json").read_text(encoding="utf-8"))
+    assert led["requests"][0]["status"] == "pending"                                      # 완료 처리 안 함
+    assert _gate(tmp_path, reqs, {"session_id": "sNew", "stop_hook_active": False}).returncode == 2   # 새 세션 = 다시 막음(재개)
+    assert _gate(tmp_path, [_r("R1", "pending"), _r("R2", "pending")],
+                 {"session_id": "sA", "stop_hook_active": True}).returncode == 2           # 진전·집합 변경 = 다시 막음
