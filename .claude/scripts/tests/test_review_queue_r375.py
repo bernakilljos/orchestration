@@ -773,11 +773,18 @@ def test_0600_key_level_scope_closure_accepts_mismatched_criterion_names(tmp_pat
     no_close = remote_commit(f"\n## USER-DECISION-A\n- N3 `{k}`: 성능 실측은 나중에\n", "no closure word")
     other_line = remote_commit(f"\n## USER-DECISION-B\n- N9 `ffffffffffffffff`: 범위 종결\n- N3 `{k}`: 나중에\n", "closure on other key")
     split = remote_commit(f"\n## USER-DECISION-C\n- `{k}` 검토\n- 위 항목 종결\n", "split lines")
+    neg1 = remote_commit(f"\n## USER-DECISION-E\n- N3 `{k}`: 종결 금지\n", "negated 1")
+    neg2 = remote_commit(f"\n## USER-DECISION-F\n- N3 `{k}`: 종결하지 말라\n", "negated 2")
+    quote = remote_commit(f"\n## USER-DECISION-G\n> N3 `{k}`: 범위 종결 (다른 글 인용)\n", "quoted")
+    other_sec = remote_commit(f"\n## USER-DECISION-H\n- 결정 요약\n## 일반 메모\n- N3 `{k}`: 범위 종결\n", "other section")
+    prefix = remote_commit(f"\n## USER-DECISION-I\n- N3 `{k[:8]}`: 범위 종결\n", "prefix only")
     ok = remote_commit(f"\n## USER-DECISION-D\n- N3 `{k}`: 사용자 범위 조정으로 잔여 종결 처리 (기술 PASS 아님)\n", "key closure")
     C = lambda n, ev: _run(r, "review-item-criterion", "R9502", k, n, "user_accepted", "--evidence", ev).returncode
     assert C("R340R344비용", f"결정 {no_close[:8]}") == 2
     assert C("R340R344비용", f"결정 {other_line[:8]}") == 2
     assert C("R340R344비용", f"결정 {split[:8]}") == 2
-    assert C("표적시험", f"결정 {ok[:8]}") == 2                                                # 시험 기준은 종결 문구로도 수용 불가
+    for bad in (neg1, neg2, quote, other_sec, prefix):                                    # ca613eb9: 부정·인용·다른 절·앞자리만
+        assert C("R340R344비용", f"결정 {bad[:8]}") == 2, bad
+    assert C("표적시험", f"결정 {ok[:8]}") == 2                                              # 시험 기준은 종결 문구로도 수용 불가
     assert C("R340R344비용", f"결정 {ok[:8]}") == 0
     assert C("외부BLOCKED관리", f"결정 {ok[:8]}") == 0

@@ -1882,8 +1882,17 @@ def _user_decision_commit(evidence: str, rid: str = "", key: str = "", name: str
             return full
         # 06004195·23731629: key 단위 범위 종결 — 같은 한 줄에 이 key(앞 8자리)와 «종결»·«범위 제외» 가 함께 있으면 그 key 의 기준 전체 수용
         #   (기준 이름이 원장 표기와 달라 N3 가 막히던 것 · 보안·시험·독립 승인 기준·needs_independent 거부는 호출부에서 그대로)
-        if "USER-DECISION" in body and any(key[:8] in ln and re.search(r"종결|범위\s*제외", ln) for ln in added):
-            return full
+        #   ca613eb9 P0 보강: 같은 USER-DECISION 절 안(절 머리 ~ 다음 ## 전)의 줄만 · 전체 key(16자리) · 인용(>) 줄 제외 ·
+        #   «종결 금지»·«종결하지 말라»·«범위 제외 안 함» 같은 부정 뒤따름 거부 · 같은 줄에 부정 단어(금지·말라·않·불가·보류) 있으면 거부
+        sec = False
+        for ln in added:
+            if ln.startswith("## "):
+                sec = "USER-DECISION" in ln
+                continue
+            if (sec and key in ln and not ln.lstrip().startswith(">")
+                    and re.search(r"(?:종결|범위\s*제외)(?!\s*(?:금지|하지|않|말|불가|보류|안\s*함))", ln)
+                    and not re.search(r"금지|말라|말 것|않는다|않음|불가|보류", ln)):
+                return full
     return ""
 
 
