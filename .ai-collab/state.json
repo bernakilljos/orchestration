@@ -958,6 +958,11 @@
       "rid": "R375",
       "evidence": "1a533778 지시: 보고 정책 · 1accf78b 보고에서 산술 대조·근거 구분 충족 · 요구 기준 2/2 verified",
       "at": "2026-12-07T04:45:50+00:00"
+    },
+    "8d8435a2e36fa43d": {
+      "rid": "R375",
+      "evidence": "c8192580 실행기 · 요구 기준 3/3 verified(독립실행모드·의존성탐지_경로검증·기존기능보존) · test_claude_terminal_launcher 2 passed(12-07)",
+      "at": "2026-12-07T04:50:20+00:00"
     }
   },
   "review_items_seen": {
@@ -2720,8 +2725,8 @@
       },
       "3.11수집수_Windows_nodeid대조": {
         "state": "pending",
-        "evidence": "",
-        "at": "2026-12-06T13:34:30+00:00"
+        "evidence": "4eaf4c8d CI(ci-summary): 3.11 rc=1(실패 10·rc3 아님)·수집 2066 = Windows 3.14 수집 2066(통과 2050·실패 0) → 수집 수 일치 · nodeid 단위 대조는 junit 아티팩트 필요로 미완",
+        "at": "2026-12-07T04:47:03+00:00"
       }
     },
     "0a5cc4bd21061431": {
@@ -2937,9 +2942,9 @@
         "at": "2026-12-06T12:22:47+00:00"
       },
       "기존기능보존": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-06T12:22:47+00:00"
+        "state": "verified",
+        "evidence": "12-07: setup/scripts/claude-terminal.ps1 정적 검사 — settings.json 쓰기·확장 비활성화·Stop-Process/taskkill·Remove-Item·Set-Content 0건(VS Code·전역 설정·활성 작업 미변경) · test_claude_terminal_launcher.py 2 passed 재실행 · 실행기는 별도 스크립트라 statusline/Hook/승인/MCP/wait-poll/Git/전파 경로 미수정 · bc5327f5 격리 전체 회귀 통과",
+        "at": "2026-12-07T04:50:14+00:00"
       }
     },
     "54b3547d28de11f6": {
@@ -3076,8 +3081,8 @@
       },
       "개선후정체실측": {
         "state": "pending",
-        "evidence": "",
-        "at": "2026-12-06T15:14:13+00:00"
+        "evidence": "12-07 실측: 완료 기록 일별(UTC) 12-01 29 · 12-04 2 · 12-05 8 · 12-06 11 · 12-07 2(진행 중) · 누적 52 / replan_history: ce4fcf09↔0c0ed399 가 고착 기한(6·23·6시간) 만료로만 4회 교대 = 후보 선택만 바뀌고 두 후보 모두 실제 착수 증거 없음 → 정체 잔존 [확인] · 3e77a12b 판정 대기 분리 뒤 재측정 필요",
+        "at": "2026-12-07T04:47:34+00:00"
       }
     },
     "4f1cfd1e128eb2d7": {
@@ -3929,6 +3934,17 @@
         "at": "2026-12-07T04:23:00+00:00"
       },
       "at": "2026-12-07T04:45:43+00:00"
+    },
+    {
+      "key": "8d8435a2e36fa43d",
+      "rid": "R375",
+      "criterion": "기존기능보존",
+      "from": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T12:22:47+00:00"
+      },
+      "at": "2026-12-07T04:50:14+00:00"
     }
   ],
   "review_items_groups": {
