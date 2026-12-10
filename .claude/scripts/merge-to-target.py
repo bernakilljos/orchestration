@@ -769,6 +769,9 @@ def _own_create(path: Path, data: bytes = None, fsync: bool = False, src: Path =
     try:
         st = os.fstat(fd)
         _OWNED[str(path)] = (st.st_dev, st.st_ino)
+        _strong = _win_fid_of_fd(fd)                     # 2d347bf2: 강한 신원(64비트 볼륨 + 128비트 ID) — 지울 때 정확 비교
+        if _strong is not None:
+            _OWNED_FID[str(path)] = _strong
         if src is not None:
             # 52차 P0: 청크 복사 중 원본이 바뀌거나 링크로 교체되면 섞인 내용이 될 수 있다 → 열기 전 lstat·연 뒤 fstat·복사 후 fstat 신원·크기·수정 시각이
             #   모두 같아야 함 (다르면 OSError = 쓰지 않음) · 링크 원본 거부
@@ -824,19 +827,30 @@ def _own_check(path: Path) -> bool:
 # 51차: 정리 중 남의 파일로 확인돼 되돌리지 못하면 격리 이름으로 남기고 _REC_WARN 에 기록 (요약 표시 · 삭제 X)
 
 
-def _win_delete_if_ident(path: Path, ident) -> "bool | None":
-    """R375 52차 P0 (Windows): 경로를 핸들로 열어(링크 안 따라감) 그 핸들의 신원(볼륨 일련번호·파일 인덱스)이 생성 때와 같을 때만
-    같은 핸들에 삭제 표시(FileDispositionInfo) — 확인과 삭제가 같은 파일 객체라 그 사이 경로를 바꿔도 남의 파일을 지우거나 옮기지 않음.
-    → True 삭제 · False 다른 파일(손대지 않음) · None 판정·삭제 불가(호출부가 대체 경로)."""
+# R375 2d347bf2 리뷰 (12-05): os.stat 의 st_dev 는 Python 3.11 이하 = 볼륨 일련번호 하위 32비트 · 3.12+ = 64비트 전체
+#   (실측 3.11.9 0x46945b67 · 3.14.4 0xf646949846945b67). 종전엔 하위 32비트만 같아도 «내 파일» 로 봐 지웠다 —
+#   상위 32비트가 다른 볼륨(하위만 겹침)의 같은 파일 ID 를 지울 여지. → 만들 때 핸들의 FILE_ID_INFO(64비트 볼륨 + 128비트 ID)를
+#   _OWNED_FID 에 함께 기록하고, 지울 때는 그 강한 신원이 정확히 같을 때만. 강한 신원이 없는데 64비트로 정확히 같지 않으면 «모호» = 지우지 않음.
+_OWNED_FID: dict = {}
+
+
+def _fid_match(vol: int, fid: int, ident, strong) -> "bool | None":
+    """핸들에서 읽은 (64비트 볼륨, 128비트 파일 ID) 가 내가 만든 파일인가 — True 같음 · False 다름 · None 모호(지우지 않음).
+    strong = 만들 때 핸들로 읽은 (vol, fid) · ident = os.stat 의 (st_dev, st_ino) (3.11 은 st_dev 하위 32비트)."""
+    if strong is not None:
+        return (vol, fid) == (strong[0], strong[1])
+    if vol == ident[0] and fid == ident[1]:
+        return True                                      # 3.12+ : st_dev 가 64비트 전체 → 정확히 같음
+    if fid != ident[1]:
+        return False                                     # 파일 ID 부터 다름 = 다른 파일
+    return None                                          # 하위 32비트만 같거나(3.11) 볼륨이 다름 — 같은 파일이라 단정 못 함
+
+
+def _win_k32():
+    """kernel32 함수 서명을 맞춘 핸들 (실패 None)."""
     try:
         import ctypes
         from ctypes import wintypes
-    except ImportError:
-        return None
-
-    class _FID(ctypes.Structure):                       # FILE_ID_INFO — Python os.stat 의 st_dev·st_ino 와 같은 원천 (실측: 32비트 일련번호는 다름)
-        _fields_ = [("vol", ctypes.c_ulonglong), ("fid", ctypes.c_ubyte * 16)]
-    try:
         k32 = ctypes.WinDLL("kernel32", use_last_error=True)
         k32.CreateFileW.restype = wintypes.HANDLE
         k32.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD,
@@ -844,23 +858,56 @@ def _win_delete_if_ident(path: Path, ident) -> "bool | None":
         k32.GetFileInformationByHandleEx.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
         k32.SetFileInformationByHandle.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
         k32.CloseHandle.argtypes = [wintypes.HANDLE]
-    except (OSError, AttributeError):
+        return k32
+    except (ImportError, OSError, AttributeError):
         return None
+
+
+def _win_fid(k32, h) -> "tuple | None":
+    """핸들의 FILE_ID_INFO → (64비트 볼륨 일련번호, 128비트 파일 ID) · 실패 None."""
+    import ctypes
+
+    class _FID(ctypes.Structure):                       # FILE_ID_INFO
+        _fields_ = [("vol", ctypes.c_ulonglong), ("fid", ctypes.c_ubyte * 16)]
+    info = _FID()
+    if not k32.GetFileInformationByHandleEx(h, 18, ctypes.byref(info), ctypes.sizeof(info)):   # 18 = FileIdInfo
+        return None
+    return int(info.vol), int.from_bytes(bytes(info.fid), "little")
+
+
+def _win_fid_of_fd(fd: int) -> "tuple | None":
+    """방금 연 파일 기술자의 강한 신원 (Windows 전용 · 실패 None = 강한 신원 없이 진행)."""
+    if os.name != "nt":
+        return None
+    try:
+        import msvcrt
+        k32 = _win_k32()
+        return _win_fid(k32, msvcrt.get_osfhandle(fd)) if k32 is not None else None
+    except (ImportError, OSError, ValueError):
+        return None
+
+
+def _win_delete_if_ident(path: Path, ident, strong=None) -> "bool | None":
+    """R375 52차 P0 (Windows): 경로를 핸들로 열어(링크 안 따라감) 그 핸들의 신원(볼륨 일련번호·파일 인덱스)이 생성 때와 같을 때만
+    같은 핸들에 삭제 표시(FileDispositionInfo) — 확인과 삭제가 같은 파일 객체라 그 사이 경로를 바꿔도 남의 파일을 지우거나 옮기지 않음.
+    → True 삭제 · False 다른 파일(손대지 않음) · None 판정·삭제 불가 또는 모호(호출부가 보존 + 경고)."""
+    k32 = _win_k32()
+    if k32 is None:
+        return None
+    import ctypes
+    from ctypes import wintypes
     DELETE, READ_ATTR, SHARE_ALL, OPEN_EXISTING = 0x00010000, 0x80, 0x7, 3
     FLAGS = 0x00200000 | 0x02000000                      # OPEN_REPARSE_POINT (링크 안 따라감) · BACKUP_SEMANTICS
     h = k32.CreateFileW(str(path), DELETE | READ_ATTR, SHARE_ALL, None, OPEN_EXISTING, FLAGS, None)
     if h is None or h == wintypes.HANDLE(-1).value:
         return None
     try:
-        info = _FID()
-        if not k32.GetFileInformationByHandleEx(h, 18, ctypes.byref(info), ctypes.sizeof(info)):   # 18 = FileIdInfo
+        got = _win_fid(k32, h)
+        if got is None:
             return None
-        idx = int.from_bytes(bytes(info.fid), "little")
-        # 12-05: os.lstat().st_dev 는 Python 3.12+ 에서 64비트 볼륨 일련번호, 3.11 이하는 그 하위 32비트
-        #   (실측 3.11.9 0x46945b67 · 3.14.4 0xf646949846945b67) → 3.11 에선 내 임시 파일도 늘 «다른 파일» 로 보여 376개가 남았다
-        vol_ok = info.vol == ident[0] or (ident[0] <= 0xFFFFFFFF and (info.vol & 0xFFFFFFFF) == ident[0])
-        if not vol_ok or idx != ident[1]:
-            return False                                 # 지금 그 경로는 다른 파일 — 손대지 않음 (이동도 X)
+        same = _fid_match(got[0], got[1], ident, strong)
+        if same is not True:
+            return same                                  # False = 다른 파일 · None = 모호 — 둘 다 손대지 않음 (이동도 X)
         flag = ctypes.c_ubyte(1)
         return True if k32.SetFileInformationByHandle(h, 4, ctypes.byref(flag), 1) else None
     finally:
@@ -875,6 +922,7 @@ def _own_unlink(path: Path) -> None:
       한계(정직): 비협조 프로세스가 격리 이름을 추측해 같은 순간 바꾸는 경합까지 막지는 못한다 (무작위 이름으로 창을 좁힘)."""
     ident = _OWNED.pop(str(path), None)
     sig = _OWNED_SIG.pop(str(path), None)
+    strong = _OWNED_FID.pop(str(path), None)
     if ident is None:
         return
     same = lambda x: (x.st_dev, x.st_ino) == ident and (sig is None or (x.st_dev, x.st_ino, x.st_size, x.st_mtime_ns) == sig)
@@ -885,7 +933,7 @@ def _own_unlink(path: Path) -> None:
     if not same(st):
         return
     if os.name == "nt":                                  # 52차 P0: 핸들 기반 신원 확인 삭제 (남의 파일 이동 없음)
-        if _win_delete_if_ident(path, ident) is not None:
+        if _win_delete_if_ident(path, ident, strong) is not None:
             return
         # 53차 P0: 핸들 판정 불가(파일 시스템 미지원·접근 거부)일 때 격리 이동으로 내려가면 남의 파일을 옮길 수 있다 → 정리 보류
         _REC_WARN.append(f"{path}: 임시 파일 정리 보류 — 핸들 신원 확인 불가 (남의 파일 이동 위험 · 파일 그대로 둠)")
@@ -1143,6 +1191,8 @@ def _hardlink_ok(folder: Path) -> bool:
         _OWNED[str(b)] = ident                           # 링크 = 같은 신원 (내가 만든 것)
         if str(a) in _OWNED_SIG:                         # e9b5a5b8: 서명도 같음 (하드 링크는 크기·수정 시각 불변)
             _OWNED_SIG[str(b)] = _OWNED_SIG[str(a)]
+        if str(a) in _OWNED_FID:
+            _OWNED_FID[str(b)] = _OWNED_FID[str(a)]
         ok = True
     except OSError:
         ok = False

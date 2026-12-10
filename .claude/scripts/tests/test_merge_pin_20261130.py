@@ -1551,14 +1551,73 @@ def test_win_delete_if_ident_matches_python_stat(tmp_path):
     m = _load()
     f = tmp_path / ".y.tmp"
     ident = m._own_create(f, b"x")
+    strong = m._OWNED_FID.get(str(f))
+    assert strong is not None                                                       # 만들 때 핸들의 강한 신원을 기록
     assert m._win_delete_if_ident(f, (ident[0], ident[1] + 1)) is False and f.exists()
-    assert m._win_delete_if_ident(f, (ident[0] ^ 1, ident[1])) is False and f.exists()       # 다른 볼륨
-    assert m._win_delete_if_ident(f, ident) is True and not f.exists()
-    # 12-05: Python 3.11 이하는 st_dev 가 64비트 일련번호의 하위 32비트 — 실행 Python 과 무관하게 두 형태 모두 «내 파일»
-    for dev in (ident[0] & 0xFFFFFFFF, ident[0]):
-        g = tmp_path / f".w{dev}.tmp"
-        gi = m._own_create(g, b"x")
-        assert m._win_delete_if_ident(g, (dev if gi[0] == ident[0] else gi[0], gi[1])) is True and not g.exists()
+    assert m._win_delete_if_ident(f, ident, (strong[0] ^ (1 << 40), strong[1])) is False and f.exists()   # 강한 신원 상위 비트 다름
+    assert m._win_delete_if_ident(f, ident, strong) is True and not f.exists()
+    # 12-05 2d347bf2 리뷰: Python 3.11 은 st_dev = 하위 32비트 — 강한 신원이 있으면 그것으로 지우고, 없으면 «모호» = 보존
+    g = tmp_path / ".w.tmp"
+    gi = m._own_create(g, b"x")
+    low = (gi[0] & 0xFFFFFFFF, gi[1])
+    assert m._win_delete_if_ident(g, low, None) in (None, True)                    # 3.12+ 는 gi[0] 가 64비트라 low≠gi → 모호(None)
+    if g.exists():
+        assert m._win_delete_if_ident(g, low, m._OWNED_FID[str(g)]) is True and not g.exists()
+
+
+def test_fid_match_low32_collision_is_ambiguous_not_mine():
+    """2d347bf2 반례: 상위 32비트 다름·하위 32비트 같음 + 같은 파일 ID → 같은 파일이라 단정 금지(None = 삭제 안 함)."""
+    m = _load()
+    vol = 0xF646949846945B67
+    other = 0x1111111146945B67                         # 하위 32비트만 같은 다른 볼륨
+    fid = 0x1234
+    assert m._fid_match(other, fid, (vol & 0xFFFFFFFF, fid), None) is None          # 3.11 형태 신원 · 강한 신원 없음 = 모호
+    assert m._fid_match(other, fid, (vol, fid), None) is None                       # 3.12+ 형태도 볼륨 다르면 모호
+    assert m._fid_match(other, fid, (vol & 0xFFFFFFFF, fid), (vol, fid)) is False   # 강한 신원이 있으면 정확히 «다른 파일»
+    assert m._fid_match(vol, fid, (vol & 0xFFFFFFFF, fid), (vol, fid)) is True
+    assert m._fid_match(vol, fid, (vol, fid), None) is True                         # 3.12+ 정확히 같음
+    assert m._fid_match(vol, fid + 1, (vol, fid), None) is False                    # 파일 ID 다름
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows 핸들 기반 삭제")
+def test_own_unlink_without_strong_ident_keeps_file_with_warning(tmp_path):
+    """2d347bf2: 강한 신원 없이 st_dev 하위 32비트만으로는 지우지 않는다 — 보존 + 경고 (Python 3.11 형태 재현)."""
+    m = _load()
+    m._REC_WARN.clear()
+    f = tmp_path / ".v.tmp"
+    ident = m._own_create(f, b"x")
+    m._OWNED_FID.pop(str(f), None)
+    if ident[0] <= 0xFFFFFFFF:                         # 3.11: st_dev 가 이미 하위 32비트 → 그대로 «모호»
+        m._own_unlink(f)
+    else:                                              # 3.12+: 3.11 형태로 바꿔 재현
+        m._OWNED[str(f)] = (ident[0] & 0xFFFFFFFF, ident[1])
+        sig = getattr(m, "_OWNED_SIG", {}).get(str(f))
+        if sig is not None:                            # 크기·수정 시각 서명도 같은 3.11 형태로
+            m._OWNED_SIG[str(f)] = (ident[0] & 0xFFFFFFFF, *sig[1:])
+        real = m.os.lstat
+        class _Low:                                    # 진짜 stat 그대로 · st_dev 만 3.11 형태(하위 32비트)
+            def __init__(self, st):
+                self._st = st
+
+            def __getattr__(self, name):
+                return ident[0] & 0xFFFFFFFF if name == "st_dev" else getattr(self._st, name)
+        m.os.lstat = lambda p, *a, **k: _Low(real(p, *a, **k)) if str(p) == str(f) else real(p, *a, **k)
+        try:
+            m._own_unlink(f)
+        finally:
+            m.os.lstat = real
+    assert f.exists() and any("정리 보류" in w for w in m._REC_WARN)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows 핸들 기반 삭제")
+def test_own_unlink_with_strong_ident_deletes_own_temp(tmp_path):
+    """3.11 에서 376개가 남던 원래 결함은 강한 신원으로 계속 지워진다 (회귀 없음)."""
+    m = _load()
+    f = tmp_path / ".u.tmp"
+    m._own_create(f, b"x")
+    assert str(f) in m._OWNED_FID
+    m._own_unlink(f)
+    assert not f.exists()
 
 
 def test_own_unlink_fallback_kept_with_warning_when_restore_fails(tmp_path, monkeypatch):
