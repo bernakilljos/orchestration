@@ -50,7 +50,8 @@ import claude_env  # noqa: E402
 TARGETS = [
     ("rule", PROJECT_ROOT / ".claude" / "rules", "*.md"),
     ("rule", PROJECT_ROOT / ".claude" / "rules-ref", "*.md"),   # R310 규칙 전문 (자동 로딩 밖)
-    *(("memory", d / "projects", "**/memory/*.md") for d in claude_env.config_dirs()),
+    # 11c50bb8·a69ed4f8: 이 프로젝트의 기억만 (종전 "**/memory" 는 같은 PC 의 다른 프로젝트 기억까지 색인해 섞였다 · 문서의 <proj> 계약과 일치)
+    *(("memory", d / "projects", re.sub(r"[^a-zA-Z0-9]", "-", str(PROJECT_ROOT)) + "/memory/*.md") for d in claude_env.config_dirs()),
     ("script", PROJECT_ROOT / ".claude" / "scripts", "*.py"),
     ("script", PROJECT_ROOT / ".claude" / "scripts", "*.sh"),
     ("hook", PROJECT_ROOT / ".claude" / "hooks", "*.sh"),

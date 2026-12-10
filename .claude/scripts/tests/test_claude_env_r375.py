@@ -150,3 +150,16 @@ def test_session_db_upgrade_is_atomic_under_concurrent_first_open(tmp_path):
     assert all(col in [r[1] for r in c.execute(f"PRAGMA table_info({t})")] for t, col in cols)
     assert c.execute("SELECT COUNT(*) FROM sessions WHERE session_id='keep'").fetchone()[0] == 1
     c.close()
+
+
+def test_rule_lookup_indexes_only_this_projects_memory(two):
+    """11c50bb8: 다른 프로젝트 기억은 색인하지 않음 — 이 프로젝트는 두 계정 폴더 모두 읽음."""
+    import re
+    base, acct = two
+    mine = re.sub(r"[^a-zA-Z0-9]", "-", str(SCRIPTS.parents[1]))
+    for d, proj, name in ((base, mine, "mine-base"), (acct, mine, "mine-acct"), (base, "C--other-proj", "secret-other"), (acct, mine + "-2", "secret-near")):
+        m = d / "projects" / proj / "memory"
+        m.mkdir(parents=True, exist_ok=True)
+        (m / f"{name}.md").write_text("---\nname: x\ndescription: y\n---\n본문", encoding="utf-8")
+    got = set(_sub("lookup-rule.py", "[e['id'] for e in m.build_index() if e['type'] == 'memory']"))
+    assert got == {"mine-base", "mine-acct"}

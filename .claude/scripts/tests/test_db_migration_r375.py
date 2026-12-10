@@ -146,7 +146,7 @@ def _nightly(tmp_path, monkeypatch):
 
 
 def test_nightly_backup_includes_unflushed_rows_for_every_db(tmp_path, monkeypatch):
-    """파일 복사 백업은 WAL 의 최근 기록을 놓쳤다 → 온라인 백업 · 상태 폴더의 DB 전부 · 최근 3개만 · 남의 파일 보존 · 하나가 깨져도 나머지는 백업."""
+    """파일 복사 백업은 WAL 의 최근 기록을 놓쳤다 → 온라인 백업 · 상태 폴더의 DB 전부 · 30일 지난 것만 정리 · 남의 파일 보존 · 하나가 깨져도 나머지는 백업."""
     m, st = _nightly(tmp_path, monkeypatch)
     live = []
     for name in ("orca.db", "other.db", "sub/deep.db"):
@@ -157,8 +157,10 @@ def test_nightly_backup_includes_unflushed_rows_for_every_db(tmp_path, monkeypat
         c.executemany("INSERT INTO t VALUES(?)", [(i,) for i in range(100)])
         c.commit()
         live.append(c)                                                         # 열린 채로 = 최근 기록이 WAL 에만 있음
-    for d in ("20200101", "20200102", "20200103", "20200104"):
-        (st / f"orca.db.bak.{d}").write_bytes(b"old")
+    from datetime import datetime, timedelta
+    day = lambda n: (datetime.now() - timedelta(days=n)).strftime("%Y%m%d")
+    for n in (1, 5, 29, 31, 400):
+        (st / f"orca.db.bak.{day(n)}").write_bytes(b"old")
     (st / "orca.db.bak.mine").write_bytes(b"keep")
     m.backup_db()
     for name in ("orca.db", "other.db", "sub/deep.db"):
@@ -166,7 +168,7 @@ def test_nightly_backup_includes_unflushed_rows_for_every_db(tmp_path, monkeypat
         c = sqlite3.connect(baks[-1])
         assert c.execute("SELECT COUNT(*) FROM t").fetchone()[0] == 100, name
         c.close()
-    assert len(list(st.glob("orca.db.bak.2*"))) == 3 and (st / "orca.db.bak.mine").exists()
+    assert {p.name[12:] for p in st.glob("orca.db.bak.*")} == {day(0), day(1), day(5), day(29), "mine"}
     assert not list(st.rglob("*.part"))
     (st / "bad.db").write_bytes(b"not a database, just text" * 100)
     for p in st.glob("other.db.bak.*"):
@@ -216,3 +218,58 @@ def test_artifact_refresh_is_off_by_default(monkeypatch):
     assert m.main() == 0 and not called
     monkeypatch.setenv("ORCH_ARTIFACT_REFRESH", "1")
     assert m.main() == 0 and called
+
+
+def test_backup_during_writes_restores_schema_rows_and_integrity(tmp_path, monkeypatch):
+    """a69ed4f8: 쓰는 중에 떠도 복원본이 온전 — 구조·색인 같음 · 한 시점의 행(묶음 단위로 끊김 없음) · 무결성 ok · 다시 쓸 수 있음."""
+    import threading
+    m, st = _nightly(tmp_path, monkeypatch)
+    src = st / "orca.db"
+    c = sqlite3.connect(src)
+    c.execute("PRAGMA journal_mode=WAL")
+    c.execute("CREATE TABLE t(batch INTEGER, n INTEGER)")
+    c.execute("CREATE INDEX ix ON t(batch)")
+    c.commit()
+    c.close()
+    stop = threading.Event()
+
+    def write():
+        w = sqlite3.connect(src, timeout=30)
+        b = 0
+        while not stop.is_set() and b < 3000:
+            w.executemany("INSERT INTO t VALUES(?, ?)", [(b, i) for i in range(10)])
+            w.commit()
+            b += 1
+        w.close()
+    th = threading.Thread(target=write)
+    th.start()
+    try:
+        time.sleep(0.2)
+        assert m.backup_one(src, "20990101")
+    finally:
+        stop.set()
+        th.join()
+    back = tmp_path / "restored.db"
+    back.write_bytes((st / "orca.db.bak.20990101").read_bytes())              # 복원 = 백업 파일 하나만 옮겨 열기
+    r = sqlite3.connect(back)
+    assert r.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    schema = "SELECT name, sql FROM sqlite_master ORDER BY name"
+    o = sqlite3.connect(src)
+    assert r.execute(schema).fetchall() == o.execute(schema).fetchall()
+    assert r.execute("SELECT COUNT(*) FROM t").fetchone()[0] > 0
+    assert r.execute("SELECT COUNT(*) FROM (SELECT batch FROM t GROUP BY batch HAVING COUNT(*) != 10)").fetchone()[0] == 0
+    r.execute("INSERT INTO t VALUES(-1, 0)")
+    r.commit()
+    r.close()
+    o.close()
+
+
+def test_failed_backup_keeps_previous_good_one(tmp_path, monkeypatch):
+    """오늘 백업이 실패하면 이전 정상 백업은 오래됐어도 지우지 않음."""
+    m, st = _nightly(tmp_path, monkeypatch)
+    (st / "orca.db").write_bytes(b"broken " * 500)
+    old = st / "orca.db.bak.20200101"
+    old.write_bytes(b"good old")
+    with pytest.raises(RuntimeError):
+        m.backup_db()
+    assert old.read_bytes() == b"good old" and [p.name for p in st.glob("orca.db.bak.*")] == [old.name]

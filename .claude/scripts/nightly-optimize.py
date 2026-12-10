@@ -1,6 +1,6 @@
 """
 nightly-optimize — 매일 03:00 실행 (Task Scheduler 등록)
-1. 상태 폴더의 DB 전부 백업 (SQLite 온라인 백업 · 검사 뒤 확정 · DB 별 최근 3개)
+1. 상태 폴더의 DB 전부 백업 (SQLite 온라인 백업 · 검사 뒤 확정 · 보관 30일 = 종전 정책)
 2. conversations 30일 초과 본문 지우기 — 기본 꺼짐 (ORCH_COMPRESS_CONVERSATIONS=1 일 때만 · 되돌릴 수 없는 삭제)
 3. VACUUM + ANALYZE
 4. (로그 보존은 cleanup-pollution.sh 담당 · 2달력월)
@@ -32,13 +32,14 @@ def log(msg: str) -> None:
         pass   # 12-10 실측: 실행기(.bat)가 같은 로그로 출력을 돌려 파일이 잠김 → 첫 줄에서 매번 죽어 41회 전부 실패·백업 0개. print 가 그 로그에 남는다
 
 
-BACKUP_KEEP = 3
+BACKUP_DAYS = 30   # 종전 정책 그대로 (a69ed4f8 검토: 보관 기간을 임의로 줄이지 않음)
 
 
 def _state_dbs() -> list:
-    """상태 폴더에 실제로 있는 DB 전부 (이름을 고정하지 않음 · 하위 1단계까지)."""
+    """상태 폴더에 실제로 있는 DB 전부 (이름을 고정하지 않음 · 하위 1단계까지).
+    Chroma 는 뺌 — sqlite 밖의 벡터 색인 파일과 짝이 맞아야 해서 DB 파일만 떠서는 복원본이 되지 않음 · 원문(규칙·기억 글)에서 다시 만드는 색인."""
     st = DB.parent
-    return sorted(p for pat in ("*.db", "*/*.db", "*/*.sqlite3") for p in st.glob(pat) if p.is_file() and p.stat().st_size)
+    return sorted(p for pat in ("*.db", "*/*.db") for p in st.glob(pat) if p.is_file() and p.stat().st_size)
 
 
 def backup_one(src: Path, stamp: str) -> bool:
@@ -70,9 +71,12 @@ def backup_one(src: Path, stamp: str) -> bool:
     os.replace(tmp, bak)
     log(f"backup: {bak.name} ({bak.stat().st_size // 1024}KB)")
     # 새 백업이 확정된 뒤에만 오래된 것 정리 (이 작업이 만든 이름만)
-    for p in sorted(p for p in src.parent.glob(f"{src.name}.bak.*") if p.name[len(src.name) + 5:].isdigit())[:-BACKUP_KEEP]:
-        p.unlink()
-        log(f"오래된 백업 정리: {p.name}")
+    limit = (datetime.now() - timedelta(days=BACKUP_DAYS)).strftime("%Y%m%d")
+    for p in src.parent.glob(f"{src.name}.bak.*"):
+        day = p.name[len(src.name) + 5:]
+        if len(day) == 8 and day.isdigit() and day < limit:
+            p.unlink()
+            log(f"오래된 백업 정리: {p.name}")
     return True
 
 
