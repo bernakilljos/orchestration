@@ -62,10 +62,10 @@ PRE = [
     ("block_dangerous_bash", "block_dangerous_bash", "Bash|PowerShell", 3, None),
     ("log_bash_command", "log_bash_command", "Bash|PowerShell", 3, None),
     ("pre-build-reminder", "pre_build_reminder", "Bash", 3, None),
-    ("secret-scan", "secret_scan", "Bash|PowerShell", 3, None),
+    ("secret-scan", "secret_scan", "Bash|PowerShell", 30, None),
     ("pre-commit-secrets", "pre_commit_secrets", "Bash|PowerShell", 30, None),
     ("approval-gate-detect", "approval_gate_detect", "Bash|PowerShell", 5, None),
-    ("pre-commit-full-check", "pre_commit_full_check", "Bash|PowerShell", 5, None),
+    ("pre-commit-full-check", "pre_commit_full_check", "Bash|PowerShell", 30, None),
     # R351 F1 (2026-11-20): pre-commit-infra-check 등록 제거 — 판정 경로가 full-check 와 같고 막는 경우가 그 부분 집합
     #   (문서 3종 모두 없음 ⊂ guide.txt 없음) 이라 매 커밋마다 같은 검사를 한 번 더 돌릴 뿐이었다 · 파일은 보존 (test_r351_commit_hooks_dedup)
     ("track-agent-dispatch", "track_agent_dispatch", "Agent", 5, "pending"),
@@ -106,6 +106,24 @@ SUB = [
     ("log-subagent", "log_subagent", ".*", 10, None),
 ]
 TABLE = {"pre": PRE, "post": POST, "sub": SUB}
+# 2edc2bbd (12-10): 필수 제어 = 판정을 못 내면(시간 초과·오류·건너뜀) 막음 · 나머지는 보조(종전대로 로그만).
+#   실측 12-06~10: 커밋 때 secret-scan 2회·pre-commit-full-check 3회가 시간 초과 → 결과 없음 = 통과였다 (pre 1440회 중 5회).
+#   전부 Bash·PowerShell 쪽만 — 훅 자체가 깨져도 Edit 로 고칠 수 있게 Edit|Write 검사는 넣지 않는다.
+REQUIRED_PRE = frozenset({"approval-gate-detect", "secret-scan", "pre-commit-secrets", "pre-commit-full-check",
+                          "block_dangerous_bash", "block-file-deletion"})
+
+
+def _close_required(results: list, problems: list) -> list:
+    """판정이 없는 필수 제어를 명시 차단으로 바꿈 — 문제 기록(SKIP·TIMEOUT·ERROR·SPAWN)이 있는 것만 (정상적으로 할 말 없는 None 은 그대로)."""
+    from _common import Result
+    why = {}
+    for p in problems:
+        m = re.match(r"(?:SKIP|TIMEOUT|ERROR|SPAWN) ([\w-]+): ?(.*)", p, re.S)
+        if m:
+            why[m.group(1)] = m.group(2).strip()[:200]
+    return [(n, Result(rc=2, err=f"[차단] 필수 검사 {n} 가 판정을 내지 못함 ({why[n]}) — 통과로 보지 않음. "
+                                 "실행되지 않았으니 잠시 뒤 같은 명령을 다시 실행 · 반복되면 그 훅을 고칠 것\n"))
+            if r is None and n in REQUIRED_PRE and n in why else (n, r) for n, r in results]
 
 # R363 (2026-11-23): Stop 훅 18개가 응답 끝마다 각각 Git 실행기 + bash(-c) + bash 스크립트(+conhost) 로 떠 프로세스 약 70개 (추적 실측)
 #   → settings 에는 이 디스패처 1개만 · 원본 스크립트는 그대로 실행 (로직 이식 없음 · 훅마다 실행기·bash 2단계 절약)
@@ -136,7 +154,11 @@ STOP_SYNC = [
 ]
 
 TOTAL_BUDGET_SEC = 55.0  # 전체 상한 - 넘으면 남은 훅은 건너뛴다
-SPAWN_MIN_SEC = float(os.environ.get("TOOL_DISPATCH_SPAWN_MIN_SEC") or 0.0)  # 테스트 부하용 하한 (기본 0 = 원본 settings timeout 그대로)
+try:   # ebd8c22f: 숫자가 아닌 값 하나로 디스패처가 죽으면 승인·비밀값 검사까지 전부 통과된다 → 기본값
+    SPAWN_MIN_SEC = float(os.environ.get("TOOL_DISPATCH_SPAWN_MIN_SEC") or 0.0)
+    SPAWN_MIN_SEC = SPAWN_MIN_SEC if 0 <= SPAWN_MIN_SEC <= TOTAL_BUDGET_SEC else 0.0
+except ValueError:
+    SPAWN_MIN_SEC = 0.0  # 테스트 부하용 하한 (기본 0 = 원본 settings timeout 그대로)
 CREATE_NO_WINDOW = 0x08000000
 
 
@@ -689,6 +711,9 @@ def main(argv) -> int:
         if perr:
             problems.append(f"SPAWN {name}: {perr}")
         results[idx] = (name, res)
+
+    if event == "pre":
+        results = _close_required(results, problems)
 
     if debug:
         dbg = {}

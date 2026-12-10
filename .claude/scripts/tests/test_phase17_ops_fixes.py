@@ -641,6 +641,7 @@ def test_r375_stop_async_hooks_wait_for_sync_end(tmp_path):
                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     p.stdin.write(b"{}")
     p.stdin.close()
+    p.stdin = None                                             # 3.12 이하 communicate() 는 닫힌 stdin 을 다시 flush 하다 ValueError
     assert _wait_for(lambda: (m / "s-start").exists())
     time.sleep(1.0)                                            # 비동기 훅이 (잘못) 먼저 뜰 여유를 줌
     assert not list(m.glob("a-*")), sorted(x.name for x in m.glob("a-*"))
@@ -663,6 +664,7 @@ def test_r375_stop_async_runs_even_if_dispatcher_killed_during_sync(tmp_path):
                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     p.stdin.write(b"{}")
     p.stdin.close()
+    p.stdin = None                                             # 3.12 이하 communicate() 는 닫힌 stdin 을 다시 flush 하다 ValueError
     assert _wait_for(lambda: (m / "s-start").exists())
     assert not list(m.glob("a-*"))
     p.kill()

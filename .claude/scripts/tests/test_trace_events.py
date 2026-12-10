@@ -365,6 +365,23 @@ def test_rate_limit_cache_keeps_collection_time(sl, proj, monkeypatch):
     assert "key_ts" in d and set(d["key_ts"]) == {"five_hour", "seven_day"}
 
 
+def test_rate_limit_cache_is_per_account(sl, proj, monkeypatch):
+    """12-10 실측: 두 계정이 한 파일을 덮어 다른 계정의 주간 100% 가 이 계정 값으로 보이고 위임 판정까지 바뀜 → 계정 폴더별로 저장·읽기."""
+    import sys
+    sys.path.insert(0, str(Path(sl.__file__).resolve().parent / "lib"))
+    import usage_offload
+    home = proj / "home2"
+    home.mkdir()
+    monkeypatch.setenv("USERPROFILE", str(home))
+    monkeypatch.setenv("HOME", str(home))
+    for acct, pct in (("a", 100), ("b", 28)):
+        monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(proj / acct))
+        sl._MEMO.clear()
+        sl.extra_gauges(str(proj), {"rate_limits": {"seven_day": {"used_percentage": pct}}})
+    got = [usage_offload.read_usage(proj / a / "state" / "rate-limits.json")["seven_day"] for a in ("a", "b")]
+    assert got == [100.0, 28.0] and not (home / ".claude" / "state" / "rate-limits.json").exists()
+
+
 def test_stop_standing_hook_runs_lang_check_with_same_stdin(tmp_path):
     import shutil
     for rel in (".claude/scripts/standing-requirements.py", ".claude/scripts/standing-requirements.seed.json",

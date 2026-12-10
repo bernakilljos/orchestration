@@ -41,7 +41,10 @@ KIT_TEMP_PREFIXES = ("r256-kit-", "agd-kit-", "tgt-iso-", "regress-base-", "orca
 IDLE_PREFIX_SEC = 3600
 IDLE_SCRATCH_SEC = 24 * 3600
 IDLE_REG_SEC = 600
-BUDGET_SEC = float(os.environ.get("OWN_CLEANUP_BUDGET_SEC", "6"))   # Stop 훅 제한(10초) 안 · 확인·삭제가 함께 쓰는 예산
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+from claude_env import env_num  # noqa: E402
+
+BUDGET_SEC = env_num("OWN_CLEANUP_BUDGET_SEC", 6.0, 0, 600)   # Stop 훅 제한(10초) 안 · 확인·삭제가 함께 쓰는 예산
 _PROTECT_ENV = ("CLAUDE_PROJECT_DIR",)
 
 
@@ -230,7 +233,7 @@ def _session_last_active(sid: str) -> float | None:
 # R375 2차 검토 P0 (2026-11-25): 대화 기록이 오래됐다는 것만으로 끝난 세션이라 단정하면 그 폴더를 아직 쓰는
 #   워커·외부 도구·미Push 작업을 지울 수 있다 → 아래 넷 중 하나라도 해당하거나 확인이 불확실하면 보존하고,
 #   지우기 직전에 한 번 더 확인한다. (대화 기록 판정은 그대로 — 바깥 도구의 1회 접촉이 영원히 보존시키던 R391 결함 방지)
-RECENT_WRITE_SEC = int(os.environ.get("OWN_CLEANUP_RECENT_WRITE_SEC", "3600"))   # 이 시간 안 파일 변경 = 사용 중
+RECENT_WRITE_SEC = env_num("OWN_CLEANUP_RECENT_WRITE_SEC", 3600, 0, 30 * 86400, int)   # 이 시간 안 파일 변경 = 사용 중
 _LEDGER_OPEN = ("pending", "implemented")   # request-ledger.py 의 «열린 요청» 과 같은 상태
 
 
@@ -302,7 +305,7 @@ def _open_ledger(sid: str) -> str | None:
     return f"그 세션의 열린 요청 {open_[:3]}" if open_ else None
 
 
-SCAN_SEC = float(os.environ.get("OWN_CLEANUP_SCAN_SEC", "20"))   # 저장소 찾기 상한 — 넘으면 «탐색 미완료» 로 보존
+SCAN_SEC = env_num("OWN_CLEANUP_SCAN_SEC", 20.0, 0, 600)   # 저장소 찾기 상한 — 넘으면 «탐색 미완료» 로 보존
 # 무시(ignored) 파일 중 다시 만들 수 있는 캐시 — «이름=증거» 쌍 (환경 변수로 바꿈). 그 밖의 무시 파일(.env·로컬 설정 등)은 보존 사유.
 # R375 4차 검토: 이름만 맞으면 지우던 것을 «다시 만들 수 있다는 증거» 까지 요구 — 증거는 그 폴더 기준 상대 경로 glob
 #   (../*.py = 옆에 원본 소스 · ../package.json = 패키지 정의 · CACHEDIR.TAG = 도구가 남기는 캐시 표식). 증거 없으면 보존.
@@ -577,8 +580,11 @@ def busy_reason(p: Path, sid: str, now: float, deadline: float | None = None, ma
 
 
 def _identity(p: Path) -> dict:
+    """같은 폴더인가 — 생성 시각을 주는 OS(Windows·macOS)만 birth 를 씀. Linux 의 st_ctime 은 «변경 시각» 이라 안의 파일이 하나만 바뀌어도
+    달라져 같은 폴더를 «다른 폴더» 로 봤다 (0a5cc4bd CI 실측) → 없으면 None · 내용 대조는 manifest(항목별 ctime 포함)가 맡음."""
     st = os.stat(p)
-    return {"ino": int(st.st_ino), "birth": round(getattr(st, "st_birthtime", None) or st.st_ctime, 3)}
+    born = getattr(st, "st_birthtime", None) or (st.st_ctime if os.name == "nt" else None)
+    return {"ino": int(st.st_ino), "birth": round(born, 3) if born else None}
 
 
 def _mf_path(p: Path) -> Path:
@@ -885,12 +891,18 @@ def candidates(session: str, now: float, deadline: float | None = None, info: di
 
 # ── 자기 승인 요청 자동 취소 ──────────────────────────────────────────
 _RX_DELETE = re.compile(r"\brm\s+-[a-z]*r|\brmtree\b|\bremove-item\b|\brmdir\b|\brd\s+/s", re.I)
-_RX_ABS = re.compile(r"(?:[A-Za-z]:[\\/]|(?<![\w.])/[a-z]/)[^\s\"';|&)]+")
+def _abs_rx(posix: bool):
+    """명령 안의 절대 경로 — POSIX 는 모든 /경로 (종전: /c/ 같은 드라이브 꼴만 봐서 Linux 의 /tmp/… 를 못 읽음 · 0a5cc4bd)."""
+    unix = r"(?<![\w.:/])/(?=[^\s/])" if posix else r"(?<![\w.])/[a-z]/"
+    return re.compile(r"(?:[A-Za-z]:[\\/]|" + unix + r")[^\s\"';|&)]+")
+
+
+_RX_ABS = _abs_rx(os.name != "nt")
 _RX_DISQ = re.compile(r"\$HOME|\$\{?HOME|~[/\\]|(?<![\w])~(?=\s|$)|\$\{?CLAUDE_PROJECT_DIR|\$\{?USERPROFILE|%[A-Za-z_]+%|\$\(|`|\.\.[/\\]")
 
 
 def _to_win(p: str) -> str:
-    m = re.match(r"^/([a-z])/(.*)$", p)
+    m = re.match(r"^/([a-z])/(.*)$", p) if os.name == "nt" else None
     return f"{m.group(1).upper()}:/{m.group(2)}" if m else p
 
 

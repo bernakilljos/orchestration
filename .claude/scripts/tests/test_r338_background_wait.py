@@ -213,3 +213,33 @@ def test_usage_limit_stops_auto_continue_but_unknown_does_not(tmp_path):
     assert _stop(tmp_path, background_tasks=GATE_BG).returncode == 2
     led = json.loads((tmp_path / ".claude" / "state" / "request-ledger.json").read_text(encoding="utf-8"))
     assert led["requests"][-1]["status"] == "pending"
+
+
+def test_old_ledger_still_blocks_owner_session_but_not_others(tmp_path):
+    """5e8dcebb: 6시간 넘게 안 바뀐 원장 — 이 세션의 미완료가 있으면 긴 작업으로 보고 막고, 남의·소유자 모르는 세션만 지난 작업으로 통과 (상태는 그대로)."""
+    import os
+    _prompt(tmp_path, "로그인 버그 고쳐줘", SID)
+    led = tmp_path / ".claude" / "state" / "request-ledger.json"
+    old = time.time() - 7 * 3600
+    os.utime(led, (old, old))
+    before = led.read_bytes()
+    assert _gate_payload(tmp_path, {"session_id": SID}).returncode == 2
+    other = _gate_payload(tmp_path, {"session_id": "other"})
+    assert other.returncode == 0 and "지난 작업" in other.stderr
+    assert _gate_payload(tmp_path, {"session_id": ""}).returncode == 0
+    assert led.read_bytes() == before
+
+
+def test_candidate_started_by_another_session_is_not_offered(tmp_path):
+    """0ba3b013: 다른 세션이 방금 착수한 후보는 안내에서 빼고 다음 후보를 줌 · 내 착수·오래된 착수·손상 기록은 그대로 안내."""
+    _prompt(tmp_path, "로그인 버그 고쳐줘", SID)
+    a = "R9@aaaaaaaaaaaaaaaa"
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+    def first(owner, at):
+        _state(tmp_path, claims={a: at}, claim_owner={a: owner})
+        return _stop(tmp_path, background_tasks=GATE_BG).stderr
+    assert "첫 작업" not in first({"sid": "other"}, now) and "둘째 작업" in first({"sid": "other"}, now)
+    assert "첫 작업" in first({"sid": SID}, now)
+    assert "첫 작업" in first({"sid": "other"}, "2000-01-01T00:00:00+00:00")
+    assert "첫 작업" in first("깨짐", now)

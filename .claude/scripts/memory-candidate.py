@@ -28,6 +28,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import sqlite3
 import sys
 import time
@@ -169,8 +170,10 @@ def promote(cand_id: str, target: str) -> dict:
         return {"ok": False, "reason": f"candidate {cand_id} not found"}
 
     # memory 디렉토리는 user 환경별 다름 — 기본 ~/.claude/projects/<proj>/memory/
-    proj_name = ROOT.name  # 폴더명 (예: orchestration_v1)
-    user_mem = Path.home() / ".claude" / "projects" / f"C--pjt-{proj_name}" / "memory"
+    #   폴더 이름 = 프로젝트 경로의 영숫자 외 글자를 '-' 로 (종전: '_' 를 그대로 둬 Claude 가 읽지 않는 폴더에 저장)
+    sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+    import claude_env
+    user_mem = claude_env.config_dir() / "projects" / re.sub(r"[^a-zA-Z0-9]", "-", str(ROOT)) / "memory"
     user_mem.mkdir(parents=True, exist_ok=True)
 
     # Candidate 이름을 {target}_{cand_id}.md 로 (안전)

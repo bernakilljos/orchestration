@@ -1,0 +1,152 @@
+"""R375 f9a2bb9b·a3137f0e: 계정별 설정 폴더(CLAUDE_CONFIG_DIR) — 설정·기억·이력·컨텍스트가 지금 계정을 보고, 기본 폴더 자료도 잃지 않음."""
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+SLUG = "C--x-" + SCRIPTS.parents[1].name.replace("_", "-")
+
+
+def _load(rel):
+    spec = importlib.util.spec_from_file_location("cd_" + Path(rel).stem.replace("-", "_"), SCRIPTS / rel)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def _sub(rel, expr):
+    """불러올 때 표준 출력을 다시 감싸는 스크립트는 별도 프로세스에서 (시험 출력 수집과 충돌)."""
+    code = ("import importlib.util as u,json,sys;s=u.spec_from_file_location('m',sys.argv[1]);m=u.module_from_spec(s);"
+            f"s.loader.exec_module(m);print(json.dumps({expr}))")
+    r = subprocess.run([sys.executable, "-X", "utf8", "-c", code, str(SCRIPTS / rel)], capture_output=True, text=True,
+                       encoding="utf-8", timeout=60)
+    return json.loads(r.stdout.strip().splitlines()[-1])
+
+
+@pytest.fixture
+def two(tmp_path, monkeypatch):
+    """기본 폴더(home/.claude) 와 지금 계정 폴더(acct)."""
+    home, acct = tmp_path / "home", tmp_path / "acct"
+    for d in (home / ".claude", acct):
+        (d / "projects" / SLUG / "memory").mkdir(parents=True)
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(acct))
+    return home / ".claude", acct
+
+
+def test_dirs_active_first_without_duplicates(two, monkeypatch):
+    m = _load("lib/claude_env.py")
+    base, acct = two
+    assert m.config_dir() == acct and m.config_dirs() == [acct, base]
+    for v in ("", "  ", str(base)):
+        monkeypatch.setenv("CLAUDE_CONFIG_DIR", v)
+        assert m.config_dirs() == [base]
+
+
+def test_user_setting_comes_from_active_account(two, tmp_path, monkeypatch):
+    """실제 CLI 2.1.341 대조 결과와 같은 값 — 사용자 설정은 CLAUDE_CONFIG_DIR · 프로젝트가 있으면 프로젝트 우선."""
+    base, acct = two
+    (base / "settings.json").write_text(json.dumps({"outputStyle": "Other"}), encoding="utf-8")
+    (acct / "settings.json").write_text(json.dumps({"outputStyle": "Explanatory"}), encoding="utf-8")
+    m = _load("standing-requirements.py")
+    pj = tmp_path / "pj"
+    (pj / ".claude").mkdir(parents=True)
+    monkeypatch.setattr(m, "ROOT", pj)
+    monkeypatch.setenv("ORCH_MANAGED_SETTINGS", str(tmp_path / "none.json"))
+    r = m.resolve_setting("outputStyle")
+    assert (r["value"], r["scope"]) == ("Explanatory", "user")
+    (pj / ".claude" / "settings.json").write_text(json.dumps({"outputStyle": "Learning"}), encoding="utf-8")
+    assert m.resolve_setting("outputStyle")["value"] == "Learning"
+
+
+def test_memory_recall_reads_both_and_active_wins(two):
+    base, acct = two
+    mem = "---\nname: {0}\ndescription: 배포순서 {0}\n---\n본문"
+    for d, names in ((base, ("feedback_old", "feedback_same")), (acct, ("feedback_new", "feedback_same"))):
+        for n in names:
+            (d / "projects" / SLUG / "memory" / f"{n}.md").write_text(mem.format(n + "_" + d.name.strip(".")), encoding="utf-8")
+    got = {x["file"]: x["name"] for x in _load("recall-memory.py")._recall_long_term({"배포순서"}, 10)}
+    assert set(got) == {"feedback_old.md", "feedback_new.md", "feedback_same.md"}
+    assert got["feedback_same.md"] == "feedback_same_acct"
+    roots = _sub("lookup-rule.py", "[str(t[1]) for t in m.TARGETS if t[0] == 'memory']")
+    assert roots == [str(acct / "projects"), str(base / "projects")]
+
+
+def test_context_and_history_find_active_account_session(two, tmp_path):
+    base, acct = two
+    pj = tmp_path / "pj"
+    (pj / ".claude" / "state").mkdir(parents=True)
+    import re
+    tr = acct / "projects" / re.sub(r"[^a-zA-Z0-9]", "-", str(pj)) / "s-acct.jsonl"
+    tr.parent.mkdir(parents=True)
+    row = {"type": "assistant", "sessionId": "s-acct", "timestamp": "2026-12-10T00:00:00Z", "cwd": str(pj),
+           "message": {"role": "assistant", "model": "m", "content": [{"type": "text", "text": "x"}],
+                       "usage": {"input_tokens": 400000, "output_tokens": 1}}}
+    tr.write_text(json.dumps(row, separators=(",", ":")) + "\n", encoding="utf-8")
+    env = {**os.environ, "CLAUDE_PROJECT_DIR": str(pj)}
+    env.pop("CLAUDE_TRANSCRIPT_PATH", None)
+    out = subprocess.run([sys.executable, "-X", "utf8", str(SCRIPTS / "context-usage-pct.py")], env=env, cwd=pj,
+                         capture_output=True, text=True, encoding="utf-8", timeout=60).stdout.strip()
+    assert float(out) > 0
+    assert _sub("session-history-db.py", "[str(d) for d in m.PROJECTS_DIRS]") == [str(acct / "projects"), str(base / "projects")]
+    assert _load("lib/conversation_logger.py")._transcript_exists("s-acct")
+
+
+_NUM = [("lib/usage_offload.py", "USAGE_OFFLOAD_GEMINI_PCT", "GEMINI_PCT", 95.0), ("own-cleanup.py", "OWN_CLEANUP_BUDGET_SEC", "BUDGET_SEC", 6.0),
+        ("own-cleanup.py", "OWN_CLEANUP_RECENT_WRITE_SEC", "RECENT_WRITE_SEC", 3600),
+        ("../hooks/tool-dispatch.py", "TOOL_DISPATCH_SPAWN_MIN_SEC", "SPAWN_MIN_SEC", 0.0),
+        ("ai-collab-report.py", "AI_COLLAB_REPLAN_STALE_SEC", "REPLAN_STALE_SEC", 21600.0)]
+
+
+@pytest.mark.parametrize("rel,name,attr,default", _NUM)
+def test_ebd8_bad_number_setting_never_breaks_the_control(monkeypatch, rel, name, attr, default):
+    """ebd8c22f: 잘못된 값·경계(빈 값·글자·NaN·무한·음수) = 안전 기본값 · 종전엔 불러오기 예외로 훅 전체가 죽어 검사 없이 통과."""
+    for bad in ("abc", "", " ", "nan", "inf", "-5"):
+        monkeypatch.setenv(name, bad)
+        assert getattr(_load(rel), attr) == default, bad
+
+
+def test_promoted_memory_goes_to_folder_claude_reads(two, tmp_path, monkeypatch):
+    """승인한 기억 후보는 Claude 가 실제로 읽는 폴더 이름('_' 도 '-')·지금 계정 폴더에 저장 (종전: 아무도 안 읽는 폴더)."""
+    _, acct = two
+    pj = tmp_path / "my_proj"
+    (pj / ".claude" / "state" / "memory-candidates").mkdir(parents=True)
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(pj))
+    m = _load("memory-candidate.py")
+    (m.CAND_DIR / "c1.md").write_text("---\nname: c1\n---\n본문\n", encoding="utf-8")
+    assert m.promote("c1", "feedback")["ok"] is True
+    got = list((acct / "projects").rglob("feedback_c1.md"))
+    assert len(got) == 1 and got[0].parent.parent.name.endswith("my-proj") and "_" not in got[0].parent.parent.name
+
+
+def test_session_db_upgrade_is_atomic_under_concurrent_first_open(tmp_path):
+    """DB 변경 관리(12-10): 옛 구조 DB 를 여러 프로세스가 동시에 처음 열어도 실패 0 · 열 빠짐 0 · 기존 행 보존 · 다시 열어도 같음."""
+    import sqlite3
+    db = tmp_path / "sessions.db"
+    code = ("import importlib.util as u,sys,time,pathlib;s=u.spec_from_file_location('m',sys.argv[1]);m=u.module_from_spec(s);"
+            "s.loader.exec_module(m);m.DB_PATH=pathlib.Path(sys.argv[2])\nwhile time.time()<float(sys.argv[3]): pass\nm.connect().close()")
+    argv = [sys.executable, "-X", "utf8", "-c", code, str(SCRIPTS / "session-history-db.py"), str(db)]
+    assert subprocess.run([*argv, "0"], capture_output=True).returncode == 0
+    c = sqlite3.connect(db)
+    cols = [("turns", "agent_id"), ("tool_calls", "agent_id"), ("prompts", "agent_id"), ("sessions", "n_sub_turns"), ("sessions", "n_sub_agents")]
+    for t, col in cols:
+        for (ix,) in c.execute("SELECT name FROM sqlite_master WHERE type='index' AND tbl_name=? AND sql LIKE ?", (t, f"%{col}%")).fetchall():
+            c.execute(f"DROP INDEX {ix}")
+        c.execute(f"ALTER TABLE {t} DROP COLUMN {col}")
+    c.execute("INSERT INTO sessions(session_id) VALUES('keep')")
+    c.commit()
+    c.close()
+    import time
+    ps = [subprocess.Popen([*argv, str(time.time() + 2)], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE) for _ in range(6)]
+    errs = [p.communicate(timeout=60)[1].decode("utf-8", "replace")[-200:] for p in ps]
+    assert [p.returncode for p in ps] == [0] * 6, errs
+    c = sqlite3.connect(db)
+    assert all(col in [r[1] for r in c.execute(f"PRAGMA table_info({t})")] for t, col in cols)
+    assert c.execute("SELECT COUNT(*) FROM sessions WHERE session_id='keep'").fetchone()[0] == 1
+    c.close()

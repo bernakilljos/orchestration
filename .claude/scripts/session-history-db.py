@@ -39,7 +39,10 @@ if sys.platform == "win32":
 
 PROJECT_ROOT = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path(__file__).resolve().parents[2])
 DB_PATH = PROJECT_ROOT / ".claude" / "state" / "sessions.db"
-PROJECTS_DIR = Path.home() / ".claude" / "projects"
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+import claude_env  # noqa: E402
+
+PROJECTS_DIRS = [d / "projects" for d in claude_env.config_dirs()]   # 지금 계정 폴더 + 기본 폴더
 
 # 모델 컨텍스트 창. 세션이 얼어붙은 지점을 % 로 재기 위한 기준.
 CONTEXT_LIMIT = int(os.environ.get("CONTEXT_LIMIT", "1000000"))
@@ -152,11 +155,20 @@ def connect():
     conn = sqlite3.connect(str(DB_PATH))
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
-    for table, col, typ in LATER_COLUMNS:
-        have = [r[1] for r in conn.execute("PRAGMA table_info(%s)" % table)]
-        if col not in have:
-            conn.execute("ALTER TABLE %s ADD COLUMN %s %s" % (table, col, typ))
-    conn.commit()
+
+    def missing():
+        return [x for x in LATER_COLUMNS if x[1] not in {r[1] for r in conn.execute("PRAGMA table_info(%s)" % x[0])}]
+    if missing():
+        # 12-10 재현: 옛 DB 를 여러 세션이 동시에 처음 열면 «확인 → 추가» 사이에 끼어들어 duplicate column 으로 적재가 실패 (36회 중 22회)
+        #   → 기록 잠금 안에서 다시 확인하고 한 번에 적용 (실패 = 전부 되돌림)
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            for table, col, typ in missing():
+                conn.execute("ALTER TABLE %s ADD COLUMN %s %s" % (table, col, typ))
+            conn.commit()
+        except BaseException:
+            conn.rollback()
+            raise
     return conn
 
 
@@ -426,7 +438,7 @@ def rollup(conn):
 def cmd_ingest(args):
     conn = connect()
     # 메인 세션(*/x.jsonl) 과 서브에이전트(*/세션/subagents/agent-*.jsonl) 를 모두 훑는다.
-    files = sorted(PROJECTS_DIR.rglob("*.jsonl"))
+    files = sorted(f for d in PROJECTS_DIRS for f in d.rglob("*.jsonl"))
     total = 0
     touched = 0
     for p in files:

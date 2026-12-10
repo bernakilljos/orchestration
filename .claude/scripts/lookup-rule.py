@@ -44,10 +44,13 @@ INDEX_JSON = INDEX_DIR / "rules.json"
 CHROMA_DIR = INDEX_DIR / "chroma"
 
 # === 인덱싱 대상 디렉토리 ===
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+import claude_env  # noqa: E402
+
 TARGETS = [
     ("rule", PROJECT_ROOT / ".claude" / "rules", "*.md"),
     ("rule", PROJECT_ROOT / ".claude" / "rules-ref", "*.md"),   # R310 규칙 전문 (자동 로딩 밖)
-    ("memory", Path.home() / ".claude" / "projects", "**/memory/*.md"),
+    *(("memory", d / "projects", "**/memory/*.md") for d in claude_env.config_dirs()),
     ("script", PROJECT_ROOT / ".claude" / "scripts", "*.py"),
     ("script", PROJECT_ROOT / ".claude" / "scripts", "*.sh"),
     ("hook", PROJECT_ROOT / ".claude" / "hooks", "*.sh"),

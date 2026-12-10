@@ -137,7 +137,7 @@ def check_external_signals():
         pass  # noqa: BLE001
     # budget 임박 (rate-limits.json seven_day >= 70%)
     try:
-        rl = Path(os.path.expanduser("~")) / ".claude" / "state" / "rate-limits.json"
+        rl = Path(os.environ.get("CLAUDE_CONFIG_DIR", "").strip() or Path.home() / ".claude") / "state" / "rate-limits.json"
         if rl.exists():
             d = json.loads(rl.read_text(encoding="utf-8"))
             wp = (d.get("rate_limits") or {}).get("seven_day", {}).get("used_percentage", 0)

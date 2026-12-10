@@ -440,3 +440,15 @@ def test_r375_78_fallback_matches_installed_wcwidth_broad():
             if sc._fallback_wcswidth(s) != wc.wcswidth(s):
                 bad.append((hex(o), s))
     assert not bad, (getattr(wc, "__version__", "?"), bad[:10], len(bad))
+
+
+def test_0a5c_width_is_same_with_older_unicode_table(monkeypatch):
+    """0a5cc4bd: 파이썬 3.11~3.13 의 옛 유니코드 표(괘 기호 = 한 칸)에서도 같은 폭 — 이 파이썬 표를 옛 값으로 바꿔 재현."""
+    import unicodedata
+    m = _load("sl_0a5c", KIT / ".claude/scripts/statusline_context.py")
+    real = unicodedata.east_asian_width
+    monkeypatch.setattr(unicodedata, "east_asian_width",
+                        lambda c: "N" if any(a <= ord(c) <= b for a, b in m._WIDE_U16) else real(c))
+    for c in "\u2630\u2637\u268a\u268f":
+        assert m._fast_wcswidth(c) == 2 and m._fallback_wcswidth(c) == 2 and m._fast_wcswidth(c + "\ufe0f") == 2, hex(ord(c))
+    assert m._fast_wcswidth("\u2638") == 1

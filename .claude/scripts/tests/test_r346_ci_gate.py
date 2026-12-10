@@ -309,3 +309,17 @@ def test_nodeid_list_has_names_and_results_only_and_compares(tmp_path):
         steps = jobs[j]["steps"]
         assert any((s.get("env") or {}).get("CI_NODEIDS_OUT") == "ci-nodeids.tsv" for s in steps)
         assert any(str(s.get("uses", "")).startswith("actions/upload-artifact") and s.get("if") == "always()" for s in steps)
+
+
+def test_compare_treats_ci_workspace_path_as_same_but_not_other_paths():
+    """e238dbbd: 저장소 위치 표기만 다른 매개변수는 같은 시험 · 실제로 다른 이름·경로는 그대로 차이."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("ctt_cmp", Path(__file__).resolve().parents[1] / "ci_tracked_tests.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    bs = chr(92) * 2
+    lin = ["passed	m::t[echo-/home/<user>/work/repo/repo]", "passed	m::t[/home/<user>/work/repo/other]", "passed	m::u"]
+    win = [f"passed	m::t[echo-D:{bs}a{bs}repo{bs}repo]", f"passed	m::t[D:{bs}x{bs}repo{bs}repo]", "skipped	m::u"]
+    r = m.compare(lin, win)
+    assert len(r["only_a"]) == 1 and len(r["only_b"]) == 1 and "other" in r["only_a"][0]
+    assert r["diff"] == [("m::u", "passed", "skipped")]

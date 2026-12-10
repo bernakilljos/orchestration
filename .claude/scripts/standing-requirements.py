@@ -124,8 +124,11 @@ def _settings_chain() -> list:
         managed = Path("/Library/Application Support/ClaudeCode/managed-settings.json")
     else:
         managed = Path("/etc/claude-code/managed-settings.json")
+    # f9a2bb9b 실제 CLI 2.1.341 대조(12-10): 사용자 설정은 CLAUDE_CONFIG_DIR 이 있으면 그 폴더에서 읽음 (종전: 항상 ~/.claude → 계정 폴더를 나눠 쓰면 오판)
+    #   lib/claude_env.config_dir 과 같은 규칙 — 이 게이트는 파일 하나만 있어도 돌아야 해서 직접 계산 (import 실패가 «통과» 로 끝나던 것 회귀 시험이 잡음)
+    user = Path(os.environ.get("CLAUDE_CONFIG_DIR", "").strip() or Path.home() / ".claude")
     return [("managed", managed), ("project-local", ROOT / ".claude" / "settings.local.json"),
-            ("project", ROOT / ".claude" / "settings.json"), ("user", Path.home() / ".claude" / "settings.json")]
+            ("project", ROOT / ".claude" / "settings.json"), ("user", user / "settings.json")]
 
 
 def resolve_setting(key: str) -> dict:
@@ -540,4 +543,13 @@ if __name__ == "__main__":
         sys.exit(main())
     except Exception as e:
         print(f"[standing-req] fatal: {e}", file=sys.stderr)
-        sys.exit(0)
+        # 2edc2bbd: 완료 차단 검사(gate)가 오류로 판정을 못 냈으면 통과로 보지 않음 — 첫 Stop 만 막아 사유를 알리고, 반복(stop_hook_active)·
+        #   입력을 못 읽으면 종전대로 통과 (끝없는 차단 방지) · 다른 명령(관측용)은 종전대로
+        block = False
+        if sys.argv[1:2] == ["gate"]:
+            try:
+                d = json.loads(sys.stdin.read())
+                block = isinstance(d, dict) and d.get("stop_hook_active") is not True
+            except Exception:  # noqa: BLE001
+                block = False
+        sys.exit(2 if block else 0)

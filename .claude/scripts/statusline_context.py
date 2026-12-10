@@ -132,6 +132,15 @@ _FAST_W_RANGES = ((0x20, 0x7E), (0xA0, 0x24F), (0x1100, 0x11FF), (0x2000, 0x2027
                   (0x1F680, 0x1F6FF), (0x1F900, 0x1F9FF), (0x1FA70, 0x1FAFF))
 
 
+# 유니코드 16 에서 두 칸으로 바뀐 기호 (괘·태현경 등) — 파이썬 3.13 이하의 내장 표는 한 칸이라 wcwidth·터미널과 어긋남 (0a5cc4bd CI 실측)
+_WIDE_U16 = ((0x2630, 0x2637), (0x268A, 0x268F), (0x4DC0, 0x4DFF), (0x1D300, 0x1D356), (0x1D360, 0x1D376))
+
+
+def _ea_wide(ch: str) -> bool:
+    import unicodedata as _ud
+    return _ud.east_asian_width(ch) in ("W", "F") or _in_ranges(ord(ch), _WIDE_U16)
+
+
 def _fast_safe(o: int) -> bool:
     for a, b in _FAST_W_RANGES:
         if o < a:
@@ -149,7 +158,7 @@ def _fast_w1(ch: str) -> int:
     cat = _ud.category(ch)
     if cat in ("Mn", "Me") or (cat == "Cf" and o != 0xAD) or 0x1160 <= o <= 0x11FF:
         return 0
-    return 2 if _ud.east_asian_width(ch) in ("W", "F") else 1
+    return 2 if _ea_wide(ch) else 1
 
 
 def _fast_wcwidth(ch: str) -> int:
@@ -165,11 +174,10 @@ def _fast_wcwidth(ch: str) -> int:
 
 def _fast_wcswidth(s: str) -> int:
     """wcwidth.wcswidth(s) 와 같은 값 — 모든 글자가 증명된 구역이고 결합 규칙(VS15·폭 1 글자 뒤 VS16)이 없을 때만 내장 계산."""
-    import unicodedata as _ud
     total, prev = 0, None
     for ch in s:
         o = ord(ch)
-        if not _fast_safe(o) or o in (0xFE0E, 0x200D) or (o == 0xFE0F and (prev is None or _ud.east_asian_width(prev) not in ("W", "F"))):
+        if not _fast_safe(o) or o in (0xFE0E, 0x200D) or (o == 0xFE0F and (prev is None or not _ea_wide(prev))):
             try:
                 from wcwidth import wcswidth as _ws
                 return _ws(s)
@@ -230,7 +238,7 @@ def _fallback_w1(ch: str) -> int:
     cat = _ud.category(ch)
     if cat in ("Mn", "Me", "Mc") or (cat == "Cf" and o not in _PREPENDED_CF):
         return 0
-    return 2 if (_ud.east_asian_width(ch) in ("W", "F") or 0x1F1E6 <= o <= 0x1F1FF) else 1   # 지역 표시 문자(국기 조각) = 2 (wcwidth 표)
+    return 2 if (_ea_wide(ch) or 0x1F1E6 <= o <= 0x1F1FF) else 1   # 지역 표시 문자(국기 조각) = 2 (wcwidth 표)
 
 
 def _fallback_wcswidth(s: str) -> int:
@@ -2480,7 +2488,9 @@ def extra_gauges(cwd, data=None):
     #   "고쳤다더니 또 그 문구" 로 읽혔다 (2026-09-07 사용자 지적).
     #   -> 마지막으로 받은 실값을 계정 단위로 캐시해 두고, 안 올 때는 그 값을 쓴다.
     #      캐시도 없으면 숫자를 지어내지 말고 "집계 대기" 로 비운다 (헌장 A2).
-    _rl_cache = os.path.join(os.path.expanduser("~"), ".claude", "state", "rate-limits.json")
+    #   12-10: 계정 폴더를 나눠 쓰면(CLAUDE_CONFIG_DIR) 두 계정이 한 파일을 번갈아 덮어 남의 «주간 100%» 가 보이고 위임·멈춤 판정까지 바뀌었다 → 계정 폴더에
+    _rl_dir = os.path.join(os.environ.get("CLAUDE_CONFIG_DIR", "").strip() or os.path.join(os.path.expanduser("~"), ".claude"), "state")
+    _rl_cache = os.path.join(_rl_dir, "rate-limits.json")
 
     def _read_rl(d):
         """페이로드에서 유효한 rate_limits 만 뽑는다. 없으면 None."""

@@ -37,7 +37,7 @@ try:  # 한글 콘솔(cp949) 에서 비 cp949 문자 출력 시 UnicodeEncodeErr
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 except (AttributeError, ValueError):
     pass
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path(__file__).resolve().parents[2])
@@ -1454,6 +1454,18 @@ def _candidate_open(st: dict, cid: str) -> bool:
     return not (crit and len(crit) >= need and all(s in ("verified", "user_accepted", "external_blocked") for s in crit))
 
 
+def _claimed_by_other(st: dict, cid: str, sid: str) -> bool:
+    """0ba3b013: 다른 세션이 최근(6시간 · 후보 고착 기한과 같음) 잡은 후보 — 두 세션이 같은 일을 시작하지 않게 안내에서 뺌."""
+    o = (st.get("claim_owner") or {}).get(cid)
+    if not isinstance(o, dict) or not o.get("sid") or o["sid"] == sid[:36]:
+        return False
+    try:
+        age = (datetime.now(timezone.utc) - datetime.fromisoformat(str((st.get("claims") or {}).get(cid)))).total_seconds()
+    except (ValueError, TypeError):
+        return False
+    return -60 <= age <= 6 * 3600
+
+
 def _memory_blocked() -> bool:
     """공통 메모리 판정 재사용 — blocked 일 때만 True (측정 불가는 막는 근거로 쓰지 않음)."""
     try:
@@ -1532,7 +1544,8 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
     mine = [r for r in data.get("requests", []) if r.get("session_id") == sid and r.get("status") not in GATE_PASS_STATUS]
     if any(_user_allows_stop(r) for r in mine):
         return ""
-    run = [c for c in st.get("runnable") or [] if isinstance(c, dict) and c.get("id") and _candidate_open(st, str(c["id"]))]
+    run = [c for c in st.get("runnable") or [] if isinstance(c, dict) and c.get("id") and _candidate_open(st, str(c["id"]))
+           and not _claimed_by_other(st, str(c["id"]), sid)]
     tasks = payload.get("background_tasks")
     gate_bg = any(isinstance(x, dict) and str(x.get("status", "running")).lower() in ("running", "pending")
                   and _GATE_CMD_RX.search(str(x.get("command") or "")) for x in (tasks if isinstance(tasks, list) else []))
@@ -1585,12 +1598,16 @@ def cmd_gate() -> int:
     # 2026-10-16: 시험이 남긴 ledger(session_id "test") 하나가 모든 세션의 Stop 을 막았다.
     #   시험 기록과 오래된 기록(지난 작업)은 이번 세션의 미완이 아니다 → 통과.
     # BASIS: agreed(2026-10-16, 한 세션의 요청 묶음은 몇 시간 안에 끝난다 — 6시간 넘게 안 바뀐 ledger 는 지난 작업.
-    #   한계: 6시간 넘게 이어지는 긴 작업의 미완은 놓친다. 그때는 시각이 아니라 세션 id 대조로 바꾼다.)
+    #   6시간 넘게 이어지는 긴 작업은 아래 세션 소유권 대조로 구분 — 시각 규칙은 소유자를 모를 때만.)
     STALE_SEC = 6 * 3600
     import time as _t
     # 2026-11-18 R309 fail-open 제거: "test" 통과는 시험 영역(TEMP) 원장일 때만 — 옛 골든 결함으로 덮인 운영 원장
     #   (IFRS: session_id=test · 11-04 이후 실제 요청 R2~R5) 의 완료 게이트가 통째로 꺼져 있었다. 시험 틀 항목은 is_blocking 에서 제외.
-    if (data.get("session_id") == "test" and _ledger_in_temp()) or _t.time() - LEDGER.stat().st_mtime > STALE_SEC:
+    # 5e8dcebb (12-10): 시각만으로 «지난 작업» 판정 X — 6시간 넘게 원장을 안 건드린 긴 작업이라도 이 세션이 소유한 미완료가 있으면 정상 판정으로
+    _own = str(_stop_hook_payload().get("session_id") or "")
+    owns_open = bool(_own) and any(r.get("session_id") == _own and is_blocking(r) for r in data["requests"])
+    stale = _t.time() - LEDGER.stat().st_mtime > STALE_SEC and not owns_open
+    if (data.get("session_id") == "test" and _ledger_in_temp()) or stale:
         print("[request-ledger] 시험·지난 작업 ledger — 이번 세션 기준 아님 · 통과", file=sys.stderr)
         return 0
     total = len(data["requests"])

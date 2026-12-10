@@ -77,9 +77,10 @@ def _docs_to_index() -> list:
         docs.append((str(p), p.read_text(encoding="utf-8", errors="ignore")))
     # 3. feedback memory
     proj_normalized = PROJECT_ROOT.name.replace("_", "-")
-    mem_base = Path.home() / ".claude" / "projects"
-    if mem_base.exists():
-        for sub in mem_base.iterdir():
+    sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+    import claude_env
+    for mem_base in (d / "projects" for d in claude_env.config_dirs()):
+        for sub in (mem_base.iterdir() if mem_base.exists() else []):
             if proj_normalized in sub.name:
                 for p in (sub / "memory").glob("feedback_*.md") if (sub / "memory").exists() else []:
                     docs.append((str(p), p.read_text(encoding="utf-8", errors="ignore")))

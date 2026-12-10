@@ -1889,8 +1889,7 @@ def _user_decision_commit(evidence: str, rid: str = "", key: str = "", name: str
             continue
         added = [ln[1:] for ln in _git("show", "--format=", "-U0", full, "--", f".ai-collab/reviews/{rid}.md").splitlines()
                  if ln.startswith("+") and not ln.startswith("+++")]
-        body = "\n".join(added)
-        if "USER-DECISION" in body and key[:8] in body and any(n in body for n in names):
+        if any(_decision_section_names(sec, key, names) for sec in _decision_sections(added)):
             return full
         # 06004195·23731629: key 단위 범위 종결 — 같은 한 줄에 이 key(앞 8자리)와 «종결»·«범위 제외» 가 함께 있으면 그 key 의 기준 전체 수용
         #   (기준 이름이 원장 표기와 달라 N3 가 막히던 것 · 보안·시험·독립 승인 기준·needs_independent 거부는 호출부에서 그대로)
@@ -1909,6 +1908,26 @@ def _user_decision_commit(evidence: str, rid: str = "", key: str = "", name: str
             if _scope_closure_affirmed(ln):
                 return full
     return ""
+
+
+def _decision_sections(added: list) -> list:
+    """추가된 줄을 제목(#~####) 단위로 나눠 제목에 USER-DECISION 이 있는 절만 — 다른 절의 key·기준 이름과 섞이지 않게 (52603ca4) · 인용 줄 제외."""
+    out, cur = [], None
+    for ln in added:
+        if re.match(r"#{1,4} ", ln):
+            cur = [ln] if "USER-DECISION" in ln else None
+            if cur is not None:
+                out.append(cur)
+        elif cur is not None and not ln.lstrip().startswith(">"):
+            cur.append(ln)
+    return out
+
+
+def _decision_section_names(sec: list, key: str, names: set) -> bool:
+    """그 절이 이 key(앞 8자리 이상 · 다른 16진 토큰의 일부 아님)와 기준 이름을 함께 말하는가."""
+    body = "\n".join(sec)
+    ids = re.findall(r"(?<![0-9a-fA-F])[0-9a-f]{8,16}(?![0-9a-fA-F])", body)
+    return any(key.startswith(x) for x in ids) and any(n in body for n in names)
 
 
 _CLOSE_RX = re.compile(r"종결|범위\s*제외")
@@ -2392,15 +2411,35 @@ def _next_candidate(q, rq) -> str:
 
 
 @_locked
-def cmd_claim(cand_id: str) -> int:
-    """6468f2a4: 후보 ID(예: R375@key · R9#2) 진행 표시 — state claims[ID] = 지금 (UTC · 최근 200개) · 잠금 안 읽기→쓰기."""
+def cmd_claim(cand_id: str, file: str = "") -> int:
+    """6468f2a4: 후보 ID(예: R375@key · R9#2) 진행 표시 — state claims[ID] = 지금 (UTC · 최근 200개) · 잠금 안 읽기→쓰기.
+    0ba3b013: 실제 착수·소유권 — claim_owner[ID] = {세션, 시각, HEAD, 파일, start}. start = changed(그 파일이 HEAD 와 실제로 다름) /
+    declared(선언만 · 착수 증거 아님). 다른 세션이 유효하게 잡고 있으면 거부(rc 3) — 같은 일을 두 세션이 시작하지 않게."""
     if not re.fullmatch(r"R\d+[@#][\w.-]{1,80}", cand_id or ""):
         print(f"[ai-collab] 후보 ID 형식 오류: {cand_id!r}", file=sys.stderr)
         return 2
     st = _state()
     cl = st.setdefault("claims", {})
-    cl[cand_id] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    owners = st.setdefault("claim_owner", {})
+    sid = (os.environ.get("CLAUDE_CODE_SESSION_ID") or "")[:36]
+    prev = owners.get(cand_id) if isinstance(owners.get(cand_id), dict) else {}
+    if prev.get("sid") and prev["sid"] != sid and _claim_active(st, cand_id):
+        print(f"[ai-collab] {cand_id} 는 다른 세션({prev['sid'][:8]})이 진행 중 — 다른 후보를 고를 것", file=sys.stderr)
+        return 3
+    start = "declared"
+    if file:
+        rel = os.path.relpath(os.path.abspath(str(ROOT / file)), str(ROOT)).replace("\\", "/")
+        if rel.startswith("..") or not (ROOT / rel).is_file():
+            print(f"[ai-collab] claim 파일 없음·저장소 밖: {file}", file=sys.stderr)
+            return 2
+        start = "changed" if _git("status", "--porcelain", "--", rel) else "declared"
+        file = rel
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    cl[cand_id] = now
     st["claims"] = dict(sorted(cl.items(), key=lambda kv: kv[1])[-200:])
+    owners[cand_id] = {"sid": sid, "at": now, "head": _git("rev-parse", "HEAD")[:12], "file": file, "start": start}
+    st["claim_owner"] = {k: v for k, v in owners.items() if k in st["claims"]}
+    print(f"[ai-collab] {cand_id} 착수 기록 ({start}{' · ' + file if file else ''})")
     return 0 if _save_state_quiet(st, "claim") else 1
 
 
@@ -2483,7 +2522,7 @@ def _fair_p0_streak() -> int:
 
 
 _URGENT_RX = re.compile(r"긴급|사용자\s*(?:명시|최신)|운영\s*장애|보안\s*사고|데이터\s*손실")
-REPLAN_STALE_SEC = float(os.environ.get("AI_COLLAB_REPLAN_STALE_SEC", str(6 * 3600)))   # 같은 후보 고착 상한 (기아 방지)
+REPLAN_STALE_SEC = _env_num("AI_COLLAB_REPLAN_STALE_SEC", 6 * 3600.0, 60, 30 * 86400)   # 같은 후보 고착 상한 (기아 방지)
 
 
 def _claim_active(st: dict, cid: str) -> bool:
@@ -3565,7 +3604,7 @@ def main(argv: list) -> int:
     if op == "queue":
         return 1 if cmd_queue(write="--no-write" not in argv[1:]) < 0 else 0
     if op == "claim" and len(argv) >= 2:                 # 6468f2a4: 후보별 진행 표시(heartbeat) — 고착 기한 안이면 다른 후보로 넘기지 않음
-        return cmd_claim(argv[1])
+        return cmd_claim(argv[1], argv[argv.index("--file") + 1] if "--file" in argv[:-1] else "")
     if op == "review-item-done" and len(argv) >= 3:      # R375 [F]
         opts = dict(zip(argv[3::2], argv[4::2]))
         return cmd_review_item_done(argv[1], argv[2], opts.get("--evidence", ""))

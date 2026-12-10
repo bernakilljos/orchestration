@@ -1329,3 +1329,18 @@ def test_r375_61_pyc_magic_flags_and_body_required(tmp_path):
     other = tmp_path / "m.cpython-00.pyc"                                 # 다른 버전 태그 = magic 대조 불가 → 보존
     other.write_bytes(raw)
     assert oc._pyc_pairs_source(str(other), str(src)) is False
+
+
+def test_0a5c_posix_paths_and_identity_do_not_depend_on_windows(monkeypatch, tmp_path):
+    """0a5cc4bd: Linux 의 /tmp 경로를 읽고 · 생성 시각을 못 주는 OS 에서 폴더 안이 바뀌어도 같은 폴더로 봄 (내용 변화는 manifest 가 잡음)."""
+    rx = oc._abs_rx(True)
+    assert rx.findall('rm -rf "/tmp/a b" /home/u/x C:/IFRS/src ./rel a/b') == ["/tmp/a", "/home/u/x", "C:/IFRS/src"]
+    assert oc._abs_rx(False).findall('rm -rf "/c/t/a" C:/x') == ["/c/t/a", "C:/x"]
+    import types
+    st = types.SimpleNamespace(st_ino=7, st_ctime=1.0)
+    monkeypatch.setattr(oc, "os", types.SimpleNamespace(name="posix", stat=lambda p: st))
+    a = oc._identity(tmp_path)
+    st.st_ctime = 2.0
+    assert oc._identity(tmp_path) == a == {"ino": 7, "birth": None}
+    st.st_birthtime = 5.0
+    assert oc._identity(tmp_path)["birth"] == 5.0

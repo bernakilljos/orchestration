@@ -20,9 +20,10 @@ PROJECT_NAME = PROJECT_ROOT.name  # "orchestration_v1"
 def _candidate_memory_dirs():
     # `orchestration_v1` -> `orchestration-v1` 변환 (Claude Code 의 path -> dir 정규화)
     proj_normalized = PROJECT_NAME.replace("_", "-")
-    base = Path.home() / ".claude" / "projects"
-    if base.exists():
-        for sub in base.iterdir():
+    sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+    import claude_env
+    for base in (d / "projects" for d in claude_env.config_dirs()):
+        for sub in (base.iterdir() if base.exists() else []):
             if sub.is_dir() and proj_normalized in sub.name:
                 mem = sub / "memory"
                 if mem.exists():
@@ -100,12 +101,18 @@ def _validity_tools(mem_dir: Path):
 
 def _recall_long_term(keywords: set, top_n: int) -> list:
     """장기 = ~/.claude/projects/<proj>/memory/feedback_*.md"""
-    mem_dir = find_memory_dir()
-    if mem_dir is None:
+    first = find_memory_dir()
+    if first is None:
         return []
+    # 계정 폴더가 나뉘어 있으면 둘 다 읽음 — 같은 이름은 지금 계정 것 우선 (첫 폴더 = 지금 계정)
+    files, tools = {}, {}
+    for d in [first] + [d for d in MEMORY_DIR_CANDIDATES if first in MEMORY_DIR_CANDIDATES and d != first and d.exists()]:
+        tools[d] = _validity_tools(d)
+        for mf in d.glob("feedback_*.md"):
+            files.setdefault(mf.name, mf)
     matches = []
-    validity, lookup = _validity_tools(mem_dir)
-    for mf in mem_dir.glob("feedback_*.md"):
+    for mf in files.values():
+        validity, lookup = tools[mf.parent]
         try:
             content = mf.read_text(encoding="utf-8")
         except Exception:

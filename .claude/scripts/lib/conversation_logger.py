@@ -15,6 +15,9 @@ from typing import Any
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 DB_PATH = PROJECT_ROOT / ".claude" / "state" / "orca.db"
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import claude_env  # noqa: E402
+
 try:  # 2026-11-10: 저장 전 비밀정보 가림 (정본 redact · 해시는 원문 기준 — Ledger prompt_sha256 과 대조)
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from redact import mask as _mask
@@ -94,9 +97,10 @@ def _session_id_from_transcript() -> str:
     """
     try:
         enc = str(PROJECT_ROOT).replace(":", "-").replace("\\", "-").replace("/", "-")
-        d = Path.home() / ".claude" / "projects" / enc
+        base = claude_env.config_dir() / "projects"
+        d = base / enc
         if not d.is_dir():
-            cands = list((Path.home() / ".claude" / "projects").glob("*"))
+            cands = list(base.glob("*"))
             d = max((x for x in cands if x.is_dir() and PROJECT_ROOT.name in x.name),
                     key=lambda x: x.stat().st_mtime, default=None)
             if d is None:
@@ -149,8 +153,7 @@ def _transcript_exists(sid: str) -> bool:
     if tp and Path(tp).is_file():
         return True
     try:
-        root = Path.home() / ".claude" / "projects"
-        return any(root.glob(f"*/{sid}.jsonl"))
+        return any(any((d / "projects").glob(f"*/{sid}.jsonl")) for d in claude_env.config_dirs())
     except Exception:
         return False
 

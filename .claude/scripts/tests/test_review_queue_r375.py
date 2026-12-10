@@ -621,6 +621,9 @@ def test_user_accepted_criterion_needs_user_decision_commit_and_passes_gate(tmp_
     plain = remote_commit("\n## 일반 절\n내용\n", "plain")
     other_key = remote_commit("\n## USER-DECISION-X\n다른 항목 ffffffff 로그 수용\n", "other key")
     dec = remote_commit(f"\n## USER-DECISION-R9501 — {k[:12]} 로그 기준은 요약 증거로 종결 인정\n", "user decision")
+    mixed = remote_commit(f"\n## USER-DECISION-Y\n다른 항목 eeeeeeee 종결\n\n### 검토 메모\n{k[:12]} 로그 는 아직 미완\n", "mixed sections")
+    quoted = remote_commit(f"\n## USER-DECISION-Z\n> {k[:12]} 로그 수용 이라고 적으면 안 됨\n", "quoted")
+    longer = remote_commit(f"\n## USER-DECISION-W\n{k[:8]}ffffffffffff 로그 수용\n", "longer key")
     local = _commit_all(r, "local decision")                                       # 이 작업본이 만든 커밋 (위조 후보)
     C = lambda *a: _run(r, "review-item-criterion", "R9501", k, *a)
     assert _run(r, "review-item-criteria-required", "R9501", k, "명령,로그", "--evidence", "원문").returncode == 0
@@ -629,6 +632,8 @@ def test_user_accepted_criterion_needs_user_decision_commit_and_passes_gate(tmp_
     assert C("로그", "user_accepted", "--evidence", f"결정 {plain[:8]}").returncode == 2       # USER-DECISION 없는 커밋
     assert C("로그", "user_accepted", "--evidence", f"결정 {other_key[:8]}").returncode == 2   # 다른 key 절 재사용
     assert C("로그", "user_accepted", "--evidence", f"결정 {local[:8]}").returncode == 2       # 로컬 커밋 (원격 출처 아님)
+    for sha in (mixed, quoted, longer):                                                         # 52603ca4: 다른 절의 key·인용·더 긴 다른 key
+        assert C("로그", "user_accepted", "--evidence", f"결정 {sha[:8]}").returncode == 2, sha
     assert C("로그", "pending").returncode == 0
     assert _run(r, "review-item-done", "R9501", k, "--evidence", "x").returncode == 2           # pending 남음
     for bad in ("표적시험", "보안검사", "독립승인"):                                             # 7f99667b: 수용으로 우회 불가 기준
@@ -836,3 +841,32 @@ def test_ebd8_fair_slot_is_kept_until_stale_unless_urgent():
     assert m._plan_next(old, [], rq, True).startswith("R1@a") and not old["next_candidate"].get("fair")
     plain = {"next_candidate": {"id": "R1@c", "since": iso(minutes=5)}}
     assert m._plan_next(plain, [], rq, True).startswith("R1@a")
+
+
+def test_0ba3_claim_records_owner_and_real_start_and_refuses_second_session(tmp_path, monkeypatch):
+    """0ba3b013·e76cb853: 착수 = 세션·시각·HEAD·실제 바뀐 파일로 기록 · 선언만이면 declared · 다른 세션의 같은 후보 착수 거부 ·
+    다른 후보는 가능 · 기한(6시간) 지난 점유는 넘겨받음 · 없는 파일·저장소 밖 거부."""
+    r = _repo(tmp_path)
+    (r / "a.py").write_text("x = 1\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(r), "add", "a.py"], check=True)
+    subprocess.run(["git", "-C", str(r), "commit", "-qm", "a"], check=True)
+    sp = r / ".ai-collab" / "state.json"
+    st = lambda: json.loads(sp.read_text(encoding="utf-8"))
+    A, B = "R9601@aaaaaaaaaaaaaaaa", "R9601@bbbbbbbbbbbbbbbb"
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "session-one")
+    assert _run(r, "claim", A, "--file", "a.py").returncode == 0
+    assert st()["claim_owner"][A]["start"] == "declared"                       # 파일이 그대로 = 착수 증거 아님
+    (r / "a.py").write_text("x = 2\n", encoding="utf-8")
+    assert _run(r, "claim", A, "--file", "a.py").returncode == 0
+    o = st()["claim_owner"][A]
+    assert (o["sid"], o["start"], o["file"]) == ("session-one", "changed", "a.py") and o["head"]
+    for bad in ("none.py", "../out.py"):
+        assert _run(r, "claim", B, "--file", bad).returncode == 2
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "session-two")
+    out = _run(r, "claim", A)
+    assert out.returncode == 3 and "session-" in out.stderr and st()["claim_owner"][A]["sid"] == "session-one"
+    assert _run(r, "claim", B).returncode == 0
+    d = st()
+    d["claims"][A] = "2000-01-01T00:00:00+00:00"
+    sp.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+    assert _run(r, "claim", A).returncode == 0 and st()["claim_owner"][A]["sid"] == "session-two"

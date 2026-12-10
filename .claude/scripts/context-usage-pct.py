@@ -18,10 +18,9 @@ from pathlib import Path
 def main() -> None:
     cwd = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path.cwd())
     safe = re.sub(r"[^a-zA-Z0-9]", "-", str(cwd))
-    proj = Path.home() / ".claude" / "projects" / safe
-    if not proj.is_dir():
-        print("0")
-        return
+    sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+    import claude_env
+    proj = claude_env.config_dir() / "projects" / safe
 
     # 2026-09-19: 훅 stdin 의 transcript_path(env CLAUDE_TRANSCRIPT_PATH) 가 정본. mtime 최신 파일은 동시 세션에서 남의 것이고,
     # 306MB 를 처음부터 읽으면 3초 타임아웃에 걸려 auto-planner 가 매번 취소됐다. 마지막 usage 는 꼬리 4MB 안에 있다.

@@ -57,9 +57,14 @@ def nodeids(junit: str) -> list:
     return sorted(out)
 
 
+# GitHub 실행기의 저장소 위치 (Linux /home/<user>/work/R/R · Windows D:\a\R\R) — 매개변수에 든 위치만 다르면 같은 시험
+_CI_ROOT = re.compile(r"(?:/home/[^/\s\]]+/work|[A-Za-z]:\\+a)[\\/]+([^\\/\s\]]+)[\\/]+\1")
+
+
 def compare(a: list, b: list) -> dict:
     """두 환경의 이름 목록 대조 — 한쪽에만 있는 이름(수집 차이)과 같은 이름의 결과 차이."""
     from collections import Counter
+    a, b = ([_CI_ROOT.sub("<repo>", x) for x in v] for v in (a, b))
     na, nb = Counter(x.split("\t", 1)[1] for x in a), Counter(x.split("\t", 1)[1] for x in b)
     ra, rb = ({x.split("\t", 1)[1]: x.split("\t", 1)[0] for x in v} for v in (a, b))
     return {"a": len(a), "b": len(b), "only_a": sorted((na - nb).elements()), "only_b": sorted((nb - na).elements()),

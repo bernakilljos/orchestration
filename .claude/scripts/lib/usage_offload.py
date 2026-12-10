@@ -9,7 +9,7 @@
   level 2  (>= GEMINI_PCT) 위 + 검증·문서·대량 조사 -> gemini (Claude 는 최종 판단·커밋만)
   설계(design)·애매한 작업은 어느 단계든 Claude 에 남긴다 (D10 Gemini 자동 채택 금지와 정합).
 
-입력: ~/.claude/state/rate-limits.json — statusline_context.py 가 stdin rate_limits 로 쓰는 캐시.
+입력: <계정 설정 폴더>/state/rate-limits.json — statusline_context.py 가 stdin rate_limits 로 쓰는 캐시.
       resets_at 이 지난 키는 이미 풀린 값이라 버린다. 파일이 없으면 level 0 (미측정은 넘기지 않음).
 임계: 환경변수 USAGE_OFFLOAD_CODEX_PCT / USAGE_OFFLOAD_GEMINI_PCT 로 조정 (기본 90 / 95).
 """
@@ -18,12 +18,16 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import sys
 import time
 from pathlib import Path
 
-CODEX_PCT = float(os.environ.get("USAGE_OFFLOAD_CODEX_PCT", "90"))    # BASIS: agreed(2026-10-17 사용자 지시)
-GEMINI_PCT = float(os.environ.get("USAGE_OFFLOAD_GEMINI_PCT", "95"))  # BASIS: agreed(2026-10-17 사용자 지시)
-RATE_CACHE = Path(os.environ.get("USAGE_RATE_CACHE") or Path(os.path.expanduser("~")) / ".claude" / "state" / "rate-limits.json")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from claude_env import config_dir, env_num  # noqa: E402
+
+CODEX_PCT = env_num("USAGE_OFFLOAD_CODEX_PCT", 90.0, 1, 100)    # BASIS: agreed(2026-10-17 사용자 지시)
+GEMINI_PCT = env_num("USAGE_OFFLOAD_GEMINI_PCT", 95.0, 1, 100)  # BASIS: agreed(2026-10-17 사용자 지시)
+RATE_CACHE = Path(os.environ.get("USAGE_RATE_CACHE") or config_dir() / "state" / "rate-limits.json")
 
 LABEL = {"five_hour": "세션", "seven_day": "주간"}
 

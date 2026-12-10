@@ -1219,6 +1219,25 @@ def test_standing_gate_blocks_once_shows_reason_then_allows(tmp_path):
     assert json.loads(store.read_text(encoding="utf-8"))["X1"]["status"] == "ACTIVE"   # 해결로 바뀌지 않음
 
 
+def test_standing_gate_crash_is_not_a_pass(tmp_path):
+    """2edc2bbd: 검사 자체가 오류로 죽으면 첫 Stop 은 막고 사유를 보임 · 반복이면 통과(끝없는 차단 X) · 관측용 명령은 막지 않음."""
+    import shutil
+    sr = tmp_path / ".claude/scripts/standing-requirements.py"
+    sr.parent.mkdir(parents=True)
+    shutil.copy(ROOT / ".claude/scripts/standing-requirements.py", sr)
+    (tmp_path / ".claude/state").mkdir()
+    sr.write_text(sr.read_text(encoding="utf-8").replace("def cmd_gate() -> int:\n", "def cmd_gate() -> int:\n    raise RuntimeError('검사 깨짐')\n", 1),
+                  encoding="utf-8")
+
+    def run(cmd, stdin):
+        return subprocess.run([sys.executable, "-X", "utf8", str(sr), cmd], input=stdin, capture_output=True, text=True, encoding="utf-8",
+                              env={**os.environ, "CLAUDE_PROJECT_DIR": str(tmp_path)}, timeout=30)
+    r = run("gate", json.dumps({"stop_hook_active": False}))
+    assert r.returncode == 2 and "검사 깨짐" in r.stderr
+    assert run("gate", json.dumps({"stop_hook_active": True})).returncode == 0
+    assert run("gate", "").returncode == 0
+
+
 def test_six_guards_does_not_rerun_standing_gate():
     text = (ROOT / ".claude/hooks/stop-six-guards.sh").read_text(encoding="utf-8")
     assert "stop-standing-gate.sh" in text

@@ -33,3 +33,10 @@ def test_real_window_script_execution_still_blocked(tmp_path):
 def test_hidden_script_passes(tmp_path):
     (tmp_path / "quiet.ps1").write_text('Start-Process pwsh -WindowStyle Hidden\n', encoding="utf-8")
     assert _rc("powershell -File quiet.ps1", tmp_path) == 0
+
+
+def test_54b3_intended_window_is_allowed_only_when_declared(tmp_path):
+    """54b3547d: 사용자가 원한 창은 명시(ALLOW_VISIBLE_WINDOW=1)하면 그대로 열 수 있고 · 명시 없으면 막음 (일괄 숨김 아님)."""
+    (tmp_path / "launcher.ps1").write_text('Start-Process -FilePath pwsh -ArgumentList @("-NoExit")\n', encoding="utf-8")
+    assert _rc("powershell -File launcher.ps1", tmp_path) == 2
+    assert _rc("ALLOW_VISIBLE_WINDOW=1 powershell -File launcher.ps1", tmp_path) == 0

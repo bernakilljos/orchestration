@@ -65,3 +65,54 @@ def test_62_calls_keep_order_duplicates_outcome_and_cid(tmp_path, monkeypatch):
     assert row["cid"] == "toolu_x"
     assert [(c["seq"], c["name"], c["outcome"]) for c in row["calls"]] == [(0, "a", "ok"), (1, "a", "block"), (2, "b", "error")]
     assert list(row["hooks"]) == ["a", "b"]                         # 종전 dict 는 호환 유지 (중복이 사라지는 것이 결함 원인)
+
+
+def test_required_control_without_verdict_blocks_and_helper_does_not(tmp_path):
+    """2edc2bbd: 필수 제어가 오류·시간 초과로 판정을 못 내면 실제 디스패처가 막음(rc 2 · 사유) · 보조 훅 실패와 정상 None 은 통과."""
+    hooks = tmp_path / ".claude" / "hooks"
+    (hooks / "tool").mkdir(parents=True)
+    (tmp_path / ".claude" / "logs").mkdir()
+    (hooks / "tool" / "boom.py").write_text("def run(ctx):\n    raise RuntimeError('깨짐')\n", encoding="utf-8")
+    (hooks / "tool" / "slow.py").write_text("import time\ndef run(ctx):\n    time.sleep(60)\n", encoding="utf-8")
+    (hooks / "tool" / "quiet.py").write_text("def run(ctx):\n    return None\n", encoding="utf-8")
+    code = ("import sys,importlib.util as u;sys.path.insert(0,sys.argv[2]);s=u.spec_from_file_location('td',sys.argv[1]);"
+            "m=u.module_from_spec(s);s.loader.exec_module(m);m.ROOT=sys.argv[3];m.TOOL_DIR=sys.argv[2];"
+            "m.PRE[:]=[(sys.argv[4],sys.argv[5],'Bash',-2.5,None)];sys.exit(m.main(['pre']))")
+
+    def run(name, mod):
+        return subprocess.run([sys.executable, "-X", "utf8", "-c", code, str(HOOK), str(hooks / "tool"), str(tmp_path), name, mod],
+                              input=json.dumps({"tool_name": "Bash", "tool_input": {"command": "git commit -m x"}}),
+                              capture_output=True, text=True, encoding="utf-8", timeout=60)
+    for name, mod in (("secret-scan", "boom"), ("approval-gate-detect", "slow")):
+        r = run(name, mod)
+        assert r.returncode == 2 and name in r.stderr and {"boom": "깨짐", "slow": "초과"}[mod] in r.stderr, (name, r.stderr)
+    assert run("secret-scan", "quiet").returncode == 0
+    assert run("log_bash_command", "boom").returncode == 0
+    assert run("log_bash_command", "slow").returncode == 0
+
+
+def test_every_hook_is_classified_and_required_ones_are_registered():
+    m = _load()
+    by = {h[0]: h for h in m.PRE}
+    assert m.REQUIRED_PRE <= set(by)
+    assert all("Edit" not in by[n][2] for n in m.REQUIRED_PRE)        # 훅이 깨져도 고칠 길은 남김
+    SPAWN = "SPAWN secret-scan: TIMEOUT (spawn 결과 버림)"
+    got = dict(m._close_required([("secret-scan", None), ("scope-lock", None), ("approval-gate-detect", None)], [SPAWN]))
+    assert got["secret-scan"].rc == 2 and got["scope-lock"] is None and got["approval-gate-detect"] is None
+
+
+@pytest.mark.parametrize("flags", [0, 0x08000000] if os.name == "nt" else [0])
+def test_54b3_no_window_spawn_keeps_output_exit_code_and_timeout(tmp_path, monkeypatch, flags):
+    """54b3547d: 창 방지 옵션을 켜든(콘솔 없는 부모) 끄든(물려받음) 공통 실행부가 출력·오류 출력·종료 코드·시간 초과를 그대로 전달."""
+    m = _load()
+    import _common
+    monkeypatch.setattr(m, "ROOT", str(tmp_path))
+    monkeypatch.setattr(_common, "child_creationflags", lambda depth=0: flags)
+    (tmp_path / "ok.sh").write_text("cat; echo 한글출력; echo 오류글 >&2; exit 7\n", encoding="utf-8", newline="\n")
+    (tmp_path / "slow.sh").write_text("sleep 30\n", encoding="utf-8", newline="\n")
+    res, err = m._spawn_collect(m._spawn_start(_common.Spawn("ok.sh"), b"in:"), 30)
+    assert err is None and (res.rc, res.out, res.err) == (7, "in:한글출력\n", "오류글\n")
+    box = m._spawn_start(_common.Spawn("slow.sh"), b"")
+    res, err = m._spawn_collect(box, 1)
+    assert res is None and "TIMEOUT" in err                                            # 시간 초과는 성공·빈 결과로 바뀌지 않음
+    assert box["proc"].wait(timeout=15) is not None                                     # 남은 프로세스 없음

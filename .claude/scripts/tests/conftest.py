@@ -18,6 +18,10 @@ from unittest.mock import Mock, MagicMock
 import json
 from datetime import datetime
 
+# 시험은 HOME·USERPROFILE 로 격리한다 — 실행한 계정의 CLAUDE_CONFIG_DIR 이 새어 들어오면 실제 계정 폴더를 읽는다 (필요한 시험은 직접 설정)
+import os as _os
+_os.environ.pop("CLAUDE_CONFIG_DIR", None)
+
 # 자체 main() 러너 스크립트 (test_*(result) 형식) — 직접 실행으로 검증 · pytest 수집 시 fixture 'result' 없음 오류 33건
 collect_ignore = ["test_phase2_e2e.py", "test_phase3_auto_e2e.py", "test_phase5_self_healing.py"]
 
