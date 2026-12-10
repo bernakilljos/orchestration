@@ -79,7 +79,7 @@ N/N 완료 확인 (Stop hook gate)
 - 같은 미완료로 3회 연속 막히면 통과하는 반복 해제(`_gate_loop_exceeded`)는 그대로 — 모델 비용 무한 소모 방지.
 - **기다리는 동안 독립 작업 계속** (12-10 사용자 지시): 회귀 시험·승인·외부 응답을 기다려도 실행 가능한 다른 작업이 있으면 멈추거나 대기하지 않는다.
   판정 정본 = `request-ledger.independent_next` (Stop 게이트·Yield 직전 공용) · 다음 작업 = 선택기가 `.ai-collab/state.json` `runnable` 에 남긴 순서.
-  멈춤 허용 = 실행 가능한 작업 없음 · 사용자 «멈춰»·«하나씩 보고» · 메모리 blocked · 진전 기록 없이 3회 반복. 자원·파일·앞 작업 때문에 지금만 못 하는 후보는 `request-ledger.py hold-next <ID> --reason` 으로 그 작업만 보류. 회귀 시험 중 보류하는 것은 `git add`·커밋·병합과 무거운 시험 묶음 (표적 시험만 · 시험은 고정 복사본).
+  멈춤 허용 = 실행 가능한 작업 없음 · 사용자 «멈춰»·«하나씩 보고»·작업량 제한(«한두 개만»·«토큰 아껴») · 메모리 blocked · 플랜 사용량 95%↑(`usage_offload` 2단계) · 진전 기록 없이 3회 반복. 자원·파일·앞 작업 때문에 지금만 못 하는 후보는 `request-ledger.py hold-next <ID> --reason` 으로 그 작업만 보류. 회귀 시험 중 보류하는 것은 `git add`·커밋·병합과 무거운 시험 묶음 (표적 시험만 · 시험은 고정 복사본).
 - 위에 해당하는 작업이 없고 백그라운드 작업이 아직 돌고 있으면 Stop 허용 — 정본은 공식 Stop 입력 `background_tasks` (shell·subagent·workflow 등 running · monitor 제외 · Claude Code hooks 문서 Stop input) · 필드가 없는 옛 버전만 대화 기록에서 '완료 알림 없는 Bash 백그라운드(90분 이내)' 를 찾음 — 결과를 기다리는 중이고 완료 알림이 오면 이어서 진행한다 (완료 처리 아님 · Monitor·본문 인용은 제외 · R338: 대기 중 '대기 중' 답만 반복하던 턴 18회).
 
 ### Stop hook Request Ledger Gate

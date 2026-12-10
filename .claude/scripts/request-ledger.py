@@ -345,12 +345,17 @@ _RM_FINAL = re.compile(
 _RM_EACH = re.compile(r"(?:하나씩|하나\s*끝날\s*때마다|단계마다|단계별로|항목마다|항목별로|끝날\s*때마다|중간\s*중간|중간마다)\s*\S{0,6}\s*(?:보고|알려|확인)"
                       r"|중간\s*(?:에|에도)?\s*(?:보고|확인)\s*(?:해|하면서|받)")
 _RM_STOP = re.compile(r"(?:^|[\s.,!])(?:멈춰|멈춰라|중단해|중단하고|중지해|그만해|그만\s*하고|스톱|stop)(?:[\s.,!]|$)", re.I)
+# 12-10 사용자: «토큰 아껴써야 해서 한두 개만 하자» 를 멈춤으로 못 읽어 병렬 진행 알림이 8회 반복 → 작업량 제한 지시도 stop
+_RM_LIMIT = re.compile(r"토큰\s*(?:을|이)?\s*아껴|(?:한두|한\s*두|한|두)\s*(?:개|건)\s*만{1,2}\s*(?:하자|할게|하고\s*(?:끝|멈|그만|쉬))|여기\s*까지만|그만\s*하자")
+_RM_GO_ON = re.compile(r"계속|나머지|이어서|진행|전부|다\s*(?:해|끝)")   # 같은 글에 이어가라는 말이 있으면 멈춤 아님
 
 
 def detect_report_mode(text: str) -> str:
     """사용자 글 → 'final_once' | 'each' | 'stop' | '' (지시 없음). 붙여 넣은 참고 자료가 아니라 지시로 판정된 글만 넘긴다."""
     t = text or ""
     if _RM_STOP.search(t) and not re.search(r"멈추지|중단하지|그만두지", t):
+        return "stop"
+    if _RM_LIMIT.search(t) and not _RM_GO_ON.search(t):
         return "stop"
     if _RM_FINAL.search(t):
         return "final_once"
@@ -1459,6 +1464,20 @@ def _memory_blocked() -> bool:
         return False
 
 
+def _usage_exhausted() -> bool:
+    """12-10: 플랜 사용률이 위임 2단계(정본 usage_offload · 기본 95%) 이상이면 자동 진행을 강제하지 않는다 —
+    한도가 찬 세션에 알림이 8회 반복된 실측. 값이 없거나 오래됐으면(계정 바뀜 등 · 미측정) 멈춤 근거로 쓰지 않음."""
+    try:
+        import time as _t
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+        import usage_offload as _uo
+        if _t.time() - _uo.RATE_CACHE.stat().st_mtime > BG_MAX_MIN * 60:
+            return False
+        return _uo.level_of(_uo.read_usage())[0] >= 2
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def _auto_file(sid: str) -> Path:
     f = _gate_loop_file(sid)
     return f.with_name(f.name.replace("stop-gate-loop", "auto-continue", 1))
@@ -1499,7 +1518,7 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
     """12-10 사용자 지시 (병렬 자동 진행): 이 세션이 회귀 시험·승인·외부 응답을 기다리는 동안 실행 가능한 독립 작업이 있으면 안내문, 없으면 "".
     원인 실측: 종전 게이트는 «백그라운드 작업 running = 할 일 없음» 으로 보고 멈춤을 허용했고 선택기(next_candidate)를 읽지 않았다
     (12-10 회귀 34분 동안 개발 0분). 대상 = 그 후보의 요청 ID 를 다루는 열린 요청이 있거나 회귀 게이트를 돌리는 세션만 (무관한 세션 강제 X).
-    멈춤 허용 = 후보 없음 · 사용자 «멈춰»·«하나씩 보고» · 메모리 blocked · 진전 없이 GATE_LOOP_MAX 회 반복 · ORCH_AUTO_CONTINUE=0."""
+    멈춤 허용 = 후보 없음 · 사용자 «멈춰»·«하나씩 보고» · 메모리 blocked · 사용량 한도 임박 · 진전 없이 GATE_LOOP_MAX 회 반복 · ORCH_AUTO_CONTINUE=0."""
     if os.environ.get("ORCH_AUTO_CONTINUE", "1") == "0":
         return ""
     sid = str(payload.get("session_id") or "")
@@ -1520,7 +1539,7 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
     if not gate_bg:
         said = " ".join(f"{r.get('desc') or ''} {r.get('evidence') or ''}" for r in mine)
         run = [c for c in run if re.search(r"\b" + re.escape(re.split(r"[@#]", str(c["id"]))[0]) + r"\b", said)] if mine else []
-    if not run or _memory_blocked():
+    if not run or _memory_blocked() or _usage_exhausted():
         return ""
     import hashlib as _hl
     mark = _hl.sha256(json.dumps([sorted(st.get("review_items_done") or {}), st.get("claims"), st.get("review_items_criteria")],

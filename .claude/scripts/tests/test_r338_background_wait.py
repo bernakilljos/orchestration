@@ -9,10 +9,18 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_r314_e2e_scenarios import LEDGER_PY, _cli, _prompt  # noqa: E402
 
 SID = "s338"
+
+
+@pytest.fixture(autouse=True)
+def _no_real_usage(tmp_path, monkeypatch):
+    """시험 결과가 이 PC 의 실제 사용량에 따라 바뀌지 않게."""
+    monkeypatch.setenv("USAGE_RATE_CACHE", str(tmp_path / "rate.json"))
 
 
 def _ts(sec_ago=0):
@@ -186,3 +194,22 @@ def test_hold_next_skips_only_constrained_work_for_this_session(tmp_path, monkey
     d["held"][a]["at"] -= 91 * 60
     f.write_text(json.dumps(d), encoding="utf-8")
     assert "첫 작업" in _stop(tmp_path, background_tasks=GATE_BG).stderr                                       # 기한이 지나면 다시 후보
+
+
+def test_usage_limit_stops_auto_continue_but_unknown_does_not(tmp_path):
+    """사용량 한도 임박 = 자동 진행 강제 X · 낮음·리셋 지남·오래된 값·없음 = 종전대로 이어감 · 요청은 미완료 그대로."""
+    import os
+    _prompt(tmp_path, "로그인 버그 고쳐줘", SID)
+    _state(tmp_path)
+    f, now = tmp_path / "rate.json", time.time()
+
+    def rc(pct, reset=3600, age=0):
+        f.write_text(json.dumps({"rate_limits": {"five_hour": {"used_percentage": pct, "resets_at": now + reset}}}), encoding="utf-8")
+        os.utime(f, (now - age, now - age))
+        return _stop(tmp_path, background_tasks=GATE_BG).returncode
+    assert rc(100) == 0
+    assert (rc(40), rc(100, reset=-10), rc(100, age=3 * 3600)) == (2, 2, 2)
+    f.unlink()
+    assert _stop(tmp_path, background_tasks=GATE_BG).returncode == 2
+    led = json.loads((tmp_path / ".claude" / "state" / "request-ledger.json").read_text(encoding="utf-8"))
+    assert led["requests"][-1]["status"] == "pending"

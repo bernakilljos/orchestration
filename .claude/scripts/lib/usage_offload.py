@@ -23,7 +23,7 @@ from pathlib import Path
 
 CODEX_PCT = float(os.environ.get("USAGE_OFFLOAD_CODEX_PCT", "90"))    # BASIS: agreed(2026-10-17 사용자 지시)
 GEMINI_PCT = float(os.environ.get("USAGE_OFFLOAD_GEMINI_PCT", "95"))  # BASIS: agreed(2026-10-17 사용자 지시)
-RATE_CACHE = Path(os.path.expanduser("~")) / ".claude" / "state" / "rate-limits.json"
+RATE_CACHE = Path(os.environ.get("USAGE_RATE_CACHE") or Path(os.path.expanduser("~")) / ".claude" / "state" / "rate-limits.json")
 
 LABEL = {"five_hour": "세션", "seven_day": "주간"}
 
