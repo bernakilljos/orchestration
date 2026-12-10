@@ -69,7 +69,7 @@
 ---
 
 <!-- AUTO-STATS -->
-> **현재 상태** (2026-12-10): plugins 37 stable + 0 spec-only - rules 55 - hooks 32 - scripts 212
+> **현재 상태** (2026-12-11): plugins 37 stable + 0 spec-only - rules 55 - hooks 32 - scripts 212
 <!-- AUTO-STATS -->
 
 ## 2. WHY — 왜 이 구조인가
@@ -215,7 +215,7 @@ SQLite 기반 quota·budget 관리 → 자동 fallback + 지수 backoff.
 1. **SQLite 초기화**: 자동 — SessionStart `ensure-state.sh` 가 `orca.db` 스키마(이력 4테이블 포함)·하드코딩 감사 생성 (수동: `python .claude/scripts/init-state-db.py`)
 2. **Watchdog 백그라운드**: `.claude/scripts/watchdog-start.bat` (워커 heartbeat 체크)
 3. **예산 상한** (선택): `python .claude/scripts/route.py --set-daily-limit 50` (USD)
-4. **일일 산출물 refresh** (2026-09-16 신설): Task Scheduler `Orca_DailyArtifactRefresh` 매일 04:00 → `.claude/scripts/daily-artifact-refresh.py` 가 OVERDUE 산출물 (강의 docx·catalog pptx·md·README) 자동 갱신. Install: `setup/modules/18-daily-artifact-refresh.bat`. 룰: `.claude/rules/artifact-freshness-check.md § 매일 자동 갱신`
+4. **일일 산출물 refresh** (기본 꺼짐 · 2026-12-10 사용자 결정 · `ORCH_ARTIFACT_REFRESH=1` 일 때만): Task Scheduler `Orca_DailyArtifactRefresh` 매일 04:00 → `.claude/scripts/daily-artifact-refresh.py` 가 OVERDUE 산출물 (강의 docx·catalog pptx·md·README) 자동 갱신. Install: `setup/modules/18-daily-artifact-refresh.bat`. 룰: `.claude/rules/artifact-freshness-check.md § 매일 자동 갱신`
 5. **전체 차단 킬스위치**: `~/.claude/NO-SCHTASKS` 파일 존재 시 schtasks 등록·자동 설치 hook 전부 즉시 exit (guide.txt § NO-SCHTASKS)
 
 상세: `guide.txt` § 7 · `docs/routing-policy.md` · `docs/caching-strategy.md` · `docs/metrics-guide.md`

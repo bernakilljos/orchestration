@@ -121,9 +121,19 @@ def _close_required(results: list, problems: list) -> list:
         m = re.match(r"(?:SKIP|TIMEOUT|ERROR|SPAWN) ([\w-]+): ?(.*)", p, re.S)
         if m:
             why[m.group(1)] = m.group(2).strip()[:200]
-    return [(n, Result(rc=2, err=f"[차단] 필수 검사 {n} 가 판정을 내지 못함 ({why[n]}) — 통과로 보지 않음. "
-                                 "실행되지 않았으니 잠시 뒤 같은 명령을 다시 실행 · 반복되면 그 훅을 고칠 것\n"))
-            if r is None and n in REQUIRED_PRE and n in why else (n, r) for n, r in results]
+    out = []
+    for n, r in results:
+        reason = ""
+        if n in REQUIRED_PRE:
+            if r is None:
+                reason = why.get(n, "")
+            elif r.rc not in (0, 2):
+                # 9b0ea075: 필수 검사의 정상 종료 = 0(통과·JSON 판정)·2(차단) 뿐 (6종 소스 전수 확인) — 1·127·음수(강제 종료) = 검사가 끝나지 않은 것
+                tail = (r.err or r.out or "").strip().splitlines()[-1:] or [""]
+                reason = f"비정상 종료 코드 {r.rc} {tail[0][:160]}".strip()
+        out.append((n, Result(rc=2, err=f"[차단] 필수 검사 {n} 가 판정을 내지 못함 ({reason}) — 통과로 보지 않음. "
+                                        "실행되지 않았으니 잠시 뒤 같은 명령을 다시 실행 · 반복되면 그 훅을 고칠 것\n")) if reason else (n, r))
+    return out
 
 # R363 (2026-11-23): Stop 훅 18개가 응답 끝마다 각각 Git 실행기 + bash(-c) + bash 스크립트(+conhost) 로 떠 프로세스 약 70개 (추적 실측)
 #   → settings 에는 이 디스패처 1개만 · 원본 스크립트는 그대로 실행 (로직 이식 없음 · 훅마다 실행기·bash 2단계 절약)

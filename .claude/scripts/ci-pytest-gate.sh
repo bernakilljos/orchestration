@@ -67,10 +67,17 @@ rm -f "$JUNIT" 2>/dev/null
 grep -aE '^(FAILED|ERROR) ' "$OUT" 2>/dev/null | head -7 | while IFS= read -r line; do
   echo "::error title=pytest::${line}"
 done
+cov=""
+grep -aqE '^(FAILED|ERROR) ' "$OUT" 2>/dev/null || cov="$(grep -a -m1 'FAIL Required test coverage' "$OUT" 2>/dev/null || true)"
 rm -f "$OUT" 2>/dev/null
 case "$rc" in
   0) echo "[ci-pytest-gate] 통과 (rc 0)" ;;
-  1) echo "::error::[ci-pytest-gate] 시험 실패 (rc 1)" ;;
+  1) # 12-10 실측(ff4d26c2 Linux): 실패 0 인데 rc 1 — pyproject fail_under(80) 미달이 «시험 실패» 로만 보였다 → 이유를 나눠 표시 (판정은 그대로 실패)
+     if [ -n "$cov" ]; then
+       echo "::error::[ci-pytest-gate] 시험 실패 0건 · 커버리지 기준 미달 (rc 1) — $cov"
+     else
+       echo "::error::[ci-pytest-gate] 시험 실패 (rc 1)"
+     fi ;;
   2) echo "::error::[ci-pytest-gate] 실행 중단 (rc 2)" ;;
   3) echo "::error::[ci-pytest-gate] pytest 내부 오류 (rc 3)" ;;
   4) echo "::error::[ci-pytest-gate] 사용 오류 — 경로·옵션 확인 (rc 4)" ;;

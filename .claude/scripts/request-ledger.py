@@ -347,7 +347,9 @@ _RM_EACH = re.compile(r"(?:하나씩|하나\s*끝날\s*때마다|단계마다|�
 _RM_STOP = re.compile(r"(?:^|[\s.,!])(?:멈춰|멈춰라|중단해|중단하고|중지해|그만해|그만\s*하고|스톱|stop)(?:[\s.,!]|$)", re.I)
 # 12-10 사용자: «토큰 아껴써야 해서 한두 개만 하자» 를 멈춤으로 못 읽어 병렬 진행 알림이 8회 반복 → 작업량 제한 지시도 stop
 _RM_LIMIT = re.compile(r"토큰\s*(?:을|이)?\s*아껴|(?:한두|한\s*두|한|두)\s*(?:개|건)\s*만{1,2}\s*(?:하자|할게|하고\s*(?:끝|멈|그만|쉬))|여기\s*까지만|그만\s*하자")
-_RM_GO_ON = re.compile(r"계속|나머지|이어서|진행|전부|다\s*(?:해|끝)")   # 같은 글에 이어가라는 말이 있으면 멈춤 아님
+_RM_GO_ON = re.compile(r"계속|나머지(?!\S*\s*(?:내일|다음|나중|보류|남겨))|이어서|진행|전부|다\s*(?:해|끝)")   # 같은 글에 이어가라는 말이 있으면 멈춤 아님
+# 64d9352c 검토: «나머지는 진행하지 말고 여기까지만» 의 부정된 «진행» 은 이어가라는 말이 아님 → 부정 구절을 먼저 뺌
+_RM_NEGATED = re.compile(r"[^.,!?\n]*?지\s*(?:말고|말아|말라|마라|마세요|마\b|않아도|않고)")
 
 
 def detect_report_mode(text: str) -> str:
@@ -355,7 +357,7 @@ def detect_report_mode(text: str) -> str:
     t = text or ""
     if _RM_STOP.search(t) and not re.search(r"멈추지|중단하지|그만두지", t):
         return "stop"
-    if _RM_LIMIT.search(t) and not _RM_GO_ON.search(t):
+    if _RM_LIMIT.search(t) and not _RM_GO_ON.search(_RM_NEGATED.sub(" ", t)):
         return "stop"
     if _RM_FINAL.search(t):
         return "final_once"

@@ -83,6 +83,16 @@ def test_required_control_without_verdict_blocks_and_helper_does_not(tmp_path):
         return subprocess.run([sys.executable, "-X", "utf8", "-c", code, str(HOOK), str(hooks / "tool"), str(tmp_path), name, mod],
                               input=json.dumps({"tool_name": "Bash", "tool_input": {"command": "git commit -m x"}}),
                               capture_output=True, text=True, encoding="utf-8", timeout=60)
+    for rc in (1, 127, -9, 3221225786):                                        # 9b0ea075: 비정상 종료 코드 = 판정 없음
+        (hooks / "tool" / "rc.py").write_text(f"from _common import Result\ndef run(ctx):\n    return Result({rc}, '', '죽음')\n", encoding="utf-8")
+        r = run("secret-scan", "rc")
+        assert r.returncode == 2 and f"종료 코드 {rc}" in r.stderr and "죽음" in r.stderr, (rc, r.stderr)
+        assert run("log_bash_command", "rc").returncode == 0, rc               # 보조 훅은 종전대로
+    (hooks / "tool" / "rc.py").write_text("from _common import Result\ndef run(ctx):\n    return Result(0, '', '')\n", encoding="utf-8")
+    assert run("secret-scan", "rc").returncode == 0
+    (hooks / "tool" / "rc.py").write_text("from _common import Result\ndef run(ctx):\n    return Result(2, '', '원래 사유')\n", encoding="utf-8")
+    r = run("secret-scan", "rc")
+    assert r.returncode == 2 and "원래 사유" in r.stderr and "판정을 내지 못함" not in r.stderr
     for name, mod in (("secret-scan", "boom"), ("approval-gate-detect", "slow")):
         r = run(name, mod)
         assert r.returncode == 2 and name in r.stderr and {"boom": "깨짐", "slow": "초과"}[mod] in r.stderr, (name, r.stderr)

@@ -81,6 +81,18 @@ def test_failed_test_names_emitted_as_ci_annotations(tmp_path):
 
 
 @pytest.mark.skipif(not BASH, reason="bash 없음")
+def test_coverage_shortfall_is_named_but_still_fails(tmp_path):
+    """12-10 실측: 시험 실패 0 · 커버리지 기준 미달로 rc 1 인 것을 «시험 실패» 로 부르지 않음 · 판정(실패)은 그대로 · 실제 실패가 있으면 시험 실패."""
+    cov = "FAIL Required test coverage of 80.0% not reached. Total coverage: 41.36%"
+    for extra, want, no in (("", "커버리지 기준 미달", "시험 실패 (rc 1)"), ("FAILED tests/x.py::test_a - E", "시험 실패 (rc 1)", "기준 미달")):
+        fake = tmp_path / "fake.py"
+        fake.write_text(f"import sys@@print({extra!r})@@print({cov!r})@@sys.exit(1)@@".replace("@@", chr(10)), encoding="utf-8")
+        env = {**os.environ, "PYTEST_CMD": f"{Path(sys.executable).as_posix()} {fake.as_posix()}", "PYTHONIOENCODING": "utf-8"}
+        r = subprocess.run([BASH, GATE.as_posix()], capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
+        assert r.returncode == 1 and want in r.stdout and no not in r.stdout, r.stdout
+
+
+@pytest.mark.skipif(not BASH, reason="bash 없음")
 def test_detail_annotation_split_under_message_limit(tmp_path):
     """후속 7: 주석 메시지는 약 4KB 에서 잘림 → 3,500자 이하 조각 · 최대 8건 (실패가 많아도 앞부분은 남음)."""
     fake = tmp_path / "fake.py"

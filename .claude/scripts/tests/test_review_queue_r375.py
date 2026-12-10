@@ -860,6 +860,13 @@ def test_0ba3_claim_records_owner_and_real_start_and_refuses_second_session(tmp_
     assert _run(r, "claim", A, "--file", "a.py").returncode == 0
     o = st()["claim_owner"][A]
     assert (o["sid"], o["start"], o["file"]) == ("session-one", "changed", "a.py") and o["head"]
+    C = "R9601@cccccccccccccccc"                                               # ccd5d06a: 잡기 전부터 있던 변경은 착수 증거가 아님
+    assert _run(r, "claim", C, "--file", "a.py").returncode == 0 and st()["claim_owner"][C]["start"] == "declared"
+    monkeypatch.delenv("CLAUDE_CODE_SESSION_ID")
+    D = "R9601@dddddddddddddddd"                                               # 세션을 모르는 수동 실행 = 기록은 되지만 소유자 모름으로 구분
+    out = _run(r, "claim", D)
+    assert out.returncode == 0 and "소유 세션 모름" in out.stdout and st()["claim_owner"][D]["owner"] == "unknown"
+    assert _run(r, "claim", A).returncode == 3                                 # 소유자 모르는 실행이 남의 유효한 점유를 빼앗지 못함
     for bad in ("none.py", "../out.py"):
         assert _run(r, "claim", B, "--file", bad).returncode == 2
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "session-two")

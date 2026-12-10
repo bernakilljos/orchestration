@@ -100,7 +100,7 @@ setup.bat C:\work\myproject
 | 15 | auto-dev.bat | 24/7 자동 개발 에이전트 (Task Scheduler 4h + auto-dev flag) · `~/.claude/NO-SCHTASKS` 있으면 즉시 skip |
 | 16 | mcp-headroom-claude-mem.bat | Headroom 프롬프트 압축 프록시 + claude-mem 자동 관측 통합 |
 | 17 | community-standards.bat | 커뮤니티 표준 kit 통합 |
-| 18 | daily-artifact-refresh.bat | Task Scheduler `Orca_DailyArtifactRefresh` 매일 04:00 · OVERDUE 산출물 (강의 docx·pptx·md·README) 자동 refresh · `~/.claude/NO-SCHTASKS` honor (2026-09-16 신설) |
+| 18 | daily-artifact-refresh.bat | (본체 기본 꺼짐 · 2026-12-10 · `ORCH_ARTIFACT_REFRESH=1` 일 때만 문서를 바꿈) Task Scheduler `Orca_DailyArtifactRefresh` 매일 04:00 · OVERDUE 산출물 (강의 docx·pptx·md·README) 자동 refresh · `~/.claude/NO-SCHTASKS` honor (2026-09-16 신설) |
 | 19 | webtech-sync.bat | Task Scheduler Orca_WebTechSync 일요일 05:00 · Java/.NET/Python/Node LTS 등 최신 버전 자동 fetch · WebSearch 능동 반영 (2026-10-13 신설) |
 | 20 | orca-10min-loop.bat | Task Scheduler `Orca_10MinLoop` 10분 주기 메모리 조회·회복·확보 (RAM 임계·claude 프로세스 수·orca.db VACUUM·cleanup 재발동) · `~/.claude/NO-SCHTASKS` honor (2026-10-12 신설) |
 

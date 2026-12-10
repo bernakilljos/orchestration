@@ -28,8 +28,9 @@ def migrate():
         print(f"[migrate] DB 없음 — init-state-db.py 먼저 실행: {db_path}", file=sys.stderr)
         sys.exit(1)
 
-    conn = sqlite3.connect(str(db_path))
+    conn = sqlite3.connect(str(db_path), timeout=30)
     try:
+        conn.execute("BEGIN IMMEDIATE")   # 12-10: 판 번호 확인부터 기록까지 한 잠금 (동시 실행 = 뒤엣것은 «이미 됨» · 중간 실패 = 닫을 때 전부 되돌림)
         # 현재 version 확인
         cur = conn.execute("SELECT MAX(version) FROM schema_version")
         current = cur.fetchone()[0] or 0

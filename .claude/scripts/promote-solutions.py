@@ -28,16 +28,27 @@ LOG = ROOT / ".claude" / "logs" / "lookup-history.log"
 
 
 def ensure_columns(c):
-    """hit_count · last_hit_ts 컬럼 + 진행 위치 표 (없으면)."""
-    cols = [r[1] for r in c.execute("PRAGMA table_info(problem_solutions)").fetchall()]
-    if "hit_count" not in cols:
-        c.execute("ALTER TABLE problem_solutions ADD COLUMN hit_count INTEGER DEFAULT 0")
-    if "last_hit_ts" not in cols:
-        c.execute("ALTER TABLE problem_solutions ADD COLUMN last_hit_ts TIMESTAMP")
-    # 2026-11-04 감사 재현 (조회 1·2·3 → 집계 1·3·6): 진행 위치를 별도 파일에 두면 DB 반영과 어긋나고,
-    # 로그 앞 256B 해시는 짧은 로그에 줄이 붙을 때마다 바뀌어 처음부터 다시 셌다 → DB 안에 같은 트랜잭션으로 저장
-    c.execute("CREATE TABLE IF NOT EXISTS promote_cursor (log TEXT PRIMARY KEY, head_len INTEGER, head TEXT,"
-              " offset INTEGER)")
+    """hit_count · last_hit_ts 컬럼 + 진행 위치 표 (없으면) · 기록 잠금 안에서 확인·추가 (동시 실행 시 duplicate column 30회 중 24회 재현 · 12-10).
+    잠금은 여기서 시작했으면 여기서 끝냄 — 뒤의 로그 읽기·점수 계산까지 쥐고 있으면 중간 실패 때 다음 실행이 막힌다."""
+    own = not c.in_transaction
+    if own:
+        c.execute("BEGIN IMMEDIATE")
+    try:
+        cols = [r[1] for r in c.execute("PRAGMA table_info(problem_solutions)").fetchall()]
+        if "hit_count" not in cols:
+            c.execute("ALTER TABLE problem_solutions ADD COLUMN hit_count INTEGER DEFAULT 0")
+        if "last_hit_ts" not in cols:
+            c.execute("ALTER TABLE problem_solutions ADD COLUMN last_hit_ts TIMESTAMP")
+        # 2026-11-04 감사 재현 (조회 1·2·3 → 집계 1·3·6): 진행 위치를 별도 파일에 두면 DB 반영과 어긋나고,
+        # 로그 앞 256B 해시는 짧은 로그에 줄이 붙을 때마다 바뀌어 처음부터 다시 셌다 → DB 안에 같은 트랜잭션으로 저장
+        c.execute("CREATE TABLE IF NOT EXISTS promote_cursor (log TEXT PRIMARY KEY, head_len INTEGER, head TEXT,"
+                  " offset INTEGER)")
+        if own:
+            c.commit()
+    except BaseException:
+        if own:
+            c.rollback()
+        raise
 
 
 def scan_hits(c):

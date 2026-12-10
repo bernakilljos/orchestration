@@ -48,7 +48,8 @@ def main():
         sys.exit(1)
 
     changes = []
-    with sqlite3.connect(DB) as c:
+    with sqlite3.connect(DB, timeout=30) as c:
+        c.execute("BEGIN IMMEDIATE")   # 12-10: 확인과 추가 사이에 다른 실행이 끼어들지 않게 (30회 중 15회 실패 재현) · 예외 = with 가 전부 되돌림
         # 1. recurrence_events + root_cause
         if not _col_exists(c, "recurrence_events", "root_cause"):
             c.execute("ALTER TABLE recurrence_events ADD COLUMN root_cause TEXT")
@@ -93,7 +94,8 @@ def main():
             print("[skip] recurrence_improvements 이미 존재")
 
         # 4. schema_version 업데이트 (INTEGER · auto-increment)
-        if _table_exists(c, "schema_version"):
+        #   12-10: 바뀐 것이 있을 때만 — 종전엔 아무것도 안 바꿔도 실행할 때마다 판 번호가 올라가 «적용 이력» 이 사실과 달랐다
+        if changes and _table_exists(c, "schema_version"):
             import time as _t
             try:
                 max_v = c.execute("SELECT MAX(version) FROM schema_version").fetchone()[0] or 0

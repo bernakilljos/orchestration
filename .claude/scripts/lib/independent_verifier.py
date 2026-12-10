@@ -1686,6 +1686,40 @@ def fresh_source_env(cwd) -> Dict[str, str]:
     return {"PYTHONPYCACHEPREFIX": prefix}
 
 
+GATE_PARALLEL_MIN_FILES = 20   # 이보다 작은 묶음은 일꾼 준비 시간이 더 커서 직렬
+
+
+def _gate_workers(cwd: Path, tests: List[str]) -> int:
+    """전체 회귀를 동시에 몇 개로 나눌지 (0 = 직렬). 12-10 사용자 결정 «3개씩» — 근거: 같은 트리에서 시험 2124건의 이름·결과가 직렬과 전부 같고
+    34분59초 → 20분24초. 파일 단위로만 나눔(loadfile · 한 파일 안 순서 유지). 도구 없음·파일 적음·CPU 적음·메모리 빠듯 = 직렬 (시험을 빼지 않음).
+    조정: ORCA_GATE_WORKERS (0·1 = 직렬 · 잘못된 값 = 3)."""
+    try:
+        want = int(os.environ.get("ORCA_GATE_WORKERS", "3"))
+    except ValueError:
+        want = 3
+    want = min(max(0, want), max(1, (os.cpu_count() or 1) // 2))
+    if want < 2:
+        return 0
+    import importlib.util as _u
+    if _u.find_spec("xdist") is None:
+        return 0
+    n = 0
+    for t in tests:
+        p = Path(cwd) / t.split("::")[0]
+        n += sum(1 for _ in p.rglob("test_*.py")) if p.is_dir() else 1
+    if n < GATE_PARALLEL_MIN_FILES:
+        return 0
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import repair_sandbox as _sb
+        cm, th = _sb.commit_memory(), _sb.admission_thresholds()
+        if float(cm["percent"]) >= th["constrained_pct"] or float(cm["phys_free_gb"]) < want:
+            return 0
+    except Exception:  # noqa: BLE001 — 메모리를 못 재면 늘리지 않음
+        return 0
+    return want
+
+
 def _pytest_failures(cwd: Path, tests: List[str], timeout: int, nopyc: bool = False):
     """(실패 nodeid 집합, 요약 줄, 종료 코드) — 시험 파일만 넘긴다. 0 통과 · 1 실패 · 5 수집 0 · 그 외 실행 오류.
     nopyc=True (R314): 바이트코드 캐시를 쓰지도 읽지도 않음 — 같은 초·같은 크기로 고친 시험을 옛 .pyc 로 판정하지 않게
@@ -1695,8 +1729,12 @@ def _pytest_failures(cwd: Path, tests: List[str], timeout: int, nopyc: bool = Fa
         # R334: 종전 '쓰기 금지 + 매번 빈 폴더' (임시 폴더 잔여 0) 대신 대상 사본만 지우는 공유 캐시
         env.update(fresh_source_env(cwd))
     env.pop("CLAUDE_PROJECT_DIR", None)   # 기준선 사본(worktree)에서 시험이 자기 위치를 ROOT 로 쓰게
+    workers = _gate_workers(Path(cwd), tests)
+    if workers:
+        print(f"[regression-gate] 동시 {workers}개로 실행 (파일 단위 · 직렬로 돌리려면 ORCA_GATE_WORKERS=0)", file=sys.stderr)
     r = subprocess.run([sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--tb=no", "-rfE",
-                        "--color=no", *tests], cwd=str(cwd), capture_output=True, text=True, encoding="utf-8", errors="replace",
+                        "--color=no", *(["-n", str(workers), "--dist", "loadfile"] if workers else []), *tests],
+                       cwd=str(cwd), capture_output=True, text=True, encoding="utf-8", errors="replace",
                        timeout=timeout, env=env)
     out = _RX_ANSI.sub("", r.stdout + r.stderr)
     fails = {m.replace("\\", "/") for m in _RX_FAILED.findall(out)}
