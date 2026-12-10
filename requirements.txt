@@ -14,7 +14,7 @@ PyMuPDF>=1.23.0
 
 # Rendering (HTML→PNG·화면 검증 · 2026-12-01 R375 개선 25: 실제 사용 중인데 명세에서 빠져 있던 것 —
 #   SessionStart auto-install-deps.sh 의 설치 목록과 일치 · 브라우저는 `python -m playwright install chromium`)
-playwright>=1.40.0
+playwright>=1.65.3
 
 # Vector database & embeddings
 chromadb>=0.5.0
