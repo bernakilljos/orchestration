@@ -283,7 +283,8 @@
       "reviewed": false,
       "items_sig": "22c65a376014",
       "report_blob": "b08ae034e9568281425cd43118c1eababe8221c1",
-      "report_eps": []
+      "report_eps": [],
+      "report_pushed_at": "2026-12-10T15:33:17+00:00"
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -600,7 +601,7 @@
     ".ai-collab/requests/R354.md": "ebe0383ff95063df29d6d936dc1825f71e17d656",
     ".ai-collab/reviews/R354.md": "a9d3eb202d2a3ae987ee97350da536bbd31675a2",
     ".ai-collab/requests/R375.md": "09e9bedaca3d4b80d91edd429f6a1807616f83db",
-    ".ai-collab/reviews/R375.md": "23175889e35c712072d5830e9d966f4e334879e4",
+    ".ai-collab/reviews/R375.md": "b9be6b894344536915e5826577c6e7053d888f93",
     ".ai-collab/requests/R369.md": "55db4644307af3e59a1d7c19f20792155db4c746",
     ".ai-collab/requests/R371.md": "cf6c4f46e214a966017941d88699c12ff01c1f06",
     ".ai-collab/requests/R366.md": "fe6c1303780d6f02ca226f78411025aa10ea91f3",
@@ -611,7 +612,7 @@
     ".ai-collab/reviews/R371.md": "1c8541f8fe3a2f958b54d1c1f7b8cde1902a00b4",
     ".ai-collab/reviews/R369.md": "c3fc0440f9f804d18e0a30f34098c14a1d2c3dbf"
   },
-  "last_poll_hit": "2026-12-10T15:24:20+00:00",
+  "last_poll_hit": "2026-12-10T21:43:27+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -996,6 +997,56 @@
       "rid": "R375",
       "evidence": "기준 3/3 verified · 09a4b1e1·3cfaae2f · 12-10 재실행",
       "at": "2026-12-10T09:19:57+00:00"
+    },
+    "0a5cc4bd21061431": {
+      "rid": "R375",
+      "evidence": "독립 승인 검토 885ddbcc (evidence_sha 2544e5a5) · c386beab 수정 · CI 48532786303 Linux 3.11~3.14 시험 실패 0 · coverage 미달은 별개",
+      "at": "2026-12-10T21:44:48+00:00"
+    },
+    "d24ba7eca0a0e5fb": {
+      "rid": "R375",
+      "evidence": "독립 정책 동의 검토 08b0dc71 CLOSURE-POLICY-20261211 · .ai-collab/README.md 상시 보고 계약으로 통합 · 남은 조건은 0faec58a·8ec5eb10 가 이어받음",
+      "at": "2026-12-10T21:44:48+00:00"
+    },
+    "72a387afbefc4040": {
+      "rid": "R375",
+      "evidence": "독립 정책 동의 검토 08b0dc71 CLOSURE-POLICY-20261211 · .ai-collab/README.md 상시 보고 계약으로 통합 · 남은 조건은 7131114a·b30b3fbf 가 이어받음",
+      "at": "2026-12-10T21:44:48+00:00"
+    },
+    "83a1c38b52ce436f": {
+      "rid": "R375",
+      "evidence": "독립 정책 동의 검토 08b0dc71 CLOSURE-POLICY-20261211 · .ai-collab/README.md 상시 보고 계약으로 통합 · 남은 조건은 e8f4c5da·78e49824·b30b3fbf·e48a2308 가 이어받음",
+      "at": "2026-12-10T21:44:48+00:00"
+    },
+    "45d2e0091f89bbd4": {
+      "rid": "R375",
+      "evidence": "독립 정책 동의 검토 08b0dc71 CLOSURE-POLICY-20261211 · .ai-collab/README.md 상시 보고 계약으로 통합 · 남은 조건은 8ec5eb10·4f1cfd1e 가 이어받음",
+      "at": "2026-12-10T21:44:49+00:00"
+    },
+    "6c10e7c9bce10481": {
+      "rid": "R375",
+      "evidence": "독립 정책 동의 검토 08b0dc71 CLOSURE-POLICY-20261211 · .ai-collab/README.md 상시 보고 계약으로 통합 · 남은 조건은 4f1cfd1e·a60ef0ea·8ec5eb10 가 이어받음",
+      "at": "2026-12-10T21:44:49+00:00"
+    },
+    "8e950af5bad95291": {
+      "rid": "R375",
+      "evidence": "독립 정책 동의 검토 08b0dc71 CLOSURE-POLICY-20261211 · .ai-collab/README.md 상시 보고 계약으로 통합 · 남은 조건은 b30b3fbf·0faec58a 가 이어받음",
+      "at": "2026-12-10T21:44:49+00:00"
+    },
+    "3be28a5614068ab5": {
+      "rid": "R375",
+      "evidence": "독립 정책 동의 검토 08b0dc71 CLOSURE-POLICY-20261211 · .ai-collab/README.md 상시 보고 계약으로 통합 · 남은 조건은 87855695·8f39808f·df8554c9·a60ef0ea 가 이어받음",
+      "at": "2026-12-10T21:44:49+00:00"
+    },
+    "21fa54dc346f0404": {
+      "rid": "R375",
+      "evidence": "독립 정책 동의 검토 08b0dc71 CLOSURE-POLICY-20261211 · .ai-collab/README.md 상시 보고 계약으로 통합 · 남은 조건은 a56dc4a2·b21c6162·a3137f0e 가 이어받음",
+      "at": "2026-12-10T21:44:50+00:00"
+    },
+    "4c547cb34b1aaccd": {
+      "rid": "R375",
+      "evidence": "독립 정책 동의 검토 08b0dc71 CLOSURE-POLICY-20261211 · .ai-collab/README.md 상시 보고 계약으로 통합 · 남은 조건은 0c626a65·7d59cb7b·996f622c·7131114a 가 이어받음",
+      "at": "2026-12-10T21:44:50+00:00"
     }
   },
   "review_items_seen": {
@@ -2130,11 +2181,17 @@
       "from": "R375@ebd8c22f7646abc9",
       "to": "R375@ce4fcf092c7f898a",
       "reason": "더 높은 우선순위 도착 (P0 < 이전 P1)"
+    },
+    {
+      "at": "2026-12-10T20:11:02+00:00",
+      "from": "R375@ce4fcf092c7f898a",
+      "to": "R375@0faec58ae2ba3de9",
+      "reason": "고착 기한 초과 6시간 (기아 방지 · 차단 가능성 확인 필요)"
     }
   ],
   "next_candidate": {
-    "id": "R375@ce4fcf092c7f898a",
-    "since": "2026-12-10T14:06:10+00:00"
+    "id": "R375@0faec58ae2ba3de9",
+    "since": "2026-12-10T20:11:02+00:00"
   },
   "claims": {
     "R375@0349bc554e92f631": "2026-12-06T14:51:52+00:00",
@@ -2832,14 +2889,14 @@
     },
     "0a5cc4bd21061431": {
       "구현": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-06T09:55:12+00:00"
+        "state": "verified",
+        "evidence": "독립 승인 검토 885ddbcc (evidence_sha 2544e5a5) · c386beab 수정 · CI 48532786303 Linux 3.11~3.14 시험 실패 0 · coverage 미달은 별개",
+        "at": "2026-12-10T21:44:47+00:00"
       },
       "표적시험": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-06T09:55:12+00:00"
+        "state": "verified",
+        "evidence": "독립 승인 검토 885ddbcc (evidence_sha 2544e5a5) · c386beab 수정 · CI 48532786303 Linux 3.11~3.14 시험 실패 0 · coverage 미달은 별개",
+        "at": "2026-12-10T21:44:47+00:00"
       }
     },
     "0349bc554e92f631": {
@@ -4264,6 +4321,28 @@
         }
       },
       "at": "2026-12-10T09:20:12+00:00"
+    },
+    {
+      "key": "0a5cc4bd21061431",
+      "rid": "R375",
+      "criterion": "구현",
+      "from": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T09:55:12+00:00"
+      },
+      "at": "2026-12-10T21:44:47+00:00"
+    },
+    {
+      "key": "0a5cc4bd21061431",
+      "rid": "R375",
+      "criterion": "표적시험",
+      "from": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T09:55:12+00:00"
+      },
+      "at": "2026-12-10T21:44:47+00:00"
     }
   ],
   "review_items_groups": {
@@ -4414,12 +4493,12 @@
       "at": "2026-12-06T14:13:25+00:00"
     }
   },
-  "p0_streak": 1,
+  "p0_streak": 2,
   "reservations": {
     "R375@0c0ed3991f93955d": "2026-12-07T03:16:18+00:00",
-    "R375@0faec58ae2ba3de9": "2026-12-09T12:37:40+00:00",
     "R375@ebd8c22f7646abc9": "2026-12-10T07:09:14+00:00",
-    "R375@ce4fcf092c7f898a": "2026-12-10T14:06:10+00:00"
+    "R375@ce4fcf092c7f898a": "2026-12-10T14:06:10+00:00",
+    "R375@0faec58ae2ba3de9": "2026-12-10T20:11:02+00:00"
   },
   "review_approvals": [
     {
@@ -4443,12 +4522,12 @@
   ],
   "runnable": [
     {
-      "id": "R375@ce4fcf092c7f898a",
-      "text": "R375@ce4fcf092c7f898a (검토 P0) 자원: 물리/commit/CPU/프로세스 트리 및 작업별 검증된 peak 기반 동적 병렬도·분할·모델 선택. 미측정은 UNKNOWN, 보수적 admission, 체크포인트와 제한 재시도. 66차 nodeid/dead"
-    },
-    {
       "id": "R375@0faec58ae2ba3de9",
       "text": "R375@0faec58ae2ba3de9 (검토 N1) P0 launcher/VS Code 설정/Hook/MCP/Python/캡처/Git/회귀/statusline 실제 소스 및 호출 경로 분석. PID+생성시각+부모/자식+작업 소유권, CPU, working set/pr"
+    },
+    {
+      "id": "R375@ce4fcf092c7f898a",
+      "text": "R375@ce4fcf092c7f898a (검토 P0) 자원: 물리/commit/CPU/프로세스 트리 및 작업별 검증된 peak 기반 동적 병렬도·분할·모델 선택. 미측정은 UNKNOWN, 보수적 admission, 체크포인트와 제한 재시도. 66차 nodeid/dead"
     },
     {
       "id": "R375@0c626a65ae75b2e9",
@@ -4471,24 +4550,24 @@
       "text": "R375@fc9d6559024bb150 (검토 N4) 기존 안전장치가 왜 실제 현상을 막지 못했는지 코드 위치·호출 트리·재현 증거로 보고. Windows 실제 창 생성 이벤트/프로세스 트리/오류 로그를 허용된 경량 계측으로 연결하고 관측 누락 명시. 정상 작업, 반복"
     },
     {
-      "id": "R375@45d2e0091f89bbd4",
-      "text": "R375@45d2e0091f89bbd4 (검토 N5) 기존 P0 연속성·실시간 상태·관제·비용·CI/CD 과제는 별도 구현하지 말고 위 검증과 연결. 동일 SHA/환경/작업의 성공률·시간·CPU/RAM·토큰·캐시·실패 재시도 전후 비교. 기존 P0 우선, P1/P2는 "
-    },
-    {
-      "id": "R375@72a387afbefc4040",
-      "text": "R375@72a387afbefc4040 (검토 N6) DEV-QUALITY-06: 기존 장단점/보존 대상/영향/합격 기준, 실제 파일·함수·diff, 표적 반례 및 필수 회귀, 실제 실행 PNG 또는 허용 transcript/manifest 제출. 캡처 차단 우회 금지"
-    },
-    {
-      "id": "R375@83a1c38b52ce436f",
-      "text": "R375@83a1c38b52ce436f (검토 N6) DEV-QUALITY-06/VISUAL-EVIDENCE-01: 기존 기능 보존표, 조건별 실제 화면/manifest, 원격 보고 SHA, 3대 실제 적용 증거, 정상/위험/미측정/구버전 ACK/전파 실패/동시 갱신/"
-    },
-    {
       "id": "R375@ed50aa607f53fc60",
       "text": "R375@ed50aa607f53fc60 (검토 N2) 실행 가능 P0(개발 연속성/회귀 분리/승인 및 데이터 안전/실제 상태) 우선, 이후 기존 P1/P2 및 오래된 미완료 항목을 의존성·위험·자원·소유권 기준으로 처리. 전체 회귀 중 독립 개발 계속, 관련 작업만 대"
     },
     {
       "id": "R375@0349bc554e92f631",
       "text": "R375@0349bc554e92f631 (검토 P0) auto-save-next-actions.py update: 읽기 실패와 빈 파일 분리 및 짧은 재시도는 보존. 그러나 os.replace 실패 후 r+b write/truncate/fsync는 원자성을 잃으며 중간"
+    },
+    {
+      "id": "R375@e76cb853f044f5e6",
+      "text": "R375@e76cb853f044f5e6 (검토 P0) 1 기존 loop/scheduler/ledger/Stop 호출 경로와 실제 적용 설정을 분석. 주기 및 이벤트 기반으로 잔여·의존성·소유권·heartbeat·실행 상태를 동적 판단하여 다음 실행 가능 과제를 제시하고"
+    },
+    {
+      "id": "R375@6ca33c6e8659c0e2",
+      "text": "R375@6ca33c6e8659c0e2 (검토 P0) 2 ChatGPT 선택적 협업: 연결 여부와 무관하게 기존 로컬 원장·요청·보고·소스·시험 증거를 대조하여 누락/실패/미검증을 찾고 다음 개선 방향과 실행 가능한 과제를 자체 제시·진행. 외부 검토 미사용/오프라인/"
+    },
+    {
+      "id": "R375@476974b7b11dbac7",
+      "text": "R375@476974b7b11dbac7 (검토 P0) 4 기존 lib/state_db.py bounded_insert/spool/replay/drain 및 모든 쓰기 호출 경로 전수 대조 후 기존 영속 스풀을 재사용해 FIFO+논리적 single writer+ACK 계"
     }
   ],
   "review_items_gen": {
