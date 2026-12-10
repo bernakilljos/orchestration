@@ -1459,6 +1459,42 @@ def _memory_blocked() -> bool:
         return False
 
 
+def _auto_file(sid: str) -> Path:
+    f = _gate_loop_file(sid)
+    return f.with_name(f.name.replace("stop-gate-loop", "auto-continue", 1))
+
+
+def _auto_read(sid: str) -> dict:
+    try:
+        v = json.loads(_auto_file(sid).read_text(encoding="utf-8"))
+        return v if isinstance(v, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _held_now(seen: dict) -> dict:
+    """지금만 못 하는 후보(자원·파일·앞 작업 의존) — 사유와 함께 이 세션에서만 BG_MAX_MIN 분 동안 건너뜀 (후보 상태는 바꾸지 않음)."""
+    import time as _t
+    now = _t.time()
+    return {k: v for k, v in (seen.get("held") or {}).items()
+            if isinstance(v, dict) and v.get("reason") and 0 <= now - float(v.get("at") or 0) <= BG_MAX_MIN * 60}
+
+
+def cmd_hold_next(cid: str, reason: str) -> int:
+    """hold-next <후보 ID> --reason <8자 이상> — 실제 제약이 있는 작업만 잠시 건너뛰고 그다음 후보로 (완료·차단 처리 아님)."""
+    import time as _t
+    sid = os.environ.get("CLAUDE_CODE_SESSION_ID") or ""
+    if not sid or not re.fullmatch(r"R\d+[@#]\w+", cid or "") or len((reason or "").strip()) < 8:
+        print("[ledger] hold-next 거부 — 세션 id · 후보 ID(R<n>@<key>) · 사유 8자 이상 필요", file=sys.stderr)
+        return 2
+    seen = _auto_read(sid)
+    held = _held_now(seen)
+    held[cid] = {"reason": reason.strip()[:300], "at": int(_t.time())}
+    _auto_file(sid).write_text(json.dumps({**seen, "held": held, "count": 0}, ensure_ascii=False), encoding="utf-8")
+    print(f"[ledger] {cid} 잠시 보류 ({BG_MAX_MIN}분 · 이 세션만): {reason.strip()[:120]}")
+    return 0
+
+
 def independent_next(payload: dict, data: dict | None = None) -> str:
     """12-10 사용자 지시 (병렬 자동 진행): 이 세션이 회귀 시험·승인·외부 응답을 기다리는 동안 실행 가능한 독립 작업이 있으면 안내문, 없으면 "".
     원인 실측: 종전 게이트는 «백그라운드 작업 running = 할 일 없음» 으로 보고 멈춤을 허용했고 선택기(next_candidate)를 읽지 않았다
@@ -1489,26 +1525,25 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
     import hashlib as _hl
     mark = _hl.sha256(json.dumps([sorted(st.get("review_items_done") or {}), st.get("claims"), st.get("review_items_criteria")],
                                  sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
-    f = _gate_loop_file(sid)
-    f = f.with_name(f.name.replace("stop-gate-loop", "auto-continue", 1))
-    try:
-        seen = json.loads(f.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        seen = {}
+    f, seen = _auto_file(sid), _auto_read(sid)
+    held = _held_now(seen)
+    run = [c for c in run if str(c["id"]) not in held]
+    if not run:
+        return ""          # 남은 후보가 모두 실제 제약으로 보류 = 기다려도 됨
     # 새 턴(사용자 입력·알림으로 깨어남) 또는 기록된 진전이 있으면 다시 셈 · 같은 턴에서 진전 없이 반복 = 비용 낭비 → 멈춤 허용
     fresh = payload.get("hook_event_name") == "Stop" and not payload.get("stop_hook_active")
     n = 0 if fresh or seen.get("mark") != mark else int(seen.get("count") or 0)
     if n >= GATE_LOOP_MAX:
         return ""
     try:
-        f.write_text(json.dumps({"mark": mark, "count": n + 1}), encoding="utf-8")
+        f.write_text(json.dumps({"mark": mark, "count": n + 1, "held": held}, ensure_ascii=False), encoding="utf-8")
     except OSError:
         return ""          # 횟수를 못 남기면 무한 반복 위험 → 막지 않음
     why = "회귀 시험이 도는 중" if gate_bg else "기다리는 일이 있지만"
     more = " · 그다음: " + ", ".join(str(c["id"]) for c in run[1:4]) if len(run) > 1 else ""
     return (f"[병렬 진행] {why} 독립 작업은 계속할 수 있음 → 다음 작업 {run[0]['text'] if run[0].get('text') else run[0]['id']}{more}\n"
             "→ 기다리지 말고 지금 시작 (회귀 시험은 고정된 복사본에서 돌아 작업 폴더를 고쳐도 됨 · 시험이 끝날 때까지 git add·커밋·병합만 보류 · 무거운 시험 묶음은 함께 돌리지 말고 표적 시험만) · "
-            "같은 파일·앞 작업 결과가 필요해 못 하면 사유를 기록하고(review-item-criterion … external_blocked / review-item-owner) 그다음 후보로 · "
+            "같은 파일·앞 작업 결과·자원 때문에 지금만 못 하면 `request-ledger.py hold-next <ID> --reason <사유>` 뒤 그다음 후보로 · "
             "승인·보안·회귀 기준은 그대로")
 
 
@@ -1665,6 +1700,10 @@ def main() -> int:
     p_add.add_argument("desc")
     p_add.add_argument("--session", default="")
 
+    p_hold = sub.add_parser("hold-next")
+    p_hold.add_argument("cid")
+    p_hold.add_argument("--reason", default="")
+
     p_batch = sub.add_parser("add-batch")
     p_batch.add_argument("json_str")
 
@@ -1739,6 +1778,8 @@ _MUTATING = {"add", "add-batch", "complete", "out-of-scope", "invalid-registrati
 def _dispatch(ap, args) -> int:
     if args.op == "add":
         return cmd_add(args.desc, args.session)
+    if args.op == "hold-next":
+        return cmd_hold_next(args.cid, args.reason)
     if args.op == "add-batch":
         return cmd_add_batch(args.json_str)
     if args.op == "complete":

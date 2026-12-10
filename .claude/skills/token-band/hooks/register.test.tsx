@@ -94,7 +94,7 @@ test('프로젝트 줄: 폴더 이름 + 컨텍스트 내역 · 칸 3 팀원 없�
 })
 
 // 2026-12-04 사용자 «하드웨어 | cpu ram HDD»: 값·색은 상태줄이 band-lines.json 의 hw 로 넘김 · 띠는 그리기만 · 60초 넘게 묵으면 «N분 전 값»
-test('프로젝트 줄 끝 하드웨어: band-lines.json hw 를 그대로 · 묵은 값은 나이 표시 · hw 없으면 칸 없음', async ($, on) => {
+test('하드웨어 줄: band-lines.json hw 를 그대로 · 묵은 값은 나이 표시 · hw 없으면 칸 없음', async ($, on) => {
   const at = Date.UTC(2026, 11, 3, 11, 0, 0)
   on('session.usage', () => ({ value: { context: { percent: 40, tokens: 400000, window: 1000000 }, rateLimits: [] } }))
   on('clock.now', () => ({ value: at }))
@@ -118,7 +118,7 @@ test('프로젝트 줄 끝 하드웨어: band-lines.json hw 를 그대로 · 묵
 })
 
 // 2026-12-04 사용자 «push 했으면 push 완료 17:07 · 30분 뒤 사라지게»: 판정·시간 창은 상태줄 · 띠는 band-lines.json push 를 그리기만
-test('하드웨어 옆 push 완료: push 값이 있을 때만', async ($, on) => {
+test('컨텍스트 내역 옆 push 완료: push 값이 있을 때만', async ($, on) => {
   const at = Date.UTC(2026, 11, 3, 12, 0, 0)
   on('session.usage', () => ({ value: { context: { percent: 40, tokens: 400000, window: 1000000 }, rateLimits: [] } }))
   on('clock.now', () => ({ value: at }))
@@ -160,5 +160,27 @@ test('띠 자료 세션 격리: 세션 파일 우선 · 다른 세션 sid 공유
   files['band-lines.json'] = JSON.stringify({ v: 1, ts: at / 1000 - 5, sub: [], hw: 'CPU 7%' })   // 옛 상태줄(sid 없음) 호환
   ui = await $.ui.mount({ ...BAND, props: props(4) })
   expect(await ui.find({ type: 'Text', text: /CPU 7%/ })).toBeDefined()
+  await ui.unmount()
+})
+
+// 2026-12-10 사용자 «하드웨어 부분은 프로젝트 아래줄로 · push 는 스킬 1% 옆에»
+test('줄 배치: push 는 프로젝트 줄 내역 옆 · 하드웨어는 그 아래 줄 · 칸이 모자라면 프로젝트 줄 끝', async ($, on) => {
+  const at = Date.UTC(2026, 11, 3, 12, 0, 0)
+  on('session.usage', () => ({ value: { context: { percent: 40, tokens: 400000, window: 1000000,
+    breakdown: { categories: [{ name: 'Messages', kind: 'used', tokens: 99 }, { name: 'Skills', kind: 'used', tokens: 1 }] } }, rateLimits: [] } }))
+  on('clock.now', () => ({ value: at }))
+  on('session.root', () => ({ value: 'C:/work/AlphaApp' }))
+  on('agent.list', () => ({ value: [] }))
+  on('fs.read', () => ({ value: JSON.stringify({ v: 1, ts: at / 1000 - 5, sub: [], hw: 'CPU 10%', push: 'push 완료 17:07' }) }))
+  const proj = /프로젝트.*%.*│ push 완료 17:07/
+  for (const n of [4, 5, 8]) {
+    const ui = await $.ui.mount({ ...BAND, props: props(n) })
+    expect(await ui.find({ type: 'Text', text: proj })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /프로젝트.*하드웨어/ })).toBeUndefined()
+    expect(await ui.find({ type: 'Text', text: /하드웨어.*CPU 10%/ })).toBeDefined()
+    await ui.unmount()
+  }
+  const ui = await $.ui.mount({ ...BAND, props: props(3) })
+  expect(await ui.find({ type: 'Text', text: /프로젝트.*push 완료 17:07.*하드웨어 .*CPU 10%/ })).toBeDefined()
   await ui.unmount()
 })

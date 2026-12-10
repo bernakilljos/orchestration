@@ -284,3 +284,28 @@ def test_ci_summary_partial_lookup_failure_is_unknown_not_absent_or_pass():
     assert r[0]["conclusion"] == "success" and "미확인" in r[0]["pytest"] and not r[0]["counted_pass"]
     assert m.ci_summary_rows("abc", "o/r", fetch=get([]))[0]["counted_pass"]                       # 주석이 실제로 없는 작업(lint 등) = 종전대로
     assert m.ci_summary_rows("abc", "o/r", fetch=lambda p: {"workflow_runs": []})[0]["job"] == "(실행 없음)"
+
+
+def test_nodeid_list_has_names_and_results_only_and_compares(tmp_path):
+    """R375 e238dbbd·16f4499c (12-10): 환경 사이 시험을 이름 단위로 대조할 목록 — 오류 원문·경로 없음 · 미수집과 결과 차이 구분."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("ctt_n", ROOT / ".claude" / "scripts" / "ci_tracked_tests.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    x = tmp_path / "j.xml"
+    x.write_text('<testsuite><testcase classname="a.test_x" name="t1"/><testcase classname="a.test_x" name="t2[/home/kim/p]">'
+                 '<failure message="SECRET-VALUE">SECRET-VALUE</failure></testcase>'
+                 '<testcase classname="a.test_x" name="t3"><skipped message="Windows"/></testcase></testsuite>', encoding="utf-8")
+    out = tmp_path / "n.tsv"
+    assert m.main(["x", "--nodeids", str(x), str(out)]) == 0
+    rows = out.read_text(encoding="utf-8").splitlines()
+    assert rows == ["failed\ttest_x::t2[/home/<user>/p]", "passed\ttest_x::t1", "skipped\ttest_x::t3"]
+    r = m.compare(rows, ["passed\ttest_x::t1", "passed\ttest_x::t3", "passed\ttest_x::t4"])
+    assert r["only_a"] == ["test_x::t2[/home/<user>/p]"] and r["only_b"] == ["test_x::t4"] and r["diff"] == [("test_x::t3", "skipped", "passed")]
+    assert m.main(["x", "--nodeids", str(tmp_path / "none.xml"), str(tmp_path / "no.tsv")]) == 0 and not (tmp_path / "no.tsv").exists()
+    import yaml
+    jobs = yaml.safe_load((ROOT / ".github" / "workflows" / "test-matrix.yml").read_text(encoding="utf-8"))["jobs"]
+    for j in ("test", "test-windows"):
+        steps = jobs[j]["steps"]
+        assert any((s.get("env") or {}).get("CI_NODEIDS_OUT") == "ci-nodeids.tsv" for s in steps)
+        assert any(str(s.get("uses", "")).startswith("actions/upload-artifact") and s.get("if") == "always()" for s in steps)

@@ -165,3 +165,24 @@ def test_yield_is_held_only_while_work_exists(tmp_path, monkeypatch):
     assert '"wait_with_work", "Yield"' in text and "Yield" in matcher.split("|")
     import wait_with_work
     assert wait_with_work.run(SimpleNamespace(project_dir=str(tmp_path / "none"), raw="{}")) is None   # 판정 실패 = 막지 않음
+
+
+def test_hold_next_skips_only_constrained_work_for_this_session(tmp_path, monkeypatch):
+    """지금만 못 하는 작업(자원·의존성)은 사유를 적고 건너뜀 — 나머지는 계속 · 전부 보류면 대기 허용 · 다른 세션·상태 파일에 영향 없음."""
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", SID)
+    _prompt(tmp_path, "로그인 버그 고쳐줘", SID)
+    _state(tmp_path)
+    before = (tmp_path / ".ai-collab" / "state.json").read_bytes()
+    a, b = "R9@aaaaaaaaaaaaaaaa", "R9@bbbbbbbbbbbbbbbb"
+    assert _cli(tmp_path, LEDGER_PY, "hold-next", a, "--reason", "짧음").returncode == 2                     # 사유 없는 건너뛰기 X
+    assert _cli(tmp_path, LEDGER_PY, "hold-next", a, "--reason", "회귀와 자원 측정이 서로 오염").returncode == 0
+    g = _stop(tmp_path, background_tasks=GATE_BG)
+    assert g.returncode == 2 and "둘째 작업" in g.stderr and "첫 작업" not in g.stderr
+    assert _cli(tmp_path, LEDGER_PY, "hold-next", b, "--reason", "앞 작업의 결과 파일이 필요").returncode == 0
+    assert _stop(tmp_path, background_tasks=GATE_BG).returncode == 0
+    assert (tmp_path / ".ai-collab" / "state.json").read_bytes() == before
+    f = next((tmp_path / ".claude" / "state").glob("auto-continue-*.json"))
+    d = json.loads(f.read_text(encoding="utf-8"))
+    d["held"][a]["at"] -= 91 * 60
+    f.write_text(json.dumps(d), encoding="utf-8")
+    assert "첫 작업" in _stop(tmp_path, background_tasks=GATE_BG).stderr                                       # 기한이 지나면 다시 후보

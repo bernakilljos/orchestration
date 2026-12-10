@@ -48,7 +48,39 @@ def summary(junit: str, rc: str) -> str:
     return f"rc={rc} · 수집 {n} · 통과 {n - f - e - s} · 실패 {f} · 오류 {e} · 건너뜀 {s} · {verdict}"
 
 
+def nodeids(junit: str) -> list:
+    """e238dbbd·16f4499c (12-10): 시험 이름과 결과만 «결과<TAB>모듈::이름» 으로 — 공개 보관용이라 오류 원문·메시지·경로는 넣지 않는다."""
+    out = []
+    for tc in ET.parse(junit).getroot().iter("testcase"):
+        res = next((w for t, w in (("failure", "failed"), ("error", "error"), ("skipped", "skipped")) if tc.find(t) is not None), "passed")
+        out.append(f"{res}\t{(tc.get('classname') or '').split('.')[-1]}::{_clean(tc.get('name') or '')}")
+    return sorted(out)
+
+
+def compare(a: list, b: list) -> dict:
+    """두 환경의 이름 목록 대조 — 한쪽에만 있는 이름(수집 차이)과 같은 이름의 결과 차이."""
+    from collections import Counter
+    na, nb = Counter(x.split("\t", 1)[1] for x in a), Counter(x.split("\t", 1)[1] for x in b)
+    ra, rb = ({x.split("\t", 1)[1]: x.split("\t", 1)[0] for x in v} for v in (a, b))
+    return {"a": len(a), "b": len(b), "only_a": sorted((na - nb).elements()), "only_b": sorted((nb - na).elements()),
+            "diff": sorted((k, ra[k], rb[k]) for k in ra.keys() & rb.keys() if ra[k] != rb[k])}
+
+
 def main(argv) -> int:
+    if len(argv) >= 4 and argv[1] == "--nodeids":
+        try:
+            rows = nodeids(argv[2])
+        except (OSError, ET.ParseError) as e:
+            print(f"[시험 이름] 결과 파일 없음·파싱 실패({type(e).__name__}) — 목록 안 만듦")
+            return 0
+        Path(argv[3]).write_text("\n".join(rows) + "\n", encoding="utf-8")
+        print(f"[시험 이름] {len(rows)}건")
+        return 0
+    if len(argv) >= 4 and argv[1] == "--compare":
+        import json
+        r = compare(*(Path(x).read_text(encoding="utf-8").splitlines() for x in argv[2:4]))
+        print(json.dumps(r, ensure_ascii=False, indent=1))
+        return 0 if not r["only_a"] and not r["only_b"] else 3
     if len(argv) >= 4 and argv[1] == "--summary":
         print(summary(argv[2], argv[3]))
         return 0

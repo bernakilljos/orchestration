@@ -2462,3 +2462,17 @@ def test_nightly_optimize_does_not_delete_logs():
     """R375 12-08 RESIDUE-LIFECYCLE: 로그 보존 정본은 cleanup-pollution.sh 하나 — 야간 작업이 승인·감사 로그까지 14일에 지우던 중복 제거."""
     src = (SCRIPTS / "nightly-optimize.py").read_text(encoding="utf-8")
     assert '"*.log"' not in src and "cleanup_logs" not in src
+
+
+def test_78e4_statusline_missing_keys_are_filled_without_overwriting():
+    """R375 78e49824 (12-10 실측): 같은 명령을 쓰는 대상 2곳에 refreshInterval 이 빠져 있던 것 — 없는 키만 추가 · 대상 값·사용자 명령 보존."""
+    m = _m2t_mod()
+    cmd = 'bash "$CLAUDE_PROJECT_DIR/.claude/scripts/statusline-wrapper.sh"'
+    kit = {"hooks": {}, "statusLine": {"type": "command", "command": cmd, "padding": 0, "refreshInterval": 60}}
+    rep = []
+    out = m.merge_settings(kit, {"hooks": {}, "statusLine": {"type": "command", "command": cmd, "padding": 2}}, rep)
+    assert out["statusLine"] == {**kit["statusLine"], "padding": 2} and any("refreshInterval" in r for r in rep)
+    own = {"type": "command", "command": cmd, "padding": 0, "refreshInterval": 10}
+    assert m.merge_settings(kit, {"hooks": {}, "statusLine": dict(own)}, [])["statusLine"] == own
+    user = {"type": "command", "command": "python my_line.py"}
+    assert m.merge_settings(kit, {"hooks": {}, "statusLine": dict(user)}, [])["statusLine"] == user

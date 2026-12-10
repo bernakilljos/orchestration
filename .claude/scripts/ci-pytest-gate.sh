@@ -61,6 +61,8 @@ fi
 #   구분 · rc≠0·실패·오류·수집 0 = «PASS 로 세지 않음») · notice 한도: 상세 7 + 건너뜀 1 + 추적 1 + 집계 1 = 10
 python -X utf8 "$(dirname "$0")/ci_tracked_tests.py" --summary "$JUNIT" "$rc" 2>&1 | head -1 | sed -e 's/%/%25/g' -e 's/\r//g' \
   | awk '{ printf "::notice title=pytest-summary::%s\n", substr($0, 1, 500) }'
+# e238dbbd·16f4499c: 시험 이름·결과 목록(오류 원문 없음)을 CI_NODEIDS_OUT 에 남겨 환경 사이 수집 차이를 이름 단위로 대조
+[ -n "${CI_NODEIDS_OUT:-}" ] && python -X utf8 "$(dirname "$0")/ci_tracked_tests.py" --nodeids "$JUNIT" "$CI_NODEIDS_OUT"
 rm -f "$JUNIT" 2>/dev/null
 grep -aE '^(FAILED|ERROR) ' "$OUT" 2>/dev/null | head -7 | while IFS= read -r line; do
   echo "::error title=pytest::${line}"

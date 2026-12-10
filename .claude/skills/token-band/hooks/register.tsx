@@ -292,27 +292,33 @@ export const register: Register = on => {
         ctxMix.items = []
       }
     }
+    // 2026-12-04 사용자 «하드웨어 | cpu ram HDD · 작업관리자로 보기 싫다»: 값·색은 상태줄(statusline_context._band_hw)이 계산 · 여기는 그리기만
+    // 2026-12-10 사용자 «하드웨어 부분은 프로젝트 아래줄로 · push 는 스킬 1% 옆에»: 하드웨어 = 프로젝트 바로 아래 자기 줄 ·
+    //   줄 칸이 모자란 창(팀원 없으면 4줄 · 있으면 5줄 미만)에서만 종전처럼 프로젝트 줄 끝 (사라지지 않게)
+    const cap = Math.floor(Number(e.props.maxRows))
+    const teamN0 = agents.filter(a => a.kind === 'in_process_teammate').length
+    const hwBody: JSX.Element[] | null = band && band.hw
+      ? [...segs(band.hw), ...(ageSec > 60 ? [<Text key="hwage" color={C.sep}> · {Math.floor(ageSec / 60)}분 전 값</Text>] : [])]
+      : null
+    const hwOwnRow = hwBody !== null && cap >= (teamN0 === 0 ? 4 : 5)
     const projBody = (
       <Text>
         <Text bold>{rootName}</Text>
         <Text color={C.label}>  컨텍스트 내역 </Text>
         <Text color={C.sep}>│ </Text>
         {ctxMix.items.length ? <Text>{ctxMix.items.join(' · ')}</Text> : <Text color={C.sep}>집계 대기</Text>}
-        {/* 2026-12-04 사용자 «하드웨어 | cpu ram HDD · 작업관리자로 보기 싫다»: 값·색은 상태줄(statusline_context._band_hw)이 계산 · 여기는 그리기만 */}
-        {band && band.hw ? [<Text key="hwsep" color={C.sep}>  │ </Text>, <Text key="hwl" color={C.label}>하드웨어 </Text>, ...segs(band.hw),
-          ...(ageSec > 60 ? [<Text key="hwage" color={C.sep}> · {Math.floor(ageSec / 60)}분 전 값</Text>] : [])] : null}
         {/* 2026-12-04 사용자 «push 했으면 push 완료 17:07 · 30분 뒤 사라지게»: 판정·시간 창은 상태줄(_band_push)이 · 여기는 그리기만 */}
         {band && band.push ? [<Text key="pushsep" color={C.sep}>  │ </Text>, <Text key="push" color={C.green}>{band.push}</Text>] : null}
+        {hwBody && !hwOwnRow ? [<Text key="hwsep" color={C.sep}>  │ </Text>, <Text key="hwl" color={C.label}>하드웨어 </Text>, ...hwBody] : null}
       </Text>
     )
     const projRow = row('📁️', '프로젝트', C.label, projBody, 'proj')
-    const cap = Math.floor(Number(e.props.maxRows))
+    const hwRow = hwBody && hwOwnRow ? [row('💻️', '하드웨어', C.label, hwBody, 'hw')] : []
     if (!Number.isFinite(cap) || cap <= 0) return next(e)
-    const teamN0 = agents.filter(a => a.kind === 'in_process_teammate').length
-    // 칸이 4줄 미만이고 팀원이 없으면 비어 있는 멀티 자리에 프로젝트 줄 (팀원이 있으면 멀티 먼저)
-    const tail = teamN0 === 0 && cap < 4 ? [projRow, multiRow] : [multiRow, projRow]
+    // 칸이 모자라고 팀원이 없으면 비어 있는 멀티 자리에 프로젝트(·하드웨어) 줄 (팀원이 있으면 멀티 먼저)
+    const tail = teamN0 === 0 && cap < 4 + hwRow.length ? [projRow, ...hwRow, multiRow] : [multiRow, projRow, ...hwRow]
     const lines: JSX.Element[] = [tokenRow, ...subRows.slice(0, 1), ...tail, ...subRows.slice(1)].slice(0, cap)
-    const cut = subRows.length - 1 - Math.max(0, cap - 4)
+    const cut = subRows.length - 1 - Math.max(0, cap - 2 - tail.length)
     if (cut > 0 && cap >= 3) {
       lines[1] = <Text key="sub0c" wrap="truncate-end">{subRows.slice(0, 1)}<Text color={C.sep}> 외 {cut}줄</Text></Text>
     }

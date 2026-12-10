@@ -56,7 +56,18 @@ jobs:
       #   ('Run pytest' 1초 실측) · ubuntu 는 사용자 실행 환경(Windows)이 아니라 참고용 — 결과는 그대로 보이되 이 job 실패로 막지 않음
       - name: Run pytest (참고 · ubuntu · 단일 실행 + coverage)
         continue-on-error: true
+        env:
+          CI_NODEIDS_OUT: ci-nodeids.tsv
         run: bash .claude/scripts/ci-pytest-gate.sh .claude/scripts/tests -q -rfEs --tb=short -p no:cacheprovider --cov=.claude/scripts --cov-report=xml
+
+      - name: 시험 이름·결과 목록 보관 (오류 원문 없음)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nodeids-linux-${{ matrix.python-version }}
+          path: ci-nodeids.tsv
+          retention-days: 30
+          if-no-files-found: warn
 
       # R354 16차: 위 참고 단계는 실패해도 success 라 «Linux 잡 success» 가 시험 통과 증거가 아니었다 · 줄바꿈 든 파일명은
       #   Windows(NTFS) 에서 만들 수 없어 post-impl-verify NUL 처리 시험이 Windows 에선 건너뛴다 → Linux 에서 이 시험만 필수로 돌리고
@@ -111,10 +122,20 @@ jobs:
         shell: bash
         env:
           PYTHONUTF8: '1'
+          CI_NODEIDS_OUT: ci-nodeids.tsv
         run: |
           git config --global user.email ci@example.com
           git config --global user.name ci
           bash .claude/scripts/ci-pytest-gate.sh .claude/scripts/tests -q -rfEs --tb=short -p no:cacheprovider
+
+      - name: 시험 이름·결과 목록 보관 (오류 원문 없음)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nodeids-windows-3.14
+          path: ci-nodeids.tsv
+          retention-days: 30
+          if-no-files-found: warn
 
   lint:
     name: Lint & Format

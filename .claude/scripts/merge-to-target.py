@@ -653,6 +653,12 @@ def merge_settings(kit: dict, tgt: dict, report: list) -> dict:
     if kit.get("statusLine") and sl != ksl and (not sl or _statusline_cmd_form(sl) in ("direct", "legacy")):
         out["statusLine"] = {**(cur_sl if isinstance(cur_sl, dict) else {}), **kit.get("statusLine")}
         report.append("settings.statusLine → kit 포인터" + (" (statusline_context.py 직접 호출 → 정본)" if sl else ""))
+    elif sl and sl == ksl and isinstance(cur_sl, dict):
+        # 78e49824 (12-10 실측): 명령이 이미 같으면 건너뛰어 새 키(refreshInterval 60초)가 대상 2곳에 안 들어갔다 → 없는 키만 추가 (대상 값 보존)
+        miss = [k for k in kit["statusLine"] if k not in cur_sl]
+        if miss:
+            out["statusLine"] = {**cur_sl, **{k: kit["statusLine"][k] for k in miss}}
+            report.append("settings.statusLine 빠진 항목 추가: " + ", ".join(miss))
     # 없는 최상위 키만
     for k, v in kit.items():
         if k not in out:
