@@ -106,3 +106,44 @@ def test_de63_all_checkers_refuse_ambiguous_index_forms(tmp_path):
         assert _hook(r, "secret-scan.sh", cmd) == 2, cmd
     good = f"GIT_INDEX_FILE={ok_idx} {VERB} -m r"
     assert _hook(r, "pre-commit-full-check.sh", good) == 0 and _hook(r, "secret-scan.sh", good) == 0
+
+
+def test_c72f_secret_scan_covers_every_publish_form(tmp_path, monkeypatch):
+    """R375 c72fa645 (12-10): 입구(tool/secret_scan.py)와 본체(secret-scan.sh)가 함께 — 명령 모양이 달라도 비밀값은 막고 깨끗하면 통과.
+    수정 전: cd·add 접두사, git -C, 환경 변수, 따옴표 든 별도 인덱스에서 검사 0."""
+    import sys
+    from types import SimpleNamespace
+    monkeypatch.syspath_prepend(str(KIT / ".claude" / "hooks" / "prompt"))
+    monkeypatch.syspath_prepend(str(KIT / ".claude" / "hooks" / "tool"))
+    sys.modules.pop("secret_scan", None)
+    import secret_scan
+    r, g = _repo(tmp_path)
+    other = tmp_path / "other"
+    other.mkdir()
+    subprocess.run(["git", "init", "-q", str(other)], check=True)
+    key = "token gh" + "p_" + "A" * 36 + "\n"
+
+    def both(cmd):
+        ctx = SimpleNamespace(raw=json.dumps({"tool_name": "Bash", "tool_input": {"command": cmd}}, ensure_ascii=False))
+        return _hook(r, "secret-scan.sh", cmd) if secret_scan.run(ctx) is not None else 0
+
+    R, O = r.as_posix(), other.as_posix()
+    forms = [f"{VERB} -m x", f"cd {R} && {VERB} -m x", f'cd "{R}" && {VERB} -m "y z"', f"git -C {R} " + "commit -m x",
+             "git -c user.name=a " + "commit -m x", f"GIT_AUTHOR_NAME=a {VERB} -m x", "git status\n" + f"{VERB} -m x",
+             "git status && git " + "push origin main"]
+    for cmd in forms:
+        assert both(cmd) == 0, cmd                         # 깨끗한 저장소 = 통과
+    (r / "leak.txt").write_text(key, encoding="utf-8")
+    adds = [f"git add leak.txt && {VERB} -m x", f"git add -A; {VERB} -m x", f'git add "leak.txt" && {VERB} -m x']
+    for cmd in adds:
+        assert both(cmd) == 2, cmd                         # 같은 명령 안에서 add 한 비밀값
+    assert both(f"git add a.md && {VERB} -m x") == 0       # 추가하지 않은 파일 때문에 막지 않음
+    g("add", "leak.txt")
+    for cmd in forms:
+        assert both(cmd) == 2, cmd
+    assert both(f"git -C {O} " + "commit -m x") == 0       # 다른 저장소 커밋 = 그 저장소 기준
+    for cmd in (f'echo "{VERB}"', f"grep '{VERB}' a.md", "git log --oneline"):
+        assert both(cmd) == 0, cmd                         # 실행이 아닌 언급
+    g("commit", "-qm", "seed")
+    (r / "a.md").write_text(key, encoding="utf-8")
+    assert both(f"{VERB} -am x") == 2 and both(f"{VERB} --amend -m x") == 0

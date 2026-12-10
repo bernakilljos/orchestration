@@ -42,11 +42,21 @@ def _parse_frontmatter(text: str) -> (Dict[str, str], str):
     end = text.find("\n---", 3)
     if end < 0:
         return {}, text
-    meta = {}
+    # R375 12-08: 여러 줄 설명(| · >)과 목록형 tools 도 읽는다 — 종전엔 설명이 '|' 한 글자로, 목록형 tools 는 '미선언=전체 권한' 으로 처리됐다
+    meta, key = {}, None
     for line in text[3:end].splitlines():
         m = re.match(r"^([A-Za-z_-]+):\s*(.*)$", line)
         if m:
-            meta[m.group(1)] = m.group(2).strip().strip('"')
+            key, val = m.group(1), m.group(2).strip()
+            if re.fullmatch(r"[|>][+-]?", val):
+                val = ""
+            elif val.startswith("[") and val.endswith("]"):
+                val = ", ".join(v.strip().strip("\"'") for v in val[1:-1].split(","))
+            meta[key] = val.strip('"')
+        elif key and line.strip() and not line.lstrip().startswith("#"):
+            item = re.match(r"^\s*-\s+(.*)$", line)
+            part, sep = (item.group(1).strip().strip("\"'"), ", ") if item else (line.strip(), " ")
+            meta[key] = f"{meta[key]}{sep}{part}" if meta[key] else part
     return meta, text[end + 4:].lstrip("-\n")
 
 
@@ -57,7 +67,7 @@ def load_agents() -> List[Dict[str, Any]]:
         if not meta.get("name"):
             continue
         tools = ({t.strip() for t in meta["tools"].split(",") if t.strip()}
-                 if meta.get("tools") else set(ALL_TOOLS))      # tools 미선언 = 전체 도구
+                 if "tools" in meta else set(ALL_TOOLS))        # tools 키 없음 = 전체 도구 · 빈 값 = 권한 없음
         caps = sorted(c for c, ts in TOOL_CAPS.items() if tools & ts)
         agents.append({"name": meta["name"], "file": f.name, "description": meta.get("description", ""),
                        "tools": sorted(tools), "capabilities": caps,
@@ -83,19 +93,6 @@ def select_agent(needs: List[str], skills: List[str], agents: List[Dict[str, Any
     best = sorted(cands, key=score)[0]
     return {**best, "selection": {"extra_caps": score(best)[0], "skill_overlap": -score(best)[1],
                                   "candidates": len(cands)}}
-
-
-def _layers(tasks: List[Dict[str, Any]]) -> List[List[str]]:
-    ids = {t["id"] for t in tasks}
-    deps = {t["id"]: set(t.get("depends_on") or []) & ids for t in tasks}
-    layers, done = [], set()
-    while len(done) < len(ids):
-        layer = sorted(i for i in ids - done if deps[i] <= done)
-        if not layer:
-            raise ValueError(f"cycle in task DAG: {sorted(ids - done)}")
-        layers.append(layer)
-        done |= set(layer)
-    return layers
 
 
 def _changed_files(cwd: str) -> List[str]:
@@ -141,6 +138,10 @@ def run_dag(tasks: List[Dict[str, Any]], cwd: str, max_parallel: Optional[int] =
     agents = load_agents()
     by_id = {t["id"]: t for t in tasks}
     results: Dict[str, Dict[str, Any]] = {}
+    # R375 12-08: 같은 ID 가 둘이면 앞 작업이 조용히 사라지고 ok 로 보고됐다 → 그 ID 는 실행하지 않고 실패 · 후속만 skip · 독립 작업은 계속
+    all_ids = [t["id"] for t in tasks]
+    for tid in {i for i in all_ids if all_ids.count(i) > 1}:
+        results[tid] = {"status": "failed", "reason": f"duplicate task id: {tid} ({all_ids.count(tid)}건)"}
     before = set(_changed_files(cwd))
 
     def run_one(tid: str) -> Dict[str, Any]:
@@ -171,7 +172,7 @@ def run_dag(tasks: List[Dict[str, Any]], cwd: str, max_parallel: Optional[int] =
     # 동적 스케줄러 (2026-10-30 Phase 13): 준비된 작업 중 쓰기 범위가 겹치지 않는 것만 같은 wave 로 병렬 ·
     # max_parallel 상한 · may_spawn 작업은 결과의 followups 로 새 작업 추가 (max_dynamic 상한).
     tasks = list(tasks)
-    pending = {t["id"]: t for t in tasks}
+    pending = {t["id"]: t for t in tasks if t["id"] not in results}
     waves: List[List[str]] = []
     spawned = 0
     t0 = time.time()

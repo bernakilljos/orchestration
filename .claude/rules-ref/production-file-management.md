@@ -43,7 +43,7 @@ paths:
 | 강의·교재 | `docs/lecture-*.docx` | 무기한 | 180일 후 archive | 사용자 명시만 |
 | 백업 파일 | `*.bak` `*.orig` `_backup*` | **3일** | 즉시 archive | **3일 후 자동 삭제** |
 | 임시 파일 | `*.tmp` `*.swp` `*~` | 즉시 | X | **즉시 삭제** |
-| 로그 | `.claude/logs/*.log` | 14일 | X | **14일 후 자동 삭제** |
+| 로그 | `.claude/logs/*.log` | 2달력월 | X | **2달력월 후 자동 삭제 (증거 로그 제외)** |
 | 완료 task | `.claude/tasks/done/*` | 30일 | X | **30일 후 자동 삭제** |
 | 이미지 캐시 | `image-cache/*` | 7일 | X | **7일 후 자동 삭제** |
 | 세션 스냅샷 | `.claude/context-cache/*` | 최근 5개 | X | 5개 초과 오래된 것 삭제 |

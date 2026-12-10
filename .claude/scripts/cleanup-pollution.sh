@@ -78,11 +78,12 @@ done
 
 # 7. claude tool result 임시파일 (사용자 cache 안) 7일+
 PROJ_SLUG=$(printf '%s' "$(cygpath -w "$PROJECT_ROOT" 2>/dev/null || echo "$PROJECT_ROOT")" | sed 's/[^A-Za-z0-9]/-/g')   # 프로젝트 위치로 동적 계산
-TOOL_RESULTS="$HOME/.claude/projects/$PROJ_SLUG/tool-results"
-if [ -d "$TOOL_RESULTS" ]; then
-  find "$TOOL_RESULTS" -maxdepth 2 -type f -mtime +7 2>/dev/null | while read -r f; do
-    rm -f "$f"
-  done
+# R375 12-10: 실제 위치는 <설정 폴더>/projects/<slug>/<세션>/tool-results (종전 경로엔 파일 0개) ·
+#   사용 중 세션 판정이 없어 여기서는 7일+ 후보 수만 기록하고 지우지 않는다
+PROJ_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/$PROJ_SLUG"
+if [ -d "$PROJ_DIR" ]; then
+  TR_OLD=$(find "$PROJ_DIR" -mindepth 3 -maxdepth 4 -type f -path "*/tool-results/*" -mtime +7 2>/dev/null | wc -l | tr -d ' ')
+  [ "${TR_OLD:-0}" -gt 0 ] && log "tool-results 7일+ 후보 ${TR_OLD}개 (삭제 안 함)"
 fi
 
 # 8. [신규] 3일+ 미완료 task·lock·state tmp 요약 (미완료 작업은 보존 · 죽은 pid 의 lock 만 삭제)

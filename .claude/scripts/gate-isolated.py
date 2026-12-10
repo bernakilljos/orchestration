@@ -349,5 +349,9 @@ if __name__ == "__main__":
         _root = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(__file__).resolve().parents[2]
         print(json.dumps(reuse_stats(_root), ensure_ascii=False))
         sys.exit(0)
+    # R375 12-10: '--help' 같은 옵션·없는 경로를 저장소로 받아 그 이름의 폴더와 잠금·로그를 만들던 잔재 원인 차단
+    if len(sys.argv) > 1 and (sys.argv[1].startswith("-") or not (Path(sys.argv[1]) / ".git").exists()):
+        print(__doc__ if sys.argv[1] in ("-h", "--help") else f"[gate-isolated] 저장소 아님: {sys.argv[1]}")
+        sys.exit(0 if sys.argv[1] in ("-h", "--help") else 1)
     root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[2]
     sys.exit(run(root))

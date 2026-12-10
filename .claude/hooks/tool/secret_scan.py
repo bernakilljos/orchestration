@@ -4,20 +4,25 @@ git commit/push 로 시작하는 명령이 아니면 즉시 통과 (대부분의
 """
 from __future__ import annotations
 
+import json
+import re
+
 from _common import Spawn, bash_field, bash_read
+
+
+# R375 c72fa645 (12-10): 명령의 첫 단어만 보던 판정은 `git add … && git commit`·`git -C <폴더> commit`·`VAR=… git commit`·
+#   따옴표 든 별도 인덱스에서 검사를 통째로 건너뛰었다 → 실행 위치에 있는 git commit/push 를 모두 찾는다 (echo·grep 인자 안의 글자는 제외)
+_ARG = r"(?:\"[^\"]*\"|'[^']*'|[^\s;&|]+)"
+_PUBLISH_RX = re.compile(r"(?:^|[;&|(\n{]|\b(?:then|do|else)\s)\s*(?:[A-Za-z_]\w*=" + _ARG + r"?\s+)*git(?:\.exe)?"
+                         r"(?:\s+(?:-[cC]\s+" + _ARG + r"|--[\w-]+(?:=" + _ARG + r")?))*\s+(?:commit|push)(?![\w-])")
 
 
 def run(ctx):
     inp = bash_read(ctx.raw)
-    if "git commit" not in inp and "git push" not in inp:
+    if "git" not in inp or ("commit" not in inp and "push" not in inp):
         return None
-    cmd = bash_field(inp, "command")
-    # R375 69차 P0: 승인 게이트가 `cd <같은 저장소> && git push` 를 일반 작업으로 통과시키므로, 앞의 cd 하나 때문에
-    #   비밀 검사를 건너뛰지 않게 한다 (종전: startswith 라 cd 접두사면 검사 0)
-    import re
-    cmd = re.sub(r"^\s*cd\s+(\"[^\"]+\"|'[^']+'|[^\s;&|]+)\s*(?:&&|;)\s*", "", cmd, count=1)
-    # R375 641ed5fa: `GIT_INDEX_FILE=<경로> git commit` (보고서 전용 별도 인덱스) 도 검사 — 접두사 때문에 검사 0 이던 빈틈
-    cmd = re.sub(r"^\s*GIT_INDEX_FILE=\S+\s+(?=git\s+commit)", "", cmd, count=1)
-    if cmd.startswith("git commit") or cmd.startswith("git push"):
-        return Spawn(".claude/hooks/secret-scan.sh")
-    return None
+    try:
+        cmd = str((json.loads(ctx.raw).get("tool_input") or {}).get("command") or "")
+    except (ValueError, AttributeError, TypeError):
+        cmd = bash_field(inp, "command")
+    return Spawn(".claude/hooks/secret-scan.sh") if _PUBLISH_RX.search(cmd) else None

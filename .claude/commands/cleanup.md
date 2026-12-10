@@ -15,7 +15,7 @@ allowed-tools: Bash, Read, Glob
 /cleanup docs                   # docs/YYYY-MM-DD/ 90일+ → docs/_archive/
 /cleanup screens                # docs/screens/ 분석 이미지 14일+
 /cleanup state                  # .claude/state/ 비활성 캐시 (orca.db 외)
-/cleanup logs                   # .claude/logs/ 14일+ (자동 cleanup-pollution 보완)
+/cleanup logs                   # .claude/logs/ 2달력월+ (자동 cleanup-pollution 보완)
 /cleanup tasks                  # .claude/tasks/done/ 30일+ (자동 보완)
 /cleanup plugins                # spec-only plugin 휴면 → deprecated 표시 (수동 review)
 /cleanup all                    # 위 8개 dry-run 일괄
@@ -37,7 +37,7 @@ allowed-tools: Bash, Read, Glob
 | `docs` | `docs/YYYY-MM-DD/` | 90일+ | `docs/_archive/` 이동 (영구문서 `docs/*.md` 제외) |
 | `screens` | `docs/screens/`, `docs/screens/_*` | 14일+ | 삭제 |
 | `state` | `.claude/state/` (orca.db·session·workers 제외) | 30일+ | 삭제 |
-| `logs` | `.claude/logs/*.log` | 14일+ | 삭제 (cleanup-pollution 보완) |
+| `logs` | `.claude/logs/*.log` | 2달력월+ (승인·감사·원장·복구 로그 제외) | 삭제 (cleanup-pollution 보완) |
 | `tasks` | `.claude/tasks/done/*` | 30일+ | 삭제 (cleanup-pollution 보완) |
 | `plugins` | `plugins/<spec-only>` 마지막 commit 90일+ | — | plugin.json 에 `"deprecated": true` 추가 (수동 review) |
 

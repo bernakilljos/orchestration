@@ -355,3 +355,34 @@ def test_policy_ignores_unrelated_root_changes(tmp_path):
     assert r["ok"], r
     (sbx / "t.py").write_text("hacked\n")
     assert "protected_modified" in rc.policy_check(str(sbx), ["a.py"], ["t.py"], before)["issues"]
+
+
+# ── R375 12-08 CAPABILITY-LIFECYCLE-COVERAGE: 등록·의존 계약 (수정 전 FAIL 재현) ─────────────
+def test_agent_frontmatter_lists_and_block_text(tmp_path, monkeypatch):
+    import agent_registry as ar
+    defs = {"a": "description: |\n  read only helper\ntools:\n  - Read\n  - Grep", "b": "description: x\ntools: [Read, \"Grep\"]",
+            "c": "description: x\ntools: Reed", "d": "description: x\ntools:", "e": "description: x", "f": "description: x\ntools: Read, Edit"}
+    for n, body in defs.items():
+        (tmp_path / f"{n}.md").write_text(f"---\nname: {n}\n{body}\n---\nbody", encoding="utf-8")
+    (tmp_path / "g.md").write_text("# no frontmatter", encoding="utf-8")
+    monkeypatch.setattr(ar, "AGENTS_DIR", tmp_path)
+    got = {a["name"]: a for a in ar.load_agents()}
+    assert got["a"]["tools"] == got["b"]["tools"] == ["Grep", "Read"]      # 목록형 = 선언한 것만 (전체 권한 X)
+    assert got["a"]["description"] == "read only helper"
+    assert got["c"]["capabilities"] == [] and got["d"]["capabilities"] == []   # 모르는 이름·빈 선언 = 권한 없음
+    assert got["e"]["capabilities"] == ["edit", "execute", "read", "web"]      # 키 없음 = 기존 계약 유지
+    assert got["f"]["capabilities"] == ["edit", "read"] and "g" not in got
+
+
+def test_registered_agents_have_real_descriptions():
+    import agent_registry as ar
+    assert [a["name"] for a in ar.load_agents() if len(a["description"]) < 10] == []
+
+
+def test_dag_duplicate_id_fails_without_stopping_independent_work(tmp_path):
+    ar, fake, calls = _dag_env(tmp_path)
+    T = lambda i, *dep: {"id": i, "needs": ["read"], "prompt": i, "depends_on": list(dep)}
+    r = ar.run_dag([T("A"), T("A"), T("B", "A"), T("C"), T("D", "missing")], str(tmp_path), dispatch=fake)["results"]
+    assert r["A"]["status"] == "failed" and "duplicate task id" in r["A"]["reason"]
+    assert r["B"]["status"] == "skipped" and r["D"]["status"] == "skipped" and r["C"]["status"] == "ok"
+    assert [c[0] for c in calls] == ["dag:C"]

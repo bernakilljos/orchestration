@@ -14,7 +14,7 @@ read -r -d '' INPUT
 
 # 1차 필터: bash 내장만. git commit/push 아니면 서브프로세스 0개로 종료.
 case "$INPUT" in
-  *'git commit'*|*'git push'*) ;;
+  *git*commit*|*git*push*) ;;
   *) exit 0 ;;
 esac
 
@@ -41,13 +41,22 @@ case "$INPUT" in
     CMD="git commit" ;;
 esac
 
-# 실제로 git commit / push 로 시작하는지 정밀 확인
-case "$CMD" in
-  'git commit'*|'git push'*) ;;
-  *) exit 0 ;;
-esac
+# R375 c72fa645 (12-10): 첫 단어 판정 → 명령 어디든 git [옵션] commit|push 가 있으면 검사 (실행 위치 판정은 입구 tool/secret_scan.py)
+#   종전엔 'cd … &&'·'git add … &&'·'git -C …' 이 붙으면 여기서 검사 0 으로 끝났다.
+TXT="${INPUT//\\\\//}"; TXT="${TXT//\\\"/\"}"; TXT="${TXT//\\n/$'\n'}"
+ARG="(\"[^\"]*\"|'[^']*'|[^[:space:];&|\"']+)"
+GIT_RX="git(\.exe)?([[:space:]]+(-[cC][[:space:]]+$ARG|--[A-Za-z-]+(=$ARG)?))*[[:space:]]+"
+printf '%s' "$TXT" | grep -qE "${GIT_RX}(commit|push)" || [ "$CMD" = "git commit" ] || exit 0
 
 PROJECT_ROOT="${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "$0")/../.." && pwd)}"
+# 커밋하는 저장소 = git -C <폴더> · 없으면 마지막 cd <폴더> (저장소로 확인될 때만 · 아니면 종전대로 프로젝트)
+DIR=$(printf '%s' "$TXT" | grep -oE "git(\.exe)?[[:space:]]+-C[[:space:]]+$ARG" | tail -1 | sed -E 's/^git(\.exe)?[[:space:]]+-C[[:space:]]+//')
+[ -n "$DIR" ] || DIR=$(printf '%s' "$TXT" | grep -oE "(^|[;&|(\"])[[:space:]]*cd[[:space:]]+$ARG" | tail -1 | sed -E 's/^.*cd[[:space:]]+//')
+DIR="${DIR#[\"\']}"; DIR="${DIR%[\"\']}"
+if [ -n "$DIR" ]; then
+  TOP=$(cd "$PROJECT_ROOT" 2>/dev/null && cd "$DIR" 2>/dev/null && git rev-parse --show-toplevel 2>/dev/null || true)
+  [ -n "$TOP" ] && PROJECT_ROOT="$TOP"
+fi
 
 SECRET_PATTERNS=(
   'sk-[A-Za-z0-9]{40,}'                          # OpenAI API key
@@ -60,7 +69,23 @@ SECRET_PATTERNS=(
 )
 
 STAGED="$(cd "$PROJECT_ROOT" && git diff --cached --name-only 2>/dev/null || true)"
-[ -n "$STAGED" ] || exit 0
+# 같은 명령에서 add 한 뒤 커밋하면 검사 시점엔 아직 스테이징 전 → add 대상(해석 불가 = 변경 파일 전체)과 commit -a 대상도 검사
+ADDS=$(printf '%s' "$TXT" | grep -oE "${GIT_RX}add[[:space:]][^;&|]*" | sed -E "s/^.*[[:space:]]add[[:space:]]+//" || true)
+if [ -n "$ADDS" ]; then
+  SPEC=()
+  case "$ADDS" in
+    *[\"\'\$\`\\]*) ;;
+    *) set -f; for a in $ADDS; do case "$a" in -*|*\>*) ;; *) SPEC+=("$a") ;; esac; done; set +f ;;
+  esac
+  case " $ADDS " in *" -A "*|*" --all "*|*" -u "*) SPEC=() ;; esac
+  STAGED="$STAGED
+$(cd "$PROJECT_ROOT" && git ls-files -m -o --exclude-standard -- "${SPEC[@]}" 2>/dev/null || true)"
+fi
+if printf '%s' "$TXT" | grep -qE "${GIT_RX}commit[^;&|]*[[:space:]](-[b-zA-Z]*a[A-Za-z]*|--all)([[:space:]\"]|$)"; then
+  STAGED="$STAGED
+$(cd "$PROJECT_ROOT" && git diff --name-only 2>/dev/null || true)"
+fi
+[ -n "${STAGED//[[:space:]]/}" ] || exit 0
 
 # 패턴을 한 번의 grep -E 로 합쳐 파일당 프로세스 1개만 쓴다 (이전: 파일당 7개)
 ALL_PAT="$(IFS='|'; echo "${SECRET_PATTERNS[*]}")"

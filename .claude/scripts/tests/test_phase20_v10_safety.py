@@ -2456,3 +2456,9 @@ def test_r375_merge_settings_replaces_direct_statusline_but_keeps_user_command()
     extra = {"type": "command", "command": 'python -X utf8 "$CLAUDE_PROJECT_DIR/.claude/scripts/statusline_context.py"', "padding": 1, "refreshInterval": 5}
     out = m.merge_settings(kit, {"hooks": {}, "statusLine": extra}, [])["statusLine"]
     assert out == {**wrap, "padding": 1}, out                                                        # kit 값 우선 · 사용자 추가 키 보존
+
+
+def test_nightly_optimize_does_not_delete_logs():
+    """R375 12-08 RESIDUE-LIFECYCLE: 로그 보존 정본은 cleanup-pollution.sh 하나 — 야간 작업이 승인·감사 로그까지 14일에 지우던 중복 제거."""
+    src = (SCRIPTS / "nightly-optimize.py").read_text(encoding="utf-8")
+    assert '"*.log"' not in src and "cleanup_logs" not in src

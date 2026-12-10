@@ -46,7 +46,7 @@ paths:
 | `conversations` (30일 초과) | content 삭제 · content_hash·tokens 만 유지 → session_summary 로 요약 통합 |
 | `orca.db` (매일) | `VACUUM` + `ANALYZE` |
 | `orca.db.bak.*` | 최근 30일 rolling 유지 |
-| `.claude/logs/*.log` (14일 초과) | 자동 삭제 (cleanup-pollution 기존) |
+| `.claude/logs/*.log` (2달력월 초과 · 증거 로그 제외) | 자동 삭제 (cleanup-pollution 기존) |
 | `docs/screens/**/*.png` (30일 초과 · 미참조) | archive/ 로 이동 |
 | `outputs/**/*` (30일 초과) | archive/ 로 이동 |
 | `.claude/tasks/done/*` (30일 초과) | 자동 삭제 (기존) |
@@ -89,7 +89,7 @@ paths:
 1. orca.db 백업 (.bak.YYYYMMDD)
 2. conversations 30일 초과 압축
 3. orca.db VACUUM + ANALYZE
-4. 로그 14일 초과 삭제
+4. 로그 보존은 cleanup-pollution.sh 담당 (2달력월 · 증거 로그 제외)
 5. archive/ 30일 초과 완전 삭제 (사용자 명시 산출물은 예외)
 6. image-cache 7일 초과 삭제
 7. hook profile 리포트 생성

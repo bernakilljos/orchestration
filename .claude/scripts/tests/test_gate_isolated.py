@@ -363,3 +363,15 @@ def test_r375_85a5_reuse_stats_isolates_bad_lines_and_mixed_time(tmp_path):
     assert s["runs"] == 2 and s["distinct_trees"] == 1 and s["same_tree_reruns"] == 1
     assert s["reuse"] == 1 and s["bad"] == 2 and s["first"] == 100.0
     assert gi.reuse_stats(tmp_path / "없음")["runs"] == 0                    # 파일 없음 = 빈 결과
+
+
+def test_option_or_missing_path_creates_nothing(tmp_path):
+    """R375 12-10: --help·없는 경로를 저장소로 받아 폴더를 만들지 않는다."""
+    import subprocess
+    import sys
+    from pathlib import Path
+    gate = Path(__file__).resolve().parents[1] / "gate-isolated.py"
+    for arg, rc in (("--help", 0), ("--bogus", 1), ("nope", 1)):
+        r = subprocess.run([sys.executable, "-X", "utf8", str(gate), arg], cwd=str(tmp_path), capture_output=True, timeout=60)
+        assert r.returncode == rc, arg
+    assert list(tmp_path.iterdir()) == []

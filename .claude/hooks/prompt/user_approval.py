@@ -1,13 +1,16 @@
 """사용자 승인 확정 — 실제 사용자 프롬프트에서만 approval-gate 승인·거부를 기록한다 (2026-11-08 P0-2).
 
-UserPromptSubmit 은 사용자가 입력했을 때만 발생하므로 Agent 가 만든 텍스트로는 실행되지 않는다.
+UserPromptSubmit 은 사용자 입력뿐 아니라 AI 가 예약한 문구(ScheduleWakeup·CronCreate)가 실행될 때도 발생한다 (2026-12-10 실측 ·
+종전 설명 «사용자 입력 때만» 은 사실과 달랐다) → 세션 기록에서 AI 가 예약한 문구와 같으면 승인·거부로 인정하지 않는다 (scheduled_by_agent).
 프롬프트 전체가 '/approve <id>' 또는 '/reject <id> [사유]' 한 줄일 때만 인정한다
 (붙여 넣은 문서·보고 안에 섞인 같은 문구는 전체 일치가 안 되므로 무시).
 명령줄 approve/reject 는 approval-gate.py 에서 비활성, 도구 호출로 부르는 것은 approval_gate_detect 가 차단한다.
 """
 from __future__ import annotations
 
+import glob
 import importlib.util
+import json
 import os
 import re
 
@@ -69,6 +72,46 @@ def natural_approval_target(prompt: str, waiting: list, session: str = "") -> st
     return w.get("task_id") or None
 
 
+_SCHEDULERS = ("ScheduleWakeup", "CronCreate")
+
+
+def scheduled_by_agent(prompt: str, transcript: str, project_dir: str = "") -> bool:
+    """이 프롬프트가 AI 가 예약 도구로 넣은 문구인가 (본 대화·하위 작업 기록의 도구 호출 + 저장된 예약 파일 대조).
+    기록 경로를 받았는데 읽지 못하면 True = 인정 안 함 (fail closed)."""
+    want = " ".join((prompt or "").split())
+    saved = os.path.join(project_dir or "", ".claude", "scheduled_tasks.json")
+    try:
+        if project_dir and os.path.isfile(saved):
+            with open(saved, encoding="utf-8") as f:
+                stack = [json.load(f)]
+            while stack:
+                v = stack.pop()
+                if isinstance(v, str) and " ".join(v.split()) == want:
+                    return True
+                stack.extend(v.values() if isinstance(v, dict) else v if isinstance(v, list) else ())
+        if not transcript:
+            return False
+        for path in [transcript, *glob.glob(os.path.join(glob.escape(os.path.splitext(transcript)[0]), "subagents", "**", "*.jsonl"), recursive=True)]:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                for line in f:
+                    if '"tool_use"' not in line or not any(s in line for s in _SCHEDULERS):
+                        continue
+                    try:
+                        blocks = (json.loads(line).get("message") or {}).get("content")
+                    except (ValueError, AttributeError):
+                        continue
+                    for b in blocks if isinstance(blocks, list) else ():
+                        if (isinstance(b, dict) and b.get("type") == "tool_use" and b.get("name") in _SCHEDULERS
+                                and " ".join(str((b.get("input") or {}).get("prompt") or "").split()) == want):
+                            return True
+    except (OSError, ValueError):
+        return True
+    return False
+
+
+_REFUSED = "[사용자 승인] 처리 안 됨 — AI 가 예약한 문구이거나 세션 기록을 확인할 수 없음 (사람이 직접 입력한 것만 인정)"
+
+
 def run(ctx):
     if not ctx.has_plugins():
         return None
@@ -84,6 +127,8 @@ def run(ctx):
             return None
         if not tid:
             return None
+        if scheduled_by_agent(prompt, ctx.field("transcript_path"), ctx.project_dir):
+            return _REFUSED
         res = gate.approve(tid, gate.USER_APPROVER)
         if res.get("error"):
             return f"[사용자 승인] {tid} 처리 안 됨 — {res['error']}"
@@ -92,6 +137,8 @@ def run(ctx):
     action, task_id, reason = m.group(1), m.group(2), (m.group(3) or "").strip()
     if action == "approve" and reason:
         return None   # /approve 뒤 추가 문구 = 사람 확인 문장 아님 → 인정 X
+    if scheduled_by_agent(prompt, ctx.field("transcript_path"), ctx.project_dir):
+        return _REFUSED
     gate = _gate(ctx)
     if action == "approve":
         res = gate.approve(task_id, gate.USER_APPROVER)

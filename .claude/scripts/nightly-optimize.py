@@ -3,7 +3,7 @@ nightly-optimize — 매일 03:00 실행 (Task Scheduler 등록)
 1. orca.db 백업
 2. conversations 30일 초과 압축
 3. VACUUM + ANALYZE
-4. 로그 14일 초과 삭제
+4. (로그 보존은 cleanup-pollution.sh 담당 · 2달력월)
 5. image-cache 7일 초과 삭제
 6. hook profile 리포트 (예정)
 근거: .claude/rules/auto-optimization.md
@@ -73,21 +73,6 @@ def vacuum_db() -> None:
     log("VACUUM + ANALYZE ok")
 
 
-def cleanup_logs() -> None:
-    logs_dir = ROOT / ".claude" / "logs"
-    cutoff = datetime.now() - timedelta(days=14)
-    n = 0
-    for p in logs_dir.glob("*.log"):
-        try:
-            if p.stat().st_mtime < cutoff.timestamp():
-                p.unlink()
-                n += 1
-        except Exception:
-            pass  # noqa: BLE001
-    if n:
-        log(f"deleted old logs: {n}")
-
-
 def cleanup_image_cache() -> None:
     cache = ROOT / "image-cache"
     if not cache.exists():
@@ -107,7 +92,8 @@ def cleanup_image_cache() -> None:
 
 def main() -> int:
     log("=== nightly-optimize start ===")
-    for fn in (backup_db, compress_conversations, vacuum_db, cleanup_logs, cleanup_image_cache):
+    # R375 12-08: 로그 보존은 cleanup-pollution.sh 한 곳 (2달력월 · 승인·감사·원장·복구 로그 제외) — 여기 14일 삭제는 보호 로그까지 지워 제거
+    for fn in (backup_db, compress_conversations, vacuum_db, cleanup_image_cache):
         try:
             fn()
         except Exception as e:

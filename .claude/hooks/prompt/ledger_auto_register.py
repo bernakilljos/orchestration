@@ -61,8 +61,22 @@ def _is_system_notification(text: str) -> bool:
     # 2026-11-06: 대화 요약 뒤 harness 가 넣는 이어가기 메시지도 사용자 지시가 아니다
     # R331 (11-19 실측): 세션 cron 5분 주기 확인 프롬프트가 매번 새 요청(승인 필요)으로 쌓였다 → kit 반복 표지 «[LOOP] »
     #   (_common.LOOP_RE · 재발 감지 등 다른 훅과 같은 기준) 로 시작하면 사용자 지시가 아니다
-    return (t.startswith("<task-notification>") or t.startswith("[LOOP] ")
+    # R375 12-10 (R428·R495): 하위 작업·다른 세션의 메시지 봉투 — 모델 출력이지 사용자 지시가 아니다
+    return (t.startswith("<task-notification>") or t.startswith("[LOOP] ") or t.startswith("<agent-message ")
             or t.startswith("This session is being continued from a previous conversation"))
+
+
+def _scheduled_prompt(prompt: str, payload: dict) -> bool:
+    """AI 가 예약한 문구(loop 재개 등)인가 — 판정 정본 user_approval.scheduled_by_agent 재사용 (R375 12-10 · R494).
+    승인과 반대로 여기서는 기록을 못 읽으면 False = 사용자 요청으로 등록 (요청 누락 방지)."""
+    tr = str(payload.get("transcript_path") or "")
+    if not os.path.isfile(tr):
+        return False
+    try:
+        import user_approval
+        return user_approval.scheduled_by_agent(prompt, tr)
+    except Exception:  # noqa: BLE001 — 판정 실패 = 등록하는 쪽
+        return False
 
 
 # 2026-11-06 R167~R170: 붙여 넣은 평가 보고가 안의 '해줘'·'유료'·'배포' 단어로 실행·승인 요청에 등록됐다.
@@ -553,7 +567,7 @@ def run(ctx) -> str:
             return ""
         # 2026-10-30 R116: 백그라운드 작업 완료 알림은 harness 가 prompt 로 전달 · 사용자 요청 아님.
         # 요약문 안 "tests" 등이 execute 키워드에 매치돼 R112~R116 이 오등록됐다.
-        if _is_system_notification(prompt):
+        if _is_system_notification(prompt) or _scheduled_prompt(prompt, payload):
             _append_raw(prompt, session_id, "system_notification", "skipped_non_user")
             return ""
         intent, kind = _intent_text(prompt)

@@ -234,7 +234,7 @@ skill: plugins/exec_orch/skills/auto-planner.md
 - nul / NUL (Windows redirect 잔재) — 즉시
 - nested .claude/.claude/ — 즉시
 - 3일+ *.bak / *.tmp / *.orig / *.swp / *~
-- 14일+ .claude/logs/*.log
+- 2달력월+ .claude/logs/*.log (승인-감사-원장-복구 로그 제외)
 - 30일+ .claude/tasks/done/*
 - 7일+ ~/.claude/projects/*/tool-results/*
 - 빈 .claude/tasks/{done,locks} 디렉토리

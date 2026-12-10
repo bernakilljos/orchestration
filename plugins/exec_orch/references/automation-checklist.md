@@ -62,7 +62,7 @@
 | 2 | **MCP 서버 전체 헬스체크** | claude mcp list |  SessionStart |
 | 3 | **미커밋 변경 경고** | git status -s |  |
 | 4 | **stale task 정리** | .claude/tasks/ 30일+ |  cleanup-pollution.sh |
-| 5 | **로그 크기 관리** | .claude/logs/ 14일+ |  cleanup-pollution.sh |
+| 5 | **로그 크기 관리** | .claude/logs/ 2달력월+ |  cleanup-pollution.sh |
 | 6 | **auto-dev 실행** | Task Scheduler 4h 간격 |  Module 15 |
 | 7 | **orca.db 백업** | SQLite 스냅샷 |  |
 | 8 | **의존성 취약점 스캔** | pip audit / npm audit |  |

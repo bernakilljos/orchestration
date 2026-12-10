@@ -20,6 +20,15 @@ sys.path.insert(0, str(Path(__file__).parent / "lib"))
 from state_db import get_db_path
 
 # 위험 패턴 (CLAUDE.md § 7-11 의 5가지 알림 매트릭스와 정합)
+# R375 11c50bb8 (12-10): 비밀 파일 + 외부 전송 결합 판정 조각 (예시 파일·공개 키·로컬 주소 제외)
+_SECRET_FILE = (r"(?:(?<![\w-])\.env(?!\.(?:example|sample|template)\b)(?:\.\w+)?(?![\w-])|\bid_(?:rsa|dsa|ecdsa|ed25519)\b(?!\.pub)"
+                r"|\.pem\b|\bcredentials(?:\.json)?\b|\.(?:netrc|npmrc|pgpass)\b)")
+_HTTP = (r"\b(?:curl|wget|Invoke-WebRequest|Invoke-RestMethod|iwr|irm)(?:\.exe)?\b"
+         r"(?![^\n;&|]*(?:\blocalhost\b|\b127\.0\.0\.1\b))")
+_UPLOAD = (r"[^\n;&|]*?(?:(?:\s-d|\s--data[\w-]*|\s-F|\s--form[\w-]*|\s-Body)[=\s]*[^\n;&|]*?"
+           r"(?:@|<|\$\([^)\n]*?\s|`[^`\n]*?\s|\(Get-Content\s+(?:-Raw\s+)?)"
+           r"|(?:\s-T|\s--upload-file|\s--post-file|\s--body-file|\s-InFile)[=\s]+)")
+
 RISK_PATTERNS = {
     "data_loss": [
         (r"\bDROP\s+TABLE\b", "DROP TABLE — 영구 데이터 삭제"),
@@ -63,6 +72,11 @@ RISK_PATTERNS = {
         (r"\b(iex|Invoke-Expression)\b[^;\n]*\b(Invoke-WebRequest|Invoke-RestMethod|iwr|irm|DownloadString)\b",
          "다운로드 내용을 바로 실행 — 외부 코드 실행"),
         (r"-Verb\s+RunAs\b", "Start-Process -Verb RunAs — 권한 상승"),
+        # R375 11c50bb8 (12-10): 종전엔 scp 만 잡고 curl·wget·nc·Invoke-* 로 비밀 파일을 올리는 형태는 통과했다 (파일 내용을 싣는 형태만)
+        (_HTTP + _UPLOAD + r"[\"']?[^\s;&|\"']*" + _SECRET_FILE, "비밀 파일을 외부로 전송"),
+        (_SECRET_FILE + r"[^\n;&]*\|\s*(?:" + _HTTP + r"[^\n;&|]*(?:@-|\s-T\s+-|--upload-file\s+-|-Method\s+(?:Post|Put))|(?:nc|ncat)\s)",
+         "비밀 파일을 외부로 전송"),
+        (r"\b(?:nc|ncat)\s[^\n;&|]*<\s*[\"']?[^\s;&|\"']*" + _SECRET_FILE, "비밀 파일을 외부로 전송"),
         # 2026-11-08 P0-2: 승인 확정은 사용자 프롬프트(/approve) 훅만 한다 — 도구 호출로 승인·DB 변경 X
         # 하위 명령 자리만 (파일 이름 나열 — git add approval-gate.py approve.md — 은 제외 · 2026-11-08 자기 오탐)
         (r"\bapproval[-_]gate(?:\.py)?[\"']?\s+(approve|reject)\b", "자기 승인 — approval-gate approve/reject 직접 호출"),
