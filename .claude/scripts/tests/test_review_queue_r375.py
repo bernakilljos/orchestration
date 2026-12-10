@@ -810,3 +810,29 @@ def test_1a53_scope_closure_clause_and_explicit_field():
     assert f("- 결정: 범위 종결 · 설명: 다른 것은 하지 말라") and not f("- 결정: 종결 보류 · 설명: 범위 종결")
     rx = m._key_token_rx("6d00d98d5ac69c19")
     assert rx.search("`6d00d98d5ac69c19`") and not rx.search("6d00d98d5ac69c19ab") and not rx.search("aa6d00d98d5ac69c19")
+
+
+def test_ebd8_fair_slot_is_kept_until_stale_unless_urgent():
+    """R375 ebd8c22f (12-10 운영 기록 replan_history 실측): 공정성 슬롯을 받은 P1 이 5분 뒤 원래 있던 P0 에 되뺏기던 우선순위 기아.
+    슬롯 유지 · 긴급 P0 는 앞지름 · 고착 기한이 지나면 넘김 · 슬롯 아닌 P1 은 종전대로 P0 가 앞섬."""
+    from datetime import datetime, timedelta, timezone
+    m = _acr("acr_fair_hold")
+    now = datetime.now(timezone.utc)
+    iso = lambda **k: (now - timedelta(**k)).isoformat(timespec="seconds")
+    a = {"key": "a", "prio": "P0", "text": "자원", "first_at": iso(days=7), "owner": "claude"}
+    b = {"key": "b", "prio": "P0", "text": "경로", "first_at": iso(days=6), "owner": "claude"}
+    c = {"key": "c", "prio": "P1", "text": "순서", "first_at": iso(days=9), "owner": "claude"}
+    rq = [("R1", [a, b, c], "")]
+    st = {"next_candidate": {"id": "R1@b", "since": iso(hours=7)}, "p0_streak": 3}
+    assert m._plan_next(st, [], rq, True).startswith("R1@c") and st["next_candidate"]["fair"]
+    n = len(st["replan_history"])
+    for _ in range(3):                                                     # 다음 점검들
+        assert m._plan_next(st, [], rq, True).startswith("R1@c")
+    assert len(st["replan_history"]) == n                                  # 되돌아가는 기록 없음
+    urgent = {"key": "u", "prio": "P0", "text": "긴급 운영 장애", "first_at": iso(days=0), "owner": "claude"}
+    assert m._plan_next(json.loads(json.dumps(st)), [], [("R1", [a, b, c, urgent], "")], True).startswith("R1@u")
+    old = json.loads(json.dumps(st))
+    old["next_candidate"]["since"] = iso(hours=7)
+    assert m._plan_next(old, [], rq, True).startswith("R1@a") and not old["next_candidate"].get("fair")
+    plain = {"next_candidate": {"id": "R1@c", "since": iso(minutes=5)}}
+    assert m._plan_next(plain, [], rq, True).startswith("R1@a")

@@ -49,14 +49,35 @@ GIT_RX="git(\.exe)?([[:space:]]+(-[cC][[:space:]]+$ARG|--[A-Za-z-]+(=$ARG)?))*[[
 printf '%s' "$TXT" | grep -qE "${GIT_RX}(commit|push)" || [ "$CMD" = "git commit" ] || exit 0
 
 PROJECT_ROOT="${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "$0")/../.." && pwd)}"
-# 커밋하는 저장소 = git -C <폴더> · 없으면 마지막 cd <폴더> (저장소로 확인될 때만 · 아니면 종전대로 프로젝트)
-DIR=$(printf '%s' "$TXT" | grep -oE "git(\.exe)?[[:space:]]+-C[[:space:]]+$ARG" | tail -1 | sed -E 's/^git(\.exe)?[[:space:]]+-C[[:space:]]+//')
-[ -n "$DIR" ] || DIR=$(printf '%s' "$TXT" | grep -oE "(^|[;&|(\"])[[:space:]]*cd[[:space:]]+$ARG" | tail -1 | sed -E 's/^.*cd[[:space:]]+//')
-DIR="${DIR#[\"\']}"; DIR="${DIR%[\"\']}"
-if [ -n "$DIR" ]; then
-  TOP=$(cd "$PROJECT_ROOT" 2>/dev/null && cd "$DIR" 2>/dev/null && git rev-parse --show-toplevel 2>/dev/null || true)
-  [ -n "$TOP" ] && PROJECT_ROOT="$TOP"
-fi
+# 검토 f48ff9d4 (12-10): 마지막 경로 하나만 보던 것 → 명령에 나온 cd·git -C 위치의 저장소 전부 검사 · 해석 못 하는 위치 = 차단
+deny() {
+  printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}\n' "$1"
+  exit 0
+}
+ROOTS=()
+add_root() {
+  local top r
+  top=$(git -C "$1" rev-parse --show-toplevel 2>/dev/null || true)
+  [ -n "$top" ] || return 0                       # 저장소가 아닌 폴더 = 그 위치에서는 커밋이 성립하지 않음
+  for r in "${ROOTS[@]}"; do [ "$r" = "$top" ] && return 0; done
+  ROOTS+=("$top")
+}
+BASE="$PROJECT_ROOT"
+CWD_IN=$(printf '%s' "$TXT" | grep -oE '"cwd"[[:space:]]*:[[:space:]]*"[^"]*"' | head -1 | sed -E 's/^"cwd"[[:space:]]*:[[:space:]]*"//; s/"$//')
+[ -n "$CWD_IN" ] && [ -d "$CWD_IN" ] && BASE="$CWD_IN"
+add_root "$BASE"
+CUR="$BASE"
+while IFS= read -r one; do
+  [ -n "$one" ] || continue
+  d=$(printf '%s' "$one" | sed -E 's/^.*(cd|-C)[[:space:]]+//')
+  d="${d#[\"\']}"; d="${d%[\"\']}"
+  case "$d" in '~'|'~/'*) d="$HOME${d#\~}" ;; esac
+  DEST=$(cd "$CUR" 2>/dev/null && cd "$d" 2>/dev/null && pwd || true)
+  [ -n "$DEST" ] || deny "커밋 위치를 확정할 수 없어 비밀값 검사 불가 — 변수·없는 폴더 대신 실제 경로로 다시 실행"
+  add_root "$DEST"
+  case "$one" in *git*-C*) ;; *) CUR="$DEST" ;; esac
+done <<< "$(printf '%s' "$TXT" | grep -oE "((^|[;&|(\"])[[:space:]]*cd|git(\.exe)?[[:space:]]+-C)[[:space:]]+$ARG" || true)"
+[ "${#ROOTS[@]}" -gt 0 ] || ROOTS=("$PROJECT_ROOT")
 
 SECRET_PATTERNS=(
   'sk-[A-Za-z0-9]{40,}'                          # OpenAI API key
@@ -68,8 +89,7 @@ SECRET_PATTERNS=(
   'glpat-[A-Za-z0-9_-]{20,}'                      # GitLab PAT
 )
 
-STAGED="$(cd "$PROJECT_ROOT" && git diff --cached --name-only 2>/dev/null || true)"
-# 같은 명령에서 add 한 뒤 커밋하면 검사 시점엔 아직 스테이징 전 → add 대상(해석 불가 = 변경 파일 전체)과 commit -a 대상도 검사
+# 같은 명령에서 add 한 뒤 커밋하면 검사 시점엔 아직 스테이징 전 → add 대상(해석 불가 = 변경 파일 전체)과 commit -a 대상은 작업 폴더 내용으로 검사
 ADDS=$(printf '%s' "$TXT" | grep -oE "${GIT_RX}add[[:space:]][^;&|]*" | sed -E "s/^.*[[:space:]]add[[:space:]]+//" || true)
 if [ -n "$ADDS" ]; then
   SPEC=()
@@ -78,36 +98,49 @@ if [ -n "$ADDS" ]; then
     *) set -f; for a in $ADDS; do case "$a" in -*|*\>*) ;; *) SPEC+=("$a") ;; esac; done; set +f ;;
   esac
   case " $ADDS " in *" -A "*|*" --all "*|*" -u "*) SPEC=() ;; esac
-  STAGED="$STAGED
-$(cd "$PROJECT_ROOT" && git ls-files -m -o --exclude-standard -- "${SPEC[@]}" 2>/dev/null || true)"
 fi
-if printf '%s' "$TXT" | grep -qE "${GIT_RX}commit[^;&|]*[[:space:]](-[b-zA-Z]*a[A-Za-z]*|--all)([[:space:]\"]|$)"; then
-  STAGED="$STAGED
-$(cd "$PROJECT_ROOT" && git diff --name-only 2>/dev/null || true)"
-fi
-[ -n "${STAGED//[[:space:]]/}" ] || exit 0
+ALL_TRACKED=0
+printf '%s' "$TXT" | grep -qE "${GIT_RX}commit[^;&|]*[[:space:]](-[b-zA-Z]*a[A-Za-z]*|--all)([[:space:]\"]|$)" && ALL_TRACKED=1
 
 # 패턴을 한 번의 grep -E 로 합쳐 파일당 프로세스 1개만 쓴다 (이전: 파일당 7개)
 ALL_PAT="$(IFS='|'; echo "${SECRET_PATTERNS[*]}")"
 
 FOUND=""
-while IFS= read -r f; do
-  [ -n "$f" ] || continue
-  [ -f "$PROJECT_ROOT/$f" ] || continue
+check_one() {   # $1 저장소 · $2 파일 · $3 index(커밋될 내용) | work(곧 추가될 작업 폴더 내용)
+  local f="$2"
   case "$f" in
-    docs/ini/*) continue ;;  # 내부 ini 허용 (사용자 명시 화이트리스트)
+    docs/ini/*) return 0 ;;  # 내부 ini 허용 (사용자 명시 화이트리스트)
   esac
   case "$f" in
     # 12-07 R375: 비밀값 검사기 자신(이름에 secret)이 «위험 파일명» 으로 막혀 검사기 수정 커밋이 불가 → 정확한 3경로만 이름 규칙 제외 ·
     #   내용 검사(아래 grep 패턴)는 그대로 받는다 (다른 *secret*·*credentials* 파일 이름 규칙은 유지)
     .claude/hooks/secret-scan.sh|.claude/hooks/tool/secret_scan.py|plugins/sec_scan/hooks/pre-commit-secrets.sh) ;;
     *.env|*.env.local|.env*|*secret*|*credentials*)
-      FOUND="${FOUND} / $f (위험 파일명)"; continue ;;
+      FOUND="${FOUND} / $f (위험 파일명)"; return 0 ;;
   esac
-  if grep -qE "$ALL_PAT" "$PROJECT_ROOT/$f" 2>/dev/null; then
-    FOUND="${FOUND} / $f (secret 패턴 감지)"
+  if [ "$3" = "index" ]; then
+    git -C "$1" show ":$f" 2>/dev/null | grep -aqE "$ALL_PAT" && FOUND="${FOUND} / $f (secret 패턴 감지)"
+  else
+    grep -aqE "$ALL_PAT" "$1/$f" 2>/dev/null && FOUND="${FOUND} / $f (secret 패턴 감지)"
   fi
-done <<< "$STAGED"
+  return 0
+}
+for RT in "${ROOTS[@]}"; do
+  # 검토 f48ff9d4: 작업 폴더가 아니라 스테이징된 내용을 본다 (스테이징 뒤 작업 폴더에서만 지운 비밀값이 통과하던 것)
+  while IFS= read -r f; do
+    [ -n "$f" ] && check_one "$RT" "$f" index
+  done <<< "$(git -C "$RT" -c core.quotePath=false diff --cached --name-only --diff-filter=d 2>/dev/null || true)"
+  if [ -n "$ADDS" ]; then
+    while IFS= read -r f; do
+      [ -n "$f" ] && [ -f "$RT/$f" ] && check_one "$RT" "$f" work
+    done <<< "$(git -C "$RT" -c core.quotePath=false ls-files -m -o --exclude-standard -- "${SPEC[@]}" 2>/dev/null || true)"
+  fi
+  if [ "$ALL_TRACKED" = 1 ]; then
+    while IFS= read -r f; do
+      [ -n "$f" ] && [ -f "$RT/$f" ] && check_one "$RT" "$f" work
+    done <<< "$(git -C "$RT" -c core.quotePath=false diff --name-only 2>/dev/null || true)"
+  fi
+done
 
 if [ -n "$FOUND" ]; then
   # 개행 없이 한 줄 — permissionDecisionReason 안에 실제 개행이 들어가면 JSON 이 깨진다

@@ -141,9 +141,41 @@ def test_c72f_secret_scan_covers_every_publish_form(tmp_path, monkeypatch):
     g("add", "leak.txt")
     for cmd in forms:
         assert both(cmd) == 2, cmd
-    assert both(f"git -C {O} " + "commit -m x") == 0       # 다른 저장소 커밋 = 그 저장소 기준
+    assert both(f"git -C {O} " + "commit -m x") == 2       # 검토 f48ff9d4: 시작 위치 저장소에 비밀값이 스테이징돼 있으면 함께 막음(보수적)
     for cmd in (f'echo "{VERB}"', f"grep '{VERB}' a.md", "git log --oneline"):
         assert both(cmd) == 0, cmd                         # 실행이 아닌 언급
     g("commit", "-qm", "seed")
     (r / "a.md").write_text(key, encoding="utf-8")
     assert both(f"{VERB} -am x") == 2 and both(f"{VERB} --amend -m x") == 0
+
+
+def test_f48f_scan_reads_staged_blob_and_every_repo(tmp_path):
+    """검토 f48ff9d4 (c72fa645): 커밋될 내용 = 스테이징 blob — 작업 폴더와 다를 때 양방향 · 여러 저장소 · 위치 확정 불가 = 차단."""
+    r, g = _repo(tmp_path)
+    H, key = "secret-scan.sh", "token gh" + "p_" + "A" * 36 + "\n"
+    (r / "a.md").write_text(key, encoding="utf-8")
+    g("add", "a.md")
+    (r / "a.md").write_text("지움\n", encoding="utf-8")                      # 작업 폴더에서만 제거 — 커밋에는 남아 있음
+    assert _hook(r, H, f"{VERB} -m x") == 2
+    g("add", "a.md")
+    (r / "a.md").write_text(key, encoding="utf-8")                          # 커밋에는 없고 작업 폴더에만 있음
+    assert _hook(r, H, f"{VERB} -m x") == 0
+    assert _hook(r, H, f"git add a.md && {VERB} -m x") == 2
+    g("checkout", "--", "a.md")
+    (r / "한글 파일.md").write_text(key, encoding="utf-8")
+    g("add", "한글 파일.md")
+    assert _hook(r, H, f"{VERB} -m x") == 2                                  # 한글·공백 이름도 blob 으로 검사
+    g("rm", "-q", "--cached", "한글 파일.md")
+    (r / "한글 파일.md").unlink()
+    two = tmp_path / "two"
+    two.mkdir()
+    q = lambda *a: subprocess.run(["git", *a], cwd=two, check=True, capture_output=True)
+    q("init", "-q")
+    (two / "k.txt").write_text(key, encoding="utf-8")
+    q("add", "k.txt")
+    R, T = r.as_posix(), two.as_posix()
+    for cmd in (f"git -C {T} " + "commit -m x && " + f"git -C {R} " + "commit -m y", f"cd {T} && {VERB} -m x && cd {R} && {VERB} -m y"):
+        assert _hook(r, H, cmd) == 2, cmd                                    # 마지막 저장소만 보던 빈틈
+    assert _hook(r, H, f"cd {R} && {VERB} -m x") == 0
+    for cmd in (f'cd "$DIR" && {VERB} -m x', f"cd {R}/none && {VERB} -m x"):
+        assert _hook(r, H, cmd) == 2, cmd

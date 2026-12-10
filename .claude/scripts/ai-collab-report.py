@@ -730,15 +730,19 @@ def _ci_lookup(slug: str, run_id: str):
 
 
 def _gh_get(path: str, fetch=None):
-    """공개 GitHub REST GET (인증·개인 정보 없음 · 저장소 이름·SHA·번호만) → JSON 또는 None(실패·꺼짐 ORCH_CI_LOOKUP=0)."""
+    """GitHub REST GET (저장소 이름·SHA·번호만 · 토큰 환경 변수가 있으면 인증 조회) → JSON 또는 None(실패·꺼짐 ORCH_CI_LOOKUP=0)."""
     if fetch is not None:
         return fetch(path)
     if os.environ.get("ORCH_CI_LOOKUP", "1") == "0":
         return None
     try:
         import urllib.request
-        req = urllib.request.Request("https://api.github.com/" + path.lstrip("/"),
-                                     headers={"Accept": "application/vnd.github+json", "User-Agent": "kit-ci-summary"})
+        # 12-10 사용자 지시: 무인증 조회는 IP 당 시간당 60회라 막혔다 → 사용자가 설정한 토큰이 있으면 읽기 조회에만 사용 (값은 출력·기록하지 않음)
+        hdr = {"Accept": "application/vnd.github+json", "User-Agent": "kit-ci-summary"}
+        tok = (os.environ.get("GITHUB_PERSONAL_ACCESS_TOKEN") or "").strip()
+        req = urllib.request.Request("https://api.github.com/" + path.lstrip("/"), headers=hdr)
+        if tok:
+            req.add_unredirected_header("Authorization", "Bearer " + tok)   # 다른 주소로 넘겨질 때 따라가지 않음
         with urllib.request.urlopen(req, timeout=10) as r:   # noqa: S310 — 고정 https 호스트
             return json.loads(r.read().decode("utf-8"))
     except Exception:  # noqa: BLE001 — 네트워크·한도·없는 SHA = 미확인
@@ -753,21 +757,29 @@ def ci_summary_rows(sha: str, slug: str, fetch=None) -> list:
         return [{"job": "(조회 실패)", "conclusion": "미확인", "pytest": "미확인", "counted_pass": False}]
     rows = []
     for run in runs.get("workflow_runs") or []:
-        jobs = _gh_get(f"repos/{slug}/actions/runs/{run.get('id')}/jobs", fetch) or {}
+        jobs = _gh_get(f"repos/{slug}/actions/runs/{run.get('id')}/jobs", fetch)
+        if not isinstance(jobs, dict):   # 12-10 실측: 조회 한도(403)로 작업 목록만 실패하면 «실행 없음» 으로 표시됐다 → 미확인 행
+            rows.append({"run": run.get("name") or "", "run_id": run.get("id"), "job": f"({run.get('name') or '실행'} · 작업 조회 실패)",
+                         "conclusion": "미확인", "pytest": "미확인", "counted_pass": False})
+            continue
         for j in jobs.get("jobs") or []:
-            anns = _gh_get(f"repos/{slug}/check-runs/{j.get('id')}/annotations", fetch) or []
+            anns = _gh_get(f"repos/{slug}/check-runs/{j.get('id')}/annotations", fetch)
+            unread = not isinstance(anns, list)   # 주석 조회 실패 = pytest 결과 미확인 (작업 success 여도 PASS 로 세지 않음)
+            anns = [] if unread else anns
             summ = next((a.get("message", "") for a in anns if isinstance(a, dict) and a.get("title") == "pytest-summary"), "")
             gate = next((a.get("message", "") for a in anns if isinstance(a, dict) and "[ci-pytest-gate]" in a.get("message", "")), "")
             if summ:
                 pyt = summ.strip()
             elif gate:
                 pyt = gate.strip() + " (집계 주석 없음)"
+            elif unread:
+                pyt = "미확인 (주석 조회 실패)"
             else:
                 pyt = "pytest 단계 없음·집계 주석 없음"
             ok = bool(summ) and summ.strip().endswith("· 통과") and summ.startswith("rc=0 ")
             rows.append({"run": run.get("name") or "", "run_id": run.get("id"), "job": j.get("name") or "", "job_id": j.get("id"),
                          "conclusion": j.get("conclusion") or j.get("status") or "", "pytest": pyt[:200],
-                         "counted_pass": ok or (not summ and not gate and j.get("conclusion") == "success")})
+                         "counted_pass": ok or (not unread and not summ and not gate and j.get("conclusion") == "success")})
     return rows or [{"job": "(실행 없음)", "conclusion": "원격 CI 증거 없음", "pytest": "-", "counted_pass": False}]
 
 
@@ -2453,6 +2465,7 @@ def _candidates(q, rq) -> list:
 
 
 REPLAN_KEEP = 50
+RUNNABLE_KEEP = 12
 def _aging_days() -> float:
     """c0f93818 (a): 몇 일마다 한 단계 (기본 1 · 0.01~365 밖·비숫자 = 1)."""
     return _env_num("AI_COLLAB_AGING_DAYS", 1.0, 0.01, 365.0)
@@ -2482,6 +2495,13 @@ def _claim_active(st: dict, cid: str) -> bool:
         return False
 
 
+def _within_stale(since) -> bool:
+    try:
+        return -60 <= (datetime.now(timezone.utc) - datetime.fromisoformat(str(since))).total_seconds() <= REPLAN_STALE_SEC
+    except (ValueError, TypeError):
+        return False
+
+
 def _plan_next(st: dict, q, rq, write: bool) -> str:
     """R375 합의 19 동적 재계획: 이전 후보(state next_candidate)가 아직 큐에 있고 새 1순위가 «우선순위 숫자» 로 엄격히 앞서지 않으면
     이전 후보 유지 (같은 순위·처음 본 시각 차이로 후보가 왔다 갔다 하는 반복 재계획 방지) · 후보가 바뀔 때만 replan_history 에
@@ -2504,6 +2524,11 @@ def _plan_next(st: dict, q, rq, write: bool) -> str:
         cur = next((c for c in cands if c[1] == prev.get("id")), None)
         if cur is None:
             reason = "이전 후보 완료·큐에서 사라짐"
+        elif prev.get("fair") and _within_stale(prev.get("since")):
+            # ebd8c22f (12-10 실측): 공정성 슬롯을 받은 비-P0 가 다음 점검(5분)에 원래 있던 P0 로 바로 되돌아가던 기아 (3회 중 3회) →
+            #   슬롯은 고착 기한까지 유지 · 긴급 P0 만 앞지름
+            pick = next((c for c in cands if c[0][2] == 0 and c[0][3]), cur)
+            reason = "긴급 P0 도착" if pick is not cur else ""
         elif best[1] != cur[1] and best[0][0] < cur[0][0] and not (_claim_active(st, cur[1]) and best[0][2] >= cur[0][2]):
             # c0f93818 (a) 반례: 대기 가중만으로 올라온 후보는 진행 중(claim 활성) 후보를 빼앗지 않음 — 원래 등급이 더 높을 때만 교체
             reason = f"더 높은 우선순위 도착 (P{best[0][0]} < 이전 P{cur[0][0]})" if best[0][0] < 10 else "우선순위 변경"
@@ -2521,11 +2546,13 @@ def _plan_next(st: dict, q, rq, write: bool) -> str:
         reason = "첫 계획"
     # 282e2cce 공정성 슬롯: 일반(긴급·사용자 명시 아님) P0 를 연속 N 번 새로 고르면 다음 한 번은 가장 오래 기다린 실행 가능 비-P0
     #   (P0 가 끝없이 새로 들어와도 바닥 1 로 올라간 후보가 영구 기아 X · 긴급 P0 는 슬롯보다 앞 · 연속 수는 후보가 바뀔 때만 셈)
+    slot = False
     streak = int(st.get("p0_streak") or 0) if isinstance(st.get("p0_streak"), int) else 0
     fair = _fair_p0_streak()
     if fair and (not prev or pick[1] != prev.get("id")) and pick[0][2] == 0 and not pick[0][3] and streak >= fair:
         waiting = sorted((c for c in cands if c[0][2] != 0 and c[0][2] < 10), key=lambda c: c[0][1])
         if waiting:
+            slot = True
             pick, reason = waiting[0], f"공정성 슬롯 (일반 P0 연속 {streak}회 뒤 가장 오래 기다린 후보)"
     if write and (not prev or pick[1] != prev.get("id")):
         st["p0_streak"] = streak + 1 if (pick[0][2] == 0 and not pick[0][3]) else 0
@@ -2533,13 +2560,18 @@ def _plan_next(st: dict, q, rq, write: bool) -> str:
         st.setdefault("replan_history", []).append({"at": now, "from": prev.get("id") if prev else None, "to": pick[1],
                                                     "reason": reason})
         st["replan_history"] = st["replan_history"][-REPLAN_KEEP:]
-        st["next_candidate"] = {"id": pick[1], "since": now}
+        st["next_candidate"] = {"id": pick[1], "since": now, **({"fair": True} if slot else {})}
         # 323d02f7·556eae4c P0: 종전 «후보 선택 = claim» 이라 선택만 된 후보가 실행 중처럼 보였다(진행 판정 _claim_active 오염) →
         #   선택은 reservations(예약 · 진척 아님)에만 기록 · claim(실제 착수·진척)은 실제 작업(하위 기준 기록·수동 claim)만 갱신
         rv = st.setdefault("reservations", {})
         rv[pick[1]] = now
         st["reservations"] = dict(sorted(rv.items(), key=lambda kv: str(kv[1]))[-200:])
         _save_state_quiet(st, "재계획 이력")
+    if write:   # 12-10 병렬 자동 진행: Stop·대기 판정(request-ledger independent_next)이 LLM·재계산 없이 읽는 실행 가능 순서
+        run = [{"id": c[1], "text": c[2][:160]} for c in [pick] + [c for c in cands if c[1] != pick[1]]][:RUNNABLE_KEEP]
+        if st.get("runnable") != run:
+            st["runnable"] = run
+            _save_state_quiet(st, "실행 가능 순서")
     return pick[2] + (f" · 재계획 이유: {reason}" if reason and (not prev or pick[1] != prev.get("id")) else "")
 
 

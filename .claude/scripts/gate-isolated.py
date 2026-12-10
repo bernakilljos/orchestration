@@ -181,12 +181,12 @@ def _wait_and_share(repo: Path, pl, lock: Path, running: Path, keep: Path, tree:
 
 def run(repo: Path, runner=None, _shared: bool = False) -> int:
     state = repo / ".claude" / "state"
-    state.mkdir(parents=True, exist_ok=True)
     tree = (_git(repo, "write-tree") or "").strip()
     head = (_git(repo, "rev-parse", "HEAD") or "").strip()
     if not tree or not head:
         print("[gate-isolated] git 저장소가 아니거나 인덱스를 읽을 수 없음 — 실행 안 함")
         return 1
+    state.mkdir(parents=True, exist_ok=True)   # 검토 f48ff9d4: 저장소 확인 뒤에만 만든다 (직접 호출도 부작용 없음)
     keep = state / f"regression-gate.{tree[:12]}.json"
     try:
         prev = json.loads(keep.read_text(encoding="utf-8"))
@@ -288,6 +288,19 @@ def _proc_lib():
         sys.path.pop(0)
 
 
+def _keep_awake(on: bool) -> bool:
+    """시험이 도는 동안만 자동 절전을 막는다 (12-10 실측: 회귀 중 절전 3회 · 최장 3분 → 시간 제한 있는 시험이 전체 실행에서만 실패).
+    이 프로세스가 살아 있는 동안만 유효한 요청이며 전원 설정은 바꾸지 않는다 · Windows 아님·실패 = 종전대로 진행."""
+    if os.name != "nt":
+        return False
+    try:
+        import ctypes
+        flags = 0x80000000 | (0x00000001 if on else 0)   # ES_CONTINUOUS | ES_SYSTEM_REQUIRED
+        return bool(ctypes.windll.kernel32.SetThreadExecutionState(ctypes.c_uint(flags)))
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def _default_runner(wt: Path) -> int:
     env = {**os.environ, "REGRESSION_GATE_TIMEOUT_SEC": os.environ.get("REGRESSION_GATE_TIMEOUT_SEC", "3600")}
     env.pop("CLAUDE_PROJECT_DIR", None)
@@ -295,7 +308,11 @@ def _default_runner(wt: Path) -> int:
                           "regression-gate"], cwd=str(wt), env=env, stdin=subprocess.DEVNULL,
                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     _RUN_INFO["pid"] = p.pid
-    return p.wait()
+    _keep_awake(True)
+    try:
+        return p.wait()
+    finally:
+        _keep_awake(False)
 
 
 _RUN_INFO: dict = {}

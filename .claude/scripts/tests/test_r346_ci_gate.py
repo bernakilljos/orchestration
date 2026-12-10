@@ -267,3 +267,20 @@ def test_ci_summary_rows_separate_job_conclusion_from_pytest_step():
     assert rows["Win"]["counted_pass"] and not rows["Py311"]["counted_pass"] and rows["Lint"]["counted_pass"]
     assert "rc 1" in rows["Py311"]["pytest"]
     assert m.ci_summary_rows("abc", "o/r", fetch=lambda p: None)[0]["conclusion"] == "미확인"
+
+
+def test_ci_summary_partial_lookup_failure_is_unknown_not_absent_or_pass():
+    """R375 12-10 실측: 조회 한도(403)로 중간 단계만 실패 — 작업 목록 실패 = «실행 없음» 아님 · 주석 실패 = PASS 로 세지 않음."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("acr_cis2", ROOT / ".claude" / "scripts" / "ai-collab-report.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    runs = {"workflow_runs": [{"id": 1, "name": "Test"}]}
+    r = m.ci_summary_rows("abc", "o/r", fetch=lambda p: runs if "head_sha" in p else None)
+    assert [x["conclusion"] for x in r] == ["미확인"] and not r[0]["counted_pass"] and "조회 실패" in r[0]["job"]
+    jobs = {"jobs": [{"id": 2, "name": "win", "conclusion": "success"}]}
+    get = lambda anns: lambda p: runs if "head_sha" in p else jobs if p.endswith("/jobs") else anns
+    r = m.ci_summary_rows("abc", "o/r", fetch=get(None))
+    assert r[0]["conclusion"] == "success" and "미확인" in r[0]["pytest"] and not r[0]["counted_pass"]
+    assert m.ci_summary_rows("abc", "o/r", fetch=get([]))[0]["counted_pass"]                       # 주석이 실제로 없는 작업(lint 등) = 종전대로
+    assert m.ci_summary_rows("abc", "o/r", fetch=lambda p: {"workflow_runs": []})[0]["job"] == "(실행 없음)"

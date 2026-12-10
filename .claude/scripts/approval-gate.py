@@ -727,7 +727,7 @@ def status(task_id: str) -> dict:
     try:
         cur = conn.execute(
             "SELECT approval_state, risk_category, risk_detail, approved_at, approved_by, "
-            "status FROM tasks WHERE task_id = ?",
+            "status, created_at FROM tasks WHERE task_id = ?",
             (task_id,),
         )
         row = cur.fetchone()
@@ -741,6 +741,7 @@ def status(task_id: str) -> dict:
             "approved_at": row[3],
             "approved_by": row[4],
             "status": row[5],
+            "created_at": row[6],
         }
     finally:
         conn.close()

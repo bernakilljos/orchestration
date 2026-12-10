@@ -902,6 +902,51 @@ def _human_text(entry: dict) -> str:
     return re.sub(r"<pasted_content[^>]*>.*?</pasted_content[^>]*>", " ", c, flags=re.S)
 
 
+_CMD_TAGS = re.compile(r"<command-name>\s*(/\w+)\s*</command-name>.*?<command-args>(.*?)</command-args>", re.S)
+
+
+def human_approval_seen(payload: dict, task_id: str, st: dict) -> bool:
+    """이 세션 기록에 사람이 직접 입력한 승인이 있는가 — origin.kind=human 인 항목 중 요청이 생긴 뒤의 `/approve <id>` 또는
+    자연어 삭제 지시(user_approval 이 인정하는 형태). 예약·하위 작업·다른 세션 메시지는 origin 이 human 이 아니라 근거가 안 된다.
+    자연어 지시는 번호가 없으므로 승인된 시각 앞뒤 2분 안의 것만 · 요청·승인 시각 없음·기록 없음·읽기 실패 = False (실행하지 않는 쪽)."""
+    since, at = st.get("created_at"), st.get("approved_at")
+    if not since:
+        return False
+    payload = payload if isinstance(payload, dict) else {}
+    path, sid = str(payload.get("transcript_path") or ""), str(payload.get("session_id") or "")
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                if '"human"' not in line:
+                    continue
+                try:
+                    e = json.loads(line)
+                    ts = _iso_epoch(e.get("timestamp"))
+                except (ValueError, TypeError, AttributeError):
+                    continue
+                if (sid and e.get("sessionId") and e.get("sessionId") != sid) or ts < int(since) - 5 or ts > time.time() + 60:
+                    continue
+                text = _human_text(e).strip()
+                m = _CMD_TAGS.search(text)
+                if m:
+                    text = "%s %s" % (m.group(1), m.group(2).strip())
+                if " ".join(text.split()) == "/approve " + task_id:
+                    return True
+                if at and abs(ts - int(at)) <= 120 and text and not text.startswith("/") and len(text) <= 80 and "\n" not in text:
+                    ua = _ua()
+                    if (ua._DELETE_INTENT.search(text) and not ua._NEGATION.search(text) and not ua._NOT_COMMAND.search(text)
+                            and ua._IMPERATIVE_END.search(ua._TRAILING.sub("", text))):
+                        return True
+    except OSError:
+        return False
+    return False
+
+
+def _iso_epoch(v) -> float:
+    from datetime import datetime
+    return datetime.fromisoformat(str(v).replace("Z", "+00:00")).timestamp()
+
+
 def _ua():
     """사용자 승인 훅(prompt/user_approval.py)의 «명령이 아닌 글» 판정(질문·인용·조건·부정 · R61 차)을 그대로 재사용 (정본 1곳)."""
     import importlib.util
@@ -1160,6 +1205,13 @@ def _run(ctx, box):
     scope = mod.scope_key(task_id, arts)
     try:
         approved = mod.find_request("scope", scope, ("approved",))
+        if approved and not human_approval_seen(ctx.payload, approved, mod.status(approved) or {}):
+            # 검토 f48ff9d4 (11c50bb8): 승인 기록만으로는 사람이 했다는 근거가 아니다 → 세션 기록의 사람 입력과 대조 (못 찾으면 실행 X)
+            _safe_log(log, "[%s] UNVERIFIED-APPROVAL: %s | task_id=%s | cmd=%s\n"
+                      % (time.strftime("%Y-%m-%d_%H:%M:%S"), category, approved, cmd))
+            return _block(" 위험 명령 감지 (%s): %s. 승인 기록 %s 은 있으나 이 세션 기록에서 사용자가 직접 입력한 근거를 찾지 못해 실행하지 않음 — "
+                          "사용자가 이 세션에서 /approve %s 를 직접 입력해야 한다" % (category, desc, approved, approved),
+                          "HITL Approval Gate — 승인 출처 미확인 task_id=%s" % approved)
         if approved and mod.consume_approval(approved, artifacts=arts) == "consumed":
             _safe_log(log, "[%s] ALLOW-ONCE: %s | task_id=%s | cmd=%s\n"
                       % (time.strftime("%Y-%m-%d_%H:%M:%S"), category, approved, cmd))

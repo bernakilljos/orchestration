@@ -90,7 +90,7 @@ def scheduled_by_agent(prompt: str, transcript: str, project_dir: str = "") -> b
                     return True
                 stack.extend(v.values() if isinstance(v, dict) else v if isinstance(v, list) else ())
         if not transcript:
-            return False
+            return True          # 검토 f48ff9d4 (12-10): 출처를 확인할 기록이 없음 = 사람 입력의 근거 아님
         for path in [transcript, *glob.glob(os.path.join(glob.escape(os.path.splitext(transcript)[0]), "subagents", "**", "*.jsonl"), recursive=True)]:
             with open(path, encoding="utf-8", errors="replace") as f:
                 for line in f:

@@ -1339,7 +1339,7 @@ def _gate_loop_exceeded(blocking: list) -> bool:
 
 
 # R338: 이 세션이 띄운 백그라운드 명령이 아직 돌고 있으면 Stop 을 막지 않는다 (완료 처리 아님).
-#   Claude 는 그 결과가 나올 때까지 할 일이 없고, 끝나면 하네스가 완료 알림으로 다시 깨운다 — 막아 봐야
+#   (12-10: 실행 가능한 독립 작업이 있으면 independent_next 가 먼저 계속하게 한다 — 아래는 할 일이 없을 때만) 끝나면 하네스가 완료 알림으로 다시 깨운다 — 막아 봐야
 #   '대기 중' 답만 반복된다 (2026-11-20 실측: R334 수신 뒤 게이트 차단 피드백 턴 18회).
 #   대상은 Bash 백그라운드 명령뿐 (Monitor 는 제외 · 감시만 걸어 두고 빠져나가는 우회 방지) · 시작 후 BG_MAX_MIN 분 이내만.
 BG_MAX_MIN = 90
@@ -1403,6 +1403,115 @@ def stop_background_tasks(payload: dict) -> list:
     return background_running(str(payload.get("transcript_path") or ""))
 
 
+_GATE_CMD_RX = re.compile(r"gate-isolated\.py|\bregression-gate\b")
+
+
+def running_gate_tasks(transcript_path: str) -> list:
+    """대화 기록에서 아직 도는 회귀 게이트 명령 → background_tasks 와 같은 모양 (시작 판정은 background_running 재사용)."""
+    alive = set(background_running(transcript_path))
+    if not alive:
+        return []
+    calls, out = {}, []
+    try:
+        with open(transcript_path, encoding="utf-8", errors="replace") as f:
+            for ln in f:
+                if "gate" not in ln and "running in background" not in ln:
+                    continue
+                try:
+                    blocks = (json.loads(ln).get("message") or {}).get("content")
+                except (ValueError, AttributeError):
+                    continue
+                for b in blocks if isinstance(blocks, list) else ():
+                    if not isinstance(b, dict):
+                        continue
+                    if b.get("type") == "tool_use":
+                        cmd = str((b.get("input") or {}).get("command") or "")
+                        if _GATE_CMD_RX.search(cmd):
+                            calls[b.get("id")] = cmd
+                    elif b.get("type") == "tool_result" and b.get("tool_use_id") in calls:
+                        m = _RX_BG_START.search(str(b.get("content")))
+                        if m and m.group(1) in alive:
+                            out.append({"id": m.group(1), "type": "shell", "status": "running", "command": calls[b["tool_use_id"]]})
+    except OSError:
+        return []
+    return out
+
+
+def _candidate_open(st: dict, cid: str) -> bool:
+    """저장된 후보가 지금도 실행 가능한가 — 끝남·외부 담당·남은 기준이 전부 외부 대기/확인됨이면 아님 (재계산 없이 상태만 대조)."""
+    key = cid.split("@", 1)[1] if "@" in cid else ""
+    if not key:
+        return True
+    if key in (st.get("review_items_done") or {}) or ((st.get("review_items_seen") or {}).get(key) or {}).get("owner") == "external":
+        return False
+    crit = [v.get("state") for v in ((st.get("review_items_criteria") or {}).get(key) or {}).values() if isinstance(v, dict)]
+    need = len(((st.get("review_items_required") or {}).get(key) or {}).get("names") or [])
+    return not (crit and len(crit) >= need and all(s in ("verified", "user_accepted", "external_blocked") for s in crit))
+
+
+def _memory_blocked() -> bool:
+    """공통 메모리 판정 재사용 — blocked 일 때만 True (측정 불가는 막는 근거로 쓰지 않음)."""
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+        import repair_sandbox as _sb
+        return _sb.memory_admission().get("level") == "blocked"
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def independent_next(payload: dict, data: dict | None = None) -> str:
+    """12-10 사용자 지시 (병렬 자동 진행): 이 세션이 회귀 시험·승인·외부 응답을 기다리는 동안 실행 가능한 독립 작업이 있으면 안내문, 없으면 "".
+    원인 실측: 종전 게이트는 «백그라운드 작업 running = 할 일 없음» 으로 보고 멈춤을 허용했고 선택기(next_candidate)를 읽지 않았다
+    (12-10 회귀 34분 동안 개발 0분). 대상 = 그 후보의 요청 ID 를 다루는 열린 요청이 있거나 회귀 게이트를 돌리는 세션만 (무관한 세션 강제 X).
+    멈춤 허용 = 후보 없음 · 사용자 «멈춰»·«하나씩 보고» · 메모리 blocked · 진전 없이 GATE_LOOP_MAX 회 반복 · ORCH_AUTO_CONTINUE=0."""
+    if os.environ.get("ORCH_AUTO_CONTINUE", "1") == "0":
+        return ""
+    sid = str(payload.get("session_id") or "")
+    if not sid:
+        return ""
+    try:
+        data = data if data is not None else (_load() or {})
+        st = json.loads((LEDGER.parent.parent.parent / ".ai-collab" / "state.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError, LedgerError):
+        return ""
+    mine = [r for r in data.get("requests", []) if r.get("session_id") == sid and r.get("status") not in GATE_PASS_STATUS]
+    if any(_user_allows_stop(r) for r in mine):
+        return ""
+    run = [c for c in st.get("runnable") or [] if isinstance(c, dict) and c.get("id") and _candidate_open(st, str(c["id"]))]
+    tasks = payload.get("background_tasks")
+    gate_bg = any(isinstance(x, dict) and str(x.get("status", "running")).lower() in ("running", "pending")
+                  and _GATE_CMD_RX.search(str(x.get("command") or "")) for x in (tasks if isinstance(tasks, list) else []))
+    if not gate_bg:
+        said = " ".join(f"{r.get('desc') or ''} {r.get('evidence') or ''}" for r in mine)
+        run = [c for c in run if re.search(r"\b" + re.escape(re.split(r"[@#]", str(c["id"]))[0]) + r"\b", said)] if mine else []
+    if not run or _memory_blocked():
+        return ""
+    import hashlib as _hl
+    mark = _hl.sha256(json.dumps([sorted(st.get("review_items_done") or {}), st.get("claims"), st.get("review_items_criteria")],
+                                 sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
+    f = _gate_loop_file(sid)
+    f = f.with_name(f.name.replace("stop-gate-loop", "auto-continue", 1))
+    try:
+        seen = json.loads(f.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        seen = {}
+    # 새 턴(사용자 입력·알림으로 깨어남) 또는 기록된 진전이 있으면 다시 셈 · 같은 턴에서 진전 없이 반복 = 비용 낭비 → 멈춤 허용
+    fresh = payload.get("hook_event_name") == "Stop" and not payload.get("stop_hook_active")
+    n = 0 if fresh or seen.get("mark") != mark else int(seen.get("count") or 0)
+    if n >= GATE_LOOP_MAX:
+        return ""
+    try:
+        f.write_text(json.dumps({"mark": mark, "count": n + 1}), encoding="utf-8")
+    except OSError:
+        return ""          # 횟수를 못 남기면 무한 반복 위험 → 막지 않음
+    why = "회귀 시험이 도는 중" if gate_bg else "기다리는 일이 있지만"
+    more = " · 그다음: " + ", ".join(str(c["id"]) for c in run[1:4]) if len(run) > 1 else ""
+    return (f"[병렬 진행] {why} 독립 작업은 계속할 수 있음 → 다음 작업 {run[0]['text'] if run[0].get('text') else run[0]['id']}{more}\n"
+            "→ 기다리지 말고 지금 시작 (회귀 시험은 고정된 복사본에서 돌아 작업 폴더를 고쳐도 됨 · 시험이 끝날 때까지 git add·커밋·병합만 보류 · 무거운 시험 묶음은 함께 돌리지 말고 표적 시험만) · "
+            "같은 파일·앞 작업 결과가 필요해 못 하면 사유를 기록하고(review-item-criterion … external_blocked / review-item-owner) 그다음 후보로 · "
+            "승인·보안·회귀 기준은 그대로")
+
+
 def cmd_gate() -> int:
     """Stop hook용. exit 0 = all done · exit 2 = incomplete (block Stop)."""
     # 2026-11-18 R310 fail-closed: 원장이 깨지고 복구본도 없으면 예전엔 main 의 LedgerError 처리가 0 을 돌려
@@ -1438,6 +1547,10 @@ def cmd_gate() -> int:
     # 2026-11-02: approval_required = 사용자 승인 대기. Claude 가 계속 일해도 풀 수 없으므로 Stop 을 막지 않는다
     #   (R126: 읽기 전용 분석 요청이 '운영' 단어로 승인 대기 등록 → Stop 9회 연속 차단 · 해결 수단 없음).
     #   항목은 그대로 미완료로 남고 status·statusline 에 보인다 (완료 처리 X).
+    nxt = independent_next(_stop_hook_payload(), data)
+    if nxt:
+        print(nxt, file=sys.stderr)
+        return 2
     waiting = [r for r in data["requests"] if r["status"] == "approval_required"]
     blocking = [r for r in data["requests"] if is_blocking(r)]
     # 2026-11-18: 원장은 모든 세션이 같이 쓴다 — 다른 세션이 남긴 옛 미완료(459건)로 이 세션의 Stop 이 매 회차 막혔다.

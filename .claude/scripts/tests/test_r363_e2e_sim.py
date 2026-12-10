@@ -46,9 +46,25 @@ def tmp_root(tmp_path, monkeypatch):
     return tmp_path
 
 
+def _typed(sync=True):
+    """시험용 세션 기록 — 사람이 실제로 입력했을 때와 같은 항목(origin=human). 승인된 행마다 «/approve <id>» 1건
+    (검토 f48ff9d4: 승인 기록만으로는 실행되지 않고 이 기록과 대조한다 · 위조 반례는 test_f48f_* 가 따로 확인)."""
+    from datetime import datetime, timezone
+    p = Path(os.environ["ORCHESTRATION_ROOT"]) / "typed.jsonl"
+    ids = []
+    if sync:
+        with sqlite3.connect(gate.get_db_path()) as c:
+            ids = [r[0] for r in c.execute("SELECT task_id FROM tasks WHERE approval_state='approved' AND approved_by=?", (gate.USER_APPROVER,))]
+    p.write_text("".join(json.dumps({"type": "user", "origin": {"kind": "human"}, "timestamp": datetime.now(timezone.utc).isoformat(),
+                                     "message": {"content": f"/approve {t}"}}) + "\n" for t in ids), encoding="utf-8")
+    return str(p)
+
+
 def _hook(cmd, cwd, resp=None):
     import _common
     payload = {"tool_name": "PowerShell", "tool_input": {"command": cmd}, "cwd": cwd}
+    if os.environ.get("ORCHESTRATION_ROOT"):
+        payload["transcript_path"] = _typed()
     if resp is not None:
         payload["tool_response"] = resp
     ctx = _common.Ctx(json.dumps(payload, ensure_ascii=False))
@@ -59,7 +75,7 @@ def _hook(cmd, cwd, resp=None):
 def _prompt(text):
     import _common
     import user_approval
-    ctx = _common.Ctx(json.dumps({"prompt": text}))
+    ctx = _common.Ctx(json.dumps({"prompt": text, "transcript_path": _typed(False)}))
     ctx.project_dir = str(ROOT)
     return user_approval.run(ctx)
 

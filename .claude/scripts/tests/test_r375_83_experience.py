@@ -268,3 +268,32 @@ def test_476974b7_hit_update_does_not_hold_prompt_hook_on_locked_db(tmp_path, mo
     finally:
         hold.execute("ROLLBACK")
         hold.close()
+
+
+def test_544b_lookup_history_skips_machine_messages(tmp_path, monkeypatch):
+    """R375 544b050e (12-10 실측 중복률 47.1%): 기계 메시지는 «관련 이전 대화» 로 넣지 않고, 기계 메시지 턴에는 검색하지 않는다 ·
+    사람 대화(한국어·영어)는 그대로 찾는다."""
+    import sqlite3
+    import sys
+    from types import SimpleNamespace
+    root = Path(__file__).resolve().parents[3]
+    monkeypatch.syspath_prepend(str(root / ".claude" / "hooks" / "prompt"))
+    sys.modules.pop("lookup_history", None)
+    import lookup_history as lh
+    (tmp_path / ".claude" / "state").mkdir(parents=True)
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(tmp_path))
+    with sqlite3.connect(tmp_path / ".claude" / "state" / "orca.db") as c:
+        c.execute("CREATE TABLE conversations (id INTEGER PRIMARY KEY, session_id TEXT, turn INT, role TEXT, content TEXT)")
+        c.execute("CREATE TABLE session_summary (session_id TEXT, summary TEXT, key_decisions TEXT, ended_at TEXT)")
+        rows = ["로그인 오류를 먼저 고치자", "login error was fixed in auth.py"] + [p + " 로그인 login 완료" for p in lh.MACHINE_PREFIX] + [
+            "\n<task-notification> 로그인 login"]
+        c.executemany("INSERT INTO conversations (session_id, turn, role, content) VALUES ('other-ses', 1, 'user', ?)", [(x,) for x in rows])
+
+    def ask(prompt):
+        ctx = SimpleNamespace(root=tmp_path, parse_error_strict="", field=lambda *k: prompt)
+        return lh.run(ctx) or ""
+
+    out = ask("로그인 login 다시 봐줘")
+    assert "먼저 고치자" in out and "auth.py" in out and "완료" not in out and "task-notification" not in out
+    for p in lh.MACHINE_PREFIX:
+        assert ask(p + " 로그인 login") == "", p

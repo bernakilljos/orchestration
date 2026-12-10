@@ -374,4 +374,40 @@ def test_option_or_missing_path_creates_nothing(tmp_path):
     for arg, rc in (("--help", 0), ("--bogus", 1), ("nope", 1)):
         r = subprocess.run([sys.executable, "-X", "utf8", str(gate), arg], cwd=str(tmp_path), capture_output=True, timeout=60)
         assert r.returncode == rc, arg
+    r = subprocess.run([sys.executable, "-X", "utf8", str(gate), "--reuse-stats", "nope"], cwd=str(tmp_path), capture_output=True, timeout=60)
+    assert r.returncode == 0
+    direct = "import importlib.util as u,pathlib,sys;s=u.spec_from_file_location('g',sys.argv[1]);m=u.module_from_spec(s);s.loader.exec_module(m);sys.exit(m.run(pathlib.Path('nope')))"
+    r = subprocess.run([sys.executable, "-X", "utf8", "-c", direct, str(gate)], cwd=str(tmp_path), capture_output=True, timeout=60)
+    assert r.returncode == 1
     assert list(tmp_path.iterdir()) == []
+
+
+def test_keep_awake_only_while_running_and_released_on_error(tmp_path, monkeypatch):
+    """R375 12-10: 절전 방지는 시험이 도는 동안만 — 정상 종료·예외 모두 해제 (전원 설정 변경 없음)."""
+    import importlib.util
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location("gi_awake", Path(__file__).resolve().parents[1] / "gate-isolated.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    calls = []
+    monkeypatch.setattr(m, "_keep_awake", lambda on: calls.append(on))
+
+    class P:
+        pid = 1
+
+        def __init__(self, *a, **k):
+            pass
+
+        def wait(self):
+            if fail:
+                raise KeyboardInterrupt
+            return 0
+    monkeypatch.setattr(m.subprocess, "Popen", P)
+    fail = False
+    assert m._default_runner(tmp_path) == 0 and calls == [True, False]
+    fail = True
+    try:
+        m._default_runner(tmp_path)
+    except KeyboardInterrupt:
+        pass
+    assert calls == [True, False] * 2

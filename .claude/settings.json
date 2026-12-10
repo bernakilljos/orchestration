@@ -235,7 +235,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Edit|Write|Bash|PowerShell|Agent",
+        "matcher": "Edit|Write|Bash|PowerShell|Agent|Yield",
         "hooks": [
           {
             "type": "command",

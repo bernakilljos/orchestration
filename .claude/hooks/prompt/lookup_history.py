@@ -10,6 +10,11 @@ import re
 
 from _common import append_text, bash_strip
 
+# R375 544b050e (12-10 실측: 한 세션 주입 45,020자 중 47.1% 가 이미 넣은 줄 · 최다 = 과거 «작업 완료 알림»·훅 피드백이 관련 대화로 검색됨)
+#   → 기계가 보낸 메시지는 검색 대상에서 빼고, 기계 메시지를 받은 턴에는 검색하지 않는다 (사람 대화·요약·해결책 검색은 그대로)
+MACHINE_PREFIX = ("<task-notification>", "[SYSTEM NOTIFICATION", "<agent-message", "Stop hook feedback", "[LOOP]",
+                  "This session is being continued")
+
 
 def run(ctx):
     log = ctx.root / ".claude" / "logs" / "lookup-history.log"
@@ -22,7 +27,7 @@ def run(ctx):
         return None
     # print(p[:500], end='') -> $(...) 가 끝 개행 제거
     prompt = bash_strip(ctx.field("user_prompt", "prompt")[:500])
-    if not prompt:
+    if not prompt or prompt.lstrip().startswith(MACHINE_PREFIX):
         return None
 
     # 원본은 프롬프트를 ''' ''' 리터럴로 python 소스에 끼워 넣었다 (백슬래시·''' 가 있으면 깨짐).
@@ -42,9 +47,11 @@ def run(ctx):
         c = sqlite3.connect(db, timeout=0.5)   # 476974b7 전수: 훅 안 보조 조회수 쓰기가 기본 잠금 대기 5초에 묶이지 않게
         like = " OR ".join(["content LIKE ?"] * len(kws))
         params = [f"%{k}%" for k in kws]
+        skip = " AND ".join(["ltrim(content, ' ' || char(10)) NOT LIKE ?"] * len(MACHINE_PREFIX))
         rows = c.execute(
-            f"SELECT session_id, turn, role, substr(content,1,200) FROM conversations WHERE ({like}) AND session_id != ? ORDER BY id DESC LIMIT 3",
-            (*params, os.environ.get("CLAUDE_CODE_SESSION_ID", "")),
+            f"SELECT session_id, turn, role, substr(content,1,200) FROM conversations WHERE ({like}) AND session_id != ? AND {skip} "
+            "ORDER BY id DESC LIMIT 3",
+            (*params, os.environ.get("CLAUDE_CODE_SESSION_ID", ""), *(p + "%" for p in MACHINE_PREFIX)),
         ).fetchall()
         if rows:
             out.append("## 관련 이전 대화 (자동 조회 - DB)")

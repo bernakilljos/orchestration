@@ -90,3 +90,78 @@ def test_permanent_collab_wait_loop_does_not_allow_stop(tmp_path):
     g = _gate_payload(tmp_path, {"background_tasks": [loop, gate]})
     assert g.returncode == 0 and "b2mxb0umb" in g.stderr and "b2qvmxyv2" not in g.stderr         # 실제 대기 작업만 근거
     assert _gate_payload(tmp_path, {"background_tasks": [dict(loop, command="python ai-collab-report.py poll")]}).returncode == 0
+
+
+# ── 12-10 사용자 지시: 기다리는 동안 독립 작업 자동 진행 (종전 = 회귀 34분 동안 개발 0분) ─────────────
+GATE_BG = [{"id": "g1", "type": "shell", "status": "running", "command": "python -X utf8 .claude/scripts/gate-isolated.py; echo rc"}]
+
+
+def _state(tmp, **kw):
+    d = tmp / ".ai-collab"
+    d.mkdir(exist_ok=True)
+    st = {"runnable": [{"id": "R9@aaaaaaaaaaaaaaaa", "text": "첫 작업"}, {"id": "R9@bbbbbbbbbbbbbbbb", "text": "둘째 작업"}], **kw}
+    (d / "state.json").write_text(json.dumps(st, ensure_ascii=False), encoding="utf-8")
+
+
+def _stop(tmp, active=False, **kw):
+    return _gate_payload(tmp, {"hook_event_name": "Stop", "stop_hook_active": active, **kw})
+
+
+def test_gate_running_continues_with_next_independent_work(tmp_path):
+    _prompt(tmp_path, "로그인 버그 고쳐줘", SID)
+    _state(tmp_path)
+    g = _stop(tmp_path, background_tasks=GATE_BG)
+    assert g.returncode == 2 and "첫 작업" in g.stderr and "bbbbbbbb" in g.stderr
+    # 첫 작업이 외부 대기·끝남으로 기록되면 그다음 작업
+    _state(tmp_path, review_items_criteria={"aaaaaaaaaaaaaaaa": {"x": {"state": "external_blocked"}}})
+    assert "둘째 작업" in _stop(tmp_path, background_tasks=GATE_BG).stderr
+    _state(tmp_path, review_items_done={"aaaaaaaaaaaaaaaa": {}, "bbbbbbbbbbbbbbbb": {}})
+    g = _stop(tmp_path, background_tasks=GATE_BG)
+    assert g.returncode == 0 and "Stop 허용" in g.stderr                                # 할 일이 없으면 종전대로 기다림
+    led = json.loads((tmp_path / ".claude" / "state" / "request-ledger.json").read_text(encoding="utf-8"))
+    assert led["requests"][-1]["status"] == "pending"                                   # 완료로 바뀌지 않음
+
+
+def test_no_progress_is_bounded_and_progress_or_new_turn_resets(tmp_path):
+    _prompt(tmp_path, "로그인 버그 고쳐줘", SID)
+    _state(tmp_path)
+    rcs = [_stop(tmp_path, active=i > 0, background_tasks=GATE_BG).returncode for i in range(5)]
+    assert rcs == [2, 2, 2, 0, 0]                                                       # 진전 없이 무한 반복 X
+    _state(tmp_path, claims={"R9@aaaaaaaaaaaaaaaa": "2026-12-10T05:00:00+00:00"})
+    assert _stop(tmp_path, active=True, background_tasks=GATE_BG).returncode == 2        # 진전 기록 = 다시 이어감
+    for _ in range(4):
+        _stop(tmp_path, active=True, background_tasks=GATE_BG)
+    assert _stop(tmp_path, background_tasks=GATE_BG).returncode == 2                     # 새 턴
+
+
+def test_unrelated_session_and_user_stop_are_respected(tmp_path):
+    _prompt(tmp_path, "로그인 버그 고쳐줘", SID)
+    _state(tmp_path)
+    other = [{"id": "t", "type": "shell", "status": "running", "command": "npm run build"}]
+    assert _stop(tmp_path, background_tasks=other).returncode == 0                      # 무관한 세션에 협업 작업 강제 X
+    _prompt(tmp_path, "R9 남은 항목 수정해줘", SID)
+    assert _stop(tmp_path, background_tasks=other).returncode == 2                      # 그 요청을 다루는 세션
+    _prompt(tmp_path, "멈춰", SID)
+    assert _stop(tmp_path, background_tasks=GATE_BG).returncode == 0
+
+
+def test_yield_is_held_only_while_work_exists(tmp_path, monkeypatch):
+    """대기 도구 경로 — 디스패처 등록 + 대화 기록에서 도는 게이트를 찾아 같은 판정."""
+    from types import SimpleNamespace
+    kit = Path(LEDGER_PY).resolve().parents[2]
+    monkeypatch.syspath_prepend(str(kit / ".claude" / "hooks" / "prompt"))
+    monkeypatch.syspath_prepend(str(kit / ".claude" / "hooks" / "tool"))
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("led_y", kit / ".claude" / "scripts" / "request-ledger.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    call = {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t", "name": "Bash", "input": {"command": GATE_BG[0]["command"]}}]}}
+    start = _tool_result("Command running in background with ID: g1. Output is being written to: x")
+    assert [x["id"] for x in m.running_gate_tasks(_write(tmp_path, [call, start]))] == ["g1"]
+    assert m.running_gate_tasks(_write(tmp_path, [call, start, _notice("g1")])) == []
+    assert m.running_gate_tasks(_write(tmp_path, [start])) == []
+    text = (kit / ".claude" / "hooks" / "tool-dispatch.py").read_text(encoding="utf-8")
+    matcher = json.loads((kit / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]["PreToolUse"][0]["matcher"]
+    assert '"wait_with_work", "Yield"' in text and "Yield" in matcher.split("|")
+    import wait_with_work
+    assert wait_with_work.run(SimpleNamespace(project_dir=str(tmp_path / "none"), raw="{}")) is None   # 판정 실패 = 막지 않음
