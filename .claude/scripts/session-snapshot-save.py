@@ -29,10 +29,30 @@ def _run(cmd: list[str]) -> str:
         return f"(error: {e})"
 
 
+def _other_status() -> str:
+    """git 이 아닌 폴더의 변경 목록 (공통 정본 vcs_capability) · 모르면 모른다고 적는다."""
+    import importlib.util as ilu
+    try:
+        spec = ilu.spec_from_file_location("_sss_vcs", ROOT / ".claude" / "scripts" / "lib" / "vcs_capability.py")
+        vc = ilu.module_from_spec(spec)
+        spec.loader.exec_module(vc)
+        r = vc.changes(ROOT)
+    except Exception as e:  # noqa: BLE001
+        return f"(변경 확인 실패: {type(e).__name__})"
+    if not r["known"]:
+        return "(변경 확인 불가: %s)" % " · ".join(r["reasons"])
+    head = "형상관리: %s%s" % (r["kind"], (" · " + " · ".join(r["reasons"])) if r["reasons"] else "")
+    more = ["… 외 %d개" % (len(r["files"]) - 40)] if len(r["files"]) > 40 else []
+    return "\n".join([head, *r["files"][:40], *more])
+
+
 def main() -> None:
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    git_log = _run(["git", "log", "--oneline", "-10"])
-    git_status = _run(["git", "status", "--short"])
+    if _run(["git", "rev-parse", "--is-inside-work-tree"]).strip() == "true":
+        git_log = _run(["git", "log", "--oneline", "-10"])
+        git_status = _run(["git", "status", "--short"])
+    else:                                    # R375 환경 묶음: git 오류 문자열이 «변경 목록» 자리에 들어갔다
+        git_log, git_status = "(git 작업본 아님)", _other_status()
 
     reports_dir = ROOT / ".claude" / "logs" / "30min-reports"
     last_reports = []

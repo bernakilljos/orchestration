@@ -19,6 +19,7 @@ R357 (2026-11-23 실측 · sequential-thinking 같은 서버 비교):
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -30,8 +31,18 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 LOG = ROOT / ".claude" / "logs" / "mcp-direct.log"
-BACKUP = ROOT / ".claude" / "state" / "mcp-direct-backup.json"
-MARK = ROOT / ".claude" / "state" / "mcp-direct-last.txt"
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+import claude_env  # noqa: E402
+
+
+def _acct() -> str:
+    """기본 계정 = 빈 글자(종전 파일 이름 그대로) · CLAUDE_CONFIG_DIR 계정 = 경로 지문 — 같은 서버 이름의 백업·하루 1번 표시가 섞이지 않게."""
+    p = os.path.normcase(os.path.abspath(claude_env.user_json()))
+    return "" if p == os.path.normcase(os.path.abspath(Path.home() / ".claude.json")) else "-" + hashlib.sha256(p.encode("utf-8")).hexdigest()[:8]
+
+
+BACKUP = ROOT / ".claude" / "state" / f"mcp-direct-backup{_acct()}.json"
+MARK = ROOT / ".claude" / "state" / f"mcp-direct-last{_acct()}.txt"
 NOWIN = 0x08000000 if os.name == "nt" else 0
 
 
@@ -54,7 +65,7 @@ def log(msg: str) -> None:
 
 def servers() -> list:
     """[(범위, 이름, 설정)] — 사용자 범위 + 이 저장소의 local 범위 (~/.claude.json projects[<저장소>].mcpServers)."""
-    p = Path.home() / ".claude.json"
+    p = claude_env.user_json()
     try:
         d = json.loads(p.read_text(encoding="utf-8"))
     except Exception:  # noqa: BLE001

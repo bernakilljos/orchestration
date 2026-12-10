@@ -4,6 +4,7 @@
   detect(path)               → 어떤 형상관리가 이 경로를 관리하나 + 도구 실행 가능 여부 + 판정 근거
   owner(path, file)          → 그 파일을 관리하는 쪽 (중첩·동일 경로 복수 관리면 가장 가까운 루트 · 같은 깊이 둘이면 ambiguous)
   wc_identity(det)           → 버전 증거 식별 (git = HEAD SHA · svn = 저장소 UUID + 리비전 + 경로 · 없음 = None)
+  changes(root)              → 커밋 안 된 변경 목록 + known(목록을 아는가)·complete(빠짐없는가) · «모름» 을 «변경 0» 으로 읽지 않게
   manifest(root, files)      → 파일 내용 증거 (경로: sha256 앞 16) — 형상관리 없는 곳의 증거 유형
 
 kind:
@@ -157,3 +158,201 @@ def manifest(root, files, max_bytes: int = 8 * 1024 * 1024) -> Dict[str, str]:
         except OSError:
             out[rel] = ""
     return out
+
+
+# ── «무엇이 바뀌었나» 공통 답 (R375 환경 묶음 · 2026-12-11) ─────────────────────────────────────
+#   종전: 소비자마다 git 에 직접 묻고 실패를 «변경 0» 으로 읽어, git 없는 대상에서 검사 0건이 통과로 보였다.
+#   known=False  → 목록을 모름 (빈 목록을 «변경 없음» 으로 읽지 말 것)
+#   complete=False → 아는 범위만 (형상관리 없음 = 편집 도구 기록 기준 · 셸·외부 편집은 빠질 수 있음)
+SKIP_DIRS = {".git", ".svn", "node_modules", "__pycache__", ".venv", "venv"}
+RUNTIME_DIRS = tuple(".claude/%s/" % d for d in ("state", "logs", "backups", "context-cache"))   # 실행 기록 = 사용자 변경 아님
+EXPAND_MAX = 5000
+
+
+def _rel(root: Path, p) -> Optional[str]:
+    try:
+        return Path(p).resolve().relative_to(root).as_posix()
+    except (OSError, ValueError):
+        return None
+
+
+def _expand(root: Path, rel: str, out: List[str]) -> bool:
+    """통째로 새 폴더면 안의 파일로 펼침 · 상한을 넘으면 False (목록이 완전하지 않음)."""
+    p = root / rel
+    if not p.is_dir():
+        out.append(rel)
+        return True
+    for base, dirs, names in os.walk(p):
+        at = Path(base).relative_to(root).as_posix()
+        dirs[:] = [d for d in dirs if d not in SKIP_DIRS and "%s/%s/" % (at, d) not in RUNTIME_DIRS]
+        for n in names:
+            if len(out) >= EXPAND_MAX:
+                return False
+            out.append("%s/%s" % (at, n))
+    return True
+
+
+def _drop_kit_copies(root: Path, files: List[str]) -> List[str]:
+    """SVN 에 안 올린 kit 사본은 사용자 변경이 아님 — 전파 기록(kit-merge-manifest.json · md5)과 내용이 같은 것만 뺀다 (고친 사본은 남음)."""
+    import json
+    try:
+        man = json.loads((root / ".claude" / "state" / "kit-merge-manifest.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return files
+    out = []
+    for f in files:
+        try:
+            if isinstance(man.get(f), str) and hashlib.md5((root / f).read_bytes().replace(b"\r\n", b"\n")).hexdigest() == man[f]:
+                continue
+        except OSError:
+            pass
+        out.append(f)
+    return out
+
+
+def _git_changes(exe: str, root: Path, files: Optional[List[str]]) -> Optional[List[str]]:
+    top = _run([exe, "rev-parse", "--show-toplevel"], str(root))
+    out = _run([exe, "--no-optional-locks", "status", "--porcelain=v1", "-z", "--untracked-files=all", "--",
+                *(files or ["."])], str(root))
+    if top is None or out is None:
+        return None
+    parts, res, i = out.split("\0"), [], 0
+    while i < len(parts):
+        e = parts[i]
+        i += 1
+        if len(e) < 4:
+            continue
+        if e[0] in "RC":                                   # 이름 변경: 다음 칸이 옛 이름
+            i += 1
+        rel = _rel(root, Path(top.strip()) / e[3:])
+        if rel:
+            res.append(rel)
+    return res
+
+
+def _svn_changes(exe: str, root: Path, files: Optional[List[str]]) -> Optional[tuple]:
+    """(목록, 완전 여부) — XML 출력이라 한글 이름이 콘솔 코드페이지와 무관."""
+    import xml.etree.ElementTree as ET
+    out = _run([exe, "status", "--xml", "--non-interactive", *(files or ["."])], str(root))
+    if out is None:
+        return None
+    try:
+        tree = ET.fromstring(out)
+    except ET.ParseError:
+        return None
+    res, full = [], True
+    for e in tree.iter("entry"):
+        st = e.find("wc-status")
+        if st is None:
+            continue
+        item = st.get("item")
+        if item in ("modified", "added", "replaced", "conflicted", "deleted", "missing", "unversioned", "obstructed") \
+                or st.get("props") in ("modified", "conflicted"):
+            rel = _rel(root, root / e.get("path", ""))
+            if rel and rel != ".":
+                full = _expand(root, rel, res) and full
+    return _drop_kit_copies(root, res), full
+
+
+def audited_files(root, since: Optional[str] = None) -> Optional[List[str]]:
+    """편집 도구 기록(orca.db file_audit)에 있는 이 폴더 안 파일 · since 는 UTC 'YYYY-MM-DD HH:MM:SS' · 기록 없음·오류 = None."""
+    import sqlite3
+    root = Path(root).resolve()
+    db = root / ".claude" / "state" / "orca.db"
+    if not db.is_file():
+        return None
+    try:
+        c = sqlite3.connect("file:%s?mode=ro" % db.as_posix(), uri=True, timeout=3)
+        try:
+            rows = c.execute("SELECT DISTINCT path FROM file_audit WHERE ts >= ?", (since or "",)).fetchall()
+        finally:
+            c.close()
+    except sqlite3.Error:
+        return None
+    return sorted({r for r in (_rel(root, root / p) for (p,) in rows if p) if r})
+
+
+def last_edit_at(root, session: str, rel: str) -> Optional[str]:
+    """그 세션이 그 파일을 편집 도구로 마지막에 고친 시각 (UTC ISO) · 없거나 못 읽으면 None — 후보 착수의 실제 heartbeat (e76cb853)."""
+    import sqlite3
+    root = Path(root).resolve()
+    if not session or not rel:
+        return None
+    try:
+        c = sqlite3.connect("file:%s?mode=ro" % (root / ".claude" / "state" / "orca.db").as_posix(), uri=True, timeout=1)
+        try:
+            rows = c.execute("SELECT ts, path FROM file_audit WHERE substr(session_id, 1, 36) = ? ORDER BY ts DESC LIMIT 500",
+                             (session[:36],)).fetchall()
+        finally:
+            c.close()
+    except sqlite3.Error:
+        return None
+    ts = next((t for t, p in rows if p and _rel(root, root / p) == rel), None)
+    return "%s+00:00" % str(ts).replace(" ", "T") if ts else None
+
+
+def changes(root, files: Optional[List[str]] = None, since: Optional[str] = None) -> Dict:
+    """root 아래 커밋 안 된 변경 — 관리하는 형상관리 전부에 묻고 합침 (둘 다면 합집합 · 하나라도 실패하면 known=False)."""
+    root = Path(root).resolve()
+    det = detect(root)
+    res: Dict = {"kind": det["kind"], "known": True, "complete": True, "files": [], "source": [],
+                 "reasons": list(det["reasons"])}
+    got: set = set()
+    if det["kind"] == "unknown":
+        res.update(known=False, complete=False)
+    elif det["kind"] == "none":
+        a = audited_files(root, since)
+        res["complete"] = False
+        if a is None:
+            res["known"] = False
+            res["reasons"].append("형상관리 없음 · 편집 기록도 없음")
+        else:
+            want = None if files is None else {_rel(root, root / f) for f in files}
+            got |= {f for f in a if want is None or f in want}
+            res["source"].append("audit")
+            res["reasons"].append("형상관리 없음 — 편집 도구 기록 기준 (셸·외부 편집은 빠질 수 있음)")
+    for kind in det["roots"]:
+        r = None
+        if det["tool_ok"].get(kind):
+            fn = _git_changes if kind == "git" else _svn_changes
+            r = fn(det["tools"][kind], root, files)
+            if kind == "svn" and r is not None:
+                r, full = r
+                if not full:
+                    res["complete"] = False
+                    res["reasons"].append("새 파일이 %d개를 넘어 목록이 잘림" % EXPAND_MAX)
+        if r is None:
+            res.update(known=False, complete=False)
+            if det["tool_ok"].get(kind):
+                res["reasons"].append("%s 변경 조회 실패" % kind)
+        else:
+            got |= set(r)
+            res["source"].append(kind)
+    res["files"] = sorted(f for f in got if not SKIP_DIRS & set(f.split("/")))
+    return res
+
+
+def _main(argv: List[str]) -> int:
+    """CLI (셸 훅용): changed <root> [-z] → 변경 파일 · 끝 코드 0 = 완전 · 4 = 아는 범위만 · 3 = 모름 (사유는 stderr)."""
+    import sys
+    if len(argv) < 3 or argv[1] not in ("changed", "kind"):
+        print("usage: vcs_capability.py changed <root> [-z] | kind <root>", file=sys.stderr)
+        return 2
+    if argv[1] == "kind":
+        print(detect(argv[2])["kind"])
+        return 0
+    r = changes(argv[2])
+    sep = "\0" if "-z" in argv else "\n"
+    sys.stdout.buffer.write("".join(f + sep for f in r["files"]).encode("utf-8", "surrogateescape"))
+    if r["reasons"]:
+        print("[%s] %s" % (r["kind"], " · ".join(r["reasons"])), file=sys.stderr)
+    return 3 if not r["known"] else 0 if r["complete"] else 4
+
+
+if __name__ == "__main__":
+    import sys
+    try:
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass
+    sys.exit(_main(sys.argv))

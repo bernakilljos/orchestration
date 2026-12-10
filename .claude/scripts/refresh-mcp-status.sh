@@ -51,7 +51,7 @@ for ln in raw.splitlines():
                                else "needs_auth" if "auth" in st.lower() else "unknown:" + st[:40])
 reg = {}
 try:
-    cj = json.loads((pathlib.Path(os.environ.get("MCP_HOME") or pathlib.Path.home()) / ".claude.json").read_text(encoding="utf-8"))
+    cj = json.loads((pathlib.Path(os.environ.get("MCP_HOME") or os.environ.get("CLAUDE_CONFIG_DIR") or pathlib.Path.home()) / ".claude.json").read_text(encoding="utf-8"))
     for n in cj.get("mcpServers") or {}:
         reg[n] = "user"
     want = os.path.normcase(os.path.abspath(root)).replace("\\", "/")

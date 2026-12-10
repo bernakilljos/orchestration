@@ -179,3 +179,21 @@ def test_f48f_scan_reads_staged_blob_and_every_repo(tmp_path):
     assert _hook(r, H, f"cd {R} && {VERB} -m x") == 0
     for cmd in (f'cd "$DIR" && {VERB} -m x', f"cd {R}/none && {VERB} -m x"):
         assert _hook(r, H, cmd) == 2, cmd
+
+
+def test_c72f_compound_command_cannot_hide_second_index(tmp_path):
+    """c72fa645 (검토 ac9357d0 «복합 명령 동일 인덱스»): 한 명령에 별도 인덱스 커밋과 다른 커밋이 함께 있으면 검사기는 첫 인덱스만 보았다 —
+    둘째 커밋의 비밀값·미검증 코드가 검사 없이 들어감 → 세 검사기 모두 차단 · 별도 인덱스 커밋 하나만이면 종전대로 통과."""
+    r, g = _repo(tmp_path)
+    (r / ".ai-collab" / "reports" / "R1.md").write_text("보고\n", encoding="utf-8")
+    clean = _idx(r, g, "clean", [".ai-collab/reports/R1.md"])
+    (r / "leak.md").write_text("token gh" + "p_" + "A" * 36 + "\n", encoding="utf-8")
+    leak = _idx(r, g, "leak", ["leak.md"])
+    one, two = f"GIT_INDEX_FILE={clean} {VERB} -m a", f"GIT_INDEX_FILE={leak} {VERB} -m b"
+    g("add", "leak.md")                                                        # 기본 인덱스에도 비밀값
+    hooks = ["secret-scan.sh", "pre-commit-full-check.sh"]
+    for h in hooks:
+        assert _hook(r, h, one) == 0, h
+        for cmd in (f"{one} && {two}", f"{two} && {one}", f"{one}; {VERB} -m c", f"{one} && git -c user.name=a " + "commit -m c",
+                    f"{one}\n{VERB} -m c"):
+            assert _hook(r, h, cmd) == 2, (h, cmd)

@@ -84,7 +84,10 @@ for lang in "${!LANGS[@]}"; do
     go)     run_lang go "go test ./... 2>/dev/null || true" ;;
     rust)   run_lang rust "cargo test --quiet 2>/dev/null || true" ;;
     java)   run_lang java "mvn -q test 2>/dev/null || true" ;;
-    shell)  run_lang shell "shellcheck --severity=error \$(git diff --name-only HEAD -- '*.sh' 2>/dev/null | head -20) 2>/dev/null || true" ;;
+    shell)   # R375: git diff 로 다시 물어 git 이 아니면 파일 0개를 «실행» 으로 셌다 → 받은 변경 목록 그대로 검사
+      for f in "${FILES[@]}"; do
+        case "$f" in *.sh|*.bash) [ -f "$f" ] && run_lang shell "shellcheck --severity=error $(printf '%q' "$f") 2>/dev/null || true" ;; esac
+      done ;;
   esac
 done
 

@@ -207,6 +207,8 @@ def main():
     #   협업 폴더 미처리(git 이력 워터마크 · 읽기 전용)와 changelog-new 를 맨 위에 붙인다 (실행 중 0 ≠ 미완료 0)
     top = ""
     try:
+        if not (ROOT / ".ai-collab").is_dir():       # R375: 협업 폴더 없는 대상에도 «협업 대기 루프 시작» 을 지시했다
+            raise LookupError
         _sp2 = _ilu.spec_from_file_location("_ai_collab", Path(__file__).resolve().parent / "ai-collab-report.py")
         _ac = _ilu.module_from_spec(_sp2)
         _sp2.loader.exec_module(_ac)
@@ -217,6 +219,8 @@ def main():
         #   이 문구가 붙는 시점(새 세션·compact 복구)마다 다시 켜도록 지시 (새 리뷰가 오면 셸이 Claude 를 한 번 깨움 · 대기 중 모델 호출 0)
         top += ("\n## ★ 협업 대기 루프 — 첫 동작으로 Bash 백그라운드(run_in_background) 시작: "
                 "`python -X utf8 .claude/scripts/ai-collab-report.py wait --interval 300` · 끝나면(새 리뷰·지시 도착) 처리 후 다시 시작\n")
+    except LookupError:
+        pass
     except Exception as _e:
         top += f"\n## ★ 협업 폴더 확인 실패 ({type(_e).__name__}) — `python .claude/scripts/ai-collab-report.py pending` 직접 실행\n"
     if (ROOT / ".claude" / "state" / "changelog-new.md").is_file():

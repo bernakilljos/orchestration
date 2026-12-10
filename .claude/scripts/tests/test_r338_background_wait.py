@@ -19,8 +19,13 @@ SID = "s338"
 
 @pytest.fixture(autouse=True)
 def _no_real_usage(tmp_path, monkeypatch):
-    """시험 결과가 이 PC 의 실제 사용량에 따라 바뀌지 않게."""
+    """시험 결과가 이 PC 의 실제 사용량·메모리에 따라 바뀌지 않게."""
     monkeypatch.setenv("USAGE_RATE_CACHE", str(tmp_path / "rate.json"))
+    # 12-11 회귀 실측: 옆에서 다른 시험이 메모리를 채우면 «자원 부족 = 안내 안 함» 이 되어 6건이 실패했다 (같은 조건으로 재현)
+    monkeypatch.setenv("ORCA_MAX_COMMIT_PERCENT", "100")
+    monkeypatch.setenv("ORCA_MIN_COMMIT_FREE_GB", "0")
+    monkeypatch.setenv("ORCA_MIN_PHYS_FREE_GB", "0")
+    monkeypatch.setenv("ORCA_TASK_EST_GB", "0")
 
 
 def _ts(sec_ago=0):
@@ -243,3 +248,76 @@ def test_candidate_started_by_another_session_is_not_offered(tmp_path):
     assert "첫 작업" in first({"sid": SID}, now)
     assert "첫 작업" in first({"sid": "other"}, "2000-01-01T00:00:00+00:00")
     assert "첫 작업" in first("깨짐", now)
+
+
+def test_failed_cancelled_lost_notice_and_resumed_session(tmp_path):
+    """5e8dcebb (검토 ac9357d0): 백그라운드 작업이 실패·취소로 끝나거나 · 알림을 못 받거나 · 다른 작업과 함께 돌거나 · 세션이 다시 열려도
+    미완료 요청은 그대로 남고, «기다리는 중» 이 아니면 막는다 (완료로 바뀌거나 사라지지 않음)."""
+    _prompt(tmp_path, "로그인 버그 고쳐줘", SID)
+    led = tmp_path / ".claude" / "state" / "request-ledger.json"
+    start = lambda i, ago=0: _tool_result("Command running in background with ID: %s. Output" % i, sec_ago=ago)
+
+    def end(i, status):
+        n = _notice(i)
+        n["message"]["content"] = n["message"]["content"].replace("completed", status)
+        return n
+    for status in ("failed", "killed", "stopped"):
+        assert _gate(tmp_path, _write(tmp_path, [start("bg1"), end("bg1", status)])).returncode == 2, status
+    g = _gate(tmp_path, _write(tmp_path, [start("bg1"), start("bg2"), end("bg1", "failed")]))       # 하나 실패 · 다른 하나는 진행 중
+    assert g.returncode == 0 and "bg2" in g.stderr and "bg1" not in g.stderr
+    lost = _write(tmp_path, [start("bg3")])                                                        # 완료 알림을 못 받음
+    assert _gate_payload(tmp_path, {"background_tasks": [], "transcript_path": lost}).returncode == 2   # 공식 값 = 이미 끝남 → 바로 이어서
+    assert _gate(tmp_path, _write(tmp_path, [start("bg3", 91 * 60)])).returncode == 2              # 공식 값이 없어도 90분 뒤엔 풀림
+    assert _gate_payload(tmp_path, {"hook_event_name": "Stop", "source": "resume"}).returncode == 2    # 다시 연 세션 = 같은 id 로 이어서
+    d = json.loads(led.read_text(encoding="utf-8"))
+    assert d["requests"][-1]["status"] == "pending" and d["requests"][-1]["session_id"] == SID
+
+
+def test_ebd8_every_setting_combination_of_auto_continue(tmp_path, monkeypatch):
+    """ebd8c22f (검토 ac9357d0 «설정 조합·정상 오차단»): 자동 이어하기에 영향을 주는 설정·상태 6가지의 전체 조합(576) —
+    ① 사용자 멈춤·끔·한도·자원·남의 점유는 어떤 조합에서도 안내하지 않음(권한 우회 0) ② 그 밖의 정상 조합은 하나도 막히지 않음(오차단 0)."""
+    import importlib.util
+    import itertools
+    _prompt(tmp_path, "R9 로그인 버그 고쳐줘", SID)
+    spec = importlib.util.spec_from_file_location("rl_ebd8", LEDGER_PY)
+    rl = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rl)
+    monkeypatch.setattr(rl, "LEDGER", tmp_path / ".claude" / "state" / "request-ledger.json")
+    base = json.loads(rl.LEDGER.read_text(encoding="utf-8"))
+    a, now = "R9@aaaaaaaaaaaaaaaa", datetime.now(timezone.utc).isoformat(timespec="seconds")
+    auto = (None, "1", "0", "잘못된 값")
+    modes = (None, "stop", "each", "final_once")
+    bgs = (GATE_BG, [], None)
+    claims = ("none", "mine", "other")
+    wrong, offered, total = [], 0, 0
+    for au, mode, bg, cl, mem, used in itertools.product(auto, modes, bgs, claims, (False, True), (False, True)):
+        monkeypatch.delenv("ORCH_AUTO_CONTINUE", raising=False)
+        if au is not None:
+            monkeypatch.setenv("ORCH_AUTO_CONTINUE", au)
+        monkeypatch.setattr(rl, "_memory_blocked", lambda m=mem: m)
+        monkeypatch.setattr(rl, "_usage_exhausted", lambda u=used: u)
+        data = json.loads(json.dumps(base))
+        if mode:
+            data["requests"][-1]["report_mode"] = mode
+        own = {"none": {}, "mine": {a: {"sid": SID}}, "other": {a: {"sid": "other"}}}[cl]
+        _state(tmp_path, runnable=[{"id": a, "text": "첫 작업"}], claims={a: now} if own else {}, claim_owner=own)
+        payload = {"session_id": SID, "hook_event_name": "Stop", "stop_hook_active": False}
+        if bg is not None:
+            payload["background_tasks"] = bg
+        got = bool(rl.independent_next(payload, data))
+        want = au != "0" and mode not in ("stop", "each") and cl != "other" and not mem and not used
+        total += 1
+        offered += got
+        if got != want:
+            wrong.append((au, mode, "gate" if bg else bg, cl, mem, used, got))
+    assert total == 4 * 4 * 3 * 3 * 2 * 2 and offered > 0
+    assert not wrong, (len(wrong), wrong[:8])
+
+
+def test_memory_shortage_really_stops_auto_continue(tmp_path, monkeypatch):
+    """자원 부족이면 안내하지 않는다 — 위 공용 준비가 실제 메모리를 가리므로 여기서 부족 조건을 직접 만들어 확인."""
+    _prompt(tmp_path, "로그인 버그 고쳐줘", SID)
+    _state(tmp_path)
+    assert "[병렬 진행]" in _stop(tmp_path, background_tasks=GATE_BG).stderr
+    monkeypatch.setenv("ORCA_MIN_PHYS_FREE_GB", "1000")
+    assert "[병렬 진행]" not in _stop(tmp_path, background_tasks=GATE_BG).stderr

@@ -205,3 +205,35 @@ def test_r375_f4f8_effective_output_masks_nested_secrets_keeps_normal(tmp_path, 
     monkeypatch.setattr(m, "ROOT", proj)
     m.mask_setting("env", m.resolve_setting("env")["value"])
     assert sp.read_bytes() == before                                                        # 실제 설정 불변
+
+
+def test_f9a2_every_consumer_treats_unresolvable_setting_as_unknown(tmp_path, monkeypatch):
+    """f9a2bb9b (검토 ac9357d0 «UNKNOWN 전체 소비자»): 설정값을 쓰는 곳 전부가 «확정 불가» 를 통과·정상값으로 바꾸지 않는다 ·
+    소비자가 새로 생기면 이 목록 대조가 실패해 같은 확인을 하게 한다."""
+    import importlib.util
+    import re
+    S = Path(__file__).resolve().parents[1]
+    spec = importlib.util.spec_from_file_location("sr_f9a2", S / "standing-requirements.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    proj, home = tmp_path / "p", tmp_path / "h"
+    (proj / ".claude").mkdir(parents=True)
+    home.mkdir()
+    monkeypatch.setattr(m, "ROOT", proj)
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(home))
+    (proj / ".claude" / "settings.json").write_text('{"language": "Korean"}', encoding="utf-8")
+    row = {"id": "X", "rule": "r", "status": "ACTIVE", "verify_kind": "effective_setting", "setting_key": "language", "expect": "Korean"}
+    assert m._verify(row) == "PASS" and m._effective_setting("language")[0] == "Korean"
+    (proj / ".claude" / "settings.local.json").write_text("{깨짐", encoding="utf-8")            # 위 설정 손상
+    assert m._verify(row) == "UNKNOWN" and m._effective_setting("language") == (None, None)
+    users = set()
+    for f in [*S.rglob("*.py"), *S.parent.joinpath("hooks").rglob("*.py"), *S.parent.joinpath("hooks").rglob("*.sh")]:
+        if "tests" in f.parts or "__pycache__" in f.parts:
+            continue
+        txt = f.read_text(encoding="utf-8", errors="replace")
+        for fn in re.split(r"\n(?=def |class |if __name__)", txt):
+            if re.search(r"(?<!def )\b(resolve_setting|_effective_setting)\(", fn):
+                hit = re.match(r"def (\w+)", fn)
+                users.add("%s:%s" % (f.name, hit.group(1) if hit else "main"))
+    assert users == {"standing-requirements.py:_effective_setting", "standing-requirements.py:_effective_setting_ok",
+                     "standing-requirements.py:main"}, users

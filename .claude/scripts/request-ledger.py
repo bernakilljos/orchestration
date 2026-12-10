@@ -1158,6 +1158,37 @@ def resume_text(req: dict, git: dict) -> str:
     return "\n".join(out)
 
 
+def _vcs():
+    import importlib.util as ilu
+    spec = ilu.spec_from_file_location("_rl_vcs", str(Path(__file__).resolve().parent / "lib" / "vcs_capability.py"))
+    mod = ilu.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _change_list(req: dict) -> dict:
+    """{files, known, complete, kind, reasons} — git 만이면 종전 경로 · SVN·둘 다·없음은 공통 변경 목록 + 요청 뒤 편집 기록.
+    R375 환경 묶음: git 이 아니면 변경 0 으로 읽혀 «범위 이탈 없음» 이 됐다 (git 미설치는 예외로 중단)."""
+    vc = _vcs()
+    det = vc.detect(ROOT)
+    if det["kind"] == "git" and det["tool_ok"].get("git"):
+        return {"files": _changed_since(req), "known": True, "complete": True, "kind": "git", "reasons": []}
+    since = ""
+    try:                                            # 원장 시각 = 현지 시각 · 편집 기록 = UTC
+        since = datetime.fromisoformat(req.get("ts") or "").astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    except ValueError:
+        pass
+    r = vc.changes(ROOT, since=since)
+    files = set(r["files"]) | set(vc.audited_files(ROOT, since) or [])
+    if "git" in det["kind"] and det["tool_ok"].get("git"):
+        files |= set(_changed_since(req))
+    if "svn" in det["kind"]:
+        r["complete"] = False
+        r["reasons"].append("요청 뒤 이미 올린 SVN 커밋은 원격 조회가 필요해 빠짐")
+    return {**{k: r[k] for k in ("known", "complete", "kind", "reasons")},
+            "files": sorted(f for f in files if not f.startswith((".claude/state/", ".claude/logs/")))}
+
+
 def _changed_since(req: dict) -> list:
     """요청 시각 이후 커밋된 바뀐 파일 + 지금 작업 트리 변경(다른 세션 변경이 섞일 수 있음 · 그 사실은 basis 에)."""
     import subprocess
@@ -1461,11 +1492,18 @@ def _claimed_by_other(st: dict, cid: str, sid: str) -> bool:
     o = (st.get("claim_owner") or {}).get(cid)
     if not isinstance(o, dict) or not o.get("sid") or o["sid"] == sid[:36]:
         return False
-    try:
-        age = (datetime.now(timezone.utc) - datetime.fromisoformat(str((st.get("claims") or {}).get(cid)))).total_seconds()
-    except (ValueError, TypeError):
+    def fresh(at) -> bool:
+        try:
+            return -60 <= (datetime.now(timezone.utc) - datetime.fromisoformat(str(at))).total_seconds() <= 6 * 3600
+        except (ValueError, TypeError):
+            return False
+    at = (st.get("claims") or {}).get(cid)
+    if not at or fresh(at):
+        return bool(at)
+    try:                                            # e76cb853: 그 세션이 실제로 고치는 중이면(편집 기록) 기한이 지나도 진행 중
+        return fresh(_vcs().last_edit_at(LEDGER.parent.parent.parent, o["sid"], o.get("file") or ""))
+    except (OSError, ImportError):
         return False
-    return -60 <= age <= 6 * 3600
 
 
 def _memory_blocked() -> bool:
@@ -1845,9 +1883,11 @@ def _dispatch(ap, args) -> int:
         if req is None:
             print(f"요청 없음: {args.rid}")
             return 2
-        res = scope_check(req, _changed_since(req), _scope_globs())
+        ch = _change_list(req)
+        res = scope_check(req, ch["files"], _scope_globs())
+        res["change_list"] = {k: ch[k] for k in ("kind", "known", "complete", "reasons")}
         print(json.dumps(res, ensure_ascii=False, indent=1))
-        return 1 if (res["missing"] or res["out_of_scope"]) else 0
+        return 1 if (res["missing"] or res["out_of_scope"] or not ch["known"]) else 0    # 모름 = 이탈 없음이 아님
     if args.op == "compact-brief":
         print(compact_brief((_load() or {}).get("requests", []), args.session or os.environ.get("CLAUDE_CODE_SESSION_ID", ""),
                             args.max_chars))

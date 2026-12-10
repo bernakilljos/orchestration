@@ -148,8 +148,24 @@ def _dirty(fp: str):
     except (OSError, subprocess.SubprocessError):
         return None
     if r.returncode != 0:
-        return None
+        return _dirty_other(fp)
     return bool(r.stdout.strip())
+
+
+def _dirty_other(fp: str):
+    """git 이 아닌 곳 (R375 환경 묶음 · 종전 = 판정 불가로 통과 → 다른 세션이 고친 파일 보호가 없었다).
+    SVN = 그 파일 상태 · 형상관리 없음 = 커밋이 없으니 다른 세션이 쓴 것은 늘 미커밋 · 확인 실패 = None."""
+    import importlib.util as ilu
+    try:
+        spec = ilu.spec_from_file_location("_swg_vcs", str(Path(__file__).resolve().parents[2] / "scripts" / "lib" / "vcs_capability.py"))
+        vc = ilu.module_from_spec(spec)
+        spec.loader.exec_module(vc)
+        if vc.detect(_ROOT)["kind"] == "none":
+            return True
+        r = vc.changes(_ROOT, files=[fp])
+        return bool(r["files"]) if r["known"] else None
+    except Exception:  # noqa: BLE001
+        return None
 
 
 def _owner_alive(rec: dict, age: float) -> bool:

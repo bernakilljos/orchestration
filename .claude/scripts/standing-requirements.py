@@ -204,15 +204,20 @@ def mask_setting(key: str, value, _depth: int = 0):
 
 
 def _effective_setting(key: str):
-    """§84 실제 적용 값 (값, 파일) · 없으면 (None, None) — 정본 resolve_setting (관리형 포함 우선순위 · 손상 상위 파일은 errors)."""
+    """§84 실제 적용 값 (값, 파일) · 없거나 확정할 수 없으면 (None, None) — 정본 resolve_setting (관리형 포함 우선순위)."""
     r = resolve_setting(key)
-    return r["value"], r["source"]
+    return (None, None) if _uncertain(r) else (r["value"], r["source"])      # f9a2bb9b: 손상을 버리고 아래 값을 «실제 적용» 으로 주던 것
+
+
+def _uncertain(res: dict) -> bool:
+    """출처보다 위 설정이 손상·접근 불가 = 아래 값이 실제 적용값인지 확정할 수 없음 (모든 소비자 공용)."""
+    src_i = next((i for i, e in enumerate(res["chain"]) if e["status"] == "set"), len(res["chain"]))
+    return any(e["status"] == "invalid" for e in res["chain"][:src_i])
 
 
 def _effective_setting_ok(r: dict) -> str:
     res = resolve_setting(r.get("setting_key", ""))
-    src_i = next((i for i, e in enumerate(res["chain"]) if e["status"] == "set"), len(res["chain"]))
-    if any(e["status"] == "invalid" for e in res["chain"][:src_i]):
+    if _uncertain(res):
         return "UNKNOWN"                               # 합의 18: 출처보다 위 설정 손상 = 실제 적용값 확정 불가 (PASS 로 세지 않음)
     want = str(r.get("expect", ""))
     return "PASS" if res["value"] is not None and str(res["value"]).strip().lower() == want.strip().lower() else "FAIL"

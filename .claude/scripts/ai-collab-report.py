@@ -2530,11 +2530,21 @@ REPLAN_STALE_SEC = _env_num("AI_COLLAB_REPLAN_STALE_SEC", 6 * 3600.0, 60, 30 * 8
 
 
 def _claim_active(st: dict, cid: str) -> bool:
-    """6468f2a4: 진행 중 판정 = 그 «후보» 의 claim 시각 (요청 단위 보고 시각 X · 미래 시각 X) · REPLAN_STALE_SEC 안."""
+    """6468f2a4: 진행 중 판정 = 그 «후보» 의 claim 시각 (요청 단위 보고 시각 X · 미래 시각 X) · REPLAN_STALE_SEC 안.
+    e76cb853: 명령으로 적은 시각만 보면 실제로 고치는 중인 후보도 6시간 뒤 끊겼다 → 소유 세션이 그 파일을 편집한 기록도 heartbeat."""
+    at = (st.get("claims") or {}).get(cid)
+    if not at:
+        return False
+    if _within_stale(at):
+        return True
+    o = (st.get("claim_owner") or {}).get(cid)
+    if not isinstance(o, dict) or not o.get("sid") or not o.get("file"):
+        return False
+    sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
     try:
-        d = (datetime.now(timezone.utc) - datetime.fromisoformat(str((st.get("claims") or {}).get(cid)))).total_seconds()
-        return -60 <= d <= REPLAN_STALE_SEC
-    except (ValueError, TypeError):
+        import vcs_capability
+        return _within_stale(vcs_capability.last_edit_at(ROOT, o["sid"], o["file"]))
+    except ImportError:
         return False
 
 

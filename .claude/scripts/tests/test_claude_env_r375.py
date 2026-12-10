@@ -163,3 +163,34 @@ def test_rule_lookup_indexes_only_this_projects_memory(two):
         (m / f"{name}.md").write_text("---\nname: x\ndescription: y\n---\n본문", encoding="utf-8")
     got = set(_sub("lookup-rule.py", "[e['id'] for e in m.build_index() if e['type'] == 'memory']"))
     assert got == {"mine-base", "mine-acct"}
+
+
+def test_mcp_registration_is_read_from_the_active_account(tmp_path, monkeypatch):
+    """12-11 실측: MCP 등록을 홈의 .claude.json 으로 고정해 읽어, CLAUDE_CONFIG_DIR 계정에서는 직접 실행 전환이 한 번도 안 됐다 ·
+    계정별로 따로 읽고 백업·하루 1번 표시도 섞이지 않음 · 홈 고정 경로가 다시 생기면 실패."""
+    import json
+    import subprocess
+    S = Path(__file__).resolve().parents[1]
+    home, acct = tmp_path / "home", tmp_path / "acct"
+    home.mkdir()
+    acct.mkdir()
+    srv = lambda pkg: {"command": "cmd", "args": ["/c", "npx", "-y", pkg]}
+    (home / ".claude.json").write_text(json.dumps({"mcpServers": {"one": srv("pkg-home")}}), encoding="utf-8")
+    (acct / ".claude.json").write_text(json.dumps({"mcpServers": {"two": srv("pkg-acct")}}), encoding="utf-8")
+
+    def load(cfg):
+        monkeypatch.setenv("HOME", str(home))
+        monkeypatch.setenv("USERPROFILE", str(home))
+        monkeypatch.setenv("CLAUDE_CONFIG_DIR", cfg) if cfg else monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+        spec = importlib.util.spec_from_file_location("mdl_acct", S / "mcp-direct-launch.py")
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        return [x[1] for x in m.plan()], m.BACKUP.name, m.MARK.name
+    a, b = load(""), load(str(acct))
+    assert a == (["one"], "mcp-direct-backup.json", "mcp-direct-last.txt")                 # 기본 계정 = 종전 이름 그대로
+    assert b[0] == ["two"] and b[1] != a[1] and b[2] != a[2]
+    kit = S.parents[1]
+    hits = subprocess.run(["git", "-C", str(kit), "grep", "-nE", r"(home\(\)|expanduser\('~'\)|home) ?[/,)] ?.*\.claude\.json", "--", "*.py", "*.sh",
+                           ":!*/tests/*"], capture_output=True, text=True, encoding="utf-8").stdout.splitlines()
+    bad = [h for h in hits if "CLAUDE_CONFIG_DIR" not in h and "claude_env.py" not in h and "mcp-direct-launch.py" not in h]
+    assert not bad, bad

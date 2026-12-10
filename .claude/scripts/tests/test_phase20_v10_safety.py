@@ -2425,7 +2425,8 @@ def test_r357_merge_settings_retires_folded_edit_hooks():
     logs = [c for c in cmds if "verify-after-edit-logger" in c]
     assert logs == []                                                              # R375: logger 는 tool-dispatch 안으로 → 대상에서도 옛·새 형식 모두 제거
     assert any("target-only.sh" in c for c in cmds)                                # 대상 고유 훅은 유지
-    assert "settings.hooks 대체로 제거 4" in rep
+    assert "settings.hooks 대체로 제거 5" in rep                                   # 2edc2bbd: 옛 tool-dispatch pre 등록 1개 포함
+    assert _TD not in cmds and sum("pre-dispatch-guard.py" in c for c in cmds) == 1   # 새 막으로 교체 · 두 번 돌지 않음
 
 
 def test_r372_merge_settings_env_mcp_timeout_only_if_missing():

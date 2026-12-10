@@ -309,7 +309,9 @@ def stats_mcp():
     else:
         print("  claude-mem: 설치-저장 없음")
     # 등록된 MCP servers (전역 ~/.claude.json)
-    cj = home / ".claude.json"
+    sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+    import claude_env
+    cj = claude_env.user_json()                     # 지금 계정의 등록 (CLAUDE_CONFIG_DIR)
     if cj.exists():
         try:
             d = json.load(open(cj, encoding="utf-8"))

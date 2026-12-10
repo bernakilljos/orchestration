@@ -1439,6 +1439,9 @@ def main() -> int:
     if len(sys.argv) < 2:
         print(__doc__)
         return 2
+    if sys.argv[1].startswith("-") and sys.argv[1] != "--all":    # 종전: --help 가 «대상 폴더 --help» 로 처리됐다
+        print(__doc__)
+        return 0 if sys.argv[1] in ("-h", "--help") else 2
     if sys.argv[1] == "--all":
         reg = KIT / ".claude" / "state" / "merge-targets.txt"
         rc = 0
@@ -1959,7 +1962,7 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
         man_p.write_text(json.dumps(manifest, ensure_ascii=False, indent=0), encoding="utf-8")
     # 병합한 대상은 이 PC 의 목록에 자동 등록 → git pull (post-merge) 때 자동 재병합
     #   목록은 .claude/state/ (gitignore · PC 별) — 경로를 git 에 박지 않는다
-    if apply:
+    if apply and not _is_temp_target(target):      # R375: 시험용 임시 폴더가 운영 자동 전파 목록에 남았다 (폴더가 지워져도 줄이 쌓임)
         reg = KIT / ".claude" / "state" / "merge-targets.txt"
         reg.parent.mkdir(parents=True, exist_ok=True)
         cur = reg.read_text(encoding="utf-8").splitlines() if reg.exists() else []

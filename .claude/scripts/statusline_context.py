@@ -369,6 +369,12 @@ def _cached_cmd(cwd, key, argv, ttl):
     except Exception:
         return None, "", 0
     if r.returncode == 0:
+        try:   # 78e49824: 명령이 도는 동안(최대 5초) 다른 세션이 저장한 값을 처음 읽은 내용으로 덮어 지우지 않게 — 쓰기 직전에 다시 읽음
+            with open(f, "r", encoding="utf-8") as _f:
+                c = json.load(_f)
+            c = c if isinstance(c, dict) else {}
+        except Exception:
+            pass  # noqa: BLE001
         c[key] = {"ts": now, "rc": r.returncode, "out": r.stdout, "argv": argv}
         try:   # 2026-11-18 R288: 세션 여러 개가 같은 캐시를 동시에 쓰면 반쪽 JSON 이 남던 것 → 임시 파일 + os.replace (원자적)
             _tmp = f"{f}.{os.getpid()}.tmp"
