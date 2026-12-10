@@ -274,28 +274,26 @@
       "items_sig": "94f8ac673544"
     },
     "R375": {
-      "head_commit": "8524041ed77846bf56cfd550d6c0650d48cb9c27",
-      "base_commit": "338c8385",
-      "range_tip": "8524041ed77846bf56cfd550d6c0650d48cb9c27",
+      "head_commit": "a0e03b26e7929cf0c4f6d091484ebba41db7ec79",
+      "base_commit": "8524041ed77846bf56cfd550d6c0650d48cb9c27",
+      "range_tip": "a0e03b26e7929cf0c4f6d091484ebba41db7ec79",
       "status": "PARTIAL",
       "report": "reports/R375.md",
-      "reported_at": "2026-12-06T11:22:33+00:00",
+      "reported_at": "2026-12-10T09:31:31+00:00",
       "reviewed": false,
-      "items_sig": "3ecf54453150",
-      "report_blob": "67e0fa755ac8cb7047ab99f750cd7170cc11cc53",
+      "items_sig": "22c65a376014",
+      "report_blob": "f62f50b1a49452425b0ff49ac242927ed7ba369d",
       "report_eps": [
         {
           "path": ".ai-collab/reviews/R375.md",
-          "blob": "13089ce5bafc3217bd5ec52ae0b54f44ca3097f1",
-          "session": "3188621148ac",
+          "blob": "a2bd7daa314387aeb27863bc0f9fd48c05432e20",
+          "session": "a6bcab09a05f",
           "attempt": 0
         }
       ],
       "answered": {
-        ".ai-collab/reviews/R375.md": "13089ce5bafc3217bd5ec52ae0b54f44ca3097f1"
-      },
-      "report_body_updated_at": "2026-12-06T11:37:24+00:00",
-      "report_pushed_at": "2026-12-06T11:39:27+00:00"
+        ".ai-collab/reviews/R375.md": "a2bd7daa314387aeb27863bc0f9fd48c05432e20"
+      }
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -588,7 +586,7 @@
       "report_pushed_at": "2026-12-05T23:58:29+00:00"
     }
   },
-  "last_head": "8524041ed77846bf56cfd550d6c0650d48cb9c27",
+  "last_head": "a0e03b26e7929cf0c4f6d091484ebba41db7ec79",
   "seen": {
     ".ai-collab/requests/R329.md": "02f50b98f2798e1038348bd6b6b8696a3c7c6f90",
     ".ai-collab/requests/R332.md": "37119dbcac04fc796584685ce8f8186ad5144911",
@@ -612,7 +610,7 @@
     ".ai-collab/requests/R354.md": "ebe0383ff95063df29d6d936dc1825f71e17d656",
     ".ai-collab/reviews/R354.md": "a9d3eb202d2a3ae987ee97350da536bbd31675a2",
     ".ai-collab/requests/R375.md": "09e9bedaca3d4b80d91edd429f6a1807616f83db",
-    ".ai-collab/reviews/R375.md": "eb44f0e1f18a817e43da1d43fb17a6780a0a4cb5",
+    ".ai-collab/reviews/R375.md": "0434d8e01cae8bb618f9749ebe0341f29218608d",
     ".ai-collab/requests/R369.md": "55db4644307af3e59a1d7c19f20792155db4c746",
     ".ai-collab/requests/R371.md": "cf6c4f46e214a966017941d88699c12ff01c1f06",
     ".ai-collab/requests/R366.md": "fe6c1303780d6f02ca226f78411025aa10ea91f3",
@@ -623,7 +621,7 @@
     ".ai-collab/reviews/R371.md": "1c8541f8fe3a2f958b54d1c1f7b8cde1902a00b4",
     ".ai-collab/reviews/R369.md": "c3fc0440f9f804d18e0a30f34098c14a1d2c3dbf"
   },
-  "last_poll_hit": "2026-12-08T04:27:14+00:00",
+  "last_poll_hit": "2026-12-10T07:14:21+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -645,7 +643,7 @@
     "R351": "f8000065585ac4d6f6d5e2e8af0c3fa7e5ea5c83",
     "R353": "c839445a89b6943ee02158de3075848c1f6dd940",
     "R354": "be25922efa600c839e07676bd6e40396773dcd7b",
-    "R375": "8524041ed77846bf56cfd550d6c0650d48cb9c27",
+    "R375": "a0e03b26e7929cf0c4f6d091484ebba41db7ec79",
     "R369": "70c34eca48e5d80384a2434605540655da75f506",
     "R371": "70c34eca48e5d80384a2434605540655da75f506",
     "R366": "fadbd05b5186cc5274de92c867b7f61eae546623",
@@ -696,6 +694,15 @@
       "blob": "6e35f5bffa166faa3ef9bba6ca1fb891177b41c1",
       "at": "2026-11-24T05:21:26+00:00",
       "n": 0
+    },
+    ".ai-collab/reviews/R375.md": {
+      "blob": "a2bd7daa314387aeb27863bc0f9fd48c05432e20",
+      "at": "2026-12-10T07:14:21+00:00",
+      "n": 0,
+      "first": "2026-12-10T07:14:21+00:00",
+      "wh": "e34d0d266efc75f69c24044568fd51ac2c9b76e3",
+      "sid": "a6bcab09a05f",
+      "frr": true
     }
   },
   "review_items_done": {
@@ -988,6 +995,26 @@
       "rid": "R375",
       "at": "2026-12-08T04:59:46+00:00",
       "evidence": "구조화 승인 신호 · evidence_sha 8524041ed77846bf56cfd550d6c0650d48cb9c27"
+    },
+    "e238dbbde62ac923": {
+      "rid": "R375",
+      "evidence": "기준 3/3 verified · ef6149dd·a0e03b26 · CI 48501846157 이름 단위 대조",
+      "at": "2026-12-10T09:01:59+00:00"
+    },
+    "16f4499cfa651a27": {
+      "rid": "R375",
+      "evidence": "기준 3/3 verified · 394be4da·a0e03b26 · CI 48501846157",
+      "at": "2026-12-10T09:02:00+00:00"
+    },
+    "ed8d259286f83cb6": {
+      "rid": "R375",
+      "evidence": "기준 전부 verified · a0e03b26 · 대상 4곳+kit refreshInterval=60 실측",
+      "at": "2026-12-10T09:03:07+00:00"
+    },
+    "152e78e383eb1a15": {
+      "rid": "R375",
+      "evidence": "기준 3/3 verified · 09a4b1e1·3cfaae2f · 12-10 재실행",
+      "at": "2026-12-10T09:19:57+00:00"
     }
   },
   "review_items_seen": {
@@ -2056,24 +2083,81 @@
       "from": "R375@ce4fcf092c7f898a",
       "to": "R375@0faec58ae2ba3de9",
       "reason": "고착 기한 초과 10시간 (기아 방지 · 차단 가능성 확인 필요)"
+    },
+    {
+      "at": "2026-12-08T06:20:19+00:00",
+      "from": "R375@0faec58ae2ba3de9",
+      "to": "R375@ce4fcf092c7f898a",
+      "reason": "고착 기한 초과 6시간 (기아 방지 · 차단 가능성 확인 필요)"
+    },
+    {
+      "at": "2026-12-08T12:20:56+00:00",
+      "from": "R375@ce4fcf092c7f898a",
+      "to": "R375@ebd8c22f7646abc9",
+      "reason": "공정성 슬롯 (일반 P0 연속 3회 뒤 가장 오래 기다린 후보)"
+    },
+    {
+      "at": "2026-12-08T12:26:23+00:00",
+      "from": "R375@ebd8c22f7646abc9",
+      "to": "R375@ce4fcf092c7f898a",
+      "reason": "더 높은 우선순위 도착 (P0 < 이전 P1)"
+    },
+    {
+      "at": "2026-12-08T18:27:01+00:00",
+      "from": "R375@ce4fcf092c7f898a",
+      "to": "R375@0faec58ae2ba3de9",
+      "reason": "고착 기한 초과 6시간 (기아 방지 · 차단 가능성 확인 필요)"
+    },
+    {
+      "at": "2026-12-09T00:28:28+00:00",
+      "from": "R375@0faec58ae2ba3de9",
+      "to": "R375@ce4fcf092c7f898a",
+      "reason": "고착 기한 초과 6시간 (기아 방지 · 차단 가능성 확인 필요)"
+    },
+    {
+      "at": "2026-12-09T06:29:41+00:00",
+      "from": "R375@ce4fcf092c7f898a",
+      "to": "R375@ebd8c22f7646abc9",
+      "reason": "공정성 슬롯 (일반 P0 연속 3회 뒤 가장 오래 기다린 후보)"
+    },
+    {
+      "at": "2026-12-09T06:35:00+00:00",
+      "from": "R375@ebd8c22f7646abc9",
+      "to": "R375@ce4fcf092c7f898a",
+      "reason": "더 높은 우선순위 도착 (P0 < 이전 P1)"
+    },
+    {
+      "at": "2026-12-09T12:37:40+00:00",
+      "from": "R375@ce4fcf092c7f898a",
+      "to": "R375@0faec58ae2ba3de9",
+      "reason": "고착 기한 초과 6시간 (기아 방지 · 차단 가능성 확인 필요)"
+    },
+    {
+      "at": "2026-12-10T00:12:48+00:00",
+      "from": "R375@0faec58ae2ba3de9",
+      "to": "R375@ce4fcf092c7f898a",
+      "reason": "고착 기한 초과 11시간 (기아 방지 · 차단 가능성 확인 필요)"
+    },
+    {
+      "at": "2026-12-10T07:09:14+00:00",
+      "from": "R375@ce4fcf092c7f898a",
+      "to": "R375@ebd8c22f7646abc9",
+      "reason": "공정성 슬롯 (일반 P0 연속 3회 뒤 가장 오래 기다린 후보)"
     }
   ],
   "next_candidate": {
-    "id": "R375@0faec58ae2ba3de9",
-    "since": "2026-12-08T00:19:54+00:00"
+    "id": "R375@ebd8c22f7646abc9",
+    "since": "2026-12-10T07:09:14+00:00",
+    "fair": true
   },
   "claims": {
-    "R375@f9a2bb9bac13e648": "2026-12-06T14:44:46+00:00",
     "R375@0349bc554e92f631": "2026-12-06T14:51:52+00:00",
     "R375@e94a469fed49cb54": "2026-12-06T15:10:17+00:00",
-    "R375@83ba34cc6468ff39": "2026-12-06T15:14:10+00:00",
-    "R375@d65df684fc4ad2fd": "2026-12-06T15:14:11+00:00",
-    "R375@0a40dc55dba103e6": "2026-12-06T15:14:11+00:00",
+    "R375@0a40dc55dba103e6": "2026-12-10T09:19:57+00:00",
     "R375@128b0e41e61f9feb": "2026-12-06T15:14:13+00:00",
     "R375@4f1cfd1e128eb2d7": "2026-12-06T15:14:14+00:00",
     "R375@e76cb853f044f5e6": "2026-12-06T15:14:15+00:00",
     "R375@e48a23081b4c6394": "2026-12-06T15:14:29+00:00",
-    "R375@ed8d259286f83cb6": "2026-12-06T15:14:30+00:00",
     "R375@544b050ee594a853": "2026-12-06T15:22:47+00:00",
     "R375@0ba3b013ca07a1ee": "2026-12-06T15:50:56+00:00",
     "R375@6c231a9e41ec4e0b": "2026-12-06T15:51:05+00:00",
@@ -2634,23 +2718,6 @@
         "at": "2026-12-06T09:55:01+00:00"
       }
     },
-    "f9a2bb9bac13e648": {
-      "구현": {
-        "state": "verified",
-        "evidence": "작업 커밋 4f952f60 (검토 6468f2a4 대응 · R375.md 해당 절)",
-        "at": "2026-12-06T09:55:01+00:00"
-      },
-      "표적시험": {
-        "state": "verified",
-        "evidence": "test_r322_korean_report_scope.py · 커밋 4f952f60 의 격리 게이트 통과(R375.md 해당 절 수치)",
-        "at": "2026-12-06T09:55:02+00:00"
-      },
-      "CLI적용값대조": {
-        "state": "pending",
-        "evidence": "12-07 읽기 전용 실측: 설정 파일 우선순위 local(키 없음) > project=Korean > user=Korean → 파일 기준 적용값 Korean · 'claude config get language' 는 여전히 값 미반환(권한 규칙 경고·커넥터 경고만 출력) → CLI 적용값 대조는 미완 유지",
-        "at": "2026-12-06T21:57:20+00:00"
-      }
-    },
     "0ba3b013ca07a1ee": {
       "구현": {
         "state": "verified",
@@ -2755,9 +2822,9 @@
         "at": "2026-12-06T09:55:10+00:00"
       },
       "미수집deselected구분_C3원격nodeid": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-06T13:34:30+00:00"
+        "state": "verified",
+        "evidence": "ac7dfc00 CI https://github.com/bernakilljos/orchestration/actions/runs/48501846157 nodeids 아티팩트: C3 test_r363_e2e_sim::test_i_reparse_point_kept = Windows passed · Linux 3.11 skipped(이름이 목록에 있어 미수집과 구분됨) · 미수집은 --compare only_a/only_b 로 구분(시험 test_nodeid_list_has_names_and_results_only_and_compares)",
+        "at": "2026-12-10T09:01:58+00:00"
       }
     },
     "e238dbbde62ac923": {
@@ -2772,9 +2839,9 @@
         "at": "2026-12-06T09:55:11+00:00"
       },
       "3.11수집수_Windows_nodeid대조": {
-        "state": "pending",
-        "evidence": "4eaf4c8d CI(ci-summary): 3.11 rc=1(실패 10·rc3 아님)·수집 2066 = Windows 3.14 수집 2066(통과 2050·실패 0) → 수집 수 일치 · nodeid 단위 대조는 junit 아티팩트 필요로 미완",
-        "at": "2026-12-07T04:47:03+00:00"
+        "state": "verified",
+        "evidence": "ac7dfc00 CI https://github.com/bernakilljos/orchestration/actions/runs/48501846157 아티팩트 nodeids-linux-3.11/windows-3.14: 양쪽 2093건 · 한쪽에만 있는 이름 8쌍 = test_r370_sysdir_write_guard 매개변수의 저장소 경로 글자만 다름(같은 시험) · 3.11 실패 9 = 이름 전부 확인 · Windows 실패 0 · 구현 a0e03b26",
+        "at": "2026-12-10T09:01:58+00:00"
       }
     },
     "0a5cc4bd21061431": {
@@ -2880,8 +2947,8 @@
       },
       "운영예산유실중복순서집계": {
         "state": "pending",
-        "evidence": "FIFO single writer·ACK·유실/중복/순서 운영 집계는 실측 미완 · 스풀 재사용 계약 미구현",
-        "at": "2026-12-06T17:04:51+00:00"
+        "evidence": "12-10 운영 DB 읽기 전용: hook_spool_applied 45건(11-29~12-04) · event_id 중복 0 · file_audit 16·verify 13건 접수순=반영순 · 현재 대기·실패·격리 0. 다만 순서 보장 구현 c4f11ce3(12-05 20:31) 이후 운영 표본 0건 · 접수 총수 기록이 없어 유실 대조 불가 → 통과로 보지 않음",
+        "at": "2026-12-10T06:51:03+00:00"
       }
     },
     "e59371322f67ad70": {
@@ -2973,9 +3040,9 @@
         "at": "2026-12-06T11:53:12+00:00"
       },
       "형상관리동적탐지": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-06T11:53:13+00:00"
+        "state": "verified",
+        "evidence": "test_r375_88_vcs_capability.py(Git·SVN·없음·도구 없음 구분) + test_band_project_line.py::test_svn_working_copy · 12-10 18:17 재실행 통과(21 passed 묶음)",
+        "at": "2026-12-10T09:19:57+00:00"
       }
     },
     "8d8435a2e36fa43d": {
@@ -3053,40 +3120,6 @@
         "at": "2026-12-06T13:23:08+00:00"
       }
     },
-    "83ba34cc6468ff39": {
-      "회귀중독립개발": {
-        "state": "verified",
-        "evidence": "격리 게이트 b0053e95(23:24~23:48 · 1498 passed) 실행 중 메인 작업본에서 소스 수정+표적 시험: 23:40 86202371 시험 강화·역검증 · 23:42 claim 연결+28 passed · 23:45 improvement_db 재검사+31 passed · 23:47 Windows 5회 반복 측정 (12-06 대화 기록 · gate-isolated 실행 표시)",
-        "at": "2026-12-06T15:14:09+00:00"
-      },
-      "상태의존성분리": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-06T15:14:10+00:00"
-      },
-      "A실패시의존C차단": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-06T15:14:10+00:00"
-      }
-    },
-    "d65df684fc4ad2fd": {
-      "B착수완료시각": {
-        "state": "verified",
-        "evidence": "격리 게이트 b0053e95(23:24~23:48 · 1498 passed) 실행 중 메인 작업본에서 소스 수정+표적 시험: 23:40 86202371 시험 강화·역검증 · 23:42 claim 연결+28 passed · 23:45 improvement_db 재검사+31 passed · 23:47 Windows 5회 반복 측정 (12-06 대화 기록 · gate-isolated 실행 표시)",
-        "at": "2026-12-06T15:14:10+00:00"
-      },
-      "A실패시B진행C차단": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-06T15:14:10+00:00"
-      },
-      "A결과오염없음": {
-        "state": "verified",
-        "evidence": "gate-isolated 는 시작 시 write-tree 고정 트리를 별도 worktree 에서 시험 · 메인 변경은 결과에 안 섞임(gate-isolated.py 1~12행 계약 · test_gate_isolated 10 passed)",
-        "at": "2026-12-06T15:14:11+00:00"
-      }
-    },
     "0a40dc55dba103e6": {
       "D_E증거우선제출": {
         "state": "verified",
@@ -3099,9 +3132,9 @@
         "at": "2026-12-06T15:14:11+00:00"
       },
       "동일트리결과재사용": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-06T15:14:11+00:00"
+        "state": "verified",
+        "evidence": "test_gate_r375_b2.py::test_item6_same_tree_pass_is_reused_and_invalidated·test_54_*(환경·HEAD·입력 변경이면 재사용 X) 12-10 재실행 통과 · 운영 기록 gate-reuse.log: 실행 66 · 서로 다른 트리 65 · 같은 트리 재실행 1 · 재사용 0 (운영에서 재사용이 쓰인 실적은 아직 없음)",
+        "at": "2026-12-10T09:19:57+00:00"
       }
     },
     "0c0ed3991f93955d": {
@@ -3166,9 +3199,9 @@
     },
     "ed8d259286f83cb6": {
       "refreshInterval적용": {
-        "state": "external_blocked",
-        "evidence": "상태줄 레이아웃·설정 동결(사용자 결정 2026-10-27 · operational-freeze.md 5조건 외 수정 금지) → 설정 변경은 사용자 동결 해제 결정 대기",
-        "at": "2026-12-06T15:14:30+00:00"
+        "state": "verified",
+        "evidence": "사용자 결정 12-10(R375 종결까지 전파 관련 변경 확인 없이 진행) · a0e03b26 전파 뒤 등록 대상 4곳+kit settings.statusLine.refreshInterval=60 실측 5/5 · 대상 값 보존 시험 test_78e4_statusline_missing_keys_are_filled_without_overwriting",
+        "at": "2026-12-10T09:01:59+00:00"
       }
     },
     "544b050ee594a853": {
@@ -4059,6 +4092,192 @@
         "at": "2026-12-06T13:34:32+00:00"
       },
       "at": "2026-12-07T07:43:59+00:00"
+    },
+    {
+      "key": "f9a2bb9bac13e648",
+      "rid": "R375",
+      "criterion": "CLI적용값대조",
+      "from": {
+        "state": "pending",
+        "evidence": "12-07 읽기 전용 실측: 설정 파일 우선순위 local(키 없음) > project=Korean > user=Korean → 파일 기준 적용값 Korean · 'claude config get language' 는 여전히 값 미반환(권한 규칙 경고·커넥터 경고만 출력) → CLI 적용값 대조는 미완 유지",
+        "at": "2026-12-06T21:57:20+00:00"
+      },
+      "at": "2026-12-10T06:51:03+00:00"
+    },
+    {
+      "key": "f9a2bb9bac13e648",
+      "rid": "R375",
+      "done": {
+        "rid": "R375",
+        "evidence": "하위 기준 3/3 verified · 작업 4f952f60 · CLI 적용값은 실행 중 세션 지시로 대조(12-10)",
+        "at": "2026-12-10T06:51:04+00:00"
+      },
+      "reopen_reason": "검토 bf61fa49: 세션 지시 관측만으로 실제 CLI 적용값·우선순위 대조가 충족되는지 불명 → 설정 출처 증거 보강 후 재판정",
+      "gen": 1,
+      "criteria_before": {
+        "구현": {
+          "state": "verified",
+          "evidence": "작업 커밋 4f952f60 (검토 6468f2a4 대응 · R375.md 해당 절)",
+          "at": "2026-12-06T09:55:01+00:00"
+        },
+        "표적시험": {
+          "state": "verified",
+          "evidence": "test_r322_korean_report_scope.py · 커밋 4f952f60 의 격리 게이트 통과(R375.md 해당 절 수치)",
+          "at": "2026-12-06T09:55:02+00:00"
+        },
+        "CLI적용값대조": {
+          "state": "verified",
+          "evidence": "12-10 Claude Code 2.1.341 실행 중 세션 11e374ad: 세션 지시에 적용된 언어 = Korean(«Always respond in Korean») 관측 · 파일 우선순위 local(없음)>project=Korean>user(없음) 의 파일 기준 값과 일치. claude config get 은 값 미반환이라 명령 출력 대조는 아님 · 관측 방법은 세션 지시 확인",
+          "at": "2026-12-10T06:51:03+00:00"
+        }
+      },
+      "at": "2026-12-10T07:15:41+00:00"
+    },
+    {
+      "key": "e238dbbde62ac923",
+      "rid": "R375",
+      "criterion": "3.11수집수_Windows_nodeid대조",
+      "from": {
+        "state": "pending",
+        "evidence": "4eaf4c8d CI(ci-summary): 3.11 rc=1(실패 10·rc3 아님)·수집 2066 = Windows 3.14 수집 2066(통과 2050·실패 0) → 수집 수 일치 · nodeid 단위 대조는 junit 아티팩트 필요로 미완",
+        "at": "2026-12-07T04:47:03+00:00"
+      },
+      "at": "2026-12-10T09:01:58+00:00"
+    },
+    {
+      "key": "16f4499cfa651a27",
+      "rid": "R375",
+      "criterion": "미수집deselected구분_C3원격nodeid",
+      "from": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T13:34:30+00:00"
+      },
+      "at": "2026-12-10T09:01:58+00:00"
+    },
+    {
+      "key": "ed8d259286f83cb6",
+      "rid": "R375",
+      "criterion": "refreshInterval적용",
+      "from": {
+        "state": "external_blocked",
+        "evidence": "상태줄 레이아웃·설정 동결(사용자 결정 2026-10-27 · operational-freeze.md 5조건 외 수정 금지) → 설정 변경은 사용자 동결 해제 결정 대기",
+        "at": "2026-12-06T15:14:30+00:00"
+      },
+      "at": "2026-12-10T09:01:59+00:00"
+    },
+    {
+      "key": "152e78e383eb1a15",
+      "rid": "R375",
+      "criterion": "형상관리동적탐지",
+      "from": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T11:53:13+00:00"
+      },
+      "at": "2026-12-10T09:19:57+00:00"
+    },
+    {
+      "key": "0a40dc55dba103e6",
+      "rid": "R375",
+      "criterion": "동일트리결과재사용",
+      "from": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T15:14:11+00:00"
+      },
+      "at": "2026-12-10T09:19:57+00:00"
+    },
+    {
+      "key": "d65df684fc4ad2fd",
+      "rid": "R375",
+      "criterion": "A실패시B진행C차단",
+      "from": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T15:14:10+00:00"
+      },
+      "at": "2026-12-10T09:19:58+00:00"
+    },
+    {
+      "key": "83ba34cc6468ff39",
+      "rid": "R375",
+      "criterion": "A실패시의존C차단",
+      "from": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T15:14:10+00:00"
+      },
+      "at": "2026-12-10T09:19:59+00:00"
+    },
+    {
+      "key": "83ba34cc6468ff39",
+      "rid": "R375",
+      "criterion": "상태의존성분리",
+      "from": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-06T15:14:10+00:00"
+      },
+      "at": "2026-12-10T09:19:59+00:00"
+    },
+    {
+      "key": "83ba34cc6468ff39",
+      "rid": "R375",
+      "done": {
+        "rid": "R375",
+        "evidence": "기준 3/3 verified · e34d0d26·a0e03b26",
+        "at": "2026-12-10T09:19:59+00:00"
+      },
+      "reopen_reason": "검토 bf61fa49 가 이 묶음의 종결을 원본 실행 기록 확인까지 보류 — 증거만 제출하고 독립 판정 대기 (CLI 가 먼저 닫은 것을 되돌림)",
+      "gen": 1,
+      "criteria_before": {
+        "회귀중독립개발": {
+          "state": "verified",
+          "evidence": "격리 게이트 b0053e95(23:24~23:48 · 1498 passed) 실행 중 메인 작업본에서 소스 수정+표적 시험: 23:40 86202371 시험 강화·역검증 · 23:42 claim 연결+28 passed · 23:45 improvement_db 재검사+31 passed · 23:47 Windows 5회 반복 측정 (12-06 대화 기록 · gate-isolated 실행 표시)",
+          "at": "2026-12-06T15:14:09+00:00"
+        },
+        "상태의존성분리": {
+          "state": "verified",
+          "evidence": "e34d0d26 request-ledger independent_next: 회귀 RUNNING 은 개발 후보 선택을 막지 않고 git add·커밋·병합만 보류 · 실행 불가 사유는 hold-next(a0e03b26)·external_blocked 로 구분 · 실제 기록 12-10 15:06~15:37 회귀 1회 도는 동안 후보 4건 연속 처리(R375.md 4차 표)",
+          "at": "2026-12-10T09:19:59+00:00"
+        },
+        "A실패시의존C차단": {
+          "state": "verified",
+          "evidence": "A 실패 시 C(커밋·push·전파)만 막힘: test_phase20_v10_safety::test_pre_commit_hook_requires_matching_gate_stamp(실패·기록 없음·옛 기록 = 커밋 차단) · test_merge_pin::test_uncommitted_kit_file_is_not_propagated · test_supervisor_queue_r375::test_dependency_waits_until_prerequisite_done · B 진행: test_phase12::test_dag_duplica",
+          "at": "2026-12-10T09:19:59+00:00"
+        }
+      },
+      "at": "2026-12-10T09:20:11+00:00"
+    },
+    {
+      "key": "d65df684fc4ad2fd",
+      "rid": "R375",
+      "done": {
+        "rid": "R375",
+        "evidence": "기준 3/3 verified · 12-10 재실행 30 passed",
+        "at": "2026-12-10T09:19:58+00:00"
+      },
+      "reopen_reason": "검토 bf61fa49 가 이 묶음의 종결을 원본 실행 기록 확인까지 보류 — 증거만 제출하고 독립 판정 대기 (CLI 가 먼저 닫은 것을 되돌림)",
+      "gen": 1,
+      "criteria_before": {
+        "B착수완료시각": {
+          "state": "verified",
+          "evidence": "격리 게이트 b0053e95(23:24~23:48 · 1498 passed) 실행 중 메인 작업본에서 소스 수정+표적 시험: 23:40 86202371 시험 강화·역검증 · 23:42 claim 연결+28 passed · 23:45 improvement_db 재검사+31 passed · 23:47 Windows 5회 반복 측정 (12-06 대화 기록 · gate-isolated 실행 표시)",
+          "at": "2026-12-06T15:14:10+00:00"
+        },
+        "A실패시B진행C차단": {
+          "state": "verified",
+          "evidence": "A 실패 시 C(커밋·push·전파)만 막힘: test_phase20_v10_safety::test_pre_commit_hook_requires_matching_gate_stamp(실패·기록 없음·옛 기록 = 커밋 차단) · test_merge_pin::test_uncommitted_kit_file_is_not_propagated · test_supervisor_queue_r375::test_dependency_waits_until_prerequisite_done · B 진행: test_phase12::test_dag_duplica",
+          "at": "2026-12-10T09:19:58+00:00"
+        },
+        "A결과오염없음": {
+          "state": "verified",
+          "evidence": "gate-isolated 는 시작 시 write-tree 고정 트리를 별도 worktree 에서 시험 · 메인 변경은 결과에 안 섞임(gate-isolated.py 1~12행 계약 · test_gate_isolated 10 passed)",
+          "at": "2026-12-06T15:14:11+00:00"
+        }
+      },
+      "at": "2026-12-10T09:20:12+00:00"
     }
   ],
   "review_items_groups": {
@@ -4209,12 +4428,12 @@
       "at": "2026-12-06T14:13:25+00:00"
     }
   },
-  "p0_streak": 2,
+  "p0_streak": 0,
   "reservations": {
     "R375@0c0ed3991f93955d": "2026-12-07T03:16:18+00:00",
-    "R375@ebd8c22f7646abc9": "2026-12-07T13:52:36+00:00",
-    "R375@ce4fcf092c7f898a": "2026-12-07T13:57:48+00:00",
-    "R375@0faec58ae2ba3de9": "2026-12-08T00:19:54+00:00"
+    "R375@0faec58ae2ba3de9": "2026-12-09T12:37:40+00:00",
+    "R375@ce4fcf092c7f898a": "2026-12-10T00:12:48+00:00",
+    "R375@ebd8c22f7646abc9": "2026-12-10T07:09:14+00:00"
   },
   "review_approvals": [
     {
@@ -4235,5 +4454,60 @@
       "commit": "17af04b3415906af4a488f08707486418211e760",
       "gen": 0
     }
-  ]
+  ],
+  "runnable": [
+    {
+      "id": "R375@ebd8c22f7646abc9",
+      "text": "R375@ebd8c22f7646abc9 (검토 P1) 스케줄링/권한: 우선순위 역전, starvation, 다중 의존, 중복 claim, 설정 조합, 최소 권한 및 정상 작업 오차단을 기존 fixture로 검증. 권한 우회 금지. 설정 조합은 위험 기반 pairwise"
+    },
+    {
+      "id": "R375@ce4fcf092c7f898a",
+      "text": "R375@ce4fcf092c7f898a (검토 P0) 자원: 물리/commit/CPU/프로세스 트리 및 작업별 검증된 peak 기반 동적 병렬도·분할·모델 선택. 미측정은 UNKNOWN, 보수적 admission, 체크포인트와 제한 재시도. 66차 nodeid/dead"
+    },
+    {
+      "id": "R375@0faec58ae2ba3de9",
+      "text": "R375@0faec58ae2ba3de9 (검토 N1) P0 launcher/VS Code 설정/Hook/MCP/Python/캡처/Git/회귀/statusline 실제 소스 및 호출 경로 분석. PID+생성시각+부모/자식+작업 소유권, CPU, working set/pr"
+    },
+    {
+      "id": "R375@0c626a65ae75b2e9",
+      "text": "R375@0c626a65ae75b2e9 (검토 N1) 기존 설치/launcher/VS Code 프로필/kit 전파/설정 manifest 및 실제 소비 경로 분석. 모든 등록 PC 기본 AUTO_DEV: VS Code 경량 프로필(불필요한 확장 기본 OFF, 실제 필수 "
+    },
+    {
+      "id": "R375@78e49824af0f88d5",
+      "text": "R375@78e49824af0f88d5 (검토 N1) P0 기존 모든 statusline/MODS 실행 경로와 배포 템플릿/merge/override 실제 적용값 대조. _cached_cmd 및 간접 spawn의 공통 Windows 창 방지 적용 여부 재현, 입증된 누"
+    },
+    {
+      "id": "R375@544b050ee594a853",
+      "text": "R375@544b050ee594a853 (검토 N1) P0 문맥 품질: 실제 prompt-dispatch.py blob d5967b1f6a73b68d4a9718194ef69c83d240199c:103~147 dedupe, inject_experience.py blob "
+    },
+    {
+      "id": "R375@cfe06603e2b2c977",
+      "text": "R375@cfe06603e2b2c977 (검토 N2) P0 Hook 중복, Python/MCP/headless Chrome/Git/회귀 종료·timeout·취소·재시작·예외 경로 검증 및 입증된 결함 수정. 기존 lock/lease/캐시 재사용. 타 프로세스 강제 종료"
+    },
+    {
+      "id": "R375@fc9d6559024bb150",
+      "text": "R375@fc9d6559024bb150 (검토 N4) 기존 안전장치가 왜 실제 현상을 막지 못했는지 코드 위치·호출 트리·재현 증거로 보고. Windows 실제 창 생성 이벤트/프로세스 트리/오류 로그를 허용된 경량 계측으로 연결하고 관측 누락 명시. 정상 작업, 반복"
+    },
+    {
+      "id": "R375@45d2e0091f89bbd4",
+      "text": "R375@45d2e0091f89bbd4 (검토 N5) 기존 P0 연속성·실시간 상태·관제·비용·CI/CD 과제는 별도 구현하지 말고 위 검증과 연결. 동일 SHA/환경/작업의 성공률·시간·CPU/RAM·토큰·캐시·실패 재시도 전후 비교. 기존 P0 우선, P1/P2는 "
+    },
+    {
+      "id": "R375@72a387afbefc4040",
+      "text": "R375@72a387afbefc4040 (검토 N6) DEV-QUALITY-06: 기존 장단점/보존 대상/영향/합격 기준, 실제 파일·함수·diff, 표적 반례 및 필수 회귀, 실제 실행 PNG 또는 허용 transcript/manifest 제출. 캡처 차단 우회 금지"
+    },
+    {
+      "id": "R375@83a1c38b52ce436f",
+      "text": "R375@83a1c38b52ce436f (검토 N6) DEV-QUALITY-06/VISUAL-EVIDENCE-01: 기존 기능 보존표, 조건별 실제 화면/manifest, 원격 보고 SHA, 3대 실제 적용 증거, 정상/위험/미측정/구버전 ACK/전파 실패/동시 갱신/"
+    },
+    {
+      "id": "R375@ed50aa607f53fc60",
+      "text": "R375@ed50aa607f53fc60 (검토 N2) 실행 가능 P0(개발 연속성/회귀 분리/승인 및 데이터 안전/실제 상태) 우선, 이후 기존 P1/P2 및 오래된 미완료 항목을 의존성·위험·자원·소유권 기준으로 처리. 전체 회귀 중 독립 개발 계속, 관련 작업만 대"
+    }
+  ],
+  "review_items_gen": {
+    "f9a2bb9bac13e648": 1,
+    "83ba34cc6468ff39": 1,
+    "d65df684fc4ad2fd": 1
+  }
 }
