@@ -282,7 +282,7 @@
       "reported_at": "2026-12-10T11:10:24+00:00",
       "reviewed": false,
       "items_sig": "22c65a376014",
-      "report_blob": "a3d15c0ac02de1242ef9c72ca1808d54f4d68b52",
+      "report_blob": "ab16b1110074bbcc8055629736053ab45e6a6d08",
       "report_eps": [
         {
           "path": ".ai-collab/reviews/R375.md",
@@ -293,7 +293,8 @@
       ],
       "answered": {
         ".ai-collab/reviews/R375.md": "2b5d9fa21a4026c455bb5e97247cf6a449b0185f"
-      }
+      },
+      "report_body_updated_at": "2026-12-10T14:47:49+00:00"
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -610,7 +611,7 @@
     ".ai-collab/requests/R354.md": "ebe0383ff95063df29d6d936dc1825f71e17d656",
     ".ai-collab/reviews/R354.md": "a9d3eb202d2a3ae987ee97350da536bbd31675a2",
     ".ai-collab/requests/R375.md": "09e9bedaca3d4b80d91edd429f6a1807616f83db",
-    ".ai-collab/reviews/R375.md": "c986ffb89cb5d68733781aa583658437e44eba74",
+    ".ai-collab/reviews/R375.md": "dded67f993fe7a803eb2c5159085a024d8007c85",
     ".ai-collab/requests/R369.md": "55db4644307af3e59a1d7c19f20792155db4c746",
     ".ai-collab/requests/R371.md": "cf6c4f46e214a966017941d88699c12ff01c1f06",
     ".ai-collab/requests/R366.md": "fe6c1303780d6f02ca226f78411025aa10ea91f3",
@@ -621,7 +622,7 @@
     ".ai-collab/reviews/R371.md": "1c8541f8fe3a2f958b54d1c1f7b8cde1902a00b4",
     ".ai-collab/reviews/R369.md": "c3fc0440f9f804d18e0a30f34098c14a1d2c3dbf"
   },
-  "last_poll_hit": "2026-12-10T11:04:46+00:00",
+  "last_poll_hit": "2026-12-10T14:05:54+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -694,14 +695,6 @@
       "blob": "6e35f5bffa166faa3ef9bba6ca1fb891177b41c1",
       "at": "2026-11-24T05:21:26+00:00",
       "n": 0
-    },
-    ".ai-collab/reviews/R375.md": {
-      "blob": "2b5d9fa21a4026c455bb5e97247cf6a449b0185f",
-      "at": "2026-12-10T11:04:46+00:00",
-      "n": 0,
-      "first": "2026-12-10T11:04:46+00:00",
-      "wh": "553045683c7e7403d26c2abd9e7fc9ee1bb0d4ae",
-      "sid": "a6bcab09a05f"
     }
   },
   "review_items_done": {
@@ -2142,12 +2135,17 @@
       "from": "R375@ce4fcf092c7f898a",
       "to": "R375@ebd8c22f7646abc9",
       "reason": "공정성 슬롯 (일반 P0 연속 3회 뒤 가장 오래 기다린 후보)"
+    },
+    {
+      "at": "2026-12-10T14:06:10+00:00",
+      "from": "R375@ebd8c22f7646abc9",
+      "to": "R375@ce4fcf092c7f898a",
+      "reason": "더 높은 우선순위 도착 (P0 < 이전 P1)"
     }
   ],
   "next_candidate": {
-    "id": "R375@ebd8c22f7646abc9",
-    "since": "2026-12-10T07:09:14+00:00",
-    "fair": true
+    "id": "R375@ce4fcf092c7f898a",
+    "since": "2026-12-10T14:06:10+00:00"
   },
   "claims": {
     "R375@0349bc554e92f631": "2026-12-06T14:51:52+00:00",
@@ -4427,12 +4425,12 @@
       "at": "2026-12-06T14:13:25+00:00"
     }
   },
-  "p0_streak": 0,
+  "p0_streak": 1,
   "reservations": {
     "R375@0c0ed3991f93955d": "2026-12-07T03:16:18+00:00",
     "R375@0faec58ae2ba3de9": "2026-12-09T12:37:40+00:00",
-    "R375@ce4fcf092c7f898a": "2026-12-10T00:12:48+00:00",
-    "R375@ebd8c22f7646abc9": "2026-12-10T07:09:14+00:00"
+    "R375@ebd8c22f7646abc9": "2026-12-10T07:09:14+00:00",
+    "R375@ce4fcf092c7f898a": "2026-12-10T14:06:10+00:00"
   },
   "review_approvals": [
     {
@@ -4455,10 +4453,6 @@
     }
   ],
   "runnable": [
-    {
-      "id": "R375@ebd8c22f7646abc9",
-      "text": "R375@ebd8c22f7646abc9 (검토 P1) 스케줄링/권한: 우선순위 역전, starvation, 다중 의존, 중복 claim, 설정 조합, 최소 권한 및 정상 작업 오차단을 기존 fixture로 검증. 권한 우회 금지. 설정 조합은 위험 기반 pairwise"
-    },
     {
       "id": "R375@ce4fcf092c7f898a",
       "text": "R375@ce4fcf092c7f898a (검토 P0) 자원: 물리/commit/CPU/프로세스 트리 및 작업별 검증된 peak 기반 동적 병렬도·분할·모델 선택. 미측정은 UNKNOWN, 보수적 admission, 체크포인트와 제한 재시도. 66차 nodeid/dead"
@@ -4502,6 +4496,10 @@
     {
       "id": "R375@ed50aa607f53fc60",
       "text": "R375@ed50aa607f53fc60 (검토 N2) 실행 가능 P0(개발 연속성/회귀 분리/승인 및 데이터 안전/실제 상태) 우선, 이후 기존 P1/P2 및 오래된 미완료 항목을 의존성·위험·자원·소유권 기준으로 처리. 전체 회귀 중 독립 개발 계속, 관련 작업만 대"
+    },
+    {
+      "id": "R375@0349bc554e92f631",
+      "text": "R375@0349bc554e92f631 (검토 P0) auto-save-next-actions.py update: 읽기 실패와 빈 파일 분리 및 짧은 재시도는 보존. 그러나 os.replace 실패 후 r+b write/truncate/fsync는 원자성을 잃으며 중간"
     }
   ],
   "review_items_gen": {
