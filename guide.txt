@@ -817,6 +817,9 @@
 - 2026-12-11 R375 0c626a65: setup/modules/03-settings.bat 이 .vscode/settings.json 을 통째 덮던 것 → 이미 있으면 없는 키만 채움(사용자 값 보존 · 읽기 실패면 종전대로 새로 씀 · .bak 유지)
 - 2026-12-11 Q12 시작 속도: 대화에 결과를 넣지 않는 SessionStart 훅 4개(check-workers·install-external-watchdog·deploy-vscode-settings·session-history-db 적재)를 async 로 — 동기 훅 14개가 동시에 bash 를 띄워 최근 10세션 중 8세션이 5초 초과(최대 25초 · 시간 초과로 끊긴 훅 포함)
 - 2026-12-11 R375 ebd8c22f: ORCH_AUTO_CONTINUE 허용값 계약(request-ledger.auto_continue_setting) — 없음·빈 값=켜짐 · 1/true/on/yes=켜짐 · 0/false/off/no=꺼짐 · 그 밖의 값=잘못된 값 → 꺼짐+이유 출력 (종전: «0» 외 아무 값이나 켜짐)
+- 2026-12-11 R375 cfe06603: 자동 pull 훅 잠금 = 주인이 죽었을 때만 회수(15분 회수 제거 · 멈춘 fetch 와 새 회차의 동시 stash·rebase 차단) · 자기 잠금만 지움 · GIT_TERMINAL_PROMPT=0 + 저속 자동 중단 · fetch 180초 기한 / mcp-direct-launch 의 npm 설치·node·claude 재등록 = 기한에 프로세스 트리째 종료(_run_tree · 인자 고정 · 종전 cmd 중계 손자가 통로를 쥐면 기한 2초에도 24초 대기)
+- 2026-12-11 R375 0c626a65: `python .claude/scripts/health-check.py vscode-ext` — VS Code 프로필별 확장을 이 작업 폴더 기준 필요·항상 켜짐·언어팩·테마·미사용 후보로 판정(확장 package.json 언어·activation·glob·의존·묶음 + 기본 제공 언어 · 이름 하드코딩 X · 읽기만 · 끄기는 사용자)
+- 2026-12-11 R375 544b050e: 프롬프트 주입의 «[4중 재사용]» 줄 제거(현재 프롬프트와 무관한 점수 최상위 2건이 같은 줄 2번 · 관련도 주입은 inject_experience) · 추천 줄 구분이 글자 «\n» 으로 들어가던 것 → 실제 줄바꿈
 - 2026-12-11 MODS 띠·상태줄 (사용자 지시): 토큰 80%↑ fast 칸 = 간단히 «[!] /clear» (95%↑ 빨강 · «권장»·«compact 임박» 설명 뺌 — compact 는 자동 compact 가 함) · 상태줄 토큰 줄의 «자동 compact 임박» 문구 뺌 · 띠 캐시 표기 «캐시 사용 / 캐시 미사용» (종전 «살아있음 / 만료됨» · .claude/skills/token-band/hooks/register.tsx · 새 세션부터)
 - 2026-12-11 R375 창 계측 (fc9d6559): consoleless-spawn.jsonl 12건이 전부 «python -c · <string>:1» 이라 누가 띄웠는지 몰랐음 → 호출 위치가 없을 때만 부모 프로세스 이름·명령줄 앞 160자(비밀값 가림)를 parent 로 함께 기록 (_common._parent_cmdline)
 - 2026-12-11 회귀 게이트 제한 (사용자 지시): 고정 40분 → 세션 수 기준 = 40분 + 세션 하나 늘 때마다 20분 (1개 40 · 2개 60 · 3개 80 · 4개 100분 · 상한 240분) · 세션 = 최상위 claude 프로세스 수 (측정 불가 = 40분) · 정본 lib/repair_sandbox.gate_timeout_sec · 값 .claude/config/sandbox-policy.json gate_timeout · REGRESSION_GATE_TIMEOUT_SEC 명시는 그대로 우선

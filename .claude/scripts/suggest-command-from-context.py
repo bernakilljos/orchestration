@@ -80,25 +80,6 @@ def check_thresholds():
             pass  # noqa: BLE001
     return forced
 
-def check_reusable_solutions():
-    """4중 — problem_solutions 재사용 top1 추천"""
-    if not DB.exists(): return []
-    try:
-        c = sqlite3.connect(DB)
-        rows = c.execute(
-            "SELECT problem, solution, reusable_score, category "
-            "FROM problem_solutions "
-            "WHERE verified=1 AND reusable_score>=8 "
-            "ORDER BY reusable_score DESC, ts DESC LIMIT 2"
-        ).fetchall()
-    except Exception:
-        return []
-    out = []
-    for prob, sol, score, cat in rows:
-        prob_s = (prob or "")[:50].replace("\n", " ")
-        sol_s = (sol or "")[:60].replace("\n", " ")
-        out.append(f"[4중 재사용 ★{score} {cat}] 유사 과거: '{prob_s}...' → '{sol_s}...'")
-    return out
 
 def check_external_signals():
     """5중 — git/task/MCP/budget 외부 신호 선제 알림"""
@@ -158,13 +139,13 @@ def main():
 
     top3 = analyze_recent_turns()
     forced = check_thresholds()
-    reusable = check_reusable_solutions()
+    # R375 544b050e (12-11): «4중 재사용» 제거 — 현재 프롬프트와 무관하게 점수 최상위 2건을 «유사 과거» 로 붙였고(같은 문제 2행이면 같은 줄 2번 ·
+    #   해결책 칸이 모델 이름뿐인 행도 그대로) 관련도 기반 주입은 inject_experience(«관련 경험» 블록)가 이미 한다 → 중복 기능 정리
     externals = check_external_signals()
     data = {
         "generated_at": time.time(),
         "top3_from_recent_10turns": top3,
         "forced_modes": forced,
-        "reusable_solutions": reusable,
         "external_signals": externals,
     }
     CACHE.parent.mkdir(parents=True, exist_ok=True)
@@ -184,12 +165,11 @@ def _emit(data):
         parts.append(f"[2중 추천 · 최근 10turn 패턴] {reco}")
     for f in data.get("forced_modes") or []:
         parts.append(f)
-    for r in data.get("reusable_solutions") or []:
-        parts.append(r)
+    # 옛 캐시의 reusable_solutions 는 출력하지 않음 (544b050e · 위 main 주석)
     for s in data.get("external_signals") or []:
         parts.append(s)
     if not parts: return
-    ctx = _sanitize("\\n".join(_sanitize(p) for p in parts))
+    ctx = _sanitize("\n".join(_sanitize(p) for p in parts))   # 544b050e: 종전 "\\n" = 줄바꿈 대신 글자 «\n» 이 문맥에 그대로 들어감
     print(json.dumps({
         "hookSpecificOutput": {
             "hookEventName": "UserPromptSubmit",

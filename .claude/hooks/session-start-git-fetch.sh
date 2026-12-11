@@ -10,7 +10,7 @@
 # 안전장치: push 는 안 함. pull 만.
 # R375 79차 P0 (2026-12-04):
 #   ① 작업 트리 단위 상호 배제 — 두 훅(시작·프롬프트)의 별도 throttle 로는 같은 작업 트리 동시 stash/rebase 를 못 막았다 →
-#      git 디렉터리의 auto-pull.lock (mkdir 원자 생성 · pid 기록 · 주인이 죽었거나 15분 지나면 회수) · 잡혀 있으면 이번 회차 건너뜀
+#      git 디렉터리의 auto-pull.lock (mkdir 원자 생성 · pid 기록 · 주인이 죽었을 때만 회수 · 12-11 cfe06603: 15분 회수 제거) · 잡혀 있으면 이번 회차 건너뜀
 #   ② 사용자 변경 손실 0 — 스테이징된 변경이 있거나 merge·rebase·cherry-pick 진행 중이면 자동 pull 하지 않음 (종전 stash pop 에
 #      --index 가 없어 스테이징이 풀렸다) · stash 는 이번 회차 메시지로 자기 것만 찾아 그 ref 를 --index 로 복원 · 복원 실패 = stash 보존 + 알림
 #   ③ 알림 원자 인계 — 백그라운드는 알림을 이벤트마다 별도 파일(git-fetch-notice.d/*.txt · 임시 이름에 쓴 뒤 이름 바꿈)로 남기고,
@@ -67,7 +67,9 @@ cd "$PROJECT_DIR" 2>/dev/null || exit 0
   if ! mkdir "$LOCK" 2>/dev/null; then
     OWNER=$(cat "$LOCK/pid" 2>/dev/null)
     LAGE=$(( NOW - $(stat -c %Y "$LOCK" 2>/dev/null || echo "$NOW") ))
-    if { [ -n "$OWNER" ] && ! kill -0 "$OWNER" 2>/dev/null; } || [ "$LAGE" -gt 900 ]; then
+    # R375 cfe06603 (12-11): 종전 «15분 지나면 회수» 는 주인이 살아 있어도(fetch 가 멈춘 채) 잠금을 뺏어 같은 작업 트리에서
+    #   stash·rebase 가 동시에 돌 수 있었다 → 주인이 죽었을 때만 회수 · pid 를 쓰기 전에 죽은 경우(pid 없음)만 나이로 판단(60초)
+    if { [ -n "$OWNER" ] && ! kill -0 "$OWNER" 2>/dev/null; } || { [ -z "$OWNER" ] && [ "$LAGE" -gt 60 ]; }; then
       rm -rf "$LOCK" 2>/dev/null
       mkdir "$LOCK" 2>/dev/null || { echo "[$TS] SKIP_LOCKED${TAG:+ $TAG} 다른 자동 pull 진행 중" >> "$LOG"; exit 0; }
     else
@@ -76,10 +78,13 @@ cd "$PROJECT_DIR" 2>/dev/null || exit 0
     fi
   fi
   echo "$BASHPID" > "$LOCK/pid" 2>/dev/null
-  trap 'rm -rf "$LOCK" 2>/dev/null' EXIT
+  trap '[ "$(cat "$LOCK/pid" 2>/dev/null)" = "$BASHPID" ] && rm -rf "$LOCK" 2>/dev/null' EXIT   # 자기 잠금만 지움 (cfe06603)
+  # 네트워크 정지 대비 (cfe06603): 인증 창 대기 X · 1분 동안 초당 1KB 미만이면 git 이 스스로 중단 (rebase 도중 강제 종료하지 않게 kill 대신 이 방식)
+  export GIT_TERMINAL_PROMPT=0
+  NETCFG="-c http.lowSpeedLimit=1000 -c http.lowSpeedTime=60"
 
   # R589 리뷰 1번 (11-25): fetch 실패·브랜치 미확인·역사 불일치를 «뒤처짐 0 = 정상 무변경» 과 구별해 기록한다
-  if ! git fetch origin 2>/dev/null; then
+  if ! timeout 180 git $NETCFG fetch origin 2>/dev/null; then
     echo "[$TS] FETCH_FAIL${TAG:+ $TAG} origin fetch 실패 — 비교 안 함 (다음 주기 재시도)" >> "$LOG"
     exit 0
   fi
@@ -166,7 +171,7 @@ cd "$PROJECT_DIR" 2>/dev/null || exit 0
     fi
   fi
 
-  if git pull --rebase origin "${REF#origin/}" >/dev/null 2>&1; then
+  if git $NETCFG pull --rebase origin "${REF#origin/}" >/dev/null 2>&1; then
     PULL_RC=0
   else
     # conflict 또는 rebase 실패

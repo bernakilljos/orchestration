@@ -129,6 +129,35 @@ def entry_file(base: Path, name: str):
     return f if f.is_file() else None
 
 
+def _kill_tree(p) -> None:
+    """띄운 프로세스와 그 하위 전부 종료 (Windows = taskkill /T · 그 밖 = 직계 kill) — probe·_run_tree 공용."""
+    try:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)], capture_output=True, creationflags=NOWIN, timeout=15)
+        else:
+            p.kill()
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _run_tree(argv: list, timeout: float, cwd=None) -> subprocess.CompletedProcess:
+    """R375 cfe06603 (12-11): subprocess.run(timeout) 은 기한이 지나면 직계(cmd.exe)만 죽이고, Windows 에선 이어서 communicate()
+    를 기한 없이 다시 부른다 → npm.cmd 아래 손자 node 가 출력 통로를 쥐고 있으면 기한이 무효(무한 대기) · 손자도 남음.
+    여기선 기한이 지나면 트리째 종료하고 짧게만 더 기다린 뒤 TimeoutExpired 를 그대로 올린다 (호출자는 실패로 기록)."""
+    p = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=cwd,
+                         text=True, encoding="utf-8", errors="replace", creationflags=NOWIN)   # 인자 고정 (호출자가 창 플래그를 넣을 수 없게)
+    try:
+        out, err = p.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        _kill_tree(p)
+        try:
+            p.communicate(timeout=10)
+        except subprocess.TimeoutExpired:
+            pass
+        raise
+    return subprocess.CompletedProcess(argv, p.returncode, out, err)
+
+
 def npm_install(base: Path, specs: list) -> bool:
     npm = shutil.which("npm.cmd") or shutil.which("npm")
     if not npm:
@@ -138,8 +167,8 @@ def npm_install(base: Path, specs: list) -> bool:
     if not (base / "package.json").exists():
         (base / "package.json").write_text('{"name":"orca-mcp","private":true}\n', encoding="utf-8")
     try:
-        p = subprocess.run([npm, "install", "--prefix", str(base), "--no-audit", "--no-fund", "--loglevel=error", *specs],
-                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600, creationflags=NOWIN)
+        p = _run_tree([npm, "install", "--prefix", str(base), "--no-audit", "--no-fund", "--loglevel=error", *specs],
+                      600)
     except Exception as e:  # noqa: BLE001
         log("npm install 실패: %s" % e)
         return False
@@ -180,13 +209,7 @@ def probe(cmd: list, env: dict | None, timeout: float = 30.0) -> bool:
     th = threading.Thread(target=rd, daemon=True)
     th.start()
     th.join(timeout)
-    try:
-        if os.name == "nt":
-            subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)], capture_output=True, creationflags=NOWIN, timeout=15)
-        else:
-            p.kill()
-    except Exception:  # noqa: BLE001
-        pass
+    _kill_tree(p)
     return ok["v"]
 
 
@@ -196,8 +219,7 @@ def real_node():
     if not n:
         return None
     try:
-        p = subprocess.run([n, "-p", "process.execPath"], capture_output=True, text=True, encoding="utf-8", errors="replace",
-                           timeout=30, creationflags=NOWIN, stdin=subprocess.DEVNULL)
+        p = _run_tree([n, "-p", "process.execPath"], 30)
         real = (p.stdout or "").strip().splitlines()[-1] if p.returncode == 0 and (p.stdout or "").strip() else ""
     except Exception:  # noqa: BLE001
         real = ""
@@ -250,10 +272,9 @@ def reregister(name: str, new: dict, scope: str = "user") -> bool:
     if not cli:
         log("claude CLI 없음 — %s 재등록 못 함" % name)
         return False
-    kw = dict(capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120, creationflags=NOWIN, stdin=subprocess.DEVNULL)
     cwd = os.environ.get("CLAUDE_PROJECT_DIR") or str(ROOT)   # local 범위는 저장소 폴더 기준
-    r1 = subprocess.run([cli, "mcp", "remove", name, "-s", scope], cwd=cwd, **kw)
-    r2 = subprocess.run([cli, "mcp", "add-json", name, json.dumps(new, ensure_ascii=False), "-s", scope], cwd=cwd, **kw)
+    r1 = _run_tree([cli, "mcp", "remove", name, "-s", scope], 120, cwd=cwd)   # claude.cmd 중계여도 기한 = 트리째 (cfe06603)
+    r2 = _run_tree([cli, "mcp", "add-json", name, json.dumps(new, ensure_ascii=False), "-s", scope], 120, cwd=cwd)
     if r2.returncode != 0:
         log("%s add-json 실패 rc=%s %s · remove rc=%s" % (name, r2.returncode, (r2.stderr or r2.stdout)[-300:], r1.returncode))
         return False
