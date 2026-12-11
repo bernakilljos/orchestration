@@ -17,10 +17,39 @@ except Exception: pass" 2>/dev/null)
 [ -z "$CMD" ] && CMD=$(echo "$INPUT" | grep -o '"command"[[:space:]]*:[[:space:]]*"[^"]*"' | head -1 | sed 's/.*"command"[[:space:]]*:[[:space:]]*"//;s/"$//' 2>/dev/null || echo "")
 
 # git commit 아니면 skip
-echo "$CMD" | grep -qE 'git\s+commit' || exit 0
+# R396: 'git -C <폴더> commit' 은 종전 'git\s+commit' 에 안 걸려 검사를 통째로 건너뛰었다 (파이썬 판정과 불일치) → 옵션 허용
+echo "$CMD" | grep -qE 'git(\s+(-[Cc]\s+("[^"]*"|'"'"'[^'"'"']*'"'"'|\S+)|--[A-Za-z-]+(=\S+)?))*\s+commit' || exit 0
 
 PROJECT_DIR="${CLAUDE_PROJECT_DIR:-$(pwd)}"
 cd "$PROJECT_DIR" || exit 0
+
+# R396 (2026-11-30): 'cd <다른 저장소> && git commit' · 'git -C <다른 저장소> commit' 도 kit 저장소의 스테이징·회귀 기록으로
+#   판정해, kit 에 남은 회귀(무관한 작업)가 다른 저장소(INotification) 커밋을 막았다 → 실제 커밋하는 저장소 기준으로 검사한다.
+#   그 저장소에 회귀 게이트가 있으면 그 저장소의 게이트 기록을 요구한다 (검사 생략 아님).
+COMMIT_DIR=$(printf '%s' "$CMD" | python -X utf8 -c "import re,sys
+c=sys.stdin.read()
+A=r'(?:\"[^\"]*\"|\'[^\']*\'|[^\s;&|]+)'
+m=re.search(r'git(?:\.exe)?((?:\s+(?:-[Cc]\s+'+A+r'|--[\w-]+(?:=\S+)?))*)\s+commit(?![\w-])',c)
+if not m: sys.exit()
+strip=lambda s:s.strip().strip('\"').strip(\"'\")
+gc=re.findall(r'-C\s+('+A+')',m.group(1))
+if gc: print(strip(gc[-1])); sys.exit()
+cds=re.findall(r'(?:^|[;&|(\n])\s*cd\s+(\"[^\"]+\"|\'[^\']+\'|[^\s;&|]+)',c[:m.start()])
+if cds: print(strip(cds[-1]))" 2>/dev/null)
+# 명령에 경로가 없으면 훅 입력의 현재 작업 폴더(cwd · Claude Code 공통 입력 필드)가 커밋 위치
+if [ -z "$COMMIT_DIR" ]; then
+  COMMIT_DIR=$(printf '%s' "$INPUT" | python -X utf8 -c "import json,sys
+try: print(json.load(sys.stdin).get('cwd') or '')
+except Exception: pass" 2>/dev/null)
+fi
+if [ -n "$COMMIT_DIR" ]; then
+  KIT_TOP=$(git rev-parse --show-toplevel 2>/dev/null)
+  COMMIT_TOP=$(git -C "$COMMIT_DIR" rev-parse --show-toplevel 2>/dev/null)
+  if [ -n "$COMMIT_TOP" ] && [ "$COMMIT_TOP" != "$KIT_TOP" ]; then
+    PROJECT_DIR="$COMMIT_TOP"
+    cd "$PROJECT_DIR" || exit 0
+  fi
+fi
 
 # R375 641ed5fa: 보고서 전용 커밋이 별도 인덱스(`GIT_INDEX_FILE=<경로> git commit …`)를 쓰면 그 인덱스로 판정한다 —
 #   기본 인덱스에 올라 있는 무관한 코드·만료된 게이트 기록 때문에 보고서 게시가 막히던 교착 (12-06 23:30 실측).

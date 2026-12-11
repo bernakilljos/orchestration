@@ -65,3 +65,40 @@ def _sh_reaches_staged_check(script, cmd):
 def test_sh_keeps_command_after_quotes():
     for script in ("pre-commit-full-check.sh", "pre-commit-infra-check.sh"):
         assert _sh_reaches_staged_check(script, CMD), script
+
+
+# R396 (2026-11-30): 'cd <다른 저장소> && git commit' 이 kit 저장소의 스테이징·회귀 기록으로 판정돼
+#   kit 의 무관한 회귀가 INotification 커밋을 막았다 → 실제 커밋 저장소로 옮겨 검사하는지 본다.
+def _full_check_trace(cmd):
+    root = Path(__file__).resolve().parents[3]
+    inp = json.dumps({"tool_name": "Bash", "tool_input": {"command": cmd}})
+    r = subprocess.run([_common.bash_exe(), "-x", str(root / ".claude" / "hooks" / "pre-commit-full-check.sh")], input=inp,
+                       capture_output=True, text=True, encoding="utf-8", errors="replace",
+                       env={**__import__("os").environ, "CLAUDE_PROJECT_DIR": str(root)}, timeout=60)
+    return r
+
+
+def _project_dirs(trace):
+    return [l.split("PROJECT_DIR=", 1)[1].strip().strip("'\"") for l in trace.splitlines() if l.startswith("+ PROJECT_DIR=")]
+
+
+def test_full_check_uses_repo_of_cd_or_dash_c(tmp_path):
+    other = tmp_path / "other repo"
+    other.mkdir()
+    subprocess.run(["git", "init", "-q", str(other)], check=True)
+    top = subprocess.run(["git", "-C", str(other), "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip()
+    p = str(other).replace("\\", "/")
+    for cmd in ('cd "%s" && git commit -m x' % p, 'git -C "%s" commit -m x' % p, "cd /x; cd '%s'; git commit -q -m x" % p):
+        r = _full_check_trace(cmd)
+        assert top in _project_dirs(r.stderr), cmd
+        assert r.returncode == 0, (cmd, r.stdout)   # 다른 저장소에 게이트·kit 표식 없음 → kit 회귀로 막지 않음
+    # 명령에 경로가 없으면 훅 입력의 cwd (세션 작업 폴더) 기준
+    root = Path(__file__).resolve().parents[3]
+    inp = json.dumps({"tool_name": "Bash", "cwd": str(other), "tool_input": {"command": "git commit -m x"}})
+    r = subprocess.run([_common.bash_exe(), "-x", str(root / ".claude" / "hooks" / "pre-commit-full-check.sh")], input=inp,
+                       capture_output=True, text=True, encoding="utf-8", errors="replace",
+                       env={**__import__("os").environ, "CLAUDE_PROJECT_DIR": str(root)}, timeout=60)
+    assert top in _project_dirs(r.stderr)
+    # 같은 저장소(kit) 커밋은 그대로 kit 기준
+    kit = _full_check_trace("git commit -m x").stderr
+    assert top not in _project_dirs(kit)

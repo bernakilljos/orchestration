@@ -1783,6 +1783,69 @@ def fresh_source_env(cwd) -> Dict[str, str]:
     return {"PYTHONPYCACHEPREFIX": prefix}
 
 
+def _maven_modules(cwd: Path) -> List[str]:
+    """R396 (2026-11-30): pytest 시험이 없는 Java(Maven) 저장소(INotification)는 게이트가 '시험 폴더 없음' 으로 막혀
+    커밋이 불가능했다 → src/test 가 있는 pom.xml 모듈(루트·1·2단계)을 시험 대상으로 삼는다."""
+    mods = []
+    for pom in (cwd / "pom.xml", *sorted(cwd.glob("*/pom.xml")), *sorted(cwd.glob("*/*/pom.xml"))):
+        if pom.is_file() and (pom.parent / "src" / "test").is_dir():
+            rel = pom.parent.relative_to(cwd).as_posix()
+            mods.append("." if rel in ("", ".") else rel)
+    return mods
+
+
+def _find_mvn(cwd: Path, mod: Path) -> Optional[str]:
+    """mvnw(프로젝트 래퍼) → PATH 의 mvn → 사용자 ~/.m2 래퍼 배포본 (경로 하드코딩 없이 동적 검색)."""
+    import shutil as _sh
+    win = os.name == "nt"
+    for d in (mod, cwd):
+        for n in (("mvnw.cmd", "mvnw") if win else ("mvnw",)):
+            if (d / n).is_file():
+                return str(d / n)
+    found = _sh.which("mvn")
+    if found:
+        return found
+    dists = sorted((Path.home() / ".m2" / "wrapper" / "dists").glob("apache-maven-*/*/apache-maven-*/bin/" + ("mvn.cmd" if win else "mvn")))
+    return str(dists[-1]) if dists else None
+
+
+def _maven_failures(cwd: Path, mods: List[str], timeout: int):
+    """(실패 시험 집합 'module::Class::method', 요약, rc) — rc 0 통과 · 1 시험 실패 · 2 실행 오류(빌드 실패·mvn 없음)."""
+    import xml.etree.ElementTree as ET
+    fails, total, notes = set(), 0, []
+    for m in mods:
+        mod = cwd / m
+        mvn = _find_mvn(cwd, mod)
+        if not mvn:
+            return set(), "Maven 실행기(mvnw·mvn·~/.m2 래퍼)를 찾지 못함", 2
+        rep = mod / "target" / "surefire-reports"
+        for old in rep.glob("TEST-*.xml") if rep.is_dir() else []:
+            try:
+                old.unlink()   # 지난 실행 결과가 남아 통과로 세지지 않게
+            except OSError:
+                pass
+        r = subprocess.run([mvn, "-B", "-q", "test"], cwd=str(mod), capture_output=True, text=True, stdin=subprocess.DEVNULL,
+                           encoding="utf-8", errors="replace", timeout=timeout, shell=mvn.lower().endswith(".cmd"))
+        mod_total = 0
+        for x in sorted(rep.glob("TEST-*.xml")) if rep.is_dir() else []:
+            try:
+                root = ET.parse(str(x)).getroot()
+            except ET.ParseError:
+                continue
+            for tc in root.iter("testcase"):
+                mod_total += 1
+                if tc.find("failure") is not None or tc.find("error") is not None:
+                    fails.add("%s::%s::%s" % (m, tc.get("classname"), tc.get("name")))
+        total += mod_total
+        if r.returncode != 0 and mod_total == 0:
+            tail = (r.stdout + r.stderr).strip().splitlines()[-3:]
+            return fails, "%s: mvn test rc=%s · 시험 결과 없음 — %s" % (m, r.returncode, " / ".join(tail)[:300]), 2
+        notes.append("%s %d" % (m, mod_total))
+    if total == 0:
+        return fails, "Maven 시험 0건 수집", 5
+    return fails, "maven %d passed, %d failed (%s)" % (total - len(fails), len(fails), " · ".join(notes)), (1 if fails else 0)
+
+
 GATE_PARALLEL_MIN_FILES = 20   # 이보다 작은 묶음은 일꾼 준비 시간이 더 커서 직렬
 
 
@@ -2196,18 +2259,37 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
         res["tests"] = tests
         res["runners_not_run"] = runners
         res["same_pattern"] = same_pattern_candidates(cwd, limit=10)
-        mem_block = _wait_memory_for_heavy(res) if (sel["full"] and tests and not dirty) else None
+        mvn_mods = _maven_modules(cwd) if (not tests and not dirty) else []
+        mem_block = _wait_memory_for_heavy(res) if (((sel["full"] and tests) or mvn_mods) and not dirty) else None
         # 사용자 지시 2026-12-02: 보류 사유가 «예상 최대 사용량보다 여유 부족»(90% 미만)이면 보류 대신 분할 실행 · 90%+·절대 여유 부족은 보류 유지
         chunk_need = None
-        if (mem_block and tests and isinstance(res.get("memory_wait"), dict)
+        if (mem_block and tests and not mvn_mods and isinstance(res.get("memory_wait"), dict)
                 and "예상 최대 사용량" in str(res["memory_wait"].get("reason", ""))
                 and os.environ.get("REGRESSION_GATE_NO_CHUNK") != "1"):
             chunk_need = _gate_mem_need(res.get("memory_history"))[0]
             res["memory_wait"]["action"] = "분할 실행으로 전환 (보류 대신)"
             mem_block = None
-        if sel["full"] and not tests and not dirty:
+        if sel["full"] and not tests and not dirty and not mvn_mods:
             res["status"] = "blocked"
             res["reason"] = "전체 회귀가 필요하지만 실행할 시험 폴더를 찾지 못함 (pytest.ini testpaths 확인)"
+        elif mvn_mods and not mem_block:
+            # R396: Maven 저장소 — 모듈 전체 시험 (기준선 비교 없이 실패 = 차단 · 보수적)
+            res["tests"] = ["maven:" + m for m in mvn_mods]
+            try:
+                fails, summary, rc = _maven_failures(cwd, mvn_mods, timeout)
+            except subprocess.TimeoutExpired:
+                fails, summary, rc = set(), "시간 초과 %ds" % timeout, 2
+            res["summary"] = summary
+            res["failures"] = sorted(fails)
+            if rc == 0:
+                res["status"] = "pass"
+            elif rc == 1:
+                res["status"] = "regression"
+                res["new_failures"] = sorted(fails)
+                res["reason"] = "Maven 시험 실패 (기준선 비교 없음 — 실패는 모두 차단)"
+            else:
+                res["status"] = "blocked"
+                res["reason"] = summary
         elif mem_block:
             res["status"] = "blocked"
             res["reason"] = mem_block
