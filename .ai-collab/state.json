@@ -612,7 +612,7 @@
     ".ai-collab/reviews/R371.md": "1c8541f8fe3a2f958b54d1c1f7b8cde1902a00b4",
     ".ai-collab/reviews/R369.md": "c3fc0440f9f804d18e0a30f34098c14a1d2c3dbf"
   },
-  "last_poll_hit": "2026-12-11T08:04:59+00:00",
+  "last_poll_hit": "2026-12-11T16:03:12+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -685,6 +685,14 @@
       "blob": "6e35f5bffa166faa3ef9bba6ca1fb891177b41c1",
       "at": "2026-11-24T05:21:26+00:00",
       "n": 0
+    },
+    ".ai-collab/reviews/R375.md": {
+      "blob": "d5df90915230afa3750d5444220d71badaec9165",
+      "at": "2026-12-11T16:03:12+00:00",
+      "n": 1,
+      "first": "2026-12-11T15:41:56+00:00",
+      "wh": "0aab45c686c2acf479b726c8c2722a6812f499f9",
+      "sid": "fbe670f06d89"
     }
   },
   "review_items_done": {
@@ -2209,12 +2217,17 @@
       "from": "R375@ce4fcf092c7f898a",
       "to": "R375@ebd8c22f7646abc9",
       "reason": "공정성 슬롯 (일반 P0 연속 3회 뒤 가장 오래 기다린 후보)"
+    },
+    {
+      "at": "2026-12-11T15:42:07+00:00",
+      "from": "R375@ebd8c22f7646abc9",
+      "to": "R375@ce4fcf092c7f898a",
+      "reason": "더 높은 우선순위 도착 (P0 < 이전 P1)"
     }
   ],
   "next_candidate": {
-    "id": "R375@ebd8c22f7646abc9",
-    "since": "2026-12-11T09:37:20+00:00",
-    "fair": true
+    "id": "R375@ce4fcf092c7f898a",
+    "since": "2026-12-11T15:42:07+00:00"
   },
   "claims": {
     "R375@0349bc554e92f631": "2026-12-06T14:51:52+00:00",
@@ -4544,12 +4557,12 @@
       "at": "2026-12-06T14:13:25+00:00"
     }
   },
-  "p0_streak": 0,
+  "p0_streak": 1,
   "reservations": {
     "R375@0c0ed3991f93955d": "2026-12-07T03:16:18+00:00",
     "R375@0faec58ae2ba3de9": "2026-12-10T20:11:02+00:00",
-    "R375@ce4fcf092c7f898a": "2026-12-11T03:32:44+00:00",
-    "R375@ebd8c22f7646abc9": "2026-12-11T09:37:20+00:00"
+    "R375@ebd8c22f7646abc9": "2026-12-11T09:37:20+00:00",
+    "R375@ce4fcf092c7f898a": "2026-12-11T15:42:07+00:00"
   },
   "review_approvals": [
     {
@@ -4590,10 +4603,6 @@
     }
   ],
   "runnable": [
-    {
-      "id": "R375@ebd8c22f7646abc9",
-      "text": "R375@ebd8c22f7646abc9 (검토 P1) 스케줄링/권한: 우선순위 역전, starvation, 다중 의존, 중복 claim, 설정 조합, 최소 권한 및 정상 작업 오차단을 기존 fixture로 검증. 권한 우회 금지. 설정 조합은 위험 기반 pairwise"
-    },
     {
       "id": "R375@ce4fcf092c7f898a",
       "text": "R375@ce4fcf092c7f898a (검토 P0) 자원: 물리/commit/CPU/프로세스 트리 및 작업별 검증된 peak 기반 동적 병렬도·분할·모델 선택. 미측정은 UNKNOWN, 보수적 admission, 체크포인트와 제한 재시도. 66차 nodeid/dead"
@@ -4637,6 +4646,10 @@
     {
       "id": "R375@476974b7b11dbac7",
       "text": "R375@476974b7b11dbac7 (검토 P0) 4 기존 lib/state_db.py bounded_insert/spool/replay/drain 및 모든 쓰기 호출 경로 전수 대조 후 기존 영속 스풀을 재사용해 FIFO+논리적 single writer+ACK 계"
+    },
+    {
+      "id": "R375@c72fa64516d3412e",
+      "text": "R375@c72fa64516d3412e (검토 P0) 641ed5fa: pre-commit-full-check.sh는 인덱스 경로의 큰따옴표/공백을 허용하지만 secret-scan.sh는 CMD를 첫 큰따옴표에서 자르고 공백 경로를 제외하며 tool/secret_sca"
     }
   ],
   "review_items_gen": {
