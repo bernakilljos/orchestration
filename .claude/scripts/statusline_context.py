@@ -1454,29 +1454,30 @@ def _ahead_count(cwd: str) -> int:
     return 0
 
 
-def _get_claude_account() -> str:
-    r"""Claude 로그인 계정 이메일 · CLAUDE_CONFIG_DIR(지정 시 그 폴더 안 .claude.json) 또는 ~\.claude.json 에서 읽기.
-    계정 없음·읽기 실패 = «계정 미확인» (추측·폴백 금지)."""
-    try:
-        cfg_dir = os.environ.get("CLAUDE_CONFIG_DIR")
-        if cfg_dir:
-            # CLAUDE_CONFIG_DIR 지정 시 그 폴더 안 .claude.json
-            config_file = os.path.join(cfg_dir, ".claude.json")
-        else:
-            # 기본: ~\.claude.json (홈 바로 아래)
-            config_file = os.path.join(os.path.expanduser("~"), ".claude.json")
+_ACCT_CACHE: dict = {}
 
-        if os.path.exists(config_file):
-            with open(config_file, "r", encoding="utf-8") as f:
-                cfg = json.load(f)
-            account = cfg.get("oauthAccount", {})
-            if isinstance(account, dict):
-                email = account.get("emailAddress")
-                if email:
-                    return email
+
+def _get_claude_account() -> str:
+    r"""Claude 로그인 계정 이메일 — 계정 파일 위치는 정본 claude_env.user_json() (CLAUDE_CONFIG_DIR 지정 시 그 안 .claude.json · 아니면 홈의 .claude.json).
+    파일 수정 시각이 같으면 다시 읽지 않음 (계정 파일은 크고 렌더마다 읽으면 느림). 계정 없음·읽기 실패 = «미확인» (추측·폴백 금지)."""
+    try:
+        try:
+            import claude_env
+            config_file = str(claude_env.user_json())
+        except Exception:  # noqa: BLE001 — 정본을 못 불러오면 같은 규칙으로
+            d = os.environ.get("CLAUDE_CONFIG_DIR")
+            config_file = os.path.join(d, ".claude.json") if d else os.path.join(os.path.expanduser("~"), ".claude.json")
+        mt = os.path.getmtime(config_file)
+        if _ACCT_CACHE.get("key") == (config_file, mt):
+            return _ACCT_CACHE["v"]
+        with open(config_file, "r", encoding="utf-8") as f:
+            account = (json.load(f) or {}).get("oauthAccount", {})
+        email = account.get("emailAddress") if isinstance(account, dict) else None
+        v = email if email else "미확인"
+        _ACCT_CACHE.update(key=(config_file, mt), v=v)
+        return v
     except Exception:  # noqa: BLE001
-        pass
-    return "계정 미확인"
+        return "미확인"
 
 
 def _band_hw(cwd: str) -> str:
@@ -1545,8 +1546,7 @@ def _band_hw(cwd: str) -> str:
     # 사용자 «%도 나와야지»: 비율(색) + 사용/전체 총량
     parts = [cpu_s, "RAM \x1b[%sm%d%%\x1b[0m\x1b[90m(%s/%sGB)\x1b[0m" % (col(ram), round(ram), gb(vm.used), gb(vm.total))]
     parts += ["%s \x1b[%sm%d%%\x1b[0m\x1b[90m(%s/%sGB)\x1b[0m" % (name, col(pct), round(pct), gb(used), gb(total)) for name, used, total, pct in disks]
-    acct = _get_claude_account()
-    return " · ".join(parts) + f" | {acct}"
+    return " · ".join(parts)   # 12-11 사용자 지시: 계정은 비용 줄 «계정(…)» 로 옮김
 
 
 def _band_hw_cached(cwd: str) -> str:
@@ -1600,9 +1600,7 @@ def render(tokens: int, limit: int, exact_model: bool, no_usage: bool) -> str:
         _tc = "\x1b[32m"
     _tr = "\x1b[0m"
     line = f"{_tc}{bar} {pct:.0f}%{q} ({tok_s}/{lim_s}{q}){_tr}"
-    if pct >= 95:
-        line += " · [!] 자동 compact 임박 (끝났으면 /clear)"
-    elif pct >= 80:
+    if pct >= 80:   # 12-11 사용자 지시: «자동 compact 임박» 문구 뺌 — compact 는 자동 compact 가 알아서 함 · 끝났으면 /clear 안내만
         line += " · 작업 끝나면 /clear"
     elif pct >= 70:
         line += " · 주의"
@@ -2507,12 +2505,14 @@ def extra_gauges(cwd, data=None):
         #   (statusline_context.py 의 monthly_cost(cwd) 참고). 그래서 창마다 값이 다르다 —
         #   lottoclaude 는 9월 $2,306, orchestration_v1 은 같은 날 $14. 둘 다 맞는 값인데
         #   라벨이 없어서 계정 전체 청구액으로 읽혔다. 범위를 적어 둔다.
-        # §81: 월·연은 이 프로젝트 대화 기록으로 계산한 추정 (실제 청구액 아님) · 환율 기본값이면 표시
-        _fx = "" if os.environ.get("USD_KRW_RATE") else " · 환율 1350 기본"
+        # §81: 월·연은 이 프로젝트 대화 기록으로 계산한 추정 (실제 청구액 아님)
+        # 12-11 사용자 지시: 순서 = 계정 · 세션 · N월 · 연간 · 환율 · «추정» 글자 뺌 (산식은 위 주석·cost_estimates 그대로) ·
+        #   계정은 하드웨어 띠에서 이 줄로 «계정(…)» · 환율 = 적용 중인 값 «환율(1,350)» («기본» 글자 뺌)
         line3 = (
+            f"계정({_get_claude_account()}) · "
             f"세션 ${_SESSION_COST:,.2f} ({_krw(_SESSION_COST)}) · "
-            f"{cur_m}월 추정 ${monthly:,.2f} ({_krw(monthly)}) · "
-            f"연간 추정 ${yearly:,.2f} ({_krw(yearly)}){_basis}{_fx}"
+            f"{cur_m}월 ${monthly:,.2f} ({_krw(monthly)}) · "
+            f"연간 ${yearly:,.2f} ({_krw(yearly)}){_basis} · 환율({rate:,.0f})"
         )
     else:
         line3 = ""
@@ -2642,8 +2642,7 @@ def extra_gauges(cwd, data=None):
 
     # fast 추천 뱃지 — 주간·세션·토큰 모두 반영 (2026-10-26 사용자 재지시 "fast on 인데 세션 74%")
     # ★기준 (2026-10-26 roll-forward · 과거 a6e4c83 번복 사유: 세션 74% 에서 ON 이 체감상 틀림):
-    #   토큰 ≥95%  → [!!] /clear 권장 (작업 끝났으면 즉시)
-    #   토큰 ≥80%  → [!]  /clear 권장 (compact 임박)
+    #   토큰 ≥80%  → [!] /clear (12-11 사용자 지시: 권장·임박 설명 뺌 · 95%↑ 빨강 · compact 는 자동 compact)
     #   주간 ≥80%  → [!!] fast OFF (주간 budget)
     #   세션 ≥70%  → fast OFF (세션 quota 임박)   ← 2026-10-26 추가
     #   주간 ≥50%  → fast OFF (주간 보호)
@@ -2666,10 +2665,8 @@ def extra_gauges(cwd, data=None):
             _fo = False
         if _fo:
             fast_badge = "\033[1;32mfast ON (오늘 예외 · 조건 없음)\033[0m"
-        elif _tp >= 95:
-            fast_badge = (f"{_RED}[!!] /clear 권장 (토큰 {_tp:.0f}% · 작업 끝났으면 즉시){_RST}")
-        elif _tp >= 80:
-            fast_badge = (f"{_YEL}[!] /clear 권장 (토큰 {_tp:.0f}% · compact 임박){_RST}")
+        elif _tp >= 80:   # 12-11 사용자 지시: 토큰이 차면 간단히 «[!] /clear» 만 (권장·임박 설명 X · compact 는 자동 compact 가 알아서) · 95%↑ 는 빨강
+            fast_badge = (f"{_RED if _tp >= 95 else _YEL}[!] /clear{_RST}")
         elif not rl:
             fast_badge = ""   # §81 사용량을 모르면 권고도 하지 않는다 (종전: 0% 로 보고 fast ON)
         elif _wp >= 80:
