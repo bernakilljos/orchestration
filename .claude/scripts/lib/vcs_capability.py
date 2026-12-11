@@ -281,13 +281,14 @@ def last_edit_at(root, session: str, rel: str) -> Optional[str]:
     try:
         c = sqlite3.connect("file:%s?mode=ro" % (root / ".claude" / "state" / "orca.db").as_posix(), uri=True, timeout=1)
         try:
-            rows = c.execute("SELECT ts, path FROM file_audit WHERE substr(session_id, 1, 36) = ? ORDER BY ts DESC LIMIT 500",
+            # 파일별 최신 시각을 먼저 고른 뒤 비교 — 최근 N행으로 자르면 다른 파일 편집이 많을 때 놓친다 (2f8b24c0)
+            rows = c.execute("SELECT MAX(ts), path FROM file_audit WHERE substr(session_id, 1, 36) = ? GROUP BY path",
                              (session[:36],)).fetchall()
         finally:
             c.close()
     except sqlite3.Error:
         return None
-    ts = next((t for t, p in rows if p and _rel(root, root / p) == rel), None)
+    ts = max((t for t, p in rows if t and p and _rel(root, root / p) == rel), default=None)
     return "%s+00:00" % str(ts).replace(" ", "T") if ts else None
 
 

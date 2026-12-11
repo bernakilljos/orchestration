@@ -5,7 +5,12 @@
     승인·비밀값·커밋 검사가 전부 빠진 채 명령이 실행된다 (2026-12-10 실제로 약 50초 그런 상태였다).
 무엇: 같은 프로세스에서 디스패처를 그대로 실행하고 결과를 그대로 돌려준다. 디스패처가 판정(0·2) 없이 끝나면 차단한다.
     고칠 길은 남긴다 — .claude/hooks · .claude/scripts 파일의 Edit/Write 와 검사 대상이 아닌 도구는 경고만 하고 통과.
-한계: python 자체가 실행되지 않으면 이 막도 돌지 않는다.
+시간: 디스패처가 내부 기한(GUARD_DEADLINE_S · 기본 = 등록 timeout 60초 - 8초) 안에 판정을 못 내면 위와 같이 차단·경고하고 끝낸다
+    (824576f2 · 같은 프로세스라 디스패처가 멈추면 바깥 막도 판정을 못 돌려주던 경계). 기한 감시는 별도 스레드라
+    파이썬 대기(sleep·subprocess·잠금·입출력)는 끊지만, GIL 을 쥔 채 도는 C 코드(정규식 등)는 못 끊는다 → 그때와
+    이 막 자체가 죽거나 python 이 안 뜨는 경우는 settings.json 등록의 "onFailure": "block" 이 차단한다 (Claude Code
+    v2.1.295+ · 공식 hooks 문서 «Block the action when a hook fails» — timeout·실행 불가·0/2 외 종료를 차단으로).
+한계: onFailure 가 차단하는 경우엔 고칠 길(hooks Edit 허용)도 막힌다 → 사용자가 직접 `git checkout -- .claude/hooks`.
 사용: python pre-dispatch-guard.py tool-dispatch.py pre   (stdin = 훅 입력 JSON) · 이 파일은 작게 유지하고 다른 모듈을 쓰지 않는다.
 """
 import io
@@ -13,8 +18,10 @@ import json
 import os
 import runpy
 import sys
+import threading
 
 HOOKS = os.path.dirname(os.path.abspath(__file__))
+GUARD_DEADLINE_S = 52.0  # 등록 timeout(60초)보다 짧게 — 호스트 timeout 전에 스스로 판정한다
 MAX_COMMAND = 32767      # Windows 가 한 번에 실행할 수 있는 명령 길이 (실제 명령 2,210개 중 최대 12,685자)
 
 
@@ -49,8 +56,26 @@ def _too_long(raw: bytes) -> bool:
         return True
 
 
+def _deadline() -> float:
+    try:
+        return max(0.1, float(os.environ.get("GUARD_DEADLINE_S") or GUARD_DEADLINE_S))
+    except ValueError:
+        return GUARD_DEADLINE_S
+
+
+def _arm_deadline(raw: bytes) -> threading.Timer:
+    """기한이 지나면 판정 없음과 같게 처리하고 프로세스를 바로 끝낸다 (디스패처가 아직 돌고 있어도)."""
+    def fire():
+        os._exit(_broken(raw, "검사가 %.0f초 안에 끝나지 않음 (시간 초과)" % _deadline()))
+    t = threading.Timer(_deadline(), fire)
+    t.daemon = True
+    t.start()
+    return t
+
+
 def main() -> int:
     raw = sys.stdin.buffer.read()
+    _arm_deadline(raw)
     if _too_long(raw):
         sys.stderr.buffer.write(("[차단] 명령이 너무 길어(%d자 넘음) 제한 시간 안에 검사할 수 없음 — 내용을 파일로 저장한 뒤 그 파일을 실행할 것\n" % MAX_COMMAND).encode("utf-8"))
         return 2

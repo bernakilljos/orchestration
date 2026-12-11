@@ -161,6 +161,51 @@ def test_broken_dispatcher_blocks_instead_of_running_unchecked(tmp_path):
     assert cmds == ['python -X utf8 "$CLAUDE_PROJECT_DIR/.claude/hooks/pre-dispatch-guard.py" tool-dispatch.py pre']
 
 
+def test_824576f2_hung_dispatcher_times_out_to_block(tmp_path):
+    """824576f2: 디스패처가 같은 프로세스에서 멈추면(무한 대기) 바깥 막도 판정을 못 돌려줬다 → 호스트 timeout 은 PreToolUse 를 막지 않음
+    (공식 hooks 문서 «a timed-out command hook doesn't block the tool call»). 고침 ① 내부 기한 안에 차단(고치는 Edit 는 경고 통과)
+    ② 등록에 onFailure=block (C 코드 정지·막 자체 사망·python 실행 불가는 호스트가 차단) ③ 기한 < 등록 timeout ④ 전파도 onFailure 동기화."""
+    import importlib.util
+    import json
+    import shutil
+    import subprocess
+    import sys
+    import time
+    hooks = tmp_path / ".claude" / "hooks"
+    hooks.mkdir(parents=True)
+    shutil.copy(HOOK.with_name("pre-dispatch-guard.py"), hooks)
+    (hooks / "tool-dispatch.py").write_text("import time" + chr(10) + "while True:" + chr(10) + "    time.sleep(0.05)" + chr(10),
+                                            encoding="utf-8")
+    env = dict(__import__("os").environ, GUARD_DEADLINE_S="1.5")
+
+    def run(tool, **ti):
+        raw = json.dumps({"tool_name": tool, "tool_input": ti}, ensure_ascii=False)
+        t0 = time.monotonic()
+        r = subprocess.run([sys.executable, "-X", "utf8", str(hooks / "pre-dispatch-guard.py"), "tool-dispatch.py", "pre"],
+                           input=raw, capture_output=True, text=True, encoding="utf-8", env=env, timeout=30)
+        return r.returncode, r.stderr, time.monotonic() - t0
+    rc, err, dt = run("Bash", command="echo hi")
+    assert rc == 2 and "[차단]" in err and "시간 초과" in err and dt < 15, (rc, err, dt)
+    rc, err, _ = run("Edit", file_path=str(hooks / "tool-dispatch.py"))
+    assert rc == 0 and "[경고]" in err                                                      # 고치는 길은 열어 둠
+    s = json.loads((HOOK.parents[1] / "settings.json").read_text(encoding="utf-8"))
+    g = [h for m in s["hooks"]["PreToolUse"] for h in m["hooks"] if "pre-dispatch-guard.py" in h["command"]]
+    assert len(g) == 1 and g[0].get("onFailure") == "block"
+    spec = importlib.util.spec_from_file_location("pdg_824", HOOK.with_name("pre-dispatch-guard.py"))
+    pdg = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(pdg)
+    assert pdg.GUARD_DEADLINE_S < g[0]["timeout"]                                          # 호스트보다 먼저 스스로 판정
+    spec = importlib.util.spec_from_file_location("m2t_824", HOOK.parents[1] / "scripts" / "merge-to-target.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    m._kit_json = lambda rel: json.loads((HOOK.parents[2] / rel).read_text(encoding="utf-8"))
+    old = json.loads(json.dumps(s).replace(', "onFailure": "block"', ""))
+    assert "onFailure" not in json.dumps(old)
+    out = m.merge_settings(s, old, [])
+    assert [h.get("onFailure") for x in out["hooks"]["PreToolUse"] for h in x["hooks"]
+            if "pre-dispatch-guard.py" in h["command"]] == ["block"]                           # 대상에도 전파
+
+
 def test_target_settings_move_to_guard_without_double_run():
     """전파: 대상의 옛 등록(tool-dispatch.py pre)은 새 등록으로 바뀌고 둘이 함께 돌지 않는다 · post·stop 등록은 그대로."""
     import importlib.util

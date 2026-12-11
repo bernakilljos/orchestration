@@ -559,13 +559,13 @@ def merge_settings(kit: dict, tgt: dict, report: list) -> dict:
             if isinstance(spec, dict):
                 retired_n += _retire(th, ev, spec)
     report.append(f"settings.hooks 대체로 제거 {retired_n}")
-    # 이미 있는 kit hook 의 실행 속성(timeout·async)은 kit 값을 따른다
+    # 이미 있는 kit hook 의 실행 속성(timeout·async·onFailure)은 kit 값을 따른다 (onFailure: 검사 훅 timeout·고장 시 통과 대신 차단 · 824576f2)
     #   2026-10-06: kit 에서 detect-* timeout 3→10 으로 올려도 대상은 3 에 머물던 것
     kit_attr = {}
     for ev, kmatchers in kh.items():
         for km in kmatchers or []:
             for h in km.get("hooks", []):
-                kit_attr[(ev, hook_key(h.get("command", "")))] = {k: h[k] for k in ("timeout", "async") if k in h}
+                kit_attr[(ev, hook_key(h.get("command", "")))] = {k: h[k] for k in ("timeout", "async", "onFailure") if k in h}
     # 2026-10-16: timeout 은 하한(HOOK_TIMEOUT_MIN_S · 기본 10초) 아래로 내리지 않는다 — kit 이 3·5초인 채로
     #   동기화하면 대상이 10초로 올린 것을 되돌린다(10-16 00:15 sync 가 66건을 3·5초로 되돌려 병렬 spawn 겹침 때
     #   PreToolUse 가드가 버려졌다). 새로 더하는 kit hook 도 같은 하한. kit 쪽 값도 10초로 고쳤지만 이중 안전장치.

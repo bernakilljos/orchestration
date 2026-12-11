@@ -914,4 +914,9 @@ def test_e76c_real_edits_are_the_heartbeat_of_a_claimed_candidate(tmp_path, monk
     edit("one", "src/a.py", 0.5)
     assert m._claim_active(st, cid) and rl._claimed_by_other(st, cid, "two")
     assert not rl._claimed_by_other(st, cid, "one")                                     # 자기 작업은 막지 않음
+    # 2f8b24c0: 같은 세션이 다른 파일을 501번 더 고쳐도 소유 파일 heartbeat 를 놓치지 않는다 (최근 500행 선제한 결함 반례)
+    db.executemany("INSERT INTO file_audit VALUES (?,?,?)",
+                   [(ago(0.01).strftime("%Y-%m-%d %H:%M:%S"), "one", str(tmp_path / "src" / ("o%d.py" % i))) for i in range(501)])
+    db.commit()
+    assert m._claim_active(st, cid) and rl._claimed_by_other(st, cid, "two")
     db.close()
