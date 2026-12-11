@@ -83,7 +83,8 @@
           {
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/plugins/exec_orch/hooks/deploy-vscode-settings.sh\"",
-            "timeout": 10
+            "timeout": 10,
+            "async": true
           },
           {
             "type": "command",
@@ -100,7 +101,8 @@
           {
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/plugins/exec_orch/hooks/install-external-watchdog.sh\"",
-            "timeout": 10
+            "timeout": 10,
+            "async": true
           },
           {
             "type": "command",
@@ -111,7 +113,8 @@
           {
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/check-workers.sh\"",
-            "timeout": 10
+            "timeout": 10,
+            "async": true
           },
           {
             "type": "command",
@@ -166,7 +169,8 @@
           {
             "type": "command",
             "command": "bash -c \"cd \\\"$CLAUDE_PROJECT_DIR\\\" && python -X utf8 .claude/scripts/session-history-db.py --ingest >/dev/null 2>&1 || true\"",
-            "timeout": 60
+            "timeout": 60,
+            "async": true
           },
           {
             "type": "command",
