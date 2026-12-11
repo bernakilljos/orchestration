@@ -1566,12 +1566,31 @@ def cmd_hold_next(cid: str, reason: str) -> int:
     return 0
 
 
+_AUTO_ON = ("1", "true", "on", "yes")
+_AUTO_OFF = ("0", "false", "off", "no")
+
+
+def auto_continue_setting() -> tuple:
+    """ORCH_AUTO_CONTINUE 계약 (631b9bfd ebd8c22f): 없음·빈 값 = 켜짐(기본) · 1/true/on/yes = 켜짐 · 0/false/off/no = 꺼짐 (대소문자·앞뒤 공백 무시) ·
+    그 밖의 값 = 잘못된 값 → 꺼짐(안내하지 않는 쪽이 안전 · 안내는 권한이 아니라 다음 작업 제안일 뿐) + 이유 반환. 반환 (켜짐 여부, 잘못된 값 또는 "")."""
+    raw = os.environ.get("ORCH_AUTO_CONTINUE")
+    v = (raw or "").strip().lower()
+    if not v or v in _AUTO_ON:
+        return True, ""
+    if v in _AUTO_OFF:
+        return False, ""
+    return False, raw[:40]
+
+
 def independent_next(payload: dict, data: dict | None = None) -> str:
     """12-10 사용자 지시 (병렬 자동 진행): 이 세션이 회귀 시험·승인·외부 응답을 기다리는 동안 실행 가능한 독립 작업이 있으면 안내문, 없으면 "".
     원인 실측: 종전 게이트는 «백그라운드 작업 running = 할 일 없음» 으로 보고 멈춤을 허용했고 선택기(next_candidate)를 읽지 않았다
     (12-10 회귀 34분 동안 개발 0분). 대상 = 그 후보의 요청 ID 를 다루는 열린 요청이 있거나 회귀 게이트를 돌리는 세션만 (무관한 세션 강제 X).
-    멈춤 허용 = 후보 없음 · 사용자 «멈춰»·«하나씩 보고» · 메모리 blocked · 사용량 한도 임박 · 진전 없이 GATE_LOOP_MAX 회 반복 · ORCH_AUTO_CONTINUE=0."""
-    if os.environ.get("ORCH_AUTO_CONTINUE", "1") == "0":
+    멈춤 허용 = 후보 없음 · 사용자 «멈춰»·«하나씩 보고» · 메모리 blocked · 사용량 한도 임박 · 진전 없이 GATE_LOOP_MAX 회 반복 · ORCH_AUTO_CONTINUE 꺼짐·잘못된 값(auto_continue_setting)."""
+    on, bad = auto_continue_setting()
+    if not on:
+        if bad:
+            print(f"[ledger] ORCH_AUTO_CONTINUE={bad!r} 는 허용값이 아님(1·0·true·false·on·off·yes·no) — 자동 이어하기 안내 끔", file=sys.stderr)
         return ""
     sid = str(payload.get("session_id") or "")
     if not sid:

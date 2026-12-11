@@ -305,13 +305,34 @@ def test_ebd8_every_setting_combination_of_auto_continue(tmp_path, monkeypatch):
         if bg is not None:
             payload["background_tasks"] = bg
         got = bool(rl.independent_next(payload, data))
-        want = au != "0" and mode not in ("stop", "each") and cl != "other" and not mem and not used
+        want = au in (None, "1") and mode not in ("stop", "each") and cl != "other" and not mem and not used
         total += 1
         offered += got
         if got != want:
             wrong.append((au, mode, "gate" if bg else bg, cl, mem, used, got))
     assert total == 4 * 4 * 3 * 3 * 2 * 2 and offered > 0
     assert not wrong, (len(wrong), wrong[:8])
+
+
+def test_ebd8_auto_continue_setting_contract(monkeypatch, capsys):
+    """631b9bfd ebd8c22f: 허용값만 켜짐·꺼짐으로 해석 · 잘못된 값은 꺼짐(안내 없음) + 이유 출력 · 없음·빈 값 = 기본 켜짐."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("rl_ebd8c", LEDGER_PY)
+    rl = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rl)
+    cases = {None: (True, ""), "": (True, ""), "1": (True, ""), " TRUE ": (True, ""), "on": (True, ""), "yes": (True, ""),
+             "0": (False, ""), "false": (False, ""), "OFF": (False, ""), "no": (False, "")}
+    for v, want in cases.items():
+        monkeypatch.delenv("ORCH_AUTO_CONTINUE", raising=False)
+        if v is not None:
+            monkeypatch.setenv("ORCH_AUTO_CONTINUE", v)
+        assert rl.auto_continue_setting() == want, v
+    for bad in ("2", "잘못된 값", "yes please", "-1", "enable"):
+        monkeypatch.setenv("ORCH_AUTO_CONTINUE", bad)
+        on, why = rl.auto_continue_setting()
+        assert not on and why == bad, bad
+        assert rl.independent_next({"session_id": SID, "hook_event_name": "Stop"}, {"requests": []}) == ""
+        assert "허용값이 아님" in capsys.readouterr().err
 
 
 def test_memory_shortage_really_stops_auto_continue(tmp_path, monkeypatch):

@@ -612,7 +612,7 @@
     ".ai-collab/reviews/R371.md": "1c8541f8fe3a2f958b54d1c1f7b8cde1902a00b4",
     ".ai-collab/reviews/R369.md": "c3fc0440f9f804d18e0a30f34098c14a1d2c3dbf"
   },
-  "last_poll_hit": "2026-12-11T05:56:49+00:00",
+  "last_poll_hit": "2026-12-11T07:02:56+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -685,6 +685,14 @@
       "blob": "6e35f5bffa166faa3ef9bba6ca1fb891177b41c1",
       "at": "2026-11-24T05:21:26+00:00",
       "n": 0
+    },
+    ".ai-collab/reviews/R375.md": {
+      "blob": "d722d4fddb118faa7ecfe7c9731953ced6dc17e1",
+      "at": "2026-12-11T07:02:56+00:00",
+      "n": 0,
+      "first": "2026-12-11T07:02:56+00:00",
+      "wh": "4756dc5358cfcea3c2cf32b00285a6c1d25a8730",
+      "sid": "9dde94c6708e"
     }
   },
   "review_items_done": {
