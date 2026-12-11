@@ -117,6 +117,34 @@ def test_r375_79_lock_held_by_live_process_skips(tmp_path):
     assert "auto-pulled" in _logs(work) and (work / "c.txt").exists() and not (gd / "auto-pull.lock").exists()
 
 
+def test_cfe0_live_owner_old_lock_is_not_stolen_and_network_stall_guarded(tmp_path):
+    """R375 cfe06603 (12-11): 종전엔 잠금이 15분 넘으면 주인이 살아 있어도 회수 → 멈춘 fetch 와 새 회차가 같은 작업 트리에서 동시에 stash·rebase.
+    이제 주인이 살아 있으면 나이와 무관하게 건너뜀 · 자기 잠금만 지움 · 네트워크 정지 = 인증 창 대기 X + 저속 중단 설정."""
+    work, _ = _setup(tmp_path)
+    gd = Path(_g(work, "rev-parse", "--absolute-git-dir"))
+    owner = subprocess.Popen([BASH, "-c", "echo $BASHPID; exec sleep 30"], stdout=subprocess.PIPE, text=True)
+    try:
+        pid = owner.stdout.readline().strip()
+        lock = gd / "auto-pull.lock"
+        lock.mkdir()
+        (lock / "pid").write_text(pid, encoding="utf-8")
+        old = time.time() - 3600
+        os.utime(lock, (old, old))                                              # 1시간 된 잠금 · 주인은 살아 있음
+        _run(work, wait=False)
+        for _ in range(100):
+            time.sleep(0.1)
+            if "SKIP_LOCKED" in _logs(work):
+                break
+        assert "SKIP_LOCKED" in _logs(work) and not (work / "c.txt").exists()
+        assert (lock / "pid").read_text(encoding="utf-8").strip() == pid        # 남의 잠금을 지우거나 덮지 않음
+    finally:
+        owner.kill()
+        owner.wait()
+    src = HOOK.read_text(encoding="utf-8")
+    assert "GIT_TERMINAL_PROMPT=0" in src and "http.lowSpeedTime" in src and "timeout 180 git" in src
+    assert '= "$BASHPID" ] && rm -rf "$LOCK"' in src and '[ "$LAGE" -gt 900 ]' not in src
+
+
 def test_r375_79_restore_conflict_keeps_stash(tmp_path):
     """2026-12-05: 같은 파일을 원격도 바꿨으면 stash·pull 자체를 하지 않는다 (종전: pull 후 복원 실패 → 작업 트리에서 변경이 사라짐).
     04:01 실측 — guide.txt 겹침으로 진행 중 세션의 미커밋 수정 11파일이 stash 로만 남고 작업 트리는 새 HEAD."""

@@ -328,3 +328,17 @@ def test_544b_suggest_reco_has_no_changing_counts_and_keeps_hook_format(capsys):
     ctx = obj["hookSpecificOutput"]["additionalContext"]
     assert obj["hookSpecificOutput"]["hookEventName"] == "UserPromptSubmit"
     assert "/guard-save" in ctx and "/audit-claude" in ctx and "(2)" not in ctx and "(1)" not in ctx
+
+
+def test_544b_suggest_no_unrelated_reusable_line_and_real_newlines(capsys):
+    """544b050e (12-11 이 세션 관측): 매 프롬프트 «[4중 재사용 ★10 hook] 유사 과거: …» 가 같은 줄 2번 · 프롬프트와 무관한 점수 최상위 ·
+    해결책 = 모델 이름뿐 → 제거(관련도 주입은 inject_experience) · 옛 캐시의 reusable_solutions 도 출력 X · 줄 구분은 글자 «\n» 이 아니라 실제 줄바꿈."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("scfc_544b2", ROOT / ".claude" / "scripts" / "suggest-command-from-context.py")
+    sc = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sc)
+    assert not hasattr(sc, "check_reusable_solutions")
+    sc._emit({"top3_from_recent_10turns": {"guard-save": 2}, "forced_modes": ["[3중 강제] x"],
+              "reusable_solutions": ["[4중 재사용 ★10 hook] 유사 과거: 'a' → 'claude...'"] * 2, "external_signals": ["[5중 외부신호] y"]})
+    ctx = json.loads(capsys.readouterr().out)["hookSpecificOutput"]["additionalContext"]
+    assert "4중" not in ctx and chr(92) + "n" not in ctx and ctx.count(chr(10)) == 2, repr(ctx)

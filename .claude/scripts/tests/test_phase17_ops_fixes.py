@@ -527,6 +527,31 @@ def test_r357_mcp_direct_plan_user_and_local_scope(tmp_path, monkeypatch):
     assert got == [("local", "fs", "pkg-fs", ["C:/d"]), ("user", "a", "pkg-a", [])]   # uvx·이미 node·다른 프로젝트 = 제외
 
 
+@pytest.mark.skipif(os.name != "nt", reason="Windows cmd 중계 손자 프로세스 재현")
+def test_cfe0_mcp_launch_timeout_kills_grandchild_tree(tmp_path):
+    """R375 cfe06603 (12-11): npm.cmd 처럼 cmd.exe 가 손자(node)를 띄워 출력 통로를 쥐고 있으면 subprocess.run(timeout) 은
+    직계만 죽이고 기한 없이 다시 기다렸다 → _run_tree 는 기한에 트리째 종료하고 TimeoutExpired 를 올린다 (손자도 남지 않음)."""
+    import subprocess
+    import time
+    m = _mdl()
+    marker = "-n %d 127.0.0.9" % (40 + os.getpid() % 50)                # 손자 ping 명령줄에만 있는 고유 값
+    fake = tmp_path / "fake-npm.cmd"
+    fake.write_text("@echo off" + chr(13) + chr(10) + "ping %s > nul" % marker + chr(13) + chr(10), encoding="utf-8")
+    t0 = time.monotonic()
+    with pytest.raises(subprocess.TimeoutExpired):
+        m._run_tree([str(fake)], 2)
+    assert time.monotonic() - t0 < 20                                   # 종전: ping 이 끝날 때까지(40초+) 대기
+    time.sleep(1)
+    left = subprocess.run(["powershell", "-NoProfile", "-Command",
+                           "@(Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*%s*' -and $_.Name -ne 'powershell.exe' }).Count" % marker],
+                          capture_output=True, text=True).stdout.strip()
+    assert left in ("0", ""), left                                     # cmd 와 손자 ping 모두 정리
+    ok = m._run_tree(["cmd", "/c", "echo hi"], 10)
+    assert ok.returncode == 0 and "hi" in ok.stdout                    # 정상 경로는 그대로 (출력·종료 코드)
+    src = (ROOT / ".claude" / "scripts" / "mcp-direct-launch.py").read_text(encoding="utf-8")
+    assert src.count("subprocess.run([npm") == 0 and "_run_tree([cli" in src and "_run_tree([n," in src
+
+
 def test_0faec58a_direct_entries_retarget_to_real_node(tmp_path, monkeypatch):
     """0faec58a: PATH 의 node 가 중계 프로그램(Volta)이면 서버마다 중계 node → cmd → 실제 node 3개 → 등록 명령을 실제 node 로.
     대상 = 진입 파일이 orca-mcp 안이고 명령이 실제 node 가 아닌 것만 · 이미 실제 node·orca-mcp 밖·uvx 는 제외 · 명령 파일이 사라지면 즉시 재조정."""
