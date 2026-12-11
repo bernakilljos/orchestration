@@ -378,9 +378,12 @@ def _git_repo(path):
 def test_push_with_repo_switch_refused(tmp_root):
     repo = tmp_root / "repo3"
     _git_repo(repo)
-    for cmd in (f"cd {repo} && {G} {P}", f"{G} -C {repo} {P}", f"{G} --git-dir=x {P}"):
+    for cmd in (f"cd {repo / 'sub'} && {G} {P}", f"{G} -C {repo} {P}", f"{G} --git-dir=x {P}"):
         r = agd.run(_hook(cmd, str(tmp_root)))
         assert r is not None and r.rc == 2 and "확정할 수 없" in r.err, cmd
+    # 2026-12-11 사용자 지시: cd <저장소 최상위> && 일반 push 는 거부 대신 그 저장소 HEAD 로 승인 요청 (/approve 경로가 생긴다)
+    r = agd.run(_hook(f"cd {repo} && {G} {P}", str(tmp_root)))
+    assert r is not None and r.rc == 2 and "/approve" in r.err and "확정할 수 없" not in r.err
 
 
 
@@ -878,7 +881,8 @@ def test_r68_routine_kind_push_same_repo_only(tmp_path):
     pp = gate.is_plain_push
     assert agd.routine_kind(f"cd {r} && {G} {P} origin main", str(r), "irreversible", pp) == "push"
     assert agd.routine_kind(f"cd {r}; {G} {P} origin main 2>&1 | tail -3", str(r), "irreversible", pp) == "push"
-    assert agd.routine_kind(f"cd {other} && {G} {P} origin main", str(r), "irreversible", pp) == ""        # 다른 저장소
+    # 2026-12-11: 다른 저장소 최상위도 일반 push 후보 (통과 여부는 지시에 그 저장소 명시 — _intent_scope_ok)
+    assert agd.routine_kind(f"cd {other} && {G} {P} origin main", str(r), "irreversible", pp) == "push"
     assert agd.routine_kind(f"cd {r / 'sub'} && {G} {P} origin main", str(r), "irreversible", pp) == ""    # 최상위 아님
     assert agd.routine_kind(f"cd {r} && {G} {P} {F} origin main", str(r), "irreversible", pp) == ""        # 강제 push
     assert agd.routine_kind(f"cd {r} && {G} commit -m x && {G} {P}", str(r), "irreversible", pp) == ""     # 커밋 섞임
@@ -950,7 +954,18 @@ def test_r69_trusted_intent_requires_command_scope_session(tmp_path):
     assert agd.trusted_intent(_r68_payload(broken), "push", info=push) is False                       # 깨진 줄·시각 없음
     assert agd.trusted_intent({"transcript_path": ok}, "push", info=push) is False                    # 훅 session_id 없음
     assert agd.trusted_intent({}, "push", info=push) is False
-    assert agd.trusted_intent(_r68_payload(ok), "push", info={**push, "same_as_session": False}) is False   # 세션 저장소 아님
+    assert agd.trusted_intent(_r68_payload(ok), "push", info={**push, "same_as_session": False}) is False   # 세션 밖 + «이 저장소» 만
+    # 2026-12-11: 세션 밖 저장소 = 그 저장소를 지시에 명시하면 통과 (이름·경로 · kit 이면 «kit/킷»)
+    out = {**push, "same_as_session": False}
+
+    def says(text, info=out):
+        return agd.trusted_intent(_r68_payload(_r68_transcript(tmp_path, [_r68_human(text)])), "push", info=info)
+    assert says("orchestration_v1 push 해") is True
+    assert says(f"{ROOT} push 해") is True
+    assert says("kit push 해") is False                                                              # kit 아님
+    assert says("kit push 해", {**out, "is_kit": True}) is True
+    assert says("여기 push 해") is False
+    assert says("AiTokenDash push 해") is False
     assert agd.trusted_intent(_r68_payload(_r68_transcript(tmp_path, [_r68_human(f"{ROOT} push 해")])), "push",
                               info=push) is True                                                        # 대상 경로 정확히 일치
     assert agd.trusted_intent(_r68_payload(_r68_transcript(tmp_path, [_r68_human(f"{ROOT / 'sub'} push 해")])), "push",

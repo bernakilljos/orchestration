@@ -320,7 +320,7 @@ def test_r356_standing_gate_parallel_checks_and_shell_path_parse(tmp_path):
     shutil.copy(ROOT / ".claude/hooks/stop-standing-gate.sh", tmp_path / ".claude/hooks/stop-standing-gate.sh")
     rec = tmp_path / "qsc.txt"
     (tmp_path / ".claude/scripts/standing-requirements.py").write_text(
-        "import sys,time,os\nop=sys.argv[1]\nsys.stdin.read()\ntime.sleep(3)\n"
+        "import sys,time,os\nop=sys.argv[1]\nsys.stdin.read()\ntime.sleep(5)\n"
         "print(op+'-out')\nprint(op+'-err',file=sys.stderr)\n"
         "sys.exit(int(os.environ.get('RC_'+op.replace('-','_').upper(),'0')))\n", encoding="utf-8")
     (tmp_path / ".claude/scripts/quality-self-check.py").write_text(
@@ -336,7 +336,8 @@ def test_r356_standing_gate_parallel_checks_and_shell_path_parse(tmp_path):
                            capture_output=True, text=True, encoding="utf-8", env=env, timeout=60)
         return r, time.time() - t
     r, dt = hook()
-    assert r.returncode == 0 and dt < 5.0, dt                                       # 3초 검사 2개가 동시에 (순차면 6초+ · 부하 여유 1초+)
+    # 12-11: 3초 검사·5.0초 기준이 전체 회귀 부하에서 흔들려 커밋 차단 → 5초 검사·8.5초 기준 (순차면 10초+ · 부하 여유 3.5초)
+    assert r.returncode == 0 and dt < 8.5, dt                                      # 3초 검사 2개가 동시에 (순차면 6초+ · 부하 여유 1초+)
     assert r.stdout.split() == ["gate-out", "lang-check-out"] and r.stderr.split() == ["gate-err", "lang-check-err"]
     for _ in range(150):
         if rec.exists():

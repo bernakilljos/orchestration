@@ -854,8 +854,11 @@ def routine_kind(raw_cmd: str, raw_cwd: str, category: str, is_plain_push) -> st
         if m and is_plain_push(m.group(2)):
             tgt = _win_path(m.group(1))
             if os.path.isabs(tgt) and not _is_link(tgt):
-                top_t, top_c = _git_top(tgt), _git_top(raw_cwd or ".")
-                if top_t and top_t == top_c and os.path.normcase(os.path.realpath(tgt)) == top_t:
+                # 2026-12-11 사용자 지시 («내가 하라고 하면 해야지» · ICM 세션에서 kit push 가 승인 번호도 없이 거부):
+                #   cd 대상이 «그 저장소 최상위» 면 세션 저장소가 아니어도 일반 push 후보 — 다른 저장소는 지시에 그 저장소가
+                #   명시돼야 통과(_intent_scope_ok) · 아니면 그 저장소 HEAD 기준 승인 요청(/approve)으로 (종전: 승인 경로 자체 없음)
+                top_t = _git_top(tgt)
+                if top_t and os.path.normcase(os.path.realpath(tgt)) == top_t:
                     return "push"
         return ""
     if category == "data_loss":
@@ -1012,8 +1015,7 @@ def _intent_scope_ok(clause: str, kind: str, info: dict) -> bool:
         cmd = {os.path.normcase(p).rstrip("\\/") for p in info.get("paths", ())}
         return bool(said) and said == cmd
     if kind == "push":
-        if not info.get("same_as_session"):
-            return False
+        same = bool(info.get("same_as_session"))
         low = clause.lower()
         for n in info.get("other_repos", ()):
             if n and re.search(r"(?<![\w.-])" + re.escape(n.lower()) + r"(?![\w.-])", low):
@@ -1030,7 +1032,11 @@ def _intent_scope_ok(clause: str, kind: str, info: dict) -> bool:
         # 75차 P0: 명시 대상 필수 — 이 저장소 경로·등록 이름·«이/현재 저장소» 중 하나가 절에 있어야 (종전: 대상 없는 «push 해» 도 통과)
         name = (info.get("repo") or "").lower()
         named = bool(name) and re.search(r"(?<![\w.-])" + re.escape(name) + r"(?![\w.-])", low) is not None
-        return bool(toks) or named or bool(_CUR_REPO.search(clause))
+        if same:
+            return bool(toks) or named or bool(_CUR_REPO.search(clause))
+        # 2026-12-11: 세션 밖 저장소 = 그 저장소를 지시에 명시했을 때만 (경로·이름 · kit 이면 «kit/킷/키트» 도) — «이 저장소·여기» 는 X
+        kit_word = bool(info.get("is_kit")) and re.search(r"(?<![\w.-])(?:kit|킷|키트)", low) is not None
+        return bool(toks) or named or kit_word
     return False
 
 
@@ -1117,8 +1123,10 @@ def routine_checks(kind: str, raw_cmd: str, raw_cwd: str) -> dict:
         repo = os.path.basename(os.path.realpath(tgt).rstrip("\\/"))
         kit = os.path.basename(os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")))
         top = _git_top(tgt)
-        return {"head": head, "branch": sc["git:branch"], "repo": repo, "top": top,
+        kit_top = _git_top(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
+        return {"head": head, "branch": sc["git:branch"], "repo": repo, "top": top, "scope": sc,
                 "same_as_session": bool(top) and top == _git_top(raw_cwd or "."),
+                "is_kit": bool(top) and top == kit_top,
                 "other_repos": [n for n in set(others + [kit]) if n and n.lower() != repo.lower()]}
     if kind == "temp_delete":
         words = _bash_words(c) or []
@@ -1175,6 +1183,7 @@ def _run(ctx, box):
         kind = routine_kind(raw_cmd, raw_cwd, category, getattr(mod, "is_plain_push", lambda _c: False)) if not nested else ""
     except Exception:  # noqa: BLE001 — 판정 실패 = 일반 작업 아님 (기존 정책)
         kind = ""
+    info = None
     if kind:
         payload = getattr(ctx, "payload", None) or {}
         try:   # 69차 P0: 기존 필수 검증(올라갈 HEAD·브랜치·원격·해시/--all 거부)을 먼저 — 실패면 기존 승인 흐름 그대로
@@ -1194,9 +1203,14 @@ def _run(ctx, box):
     try:
         arts = _artifacts(_neutralize_py_data_heredoc(raw_cmd), raw_cwd)   # 데이터 코드 heredoc 본문 속 스크립트 이름 = 실행 아님
         arts.update({"scan:" + p: h for p, h in nested.items()})   # 중첩 스크립트 내용도 승인 범위에 포함
-        head = _push_head(raw_cmd, raw_cwd)
+        if kind == "push" and info:   # 2026-12-11: cd <저장소> && 일반 push — 그 저장소 HEAD·범위로 승인 요청 (종전: 승인 번호 없이 거부)
+            head = info["head"]
+            arts.update(info["scope"])
+        else:
+            head = _push_head(raw_cmd, raw_cwd)
+            if head:
+                arts.update(_push_scope(raw_cwd, head))
         if head:
-            arts.update(_push_scope(raw_cwd, head))
             desc += " · 올라갈 HEAD %s · 브랜치 %s" % (head[:7], arts.get("git:branch"))
     except _ArtifactRefused as e:
         _safe_log(log, "[%s] REFUSED: %s | %s | cmd=%s\n" % (time.strftime("%Y-%m-%d_%H:%M:%S"), category, e, cmd))
