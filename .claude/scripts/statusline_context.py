@@ -366,15 +366,33 @@ def _cached_cmd(cwd, key, argv, ttl):
     # 78e49824 «중복 refresh 경쟁»: 기한이 지난 순간 세션 여러 개가 같은 진단 스크립트를 동시에 다시 돌리던 것 → 한 세션만 갱신
     #   (정본 proc_lock.try_lock 재사용 · 커널 잠금이라 주인이 죽으면 OS 가 해제) · 다른 세션이 갱신 중이면 지난 값(같은 명령)을 그대로 ·
     #   지난 값이 없거나 잠금 모듈을 못 쓰면 종전대로 직접 실행
+    #   12-12 ChatGPT 재판정(78e4 cold cache): 지난 값이 없을 때(첫 렌더)는 잠금 없이 모두 실행해 세션 N개 = 실행 N번이었다
+    #   (실측 .ai-collab/evidence/R375/78e4_cold_cache_measure.py · 6 동시 → 6번) → 첫 렌더도 한 세션만 실행하고 나머지는
+    #   그 결과가 캐시에 쓰일 때까지 기다려 같은 값을 받는다 (첫 렌더 가용성 유지 · 기다림 상한 = 명령 기한 5초 + 1초 ·
+    #   주인이 실패해 값이 안 생기거나 잠금이 풀리면 직접 실행)
     _lk, _pl = None, None
-    if e and e.get("argv") == argv and "out" in e:
-        try:
-            import proc_lock as _pl
-            _lk = _pl.try_lock(os.path.join(cwd, ".claude", "state", "statusline-cmd-%s.lock" % re.sub(r"[^A-Za-z0-9_-]", "_", str(key))))
-            if _lk is None:
+    try:
+        import proc_lock as _pl
+        _lkp = os.path.join(cwd, ".claude", "state", "statusline-cmd-%s.lock" % re.sub(r"[^A-Za-z0-9_-]", "_", str(key)))
+        _lk = _pl.try_lock(_lkp)
+        if _lk is None:
+            if e and e.get("argv") == argv and "out" in e:
                 return e.get("rc"), e.get("out", ""), now - float(e.get("ts", 0))
-        except Exception:  # noqa: BLE001
-            _lk = None
+            _end = _t.time() + 6.0
+            while _t.time() < _end:
+                _t.sleep(0.05)
+                try:
+                    with open(f, "r", encoding="utf-8") as _f:
+                        _n = (json.load(_f) or {}).get(key) or {}
+                except Exception:  # noqa: BLE001
+                    _n = {}
+                if _n.get("argv") == argv and "out" in _n and float(_n.get("ts", 0)) >= now - 1:
+                    return _n.get("rc"), _n.get("out", ""), _t.time() - float(_n["ts"])
+                _lk = _pl.try_lock(_lkp)
+                if _lk is not None:   # 주인이 값 없이 끝남 → 직접 실행
+                    break
+    except Exception:  # noqa: BLE001
+        _lk = None
     try:
         return _cached_cmd_run(cwd, f, key, argv, now, _sp, c)
     finally:

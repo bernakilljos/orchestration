@@ -19,6 +19,9 @@ def _repo(tmp_path):
     (r / "plugins").mkdir()                                                # kit 프로젝트 표시 (훅 가드)
     for h in ("pre-commit-full-check.sh", "secret-scan.sh"):
         shutil.copy(KIT / ".claude" / "hooks" / h, r / ".claude" / "hooks" / h)
+    # 12-12 ChatGPT BATCH11 c72f «검사기 3종»: 셋째 검사기(sec_scan gitleaks 쪽)도 같은 반례에 넣는다 (plugins 표식 = 그 훅의 프로젝트 가드)
+    (r / "plugins" / "sec_scan" / "hooks").mkdir(parents=True)
+    shutil.copy(KIT / "plugins" / "sec_scan" / "hooks" / "pre-commit-secrets.sh", r / ".claude" / "hooks" / "pre-commit-secrets.sh")
     (r / ".claude" / "scripts" / "lib" / "independent_verifier.py").write_text("# 게이트 대상 존재 표시\n", encoding="utf-8")
     g = lambda *a, env=None: subprocess.run(["git", *a], cwd=r, capture_output=True, text=True, env=env, check=True)
     g("init", "-q")
@@ -104,6 +107,7 @@ def test_de63_all_checkers_refuse_ambiguous_index_forms(tmp_path):
     for cmd in forms:
         assert _hook(r, "pre-commit-full-check.sh", cmd) == 2, cmd
         assert _hook(r, "secret-scan.sh", cmd) == 2, cmd
+        assert _hook(r, "pre-commit-secrets.sh", cmd) == 2, cmd
     good = f"GIT_INDEX_FILE={ok_idx} {VERB} -m r"
     assert _hook(r, "pre-commit-full-check.sh", good) == 0 and _hook(r, "secret-scan.sh", good) == 0
 
@@ -192,8 +196,9 @@ def test_c72f_compound_command_cannot_hide_second_index(tmp_path):
     one, two = f"GIT_INDEX_FILE={clean} {VERB} -m a", f"GIT_INDEX_FILE={leak} {VERB} -m b"
     g("add", "leak.md")                                                        # 기본 인덱스에도 비밀값
     hooks = ["secret-scan.sh", "pre-commit-full-check.sh"]
-    for h in hooks:
-        assert _hook(r, h, one) == 0, h
+    for h in hooks + ["pre-commit-secrets.sh"]:
+        if h in hooks:
+            assert _hook(r, h, one) == 0, h
         for cmd in (f"{one} && {two}", f"{two} && {one}", f"{one}; {VERB} -m c", f"{one} && git -c user.name=a " + "commit -m c",
                     f"{one}\n{VERB} -m c"):
             assert _hook(r, h, cmd) == 2, (h, cmd)

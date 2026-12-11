@@ -275,3 +275,36 @@ def test_78e4_statusline_cache_single_flight_refresh(tmp_path, monkeypatch):
     finally:
         proc_lock.release(held)
     assert m._cached_cmd(str(tmp_path), "k", ["c"], 60)[:2] == (0, "new") and len(calls) == 2
+
+
+def test_78e4_cold_cache_waits_for_owner_then_falls_back(tmp_path, monkeypatch):
+    """12-12 ChatGPT 재판정: 첫 렌더(지난 값 없음)에 다른 세션이 갱신 중이면 실행하지 않고 그 결과를 기다려 받는다 ·
+    주인이 값 없이 끝나면(잠금 해제) 직접 실행 — 첫 렌더 가용성 유지 (실측 .ai-collab/evidence/R375/78e4_cold_cache_measure.py)."""
+    import importlib.util
+    import json
+    import subprocess
+    import sys as _sys
+    import threading
+    import time as _time
+    _sys.path.insert(0, str(HOOK.parents[1] / "scripts" / "lib"))
+    import proc_lock
+    spec = importlib.util.spec_from_file_location("sl_78e4c", HOOK.parents[1] / "scripts" / "statusline_context.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    st = tmp_path / ".claude" / "state"
+    st.mkdir(parents=True)
+    f = st / "statusline-cmd-cache.json"
+    calls = []
+    monkeypatch.setattr(subprocess, "run", lambda argv, **kw: calls.append(argv) or subprocess.CompletedProcess(argv, 0, "mine", ""))
+
+    held = proc_lock.try_lock(str(st / "statusline-cmd-k.lock"))          # 주인 세션이 첫 렌더 실행 중
+    def owner_done():
+        _time.sleep(0.3)
+        f.write_text(json.dumps({"k": {"ts": _time.time(), "rc": 0, "out": "owner", "argv": ["c"]}}), encoding="utf-8")
+        proc_lock.release(held)
+    threading.Thread(target=owner_done).start()
+    assert m._cached_cmd(str(tmp_path), "k", ["c"], 60)[:2] == (0, "owner") and calls == []
+
+    held2 = proc_lock.try_lock(str(st / "statusline-cmd-k2.lock"))        # 주인이 값 없이 실패
+    threading.Thread(target=lambda: (_time.sleep(0.3), proc_lock.release(held2))).start()
+    assert m._cached_cmd(str(tmp_path), "k2", ["c"], 60)[:2] == (0, "mine") and len(calls) == 1

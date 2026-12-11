@@ -58,7 +58,9 @@ def test_run_once_timeout_kills(tmp_path):
 
 def test_end_to_end_dirs_appends_and_extends(tmp_path, capsys):
     a, b = tmp_path / "a", tmp_path / "b"
-    for d, n in ((a, 0.05), (b, 0.3)):
+    # 12-12 격리 게이트(e4b17082)에서 전체 실행 중에만 실패 · 단독 통과: 0.05↔0.3초 간격(0.25초)이 부하 때 python 시작 시간 흔들림에
+    #   묻혀 «차이 > 0.1초» 가 깨짐 → 간격을 1초 가까이로 넓혀 부하와 무관하게 판정 (검사 기준 0.1초는 그대로)
+    for d, n in ((a, 0.05), (b, 1.0)):
         d.mkdir()
         (d / "w.py").write_text("import time; time.sleep(%s)\n" % n, encoding="utf-8")
     raw = tmp_path / "raw.jsonl"

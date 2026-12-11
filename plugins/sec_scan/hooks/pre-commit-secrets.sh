@@ -16,11 +16,15 @@ INPUT=$(cat 2>/dev/null || echo "")
 [ -z "$INPUT" ] && exit 0
 
 # git commit 명령만 처리
-if command -v jq >/dev/null 2>&1; then
-  CMD=$(echo "$INPUT" | jq -r '.tool_input.command // empty' 2>/dev/null)
-else
-  CMD=$(echo "$INPUT" | grep -oE '"command"[[:space:]]*:[[:space:]]*"[^"]+"' | head -1 | sed 's/.*"\([^"]*\)"$/\1/')
-fi
+# R375 c72fa645 (12-12 ChatGPT BATCH11 «검사기 3종» 반례 추가 중 실측): jq 없는 PC 에서 grep 추출이 명령 안 첫 \" 에서 잘려,
+#   커밋 앞에 따옴표가 있으면(GIT_INDEX_FILE="…" · git add "a b" && git commit) 'git commit' 판정에서 빠져 gitleaks 검사 0 →
+#   pre-commit-full-check.sh 와 같은 정본 순서 (jq → python JSON 파싱 → grep 최후)
+CMD=""
+command -v jq >/dev/null 2>&1 && CMD=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty' 2>/dev/null)
+[ -z "$CMD" ] && CMD=$(printf '%s' "$INPUT" | python -X utf8 -c "import json,sys
+try: print(json.load(sys.stdin).get('tool_input',{}).get('command',''))
+except Exception: pass" 2>/dev/null)
+[ -z "$CMD" ] && CMD=$(echo "$INPUT" | grep -oE '"command"[[:space:]]*:[[:space:]]*"[^"]+"' | head -1 | sed 's/.*"\([^"]*\)"$/\1/')
 
 # git commit / git push 만 검사
 case "$CMD" in
