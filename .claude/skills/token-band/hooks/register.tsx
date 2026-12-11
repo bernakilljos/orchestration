@@ -300,7 +300,11 @@ export const register: Register = on => {
     const hwBody: JSX.Element[] | null = band && band.hw
       ? [...segs(band.hw), ...(ageSec > 60 ? [<Text key="hwage" color={C.sep}> · {Math.floor(ageSec / 60)}분 전 값</Text>] : [])]
       : null
-    const hwOwnRow = hwBody !== null && cap >= (teamN0 === 0 ? 4 : 5)
+    // 2026-12-11 사용자 «왜 하드웨어 줄이 안 나와»: 상태줄이 긴 프로젝트는 띠 칸이 3줄뿐이라 하드웨어가 프로젝트 줄 끝에 붙었고,
+    //   그 줄이 길어 화면 폭에서 잘려 결국 안 보였다 → 서브가 없어 «실행 중 없음»뿐인 줄은 비우고 하드웨어에 자기 줄을 준다
+    //   (서브가 돌고 있으면 종전처럼 프로젝트 줄 끝 · 12-10 «사라지지 않게»의 목적을 지킨다)
+    const dropEmptySub = hwBody !== null && !subsRun.length && cap < (teamN0 === 0 ? 4 : 5) && cap >= (teamN0 === 0 ? 3 : 4)
+    const hwOwnRow = hwBody !== null && (cap >= (teamN0 === 0 ? 4 : 5) || dropEmptySub)
     const projBody = (
       <Text>
         <Text bold>{rootName}</Text>
@@ -317,7 +321,7 @@ export const register: Register = on => {
     if (!Number.isFinite(cap) || cap <= 0) return next(e)
     // 칸이 모자라고 팀원이 없으면 비어 있는 멀티 자리에 프로젝트(·하드웨어) 줄 (팀원이 있으면 멀티 먼저)
     const tail = teamN0 === 0 && cap < 4 + hwRow.length ? [projRow, ...hwRow, multiRow] : [multiRow, projRow, ...hwRow]
-    const lines: JSX.Element[] = [tokenRow, ...subRows.slice(0, 1), ...tail, ...subRows.slice(1)].slice(0, cap)
+    const lines: JSX.Element[] = [tokenRow, ...(dropEmptySub ? [] : subRows.slice(0, 1)), ...tail, ...subRows.slice(1)].slice(0, cap)
     const cut = subRows.length - 1 - Math.max(0, cap - 2 - tail.length)
     if (cut > 0 && cap >= 3) {
       lines[1] = <Text key="sub0c" wrap="truncate-end">{subRows.slice(0, 1)}<Text color={C.sep}> 외 {cut}줄</Text></Text>
