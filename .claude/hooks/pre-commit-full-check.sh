@@ -100,7 +100,7 @@ fi
 #    PRECOMMIT_PREFLIGHT=1 (R350): 회귀 게이트가 시험 전에 이 훅을 미리보기로 불러 동반 파일 누락을 먼저 한 번에 받는다 — 이때는 게이트 자신을 검사하지 않음
 #    R375 641ed5fa: .ai-collab/ (협업 보고서·원장 state.json) 은 실행 코드가 아니다 — .json 확장자만으로 코드 게이트를 요구해
 #    보고서 게시가 막히던 것 제외 (커밋 대상에 실제 코드가 있으면 종전대로 게이트 필수).
-if [ "${PRECOMMIT_PREFLIGHT:-0}" != 1 ] && echo "$STAGED" | grep -v '^\.ai-collab/' | grep -qiE '\.(py|sh|ps1|psm1|bat|cmd|js|ts|tsx|vue|jsx|mjs|cjs|json|java|xml|yml|yaml|go)$' && [ -f .claude/scripts/lib/independent_verifier.py ]; then
+if [ "${PRECOMMIT_PREFLIGHT:-0}" != 1 ] && echo "$STAGED" | grep -v '^\.ai-collab/' | grep -qiE '\.(py|sh|ps1|psm1|bat|cmd|js|ts|tsx|vue|jsx|mjs|cjs|json|java|xml|yml|yaml|go|vbs)$' && [ -f .claude/scripts/lib/independent_verifier.py ]; then
   TREE=$(git write-tree 2>/dev/null || echo "")
   PYBIN=$(command -v python || command -v python3 || echo "")
   if [ -n "$TREE" ] && [ -n "$PYBIN" ]; then
@@ -110,7 +110,7 @@ if [ "${PRECOMMIT_PREFLIGHT:-0}" != 1 ] && echo "$STAGED" | grep -v '^\.ai-colla
 try: d=json.load(open('.claude/state/regression-gate.json',encoding='utf-8'))
 except Exception: print('none'); sys.exit()
 if d.get('tree')==sys.argv[1]: print(d.get('status')); sys.exit()
-ext=('.py','.sh','.ps1','.psm1','.bat','.cmd','.js','.ts','.tsx','.vue','.jsx','.mjs','.cjs','.json','.java','.xml','.yml','.yaml','.go')
+ext=('.py','.sh','.ps1','.psm1','.bat','.cmd','.js','.ts','.tsx','.vue','.jsx','.mjs','.cjs','.json','.java','.xml','.yml','.yaml','.go','.vbs')
 out=subprocess.run(['git','-c','core.quotepath=off','ls-files','-s'],capture_output=True,text=True,encoding='utf-8',errors='replace').stdout
 rows=[l for l in out.splitlines() if l.split('\t')[-1].lower().endswith(ext) and not l.split('\t')[-1].startswith('.ai-collab/')]
 fp=hashlib.sha1('\n'.join(rows).encode('utf-8')).hexdigest() if rows else ''

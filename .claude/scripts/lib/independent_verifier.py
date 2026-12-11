@@ -1321,7 +1321,8 @@ REGRESSION_STAMP = ".claude/state/regression-gate.json"
 #   의 java·xml·yml 이 검사 대상에 없어 Java 변경은 아무 검사 없이 들어갔다 → 추가. (css 4건은 문법 검사기 없음 · 대상 외)
 #   이 목록은 커밋 훅(pre_commit_full_check.py · pre-commit-full-check.sh)과 같아야 한다 — 시험이 대조.
 _CODE_EXT = (".py", ".sh", ".ps1", ".psm1", ".bat", ".cmd", ".js", ".ts", ".tsx",
-             ".vue", ".jsx", ".mjs", ".cjs", ".json", ".java", ".xml", ".yml", ".yaml", ".go")
+             ".vue", ".jsx", ".mjs", ".cjs", ".json", ".java", ".xml", ".yml", ".yaml", ".go",
+             ".vbs")   # 12-11: .vbs 실행 스크립트 6개가 문법 게이트 밖이었음 → 검사기 없음 = 미검증 (R256)
 _JSON_LENIENT = re.compile(r"(^|/)(tsconfig[^/]*|jsconfig[^/]*|\.eslintrc[^/]*)\.json$|(^|/)\.vscode/", re.I)
 SYNTAX_STAMP = ".claude/state/syntax-gate.json"   # git 이 아닌 작업본(SVN·버전 관리 없음)용 기록
 
@@ -1459,6 +1460,52 @@ def _java_parse(cwd: Path, rels: List[str]):
             [x for x in rels if x not in errors], [])
 
 
+_RX_BAT_LABEL = re.compile(r"^\s*:(?!:)([^\s:+]+)", re.M)
+_RX_BAT_JUMP = re.compile(r"(?i)(?:^|[\s&|(])(?:goto\s+:?|call\s+:)([^\s&|)]+)")
+
+
+def bat_syntax_problems(raw: bytes) -> List[str]:
+    """12-11: Windows 배치(.bat·.cmd) 최소 문법 검사 — 실행 없이 확정할 수 있는 결함만 (R256 «검사기 없음 = 미검증» 해소 · 사용자 지시).
+    ① LF 만 있는 줄 (cmd 가 줄을 잘못 읽어 라벨·블록이 깨짐 · .gitattributes eol=crlf) ② 괄호 짝 — REM·:: 주석 줄 제외 ·
+    따옴표 안·^ 로 이스케이프한 괄호 제외 · 깊이가 음수가 되거나 끝에 0 이 아니면 결함 ③ goto·call :라벨 대상이 파일에 없음 (:EOF·%변수% 제외).
+    반환 = 결함 설명 목록 (빈 목록 = 통과)."""
+    out: List[str] = []
+    lf_only = raw.count(bytes([10])) - raw.count(bytes([13, 10]))
+    if lf_only:
+        out.append("LF 만 있는 줄 %d개 (CRLF 필요)" % lf_only)
+    text = raw.decode("utf-8", "replace")
+    depth = 0
+    for no, line in enumerate(text.splitlines(), 1):
+        s = line.strip()
+        low = s.lower()
+        if not s or low.startswith(("rem ", "rem" + chr(9), "::")) or low == "rem":
+            continue
+        s = re.sub(r"\^.", "", s)              # ^( ^) ^& 등 이스케이프
+        s = re.sub(r"\('.*'\)", "()", s)       # for /f ... in ('명령') 의 작은따옴표 명령 통째 (안의 큰따옴표·괄호 무시)
+        s = re.sub(r'"[^"]*"', "", s)          # 따옴표 안
+        if re.match(r"(?i)@?echo[\s.:]", s):  # echo 글 안 괄호는 셈하지 않음 (블록 안 «(» 는 무해 · 생성 스크립트 글의 | 도 있음)
+            if not re.search(r"(?:\|\||&&)\s*\($", s):   # 단 «echo … | findstr … || (» 처럼 줄 끝에서 블록을 여는 경우만 셈
+                continue
+            s = "("
+        for ch in s:
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+                if depth < 0:
+                    out.append("%d행: 여는 괄호 없이 닫힘" % no)
+                    depth = 0
+    if depth:
+        out.append("괄호 짝 불일치 (끝에 열린 괄호 %d개)" % depth)
+    labels = {m.group(1).lower() for m in _RX_BAT_LABEL.finditer(text)}
+    body = chr(10).join(ln for ln in text.splitlines() if not ln.strip().lower().startswith(("rem", "::")))
+    for m in _RX_BAT_JUMP.finditer(body):
+        tgt = m.group(1).strip().lower()
+        if tgt != "eof" and "%" not in tgt and "!" not in tgt and tgt not in labels:
+            out.append("goto/call 대상 라벨 없음: %s" % m.group(1))
+    return out
+
+
 def staged_syntax_check(cwd: Path, files: List[str]) -> Dict[str, Any]:
     """커밋할 소스 파일 자체의 문법 검사 (2026-11-14 · 사용자: "테스트 몇 개 통과보다 변경한 소스가 실제로 검사됐나").
     회귀 시험은 영향 시험만 돌려 바뀐 파일의 문법 오류를 놓칠 수 있었다. 검사기는 기존·공식 도구만:
@@ -1490,6 +1537,12 @@ def staged_syntax_check(cwd: Path, files: List[str]) -> Dict[str, Any]:
                     _w.filterwarnings("error", message=r"invalid escape sequence", category=DeprecationWarning)
                     compile(p.read_bytes(), rel, "exec")
                 checked.append(rel)
+            elif ext in (".bat", ".cmd"):
+                probs = bat_syntax_problems(p.read_bytes())
+                if probs:
+                    errors.append({"file": rel, "error": "배치 문법: " + " · ".join(probs[:5])})
+                else:
+                    checked.append(rel)
             elif ext == ".json":
                 text = p.read_text(encoding="utf-8-sig")
                 json.loads(_jsonc_to_json(text) if _JSON_LENIENT.search(rel.replace("\\", "/")) else text)

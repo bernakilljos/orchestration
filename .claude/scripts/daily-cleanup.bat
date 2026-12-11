@@ -1,7 +1,7 @@
 @echo off
 REM daily-cleanup.bat — 일 1회 정리 wrapper (cross-machine)
 REM CLAUDE_PROJECT_DIR 우선, 없으면 .bat 위치 기준 두 단계 위 사용
-REM cleanup-pollution.sh + temp file 삭제 + log truncate + done task 30일 archive
+REM cleanup-pollution.sh(정본) 실행 + bak/tmp/orig 후보 기록 · 로그 정리·완료 작업 정리는 정본에만 (12-11 c7b4fec5)
 
 setlocal enabledelayedexpansion
 
@@ -17,7 +17,12 @@ if not exist "%LOG_DIR%" mkdir "%LOG_DIR%"
 
 echo [%TIMESTAMP%] Starting daily cleanup (root=%PROJECT_ROOT%) >> "%CLEANUP_LOG%"
 
-REM 1) bash cleanup script (있으면 실행)
+REM 1) bash cleanup script (정본 · 실패·미실행은 rc 로 남겨 마지막에 실패로 기록 — 12-11 c7b4fec5: 종전엔 rc 무관 «completed»)
+set "CLEANUP_RC=0"
+if not exist "%PROJECT_ROOT%\.claude\scripts\cleanup-pollution.sh" (
+  set "CLEANUP_RC=missing"
+  echo [%date% %time%] cleanup-pollution.sh not found - skipped >> "%CLEANUP_LOG%"
+)
 if exist "%PROJECT_ROOT%\.claude\scripts\cleanup-pollution.sh" (
   set "BASH_EXE="
   for %%P in (
@@ -33,7 +38,12 @@ if exist "%PROJECT_ROOT%\.claude\scripts\cleanup-pollution.sh" (
   )
   if defined BASH_EXE (
     "!BASH_EXE!" -c "bash '%PROJECT_ROOT%/.claude/scripts/cleanup-pollution.sh'" >> "%CLEANUP_LOG%" 2>&1
-    echo [%date% %time%] cleanup-pollution.sh completed >> "%CLEANUP_LOG%"
+    set "CLEANUP_RC=!errorlevel!"
+    echo [%date% %time%] cleanup-pollution.sh rc=!CLEANUP_RC! >> "%CLEANUP_LOG%"
+  )
+  if not defined BASH_EXE (
+    set "CLEANUP_RC=no-bash"
+    echo [%date% %time%] bash not found - cleanup-pollution.sh skipped >> "%CLEANUP_LOG%"
   )
 )
 
@@ -48,23 +58,14 @@ for /f "delims=" %%F in ('dir /b /s "%PROJECT_ROOT%\*.orig" 2^>nul') do (
   echo [%date% %time%] Candidate - not deleted: %%F >> "%CLEANUP_LOG%"
 )
 
-REM 3) 5MB 초과 log truncate (마지막 1000줄만 유지)
-for /f "delims=" %%F in ('dir /b "%LOG_DIR%\*.log" 2^>nul') do (
-  for /f %%S in ('powershell -NoProfile -Command "[System.IO.FileInfo]::new(\"%LOG_DIR%\%%F\").Length"') do (
-    if %%S GTR 5242880 (
-      powershell -NoProfile -Command "Get-Content '%LOG_DIR%\%%F' -Tail 1000 | Set-Content '%LOG_DIR%\%%F.new'; Move-Item '%LOG_DIR%\%%F.new' '%LOG_DIR%\%%F' -Force"
-      echo [%date% %time%] Truncated log: %%F >> "%CLEANUP_LOG%"
-    )
-  )
-)
+REM 3·4) (12-11 c7b4fec5 감사 반영 · 제거) 로그 자르기·완료 작업 정리는 정본 cleanup-pollution.sh 한 곳에서만 한다
+REM   (정책 .claude/rules/cleanup-policy.md · 일반 로그 2달력월·승인/감사/원장/복구 로그 제외 · 완료 작업 30일).
+REM   종전 3) 은 5MB 넘는 로그를 마지막 1000줄로 잘라 증거를 지울 수 있었고, 4) 는 «보관» 이라 적고 보관 없이 지웠으며
+REM   forfiles /D +30 (= 30일 뒤 날짜) 이라 실제로는 아무것도 안 걸리는데도 성공처럼 기록했다.
 
-REM 4) 30일+ done task archive
-if exist "%PROJECT_ROOT%\.claude\tasks\done" (
-  for /f "delims=" %%F in ('forfiles /S /D +30 /P "%PROJECT_ROOT%\.claude\tasks\done" 2^>nul') do (
-    del /q "%%F" >nul 2>&1
-    echo [%date% %time%] Archived task: %%F >> "%CLEANUP_LOG%"
-  )
+if "%CLEANUP_RC%"=="0" (
+  echo [%date% %time%] Daily cleanup completed >> "%CLEANUP_LOG%"
+  exit /b 0
 )
-
-echo [%date% %time%] Daily cleanup completed >> "%CLEANUP_LOG%"
-exit /b 0
+echo [%date% %time%] Daily cleanup FAILED - cleanup-pollution.sh rc=%CLEANUP_RC% >> "%CLEANUP_LOG%"
+exit /b 1

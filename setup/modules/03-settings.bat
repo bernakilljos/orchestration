@@ -84,10 +84,12 @@ if not "%TARGET%"=="" (
 
 rem Orca-auto 활성화 플래그
 if not "%TARGET%"=="" (
+  rem 12-11 사용자 결정: 워커(codex·gemini)는 기본 사용 안 함 — Claude 가 힘에 부치거나 며칠 진전 없을 때 사용자에게 묻고 /orcauto-start
+  rem   (상한은 orca-workers-config.json codex 2 · gemini 1 · 실제 수는 RAM 표로 더 낮아짐) · 이미 켜 둔 대상(orca-enabled)은 건드리지 않음
   if not exist "%TARGET%\.claude\orca-stopped" (
     if not exist "%TARGET%\.claude\orca-enabled" (
-      echo enabled> "%TARGET%\.claude\orca-enabled"
-      echo       Orca-auto enabled
+      echo stopped - 12-11 기본 꺼짐 · 필요 시 /orcauto-start> "%TARGET%\.claude\orca-stopped"
+      echo       Orca-auto 기본 꺼짐 ^(필요할 때 /orcauto-start^)
     )
   )
 )

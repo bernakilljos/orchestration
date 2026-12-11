@@ -32,6 +32,12 @@ goto CFG_DONE
 if exist "%PROJECT_ROOT%\.claude\orca-workers" set /p WORKER_COUNT=<"%PROJECT_ROOT%\.claude\orca-workers"
 :CFG_DONE
 
+rem --- 12-11 사용자 결정: 실제 워커 수 = 설정(workers.gemini)과 RAM 표 multiagent 상한 중 작은 값 (정본 repair_sandbox.py worker-cap) ---
+rem     python 이 없거나 실패하면 위 설정값 그대로 · 명령줄 인자로 직접 준 수는 아래 PARSE_ARGS 가 그대로 우선
+set "_CAP_VAL="
+for /f "usebackq delims=" %%v in (`python -X utf8 "%PROJECT_ROOT%\.claude\scripts\lib\repair_sandbox.py" worker-cap gemini 2^>nul`) do set "_CAP_VAL=%%v"
+if not "%_CAP_VAL%"=="" set "WORKER_COUNT=%_CAP_VAL%"
+
 rem --- Parse args ---
 :PARSE_ARGS
 if "%~1"=="" goto VALIDATE
@@ -42,6 +48,10 @@ if %errorlevel%==0 ( set "WORKER_COUNT=%~1" & shift & goto PARSE_ARGS )
 shift & goto PARSE_ARGS
 
 :VALIDATE
+if "%WORKER_COUNT%"=="0" (
+  echo [대기] RAM 사용률이 높아 새 gemini 워커를 시작하지 않음 ^(RAM 표 multiagent 80%% 이상 = 신규 실행 제한^)
+  exit /b 0
+)
 if not exist "%PROJECT_ROOT%\.claude" (
   echo [ERROR] No .claude folder found in %PROJECT_ROOT%
   echo         Run this from the project root directory.

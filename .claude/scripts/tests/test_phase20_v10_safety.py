@@ -17,6 +17,8 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+
+import pytest
 from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -285,6 +287,44 @@ def test_orphan_hook_and_daily_cleanup_do_not_kill_or_delete():
     bat = (SCRIPTS / "daily-cleanup.bat").read_bytes()
     assert b"del /q \"%%F\" >nul 2>&1\r\n  echo [%date% %time%] Removed" not in bat
     assert b"\r\n" in bat                                     # cmd 는 LF bat 을 잘못 읽음 (.gitattributes eol=crlf)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows cmd 전용 스크립트")
+def test_c7b4_daily_cleanup_isolated_run_keeps_logs_tasks_and_reports_failure(tmp_path):
+    """c7b4fec5 (12-11 감사): 일일 정리가 5MB 넘는 로그(감사·승인·원장 포함)를 마지막 1000줄로 자르고, 완료 작업을 «보관» 이라 적고
+    보관 없이 지우며, rc 와 무관하게 성공을 남겼다 → 격리 폴더에서 실제 실행: 로그·완료 작업 그대로 · 정본 실패(rc 3)·없음 = 실패 기록과 rc 1 ·
+    정본 성공 = 완료 기록과 rc 0 (로그·완료 작업 정리는 정본 cleanup-pollution.sh 한 곳)."""
+    root = tmp_path / "kit"
+    (root / ".claude" / "scripts").mkdir(parents=True)
+    shutil.copy(SCRIPTS / "daily-cleanup.bat", root / ".claude" / "scripts" / "daily-cleanup.bat")
+    logs = root / ".claude" / "logs"
+    logs.mkdir(parents=True)
+    big = ("x" * 99 + "\n") * 60000
+    for name in ("approval-gate.log", "plain-run.log"):
+        (logs / name).write_text(big, encoding="utf-8", newline="\n")
+    done = root / ".claude" / "tasks" / "done"
+    done.mkdir(parents=True)
+    old = done / "t-old.md"
+    old.write_text("done", encoding="utf-8")
+    os.utime(old, (time.time() - 40 * 86400,) * 2)
+
+    def run(script_body):
+        sh = root / ".claude" / "scripts" / "cleanup-pollution.sh"
+        if script_body is None:
+            sh.unlink(missing_ok=True)
+        else:
+            sh.write_text(script_body, encoding="utf-8", newline="\n")
+        r = subprocess.run(["cmd", "/c", str(root / ".claude" / "scripts" / "daily-cleanup.bat")], capture_output=True,
+                           env={**os.environ, "CLAUDE_PROJECT_DIR": str(root)}, timeout=120)
+        return r.returncode, (logs / "daily-cleanup.log").read_text(encoding="utf-8", errors="replace")
+    rc, log = run("exit 3\n")
+    assert rc == 1 and "FAILED" in log and "rc=3" in log, log
+    rc, log = run(None)
+    assert rc == 1 and "not found" in log, log
+    rc, log = run("exit 0\n")
+    assert rc == 0 and log.rstrip().endswith("Daily cleanup completed"), log
+    assert all((logs / n).stat().st_size == len(big.encode()) for n in ("approval-gate.log", "plain-run.log"))
+    assert old.exists() and "Archived task" not in log and "Truncated" not in log
 
 
 def test_status_push_never_puts_token_in_git_url():
@@ -2498,3 +2538,27 @@ def test_78e4_statusline_missing_keys_are_filled_without_overwriting():
     assert m.merge_settings(kit, {"hooks": {}, "statusLine": dict(own)}, [])["statusLine"] == own
     user = {"type": "command", "command": "python my_line.py"}
     assert m.merge_settings(kit, {"hooks": {}, "statusLine": dict(user)}, [])["statusLine"] == user
+
+
+def test_bat_syntax_checker_catches_defects_and_passes_kit_bats(tmp_path):
+    """12-11: 문법 검사기가 없어 .bat 변경이 늘 «미검증»(R256) → 실행 없이 확정할 수 있는 결함만 보는 최소 검사기.
+    위반 주입 3종(LF 만 · 괄호 짝 · 없는 라벨)은 잡고 · kit 의 실제 bat 전부는 통과 · 게이트 문법 단계에서 .bat = 검사됨."""
+    import glob
+    sys.path.insert(0, str(SCRIPTS / "lib"))
+    import independent_verifier as iv
+    crlf = bytes([13, 10])
+    good = crlf.join([b"@echo off", b"if exist x (", b"  echo (no direct edit^)", b"  goto DONE", b")",
+                      b"echo a | findstr a >nul || (", b"  echo b", b")", b"call :SUB", b":SUB", b":DONE", b""])
+    assert iv.bat_syntax_problems(good) == []
+    assert any("LF" in p for p in iv.bat_syntax_problems(good.replace(crlf, bytes([10]))))
+    assert any("괄호" in p for p in iv.bat_syntax_problems(good.replace(b"  goto DONE" + crlf + b")", b"  goto DONE")))
+    assert any("NOPE" in p for p in iv.bat_syntax_problems(good + b"goto NOPE" + crlf))
+    bats = sorted(set(glob.glob(str(ROOT / ".claude" / "scripts" / "*.bat")) + glob.glob(str(ROOT / "setup" / "modules" / "*.bat"))
+                      + glob.glob(str(ROOT / "*.bat"))))
+    assert len(bats) >= 30
+    bad = {Path(b).name: iv.bat_syntax_problems(Path(b).read_bytes()) for b in bats}
+    assert not {k: v for k, v in bad.items() if v}
+    (tmp_path / "ok.bat").write_bytes(good)
+    (tmp_path / "bad.bat").write_bytes(good + b"goto NOPE" + crlf)
+    r = iv.staged_syntax_check(tmp_path, ["ok.bat", "bad.bat"])
+    assert "ok.bat" in r["checked"] and [e["file"] for e in r["errors"]] == ["bad.bat"] and not r["unchecked"]

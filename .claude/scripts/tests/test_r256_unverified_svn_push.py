@@ -62,11 +62,11 @@ def _no_tests(monkeypatch):
 
 def test_unchecked_file_blocks_as_unverified(tmp_path, monkeypatch):
     d, g = _repo(tmp_path)
-    (d / "run.bat").write_text("@echo off\r\necho hi\r\n", encoding="utf-8")
-    subprocess.run([g, "add", "run.bat"], cwd=d, check=True)
+    (d / "run.vbs").write_text("@echo off\r\necho hi\r\n", encoding="utf-8")
+    subprocess.run([g, "add", "run.vbs"], cwd=d, check=True)
     _no_tests(monkeypatch)
     res = iv.regression_gate(d, timeout=60)
-    assert res["status"] == "unverified" and res["syntax_unchecked"] == ["run.bat (문법 검사기 없음)"]
+    assert res["status"] == "unverified" and res["syntax_unchecked"] == ["run.vbs (문법 검사기 없음)"]
     assert "자동 커밋하지 않음" in res["reason"]
 
 
@@ -86,8 +86,8 @@ def test_cli_exit_codes_fail_on_syntax_error_and_unverified(tmp_path):
                        env=env, capture_output=True, text=True, encoding="utf-8", timeout=300)
     assert r.returncode == 2 and '"syntax_error"' in r.stdout          # 전에는 0 (통과로 읽힘)
     (d / "src.py").write_text("x = 1\n", encoding="utf-8")
-    (d / "go.bat").write_text("@echo off\n", encoding="utf-8")
-    subprocess.run([g, "add", "src.py", "go.bat"], cwd=d, check=True)
+    (d / "go.vbs").write_text("@echo off\n", encoding="utf-8")
+    subprocess.run([g, "add", "src.py", "go.vbs"], cwd=d, check=True)
     r = subprocess.run([sys.executable, str(KIT / ".claude/scripts/lib/independent_verifier.py"), "regression-gate"],
                        env=env, capture_output=True, text=True, encoding="utf-8", timeout=300)
     assert r.returncode == 1 and '"unverified"' in r.stdout
@@ -143,8 +143,8 @@ def test_git_commit_hook_blocks_syntax_error_then_allows_after_fix(tmp_path, mon
     assert _hook(d, "git commit -m x").returncode == 2                   # 게이트를 다시 안 돌리면 여전히 차단 (기록 불일치)
     assert iv.regression_gate(d, timeout=60)["status"] == "pass"         # ③ 재검증
     assert _hook(d, "git commit -m x").returncode == 0                   # ④ 통과
-    (d / "deploy.bat").write_text("@echo off\n", encoding="utf-8")
-    subprocess.run([g, "add", "deploy.bat"], cwd=d, check=True)
+    (d / "deploy.vbs").write_text("@echo off\n", encoding="utf-8")
+    subprocess.run([g, "add", "deploy.vbs"], cwd=d, check=True)
     assert iv.regression_gate(d, timeout=60)["status"] == "unverified"
     r = _hook(d, "git commit -m x")
     assert r.returncode == 2 and "자동 커밋하지 않음" in r.stderr
@@ -186,8 +186,8 @@ def test_svn_commit_hook_blocks_syntax_error_then_allows_after_fix(tmp_path):
     assert pcc._svn_syntax_gate(ctx).rc == 2                              # 기록 뒤 바뀐 파일 = 차단
     assert iv.syntax_gate(wc)["status"] == "pass"                          # ③ 재검증
     assert pcc._svn_syntax_gate(ctx) is None                               # ④ svn commit 통과
-    (wc / "src/run.bat").write_text("@echo off\n", encoding="utf-8")
-    subprocess.run(["svn", "add", "-q", str(wc / "src/run.bat")], check=True)
+    (wc / "src/run.vbs").write_text("@echo off\n", encoding="utf-8")
+    subprocess.run(["svn", "add", "-q", str(wc / "src/run.vbs")], check=True)
     assert iv.syntax_gate(wc)["status"] == "unverified"
     r = pcc._svn_syntax_gate(ctx)
     assert r.rc == 2 and "자동 커밋하지 않음" in r.err
