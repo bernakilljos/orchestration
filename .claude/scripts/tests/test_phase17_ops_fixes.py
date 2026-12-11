@@ -527,6 +527,34 @@ def test_r357_mcp_direct_plan_user_and_local_scope(tmp_path, monkeypatch):
     assert got == [("local", "fs", "pkg-fs", ["C:/d"]), ("user", "a", "pkg-a", [])]   # uvx·이미 node·다른 프로젝트 = 제외
 
 
+def test_0faec58a_direct_entries_retarget_to_real_node(tmp_path, monkeypatch):
+    """0faec58a: PATH 의 node 가 중계 프로그램(Volta)이면 서버마다 중계 node → cmd → 실제 node 3개 → 등록 명령을 실제 node 로.
+    대상 = 진입 파일이 orca-mcp 안이고 명령이 실제 node 가 아닌 것만 · 이미 실제 node·orca-mcp 밖·uvx 는 제외 · 명령 파일이 사라지면 즉시 재조정."""
+    m = _mdl()
+    base = tmp_path / "orca-mcp"
+    (base / "node_modules" / "p").mkdir(parents=True)
+    real = tmp_path / "image" / "node.exe"
+    real.parent.mkdir()
+    real.write_text("")
+    ent = str(base / "node_modules" / "p" / "x.js")
+    cfg = {"mcpServers": {"shim": {"command": "node", "args": [ent]},
+                          "ok": {"command": str(real), "args": [ent]},
+                          "outside": {"command": "node", "args": [str(tmp_path / "elsewhere.js")]},
+                          "f": {"command": "uvx", "args": ["mcp-server-fetch"]}}}
+    (tmp_path / ".claude.json").write_text(json.dumps(cfg), encoding="utf-8")
+    monkeypatch.setattr(m.Path, "home", classmethod(lambda cls: tmp_path))
+    monkeypatch.setenv("ORCA_MCP_DIR", str(base))
+    assert [n for _s, n, _e in m.retarget_plan(str(real))] == ["shim"]
+    assert m.retarget_plan(None) == []
+    assert m._missing_command() is False
+    cfg["mcpServers"]["gone"] = {"command": str(tmp_path / "old" / "node.exe"), "args": [ent]}   # node 버전 바뀌어 옛 경로 사라짐
+    (tmp_path / ".claude.json").write_text(json.dumps(cfg), encoding="utf-8")
+    assert m._missing_command() is True
+    assert sorted(n for _s, n, _e in m.retarget_plan(str(real))) == ["gone", "shim"]
+    real_node = m.real_node()                        # 이 PC 의 실제 node — 있으면 실행 가능한 파일 (중계면 다른 경로)
+    assert real_node is None or os.path.isfile(real_node)
+
+
 def _stop_kit(tmp_path):
     import shutil
     w = tmp_path / "kit"
@@ -2372,6 +2400,25 @@ def test_r375_91_consoleless_spawn_is_logged_once_per_caller(tmp_path, monkeypat
     caller()
     assert (tmp_path / ".claude" / "logs" / "consoleless-spawn.jsonl.1").exists() and len(log.read_text(encoding="utf-8").splitlines()) == 1
 
+
+def test_fc9d_inline_python_records_parent_cmdline(tmp_path, monkeypatch):
+    """fc9d6559 (12-11): 실제 기록 12건이 전부 script «-c» · caller «<string>:1» 이라 누가 띄웠는지 알 수 없었다
+    → python -c 처럼 호출 위치가 없을 때만 부모 프로세스 이름·명령줄 앞부분(비밀값 가림)을 함께 기록 · 일반 스크립트는 종전 그대로."""
+    import importlib
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "hooks" / "prompt"))
+    c = importlib.import_module("_common")
+    monkeypatch.setattr(c, "ROOT", tmp_path)
+    monkeypatch.setattr(c, "_CONSOLELESS_SEEN", set())
+    monkeypatch.setattr(c, "_parent_cmdline", lambda: "pwsh.exe: pwsh -File job.ps1")
+    log = tmp_path / ".claude" / "logs" / "consoleless-spawn.jsonl"
+    monkeypatch.setattr(c.sys, "argv", ["-c"])
+    c._log_consoleless()
+    monkeypatch.setattr(c.sys, "argv", ["real_script.py"])
+    c._CONSOLELESS_SEEN.clear()
+    c._log_consoleless()
+    rows = [json.loads(x) for x in log.read_text(encoding="utf-8").splitlines()]
+    assert rows[0]["script"] == "-c" and rows[0]["parent"] == "pwsh.exe: pwsh -File job.ps1"
+    assert rows[1]["script"] == "real_script.py" and "parent" not in rows[1]
 
 def test_r375_gate_loop_state_is_per_session(tmp_path):
     """R375 리뷰 P0 (2026-12-04): 반복 해제 상태가 공유 파일 1개라 세션 B 의 Stop 이 A 의 횟수를 지워 A 가 끝없이 막혔다

@@ -153,6 +153,8 @@ def _log_consoleless(depth: int = 0) -> None:
             os.replace(log, log.with_suffix(".jsonl.1"))
         rec = {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "pid": os.getpid(), "ppid": os.getppid(),
                "script": os.path.basename(sys.argv[0]) if sys.argv and sys.argv[0] else "?", "caller": where}
+        if rec["script"] in ("-c", "?") or where.startswith("<"):   # fc9d6559 (12-11): `python -c` 는 호출 위치가 «<string>:1» 뿐 → 누가 띄웠는지 부모 명령줄 앞부분
+            rec["parent"] = _parent_cmdline()
         with open(log, "a", encoding="utf-8") as f:
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
     except Exception:  # noqa: BLE001
@@ -160,6 +162,23 @@ def _log_consoleless(depth: int = 0) -> None:
 
 
 _CONSOLELESS_SEEN: set = set()
+
+
+def _parent_cmdline() -> str:
+    """부모 프로세스 이름과 명령줄 앞 160자 (비밀값 가림 · psutil 없거나 실패 = 빈 글자) — 계측 기록 전용."""
+    try:
+        import psutil
+        pp = psutil.Process(os.getppid())
+        txt = "%s: %s" % (pp.name(), " ".join(pp.cmdline())[:160])
+        try:
+            sys.path.insert(0, str(ROOT / ".claude" / "scripts" / "lib"))
+            from redact import mask as _rd
+            txt = _rd(txt)
+        except Exception:  # noqa: BLE001
+            pass
+        return txt
+    except Exception:  # noqa: BLE001
+        return ""
 
 
 def bash_exe() -> str:

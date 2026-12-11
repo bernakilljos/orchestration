@@ -37,5 +37,99 @@
   ],
   "requirements_max_chars": 6000,
   "_requirements_max_note": "요구사항 문서가 이 길이를 넘으면 잘라서 넘기지 않고 유료 호출 전에 중단 (잘린 본문 + 전체 ID 로 거짓 VERIFIED 방지 · 2026-11-04 감사)",
-  "_requirements_note": "self_heal 설정에 requirements_path 가 없는데 수정 대상 파일의 폴더(또는 상위 폴더 · sandbox 루트 제외)에 이 이름의 문서가 있으면 유료 호출 전에 중단 (연결 누락) · 빈 목록 = 검사 안 함"
+  "_requirements_note": "self_heal 설정에 requirements_path 가 없는데 수정 대상 파일의 폴더(또는 상위 폴더 · sandbox 루트 제외)에 이 이름의 문서가 있으면 유료 호출 전에 중단 (연결 누락) · 빈 목록 = 검사 안 함",
+  "agent_counts_by_memory": {
+    "_note": "2026-12-11 사용자 지시 — 물리 RAM 사용률별 동시 실행 수 [최소, 최대] · 16GB 기준 · 정본 lib/repair_sandbox.agent_counts_by_memory",
+    "_scale_note": "배수 = 총 RAM ÷ reference_total_gb (소수 첫째 자리 반올림) 를 min_scale~max_scale 로 자름 (8GB=0.5 · 32GB=2 · 64GB 이상=4) · [0,0] 구간은 모든 크기에서 0 · 0 이 아니면 최소 1 · 상한 CPU 논리 코어 수 · 50~55% 는 원문에 없어 서브 55~65 구간(4~6)에 포함",
+    "reference_total_gb": 16,
+    "min_scale": 0.5,
+    "max_scale": 4.0,
+    "subagent": [
+      {
+        "lt": 50,
+        "range": [
+          6,
+          10
+        ]
+      },
+      {
+        "lt": 65,
+        "range": [
+          4,
+          6
+        ]
+      },
+      {
+        "lt": 80,
+        "range": [
+          2,
+          3
+        ]
+      },
+      {
+        "lt": 90,
+        "range": [
+          1,
+          1
+        ]
+      },
+      {
+        "range": [
+          0,
+          0
+        ],
+        "_note": "90% 이상 신규 실행 대기"
+      }
+    ],
+    "multiagent": [
+      {
+        "le": 40,
+        "range": [
+          4,
+          6
+        ]
+      },
+      {
+        "lt": 50,
+        "range": [
+          3,
+          4
+        ]
+      },
+      {
+        "lt": 60,
+        "range": [
+          2,
+          3
+        ]
+      },
+      {
+        "lt": 70,
+        "range": [
+          1,
+          2
+        ]
+      },
+      {
+        "lt": 80,
+        "range": [
+          1,
+          1
+        ]
+      },
+      {
+        "range": [
+          0,
+          0
+        ],
+        "_note": "80% 이상 신규 실행 제한"
+      }
+    ]
+  },
+  "gate_timeout": {
+    "_note": "2026-12-11 사용자 지시 — 회귀 게이트 제한 = 1세션 40분 + 세션 하나 늘 때마다 20분 (2개 60 · 3개 80 · 4개 100분) · 세션 = 최상위 claude 프로세스 수 · 측정 불가 = base · REGRESSION_GATE_TIMEOUT_SEC 를 명시하면 그 값 우선 · 정본 lib/repair_sandbox.gate_timeout_sec",
+    "base_sec": 2400,
+    "per_extra_session_sec": 1200,
+    "max_sec": 14400
+  }
 }

@@ -13,6 +13,9 @@ R357 (2026-11-23 실측 · sequential-thinking 같은 서버 비교):
   3) 인자·환경 변수·type 등 나머지 설정은 그대로 · 이전 등록은 .claude/state/mcp-direct-backup.json 에 보관
   4) 등록 변경은 공식 CLI 로만 (claude mcp remove -s user → claude mcp add-json -s user) · ~/.claude.json 직접 쓰기 X
   변경은 다음 세션부터 적용된다 (지금 떠 있는 서버는 그대로).
+  5) 0faec58a (12-11 실측): PATH 의 node 가 Volta 같은 중계 프로그램이면 서버마다 «중계 node(8MB) → cmd → 실제 node» 3개가 뜬다
+     → 등록 명령 = 실제 node (`node -p process.execPath` 로 그때그때 확인 · 코드에 경로 X) · 이미 직접 실행인 등록도 실제 node 로 맞춤
+     · node 버전이 바뀌어 등록 경로가 사라지면 --auto 가 하루 대기 없이 바로 다시 맞춤
 
 범위: 사용자(user) + 이 저장소의 local · 프로젝트 공유 .mcp.json 은 건드리지 않음
 사용: python mcp-direct-launch.py --check | --apply [--only 이름,…] | --rollback [이름,…] | --auto (24시간에 1번 --apply)
@@ -187,6 +190,57 @@ def probe(cmd: list, env: dict | None, timeout: float = 30.0) -> bool:
     return ok["v"]
 
 
+def real_node():
+    """실제 node 실행 파일 — PATH 의 node 가 중계 프로그램(Volta 등)이어도 node 자신이 알려 주는 process.execPath · 확인 실패 = PATH 의 것."""
+    n = shutil.which("node") or shutil.which("node.exe")
+    if not n:
+        return None
+    try:
+        p = subprocess.run([n, "-p", "process.execPath"], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           timeout=30, creationflags=NOWIN, stdin=subprocess.DEVNULL)
+        real = (p.stdout or "").strip().splitlines()[-1] if p.returncode == 0 and (p.stdout or "").strip() else ""
+    except Exception:  # noqa: BLE001
+        real = ""
+    return real if real and os.path.isfile(real) else n
+
+
+def _same_path(a: str, b: str) -> bool:
+    return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
+
+
+def retarget_plan(node_exe, only=None):
+    """이미 직접 실행(진입 파일이 orca-mcp 안)인데 등록 명령이 실제 node 가 아닌 것 → [(범위, 이름, 설정)]."""
+    if not node_exe:
+        return []
+    base = os.path.normcase(os.path.abspath(base_dir()))
+    out = []
+    for scope, name, e in servers():
+        if only and name not in only or not isinstance(e, dict):
+            continue
+        args = [str(a) for a in (e.get("args") or [])]
+        cmd = str(e.get("command") or "")
+        if not args or not os.path.basename(cmd).lower() in ("node", "node.exe"):
+            continue
+        if not os.path.normcase(os.path.abspath(args[0])).startswith(base + os.sep):
+            continue
+        if os.path.isabs(cmd) and _same_path(cmd, node_exe):
+            continue
+        out.append((scope, name, e))
+    return out
+
+
+def _missing_command() -> bool:
+    """직접 실행 등록 중 명령 파일이 사라진 것 (node 버전 변경) — 하루 대기 없이 다시 맞춘다."""
+    base = os.path.normcase(os.path.abspath(base_dir()))
+    for _s, _n, e in servers():
+        if not isinstance(e, dict):
+            continue
+        cmd, args = str(e.get("command") or ""), [str(a) for a in (e.get("args") or [])]
+        if os.path.isabs(cmd) and args and os.path.normcase(os.path.abspath(args[0])).startswith(base + os.sep) and not os.path.isfile(cmd):
+            return True
+    return False
+
+
 def claude_cli():
     return shutil.which("claude.exe") or shutil.which("claude") or shutil.which("claude.cmd")
 
@@ -245,18 +299,33 @@ def cmd_check(only=None) -> int:
 def cmd_apply(only=None) -> int:
     base = base_dir()
     rows = plan(only)
-    if not rows:
+    node = real_node()
+    again = retarget_plan(node, only)
+    if not rows and not again:
         log("apply: 대상 없음")
         print("대상 없음")
         return 0
-    node = shutil.which("node") or shutil.which("node.exe")
     if not node:
         log("node 없음 — 중단")
         print("node 없음")
         return 1
-    npm_install(base, sorted({spec for _s, _n, _e, spec, _p, _r in rows}))
+    if rows:
+        npm_install(base, sorted({spec for _s, _n, _e, spec, _p, _r in rows}))
     bk = load_backup()
     changed = 0
+    for scope, name, e in again:
+        new = dict(e)
+        new["command"] = node
+        if not probe([node] + [str(a) for a in e.get("args") or []], e.get("env") if isinstance(e.get("env"), dict) else None):
+            log("%s: 실제 node 로 initialize 응답 없음 — 그대로 둠" % name)
+            print("%-22s 그대로 (실제 node 응답 없음)" % name)
+            continue
+        bk.setdefault(name, {"saved_at": time.strftime("%Y-%m-%d %H:%M:%S"), "scope": scope, "entry": e})   # 최초(npx) 등록 보존
+        save_backup(bk)
+        if reregister(name, new, scope):
+            changed += 1
+            log("%s: 명령 %s → %s (중계 node 제거)" % (name, e.get("command"), node))
+            print("%-22s 바꿈 → %s" % (name, node))
     for scope, name, e, spec, pkg, rest in rows:
         f = entry_file(base, pkg)
         if not f:
@@ -264,7 +333,7 @@ def cmd_apply(only=None) -> int:
             print("%-22s 그대로 (진입 파일 없음)" % name)
             continue
         new = dict(e)
-        new["command"] = "node"
+        new["command"] = node
         new["args"] = [str(f)] + rest
         if not probe([node, str(f)] + rest, e.get("env") if isinstance(e.get("env"), dict) else None):
             log("%s: 직접 실행 initialize 응답 없음 — 그대로 둠" % name)
@@ -278,7 +347,7 @@ def cmd_apply(only=None) -> int:
             print("%-22s 바꿈 → node %s" % (name, f))
         else:
             print("%-22s 실패 (로그 참고)" % name)
-    return 0 if changed or not rows else 1
+    return 0 if changed or not (rows or again) else 1
 
 
 def cmd_rollback(only=None) -> int:
@@ -309,13 +378,13 @@ def main(argv) -> int:
         return cmd_apply(only)
     if "--auto" in argv:
         try:
-            if time.time() - MARK.stat().st_mtime < 86400:
+            if time.time() - MARK.stat().st_mtime < 86400 and not _missing_command():
                 return 0
         except OSError:
             pass
         MARK.parent.mkdir(parents=True, exist_ok=True)
         MARK.write_text(time.strftime("%Y-%m-%d %H:%M:%S"), encoding="utf-8")
-        if not plan():
+        if not plan() and not retarget_plan(real_node()):
             return 0
         return cmd_apply()
     return cmd_check(only)

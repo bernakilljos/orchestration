@@ -28,10 +28,22 @@ from pathlib import Path
 GATE_REL = Path(".claude") / "state" / "regression-gate.json"
 
 
-def _git(cwd: Path, *args: str, timeout: int = 600) -> str | None:
+_GIT_LOCATION_ENV = ("GIT_INDEX_FILE", "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY")
+
+
+def _clean_env(base: dict | None = None) -> dict:
+    """12-11 실측: 메인 저장소의 별도 인덱스(GIT_INDEX_FILE)로 게이트를 돌리면 이 값이 격리 worktree 의 git 과 시험 속 임시 저장소 git 에까지
+    물려져 145건이 실패했다 (같은 시험이 변수 없으면 통과 · 넣으면 실패 재현) → 격리 쪽 프로세스에는 저장소 위치 변수를 빼고 넘긴다."""
+    env = dict(os.environ if base is None else base)
+    for k in _GIT_LOCATION_ENV:
+        env.pop(k, None)
+    return env
+
+
+def _git(cwd: Path, *args: str, timeout: int = 600, isolated: bool = False) -> str | None:
     try:
         r = subprocess.run(["git", *args], cwd=str(cwd), capture_output=True, text=True, encoding="utf-8",
-                           errors="replace", timeout=timeout, stdin=subprocess.DEVNULL,
+                           errors="replace", timeout=timeout, stdin=subprocess.DEVNULL, env=_clean_env() if isolated else None,
                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except (OSError, subprocess.SubprocessError):
         return None
@@ -129,7 +141,7 @@ def _reuse_log(repo: Path, event: str, tree: str, **kw) -> None:
 def _share_wait_sec() -> float:
     import math
     try:
-        v = float(os.environ.get("ORCH_GATE_SHARE_WAIT_SEC") or (float(os.environ.get("REGRESSION_GATE_TIMEOUT_SEC", "3600")) + 300))
+        v = float(os.environ.get("ORCH_GATE_SHARE_WAIT_SEC") or (float(_timeout_sec()) + 300))
         return v if math.isfinite(v) and 0 <= v <= 86400 else 3900.0
     except ValueError:
         return 3900.0
@@ -229,10 +241,10 @@ def run(repo: Path, runner=None, _shared: bool = False) -> int:
         _reuse_log(repo, "run", tree)
         wt = worktree_path(repo)
         if not (wt / ".git").exists():
-            if _git(repo, "worktree", "add", "--detach", str(wt), head) is None:
+            if _git(repo, "worktree", "add", "--detach", str(wt), head, isolated=True) is None:
                 print(f"[gate-isolated] worktree 생성 실패: {wt}")
                 return 1
-        if _git(wt, "reset", "-q", "--soft", head) is None or _git(wt, "read-tree", "-u", "--reset", tree) is None:
+        if _git(wt, "reset", "-q", "--soft", head, isolated=True) is None or _git(wt, "read-tree", "-u", "--reset", tree, isolated=True) is None:
             print(f"[gate-isolated] worktree 에 트리 {tree[:8]} 펼치기 실패")
             return 1
         print(f"[gate-isolated] 트리 {tree[:8]} (HEAD {head[:8]}) 시험 시작 · 폴더 {wt} · 메인 작업 트리는 계속 개발 가능")
@@ -260,7 +272,7 @@ def run(repo: Path, runner=None, _shared: bool = False) -> int:
         #   (환경 변수·패키지 원문은 남기지 않고 env 지문만 · 경로는 저장소 기준 상대)
         # R375 f59fda98 검토: 축약 SHA 는 다른 clone 에서 모호·없을 수 있음 → 전체 SHA · repro 는 실제 실행기와 같은 timeout 환경 ·
         #   인덱스 트리는 커밋 전엔 이 저장소에만 있음(커밋 뒤 같은 트리 = 커밋 트리) → tree_in_head 로 표시
-        _tmo = os.environ.get("REGRESSION_GATE_TIMEOUT_SEC", "3600")
+        _tmo = _timeout_sec(repo)
         _head_tree = (_git(repo, "rev-parse", f"{head}^{{tree}}") or "").strip()
         res["isolated"] = {"head": head, "tree": tree, "env": env_key(), "started": started, "ended": int(time.time()),
                            "runner_pid": _RUN_INFO.get("pid"), "python": platform.python_version(),
@@ -302,7 +314,7 @@ def _keep_awake(on: bool) -> bool:
 
 
 def _default_runner(wt: Path) -> int:
-    env = {**os.environ, "REGRESSION_GATE_TIMEOUT_SEC": os.environ.get("REGRESSION_GATE_TIMEOUT_SEC", "3600")}
+    env = {**_clean_env(), "REGRESSION_GATE_TIMEOUT_SEC": _timeout_sec()}
     env.pop("CLAUDE_PROJECT_DIR", None)
     p = subprocess.Popen([sys.executable, "-X", "utf8", str(wt / ".claude" / "scripts" / "lib" / "independent_verifier.py"),
                           "regression-gate"], cwd=str(wt), env=env, stdin=subprocess.DEVNULL,
@@ -316,6 +328,22 @@ def _default_runner(wt: Path) -> int:
 
 
 _RUN_INFO: dict = {}
+
+
+def _timeout_sec(repo: Path | None = None) -> str:
+    """회귀 제한(초) — REGRESSION_GATE_TIMEOUT_SEC 를 명시했으면 그 값 · 아니면 정본 repair_sandbox.gate_timeout_sec (12-11 사용자 지시
+    «세션 1개 40분 · 2개 60 · 3개 80 · 4개 100분») · 정본을 못 불러오면 종전 3600. 종전엔 실행기가 3600 을 강제로 넣어 세션 기준이 무시됐다."""
+    v = os.environ.get("REGRESSION_GATE_TIMEOUT_SEC")
+    if v:
+        return v
+    try:
+        lib = str((repo or Path(__file__).resolve().parents[2]) / ".claude" / "scripts" / "lib")
+        if lib not in sys.path:
+            sys.path.insert(0, lib)
+        import repair_sandbox as _sb
+        return str(int(_sb.gate_timeout_sec()["sec"]))
+    except Exception:  # noqa: BLE001
+        return "3600"
 
 
 def reuse_stats(repo: Path) -> dict:

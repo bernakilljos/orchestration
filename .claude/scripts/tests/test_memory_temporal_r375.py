@@ -160,3 +160,50 @@ def test_66_calendar_target_expired_and_depth_exceeded():
     assert deep["problem"] == "depth_exceeded" and "10단계 초과" in deep["label"]
     ten = {"n%d" % i: ({"superseded_by": "n%d" % (i + 1), "valid_until": "2026-01-01"} if i < 9 else {}) for i in range(10)}
     assert memory_validity({"superseded_by": "n0", "valid_until": "2026-01-01"}, today=T, lookup=ten.get)["problem"] is None
+
+
+def test_dfa1_korean_inflection_and_common_words_rank_right(monkeypatch):
+    """dfa14fe6 (12-11 실측 · 같은 색인): 낱말이 똑같아야만 걸려 어미가 바뀐 한국어 질문을 못 찾고, 짧은 글이 흔한 낱말 하나로 1위가 됐다
+    (66차 평가 15문항 1위 정답 7 → 14 · 5위 안 13 → 15). 어간 일치 · 드문 조각 우선 · 영문 낱말 · 빈 질의·무관 질의를 고정."""
+    import io
+    import sys
+    monkeypatch.setattr(sys, "stdout", io.StringIO())
+    lr = _load("lr_dfa1", "lookup-rule.py")
+    idx = [{"id": "verify-after", "title": "수정 후 증명", "body": "파일을 고쳤다고 말하기 전에 실제로 바뀌었는지 확인한다 " * 3},
+           {"id": "short", "title": "메모", "body": "안 됨"},
+           {"id": "common", "title": "작업 규칙", "body": "작업 작업 작업 확인 확인 말하기 " * 10},
+           {"id": "push-rule", "title": "git push 규칙", "body": "강제 push 는 승인"}]
+    idx += [{"id": "etc%d" % i, "title": "작업 메모 %d" % i, "body": "작업 기록"} for i in range(6)]      # «작업» = 흔한 낱말
+    top = lambda q: [it["id"] for sc, it in sorted(lr.rank(q, idx), key=lambda x: -x[0]) if sc > 0]
+    assert top("고쳤다더니 안 바뀌었어")[0] == "verify-after"                 # 어미가 달라도 어간으로
+    assert top("git PUSH 허락")[0] == "push-rule"                            # 영문 대소문자 무관
+    assert top("작업 증명")[0] == "verify-after"                             # 흔한 «작업» 보다 드문 «증명»
+    assert top("") == [] and top("!!!") == [] and top("zzzqqq") == [] and lr.rank("가", []) == []
+    assert lr._grams("규칙 a1b 꿈") == ["규칙", "a1b", "꿈"]                  # 1글자 한글도 버리지 않음
+
+
+def test_dfa1_prompt_recall_is_current_relevant_and_model_free(tmp_path, monkeypatch):
+    """dfa14fe6·544b050e: 프롬프트에 붙는 규칙·기억은 지금 질문의 결과 · 잡담에는 안 붙음 · 대체된 기억·스크립트 제외 · 색인 없으면 조용히 빈 값 ·
+    기본 경로는 무거운 의미 검색 프로세스를 띄우지 않음."""
+    import json
+    import sys
+    from pathlib import Path
+    out = sys.stdout
+    lr = _load("lr_recall", "lookup-rule.py")
+    assert sys.stdout is out                                                    # 불러 쓰는 쪽(훅)의 출력 통로를 바꾸지 않음
+    monkeypatch.setattr(lr, "INDEX_JSON", tmp_path / "rules.json")
+    assert lr.recall("검증 후 보고 규칙 알려줘") == []                            # 색인 없음
+    fill = [{"id": "f%d" % i, "type": "memory", "title": "잡다한 메모 %d" % i, "body": "여러 가지 기록과 확인 내용"} for i in range(60)]
+    hit = {"id": "stash-trap", "type": "memory", "title": "stash push pop 함정", "body": "stash 뒤 pop 하면 다른 세션 변경이 섞인다"}
+    items = fill + [hit, dict(hit, id="old", stale=True), dict(hit, id="script", type="script")]
+    lr.INDEX_JSON.write_text(json.dumps(items, ensure_ascii=False), encoding="utf-8")
+    assert [n for n, _ in lr.recall("stash push 하고 pop 하면 함정 있어?")] == ["stash-trap"]
+    for junk in ("계속해줘", "push는", "웅 해줘", "한거야?", ""):
+        assert lr.recall(junk) == [], junk
+    hooks = Path(__file__).resolve().parents[2] / "hooks" / "prompt"
+    monkeypatch.syspath_prepend(str(hooks))
+    sys.modules.pop("user_prompt_auto_planner", None)
+    import user_prompt_auto_planner as up
+    src = Path(up.__file__).read_text(encoding="utf-8")
+    i = src.index('if os.environ.get("ORCH_RAG_RECALL") == "1":')
+    assert src.count("_spawn_rag(root, prompt)") == 1 and i < src.index("_spawn_rag(root, prompt)") < i + 200   # 켠 경우에만 띄움

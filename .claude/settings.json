@@ -451,7 +451,8 @@
     "TOOL_DISPATCH_PY_STDIN_FIX": "1",
     "GIT_OPTIONAL_LOCKS": "0",
     "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "80",
-    "MCP_TIMEOUT": "90000"
+    "MCP_TIMEOUT": "90000",
+    "AI_COLLAB_TRUST_REMOTE_APPROVAL": "1"
   },
   "outputStyle": "concise",
   "keybindingFlavor": "readline",

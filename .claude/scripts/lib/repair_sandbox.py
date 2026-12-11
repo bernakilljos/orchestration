@@ -139,6 +139,7 @@ def commit_memory() -> dict:
                 return {"measured": False, "reason": "GetPerformanceInfo failed"}
             used, limit = pi.CommitTotal * pi.PageSize, pi.CommitLimit * pi.PageSize
             phys = pi.PhysicalAvailable * pi.PageSize          # R339: 물리 RAM 여유 (commit 과 별개 지표)
+            phys_total = pi.PhysicalTotal * pi.PageSize        # 12-11: 사용자 RAM 표(agent_counts_by_memory)는 물리 RAM % 기준
         else:
             info = {}
             with open("/proc/meminfo", encoding="utf-8") as f:
@@ -147,6 +148,7 @@ def commit_memory() -> dict:
                     info[k] = int(v.split()[0]) * 1024
             used, limit = info["Committed_AS"], info["CommitLimit"]
             phys = info.get("MemAvailable")
+            phys_total = info.get("MemTotal")
     except Exception as e:
         return {"measured": False, "reason": f"{type(e).__name__}: {e}"[:200]}
     if not limit:
@@ -155,6 +157,104 @@ def commit_memory() -> dict:
            "percent": round(used * 100 / limit, 1)}
     if phys is not None:
         out["phys_free_gb"] = gb(phys)
+        if phys_total:
+            out["phys_total_gb"] = gb(phys_total)
+            out["phys_percent"] = round((phys_total - phys) * 100 / phys_total, 1)
+    return out
+
+
+def active_claude_sessions() -> Optional[int]:
+    """지금 실행 중인 Claude Code 세션 수 = claude 실행 파일 프로세스 중 부모가 claude 가 아닌 것 (최상위) · 측정 불가 = None.
+    12-11 사용자 지시 «세션 3개면 회귀 80분» — 같은 PC 의 다른 세션이 CPU 를 나눠 써 회귀가 느려지는 정도를 세션 수로 본다."""
+    try:
+        import psutil
+        procs = {p.pid: p for p in psutil.process_iter(["name", "ppid"])}
+        names = {pid: (p.info.get("name") or "").lower() for pid, p in procs.items()}
+        is_claude = lambda n: n in ("claude.exe", "claude")
+        return sum(1 for pid, n in names.items() if is_claude(n) and not is_claude(names.get(procs[pid].info.get("ppid"), "")))
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def gate_timeout_sec(pol: Optional[dict] = None, sessions: Optional[int] = None) -> dict:
+    """12-11 사용자 지시: 회귀 게이트 제한 = 기준(1세션 40분) + 세션 하나 늘 때마다 20분 (2개 60 · 3개 80 · 4개 100분).
+    값은 정책 gate_timeout (sandbox-policy.json) 한 곳 · 세션 수 측정 불가 = 기준값 · 상한 max_sec."""
+    pol = _policy() if pol is None else pol
+    cfg = pol.get("gate_timeout") or {}
+    bad: list = []
+    base = _num(cfg.get("base_sec", 2400), 2400, 60, 86400, bad, "gate_timeout.base_sec")
+    per = _num(cfg.get("per_extra_session_sec", 1200), 1200, 0, 86400, bad, "gate_timeout.per_extra_session_sec")
+    cap = _num(cfg.get("max_sec", 14400), 14400, 60, 86400, bad, "gate_timeout.max_sec")
+    n = active_claude_sessions() if sessions is None else sessions
+    sec = base if not n else min(cap, base + per * max(0, int(n) - 1))
+    return {"sec": int(sec), "sessions": n, "reason": (f"세션 {n}개 → {int(sec) // 60}분" if n else f"세션 수 측정 불가 → 기준 {int(base) // 60}분"),
+            "invalid": bad}
+
+
+def worker_cap(model: str, cm: Optional[dict] = None, pol: Optional[dict] = None, cfg_path: Optional[Path] = None) -> dict:
+    """12-11 사용자 결정 «codex 2 · gemini 1 · 자원 상황에 따라 더 낮춤»: 모델별 동시 워커 수 = 설정(.claude/orca-workers-config.json workers.<모델>)
+    과 RAM 표 multiagent 상한 중 작은 값 · 설정 없음 = RAM 표 값 · RAM 측정 불가 = 설정값과 1 중 작은 값(보수적) · 0 = 신규 실행 제한."""
+    p = cfg_path or (Path(__file__).resolve().parents[2] / "orca-workers-config.json")
+    try:
+        conf = int((json.loads(Path(p).read_text(encoding="utf-8")).get("workers") or {}).get(model))
+    except Exception:  # noqa: BLE001
+        conf = None
+    ram = agent_counts_by_memory("multiagent", cm, pol)
+    lim = ram["max"] if ram.get("measured") else 1
+    n = lim if conf is None else max(0, min(conf, lim))
+    return {"model": model, "workers": n, "config": conf, "ram_max": ram.get("max"), "ram_measured": ram.get("measured"),
+            "reason": f"설정 {conf if conf is not None else '없음'} · {ram.get('reason')} → {n}"}
+
+
+def agent_counts_by_memory(kind: str = "multiagent", cm: Optional[dict] = None, pol: Optional[dict] = None) -> dict:
+    """12-11 사용자 지시: 물리 RAM 사용률 → 동시 실행 수 (min, recommended, max).
+    kind = subagent (메인이 Agent 도구로 띄우는 수 · 권고) | multiagent (run_dag·Workflow 병렬 · memory_admission 이 강제).
+    표·경계·환산 범위는 정책 agent_counts_by_memory (sandbox-policy.json) 한 곳 — 코드에 경계 숫자 없음.
+    환산: 표는 16GB 기준 → 배수 = 총 RAM ÷ 기준(정책 min_scale~max_scale 로 자름) · 0 구간(대기·제한)은 모든 크기에서 0 ·
+    0 이 아닌 구간은 최소 1 · 상한은 CPU 논리 코어 수. 측정 실패·정책 오류 = measured False · 1개 (보수적)."""
+    import math
+    pol = _policy() if pol is None else pol
+    cfg = pol.get("agent_counts_by_memory") or {}
+    cm = commit_memory() if cm is None else (cm or {})
+    bands = cfg.get(kind)
+    out = {"kind": kind, "measured": False, "min": 1, "recommended": 1, "max": 1}
+    try:
+        pct, total = float(cm["phys_percent"]), float(cm["phys_total_gb"])
+        if not (math.isfinite(pct) and math.isfinite(total) and 0 <= pct <= 100 and total > 0):
+            raise ValueError("범위 밖")
+    except (KeyError, TypeError, ValueError) as e:
+        out["reason"] = f"물리 RAM 측정 불가({type(e).__name__}) → 보수적 1개"
+        return out
+    if not isinstance(bands, list) or not bands:
+        out["reason"] = f"정책 agent_counts_by_memory.{kind} 없음 → 보수적 1개"
+        return out
+    band = None
+    for b in bands:
+        try:
+            if (b.get("le") is not None and pct <= float(b["le"])) or (b.get("lt") is not None and pct < float(b["lt"])) \
+                    or (b.get("le") is None and b.get("lt") is None):
+                band = b
+                break
+        except (TypeError, ValueError, AttributeError):
+            continue
+    try:
+        lo0, hi0 = int(band["range"][0]), int(band["range"][1])
+        ref = float(cfg.get("reference_total_gb") or 16)
+        scale = min(max(round(total / ref, 1), float(cfg.get("min_scale", 0.5))), float(cfg.get("max_scale", 4.0)))   # OS 가 보는 용량(16GB→15.7)을 표기 용량으로
+    except (TypeError, ValueError, KeyError, IndexError):
+        out["reason"] = f"정책 agent_counts_by_memory.{kind} 형식 오류 → 보수적 1개"
+        return out
+    cores = os.cpu_count() or 1
+    if hi0 <= 0:
+        lo = hi = 0
+    else:
+        lo = min(max(1, int(lo0 * scale)), cores)
+        hi = min(max(lo, int(hi0 * scale)), cores)
+    edge = f"≤{band['le']}%" if band.get("le") is not None else (f"<{band['lt']}%" if band.get("lt") is not None else "그 이상")
+    out.update({"measured": True, "min": lo, "recommended": (lo + hi) // 2, "max": hi, "phys_percent": pct,
+                "phys_total_gb": total, "scale": round(scale, 2), "band": edge, "base": [lo0, hi0],
+                "reason": f"물리 RAM {pct}% (총 {total}GB · 배수 {scale:.2f}) · 구간 {edge} 기준 {lo0}~{hi0} → {lo}~{hi}"
+                          + (" · 신규 실행 대기" if hi == 0 else "")})
     return out
 
 
@@ -279,14 +379,20 @@ def memory_admission(cm: Optional[dict] = None, pol: Optional[dict] = None, prio
         level, held = "constrained", f"회복 대기 ({t['resume_pct']:.0f}% 아래에서 해제)"
     par = {"normal": t["max_parallel"], "constrained": min(t["max_parallel"], t["constrained_parallel"]),
            "blocked": 0}[level]
+    ram = agent_counts_by_memory("multiagent", cm, pol) if "phys_percent" in cm else None
+    if ram and ram.get("measured") and level != "blocked":   # 12-11 사용자 RAM 표: 물리 RAM 구간이 동시 실행 수를 정함 (0 = 신규 실행 제한)
+        if ram["max"] <= 0:
+            level, par = "blocked", 0
+        else:
+            par = ram["max"] if level == "normal" else min(par, ram["max"])
     if par and need > 0:
         par = max(0, min(par, int(min((free - t["min_free_gb"]) / need, (phys - t["min_phys_free_gb"]) / need))))
     why = ("commit 여유 부족" if low_commit else "") or ("물리 RAM 여유 부족" if low_phys else "")
     reason = (f"가상 메모리(commit) {cm.get('used_gb')}/{cm.get('limit_gb')}GB ({pct}%) · 여유 {free}GB · 물리 여유 {phys}GB"
               f" · 작업당 {need:.2f}GB → {level} · 새로 시작 가능 {par}" + (f" · {why}" if why else "")
-              + (f" · {held}" if held else ""))
+              + (f" · {held}" if held else "") + (f" · RAM 표: {ram['reason']}" if ram and ram.get("measured") else ""))
     return {"level": level, "max_parallel": par, "defer_optional": level != "normal", "commit": cm,
-            "reason": reason, "thresholds": t}
+            "reason": reason, "thresholds": t, "ram_table": ram}
 
 
 def _admission_state_path() -> Optional[Path]:
@@ -1279,6 +1385,15 @@ def main(argv):
         print("usage: repair_sandbox.py {create|test|apply|discard|list} [goal_id] [test_cmd]")
         return 2
     cmd = argv[1]
+    if cmd == "worker-cap" and len(argv) >= 3:   # 12-11: bat 워커 실행기가 숫자 하나만 읽는다 (codex-auto·gemini-auto)
+        r = worker_cap(argv[2])
+        print(r["workers"])
+        print(r["reason"], file=sys.stderr)
+        return 0
+    if cmd == "agent-counts":   # 12-11: 지금 띄워도 되는 서브에이전트·멀티에이전트 수 (사용자 RAM 표)
+        cm = commit_memory()
+        print(json.dumps({k: agent_counts_by_memory(k, cm) for k in ("subagent", "multiagent")}, ensure_ascii=False, indent=2))
+        return 0
     if cmd == "list":
         print(json.dumps(list_sandboxes(), ensure_ascii=False, indent=2))
         return 0

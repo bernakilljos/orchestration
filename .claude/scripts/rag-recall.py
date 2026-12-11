@@ -125,6 +125,8 @@ def index_build():
     for path, content in docs:
         for i in range(0, len(content), chunk_size - chunk_overlap):
             chunk = content[i:i + chunk_size]
+            if i and len(chunk.strip()) <= chunk_overlap:
+                continue        # 앞 조각에 이미 든 자투리 («여부 순서대로 점검» 10자 같은 것이 짧은 질문마다 1위였다 · 12-11 실측)
             cid = hashlib.md5(f"{path}#{i}".encode()).hexdigest()
             ids.append(cid)
             contents.append(chunk)

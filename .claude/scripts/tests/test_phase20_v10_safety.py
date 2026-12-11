@@ -2267,6 +2267,8 @@ def test_periodic_snapshot_real_detached_run_saves_and_logs(tmp_path, monkeypatc
 def test_regression_gate_timeout_default_and_env(monkeypatch):
     """2026-11-12 (R245): 900초 고정 상한 < 영향 시험 실측(1,527초) → 실패 0건인데 늘 BLOCKED. 기본 2400 · 환경변수 조정."""
     import independent_verifier as iv
+    import repair_sandbox as rs
+    monkeypatch.setattr(rs, "active_claude_sessions", lambda: 1)   # 12-11: 기본 = 세션 수 기준 (1세션 = 2400) · test_agent_counts_by_memory
     monkeypatch.delenv("REGRESSION_GATE_TIMEOUT_SEC", raising=False)
     assert iv._gate_timeout() == 2400
     monkeypatch.setenv("REGRESSION_GATE_TIMEOUT_SEC", "3600")

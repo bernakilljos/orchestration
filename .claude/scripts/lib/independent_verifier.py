@@ -1799,10 +1799,19 @@ def code_fingerprint(cwd: Path) -> str:
 
 def _gate_timeout() -> int:
     """2026-11-12 (R245): 900초 고정이던 상한이 영향 시험 14개(이 PC 부하 시 1,527초 실측)보다 짧아
-    실패 0건인데도 늘 시간 초과 BLOCKED → 커밋 불가 순환. 검사 범위·통과 기준은 그대로, 상한만 늘리고 조정 가능하게."""
+    실패 0건인데도 늘 시간 초과 BLOCKED → 커밋 불가 순환. 검사 범위·통과 기준은 그대로, 상한만 늘리고 조정 가능하게.
+    12-11 사용자 지시: 고정 40분 → 세션 수 기준 (1개 40 · 2개 60 · 3개 80 · 4개 100분) — 정본 repair_sandbox.gate_timeout_sec ·
+    REGRESSION_GATE_TIMEOUT_SEC 를 명시하면 그 값 우선 · 정본을 못 불러오면 종전 2400."""
+    env = os.environ.get("REGRESSION_GATE_TIMEOUT_SEC")
+    if env is not None:
+        try:
+            return max(60, int(env))
+        except ValueError:
+            pass
     try:
-        return max(60, int(os.environ.get("REGRESSION_GATE_TIMEOUT_SEC", "2400")))
-    except ValueError:
+        import repair_sandbox as _sb
+        return int(_sb.gate_timeout_sec()["sec"])
+    except Exception:  # noqa: BLE001
         return 2400
 
 

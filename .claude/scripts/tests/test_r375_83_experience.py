@@ -297,3 +297,34 @@ def test_544b_lookup_history_skips_machine_messages(tmp_path, monkeypatch):
     assert "먼저 고치자" in out and "auth.py" in out and "완료" not in out and "task-notification" not in out
     for p in lh.MACHINE_PREFIX:
         assert ask(p + " 로그인 login") == "", p
+
+
+def test_544b_experience_block_same_text_when_hit_count_changes(tmp_path, monkeypatch):
+    """544b050e: 노출 수(hit_count)는 훅이 출력할 때마다 올라가 «hits=38→39» 로 문단이 달라져 20분 중복 제거를 뚫었다
+    (최근 12세션 실측 · 20분 안 숫자만 다른 재주입 815문단·412KB 중 관련 경험 블록 249회) → 같은 프롬프트면 두 번째 출력도 글자 그대로."""
+    db = _db(tmp_path)
+    monkeypatch.setattr(ie, "DB", db)
+    monkeypatch.setattr(_common, "ROOT", tmp_path)
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(tmp_path / "kit"))                 # 기존 검색 시험과 같은 격리 위치
+    _outcome(tmp_path, 3, "수집 nodeid 와 실행 nodeid 를 정확 비교하도록 _pytest_chunked 수정",
+             ".claude/scripts/lib/independent_verifier.py", "pytest tests/test_r375j_memory_admission.py")   # 위 검색 시험과 같은 근거 기록
+    ctx = lambda: _common.Ctx(json.dumps({"prompt": "회귀 게이트 메모리 분할 실행 문제를 다시 보자"}))
+    first, second = ie.run(ctx()), ie.run(ctx())
+    with sqlite3.connect(db) as c:
+        assert c.execute("SELECT SUM(hit_count) FROM problem_solutions").fetchone()[0] >= 2   # 실제로 노출 수가 올라갔음
+    assert first and "관련 경험" in first and "hits=" not in first
+    assert first == second
+
+
+def test_544b_suggest_reco_has_no_changing_counts_and_keeps_hook_format(capsys):
+    """544b050e: «/guard-save(2)→(3)» 횟수가 바뀌어 중복 제거를 뚫던 것 → 명령 이름만 · 출력 형식은 공식 hookSpecificOutput 그대로
+    (최상위 additionalContext 로 바꾸면 Claude Code 가 인식하지 못해 JSON 글자가 그대로 주입됨 — 12-11 이 세션에서 관측)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("scfc_544b", ROOT / ".claude" / "scripts" / "suggest-command-from-context.py")
+    sc = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sc)
+    sc._emit({"top3_from_recent_10turns": {"guard-save": 2, "audit-claude": 1}, "forced_modes": [], "reusable_solutions": [], "external_signals": []})
+    obj = json.loads(capsys.readouterr().out)
+    ctx = obj["hookSpecificOutput"]["additionalContext"]
+    assert obj["hookSpecificOutput"]["hookEventName"] == "UserPromptSubmit"
+    assert "/guard-save" in ctx and "/audit-claude" in ctx and "(2)" not in ctx and "(1)" not in ctx

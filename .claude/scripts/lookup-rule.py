@@ -32,8 +32,8 @@ import math
 from pathlib import Path
 from collections import Counter
 
-# UTF-8 stdout (Windows)
-if hasattr(sys.stdout, "buffer"):
+# UTF-8 stdout (Windows) — 직접 실행할 때만 (훅이 불러 쓸 때 호출한 쪽의 출력 통로를 바꾸지 않게)
+if __name__ == "__main__" and hasattr(sys.stdout, "buffer"):
     sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8")
     sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding="utf-8")
 os.environ.setdefault("PYTHONIOENCODING", "utf-8")
@@ -210,33 +210,52 @@ def tokenize(text: str) -> list:
     return tokens
 
 
-def score(query: str, item: dict) -> float:
-    """간단 TF 점수: query 단어가 item 에 얼마나 나오는지."""
-    q_tokens = tokenize(query)
-    if not q_tokens:
-        return 0.0
-    item_text = " ".join([item.get("title", ""), item.get("body", ""), item.get("id", "")])
-    item_tokens = tokenize(item_text)
-    if not item_tokens:
-        return 0.0
-    counter = Counter(item_tokens)
-    s = 0.0
-    for q in q_tokens:
-        if q in counter:
-            s += counter[q] / len(item_tokens) * 100
-        # 부분 매치 (substring)
-        for tok, cnt in counter.items():
-            if q in tok and q != tok:
-                s += cnt / len(item_tokens) * 30
-    # title 매치 가중
-    title_tokens = tokenize(item.get("title", ""))
-    for q in q_tokens:
-        if q in title_tokens:
-            s += 50
-        for tok in title_tokens:
-            if q in tok:
-                s += 20
-    return s
+def _grams(text: str) -> list:
+    """검색 단위 — 한글은 2글자씩(어미가 바뀌어도 어간이 걸림: «고쳤다더니» ↔ «고쳤다»), 영문·숫자는 낱말."""
+    out = []
+    for w in tokenize(text):
+        out += [w[i:i + 2] for i in range(len(w) - 1)] or [w] if "가" <= w[0] <= "힣" else [w]
+    return out
+
+
+def rank(query: str, index: list, k1: float = 1.2, b: float = 0.75) -> list:
+    """BM25 점수 [(점수, 항목)] — 흔한 조각은 낮게, 드문 조각은 높게 · 제목·파일 이름은 3배.
+    2026-12-11 실측(같은 색인): 낱말 빈도 합산은 한국어 질문 24개 중 3위 안 5개 → 12개 · 질의당 70ms → 수 ms (모델 사용 안 함)."""
+    import math
+    qs = set(_grams(query))
+    if not qs or not index:
+        return []
+    heads = [("%s %s" % (it.get("title", ""), it.get("id", ""))).lower() for it in index]
+    bodies = [(it.get("body") or "").lower() for it in index]
+    lens = [len(h) * 3 + len(x) for h, x in zip(heads, bodies)]
+    avg = sum(lens) / len(lens) or 1.0
+    tf = {g: [h.count(g) * 3 + x.count(g) for h, x in zip(heads, bodies)] for g in qs}
+    n = len(index)
+    idf = {g: math.log(1 + (n - d + 0.5) / (d + 0.5)) for g, col in tf.items() for d in [sum(1 for v in col if v)]}
+    out = []
+    for i, it in enumerate(index):
+        norm = k1 * (1 - b + b * lens[i] / avg)
+        out.append((sum(idf[g] * tf[g][i] * (k1 + 1) / (tf[g][i] + norm) for g in qs if tf[g][i]), it))
+    return out
+
+
+RECALL_MIN_SCORE, RECALL_MIN_HITS = 12.0, 3     # 12-11 실측: 잡담 16개(«계속해줘»·«push는» 등)는 모두 아래 · 정답 있는 질문은 대부분 위
+
+
+def recall(query: str, limit: int = 2) -> list:
+    """프롬프트 훅용: 지금 질문과 실제로 관련 있는 규칙·기억만 [(제목, 첫 부분)] — 색인이 없으면 빈 목록(훅에서 만들지 않음) · 기준 미달이면 아무것도 안 붙임."""
+    try:
+        index = [i for i in json.loads(INDEX_JSON.read_text(encoding="utf-8")) if i.get("type") in ("rule", "memory") and not i.get("stale")]
+    except (OSError, ValueError):
+        return []
+    gs, out, seen = set(_grams(query[:400])), [], set()
+    for sc, it in sorted(rank(query[:400], index), key=lambda x: -x[0])[:limit * 3]:
+        text = ("%s %s %s" % (it.get("title", ""), it.get("id", ""), it.get("body") or "")).lower()
+        if sc < RECALL_MIN_SCORE or sum(g in text for g in gs) < RECALL_MIN_HITS or it.get("id") in seen:
+            continue
+        seen.add(it.get("id"))
+        out.append((str(it.get("id")), " ".join((it.get("body") or it.get("title") or "").split())[:160]))
+    return out[:limit]
 
 
 def _log_search(query: str, hit_count: int, top: int):
@@ -343,7 +362,7 @@ def search(query: str, top: int = 8) -> list:
     # 65차 holdout 실측: ① 대체됨·만료가 1위 («default Opus» → 옛 Opus 5 기록) → recall 과 같은 기준으로 점수 1/3
     #   ② top5 80칸 중 42칸이 다른 프로젝트 메모리 폴더의 같은 내용 사본 → (종류·id·본문 해시) 같은 항목은 하나만 (내용 다르면 유지)
     import hashlib
-    results = [((score(query, item) / 3.0) if item.get("stale") else score(query, item), item) for item in index]
+    results = [((sc / 3.0) if item.get("stale") else sc, item) for sc, item in rank(query, index)]
     results = [r for r in results if r[0] > 0]
     results.sort(key=lambda x: -x[0])
     seen, uniq = set(), []

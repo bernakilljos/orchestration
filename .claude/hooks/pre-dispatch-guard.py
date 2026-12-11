@@ -15,6 +15,7 @@ import runpy
 import sys
 
 HOOKS = os.path.dirname(os.path.abspath(__file__))
+MAX_COMMAND = 32767      # Windows 가 한 번에 실행할 수 있는 명령 길이 (실제 명령 2,210개 중 최대 12,685자)
 
 
 def _broken(raw: bytes, why: str) -> int:
@@ -37,8 +38,22 @@ def _broken(raw: bytes, why: str) -> int:
     return 0 if repair or free else 2
 
 
+def _too_long(raw: bytes) -> bool:
+    """검사 시간은 명령 길이를 따라 늘고, 정규식이 도는 동안은 파이썬 시간 제한이 듣지 않는다 → 훅 제한(60초)을 넘기면 검사 없이 실행된다 (02e1b556 퍼징)."""
+    if len(raw) <= MAX_COMMAND:
+        return False
+    try:
+        d = json.loads(raw.decode("utf-8", "replace"))
+        return len(str((d.get("tool_input") or {}).get("command") or "")) > MAX_COMMAND
+    except (ValueError, AttributeError):
+        return True
+
+
 def main() -> int:
     raw = sys.stdin.buffer.read()
+    if _too_long(raw):
+        sys.stderr.buffer.write(("[차단] 명령이 너무 길어(%d자 넘음) 제한 시간 안에 검사할 수 없음 — 내용을 파일로 저장한 뒤 그 파일을 실행할 것\n" % MAX_COMMAND).encode("utf-8"))
+        return 2
     sys.stdin = io.TextIOWrapper(io.BytesIO(raw), encoding="utf-8", errors="replace")
     name = sys.argv[1]
     script = os.path.join(HOOKS, name)

@@ -180,7 +180,7 @@ def _emit(data):
     parts = []
     top3 = data.get("top3_from_recent_10turns") or {}
     if top3:
-        reco = " · ".join(f"/{k}({v})" for k, v in top3.items())
+        reco = " · ".join(f"/{k}" for k in top3.keys())
         parts.append(f"[2중 추천 · 최근 10turn 패턴] {reco}")
     for f in data.get("forced_modes") or []:
         parts.append(f)

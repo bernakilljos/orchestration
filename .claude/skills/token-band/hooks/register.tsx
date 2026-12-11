@@ -158,7 +158,7 @@ export const register: Register = on => {
     }
 
     const clock = `${two(now.getMonth() + 1)}/${two(now.getDate())} ${two(now.getHours())}:${two(now.getMinutes())}`
-    // «캐시 살아있음 (1h 만료 11:47am)» · 지났으면 «캐시 만료됨 (11:47am)» · 이번 세션 응답 전이면 «캐시 집계 전»
+    // «캐시 사용 (1h 만료 11:47am)» · 지났으면 «캐시 미사용 (11:47am)» (12-11 사용자 지시 · 종전 «살아있음/만료됨») · 이번 세션 응답 전이면 «캐시 집계 전»
     const cacheEl = (() => {
       if (!life) return <Text color={C.sep}>캐시 집계 전</Text>
       const exp = new Date(life.lastAt + life.ttlMs)
@@ -166,8 +166,8 @@ export const register: Register = on => {
       const hr = exp.getHours() % 12 || 12
       const at = `${hr}:${two(exp.getMinutes())}${exp.getHours() < 12 ? 'am' : 'pm'}`
       return now.getTime() < exp.getTime()
-        ? <Text><Text color={C.green}>캐시 살아있음</Text> ({ttl} 만료 {at})</Text>
-        : <Text><Text color={C.red}>캐시 만료됨</Text> ({at})</Text>
+        ? <Text><Text color={C.green}>캐시 사용</Text> ({ttl} 만료 {at})</Text>
+        : <Text><Text color={C.red}>캐시 미사용</Text> ({at})</Text>
     })()
 
     // 서브 = 상태줄이 렌더마다 계산해 남긴 band-lines.json (계산 정본은 statusline_context.py) — 그릴 때마다 다시 읽음

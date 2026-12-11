@@ -186,9 +186,20 @@ def run(ctx):
             rec_text = ""
     ctx.mark("recall")
 
-    # RAG — 이전 프롬프트가 만든 캐시를 읽고, 갱신은 detached 로
-    rag_text = _read_rag_cache(root)
-    _spawn_rag(root, prompt)
+    # 관련 규칙·기억 — 2026-12-11 실측(dfa14fe6): 의미 검색(RAG)은 24문항 중 3위 안 1개 · 프롬프트마다 약 1.1GB 프로세스를 띄우고
+    #   «직전 질문» 의 결과를 붙였다 (색인도 5월에 멈춤) → 기본은 지금 질문을 BM25 로 바로 찾음 (3위 안 10개 · 수십 ms · 모델 없음).
+    #   의미 검색을 꼭 쓰려면 ORCH_RAG_RECALL=1
+    rag_text, rule_hits = "", []
+    if os.environ.get("ORCH_RAG_RECALL") == "1":
+        rag_text = _read_rag_cache(root)
+        _spawn_rag(root, prompt)
+    else:
+        try:
+            lr = load_script("lookup-rule")
+            rule_hits = lr.recall(prompt) if lr is not None else []
+        except Exception:  # noqa: BLE001 — 안내용 · 실패해도 프롬프트는 그대로
+            rule_hits = []
+    ctx.mark("rule-recall")
 
     if ai == "codex":
         guide = f"[MoE 자동] codex 위임 권장 ({reason}). 자동 dispatch: python .claude/scripts/auto-dispatch.py"
@@ -218,11 +229,12 @@ def run(ctx):
     # Memory 자동 recall 문구 (원본 grep/sed 파이프라인을 정규식으로)
     mem_lines = _lines(r'"description"\s*:\s*"([^"]*)"', rec_text, "kw", 3)
     rag_lines = _lines(r'"preview"\s*:\s*"([^"]*)"', rag_text, "rag", 2)
+    rag_lines += [f"- (규칙·기억) {name}: {text}" for name, text in rule_hits]
     combined = mem_lines + rag_lines
     memory_guide = ""
     if combined:
         memory_guide = (
-            "\\n\\n[Memory 자동 recall — kw=키워드 / rag=의미] 관련 학습 (재발 방지):\\n"
+            "\\n\\n[Memory 자동 recall] 관련 학습 (재발 방지):\\n"
             + "".join(ln + "\\n" for ln in combined)
         )
 

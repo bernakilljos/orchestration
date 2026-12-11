@@ -14,7 +14,7 @@ MASK = "[MASKED]"
 SECRET_RE = re.compile(r"(sk-[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{30,}|glpat-[A-Za-z0-9_-]{16,}"
                        r"|AIza[0-9A-Za-z_-]{30,}|npm_[A-Za-z0-9]{30,}|AKIA[0-9A-Z]{16}|xox[abpr]-[A-Za-z0-9-]{10,}"
                        r"|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*|(?:bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}"
-                       r"|[a-z][a-z0-9+.-]*://[^\s:/@]+:[^\s@]+@"
+                       r"|[a-z][a-z0-9+.-]{0,30}://[^\s:/@]+:[^\s@]+@"      # 상한 없으면 공백 없는 긴 글에서 길이 제곱으로 느려짐 (3.2만 자 55초 · 12-11 퍼징)
                        r"|sk_(?:live|test)_[A-Za-z0-9]{16,}|[rp]k_live_[A-Za-z0-9]{16,}|gh[soru]_[A-Za-z0-9]{20,}"
                        r"|(?:bearer|basic|token)\s+[A-Za-z0-9._~+/=-]{8,}|xox[a-z]-[A-Za-z0-9-]{10,}|ya29\.[A-Za-z0-9._-]{10,}"
                        r"|hf_[A-Za-z0-9]{20,}|pypi-[A-Za-z0-9_-]{20,}|dckr_pat_[A-Za-z0-9_-]{16,}|shpat_[A-Za-z0-9]{16,}"

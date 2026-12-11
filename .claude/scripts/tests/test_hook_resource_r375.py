@@ -204,3 +204,29 @@ def test_78e4_statusline_cache_keeps_other_session_values(tmp_path, monkeypatch)
     monkeypatch.setattr(subprocess, "run", corrupt)
     m._cached_cmd(str(tmp_path), "me2", ["cmd"], 60)
     assert "me2" in json.loads(f.read_text(encoding="utf-8")) and not list(f.parent.glob("*.tmp"))
+
+
+def test_78e4_statusline_cache_single_flight_refresh(tmp_path, monkeypatch):
+    """78e49824 «중복 refresh 경쟁»: 기한이 지난 값을 다른 세션이 갱신 중(잠금 보유)이면 명령을 다시 돌리지 않고 지난 값 ·
+    잠금이 풀려 있으면 이 세션이 갱신 · 지난 값이 없으면 잠금과 무관하게 실행 (첫 렌더가 빈칸으로 남지 않게)."""
+    import importlib.util
+    import json
+    import subprocess
+    import sys as _sys
+    _sys.path.insert(0, str(HOOK.parents[1] / "scripts" / "lib"))
+    import proc_lock
+    spec = importlib.util.spec_from_file_location("sl_78e4b", HOOK.parents[1] / "scripts" / "statusline_context.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    st = tmp_path / ".claude" / "state"
+    st.mkdir(parents=True)
+    (st / "statusline-cmd-cache.json").write_text(json.dumps({"k": {"ts": 1, "rc": 0, "out": "old", "argv": ["c"]}}), encoding="utf-8")
+    calls = []
+    monkeypatch.setattr(subprocess, "run", lambda argv, **kw: calls.append(argv) or subprocess.CompletedProcess(argv, 0, "new", ""))
+    held = proc_lock.try_lock(str(st / "statusline-cmd-k.lock"))          # 다른 세션이 갱신 중
+    try:
+        assert m._cached_cmd(str(tmp_path), "k", ["c"], 60)[:2] == (0, "old") and calls == []
+        assert m._cached_cmd(str(tmp_path), "none", ["c"], 60)[:2] == (0, "new") and len(calls) == 1   # 지난 값 없음 = 실행
+    finally:
+        proc_lock.release(held)
+    assert m._cached_cmd(str(tmp_path), "k", ["c"], 60)[:2] == (0, "new") and len(calls) == 2

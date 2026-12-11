@@ -363,6 +363,27 @@ def _cached_cmd(cwd, key, argv, ttl):
     now = _t.time()
     if e and now - float(e.get("ts", 0)) < ttl and e.get("argv") == argv:
         return e.get("rc"), e.get("out", ""), now - float(e["ts"])
+    # 78e49824 «중복 refresh 경쟁»: 기한이 지난 순간 세션 여러 개가 같은 진단 스크립트를 동시에 다시 돌리던 것 → 한 세션만 갱신
+    #   (정본 proc_lock.try_lock 재사용 · 커널 잠금이라 주인이 죽으면 OS 가 해제) · 다른 세션이 갱신 중이면 지난 값(같은 명령)을 그대로 ·
+    #   지난 값이 없거나 잠금 모듈을 못 쓰면 종전대로 직접 실행
+    _lk, _pl = None, None
+    if e and e.get("argv") == argv and "out" in e:
+        try:
+            import proc_lock as _pl
+            _lk = _pl.try_lock(os.path.join(cwd, ".claude", "state", "statusline-cmd-%s.lock" % re.sub(r"[^A-Za-z0-9_-]", "_", str(key))))
+            if _lk is None:
+                return e.get("rc"), e.get("out", ""), now - float(e.get("ts", 0))
+        except Exception:  # noqa: BLE001
+            _lk = None
+    try:
+        return _cached_cmd_run(cwd, f, key, argv, now, _sp, c)
+    finally:
+        if _lk is not None:
+            _pl.release(_lk)
+
+
+def _cached_cmd_run(cwd, f, key, argv, now, _sp, c0=None):
+    """_cached_cmd 의 실행·저장 단계 (성공한 결과만 저장 · 쓰기 직전 재읽기 · 원자 교체) → (rc, stdout, 0) · 실패 = (None, "", 0)."""
     try:
         r = _sp.run(argv, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5,
                     stdin=_sp.DEVNULL, creationflags=_child_creationflags())   # 92차 P0-1 (R376 정본 · 종전 누락)
@@ -374,7 +395,7 @@ def _cached_cmd(cwd, key, argv, ttl):
                 c = json.load(_f)
             c = c if isinstance(c, dict) else {}
         except Exception:
-            pass  # noqa: BLE001
+            c = c0 if isinstance(c0, dict) else {}  # noqa: BLE001 — 재읽기 실패 = 처음 읽은 값 (손상이었으면 빈 값)
         c[key] = {"ts": now, "rc": r.returncode, "out": r.stdout, "argv": argv}
         try:   # 2026-11-18 R288: 세션 여러 개가 같은 캐시를 동시에 쓰면 반쪽 JSON 이 남던 것 → 임시 파일 + os.replace (원자적)
             _tmp = f"{f}.{os.getpid()}.tmp"
@@ -1433,6 +1454,31 @@ def _ahead_count(cwd: str) -> int:
     return 0
 
 
+def _get_claude_account() -> str:
+    r"""Claude 로그인 계정 이메일 · CLAUDE_CONFIG_DIR(지정 시 그 폴더 안 .claude.json) 또는 ~\.claude.json 에서 읽기.
+    계정 없음·읽기 실패 = «계정 미확인» (추측·폴백 금지)."""
+    try:
+        cfg_dir = os.environ.get("CLAUDE_CONFIG_DIR")
+        if cfg_dir:
+            # CLAUDE_CONFIG_DIR 지정 시 그 폴더 안 .claude.json
+            config_file = os.path.join(cfg_dir, ".claude.json")
+        else:
+            # 기본: ~\.claude.json (홈 바로 아래)
+            config_file = os.path.join(os.path.expanduser("~"), ".claude.json")
+
+        if os.path.exists(config_file):
+            with open(config_file, "r", encoding="utf-8") as f:
+                cfg = json.load(f)
+            account = cfg.get("oauthAccount", {})
+            if isinstance(account, dict):
+                email = account.get("emailAddress")
+                if email:
+                    return email
+    except Exception:  # noqa: BLE001
+        pass
+    return "계정 미확인"
+
+
 def _band_hw(cwd: str) -> str:
     """띠 «하드웨어» — CPU(직전 렌더 대비 사용률)·RAM(물리)·디스크(프로젝트 드라이브 용량) (2026-12-04 사용자 «작업관리자로 보기 싫다 · 조건도»).
     대기 없음: CPU 는 직전 렌더 때 남긴 cpu_times 와의 차이 (첫 렌더 = «측정 중»). psutil 이 없으면 빈 값 (띠는 하드웨어 칸 생략).
@@ -1499,7 +1545,8 @@ def _band_hw(cwd: str) -> str:
     # 사용자 «%도 나와야지»: 비율(색) + 사용/전체 총량
     parts = [cpu_s, "RAM \x1b[%sm%d%%\x1b[0m\x1b[90m(%s/%sGB)\x1b[0m" % (col(ram), round(ram), gb(vm.used), gb(vm.total))]
     parts += ["%s \x1b[%sm%d%%\x1b[0m\x1b[90m(%s/%sGB)\x1b[0m" % (name, col(pct), round(pct), gb(used), gb(total)) for name, used, total, pct in disks]
-    return " · ".join(parts)
+    acct = _get_claude_account()
+    return " · ".join(parts) + f" | {acct}"
 
 
 def _band_hw_cached(cwd: str) -> str:
