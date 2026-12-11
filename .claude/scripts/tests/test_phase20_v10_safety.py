@@ -67,6 +67,29 @@ def test_cleanup_keeps_unfinished_tasks_and_live_locks(tmp_path):
     assert "자동 삭제 안 함" in summary and "pid 999999 종료됨" in summary
 
 
+def test_c7b4_real_cleanup_keeps_ledger_and_recovery_backups(tmp_path):
+    """R375 c7b4fec5 (12-12 독립 판정): 정본 cleanup-pollution.sh 를 stub 없이 격리 fixture 에서 실행 —
+    원장·복구 경로와 승인·감사·원장·복구 이름의 *.bak 등은 보존 · 일반 임시 파일만 정리 · 3일 안 파일 보존."""
+    sc = tmp_path / ".claude" / "scripts" / "cleanup-pollution.sh"
+    sc.parent.mkdir(parents=True)
+    sc.write_bytes((SCRIPTS / "cleanup-pollution.sh").read_bytes())
+    keep = [".claude/state/request-ledger.json.bak", ".claude/state/orca.db.orig", ".ai-collab/state.json.bak",
+            ".ai-collab/reports/R1.md.tmp", ".claude/backups/kit-merge-1/settings.json.bak",
+            ".claude/logs/old.log.bak", "docs/approval-history.bak", "docs/audit-2026.orig", "docs/recover-point.tmp",
+            "docs/ledger-copy.bak"]
+    drop = ["docs/old.bak", "src/x.tmp", "a.orig", "src/deep/y.swp", "notes.md~"]
+    for rel in keep + drop:
+        _old(tmp_path / rel, "x")
+    fresh = tmp_path / "docs" / "new.bak"
+    fresh.write_text("x", encoding="utf-8")
+    r = subprocess.run([_bash(), str(sc)], env={**os.environ, "HOME": str(tmp_path)},
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
+    assert r.returncode == 0, r.stderr
+    assert [k for k in keep if not (tmp_path / k).exists()] == []
+    assert [d for d in drop if (tmp_path / d).exists()] == []
+    assert fresh.exists()
+
+
 # ---------- 2. supervisor CLI ----------
 
 def _sup(tmp_path, *args):

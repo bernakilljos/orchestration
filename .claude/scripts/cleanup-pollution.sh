@@ -50,8 +50,12 @@ find "$PROJECT_ROOT" -maxdepth 5 -type f \
   \( -name "*.bak" -o -name "*.orig" -o -name "*.tmp" -o -name "*.swp" -o -name "*~" \) \
   -not -path "*/node_modules/*" -not -path "*/.git/*" \
   -not -path "*/.repair-sandbox/*" -not -path "*/.claude/tasks/*" -not -path "*/integrity-baseline/*" \
+  -not -path "*/.claude/state/*" -not -path "*/.ai-collab/*" -not -path "*/.claude/backups/*" -not -path "*/.claude/logs/*" \
+  ! -iname "*approval*" ! -iname "*audit*" ! -iname "*ledger*" ! -iname "*recover*" \
   -mtime +$DAYS 2>/dev/null | while read -r f; do
   # 2026-11-04 감사: sandbox 증거·미완료 작업·무결성 기준선 안의 파일은 확장자가 같아도 보존
+  # R375 c7b4fec5 (12-12 독립 판정): 원장·복구 경로(state·.ai-collab·backups·logs)와 승인·감사·원장·복구 이름(5절과 같은 규칙)은
+  #   확장자·나이만으로 지우지 않는다 · state 안 원자적 쓰기 잔재 *.tmp 는 기존 8절 규칙(3일+)이 그대로 맡음
   rm -f "$f" && log "3일+ 임시: $f"
 done
 
