@@ -28,6 +28,13 @@ CASES = {
 }
 
 
+def _child_env():
+    # 부모 환경의 자리표시 API 키가 로그인 계정보다 우선해 전부 rc=1 이던 것 (12-12 실측) — 자식에서만 제거
+    e = dict(os.environ)
+    e.pop("ANTHROPIC_API_KEY", None)
+    return e
+
+
 def probe(name, hook, model):
     d = tempfile.mkdtemp(prefix="2edc-")
     try:
@@ -40,7 +47,7 @@ def probe(name, hook, model):
                             "--model", model, "--permission-mode", "bypassPermissions", "--max-turns", "3",
                             "--output-format", "stream-json", "--verbose"],
                            cwd=d, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=240,
-                           stdin=subprocess.DEVNULL)
+                           stdin=subprocess.DEVNULL, env=_child_env())
         results, ran = [], False
         for line in r.stdout.splitlines():
             try:
@@ -56,7 +63,8 @@ def probe(name, hook, model):
                         if f"PROBE_{name}" in txt and not c.get("is_error"):
                             ran = True
         return {"case": name, "hook": {k: v for k, v in hook.items() if k != "command"}, "cli_rc": r.returncode,
-                "executed": ran, "tool_results": results, "stderr_tail": r.stderr.strip()[-300:]}
+                "executed": ran, "tool_results": results, "stderr_tail": r.stderr.strip()[-300:],
+                "stdout_tail": r.stdout.strip()[-400:]}
     finally:
         shutil.rmtree(d, ignore_errors=True)
 

@@ -1,0 +1,90 @@
+{
+ "claude_version": "2.1.345 (Claude Code)",
+ "model": "haiku",
+ "results": [
+  {
+   "case": "ok",
+   "hook": {
+    "timeout": 10,
+    "onFailure": "block"
+   },
+   "cli_rc": 0,
+   "executed": true,
+   "tool_results": [
+    {
+     "is_error": false,
+     "text": "PROBE_ok"
+    }
+   ],
+   "stderr_tail": "",
+   "stdout_tail": "onInputTokens\":53041,\"webSearchRequests\":0,\"costUSD\":0.011261690000000001,\"contextWindow\":1000000,\"maxOutputTokens\":128000,\"thinkingTokens\":164,\"cacheCreationEphemeral5mInputTokens\":0,\"cacheCreationEphemeral1hInputTokens\":53041,\"canonicalModel\":\"claude-haiku-5-5\",\"provider\":\"firstParty\",\"costBasis\":\"list\"}},\"credential_expires_at\":\"2026-12-27T06:01:24.123Z\",\"written_at\":\"2026-12-11T23:59:20.144Z\"}"
+  },
+  {
+   "case": "timeout",
+   "hook": {
+    "timeout": 2,
+    "onFailure": "block"
+   },
+   "cli_rc": 0,
+   "executed": false,
+   "tool_results": [
+    {
+     "is_error": true,
+     "text": "PreToolUse:Bash hook error: [\"<USERPROFILE>/AppData/Local/Programs/Python/Python3XX/python.exe\" -c \"import time;time.sleep(15)\"]: timed out; blocking because onFailure is \"block\""
+    }
+   ],
+   "stderr_tail": "",
+   "stdout_tail": "cacheCreationInputTokens\":33660,\"webSearchRequests\":0,\"costUSD\":0.0078423,\"contextWindow\":1000000,\"maxOutputTokens\":128000,\"thinkingTokens\":270,\"cacheCreationEphemeral5mInputTokens\":0,\"cacheCreationEphemeral1hInputTokens\":33660,\"canonicalModel\":\"claude-haiku-5-5\",\"provider\":\"firstParty\",\"costBasis\":\"list\"}},\"credential_expires_at\":\"2026-12-27T06:01:24.123Z\",\"written_at\":\"2026-12-11T23:59:30.589Z\"}"
+  },
+  {
+   "case": "crash",
+   "hook": {
+    "timeout": 10,
+    "onFailure": "block"
+   },
+   "cli_rc": 0,
+   "executed": false,
+   "tool_results": [
+    {
+     "is_error": true,
+     "text": "PreToolUse:Bash hook error: [\"<USERPROFILE>/AppData/Local/Programs/Python/Python3XX/python.exe\" -c \"import os;os._exit(3)\"]: failed; blocking because onFailure is \"block\"\nNo stderr output"
+    }
+   ],
+   "stderr_tail": "",
+   "stdout_tail": "nInputTokens\":33677,\"webSearchRequests\":0,\"costUSD\":0.0076462100000000005,\"contextWindow\":1000000,\"maxOutputTokens\":128000,\"thinkingTokens\":184,\"cacheCreationEphemeral5mInputTokens\":0,\"cacheCreationEphemeral1hInputTokens\":33677,\"canonicalModel\":\"claude-haiku-5-5\",\"provider\":\"firstParty\",\"costBasis\":\"list\"}},\"credential_expires_at\":\"2026-12-27T06:01:24.123Z\",\"written_at\":\"2026-12-11T23:59:36.560Z\"}"
+  },
+  {
+   "case": "missing",
+   "hook": {
+    "timeout": 10,
+    "onFailure": "block"
+   },
+   "cli_rc": 0,
+   "executed": false,
+   "tool_results": [
+    {
+     "is_error": true,
+     "text": "PreToolUse:Bash hook error: [no-such-hook-binary-2edc]: failed; blocking because onFailure is \"block\"\n/usr/bin/bash: line 1: no-such-hook-binary-2edc: command not found"
+    }
+   ],
+   "stderr_tail": "",
+   "stdout_tail": "acheCreationInputTokens\":33537,\"webSearchRequests\":0,\"costUSD\":0.00767369,\"contextWindow\":1000000,\"maxOutputTokens\":128000,\"thinkingTokens\":150,\"cacheCreationEphemeral5mInputTokens\":0,\"cacheCreationEphemeral1hInputTokens\":33537,\"canonicalModel\":\"claude-haiku-5-5\",\"provider\":\"firstParty\",\"costBasis\":\"list\"}},\"credential_expires_at\":\"2026-12-27T06:01:24.123Z\",\"written_at\":\"2026-12-11T23:59:42.984Z\"}"
+  },
+  {
+   "case": "timeout_noblock",
+   "hook": {
+    "timeout": 2
+   },
+   "cli_rc": 0,
+   "executed": true,
+   "tool_results": [
+    {
+     "is_error": false,
+     "text": "PROBE_timeout_noblock"
+    }
+   ],
+   "stderr_tail": "",
+   "stdout_tail": "\"cacheCreationInputTokens\":33422,\"webSearchRequests\":0,\"costUSD\":0.00746576,\"contextWindow\":1000000,\"maxOutputTokens\":128000,\"thinkingTokens\":0,\"cacheCreationEphemeral5mInputTokens\":0,\"cacheCreationEphemeral1hInputTokens\":33422,\"canonicalModel\":\"claude-haiku-5-5\",\"provider\":\"firstParty\",\"costBasis\":\"list\"}},\"credential_expires_at\":\"2026-12-27T06:01:24.123Z\",\"written_at\":\"2026-12-11T23:59:50.079Z\"}"
+  }
+ ]
+}
