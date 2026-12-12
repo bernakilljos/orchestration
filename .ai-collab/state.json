@@ -612,7 +612,7 @@
     ".ai-collab/reviews/R371.md": "1c8541f8fe3a2f958b54d1c1f7b8cde1902a00b4",
     ".ai-collab/reviews/R369.md": "c3fc0440f9f804d18e0a30f34098c14a1d2c3dbf"
   },
-  "last_poll_hit": "2026-12-12T04:05:15+00:00",
+  "last_poll_hit": "2026-12-12T04:09:54+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -687,10 +687,10 @@
       "n": 0
     },
     ".ai-collab/reviews/R375.md": {
-      "blob": "9f17adff3300b615ed3153ed71d72619f1c5083a",
-      "at": "2026-12-12T04:05:15+00:00",
+      "blob": "61cc523e9bacf360887a270787e2906a7d664951",
+      "at": "2026-12-12T04:09:54+00:00",
       "n": 0,
-      "first": "2026-12-12T04:05:15+00:00",
+      "first": "2026-12-12T04:09:54+00:00",
       "wh": "476c81006b28d1f7a4d7c9596e429701c8414bc7",
       "sid": "fbe670f06d89"
     }
@@ -1065,6 +1065,61 @@
       "rid": "R375",
       "at": "2026-12-11T00:08:16+00:00",
       "evidence": "구조화 승인 신호 · evidence_sha 2544e5a558fca236d34aea79c46f4eab795370f4"
+    },
+    "e76cb853f044f5e6": {
+      "rid": "R375",
+      "at": "2026-12-12T04:12:46+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha 76de1d6a703b72f40cebcc1f094612b5076f1b46"
+    },
+    "54b3547d28de11f6": {
+      "rid": "R375",
+      "at": "2026-12-12T04:12:46+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha 8d289c526a9a43c3f23d252607c80de99641958f"
+    },
+    "5e8dcebbe9ffdefe": {
+      "rid": "R375",
+      "at": "2026-12-12T04:12:46+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha ce5b7a69cf37601d747ada7274ad16deaf8cd334"
+    },
+    "0ba3b013ca07a1ee": {
+      "rid": "R375",
+      "at": "2026-12-12T04:12:46+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha 9097f0b2c8c2ea257183ea4cfd6c7f2dd0bcb607"
+    },
+    "2edc2bbd42cd44f3": {
+      "rid": "R375",
+      "at": "2026-12-12T04:12:46+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha 0cf9b07a3a452be2235ae0b62feb2ffea643d55a"
+    },
+    "83ba34cc6468ff39": {
+      "rid": "R375",
+      "at": "2026-12-12T04:12:46+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha 864e48bcb4d5cac0c923b2feded250f3688f88ee"
+    },
+    "c7b4fec5af35f57f": {
+      "rid": "R375",
+      "at": "2026-12-12T04:12:46+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha 81d6ee29a2c931a7ed403374af81f1da10c68b10"
+    },
+    "78e49824af0f88d5": {
+      "rid": "R375",
+      "at": "2026-12-12T04:12:46+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha 2e0bb5c18e1e2655215969570cde95fd09c6f8a8"
+    },
+    "c72fa64516d3412e": {
+      "rid": "R375",
+      "at": "2026-12-12T04:12:46+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha 5216447c2b58f1cade88c37adff09d11ce845fb6"
+    },
+    "11c50bb886345ba4": {
+      "rid": "R375",
+      "at": "2026-12-12T04:12:46+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha fc50e2749efda06a1df16b772d562ceba4334d03"
+    },
+    "ebd8c22f7646abc9": {
+      "rid": "R375",
+      "at": "2026-12-12T04:12:46+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha f725938e22a19c22ebb16fd91b3189adee25f57f"
     }
   },
   "review_items_seen": {
@@ -2246,14 +2301,12 @@
     "R375@e94a469fed49cb54": "2026-12-06T15:10:17+00:00",
     "R375@128b0e41e61f9feb": "2026-12-06T15:14:13+00:00",
     "R375@4f1cfd1e128eb2d7": "2026-12-06T15:14:14+00:00",
-    "R375@e76cb853f044f5e6": "2026-12-06T15:14:15+00:00",
     "R375@e48a23081b4c6394": "2026-12-06T15:14:29+00:00",
     "R375@544b050ee594a853": "2026-12-11T03:19:53+00:00",
     "R375@6c231a9e41ec4e0b": "2026-12-06T15:51:05+00:00",
     "R375@476974b7b11dbac7": "2026-12-06T17:04:51+00:00",
     "R375@ed50aa607f53fc60": "2026-12-11T01:24:05+00:00",
-    "R375@148979f9252a0df7": "2026-12-07T06:57:51+00:00",
-    "R375@0ba3b013ca07a1ee": "2026-12-10T09:57:54+00:00"
+    "R375@148979f9252a0df7": "2026-12-07T06:57:51+00:00"
   },
   "review_items_required": {
     "275c8bb57eebd91c": {
@@ -2811,18 +2864,18 @@
     "0ba3b013ca07a1ee": {
       "구현": {
         "state": "verified",
-        "evidence": "작업 커밋 4f952f60 (검토 6468f2a4 대응 · R375.md 해당 절)",
-        "at": "2026-12-06T09:55:03+00:00"
+        "evidence": "원격 승인 9097f0b2: INDEPENDENT-20261212-0ba3-final: 작업시작heartbeat연결: vcs_capability.py 803dacd2 MAX(ts) 파일별 집계, 실제 소비자 2곳 및 test_review_queue_r375.py 2fd2109c의 501행 반례·claim 소유권·실제 변경 증거 확인. tech_discovery.py 682f0eda 빈 reads 재분석 확인. 기존 구현·표적시험 인정. 제출 시험 인정, ",
+        "at": "2026-12-12T04:12:46+00:00"
       },
       "표적시험": {
         "state": "verified",
-        "evidence": "test_review_queue_r375.py · 커밋 4f952f60 의 격리 게이트 통과(R375.md 해당 절 수치)",
-        "at": "2026-12-06T09:55:03+00:00"
+        "evidence": "원격 승인 9097f0b2: INDEPENDENT-20261212-0ba3-final: 작업시작heartbeat연결: vcs_capability.py 803dacd2 MAX(ts) 파일별 집계, 실제 소비자 2곳 및 test_review_queue_r375.py 2fd2109c의 501행 반례·claim 소유권·실제 변경 증거 확인. tech_discovery.py 682f0eda 빈 reads 재분석 확인. 기존 구현·표적시험 인정. 제출 시험 인정, ",
+        "at": "2026-12-12T04:12:46+00:00"
       },
       "작업시작heartbeat연결": {
-        "state": "pending",
-        "evidence": "155945a4 보류: criterion 기록 시 claim 갱신 ≠ 실제 실행 시작·소유권 증거 · SOURCE-LIVENESS 범위에서 실제 시작·다른 후보 보고 반례 연결 필요",
-        "at": "2026-12-06T21:56:28+00:00"
+        "state": "verified",
+        "evidence": "원격 승인 9097f0b2: INDEPENDENT-20261212-0ba3-final: 작업시작heartbeat연결: vcs_capability.py 803dacd2 MAX(ts) 파일별 집계, 실제 소비자 2곳 및 test_review_queue_r375.py 2fd2109c의 501행 반례·claim 소유권·실제 변경 증거 확인. tech_discovery.py 682f0eda 빈 reads 재분석 확인. 기존 구현·표적시험 인정. 제출 시험 인정, ",
+        "at": "2026-12-12T04:12:46+00:00"
       }
     },
     "4c2cd07f3860f466": {
@@ -3155,18 +3208,18 @@
     "54b3547d28de11f6": {
       "공통모듈창방지": {
         "state": "verified",
-        "evidence": "cb70a05a 창 플래그 정본 1회 로드 · test_r325_ai_collab.py::test_r375_cf_flags_behavior_kwargs_and_no_path_growth · test_r375_consoleless_log_records_real_caller_through_wrappers 12-06 통과",
-        "at": "2026-12-06T12:22:48+00:00"
+        "evidence": "원격 승인 8d289c52: INDEPENDENT-20261212-54b3-final: key 54b3547d28de11f6 / approved. 공통모듈창방지 기존 verified 유지. 출력종료코드보존: tool-dispatch.py dc677f2e _spawn_start/_spawn_collect 및 test_hook_resource_r375.py 9c2fc97c의 flags 양쪽 stdout/stderr/rc7/timeout 대조. 의도적창정상표시",
+        "at": "2026-12-12T04:12:46+00:00"
       },
       "출력종료코드보존": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-06T12:22:48+00:00"
+        "state": "verified",
+        "evidence": "원격 승인 8d289c52: INDEPENDENT-20261212-54b3-final: key 54b3547d28de11f6 / approved. 공통모듈창방지 기존 verified 유지. 출력종료코드보존: tool-dispatch.py dc677f2e _spawn_start/_spawn_collect 및 test_hook_resource_r375.py 9c2fc97c의 flags 양쪽 stdout/stderr/rc7/timeout 대조. 의도적창정상표시",
+        "at": "2026-12-12T04:12:46+00:00"
       },
       "의도적창정상표시": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-06T12:22:48+00:00"
+        "state": "verified",
+        "evidence": "원격 승인 8d289c52: INDEPENDENT-20261212-54b3-final: key 54b3547d28de11f6 / approved. 공통모듈창방지 기존 verified 유지. 출력종료코드보존: tool-dispatch.py dc677f2e _spawn_start/_spawn_collect 및 test_hook_resource_r375.py 9c2fc97c의 flags 양쪽 stdout/stderr/rc7/timeout 대조. 의도적창정상표시",
+        "at": "2026-12-12T04:12:46+00:00"
       }
     },
     "148979f9252a0df7": {
@@ -3188,26 +3241,26 @@
     },
     "5e8dcebbe9ffdefe": {
       "소유권기반판정": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-06T13:23:07+00:00"
+        "state": "verified",
+        "evidence": "원격 승인 ce5b7a69: INDEPENDENT-20261212-5e8d-final: 소유권기반판정·손상원장복구증거: request-ledger.py 7a9f0159 cmd_gate, test_r303_ledger_safety.py 0a2d2a4f 및 test_r338_background_wait.py b956f43a 직접 대조. 7시간 경과 소유자 차단, 타 세션 통과, 실패·취소·알림 유실·재개, 294 ID 복구 및 손상본 보존 확인. 기존 반복 ",
+        "at": "2026-12-12T04:12:46+00:00"
       },
       "손상원장복구증거": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-06T13:23:08+00:00"
+        "state": "verified",
+        "evidence": "원격 승인 ce5b7a69: INDEPENDENT-20261212-5e8d-final: 소유권기반판정·손상원장복구증거: request-ledger.py 7a9f0159 cmd_gate, test_r303_ledger_safety.py 0a2d2a4f 및 test_r338_background_wait.py b956f43a 직접 대조. 7시간 경과 소유자 차단, 타 세션 통과, 실패·취소·알림 유실·재개, 294 ID 복구 및 손상본 보존 확인. 기존 반복 ",
+        "at": "2026-12-12T04:12:46+00:00"
       }
     },
     "2edc2bbd42cd44f3": {
       "필수보조Hook분류": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-06T13:23:08+00:00"
+        "state": "verified",
+        "evidence": "원격 승인 0cf9b07a: INDEPENDENT-20261212-2edc-final: 필수보조Hook분류·필수실패차단: dc677f2e REQUIRED_PRE 및 _close_required, 9c2fc97c 필수/보조 timeout/error/None/비정상 rc 시험, 6edc4fe0 호스트 5/5 대조 완료. 기존 taskkill 방식 시험 인정. daemon 종료 전 공유 ctx 및 전용 손자 시험 미실측 한계 명시 유지. 독립 시험 재실행 없음",
+        "at": "2026-12-12T04:12:46+00:00"
       },
       "필수실패차단": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-06T13:23:08+00:00"
+        "state": "verified",
+        "evidence": "원격 승인 0cf9b07a: INDEPENDENT-20261212-2edc-final: 필수보조Hook분류·필수실패차단: dc677f2e REQUIRED_PRE 및 _close_required, 9c2fc97c 필수/보조 timeout/error/None/비정상 rc 시험, 6edc4fe0 호스트 5/5 대조 완료. 기존 taskkill 방식 시험 인정. daemon 종료 전 공유 ctx 및 전용 손자 시험 미실측 한계 명시 유지. 독립 시험 재실행 없음",
+        "at": "2026-12-12T04:12:46+00:00"
       }
     },
     "0a40dc55dba103e6": {
@@ -3271,13 +3324,13 @@
     "e76cb853f044f5e6": {
       "루프스케줄러호출경로분석": {
         "state": "verified",
-        "evidence": "12-07 wait/poll 재전달 경로 분석(R375.md) — 같은 세션 미ACK 재전달·원격 실패 3회 종료·선택=claim·보고=heartbeat 원인 확인 · 코드 수정 게이트 진행 중",
-        "at": "2026-12-06T15:14:14+00:00"
+        "evidence": "원격 승인 76de1d6a: INDEPENDENT-20261212-e76c-final: key e76cb853f044f5e6 / approved. 원장 루프스케줄러호출경로분석 verified 유지. heartbeat실행상태연결 승인: vcs_capability.py 803dacd2 MAX(ts) GROUP BY path, request-ledger.py 7a9f0159 및 ai-collab-report.py b812d40b 실제 소비자, test_revi",
+        "at": "2026-12-12T04:12:46+00:00"
       },
       "heartbeat실행상태연결": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-06T15:14:15+00:00"
+        "state": "verified",
+        "evidence": "원격 승인 76de1d6a: INDEPENDENT-20261212-e76c-final: key e76cb853f044f5e6 / approved. 원장 루프스케줄러호출경로분석 verified 유지. heartbeat실행상태연결 승인: vcs_capability.py 803dacd2 MAX(ts) GROUP BY path, request-ledger.py 7a9f0159 및 ai-collab-report.py b812d40b 실제 소비자, test_revi",
+        "at": "2026-12-12T04:12:46+00:00"
       }
     },
     "e48a23081b4c6394": {
@@ -3340,6 +3393,58 @@
         "state": "verified",
         "evidence": "원격 승인 2544e5a5: 7차 A14/B11/C15/D28 합계68, 8차 10건 종결 후 원격 state.json R375 113/55/58 직접 대조. Linux 독립 승인 기록 및 README 9개 원문→잔여 key 연결 확인. 미충족 58건 유지, 원장 직접 수정 없음. 정합화 산출물 범위 승인, 개별 기술 완료 아님.",
         "at": "2026-12-11T00:08:16+00:00"
+      }
+    },
+    "83ba34cc6468ff39": {
+      "A실패시의존C차단": {
+        "state": "verified",
+        "evidence": "원격 승인 864e48bc: INDEPENDENT-20261212-83ba-final: 회귀중독립개발·상태의존성분리·A실패시의존C차단: 032c7b40 동일 실행 추적에서 실제 Write 및 시험 호출, A blocked 전후 B 허용/C 차단 및 실제 commit 차단 확인. B 시험 원본 출력 미보존은 별도 d65d 실행 증거 한계로 유지. 독립 시험 재실행 없음.",
+        "at": "2026-12-12T04:12:46+00:00"
+      },
+      "상태의존성분리": {
+        "state": "verified",
+        "evidence": "원격 승인 864e48bc: INDEPENDENT-20261212-83ba-final: 회귀중독립개발·상태의존성분리·A실패시의존C차단: 032c7b40 동일 실행 추적에서 실제 Write 및 시험 호출, A blocked 전후 B 허용/C 차단 및 실제 commit 차단 확인. B 시험 원본 출력 미보존은 별도 d65d 실행 증거 한계로 유지. 독립 시험 재실행 없음.",
+        "at": "2026-12-12T04:12:46+00:00"
+      },
+      "회귀중독립개발": {
+        "state": "verified",
+        "evidence": "원격 승인 864e48bc: INDEPENDENT-20261212-83ba-final: 회귀중독립개발·상태의존성분리·A실패시의존C차단: 032c7b40 동일 실행 추적에서 실제 Write 및 시험 호출, A blocked 전후 B 허용/C 차단 및 실제 commit 차단 확인. B 시험 원본 출력 미보존은 별도 d65d 실행 증거 한계로 유지. 독립 시험 재실행 없음.",
+        "at": "2026-12-12T04:12:46+00:00"
+      }
+    },
+    "c7b4fec5af35f57f": {
+      "독립판정": {
+        "state": "verified",
+        "evidence": "원격 승인 81d6ee29: INDEPENDENT-20261212-c7b4-final: 03a4f761 정리 제외 경로 및 이름, 8b0c2fdb 실제 스크립트 fixture 보존 10/삭제 5/신규 보존 시험 대조. 독립 시험 재실행 없음.",
+        "at": "2026-12-12T04:12:46+00:00"
+      }
+    },
+    "78e49824af0f88d5": {
+      "독립판정": {
+        "state": "verified",
+        "evidence": "원격 승인 2e0bb5c1: INDEPENDENT-20261212-78e4-final: 9a83ccda _cached_cmd 잠금·대기·폴백 및 5a87039c cold 6→1, stale 1, fresh 0 실측 인정. cold p50 1165→1301ms 비용 명시. 독립 시험 재실행 없음.",
+        "at": "2026-12-12T04:12:46+00:00"
+      }
+    },
+    "c72fa64516d3412e": {
+      "독립판정": {
+        "state": "verified",
+        "evidence": "원격 승인 5216447c: INDEPENDENT-20261212-c72f-final: ed112112/b4c881ce/44532605 세 검사기 동일 인덱스 제한 및 fb6667d5 복합·모호 형식 반례 대조. 제출 6 passed 인정. 독립 시험 재실행 없음.",
+        "at": "2026-12-12T04:12:46+00:00"
+      }
+    },
+    "11c50bb886345ba4": {
+      "독립판정": {
+        "state": "verified",
+        "evidence": "원격 승인 fc50e274: INDEPENDENT-20261212-11c5-final: 8cca9b8f scheduled_by_agent 예약·하위 기록 및 읽기 실패 차단 확인, BATCH11 정상 13/차단 11 증거 인정. 동일 로컬 계정 DB/transcript 변조는 명시된 위협 경계 밖. 독립 시험 재실행 없음.",
+        "at": "2026-12-12T04:12:46+00:00"
+      }
+    },
+    "ebd8c22f7646abc9": {
+      "독립판정": {
+        "state": "verified",
+        "evidence": "원격 승인 f725938e: INDEPENDENT-20261212-ebd8-final: 7a9f0159 설정 계약 및 independent_next, 6c8fb788 Yield 소비자, BATCH11 Stop 호출·576 조합·기아/우선순위/claim 시험 증거 인정. 안내는 승인 권한 아님. 독립 시험 재실행 없음.",
+        "at": "2026-12-12T04:12:46+00:00"
       }
     }
   },
@@ -4612,6 +4717,105 @@
       "ident": "0e2d9823778dba56",
       "commit": "1ef309ed6e98ab7f72491d836f641bc06dc241cd",
       "gen": 0
+    },
+    {
+      "rid": "R375",
+      "key": "e76cb853f044f5e6",
+      "evidence_sha": "76de1d6a703b72f40cebcc1f094612b5076f1b46",
+      "at": "2026-12-12T04:12:46+00:00",
+      "ident": "8eb4df8ae3026795",
+      "commit": "76de1d6a703b72f40cebcc1f094612b5076f1b46",
+      "gen": 0
+    },
+    {
+      "rid": "R375",
+      "key": "54b3547d28de11f6",
+      "evidence_sha": "8d289c526a9a43c3f23d252607c80de99641958f",
+      "at": "2026-12-12T04:12:46+00:00",
+      "ident": "8b9aa1d95d02d8f0",
+      "commit": "8d289c526a9a43c3f23d252607c80de99641958f",
+      "gen": 0
+    },
+    {
+      "rid": "R375",
+      "key": "5e8dcebbe9ffdefe",
+      "evidence_sha": "ce5b7a69cf37601d747ada7274ad16deaf8cd334",
+      "at": "2026-12-12T04:12:46+00:00",
+      "ident": "0c471de671790498",
+      "commit": "ce5b7a69cf37601d747ada7274ad16deaf8cd334",
+      "gen": 0
+    },
+    {
+      "rid": "R375",
+      "key": "0ba3b013ca07a1ee",
+      "evidence_sha": "9097f0b2c8c2ea257183ea4cfd6c7f2dd0bcb607",
+      "at": "2026-12-12T04:12:46+00:00",
+      "ident": "401f127793377d8d",
+      "commit": "9097f0b2c8c2ea257183ea4cfd6c7f2dd0bcb607",
+      "gen": 0
+    },
+    {
+      "rid": "R375",
+      "key": "2edc2bbd42cd44f3",
+      "evidence_sha": "0cf9b07a3a452be2235ae0b62feb2ffea643d55a",
+      "at": "2026-12-12T04:12:46+00:00",
+      "ident": "09c00a44644d0bc2",
+      "commit": "0cf9b07a3a452be2235ae0b62feb2ffea643d55a",
+      "gen": 0
+    },
+    {
+      "rid": "R375",
+      "key": "83ba34cc6468ff39",
+      "evidence_sha": "864e48bcb4d5cac0c923b2feded250f3688f88ee",
+      "at": "2026-12-12T04:12:46+00:00",
+      "ident": "684408e1d4e15f09",
+      "commit": "864e48bcb4d5cac0c923b2feded250f3688f88ee",
+      "gen": 1
+    },
+    {
+      "rid": "R375",
+      "key": "c7b4fec5af35f57f",
+      "evidence_sha": "81d6ee29a2c931a7ed403374af81f1da10c68b10",
+      "at": "2026-12-12T04:12:46+00:00",
+      "ident": "9f1bc86478fb13cf",
+      "commit": "81d6ee29a2c931a7ed403374af81f1da10c68b10",
+      "gen": 0
+    },
+    {
+      "rid": "R375",
+      "key": "78e49824af0f88d5",
+      "evidence_sha": "2e0bb5c18e1e2655215969570cde95fd09c6f8a8",
+      "at": "2026-12-12T04:12:46+00:00",
+      "ident": "19a244c403aa0cd9",
+      "commit": "2e0bb5c18e1e2655215969570cde95fd09c6f8a8",
+      "gen": 0
+    },
+    {
+      "rid": "R375",
+      "key": "c72fa64516d3412e",
+      "evidence_sha": "5216447c2b58f1cade88c37adff09d11ce845fb6",
+      "at": "2026-12-12T04:12:46+00:00",
+      "ident": "1f90637747dcd094",
+      "commit": "5216447c2b58f1cade88c37adff09d11ce845fb6",
+      "gen": 0
+    },
+    {
+      "rid": "R375",
+      "key": "11c50bb886345ba4",
+      "evidence_sha": "fc50e2749efda06a1df16b772d562ceba4334d03",
+      "at": "2026-12-12T04:12:46+00:00",
+      "ident": "aa32df1b9ae11bc0",
+      "commit": "fc50e2749efda06a1df16b772d562ceba4334d03",
+      "gen": 0
+    },
+    {
+      "rid": "R375",
+      "key": "ebd8c22f7646abc9",
+      "evidence_sha": "f725938e22a19c22ebb16fd91b3189adee25f57f",
+      "at": "2026-12-12T04:12:46+00:00",
+      "ident": "261f2dbf7b3f3648",
+      "commit": "f725938e22a19c22ebb16fd91b3189adee25f57f",
+      "gen": 0
     }
   ],
   "runnable": [
@@ -4626,10 +4830,6 @@
     {
       "id": "R375@0c626a65ae75b2e9",
       "text": "R375@0c626a65ae75b2e9 (검토 N1) 기존 설치/launcher/VS Code 프로필/kit 전파/설정 manifest 및 실제 소비 경로 분석. 모든 등록 PC 기본 AUTO_DEV: VS Code 경량 프로필(불필요한 확장 기본 OFF, 실제 필수 "
-    },
-    {
-      "id": "R375@78e49824af0f88d5",
-      "text": "R375@78e49824af0f88d5 (검토 N1) P0 기존 모든 statusline/MODS 실행 경로와 배포 템플릿/merge/override 실제 적용값 대조. _cached_cmd 및 간접 spawn의 공통 Windows 창 방지 적용 여부 재현, 입증된 누"
     },
     {
       "id": "R375@544b050ee594a853",
@@ -4648,10 +4848,6 @@
       "text": "R375@0349bc554e92f631 (검토 P0) auto-save-next-actions.py update: 읽기 실패와 빈 파일 분리 및 짧은 재시도는 보존. 그러나 os.replace 실패 후 r+b write/truncate/fsync는 원자성을 잃으며 중간"
     },
     {
-      "id": "R375@e76cb853f044f5e6",
-      "text": "R375@e76cb853f044f5e6 (검토 P0) 1 기존 loop/scheduler/ledger/Stop 호출 경로와 실제 적용 설정을 분석. 주기 및 이벤트 기반으로 잔여·의존성·소유권·heartbeat·실행 상태를 동적 판단하여 다음 실행 가능 과제를 제시하고"
-    },
-    {
       "id": "R375@6ca33c6e8659c0e2",
       "text": "R375@6ca33c6e8659c0e2 (검토 P0) 2 ChatGPT 선택적 협업: 연결 여부와 무관하게 기존 로컬 원장·요청·보고·소스·시험 증거를 대조하여 누락/실패/미검증을 찾고 다음 개선 방향과 실행 가능한 과제를 자체 제시·진행. 외부 검토 미사용/오프라인/"
     },
@@ -4660,8 +4856,16 @@
       "text": "R375@476974b7b11dbac7 (검토 P0) 4 기존 lib/state_db.py bounded_insert/spool/replay/drain 및 모든 쓰기 호출 경로 전수 대조 후 기존 영속 스풀을 재사용해 FIFO+논리적 single writer+ACK 계"
     },
     {
-      "id": "R375@c72fa64516d3412e",
-      "text": "R375@c72fa64516d3412e (검토 P0) 641ed5fa: pre-commit-full-check.sh는 인덱스 경로의 큰따옴표/공백을 허용하지만 secret-scan.sh는 CMD를 첫 큰따옴표에서 자르고 공백 경로를 제외하며 tool/secret_sca"
+      "id": "R375@52603ca445b6b8d1",
+      "text": "R375@52603ca445b6b8d1 (검토 P0) 7f99667b: ai-collab-report.py _user_decision_commit은 임의 리뷰 diff에 USER-DECISION 문자열이 포함된 추가 줄만 확인하며 요청/key/criterion/결정 범"
+    },
+    {
+      "id": "R375@5b3bc151e503fb60",
+      "text": "R375@5b3bc151e503fb60 (검토 P2) 장시간/배포: 승인된 자원 예산 내 반복 작업 및 idle/restart 시 RSS 추세, 열린 핸들/자식 프로세스/큐 증가와 정상 회수 측정. 실제 Windows 설치/업데이트/롤백은 격리 환경 우선, 운영 변경/"
+    },
+    {
+      "id": "R375@02e1b556326e7d94",
+      "text": "R375@02e1b556326e7d94 (검토 P2) 장애/퍼징: 격리 fixture에서 MCP timeout, 파일 잠금, 네트워크 단절 모의, 손상 JSON, 비정상 입력/길이/인코딩/경로, 중단 및 재시작. seed/재현 명령/실패 입력/복구 결과 보존, 실제 운"
     }
   ],
   "review_items_gen": {
