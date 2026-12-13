@@ -1,0 +1,52 @@
+{
+ "selftest": {
+  "positive_expected": 3,
+  "positive_caught": 3,
+  "negative_expected": 0,
+  "negative_caught": 0,
+  "valid": true,
+  "positive_on_screen": false,
+  "events_total": 3
+ },
+ "events": [
+  {
+   "t": 1797193032.232,
+   "pid": 17972,
+   "class": "Static",
+   "title": "fc9d-positive-control",
+   "rect": [
+    -32000,
+    -32000,
+    -31950,
+    -31950
+   ],
+   "on_screen": false
+  },
+  {
+   "t": 1797193032.901,
+   "pid": 19772,
+   "class": "Static",
+   "title": "fc9d-positive-control",
+   "rect": [
+    -32000,
+    -32000,
+    -31950,
+    -31950
+   ],
+   "on_screen": false
+  },
+  {
+   "t": 1797193033.556,
+   "pid": 20612,
+   "class": "Static",
+   "title": "fc9d-positive-control",
+   "rect": [
+    -32000,
+    -32000,
+    -31950,
+    -31950
+   ],
+   "on_screen": false
+  }
+ ]
+}
