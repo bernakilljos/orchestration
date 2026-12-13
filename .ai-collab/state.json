@@ -1244,6 +1244,11 @@
       "rid": "R375",
       "at": "2026-12-13T14:48:37+00:00",
       "evidence": "구조화 승인 신호 · evidence_sha b8e2e03fe6f65a3f1f45e374ae9a4a19e2f74e56"
+    },
+    "0349bc554e92f631": {
+      "rid": "R375",
+      "at": "2026-12-13T16:17:45+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha df1a1010b48152a7fd94120a6e966a7d742c7820"
     }
   },
   "review_items_seen": {
@@ -2439,7 +2444,6 @@
     "since": "2026-12-13T14:31:49+00:00"
   },
   "claims": {
-    "R375@0349bc554e92f631": "2026-12-13T05:28:24+00:00",
     "R375@e94a469fed49cb54": "2026-12-06T15:10:17+00:00",
     "R375@128b0e41e61f9feb": "2026-12-13T14:40:16+00:00",
     "R375@4f1cfd1e128eb2d7": "2026-12-06T15:14:14+00:00",
@@ -3357,28 +3361,28 @@
     "0349bc554e92f631": {
       "구현": {
         "state": "verified",
-        "evidence": "작업 커밋 abd6da1a (검토 fef781d9 대응 · R375.md 해당 절)",
-        "at": "2026-12-06T10:22:58+00:00"
+        "evidence": "원격 승인 df1a1010: 작업 커밋 abd6da1a (검토 fef781d9 대응 · R375.md 해당 절)",
+        "at": "2026-12-13T16:17:45+00:00"
       },
       "표적시험": {
         "state": "verified",
-        "evidence": "test_next_actions_persistence.py (next-actions 제자리 쓰기 제거·보류 파일 원자 보존) · 커밋 abd6da1a 의 격리 게이트 통과(R375.md 해당 절 수치)",
-        "at": "2026-12-06T10:22:58+00:00"
+        "evidence": "원격 승인 df1a1010: test_next_actions_persistence.py (next-actions 제자리 쓰기 제거·보류 파일 원자 보존) · 커밋 abd6da1a 의 격리 게이트 통과(R375.md 해당 절 수치)",
+        "at": "2026-12-13T16:17:45+00:00"
       },
       "Windows반복_전후자원": {
         "state": "verified",
-        "evidence": "12-13 Windows 11 · Py3.11.9 · 격리 임시 프로젝트 · 4프로세스x40회xABBA 4라운드: 전(abd6da1a^ r+b) wall 31.55s CPU 1.26s RSS 17.6MB 실패 14 유실 1 → 후 0.81s 0.63s 16.3MB 실패 0 유실 0 · .ai-collab/evidence/R375/0349_next_actions_ab_result.md (1차 측정 무효 사유 포함)",
-        "at": "2026-12-13T05:28:24+00:00"
+        "evidence": "원격 승인 df1a1010: 12-13 Windows 11 · Py3.11.9 · 격리 임시 프로젝트 · 4프로세스x40회xABBA 4라운드: 전(abd6da1a^ r+b) wall 31.55s CPU 1.26s RSS 17.6MB 실패 14 유실 1 → 후 0.81s 0.63s 16.3MB 실패 0 유실 0 · .ai-collab/evidence/R375/0349_next_actions_ab_result.md (1차 측정 무효 사유 포함)",
+        "at": "2026-12-13T16:17:45+00:00"
       },
       "fsync실패_강제종료부분쓰기_반례": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-13T14:31:13+00:00"
+        "state": "verified",
+        "evidence": "원격 승인 df1a1010: 7809ca89 _durable_write 및 fsync 실패 fixture 기존 독립 대조 인정; 강제 종료 기존 증거 유지",
+        "at": "2026-12-13T16:17:45+00:00"
       },
       "WindowsCI반복": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-13T14:31:13+00:00"
+        "state": "verified",
+        "evidence": "원격 승인 df1a1010: 7542f830 Windows CI 증거: run 49126111552 job 151118133068, 1946f94b, 2292 passed 17 skipped, 대상 33개 통과. 제출 로그 문서 대조, 독립 실행 없음.",
+        "at": "2026-12-13T16:17:45+00:00"
       }
     },
     "c0ad0d2df62c5bc4": {
@@ -5593,6 +5597,15 @@
       "at": "2026-12-13T14:48:37+00:00",
       "ident": "4f2096ce1ca9ee11",
       "commit": "7e679ba3765933f0c60ba5f103ce4c3c277fd5fe",
+      "gen": 0
+    },
+    {
+      "rid": "R375",
+      "key": "0349bc554e92f631",
+      "evidence_sha": "df1a1010b48152a7fd94120a6e966a7d742c7820",
+      "at": "2026-12-13T16:17:45+00:00",
+      "ident": "0a929901ffa06a4a",
+      "commit": "51d156b0b7af366d31d12e5e5197ceb552c0de45",
       "gen": 0
     }
   ],
