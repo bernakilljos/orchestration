@@ -2347,7 +2347,7 @@
     "R375@d65df684fc4ad2fd": "2026-12-13T08:40:17+00:00",
     "R375@5b3bc151e503fb60": "2026-12-13T08:40:17+00:00",
     "R375@02e1b556326e7d94": "2026-12-13T14:31:20+00:00",
-    "R375@dfa14fe6d8bd88c3": "2026-12-13T08:40:18+00:00",
+    "R375@dfa14fe6d8bd88c3": "2026-12-13T14:57:35+00:00",
     "R375@a3137f0ebcce1c25": "2026-12-13T08:40:18+00:00",
     "R375@52603ca445b6b8d1": "2026-12-13T11:53:02+00:00",
     "R375@b21c61629f46b70b": "2026-12-13T14:31:12+00:00",
@@ -3831,14 +3831,14 @@
         "at": "2026-12-13T08:40:18+00:00"
       },
       "출처검증_오래된경험오인": {
-        "state": "pending",
-        "evidence": "후보/검증 경계 실측은 인정 · 실제 스키마 A0 0건 → 수정판(옛 스키마 열 보정) 검색 결과 및 improvement.db 미측정 범위 잔여",
-        "at": "2026-12-13T08:40:18+00:00"
+        "state": "verified",
+        "evidence": "같은 재측정 boundary_tests: STALE·archived 제외·verified 승격·candidate 강등 경계 시험 통과 (dfa14fe6_search_eval_rerun_20261213.json A.boundary_tests)",
+        "at": "2026-12-13T14:57:35+00:00"
       },
       "수정판검색결과_improvementdb미측정범위": {
         "state": "pending",
-        "evidence": "",
-        "at": "2026-12-13T14:31:13+00:00"
+        "evidence": "12-13 재측정(읽기 전용) dfa14fe6_search_rerun_20261213.md·_rerun_20261213.json: 6e2f883e 뒤 운영 스키마 경로 P@1 0.0→0.375 · 0건 질의 24→16 · improvement.db 이 PC 없음[확인] → 범위 미측정 유지",
+        "at": "2026-12-13T14:57:34+00:00"
       }
     },
     "a3137f0ebcce1c25": {
@@ -3849,8 +3849,8 @@
       },
       "환경의존성원장_전수": {
         "state": "pending",
-        "evidence": "535파일/786지점·간접 호출 정적 추적 인정 · GitHub 의존성 보존 목록·외부 명령/DB/AI 도구 범위 누락 대조 잔여",
-        "at": "2026-12-13T08:40:19+00:00"
+        "evidence": "12-13 a3137f0e_dependency_gap_20261213.md: 자체 GitHub 보존 목록 없음[확인] · 기존 스캔 Git/VCS 위주 · 외부 명령·AI 도구·DB 미스캔 후보 [추정] → 보존 목록 작성·스캔 확장 필요",
+        "at": "2026-12-13T14:57:35+00:00"
       }
     },
     "52603ca445b6b8d1": {
@@ -3900,8 +3900,8 @@
       },
       "종료취소재시작_기존시험대조": {
         "state": "pending",
-        "evidence": "대조표 evidence/R375/cfe06603_termination_path_test_map_20261213.md: MCP·Hook·게이트·next-actions·CLI 세션 대표 시험 본문 확인 · 공백 = headless Chrome(capture-browser-errors 시험 0·launch 상한 없음)·MCP 재기동 실프로세스 시험 없음 → pending 유지",
-        "at": "2026-12-13T14:39:26+00:00"
+        "evidence": "12-13 cfe06603_headless_mcp_probe_20261213.md: headless launch 상한 없음·취소 잔존 미재현(SUSPECTED) · MCP 죽은 뒤 재기동 경로 없음[확인 · 2026-10-16 의도적 삭제]",
+        "at": "2026-12-13T14:57:35+00:00"
       }
     },
     "8f39808fe09f628e": {
@@ -3982,8 +3982,8 @@
       },
       "간접호출_버전_자식상속_원문범위매핑": {
         "state": "pending",
-        "evidence": "",
-        "at": "2026-12-13T14:40:17+00:00"
+        "evidence": "12-13 996f622c_spawn_indirect_map_20261213.md: 호출 180+(근사) · 간접 20+ 는 child_creationflags(_common.py:118) 경유 동적 판정 · wrapper/Hook/launcher/scheduler/MCP 대조 · statusline·전파 세부 [미확인] → pending 유지",
+        "at": "2026-12-13T14:57:58+00:00"
       }
     },
     "e8f4c5dad2d9126e": {
@@ -5161,6 +5161,17 @@
         "at": "2026-12-06T13:28:26+00:00"
       },
       "at": "2026-12-13T14:52:52+00:00"
+    },
+    {
+      "key": "dfa14fe6d8bd88c3",
+      "rid": "R375",
+      "criterion": "출처검증_오래된경험오인",
+      "from": {
+        "state": "pending",
+        "evidence": "후보/검증 경계 실측은 인정 · 실제 스키마 A0 0건 → 수정판(옛 스키마 열 보정) 검색 결과 및 improvement.db 미측정 범위 잔여",
+        "at": "2026-12-13T08:40:18+00:00"
+      },
+      "at": "2026-12-13T14:57:35+00:00"
     }
   ],
   "review_items_groups": {
