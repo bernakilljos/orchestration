@@ -1,0 +1,116 @@
+{
+  "safeguards": [
+    {
+      "name": "block-visible-windows.sh",
+      "type": "PreToolUse Bash",
+      "location": ".claude/hooks/block-visible-windows.sh",
+      "covers": [
+        "Bash 도구 호출 (bash/powershell 명령)",
+        "명령줄의 start, cmd /k, .bat, .ps1 단어"
+      ],
+      "cannot_see": [
+        "Python subprocess 호출 (훅 내부)",
+        ".sh 파일 내부 start 줄",
+        ".bat 파일 내부 명령"
+      ],
+      "coverage_pct": 25,
+      "reliability": "높음 (해당 범위)",
+      "structural_limit": "훅은 bash 도구 호출로만 디스패치 · Python subprocess 호출은 명령줄에 없음"
+    },
+    {
+      "name": "child_creationflags() 헬퍼",
+      "type": "subprocess 플래그 주입",
+      "location": ".claude/hooks/prompt/_common.py:118-134",
+      "covers": [
+        "훅 & 스크립트 내 subprocess.Popen 호출",
+        "콘솔 여부 감지 후 플래그 선택",
+        "tool-dispatch.py 등 주요 호출지점"
+      ],
+      "cannot_see": [
+        "콘솔리스 부모 (DETACHED_PROCESS) 안 자식 호출",
+        "헬퍼를 모르는 외부 스크립트",
+        "임시 스크립트"
+      ],
+      "coverage_pct": 12.5,
+      "reliability": "중간 (수동 적용)",
+      "structural_limit": "자동화 없음 · 각 호출지점이 명시적 사용 필요 · 새 호출 추가 시 헬퍼 쓸 의무 없음",
+      "applied_callsites": [
+        ".claude/hooks/tool-dispatch.py:270",
+        ".claude/hooks/tool-dispatch.py:451",
+        ".claude/hooks/tool-dispatch.py:513"
+      ],
+      "unapplied_callsites": [
+        ".claude/hooks/tool/post_write_pycheck.py:25",
+        ".claude/hooks/prompt/inject_compact_reminder.py:178",
+        ".claude/hooks/tool/approval_gate_detect.py:300,304,320"
+      ]
+    },
+    {
+      "name": "Test Suite",
+      "type": "사후 검증",
+      "location": ".claude/scripts/tests/test_phase17_ops_fixes.py + test_r325_ai_collab.py",
+      "covers": [
+        "DETACHED_PROCESS 패턴 grep 검사",
+        "git/bash 실제 호출 · 창 개수 측정",
+        "콘솔리스 부모 환경 검증"
+      ],
+      "cannot_see": [
+        "미적용 호출 찾기 (역 검사 없음)",
+        "ms 단위 임시 창 (종료 후만 측정)",
+        "125+ 호출지점 모두 샘플 테스트 불가"
+      ],
+      "coverage_pct": 15,
+      "reliability": "높음 (해당 범위)",
+      "structural_limit": "코드 grep 만 · EnumWindows before/after 는 종료 후 개수만 · 임시 창 미감지"
+    }
+  ],
+  "summary": {
+    "total_subprocess_calls": 200,
+    "explicitly_safe": 25,
+    "high_risk_unmitigated": 10,
+    "low_risk": 165,
+    "coverage_pct_weighted": 25
+  },
+  "gap_calls": [
+    {
+      "file": ".claude/hooks/tool/post_write_pycheck.py",
+      "line": 25,
+      "call_type": "subprocess.run",
+      "code": "p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, shell=False)",
+      "risk": "MEDIUM",
+      "reason": "py_compile 로컬 검사 (외부 프로그램 아님)"
+    },
+    {
+      "file": ".claude/hooks/prompt/inject_compact_reminder.py",
+      "line": 178,
+      "call_type": "subprocess.run",
+      "code": "r = subprocess.run(['git', '--no-optional-locks', '-C', repo, 'status', ...]",
+      "risk": "HIGH",
+      "reason": "git 호출 · git 가 콘솔 창 열 수 있음 · flags 없음"
+    },
+    {
+      "file": ".claude/hooks/tool/approval_gate_detect.py",
+      "line": 300,
+      "call_type": "subprocess.run",
+      "code": "r = subprocess.run(['git', 'rev-parse', 'HEAD:' + rel], **kw)",
+      "risk": "HIGH",
+      "reason": "git rev-parse · flags 명시 없음"
+    },
+    {
+      "file": ".claude/hooks/tool/approval_gate_detect.py",
+      "line": 304,
+      "call_type": "subprocess.run",
+      "code": "if subprocess.run(['git', *args], **kw).stdout.strip() == head:",
+      "risk": "HIGH",
+      "reason": "git status · flags 명시 없음"
+    },
+    {
+      "file": ".claude/scripts/ai-collab-report.py",
+      "line": 45,
+      "call_type": "subprocess.run",
+      "code": "r = subprocess.run(['git', '-C', str(ROOT), *args], ...)",
+      "risk": "HIGH",
+      "reason": "git 호출 100+ 번 · 고반복 호출 · flags 없음"
+    }
+  ]
+}
