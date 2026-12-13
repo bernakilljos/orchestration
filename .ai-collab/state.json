@@ -299,7 +299,8 @@
       ],
       "answered": {
         ".ai-collab/reviews/R375.md": "cd97d8ea953ed6ea835f00a7a5d221ab85c6aa46"
-      }
+      },
+      "report_pushed_at": "2026-12-13T18:24:25+00:00"
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -627,7 +628,7 @@
     ".ai-collab/reviews/R371.md": "1c8541f8fe3a2f958b54d1c1f7b8cde1902a00b4",
     ".ai-collab/reviews/R369.md": "c3fc0440f9f804d18e0a30f34098c14a1d2c3dbf"
   },
-  "last_poll_hit": "2026-12-13T18:12:58+00:00",
+  "last_poll_hit": "2026-12-13T18:29:41+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -806,12 +807,13 @@
       "sid": "e5f9ecf4b408"
     },
     ".ai-collab/reviews/R375.md": {
-      "blob": "cd97d8ea953ed6ea835f00a7a5d221ab85c6aa46",
-      "at": "2026-12-13T18:12:58+00:00",
+      "blob": "c3779ebd600b42da748bbb474c6b7036f3f82803",
+      "at": "2026-12-13T18:29:41+00:00",
       "n": 0,
-      "first": "2026-12-13T18:12:58+00:00",
-      "wh": "8701ada58118094dd0c8ca616bb10025f4af8252",
-      "sid": "e5f9ecf4b408"
+      "first": "2026-12-13T18:29:41+00:00",
+      "wh": "8cf98df73bfecdae02b1dd7797990d7977342837",
+      "sid": "e5f9ecf4b408",
+      "frr": true
     },
     ".ai-collab/requests/R375.md": {
       "blob": "be22714934ebac345e93ae2943fbde812f6a0e1b",
@@ -1267,6 +1269,11 @@
       "rid": "R375",
       "at": "2026-12-13T18:02:09+00:00",
       "evidence": "구조화 승인 신호 · evidence_sha 1fd40a51b9c76d4f6e5dccac72793235a790aa5b"
+    },
+    "b21c61629f46b70b": {
+      "rid": "R375",
+      "at": "2026-12-13T18:31:00+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha 42bff423e5c59dcd1d129d60225341cdedf2283a"
     }
   },
   "review_items_seen": {
@@ -2476,7 +2483,6 @@
     "R375@dfa14fe6d8bd88c3": "2026-12-13T14:57:35+00:00",
     "R375@a3137f0ebcce1c25": "2026-12-13T08:40:18+00:00",
     "R375@52603ca445b6b8d1": "2026-12-13T11:53:02+00:00",
-    "R375@b21c61629f46b70b": "2026-12-13T14:31:12+00:00",
     "R375@cfe06603e2b2c977": "2026-12-13T14:31:12+00:00",
     "R375@8f39808fe09f628e": "2026-12-13T14:31:10+00:00",
     "R375@6f0ad2d3c802cb9a": "2026-12-13T14:31:10+00:00",
@@ -3088,6 +3094,15 @@
       ],
       "evidence": "원문: 동일 부하 전후 호출/spawn·p50/p95·CPU/RSS/commit·토큰/캐시·유휴시간·DB 큐 깊이/ACK 지연",
       "at": "2026-12-13T14:52:52+00:00"
+    },
+    "b21c61629f46b70b": {
+      "names": [
+        "비Git미측정구분",
+        "NONE행렬",
+        "revparse실패UNKNOWN구분"
+      ],
+      "evidence": "원문: reviews/R375.md 2005행(NONE 행렬 인정·비Git 미측정 공백) · 2056행(rev-parse 실패 NONE 통과 분기) · 기존 기록 기준 3개 그대로 (새 기준 추가·삭제 없음)",
+      "at": "2026-12-13T18:30:45+00:00"
     }
   },
   "review_items_criteria": {
@@ -3998,18 +4013,18 @@
     "b21c61629f46b70b": {
       "비Git미측정구분": {
         "state": "verified",
-        "evidence": "6e2f883e: pre-install-lock.sh·check-infra-sync.sh Git 아님=해당 없음 · 조회 실패=미측정 · test_r375_b21c_nongit_unmeasured_20261213 6건(수정 전 2 실패) · 격리 게이트 트리 4a694000 2276 passed·새 회귀 0 · 원격 6e2f883e",
-        "at": "2026-12-13T13:26:13+00:00"
+        "evidence": "원격 승인 42bff423: 6e2f883e 및 최신 두 훅 Git/NONE/UNKNOWN 분기 직접 대조",
+        "at": "2026-12-13T18:31:00+00:00"
       },
       "NONE행렬": {
         "state": "verified",
-        "evidence": "원격 판정 a752d43b 이전 9362de24 remaining-12-triage: «NONE 행렬 인정» · pre-install-lock.sh:33·check-infra-sync.sh:13 공백은 6e2f883e 비Git미측정구분으로 수정",
-        "at": "2026-12-13T14:31:12+00:00"
+        "evidence": "원격 승인 42bff423: 기존 독립 판정 9362de24 인정 유지",
+        "at": "2026-12-13T18:31:00+00:00"
       },
       "revparse실패UNKNOWN구분": {
-        "state": "pending",
-        "evidence": "6b482634 판정 잔여 · 작업본 수정·반례 2건(수정 전 2 실패) · 게이트 뒤 커밋",
-        "at": "2026-12-13T14:49:22+00:00"
+        "state": "verified",
+        "evidence": "원격 승인 42bff423: df1a1010~42bff423 두 훅 ancestor ls/cd/git 실패 분기 및 b21c 15 표적시험 보고 대조",
+        "at": "2026-12-13T18:31:00+00:00"
       }
     },
     "cfe06603e2b2c977": {
@@ -5633,6 +5648,15 @@
       "ident": "da35e7a9f7172466",
       "commit": "54dc28f8ec3121e1b75bec2fbc32529e45df41a7",
       "gen": 1
+    },
+    {
+      "rid": "R375",
+      "key": "b21c61629f46b70b",
+      "evidence_sha": "42bff423e5c59dcd1d129d60225341cdedf2283a",
+      "at": "2026-12-13T18:31:00+00:00",
+      "ident": "7ba226575876f0d5",
+      "commit": "8a2edf4471d5f2a03d29516522be98006179d41e",
+      "gen": 0
     }
   ],
   "runnable": [
