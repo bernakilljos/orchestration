@@ -1,0 +1,1458 @@
+{
+  "generated": "2026-12-13",
+  "scope": "준비(목록 정리)만 · 구현/수정 없음",
+  "counts": {
+    "plugin_agent_files": 41,
+    "deployed_files": 19,
+    "plugin_unique_filenames": 20,
+    "both_same_hash": 19,
+    "plugin_only": [
+      "README.md"
+    ],
+    "deployed_only": [],
+    "differ": [],
+    "registered_subagents_with_name": [
+      "brainstorming-partner",
+      "coach",
+      "code-reviewer",
+      "data-scientist",
+      "explorer",
+      "judge",
+      "llm-architect",
+      "ml-engineer",
+      "pm",
+      "python-pro",
+      "test-runner",
+      "typescript-pro"
+    ],
+    "no_frontmatter_deployed": [
+      "agent-01-team-lead.md",
+      "agent-02-implementer.md",
+      "agent-03-reviewer.md",
+      "agent-04-architect.md",
+      "agent-05-monitor.md",
+      "agent-06-designer.md",
+      "agent-example.md"
+    ]
+  },
+  "files": [
+    {
+      "path": "plugins/_template/agents/agent-example.md",
+      "src": "plugin",
+      "plugin": "_template",
+      "file": "agent-example.md",
+      "name": "",
+      "description": "",
+      "model": "",
+      "tools": "",
+      "sha": "d635ba13cd21",
+      "has_frontmatter": false
+    },
+    {
+      "path": "plugins/design_excel/agents/agent-02-implementer.md",
+      "src": "plugin",
+      "plugin": "design_excel",
+      "file": "agent-02-implementer.md",
+      "name": "",
+      "description": "",
+      "model": "",
+      "tools": "",
+      "sha": "a336f32e3e4a",
+      "has_frontmatter": false
+    },
+    {
+      "path": "plugins/design_excel/agents/agent-06-designer.md",
+      "src": "plugin",
+      "plugin": "design_excel",
+      "file": "agent-06-designer.md",
+      "name": "",
+      "description": "",
+      "model": "",
+      "tools": "",
+      "sha": "716bcdf6f916",
+      "has_frontmatter": false
+    },
+    {
+      "path": "plugins/design_ppt/agents/agent-04-architect.md",
+      "src": "plugin",
+      "plugin": "design_ppt",
+      "file": "agent-04-architect.md",
+      "name": "",
+      "description": "",
+      "model": "",
+      "tools": "",
+      "sha": "2101396b3f9d",
+      "has_frontmatter": false
+    },
+    {
+      "path": "plugins/design_ppt/agents/agent-06-designer.md",
+      "src": "plugin",
+      "plugin": "design_ppt",
+      "file": "agent-06-designer.md",
+      "name": "",
+      "description": "",
+      "model": "",
+      "tools": "",
+      "sha": "716bcdf6f916",
+      "has_frontmatter": false
+    },
+    {
+      "path": "plugins/design_word/agents/agent-02-implementer.md",
+      "src": "plugin",
+      "plugin": "design_word",
+      "file": "agent-02-implementer.md",
+      "name": "",
+      "description": "",
+      "model": "",
+      "tools": "",
+      "sha": "a336f32e3e4a",
+      "has_frontmatter": false
+    },
+    {
+      "path": "plugins/design_word/agents/agent-06-designer.md",
+      "src": "plugin",
+      "plugin": "design_word",
+      "file": "agent-06-designer.md",
+      "name": "",
+      "description": "",
+      "model": "",
+      "tools": "",
+      "sha": "716bcdf6f916",
+      "has_frontmatter": false
+    },
+    {
+      "path": "plugins/eval_quality/agents/agent-01-judge.md",
+      "src": "plugin",
+      "plugin": "eval_quality",
+      "file": "agent-01-judge.md",
+      "name": "judge",
+      "description": "Haiku 4.5 격리 채점관. task 결과를 4차원 0~10 점수화하고 JSON 만 반환.",
+      "model": "fable  # 2026-12-04 사용자 «Fable 활용» — 구현(Opus)과 다른 모델로 독립 검토 · 주간 50% 상한은 요금제가 보장",
+      "tools": "Read, Bash",
+      "sha": "81f525953691",
+      "has_frontmatter": true
+    },
+    {
+      "path": "plugins/exec_learning/agents/agent-01-team-lead.md",
+      "src": "plugin",
+      "plugin": "exec_learning",
+      "file": "agent-01-team-lead.md",
+      "name": "",
+      "description": "",
+      "model": "",
+      "tools": "",
+      "sha": "998fa96c1e81",
+      "has_frontmatter": false
+    },
+    {
+      "path": "plugins/exec_orch/agents/README.md",
+      "src": "plugin",
+      "plugin": "exec_orch",
+      "file": "README.md",
+      "name": "",
+      "description": "",
+      "model": "",
+      "tools": "",
+      "sha": "14183e8265ac",
+      "has_frontmatter": false
+    },
+    {
+      "path": "plugins/exec_orch/agents/agent-01-team-lead.md",
+      "src": "plugin",
+      "plugin": "exec_orch",
+      "file": "agent-01-team-lead.md",
+      "name": "",
+      "description": "",
+      "model": "",
+      "tools": "",
+      "sha": "998fa96c1e81",
+      "has_frontmatter": false
+    },
+    {
+      "path": "plugins/exec_orch/agents/agent-02-implementer.md",
+      "src": "plugin",
+      "plugin": "exec_orch",
+      "file": "agent-02-implementer.md",
+      "name": "",
+      "description": "",
+      "model": "",
+      "tools": "",
+      "sha": "a336f32e3e4a",
+      "has_frontmatter": false
+    },
+    {
+      "path": "plugins/exec_orch/agents/agent-03-reviewer.md",
+      "src": "plugin",
+      "plugin": "exec_orch",
+      "file": "agent-03-reviewer.md",
+      "name": "",
+      "description": "",
+      "model": "",
+      "tools": "",
+      "sha": "26ac8f937a2e",
+      "has_frontmatter": false
+    },
+    {
+      "path": "plugins/exec_orch/agents/agent-04-architect.md",
+      "src": "plugin",
+      "plugin": "exec_orch",
+      "file": "agent-04-architect.md",
+      "name": "",
+      "description": "",
+      "model": "",
+      "tools": "",
+      "sha": "2101396b3f9d",
+      "has_frontmatter": false
+    },
+    {
+      "path": "plugins/exec_orch/agents/agent-05-monitor.md",
+      "src": "plugin",
+      "plugin": "exec_orch",
+      "file": "agent-05-monitor.md",
+      "name": "",
+      "description": "",
+      "model": "",
+      "tools": "",
+      "sha": "4f6b80c0db3b",
+      "has_frontmatter": false
+    },
+    {
+      "path": "plugins/exec_orch/agents/agent-06-designer.md",
+      "src": "plugin",
+      "plugin": "exec_orch",
+      "file": "agent-06-designer.md",
+      "name": "",
+      "description": "",
+      "model": "",
+      "tools": "",
+      "sha": "716bcdf6f916",
+      "has_frontmatter": false
+    },
+    {
+      "path": "plugins/exec_orch/agents/agent-07-code-reviewer.md",
+      "src": "plugin",
+      "plugin": "exec_orch",
+      "file": "agent-07-code-reviewer.md",
+      "name": "code-reviewer",
+      "description": "변경된 코드 PR 리뷰 전용 격리 에이전트. 메인 컨텍스트를 더럽히지 않고",
+      "model": "fable  # 2026-12-04 사용자 «Fable 활용» — 구현(Opus)과 다른 모델로 독립 검토 · 주간 50% 상한은 요금제가 보장",
+      "tools": "Read, Grep, Glob, Bash",
+      "sha": "9d056e5c63d7",
+      "has_frontmatter": true
+    },
+    {
+      "path": "plugins/exec_orch/agents/agent-08-test-runner.md",
+      "src": "plugin",
+      "plugin": "exec_orch",
+      "file": "agent-08-test-runner.md",
+      "name": "test-runner",
+      "description": "테스트 실행을 격리된 컨텍스트에서 수행. 실패한 케이스만 구조화 반환해",
+      "model": "sonnet",
+      "tools": "Bash, Read, Grep",
+      "sha": "c0acada1f7a5",
+      "has_frontmatter": true
+    },
+    {
+      "path": "plugins/exec_orch/agents/agent-09-explorer.md",
+      "src": "plugin",
+      "plugin": "exec_orch",
+      "file": "agent-09-explorer.md",
+      "name": "explorer",
+      "description": "코드베이스 탐색·심볼 검색·구조 파악 전용 격리 에이전트.",
+      "model": "sonnet",
+      "tools": "Glob, Grep, Read, Bash",
+      "sha": "eda4ee1b515f",
+      "has_frontmatter": true
+    },
+    {
+      "path": "plugins/exec_orch/agents/brainstorming-partner.md",
+      "src": "plugin",
+      "plugin": "exec_orch",
+      "file": "brainstorming-partner.md",
+      "name": "brainstorming-partner",
+      "description": "Use this agent for divergent-first ideation — new products, feature concepts, naming, campaign ideas, industry transfers",
+      "model": "sonnet",
+      "tools": "Read, Write, Edit, Bash, Glob, Grep",
+      "sha": "abf5378e5bd6",
+      "has_frontmatter": true
+    },
+    {
+      "path": "plugins/exec_orch/agents/coach.md",
+      "src": "plugin",
+      "plugin": "exec_orch",
+      "file": "coach.md",
+      "name": "coach",
+      "description": "Use this agent when you want 1:1 coaching — career growth, skill gaps, goal setting, retrospective, decision support. In",
+      "model": "sonnet",
+      "tools": "Read, Write, Edit, Bash, Glob, Grep",
+      "sha": "0b117058762f",
+      "has_frontmatter": true
+    },
+    {
+      "path": "plugins/exec_orch/agents/pm.md",
+      "src": "plugin",
+      "plugin": "exec_orch",
+      "file": "pm.md",
+      "name": "pm",
+      "description": "Use this agent for project management — scope definition, roadmap, sprint planning, risk register, stakeholder communica",
+      "model": "sonnet",
+      "tools": "Read, Write, Edit, Bash, Glob, Grep",
+      "sha": "fa4d43c2e12a",
+      "has_frontmatter": true
+    },
+    {
+      "path": "plugins/exec_voice/agents/agent-02-implementer.md",
+      "src": "plugin",
+      "plugin": "exec_voice",
+      "file": "agent-02-implementer.md",
+      "name": "",
+      "description": "",
+      "model": "",
+      "tools": "",
+      "sha": "a336f32e3e4a",
+      "has_frontmatter": false
+    },
+    {
+      "path": "plugins/exec_voice/agents/agent-05-monitor.md",
+      "src": "plugin",
+      "plugin": "exec_voice",
+      "file": "agent-05-monitor.md",
+      "name": "",
+      "description": "",
+      "model": "",
+      "tools": "",
+      "sha": "4f6b80c0db3b",
+      "has_frontmatter": false
+    },
+    {
+      "path": "plugins/mcp_collab/agents/agent-01-team-lead.md",
+      "src": "plugin",
+      "plugin": "mcp_collab",
+      "file": "agent-01-team-lead.md",
+      "name": "",
+      "description": "",
+      "model": "",
+      "tools": "",
+      "sha": "998fa96c1e81",
+      "has_frontmatter": false
+    },
+    {
+      "path": "plugins/mcp_data/agents/agent-02-implementer.md",
+      "src": "plugin",
+      "plugin": "mcp_data",
+      "file": "agent-02-implementer.md",
+      "name": "",
+      "description": "",
+      "model": "",
+      "tools": "",
+      "sha": "a336f32e3e4a",
+      "has_frontmatter": false
+    },
+    {
+      "path": "plugins/mcp_data/agents/agent-04-architect.md",
+      "src": "plugin",
+      "plugin": "mcp_data",
+      "file": "agent-04-architect.md",
+      "name": "",
+      "description": "",
+      "model": "",
+      "tools": "",
+      "sha": "2101396b3f9d",
+      "has_frontmatter": false
+    },
+    {
+      "path": "plugins/mcp_dev/agents/agent-02-implementer.md",
+      "src": "plugin",
+      "plugin": "mcp_dev",
+      "file": "agent-02-implementer.md",
+      "name": "",
+      "description": "",
+      "model": "",
+      "tools": "",
+      "sha": "a336f32e3e4a",
+      "has_frontmatter": false
+    },
+    {
+      "path": "plugins/mcp_dev/agents/agent-04-architect.md",
+      "src": "plugin",
+      "plugin": "mcp_dev",
+      "file": "agent-04-architect.md",
+      "name": "",
+      "description": "",
+      "model": "",
+      "tools": "",
+      "sha": "2101396b3f9d",
+      "has_frontmatter": false
+    },
+    {
+      "path": "plugins/mcp_docs/agents/agent-02-implementer.md",
+      "src": "plugin",
+      "plugin": "mcp_docs",
+      "file": "agent-02-implementer.md",
+      "name": "",
+      "description": "",
+      "model": "",
+      "tools": "",
+      "sha": "a336f32e3e4a",
+      "has_frontmatter": false
+    },
+    {
+      "path": "plugins/mcp_media/agents/agent-02-implementer.md",
+      "src": "plugin",
+      "plugin": "mcp_media",
+      "file": "agent-02-implementer.md",
+      "name": "",
+      "description": "",
+      "model": "",
+      "tools": "",
+      "sha": "a336f32e3e4a",
+      "has_frontmatter": false
+    },
+    {
+      "path": "plugins/mcp_media/agents/agent-05-monitor.md",
+      "src": "plugin",
+      "plugin": "mcp_media",
+      "file": "agent-05-monitor.md",
+      "name": "",
+      "description": "",
+      "model": "",
+      "tools": "",
+      "sha": "4f6b80c0db3b",
+      "has_frontmatter": false
+    },
+    {
+      "path": "plugins/mcp_web/agents/agent-02-implementer.md",
+      "src": "plugin",
+      "plugin": "mcp_web",
+      "file": "agent-02-implementer.md",
+      "name": "",
+      "description": "",
+      "model": "",
+      "tools": "",
+      "sha": "a336f32e3e4a",
+      "has_frontmatter": false
+    },
+    {
+      "path": "plugins/mcp_web/agents/agent-03-reviewer.md",
+      "src": "plugin",
+      "plugin": "mcp_web",
+      "file": "agent-03-reviewer.md",
+      "name": "",
+      "description": "",
+      "model": "",
+      "tools": "",
+      "sha": "26ac8f937a2e",
+      "has_frontmatter": false
+    },
+    {
+      "path": "plugins/review_qa/agents/agent-03-reviewer.md",
+      "src": "plugin",
+      "plugin": "review_qa",
+      "file": "agent-03-reviewer.md",
+      "name": "",
+      "description": "",
+      "model": "",
+      "tools": "",
+      "sha": "26ac8f937a2e",
+      "has_frontmatter": false
+    },
+    {
+      "path": "plugins/review_qa/agents/agent-04-architect.md",
+      "src": "plugin",
+      "plugin": "review_qa",
+      "file": "agent-04-architect.md",
+      "name": "",
+      "description": "",
+      "model": "",
+      "tools": "",
+      "sha": "2101396b3f9d",
+      "has_frontmatter": false
+    },
+    {
+      "path": "plugins/vendor_voltagent/agents/data-scientist.md",
+      "src": "plugin",
+      "plugin": "vendor_voltagent",
+      "file": "data-scientist.md",
+      "name": "data-scientist",
+      "description": "Use this agent when you need to analyze data patterns, build predictive models, or extract statistical insights from dat",
+      "model": "sonnet",
+      "tools": "Read, Write, Edit, Bash, Glob, Grep",
+      "sha": "98aa3cc29e27",
+      "has_frontmatter": true
+    },
+    {
+      "path": "plugins/vendor_voltagent/agents/llm-architect.md",
+      "src": "plugin",
+      "plugin": "vendor_voltagent",
+      "file": "llm-architect.md",
+      "name": "llm-architect",
+      "description": "Use when designing LLM systems for production, implementing fine-tuning or RAG architectures, optimizing inference servi",
+      "model": "opus",
+      "tools": "Read, Write, Edit, Bash, Glob, Grep",
+      "sha": "a9332adb75a6",
+      "has_frontmatter": true
+    },
+    {
+      "path": "plugins/vendor_voltagent/agents/ml-engineer.md",
+      "src": "plugin",
+      "plugin": "vendor_voltagent",
+      "file": "ml-engineer.md",
+      "name": "ml-engineer",
+      "description": "Use this agent when building production ML systems requiring model training pipelines, model serving infrastructure, per",
+      "model": "sonnet",
+      "tools": "Read, Write, Edit, Bash, Glob, Grep",
+      "sha": "7bca587bf499",
+      "has_frontmatter": true
+    },
+    {
+      "path": "plugins/vendor_voltagent/agents/python-pro.md",
+      "src": "plugin",
+      "plugin": "vendor_voltagent",
+      "file": "python-pro.md",
+      "name": "python-pro",
+      "description": "Use this agent when you need to build type-safe, production-ready Python code for web APIs, system utilities, or complex",
+      "model": "sonnet",
+      "tools": "Read, Write, Edit, Bash, Glob, Grep",
+      "sha": "a4419a2bdd4b",
+      "has_frontmatter": true
+    },
+    {
+      "path": "plugins/vendor_voltagent/agents/typescript-pro.md",
+      "src": "plugin",
+      "plugin": "vendor_voltagent",
+      "file": "typescript-pro.md",
+      "name": "typescript-pro",
+      "description": "Use when implementing TypeScript code requiring advanced type system patterns, complex generics, type-level programming,",
+      "model": "sonnet",
+      "tools": "Read, Write, Edit, Bash, Glob, Grep",
+      "sha": "0673af55ebe7",
+      "has_frontmatter": true
+    },
+    {
+      "path": ".claude/agents/agent-01-judge.md",
+      "src": "deployed",
+      "plugin": "",
+      "file": "agent-01-judge.md",
+      "name": "judge",
+      "description": "Haiku 4.5 격리 채점관. task 결과를 4차원 0~10 점수화하고 JSON 만 반환.",
+      "model": "fable  # 2026-12-04 사용자 «Fable 활용» — 구현(Opus)과 다른 모델로 독립 검토 · 주간 50% 상한은 요금제가 보장",
+      "tools": "Read, Bash",
+      "sha": "81f525953691",
+      "has_frontmatter": true
+    },
+    {
+      "path": ".claude/agents/agent-01-team-lead.md",
+      "src": "deployed",
+      "plugin": "",
+      "file": "agent-01-team-lead.md",
+      "name": "",
+      "description": "",
+      "model": "",
+      "tools": "",
+      "sha": "998fa96c1e81",
+      "has_frontmatter": false
+    },
+    {
+      "path": ".claude/agents/agent-02-implementer.md",
+      "src": "deployed",
+      "plugin": "",
+      "file": "agent-02-implementer.md",
+      "name": "",
+      "description": "",
+      "model": "",
+      "tools": "",
+      "sha": "a336f32e3e4a",
+      "has_frontmatter": false
+    },
+    {
+      "path": ".claude/agents/agent-03-reviewer.md",
+      "src": "deployed",
+      "plugin": "",
+      "file": "agent-03-reviewer.md",
+      "name": "",
+      "description": "",
+      "model": "",
+      "tools": "",
+      "sha": "26ac8f937a2e",
+      "has_frontmatter": false
+    },
+    {
+      "path": ".claude/agents/agent-04-architect.md",
+      "src": "deployed",
+      "plugin": "",
+      "file": "agent-04-architect.md",
+      "name": "",
+      "description": "",
+      "model": "",
+      "tools": "",
+      "sha": "2101396b3f9d",
+      "has_frontmatter": false
+    },
+    {
+      "path": ".claude/agents/agent-05-monitor.md",
+      "src": "deployed",
+      "plugin": "",
+      "file": "agent-05-monitor.md",
+      "name": "",
+      "description": "",
+      "model": "",
+      "tools": "",
+      "sha": "4f6b80c0db3b",
+      "has_frontmatter": false
+    },
+    {
+      "path": ".claude/agents/agent-06-designer.md",
+      "src": "deployed",
+      "plugin": "",
+      "file": "agent-06-designer.md",
+      "name": "",
+      "description": "",
+      "model": "",
+      "tools": "",
+      "sha": "716bcdf6f916",
+      "has_frontmatter": false
+    },
+    {
+      "path": ".claude/agents/agent-07-code-reviewer.md",
+      "src": "deployed",
+      "plugin": "",
+      "file": "agent-07-code-reviewer.md",
+      "name": "code-reviewer",
+      "description": "변경된 코드 PR 리뷰 전용 격리 에이전트. 메인 컨텍스트를 더럽히지 않고",
+      "model": "fable  # 2026-12-04 사용자 «Fable 활용» — 구현(Opus)과 다른 모델로 독립 검토 · 주간 50% 상한은 요금제가 보장",
+      "tools": "Read, Grep, Glob, Bash",
+      "sha": "9d056e5c63d7",
+      "has_frontmatter": true
+    },
+    {
+      "path": ".claude/agents/agent-08-test-runner.md",
+      "src": "deployed",
+      "plugin": "",
+      "file": "agent-08-test-runner.md",
+      "name": "test-runner",
+      "description": "테스트 실행을 격리된 컨텍스트에서 수행. 실패한 케이스만 구조화 반환해",
+      "model": "sonnet",
+      "tools": "Bash, Read, Grep",
+      "sha": "c0acada1f7a5",
+      "has_frontmatter": true
+    },
+    {
+      "path": ".claude/agents/agent-09-explorer.md",
+      "src": "deployed",
+      "plugin": "",
+      "file": "agent-09-explorer.md",
+      "name": "explorer",
+      "description": "코드베이스 탐색·심볼 검색·구조 파악 전용 격리 에이전트.",
+      "model": "sonnet",
+      "tools": "Glob, Grep, Read, Bash",
+      "sha": "eda4ee1b515f",
+      "has_frontmatter": true
+    },
+    {
+      "path": ".claude/agents/agent-example.md",
+      "src": "deployed",
+      "plugin": "",
+      "file": "agent-example.md",
+      "name": "",
+      "description": "",
+      "model": "",
+      "tools": "",
+      "sha": "d635ba13cd21",
+      "has_frontmatter": false
+    },
+    {
+      "path": ".claude/agents/brainstorming-partner.md",
+      "src": "deployed",
+      "plugin": "",
+      "file": "brainstorming-partner.md",
+      "name": "brainstorming-partner",
+      "description": "Use this agent for divergent-first ideation — new products, feature concepts, naming, campaign ideas, industry transfers",
+      "model": "sonnet",
+      "tools": "Read, Write, Edit, Bash, Glob, Grep",
+      "sha": "abf5378e5bd6",
+      "has_frontmatter": true
+    },
+    {
+      "path": ".claude/agents/coach.md",
+      "src": "deployed",
+      "plugin": "",
+      "file": "coach.md",
+      "name": "coach",
+      "description": "Use this agent when you want 1:1 coaching — career growth, skill gaps, goal setting, retrospective, decision support. In",
+      "model": "sonnet",
+      "tools": "Read, Write, Edit, Bash, Glob, Grep",
+      "sha": "0b117058762f",
+      "has_frontmatter": true
+    },
+    {
+      "path": ".claude/agents/data-scientist.md",
+      "src": "deployed",
+      "plugin": "",
+      "file": "data-scientist.md",
+      "name": "data-scientist",
+      "description": "Use this agent when you need to analyze data patterns, build predictive models, or extract statistical insights from dat",
+      "model": "sonnet",
+      "tools": "Read, Write, Edit, Bash, Glob, Grep",
+      "sha": "98aa3cc29e27",
+      "has_frontmatter": true
+    },
+    {
+      "path": ".claude/agents/llm-architect.md",
+      "src": "deployed",
+      "plugin": "",
+      "file": "llm-architect.md",
+      "name": "llm-architect",
+      "description": "Use when designing LLM systems for production, implementing fine-tuning or RAG architectures, optimizing inference servi",
+      "model": "opus",
+      "tools": "Read, Write, Edit, Bash, Glob, Grep",
+      "sha": "a9332adb75a6",
+      "has_frontmatter": true
+    },
+    {
+      "path": ".claude/agents/ml-engineer.md",
+      "src": "deployed",
+      "plugin": "",
+      "file": "ml-engineer.md",
+      "name": "ml-engineer",
+      "description": "Use this agent when building production ML systems requiring model training pipelines, model serving infrastructure, per",
+      "model": "sonnet",
+      "tools": "Read, Write, Edit, Bash, Glob, Grep",
+      "sha": "7bca587bf499",
+      "has_frontmatter": true
+    },
+    {
+      "path": ".claude/agents/pm.md",
+      "src": "deployed",
+      "plugin": "",
+      "file": "pm.md",
+      "name": "pm",
+      "description": "Use this agent for project management — scope definition, roadmap, sprint planning, risk register, stakeholder communica",
+      "model": "sonnet",
+      "tools": "Read, Write, Edit, Bash, Glob, Grep",
+      "sha": "fa4d43c2e12a",
+      "has_frontmatter": true
+    },
+    {
+      "path": ".claude/agents/python-pro.md",
+      "src": "deployed",
+      "plugin": "",
+      "file": "python-pro.md",
+      "name": "python-pro",
+      "description": "Use this agent when you need to build type-safe, production-ready Python code for web APIs, system utilities, or complex",
+      "model": "sonnet",
+      "tools": "Read, Write, Edit, Bash, Glob, Grep",
+      "sha": "a4419a2bdd4b",
+      "has_frontmatter": true
+    },
+    {
+      "path": ".claude/agents/typescript-pro.md",
+      "src": "deployed",
+      "plugin": "",
+      "file": "typescript-pro.md",
+      "name": "typescript-pro",
+      "description": "Use when implementing TypeScript code requiring advanced type system patterns, complex generics, type-level programming,",
+      "model": "sonnet",
+      "tools": "Read, Write, Edit, Bash, Glob, Grep",
+      "sha": "0673af55ebe7",
+      "has_frontmatter": true
+    }
+  ],
+  "compare": [
+    {
+      "file": "README.md",
+      "plugin_copies": [
+        "exec_orch"
+      ],
+      "plugin_distinct_hashes": 1,
+      "deployed": false,
+      "deployed_matches_plugin": [],
+      "status": "plugin_only"
+    },
+    {
+      "file": "agent-01-judge.md",
+      "plugin_copies": [
+        "eval_quality"
+      ],
+      "plugin_distinct_hashes": 1,
+      "deployed": true,
+      "deployed_matches_plugin": [
+        "eval_quality"
+      ],
+      "status": "same"
+    },
+    {
+      "file": "agent-01-team-lead.md",
+      "plugin_copies": [
+        "exec_learning",
+        "exec_orch",
+        "mcp_collab"
+      ],
+      "plugin_distinct_hashes": 1,
+      "deployed": true,
+      "deployed_matches_plugin": [
+        "exec_learning",
+        "exec_orch",
+        "mcp_collab"
+      ],
+      "status": "same"
+    },
+    {
+      "file": "agent-02-implementer.md",
+      "plugin_copies": [
+        "design_excel",
+        "design_word",
+        "exec_orch",
+        "exec_voice",
+        "mcp_data",
+        "mcp_dev",
+        "mcp_docs",
+        "mcp_media",
+        "mcp_web"
+      ],
+      "plugin_distinct_hashes": 1,
+      "deployed": true,
+      "deployed_matches_plugin": [
+        "design_excel",
+        "design_word",
+        "exec_orch",
+        "exec_voice",
+        "mcp_data",
+        "mcp_dev",
+        "mcp_docs",
+        "mcp_media",
+        "mcp_web"
+      ],
+      "status": "same"
+    },
+    {
+      "file": "agent-03-reviewer.md",
+      "plugin_copies": [
+        "exec_orch",
+        "mcp_web",
+        "review_qa"
+      ],
+      "plugin_distinct_hashes": 1,
+      "deployed": true,
+      "deployed_matches_plugin": [
+        "exec_orch",
+        "mcp_web",
+        "review_qa"
+      ],
+      "status": "same"
+    },
+    {
+      "file": "agent-04-architect.md",
+      "plugin_copies": [
+        "design_ppt",
+        "exec_orch",
+        "mcp_data",
+        "mcp_dev",
+        "review_qa"
+      ],
+      "plugin_distinct_hashes": 1,
+      "deployed": true,
+      "deployed_matches_plugin": [
+        "design_ppt",
+        "exec_orch",
+        "mcp_data",
+        "mcp_dev",
+        "review_qa"
+      ],
+      "status": "same"
+    },
+    {
+      "file": "agent-05-monitor.md",
+      "plugin_copies": [
+        "exec_orch",
+        "exec_voice",
+        "mcp_media"
+      ],
+      "plugin_distinct_hashes": 1,
+      "deployed": true,
+      "deployed_matches_plugin": [
+        "exec_orch",
+        "exec_voice",
+        "mcp_media"
+      ],
+      "status": "same"
+    },
+    {
+      "file": "agent-06-designer.md",
+      "plugin_copies": [
+        "design_excel",
+        "design_ppt",
+        "design_word",
+        "exec_orch"
+      ],
+      "plugin_distinct_hashes": 1,
+      "deployed": true,
+      "deployed_matches_plugin": [
+        "design_excel",
+        "design_ppt",
+        "design_word",
+        "exec_orch"
+      ],
+      "status": "same"
+    },
+    {
+      "file": "agent-07-code-reviewer.md",
+      "plugin_copies": [
+        "exec_orch"
+      ],
+      "plugin_distinct_hashes": 1,
+      "deployed": true,
+      "deployed_matches_plugin": [
+        "exec_orch"
+      ],
+      "status": "same"
+    },
+    {
+      "file": "agent-08-test-runner.md",
+      "plugin_copies": [
+        "exec_orch"
+      ],
+      "plugin_distinct_hashes": 1,
+      "deployed": true,
+      "deployed_matches_plugin": [
+        "exec_orch"
+      ],
+      "status": "same"
+    },
+    {
+      "file": "agent-09-explorer.md",
+      "plugin_copies": [
+        "exec_orch"
+      ],
+      "plugin_distinct_hashes": 1,
+      "deployed": true,
+      "deployed_matches_plugin": [
+        "exec_orch"
+      ],
+      "status": "same"
+    },
+    {
+      "file": "agent-example.md",
+      "plugin_copies": [
+        "_template"
+      ],
+      "plugin_distinct_hashes": 1,
+      "deployed": true,
+      "deployed_matches_plugin": [
+        "_template"
+      ],
+      "status": "same"
+    },
+    {
+      "file": "brainstorming-partner.md",
+      "plugin_copies": [
+        "exec_orch"
+      ],
+      "plugin_distinct_hashes": 1,
+      "deployed": true,
+      "deployed_matches_plugin": [
+        "exec_orch"
+      ],
+      "status": "same"
+    },
+    {
+      "file": "coach.md",
+      "plugin_copies": [
+        "exec_orch"
+      ],
+      "plugin_distinct_hashes": 1,
+      "deployed": true,
+      "deployed_matches_plugin": [
+        "exec_orch"
+      ],
+      "status": "same"
+    },
+    {
+      "file": "data-scientist.md",
+      "plugin_copies": [
+        "vendor_voltagent"
+      ],
+      "plugin_distinct_hashes": 1,
+      "deployed": true,
+      "deployed_matches_plugin": [
+        "vendor_voltagent"
+      ],
+      "status": "same"
+    },
+    {
+      "file": "llm-architect.md",
+      "plugin_copies": [
+        "vendor_voltagent"
+      ],
+      "plugin_distinct_hashes": 1,
+      "deployed": true,
+      "deployed_matches_plugin": [
+        "vendor_voltagent"
+      ],
+      "status": "same"
+    },
+    {
+      "file": "ml-engineer.md",
+      "plugin_copies": [
+        "vendor_voltagent"
+      ],
+      "plugin_distinct_hashes": 1,
+      "deployed": true,
+      "deployed_matches_plugin": [
+        "vendor_voltagent"
+      ],
+      "status": "same"
+    },
+    {
+      "file": "pm.md",
+      "plugin_copies": [
+        "exec_orch"
+      ],
+      "plugin_distinct_hashes": 1,
+      "deployed": true,
+      "deployed_matches_plugin": [
+        "exec_orch"
+      ],
+      "status": "same"
+    },
+    {
+      "file": "python-pro.md",
+      "plugin_copies": [
+        "vendor_voltagent"
+      ],
+      "plugin_distinct_hashes": 1,
+      "deployed": true,
+      "deployed_matches_plugin": [
+        "vendor_voltagent"
+      ],
+      "status": "same"
+    },
+    {
+      "file": "typescript-pro.md",
+      "plugin_copies": [
+        "vendor_voltagent"
+      ],
+      "plugin_distinct_hashes": 1,
+      "deployed": true,
+      "deployed_matches_plugin": [
+        "vendor_voltagent"
+      ],
+      "status": "same"
+    }
+  ],
+  "role_overlap_candidates": [
+    {
+      "group": "리뷰",
+      "files": [
+        "agent-03-reviewer.md",
+        "agent-07-code-reviewer.md",
+        "agent-01-judge.md"
+      ],
+      "note": "보안·품질 리뷰 / PR 리뷰 / 점수 채점 — 목적 일부 겹침"
+    },
+    {
+      "group": "총괄·기획",
+      "files": [
+        "agent-01-team-lead.md",
+        "pm.md"
+      ],
+      "note": "범위·계획·승인"
+    },
+    {
+      "group": "구현",
+      "files": [
+        "agent-02-implementer.md",
+        "python-pro.md",
+        "typescript-pro.md"
+      ],
+      "note": "Codex 워커 vs 언어 전문가"
+    },
+    {
+      "group": "설계",
+      "files": [
+        "agent-04-architect.md",
+        "llm-architect.md"
+      ],
+      "note": "일반 설계 vs LLM 시스템 설계"
+    },
+    {
+      "group": "데이터·ML",
+      "files": [
+        "data-scientist.md",
+        "ml-engineer.md"
+      ],
+      "note": "분석/모델링 vs 운영 ML"
+    },
+    {
+      "group": "탐색",
+      "files": [
+        "agent-09-explorer.md"
+      ],
+      "note": "Claude Code 내장 Explore 와 기능 겹침"
+    },
+    {
+      "group": "파일 사본",
+      "files": [
+        "agent-02-implementer.md x9",
+        "agent-04-architect.md x5",
+        "agent-06-designer.md x4",
+        "agent-01-team-lead.md x3",
+        "agent-03-reviewer.md x3",
+        "agent-05-monitor.md x3"
+      ],
+      "note": "plugins 안 동일 해시 사본 21개 (내용 동일 · 배포본 1개로 합쳐짐)"
+    }
+  ],
+  "checklist": [
+    {
+      "role": "PM",
+      "status": "있음",
+      "evidence": [
+        ".claude/agents/pm.md"
+      ],
+      "note": "name=pm"
+    },
+    {
+      "role": "사업/서비스 기획",
+      "status": "부분",
+      "evidence": [
+        ".claude/agents/brainstorming-partner.md",
+        ".claude/agents/pm.md"
+      ],
+      "note": "아이디어 발산·범위 정의만 · 사업기획 전담 agent 없음"
+    },
+    {
+      "role": "아키텍트",
+      "status": "있음",
+      "evidence": [
+        ".claude/agents/agent-04-architect.md",
+        ".claude/agents/llm-architect.md"
+      ],
+      "note": "agent-04 는 frontmatter 없음(서브에이전트 미등록)"
+    },
+    {
+      "role": "개발",
+      "status": "있음",
+      "evidence": [
+        ".claude/agents/agent-02-implementer.md",
+        ".claude/agents/python-pro.md",
+        ".claude/agents/typescript-pro.md"
+      ],
+      "note": "agent-02 는 Codex 워커 지시문·frontmatter 없음"
+    },
+    {
+      "role": "프론트엔드",
+      "status": "부분",
+      "evidence": [
+        ".claude/agents/typescript-pro.md"
+      ],
+      "note": "언어 전문가일 뿐 프론트엔드 전담 아님"
+    },
+    {
+      "role": "백엔드",
+      "status": "부분",
+      "evidence": [
+        ".claude/agents/python-pro.md"
+      ],
+      "note": "언어 전문가일 뿐 백엔드 전담 아님"
+    },
+    {
+      "role": "DB",
+      "status": "부분",
+      "evidence": [
+        ".claude/agents/agent-04-architect.md"
+      ],
+      "note": "트리거에 DB 스키마 변경 포함 · DB 전담 agent 없음"
+    },
+    {
+      "role": "디자인",
+      "status": "있음",
+      "evidence": [
+        ".claude/agents/agent-06-designer.md"
+      ],
+      "note": "frontmatter 없음(미등록)"
+    },
+    {
+      "role": "UI/UX",
+      "status": "부분",
+      "evidence": [
+        ".claude/agents/agent-06-designer.md"
+      ],
+      "note": "UI 자산 생성·레이아웃 잠금 · UX 전담 아님"
+    },
+    {
+      "role": "퍼블리셔",
+      "status": "없음",
+      "evidence": [],
+      "note": ""
+    },
+    {
+      "role": "QA",
+      "status": "부분",
+      "evidence": [
+        ".claude/agents/agent-08-test-runner.md",
+        ".claude/agents/agent-03-reviewer.md",
+        ".claude/agents/agent-01-judge.md"
+      ],
+      "note": "테스트 실행·리뷰·채점은 있으나 QA 전담 아님"
+    },
+    {
+      "role": "보안",
+      "status": "부분",
+      "evidence": [
+        ".claude/agents/agent-03-reviewer.md"
+      ],
+      "note": "리뷰 항목에 보안 포함 · 보안 전담 agent 없음 (plugins/sec_scan·sec_guidance 는 agent 아님)"
+    },
+    {
+      "role": "성능",
+      "status": "없음",
+      "evidence": [],
+      "note": "plugins/review_qa 등 command/skill 은 agent 아님"
+    },
+    {
+      "role": "코드리뷰",
+      "status": "있음",
+      "evidence": [
+        ".claude/agents/agent-07-code-reviewer.md"
+      ],
+      "note": "name=code-reviewer"
+    },
+    {
+      "role": "DevOps",
+      "status": "부분",
+      "evidence": [
+        ".claude/agents/agent-05-monitor.md"
+      ],
+      "note": "배포 후 헬스체크·rollback 트리거만 · frontmatter 없음"
+    },
+    {
+      "role": "문서화",
+      "status": "없음",
+      "evidence": [],
+      "note": "plugins/doc_auto 는 agent 아님"
+    },
+    {
+      "role": "사주",
+      "status": "없음",
+      "evidence": [],
+      "note": ""
+    },
+    {
+      "role": "로또",
+      "status": "없음",
+      "evidence": [],
+      "note": "lottoclaude 는 install 대상 이름일 뿐(agent 아님)"
+    },
+    {
+      "role": "쇼핑",
+      "status": "없음",
+      "evidence": [],
+      "note": ""
+    },
+    {
+      "role": "교육",
+      "status": "없음",
+      "evidence": [],
+      "note": "coach.md 는 1:1 커리어 코칭(교육 전담 아님)"
+    },
+    {
+      "role": "자격증",
+      "status": "없음",
+      "evidence": [],
+      "note": ""
+    },
+    {
+      "role": "금융",
+      "status": "없음",
+      "evidence": [],
+      "note": ""
+    },
+    {
+      "role": "생활",
+      "status": "없음",
+      "evidence": [],
+      "note": ""
+    },
+    {
+      "role": "미디어",
+      "status": "없음",
+      "evidence": [],
+      "note": "plugins/music_studio·mcp_media 는 agent 아님 (mcp_media 에 implementer·monitor 공용 사본만)"
+    },
+    {
+      "role": "인테리어",
+      "status": "없음",
+      "evidence": [],
+      "note": ""
+    },
+    {
+      "role": "Physical AI",
+      "status": "없음",
+      "evidence": [],
+      "note": "plugins/exec_orch/skills/ai-physical-world-models.md 는 skill(agent 아님)"
+    }
+  ],
+  "count_records": {
+    "57": {
+      "source": "docs/ORCHESTRATION_AUDIT_2026-10-27.md:23 (commit 5e49da4b, 2026-10-27)",
+      "basis": "그 커밋의 plugins/*/agents/*.md 38개(README·_template 포함, 플러그인별 동일 사본 중복 집계) + .claude/agents/*.md 19개 = 57 (git ls-tree 재계산 일치)",
+      "now": "같은 기준 현재 41+19=60 (2026-11-23 50775bf7 에서 pm·coach·brainstorming-partner 원본 3개를 plugins/exec_orch/agents 에 추가)"
+    },
+    "46": {
+      "source": "[미확인]",
+      "searched": [
+        "repo md/txt/json grep",
+        "git log 제목·본문(--all)",
+        ".claude/state/orca.db 텍스트 컬럼(읽기 전용)"
+      ],
+      "found_only": ".ai-collab/reviews/R375.md:1959 및 post-R375-roadmap.md 의 «과거 46개 추정» 지시 문구 자체",
+      "note": "46개 원본 목록·집계 기준 미복원"
+    }
+  },
+  "roadmap": {
+    "header_counts": {
+      "p1": "4",
+      "p2": "13",
+      "p3": "10"
+    },
+    "summary_table": {
+      "p1": "+3",
+      "p2": "+13",
+      "p3": "+10",
+      "future_total": 26
+    },
+    "actual": {
+      "p1": 4,
+      "p2": 16,
+      "p3": 43,
+      "total": 63
+    },
+    "names": {
+      "p1": [
+        "exec_scheduler",
+        "mcp_social",
+        "cost_youtube",
+        "design_web"
+      ],
+      "p2": [
+        "cost_instagram",
+        "cost_blog",
+        "cost_affiliate",
+        "cost_dashboard",
+        "cost_saas",
+        "perf_monitor",
+        "perf_loadtest",
+        "perf_optimize",
+        "mcp_payment",
+        "mcp_analytics",
+        "mcp_ai",
+        "mcp_queue",
+        "design_pdf",
+        "design_video",
+        "growth_ab",
+        "growth_funnel"
+      ],
+      "p3": [
+        "ai_rag",
+        "ai_vectordb",
+        "ai_finetune",
+        "ai_eval",
+        "ai_embedding",
+        "sec_ismsp",
+        "sec_audit",
+        "sec_secret",
+        "sec_compliance",
+        "sec_pentest",
+        "infra_aws",
+        "infra_cost",
+        "infra_iam",
+        "infra_backup",
+        "infra_migrate",
+        "data_crawl",
+        "data_etl",
+        "data_lake",
+        "data_quality",
+        "edu_curriculum",
+        "edu_slide",
+        "edu_exercise",
+        "edu_vibe",
+        "test_unit",
+        "test_e2e",
+        "test_contract",
+        "test_mutation",
+        "db_migrate",
+        "db_backup",
+        "db_replicate",
+        "db_query-opt",
+        "life_lotto",
+        "life_finance",
+        "life_saju",
+        "life_diary",
+        "biz_corp",
+        "biz_contract",
+        "biz_pitch",
+        "biz_ir",
+        "i18n_translate",
+        "i18n_locale",
+        "i18n_seo",
+        "i18n_market"
+      ]
+    },
+    "present_in_plugins": {
+      "p1": [
+        "exec_scheduler",
+        "mcp_social",
+        "cost_youtube",
+        "design_web"
+      ],
+      "p2": [
+        "mcp_queue",
+        "design_pdf",
+        "design_video"
+      ],
+      "p3": [
+        "ai_rag"
+      ]
+    },
+    "plugins_dir_count_excl_template": 37,
+    "plugins_dirs": [
+      "ai_rag",
+      "cost_youtube",
+      "design_excel",
+      "design_pdf",
+      "design_ppt",
+      "design_system",
+      "design_video",
+      "design_web",
+      "design_word",
+      "doc_auto",
+      "eval_quality",
+      "exec_claude",
+      "exec_graph",
+      "exec_harness_copilot",
+      "exec_harness_cursor",
+      "exec_learning",
+      "exec_offline",
+      "exec_orch",
+      "exec_remote",
+      "exec_scheduler",
+      "exec_session_guard",
+      "exec_voice",
+      "mcp_collab",
+      "mcp_data",
+      "mcp_dev",
+      "mcp_docs",
+      "mcp_image",
+      "mcp_media",
+      "mcp_queue",
+      "mcp_social",
+      "mcp_web",
+      "music_studio",
+      "review_qa",
+      "sec_guidance",
+      "sec_scan",
+      "test_gen",
+      "vendor_voltagent"
+    ]
+  }
+}
