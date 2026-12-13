@@ -92,3 +92,13 @@ def test_8701_quote_with_key_outside_and_prefix_word_rejected(tmp_path):
     }
     accepted = [n for n, b in bad.items() if C(remote_commit(b, n)).returncode != 2]
     assert accepted == []
+
+
+def test_42bf_full_key_closure_quoted_rejected_and_plain_accepted(tmp_path):
+    """42bff423 판정: key 전체 종결 분기(_scope_closure_affirmed)도 인용 제거 뒤 판정 — 전체 16자리 key + 인용된 종결 표현만 = 거부 ·
+    인용 없는 명시 결정(결정: 종결)은 계속 수용."""
+    k, remote_commit, C = _setup(tmp_path)
+    for name, body in {"dq": f"\n## USER-DECISION-KQ\n- {k} 참고 \"범위 종결\" 문구\n",
+                       "bt": f"\n## USER-DECISION-KB\n- {k} 예시 `결정: 종결`\n"}.items():
+        assert C(remote_commit(body, name)).returncode == 2, name
+    assert C(remote_commit(f"\n## USER-DECISION-KOK\n- {k} 결정: 종결\n", "ok")).returncode == 0

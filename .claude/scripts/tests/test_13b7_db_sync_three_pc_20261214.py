@@ -186,3 +186,23 @@ def test_13b7_export_ingests_orca_solutions_without_session_or_raw_paths(pcs):
 def test_13b7_export_without_orca_db_is_skipped_not_error(pcs):
     rc, out = _sync(pcs["B"], "export")
     assert out.get("ingest", {}).get("skipped") == "orca.db 없음"
+
+
+def test_42bf_import_latest_only_after_remote_check(pcs):
+    """42bff423 판정: 원격 확인 없이 import 성공을 latest 로 표시하지 않는다 — 원격에 받지 않은 커밋이 있으면 latest False ·
+    last_success 유지 · pull 뒤에는 latest True."""
+    A, B = pcs["A"], pcs["B"]
+    _learn(A, "지식F")
+    _sync(A, "export")
+    _publish(A, "A 지식")
+    _g("pull", "-q", cwd=B["repo"])
+    rc, im = _sync(B, "import")
+    assert rc == 0 and im["latest"] is True
+    first = _sync(B, "status")[1]["last"]["import"]["last_success"]
+    (A["repo"] / "README").write_text("y", encoding="utf-8")                 # 원격이 앞서 나감 (B 는 pull 안 함)
+    _g("add", "README", cwd=A["repo"])
+    _g("commit", "-qm", "ahead", cwd=A["repo"])
+    _g("push", "-q", "origin", "main", cwd=A["repo"])
+    rc, im = _sync(B, "import")
+    assert im["latest"] is False and "pull 필요" in im["latest_why"]
+    assert _sync(B, "status")[1]["last"]["import"]["last_success"] == first

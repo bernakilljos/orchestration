@@ -1277,6 +1277,27 @@ def _sync_record(op: str, res: dict) -> None:
     os.replace(tmp, f)
 
 
+def _remote_fresh(repo: Path, remote: str = "origin") -> tuple:
+    """받은 지식이 «최신» 인가 = 원격 기본 브랜치를 지금 조회했고 그 커밋이 이 저장소 HEAD 에 들어 있음 (pull 완료).
+    조회 실패·원격 브랜치 모름·HEAD 가 뒤처짐 = (False, 사유) — 최신을 추정하지 않는다 (42bff423 판정)."""
+    import subprocess
+    kw = dict(capture_output=True, text=True, timeout=60, creationflags=0x08000000 if os.name == "nt" else 0)
+    try:
+        if subprocess.run(["git", "-C", str(repo), "fetch", "-q", remote], **kw).returncode != 0:
+            return False, "원격 조회 실패 (fetch)"
+        ref = subprocess.run(["git", "-C", str(repo), "rev-parse", "--abbrev-ref", f"{remote}/HEAD"], **kw).stdout.strip()
+        if not ref or ref == f"{remote}/HEAD":
+            br = subprocess.run(["git", "-C", str(repo), "rev-parse", "--abbrev-ref", "HEAD"], **kw).stdout.strip()
+            ref = f"{remote}/{br}" if br and br != "HEAD" else ""
+        if not ref:
+            return False, "원격 기본 브랜치 확인 불가"
+        if subprocess.run(["git", "-C", str(repo), "merge-base", "--is-ancestor", ref, "HEAD"], **kw).returncode != 0:
+            return False, f"{ref} 에 아직 받지 않은 커밋 있음 (pull 필요)"
+        return True, ""
+    except (OSError, subprocess.SubprocessError) as e:
+        return False, f"원격 확인 실패({type(e).__name__})"
+
+
 def _sync_cli(op: str, repo: Path) -> int:
     """13b7130d (사용자 «db sync 도 중요»): 개선 지식을 PC 간 전달 — 운영 SQLite 를 Git 에 넣지 않고 검증된 지식 산물(JSON)만.
     export = 검증 지식·반례 → outbox → 저장소 knowledge/incoming/<이 PC 대상 ID>/ (승인 원격 필수 · commit·push 는 기존 일반 경로)
@@ -1333,6 +1354,11 @@ def _sync_cli(op: str, repo: Path) -> int:
                 allow = _allowed_targets(None) - {tid}
                 res = import_artifacts(c, inc, allowed_targets=allow) if allow else {
                     "imported": 0, "refused": "승인 대상 미설정 — 수신 안 함 (ORCH_KNOWLEDGE_ALLOWED_TARGETS · 자기 대상 제외 뒤 0)"}
+                if not res.get("refused") and not res.get("error"):
+                    fresh, why = _remote_fresh(Path(repo))   # 42bff423 판정: 원격 확인 없이 latest 로 표시하지 않음
+                    res["latest"] = fresh
+                    if not fresh:
+                        res["latest_why"] = why
     except Exception as e:  # noqa: BLE001 — 실패는 기록하고 종료 코드로 알림 (데이터는 outbox·incoming 에 그대로)
         res = {"error": f"{type(e).__name__}: {e}"}
     finally:

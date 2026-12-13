@@ -62,3 +62,11 @@ def test_sync_record_no_incoming_not_latest(tmp_path, monkeypatch):
     idb._sync_record("import", {"imported": 0, "latest": False, "note": "최신 아님"})
     d = json.loads(f.read_text(encoding="utf-8"))["import"]
     assert d["ok"] is True and d["latest"] is False and d["last_success"] == first["last_success"]
+
+
+def test_42bf_numeric_strings_use_validated_values_and_bool_rejected():
+    """42bff423 판정: 숫자 문자열 장치 값도 검증한 float 로 산술 (TypeError X) · bool 추정·장치 값 거부."""
+    r = rs.gpu_admission(2048, POL, _st(used_mb="500", util_pct="5", total_mb="8192"))
+    assert r["allowed"] is True and r["used_mb"] == 500.0
+    assert rs.gpu_admission(True, POL, _st())["level"] == "unknown"
+    assert rs.gpu_admission(2048, POL, _st(util_pct=True))["level"] == "unknown"

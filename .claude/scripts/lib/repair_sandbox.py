@@ -308,7 +308,9 @@ def gpu_admission(est_vram_mb: float, pol: Optional[dict] = None, status: Option
     if status is None:
         status = gpu_status()
     import math as _m
-    try:   # 8701ada5 판정: 음수·NaN·무한 추정 VRAM 거부 (허용으로 새지 않게)
+    try:   # 8701ada5 판정: 음수·NaN·무한 추정 VRAM 거부 (허용으로 새지 않게) · 42bff423 판정: bool 거부
+        if isinstance(est_vram_mb, bool):
+            raise ValueError
         est_vram_mb = float(est_vram_mb)
         if not _m.isfinite(est_vram_mb) or est_vram_mb < 0:
             raise ValueError
@@ -325,8 +327,11 @@ def gpu_admission(est_vram_mb: float, pol: Optional[dict] = None, status: Option
     measured = 0
     for device in status.get("devices", []):
         # source=cim 이면 used_mb = -1 (미확인) → 계산 불가 → skip (미측정 · 혼잡 아님)
+        raw3 = (device.get("used_mb", -1), device.get("util_pct", -1), device.get("total_mb", 0))
+        if any(isinstance(x, bool) for x in raw3):      # 42bff423 판정: bool 은 숫자로 받지 않음
+            continue
         try:
-            used_v, util_v, tot_v = float(device.get("used_mb", -1)), float(device.get("util_pct", -1)), float(device.get("total_mb", 0))
+            used_v, util_v, tot_v = (float(x) for x in raw3)
         except (TypeError, ValueError, OverflowError):
             continue
         # 8701ada5 판정: 비정상 범위(util 0~100 밖 · used > total · 비유한) = 미측정 (조용히 허용·혼잡 판정 X)
@@ -334,10 +339,8 @@ def gpu_admission(est_vram_mb: float, pol: Optional[dict] = None, status: Option
                 or tot_v <= 0 or used_v > tot_v:
             continue
         measured += 1
-        total_mb = device.get("total_mb", 0)
-
-        used_mb = device["used_mb"]
-        util_pct = device["util_pct"]
+        # 42bff423 판정: 검증한 float 값으로만 산술 (원본이 숫자 문자열이면 TypeError 나던 것)
+        used_mb, util_pct, total_mb = used_v, util_v, tot_v
 
         would_use_pct = (used_mb + est_vram_mb) * 100 / total_mb
         can_use = would_use_pct <= cfg and util_pct <= util_tgt
@@ -346,10 +349,10 @@ def gpu_admission(est_vram_mb: float, pol: Optional[dict] = None, status: Option
             shared_note = " (공유 RAM GPU)" if device.get("shared_memory") else ""
             return {
                 "allowed": True, "level": "ok",
-                "device": device["name"], "vendor": device["vendor"],
+                "device": device.get("name", "?"), "vendor": device.get("vendor", "?"),
                 "used_mb": used_mb, "total_mb": total_mb, "est_vram_mb": est_vram_mb,
                 "would_use_pct": round(would_use_pct, 1), "util_pct": util_pct,
-                "reason": f"{device['name']}: ({used_mb}+{est_vram_mb:.0f})/{total_mb}MB = {would_use_pct:.1f}% · util {util_pct}%{shared_note}"
+                "reason": f"{device.get('name', '?')}: ({used_mb:.0f}+{est_vram_mb:.0f})/{total_mb}MB = {would_use_pct:.1f}% · util {util_pct}%{shared_note}"
             }
 
     # 조건을 만족하는 GPU가 없음 — 측정된 장치가 하나도 없으면 혼잡(constrained)이 아니라 미측정(unknown)

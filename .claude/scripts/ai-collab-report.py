@@ -1916,7 +1916,10 @@ def _user_decision_commit(evidence: str, rid: str = "", key: str = "", name: str
             if ln.startswith("## "):
                 sec = "USER-DECISION" in ln
                 continue
-            if not sec or ln.lstrip().startswith(">") or not key_rx.search(ln):
+            if not sec or ln.lstrip().startswith(">"):
+                continue
+            ln = _strip_quotes(ln)             # 42bff423 판정: key 전체 종결 분기도 기준 분기와 같게 인용 제거 뒤 판정
+            if not key_rx.search(ln):
                 continue
             if _scope_closure_affirmed(ln):
                 return full
@@ -1956,6 +1959,13 @@ def _added_outside_fence(commit: str, path: str) -> list:
 
 
 _QUOTE_RX = re.compile(r'"[^"]*"|“[^”]*”|‘[^’]*’|`[^`]*`|「[^」]*」|『[^』]*』|\'[^\']*\'')
+_CODE_ID_RX = re.compile(r"`([0-9a-f]{8,40})`")
+
+
+def _strip_quotes(ln: str) -> str:
+    """인용 문자열 제거 — 단 백틱 안이 16진 key·SHA 하나뿐이면 식별자 표기(코드 서식)라 남긴다
+    (gate15 실측: 정상 결정 «N3 `<key>`: 범위 종결» 의 key 까지 지워 기존 시험 회귀)."""
+    return _QUOTE_RX.sub(" ", _CODE_ID_RX.sub(r"\1", ln))
 _PARTICLE = {"은", "는", "이", "가", "을", "를", "의", "에", "와", "과", "도", "만", "로", "으로", "에서", "에는", "으로는", "로는",
              "이나", "나", "까지", "부터", "처럼", "이며", "이고", "이지만", "이다", "입니다", "과는", "와는"}
 
@@ -2005,7 +2015,7 @@ def _decision_section_names(sec: list, key: str, names: set) -> bool:
     같은 구절에 ① 이 key 토큰(앞 8자리 이상 · 앞뒤 16진 아님) ② 기준 이름 ③ 수용 표현(수용·인정·종결·채택·범위 제외) 이 함께 있고
     ④ 부정(_NEG_RX) 없음 ⑤ 이 key 접두가 아닌 다른 16진 id 없음 — 하나라도 어긋나면 그 구절은 근거 아님 (fail-closed)."""
     for ln in sec:
-        ln = _QUOTE_RX.sub(" ", ln)              # 54dc28f8·8701ada5 판정: 인용 안의 key·기준·수용 표현은 결정 아님 (key 가 인용 밖이어도)
+        ln = _strip_quotes(ln)              # 54dc28f8·8701ada5 판정: 인용 안의 key·기준·수용 표현은 결정 아님 (key 가 인용 밖이어도)
         for part in re.split(r"[.;。]|\s*(?:하되|하며|이고|이며|지만|으나)\s*", ln):
             ids = re.findall(r"(?<![0-9a-fA-F])[0-9a-f]{8,16}(?![0-9a-fA-F])", part)
             if not ids or any(not key.startswith(x) for x in ids):
