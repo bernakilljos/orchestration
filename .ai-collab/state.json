@@ -610,7 +610,7 @@
     ".ai-collab/requests/R354.md": "ebe0383ff95063df29d6d936dc1825f71e17d656",
     ".ai-collab/reviews/R354.md": "a9d3eb202d2a3ae987ee97350da536bbd31675a2",
     ".ai-collab/requests/R375.md": "09e9bedaca3d4b80d91edd429f6a1807616f83db",
-    ".ai-collab/reviews/R375.md": "946684deded8d73a151569b08acfbf63c0fa5485",
+    ".ai-collab/reviews/R375.md": "f6db0272d13c2dc152c660831932cb3c07226147",
     ".ai-collab/requests/R369.md": "55db4644307af3e59a1d7c19f20792155db4c746",
     ".ai-collab/requests/R371.md": "cf6c4f46e214a966017941d88699c12ff01c1f06",
     ".ai-collab/requests/R366.md": "fe6c1303780d6f02ca226f78411025aa10ea91f3",
@@ -621,7 +621,7 @@
     ".ai-collab/reviews/R371.md": "1c8541f8fe3a2f958b54d1c1f7b8cde1902a00b4",
     ".ai-collab/reviews/R369.md": "c3fc0440f9f804d18e0a30f34098c14a1d2c3dbf"
   },
-  "last_poll_hit": "2026-12-13T12:24:48+00:00",
+  "last_poll_hit": "2026-12-13T14:42:01+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -5277,6 +5277,10 @@
       "text": "R375@0349bc554e92f631 (검토 P0) auto-save-next-actions.py update: 읽기 실패와 빈 파일 분리 및 짧은 재시도는 보존. 그러나 os.replace 실패 후 r+b write/truncate/fsync는 원자성을 잃으며 중간"
     },
     {
+      "id": "R375@6ca33c6e8659c0e2",
+      "text": "R375@6ca33c6e8659c0e2 (검토 P0) 2 ChatGPT 선택적 협업: 연결 여부와 무관하게 기존 로컬 원장·요청·보고·소스·시험 증거를 대조하여 누락/실패/미검증을 찾고 다음 개선 방향과 실행 가능한 과제를 자체 제시·진행. 외부 검토 미사용/오프라인/"
+    },
+    {
       "id": "R375@476974b7b11dbac7",
       "text": "R375@476974b7b11dbac7 (검토 P0) 4 기존 lib/state_db.py bounded_insert/spool/replay/drain 및 모든 쓰기 호출 경로 전수 대조 후 기존 영속 스풀을 재사용해 FIFO+논리적 single writer+ACK 계"
     },
@@ -5291,10 +5295,6 @@
     {
       "id": "R375@02e1b556326e7d94",
       "text": "R375@02e1b556326e7d94 (검토 P2) 장애/퍼징: 격리 fixture에서 MCP timeout, 파일 잠금, 네트워크 단절 모의, 손상 JSON, 비정상 입력/길이/인코딩/경로, 중단 및 재시작. seed/재현 명령/실패 입력/복구 결과 보존, 실제 운"
-    },
-    {
-      "id": "R375@8df4da0f136b7be5",
-      "text": "R375@8df4da0f136b7be5 (검토 P1) M02/03/04/07: M02 미제출, 승인 비용 내 독립 rubric 20사례 또는 차단 근거. M03 100은 기존 SLO 있는 일부 작업만, 실제 질문 p95 79.9초(n33), 작업 중 23초(n15) 개"
     }
   ],
   "review_items_gen": {
