@@ -1,0 +1,19 @@
+{
+ "watch": {
+  "seconds": 40.0,
+  "cmd": [
+   "git",
+   "-c",
+   "core.hooksPath=.git/hooks",
+   "commit",
+   "-q",
+   "-m",
+   "docs(R375 fc9d6559): WinEvent 순간 창 탐지기 v2 · 양성 대조 3/3·음성 0/3 (화면 밖 창) · 실제 commit 감시 창\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+  ],
+  "cmd_rc": 0,
+  "shown_total": 0,
+  "shown_on_screen": 0,
+  "classes": []
+ },
+ "events": []
+}

@@ -1,0 +1,11 @@
+{
+ "watch": {
+  "seconds": 120.0,
+  "cmd": [],
+  "cmd_rc": null,
+  "shown_total": 0,
+  "shown_on_screen": 0,
+  "classes": []
+ },
+ "events": []
+}

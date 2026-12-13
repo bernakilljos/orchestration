@@ -243,3 +243,16 @@ r = subprocess.run(["git", "rev-parse", "HEAD:" + rel], **kw).stdout.strip()
 - [미확인] 위 호출이 실제로 창을 띄우는지: 부모에 (숨은) 콘솔이 있으면 `child_creationflags` 도 0 을 돌려주므로 플래그 유무만으로 결함 단정 불가 · 순간 창 탐지기 양성 대조 0/3 실패 → 무효 · 10분 수동 관측 창 수 변화 0.
 - 판정: 입증된 결함 없음 → 코드 수정 안 함 (fc9d 기준 «입증된 결함만»). 커버리지 % 수치(25%·12.5%)는 산식 근거가 문서에 없어 인정하지 않음 (헌장 A2).
 - 남은 일: 순간 창 탐지기 (WinEvent hook 방식) 가 양성 대조를 잡아야 위 위치들의 실제 창 여부를 판정할 수 있음.
+
+## 순간 창 탐지기 v2 (WinEvent hook) · 양성 대조 통과 · 실측 (2026-12-14 · 메인)
+
+- 탐지기: `fc9d6559_winevent_detector.py` — `SetWinEventHook(EVENT_OBJECT_SHOW)` OS 콜백 (주기 열거 아님 → 수십 ms 창도 포착) · 최상위 창만 · 읽기 전용.
+- **대조 [확인]** (`fc9d6559_winevent_selftest_20261214.json`): 양성 3/3 포착(화면 밖 −32000 좌표 0.3초 창 · 사용자 화면 미표시) · 음성(CREATE_NO_WINDOW 자식) 0/3 → **탐지기 유효** (이전 v1 = 양성 0/3 무효).
+- **실측 [확인]**:
+  | 구간 | 시간 | 새로 표시된 최상위 창 |
+  |---|---|---|
+  | 실제 `git commit`(pre-commit 훅 전체 · a9bac4dd) | 40초 | **0** |
+  | Claude 도구 호출 7회(PreToolUse·PostToolUse 훅 = approval_gate_detect·post_write 등 위 16개 위치 포함 경로) | 120초 | **0** |
+  원본: `fc9d6559_watch_commit_20261214.json` · `fc9d6559_watch_hooks_20261214.json`.
+- 판정: 위 16개 위치(creationflags 없이 자식 실행)는 **이 PC·이 실행 경로에서 창을 띄우지 않음** — 부모 훅이 숨은 콘솔을 가져 자식이 상속(앞 절 추정과 일치) · 입증된 결함 없음 → 코드 수정 안 함.
+- [미확인]: 콘솔 없는 부모(예: pythonw·작업 스케줄러)에서 같은 훅을 직접 실행하는 경로 · 타 PC.
