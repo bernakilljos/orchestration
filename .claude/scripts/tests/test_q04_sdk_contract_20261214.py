@@ -315,10 +315,204 @@ class TestTaskOutputToDict:
         """TaskOutput.to_dict() converts enum to string."""
         output = TaskOutput(task_id="t1", status=TaskStatus.OK)
         d = output.to_dict()
-        
+
         assert d["status"] == "ok"  # Enum.value, not Enum
         assert d["task_id"] == "t1"
 
 
+# 서브에이전트가 만든 TestModelAdapterContract 2건은 `if agent:`/`else:` 양쪽 분기 단정이라 결과와 무관하게 통과 → 폐기 (결함 #28)
+
+
+class TestToolAdapterContract:
+    """Tool adapter contract: TOOL_CAPS mapping for needs → tools."""
+
+    def test_tool_adapter_read_need_includes_read_tools(self):
+        """Need 'read' maps to Read/Grep/Glob tools."""
+        from agent_sdk import agent_registry
+
+        # TOOL_CAPS["read"] must include Read, Grep, Glob
+        read_tools = agent_registry.TOOL_CAPS.get("read", set())
+        assert "Read" in read_tools, f"TOOL_CAPS['read'] missing Read: {read_tools}"
+        assert "Grep" in read_tools, f"TOOL_CAPS['read'] missing Grep: {read_tools}"
+        assert "Glob" in read_tools, f"TOOL_CAPS['read'] missing Glob: {read_tools}"
+
+    def test_tool_adapter_edit_need_includes_edit_tools(self):
+        """Need 'edit' maps to Edit/Write/MultiEdit tools."""
+        from agent_sdk import agent_registry
+
+        edit_tools = agent_registry.TOOL_CAPS.get("edit", set())
+        assert "Edit" in edit_tools, f"TOOL_CAPS['edit'] missing Edit: {edit_tools}"
+        assert "Write" in edit_tools, f"TOOL_CAPS['edit'] missing Write: {edit_tools}"
+
+    def test_tool_adapter_execute_need_includes_shell_tools(self):
+        """Need 'execute' maps to Bash/PowerShell tools."""
+        from agent_sdk import agent_registry
+
+        exec_tools = agent_registry.TOOL_CAPS.get("execute", set())
+        assert "Bash" in exec_tools, f"TOOL_CAPS['execute'] missing Bash: {exec_tools}"
+        assert "PowerShell" in exec_tools, f"TOOL_CAPS['execute'] missing PowerShell: {exec_tools}"
+
+    def test_tool_adapter_web_need_includes_web_tools(self):
+        """Need 'web' maps to WebSearch/WebFetch tools."""
+        from agent_sdk import agent_registry
+
+        web_tools = agent_registry.TOOL_CAPS.get("web", set())
+        assert "WebSearch" in web_tools, f"TOOL_CAPS['web'] missing WebSearch: {web_tools}"
+        assert "WebFetch" in web_tools, f"TOOL_CAPS['web'] missing WebFetch: {web_tools}"
+
+    def test_tool_adapter_contract_violation_unknown_need(self):
+        """Violation: unknown need not in TOOL_CAPS."""
+        from agent_sdk import agent_registry
+
+        task = TaskInput(id="bad", needs=["unknown_xyz"])
+        # Should fail validation before reaching TOOL_CAPS
+        errors = task.validate()
+        assert len(errors) > 0, "Should reject unknown needs"
+
+
+class TestYAMLManifestLoaderContract:
+    """YAML manifest loader contract: load_agent_manifest."""
+
+    def test_yaml_loader_valid_manifest(self):
+        """Valid YAML manifest loads without errors."""
+        import tempfile
+
+        yaml_content = """
+agents:
+  test-auditor:
+    name: "Test Auditor"
+    description: "Test agent"
+    capabilities: ["read"]
+    model: "claude-opus-5-5"
+    tools:
+      - Read
+      - Grep
+    timeout_sec: 3600
+    estimated_memory_gb: 0.5
+"""
+
+        with tempfile.NamedTemporaryFile(mode='w', suffix='.yaml', delete=False) as f:
+            f.write(yaml_content)
+            f.flush()
+            path = f.name
+
+        try:
+            from agent_sdk import load_agent_manifest
+            agents, errors = load_agent_manifest(path)
+
+            # Should load without errors
+            assert len(errors) == 0, f"Unexpected errors: {errors}"
+            assert len(agents) >= 1, "Should load at least 1 agent"
+            assert agents[0]["name"] == "Test Auditor", f"Wrong name: {agents[0].get('name')}"
+            assert "read" in agents[0]["capabilities"], "read capability missing"
+        finally:
+            import os
+            os.unlink(path)
+
+    def test_yaml_loader_missing_required_field(self):
+        """Violation: missing required 'capabilities' field."""
+        import tempfile
+
+        yaml_content = """
+agents:
+  bad-agent:
+    name: "Bad Agent"
+    description: "Missing capabilities"
+"""
+
+        with tempfile.NamedTemporaryFile(mode='w', suffix='.yaml', delete=False) as f:
+            f.write(yaml_content)
+            f.flush()
+            path = f.name
+
+        try:
+            from agent_sdk import load_agent_manifest
+            agents, errors = load_agent_manifest(path)
+
+            # Should report error
+            assert len(errors) > 0, "Should have errors for missing capabilities"
+            assert any("capabilities" in e.lower() for e in errors), \
+                f"Should mention 'capabilities' in error: {errors}"
+            assert len(agents) == 0, "Should not load agents with errors"
+        finally:
+            import os
+            os.unlink(path)
+
+    def test_yaml_loader_invalid_timeout_range(self):
+        """Violation: timeout_sec out of valid range."""
+        import tempfile
+
+        yaml_content = """
+agents:
+  bad-timeout:
+    name: "Bad Timeout"
+    capabilities: ["read"]
+    timeout_sec: 0
+"""
+
+        with tempfile.NamedTemporaryFile(mode='w', suffix='.yaml', delete=False) as f:
+            f.write(yaml_content)
+            f.flush()
+            path = f.name
+
+        try:
+            from agent_sdk import load_agent_manifest
+            agents, errors = load_agent_manifest(path)
+
+            # Should report timeout error
+            assert len(errors) > 0, "Should have errors for invalid timeout"
+            assert any("timeout" in e.lower() for e in errors), \
+                f"Should mention 'timeout' in error: {errors}"
+        finally:
+            import os
+            os.unlink(path)
+
+    def test_yaml_loader_missing_file(self):
+        """Error: manifest file not found."""
+        from agent_sdk import load_agent_manifest
+
+        agents, errors = load_agent_manifest("/nonexistent/path/manifest.yaml")
+
+        assert len(agents) == 0, "Should return empty agents for missing file"
+        assert len(errors) > 0, "Should have errors"
+        assert any("not found" in e.lower() for e in errors), \
+            f"Should mention 'not found': {errors}"
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+class TestYAMLManifestLoaderMainFix:  # noqa: D101
+    """메인 보정 (결함 #28): 능력 정본 = agent_registry.TOOL_CAPS · 모델명 기본값 없음 · bool·NaN 거부."""
+
+    def _load(self, tmp_path, body: str):
+        import json as _j
+        from agent_sdk import load_agent_manifest
+        f = tmp_path / "m.json"
+        f.write_text(_j.dumps(body), encoding="utf-8")
+        return load_agent_manifest(str(f))
+
+    def test_capabilities_follow_registry_source(self, tmp_path):
+        import agent_registry as ar
+        cap = sorted(ar.TOOL_CAPS)[0]
+        agents, errors = self._load(tmp_path, {"agents": {"a": {"capabilities": [cap]}}})
+        assert errors == [] and agents[0]["capabilities"] == [cap]
+        agents, errors = self._load(tmp_path, {"agents": {"a": {"capabilities": ["no_such_cap"]}}})
+        assert agents == [] and any("invalid capabilities" in e for e in errors)
+
+    def test_model_not_defaulted_and_validated(self, tmp_path):
+        agents, errors = self._load(tmp_path, {"agents": {"a": {"capabilities": ["read"]}}})
+        assert errors == [] and agents[0]["model"] is None
+        agents, errors = self._load(tmp_path, {"agents": {"a": {"capabilities": ["read"], "model": ""}}})
+        assert agents == [] and any("model" in e for e in errors)
+
+    @pytest.mark.parametrize("field,val", [("timeout_sec", True), ("estimated_memory_gb", True),
+                                           ("estimated_memory_gb", float("nan"))])
+    def test_bool_nan_rejected(self, tmp_path, field, val):
+        import json as _j
+        f = tmp_path / "m.json"
+        f.write_text(_j.dumps({"agents": {"a": {"capabilities": ["read"], field: val}}}, allow_nan=True), encoding="utf-8")
+        from agent_sdk import load_agent_manifest
+        agents, errors = load_agent_manifest(str(f))
+        assert agents == [] and any(field in e for e in errors), (field, val, errors)

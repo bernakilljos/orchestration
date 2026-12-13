@@ -61,6 +61,15 @@ _RE_HEREDOC = re.compile(r"(?<!<)<<(?!<)-?[ \t]*['\"]?([A-Za-z_][A-Za-z0-9_]*)['
 _RE_MSYS_DRIVE = re.compile(r"^/([A-Za-z])(/|$)")
 
 
+def _child_creationflags() -> int:
+    """R791 Q01: 자식 창 숨김 정본(_common.child_creationflags) — 콘솔 있으면 0(물려받음) · 없으면 CREATE_NO_WINDOW · 헬퍼 실패 = 숨김."""
+    try:
+        from _common import child_creationflags
+        return child_creationflags(1)
+    except Exception:  # noqa: BLE001
+        return 0x08000000 if os.name == "nt" else 0
+
+
 def _segments(cmd: str) -> list:
     """명령을 실행 단위 조각으로 — 따옴표 밖의 && || ; | & 줄바꿈에서 자른다. heredoc 본문은 그 조각에 붙인다."""
     segs, cur, q, i, n = [], [], None, 0, len(cmd)
@@ -214,7 +223,7 @@ def _is_posix_abs(p: str) -> bool:
 def _posix_to_win(p: str) -> str:
     """/tmp/x 같은 Git Bash 경로 → Windows 경로 (cygpath · 드물다). 못 풀면 빈 문자열."""
     try:
-        r = subprocess.run(["cygpath", "-m", p], capture_output=True, timeout=5)
+        r = subprocess.run(["cygpath", "-m", p], capture_output=True, timeout=5, creationflags=_child_creationflags())
         return r.stdout.decode("utf-8", "replace").strip() if r.returncode == 0 else ""
     except (OSError, subprocess.SubprocessError):
         return ""

@@ -12,6 +12,15 @@ import re
 import time
 
 
+def _child_creationflags() -> int:
+    """R791 Q01: 자식 창 숨김 정본(_common.child_creationflags) — 콘솔 있으면 0(물려받음) · 없으면 CREATE_NO_WINDOW · 헬퍼 실패 = 숨김."""
+    try:
+        from _common import child_creationflags
+        return child_creationflags(1)
+    except Exception:  # noqa: BLE001
+        return 0x08000000 if os.name == "nt" else 0
+
+
 def _exc_only(e: BaseException) -> str:
     """예외 한 줄 — traceback 은 실패 때만 불러옴 (R375 23차: 매 Bash 호출 약 46ms 불러오기 비용 제거)."""
     import traceback
@@ -315,7 +324,7 @@ def _kit_script_unchanged(path: str) -> bool:
         want = os.path.realpath(os.path.join(_KIT_ROOT, ".claude", "scripts", name))
         if os.path.normcase(os.path.realpath(path)) != os.path.normcase(want):
             return False
-        kw = dict(cwd=_KIT_ROOT, capture_output=True, text=True, timeout=2)
+        kw = dict(cwd=_KIT_ROOT, capture_output=True, text=True, timeout=2, creationflags=_child_creationflags())
         rel = ".claude/scripts/" + name
         inside = subprocess.run(["git", "rev-parse", "--is-inside-work-tree"], **kw).stdout.strip() == "true"
         if not inside:
@@ -533,7 +542,7 @@ def _kit_tracked_unchanged(path: str) -> bool:
         if not real.startswith(root + os.sep):
             return False
         rel = os.path.relpath(os.path.realpath(path), os.path.realpath(_KIT_ROOT)).replace("\\", "/")
-        kw = dict(cwd=_KIT_ROOT, capture_output=True, text=True, timeout=2)
+        kw = dict(cwd=_KIT_ROOT, capture_output=True, text=True, timeout=2, creationflags=_child_creationflags())
         return _same_as_head(rel, kw)
     except Exception:  # noqa: BLE001
         return False
@@ -641,7 +650,8 @@ def _push_head(cmd: str, raw_cwd: str):
     if _RX_CHDIR.search(plain) or _RX_GIT_C.search(plain):
         raise _ArtifactRefused("작업 위치를 바꾸는 명령(cd·git -C 등)과 push 가 함께 있어 올라갈 커밋을 확정할 수 없음")
     try:
-        r = subprocess.run(["git", "rev-parse", "HEAD"], cwd=raw_cwd or None, capture_output=True, text=True, timeout=3)
+        r = subprocess.run(["git", "rev-parse", "HEAD"], cwd=raw_cwd or None, capture_output=True, text=True, timeout=3,
+                           creationflags=_child_creationflags())
     except Exception as e:  # noqa: BLE001
         raise _ArtifactRefused("올라갈 커밋(HEAD) 확인 실패: %s" % type(e).__name__)
     head = r.stdout.strip()
@@ -660,8 +670,9 @@ def _push_scope(raw_cwd: str, head: str) -> dict:
     out = {"git:HEAD": head, "git:refs": _local_refs(raw_cwd)}
     try:
         br = subprocess.run(["git", "symbolic-ref", "-q", "--short", "HEAD"], cwd=raw_cwd or None,
-                            capture_output=True, text=True, timeout=3).stdout.strip()
-        rem = subprocess.run(["git", "remote", "-v"], cwd=raw_cwd or None, capture_output=True, text=True, timeout=3)
+                            capture_output=True, text=True, timeout=3, creationflags=_child_creationflags()).stdout.strip()
+        rem = subprocess.run(["git", "remote", "-v"], cwd=raw_cwd or None, capture_output=True, text=True, timeout=3,
+                             creationflags=_child_creationflags())
     except Exception as e:  # noqa: BLE001
         raise _ArtifactRefused("브랜치·원격 확인 실패: %s" % type(e).__name__)
     if rem.returncode != 0:
@@ -676,7 +687,7 @@ def _local_refs(raw_cwd: str) -> str:
     import subprocess
     try:
         r = subprocess.run(["git", "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads", "refs/tags"],
-                           cwd=raw_cwd or None, capture_output=True, text=True, timeout=3)
+                           cwd=raw_cwd or None, capture_output=True, text=True, timeout=3, creationflags=_child_creationflags())
     except Exception as e:  # noqa: BLE001
         raise _ArtifactRefused("로컬 ref 확인 실패: %s" % type(e).__name__)
     if r.returncode != 0:
@@ -833,7 +844,8 @@ def _is_link(p: str) -> bool:
 def _git_top(path: str) -> str:
     import subprocess
     try:
-        r = subprocess.run(["git", "-C", path, "rev-parse", "--show-toplevel"], capture_output=True, text=True, timeout=5)
+        r = subprocess.run(["git", "-C", path, "rev-parse", "--show-toplevel"], capture_output=True, text=True, timeout=5,
+                           creationflags=_child_creationflags())
     except (OSError, subprocess.TimeoutExpired):
         return ""
     return os.path.normcase(os.path.realpath(r.stdout.strip())) if r.returncode == 0 and r.stdout.strip() else ""

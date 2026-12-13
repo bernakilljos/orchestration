@@ -9,7 +9,14 @@ from dataclasses import dataclass, field, asdict
 from enum import Enum
 from typing import Any, Dict, List, Optional, Tuple
 import sys
+import json
 from pathlib import Path
+
+try:
+    import yaml
+    YAML_AVAILABLE = True
+except ImportError:
+    YAML_AVAILABLE = False
 
 # Import existing agent_registry
 try:
@@ -138,10 +145,10 @@ class TaskOutput:
 
 def select_agent_v2(task: TaskInput) -> Tuple[Optional[Dict[str, Any]], List[str]]:
     """Select agent for task.
-    
+
     Args:
         task: TaskInput with structured requirements
-    
+
     Returns:
         (agent_dict, errors) where agent_dict is from agent_registry or None if error/no match
     """
@@ -149,23 +156,136 @@ def select_agent_v2(task: TaskInput) -> Tuple[Optional[Dict[str, Any]], List[str
     errors = task.validate()
     if errors:
         return None, errors
-    
+
     # Load agents
     try:
         agents = agent_registry.load_agents()
     except Exception as e:
         return None, [f"failed to load agents: {e}"]
-    
+
     if not agents:
         return None, ["no agents loaded (no .claude/agents/*.md files?)"]
-    
+
     # Use existing select_agent
     agent = agent_registry.select_agent(task.needs, task.skills, agents)
     if not agent:
         return None, [f"no agent with capabilities {task.needs}"]
-    
+
     # Return agent + empty error list (no errors = success)
     return agent, []
+
+
+def load_agent_manifest(manifest_path: str) -> Tuple[List[Dict[str, Any]], List[str]]:
+    """Load agent manifest from YAML or JSON.
+
+    Args:
+        manifest_path: Path to agent_manifest.yaml or .json
+
+    Returns:
+        (agents_list, errors) where agents_list is List[Dict] with agent definitions,
+        or empty list if errors occur.
+
+    Error handling: returns error list instead of raising exception.
+    Validates required keys and types using existing TaskInput.validate() pattern.
+    """
+    errors = []
+    agents = []
+
+    path = Path(manifest_path)
+    if not path.exists():
+        return [], [f"manifest file not found: {manifest_path}"]
+
+    # Load YAML or JSON
+    try:
+        content = path.read_text(encoding="utf-8")
+
+        if path.suffix in [".yaml", ".yml"]:
+            if not YAML_AVAILABLE:
+                return [], ["yaml not available; install PyYAML or use .json"]
+            data = yaml.safe_load(content)
+        elif path.suffix in [".json"]:
+            data = json.loads(content)
+        else:
+            return [], [f"unsupported file type: {path.suffix} (use .yaml or .json)"]
+
+    except Exception as e:
+        return [], [f"failed to parse {manifest_path}: {e}"]
+
+    if not isinstance(data, dict) or "agents" not in data:
+        return [], ["manifest must have top-level 'agents' key (dict)"]
+
+    # Validate each agent
+    agents_dict = data["agents"]
+    if not isinstance(agents_dict, dict):
+        return [], ["'agents' key must be a dict"]
+
+    for agent_id, agent_def in agents_dict.items():
+        if not isinstance(agent_def, dict):
+            errors.append(f"agent '{agent_id}': definition must be dict")
+            continue
+
+        # Required: name (use agent_id as fallback or default)
+        name = agent_def.get("name", agent_id)
+        if not name:
+            errors.append(f"agent '{agent_id}': missing 'name'")
+            continue
+
+        # Required: capabilities
+        caps = agent_def.get("capabilities", [])
+        if not caps:
+            errors.append(f"agent '{name}': missing or empty 'capabilities'")
+            continue
+
+        if not isinstance(caps, list):
+            errors.append(f"agent '{name}': 'capabilities' must be list")
+            continue
+
+        valid_caps = set(agent_registry.TOOL_CAPS)          # 정본 1곳 (메인 보정 · 서브에이전트 하드코딩 제거)
+        invalid_caps = [c for c in caps if c not in valid_caps]
+        if invalid_caps:
+            errors.append(f"agent '{name}': invalid capabilities {invalid_caps} (must be in {valid_caps})")
+            continue
+
+        # Optional: description, model, tools, timeout_sec, estimated_memory_gb
+        description = agent_def.get("description", "")
+        model = agent_def.get("model")                       # 없으면 None — 모델명 기본값 하드코딩 X (선택은 소비자 라우터)
+        if model is not None and (not isinstance(model, str) or not model.strip()):
+            errors.append(f"agent '{name}': 'model' must be non-empty string")
+            continue
+        tools = agent_def.get("tools", [])
+
+        if not isinstance(tools, list):
+            errors.append(f"agent '{name}': 'tools' must be list")
+            continue
+
+        timeout_sec = agent_def.get("timeout_sec", 3600)
+        if isinstance(timeout_sec, bool) or not isinstance(timeout_sec, int) or timeout_sec < 1 or timeout_sec > 86400:
+            errors.append(f"agent '{name}': timeout_sec must be 1~86400 (got {timeout_sec})")
+            continue
+
+        estimated_memory_gb = agent_def.get("estimated_memory_gb", None)
+        if estimated_memory_gb is not None:
+            if isinstance(estimated_memory_gb, bool) or not isinstance(estimated_memory_gb, (int, float)) \
+                    or estimated_memory_gb != estimated_memory_gb or estimated_memory_gb <= 0 or estimated_memory_gb == float("inf"):
+                errors.append(f"agent '{name}': estimated_memory_gb must be positive number")
+                continue
+
+        # Build agent dict (compatible with agent_registry format)
+        agent_record = {
+            "name": name,
+            "file": f"{agent_id}.yaml",
+            "description": description,
+            "model": model,
+            "tools": sorted(tools),
+            "capabilities": sorted(caps),
+            "_timeout_sec": timeout_sec,
+            "_estimated_memory_gb": estimated_memory_gb,
+            "source": "yaml_manifest",
+        }
+
+        agents.append(agent_record)
+
+    return agents, errors
 
 
 if __name__ == "__main__":

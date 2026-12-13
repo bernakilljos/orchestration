@@ -34,6 +34,15 @@ _KEEP_SEC = 24 * 3600
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "lib"))
 
 
+def _child_creationflags() -> int:
+    """R791 Q01: 자식 창 숨김 정본(_common.child_creationflags) — 콘솔 있으면 0(물려받음) · 없으면 CREATE_NO_WINDOW · 헬퍼 실패 = 숨김."""
+    try:
+        from _common import child_creationflags
+        return child_creationflags(1)
+    except Exception:  # noqa: BLE001
+        return 0x08000000 if os.name == "nt" else 0
+
+
 def _int_env(name: str, default: int) -> int:
     try:
         return max(0, int(os.environ.get(name, str(default))))
@@ -144,6 +153,7 @@ def _dirty(fp: str):
     """그 파일에 미커밋 변경(수정·미추적)이 있나 → True/False · 판정 불가 = None."""
     try:
         r = subprocess.run(["git", "-C", str(_ROOT), "status", "--porcelain=v1", "--", fp], capture_output=True, text=True,
+                           creationflags=_child_creationflags(),
                            encoding="utf-8", errors="replace", timeout=5)
     except (OSError, subprocess.SubprocessError):
         return None

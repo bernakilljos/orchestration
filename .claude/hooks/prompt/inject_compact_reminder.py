@@ -11,6 +11,15 @@ import os
 import re
 
 
+def _child_creationflags() -> int:
+    """R791 Q01: 자식 창 숨김 정본(_common.child_creationflags) — 콘솔 있으면 0(물려받음) · 없으면 CREATE_NO_WINDOW · 헬퍼 실패 = 숨김."""
+    try:
+        from _common import child_creationflags
+        return child_creationflags(1)
+    except Exception:  # noqa: BLE001
+        return 0x08000000 if os.name == "nt" else 0
+
+
 def run(ctx):
     root = str(ctx.root)
     if not os.path.isdir(os.path.join(root, "plugins")):
@@ -176,7 +185,8 @@ def _safe_to_clear_git(root):
     for repo in repos[:6]:
         try:
             r = subprocess.run(["git", "--no-optional-locks", "-C", repo, "status", "--porcelain"],
-                               capture_output=True, text=True, timeout=8, encoding="utf-8", errors="replace")
+                               capture_output=True, text=True, timeout=8, encoding="utf-8", errors="replace",
+                               creationflags=_child_creationflags())
         except Exception:
             return (None, "git 확인 실패")
         lost = [x[3:].strip().strip('"') for x in (r.stdout or "").splitlines() if len(x) > 3 and x[:2] != "??"]

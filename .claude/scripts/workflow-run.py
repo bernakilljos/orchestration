@@ -13,7 +13,8 @@ workflow-run.py · 9-chain workflow 최소 실행 엔진 (minimal)
 - step 결과 로그 (`.claude/logs/workflow-run.log`)
 
 제한 (minimal):
-- for_each / switch / when 복잡 구문은 TODO (현재 steps 선형만)
+- for_each·when (R795 Q05 · 12-14): script step 만 · 값 = 단일 변수 "{name}" (ctx 의 리스트·JSON 리스트 문자열 / 참거짓) ·
+  식(+·점 경로 등)은 해석하지 않고 SKIP_*_UNRESOLVED 로 정직 표시 · switch 는 미구현
 - tool: Edit/WebSearch 같은 Claude tool call 은 Claude agent 가 직접 (여기서는 안내만)
 - outputs 전달은 환경변수 기반 (제한적)
 
@@ -74,7 +75,50 @@ def _substitute(s: str, ctx: dict) -> str:
     return out
 
 
+_VAR = __import__("re").compile(r"^\{([A-Za-z_][A-Za-z0-9_]*)\}$")
+
+
+def _resolve_var(expr, ctx: dict):
+    """"{name}" → (True, ctx[name]) · 그 밖의 식·없는 변수 = (False, 사유) — 추측 해석 X."""
+    m = _VAR.match(str(expr).strip()) if isinstance(expr, str) else None
+    if not m:
+        return False, f"식 해석 불가({expr!r} · 단일 변수만)"
+    if m.group(1) not in ctx:
+        return False, f"변수 없음({m.group(1)})"
+    return True, ctx[m.group(1)]
+
+
 def run_step(step: dict, ctx: dict, dry: bool = False) -> dict:
+    """R795 Q05: when(거짓 = SKIP_WHEN) → for_each(항목마다 {item} 치환 실행 · 하나라도 실패 = FAIL) → 단일 실행."""
+    sid = step.get("id", "?")
+    if "when" in step and not step.get("tool"):
+        ok, v = _resolve_var(step["when"], ctx)
+        if not ok:
+            return {"id": sid, "status": "SKIP_WHEN_UNRESOLVED", "reason": v}
+        if isinstance(v, str):
+            v = v.strip().lower() not in ("", "0", "false", "no", "none", "null")
+        if not v:
+            return {"id": sid, "status": "SKIP_WHEN", "reason": f"조건 거짓({step['when']})"}
+    if "for_each" in step and not step.get("tool"):
+        ok, items = _resolve_var(step["for_each"], ctx)
+        if not ok:
+            return {"id": sid, "status": "SKIP_FOREACH_UNRESOLVED", "reason": items}
+        if isinstance(items, str):
+            try:
+                items = json.loads(items)
+            except ValueError:
+                return {"id": sid, "status": "SKIP_FOREACH_UNRESOLVED", "reason": "리스트 아님(JSON 해석 실패)"}
+        if not isinstance(items, list):
+            return {"id": sid, "status": "SKIP_FOREACH_UNRESOLVED", "reason": f"리스트 아님({type(items).__name__})"}
+        one = {k: v for k, v in step.items() if k not in ("for_each", "when")}
+        subs = [run_step(one, {**ctx, "item": it}, dry=dry) for it in items]
+        bad = [r for r in subs if r["status"].startswith("FAIL") or r["status"] in ("TIMEOUT",) or r["status"].startswith("ERROR")]
+        return {"id": sid, "status": (bad[0]["status"] if bad else ("DRY" if dry else "OK")), "for_each": len(items),
+                "items": subs}
+    return _run_one(step, ctx, dry)
+
+
+def _run_one(step: dict, ctx: dict, dry: bool = False) -> dict:
     sid = step.get("id", "?")
     desc = step.get("desc", "")
     _log(f"  step[{sid}] {desc}")

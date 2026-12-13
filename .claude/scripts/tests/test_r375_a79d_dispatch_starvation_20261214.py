@@ -386,3 +386,13 @@ def test_65de_1_review_wait_needs_verdict_line_not_mention(rl, tmp_path):
     assert rl._review_commit_ts("R9", "abcd1234ffff0000") > 0
     rl.ROOT = tmp_path / "not-a-repo"
     assert rl._review_commit_ts("R9", "abcd1234ffff0000") == -1                 # 조회 실패 = UNKNOWN
+
+
+def test_request_item_done_waits_first_review(rl, monkeypatch):
+    """aa1fc0d9: 요청 하위 항목(R791#1) 배정 완료 뒤 검토 파일이 없으면 첫 판정 대기 · 검토 조회 실패(-1)는 숨기지 않음."""
+    assert rl.cmd_dispatch("start", "R791#1", agent="main") == 0
+    assert rl.cmd_dispatch("end", "R791#1", result="done", evidence="Q01 산출물 게시 근거") == 0
+    monkeypatch.setattr(rl, "_review_commit_ts", lambda rid, key="": 0.0)
+    assert "R791#1" in rl.dispatch_review_wait()
+    monkeypatch.setattr(rl, "_review_commit_ts", lambda rid, key="": -1.0)
+    assert "R791#1" not in rl.dispatch_review_wait()

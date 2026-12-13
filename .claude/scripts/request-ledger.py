@@ -1875,10 +1875,13 @@ def dispatch_review_wait(events: list | None = None) -> set:
         if e.get("event") != "end" or e.get("result") != "done":
             continue
         rid = re.split(r"[@#]", cid)[0]
-        key = re.split(r"[@#]", cid, 1)[1] if re.search(r"[@#]", cid) else ""
+        key = cid.split("@", 1)[1] if "@" in cid else ""        # 검토 항목(R@key) = 후보별 판정 줄 · 요청 하위 항목(R#n) = 요청 검토 파일 전체
         rts.setdefault(cid, _review_commit_ts(rid, key))     # 331d576a-1: 그 후보 판정 식별자가 바뀐 마지막 검토 커밋
         try:
-            if rts[cid] > 0 and datetime.fromisoformat(str(e["at"])).timestamp() > rts[cid]:
+            # aa1fc0d9: 요청 하위 항목(R791#1)은 검토 파일이 아직 없으면(0) 배정 완료 = 첫 판정 대기 (종전: 0 = 판단 안 함 → 끝낸 일 재안내)
+            #   검토 항목(R@key)도 그 key 판정 줄이 한 번도 없으면(0) 첫 판정 대기 (조회 실패 -1 은 숨기지 않음)
+            first_wait = rts[cid] == 0
+            if first_wait or (rts[cid] > 0 and datetime.fromisoformat(str(e["at"])).timestamp() > rts[cid]):
                 out.add(cid)
         except (ValueError, TypeError, KeyError):
             continue

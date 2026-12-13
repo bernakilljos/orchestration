@@ -1688,7 +1688,17 @@ def _open_queue() -> list:
     out = []
     for r in _load(LEDGER, {}).get("requests", []):
         rid = r.get("id") or ""
+        # aa1fc0d9 P0 ROADMAP-EXECUTION-LINK: 원장 desc 머리 [R791] 명시 연결 = 협업 ID 로 조회 (종전: 원장 번호 R804 로만 찾아
+        #   명시 연결된 외부 요청 13건이 큐·실행 후보·배정에 한 번도 오르지 못함)
+        m = re.match(r"^\s*\[(" + _RID.pattern.strip("^$") + r")\]", r.get("desc") or "")
+        if m and m.group(1) in reqs:
+            rid = m.group(1)
         ent = reqs.get(rid)
+        lk = (ent or {}).get("linked") or {}
+        if lk.get("ledger_id") and lk["ledger_id"] != r.get("id"):
+            # 번호 충돌 (실측 12-14): 로컬 자동 번호 원장 R791~R793(사용자 프롬프트) ≠ 협업 R791(원장 R804 명시 연결) —
+            #   연결된 협업 ID 는 연결된 원장 항목만 (같은 번호 다른 일을 섞지 않음 · 로컬 이력은 보존)
+            continue
         if not ent or ent.get("pruned_at") or r.get("status") == "completed":
             continue
         if r.get("verification") not in ("PARTIAL", "BLOCKED") and r.get("status") != "approval_required":
@@ -2608,7 +2618,9 @@ def _candidates(q, rq) -> list:
         for x in items:
             if x.get("owner") != "external" and not _blocked(x):
                 n += 1
-                out.append(((10, f"{n:06d}", 10, False), f"{rid}#{x.get('i')}", f"{rid}#{x.get('i')} {(x.get('text') or '')[:120]}"))
+                # aa1fc0d9: 항목 글에 P<n> 이 있으면 그 순위 (명시 연결 실행 과제가 검토 항목 뒤 순위 10 에 묻혀 runnable 12 에 못 들던 것)
+                pr = _prio_rank(x) if re.search(r"\bP\d\b", str(x.get("text") or "")) else 10
+                out.append(((pr, f"{n:06d}", pr, False), f"{rid}#{x.get('i')}", f"{rid}#{x.get('i')} {(x.get('text') or '')[:120]}"))
     return sorted(out, key=lambda c: c[0])
 
 
@@ -3635,6 +3647,46 @@ def cmd_read(path: str) -> int:
 
 
 @_locked
+def cmd_link(rid: str) -> int:
+    """aa1fc0d9 P0 ROADMAP-EXECUTION-LINK: 외부 정식 요청(requests/<rid>.md) 수신 → 원장 명시 연결 → 실행 큐 등록 (보고 아님 · 실행 ACK 아님).
+    조건: 요청 파일이 원격 기본 브랜치에 있고(원본 blob) · 원장 desc 머리 [<rid>] 명시 연결이 정확히 1건 · 그 원장 항목에 열린 하위 항목.
+    기록: state.requests[<rid>].linked = {ledger_id, blob, at} · head_commit 은 쓰지 않음(작업 커밋 보고 전) · 재실행 = 같은 값이면 변화 없음."""
+    if not _RID.match(rid):
+        print(f"[ai-collab] 요청 ID 형식 아님: {rid!r}", file=sys.stderr)
+        return 2
+    path = f".ai-collab/requests/{rid}.md"
+    ref = _remote_ref()
+    blob = _git("rev-parse", f"{ref}:{path}") if ref else ""
+    if not blob:
+        print(f"[ai-collab] {rid}: 원격 기본 브랜치에 {path} 없음 또는 조회 실패 (UNKNOWN) — 연결 안 함", file=sys.stderr)
+        return 4 if not ref else 2
+    reqs = _load(LEDGER, {}).get("requests", [])
+    explicit = [r for r in reqs if re.match(r"^\s*\[" + re.escape(rid) + r"\]", r.get("desc") or "")]
+    if len(explicit) != 1:
+        hint = ", ".join(str(r.get("id")) for r in explicit[:5]) or f'request-ledger.py add "[{rid}] …"'
+        print(f"[ai-collab] {rid}: 원장 명시 연결 [{rid}] {len(explicit)}건 — 정확히 1건이어야 함 ({hint})", file=sys.stderr)
+        return 2
+    led = explicit[0]
+    open_items = [x for x in (led.get("items") or []) if x.get("state") not in ("done", "na")]
+    if not open_items:
+        print(f"[ai-collab] {rid}: 원장 {led.get('id')} 에 열린 하위 항목 0 — 실행 단위가 없어 큐 등록 불가 "
+              f"(request-ledger.py item-add {led.get('id')} \"…\")", file=sys.stderr)
+        return 2
+    st = _state()
+    ent = st["requests"].get(rid) or {}
+    new = {"ledger_id": led.get("id"), "blob": blob, "items_open": len(open_items)}
+    old = {k: (ent.get("linked") or {}).get(k) for k in new}
+    if old != new:
+        ent["linked"] = {**new, "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+        ent.setdefault("status", led.get("verification") or "PARTIAL")
+        st["requests"][rid] = ent
+        _save_state(st)
+        print(f"[ai-collab] {rid} 연결: 원장 {led.get('id')} · blob {blob[:10]} · 열린 항목 {len(open_items)} (실행 큐 등록 · 보고 아님)")
+    else:
+        print(f"[ai-collab] {rid} 이미 연결됨 (변화 없음)")
+    return 0
+
+
 def cmd_ack(target: str) -> int:
     """처리 확정 — 경로(.ai-collab/requests/R332.md) 또는 요청 ID(R332 = 그 ID 의 requests·reviews 중 처리 중인 것).
     R333 (외부 검토): 검증 없이 아무 경로·아무 판이나 확정하던 것 → 아래를 모두 만족할 때만 확정한다.
@@ -3696,6 +3748,11 @@ def main(argv: list) -> int:
                         opts.get("--reason", ""))
         # 323d02f7·556eae4c: 보고 = 진척 아님 — 종전 보고 성공마다 «현재 다음 후보» claim 을 갱신해 같은 요청의 다른 key 보고가
         #   유령 claim 을 유지했다 → 제거 (claim 은 실제 작업 key 의 하위 기준 기록·수동 claim 만)
+        return rc
+    if op == "link" and len(argv) >= 2:
+        rc = 0
+        for rid in argv[1:]:
+            rc = max(rc, cmd_link(rid))
         return rc
     if op == "check-requests":
         return cmd_check_requests()

@@ -274,32 +274,25 @@
       "items_sig": "94f8ac673544"
     },
     "R375": {
-      "head_commit": "86a9f63685aaddcecd58ea670b36f1f3f6d93d32",
-      "base_commit": "72fb626b557e7fa5189dd793b076a1baf36e0633",
-      "range_tip": "86a9f63685aaddcecd58ea670b36f1f3f6d93d32",
+      "head_commit": "8a201880c705d5c2ea884d42baea5f4f06581207",
+      "base_commit": "86a9f63685aaddcecd58ea670b36f1f3f6d93d32",
+      "range_tip": "8a201880c705d5c2ea884d42baea5f4f06581207",
       "status": "PARTIAL",
       "report": "reports/R375.md",
-      "reported_at": "2026-12-13T20:02:43+00:00",
+      "reported_at": "2026-12-13T22:19:20+00:00",
       "reviewed": false,
       "items_sig": "d6fd4dcac8f5",
-      "report_blob": "07f1fd054a63a581002438e668c02841a2e57d4d",
+      "report_blob": "41e1acbddd78de6b08a189be8199b6f9094ca51b",
       "report_eps": [
         {
           "path": ".ai-collab/reviews/R375.md",
-          "blob": "94d54d91a99dfc7bba1b9829f4224533ac16d94a",
-          "session": "e5f9ecf4b408",
-          "attempt": 0
-        },
-        {
-          "path": ".ai-collab/requests/R375.md",
-          "blob": "e7a7950cf47f6891267580489462382034da64c5",
+          "blob": "bbfa870964784c0dee0e524dca375723f8025d83",
           "session": "e5f9ecf4b408",
           "attempt": 0
         }
       ],
       "answered": {
-        ".ai-collab/reviews/R375.md": "94d54d91a99dfc7bba1b9829f4224533ac16d94a",
-        ".ai-collab/requests/R375.md": "e7a7950cf47f6891267580489462382034da64c5"
+        ".ai-collab/reviews/R375.md": "bbfa870964784c0dee0e524dca375723f8025d83"
       }
     },
     "R369": {
@@ -591,9 +584,126 @@
         ".ai-collab/requests/R374.md": "3ca10879f47f7100057810cf1929987bc8bb7c51"
       },
       "report_pushed_at": "2026-12-05T23:58:29+00:00"
+    },
+    "R791": {
+      "linked": {
+        "ledger_id": "R804",
+        "blob": "256afc7bdae875f1ffc2e667fd8b64f0530b50e2",
+        "items_open": 1,
+        "at": "2026-12-13T22:48:42+00:00"
+      },
+      "status": "PARTIAL"
+    },
+    "R792": {
+      "linked": {
+        "ledger_id": "R805",
+        "blob": "cf3b823f530a55901642376a785e15fd886ab449",
+        "items_open": 1,
+        "at": "2026-12-13T22:48:42+00:00"
+      },
+      "status": "PARTIAL"
+    },
+    "R793": {
+      "linked": {
+        "ledger_id": "R806",
+        "blob": "0ecce0aaa139d7b339e5fc64ddd14a663eb08f1c",
+        "items_open": 1,
+        "at": "2026-12-13T22:48:42+00:00"
+      },
+      "status": "PARTIAL"
+    },
+    "R794": {
+      "linked": {
+        "ledger_id": "R807",
+        "blob": "f73cbeab4c4b832c4445600daf9fe80b3e3bade9",
+        "items_open": 1,
+        "at": "2026-12-13T22:48:42+00:00"
+      },
+      "status": "PARTIAL"
+    },
+    "R795": {
+      "linked": {
+        "ledger_id": "R808",
+        "blob": "9b747351d1c4a9d817d0a349876ea144fb6b3334",
+        "items_open": 1,
+        "at": "2026-12-13T22:48:42+00:00"
+      },
+      "status": "PARTIAL"
+    },
+    "R796": {
+      "linked": {
+        "ledger_id": "R809",
+        "blob": "9f458bf06b308fc87a71969f7593dc9bdea4e420",
+        "items_open": 1,
+        "at": "2026-12-13T22:48:43+00:00"
+      },
+      "status": "PARTIAL"
+    },
+    "R797": {
+      "linked": {
+        "ledger_id": "R810",
+        "blob": "1819ec966ad14cdef03ec287726e03c37e1a6634",
+        "items_open": 1,
+        "at": "2026-12-13T22:48:43+00:00"
+      },
+      "status": "PARTIAL"
+    },
+    "R798": {
+      "linked": {
+        "ledger_id": "R811",
+        "blob": "79c7a9845280ce0dd36ea0d7ec9147cd158d5ef3",
+        "items_open": 1,
+        "at": "2026-12-13T22:48:43+00:00"
+      },
+      "status": "PARTIAL"
+    },
+    "R799": {
+      "linked": {
+        "ledger_id": "R812",
+        "blob": "774dcd82c08fe28927e05988e7ea5827113b78ca",
+        "items_open": 1,
+        "at": "2026-12-13T22:48:43+00:00"
+      },
+      "status": "PARTIAL"
+    },
+    "R800": {
+      "linked": {
+        "ledger_id": "R813",
+        "blob": "c8761b5a2293267885426c70bc8ce86561b7e0f8",
+        "items_open": 1,
+        "at": "2026-12-13T22:48:43+00:00"
+      },
+      "status": "PARTIAL"
+    },
+    "R801": {
+      "linked": {
+        "ledger_id": "R814",
+        "blob": "0be05fb6da5a7ec84302717a41065de0d26730cc",
+        "items_open": 1,
+        "at": "2026-12-13T22:48:43+00:00"
+      },
+      "status": "PARTIAL"
+    },
+    "R802": {
+      "linked": {
+        "ledger_id": "R815",
+        "blob": "78cc21f37b3b9c4c4fa5c2c09cc8480626bcb107",
+        "items_open": 1,
+        "at": "2026-12-13T22:48:43+00:00"
+      },
+      "status": "PARTIAL"
+    },
+    "R803": {
+      "linked": {
+        "ledger_id": "R816",
+        "blob": "4ad9c52e5e873e53dc9abd8cffa297d0157c9996",
+        "items_open": 1,
+        "at": "2026-12-13T22:48:43+00:00"
+      },
+      "status": "PARTIAL"
     }
   },
-  "last_head": "86a9f63685aaddcecd58ea670b36f1f3f6d93d32",
+  "last_head": "8a201880c705d5c2ea884d42baea5f4f06581207",
   "seen": {
     ".ai-collab/requests/R329.md": "02f50b98f2798e1038348bd6b6b8696a3c7c6f90",
     ".ai-collab/requests/R332.md": "37119dbcac04fc796584685ce8f8186ad5144911",
@@ -628,7 +738,7 @@
     ".ai-collab/reviews/R371.md": "1c8541f8fe3a2f958b54d1c1f7b8cde1902a00b4",
     ".ai-collab/reviews/R369.md": "c3fc0440f9f804d18e0a30f34098c14a1d2c3dbf"
   },
-  "last_poll_hit": "2026-12-13T19:30:17+00:00",
+  "last_poll_hit": "2026-12-13T22:49:29+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -650,7 +760,7 @@
     "R351": "f8000065585ac4d6f6d5e2e8af0c3fa7e5ea5c83",
     "R353": "c839445a89b6943ee02158de3075848c1f6dd940",
     "R354": "be25922efa600c839e07676bd6e40396773dcd7b",
-    "R375": "86a9f63685aaddcecd58ea670b36f1f3f6d93d32",
+    "R375": "8a201880c705d5c2ea884d42baea5f4f06581207",
     "R369": "70c34eca48e5d80384a2434605540655da75f506",
     "R371": "70c34eca48e5d80384a2434605540655da75f506",
     "R366": "fadbd05b5186cc5274de92c867b7f61eae546623",
@@ -704,114 +814,114 @@
     },
     ".ai-collab/requests/R791.md": {
       "blob": "256afc7bdae875f1ffc2e667fd8b64f0530b50e2",
-      "at": "2026-12-13T17:46:42+00:00",
-      "n": 3,
+      "at": "2026-12-13T20:29:35+00:00",
+      "n": 4,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "1fd40a51b9c76d4f6e5dccac72793235a790aa5b",
+      "wh": "7c43e19bef4aa47a95a1f002a33a52ead09e985e",
       "sid": "e5f9ecf4b408"
     },
     ".ai-collab/requests/R792.md": {
       "blob": "cf3b823f530a55901642376a785e15fd886ab449",
-      "at": "2026-12-13T17:46:42+00:00",
-      "n": 3,
+      "at": "2026-12-13T20:29:35+00:00",
+      "n": 4,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "1fd40a51b9c76d4f6e5dccac72793235a790aa5b",
+      "wh": "7c43e19bef4aa47a95a1f002a33a52ead09e985e",
       "sid": "e5f9ecf4b408"
     },
     ".ai-collab/requests/R793.md": {
       "blob": "0ecce0aaa139d7b339e5fc64ddd14a663eb08f1c",
-      "at": "2026-12-13T17:46:42+00:00",
-      "n": 3,
+      "at": "2026-12-13T20:29:35+00:00",
+      "n": 4,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "1fd40a51b9c76d4f6e5dccac72793235a790aa5b",
+      "wh": "7c43e19bef4aa47a95a1f002a33a52ead09e985e",
       "sid": "e5f9ecf4b408"
     },
     ".ai-collab/requests/R794.md": {
       "blob": "f73cbeab4c4b832c4445600daf9fe80b3e3bade9",
-      "at": "2026-12-13T17:46:42+00:00",
-      "n": 3,
+      "at": "2026-12-13T20:29:35+00:00",
+      "n": 4,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "1fd40a51b9c76d4f6e5dccac72793235a790aa5b",
+      "wh": "7c43e19bef4aa47a95a1f002a33a52ead09e985e",
       "sid": "e5f9ecf4b408"
     },
     ".ai-collab/requests/R795.md": {
       "blob": "9b747351d1c4a9d817d0a349876ea144fb6b3334",
-      "at": "2026-12-13T17:46:42+00:00",
-      "n": 3,
+      "at": "2026-12-13T20:29:35+00:00",
+      "n": 4,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "1fd40a51b9c76d4f6e5dccac72793235a790aa5b",
+      "wh": "7c43e19bef4aa47a95a1f002a33a52ead09e985e",
       "sid": "e5f9ecf4b408"
     },
     ".ai-collab/requests/R796.md": {
       "blob": "9f458bf06b308fc87a71969f7593dc9bdea4e420",
-      "at": "2026-12-13T17:46:42+00:00",
-      "n": 3,
+      "at": "2026-12-13T20:29:35+00:00",
+      "n": 4,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "1fd40a51b9c76d4f6e5dccac72793235a790aa5b",
+      "wh": "7c43e19bef4aa47a95a1f002a33a52ead09e985e",
       "sid": "e5f9ecf4b408"
     },
     ".ai-collab/requests/R797.md": {
       "blob": "1819ec966ad14cdef03ec287726e03c37e1a6634",
-      "at": "2026-12-13T17:46:42+00:00",
-      "n": 3,
+      "at": "2026-12-13T20:29:35+00:00",
+      "n": 4,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "1fd40a51b9c76d4f6e5dccac72793235a790aa5b",
+      "wh": "7c43e19bef4aa47a95a1f002a33a52ead09e985e",
       "sid": "e5f9ecf4b408"
     },
     ".ai-collab/requests/R798.md": {
       "blob": "79c7a9845280ce0dd36ea0d7ec9147cd158d5ef3",
-      "at": "2026-12-13T17:46:42+00:00",
-      "n": 3,
+      "at": "2026-12-13T20:29:35+00:00",
+      "n": 4,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "1fd40a51b9c76d4f6e5dccac72793235a790aa5b",
+      "wh": "7c43e19bef4aa47a95a1f002a33a52ead09e985e",
       "sid": "e5f9ecf4b408"
     },
     ".ai-collab/requests/R799.md": {
       "blob": "774dcd82c08fe28927e05988e7ea5827113b78ca",
-      "at": "2026-12-13T17:46:42+00:00",
-      "n": 3,
+      "at": "2026-12-13T20:29:35+00:00",
+      "n": 4,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "1fd40a51b9c76d4f6e5dccac72793235a790aa5b",
+      "wh": "7c43e19bef4aa47a95a1f002a33a52ead09e985e",
       "sid": "e5f9ecf4b408"
     },
     ".ai-collab/requests/R800.md": {
       "blob": "c8761b5a2293267885426c70bc8ce86561b7e0f8",
-      "at": "2026-12-13T17:46:42+00:00",
-      "n": 3,
+      "at": "2026-12-13T20:29:35+00:00",
+      "n": 4,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "1fd40a51b9c76d4f6e5dccac72793235a790aa5b",
+      "wh": "7c43e19bef4aa47a95a1f002a33a52ead09e985e",
       "sid": "e5f9ecf4b408"
     },
     ".ai-collab/requests/R801.md": {
       "blob": "0be05fb6da5a7ec84302717a41065de0d26730cc",
-      "at": "2026-12-13T17:46:42+00:00",
-      "n": 3,
+      "at": "2026-12-13T20:29:35+00:00",
+      "n": 4,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "1fd40a51b9c76d4f6e5dccac72793235a790aa5b",
+      "wh": "7c43e19bef4aa47a95a1f002a33a52ead09e985e",
       "sid": "e5f9ecf4b408"
     },
     ".ai-collab/requests/R802.md": {
       "blob": "78cc21f37b3b9c4c4fa5c2c09cc8480626bcb107",
-      "at": "2026-12-13T17:46:42+00:00",
-      "n": 3,
+      "at": "2026-12-13T20:29:35+00:00",
+      "n": 4,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "1fd40a51b9c76d4f6e5dccac72793235a790aa5b",
+      "wh": "7c43e19bef4aa47a95a1f002a33a52ead09e985e",
       "sid": "e5f9ecf4b408"
     },
     ".ai-collab/requests/R803.md": {
       "blob": "4ad9c52e5e873e53dc9abd8cffa297d0157c9996",
-      "at": "2026-12-13T17:46:42+00:00",
-      "n": 3,
+      "at": "2026-12-13T20:29:35+00:00",
+      "n": 4,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "1fd40a51b9c76d4f6e5dccac72793235a790aa5b",
+      "wh": "7c43e19bef4aa47a95a1f002a33a52ead09e985e",
       "sid": "e5f9ecf4b408"
     },
     ".ai-collab/reviews/R375.md": {
-      "blob": "94d54d91a99dfc7bba1b9829f4224533ac16d94a",
-      "at": "2026-12-13T19:30:17+00:00",
-      "n": 0,
-      "first": "2026-12-13T19:30:17+00:00",
-      "wh": "72fb626b557e7fa5189dd793b076a1baf36e0633",
+      "blob": "9823b6abe0a9a5960646e56dfb21123c6105c032",
+      "at": "2026-12-13T22:49:29+00:00",
+      "n": 1,
+      "first": "2026-12-13T22:28:05+00:00",
+      "wh": "8a201880c705d5c2ea884d42baea5f4f06581207",
       "sid": "e5f9ecf4b408"
     }
   },
@@ -2453,11 +2563,17 @@
       "from": "R375@ce4fcf092c7f898a",
       "to": "R375@0faec58ae2ba3de9",
       "reason": "고착 기한 초과 6시간 (기아 방지 · 차단 가능성 확인 필요)"
+    },
+    {
+      "at": "2026-12-13T20:35:05+00:00",
+      "from": "R375@0faec58ae2ba3de9",
+      "to": "R375@ce4fcf092c7f898a",
+      "reason": "고착 기한 초과 6시간 (기아 방지 · 차단 가능성 확인 필요)"
     }
   ],
   "next_candidate": {
-    "id": "R375@0faec58ae2ba3de9",
-    "since": "2026-12-13T14:31:49+00:00"
+    "id": "R375@ce4fcf092c7f898a",
+    "since": "2026-12-13T20:35:05+00:00"
   },
   "claims": {
     "R375@e94a469fed49cb54": "2026-12-06T15:10:17+00:00",
@@ -5460,13 +5576,13 @@
       "at": "2026-12-06T14:13:25+00:00"
     }
   },
-  "p0_streak": 2,
+  "p0_streak": 3,
   "reservations": {
     "R375@0c0ed3991f93955d": "2026-12-07T03:16:18+00:00",
     "R375@ebd8c22f7646abc9": "2026-12-11T09:37:20+00:00",
     "R375@5b3bc151e503fb60": "2026-12-13T01:56:35+00:00",
-    "R375@ce4fcf092c7f898a": "2026-12-13T07:59:09+00:00",
-    "R375@0faec58ae2ba3de9": "2026-12-13T14:31:49+00:00"
+    "R375@0faec58ae2ba3de9": "2026-12-13T14:31:49+00:00",
+    "R375@ce4fcf092c7f898a": "2026-12-13T20:35:05+00:00"
   },
   "review_approvals": [
     {
@@ -5652,12 +5768,20 @@
   ],
   "runnable": [
     {
-      "id": "R375@0faec58ae2ba3de9",
-      "text": "R375@0faec58ae2ba3de9 (검토 N1) P0 launcher/VS Code 설정/Hook/MCP/Python/캡처/Git/회귀/statusline 실제 소스 및 호출 경로 분석. PID+생성시각+부모/자식+작업 소유권, CPU, working set/pr"
-    },
-    {
       "id": "R375@ce4fcf092c7f898a",
       "text": "R375@ce4fcf092c7f898a (검토 P0) 자원: 물리/commit/CPU/프로세스 트리 및 작업별 검증된 peak 기반 동적 병렬도·분할·모델 선택. 미측정은 UNKNOWN, 보수적 admission, 체크포인트와 제한 재시도. 66차 nodeid/dead"
+    },
+    {
+      "id": "R791#1",
+      "text": "R791#1 P0 R791 Q01 성능·Windows 안정성 — R376/R377 창 재발·Python 자식 호출 위험·MCP/worker 지연 실측 (requests/R791.md 완료 기준)"
+    },
+    {
+      "id": "R792#1",
+      "text": "R792#1 P0 R792 Q02 토큰·동적 처리·하드코딩 제거 (requests/R792.md 완료 기준)"
+    },
+    {
+      "id": "R375@0faec58ae2ba3de9",
+      "text": "R375@0faec58ae2ba3de9 (검토 N1) P0 launcher/VS Code 설정/Hook/MCP/Python/캡처/Git/회귀/statusline 실제 소스 및 호출 경로 분석. PID+생성시각+부모/자식+작업 소유권, CPU, working set/pr"
     },
     {
       "id": "R375@0c626a65ae75b2e9",
@@ -5680,24 +5804,16 @@
       "text": "R375@52603ca445b6b8d1 (검토 P0) 7f99667b: ai-collab-report.py _user_decision_commit은 임의 리뷰 diff에 USER-DECISION 문자열이 포함된 추가 줄만 확인하며 요청/key/criterion/결정 범"
     },
     {
-      "id": "R375@5b3bc151e503fb60",
-      "text": "R375@5b3bc151e503fb60 (검토 P2) 장시간/배포: 승인된 자원 예산 내 반복 작업 및 idle/restart 시 RSS 추세, 열린 핸들/자식 프로세스/큐 증가와 정상 회수 측정. 실제 Windows 설치/업데이트/롤백은 격리 환경 우선, 운영 변경/"
+      "id": "R793#1",
+      "text": "R793#1 P1 R793 Q03 전문 Agent 원본/배포 목록 전수 대조·누락 복원·역할 중복 제거 (requests/R793.md)"
     },
     {
-      "id": "R375@02e1b556326e7d94",
-      "text": "R375@02e1b556326e7d94 (검토 P2) 장애/퍼징: 격리 fixture에서 MCP timeout, 파일 잠금, 네트워크 단절 모의, 손상 JSON, 비정상 입력/길이/인코딩/경로, 중단 및 재시작. seed/재현 명령/실패 입력/복구 결과 보존, 실제 운"
+      "id": "R794#1",
+      "text": "R794#1 P1 R794 Q04 Agent Common SDK·전문 Agent 품질 (Q03 조사 재사용 · requests/R794.md)"
     },
     {
-      "id": "R375@8df4da0f136b7be5",
-      "text": "R375@8df4da0f136b7be5 (검토 P1) M02/03/04/07: M02 미제출, 승인 비용 내 독립 rubric 20사례 또는 차단 근거. M03 100은 기존 SLO 있는 일부 작업만, 실제 질문 p95 79.9초(n33), 작업 중 23초(n15) 개"
-    },
-    {
-      "id": "R375@80c952b24a080a72",
-      "text": "R375@80c952b24a080a72 (검토 P1) M02/03/04/07: 기존 미완료 과제 유지. M02 비식별 대표 20개 입력·기대 rubric·실제 출력·판정 근거를 push하여 독립 검토 가능하게 하고 외부 유료 호출은 승인 전 금지. M03 질문 p95 "
-    },
-    {
-      "id": "R375@8785569513028f8d",
-      "text": "R375@8785569513028f8d (검토 P1) 판단: 기존 decisions/problem_solutions 및 M02 20사례 재사용. 실패 원인·적용 조건·반례·검증된 해결책·유효기간·출처 SHA를 연결하고 구현 전 관련 사례 검색, 독립 승인된 사실만 학습"
+      "id": "R795#1",
+      "text": "R795#1 P1 R795 Q05 Multi-Agent 동적 선택·handoff·자원 admission (requests/R795.md)"
     }
   ],
   "review_items_gen": {
