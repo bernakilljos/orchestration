@@ -207,6 +207,17 @@ def _release() -> None:
             pl.release(fd)
 
 
+def _durable_write(path: Path, text: str) -> None:
+    """정본 교체용 임시 파일 = 쓰기 + 디스크 반영(fsync) (R375 0349 잔여 · 12-13) — 실패는 OSError 로 올려 호출부가 교체하지 않게.
+    종전 정본 교체 3곳(갱신·보류 복구 2)이 write_text 만 해, fsync 실패·전원 차단 때 덜 쓰인 내용으로 교체될 수 있었다 (보류 파일은 이미 fsync)."""
+    path.write_text(text, encoding="utf-8")
+    fd = os.open(str(path), os.O_RDWR)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
 def _sha(b: bytes) -> str:
     return hashlib.sha256(b).hexdigest()
 
@@ -370,7 +381,7 @@ def _recover_pending() -> int:
             if line and not _intent_applied(manual, eid) and eid not in legacy_ids:
                 t2 = OUT.with_name(f"{OUT.name}.tmp.{os.getpid()}")
                 try:
-                    t2.write_text(render(_on_top(manual, f"{line} <!--i:{eid}-->"), blocks), encoding="utf-8")
+                    _durable_write(t2, render(_on_top(manual, f"{line} <!--i:{eid}-->"), blocks))
                     if _sha(_read_bytes_retry(OUT) or b"") != _sha(cur):   # 00470769: 교체 직전 재확인 — 외부 편집이 끼면 덮지 않고 보존
                         t2.unlink(missing_ok=True)
                         break
@@ -390,7 +401,7 @@ def _recover_pending() -> int:
             continue                                   # 충돌 = 보존
         t2 = OUT.with_name(f"{OUT.name}.tmp.{os.getpid()}")
         try:
-            t2.write_text(rec["text"], encoding="utf-8")
+            _durable_write(t2, rec["text"])
             if _sha(_read_bytes_retry(OUT) or b"") != _sha(cur):   # def4400d: 전체 내용 보류도 교체 직전 재확인
                 t2.unlink(missing_ok=True)
                 break
@@ -436,7 +447,8 @@ def update(mutate, label: str = "?", intent: dict | None = None) -> bool:
             new = render(manual, blocks)
             tmp = OUT.with_name(f"{OUT.name}.tmp.{os.getpid()}")
             try:
-                tmp.write_text(new, encoding="utf-8")
+                # R375 0349 잔여: fsync 실패 = 쓰기 실패와 같이 교체하지 않고 의도 보존 + 명시 실패 (_durable_write)
+                _durable_write(tmp, new)
             except (OSError, UnicodeError) as e:       # 00470769: 디스크·권한 실패도 의도 보존 + 명시 실패 · 02e1b556: 고립 서로게이트(인코딩 실패)도 — 종전 fatal rc 0 + 임시 파일 잔존
                 tmp.unlink(missing_ok=True)
                 print(f"[next-actions] 임시 파일 쓰기 실패 — 갱신 건너뜀: {e}", file=sys.stderr)

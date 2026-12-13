@@ -818,3 +818,34 @@ def test_manual_add_goes_on_top_where_resume_reads(tmp_path):
     assert head.index("- 더 새 인계") < head.index("- 새 인계 첫 동작") < head.index("- 옛 지시")
     assert "- - " not in head
     assert "긴 옛 기록" in _utf8(m.OUT) and "- 자동" in _utf8(m.OUT)
+
+
+def test_r375_0349_fsync_failure_never_replaces_and_keeps_intent(tmp_path, monkeypatch):
+    """0349 잔여 (12-13 판정 «fsync 실패 … 증거 미확인»): 정본 교체 경로 3곳(갱신·보류 복구 2) 모두 임시 파일 fsync 뒤에만 교체.
+    ① 의도 선기록(WAL)은 성공·그 뒤 fsync 실패 → 정본 그대로 · 임시 파일 잔존 0 · 보류 의도 보존 · 실패 종료
+    ② 원인 해소 뒤 다음 실행 → 보류 지시 정확히 1번 반영 · 정본 교체 직전에 fsync."""
+    m = _load_module(tmp_path, monkeypatch)
+    st = tmp_path / ".claude" / "state"
+    st.mkdir(parents=True, exist_ok=True)
+    na = st / "next-actions.md"
+    na.write_text("# 수동 지시\n기존 지시\n", encoding="utf-8")
+    real_fsync, calls, order = m.os.fsync, [], []
+
+    def bad_fsync(fd):                                                            # 첫 호출(의도 선기록)만 성공 · 이후 정본용 fsync 전부 실패
+        calls.append(fd)
+        if len(calls) >= 2:
+            raise OSError(5, "입출력 오류 (주입)")
+        return real_fsync(fd)
+    monkeypatch.setattr(m.os, "fsync", bad_fsync)
+    assert m.main(["x", "manual-add", "새 지시"]) not in (0, None)
+    assert _utf8(na).replace("\r\n", "\n") == "# 수동 지시\n기존 지시\n"        # 보류 복구·갱신 어느 경로로도 교체 안 됨
+    assert not list(st.glob("next-actions.md.tmp.*"))                             # 덜 쓰인 임시 파일 잔존 0
+    assert [p for p in st.glob("next-actions.md.pending.*") if not p.name.endswith(".w")]   # 의도 보존
+    monkeypatch.setattr(m.os, "fsync", lambda fd: (order.append("fsync"), real_fsync(fd))[1])
+    real_replace = m.os.replace
+    monkeypatch.setattr(m.os, "replace", lambda a, b: (order.append("replace:" + Path(b).name), real_replace(a, b))[1])
+    assert m.main(["x", "manual-add", "다른 지시"]) in (0, None)
+    text = _utf8(na)
+    assert text.count("새 지시") == 1 and "다른 지시" in text and "기존 지시" in text   # 보류 지시 정확히 1번 반영
+    i = order.index("replace:next-actions.md")
+    assert order[i - 1] == "fsync"                                                # 정본 교체 바로 전에 디스크 반영
