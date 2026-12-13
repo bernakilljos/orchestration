@@ -116,7 +116,9 @@ def publish(repo: Path, tree: str, result_file: Path) -> bool:
             fp = iv.code_fingerprint(repo)
         except Exception:  # noqa: BLE001 — 지문 확인 불가 = 복사 안 함 (fail-closed)
             return False
-        if not (fp and res.get("status") == "pass" and res.get("code_tree") == fp):
+        # 12-14 (4b0506f1): 합격 상태 = 커밋 훅(pre-commit-full-check.sh)과 같은 집합 — 종전 «pass» 만이라 기준선 실패만 있는
+        #   preexisting 결과가 시험 중 증거 문서 게시만으로 버려졌다 (실측: 7병렬 게이트 10edb1b6 · 코드 지문 같음 · 정본 미복사 rc 4)
+        if not (fp and res.get("status") in ("pass", "preexisting", "skip") and res.get("code_tree") == fp):
             return False
     dst = repo / GATE_REL
     dst.parent.mkdir(parents=True, exist_ok=True)

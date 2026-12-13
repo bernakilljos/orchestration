@@ -482,3 +482,27 @@ def test_r375_4b05_evidence_publish_during_gate_keeps_result(tmp_path, monkeypat
         _git(repo2, "add", "a.py")
     assert gi.run(repo2, _fake("pass", 0, [], before=restage_code)) == 4           # 코드 바뀜 = 정본 복사 안 함
     assert not (repo2 / gi.GATE_REL).exists()
+
+
+def test_r375_publish_preexisting_when_only_docs_restaged(tmp_path):
+    """12-14 실측(7병렬 게이트 10edb1b6): 기준선 실패만 있는 preexisting 결과도 문서만 다시 스테이징됐으면 정본 복사 —
+    커밋 훅 합격 집합(pass·preexisting·skip)과 같게 (종전 pass 만 → 증거 게시 한 번에 6분 59초 결과가 버려짐)."""
+    import shutil
+    repo = _repo(tmp_path)
+    lib = repo / ".claude" / "scripts" / "lib"
+    lib.mkdir(parents=True)
+    shutil.copy(ROOT / ".claude" / "scripts" / "lib" / "independent_verifier.py", lib / "independent_verifier.py")
+    _git(repo, "add", ".claude")
+    tested = _git(repo, "write-tree")
+    spec = importlib.util.spec_from_file_location("_iv_t2", lib / "independent_verifier.py")
+    iv = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(iv)
+    res = tmp_path / "res.json"
+    for st, ok in (("preexisting", True), ("skip", True), ("pass", True), ("fail", False), ("blocked", False)):
+        res.write_text(json.dumps({"tree": tested, "code_tree": iv.code_fingerprint(repo), "status": st}), encoding="utf-8")
+        (repo / ".ai-collab").mkdir(exist_ok=True)
+        (repo / ".ai-collab" / "state.json").write_text(json.dumps({"s": st}) + "\n", encoding="utf-8")
+        _git(repo, "add", ".ai-collab")
+        assert gi.publish(repo, tested, res) is ok, st
+        if (repo / gi.GATE_REL).exists():
+            (repo / gi.GATE_REL).unlink()

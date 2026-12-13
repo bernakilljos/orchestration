@@ -33,6 +33,9 @@
   "agent_chain_budget_usd": 5.0,
   "agent_max_calls_per_chain": 3,
   "_agent_budget_note": "결제 경계(state_db.agent_budget_reserve): 일일 한도 = budget.daily_limit_usd 와 agent_daily_budget_usd 중 작은 값 · 둘 다 null 이면 유료 Agent 호출 금지 · 체인 = 수정 Agent + 독립 Judge 합산",
+  "gpu_vram_max_pct": 80,
+  "gpu_util_target_pct": 80,
+  "_gpu_note": "R375 2026-12-14: GPU admission (VRAM 사용률 · utilization) · 각 GPU 중 조건을 만족하는 것이 있으면 allowed=true · unknown/none → 선택 작업 보류",
   "heal_max_events_per_tick": 1,
   "requirements_doc_names": [
     "REQUIREMENTS.md"

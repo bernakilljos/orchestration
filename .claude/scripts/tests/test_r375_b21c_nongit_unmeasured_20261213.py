@@ -185,3 +185,20 @@ def test_pre_install_lock_cd_failure_is_unknown_not_none(tmp_path):
     out = r.stdout.decode("utf-8", "replace")
     # cd 실패이므로 decision=block 이고 미측정 메시지
     assert '"decision":"block"' in out and "접근 불가" in out and "미측정" in out
+
+
+def test_check_infra_sync_cd_failure_is_unmeasured_not_silent(tmp_path):
+    """R375 b21c 보완 (54dc28f8 판정): check-infra-sync.sh 진입점 접근 실패 = 미측정 표시 (종전: cd || exit 0 조용히 종료)."""
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(tmp_path / "does_not_exist"))
+    for k in ("GIT_INDEX_FILE", "GIT_DIR", "GIT_WORK_TREE"):
+        env.pop(k, None)
+    out = _run_env("check-infra-sync.sh", tmp_path, env)
+    assert out.count("[미측정]") == 1 and "접근 불가" in out
+
+
+def test_check_infra_sync_accessible_non_kit_stays_silent(tmp_path):
+    """접근 가능하지만 plugins 없는 하위 프로젝트 = 해당 없음 (조용히 통과 유지)."""
+    p = tmp_path / "sub"
+    p.mkdir()
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(p))
+    assert _run_env("check-infra-sync.sh", p, env).strip() == ""

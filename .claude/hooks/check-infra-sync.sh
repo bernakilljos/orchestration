@@ -1,13 +1,19 @@
 #!/usr/bin/env bash
 # check-infra-sync.sh — Stop hook: plugins/hooks/scripts 변경 시 guide.txt-setup 갱신 여부 점검
 # 목적: "매번 개선 시 install/setup/guide.txt 전수조사" 메모리 자동 강제
-# Sub-project guard
-[ -d "${CLAUDE_PROJECT_DIR:-$PWD}/plugins" ] || exit 0
+# R375 b21c 보완 (54dc28f8 판정): 프로젝트 폴더 접근 실패를 조용히 종료하지 않는다 — 진입점에서 미측정 표시
+# (종전: plugins 검사가 접근 불가도 «하위 프로젝트» 로 보고 exit 0 · cd 실패도 exit 0 → 둘 다 «변경 없음» 과 구분 불가)
+_CIS_DIR="${CLAUDE_PROJECT_DIR:-$PWD}"
+if ! cd "$_CIS_DIR" 2>/dev/null; then
+  echo "[check-infra-sync] [미측정] 프로젝트 폴더 접근 불가 — guide.txt-setup 갱신 여부를 확인하지 못함 (정상 아님)"
+  exit 0
+fi
+# Sub-project guard (접근 가능한 폴더에 plugins 가 없음 = 해당 없음)
+[ -d plugins ] || exit 0
 
 set -uo pipefail
 
-PROJECT_DIR="${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "$0")/../.." && pwd)}"
-cd "$PROJECT_DIR" || exit 0
+PROJECT_DIR="$(pwd)"
 
 # R375 b21c6162: Git 아닌 kit = 해당 없음 · Git 인데 diff 실패 = 미측정 (종전: 실패 출력 0줄을 «변경 없음» 으로 보고 조용히 통과)
 # R375 b21c 보완 (6b482634 판정): rev-parse 실패 = NONE 이 아님 — 조상 폴더에 .git(폴더·파일)이 있으면 Git 저장소인데 못 읽은 것(UNKNOWN)

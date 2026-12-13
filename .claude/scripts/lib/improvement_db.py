@@ -1255,6 +1255,81 @@ def prune(c: sqlite3.Connection, max_rows: int = MAX_MEASURES) -> int:
     return extra
 
 
+def sync_status_path() -> Path:
+    return db_path().parent / "sync-status.json"
+
+
+def _sync_record(op: str, res: dict) -> None:
+    """동기화 결과·마지막 성공 시각 기록 (진단 경로 · 원자 교체) — 실패도 남긴다 (실패를 최신으로 표시하지 않기 위해)."""
+    f = sync_status_path()
+    try:
+        d = json.loads(f.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        d = {}
+    ok = not res.get("refused") and not res.get("error")
+    prev = (d.get(op) or {}).get("last_success")
+    d[op] = {"at": _now(), "ok": ok, "last_success": _now() if ok else prev,
+             "result": {k: v for k, v in res.items() if k != "reasons"}}
+    f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_name(f.name + ".tmp")
+    tmp.write_text(json.dumps(d, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+    os.replace(tmp, f)
+
+
+def _sync_cli(op: str, repo: Path) -> int:
+    """13b7130d (사용자 «db sync 도 중요»): 개선 지식을 PC 간 전달 — 운영 SQLite 를 Git 에 넣지 않고 검증된 지식 산물(JSON)만.
+    export = 검증 지식·반례 → outbox → 저장소 knowledge/incoming/<이 PC 대상 ID>/ (승인 원격 필수 · commit·push 는 기존 일반 경로)
+    ack = 원격에 같은 내용이 있을 때만 outbox/sent/ (원격 확인 전 ACK·삭제 금지) · import = pull 받은 knowledge/incoming → 이 PC DB (멱등)
+    status = 미전송·게시됨·마지막 성공 시각 (수신하지 않은 데이터를 최신이라 표시하지 않음)."""
+    ob = db_path().parent / "outbox"
+    inc = Path(repo) / KNOWLEDGE_INCOMING
+    tid = target_id(Path(repo))                        # 이 저장소(PC·경로) 기준 대상 ID — 스크립트 위치 기준이면 복제본이 같은 ID 가 됨
+    if op == "status":
+        try:
+            d = json.loads(sync_status_path().read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            d = {}
+        print(json.dumps({"target": tid, "db": str(db_path()), "db_exists": db_path().exists(),
+                          "outbox_pending": len(list(ob.glob("*.json"))) if ob.exists() else 0,
+                          "sent": len(list((ob / "sent").glob("*.json"))) if (ob / "sent").exists() else 0,
+                          "incoming_targets": sorted(x.name for x in inc.iterdir() if x.is_dir()) if inc.exists() else [],
+                          "approved_remote_set": bool(os.environ.get("ORCH_KNOWLEDGE_REMOTE_URL")),
+                          "allowed_targets_set": bool(_allowed_targets(None)),
+                          "last": d}, ensure_ascii=False, indent=1))
+        return 0
+    c = connect()
+    try:
+        if op == "export":
+            head = ""
+            try:
+                import subprocess
+                head = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True,
+                                      timeout=30, creationflags=0x08000000 if os.name == "nt" else 0).stdout.strip()
+            except (OSError, subprocess.SubprocessError):
+                head = ""
+            ex = export_artifacts(c, ob, engine_sha=head, tid=tid)
+            st = stage_outbox(ob, repo, tid=tid)
+            res = {"export": ex, "stage": st, "refused": st.get("refused", "")}
+        elif op == "ack":
+            res = ack_outbox(ob, repo, tid=tid)
+        else:
+            if not inc.exists():
+                res = {"imported": 0, "note": "knowledge/incoming 없음 (아직 받은 지식 없음 · 최신 아님)"}
+            else:
+                # 자기 대상 폴더는 받지 않는다 — 자기 지식은 원래 이 PC DB 에 있음 (실측: A 가 자기 산물을 다시 받아 같은 지식 2건
+                #   «지식A»(verified)·«지식a»(proposed) — 수신 제목은 _norm 소문자라 같은 제목 비교도 빗나감)
+                allow = _allowed_targets(None) - {tid}
+                res = import_artifacts(c, inc, allowed_targets=allow) if allow else {
+                    "imported": 0, "refused": "승인 대상 미설정 — 수신 안 함 (ORCH_KNOWLEDGE_ALLOWED_TARGETS · 자기 대상 제외 뒤 0)"}
+    except Exception as e:  # noqa: BLE001 — 실패는 기록하고 종료 코드로 알림 (데이터는 outbox·incoming 에 그대로)
+        res = {"error": f"{type(e).__name__}: {e}"}
+    finally:
+        c.close()
+    _sync_record(op, res)
+    print(json.dumps(res, ensure_ascii=False, default=str))
+    return 0 if not res.get("error") and not res.get("refused") else 1
+
+
 def main(argv: list) -> int:
     import argparse
     ap = argparse.ArgumentParser(description="개선 전용 DB + RAG (R375 12-05 사용자 합의 24·25)")
@@ -1284,7 +1359,12 @@ def main(argv: list) -> int:
     im.add_argument("incoming")
     im.add_argument("--recheck", action="store_true")
     im.add_argument("--max-files", type=int, default=5000)
+    sy = sub.add_parser("sync")                       # 13b7130d: PC 전환 지식 동기화 — 기존 export·stage·ack·import 를 잇는 실행 경로
+    sy.add_argument("op", choices=("export", "ack", "import", "status"))
+    sy.add_argument("--repo", default="")
     ns = ap.parse_args(argv)
+    if ns.cmd == "sync":
+        return _sync_cli(ns.op, Path(ns.repo) if ns.repo else _LIB.parents[2])
     c = connect()
     try:
         if ns.cmd == "init":

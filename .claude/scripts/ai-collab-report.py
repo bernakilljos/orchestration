@@ -1901,8 +1901,7 @@ def _user_decision_commit(evidence: str, rid: str = "", key: str = "", name: str
         if subprocess.run(["git", "-C", str(ROOT), "merge-base", "--is-ancestor", full, ref],
                           capture_output=True, **_cf()).returncode != 0:
             continue
-        added = [ln[1:] for ln in _git("show", "--format=", "-U0", full, "--", f".ai-collab/reviews/{rid}.md").splitlines()
-                 if ln.startswith("+") and not ln.startswith("+++")]
+        added = _added_outside_fence(full, f".ai-collab/reviews/{rid}.md")
         if any(_decision_section_names(sec, key, names) for sec in _decision_sections(added)):
             return full
         # 06004195·23731629: key 단위 범위 종결 — 같은 한 줄에 이 key(앞 8자리)와 «종결»·«범위 제외» 가 함께 있으면 그 key 의 기준 전체 수용
@@ -1922,6 +1921,55 @@ def _user_decision_commit(evidence: str, rid: str = "", key: str = "", name: str
             if _scope_closure_affirmed(ln):
                 return full
     return ""
+
+
+def _added_outside_fence(commit: str, path: str) -> list:
+    """R375 52603ca4 보완 (54dc28f8 판정): 커밋이 추가한 줄 중 «그 커밋 뒤 전체 파일 문맥» 에서 코드펜스 밖인 줄만 ·
+    종전엔 추가 줄만으로 펜스 상태를 추정 → 이전 커밋이 열어 둔 펜스 안에 추가한 USER-DECISION 이 정상 절로 오인됐다.
+    펜스 표시 줄 자체도 뺀다 (뒤 _decision_sections 가 다시 뒤집지 않게) · 파일·diff 조회 실패 = 빈 목록 (fail-closed)."""
+    raw = _git_batch([f"{commit}:{path}"], "batch")      # _git 은 strip 해 앞 빈 줄이 사라지면 줄 번호가 어긋난다 → 원본 그대로
+    diff = _git("show", "--format=", "-U0", commit, "--", path)
+    nl = raw.find(b"\n")
+    if nl < 0 or raw[:nl].endswith(b"missing") or not diff:
+        return []
+    size = int(raw[:nl].split()[-1])
+    lines = raw[nl + 1:nl + 1 + size].decode("utf-8", "replace").splitlines()
+    fence_at, fence = [], False
+    for ln in lines:
+        if re.match(r"\s*(```|~~~)", ln):
+            fence_at.append(None)              # 펜스 표시 줄 = 제외
+            fence = not fence
+            continue
+        fence_at.append(fence)
+    out, n = [], 0
+    for ln in diff.splitlines():
+        m = re.match(r"@@ -\S+ \+(\d+)(?:,(\d+))? @@", ln)
+        if m:
+            n = int(m.group(1))
+            continue
+        if ln.startswith("+") and not ln.startswith("+++"):
+            i = n - 1
+            if 0 <= i < len(lines) and fence_at[i] is False and lines[i] == ln[1:]:
+                out.append(ln[1:])
+            n += 1
+    return out
+
+
+_QUOTE_RX = re.compile(r'"[^"]*"|“[^”]*”|‘[^’]*’|`[^`]*`|「[^」]*」|『[^』]*』|\'[^\']*\'')
+_PARTICLE = ("은", "는", "이", "가", "을", "를", "의", "에", "와", "과", "도", "만", "로", "으")
+
+
+def _name_token_in(part: str, n: str) -> bool:
+    """기준 이름이 정확한 토큰으로 있는가 — 앞이 영숫자·한글이 아니고, 뒤가 영숫자가 아니며 한글이면 조사(은·는·을…)만 허용
+    (종전 substring: 기준 «로그» 가 «로그인» 에도 일치)."""
+    for m in re.finditer(re.escape(n), part):
+        a, b = m.start(), m.end()
+        if a and re.match(r"[A-Za-z0-9_가-힣]", part[a - 1]):
+            continue
+        if b < len(part) and (re.match(r"[A-Za-z0-9_]", part[b]) or (re.match(r"[가-힣]", part[b]) and part[b] not in _PARTICLE)):
+            continue
+        return True
+    return False
 
 
 def _decision_sections(added: list) -> list:
@@ -1953,11 +2001,13 @@ def _decision_section_names(sec: list, key: str, names: set) -> bool:
     같은 구절에 ① 이 key 토큰(앞 8자리 이상 · 앞뒤 16진 아님) ② 기준 이름 ③ 수용 표현(수용·인정·종결·채택·범위 제외) 이 함께 있고
     ④ 부정(_NEG_RX) 없음 ⑤ 이 key 접두가 아닌 다른 16진 id 없음 — 하나라도 어긋나면 그 구절은 근거 아님 (fail-closed)."""
     for ln in sec:
+        if _QUOTE_RX.sub("", ln) != ln and re.search(r"[0-9a-f]{8}", "".join(_QUOTE_RX.findall(ln))):
+            ln = _QUOTE_RX.sub(" ", ln)          # 54dc28f8 판정: 인용 문자열 안의 key·기준·수용 표현은 결정이 아님
         for part in re.split(r"[.;。]|\s*(?:하되|하며|이고|이며|지만|으나)\s*", ln):
             ids = re.findall(r"(?<![0-9a-fA-F])[0-9a-f]{8,16}(?![0-9a-fA-F])", part)
             if not ids or any(not key.startswith(x) for x in ids):
                 continue
-            if any(n in part for n in names) and _ACCEPT_RX.search(part) and not _NEG_RX.search(part):
+            if any(_name_token_in(part, n) for n in names) and _ACCEPT_RX.search(part) and not _NEG_RX.search(part):
                 return True
     return False
 

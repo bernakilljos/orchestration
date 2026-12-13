@@ -163,6 +163,193 @@ def commit_memory() -> dict:
     return out
 
 
+def gpu_status(run: Optional[callable] = None, windows: Optional[bool] = None) -> dict:
+    """GPU 상태 탐지 — vendor · 총/가용 VRAM · utilization · source (nvidia-smi / cim / none).
+    각 장치: {"vendor", "name", "total_mb", "used_mb", "free_mb", "util_pct", "shared_memory", "source", "status"}.
+    전체: {"devices": [...], "status": "ok"|"none"|"unknown", "reason"}.
+
+    R375 2026-12-14: NVIDIA nvidia-smi 우선 · 실패 시 Windows CIM (vendor·total_mb 만) · 둘 다 실패 → none.
+    CIM AdapterRAM 상한 4GB(32비트) 감지 → unknown 마킹. shared_memory = 통합GPU 휴리스틱(Intel/AMD APU)."""
+    out = {"devices": [], "status": "unknown", "reason": "측정 시작"}
+    windows = (os.name == "nt") if windows is None else windows   # 시험은 인자로 (전역 os.name 변경 금지)
+    failed = []                                        # 조회 실패 = UNKNOWN (GPU 없음과 구분 · 12-14 메인 검증)
+
+    # 1. NVIDIA nvidia-smi (utilization·used 포함 풍부 정보)
+    if shutil.which("nvidia-smi"):
+        try:
+            proc_run = run or subprocess.run
+            result = proc_run(
+                ["nvidia-smi", "--query-gpu=name,memory.total,memory.used,utilization.gpu",
+                 "--format=csv,noheader,nounits"],
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5,
+                creationflags=0x08000000 if os.name == "nt" else 0   # 창 방지 (CREATE_NO_WINDOW)
+            )
+            if result.returncode == 0:
+                for line in result.stdout.strip().split("\n"):
+                    if not line.strip():
+                        continue
+                    try:
+                        parts = [p.strip() for p in line.split(",")]
+                        if len(parts) < 4:
+                            continue
+                        name, total_str, used_str, util_str = parts[0], parts[1], parts[2], parts[3]
+                        total_mb = int(float(total_str))
+                        used_mb = int(float(used_str))
+                        util_pct = int(float(util_str))
+                        free_mb = max(0, total_mb - used_mb)
+                        vendor = "nvidia" if "nvidia" in name.lower() or "tesla" in name.lower() else "other"
+                        out["devices"].append({
+                            "vendor": vendor, "name": name, "total_mb": total_mb, "used_mb": used_mb,
+                            "free_mb": free_mb, "util_pct": util_pct, "shared_memory": False,
+                            "source": "nvidia-smi", "status": "ok"
+                        })
+                    except (ValueError, IndexError):
+                        continue
+                if out["devices"]:
+                    out["status"] = "ok"
+                    out["reason"] = f"nvidia-smi: {len(out['devices'])}개 GPU"
+                    return out
+            else:
+                failed.append(f"rc {result.returncode}")
+        except (subprocess.TimeoutExpired, FileNotFoundError, Exception) as e:  # noqa: BLE001
+            failed.append(type(e).__name__)
+            pass  # fallback to CIM
+
+    # 2. Windows CIM (PowerShell 호출) — vendor·total_mb 만 (utilization·used = unknown)
+    if windows:
+        try:
+            proc_run = run or subprocess.run
+            ps_script = (
+                "Get-WmiObject Win32_VideoController | "
+                "ForEach-Object { "
+                "$ram = [uint64]$_.AdapterRAM; "
+                "'{0}|{1}' -f $_.Name, $ram "
+                "}"
+            )
+            result = proc_run(
+                ["powershell", "-NoProfile", "-Command", ps_script],
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10,
+                creationflags=0x08000000 if os.name == "nt" else 0   # 창 방지 (CREATE_NO_WINDOW)
+            )
+            if result.returncode == 0:
+                for line in result.stdout.strip().split("\n"):
+                    if not line.strip():
+                        continue
+                    try:
+                        parts = [p.strip() for p in line.split("|")]
+                        if len(parts) < 2:
+                            continue
+                        name = parts[0]
+                        # 4GB 상한 감지 — AdapterRAM 이 32비트로 제한되는 드라이버
+                        try:
+                            total_bytes = int(parts[1])
+                        except (ValueError, IndexError):
+                            continue
+
+                        # VRAM 상태 판정
+                        # CIM AdapterRAM 은 32비트 — 4GB 이상 장치는 상한(0xFFFFFFFF·4GiB)에서 잘림 → 그 값일 때만 실제 용량 미상 · 0 = 미보고
+                        is_suspicious_cap = total_bytes in (4294967295, 4294967296) or total_bytes <= 0
+                        total_mb = total_bytes // (1024 ** 2) if total_bytes > 0 else 0
+
+                        # 벤더 판정
+                        name_lower = name.lower()
+                        if "nvidia" in name_lower or "tesla" in name_lower:
+                            vendor = "nvidia"
+                        elif "amd" in name_lower or "radeon" in name_lower:
+                            vendor = "amd"
+                        elif "intel" in name_lower:
+                            vendor = "intel"
+                        else:
+                            vendor = "other"
+
+                        # 통합 GPU 휴리스틱 (Intel/AMD APU)
+                        is_shared = (vendor in ("intel", "amd") and ("integrated" in name_lower or "igpu" in name_lower.replace(" ", ""))) or "uhdgraphics" in name_lower.replace(" ", "")
+
+                        status = "unknown" if is_suspicious_cap else "ok"
+                        out["devices"].append({
+                            "vendor": vendor, "name": name, "total_mb": total_mb, "used_mb": -1,  # -1 = unknown
+                            "free_mb": -1, "util_pct": -1, "shared_memory": is_shared,
+                            "source": "cim", "status": status
+                        })
+                    except (ValueError, IndexError):
+                        continue
+
+                if out["devices"]:
+                    has_cap = any(d["status"] == "unknown" for d in out["devices"])
+                    cap_note = " (일부 4GB 상한 감지)" if has_cap else ""
+                    out["status"] = "ok"
+                    out["reason"] = f"CIM: {len(out['devices'])}개 GPU{cap_note}"
+                    return out
+            else:
+                failed.append(f"rc {result.returncode}")
+        except (subprocess.TimeoutExpired, FileNotFoundError, Exception) as e:  # noqa: BLE001
+            failed.append(type(e).__name__)
+            pass
+
+    # 3. 실패 — GPU 없음 또는 감지 불가
+    if failed:
+        out["status"] = "unknown"
+        out["reason"] = f"GPU 조회 실패({', '.join(failed)}) — 미측정 (GPU 없음으로 보지 않음)"
+        return out
+    out["status"] = "none"
+    out["reason"] = "GPU 미검출 또는 감지 도구 없음"
+    return out
+
+
+def gpu_admission(est_vram_mb: float, pol: Optional[dict] = None, status: Optional[dict] = None) -> dict:
+    """GPU 자원 admission — GPU가 필요한 작업만 호출.
+    allowed = True: 어떤 GPU 에서 (used+est)/total ≤ gpu_vram_max_pct (기본 80%) 그리고 util ≤ gpu_util_target_pct (기본 80%).
+    unknown 또는 none → 선택 작업 보류 (hold) · 필수 작업은 판단 맡김.
+    shared_memory 플래그 = RAM 에서도 나옴을 주의."""
+    pol = _policy() if pol is None else pol
+    cfg = pol.get("gpu_vram_max_pct", 80)  # 정책 기본값 없으면 80%
+    util_tgt = pol.get("gpu_util_target_pct", 80)
+
+    if status is None:
+        status = gpu_status()
+
+    if status["status"] == "none":
+        return {"allowed": False, "level": "none", "reason": "GPU 없음 — CPU 경로"}
+
+    if status["status"] == "unknown":
+        return {"allowed": False, "level": "unknown", "reason": "GPU 상태 미확인 — 선택 작업 보류"}
+
+    # 각 GPU 중 조건을 만족하는 것이 있는지 확인
+    for device in status.get("devices", []):
+        # source=cim 이면 used_mb = -1 (미확인) → 계산 불가 → skip
+        if device.get("used_mb", -1) < 0 or device.get("util_pct", -1) < 0:
+            continue
+
+        total_mb = device.get("total_mb", 0)
+        if total_mb <= 0:
+            continue
+
+        used_mb = device["used_mb"]
+        util_pct = device["util_pct"]
+
+        would_use_pct = (used_mb + est_vram_mb) * 100 / total_mb
+        can_use = would_use_pct <= cfg and util_pct <= util_tgt
+
+        if can_use:
+            shared_note = " (공유 RAM GPU)" if device.get("shared_memory") else ""
+            return {
+                "allowed": True, "level": "ok",
+                "device": device["name"], "vendor": device["vendor"],
+                "used_mb": used_mb, "total_mb": total_mb, "est_vram_mb": est_vram_mb,
+                "would_use_pct": round(would_use_pct, 1), "util_pct": util_pct,
+                "reason": f"{device['name']}: ({used_mb}+{est_vram_mb:.0f})/{total_mb}MB = {would_use_pct:.1f}% · util {util_pct}%{shared_note}"
+            }
+
+    # 조건을 만족하는 GPU가 없음
+    if status["status"] == "ok":
+        return {
+            "allowed": False, "level": "constrained",
+            "reason": f"모든 GPU가 혼잡 (임계값 VRAM {cfg}%, util {util_tgt}%)"
+        }
+
+    return {"allowed": False, "level": "unknown", "reason": "GPU 상태 불명확"}
+
+
 def active_claude_sessions() -> Optional[int]:
     """지금 실행 중인 Claude Code 세션 수 = claude 실행 파일 프로세스 중 부모가 claude 가 아닌 것 (최상위) · 측정 불가 = None.
     12-11 사용자 지시 «세션 3개면 회귀 80분» — 같은 PC 의 다른 세션이 CPU 를 나눠 써 회귀가 느려지는 정도를 세션 수로 본다."""
@@ -287,10 +474,8 @@ def _volume_key(p: Path) -> str:
                     return mount_point
         except Exception:  # noqa: BLE001
             pass
-        # fallback: splitdrive (mount point 미지원 환경)
-        drv = os.path.splitdrive(str(rp))[0]
-        if drv:
-            return drv.upper()
+        # R375 7d3f 보완 (54dc28f8 판정): API 실패 뒤 splitdrive 로 추측하면 실제 마운트 미확인을 ok 로 만든다 → unknown
+        return "unknown"
 
     # POSIX: st_dev (file system device number)
     try:
@@ -332,19 +517,33 @@ def volume_guard(paths=None, write_paths: Optional[dict] = None, est_write_bytes
     write_paths = write_paths or {}
     groups: dict = {}
     volume_writes: dict = {}
+    bad_est: dict = {}   # 볼륨 → 형식 오류 경로 (NaN·무한·음수·숫자 아님 = 예외·0 으로 숨기지 않고 unknown)
+    import math as _m
     for p in paths:
         p_str = "" if p is None else str(p)
         vk = _volume_key(Path(p_str)) if p_str.strip() else "unknown"   # 빈 경로 = 현재 폴더로 추측하지 않음
         groups.setdefault(vk, []).append(p_str)
         # 각 path 의 예상 쓰기량 (write_paths 있으면 그것, 없으면 est_write_bytes)
-        est = write_paths.get(p_str, est_write_bytes) if write_paths else est_write_bytes
-        volume_writes[vk] = volume_writes.get(vk, 0) + max(0, int(est))
+        est = write_paths.get(p_str, write_paths.get(p, est_write_bytes)) if write_paths else est_write_bytes
+        try:
+            fe = float(est)
+            ok_est = _m.isfinite(fe) and fe >= 0 and not isinstance(est, bool)
+        except (TypeError, ValueError):
+            ok_est = False
+        if not ok_est:
+            bad_est.setdefault(vk, []).append(p_str)
+            continue
+        volume_writes[vk] = volume_writes.get(vk, 0) + int(fe)
 
     vols = []
     for vk, ps in groups.items():
         ent = {"volume": vk, "paths": ps}
         if vk == "unknown" or not all(str(x).strip() for x in ps):
             ent.update(status="unknown", why="빈 경로 또는 볼륨 식별 실패")
+            vols.append(ent)
+            continue
+        if vk in bad_est:
+            ent.update(status="unknown", why="예상 쓰기량 형식 오류: " + ", ".join(bad_est[vk]))
             vols.append(ent)
             continue
         est_vol = volume_writes.get(vk, 0)
@@ -1516,6 +1715,7 @@ def main(argv):
         cm = commit_memory()
         out = {k: agent_counts_by_memory(k, cm) for k in ("subagent", "multiagent")}
         out["volumes"] = volume_guard()   # 7d3f2f6a: 쓰기 볼륨 여유 — write_ok False = 그 볼륨 쓰기 작업·대형 시험 보류 (읽기 전용은 계속) · None = 확인 불가
+        out["gpu"] = gpu_status()   # R375 2026-12-14: GPU 상태 탐지
         print(json.dumps(out, ensure_ascii=False, indent=2))
         return 0
     if cmd == "list":

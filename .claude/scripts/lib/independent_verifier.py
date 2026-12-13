@@ -1862,6 +1862,14 @@ def _gate_cpu_budget() -> tuple:
     부하는 0.5초 표본 (psutil) · 측정 실패 = 종전 기본 3 (사유 기록 · UNKNOWN 을 가짜 값으로 바꾸지 않음).
     9 는 무부하 이론 상한일 뿐 고정값이 아니다 (12스레드 · 80%)."""
     logical = os.cpu_count() or 1
+    try:   # 54dc28f8 판정: 측정 실패 기본값도 실제 사용 가능 스레드로 제한 (CPU 1~2 환경에서 3 은 과다)
+        _aff = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else logical
+    except OSError:
+        _aff = logical
+
+    def _fallback(why: str) -> tuple:
+        n0 = min(3, int(max(1, _aff) * 80 / 100))
+        return n0, f"{why} → 기본 {n0} (사용 가능 스레드 {_aff} × 80% · 상한 3)"
     try:
         import psutil as _ps
         try:
@@ -1870,7 +1878,7 @@ def _gate_cpu_budget() -> tuple:
             avail = logical
         load = float(_ps.cpu_percent(interval=0.5))
     except Exception as e:  # noqa: BLE001
-        return 3, f"CPU 부하 측정 불가({type(e).__name__}) → 기본 3"
+        return _fallback(f"CPU 부하 측정 불가({type(e).__name__})")
     try:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import repair_sandbox as _sb
@@ -1878,7 +1886,7 @@ def _gate_cpu_budget() -> tuple:
         if not (0 < target <= 100):
             raise ValueError(target)
     except Exception as e:  # noqa: BLE001
-        return 3, f"CPU 목표 정책 읽기 실패({type(e).__name__}) → 기본 3"
+        return _fallback(f"CPU 목표 정책 읽기 실패({type(e).__name__})")
     n = int(avail * max(0.0, target - load) / 100)
     return n, f"스레드 {avail} · 목표 {target:g}% · 현재 부하 {load:.0f}% → {n}"
 
@@ -1903,8 +1911,9 @@ def _gate_workers(cwd: Path, tests: List[str]) -> int:
         cpu_why = f"명시 ORCA_GATE_WORKERS={explicit}"
     else:
         want, cpu_why = _gate_cpu_budget()
-    if want < 2:
-        return _gw(0, f"CPU 예산 {want} < 2 ({cpu_why})")
+    if want < 2:   # 54dc28f8: 고부하 직렬 = 자원 예산 판단 (메모리 admission 차단·측정 불가와 구분해 기록)
+        kind = "측정 불가 기본값" if "불가" in cpu_why or "실패" in cpu_why else ("명시 설정" if explicit is not None else "CPU 고부하·스레드 부족")
+        return _gw(0, f"CPU 예산 {want} < 2 [{kind}] ({cpu_why})")
     import importlib.util as _u
     if _u.find_spec("xdist") is None:
         return _gw(0, "pytest-xdist 미설치 → 직렬 (requirements.txt · auto-install-deps 가 설치)")

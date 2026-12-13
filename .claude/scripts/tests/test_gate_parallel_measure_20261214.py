@@ -97,3 +97,24 @@ def test_explicit_env_overrides_dynamic_and_memory_caps(tmp_path, monkeypatch):
     assert iv._gate_workers(tmp_path, ["t"]) == 4 and "물리 여유" in iv._LAST_GATE_WORKERS["budget"]   # 메모리로 축소
     monkeypatch.setattr(sb, "commit_memory", lambda: {"percent": 30.0, "phys_free_gb": 1.5})
     assert iv._gate_workers(tmp_path, ["t"]) == 0                               # 1 < 2 → 직렬
+
+
+@pytest.mark.parametrize("cpus,expect", [(1, 0), (2, 1), (4, 3), (12, 3)])
+def test_54dc_unknown_default_bounded_by_available_threads(monkeypatch, cpus, expect):
+    """54dc28f8 판정: 측정 실패 기본 3 은 CPU 1~2 환경에서 과다 → 사용 가능 스레드 × 80% (상한 3)."""
+    _fake_psutil(monkeypatch, 0, fail=True)
+    monkeypatch.setattr(iv.os, "cpu_count", lambda: cpus)
+    if hasattr(iv.os, "sched_getaffinity"):
+        monkeypatch.setattr(iv.os, "sched_getaffinity", lambda pid: set(range(cpus)))
+    n, why = iv._gate_cpu_budget()
+    assert n == expect and "측정 불가" in why and f"사용 가능 스레드 {cpus}" in why
+
+
+def test_54dc_high_load_serial_labeled_distinct_from_unknown(tmp_path, monkeypatch):
+    """고부하 직렬 = «CPU 고부하·스레드 부족» · 측정 불가 = «측정 불가 기본값» (메모리 admission 차단과 다른 사유로 기록)."""
+    _fake_psutil(monkeypatch, 95, 12)
+    monkeypatch.delenv("ORCA_GATE_WORKERS", raising=False)
+    assert iv._gate_workers(tmp_path, ["t"]) == 0 and "CPU 고부하" in iv._LAST_GATE_WORKERS["why"]
+    _fake_psutil(monkeypatch, 0, fail=True)
+    monkeypatch.setattr(iv.os, "cpu_count", lambda: 1)
+    assert iv._gate_workers(tmp_path, ["t"]) == 0 and "측정 불가 기본값" in iv._LAST_GATE_WORKERS["why"]

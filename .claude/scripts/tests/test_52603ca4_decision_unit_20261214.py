@@ -54,3 +54,30 @@ def test_legit_affirmative_decision_still_accepted(tmp_path):
     k, remote_commit, C = _setup(tmp_path)
     sha = remote_commit(f"\n## USER-DECISION-R9502 — {k[:12]} 로그 기준은 요약 증거로 종결 인정\n", "legit")
     assert C(sha).returncode == 0
+
+
+def test_54dc_open_fence_from_earlier_commit_rejected(tmp_path):
+    """54dc28f8 판정: 이전 커밋이 연 코드펜스 안에 나중에 추가한 USER-DECISION = 전체 파일 문맥으로 펜스 안 → 거부."""
+    k, remote_commit, C = _setup(tmp_path)
+    remote_commit("\n## 일반 메모\n```text\n예시 시작\n", "open-fence")
+    sha = remote_commit(f"\n## USER-DECISION-OF\n- {k[:12]} 로그 기준 종결 인정\n", "inside-open-fence")
+    assert C(sha).returncode == 2
+
+
+def test_54dc_substring_name_and_quote_rejected(tmp_path):
+    """54dc28f8 판정: 기준 이름 substring(로그→로그인) · 같은 구절 안 인용 문자열 = 결정 아님."""
+    k, remote_commit, C = _setup(tmp_path)
+    bad = {
+        "substring": f"\n## USER-DECISION-S\n- {k[:12]} 로그인 기준 종결 인정\n",
+        "dq_quote": f"\n## USER-DECISION-DQ\n- 참고 원문 \"{k[:12]} 로그 기준 종결 인정\" 은 제안일 뿐\n",
+        "bt_quote": f"\n## USER-DECISION-BT\n- 예시 `{k[:12]} 로그 기준 종결 인정` 형식\n",
+    }
+    accepted = [n for n, b in bad.items() if C(remote_commit(b, n)).returncode != 2]
+    assert accepted == []
+
+
+def test_54dc_particle_after_name_still_accepted(tmp_path):
+    """조사가 붙은 정상 결정(로그는·로그를)은 계속 수용."""
+    k, remote_commit, C = _setup(tmp_path)
+    sha = remote_commit(f"\n## USER-DECISION-P\n- {k[:12]} 로그를 요약 증거로 종결 인정\n", "particle")
+    assert C(sha).returncode == 0
