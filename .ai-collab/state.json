@@ -610,7 +610,7 @@
     ".ai-collab/requests/R354.md": "ebe0383ff95063df29d6d936dc1825f71e17d656",
     ".ai-collab/reviews/R354.md": "a9d3eb202d2a3ae987ee97350da536bbd31675a2",
     ".ai-collab/requests/R375.md": "09e9bedaca3d4b80d91edd429f6a1807616f83db",
-    ".ai-collab/reviews/R375.md": "f6db0272d13c2dc152c660831932cb3c07226147",
+    ".ai-collab/reviews/R375.md": "5935db078b03be07d3d3da262d202fe5d9159675",
     ".ai-collab/requests/R369.md": "55db4644307af3e59a1d7c19f20792155db4c746",
     ".ai-collab/requests/R371.md": "cf6c4f46e214a966017941d88699c12ff01c1f06",
     ".ai-collab/requests/R366.md": "fe6c1303780d6f02ca226f78411025aa10ea91f3",
@@ -621,7 +621,7 @@
     ".ai-collab/reviews/R371.md": "1c8541f8fe3a2f958b54d1c1f7b8cde1902a00b4",
     ".ai-collab/reviews/R369.md": "c3fc0440f9f804d18e0a30f34098c14a1d2c3dbf"
   },
-  "last_poll_hit": "2026-12-13T14:48:06+00:00",
+  "last_poll_hit": "2026-12-13T14:59:45+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -694,15 +694,6 @@
       "blob": "6e35f5bffa166faa3ef9bba6ca1fb891177b41c1",
       "at": "2026-11-24T05:21:26+00:00",
       "n": 0
-    },
-    ".ai-collab/reviews/R375.md": {
-      "blob": "d0cd8c5b57fc11c51526d6f023352e698f0c258f",
-      "at": "2026-12-13T14:48:06+00:00",
-      "n": 0,
-      "first": "2026-12-13T14:48:06+00:00",
-      "wh": "b8e2e03fe6f65a3f1f45e374ae9a4a19e2f74e56",
-      "sid": "e5f9ecf4b408",
-      "frr": true
     }
   },
   "review_items_done": {
@@ -4014,6 +4005,13 @@
         "evidence": "12-13 작업본: resolve_setting 결과 unsupported 필드(CLI·환경·관리형 비파일·병합 규칙) · 시험 1 · 게이트 뒤 커밋",
         "at": "2026-12-13T14:52:16+00:00"
       }
+    },
+    "ce4fcf092c7f898a": {
+      "동적병렬도_admission": {
+        "state": "pending",
+        "evidence": "12-13 작업본 volume_guard(볼륨 동적 감지·조회 실패 UNKNOWN·예상 쓰기량) + 기존 agent_counts_by_memory(RAM) · 시험 3 · 게이트 뒤 커밋 · CPU·프로세스 트리 peak 연결은 잔여",
+        "at": "2026-12-13T14:59:22+00:00"
+      }
     }
   },
   "review_items_history": [
@@ -5499,10 +5497,6 @@
       "text": "R375@0c626a65ae75b2e9 (검토 N1) 기존 설치/launcher/VS Code 프로필/kit 전파/설정 manifest 및 실제 소비 경로 분석. 모든 등록 PC 기본 AUTO_DEV: VS Code 경량 프로필(불필요한 확장 기본 OFF, 실제 필수 "
     },
     {
-      "id": "R375@544b050ee594a853",
-      "text": "R375@544b050ee594a853 (검토 N1) P0 문맥 품질: 실제 prompt-dispatch.py blob d5967b1f6a73b68d4a9718194ef69c83d240199c:103~147 dedupe, inject_experience.py blob "
-    },
-    {
       "id": "R375@cfe06603e2b2c977",
       "text": "R375@cfe06603e2b2c977 (검토 N2) P0 Hook 중복, Python/MCP/headless Chrome/Git/회귀 종료·timeout·취소·재시작·예외 경로 검증 및 입증된 결함 수정. 기존 lock/lease/캐시 재사용. 타 프로세스 강제 종료"
     },
@@ -5513,10 +5507,6 @@
     {
       "id": "R375@0349bc554e92f631",
       "text": "R375@0349bc554e92f631 (검토 P0) auto-save-next-actions.py update: 읽기 실패와 빈 파일 분리 및 짧은 재시도는 보존. 그러나 os.replace 실패 후 r+b write/truncate/fsync는 원자성을 잃으며 중간"
-    },
-    {
-      "id": "R375@6ca33c6e8659c0e2",
-      "text": "R375@6ca33c6e8659c0e2 (검토 P0) 2 ChatGPT 선택적 협업: 연결 여부와 무관하게 기존 로컬 원장·요청·보고·소스·시험 증거를 대조하여 누락/실패/미검증을 찾고 다음 개선 방향과 실행 가능한 과제를 자체 제시·진행. 외부 검토 미사용/오프라인/"
     },
     {
       "id": "R375@476974b7b11dbac7",
@@ -5533,6 +5523,14 @@
     {
       "id": "R375@02e1b556326e7d94",
       "text": "R375@02e1b556326e7d94 (검토 P2) 장애/퍼징: 격리 fixture에서 MCP timeout, 파일 잠금, 네트워크 단절 모의, 손상 JSON, 비정상 입력/길이/인코딩/경로, 중단 및 재시작. seed/재현 명령/실패 입력/복구 결과 보존, 실제 운"
+    },
+    {
+      "id": "R375@8df4da0f136b7be5",
+      "text": "R375@8df4da0f136b7be5 (검토 P1) M02/03/04/07: M02 미제출, 승인 비용 내 독립 rubric 20사례 또는 차단 근거. M03 100은 기존 SLO 있는 일부 작업만, 실제 질문 p95 79.9초(n33), 작업 중 23초(n15) 개"
+    },
+    {
+      "id": "R375@80c952b24a080a72",
+      "text": "R375@80c952b24a080a72 (검토 P1) M02/03/04/07: 기존 미완료 과제 유지. M02 비식별 대표 20개 입력·기대 rubric·실제 출력·판정 근거를 push하여 독립 검토 가능하게 하고 외부 유료 호출은 승인 전 금지. M03 질문 p95 "
     }
   ],
   "review_items_gen": {
