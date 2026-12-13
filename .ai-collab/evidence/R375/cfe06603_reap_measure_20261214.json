@@ -1,0 +1,32 @@
+[
+ {
+  "mode": [
+   "--timeout",
+   "10"
+  ],
+  "rc": 1,
+  "descendants": 7,
+  "names": [
+   "chrome-headless-shell.exe",
+   "conhost.exe",
+   "node.exe"
+  ],
+  "alive_after_2s": [],
+  "stdout_tail": "ng F12 errors from http://file:///C:/Users/ja205/AppData/Local/Temp/tmpyz_9u1ll/p.html\r\n[*] Headed: False, Timeout: 10s\r\n\r\n[✓] Results saved to C:\\work\\orchestration_v1\\.claude\\logs\\browser-errors-20261214_043041.json\r\n\r\nSummary:\r\n  errors: 1\r\n  warnings: 0\r\n  network_failures: 1\r\n  http_errors: 0\r\n"
+ },
+ {
+  "mode": [
+   "--timeout",
+   "1"
+  ],
+  "rc": 1,
+  "descendants": 7,
+  "names": [
+   "chrome-headless-shell.exe",
+   "conhost.exe",
+   "node.exe"
+  ],
+  "alive_after_2s": [],
+  "stdout_tail": "ing F12 errors from http://file:///C:/Users/ja205/AppData/Local/Temp/tmpyz_9u1ll/p.html\r\n[*] Headed: False, Timeout: 1s\r\n\r\n[✓] Results saved to C:\\work\\orchestration_v1\\.claude\\logs\\browser-errors-20261214_043047.json\r\n\r\nSummary:\r\n  errors: 1\r\n  warnings: 0\r\n  network_failures: 1\r\n  http_errors: 0\r\n"
+ }
+]

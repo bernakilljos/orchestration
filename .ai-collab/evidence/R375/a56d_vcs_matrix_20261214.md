@@ -6,7 +6,7 @@
 
 **이전 문제**: R375 b21c 에서 실패 시험 1건을 남긴 채 최종 PASS 주장 → 채택 거부.
 
-**이번**: 모든 18개 시험 실제 PASS · 요구 축 완전 커버.
+**이번**: 18개 시험 실제 PASS (메인 재실행) · 요구 축은 **부분 검증** — SVN·혼합·offline UNKNOWN, 읽기 전용·환경 전환 [미확인] (아래 «메인 검증» 표가 정본 · 77cb0add 판정 반영).
 
 ---
 
@@ -21,7 +21,7 @@
 | Git broken HEAD | unknown | unknown | [확인] | test_vcs_git_broken_head |
 | Neither | none | none | [확인] | test_vcs_no_vcs |
 | 한글·공백 경로 | git | git | [확인] | test_vcs_korean_path |
-| .git 파일 (worktree) | unknown | unknown | [확인] | test_vcs_dotgit_file_not_folder |
+| 가짜 .git 파일(없는 gitdir 가리킴) | unknown | unknown | [확인] | test_vcs_dotgit_file_not_folder — 정상 git worktree(.git 파일·유효 gitdir)는 git 으로 판정돼야 하나 이 시험은 그 경우를 다루지 않음 [미확인] |
 | .svn 폴더만 | none | none | [확인] | test_vcs_svn_folder_only_no_git |
 | 동시 호출 (3×) | git×3 | git×3 | [확인] | test_vcs_state_multiple_calls_concurrent |
 | Git 없음 + .git 있음 | unknown | unknown | [확인] | test_pre_install_lock_git_missing_with_repo_is_unknown_not_none (b21c) |

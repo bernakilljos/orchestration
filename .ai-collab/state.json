@@ -274,31 +274,32 @@
       "items_sig": "94f8ac673544"
     },
     "R375": {
-      "head_commit": "72fb626b557e7fa5189dd793b076a1baf36e0633",
-      "base_commit": "42bff423e5c59dcd1d129d60225341cdedf2283a",
-      "range_tip": "72fb626b557e7fa5189dd793b076a1baf36e0633",
+      "head_commit": "86a9f63685aaddcecd58ea670b36f1f3f6d93d32",
+      "base_commit": "72fb626b557e7fa5189dd793b076a1baf36e0633",
+      "range_tip": "86a9f63685aaddcecd58ea670b36f1f3f6d93d32",
       "status": "PARTIAL",
       "report": "reports/R375.md",
-      "reported_at": "2026-12-13T18:49:55+00:00",
+      "reported_at": "2026-12-13T20:02:43+00:00",
       "reviewed": false,
       "items_sig": "d6fd4dcac8f5",
-      "report_blob": "85186a39c0c84d10c698c80bf8dd814e734102ec",
+      "report_blob": "07f1fd054a63a581002438e668c02841a2e57d4d",
       "report_eps": [
         {
           "path": ".ai-collab/reviews/R375.md",
-          "blob": "c3779ebd600b42da748bbb474c6b7036f3f82803",
+          "blob": "94d54d91a99dfc7bba1b9829f4224533ac16d94a",
           "session": "e5f9ecf4b408",
           "attempt": 0
         },
         {
           "path": ".ai-collab/requests/R375.md",
-          "blob": "be22714934ebac345e93ae2943fbde812f6a0e1b",
+          "blob": "e7a7950cf47f6891267580489462382034da64c5",
           "session": "e5f9ecf4b408",
           "attempt": 0
         }
       ],
       "answered": {
-        ".ai-collab/reviews/R375.md": "c3779ebd600b42da748bbb474c6b7036f3f82803"
+        ".ai-collab/reviews/R375.md": "94d54d91a99dfc7bba1b9829f4224533ac16d94a",
+        ".ai-collab/requests/R375.md": "e7a7950cf47f6891267580489462382034da64c5"
       }
     },
     "R369": {
@@ -592,7 +593,7 @@
       "report_pushed_at": "2026-12-05T23:58:29+00:00"
     }
   },
-  "last_head": "72fb626b557e7fa5189dd793b076a1baf36e0633",
+  "last_head": "86a9f63685aaddcecd58ea670b36f1f3f6d93d32",
   "seen": {
     ".ai-collab/requests/R329.md": "02f50b98f2798e1038348bd6b6b8696a3c7c6f90",
     ".ai-collab/requests/R332.md": "37119dbcac04fc796584685ce8f8186ad5144911",
@@ -615,7 +616,7 @@
     ".ai-collab/requests/R353.md": "5905c8b27a96fa2565421e1089e947e4243906e3",
     ".ai-collab/requests/R354.md": "ebe0383ff95063df29d6d936dc1825f71e17d656",
     ".ai-collab/reviews/R354.md": "a9d3eb202d2a3ae987ee97350da536bbd31675a2",
-    ".ai-collab/requests/R375.md": "09e9bedaca3d4b80d91edd429f6a1807616f83db",
+    ".ai-collab/requests/R375.md": "e7a7950cf47f6891267580489462382034da64c5",
     ".ai-collab/reviews/R375.md": "5935db078b03be07d3d3da262d202fe5d9159675",
     ".ai-collab/requests/R369.md": "55db4644307af3e59a1d7c19f20792155db4c746",
     ".ai-collab/requests/R371.md": "cf6c4f46e214a966017941d88699c12ff01c1f06",
@@ -627,7 +628,7 @@
     ".ai-collab/reviews/R371.md": "1c8541f8fe3a2f958b54d1c1f7b8cde1902a00b4",
     ".ai-collab/reviews/R369.md": "c3fc0440f9f804d18e0a30f34098c14a1d2c3dbf"
   },
-  "last_poll_hit": "2026-12-13T18:29:41+00:00",
+  "last_poll_hit": "2026-12-13T19:30:17+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -649,7 +650,7 @@
     "R351": "f8000065585ac4d6f6d5e2e8af0c3fa7e5ea5c83",
     "R353": "c839445a89b6943ee02158de3075848c1f6dd940",
     "R354": "be25922efa600c839e07676bd6e40396773dcd7b",
-    "R375": "72fb626b557e7fa5189dd793b076a1baf36e0633",
+    "R375": "86a9f63685aaddcecd58ea670b36f1f3f6d93d32",
     "R369": "70c34eca48e5d80384a2434605540655da75f506",
     "R371": "70c34eca48e5d80384a2434605540655da75f506",
     "R366": "fadbd05b5186cc5274de92c867b7f61eae546623",
@@ -806,20 +807,11 @@
       "sid": "e5f9ecf4b408"
     },
     ".ai-collab/reviews/R375.md": {
-      "blob": "c3779ebd600b42da748bbb474c6b7036f3f82803",
-      "at": "2026-12-13T18:29:41+00:00",
+      "blob": "94d54d91a99dfc7bba1b9829f4224533ac16d94a",
+      "at": "2026-12-13T19:30:17+00:00",
       "n": 0,
-      "first": "2026-12-13T18:29:41+00:00",
-      "wh": "8cf98df73bfecdae02b1dd7797990d7977342837",
-      "sid": "e5f9ecf4b408",
-      "frr": true
-    },
-    ".ai-collab/requests/R375.md": {
-      "blob": "be22714934ebac345e93ae2943fbde812f6a0e1b",
-      "at": "2026-12-13T17:34:54+00:00",
-      "n": 0,
-      "first": "2026-12-13T17:34:54+00:00",
-      "wh": "df1a1010b48152a7fd94120a6e966a7d742c7820",
+      "first": "2026-12-13T19:30:17+00:00",
+      "wh": "72fb626b557e7fa5189dd793b076a1baf36e0633",
       "sid": "e5f9ecf4b408"
     }
   },
