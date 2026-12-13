@@ -205,5 +205,4 @@ def test_done_dispatch_after_last_review_is_review_wait_not_reoffered(rl, tmp_pa
     msg = rl.independent_next(payload, data={"requests": []})
     assert f"R375@{keys[0]}" not in msg and keys[1][:4] in msg
     review_ts["v"] = datetime.now(timezone.utc).timestamp() + 60          # 새 검토 도착 = 다시 후보
-    assert f"R375@{keys[0]}" in rl.dispatch_review_wait() or True
     assert f"R375@{keys[0]}" not in rl.dispatch_review_wait()

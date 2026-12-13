@@ -258,3 +258,16 @@ def test_ce4f_reservation_disabled_inside_tests_by_default(tmp_path, monkeypatch
     monkeypatch.delenv("ORCH_GATE_RESV_IN_TEST", raising=False)
     iv._gate_reserve(3)
     assert not (tmp_path / "gate-reservations.json").exists() and iv._gate_other_reserved() == (0, "")
+
+
+def test_policy_read_failure_uses_fallback_80_not_95(monkeypatch):
+    """R375 판정 5 (331d576a): _gate_policy 실패(빈 dict) 시 목표 95 기본 적용 X → UNKNOWN fallback (80% · 상한 3)."""
+    import importlib, sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+    iv = importlib.import_module("independent_verifier")
+    monkeypatch.setattr(iv, "_gate_policy", lambda: {})
+    monkeypatch.setattr(iv, "_gate_avail_threads", lambda: 12)
+    n, why = iv._gate_cpu_budget()
+    assert "UNKNOWN" in why and "95" not in why
+    assert n == min(3, int(12 * 80 / 100))

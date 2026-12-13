@@ -1909,7 +1909,9 @@ def _gate_cpu_budget() -> tuple:
     if not math.isfinite(load) or not (0.0 <= load <= 100.0):
         return _fallback(f"CPU 부하 값 비정상 측정 불가({load!r})")
     try:
-        target = float(pol.get("gate_cpu_target_pct", 95)) if pol else 95.0
+        if not pol:                                   # 정책 읽기 실패 = UNKNOWN → fallback 80 (95 기본 적용 X · R375 판정 5)
+            return _fallback("CPU 목표 정책 읽기 실패(빈 정책)")
+        target = float(pol.get("gate_cpu_target_pct", 80))
         if not (math.isfinite(target) and 0 < target <= 100):
             raise ValueError(target)
     except Exception as e:  # noqa: BLE001
