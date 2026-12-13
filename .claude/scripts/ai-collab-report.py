@@ -3559,6 +3559,10 @@ def cmd_ack(target: str) -> int:
             refused.append(f"{p}: 원격 판 대조 불가 — {_BLOCKED_REF}")
         elif remote.get(p) != cur["blob"]:
             refused.append(f"{p}: 전달 뒤 내용이 바뀜 — 새 판을 다시 받아 처리해야 함")
+        elif not (m.group(1) == "reviews" and _verdict_of(cur["blob"]) == "approved") and not _received(p, cur["blob"]):
+            # 6ca33c6e 실측(12-13): 병합 전 확정 → seen 기록·처리 중 표시 삭제 → _classify(받은 판 확인 우선 · ACK-05)가 같은 판을
+            #   pending 으로 보고 다음 poll 이 «새 전달» 로 다시 냄 — 확정도 같은 기준(로컬 HEAD 에 그 판이 있어야)
+            refused.append(f"{p}: 이 판이 아직 로컬에 병합되지 않음 — pull(병합) 뒤 확정")
         elif not _full_read_ok(cur, cur["blob"]):
             refused.append(f"{p}: 전체판 검증 필요 판인데 전체판을 받은 기록 없음 (`read {p}` 먼저)")
         else:

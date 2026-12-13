@@ -328,6 +328,7 @@ def test_ack_and_report_confirm_processing(tmp_path):
     _push_file(other, ".ai-collab/requests/R7.md", '---\nrequest_id: "R7"\n---\nA\n')
     _push_file(other, ".ai-collab/requests/R1.md", '---\nrequest_id: "R1"\n---\nB\n')
     assert _run(r, "poll").returncode == 0
+    _merge_origin(r, work=False)                        # 12-13 6ca33c6e: 확정 = 받은 판이 로컬에 병합된 뒤 (ACK-05 와 같은 기준)
     assert _run(r, "ack", "R7").returncode == 2                             # R333: 처리 증거(제목에 R7 인 작업 커밋) 없음 → 거부
     assert ".ai-collab/requests/R7.md" in _state(r)["inflight"]             # 거부돼도 처리 중 유지 (재시도 가능)
     _commit(r, "c.txt", "R7 처리")                                          # 제목 "R7 처리 (R1)"
@@ -406,6 +407,8 @@ def test_ack_refuses_without_proof(tmp_path):
     assert after.get("seen", {}) == before.get("seen", {}) and set(after["inflight"]) == set(before["inflight"])
     again = _run(r, "poll")
     assert again.returncode == 0 and "바뀐 지시" in again.stdout                 # 새 판은 다시 전달
+    assert _run(r, "ack", "R8").returncode == 2                                  # 12-13 6ca33c6e: 새 판 병합 전 확정 X
+    subprocess.run(["git", "-C", str(r), "pull", "-q", "--rebase", "origin", "main"], check=True)   # 로컬 작업 커밋 위로 받기
     assert _run(r, "ack", "R8").returncode == 0                                  # 새 판을 받은 뒤 증거와 함께 확정
 
 
@@ -434,6 +437,7 @@ def test_ack_review_needs_explicit_verdict(tmp_path):
     assert _run(r, "ack", "R5").returncode == 2                                  # 본문의 판정 = 증거 아님
     _push_file(other, ".ai-collab/reviews/R6.md", f'---\nverdict: "changes_requested"\nreviewed_commit: "{h}"\n---\n수정 필요\n')
     assert _run(r, "poll").returncode == 0
+    _merge_origin(r, work=False)                        # 12-13 6ca33c6e: 확정 = 받은 판이 로컬에 병합된 뒤 (ACK-05 와 같은 기준)
     assert _run(r, "ack", ".ai-collab/reviews/R6.md").returncode == 0           # 명시 판정
     assert ".ai-collab/reviews/R6.md" in _state(r)["seen"] and ".ai-collab/reviews/R5.md" not in _state(r)["seen"]
 
@@ -1207,6 +1211,7 @@ def test_r375_40_ack_refused_without_full_read_then_allowed_after_read(tmp_path)
     _push_file(other, ".ai-collab/reviews/R1.md",          # ack 근거 = 명시 판정 + 저장소에 있는 reviewed_commit
                f'---\nrequest_id: "R1"\nverdict: "changes_requested"\nreviewed_commit: "{_rev(r)}"\n---\n판 A\n')
     assert _run(r, "poll").returncode == 0
+    _merge_origin(r, work=False)                        # 12-13 6ca33c6e: 확정 = 병합 뒤 (이 시험은 전체판 기준만 봄)
     _mark_frr(r)
     refused = _run(r, "ack", "R1")
     assert refused.returncode == 2 and "전체판" in refused.stderr
@@ -1268,6 +1273,7 @@ def test_r375_41_head_and_last_section_fallback_always_requires_full_read(tmp_pa
 def test_r375_41_real_path_ack_needs_read_by_receiving_session(tmp_path, monkeypatch):
     """실제 전달 경로: frr 판은 read 전 ack 거부 · 전달받은 세션이 read 하면 ack 허용 (수동 _mark_frr 없이)."""
     r, _ = _long_review_kit(tmp_path, monkeypatch)
+    _merge_origin(r, work=False)                        # 12-13 6ca33c6e: 확정 = 병합 뒤 (이 시험은 read 기준만 봄)
     assert _run(r, "ack", "R1").returncode == 2
     rd = _run(r, "read", ".ai-collab/reviews/R1.md")
     assert rd.returncode == 0 and "중간 지시 5999" in rd.stdout

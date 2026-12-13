@@ -38,7 +38,7 @@ def _extract_keywords(text: str, top_n: int = 5) -> list:
     words = re.findall(r"[가-힣]{2,}|[A-Za-z]{3,}", text)
     stop = {"있는", "없는", "이것", "저것", "그것", "되는", "하는", "해줘", "주세요",
             "입니다", "the", "and", "for", "with", "from", "that", "this"}
-    words = [w.lower() for w in words if w not in stop]
+    words = [w for w in (x.lower() for x in words) if w not in stop]   # 544b 반례: 대문자 시작 'The'·'With' 가 불용어를 빠져나가 무관 경험 통과
     # 빈도 · unique 유지 순서
     seen = {}
     for w in words:

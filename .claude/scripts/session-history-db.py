@@ -364,6 +364,33 @@ def ingest_file(conn, path, force=False):
     return n_new
 
 
+def _clean_exit_record(sid, conn) -> bool:
+    """세션 기록 끝(마지막 대화 메시지 뒤)에 CLI 정상 종료 표지 cost-state 가 있으면 True · 파일 없음·판독 실패 = False (정상으로 보지 않음)."""
+    row = conn.execute("SELECT file FROM sessions WHERE session_id=?", (sid,)).fetchone()
+    path = row[0] if row else None
+    if not path:
+        return False
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, 2)
+            size = f.tell()
+            f.seek(max(0, size - 65536))
+            tail = f.read().decode("utf-8", "replace").splitlines()
+    except OSError:
+        return False
+    seen_cost = False
+    for line in reversed(tail):
+        try:
+            t = json.loads(line).get("type")
+        except (ValueError, AttributeError):
+            continue
+        if t == "cost-state":
+            seen_cost = True
+        elif t in ("assistant", "user"):
+            return seen_cost
+    return False
+
+
 def rollup(conn):
     """세션 요약을 다시 계산한다. 종료 사유는 기록에서 추정한다."""
     sids = [r[0] for r in conn.execute("SELECT session_id FROM sessions").fetchall()]
@@ -413,7 +440,9 @@ def rollup(conn):
         elif maxp >= 85:
             reason = "컨텍스트천장"
         elif last_kind == "도구대기" and n_dangling > 0:
-            reason = "도구응답없음"
+            # 12-13 장애 분석: CLI 는 정상 종료(/quit·/exit) 때 기록 끝에 cost-state 를 남긴다 (실측 80개 중 73개 · 없는 7개 = 강제 종료·실행 중).
+            # 도구 실행 중 사용자가 끝낸 세션(08971b07 /quit)까지 «도구응답없음» 으로 묶이던 것을 가른다 · 판독 불가면 종전 값 유지.
+            reason = "사용자종료(도구중)" if _clean_exit_record(sid, conn) else "도구응답없음"
         elif maxp >= 70:
             reason = "컨텍스트경고권"
         else:

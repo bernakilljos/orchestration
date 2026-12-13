@@ -9,8 +9,13 @@ set -uo pipefail
 PROJECT_DIR="${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "$0")/../.." && pwd)}"
 cd "$PROJECT_DIR" || exit 0
 
-# 이번 세션에서 수정된 파일 (staged + unstaged + untracked)
-CHANGED=$(git diff --name-only HEAD 2>/dev/null; git diff --cached --name-only 2>/dev/null)
+# R375 b21c6162: Git 아닌 kit = 해당 없음 · Git 인데 diff 실패 = 미측정 (종전: 실패 출력 0줄을 «변경 없음» 으로 보고 조용히 통과)
+[ "$(git rev-parse --is-inside-work-tree 2>/dev/null)" = "true" ] || exit 0
+# 이번 세션에서 수정된 파일 (staged + unstaged)
+if ! CHANGED=$(git diff --name-only HEAD 2>/dev/null && git diff --cached --name-only 2>/dev/null); then
+  echo "[check-infra-sync] [미측정] git diff 실패 — guide.txt-setup 갱신 여부를 확인하지 못함 (정상 아님)"
+  exit 0
+fi
 
 # plugins / hooks / scripts 변경 여부
 INFRA_CHANGED=false

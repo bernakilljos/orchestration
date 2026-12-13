@@ -1,0 +1,91 @@
+"""R375 b21c6162 (12-13 remaining-12 판정): 비Git·Git 조회 실패를 «변경 0 = 정상» 으로 오인하던 훅 2곳.
+
+pre-install-lock.sh:33 · check-infra-sync.sh:13 — 종전엔 git 명령이 실패해도 출력 0줄을 «미커밋 0 / 변경 없음» 으로 세어 통과.
+기대: Git 아님 = 해당 없음(통과) · Git 인데 조회 실패 = 미측정(정상으로 보지 않음) · 정상 Git = 기존 동작 그대로.
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+KIT = Path(__file__).resolve().parents[3]
+HOOKS = KIT / ".claude" / "hooks"
+BASH = shutil.which("bash")
+pytestmark = pytest.mark.skipif(not BASH or not shutil.which("git"), reason="bash·git 없음")
+
+
+def _run(hook: str, proj: Path, stdin: str = "") -> str:
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(proj))
+    for k in ("GIT_INDEX_FILE", "GIT_DIR", "GIT_WORK_TREE"):
+        env.pop(k, None)
+    r = subprocess.run([BASH, str(HOOKS / hook)], input=stdin.encode("utf-8"), cwd=str(proj),
+                       capture_output=True, timeout=60, env=env)
+    assert r.returncode == 0, r.stderr.decode("utf-8", "replace")
+    return r.stdout.decode("utf-8", "replace")
+
+
+def _git(proj: Path, *a):
+    subprocess.run(["git", "-C", str(proj), *a], check=True, capture_output=True, timeout=60)
+
+
+def _repo(tmp_path: Path) -> Path:
+    p = tmp_path / "kit"
+    (p / "plugins").mkdir(parents=True)
+    (p / ".claude" / "hooks").mkdir(parents=True)
+    (p / "README.md").write_text("x\n", encoding="utf-8")
+    _git(p, "init", "-q")
+    _git(p, "-c", "user.name=t", "-c", "user.email=t@t", "add", "-A")
+    _git(p, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "init")
+    return p
+
+
+def _break_index(p: Path):
+    (p / ".git" / "index").write_bytes(b"DIRC\x00\x00\x00\x02broken")   # 깨진 인덱스 → git status·diff --cached 실패
+
+
+INSTALL = json.dumps({"tool_input": {"command": "bash install.bat"}})
+
+
+def test_pre_install_lock_nongit_is_not_applicable(tmp_path):
+    p = tmp_path / "plain"
+    p.mkdir()
+    assert _run("pre-install-lock.sh", p, INSTALL).strip() == ""
+
+
+def test_pre_install_lock_clean_git_passes_and_dirty_blocks(tmp_path):
+    p = _repo(tmp_path)
+    assert _run("pre-install-lock.sh", p, INSTALL).strip() == ""
+    (p / "new.txt").write_text("y", encoding="utf-8")
+    out = _run("pre-install-lock.sh", p, INSTALL)
+    assert '"decision":"block"' in out and "uncommitted 변경 1 건" in out
+
+
+def test_pre_install_lock_git_status_failure_is_unmeasured_block(tmp_path):
+    p = _repo(tmp_path)
+    _break_index(p)
+    out = _run("pre-install-lock.sh", p, INSTALL)
+    assert '"decision":"block"' in out and "미측정" in out
+
+
+def test_check_infra_sync_nongit_is_silent(tmp_path):
+    p = tmp_path / "plain"
+    (p / "plugins").mkdir(parents=True)
+    assert _run("check-infra-sync.sh", p).strip() == ""
+
+
+def test_check_infra_sync_git_diff_failure_reports_unmeasured(tmp_path):
+    p = _repo(tmp_path)
+    _break_index(p)
+    assert "[미측정]" in _run("check-infra-sync.sh", p)
+
+
+def test_check_infra_sync_normal_warn_kept(tmp_path):
+    p = _repo(tmp_path)
+    (p / ".claude" / "hooks" / "h.sh").write_text("x", encoding="utf-8")
+    _git(p, "add", "-A")
+    assert "guide.txt-setup 미갱신" in _run("check-infra-sync.sh", p)

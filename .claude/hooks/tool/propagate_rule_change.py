@@ -46,7 +46,7 @@ def _contains(path: str, needle: bytes, deadline: float):
         keep = max(0, len(needle) - 1)
         tail, total = b"", 0
         while True:
-            if time.monotonic() > deadline:
+            if time.monotonic() >= deadline:  # 예산 0 = 즉시 소진 (Windows 시계 해상도 ~15.6ms 에서 > 는 같은 틱이면 거짓)
                 return None
             want = min(_CHUNK, _FILE_MAX_BYTES - total)
             if want <= 0:
@@ -182,7 +182,7 @@ def _matches(root: str, fpath: str, name: str, budget: float = None):
     _SCAN_ROOT[0] = os.path.abspath(root)  # 49차: 프로젝트 루트 아래 조상 경계 검사 기준
 
     def over():
-        return time.monotonic() > deadline
+        return time.monotonic() >= deadline   # 같은 틱(Windows ~15.6ms)에도 예산 0 은 소진으로
 
     for rel in ("CLAUDE.md", "guide.txt"):
         if over():

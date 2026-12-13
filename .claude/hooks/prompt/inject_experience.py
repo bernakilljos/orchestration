@@ -20,7 +20,7 @@ def _extract_keywords(text, top_n=5):
     words = re.findall(r"[가-힣]{2,}|[A-Za-z]{3,}", text or "")
     stop = {"있는", "없는", "이것", "저것", "그것", "되는", "하는", "해줘", "주세요",
             "입니다", "the", "and", "for", "with", "from", "that", "this"}
-    words = [w.lower() for w in words if w not in stop]
+    words = [w for w in (x.lower() for x in words) if w not in stop]   # 544b 반례: 대문자 시작 'The'·'With' 가 불용어를 빠져나가 무관 경험 통과
     seen = {}
     for w in words:
         seen[w] = seen.get(w, 0) + 1
@@ -48,13 +48,18 @@ def _find_experiences(keywords, top=3, current_project=None):
             have = {r[1] for r in c.execute("PRAGMA table_info(problem_solutions)")}
             fcol = "files_modified" if "files_modified" in have else "''"      # 83차: 옛 스키마(열 없음)도 빈 근거로 읽음
             ccol = "commands_run" if "commands_run" in have else "''"
+            # dfa14fe6 실측(12-13): 대체 PC 의 옛 스키마에 experience_type·apply_count 열이 없어 SELECT 가 OperationalError →
+            #   아래 except 가 삼켜 경험 주입이 늘 0건이었다 → save_solution 과 같은 열 유무 보정
+            ecol = "experience_type" if "experience_type" in have else "NULL"
+            acol = "COALESCE(apply_count, 0)" if "apply_count" in have else "0"
+            where = "WHERE (experience_type IS NULL OR experience_type NOT IN ('ARCHIVED','STALE'))" if "experience_type" in have else ""
             rows = c.execute(
-                "SELECT id, problem, solution, category, reusable_score, verified, hit_count, session_id, experience_type, "
-                f"COALESCE(apply_count, 0), {fcol}, {ccol} "
+                f"SELECT id, problem, solution, category, reusable_score, verified, hit_count, session_id, {ecol}, "
+                f"{acol}, {fcol}, {ccol} "
                 "FROM problem_solutions "
                 # 87차: 종전 (verified=1 OR score≥8) 이 자동 캡처 후보(verified=0 · score 5)를 빼 «후보 → 검증 → 재사용» 이 시작조차 안 됐다 →
                 #   보관·폐기만 빼고 전부 읽고 등급(experience_tier)·프로젝트 격리로 거른다
-                "WHERE (experience_type IS NULL OR experience_type NOT IN ('ARCHIVED','STALE'))"
+                + where
             ).fetchall()
     except Exception:
         return []

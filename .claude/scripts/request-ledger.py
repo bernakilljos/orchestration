@@ -133,11 +133,26 @@ class _Lock:
         return False
 
 
-def _parse(p: Path):
-    d = json.loads(p.read_text(encoding="utf-8"))
+def _parse(p: Path, lenient: bool = False):
+    # 02e1b556 퍼징(12-13): BOM·끝 NUL·비 UTF-8 바이트 하나로 읽기 실패 → prev.json 복구 → 그 뒤 항목 조용히 유실 + ID 재사용.
+    #   BOM·끝 NUL 은 내용 손상이 아니라 걷어낸다 · lenient = 디코딩 불가 바이트만 U+FFFD 로 바꿔 구조를 살림 (항목 유실보다 글자 손상)
+    raw = p.read_bytes()
+    text = raw.decode("utf-8-sig", errors="replace" if lenient else "strict").rstrip("\x00 \r\n\t")
+    d = json.loads(text)
     if not isinstance(d, dict) or not isinstance(d.get("requests", []), list):
         raise ValueError("원장 형식 아님")
     return d
+
+
+def _quarantine(p: Path) -> str:
+    """손상본 원 바이트 보관 (같은 폴더 · 덮어쓰지 않음) — 관대 읽기로 바뀐 글자도 원본에서 되찾을 수 있게."""
+    import time as _t
+    q = p.with_name(f"{p.stem}.corrupt-{_t.strftime('%Y%m%d-%H%M%S')}-{os.getpid()}{p.suffix}")
+    try:
+        q.write_bytes(p.read_bytes())
+        return q.name
+    except OSError as e:
+        return f"보관 실패({type(e).__name__})"
 
 
 def _load() -> dict:
@@ -152,10 +167,18 @@ def _load() -> dict:
             err = e
             import time as _t
             _t.sleep(0.05)
+    try:   # 02e1b556: prev.json 으로 가기 전에 현재본을 관대하게 — prev 뒤에 추가된 항목을 잃지 않게
+        d = _parse(LEDGER, lenient=True)
+        print(f"[ledger] 원장 읽기 실패({type(err).__name__}) → 디코딩 불가 바이트만 대체해 현재본으로 읽음 · 원본 보관 {_quarantine(LEDGER)}",
+              file=sys.stderr)
+        return d
+    except Exception:  # noqa: BLE001 — 구조까지 깨짐 → 종전대로 prev.json
+        pass
     if BACKUP.exists():
         try:
             d = _parse(BACKUP)
-            print(f"[ledger] 원장 읽기 실패({type(err).__name__}) → 직전 정상본 prev.json 으로 복구해 읽음", file=sys.stderr)
+            print(f"[ledger] 원장 읽기 실패({type(err).__name__}) → 직전 정상본 prev.json 으로 복구해 읽음 · 손상본 보관 {_quarantine(LEDGER)}",
+                  file=sys.stderr)
             return d
         except Exception:  # noqa: BLE001
             pass
@@ -269,14 +292,21 @@ def _save(data: dict) -> None:
         if LEDGER.exists():
             try:
                 before = _parse(LEDGER)
-            except Exception:  # noqa: BLE001 — 깨진 현재본은 비교 대상에서 빼고 prev.json 과 비교
-                before = _parse(BACKUP) if BACKUP.exists() else None
+            except Exception:  # noqa: BLE001 — 깨진 현재본: 관대 읽기 → 안 되면 prev.json 과 비교 (02e1b556 · _load 와 같은 순서)
+                try:
+                    before = _parse(LEDGER, lenient=True)
+                except Exception:  # noqa: BLE001
+                    before = _parse(BACKUP) if BACKUP.exists() else None
         probs = check_integrity(data, before)
         if probs:
             raise LedgerError("원장 저장 거부 — " + " · ".join(probs))
         body = json.dumps(data, ensure_ascii=False, indent=2)
+        try:
+            raw = body.encode("utf-8")
+        except UnicodeEncodeError:   # 02e1b556: 고립 서로게이트 → 저장 실패인데 fatal rc 0 이던 것 · ASCII 이스케이프(\ud800)는 유효 JSON
+            body = json.dumps(data, ensure_ascii=True, indent=2)
+            raw = body.encode("utf-8")
         json.loads(body)  # 쓰기 전 직렬화 결과 재확인
-        raw = body.encode("utf-8")
         _atomic_write(LEDGER, raw)
         try:  # 검사를 통과해 저장된 최신 정상본 = 복구본 (원장이 나중에 깨져도 0건 손실로 되살림)
             _atomic_write(BACKUP, raw)
@@ -392,6 +422,10 @@ def cmd_add(desc: str, session: str = "", idempotency_window_h: int = 24) -> int
     #   Claude Code 가 Bash 도구에 주는 CLAUDE_CODE_SESSION_ID = Stop 입력 session_id 와 같은 값 → 빠지면 이것으로 채운다.
     if not session:
         session = os.environ.get("CLAUDE_CODE_SESSION_ID", "").strip()
+    # 02e1b556 퍼징(12-13): 고립 서로게이트가 든 설명 → 멱등 키 계산(encode)에서 예외 → fatal rc 0 (저장 안 됨인데 성공으로 보임)
+    #   → 입력 경계에서 인코딩 불가 문자만 U+FFFD 로 (나머지 글자는 그대로)
+    desc = (desc or "").encode("utf-8", "surrogatepass").decode("utf-8", "replace")
+    session = (session or "").encode("utf-8", "surrogatepass").decode("utf-8", "replace")
     data = _load()
     if not data:
         data = {

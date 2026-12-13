@@ -78,10 +78,14 @@ def run(ctx):
                 c.execute("ALTER TABLE problem_solutions ADD COLUMN hit_count INTEGER DEFAULT 0")
             if "last_hit_ts" not in cols:
                 c.execute("ALTER TABLE problem_solutions ADD COLUMN last_hit_ts TIMESTAMP")
+            # dfa14fe6 실측(12-13): 옛 스키마(experience_type·apply_count 없음)에서 SELECT 실패 → 재사용 카탈로그 0건 · 열 유무 보정
+            acol = "COALESCE(apply_count, 0)" if "apply_count" in cols else "0"
+            ecol = "experience_type" if "experience_type" in cols else "NULL"
+            ewhere = " AND (experience_type IS NULL OR experience_type NOT IN ('ARCHIVED','STALE'))" if "experience_type" in cols else ""
             sol_rows = c.execute(
-                f"SELECT id, category, problem, solution, files_modified, reusable_score, verified, commands_run, COALESCE(apply_count, 0), "
-                f"session_id, experience_type FROM problem_solutions WHERE ({like2}) "
-                "AND (experience_type IS NULL OR experience_type NOT IN ('ARCHIVED','STALE')) ORDER BY reusable_score DESC, ts DESC LIMIT 12",
+                f"SELECT id, category, problem, solution, files_modified, reusable_score, verified, commands_run, {acol}, "
+                f"session_id, {ecol} FROM problem_solutions WHERE ({like2})"
+                f"{ewhere} ORDER BY reusable_score DESC, ts DESC LIMIT 12",
                 params2,
             ).fetchall()
             # 87차: 등급 정본(experience_tier) 하나로 — 경험 주입·search·promote 와 같은 계약 (검증 = 근거 + 독립 성공 기록 ·

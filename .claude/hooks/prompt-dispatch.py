@@ -230,8 +230,11 @@ def main(argv) -> int:
     if debug:
         out_bytes = json.dumps(texts, ensure_ascii=False).encode("utf-8")
     else:
-        pieces = [t.strip("\r\n") for t in texts.values()]
-        joined = _dedupe_session("\n\n".join(p for p in pieces if p), ctx)
+        # 544b 반례: 필수 훅 출력(실패 표시 포함)은 중복 제거 밖 — 20분 안 반복 실패가 «같은 문단» 으로 지워지면 필수 근거 누락
+        #   출력 순서(HOOKS 순서)는 그대로 · 보조 훅 출력만 훅 단위로 줄인다
+        pieces = [(t.strip("\r\n") if n in REQUIRED_HOOKS else _dedupe_session(t.strip("\r\n"), ctx))
+                  for n, t in texts.items() if t]
+        joined = "\n\n".join(p for p in pieces if p)
         obj: dict = {}
         for k, vs in extras.items():
             obj[k] = "\n\n".join(str(v) for v in vs) if k == "systemMessage" else vs[-1]

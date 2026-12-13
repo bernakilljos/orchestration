@@ -437,7 +437,7 @@ def update(mutate, label: str = "?", intent: dict | None = None) -> bool:
             tmp = OUT.with_name(f"{OUT.name}.tmp.{os.getpid()}")
             try:
                 tmp.write_text(new, encoding="utf-8")
-            except OSError as e:                       # 00470769: 디스크·권한 실패도 의도 보존 + 명시 실패
+            except (OSError, UnicodeError) as e:       # 00470769: 디스크·권한 실패도 의도 보존 + 명시 실패 · 02e1b556: 고립 서로게이트(인코딩 실패)도 — 종전 fatal rc 0 + 임시 파일 잔존
                 tmp.unlink(missing_ok=True)
                 print(f"[next-actions] 임시 파일 쓰기 실패 — 갱신 건너뜀: {e}", file=sys.stderr)
                 return _fail(f"임시 파일 쓰기 실패({type(e).__name__})")

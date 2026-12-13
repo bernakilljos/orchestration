@@ -28,13 +28,17 @@ if [ -f "$LOCK_FILE" ]; then
 fi
 
 # 2. git uncommitted 변경 있음?
-if [ -z "$BLOCK_REASON" ] && command -v git >/dev/null 2>&1; then
-  cd "$PROJECT" 2>/dev/null && {
-    UNCOMMIT="$(git status --porcelain 2>/dev/null | wc -l | tr -d '[:space:]')"
+# R375 b21c6162: Git 아닌 kit = 해당 없음(통과) · Git 인데 상태 조회 실패 = 미측정 → 정상으로 보지 않고 차단 (종전: 실패 출력 0줄을 «변경 0» 으로 셈)
+if [ -z "$BLOCK_REASON" ] && command -v git >/dev/null 2>&1 && cd "$PROJECT" 2>/dev/null \
+   && [ "$(git rev-parse --is-inside-work-tree 2>/dev/null)" = "true" ]; then
+  if ST="$(git status --porcelain 2>/dev/null)"; then
+    UNCOMMIT="$(printf '%s' "$ST" | grep -c . | tr -d '[:space:]')"
     if [ "$UNCOMMIT" -gt 0 ] 2>/dev/null; then
       BLOCK_REASON="uncommitted 변경 $UNCOMMIT 건 (git status --porcelain)"
     fi
-  }
+  else
+    BLOCK_REASON="git status 실패 — 미커밋 여부 미측정 (정상으로 보지 않음)"
+  fi
 fi
 
 if [ -n "$BLOCK_REASON" ]; then
