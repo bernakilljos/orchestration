@@ -21,6 +21,7 @@ def run(mode: str) -> dict:
     p = subprocess.Popen([sys.executable, "-X", "utf8", str(KIT / ".claude/scripts/capture-browser-errors.py"), url, "--timeout", "20"],
                          cwd=str(KIT), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=flags)
     seen = {}
+    obs_miss = []
     t0 = time.time()
     while time.time() - t0 < 15:               # 브라우저 자손이 뜰 때까지 관찰
         try:
@@ -28,7 +29,7 @@ def run(mode: str) -> dict:
                 try:
                     seen[c.pid] = (c.create_time(), c.name())
                 except psutil.Error:
-                    pass
+                    obs_miss.append(c.pid)            # 65deb937-10: 관측 누락 = 기록 (UNKNOWN 근거)
         except psutil.Error:
             break
         if any("chrome" in n for _, n in seen.values()) and time.time() - t0 > 3:
@@ -48,24 +49,31 @@ def run(mode: str) -> dict:
     survivors = []
     for t in (2, 10):
         time.sleep(t if t == 2 else 8)
-        alive = []
+        alive, unknown = [], []
         for pid, (ct, name) in seen.items():
             try:
                 q = psutil.Process(pid)
                 if abs(q.create_time() - ct) < 0.01:
                     alive.append({"pid": pid, "name": name})
-            except psutil.Error:
-                pass
-        survivors.append({"after_s": t, "alive": alive})
+            except psutil.NoSuchProcess:
+                pass                                   # 확인된 종료
+            except psutil.Error as e:                  # 65deb937-10: AccessDenied 등 = 종료로 간주 X → UNKNOWN
+                unknown.append({"pid": pid, "name": name, "why": type(e).__name__})
+        survivors.append({"after_s": t, "alive": alive, "unknown": unknown})
     cleaned = 0
     for a in survivors[-1]["alive"]:            # 이 실측이 만든 자손만 정리
         try:
-            psutil.Process(a["pid"]).kill()
+            q = psutil.Process(a["pid"])
+            if abs(q.create_time() - seen[a["pid"]][0]) >= 0.01:   # 65deb937-10: 정리 직전 PID 생성 시각 재확인 (재사용 PID = 남의 프로세스)
+                continue
+            q.kill()
             cleaned += 1
         except psutil.Error:
             pass
     return {"mode": mode, "rc": rc, "observed": len(seen),
-            "kinds": sorted({n for _, n in seen.values()}), "survivors": survivors, "cleaned_by_measure": cleaned}
+            "kinds": sorted({n for _, n in seen.values()}), "survivors": survivors, "cleaned_by_measure": cleaned,
+            "observation_missed": len(set(obs_miss)),
+            "verdict": "UNKNOWN" if (obs_miss or any(s["unknown"] for s in survivors)) else ("회수 0 잔존" if not survivors[-1]["alive"] else "잔존 있음")}
 
 
 res = [run("parent_kill"), run("ctrl_break")]

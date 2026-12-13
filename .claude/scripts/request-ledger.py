@@ -177,7 +177,16 @@ def _load() -> dict:
     if BACKUP.exists():
         try:
             d = _parse(BACKUP)
-            print(f"[ledger] 원장 읽기 실패({type(err).__name__}) → 직전 정상본 prev.json 으로 복구해 읽음 · 손상본 보관 {_quarantine(LEDGER)}",
+            # 65deb937-7: 복구 범위 = prev.json 시점까지 · 손상본에 남은 ID 중 복구본에 없는 것 = 유실 가능 (보고 · 손상본은 보관)
+            try:
+                raw_ids = set(re.findall(r'"id"\s*:\s*"(R\d+)"', LEDGER.read_text(encoding="utf-8", errors="replace")))
+            except OSError:
+                raw_ids = set()
+            have = {str(r.get("id")) for r in (d.get("requests") or []) if isinstance(r, dict)}
+            lost = sorted(raw_ids - have, key=lambda x: int(x[1:]))
+            print(f"[ledger] 원장 읽기 실패({type(err).__name__}) → 직전 정상본 prev.json 으로 복구해 읽음 · 손상본 보관 {_quarantine(LEDGER)}"
+                  + (f" · 유실 가능 {len(lost)}건 (손상본에만 있음: {', '.join(lost[:20])})" if lost else
+                     " · 손상본에서 읽히는 ID 중 유실 없음(손상본이 ID 를 못 보이면 [UNKNOWN])"),
                   file=sys.stderr)
             return d
         except Exception:  # noqa: BLE001
@@ -1625,13 +1634,15 @@ def _claimed_by_other(st: dict, cid: str, sid: str) -> bool:
     # 4de34d67-1: 그 후보의 배정이 claim 뒤에 실제로 끝났으면(dispatch-end) 종료된 작업 → 후보에서 빼지 않음
     try:
         cat = datetime.fromisoformat(str((st.get("claims") or {}).get(cid) or o.get("at")))
-        gens = set()                               # 331d576a-2: claim 소유 세션이 claim 뒤 시작한 배정(generation)의 end 만 해제
+        # 331d576a-2 · 65deb937-2: claim 소유 세션이 claim **뒤**(같은 초 = 순서 모름 → 해제 X) 시작한 generation 의
+        #   종료 = 소유자 본인 또는 그 generation token 위임(by_token · 실행자 sid 는 달라도 됨)
+        gens = set()
         for e in _dispatch_events():
-            if e.get("cid") != cid or e.get("sid") != o["sid"]:
+            if e.get("cid") != cid or not e.get("gen"):
                 continue
-            if e.get("event") == "start" and datetime.fromisoformat(str(e.get("at"))) >= cat:
-                gens.add(e.get("gen") or "")
-            elif e.get("event") == "end" and (e.get("gen") or "") in gens:
+            if e.get("event") == "start" and e.get("sid") == o["sid"] and datetime.fromisoformat(str(e.get("at"))) > cat:
+                gens.add(e["gen"])
+            elif e.get("event") == "end" and e["gen"] in gens and (e.get("sid") == o["sid"] or e.get("by_token")):
                 return False
     except (ValueError, TypeError):
         pass
@@ -1840,12 +1851,16 @@ def _review_commit_ts(rid: str, key: str = "") -> float:
     들어간 줄이 바뀐 마지막 커밋 (다른 후보 판정이 와도 이 후보 판정 대기는 유지 · 331d576a-1) · 모름 = 0."""
     import subprocess
     try:
-        g = ["-G", re.escape(key[:8])] if key else []
+        k = re.escape(key[:8])
+        v = r"(changes_requested|partial|accepted|approved|rejected|부분 인정|보완 요청)"
+        g = ["-G", rf"{k}.*{v}|{v}.*{k}"] if key else []   # 65deb937-1: 단순 언급 X · 그 key 가 든 판정 줄만
         r = subprocess.run(["git", "-C", str(ROOT), "log", "-1", "--format=%ct", *g, "--", f".ai-collab/reviews/{rid}.md"],
                            capture_output=True, text=True, timeout=15)
+        if r.returncode != 0:
+            return -1.0                                     # 조회 실패 = UNKNOWN (판정 대기로 숨기지 않음)
         return float(r.stdout.strip() or 0)
     except (OSError, ValueError, subprocess.SubprocessError):
-        return 0.0
+        return -1.0
 
 
 def dispatch_review_wait(events: list | None = None) -> set:
@@ -1863,7 +1878,7 @@ def dispatch_review_wait(events: list | None = None) -> set:
         key = re.split(r"[@#]", cid, 1)[1] if re.search(r"[@#]", cid) else ""
         rts.setdefault(cid, _review_commit_ts(rid, key))     # 331d576a-1: 그 후보 판정 식별자가 바뀐 마지막 검토 커밋
         try:
-            if rts[cid] and datetime.fromisoformat(str(e["at"])).timestamp() > rts[cid]:
+            if rts[cid] > 0 and datetime.fromisoformat(str(e["at"])).timestamp() > rts[cid]:
                 out.add(cid)
         except (ValueError, TypeError, KeyError):
             continue
@@ -1904,6 +1919,9 @@ def _cmd_dispatch_locked(op: str, cid: str, agent: str, lane: str, result: str, 
                 print(f"[ledger] {cid} 고비용 신규 배정 거부 — 메모리 {ms} · 사용량 {us} (UNKNOWN 은 여유 아님 · 재측정 또는 --lane read)",
                       file=sys.stderr)
                 return 5
+        if not sid:                                 # 65deb937-1: 소유 세션을 모르는 배정 = 소유권 검증 불가
+            print("[ledger] dispatch-start 거부 — 세션 ID(CLAUDE_CODE_SESSION_ID) 없음", file=sys.stderr)
+            return 2
         import uuid
         gen = uuid.uuid4().hex[:12]                 # fencing token (generation) — beat/end 는 이 배정의 소유자만
         if not _dispatch_append({"event": "start", "cid": cid, "agent": agent.strip()[:120], "lane": lane or "dev", "gen": gen}):
@@ -1917,10 +1935,19 @@ def _cmd_dispatch_locked(op: str, cid: str, agent: str, lane: str, result: str, 
         print(f"[ledger] {cid} 열린 배정 없음 — {op} 거부 (만료면 dispatch-start 로 재배정)", file=sys.stderr)
         return 3
     own = run[cid]
-    if own.get("sid") != sid and not (token and token == own.get("gen")):
-        print(f"[ledger] {cid} 소유권 불일치 — 다른 세션 배정({own.get('agent')}) · --token 없이 {op} 거부", file=sys.stderr)
+    # 65deb937-1: generation 필수 · 명시 token 은 불일치면 무조건 거부(같은 세션이어도) · 빈 sid 는 소유자로 인정 X
+    if not own.get("gen"):
+        print(f"[ledger] {cid} 배정 generation 없음(옛 형식) — {op} 거부 · dispatch-start 로 재배정", file=sys.stderr)
         return 3
-    base = {"cid": cid, "agent": own.get("agent"), "lane": own.get("lane"), "gen": own.get("gen") or ""}
+    if token and token != own["gen"]:
+        print(f"[ledger] {cid} token 불일치 — 다른(옛) 배정의 {op} 거부", file=sys.stderr)
+        return 3
+    by_token = bool(token)
+    if not by_token and (not sid or own.get("sid") != sid):
+        print(f"[ledger] {cid} 소유권 불일치(세션 {'없음' if not sid else '다름'}) — --token 없이 {op} 거부", file=sys.stderr)
+        return 3
+    base = {"cid": cid, "agent": own.get("agent"), "lane": own.get("lane"), "gen": own["gen"],
+            "owner_sid": own.get("sid") or "", "by_token": by_token}           # 65deb937-2: 배정 소유자와 실행자(sid) 구분 기록
     ok = _dispatch_append({"event": "beat", **base} if op == "beat" else
                           {"event": "end", **base, "result": result, "evidence": evidence.strip()[:300]})
     if not ok:
@@ -1931,13 +1958,20 @@ def _cmd_dispatch_locked(op: str, cid: str, agent: str, lane: str, result: str, 
 
 def _valid_done_count(events: list | None = None) -> int:
     """331d576a-6: 진척 = 유효한 고유 배정 완료 수 — 같은 세션이 연 배정(start gen)의 첫 end done 만 (중복·무권한·stale end 제외)."""
-    starts, done = {}, set()
+    # 65deb937-6: 상태 전이 replay — 후보별 현재 열린 generation 의 **첫 terminal** 만 · failed/cancelled 뒤 done X ·
+    #   새 generation 이 열린 뒤 옛 generation end X · 소유자 본인 또는 token 위임 end 만
+    open_gen, owner, done = {}, {}, set()
     for e in events if events is not None else _dispatch_events():
-        g = e.get("gen") or ""
-        if e.get("event") == "start" and g:
-            starts[(e.get("cid"), g)] = e.get("sid")
-        elif e.get("event") == "end" and e.get("result") == "done" and g and starts.get((e.get("cid"), g)) == e.get("sid"):
-            done.add((e.get("cid"), g))
+        cid, g = e.get("cid"), e.get("gen") or ""
+        if not g:
+            continue
+        if e.get("event") == "start":
+            open_gen[cid], owner[(cid, g)] = g, e.get("sid")
+        elif e.get("event") == "end" and open_gen.get(cid) == g:
+            if e.get("sid") == owner.get((cid, g)) or e.get("by_token"):
+                open_gen.pop(cid, None)                      # 첫 terminal 로 닫힘
+                if e.get("result") == "done":
+                    done.add((cid, g))
     return len(done)
 
 

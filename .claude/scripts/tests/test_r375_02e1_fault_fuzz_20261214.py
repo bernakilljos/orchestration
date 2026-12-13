@@ -138,8 +138,8 @@ class TestBoundedSessionTimeout:
         content = led.read_text(encoding="utf-8")
         data = json.loads(content)
         assert len(data["requests"]) == 1, f"{case} 건수 {len(data['requests'])}"          # 331d576a-7: 정확한 건수
-        got = data["requests"][0]["desc"]
-        assert got and (desc_input.startswith(got) or got in (desc_input, desc_input.strip())) or desc_input.strip() == "", case  # 내용 보존(긴 입력은 앞부분 절단만 허용)
+        # 65deb937-7: 정확한 계약 = 서로게이트만 대체 · 그 외 정규화 없음 · 200자 절단 (request-ledger cmd_add «desc[:200]»)
+        assert data["requests"][0]["desc"] == desc_input[:200], case
 
 
 class TestProcLockMechanism:
@@ -234,11 +234,30 @@ class TestConcurrencyAndCorruption331d:
         st = proj / ".claude" / "state"
         assert _run_ledger(proj, "add", "손상 전 항목").returncode == 0
         assert _run_ledger(proj, "add", "손상 전 항목 2").returncode == 0
-        (st / "request-ledger.json").write_text("{broken", encoding="utf-8")       # 현재 원장 손상 (재시작 = 새 프로세스)
+        cur = (st / "request-ledger.json").read_text(encoding="utf-8")
+        (st / "request-ledger.json").write_text(cur[:len(cur) // 2], encoding="utf-8")   # 현재 원장 절반 잘림(구조 손상 · ID 일부 보임)
         r = _run_ledger(proj, "add", "손상 후 항목")
-        assert r.returncode == 0 and "복구" in (r.stdout + r.stderr)
+        msg = r.stdout + r.stderr
+        assert r.returncode == 0 and "복구" in msg
         descs = [x["desc"] for x in json.loads((st / "request-ledger.json").read_text(encoding="utf-8"))["requests"]]
-        assert descs[-1] == "손상 후 항목" and "손상 전 항목" in descs
+        # 65deb937-7: 복구 범위 = prev.json (매 저장 뒤 정상본 사본 · 실측: 두 항목 모두 포함) → 정확한 목록 · 유실 없음 보고
+        assert descs == ["손상 전 항목", "손상 전 항목 2", "손상 후 항목"], descs
+        assert "유실 없음" in msg and "유실 가능" not in msg, msg
+
+    def test_prev_older_than_current_reports_loss(self, proj):
+        """prev.json 이 현재본보다 옛 판(마지막 항목 없음)인 채 현재본이 깨지면 = 그 항목은 유실 가능으로 **보고** (조용한 유실 X)."""
+        st = proj / ".claude" / "state"
+        assert _run_ledger(proj, "add", "항목 하나").returncode == 0
+        prev_old = (st / "request-ledger.prev.json").read_text(encoding="utf-8")
+        assert _run_ledger(proj, "add", "항목 둘").returncode == 0
+        (st / "request-ledger.prev.json").write_text(prev_old, encoding="utf-8")     # prev 를 한 단계 옛 판으로
+        cur = (st / "request-ledger.json").read_text(encoding="utf-8")
+        (st / "request-ledger.json").write_text(cur[:len(cur) * 3 // 4], encoding="utf-8")
+        r = _run_ledger(proj, "add", "항목 셋")
+        msg = r.stdout + r.stderr
+        descs = [x["desc"] for x in json.loads((st / "request-ledger.json").read_text(encoding="utf-8"))["requests"]]
+        assert r.returncode == 0 and "항목 둘" not in descs
+        assert "유실 가능 1건" in msg and "R2" in msg, msg
         assert list(st.glob("request-ledger.corrupt-*.json"))                     # 손상본 보관 (삭제 X)
 
 

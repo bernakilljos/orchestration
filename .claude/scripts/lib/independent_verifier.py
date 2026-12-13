@@ -1888,8 +1888,8 @@ def _gate_cpu_budget() -> tuple:
     def _pol_num(key: str, default: float, lo: float, hi: float) -> float:
         try:
             v = float(pol.get(key, default))
-            return v if (v == v and lo < v <= hi) else default   # NaN·범위 밖 = 기본
-        except (TypeError, ValueError):
+            return v if (math.isfinite(v) and lo < v <= hi) else default   # NaN·무한·범위 밖 = 기본
+        except (TypeError, ValueError, OverflowError):                     # 65deb937-5: 거대 정수 등 OverflowError
             return default
 
     def _fallback(why: str) -> tuple:
@@ -1917,7 +1917,8 @@ def _gate_cpu_budget() -> tuple:
     except Exception as e:  # noqa: BLE001
         return _fallback(f"CPU 목표 정책 읽기 실패({type(e).__name__})")
     n = int(avail * max(0.0, target - load) / 100)
-    return n, f"step-1 (동적) 스레드 {avail} · 목표 {target:g}% · 현재 부하 {load:.0f}% → {n}"
+    # 65deb937-5: 사용 가능 스레드 = cpu_count·affinity 만 · OS CPU quota(Job object 한도·cgroup) 는 미측정 = [UNKNOWN] 명시
+    return n, f"step-1 (동적) 스레드 {avail} · 목표 {target:g}% · 현재 부하 {load:.0f}% → {n} · CPU quota [UNKNOWN 미측정]"
 
 
 GATE_WORKER_MIN_SAMPLES = 3      # 이보다 적은 이력 = «표본 부족» → 보수값 (12-14 실측은 1회뿐)
@@ -2153,17 +2154,25 @@ def _gate_other_reserved() -> tuple:
     return tot, (f"다른 게이트 예약 {tot}" if tot else "")
 
 
-def _gate_reserve(workers: int) -> None:
+def _gate_reserve(workers: int) -> bool:
+    """예약 기록 — 성공 True · 실패 False (65deb937-12: 실패를 삼키고 미예약 실행하던 것 제거 · 호출자가 실행 안 함).
+    예약 파일 손상 = 원본을 덮어쓰지 않고 .corrupt-<시각> 으로 보존한 뒤 새 표로."""
     if not _gate_resv_enabled():
-        return
+        return True
     try:
         import psutil as _ps
-        d = _gate_resv_load()
+        d = _gate_resv_load(strict=True)
+        if d is None:
+            f = _gate_resv_file()
+            os.replace(f, f.with_name(f"{f.name}.corrupt-{__import__('time').strftime('%Y%m%d%H%M%S')}-{os.getpid()}"))
+            d = {}
         d[str(os.getpid())] = {"pid": os.getpid(), "ct": _ps.Process().create_time(), "workers": int(workers),
                                "at": __import__("time").strftime("%Y-%m-%dT%H:%M:%S%z")}
         _gate_resv_save(d)
-    except Exception as e:  # noqa: BLE001 — 예약 실패는 게이트를 막지 않음(기록만)
-        print(f"[regression-gate] 일꾼 예약 기록 실패: {type(e).__name__}", file=sys.stderr)
+        return True
+    except Exception as e:  # noqa: BLE001
+        print(f"[regression-gate] 일꾼 예약 기록 실패: {type(e).__name__} — 실행 안 함", file=sys.stderr)
+        return False
 
 
 def _gate_release() -> None:
@@ -2178,18 +2187,34 @@ def _gate_release() -> None:
         pass
 
 
-def _gate_admit_and_reserve(cwd: Path, tests: List[str]) -> int:
-    """331d576a-12: 일꾼 수 판정 + 예약을 같은 잠금 안에서 · 직렬도 자원 사용(1) 예약 · 잠금 실패 = 직렬 + 사유 (UNKNOWN)."""
+def _gate_admit_and_reserve(cwd: Path, tests: List[str]):
+    """331d576a-12 · 65deb937-12: 일꾼 수 판정 + 예약을 같은 잠금 안에서 · 직렬도 1 예약 ·
+    다른 예약이 예산을 다 썼으면 잠금을 풀고 대기 후 재판정 (직렬로 끼어들어 초과 X) ·
+    잠금 실패·예약 실패·대기 시간 초과 = None (실행 안 함 · 미예약 실행 금지). 대기 상한 ORCH_GATE_RESV_WAIT_SEC (기본 1800)."""
     if not _gate_resv_enabled():
         return _gate_workers(cwd, tests)
+    import time as _t
     try:
-        with _GateResvLock():
-            w = _gate_workers(cwd, tests)
-            _gate_reserve(w if w else 1)
-            return w
-    except (TimeoutError, OSError) as e:
-        _LAST_GATE_WORKERS["why"] = f"[UNKNOWN] 예약 잠금 실패({type(e).__name__}) → 직렬"
-        return 0
+        wait_max = float(os.environ.get("ORCH_GATE_RESV_WAIT_SEC", "1800"))
+        if not math.isfinite(wait_max) or wait_max < 0:
+            wait_max = 1800.0
+    except ValueError:
+        wait_max = 1800.0
+    t0 = _t.time()
+    while True:
+        try:
+            with _GateResvLock():
+                _LAST_GATE_WORKERS.pop("wait_for_others", None)
+                w = _gate_workers(cwd, tests)
+                if not _LAST_GATE_WORKERS.get("wait_for_others"):
+                    return w if _gate_reserve(w if w else 1) else None
+        except (TimeoutError, OSError) as e:
+            _LAST_GATE_WORKERS["why"] = f"[UNKNOWN] 예약 잠금 실패({type(e).__name__}) — 실행 안 함"
+            return None
+        if _t.time() - t0 > wait_max:
+            _LAST_GATE_WORKERS["why"] = f"다른 게이트 예약 대기 {wait_max:.0f}초 초과 — 실행 안 함"
+            return None
+        _t.sleep(1.0)
 
 
 def _gate_workers(cwd: Path, tests: List[str]) -> int:
@@ -2247,8 +2272,11 @@ def _gate_workers(cwd: Path, tests: List[str]) -> int:
     elif other:
         want -= other
         cpu_why += f" · {ow} → {want}"
+        if want < 1:                                      # 65deb937-12: 남은 예산 0 = 직렬 실행도 초과 → 대기 (실행 X)
+            _LAST_GATE_WORKERS["wait_for_others"] = True
+            return _gw(0, f"다른 세션 예약이 예산을 다 씀 — 대기 ({cpu_why})")
         if want < 2:
-            return _gw(0, f"다른 세션 예약으로 일꾼 부족 ({cpu_why})")
+            return _gw(0, f"다른 세션 예약으로 일꾼 부족 → 직렬 1 ({cpu_why})")
     elif ow:
         cpu_why += f" · {ow}"
     n_ = _gw(want, "")
@@ -2281,6 +2309,8 @@ def _pytest_failures(cwd: Path, tests: List[str], timeout: int, nopyc: bool = Fa
         env.update(fresh_source_env(cwd))
     env.pop("CLAUDE_PROJECT_DIR", None)   # 기준선 사본(worktree)에서 시험이 자기 위치를 ROOT 로 쓰게
     workers = _gate_admit_and_reserve(Path(cwd), tests)
+    if workers is None:                               # 65deb937-12: 미예약 실행 금지 → 실행 오류로 보고 (통과로 보지 않음)
+        return set(), f"[regression-gate] 실행 안 함 — {_LAST_GATE_WORKERS.get('why')}", 3
     if workers:
         print(f"[regression-gate] 동시 {workers}개로 실행 (파일 단위 · 직렬로 돌리려면 ORCA_GATE_WORKERS=0)", file=sys.stderr)
     else:

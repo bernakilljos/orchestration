@@ -1,0 +1,335 @@
+[
+ {
+  "scenario": "normal",
+  "M": 4,
+  "N": 300,
+  "calls": 1200,
+  "result_counts": {
+   "ok": 1060,
+   "spooled": 140
+  },
+  "accepted": 1200,
+  "rows": 1200,
+  "distinct": 1200,
+  "duplicates": 0,
+  "lost": 0,
+  "order_inversions": 29,
+  "spool_peak_files": 3,
+  "spool_after": {
+   "json": 0,
+   "ordered": 0,
+   "intake": 0,
+   "inflight": 0,
+   "held": 0,
+   "failed": 0,
+   "unknown": 0
+  },
+  "blocked_streams": [],
+  "drain_status": [
+   "empty"
+  ],
+  "write_s": 36.62,
+  "drain_s": 0.0,
+  "lat_ms_p50": 31.3,
+  "lat_ms_p95": 517.7,
+  "lat_ms_max": 587.8,
+  "tmp": "C:\\Users\\ja205\\AppData\\Local\\Temp\\orch476974b7_8xgyoe94",
+  "run": 1
+ },
+ {
+  "scenario": "normal",
+  "M": 4,
+  "N": 300,
+  "calls": 1200,
+  "result_counts": {
+   "ok": 1092,
+   "spooled": 108
+  },
+  "accepted": 1200,
+  "rows": 1200,
+  "distinct": 1200,
+  "duplicates": 0,
+  "lost": 0,
+  "order_inversions": 18,
+  "spool_peak_files": 4,
+  "spool_after": {
+   "json": 0,
+   "ordered": 0,
+   "intake": 0,
+   "inflight": 0,
+   "held": 0,
+   "failed": 0,
+   "unknown": 0
+  },
+  "blocked_streams": [],
+  "drain_status": [
+   "empty"
+  ],
+  "write_s": 30.74,
+  "drain_s": 0.0,
+  "lat_ms_p50": 24.5,
+  "lat_ms_p95": 512.7,
+  "lat_ms_max": 583.4,
+  "tmp": "C:\\Users\\ja205\\AppData\\Local\\Temp\\orch476974b7_et8wi1a4",
+  "run": 2
+ },
+ {
+  "scenario": "normal",
+  "M": 4,
+  "N": 300,
+  "calls": 1200,
+  "result_counts": {
+   "ok": 1105,
+   "spooled": 95
+  },
+  "accepted": 1200,
+  "rows": 1200,
+  "distinct": 1200,
+  "duplicates": 0,
+  "lost": 0,
+  "order_inversions": 23,
+  "spool_peak_files": 3,
+  "spool_after": {
+   "json": 0,
+   "ordered": 0,
+   "intake": 0,
+   "inflight": 0,
+   "held": 0,
+   "failed": 0,
+   "unknown": 0
+  },
+  "blocked_streams": [],
+  "drain_status": [
+   "empty"
+  ],
+  "write_s": 30.45,
+  "drain_s": 0.0,
+  "lat_ms_p50": 23.1,
+  "lat_ms_p95": 509.8,
+  "lat_ms_max": 612.5,
+  "tmp": "C:\\Users\\ja205\\AppData\\Local\\Temp\\orch476974b7_xfpwgjct",
+  "run": 3
+ },
+ {
+  "scenario": "contended",
+  "M": 4,
+  "N": 300,
+  "calls": 1200,
+  "result_counts": {
+   "ok": 1020,
+   "spooled": 180
+  },
+  "accepted": 1200,
+  "rows": 1200,
+  "distinct": 1200,
+  "duplicates": 0,
+  "lost": 0,
+  "order_inversions": 33,
+  "spool_peak_files": 8,
+  "spool_after": {
+   "json": 0,
+   "ordered": 0,
+   "intake": 0,
+   "inflight": 0,
+   "held": 0,
+   "failed": 0,
+   "unknown": 0
+  },
+  "blocked_streams": [],
+  "drain_status": [
+   "empty"
+  ],
+  "write_s": 43.85,
+  "drain_s": 0.0,
+  "lat_ms_p50": 32.6,
+  "lat_ms_p95": 515.7,
+  "lat_ms_max": 742.0,
+  "tmp": "C:\\Users\\ja205\\AppData\\Local\\Temp\\orch476974b7_hkjmlcnx",
+  "run": 1
+ },
+ {
+  "scenario": "contended",
+  "M": 4,
+  "N": 300,
+  "calls": 1200,
+  "result_counts": {
+   "ok": 1036,
+   "spooled": 164
+  },
+  "accepted": 1200,
+  "rows": 1200,
+  "distinct": 1200,
+  "duplicates": 0,
+  "lost": 0,
+  "order_inversions": 24,
+  "spool_peak_files": 2,
+  "spool_after": {
+   "json": 0,
+   "ordered": 0,
+   "intake": 0,
+   "inflight": 0,
+   "held": 0,
+   "failed": 0,
+   "unknown": 0
+  },
+  "blocked_streams": [],
+  "drain_status": [
+   "empty"
+  ],
+  "write_s": 43.18,
+  "drain_s": 0.0,
+  "lat_ms_p50": 31.3,
+  "lat_ms_p95": 517.3,
+  "lat_ms_max": 644.5,
+  "tmp": "C:\\Users\\ja205\\AppData\\Local\\Temp\\orch476974b7_l663rqy9",
+  "run": 2
+ },
+ {
+  "scenario": "contended",
+  "M": 4,
+  "N": 300,
+  "calls": 1200,
+  "result_counts": {
+   "ok": 1019,
+   "spooled": 181
+  },
+  "accepted": 1200,
+  "rows": 1200,
+  "distinct": 1200,
+  "duplicates": 0,
+  "lost": 0,
+  "order_inversions": 31,
+  "spool_peak_files": 3,
+  "spool_after": {
+   "json": 0,
+   "ordered": 0,
+   "intake": 0,
+   "inflight": 0,
+   "held": 0,
+   "failed": 0,
+   "unknown": 0
+  },
+  "blocked_streams": [],
+  "drain_status": [
+   "empty"
+  ],
+  "write_s": 42.86,
+  "drain_s": 0.0,
+  "lat_ms_p50": 31.9,
+  "lat_ms_p95": 516.3,
+  "lat_ms_max": 706.8,
+  "tmp": "C:\\Users\\ja205\\AppData\\Local\\Temp\\orch476974b7_7bj72m11",
+  "run": 3
+ },
+ {
+  "scenario": "ordered",
+  "M": 4,
+  "N": 300,
+  "calls": 1200,
+  "result_counts": {
+   "ok": 98,
+   "spooled": 1102
+  },
+  "accepted": 1200,
+  "rows": 1200,
+  "distinct": 1200,
+  "duplicates": 0,
+  "lost": 0,
+  "order_inversions": 0,
+  "spool_peak_files": 691,
+  "spool_after": {
+   "json": 0,
+   "ordered": 0,
+   "intake": 0,
+   "inflight": 0,
+   "held": 0,
+   "failed": 0,
+   "unknown": 0
+  },
+  "blocked_streams": [],
+  "drain_status": [
+   "drained"
+  ],
+  "write_s": 47.6,
+  "drain_s": 6.37,
+  "lat_ms_p50": 38.9,
+  "lat_ms_p95": 477.1,
+  "lat_ms_max": 782.4,
+  "tmp": "C:\\Users\\ja205\\AppData\\Local\\Temp\\orch476974b7_69w3g5wf",
+  "run": 1
+ },
+ {
+  "scenario": "ordered",
+  "M": 4,
+  "N": 300,
+  "calls": 1200,
+  "result_counts": {
+   "ok": 62,
+   "spooled": 1138
+  },
+  "accepted": 1200,
+  "rows": 1200,
+  "distinct": 1200,
+  "duplicates": 0,
+  "lost": 0,
+  "order_inversions": 0,
+  "spool_peak_files": 647,
+  "spool_after": {
+   "json": 0,
+   "ordered": 0,
+   "intake": 0,
+   "inflight": 0,
+   "held": 0,
+   "failed": 0,
+   "unknown": 0
+  },
+  "blocked_streams": [],
+  "drain_status": [
+   "drained"
+  ],
+  "write_s": 35.48,
+  "drain_s": 13.5,
+  "lat_ms_p50": 45.2,
+  "lat_ms_p95": 468.1,
+  "lat_ms_max": 560.2,
+  "tmp": "C:\\Users\\ja205\\AppData\\Local\\Temp\\orch476974b7_ta_oq4x1",
+  "run": 2
+ },
+ {
+  "scenario": "ordered",
+  "M": 4,
+  "N": 300,
+  "calls": 1200,
+  "result_counts": {
+   "ok": 268,
+   "spooled": 932
+  },
+  "accepted": 1200,
+  "rows": 1200,
+  "distinct": 1200,
+  "duplicates": 0,
+  "lost": 0,
+  "order_inversions": 0,
+  "spool_peak_files": 424,
+  "spool_after": {
+   "json": 0,
+   "ordered": 0,
+   "intake": 0,
+   "inflight": 0,
+   "held": 0,
+   "failed": 0,
+   "unknown": 0
+  },
+  "blocked_streams": [],
+  "drain_status": [
+   "drained"
+  ],
+  "write_s": 38.66,
+  "drain_s": 12.01,
+  "lat_ms_p50": 38.4,
+  "lat_ms_p95": 492.0,
+  "lat_ms_max": 612.7,
+  "tmp": "C:\\Users\\ja205\\AppData\\Local\\Temp\\orch476974b7_bzo36z1o",
+  "run": 3
+ }
+]

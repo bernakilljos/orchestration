@@ -273,31 +273,8 @@ def test_policy_read_failure_uses_fallback_80_not_95(monkeypatch):
     assert n == min(3, int(12 * 80 / 100))
 
 
-def _admit_proc(args):
-    """자식 프로세스: 일꾼 판정(4 − 다른 예약) + 예약을 잠금 안에서 → 모두 예약을 쥔 채 barrier 뒤 종료."""
-    libdir, hdir, bar1, bar2 = args
-    import os as _o
-    import sys as _s
-    _o.environ["ORCH_GATE_HISTORY_DIR"] = hdir
-    _o.environ["ORCH_GATE_RESV_IN_TEST"] = "1"
-    _s.path.insert(0, libdir)
-    import independent_verifier as m
-    m._gate_workers = lambda cwd, tests: max(0, 4 - max(0, m._gate_other_reserved()[0]))
-    bar1.wait()
-    w = m._gate_admit_and_reserve(Path("."), [])
-    bar2.wait()                                          # 다른 프로세스가 판정하는 동안 예약 유지(살아 있음)
-    return w
-
-
-def test_331d_concurrent_admission_no_overbooking(tmp_path):
-    """331d576a-12: 실제 동시 프로세스 barrier — 판정+예약이 원자적이면 일꾼 4 를 받는 게이트는 1개뿐 (종전 비원자 = 여러 개 4)."""
-    import multiprocessing as mp
-    libdir = str(Path(iv.__file__).resolve().parent)
-    with mp.Manager() as mgr:
-        b1, b2 = mgr.Barrier(4), mgr.Barrier(4)
-        with mp.Pool(4) as pool:
-            ws = pool.map(_admit_proc, [(libdir, str(tmp_path), b1, b2)] * 4)
-    assert sorted(ws) == [0, 0, 0, 4], ws
+# 331d576a-12 의 [0,0,0,4] barrier 시험은 65deb937-12 판정(직렬 3 포함 총 7 > 예산 4 = 초과)으로 폐기 →
+# test_65de_12_total_reservation_never_exceeds_budget 가 대체 (대기·예약 합 ≤ 예산)
 
 
 def test_331d_corrupt_reservation_is_unknown(tmp_path, monkeypatch):
@@ -334,3 +311,72 @@ def test_331d_concurrent_peak_history_integrity(tmp_path):
     rows = [_j.loads(x) for x in (tmp_path / "gate-worker-peak.jsonl").read_text(encoding="utf-8").splitlines()]
     assert len(rows) == 160 and all(r["kind"] == "observed_max" for r in rows)
     assert sorted({r["workers"] for r in rows}) == [1, 2, 3, 4]
+
+
+def test_65de_5_policy_overflow_falls_back(monkeypatch):
+    """65deb937-5: 정책 값이 거대 정수(OverflowError)·무한이어도 예외 없이 기본값 · quota 미측정 = UNKNOWN 표기."""
+    monkeypatch.setattr(iv, "_gate_policy", lambda: {"gate_cpu_target_pct": "abc", "gate_cpu_fallback_workers": 10 ** 400,
+                                                     "gate_cpu_fallback_pct": float("inf")})
+    monkeypatch.setattr(iv, "_gate_avail_threads", lambda: 12)
+    n, why = iv._gate_cpu_budget()
+    assert n == min(3, int(12 * 80 / 100)) and "UNKNOWN" in why
+
+
+def _admit_interval(args):
+    libdir, hdir, bar, i = args
+    import os as _o
+    import sys as _s
+    import time as _t
+    _o.environ["ORCH_GATE_HISTORY_DIR"] = hdir
+    _o.environ["ORCH_GATE_RESV_IN_TEST"] = "1"
+    _o.environ["ORCH_GATE_RESV_WAIT_SEC"] = "60"
+    _s.path.insert(0, libdir)
+    import independent_verifier as m
+
+    def gw(cwd, tests):
+        o = max(0, m._gate_other_reserved()[0])
+        w = 4 - o
+        if w < 1:
+            m._LAST_GATE_WORKERS["wait_for_others"] = True
+            return 0
+        return w if w >= 2 else 0
+    m._gate_workers = gw
+    bar.wait()
+    w = m._gate_admit_and_reserve(Path("."), [])
+    t1 = _t.time()
+    _t.sleep(0.8)                                         # 실행 중(예약 유지)
+    t2 = _t.time()
+    m._gate_release()
+    return (w, t1, t2)
+
+
+def test_65de_12_total_reservation_never_exceeds_budget(tmp_path):
+    """65deb937-12: 실제 동시 4 프로세스 — 직렬 끼어들기 없이 대기 → 어느 순간에도 예약 합(직렬=1) ≤ 예산 4 · 모두 결국 실행."""
+    import multiprocessing as mp
+    libdir = str(Path(iv.__file__).resolve().parent)
+    with mp.Manager() as mgr:
+        bar = mgr.Barrier(4)
+        with mp.Pool(4) as pool:
+            res = pool.map(_admit_interval, [(libdir, str(tmp_path), bar, i) for i in range(4)])
+    assert all(r[0] is not None for r in res), res
+    pts = sorted({t for _, a, b in res for t in (a, b)})
+    for t in pts:
+        load = sum((w if w else 1) for w, a, b in res if a <= t < b)
+        assert load <= 4, (t, res)
+
+
+def test_65de_12_reserve_failure_means_no_run(tmp_path, monkeypatch):
+    monkeypatch.setenv("ORCH_GATE_HISTORY_DIR", str(tmp_path))
+    monkeypatch.setenv("ORCH_GATE_RESV_IN_TEST", "1")
+    monkeypatch.setattr(iv, "_gate_workers", lambda cwd, tests: 2)
+    monkeypatch.setattr(iv, "_gate_reserve", lambda w: False)
+    assert iv._gate_admit_and_reserve(tmp_path, []) is None
+
+
+def test_65de_12_corrupt_reservation_preserved_not_overwritten(tmp_path, monkeypatch):
+    monkeypatch.setenv("ORCH_GATE_HISTORY_DIR", str(tmp_path))
+    monkeypatch.setenv("ORCH_GATE_RESV_IN_TEST", "1")
+    (tmp_path / "gate-reservations.json").write_text("{깨짐", encoding="utf-8")
+    assert iv._gate_reserve(2) is True
+    kept = list(tmp_path.glob("gate-reservations.json.corrupt-*"))
+    assert kept and kept[0].read_text(encoding="utf-8") == "{깨짐"

@@ -298,3 +298,91 @@ def test_hold_count_survives_independent_next_rewrite(rl, tmp_path):
     rl.independent_next(payload, data={"requests": []})
     assert (rl._auto_read("sess-test-a79d").get("hold_count") or {}).get(cid) == 2
     assert rl.cmd_hold_next(cid, "게이트 부하 간섭 사유") == 3                  # 상한 유지 (종전: 유실 → 다시 허용)
+
+
+# ---- 65deb937 재판정 반례 (1·2·6) ----
+
+def _gen_of(rl):
+    return json.loads(rl.DISPATCH_LOG.read_text(encoding="utf-8").splitlines()[-1])["gen"]
+
+
+def test_65de_1_wrong_token_rejected_even_same_session(rl):
+    cid = "R375@65de000000000001"
+    assert rl.cmd_dispatch("start", cid, agent="main") == 0
+    assert rl.cmd_dispatch("end", cid, result="done", evidence="잘못된 token 종료 시도", token="deadbeef0000") == 3
+
+
+def test_65de_1_late_end_of_old_generation_cannot_close_new(rl, monkeypatch):
+    """재배정(만료 뒤 새 generation) 뒤 옛 token 의 늦은 end 거부."""
+    cid = "R375@65de000000000002"
+    old = (datetime.now(timezone.utc) - timedelta(minutes=rl.BG_MAX_MIN + 5)).isoformat(timespec="seconds")
+    rl.DISPATCH_LOG.write_text(json.dumps({"at": old, "event": "start", "cid": cid, "agent": "x", "gen": "oldgen000001",
+                                           "sid": "sess-test-a79d"}) + "\n", encoding="utf-8")
+    assert rl.cmd_dispatch("start", cid, agent="main") == 0                       # 만료 → 새 generation
+    assert rl.cmd_dispatch("end", cid, result="done", evidence="옛 generation 늦은 end", token="oldgen000001") == 3
+
+
+def test_65de_1_empty_session_not_owner(rl, monkeypatch):
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "")
+    assert rl.cmd_dispatch("start", "R375@65de000000000003", agent="main") == 2   # 소유 세션 모르는 배정 거부
+    cid = "R375@65de000000000004"
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    rl.DISPATCH_LOG.write_text(json.dumps({"at": now, "event": "start", "cid": cid, "agent": "x", "gen": "g00000000004",
+                                           "sid": ""}) + "\n", encoding="utf-8")
+    assert rl.cmd_dispatch("end", cid, result="done", evidence="빈 sid 끼리 소유 주장") == 3
+
+
+def test_65de_6_replay_first_terminal_only():
+    import importlib.util as iu
+    spec = iu.spec_from_file_location("rl_65de6", SCRIPT)
+    m = iu.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    ev = [{"event": "start", "cid": "a", "gen": "g1", "sid": "s"},
+          {"event": "end", "cid": "a", "gen": "g1", "sid": "s", "result": "failed"},
+          {"event": "end", "cid": "a", "gen": "g1", "sid": "s", "result": "done"},        # failed 뒤 done = X
+          {"event": "start", "cid": "b", "gen": "g2", "sid": "s"},
+          {"event": "start", "cid": "b", "gen": "g3", "sid": "s"},                         # 새 generation
+          {"event": "end", "cid": "b", "gen": "g2", "sid": "s", "result": "done"},        # 옛 generation done = X
+          {"event": "end", "cid": "b", "gen": "g3", "sid": "other", "result": "done", "by_token": True},   # token 위임 = O
+          {"event": "start", "cid": "c", "gen": "g4", "sid": "s"},
+          {"event": "end", "cid": "c", "gen": "g4", "sid": "other", "result": "done"}]   # 무권한 = X
+    assert m._valid_done_count(ev) == 1
+
+
+def test_65de_2_same_second_claim_not_released_and_token_end_releases(rl, monkeypatch):
+    cid = "R375@65de000000000005"
+    at = datetime.now(timezone.utc).replace(microsecond=0)
+    st = _st_claim(cid, "owner-sess", at.isoformat())
+    rl.DISPATCH_LOG.write_text("\n".join(json.dumps(x) for x in [
+        {"at": at.isoformat(), "event": "start", "cid": cid, "gen": "gsame", "sid": "owner-sess"},
+        {"at": at.isoformat(), "event": "end", "cid": cid, "gen": "gsame", "sid": "owner-sess", "result": "done"}]) + "\n",
+        encoding="utf-8")
+    assert rl._claimed_by_other(st, cid, "sess-test-a79d") is True             # 같은 초 = 순서 모름 → 해제 X
+    later = (at + timedelta(seconds=2)).isoformat()
+    with open(rl.DISPATCH_LOG, "a", encoding="utf-8") as fh:
+        fh.write(json.dumps({"at": later, "event": "start", "cid": cid, "gen": "glater", "sid": "owner-sess"}) + "\n")
+        fh.write(json.dumps({"at": later, "event": "end", "cid": cid, "gen": "glater", "sid": "helper", "by_token": True,
+                             "result": "done"}) + "\n")
+    assert rl._claimed_by_other(st, cid, "sess-test-a79d") is False            # token 위임 종료 = 해제
+
+
+def test_65de_1_review_wait_needs_verdict_line_not_mention(rl, tmp_path):
+    """검토 파일에 key 가 단순 언급만 되면 판정 시각 아님 · 판정어와 함께 든 줄을 넣은 커밋만 · git 실패 = UNKNOWN(-1)."""
+    import subprocess as sp
+    repo = tmp_path / "repo"
+    (repo / ".ai-collab" / "reviews").mkdir(parents=True)
+    g = lambda *a: sp.run(["git", "-C", str(repo), *a], capture_output=True, text=True, check=True)  # noqa: E731
+    g("init", "-q")
+    g("config", "user.email", "t@t")
+    g("config", "user.name", "t")
+    f = repo / ".ai-collab" / "reviews" / "R9.md"
+    f.write_text("메모: abcd1234ffff 참고만\n", encoding="utf-8")
+    g("add", ".")
+    g("commit", "-q", "-m", "mention")
+    rl.ROOT = repo
+    assert rl._review_commit_ts("R9", "abcd1234ffff0000") == 0                  # 언급만 = 판정 없음
+    f.write_text(f.read_text(encoding="utf-8") + "1. abcd1234 changes_requested: 보완\n", encoding="utf-8")
+    g("commit", "-qam", "verdict")
+    assert rl._review_commit_ts("R9", "abcd1234ffff0000") > 0
+    rl.ROOT = tmp_path / "not-a-repo"
+    assert rl._review_commit_ts("R9", "abcd1234ffff0000") == -1                 # 조회 실패 = UNKNOWN
