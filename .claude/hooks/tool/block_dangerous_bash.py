@@ -173,6 +173,8 @@ def run(ctx):
     cmd = ti.get("command") or ""
     if not isinstance(cmd, str) or not cmd.strip():
         return None
+    # 02e1b556 (12-11 퍼징): 긴 공백·빈 줄에서 아래 식들이 길이 제곱으로 느려져(3.2만 자 20~30초) 훅 시간 초과 = 검사 없이 실행될 수 있음 → 40개까지만
+    cmd = re.sub(r"(?:\r?\n){40,}", "\n" * 40, re.sub(r"[ \t]{40,}", " " * 40, cmd))
     sysw = _system_dir_write(cmd, str(payload.get("cwd") or ""))
     if sysw:
         out = {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",

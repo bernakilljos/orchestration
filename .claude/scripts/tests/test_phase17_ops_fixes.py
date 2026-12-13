@@ -320,7 +320,7 @@ def test_r356_standing_gate_parallel_checks_and_shell_path_parse(tmp_path):
     shutil.copy(ROOT / ".claude/hooks/stop-standing-gate.sh", tmp_path / ".claude/hooks/stop-standing-gate.sh")
     rec = tmp_path / "qsc.txt"
     (tmp_path / ".claude/scripts/standing-requirements.py").write_text(
-        "import sys,time,os\nop=sys.argv[1]\nsys.stdin.read()\ntime.sleep(3)\n"
+        "import sys,time,os\nop=sys.argv[1]\nsys.stdin.read()\ntime.sleep(5)\n"
         "print(op+'-out')\nprint(op+'-err',file=sys.stderr)\n"
         "sys.exit(int(os.environ.get('RC_'+op.replace('-','_').upper(),'0')))\n", encoding="utf-8")
     (tmp_path / ".claude/scripts/quality-self-check.py").write_text(
@@ -336,7 +336,8 @@ def test_r356_standing_gate_parallel_checks_and_shell_path_parse(tmp_path):
                            capture_output=True, text=True, encoding="utf-8", env=env, timeout=60)
         return r, time.time() - t
     r, dt = hook()
-    assert r.returncode == 0 and dt < 5.0, dt                                       # 3초 검사 2개가 동시에 (순차면 6초+ · 부하 여유 1초+)
+    # 12-11: 3초 검사·5.0초 기준이 전체 회귀 부하에서 흔들려 커밋 차단 → 5초 검사·8.5초 기준 (순차면 10초+ · 부하 여유 3.5초)
+    assert r.returncode == 0 and dt < 8.5, dt                                      # 3초 검사 2개가 동시에 (순차면 6초+ · 부하 여유 1초+)
     assert r.stdout.split() == ["gate-out", "lang-check-out"] and r.stderr.split() == ["gate-err", "lang-check-err"]
     for _ in range(150):
         if rec.exists():
@@ -525,6 +526,59 @@ def test_r357_mcp_direct_plan_user_and_local_scope(tmp_path, monkeypatch):
     monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(proj))
     got = sorted((s, n, spec, rest) for s, n, _e, spec, _p, rest in m.plan())
     assert got == [("local", "fs", "pkg-fs", ["C:/d"]), ("user", "a", "pkg-a", [])]   # uvx·이미 node·다른 프로젝트 = 제외
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows cmd 중계 손자 프로세스 재현")
+def test_cfe0_mcp_launch_timeout_kills_grandchild_tree(tmp_path):
+    """R375 cfe06603 (12-11): npm.cmd 처럼 cmd.exe 가 손자(node)를 띄워 출력 통로를 쥐고 있으면 subprocess.run(timeout) 은
+    직계만 죽이고 기한 없이 다시 기다렸다 → _run_tree 는 기한에 트리째 종료하고 TimeoutExpired 를 올린다 (손자도 남지 않음)."""
+    import subprocess
+    import time
+    m = _mdl()
+    marker = "-n %d 127.0.0.9" % (40 + os.getpid() % 50)                # 손자 ping 명령줄에만 있는 고유 값
+    fake = tmp_path / "fake-npm.cmd"
+    fake.write_text("@echo off" + chr(13) + chr(10) + "ping %s > nul" % marker + chr(13) + chr(10), encoding="utf-8")
+    t0 = time.monotonic()
+    with pytest.raises(subprocess.TimeoutExpired):
+        m._run_tree([str(fake)], 2)
+    assert time.monotonic() - t0 < 20                                   # 종전: ping 이 끝날 때까지(40초+) 대기
+    time.sleep(1)
+    left = subprocess.run(["powershell", "-NoProfile", "-Command",
+                           "@(Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*%s*' -and $_.Name -ne 'powershell.exe' }).Count" % marker],
+                          capture_output=True, text=True).stdout.strip()
+    assert left in ("0", ""), left                                     # cmd 와 손자 ping 모두 정리
+    ok = m._run_tree(["cmd", "/c", "echo hi"], 10)
+    assert ok.returncode == 0 and "hi" in ok.stdout                    # 정상 경로는 그대로 (출력·종료 코드)
+    src = (ROOT / ".claude" / "scripts" / "mcp-direct-launch.py").read_text(encoding="utf-8")
+    assert src.count("subprocess.run([npm") == 0 and "_run_tree([cli" in src and "_run_tree([n," in src
+
+
+def test_0faec58a_direct_entries_retarget_to_real_node(tmp_path, monkeypatch):
+    """0faec58a: PATH 의 node 가 중계 프로그램(Volta)이면 서버마다 중계 node → cmd → 실제 node 3개 → 등록 명령을 실제 node 로.
+    대상 = 진입 파일이 orca-mcp 안이고 명령이 실제 node 가 아닌 것만 · 이미 실제 node·orca-mcp 밖·uvx 는 제외 · 명령 파일이 사라지면 즉시 재조정."""
+    m = _mdl()
+    base = tmp_path / "orca-mcp"
+    (base / "node_modules" / "p").mkdir(parents=True)
+    real = tmp_path / "image" / "node.exe"
+    real.parent.mkdir()
+    real.write_text("")
+    ent = str(base / "node_modules" / "p" / "x.js")
+    cfg = {"mcpServers": {"shim": {"command": "node", "args": [ent]},
+                          "ok": {"command": str(real), "args": [ent]},
+                          "outside": {"command": "node", "args": [str(tmp_path / "elsewhere.js")]},
+                          "f": {"command": "uvx", "args": ["mcp-server-fetch"]}}}
+    (tmp_path / ".claude.json").write_text(json.dumps(cfg), encoding="utf-8")
+    monkeypatch.setattr(m.Path, "home", classmethod(lambda cls: tmp_path))
+    monkeypatch.setenv("ORCA_MCP_DIR", str(base))
+    assert [n for _s, n, _e in m.retarget_plan(str(real))] == ["shim"]
+    assert m.retarget_plan(None) == []
+    assert m._missing_command() is False
+    cfg["mcpServers"]["gone"] = {"command": str(tmp_path / "old" / "node.exe"), "args": [ent]}   # node 버전 바뀌어 옛 경로 사라짐
+    (tmp_path / ".claude.json").write_text(json.dumps(cfg), encoding="utf-8")
+    assert m._missing_command() is True
+    assert sorted(n for _s, n, _e in m.retarget_plan(str(real))) == ["gone", "shim"]
+    real_node = m.real_node()                        # 이 PC 의 실제 node — 있으면 실행 가능한 파일 (중계면 다른 경로)
+    assert real_node is None or os.path.isfile(real_node)
 
 
 def _stop_kit(tmp_path):
@@ -2372,6 +2426,25 @@ def test_r375_91_consoleless_spawn_is_logged_once_per_caller(tmp_path, monkeypat
     caller()
     assert (tmp_path / ".claude" / "logs" / "consoleless-spawn.jsonl.1").exists() and len(log.read_text(encoding="utf-8").splitlines()) == 1
 
+
+def test_fc9d_inline_python_records_parent_cmdline(tmp_path, monkeypatch):
+    """fc9d6559 (12-11): 실제 기록 12건이 전부 script «-c» · caller «<string>:1» 이라 누가 띄웠는지 알 수 없었다
+    → python -c 처럼 호출 위치가 없을 때만 부모 프로세스 이름·명령줄 앞부분(비밀값 가림)을 함께 기록 · 일반 스크립트는 종전 그대로."""
+    import importlib
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "hooks" / "prompt"))
+    c = importlib.import_module("_common")
+    monkeypatch.setattr(c, "ROOT", tmp_path)
+    monkeypatch.setattr(c, "_CONSOLELESS_SEEN", set())
+    monkeypatch.setattr(c, "_parent_cmdline", lambda: "pwsh.exe: pwsh -File job.ps1")
+    log = tmp_path / ".claude" / "logs" / "consoleless-spawn.jsonl"
+    monkeypatch.setattr(c.sys, "argv", ["-c"])
+    c._log_consoleless()
+    monkeypatch.setattr(c.sys, "argv", ["real_script.py"])
+    c._CONSOLELESS_SEEN.clear()
+    c._log_consoleless()
+    rows = [json.loads(x) for x in log.read_text(encoding="utf-8").splitlines()]
+    assert rows[0]["script"] == "-c" and rows[0]["parent"] == "pwsh.exe: pwsh -File job.ps1"
+    assert rows[1]["script"] == "real_script.py" and "parent" not in rows[1]
 
 def test_r375_gate_loop_state_is_per_session(tmp_path):
     """R375 리뷰 P0 (2026-12-04): 반복 해제 상태가 공유 파일 1개라 세션 B 의 Stop 이 A 의 횟수를 지워 A 가 끝없이 막혔다

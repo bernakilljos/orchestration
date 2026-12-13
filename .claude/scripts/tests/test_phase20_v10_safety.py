@@ -17,6 +17,8 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+
+import pytest
 from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -63,6 +65,29 @@ def test_cleanup_keeps_unfinished_tasks_and_live_locks(tmp_path):
     assert not (tasks / "locks" / "dead.lock").exists()
     summary = next((tmp_path / ".claude" / "state").glob("cleanup-summary-*.md")).read_text(encoding="utf-8")
     assert "자동 삭제 안 함" in summary and "pid 999999 종료됨" in summary
+
+
+def test_c7b4_real_cleanup_keeps_ledger_and_recovery_backups(tmp_path):
+    """R375 c7b4fec5 (12-12 독립 판정): 정본 cleanup-pollution.sh 를 stub 없이 격리 fixture 에서 실행 —
+    원장·복구 경로와 승인·감사·원장·복구 이름의 *.bak 등은 보존 · 일반 임시 파일만 정리 · 3일 안 파일 보존."""
+    sc = tmp_path / ".claude" / "scripts" / "cleanup-pollution.sh"
+    sc.parent.mkdir(parents=True)
+    sc.write_bytes((SCRIPTS / "cleanup-pollution.sh").read_bytes())
+    keep = [".claude/state/request-ledger.json.bak", ".claude/state/orca.db.orig", ".ai-collab/state.json.bak",
+            ".ai-collab/reports/R1.md.tmp", ".claude/backups/kit-merge-1/settings.json.bak",
+            ".claude/logs/old.log.bak", "docs/approval-history.bak", "docs/audit-2026.orig", "docs/recover-point.tmp",
+            "docs/ledger-copy.bak"]
+    drop = ["docs/old.bak", "src/x.tmp", "a.orig", "src/deep/y.swp", "notes.md~"]
+    for rel in keep + drop:
+        _old(tmp_path / rel, "x")
+    fresh = tmp_path / "docs" / "new.bak"
+    fresh.write_text("x", encoding="utf-8")
+    r = subprocess.run([_bash(), str(sc)], env={**os.environ, "HOME": str(tmp_path)},
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
+    assert r.returncode == 0, r.stderr
+    assert [k for k in keep if not (tmp_path / k).exists()] == []
+    assert [d for d in drop if (tmp_path / d).exists()] == []
+    assert fresh.exists()
 
 
 # ---------- 2. supervisor CLI ----------
@@ -285,6 +310,44 @@ def test_orphan_hook_and_daily_cleanup_do_not_kill_or_delete():
     bat = (SCRIPTS / "daily-cleanup.bat").read_bytes()
     assert b"del /q \"%%F\" >nul 2>&1\r\n  echo [%date% %time%] Removed" not in bat
     assert b"\r\n" in bat                                     # cmd 는 LF bat 을 잘못 읽음 (.gitattributes eol=crlf)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows cmd 전용 스크립트")
+def test_c7b4_daily_cleanup_isolated_run_keeps_logs_tasks_and_reports_failure(tmp_path):
+    """c7b4fec5 (12-11 감사): 일일 정리가 5MB 넘는 로그(감사·승인·원장 포함)를 마지막 1000줄로 자르고, 완료 작업을 «보관» 이라 적고
+    보관 없이 지우며, rc 와 무관하게 성공을 남겼다 → 격리 폴더에서 실제 실행: 로그·완료 작업 그대로 · 정본 실패(rc 3)·없음 = 실패 기록과 rc 1 ·
+    정본 성공 = 완료 기록과 rc 0 (로그·완료 작업 정리는 정본 cleanup-pollution.sh 한 곳)."""
+    root = tmp_path / "kit"
+    (root / ".claude" / "scripts").mkdir(parents=True)
+    shutil.copy(SCRIPTS / "daily-cleanup.bat", root / ".claude" / "scripts" / "daily-cleanup.bat")
+    logs = root / ".claude" / "logs"
+    logs.mkdir(parents=True)
+    big = ("x" * 99 + "\n") * 60000
+    for name in ("approval-gate.log", "plain-run.log"):
+        (logs / name).write_text(big, encoding="utf-8", newline="\n")
+    done = root / ".claude" / "tasks" / "done"
+    done.mkdir(parents=True)
+    old = done / "t-old.md"
+    old.write_text("done", encoding="utf-8")
+    os.utime(old, (time.time() - 40 * 86400,) * 2)
+
+    def run(script_body):
+        sh = root / ".claude" / "scripts" / "cleanup-pollution.sh"
+        if script_body is None:
+            sh.unlink(missing_ok=True)
+        else:
+            sh.write_text(script_body, encoding="utf-8", newline="\n")
+        r = subprocess.run(["cmd", "/c", str(root / ".claude" / "scripts" / "daily-cleanup.bat")], capture_output=True,
+                           env={**os.environ, "CLAUDE_PROJECT_DIR": str(root)}, timeout=120)
+        return r.returncode, (logs / "daily-cleanup.log").read_text(encoding="utf-8", errors="replace")
+    rc, log = run("exit 3\n")
+    assert rc == 1 and "FAILED" in log and "rc=3" in log, log
+    rc, log = run(None)
+    assert rc == 1 and "not found" in log, log
+    rc, log = run("exit 0\n")
+    assert rc == 0 and log.rstrip().endswith("Daily cleanup completed"), log
+    assert all((logs / n).stat().st_size == len(big.encode()) for n in ("approval-gate.log", "plain-run.log"))
+    assert old.exists() and "Archived task" not in log and "Truncated" not in log
 
 
 def test_status_push_never_puts_token_in_git_url():
@@ -2267,6 +2330,8 @@ def test_periodic_snapshot_real_detached_run_saves_and_logs(tmp_path, monkeypatc
 def test_regression_gate_timeout_default_and_env(monkeypatch):
     """2026-11-12 (R245): 900초 고정 상한 < 영향 시험 실측(1,527초) → 실패 0건인데 늘 BLOCKED. 기본 2400 · 환경변수 조정."""
     import independent_verifier as iv
+    import repair_sandbox as rs
+    monkeypatch.setattr(rs, "active_claude_sessions", lambda: 1)   # 12-11: 기본 = 세션 수 기준 (1세션 = 2400) · test_agent_counts_by_memory
     monkeypatch.delenv("REGRESSION_GATE_TIMEOUT_SEC", raising=False)
     assert iv._gate_timeout() == 2400
     monkeypatch.setenv("REGRESSION_GATE_TIMEOUT_SEC", "3600")
@@ -2425,7 +2490,8 @@ def test_r357_merge_settings_retires_folded_edit_hooks():
     logs = [c for c in cmds if "verify-after-edit-logger" in c]
     assert logs == []                                                              # R375: logger 는 tool-dispatch 안으로 → 대상에서도 옛·새 형식 모두 제거
     assert any("target-only.sh" in c for c in cmds)                                # 대상 고유 훅은 유지
-    assert "settings.hooks 대체로 제거 4" in rep
+    assert "settings.hooks 대체로 제거 5" in rep                                   # 2edc2bbd: 옛 tool-dispatch pre 등록 1개 포함
+    assert _TD not in cmds and sum("pre-dispatch-guard.py" in c for c in cmds) == 1   # 새 막으로 교체 · 두 번 돌지 않음
 
 
 def test_r372_merge_settings_env_mcp_timeout_only_if_missing():
@@ -2495,3 +2561,27 @@ def test_78e4_statusline_missing_keys_are_filled_without_overwriting():
     assert m.merge_settings(kit, {"hooks": {}, "statusLine": dict(own)}, [])["statusLine"] == own
     user = {"type": "command", "command": "python my_line.py"}
     assert m.merge_settings(kit, {"hooks": {}, "statusLine": dict(user)}, [])["statusLine"] == user
+
+
+def test_bat_syntax_checker_catches_defects_and_passes_kit_bats(tmp_path):
+    """12-11: 문법 검사기가 없어 .bat 변경이 늘 «미검증»(R256) → 실행 없이 확정할 수 있는 결함만 보는 최소 검사기.
+    위반 주입 3종(LF 만 · 괄호 짝 · 없는 라벨)은 잡고 · kit 의 실제 bat 전부는 통과 · 게이트 문법 단계에서 .bat = 검사됨."""
+    import glob
+    sys.path.insert(0, str(SCRIPTS / "lib"))
+    import independent_verifier as iv
+    crlf = bytes([13, 10])
+    good = crlf.join([b"@echo off", b"if exist x (", b"  echo (no direct edit^)", b"  goto DONE", b")",
+                      b"echo a | findstr a >nul || (", b"  echo b", b")", b"call :SUB", b":SUB", b":DONE", b""])
+    assert iv.bat_syntax_problems(good) == []
+    assert any("LF" in p for p in iv.bat_syntax_problems(good.replace(crlf, bytes([10]))))
+    assert any("괄호" in p for p in iv.bat_syntax_problems(good.replace(b"  goto DONE" + crlf + b")", b"  goto DONE")))
+    assert any("NOPE" in p for p in iv.bat_syntax_problems(good + b"goto NOPE" + crlf))
+    bats = sorted(set(glob.glob(str(ROOT / ".claude" / "scripts" / "*.bat")) + glob.glob(str(ROOT / "setup" / "modules" / "*.bat"))
+                      + glob.glob(str(ROOT / "*.bat"))))
+    assert len(bats) >= 30
+    bad = {Path(b).name: iv.bat_syntax_problems(Path(b).read_bytes()) for b in bats}
+    assert not {k: v for k, v in bad.items() if v}
+    (tmp_path / "ok.bat").write_bytes(good)
+    (tmp_path / "bad.bat").write_bytes(good + b"goto NOPE" + crlf)
+    r = iv.staged_syntax_check(tmp_path, ["ok.bat", "bad.bat"])
+    assert "ok.bat" in r["checked"] and [e["file"] for e in r["errors"]] == ["bad.bat"] and not r["unchecked"]

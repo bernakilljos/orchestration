@@ -83,7 +83,7 @@ def _render(experiences: list) -> str:
         vcheck = "✅" if verified else "⭐"
         p_short = (problem or "")[:80]
         s_short = (solution or "")[:120]
-        L.append(f"{i}. {vcheck} [{category or '?'}] score={score} hits={hits}: {p_short}")
+        L.append(f"{i}. {vcheck} [{category or '?'}] score={score}: {p_short}")
         L.append(f"   → {s_short}")
     L.append("")
     L.append("*이 경험을 참고 · 적용 가능 시 재사용 · 부적합 시 무시*")

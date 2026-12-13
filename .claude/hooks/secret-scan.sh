@@ -33,7 +33,9 @@ case "$INPUT" in
   *GIT_INDEX_FILE*)
     IDX=$(printf '%s' "$INPUT" | grep -oE 'GIT_INDEX_FILE=[^[:space:]"'"'"'$;&|`\\]+[[:space:]]+git[[:space:]]+commit' | head -1 \
           | sed -E 's/^GIT_INDEX_FILE=//; s/[[:space:]]+git[[:space:]]+commit$//')
-    if [ -z "$IDX" ] || [ ! -f "$IDX" ]; then
+    # c72fa645 (12-11 재현): 첫 인덱스만 보아 한 명령의 둘째 커밋(다른 인덱스·기본 인덱스)이 검사 없이 들어갔다 → 커밋이 정확히 1개일 때만 인정
+    NC=$(printf '%s' "$INPUT" | grep -oE 'git(\.exe)?([[:space:]]+-[^[:space:]]+([[:space:]]+[^-[:space:]][^[:space:]]*)?)*[[:space:]]+commit([^A-Za-z0-9_-]|$)' | wc -l)
+    if [ -z "$IDX" ] || [ ! -f "$IDX" ] || [ "$NC" -ne 1 ]; then
       printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"별도 인덱스(GIT_INDEX_FILE) 형식 확인 불가 — 따옴표·공백·변수 없는 실존 경로를 git commit 바로 앞에만 허용 (비밀값 검사 대상 확정 불가로 차단)"}}\n'
       exit 0
     fi

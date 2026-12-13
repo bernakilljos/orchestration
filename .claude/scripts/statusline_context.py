@@ -363,12 +363,57 @@ def _cached_cmd(cwd, key, argv, ttl):
     now = _t.time()
     if e and now - float(e.get("ts", 0)) < ttl and e.get("argv") == argv:
         return e.get("rc"), e.get("out", ""), now - float(e["ts"])
+    # 78e49824 «중복 refresh 경쟁»: 기한이 지난 순간 세션 여러 개가 같은 진단 스크립트를 동시에 다시 돌리던 것 → 한 세션만 갱신
+    #   (정본 proc_lock.try_lock 재사용 · 커널 잠금이라 주인이 죽으면 OS 가 해제) · 다른 세션이 갱신 중이면 지난 값(같은 명령)을 그대로 ·
+    #   지난 값이 없거나 잠금 모듈을 못 쓰면 종전대로 직접 실행
+    #   12-12 ChatGPT 재판정(78e4 cold cache): 지난 값이 없을 때(첫 렌더)는 잠금 없이 모두 실행해 세션 N개 = 실행 N번이었다
+    #   (실측 .ai-collab/evidence/R375/78e4_cold_cache_measure.py · 6 동시 → 6번) → 첫 렌더도 한 세션만 실행하고 나머지는
+    #   그 결과가 캐시에 쓰일 때까지 기다려 같은 값을 받는다 (첫 렌더 가용성 유지 · 기다림 상한 = 명령 기한 5초 + 1초 ·
+    #   주인이 실패해 값이 안 생기거나 잠금이 풀리면 직접 실행)
+    _lk, _pl = None, None
+    try:
+        import proc_lock as _pl
+        _lkp = os.path.join(cwd, ".claude", "state", "statusline-cmd-%s.lock" % re.sub(r"[^A-Za-z0-9_-]", "_", str(key)))
+        _lk = _pl.try_lock(_lkp)
+        if _lk is None:
+            if e and e.get("argv") == argv and "out" in e:
+                return e.get("rc"), e.get("out", ""), now - float(e.get("ts", 0))
+            _end = _t.time() + 6.0
+            while _t.time() < _end:
+                _t.sleep(0.05)
+                try:
+                    with open(f, "r", encoding="utf-8") as _f:
+                        _n = (json.load(_f) or {}).get(key) or {}
+                except Exception:  # noqa: BLE001
+                    _n = {}
+                if _n.get("argv") == argv and "out" in _n and float(_n.get("ts", 0)) >= now - 1:
+                    return _n.get("rc"), _n.get("out", ""), _t.time() - float(_n["ts"])
+                _lk = _pl.try_lock(_lkp)
+                if _lk is not None:   # 주인이 값 없이 끝남 → 직접 실행
+                    break
+    except Exception:  # noqa: BLE001
+        _lk = None
+    try:
+        return _cached_cmd_run(cwd, f, key, argv, now, _sp, c)
+    finally:
+        if _lk is not None:
+            _pl.release(_lk)
+
+
+def _cached_cmd_run(cwd, f, key, argv, now, _sp, c0=None):
+    """_cached_cmd 의 실행·저장 단계 (성공한 결과만 저장 · 쓰기 직전 재읽기 · 원자 교체) → (rc, stdout, 0) · 실패 = (None, "", 0)."""
     try:
         r = _sp.run(argv, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5,
                     stdin=_sp.DEVNULL, creationflags=_child_creationflags())   # 92차 P0-1 (R376 정본 · 종전 누락)
     except Exception:
         return None, "", 0
     if r.returncode == 0:
+        try:   # 78e49824: 명령이 도는 동안(최대 5초) 다른 세션이 저장한 값을 처음 읽은 내용으로 덮어 지우지 않게 — 쓰기 직전에 다시 읽음
+            with open(f, "r", encoding="utf-8") as _f:
+                c = json.load(_f)
+            c = c if isinstance(c, dict) else {}
+        except Exception:
+            c = c0 if isinstance(c0, dict) else {}  # noqa: BLE001 — 재읽기 실패 = 처음 읽은 값 (손상이었으면 빈 값)
         c[key] = {"ts": now, "rc": r.returncode, "out": r.stdout, "argv": argv}
         try:   # 2026-11-18 R288: 세션 여러 개가 같은 캐시를 동시에 쓰면 반쪽 JSON 이 남던 것 → 임시 파일 + os.replace (원자적)
             _tmp = f"{f}.{os.getpid()}.tmp"
@@ -1427,6 +1472,32 @@ def _ahead_count(cwd: str) -> int:
     return 0
 
 
+_ACCT_CACHE: dict = {}
+
+
+def _get_claude_account() -> str:
+    r"""Claude 로그인 계정 이메일 — 계정 파일 위치는 정본 claude_env.user_json() (CLAUDE_CONFIG_DIR 지정 시 그 안 .claude.json · 아니면 홈의 .claude.json).
+    파일 수정 시각이 같으면 다시 읽지 않음 (계정 파일은 크고 렌더마다 읽으면 느림). 계정 없음·읽기 실패 = «미확인» (추측·폴백 금지)."""
+    try:
+        try:
+            import claude_env
+            config_file = str(claude_env.user_json())
+        except Exception:  # noqa: BLE001 — 정본을 못 불러오면 같은 규칙으로
+            d = os.environ.get("CLAUDE_CONFIG_DIR")
+            config_file = os.path.join(d, ".claude.json") if d else os.path.join(os.path.expanduser("~"), ".claude.json")
+        mt = os.path.getmtime(config_file)
+        if _ACCT_CACHE.get("key") == (config_file, mt):
+            return _ACCT_CACHE["v"]
+        with open(config_file, "r", encoding="utf-8") as f:
+            account = (json.load(f) or {}).get("oauthAccount", {})
+        email = account.get("emailAddress") if isinstance(account, dict) else None
+        v = email if email else "미확인"
+        _ACCT_CACHE.update(key=(config_file, mt), v=v)
+        return v
+    except Exception:  # noqa: BLE001
+        return "미확인"
+
+
 def _band_hw(cwd: str) -> str:
     """띠 «하드웨어» — CPU(직전 렌더 대비 사용률)·RAM(물리)·디스크(프로젝트 드라이브 용량) (2026-12-04 사용자 «작업관리자로 보기 싫다 · 조건도»).
     대기 없음: CPU 는 직전 렌더 때 남긴 cpu_times 와의 차이 (첫 렌더 = «측정 중»). psutil 이 없으면 빈 값 (띠는 하드웨어 칸 생략).
@@ -1493,7 +1564,7 @@ def _band_hw(cwd: str) -> str:
     # 사용자 «%도 나와야지»: 비율(색) + 사용/전체 총량
     parts = [cpu_s, "RAM \x1b[%sm%d%%\x1b[0m\x1b[90m(%s/%sGB)\x1b[0m" % (col(ram), round(ram), gb(vm.used), gb(vm.total))]
     parts += ["%s \x1b[%sm%d%%\x1b[0m\x1b[90m(%s/%sGB)\x1b[0m" % (name, col(pct), round(pct), gb(used), gb(total)) for name, used, total, pct in disks]
-    return " · ".join(parts)
+    return " · ".join(parts)   # 12-11 사용자 지시: 계정은 비용 줄 «계정(…)» 로 옮김
 
 
 def _band_hw_cached(cwd: str) -> str:
@@ -1547,9 +1618,7 @@ def render(tokens: int, limit: int, exact_model: bool, no_usage: bool) -> str:
         _tc = "\x1b[32m"
     _tr = "\x1b[0m"
     line = f"{_tc}{bar} {pct:.0f}%{q} ({tok_s}/{lim_s}{q}){_tr}"
-    if pct >= 95:
-        line += " · [!] 자동 compact 임박 (끝났으면 /clear)"
-    elif pct >= 80:
+    if pct >= 80:   # 12-11 사용자 지시: «자동 compact 임박» 문구 뺌 — compact 는 자동 compact 가 알아서 함 · 끝났으면 /clear 안내만
         line += " · 작업 끝나면 /clear"
     elif pct >= 70:
         line += " · 주의"
@@ -2454,12 +2523,14 @@ def extra_gauges(cwd, data=None):
         #   (statusline_context.py 의 monthly_cost(cwd) 참고). 그래서 창마다 값이 다르다 —
         #   lottoclaude 는 9월 $2,306, orchestration_v1 은 같은 날 $14. 둘 다 맞는 값인데
         #   라벨이 없어서 계정 전체 청구액으로 읽혔다. 범위를 적어 둔다.
-        # §81: 월·연은 이 프로젝트 대화 기록으로 계산한 추정 (실제 청구액 아님) · 환율 기본값이면 표시
-        _fx = "" if os.environ.get("USD_KRW_RATE") else " · 환율 1350 기본"
+        # §81: 월·연은 이 프로젝트 대화 기록으로 계산한 추정 (실제 청구액 아님)
+        # 12-11 사용자 지시: 순서 = 계정 · 세션 · N월 · 연간 · 환율 · «추정» 글자 뺌 (산식은 위 주석·cost_estimates 그대로) ·
+        #   계정은 하드웨어 띠에서 이 줄로 «계정(…)» · 환율 = 적용 중인 값 «환율(1,350)» («기본» 글자 뺌)
         line3 = (
+            f"계정({_get_claude_account()}) · "
             f"세션 ${_SESSION_COST:,.2f} ({_krw(_SESSION_COST)}) · "
-            f"{cur_m}월 추정 ${monthly:,.2f} ({_krw(monthly)}) · "
-            f"연간 추정 ${yearly:,.2f} ({_krw(yearly)}){_basis}{_fx}"
+            f"{cur_m}월 ${monthly:,.2f} ({_krw(monthly)}) · "
+            f"연간 ${yearly:,.2f} ({_krw(yearly)}){_basis} · 환율({rate:,.0f})"
         )
     else:
         line3 = ""
@@ -2589,8 +2660,7 @@ def extra_gauges(cwd, data=None):
 
     # fast 추천 뱃지 — 주간·세션·토큰 모두 반영 (2026-10-26 사용자 재지시 "fast on 인데 세션 74%")
     # ★기준 (2026-10-26 roll-forward · 과거 a6e4c83 번복 사유: 세션 74% 에서 ON 이 체감상 틀림):
-    #   토큰 ≥95%  → [!!] /clear 권장 (작업 끝났으면 즉시)
-    #   토큰 ≥80%  → [!]  /clear 권장 (compact 임박)
+    #   토큰 ≥80%  → [!] /clear (12-11 사용자 지시: 권장·임박 설명 뺌 · 95%↑ 빨강 · compact 는 자동 compact)
     #   주간 ≥80%  → [!!] fast OFF (주간 budget)
     #   세션 ≥70%  → fast OFF (세션 quota 임박)   ← 2026-10-26 추가
     #   주간 ≥50%  → fast OFF (주간 보호)
@@ -2613,10 +2683,8 @@ def extra_gauges(cwd, data=None):
             _fo = False
         if _fo:
             fast_badge = "\033[1;32mfast ON (오늘 예외 · 조건 없음)\033[0m"
-        elif _tp >= 95:
-            fast_badge = (f"{_RED}[!!] /clear 권장 (토큰 {_tp:.0f}% · 작업 끝났으면 즉시){_RST}")
-        elif _tp >= 80:
-            fast_badge = (f"{_YEL}[!] /clear 권장 (토큰 {_tp:.0f}% · compact 임박){_RST}")
+        elif _tp >= 80:   # 12-11 사용자 지시: 토큰이 차면 간단히 «[!] /clear» 만 (권장·임박 설명 X · compact 는 자동 compact 가 알아서) · 95%↑ 는 빨강
+            fast_badge = (f"{_RED if _tp >= 95 else _YEL}[!] /clear{_RST}")
         elif not rl:
             fast_badge = ""   # §81 사용량을 모르면 권고도 하지 않는다 (종전: 0% 로 보고 fast ON)
         elif _wp >= 80:

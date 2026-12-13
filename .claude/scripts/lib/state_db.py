@@ -1257,6 +1257,20 @@ def spool_drain_periodic(db_path=None, now: Optional[float] = None) -> dict:
     pl.release(fd)
 
 
+def run_ddl(conn, script: str) -> None:
+  """여러 문장 DDL 을 지금 트랜잭션 안에서 한 문장씩 실행.
+  476974b7 (12-10 검토·재현): sqlite3 의 executescript() 는 먼저 COMMIT 을 하므로 tx() 의 BEGIN IMMEDIATE 잠금이 그 자리에서 풀린다 →
+  동시 첫 실행이 «duplicate column» 으로 실패(30회 중 1회)하고, 중간 실패 때 앞 문장이 되돌려지지 않았다."""
+  buf = ""
+  for line in script.splitlines(keepends=True):
+    buf += line
+    if sqlite3.complete_statement(buf):
+      conn.execute(buf)
+      buf = ""
+  if buf.strip():
+    conn.execute(buf)
+
+
 def ensure_history_tables(conn) -> None:
   """이력 테이블 4종 (conversations·session_summary·problem_solutions·file_audit). Idempotent.
 
@@ -1265,7 +1279,7 @@ def ensure_history_tables(conn) -> None:
   schema_version 조기 return 과 무관하게 매번 실행한다 (기존 DB 에도 보강).
   컬럼은 각 INSERT/SELECT 문 기준. hit_count·last_hit_ts 는 promote-solutions 가 쓰는 컬럼.
   """
-  conn.executescript("""
+  run_ddl(conn, """
     CREATE TABLE IF NOT EXISTS conversations (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       ts TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -1330,7 +1344,7 @@ def init_schema() -> None:
       pass  # noqa: BLE001
 
     # Create tables
-    conn.executescript("""
+    run_ddl(conn, """
       CREATE TABLE IF NOT EXISTS workers (
         worker_id TEXT PRIMARY KEY,
         ai_type TEXT NOT NULL,

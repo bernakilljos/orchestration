@@ -83,6 +83,16 @@ def test_required_control_without_verdict_blocks_and_helper_does_not(tmp_path):
         return subprocess.run([sys.executable, "-X", "utf8", "-c", code, str(HOOK), str(hooks / "tool"), str(tmp_path), name, mod],
                               input=json.dumps({"tool_name": "Bash", "tool_input": {"command": "git commit -m x"}}),
                               capture_output=True, text=True, encoding="utf-8", timeout=60)
+    for rc in (1, 127, -9, 3221225786):                                        # 9b0ea075: 비정상 종료 코드 = 판정 없음
+        (hooks / "tool" / "rc.py").write_text(f"from _common import Result\ndef run(ctx):\n    return Result({rc}, '', '죽음')\n", encoding="utf-8")
+        r = run("secret-scan", "rc")
+        assert r.returncode == 2 and f"종료 코드 {rc}" in r.stderr and "죽음" in r.stderr, (rc, r.stderr)
+        assert run("log_bash_command", "rc").returncode == 0, rc               # 보조 훅은 종전대로
+    (hooks / "tool" / "rc.py").write_text("from _common import Result\ndef run(ctx):\n    return Result(0, '', '')\n", encoding="utf-8")
+    assert run("secret-scan", "rc").returncode == 0
+    (hooks / "tool" / "rc.py").write_text("from _common import Result\ndef run(ctx):\n    return Result(2, '', '원래 사유')\n", encoding="utf-8")
+    r = run("secret-scan", "rc")
+    assert r.returncode == 2 and "원래 사유" in r.stderr and "판정을 내지 못함" not in r.stderr
     for name, mod in (("secret-scan", "boom"), ("approval-gate-detect", "slow")):
         r = run(name, mod)
         assert r.returncode == 2 and name in r.stderr and {"boom": "깨짐", "slow": "초과"}[mod] in r.stderr, (name, r.stderr)
@@ -116,3 +126,185 @@ def test_54b3_no_window_spawn_keeps_output_exit_code_and_timeout(tmp_path, monke
     res, err = m._spawn_collect(box, 1)
     assert res is None and "TIMEOUT" in err                                            # 시간 초과는 성공·빈 결과로 바뀌지 않음
     assert box["proc"].wait(timeout=15) is not None                                     # 남은 프로세스 없음
+
+
+def test_broken_dispatcher_blocks_instead_of_running_unchecked(tmp_path):
+    """2edc2bbd (검토 ac9357d0 «디스패처 자체 실패»): 디스패처가 문법 오류·예외·비정상 코드로 끝나면 종전엔 1 = 통과 → 모든 검사가 빠짐.
+    바깥 막: 판정 0·2 는 그대로 · 그 밖은 차단 · 훅을 고치는 Edit 는 허용 · 등록도 이 막을 거침."""
+    import json
+    import shutil
+    import subprocess
+    import sys
+    hooks = tmp_path / ".claude" / "hooks"
+    hooks.mkdir(parents=True)
+    shutil.copy(HOOK.with_name("pre-dispatch-guard.py"), hooks)
+
+    def run(body, tool="Bash", **ti):
+        (hooks / "tool-dispatch.py").write_text(body, encoding="utf-8")
+        raw = json.dumps({"tool_name": tool, "tool_input": ti or {"command": "echo 한글"}}, ensure_ascii=False)
+        r = subprocess.run([sys.executable, "-X", "utf8", str(hooks / "pre-dispatch-guard.py"), "tool-dispatch.py", "pre"],
+                           input=raw, capture_output=True, text=True, encoding="utf-8")
+        return r.returncode, r.stdout, r.stderr
+    ok = "import sys\nd = sys.stdin.buffer.read().decode('utf-8')\nassert sys.argv[1:] == ['pre'] and '한글' in d\nprint('{}')\nsys.exit(%s)\n"
+    assert run(ok % 0) == (0, "{}\n", "") and run(ok % 2)[0] == 2                      # 정상 판정은 그대로 (입력·인자 전달)
+    broken = {"문법": "def (:\n", "예외": "raise RuntimeError('x')\n", "코드1": "import sys; sys.exit(1)\n", "판정 없이 끝": "x = 1\n",
+              "입력 읽은 뒤 죽음": "import sys; sys.stdin.buffer.read(); 1/0\n"}
+    for name, body in broken.items():
+        rc, _, err = run(body)
+        assert rc == 2 and "[차단]" in err, name
+        assert run(body, "Write", file_path=str(tmp_path / "src" / "a.py"))[0] == 2, name   # 제품 파일 쓰기도 검사 없이 X
+        rc, _, err = run(body, "Edit", file_path=str(hooks / "tool-dispatch.py"))
+        assert rc == 0 and "[경고]" in err, name                                            # 고치는 길은 열어 둠
+    assert run(broken["문법"], "Edit", file_path=str(hooks / ".." / ".." / "src" / "a.py"))[0] == 2   # 경로 우회 X
+    s = json.loads((HOOK.parents[1] / "settings.json").read_text(encoding="utf-8"))
+    cmds = [h["command"] for m in s["hooks"]["PreToolUse"] for h in m["hooks"]]
+    assert cmds == ['python -X utf8 "$CLAUDE_PROJECT_DIR/.claude/hooks/pre-dispatch-guard.py" tool-dispatch.py pre']
+
+
+def test_824576f2_hung_dispatcher_times_out_to_block(tmp_path):
+    """824576f2: 디스패처가 같은 프로세스에서 멈추면(무한 대기) 바깥 막도 판정을 못 돌려줬다 → 호스트 timeout 은 PreToolUse 를 막지 않음
+    (공식 hooks 문서 «a timed-out command hook doesn't block the tool call»). 고침 ① 내부 기한 안에 차단(고치는 Edit 는 경고 통과)
+    ② 등록에 onFailure=block (C 코드 정지·막 자체 사망·python 실행 불가는 호스트가 차단) ③ 기한 < 등록 timeout ④ 전파도 onFailure 동기화."""
+    import importlib.util
+    import json
+    import shutil
+    import subprocess
+    import sys
+    import time
+    hooks = tmp_path / ".claude" / "hooks"
+    hooks.mkdir(parents=True)
+    shutil.copy(HOOK.with_name("pre-dispatch-guard.py"), hooks)
+    (hooks / "tool-dispatch.py").write_text("import time" + chr(10) + "while True:" + chr(10) + "    time.sleep(0.05)" + chr(10),
+                                            encoding="utf-8")
+    env = dict(__import__("os").environ, GUARD_DEADLINE_S="1.5")
+
+    def run(tool, **ti):
+        raw = json.dumps({"tool_name": tool, "tool_input": ti}, ensure_ascii=False)
+        t0 = time.monotonic()
+        r = subprocess.run([sys.executable, "-X", "utf8", str(hooks / "pre-dispatch-guard.py"), "tool-dispatch.py", "pre"],
+                           input=raw, capture_output=True, text=True, encoding="utf-8", env=env, timeout=30)
+        return r.returncode, r.stderr, time.monotonic() - t0
+    rc, err, dt = run("Bash", command="echo hi")
+    assert rc == 2 and "[차단]" in err and "시간 초과" in err and dt < 15, (rc, err, dt)
+    rc, err, _ = run("Edit", file_path=str(hooks / "tool-dispatch.py"))
+    assert rc == 0 and "[경고]" in err                                                      # 고치는 길은 열어 둠
+    s = json.loads((HOOK.parents[1] / "settings.json").read_text(encoding="utf-8"))
+    g = [h for m in s["hooks"]["PreToolUse"] for h in m["hooks"] if "pre-dispatch-guard.py" in h["command"]]
+    assert len(g) == 1 and g[0].get("onFailure") == "block"
+    spec = importlib.util.spec_from_file_location("pdg_824", HOOK.with_name("pre-dispatch-guard.py"))
+    pdg = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(pdg)
+    assert pdg.GUARD_DEADLINE_S < g[0]["timeout"]                                          # 호스트보다 먼저 스스로 판정
+    spec = importlib.util.spec_from_file_location("m2t_824", HOOK.parents[1] / "scripts" / "merge-to-target.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    m._kit_json = lambda rel: json.loads((HOOK.parents[2] / rel).read_text(encoding="utf-8"))
+    old = json.loads(json.dumps(s).replace(', "onFailure": "block"', ""))
+    assert "onFailure" not in json.dumps(old)
+    out = m.merge_settings(s, old, [])
+    assert [h.get("onFailure") for x in out["hooks"]["PreToolUse"] for h in x["hooks"]
+            if "pre-dispatch-guard.py" in h["command"]] == ["block"]                           # 대상에도 전파
+
+
+def test_target_settings_move_to_guard_without_double_run():
+    """전파: 대상의 옛 등록(tool-dispatch.py pre)은 새 등록으로 바뀌고 둘이 함께 돌지 않는다 · post·stop 등록은 그대로."""
+    import importlib.util
+    import json
+    spec = importlib.util.spec_from_file_location("m2t_guard", HOOK.parents[1] / "scripts" / "merge-to-target.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    m._kit_json = lambda rel: json.loads((HOOK.parents[2] / rel).read_text(encoding="utf-8"))
+    kit = json.loads((HOOK.parents[1] / "settings.json").read_text(encoding="utf-8"))
+    old = json.loads(json.dumps(kit).replace('pre-dispatch-guard.py\\" tool-dispatch.py pre', 'tool-dispatch.py\\" pre'))
+    assert json.dumps(old) != json.dumps(kit)
+    out = m.merge_settings(kit, old, [])
+    g = lambda d, ev: [h["command"] for x in d["hooks"][ev] for h in x["hooks"]]
+    assert g(out, "PreToolUse") == g(kit, "PreToolUse")
+    assert sorted(g(out, "PostToolUse")) == sorted(g(kit, "PostToolUse")) and g(out, "Stop") == g(kit, "Stop")
+
+
+def test_78e4_statusline_cache_keeps_other_session_values(tmp_path, monkeypatch):
+    """78e49824 «다중 세션 read-modify-write 유실»: 내 명령이 도는 동안 다른 세션이 저장한 값이 남는다 · 손상 파일이면 내 값으로 새로 씀."""
+    import importlib.util
+    import json
+    import subprocess
+    spec = importlib.util.spec_from_file_location("sl_78e4", HOOK.parents[1] / "scripts" / "statusline_context.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    f = tmp_path / ".claude" / "state" / "statusline-cmd-cache.json"
+    f.parent.mkdir(parents=True)
+    f.write_text(json.dumps({"old": {"ts": 1, "out": "o", "argv": []}}), encoding="utf-8")
+
+    def slow(argv, **kw):                                                  # 실행 중에 다른 세션이 저장
+        f.write_text(json.dumps({"other": {"ts": 2, "out": "x", "argv": []}}), encoding="utf-8")
+        return subprocess.CompletedProcess(argv, 0, "mine", "")
+    monkeypatch.setattr(subprocess, "run", slow)
+    assert m._cached_cmd(str(tmp_path), "me", ["cmd"], 60)[:2] == (0, "mine")
+    d = json.loads(f.read_text(encoding="utf-8"))
+    assert set(d) == {"other", "me"}
+
+    def corrupt(argv, **kw):
+        f.write_text("{깨짐", encoding="utf-8")
+        return subprocess.CompletedProcess(argv, 0, "again", "")
+    monkeypatch.setattr(subprocess, "run", corrupt)
+    m._cached_cmd(str(tmp_path), "me2", ["cmd"], 60)
+    assert "me2" in json.loads(f.read_text(encoding="utf-8")) and not list(f.parent.glob("*.tmp"))
+
+
+def test_78e4_statusline_cache_single_flight_refresh(tmp_path, monkeypatch):
+    """78e49824 «중복 refresh 경쟁»: 기한이 지난 값을 다른 세션이 갱신 중(잠금 보유)이면 명령을 다시 돌리지 않고 지난 값 ·
+    잠금이 풀려 있으면 이 세션이 갱신 · 지난 값이 없으면 잠금과 무관하게 실행 (첫 렌더가 빈칸으로 남지 않게)."""
+    import importlib.util
+    import json
+    import subprocess
+    import sys as _sys
+    _sys.path.insert(0, str(HOOK.parents[1] / "scripts" / "lib"))
+    import proc_lock
+    spec = importlib.util.spec_from_file_location("sl_78e4b", HOOK.parents[1] / "scripts" / "statusline_context.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    st = tmp_path / ".claude" / "state"
+    st.mkdir(parents=True)
+    (st / "statusline-cmd-cache.json").write_text(json.dumps({"k": {"ts": 1, "rc": 0, "out": "old", "argv": ["c"]}}), encoding="utf-8")
+    calls = []
+    monkeypatch.setattr(subprocess, "run", lambda argv, **kw: calls.append(argv) or subprocess.CompletedProcess(argv, 0, "new", ""))
+    held = proc_lock.try_lock(str(st / "statusline-cmd-k.lock"))          # 다른 세션이 갱신 중
+    try:
+        assert m._cached_cmd(str(tmp_path), "k", ["c"], 60)[:2] == (0, "old") and calls == []
+        assert m._cached_cmd(str(tmp_path), "none", ["c"], 60)[:2] == (0, "new") and len(calls) == 1   # 지난 값 없음 = 실행
+    finally:
+        proc_lock.release(held)
+    assert m._cached_cmd(str(tmp_path), "k", ["c"], 60)[:2] == (0, "new") and len(calls) == 2
+
+
+def test_78e4_cold_cache_waits_for_owner_then_falls_back(tmp_path, monkeypatch):
+    """12-12 ChatGPT 재판정: 첫 렌더(지난 값 없음)에 다른 세션이 갱신 중이면 실행하지 않고 그 결과를 기다려 받는다 ·
+    주인이 값 없이 끝나면(잠금 해제) 직접 실행 — 첫 렌더 가용성 유지 (실측 .ai-collab/evidence/R375/78e4_cold_cache_measure.py)."""
+    import importlib.util
+    import json
+    import subprocess
+    import sys as _sys
+    import threading
+    import time as _time
+    _sys.path.insert(0, str(HOOK.parents[1] / "scripts" / "lib"))
+    import proc_lock
+    spec = importlib.util.spec_from_file_location("sl_78e4c", HOOK.parents[1] / "scripts" / "statusline_context.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    st = tmp_path / ".claude" / "state"
+    st.mkdir(parents=True)
+    f = st / "statusline-cmd-cache.json"
+    calls = []
+    monkeypatch.setattr(subprocess, "run", lambda argv, **kw: calls.append(argv) or subprocess.CompletedProcess(argv, 0, "mine", ""))
+
+    held = proc_lock.try_lock(str(st / "statusline-cmd-k.lock"))          # 주인 세션이 첫 렌더 실행 중
+    def owner_done():
+        _time.sleep(0.3)
+        f.write_text(json.dumps({"k": {"ts": _time.time(), "rc": 0, "out": "owner", "argv": ["c"]}}), encoding="utf-8")
+        proc_lock.release(held)
+    threading.Thread(target=owner_done).start()
+    assert m._cached_cmd(str(tmp_path), "k", ["c"], 60)[:2] == (0, "owner") and calls == []
+
+    held2 = proc_lock.try_lock(str(st / "statusline-cmd-k2.lock"))        # 주인이 값 없이 실패
+    threading.Thread(target=lambda: (_time.sleep(0.3), proc_lock.release(held2))).start()
+    assert m._cached_cmd(str(tmp_path), "k2", ["c"], 60)[:2] == (0, "mine") and len(calls) == 1

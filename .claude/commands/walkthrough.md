@@ -30,7 +30,7 @@ allowed-tools: Bash(ls:*), Read
 3일+ pending·tmp·lock → cleanup-summary-YYYYMMDD.md 요약 후 삭제
 
 ### 6. 5중 자동 발동
-1중 어휘 매칭 · 2중 orca.db 패턴 · 3중 지수 임계 · 4중 재사용 · 5중 외부신호
+1중 어휘 매칭 · 2중 orca.db 패턴 · 3중 지수 임계 · 5중 외부신호 (4중 재사용 = 관련 경험 블록으로 통합)
 
 ### 7. 반복 패턴 자동 학습
 learn-user-patterns.py 매주 · suggest-learned-patterns.py dry-run (조심 모드)

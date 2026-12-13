@@ -169,7 +169,11 @@ cleanup_plugins() {
     if [ "$status" = "spec-only" ]; then
       plug=$(dirname "$p" | xargs -n1 basename)
       # 마지막 commit
-      last_commit=$(git log -1 --format=%ct -- "plugins/$plug" 2>/dev/null || echo 0)
+      last_commit=$(git log -1 --format=%ct -- "plugins/$plug" 2>/dev/null)
+      if [ -z "$last_commit" ]; then   # R375: git 이력이 없으면 0 으로 쳐서 전부 «폐기 후보» 로 나왔다
+        echo "  - $plug (spec-only, 마지막 변경 시각 확인 불가 — 판정 안 함)"
+        continue
+      fi
       age=$(( ($(date +%s) - last_commit) / 86400 ))
       if [ "$age" -gt 90 ]; then
         echo "  - $plug (spec-only, last commit ${age}d ago) -> deprecated 후보"

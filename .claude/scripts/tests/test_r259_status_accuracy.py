@@ -79,6 +79,48 @@ SIX = ("지시\n\n1. 임시 파일 정리\n설명\n2. 승인 요청 취소\n3. �
        "4. 자동 실행\n```\n5. 코드 블록 안 번호는 제외\n```\n5. 검증\n6. 보고\n")
 
 
+def test_0c62_vscode_extension_need_from_package_metadata(tmp_path, monkeypatch):
+    """R375 0c626a65 (12-11): 확장 필요 여부 = 확장 package.json(언어·activation·glob·의존·묶음) × 작업 폴더 파일 — 이름 하드코딩 X · 읽기만.
+    기본 제공 언어(.ps1→powershell) 반영 · 필요 확장의 의존·묶음도 필요 · 테마·언어팩·항상 켜짐 구분 · 목록 없으면 미측정."""
+    import subprocess
+    hc = _load("hc_0c62", KIT / ".claude/scripts/health-check.py")
+    home = tmp_path / "home"
+    ext = home / ".vscode" / "extensions"
+    def add(eid, pkg):
+        d = ext / (eid + "-1.0.0")
+        d.mkdir(parents=True)
+        (d / "package.json").write_text(json.dumps(pkg), encoding="utf-8")
+        return {"identifier": {"id": eid}, "relativeLocation": d.name}
+    lst = [add("a.ps", {"activationEvents": ["onLanguage:powershell"]}),
+           add("b.py", {"contributes": {"languages": [{"id": "python", "extensions": [".py"]}]}, "extensionPack": ["c.dep"]}),
+           add("c.dep", {"activationEvents": ["onCommand:x"]}),
+           add("d.java", {"activationEvents": ["onLanguage:java", "workspaceContains:**/pom.xml"]}),
+           add("e.theme", {"contributes": {"themes": [{"label": "t"}]}}),
+           add("f.always", {"activationEvents": ["onStartupFinished"]}),
+           add("g.ko", {"contributes": {"localizations": [{"languageId": "ko"}]}})]
+    (ext / "extensions.json").write_text(json.dumps(lst), encoding="utf-8")
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    for f in ("x.py", "y.ps1"):
+        (ws / f).write_text("1", encoding="utf-8")
+    subprocess.run(["git", "init", "-q"], cwd=ws, check=True)
+    subprocess.run(["git", "add", "."], cwd=ws, check=True)
+    monkeypatch.setattr(hc.os.path, "expanduser", lambda p: str(home) if p == "~" else p)
+    monkeypatch.setenv("APPDATA", str(tmp_path / "noappdata"))
+    monkeypatch.setattr(hc, "_vscode_builtin_languages", lambda: {".ps1": {"powershell"}})
+    d = hc.check_vscode_extensions(str(ws))["detail"]["기본"]
+    assert d == {"a.ps": "필요", "b.py": "필요", "c.dep": "필요", "d.java": "미사용 후보", "e.theme": "테마",
+                 "f.always": "항상 켜짐", "g.ko": "언어팩"}, d
+    (ws / "pom.xml").write_text("<p/>", encoding="utf-8")                       # glob 이 맞으면 필요로 바뀜 (동적)
+    subprocess.run(["git", "add", "."], cwd=ws, check=True)
+    assert hc.check_vscode_extensions(str(ws))["detail"]["기본"]["d.java"] == "필요"
+    (ext / "extensions.json").unlink()
+    assert hc.check_vscode_extensions(str(ws))["value"] == "미측정"
+    src = (KIT / ".claude/scripts/health-check.py").read_text(encoding="utf-8")
+    body = src[src.index("def check_vscode_extensions"):src.index("def run_all_checks")]
+    assert "--disable-extension" not in body and "uninstall" not in body                 # 읽기만
+
+
 def _ledger(tmp_path, monkeypatch, items_text=SIX):
     L = _load("L_r261", KIT / ".claude/scripts/request-ledger.py")
     monkeypatch.setattr(L, "LEDGER", tmp_path / "ledger.json")

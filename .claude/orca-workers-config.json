@@ -1,9 +1,9 @@
 {
   "schema_version": "1.0",
-  "description": "AI 워커 수 고정 설정 — 설치 시 자동 구성, 수동 수정 가능",
+  "description": "AI 워커 수 상한 — 12-11 사용자 결정 codex 2 · gemini 1 (실제 수 = 이 값과 RAM 표 multiagent 상한 중 작은 값 · repair_sandbox.py worker-cap)",
   "workers": {
-    "codex": 4,
-    "gemini": 2,
+    "codex": 2,
+    "gemini": 1,
     "claude": 2,
     "haiku": 2,
     "local_llm": 1

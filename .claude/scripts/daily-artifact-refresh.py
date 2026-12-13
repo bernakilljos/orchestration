@@ -229,6 +229,11 @@ HANDLERS = {
 
 
 def main() -> int:
+    # 12-10 사용자 결정: 기본 꺼짐 — 실제 갱신이 아니라 오래된 고정 문구를 덧붙이거나 날짜만 새로 찍어 «최신» 처럼 보이게 함
+    #   (로그 파일 잠김으로 53회 전부 실패해 실제로 돈 적도 없음) · 다시 쓰려면 ORCH_ARTIFACT_REFRESH=1
+    if os.environ.get("ORCH_ARTIFACT_REFRESH") != "1":
+        print("[daily-artifact-refresh] 기본 꺼짐 — 문서를 바꾸지 않음")
+        return 0
     overdue = scan_overdue()
     if not overdue:
         log("no OVERDUE artifacts — skip")

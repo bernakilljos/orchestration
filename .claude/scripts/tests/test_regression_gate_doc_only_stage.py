@@ -85,3 +85,44 @@ def test_old_stamp_without_code_tree_is_stale(tmp_path):
     _stamp(r, tree="0" * 40, status="pass")
     rc, err = _run_hook(r)
     assert rc == 2 and "stale" in err
+
+
+# R396 (2026-11-30): pytest 시험이 없는 Maven 저장소(INotification)는 게이트가 '시험 폴더 없음' 으로 막혀 커밋 불가였다.
+def test_maven_modules_need_src_test(tmp_path):
+    (tmp_path / "a-ba" / "src" / "test").mkdir(parents=True)
+    (tmp_path / "a-ba" / "pom.xml").write_text("<project/>", encoding="utf-8")
+    (tmp_path / "b-lib").mkdir()
+    (tmp_path / "b-lib" / "pom.xml").write_text("<project/>", encoding="utf-8")   # 시험 없는 모듈은 제외
+    assert iv._maven_modules(tmp_path) == ["a-ba"]
+
+
+def test_find_mvn_prefers_project_wrapper(tmp_path):
+    w = "mvnw.cmd" if os.name == "nt" else "mvnw"
+    (tmp_path / w).write_text("", encoding="utf-8")
+    assert iv._find_mvn(tmp_path, tmp_path / "mod") == str(tmp_path / w)
+
+
+def test_maven_failures_reads_surefire_and_ignores_stale(tmp_path, monkeypatch):
+    mod = tmp_path / "m"
+    rep = mod / "target" / "surefire-reports"
+    rep.mkdir(parents=True)
+    (rep / "TEST-Old.xml").write_text('<testsuite><testcase classname="Old" name="x"><failure/></testcase></testsuite>',
+                                      encoding="utf-8")   # 지난 실행 결과 — 지워져야 함
+
+    def fake_run(cmd, cwd, **kw):
+        (Path(cwd) / "target" / "surefire-reports" / "TEST-A.xml").write_text(
+            '<testsuite><testcase classname="A" name="ok"/><testcase classname="A" name="bad"><failure/></testcase></testsuite>',
+            encoding="utf-8")
+        return subprocess.CompletedProcess(cmd, 1, "", "")
+    monkeypatch.setattr(iv, "_find_mvn", lambda c, m: "mvn")
+    monkeypatch.setattr(iv.subprocess, "run", fake_run)
+    fails, summary, rc = iv._maven_failures(tmp_path, ["m"], 60)
+    assert rc == 1 and fails == {"m::A::bad"} and "1 passed, 1 failed" in summary
+
+
+def test_maven_build_error_without_reports_is_blocked(tmp_path, monkeypatch):
+    (tmp_path / "m").mkdir()
+    monkeypatch.setattr(iv, "_find_mvn", lambda c, m: "mvn")
+    monkeypatch.setattr(iv.subprocess, "run", lambda cmd, cwd, **kw: subprocess.CompletedProcess(cmd, 1, "BUILD FAILURE", ""))
+    fails, summary, rc = iv._maven_failures(tmp_path, ["m"], 60)
+    assert rc == 2 and "시험 결과 없음" in summary

@@ -411,3 +411,32 @@ def test_keep_awake_only_while_running_and_released_on_error(tmp_path, monkeypat
     except KeyboardInterrupt:
         pass
     assert calls == [True, False] * 2
+
+
+def test_separate_index_tested_but_not_leaked_to_worktree_or_runner(tmp_path, monkeypatch):
+    """12-11 실측: 메인 저장소 별도 인덱스(GIT_INDEX_FILE)로 게이트를 돌리면 그 변수가 격리 worktree git·시험 실행기에 물려져 145건 실패
+    → 시험 입력 = 별도 인덱스 트리 · worktree 쪽 git·실행기 환경에는 저장소 위치 변수 없음 · 제한 시간은 명시값 우선·아니면 정본."""
+    repo = _repo(tmp_path)
+    monkeypatch.setenv("ORCH_GATE_WORKTREE", str(tmp_path / "wt"))
+    alt = tmp_path / "alt-index"
+    env_alt = {**os.environ, "GIT_INDEX_FILE": str(alt)}
+    subprocess.run(["git", "read-tree", "HEAD"], cwd=str(repo), env=env_alt, check=True)
+    (repo / "b.py").write_text("y = 1\n", encoding="utf-8")
+    subprocess.run(["git", "add", "b.py"], cwd=str(repo), env=env_alt, check=True)
+    alt_tree = subprocess.run(["git", "write-tree"], cwd=str(repo), env=env_alt, capture_output=True, text=True, check=True).stdout.strip()
+    assert alt_tree != _git(repo, "write-tree")                       # 기본 인덱스와 다른 트리
+    seen = {}
+
+    def runner(wt):
+        seen["wt_tree"] = _git(wt, "write-tree")                      # 변수 없는 git = worktree 자기 인덱스
+        seen["leak"] = os.environ.get("GIT_INDEX_FILE")                # (부모 환경 · 실행기 env 는 _clean_env 로 확인)
+        p = wt / ".claude" / "state" / "regression-gate.json"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps({"tree": seen["wt_tree"], "status": "pass", "at": int(time.time())}), encoding="utf-8")
+        return 0
+    monkeypatch.setenv("GIT_INDEX_FILE", str(alt))
+    assert gi.run(repo, runner) == 0
+    assert seen["wt_tree"] == alt_tree                                  # 시험한 것 = 별도 인덱스 트리
+    assert "GIT_INDEX_FILE" not in gi._clean_env() and "GIT_DIR" not in gi._clean_env({"GIT_DIR": "x", "A": "1"})
+    monkeypatch.setenv("REGRESSION_GATE_TIMEOUT_SEC", "777")
+    assert gi._timeout_sec(repo) == "777"

@@ -33,6 +33,18 @@ fi
 #   R357: 검사 구간 7곳이 부를 때마다 git 3~4개·sort·grep 을 새로 띄웠다 → 목록은 처음 한 번만 구하고 (같은 명령·같은 정렬)
 #   구간별 거르기는 bash 내장 정규식 (프로세스 0개 · 대소문자 구분·확장 정규식 = 종전 grep -zE 와 같음)
 _ALL_CHANGED=()
+# R375 환경 묶음: git 이 없는 대상은 목록이 비어 검사 0건인데 «All checks passed» 였다 → 이번에 고친 파일만 검사하고 그 범위를 적는다
+_SCOPE=""
+_load_edited_only() {
+  local root f="${EDITED:-}"
+  _SCOPE="이번에 고친 파일만"
+  root="$(cd "$PROJECT_ROOT" 2>/dev/null && { pwd -W 2>/dev/null || pwd; })"
+  f="${f//\\\\//}"; f="${f//\\//}"
+  shopt -s nocasematch
+  if [[ -n "$f" && "$f" == "$root"/* ]]; then f="${f:$((${#root}+1))}"; fi
+  shopt -u nocasematch
+  if [ -n "$f" ] && [ -f "$PROJECT_ROOT/$f" ]; then _ALL_CHANGED=("$f"); fi
+}
 _load_changed() {   # 본 셸에서 한 번 — changed_files 는 < <(…) 하위 셸에서 불려 거기서 채운 값은 남지 않는다
   local _f
   while IFS= read -r -d '' _f; do _ALL_CHANGED+=("$_f"); done < <({
@@ -53,7 +65,7 @@ changed_files() {
   return 0
 }
 
-_load_changed
+if [ "$(git rev-parse --is-inside-work-tree 2>/dev/null)" = "true" ]; then _load_changed; else _load_edited_only; fi
 
 # 1. Python 문법 검사 (변경된 .py 파일)
 #    R357: 파일마다 python 을 띄우던 것 → 한 번에 컴파일 (판정·문구·순서 동일 · 실패 파일 이름만 NUL 로 돌려받음)
@@ -122,7 +134,7 @@ fi
 # 4. config.py/settings.json 변경 여부 체크
 _PROT_DIFF="$(git diff --name-only HEAD~1 2>/dev/null)"   # R357: 보호 파일마다 같은 git diff 를 3번 → 1번
 for protected in config.py .claude/settings.json .env; do
-  if printf '%s\n' "$_PROT_DIFF" | grep -q "$protected"; then
+  if printf '%s\n' "$_PROT_DIFF" | grep -qxF -- "$protected"; then   # R375: 부분 일치라 statusline_config.py·.env.example 도 «보호 파일 수정» 이었다
     echo "[VERIFY FAIL] Protected file modified: $protected"
     ERRORS=$((ERRORS+1))
   fi
@@ -188,5 +200,11 @@ if [ $ERRORS -gt 0 ]; then
   exit 2
 fi
 
-echo "[VERIFY] All checks passed"
+if [ -n "$_SCOPE" ] && [ ${#_ALL_CHANGED[@]} -eq 0 ]; then
+  echo "[VERIFY] 검사 안 함 — git 작업본이 아니고 고친 파일 경로를 확인하지 못함 (통과 아님)"
+elif [ -n "$_SCOPE" ]; then
+  echo "[VERIFY] ${_SCOPE} 검사 통과 (git 작업본 아님): ${_ALL_CHANGED[0]}"
+else
+  echo "[VERIFY] All checks passed"
+fi
 exit 0

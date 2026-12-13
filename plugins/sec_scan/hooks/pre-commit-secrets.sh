@@ -16,11 +16,15 @@ INPUT=$(cat 2>/dev/null || echo "")
 [ -z "$INPUT" ] && exit 0
 
 # git commit 명령만 처리
-if command -v jq >/dev/null 2>&1; then
-  CMD=$(echo "$INPUT" | jq -r '.tool_input.command // empty' 2>/dev/null)
-else
-  CMD=$(echo "$INPUT" | grep -oE '"command"[[:space:]]*:[[:space:]]*"[^"]+"' | head -1 | sed 's/.*"\([^"]*\)"$/\1/')
-fi
+# R375 c72fa645 (12-12 ChatGPT BATCH11 «검사기 3종» 반례 추가 중 실측): jq 없는 PC 에서 grep 추출이 명령 안 첫 \" 에서 잘려,
+#   커밋 앞에 따옴표가 있으면(GIT_INDEX_FILE="…" · git add "a b" && git commit) 'git commit' 판정에서 빠져 gitleaks 검사 0 →
+#   pre-commit-full-check.sh 와 같은 정본 순서 (jq → python JSON 파싱 → grep 최후)
+CMD=""
+command -v jq >/dev/null 2>&1 && CMD=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty' 2>/dev/null)
+[ -z "$CMD" ] && CMD=$(printf '%s' "$INPUT" | python -X utf8 -c "import json,sys
+try: print(json.load(sys.stdin).get('tool_input',{}).get('command',''))
+except Exception: pass" 2>/dev/null)
+[ -z "$CMD" ] && CMD=$(echo "$INPUT" | grep -oE '"command"[[:space:]]*:[[:space:]]*"[^"]+"' | head -1 | sed 's/.*"\([^"]*\)"$/\1/')
 
 # git commit / git push 만 검사
 case "$CMD" in
@@ -33,7 +37,9 @@ case "$CMD" in
   *GIT_INDEX_FILE*)
     IDX=$(printf '%s' "$CMD" | grep -oE 'GIT_INDEX_FILE=[^[:space:]"'"'"'$;&|`\\]+[[:space:]]+git[[:space:]]+commit' | head -1 \
           | sed -E 's/^GIT_INDEX_FILE=//; s/[[:space:]]+git[[:space:]]+commit$//')
-    if [ -z "$IDX" ] || [ ! -f "$IDX" ]; then
+    # c72fa645 (12-11 재현): 첫 인덱스만 보아 한 명령의 둘째 커밋(다른 인덱스·기본 인덱스)이 검사 없이 들어갔다 → 커밋이 정확히 1개일 때만 인정
+    NC=$(printf '%s' "$CMD" | grep -oE 'git(\.exe)?([[:space:]]+-[^[:space:]]+([[:space:]]+[^-[:space:]][^[:space:]]*)?)*[[:space:]]+commit([^A-Za-z0-9_-]|$)' | wc -l)
+    if [ -z "$IDX" ] || [ ! -f "$IDX" ] || [ "$NC" -ne 1 ]; then
       printf '%s\n' '{"decision": "block", "reason": "sec_scan: 별도 인덱스(GIT_INDEX_FILE) 형식 확인 불가 — 따옴표·공백·변수 없는 실존 경로만 허용"}' >&2
       exit 2
     fi

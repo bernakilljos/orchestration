@@ -559,13 +559,13 @@ def merge_settings(kit: dict, tgt: dict, report: list) -> dict:
             if isinstance(spec, dict):
                 retired_n += _retire(th, ev, spec)
     report.append(f"settings.hooks 대체로 제거 {retired_n}")
-    # 이미 있는 kit hook 의 실행 속성(timeout·async)은 kit 값을 따른다
+    # 이미 있는 kit hook 의 실행 속성(timeout·async·onFailure)은 kit 값을 따른다 (onFailure: 검사 훅 timeout·고장 시 통과 대신 차단 · 824576f2)
     #   2026-10-06: kit 에서 detect-* timeout 3→10 으로 올려도 대상은 3 에 머물던 것
     kit_attr = {}
     for ev, kmatchers in kh.items():
         for km in kmatchers or []:
             for h in km.get("hooks", []):
-                kit_attr[(ev, hook_key(h.get("command", "")))] = {k: h[k] for k in ("timeout", "async") if k in h}
+                kit_attr[(ev, hook_key(h.get("command", "")))] = {k: h[k] for k in ("timeout", "async", "onFailure") if k in h}
     # 2026-10-16: timeout 은 하한(HOOK_TIMEOUT_MIN_S · 기본 10초) 아래로 내리지 않는다 — kit 이 3·5초인 채로
     #   동기화하면 대상이 10초로 올린 것을 되돌린다(10-16 00:15 sync 가 66건을 3·5초로 되돌려 병렬 spawn 겹침 때
     #   PreToolUse 가드가 버려졌다). 새로 더하는 kit hook 도 같은 하한. kit 쪽 값도 10초로 고쳤지만 이중 안전장치.
@@ -1439,6 +1439,9 @@ def main() -> int:
     if len(sys.argv) < 2:
         print(__doc__)
         return 2
+    if sys.argv[1].startswith("-") and sys.argv[1] != "--all":    # 종전: --help 가 «대상 폴더 --help» 로 처리됐다
+        print(__doc__)
+        return 0 if sys.argv[1] in ("-h", "--help") else 2
     if sys.argv[1] == "--all":
         reg = KIT / ".claude" / "state" / "merge-targets.txt"
         rc = 0
@@ -1959,7 +1962,7 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
         man_p.write_text(json.dumps(manifest, ensure_ascii=False, indent=0), encoding="utf-8")
     # 병합한 대상은 이 PC 의 목록에 자동 등록 → git pull (post-merge) 때 자동 재병합
     #   목록은 .claude/state/ (gitignore · PC 별) — 경로를 git 에 박지 않는다
-    if apply:
+    if apply and not _is_temp_target(target):      # R375: 시험용 임시 폴더가 운영 자동 전파 목록에 남았다 (폴더가 지워져도 줄이 쌓임)
         reg = KIT / ".claude" / "state" / "merge-targets.txt"
         reg.parent.mkdir(parents=True, exist_ok=True)
         cur = reg.read_text(encoding="utf-8").splitlines() if reg.exists() else []

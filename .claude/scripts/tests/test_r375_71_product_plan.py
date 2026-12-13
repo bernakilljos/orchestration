@@ -343,9 +343,11 @@ def test_r375_def4400d_threads_isolated_and_tampered_reads_rejected(tmp_path):
     assert td.classify_product_cached(str(p))["cache"] == "hit"
     outside = tmp_path / "outside.txt"
     outside.write_text("x", encoding="utf-8")
-    for bad in ([[str(outside), 10, "x"]], [[str(p / "m0.py"), 10 ** 9, "x"]], [["a", "b"]], "not-a-list"):
+    for bad in ([], [[str(outside), 10, "x"]], [[str(p / "m0.py"), 10 ** 9, "x"]], [["a", "b"]], "not-a-list"):
         cf = next(c for c in td.CACHE_DIR.glob("*.json") if json.loads(c.read_text(encoding="utf-8"))["path"] == str(p.resolve()))
         d = json.loads(cf.read_text(encoding="utf-8"))
         d["reads"] = bad
+        if not bad:                                              # 0ba3b013: 읽은 입력 0 + 파일 목록까지 손상돼 «코드 없음» 으로 보이는 캐시
+            d["result"]["files"], d["result"]["manifests"] = {}, []
         cf.write_text(json.dumps(d), encoding="utf-8")
         assert td.classify_product_cached(str(p))["cache"] == "miss", bad

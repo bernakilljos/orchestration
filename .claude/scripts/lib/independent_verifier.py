@@ -64,8 +64,23 @@ def _run_git_in(cwd: Path, args: list, timeout: int = 10) -> Optional[str]:
     return None
 
 
+def _other_changes(cwd: Path) -> Optional[Dict[str, Any]]:
+    """git 작업본이 아니면 공통 변경 목록(vcs_capability.changes · SVN·없음·도구 없음 구분) · git 이면 None (아래 git 경로 그대로).
+    R375 환경 묶음: git 이 없는 대상에서 «변경 0» 으로 읽혀 범위 검사·영향 시험 0건이 통과로 판정됐다."""
+    if (_run_git_in(cwd, ["rev-parse", "--is-inside-work-tree"]) or "").strip() == "true":
+        return None
+    import importlib.util as ilu
+    spec = ilu.spec_from_file_location("_iv_vcs", str(Path(__file__).resolve().with_name("vcs_capability.py")))
+    mod = ilu.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.changes(cwd)
+
+
 def _collect_diff_paths(cwd: Path) -> List[str]:
-    """git diff --name-only · 커밋 안 된 변경 파일 목록."""
+    """커밋 안 된 변경 파일 목록 (git diff --name-only · git 이 아니면 공통 변경 목록)."""
+    other = _other_changes(cwd)
+    if other is not None:
+        return other["files"]
     out = _run_git_in(cwd, ["diff", "--name-only"])
     if not out:
         return []
@@ -303,7 +318,7 @@ def affected_tests(cwd: Path, changed: List[str]) -> List[str]:
 #   pre_commit_full_check(_) ↔ pre-commit-full-check(-) 이름 차이·호출하는 쪽 미추적).
 #   공통 모듈·판단 불가 → 전체 회귀. 새 검사 엔진 X — 기존 선정 함수 안에서 넓힌다.
 _SRC_EXT = (".py", ".sh", ".ps1", ".psm1", ".bat", ".cmd", ".ts", ".tsx", ".js")
-_FULL_ALWAYS = re.compile(r"(^|/)(conftest\.py|pytest\.ini|tool-dispatch\.py|_common\.py|settings\.json)$")
+_FULL_ALWAYS = re.compile(r"(^|/)(conftest\.py|pytest\.ini|tool-dispatch\.py|pre-dispatch-guard\.py|_common\.py|settings\.json)$")
 _FANOUT_FULL = 8          # 직접 참조하는 파일 수가 이 이상이면 공통 모듈로 보고 전체 회귀
 # 계약(다른 코드가 형식에 의존하는 파일): DB 스키마·마이그레이션·플러그인 스키마 → 전체 회귀
 _CONTRACT = re.compile(r"(^|/)(state_db\.py|[^/]*schema[^/]*\.(json|py)|plugin\.json|[^/]*migrat[^/]*\.py|[^/]*\.sql)$", re.I)
@@ -446,7 +461,7 @@ def _collectable(cwd: Path, t: str) -> bool:
     key = str(cwd)
     if key not in _COLLECT_CACHE:
         pats = set()
-        for ini in (_run_git_in(cwd, ["ls-files", "*pytest.ini"]) or "").split():
+        for ini in [p for p in _project_files(cwd) if p.endswith("pytest.ini")]:
             try:
                 txt = (cwd / ini).read_text(encoding="utf-8", errors="replace")
             except OSError:
@@ -460,18 +475,48 @@ def _collectable(cwd: Path, t: str) -> bool:
     return in_dir and any(fnmatch.fnmatch(Path(t).name, p) for p in pats)
 
 
+def _kit_copies(cwd: Path) -> set:
+    """전파받은 대상에 있는 kit 사본 경로 (kit 자신에는 기록 파일이 없어 빈 집합)."""
+    try:
+        return set(json.loads((Path(cwd) / ".claude" / "state" / "kit-merge-manifest.json").read_text(encoding="utf-8")))
+    except (OSError, ValueError, TypeError):
+        return set()
+
+
+def _project_files(cwd: Path) -> List[str]:
+    """프로젝트 자신의 파일 목록 (git 추적 파일 · git 이 아니면 폴더를 훑음 — R375: 목록이 비어 영향 시험 0개가 됐다).
+    kit 사본은 뺀다 — kit 코드에 같은 낱말이 있어 대상 파일이 «공통 모듈» 로, kit 의 pytest.ini 가 대상 시험 폴더로 잡혔다."""
+    kit = _kit_copies(cwd)
+    out = _run_git_in(cwd, ["-c", "core.quotepath=off", "ls-files"])
+    if out is not None:
+        return [p.strip() for p in out.splitlines() if p.strip() and p.strip() not in kit]
+    skip, res = {".git", ".svn", "node_modules", "__pycache__", ".venv", "venv"}, []
+    for base, dirs, names in os.walk(cwd):
+        rel = Path(base).relative_to(cwd).as_posix()
+        dirs[:] = [d for d in dirs if d not in skip and not (rel == ".claude" and d in ("state", "logs", "backups", "context-cache"))]
+        res += [n if rel == "." else "%s/%s" % (rel, n) for n in names]
+    return sorted(p for p in res if p not in kit)
+
+
 def impact_selection(cwd: Path, changed: List[str]) -> Dict[str, Any]:
     """{"tests": [...], "full": 사유|None, "why": {시험: 사유}} — 회귀 게이트·self-healing 공용."""
-    out = _run_git_in(cwd, ["ls-files", "*test_*.py", "*_test.py", "*.test.ts", "*.test.js"]) or ""
-    tests = [t.strip() for t in out.splitlines() if t.strip() and _collectable(cwd, t.strip())]
+    tracked = _project_files(cwd)
+    tests = [t for t in tracked if any(fnmatch.fnmatch(t, g) for g in ("*test_*.py", "*_test.py", "*.test.ts", "*.test.js"))
+             and _collectable(cwd, t)]
     tset = set(tests)
     code = [p for p in changed if Path(p).suffix in _SRC_EXT and p not in tset]
     why: Dict[str, str] = {t: "변경된 시험" for t in tests if t in changed}
     full = None
+    kit = _kit_copies(cwd)
     for p in changed:
+        if kit and p.startswith((".claude/", ".vscode/")) and p not in kit:
+            continue                       # 대상의 개발 도구 설정(전파가 만든 settings.json 등) = 제품 시험 범위와 무관
         if _FULL_ALWAYS.search(p.replace("\\", "/")):
             full = "공통 설정·실행 기반 변경 (%s)" % p
             break
+    kit_edit = [p for p in changed if p in kit] if not full else []
+    if kit_edit:
+        full = "전파받은 kit 파일을 대상에서 고침 (%s)" % ", ".join(kit_edit[:3])
     contract = [p for p in changed if _CONTRACT.search(p.replace("\\", "/"))]
     if contract and not full:
         full = "계약 파일 변경 (%s)" % ", ".join(contract[:3])
@@ -491,8 +536,7 @@ def impact_selection(cwd: Path, changed: List[str]) -> Dict[str, Any]:
         full = "대량 코드 변경 %d개" % len(code)
     if full and len(code) > _BULK_CODE_FILES:
         return {"tests": [t for t in tests if t in why], "full": full, "why": why}
-    corpus = [p.strip() for p in (_run_git_in(cwd, ["ls-files"]) or "").splitlines()
-              if p.strip().endswith(_SRC_EXT) and p.strip() not in tset]
+    corpus = [p for p in tracked if p.endswith(_SRC_EXT) and p not in tset]
     texts: Dict[str, str] = {}
 
     def _text(p):
@@ -1254,7 +1298,7 @@ def _pytest_chunked(cwd: Path, tests: List[str], timeout: int, res: Dict[str, An
 def _configured_test_dirs(cwd: Path) -> List[str]:
     """pytest.ini 의 testpaths (저장소에 등록된 설정 전부) → 상대 폴더 목록. 설정이 없으면 시험 파일 폴더."""
     dirs = set()
-    for ini in (_run_git_in(cwd, ["ls-files", "*pytest.ini"]) or "").split():
+    for ini in [p for p in _project_files(cwd) if p.endswith("pytest.ini")]:
         try:
             txt = (cwd / ini).read_text(encoding="utf-8", errors="replace")
         except OSError:
@@ -1267,7 +1311,7 @@ def _configured_test_dirs(cwd: Path) -> List[str]:
                     dirs.add(str(hit.relative_to(cwd)).replace("\\", "/"))
     if not dirs:
         dirs = {str(Path(t).parent).replace("\\", "/") for t in
-                (_run_git_in(cwd, ["ls-files", "*test_*.py"]) or "").split() if t.strip()}
+                _project_files(cwd) if fnmatch.fnmatch(t, "*test_*.py")}
     return sorted(dirs)
 
 
@@ -1277,7 +1321,8 @@ REGRESSION_STAMP = ".claude/state/regression-gate.json"
 #   의 java·xml·yml 이 검사 대상에 없어 Java 변경은 아무 검사 없이 들어갔다 → 추가. (css 4건은 문법 검사기 없음 · 대상 외)
 #   이 목록은 커밋 훅(pre_commit_full_check.py · pre-commit-full-check.sh)과 같아야 한다 — 시험이 대조.
 _CODE_EXT = (".py", ".sh", ".ps1", ".psm1", ".bat", ".cmd", ".js", ".ts", ".tsx",
-             ".vue", ".jsx", ".mjs", ".cjs", ".json", ".java", ".xml", ".yml", ".yaml", ".go")
+             ".vue", ".jsx", ".mjs", ".cjs", ".json", ".java", ".xml", ".yml", ".yaml", ".go",
+             ".vbs")   # 12-11: .vbs 실행 스크립트 6개가 문법 게이트 밖이었음 → 검사기 없음 = 미검증 (R256)
 _JSON_LENIENT = re.compile(r"(^|/)(tsconfig[^/]*|jsconfig[^/]*|\.eslintrc[^/]*)\.json$|(^|/)\.vscode/", re.I)
 SYNTAX_STAMP = ".claude/state/syntax-gate.json"   # git 이 아닌 작업본(SVN·버전 관리 없음)용 기록
 
@@ -1415,6 +1460,52 @@ def _java_parse(cwd: Path, rels: List[str]):
             [x for x in rels if x not in errors], [])
 
 
+_RX_BAT_LABEL = re.compile(r"^\s*:(?!:)([^\s:+]+)", re.M)
+_RX_BAT_JUMP = re.compile(r"(?i)(?:^|[\s&|(])(?:goto\s+:?|call\s+:)([^\s&|)]+)")
+
+
+def bat_syntax_problems(raw: bytes) -> List[str]:
+    """12-11: Windows 배치(.bat·.cmd) 최소 문법 검사 — 실행 없이 확정할 수 있는 결함만 (R256 «검사기 없음 = 미검증» 해소 · 사용자 지시).
+    ① LF 만 있는 줄 (cmd 가 줄을 잘못 읽어 라벨·블록이 깨짐 · .gitattributes eol=crlf) ② 괄호 짝 — REM·:: 주석 줄 제외 ·
+    따옴표 안·^ 로 이스케이프한 괄호 제외 · 깊이가 음수가 되거나 끝에 0 이 아니면 결함 ③ goto·call :라벨 대상이 파일에 없음 (:EOF·%변수% 제외).
+    반환 = 결함 설명 목록 (빈 목록 = 통과)."""
+    out: List[str] = []
+    lf_only = raw.count(bytes([10])) - raw.count(bytes([13, 10]))
+    if lf_only:
+        out.append("LF 만 있는 줄 %d개 (CRLF 필요)" % lf_only)
+    text = raw.decode("utf-8", "replace")
+    depth = 0
+    for no, line in enumerate(text.splitlines(), 1):
+        s = line.strip()
+        low = s.lower()
+        if not s or low.startswith(("rem ", "rem" + chr(9), "::")) or low == "rem":
+            continue
+        s = re.sub(r"\^.", "", s)              # ^( ^) ^& 등 이스케이프
+        s = re.sub(r"\('.*'\)", "()", s)       # for /f ... in ('명령') 의 작은따옴표 명령 통째 (안의 큰따옴표·괄호 무시)
+        s = re.sub(r'"[^"]*"', "", s)          # 따옴표 안
+        if re.match(r"(?i)@?echo[\s.:]", s):  # echo 글 안 괄호는 셈하지 않음 (블록 안 «(» 는 무해 · 생성 스크립트 글의 | 도 있음)
+            if not re.search(r"(?:\|\||&&)\s*\($", s):   # 단 «echo … | findstr … || (» 처럼 줄 끝에서 블록을 여는 경우만 셈
+                continue
+            s = "("
+        for ch in s:
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+                if depth < 0:
+                    out.append("%d행: 여는 괄호 없이 닫힘" % no)
+                    depth = 0
+    if depth:
+        out.append("괄호 짝 불일치 (끝에 열린 괄호 %d개)" % depth)
+    labels = {m.group(1).lower() for m in _RX_BAT_LABEL.finditer(text)}
+    body = chr(10).join(ln for ln in text.splitlines() if not ln.strip().lower().startswith(("rem", "::")))
+    for m in _RX_BAT_JUMP.finditer(body):
+        tgt = m.group(1).strip().lower()
+        if tgt != "eof" and "%" not in tgt and "!" not in tgt and tgt not in labels:
+            out.append("goto/call 대상 라벨 없음: %s" % m.group(1))
+    return out
+
+
 def staged_syntax_check(cwd: Path, files: List[str]) -> Dict[str, Any]:
     """커밋할 소스 파일 자체의 문법 검사 (2026-11-14 · 사용자: "테스트 몇 개 통과보다 변경한 소스가 실제로 검사됐나").
     회귀 시험은 영향 시험만 돌려 바뀐 파일의 문법 오류를 놓칠 수 있었다. 검사기는 기존·공식 도구만:
@@ -1446,6 +1537,12 @@ def staged_syntax_check(cwd: Path, files: List[str]) -> Dict[str, Any]:
                     _w.filterwarnings("error", message=r"invalid escape sequence", category=DeprecationWarning)
                     compile(p.read_bytes(), rel, "exec")
                 checked.append(rel)
+            elif ext in (".bat", ".cmd"):
+                probs = bat_syntax_problems(p.read_bytes())
+                if probs:
+                    errors.append({"file": rel, "error": "배치 문법: " + " · ".join(probs[:5])})
+                else:
+                    checked.append(rel)
             elif ext == ".json":
                 text = p.read_text(encoding="utf-8-sig")
                 json.loads(_jsonc_to_json(text) if _JSON_LENIENT.search(rel.replace("\\", "/")) else text)
@@ -1686,6 +1783,103 @@ def fresh_source_env(cwd) -> Dict[str, str]:
     return {"PYTHONPYCACHEPREFIX": prefix}
 
 
+def _maven_modules(cwd: Path) -> List[str]:
+    """R396 (2026-11-30): pytest 시험이 없는 Java(Maven) 저장소(INotification)는 게이트가 '시험 폴더 없음' 으로 막혀
+    커밋이 불가능했다 → src/test 가 있는 pom.xml 모듈(루트·1·2단계)을 시험 대상으로 삼는다."""
+    mods = []
+    for pom in (cwd / "pom.xml", *sorted(cwd.glob("*/pom.xml")), *sorted(cwd.glob("*/*/pom.xml"))):
+        if pom.is_file() and (pom.parent / "src" / "test").is_dir():
+            rel = pom.parent.relative_to(cwd).as_posix()
+            mods.append("." if rel in ("", ".") else rel)
+    return mods
+
+
+def _find_mvn(cwd: Path, mod: Path) -> Optional[str]:
+    """mvnw(프로젝트 래퍼) → PATH 의 mvn → 사용자 ~/.m2 래퍼 배포본 (경로 하드코딩 없이 동적 검색)."""
+    import shutil as _sh
+    win = os.name == "nt"
+    for d in (mod, cwd):
+        for n in (("mvnw.cmd", "mvnw") if win else ("mvnw",)):
+            if (d / n).is_file():
+                return str(d / n)
+    found = _sh.which("mvn")
+    if found:
+        return found
+    dists = sorted((Path.home() / ".m2" / "wrapper" / "dists").glob("apache-maven-*/*/apache-maven-*/bin/" + ("mvn.cmd" if win else "mvn")))
+    return str(dists[-1]) if dists else None
+
+
+def _maven_failures(cwd: Path, mods: List[str], timeout: int):
+    """(실패 시험 집합 'module::Class::method', 요약, rc) — rc 0 통과 · 1 시험 실패 · 2 실행 오류(빌드 실패·mvn 없음)."""
+    import xml.etree.ElementTree as ET
+    fails, total, notes = set(), 0, []
+    for m in mods:
+        mod = cwd / m
+        mvn = _find_mvn(cwd, mod)
+        if not mvn:
+            return set(), "Maven 실행기(mvnw·mvn·~/.m2 래퍼)를 찾지 못함", 2
+        rep = mod / "target" / "surefire-reports"
+        for old in rep.glob("TEST-*.xml") if rep.is_dir() else []:
+            try:
+                old.unlink()   # 지난 실행 결과가 남아 통과로 세지지 않게
+            except OSError:
+                pass
+        r = subprocess.run([mvn, "-B", "-q", "test"], cwd=str(mod), capture_output=True, text=True, stdin=subprocess.DEVNULL,
+                           encoding="utf-8", errors="replace", timeout=timeout, shell=mvn.lower().endswith(".cmd"))
+        mod_total = 0
+        for x in sorted(rep.glob("TEST-*.xml")) if rep.is_dir() else []:
+            try:
+                root = ET.parse(str(x)).getroot()
+            except ET.ParseError:
+                continue
+            for tc in root.iter("testcase"):
+                mod_total += 1
+                if tc.find("failure") is not None or tc.find("error") is not None:
+                    fails.add("%s::%s::%s" % (m, tc.get("classname"), tc.get("name")))
+        total += mod_total
+        if r.returncode != 0 and mod_total == 0:
+            tail = (r.stdout + r.stderr).strip().splitlines()[-3:]
+            return fails, "%s: mvn test rc=%s · 시험 결과 없음 — %s" % (m, r.returncode, " / ".join(tail)[:300]), 2
+        notes.append("%s %d" % (m, mod_total))
+    if total == 0:
+        return fails, "Maven 시험 0건 수집", 5
+    return fails, "maven %d passed, %d failed (%s)" % (total - len(fails), len(fails), " · ".join(notes)), (1 if fails else 0)
+
+
+GATE_PARALLEL_MIN_FILES = 20   # 이보다 작은 묶음은 일꾼 준비 시간이 더 커서 직렬
+
+
+def _gate_workers(cwd: Path, tests: List[str]) -> int:
+    """전체 회귀를 동시에 몇 개로 나눌지 (0 = 직렬). 12-10 사용자 결정 «3개씩» — 근거: 같은 트리에서 시험 2124건의 이름·결과가 직렬과 전부 같고
+    34분59초 → 20분24초. 파일 단위로만 나눔(loadfile · 한 파일 안 순서 유지). 도구 없음·파일 적음·CPU 적음·메모리 빠듯 = 직렬 (시험을 빼지 않음).
+    조정: ORCA_GATE_WORKERS (0·1 = 직렬 · 잘못된 값 = 3)."""
+    try:
+        want = int(os.environ.get("ORCA_GATE_WORKERS", "3"))
+    except ValueError:
+        want = 3
+    want = min(max(0, want), max(1, (os.cpu_count() or 1) // 2))
+    if want < 2:
+        return 0
+    import importlib.util as _u
+    if _u.find_spec("xdist") is None:
+        return 0
+    n = 0
+    for t in tests:
+        p = Path(cwd) / t.split("::")[0]
+        n += sum(1 for _ in p.rglob("test_*.py")) if p.is_dir() else 1
+    if n < GATE_PARALLEL_MIN_FILES:
+        return 0
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import repair_sandbox as _sb
+        cm, th = _sb.commit_memory(), _sb.admission_thresholds()
+        if float(cm["percent"]) >= th["constrained_pct"] or float(cm["phys_free_gb"]) < want:
+            return 0
+    except Exception:  # noqa: BLE001 — 메모리를 못 재면 늘리지 않음
+        return 0
+    return want
+
+
 def _pytest_failures(cwd: Path, tests: List[str], timeout: int, nopyc: bool = False):
     """(실패 nodeid 집합, 요약 줄, 종료 코드) — 시험 파일만 넘긴다. 0 통과 · 1 실패 · 5 수집 0 · 그 외 실행 오류.
     nopyc=True (R314): 바이트코드 캐시를 쓰지도 읽지도 않음 — 같은 초·같은 크기로 고친 시험을 옛 .pyc 로 판정하지 않게
@@ -1695,8 +1889,12 @@ def _pytest_failures(cwd: Path, tests: List[str], timeout: int, nopyc: bool = Fa
         # R334: 종전 '쓰기 금지 + 매번 빈 폴더' (임시 폴더 잔여 0) 대신 대상 사본만 지우는 공유 캐시
         env.update(fresh_source_env(cwd))
     env.pop("CLAUDE_PROJECT_DIR", None)   # 기준선 사본(worktree)에서 시험이 자기 위치를 ROOT 로 쓰게
+    workers = _gate_workers(Path(cwd), tests)
+    if workers:
+        print(f"[regression-gate] 동시 {workers}개로 실행 (파일 단위 · 직렬로 돌리려면 ORCA_GATE_WORKERS=0)", file=sys.stderr)
     r = subprocess.run([sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--tb=no", "-rfE",
-                        "--color=no", *tests], cwd=str(cwd), capture_output=True, text=True, encoding="utf-8", errors="replace",
+                        "--color=no", *(["-n", str(workers), "--dist", "loadfile"] if workers else []), *tests],
+                       cwd=str(cwd), capture_output=True, text=True, encoding="utf-8", errors="replace",
                        timeout=timeout, env=env)
     out = _RX_ANSI.sub("", r.stdout + r.stderr)
     fails = {m.replace("\\", "/") for m in _RX_FAILED.findall(out)}
@@ -1717,10 +1915,19 @@ def code_fingerprint(cwd: Path) -> str:
 
 def _gate_timeout() -> int:
     """2026-11-12 (R245): 900초 고정이던 상한이 영향 시험 14개(이 PC 부하 시 1,527초 실측)보다 짧아
-    실패 0건인데도 늘 시간 초과 BLOCKED → 커밋 불가 순환. 검사 범위·통과 기준은 그대로, 상한만 늘리고 조정 가능하게."""
+    실패 0건인데도 늘 시간 초과 BLOCKED → 커밋 불가 순환. 검사 범위·통과 기준은 그대로, 상한만 늘리고 조정 가능하게.
+    12-11 사용자 지시: 고정 40분 → 세션 수 기준 (1개 40 · 2개 60 · 3개 80 · 4개 100분) — 정본 repair_sandbox.gate_timeout_sec ·
+    REGRESSION_GATE_TIMEOUT_SEC 를 명시하면 그 값 우선 · 정본을 못 불러오면 종전 2400."""
+    env = os.environ.get("REGRESSION_GATE_TIMEOUT_SEC")
+    if env is not None:
+        try:
+            return max(60, int(env))
+        except ValueError:
+            pass
     try:
-        return max(60, int(os.environ.get("REGRESSION_GATE_TIMEOUT_SEC", "2400")))
-    except ValueError:
+        import repair_sandbox as _sb
+        return int(_sb.gate_timeout_sec()["sec"])
+    except Exception:  # noqa: BLE001
         return 2400
 
 
@@ -2052,18 +2259,37 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
         res["tests"] = tests
         res["runners_not_run"] = runners
         res["same_pattern"] = same_pattern_candidates(cwd, limit=10)
-        mem_block = _wait_memory_for_heavy(res) if (sel["full"] and tests and not dirty) else None
+        mvn_mods = _maven_modules(cwd) if (not tests and not dirty) else []
+        mem_block = _wait_memory_for_heavy(res) if (((sel["full"] and tests) or mvn_mods) and not dirty) else None
         # 사용자 지시 2026-12-02: 보류 사유가 «예상 최대 사용량보다 여유 부족»(90% 미만)이면 보류 대신 분할 실행 · 90%+·절대 여유 부족은 보류 유지
         chunk_need = None
-        if (mem_block and tests and isinstance(res.get("memory_wait"), dict)
+        if (mem_block and tests and not mvn_mods and isinstance(res.get("memory_wait"), dict)
                 and "예상 최대 사용량" in str(res["memory_wait"].get("reason", ""))
                 and os.environ.get("REGRESSION_GATE_NO_CHUNK") != "1"):
             chunk_need = _gate_mem_need(res.get("memory_history"))[0]
             res["memory_wait"]["action"] = "분할 실행으로 전환 (보류 대신)"
             mem_block = None
-        if sel["full"] and not tests and not dirty:
+        if sel["full"] and not tests and not dirty and not mvn_mods:
             res["status"] = "blocked"
             res["reason"] = "전체 회귀가 필요하지만 실행할 시험 폴더를 찾지 못함 (pytest.ini testpaths 확인)"
+        elif mvn_mods and not mem_block:
+            # R396: Maven 저장소 — 모듈 전체 시험 (기준선 비교 없이 실패 = 차단 · 보수적)
+            res["tests"] = ["maven:" + m for m in mvn_mods]
+            try:
+                fails, summary, rc = _maven_failures(cwd, mvn_mods, timeout)
+            except subprocess.TimeoutExpired:
+                fails, summary, rc = set(), "시간 초과 %ds" % timeout, 2
+            res["summary"] = summary
+            res["failures"] = sorted(fails)
+            if rc == 0:
+                res["status"] = "pass"
+            elif rc == 1:
+                res["status"] = "regression"
+                res["new_failures"] = sorted(fails)
+                res["reason"] = "Maven 시험 실패 (기준선 비교 없음 — 실패는 모두 차단)"
+            else:
+                res["status"] = "blocked"
+                res["reason"] = summary
         elif mem_block:
             res["status"] = "blocked"
             res["reason"] = mem_block
@@ -2308,6 +2534,9 @@ def collect_evidence(goal_id: int,
     diff_paths = _collect_diff_paths(diff_cwd)
     evidence["git_diff_paths"] = diff_paths
     evidence["git_diff_file_count"] = len(diff_paths)
+    other = _other_changes(diff_cwd)
+    evidence["change_list"] = ({"kind": "git", "known": True, "complete": True, "reasons": []} if other is None
+                               else {k: other[k] for k in ("kind", "known", "complete", "reasons")})
     evidence["changed_paths"] = changed_paths(diff_cwd)
     evidence["external_dependencies"] = external_dependencies(diff_cwd)
     evidence["same_pattern_candidates"] = same_pattern_candidates(diff_cwd)
@@ -2376,10 +2605,17 @@ def judge(evidence: Dict[str, Any]) -> Dict[str, Any]:
         reasons.append("no verifier registered for any task")
         return {"status": "UNVERIFIED", "reasons": reasons}
 
+    # R375: 변경 목록을 모르면 범위·영향 검사도 0건 = 통과가 아님 · 아는 범위만이면 범위 판정에 그 사실을 적는다
+    cl = evidence.get("change_list") or {}
+    if cl.get("known") is False:
+        return {"status": "UNVERIFIED", "reasons": ["변경 목록 확인 불가 (%s): %s" % (cl.get("kind"), " · ".join(cl.get("reasons") or []))]}
+    if cl.get("complete") is False and scope.get("enforced") and not evidence.get("changed_paths"):
+        return {"status": "UNVERIFIED", "reasons": ["범위 검사 근거 0건 (%s): %s" % (cl.get("kind"), " · ".join(cl.get("reasons") or []))]}
     if completed == task_count and exec_verified == task_count:
+        partial = " (아는 변경만: %s)" % " · ".join(cl.get("reasons") or []) if cl.get("complete") is False else ""
         reasons.append(
             f"all {task_count} tasks completed · {exec_verified} executions verified "
-            f"· scope {'OK' if scope.get('enforced') else 'unchecked'}"
+            f"· scope {'OK' if scope.get('enforced') else 'unchecked'}{partial}"
         )
         return {"status": "VERIFIED", "reasons": reasons}
 
@@ -2728,8 +2964,10 @@ def codex_check(cwd: Path, report: Optional[Path] = None, timeout: int = 300) ->
     스크립트형(`__main__`) 시험은 운영 상태에 쓸 수 있어 자동 실행하지 않고 미실행으로 남긴다.
     FAIL = 회귀 실패 또는 보고서가 FAIL · PARTIAL = 보고서 없음·판정 없음·PASS 주장인데 실행 증거/미실행 시험 · PASS = 그 외."""
     cwd = Path(cwd)
+    other = _other_changes(cwd)
     changed = changed_paths(cwd)
-    tests = [t for t in affected_tests(cwd, changed) if t.endswith(".py") and (cwd / t).is_file()]
+    sel = impact_selection(cwd, changed)
+    tests = [t for t in sel["tests"] if t.endswith(".py") and (cwd / t).is_file()]
     results, not_run = [], []
     for t in tests:
         if "__main__" in (cwd / t).read_text(encoding="utf-8", errors="replace"):
@@ -2750,7 +2988,7 @@ def codex_check(cwd: Path, report: Optional[Path] = None, timeout: int = 300) ->
     m = _FINAL_CLAIM.search(text)
     claimed = m.group(1).upper() if m else None
     out = {"changed": changed, "tests": results, "not_run": not_run, "report": str(report) if report else None,
-           "claimed": claimed}
+           "claimed": claimed, "full_needed": sel["full"]}
     if failed:
         return {**out, "status": "FAIL", "reason": f"regression failed: {failed}"}
     if claimed == "FAIL":
@@ -2759,6 +2997,11 @@ def codex_check(cwd: Path, report: Optional[Path] = None, timeout: int = 300) ->
         return {**out, "status": "PARTIAL", "reason": "implementation report missing"}
     if claimed is None:
         return {**out, "status": "PARTIAL", "reason": "report has no final verdict (PASS/PARTIAL/BLOCKED/FAIL)"}
+    if claimed == "PASS" and other is not None and (not other["known"] or not (other["complete"] or changed)):
+        return {**out, "status": "PARTIAL", "reason": "변경 목록 확인 불가 (%s) — 영향 시험을 고를 수 없음: %s"
+                % (other["kind"], " · ".join(other["reasons"]))}
+    if claimed == "PASS" and sel["full"] and not results:      # R375: «전체 시험 필요» 결론을 버리고 시험 0개로 통과시켰다
+        return {**out, "status": "PARTIAL", "reason": "영향 범위를 좁힐 수 없어 전체 시험이 필요한데 실행된 시험 0개: %s" % sel["full"]}
     if claimed == "PASS" and not_run:
         return {**out, "status": "PARTIAL", "reason": f"report claims PASS but related tests not run: {not_run}"}
     if claimed == "PASS" and not _EXEC_EVIDENCE.search(text):

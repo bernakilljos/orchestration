@@ -170,7 +170,8 @@ test('줄 배치: push 는 프로젝트 줄 내역 옆 · 하드웨어는 그 �
     breakdown: { categories: [{ name: 'Messages', kind: 'used', tokens: 99 }, { name: 'Skills', kind: 'used', tokens: 1 }] } }, rateLimits: [] } }))
   on('clock.now', () => ({ value: at }))
   on('session.root', () => ({ value: 'C:/work/AlphaApp' }))
-  on('agent.list', () => ({ value: [] }))
+  let ag: any[] = []
+  on('agent.list', () => ({ value: ag }))
   on('fs.read', () => ({ value: JSON.stringify({ v: 1, ts: at / 1000 - 5, sub: [], hw: 'CPU 10%', push: 'push 완료 17:07' }) }))
   const proj = /프로젝트.*%.*│ push 완료 17:07/
   for (const n of [4, 5, 8]) {
@@ -180,7 +181,15 @@ test('줄 배치: push 는 프로젝트 줄 내역 옆 · 하드웨어는 그 �
     expect(await ui.find({ type: 'Text', text: /하드웨어.*CPU 10%/ })).toBeDefined()
     await ui.unmount()
   }
-  const ui = await $.ui.mount({ ...BAND, props: props(3) })
+  // 2026-12-11 — 3칸 창: 서브가 없으면 «실행 중 없음» 줄 대신 하드웨어 자기 줄(프로젝트 줄 끝은 폭에서 잘려 안 보였다)
+  let ui = await $.ui.mount({ ...BAND, props: props(3) })
+  expect(await ui.find({ type: 'Text', text: /프로젝트.*하드웨어/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /하드웨어.*CPU 10%/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /서브 / })).toBeUndefined()
+  await ui.unmount()
+  // 서브가 돌고 있으면 서브 줄이 먼저 · 하드웨어는 종전처럼 프로젝트 줄 끝
+  ag = [{ kind: 'local_agent', status: 'running', name: 's1', type: 't', description: '조사' }]
+  ui = await $.ui.mount({ ...BAND, props: props(3) })
   expect(await ui.find({ type: 'Text', text: /프로젝트.*push 완료 17:07.*하드웨어 .*CPU 10%/ })).toBeDefined()
   await ui.unmount()
 })

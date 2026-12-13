@@ -26,6 +26,7 @@ health-check — Orchestration Health 자동 점검 (사용자 명시 2026-10-16
   python health-check.py scan     # 전체 점검 → JSON
   python health-check.py report   # 월간 ORCHESTRATION_HEALTH_YYYY-MM-DD.md 생성
   python health-check.py monthly  # 지난 점검으로부터 30일 지났으면 report 자동
+  python health-check.py vscode-ext  # VS Code 프로필별 확장: 이 작업 폴더에 필요 / 테마 / 미사용 후보 (읽기만 · 끄기는 사용자)
 """
 from __future__ import annotations
 import json
@@ -214,6 +215,124 @@ def check_codex() -> dict:
         return {"ok": True, "value": "?"}
 
 
+def _vscode_profiles() -> list:
+    """(프로필 이름, extensions.json 경로) — 기본 프로필 + %APPDATA%/Code/User/profiles/<id> (이름은 storage.json)."""
+    home = os.path.expanduser("~")
+    out = [("기본", os.path.join(home, ".vscode", "extensions", "extensions.json"))]
+    appdata = os.environ.get("APPDATA") or os.path.join(home, ".config")
+    user = os.path.join(appdata, "Code", "User")
+    try:
+        with open(os.path.join(user, "globalStorage", "storage.json"), encoding="utf-8") as f:
+            profs = json.load(f).get("userDataProfiles") or []
+    except (OSError, ValueError):
+        profs = []
+    for pr in profs:
+        loc = str(pr.get("location") or "")
+        if loc:
+            out.append((str(pr.get("name") or loc), os.path.join(user, "profiles", loc, "extensions.json")))
+    return out
+
+
+def _vscode_builtin_languages() -> dict:
+    """VS Code 기본 제공 확장의 «파일 확장자 → 언어» (예: .ps1 → powershell 은 기본 제공이 정의) — 설치 폴더는 code 실행 파일로 동적 탐색 ·
+    버전 폴더가 여럿이면 가장 최근 것 · 못 찾으면 빈 사전."""
+    import shutil as _sh
+    code = _sh.which("code") or _sh.which("code.cmd")
+    if not code:
+        return {}
+    base = os.path.dirname(os.path.dirname(os.path.realpath(code)))
+    cands = glob.glob(os.path.join(base, "*", "resources", "app", "extensions")) + glob.glob(os.path.join(base, "resources", "app", "extensions"))
+    if not cands:
+        return {}
+    root = max(cands, key=os.path.getmtime)
+    out = {}
+    for pj in glob.glob(os.path.join(root, "*", "package.json")):
+        try:
+            with open(pj, encoding="utf-8") as f:
+                m = json.load(f)
+        except (OSError, ValueError):
+            continue
+        for lg in ((m.get("contributes") or {}).get("languages")) or []:
+            for x in lg.get("extensions") or []:
+                out.setdefault(str(x).lower(), set()).add(str(lg.get("id")))
+    return out
+
+
+def check_vscode_extensions(workspace: str = ROOT) -> dict:
+    """R375 0c626a65 (12-11): 확장마다 필요 여부를 확장 자신의 package.json(activationEvents·languages·의존)과 작업 폴더 파일 종류로
+    판정 — 확장 이름을 코드에 두지 않음. 읽기만 (끄기·삭제 X). 판정: 필요(이 폴더 파일 언어·glob 에 맞음 + 그 의존) · 테마 · 항상 켜짐
+    (시작 시 켜져 용도 판정 불가) · 미사용 후보. VS Code 가 없으면 미측정."""
+    import fnmatch
+    import re as _re
+    ext_dir = os.path.join(os.path.expanduser("~"), ".vscode", "extensions")
+    try:
+        files = subprocess.run(["git", "ls-files"], cwd=workspace, capture_output=True, text=True, encoding="utf-8",
+                               errors="replace", timeout=30).stdout.splitlines()
+    except Exception:  # noqa: BLE001
+        files = []
+    suffix = {os.path.splitext(f)[1].lower() for f in files if os.path.splitext(f)[1]}
+    builtin = _vscode_builtin_languages()
+    result = {}
+    for name, path in _vscode_profiles():
+        try:
+            with open(path, encoding="utf-8") as f:
+                installed = json.load(f)
+        except (OSError, ValueError):
+            continue
+        meta = {}
+        for e in installed:
+            eid = str(((e.get("identifier") or {}).get("id")) or "").lower()
+            rel = e.get("relativeLocation") or ""
+            try:
+                with open(os.path.join(ext_dir, rel, "package.json"), encoding="utf-8") as f:
+                    meta[eid] = json.load(f)
+            except (OSError, ValueError):
+                meta[eid] = None
+        lang_of = {k: set(v) for k, v in builtin.items()}
+        for m in meta.values():
+            for lg in ((m or {}).get("contributes") or {}).get("languages") or []:
+                for x in lg.get("extensions") or []:
+                    lang_of.setdefault(str(x).lower(), set()).add(str(lg.get("id")))
+        langs = set().union(*[lang_of.get(x, set()) for x in suffix]) if suffix else set()
+        verdict = {}
+        for eid, m in meta.items():
+            if m is None:
+                verdict[eid] = "미측정"
+                continue
+            ev = [str(x) for x in m.get("activationEvents") or []]
+            con = m.get("contributes") or {}
+            on_lang = {x.split(":", 1)[1] for x in ev if x.startswith("onLanguage:")}
+            on_lang |= {str(g.get("id")) for g in con.get("languages") or []}
+            globs = [x.split(":", 1)[1] for x in ev if x.startswith("workspaceContains:")]
+            if on_lang & langs or any(fnmatch.filter(files, g.replace("**/", "*")) for g in globs):
+                verdict[eid] = "필요"
+            elif any(x in ("*", "onStartupFinished") for x in ev):
+                verdict[eid] = "항상 켜짐"
+            elif (con.get("themes") or con.get("iconThemes") or con.get("productIconThemes")) and not on_lang:
+                verdict[eid] = "테마"
+            elif con.get("localizations"):
+                verdict[eid] = "언어팩"
+            else:
+                verdict[eid] = "미사용 후보"
+        changed = True
+        while changed:                                              # 필요한 확장이 끌어오는 의존·묶음 = 필요 (여러 단계)
+            changed = False
+            for eid, v in list(verdict.items()):
+                if v == "필요":
+                    m = meta.get(eid) or {}
+                    for dep in (m.get("extensionDependencies") or []) + (m.get("extensionPack") or []):
+                        d = str(dep).lower()
+                        if verdict.get(d) not in (None, "필요"):
+                            verdict[d] = "필요"
+                            changed = True
+        result[name] = verdict
+    if not result:
+        return {"ok": True, "value": "미측정", "detail": "VS Code 확장 목록 없음"}
+    unused = {k: sorted(e for e, v in d.items() if v == "미사용 후보") for k, d in result.items()}
+    return {"ok": True, "value": " · ".join(f"{k} {len(d)}개 중 미사용 후보 {len(unused[k])}" for k, d in result.items()),
+            "detail": result}
+
+
 def run_all_checks() -> dict:
     """10 축 전체 점검."""
     # R259: "충돌"·"중복" 이 같은 검사를 두 번 세서 10축 문서와 달리 11축 · 중복 1건 실패가 두 번 감점됐다 → 한 번만
@@ -346,6 +465,16 @@ def main() -> None:
         print(status_line())
     elif cmd == "scan":
         print(json.dumps(scan_and_save(), indent=2, ensure_ascii=False, default=str))
+    elif cmd == "vscode-ext":
+        r = check_vscode_extensions()
+        print(r["value"])
+        for prof, d in (r.get("detail") or {}).items() if isinstance(r.get("detail"), dict) else []:
+            print(f"[{prof}]")
+            for v in ("필요", "항상 켜짐", "언어팩", "테마", "미사용 후보", "미측정"):
+                ids = sorted(e for e, x in d.items() if x == v)
+                if ids:
+                    print(f"  {v} {len(ids)}: {', '.join(ids)}")
+        print("(읽기만 · 끄기·삭제는 하지 않음)")
     elif cmd in ("report", "monthly"):
         # 2026-12-04: 점검(scan)은 이제 매일 돌므로 월간 보고서는 «마지막 점검» 이 아니라 «마지막 보고서» 날짜(last_report)로 판단
         #   (종전 기준이면 매일 점검이 날짜를 갱신해 월간 보고서가 영영 안 만들어짐)

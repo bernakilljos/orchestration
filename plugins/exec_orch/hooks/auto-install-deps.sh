@@ -63,7 +63,7 @@ if command -v claude >/dev/null 2>&1; then
   MCP_LIST="$(python -X utf8 -c "
 import json, os, sys
 try:
-    d = json.load(open(os.path.join(os.path.expanduser('~'), '.claude.json'), encoding='utf-8'))
+    d = json.load(open(os.path.join(os.environ.get('CLAUDE_CONFIG_DIR') or os.path.expanduser('~'), '.claude.json'), encoding='utf-8'))
 except Exception:
     sys.exit(3)
 for n, e in (d.get('mcpServers') or {}).items():
@@ -97,7 +97,7 @@ for n, e in (d.get('mcpServers') or {}).items():
   fi
   if python -X utf8 -c "
 import json, os, sys
-d = json.load(open(os.path.join(os.path.expanduser('~'), '.claude.json'), encoding='utf-8'))
+d = json.load(open(os.path.join(os.environ.get('CLAUDE_CONFIG_DIR') or os.path.expanduser('~'), '.claude.json'), encoding='utf-8'))
 p = os.path.abspath(sys.argv[1]).replace(chr(92), '/')
 sys.exit(0 if any(os.path.abspath(k).replace(chr(92), '/').lower() == p.lower() and 'filesystem' in (v.get('mcpServers') or {}) for k, v in (d.get('projects') or {}).items()) else 1)
 " "$PROJECT_DIR" 2>/dev/null; then

@@ -8,7 +8,7 @@
       "stdin": "{}",
       "env": {"STATUSLINE_CACHE_SEC": "0"},
       "_env_doc": "R357: 같은 입력 반복 측정이 렌더 재사용 출력을 재지 않게 끔 (실제 렌더 비용)",
-      "triggers": [".claude/scripts/statusline*", ".claude/scripts/lib/pricing.py", ".claude/scripts/lib/trace.py", ".claude/scripts/lib/redact.py", ".claude/scripts/lib/structured_logger.py", ".claude/scripts/lib/repair_sandbox.py", ".claude/scripts/request-ledger.py", ".claude/hooks/prompt/_common.py"],
+      "triggers": [".claude/scripts/statusline*", ".claude/scripts/lib/pricing.py", ".claude/scripts/lib/trace.py", ".claude/scripts/lib/redact.py", ".claude/scripts/lib/structured_logger.py", ".claude/scripts/lib/repair_sandbox.py", ".claude/scripts/request-ledger.py", ".claude/hooks/prompt/_common.py", ".claude/scripts/lib/proc_lock.py", ".claude/scripts/lib/claude_env.py"],
       "budget_ms": 900,
       "max_regress_pct": 30,
       "runs": 5

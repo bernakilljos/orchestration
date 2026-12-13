@@ -150,6 +150,29 @@ def _gated_clean_head() -> bool:
         return False
 
 
+def _with_kit_propagation(cur: dict, base: dict) -> dict:
+    """전파받은 대상: kit 이 보낸 그대로인 파일(kit-merge-manifest.json 해시 일치)은 승인된 변경 — 기준선에 반영해 비교한다.
+    R375 환경 묶음: 기준선 자동 갱신이 git 게이트 기록을 요구해 SVN·무형상관리 대상은 전파 때마다 «위반» 이 영구 표시됐다. 대상에서 고친 파일은 그대로 드러난다."""
+    try:
+        with open(os.path.join(ROOT, ".claude", "state", "kit-merge-manifest.json"), encoding="utf-8") as f:
+            man = json.load(f)
+    except (OSError, ValueError):
+        return base
+    out = {k: (dict(v) if isinstance(v, dict) else v) for k, v in base.items()}
+    for cat in ("core", "rule", "hook", "agent"):
+        for rel, h in cur.get(cat, {}).items():
+            if h == out.get(cat, {}).get(rel) or not isinstance(man.get(rel), str):
+                continue
+            try:
+                with open(os.path.join(ROOT, rel), "rb") as f:
+                    same = hashlib.md5(f.read().replace(b"\r\n", b"\n")).hexdigest() == man[rel]
+            except OSError:
+                same = False
+            if same:
+                out.setdefault(cat, {})[rel] = h
+    return out
+
+
 def status_line() -> str:
     """statusline 한 줄 (ANSI 포함)."""
     cur = _scan()
@@ -158,7 +181,7 @@ def status_line() -> str:
         # baseline 없음 — 지금 상태를 저장하고 모두 0 으로 표시
         _save_manifest(cur)
         base = cur
-    d = diff(cur, base)
+    d = diff(cur, _with_kit_propagation(cur, base))
     # R355: 기준선이 수동 baseline 에만 의존해 게이트 통과·커밋된 승인 변경까지 영구 '⚠ 위반' 이던 것 → 그 조건이면 자동 갱신
     if any(d[c]["total"] for c in ("core", "rule", "hook", "agent")) and _gated_clean_head():
         _save_manifest(cur)
@@ -189,7 +212,7 @@ def status_json() -> dict:
     if not base:
         _save_manifest(cur)
         base = cur
-    d = diff(cur, base)
+    d = diff(cur, _with_kit_propagation(cur, base))
     return {
         "line": status_line(),
         "diff": d,

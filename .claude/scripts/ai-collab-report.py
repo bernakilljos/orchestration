@@ -2432,14 +2432,18 @@ def cmd_claim(cand_id: str, file: str = "") -> int:
         if rel.startswith("..") or not (ROOT / rel).is_file():
             print(f"[ai-collab] claim 파일 없음·저장소 밖: {file}", file=sys.stderr)
             return 2
-        start = "changed" if _git("status", "--porcelain", "--", rel) else "declared"
         file = rel
+        # ccd5d06a 검토: 원래 있던 미커밋 변경은 이 후보의 착수 증거가 아님 → 처음 잡을 때의 내용 지문과 달라져야 changed
+        blob = _git("hash-object", "--", rel)
+        base = prev.get("base") if prev.get("sid") == sid and prev.get("file") == rel else ""
+        start = "changed" if base and blob and blob != base else "declared"
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     cl[cand_id] = now
     st["claims"] = dict(sorted(cl.items(), key=lambda kv: kv[1])[-200:])
-    owners[cand_id] = {"sid": sid, "at": now, "head": _git("rev-parse", "HEAD")[:12], "file": file, "start": start}
+    owners[cand_id] = {"sid": sid, "at": now, "head": _git("rev-parse", "HEAD")[:12], "file": file, "start": start,
+                       **({"base": base or blob} if file else {}), **({} if sid else {"owner": "unknown"})}
     st["claim_owner"] = {k: v for k, v in owners.items() if k in st["claims"]}
-    print(f"[ai-collab] {cand_id} 착수 기록 ({start}{' · ' + file if file else ''})")
+    print(f"[ai-collab] {cand_id} 착수 기록 ({start}{' · ' + file if file else ''}{'' if sid else ' · 소유 세션 모름 — 중복 착수를 막지 못함'})")
     return 0 if _save_state_quiet(st, "claim") else 1
 
 
@@ -2526,11 +2530,21 @@ REPLAN_STALE_SEC = _env_num("AI_COLLAB_REPLAN_STALE_SEC", 6 * 3600.0, 60, 30 * 8
 
 
 def _claim_active(st: dict, cid: str) -> bool:
-    """6468f2a4: 진행 중 판정 = 그 «후보» 의 claim 시각 (요청 단위 보고 시각 X · 미래 시각 X) · REPLAN_STALE_SEC 안."""
+    """6468f2a4: 진행 중 판정 = 그 «후보» 의 claim 시각 (요청 단위 보고 시각 X · 미래 시각 X) · REPLAN_STALE_SEC 안.
+    e76cb853: 명령으로 적은 시각만 보면 실제로 고치는 중인 후보도 6시간 뒤 끊겼다 → 소유 세션이 그 파일을 편집한 기록도 heartbeat."""
+    at = (st.get("claims") or {}).get(cid)
+    if not at:
+        return False
+    if _within_stale(at):
+        return True
+    o = (st.get("claim_owner") or {}).get(cid)
+    if not isinstance(o, dict) or not o.get("sid") or not o.get("file"):
+        return False
+    sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
     try:
-        d = (datetime.now(timezone.utc) - datetime.fromisoformat(str((st.get("claims") or {}).get(cid)))).total_seconds()
-        return -60 <= d <= REPLAN_STALE_SEC
-    except (ValueError, TypeError):
+        import vcs_capability
+        return _within_stale(vcs_capability.last_edit_at(ROOT, o["sid"], o["file"]))
+    except ImportError:
         return False
 
 

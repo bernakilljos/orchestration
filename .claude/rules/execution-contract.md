@@ -124,6 +124,11 @@ N/N 완료 확인 (Stop hook gate)
   신호가 있어도 § 7 의 5축(규모·의존성·쓰기 충돌·위험·비용)과 가용성·지시서 작성/대기/재검증 비용을 따져 메인 직접이 빠르면 직접 한다.
 - 근거: R337 실측 — 실제 요청 120건에 분류기를 돌리면 Codex 권고 0건 (과잉 위임 없음) · 반면 프롬프트 훅의 «Explore 병렬» 권고는 75건(63%) 이 «다» 같은 흔한 글자에 걸린 과잉 권고였다 → 훅 문구·패턴 수정.
 
+### 워커 기본 사용 안 함 (12-11 사용자 결정)
+
+- 상한 = `.claude/orca-workers-config.json` codex 2 · gemini 1 · 실제 수 = 그 값과 RAM 표 multiagent 상한 중 작은 값 (`repair_sandbox.py worker-cap <모델>` · 80%↑ = 0).
+- **평소엔 쓰지 않는다** (자동 시작 꺼짐 · 새 설치도 `orca-stopped` 기본). Claude CLI 가 힘에 부치거나 며칠째 진전이 없을 때 **사용자에게 먼저 묻고** `/orcauto-start` · 사용자가 «Codex» 를 명시한 경우는 그 지시대로.
+
 ### 실행 흐름 (orchestrator 자동 호출)
 
 ```bash
@@ -217,6 +222,8 @@ Reviewer agent 가 UI PR 검토 시 추가 체크:
 | 300줄+ 반복 패턴·마이그레이션 | **Codex 위임** (task-instruction) | 기존 Codex 정책 유지 (§ 4) |
 | 토큰·세션 쿼터 부족 | **에이전트 수 축소** or 순차 | 비용 제약 |
 | 실측 결과 병렬이 더 느림·충돌 발생 | **순차 자동 전환** · 다음 유사 작업에 반영 | Adaptive learning (§ 아래) |
+
+**동시 실행 수 = 사용자 RAM 표 (2026-12-11)**: 서브에이전트·멀티에이전트 개수는 물리 RAM 사용률 구간으로 정한다 (16GB 기준 · 큰 RAM 은 배수) — 정본 `lib/repair_sandbox.agent_counts_by_memory` · 표 `.claude/config/sandbox-policy.json` · Agent 를 여러 개 띄우기 전에 `python .claude/scripts/lib/repair_sandbox.py agent-counts` 로 확인 · 멀티에이전트는 `memory_admission` 이 강제 (80%↑ 신규 0).
 
 ### 쓰기 소유권 규칙
 

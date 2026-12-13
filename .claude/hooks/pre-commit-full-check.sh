@@ -17,10 +17,39 @@ except Exception: pass" 2>/dev/null)
 [ -z "$CMD" ] && CMD=$(echo "$INPUT" | grep -o '"command"[[:space:]]*:[[:space:]]*"[^"]*"' | head -1 | sed 's/.*"command"[[:space:]]*:[[:space:]]*"//;s/"$//' 2>/dev/null || echo "")
 
 # git commit 아니면 skip
-echo "$CMD" | grep -qE 'git\s+commit' || exit 0
+# R396: 'git -C <폴더> commit' 은 종전 'git\s+commit' 에 안 걸려 검사를 통째로 건너뛰었다 (파이썬 판정과 불일치) → 옵션 허용
+echo "$CMD" | grep -qE 'git(\s+(-[Cc]\s+("[^"]*"|'"'"'[^'"'"']*'"'"'|\S+)|--[A-Za-z-]+(=\S+)?))*\s+commit' || exit 0
 
 PROJECT_DIR="${CLAUDE_PROJECT_DIR:-$(pwd)}"
 cd "$PROJECT_DIR" || exit 0
+
+# R396 (2026-11-30): 'cd <다른 저장소> && git commit' · 'git -C <다른 저장소> commit' 도 kit 저장소의 스테이징·회귀 기록으로
+#   판정해, kit 에 남은 회귀(무관한 작업)가 다른 저장소(INotification) 커밋을 막았다 → 실제 커밋하는 저장소 기준으로 검사한다.
+#   그 저장소에 회귀 게이트가 있으면 그 저장소의 게이트 기록을 요구한다 (검사 생략 아님).
+COMMIT_DIR=$(printf '%s' "$CMD" | python -X utf8 -c "import re,sys
+c=sys.stdin.read()
+A=r'(?:\"[^\"]*\"|\'[^\']*\'|[^\s;&|]+)'
+m=re.search(r'git(?:\.exe)?((?:\s+(?:-[Cc]\s+'+A+r'|--[\w-]+(?:=\S+)?))*)\s+commit(?![\w-])',c)
+if not m: sys.exit()
+strip=lambda s:s.strip().strip('\"').strip(\"'\")
+gc=re.findall(r'-C\s+('+A+')',m.group(1))
+if gc: print(strip(gc[-1])); sys.exit()
+cds=re.findall(r'(?:^|[;&|(\n])\s*cd\s+(\"[^\"]+\"|\'[^\']+\'|[^\s;&|]+)',c[:m.start()])
+if cds: print(strip(cds[-1]))" 2>/dev/null)
+# 명령에 경로가 없으면 훅 입력의 현재 작업 폴더(cwd · Claude Code 공통 입력 필드)가 커밋 위치
+if [ -z "$COMMIT_DIR" ]; then
+  COMMIT_DIR=$(printf '%s' "$INPUT" | python -X utf8 -c "import json,sys
+try: print(json.load(sys.stdin).get('cwd') or '')
+except Exception: pass" 2>/dev/null)
+fi
+if [ -n "$COMMIT_DIR" ]; then
+  KIT_TOP=$(git rev-parse --show-toplevel 2>/dev/null)
+  COMMIT_TOP=$(git -C "$COMMIT_DIR" rev-parse --show-toplevel 2>/dev/null)
+  if [ -n "$COMMIT_TOP" ] && [ "$COMMIT_TOP" != "$KIT_TOP" ]; then
+    PROJECT_DIR="$COMMIT_TOP"
+    cd "$PROJECT_DIR" || exit 0
+  fi
+fi
 
 # R375 641ed5fa: 보고서 전용 커밋이 별도 인덱스(`GIT_INDEX_FILE=<경로> git commit …`)를 쓰면 그 인덱스로 판정한다 —
 #   기본 인덱스에 올라 있는 무관한 코드·만료된 게이트 기록 때문에 보고서 게시가 막히던 교착 (12-06 23:30 실측).
@@ -30,7 +59,9 @@ cd "$PROJECT_DIR" || exit 0
 if printf '%s' "$CMD" | grep -q 'GIT_INDEX_FILE'; then
   IDX=$(printf '%s' "$CMD" | grep -oE 'GIT_INDEX_FILE=[^[:space:]"'"'"'$;&|`\\]+[[:space:]]+git[[:space:]]+commit' | head -1 \
     | sed -E 's/^GIT_INDEX_FILE=//; s/[[:space:]]+git[[:space:]]+commit$//')
-  if [ -z "$IDX" ] || [ ! -f "$IDX" ]; then
+  # c72fa645 (12-11 재현): 첫 인덱스만 보아 한 명령의 둘째 커밋(다른 인덱스·기본 인덱스)이 검사 없이 들어갔다 → 커밋이 정확히 1개일 때만 인정
+  NC=$(printf '%s' "$CMD" | grep -oE 'git(\.exe)?([[:space:]]+-[^[:space:]]+([[:space:]]+[^-[:space:]][^[:space:]]*)?)*[[:space:]]+commit([^A-Za-z0-9_-]|$)' | wc -l)
+  if [ -z "$IDX" ] || [ ! -f "$IDX" ] || [ "$NC" -ne 1 ]; then
     echo "[X] [BLOCK] 별도 인덱스(GIT_INDEX_FILE) 형식 확인 불가 — 따옴표·공백·변수 없는 실존 경로를 git commit 바로 앞에만 허용" >&2
     exit 2
   fi
@@ -98,7 +129,7 @@ fi
 #    PRECOMMIT_PREFLIGHT=1 (R350): 회귀 게이트가 시험 전에 이 훅을 미리보기로 불러 동반 파일 누락을 먼저 한 번에 받는다 — 이때는 게이트 자신을 검사하지 않음
 #    R375 641ed5fa: .ai-collab/ (협업 보고서·원장 state.json) 은 실행 코드가 아니다 — .json 확장자만으로 코드 게이트를 요구해
 #    보고서 게시가 막히던 것 제외 (커밋 대상에 실제 코드가 있으면 종전대로 게이트 필수).
-if [ "${PRECOMMIT_PREFLIGHT:-0}" != 1 ] && echo "$STAGED" | grep -v '^\.ai-collab/' | grep -qiE '\.(py|sh|ps1|psm1|bat|cmd|js|ts|tsx|vue|jsx|mjs|cjs|json|java|xml|yml|yaml|go)$' && [ -f .claude/scripts/lib/independent_verifier.py ]; then
+if [ "${PRECOMMIT_PREFLIGHT:-0}" != 1 ] && echo "$STAGED" | grep -v '^\.ai-collab/' | grep -qiE '\.(py|sh|ps1|psm1|bat|cmd|js|ts|tsx|vue|jsx|mjs|cjs|json|java|xml|yml|yaml|go|vbs)$' && [ -f .claude/scripts/lib/independent_verifier.py ]; then
   TREE=$(git write-tree 2>/dev/null || echo "")
   PYBIN=$(command -v python || command -v python3 || echo "")
   if [ -n "$TREE" ] && [ -n "$PYBIN" ]; then
@@ -108,7 +139,7 @@ if [ "${PRECOMMIT_PREFLIGHT:-0}" != 1 ] && echo "$STAGED" | grep -v '^\.ai-colla
 try: d=json.load(open('.claude/state/regression-gate.json',encoding='utf-8'))
 except Exception: print('none'); sys.exit()
 if d.get('tree')==sys.argv[1]: print(d.get('status')); sys.exit()
-ext=('.py','.sh','.ps1','.psm1','.bat','.cmd','.js','.ts','.tsx','.vue','.jsx','.mjs','.cjs','.json','.java','.xml','.yml','.yaml','.go')
+ext=('.py','.sh','.ps1','.psm1','.bat','.cmd','.js','.ts','.tsx','.vue','.jsx','.mjs','.cjs','.json','.java','.xml','.yml','.yaml','.go','.vbs')
 out=subprocess.run(['git','-c','core.quotepath=off','ls-files','-s'],capture_output=True,text=True,encoding='utf-8',errors='replace').stdout
 rows=[l for l in out.splitlines() if l.split('\t')[-1].lower().endswith(ext) and not l.split('\t')[-1].startswith('.ai-collab/')]
 fp=hashlib.sha1('\n'.join(rows).encode('utf-8')).hexdigest() if rows else ''

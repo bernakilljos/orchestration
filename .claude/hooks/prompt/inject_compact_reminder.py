@@ -150,6 +150,25 @@ def _safe_to_clear_git(root):
     """/clear 안전 판정 — 추적 중 파일의 미커밋 수정(M/A/D/R) 이 있으면 보류. 75%+ 일 때만 호출 (git 사용)."""
     import subprocess
 
+    # R375 환경 묶음: git 이 아닌 폴더를 «미커밋 0 · 안전» 으로 단정했다 → SVN·없음은 공통 변경 목록으로
+    if not any(os.path.exists(os.path.join(b, ".git")) for b in
+               [root] + [os.path.join(root, d) for d in os.listdir(root) if os.path.isdir(os.path.join(root, d))]):
+        import importlib.util as ilu
+        lib = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "scripts", "lib", "vcs_capability.py")
+        try:
+            spec = ilu.spec_from_file_location("_icr_vcs", lib)
+            vc = ilu.module_from_spec(spec)
+            spec.loader.exec_module(vc)
+            kind = vc.detect(root)["kind"]
+            if kind == "svn":
+                mod = vc.svn_modified(vc.detect(root))
+                if mod is None:
+                    return (None, "svn 확인 실패")
+                return (False, "SVN 미커밋 %d건(%s)" % (len(mod), ", ".join(mod[:3]))) if mod else (True, "SVN 미커밋 0")
+            if kind in ("none", "unknown"):
+                return (None, "형상관리 없음 — 커밋 여부로 판정할 수 없음" if kind == "none" else "형상관리 확인 실패")
+        except Exception as e:  # noqa: BLE001 — 안내 문구용 판정 · 모르면 모른다고
+            return (None, "형상관리 확인 실패 (%s)" % type(e).__name__)
     repos = [root] if os.path.isdir(os.path.join(root, ".git")) else [
         os.path.join(root, d) for d in sorted(os.listdir(root))
         if os.path.isdir(os.path.join(root, d, ".git"))]

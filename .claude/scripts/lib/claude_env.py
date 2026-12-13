@@ -21,6 +21,13 @@ def config_dirs() -> list:
     return [first] if same else [first, base]
 
 
+def user_json() -> Path:
+    """지금 계정의 사용자 범위 설정 파일(.claude.json · MCP 등록) — CLAUDE_CONFIG_DIR 을 쓰면 그 폴더 안, 아니면 홈 바로 아래.
+    12-11 실측: 홈으로 고정해 읽어 두 번째 계정은 MCP 직접 실행 전환이 한 번도 안 됨 (서버당 npx 대기 node 약 75MB 상주)."""
+    d = os.environ.get("CLAUDE_CONFIG_DIR", "").strip()
+    return (Path(d) if d else Path.home()) / ".claude.json"
+
+
 def env_num(name: str, default, lo, hi, cast=float):
     """숫자 환경 변수 — 빈 값·숫자 아님·NaN·Inf·범위 밖 = 기본값 (불러올 때 예외로 훅·판정 전체가 멈추지 않게 · ebd8c22f)."""
     try:

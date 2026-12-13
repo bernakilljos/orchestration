@@ -22,6 +22,14 @@
   },
   "PreToolUse": [
     {
+      "replaced_by": "pre-dispatch-guard.py",
+      "since": "2026-12-11",
+      "reason": "디스패처가 깨지면 검사 없이 통과하던 것 → 바깥 막이 같은 프로세스에서 실행하고 판정이 없으면 차단 (R375 2edc2bbd)",
+      "hooks": [
+        "tool-dispatch.py"
+      ]
+    },
+    {
       "replaced_by": "tool-dispatch.py",
       "since": "2026-10-14",
       "hooks": [

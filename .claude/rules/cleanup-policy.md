@@ -20,7 +20,7 @@ paths:
 |---|---|---|---|
 | **Windows nul redirect** | `nul`, `NUL` (파일) | 즉시 | `2>nul` (cmd 스타일) 이 bash 에서 실행되면 실제 파일 생성 |
 | **nested `.claude/.claude/`** | 폴더 | 즉시 | `PROJECT_ROOT` 계산 버그 잔재 |
-| **임시 파일** | `*.bak`, `*.orig`, `*.tmp`, `*.swp`, `*~` | 3일 | 편집기 자동 백업 |
+| **임시 파일** | `*.bak`, `*.orig`, `*.tmp`, `*.swp`, `*~` | 3일 | 편집기 자동 백업 · 원장·복구 경로(`.claude/state`·`.ai-collab`·`.claude/backups`·`.claude/logs`)와 approval·audit·ledger·recover 이름은 제외 (R375 c7b4 · state 의 `*.tmp` 는 state 정리 규칙이 별도 처리) |
 | **작업 log** | `docs/screens/_*.log` | 3일 | 크롤링·분류 완료 후 잔재 |
 | **시스템 log** | `.claude/logs/*.log` | 2달력월 (KST · 2026-12-05 R375 사용자 합의 26 · 종전 14일) | 일반 실행 로그만 · approval·audit·ledger·recover 이름 로그 제외 · 날짜 계산 실패 = 정리 안 함 |
 | **완료 task** | `.claude/tasks/done/*` | 30일 | task-instruction 완료 후 |

@@ -860,6 +860,13 @@ def test_0ba3_claim_records_owner_and_real_start_and_refuses_second_session(tmp_
     assert _run(r, "claim", A, "--file", "a.py").returncode == 0
     o = st()["claim_owner"][A]
     assert (o["sid"], o["start"], o["file"]) == ("session-one", "changed", "a.py") and o["head"]
+    C = "R9601@cccccccccccccccc"                                               # ccd5d06a: 잡기 전부터 있던 변경은 착수 증거가 아님
+    assert _run(r, "claim", C, "--file", "a.py").returncode == 0 and st()["claim_owner"][C]["start"] == "declared"
+    monkeypatch.delenv("CLAUDE_CODE_SESSION_ID")
+    D = "R9601@dddddddddddddddd"                                               # 세션을 모르는 수동 실행 = 기록은 되지만 소유자 모름으로 구분
+    out = _run(r, "claim", D)
+    assert out.returncode == 0 and "소유 세션 모름" in out.stdout and st()["claim_owner"][D]["owner"] == "unknown"
+    assert _run(r, "claim", A).returncode == 3                                 # 소유자 모르는 실행이 남의 유효한 점유를 빼앗지 못함
     for bad in ("none.py", "../out.py"):
         assert _run(r, "claim", B, "--file", bad).returncode == 2
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "session-two")
@@ -870,3 +877,46 @@ def test_0ba3_claim_records_owner_and_real_start_and_refuses_second_session(tmp_
     d["claims"][A] = "2000-01-01T00:00:00+00:00"
     sp.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
     assert _run(r, "claim", A).returncode == 0 and st()["claim_owner"][A]["sid"] == "session-two"
+
+
+def test_e76c_real_edits_are_the_heartbeat_of_a_claimed_candidate(tmp_path, monkeypatch):
+    """e76cb853: 점유 시각이 6시간을 넘어도 소유 세션이 그 파일을 실제로 고치고 있으면 진행 중 · 다른 세션·다른 파일·오래된 편집은 아님.
+    선택기(ai-collab-report)와 «기다리는 동안 다음 작업» 안내(request-ledger)가 같은 근거를 쓴다."""
+    import importlib.util
+    import sqlite3
+    from datetime import datetime, timedelta, timezone
+    S = Path(__file__).resolve().parents[1]
+
+    def load(name, f):
+        spec = importlib.util.spec_from_file_location(name, S / f)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+    m, rl = load("acr_e76", "ai-collab-report.py"), load("rl_e76", "request-ledger.py")
+    (tmp_path / ".claude" / "state").mkdir(parents=True)
+    monkeypatch.setattr(m, "ROOT", tmp_path)
+    monkeypatch.setattr(rl, "LEDGER", tmp_path / ".claude" / "state" / "request-ledger.json")
+    now = datetime.now(timezone.utc)
+    ago = lambda h: now - timedelta(hours=h)
+    cid = "R1@aaaaaaaaaaaaaaaa"
+    st = {"claims": {cid: ago(9).isoformat(timespec="seconds")}, "claim_owner": {cid: {"sid": "one", "file": "src/a.py"}}}
+    assert not m._claim_active(st, cid) and not rl._claimed_by_other(st, cid, "two")    # 편집 기록 없음 = 기한 지남
+    db = sqlite3.connect(str(tmp_path / ".claude" / "state" / "orca.db"))
+    db.execute("CREATE TABLE file_audit (ts TEXT, session_id TEXT, path TEXT)")
+
+    def edit(sid, rel, h):
+        db.execute("INSERT INTO file_audit VALUES (?,?,?)", (ago(h).strftime("%Y-%m-%d %H:%M:%S"), sid, str(tmp_path / rel)))
+        db.commit()
+    edit("two", "src/a.py", 0.1)
+    edit("one", "src/b.py", 0.1)
+    edit("one", "src/a.py", 8)
+    assert not m._claim_active(st, cid) and not rl._claimed_by_other(st, cid, "two")
+    edit("one", "src/a.py", 0.5)
+    assert m._claim_active(st, cid) and rl._claimed_by_other(st, cid, "two")
+    assert not rl._claimed_by_other(st, cid, "one")                                     # 자기 작업은 막지 않음
+    # 2f8b24c0: 같은 세션이 다른 파일을 501번 더 고쳐도 소유 파일 heartbeat 를 놓치지 않는다 (최근 500행 선제한 결함 반례)
+    db.executemany("INSERT INTO file_audit VALUES (?,?,?)",
+                   [(ago(0.01).strftime("%Y-%m-%d %H:%M:%S"), "one", str(tmp_path / "src" / ("o%d.py" % i))) for i in range(501)])
+    db.commit()
+    assert m._claim_active(st, cid) and rl._claimed_by_other(st, cid, "two")
+    db.close()

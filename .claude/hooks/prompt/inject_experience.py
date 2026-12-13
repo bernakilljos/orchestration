@@ -150,7 +150,7 @@ def run(ctx: Ctx):
             status_tag = "[후보 ⭐ 미검증]"
         p_short = (problem or "")[:80].replace("\n", " ")
         s_short = (solution or "")[:120].replace("\n", " ")
-        L.append(f"{i}. {status_tag} [{category or '?'}] score={score} hits={hits}: {p_short}")
+        L.append(f"{i}. {status_tag} [{category or '?'}] score={score}: {p_short}")
         if s_short.strip():
             L.append(f"   → {s_short}")
     L.append("")

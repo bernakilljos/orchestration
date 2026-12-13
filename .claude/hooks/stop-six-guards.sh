@@ -25,6 +25,10 @@ GCACHE="$ROOT/.claude/state/six-guards-golden.txt"
 golden_refresh() {
   GFP="$( { git -C "$ROOT" rev-parse HEAD 2>/dev/null; git -C "$ROOT" diff HEAD -- . ':(exclude)*.log' ':(exclude)*.jpg' ':(exclude)*.jpeg' ':(exclude)*.png' ':(exclude)*.webp' ':(exclude)*.gif' 2>/dev/null; \
           git -C "$ROOT" ls-files --others --exclude-standard -z 2>/dev/null | (cd "$ROOT" && xargs -0 -r md5sum 2>/dev/null); grep -v '"last_verified_at"' "$ROOT/.claude/state/standing-requirements.json" 2>/dev/null; md5sum "$ROOT/.claude/settings.local.json" "$HOME/.claude/settings.json" 2>/dev/null; }         | md5sum 2>/dev/null | cut -c1-32)"   # 미추적 파일은 이름이 아니라 내용까지
+  # R375 환경 묶음: git 이 아니면 위 지문이 늘 같은 값이라 코드가 바뀌어도 옛 골든 결과를 다시 썼다 → 골든 입력 파일의 크기·수정 시각으로
+  if ! git -C "$ROOT" rev-parse HEAD >/dev/null 2>&1; then
+    GFP="$(cd "$ROOT" && { find .claude/scripts .claude/hooks .claude/rules CLAUDE.md .claude/settings.json .claude/settings.local.json -type f ! -path '*/__pycache__/*' ! -name '*.log' -printf '%p %s %T@\n' 2>/dev/null | sort; } | md5sum | cut -c1-32)"
+  fi
   GOLDEN_RESULT=""
   if [ -z "${SIX_GUARDS_GOLDEN_FORCE:-}" ] && [ -n "$GFP" ] && [ -f "$GCACHE" ] && [ "$(head -1 "$GCACHE")" = "$GFP" ]; then
     GOLDEN_RESULT="$(sed -n 2p "$GCACHE")"
@@ -108,7 +112,11 @@ RPA_PATTERN='\.(rpa|vbs|xaml)$|/(rpa|RPA|SAP|desktop|winforms|wpf)/|_rpa\.|_desk
 # R315 (11-19 실측): 작업 트리 diff 가 로컬 재압축 이미지 4,528장 때문에 462ms → 이미지 확장자 제외 106ms (이미지는 RPA 코드가 아님 · 추적 이미지 중 패턴 일치 0건 확인 · 위 R313 지문과 같은 제외)
 RPA_IMG_X=(':(exclude)*.jpg' ':(exclude)*.jpeg' ':(exclude)*.png' ':(exclude)*.webp' ':(exclude)*.gif')
 # R356: 스테이징·작업 트리 2번 → HEAD 대비 1번 (둘의 합집합과 같음 · git 기동 1회 절약 ≈0.1초)
-RPA_CHANGES=$(git -C "$ROOT" diff HEAD --name-only -- . "${RPA_IMG_X[@]}" 2>/dev/null | grep -E "$RPA_PATTERN" | head -5)
+if git -C "$ROOT" rev-parse HEAD >/dev/null 2>&1; then
+  RPA_CHANGES=$(git -C "$ROOT" diff HEAD --name-only -- . "${RPA_IMG_X[@]}" 2>/dev/null | grep -E "$RPA_PATTERN" | head -5)
+else   # R375 환경 묶음: git 이 아니면 변경이 늘 비어 증거 요구가 한 번도 안 걸렸다 → SVN 상태·편집 기록
+  RPA_CHANGES=$("$PY" -X utf8 "$ROOT/.claude/scripts/lib/vcs_capability.py" changed "$ROOT" 2>/dev/null | grep -E "$RPA_PATTERN" | head -5)
+fi
 if [ -n "$RPA_CHANGES" ]; then
   # 자체 smoke test 증거 확인 — .claude/state/rpa-verify-*.flag or logs/rpa-smoke-test.log 최근 1h 내
   RPA_EVIDENCE=0

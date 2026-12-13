@@ -216,3 +216,145 @@ def test_slow_tool_is_retried_not_reported_missing(monkeypatch):
     assert len(calls) == 2 and calls[1] > calls[0]                                   # 두 번째는 더 긴 시간
     monkeypatch.setattr(vc.subprocess, "run", lambda args, **kw: (_ for _ in ()).throw(FileNotFoundError(args[0])))
     assert vc._run(["svn", "--version"], ".") is None                                # 실행 불가 = 재시도 없이 없음
+
+
+# ---- 환경 묶음 (2026-12-11): «무엇이 바뀌었나» 공통 답 — 모름·일부만 앎을 «변경 0» 과 구분 ----
+def _audit_db(root: Path, *paths):
+    (root / ".claude" / "state").mkdir(parents=True, exist_ok=True)
+    with sqlite3.connect(str(root / ".claude" / "state" / "orca.db")) as c:
+        c.execute("CREATE TABLE IF NOT EXISTS file_audit (ts TEXT, path TEXT)")
+        c.executemany("INSERT INTO file_audit VALUES ('2026-12-11 00:00:00', ?)", [(str(p),) for p in paths])
+
+
+def _plain(tmp_path, name="그냥 폴더"):
+    root = tmp_path / name
+    root.mkdir()
+    if vc.detect(root)["kind"] != "none":
+        pytest.skip("임시 폴더 상위가 형상관리 안")
+    return root
+
+
+def test_changes_git_korean_space_and_rename(tmp_path):
+    root = tmp_path / "한글 저장소"
+    g = _git(root)
+    (root / "옛 이름.py").write_text("x = 1\n" * 5, encoding="utf-8")
+    g("add", ".")
+    g("commit", "-qm", "c")
+    g("mv", "옛 이름.py", "새 이름.py")
+    (root / "새 폴더").mkdir()
+    (root / "새 폴더" / "b.py").write_text("y\n", encoding="utf-8")
+    r = vc.changes(root)
+    assert r["known"] and r["complete"] and r["files"] == ["새 이름.py", "새 폴더/b.py"]
+    assert vc.changes(root, files=["새 폴더/b.py"])["files"] == ["새 폴더/b.py"]
+
+
+def test_changes_none_uses_edit_record_and_says_partial(tmp_path):
+    root = _plain(tmp_path)
+    assert vc.changes(root)["known"] is False                                        # 기록도 없으면 모름 (변경 0 아님)
+    _audit_db(root, root / "a.py", tmp_path / "밖.py")
+    r = vc.changes(root)
+    assert r["known"] and r["complete"] is False and r["files"] == ["a.py"]          # 폴더 밖 기록은 제외
+    assert vc.changes(root, since="2027-01-01 00:00:00")["files"] == []
+
+
+def test_changes_tool_missing_is_unknown_not_empty(tmp_path, monkeypatch):
+    _git(tmp_path / "repo")
+    monkeypatch.setattr(vc.shutil, "which", lambda name: None)
+    r = vc.changes(tmp_path / "repo")
+    assert r["known"] is False and r["files"] == [] and any("도구 없음" in x for x in r["reasons"])
+
+
+def test_changes_cli_exit_codes(tmp_path):
+    root = _plain(tmp_path)
+    cli = [sys.executable, "-X", "utf8", str(ROOT / ".claude" / "scripts" / "lib" / "vcs_capability.py"), "changed"]
+    run = lambda p: subprocess.run([*cli, str(p), "-z"], capture_output=True)
+    assert run(root).returncode == 3
+    _audit_db(root, root / "한글.py")
+    r = run(root)
+    assert r.returncode == 4 and r.stdout.decode("utf-8") == "한글.py\0"
+    _git(tmp_path / "repo")
+    assert run(tmp_path / "repo").returncode == 0
+
+
+def test_environment_switch_is_seen_without_restart(tmp_path):
+    root = _plain(tmp_path)
+    _audit_db(root, root / "a.py")
+    (root / "a.py").write_text("x\n", encoding="utf-8")
+    assert vc.changes(root)["kind"] == "none"
+    _git(root)                                                                        # 쓰는 중에 git 을 도입
+    r = vc.changes(root)
+    assert r["kind"] == "git" and r["complete"] and "a.py" in r["files"]
+    shutil.move(str(root / ".git"), str(tmp_path / "gone"))                           # 다시 없앰
+    assert vc.changes(root)["kind"] == "none"
+
+
+@pytest.mark.skipif(not HAS_SVN, reason="svn 도구 없음 — 실제 실행 미검증")
+def test_changes_svn_offline_both_and_kit_copies(tmp_path):
+    wc = tmp_path / "work copy"
+    repo = _svn(tmp_path, wc)
+    (wc / "a.py").write_text("x\n", encoding="utf-8")
+    subprocess.run(["svn", "add", "-q", str(wc / "a.py")], check=True, capture_output=True)
+    (wc / "kit").mkdir()
+    (wc / "kit" / "same.py").write_bytes(b"k\r\n")
+    (wc / "kit" / "edited.py").write_bytes(b"changed\n")
+    (wc / ".claude" / "state").mkdir(parents=True)
+    import json as _json
+    (wc / ".claude" / "state" / "kit-merge-manifest.json").write_text(_json.dumps(
+        {"kit/same.py": hashlib.md5(b"k\n").hexdigest(), "kit/edited.py": hashlib.md5(b"k\n").hexdigest()}), encoding="utf-8")
+    repo.rename(tmp_path / "offline")                                                 # 저장소 접근 불가 (로컬 조회는 계속 됨)
+    r = vc.changes(wc)
+    assert r["known"] and r["files"] == ["a.py", "kit/edited.py"], r                   # 그대로인 kit 사본·실행 기록 제외 · 고친 사본은 남음
+    _git(wc)
+    r = vc.changes(wc)
+    assert r["kind"] == "git+svn" and r["source"] == ["git", "svn"] and "a.py" in r["files"]
+
+
+def _iv(name="iv88"):
+    spec = importlib.util.spec_from_file_location(name, ROOT / ".claude" / "scripts" / "lib" / "independent_verifier.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def test_judge_does_not_verify_when_change_list_unknown():
+    iv = _iv()
+    ev = {"task_count": 1, "tasks_completed": 1, "tasks_exec_verified": 1, "tasks": [{"verify_type": "shell"}],
+          "scope": {"enforced": True, "violations": []}}
+    assert iv.judge(ev)["status"] == "VERIFIED"                                       # 종전 증거 형식 그대로
+    ok = dict(ev, change_list={"kind": "git", "known": True, "complete": True, "reasons": []})
+    assert iv.judge(ok)["status"] == "VERIFIED"
+    unk = dict(ev, change_list={"kind": "unknown", "known": False, "complete": False, "reasons": ["도구 없음"]})
+    assert iv.judge(unk)["status"] == "UNVERIFIED"
+    part = {"kind": "none", "known": True, "complete": False, "reasons": ["편집 기록 기준"]}
+    assert iv.judge(dict(ev, change_list=part, changed_paths=[]))["status"] == "UNVERIFIED"
+    r = iv.judge(dict(ev, change_list=part, changed_paths=["a.py"]))
+    assert r["status"] == "VERIFIED" and "아는 변경만" in r["reasons"][0]               # 통과하되 범위가 일부임을 적음
+
+
+def test_target_impact_ignores_propagated_kit_files(tmp_path):
+    """전파된 kit 코드에 같은 낱말이 있으면 대상 파일이 «공통 모듈» 로, kit pytest.ini 가 대상 시험 폴더로 잡혀 대상 시험이 0개였다."""
+    import json as _json
+    root = tmp_path / "대상"
+    g = _git(root)
+    (root / "calc.py").write_text("def add(a, b):\n    return a + b\n", encoding="utf-8")
+    (root / "test_calc.py").write_text("from calc import add\n\n\ndef test_add():\n    assert add(1, 2) == 3\n", encoding="utf-8")
+    kit = root / ".claude" / "scripts"
+    (kit / "tests").mkdir(parents=True)
+    names = [".claude/scripts/pytest.ini"] + [".claude/scripts/k%d.py" % i for i in range(12)]
+    (root / names[0]).write_text("[pytest]\ntestpaths = tests\n", encoding="utf-8")
+    for n in names[1:]:
+        (root / n).write_text("import calc\ncalc.add(1, 2)\n", encoding="utf-8")
+    (root / ".claude" / "state").mkdir()
+    (root / ".claude" / "state" / "kit-merge-manifest.json").write_text(_json.dumps({n: "x" for n in names}), encoding="utf-8")
+    g("add", ".")
+    g("commit", "-qm", "c")
+    iv = _iv("iv88b")
+    r = iv.impact_selection(root, ["calc.py"])
+    assert r["tests"] == ["test_calc.py"] and r["full"] is None, r
+    assert "kit 파일" in iv.impact_selection(root, [names[1]])["full"]                 # 대상에서 kit 을 고치면 그 사실을 말함
+
+
+def test_merge_to_target_help_is_not_a_target():
+    r = subprocess.run([sys.executable, "-X", "utf8", str(ROOT / ".claude" / "scripts" / "merge-to-target.py"), "--help"],
+                       capture_output=True, text=True, encoding="utf-8")
+    assert r.returncode == 0 and "DRY-RUN]" not in r.stdout and "사용:" in r.stdout

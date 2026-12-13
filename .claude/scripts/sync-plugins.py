@@ -118,7 +118,19 @@ def is_legacy_skill(name: str) -> bool:
 
 
 def _uncommitted_paths() -> set[str]:
-    """R351: .claude/{commands,skills,agents} 중 커밋 안 된 수정(스테이징 포함)이 있는 파일 · git 이 없으면 빈 집합 (종전 동작)."""
+    """R351: .claude/{commands,skills,agents} 중 커밋 안 된 수정(스테이징 포함)이 있는 파일.
+    R375 환경 묶음: git 이 아니면 빈 집합 = 보호 없음이었다 → 공통 변경 목록(SVN 상태 · 없으면 편집 기록)."""
+    sys.path.insert(0, str(REPO_ROOT / ".claude" / "scripts" / "lib"))
+    try:
+        import vcs_capability
+        det = vcs_capability.detect(REPO_ROOT)
+        if not ("git" in det["kind"] and det["tool_ok"].get("git")):
+            ch = vcs_capability.changes(REPO_ROOT)
+            if not ch["known"]:
+                print("  [주의] 변경 확인 불가 — 수정본 보호를 못 함: " + " · ".join(ch["reasons"]))
+            return {f for f in ch["files"] if f.startswith(tuple(".claude/%s/" % d for d in SUBDIRS))}
+    except ImportError:
+        pass
     try:
         out = subprocess.run(["git", "-c", "core.quotepath=off", "status", "--porcelain", "--", *(f".claude/{d}" for d in SUBDIRS)],
                              cwd=str(REPO_ROOT), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30).stdout
