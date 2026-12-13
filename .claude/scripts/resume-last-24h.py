@@ -217,8 +217,11 @@ def main():
             top += "\n## ★ 협업 폴더 미처리 (ChatGPT 지시·리뷰) — 먼저 읽고 실행\n" + "\n".join(_pend[:20]) + "\n"
         # R375 후속 (2026-11-24 사용자 "loop 로 읽게 하지 않았어?"): 대기 루프(wait)는 Bash 백그라운드라 세션이 바뀌면 꺼진다 —
         #   이 문구가 붙는 시점(새 세션·compact 복구)마다 다시 켜도록 지시 (새 리뷰가 오면 셸이 Claude 를 한 번 깨움 · 대기 중 모델 호출 0)
-        top += ("\n## ★ 협업 대기 루프 — 첫 동작으로 Bash 백그라운드(run_in_background) 시작: "
-                "`python -X utf8 .claude/scripts/ai-collab-report.py wait --interval 300` · 끝나면(새 리뷰·지시 도착) 처리 후 다시 시작\n")
+        # 2026-11-28 21:52: 루프 회차(claude -p · LOTTO_LOOP_HEADLESS=1)는 매번 poll 하고 끝나야 한다 —
+        #   이 안내대로 wait 를 켜 둔 dev 회차가 일을 끝내고도 60분 상한까지 살아 있다 끊겼다 → 회차에는 안 붙인다
+        if os.environ.get("LOTTO_LOOP_HEADLESS") != "1":
+            top += ("\n## ★ 협업 대기 루프 — 첫 동작으로 Bash 백그라운드(run_in_background) 시작: "
+                    "`python -X utf8 .claude/scripts/ai-collab-report.py wait --interval 300` · 끝나면(새 리뷰·지시 도착) 처리 후 다시 시작\n")
     except LookupError:
         pass
     except Exception as _e:

@@ -1880,6 +1880,20 @@ def _gate_workers(cwd: Path, tests: List[str]) -> int:
     return want
 
 
+# pytest 마지막 줄 («5 failed, 5933 passed, 35 skipped in 2480.12s (0:41:20)» · «no tests ran in 0.01s»)
+_RX_PYTEST_SUMMARY = re.compile(
+    r"^=*\s*((?:\d+ (?:failed|passed|skipped|deselected|xfailed|xpassed|warnings?|errors?|rerun)\b,? ?)+in [\d.]+s.*?"
+    r"|no tests ran(?: in [\d.]+s)?.*?)\s*=*$", re.M)
+
+
+def pytest_summary_line(out: str) -> str:
+    """시험 결과 줄 — 없으면 종전처럼 마지막 줄 (실행 오류 사유).
+    2026-12-11: 마지막 줄을 그대로 집어, 종료 때 stderr 로 나온 경고 조각(«if isinstance(o, logging.FileHandler):»)이
+    통과 수 대신 게이트 결과·GitHub 보고서에 적혔다. '=' 장식도 떼어 120자 자르기에 걸린 시간이 남는다."""
+    hits = _RX_PYTEST_SUMMARY.findall(out)
+    return (hits[-1] if hits else (out.strip().splitlines() or [""])[-1])[:200]
+
+
 def _pytest_failures(cwd: Path, tests: List[str], timeout: int, nopyc: bool = False):
     """(실패 nodeid 집합, 요약 줄, 종료 코드) — 시험 파일만 넘긴다. 0 통과 · 1 실패 · 5 수집 0 · 그 외 실행 오류.
     nopyc=True (R314): 바이트코드 캐시를 쓰지도 읽지도 않음 — 같은 초·같은 크기로 고친 시험을 옛 .pyc 로 판정하지 않게
@@ -1898,8 +1912,7 @@ def _pytest_failures(cwd: Path, tests: List[str], timeout: int, nopyc: bool = Fa
                        timeout=timeout, env=env)
     out = _RX_ANSI.sub("", r.stdout + r.stderr)
     fails = {m.replace("\\", "/") for m in _RX_FAILED.findall(out)}
-    summary = (out.strip().splitlines() or [""])[-1][:200]
-    return fails, summary, r.returncode
+    return fails, pytest_summary_line(out), r.returncode
 
 def code_fingerprint(cwd: Path) -> str:
     """스테이징(index)된 코드 파일만의 지문 — 문서(CLAUDE.md AUTO-STATS·guide.txt)만 더 stage 해도 그대로다.
@@ -2089,15 +2102,32 @@ def perf_gate(cwd: Path, staged: List[str]) -> Dict[str, Any]:
                 rec["ms_retry"] = ms2
                 ms = min(ms, ms2)
                 why = _over(ms)
-        if why and "기준선" in why:
+        if why:
+            # 2026-11-30: 종전엔 «기준선» 초과만 HEAD 와 비교하고 «상한» 초과는 바로 차단 — 상한(600ms)이 기계 흔들림 폭 안이라
+            #   HEAD 판도 611ms 로 상한을 넘는데(05:10 번갈아 9회 실측 · 작업본 중앙값 582 · HEAD 594) 시험 실패 0 인 커밋이 막혔다
+            #   → 상한 초과도 같은 시점 HEAD 대비 허용 안이면 이 변경의 회귀가 아님 (HEAD 를 못 재면 종전대로 차단).
             # R356: 기준선이 데이터 증가·환경 변화로 낡으면(11-23 실측: 기준선 391ms · 아무것도 안 바꾼 HEAD 720ms) 이 변경과 무관하게
             #   모든 커밋이 막힌다 → 같은 시점에 HEAD 판을 재서, HEAD 대비 허용(비율 또는 절대 폭) 안이면 이 변경의 회귀가 아님.
             files = [p for p in staged if any(fnmatch.fnmatch(p, g) for g in trig)] if trig else []
             hm = _perf_measure_head(cwd, it, files) if files else None
             if hm is not None:
                 rec["head_ms"] = hm
-                if ms <= hm * (1 + pct / 100) or ms - hm <= min_abs:
-                    rec["note"] = "기준선 %sms 초과지만 같은 시점 HEAD %sms 대비 회귀 아님 (기준선 갱신)" % (rec["baseline_ms"], hm)
+
+                def _near_head(v: float) -> bool:
+                    return v <= hm * (1 + pct / 100) or v - hm <= min_abs
+                if not _near_head(ms):
+                    # 2026-12-11: 변경 쪽 두 번은 시험 직후 부하가 남은 때 연달아 재고 HEAD 는 그 뒤에 재서, 부하가 빠지는 만큼 변경만 느려 보였다
+                    #   (실측: 변경 703ms · HEAD 334ms 로 차단 → 바로 6번 다시 재니 97~101ms).
+                    #   차단하기 전에 HEAD «뒤» 에서 한 번 더 잰다 (상한·허용 폭은 그대로 · 정말 느린 변경은 이때도 넘는다).
+                    ms3 = _perf_measure(cwd, it)
+                    if ms3 is not None:
+                        rec["ms_after_head"] = ms3
+                        ms = min(ms, ms3)
+                        why = _over(ms)
+                if not why:
+                    rec["note"] = "HEAD 뒤에 다시 재니 허용 안 (앞 측정은 부하)"
+                elif _near_head(ms):
+                    rec["note"] = "%s지만 같은 시점 HEAD %sms 대비 회귀 아님 (기준선 갱신)" % (why, hm)
                     why = None
         rec["ms"] = ms
         rec["verdict"] = "regression" if why else "pass"
@@ -2152,11 +2182,23 @@ def staging_preflight(cwd: Path) -> Optional[List[str]]:
                            capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, cwd=str(cwd), timeout=60)
     except (OSError, subprocess.SubprocessError):
         return None
-    if r.returncode == 0:
-        return []
-    if r.returncode != 2:
+    if r.returncode not in (0, 2):
         return None
-    return [ln.strip()[2:] for ln in (r.stderr or "").splitlines() if ln.strip().startswith("- ")]
+    miss = [ln.strip()[2:] for ln in (r.stderr or "").splitlines() if ln.strip().startswith("- ")] if r.returncode == 2 else []
+    # 2026-12-11: 게이트 55분을 통과한 뒤 커밋 순간에야 비밀값 훅이 «위험 파일명» 으로 막아 트리를 바꾸고 처음부터 다시 했다
+    #   → 같은 훅을 시험 전에 부른다 (규칙은 훅 하나 · 실행 실패는 여기서 판정하지 않고 커밋 때 훅이 그대로 검사)
+    scan = Path(cwd) / ".claude" / "hooks" / "secret-scan.sh"
+    if scan.is_file():
+        try:
+            q = subprocess.run([bash, scan.as_posix()],
+                               input=json.dumps({"tool_name": "Bash", "tool_input": {"command": "git commit -m x"}, "cwd": Path(cwd).as_posix()}),
+                               capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, cwd=str(cwd), timeout=60)
+            out = (json.loads(q.stdout) if (q.stdout or "").strip() else {}).get("hookSpecificOutput") or {}
+            if out.get("permissionDecision") == "deny":
+                miss.append("비밀값 훅이 커밋을 막음 — " + str(out.get("permissionDecisionReason") or "사유 없음"))
+        except (OSError, subprocess.SubprocessError, ValueError, AttributeError):
+            pass
+    return miss
 
 
 def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool = False) -> Dict[str, Any]:
@@ -3015,6 +3057,7 @@ def _cli_main(argv):
         print("usage: independent_verifier.py <goal_id> [--sandbox PATH] [--allow P1,P2]")
         print("       independent_verifier.py judge-handoff <goal_id> [--sandbox PATH] [--allow P1,P2]")
         print("       independent_verifier.py judge-absorb <goal_id>  (stdin: LLM result JSON)")
+        print("       independent_verifier.py preflight  (stage 직후 · 게이트가 시험 전에 거절할 이유만 몇 초에)")
         print("       independent_verifier.py affected-tests  (작업 트리 변경 기준 회귀 후보)")
         print("       independent_verifier.py same-cause  (R348 · 같은 원인 후보 파일: 줄·리터럴·짝 파일·호출)")
         return 2
@@ -3028,6 +3071,10 @@ def _cli_main(argv):
     if argv[1] == "same-cause":          # R348#1: 줄 일치 + 리터럴·짝 파일·호출 1단계 (후보일 뿐 · precision 낮음 — 보고서 R348)
         print(json.dumps(semantic_same_cause(ROOT), ensure_ascii=False, indent=2))
         return 0
+    if argv[1] == "preflight":           # 2026-12-11: stage 한 직후(인계 전) 몇 초 — 게이트가 시험 전에 거절할 이유를 미리 (0 통과 · 1 누락 · 3 판정 못 함)
+        miss = staging_preflight(ROOT)
+        print("판정 못 함 (훅·bash 없음)" if miss is None else "통과" if not miss else "거절: " + " · ".join(miss))
+        return 3 if miss is None else 1 if miss else 0
     if argv[1] == "regression-gate":     # 커밋 전: exit 0 = pass·preexisting·skip · 2 = regression · 1 = blocked
         res = regression_gate(ROOT, force_full=("--full" in argv[2:] or os.environ.get("REGRESSION_GATE_FULL") == "1"))
         brief = {k: res.get(k) for k in ("status", "reason", "risk_tier", "full", "summary", "tests", "new_failures",

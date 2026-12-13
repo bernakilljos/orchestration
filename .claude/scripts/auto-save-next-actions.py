@@ -22,7 +22,7 @@ CLI:
   answer                 (기본 · Stop/SessionEnd) 마지막 응답에서 섹션 추출 → answer 블록
   goals                  stdin JSON(supervisor active) → goals 블록 (0건이면 블록 제거)
   collab                 stdin 본문 → collab 블록 (R354 · ai-collab-report.py queue · 빈 본문 = 제거 · 재개 때 나이 무관)
-  manual-add "<글>"      수동 지시에 한 줄 추가
+  manual-add "<글>"      수동 지시 맨 위에 한 줄 추가 (재개 때 앞부분만 실린다)
   manual-clear           수동 지시 비움 (사용자 명시 지시 시만)
   show                   현재 파일 (복구 읽기)
 """
@@ -136,6 +136,12 @@ def parse(text: str) -> tuple[str, dict]:
     manual = re.sub(r"^\s*## 수동 작업 지시[^\n]*\n", "", rest.strip("\n"), count=1)
     manual = re.sub(r"\n{3,}", "\n\n", manual).strip("\n")
     return manual, blocks
+
+
+def _on_top(manual: str, line: str) -> str:
+    """새 수동 지시는 맨 위 — 재개 훅은 앞 4,000자만 싣는다 (2026-12-11 lottoclaude: 맨 아래에 붙은 인계가 590줄 밑에 묻혔다)."""
+    line = line if line.startswith("- ") else "- " + line
+    return line + ("\n" + manual if manual else "")
 
 
 def render(manual: str, blocks: dict) -> str:
@@ -364,7 +370,7 @@ def _recover_pending() -> int:
             if line and not _intent_applied(manual, eid) and eid not in legacy_ids:
                 t2 = OUT.with_name(f"{OUT.name}.tmp.{os.getpid()}")
                 try:
-                    t2.write_text(render((manual + "\n" if manual else "") + f"{line} <!--i:{eid}-->", blocks), encoding="utf-8")
+                    t2.write_text(render(_on_top(manual, f"{line} <!--i:{eid}-->"), blocks), encoding="utf-8")
                     if _sha(_read_bytes_retry(OUT) or b"") != _sha(cur):   # 00470769: 교체 직전 재확인 — 외부 편집이 끼면 덮지 않고 보존
                         t2.unlink(missing_ok=True)
                         break
@@ -665,13 +671,13 @@ def main(argv) -> int:
         pre = _write_intent({"manual_add": line}, "manual")
         m_id = re.search(r"\.([0-9a-f]{12})$", pre)
         if not m_id:                                   # 선기록 실패 = 종전 경로 (실패 시 의도 보존 시도)
-            return 0 if update(lambda m, b: ((m + "\n" if m else "") + line, b), "manual", intent={"manual_add": line}) else 1
+            return 0 if update(lambda m, b: (_on_top(m, line), b), "manual", intent={"manual_add": line}) else 1
         eid = m_id.group(1)
 
         def _add(m, b):
             if _intent_applied(m, eid):                # 잠금 안 _recover_pending 이 방금 이 보류를 반영했으면 다시 붙이지 않음
                 return m, b
-            return (m + "\n" if m else "") + f"{line} <!--i:{eid}-->", b
+            return _on_top(m, f"{line} <!--i:{eid}-->"), b
         ok = update(_add, "manual")
         if ok:
             OUT.with_name(pre).unlink(missing_ok=True)

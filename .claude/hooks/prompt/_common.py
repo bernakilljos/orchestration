@@ -494,18 +494,13 @@ def has_jq() -> bool:
 
 
 # ----------------------------------------------------------------------------
-# python 원본 훅(block_dangerous_bash · log_bash_command · post_write_pycheck · markdown_formatter) 호환
-# 원본은 `python script.py` 로 떠서 stdin 을 시스템 기본 인코딩(한국어 Windows = cp949) 으로 읽는다.
-# 페이로드의 한글(cwd 의 폴더명 등) 은 UTF-8 바이트라 cp949 로는 깨진 글자 · 서로게이트로 읽혀,
-# 한글 경로 파일의 py_compile 이 "FAIL" 이 되고 한글 경로 md 는 정리가 안 되는 등 동작이 달라진다.
-# 디스패처는 -X utf8 로 뜨지만 원본과 같은 결과를 내도록 같은 방식으로 디코딩한다 (기본 = 원본 호환).
-# 원본의 이 결함을 고치려면 환경변수 TOOL_DISPATCH_PY_STDIN_FIX=1 (한글이 정상 인식되어 동작이 "의도대로" 바뀐다).
+# 훅 입력(stdin JSON) 은 언제나 UTF-8 이다 (Claude Code 가 그렇게 보낸다).
+# 2026-12-11: 종전엔 «원본 python 훅과 같은 결과» 를 내려고 일부러 시스템 인코딩(cp949) 으로 읽었다. 그 탓에
+#   ① 한글이 섞인 위험 명령은 block_dangerous_bash 가 차단문을 만들다 인코딩 오류로 끝나 **막지 못하고 통과**시켰고
+#   ② bash_commands.log 의 한글이 전부 깨져 나중에 무엇을 했는지 읽을 수 없었다. 되돌리지 말 것.
 # ----------------------------------------------------------------------------
-PY_STDIN_FIX = os.environ.get("TOOL_DISPATCH_PY_STDIN_FIX") == "1"
-
-
 def py_child_encoding() -> str:
-    """원본 `python script.py` 프로세스의 stdin/stdout 인코딩 (PYTHONIOENCODING > PYTHONUTF8 > 로케일)."""
+    """훅이 띄운 자식 python 의 출력 인코딩 (입력 해석에는 쓰지 않는다 · PYTHONIOENCODING > PYTHONUTF8 > 로케일)."""
     import locale
 
     enc = os.environ.get("PYTHONIOENCODING", "").split(":")[0].strip()
@@ -517,13 +512,8 @@ def py_child_encoding() -> str:
 
 
 def py_stdin_text(ctx) -> str:
-    """원본 python 훅이 sys.stdin 에서 읽는 텍스트 (errors=surrogateescape · 줄바꿈 변환 포함)."""
-    if PY_STDIN_FIX:
-        return ctx.raw
-    data = getattr(ctx, "raw_bytes", None)
-    if data is None:
-        return ctx.raw
-    return data.decode(py_child_encoding(), "surrogateescape").replace("\r\n", "\n").replace("\r", "\n")
+    """훅 입력 글 (UTF-8). 시스템 인코딩으로 다시 읽지 않는다 — 위 설명 참고."""
+    return ctx.raw
 
 
 _TRACE_MOD = None

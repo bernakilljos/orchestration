@@ -908,6 +908,23 @@ def _human_text(entry: dict) -> str:
 
 
 _CMD_TAGS = re.compile(r"<command-name>\s*(/\w+)\s*</command-name>.*?<command-args>(.*?)</command-args>", re.S)
+# 사람이 터미널에 친 슬래시 승인의 기록 꼴 — 내용 전체가 명령 태그 세 개뿐 (앞뒤에 다른 글이 붙으면 알림·붙여넣기이지 명령이 아니다)
+_SLASH_APPROVE = re.compile(r"\s*<command-name>/approve</command-name>\s*<command-message>approve</command-message>"
+                            r"\s*<command-args>([^<>]*)</command-args>\s*")
+
+
+def _typed_slash_approve(entry: dict) -> str:
+    """origin 표식 없이 남는 사람의 `/approve <id>` 줄이면 "/approve <id>" · 아니면 "".
+
+    12-11: 처음 안은 '문자열 안 어디든 태그' 를 인정해 배경 작업 알림(하위 작업 출력이 문자열로 들어옴)이나
+    `claude -p --resume` 로 넣은 글도 승인이 될 수 있었다 → 대화형 터미널(entrypoint=cli)·내용 전체가 태그뿐인 것만."""
+    if (entry.get("type") != "user" or entry.get("userType") != "external" or entry.get("entrypoint") != "cli"
+            or entry.get("isMeta") or entry.get("isSidechain") or entry.get("sourceToolUseID")
+            or entry.get("toolUseResult") is not None or entry.get("origin")):
+        return ""
+    c = (entry.get("message") or {}).get("content")
+    m = _SLASH_APPROVE.fullmatch(c) if isinstance(c, str) else None
+    return "/approve " + m.group(1).strip() if m else ""
 
 
 def human_approval_seen(payload: dict, task_id: str, st: dict) -> bool:
@@ -922,7 +939,11 @@ def human_approval_seen(payload: dict, task_id: str, st: dict) -> bool:
     try:
         with open(path, encoding="utf-8", errors="replace") as f:
             for line in f:
-                if '"human"' not in line:
+                # 12-11: 사람이 슬래시 명령으로 친 `/approve <id>` 는 origin 표식 없이 type=user·userType=external·
+                #   내용이 명령 태그인 줄로 남는다 → 종전엔 '"human"' 이 없어 건너뛰어 사용자가 직접 승인해도
+                #   «근거 없음» 으로 막혔다(appr-70cdea0ae5a6). 인정하는 꼴은 _typed_slash_approve 한 곳.
+                slash = '<command-name>/approve</command-name>' in line
+                if '"human"' not in line and not slash:
                     continue
                 try:
                     e = json.loads(line)
@@ -931,6 +952,8 @@ def human_approval_seen(payload: dict, task_id: str, st: dict) -> bool:
                     continue
                 if (sid and e.get("sessionId") and e.get("sessionId") != sid) or ts < int(since) - 5 or ts > time.time() + 60:
                     continue
+                if slash and _typed_slash_approve(e) == "/approve " + task_id:
+                    return True
                 text = _human_text(e).strip()
                 m = _CMD_TAGS.search(text)
                 if m:

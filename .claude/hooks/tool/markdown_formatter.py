@@ -12,7 +12,7 @@ import json
 import os
 import re
 
-from _common import Result, py_child_encoding, py_stdin_text
+from _common import Result, py_stdin_text
 
 
 def detect_language(code):
@@ -63,7 +63,6 @@ def run(ctx):
                 with open(file_path, "w", encoding="utf-8") as f:
                     f.write(formatted)
                 out = f"✓ Fixed markdown formatting in {file_path}\n"
-                out.encode(py_child_encoding())  # 원본 print 의 인코딩 실패 재현
         return Result(0, out, "") if out else None
     except Exception as e:
         return Result(1, "", f"Error formatting markdown: {e}\n")

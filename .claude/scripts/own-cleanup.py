@@ -487,6 +487,24 @@ def _repo_reason(repo: str, deadline: float | None = None) -> str | None:
         return f"git 확인 실패 ({type(e).__name__}) {repo}"
 
 
+def _linked_worktree(repo: str, deadline: float | None) -> bool:
+    """본 저장소가 임시 폴더 밖에 있는 연결 worktree 인가 — 커밋·stash 는 본 저장소에 있어 이 폴더를 지워도 남는다."""
+    if not os.path.isfile(os.path.join(repo, ".git")):
+        return False
+    r = _git(repo, "rev-parse", "--git-common-dir", timeout=_left(deadline, 5))
+    common = r.stdout.strip()
+    if r.returncode != 0 or not common:
+        return False
+    common = _real(os.path.join(repo, common))
+    return common.is_dir() and not _inside(common, _temp_root())
+
+
+def _gate_baseline(repo: str) -> bool:
+    """회귀 게이트가 만든 <임시 폴더>/regress-base-*/… 바로 아래 작업본인가."""
+    parent = _real(repo).parent
+    return parent.name.startswith("regress-base-") and parent.parent == _temp_root()
+
+
 def _repo_reason_inner(repo: str, deadline: float | None) -> str | None:
     if True:
         # R375 7차 P1 (2026-11-27 실측): dry N16 5.5초 중 git 81회가 3.85초(회당 ~48ms · Windows 프로세스 생성) →
@@ -501,8 +519,17 @@ def _repo_reason_inner(repo: str, deadline: float | None) -> str | None:
         if any(not x.startswith("! ") for x in lines):                # v2: 변경 1·2·u · 미추적 ? · 무시 !
             return f"커밋 안 한 변경 {repo}"
         keep = [x[2:] for x in lines if not _regenerable(x[2:].strip('"'), repo)]
-        if keep:
+        # 2026-12-11: 기준선 worktree 의 무시 파일은 전부 시험이 남긴 것(.claude/logs·state)이다 — 게이트가 강제로 끊기면
+        #   이것 때문에 267MB 씩 영영 남았다. 게이트만 쓰는 폴더라 사람 파일이 없다 (추적·미추적 변경은 위에서 그대로 보존).
+        if keep and not (_gate_baseline(repo) and _linked_worktree(repo, deadline)):
             return f"무시된 파일 (다시 못 만들 수 있음 {keep[:3]}) {repo}"
+        # 2026-12-11: 회귀 시험 기준선 worktree(regress-base-* 267MB)는 rev-list --all 이 본 저장소의 모든 브랜치를 세어
+        #   늘 «원격에 없는 커밋» 으로 남았다 → 연결 worktree 는 지금 커밋이 본 저장소 ref 에 들어 있는지만 본다.
+        if _linked_worktree(repo, deadline):
+            fr = _git(repo, "for-each-ref", "--count=1", "--contains", "HEAD", timeout=_left(deadline, 5))
+            if fr.returncode != 0:
+                return f"git 확인 실패 (종료 {fr.returncode}) {repo}"
+            return None if fr.stdout.strip() else f"어느 브랜치에도 없는 커밋 (worktree HEAD) {repo}"
         if stash:
             return f"stash 있음 {repo}"
         # 원격 추적 ref 는 오래됐을 수 있다 → 원격에 실제로 물어본 끝 커밋만 «올라간 증거» 로 친다 (detached HEAD·태그 포함)
@@ -975,6 +1002,16 @@ def run(session: str = "", dry: bool = False, now: float | None = None) -> dict:
             _release_lock()
 
 
+def _is_husk(p: Path) -> bool:
+    """kit 시험 저장소를 지우다 읽기 전용 git 객체만 남은 껍데기 (.git/objects 하나뿐 · HEAD·ref·작업 파일 없음).
+    2026-12-11: 79개가 «git 확인 실패 (종료 128)» 로 영구 보존되며 매 실행의 예산을 먹었다. kit 이 만드는 이름에만 적용."""
+    try:
+        return (p.name.startswith(KIT_TEMP_PREFIXES) and os.listdir(p) == [".git"]
+                and os.listdir(p / ".git") == ["objects"])
+    except OSError:
+        return False
+
+
 def _owned_reason(p: Path, sid: str, now: float, idle: float, deadline: float | None,
                   manifest: list | None = None) -> str | None:
     """kit 임시·등록 산출물 판정 — 끝난 세션 폴더와 같은 보호 계약 (R375 4차·5차 검토):
@@ -987,7 +1024,22 @@ def _owned_reason(p: Path, sid: str, now: float, idle: float, deadline: float | 
         return f"변경 확인 불완전 ({errs[0]})"
     if now - last < idle:
         return f"사용 중 ({int(idle) // 60}분 안에 수정)"
-    return _open_ledger(sid) or _users_of(p, sid) or (_unpushed(p, deadline) if p.is_dir() and not _is_link(str(p)) else None)
+    return _open_ledger(sid) or _users_of(p, sid) or (
+        _unpushed(p, deadline) if p.is_dir() and not _is_link(str(p)) and not _is_husk(p) else None)
+
+
+def _load_cursor() -> str:
+    try:
+        return str(json.loads(STATE.read_text(encoding="utf-8")).get("cursor") or "")
+    except (OSError, ValueError, AttributeError):
+        return ""
+
+
+def _rotate(items: list, cursor: str, prog: dict) -> list:
+    """지우다 만 것 먼저, 그다음 지난번에 마지막으로 본 폴더의 다음부터 한 바퀴.
+    2026-12-11: 매번 같은 순서라 앞쪽 보존 폴더(agd-kit 42개)가 예산 6초를 다 써 뒤의 46개는 11-25 이후 한 번도 안 봤다."""
+    items = sorted(items, key=lambda x: str(x[0]))
+    return sorted(items, key=lambda x: (str(x[0]) not in prog, str(x[0]) <= cursor))
 
 
 def _run_body(session: str, dry: bool, now: float, locked: bool) -> dict:
@@ -1010,12 +1062,16 @@ def _run_body(session: str, dry: bool, now: float, locked: bool) -> dict:
         _save_prog(prog)
     regsid = {x.get("path"): x.get("session", "") for x in _registered()}
     scan: dict = {}
-    for p, kind, idle in candidates(session, now, deadline, scan):
+    cursor = _load_cursor()
+    judged = 0
+    for p, kind, idle in _rotate(candidates(session, now, deadline, scan), cursor, prog):
         if not os.path.lexists(str(p)):
             continue
         if _over(deadline):   # Stop 훅 제한(10초) 안에서 끝내고 나머지는 다음 작업 종료 때 (첫 실행 96개 10.4초 실측)
             deferred += 1
             continue
+        if not judged:
+            cursor = str(p)   # 첫 폴더 하나가 예산을 다 써도 다음 실행은 그 뒤부터 (한 폴더가 줄 전체를 막지 않게)
         why = safe_target(p)
         sid = p.parent.name if kind == "ended-scratchpad" else (regsid.get(str(p), "") if kind == "registered" else "")
         resume = False
@@ -1054,6 +1110,8 @@ def _run_body(session: str, dry: bool, now: float, locked: bool) -> dict:
             #   CI run 45573136328: 느린 러너에서 kit 임시 폴더가 «시간 예산 소진» 보존으로 기록돼 미룸 수와 섞였다
             deferred += 1
             continue
+        judged += 1
+        cursor = str(p)
         if why:
             kept.append({"path": str(p), "kind": kind, "why": why})
             continue
@@ -1082,7 +1140,7 @@ def _run_body(session: str, dry: bool, now: float, locked: bool) -> dict:
         if len(left_items) != len(items):
             _write_reg(left_items)
     appr = review_approvals(dry, deadline, tuple(r["path"] for r in removed if not r["partial"]))
-    res.update({"removed": removed, "kept": kept[:50], "kept_count": len(kept), "deferred": deferred,
+    res.update({"removed": removed, "kept": kept[:50], "kept_count": len(kept), "deferred": deferred, "cursor": cursor,
                 "scan_incomplete": bool(scan.get("incomplete")), "approvals": appr})
     if not dry:   # 결과 기록 (삭제·취소가 아닌 관측 기록이라 예산과 무관하게 남긴다 · 잠금 안)
         try:

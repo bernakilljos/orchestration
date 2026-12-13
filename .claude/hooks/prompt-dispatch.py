@@ -58,7 +58,26 @@ HOOKS = [
 
 HOOK_TIMEOUT_SEC = 6.0  # 훅 1개 상한 (원본 settings timeout 10~15초 안쪽)
 TOTAL_BUDGET_SEC = 12.0  # 전체 상한 — 넘으면 남은 훅은 건너뛴다
+POST_BUDGET_SEC = 1.0  # 출력 뒤 로그·trace 상한 (Claude Code 는 프로세스 종료까지 기다린다)
 LOG_MAX_BYTES = 1_000_000
+
+# 2026-12-13 R375-P0-PROMPT-STALL: 필수 제어 훅 — 보조 훅이 예산을 다 써도 건너뛰지 않는다.
+#   종전엔 ledger-auto-register 가 맨 끝이라 앞 훅이 느리면 «전체 상한 초과» 로 조용히 건너뛰어 지시가 원장에 안 남았다.
+#   먼저 실행하고(출력 순서는 HOOKS 순서 그대로), 실패하면 안전한 판정을 문맥에 명시한다.
+REQUIRED_HOOKS = {
+    "user-approval": "승인 기록 실패 — 이번 프롬프트의 /approve·/reject 는 기록되지 않았다 (승인 무효로 취급)",
+    "ledger-auto-register": "원장 자동 등록 실패 — 이번 지시가 원장에 없을 수 있다 · `python .claude/scripts/request-ledger.py status` 로 확인 후 필요하면 add",
+}
+
+
+def _hook_ctx(ctx, name: str):
+    """훅마다 따로 쓰는 ctx 사본 (얕은 복사) — 시간 초과로 버려진 스레드가 계속 돌아도
+    다음 훅의 hook 이름·시작 시각을 바꾸지 못하게 (종전: 공유 ctx.start_hook 이 덮여 mark 가 엉뚱한 훅에 기록)."""
+    import copy
+
+    c = copy.copy(ctx)
+    c.start_hook(name)
+    return c
 
 
 def _run_one(ctx, name: str, modname: str, box: dict) -> None:
@@ -164,27 +183,40 @@ def main(argv) -> int:
     results: dict[str, object] = {}
     timings: list[tuple[str, float]] = []
     problems: list[str] = []
-    for name, modname in HOOKS:
-        if time.perf_counter() - t_start > TOTAL_BUDGET_SEC:
-            problems.append(f"SKIP {name}: 전체 상한 {TOTAL_BUDGET_SEC:.0f}s 초과")
-            results[name] = None
-            continue
-        ctx.start_hook(name)
+    failed_required: list[str] = []
+    deadline = t_start + TOTAL_BUDGET_SEC  # monotonic(perf_counter) 기준 전체 기한
+    order = [h for h in HOOKS if h[0] in REQUIRED_HOOKS] + [h for h in HOOKS if h[0] not in REQUIRED_HOOKS]
+    for name, modname in order:
+        required = name in REQUIRED_HOOKS
+        if required:
+            wait = HOOK_TIMEOUT_SEC  # 필수는 먼저 돌아 예산이 남아 있다 · 예산 때문에 건너뛰지 않음
+        else:
+            wait = min(HOOK_TIMEOUT_SEC, deadline - time.perf_counter())  # 각 대기에 남은 예산 반영
+            if wait <= 0.05:
+                problems.append(f"SKIP {name}: 전체 상한 {TOTAL_BUDGET_SEC:.0f}s 초과")
+                results[name] = None
+                continue
         box: dict = {}
         t0 = time.perf_counter()
-        th = threading.Thread(target=_run_one, args=(ctx, name, modname, box), daemon=True)
+        th = threading.Thread(target=_run_one, args=(_hook_ctx(ctx, name), name, modname, box), daemon=True)
         th.start()
-        th.join(HOOK_TIMEOUT_SEC)
+        th.join(wait)
         ms = (time.perf_counter() - t0) * 1000
         timings.append((name, ms))
         if th.is_alive():
-            problems.append(f"TIMEOUT {name}: {HOOK_TIMEOUT_SEC:.0f}s 초과 (결과 버림)")
+            problems.append(f"TIMEOUT {name}: {wait:.1f}s 초과 (결과 버림)")
             results[name] = None
+            if required:
+                failed_required.append(name)
         elif "err" in box:
             problems.append(f"ERROR {name}: {box['err']}")
             results[name] = None
+            if required:
+                failed_required.append(name)
         else:
             results[name] = box.get("out")
+    for name in failed_required:  # 필수 실패는 조용히 넘기지 않는다 — 안전한 판정을 문맥에 명시
+        results[name] = f"[필수 훅 실패 · {name}] {REQUIRED_HOOKS[name]}"
 
     texts: dict[str, str] = {}
     extras: dict[str, list] = {}
@@ -219,15 +251,21 @@ def main(argv) -> int:
         )
         lines = [f"[{ts_iso_tz()}] total={total:.0f}ms {parts}" + (f" | {marks}" if marks else "")]
         lines += [f"[{ts_iso_tz()}]   {p}" for p in problems]
-        _write_log(lines)
-        try:  # §78 훅 비용을 요청 추적에 (텍스트 로그만으로는 요청별 집계 불가)
-            from _common import trace_emit
-            slow = sorted(timings, key=lambda x: -x[1])[:5]
-            trace_emit("hook", step="UserPromptSubmit", status="fail" if problems else "success", duration_ms=total,
-                       error="; ".join(problems)[:500] if problems else None,
-                       detail={n: round(ms) for n, ms in slow}, evidence=".claude/logs/prompt-dispatch.log")
-        except Exception:  # noqa: BLE001
-            pass
+        def _post():
+            _write_log(lines)
+            try:  # §78 훅 비용을 요청 추적에 (텍스트 로그만으로는 요청별 집계 불가)
+                from _common import trace_emit
+                slow = sorted(timings, key=lambda x: -x[1])[:5]
+                trace_emit("hook", step="UserPromptSubmit", status="fail" if problems else "success", duration_ms=total,
+                           error="; ".join(problems)[:500] if problems else None,
+                           detail={n: round(ms) for n, ms in slow}, evidence=".claude/logs/prompt-dispatch.log")
+            except Exception:  # noqa: BLE001
+                pass
+
+        # R375-P0-PROMPT-STALL: 출력은 이미 나갔지만 Claude Code 는 프로세스 종료까지 기다린다 — 로그·trace(DB 잠금 대기 가능)를 상한 안에
+        pt = threading.Thread(target=_post, daemon=True)
+        pt.start()
+        pt.join(POST_BUDGET_SEC)
 
     # 타임아웃으로 남은 daemon 스레드가 있어도 즉시 종료
     if any(t.is_alive() for t in threading.enumerate() if t is not threading.current_thread()):

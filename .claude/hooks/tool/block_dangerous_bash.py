@@ -1,6 +1,6 @@
 """block_dangerous_bash.py 이식 — 파괴적 Bash 명령 deny (permissionDecision: deny JSON · exit 0).
 
-stdin 은 원본과 같은 방식(시스템 기본 인코딩) 으로 읽는다 - _common.py 의 PY_STDIN_FIX 설명 참고.
+stdin 은 UTF-8 로 읽는다 (_common.py_stdin_text).
 원본은 deny JSON 을 stdout(시스템 기본 인코딩 · strict) 으로 쓰다가 명령에 깨진 글자가 섞이면 UnicodeEncodeError 로
 죽는다 (exit 1 · deny 미전달). 같은 결과를 재현한다.
 """
@@ -12,7 +12,7 @@ import json
 import re
 import sys
 
-from _common import Result, py_child_encoding, py_stdin_text
+from _common import Result, py_stdin_text
 
 UNIVERSAL = [r"\bdd\s+if=", r"\bshutdown\b", r"\breboot\b", r"\bpoweroff\b"]
 UNIX_LIKE = [r"\brm\s+-rf\b", r"\brm\s+-fr\b", r"\brm\s+-r\s+-f\b", r"\bmkfs\."]
@@ -141,7 +141,7 @@ def _system_dir_write(cmd: str, cwd: str) -> str | None:
 #   여유 RAM 22MB 를 만들어 대화형 claude 세션이 09:00:29 응답 도중 끊겼다. GNU grep 은 반복 상한 {m,n} 을 상태표(DFA)로 펼쳐
 #   상한에 따라 메모리가 제곱보다 빠르게 는다 (실측 200→22MB · 400→68MB · 800→325MB). 상한은 설정 GREP_REPEAT_MAX(기본 255).
 _GREP_CMD = re.compile(r"(?:^|[;&|(\n]\s*|\bxargs\s+(?:-\S+\s+)*)(?:[ze]?grep)\b", re.I)
-_REPEAT = re.compile(r"\\?\{\s*(\d*)\s*(?:,\s*(\d*))?\s*\\?\}")
+_REPEAT = re.compile(r"(?<!\\[xpPN])\\?\{\s*(\d*)\s*(?:,\s*(\d*))?\s*\\?\}")   # \x{2600}·\p{..}·\N{..} 는 문자 표기
 
 
 def _grep_repeat_too_big(cmd: str) -> int:
@@ -194,10 +194,6 @@ def run(ctx):
         if (is_ps and _ps_danger(cmd)) or re.search(pat, target, re.IGNORECASE):
             out = {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                                           "permissionDecisionReason": "[BLOCK] 위험 명령 차단: %s" % cmd[:200]}}
-            text = json.dumps(out, ensure_ascii=False)
-            try:
-                text.encode(py_child_encoding())     # 원본 sys.stdout.write 의 인코딩 실패 재현
-            except UnicodeEncodeError as e:
-                return Result(1, "", "UnicodeEncodeError: %s\n" % e)
-            return Result(0, text, "")
+            # 차단문은 ASCII 로 — 짝 잃은 글자(surrogate)가 섞여도 내보내다 죽어 통과시키지 않게 (2026-12-11)
+            return Result(0, json.dumps(out), "")
     return None

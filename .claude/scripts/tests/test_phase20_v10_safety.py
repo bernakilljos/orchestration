@@ -442,11 +442,12 @@ def test_urgent_goal_runs_first_in_same_tick(tmp_path, monkeypatch):
     sup.advance_all_pending()           # PLANNING
     sup.advance_all_pending()           # RUNNING
     urgent = sup.create_goal("긴급 요청", priority=1)
-    t0 = time.perf_counter()
+    assert not order                    # 이 주기 전엔 아무것도 실행되지 않았다
     sup.advance_all_pending()
     ids = [g for g, _ in order]
-    assert ids[0] == urgent and old in ids      # 긴급이 먼저 · 일반도 같은 주기에 유실 없이 처리
-    assert order[0][1] - t0 < 1.0
+    # 긴급이 먼저 · 일반도 같은 주기에 유실 없이 처리 — '같은 주기' 는 이 한 번의 호출 안에서
+    # 기록된 순서로 증명한다 (12-13: 벽시계 1초 단언은 전체 회귀 부하에서만 넘어 거짓 실패)
+    assert ids[0] == urgent and old in ids
 
 
 def test_normal_goal_keeps_fifo_and_ticks(tmp_path, monkeypatch):

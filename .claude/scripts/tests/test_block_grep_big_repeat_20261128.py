@@ -46,6 +46,7 @@ def test_blocks_variants(cmd):
     "echo '{0,2500}' | cat",
     "python - <<'EOF'\nimport re; re.findall(r'[^\"]{0,2500}', s)\nEOF",   # heredoc 본문은 데이터
     "grep -c x f; awk '{print $1}' {0,2500}",  # 다른 구간
+    r'grep -nP "[\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}]" f',   # 16진 문자 표기 (10-05 실제 명령)
 ])
 def test_allows_normal(cmd):
     assert bdb._grep_repeat_too_big(cmd) == 0

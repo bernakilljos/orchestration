@@ -122,3 +122,27 @@ def test_commit_hook_still_blocks_and_gate_check_unchanged(tmp_path):
                        capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, cwd=str(r))
     assert p.returncode == 2 and "회귀 방지 게이트" in p.stderr, p.stderr
     assert iv.staging_preflight(r) == []                         # 미리보기는 게이트 자신을 요구하지 않음
+
+
+def _with_scan_hook(tmp_path):
+    r = _repo(tmp_path)
+    shutil.copy(ROOT / ".claude" / "hooks" / "secret-scan.sh", r / ".claude" / "hooks" / "secret-scan.sh")
+    _git(r, "add", "-A")
+    _git(r, "commit", "-qm", "scan")
+    return r
+
+
+def test_commit_hook_filename_rule_is_seen_before_the_long_gate(tmp_path):
+    r = _with_scan_hook(tmp_path)                 # 12-11: 게이트 55분 통과 뒤 커밋 순간에야 «위험 파일명» 으로 막혔다
+    (r / "test_my_secret_thing.txt").write_text("x\n", encoding="utf-8")
+    _git(r, "add", "-A")
+    got = _missing(r)
+    assert len(got) == 1 and "test_my_secret_thing.txt" in got[0], got
+
+
+def test_ordinary_stage_passes_the_scan_hook(tmp_path):
+    r = _with_scan_hook(tmp_path)
+    (r / "plain.txt").write_text("x\n", encoding="utf-8")
+    (r / "my_secret_unstaged.txt").write_text("x\n", encoding="utf-8")
+    _git(r, "add", "plain.txt")
+    assert _missing(r) == []                      # stage 에 없는 파일로는 막지 않는다

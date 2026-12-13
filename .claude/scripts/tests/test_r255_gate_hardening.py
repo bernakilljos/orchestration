@@ -301,3 +301,48 @@ def test_r357_perf_item_env_is_applied(tmp_path):
     cfg = json.loads((ROOT / ".claude/config/perf-budget.json").read_text(encoding="utf-8"))
     sl = next(i for i in cfg["items"] if i["name"] == "상태줄 1회")
     assert sl.get("env", {}).get("STATUSLINE_CACHE_SEC") == "0"
+
+
+def test_perf_gate_budget_over_also_compares_head(tmp_path):
+    """2026-11-30: «상한» 초과는 HEAD 비교 없이 바로 차단돼, HEAD 판도 상한(600ms)을 넘는 흔들림 구간에서 시험 실패 0 인
+    커밋이 막혔다 (도구 호출 직전 검사 작업본 582·HEAD 594~611ms) → 상한 초과도 같은 시점 HEAD 대비 허용 안이면 통과 ·
+    HEAD 보다 확실히 느려졌으면 그대로 차단 · git 이 아니어서 HEAD 를 못 재면 종전대로 차단(test_perf_gate_blocks_over_budget_and_passes_under)."""
+    g = lambda *a: subprocess.run(["git", "-C", str(tmp_path), *a], capture_output=True, text=True, check=True)
+    g("init", "-q"); g("config", "user.email", "t@t"); g("config", "user.name", "t")
+    (tmp_path / "src").mkdir()
+    v = tmp_path / "src" / "v.txt"
+    v.write_text("0.30", encoding="utf-8")
+    g("add", "-A"); g("commit", "-qm", "head")
+    cmd = _PY + ["import time;time.sleep(float(open('src/v.txt').read()))"]
+    d = _perf_repo(tmp_path, [{"name": "항목", "cmd": cmd, "triggers": ["src/*"], "budget_ms": 150, "runs": 3, "warmup": 1}])
+    v.write_text("0.31", encoding="utf-8")                                   # 상한 150ms 초과 · HEAD(0.30)와 같은 수준
+    g("add", "-A")
+    r = iv.perf_gate(d, ["src/v.txt"])
+    it = r["items"][0]
+    assert r["status"] == "pass" and it["head_ms"] >= 280 and "상한" in it.get("note", ""), r
+    assert v.read_text(encoding="utf-8") == "0.31"
+    v.write_text("0.70", encoding="utf-8")                                    # HEAD 보다 확실히 느림 → 차단
+    g("add", "-A")
+    r = iv.perf_gate(d, ["src/v.txt"])
+    assert r["status"] == "perf_regression" and "상한" in r["items"][0]["reason"] and r["items"][0]["head_ms"] < 500
+    assert v.read_text(encoding="utf-8") == "0.70" and not (d / ".claude/state/perf-head-swap").exists()
+
+
+def _perf_order(monkeypatch, tmp_path, seq, head):
+    vals = iter(seq)
+    monkeypatch.setattr(iv, "_perf_measure", lambda cwd, it: next(vals))
+    monkeypatch.setattr(iv, "_perf_measure_head", lambda cwd, it, files: head)
+    d = _perf_repo(tmp_path, [{"name": "항목", "cmd": _PY + ["pass"], "triggers": ["src/*"], "budget_ms": 600}])
+    return iv.perf_gate(d, ["src/v.py"])
+
+
+def test_change_slow_only_before_head_is_load_noise(tmp_path, monkeypatch):
+    """2026-12-11 실측 재현: 시험 직후 변경 703ms 두 번 · 부하가 빠진 뒤 HEAD 334ms → 다시 재면 100ms = 이 변경 탓이 아님."""
+    r = _perf_order(monkeypatch, tmp_path, [720.0, 703.3, 100.0], 334.4)
+    assert r["status"] == "pass" and r["items"][0]["ms_after_head"] == 100.0, r
+
+
+def test_change_still_slow_after_head_is_blocked(tmp_path, monkeypatch):
+    """정말 느린 변경은 HEAD 뒤에 다시 재도 넘는다 = 차단."""
+    r = _perf_order(monkeypatch, tmp_path, [720.0, 703.3, 690.0], 334.4)
+    assert r["status"] == "perf_regression" and r["items"][0]["ms_after_head"] == 690.0, r

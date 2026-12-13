@@ -805,3 +805,16 @@ def test_r375_8fed_real_process_killed_before_replace_resumes_exactly_once(tmp_p
     t = out.read_text(encoding="utf-8")
     assert t.count("죽기 직전 지시") == 1 and "재시작 후 지시" in t and "기존 지시" in t
     assert not [p for p in m.pending_files() if not p.name.endswith(".w")]
+
+
+def test_manual_add_goes_on_top_where_resume_reads(tmp_path):
+    """2026-12-11: 맨 아래에 붙은 인계는 재개 훅(앞 4,000자만 실음)에 안 실려 아무도 못 봤다."""
+    m = _load(tmp_path)
+    m.OUT.write_text("- 옛 지시\n" + "- 긴 옛 기록 " * 2000 + "\n", encoding="utf-8")
+    m.set_block("answer", "- 자동")
+    assert m.main(["x", "manual-add", "새 인계 첫 동작"]) == 0
+    assert m.main(["x", "manual-add", "- 더 새 인계"]) == 0
+    head = m.resume_text(3600)[:4000]
+    assert head.index("- 더 새 인계") < head.index("- 새 인계 첫 동작") < head.index("- 옛 지시")
+    assert "- - " not in head
+    assert "긴 옛 기록" in _utf8(m.OUT) and "- 자동" in _utf8(m.OUT)

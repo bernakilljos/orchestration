@@ -175,3 +175,26 @@ def test_main_dynamic_writer_hook_is_unknown_not_pass(tmp_path, monkeypatch, cap
 ])
 def test_exact_filename_and_location(src, want):
     assert vfc._py_write_status(src, F) == want
+
+
+# ---- 2026-12-13: 훑는 사이 사라진 폴더 (state/process-outbox.lock 잠금 폴더 · ensure-state.log 10:46 FAIL) ----
+def test_walk_survives_directory_vanishing_mid_scan(tmp_path):
+    (tmp_path / "a").mkdir()
+    (tmp_path / "a" / "x.py").write_text("x", encoding="utf-8")
+    lock = tmp_path / "z.lock"
+    lock.mkdir()
+    (lock / "owner").write_text("1", encoding="utf-8")
+    seen = []
+    for p in vfc._walk(tmp_path):
+        seen.append(p.name)
+        if lock.exists():          # 첫 파일을 본 뒤 잠금 폴더가 풀려 사라진다
+            (lock / "owner").unlink()
+            lock.rmdir()
+    assert "x.py" in seen          # 예외 없이 끝나고 남은 파일은 본다
+
+
+def test_walk_does_not_descend_into_skipped_dirs(tmp_path):
+    (tmp_path / ".git").mkdir()
+    (tmp_path / ".git" / "h.py").write_text("x", encoding="utf-8")
+    (tmp_path / "k.py").write_text("x", encoding="utf-8")
+    assert [p.name for p in vfc._walk(tmp_path, {".git"})] == ["k.py"]

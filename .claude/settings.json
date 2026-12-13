@@ -67,7 +67,7 @@
           {
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/inject-user-style.sh\"",
-            "timeout": 10
+            "timeout": 20
           },
           {
             "type": "command",
@@ -164,7 +164,7 @@
           {
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/plugins/exec_session_guard/hooks/session-start-load-snapshot.sh\"",
-            "timeout": 10
+            "timeout": 20
           },
           {
             "type": "command",
@@ -175,7 +175,7 @@
           {
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/resume-last-24h.sh\"",
-            "timeout": 10
+            "timeout": 20
           },
           {
             "type": "command",
@@ -186,12 +186,12 @@
           {
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-start-git-fetch.sh\"",
-            "timeout": 10
+            "timeout": 20
           },
           {
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-start-replay-standing.sh\"",
-            "timeout": 10
+            "timeout": 20
           }
         ]
       },
@@ -210,7 +210,7 @@
           {
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/notify-changelog-new.sh\"",
-            "timeout": 10
+            "timeout": 20
           }
         ]
       }

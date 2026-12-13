@@ -108,7 +108,7 @@ printf '%s' "$TXT" | grep -qE "${GIT_RX}commit[^;&|]*[[:space:]](-[b-zA-Z]*a[A-Z
 ALL_PAT="$(IFS='|'; echo "${SECRET_PATTERNS[*]}")"
 
 FOUND=""
-check_one() {   # $1 저장소 · $2 파일 · $3 index(커밋될 내용) | work(곧 추가될 작업 폴더 내용)
+check_one() {   # $1 저장소 · $2 파일 · $3 name(파일 이름만 — 커밋될 내용은 아래 git grep) | work(곧 추가될 작업 폴더 내용)
   local f="$2"
   case "$f" in
     docs/ini/*) return 0 ;;  # 내부 ini 허용 (사용자 명시 화이트리스트)
@@ -120,9 +120,7 @@ check_one() {   # $1 저장소 · $2 파일 · $3 index(커밋될 내용) | work
     *.env|*.env.local|.env*|*secret*|*credentials*)
       FOUND="${FOUND} / $f (위험 파일명)"; return 0 ;;
   esac
-  if [ "$3" = "index" ]; then
-    git -C "$1" show ":$f" 2>/dev/null | grep -aqE "$ALL_PAT" && FOUND="${FOUND} / $f (secret 패턴 감지)"
-  else
+  if [ "$3" = "work" ]; then
     grep -aqE "$ALL_PAT" "$1/$f" 2>/dev/null && FOUND="${FOUND} / $f (secret 패턴 감지)"
   fi
   return 0
@@ -130,8 +128,17 @@ check_one() {   # $1 저장소 · $2 파일 · $3 index(커밋될 내용) | work
 for RT in "${ROOTS[@]}"; do
   # 검토 f48ff9d4: 작업 폴더가 아니라 스테이징된 내용을 본다 (스테이징 뒤 작업 폴더에서만 지운 비밀값이 통과하던 것)
   while IFS= read -r f; do
-    [ -n "$f" ] && check_one "$RT" "$f" index
+    [ -n "$f" ] && check_one "$RT" "$f" name
   done <<< "$(git -C "$RT" -c core.quotePath=false diff --cached --name-only --diff-filter=d 2>/dev/null || true)"
+  # 12-11: 파일마다 git show + grep 을 띄워 374개 묶음이 30초 제한을 넘겼고, 그 커밋은 몇 번을 다시 해도 막혔다 →
+  #   같은 내용(스테이징된 것)·같은 패턴을 git grep 한 번으로 본다. 검색 자체가 실패하면 통과가 아니라 차단.
+  ERRF=$(mktemp) || deny "비밀값 검사 임시 파일을 못 만들어 검사 불가"
+  HITS=$(git -C "$RT" -c core.quotePath=false diff --cached --name-only --diff-filter=d -z 2>>"$ERRF"          | (cd "$RT" && xargs -0 -r git -c core.quotePath=false --literal-pathspecs grep --cached -alE -e "$ALL_PAT" --) 2>>"$ERRF" || true)
+  ERR=$(head -c 1 "$ERRF"); rm -f "$ERRF"
+  [ -z "$ERR" ] || deny "비밀값 내용 검사(git grep)가 실패해 커밋 차단 — git grep --cached 를 직접 실행해 원인 확인"
+  while IFS= read -r f; do
+    case "$f" in ''|docs/ini/*) ;; *) FOUND="${FOUND} / $f (secret 패턴 감지)" ;; esac
+  done <<< "$HITS"
   if [ -n "$ADDS" ]; then
     while IFS= read -r f; do
       [ -n "$f" ] && [ -f "$RT/$f" ] && check_one "$RT" "$f" work

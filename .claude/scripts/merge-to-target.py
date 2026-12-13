@@ -580,8 +580,10 @@ def merge_settings(kit: dict, tgt: dict, report: list) -> dict:
                 if want is None:
                     continue
                 for k, v in want.items():
-                    if k == "timeout" and isinstance(v, (int, float)) and v < HOOK_TIMEOUT_MIN:
-                        v = max(HOOK_TIMEOUT_MIN, h.get("timeout") or 0)
+                    # 2026-12-11: 하한(10초)만 지키던 때는 대상이 시간 초과 사고 뒤 20초로 올린 훅 7개를 kit 값 10초로 되돌렸다.
+                    #   제한은 상한일 뿐이라 큰 쪽을 남겨도 평소 속도는 같다 → 대상 값보다 낮추지 않는다 (올리는 것만 따라간다).
+                    if k == "timeout" and isinstance(v, (int, float)):
+                        v = max(HOOK_TIMEOUT_MIN, v, h.get("timeout") or 0)
                     if h.get(k) != v:
                         h[k] = v
                         synced += 1

@@ -15,6 +15,7 @@ from __future__ import annotations
 import ast
 import functools
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -29,9 +30,19 @@ except Exception:
     pass  # noqa: BLE001
 
 
+def _walk(root: Path, skip=frozenset()):
+    """파일만 차례로 (os.walk · 건너뛸 폴더는 내려가지 않음).
+    2026-12-13: Path.rglob 은 훑는 사이 사라진 폴더(예: state/process-outbox.lock 잠금 폴더)에서 FileNotFoundError 를 내
+    (Python 3.11 실측) 검사 전체가 FAIL 로 끝났다 — os.walk 는 그런 폴더를 조용히 건너뛴다."""
+    for dp, dn, fn in os.walk(root):
+        dn[:] = [d for d in dn if d not in skip]
+        for f in fn:
+            yield Path(dp) / f
+
+
 def files():
     for d in SCAN_DIRS:
-        for p in d.rglob("*"):
+        for p in _walk(d):
             # 2026-11-09: tests/ 는 임시 DB 를 쓰거나 위험 명령 문자열("UPDATE logs SET")을 데이터로 담는다 — 쓰는 곳·컬럼 검사 대상 아님
             #   (그 안의 DDL 은 아래 저장소 전체 DDL 수집에서 그대로 모인다)
             if p.suffix in EXTS and "__pycache__" not in p.parts and "tests" not in p.parts and p.name != Path(__file__).name:
@@ -352,7 +363,7 @@ def main() -> int:
     # 2026-10-17: 대상 프로젝트의 앱 표(coupons 등)는 DDL 이 storage/·web/ 에 있다 — 그것도 git 에 있어 새 PC 에 따라온다.
     #   검사 폴더 밖이라 'DDL 없음' 으로 잘못 잡았다. 저장소 전체의 .py·.sql 에서 DDL 을 모은다(쓰는 곳 검사 범위는 그대로).
     skip = {".git", "node_modules", ".next", ".venv", "venv", "__pycache__", "archive"}
-    for p in ROOT.rglob("*"):
+    for p in _walk(ROOT, skip):
         if p.suffix in (".py", ".sql") and not (skip & set(p.relative_to(ROOT).parts)) and p not in texts:
             try:
                 created |= set(re.findall(r"CREATE (?:VIRTUAL )?TABLE IF NOT EXISTS\s+(\w+)",

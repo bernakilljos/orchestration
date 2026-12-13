@@ -58,6 +58,10 @@ def env(tmp_path, monkeypatch):
     # 시험 폴더는 방금 만들어져 같은 PC·CI 러너의 무관한 프로세스(작업 위치 못 읽음)가 «폴더 생성 뒤 시작» 규칙에 걸린다
     #   (CI run 45507681757 · 로컬 find.exe/bash.exe) → 기본은 생성 시각 고정 · 규칙 자체는 real_birth 시험이 검증
     monkeypatch.setattr(oc, "_birth", lambda p: time.time() + 86400)
+    # 실행 예산(기본 6초 · Stop 훅용)은 전체 회귀 묶음 부하 중 프로세스 목록 읽기만으로 소진돼 «지워져야 할» 시험 3건이
+    #   «예산 초과 → 보존» 으로 실패했다 (12-13 게이트 28c2eb96 · OWN_CLEANUP_BUDGET_SEC=0.05 로 같은 3건 재현) →
+    #   판정 시험은 넉넉한 예산 · 예산 자체는 BUDGET_SEC 를 직접 바꾸는 시험이 검증
+    monkeypatch.setattr(oc, "BUDGET_SEC", 120.0)
     return temp, proj
 
 
@@ -1344,3 +1348,84 @@ def test_0a5c_posix_paths_and_identity_do_not_depend_on_windows(monkeypatch, tmp
     assert oc._identity(tmp_path) == a == {"ino": 7, "birth": None}
     st.st_birthtime = 5.0
     assert oc._identity(tmp_path)["birth"] == 5.0
+
+
+# ── 2026-12-11) 앞쪽 보존 폴더가 예산을 다 써 뒤 폴더가 영영 안 보이던 것 · 연결 worktree 영구 보존 ──
+def test_budget_exhaustion_does_not_starve_later_folders(env, monkeypatch):
+    temp, _ = env
+    for n in ("a1", "a2", "a3"):
+        _old(_mk(temp / f"agd-kit-{n}"), 7200)
+    last = _mk(temp / "regress-base-z")
+    _old(last, 7200)
+    clock = [0.0]
+    monkeypatch.setattr(oc, "_over", lambda d: clock[0] >= 2)
+
+    def owned(p, *a, **k):      # 폴더 하나 확인 = 예산 1 · 앞의 셋은 늘 보존
+        clock[0] += 1
+        return None if p == last else "git 확인 실패 (시험)"
+    monkeypatch.setattr(oc, "_owned_reason", owned)
+    seen = []
+    for _i in range(4):
+        clock[0] = 0.0
+        seen.append(oc.run(session=SID)["cursor"])
+    assert any(c.endswith("regress-base-z") for c in seen), seen
+
+
+def test_rotate_resumes_after_cursor_and_puts_started_first():
+    items = [(Path(n), "kit-temp", 1) for n in ("c", "a", "d", "b")]
+    assert [str(x[0]) for x in oc._rotate(items, "b", {})] == ["c", "d", "a", "b"]
+    assert [str(x[0]) for x in oc._rotate(items, "b", {"a": {}})] == ["a", "c", "d", "b"]
+    assert [str(x[0]) for x in oc._rotate(items, "", {})] == ["a", "b", "c", "d"]
+
+
+def _g(cwd, *a):
+    import subprocess
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", *a],
+                   cwd=cwd, check=True, capture_output=True)
+
+
+def test_linked_worktree_removed_only_when_head_is_in_main_repo(env):
+    temp, proj = env
+    main = proj / "repo"
+    _mk(main, ("a.txt",))
+    _g(main, "init", "-q")
+    _g(main, "add", "-A")
+    _g(main, "commit", "-q", "-m", "x")
+    safe, lone, dirty = (temp / f"regress-base-{n}" / "wt" for n in ("safe", "lone", "dirty"))
+    for w in (safe, lone, dirty):
+        w.parent.mkdir()
+        _g(main, "worktree", "add", "--detach", str(w), "HEAD")
+    _g(lone, "commit", "-q", "--allow-empty", "-m", "여기에만 있는 커밋")
+    (dirty / "new.txt").write_text("x", encoding="utf-8")
+    assert oc._repo_reason(str(safe)) is None
+    assert "어느 브랜치에도 없는 커밋" in oc._repo_reason(str(lone))
+    assert "커밋 안 한 변경" in oc._repo_reason(str(dirty))
+
+
+def test_objects_only_husk_removed_but_broken_repo_with_files_kept(env):
+    temp, _ = env
+    husk = _mk(temp / "agd-kit-husk", (".git/objects/aa/bb",), readonly=True)
+    broken = _mk(temp / "agd-kit-broken", (".git/objects/aa/bb", "work.txt"))
+    for d in (husk, broken):
+        _old(d, 7200)
+    oc.run(session=SID)
+    assert not husk.exists()
+    assert (broken / "work.txt").exists()      # 작업 파일이 남아 있으면 확인 실패 = 보존 그대로
+
+
+def test_gate_baseline_with_test_leftovers_removed_other_worktree_kept(env):
+    """게이트가 강제로 끊기면 시험이 만든 무시 파일(.claude/logs) 때문에 기준선 267MB 가 영영 남던 것."""
+    temp, proj = env
+    main = proj / "repo2"
+    _mk(main, ("a.txt",))
+    (main / ".gitignore").write_text(".claude/logs/", encoding="utf-8")
+    _g(main, "init", "-q")
+    _g(main, "add", "-A")
+    _g(main, "commit", "-q", "-m", "x")
+    gate, other = temp / "regress-base-cut" / "wt", temp / "agd-kit-mine" / "wt"
+    for w in (gate, other):
+        w.parent.mkdir()
+        _g(main, "worktree", "add", "--detach", str(w), "HEAD")
+        _mk(w / ".claude" / "logs", ("run.log",))
+    assert oc._repo_reason(str(gate)) is None
+    assert "무시된 파일" in oc._repo_reason(str(other))

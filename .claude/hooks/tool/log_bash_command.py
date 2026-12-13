@@ -1,7 +1,6 @@
 """log_bash_command.py 이식 — Bash 명령을 .claude/logs/bash_commands.log 에 append.
 
-stdin 은 원본과 같은 방식(시스템 기본 인코딩) 으로 읽는다 - 명령에 한글이 있으면 원본은 로그 파일만 만들고 쓰기에 실패한다
-(_common.py 의 PY_STDIN_FIX 설명 참고).
+stdin 은 UTF-8 로 읽는다 (_common.py_stdin_text).
 """
 from __future__ import annotations
 
