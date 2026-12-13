@@ -2358,7 +2358,8 @@
     "R375@0c626a65ae75b2e9": "2026-12-13T14:31:12+00:00",
     "R375@0faec58ae2ba3de9": "2026-12-13T14:31:12+00:00",
     "R375@996f622c7f9e0b93": "2026-12-13T14:40:17+00:00",
-    "R375@e8f4c5dad2d9126e": "2026-12-13T14:40:17+00:00"
+    "R375@e8f4c5dad2d9126e": "2026-12-13T14:40:17+00:00",
+    "R375@f9a2bb9bac13e648": "2026-12-13T14:51:56+00:00"
   },
   "review_items_required": {
     "275c8bb57eebd91c": {
@@ -2435,12 +2436,12 @@
     },
     "f9a2bb9bac13e648": {
       "names": [
-        "구현",
-        "표적시험",
-        "CLI적용값대조"
+        "resolve_setting접근실패구분",
+        "verify대상파일접근실패UNKNOWN",
+        "관리형정책_CLI환경_병합규칙미지원명시"
       ],
-      "evidence": "ChatGPT ee9331af 판정 보류 사유를 기준으로 추가(기존 key 유지 · 새 key 없음)",
-      "at": "2026-12-06T13:28:26+00:00"
+      "evidence": "원문: resolve_setting p.exists() false와 접근 실패 구분·_effective_setting errors 무시·관리형/CLI/환경·병합 규칙 미지원 명시",
+      "at": "2026-12-13T14:52:52+00:00"
     },
     "0ba3b013ca07a1ee": {
       "names": [
@@ -2807,6 +2808,161 @@
       ],
       "evidence": "원문: 기존 표시 전수 목록/출처/조건/중복/비용 분석 후 90차 공통 상태 모델을 재사용. 기본 띠에는 현재 PC/프로젝트/실행 모드, 현재 요청 및 최신 리뷰 버전 ACK/미수신/구버전, 단계/차단/다음 행동, CPU/RAM/commit/디스크, 토큰 및 갱신 나이 중 실제 필요 항목만 간결 표시. 기존 상세 statusline은 보존하고 정상/주의/위험/미측정 및 좁은 화면에 따라 접기/확장하는 선택 설정 제공. 고정 PC명/프로젝트/Agent/모델/임계값 금지.",
       "at": "2026-12-13T07:31:44+00:00"
+    },
+    "8df4da0f136b7be5": {
+      "names": [
+        "M02독립rubric20사례",
+        "M03질문p95개선",
+        "M04stdin_CPU_RSS",
+        "M07운영5종",
+        "Windows정상재시작동시무결성",
+        "testedtree코드해시재검증"
+      ],
+      "evidence": "원문: M02 독립 rubric 20사례·M03 p95 79.9초 개선·M04 stdin CPU/RSS·M07 운영 5종 UNKNOWN·Windows 안전 증거·tested tree 재검증",
+      "at": "2026-12-13T14:52:50+00:00"
+    },
+    "80c952b24a080a72": {
+      "names": [
+        "M02비식별20개push",
+        "M03동일부하ABBA",
+        "M04예산근거",
+        "M07격리재시작중단동시무결성"
+      ],
+      "evidence": "원문: M02 비식별 대표 20개 push·M03 동일 부하 ABBA·M04 예산 근거·M07 격리 재시작/중단/동시/무결성",
+      "at": "2026-12-13T14:52:50+00:00"
+    },
+    "ce4fcf092c7f898a": {
+      "names": [
+        "66차nodeid_deadline_peak결함",
+        "동적병렬도_admission",
+        "미측정UNKNOWN",
+        "16GB동일작업량비교"
+      ],
+      "evidence": "원문: 66차 nodeid/deadline/peak 결함 우선·동적 병렬도·미측정 UNKNOWN·16GB 동일 작업량 완료율/RSS/CPU/시간 비교",
+      "at": "2026-12-13T14:52:50+00:00"
+    },
+    "8785569513028f8d": {
+      "names": [
+        "decisions_problem_solutions연결",
+        "구현전사례검색",
+        "독립승인사실만학습",
+        "holdout최초성공률"
+      ],
+      "evidence": "원문: decisions/problem_solutions·M02 재사용·구현 전 관련 사례 검색·독립 승인 사실만 학습·holdout 측정",
+      "at": "2026-12-13T14:52:50+00:00"
+    },
+    "a60ef0ea20090044": {
+      "names": [
+        "AST의존성표적시험선택",
+        "보수적검증유지",
+        "중복과정상재시도구분",
+        "M03_06동일조건비교"
+      ],
+      "evidence": "원문: AST/의존성/diff 표적 시험 선택·핵심 변경 보수적 검증·중복/정상 재시도 구분·M03/06 동일 조건 비교",
+      "at": "2026-12-13T14:52:50+00:00"
+    },
+    "df8554c9d8a7131f": {
+      "names": [
+        "manifest동적발견",
+        "공통정책override분리",
+        "dryrun_diff호환성",
+        "격리fixture실패롤백"
+      ],
+      "evidence": "원문: 실제 manifest 동적 발견·공통 정책/override 분리·dry-run diff·격리 fixture 다른 스택·실패 롤백",
+      "at": "2026-12-13T14:52:51+00:00"
+    },
+    "ac9d67bcf87381fe": {
+      "names": [
+        "VSCode대PowerShell_ABBA",
+        "30분1시간8시간연속",
+        "CPU_RAM_handle추세",
+        "16GB절감"
+      ],
+      "evidence": "원문: VS Code vs PowerShell cold/warm ABBA·30분/1시간/8시간·CPU p50/p95·RAM·handle·16GB 1~3GB 절감",
+      "at": "2026-12-13T14:52:51+00:00"
+    },
+    "791cb1066702f602": {
+      "names": [
+        "동일실패지문bounded_retry_circuit",
+        "요약1회",
+        "실패원인구분",
+        "소유권확인정리",
+        "PC별버전대조"
+      ],
+      "evidence": "원문: 동일 실패 지문 bounded retry/backoff/circuit·요약 1회·생성실패/권한/환경/DLL/자원 구분·소유권 확인 정리·PC별 대조",
+      "at": "2026-12-13T14:52:51+00:00"
+    },
+    "fc9d6559024bb150": {
+      "names": [
+        "안전장치실패원인_코드호출트리",
+        "창생성이벤트계측",
+        "상황별검증",
+        "3대PC적용",
+        "동일부하전후창수"
+      ],
+      "evidence": "원문: 안전장치 실패 원인 코드 위치·호출 트리·Windows 창 생성 계측·상황별 검증·3대 PC·동일 부하 전후 창 수",
+      "at": "2026-12-13T14:52:51+00:00"
+    },
+    "7d59cb7bc38b715b": {
+      "names": [
+        "AUTO_DEV정책정본버전",
+        "동적선택병렬도",
+        "확장OFF최소확장PowerShell비교"
+      ],
+      "evidence": "원문: 공통 AUTO_DEV 정책 정본/버전/override·동적 선택·VS Code 확장 OFF/최소/PowerShell 동일 조건 비교",
+      "at": "2026-12-13T14:52:52+00:00"
+    },
+    "7131114a780604fb": {
+      "names": [
+        "대상발견호환성dirty검사",
+        "dryrun전파",
+        "수신ACK",
+        "설정적용실행검증",
+        "백업복구idempotence"
+      ],
+      "evidence": "원문: 대상 발견→버전/호환성/dirty→dry-run→전파→수신 ACK→적용·실행 검증·백업/복구·idempotence",
+      "at": "2026-12-13T14:52:52+00:00"
+    },
+    "3fec674444664908": {
+      "names": [
+        "지시ID버전ACK실행검증연결",
+        "PC별AUTO_DEV자원추세",
+        "상태줄근거링크",
+        "미관측UNKNOWN"
+      ],
+      "evidence": "원문: 지시 ID/버전/ACK/실행/검증/보고/판정 연결·PC별 AUTO_DEV·자원 추세·상태줄 근거 링크·원격 미관측 UNKNOWN",
+      "at": "2026-12-13T14:52:52+00:00"
+    },
+    "1521b7a741c51805": {
+      "names": [
+        "동시세션AB종료초기화",
+        "6시간활성작업",
+        "반복해제",
+        "알림누락",
+        "필수Hook예외",
+        "손상원장",
+        "사용자중단승인대기"
+      ],
+      "evidence": "원문: 동시 세션 A/B·6시간+ 활성·반복 해제·백그라운드 알림 누락·필수 Hook 예외·손상 원장·사용자 중단·승인 대기",
+      "at": "2026-12-13T14:52:52+00:00"
+    },
+    "fb767756261cadb9": {
+      "names": [
+        "정답fixture7종",
+        "ChatGPT_Claude판정대조",
+        "오합격오불합격일치율"
+      ],
+      "evidence": "원문: 정상/부분/실패/미검증/가짜PASS/다른SHA/전파만 성공 fixture·판정 대조·오합격률/오불합격률/일치율",
+      "at": "2026-12-13T14:52:52+00:00"
+    },
+    "8ec5eb10864db827": {
+      "names": [
+        "동일부하전후spawn_p95_CPU_RSS",
+        "토큰캐시유휴시간",
+        "DB큐깊이ACK지연"
+      ],
+      "evidence": "원문: 동일 부하 전후 호출/spawn·p50/p95·CPU/RSS/commit·토큰/캐시·유휴시간·DB 큐 깊이/ACK 지연",
+      "at": "2026-12-13T14:52:52+00:00"
     }
   },
   "review_items_criteria": {
@@ -3724,6 +3880,11 @@
         "state": "verified",
         "evidence": "원격 판정 a752d43b 이전 9362de24 remaining-12-triage: «NONE 행렬 인정» · pre-install-lock.sh:33·check-infra-sync.sh:13 공백은 6e2f883e 비Git미측정구분으로 수정",
         "at": "2026-12-13T14:31:12+00:00"
+      },
+      "revparse실패UNKNOWN구분": {
+        "state": "pending",
+        "evidence": "6b482634 판정 잔여 · 작업본 수정·반례 2건(수정 전 2 실패) · 게이트 뒤 커밋",
+        "at": "2026-12-13T14:49:22+00:00"
       }
     },
     "cfe06603e2b2c977": {
@@ -3835,6 +3996,23 @@
         "state": "pending",
         "evidence": "",
         "at": "2026-12-13T14:40:17+00:00"
+      }
+    },
+    "f9a2bb9bac13e648": {
+      "resolve_setting접근실패구분": {
+        "state": "verified",
+        "evidence": "기존 6468f2a4·f9a2bb9b: resolve_setting stat 으로 missing·invalid 구분 · _effective_setting/_uncertain 손상 시 (None,None)·UNKNOWN (standing-requirements.py:134-224)",
+        "at": "2026-12-13T14:51:56+00:00"
+      },
+      "verify대상파일접근실패UNKNOWN": {
+        "state": "pending",
+        "evidence": "12-13 작업본: _verify stat 구분 · 반례 1(수정 전 실패) · 게이트 뒤 커밋",
+        "at": "2026-12-13T14:51:56+00:00"
+      },
+      "관리형정책_CLI환경_병합규칙미지원명시": {
+        "state": "pending",
+        "evidence": "12-13 작업본: resolve_setting 결과 unsupported 필드(CLI·환경·관리형 비파일·병합 규칙) · 시험 1 · 게이트 뒤 커밋",
+        "at": "2026-12-13T14:52:16+00:00"
       }
     }
   },
@@ -4969,6 +5147,20 @@
         "at": "2026-12-06T16:18:09+00:00"
       },
       "at": "2026-12-13T13:26:13+00:00"
+    },
+    {
+      "key": "f9a2bb9bac13e648",
+      "rid": "R375",
+      "required_from": {
+        "names": [
+          "구현",
+          "표적시험",
+          "CLI적용값대조"
+        ],
+        "evidence": "ChatGPT ee9331af 판정 보류 사유를 기준으로 추가(기존 key 유지 · 새 key 없음)",
+        "at": "2026-12-06T13:28:26+00:00"
+      },
+      "at": "2026-12-13T14:52:52+00:00"
     }
   ],
   "review_items_groups": {
