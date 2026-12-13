@@ -1,0 +1,29 @@
+{
+ "tracked_within_sec": 0.2,
+ "detect_sec": 10.06,
+ "crash_records": 1,
+ "record": {
+  "at": 1797164973.9037173,
+  "detected_after_sec": 10.0,
+  "pid": 5236,
+  "sid": "e2e00000-0000-0000-0000-000000000000",
+  "end": "abnormal_in_tool",
+  "last_status": "busy",
+  "preserved": {
+   "uncommitted": "unknown",
+   "staged": "unknown",
+   "gate": "none"
+  },
+  "terminal": "skip:비대화형",
+  "resume": {
+   "action": "checkpoint",
+   "next_eligible": 1797165033.9037173,
+   "why": "재개 준비 · 다음 재개 가능 60초 뒤"
+  }
+ },
+ "sentinel_cpu_avg_pct_of_machine": 0.009,
+ "sentinel_cpu_max_pct": 0.133,
+ "sentinel_rss_mb_max": 21.1,
+ "samples": 60,
+ "python": "3.11.9"
+}

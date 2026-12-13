@@ -68,3 +68,19 @@
 | 그 1건 | `test_r375_fifo_ack.py::test_multiprocess_fifo_exactly_once_operational_budget` | 시험·스풀 코드 모두 HEAD 와 같음(이번 변경 무관) · 단독 4개 동시 실행 4/4 통과 · 실패 원문은 게이트가 보존하지 않음 [미확인] |
 
 결론: push 지연의 직접 원인은 ① 세션 비정상 종료 ② 2차 게이트의 «전체 실행에서만 실패» 차단 정책. 같은 fifo 시험 파일에서 1차(`test_large_intake…`)·2차(`test_multiprocess…`) 모두 시간 예산 시험이 전체 실행 부하에서만 실패 → 시험 시간 상한이 전체 회귀 병렬 부하에 민감한 것이 공통 원인 [추정 · 실패 원문 미보존]. 게이트 정책(통과로 보지 않음)은 완화하지 않음.
+
+## 7. P0-CLI-RECOVERY 대응 (a752d43b · 21:2x)
+
+기존 구현 대조 [확인]: `external-watchdog.py` = PC 전체 `claude.exe`/`Code.exe` 유무 + heartbeat 파일만 · schtasks 등록 의존(`~/.claude/NO-SCHTASKS` 로 꺼짐) · 자동 재시작 = `taskkill /F /IM Code.exe` (다른 프로세스 강제 종료 = 금지) → 세션 구분·PID 소유권·종료 방식·터미널 복구 없음. `proc_lock`(pid_state·proc_start·커널 잠금) · `session-history-db` 종료 사유 · `resume-last-24h`·next-actions 재개는 재사용.
+
+| 요구 | 구현 | 실측·시험 |
+|---|---|---|
+| 독립 경량 감시·PID 소유권 | `lib/cli_sentinel.py` + `external-watchdog.py --sessions` · 세션 파일 pid+시작 시각 · 이 프로젝트 cwd 만 | 실가동 중 추적 3세션(busy·shell·waiting) · 다른 프로젝트 무시 시험 |
+| 정상 종료·사용자 중지·대기·장시간과 비정상 구분 | 살아 있으면 아무것도 안 함 · 기록 끝 cost-state=정상 · 도구 중/대기 중/rate limit · pid 확인 불가·기록 판독 불가 = 보류 | 실제 기록: 17:47 세션 `abnormal_in_tool` · /quit 세션 `normal_exit` · 시험 6형태 |
+| 보존 | 미커밋·스테이징 수·게이트 상태 → `state/cli-crashes.jsonl` (읽기만) | E2E 기록 1건 |
+| 터미널 복구 | 기록해 둔 부모 셸 콘솔에 붙어 마우스(1000·1002·1003·1006·1015)·대체 화면 해제 · 셸 종료·pid 재사용·같은 셸 새 CLI 실행 중이면 쓰지 않음 | 숨김 콘솔 실측 쓰기 ok · 조건 시험 6 · **VS Code 터미널 실화면 캡처는 [미확인]** (재현에 실제 CLI 강제 종료 필요 → 하지 않음) |
+| 안전한 재개 | 자동 재실행 없음 (유료 CLI·실행 권한 = 승인 게이트) · next-actions 체크포인트 · 승인 대기 시 금지 · 1시간 3회 회로 차단 · 백오프 60/120/240초 | 시험 |
+| 동적 주기·자원 | 10초 · CPU≥85%/RAM≥90% 이면 30초 · 단일 인스턴스 · 세션 없으면 10분 뒤 종료 | **감지 10.06초 (목표 30) · CPU 평균 0.009% (목표 1%) · RSS 최대 21.1MB (목표 50) · 중복 0** (`cli_recovery_e2e_20261213.json`) |
+| 기동 | SessionStart `ensure-state.sh` → `--ensure` (schtasks 아님 · 창 없음) | 2회 호출 started→running |
+
+미해결·미확인: 17:47 장애의 정확한 종료 원인(종료 코드)은 여전히 [미확인] — 이 감시는 다음 발생부터 감지 시각·마지막 상태를 남김. 다중 PC 동시 쓰기 방지는 기존 원장 잠금 범위 그대로(신규 없음).
