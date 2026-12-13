@@ -1,0 +1,15 @@
+A(격리 회귀) 실행 확인: pid 5604 start 2026-12-13T10:57:30
+pid 10380 start 2026-12-13T10:57:30
+pid 11028 start 2026-12-13T10:57:30
+pid 22736 start 2026-12-13T10:57:30
+A 고정 트리(작업 폴더와 분리): %TEMP%/orch-gate-0c9c73734d 2d347bf2 (detached HEAD);
+B 시작: 2026-12-13T11:14:25+0900
+B 명령: python -X utf8 -m pytest -q -p no:cacheprovider .claude/scripts/tests/test_r375_prompt_stall_20261213.py
+.claude\scripts\tests\test_r375_prompt_stall_20261213.py ......          [100%]
+
+============================== 6 passed in 4.68s ==============================
+B 종료코드: 0
+B 종료: 2026-12-13T11:14:30+0900
+B 변경 파일(작업 폴더 · 미스테이징): .claude/hooks/prompt-dispatch.py
+A 아직 실행 중: True
+정정: A 고정 복사본은 위 worktree(옛 12-10 잔재)가 아니라 %TEMP%\orch-gate-83bb131345 (pid 22200 이 그 경로의 independent_verifier 실행 · 10:57:20 시작) · 작업 폴더 수정은 A 에 영향 없음
