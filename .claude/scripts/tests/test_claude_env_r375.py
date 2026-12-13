@@ -194,3 +194,35 @@ def test_mcp_registration_is_read_from_the_active_account(tmp_path, monkeypatch)
                            ":!*/tests/*"], capture_output=True, text=True, encoding="utf-8").stdout.splitlines()
     bad = [h for h in hits if "CLAUDE_CONFIG_DIR" not in h and "claude_env.py" not in h and "mcp-direct-launch.py" not in h]
     assert not bad, bad
+
+
+def test_f9a2_verify_missing_vs_inaccessible(tmp_path, monkeypatch):
+    """f9a2bb9b 잔여 (12-13): _verify 가 Path.exists() 로 접근 거부도 «없음(FAIL)» 으로, 읽기 실패도 FAIL 로 셌다 →
+    없음 = FAIL · 접근/읽기 실패 = UNKNOWN (PASS·FAIL 로 세지 않음) · 있음 = 기존대로 PASS/FAIL."""
+    m = _load("standing-requirements.py")
+    monkeypatch.setattr(m, "ROOT", tmp_path)
+    (tmp_path / "t.md").write_text("규칙 문구", encoding="utf-8")
+    r = {"verify_target": "t.md", "verify_pattern": "규칙"}
+    assert m._verify(r) == "PASS"
+    assert m._verify({**r, "verify_pattern": "없는 문구"}) == "FAIL"
+    assert m._verify({**r, "verify_target": "none.md"}) == "FAIL"              # 실제로 없음
+    real_stat = m.Path.stat
+
+    def denied(self, *a, **k):
+        if self.name == "t.md":
+            raise PermissionError(13, "접근 거부 (주입)")
+        return real_stat(self, *a, **k)
+    monkeypatch.setattr(m.Path, "stat", denied)
+    assert m._verify(r) == "UNKNOWN"                                           # 종전 FAIL
+    monkeypatch.setattr(m.Path, "stat", real_stat)
+    monkeypatch.setattr(m.Path, "read_text", lambda self, *a, **k: (_ for _ in ()).throw(OSError(5, "읽기 실패")))
+    assert m._verify(r) == "UNKNOWN"                                           # 종전 FAIL
+
+
+def test_f9a2_resolve_setting_declares_unsupported_sources(tmp_path, monkeypatch):
+    """f9a2bb9b 잔여: 파일 사슬 밖 출처(CLI·환경·관리형 비파일)·병합 규칙 미지원을 결과에 명시."""
+    m = _load("standing-requirements.py")
+    monkeypatch.setattr(m, "ROOT", tmp_path)
+    monkeypatch.setenv("ORCH_MANAGED_SETTINGS", str(tmp_path / "none.json"))
+    u = " ".join(m.resolve_setting("outputStyle")["unsupported"])
+    assert all(w in u for w in ("CLI", "환경 변수", "관리형", "병합"))

@@ -29,8 +29,24 @@ fi
 
 # 2. git uncommitted 변경 있음?
 # R375 b21c6162: Git 아닌 kit = 해당 없음(통과) · Git 인데 상태 조회 실패 = 미측정 → 정상으로 보지 않고 차단 (종전: 실패 출력 0줄을 «변경 0» 으로 셈)
-if [ -z "$BLOCK_REASON" ] && command -v git >/dev/null 2>&1 && cd "$PROJECT" 2>/dev/null \
-   && [ "$(git rev-parse --is-inside-work-tree 2>/dev/null)" = "true" ]; then
+# R375 b21c 보완 (6b482634 판정): rev-parse 실패 = NONE 이 아님 — 조상 폴더에 .git(폴더·파일)이 있으면 Git 저장소인데 못 읽은 것(UNKNOWN)
+_vcs_state() {  # 출력: git · none · unknown
+  if [ "$(git rev-parse --is-inside-work-tree 2>/dev/null)" = "true" ]; then echo git; return; fi
+  [ -n "${GIT_DIR:-}" ] && { echo unknown; return; }
+  local d; d="$(pwd -P 2>/dev/null || pwd)"
+  while [ -n "$d" ]; do
+    [ -e "$d/.git" ] && { echo unknown; return; }
+    [ "$d" = "/" ] || [ "$d" = "$(dirname "$d")" ] && break
+    d="$(dirname "$d")"
+  done
+  echo none
+}
+VCS=none
+if [ -z "$BLOCK_REASON" ] && command -v git >/dev/null 2>&1 && cd "$PROJECT" 2>/dev/null; then
+  VCS="$(_vcs_state)"
+  [ "$VCS" = "unknown" ] && BLOCK_REASON="Git 저장소(.git 있음)인데 git rev-parse 실패 — 미커밋 여부 미측정 (손상·권한 · 정상으로 보지 않음)"
+fi
+if [ -z "$BLOCK_REASON" ] && [ "$VCS" = "git" ]; then
   if ST="$(git status --porcelain 2>/dev/null)"; then
     UNCOMMIT="$(printf '%s' "$ST" | grep -c . | tr -d '[:space:]')"
     if [ "$UNCOMMIT" -gt 0 ] 2>/dev/null; then

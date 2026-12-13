@@ -136,7 +136,10 @@ def resolve_setting(key: str) -> dict:
     status = missing(파일 없음) · invalid(읽기/JSON 실패 · 객체 아님) · absent(키 없음) · set(값 있음).
     상위 파일이 손상(invalid)이면 그 아래 값을 쓰더라도 errors 에 남긴다 — 실제 Claude Code 가 손상 파일을 어떻게 다루는지와 다를 수 있어
     «하위 값 = 실제 적용» 으로 단정하지 않게 (종전: 손상 파일을 조용히 건너뜀)."""
-    out = {"key": key, "value": None, "source": None, "scope": None, "chain": [], "errors": []}
+    out = {"key": key, "value": None, "source": None, "scope": None, "chain": [], "errors": [],
+           # f9a2bb9b 잔여 (12-13): 파일 사슬 밖 출처·병합 규칙은 판정에 넣지 않음을 결과에 명시 (조용히 «실제 적용» 으로 단정 X)
+           "unsupported": ["CLI 인자(--settings·--permission-mode 등)", "환경 변수 덮어쓰기", "관리형 정책의 파일 밖 출처(MDM·레지스트리)",
+                           "키별 병합 규칙(배열·객체 합치기 — 이 함수는 최상위 우선 1개 값만)"]}
     for scope, p in _settings_chain():
         ent = {"scope": scope, "file": str(p)}
         try:
@@ -240,12 +243,17 @@ def _verify(r: dict) -> "str":
     if not tgt or not pat:
         return "UNKNOWN"  # 검증 패턴 미제공 — 자동 True X · gate 가 수동 확인 요구
     p = ROOT / tgt
-    if not p.exists():
-        return "FAIL"
+    # f9a2bb9b 잔여 (12-13): Path.exists() 는 접근 거부도 False → «없음(FAIL)» 과 «확인 불가(UNKNOWN)» 를 섞었다 · 읽기 실패도 FAIL 로 셌다
+    try:
+        p.stat()
+    except FileNotFoundError:
+        return "FAIL"                                  # 실제로 없음
+    except OSError:
+        return "UNKNOWN"                               # 접근 거부·잠금 등 = 판정 불가 (PASS·FAIL 아님)
     try:
         return "PASS" if pat in p.read_text(encoding="utf-8", errors="ignore") else "FAIL"
-    except Exception:
-        return "FAIL"
+    except OSError:
+        return "UNKNOWN"
 
 
 def cmd_replay() -> int:

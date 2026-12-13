@@ -10,7 +10,23 @@ PROJECT_DIR="${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "$0")/../.." && pwd)}"
 cd "$PROJECT_DIR" || exit 0
 
 # R375 b21c6162: Git 아닌 kit = 해당 없음 · Git 인데 diff 실패 = 미측정 (종전: 실패 출력 0줄을 «변경 없음» 으로 보고 조용히 통과)
-[ "$(git rev-parse --is-inside-work-tree 2>/dev/null)" = "true" ] || exit 0
+# R375 b21c 보완 (6b482634 판정): rev-parse 실패 = NONE 이 아님 — 조상 폴더에 .git(폴더·파일)이 있으면 Git 저장소인데 못 읽은 것(UNKNOWN)
+_vcs_state() {  # 출력: git · none · unknown
+  if [ "$(git rev-parse --is-inside-work-tree 2>/dev/null)" = "true" ]; then echo git; return; fi
+  [ -n "${GIT_DIR:-}" ] && { echo unknown; return; }
+  local d; d="$(pwd -P 2>/dev/null || pwd)"
+  while [ -n "$d" ]; do
+    [ -e "$d/.git" ] && { echo unknown; return; }
+    [ "$d" = "/" ] || [ "$d" = "$(dirname "$d")" ] && break
+    d="$(dirname "$d")"
+  done
+  echo none
+}
+case "$(_vcs_state)" in
+  git) ;;
+  unknown) echo "[check-infra-sync] [미측정] Git 저장소(.git 있음)인데 git rev-parse 실패 — guide.txt-setup 갱신 여부를 확인하지 못함 (정상 아님)"; exit 0 ;;
+  *) exit 0 ;;
+esac
 # 이번 세션에서 수정된 파일 (staged + unstaged)
 if ! CHANGED=$(git diff --name-only HEAD 2>/dev/null && git diff --cached --name-only 2>/dev/null); then
   echo "[check-infra-sync] [미측정] git diff 실패 — guide.txt-setup 갱신 여부를 확인하지 못함 (정상 아님)"

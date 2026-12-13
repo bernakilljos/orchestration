@@ -258,6 +258,68 @@ def agent_counts_by_memory(kind: str = "multiagent", cm: Optional[dict] = None, 
     return out
 
 
+def _volume_key(p: Path) -> str:
+    """경로가 속한 볼륨 식별 (드라이브 문자·개수 하드코딩 X) — Windows = 드라이브/UNC 루트 · 그 밖 = st_dev · 못 읽으면 경로 자체."""
+    try:
+        rp = p.resolve()
+    except OSError:
+        rp = p
+    drv = os.path.splitdrive(str(rp))[0]
+    if drv:
+        return drv.upper()
+    try:
+        q = rp
+        while not q.exists() and q != q.parent:
+            q = q.parent
+        return f"dev:{os.stat(q).st_dev}"
+    except OSError:
+        return str(rp)
+
+
+def volume_guard(paths=None, est_write_bytes: int = 0, pol: Optional[dict] = None, usage=None) -> dict:
+    """R375 7d3f2f6a (12-13): 병렬도·쓰기 작업 조절용 볼륨 여유 — 실제 작업 폴더·임시 폴더·증거·로그·DB·시험 출력 경로가 속한 볼륨을
+    동적으로 찾아 볼륨마다 가용 바이트·사용률 · 기준 = 정책 min_free_gb(기존) + 예상 쓰기량 · 조회 실패 = unknown (ok 로 세지 않음).
+    반환: {"volumes": [{volume, paths, free_gb, used_percent, status: ok|low|unknown, why}], "write_ok": bool|None, "reason"}
+    write_ok = 모두 ok → True · 하나라도 low → False (그 볼륨 쓰기·대형 시험 보류 · 읽기 전용은 계속) · low 없이 unknown 있음 → None."""
+    pol = _policy() if pol is None else pol
+    usage = usage or shutil.disk_usage
+    if paths is None:
+        paths = [ROOT, Path(tempfile.gettempdir()), ROOT / ".claude" / "state", ROOT / ".claude" / "logs",
+                 ROOT / ".ai-collab" / "evidence", SANDBOX_ROOT]
+    try:
+        min_free = float(pol.get("min_free_gb", 10)) * 1024 ** 3
+    except (TypeError, ValueError):
+        min_free = None
+    groups: dict = {}
+    for p in paths:
+        groups.setdefault(_volume_key(Path(p)), []).append(str(p))
+    vols = []
+    for vk, ps in groups.items():
+        ent = {"volume": vk, "paths": ps}
+        try:
+            q = Path(ps[0])
+            while not q.exists() and q != q.parent:
+                q = q.parent
+            u = usage(str(q))
+            free, total = int(u.free), int(u.total)
+            if total <= 0:
+                raise ValueError("용량 0")
+            ent.update(free_gb=round(free / 1024 ** 3, 2), used_percent=round(100 * (total - free) / total, 1))
+            if min_free is None:
+                ent.update(status="unknown", why="정책 min_free_gb 형식 오류")
+            elif free - max(0, int(est_write_bytes)) < min_free:
+                ent.update(status="low", why=f"가용 {ent['free_gb']}GB - 예상 쓰기 {round(est_write_bytes / 1024 ** 3, 2)}GB < 최소 {min_free / 1024 ** 3:g}GB")
+            else:
+                ent.update(status="ok", why="")
+        except (OSError, ValueError, AttributeError) as e:
+            ent.update(status="unknown", why=f"조회 실패({type(e).__name__})")
+        vols.append(ent)
+    sts = {v["status"] for v in vols}
+    write_ok = False if "low" in sts else (None if "unknown" in sts else True)
+    reason = " · ".join(f"{v['volume']} {v['status']}" + (f"({v['why']})" if v["why"] else "") for v in vols)
+    return {"volumes": vols, "write_ok": write_ok, "reason": reason}
+
+
 ADMISSION_LEVELS = ("normal", "constrained", "blocked", "unknown")
 _ADM_THREAD_LOCK = threading.Lock()
 
@@ -1392,7 +1454,9 @@ def main(argv):
         return 0
     if cmd == "agent-counts":   # 12-11: 지금 띄워도 되는 서브에이전트·멀티에이전트 수 (사용자 RAM 표)
         cm = commit_memory()
-        print(json.dumps({k: agent_counts_by_memory(k, cm) for k in ("subagent", "multiagent")}, ensure_ascii=False, indent=2))
+        out = {k: agent_counts_by_memory(k, cm) for k in ("subagent", "multiagent")}
+        out["volumes"] = volume_guard()   # 7d3f2f6a: 쓰기 볼륨 여유 — write_ok False = 그 볼륨 쓰기 작업·대형 시험 보류 (읽기 전용은 계속) · None = 확인 불가
+        print(json.dumps(out, ensure_ascii=False, indent=2))
         return 0
     if cmd == "list":
         print(json.dumps(list_sandboxes(), ensure_ascii=False, indent=2))

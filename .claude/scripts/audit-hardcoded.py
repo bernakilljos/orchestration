@@ -19,6 +19,8 @@ except Exception:
 ROOT = Path(__file__).resolve().parent.parent.parent
 OUT = ROOT / ".claude" / "state" / "hardcoded-audit.json"
 
+_SECRET_KEYS = {"github_pat", "aws_key", "openai_key"}   # 값 원문 기록 금지 (12-14)
+
 PATTERNS = [
     ("users_path_win", re.compile(r"C:\\Users\\[a-z0-9_]+", re.IGNORECASE), "Windows 사용자 경로"),
     ("users_path_unix", re.compile(r"/home/[a-z0-9_]+"), "Linux 사용자 경로"),
@@ -131,7 +133,8 @@ def scan():
                     hits[key].append({
                         "file": fp.relative_to(ROOT).as_posix(),
                         "line": lineno,
-                        "match": m.group(0)[:80],
+                        # 12-14: 시크릿 3종은 원문을 결과 파일에 적지 않는다 (종전 GitHub PAT 원문이 state/hardcoded-audit.json 에 그대로 기록됨 · 앞 4자만)
+                        "match": (m.group(0)[:4] + "…[MASKED]") if key in _SECRET_KEYS else m.group(0)[:80],
                     })
                     if len(hits[key]) >= 100:
                         break

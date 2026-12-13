@@ -134,3 +134,45 @@ def test_worker_cap_is_min_of_config_and_ram(tmp_path, monkeypatch):
     assert w("codex", {}) == 1 and w("haiku", cm(30)) == 6               # 측정 불가 = 1 · 설정 없음 = RAM 표
     real = _j.loads((ROOT / ".claude" / "orca-workers-config.json").read_text(encoding="utf-8"))["workers"]
     assert (real["codex"], real["gemini"]) == (2, 1)                      # kit 설정 = 사용자 결정 값
+
+
+# ── R375 7d3f2f6a (12-13): 볼륨 동적 감지 — 드라이브 문자·개수 하드코딩 없이 경로별 볼륨·여유·조회 실패 분리 ──
+from collections import namedtuple  # noqa: E402
+
+_U = namedtuple("_U", "total used free")
+GB = 1024 ** 3
+
+
+def test_volume_guard_groups_paths_by_volume_and_flags_low(tmp_path):
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir()
+    b.mkdir()
+    keys = {str(a): "VOL1", str(b): "VOL2"}
+    orig = rs._volume_key
+    try:
+        rs._volume_key = lambda p: keys.get(str(p), "VOL1")
+        sizes = {str(a): _U(100 * GB, 95 * GB, 5 * GB), str(b): _U(100 * GB, 10 * GB, 90 * GB)}
+        r = rs.volume_guard([a, a / "x", b], pol={"min_free_gb": 10}, usage=lambda p: sizes[p])
+    finally:
+        rs._volume_key = orig
+    by = {v["volume"]: v for v in r["volumes"]}
+    assert set(by) == {"VOL1", "VOL2"} and len(by["VOL1"]["paths"]) == 2        # 같은 볼륨 경로는 한 번만 조회
+    assert by["VOL1"]["status"] == "low" and by["VOL2"]["status"] == "ok"
+    assert r["write_ok"] is False
+
+
+def test_volume_guard_counts_expected_write_and_unknown_on_failure(tmp_path):
+    def boom(p):
+        raise PermissionError(13, "거부")
+    r = rs.volume_guard([tmp_path], pol={"min_free_gb": 10}, usage=lambda p: _U(100 * GB, 85 * GB, 15 * GB))
+    assert r["write_ok"] is True
+    r = rs.volume_guard([tmp_path], est_write_bytes=8 * GB, pol={"min_free_gb": 10},
+                        usage=lambda p: _U(100 * GB, 85 * GB, 15 * GB))
+    assert r["write_ok"] is False                                                  # 예상 쓰기량 반영
+    r = rs.volume_guard([tmp_path], pol={"min_free_gb": 10}, usage=boom)
+    assert r["write_ok"] is None and r["volumes"][0]["status"] == "unknown"          # 조회 실패 = UNKNOWN (ok 아님)
+
+
+def test_volume_guard_default_paths_real_machine():
+    r = rs.volume_guard()                                                          # 실제 작업·임시·증거 경로가 속한 볼륨
+    assert r["volumes"] and all(v["status"] in ("ok", "low", "unknown") for v in r["volumes"])

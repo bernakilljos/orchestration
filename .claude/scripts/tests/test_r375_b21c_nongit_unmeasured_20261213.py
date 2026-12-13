@@ -89,3 +89,21 @@ def test_check_infra_sync_normal_warn_kept(tmp_path):
     (p / ".claude" / "hooks" / "h.sh").write_text("x", encoding="utf-8")
     _git(p, "add", "-A")
     assert "guide.txt-setup 미갱신" in _run("check-infra-sync.sh", p)
+
+
+def _break_repo(p: Path):
+    (p / ".git" / "HEAD").write_text("garbage\n", encoding="utf-8")       # rev-parse 자체 실패 (손상 저장소)
+
+
+def test_pre_install_lock_revparse_failure_is_unknown_not_none(tmp_path):
+    """6b482634 판정: rev-parse 실패(손상 .git·권한)를 NONE(통과)으로 보던 분기 → UNKNOWN(미측정 차단)."""
+    p = _repo(tmp_path)
+    _break_repo(p)
+    out = _run("pre-install-lock.sh", p, INSTALL)
+    assert '"decision":"block"' in out and "rev-parse 실패" in out
+
+
+def test_check_infra_sync_revparse_failure_is_unknown_not_none(tmp_path):
+    p = _repo(tmp_path)
+    _break_repo(p)
+    assert "[미측정]" in _run("check-infra-sync.sh", p)
