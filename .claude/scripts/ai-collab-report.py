@@ -580,6 +580,12 @@ def cmd_report(rid: str, base: str = "", status: str = "", head_override: str = 
             "commit_link": "verified" if mine else "unverified"}
     if req.get("id") and req.get("id") != rid:
         meta["ledger_id"] = req["id"]            # 외부 지시서 ID 로 보고할 때 원장 번호도 남김
+    # post-R375: 번호 충돌 판단용 힌트 — 보고서를 만든 순간의 로컬 원장 최대 번호 (point-in-time · 이후 다른 PC·세션이 더 큰 번호를 만들 수 있음)
+    _lnums = [int(m.group(1)) for r in reqs for m in [re.fullmatch(r"R(\d+)", str(r.get("id", "")))] if m]
+    meta["ledger_max_id"] = f"R{max(_lnums)}" if _lnums else "(없음)"
+    meta["ledger_max_source"] = ".claude/state/request-ledger.json"
+    meta["ledger_max_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    meta["ledger_max_note"] = "보고 생성 시점의 로컬 원장 최댓값 (point-in-time · 이후 번호는 달라질 수 있음 · 번호 예약 근거 아님)"
     if head_override:
         meta["head_override"] = f"{head} — {reason}"
     if not mine:
@@ -981,6 +987,7 @@ def cmd_check_requests() -> int:
     """requests/*.md 검증만 — 실행·승인으로 간주하지 않는다. 결과를 표준 출력으로 (파일 추가 생성 X)."""
     st = _state()
     rows = []
+    ledger_reqs = _load(LEDGER, {}).get("requests", [])
     for p in sorted((COLLAB / "requests").glob("*.md")):
         txt = p.read_text(encoding="utf-8", errors="replace")
         m = re.search(r"^request_id:\s*\"?([^\"\n]+)", txt, re.M)
@@ -993,7 +1000,14 @@ def cmd_check_requests() -> int:
             why.append("기준 커밋 없음")
         if rid in st.get("handled", {}):
             why.append("이미 처리됨 (중복)")
-        rows.append({"file": p.name, "request_id": rid, "ok": not why, "why": why,
+        # post-R375: 같은 번호 원장 항목이 로컬 프롬프트 자동 행(prompt_sha256)이고 명시 연결([<rid>] desc 머리)이 없으면 다른 일일 수 있다
+        #   → 자동 재번호·추측 연결 X · 표시만 (ok 판정은 바꾸지 않음 — 지시서 자체는 유효)
+        collision = ""
+        if _RID.match(rid) and not any(re.match(r"^\s*\[" + re.escape(rid) + r"\]", r.get("desc") or "") for r in ledger_reqs):
+            same = next((r for r in ledger_reqs if r.get("id") == rid), None)
+            if same and (same.get("prompt_sha256") or same.get("prompt_hash")):
+                collision = "번호 충돌(로컬 자동 행) · 명시 연결 필요"
+        rows.append({**({"collision": collision} if collision else {}),"file": p.name, "request_id": rid, "ok": not why, "why": why,
                      "next": "사용자가 대화에서 지시해야 실행 (GitHub 문서는 승인 아님)"})
     print(json.dumps(rows, ensure_ascii=False, indent=1))
     return 0

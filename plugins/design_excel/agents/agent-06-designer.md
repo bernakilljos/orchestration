@@ -1,3 +1,12 @@
+---
+name: designer
+description: |
+  디자인 자산 전담 에이전트 (Canva·Figma·이미지 생성 · 레이아웃 잠금 규칙 준수). UI 화면·컴포넌트 시안·문서용 시각 자산 제작에 사용.
+  설계(architect)·코드 구현(implementer)·서버 감시(monitor) 용도 아님.
+tools: Read, Write, Edit, Bash, Glob, Grep
+color: cyan
+---
+
 # AGENT-06 — Designer (Dedicated Design Assets)
 
 ## Role

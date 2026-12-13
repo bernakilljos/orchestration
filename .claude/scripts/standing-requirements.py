@@ -393,7 +393,10 @@ def _hangul_ratio(text: str) -> "tuple[float, int]":
 
 
 def _turn_assistant_texts(transcript: str) -> list:
-    """이번 턴(마지막 사람 입력·Stop 지적 이후) 메인 스레드 보고 [{uuid, text}] — 중간 진행 보고 포함 · 서브에이전트 제외."""
+    """이번 턴(마지막 사람 입력·Stop 지적 이후) 메인 스레드 보고 [{uuid, text}] (시간순) — 서브에이전트 제외.
+    2026-12-14 오탐 수정: 실제 기록은 한 응답(message.id)의 text 와 tool_use 를 **서로 다른 줄**로 남긴다 →
+    같은 message.id 에 tool_use 가 있으면 그 앞 text 는 도구 실행 전 중간 서술로 보고 제외 (tool_use 뒤 text 만 남김) ·
+    tool_use 없는 응답(최종 보고)은 그대로 검사 · message.id 없는 줄은 종전처럼 줄 단위."""
     try:
         p = Path(transcript)
         with open(p, "rb") as f:
@@ -401,7 +404,7 @@ def _turn_assistant_texts(transcript: str) -> list:
             lines = f.read().decode("utf-8", "replace").splitlines()
     except Exception:
         return []
-    out = []
+    rev = []                                           # 이번 턴 assistant 줄 (역순으로 모음)
     for ln in reversed(lines):
         try:
             e = json.loads(ln)
@@ -415,10 +418,23 @@ def _turn_assistant_texts(transcript: str) -> list:
                 break                                  # 사람 입력 또는 Stop 훅 지적 = 이번 턴 시작
             continue                                   # tool_result 는 건너뜀
         if e.get("type") == "assistant":
-            txt = "\n".join(c.get("text", "") for c in (parts or []) if isinstance(c, dict) and c.get("type") == "text")
-            if txt.strip():
-                out.append({"uuid": e.get("uuid"), "text": txt})
-    return list(reversed(out))
+            rev.append(e)
+    groups, order = {}, []                             # 시간순 · 같은 message.id 묶음
+    for n, e in enumerate(reversed(rev)):
+        key = ((e.get("message") or {}).get("id")
+               or ("uuid:" + str(e["uuid"]) if e.get("uuid") else "line:" + str(n)))  # 식별자 없는 줄은 줄 단위
+        if key not in groups:
+            groups[key] = {"uuid": e.get("uuid"), "blocks": []}
+            order.append(key)
+        groups[key]["blocks"] += [c for c in ((e.get("message") or {}).get("content") or []) if isinstance(c, dict)]
+    out = []
+    for key in order:
+        blocks = groups[key]["blocks"]
+        last_tool = max((i for i, c in enumerate(blocks) if c.get("type") == "tool_use"), default=-1)
+        txt = "\n".join(c.get("text", "") for i, c in enumerate(blocks) if c.get("type") == "text" and i > last_tool)
+        if txt.strip():
+            out.append({"uuid": groups[key]["uuid"], "text": txt})
+    return out
 
 
 LANG_STATE = ROOT / ".claude" / "state" / "lang-check.json"

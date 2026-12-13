@@ -351,9 +351,80 @@ def locked_update(fn):
         return result
 
 
+COLLAB_DIR = ROOT / ".ai-collab"
+_RID_NUM = re.compile(r"R(\d+)")
+
+
+def _collab_max_id() -> dict:
+    """협업 쪽(.ai-collab) 요청 번호 최댓값 조회 — 로컬 원장 번호가 협업 번호를 모르고 같은 번호를 만들던 충돌 방지 (post-R375).
+    소스: requests/*.md (파일명·request_id 머리) · state.json 의 requests 키.
+    없는 소스(폴더·파일 자체가 없음) = 협업 미사용으로 보고 조회 완료 · 있는데 읽기 실패 = unknown 에 사유 기록 (추측으로 0 취급 X).
+    반환: {"collab_max": int, "sources_checked": [...], "unknown": [...], "at": iso}"""
+    nums: list = []
+    checked: list = []
+    unknown: list = []
+    req_dir = COLLAB_DIR / "requests"
+    if req_dir.is_dir():
+        try:
+            files = sorted(req_dir.glob("*.md"))
+            for p in files:
+                m = _RID_NUM.fullmatch(p.stem)
+                if m:
+                    nums.append(int(m.group(1)))
+                try:   # 파일명이 다른 지시서는 머리의 request_id 도 본다
+                    head = p.read_text(encoding="utf-8", errors="replace")[:2000]
+                    for mm in re.finditer(r"^request_id:\s*[\"']?(R\d+)", head, re.M):
+                        nums.append(int(_RID_NUM.fullmatch(mm.group(1)).group(1)))
+                except OSError as e:
+                    unknown.append(f"requests/{p.name}: {type(e).__name__}")
+            checked.append("requests/*.md")
+        except OSError as e:
+            unknown.append(f"requests/: {type(e).__name__}")
+    else:
+        checked.append("requests/*.md(없음)")
+    st_path = COLLAB_DIR / "state.json"
+    if st_path.is_file():
+        try:
+            st = json.loads(st_path.read_text(encoding="utf-8"))
+            reqs = st.get("requests") if isinstance(st, dict) else None
+            if not isinstance(reqs, dict):
+                raise ValueError("requests 키 없음·형식 오류")
+            nums += [int(m.group(1)) for k in reqs for m in [_RID_NUM.fullmatch(str(k))] if m]
+            checked.append("state.json")
+        except (OSError, ValueError) as e:
+            unknown.append(f"state.json: {type(e).__name__}")
+    else:
+        checked.append("state.json(없음)")
+    return {"collab_max": max(nums, default=0), "sources_checked": checked, "unknown": unknown,
+            "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+
+
+def _collab_id_set() -> set:
+    """표시용(②): 협업 공간에 있는 요청 번호 집합 — requests/*.md 파일명 · state.json requests 키 · 읽기 실패 = 빈 집합(표시만 생략 · 판정에 쓰지 않음)."""
+    ids = set()
+    try:
+        ids |= {p.stem for p in (COLLAB_DIR / "requests").glob("*.md") if _RID_NUM.fullmatch(p.stem)}
+    except OSError:
+        pass
+    try:
+        st = json.loads((COLLAB_DIR / "state.json").read_text(encoding="utf-8"))
+        ids |= {k for k in ((st or {}).get("requests") or {}) if _RID_NUM.fullmatch(str(k))}
+    except (OSError, ValueError, AttributeError):
+        pass
+    return ids
+
+
+def _reserve_id(requests: list) -> dict:
+    """다음 번호 예약 = max(로컬 ID ∪ 협업 ID) + 1 · 조회 결과(sources_checked·unknown·collab_max·at)를 함께 돌려줌.
+    unknown 이 있으면 그 소스는 반영 못 한 번호임을 기록으로 남긴다 (조용히 추측 X · 기존 ID 는 절대 바꾸지 않음)."""
+    local = [int(m.group(1)) for r in requests for m in [_RID_NUM.fullmatch(str(r.get("id", "")))] if m]
+    res = _collab_max_id()
+    n = max(max(local, default=0), res["collab_max"]) + 1
+    return {"id": f"R{n}", **res}
+
+
 def _next_id(requests: list) -> str:
-    nums = [int(m.group(1)) for r in requests for m in [re.fullmatch(r"R(\d+)", str(r.get("id", "")))] if m]
-    return f"R{max(nums, default=0) + 1}"
+    return _reserve_id(requests)["id"]
 
 
 def _idempotency_key(desc: str, session: str = "") -> str:
@@ -426,35 +497,49 @@ def cmd_add(desc: str, session: str = "", idempotency_window_h: int = 24) -> int
     #   → 입력 경계에서 인코딩 불가 문자만 U+FFFD 로 (나머지 글자는 그대로)
     desc = (desc or "").encode("utf-8", "surrogatepass").decode("utf-8", "replace")
     session = (session or "").encode("utf-8", "surrogatepass").decode("utf-8", "replace")
-    data = _load()
-    if not data:
-        data = {
-            "session_id": session or "unknown",
-            "created_at": datetime.now().isoformat(timespec="seconds"),
-            "requests": [],
-        }
     key = _idempotency_key(desc, session)
     import datetime as _dt
-    cutoff = (datetime.now() - _dt.timedelta(hours=idempotency_window_h)).isoformat(timespec="seconds")
-    for r in data["requests"]:
-        if r.get("idempotency_key") == key and r.get("ts", "") > cutoff:
-            print(f"[ledger] = {r.get('id')} (duplicate · idempotency_key · skipped)")
-            return 0
-    rid = _next_id(data["requests"])
-    entry = {
-        "id": rid,
-        "desc": desc[:200],
-        "status": "pending",
-        "ts": datetime.now().isoformat(timespec="seconds"),
-        "idempotency_key": key,
-    }
-    if session:
-        entry["session_id"] = session      # R315: 손 등록도 세션 기록 (상태줄·게이트가 자동 등록과 같은 기준으로 봄)
-    data["requests"].append(entry)
-    changed = apply_report_mode(data, entry, detect_report_mode(desc))   # R335
-    _save(data)
+    box: dict = {}
+
+    def _apply(data: dict):
+        # post-R375: 번호 예약·중복 검사·저장을 한 잠금 안에서 (읽기→번호→저장 사이 다른 프로세스가 끼어 같은 번호를 받던 경합 제거)
+        if not data:
+            data.update({
+                "session_id": session or "unknown",
+                "created_at": datetime.now().isoformat(timespec="seconds"),
+                "requests": [],
+            })
+        data.setdefault("requests", [])
+        cutoff = (datetime.now() - _dt.timedelta(hours=idempotency_window_h)).isoformat(timespec="seconds")
+        for r in data["requests"]:
+            if r.get("idempotency_key") == key and r.get("ts", "") > cutoff:
+                box["dup"] = r.get("id")
+                return None   # 저장 안 함
+        resv = _reserve_id(data["requests"])
+        entry = {
+            "id": resv["id"],
+            "desc": desc[:200],
+            "status": "pending",
+            "ts": datetime.now().isoformat(timespec="seconds"),
+            "idempotency_key": key,
+            "reservation": {k: resv[k] for k in ("sources_checked", "unknown", "collab_max", "at")},
+        }
+        if session:
+            entry["session_id"] = session      # R315: 손 등록도 세션 기록 (상태줄·게이트가 자동 등록과 같은 기준으로 봄)
+        data["requests"].append(entry)
+        box["changed"] = apply_report_mode(data, entry, detect_report_mode(desc))   # R335
+        box["entry"] = entry
+        return True
+
+    locked_update(_apply)
+    if "dup" in box:
+        print(f"[ledger] = {box['dup']} (duplicate · idempotency_key · skipped)")
+        return 0
+    entry, changed, rid = box["entry"], box["changed"], box["entry"]["id"]
+    unk = entry["reservation"]["unknown"]
     print(f"[ledger] + {rid}: {desc[:80]}" + (f" · 보고 방식 {entry['report_mode']}" if entry.get("report_mode") else "")
-          + (f" (같은 세션 열린 요청 {','.join(changed)} 도 변경)" if changed else ""))
+          + (f" (같은 세션 열린 요청 {','.join(changed)} 도 변경)" if changed else "")
+          + (f" · 협업 번호 조회 UNKNOWN: {'; '.join(unk)}" if unk else ""))
     _start_trace(rid, desc, session)
     return 0
 
@@ -485,21 +570,30 @@ def cmd_add_batch(json_str: str) -> int:
     if not isinstance(items, list):
         print("[ledger] expected JSON array", file=sys.stderr)
         return 2
-    data = _load() or {
-        "session_id": "batch",
-        "created_at": datetime.now().isoformat(timespec="seconds"),
-        "requests": [],
-    }
-    for d in items:
-        rid = _next_id(data["requests"])
-        data["requests"].append({
-            "id": rid,
-            "desc": str(d)[:200],
-            "status": "pending",
-            "ts": datetime.now().isoformat(timespec="seconds"),
-        })
-    _save(data)
-    print(f"[ledger] + {len(items)} requests · total {len(data['requests'])}")
+    box: dict = {}
+
+    def _apply(data: dict):
+        if not data:
+            data.update({
+                "session_id": "batch",
+                "created_at": datetime.now().isoformat(timespec="seconds"),
+                "requests": [],
+            })
+        data.setdefault("requests", [])
+        for d in items:
+            resv = _reserve_id(data["requests"])
+            data["requests"].append({
+                "id": resv["id"],
+                "desc": str(d)[:200],
+                "status": "pending",
+                "ts": datetime.now().isoformat(timespec="seconds"),
+                "reservation": {k: resv[k] for k in ("sources_checked", "unknown", "collab_max", "at")},
+            })
+        box["total"] = len(data["requests"])
+        return True
+
+    locked_update(_apply)
+    print(f"[ledger] + {len(items)} requests · total {box['total']}")
     return 0
 
 
@@ -1292,6 +1386,7 @@ def cmd_status() -> int:
         print("[ledger] empty")
         return 0
     total = len(data["requests"])
+    collab = _collab_id_set()
     completed = sum(1 for r in data["requests"] if r["status"] == "completed")
     verified = sum(1 for r in data["requests"] if r["status"] == "verified")
     implemented = sum(1 for r in data["requests"] if r["status"] == "implemented")
@@ -1319,7 +1414,8 @@ def cmd_status() -> int:
             suffix = f" [OUT_OF_SCOPE → {r.get('handoff_target','?')}]"
         elif st == "invalid_registration":
             suffix = f" [INVALID by={r.get('invalid_detected_by','?')}: {r.get('invalid_reason','?')[:60]}]"
-        print(f"  {mark} {r['id']}: {r['desc'][:100]}{suffix}")
+        tag = " (로컬)" if r["id"] in collab and (r.get("prompt_sha256") or r.get("prompt_hash")) else ""   # ② 같은 번호 협업 요청 있음 = 출처 표시 (저장 키 그대로)
+        print(f"  {mark} {r['id']}{tag}: {r['desc'][:100]}{suffix}")
     return 0
 
 
