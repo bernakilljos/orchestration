@@ -621,7 +621,7 @@
     ".ai-collab/reviews/R371.md": "1c8541f8fe3a2f958b54d1c1f7b8cde1902a00b4",
     ".ai-collab/reviews/R369.md": "c3fc0440f9f804d18e0a30f34098c14a1d2c3dbf"
   },
-  "last_poll_hit": "2026-12-13T14:42:01+00:00",
+  "last_poll_hit": "2026-12-13T14:48:06+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -694,6 +694,15 @@
       "blob": "6e35f5bffa166faa3ef9bba6ca1fb891177b41c1",
       "at": "2026-11-24T05:21:26+00:00",
       "n": 0
+    },
+    ".ai-collab/reviews/R375.md": {
+      "blob": "d0cd8c5b57fc11c51526d6f023352e698f0c258f",
+      "at": "2026-12-13T14:48:06+00:00",
+      "n": 0,
+      "first": "2026-12-13T14:48:06+00:00",
+      "wh": "b8e2e03fe6f65a3f1f45e374ae9a4a19e2f74e56",
+      "sid": "e5f9ecf4b408",
+      "frr": true
     }
   },
   "review_items_done": {
@@ -1121,6 +1130,16 @@
       "rid": "R375",
       "at": "2026-12-12T04:12:46+00:00",
       "evidence": "구조화 승인 신호 · evidence_sha f725938e22a19c22ebb16fd91b3189adee25f57f"
+    },
+    "544b050ee594a853": {
+      "rid": "R375",
+      "at": "2026-12-13T14:48:37+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha b8e2e03fe6f65a3f1f45e374ae9a4a19e2f74e56"
+    },
+    "6ca33c6e8659c0e2": {
+      "rid": "R375",
+      "at": "2026-12-13T14:48:37+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha b8e2e03fe6f65a3f1f45e374ae9a4a19e2f74e56"
     }
   },
   "review_items_seen": {
@@ -2321,7 +2340,6 @@
     "R375@128b0e41e61f9feb": "2026-12-13T14:40:16+00:00",
     "R375@4f1cfd1e128eb2d7": "2026-12-06T15:14:14+00:00",
     "R375@e48a23081b4c6394": "2026-12-06T15:14:29+00:00",
-    "R375@544b050ee594a853": "2026-12-13T13:26:12+00:00",
     "R375@6c231a9e41ec4e0b": "2026-12-06T15:51:05+00:00",
     "R375@476974b7b11dbac7": "2026-12-06T17:04:51+00:00",
     "R375@ed50aa607f53fc60": "2026-12-11T01:24:05+00:00",
@@ -2332,7 +2350,6 @@
     "R375@dfa14fe6d8bd88c3": "2026-12-13T08:40:18+00:00",
     "R375@a3137f0ebcce1c25": "2026-12-13T08:40:18+00:00",
     "R375@52603ca445b6b8d1": "2026-12-13T11:53:02+00:00",
-    "R375@6ca33c6e8659c0e2": "2026-12-13T13:26:13+00:00",
     "R375@b21c61629f46b70b": "2026-12-13T14:31:12+00:00",
     "R375@cfe06603e2b2c977": "2026-12-13T14:31:12+00:00",
     "R375@8f39808fe09f628e": "2026-12-13T14:31:10+00:00",
@@ -3124,23 +3141,23 @@
     "6ca33c6e8659c0e2": {
       "구현": {
         "state": "verified",
-        "evidence": "작업 커밋 3cfaae2f (검토 9eb5a12a 대응 · R375.md 해당 절)",
-        "at": "2026-12-06T10:23:00+00:00"
+        "evidence": "원격 승인 b8e2e03f: 작업 커밋 3cfaae2f (검토 9eb5a12a 대응 · R375.md 해당 절)",
+        "at": "2026-12-13T14:48:37+00:00"
       },
       "표적시험": {
         "state": "verified",
-        "evidence": "test_review_queue_r375.py (다음 실행 후보 — ChatGPT 연결 무관 로컬 원장) · 커밋 3cfaae2f 의 격리 게이트 통과(R375.md 해당 절 수치)",
-        "at": "2026-12-06T10:23:00+00:00"
+        "evidence": "원격 승인 b8e2e03f: test_review_queue_r375.py (다음 실행 후보 — ChatGPT 연결 무관 로컬 원장) · 커밋 3cfaae2f 의 격리 게이트 통과(R375.md 해당 절 수치)",
+        "at": "2026-12-13T14:48:37+00:00"
       },
       "재연결동기화_독립개발E2E": {
         "state": "verified",
-        "evidence": "6e2f883e: ack 병합 전 거부(ACK-05) · test_r375_6ca3_offline_redelivery_20261213 5건 · 격리 게이트 트리 4a694000 2276 passed·새 회귀 0 · 원격 6e2f883e · 네트워크 변경 없음",
-        "at": "2026-12-13T13:26:13+00:00"
+        "evidence": "원격 승인 b8e2e03f: 6e2f883e: ack 병합 전 거부(ACK-05) · test_r375_6ca3_offline_redelivery_20261213 5건 · 격리 게이트 트리 4a694000 2276 passed·새 회귀 0 · 원격 6e2f883e · 네트워크 변경 없음",
+        "at": "2026-12-13T14:48:37+00:00"
       },
       "검토자직접ACK호출부fixture대조": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-13T14:40:18+00:00"
+        "state": "verified",
+        "evidence": "원격 승인 b8e2e03f: ai-collab-report.py cmd_ack의 _received 병합 확인 및 기존 approved 예외 유지, 5개 fixture의 독립 큐·원격 부재·동일 blob·승인 재생·병합 전후 ACK assertion 직접 대조. 제출 회귀 인정, 독립 재실행 없음.",
+        "at": "2026-12-13T14:48:37+00:00"
       }
     },
     "a3e1464e502874f6": {
@@ -3458,23 +3475,23 @@
     "544b050ee594a853": {
       "주입경로결함수정": {
         "state": "verified",
-        "evidence": "커밋 1b9fd508: 실측(최근 12세션 UserPromptSubmit 주입 2,021회) 20분 창 안 숫자만 다른 재주입 815문단·412KB 원인 = inject_experience hits=N · suggest-command (N) 카운터 → 두 출력에서 제거 (형식 hookSpecificOutput 유지) · 시험 test_544b_experience_block_same_text_when_hit_count_changes(수정 전 실패 확인)·test_544b_suggest_reco_has_no_changing_counts",
-        "at": "2026-12-11T03:19:53+00:00"
+        "evidence": "원격 승인 b8e2e03f: 커밋 1b9fd508: 실측(최근 12세션 UserPromptSubmit 주입 2,021회) 20분 창 안 숫자만 다른 재주입 815문단·412KB 원인 = inject_experience hits=N · suggest-command (N) 카운터 → 두 출력에서 제거 (형식 hookSpecificOutput 유지) · 시험 test_544b_experience_block_same_text_when_hit_count_chang",
+        "at": "2026-12-13T14:48:37+00:00"
       },
       "보존율중복률토큰지연실측": {
         "state": "verified",
-        "evidence": "원격 판정 origin/main 9362de24·3b2e0202·2ae20a26 (12-13 17시대) evidence-recheck-B: «근사 토큰 726턴 및 관련성 표본 인정 · 보존율중복률토큰지연실측의 오프라인 보완 인정» (Claude 실제 토큰 아님 · 근사)",
-        "at": "2026-12-13T08:40:17+00:00"
+        "evidence": "원격 승인 b8e2e03f: 원격 판정 origin/main 9362de24·3b2e0202·2ae20a26 (12-13 17시대) evidence-recheck-B: «근사 토큰 726턴 및 관련성 표본 인정 · 보존율중복률토큰지연실측의 오프라인 보완 인정» (Claude 실제 토큰 아님 · 근사)",
+        "at": "2026-12-13T14:48:37+00:00"
       },
       "반례fixture": {
         "state": "verified",
-        "evidence": "6e2f883e: 필수 훅 출력 중복 제거 제외·영어 불용어 소문자 비교 · test_r375_544b_counterexample_20261213 8 passed(수정 전 3 실패) · 시험 env 격리(실제 추적 로그 누수 0) · 격리 게이트 트리 4a694000 2276 passed·새 회귀 0 · 원격 6e2f883e",
-        "at": "2026-12-13T13:26:12+00:00"
+        "evidence": "원격 승인 b8e2e03f: 6e2f883e: 필수 훅 출력 중복 제거 제외·영어 불용어 소문자 비교 · test_r375_544b_counterexample_20261213 8 passed(수정 전 3 실패) · 시험 env 격리(실제 추적 로그 누수 0) · 격리 게이트 트리 4a694000 2276 passed·새 회귀 0 · 원격 6e2f883e",
+        "at": "2026-12-13T14:48:37+00:00"
       },
       "검토자직접반례구현대조": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-13T14:40:17+00:00"
+        "state": "verified",
+        "evidence": "원격 승인 b8e2e03f: prompt-dispatch.py 필수 훅 dedupe 제외 및 inject_experience.py 소문자 후 stopword 비교를 실제 diff와 8개 fixture assertion 대조. 제출 회귀 2276 passed 인정, 독립 재실행 없음.",
+        "at": "2026-12-13T14:48:37+00:00"
       }
     },
     "ed50aa607f53fc60": {
@@ -5244,6 +5261,24 @@
       "at": "2026-12-12T04:12:46+00:00",
       "ident": "261f2dbf7b3f3648",
       "commit": "f725938e22a19c22ebb16fd91b3189adee25f57f",
+      "gen": 0
+    },
+    {
+      "rid": "R375",
+      "key": "544b050ee594a853",
+      "evidence_sha": "b8e2e03fe6f65a3f1f45e374ae9a4a19e2f74e56",
+      "at": "2026-12-13T14:48:37+00:00",
+      "ident": "c25d57b6fbfbb8da",
+      "commit": "7e679ba3765933f0c60ba5f103ce4c3c277fd5fe",
+      "gen": 0
+    },
+    {
+      "rid": "R375",
+      "key": "6ca33c6e8659c0e2",
+      "evidence_sha": "b8e2e03fe6f65a3f1f45e374ae9a4a19e2f74e56",
+      "at": "2026-12-13T14:48:37+00:00",
+      "ident": "4f2096ce1ca9ee11",
+      "commit": "7e679ba3765933f0c60ba5f103ce4c3c277fd5fe",
       "gen": 0
     }
   ],
