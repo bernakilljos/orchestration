@@ -279,22 +279,11 @@
       "range_tip": "05fee056d703736fe85a7f2f2c30f0a0c3105fa7",
       "status": "PARTIAL",
       "report": "reports/R375.md",
-      "reported_at": "2026-12-13T05:30:02+00:00",
+      "reported_at": "2026-12-13T07:41:46+00:00",
       "reviewed": false,
-      "items_sig": "665f66b0cf05",
-      "report_blob": "34e7ba67ef87eec92ba2aa10f8d6cd1fb0bbfd2e",
-      "report_eps": [
-        {
-          "path": ".ai-collab/reviews/R375.md",
-          "blob": "37db75a22accdaa8598cae74564a2aeaf1ee6857",
-          "session": "50ecd40bea44",
-          "attempt": 0
-        }
-      ],
-      "answered": {
-        ".ai-collab/reviews/R375.md": "37db75a22accdaa8598cae74564a2aeaf1ee6857"
-      },
-      "report_pushed_at": "2026-12-13T05:31:12+00:00"
+      "items_sig": "3080e0617386",
+      "report_blob": "775834d6d931d0488beb143971e951b25c877c72",
+      "report_eps": []
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
