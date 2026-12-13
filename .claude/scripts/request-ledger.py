@@ -1784,6 +1784,38 @@ def dispatch_running(events: list | None = None, now: float | None = None) -> di
     return out
 
 
+def _review_commit_ts(rid: str) -> float:
+    """요청 검토 파일(.ai-collab/reviews/<rid>.md)의 마지막 커밋 시각 (epoch) · 모름 = 0 (= 판정 대기 판단 안 함)."""
+    import subprocess
+    try:
+        r = subprocess.run(["git", "-C", str(ROOT), "log", "-1", "--format=%ct", "--", f".ai-collab/reviews/{rid}.md"],
+                           capture_output=True, text=True, timeout=15)
+        return float(r.stdout.strip() or 0)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return 0.0
+
+
+def dispatch_review_wait(events: list | None = None) -> set:
+    """판정 대기 = 마지막 배정 신호가 end done 이고 그 시각이 그 요청 검토 파일 마지막 커밋보다 뒤 (새 판정이 오면 다시 후보).
+    4de34d67·a79db046: 끝난 일을 다시 안내해 같은 작업을 되풀이하던 것 (0faec 완료 직후 재안내 실측)."""
+    last: dict = {}
+    for e in events if events is not None else _dispatch_events():
+        if e.get("event") in ("start", "beat", "end"):
+            last[e["cid"]] = e
+    out, rts = set(), {}
+    for cid, e in last.items():
+        if e.get("event") != "end" or e.get("result") != "done":
+            continue
+        rid = re.split(r"[@#]", cid)[0]
+        rts.setdefault(rid, _review_commit_ts(rid))
+        try:
+            if rts[rid] and datetime.fromisoformat(str(e["at"])).timestamp() > rts[rid]:
+                out.add(cid)
+        except (ValueError, TypeError, KeyError):
+            continue
+    return out
+
+
 def cmd_dispatch(op: str, cid: str, agent: str = "", lane: str = "", result: str = "", evidence: str = "") -> int:
     """a79db046: 실제 실행 기록 — dispatch-start (배정·시작 ACK · 중복 배정 거부 rc 3) · dispatch-beat (heartbeat) ·
     dispatch-end --result done|failed|cancelled --evidence (완료·실패·취소 · 근거 필수). 안내 출력은 실행이 아니다."""
@@ -1829,12 +1861,14 @@ def cmd_lanes() -> int:
     held = _held_now(_auto_read(sid)) if sid else {}
     seen = st.get("review_items_seen") or {}
     cands = [c for c in st.get("runnable") or [] if isinstance(c, dict) and c.get("id") and _candidate_open(st, str(c["id"]))]
-    lanes = {"running": [], "blocked": [], "held": [], "runnable": []}
+    lanes = {"running": [], "review_wait": [], "blocked": [], "held": [], "runnable": []}
+    rw = dispatch_review_wait(ev)
     waits = []
     now = _t.time()
     for c in cands:
         cid = str(c["id"])
-        lane = "running" if cid in run else ("blocked" if (held.get(cid) or {}).get("blocked") else ("held" if cid in held else "runnable"))
+        lane = "running" if cid in run else ("review_wait" if cid in rw else
+                                             ("blocked" if (held.get(cid) or {}).get("blocked") else ("held" if cid in held else "runnable")))
         lanes[lane].append(cid)
         if lane == "runnable":
             key = cid.split("@", 1)[1] if "@" in cid else ""
@@ -1905,7 +1939,7 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
                                  sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
     f, seen = _auto_file(sid), _auto_read(sid)
     held = _held_now(seen)
-    busy = dispatch_running()
+    busy = set(dispatch_running()) | dispatch_review_wait()   # 실행 중 + 끝나서 판정 대기 = 다시 안내 X
     run = [c for c in run if str(c["id"]) not in held and str(c["id"]) not in busy]   # a79db046: 이미 배정·실행 중인 것은 다시 안내 X
     if not run:
         return ""          # 남은 후보가 모두 실제 제약으로 보류·실행 중 = 기다려도 됨

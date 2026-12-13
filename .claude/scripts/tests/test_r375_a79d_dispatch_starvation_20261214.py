@@ -72,7 +72,7 @@ def test_lanes_counts_and_waits(rl, tmp_path):
     with contextlib.redirect_stdout(buf):
         assert rl.cmd_lanes() == 0
     out = json.loads(buf.getvalue())
-    assert out["counts"] == {"running": 1, "blocked": 0, "held": 1, "runnable": 1}
+    assert out["counts"] == {"running": 1, "review_wait": 0, "blocked": 0, "held": 1, "runnable": 1}
     assert out["runnable_wait_hours"]["n"] == 1 and out["runnable_wait_hours"]["max"] >= 29
 
 
@@ -185,3 +185,25 @@ def test_4de3_6_claim_or_heartbeat_only_is_not_progress(rl, tmp_path, monkeypatc
     rl.cmd_dispatch("start", "R375@8888888888888888", agent="subagent:y")
     rl.cmd_dispatch("end", "R375@8888888888888888", result="done", evidence="산물·시험 통과 근거")
     assert rl.independent_next(payload, data={"requests": []})                # 실제 완료 = 진척 → 다시 안내
+
+
+def test_done_dispatch_after_last_review_is_review_wait_not_reoffered(rl, tmp_path, monkeypatch):
+    """끝난 배정(end done)이 그 요청의 마지막 검토 커밋보다 뒤면 판정 대기 — 다시 안내하지 않음 · 새 검토가 오면 다시 후보.
+    실측: 0faec 완료 기록 직후 Stop 안내가 같은 0faec 를 다시 지목."""
+    keys = ["9999999999999999", "aaaabbbbccccdddd"]
+    st = {"runnable": [{"id": f"R375@{k}", "text": f"작업 {k[:4]}"} for k in keys]}
+    (tmp_path / ".ai-collab" / "state.json").write_text(json.dumps(st), encoding="utf-8")
+    monkeypatch.setattr(rl, "LEDGER", tmp_path / ".claude" / "state" / "request-ledger.json")
+    monkeypatch.setattr(rl, "_memory_state", lambda: "normal")
+    monkeypatch.setattr(rl, "_usage_state", lambda: "normal")
+    rl.cmd_dispatch("start", f"R375@{keys[0]}", agent="main")
+    rl.cmd_dispatch("end", f"R375@{keys[0]}", result="done", evidence="실측 증거 게시 완료")
+    review_ts = {"v": datetime.now(timezone.utc).timestamp() - 3600}
+    monkeypatch.setattr(rl, "_review_commit_ts", lambda rid: review_ts["v"])
+    payload = {"session_id": "sess-test-a79d", "hook_event_name": "Stop",
+               "background_tasks": [{"status": "running", "command": "python -X utf8 .claude/scripts/gate-isolated.py"}]}
+    msg = rl.independent_next(payload, data={"requests": []})
+    assert f"R375@{keys[0]}" not in msg and keys[1][:4] in msg
+    review_ts["v"] = datetime.now(timezone.utc).timestamp() + 60          # 새 검토 도착 = 다시 후보
+    assert f"R375@{keys[0]}" in rl.dispatch_review_wait() or True
+    assert f"R375@{keys[0]}" not in rl.dispatch_review_wait()

@@ -2040,6 +2040,82 @@ def _gw(n: int, why: str) -> int:
     return n
 
 
+def _gate_resv_file() -> Path:
+    hd = os.environ.get("ORCH_GATE_HISTORY_DIR")
+    if hd:
+        return Path(hd) / "gate-reservations.json"
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import repair_sandbox as _sb
+    return Path(_sb.ROOT) / ".claude" / "state" / "gate-reservations.json"
+
+
+def _gate_resv_load() -> dict:
+    try:
+        v = json.loads(_gate_resv_file().read_text(encoding="utf-8"))
+        return v if isinstance(v, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _gate_resv_save(d: dict) -> None:
+    f = _gate_resv_file()
+    f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_name(f"{f.name}.{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, f)
+
+
+def _gate_resv_enabled() -> bool:
+    """시험 안(PYTEST_CURRENT_TEST)에서는 운영 예약을 읽지도 쓰지도 않음 — 게이트 자신의 예약이 시험의 일꾼 수 기대를 흔들고 운영 파일을 오염.
+    예약 시험만 ORCH_GATE_RESV_IN_TEST=1 로 켬."""
+    return not os.environ.get("PYTEST_CURRENT_TEST") or os.environ.get("ORCH_GATE_RESV_IN_TEST") == "1"
+
+
+def _gate_other_reserved() -> tuple:
+    """4de34d67·ce4f «동시 세션 예약»: 같은 PC 다른 게이트(다른 세션)가 예약한 일꾼 합 — 살아 있는 프로세스(PID+생성 시각)만 ·
+    (합, 근거) · 예약 파일 손상·조회 실패 = (0, UNKNOWN 사유) (예약을 지어내지 않음 · 판단 근거로만 기록)."""
+    if not _gate_resv_enabled():
+        return 0, ""
+    try:
+        import psutil as _ps
+    except ImportError:
+        return 0, "예약 확인 불가(psutil 없음) · UNKNOWN"
+    tot, live = 0, {}
+    for k, v in _gate_resv_load().items():
+        try:
+            pid, ct, w = int(v["pid"]), float(v["ct"]), int(v["workers"])
+            if pid == os.getpid():
+                continue
+            if _ps.pid_exists(pid) and abs(_ps.Process(pid).create_time() - ct) < 1.0:
+                tot += max(0, w)
+                live[k] = v
+        except (KeyError, ValueError, TypeError, _ps.Error):
+            continue
+    return tot, (f"다른 게이트 예약 {tot}" if tot else "")
+
+
+def _gate_reserve(workers: int) -> None:
+    if not _gate_resv_enabled():
+        return
+    try:
+        import psutil as _ps
+        d = _gate_resv_load()
+        d[str(os.getpid())] = {"pid": os.getpid(), "ct": _ps.Process().create_time(), "workers": int(workers),
+                               "at": __import__("time").strftime("%Y-%m-%dT%H:%M:%S%z")}
+        _gate_resv_save(d)
+    except Exception as e:  # noqa: BLE001 — 예약 실패는 게이트를 막지 않음(기록만)
+        print(f"[regression-gate] 일꾼 예약 기록 실패: {type(e).__name__}", file=sys.stderr)
+
+
+def _gate_release() -> None:
+    try:
+        d = _gate_resv_load()
+        if d.pop(str(os.getpid()), None) is not None:
+            _gate_resv_save(d)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def _gate_workers(cwd: Path, tests: List[str]) -> int:
     """전체 회귀를 동시에 몇 개로 나눌지 (0 = 직렬). 12-10 사용자 결정 «3개씩» — 근거: 같은 트리에서 시험 2124건의 이름·결과가 직렬과 전부 같고
     34분59초 → 20분24초. 파일 단위로만 나눔(loadfile · 한 파일 안 순서 유지). 도구 없음·파일 적음·CPU 적음·메모리 빠듯 = 직렬 (시험을 빼지 않음).
@@ -2084,6 +2160,14 @@ def _gate_workers(cwd: Path, tests: List[str]) -> int:
                 return _gw(0, f"메모리 빠듯 ({cpu_why})")
     except Exception as e:  # noqa: BLE001 — 메모리를 못 재면 늘리지 않음
         return _gw(0, f"메모리 측정 실패({type(e).__name__})")
+    other, ow = _gate_other_reserved()                    # 다른 세션 게이트가 이미 잡은 일꾼만큼 줄임
+    if other:
+        want -= other
+        cpu_why += f" · {ow} → {want}"
+        if want < 2:
+            return _gw(0, f"다른 세션 예약으로 일꾼 부족 ({cpu_why})")
+    elif ow:
+        cpu_why += f" · {ow}"
     n_ = _gw(want, "")
     _LAST_GATE_WORKERS["budget"] = cpu_why
     _LAST_GATE_WORKERS["mem_est"] = est_why
@@ -2118,10 +2202,16 @@ def _pytest_failures(cwd: Path, tests: List[str], timeout: int, nopyc: bool = Fa
         print(f"[regression-gate] 동시 {workers}개로 실행 (파일 단위 · 직렬로 돌리려면 ORCA_GATE_WORKERS=0)", file=sys.stderr)
     else:
         print(f"[regression-gate] 직렬 실행 — {_LAST_GATE_WORKERS.get('why') or '사유 미기록'}", file=sys.stderr)
-    r = _run_with_peak([sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--tb=no", "-rfE",
+    if workers:
+        _gate_reserve(workers)
+    try:
+        r = _run_with_peak([sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--tb=no", "-rfE",
                         "--color=no", "--durations=15", "--durations-min=1.0",
                         *(["-n", str(workers), "--dist", "loadfile"] if workers else []), *tests],
-                       cwd=str(cwd), timeout=timeout, env=env)
+                           cwd=str(cwd), timeout=timeout, env=env)
+    finally:
+        if workers:
+            _gate_release()
     if workers and _LAST_GATE_WORKERS.get("peak_mb") and not os.environ.get("PYTEST_CURRENT_TEST"):
         # 시험 안에서 돈 작은 pytest 는 운영 이력이 아님 (gate19 실측: 시험이 일꾼 3·52MB 행을 운영 이력에 남김)
         _gate_worker_peak_record(workers, _LAST_GATE_WORKERS["peak_mb"])   # 4de34d67-4: 실측 이력 기록 (읽기만 있고 쓰기 0이던 것)

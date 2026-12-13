@@ -215,3 +215,46 @@ def test_4de3_history_dir_env_and_pytest_guard(tmp_path, monkeypatch):
     assert 'not os.environ.get("PYTEST_CURRENT_TEST")' in src
     gi = (Path(iv.__file__).resolve().parents[1] / "gate-isolated.py").read_text(encoding="utf-8")
     assert '"ORCH_GATE_HISTORY_DIR": str(Path(__file__).resolve().parents[1] / "state")' in gi
+
+
+def test_ce4f_other_session_reservation_reduces_workers(tmp_path, monkeypatch):
+    """ce4f·4de34d67 «동시 세션 예약»: 다른 살아 있는 게이트가 예약한 일꾼만큼 줄임 · 죽은 PID·PID 재사용(생성 시각 다름)·손상 행은 무시 ·
+    예약이 남은 몫을 2 미만으로 만들면 직렬 + 사유."""
+    import subprocess as sp
+    import psutil
+    import repair_sandbox as sb
+    monkeypatch.setenv("ORCH_GATE_HISTORY_DIR", str(tmp_path))
+    monkeypatch.setenv("ORCH_GATE_RESV_IN_TEST", "1")
+    monkeypatch.delenv("ORCA_GATE_WORKERS", raising=False)
+    other = sp.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+    try:
+        ct = psutil.Process(other.pid).create_time()
+        (tmp_path / "gate-reservations.json").write_text(json.dumps({
+            "a": {"pid": other.pid, "ct": ct, "workers": 4},
+            "dead": {"pid": 999999, "ct": 1.0, "workers": 5},
+            "reused": {"pid": other.pid, "ct": ct - 100, "workers": 7},
+            "bad": {"pid": "x"}}), encoding="utf-8")
+        tot, why = iv._gate_other_reserved()
+        assert tot == 4 and "다른 게이트 예약 4" in why
+        monkeypatch.setattr(iv, "_gate_cpu_budget", lambda: (9, "테스트 9"))
+        monkeypatch.setattr(sb, "commit_memory", lambda: {"percent": 30.0, "phys_free_gb": 50.0})
+        (tmp_path / "t").mkdir()
+        for i in range(30):
+            (tmp_path / "t" / f"test_{i}.py").write_text("def test_x():\n    pass\n", encoding="utf-8")
+        assert iv._gate_workers(tmp_path, ["t"]) == 5 and "예약 4" in iv._LAST_GATE_WORKERS["budget"]
+        monkeypatch.setattr(iv, "_gate_cpu_budget", lambda: (5, "테스트 5"))
+        assert iv._gate_workers(tmp_path, ["t"]) == 0 and "다른 세션 예약" in iv._LAST_GATE_WORKERS["why"]
+        iv._gate_reserve(3)
+        assert str(os.getpid()) in json.loads((tmp_path / "gate-reservations.json").read_text(encoding="utf-8"))
+        iv._gate_release()
+        assert str(os.getpid()) not in json.loads((tmp_path / "gate-reservations.json").read_text(encoding="utf-8"))
+    finally:
+        other.kill()
+        other.wait()
+
+
+def test_ce4f_reservation_disabled_inside_tests_by_default(tmp_path, monkeypatch):
+    monkeypatch.setenv("ORCH_GATE_HISTORY_DIR", str(tmp_path))
+    monkeypatch.delenv("ORCH_GATE_RESV_IN_TEST", raising=False)
+    iv._gate_reserve(3)
+    assert not (tmp_path / "gate-reservations.json").exists() and iv._gate_other_reserved() == (0, "")
