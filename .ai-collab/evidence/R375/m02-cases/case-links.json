@@ -1,0 +1,620 @@
+{
+ "note": "근거 연결만 · 판정(F/A/R) 없음 · later_review_lines_candidates = 같은 식별자 2개 이상 든 이후 검토 줄(후보 · 재지적 여부는 판정자가 원문으로)",
+ "generated_from": "c1a701e20a0b1856233164535f188a10f0202fb0",
+ "cases": [
+  {
+   "case_id": "M02-01",
+   "review_key": "6ea33b8cdfaeb4e4",
+   "first_submission": "3520b9d2",
+   "first_submission_reported": "3520b9d2 (57·58차) · 수정 전 판 역검증 FAIL→후 통과 · 게이트 1640 passed 12 skipped",
+   "instruction_origin": {
+    "review_line": 550,
+    "review_commit": "0517b677 2026-12-01T16:21:32+09:00"
+   },
+   "identifiers": [
+    "lk.held",
+    "proc_lock",
+    "session_write_guard.run_action"
+   ],
+   "later_review_lines_candidates": [],
+   "later_candidate_count": 0,
+   "first_submission_test_nodeids": [],
+   "judgement": null
+  },
+  {
+   "case_id": "M02-02",
+   "review_key": "775a353ff9af18fb",
+   "first_submission": "3520b9d2",
+   "first_submission_reported": "3520b9d2 (57·58차) · 수정 전 판 역검증 FAIL→후 통과 · 게이트 1640 passed 12 skipped",
+   "instruction_origin": {
+    "review_line": 551,
+    "review_commit": "0517b677 2026-12-01T16:21:32+09:00"
+   },
+   "identifiers": [
+    "_gate_env_fp",
+    "code_tree",
+    "independent_verifier"
+   ],
+   "later_review_lines_candidates": [
+    {
+     "line": 961,
+     "matched": [
+      "code_tree",
+      "independent_verifier"
+     ],
+     "text": "화면 관측 전체 1835 시험 약35분, 사용자 Push 지연. 실제 원격 pre-commit-full-check.sh blob ad6e9b320fae7da3eff0971727ca3e10e0e4ca2e:80~109 staged 확장자와 단일 regression-gate.json tree/code_tree 판정, 문서 추가 시 코드 지문 재사용 이미 존재. independent_verifier.py blob 5bba918e16a60b9bb14cfa4461801bec25b3f64c:296 affected_tests,1953~1992 g"
+    }
+   ],
+   "later_candidate_count": 1,
+   "first_submission_test_nodeids": [
+    ".claude/scripts/tests/test_gate_r375_b2.py::test_54_empty_fingerprint_never_reuses",
+    ".claude/scripts/tests/test_gate_r375_b2.py::test_54_inputs_changed_during_run_is_not_reusable",
+    ".claude/scripts/tests/test_gate_r375_b2.py::test_55_empty_code_tree_never_reuses",
+    ".claude/scripts/tests/test_gate_r375_b2.py::test_55_pytest_env_inputs_change_env_fingerprint",
+    ".claude/scripts/tests/test_question_latency_r375.py::test_waiting_bg_from_real_background_gate_and_notification"
+   ],
+   "judgement": null
+  },
+  {
+   "case_id": "M02-03",
+   "review_key": "8d89d17b025ecb4d",
+   "first_submission": "3520b9d2",
+   "first_submission_reported": "3520b9d2 (57·58차) · 수정 전 판 역검증 FAIL→후 통과 · 게이트 1640 passed 12 skipped",
+   "instruction_origin": {
+    "review_line": 561,
+    "review_commit": "9251792e 2026-12-01T17:26:42+09:00"
+   },
+   "identifiers": [
+    "_review_queue",
+    "report.py"
+   ],
+   "later_review_lines_candidates": [
+    {
+     "line": 1743,
+     "matched": [
+      "_review_queue",
+      "report.py"
+     ],
+     "text": "key e76cb853f044f5e6 / changes_requested. 실제 main vcs_capability.py 361257cb, ai-collab-report.py b812d40b, request-ledger.py 2f4b582f, test_review_queue_r375.py 85106549 대조. 두 소비자의 last_edit_at 연결 및 타 세션/타 파일/오래된 편집 반례 구현 인정. 다만 last_edit_at은 file_audit 최근 500행을 세션 단위로 먼저 제한한 뒤 파일을 필터링하므로 동일 세션에서 다"
+    },
+    {
+     "line": 1852,
+     "matched": [
+      "_review_queue",
+      "report.py"
+     ],
+     "text": "key e76cb853f044f5e6 / approved. 원장 루프스케줄러호출경로분석 verified 유지. heartbeat실행상태연결 승인: vcs_capability.py 803dacd2 MAX(ts) GROUP BY path, request-ledger.py 7a9f0159 및 ai-collab-report.py b812d40b 실제 소비자, test_review_queue_r375.py 2fd2109c의 501행 반례 및 소유자/파일/시각 대조 확인. 제출된 309 passed 묶음 증거 인정. 셸 전용 6시간 초과 편집"
+    },
+    {
+     "line": 2053,
+     "matched": [
+      "_review_queue",
+      "report.py"
+     ],
+     "text": "{\"request_id\":\"R375\",\"verdict\":\"approved\",\"key\":\"6ca33c6e8659c0e2\",\"evidence_sha\":\"b8e2e03fe6f65a3f1f45e374ae9a4a19e2f74e56\",\"criteria\":{\"구현\":{\"state\":\"verified\",\"verdict\":\"verified\",\"evidence\":\"작업 커밋 3cfaae2f (검토 9eb5a12a 대응 · R375.md 해당 절)\"},\"표적시험\":{\"state\":\"verified\",\"verdict\":\"verified\",\"evidenc"
+    },
+    {
+     "line": 2087,
+     "matched": [
+      "_review_queue",
+      "report.py"
+     ],
+     "text": "52603ca445b6b8d1 / changes_requested — 최신 ai-collab-report.py blob bdda0e62, _user_decision_commit/_decision_sections/_decision_section_names(1870~1960), cmd_review_item_criterion(1960~2025), test_review_queue_r375.py blob 2fd2109c 의 test_user_accepted_criterion_needs_user_decision_commit_and_passes"
+    }
+   ],
+   "later_candidate_count": 4,
+   "first_submission_test_nodeids": [
+    ".claude/scripts/tests/test_review_queue_r375.py::test_r375_next_candidate_priority_offline_external_excluded",
+    ".claude/scripts/tests/test_review_queue_r375.py::test_r375_19_replan_sticky_history_and_reasons",
+    ".claude/scripts/tests/test_review_queue_r375.py::test_r375_0047_replan_stale_release_and_blocked_excluded",
+    ".claude/scripts/tests/test_review_queue_r375.py::test_r375_def4400d_stale_release_skips_active_request",
+    ".claude/scripts/tests/test_review_queue_r375.py::test_r375_f4f8_claim_auto_on_pick_heartbeat_and_release",
+    ".claude/scripts/tests/test_review_queue_r375.py::test_c0f9_aging_raises_old_candidates_with_cap_and_keeps_p0_first",
+    ".claude/scripts/tests/test_review_queue_r375.py::test_c0f9_b_criteria_states_gate_done_and_external_only_not_candidate",
+    ".claude/scripts/tests/test_review_queue_r375.py::test_c0f9_aging_does_not_preempt_active_claim_but_real_priority_does",
+    ".claude/scripts/tests/test_review_queue_r375.py::test_282e_aging_env_validation_tz_and_future",
+    ".claude/scripts/tests/test_review_queue_r375.py::test_e117_external_hint_ignores_category_names_quotes_and_meta",
+    ".claude/scripts/tests/test_review_queue_r375.py::test_0600_decision_pending_not_candidate_switches_to_independent_immediately",
+    ".claude/scripts/tests/test_review_queue_r375.py::test_1a53_scope_closure_clause_and_explicit_field",
+    ".claude/scripts/tests/test_review_queue_r375.py::test_e76c_real_edits_are_the_heartbeat_of_a_claimed_candidate"
+   ],
+   "judgement": null
+  },
+  {
+   "case_id": "M02-04",
+   "review_key": "beaec4ac123ffea0",
+   "first_submission": "3520b9d2",
+   "first_submission_reported": "3520b9d2 (57·58차) · 수정 전 판 역검증 FAIL→후 통과 · 게이트 1640 passed 12 skipped",
+   "instruction_origin": {
+    "review_line": 562,
+    "review_commit": "9251792e 2026-12-01T17:26:42+09:00"
+   },
+   "identifiers": [
+    "cmd_review_item_done",
+    "review_item_key",
+    "review_items",
+    "reviewed_commit"
+   ],
+   "later_review_lines_candidates": [],
+   "later_candidate_count": 0,
+   "first_submission_test_nodeids": [
+    ".claude/scripts/tests/test_review_queue_r375.py::test_done_requires_active_key_and_evidence_and_reopen",
+    ".claude/scripts/tests/test_review_queue_r375.py::test_c0f9_b_criteria_states_gate_done_and_external_only_not_candidate",
+    ".claude/scripts/tests/test_review_queue_r375.py::test_282e_aging_env_validation_tz_and_future",
+    ".claude/scripts/tests/test_review_queue_r375.py::test_c0f9_c_structured_approval_signal_trusted_remote_exact_sha",
+    ".claude/scripts/tests/test_review_queue_r375.py::test_8b0c_self_published_duplicate_and_replay_after_reopen_rejected",
+    ".claude/scripts/tests/test_review_queue_r375.py::test_006b_owner_correction_with_evidence_and_history",
+    ".claude/scripts/tests/test_review_queue_r375.py::test_user_accepted_criterion_needs_user_decision_commit_and_passes_gate"
+   ],
+   "judgement": null
+  },
+  {
+   "case_id": "M02-05",
+   "review_key": "6829977856116f19",
+   "first_submission": "3520b9d2",
+   "first_submission_reported": "3520b9d2 (57·58차) · 수정 전 판 역검증 FAIL→후 통과 · 게이트 1640 passed 12 skipped",
+   "instruction_origin": {
+    "review_line": 563,
+    "review_commit": "9251792e 2026-12-01T17:26:42+09:00"
+   },
+   "identifiers": [
+    "cleanup._pycache_regenerable",
+    "os.path.isfile",
+    "rel_inside"
+   ],
+   "later_review_lines_candidates": [],
+   "later_candidate_count": 0,
+   "first_submission_test_nodeids": [],
+   "judgement": null
+  },
+  {
+   "case_id": "M02-06",
+   "review_key": "443d9076202b7761",
+   "first_submission": "3520b9d2",
+   "first_submission_reported": "3520b9d2 (57·58차) · 수정 전 판 역검증 FAIL→후 통과 · 게이트 1640 passed 12 skipped",
+   "instruction_origin": {
+    "review_line": 552,
+    "review_commit": "0517b677 2026-12-01T16:21:32+09:00"
+   },
+   "identifiers": [
+    "_release_claim",
+    "starvation_bound_h"
+   ],
+   "later_review_lines_candidates": [],
+   "later_candidate_count": 0,
+   "first_submission_test_nodeids": [
+    ".claude/scripts/tests/test_supervisor_queue_r375.py::test_54_continuous_urgent_inflow_has_bounded_starvation",
+    ".claude/scripts/tests/test_supervisor_queue_r375.py::test_55_worst_case_bound_includes_question_and_repair_bonus",
+    ".claude/scripts/tests/test_supervisor_queue_r375.py::test_54_policy_weights_configurable",
+    ".claude/scripts/tests/test_supervisor_queue_r375.py::test_55_same_process_reclaim_old_executor_cannot_release_new"
+   ],
+   "judgement": null
+  },
+  {
+   "case_id": "M02-07",
+   "review_key": "199915c49e13e9a7",
+   "first_submission": "3520b9d2",
+   "first_submission_reported": "3520b9d2 (57·58차) · 수정 전 판 역검증 FAIL→후 통과 · 게이트 1640 passed 12 skipped",
+   "instruction_origin": {
+    "review_line": 564,
+    "review_commit": "9251792e 2026-12-01T17:26:42+09:00"
+   },
+   "identifiers": [
+    "question_latency"
+   ],
+   "later_review_lines_candidates": [],
+   "later_candidate_count": 0,
+   "first_submission_test_nodeids": [
+    ".claude/scripts/tests/test_question_latency_r375.py::test_first_text_excludes_tool_only_turns_and_done",
+    ".claude/scripts/tests/test_question_latency_r375.py::test_mixed_timezone_formats_normalized_to_utc",
+    ".claude/scripts/tests/test_question_latency_r375.py::test_waiting_bg_from_real_background_gate_and_notification",
+    ".claude/scripts/tests/test_question_latency_r375.py::test_unanswered_counted_separately_not_zero",
+    ".claude/scripts/tests/test_question_latency_r375.py::test_excludes_long_pasted_notifications_and_old"
+   ],
+   "judgement": null
+  },
+  {
+   "case_id": "M02-08",
+   "review_key": "ecf54f2f2b3e972b",
+   "first_submission": "3520b9d2",
+   "first_submission_reported": "3520b9d2 (57·58차) · 수정 전 판 역검증 FAIL→후 통과 · 게이트 1640 passed 12 skipped",
+   "instruction_origin": {
+    "review_line": 565,
+    "review_commit": "9251792e 2026-12-01T17:26:42+09:00"
+   },
+   "identifiers": [],
+   "later_review_lines_candidates": [],
+   "later_candidate_count": 0,
+   "first_submission_test_nodeids": [],
+   "judgement": null
+  },
+  {
+   "case_id": "M02-09",
+   "review_key": "dbc4b488894fc888",
+   "first_submission": "e76332cc",
+   "first_submission_reported": "e76332cc user_approval 명령형·대상 일치 · 수정 전 16표본 16승인→7 · 시험 21 passed",
+   "instruction_origin": {
+    "review_line": 608,
+    "review_commit": "f9278407 2026-12-01T19:37:53+09:00"
+   },
+   "identifiers": [
+    "data_loss",
+    "user_approval.natural_approval_target"
+   ],
+   "later_review_lines_candidates": [],
+   "later_candidate_count": 0,
+   "first_submission_test_nodeids": [
+    ".claude/scripts/tests/test_approval_gate_p0.py::test_r363_no_notice_for_withdrawn_other_category_or_old",
+    ".claude/scripts/tests/test_approval_gate_p0.py::test_natural_delete_instruction_approves_single_recent_data_loss",
+    ".claude/scripts/tests/test_approval_gate_p0.py::test_natural_instruction_not_approval_when_conditions_fail",
+    ".claude/scripts/tests/test_approval_gate_p0.py::test_natural_instruction_clear_command_matching_target_approves",
+    ".claude/scripts/tests/test_approval_gate_p0.py::test_natural_instruction_requires_exactly_one_recent_data_loss",
+    ".claude/scripts/tests/test_approval_gate_p0.py::test_r68_routine_kind_temp_delete_only_under_temp_claude",
+    ".claude/scripts/tests/test_approval_gate_p0.py::test_r69_secret_scan_not_skipped_by_cd_prefix",
+    ".claude/scripts/tests/test_approval_gate_p0.py::test_r73_expire_if_stale_does_not_touch_refreshed_approval",
+    ".claude/scripts/tests/test_approval_gate_p0.py::test_r73_ci_tilde_only_mid_word_allowed",
+    ".claude/scripts/tests/test_approval_gate_p0.py::test_r375_75_temp_delete_judges_bash_words",
+    ".claude/scripts/tests/test_approval_gate_p0.py::test_r375_natural_approval_is_scoped_to_prompt_session",
+    ".claude/scripts/tests/test_approval_gate_p0.py::test_r375_no_session_never_natural_approves_single_other_request",
+    ".claude/scripts/tests/test_approval_gate_p0.py::test_r375_agent_scheduled_prompt_is_not_user_approval",
+    ".claude/scripts/tests/test_phase20_v10_safety.py::test_supervisor_approval_gate_blocks_outside_utf8_mode",
+    ".claude/scripts/tests/test_r258_own_cleanup.py::test_kit_prefixes_match_kit_code"
+   ],
+   "judgement": null
+  },
+  {
+   "case_id": "M02-10",
+   "review_key": "35ab26524f410cee",
+   "first_submission": "e76332cc",
+   "first_submission_reported": "e76332cc 검토·지시 절·번호·필수 줄·절 전체 대조·옛 키 충돌 · 실제 R375 58~61차 37항목 · 시험 9 passed",
+   "instruction_origin": {
+    "review_line": 609,
+    "review_commit": "f9278407 2026-12-01T19:37:53+09:00"
+   },
+   "identifiers": [
+    "report.review_items"
+   ],
+   "later_review_lines_candidates": [],
+   "later_candidate_count": 0,
+   "first_submission_test_nodeids": [],
+   "judgement": null
+  },
+  {
+   "case_id": "M02-11",
+   "review_key": "6534ed8935532d62",
+   "first_submission": "e76332cc",
+   "first_submission_reported": "e76332cc 잠금·예약 저장 실패+다른 세션 생존=보류 · 단일=통과 · 시험 19 passed · 수정 전 2 FAIL",
+   "instruction_origin": {
+    "review_line": 610,
+    "review_commit": "f9278407 2026-12-01T19:37:53+09:00"
+   },
+   "identifiers": [
+    "session_write_guard.run_action"
+   ],
+   "later_review_lines_candidates": [],
+   "later_candidate_count": 0,
+   "first_submission_test_nodeids": [],
+   "judgement": null
+  },
+  {
+   "case_id": "M02-12",
+   "review_key": "805260ffbf989fcf",
+   "first_submission": "e76332cc",
+   "first_submission_reported": "e76332cc advance(owner_token) 같은 UPDATE fencing · execute_goal task 단위 소유 확인 · 수정 전 2 FAIL",
+   "instruction_origin": {
+    "review_line": 611,
+    "review_commit": "f9278407 2026-12-01T19:37:53+09:00"
+   },
+   "identifiers": [
+    "_LeaseKeeper.lost",
+    "execute_goal"
+   ],
+   "later_review_lines_candidates": [],
+   "later_candidate_count": 0,
+   "first_submission_test_nodeids": [
+    ".claude/scripts/tests/test_phase20_v10_safety.py::test_urgent_prompt_gets_first_answer_guidance",
+    ".claude/scripts/tests/test_phase20_v10_safety.py::test_urgent_goal_still_passes_allowlist",
+    ".claude/scripts/tests/test_supervisor_queue_r375.py::test_55_late_completion_after_takeover_records_no_result",
+    ".claude/scripts/tests/test_supervisor_queue_r375.py::test_61_execute_goal_stops_remaining_tasks_after_claim_lost"
+   ],
+   "judgement": null
+  },
+  {
+   "case_id": "M02-13",
+   "review_key": "88a9efc0c0f40a74",
+   "first_submission": "e76332cc",
+   "first_submission_reported": "e76332cc cache_tag·MAGIC_NUMBER·flags 0/1/3·marshal 본문 · 수정 전 FAIL",
+   "instruction_origin": {
+    "review_line": 612,
+    "review_commit": "f9278407 2026-12-01T19:37:53+09:00"
+   },
+   "identifiers": [
+    "cleanup._pyc_pairs_source"
+   ],
+   "later_review_lines_candidates": [],
+   "later_candidate_count": 0,
+   "first_submission_test_nodeids": [],
+   "judgement": null
+  },
+  {
+   "case_id": "M02-14",
+   "review_key": "6cda522276237dc7",
+   "first_submission": "e76332cc",
+   "first_submission_reported": "e76332cc evidence/R375/mutation 13변이 killed 12 survived 1(분석 findings.md)",
+   "instruction_origin": {
+    "review_line": 594,
+    "review_commit": "6ab2b95b 2026-12-01T17:56:47+09:00"
+   },
+   "identifiers": [],
+   "later_review_lines_candidates": [],
+   "later_candidate_count": 0,
+   "first_submission_test_nodeids": [],
+   "judgement": null
+  },
+  {
+   "case_id": "M02-15",
+   "review_key": "30b6cbabe97b15a7",
+   "first_submission": "e76332cc",
+   "first_submission_reported": "e76332cc evidence/R375/profile cProfile 함수별 누적·자체 표 · flame graph 미설치 한계 명시",
+   "instruction_origin": {
+    "review_line": 596,
+    "review_commit": "6ab2b95b 2026-12-01T17:56:47+09:00"
+   },
+   "identifiers": [],
+   "later_review_lines_candidates": [],
+   "later_candidate_count": 0,
+   "first_submission_test_nodeids": [],
+   "judgement": null
+  },
+  {
+   "case_id": "M02-16",
+   "review_key": "81d2fc526e9e5dd2",
+   "first_submission": "e76332cc",
+   "first_submission_reported": "e76332cc evidence/R375/depgraph 노드150 간선258 static/dynamic/hook 구분 순환0",
+   "instruction_origin": {
+    "review_line": 597,
+    "review_commit": "6ab2b95b 2026-12-01T17:56:47+09:00"
+   },
+   "identifiers": [],
+   "later_review_lines_candidates": [],
+   "later_candidate_count": 0,
+   "first_submission_test_nodeids": [],
+   "judgement": null
+  },
+  {
+   "case_id": "M02-17",
+   "review_key": "9b988cfb4bd1a09c",
+   "first_submission": "e76332cc",
+   "first_submission_reported": "e76332cc P1 대표 4종 실제 실행·증거 push (a57fafc1 보고 60차 절)",
+   "instruction_origin": {
+    "review_line": 602,
+    "review_commit": "6ab2b95b 2026-12-01T17:56:47+09:00"
+   },
+   "identifiers": [
+    "reviewed_commit"
+   ],
+   "later_review_lines_candidates": [
+    {
+     "line": 614,
+     "matched": [
+      "reviewed_commit"
+     ],
+     "text": "05 커밋 설명 1640 PASS/12 SKIP 1633.69초, 이전 미보고 1615 PASS/11 SKIP 1247.83초 대비 관측 증가. 동일 작업 성능 개선 미입증, 독립 시험/Windows/실제 운영/사용자 목표/PNG 미확인. 신규 보고에 실제 SHA와 시험/증거 연결. 06 changes_requested 유지, reviewed_commit은 기존 보고 SHA 유지, 신규 R 없음. 직접 코드 수정 없음. 기존 안전 P0와 실측 병행, 불필요한 전체 회귀 반복 금지."
+    },
+    {
+     "line": 762,
+     "matched": [
+      "reviewed_commit"
+     ],
+     "text": "보고 head는 7ef6da10, report blob 396bc04a689c9567c316f7020f2ef2fb0923aaee 그대로이므로 reviewed_commit 유지. 75차 이후 실제 신규 main 6508a35fd5b7fea33c3d12b0f3e07156d3d42ca2, register.tsx 1파일 +16/-9, 원문 및 diff 확인. push Actions/combined status 0건. requests 38/reports 45/reviews 5 목록 확인. 독립 실행/PNG 없음."
+    },
+    {
+     "line": 767,
+     "matched": [
+      "reviewed_commit"
+     ],
+     "text": "보고 head 7ef6da1074173955a3137b762902ceab8b8fc22f 및 blob 396bc04a689c9567c316f7020f2ef2fb0923aaee 유지, reviewed_commit 변경하지 않음. 76차 커밋 대비 main 3 commits/16 paths 확인. 실제 commit diff 및 ai-collab-report 원문 확인. push Actions Test Matrix 47107212312/Security Scan 47107212265 진행 중, PASS 아님. 전체 소스/독립 실행/실제 Wi"
+    },
+    {
+     "line": 775,
+     "matched": [
+      "reviewed_commit"
+     ],
+     "text": "2026-12-04. main 4a99df3b2d38d0e98966258a20cfbb6c3ccc021b, 실제 작업 2debe8b08930f9cf904e9b80bab54a2d606cd402. REST compare로 2 commits/4 paths 확정, 이전 조회 불일치 해소. requests 38/reports 45/reviews 5 확인. 보고 head 7ef6da1074173955a3137b762902ceab8b8fc22f 및 blob 396bc04a689c9567c316f7020f2ef2fb0923aaee 유지. revie"
+    },
+    {
+     "line": 817,
+     "matched": [
+      "reviewed_commit"
+     ],
+     "text": "2026-12-04 08:37 KST. 84차 이후 1 commit/3 paths, 실제 작업 SHA 217b34e9530aec916f11a275ba65a9bee31a9268. reports/R375.md blob 0a64025989b753af621c1fe8a6f51f2b7fae4bf0/state 동일, reviewed_commit 유지. requests 38/reports 45/reviews 5 목록 확인. 실제 diff 및 verify-fresh-clone.py 원문 확인. Security Scan 47227061533 succ"
+    },
+    {
+     "line": 822,
+     "matched": [
+      "reviewed_commit"
+     ],
+     "text": "2026-12-04 10:18 KST. 85차 이후 1 commit/5 paths, 실제 작업 SHA 94aba549aed3ce93e796b3a68cc270082c2d0b69. reports/R375.md blob 0a64025989b753af621c1fe8a6f51f2b7fae4bf0/state 동일, reviewed_commit 유지. 이전 CI 47227061734 success, 신규 Security Scan 47241962787/Test Matrix 47241963088 in_progress. 실제 diff 확인."
+    },
+    {
+     "line": 898,
+     "matched": [
+      "reviewed_commit"
+     ],
+     "text": "6. DEV-QUALITY-06: 기존 장단점/보존 대상/영향/합격 기준, 실제 파일·함수·diff, 표적 반례 및 필수 회귀, 실제 실행 PNG 또는 허용 transcript/manifest 제출. 캡처 차단 우회 금지. 3대별 실측 구분, 한 PC 결과 전체 확대 금지. 다음 회차 P0 계측 및 PowerShell 최소 수직 실행부터 실제 구현·시험, 기존 90차 ACK/관제 및 안전 결함 유지. reports/R375.md에 ID/base/work SHA/환경/명령/기대·관찰/CI·증거/실패·미실행/전후 수치/잔여 기록 후 p"
+    },
+    {
+     "line": 929,
+     "matched": [
+      "reviewed_commit"
+     ],
+     "text": "6. DEV-QUALITY-06/VISUAL-EVIDENCE-01: 기존 기능 보존표, 조건별 실제 화면/manifest, 원격 보고 SHA, 3대 실제 적용 증거, 정상/위험/미측정/구버전 ACK/전파 실패/동시 갱신/재시작/좁은 터미널/GUI 없음 검증. 동일 부하 렌더 p50/p95·spawn 수·CPU/RSS·캐시 hit·갱신 지연·Hook latency·토큰 전후 비교. 상태 정확성/기존 기능 저하 금지. 91차 P0 순서 유지, 보고서에 실제 변경과 미검증 분리, changes_requested 및 기존 reviewed_"
+    },
+    {
+     "line": 981,
+     "matched": [
+      "reviewed_commit"
+     ],
+     "text": "5. 기존 P0 연속성·실시간 상태·관제·비용·CI/CD 과제는 별도 구현하지 말고 위 검증과 연결. 동일 SHA/환경/작업의 성공률·시간·CPU/RAM·토큰·캐시·실패 재시도 전후 비교. 기존 P0 우선, P1/P2는 기존 확정 범위와 분리한 후속 검증 큐로 관리. DEV-QUALITY-06/VISUAL-EVIDENCE-01 및 기존 보고 양식: 실제 변경 파일/함수, 실행 명령, 기대/관찰, 증거 SHA/경로, 실패·미실행, 기존 기능 보존 및 원격 반영 제출. 45개 항목 적용/기존/보완/불필요/미검증 근거 매핑은 기존 기술 "
+    },
+    {
+     "line": 1004,
+     "matched": [
+      "reviewed_commit"
+     ],
+     "text": "정식 보고 head 28e1b735c05cd6326412e6dcdd3d291a8d29c3ad 동일, PARTIAL/changes_requested 및 reviewed_commit 유지. 신규 실제 변경 34d592e711cf93977f3bbb9a8a4f14ed4ace1808 13파일 중 gate-isolated/user_approval/auto-save-next-actions diff 표적 검토. 1873 PASS/0 FAIL은 커밋 주장, Security Scan/Test Matrix 진행 중. 기존 P0 합격 기준에 통합하며 신"
+    },
+    {
+     "line": 1013,
+     "matched": [
+      "reviewed_commit"
+     ],
+     "text": "3. 매 정상 작업 보고에 시작 잔여/신규 유입/증거로 완료/재개/종료 잔여 수와 key별 근거 SHA·시험·운영 여부·차단 이유를 기존 양식에 간결하게 기록. 시작+유입+재개-완료=종료(중복 정합화는 별도 근거) 대조. 실제 개발·시험·push·전파·운영 상태 구분, 완료 수 부풀리기 금지. DEV-QUALITY-06 및 기존 성능/캡처 기준 유지. 이번 지시는 기존 잔여 처리 순서와 완료 정합성 강화이며 별도 기능 구현 과제 아님. 기존 reviewed_commit/changes_requested 유지. 최신 원장 이후 실제 완"
+    },
+    {
+     "line": 1016,
+     "matched": [
+      "reviewed_commit"
+     ],
+     "text": "보고 head 34d592e711cf93977f3bbb9a8a4f14ed4ace1808, PARTIAL. 직전 34d592e7 표적 diff 검토의 기존 보완 기준 재사용, 중복 신규 과제 없음. 보고서에 격리 회귀 중 전파·코드 읽기·다음 수정 진행 주장, 1873 PASS/0 FAIL 및 4곳 16/16 해시 일치 주장 추가. 해당 SHA Actions 두 건 진행 중. 실제 A/B 착수·완료 시각/독립 작업 SHA/불변 시험 입력 및 개발 유휴시간 전후 증거 미제출, 자동 연속성·운영 완료 승인 금지. PowerShell 실행"
+    },
+    {
+     "line": 1044,
+     "matched": [
+      "reviewed_commit"
+     ],
+     "text": "실제 작업 SHA c7b3b9dcafa628dad19819e9c1c3ccd2bbfa1fcd, merge 1dbe050dc25cc90b77c1b2e8beef7d127ffb1255. 3파일 diff 확인. R377 협업 요청/보고/리뷰 경로 404이므로 기존 R375 반복 창 P0에 연결하고 reviewed_commit은 기존 보고 f49df0aa 유지. merge Security Scan 및 Test Matrix 6 jobs(필수 Windows 포함) 성공 확인. 작업 커밋 자체 push CI 없음. guide의 창 1→0 및 커밋 "
+    },
+    {
+     "line": 1060,
+     "matched": [
+      "reviewed_commit"
+     ],
+     "text": "- 매 보고 요청별 전체/완료/잔여/차단, key·파일·함수·작업 SHA·표적 시험/CI·운영 증거·미검증 사유·다음 작업 기록. 동일 key 교집합과 고아 완료 기록 분리, 4개 요청 누락 여부 확인. DEV-QUALITY-06 및 기존 보고 양식 유지, 실제 push와 원격 확인 필수. 승인 우회 금지. 기존 판정 및 reviewed_commit 유지."
+    },
+    {
+     "line": 1098,
+     "matched": [
+      "reviewed_commit"
+     ],
+     "text": "- 기존 0e15bbec 원자 저장/CI 주장/Hook 전체 deadline 보완 유지. 원장 동일 key 35/98 잔여63 변동 없음. DEV-QUALITY-06 기존 분석 재사용, 이번은 CI 결과 및 관련 소스 표적 검토; 직접 시험/전체 소스/실제 운영/화면/비용 미검증. PARTIAL/changes_requested 및 reviewed_commit 유지, 점수 상향 없음."
+    },
+    {
+     "line": 1115,
+     "matched": [
+      "reviewed_commit"
+     ],
+     "text": "- 기존 최신 P0 및 R354/R369/R371/R375 잔여와 연결하고 중복 과제 생성 금지. 이미 구현된 부분은 증거로 정합화, 독립 개발/회귀 병행 및 검증된 버전만 전파. DEV-QUALITY-06/VISUAL-EVIDENCE-01: 기존 구조/장단점/보존/영향 분석, 실제 SHA·파일/함수·명령·기대/관찰·CI·CLI 캡처/manifest·미실행 사유 및 전후 실측 제출. 이 절은 사용자 합의 추가 지시이며 최신 보고의 독립 승인 아님. 기존 reviewed_commit 및 changes_requested 유지."
+    },
+    {
+     "line": 1307,
+     "matched": [
+      "reviewed_commit"
+     ],
+     "text": "이번은 사용자 지시에 따른 우선순위/협업 결정이며 독립 코드 검증이나 개별 승인 신호가 아니다. 기존 reviewed_commit 헤더 유지."
+    },
+    {
+     "line": 1456,
+     "matched": [
+      "reviewed_commit"
+     ],
+     "text": "기존 원장 6건 전부 판정: 승인 3, 보류 3. 전체 R375 PARTIAL 유지. 현재 main 794ec2a5, 실제 코드 cb827b42 및 a29b2271 변경 목록, 원장 원문/기준, 관련 구현·시험 직접 대조. CI 두 run success 확인(직접 재실행 아님). parser는 evidence_sha=reviewed_commit=마지막 보고 head를 요구하므로 기존 head 유지, 실제 최신 증거는 각 기준과 본문에 별도 명시. 보고서가 지칭한 게시 SHA와 헤더 불일치는 기존 계약 내 정정 필요. 자동 적용 OF"
+    },
+    {
+     "line": 1620,
+     "matched": [
+      "reviewed_commit"
+     ],
+     "text": "보고서 커밋 3e012150, dc39ac8a 및 보고서 blob 4fe9b9af8ae042c6ffb223131a823af747487d8b 확인. 기존 reviewed_commit 유지(새 수정 코드 SHA 미제출), 전체 changes_requested 유지. 보고서 확인은 구현 승인 아님."
+    },
+    {
+     "line": 1636,
+     "matched": [
+      "reviewed_commit"
+     ],
+     "text": "보고 blob c0e33456b9311c04cf8c8e882efd5973fe7707d1, 실제 작업 e34d0d266efc75f69c24044568fd51ac2c9b76e3. 보고 헤더 불일치로 기존 reviewed_commit 유지, changes_requested 유지."
+    },
+    {
+     "line": 2063,
+     "matched": [
+      "reviewed_commit"
+     ],
+     "text": "- 매 보고 전체/완료/잔여/검토대기/보완대기/외부차단을 구분하고 원장 key와 증거 SHA를 명시한다. 승인 블록은 reviewed_commit과 evidence_sha 일치 확인 후 정식 적용하고 원격 원장 재조회로 종결 확인한다."
+    },
+    {
+     "line": 2116,
+     "matched": [
+      "reviewed_commit"
+     ],
+     "text": "f9a2 기존 승인 블록 유지(중복 금지), 원장 requests.R375.head_commit 및 evidence_sha와 YAML reviewed_commit 일치하도록 정정. 원장 직접 수정 없음. 063dbb62는 증거만 게시: PAT 기존 감사 파일 원문 패턴 0/MASKED 2 및 자동 삭제 없음 증거 인정, 기존 4개 표적시험과 합쳐 해당 마스킹 보완 종결 인정(원격 전체 이력/다른 PC/예외 경로 안전은 미확인, 별도 원장 key 임의 종결 금지). b21c/볼륨/5260/CPU 수정은 코드 미게시 및 gate11 신"
+    }
+   ],
+   "later_candidate_count": 22,
+   "first_submission_test_nodeids": [
+    ".claude/scripts/tests/test_review_queue_r375.py::test_282e_aging_env_validation_tz_and_future",
+    ".claude/scripts/tests/test_review_queue_r375.py::test_c0f9_c_structured_approval_signal_trusted_remote_exact_sha"
+   ],
+   "judgement": null
+  },
+  {
+   "case_id": "M02-18",
+   "review_key": "a8f18f4aa8fb00d5",
+   "first_submission": "e568c009",
+   "first_submission_reported": "e568c009 ai_registry.fits·preferred_for·fallback_chain context 검증 · M01 같은 15사례 82.0→100.0 · 시험 6 passed",
+   "instruction_origin": {
+    "review_line": 621,
+    "review_commit": "3ad942e1 2026-12-01T21:53:25+09:00"
+   },
+   "identifiers": [
+    "ai_registry.preferred_for._first",
+    "context_window",
+    "fallback_chain"
+   ],
+   "later_review_lines_candidates": [],
+   "later_candidate_count": 0,
+   "first_submission_test_nodeids": [
+    ".claude/scripts/tests/test_ai_registry_fit_r375.py::test_unregistered_context_and_unavailable_never_picked_for_big_input",
+    ".claude/scripts/tests/test_ai_registry_fit_r375.py::test_all_insufficient_returns_none_not_forced",
+    ".claude/scripts/tests/test_ai_registry_fit_r375.py::test_fallback_chain_filters_by_tokens",
+    ".claude/scripts/tests/test_ai_registry_fit_r375.py::test_63_fallback_chain_excludes_inactive_even_without_tokens",
+    ".claude/scripts/tests/test_ai_registry_fit_r375.py::test_65_router_returned_fallback_chain_is_safe"
+   ],
+   "judgement": null
+  },
+  {
+   "case_id": "M02-19",
+   "review_key": "ba0f399347097728",
+   "first_submission": "e568c009",
+   "first_submission_reported": "e568c009 tool-dispatch calls·cid·outcome 생산자 + m06 호출 단위 중복 판정 · 2회 fixture 검출 · 119 이벤트 97.8",
+   "instruction_origin": {
+    "review_line": 622,
+    "review_commit": "3ad942e1 2026-12-01T21:53:25+09:00"
+   },
+   "identifiers": [
+    "baseline.m06",
+    "hooks.keys"
+   ],
+   "later_review_lines_candidates": [],
+   "later_candidate_count": 0,
+   "first_submission_test_nodeids": [],
+   "judgement": null
+  },
+  {
+   "case_id": "M02-20",
+   "review_key": "3c13d617556a1875",
+   "first_submission": "e568c009",
+   "first_submission_reported": "e568c009 m05 request_id 단위·usage 누락·잘못된 ts 제외·mode=ro · 7일 중복 8734 기록 · cache read 26.1억",
+   "instruction_origin": {
+    "review_line": 623,
+    "review_commit": "3ad942e1 2026-12-01T21:53:25+09:00"
+   },
+   "identifiers": [
+    "per_turn"
+   ],
+   "later_review_lines_candidates": [],
+   "later_candidate_count": 0,
+   "first_submission_test_nodeids": [],
+   "judgement": null
+  }
+ ]
+}
