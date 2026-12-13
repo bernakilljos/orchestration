@@ -21,6 +21,7 @@ adaptive-measure 바닥선 + root_cause/experience_type/improvements 통합.
 from __future__ import annotations
 import json, os, sqlite3, sys
 from datetime import datetime, timedelta
+from pathlib import Path
 
 try:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -35,105 +36,109 @@ DB = os.path.join(ROOT, ".claude", "state", "orca.db")
 
 def _collect():
     r = {"ts": datetime.now().isoformat(timespec="seconds")}
-    if not os.path.exists(DB):
-        r["error"] = "orca.db 없음"
-        return r
 
-    with sqlite3.connect(DB) as c:
-        # A. 저장
-        storage = {}
-        for t in ("conversations", "session_summary", "problem_solutions",
-                  "decisions", "recurrence_rules", "recurrence_events",
-                  "recurrence_improvements"):
-            try:
-                storage[t] = c.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]
-            except Exception:
-                storage[t] = -1
-        r["A_storage"] = storage
-
-        # B. 재사용 효과
+    # orca.db 가 있으면 조회 (없어도 improvement.db 는 조회 가능 · Q12)
+    if os.path.exists(DB):
         try:
-            total = storage.get("problem_solutions", 0)
-            hit = c.execute("SELECT COUNT(*) FROM problem_solutions WHERE hit_count > 0").fetchone()[0]
-            avg_hits = c.execute("SELECT AVG(hit_count) FROM problem_solutions WHERE hit_count > 0").fetchone()[0] or 0
-            top5 = c.execute(
-                "SELECT problem, hit_count, reusable_score, verified FROM problem_solutions "
-                "WHERE hit_count > 0 ORDER BY hit_count DESC LIMIT 5"
-            ).fetchall()
-            r["B_reuse"] = {
-                "total": total,
-                "ever_hit": hit,
-                "hit_rate_pct": round(hit / total * 100, 1) if total else 0,
-                "avg_hits_when_hit": round(avg_hits, 2),
-                "top_reused": [
-                    {"problem": row[0][:60], "hits": row[1], "score": row[2], "verified": bool(row[3])}
-                    for row in top5
-                ],
-            }
-        except Exception as e:
-            r["B_reuse"] = {"error": str(e)}
+            with sqlite3.connect(DB) as c:
+                # A. 저장
+                storage = {}
+                for t in ("conversations", "session_summary", "problem_solutions",
+                          "decisions", "recurrence_rules", "recurrence_events",
+                          "recurrence_improvements"):
+                    try:
+                        storage[t] = c.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]
+                    except Exception:
+                        storage[t] = -1
+                r["A_storage"] = storage
 
-        # C. 원인 분석
-        try:
-            evt_total = storage.get("recurrence_events", 0)
-            evt_with_cause = c.execute(
-                "SELECT COUNT(*) FROM recurrence_events WHERE root_cause IS NOT NULL AND LENGTH(root_cause) > 10"
-            ).fetchone()[0]
-            rules = c.execute(
-                "SELECT rule_id, category, total_occurrences, promoted_level, archived "
-                "FROM recurrence_rules ORDER BY total_occurrences DESC"
-            ).fetchall()
-            r["C_root_cause"] = {
-                "events_total": evt_total,
-                "events_with_root_cause": evt_with_cause,
-                "root_cause_rate_pct": round(evt_with_cause / evt_total * 100, 1) if evt_total else 0,
-                "rules": [
-                    {"id": row[0], "cat": row[1], "occur": row[2], "promo": row[3], "archived": bool(row[4])}
-                    for row in rules
-                ],
-            }
-        except Exception as e:
-            r["C_root_cause"] = {"error": str(e)}
+                # B. 재사용 효과
+                try:
+                    total = storage.get("problem_solutions", 0)
+                    hit = c.execute("SELECT COUNT(*) FROM problem_solutions WHERE hit_count > 0").fetchone()[0]
+                    avg_hits = c.execute("SELECT AVG(hit_count) FROM problem_solutions WHERE hit_count > 0").fetchone()[0] or 0
+                    top5 = c.execute(
+                        "SELECT problem, hit_count, reusable_score, verified FROM problem_solutions "
+                        "WHERE hit_count > 0 ORDER BY hit_count DESC LIMIT 5"
+                    ).fetchall()
+                    r["B_reuse"] = {
+                        "total": total,
+                        "ever_hit": hit,
+                        "hit_rate_pct": round(hit / total * 100, 1) if total else 0,
+                        "avg_hits_when_hit": round(avg_hits, 2),
+                        "top_reused": [
+                            {"problem": row[0][:60], "hits": row[1], "score": row[2], "verified": bool(row[3])}
+                            for row in top5
+                        ],
+                    }
+                except Exception as e:
+                    r["B_reuse"] = {"error": str(e)}
 
-        # D. 개선 검증
-        try:
-            imp_total = storage.get("recurrence_improvements", 0)
-            by_status = {}
-            for row in c.execute(
-                "SELECT status, COUNT(*) FROM recurrence_improvements GROUP BY status"
-            ).fetchall():
-                by_status[row[0]] = row[1]
-            verified = c.execute(
-                "SELECT COUNT(*) FROM recurrence_improvements WHERE verified = 1"
-            ).fetchone()[0]
-            samples = c.execute(
-                "SELECT improvement_id, rule_id, status, pre_metric, post_metric, verified "
-                "FROM recurrence_improvements ORDER BY ts_updated DESC LIMIT 5"
-            ).fetchall()
-            r["D_improvement"] = {
-                "total": imp_total,
-                "verified": verified,
-                "by_status": by_status,
-                "recent": [
-                    {"id": row[0], "rule": row[1], "status": row[2],
-                     "pre": row[3], "post": row[4], "verified": bool(row[5])}
-                    for row in samples
-                ],
-            }
-        except Exception as e:
-            r["D_improvement"] = {"error": str(e)}
+                # C. 원인 분석
+                try:
+                    evt_total = storage.get("recurrence_events", 0)
+                    evt_with_cause = c.execute(
+                        "SELECT COUNT(*) FROM recurrence_events WHERE root_cause IS NOT NULL AND LENGTH(root_cause) > 10"
+                    ).fetchone()[0]
+                    rules = c.execute(
+                        "SELECT rule_id, category, total_occurrences, promoted_level, archived "
+                        "FROM recurrence_rules ORDER BY total_occurrences DESC"
+                    ).fetchall()
+                    r["C_root_cause"] = {
+                        "events_total": evt_total,
+                        "events_with_root_cause": evt_with_cause,
+                        "root_cause_rate_pct": round(evt_with_cause / evt_total * 100, 1) if evt_total else 0,
+                        "rules": [
+                            {"id": row[0], "cat": row[1], "occur": row[2], "promo": row[3], "archived": bool(row[4])}
+                            for row in rules
+                        ],
+                    }
+                except Exception as e:
+                    r["C_root_cause"] = {"error": str(e)}
 
-        # F. Experience 분류
-        try:
-            by_exp = {}
-            for row in c.execute(
-                "SELECT COALESCE(experience_type, '(unclassified)'), COUNT(*) "
-                "FROM problem_solutions GROUP BY experience_type"
-            ).fetchall():
-                by_exp[row[0]] = row[1]
-            r["F_classification"] = by_exp
+                # D. 개선 검증
+                try:
+                    imp_total = storage.get("recurrence_improvements", 0)
+                    by_status = {}
+                    for row in c.execute(
+                        "SELECT status, COUNT(*) FROM recurrence_improvements GROUP BY status"
+                    ).fetchall():
+                        by_status[row[0]] = row[1]
+                    verified = c.execute(
+                        "SELECT COUNT(*) FROM recurrence_improvements WHERE verified = 1"
+                    ).fetchone()[0]
+                    samples = c.execute(
+                        "SELECT improvement_id, rule_id, status, pre_metric, post_metric, verified "
+                        "FROM recurrence_improvements ORDER BY ts_updated DESC LIMIT 5"
+                    ).fetchall()
+                    r["D_improvement"] = {
+                        "total": imp_total,
+                        "verified": verified,
+                        "by_status": by_status,
+                        "recent": [
+                            {"id": row[0], "rule": row[1], "status": row[2],
+                             "pre": row[3], "post": row[4], "verified": bool(row[5])}
+                            for row in samples
+                        ],
+                    }
+                except Exception as e:
+                    r["D_improvement"] = {"error": str(e)}
+
+                # F. Experience 분류
+                try:
+                    by_exp = {}
+                    for row in c.execute(
+                        "SELECT COALESCE(experience_type, '(unclassified)'), COUNT(*) "
+                        "FROM problem_solutions GROUP BY experience_type"
+                    ).fetchall():
+                        by_exp[row[0]] = row[1]
+                    r["F_classification"] = by_exp
+                except Exception as e:
+                    r["F_classification"] = {"error": str(e)}
         except Exception as e:
-            r["F_classification"] = {"error": str(e)}
+            r["error"] = "orca.db 조회 실패: " + str(e)
+    else:
+        r["note"] = "orca.db 없음 (improvement.db 만 조회)"
 
     # E. 재발률 (rule-adherence.json)
     try:
@@ -151,6 +156,27 @@ def _collect():
             r["E_recurrence_trend"] = {"error": "rule-adherence.json 없음"}
     except Exception as e:
         r["E_recurrence_trend"] = {"error": str(e)}
+
+    # G. 개선 DB (Q12 · improvement.db 조회)
+    try:
+        sys.path.insert(0, os.path.join(ROOT, ".claude", "scripts", "lib"))
+        import improvement_db as idb_m
+        idb_path = idb_m.db_path(Path(ROOT))
+        if idb_path.exists():
+            idb_c = idb_m.connect(idb_path)
+            measurements_count = idb_c.execute("SELECT COUNT(*) FROM measurements").fetchone()[0]
+            improvements_count = idb_c.execute("SELECT COUNT(*) FROM improvements").fetchone()[0]
+            verified_count = idb_c.execute("SELECT COUNT(*) FROM improvements WHERE status='verified'").fetchone()[0]
+            idb_c.close()
+            r["G_improvement_db"] = {
+                "measurements_count": measurements_count,
+                "improvements_count": improvements_count,
+                "verified_count": verified_count,
+            }
+        else:
+            r["G_improvement_db"] = {"note": "improvement.db 미생성"}
+    except Exception as e:
+        r["G_improvement_db"] = {"error": str(e)}
 
     # 검색 적중률 (lookup-rule.log 분석 · 신 포맷)
     try:
@@ -233,6 +259,16 @@ def _md(data):
             L.append(f"- {k}: {v}건")
     L.append("")
 
+    L.append("## G. 개선 DB (improvement.db 메트릭)")
+    g = data.get("G_improvement_db", {})
+    if "error" in g:
+        L.append(f"- {g['error']}")
+    elif "note" in g:
+        L.append(f"- {g['note']}")
+    else:
+        L.append(f"- 측정: **{g.get('measurements_count', 0)}건** · 개선: **{g.get('improvements_count', 0)}건** (검증 {g.get('verified_count', 0)}건)")
+    L.append("")
+
     L.append("## 검색 적중률 (lookup-rule.log 신 포맷)")
     s = data.get("search_metrics", {})
     if "note" in s:
@@ -250,12 +286,14 @@ def _short(data):
     b = data.get("B_reuse", {})
     c = data.get("C_root_cause", {})
     d = data.get("D_improvement", {})
+    g = data.get("G_improvement_db", {})
     s = data.get("search_metrics", {})
     reuse = f"{b.get('hit_rate_pct', 0):.0f}%"
     rc = f"{c.get('root_cause_rate_pct', 0):.0f}%"
     imp_v = d.get("verified", 0)
+    imp_g = g.get("verified_count", 0) if "verified_count" in g else "?"
     hr = s.get("hit_rate_pct", 0) if "hit_rate_pct" in s else "⏳"
-    return f"재사용 {reuse} · root_cause {rc} · 검증개선 {imp_v} · 검색적중 {hr}"
+    return f"재사용 {reuse} · root_cause {rc} · 검증개선 {imp_v}+{imp_g} · 검색적중 {hr}"
 
 
 def main():

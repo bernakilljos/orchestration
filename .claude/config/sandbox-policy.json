@@ -8,6 +8,8 @@
     "docs/screens/"
   ],
   "min_free_gb": 10,
+  "gate_cpu_target_pct": 80,
+  "_gate_cpu_note": "12-14 사용자 «쓰레드도 80프로까지» · 회귀 일꾼 = floor(사용 가능 스레드 × (목표 − 현재 부하) / 100) · ORCA_GATE_WORKERS 명시 시 그 값",
   "min_commit_free_gb": 2,
   "max_commit_percent": 90,
   "mem_constrained_percent": 80,

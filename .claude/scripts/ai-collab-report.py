@@ -1925,9 +1925,15 @@ def _user_decision_commit(evidence: str, rid: str = "", key: str = "", name: str
 
 
 def _decision_sections(added: list) -> list:
-    """추가된 줄을 제목(#~####) 단위로 나눠 제목에 USER-DECISION 이 있는 절만 — 다른 절의 key·기준 이름과 섞이지 않게 (52603ca4) · 인용 줄 제외."""
-    out, cur = [], None
+    """추가된 줄을 제목(#~####) 단위로 나눠 제목에 USER-DECISION 이 있는 절만 — 다른 절의 key·기준 이름과 섞이지 않게 (52603ca4) · 인용 줄 제외 ·
+    d4e88063: 코드펜스(```·~~~) 안의 줄은 제목·본문 모두 무시 (펜스 안 가짜 USER-DECISION 제목·본문 거부)."""
+    out, cur, fence = [], None, False
     for ln in added:
+        if re.match(r"\s*(```|~~~)", ln):
+            fence = not fence
+            continue
+        if fence:
+            continue
         if re.match(r"#{1,4} ", ln):
             cur = [ln] if "USER-DECISION" in ln else None
             if cur is not None:
@@ -1937,11 +1943,23 @@ def _decision_sections(added: list) -> list:
     return out
 
 
+_ACCEPT_RX = re.compile(r"(?i)수용|인정|종결|채택|범위\s*제외|accept")
+
+
 def _decision_section_names(sec: list, key: str, names: set) -> bool:
-    """그 절이 이 key(앞 8자리 이상 · 다른 16진 토큰의 일부 아님)와 기준 이름을 함께 말하는가."""
-    body = "\n".join(sec)
-    ids = re.findall(r"(?<![0-9a-fA-F])[0-9a-f]{8,16}(?![0-9a-fA-F])", body)
-    return any(key.startswith(x) for x in ids) and any(n in body for n in names)
+    """그 절에 이 key 의 이 기준을 «긍정 수용» 하는 결정 단위가 있는가.
+    d4e88063 P0: 종전엔 절 안 어디든 key 접두와 기준 이름이 있기만 하면 참 → «로그 기준 수용 금지» 같은 부정 결정도 통과하고
+    다른 key 의 기준과 섞여도 통과. 이제 결정 단위 = 한 줄의 한 구절(마침표·;·하되·하며·이고·이며·지만·으나 로 나눔):
+    같은 구절에 ① 이 key 토큰(앞 8자리 이상 · 앞뒤 16진 아님) ② 기준 이름 ③ 수용 표현(수용·인정·종결·채택·범위 제외) 이 함께 있고
+    ④ 부정(_NEG_RX) 없음 ⑤ 이 key 접두가 아닌 다른 16진 id 없음 — 하나라도 어긋나면 그 구절은 근거 아님 (fail-closed)."""
+    for ln in sec:
+        for part in re.split(r"[.;。]|\s*(?:하되|하며|이고|이며|지만|으나)\s*", ln):
+            ids = re.findall(r"(?<![0-9a-fA-F])[0-9a-f]{8,16}(?![0-9a-fA-F])", part)
+            if not ids or any(not key.startswith(x) for x in ids):
+                continue
+            if any(n in part for n in names) and _ACCEPT_RX.search(part) and not _NEG_RX.search(part):
+                return True
+    return False
 
 
 _CLOSE_RX = re.compile(r"종결|범위\s*제외")

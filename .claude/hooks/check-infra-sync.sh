@@ -11,12 +11,16 @@ cd "$PROJECT_DIR" || exit 0
 
 # R375 b21c6162: Git 아닌 kit = 해당 없음 · Git 인데 diff 실패 = 미측정 (종전: 실패 출력 0줄을 «변경 없음» 으로 보고 조용히 통과)
 # R375 b21c 보완 (6b482634 판정): rev-parse 실패 = NONE 이 아님 — 조상 폴더에 .git(폴더·파일)이 있으면 Git 저장소인데 못 읽은 것(UNKNOWN)
+# R375 b21c 추가: git binary 불가 / cd 실패 / ancestor walk 중 접근 불가 → 모두 UNKNOWN 으로 분리
 _vcs_state() {  # 출력: git · none · unknown
-  if [ "$(git rev-parse --is-inside-work-tree 2>/dev/null)" = "true" ]; then echo git; return; fi
+  # R375 b21c 2차 보완 (ebd05f41 판정): git 실행 불가·경로 접근 실패를 NONE 과 분리 · 실제 NONE(조상 어디에도 .git 없음 · 전부 조회 가능) 유지
+  if command -v git >/dev/null 2>&1 && [ "$(git rev-parse --is-inside-work-tree 2>/dev/null)" = "true" ]; then echo git; return; fi
   [ -n "${GIT_DIR:-}" ] && { echo unknown; return; }
-  local d; d="$(pwd -P 2>/dev/null || pwd)"
+  local d ents; d="$(pwd -P 2>/dev/null || pwd)"
   while [ -n "$d" ]; do
-    [ -e "$d/.git" ] && { echo unknown; return; }
+    # [ -e "$d/.git" ] 는 부모를 못 읽을 때도 거짓 → 없음과 접근 불가가 섞임 · 부모 목록을 읽어 구분
+    ents="$(ls -A "$d" 2>/dev/null)" || { echo unknown; return; }          # 목록 조회 실패 = 접근 불가
+    printf '%s\n' "$ents" | grep -qx '\.git' && { echo unknown; return; }  # .git 있음 = Git 인데 못 읽음(git 없음·손상·권한)
     [ "$d" = "/" ] || [ "$d" = "$(dirname "$d")" ] && break
     d="$(dirname "$d")"
   done

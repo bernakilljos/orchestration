@@ -176,3 +176,95 @@ def test_volume_guard_counts_expected_write_and_unknown_on_failure(tmp_path):
 def test_volume_guard_default_paths_real_machine():
     r = rs.volume_guard()                                                          # 실제 작업·임시·증거 경로가 속한 볼륨
     assert r["volumes"] and all(v["status"] in ("ok", "low", "unknown") for v in r["volumes"])
+
+
+def test_volume_guard_path_specific_write_estimates(tmp_path):
+    """path별 예상 쓰기량을 dict 로 받아 각 볼륨마다 합산."""
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir()
+    b.mkdir()
+    keys = {str(a): "VOL1", str(b): "VOL2"}
+    orig = rs._volume_key
+    try:
+        rs._volume_key = lambda p: keys.get(str(p), "VOL1")
+        sizes = {str(a): _U(100 * GB, 85 * GB, 15 * GB), str(b): _U(100 * GB, 85 * GB, 15 * GB)}
+        # write_paths: a 에 8GB · b 에 4GB 쓸 거라고 예상
+        write_paths = {str(a): 8 * GB, str(b): 4 * GB}
+        r = rs.volume_guard([a, b], write_paths=write_paths, pol={"min_free_gb": 10},
+                           usage=lambda p: sizes[p])
+    finally:
+        rs._volume_key = orig
+    by = {v["volume"]: v for v in r["volumes"]}
+    # VOL1: 15GB 여유 - 8GB 예상 = 7GB < 10GB 필수 → low
+    # VOL2: 15GB 여유 - 4GB 예상 = 11GB > 10GB 필수 → ok
+    assert by["VOL1"]["expected_write_gb"] == 8.0 and by["VOL1"]["status"] == "low"
+    assert by["VOL2"]["expected_write_gb"] == 4.0 and by["VOL2"]["status"] == "ok"
+    assert r["write_ok"] is False
+
+
+def test_volume_guard_policy_validation_nan_negative_empty(tmp_path):
+    """NaN·negative·non-numeric policy min_free_gb → unknown (ok 로 세지 않음)."""
+    r = rs.volume_guard([tmp_path], pol={"min_free_gb": float("nan")},
+                       usage=lambda p: _U(100 * GB, 85 * GB, 15 * GB))
+    assert r["volumes"][0]["status"] == "unknown"
+    assert r["write_ok"] is None                                                   # unknown 이므로 write_ok = None
+
+    r = rs.volume_guard([tmp_path], pol={"min_free_gb": -5},
+                       usage=lambda p: _U(100 * GB, 85 * GB, 15 * GB))
+    assert r["volumes"][0]["status"] == "unknown"                                  # negative = unknown (not ok)
+    assert r["write_ok"] is None
+
+    r = rs.volume_guard([tmp_path], pol={"min_free_gb": "invalid"},
+                       usage=lambda p: _U(100 * GB, 85 * GB, 15 * GB))
+    assert r["volumes"][0]["status"] == "unknown"                                  # non-numeric = unknown (not ok)
+    assert r["write_ok"] is None
+
+    r = rs.volume_guard([tmp_path], pol={},
+                       usage=lambda p: _U(100 * GB, 85 * GB, 15 * GB))
+    assert r["write_ok"] is True                                                   # 정책 없음 = 기본값 10GB
+
+
+
+# --- R375 7d3f 2차 (ebd05f41 판정): 실제 쓰기 admission(sandbox 생성) 연결 · 읽기 전용 유지 반례 ---
+from collections import namedtuple  # noqa: E402
+
+_DU = namedtuple("_DU", "total used free")
+
+
+def _create_env(monkeypatch, tmp_path, usage):
+    monkeypatch.setattr(rs, "SANDBOX_ROOT", tmp_path / "sb")
+    monkeypatch.setattr(rs, "memory_gate", lambda pol=None, cm=None, est_gb=None: None)
+    monkeypatch.setattr(rs, "_estimate_bytes", lambda base_ref, sparse: 1024 ** 3)
+    monkeypatch.setattr(rs, "_live_reservations", lambda: {})
+    monkeypatch.setattr(rs, "_load_state", lambda: {})
+    monkeypatch.setattr(rs, "_policy", lambda: {"min_free_gb": 10, "estimate_margin": 1.0, "max_total_active_gb": 999})
+    monkeypatch.setattr(rs.shutil, "disk_usage", usage)
+    monkeypatch.setattr(rs, "_git", lambda *a, **k: (_ for _ in ()).throw(AssertionError("쓰기 거부면 git 까지 가면 안 됨")))
+
+
+def test_create_denies_write_when_volume_low(monkeypatch, tmp_path):
+    _create_env(monkeypatch, tmp_path, lambda p: _DU(100 * 1024 ** 3, 95 * 1024 ** 3, 5 * 1024 ** 3))
+    r = rs.create("g-low")
+    assert r["ok"] is False and r["retryable"] and "디스크 부족" in r["reason"]
+
+
+def test_create_waits_when_volume_unknown(monkeypatch, tmp_path):
+    def boom(p):
+        raise OSError("조회 실패")
+    _create_env(monkeypatch, tmp_path, boom)
+    r = rs.create("g-unknown")                       # 종전: shutil.disk_usage 예외가 그대로 터짐 (UNKNOWN 구분 없음)
+    assert r["ok"] is False and r["retryable"] and "UNKNOWN" in r["reason"] and "읽기 전용" in r["reason"]
+
+
+def test_read_only_admission_unaffected_by_low_volume(monkeypatch):
+    """읽기 전용(메모리 admission·agent 수)은 볼륨이 low/unknown 이어도 그대로 — 볼륨은 쓰기 admission 에만 쓴다."""
+    pol = copy.deepcopy(rs._policy())
+    base = rs.memory_admission(cm(40), pol, None, 0)
+    monkeypatch.setattr(rs.shutil, "disk_usage", lambda p: _DU(100, 99, 1))
+    assert rs.memory_admission(cm(40), pol, None, 0)["level"] == base["level"] == "normal"
+    assert rs.memory_gate(pol, cm(40), 0) is None
+
+
+def test_volume_guard_empty_path_and_unknown_key_are_unknown():
+    r = rs.volume_guard(paths=[""], pol={"min_free_gb": 1}, usage=lambda p: _DU(100, 1, 99))
+    assert r["write_ok"] is None and r["volumes"][0]["status"] == "unknown"

@@ -1849,35 +1849,88 @@ def _maven_failures(cwd: Path, mods: List[str], timeout: int):
 GATE_PARALLEL_MIN_FILES = 20   # 이보다 작은 묶음은 일꾼 준비 시간이 더 커서 직렬
 
 
+# R375 회귀 성능 P0 계측 (12-14): 병렬 수와 직렬로 떨어진 이유를 결과에 남긴다 — xdist 미설치로 4회 연속 직렬(28~32분)이었는데 기록이 없어 안 보였다
+_LAST_GATE_WORKERS: dict = {}
+
+
+GATE_WORKER_EST_GB = 1.0      # 일꾼 1개 예상 물리 메모리 (종전 «물리 여유 GB < 일꾼 수» 기준과 같은 값 · 실측 peak 로 조정)
+
+
+def _gate_cpu_budget() -> tuple:
+    """R375 6f5c90de (12-14 사용자 «쓰레드도 80프로까지»): 회귀 일꾼 수 = 정책 목표(gate_cpu_target_pct · 기본 80) 중
+    지금 비어 있는 논리 스레드 = floor(사용 가능 스레드 × (목표 − 현재 부하) / 100). 사용 가능 스레드 = 프로세스 affinity (없으면 cpu_count).
+    부하는 0.5초 표본 (psutil) · 측정 실패 = 종전 기본 3 (사유 기록 · UNKNOWN 을 가짜 값으로 바꾸지 않음).
+    9 는 무부하 이론 상한일 뿐 고정값이 아니다 (12스레드 · 80%)."""
+    logical = os.cpu_count() or 1
+    try:
+        import psutil as _ps
+        try:
+            avail = len(_ps.Process().cpu_affinity()) or logical
+        except (AttributeError, OSError, _ps.Error):
+            avail = logical
+        load = float(_ps.cpu_percent(interval=0.5))
+    except Exception as e:  # noqa: BLE001
+        return 3, f"CPU 부하 측정 불가({type(e).__name__}) → 기본 3"
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import repair_sandbox as _sb
+        target = float(_sb._policy().get("gate_cpu_target_pct", 80))
+        if not (0 < target <= 100):
+            raise ValueError(target)
+    except Exception as e:  # noqa: BLE001
+        return 3, f"CPU 목표 정책 읽기 실패({type(e).__name__}) → 기본 3"
+    n = int(avail * max(0.0, target - load) / 100)
+    return n, f"스레드 {avail} · 목표 {target:g}% · 현재 부하 {load:.0f}% → {n}"
+
+
+def _gw(n: int, why: str) -> int:
+    _LAST_GATE_WORKERS.clear()
+    _LAST_GATE_WORKERS.update(workers=int(n), why=why or "")
+    return n
+
+
 def _gate_workers(cwd: Path, tests: List[str]) -> int:
     """전체 회귀를 동시에 몇 개로 나눌지 (0 = 직렬). 12-10 사용자 결정 «3개씩» — 근거: 같은 트리에서 시험 2124건의 이름·결과가 직렬과 전부 같고
     34분59초 → 20분24초. 파일 단위로만 나눔(loadfile · 한 파일 안 순서 유지). 도구 없음·파일 적음·CPU 적음·메모리 빠듯 = 직렬 (시험을 빼지 않음).
     조정: ORCA_GATE_WORKERS (0·1 = 직렬 · 잘못된 값 = 3)."""
-    try:
-        want = int(os.environ.get("ORCA_GATE_WORKERS", "3"))
-    except ValueError:
-        want = 3
-    want = min(max(0, want), max(1, (os.cpu_count() or 1) // 2))
+    explicit = os.environ.get("ORCA_GATE_WORKERS")
+    if explicit is not None:                              # 명시 상한·직렬 설정은 그대로 (0·1 = 직렬 · 잘못된 값 = 3)
+        try:
+            want = int(explicit)
+        except ValueError:
+            want = 3
+        want = min(max(0, want), max(1, (os.cpu_count() or 1) // 2))
+        cpu_why = f"명시 ORCA_GATE_WORKERS={explicit}"
+    else:
+        want, cpu_why = _gate_cpu_budget()
     if want < 2:
-        return 0
+        return _gw(0, f"CPU 예산 {want} < 2 ({cpu_why})")
     import importlib.util as _u
     if _u.find_spec("xdist") is None:
-        return 0
+        return _gw(0, "pytest-xdist 미설치 → 직렬 (requirements.txt · auto-install-deps 가 설치)")
     n = 0
     for t in tests:
         p = Path(cwd) / t.split("::")[0]
         n += sum(1 for _ in p.rglob("test_*.py")) if p.is_dir() else 1
     if n < GATE_PARALLEL_MIN_FILES:
-        return 0
+        return _gw(0, f"시험 파일 {n} < {GATE_PARALLEL_MIN_FILES}")
     try:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import repair_sandbox as _sb
         cm, th = _sb.commit_memory(), _sb.admission_thresholds()
-        if float(cm["percent"]) >= th["constrained_pct"] or float(cm["phys_free_gb"]) < want:
-            return 0
-    except Exception:  # noqa: BLE001 — 메모리를 못 재면 늘리지 않음
-        return 0
-    return want
+        if float(cm["percent"]) >= th["constrained_pct"]:
+            return _gw(0, f"메모리 빠듯 (commit {cm.get('percent')}% ≥ {th['constrained_pct']}%)")
+        mem_cap = int(float(cm["phys_free_gb"]) // GATE_WORKER_EST_GB)   # 12-14: 물리 여유로 일꾼 수를 줄인다 (종전: 부족하면 바로 직렬)
+        if mem_cap < want:
+            cpu_why += f" · 물리 여유 {cm.get('phys_free_gb')}GB → {mem_cap}"
+            want = mem_cap
+            if want < 2:
+                return _gw(0, f"메모리 빠듯 ({cpu_why})")
+    except Exception as e:  # noqa: BLE001 — 메모리를 못 재면 늘리지 않음
+        return _gw(0, f"메모리 측정 실패({type(e).__name__})")
+    n_ = _gw(want, "")
+    _LAST_GATE_WORKERS["budget"] = cpu_why
+    return n_
 
 
 # pytest 마지막 줄 («5 failed, 5933 passed, 35 skipped in 2480.12s (0:41:20)» · «no tests ran in 0.01s»)
@@ -1906,12 +1959,18 @@ def _pytest_failures(cwd: Path, tests: List[str], timeout: int, nopyc: bool = Fa
     workers = _gate_workers(Path(cwd), tests)
     if workers:
         print(f"[regression-gate] 동시 {workers}개로 실행 (파일 단위 · 직렬로 돌리려면 ORCA_GATE_WORKERS=0)", file=sys.stderr)
+    else:
+        print(f"[regression-gate] 직렬 실행 — {_LAST_GATE_WORKERS.get('why') or '사유 미기록'}", file=sys.stderr)
     r = subprocess.run([sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--tb=no", "-rfE",
-                        "--color=no", *(["-n", str(workers), "--dist", "loadfile"] if workers else []), *tests],
+                        "--color=no", "--durations=15", "--durations-min=1.0",
+                        *(["-n", str(workers), "--dist", "loadfile"] if workers else []), *tests],
                        cwd=str(cwd), capture_output=True, text=True, encoding="utf-8", errors="replace",
                        timeout=timeout, env=env)
     out = _RX_ANSI.sub("", r.stdout + r.stderr)
     fails = {m.replace("\\", "/") for m in _RX_FAILED.findall(out)}
+    # R375 회귀 성능 P0 계측: 느린 시험 상위 (pytest --durations · 1초 이상만) — 원인 분석·분산 근거
+    _LAST_GATE_WORKERS["slowest"] = [{"sec": float(m.group(1)), "phase": m.group(2), "test": m.group(3).replace("\\", "/")}
+                                     for m in re.finditer(r"^(\d+\.\d+)s (setup|call|teardown)\s+(\S+)$", out, re.M)][:15]
     return fails, pytest_summary_line(out), r.returncode
 
 def code_fingerprint(cwd: Path) -> str:
@@ -2357,6 +2416,7 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
                 if sel["full"] and not chunk_need:   # 분할 실행 증가량은 전체 실행 이력과 섞지 않음 (필요량 과소 추정 방지)
                     res["memory_history"] = (res.get("memory_history") or [])[-4:] + [mem["used_gb"]]
             res["summary"] = summary
+            res["parallel"] = dict(_LAST_GATE_WORKERS)          # 계측: 병렬 수·직렬 사유
             res["failures"] = sorted(fails)
             if rc == 5:
                 # pytest 종료 코드 5 = 시험 0건 수집 (공식 문서 · Exit codes) — 아무것도 검사 안 했으므로 통과 아님

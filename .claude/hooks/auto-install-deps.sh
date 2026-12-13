@@ -45,6 +45,41 @@ if [ -n "$PYBIN" ]; then
       >> "$LOG" 2>&1 &
     disown 2>/dev/null || true
   fi
+  # R375 회귀 성능 (12-14): requirements.txt 에 있는데 빠진 패키지 전부 설치 — 실측: pytest-xdist 누락으로 회귀 게이트가 직렬(28~32분) ·
+  #   같은 날 anthropic·mypy·black·isort 도 누락 (CI test-matrix 는 -r requirements.txt 로 전부 설치 · 로컬만 고정 목록이라 빠짐)
+  REQ="$PROJECT_DIR/requirements.txt"
+  if [ -f "$REQ" ]; then
+    MISSING_REQ=$("$PYBIN" -X utf8 -c '
+import sys
+from importlib import metadata
+try:
+    from packaging.requirements import Requirement
+    from packaging.markers import default_environment
+except ImportError:
+    print("?"); sys.exit()
+env = default_environment()
+for ln in open(sys.argv[1], encoding="utf-8"):
+    s = ln.split("#")[0].strip()
+    if not s or s.startswith("-"):
+        continue
+    try:
+        r = Requirement(s)
+    except Exception:
+        continue
+    if r.marker and not r.marker.evaluate(env):
+        continue
+    try:
+        if r.specifier and metadata.version(r.name) not in r.specifier:
+            print(r.name)
+    except metadata.PackageNotFoundError:
+        print(r.name)
+' "$REQ" 2>/dev/null)
+    if [ -n "$MISSING_REQ" ]; then
+      echo "[$TS] requirements 누락: $(echo $MISSING_REQ | tr '\n' ' ') → pip install -r requirements.txt" >> "$LOG"
+      nohup "$PYBIN" -m pip install --quiet --user -r "$REQ" >> "$LOG" 2>&1 &
+      disown 2>/dev/null || true
+    fi
+  fi
   # Chromium driver — only if playwright imports successfully
   if "$PYBIN" -c "import playwright" >/dev/null 2>&1; then
     if ! "$PYBIN" -c "import playwright; from pathlib import Path; import sys; sys.exit(0 if any(Path(p).rglob('chrome.exe') or Path(p).rglob('chrome') for p in [str(Path.home() / 'AppData/Local/ms-playwright'), '/opt/ms-playwright', str(Path.home() / '.cache/ms-playwright')] if Path(p).exists()) else 1)" 2>/dev/null; then

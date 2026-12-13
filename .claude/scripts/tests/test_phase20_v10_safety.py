@@ -2122,8 +2122,11 @@ def _tgt_iso_target(tmp_path, body):
     return t, home
 
 
-def _tgt_iso_run(t, home):
+def _tgt_iso_run(t, home, tmp=None):
     env = dict(os.environ, TGT_ISO_HOME=str(home))
+    if tmp is not None:   # 12-14: 이 실행 전용 TEMP — 병렬 회귀에서 다른 시험의 tgt-iso-* 폴더를 «잔재» 로 오인하지 않게
+        Path(tmp).mkdir(parents=True, exist_ok=True)
+        env.update(TEMP=str(tmp), TMP=str(tmp))
     return subprocess.run([sys.executable, "-X", "utf8", str(SCRIPTS / "target-test-isolated.py"), str(t),
                            "--", PROBE.as_posix()], capture_output=True, text=True, encoding="utf-8",
                           errors="replace", env=env, timeout=300)
@@ -2135,11 +2138,12 @@ def test_target_isolated_runner_writes_only_to_copy(tmp_path):
             "    p = pathlib.Path(os.environ['CLAUDE_PROJECT_DIR']) / '.claude' / 'state' / 'orca.db'\n"
             "    p.write_bytes(b'CHANGED')\n")
     t, home = _tgt_iso_target(tmp_path, body)
-    r = _tgt_iso_run(t, home)
+    own_tmp = tmp_path / "own-temp"
+    r = _tgt_iso_run(t, home, tmp=own_tmp)
     assert r.returncode == 0, r.stdout + r.stderr
     assert (t / ".claude" / "state" / "orca.db").read_bytes() == b"ORIGINAL"
     assert "해시 불변" in r.stdout
-    assert not list(Path(os.environ.get("TEMP", "/tmp")).glob("tgt-iso-*/tgt/.claude"))
+    assert not list(own_tmp.glob("tgt-iso-*/tgt/.claude"))                     # 이 실행이 만든 사본은 남지 않음
 
 
 def test_target_isolated_runner_fails_when_original_db_written(tmp_path):

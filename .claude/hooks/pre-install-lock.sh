@@ -30,21 +30,32 @@ fi
 # 2. git uncommitted 변경 있음?
 # R375 b21c6162: Git 아닌 kit = 해당 없음(통과) · Git 인데 상태 조회 실패 = 미측정 → 정상으로 보지 않고 차단 (종전: 실패 출력 0줄을 «변경 0» 으로 셈)
 # R375 b21c 보완 (6b482634 판정): rev-parse 실패 = NONE 이 아님 — 조상 폴더에 .git(폴더·파일)이 있으면 Git 저장소인데 못 읽은 것(UNKNOWN)
+# R375 b21c 추가: git binary 불가 / cd 실패 / ancestor walk 중 접근 불가 → 모두 UNKNOWN 으로 분리
 _vcs_state() {  # 출력: git · none · unknown
-  if [ "$(git rev-parse --is-inside-work-tree 2>/dev/null)" = "true" ]; then echo git; return; fi
+  # R375 b21c 2차 보완 (ebd05f41 판정): git 실행 불가·경로 접근 실패를 NONE 과 분리 · 실제 NONE(조상 어디에도 .git 없음 · 전부 조회 가능) 유지
+  if command -v git >/dev/null 2>&1 && [ "$(git rev-parse --is-inside-work-tree 2>/dev/null)" = "true" ]; then echo git; return; fi
   [ -n "${GIT_DIR:-}" ] && { echo unknown; return; }
-  local d; d="$(pwd -P 2>/dev/null || pwd)"
+  local d ents; d="$(pwd -P 2>/dev/null || pwd)"
   while [ -n "$d" ]; do
-    [ -e "$d/.git" ] && { echo unknown; return; }
+    # [ -e "$d/.git" ] 는 부모를 못 읽을 때도 거짓 → 없음과 접근 불가가 섞임 · 부모 목록을 읽어 구분
+    ents="$(ls -A "$d" 2>/dev/null)" || { echo unknown; return; }          # 목록 조회 실패 = 접근 불가
+    printf '%s\n' "$ents" | grep -qx '\.git' && { echo unknown; return; }  # .git 있음 = Git 인데 못 읽음(git 없음·손상·권한)
     [ "$d" = "/" ] || [ "$d" = "$(dirname "$d")" ] && break
     d="$(dirname "$d")"
   done
   echo none
 }
 VCS=none
-if [ -z "$BLOCK_REASON" ] && command -v git >/dev/null 2>&1 && cd "$PROJECT" 2>/dev/null; then
-  VCS="$(_vcs_state)"
-  [ "$VCS" = "unknown" ] && BLOCK_REASON="Git 저장소(.git 있음)인데 git rev-parse 실패 — 미커밋 여부 미측정 (손상·권한 · 정상으로 보지 않음)"
+if [ -z "$BLOCK_REASON" ]; then
+  if ! cd "$PROJECT" 2>/dev/null; then
+    VCS=unknown; BLOCK_REASON="$PROJECT 접근 불가 — 미커밋 여부 미측정 (경로 없음·권한 · 정상으로 보지 않음)"
+  else
+    VCS="$(_vcs_state)"
+    if [ "$VCS" = "unknown" ]; then
+      if command -v git >/dev/null 2>&1; then BLOCK_REASON="Git 저장소(.git 있음) 또는 경로 조회 실패인데 git rev-parse 실패 — 미커밋 여부 미측정 (손상·권한 · 정상으로 보지 않음)"
+      else BLOCK_REASON="Git 저장소(.git 있음) 또는 경로 조회 실패인데 git 명령을 찾을 수 없음 — 미커밋 여부 미측정 (정상으로 보지 않음)"; fi
+    fi
+  fi
 fi
 if [ -z "$BLOCK_REASON" ] && [ "$VCS" = "git" ]; then
   if ST="$(git status --porcelain 2>/dev/null)"; then

@@ -2274,7 +2274,7 @@ def test_r375_81_spool_drain_status_truthful(tmp_path, monkeypatch):
     monkeypatch.setattr(m, "spool_replay", lambda sess, dbp, max_events=20, _r=m.spool_replay: _r(sess, dbp, max_events=5))
     r = m.spool_drain(db, budget=5, rounds=1)
     assert r["status"] == "rounds" and r["applied"] == 5 and r["after"]["events"] == 25   # 회차 상한 · 잔량 보고
-    r = m.spool_drain(db, budget=5)
+    r = m.spool_drain(db, budget=60)   # 12-14: 정확성 판정 drain 은 시간 예산 상한(60초) — 5초는 병렬 회귀 부하에서 «budget» 으로 흔들림 (재현: 회차 2.6초 지연 시 budget·잔량 20)
     assert r["status"] == "drained" and r["applied"] == 25
     assert sorted(_t_rows(db)) == list(range(1, 31))                           # 정확히 1회
     _t_spool_one(m, db, 99)
@@ -2299,7 +2299,7 @@ def test_r375_81_spool_drain_concurrent_producer_exactly_once(tmp_path):
     prod = subprocess.Popen([_sys.executable, "-X", "utf8", "-c", code, str(ROOT / ".claude" / "scripts" / "lib" / "state_db.py"), str(db)])
     r1 = m.spool_drain(db, budget=5)
     prod.wait(timeout=60)
-    r2 = m.spool_drain(db, budget=5)
+    r2 = m.spool_drain(db, budget=60)   # 12-14: 남은 것 소비 확인은 시간 예산 상한 — 5초는 병렬 회귀 부하에서 «budget» 으로 흔들림
     assert r1["status"] in ("drained", "stalled", "budget", "rounds") and r2["status"] in ("drained", "empty")
     assert sorted(_t_rows(db)) == list(range(1, 81))                           # 누락·중복 0
 

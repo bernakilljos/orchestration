@@ -1,0 +1,56 @@
+"""R375 52603ca4 (d4e88063 판정): USER-DECISION 수용 근거 = 같은 결정 단위(한 줄의 한 구절)에
+이 key·이 기준 이름·긍정 수용 표현이 함께 있고 부정·다른 key 가 없을 때만. 코드펜스·인용 안은 무시.
+종전 `_decision_section_names` 는 절 안 어디든 key 접두와 기준 이름이 있으면 참 → 아래 반례가 통과했다."""
+import subprocess as sp
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_r325_ai_collab import _origin, _repo, _run  # noqa: E402
+from test_review_queue_r375 import _key, _lines, _review  # noqa: E402
+
+
+def _setup(tmp_path):
+    r = _repo(tmp_path)
+    other = _origin(tmp_path, r)
+    _review(r, "R9502", "changes_requested", "# 검토\n\n## 2차 독립 검토\n- P1 상세 로그를 포함한 종결 증거 제출\n")
+    k = _key(_lines(r)[0])
+    rv = other / ".ai-collab" / "reviews" / "R9502.md"
+    rv.parent.mkdir(parents=True, exist_ok=True)
+
+    def remote_commit(body, msg):
+        rv.write_text((rv.read_text(encoding="utf-8") if rv.exists() else "") + body, encoding="utf-8")
+        sp.run(["git", "-C", str(other), "add", "-A"], check=True)
+        sp.run(["git", "-C", str(other), "commit", "-qm", msg], check=True)
+        sp.run(["git", "-C", str(other), "push", "-q", "origin", "main"], check=True)
+        sp.run(["git", "-C", str(r), "fetch", "-q", "origin"], check=True)
+        return sp.run(["git", "-C", str(other), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+
+    assert _run(r, "review-item-criteria-required", "R9502", k, "명령,로그", "--evidence", "원문").returncode == 0
+    C = lambda sha: _run(r, "review-item-criterion", "R9502", k, "로그", "user_accepted", "--evidence", f"결정 {sha[:8]}")
+    return k, remote_commit, C
+
+
+def test_decision_counterexamples_rejected(tmp_path):
+    k, remote_commit, C = _setup(tmp_path)
+    cases = {
+        "negation": f"\n## USER-DECISION-N\n- {k[:12]} 로그 기준 수용 금지\n",
+        "negation_heading": f"\n## USER-DECISION-N2 — {k[:12]} 로그 기준은 수용하지 않음\n",
+        "fence_heading": f"\n## 일반 메모\n```\n## USER-DECISION-F\n{k[:12]} 로그 기준 종결 인정\n```\n",
+        "fence_body": f"\n## USER-DECISION-FB\n```text\n{k[:12]} 로그 기준 종결 인정\n```\n",
+        "quote": f"\n## USER-DECISION-Q\n> {k[:12]} 로그 기준 종결 인정\n",
+        "multi_key_mix": f"\n## USER-DECISION-M\n- {k[:12]} 명령 기준 검토 · ffffffffaaaa 로그 기준 종결 인정\n",
+        "no_accept_word": f"\n## USER-DECISION-W\n- {k[:12]} 로그 기준 언급만\n",
+    }
+    accepted = []
+    for name, body in cases.items():
+        sha = remote_commit(body, name)
+        if C(sha).returncode != 2:
+            accepted.append(name)
+    assert accepted == []
+
+
+def test_legit_affirmative_decision_still_accepted(tmp_path):
+    k, remote_commit, C = _setup(tmp_path)
+    sha = remote_commit(f"\n## USER-DECISION-R9502 — {k[:12]} 로그 기준은 요약 증거로 종결 인정\n", "legit")
+    assert C(sha).returncode == 0

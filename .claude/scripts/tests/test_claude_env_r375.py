@@ -226,3 +226,48 @@ def test_f9a2_resolve_setting_declares_unsupported_sources(tmp_path, monkeypatch
     monkeypatch.setenv("ORCH_MANAGED_SETTINGS", str(tmp_path / "none.json"))
     u = " ".join(m.resolve_setting("outputStyle")["unsupported"])
     assert all(w in u for w in ("CLI", "환경 변수", "관리형", "병합"))
+
+
+def test_r375_verify_invalid_utf8_returns_unknown(tmp_path, monkeypatch):
+    """R375 f9a2bb9b (12-14): _verify 에서 strict UTF-8 디코딩 · UnicodeDecodeError → UNKNOWN
+    (손상 바이트를 errors='ignore' 로 조용히 삭제하지 않음)."""
+    m = _load("standing-requirements.py")
+    monkeypatch.setattr(m, "ROOT", tmp_path)
+
+    # 유효한 UTF-8 파일
+    (tmp_path / "valid.md").write_text("규칙 문구", encoding="utf-8")
+    r = {"verify_target": "valid.md", "verify_pattern": "규칙"}
+    assert m._verify(r) == "PASS"
+
+    # 손상된 UTF-8 바이트 파일 (BOM 없는 latin-1 또는 손상된 UTF-8 시퀀스)
+    invalid_path = tmp_path / "invalid.md"
+    invalid_path.write_bytes(b"invalid \xff\xfe bytes")  # 손상된 UTF-8 시퀀스
+    r = {"verify_target": "invalid.md", "verify_pattern": "규칙"}
+    assert m._verify(r) == "UNKNOWN"  # errors="ignore" 로 조용히 하지 않음
+
+
+def test_r375_resolve_setting_invalid_utf8_in_json(tmp_path, monkeypatch):
+    """R375 f9a2bb9b (12-14): resolve_setting 에서 JSON 파일이 손상된 UTF-8 → chain 에 error 기록
+    그 아래 값도 불확정 처리."""
+    m = _load("standing-requirements.py")
+    monkeypatch.setattr(m, "ROOT", tmp_path)
+    monkeypatch.setenv("ORCH_MANAGED_SETTINGS", str(tmp_path / "none.json"))
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "user"))
+
+    # 프로젝트 설정 파일이 손상된 UTF-8
+    proj = tmp_path / ".claude"
+    proj.mkdir()
+    (proj / "settings.json").write_bytes(b'{"key": "\xff\xfe invalid"}')
+
+    # 사용자 설정 파일은 유효한 JSON (있으면 사용해야 하는데, 위 손상이 있으면 불확정)
+    user = tmp_path / "user"
+    user.mkdir()
+    (user / "settings.json").write_text(json.dumps({"key": "user-value"}), encoding="utf-8")
+
+    r = m.resolve_setting("key")
+    # 프로젝트 파일이 손상되었으므로 그 아래 값(사용자)을 쓰면서도 error 기록
+    assert len(r["errors"]) > 0
+    # chain 에서 project 항목은 invalid 상태
+    assert any(c.get("status") == "invalid" and c.get("scope") == "project" for c in r["chain"])
+    # error 메시지에 UnicodeDecodeError 명시
+    assert any("UnicodeDecodeError" in e for e in r["errors"])

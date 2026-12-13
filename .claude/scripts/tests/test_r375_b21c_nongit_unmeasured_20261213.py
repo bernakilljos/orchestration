@@ -107,3 +107,81 @@ def test_check_infra_sync_revparse_failure_is_unknown_not_none(tmp_path):
     p = _repo(tmp_path)
     _break_repo(p)
     assert "[미측정]" in _run("check-infra-sync.sh", p)
+
+
+# --- 반례 테스트: git binary 불가 / cd 실패 (R375 b21c 추가 · 2026-12-14) ---
+
+def _nogit_env(proj: Path) -> dict:
+    """PATH 에서 git 이 든 폴더만 뺀다 (bash·coreutils 는 유지 · 경로 하드코딩 X)."""
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(proj))
+    for k in ("GIT_INDEX_FILE", "GIT_DIR", "GIT_WORK_TREE"):
+        env.pop(k, None)
+    keep = [d for d in env.get("PATH", "").split(os.pathsep)
+            if d and not any((Path(d) / n).exists() for n in ("git", "git.exe"))]
+    env["PATH"] = os.pathsep.join(keep)
+    return env
+
+
+def _run_env(hook: str, proj: Path, env: dict, stdin: str = "") -> str:
+    r = subprocess.run([BASH, str(HOOKS / hook)], input=stdin.encode("utf-8"), cwd=str(proj),
+                       capture_output=True, timeout=60, env=env)
+    assert r.returncode == 0, r.stderr.decode("utf-8", "replace")
+    return r.stdout.decode("utf-8", "replace")
+
+
+def test_pre_install_lock_git_missing_with_repo_is_unknown_not_none(tmp_path):
+    """git 실행 불가 + .git 있음 = Git 저장소인데 못 읽음 → 미측정 차단 (종전: command -v git 실패 시 VCS=none 통과)."""
+    p = _repo(tmp_path)
+    env = _nogit_env(p)
+    assert subprocess.run([BASH, "-c", "command -v git"], env=env, capture_output=True).returncode != 0
+    out = _run_env("pre-install-lock.sh", p, env, INSTALL)
+    assert '"decision":"block"' in out and "git 명령을 찾을 수 없음" in out and "미측정" in out
+    assert _run_env("check-infra-sync.sh", p, env).count("[미측정]") == 1
+
+
+def test_git_missing_without_repo_stays_none(tmp_path):
+    """git 실행 불가 + 조상 어디에도 .git 없음 = 실제 NONE 유지 (Git 없는 PC 의 비Git 폴더를 막지 않음)."""
+    p = tmp_path / "plain"
+    (p / "plugins").mkdir(parents=True)
+    env = _nogit_env(p)
+    assert _run_env("pre-install-lock.sh", p, env, INSTALL).strip() == ""
+    assert _run_env("check-infra-sync.sh", p, env).strip() == ""
+
+
+def test_ancestor_listing_failure_is_unknown_not_none(tmp_path):
+    """상위 폴더 목록 조회 실패(권한 등) = .git 유무를 모름 → UNKNOWN (종전 [ -e ] 는 부모를 못 읽어도 «없음»).
+    Windows 에서 권한 박탈은 재현이 불안정해 ls 를 감싼 PATH 앞 shim 으로 그 폴더 조회만 실패시킨다."""
+    p = tmp_path / "plain"
+    (p / "plugins").mkdir(parents=True)
+    shim = tmp_path / "shim"
+    shim.mkdir()
+    real_ls = shutil.which("ls")
+    target = subprocess.run([BASH, "-c", "cd \"$1\" && pwd -P", "_", str(tmp_path)], capture_output=True,
+                            text=True).stdout.strip()
+    (shim / "ls").write_text(
+        "#!/bin/bash\nfor a in \"$@\"; do [ \"$a\" = \"%s\" ] && exit 2; done\nexec \"%s\" \"$@\"\n"
+        % (target, Path(real_ls).as_posix()), encoding="utf-8", newline="\n")
+    os.chmod(shim / "ls", 0o755)
+    base = dict(os.environ, CLAUDE_PROJECT_DIR=str(p))
+    for k in ("GIT_INDEX_FILE", "GIT_DIR", "GIT_WORK_TREE"):
+        base.pop(k, None)
+    assert _run_env("check-infra-sync.sh", p, base).strip() == ""                 # shim 없음 = NONE
+    env = dict(base, PATH=str(shim) + os.pathsep + base["PATH"])
+    assert "[미측정]" in _run_env("check-infra-sync.sh", p, env)
+    out = _run_env("pre-install-lock.sh", p, env, INSTALL)
+    assert '"decision":"block"' in out and "미측정" in out
+
+
+def test_pre_install_lock_cd_failure_is_unknown_not_none(tmp_path):
+    """$PROJECT 경로 접근 불가일 때: VCS=none 으로 통과하는 버그 → UNKNOWN 으로 차단 고정.
+    존재하지 않는 경로를 CLAUDE_PROJECT_DIR 로 설정."""
+    nonexistent = tmp_path / "does_not_exist"
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(nonexistent))
+    for k in ("GIT_INDEX_FILE", "GIT_DIR", "GIT_WORK_TREE"):
+        env.pop(k, None)
+    r = subprocess.run([BASH, str(HOOKS / "pre-install-lock.sh")], input=INSTALL.encode("utf-8"),
+                       cwd=str(tmp_path), capture_output=True, timeout=60, env=env)
+    assert r.returncode == 0
+    out = r.stdout.decode("utf-8", "replace")
+    # cd 실패이므로 decision=block 이고 미측정 메시지
+    assert '"decision":"block"' in out and "접근 불가" in out and "미측정" in out

@@ -440,3 +440,45 @@ def test_separate_index_tested_but_not_leaked_to_worktree_or_runner(tmp_path, mo
     assert "GIT_INDEX_FILE" not in gi._clean_env() and "GIT_DIR" not in gi._clean_env({"GIT_DIR": "x", "A": "1"})
     monkeypatch.setenv("REGRESSION_GATE_TIMEOUT_SEC", "777")
     assert gi._timeout_sec(repo) == "777"
+
+
+def _evidence_only_commit(repo, rel="ev.md", text="증거\n"):
+    """메인 인덱스를 건드리지 않고 HEAD 위에 증거 파일만 더한 커밋을 만들어 main(HEAD) 을 옮긴다 (4b0506f1 게시 경로와 같은 방식)."""
+    env = dict(os.environ, GIT_INDEX_FILE=str(repo / ".git" / "ev-index"))
+    run = lambda *a: subprocess.run(["git", *a], cwd=str(repo), env=env, capture_output=True, text=True, check=True).stdout.strip()
+    run("read-tree", "HEAD")
+    blob = subprocess.run(["git", "hash-object", "-w", "--stdin"], cwd=str(repo), input=text, capture_output=True,
+                          text=True, check=True).stdout.strip()
+    run("update-index", "--add", "--cacheinfo", f"100644,{blob},.ai-collab/evidence/{rel}")
+    tree = run("write-tree")
+    c = run("commit-tree", tree, "-p", "HEAD", "-m", "evidence only")
+    _git(repo, "update-ref", "HEAD", c)
+    return c
+
+
+def test_r375_4b05_evidence_publish_during_gate_keeps_result(tmp_path, monkeypatch):
+    """4b0506f1 P0: 회귀 실행 중 증거만 게시(HEAD 이동)해도 시험 트리·HEAD 는 고정 · 결과 정본 복사 · 커밋 훅 코드 지문 유지 ·
+    반례: 같은 시간에 코드가 다시 스테이징되면 복사 안 함 (종료 4)."""
+    monkeypatch.setattr(gi, "worktree_path", lambda repo: tmp_path / "wt")
+    repo = _repo(tmp_path)
+    tested_tree, tested_head = _git(repo, "write-tree"), _git(repo, "rev-parse", "HEAD")
+    calls = []
+    moved = {}
+    rc = gi.run(repo, _fake("pass", 0, calls, before=lambda: moved.setdefault("c", _evidence_only_commit(repo))))
+    assert rc == 0 and len(calls) == 1
+    assert _git(repo, "rev-parse", "HEAD") == moved["c"] != tested_head            # main 은 증거 커밋으로 이동
+    assert _git(repo, "write-tree") == tested_tree                                 # 메인 인덱스(코드 후보) 그대로
+    res = json.loads((repo / gi.GATE_REL).read_text(encoding="utf-8"))
+    assert res["tree"] == tested_tree and res["isolated"]["head"] == tested_head   # 결과는 시험한 트리·HEAD 귀속
+    assert _git(tmp_path / "wt", "rev-parse", "HEAD") == tested_head               # 격리 폴더 HEAD 는 영향 없음
+    (repo / gi.GATE_REL).unlink()
+    (tmp_path / "b").mkdir()
+    repo2 = _repo(tmp_path / "b")
+    monkeypatch.setattr(gi, "worktree_path", lambda repo: tmp_path / "wt2")
+
+    def restage_code():
+        _evidence_only_commit(repo2)
+        (repo2 / "a.py").write_text("x = 9\n", encoding="utf-8")
+        _git(repo2, "add", "a.py")
+    assert gi.run(repo2, _fake("pass", 0, [], before=restage_code)) == 4           # 코드 바뀜 = 정본 복사 안 함
+    assert not (repo2 / gi.GATE_REL).exists()

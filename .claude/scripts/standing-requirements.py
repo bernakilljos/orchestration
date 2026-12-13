@@ -156,9 +156,14 @@ def resolve_setting(key: str) -> dict:
             ent["status"] = "missing"
         else:
             try:
-                d = json.loads(p.read_text(encoding="utf-8"))
+                d = json.loads(p.read_text(encoding="utf-8-sig"))
                 if not isinstance(d, dict):
                     raise ValueError("객체 아님")
+            except UnicodeDecodeError as e:  # R375: strict UTF-8 — 손상·잘못된 인코딩 명시
+                ent["status"] = "invalid"
+                out["errors"].append(f"{scope} 설정 파일 인코딩 오류({type(e).__name__}) — 그 아래 값은 실제 적용과 다를 수 있음")
+                out["chain"].append(ent)
+                continue
             except Exception as e:  # noqa: BLE001
                 ent["status"] = "invalid"
                 out["errors"].append(f"{scope} 설정 손상({type(e).__name__}) — 그 아래 값은 실제 적용과 다를 수 있음")
@@ -233,6 +238,9 @@ def _verify(r: dict) -> "str":
     기존 verify_pattern 없으면 True 자동 반환 — gate 무력화 결함.
     이제 3-state 반환: 'PASS' / 'FAIL' / 'UNKNOWN'.
     UNKNOWN 은 gate 에서 PASS 로 간주 X · 수동 검증 요구 flag 로 처리.
+
+    R375 f9a2bb9b (12-14): strict UTF-8 디코딩. errors="ignore" 로 손상 바이트 조용히 삭제 금지 →
+    UnicodeDecodeError 는 UNKNOWN (파일 손상·잘못된 인코딩 = 판정 불가).
     """
     if r.get("judge") == "human":
         return "HUMAN"
@@ -251,7 +259,9 @@ def _verify(r: dict) -> "str":
     except OSError:
         return "UNKNOWN"                               # 접근 거부·잠금 등 = 판정 불가 (PASS·FAIL 아님)
     try:
-        return "PASS" if pat in p.read_text(encoding="utf-8", errors="ignore") else "FAIL"
+        return "PASS" if pat in p.read_text(encoding="utf-8-sig") else "FAIL"
+    except UnicodeDecodeError:
+        return "UNKNOWN"                               # 파일 손상·잘못된 인코딩 = 판정 불가
     except OSError:
         return "UNKNOWN"
 
@@ -543,7 +553,7 @@ def main() -> int:
     if args.op == "effective":
         r = resolve_setting(args.key)
         r["value"] = mask_setting(args.key, r["value"])
-        r["note"] = "파일 기반 후보 판정 — 명령줄 인자·환경 변수·관리형 다른 출처·설정별 병합 규칙은 미반영 (실제 Claude 적용값과 다를 수 있음)"
+        r["note"] = "파일 기반 판정 — 명령줄 인자·환경 변수·관리형 정책·설정별 병합 규칙은 미측정 (CLI 실제 적용값 = 미측정)"
         print(json.dumps(r, ensure_ascii=False, indent=1))
         return 0
     if args.op == "add":

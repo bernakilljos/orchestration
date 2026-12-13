@@ -24,7 +24,12 @@ def repo(tmp_path, monkeypatch):
 
 
 def test_three_by_default_and_serial_when_not_safe(repo, monkeypatch):
+    # 12-14 사용자 «쓰레드도 80프로까지» (6f5c90de): 기본 = 고정 3 이 아니라 CPU 동적 예산 (_gate_cpu_budget) — 예산 값을 고정해 나머지 규칙 검증
+    monkeypatch.setattr(iv, "_gate_cpu_budget", lambda: (3, "시험 고정"))
     assert iv._gate_workers(repo, ["tests"]) == 3
+    monkeypatch.setattr(iv, "_gate_cpu_budget", lambda: (7, "시험 고정"))
+    assert iv._gate_workers(repo, ["tests"]) == 7                               # 기본 = 동적 예산 그대로
+    monkeypatch.setattr(iv, "_gate_cpu_budget", lambda: (3, "시험 고정"))
     assert iv._gate_workers(repo, ["tests/test_f1.py"]) == 0                    # 작은 묶음
     for v, want in (("0", 0), ("1", 0), ("2", 2), ("abc", 3), ("-4", 0), ("99", 4)):
         monkeypatch.setenv("ORCA_GATE_WORKERS", v)

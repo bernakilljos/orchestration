@@ -104,10 +104,16 @@ class BrowserErrorCapture:
 
     def _on_request_failed(self, request) -> None:
         """Handle failed network request."""
+        failure = getattr(request, "failure", None)
+        if isinstance(failure, dict):
+            reason = failure.get("errorText", "unknown")
+        else:
+            reason = str(failure) if failure else "unknown"
+
         self.network_fails.append({
             "url": request.url,
             "method": request.method,
-            "reason": getattr(request, "failure", {}).get("errorText", "unknown"),
+            "reason": reason,
             "timestamp": datetime.now().isoformat()
         })
 

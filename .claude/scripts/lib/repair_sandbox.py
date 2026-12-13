@@ -259,43 +259,95 @@ def agent_counts_by_memory(kind: str = "multiagent", cm: Optional[dict] = None, 
 
 
 def _volume_key(p: Path) -> str:
-    """경로가 속한 볼륨 식별 (드라이브 문자·개수 하드코딩 X) — Windows = 드라이브/UNC 루트 · 그 밖 = st_dev · 못 읽으면 경로 자체."""
+    """경로가 속한 볼륨 식별 — Windows = mount point (GetVolumePathNameW) · POSIX = st_dev · unknown."""
     try:
         rp = p.resolve()
     except OSError:
         rp = p
-    drv = os.path.splitdrive(str(rp))[0]
-    if drv:
-        return drv.upper()
+
+    # Windows: GetVolumePathNameW 로 실제 mount point 찾기 (같은 드라이브 내 다른 볼륨 구분)
+    if os.name == "nt":
+        try:
+            import ctypes
+            # 존재하는 경로까지 올라가기 (비존재 경로 허용)
+            q = rp
+            while not q.exists() and q != q.parent:
+                q = q.parent
+            path_str = str(q)
+            buf_size = 512
+            buf = ctypes.create_unicode_buffer(buf_size)
+            ret = ctypes.windll.kernel32.GetVolumePathNameW(
+                ctypes.c_wchar_p(path_str),
+                ctypes.byref(buf),
+                buf_size
+            )
+            if ret:
+                mount_point = buf.value.rstrip("\\").upper()
+                if mount_point:
+                    return mount_point
+        except Exception:  # noqa: BLE001
+            pass
+        # fallback: splitdrive (mount point 미지원 환경)
+        drv = os.path.splitdrive(str(rp))[0]
+        if drv:
+            return drv.upper()
+
+    # POSIX: st_dev (file system device number)
     try:
         q = rp
         while not q.exists() and q != q.parent:
             q = q.parent
         return f"dev:{os.stat(q).st_dev}"
     except OSError:
-        return str(rp)
+        pass
+
+    return "unknown"
 
 
-def volume_guard(paths=None, est_write_bytes: int = 0, pol: Optional[dict] = None, usage=None) -> dict:
+def volume_guard(paths=None, write_paths: Optional[dict] = None, est_write_bytes: int = 0, pol: Optional[dict] = None, usage=None) -> dict:
     """R375 7d3f2f6a (12-13): 병렬도·쓰기 작업 조절용 볼륨 여유 — 실제 작업 폴더·임시 폴더·증거·로그·DB·시험 출력 경로가 속한 볼륨을
     동적으로 찾아 볼륨마다 가용 바이트·사용률 · 기준 = 정책 min_free_gb(기존) + 예상 쓰기량 · 조회 실패 = unknown (ok 로 세지 않음).
-    반환: {"volumes": [{volume, paths, free_gb, used_percent, status: ok|low|unknown, why}], "write_ok": bool|None, "reason"}
+    write_paths: 경로→예상쓰기바이트 dict (path→int) · None 이면 est_write_bytes 를 모든 path 에 적용 (backward compat).
+    반환: {"volumes": [{volume, paths, free_gb, used_percent, expected_write_gb, status: ok|low|unknown, why}], "write_ok": bool|None, "reason"}
     write_ok = 모두 ok → True · 하나라도 low → False (그 볼륨 쓰기·대형 시험 보류 · 읽기 전용은 계속) · low 없이 unknown 있음 → None."""
     pol = _policy() if pol is None else pol
     usage = usage or shutil.disk_usage
+    if paths is None and write_paths:
+        paths = list(write_paths)                      # 쓰기 경로만 받으면 그 경로들의 볼륨을 본다
     if paths is None:
         paths = [ROOT, Path(tempfile.gettempdir()), ROOT / ".claude" / "state", ROOT / ".claude" / "logs",
                  ROOT / ".ai-collab" / "evidence", SANDBOX_ROOT]
+
+    # 정책 검증: min_free_gb 는 양수 유한값이어야 함 (NaN·negative·non-numeric → unknown)
+    min_free = None
     try:
-        min_free = float(pol.get("min_free_gb", 10)) * 1024 ** 3
+        import math
+        val = float(pol.get("min_free_gb", 10))
+        if math.isfinite(val) and val >= 0:
+            min_free = val * 1024 ** 3
     except (TypeError, ValueError):
-        min_free = None
+        pass
+
+    # 볼륨별 경로 그룹화 + 예상 쓰기량 집계
+    write_paths = write_paths or {}
     groups: dict = {}
+    volume_writes: dict = {}
     for p in paths:
-        groups.setdefault(_volume_key(Path(p)), []).append(str(p))
+        p_str = "" if p is None else str(p)
+        vk = _volume_key(Path(p_str)) if p_str.strip() else "unknown"   # 빈 경로 = 현재 폴더로 추측하지 않음
+        groups.setdefault(vk, []).append(p_str)
+        # 각 path 의 예상 쓰기량 (write_paths 있으면 그것, 없으면 est_write_bytes)
+        est = write_paths.get(p_str, est_write_bytes) if write_paths else est_write_bytes
+        volume_writes[vk] = volume_writes.get(vk, 0) + max(0, int(est))
+
     vols = []
     for vk, ps in groups.items():
         ent = {"volume": vk, "paths": ps}
+        if vk == "unknown" or not all(str(x).strip() for x in ps):
+            ent.update(status="unknown", why="빈 경로 또는 볼륨 식별 실패")
+            vols.append(ent)
+            continue
+        est_vol = volume_writes.get(vk, 0)
         try:
             q = Path(ps[0])
             while not q.exists() and q != q.parent:
@@ -304,11 +356,12 @@ def volume_guard(paths=None, est_write_bytes: int = 0, pol: Optional[dict] = Non
             free, total = int(u.free), int(u.total)
             if total <= 0:
                 raise ValueError("용량 0")
-            ent.update(free_gb=round(free / 1024 ** 3, 2), used_percent=round(100 * (total - free) / total, 1))
+            ent.update(free_gb=round(free / 1024 ** 3, 2), used_percent=round(100 * (total - free) / total, 1),
+                       expected_write_gb=round(est_vol / 1024 ** 3, 2))
             if min_free is None:
                 ent.update(status="unknown", why="정책 min_free_gb 형식 오류")
-            elif free - max(0, int(est_write_bytes)) < min_free:
-                ent.update(status="low", why=f"가용 {ent['free_gb']}GB - 예상 쓰기 {round(est_write_bytes / 1024 ** 3, 2)}GB < 최소 {min_free / 1024 ** 3:g}GB")
+            elif free - est_vol < min_free:
+                ent.update(status="low", why=f"가용 {ent['free_gb']}GB - 예상 쓰기 {ent['expected_write_gb']}GB < 최소 {min_free / 1024 ** 3:g}GB")
             else:
                 ent.update(status="ok", why="")
         except (OSError, ValueError, AttributeError) as e:
@@ -1085,13 +1138,20 @@ def create(goal_id: str, base_ref: str = "HEAD") -> dict:
     with _reservation_lock():
         res = _live_reservations()
         reserved = sum(r["bytes"] for r in res.values())
-        free = shutil.disk_usage(str(SANDBOX_ROOT)).free
-        min_free = float(os.environ.get("REPAIR_SANDBOX_MIN_FREE_GB", pol.get("min_free_gb", 10))) * 1024 ** 3
+        # R375 7d3f 2차 (ebd05f41): 쓰기 admission = volume_guard (실제 볼륨 · 예상 쓰기량 = 예약 + 이번 예상 · 조회 실패 UNKNOWN = 생성 대기)
+        min_free_gb = os.environ.get("REPAIR_SANDBOX_MIN_FREE_GB", pol.get("min_free_gb", 10))
+        vg = volume_guard(write_paths={str(SANDBOX_ROOT): reserved + est}, pol=dict(pol, min_free_gb=min_free_gb))
+        v0 = (vg["volumes"] or [{}])[0]
+        if vg["write_ok"] is None:
+            return {"ok": False, "retryable": True, "volume": vg, "estimate_gb": round(est / 1024 ** 3, 2),
+                    "reason": f"볼륨 상태 미측정(UNKNOWN): {vg['reason']} · 쓰기(sandbox 생성) 대기 · 읽기 전용 작업은 계속"}
+        free = int(float(v0.get("free_gb", 0)) * 1024 ** 3)
+        min_free = float(min_free_gb) * 1024 ** 3
         active = sum(int(e.get("est_bytes") or 0) for e in _load_state().values()
                      if e.get("status") == "active" and Path(e.get("path", "")).exists())
         cap = float(os.environ.get("REPAIR_SANDBOX_MAX_TOTAL_GB", pol.get("max_total_active_gb", 20))) * 1024 ** 3
         gb = lambda b: round(b / 1024 ** 3, 2)
-        if free - reserved - est < min_free:
+        if vg["write_ok"] is False:
             return {"ok": False, "retryable": True, "free_gb": gb(free), "reserved_gb": gb(reserved),
                     "estimate_gb": gb(est), "reason": f"디스크 부족: 여유 {gb(free)}GB - 예약 {gb(reserved)}GB "
                                                       f"- 예상 {gb(est)}GB < 최소 {gb(min_free)}GB · 생성 대기"}
