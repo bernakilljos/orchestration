@@ -1625,8 +1625,13 @@ def _claimed_by_other(st: dict, cid: str, sid: str) -> bool:
     # 4de34d67-1: 그 후보의 배정이 claim 뒤에 실제로 끝났으면(dispatch-end) 종료된 작업 → 후보에서 빼지 않음
     try:
         cat = datetime.fromisoformat(str((st.get("claims") or {}).get(cid) or o.get("at")))
+        gens = set()                               # 331d576a-2: claim 소유 세션이 claim 뒤 시작한 배정(generation)의 end 만 해제
         for e in _dispatch_events():
-            if e.get("cid") == cid and e.get("event") == "end" and datetime.fromisoformat(str(e.get("at"))) >= cat:
+            if e.get("cid") != cid or e.get("sid") != o["sid"]:
+                continue
+            if e.get("event") == "start" and datetime.fromisoformat(str(e.get("at"))) >= cat:
+                gens.add(e.get("gen") or "")
+            elif e.get("event") == "end" and (e.get("gen") or "") in gens:
                 return False
     except (ValueError, TypeError):
         pass
@@ -1738,29 +1743,75 @@ def cmd_hold_next(cid: str, reason: str, blocked: bool = False) -> int:
     return 0
 
 
-def _dispatch_append(ev: dict) -> None:
+def _dispatch_append(ev: dict) -> bool:
+    """기록 성공 = True · 실패 = False (R375 331d576a-1: 종전 실패에도 rc 0)."""
     ev = {"at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "sid": (os.environ.get("CLAUDE_CODE_SESSION_ID") or "")[:36], **ev}
     try:
         with open(DISPATCH_LOG, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(ev, ensure_ascii=False) + "\n")
+        return True
     except OSError as e:
         print(f"[ledger] dispatch-log 기록 실패: {type(e).__name__}", file=sys.stderr)
+        return False
 
 
-def _dispatch_events() -> list:
+class _DispatchLock:
+    """R375 331d576a-1: dispatch 확인→기록을 프로세스 사이 원자적으로 (OS 파일 잠금 · 죽으면 OS 가 해제 · 잠금 파일 삭제 X)."""
+
+    def __enter__(self):
+        import time as _t
+        self.fh = open(DISPATCH_LOG.with_name(DISPATCH_LOG.name + ".lock"), "a+b")
+        t0 = _t.time()
+        while True:
+            try:
+                if os.name == "nt":
+                    import msvcrt
+                    self.fh.seek(0)
+                    msvcrt.locking(self.fh.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(self.fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return self
+            except OSError:
+                if _t.time() - t0 > LOCK_WAIT_SEC:
+                    self.fh.close()
+                    raise LedgerError("dispatch 잠금 대기 초과 — 기록하지 않음")
+                _t.sleep(0.02)
+
+    def __exit__(self, *exc):
+        try:
+            if os.name == "nt":
+                import msvcrt
+                self.fh.seek(0)
+                msvcrt.locking(self.fh.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(self.fh.fileno(), fcntl.LOCK_UN)
+        except OSError:
+            pass
+        self.fh.close()
+        return False
+
+
+def _dispatch_events(with_bad: bool = False):
+    """이력 (깨진 줄은 건너뜀) · with_bad=True 면 (이력, 깨진 줄 수 · 읽기 실패 = -1)."""
     try:
-        lines = DISPATCH_LOG.read_text(encoding="utf-8", errors="replace").splitlines()
+        lines = DISPATCH_LOG.read_text(encoding="utf-8", errors="replace").splitlines() if DISPATCH_LOG.exists() else []
     except OSError:
-        return []
-    out = []
+        return ([], -1) if with_bad else []
+    out, bad = [], 0
     for ln in lines:
+        if not ln.strip():
+            continue
         try:
             v = json.loads(ln)
             if isinstance(v, dict) and v.get("cid"):
                 out.append(v)
+            else:
+                bad += 1
         except ValueError:
-            continue                      # 깨진 줄은 건너뜀 (나머지 이력 보존)
-    return out
+            bad += 1                      # 깨진 줄은 건너뜀 (나머지 이력 보존)
+    return (out, bad) if with_bad else out
 
 
 def dispatch_running(events: list | None = None, now: float | None = None) -> dict:
@@ -1784,11 +1835,13 @@ def dispatch_running(events: list | None = None, now: float | None = None) -> di
     return out
 
 
-def _review_commit_ts(rid: str) -> float:
-    """요청 검토 파일(.ai-collab/reviews/<rid>.md)의 마지막 커밋 시각 (epoch) · 모름 = 0 (= 판정 대기 판단 안 함)."""
+def _review_commit_ts(rid: str, key: str = "") -> float:
+    """요청 검토 파일(.ai-collab/reviews/<rid>.md)의 마지막 커밋 시각 (epoch) · key 가 있으면 그 후보 판정 식별자(key 앞 8자)가
+    들어간 줄이 바뀐 마지막 커밋 (다른 후보 판정이 와도 이 후보 판정 대기는 유지 · 331d576a-1) · 모름 = 0."""
     import subprocess
     try:
-        r = subprocess.run(["git", "-C", str(ROOT), "log", "-1", "--format=%ct", "--", f".ai-collab/reviews/{rid}.md"],
+        g = ["-G", re.escape(key[:8])] if key else []
+        r = subprocess.run(["git", "-C", str(ROOT), "log", "-1", "--format=%ct", *g, "--", f".ai-collab/reviews/{rid}.md"],
                            capture_output=True, text=True, timeout=15)
         return float(r.stdout.strip() or 0)
     except (OSError, ValueError, subprocess.SubprocessError):
@@ -1807,43 +1860,85 @@ def dispatch_review_wait(events: list | None = None) -> set:
         if e.get("event") != "end" or e.get("result") != "done":
             continue
         rid = re.split(r"[@#]", cid)[0]
-        rts.setdefault(rid, _review_commit_ts(rid))
+        key = re.split(r"[@#]", cid, 1)[1] if re.search(r"[@#]", cid) else ""
+        rts.setdefault(cid, _review_commit_ts(rid, key))     # 331d576a-1: 그 후보 판정 식별자가 바뀐 마지막 검토 커밋
         try:
-            if rts[rid] and datetime.fromisoformat(str(e["at"])).timestamp() > rts[rid]:
+            if rts[cid] and datetime.fromisoformat(str(e["at"])).timestamp() > rts[cid]:
                 out.add(cid)
         except (ValueError, TypeError, KeyError):
             continue
     return out
 
 
-def cmd_dispatch(op: str, cid: str, agent: str = "", lane: str = "", result: str = "", evidence: str = "") -> int:
+def cmd_dispatch(op: str, cid: str, agent: str = "", lane: str = "", result: str = "", evidence: str = "", token: str = "") -> int:
+    try:
+        with _DispatchLock():
+            return _cmd_dispatch_locked(op, cid, agent, lane, result, evidence, token)
+    except (LedgerError, OSError) as e:
+        print(f"[ledger] dispatch 잠금 실패 — 기록 안 함: {e}", file=sys.stderr)
+        return 1
+
+
+def _cmd_dispatch_locked(op: str, cid: str, agent: str, lane: str, result: str, evidence: str, token: str) -> int:
     """a79db046: 실제 실행 기록 — dispatch-start (배정·시작 ACK · 중복 배정 거부 rc 3) · dispatch-beat (heartbeat) ·
     dispatch-end --result done|failed|cancelled --evidence (완료·실패·취소 · 근거 필수). 안내 출력은 실행이 아니다."""
     if not re.fullmatch(r"R\d+[@#]\w+", cid or ""):
         print("[ledger] dispatch 거부 — 후보 ID(R<n>@<key>) 형식", file=sys.stderr)
         return 2
-    run = dispatch_running()
+    evs, bad = _dispatch_events(with_bad=True)
+    run = dispatch_running(evs)
+    sid = (os.environ.get("CLAUDE_CODE_SESSION_ID") or "")[:36]
     if op == "start":
         if not agent.strip():
             print("[ledger] dispatch-start 거부 — --agent(실행 주체) 필수", file=sys.stderr)
             return 2
+        if bad:                                     # 331d576a-1: 손상·읽기 실패 = 열린 배정 UNKNOWN → 중복 가능성 → 신규 배정 X
+            print(f"[ledger] [UNKNOWN] dispatch-log 손상 {bad}줄 — 열린 배정 판정 불가 · 신규 배정 거부 ({DISPATCH_LOG})", file=sys.stderr)
+            return 4
         if cid in run:
             print(f"[ledger] {cid} 이미 배정됨({run[cid].get('agent')}) — 중복 배정 거부", file=sys.stderr)
             return 3
-        _dispatch_append({"event": "start", "cid": cid, "agent": agent.strip()[:120], "lane": lane or "dev"})
-    elif op == "beat":
-        if cid not in run:
-            print(f"[ledger] {cid} 열린 배정 없음 — beat 거부 (만료면 dispatch-start 로 재배정)", file=sys.stderr)
-            return 3
-        _dispatch_append({"event": "beat", "cid": cid, "agent": run[cid].get("agent"), "lane": run[cid].get("lane")})
-    else:
-        if result not in ("done", "failed", "cancelled") or len(evidence.strip()) < 8:
-            print("[ledger] dispatch-end 거부 — --result done|failed|cancelled · --evidence 8자 이상", file=sys.stderr)
-            return 2
-        _dispatch_append({"event": "end", "cid": cid, "result": result, "evidence": evidence.strip()[:300],
-                          "agent": (run.get(cid) or {}).get("agent")})
+        if (lane or "dev") != "read":               # 331d576a-3: 실제 고비용 배정 admission (읽기 lane 은 허용)
+            ms, us = _memory_state(), _usage_state()   # 같은 snapshot 을 이 판정에 한 번만
+            if ms != "normal" or us != "normal":
+                print(f"[ledger] {cid} 고비용 신규 배정 거부 — 메모리 {ms} · 사용량 {us} (UNKNOWN 은 여유 아님 · 재측정 또는 --lane read)",
+                      file=sys.stderr)
+                return 5
+        import uuid
+        gen = uuid.uuid4().hex[:12]                 # fencing token (generation) — beat/end 는 이 배정의 소유자만
+        if not _dispatch_append({"event": "start", "cid": cid, "agent": agent.strip()[:120], "lane": lane or "dev", "gen": gen}):
+            return 1
+        print(f"[ledger] dispatch-start {cid} 기록 · token {gen}")
+        return 0
+    if op != "beat" and (result not in ("done", "failed", "cancelled") or len(evidence.strip()) < 8):
+        print("[ledger] dispatch-end 거부 — --result done|failed|cancelled · --evidence 8자 이상", file=sys.stderr)
+        return 2
+    if cid not in run:                              # 331d576a-1: 만료·이미 끝난 배정의 늦은 end/beat 거부 (stale)
+        print(f"[ledger] {cid} 열린 배정 없음 — {op} 거부 (만료면 dispatch-start 로 재배정)", file=sys.stderr)
+        return 3
+    own = run[cid]
+    if own.get("sid") != sid and not (token and token == own.get("gen")):
+        print(f"[ledger] {cid} 소유권 불일치 — 다른 세션 배정({own.get('agent')}) · --token 없이 {op} 거부", file=sys.stderr)
+        return 3
+    base = {"cid": cid, "agent": own.get("agent"), "lane": own.get("lane"), "gen": own.get("gen") or ""}
+    ok = _dispatch_append({"event": "beat", **base} if op == "beat" else
+                          {"event": "end", **base, "result": result, "evidence": evidence.strip()[:300]})
+    if not ok:
+        return 1
     print(f"[ledger] dispatch-{op} {cid} 기록")
     return 0
+
+
+def _valid_done_count(events: list | None = None) -> int:
+    """331d576a-6: 진척 = 유효한 고유 배정 완료 수 — 같은 세션이 연 배정(start gen)의 첫 end done 만 (중복·무권한·stale end 제외)."""
+    starts, done = {}, set()
+    for e in events if events is not None else _dispatch_events():
+        g = e.get("gen") or ""
+        if e.get("event") == "start" and g:
+            starts[(e.get("cid"), g)] = e.get("sid")
+        elif e.get("event") == "end" and e.get("result") == "done" and g and starts.get((e.get("cid"), g)) == e.get("sid"):
+            done.add((e.get("cid"), g))
+    return len(done)
 
 
 def cmd_lanes() -> int:
@@ -1934,7 +2029,7 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
         return ""
     import hashlib as _hl
     # 4de34d67-6: 진척 = 완료 항목·기준 상태·배정 «완료(end done)» 수 — claim·heartbeat 변경만으로는 진척 아님 (종전 claims 포함)
-    _done_n = sum(1 for e in _dispatch_events() if e.get("event") == "end" and e.get("result") == "done")
+    _done_n = _valid_done_count()
     mark = _hl.sha256(json.dumps([sorted(st.get("review_items_done") or {}), st.get("review_items_criteria"), _done_n],
                                  sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
     f, seen = _auto_file(sid), _auto_read(sid)
@@ -1949,7 +2044,8 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
     if n >= GATE_LOOP_MAX:
         return ""
     try:
-        f.write_text(json.dumps({"mark": mark, "count": n + 1, "held": held}, ensure_ascii=False), encoding="utf-8")
+        # 사용자 실측(12-14): 종전 3키만 다시 써 hold_count(보류 상한 근거)가 사라짐 → 보류 상한 우회 · 다른 키 보존
+        f.write_text(json.dumps({**seen, "mark": mark, "count": n + 1, "held": held}, ensure_ascii=False), encoding="utf-8")
     except OSError:
         return ""          # 횟수를 못 남기면 무한 반복 위험 → 막지 않음
     why = "회귀 시험이 도는 중" if gate_bg else "기다리는 일이 있지만"
@@ -2130,6 +2226,7 @@ def main() -> int:
         _p.add_argument("--lane", default="")
         _p.add_argument("--result", default="")
         _p.add_argument("--evidence", default="")
+        _p.add_argument("--token", default="")      # 331d576a-1: 다른 세션이 이어받을 때 start token
     sub.add_parser("lanes")
 
     p_batch = sub.add_parser("add-batch")
@@ -2209,7 +2306,7 @@ def _dispatch(ap, args) -> int:
     if args.op == "hold-next":
         return cmd_hold_next(args.cid, args.reason, args.blocked)
     if args.op in ("dispatch-start", "dispatch-beat", "dispatch-end"):
-        return cmd_dispatch(args.op.split("-", 1)[1], args.cid, args.agent, args.lane, args.result, args.evidence)
+        return cmd_dispatch(args.op.split("-", 1)[1], args.cid, args.agent, args.lane, args.result, args.evidence, args.token)
     if args.op == "lanes":
         return cmd_lanes()
     if args.op == "add-batch":

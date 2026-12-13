@@ -24,6 +24,9 @@ def rl(tmp_path, monkeypatch):
     monkeypatch.setattr(m, "DISPATCH_LOG", tmp_path / "dispatch-log.jsonl")
     monkeypatch.setattr(m, "_auto_file", lambda sid: tmp_path / f"auto-{sid}.json")
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "sess-test-a79d")
+    m._real_memory_state, m._real_usage_state = m._memory_state, m._usage_state      # 3분류 함수 자체 시험용
+    monkeypatch.setattr(m, "_memory_state", lambda: "normal")
+    monkeypatch.setattr(m, "_usage_state", lambda: "normal")
     return m
 
 
@@ -55,7 +58,9 @@ def test_expired_dispatch_is_not_running_and_can_restart(rl):
     old = (datetime.now(timezone.utc) - timedelta(minutes=rl.BG_MAX_MIN + 5)).isoformat(timespec="seconds")
     rl.DISPATCH_LOG.write_text(json.dumps({"at": old, "event": "start", "cid": cid, "agent": "x"}) + "\n{broken\n", encoding="utf-8")
     assert cid not in rl.dispatch_running()                                      # 만료 = 복구 대상 · 깨진 줄은 건너뜀
-    assert rl.cmd_dispatch("start", cid, agent="subagent:retry") == 0
+    assert rl.cmd_dispatch("start", cid, agent="subagent:retry") == 4            # 331d576a-1: 손상 줄 = 열린 배정 UNKNOWN → 신규 거부
+    rl.DISPATCH_LOG.write_text(json.dumps({"at": old, "event": "start", "cid": cid, "agent": "x"}) + "\n", encoding="utf-8")
+    assert rl.cmd_dispatch("start", cid, agent="subagent:retry") == 0            # 만료 = 재배정 가능
 
 
 def test_lanes_counts_and_waits(rl, tmp_path):
@@ -104,7 +109,17 @@ def test_4de3_1_finished_dispatch_releases_claim(rl):
     assert rl._claimed_by_other(st, cid, "sess-test-a79d") is True           # 최근 claim = 다른 세션 소유
     rl.cmd_dispatch("start", cid, agent="subagent:x")
     rl.cmd_dispatch("end", cid, result="done", evidence="끝난 작업 근거 기록")
-    assert rl._claimed_by_other(st, cid, "sess-test-a79d") is False          # 실제 종료 = 후보 복귀
+    assert rl._claimed_by_other(st, cid, "sess-test-a79d") is True           # 331d576a-2: 다른 세션의 end 는 남의 claim 해제 X
+
+
+def test_4de3_1_owner_end_releases_claim(rl, monkeypatch):
+    cid = "R375@dddddddddddddd01"
+    at = (datetime.now(timezone.utc) - timedelta(seconds=5)).isoformat(timespec="seconds")
+    st = _st_claim(cid, "other-session-xyz", at)
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "other-session-xyz")      # claim 소유 세션이 시작·종료
+    assert rl.cmd_dispatch("start", cid, agent="subagent:x") == 0
+    assert rl.cmd_dispatch("end", cid, result="done", evidence="끝난 작업 근거 기록") == 0
+    assert rl._claimed_by_other(st, cid, "sess-test-a79d") is False          # 소유자의 같은 generation 종료 = 후보 복귀
 
 
 def test_4de3_1_lookup_failure_keeps_ownership(rl, monkeypatch):
@@ -125,7 +140,7 @@ def test_4de3_2_memory_tri_state(rl, monkeypatch, level, expect):
     import types
     fake = types.SimpleNamespace(memory_admission=lambda: {"level": level})
     monkeypatch.setitem(sys.modules, "repair_sandbox", fake)
-    assert rl._memory_state() == expect
+    assert rl._real_memory_state() == expect
 
 
 def test_4de3_2_memory_exception_is_unknown(rl, monkeypatch):
@@ -134,7 +149,7 @@ def test_4de3_2_memory_exception_is_unknown(rl, monkeypatch):
     def boom():
         raise RuntimeError("x")
     monkeypatch.setitem(sys.modules, "repair_sandbox", types.SimpleNamespace(memory_admission=boom))
-    assert rl._memory_state() == "unknown" and rl._memory_blocked() is False
+    assert rl._real_memory_state() == "unknown" and rl._memory_blocked() is False
 
 
 def test_4de3_3_usage_stale_or_error_is_unknown(rl, monkeypatch, tmp_path):
@@ -146,11 +161,11 @@ def test_4de3_3_usage_stale_or_error_is_unknown(rl, monkeypatch, tmp_path):
     _os.utime(cache, (old, old))
     fake = types.SimpleNamespace(RATE_CACHE=cache, read_usage=lambda: {}, level_of=lambda u: (2, ""))
     monkeypatch.setitem(sys.modules, "usage_offload", fake)
-    assert rl._usage_state() == "unknown"                                    # 오래된 캐시 = 여유 아님 (종전 False=여유)
+    assert rl._real_usage_state() == "unknown"                                    # 오래된 캐시 = 여유 아님 (종전 False=여유)
     _os.utime(cache, None)
-    assert rl._usage_state() == "exhausted"
+    assert rl._real_usage_state() == "exhausted"
     fake.level_of = lambda u: (_ for _ in ()).throw(ValueError("bad"))
-    assert rl._usage_state() == "unknown"
+    assert rl._real_usage_state() == "unknown"
 
 
 def test_4de3_2_unknown_resources_restrict_guidance(rl, tmp_path, monkeypatch):
@@ -199,10 +214,87 @@ def test_done_dispatch_after_last_review_is_review_wait_not_reoffered(rl, tmp_pa
     rl.cmd_dispatch("start", f"R375@{keys[0]}", agent="main")
     rl.cmd_dispatch("end", f"R375@{keys[0]}", result="done", evidence="실측 증거 게시 완료")
     review_ts = {"v": datetime.now(timezone.utc).timestamp() - 3600}
-    monkeypatch.setattr(rl, "_review_commit_ts", lambda rid: review_ts["v"])
+    monkeypatch.setattr(rl, "_review_commit_ts", lambda rid, key="": review_ts["v"])
     payload = {"session_id": "sess-test-a79d", "hook_event_name": "Stop",
                "background_tasks": [{"status": "running", "command": "python -X utf8 .claude/scripts/gate-isolated.py"}]}
     msg = rl.independent_next(payload, data={"requests": []})
     assert f"R375@{keys[0]}" not in msg and keys[1][:4] in msg
     review_ts["v"] = datetime.now(timezone.utc).timestamp() + 60          # 새 검토 도착 = 다시 후보
     assert f"R375@{keys[0]}" not in rl.dispatch_review_wait()
+
+
+# ---- 331d576a 판정 1·6 반례 ----
+
+def _start_worker(args):
+    path, log, cid, i, q = args
+    import importlib.util as iu
+    spec = iu.spec_from_file_location(f"rl_p{i}", path)
+    m = iu.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    m.DISPATCH_LOG = Path(log)
+    q.wait()
+    return m.cmd_dispatch("start", cid, agent=f"proc{i}", lane="read")   # 자식 프로세스는 실제 자원 판정 → admission 무관 lane
+
+
+def test_concurrent_start_only_one_wins(rl, tmp_path):
+    """실제 동시 프로세스 barrier — 확인→기록이 원자적이면 rc 0 은 정확히 1개, 나머지 3 (중복 배정)."""
+    import multiprocessing as mp
+    cid = "R375@c0c0c0c0c0c0c0c0"
+    with mp.Manager() as mgr:
+        bar = mgr.Barrier(6)
+        with mp.Pool(6) as pool:
+            rcs = pool.map(_start_worker, [(str(SCRIPT), str(rl.DISPATCH_LOG), cid, i, bar) for i in range(6)])
+    assert sorted(rcs) == [0, 3, 3, 3, 3, 3], rcs
+    starts = [json.loads(x) for x in rl.DISPATCH_LOG.read_text(encoding="utf-8").splitlines()]
+    assert len(starts) == 1 and starts[0]["gen"]
+
+
+def test_stale_and_foreign_end_rejected_token_allows(rl, monkeypatch):
+    cid = "R375@5ta1e5ta1e5ta1e0"
+    assert rl.cmd_dispatch("end", cid, result="done", evidence="열린 배정 없는 늦은 end") == 3      # stale end
+    assert rl.cmd_dispatch("start", cid, agent="main") == 0
+    gen = json.loads(rl.DISPATCH_LOG.read_text(encoding="utf-8").splitlines()[-1])["gen"]
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "intruder-session")
+    assert rl.cmd_dispatch("beat", cid) == 3                                      # 다른 세션 = 소유권 불일치
+    assert rl.cmd_dispatch("end", cid, result="done", evidence="다른 세션 종료 시도") == 3
+    assert rl.cmd_dispatch("end", cid, result="done", evidence="token 으로 인수 종료", token=gen) == 0
+    assert rl.cmd_dispatch("end", cid, result="done", evidence="중복 end 시도 기록") == 3              # 이미 끝남
+
+
+def test_append_failure_returns_nonzero(rl, monkeypatch):
+    monkeypatch.setattr(rl, "_dispatch_append", lambda ev: False)
+    assert rl.cmd_dispatch("start", "R375@fa11fa11fa11fa11", agent="main") == 1
+
+
+def test_done_count_counts_unique_valid_ends_only(rl):
+    ev = [{"event": "start", "cid": "R1@a", "gen": "g1", "sid": "s"},
+          {"event": "end", "cid": "R1@a", "gen": "g1", "sid": "s", "result": "done"},
+          {"event": "end", "cid": "R1@a", "gen": "g1", "sid": "s", "result": "done"},      # 중복
+          {"event": "end", "cid": "R1@a", "gen": "g1", "sid": "x", "result": "done"},      # 무권한
+          {"event": "end", "cid": "R1@b", "gen": "", "sid": "s", "result": "done"},        # start 없는 stale
+          {"event": "end", "cid": "R1@c", "gen": "zz", "sid": "s", "result": "done"}]      # 모르는 generation
+    assert rl._valid_done_count(ev) == 1
+
+
+@pytest.mark.parametrize("ms,us", [("unknown", "normal"), ("blocked", "normal"), ("normal", "unknown"), ("normal", "exhausted")])
+def test_start_admission_blocks_costly_on_unknown(rl, monkeypatch, ms, us):
+    """331d576a-3: UNKNOWN·blocked·exhausted = 실제 dispatch-start 거부(rc 5) · 읽기 lane 은 허용."""
+    monkeypatch.setattr(rl, "_memory_state", lambda: ms)
+    monkeypatch.setattr(rl, "_usage_state", lambda: us)
+    assert rl.cmd_dispatch("start", "R375@adad1ss10nadad00", agent="subagent:x") == 5
+    assert rl.cmd_dispatch("start", "R375@adad1ss10nadad00", agent="main", lane="read") == 0
+
+
+def test_hold_count_survives_independent_next_rewrite(rl, tmp_path):
+    """사용자 실측 결함: independent_next 가 상태 파일을 mark·count·held 만으로 다시 써 hold_count 유실 → 보류 상한 우회."""
+    cid = "R375@h01dc0un7h01dc0"
+    st = {"runnable": [{"id": cid, "text": "보류 대상"}, {"id": "R375@0th3r0th3r0th3r", "text": "다른 작업"}]}
+    (tmp_path / ".ai-collab" / "state.json").write_text(json.dumps(st), encoding="utf-8")
+    rl.LEDGER = tmp_path / ".claude" / "state" / "request-ledger.json"
+    assert rl.cmd_hold_next(cid, "게이트 부하 간섭 사유") == 0
+    assert rl.cmd_hold_next(cid, "게이트 부하 간섭 사유") == 0
+    payload = {"session_id": "sess-test-a79d", "hook_event_name": "Stop",
+               "background_tasks": [{"status": "running", "command": "python -X utf8 .claude/scripts/gate-isolated.py"}]}
+    rl.independent_next(payload, data={"requests": []})
+    assert (rl._auto_read("sess-test-a79d").get("hold_count") or {}).get(cid) == 2
+    assert rl.cmd_hold_next(cid, "게이트 부하 간섭 사유") == 3                  # 상한 유지 (종전: 유실 → 다시 허용)

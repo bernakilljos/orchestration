@@ -1294,8 +1294,15 @@ def _remote_fresh(repo: Path, remote: str = "origin") -> tuple:
         if not m:
             return False, "원격 기본 브랜치 확인 불가 (ls-remote --symref)"
         ref = f"{remote}/{m.group(1)}"
-        if subprocess.run(["git", "-C", str(repo), "rev-parse", "-q", "--verify", ref], **kw).returncode != 0:
+        loc = subprocess.run(["git", "-C", str(repo), "rev-parse", "-q", "--verify", ref], **kw)
+        if loc.returncode != 0:
             return False, f"{ref} 추적 참조 없음"
+        # 331d576a-11: fetch 뒤 원격이 또 바뀐 경합 — ls-remote 가 본 실제 원격 HEAD SHA 와 추적 ref SHA 가 같아야 최신
+        rs = re.search(r"^([0-9a-f]{40,64})\s+HEAD$", sym.stdout or "", re.M)
+        if not rs:
+            return False, "원격 HEAD SHA 확인 불가 (ls-remote)"
+        if rs.group(1) != (loc.stdout or "").strip():
+            return False, f"원격 {rs.group(1)[:8]} ≠ 받은 {ref} {(loc.stdout or '').strip()[:8]} (조회 뒤 원격 변경 · 다시 fetch 필요)"
         if subprocess.run(["git", "-C", str(repo), "merge-base", "--is-ancestor", ref, "HEAD"], **kw).returncode != 0:
             return False, f"{ref} 에 아직 받지 않은 커밋 있음 (pull 필요)"
         return True, ""

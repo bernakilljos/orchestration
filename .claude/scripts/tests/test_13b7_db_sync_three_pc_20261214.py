@@ -273,3 +273,25 @@ def test_72fb_ingest_error_is_top_level_failure(pcs):
     assert rc == 1 and "orca.db 가져오기 실패" in out.get("error", "")
     s = _sync(A, "status")[1]["last"]["export"]
     assert s["ok"] is False and s["latest"] is False
+
+
+def test_331d_fetch_then_remote_moves_is_not_latest(pcs, monkeypatch):
+    """331d576a-11: fetch 직후 다른 PC 가 push (경합) — ls-remote 원격 HEAD SHA ≠ 추적 ref SHA 면 latest False.
+    실제 경합 재현: fetch 는 그대로 두고, fetch 가 끝난 뒤 A 가 push 하도록 subprocess.run 의 fetch 직후에 끼워 넣는다."""
+    import subprocess as sp
+    A, B = pcs["A"], pcs["B"]
+    monkeypatch.setenv("ORCH_KNOWLEDGE_REMOTE_URL", str(B["remote"]))
+    assert m._remote_fresh(B["repo"]) == (True, "")
+    real = sp.run
+
+    def run(args, *a, **k):
+        r = real(args, *a, **k)
+        if "fetch" in args and str(B["repo"]) in args:                  # B 의 fetch 가 끝난 순간 A 가 새 커밋 push
+            (Path(A["repo"]) / "race.txt").write_text("x", encoding="utf-8")
+            _g("add", "race.txt", cwd=A["repo"])
+            _g("commit", "-q", "-m", "race", cwd=A["repo"])
+            _g("push", "-q", "origin", "main", cwd=A["repo"])
+        return r
+    monkeypatch.setattr(sp, "run", run)
+    ok, why = m._remote_fresh(B["repo"])
+    assert ok is False and "조회 뒤 원격 변경" in why
