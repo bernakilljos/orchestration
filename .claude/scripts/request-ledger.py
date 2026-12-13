@@ -1756,7 +1756,7 @@ def cmd_hold_next(cid: str, reason: str, blocked: bool = False) -> int:
 
 def _dispatch_append(ev: dict) -> bool:
     """기록 성공 = True · 실패 = False (R375 331d576a-1: 종전 실패에도 rc 0)."""
-    ev = {"at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "sid": (os.environ.get("CLAUDE_CODE_SESSION_ID") or "")[:36], **ev}
+    ev = {"at": datetime.now(timezone.utc).isoformat(timespec="microseconds"), "sid": (os.environ.get("CLAUDE_CODE_SESSION_ID") or "")[:36], **ev}
     try:
         with open(DISPATCH_LOG, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(ev, ensure_ascii=False) + "\n")
@@ -1863,6 +1863,9 @@ def _review_commit_ts(rid: str, key: str = "") -> float:
         return -1.0
 
 
+REVIEW_UNKNOWN: set = set()      # 마지막 dispatch_review_wait 에서 검토 시각 조회 실패한 후보
+
+
 def dispatch_review_wait(events: list | None = None) -> set:
     """판정 대기 = 마지막 배정 신호가 end done 이고 그 시각이 그 요청 검토 파일 마지막 커밋보다 뒤 (새 판정이 오면 다시 후보).
     4de34d67·a79db046: 끝난 일을 다시 안내해 같은 작업을 되풀이하던 것 (0faec 완료 직후 재안내 실측)."""
@@ -1871,6 +1874,7 @@ def dispatch_review_wait(events: list | None = None) -> set:
         if e.get("event") in ("start", "beat", "end"):
             last[e["cid"]] = e
     out, rts = set(), {}
+    REVIEW_UNKNOWN.clear()
     for cid, e in last.items():
         if e.get("event") != "end" or e.get("result") != "done":
             continue
@@ -1881,6 +1885,8 @@ def dispatch_review_wait(events: list | None = None) -> set:
             # aa1fc0d9: 요청 하위 항목(R791#1)은 검토 파일이 아직 없으면(0) 배정 완료 = 첫 판정 대기 (종전: 0 = 판단 안 함 → 끝낸 일 재안내)
             #   검토 항목(R@key)도 그 key 판정 줄이 한 번도 없으면(0) 첫 판정 대기 (조회 실패 -1 은 숨기지 않음)
             first_wait = rts[cid] == 0
+            if rts[cid] < 0:
+                REVIEW_UNKNOWN.add(cid)                        # 735d8a39-1: 조회 실패 = UNKNOWN 을 호출부(lanes)가 명시 보고
             if first_wait or (rts[cid] > 0 and datetime.fromisoformat(str(e["at"])).timestamp() > rts[cid]):
                 out.add(cid)
         except (ValueError, TypeError, KeyError):
@@ -1938,17 +1944,19 @@ def _cmd_dispatch_locked(op: str, cid: str, agent: str, lane: str, result: str, 
         print(f"[ledger] {cid} 열린 배정 없음 — {op} 거부 (만료면 dispatch-start 로 재배정)", file=sys.stderr)
         return 3
     own = run[cid]
-    # 65deb937-1: generation 필수 · 명시 token 은 불일치면 무조건 거부(같은 세션이어도) · 빈 sid 는 소유자로 인정 X
+    # 65deb937-1 · 735d8a39-1: generation 필수 · beat/end 는 그 배정 token(generation) **필수** — 같은 세션이라도 token 없이 종료하면
+    #   재배정된 새 generation 을 옛 작업의 늦은 end 가 닫을 수 있었다 · 불일치 = 거부
     if not own.get("gen"):
         print(f"[ledger] {cid} 배정 generation 없음(옛 형식) — {op} 거부 · dispatch-start 로 재배정", file=sys.stderr)
         return 3
-    if token and token != own["gen"]:
+    if not token:
+        print(f"[ledger] {cid} {op} 거부 — --token 필수 (dispatch-start 가 출력한 token · 지금 열린 배정 {own.get('agent')})",
+              file=sys.stderr)
+        return 2
+    if token != own["gen"]:
         print(f"[ledger] {cid} token 불일치 — 다른(옛) 배정의 {op} 거부", file=sys.stderr)
         return 3
-    by_token = bool(token)
-    if not by_token and (not sid or own.get("sid") != sid):
-        print(f"[ledger] {cid} 소유권 불일치(세션 {'없음' if not sid else '다름'}) — --token 없이 {op} 거부", file=sys.stderr)
-        return 3
+    by_token = own.get("sid") != sid                          # 소유 세션이 아닌 실행자(token 위임)
     base = {"cid": cid, "agent": own.get("agent"), "lane": own.get("lane"), "gen": own["gen"],
             "owner_sid": own.get("sid") or "", "by_token": by_token}           # 65deb937-2: 배정 소유자와 실행자(sid) 구분 기록
     ok = _dispatch_append({"event": "beat", **base} if op == "beat" else
@@ -2012,7 +2020,8 @@ def cmd_lanes() -> int:
     q = lambda p: round(waits[min(len(waits) - 1, int(len(waits) * p))], 1) if waits else None   # noqa: E731
     print(json.dumps({"counts": {k: len(v) for k, v in lanes.items()}, "lanes": lanes,
                       "runnable_wait_hours": {"n": len(waits), "p50": q(0.5), "p95": q(0.95), "max": round(waits[-1], 1) if waits else None},
-                      "dispatch_events": len(ev), "ended": sum(1 for e in ev if e.get("event") == "end")}, ensure_ascii=False, indent=1))
+                      "dispatch_events": len(ev), "ended": sum(1 for e in ev if e.get("event") == "end"),
+                      "review_unknown": sorted(REVIEW_UNKNOWN)}, ensure_ascii=False, indent=1))   # 735d8a39-1: 검토 시각 조회 실패 = UNKNOWN 명시
     return 0
 
 

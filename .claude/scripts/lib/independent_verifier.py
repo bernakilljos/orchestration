@@ -2187,6 +2187,26 @@ def _gate_release() -> None:
         pass
 
 
+def _gate_live_others() -> int:
+    """735d8a39-12: 예약 표를 못 믿을 때(손상) 실제 프로세스로 다른 게이트 확인 — 명령줄에 gate-isolated.py 가 있고 내 조상·나 자신이 아닌 python.
+    조회 실패 = 1 (있다고 보고 대기 · 빈 표로 초기화해 신규 실행하지 않음)."""
+    try:
+        import psutil as _ps
+        me = _ps.Process()
+        mine = {me.pid} | {p.pid for p in me.parents()}
+        n = 0
+        for p in _ps.process_iter(["pid", "cmdline"]):
+            try:
+                cl = " ".join(p.info.get("cmdline") or [])
+            except Exception:  # noqa: BLE001
+                continue
+            if p.info["pid"] not in mine and "gate-isolated.py" in cl:
+                n += 1
+        return n
+    except Exception:  # noqa: BLE001
+        return 1
+
+
 def _gate_admit_and_reserve(cwd: Path, tests: List[str]):
     """331d576a-12 · 65deb937-12: 일꾼 수 판정 + 예약을 같은 잠금 안에서 · 직렬도 1 예약 ·
     다른 예약이 예산을 다 썼으면 잠금을 풀고 대기 후 재판정 (직렬로 끼어들어 초과 X) ·
@@ -2206,7 +2226,23 @@ def _gate_admit_and_reserve(cwd: Path, tests: List[str]):
             with _GateResvLock():
                 _LAST_GATE_WORKERS.pop("wait_for_others", None)
                 w = _gate_workers(cwd, tests)
-                if not _LAST_GATE_WORKERS.get("wait_for_others"):
+                ok = not _LAST_GATE_WORKERS.get("wait_for_others")
+                if ok:
+                    # 735d8a39-12: 공통 admission — _gate_workers 의 이른 직렬 반환(파일 적음·xdist 없음·메모리 부족 등)은
+                    #   다른 예약 검사 전이라 직렬 1 이 예산을 넘길 수 있었다 → 모든 경로에서 (다른 예약 + 내 몫) ≤ 예산 확인
+                    mine = w if w else 1
+                    other, _ow = _gate_other_reserved()
+                    if other < 0:                      # 예약 표 손상 = 다른 게이트 예약 UNKNOWN → 살아 있는 게이트가 있으면 대기
+                        live = _gate_live_others()
+                        ok = live == 0
+                        if not ok:
+                            _LAST_GATE_WORKERS["why"] = f"[UNKNOWN] 예약 표 손상 + 다른 게이트 {live}개 실행 중 — 대기"
+                    elif other > 0 and not w:                  # 병렬(w≥2)은 _gate_workers 가 이미 다른 예약을 뺐음 · 직렬 경로만 추가 확인
+                        cap = max(1, int(_gate_cpu_budget()[0] or 0))
+                        ok = other + mine <= cap
+                        if not ok:
+                            _LAST_GATE_WORKERS["why"] = f"다른 게이트 예약 {other} + 내 몫 {mine} > 예산 {cap} — 대기"
+                if ok:
                     return w if _gate_reserve(w if w else 1) else None
         except (TimeoutError, OSError) as e:
             _LAST_GATE_WORKERS["why"] = f"[UNKNOWN] 예약 잠금 실패({type(e).__name__}) — 실행 안 함"

@@ -30,6 +30,16 @@ def rl(tmp_path, monkeypatch):
     return m
 
 
+def _tok(rl, cid):
+    """가장 최근 그 후보 start 의 generation token (dispatch-start 출력과 같은 값)."""
+    g = ""
+    for ln in rl.DISPATCH_LOG.read_text(encoding="utf-8").splitlines():
+        e = json.loads(ln)
+        if e.get("cid") == cid and e.get("event") == "start":
+            g = e.get("gen") or ""
+    return g
+
+
 def test_hold_cap_forces_dispatch_or_blocked(rl):
     cid = "R375@aaaaaaaaaaaaaaaa"
     assert rl.cmd_hold_next(cid, "게이트 부하 간섭 사유") == 0
@@ -45,12 +55,14 @@ def test_dispatch_start_dedup_beat_end(rl):
     assert rl.cmd_dispatch("start", cid, agent="") == 2                          # 실행 주체 없음 = 거부
     assert rl.cmd_dispatch("start", cid, agent="subagent:fuzz", lane="dev") == 0
     assert rl.cmd_dispatch("start", cid, agent="subagent:other") == 3            # 중복 배정 거부
-    assert rl.cmd_dispatch("beat", cid) == 0
+    assert rl.cmd_dispatch("beat", cid) == 2                                     # 735d8a39-1: token 필수
+    assert rl.cmd_dispatch("beat", cid, token=_tok(rl, cid)) == 0
     assert cid in rl.dispatch_running()
     assert rl.cmd_dispatch("end", cid, result="done", evidence="짧음") == 2        # 근거 8자 미만 거부
-    assert rl.cmd_dispatch("end", cid, result="done", evidence="시험 12 pass · 증거 문서") == 0
+    tk = _tok(rl, cid)
+    assert rl.cmd_dispatch("end", cid, result="done", evidence="시험 12 pass · 증거 문서", token=tk) == 0
     assert cid not in rl.dispatch_running()
-    assert rl.cmd_dispatch("beat", cid) == 3                                     # 끝난 배정에 heartbeat 거부
+    assert rl.cmd_dispatch("beat", cid, token=tk) == 3                           # 끝난 배정에 heartbeat 거부
 
 
 def test_expired_dispatch_is_not_running_and_can_restart(rl):
@@ -118,7 +130,7 @@ def test_4de3_1_owner_end_releases_claim(rl, monkeypatch):
     st = _st_claim(cid, "other-session-xyz", at)
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "other-session-xyz")      # claim 소유 세션이 시작·종료
     assert rl.cmd_dispatch("start", cid, agent="subagent:x") == 0
-    assert rl.cmd_dispatch("end", cid, result="done", evidence="끝난 작업 근거 기록") == 0
+    assert rl.cmd_dispatch("end", cid, result="done", evidence="끝난 작업 근거 기록", token=_tok(rl, cid)) == 0
     assert rl._claimed_by_other(st, cid, "sess-test-a79d") is False          # 소유자의 같은 generation 종료 = 후보 복귀
 
 
@@ -198,7 +210,7 @@ def test_4de3_6_claim_or_heartbeat_only_is_not_progress(rl, tmp_path, monkeypatc
         outs.append(rl.independent_next(payload, data={"requests": []}))
     assert all(outs[:rl.GATE_LOOP_MAX]) and outs[-1] == ""                    # 종전: claim 변경 = 진척 → 무한 재촉
     rl.cmd_dispatch("start", "R375@8888888888888888", agent="subagent:y")
-    rl.cmd_dispatch("end", "R375@8888888888888888", result="done", evidence="산물·시험 통과 근거")
+    rl.cmd_dispatch("end", "R375@8888888888888888", result="done", evidence="산물·시험 통과 근거", token=_tok(rl, "R375@8888888888888888"))
     assert rl.independent_next(payload, data={"requests": []})                # 실제 완료 = 진척 → 다시 안내
 
 
@@ -212,7 +224,7 @@ def test_done_dispatch_after_last_review_is_review_wait_not_reoffered(rl, tmp_pa
     monkeypatch.setattr(rl, "_memory_state", lambda: "normal")
     monkeypatch.setattr(rl, "_usage_state", lambda: "normal")
     rl.cmd_dispatch("start", f"R375@{keys[0]}", agent="main")
-    rl.cmd_dispatch("end", f"R375@{keys[0]}", result="done", evidence="실측 증거 게시 완료")
+    rl.cmd_dispatch("end", f"R375@{keys[0]}", result="done", evidence="실측 증거 게시 완료", token=_tok(rl, f"R375@{keys[0]}"))
     review_ts = {"v": datetime.now(timezone.utc).timestamp() - 3600}
     monkeypatch.setattr(rl, "_review_commit_ts", lambda rid, key="": review_ts["v"])
     payload = {"session_id": "sess-test-a79d", "hook_event_name": "Stop",
@@ -255,8 +267,8 @@ def test_stale_and_foreign_end_rejected_token_allows(rl, monkeypatch):
     assert rl.cmd_dispatch("start", cid, agent="main") == 0
     gen = json.loads(rl.DISPATCH_LOG.read_text(encoding="utf-8").splitlines()[-1])["gen"]
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "intruder-session")
-    assert rl.cmd_dispatch("beat", cid) == 3                                      # 다른 세션 = 소유권 불일치
-    assert rl.cmd_dispatch("end", cid, result="done", evidence="다른 세션 종료 시도") == 3
+    assert rl.cmd_dispatch("beat", cid) == 2                                      # token 없음 = 거부
+    assert rl.cmd_dispatch("end", cid, result="done", evidence="다른 세션 종료 시도") == 2
     assert rl.cmd_dispatch("end", cid, result="done", evidence="token 으로 인수 종료", token=gen) == 0
     assert rl.cmd_dispatch("end", cid, result="done", evidence="중복 end 시도 기록") == 3              # 이미 끝남
 
@@ -329,7 +341,7 @@ def test_65de_1_empty_session_not_owner(rl, monkeypatch):
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     rl.DISPATCH_LOG.write_text(json.dumps({"at": now, "event": "start", "cid": cid, "agent": "x", "gen": "g00000000004",
                                            "sid": ""}) + "\n", encoding="utf-8")
-    assert rl.cmd_dispatch("end", cid, result="done", evidence="빈 sid 끼리 소유 주장") == 3
+    assert rl.cmd_dispatch("end", cid, result="done", evidence="빈 sid 끼리 소유 주장") == 2
 
 
 def test_65de_6_replay_first_terminal_only():
@@ -391,8 +403,47 @@ def test_65de_1_review_wait_needs_verdict_line_not_mention(rl, tmp_path):
 def test_request_item_done_waits_first_review(rl, monkeypatch):
     """aa1fc0d9: 요청 하위 항목(R791#1) 배정 완료 뒤 검토 파일이 없으면 첫 판정 대기 · 검토 조회 실패(-1)는 숨기지 않음."""
     assert rl.cmd_dispatch("start", "R791#1", agent="main") == 0
-    assert rl.cmd_dispatch("end", "R791#1", result="done", evidence="Q01 산출물 게시 근거") == 0
+    assert rl.cmd_dispatch("end", "R791#1", result="done", evidence="Q01 산출물 게시 근거", token=_tok(rl, "R791#1")) == 0
     monkeypatch.setattr(rl, "_review_commit_ts", lambda rid, key="": 0.0)
     assert "R791#1" in rl.dispatch_review_wait()
     monkeypatch.setattr(rl, "_review_commit_ts", lambda rid, key="": -1.0)
     assert "R791#1" not in rl.dispatch_review_wait()
+
+
+def test_735d_1_same_session_late_end_without_token_cannot_close_new_generation(rl):
+    """735d8a39-1: 같은 세션이 재배정(새 generation) 뒤 token 없이 늦은 end → 거부 (종전: 같은 sid 면 통과해 새 배정을 닫음)."""
+    cid = "R375@735d000000000001"
+    old = (datetime.now(timezone.utc) - timedelta(minutes=rl.BG_MAX_MIN + 5)).isoformat()
+    rl.DISPATCH_LOG.write_text(json.dumps({"at": old, "event": "start", "cid": cid, "gen": "g-old", "sid": "sess-test-a79d"}) + "\n",
+                               encoding="utf-8")
+    assert rl.cmd_dispatch("start", cid, agent="main") == 0                       # 새 generation
+    assert rl.cmd_dispatch("end", cid, result="done", evidence="옛 작업의 늦은 종료 시도") == 2
+    assert rl.cmd_dispatch("end", cid, result="done", evidence="옛 token 늦은 종료 시도", token="g-old") == 3
+    assert cid in rl.dispatch_running()                                           # 새 배정은 열린 채
+
+
+def test_735d_2_same_second_order_by_microseconds(rl):
+    """735d8a39-2: 기록 시각이 마이크로초라 같은 초 안의 claim → start 순서도 구분 · 정상 claim/start 해제 가능."""
+    cid = "R375@735d000000000002"
+    at = datetime.now(timezone.utc).replace(microsecond=100)
+    st = _st_claim(cid, "owner-sess", at.isoformat())
+    later = at.replace(microsecond=900).isoformat()
+    rl.DISPATCH_LOG.write_text("\n".join(json.dumps(x) for x in [
+        {"at": later, "event": "start", "cid": cid, "gen": "gs", "sid": "owner-sess"},
+        {"at": later, "event": "end", "cid": cid, "gen": "gs", "sid": "owner-sess", "by_token": False, "result": "done"}]) + "\n",
+        encoding="utf-8")
+    assert rl._claimed_by_other(st, cid, "sess-test-a79d") is False
+    assert "." in json.loads(json.dumps({"at": datetime.now(timezone.utc).isoformat(timespec="microseconds")}))["at"]
+
+
+def test_735d_1_review_unknown_reported_in_lanes(rl, tmp_path, monkeypatch, capsys):
+    cid = "R375@735d000000000003"
+    (tmp_path / ".ai-collab" / "state.json").write_text(json.dumps({"runnable": [{"id": cid}]}), encoding="utf-8")
+    assert rl.cmd_dispatch("start", cid, agent="main") == 0
+    assert rl.cmd_dispatch("end", cid, result="done", evidence="끝난 작업 근거 기록", token=_tok(rl, cid)) == 0
+    monkeypatch.setattr(rl, "_review_commit_ts", lambda rid, key="": -1.0)
+    monkeypatch.setattr(rl, "_candidate_open", lambda st, c: True, raising=False)
+    capsys.readouterr()
+    rl.cmd_lanes()
+    out = json.loads(capsys.readouterr().out)
+    assert out["review_unknown"] == [cid] and cid in out["lanes"]["runnable"]   # 숨기지 않고 후보 유지 + UNKNOWN 명시

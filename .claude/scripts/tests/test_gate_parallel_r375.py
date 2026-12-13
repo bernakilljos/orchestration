@@ -380,3 +380,53 @@ def test_65de_12_corrupt_reservation_preserved_not_overwritten(tmp_path, monkeyp
     assert iv._gate_reserve(2) is True
     kept = list(tmp_path.glob("gate-reservations.json.corrupt-*"))
     assert kept and kept[0].read_text(encoding="utf-8") == "{깨짐"
+
+
+
+def test_735d_12_early_serial_path_waits_when_budget_used(tmp_path, monkeypatch):
+    """735d8a39-12: _gate_workers 가 이른 직렬(0) 을 돌려줘도 다른 예약 + 1 > 예산이면 실행 X (대기 → 상한 초과 = None)."""
+    monkeypatch.setenv("ORCH_GATE_HISTORY_DIR", str(tmp_path))
+    monkeypatch.setenv("ORCH_GATE_RESV_IN_TEST", "1")
+    monkeypatch.setenv("ORCH_GATE_RESV_WAIT_SEC", "0")
+    monkeypatch.setattr(iv, "_gate_workers", lambda cwd, tests: 0)            # 예: 시험 파일 적음 = 직렬
+    monkeypatch.setattr(iv, "_gate_other_reserved", lambda: (4, "다른 게이트 예약 4"))
+    monkeypatch.setattr(iv, "_gate_cpu_budget", lambda: (4, "시험"))
+    assert iv._gate_admit_and_reserve(tmp_path, []) is None
+    monkeypatch.setattr(iv, "_gate_other_reserved", lambda: (3, "다른 게이트 예약 3"))
+    assert iv._gate_admit_and_reserve(tmp_path, []) == 0                      # 3 + 1 ≤ 4 = 직렬 실행 허용
+
+
+def test_735d_12_corrupt_table_with_live_gate_waits_not_reset(tmp_path, monkeypatch):
+    """손상 예약 표 + 살아 있는 다른 게이트 = 빈 표로 초기화해 실행하지 않음 (대기 → None) · 다른 게이트 없으면 원본 보존 후 실행."""
+    monkeypatch.setenv("ORCH_GATE_HISTORY_DIR", str(tmp_path))
+    monkeypatch.setenv("ORCH_GATE_RESV_IN_TEST", "1")
+    monkeypatch.setenv("ORCH_GATE_RESV_WAIT_SEC", "0")
+    (tmp_path / "gate-reservations.json").write_text("{깨짐", encoding="utf-8")
+    monkeypatch.setattr(iv, "_gate_workers", lambda cwd, tests: 2)
+    monkeypatch.setattr(iv, "_gate_live_others", lambda: 1)
+    assert iv._gate_admit_and_reserve(tmp_path, []) is None
+    assert (tmp_path / "gate-reservations.json").read_text(encoding="utf-8") == "{깨짐"      # 덮어쓰지 않음
+    monkeypatch.setattr(iv, "_gate_live_others", lambda: 0)
+    assert iv._gate_admit_and_reserve(tmp_path, []) == 2
+    assert list(tmp_path.glob("gate-reservations.json.corrupt-*"))
+
+
+def test_735d_12_live_others_lookup_failure_counts_as_present(monkeypatch):
+    import builtins
+    real = builtins.__import__
+
+    def boom(name, *a, **k):
+        if name == "psutil":
+            raise ImportError("x")
+        return real(name, *a, **k)
+    monkeypatch.setattr(builtins, "__import__", boom)
+    assert iv._gate_live_others() == 1
+
+
+def test_735d_12_real_caller_does_not_run_pytest_when_not_admitted(tmp_path, monkeypatch):
+    """실제 소비 호출부 _pytest_failures: admission None = pytest 실행 0 · rc 3 (통과로 보지 않음)."""
+    called = []
+    monkeypatch.setattr(iv, "_gate_admit_and_reserve", lambda cwd, tests: None)
+    monkeypatch.setattr(iv, "_run_with_peak", lambda *a, **k: called.append(a))
+    fails, summary, rc = iv._pytest_failures(tmp_path, ["tests"], 60)
+    assert rc == 3 and not called and "실행 안 함" in summary

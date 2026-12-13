@@ -2552,7 +2552,7 @@ def cmd_claim(cand_id: str, file: str = "") -> int:
         blob = _git("hash-object", "--", rel)
         base = prev.get("base") if prev.get("sid") == sid and prev.get("file") == rel else ""
         start = "changed" if base and blob and blob != base else "declared"
-    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    now = datetime.now(timezone.utc).isoformat(timespec="microseconds")   # 735d8a39-2: 같은 초 claim/start 순서 판별
     cl[cand_id] = now
     st["claims"] = dict(sorted(cl.items(), key=lambda kv: kv[1])[-200:])
     owners[cand_id] = {"sid": sid, "at": now, "head": _git("rev-parse", "HEAD")[:12], "file": file, "start": start,
