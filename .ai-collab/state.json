@@ -274,17 +274,26 @@
       "items_sig": "94f8ac673544"
     },
     "R375": {
-      "head_commit": "05fee056d703736fe85a7f2f2c30f0a0c3105fa7",
-      "base_commit": "2544e5a558fca236d34aea79c46f4eab795370f4",
-      "range_tip": "05fee056d703736fe85a7f2f2c30f0a0c3105fa7",
+      "head_commit": "b8e2e03fe6f65a3f1f45e374ae9a4a19e2f74e56",
+      "base_commit": "05fee056d703736fe85a7f2f2c30f0a0c3105fa7",
+      "range_tip": "b8e2e03fe6f65a3f1f45e374ae9a4a19e2f74e56",
       "status": "PARTIAL",
       "report": "reports/R375.md",
-      "reported_at": "2026-12-13T07:41:46+00:00",
+      "reported_at": "2026-12-13T13:55:59+00:00",
       "reviewed": false,
       "items_sig": "3080e0617386",
-      "report_blob": "775834d6d931d0488beb143971e951b25c877c72",
-      "report_eps": [],
-      "report_pushed_at": "2026-12-13T07:43:29+00:00"
+      "report_blob": "7b55926e86d23a8753d458031b81fc9fa728ee5c",
+      "report_eps": [
+        {
+          "path": ".ai-collab/reviews/R375.md",
+          "blob": "946684deded8d73a151569b08acfbf63c0fa5485",
+          "session": "e5f9ecf4b408",
+          "attempt": 0
+        }
+      ],
+      "answered": {
+        ".ai-collab/reviews/R375.md": "946684deded8d73a151569b08acfbf63c0fa5485"
+      }
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -577,7 +586,7 @@
       "report_pushed_at": "2026-12-05T23:58:29+00:00"
     }
   },
-  "last_head": "05fee056d703736fe85a7f2f2c30f0a0c3105fa7",
+  "last_head": "b8e2e03fe6f65a3f1f45e374ae9a4a19e2f74e56",
   "seen": {
     ".ai-collab/requests/R329.md": "02f50b98f2798e1038348bd6b6b8696a3c7c6f90",
     ".ai-collab/requests/R332.md": "37119dbcac04fc796584685ce8f8186ad5144911",
@@ -634,7 +643,7 @@
     "R351": "f8000065585ac4d6f6d5e2e8af0c3fa7e5ea5c83",
     "R353": "c839445a89b6943ee02158de3075848c1f6dd940",
     "R354": "be25922efa600c839e07676bd6e40396773dcd7b",
-    "R375": "05fee056d703736fe85a7f2f2c30f0a0c3105fa7",
+    "R375": "b8e2e03fe6f65a3f1f45e374ae9a4a19e2f74e56",
     "R369": "70c34eca48e5d80384a2434605540655da75f506",
     "R371": "70c34eca48e5d80384a2434605540655da75f506",
     "R366": "fadbd05b5186cc5274de92c867b7f61eae546623",
@@ -5079,10 +5088,6 @@
       "text": "R375@0349bc554e92f631 (검토 P0) auto-save-next-actions.py update: 읽기 실패와 빈 파일 분리 및 짧은 재시도는 보존. 그러나 os.replace 실패 후 r+b write/truncate/fsync는 원자성을 잃으며 중간"
     },
     {
-      "id": "R375@6ca33c6e8659c0e2",
-      "text": "R375@6ca33c6e8659c0e2 (검토 P0) 2 ChatGPT 선택적 협업: 연결 여부와 무관하게 기존 로컬 원장·요청·보고·소스·시험 증거를 대조하여 누락/실패/미검증을 찾고 다음 개선 방향과 실행 가능한 과제를 자체 제시·진행. 외부 검토 미사용/오프라인/"
-    },
-    {
       "id": "R375@476974b7b11dbac7",
       "text": "R375@476974b7b11dbac7 (검토 P0) 4 기존 lib/state_db.py bounded_insert/spool/replay/drain 및 모든 쓰기 호출 경로 전수 대조 후 기존 영속 스풀을 재사용해 FIFO+논리적 single writer+ACK 계"
     },
@@ -5095,8 +5100,12 @@
       "text": "R375@5b3bc151e503fb60 (검토 P2) 장시간/배포: 승인된 자원 예산 내 반복 작업 및 idle/restart 시 RSS 추세, 열린 핸들/자식 프로세스/큐 증가와 정상 회수 측정. 실제 Windows 설치/업데이트/롤백은 격리 환경 우선, 운영 변경/"
     },
     {
-      "id": "R375@02e1b556326e7d94",
-      "text": "R375@02e1b556326e7d94 (검토 P2) 장애/퍼징: 격리 fixture에서 MCP timeout, 파일 잠금, 네트워크 단절 모의, 손상 JSON, 비정상 입력/길이/인코딩/경로, 중단 및 재시작. seed/재현 명령/실패 입력/복구 결과 보존, 실제 운"
+      "id": "R375@8df4da0f136b7be5",
+      "text": "R375@8df4da0f136b7be5 (검토 P1) M02/03/04/07: M02 미제출, 승인 비용 내 독립 rubric 20사례 또는 차단 근거. M03 100은 기존 SLO 있는 일부 작업만, 실제 질문 p95 79.9초(n33), 작업 중 23초(n15) 개"
+    },
+    {
+      "id": "R375@80c952b24a080a72",
+      "text": "R375@80c952b24a080a72 (검토 P1) M02/03/04/07: 기존 미완료 과제 유지. M02 비식별 대표 20개 입력·기대 rubric·실제 출력·판정 근거를 push하여 독립 검토 가능하게 하고 외부 유료 호출은 승인 전 금지. M03 질문 p95 "
     }
   ],
   "review_items_gen": {
