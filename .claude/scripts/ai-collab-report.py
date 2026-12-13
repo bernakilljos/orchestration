@@ -1921,8 +1921,18 @@ def _user_decision_commit(evidence: str, rid: str = "", key: str = "", name: str
             ln = _strip_quotes(ln)             # 42bff423 판정: key 전체 종결 분기도 기준 분기와 같게 인용 제거 뒤 판정
             if not key_rx.search(ln):
                 continue
-            if _scope_closure_affirmed(ln):
-                return full
+            # 72fb626b 판정: 같은 결정 단위(구절)에 이 key 와 종결 표현이 함께 있고 다른 16진 id 가 없어야 한다
+            #   (종전: 줄 전체로 판정 → «대상KEY 참고; 다른KEY 결정: 종결» 에서 대상KEY 도 수용)
+            _hex = r"(?<![0-9a-fA-F])[0-9a-f]{8,40}(?![0-9a-fA-F])"
+            _mine = lambda ids: all(key.startswith(x) or x.startswith(key) for x in ids)   # noqa: E731
+            if _mine(re.findall(_hex, ln)):
+                if _scope_closure_affirmed(ln):          # 이 key 하나만 있는 줄 = 그 줄 전체가 이 key 의 결정 단위 (실제 결정 23731629 형태 유지)
+                    return full
+                continue
+            for part in re.split(r"[.;。]|\s*(?:하되|하며|이고|이며|지만|으나)\s*", ln):   # 다른 key 가 섞인 줄 = 구절 단위로 엄격히
+                ids = re.findall(_hex, part)
+                if key_rx.search(part) and ids and _mine(ids) and _scope_closure_affirmed(part):
+                    return full
     return ""
 
 

@@ -1282,15 +1282,20 @@ def _remote_fresh(repo: Path, remote: str = "origin") -> tuple:
     조회 실패·원격 브랜치 모름·HEAD 가 뒤처짐 = (False, 사유) — 최신을 추정하지 않는다 (42bff423 판정)."""
     import subprocess
     kw = dict(capture_output=True, text=True, timeout=60, creationflags=0x08000000 if os.name == "nt" else 0)
+    why = _approved_remote(Path(repo), remote, "")      # 72fb626b 판정: 승인 원격(ORCH_KNOWLEDGE_REMOTE_URL)과 일치할 때만 조회
+    if why:
+        return False, f"승인 원격 확인 실패: {why}"
     try:
         if subprocess.run(["git", "-C", str(repo), "fetch", "-q", remote], **kw).returncode != 0:
             return False, "원격 조회 실패 (fetch)"
-        ref = subprocess.run(["git", "-C", str(repo), "rev-parse", "--abbrev-ref", f"{remote}/HEAD"], **kw).stdout.strip()
-        if not ref or ref == f"{remote}/HEAD":
-            br = subprocess.run(["git", "-C", str(repo), "rev-parse", "--abbrev-ref", "HEAD"], **kw).stdout.strip()
-            ref = f"{remote}/{br}" if br and br != "HEAD" else ""
-        if not ref:
-            return False, "원격 기본 브랜치 확인 불가"
+        # 72fb626b 판정: 원격 기본 브랜치를 로컬 브랜치로 추정하지 않는다 — 원격에 직접 물어(ls-remote --symref) 확인 · 실패 = 최신 아님
+        sym = subprocess.run(["git", "-C", str(repo), "ls-remote", "--symref", remote, "HEAD"], **kw)
+        m = re.search(r"^ref:\s+refs/heads/(\S+)\s+HEAD", sym.stdout or "", re.M) if sym.returncode == 0 else None
+        if not m:
+            return False, "원격 기본 브랜치 확인 불가 (ls-remote --symref)"
+        ref = f"{remote}/{m.group(1)}"
+        if subprocess.run(["git", "-C", str(repo), "rev-parse", "-q", "--verify", ref], **kw).returncode != 0:
+            return False, f"{ref} 추적 참조 없음"
         if subprocess.run(["git", "-C", str(repo), "merge-base", "--is-ancestor", ref, "HEAD"], **kw).returncode != 0:
             return False, f"{ref} 에 아직 받지 않은 커밋 있음 (pull 필요)"
         return True, ""
@@ -1336,13 +1341,15 @@ def _sync_cli(op: str, repo: Path) -> int:
             if orca.exists():
                 try:
                     ing = ingest_problem_solutions(c, orca)
-                except sqlite3.Error as e:
-                    ing = {"error": f"{type(e).__name__}"}     # orca.db 읽기 실패 = 기록만 · 기존 지식 내보내기는 계속
+                except (sqlite3.Error, OSError, ValueError) as e:
+                    ing = {"error": f"{type(e).__name__}"}     # orca.db 읽기 실패 · 기존 지식 내보내기는 계속하되 전체 결과는 실패로
             else:
                 ing = {"skipped": "orca.db 없음"}
             ex = export_artifacts(c, ob, engine_sha=head, tid=tid)
             st = stage_outbox(ob, repo, tid=tid)
             res = {"ingest": ing, "export": ex, "stage": st, "refused": st.get("refused", "")}
+            if ing.get("error"):    # 72fb626b 판정: 중첩 오류만 남겨 전체 성공·last_success 로 오인되던 경로 분리
+                res["error"] = f"orca.db 가져오기 실패({ing['error']}) — 해결책 미전달 · 기존 지식만 내보냄"
         elif op == "ack":
             res = ack_outbox(ob, repo, tid=tid)
         else:
@@ -1356,6 +1363,9 @@ def _sync_cli(op: str, repo: Path) -> int:
                     "imported": 0, "refused": "승인 대상 미설정 — 수신 안 함 (ORCH_KNOWLEDGE_ALLOWED_TARGETS · 자기 대상 제외 뒤 0)"}
                 if not res.get("refused") and not res.get("error"):
                     fresh, why = _remote_fresh(Path(repo))   # 42bff423 판정: 원격 확인 없이 latest 로 표시하지 않음
+                    if fresh and (res.get("rejected") or res.get("conflict") or res.get("more")):
+                        fresh, why = False, (f"수신 거부 {res.get('rejected', 0)} · 충돌 {res.get('conflict', 0)}"
+                                             + (" · 남은 파일 있음" if res.get("more") else ""))   # 72fb626b 판정: 일부만 받은 것은 최신 아님
                     res["latest"] = fresh
                     if not fresh:
                         res["latest_why"] = why

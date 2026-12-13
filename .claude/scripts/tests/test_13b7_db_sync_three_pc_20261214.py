@@ -206,3 +206,70 @@ def test_42bf_import_latest_only_after_remote_check(pcs):
     rc, im = _sync(B, "import")
     assert im["latest"] is False and "pull 필요" in im["latest_why"]
     assert _sync(B, "status")[1]["last"]["import"]["last_success"] == first
+
+
+def test_72fb_freshness_requires_approved_remote_and_real_default_branch(pcs, monkeypatch):
+    """72fb626b 판정: 승인 원격 URL 불일치 = latest False · 원격 기본 브랜치는 ls-remote 로 확인(로컬 브랜치 추정 X) ·
+    다른 브랜치에 있어도 원격 기본 브랜치 기준."""
+    B = pcs["B"]
+    monkeypatch.setenv("ORCH_KNOWLEDGE_REMOTE_URL", str(B["remote"]))
+    assert m._remote_fresh(B["repo"]) == (True, "")
+    monkeypatch.setenv("ORCH_KNOWLEDGE_REMOTE_URL", str(B["remote"]) + "-other")
+    ok, why = m._remote_fresh(B["repo"])
+    assert ok is False and "승인 원격" in why
+    monkeypatch.setenv("ORCH_KNOWLEDGE_REMOTE_URL", str(B["remote"]))
+    _g("checkout", "-q", "-b", "side", cwd=B["repo"])                  # 로컬 브랜치를 바꿔도 원격 기본 브랜치(main) 기준
+    assert m._remote_fresh(B["repo"])[0] is True
+    _g("remote", "add", "up2", str(B["remote"]), cwd=B["repo"])
+    ok, why = m._remote_fresh(B["repo"], remote="nope")
+    assert ok is False
+
+
+def test_72fb_import_rejection_is_not_latest(pcs, tmp_path):
+    """수신 거부·충돌이 있으면 import 성공이어도 latest False (일부만 받은 것은 최신 아님)."""
+    A, B = pcs["A"], pcs["B"]
+    _learn(A, "지식R")
+    _sync(A, "export")
+    bad = A["repo"] / "knowledge" / "incoming"
+    tgt = next(p for p in bad.iterdir() if p.is_dir())
+    (tgt / "broken.json").write_text("{not json", encoding="utf-8")
+    _publish(A, "A 지식 + 손상 파일")
+    _g("pull", "-q", cwd=B["repo"])
+    rc, im = _sync(B, "import")
+    assert im.get("rejected", 0) >= 1 and im["latest"] is False and "거부" in im["latest_why"]
+
+
+def test_72fb_verified_solution_artifact_flows_and_sensitive_blocked(pcs, monkeypatch):
+    """72fb626b 판정: 검증된 정상 해결책이 실제 산물로 생성(queued≥1)되고 타 PC 가 받는다 · 사용자 경로 든 해결책은 차단."""
+    A, B = pcs["A"], pcs["B"]
+    kit_sha = _g("rev-parse", "HEAD", cwd=Path(__file__).resolve().parents[3])
+    good = ("빌드 캐시 손상", "build", "캐시 재생성", f"캐시 폴더 재생성 커밋 {kit_sha}", "src/a.py", "pytest -q tests/test_a.py")
+    bad = ("경로 문제", "path", "x", f"C:\\Users\\someone\\x 수정 {kit_sha}", "src/b.py", "pytest -q tests/test_b.py")
+    _orca(A["repo"], [("sess-A1", *good[:4], good[4], good[5], 1), ("sess-A2", *bad[:4], bad[4], bad[5], 1)])
+    cm = m._tier_mod()
+    fps = {cm.content_fingerprint(s[3], s[4], s[5]) for s in (good, bad)}
+    monkeypatch.setattr(cm, "experience_outcomes", lambda eid, path=None: [
+        {"fingerprint": fp, "result": "success", "session_id": "sess-OTHER", "evidence": "재사용 성공"} for fp in fps])
+    monkeypatch.setenv("ORCH_IMPROVEMENT_DB", str(A["db"]))
+    monkeypatch.setenv("ORCH_KNOWLEDGE_REMOTE_URL", str(A["remote"]))
+    assert m._sync_cli("export", A["repo"]) == 0
+    st = json.loads(m.sync_status_path().read_text(encoding="utf-8"))["export"]["result"]
+    assert st["ingest"]["verified"] == 2 and st["export"]["queued"] >= 1 and st["export"]["blocked"] >= 1
+    arts = "".join(p.read_text(encoding="utf-8") for p in (A["repo"] / "knowledge").rglob("*.json"))
+    assert "빌드 캐시 손상" in arts and "someone" not in arts
+    _publish(A, "A 해결책")
+    _g("pull", "-q", cwd=B["repo"])
+    rc, im = _sync(B, "import")
+    assert rc == 0 and im["candidate"] >= 1 and "빌드 캐시 손상" in _titles(B["db"])
+
+
+def test_72fb_ingest_error_is_top_level_failure(pcs):
+    """orca.db 가져오기 실패가 중첩 오류로만 남아 전체 성공·last_success 로 오인되지 않는다."""
+    A = pcs["A"]
+    d = A["repo"] / ".claude" / "state"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "orca.db").write_bytes(b"not a sqlite database" * 10)
+    rc, out = _sync(A, "export")
+    assert rc == 1 and "orca.db 가져오기 실패" in out.get("error", "")
+    s = _sync(A, "status")[1]["last"]["export"]
+    assert s["ok"] is False and s["latest"] is False

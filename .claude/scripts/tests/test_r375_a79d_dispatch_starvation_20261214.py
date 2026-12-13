@@ -1,0 +1,187 @@
+"""R375 a79db046 (사용자 «왜 다른 건 개발 안 해»): 독립 개발 실행 보장·작업 기아 방지.
+원인 실측: independent_next 는 안내 문장만 내고 실제 배정 기록이 없으며, hold-next 는 횟수 제한 없이 같은 후보를 계속 미룰 수 있었다
+(이 세션 hold-next 9회 · 실제 서브에이전트 배정 0 → 보완만 반복). 운영 원장·state 는 건드리지 않는다 (경로 전부 tmp 로 주입)."""
+import importlib.util
+import json
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pytest
+
+SCRIPT = Path(__file__).resolve().parents[1] / "request-ledger.py"
+
+
+@pytest.fixture()
+def rl(tmp_path, monkeypatch):
+    spec = importlib.util.spec_from_file_location("rl_a79d", SCRIPT)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    (tmp_path / ".claude" / "config").mkdir(parents=True)
+    (tmp_path / ".claude" / "config" / "sandbox-policy.json").write_text(json.dumps({"starvation_hold_max": 2}), encoding="utf-8")
+    (tmp_path / ".ai-collab").mkdir()
+    monkeypatch.setattr(m, "ROOT", tmp_path)
+    monkeypatch.setattr(m, "DISPATCH_LOG", tmp_path / "dispatch-log.jsonl")
+    monkeypatch.setattr(m, "_auto_file", lambda sid: tmp_path / f"auto-{sid}.json")
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "sess-test-a79d")
+    return m
+
+
+def test_hold_cap_forces_dispatch_or_blocked(rl):
+    cid = "R375@aaaaaaaaaaaaaaaa"
+    assert rl.cmd_hold_next(cid, "게이트 부하 간섭 사유") == 0
+    assert rl.cmd_hold_next(cid, "게이트 부하 간섭 사유") == 0
+    assert rl.cmd_hold_next(cid, "게이트 부하 간섭 사유") == 3                   # 세 번째 보류 = 기아 방지 거부
+    assert rl.cmd_hold_next(cid, "사용자 결정 필요 · 재평가: 사용자 답변 뒤", blocked=True) == 0   # 명시 BLOCKED 는 허용
+    ev = [json.loads(x) for x in rl.DISPATCH_LOG.read_text(encoding="utf-8").splitlines()]
+    assert [e["event"] for e in ev] == ["hold", "hold", "blocked"]
+
+
+def test_dispatch_start_dedup_beat_end(rl):
+    cid = "R375@bbbbbbbbbbbbbbbb"
+    assert rl.cmd_dispatch("start", cid, agent="") == 2                          # 실행 주체 없음 = 거부
+    assert rl.cmd_dispatch("start", cid, agent="subagent:fuzz", lane="dev") == 0
+    assert rl.cmd_dispatch("start", cid, agent="subagent:other") == 3            # 중복 배정 거부
+    assert rl.cmd_dispatch("beat", cid) == 0
+    assert cid in rl.dispatch_running()
+    assert rl.cmd_dispatch("end", cid, result="done", evidence="짧음") == 2        # 근거 8자 미만 거부
+    assert rl.cmd_dispatch("end", cid, result="done", evidence="시험 12 pass · 증거 문서") == 0
+    assert cid not in rl.dispatch_running()
+    assert rl.cmd_dispatch("beat", cid) == 3                                     # 끝난 배정에 heartbeat 거부
+
+
+def test_expired_dispatch_is_not_running_and_can_restart(rl):
+    cid = "R375@cccccccccccccccc"
+    old = (datetime.now(timezone.utc) - timedelta(minutes=rl.BG_MAX_MIN + 5)).isoformat(timespec="seconds")
+    rl.DISPATCH_LOG.write_text(json.dumps({"at": old, "event": "start", "cid": cid, "agent": "x"}) + "\n{broken\n", encoding="utf-8")
+    assert cid not in rl.dispatch_running()                                      # 만료 = 복구 대상 · 깨진 줄은 건너뜀
+    assert rl.cmd_dispatch("start", cid, agent="subagent:retry") == 0
+
+
+def test_lanes_counts_and_waits(rl, tmp_path):
+    now = datetime.now(timezone.utc)
+    keys = ["1111111111111111", "2222222222222222", "3333333333333333"]
+    st = {"runnable": [{"id": f"R375@{k}"} for k in keys],
+          "review_items_seen": {k: {"first_at": (now - timedelta(hours=h)).isoformat(), "owner": "claude"} for k, h in zip(keys, (1, 5, 30))}}
+    (tmp_path / ".ai-collab" / "state.json").write_text(json.dumps(st), encoding="utf-8")
+    rl.cmd_dispatch("start", f"R375@{keys[0]}", agent="subagent:a")
+    rl.cmd_hold_next(f"R375@{keys[1]}", "자원 간섭 사유 기록")
+    import io
+    import contextlib
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        assert rl.cmd_lanes() == 0
+    out = json.loads(buf.getvalue())
+    assert out["counts"] == {"running": 1, "blocked": 0, "held": 1, "runnable": 1}
+    assert out["runnable_wait_hours"]["n"] == 1 and out["runnable_wait_hours"]["max"] >= 29
+
+
+def test_independent_next_skips_running_dispatch(rl, tmp_path, monkeypatch):
+    """이미 배정·실행 중인 후보는 다시 안내하지 않는다 (중복 배정 방지)."""
+    keys = ["4444444444444444", "5555555555555555"]
+    st = {"runnable": [{"id": f"R375@{k}", "text": f"작업 {k[:4]}"} for k in keys]}
+    (tmp_path / ".ai-collab" / "state.json").write_text(json.dumps(st), encoding="utf-8")
+    monkeypatch.setattr(rl, "LEDGER", tmp_path / ".claude" / "state" / "request-ledger.json")
+    monkeypatch.setattr(rl, "_memory_state", lambda: "normal")
+    monkeypatch.setattr(rl, "_usage_state", lambda: "normal")
+    rl.cmd_dispatch("start", f"R375@{keys[0]}", agent="subagent:a")
+    payload = {"session_id": "sess-test-a79d", "hook_event_name": "Stop",
+               "background_tasks": [{"status": "running", "command": "python -X utf8 .claude/scripts/gate-isolated.py"}]}
+    msg = rl.independent_next(payload, data={"requests": []})
+    assert keys[1][:4] in msg and f"R375@{keys[0]}" not in msg
+
+
+# ---- 4de34d67 폐루프 반례 (1·2·3·6) ----
+
+def _st_claim(cid, sid_other, at):
+    return {"claims": {cid: at}, "claim_owner": {cid: {"sid": sid_other, "at": at, "file": ""}}}
+
+
+def test_4de3_1_finished_dispatch_releases_claim(rl):
+    cid = "R375@dddddddddddddddd"
+    at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    st = _st_claim(cid, "other-session-xyz", at)
+    assert rl._claimed_by_other(st, cid, "sess-test-a79d") is True           # 최근 claim = 다른 세션 소유
+    rl.cmd_dispatch("start", cid, agent="subagent:x")
+    rl.cmd_dispatch("end", cid, result="done", evidence="끝난 작업 근거 기록")
+    assert rl._claimed_by_other(st, cid, "sess-test-a79d") is False          # 실제 종료 = 후보 복귀
+
+
+def test_4de3_1_lookup_failure_keeps_ownership(rl, monkeypatch):
+    cid = "R375@eeeeeeeeeeeeeeee"
+    old = (datetime.now(timezone.utc) - timedelta(hours=7)).isoformat(timespec="seconds")
+    st = _st_claim(cid, "other-session-xyz", old)
+
+    class _Boom:
+        def last_edit_at(self, *a):
+            raise OSError("조회 실패")
+    monkeypatch.setattr(rl, "_vcs", lambda: _Boom())
+    assert rl._claimed_by_other(st, cid, "sess-test-a79d") is True           # 불확실 = 강제 인수 X (종전 False)
+
+
+@pytest.mark.parametrize("level,expect", [("blocked", "blocked"), ("normal", "normal"), ("constrained", "normal"),
+                                          ("unknown", "unknown"), ("", "unknown"), ("weird", "unknown")])
+def test_4de3_2_memory_tri_state(rl, monkeypatch, level, expect):
+    import types
+    fake = types.SimpleNamespace(memory_admission=lambda: {"level": level})
+    monkeypatch.setitem(sys.modules, "repair_sandbox", fake)
+    assert rl._memory_state() == expect
+
+
+def test_4de3_2_memory_exception_is_unknown(rl, monkeypatch):
+    import types
+
+    def boom():
+        raise RuntimeError("x")
+    monkeypatch.setitem(sys.modules, "repair_sandbox", types.SimpleNamespace(memory_admission=boom))
+    assert rl._memory_state() == "unknown" and rl._memory_blocked() is False
+
+
+def test_4de3_3_usage_stale_or_error_is_unknown(rl, monkeypatch, tmp_path):
+    import os as _os
+    import types
+    cache = tmp_path / "rate.json"
+    cache.write_text("{}", encoding="utf-8")
+    old = cache.stat().st_mtime - (rl.BG_MAX_MIN + 10) * 60
+    _os.utime(cache, (old, old))
+    fake = types.SimpleNamespace(RATE_CACHE=cache, read_usage=lambda: {}, level_of=lambda u: (2, ""))
+    monkeypatch.setitem(sys.modules, "usage_offload", fake)
+    assert rl._usage_state() == "unknown"                                    # 오래된 캐시 = 여유 아님 (종전 False=여유)
+    _os.utime(cache, None)
+    assert rl._usage_state() == "exhausted"
+    fake.level_of = lambda u: (_ for _ in ()).throw(ValueError("bad"))
+    assert rl._usage_state() == "unknown"
+
+
+def test_4de3_2_unknown_resources_restrict_guidance(rl, tmp_path, monkeypatch):
+    st = {"runnable": [{"id": "R375@6666666666666666", "text": "작업 6666"}]}
+    (tmp_path / ".ai-collab" / "state.json").write_text(json.dumps(st), encoding="utf-8")
+    monkeypatch.setattr(rl, "LEDGER", tmp_path / ".claude" / "state" / "request-ledger.json")
+    monkeypatch.setattr(rl, "_memory_state", lambda: "unknown")
+    monkeypatch.setattr(rl, "_usage_state", lambda: "normal")
+    payload = {"session_id": "sess-test-a79d", "hook_event_name": "Stop",
+               "background_tasks": [{"status": "running", "command": "python -X utf8 .claude/scripts/gate-isolated.py"}]}
+    msg = rl.independent_next(payload, data={"requests": []})
+    assert "자원 미측정" in msg and "고비용 신규 실행" in msg
+    monkeypatch.setattr(rl, "_memory_state", lambda: "blocked")
+    assert rl.independent_next(payload, data={"requests": []}) == ""
+
+
+def test_4de3_6_claim_or_heartbeat_only_is_not_progress(rl, tmp_path, monkeypatch):
+    """claim·heartbeat 변경만으로는 진척이 아니다 — GATE_LOOP_MAX 뒤 재촉 멈춤 · 배정 완료(end done)는 진척."""
+    st = {"runnable": [{"id": "R375@7777777777777777", "text": "작업 7777"}], "claims": {}}
+    sf = tmp_path / ".ai-collab" / "state.json"
+    monkeypatch.setattr(rl, "LEDGER", tmp_path / ".claude" / "state" / "request-ledger.json")
+    monkeypatch.setattr(rl, "_memory_state", lambda: "normal")
+    monkeypatch.setattr(rl, "_usage_state", lambda: "normal")
+    payload = {"session_id": "sess-test-a79d", "hook_event_name": "Stop", "stop_hook_active": True,
+               "background_tasks": [{"status": "running", "command": "python -X utf8 .claude/scripts/gate-isolated.py"}]}
+    outs = []
+    for i in range(rl.GATE_LOOP_MAX + 1):
+        st["claims"] = {"R375@x": f"2026-12-14T00:00:0{i}+00:00"}               # claim 만 계속 바뀜
+        sf.write_text(json.dumps(st), encoding="utf-8")
+        outs.append(rl.independent_next(payload, data={"requests": []}))
+    assert all(outs[:rl.GATE_LOOP_MAX]) and outs[-1] == ""                    # 종전: claim 변경 = 진척 → 무한 재촉
+    rl.cmd_dispatch("start", "R375@8888888888888888", agent="subagent:y")
+    rl.cmd_dispatch("end", "R375@8888888888888888", result="done", evidence="산물·시험 통과 근거")
+    assert rl.independent_next(payload, data={"requests": []})                # 실제 완료 = 진척 → 다시 안내

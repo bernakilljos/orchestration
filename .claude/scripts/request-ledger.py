@@ -1622,6 +1622,14 @@ def _claimed_by_other(st: dict, cid: str, sid: str) -> bool:
     o = (st.get("claim_owner") or {}).get(cid)
     if not isinstance(o, dict) or not o.get("sid") or o["sid"] == sid[:36]:
         return False
+    # 4de34d67-1: 그 후보의 배정이 claim 뒤에 실제로 끝났으면(dispatch-end) 종료된 작업 → 후보에서 빼지 않음
+    try:
+        cat = datetime.fromisoformat(str((st.get("claims") or {}).get(cid) or o.get("at")))
+        for e in _dispatch_events():
+            if e.get("cid") == cid and e.get("event") == "end" and datetime.fromisoformat(str(e.get("at"))) >= cat:
+                return False
+    except (ValueError, TypeError):
+        pass
     def fresh(at) -> bool:
         try:
             return -60 <= (datetime.now(timezone.utc) - datetime.fromisoformat(str(at))).total_seconds() <= 6 * 3600
@@ -1633,31 +1641,43 @@ def _claimed_by_other(st: dict, cid: str, sid: str) -> bool:
     try:                                            # e76cb853: 그 세션이 실제로 고치는 중이면(편집 기록) 기한이 지나도 진행 중
         return fresh(_vcs().last_edit_at(LEDGER.parent.parent.parent, o["sid"], o.get("file") or ""))
     except (OSError, ImportError):
-        return False
+        return True     # 4de34d67-1: 조회 실패 = 소유권 불확실 → 강제 인수 X (종전 False = 해제로 간주)
 
 
-def _memory_blocked() -> bool:
-    """공통 메모리 판정 재사용 — blocked 일 때만 True (측정 불가는 막는 근거로 쓰지 않음)."""
+def _memory_state() -> str:
+    """4de34d67-2: 공통 메모리 판정 3분류 — normal(normal·constrained) · blocked · unknown(측정 실패·예외·알 수 없는 값).
+    unknown 은 여유가 아니다: 안내는 하되 고비용 신규 실행 금지·재측정·읽기 작업만 (independent_next 문구)."""
     try:
         sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
         import repair_sandbox as _sb
-        return _sb.memory_admission().get("level") == "blocked"
+        lv = str(_sb.memory_admission().get("level") or "")
     except Exception:  # noqa: BLE001
-        return False
+        return "unknown"
+    return "blocked" if lv == "blocked" else ("normal" if lv in ("normal", "constrained") else "unknown")
 
 
-def _usage_exhausted() -> bool:
-    """12-10: 플랜 사용률이 위임 2단계(정본 usage_offload · 기본 95%) 이상이면 자동 진행을 강제하지 않는다 —
-    한도가 찬 세션에 알림이 8회 반복된 실측. 값이 없거나 오래됐으면(계정 바뀜 등 · 미측정) 멈춤 근거로 쓰지 않음."""
+def _memory_blocked() -> bool:
+    """호환 — blocked 일 때만 True (unknown 은 _memory_state 로 따로 다룸)."""
+    return _memory_state() == "blocked"
+
+
+def _usage_state() -> str:
+    """4de34d67-3: 플랜 사용률 3분류 — exhausted(위임 2단계 이상 · 정본 usage_offload) · normal · unknown(캐시 없음·오래됨·예외).
+    오래된 캐시·예외를 여유로 보지 않는다 (계정·세션 전환 뒤 옛 값) · 비밀값은 읽지도 기록하지도 않음(수치만)."""
     try:
         import time as _t
         sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
         import usage_offload as _uo
         if _t.time() - _uo.RATE_CACHE.stat().st_mtime > BG_MAX_MIN * 60:
-            return False
-        return _uo.level_of(_uo.read_usage())[0] >= 2
+            return "unknown"
+        return "exhausted" if _uo.level_of(_uo.read_usage())[0] >= 2 else "normal"
     except Exception:  # noqa: BLE001
-        return False
+        return "unknown"
+
+
+def _usage_exhausted() -> bool:
+    """호환 — exhausted 일 때만 True (12-10 · 한도 찬 세션에 알림 8회 반복 실측)."""
+    return _usage_state() == "exhausted"
 
 
 def _auto_file(sid: str) -> Path:
@@ -1681,18 +1701,152 @@ def _held_now(seen: dict) -> dict:
             if isinstance(v, dict) and v.get("reason") and 0 <= now - float(v.get("at") or 0) <= BG_MAX_MIN * 60}
 
 
-def cmd_hold_next(cid: str, reason: str) -> int:
-    """hold-next <후보 ID> --reason <8자 이상> — 실제 제약이 있는 작업만 잠시 건너뛰고 그다음 후보로 (완료·차단 처리 아님)."""
+DISPATCH_LOG = LEDGER.with_name("dispatch-log.jsonl")   # a79db046: 실제 배정·시작·결과 기록 (안내 출력 ≠ 실행)
+
+
+def _starvation_hold_max() -> int:
+    """같은 후보를 한 세션에서 보류할 수 있는 횟수 — 정책 sandbox-policy.json starvation_hold_max (기본 2 · 잘못된 값 = 기본)."""
+    try:
+        v = int(json.loads((ROOT / ".claude" / "config" / "sandbox-policy.json").read_text(encoding="utf-8")).get("starvation_hold_max", 2))
+        return v if 1 <= v <= 20 else 2
+    except (OSError, ValueError, TypeError):
+        return 2
+
+
+def cmd_hold_next(cid: str, reason: str, blocked: bool = False) -> int:
+    """hold-next <후보 ID> --reason <8자 이상> — 실제 제약이 있는 작업만 잠시 건너뛰고 그다음 후보로 (완료·차단 처리 아님).
+    a79db046 기아 방지: 같은 후보를 이 세션에서 starvation_hold_max 번 넘게 보류하면 거부 (rc 3) — 실제 배정(dispatch-start)하거나
+    지금 할 수 없는 사유를 --blocked 로 명시(BLOCKED · 재평가 조건 포함)해야 한다. 보류·차단 이력은 dispatch-log 에 남는다."""
     import time as _t
     sid = os.environ.get("CLAUDE_CODE_SESSION_ID") or ""
     if not sid or not re.fullmatch(r"R\d+[@#]\w+", cid or "") or len((reason or "").strip()) < 8:
         print("[ledger] hold-next 거부 — 세션 id · 후보 ID(R<n>@<key>) · 사유 8자 이상 필요", file=sys.stderr)
         return 2
     seen = _auto_read(sid)
+    hist = seen.get("hold_count") or {}
+    n = int(hist.get(cid) or 0)
+    if n >= _starvation_hold_max() and not blocked:
+        print(f"[ledger] {cid} 보류 거부 — 이 세션에서 이미 {n}회 보류 (기아 방지 · starvation_hold_max). "
+              f"실제 배정: request-ledger.py dispatch-start {cid} --agent <실행 주체> · 지금 불가하면 --blocked 와 재평가 조건", file=sys.stderr)
+        return 3
     held = _held_now(seen)
-    held[cid] = {"reason": reason.strip()[:300], "at": int(_t.time())}
-    _auto_file(sid).write_text(json.dumps({**seen, "held": held, "count": 0}, ensure_ascii=False), encoding="utf-8")
-    print(f"[ledger] {cid} 잠시 보류 ({BG_MAX_MIN}분 · 이 세션만): {reason.strip()[:120]}")
+    held[cid] = {"reason": reason.strip()[:300], "at": int(_t.time()), **({"blocked": True} if blocked else {})}
+    hist[cid] = n + 1
+    _auto_file(sid).write_text(json.dumps({**seen, "held": held, "hold_count": hist, "count": 0}, ensure_ascii=False), encoding="utf-8")
+    _dispatch_append({"event": "blocked" if blocked else "hold", "cid": cid, "reason": reason.strip()[:300], "n": n + 1})
+    print(f"[ledger] {cid} {'차단(BLOCKED)' if blocked else '잠시 보류'} ({BG_MAX_MIN}분 · 이 세션만 · {n + 1}회째): {reason.strip()[:120]}")
+    return 0
+
+
+def _dispatch_append(ev: dict) -> None:
+    ev = {"at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "sid": (os.environ.get("CLAUDE_CODE_SESSION_ID") or "")[:36], **ev}
+    try:
+        with open(DISPATCH_LOG, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps(ev, ensure_ascii=False) + "\n")
+    except OSError as e:
+        print(f"[ledger] dispatch-log 기록 실패: {type(e).__name__}", file=sys.stderr)
+
+
+def _dispatch_events() -> list:
+    try:
+        lines = DISPATCH_LOG.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return []
+    out = []
+    for ln in lines:
+        try:
+            v = json.loads(ln)
+            if isinstance(v, dict) and v.get("cid"):
+                out.append(v)
+        except ValueError:
+            continue                      # 깨진 줄은 건너뜀 (나머지 이력 보존)
+    return out
+
+
+def dispatch_running(events: list | None = None, now: float | None = None) -> dict:
+    """열린 배정 = start(또는 beat) 뒤 end 가 없고 마지막 신호가 BG_MAX_MIN 안 — 만료된 것은 running 아님(복구 대상)."""
+    import time as _t
+    now = _t.time() if now is None else now
+    last: dict = {}
+    for e in events if events is not None else _dispatch_events():
+        if e.get("event") in ("start", "beat", "end"):
+            last[e["cid"]] = e
+    out = {}
+    for cid, e in last.items():
+        if e.get("event") == "end":
+            continue
+        try:
+            age = now - datetime.fromisoformat(str(e["at"])).timestamp()
+        except (ValueError, TypeError, KeyError):
+            continue
+        if 0 <= age <= BG_MAX_MIN * 60:
+            out[cid] = e
+    return out
+
+
+def cmd_dispatch(op: str, cid: str, agent: str = "", lane: str = "", result: str = "", evidence: str = "") -> int:
+    """a79db046: 실제 실행 기록 — dispatch-start (배정·시작 ACK · 중복 배정 거부 rc 3) · dispatch-beat (heartbeat) ·
+    dispatch-end --result done|failed|cancelled --evidence (완료·실패·취소 · 근거 필수). 안내 출력은 실행이 아니다."""
+    if not re.fullmatch(r"R\d+[@#]\w+", cid or ""):
+        print("[ledger] dispatch 거부 — 후보 ID(R<n>@<key>) 형식", file=sys.stderr)
+        return 2
+    run = dispatch_running()
+    if op == "start":
+        if not agent.strip():
+            print("[ledger] dispatch-start 거부 — --agent(실행 주체) 필수", file=sys.stderr)
+            return 2
+        if cid in run:
+            print(f"[ledger] {cid} 이미 배정됨({run[cid].get('agent')}) — 중복 배정 거부", file=sys.stderr)
+            return 3
+        _dispatch_append({"event": "start", "cid": cid, "agent": agent.strip()[:120], "lane": lane or "dev"})
+    elif op == "beat":
+        if cid not in run:
+            print(f"[ledger] {cid} 열린 배정 없음 — beat 거부 (만료면 dispatch-start 로 재배정)", file=sys.stderr)
+            return 3
+        _dispatch_append({"event": "beat", "cid": cid, "agent": run[cid].get("agent"), "lane": run[cid].get("lane")})
+    else:
+        if result not in ("done", "failed", "cancelled") or len(evidence.strip()) < 8:
+            print("[ledger] dispatch-end 거부 — --result done|failed|cancelled · --evidence 8자 이상", file=sys.stderr)
+            return 2
+        _dispatch_append({"event": "end", "cid": cid, "result": result, "evidence": evidence.strip()[:300],
+                          "agent": (run.get(cid) or {}).get("agent")})
+    print(f"[ledger] dispatch-{op} {cid} 기록")
+    return 0
+
+
+def cmd_lanes() -> int:
+    """a79db046: 잔여 후보 lane 현황 — running(열린 배정) · blocked(--blocked) · held(보류) · runnable(나머지) +
+    runnable 대기(first_at 부터) p50·p95·최장 · 최근 보류 반복 수. 정본 = .ai-collab/state.json runnable·review_items_seen + dispatch-log."""
+    import time as _t
+    try:
+        st = json.loads((ROOT / ".ai-collab" / "state.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        print(json.dumps({"error": f"state 읽기 실패({type(e).__name__})"}, ensure_ascii=False))
+        return 1
+    ev = _dispatch_events()
+    run = dispatch_running(ev)
+    sid = os.environ.get("CLAUDE_CODE_SESSION_ID") or ""
+    held = _held_now(_auto_read(sid)) if sid else {}
+    seen = st.get("review_items_seen") or {}
+    cands = [c for c in st.get("runnable") or [] if isinstance(c, dict) and c.get("id") and _candidate_open(st, str(c["id"]))]
+    lanes = {"running": [], "blocked": [], "held": [], "runnable": []}
+    waits = []
+    now = _t.time()
+    for c in cands:
+        cid = str(c["id"])
+        lane = "running" if cid in run else ("blocked" if (held.get(cid) or {}).get("blocked") else ("held" if cid in held else "runnable"))
+        lanes[lane].append(cid)
+        if lane == "runnable":
+            key = cid.split("@", 1)[1] if "@" in cid else ""
+            try:
+                waits.append((now - datetime.fromisoformat(str((seen.get(key) or {}).get("first_at"))).timestamp()) / 3600)
+            except (ValueError, TypeError):
+                pass
+    waits.sort()
+    q = lambda p: round(waits[min(len(waits) - 1, int(len(waits) * p))], 1) if waits else None   # noqa: E731
+    print(json.dumps({"counts": {k: len(v) for k, v in lanes.items()}, "lanes": lanes,
+                      "runnable_wait_hours": {"n": len(waits), "p50": q(0.5), "p95": q(0.95), "max": round(waits[-1], 1) if waits else None},
+                      "dispatch_events": len(ev), "ended": sum(1 for e in ev if e.get("event") == "end")}, ensure_ascii=False, indent=1))
     return 0
 
 
@@ -1741,16 +1895,20 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
     if not gate_bg:
         said = " ".join(f"{r.get('desc') or ''} {r.get('evidence') or ''}" for r in mine)
         run = [c for c in run if re.search(r"\b" + re.escape(re.split(r"[@#]", str(c["id"]))[0]) + r"\b", said)] if mine else []
-    if not run or _memory_blocked() or _usage_exhausted():
+    mem, use = _memory_state(), _usage_state()
+    if not run or _memory_blocked() or _usage_exhausted():   # 멈춤 판정 = 기존 공개 함수 경유 (호출자·시험 교체 지점 유지)
         return ""
     import hashlib as _hl
-    mark = _hl.sha256(json.dumps([sorted(st.get("review_items_done") or {}), st.get("claims"), st.get("review_items_criteria")],
+    # 4de34d67-6: 진척 = 완료 항목·기준 상태·배정 «완료(end done)» 수 — claim·heartbeat 변경만으로는 진척 아님 (종전 claims 포함)
+    _done_n = sum(1 for e in _dispatch_events() if e.get("event") == "end" and e.get("result") == "done")
+    mark = _hl.sha256(json.dumps([sorted(st.get("review_items_done") or {}), st.get("review_items_criteria"), _done_n],
                                  sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
     f, seen = _auto_file(sid), _auto_read(sid)
     held = _held_now(seen)
-    run = [c for c in run if str(c["id"]) not in held]
+    busy = dispatch_running()
+    run = [c for c in run if str(c["id"]) not in held and str(c["id"]) not in busy]   # a79db046: 이미 배정·실행 중인 것은 다시 안내 X
     if not run:
-        return ""          # 남은 후보가 모두 실제 제약으로 보류 = 기다려도 됨
+        return ""          # 남은 후보가 모두 실제 제약으로 보류·실행 중 = 기다려도 됨
     # 새 턴(사용자 입력·알림으로 깨어남) 또는 기록된 진전이 있으면 다시 셈 · 같은 턴에서 진전 없이 반복 = 비용 낭비 → 멈춤 허용
     fresh = payload.get("hook_event_name") == "Stop" and not payload.get("stop_hook_active")
     n = 0 if fresh or seen.get("mark") != mark else int(seen.get("count") or 0)
@@ -1761,6 +1919,8 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
     except OSError:
         return ""          # 횟수를 못 남기면 무한 반복 위험 → 막지 않음
     why = "회귀 시험이 도는 중" if gate_bg else "기다리는 일이 있지만"
+    if "unknown" in (mem, use):    # 4de34d67-2·3: 미측정 = 여유 아님 → 고비용 신규 실행 금지 안내
+        why += f" · 자원 미측정(메모리 {mem}·사용량 {use}) — 고비용 신규 실행·서브에이전트 추가 금지 · 재측정·읽기·표적 작업만"
     more = " · 그다음: " + ", ".join(str(c["id"]) for c in run[1:4]) if len(run) > 1 else ""
     return (f"[병렬 진행] {why} 독립 작업은 계속할 수 있음 → 다음 작업 {run[0]['text'] if run[0].get('text') else run[0]['id']}{more}\n"
             "→ 기다리지 말고 지금 시작 (회귀 시험은 고정된 복사본에서 돌아 작업 폴더를 고쳐도 됨 · 시험이 끝날 때까지 git add·커밋·병합만 보류 · 무거운 시험 묶음은 함께 돌리지 말고 표적 시험만) · "
@@ -1928,6 +2088,15 @@ def main() -> int:
     p_hold = sub.add_parser("hold-next")
     p_hold.add_argument("cid")
     p_hold.add_argument("--reason", default="")
+    p_hold.add_argument("--blocked", action="store_true")     # a79db046: 지금 불가 = BLOCKED (재평가 조건을 사유에)
+    for _op in ("dispatch-start", "dispatch-beat", "dispatch-end"):
+        _p = sub.add_parser(_op)
+        _p.add_argument("cid")
+        _p.add_argument("--agent", default="")
+        _p.add_argument("--lane", default="")
+        _p.add_argument("--result", default="")
+        _p.add_argument("--evidence", default="")
+    sub.add_parser("lanes")
 
     p_batch = sub.add_parser("add-batch")
     p_batch.add_argument("json_str")
@@ -2004,7 +2173,11 @@ def _dispatch(ap, args) -> int:
     if args.op == "add":
         return cmd_add(args.desc, args.session)
     if args.op == "hold-next":
-        return cmd_hold_next(args.cid, args.reason)
+        return cmd_hold_next(args.cid, args.reason, args.blocked)
+    if args.op in ("dispatch-start", "dispatch-beat", "dispatch-end"):
+        return cmd_dispatch(args.op.split("-", 1)[1], args.cid, args.agent, args.lane, args.result, args.evidence)
+    if args.op == "lanes":
+        return cmd_lanes()
     if args.op == "add-batch":
         return cmd_add_batch(args.json_str)
     if args.op == "complete":

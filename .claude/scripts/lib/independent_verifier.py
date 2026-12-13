@@ -36,6 +36,7 @@ Judge agent 는 **옵션** · LLM 호출 없이도 판정 (안전 default).
 from __future__ import annotations
 import fnmatch
 import json
+import math
 import os
 import re
 import sqlite3
@@ -1856,39 +1857,181 @@ _LAST_GATE_WORKERS: dict = {}
 GATE_WORKER_EST_GB = 1.0      # 일꾼 1개 예상 물리 메모리 (종전 «물리 여유 GB < 일꾼 수» 기준과 같은 값 · 실측 peak 로 조정)
 
 
-def _gate_cpu_budget() -> tuple:
-    """R375 6f5c90de (12-14 사용자 «쓰레드도 80프로까지»): 회귀 일꾼 수 = 정책 목표(gate_cpu_target_pct · 기본 80) 중
-    지금 비어 있는 논리 스레드 = floor(사용 가능 스레드 × (목표 − 현재 부하) / 100). 사용 가능 스레드 = 프로세스 affinity (없으면 cpu_count).
-    부하는 0.5초 표본 (psutil) · 측정 실패 = 종전 기본 3 (사유 기록 · UNKNOWN 을 가짜 값으로 바꾸지 않음).
-    9 는 무부하 이론 상한일 뿐 고정값이 아니다 (12스레드 · 80%)."""
-    logical = os.cpu_count() or 1
-    try:   # 54dc28f8 판정: 측정 실패 기본값도 실제 사용 가능 스레드로 제한 (CPU 1~2 환경에서 3 은 과다)
-        _aff = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else logical
-    except OSError:
-        _aff = logical
-
-    def _fallback(why: str) -> tuple:
-        n0 = min(3, int(max(1, _aff) * 80 / 100))
-        return n0, f"{why} → 기본 {n0} (사용 가능 스레드 {_aff} × 80% · 상한 3)"
-    try:
-        import psutil as _ps
-        try:
-            avail = len(_ps.Process().cpu_affinity()) or logical
-        except (AttributeError, OSError, _ps.Error):
-            avail = logical
-        load = float(_ps.cpu_percent(interval=0.5))
-    except Exception as e:  # noqa: BLE001
-        return _fallback(f"CPU 부하 측정 불가({type(e).__name__})")
+def _gate_policy() -> dict:
+    """sandbox-policy.json (정본 repair_sandbox._policy) — 못 읽으면 {} (호출자가 기본값 + 사유 기록)."""
     try:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import repair_sandbox as _sb
-        target = float(_sb._policy().get("gate_cpu_target_pct", 80))
-        if not (0 < target <= 100):
+        return dict(_sb._policy())
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def _gate_avail_threads() -> int:
+    """사용 가능 논리 스레드 = min(cpu_count, 프로세스 affinity) — 명시·동적·fallback 이 같은 값을 쓴다 (1/2/12 환경 공통)."""
+    logical = os.cpu_count() or 1
+    try:
+        aff = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else logical
+    except OSError:
+        aff = logical
+    return max(1, min(logical, aff or logical))
+
+
+def _gate_cpu_budget() -> tuple:
+    """R375 과제 5 — 우선순위: ① 명시 ORCA_GATE_WORKERS(_gate_workers 가 처리) > ② step-1 동적 > ③ step-2 fallback policy.
+    step-1 (동적): 일꾼 = floor(사용 가능 스레드 × (목표 − 현재 부하) / 100) · 목표 = 정책 gate_cpu_target_pct (기본 95) · 부하는 0.5초 표본(psutil).
+    step-2 (fallback policy): 측정 실패·부하가 비유한/범위 밖·목표 정책 오류 = UNKNOWN 으로 기록하고
+    min(gate_cpu_fallback_workers(3), 사용 가능 스레드 × gate_cpu_fallback_pct(80)%) (가짜 측정값으로 바꾸지 않음)."""
+    aff_n = _gate_avail_threads()
+    pol = _gate_policy()
+
+    def _pol_num(key: str, default: float, lo: float, hi: float) -> float:
+        try:
+            v = float(pol.get(key, default))
+            return v if (v == v and lo < v <= hi) else default   # NaN·범위 밖 = 기본
+        except (TypeError, ValueError):
+            return default
+
+    def _fallback(why: str) -> tuple:
+        fw = int(_pol_num("gate_cpu_fallback_workers", 3, 0, 4096))
+        fp = _pol_num("gate_cpu_fallback_pct", 80, 0, 100)
+        n0 = min(fw, int(aff_n * fp / 100))
+        return n0, f"[UNKNOWN] step-2 (fallback policy) {why} → 기본 {n0} (사용 가능 스레드 {aff_n} × {fp:g}% · 상한 {fw})"
+    try:
+        import psutil as _ps
+        try:
+            avail = min(aff_n, len(_ps.Process().cpu_affinity()) or aff_n)
+        except (AttributeError, OSError, _ps.Error):
+            avail = aff_n
+        load = float(_ps.cpu_percent(interval=0.5))
+    except Exception as e:  # noqa: BLE001
+        return _fallback(f"CPU 부하 측정 불가({type(e).__name__})")
+    if not math.isfinite(load) or not (0.0 <= load <= 100.0):
+        return _fallback(f"CPU 부하 값 비정상 측정 불가({load!r})")
+    try:
+        target = float(pol.get("gate_cpu_target_pct", 95)) if pol else 95.0
+        if not (math.isfinite(target) and 0 < target <= 100):
             raise ValueError(target)
     except Exception as e:  # noqa: BLE001
         return _fallback(f"CPU 목표 정책 읽기 실패({type(e).__name__})")
     n = int(avail * max(0.0, target - load) / 100)
-    return n, f"스레드 {avail} · 목표 {target:g}% · 현재 부하 {load:.0f}% → {n}"
+    return n, f"step-1 (동적) 스레드 {avail} · 목표 {target:g}% · 현재 부하 {load:.0f}% → {n}"
+
+
+GATE_WORKER_MIN_SAMPLES = 3      # 이보다 적은 이력 = «표본 부족» → 보수값 (12-14 실측은 1회뿐)
+GATE_WORKER_HISTORY_RECENT = 20  # 최근 이만큼의 행만 본다
+
+
+def _run_with_peak(cmd: list, cwd: str, timeout: float, env: dict):
+    """subprocess.run 과 같은 결과(CompletedProcess · 시간 초과 = TimeoutExpired) + 실행 중 프로세스 트리 RSS 합 최대를
+    _LAST_GATE_WORKERS['peak_mb'] 에 (1초 표본 · psutil 없음·측정 실패 = 기록 안 함 · UNKNOWN). 시간 초과 시 자기 자식 트리만 종료."""
+    import threading
+    p = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
+                         errors="replace", env=env)
+    peak = {"mb": 0.0, "ok": False}
+    stop = threading.Event()
+
+    def _sample():
+        try:
+            import psutil as _ps
+            root = _ps.Process(p.pid)
+        except Exception:  # noqa: BLE001 — 측정 불가 = 기록 안 함
+            return
+        while not stop.is_set():
+            try:
+                tot = root.memory_info().rss + sum(c.memory_info().rss for c in root.children(recursive=True)
+                                                   if c.is_running())
+                peak["mb"], peak["ok"] = max(peak["mb"], tot / 2 ** 20), True
+            except Exception:  # noqa: BLE001 — 자식이 막 끝난 경합 등 · 다음 표본
+                pass
+            stop.wait(1.0)
+    th = threading.Thread(target=_sample, daemon=True)
+    th.start()
+    try:
+        so, se = p.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:                                         # Popen.communicate 시간 초과는 자식을 죽이지 않음 → 자기 트리만 정리
+            import psutil as _ps
+            for c in _ps.Process(p.pid).children(recursive=True):
+                c.kill()
+        except Exception:  # noqa: BLE001
+            pass
+        p.kill()
+        p.communicate()
+        raise
+    finally:
+        stop.set()
+        th.join(timeout=5)
+    _LAST_GATE_WORKERS["peak_mb"] = round(peak["mb"], 1) if peak["ok"] else None
+    return subprocess.CompletedProcess(cmd, p.returncode, so, se)
+
+
+def _gate_worker_peak_record(workers: int, peak_mb: float) -> None:
+    """실측 1행 추가 {workers, peak_mb, timestamp} — 정책 이력 파일 · 실패해도 게이트는 계속 (기록 실패는 stderr)."""
+    pol = _gate_policy()
+    rel = pol.get("gate_worker_memory_history_file") or "state/gate-worker-peak.jsonl"
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import repair_sandbox as _sb
+        hd = os.environ.get("ORCH_GATE_HISTORY_DIR")     # gate-isolated 가 메인 state 를 넘김 (격리 worktree 는 임시)
+        f = (Path(hd) / Path(str(rel)).name) if hd else Path(_sb.ROOT) / ".claude" / str(rel)
+        f.parent.mkdir(parents=True, exist_ok=True)
+        with open(f, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps({"workers": int(workers), "peak_mb": float(peak_mb),
+                                 "timestamp": __import__("time").strftime("%Y-%m-%dT%H:%M:%S%z")}) + "\n")
+    except Exception as e:  # noqa: BLE001
+        print(f"[regression-gate] 일꾼 peak 이력 기록 실패: {type(e).__name__}", file=sys.stderr)
+
+
+def _gate_worker_peak_history() -> tuple:
+    """R375 과제 4: 일꾼당 실측 peak (MB) 이력 → (최근 표본 중 일꾼당 최대 RSS MB, 근거) · 표본 부족 = (None, 사유).
+    행 = {"workers": N, "peak_mb": 프로세스 트리 RSS 합 최대, "timestamp": ISO8601} · 일꾼당 = peak_mb ÷ workers
+    (예: 일꾼 10 · 합 1735MB → 173.5MB) · 깨진·비유한·0 이하 행은 건너뛴다 (0 으로 채우지 않음)."""
+    pol = _gate_policy()
+    rel = pol.get("gate_worker_memory_history_file") or "state/gate-worker-peak.jsonl"
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import repair_sandbox as _sb
+        hd = os.environ.get("ORCH_GATE_HISTORY_DIR")     # gate-isolated 가 메인 state 를 넘김 (격리 worktree 는 임시)
+        f = (Path(hd) / Path(str(rel)).name) if hd else Path(_sb.ROOT) / ".claude" / str(rel)      # 절대 경로가 오면 그대로 (Path 결합 규칙)
+    except Exception as e:  # noqa: BLE001
+        return None, f"표본 부족 (이력 경로 해석 실패 {type(e).__name__})"
+    try:
+        lines = f.read_text(encoding="utf-8").splitlines() if f.is_file() else []
+    except OSError as e:
+        return None, f"표본 부족 (이력 읽기 실패 {type(e).__name__})"
+    per = []
+    for ln in lines:
+        try:
+            r = json.loads(ln)
+            w, pk = float(r["workers"]), float(r["peak_mb"])
+        except (ValueError, KeyError, TypeError):
+            continue
+        if math.isfinite(w) and math.isfinite(pk) and w >= 1 and pk > 0:
+            per.append(pk / w)
+    per = per[-GATE_WORKER_HISTORY_RECENT:]
+    if len(per) < GATE_WORKER_MIN_SAMPLES:
+        return None, f"표본 부족 ({len(per)}건 < {GATE_WORKER_MIN_SAMPLES})"
+    return max(per), f"이력 최근 {len(per)}건 일꾼당 최대 {max(per):.0f}MB"
+
+
+def _gate_worker_est_gb() -> tuple:
+    """일꾼 1개 예상 물리 메모리 (GB, 근거) = 이력 일꾼당 최대 × gate_worker_memory_safety_margin ·
+    표본 부족 = gate_worker_memory_min_gb 보수값 (1GB 고정 추정만으로 admission 하지 않는다 · 이력이 보수값보다 작아도 안전 여유를 곱한 값 사용)."""
+    pol = _gate_policy()
+
+    def _num(key: str, default: float) -> float:
+        try:
+            v = float(pol.get(key, default))
+            return v if (math.isfinite(v) and v > 0) else default
+        except (TypeError, ValueError):
+            return default
+    min_gb, margin = _num("gate_worker_memory_min_gb", GATE_WORKER_EST_GB), _num("gate_worker_memory_safety_margin", 1.2)
+    peak_mb, why = _gate_worker_peak_history()
+    if peak_mb is None:
+        return min_gb, f"{why} → 보수 정책 {min_gb:g}GB"
+    est = peak_mb * margin / 1024.0
+    return est, f"{why} × 안전 {margin:g} = {est:.2f}GB"
 
 
 def _gw(n: int, why: str) -> int:
@@ -1902,13 +2045,15 @@ def _gate_workers(cwd: Path, tests: List[str]) -> int:
     34분59초 → 20분24초. 파일 단위로만 나눔(loadfile · 한 파일 안 순서 유지). 도구 없음·파일 적음·CPU 적음·메모리 빠듯 = 직렬 (시험을 빼지 않음).
     조정: ORCA_GATE_WORKERS (0·1 = 직렬 · 잘못된 값 = 3)."""
     explicit = os.environ.get("ORCA_GATE_WORKERS")
-    if explicit is not None:                              # 명시 상한·직렬 설정은 그대로 (0·1 = 직렬 · 잘못된 값 = 3)
+    if explicit is not None:                              # ① 명시 상한·직렬 설정 (0·1 = 직렬 · 잘못된 값 = 정책 fallback 기본)
+        cap = max(1, _gate_avail_threads() // 2)          # 상한 = 사용 가능 논리 스레드 절반 (affinity 반영)
         try:
             want = int(explicit)
+            cpu_why = f"명시 ORCA_GATE_WORKERS={explicit}"
         except ValueError:
-            want = 3
-        want = min(max(0, want), max(1, (os.cpu_count() or 1) // 2))
-        cpu_why = f"명시 ORCA_GATE_WORKERS={explicit}"
+            want = int(_gate_policy().get("gate_cpu_fallback_workers", 3) or 3)
+            cpu_why = f"명시 ORCA_GATE_WORKERS={explicit} 오류값 → fallback 정책 {want}"
+        want = min(max(0, want), cap)
     else:
         want, cpu_why = _gate_cpu_budget()
     if want < 2:   # 54dc28f8: 고부하 직렬 = 자원 예산 판단 (메모리 admission 차단·측정 불가와 구분해 기록)
@@ -1923,15 +2068,17 @@ def _gate_workers(cwd: Path, tests: List[str]) -> int:
         n += sum(1 for _ in p.rglob("test_*.py")) if p.is_dir() else 1
     if n < GATE_PARALLEL_MIN_FILES:
         return _gw(0, f"시험 파일 {n} < {GATE_PARALLEL_MIN_FILES}")
+    est_why = ""
     try:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import repair_sandbox as _sb
         cm, th = _sb.commit_memory(), _sb.admission_thresholds()
         if float(cm["percent"]) >= th["constrained_pct"]:
             return _gw(0, f"메모리 빠듯 (commit {cm.get('percent')}% ≥ {th['constrained_pct']}%)")
-        mem_cap = int(float(cm["phys_free_gb"]) // GATE_WORKER_EST_GB)   # 12-14: 물리 여유로 일꾼 수를 줄인다 (종전: 부족하면 바로 직렬)
+        est_gb, est_why = _gate_worker_est_gb()          # R375 과제 4: 이력 기반 추정 (표본 부족 = 보수값)
+        mem_cap = int(float(cm["phys_free_gb"]) / est_gb)   # 12-14: 물리 여유로 일꾼 수를 줄인다 (종전: 부족하면 바로 직렬)
         if mem_cap < want:
-            cpu_why += f" · 물리 여유 {cm.get('phys_free_gb')}GB → {mem_cap}"
+            cpu_why += f" · 물리 여유 {cm.get('phys_free_gb')}GB ÷ 일꾼당 {est_gb:.2f}GB ({est_why}) → {mem_cap}"
             want = mem_cap
             if want < 2:
                 return _gw(0, f"메모리 빠듯 ({cpu_why})")
@@ -1939,6 +2086,7 @@ def _gate_workers(cwd: Path, tests: List[str]) -> int:
         return _gw(0, f"메모리 측정 실패({type(e).__name__})")
     n_ = _gw(want, "")
     _LAST_GATE_WORKERS["budget"] = cpu_why
+    _LAST_GATE_WORKERS["mem_est"] = est_why
     return n_
 
 
@@ -1970,11 +2118,13 @@ def _pytest_failures(cwd: Path, tests: List[str], timeout: int, nopyc: bool = Fa
         print(f"[regression-gate] 동시 {workers}개로 실행 (파일 단위 · 직렬로 돌리려면 ORCA_GATE_WORKERS=0)", file=sys.stderr)
     else:
         print(f"[regression-gate] 직렬 실행 — {_LAST_GATE_WORKERS.get('why') or '사유 미기록'}", file=sys.stderr)
-    r = subprocess.run([sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--tb=no", "-rfE",
+    r = _run_with_peak([sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--tb=no", "-rfE",
                         "--color=no", "--durations=15", "--durations-min=1.0",
                         *(["-n", str(workers), "--dist", "loadfile"] if workers else []), *tests],
-                       cwd=str(cwd), capture_output=True, text=True, encoding="utf-8", errors="replace",
-                       timeout=timeout, env=env)
+                       cwd=str(cwd), timeout=timeout, env=env)
+    if workers and _LAST_GATE_WORKERS.get("peak_mb") and not os.environ.get("PYTEST_CURRENT_TEST"):
+        # 시험 안에서 돈 작은 pytest 는 운영 이력이 아님 (gate19 실측: 시험이 일꾼 3·52MB 행을 운영 이력에 남김)
+        _gate_worker_peak_record(workers, _LAST_GATE_WORKERS["peak_mb"])   # 4de34d67-4: 실측 이력 기록 (읽기만 있고 쓰기 0이던 것)
     out = _RX_ANSI.sub("", r.stdout + r.stderr)
     fails = {m.replace("\\", "/") for m in _RX_FAILED.findall(out)}
     # R375 회귀 성능 P0 계측: 느린 시험 상위 (pytest --durations · 1초 이상만) — 원인 분석·분산 근거

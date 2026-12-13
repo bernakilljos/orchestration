@@ -91,7 +91,7 @@ def _packages() -> list | None:
 ENV_AFFECTING = ("PYTHONPATH", "PYTHONHASHSEED", "PYTHONUTF8", "PYTHONDONTWRITEBYTECODE", "PYTEST_ADDOPTS",
                  "PYTEST_PLUGINS", "STATUSLINE_CACHE_SEC", "STATUSLINE_HEAVY_TTL")
 ENV_AFFECTING_PREFIX = ("REGRESSION_GATE_", "ORCH_")
-ENV_IGNORED = ("ORCH_GATE_WORKTREE",)   # 격리 폴더 위치는 시험 결과와 무관
+ENV_IGNORED = ("ORCH_GATE_WORKTREE", "ORCH_GATE_HISTORY_DIR")   # 격리 폴더 위치는 시험 결과와 무관
 
 
 def reusable(result: dict | None, tree: str, head: str = "") -> bool:
@@ -316,7 +316,9 @@ def _keep_awake(on: bool) -> bool:
 
 
 def _default_runner(wt: Path) -> int:
-    env = {**_clean_env(), "REGRESSION_GATE_TIMEOUT_SEC": _timeout_sec()}
+    env = {**_clean_env(), "REGRESSION_GATE_TIMEOUT_SEC": _timeout_sec(),
+           # 4de34d67-4: 일꾼 peak 이력은 격리 worktree(임시)가 아니라 메인 저장소 state 에 누적 (임시 폴더면 매번 0건)
+           "ORCH_GATE_HISTORY_DIR": str(Path(__file__).resolve().parents[1] / "state")}
     env.pop("CLAUDE_PROJECT_DIR", None)
     p = subprocess.Popen([sys.executable, "-X", "utf8", str(wt / ".claude" / "scripts" / "lib" / "independent_verifier.py"),
                           "regression-gate"], cwd=str(wt), env=env, stdin=subprocess.DEVNULL,

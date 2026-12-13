@@ -102,3 +102,14 @@ def test_42bf_full_key_closure_quoted_rejected_and_plain_accepted(tmp_path):
                        "bt": f"\n## USER-DECISION-KB\n- {k} 예시 `결정: 종결`\n"}.items():
         assert C(remote_commit(body, name)).returncode == 2, name
     assert C(remote_commit(f"\n## USER-DECISION-KOK\n- {k} 결정: 종결\n", "ok")).returncode == 0
+
+
+def test_72fb_full_key_closure_needs_same_clause_single_key(tmp_path):
+    """72fb626b 판정: 전체 종결 분기도 같은 결정 단위(구절)에 이 key 와 종결 표현 · 다른 16진 key 혼합 거부 ·
+    «대상KEY 참고; 다른KEY 결정: 종결» = 거부 · 정상 백틱 식별자 결정은 유지."""
+    k, remote_commit, C = _setup(tmp_path)
+    other = "fedcba9876543210"
+    for name, body in {"mixed_clause": f"\n## USER-DECISION-MX\n- {k} 참고; {other} 결정: 종결\n",
+                       "same_clause_two_keys": f"\n## USER-DECISION-MY\n- {k} {other} 범위 종결\n"}.items():
+        assert C(remote_commit(body, name)).returncode == 2, name
+    assert C(remote_commit(f"\n## USER-DECISION-OK2\n- N3 `{k}`: 범위 종결\n", "ok")).returncode == 0

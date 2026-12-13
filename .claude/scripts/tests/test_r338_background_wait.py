@@ -141,7 +141,9 @@ def test_no_progress_is_bounded_and_progress_or_new_turn_resets(tmp_path):
     rcs = [_stop(tmp_path, active=i > 0, background_tasks=GATE_BG).returncode for i in range(5)]
     assert rcs == [2, 2, 2, 0, 0]                                                       # 진전 없이 무한 반복 X
     _state(tmp_path, claims={"R9@aaaaaaaaaaaaaaaa": "2026-12-10T05:00:00+00:00"})
-    assert _stop(tmp_path, active=True, background_tasks=GATE_BG).returncode == 2        # 진전 기록 = 다시 이어감
+    assert _stop(tmp_path, active=True, background_tasks=GATE_BG).returncode == 0        # 4de34d67-6: claim 변경만으로는 진척 아님
+    _state(tmp_path, review_items_criteria={"aaaaaaaaaaaaaaaa": {"x": {"state": "pending"}}})
+    assert _stop(tmp_path, active=True, background_tasks=GATE_BG).returncode == 2        # 실제 진척(기준 상태 기록) = 다시 이어감
     for _ in range(4):
         _stop(tmp_path, active=True, background_tasks=GATE_BG)
     assert _stop(tmp_path, background_tasks=GATE_BG).returncode == 2                     # 새 턴
@@ -294,8 +296,8 @@ def test_ebd8_every_setting_combination_of_auto_continue(tmp_path, monkeypatch):
         monkeypatch.delenv("ORCH_AUTO_CONTINUE", raising=False)
         if au is not None:
             monkeypatch.setenv("ORCH_AUTO_CONTINUE", au)
-        monkeypatch.setattr(rl, "_memory_blocked", lambda m=mem: m)
-        monkeypatch.setattr(rl, "_usage_exhausted", lambda u=used: u)
+        monkeypatch.setattr(rl, "_memory_state", lambda m=mem: "blocked" if m else "normal")      # 4de34d67-2·3: 3분류 판정으로 바뀜
+        monkeypatch.setattr(rl, "_usage_state", lambda u=used: "exhausted" if u else "normal")
         data = json.loads(json.dumps(base))
         if mode:
             data["requests"][-1]["report_mode"] = mode

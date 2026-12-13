@@ -141,7 +141,8 @@ def test_target_95_raises_workers(monkeypatch, load, expect):
     assert n == expect and "목표 95%" in why
 
 
-def test_operational_policy_target_is_95():
+def test_operational_policy_target_is_80_after_95_trial():
+    """95% 시험 뒤 80% 복귀 — 실측: 일꾼 9~10 에서 gate17·18·19 매번 시간 예산 시험 부하 의존 실패."""
     import json
     p = Path(__file__).resolve().parents[2] / "config" / "sandbox-policy.json"
-    assert json.loads(p.read_text(encoding="utf-8"))["gate_cpu_target_pct"] == 95
+    assert json.loads(p.read_text(encoding="utf-8"))["gate_cpu_target_pct"] == 80

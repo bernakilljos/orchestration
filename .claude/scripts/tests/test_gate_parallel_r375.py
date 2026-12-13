@@ -1,5 +1,6 @@
 """회귀 동시 실행 (12-10 사용자 결정 «3개씩») — 조건이 안 맞으면 직렬 · 실패를 놓치지 않음 · 시험을 빼지 않음."""
 import importlib.util
+import os
 import sys
 from pathlib import Path
 
@@ -53,3 +54,164 @@ def test_parallel_finds_the_same_failure_as_serial(repo, monkeypatch):
         fails, summary, rc = iv._pytest_failures(repo, ["tests"], 120)
         got[n] = (fails, rc, "1 failed" in summary and f"{iv.GATE_PARALLEL_MIN_FILES * 2 - 1} passed" in summary)
     assert got[0] == got[3] == ({"tests/test_f7.py::test_a"}, 1, True), got
+
+
+# --- R375 과제 4·5: 이력 기반 일꾼 메모리 추정 · CPU 우선순위·1/2/12 스레드·비유한 부하 반례 ---
+import json  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _no_operational_history(monkeypatch):
+    """gate-isolated 가 넘긴 ORCH_GATE_HISTORY_DIR(메인 state)를 시험이 물려받지 않게 — gate20 실측: 시험이 운영 이력에 4·800MB 행을 씀."""
+    monkeypatch.delenv("ORCH_GATE_HISTORY_DIR", raising=False)
+import math  # noqa: E402
+import types  # noqa: E402
+
+
+def _ps(monkeypatch, load, affinity):
+    m = types.ModuleType("psutil")
+    m.Error = Exception
+    m.Process = type("P", (), {"cpu_affinity": lambda self: list(range(affinity))})
+    m.cpu_percent = lambda interval=None: load
+    monkeypatch.setitem(sys.modules, "psutil", m)
+
+
+def _threads(monkeypatch, n):
+    monkeypatch.setattr(iv.os, "cpu_count", lambda: n)
+    if hasattr(iv.os, "sched_getaffinity"):
+        monkeypatch.setattr(iv.os, "sched_getaffinity", lambda pid: set(range(n)))
+
+
+def _policy(monkeypatch, tmp_path, rows, **extra):
+    f = tmp_path / "peak.jsonl"
+    f.write_text("\n".join(json.dumps(r) if isinstance(r, dict) else r for r in rows), encoding="utf-8")
+    base = dict(sb._policy(), gate_cpu_target_pct=95, gate_worker_memory_history_file=str(f), **extra)
+    monkeypatch.setattr(sb, "_policy", lambda: base)
+    return f
+
+
+def _row(w, mb):
+    return {"workers": w, "peak_mb": mb, "timestamp": "2026-12-14T00:00:00+09:00"}
+
+
+@pytest.mark.parametrize("cpus,load,expect", [(1, 0, 0), (1, 90, 0), (2, 0, 1), (2, 90, 0), (12, 0, 11), (12, 50, 5)])
+def test_cpu_budget_1_2_12_threads(monkeypatch, cpus, load, expect):
+    base = iv._gate_policy()                                   # 산식 시험 = 목표 95% 고정 (운영 정책 값 80 복귀와 무관)
+    monkeypatch.setattr(iv, "_gate_policy", lambda: dict(base, gate_cpu_target_pct=95))
+    _threads(monkeypatch, cpus)
+    _ps(monkeypatch, load, cpus)
+    n, why = iv._gate_cpu_budget()
+    assert n == expect and "step-1 (동적)" in why
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf"), -5.0, 250.0])
+def test_cpu_budget_invalid_load_is_unknown_fallback(monkeypatch, bad):
+    _threads(monkeypatch, 12)
+    _ps(monkeypatch, bad, 12)
+    n, why = iv._gate_cpu_budget()
+    assert n == 3 and "[UNKNOWN]" in why and "step-2 (fallback policy)" in why and "측정 불가" in why
+
+
+def test_cpu_target_95_vs_80_and_fallback_policy_keys(monkeypatch):
+    _threads(monkeypatch, 12)
+    _ps(monkeypatch, 0, 12)
+    base = sb._policy()
+    got = {}
+    for t in (80, 95):
+        monkeypatch.setattr(sb, "_policy", lambda t=t: dict(base, gate_cpu_target_pct=t))
+        got[t] = iv._gate_cpu_budget()[0]
+    assert got == {80: 9, 95: 11}
+    _ps(monkeypatch, float("nan"), 12)       # fallback 단계도 정책 키를 읽는다
+    monkeypatch.setattr(sb, "_policy", lambda: dict(base, gate_cpu_fallback_workers=5, gate_cpu_fallback_pct=50))
+    n, why = iv._gate_cpu_budget()
+    assert n == 5 and "50%" in why
+    monkeypatch.setattr(sb, "_policy", lambda: dict(base, gate_cpu_fallback_workers=9, gate_cpu_fallback_pct=50))
+    assert iv._gate_cpu_budget()[0] == 6     # 사용 가능 스레드 12 × 50%
+
+
+@pytest.mark.parametrize("cpus", [1, 2, 12])
+def test_explicit_env_invalid_value_uses_fallback_policy_and_half_cpu_cap(repo, monkeypatch, cpus):
+    _threads(monkeypatch, cpus)
+    monkeypatch.setattr(sb, "commit_memory", lambda: {"percent": 40, "phys_free_gb": 64})
+    monkeypatch.setenv("ORCA_GATE_WORKERS", "abc")
+    n = iv._gate_workers(repo, ["tests"])
+    assert n == (min(3, max(1, cpus // 2)) if min(3, max(1, cpus // 2)) >= 2 else 0)
+    assert "오류값 → fallback 정책 3" in (iv._LAST_GATE_WORKERS.get("budget") or iv._LAST_GATE_WORKERS["why"])
+    monkeypatch.setenv("ORCA_GATE_WORKERS", "99")        # 명시 값도 논리 CPU 절반 상한
+    assert iv._gate_workers(repo, ["tests"]) == (cpus // 2 if cpus // 2 >= 2 else 0)
+
+
+def test_worker_peak_history_empty_sparse_and_corrupt(monkeypatch, tmp_path):
+    _policy(monkeypatch, tmp_path, [])
+    peak, why = iv._gate_worker_peak_history()
+    assert peak is None and "표본 부족" in why
+    _b = sb._policy()
+    monkeypatch.setattr(sb, "_policy", lambda: dict(_b, gate_worker_memory_history_file=str(tmp_path / "none.jsonl")))
+    assert iv._gate_worker_peak_history()[0] is None                       # 파일 없음 = 표본 0
+    _policy(monkeypatch, tmp_path, [_row(10, 1735), _row(10, 1700)])       # 2건 < 3 = 부족
+    assert iv._gate_worker_peak_history()[0] is None
+    bad = ["not json", json.dumps({"workers": 0, "peak_mb": 100}), json.dumps(_row(10, float("nan"))),
+           json.dumps({"workers": "x", "peak_mb": 5}), json.dumps({"peak_mb": 5})]
+    _policy(monkeypatch, tmp_path, bad + [_row(10, 1735), _row(10, 1500), _row(5, 900)])
+    peak, why = iv._gate_worker_peak_history()
+    assert peak == pytest.approx(180.0) and "3건" in why                   # max(173.5, 150, 180)
+
+
+def test_memory_est_history_vs_conservative_and_curve(repo, monkeypatch, tmp_path):
+    """표본 부족 = 보수 1GB · 이력 있으면 일꾼당 peak × 1.2 — 일꾼당 500→1500→2500MB 로 커지면 일꾼 수가 선형 이하로 줄어야 한다."""
+    _threads(monkeypatch, 24)
+    _ps(monkeypatch, 0, 24)                                                # CPU 예산 22
+    _policy(monkeypatch, tmp_path, [_row(10, 1735)])
+    est, why = iv._gate_worker_est_gb()
+    assert est == 1.0 and "보수 정책" in why and "표본 부족" in why
+    caps = []
+    for mb in (500, 1500, 2500):
+        _policy(monkeypatch, tmp_path, [_row(1, mb)] * 3)
+        est, why = iv._gate_worker_est_gb()
+        assert est == pytest.approx(mb * 1.2 / 1024) and "안전 1.2" in why
+        monkeypatch.setattr(sb, "commit_memory", lambda: {"percent": 30, "phys_free_gb": 12})
+        caps.append(iv._gate_workers(repo, ["tests"]))
+    assert caps == [int(12 / (500 * 1.2 / 1024)), int(12 / (1500 * 1.2 / 1024)), int(12 / (2500 * 1.2 / 1024))]
+    assert caps[0] > caps[1] > caps[2] >= 2
+    assert "일꾼당" in iv._LAST_GATE_WORKERS["budget"] and "안전 1.2" in iv._LAST_GATE_WORKERS["mem_est"]
+
+
+def test_gate_workers_logs_conservative_reason_on_sparse_history(repo, monkeypatch, tmp_path):
+    _threads(monkeypatch, 24)
+    _ps(monkeypatch, 0, 24)
+    _policy(monkeypatch, tmp_path, [_row(10, 1735)])                       # 이번 실측 1회 = 표본 부족
+    monkeypatch.setattr(sb, "commit_memory", lambda: {"percent": 30, "phys_free_gb": 5})
+    assert iv._gate_workers(repo, ["tests"]) == 5                          # 5GB ÷ 보수 1GB
+    assert "보수 정책 1GB" in iv._LAST_GATE_WORKERS["budget"]
+    assert math.isfinite(iv._gate_worker_est_gb()[0])
+
+
+def test_4de3_run_with_peak_records_and_matches_run(tmp_path, monkeypatch):
+    """4de34d67-4 메인 보강: 이력을 읽기만 하고 쓰는 곳이 0 이던 것 — 실행 중 프로세스 트리 RSS 최대를 재고 이력에 1행 기록 ·
+    결과(returncode·stdout)는 subprocess.run 과 같음 · 시간 초과 = TimeoutExpired + 자기 자식만 정리."""
+    import subprocess as sp
+    import repair_sandbox as sb
+    r = iv._run_with_peak([sys.executable, "-c", "import time; x=bytearray(30*2**20); time.sleep(2.5); print('ok')"],
+                          cwd=str(tmp_path), timeout=30, env=dict(os.environ))
+    assert r.returncode == 0 and r.stdout.strip() == "ok"
+    assert iv._LAST_GATE_WORKERS["peak_mb"] and iv._LAST_GATE_WORKERS["peak_mb"] >= 25
+    monkeypatch.setattr(sb, "ROOT", tmp_path)
+    iv._gate_worker_peak_record(4, 800.0)
+    rows = (tmp_path / ".claude" / "state" / "gate-worker-peak.jsonl").read_text(encoding="utf-8").splitlines()
+    assert json.loads(rows[-1])["workers"] == 4 and json.loads(rows[-1])["peak_mb"] == 800.0
+    with pytest.raises(sp.TimeoutExpired):
+        iv._run_with_peak([sys.executable, "-c", "import time; time.sleep(30)"], cwd=str(tmp_path), timeout=1, env=dict(os.environ))
+
+
+def test_4de3_history_dir_env_and_pytest_guard(tmp_path, monkeypatch):
+    """격리 worktree 게이트는 ORCH_GATE_HISTORY_DIR(메인 state)에 기록·읽음 · 시험 안 작은 pytest 는 운영 이력에 기록 안 함."""
+    monkeypatch.setenv("ORCH_GATE_HISTORY_DIR", str(tmp_path))
+    for w, mb in ((10, 2007.4), (8, 1500.0), (9, 1800.0)):
+        iv._gate_worker_peak_record(w, mb)
+    assert len((tmp_path / "gate-worker-peak.jsonl").read_text(encoding="utf-8").splitlines()) == 3
+    per, why = iv._gate_worker_peak_history()
+    assert per and abs(per - 200.74) < 0.5 and "3건" in why
+    src = Path(iv.__file__).read_text(encoding="utf-8")
+    assert 'not os.environ.get("PYTEST_CURRENT_TEST")' in src
+    gi = (Path(iv.__file__).resolve().parents[1] / "gate-isolated.py").read_text(encoding="utf-8")
+    assert '"ORCH_GATE_HISTORY_DIR": str(Path(__file__).resolve().parents[1] / "state")' in gi
