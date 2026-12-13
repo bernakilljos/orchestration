@@ -90,30 +90,35 @@ def test_session_clear_does_not_affect_other_session(tmp_path):
 # → 기존 test_r335_report_mode.py 에서 일부 다루어짐
 # ─────────────────────────────────────────────────────────────────────────────
 
-@pytest.mark.skip(reason="시계 주입 필요 (실제 대기 금지 · monkeypatch 불가 subprocess 환경)")
 def test_stale_ledger_6h_old_unmodified_passes(tmp_path):
-    """[스켈톤] mtime 조작 필요."""
-    pass
+    """331d576a-9 (b): 시계 주입 = 원장 mtime 을 7시간 전으로 (실제 대기 X) — 소유자가 다른 세션이면 지난 작업 통과(0) ·
+    이 세션이 소유한 미완료면 6시간이 넘어도 차단(2) (5e8dcebb)."""
+    assert _cli(tmp_path, "add", "긴 작업", "--session", "s-own").returncode == 0
+    led = tmp_path / ".claude" / "state" / "request-ledger.json"
+    old = led.stat().st_mtime - 7 * 3600
+    os.utime(led, (old, old))
+    assert _gate(tmp_path, "s-other").returncode == 0
+    os.utime(led, (old, old))
+    assert _gate(tmp_path, "s-own").returncode == 2
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# 축 (c): gate_loop_exceeded 반복 차단 해제 [스켈톤 — 상태 파일 접근 필요]
-# ─────────────────────────────────────────────────────────────────────────────
-
-@pytest.mark.skip(reason="gate_loop 상태 파일 조작 필요 (별도 처리)")
 def test_gate_loop_exceeds_allows_stop_after_max(tmp_path):
-    """[스켈톤] _gate_loop_file 상태 파일 감시."""
-    pass
+    """331d576a-9 (c): 같은 미완료로 stop_hook_active 차단이 GATE_LOOP_MAX(3) 번 이어지면 다음은 반복 해제(0) · 항목은 미완료 그대로.
+    기존 근거 nodeid: test_phase17_ops_fixes.py::test_fb80_concurrent_sessions_do_not_clobber_gate_loop_state"""
+    assert _cli(tmp_path, "add", "끝나지 않는 일", "--session", "s-loop").returncode == 0
+    rcs = [_cli(tmp_path, "gate", stdin=json.dumps({"session_id": "s-loop", "stop_hook_active": True})).returncode for _ in range(4)]
+    assert rcs[:3] == [2, 2, 2] and rcs[3] == 0, rcs
+    assert _ledger_data(tmp_path)["requests"][0]["status"] == "pending"          # 해제 ≠ 완료
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# 축 (e): 손상 원장 복구 · 보존 [스켈톤 — 기존 test_r375_ledger_corrupt_recovery 참고]
-# ─────────────────────────────────────────────────────────────────────────────
-
-@pytest.mark.skip(reason="기존 test_r375_ledger_corrupt_recovery_20261213.py 에서 충분히 다루어짐")
 def test_corrupt_ledger_recovered_and_preserved(tmp_path):
-    """[스켈톤] 기존 시험 재사용."""
-    pass
+    """331d576a-9 (e): 손상 원장 → Stop 차단(2) · 손상 파일은 지우지 않고 그대로 보존 (바이트 동일) ·
+    기존 근거 nodeid: test_r375_ledger_corrupt_recovery_20261213.py::test_minor_damage_does_not_drop_items_or_reuse_id"""
+    st = tmp_path / ".claude" / "state"
+    st.mkdir(parents=True, exist_ok=True)
+    (st / "request-ledger.json").write_bytes(b"{broken-ledger")
+    assert _gate(tmp_path, "s-c").returncode == 2
+    assert (st / "request-ledger.json").read_bytes() == b"{broken-ledger"
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -172,6 +177,13 @@ def test_gate_filters_by_session_id(tmp_path):
 
     # s-b 미완료 → gate 2
     assert rc == 2, f"다른 세션 무시하고 s-b 미완료로 차단, got rc={rc}"
+
+
+def test_gate_other_session_only_open_passes(tmp_path):
+    """331d576a-9 양성 대조: 다른 세션(s-a)만 미완료 → s-b 의 gate 는 통과(0) — 위 시험의 2 가 세션 필터 덕인지 확인."""
+    _cli(tmp_path, "add", "task-a", "--session", "s-a")
+    rc = _gate(tmp_path, "s-b").returncode
+    assert rc == 0, rc
 
 
 # ─────────────────────────────────────────────────────────────────────────────

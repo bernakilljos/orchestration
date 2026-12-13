@@ -1,0 +1,44 @@
+[
+ {
+  "mode": "parent_kill",
+  "rc": 15,
+  "observed": 6,
+  "kinds": [
+   "chrome-headless-shell.exe",
+   "conhost.exe",
+   "node.exe"
+  ],
+  "survivors": [
+   {
+    "after_s": 2,
+    "alive": []
+   },
+   {
+    "after_s": 10,
+    "alive": []
+   }
+  ],
+  "cleaned_by_measure": 0
+ },
+ {
+  "mode": "ctrl_break",
+  "rc": 1,
+  "observed": 6,
+  "kinds": [
+   "chrome-headless-shell.exe",
+   "conhost.exe",
+   "node.exe"
+  ],
+  "survivors": [
+   {
+    "after_s": 2,
+    "alive": []
+   },
+   {
+    "after_s": 10,
+    "alive": []
+   }
+  ],
+  "cleaned_by_measure": 0
+ }
+]

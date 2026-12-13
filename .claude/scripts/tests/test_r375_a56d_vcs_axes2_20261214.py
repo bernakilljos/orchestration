@@ -14,6 +14,7 @@ SVN 미설치: svn 필요 칸은 UNKNOWN.
 from __future__ import annotations
 
 import json
+import re
 import os
 import shutil
 import subprocess
@@ -30,20 +31,15 @@ GIT = shutil.which("git")
 
 pytestmark = pytest.mark.skipif(not BASH or not GIT, reason="bash·git 없음")
 
-VCS_STATE_FUNC = '''
-_vcs_state() {  # 출력: git · none · unknown
-  if command -v git >/dev/null 2>&1 && [ "$(git rev-parse --is-inside-work-tree 2>/dev/null)" = "true" ]; then echo git; return; fi
-  [ -n "${GIT_DIR:-}" ] && { echo unknown; return; }
-  local d ents; d="$(pwd -P 2>/dev/null || pwd)"
-  while [ -n "$d" ]; do
-    ents="$(ls -A "$d" 2>/dev/null)" || { echo unknown; return; }
-    printf '%s\\n' "$ents" | grep -qx '\\.git' && { echo unknown; return; }
-    [ "$d" = "/" ] || [ "$d" = "$(dirname "$d")" ] && break
-    d="$(dirname "$d")"
-  done
-  echo none
-}
-'''
+def _real_vcs_state_func() -> str:
+    """331d576a-8: 복제본 대신 실제 훅(pre-install-lock.sh)의 _vcs_state 정의를 그대로 잘라 씀 — 훅이 바뀌면 시험도 따라감."""
+    src = (HOOKS / "pre-install-lock.sh").read_text(encoding="utf-8")
+    m = re.search(r"^_vcs_state\(\) \{.*?^\}\n", src, re.M | re.S)
+    assert m, "실제 훅에서 _vcs_state 정의를 찾지 못함"
+    return m.group(0)
+
+
+VCS_STATE_FUNC = _real_vcs_state_func()
 
 
 def _run(hook: str, proj: Path, stdin: str = "") -> str:
@@ -446,7 +442,7 @@ def test_hook_concurrent_calls_pre_install_lock(tmp_path):
             timeout=60,
             env=env,
         )
-        results[idx] = r.stdout.decode("utf-8", "replace")
+        results[idx] = (r.returncode, r.stdout.decode("utf-8", "replace"))
 
     # Clean repo
     results = {}
@@ -460,7 +456,8 @@ def test_hook_concurrent_calls_pre_install_lock(tmp_path):
         t.join()
 
     # 모든 호출이 clean 통과 (empty 또는 같은 결과)
-    assert all(r.strip() == "" for r in results.values()), f"Expected all pass (clean), got {results.values()} [확인]"
+    assert len(results) == 3 and all(rc == 0 for rc, _ in results.values()), results    # 331d576a-8: 3건 모두 실행·rc 0 (all(빈) 오판 방지)
+    assert all(o.strip() == "" for _, o in results.values()), f"Expected all pass (clean), got {results.values()} [확인]"
 
     # Dirty repo
     (p / "new.txt").write_text("y", encoding="utf-8")
@@ -475,7 +472,8 @@ def test_hook_concurrent_calls_pre_install_lock(tmp_path):
         t.join()
 
     # 모든 호출이 dirty 차단 (block decision)
-    assert all('"decision":"block"' in r for r in results.values()), f"Expected all block (dirty), got decisions [발견사항: 동시 판정 일치]"
+    assert len(results) == 3 and all(rc == 0 for rc, _ in results.values()), results
+    assert all('"decision":"block"' in o for _, o in results.values()), f"Expected all block (dirty), got decisions [발견사항: 동시 판정 일치]"
 
 
 # ============================================================================

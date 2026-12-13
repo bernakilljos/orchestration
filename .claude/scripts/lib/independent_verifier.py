@@ -1879,7 +1879,7 @@ def _gate_avail_threads() -> int:
 
 def _gate_cpu_budget() -> tuple:
     """R375 과제 5 — 우선순위: ① 명시 ORCA_GATE_WORKERS(_gate_workers 가 처리) > ② step-1 동적 > ③ step-2 fallback policy.
-    step-1 (동적): 일꾼 = floor(사용 가능 스레드 × (목표 − 현재 부하) / 100) · 목표 = 정책 gate_cpu_target_pct (기본 95) · 부하는 0.5초 표본(psutil).
+    step-1 (동적): 일꾼 = floor(사용 가능 스레드 × (목표 − 현재 부하) / 100) · 목표 = 정책 gate_cpu_target_pct (운영값·키 없을 때 기본 80 · 정책 읽기 실패 = step-2 fallback · 95 는 12-14 시험 후 복귀) · 부하는 0.5초 표본(psutil).
     step-2 (fallback policy): 측정 실패·부하가 비유한/범위 밖·목표 정책 오류 = UNKNOWN 으로 기록하고
     min(gate_cpu_fallback_workers(3), 사용 가능 스레드 × gate_cpu_fallback_pct(80)%) (가짜 측정값으로 바꾸지 않음)."""
     aff_n = _gate_avail_threads()
@@ -1978,9 +1978,15 @@ def _gate_worker_peak_record(workers: int, peak_mb: float) -> None:
         hd = os.environ.get("ORCH_GATE_HISTORY_DIR")     # gate-isolated 가 메인 state 를 넘김 (격리 worktree 는 임시)
         f = (Path(hd) / Path(str(rel)).name) if hd else Path(_sb.ROOT) / ".claude" / str(rel)
         f.parent.mkdir(parents=True, exist_ok=True)
-        with open(f, "a", encoding="utf-8") as fh:
-            fh.write(json.dumps({"workers": int(workers), "peak_mb": float(peak_mb),
-                                 "timestamp": __import__("time").strftime("%Y-%m-%dT%H:%M:%S%z")}) + "\n")
+        # 331d576a-4: 1초 표본 = «관측 최대»(절대 peak 아님)를 행에 명시 · 동시 게이트 기록 무결성 = 잠금 + 한 번의 append 쓰기
+        line = (json.dumps({"workers": int(workers), "peak_mb": float(peak_mb), "kind": "observed_max", "sample_s": 1.0,
+                            "timestamp": __import__("time").strftime("%Y-%m-%dT%H:%M:%S%z")}) + "\n").encode("utf-8")
+        with _GateResvLock(wait=10.0):
+            fd = os.open(str(f), os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_BINARY", 0))
+            try:
+                os.write(fd, line)
+            finally:
+                os.close(fd)
     except Exception as e:  # noqa: BLE001
         print(f"[regression-gate] 일꾼 peak 이력 기록 실패: {type(e).__name__}", file=sys.stderr)
 
@@ -2051,12 +2057,60 @@ def _gate_resv_file() -> Path:
     return Path(_sb.ROOT) / ".claude" / "state" / "gate-reservations.json"
 
 
-def _gate_resv_load() -> dict:
+def _gate_resv_load(strict: bool = False):
+    """예약 표 · 파일 없음 = {} · 손상·접근 실패 = strict 면 None (UNKNOWN · 331d576a-12) 아니면 {}."""
+    f = _gate_resv_file()
     try:
-        v = json.loads(_gate_resv_file().read_text(encoding="utf-8"))
-        return v if isinstance(v, dict) else {}
+        if not f.exists():
+            return {}
+        v = json.loads(f.read_text(encoding="utf-8"))
+        return v if isinstance(v, dict) else (None if strict else {})
     except (OSError, ValueError):
-        return {}
+        return None if strict else {}
+
+
+class _GateResvLock:
+    """331d576a-12: 예산 판정(다른 예약 읽기) → 내 예약 쓰기를 한 OS 파일 잠금 안에서 (종전 read-modify-write·budget→reserve 비원자 =
+    동시 게이트 예약 유실·초과). 프로세스가 죽으면 OS 가 해제 · 잠금 파일은 지우지 않음."""
+
+    def __init__(self, wait: float = 30.0):
+        self.wait = wait
+
+    def __enter__(self):
+        import time as _t
+        f = _gate_resv_file()
+        f.parent.mkdir(parents=True, exist_ok=True)
+        self.fh = open(f.with_name(f.name + ".lock"), "a+b")
+        t0 = _t.time()
+        while True:
+            try:
+                if os.name == "nt":
+                    import msvcrt
+                    self.fh.seek(0)
+                    msvcrt.locking(self.fh.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(self.fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return self
+            except OSError:
+                if _t.time() - t0 > self.wait:
+                    self.fh.close()
+                    raise TimeoutError("gate 예약 잠금 대기 초과")
+                _t.sleep(0.05)
+
+    def __exit__(self, *exc):
+        try:
+            if os.name == "nt":
+                import msvcrt
+                self.fh.seek(0)
+                msvcrt.locking(self.fh.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(self.fh.fileno(), fcntl.LOCK_UN)
+        except OSError:
+            pass
+        self.fh.close()
+        return False
 
 
 def _gate_resv_save(d: dict) -> None:
@@ -2083,7 +2137,10 @@ def _gate_other_reserved() -> tuple:
     except ImportError:
         return 0, "예약 확인 불가(psutil 없음) · UNKNOWN"
     tot, live = 0, {}
-    for k, v in _gate_resv_load().items():
+    tbl = _gate_resv_load(strict=True)
+    if tbl is None:                                   # 331d576a-12: 손상·접근 실패 = UNKNOWN (0 으로 여유 추정 X → 호출자가 보수값)
+        return -1, "[UNKNOWN] 예약 파일 손상·접근 실패"
+    for k, v in tbl.items():
         try:
             pid, ct, w = int(v["pid"]), float(v["ct"]), int(v["workers"])
             if pid == os.getpid():
@@ -2110,12 +2167,29 @@ def _gate_reserve(workers: int) -> None:
 
 
 def _gate_release() -> None:
+    if not _gate_resv_enabled():
+        return
     try:
-        d = _gate_resv_load()
-        if d.pop(str(os.getpid()), None) is not None:
-            _gate_resv_save(d)
-    except Exception:  # noqa: BLE001
+        with _GateResvLock(wait=10.0):
+            d = _gate_resv_load(strict=True)
+            if d and d.pop(str(os.getpid()), None) is not None:
+                _gate_resv_save(d)
+    except Exception:  # noqa: BLE001 — 해제 실패 = 죽은 PID 로 다음 판정에서 무시됨
         pass
+
+
+def _gate_admit_and_reserve(cwd: Path, tests: List[str]) -> int:
+    """331d576a-12: 일꾼 수 판정 + 예약을 같은 잠금 안에서 · 직렬도 자원 사용(1) 예약 · 잠금 실패 = 직렬 + 사유 (UNKNOWN)."""
+    if not _gate_resv_enabled():
+        return _gate_workers(cwd, tests)
+    try:
+        with _GateResvLock():
+            w = _gate_workers(cwd, tests)
+            _gate_reserve(w if w else 1)
+            return w
+    except (TimeoutError, OSError) as e:
+        _LAST_GATE_WORKERS["why"] = f"[UNKNOWN] 예약 잠금 실패({type(e).__name__}) → 직렬"
+        return 0
 
 
 def _gate_workers(cwd: Path, tests: List[str]) -> int:
@@ -2163,7 +2237,14 @@ def _gate_workers(cwd: Path, tests: List[str]) -> int:
     except Exception as e:  # noqa: BLE001 — 메모리를 못 재면 늘리지 않음
         return _gw(0, f"메모리 측정 실패({type(e).__name__})")
     other, ow = _gate_other_reserved()                    # 다른 세션 게이트가 이미 잡은 일꾼만큼 줄임
-    if other:
+    if other < 0:                                         # 예약 UNKNOWN = fallback 상한(정책 gate_cpu_fallback_workers)으로만
+        fw = int(_gate_policy().get("gate_cpu_fallback_workers", 3) or 3)
+        if want > fw:
+            want = fw
+        cpu_why += f" · {ow} → 보수 상한 {want}"
+        if want < 2:
+            return _gw(0, f"예약 UNKNOWN 일꾼 부족 ({cpu_why})")
+    elif other:
         want -= other
         cpu_why += f" · {ow} → {want}"
         if want < 2:
@@ -2199,21 +2280,18 @@ def _pytest_failures(cwd: Path, tests: List[str], timeout: int, nopyc: bool = Fa
         # R334: 종전 '쓰기 금지 + 매번 빈 폴더' (임시 폴더 잔여 0) 대신 대상 사본만 지우는 공유 캐시
         env.update(fresh_source_env(cwd))
     env.pop("CLAUDE_PROJECT_DIR", None)   # 기준선 사본(worktree)에서 시험이 자기 위치를 ROOT 로 쓰게
-    workers = _gate_workers(Path(cwd), tests)
+    workers = _gate_admit_and_reserve(Path(cwd), tests)
     if workers:
         print(f"[regression-gate] 동시 {workers}개로 실행 (파일 단위 · 직렬로 돌리려면 ORCA_GATE_WORKERS=0)", file=sys.stderr)
     else:
         print(f"[regression-gate] 직렬 실행 — {_LAST_GATE_WORKERS.get('why') or '사유 미기록'}", file=sys.stderr)
-    if workers:
-        _gate_reserve(workers)
     try:
         r = _run_with_peak([sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--tb=no", "-rfE",
                         "--color=no", "--durations=15", "--durations-min=1.0",
                         *(["-n", str(workers), "--dist", "loadfile"] if workers else []), *tests],
                            cwd=str(cwd), timeout=timeout, env=env)
     finally:
-        if workers:
-            _gate_release()
+        _gate_release()                               # 직렬도 예약(1)했으므로 항상 해제 (자기 PID 행만)
     if workers and _LAST_GATE_WORKERS.get("peak_mb") and not os.environ.get("PYTEST_CURRENT_TEST"):
         # 시험 안에서 돈 작은 pytest 는 운영 이력이 아님 (gate19 실측: 시험이 일꾼 3·52MB 행을 운영 이력에 남김)
         _gate_worker_peak_record(workers, _LAST_GATE_WORKERS["peak_mb"])   # 4de34d67-4: 실측 이력 기록 (읽기만 있고 쓰기 0이던 것)

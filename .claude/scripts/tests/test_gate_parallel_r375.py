@@ -271,3 +271,66 @@ def test_policy_read_failure_uses_fallback_80_not_95(monkeypatch):
     n, why = iv._gate_cpu_budget()
     assert "UNKNOWN" in why and "95" not in why
     assert n == min(3, int(12 * 80 / 100))
+
+
+def _admit_proc(args):
+    """자식 프로세스: 일꾼 판정(4 − 다른 예약) + 예약을 잠금 안에서 → 모두 예약을 쥔 채 barrier 뒤 종료."""
+    libdir, hdir, bar1, bar2 = args
+    import os as _o
+    import sys as _s
+    _o.environ["ORCH_GATE_HISTORY_DIR"] = hdir
+    _o.environ["ORCH_GATE_RESV_IN_TEST"] = "1"
+    _s.path.insert(0, libdir)
+    import independent_verifier as m
+    m._gate_workers = lambda cwd, tests: max(0, 4 - max(0, m._gate_other_reserved()[0]))
+    bar1.wait()
+    w = m._gate_admit_and_reserve(Path("."), [])
+    bar2.wait()                                          # 다른 프로세스가 판정하는 동안 예약 유지(살아 있음)
+    return w
+
+
+def test_331d_concurrent_admission_no_overbooking(tmp_path):
+    """331d576a-12: 실제 동시 프로세스 barrier — 판정+예약이 원자적이면 일꾼 4 를 받는 게이트는 1개뿐 (종전 비원자 = 여러 개 4)."""
+    import multiprocessing as mp
+    libdir = str(Path(iv.__file__).resolve().parent)
+    with mp.Manager() as mgr:
+        b1, b2 = mgr.Barrier(4), mgr.Barrier(4)
+        with mp.Pool(4) as pool:
+            ws = pool.map(_admit_proc, [(libdir, str(tmp_path), b1, b2)] * 4)
+    assert sorted(ws) == [0, 0, 0, 4], ws
+
+
+def test_331d_corrupt_reservation_is_unknown(tmp_path, monkeypatch):
+    monkeypatch.setenv("ORCH_GATE_HISTORY_DIR", str(tmp_path))
+    monkeypatch.setenv("ORCH_GATE_RESV_IN_TEST", "1")
+    (tmp_path / "gate-reservations.json").write_text("{깨짐", encoding="utf-8")
+    n, why = iv._gate_other_reserved()
+    assert n == -1 and "UNKNOWN" in why
+
+
+def _peak_proc(args):
+    libdir, hdir, bar, i = args
+    import os as _o
+    import sys as _s
+    _o.environ["ORCH_GATE_HISTORY_DIR"] = hdir
+    _o.environ.pop("PYTEST_CURRENT_TEST", None)
+    _s.path.insert(0, libdir)
+    import independent_verifier as m
+    bar.wait()
+    for k in range(40):
+        m._gate_worker_peak_record(i + 1, 100.0 + k)
+    return 0
+
+
+def test_331d_concurrent_peak_history_integrity(tmp_path):
+    """331d576a-4: 실제 동시 4 프로세스 × 40행 기록 → 160행 전부 온전한 JSON · 관측 최대(kind) 명시 · 이력 판독 정상."""
+    import json as _j
+    import multiprocessing as mp
+    libdir = str(Path(iv.__file__).resolve().parent)
+    with mp.Manager() as mgr:
+        bar = mgr.Barrier(4)
+        with mp.Pool(4) as pool:
+            pool.map(_peak_proc, [(libdir, str(tmp_path), bar, i) for i in range(4)])
+    rows = [_j.loads(x) for x in (tmp_path / "gate-worker-peak.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert len(rows) == 160 and all(r["kind"] == "observed_max" for r in rows)
+    assert sorted({r["workers"] for r in rows}) == [1, 2, 3, 4]

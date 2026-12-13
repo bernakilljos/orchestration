@@ -137,7 +137,9 @@ class TestBoundedSessionTimeout:
         led = proj / ".claude" / "state" / "request-ledger.json"
         content = led.read_text(encoding="utf-8")
         data = json.loads(content)
-        assert len(data["requests"]) >= 1, f"{case} not stored"
+        assert len(data["requests"]) == 1, f"{case} 건수 {len(data['requests'])}"          # 331d576a-7: 정확한 건수
+        got = data["requests"][0]["desc"]
+        assert got and (desc_input.startswith(got) or got in (desc_input, desc_input.strip())) or desc_input.strip() == "", case  # 내용 보존(긴 입력은 앞부분 절단만 허용)
 
 
 class TestProcLockMechanism:
@@ -169,15 +171,14 @@ class TestDataIntegrityLedger:
 
         # Corrupt prev.json
         prev = proj / ".claude" / "state" / "request-ledger.prev.json"
-        if prev.exists():
-            prev.write_bytes(b"\xff\xfe" + b"bad")
+        prev.write_bytes(b"\xff\xfe" + b"bad")              # 331d576a-7: 없으면 만들어서라도 반드시 손상 주입 (종전: 없으면 주입 없이 통과)
 
         r2 = _run_ledger(proj, "add", "second")
         assert r2.returncode == 0, f"Should handle bad prev.json: {r2.stderr}"
 
         led = proj / ".claude" / "state" / "request-ledger.json"
         data = json.loads(led.read_text(encoding="utf-8"))
-        assert len(data["requests"]) >= 1
+        assert [r["desc"] for r in data["requests"]] == ["first", "second"]        # 유실·중복 없이 정확히 2건
 
 
 class TestStressAndResilience:
@@ -202,15 +203,47 @@ class TestStressAndResilience:
 class TestHookDbBudgetValidation:
     """Hook DB budget parameter validation and limits."""
 
-    def test_hook_db_budget_clamps_invalid_values(self):
-        """Environment variable ORCA_HOOK_DB_TIMEOUT validation (seed 7001)."""
+    @pytest.mark.parametrize("raw", ["abc", "nan", "inf", "-inf", "0", "0.01", "5.1", "-1", ""])
+    def test_hook_db_budget_clamps_invalid_values(self, raw, monkeypatch):
+        """331d576a-7: 실제 잘못된 ORCA_HOOK_DB_TIMEOUT 주입 → 기본값 (seed 7001)."""
         state_db = _load(STATE_DB, "state_db_02e1_budget")
+        monkeypatch.setenv("ORCA_HOOK_DB_TIMEOUT", raw)
+        assert state_db.hook_db_budget() == state_db.HOOK_DB_BUDGET_DEFAULT, raw
 
-        # Default when env invalid
-        result = state_db.hook_db_budget()
-        assert 0.05 <= result <= 5.0, f"Budget out of range: {result}"
+    def test_hook_db_budget_valid_value_used(self, monkeypatch):
+        state_db = _load(STATE_DB, "state_db_02e1_budget_ok")
+        monkeypatch.setenv("ORCA_HOOK_DB_TIMEOUT", "1.5")
+        assert state_db.hook_db_budget() == 1.5
 
 
+class TestConcurrencyAndCorruption331d:
+    """331d576a-7: 실제 동시 프로세스 ID 충돌 · 현재 원장 JSON 손상 후 재시작 복구 (prev 로 복구·손상본 보관·유실 0)."""
+
+    def test_concurrent_processes_unique_ids_no_loss(self, proj):
+        import concurrent.futures as cf
+        n = 8
+        with cf.ThreadPoolExecutor(n) as ex:                 # 스레드마다 별도 python 프로세스 = 실제 동시 프로세스
+            rcs = list(ex.map(lambda i: _run_ledger(proj, "add", f"동시 항목 {i}").returncode, range(n)))
+        assert rcs == [0] * n
+        data = json.loads((proj / ".claude" / "state" / "request-ledger.json").read_text(encoding="utf-8"))
+        ids = [r["id"] for r in data["requests"]]
+        assert len(ids) == n and len(set(ids)) == n
+        assert sorted(r["desc"] for r in data["requests"]) == sorted(f"동시 항목 {i}" for i in range(n))
+
+    def test_current_ledger_corrupted_then_restart_recovers(self, proj):
+        st = proj / ".claude" / "state"
+        assert _run_ledger(proj, "add", "손상 전 항목").returncode == 0
+        assert _run_ledger(proj, "add", "손상 전 항목 2").returncode == 0
+        (st / "request-ledger.json").write_text("{broken", encoding="utf-8")       # 현재 원장 손상 (재시작 = 새 프로세스)
+        r = _run_ledger(proj, "add", "손상 후 항목")
+        assert r.returncode == 0 and "복구" in (r.stdout + r.stderr)
+        descs = [x["desc"] for x in json.loads((st / "request-ledger.json").read_text(encoding="utf-8"))["requests"]]
+        assert descs[-1] == "손상 후 항목" and "손상 전 항목" in descs
+        assert list(st.glob("request-ledger.corrupt-*.json"))                     # 손상본 보관 (삭제 X)
+
+
+# MCP timeout 축 (331d576a-7): 기존 시험 재사용 — test_phase17_ops_fixes.py::test_cfe0_mcp_launch_timeout_kills_grandchild_tree
+#   (MCP 기동 cmd 중계 손자 트리를 기한에 종료·TimeoutExpired · 잔존 0 · 12-14 07:1x 이 PC 1 passed 3.82s [확인])
 # Axes NOT executed (user-prohibited):
 # [미실행] X Network disconnect simulation — user prohibited
 
