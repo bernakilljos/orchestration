@@ -1,0 +1,237 @@
+{
+  "python": "3.11.9",
+  "envs": {
+    "none": [],
+    "git_init": [
+      "git init rc=0"
+    ],
+    "svn_marker": [
+      ".svn 빈 폴더 생성 (svn 미설치 · 가짜 표식)"
+    ],
+    "both": [
+      "git init rc=0",
+      ".svn 빈 폴더 생성 (svn 미설치 · 가짜 표식)"
+    ]
+  },
+  "results": [
+    {
+      "env": "none",
+      "entry": "E1 vcs_capability kind",
+      "rc": 0,
+      "sec": 0.08,
+      "stdout_first": "none",
+      "stderr_first": "",
+      "stderr_has_traceback": false,
+      "temp_state_files_after": 0
+    },
+    {
+      "env": "none",
+      "entry": "E2 prompt-dispatch (UserPromptSubmit)",
+      "rc": 0,
+      "sec": 1.71,
+      "stdout_first": "{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"## 관련 이전 대화 (자동 조회 - DB)\\n- [probe-a3#1 user] 환경 의존성 실측 시험 입력\\n\\n[ledger] + R1 (event_id=ac5ce5ce22fdd11e · class=execute)\"}}",
+      "stderr_first": "",
+      "stderr_has_traceback": false,
+      "temp_state_files_after": 10
+    },
+    {
+      "env": "none",
+      "entry": "E3 pre-dispatch-guard → tool-dispatch pre (Bash git status)",
+      "rc": 0,
+      "sec": 0.17,
+      "stdout_first": "",
+      "stderr_first": "",
+      "stderr_has_traceback": false,
+      "temp_state_files_after": 11
+    },
+    {
+      "env": "none",
+      "entry": "E4 request-ledger status",
+      "rc": 0,
+      "sec": 0.1,
+      "stdout_first": "=== Request Ledger · 완료 0/1 · 범위외 0 · 보류 0 · 오등록 0 · 진행중 1 ===",
+      "stderr_first": "",
+      "stderr_has_traceback": false,
+      "temp_state_files_after": 11
+    },
+    {
+      "env": "none",
+      "entry": "E5 session-snapshot-save",
+      "rc": 0,
+      "sec": 0.12,
+      "stdout_first": "[snapshot] saved <TMP>\\none\\.claude\\context-cache\\session-snapshot.md",
+      "stderr_first": "fatal: not a git repository (or any of the parent directories): .git",
+      "stderr_has_traceback": false,
+      "temp_state_files_after": 11
+    },
+    {
+      "env": "git_init",
+      "entry": "E1 vcs_capability kind",
+      "rc": 0,
+      "sec": 0.12,
+      "stdout_first": "git",
+      "stderr_first": "",
+      "stderr_has_traceback": false,
+      "temp_state_files_after": 0
+    },
+    {
+      "env": "git_init",
+      "entry": "E2 prompt-dispatch (UserPromptSubmit)",
+      "rc": 0,
+      "sec": 2.2,
+      "stdout_first": "{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"## 관련 이전 대화 (자동 조회 - DB)\\n- [probe-a3#1 user] 환경 의존성 실측 시험 입력\\n\\n[SUGGEST] 관련 skill/tool 참고 (R337 · 자동 실행 아님):\\n  - guide.txt + CLAUDE.md",
+      "stderr_first": "",
+      "stderr_has_traceback": false,
+      "temp_state_files_after": 10
+    },
+    {
+      "env": "git_init",
+      "entry": "E3 pre-dispatch-guard → tool-dispatch pre (Bash git status)",
+      "rc": 0,
+      "sec": 0.14,
+      "stdout_first": "",
+      "stderr_first": "",
+      "stderr_has_traceback": false,
+      "temp_state_files_after": 11
+    },
+    {
+      "env": "git_init",
+      "entry": "E4 request-ledger status",
+      "rc": 0,
+      "sec": 0.1,
+      "stdout_first": "=== Request Ledger · 완료 0/1 · 범위외 0 · 보류 0 · 오등록 0 · 진행중 1 ===",
+      "stderr_first": "",
+      "stderr_has_traceback": false,
+      "temp_state_files_after": 11
+    },
+    {
+      "env": "git_init",
+      "entry": "E5 session-snapshot-save",
+      "rc": 0,
+      "sec": 0.15,
+      "stdout_first": "[snapshot] saved <TMP>\\git_init\\.claude\\context-cache\\session-snapshot.md",
+      "stderr_first": "fatal: your current branch 'master' does not have any commits yet",
+      "stderr_has_traceback": false,
+      "temp_state_files_after": 11
+    },
+    {
+      "env": "svn_marker",
+      "entry": "E1 vcs_capability kind",
+      "rc": 0,
+      "sec": 0.09,
+      "stdout_first": "svn",
+      "stderr_first": "",
+      "stderr_has_traceback": false,
+      "temp_state_files_after": 0
+    },
+    {
+      "env": "svn_marker",
+      "entry": "E2 prompt-dispatch (UserPromptSubmit)",
+      "rc": 0,
+      "sec": 1.26,
+      "stdout_first": "{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"## 관련 이전 대화 (자동 조회 - DB)\\n- [probe-a3#1 user] 환경 의존성 실측 시험 입력\\n\\n[ledger] + R1 (event_id=42c4b0b7f7e948ac · class=execute)\"}}",
+      "stderr_first": "",
+      "stderr_has_traceback": false,
+      "temp_state_files_after": 10
+    },
+    {
+      "env": "svn_marker",
+      "entry": "E3 pre-dispatch-guard → tool-dispatch pre (Bash git status)",
+      "rc": 0,
+      "sec": 0.15,
+      "stdout_first": "",
+      "stderr_first": "",
+      "stderr_has_traceback": false,
+      "temp_state_files_after": 11
+    },
+    {
+      "env": "svn_marker",
+      "entry": "E4 request-ledger status",
+      "rc": 0,
+      "sec": 0.1,
+      "stdout_first": "=== Request Ledger · 완료 0/1 · 범위외 0 · 보류 0 · 오등록 0 · 진행중 1 ===",
+      "stderr_first": "",
+      "stderr_has_traceback": false,
+      "temp_state_files_after": 11
+    },
+    {
+      "env": "svn_marker",
+      "entry": "E5 session-snapshot-save",
+      "rc": 0,
+      "sec": 0.12,
+      "stdout_first": "[snapshot] saved <TMP>\\svn_marker\\.claude\\context-cache\\session-snapshot.md",
+      "stderr_first": "fatal: not a git repository (or any of the parent directories): .git",
+      "stderr_has_traceback": false,
+      "temp_state_files_after": 11
+    },
+    {
+      "env": "both",
+      "entry": "E1 vcs_capability kind",
+      "rc": 0,
+      "sec": 0.11,
+      "stdout_first": "git+svn",
+      "stderr_first": "",
+      "stderr_has_traceback": false,
+      "temp_state_files_after": 0
+    },
+    {
+      "env": "both",
+      "entry": "E2 prompt-dispatch (UserPromptSubmit)",
+      "rc": 0,
+      "sec": 1.87,
+      "stdout_first": "{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"## 관련 이전 대화 (자동 조회 - DB)\\n- [probe-a3#1 user] 환경 의존성 실측 시험 입력\\n\\n[ledger] + R1 (event_id=2d076f022ac16814 · class=execute)\"}}",
+      "stderr_first": "",
+      "stderr_has_traceback": false,
+      "temp_state_files_after": 10
+    },
+    {
+      "env": "both",
+      "entry": "E3 pre-dispatch-guard → tool-dispatch pre (Bash git status)",
+      "rc": 0,
+      "sec": 0.17,
+      "stdout_first": "",
+      "stderr_first": "",
+      "stderr_has_traceback": false,
+      "temp_state_files_after": 11
+    },
+    {
+      "env": "both",
+      "entry": "E4 request-ledger status",
+      "rc": 0,
+      "sec": 0.1,
+      "stdout_first": "=== Request Ledger · 완료 0/1 · 범위외 0 · 보류 0 · 오등록 0 · 진행중 1 ===",
+      "stderr_first": "",
+      "stderr_has_traceback": false,
+      "temp_state_files_after": 11
+    },
+    {
+      "env": "both",
+      "entry": "E5 session-snapshot-save",
+      "rc": 0,
+      "sec": 0.15,
+      "stdout_first": "[snapshot] saved <TMP>\\both\\.claude\\context-cache\\session-snapshot.md",
+      "stderr_first": "fatal: your current branch 'master' does not have any commits yet",
+      "stderr_has_traceback": false,
+      "temp_state_files_after": 11
+    }
+  ],
+  "real_repo_state_logs_changed_during_probe": [
+    ".claude\\logs\\bash_commands.log",
+    ".claude\\logs\\hook-resource.jsonl",
+    ".claude\\logs\\tool-dispatch.log",
+    ".claude\\logs\\trace-events.jsonl",
+    ".claude\\state\\agent-scan.json",
+    ".claude\\state\\band-alive-5393c612-a81d-46ca-90ef-6f5f55a09c20.json",
+    ".claude\\state\\band-lines-5393c612-a81d-46ca-90ef-6f5f55a09c20.json",
+    ".claude\\state\\band-lines.json",
+    ".claude\\state\\context-limit.json",
+    ".claude\\state\\jsonl-scan-cache.json",
+    ".claude\\state\\last-statusline-cols.txt",
+    ".claude\\state\\last-statusline.txt",
+    ".claude\\state\\req-progress-cache.json",
+    ".claude\\state\\statusline-git-cache.json",
+    ".claude\\state\\statusline-stdin.json"
+  ],
+  "probe_window_sec": 15.4,
+  "temp_removed": true
+}

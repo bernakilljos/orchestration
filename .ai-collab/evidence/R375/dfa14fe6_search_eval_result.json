@@ -1,0 +1,8004 @@
+{
+ "run_at": "2026-12-13T15:52:31",
+ "python": "3.11.9",
+ "self_check": {
+  "py_compile": "PASS",
+  "운영 상태 무변경": "PASS problem_solutions 내용 해시 977db3e8d044689d = 977db3e8d044689d · rules.json 해시 01068dcb8afd8936 = 01068dcb8afd8936",
+  "실제 실행": "PASS (이 파일 실행으로 json/md 생성)",
+  "자기 질의 sanity": "B1 제목 48/54 · 첫 제목줄 54/54 · 기억 5/5 → 유효; B2 제목 71/77 · 첫 제목줄 76/77 · 기억 5/5 → 유효",
+  "쓰기 가드": "_update_hits·rebuild 는 예외 가드 · _log_search 무효화 · DB/색인은 임시 복사본 (실행 후 삭제)",
+  "사용자명/홈 경로 검사": "PASS (0건)"
+ },
+ "improvement_db": "미측정(이 PC에 없음)",
+ "A": {
+  "status": "측정",
+  "db_rows": 28,
+  "db_columns": [
+   "id",
+   "ts",
+   "session_id",
+   "problem",
+   "category",
+   "keywords",
+   "approach",
+   "solution",
+   "files_modified",
+   "commands_run",
+   "verified",
+   "reusable_score",
+   "problem_hash",
+   "hit_count",
+   "last_hit_ts"
+  ],
+  "missing_columns": [
+   "experience_type",
+   "apply_count"
+  ],
+  "asis_select_error": "OperationalError: no such column: experience_type",
+  "exposable_ids": [
+   519,
+   547,
+   548
+  ],
+  "row_info": [
+   {
+    "id": 1,
+    "ts": "2026-10-01 11:56:54",
+    "age_days": 73,
+    "session8": "5cd6f82a",
+    "category": "general",
+    "verified_flag": 0,
+    "reusable_score": 5,
+    "tier": null,
+    "tier_reason": "해결책 내용 없음(모델 이름 나열)",
+    "problem_head": "왜 갑자기 꺼져"
+   },
+   {
+    "id": 2,
+    "ts": "2026-10-01 11:57:05",
+    "age_days": 73,
+    "session8": "5cd6f82a",
+    "category": "general",
+    "verified_flag": 0,
+    "reusable_score": 5,
+    "tier": null,
+    "tier_reason": "해결책 내용 없음(모델 이름 나열)",
+    "problem_head": "왜 갑자기 꺼져 ㅠ"
+   },
+   {
+    "id": 3,
+    "ts": "2026-10-02 13:25:47",
+    "age_days": 72,
+    "session8": "4490a03c",
+    "category": "commit",
+    "verified_flag": 1,
+    "reusable_score": 10,
+    "tier": null,
+    "tier_reason": "해결책 내용 없음(모델 이름 나열)",
+    "problem_head": "우선 git pull받고 현행화하자"
+   },
+   {
+    "id": 8,
+    "ts": "2026-10-02 14:28:23",
+    "age_days": 72,
+    "session8": "4490a03c",
+    "category": "mcp",
+    "verified_flag": 1,
+    "reusable_score": 10,
+    "tier": null,
+    "tier_reason": "문제가 붙여 넣은 원문",
+    "problem_head": "우선 git pull받고 현행화하자 <pasted_content id=\"2c5f\"> 10/02 22:25 토큰 ██▒▒▒▒▒▒"
+   },
+   {
+    "id": 9,
+    "ts": "2026-10-07 12:52:50",
+    "age_days": 67,
+    "session8": "b9739e0c",
+    "category": "commit",
+    "verified_flag": 0,
+    "reusable_score": 5,
+    "tier": null,
+    "tier_reason": "해결책 내용 없음(모델 이름 나열)",
+    "problem_head": "git pull하고 반영해"
+   },
+   {
+    "id": 10,
+    "ts": "2026-10-07 13:03:36",
+    "age_days": 67,
+    "session8": "b9739e0c",
+    "category": "commit",
+    "verified_flag": 1,
+    "reusable_score": 10,
+    "tier": null,
+    "tier_reason": "해결책 내용 없음(모델 이름 나열)",
+    "problem_head": "git pull하고 반영해 왜 2개폴더 안해줘 주차 폴더랑 현행화해야지"
+   },
+   {
+    "id": 11,
+    "ts": "2026-10-12 08:16:36",
+    "age_days": 62,
+    "session8": "5dc6ca6c",
+    "category": "commit",
+    "verified_flag": 0,
+    "reusable_score": 5,
+    "tier": null,
+    "tier_reason": "해결책 내용 없음(모델 이름 나열)",
+    "problem_head": "git pull받고 전파해"
+   },
+   {
+    "id": 12,
+    "ts": "2026-10-12 22:07:26",
+    "age_days": 61,
+    "session8": "5dc6ca6c",
+    "category": "commit",
+    "verified_flag": 1,
+    "reusable_score": 10,
+    "tier": null,
+    "tier_reason": "해결책 내용 없음(모델 이름 나열)",
+    "problem_head": "git pull받고 전파해 This session is being continued from a previous convers"
+   },
+   {
+    "id": 18,
+    "ts": "2026-10-20 12:24:43",
+    "age_days": 54,
+    "session8": "5dc6ca6c",
+    "category": "commit",
+    "verified_flag": 0,
+    "reusable_score": 6,
+    "tier": null,
+    "tier_reason": "해결책 내용 없음(모델 이름 나열)",
+    "problem_head": "git pull받고 전파해 This session is being continued from a previous convers"
+   },
+   {
+    "id": 19,
+    "ts": "2026-10-23 13:43:40",
+    "age_days": 51,
+    "session8": "65d7bb13",
+    "category": "commit",
+    "verified_flag": 0,
+    "reusable_score": 6,
+    "tier": null,
+    "tier_reason": "해결책 내용 없음(모델 이름 나열)",
+    "problem_head": "git pull하고 전파하고 dpc_watchdog_violation 이게 무슨 오류야 자꾸 재부팅됨"
+   },
+   {
+    "id": 29,
+    "ts": "2026-10-24 01:09:03",
+    "age_days": 50,
+    "session8": "65d7bb13",
+    "category": "commit",
+    "verified_flag": 0,
+    "reusable_score": 6,
+    "tier": null,
+    "tier_reason": "해결책 내용 없음(모델 이름 나열)",
+    "problem_head": "git pull하고 전파하고 dpc_watchdog_violation 이게 무슨 오류야 자꾸 재부팅됨 해결해줘 최신으로 설치해"
+   },
+   {
+    "id": 30,
+    "ts": "2026-10-25 06:19:59",
+    "age_days": 49,
+    "session8": "e691a298",
+    "category": "memory",
+    "verified_flag": 0,
+    "reusable_score": 6,
+    "tier": null,
+    "tier_reason": "해결책 내용 없음(모델 이름 나열)",
+    "problem_head": "ㅜㅜ 메모리가 문제가 있나 재부팅 ㅠ"
+   },
+   {
+    "id": 31,
+    "ts": "2026-10-25 07:37:00",
+    "age_days": 49,
+    "session8": "e691a298",
+    "category": "memory",
+    "verified_flag": 1,
+    "reusable_score": 9,
+    "tier": null,
+    "tier_reason": "해결책 내용 없음(모델 이름 나열)",
+    "problem_head": "ㅜㅜ 메모리가 문제가 있나 재부팅 ㅠ 램점검했다고 확인해봐"
+   },
+   {
+    "id": 35,
+    "ts": "2026-10-29 08:12:00",
+    "age_days": 45,
+    "session8": "e691a298",
+    "category": "memory",
+    "verified_flag": 1,
+    "reusable_score": 10,
+    "tier": null,
+    "tier_reason": "해결책 내용 없음(모델 이름 나열)",
+    "problem_head": "ㅜㅜ 메모리가 문제가 있나 재부팅 ㅠ 램점검했다고 확인해봐 This session is being continued from "
+   },
+   {
+    "id": 36,
+    "ts": "2026-10-30 08:37:22",
+    "age_days": 44,
+    "session8": "6614640c",
+    "category": "commit",
+    "verified_flag": 0,
+    "reusable_score": 5,
+    "tier": null,
+    "tier_reason": "해결책 내용 없음(모델 이름 나열)",
+    "problem_head": "git pull받고 전파하고 백그라운드로 뭔가 도는게 잇는데 거줘 토큰수가 ㅁ낳이 달아 원인 찾기 전에는 닫아"
+   },
+   {
+    "id": 38,
+    "ts": "2026-10-30 15:13:39",
+    "age_days": 44,
+    "session8": "6614640c",
+    "category": "commit",
+    "verified_flag": 0,
+    "reusable_score": 5,
+    "tier": null,
+    "tier_reason": "해결책 내용 없음(모델 이름 나열)",
+    "problem_head": "git pull받고 전파하고 백그라운드로 뭔가 도는게 잇는데 거줘 토큰수가 ㅁ낳이 달아 원인 찾기 전에는 닫아 응완료되면 보고"
+   },
+   {
+    "id": 39,
+    "ts": "2026-11-03 07:37:41",
+    "age_days": 40,
+    "session8": "bb5098ec",
+    "category": "commit",
+    "verified_flag": 0,
+    "reusable_score": 5,
+    "tier": null,
+    "tier_reason": "해결책 내용 없음(모델 이름 나열)",
+    "problem_head": "git pull하고 전파해"
+   },
+   {
+    "id": 40,
+    "ts": "2026-11-03 13:19:21",
+    "age_days": 40,
+    "session8": "bb5098ec",
+    "category": "commit",
+    "verified_flag": 1,
+    "reusable_score": 10,
+    "tier": null,
+    "tier_reason": "해결책 내용 없음(모델 이름 나열)",
+    "problem_head": "git pull하고 전파해 This session is being continued from a previous convers"
+   },
+   {
+    "id": 46,
+    "ts": "2026-11-08 13:41:00",
+    "age_days": 35,
+    "session8": "bb5098ec",
+    "category": "commit",
+    "verified_flag": 0,
+    "reusable_score": 5,
+    "tier": null,
+    "tier_reason": "해결책 내용 없음(모델 이름 나열)",
+    "problem_head": "git pull하고 전파해 This session is being continued from a previous convers"
+   },
+   {
+    "id": 47,
+    "ts": "2026-11-12 14:10:01",
+    "age_days": 31,
+    "session8": "fc1e95b7",
+    "category": "commit",
+    "verified_flag": 0,
+    "reusable_score": 5,
+    "tier": null,
+    "tier_reason": "해결책 내용 없음(모델 이름 나열)",
+    "problem_head": "git pull하고 전파해 <cross-session-message from=\"uds:\\\\.\\pipe\\LOCAL\\cc-msg-"
+   },
+   {
+    "id": 407,
+    "ts": "2026-11-27 23:51:31",
+    "age_days": 15,
+    "session8": "fc1e95b7",
+    "category": "commit",
+    "verified_flag": 0,
+    "reusable_score": 5,
+    "tier": null,
+    "tier_reason": "해결책 내용 없음(모델 이름 나열)",
+    "problem_head": "git pull하고 전파해 <cross-session-message from=\"uds:\\\\.\\pipe\\LOCAL\\cc-msg-"
+   },
+   {
+    "id": 408,
+    "ts": "2026-11-29 03:03:31",
+    "age_days": 14,
+    "session8": "afd3560c",
+    "category": "general",
+    "verified_flag": 0,
+    "reusable_score": 5,
+    "tier": null,
+    "tier_reason": "해결책 내용 없음(모델 이름 나열)",
+    "problem_head": "지시문 다시 보고 해. 아니 너는 하지말고"
+   },
+   {
+    "id": 410,
+    "ts": "2026-11-29 03:09:11",
+    "age_days": 14,
+    "session8": "8df52304",
+    "category": "hook",
+    "verified_flag": 0,
+    "reusable_score": 5,
+    "tier": null,
+    "tier_reason": "해결책 내용 없음(모델 이름 나열)",
+    "problem_head": "git pull하고 전파해 20분마다 git pull확인하고 전파해 # /loop — schedule a recurring o"
+   },
+   {
+    "id": 519,
+    "ts": "2026-12-04 01:09:28",
+    "age_days": 9,
+    "session8": "8df52304",
+    "category": "hook",
+    "verified_flag": 0,
+    "reusable_score": 5,
+    "tier": "evidence",
+    "tier_reason": "",
+    "problem_head": "git pull하고 전파해 20분마다 git pull확인하고 전파해 # /loop — schedule a recurring o",
+    "other_project_marker_hit": [
+     "lottoclaude",
+     "주차"
+    ]
+   },
+   {
+    "id": 545,
+    "ts": "2026-12-13 01:26:33",
+    "age_days": 0,
+    "session8": "3a665c0f",
+    "category": "commit",
+    "verified_flag": 0,
+    "reusable_score": 5,
+    "tier": null,
+    "tier_reason": "해결책 내용 없음(모델 이름 나열)",
+    "problem_head": "git pull받았어? ✔ Update installed · Restart to update 이건뭐야 업데이트 된거야?"
+   },
+   {
+    "id": 546,
+    "ts": "2026-12-13 01:35:06",
+    "age_days": 0,
+    "session8": "3a665c0f",
+    "category": "commit",
+    "verified_flag": 0,
+    "reusable_score": 5,
+    "tier": null,
+    "tier_reason": "해결책 내용 없음(모델 이름 나열)",
+    "problem_head": "git pull받았어? ✔ Update installed · Restart to update 이건뭐야 업데이트 된거야? git"
+   },
+   {
+    "id": 547,
+    "ts": "2026-12-13 01:40:35",
+    "age_days": 0,
+    "session8": "3a665c0f",
+    "category": "commit",
+    "verified_flag": 0,
+    "reusable_score": 5,
+    "tier": "evidence",
+    "tier_reason": "",
+    "problem_head": "git pull받았어? ✔ Update installed · Restart to update 이건뭐야 업데이트 된거야? git",
+    "other_project_marker_hit": []
+   },
+   {
+    "id": 548,
+    "ts": "2026-12-13 02:01:08",
+    "age_days": 0,
+    "session8": "5393c612",
+    "category": "general",
+    "verified_flag": 0,
+    "reusable_score": 5,
+    "tier": "evidence",
+    "tier_reason": "",
+    "problem_head": "⏵⏵ bypass permissions on · 1 shell · ↓ to manage 이거 해줘 내가 지시하는거니까 ⏵⏵ b",
+    "other_project_marker_hit": []
+   }
+  ],
+  "project_markers": [
+   [
+    "orchestration",
+    "orchestration_v1"
+   ],
+   [
+    "lottoclaude",
+    "주차"
+   ]
+  ],
+  "exposable_excluded_by_isolation": {
+   "519": [
+    "lottoclaude",
+    "주차"
+   ]
+  },
+  "modes": [
+   {
+    "label": "A0 실제 스키마 그대로 (운영 DB 복사본)",
+    "rows": [
+     {
+      "qid": "qa01",
+      "query": "git pull하고 전파해",
+      "keywords": [
+       "git",
+       "pull",
+       "하고",
+       "전파해"
+      ],
+      "relevant": [
+       3,
+       8,
+       9,
+       10,
+       11,
+       12,
+       18,
+       19,
+       29,
+       36,
+       38,
+       39,
+       40,
+       46,
+       47,
+       407,
+       410,
+       519,
+       545,
+       546,
+       547
+      ],
+      "relevance_reason": "problem 이 'git pull … 전파/현행화/반영' 요청인 행",
+      "relevant_exposable": [
+       519,
+       547
+      ],
+      "n_relevant": 21,
+      "returned": [],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.0,
+       "R@3": 0.0,
+       "P@5": 0.0,
+       "R@5": 0.0,
+       "RR": 0.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.0,
+       "R@3": 0.0,
+       "P@5": 0.0,
+       "R@5": 0.0,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       1.148,
+       0.669,
+       0.661,
+       0.673,
+       0.702
+      ]
+     },
+     {
+      "qid": "qa02",
+      "query": "우선 git pull 받고 현행화하자",
+      "keywords": [
+       "우선",
+       "git",
+       "pull",
+       "받고",
+       "현행화하자"
+      ],
+      "relevant": [
+       3,
+       8,
+       9,
+       10,
+       11,
+       12,
+       18,
+       19,
+       29,
+       36,
+       38,
+       39,
+       40,
+       46,
+       47,
+       407,
+       410,
+       519,
+       545,
+       546,
+       547
+      ],
+      "relevance_reason": "같은 git pull 동기화 요청 행",
+      "relevant_exposable": [
+       519,
+       547
+      ],
+      "n_relevant": 21,
+      "returned": [],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.0,
+       "R@3": 0.0,
+       "P@5": 0.0,
+       "R@5": 0.0,
+       "RR": 0.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.0,
+       "R@3": 0.0,
+       "P@5": 0.0,
+       "R@5": 0.0,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       0.706,
+       0.651,
+       0.694,
+       0.688,
+       0.765
+      ]
+     },
+     {
+      "qid": "qa03",
+      "query": "git pull and propagate to targets",
+      "keywords": [
+       "git",
+       "pull",
+       "propagate",
+       "targets"
+      ],
+      "relevant": [
+       3,
+       8,
+       9,
+       10,
+       11,
+       12,
+       18,
+       19,
+       29,
+       36,
+       38,
+       39,
+       40,
+       46,
+       47,
+       407,
+       410,
+       519,
+       545,
+       546,
+       547
+      ],
+      "relevance_reason": "영어 질의 · 같은 git pull 동기화 의도",
+      "relevant_exposable": [
+       519,
+       547
+      ],
+      "n_relevant": 21,
+      "returned": [],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.0,
+       "R@3": 0.0,
+       "P@5": 0.0,
+       "R@5": 0.0,
+       "RR": 0.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.0,
+       "R@3": 0.0,
+       "P@5": 0.0,
+       "R@5": 0.0,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       0.686,
+       0.696,
+       0.703,
+       0.691,
+       0.681
+      ]
+     },
+     {
+      "qid": "qa04",
+      "query": "왜 갑자기 꺼져",
+      "keywords": [
+       "갑자기",
+       "꺼져"
+      ],
+      "relevant": [
+       1,
+       2,
+       19,
+       29,
+       30,
+       31,
+       35
+      ],
+      "relevance_reason": "갑작스러운 꺼짐·재부팅 증상 행",
+      "relevant_exposable": [],
+      "n_relevant": 7,
+      "returned": [],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.0,
+       "R@3": 0.0,
+       "P@5": 0.0,
+       "R@5": 0.0,
+       "RR": 0.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       0.663,
+       0.716,
+       0.742,
+       0.712,
+       0.692
+      ]
+     },
+     {
+      "qid": "qa05",
+      "query": "dpc_watchdog_violation 오류로 자꾸 재부팅됨",
+      "keywords": [
+       "dpc",
+       "watchdog",
+       "violation",
+       "오류로",
+       "자꾸"
+      ],
+      "relevant": [
+       19,
+       29
+      ],
+      "relevance_reason": "problem 에 dpc_watchdog_violation 재부팅",
+      "relevant_exposable": [],
+      "n_relevant": 2,
+      "returned": [],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.0,
+       "R@3": 0.0,
+       "P@5": 0.0,
+       "R@5": 0.0,
+       "RR": 0.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       0.685,
+       0.691,
+       0.695,
+       0.7,
+       0.679
+      ]
+     },
+     {
+      "qid": "qa06",
+      "query": "메모리 문제로 재부팅되는지 램 점검 확인해봐",
+      "keywords": [
+       "메모리",
+       "문제로",
+       "재부팅되는지",
+       "점검",
+       "확인해봐"
+      ],
+      "relevant": [
+       30,
+       31,
+       35
+      ],
+      "relevance_reason": "problem 에 '메모리가 문제가 있나 재부팅'·'램점검'",
+      "relevant_exposable": [],
+      "n_relevant": 3,
+      "returned": [],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.0,
+       "R@3": 0.0,
+       "P@5": 0.0,
+       "R@5": 0.0,
+       "RR": 0.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       0.662,
+       0.671,
+       0.686,
+       0.728,
+       0.694
+      ]
+     },
+     {
+      "qid": "qa07",
+      "query": "외장하드 인식이 안돼 방법 없어",
+      "keywords": [
+       "외장하드",
+       "인식이",
+       "안돼",
+       "방법",
+       "없어"
+      ],
+      "relevant": [
+       546,
+       547
+      ],
+      "relevance_reason": "problem 에 'e: 갑자기 외장하드 인식이 안돼'",
+      "relevant_exposable": [
+       547
+      ],
+      "n_relevant": 2,
+      "returned": [],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.0,
+       "R@3": 0.0,
+       "P@5": 0.0,
+       "R@5": 0.0,
+       "RR": 0.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.0,
+       "R@3": 0.0,
+       "P@5": 0.0,
+       "R@5": 0.0,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       0.679,
+       0.667,
+       0.718,
+       0.765,
+       0.706
+      ]
+     },
+     {
+      "qid": "qa08",
+      "query": "Update installed Restart to update 이건 뭐야",
+      "keywords": [
+       "update",
+       "installed",
+       "restart",
+       "이건",
+       "뭐야"
+      ],
+      "relevant": [
+       545,
+       546,
+       547
+      ],
+      "relevance_reason": "problem 에 'Update installed · Restart to update 이건뭐야'",
+      "relevant_exposable": [
+       547
+      ],
+      "n_relevant": 3,
+      "returned": [],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.0,
+       "R@3": 0.0,
+       "P@5": 0.0,
+       "R@5": 0.0,
+       "RR": 0.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.0,
+       "R@3": 0.0,
+       "P@5": 0.0,
+       "R@5": 0.0,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       0.702,
+       0.713,
+       0.676,
+       0.668,
+       0.762
+      ]
+     },
+     {
+      "qid": "qa09",
+      "query": "백그라운드로 도는 작업 때문에 토큰이 많이 달아 닫아",
+      "keywords": [
+       "백그라운드로",
+       "도는",
+       "작업",
+       "때문에",
+       "토큰이"
+      ],
+      "relevant": [
+       36,
+       38
+      ],
+      "relevance_reason": "problem 에 '백그라운드로 뭔가 도는게 … 토큰수가 … 닫아'",
+      "relevant_exposable": [],
+      "n_relevant": 2,
+      "returned": [],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.0,
+       "R@3": 0.0,
+       "P@5": 0.0,
+       "R@5": 0.0,
+       "RR": 0.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       0.656,
+       0.708,
+       0.706,
+       0.742,
+       0.704
+      ]
+     },
+     {
+      "qid": "qa10",
+      "query": "bypass permissions on 이거 해줘",
+      "keywords": [
+       "bypass",
+       "permissions",
+       "이거"
+      ],
+      "relevant": [
+       548
+      ],
+      "relevance_reason": "problem 에 'bypass permissions on 이거 해줘'",
+      "relevant_exposable": [
+       548
+      ],
+      "n_relevant": 1,
+      "returned": [],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.0,
+       "R@3": 0.0,
+       "P@5": 0.0,
+       "R@5": 0.0,
+       "RR": 0.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.0,
+       "R@3": 0.0,
+       "P@5": 0.0,
+       "R@5": 0.0,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       0.679,
+       0.67,
+       4.162,
+       0.643,
+       0.596
+      ]
+     },
+     {
+      "qid": "qa11",
+      "query": "20분마다 git pull 확인하고 전파해",
+      "keywords": [
+       "분마다",
+       "git",
+       "pull",
+       "확인하고",
+       "전파해"
+      ],
+      "relevant": [
+       410,
+       519
+      ],
+      "relevance_reason": "problem 에 '20분마다 git pull확인하고 전파해'",
+      "relevant_exposable": [
+       519
+      ],
+      "n_relevant": 2,
+      "returned": [],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.0,
+       "R@3": 0.0,
+       "P@5": 0.0,
+       "R@5": 0.0,
+       "RR": 0.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.0,
+       "R@3": 0.0,
+       "P@5": 0.0,
+       "R@5": 0.0,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       0.643,
+       0.64,
+       0.944,
+       0.776,
+       0.693
+      ]
+     },
+     {
+      "qid": "qa12",
+      "query": "지시문 다시 보고 해",
+      "keywords": [
+       "지시문",
+       "다시",
+       "보고"
+      ],
+      "relevant": [
+       408
+      ],
+      "relevance_reason": "problem 에 '지시문 다시 보고 해'",
+      "relevant_exposable": [],
+      "n_relevant": 1,
+      "returned": [],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.0,
+       "R@3": 0.0,
+       "P@5": 0.0,
+       "R@5": 0.0,
+       "RR": 0.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       0.722,
+       0.678,
+       0.663,
+       0.675,
+       0.685
+      ]
+     },
+     {
+      "qid": "qa13",
+      "query": "주차 폴더랑 현행화해야지",
+      "keywords": [
+       "주차",
+       "폴더랑",
+       "현행화해야지"
+      ],
+      "relevant": [
+       10
+      ],
+      "relevance_reason": "problem 에 '주차 폴더랑 현행화해야지'",
+      "relevant_exposable": [],
+      "n_relevant": 1,
+      "returned": [],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.0,
+       "R@3": 0.0,
+       "P@5": 0.0,
+       "R@5": 0.0,
+       "RR": 0.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       0.677,
+       0.668,
+       0.68,
+       0.657,
+       0.684
+      ]
+     },
+     {
+      "qid": "qa14",
+      "query": "f드라이브 마우스 오른쪽 메뉴",
+      "keywords": [
+       "드라이브",
+       "마우스",
+       "오른쪽",
+       "메뉴"
+      ],
+      "relevant": [
+       29
+      ],
+      "relevance_reason": "problem 에 'f드라이브는 마우스 오른쪽'",
+      "relevant_exposable": [],
+      "n_relevant": 1,
+      "returned": [],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.0,
+       "R@3": 0.0,
+       "P@5": 0.0,
+       "R@5": 0.0,
+       "RR": 0.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       0.654,
+       0.678,
+       0.655,
+       0.686,
+       0.656
+      ]
+     },
+     {
+      "qid": "qa15",
+      "query": "blue screen reboot memory XMP",
+      "keywords": [
+       "blue",
+       "screen",
+       "reboot",
+       "memory",
+       "xmp"
+      ],
+      "relevant": [
+       19,
+       29,
+       30,
+       31,
+       35
+      ],
+      "relevance_reason": "영어 질의 · 재부팅·메모리 증상 행 (어휘 불일치 시험)",
+      "relevant_exposable": [],
+      "n_relevant": 5,
+      "returned": [],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.0,
+       "R@3": 0.0,
+       "P@5": 0.0,
+       "R@5": 0.0,
+       "RR": 0.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       0.67,
+       0.651,
+       0.638,
+       0.667,
+       0.699
+      ]
+     },
+     {
+      "qid": "qa16",
+      "query": "watchdog violation reboot 원인",
+      "keywords": [
+       "watchdog",
+       "violation",
+       "reboot",
+       "원인"
+      ],
+      "relevant": [
+       19,
+       29
+      ],
+      "relevance_reason": "혼합 질의 · dpc_watchdog_violation 행",
+      "relevant_exposable": [],
+      "n_relevant": 2,
+      "returned": [],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.0,
+       "R@3": 0.0,
+       "P@5": 0.0,
+       "R@5": 0.0,
+       "RR": 0.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       0.662,
+       0.958,
+       0.888,
+       0.713,
+       0.701
+      ]
+     },
+     {
+      "qid": "qa17",
+      "query": "This session is being continued from a previous conversation that ran out of context",
+      "keywords": [
+       "session",
+       "being",
+       "continued",
+       "previous",
+       "conversation"
+      ],
+      "relevant": [],
+      "relevance_reason": "압축 후 붙는 상투문 — 의도 없음",
+      "relevant_exposable": [],
+      "n_relevant": 0,
+      "returned": [],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       0.677,
+       0.65,
+       0.672,
+       0.653,
+       0.687
+      ]
+     },
+     {
+      "qid": "qa18",
+      "query": "Playwright 스크린샷 캡처로 화면 검증",
+      "keywords": [
+       "playwright",
+       "스크린샷",
+       "캡처로",
+       "화면",
+       "검증"
+      ],
+      "relevant": [],
+      "relevance_reason": "DB 에 해당 경험 없음",
+      "relevant_exposable": [],
+      "n_relevant": 0,
+      "returned": [],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       0.704,
+       0.689,
+       0.688,
+       0.651,
+       0.648
+      ]
+     },
+     {
+      "qid": "qa19",
+      "query": "docx 페이지 fit 검증 이미지 비율",
+      "keywords": [
+       "docx",
+       "페이지",
+       "fit",
+       "검증",
+       "이미지"
+      ],
+      "relevant": [],
+      "relevance_reason": "DB 에 해당 경험 없음",
+      "relevant_exposable": [],
+      "n_relevant": 0,
+      "returned": [],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       0.647,
+       0.773,
+       0.685,
+       0.678,
+       0.676
+      ]
+     },
+     {
+      "qid": "qa20",
+      "query": "approval gate 위험 명령 승인 요청",
+      "keywords": [
+       "approval",
+       "gate",
+       "위험",
+       "명령",
+       "승인"
+      ],
+      "relevant": [],
+      "relevance_reason": "DB 에 해당 경험 없음",
+      "relevant_exposable": [],
+      "n_relevant": 0,
+      "returned": [],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       0.652,
+       0.664,
+       0.692,
+       0.667,
+       0.719
+      ]
+     },
+     {
+      "qid": "qa21",
+      "query": "request ledger n/n 완료 전 보고 금지",
+      "keywords": [
+       "request",
+       "ledger",
+       "완료",
+       "보고",
+       "금지"
+      ],
+      "relevant": [],
+      "relevance_reason": "DB 에 해당 경험 없음",
+      "relevant_exposable": [],
+      "n_relevant": 0,
+      "returned": [],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       1.071,
+       0.88,
+       0.73,
+       0.674,
+       0.702
+      ]
+     },
+     {
+      "qid": "qa22",
+      "query": "Codex 위임 task-instruction 작성",
+      "keywords": [
+       "codex",
+       "위임",
+       "task",
+       "instruction",
+       "작성"
+      ],
+      "relevant": [],
+      "relevance_reason": "DB 에 해당 경험 없음",
+      "relevant_exposable": [],
+      "n_relevant": 0,
+      "returned": [],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       0.693,
+       0.663,
+       0.681,
+       0.651,
+       0.71
+      ]
+     },
+     {
+      "qid": "qa23",
+      "query": "The fix With the tests From the build",
+      "keywords": [
+       "fix",
+       "tests",
+       "build"
+      ],
+      "relevant": [],
+      "relevance_reason": "영어 불용어 반례 (544b) — 무관 경험 통과 여부",
+      "relevant_exposable": [],
+      "n_relevant": 0,
+      "returned": [],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       5.937,
+       0.632,
+       0.655,
+       0.633,
+       0.642
+      ]
+     },
+     {
+      "qid": "qa24",
+      "query": "OCR 신뢰도 계산 로직 수정",
+      "keywords": [
+       "ocr",
+       "신뢰도",
+       "계산",
+       "로직",
+       "수정"
+      ],
+      "relevant": [],
+      "relevance_reason": "DB 에 해당 경험 없음",
+      "relevant_exposable": [],
+      "n_relevant": 0,
+      "returned": [],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       0.919,
+       0.756,
+       0.703,
+       0.662,
+       0.643
+      ]
+     }
+    ],
+    "summary": {
+     "queries_total": 24,
+     "queries_with_relevant": 16,
+     "P@1": 0.0,
+     "R@1": 0.0,
+     "P@3": 0.0,
+     "R@3": 0.0,
+     "P@5": 0.0,
+     "R@5": 0.0,
+     "MRR": 0.0,
+     "negative_queries": 8,
+     "negative_with_any_result": 0,
+     "queries_with_zero_results": 24,
+     "latency_ms_p50": 0.685,
+     "latency_ms_p95": 0.919,
+     "latency_samples": 120
+    }
+   },
+   {
+    "label": "A1 복사본에 누락 열만 추가 (값 NULL)",
+    "rows": [
+     {
+      "qid": "qa01",
+      "query": "git pull하고 전파해",
+      "keywords": [
+       "git",
+       "pull",
+       "하고",
+       "전파해"
+      ],
+      "relevant": [
+       3,
+       8,
+       9,
+       10,
+       11,
+       12,
+       18,
+       19,
+       29,
+       36,
+       38,
+       39,
+       40,
+       46,
+       47,
+       407,
+       410,
+       519,
+       545,
+       546,
+       547
+      ],
+      "relevance_reason": "problem 이 'git pull … 전파/현행화/반영' 요청인 행",
+      "relevant_exposable": [
+       519,
+       547
+      ],
+      "n_relevant": 21,
+      "returned": [
+       {
+        "id": 547,
+        "tier_shown": "evidence",
+        "experience_type": null,
+        "verified_flag": 0,
+        "session8": "3a665c0f",
+        "age_days": 0,
+        "relevant": true
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 0.047619047619047616,
+       "P@3": 0.3333333333333333,
+       "R@3": 0.047619047619047616,
+       "P@5": 0.2,
+       "R@5": 0.047619047619047616,
+       "RR": 1.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 1.0,
+       "R@1": 0.5,
+       "P@3": 0.3333333333333333,
+       "R@3": 0.5,
+       "P@5": 0.2,
+       "R@5": 0.5,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       1.67,
+       1.402,
+       1.387,
+       1.37,
+       1.363
+      ]
+     },
+     {
+      "qid": "qa02",
+      "query": "우선 git pull 받고 현행화하자",
+      "keywords": [
+       "우선",
+       "git",
+       "pull",
+       "받고",
+       "현행화하자"
+      ],
+      "relevant": [
+       3,
+       8,
+       9,
+       10,
+       11,
+       12,
+       18,
+       19,
+       29,
+       36,
+       38,
+       39,
+       40,
+       46,
+       47,
+       407,
+       410,
+       519,
+       545,
+       546,
+       547
+      ],
+      "relevance_reason": "같은 git pull 동기화 요청 행",
+      "relevant_exposable": [
+       519,
+       547
+      ],
+      "n_relevant": 21,
+      "returned": [
+       {
+        "id": 547,
+        "tier_shown": "evidence",
+        "experience_type": null,
+        "verified_flag": 0,
+        "session8": "3a665c0f",
+        "age_days": 0,
+        "relevant": true
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 0.047619047619047616,
+       "P@3": 0.3333333333333333,
+       "R@3": 0.047619047619047616,
+       "P@5": 0.2,
+       "R@5": 0.047619047619047616,
+       "RR": 1.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 1.0,
+       "R@1": 0.5,
+       "P@3": 0.3333333333333333,
+       "R@3": 0.5,
+       "P@5": 0.2,
+       "R@5": 0.5,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       1.727,
+       1.516,
+       1.437,
+       1.442,
+       1.414
+      ]
+     },
+     {
+      "qid": "qa03",
+      "query": "git pull and propagate to targets",
+      "keywords": [
+       "git",
+       "pull",
+       "propagate",
+       "targets"
+      ],
+      "relevant": [
+       3,
+       8,
+       9,
+       10,
+       11,
+       12,
+       18,
+       19,
+       29,
+       36,
+       38,
+       39,
+       40,
+       46,
+       47,
+       407,
+       410,
+       519,
+       545,
+       546,
+       547
+      ],
+      "relevance_reason": "영어 질의 · 같은 git pull 동기화 의도",
+      "relevant_exposable": [
+       519,
+       547
+      ],
+      "n_relevant": 21,
+      "returned": [
+       {
+        "id": 547,
+        "tier_shown": "evidence",
+        "experience_type": null,
+        "verified_flag": 0,
+        "session8": "3a665c0f",
+        "age_days": 0,
+        "relevant": true
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 0.047619047619047616,
+       "P@3": 0.3333333333333333,
+       "R@3": 0.047619047619047616,
+       "P@5": 0.2,
+       "R@5": 0.047619047619047616,
+       "RR": 1.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 1.0,
+       "R@1": 0.5,
+       "P@3": 0.3333333333333333,
+       "R@3": 0.5,
+       "P@5": 0.2,
+       "R@5": 0.5,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       1.413,
+       1.48,
+       1.395,
+       1.411,
+       1.437
+      ]
+     },
+     {
+      "qid": "qa04",
+      "query": "왜 갑자기 꺼져",
+      "keywords": [
+       "갑자기",
+       "꺼져"
+      ],
+      "relevant": [
+       1,
+       2,
+       19,
+       29,
+       30,
+       31,
+       35
+      ],
+      "relevance_reason": "갑작스러운 꺼짐·재부팅 증상 행",
+      "relevant_exposable": [],
+      "n_relevant": 7,
+      "returned": [],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.0,
+       "R@3": 0.0,
+       "P@5": 0.0,
+       "R@5": 0.0,
+       "RR": 0.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       1.035,
+       1.048,
+       1.087,
+       1.094,
+       1.039
+      ]
+     },
+     {
+      "qid": "qa05",
+      "query": "dpc_watchdog_violation 오류로 자꾸 재부팅됨",
+      "keywords": [
+       "dpc",
+       "watchdog",
+       "violation",
+       "오류로",
+       "자꾸"
+      ],
+      "relevant": [
+       19,
+       29
+      ],
+      "relevance_reason": "problem 에 dpc_watchdog_violation 재부팅",
+      "relevant_exposable": [],
+      "n_relevant": 2,
+      "returned": [],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.0,
+       "R@3": 0.0,
+       "P@5": 0.0,
+       "R@5": 0.0,
+       "RR": 0.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       1.087,
+       1.049,
+       1.034,
+       1.006,
+       1.015
+      ]
+     },
+     {
+      "qid": "qa06",
+      "query": "메모리 문제로 재부팅되는지 램 점검 확인해봐",
+      "keywords": [
+       "메모리",
+       "문제로",
+       "재부팅되는지",
+       "점검",
+       "확인해봐"
+      ],
+      "relevant": [
+       30,
+       31,
+       35
+      ],
+      "relevance_reason": "problem 에 '메모리가 문제가 있나 재부팅'·'램점검'",
+      "relevant_exposable": [],
+      "n_relevant": 3,
+      "returned": [],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.0,
+       "R@3": 0.0,
+       "P@5": 0.0,
+       "R@5": 0.0,
+       "RR": 0.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       1.05,
+       1.008,
+       1.037,
+       1.047,
+       1.085
+      ]
+     },
+     {
+      "qid": "qa07",
+      "query": "외장하드 인식이 안돼 방법 없어",
+      "keywords": [
+       "외장하드",
+       "인식이",
+       "안돼",
+       "방법",
+       "없어"
+      ],
+      "relevant": [
+       546,
+       547
+      ],
+      "relevance_reason": "problem 에 'e: 갑자기 외장하드 인식이 안돼'",
+      "relevant_exposable": [
+       547
+      ],
+      "n_relevant": 2,
+      "returned": [
+       {
+        "id": 547,
+        "tier_shown": "evidence",
+        "experience_type": null,
+        "verified_flag": 0,
+        "session8": "3a665c0f",
+        "age_days": 0,
+        "relevant": true
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 0.5,
+       "P@3": 0.3333333333333333,
+       "R@3": 0.5,
+       "P@5": 0.2,
+       "R@5": 0.5,
+       "RR": 1.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       1.313,
+       1.278,
+       1.419,
+       1.464,
+       1.376
+      ]
+     },
+     {
+      "qid": "qa08",
+      "query": "Update installed Restart to update 이건 뭐야",
+      "keywords": [
+       "update",
+       "installed",
+       "restart",
+       "이건",
+       "뭐야"
+      ],
+      "relevant": [
+       545,
+       546,
+       547
+      ],
+      "relevance_reason": "problem 에 'Update installed · Restart to update 이건뭐야'",
+      "relevant_exposable": [
+       547
+      ],
+      "n_relevant": 3,
+      "returned": [
+       {
+        "id": 547,
+        "tier_shown": "evidence",
+        "experience_type": null,
+        "verified_flag": 0,
+        "session8": "3a665c0f",
+        "age_days": 0,
+        "relevant": true
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 0.3333333333333333,
+       "P@3": 0.3333333333333333,
+       "R@3": 0.3333333333333333,
+       "P@5": 0.2,
+       "R@5": 0.3333333333333333,
+       "RR": 1.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       1.313,
+       1.326,
+       1.408,
+       1.323,
+       1.345
+      ]
+     },
+     {
+      "qid": "qa09",
+      "query": "백그라운드로 도는 작업 때문에 토큰이 많이 달아 닫아",
+      "keywords": [
+       "백그라운드로",
+       "도는",
+       "작업",
+       "때문에",
+       "토큰이"
+      ],
+      "relevant": [
+       36,
+       38
+      ],
+      "relevance_reason": "problem 에 '백그라운드로 뭔가 도는게 … 토큰수가 … 닫아'",
+      "relevant_exposable": [],
+      "n_relevant": 2,
+      "returned": [],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.0,
+       "R@3": 0.0,
+       "P@5": 0.0,
+       "R@5": 0.0,
+       "RR": 0.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       1.031,
+       1.076,
+       1.012,
+       1.027,
+       1.037
+      ]
+     },
+     {
+      "qid": "qa10",
+      "query": "bypass permissions on 이거 해줘",
+      "keywords": [
+       "bypass",
+       "permissions",
+       "이거"
+      ],
+      "relevant": [
+       548
+      ],
+      "relevance_reason": "problem 에 'bypass permissions on 이거 해줘'",
+      "relevant_exposable": [
+       548
+      ],
+      "n_relevant": 1,
+      "returned": [
+       {
+        "id": 548,
+        "tier_shown": "evidence",
+        "experience_type": null,
+        "verified_flag": 0,
+        "session8": "5393c612",
+        "age_days": 0,
+        "relevant": true
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       1.371,
+       5.639,
+       1.265,
+       1.263,
+       1.249
+      ]
+     },
+     {
+      "qid": "qa11",
+      "query": "20분마다 git pull 확인하고 전파해",
+      "keywords": [
+       "분마다",
+       "git",
+       "pull",
+       "확인하고",
+       "전파해"
+      ],
+      "relevant": [
+       410,
+       519
+      ],
+      "relevance_reason": "problem 에 '20분마다 git pull확인하고 전파해'",
+      "relevant_exposable": [
+       519
+      ],
+      "n_relevant": 2,
+      "returned": [
+       {
+        "id": 547,
+        "tier_shown": "evidence",
+        "experience_type": null,
+        "verified_flag": 0,
+        "session8": "3a665c0f",
+        "age_days": 0,
+        "relevant": false
+       }
+      ],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.0,
+       "R@3": 0.0,
+       "P@5": 0.0,
+       "R@5": 0.0,
+       "RR": 0.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.0,
+       "R@3": 0.0,
+       "P@5": 0.0,
+       "R@5": 0.0,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       1.421,
+       1.385,
+       1.388,
+       1.409,
+       1.474
+      ]
+     },
+     {
+      "qid": "qa12",
+      "query": "지시문 다시 보고 해",
+      "keywords": [
+       "지시문",
+       "다시",
+       "보고"
+      ],
+      "relevant": [
+       408
+      ],
+      "relevance_reason": "problem 에 '지시문 다시 보고 해'",
+      "relevant_exposable": [],
+      "n_relevant": 1,
+      "returned": [],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.0,
+       "R@3": 0.0,
+       "P@5": 0.0,
+       "R@5": 0.0,
+       "RR": 0.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       1.147,
+       1.075,
+       1.036,
+       1.041,
+       1.043
+      ]
+     },
+     {
+      "qid": "qa13",
+      "query": "주차 폴더랑 현행화해야지",
+      "keywords": [
+       "주차",
+       "폴더랑",
+       "현행화해야지"
+      ],
+      "relevant": [
+       10
+      ],
+      "relevance_reason": "problem 에 '주차 폴더랑 현행화해야지'",
+      "relevant_exposable": [],
+      "n_relevant": 1,
+      "returned": [],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.0,
+       "R@3": 0.0,
+       "P@5": 0.0,
+       "R@5": 0.0,
+       "RR": 0.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       1.007,
+       1.004,
+       0.989,
+       1.004,
+       1.016
+      ]
+     },
+     {
+      "qid": "qa14",
+      "query": "f드라이브 마우스 오른쪽 메뉴",
+      "keywords": [
+       "드라이브",
+       "마우스",
+       "오른쪽",
+       "메뉴"
+      ],
+      "relevant": [
+       29
+      ],
+      "relevance_reason": "problem 에 'f드라이브는 마우스 오른쪽'",
+      "relevant_exposable": [],
+      "n_relevant": 1,
+      "returned": [],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.0,
+       "R@3": 0.0,
+       "P@5": 0.0,
+       "R@5": 0.0,
+       "RR": 0.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       1.009,
+       0.998,
+       1.019,
+       1.004,
+       1.025
+      ]
+     },
+     {
+      "qid": "qa15",
+      "query": "blue screen reboot memory XMP",
+      "keywords": [
+       "blue",
+       "screen",
+       "reboot",
+       "memory",
+       "xmp"
+      ],
+      "relevant": [
+       19,
+       29,
+       30,
+       31,
+       35
+      ],
+      "relevance_reason": "영어 질의 · 재부팅·메모리 증상 행 (어휘 불일치 시험)",
+      "relevant_exposable": [],
+      "n_relevant": 5,
+      "returned": [],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.0,
+       "R@3": 0.0,
+       "P@5": 0.0,
+       "R@5": 0.0,
+       "RR": 0.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       1.172,
+       1.227,
+       1.05,
+       1.064,
+       1.04
+      ]
+     },
+     {
+      "qid": "qa16",
+      "query": "watchdog violation reboot 원인",
+      "keywords": [
+       "watchdog",
+       "violation",
+       "reboot",
+       "원인"
+      ],
+      "relevant": [
+       19,
+       29
+      ],
+      "relevance_reason": "혼합 질의 · dpc_watchdog_violation 행",
+      "relevant_exposable": [],
+      "n_relevant": 2,
+      "returned": [],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.0,
+       "R@3": 0.0,
+       "P@5": 0.0,
+       "R@5": 0.0,
+       "RR": 0.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       1.085,
+       1.094,
+       1.028,
+       1.03,
+       1.037
+      ]
+     },
+     {
+      "qid": "qa17",
+      "query": "This session is being continued from a previous conversation that ran out of context",
+      "keywords": [
+       "session",
+       "being",
+       "continued",
+       "previous",
+       "conversation"
+      ],
+      "relevant": [],
+      "relevance_reason": "압축 후 붙는 상투문 — 의도 없음",
+      "relevant_exposable": [],
+      "n_relevant": 0,
+      "returned": [],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       1.05,
+       1.024,
+       1.029,
+       1.022,
+       1.136
+      ]
+     },
+     {
+      "qid": "qa18",
+      "query": "Playwright 스크린샷 캡처로 화면 검증",
+      "keywords": [
+       "playwright",
+       "스크린샷",
+       "캡처로",
+       "화면",
+       "검증"
+      ],
+      "relevant": [],
+      "relevance_reason": "DB 에 해당 경험 없음",
+      "relevant_exposable": [],
+      "n_relevant": 0,
+      "returned": [],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       1.019,
+       1.417,
+       1.237,
+       1.151,
+       1.009
+      ]
+     },
+     {
+      "qid": "qa19",
+      "query": "docx 페이지 fit 검증 이미지 비율",
+      "keywords": [
+       "docx",
+       "페이지",
+       "fit",
+       "검증",
+       "이미지"
+      ],
+      "relevant": [],
+      "relevance_reason": "DB 에 해당 경험 없음",
+      "relevant_exposable": [],
+      "n_relevant": 0,
+      "returned": [],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       1.003,
+       1.076,
+       1.055,
+       1.043,
+       1.044
+      ]
+     },
+     {
+      "qid": "qa20",
+      "query": "approval gate 위험 명령 승인 요청",
+      "keywords": [
+       "approval",
+       "gate",
+       "위험",
+       "명령",
+       "승인"
+      ],
+      "relevant": [],
+      "relevance_reason": "DB 에 해당 경험 없음",
+      "relevant_exposable": [],
+      "n_relevant": 0,
+      "returned": [],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       1.044,
+       1.075,
+       1.011,
+       1.041,
+       1.029
+      ]
+     },
+     {
+      "qid": "qa21",
+      "query": "request ledger n/n 완료 전 보고 금지",
+      "keywords": [
+       "request",
+       "ledger",
+       "완료",
+       "보고",
+       "금지"
+      ],
+      "relevant": [],
+      "relevance_reason": "DB 에 해당 경험 없음",
+      "relevant_exposable": [],
+      "n_relevant": 0,
+      "returned": [],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       1.162,
+       1.262,
+       1.277,
+       1.152,
+       5.195
+      ]
+     },
+     {
+      "qid": "qa22",
+      "query": "Codex 위임 task-instruction 작성",
+      "keywords": [
+       "codex",
+       "위임",
+       "task",
+       "instruction",
+       "작성"
+      ],
+      "relevant": [],
+      "relevance_reason": "DB 에 해당 경험 없음",
+      "relevant_exposable": [],
+      "n_relevant": 0,
+      "returned": [],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       1.019,
+       0.995,
+       1.001,
+       1.002,
+       0.995
+      ]
+     },
+     {
+      "qid": "qa23",
+      "query": "The fix With the tests From the build",
+      "keywords": [
+       "fix",
+       "tests",
+       "build"
+      ],
+      "relevant": [],
+      "relevance_reason": "영어 불용어 반례 (544b) — 무관 경험 통과 여부",
+      "relevant_exposable": [],
+      "n_relevant": 0,
+      "returned": [],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       0.997,
+       1.016,
+       0.993,
+       1.468,
+       1.06
+      ]
+     },
+     {
+      "qid": "qa24",
+      "query": "OCR 신뢰도 계산 로직 수정",
+      "keywords": [
+       "ocr",
+       "신뢰도",
+       "계산",
+       "로직",
+       "수정"
+      ],
+      "relevant": [],
+      "relevance_reason": "DB 에 해당 경험 없음",
+      "relevant_exposable": [],
+      "n_relevant": 0,
+      "returned": [],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "metrics_vs_exposable": {
+       "P@1": 0.0,
+       "R@1": null,
+       "P@3": 0.0,
+       "R@3": null,
+       "P@5": 0.0,
+       "R@5": null,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       1.026,
+       1.019,
+       1.026,
+       1.031,
+       1.012
+      ]
+     }
+    ],
+    "summary": {
+     "queries_total": 24,
+     "queries_with_relevant": 16,
+     "P@1": 0.375,
+     "R@1": 0.1235,
+     "P@3": 0.125,
+     "R@3": 0.1235,
+     "P@5": 0.075,
+     "R@5": 0.1235,
+     "MRR": 0.375,
+     "negative_queries": 8,
+     "negative_with_any_result": 0,
+     "queries_with_zero_results": 17,
+     "latency_ms_p50": 1.058,
+     "latency_ms_p95": 1.474,
+     "latency_samples": 120
+    }
+   }
+  ],
+  "misrecognition_A1": {
+   "returned_items": 7,
+   "returned_irrelevant": 1,
+   "returned_not_verified_tier": 7,
+   "returned_age_over_30d": 0,
+   "returned_stale_or_archived": 0,
+   "returned_labeled_verified": 0,
+   "queries_with_top1": 7,
+   "top1_irrelevant": 1,
+   "top1_unverified_or_old": 7,
+   "verified_flag_rows": 7,
+   "verified_flag_rows_tier_verified": 0,
+   "verified_flag_rows_tier_none": 7
+  },
+  "boundary_tests": [
+   {
+    "test": "STALE 표시 행은 제외",
+    "target_id": 547,
+    "query": "qa01",
+    "pass": true,
+    "ids": []
+   },
+   {
+    "test": "같은 세션의 success 만 → verified 아님",
+    "target_id": 547,
+    "tier": "evidence",
+    "pass": true
+   },
+   {
+    "test": "다른 세션 success + 근거 → verified",
+    "target_id": 547,
+    "tier": "verified",
+    "pass": true
+   },
+   {
+    "test": "다른 세션 success 뒤 최근 fail → candidate",
+    "target_id": 547,
+    "tier": "candidate",
+    "pass": true
+   },
+   {
+    "test": "다른 판(지문 다름) success 는 물려받지 않음",
+    "target_id": 547,
+    "tier": "evidence",
+    "pass": true
+   }
+  ],
+  "hook_top_n": 3,
+  "evaluated_top_n": 5
+ },
+ "B": {
+  "status": "측정",
+  "index_variants": [
+   {
+    "label": "B1 기존 색인 복사본 (운영 CLI 가 실제로 읽는 rules.json)",
+    "index_entries": 589,
+    "types": {
+     "rule": 54,
+     "memory": 250,
+     "script": 199,
+     "hook": 86
+    },
+    "memory_by_source_count": {
+     "다른 프로젝트#0": 12,
+     "다른 프로젝트#1": 226,
+     "이 프로젝트": 12
+    },
+    "index_mtime": "2026-11-12T23:06:47",
+    "rules_on_disk": 55,
+    "rules_ref_on_disk": 22,
+    "rules_in_index": 54,
+    "claude_md_items": 0,
+    "sanity": {
+     "title_top1": 48,
+     "title_n": 54,
+     "heading_top1": 54,
+     "heading_n": 54,
+     "memory_title_top1": 5,
+     "memory_title_n": 5,
+     "failures": [
+      {
+       "doc": "file-naming",
+       "kind": "title",
+       "query": "file-naming",
+       "rank": 2,
+       "top1": [
+        "hook",
+        "enforce-file-naming"
+       ],
+       "top1_score": 11.981
+      },
+      {
+       "doc": "frontmatter",
+       "kind": "title",
+       "query": "frontmatter",
+       "rank": 2,
+       "top1": [
+        "script",
+        "rollback-skill-frontmatter"
+       ],
+       "top1_score": 8.825
+      },
+      {
+       "doc": "indentation",
+       "kind": "title",
+       "query": "indentation",
+       "rank": 2,
+       "top1": [
+        "hook",
+        "check-indentation"
+       ],
+       "top1_score": 9.502
+      },
+      {
+       "doc": "six-guards",
+       "kind": "title",
+       "query": "six-guards",
+       "rank": 2,
+       "top1": [
+        "hook",
+        "stop-six-guards"
+       ],
+       "top1_score": 19.575
+      },
+      {
+       "doc": "teaching-doc",
+       "kind": "title",
+       "query": "teaching-doc",
+       "rank": 2,
+       "top1": [
+        "script",
+        "verify-teaching-doc-sections"
+       ],
+       "top1_score": 14.011
+      },
+      {
+       "doc": "user-emotion",
+       "kind": "title",
+       "query": "user-emotion",
+       "rank": 2,
+       "top1": [
+        "hook",
+        "detect-user-emotion"
+       ],
+       "top1_score": 13.221
+      }
+     ]
+    },
+    "valid": true,
+    "rows": [
+     {
+      "qid": "qb01",
+      "query": "위험 명령 승인 없이 실행 금지",
+      "relevant": [
+       [
+        "rule",
+        "approval-gate-rules"
+       ]
+      ],
+      "relevance_reason": {
+       "approval-gate-rules": "Approval Gate (HITL) 룰"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "rule",
+        "id": "approval-gate-rules",
+        "score": 19.617,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "approval-gate",
+        "score": 13.616,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "test-phase1-vertical-poc",
+        "score": 12.436,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "memory-candidate",
+        "score": 11.851,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "feedback_no_visible_windows",
+        "score": 9.325,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       12.143,
+       19.006,
+       12.382,
+       11.899,
+       14.31
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "approval-gate-rules"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb02",
+      "query": "rm -rf git push --force 승인 요청",
+      "relevant": [
+       [
+        "rule",
+        "approval-gate-rules"
+       ]
+      ],
+      "relevance_reason": {
+       "approval-gate-rules": "Approval Gate (HITL) 룰"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "rule",
+        "id": "approval-gate-rules",
+        "score": 18.257,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "project_loop_commit_gotchas",
+        "score": 13.156,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "hook",
+        "id": "block-file-deletion",
+        "score": 12.451,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "hook",
+        "id": "secret-scan",
+        "score": 10.651,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "project_permission_matrix_not_enforced",
+        "score": 10.377,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       14.265,
+       18.338,
+       12.982,
+       13.512,
+       15.396
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "approval-gate-rules",
+       "project_loop_commit_gotchas"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb03",
+      "query": "대상 확정 첫 응답 첫 줄에 대상 명시",
+      "relevant": [
+       [
+        "rule",
+        "direction-first"
+       ]
+      ],
+      "relevance_reason": {
+       "direction-first": "대상 확정 우선 룰 (Direction-First)"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "rule",
+        "id": "direction-first",
+        "score": 24.286,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "feedback_report_with_timestamp",
+        "score": 9.008,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "user-emotion",
+        "score": 8.961,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "reference_install_paths",
+        "score": 7.737,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "cert-and-physical-ai-plan",
+        "score": 6.56,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       11.875,
+       17.125,
+       13.614,
+       11.486,
+       12.108
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "direction-first"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb04",
+      "query": "전체 문구 달라고 했는데 쪼개고 줄이고 되묻는다",
+      "relevant": [
+       [
+        "rule",
+        "complete-output"
+       ]
+      ],
+      "relevance_reason": {
+       "complete-output": "완전본 원칙 (Complete Output) — 헌장 D21"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "rule",
+        "id": "complete-output",
+        "score": 58.972,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "lecture-doc-one-file",
+        "score": 15.382,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "feedback_research_before_action",
+        "score": 11.856,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "no-visible-windows",
+        "score": 10.441,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "project_dead_session_key_user_id",
+        "score": 10.096,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       14.528,
+       13.688,
+       14.302,
+       13.704,
+       14.478
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "complete-output",
+       "lecture-doc-one-file"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb05",
+      "query": "고집 부리지 마 결정 존중",
+      "relevant": [
+       [
+        "rule",
+        "d8-no-stubborn"
+       ]
+      ],
+      "relevance_reason": {
+       "d8-no-stubborn": "D8 · 고집 금지 (결정 존중)"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "rule",
+        "id": "d8-no-stubborn",
+        "score": 21.592,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "feedback_admin_password_user_choice",
+        "score": 7.321,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "feedback_save_memory_always",
+        "score": 6.872,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "project_pc_bsod_xmp",
+        "score": 6.1,
+        "relevant": false,
+        "memory_src_own": true,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "project_askweb_bridge_todo",
+        "score": 6.045,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       11.832,
+       11.978,
+       11.679,
+       11.854,
+       11.969
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "d8-no-stubborn"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb06",
+      "query": "거짓 PASS 보고 mojibake 깨짐 검증",
+      "relevant": [
+       [
+        "rule",
+        "no-false-report"
+       ]
+      ],
+      "relevance_reason": {
+       "no-false-report": "거짓 보고 차단 룰 (No False-Report)"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "rule",
+        "id": "no-false-report",
+        "score": 27.244,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "feedback_subagent_git_add_all_danger",
+        "score": 13.587,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "scan-mojibake",
+        "score": 13.261,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "audit-mojibake",
+        "score": 12.868,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "fix_mojibake",
+        "score": 12.819,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       12.285,
+       11.932,
+       11.522,
+       11.731,
+       12.237
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "no-false-report",
+       "feedback_subagent_git_add_all_danger"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb07",
+      "query": "CMD 창 띄우지 마 테스트 프로세스 닫아",
+      "relevant": [
+       [
+        "rule",
+        "no-visible-windows"
+       ]
+      ],
+      "relevance_reason": {
+       "no-visible-windows": "창·테스트 프로세스 예방 룰 (No Visible Windows)"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "rule",
+        "id": "no-visible-windows",
+        "score": 42.274,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "hook",
+        "id": "block-visible-windows",
+        "score": 31.372,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "feedback_no_visible_windows",
+        "score": 27.258,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "feedback_no_visible_cmd_strict",
+        "score": 19.379,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "hook",
+        "id": "index-rule-on-edit",
+        "score": 15.44,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       13.212,
+       17.616,
+       15.116,
+       17.529,
+       14.012
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "no-visible-windows",
+       "feedback_no_visible_windows"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb08",
+      "query": "수정했다며 왜 안 됐어 증명",
+      "relevant": [
+       [
+        "rule",
+        "verify-after-edit-mandatory"
+       ]
+      ],
+      "relevance_reason": {
+       "verify-after-edit-mandatory": "수정 후 증명 체인 강제 룰 (Verify-After-Edit)"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "rule",
+        "id": "verify-after-edit-mandatory",
+        "score": 20.888,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "feedback_admin_password_user_choice",
+        "score": 10.888,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "feedback_aggressive_dev",
+        "score": 10.648,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "hourglass-audit",
+        "score": 10.271,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "feedback_always_verify_visually",
+        "score": 8.493,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       15.394,
+       15.801,
+       12.327,
+       15.655,
+       13.568
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "verify-after-edit-mandatory"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb09",
+      "query": "Request Ledger n/n 완료 전 보고 금지",
+      "relevant": [
+       [
+        "rule",
+        "execution-contract"
+       ]
+      ],
+      "relevance_reason": {
+       "execution-contract": "Execution Contract — 실행 계약 (SoT)"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "hook",
+        "id": "stop-request-ledger-gate",
+        "score": 23.021,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "execution-contract",
+        "score": 21.571,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "request-ledger",
+        "score": 20.938,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "six-guards",
+        "score": 15.168,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "health-check",
+        "score": 14.02,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 0.5
+      },
+      "latency_ms": [
+       14.697,
+       12.616,
+       13.118,
+       12.824,
+       13.817
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "execution-contract",
+       "six-guards"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb10",
+      "query": "Codex 위임 task-instruction 작성",
+      "relevant": [
+       [
+        "rule",
+        "codex-rules"
+       ],
+       [
+        "rule",
+        "execution-contract"
+       ]
+      ],
+      "relevance_reason": {
+       "codex-rules": "Codex 위임 룰",
+       "execution-contract": "Execution Contract — 실행 계약 (SoT)"
+      },
+      "n_relevant": 2,
+      "returned": [
+       {
+        "type": "memory",
+        "id": "feedback_never_idle_codex_gemini",
+        "score": 22.591,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "codex-rules",
+        "score": 18.281,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "feedback_codex_never_idle_final",
+        "score": 17.832,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "feedback_reboot_codex_gemini",
+        "score": 17.221,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "auto-dispatch",
+        "score": 16.114,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 0.5,
+       "P@5": 0.2,
+       "R@5": 0.5,
+       "RR": 0.5
+      },
+      "latency_ms": [
+       11.053,
+       11.317,
+       11.58,
+       11.465,
+       11.501
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "feedback_never_idle_codex_gemini",
+       "codex-rules"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb11",
+      "query": "Gemini review auto adopt policy",
+      "relevant": [
+       [
+        "rule",
+        "gemini-review-policy"
+       ]
+      ],
+      "relevance_reason": {
+       "gemini-review-policy": "Gemini 리뷰 정책"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "rule",
+        "id": "gemini-review-policy",
+        "score": 21.673,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "feedback_auto_routing",
+        "score": 14.34,
+        "relevant": false,
+        "memory_src_own": true,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "file-locking-policy",
+        "score": 10.716,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "feedback_reboot_codex_gemini",
+        "score": 9.37,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "cleanup-policy",
+        "score": 8.837,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       11.324,
+       11.373,
+       15.344,
+       11.664,
+       11.391
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "gemini-review-policy",
+       "feedback_auto_routing"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb12",
+      "query": "PowerShell ps1 UTF-8 BOM 한글 깨짐",
+      "relevant": [
+       [
+        "rule",
+        "language-standards"
+       ]
+      ],
+      "relevance_reason": {
+       "language-standards": "개발 언어별 표준 룰 (Language Standards)"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "memory",
+        "id": "feedback_ps1_utf8_bom",
+        "score": 33.154,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "feedback_bat_ascii_only",
+        "score": 17.803,
+        "relevant": false,
+        "memory_src_own": true,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "project_session_dies_settings_bom",
+        "score": 17.465,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "feedback_auto_fix_encoding",
+        "score": 15.18,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "fix_mojibake",
+        "score": 14.994,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.0,
+       "R@3": 0.0,
+       "P@5": 0.0,
+       "R@5": 0.0,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       11.213,
+       11.204,
+       11.682,
+       10.843,
+       11.428
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "feedback_ps1_utf8_bom",
+       "feedback_bat_ascii_only"
+      ],
+      "hook_recall_hit": false
+     },
+     {
+      "qid": "qb13",
+      "query": "file locking same file concurrent writers",
+      "relevant": [
+       [
+        "rule",
+        "file-locking-policy"
+       ]
+      ],
+      "relevance_reason": {
+       "file-locking-policy": "파일 잠금 정책 (Writer = 1)"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "rule",
+        "id": "file-locking-policy",
+        "score": 13.355,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "hook",
+        "id": "hook-gemini-recap",
+        "score": 5.205,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "project_lotto_draws_shifted_naver",
+        "score": 4.737,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "project_platform_ops_mode_20260923",
+        "score": 4.628,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "audit_file_write",
+        "score": 3.734,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       10.968,
+       11.109,
+       10.966,
+       10.984,
+       10.632
+      ],
+      "mode": "tf",
+      "hook_recall": [],
+      "hook_recall_hit": false
+     },
+     {
+      "qid": "qb14",
+      "query": "plugins sync .claude 직접 편집 금지",
+      "relevant": [
+       [
+        "rule",
+        "sync-workflow"
+       ]
+      ],
+      "relevance_reason": {
+       "sync-workflow": "Sync 워크플로우 규칙"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "rule",
+        "id": "sync-workflow",
+        "score": 17.891,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "sync-plugins",
+        "score": 11.223,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "sync-plugins",
+        "score": 11.192,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "reference_sync_protection",
+        "score": 10.434,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "hook",
+        "id": "check-infra-sync",
+        "score": 9.613,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       12.834,
+       12.647,
+       12.872,
+       12.111,
+       12.507
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "sync-workflow",
+       "reference_sync_protection"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb15",
+      "query": "subagent parallel delegation worktree",
+      "relevant": [
+       [
+        "rule",
+        "execution-contract"
+       ],
+       [
+        "rule",
+        "subagent-delegation"
+       ]
+      ],
+      "relevance_reason": {
+       "subagent-delegation": "Sub-agent 자동 위임 룰",
+       "execution-contract": "Execution Contract — 실행 계약 (SoT)"
+      },
+      "n_relevant": 2,
+      "returned": [
+       {
+        "type": "rule",
+        "id": "subagent-delegation",
+        "score": 22.545,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "hook",
+        "id": "log-subagent",
+        "score": 7.216,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "hook",
+        "id": "verify-subagent-confidence",
+        "score": 6.988,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "subagent-needs-opus",
+        "score": 6.426,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "feedback_subagent_git_add_all_danger",
+        "score": 6.247,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 0.5,
+       "P@3": 0.3333333333333333,
+       "R@3": 0.5,
+       "P@5": 0.2,
+       "R@5": 0.5,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       9.844,
+       10.256,
+       11.09,
+       10.06,
+       10.97
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "subagent-delegation"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb16",
+      "query": "teaching doc 8 sections diagram 교재",
+      "relevant": [
+       [
+        "rule",
+        "teaching-doc"
+       ]
+      ],
+      "relevance_reason": {
+       "teaching-doc": "강의·교재·가이드 문서 작성 규칙"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "script",
+        "id": "verify-teaching-doc-sections",
+        "score": 31.33,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "teaching-doc",
+        "score": 19.043,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "build-korean-html-diagrams",
+        "score": 18.857,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "verify-image-fit",
+        "score": 15.729,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "build-korean-diagrams",
+        "score": 12.645,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 0.5
+      },
+      "latency_ms": [
+       11.29,
+       10.669,
+       12.047,
+       12.755,
+       11.897
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "teaching-doc"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb17",
+      "query": "간헐적 실패 테스터별 결과 다름",
+      "relevant": [
+       [
+        "rule",
+        "environment-dependent-bug"
+       ]
+      ],
+      "relevance_reason": {
+       "environment-dependent-bug": "환경 의존 결함 룰 (Environment-Dependent Bug)"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "memory",
+        "id": "project_backtest_prize_and_seed",
+        "score": 10.5,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "adaptive-audit",
+        "score": 9.093,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "run-language-tests",
+        "score": 6.982,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "dedupe-agent",
+        "score": 6.921,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "test-phase1-e2e-real",
+        "score": 6.833,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.0,
+       "R@3": 0.0,
+       "P@5": 0.0,
+       "R@5": 0.0,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       16.711,
+       13.679,
+       12.399,
+       13.18,
+       12.622
+      ],
+      "mode": "tf",
+      "hook_recall": [],
+      "hook_recall_hit": false
+     },
+     {
+      "qid": "qb18",
+      "query": "계측 파일 append 증분 비교",
+      "relevant": [
+       [
+        "rule",
+        "measurement-two-deaths"
+       ]
+      ],
+      "relevance_reason": {
+       "measurement-two-deaths": "계측 두 가지 죽음 룰 (Measurement Two Deaths)"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "rule",
+        "id": "measurement-two-deaths",
+        "score": 26.478,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "reference_session_history_db",
+        "score": 7.327,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "daily-artifact-refresh",
+        "score": 7.325,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "session-history-db",
+        "score": 6.319,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "project_loop_commit_gotchas",
+        "score": 5.999,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       13.809,
+       14.958,
+       12.949,
+       11.356,
+       12.973
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "measurement-two-deaths"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb19",
+      "query": "30초 실측 30분 추론 이력 먼저",
+      "relevant": [
+       [
+        "rule",
+        "investigation-discipline"
+       ]
+      ],
+      "relevance_reason": {
+       "investigation-discipline": "조사 규율 룰 (Investigation Discipline)"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "rule",
+        "id": "investigation-discipline",
+        "score": 25.602,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "feedback_no_visible_thinking",
+        "score": 10.583,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "reference_session_history_db",
+        "score": 10.469,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "java-weekly-feedback-style",
+        "score": 10.33,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "feedback_report_with_timestamp",
+        "score": 8.608,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       15.013,
+       13.52,
+       12.458,
+       13.724,
+       14.349
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "investigation-discipline"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb20",
+      "query": "MCP npm view package verify cmd /c npx",
+      "relevant": [
+       [
+        "rule",
+        "mcp-install-rules"
+       ]
+      ],
+      "relevance_reason": {
+       "mcp-install-rules": "MCP 설치 룰"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "rule",
+        "id": "mcp-install-rules",
+        "score": 42.474,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "project_mcp_dead_cslash_pathconv",
+        "score": 23.242,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "feedback_npm_bat_crlf",
+        "score": 13.164,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "feedback_no_visible_windows",
+        "score": 10.116,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "feedback_reboot_codex_gemini",
+        "score": 10.053,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       13.292,
+       14.56,
+       14.958,
+       17.656,
+       15.565
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "mcp-install-rules",
+       "project_mcp_dead_cslash_pathconv"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb21",
+      "query": "frontmatter YAML name description fields",
+      "relevant": [
+       [
+        "rule",
+        "frontmatter"
+       ]
+      ],
+      "relevance_reason": {
+       "frontmatter": "Frontmatter 표준"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "rule",
+        "id": "skill-design",
+        "score": 15.09,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "rollback-skill-frontmatter",
+        "score": 13.888,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "apply-skill-standards",
+        "score": 13.459,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "indentation",
+        "score": 11.517,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "frontmatter",
+        "score": 11.175,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.0,
+       "R@3": 0.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 0.2
+      },
+      "latency_ms": [
+       12.258,
+       15.897,
+       11.874,
+       13.987,
+       14.02
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "skill-design"
+      ],
+      "hook_recall_hit": false
+     },
+     {
+      "qid": "qb22",
+      "query": "indentation two spaces JSON four spaces Python",
+      "relevant": [
+       [
+        "rule",
+        "indentation"
+       ]
+      ],
+      "relevance_reason": {
+       "indentation": "들여쓰기 규칙"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "rule",
+        "id": "indentation",
+        "score": 13.492,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "hook",
+        "id": "check-indentation",
+        "score": 11.518,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "project_auth_gate_two_lists_and_bootid",
+        "score": 8.765,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "project_public_flag_two_systems",
+        "score": 8.368,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "measurement-two-deaths",
+        "score": 7.428,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       11.986,
+       13.964,
+       14.395,
+       14.882,
+       16.214
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "indentation"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb23",
+      "query": "오염 파일 정리 nul bak tmp",
+      "relevant": [
+       [
+        "rule",
+        "cleanup-policy"
+       ]
+      ],
+      "relevance_reason": {
+       "cleanup-policy": "오염 파일 정리 정책"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "rule",
+        "id": "cleanup-policy",
+        "score": 22.599,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "feedback_clean_as_you_go",
+        "score": 15.507,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "project_git_bloat_oom",
+        "score": 13.151,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "cleanup-pollution",
+        "score": 11.82,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "MEMORY",
+        "score": 10.226,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       17.188,
+       13.036,
+       12.964,
+       13.794,
+       14.539
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "cleanup-policy",
+       "feedback_clean_as_you_go"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb24",
+      "query": "답답해 짜증 감정 자동 대응",
+      "relevant": [
+       [
+        "rule",
+        "user-emotion"
+       ]
+      ],
+      "relevance_reason": {
+       "user-emotion": "사용자 감정·상황 자동 대응 룰"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "rule",
+        "id": "user-emotion",
+        "score": 35.868,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "hook",
+        "id": "detect-user-emotion",
+        "score": 18.481,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "feedback_no_visible_thinking",
+        "score": 11.903,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "project_full_automation_shutdown_20260823",
+        "score": 6.902,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "feedback_temp_files",
+        "score": 5.701,
+        "relevant": false,
+        "memory_src_own": true,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       14.212,
+       13.265,
+       11.623,
+       16.42,
+       17.824
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "user-emotion"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb25",
+      "query": "해결책 재사용 검증된 경험",
+      "relevant": [
+       [
+        "rule",
+        "solution-reuse"
+       ]
+      ],
+      "relevance_reason": {
+       "solution-reuse": "해결책 재사용 룰 (Solution Reuse · 양방향 초최고)"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "rule",
+        "id": "solution-reuse",
+        "score": 19.082,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "promote-experience",
+        "score": 18.844,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "inject-experience",
+        "score": 14.908,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "expire-stale",
+        "score": 10.267,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "app-ui-standard",
+        "score": 9.74,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       15.408,
+       14.835,
+       23.644,
+       18.948,
+       16.74
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "solution-reuse"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb26",
+      "query": "screen smoke test playwright console error",
+      "relevant": [
+       [
+        "rule",
+        "screen-verify"
+       ]
+      ],
+      "relevance_reason": {
+       "screen-verify": "화면·기능 검증 룰 (Smoke Test 의무)"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "script",
+        "id": "smoke-test-screen",
+        "score": 19.656,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "capture-browser-errors",
+        "score": 17.061,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "screen-verify",
+        "score": 15.805,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "verify-frontend",
+        "score": 14.689,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "smoke-test",
+        "score": 13.266,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 0.3333333333333333
+      },
+      "latency_ms": [
+       13.112,
+       13.947,
+       14.615,
+       15.804,
+       16.83
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "screen-verify"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb27",
+      "query": "운영 동결 freeze",
+      "relevant": [
+       [
+        "rule",
+        "operational-freeze"
+       ]
+      ],
+      "relevance_reason": {
+       "operational-freeze": "운영 동결 룰 (Operational Freeze · SoT)"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "rule",
+        "id": "operational-freeze",
+        "score": 19.342,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "project_vscode_freeze_mainpy_leak",
+        "score": 7.195,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "project_session_freezes_at_context_ceiling",
+        "score": 7.163,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "drift-detect",
+        "score": 6.609,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "production-file-management",
+        "score": 5.843,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       13.234,
+       11.076,
+       22.56,
+       12.839,
+       14.516
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "operational-freeze"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb28",
+      "query": "블루스크린 재부팅 원인 XMP",
+      "relevant": [
+       [
+        "memory",
+        "project_pc_bsod_xmp"
+       ]
+      ],
+      "relevance_reason": {
+       "project_pc_bsod_xmp": "이 프로젝트 기억 항목"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "memory",
+        "id": "project_pc_bsod_xmp",
+        "score": 34.486,
+        "relevant": true,
+        "memory_src_own": true,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "MEMORY",
+        "score": 17.074,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "project_memguard_schtask_gap",
+        "score": 15.876,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "project_session_ends_forced_compact",
+        "score": 14.015,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "project_nextjs_dev_ram_17gb",
+        "score": 13.901,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       14.688,
+       13.439,
+       15.942,
+       16.219,
+       18.63
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "project_pc_bsod_xmp",
+       "MEMORY"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb29",
+      "query": "bat 파일에 한글 넣으면 깨짐",
+      "relevant": [
+       [
+        "memory",
+        "feedback_bat_ascii_only"
+       ]
+      ],
+      "relevance_reason": {
+       "feedback_bat_ascii_only": "이 프로젝트 기억 항목"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "memory",
+        "id": "feedback_bat_ascii_only",
+        "score": 24.212,
+        "relevant": true,
+        "memory_src_own": true,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "feedback_auto_fix_encoding",
+        "score": 21.28,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "feedback_npm_bat_crlf",
+        "score": 12.79,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "audit-bat-lines",
+        "score": 12.733,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "hook",
+        "id": "check-mojibake",
+        "score": 11.762,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       29.689,
+       16.533,
+       17.597,
+       18.186,
+       17.536
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "feedback_bat_ascii_only",
+       "feedback_auto_fix_encoding"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb30",
+      "query": "임시 파일은 프로젝트 폴더에 만들지 마",
+      "relevant": [
+       [
+        "memory",
+        "feedback_temp_files"
+       ]
+      ],
+      "relevance_reason": {
+       "feedback_temp_files": "이 프로젝트 기억 항목"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "memory",
+        "id": "feedback_temp_files",
+        "score": 52.19,
+        "relevant": true,
+        "memory_src_own": true,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "feedback_clean_as_you_go",
+        "score": 28.096,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "MEMORY",
+        "score": 22.533,
+        "relevant": false,
+        "memory_src_own": true,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "project_askweb_bridge_todo",
+        "score": 18.66,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "claude-md-design",
+        "score": 15.778,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       16.319,
+       17.386,
+       19.936,
+       17.524,
+       19.535
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "feedback_temp_files",
+       "feedback_clean_as_you_go"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb31",
+      "query": "설정 변경은 프로젝트 공통 범위로 승인 다이얼로그 반복",
+      "relevant": [
+       [
+        "memory",
+        "feedback_config_scope"
+       ]
+      ],
+      "relevance_reason": {
+       "feedback_config_scope": "이 프로젝트 기억 항목"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "memory",
+        "id": "feedback_config_scope",
+        "score": 79.109,
+        "relevant": true,
+        "memory_src_own": true,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "MEMORY",
+        "score": 58.803,
+        "relevant": false,
+        "memory_src_own": true,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "feedback_temp_files",
+        "score": 21.544,
+        "relevant": false,
+        "memory_src_own": true,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "project_plugin_strategy",
+        "score": 20.374,
+        "relevant": false,
+        "memory_src_own": true,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "operating-principles",
+        "score": 17.479,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       17.269,
+       17.461,
+       18.746,
+       16.55,
+       16.24
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "feedback_config_scope",
+       "MEMORY"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb32",
+      "query": "kit 범위 플랫폼 경계 스코프 폭주",
+      "relevant": [
+       [
+        "memory",
+        "project_plugin_strategy"
+       ]
+      ],
+      "relevance_reason": {
+       "project_plugin_strategy": "이 프로젝트 기억 항목"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "memory",
+        "id": "project_plugin_strategy",
+        "score": 41.07,
+        "relevant": true,
+        "memory_src_own": true,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "MEMORY",
+        "score": 27.827,
+        "relevant": false,
+        "memory_src_own": true,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "hook-scope-separation",
+        "score": 19.198,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "verify-hook-scope",
+        "score": 16.86,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "project_platform_stock",
+        "score": 12.531,
+        "relevant": false,
+        "memory_src_own": false,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       14.834,
+       11.987,
+       12.582,
+       15.833,
+       13.848
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "project_plugin_strategy",
+       "MEMORY"
+      ],
+      "hook_recall_hit": true
+     }
+    ],
+    "summary": {
+     "queries_total": 32,
+     "queries_with_relevant": 32,
+     "P@1": 0.7812,
+     "R@1": 0.7656,
+     "P@3": 0.3021,
+     "R@3": 0.875,
+     "P@5": 0.1875,
+     "R@5": 0.9062,
+     "MRR": 0.8448,
+     "negative_queries": 0,
+     "negative_with_any_result": 0,
+     "queries_with_zero_results": 0,
+     "latency_ms_p50": 13.544,
+     "latency_ms_p95": 18.63,
+     "latency_samples": 160,
+     "returned_items": 160,
+     "returned_memory_other_project": 59,
+     "returned_stale": 0,
+     "returned_script_or_hook": 49,
+     "alphabetical_equal_score_queries": 0,
+     "all_zero_score_queries": 0,
+     "queries_with_duplicate_id": 1,
+     "hook_recall_nonempty": 30,
+     "hook_recall_hit": 28
+    }
+   },
+   {
+    "label": "B2 현재 코드로 새로 만든 색인 (임시 폴더 · 운영 색인과 비교용)",
+    "index_entries": 390,
+    "types": {
+     "rule": 77,
+     "memory": 15,
+     "script": 212,
+     "hook": 86
+    },
+    "memory_by_source_count": {
+     "이 프로젝트": 15
+    },
+    "index_mtime": null,
+    "rules_on_disk": 55,
+    "rules_ref_on_disk": 22,
+    "rules_in_index": 77,
+    "claude_md_items": 0,
+    "sanity": {
+     "title_top1": 71,
+     "title_n": 77,
+     "heading_top1": 76,
+     "heading_n": 77,
+     "memory_title_top1": 5,
+     "memory_title_n": 5,
+     "failures": [
+      {
+       "doc": "file-naming",
+       "kind": "title",
+       "query": "file-naming",
+       "rank": 2,
+       "top1": [
+        "hook",
+        "enforce-file-naming"
+       ],
+       "top1_score": 11.0
+      },
+      {
+       "doc": "file-naming",
+       "kind": "heading",
+       "query": "파일 명명 규칙",
+       "rank": 2,
+       "top1": [
+        "rule",
+        "teaching-doc"
+       ],
+       "top1_score": 7.741
+      },
+      {
+       "doc": "frontmatter",
+       "kind": "title",
+       "query": "frontmatter",
+       "rank": 2,
+       "top1": [
+        "script",
+        "rollback-skill-frontmatter"
+       ],
+       "top1_score": 7.666
+      },
+      {
+       "doc": "indentation",
+       "kind": "title",
+       "query": "indentation",
+       "rank": 2,
+       "top1": [
+        "hook",
+        "check-indentation"
+       ],
+       "top1_score": 8.542
+      },
+      {
+       "doc": "six-guards",
+       "kind": "title",
+       "query": "six-guards",
+       "rank": 2,
+       "top1": [
+        "hook",
+        "stop-six-guards"
+       ],
+       "top1_score": 17.663
+      },
+      {
+       "doc": "teaching-doc",
+       "kind": "title",
+       "query": "teaching-doc",
+       "rank": 2,
+       "top1": [
+        "script",
+        "verify-teaching-doc-sections"
+       ],
+       "top1_score": 12.062
+      },
+      {
+       "doc": "teaching-doc",
+       "kind": "title",
+       "query": "teaching-doc",
+       "rank": 2,
+       "top1": [
+        "script",
+        "verify-teaching-doc-sections"
+       ],
+       "top1_score": 12.062
+      }
+     ]
+    },
+    "valid": true,
+    "rows": [
+     {
+      "qid": "qb01",
+      "query": "위험 명령 승인 없이 실행 금지",
+      "relevant": [
+       [
+        "rule",
+        "approval-gate-rules"
+       ]
+      ],
+      "relevance_reason": {
+       "approval-gate-rules": "Approval Gate (HITL) 룰"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "rule",
+        "id": "approval-gate-rules",
+        "score": 17.934,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "approval-gate",
+        "score": 12.359,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "test-phase1-vertical-poc",
+        "score": 10.999,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "memory-candidate",
+        "score": 10.122,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "solution-reuse",
+        "score": 7.745,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       15.367,
+       14.182,
+       12.638,
+       13.513,
+       15.171
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "approval-gate-rules"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb02",
+      "query": "rm -rf git push --force 승인 요청",
+      "relevant": [
+       [
+        "rule",
+        "approval-gate-rules"
+       ]
+      ],
+      "relevance_reason": {
+       "approval-gate-rules": "Approval Gate (HITL) 룰"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "rule",
+        "id": "approval-gate-rules",
+        "score": 16.669,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "own-cleanup",
+        "score": 14.667,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "hook",
+        "id": "block-file-deletion",
+        "score": 12.273,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "feedback_gate_tree_heredoc_approval",
+        "score": 10.875,
+        "relevant": false,
+        "memory_src_own": true,
+        "stale": false
+       },
+       {
+        "type": "hook",
+        "id": "secret-scan",
+        "score": 10.365,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       13.024,
+       13.16,
+       14.801,
+       13.44,
+       13.049
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "approval-gate-rules"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb03",
+      "query": "대상 확정 첫 응답 첫 줄에 대상 명시",
+      "relevant": [
+       [
+        "rule",
+        "direction-first"
+       ]
+      ],
+      "relevance_reason": {
+       "direction-first": "대상 확정 우선 룰 (Direction-First)"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "rule",
+        "id": "direction-first",
+        "score": 24.111,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "user-emotion",
+        "score": 8.996,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "ci_tracked_tests",
+        "score": 6.799,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "artifact-freshness-report",
+        "score": 5.981,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "hook",
+        "id": "inject-user-style",
+        "score": 5.691,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       14.844,
+       15.261,
+       13.041,
+       13.081,
+       12.573
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "direction-first"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb04",
+      "query": "전체 문구 달라고 했는데 쪼개고 줄이고 되묻는다",
+      "relevant": [
+       [
+        "rule",
+        "complete-output"
+       ]
+      ],
+      "relevance_reason": {
+       "complete-output": "완전본 원칙 (Complete Output) — 헌장 D21"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "rule",
+        "id": "complete-output",
+        "score": 59.206,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "no-visible-windows",
+        "score": 10.571,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "hook",
+        "id": "block-visible-windows",
+        "score": 10.457,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "hook",
+        "id": "detect-demo-pattern",
+        "score": 10.213,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "hook",
+        "id": "post-impl-verify",
+        "score": 10.196,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       15.793,
+       15.103,
+       17.382,
+       17.882,
+       21.516
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "complete-output"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb05",
+      "query": "고집 부리지 마 결정 존중",
+      "relevant": [
+       [
+        "rule",
+        "d8-no-stubborn"
+       ]
+      ],
+      "relevance_reason": {
+       "d8-no-stubborn": "D8 · 고집 금지 (결정 존중)"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "rule",
+        "id": "d8-no-stubborn",
+        "score": 19.678,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "install-to-target",
+        "score": 5.984,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "project_pc_bsod_xmp",
+        "score": 5.622,
+        "relevant": false,
+        "memory_src_own": true,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "direction-first",
+        "score": 4.978,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "classify-task",
+        "score": 4.828,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       12.948,
+       15.633,
+       12.686,
+       14.412,
+       13.614
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "d8-no-stubborn"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb06",
+      "query": "거짓 PASS 보고 mojibake 깨짐 검증",
+      "relevant": [
+       [
+        "rule",
+        "no-false-report"
+       ]
+      ],
+      "relevance_reason": {
+       "no-false-report": "거짓 보고 차단 룰 (No False-Report)"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "rule",
+        "id": "no-false-report",
+        "score": 27.658,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "scan-mojibake",
+        "score": 13.16,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "audit-mojibake",
+        "score": 12.705,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "fix_mojibake",
+        "score": 12.65,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "hook",
+        "id": "check-mojibake",
+        "score": 12.249,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       13.966,
+       14.379,
+       13.118,
+       16.626,
+       14.943
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "no-false-report"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb07",
+      "query": "CMD 창 띄우지 마 테스트 프로세스 닫아",
+      "relevant": [
+       [
+        "rule",
+        "no-visible-windows"
+       ]
+      ],
+      "relevance_reason": {
+       "no-visible-windows": "창·테스트 프로세스 예방 룰 (No Visible Windows)"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "rule",
+        "id": "no-visible-windows",
+        "score": 39.532,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "hook",
+        "id": "block-visible-windows",
+        "score": 31.474,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "mcp-direct-launch",
+        "score": 18.917,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "hook",
+        "id": "index-rule-on-edit",
+        "score": 15.887,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "hook",
+        "id": "secret-scan",
+        "score": 14.928,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       15.763,
+       15.179,
+       15.533,
+       19.935,
+       17.314
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "no-visible-windows"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb08",
+      "query": "수정했다며 왜 안 됐어 증명",
+      "relevant": [
+       [
+        "rule",
+        "verify-after-edit-mandatory"
+       ]
+      ],
+      "relevance_reason": {
+       "verify-after-edit-mandatory": "수정 후 증명 체인 강제 룰 (Verify-After-Edit)"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "rule",
+        "id": "verify-after-edit-mandatory",
+        "score": 20.327,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "hourglass-audit",
+        "score": 9.958,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "ab-compare",
+        "score": 9.035,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "screen-verify",
+        "score": 7.404,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "operational-freeze",
+        "score": 7.379,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       14.248,
+       13.383,
+       12.637,
+       14.597,
+       13.419
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "verify-after-edit-mandatory"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb09",
+      "query": "Request Ledger n/n 완료 전 보고 금지",
+      "relevant": [
+       [
+        "rule",
+        "execution-contract"
+       ]
+      ],
+      "relevance_reason": {
+       "execution-contract": "Execution Contract — 실행 계약 (SoT)"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "hook",
+        "id": "stop-request-ledger-gate",
+        "score": 22.83,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "execution-contract",
+        "score": 21.561,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "request-ledger",
+        "score": 20.894,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "six-guards",
+        "score": 14.36,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "health-check",
+        "score": 13.495,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 0.5
+      },
+      "latency_ms": [
+       16.897,
+       12.349,
+       13.454,
+       14.445,
+       13.988
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "execution-contract",
+       "six-guards"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb10",
+      "query": "Codex 위임 task-instruction 작성",
+      "relevant": [
+       [
+        "rule",
+        "codex-rules"
+       ],
+       [
+        "rule",
+        "execution-contract"
+       ]
+      ],
+      "relevance_reason": {
+       "codex-rules": "Codex 위임 룰",
+       "execution-contract": "Execution Contract — 실행 계약 (SoT)"
+      },
+      "n_relevant": 2,
+      "returned": [
+       {
+        "type": "rule",
+        "id": "codex-rules",
+        "score": 18.651,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "auto-dispatch",
+        "score": 16.732,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "feedback_auto_routing",
+        "score": 15.906,
+        "relevant": false,
+        "memory_src_own": true,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "file-locking-policy",
+        "score": 11.097,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "route",
+        "score": 8.72,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 0.5,
+       "P@3": 0.3333333333333333,
+       "R@3": 0.5,
+       "P@5": 0.2,
+       "R@5": 0.5,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       13.829,
+       13.258,
+       13.636,
+       15.726,
+       12.901
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "codex-rules",
+       "feedback_auto_routing"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb11",
+      "query": "Gemini review auto adopt policy",
+      "relevant": [
+       [
+        "rule",
+        "gemini-review-policy"
+       ]
+      ],
+      "relevance_reason": {
+       "gemini-review-policy": "Gemini 리뷰 정책"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "rule",
+        "id": "gemini-review-policy",
+        "score": 21.61,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "feedback_auto_routing",
+        "score": 14.279,
+        "relevant": false,
+        "memory_src_own": true,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "file-locking-policy",
+        "score": 9.994,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "MEMORY",
+        "score": 8.395,
+        "relevant": false,
+        "memory_src_own": true,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "cleanup-policy",
+        "score": 8.332,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       10.814,
+       12.072,
+       13.896,
+       14.686,
+       14.258
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "gemini-review-policy",
+       "feedback_auto_routing"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb12",
+      "query": "PowerShell ps1 UTF-8 BOM 한글 깨짐",
+      "relevant": [
+       [
+        "rule",
+        "language-standards"
+       ]
+      ],
+      "relevance_reason": {
+       "language-standards": "개발 언어별 표준 룰 (Language Standards)"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "memory",
+        "id": "feedback_bat_ascii_only",
+        "score": 18.469,
+        "relevant": false,
+        "memory_src_own": true,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "fix_bom",
+        "score": 16.092,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "fix_mojibake",
+        "score": 14.493,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "hook",
+        "id": "check-mojibake",
+        "score": 12.221,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "precommit-encoding-check",
+        "score": 11.383,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.0,
+       "R@3": 0.0,
+       "P@5": 0.0,
+       "R@5": 0.0,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       14.968,
+       17.775,
+       15.313,
+       13.141,
+       14.305
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "feedback_bat_ascii_only"
+      ],
+      "hook_recall_hit": false
+     },
+     {
+      "qid": "qb13",
+      "query": "file locking same file concurrent writers",
+      "relevant": [
+       [
+        "rule",
+        "file-locking-policy"
+       ]
+      ],
+      "relevance_reason": {
+       "file-locking-policy": "파일 잠금 정책 (Writer = 1)"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "rule",
+        "id": "file-locking-policy",
+        "score": 11.985,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "hook",
+        "id": "hook-gemini-recap",
+        "score": 4.443,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "audit_file_write",
+        "score": 3.355,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "hook-profile",
+        "score": 3.331,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "hook",
+        "id": "on-file-changed",
+        "score": 3.32,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       12.674,
+       16.216,
+       18.829,
+       13.128,
+       12.904
+      ],
+      "mode": "tf",
+      "hook_recall": [],
+      "hook_recall_hit": false
+     },
+     {
+      "qid": "qb14",
+      "query": "plugins sync .claude 직접 편집 금지",
+      "relevant": [
+       [
+        "rule",
+        "sync-workflow"
+       ]
+      ],
+      "relevance_reason": {
+       "sync-workflow": "Sync 워크플로우 규칙"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "rule",
+        "id": "sync-workflow",
+        "score": 15.217,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "sync-plugins",
+        "score": 9.5,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "sync-plugins",
+        "score": 9.407,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "external-trends-sync",
+        "score": 8.242,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "hook",
+        "id": "check-infra-sync",
+        "score": 7.995,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       13.196,
+       13.999,
+       12.384,
+       15.955,
+       13.208
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "sync-workflow"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb15",
+      "query": "subagent parallel delegation worktree",
+      "relevant": [
+       [
+        "rule",
+        "execution-contract"
+       ],
+       [
+        "rule",
+        "subagent-delegation"
+       ]
+      ],
+      "relevance_reason": {
+       "subagent-delegation": "Sub-agent 자동 위임 룰",
+       "execution-contract": "Execution Contract — 실행 계약 (SoT)"
+      },
+      "n_relevant": 2,
+      "returned": [
+       {
+        "type": "rule",
+        "id": "subagent-delegation",
+        "score": 16.138,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "gate-isolated",
+        "score": 7.847,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "hook",
+        "id": "log-subagent",
+        "score": 7.03,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "hook",
+        "id": "verify-subagent-confidence",
+        "score": 6.776,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "multi-session-isolation",
+        "score": 5.826,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 0.5,
+       "P@3": 0.3333333333333333,
+       "R@3": 0.5,
+       "P@5": 0.2,
+       "R@5": 0.5,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       12.508,
+       12.33,
+       12.303,
+       12.174,
+       14.278
+      ],
+      "mode": "tf",
+      "hook_recall": [],
+      "hook_recall_hit": false
+     },
+     {
+      "qid": "qb16",
+      "query": "teaching doc 8 sections diagram 교재",
+      "relevant": [
+       [
+        "rule",
+        "teaching-doc"
+       ]
+      ],
+      "relevance_reason": {
+       "teaching-doc": "강의·교재·가이드 문서 작성 규칙"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "script",
+        "id": "verify-teaching-doc-sections",
+        "score": 28.171,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "teaching-doc",
+        "score": 16.84,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "build-korean-html-diagrams",
+        "score": 16.04,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "teaching-doc",
+        "score": 15.335,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "verify-image-fit",
+        "score": 13.107,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 0.5
+      },
+      "latency_ms": [
+       11.56,
+       14.283,
+       10.679,
+       10.914,
+       13.235
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "teaching-doc"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb17",
+      "query": "간헐적 실패 테스터별 결과 다름",
+      "relevant": [
+       [
+        "rule",
+        "environment-dependent-bug"
+       ]
+      ],
+      "relevance_reason": {
+       "environment-dependent-bug": "환경 의존 결함 룰 (Environment-Dependent Bug)"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "script",
+        "id": "adaptive-audit",
+        "score": 8.678,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "mark-applied",
+        "score": 6.902,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "refresh-mcp-status",
+        "score": 6.725,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "test-phase1-e2e-real",
+        "score": 6.713,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "run-language-tests",
+        "score": 6.472,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.0,
+       "R@3": 0.0,
+       "P@5": 0.0,
+       "R@5": 0.0,
+       "RR": 0.0
+      },
+      "latency_ms": [
+       12.609,
+       20.464,
+       12.998,
+       13.417,
+       15.724
+      ],
+      "mode": "tf",
+      "hook_recall": [],
+      "hook_recall_hit": false
+     },
+     {
+      "qid": "qb18",
+      "query": "계측 파일 append 증분 비교",
+      "relevant": [
+       [
+        "rule",
+        "measurement-two-deaths"
+       ]
+      ],
+      "relevance_reason": {
+       "measurement-two-deaths": "계측 두 가지 죽음 룰 (Measurement Two Deaths)"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "rule",
+        "id": "measurement-two-deaths",
+        "score": 23.128,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "measurement-two-deaths",
+        "score": 21.155,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "ab-compare",
+        "score": 8.85,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "daily-artifact-refresh",
+        "score": 6.253,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "session-history-db",
+        "score": 5.584,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       13.767,
+       10.54,
+       12.902,
+       14.835,
+       13.384
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "measurement-two-deaths"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb19",
+      "query": "30초 실측 30분 추론 이력 먼저",
+      "relevant": [
+       [
+        "rule",
+        "investigation-discipline"
+       ]
+      ],
+      "relevance_reason": {
+       "investigation-discipline": "조사 규율 룰 (Investigation Discipline)"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "rule",
+        "id": "investigation-discipline",
+        "score": 25.113,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "investigation-discipline",
+        "score": 13.037,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "hook",
+        "id": "check-mcp-health",
+        "score": 8.708,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "rag-agentic",
+        "score": 8.544,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "reorder-chapters",
+        "score": 7.931,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       27.133,
+       13.178,
+       13.715,
+       15.449,
+       11.466
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "investigation-discipline"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb20",
+      "query": "MCP npm view package verify cmd /c npx",
+      "relevant": [
+       [
+        "rule",
+        "mcp-install-rules"
+       ]
+      ],
+      "relevance_reason": {
+       "mcp-install-rules": "MCP 설치 룰"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "rule",
+        "id": "mcp-install-rules",
+        "score": 39.051,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "mcp-install-rules",
+        "score": 23.014,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "mcp-direct-launch",
+        "score": 20.681,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "verify-office-package",
+        "score": 12.256,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "dedupe-agent",
+        "score": 7.789,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       15.235,
+       14.505,
+       13.655,
+       11.874,
+       12.837
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "mcp-install-rules"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb21",
+      "query": "frontmatter YAML name description fields",
+      "relevant": [
+       [
+        "rule",
+        "frontmatter"
+       ]
+      ],
+      "relevance_reason": {
+       "frontmatter": "Frontmatter 표준"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "rule",
+        "id": "skill-design",
+        "score": 12.652,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "rollback-skill-frontmatter",
+        "score": 12.127,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "apply-skill-standards",
+        "score": 11.662,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "frontmatter",
+        "score": 9.684,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "indentation",
+        "score": 9.584,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.0,
+       "R@3": 0.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 0.25
+      },
+      "latency_ms": [
+       11.539,
+       12.01,
+       11.108,
+       15.339,
+       11.561
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "skill-design"
+      ],
+      "hook_recall_hit": false
+     },
+     {
+      "qid": "qb22",
+      "query": "indentation two spaces JSON four spaces Python",
+      "relevant": [
+       [
+        "rule",
+        "indentation"
+       ]
+      ],
+      "relevance_reason": {
+       "indentation": "들여쓰기 규칙"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "rule",
+        "id": "indentation",
+        "score": 12.128,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "hook",
+        "id": "check-indentation",
+        "score": 10.381,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "measurement-two-deaths",
+        "score": 7.93,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "measurement-two-deaths",
+        "score": 7.377,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "capture-browser-errors",
+        "score": 5.905,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       14.099,
+       19.771,
+       12.827,
+       11.1,
+       12.913
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "indentation"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb23",
+      "query": "오염 파일 정리 nul bak tmp",
+      "relevant": [
+       [
+        "rule",
+        "cleanup-policy"
+       ]
+      ],
+      "relevance_reason": {
+       "cleanup-policy": "오염 파일 정리 정책"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "rule",
+        "id": "cleanup-policy",
+        "score": 21.575,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "cleanup-pollution",
+        "score": 11.546,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "hook",
+        "id": "stop-standing-gate",
+        "score": 11.272,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "hook",
+        "id": "auto-save-next-actions",
+        "score": 7.335,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "hook",
+        "id": "resume-last-24h",
+        "score": 6.918,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       15.843,
+       12.184,
+       11.844,
+       13.124,
+       11.57
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "cleanup-policy"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb24",
+      "query": "답답해 짜증 감정 자동 대응",
+      "relevant": [
+       [
+        "rule",
+        "user-emotion"
+       ]
+      ],
+      "relevance_reason": {
+       "user-emotion": "사용자 감정·상황 자동 대응 룰"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "rule",
+        "id": "user-emotion",
+        "score": 32.76,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "hook",
+        "id": "detect-user-emotion",
+        "score": 16.199,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "user-emotion",
+        "score": 14.847,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "feedback_temp_files",
+        "score": 5.169,
+        "relevant": false,
+        "memory_src_own": true,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "direction-first",
+        "score": 4.77,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       13.982,
+       13.231,
+       11.978,
+       13.253,
+       11.793
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "user-emotion"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb25",
+      "query": "해결책 재사용 검증된 경험",
+      "relevant": [
+       [
+        "rule",
+        "solution-reuse"
+       ]
+      ],
+      "relevance_reason": {
+       "solution-reuse": "해결책 재사용 룰 (Solution Reuse · 양방향 초최고)"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "rule",
+        "id": "solution-reuse",
+        "score": 17.009,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "promote-experience",
+        "score": 16.559,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "solution-reuse",
+        "score": 14.265,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "inject-experience",
+        "score": 13.747,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "expire-stale",
+        "score": 9.878,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       12.523,
+       11.753,
+       13.027,
+       12.365,
+       13.389
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "solution-reuse"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb26",
+      "query": "screen smoke test playwright console error",
+      "relevant": [
+       [
+        "rule",
+        "screen-verify"
+       ]
+      ],
+      "relevance_reason": {
+       "screen-verify": "화면·기능 검증 룰 (Smoke Test 의무)"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "script",
+        "id": "smoke-test-screen",
+        "score": 18.777,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "capture-browser-errors",
+        "score": 18.245,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "verify-frontend",
+        "score": 15.43,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "screen-verify",
+        "score": 15.194,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "screen-verify",
+        "score": 14.853,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 0.0,
+       "R@1": 0.0,
+       "P@3": 0.0,
+       "R@3": 0.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 0.25
+      },
+      "latency_ms": [
+       12.936,
+       13.491,
+       11.862,
+       12.223,
+       13.471
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "screen-verify"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb27",
+      "query": "운영 동결 freeze",
+      "relevant": [
+       [
+        "rule",
+        "operational-freeze"
+       ]
+      ],
+      "relevance_reason": {
+       "operational-freeze": "운영 동결 룰 (Operational Freeze · SoT)"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "rule",
+        "id": "operational-freeze",
+        "score": 17.625,
+        "relevant": true,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "drift-detect",
+        "score": 6.317,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "production-file-management",
+        "score": 5.078,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "adaptive-audit",
+        "score": 4.265,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "audit_file_write",
+        "score": 4.184,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       13.061,
+       11.032,
+       12.09,
+       11.133,
+       11.229
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "operational-freeze"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb28",
+      "query": "블루스크린 재부팅 원인 XMP",
+      "relevant": [
+       [
+        "memory",
+        "project_pc_bsod_xmp"
+       ]
+      ],
+      "relevance_reason": {
+       "project_pc_bsod_xmp": "이 프로젝트 기억 항목"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "memory",
+        "id": "project_pc_bsod_xmp",
+        "score": 35.62,
+        "relevant": true,
+        "memory_src_own": true,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "quality-self-check",
+        "score": 10.743,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "resume-last-24h",
+        "score": 10.634,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "auto-save-next-actions",
+        "score": 8.709,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "uninstall",
+        "score": 6.194,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       14.994,
+       12.846,
+       15.218,
+       14.55,
+       12.715
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "project_pc_bsod_xmp"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb29",
+      "query": "bat 파일에 한글 넣으면 깨짐",
+      "relevant": [
+       [
+        "memory",
+        "feedback_bat_ascii_only"
+       ]
+      ],
+      "relevance_reason": {
+       "feedback_bat_ascii_only": "이 프로젝트 기억 항목"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "memory",
+        "id": "feedback_bat_ascii_only",
+        "score": 25.206,
+        "relevant": true,
+        "memory_src_own": true,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "audit-bat-lines",
+        "score": 13.217,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "hook",
+        "id": "check-mojibake",
+        "score": 11.345,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "precommit-encoding-check",
+        "score": 10.403,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "scan-mojibake",
+        "score": 10.203,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       14.685,
+       13.441,
+       16.76,
+       15.306,
+       16.929
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "feedback_bat_ascii_only"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb30",
+      "query": "임시 파일은 프로젝트 폴더에 만들지 마",
+      "relevant": [
+       [
+        "memory",
+        "feedback_temp_files"
+       ]
+      ],
+      "relevance_reason": {
+       "feedback_temp_files": "이 프로젝트 기억 항목"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "memory",
+        "id": "feedback_temp_files",
+        "score": 50.365,
+        "relevant": true,
+        "memory_src_own": true,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "own-cleanup",
+        "score": 23.164,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "MEMORY",
+        "score": 20.818,
+        "relevant": false,
+        "memory_src_own": true,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "best-practices",
+        "score": 18.046,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "hook",
+        "id": "memory_guard",
+        "score": 16.083,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       18.188,
+       15.472,
+       16.584,
+       15.728,
+       15.451
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "feedback_temp_files",
+       "MEMORY"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb31",
+      "query": "설정 변경은 프로젝트 공통 범위로 승인 다이얼로그 반복",
+      "relevant": [
+       [
+        "memory",
+        "feedback_config_scope"
+       ]
+      ],
+      "relevance_reason": {
+       "feedback_config_scope": "이 프로젝트 기억 항목"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "memory",
+        "id": "feedback_config_scope",
+        "score": 73.602,
+        "relevant": true,
+        "memory_src_own": true,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "MEMORY",
+        "score": 53.752,
+        "relevant": false,
+        "memory_src_own": true,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "best-practices",
+        "score": 23.202,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "feedback_temp_files",
+        "score": 21.327,
+        "relevant": false,
+        "memory_src_own": true,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "project_plugin_strategy",
+        "score": 19.729,
+        "relevant": false,
+        "memory_src_own": true,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       16.004,
+       12.49,
+       17.132,
+       17.806,
+       15.677
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "feedback_config_scope",
+       "MEMORY"
+      ],
+      "hook_recall_hit": true
+     },
+     {
+      "qid": "qb32",
+      "query": "kit 범위 플랫폼 경계 스코프 폭주",
+      "relevant": [
+       [
+        "memory",
+        "project_plugin_strategy"
+       ]
+      ],
+      "relevance_reason": {
+       "project_plugin_strategy": "이 프로젝트 기억 항목"
+      },
+      "n_relevant": 1,
+      "returned": [
+       {
+        "type": "memory",
+        "id": "project_plugin_strategy",
+        "score": 40.47,
+        "relevant": true,
+        "memory_src_own": true,
+        "stale": false
+       },
+       {
+        "type": "memory",
+        "id": "MEMORY",
+        "score": 27.618,
+        "relevant": false,
+        "memory_src_own": true,
+        "stale": false
+       },
+       {
+        "type": "rule",
+        "id": "hook-scope-separation",
+        "score": 16.935,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "script",
+        "id": "verify-hook-scope",
+        "score": 14.747,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       },
+       {
+        "type": "hook",
+        "id": "hook-token-log",
+        "score": 7.949,
+        "relevant": false,
+        "memory_src_own": null,
+        "stale": false
+       }
+      ],
+      "metrics": {
+       "P@1": 1.0,
+       "R@1": 1.0,
+       "P@3": 0.3333333333333333,
+       "R@3": 1.0,
+       "P@5": 0.2,
+       "R@5": 1.0,
+       "RR": 1.0
+      },
+      "latency_ms": [
+       16.654,
+       13.424,
+       13.38,
+       12.902,
+       10.813
+      ],
+      "mode": "tf",
+      "hook_recall": [
+       "project_plugin_strategy",
+       "MEMORY"
+      ],
+      "hook_recall_hit": true
+     }
+    ],
+    "summary": {
+     "queries_total": 32,
+     "queries_with_relevant": 32,
+     "P@1": 0.8125,
+     "R@1": 0.7812,
+     "P@3": 0.2917,
+     "R@3": 0.8438,
+     "P@5": 0.1875,
+     "R@5": 0.9062,
+     "MRR": 0.8594,
+     "negative_queries": 0,
+     "negative_with_any_result": 0,
+     "queries_with_zero_results": 0,
+     "latency_ms_p50": 13.448,
+     "latency_ms_p95": 17.806,
+     "latency_samples": 160,
+     "returned_items": 160,
+     "returned_memory_other_project": 0,
+     "returned_stale": 0,
+     "returned_script_or_hook": 91,
+     "alphabetical_equal_score_queries": 0,
+     "all_zero_score_queries": 0,
+     "queries_with_duplicate_id": 9,
+     "hook_recall_nonempty": 29,
+     "hook_recall_hit": 27
+    }
+   }
+  ]
+ },
+ "limits": [
+  "정답 세트 편향: 질의와 정답을 같은 모델(평가 작성자)이 정의 — 독립 라벨러 검증 없음. 정답 근거(행 problem 원문·규칙 제목줄)를 함께 기록해 사람이 재확인 가능하게 함.",
+  "A 표본이 작음: problem_solutions 28행 · 정책상 노출 가능 3행 — 순위 품질 지표의 분산이 큼 (질의당 정답 대부분이 노출 제외 행).",
+  "A 의 정답은 '같은 의도의 행'이며 해결책의 유용성은 따로 평가하지 않음 (행 대부분이 해결책 빈칸이거나 커밋 제목 목록).",
+  "A1 은 운영 DB 와 다른 상태(복사본에 누락 열만 추가)를 측정한 것 — 운영 훅이 실제로 내는 결과는 A0.",
+  "지연은 이 PC·이 순간 측정 (같은 프로세스 · 파일 캐시 데워진 상태 포함) · 프롬프트 훅 전체 지연이 아니라 검색 함수 구간만.",
+  "B 기억 정답은 이 프로젝트 기억 폴더 항목만 인정 — 다른 프로젝트의 같은 취지 기억은 오답(오염)으로 셈.",
+  "임베딩 재정렬(--hybrid)은 측정하지 않음 (CLI 기본 경로가 아님 · 모델 로드 비용)."
+ ],
+ "proposals": [
+  "[A·최우선] 운영 orca.db problem_solutions 에 ['experience_type', 'apply_count'] 열이 없어 `_find_experiences` SELECT 가 예외 → 빈 목록(조용히 삼킴): 이 PC 에서 경험 주입이 항상 0건. 스키마 보정(adaptive-schema-migrate 경로) 또는 조회 쪽 열 존재 확인(fcol/ccol 처럼 COALESCE 대체) + 예외 시 로그 1줄 — 사용자 승인 후.",
+  "[B] 현재 코드 색인은 rules 와 rules-ref 의 같은 id 를 둘 다 넣어 상위 5 를 중복으로 채움 (질의 9개) — search() 중복 제거 키가 본문 해시라 걸러지지 않음.",
+  "[A] 프로젝트 격리가 해결책 칸(커밋 제목 목록)의 다른 대상 이름까지 보고 자기 프로젝트 기록을 제외함: {519: ['lottoclaude', '주차']} — 격리 판정은 session/출처 기준으로 좁히는 안 검토.",
+  "[B] 운영 rules.json 이 현재 코드보다 오래됨(다른 프로젝트 기억 포함·규칙 수 불일치) — 재색인 자동화(PostToolUse) 실제 동작 여부 확인 후 --rebuild (사용자 승인 후).",
+  "[B] extract_claude_md_rules 가 '## 7. 금지 사항' 제목을 찾지만 현재 CLAUDE.md § 7 제목은 '재발 방지 헌장' → 헌장 항목 0건 색인.",
+  "[A] 어휘 불일치(영어↔한국어·동의어) 질의는 키워드 2개 겹침 조건에서 거의 회수 불가 — 개선 전후 같은 세트로 재측정할 것."
+ ]
+}

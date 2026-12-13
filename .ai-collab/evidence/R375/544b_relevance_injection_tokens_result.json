@@ -1,0 +1,7082 @@
+{
+ "criterion": "INDEPENDENT-20261213-544b-metrics · 544b050ee594a853 · 보존율중복률토큰지연실측 (주입 자체 토큰 · 관련 문맥 비율 보완)",
+ "source": "세션 jsonl UserPromptSubmit 첨부 + 다음 assistant usage (기존 544b_token_cache_latency 와 같은 세션)",
+ "sessions": [
+  "3a665c0f",
+  "5393c612",
+  "8df52304",
+  "afd3560c",
+  "fc1e95b7"
+ ],
+ "sessions_missing": [],
+ "turns_with_usage": 946,
+ "turns_with_injection": 726,
+ "synthetic_turns_excluded": 220,
+ "tokenizer": {
+  "primary": "문자 수 근사 (Claude 토크나이저 아님)",
+  "coefficients": {
+   "hangul_per_char": 1.0,
+   "ascii_per_char": 0.27,
+   "other_per_char": 0.6
+  },
+  "reference_offline": [
+   "tiktoken_whisper_multilingual",
+   "xlmr_minilm"
+  ],
+  "notes": []
+ },
+ "injection_tokens": {
+  "approx_sum": 901361,
+  "approx_per_turn_p50": 1717,
+  "approx_per_turn_p95": 2191,
+  "approx_per_turn_max": 2347,
+  "chars_sum": 2021631,
+  "ref_sum": {
+   "xlmr_minilm": 728708,
+   "tiktoken_whisper_multilingual": 1101929
+  },
+  "ref_per_turn_p50": {
+   "xlmr_minilm": 1363.0,
+   "tiktoken_whisper_multilingual": 2152.0
+  },
+  "ref_per_turn_p95": {
+   "xlmr_minilm": 1780,
+   "tiktoken_whisper_multilingual": 2646
+  },
+  "share_of_turn_total_input_p50": 0.00319,
+  "share_of_turn_total_input_p95": 0.00996,
+  "share_of_turn_total_input_aggregate": 0.0029,
+  "share_of_cache_creation_plus_input_p50": 0.4936,
+  "turns_approx_exceeds_cache_creation_plus_input": 0
+ },
+ "by_type": [
+  {
+   "type": "related_experience",
+   "paras": 2129,
+   "approx_tokens_sum": 360678,
+   "approx_tokens_mean": 169.4,
+   "share_of_injection": 0.4001,
+   "chars_sum": 869924,
+   "ref_tokens_sum": {
+    "xlmr_minilm": 249982,
+    "tiktoken_whisper_multilingual": 426878
+   },
+   "labels": {
+    "관련": 1998,
+    "무관": 131
+   }
+  },
+  {
+   "type": "emotion_signal",
+   "paras": 1959,
+   "approx_tokens_sum": 148763,
+   "approx_tokens_mean": 75.9,
+   "share_of_injection": 0.165,
+   "chars_sum": 318137,
+   "ref_tokens_sum": {
+    "xlmr_minilm": 153908,
+    "tiktoken_whisper_multilingual": 191312
+   },
+   "labels": {
+    "관련": 391,
+    "무관": 1568
+   }
+  },
+  {
+   "type": "auto_planner",
+   "paras": 1560,
+   "approx_tokens_sum": 124685,
+   "approx_tokens_mean": 79.9,
+   "share_of_injection": 0.1383,
+   "chars_sum": 230424,
+   "ref_tokens_sum": {
+    "xlmr_minilm": 102946,
+    "tiktoken_whisper_multilingual": 141105
+   },
+   "labels": {
+    "관련": 750,
+    "무관": 810
+   }
+  },
+  {
+   "type": "suggest",
+   "paras": 1720,
+   "approx_tokens_sum": 114524,
+   "approx_tokens_mean": 66.6,
+   "share_of_injection": 0.1271,
+   "chars_sum": 259661,
+   "ref_tokens_sum": {
+    "xlmr_minilm": 108639,
+    "tiktoken_whisper_multilingual": 140099
+   },
+   "labels": {
+    "무관": 1229,
+    "관련": 491
+   }
+  },
+  {
+   "type": "target_confirm",
+   "paras": 389,
+   "approx_tokens_sum": 91150,
+   "approx_tokens_mean": 234.3,
+   "share_of_injection": 0.1011,
+   "chars_sum": 193333,
+   "ref_tokens_sum": {
+    "xlmr_minilm": 49792,
+    "tiktoken_whisper_multilingual": 113977
+   },
+   "labels": {
+    "필수": 389
+   }
+  },
+  {
+   "type": "collab_notice",
+   "paras": 262,
+   "approx_tokens_sum": 25087,
+   "approx_tokens_mean": 95.8,
+   "share_of_injection": 0.0278,
+   "chars_sum": 59773,
+   "ref_tokens_sum": {
+    "xlmr_minilm": 28556,
+    "tiktoken_whisper_multilingual": 35523
+   },
+   "labels": {
+    "관련": 180,
+    "무관": 82
+   }
+  },
+  {
+   "type": "other",
+   "paras": 27,
+   "approx_tokens_sum": 10601,
+   "approx_tokens_mean": 392.6,
+   "share_of_injection": 0.0118,
+   "chars_sum": 22116,
+   "ref_tokens_sum": {
+    "xlmr_minilm": 3080,
+    "tiktoken_whisper_multilingual": 12989
+   },
+   "labels": {
+    "관련": 17,
+    "무관": 10
+   }
+  },
+  {
+   "type": "ledger",
+   "paras": 563,
+   "approx_tokens_sum": 9499,
+   "approx_tokens_mean": 16.9,
+   "share_of_injection": 0.0105,
+   "chars_sum": 33764,
+   "ref_tokens_sum": {
+    "xlmr_minilm": 16164,
+    "tiktoken_whisper_multilingual": 19024
+   },
+   "labels": {
+    "필수": 563
+   }
+  },
+  {
+   "type": "rules_reminder",
+   "paras": 65,
+   "approx_tokens_sum": 8734,
+   "approx_tokens_mean": 134.4,
+   "share_of_injection": 0.0097,
+   "chars_sum": 18868,
+   "ref_tokens_sum": {
+    "xlmr_minilm": 8320,
+    "tiktoken_whisper_multilingual": 11330
+   },
+   "labels": {
+    "관련": 57,
+    "무관": 8
+   }
+  },
+  {
+   "type": "usage_offload",
+   "paras": 63,
+   "approx_tokens_sum": 6152,
+   "approx_tokens_mean": 97.7,
+   "share_of_injection": 0.0068,
+   "chars_sum": 12869,
+   "ref_tokens_sum": {
+    "xlmr_minilm": 6109,
+    "tiktoken_whisper_multilingual": 8107
+   },
+   "labels": {
+    "관련": 45,
+    "무관": 18
+   }
+  },
+  {
+   "type": "log_errors",
+   "paras": 10,
+   "approx_tokens_sum": 1486,
+   "approx_tokens_mean": 148.6,
+   "share_of_injection": 0.0016,
+   "chars_sum": 2762,
+   "ref_tokens_sum": {
+    "xlmr_minilm": 1212,
+    "tiktoken_whisper_multilingual": 1585
+   },
+   "labels": {
+    "관련": 7,
+    "무관": 3
+   }
+  }
+ ],
+ "label_rules": {
+  "필수": "문단 유형이 required_hook_fail(필수 훅 실패 표시) · approval(승인 기록) · ledger(원장 등록) · target_confirm(대상 확정 REQUIRED 0순위) 중 하나",
+  "관련": "필수 아님 + (프롬프트와 문단의 «변별 낱말» 교집합 ≥ 2개, 또는 프롬프트에 나온 파일명/경로 조각(확장자 있는 낱말·'/'포함 경로의 마지막 조각)이 문단에 나옴). 변별 낱말 = 한글 2자+ (끝 조사·어미 1개 제거) 또는 영문/식별자 3자+ (소문자) 중, 전체 주입 문단의 30% 이상에 나오는 상투 낱말을 뺀 것",
+  "무관": "그 외"
+ },
+ "type_rules": {
+  "required_hook_fail": "^\\[필수 훅 실패",
+  "approval": "^\\[사용자 승인\\]",
+  "ledger": "^\\[ledger\\]",
+  "target_confirm": "^\\[대상 확정",
+  "auto_planner": "^(\\[auto-planner|자동 발동 트리거: auto-planner|금기:|\\[MoE 자동\\])",
+  "related_experience": "^(## 관련 이전 대화|## 관련 세션 요약|## 재사용 가능한 해결책|## .{0,3}관련 경험|## .{0,3}검증된 개선|\\[Memory 자동 recall|\\[4중 재사용|\\[recurrence\\])",
+  "suggest": "^(\\[SUGGEST\\]|\\(관련 있을 때만 적용|\\[2중 추천|\\[효율화 제안|★ 상세 카탈로그|\\[Subagent 검토\\]|\\[SIG\\] WebSearch|\\[5중 외부신호)",
+  "emotion_signal": "^(\\[감정-상황|★ 매핑 SoT|★ 대응|\\[SIGNAL\\]|관련 룰: \\.claude/rules/user-emoti|\\[중복 요청 감지|\\[짜증 감지)",
+  "collab_notice": "^\\[협업 폴더",
+  "usage_offload": "^\\[사용량 위임",
+  "auth_notice": "^\\[AUTH\\]",
+  "log_errors": "^\\[로그 오류",
+  "rules_reminder": "^\\[규칙 리마인드",
+  "compact_reminder": "^\\[(compact|컨텍스트|자동 compact)",
+  "update_notice": "^\\[업데이트\\]"
+ },
+ "common_word_cut": {
+  "df_threshold": 0.3,
+  "n_common_words": 3
+ },
+ "relevance_sample": {
+  "seed": 20261213,
+  "n": 60,
+  "pool": 726,
+  "tokens_by_label": {
+   "무관": 18314,
+   "필수": 7977,
+   "관련": 44685
+  },
+  "paras_by_label": {
+   "무관": 296,
+   "필수": 75,
+   "관련": 309
+  },
+  "relevant_context_ratio": 0.742,
+  "required_only_ratio": 0.1124,
+  "related_only_ratio": 0.6296,
+  "by_ref_tokenizer": {
+   "xlmr_minilm": 0.6994,
+   "tiktoken_whisper_multilingual": 0.7466
+  },
+  "by_chars": 0.7557,
+  "strict_lower_bound": 0.4812
+ },
+ "relevance_population": {
+  "n": 726,
+  "tokens_by_label": {
+   "관련": 556466,
+   "무관": 244246,
+   "필수": 100650
+  },
+  "paras_by_label": {
+   "관련": 3936,
+   "무관": 3859,
+   "필수": 952
+  },
+  "relevant_context_ratio": 0.729,
+  "required_only_ratio": 0.1117,
+  "related_only_ratio": 0.6174,
+  "strict_lower_bound": 0.4217
+ },
+ "answer_overlap_aux": {
+  "desc": "보조: 무관 라벨 문단 중 변별 낱말이 그 턴 답변에 2개+ 나온 비율 (답변 반영 의심 · 라벨 과소 점검)",
+  "unrelated_paras": 3859,
+  "unrelated_with_answer_overlap_ge2": 224
+ },
+ "sample_turns": [
+  {
+   "session": "3a665c0f",
+   "at": "2026-12-13T02:46:04.340Z",
+   "prompt_hash": "eba5841dc3c0",
+   "prompt_chars": 26,
+   "total_input": 202396,
+   "cache_create": 5585,
+   "inject_approx": 904,
+   "paras": [
+    {
+     "type": "collab_notice",
+     "chars": 223,
+     "approx": 94,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "b88d56d65769"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 63,
+     "approx": 27,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "3f37ed1439cf"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 169,
+     "approx": 57,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "3a92573cf459"
+    },
+    {
+     "type": "related_experience",
+     "chars": 707,
+     "approx": 413,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "fd223dbeaaef"
+    },
+    {
+     "type": "suggest",
+     "chars": 96,
+     "approx": 35,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "9b4637319deb"
+    },
+    {
+     "type": "suggest",
+     "chars": 85,
+     "approx": 49,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "c3c7158a585f"
+    },
+    {
+     "type": "related_experience",
+     "chars": 252,
+     "approx": 135,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "de1433583a10"
+    },
+    {
+     "type": "collab_notice",
+     "chars": 223,
+     "approx": 94,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "4b855c42e070"
+    }
+   ]
+  },
+  {
+   "session": "3a665c0f",
+   "at": "2026-12-13T06:34:59.989Z",
+   "prompt_hash": "f04f264a6526",
+   "prompt_chars": 27,
+   "total_input": 346047,
+   "cache_create": 614,
+   "inject_approx": 81,
+   "paras": [
+    {
+     "type": "suggest",
+     "chars": 89,
+     "approx": 32,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "3d50ef942d53"
+    },
+    {
+     "type": "suggest",
+     "chars": 85,
+     "approx": 49,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "c3c7158a585f"
+    }
+   ]
+  },
+  {
+   "session": "5393c612",
+   "at": "2026-12-13T01:56:36.134Z",
+   "prompt_hash": "5e225c642cb6",
+   "prompt_chars": 1672,
+   "total_input": 185392,
+   "cache_create": 4396,
+   "inject_approx": 961,
+   "paras": [
+    {
+     "type": "target_confirm",
+     "chars": 497,
+     "approx": 234,
+     "label": "필수",
+     "overlap": 9,
+     "file_hits": 0,
+     "hash": "932717130c4d"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 318,
+     "approx": 168,
+     "label": "관련",
+     "overlap": 9,
+     "file_hits": 0,
+     "hash": "0b456ad0a05c"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 160,
+     "approx": 101,
+     "label": "관련",
+     "overlap": 7,
+     "file_hits": 0,
+     "hash": "401f2bcc0d21"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 32,
+     "approx": 14,
+     "label": "무관",
+     "overlap": 1,
+     "file_hits": 0,
+     "hash": "dceb65b63702"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 81,
+     "approx": 38,
+     "label": "무관",
+     "overlap": 1,
+     "file_hits": 0,
+     "hash": "b82a184523b0"
+    },
+    {
+     "type": "related_experience",
+     "chars": 569,
+     "approx": 259,
+     "label": "관련",
+     "overlap": 6,
+     "file_hits": 0,
+     "hash": "9c0040150e85"
+    },
+    {
+     "type": "suggest",
+     "chars": 204,
+     "approx": 77,
+     "label": "무관",
+     "overlap": 1,
+     "file_hits": 0,
+     "hash": "4e05d2f42465"
+    },
+    {
+     "type": "collab_notice",
+     "chars": 168,
+     "approx": 70,
+     "label": "관련",
+     "overlap": 8,
+     "file_hits": 0,
+     "hash": "24d4880e174d"
+    }
+   ]
+  },
+  {
+   "session": "5393c612",
+   "at": "2026-12-13T02:53:05.802Z",
+   "prompt_hash": "fc2de4bfbd08",
+   "prompt_chars": 30,
+   "total_input": 342589,
+   "cache_create": 1679,
+   "inject_approx": 94,
+   "paras": [
+    {
+     "type": "collab_notice",
+     "chars": 223,
+     "approx": 94,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "8d7c2b9e073d"
+    }
+   ]
+  },
+  {
+   "session": "5393c612",
+   "at": "2026-12-13T03:39:27.234Z",
+   "prompt_hash": "0adc9b118bb9",
+   "prompt_chars": 404,
+   "total_input": 356667,
+   "cache_create": 765,
+   "inject_approx": 222,
+   "paras": [
+    {
+     "type": "suggest",
+     "chars": 103,
+     "approx": 37,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "febd18df9055"
+    },
+    {
+     "type": "suggest",
+     "chars": 85,
+     "approx": 49,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "c3c7158a585f"
+    },
+    {
+     "type": "suggest",
+     "chars": 103,
+     "approx": 42,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "70bdf7d75378"
+    },
+    {
+     "type": "collab_notice",
+     "chars": 224,
+     "approx": 94,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "27a79e336f19"
+    }
+   ]
+  },
+  {
+   "session": "5393c612",
+   "at": "2026-12-13T05:27:43.257Z",
+   "prompt_hash": "872622cce300",
+   "prompt_chars": 408,
+   "total_input": 394671,
+   "cache_create": 2106,
+   "inject_approx": 1037,
+   "paras": [
+    {
+     "type": "other",
+     "chars": 1905,
+     "approx": 892,
+     "label": "무관",
+     "overlap": 1,
+     "file_hits": 0,
+     "hash": "6b98dcf700aa"
+    },
+    {
+     "type": "suggest",
+     "chars": 135,
+     "approx": 52,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "1db5e37ea338"
+    },
+    {
+     "type": "collab_notice",
+     "chars": 224,
+     "approx": 94,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "8ba09a5e876e"
+    }
+   ]
+  },
+  {
+   "session": "5393c612",
+   "at": "2026-12-13T06:42:33.297Z",
+   "prompt_hash": "b220cc7cb708",
+   "prompt_chars": 588,
+   "total_input": 224065,
+   "cache_create": 8947,
+   "inject_approx": 2332,
+   "paras": [
+    {
+     "type": "other",
+     "chars": 2058,
+     "approx": 1007,
+     "label": "관련",
+     "overlap": 15,
+     "file_hits": 0,
+     "hash": "f47b7f459ce9"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 65,
+     "approx": 35,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "cdf4e617b575"
+    },
+    {
+     "type": "suggest",
+     "chars": 237,
+     "approx": 75,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "b8cadf164fc1"
+    },
+    {
+     "type": "other",
+     "chars": 2046,
+     "approx": 1004,
+     "label": "관련",
+     "overlap": 15,
+     "file_hits": 0,
+     "hash": "35e6744f25b5"
+    },
+    {
+     "type": "rules_reminder",
+     "chars": 286,
+     "approx": 133,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "e19118c35e59"
+    },
+    {
+     "type": "suggest",
+     "chars": 252,
+     "approx": 79,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "0aa12c0507db"
+    }
+   ]
+  },
+  {
+   "session": "5393c612",
+   "at": "2026-12-13T06:54:00.187Z",
+   "prompt_hash": "d966dc015876",
+   "prompt_chars": 4870,
+   "total_input": 286410,
+   "cache_create": 3358,
+   "inject_approx": 983,
+   "paras": [
+    {
+     "type": "target_confirm",
+     "chars": 497,
+     "approx": 234,
+     "label": "필수",
+     "overlap": 15,
+     "file_hits": 0,
+     "hash": "932717130c4d"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 318,
+     "approx": 168,
+     "label": "관련",
+     "overlap": 13,
+     "file_hits": 0,
+     "hash": "0b456ad0a05c"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 160,
+     "approx": 101,
+     "label": "관련",
+     "overlap": 6,
+     "file_hits": 0,
+     "hash": "401f2bcc0d21"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 32,
+     "approx": 14,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "dceb65b63702"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 81,
+     "approx": 38,
+     "label": "무관",
+     "overlap": 1,
+     "file_hits": 0,
+     "hash": "b82a184523b0"
+    },
+    {
+     "type": "suggest",
+     "chars": 79,
+     "approx": 42,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "993cdc8dfbe8"
+    },
+    {
+     "type": "related_experience",
+     "chars": 693,
+     "approx": 317,
+     "label": "관련",
+     "overlap": 15,
+     "file_hits": 0,
+     "hash": "9ded3ccfadc5"
+    },
+    {
+     "type": "collab_notice",
+     "chars": 168,
+     "approx": 70,
+     "label": "관련",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "24d4880e174d"
+    }
+   ]
+  },
+  {
+   "session": "8df52304",
+   "at": "2026-11-29T05:54:50.293Z",
+   "prompt_hash": "5b9377d95deb",
+   "prompt_chars": 1199,
+   "total_input": 350261,
+   "cache_create": 2133,
+   "inject_approx": 504,
+   "paras": [
+    {
+     "type": "related_experience",
+     "chars": 338,
+     "approx": 138,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "ee1d0bbda7f5"
+    },
+    {
+     "type": "related_experience",
+     "chars": 698,
+     "approx": 234,
+     "label": "관련",
+     "overlap": 12,
+     "file_hits": 0,
+     "hash": "fdfe83ca2359"
+    },
+    {
+     "type": "collab_notice",
+     "chars": 279,
+     "approx": 116,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "39a9c4cf903b"
+    },
+    {
+     "type": "ledger",
+     "chars": 59,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "6e7b25ee68ea"
+    }
+   ]
+  },
+  {
+   "session": "8df52304",
+   "at": "2026-11-29T07:02:13.004Z",
+   "prompt_hash": "2a6486fc9494",
+   "prompt_chars": 277,
+   "total_input": 374594,
+   "cache_create": 3613,
+   "inject_approx": 2100,
+   "paras": [
+    {
+     "type": "target_confirm",
+     "chars": 497,
+     "approx": 234,
+     "label": "필수",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "932717130c4d"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 318,
+     "approx": 168,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "0b456ad0a05c"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 160,
+     "approx": 101,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "401f2bcc0d21"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 32,
+     "approx": 14,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "dceb65b63702"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 81,
+     "approx": 38,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "b82a184523b0"
+    },
+    {
+     "type": "related_experience",
+     "chars": 205,
+     "approx": 91,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "c883cce4f4ca"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 108,
+     "approx": 67,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2d0dd6d4f927"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 198,
+     "approx": 114,
+     "label": "무관",
+     "overlap": 1,
+     "file_hits": 0,
+     "hash": "e26581d50f14"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 105,
+     "approx": 36,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "54b79c206a9b"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 241,
+     "approx": 110,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "4a6ffca6b813"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 169,
+     "approx": 57,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "3a92573cf459"
+    },
+    {
+     "type": "suggest",
+     "chars": 83,
+     "approx": 35,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2068d1d4aca9"
+    },
+    {
+     "type": "suggest",
+     "chars": 119,
+     "approx": 63,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "41e037717939"
+    },
+    {
+     "type": "related_experience",
+     "chars": 628,
+     "approx": 252,
+     "label": "관련",
+     "overlap": 24,
+     "file_hits": 2,
+     "hash": "6a0199867326"
+    },
+    {
+     "type": "related_experience",
+     "chars": 339,
+     "approx": 142,
+     "label": "관련",
+     "overlap": 21,
+     "file_hits": 1,
+     "hash": "36cbc2091910"
+    },
+    {
+     "type": "related_experience",
+     "chars": 618,
+     "approx": 209,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "3d5e109bef4a"
+    },
+    {
+     "type": "suggest",
+     "chars": 154,
+     "approx": 51,
+     "label": "관련",
+     "overlap": 1,
+     "file_hits": 1,
+     "hash": "00acdda65908"
+    },
+    {
+     "type": "suggest",
+     "chars": 85,
+     "approx": 49,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "c3c7158a585f"
+    },
+    {
+     "type": "related_experience",
+     "chars": 326,
+     "approx": 138,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "9fff55d0485d"
+    },
+    {
+     "type": "collab_notice",
+     "chars": 279,
+     "approx": 116,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "dc4179a6c07b"
+    },
+    {
+     "type": "ledger",
+     "chars": 59,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "379cc4bee97e"
+    }
+   ]
+  },
+  {
+   "session": "8df52304",
+   "at": "2026-11-29T08:22:12.207Z",
+   "prompt_hash": "2a6486fc9494",
+   "prompt_chars": 277,
+   "total_input": 385188,
+   "cache_create": 498,
+   "inject_approx": 159,
+   "paras": [
+    {
+     "type": "related_experience",
+     "chars": 339,
+     "approx": 143,
+     "label": "관련",
+     "overlap": 17,
+     "file_hits": 1,
+     "hash": "d0c23d003de5"
+    },
+    {
+     "type": "ledger",
+     "chars": 59,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "49c75b019539"
+    }
+   ]
+  },
+  {
+   "session": "8df52304",
+   "at": "2026-11-29T09:02:12.257Z",
+   "prompt_hash": "2a6486fc9494",
+   "prompt_chars": 277,
+   "total_input": 393622,
+   "cache_create": 3648,
+   "inject_approx": 2077,
+   "paras": [
+    {
+     "type": "target_confirm",
+     "chars": 497,
+     "approx": 234,
+     "label": "필수",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "932717130c4d"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 318,
+     "approx": 168,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "0b456ad0a05c"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 160,
+     "approx": 101,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "401f2bcc0d21"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 32,
+     "approx": 14,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "dceb65b63702"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 81,
+     "approx": 38,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "b82a184523b0"
+    },
+    {
+     "type": "related_experience",
+     "chars": 205,
+     "approx": 91,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "c883cce4f4ca"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 108,
+     "approx": 67,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2d0dd6d4f927"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 198,
+     "approx": 114,
+     "label": "무관",
+     "overlap": 1,
+     "file_hits": 0,
+     "hash": "e26581d50f14"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 105,
+     "approx": 36,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "54b79c206a9b"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 241,
+     "approx": 110,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "4a6ffca6b813"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 169,
+     "approx": 57,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "3a92573cf459"
+    },
+    {
+     "type": "suggest",
+     "chars": 83,
+     "approx": 35,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2068d1d4aca9"
+    },
+    {
+     "type": "suggest",
+     "chars": 119,
+     "approx": 63,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "41e037717939"
+    },
+    {
+     "type": "related_experience",
+     "chars": 628,
+     "approx": 252,
+     "label": "관련",
+     "overlap": 24,
+     "file_hits": 2,
+     "hash": "6a0199867326"
+    },
+    {
+     "type": "related_experience",
+     "chars": 339,
+     "approx": 119,
+     "label": "관련",
+     "overlap": 9,
+     "file_hits": 1,
+     "hash": "672ecdc6cf9e"
+    },
+    {
+     "type": "related_experience",
+     "chars": 618,
+     "approx": 209,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "3d5e109bef4a"
+    },
+    {
+     "type": "suggest",
+     "chars": 154,
+     "approx": 51,
+     "label": "관련",
+     "overlap": 1,
+     "file_hits": 1,
+     "hash": "00acdda65908"
+    },
+    {
+     "type": "suggest",
+     "chars": 85,
+     "approx": 49,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "c3c7158a585f"
+    },
+    {
+     "type": "related_experience",
+     "chars": 326,
+     "approx": 138,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "f1e987aaf24a"
+    },
+    {
+     "type": "collab_notice",
+     "chars": 279,
+     "approx": 116,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "dc4179a6c07b"
+    },
+    {
+     "type": "ledger",
+     "chars": 59,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "c1e0eafbcf4c"
+    }
+   ]
+  },
+  {
+   "session": "8df52304",
+   "at": "2026-11-29T11:22:12.391Z",
+   "prompt_hash": "2a6486fc9494",
+   "prompt_chars": 277,
+   "total_input": 421797,
+   "cache_create": 3560,
+   "inject_approx": 2043,
+   "paras": [
+    {
+     "type": "target_confirm",
+     "chars": 497,
+     "approx": 234,
+     "label": "필수",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "932717130c4d"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 318,
+     "approx": 168,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "0b456ad0a05c"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 160,
+     "approx": 101,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "401f2bcc0d21"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 32,
+     "approx": 14,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "dceb65b63702"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 81,
+     "approx": 38,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "b82a184523b0"
+    },
+    {
+     "type": "related_experience",
+     "chars": 205,
+     "approx": 91,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "c883cce4f4ca"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 108,
+     "approx": 67,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2d0dd6d4f927"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 198,
+     "approx": 114,
+     "label": "무관",
+     "overlap": 1,
+     "file_hits": 0,
+     "hash": "e26581d50f14"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 105,
+     "approx": 36,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "54b79c206a9b"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 241,
+     "approx": 110,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "4a6ffca6b813"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 169,
+     "approx": 57,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "3a92573cf459"
+    },
+    {
+     "type": "suggest",
+     "chars": 83,
+     "approx": 35,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2068d1d4aca9"
+    },
+    {
+     "type": "suggest",
+     "chars": 119,
+     "approx": 63,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "41e037717939"
+    },
+    {
+     "type": "related_experience",
+     "chars": 628,
+     "approx": 252,
+     "label": "관련",
+     "overlap": 24,
+     "file_hits": 2,
+     "hash": "6a0199867326"
+    },
+    {
+     "type": "related_experience",
+     "chars": 339,
+     "approx": 144,
+     "label": "관련",
+     "overlap": 18,
+     "file_hits": 1,
+     "hash": "a03a1799a30f"
+    },
+    {
+     "type": "related_experience",
+     "chars": 618,
+     "approx": 209,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "3d5e109bef4a"
+    },
+    {
+     "type": "suggest",
+     "chars": 154,
+     "approx": 51,
+     "label": "관련",
+     "overlap": 1,
+     "file_hits": 1,
+     "hash": "00acdda65908"
+    },
+    {
+     "type": "suggest",
+     "chars": 85,
+     "approx": 49,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "c3c7158a585f"
+    },
+    {
+     "type": "related_experience",
+     "chars": 454,
+     "approx": 194,
+     "label": "관련",
+     "overlap": 5,
+     "file_hits": 0,
+     "hash": "94c9deb8e500"
+    },
+    {
+     "type": "ledger",
+     "chars": 59,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "7d17e4d5770e"
+    }
+   ]
+  },
+  {
+   "session": "8df52304",
+   "at": "2026-11-29T14:42:13.560Z",
+   "prompt_hash": "2a6486fc9494",
+   "prompt_chars": 277,
+   "total_input": 454174,
+   "cache_create": 3561,
+   "inject_approx": 2040,
+   "paras": [
+    {
+     "type": "target_confirm",
+     "chars": 497,
+     "approx": 234,
+     "label": "필수",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "932717130c4d"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 318,
+     "approx": 168,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "0b456ad0a05c"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 160,
+     "approx": 101,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "401f2bcc0d21"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 32,
+     "approx": 14,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "dceb65b63702"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 81,
+     "approx": 38,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "b82a184523b0"
+    },
+    {
+     "type": "related_experience",
+     "chars": 205,
+     "approx": 91,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "c883cce4f4ca"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 108,
+     "approx": 67,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2d0dd6d4f927"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 198,
+     "approx": 114,
+     "label": "무관",
+     "overlap": 1,
+     "file_hits": 0,
+     "hash": "e26581d50f14"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 105,
+     "approx": 36,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "54b79c206a9b"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 241,
+     "approx": 110,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "4a6ffca6b813"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 169,
+     "approx": 57,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "3a92573cf459"
+    },
+    {
+     "type": "suggest",
+     "chars": 83,
+     "approx": 35,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2068d1d4aca9"
+    },
+    {
+     "type": "suggest",
+     "chars": 119,
+     "approx": 63,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "41e037717939"
+    },
+    {
+     "type": "related_experience",
+     "chars": 628,
+     "approx": 252,
+     "label": "관련",
+     "overlap": 24,
+     "file_hits": 2,
+     "hash": "6a0199867326"
+    },
+    {
+     "type": "related_experience",
+     "chars": 339,
+     "approx": 142,
+     "label": "관련",
+     "overlap": 21,
+     "file_hits": 1,
+     "hash": "36cbc2091910"
+    },
+    {
+     "type": "related_experience",
+     "chars": 618,
+     "approx": 209,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "3d5e109bef4a"
+    },
+    {
+     "type": "suggest",
+     "chars": 154,
+     "approx": 51,
+     "label": "관련",
+     "overlap": 1,
+     "file_hits": 1,
+     "hash": "00acdda65908"
+    },
+    {
+     "type": "suggest",
+     "chars": 85,
+     "approx": 49,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "c3c7158a585f"
+    },
+    {
+     "type": "related_experience",
+     "chars": 454,
+     "approx": 194,
+     "label": "관련",
+     "overlap": 5,
+     "file_hits": 0,
+     "hash": "83212b8bbde0"
+    },
+    {
+     "type": "ledger",
+     "chars": 59,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "7056f0462d1b"
+    }
+   ]
+  },
+  {
+   "session": "8df52304",
+   "at": "2026-11-29T16:42:12.194Z",
+   "prompt_hash": "2a6486fc9494",
+   "prompt_chars": 277,
+   "total_input": 482224,
+   "cache_create": 3940,
+   "inject_approx": 2040,
+   "paras": [
+    {
+     "type": "target_confirm",
+     "chars": 497,
+     "approx": 234,
+     "label": "필수",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "932717130c4d"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 318,
+     "approx": 168,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "0b456ad0a05c"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 160,
+     "approx": 101,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "401f2bcc0d21"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 32,
+     "approx": 14,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "dceb65b63702"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 81,
+     "approx": 38,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "b82a184523b0"
+    },
+    {
+     "type": "related_experience",
+     "chars": 205,
+     "approx": 91,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "c883cce4f4ca"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 108,
+     "approx": 67,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2d0dd6d4f927"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 198,
+     "approx": 114,
+     "label": "무관",
+     "overlap": 1,
+     "file_hits": 0,
+     "hash": "e26581d50f14"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 105,
+     "approx": 36,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "54b79c206a9b"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 241,
+     "approx": 110,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "4a6ffca6b813"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 169,
+     "approx": 57,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "3a92573cf459"
+    },
+    {
+     "type": "suggest",
+     "chars": 83,
+     "approx": 35,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2068d1d4aca9"
+    },
+    {
+     "type": "suggest",
+     "chars": 119,
+     "approx": 63,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "41e037717939"
+    },
+    {
+     "type": "related_experience",
+     "chars": 628,
+     "approx": 252,
+     "label": "관련",
+     "overlap": 24,
+     "file_hits": 2,
+     "hash": "6a0199867326"
+    },
+    {
+     "type": "related_experience",
+     "chars": 339,
+     "approx": 142,
+     "label": "관련",
+     "overlap": 21,
+     "file_hits": 1,
+     "hash": "36cbc2091910"
+    },
+    {
+     "type": "related_experience",
+     "chars": 618,
+     "approx": 209,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "3d5e109bef4a"
+    },
+    {
+     "type": "suggest",
+     "chars": 154,
+     "approx": 51,
+     "label": "관련",
+     "overlap": 1,
+     "file_hits": 1,
+     "hash": "00acdda65908"
+    },
+    {
+     "type": "suggest",
+     "chars": 85,
+     "approx": 49,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "c3c7158a585f"
+    },
+    {
+     "type": "related_experience",
+     "chars": 454,
+     "approx": 194,
+     "label": "관련",
+     "overlap": 5,
+     "file_hits": 0,
+     "hash": "a203f45a42e5"
+    },
+    {
+     "type": "ledger",
+     "chars": 59,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "3a9fb9bb82f4"
+    }
+   ]
+  },
+  {
+   "session": "8df52304",
+   "at": "2026-11-29T20:22:11.714Z",
+   "prompt_hash": "2a6486fc9494",
+   "prompt_chars": 277,
+   "total_input": 525942,
+   "cache_create": 3697,
+   "inject_approx": 2127,
+   "paras": [
+    {
+     "type": "target_confirm",
+     "chars": 497,
+     "approx": 234,
+     "label": "필수",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "932717130c4d"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 318,
+     "approx": 168,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "0b456ad0a05c"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 160,
+     "approx": 101,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "401f2bcc0d21"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 32,
+     "approx": 14,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "dceb65b63702"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 81,
+     "approx": 38,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "b82a184523b0"
+    },
+    {
+     "type": "related_experience",
+     "chars": 205,
+     "approx": 91,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "c883cce4f4ca"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 108,
+     "approx": 67,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2d0dd6d4f927"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 198,
+     "approx": 114,
+     "label": "무관",
+     "overlap": 1,
+     "file_hits": 0,
+     "hash": "e26581d50f14"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 105,
+     "approx": 36,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "54b79c206a9b"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 241,
+     "approx": 110,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "4a6ffca6b813"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 169,
+     "approx": 57,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "3a92573cf459"
+    },
+    {
+     "type": "suggest",
+     "chars": 83,
+     "approx": 35,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2068d1d4aca9"
+    },
+    {
+     "type": "suggest",
+     "chars": 119,
+     "approx": 63,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "41e037717939"
+    },
+    {
+     "type": "related_experience",
+     "chars": 628,
+     "approx": 252,
+     "label": "관련",
+     "overlap": 24,
+     "file_hits": 2,
+     "hash": "6a0199867326"
+    },
+    {
+     "type": "related_experience",
+     "chars": 339,
+     "approx": 142,
+     "label": "관련",
+     "overlap": 21,
+     "file_hits": 1,
+     "hash": "36cbc2091910"
+    },
+    {
+     "type": "related_experience",
+     "chars": 618,
+     "approx": 209,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "3d5e109bef4a"
+    },
+    {
+     "type": "suggest",
+     "chars": 154,
+     "approx": 51,
+     "label": "관련",
+     "overlap": 1,
+     "file_hits": 1,
+     "hash": "00acdda65908"
+    },
+    {
+     "type": "suggest",
+     "chars": 85,
+     "approx": 49,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "c3c7158a585f"
+    },
+    {
+     "type": "related_experience",
+     "chars": 326,
+     "approx": 138,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "008e390718c6"
+    },
+    {
+     "type": "usage_offload",
+     "chars": 293,
+     "approx": 143,
+     "label": "관련",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "6a85e8b8e749"
+    },
+    {
+     "type": "ledger",
+     "chars": 59,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "0c6c8eedd1ab"
+    }
+   ]
+  },
+  {
+   "session": "8df52304",
+   "at": "2026-11-29T22:22:12.226Z",
+   "prompt_hash": "2a6486fc9494",
+   "prompt_chars": 277,
+   "total_input": 553009,
+   "cache_create": 3460,
+   "inject_approx": 2013,
+   "paras": [
+    {
+     "type": "target_confirm",
+     "chars": 497,
+     "approx": 234,
+     "label": "필수",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "932717130c4d"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 318,
+     "approx": 168,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "0b456ad0a05c"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 160,
+     "approx": 101,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "401f2bcc0d21"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 32,
+     "approx": 14,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "dceb65b63702"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 81,
+     "approx": 38,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "b82a184523b0"
+    },
+    {
+     "type": "related_experience",
+     "chars": 205,
+     "approx": 91,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "c883cce4f4ca"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 108,
+     "approx": 67,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2d0dd6d4f927"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 198,
+     "approx": 114,
+     "label": "무관",
+     "overlap": 1,
+     "file_hits": 0,
+     "hash": "e26581d50f14"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 105,
+     "approx": 36,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "54b79c206a9b"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 241,
+     "approx": 110,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "4a6ffca6b813"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 169,
+     "approx": 57,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "3a92573cf459"
+    },
+    {
+     "type": "suggest",
+     "chars": 83,
+     "approx": 35,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2068d1d4aca9"
+    },
+    {
+     "type": "suggest",
+     "chars": 119,
+     "approx": 63,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "41e037717939"
+    },
+    {
+     "type": "related_experience",
+     "chars": 628,
+     "approx": 252,
+     "label": "관련",
+     "overlap": 24,
+     "file_hits": 2,
+     "hash": "6a0199867326"
+    },
+    {
+     "type": "related_experience",
+     "chars": 339,
+     "approx": 142,
+     "label": "관련",
+     "overlap": 21,
+     "file_hits": 1,
+     "hash": "36cbc2091910"
+    },
+    {
+     "type": "related_experience",
+     "chars": 618,
+     "approx": 209,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "3d5e109bef4a"
+    },
+    {
+     "type": "suggest",
+     "chars": 154,
+     "approx": 51,
+     "label": "관련",
+     "overlap": 1,
+     "file_hits": 1,
+     "hash": "00acdda65908"
+    },
+    {
+     "type": "suggest",
+     "chars": 85,
+     "approx": 49,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "c3c7158a585f"
+    },
+    {
+     "type": "related_experience",
+     "chars": 380,
+     "approx": 167,
+     "label": "관련",
+     "overlap": 5,
+     "file_hits": 0,
+     "hash": "5e69f80f0909"
+    },
+    {
+     "type": "ledger",
+     "chars": 59,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "b3273e372888"
+    }
+   ]
+  },
+  {
+   "session": "8df52304",
+   "at": "2026-11-30T02:41:12.926Z",
+   "prompt_hash": "e6e0ddf961b3",
+   "prompt_chars": 148,
+   "total_input": 598474,
+   "cache_create": 568589,
+   "inject_approx": 363,
+   "paras": [
+    {
+     "type": "related_experience",
+     "chars": 175,
+     "approx": 52,
+     "label": "관련",
+     "overlap": 19,
+     "file_hits": 0,
+     "hash": "2d42055ff9a7"
+    },
+    {
+     "type": "related_experience",
+     "chars": 547,
+     "approx": 217,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "79a47b0f41c1"
+    },
+    {
+     "type": "collab_notice",
+     "chars": 224,
+     "approx": 94,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "67ac3c788413"
+    }
+   ]
+  },
+  {
+   "session": "8df52304",
+   "at": "2026-11-30T03:02:13.108Z",
+   "prompt_hash": "2a6486fc9494",
+   "prompt_chars": 277,
+   "total_input": 604255,
+   "cache_create": 727,
+   "inject_approx": 310,
+   "paras": [
+    {
+     "type": "related_experience",
+     "chars": 408,
+     "approx": 200,
+     "label": "관련",
+     "overlap": 12,
+     "file_hits": 1,
+     "hash": "68fd0b5aa71c"
+    },
+    {
+     "type": "collab_notice",
+     "chars": 224,
+     "approx": 94,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "98eadfb1ab9d"
+    },
+    {
+     "type": "ledger",
+     "chars": 59,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "bbf99ddf8aa9"
+    }
+   ]
+  },
+  {
+   "session": "8df52304",
+   "at": "2026-11-30T04:42:12.107Z",
+   "prompt_hash": "2a6486fc9494",
+   "prompt_chars": 277,
+   "total_input": 621995,
+   "cache_create": 661,
+   "inject_approx": 260,
+   "paras": [
+    {
+     "type": "related_experience",
+     "chars": 339,
+     "approx": 150,
+     "label": "관련",
+     "overlap": 14,
+     "file_hits": 1,
+     "hash": "d796dcbecbed"
+    },
+    {
+     "type": "collab_notice",
+     "chars": 224,
+     "approx": 94,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "f2013af66b8f"
+    },
+    {
+     "type": "ledger",
+     "chars": 59,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "52618e8fd305"
+    }
+   ]
+  },
+  {
+   "session": "8df52304",
+   "at": "2026-11-30T05:02:12.351Z",
+   "prompt_hash": "2a6486fc9494",
+   "prompt_chars": 277,
+   "total_input": 626125,
+   "cache_create": 3524,
+   "inject_approx": 2053,
+   "paras": [
+    {
+     "type": "target_confirm",
+     "chars": 497,
+     "approx": 234,
+     "label": "필수",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "932717130c4d"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 318,
+     "approx": 168,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "0b456ad0a05c"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 160,
+     "approx": 101,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "401f2bcc0d21"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 32,
+     "approx": 14,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "dceb65b63702"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 81,
+     "approx": 38,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "b82a184523b0"
+    },
+    {
+     "type": "related_experience",
+     "chars": 205,
+     "approx": 91,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "c883cce4f4ca"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 108,
+     "approx": 67,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2d0dd6d4f927"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 198,
+     "approx": 114,
+     "label": "무관",
+     "overlap": 1,
+     "file_hits": 0,
+     "hash": "e26581d50f14"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 105,
+     "approx": 36,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "54b79c206a9b"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 241,
+     "approx": 110,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "4a6ffca6b813"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 169,
+     "approx": 57,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "3a92573cf459"
+    },
+    {
+     "type": "suggest",
+     "chars": 83,
+     "approx": 35,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2068d1d4aca9"
+    },
+    {
+     "type": "suggest",
+     "chars": 119,
+     "approx": 63,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "41e037717939"
+    },
+    {
+     "type": "related_experience",
+     "chars": 628,
+     "approx": 252,
+     "label": "관련",
+     "overlap": 24,
+     "file_hits": 2,
+     "hash": "6a0199867326"
+    },
+    {
+     "type": "related_experience",
+     "chars": 339,
+     "approx": 144,
+     "label": "관련",
+     "overlap": 18,
+     "file_hits": 1,
+     "hash": "28f600949681"
+    },
+    {
+     "type": "related_experience",
+     "chars": 618,
+     "approx": 209,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "3d5e109bef4a"
+    },
+    {
+     "type": "suggest",
+     "chars": 154,
+     "approx": 51,
+     "label": "관련",
+     "overlap": 1,
+     "file_hits": 1,
+     "hash": "00acdda65908"
+    },
+    {
+     "type": "suggest",
+     "chars": 85,
+     "approx": 49,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "c3c7158a585f"
+    },
+    {
+     "type": "related_experience",
+     "chars": 252,
+     "approx": 111,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "187f7b99e5f7"
+    },
+    {
+     "type": "collab_notice",
+     "chars": 224,
+     "approx": 94,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "f2013af66b8f"
+    },
+    {
+     "type": "ledger",
+     "chars": 59,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "97cdc75bb5f8"
+    }
+   ]
+  },
+  {
+   "session": "8df52304",
+   "at": "2026-12-03T17:22:12.522Z",
+   "prompt_hash": "2a6486fc9494",
+   "prompt_chars": 277,
+   "total_input": 713133,
+   "cache_create": 3584,
+   "inject_approx": 2052,
+   "paras": [
+    {
+     "type": "target_confirm",
+     "chars": 497,
+     "approx": 234,
+     "label": "필수",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "932717130c4d"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 318,
+     "approx": 168,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "0b456ad0a05c"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 160,
+     "approx": 101,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "401f2bcc0d21"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 32,
+     "approx": 14,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "dceb65b63702"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 81,
+     "approx": 38,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "b82a184523b0"
+    },
+    {
+     "type": "related_experience",
+     "chars": 205,
+     "approx": 91,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "c883cce4f4ca"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 108,
+     "approx": 67,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2d0dd6d4f927"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 198,
+     "approx": 114,
+     "label": "무관",
+     "overlap": 1,
+     "file_hits": 0,
+     "hash": "e26581d50f14"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 105,
+     "approx": 36,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "54b79c206a9b"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 241,
+     "approx": 110,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "4a6ffca6b813"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 169,
+     "approx": 57,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "3a92573cf459"
+    },
+    {
+     "type": "suggest",
+     "chars": 83,
+     "approx": 35,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2068d1d4aca9"
+    },
+    {
+     "type": "suggest",
+     "chars": 119,
+     "approx": 63,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "41e037717939"
+    },
+    {
+     "type": "related_experience",
+     "chars": 628,
+     "approx": 252,
+     "label": "관련",
+     "overlap": 24,
+     "file_hits": 2,
+     "hash": "6a0199867326"
+    },
+    {
+     "type": "related_experience",
+     "chars": 339,
+     "approx": 144,
+     "label": "관련",
+     "overlap": 21,
+     "file_hits": 1,
+     "hash": "73effc0ee780"
+    },
+    {
+     "type": "related_experience",
+     "chars": 618,
+     "approx": 209,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "3d5e109bef4a"
+    },
+    {
+     "type": "suggest",
+     "chars": 154,
+     "approx": 51,
+     "label": "관련",
+     "overlap": 1,
+     "file_hits": 1,
+     "hash": "00acdda65908"
+    },
+    {
+     "type": "suggest",
+     "chars": 85,
+     "approx": 49,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "c3c7158a585f"
+    },
+    {
+     "type": "related_experience",
+     "chars": 252,
+     "approx": 111,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "e94a0cc2f050"
+    },
+    {
+     "type": "collab_notice",
+     "chars": 224,
+     "approx": 94,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "ab011ef70df1"
+    },
+    {
+     "type": "ledger",
+     "chars": 59,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2cc6309cbb44"
+    }
+   ]
+  },
+  {
+   "session": "8df52304",
+   "at": "2026-12-03T19:02:12.837Z",
+   "prompt_hash": "2a6486fc9494",
+   "prompt_chars": 277,
+   "total_input": 732516,
+   "cache_create": 3579,
+   "inject_approx": 2051,
+   "paras": [
+    {
+     "type": "target_confirm",
+     "chars": 497,
+     "approx": 234,
+     "label": "필수",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "932717130c4d"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 318,
+     "approx": 168,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "0b456ad0a05c"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 160,
+     "approx": 101,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "401f2bcc0d21"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 32,
+     "approx": 14,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "dceb65b63702"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 81,
+     "approx": 38,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "b82a184523b0"
+    },
+    {
+     "type": "related_experience",
+     "chars": 205,
+     "approx": 91,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "c883cce4f4ca"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 108,
+     "approx": 67,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2d0dd6d4f927"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 198,
+     "approx": 114,
+     "label": "무관",
+     "overlap": 1,
+     "file_hits": 0,
+     "hash": "e26581d50f14"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 105,
+     "approx": 36,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "54b79c206a9b"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 241,
+     "approx": 110,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "4a6ffca6b813"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 169,
+     "approx": 57,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "3a92573cf459"
+    },
+    {
+     "type": "suggest",
+     "chars": 83,
+     "approx": 35,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2068d1d4aca9"
+    },
+    {
+     "type": "suggest",
+     "chars": 119,
+     "approx": 63,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "41e037717939"
+    },
+    {
+     "type": "related_experience",
+     "chars": 628,
+     "approx": 252,
+     "label": "관련",
+     "overlap": 24,
+     "file_hits": 2,
+     "hash": "6a0199867326"
+    },
+    {
+     "type": "related_experience",
+     "chars": 339,
+     "approx": 142,
+     "label": "관련",
+     "overlap": 21,
+     "file_hits": 1,
+     "hash": "36cbc2091910"
+    },
+    {
+     "type": "related_experience",
+     "chars": 618,
+     "approx": 209,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "3d5e109bef4a"
+    },
+    {
+     "type": "suggest",
+     "chars": 154,
+     "approx": 51,
+     "label": "관련",
+     "overlap": 1,
+     "file_hits": 1,
+     "hash": "00acdda65908"
+    },
+    {
+     "type": "suggest",
+     "chars": 85,
+     "approx": 49,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "c3c7158a585f"
+    },
+    {
+     "type": "related_experience",
+     "chars": 252,
+     "approx": 111,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "e94a0cc2f050"
+    },
+    {
+     "type": "collab_notice",
+     "chars": 224,
+     "approx": 94,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "1a1ad7e8342b"
+    },
+    {
+     "type": "ledger",
+     "chars": 59,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "451e2a765182"
+    }
+   ]
+  },
+  {
+   "session": "8df52304",
+   "at": "2026-12-03T23:23:34.069Z",
+   "prompt_hash": "2a6486fc9494",
+   "prompt_chars": 277,
+   "total_input": 291239,
+   "cache_create": 972,
+   "inject_approx": 315,
+   "paras": [
+    {
+     "type": "other",
+     "chars": 275,
+     "approx": 126,
+     "label": "관련",
+     "overlap": 6,
+     "file_hits": 0,
+     "hash": "297442db8d96"
+    },
+    {
+     "type": "related_experience",
+     "chars": 339,
+     "approx": 96,
+     "label": "무관",
+     "overlap": 1,
+     "file_hits": 0,
+     "hash": "7efbecf94246"
+    },
+    {
+     "type": "collab_notice",
+     "chars": 223,
+     "approx": 94,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "69637bd4c3f8"
+    }
+   ]
+  },
+  {
+   "session": "8df52304",
+   "at": "2026-12-04T05:27:53.775Z",
+   "prompt_hash": "40a91aeb6af7",
+   "prompt_chars": 21,
+   "total_input": 397219,
+   "cache_create": 975,
+   "inject_approx": 501,
+   "paras": [
+    {
+     "type": "related_experience",
+     "chars": 490,
+     "approx": 190,
+     "label": "무관",
+     "overlap": 1,
+     "file_hits": 0,
+     "hash": "3eb6fc54cb19"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 84,
+     "approx": 41,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "d603fe63bc51"
+    },
+    {
+     "type": "related_experience",
+     "chars": 339,
+     "approx": 142,
+     "label": "무관",
+     "overlap": 1,
+     "file_hits": 0,
+     "hash": "36cbc2091910"
+    },
+    {
+     "type": "suggest",
+     "chars": 96,
+     "approx": 35,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "9b4637319deb"
+    },
+    {
+     "type": "collab_notice",
+     "chars": 223,
+     "approx": 94,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "b5cd9ff953b3"
+    }
+   ]
+  },
+  {
+   "session": "8df52304",
+   "at": "2026-12-04T06:02:11.541Z",
+   "prompt_hash": "2a6486fc9494",
+   "prompt_chars": 277,
+   "total_input": 421992,
+   "cache_create": 3336,
+   "inject_approx": 1858,
+   "paras": [
+    {
+     "type": "target_confirm",
+     "chars": 497,
+     "approx": 234,
+     "label": "필수",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "932717130c4d"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 318,
+     "approx": 168,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "0b456ad0a05c"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 160,
+     "approx": 101,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "401f2bcc0d21"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 32,
+     "approx": 14,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "dceb65b63702"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 81,
+     "approx": 38,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "b82a184523b0"
+    },
+    {
+     "type": "related_experience",
+     "chars": 205,
+     "approx": 91,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "c883cce4f4ca"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 108,
+     "approx": 67,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2d0dd6d4f927"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 198,
+     "approx": 114,
+     "label": "무관",
+     "overlap": 1,
+     "file_hits": 0,
+     "hash": "e26581d50f14"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 105,
+     "approx": 36,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "54b79c206a9b"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 241,
+     "approx": 110,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "4a6ffca6b813"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 169,
+     "approx": 57,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "3a92573cf459"
+    },
+    {
+     "type": "suggest",
+     "chars": 83,
+     "approx": 35,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2068d1d4aca9"
+    },
+    {
+     "type": "suggest",
+     "chars": 119,
+     "approx": 63,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "41e037717939"
+    },
+    {
+     "type": "related_experience",
+     "chars": 628,
+     "approx": 252,
+     "label": "관련",
+     "overlap": 24,
+     "file_hits": 2,
+     "hash": "6a0199867326"
+    },
+    {
+     "type": "related_experience",
+     "chars": 339,
+     "approx": 142,
+     "label": "관련",
+     "overlap": 16,
+     "file_hits": 1,
+     "hash": "e61441f8a4cf"
+    },
+    {
+     "type": "suggest",
+     "chars": 154,
+     "approx": 51,
+     "label": "관련",
+     "overlap": 1,
+     "file_hits": 1,
+     "hash": "00acdda65908"
+    },
+    {
+     "type": "suggest",
+     "chars": 85,
+     "approx": 49,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "c3c7158a585f"
+    },
+    {
+     "type": "suggest",
+     "chars": 291,
+     "approx": 127,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "a568503d1b27"
+    },
+    {
+     "type": "collab_notice",
+     "chars": 223,
+     "approx": 94,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "860ab0d01fa9"
+    },
+    {
+     "type": "ledger",
+     "chars": 59,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "0d7c2d898fca"
+    }
+   ]
+  },
+  {
+   "session": "8df52304",
+   "at": "2026-12-04T08:42:11.945Z",
+   "prompt_hash": "2a6486fc9494",
+   "prompt_chars": 277,
+   "total_input": 473367,
+   "cache_create": 3831,
+   "inject_approx": 1983,
+   "paras": [
+    {
+     "type": "target_confirm",
+     "chars": 497,
+     "approx": 234,
+     "label": "필수",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "932717130c4d"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 318,
+     "approx": 168,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "0b456ad0a05c"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 160,
+     "approx": 101,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "401f2bcc0d21"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 32,
+     "approx": 14,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "dceb65b63702"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 81,
+     "approx": 38,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "b82a184523b0"
+    },
+    {
+     "type": "related_experience",
+     "chars": 205,
+     "approx": 91,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "c883cce4f4ca"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 108,
+     "approx": 67,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2d0dd6d4f927"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 198,
+     "approx": 114,
+     "label": "무관",
+     "overlap": 1,
+     "file_hits": 0,
+     "hash": "e26581d50f14"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 105,
+     "approx": 36,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "54b79c206a9b"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 241,
+     "approx": 110,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "4a6ffca6b813"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 169,
+     "approx": 57,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "3a92573cf459"
+    },
+    {
+     "type": "suggest",
+     "chars": 83,
+     "approx": 35,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2068d1d4aca9"
+    },
+    {
+     "type": "suggest",
+     "chars": 119,
+     "approx": 63,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "41e037717939"
+    },
+    {
+     "type": "rules_reminder",
+     "chars": 286,
+     "approx": 133,
+     "label": "관련",
+     "overlap": 4,
+     "file_hits": 1,
+     "hash": "e19118c35e59"
+    },
+    {
+     "type": "related_experience",
+     "chars": 628,
+     "approx": 252,
+     "label": "관련",
+     "overlap": 24,
+     "file_hits": 2,
+     "hash": "6a0199867326"
+    },
+    {
+     "type": "related_experience",
+     "chars": 339,
+     "approx": 150,
+     "label": "관련",
+     "overlap": 13,
+     "file_hits": 1,
+     "hash": "756dc6e943c6"
+    },
+    {
+     "type": "suggest",
+     "chars": 154,
+     "approx": 51,
+     "label": "관련",
+     "overlap": 1,
+     "file_hits": 1,
+     "hash": "00acdda65908"
+    },
+    {
+     "type": "suggest",
+     "chars": 85,
+     "approx": 49,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "c3c7158a585f"
+    },
+    {
+     "type": "related_experience",
+     "chars": 252,
+     "approx": 111,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "e94a0cc2f050"
+    },
+    {
+     "type": "collab_notice",
+     "chars": 224,
+     "approx": 94,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "5ee44cdb6f45"
+    },
+    {
+     "type": "ledger",
+     "chars": 59,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "c40f381051c0"
+    }
+   ]
+  },
+  {
+   "session": "8df52304",
+   "at": "2026-12-04T08:44:50.582Z",
+   "prompt_hash": "40d92cf40692",
+   "prompt_chars": 287,
+   "total_input": 476756,
+   "cache_create": 1366,
+   "inject_approx": 458,
+   "paras": [
+    {
+     "type": "related_experience",
+     "chars": 698,
+     "approx": 258,
+     "label": "관련",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "72ec66255f99"
+    },
+    {
+     "type": "related_experience",
+     "chars": 339,
+     "approx": 107,
+     "label": "관련",
+     "overlap": 16,
+     "file_hits": 0,
+     "hash": "8824f1a4e083"
+    },
+    {
+     "type": "collab_notice",
+     "chars": 223,
+     "approx": 94,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "881caa4a1581"
+    }
+   ]
+  },
+  {
+   "session": "8df52304",
+   "at": "2026-12-04T12:22:32.925Z",
+   "prompt_hash": "2a6486fc9494",
+   "prompt_chars": 277,
+   "total_input": 592224,
+   "cache_create": 3705,
+   "inject_approx": 1731,
+   "paras": [
+    {
+     "type": "target_confirm",
+     "chars": 497,
+     "approx": 234,
+     "label": "필수",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "932717130c4d"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 318,
+     "approx": 168,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "0b456ad0a05c"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 160,
+     "approx": 101,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "401f2bcc0d21"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 32,
+     "approx": 14,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "dceb65b63702"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 81,
+     "approx": 38,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "b82a184523b0"
+    },
+    {
+     "type": "related_experience",
+     "chars": 205,
+     "approx": 91,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "c883cce4f4ca"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 108,
+     "approx": 67,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2d0dd6d4f927"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 198,
+     "approx": 114,
+     "label": "무관",
+     "overlap": 1,
+     "file_hits": 0,
+     "hash": "e26581d50f14"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 105,
+     "approx": 36,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "54b79c206a9b"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 241,
+     "approx": 110,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "4a6ffca6b813"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 169,
+     "approx": 57,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "3a92573cf459"
+    },
+    {
+     "type": "suggest",
+     "chars": 83,
+     "approx": 35,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2068d1d4aca9"
+    },
+    {
+     "type": "suggest",
+     "chars": 119,
+     "approx": 63,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "41e037717939"
+    },
+    {
+     "type": "related_experience",
+     "chars": 628,
+     "approx": 252,
+     "label": "관련",
+     "overlap": 24,
+     "file_hits": 2,
+     "hash": "6a0199867326"
+    },
+    {
+     "type": "related_experience",
+     "chars": 339,
+     "approx": 142,
+     "label": "관련",
+     "overlap": 21,
+     "file_hits": 1,
+     "hash": "36cbc2091910"
+    },
+    {
+     "type": "suggest",
+     "chars": 154,
+     "approx": 51,
+     "label": "관련",
+     "overlap": 1,
+     "file_hits": 1,
+     "hash": "00acdda65908"
+    },
+    {
+     "type": "suggest",
+     "chars": 85,
+     "approx": 49,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "c3c7158a585f"
+    },
+    {
+     "type": "collab_notice",
+     "chars": 223,
+     "approx": 94,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "f7143b1484a3"
+    },
+    {
+     "type": "ledger",
+     "chars": 59,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "4efddd671749"
+    }
+   ]
+  },
+  {
+   "session": "8df52304",
+   "at": "2026-12-04T18:42:12.223Z",
+   "prompt_hash": "2a6486fc9494",
+   "prompt_chars": 277,
+   "total_input": 759797,
+   "cache_create": 650,
+   "inject_approx": 170,
+   "paras": [
+    {
+     "type": "suggest",
+     "chars": 365,
+     "approx": 154,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "5d65e9268895"
+    },
+    {
+     "type": "ledger",
+     "chars": 59,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "a17c10d9cd4e"
+    }
+   ]
+  },
+  {
+   "session": "8df52304",
+   "at": "2026-12-04T22:42:12.288Z",
+   "prompt_hash": "2a6486fc9494",
+   "prompt_chars": 277,
+   "total_input": 203717,
+   "cache_create": 1575,
+   "inject_approx": 454,
+   "paras": [
+    {
+     "type": "rules_reminder",
+     "chars": 286,
+     "approx": 133,
+     "label": "관련",
+     "overlap": 4,
+     "file_hits": 1,
+     "hash": "e19118c35e59"
+    },
+    {
+     "type": "related_experience",
+     "chars": 339,
+     "approx": 142,
+     "label": "관련",
+     "overlap": 21,
+     "file_hits": 1,
+     "hash": "36cbc2091910"
+    },
+    {
+     "type": "suggest",
+     "chars": 399,
+     "approx": 164,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "4a7c69d60ce6"
+    },
+    {
+     "type": "ledger",
+     "chars": 59,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "232b260c389c"
+    }
+   ]
+  },
+  {
+   "session": "8df52304",
+   "at": "2026-12-05T00:42:26.540Z",
+   "prompt_hash": "2a6486fc9494",
+   "prompt_chars": 277,
+   "total_input": 398335,
+   "cache_create": 3126,
+   "inject_approx": 1751,
+   "paras": [
+    {
+     "type": "target_confirm",
+     "chars": 497,
+     "approx": 234,
+     "label": "필수",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "932717130c4d"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 318,
+     "approx": 168,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "0b456ad0a05c"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 160,
+     "approx": 101,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "401f2bcc0d21"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 32,
+     "approx": 14,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "dceb65b63702"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 81,
+     "approx": 38,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "b82a184523b0"
+    },
+    {
+     "type": "related_experience",
+     "chars": 205,
+     "approx": 91,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "c883cce4f4ca"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 108,
+     "approx": 67,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2d0dd6d4f927"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 198,
+     "approx": 114,
+     "label": "무관",
+     "overlap": 1,
+     "file_hits": 0,
+     "hash": "e26581d50f14"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 105,
+     "approx": 36,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "54b79c206a9b"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 241,
+     "approx": 110,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "4a6ffca6b813"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 169,
+     "approx": 57,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "3a92573cf459"
+    },
+    {
+     "type": "suggest",
+     "chars": 83,
+     "approx": 35,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2068d1d4aca9"
+    },
+    {
+     "type": "suggest",
+     "chars": 119,
+     "approx": 63,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "41e037717939"
+    },
+    {
+     "type": "related_experience",
+     "chars": 628,
+     "approx": 252,
+     "label": "관련",
+     "overlap": 24,
+     "file_hits": 2,
+     "hash": "6a0199867326"
+    },
+    {
+     "type": "related_experience",
+     "chars": 339,
+     "approx": 121,
+     "label": "관련",
+     "overlap": 9,
+     "file_hits": 1,
+     "hash": "681672e515eb"
+    },
+    {
+     "type": "suggest",
+     "chars": 154,
+     "approx": 51,
+     "label": "관련",
+     "overlap": 1,
+     "file_hits": 1,
+     "hash": "00acdda65908"
+    },
+    {
+     "type": "suggest",
+     "chars": 85,
+     "approx": 49,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "c3c7158a585f"
+    },
+    {
+     "type": "usage_offload",
+     "chars": 304,
+     "approx": 134,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "3347b0379800"
+    },
+    {
+     "type": "ledger",
+     "chars": 59,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "5c48be35d220"
+    }
+   ]
+  },
+  {
+   "session": "8df52304",
+   "at": "2026-12-05T00:56:19.828Z",
+   "prompt_hash": "221d4944bd81",
+   "prompt_chars": 1392,
+   "total_input": 423408,
+   "cache_create": 3782,
+   "inject_approx": 294,
+   "paras": [
+    {
+     "type": "related_experience",
+     "chars": 311,
+     "approx": 144,
+     "label": "관련",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "3e707d3eeaf0"
+    },
+    {
+     "type": "usage_offload",
+     "chars": 304,
+     "approx": 134,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "585993ca21a8"
+    },
+    {
+     "type": "ledger",
+     "chars": 59,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "9b89a43d7c7a"
+    }
+   ]
+  },
+  {
+   "session": "8df52304",
+   "at": "2026-12-09T23:42:14.230Z",
+   "prompt_hash": "2a6486fc9494",
+   "prompt_chars": 277,
+   "total_input": 312784,
+   "cache_create": 3307,
+   "inject_approx": 1894,
+   "paras": [
+    {
+     "type": "target_confirm",
+     "chars": 497,
+     "approx": 234,
+     "label": "필수",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "932717130c4d"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 318,
+     "approx": 168,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "0b456ad0a05c"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 160,
+     "approx": 101,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "401f2bcc0d21"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 32,
+     "approx": 14,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "dceb65b63702"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 81,
+     "approx": 38,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "b82a184523b0"
+    },
+    {
+     "type": "related_experience",
+     "chars": 205,
+     "approx": 91,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "c883cce4f4ca"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 108,
+     "approx": 67,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2d0dd6d4f927"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 198,
+     "approx": 114,
+     "label": "무관",
+     "overlap": 1,
+     "file_hits": 0,
+     "hash": "e26581d50f14"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 105,
+     "approx": 36,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "54b79c206a9b"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 241,
+     "approx": 110,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "4a6ffca6b813"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 169,
+     "approx": 57,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "3a92573cf459"
+    },
+    {
+     "type": "suggest",
+     "chars": 83,
+     "approx": 35,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2068d1d4aca9"
+    },
+    {
+     "type": "suggest",
+     "chars": 119,
+     "approx": 63,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "41e037717939"
+    },
+    {
+     "type": "related_experience",
+     "chars": 628,
+     "approx": 252,
+     "label": "관련",
+     "overlap": 24,
+     "file_hits": 2,
+     "hash": "6a0199867326"
+    },
+    {
+     "type": "related_experience",
+     "chars": 339,
+     "approx": 168,
+     "label": "관련",
+     "overlap": 14,
+     "file_hits": 1,
+     "hash": "cf5349eb9e2b"
+    },
+    {
+     "type": "suggest",
+     "chars": 154,
+     "approx": 51,
+     "label": "관련",
+     "overlap": 1,
+     "file_hits": 1,
+     "hash": "00acdda65908"
+    },
+    {
+     "type": "suggest",
+     "chars": 85,
+     "approx": 49,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "c3c7158a585f"
+    },
+    {
+     "type": "suggest",
+     "chars": 327,
+     "approx": 137,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "a13ae56bdd30"
+    },
+    {
+     "type": "collab_notice",
+     "chars": 224,
+     "approx": 94,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "0f97b7f0e90e"
+    },
+    {
+     "type": "ledger",
+     "chars": 59,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "b1cd905f5688"
+    }
+   ]
+  },
+  {
+   "session": "8df52304",
+   "at": "2026-12-10T00:02:12.268Z",
+   "prompt_hash": "2a6486fc9494",
+   "prompt_chars": 277,
+   "total_input": 314180,
+   "cache_create": 653,
+   "inject_approx": 259,
+   "paras": [
+    {
+     "type": "related_experience",
+     "chars": 339,
+     "approx": 149,
+     "label": "관련",
+     "overlap": 14,
+     "file_hits": 1,
+     "hash": "7b9854816343"
+    },
+    {
+     "type": "collab_notice",
+     "chars": 224,
+     "approx": 94,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "de946a55c07a"
+    },
+    {
+     "type": "ledger",
+     "chars": 59,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "a45eeef51240"
+    }
+   ]
+  },
+  {
+   "session": "8df52304",
+   "at": "2026-12-10T09:06:50.308Z",
+   "prompt_hash": "2a6486fc9494",
+   "prompt_chars": 277,
+   "total_input": 425778,
+   "cache_create": 3640,
+   "inject_approx": 1835,
+   "paras": [
+    {
+     "type": "target_confirm",
+     "chars": 497,
+     "approx": 234,
+     "label": "필수",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "932717130c4d"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 318,
+     "approx": 168,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "0b456ad0a05c"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 160,
+     "approx": 101,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "401f2bcc0d21"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 32,
+     "approx": 14,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "dceb65b63702"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 81,
+     "approx": 38,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "b82a184523b0"
+    },
+    {
+     "type": "related_experience",
+     "chars": 205,
+     "approx": 91,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "c883cce4f4ca"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 108,
+     "approx": 67,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2d0dd6d4f927"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 198,
+     "approx": 114,
+     "label": "무관",
+     "overlap": 1,
+     "file_hits": 0,
+     "hash": "e26581d50f14"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 105,
+     "approx": 36,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "54b79c206a9b"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 241,
+     "approx": 110,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "4a6ffca6b813"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 169,
+     "approx": 57,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "3a92573cf459"
+    },
+    {
+     "type": "suggest",
+     "chars": 83,
+     "approx": 35,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2068d1d4aca9"
+    },
+    {
+     "type": "suggest",
+     "chars": 119,
+     "approx": 63,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "41e037717939"
+    },
+    {
+     "type": "related_experience",
+     "chars": 628,
+     "approx": 252,
+     "label": "관련",
+     "overlap": 24,
+     "file_hits": 2,
+     "hash": "6a0199867326"
+    },
+    {
+     "type": "related_experience",
+     "chars": 339,
+     "approx": 152,
+     "label": "관련",
+     "overlap": 15,
+     "file_hits": 1,
+     "hash": "083a33e59c34"
+    },
+    {
+     "type": "suggest",
+     "chars": 154,
+     "approx": 51,
+     "label": "관련",
+     "overlap": 1,
+     "file_hits": 1,
+     "hash": "00acdda65908"
+    },
+    {
+     "type": "suggest",
+     "chars": 85,
+     "approx": 49,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "c3c7158a585f"
+    },
+    {
+     "type": "related_experience",
+     "chars": 252,
+     "approx": 111,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "187f7b99e5f7"
+    },
+    {
+     "type": "collab_notice",
+     "chars": 223,
+     "approx": 94,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "2e3b9c16fd8c"
+    }
+   ]
+  },
+  {
+   "session": "8df52304",
+   "at": "2026-12-10T09:22:11.681Z",
+   "prompt_hash": "2a6486fc9494",
+   "prompt_chars": 277,
+   "total_input": 426740,
+   "cache_create": 647,
+   "inject_approx": 227,
+   "paras": [
+    {
+     "type": "related_experience",
+     "chars": 339,
+     "approx": 133,
+     "label": "관련",
+     "overlap": 17,
+     "file_hits": 1,
+     "hash": "bf77358964c0"
+    },
+    {
+     "type": "collab_notice",
+     "chars": 224,
+     "approx": 94,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "8670d3c67a7e"
+    }
+   ]
+  },
+  {
+   "session": "8df52304",
+   "at": "2026-12-10T10:42:11.914Z",
+   "prompt_hash": "2a6486fc9494",
+   "prompt_chars": 277,
+   "total_input": 440165,
+   "cache_create": 496,
+   "inject_approx": 142,
+   "paras": [
+    {
+     "type": "related_experience",
+     "chars": 339,
+     "approx": 142,
+     "label": "관련",
+     "overlap": 21,
+     "file_hits": 1,
+     "hash": "36cbc2091910"
+    }
+   ]
+  },
+  {
+   "session": "fc1e95b7",
+   "at": "2026-11-12T14:10:49.119Z",
+   "prompt_hash": "fa48eec52c4f",
+   "prompt_chars": 1531,
+   "total_input": 353267,
+   "cache_create": 5361,
+   "inject_approx": 1944,
+   "paras": [
+    {
+     "type": "target_confirm",
+     "chars": 497,
+     "approx": 234,
+     "label": "필수",
+     "overlap": 5,
+     "file_hits": 0,
+     "hash": "932717130c4d"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 318,
+     "approx": 168,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "0b456ad0a05c"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 160,
+     "approx": 101,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "401f2bcc0d21"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 32,
+     "approx": 14,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "dceb65b63702"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 166,
+     "approx": 80,
+     "label": "무관",
+     "overlap": 1,
+     "file_hits": 0,
+     "hash": "2d3a452de949"
+    },
+    {
+     "type": "related_experience",
+     "chars": 359,
+     "approx": 165,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "f3e2d3572173"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 107,
+     "approx": 66,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2a62d625e0bb"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 198,
+     "approx": 114,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "e26581d50f14"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 105,
+     "approx": 36,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "54b79c206a9b"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 84,
+     "approx": 41,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "d603fe63bc51"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 169,
+     "approx": 57,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "3a92573cf459"
+    },
+    {
+     "type": "related_experience",
+     "chars": 690,
+     "approx": 200,
+     "label": "관련",
+     "overlap": 16,
+     "file_hits": 0,
+     "hash": "738ea8377b8b"
+    },
+    {
+     "type": "related_experience",
+     "chars": 175,
+     "approx": 78,
+     "label": "관련",
+     "overlap": 6,
+     "file_hits": 0,
+     "hash": "0f97d6785221"
+    },
+    {
+     "type": "related_experience",
+     "chars": 615,
+     "approx": 208,
+     "label": "관련",
+     "overlap": 7,
+     "file_hits": 0,
+     "hash": "04e437861ae5"
+    },
+    {
+     "type": "suggest",
+     "chars": 343,
+     "approx": 119,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 1,
+     "hash": "9bf99d4c58ad"
+    },
+    {
+     "type": "suggest",
+     "chars": 706,
+     "approx": 248,
+     "label": "관련",
+     "overlap": 8,
+     "file_hits": 0,
+     "hash": "7141377b9f95"
+    },
+    {
+     "type": "ledger",
+     "chars": 57,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "84d1771923b3"
+    }
+   ]
+  },
+  {
+   "session": "fc1e95b7",
+   "at": "2026-11-18T12:56:16.139Z",
+   "prompt_hash": "cf0ed659ed2c",
+   "prompt_chars": 5,
+   "total_input": 255941,
+   "cache_create": 255939,
+   "inject_approx": 337,
+   "paras": [
+    {
+     "type": "rules_reminder",
+     "chars": 287,
+     "approx": 133,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "dd005982affc"
+    },
+    {
+     "type": "related_experience",
+     "chars": 257,
+     "approx": 77,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "ebdaec310dcd"
+    },
+    {
+     "type": "suggest",
+     "chars": 283,
+     "approx": 127,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "9add36c5e5c2"
+    }
+   ]
+  },
+  {
+   "session": "fc1e95b7",
+   "at": "2026-11-23T12:51:09.241Z",
+   "prompt_hash": "74bb495397db",
+   "prompt_chars": 254,
+   "total_input": 170445,
+   "cache_create": 565,
+   "inject_approx": 184,
+   "paras": [
+    {
+     "type": "other",
+     "chars": 163,
+     "approx": 75,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "9f757f73967e"
+    },
+    {
+     "type": "related_experience",
+     "chars": 175,
+     "approx": 93,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "66b96c5cb24d"
+    },
+    {
+     "type": "ledger",
+     "chars": 58,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "7f1bf6eff288"
+    }
+   ]
+  },
+  {
+   "session": "fc1e95b7",
+   "at": "2026-11-23T15:31:09.810Z",
+   "prompt_hash": "74bb495397db",
+   "prompt_chars": 254,
+   "total_input": 199796,
+   "cache_create": 3602,
+   "inject_approx": 2116,
+   "paras": [
+    {
+     "type": "target_confirm",
+     "chars": 497,
+     "approx": 234,
+     "label": "필수",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "932717130c4d"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 318,
+     "approx": 168,
+     "label": "관련",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "0b456ad0a05c"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 160,
+     "approx": 101,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "401f2bcc0d21"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 32,
+     "approx": 14,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "dceb65b63702"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 81,
+     "approx": 38,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "b82a184523b0"
+    },
+    {
+     "type": "related_experience",
+     "chars": 364,
+     "approx": 167,
+     "label": "관련",
+     "overlap": 5,
+     "file_hits": 0,
+     "hash": "90b3cda3b467"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 108,
+     "approx": 67,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2d0dd6d4f927"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 198,
+     "approx": 114,
+     "label": "무관",
+     "overlap": 1,
+     "file_hits": 0,
+     "hash": "e26581d50f14"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 105,
+     "approx": 36,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "54b79c206a9b"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 241,
+     "approx": 110,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "4a6ffca6b813"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 169,
+     "approx": 57,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "3a92573cf459"
+    },
+    {
+     "type": "suggest",
+     "chars": 83,
+     "approx": 35,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2068d1d4aca9"
+    },
+    {
+     "type": "suggest",
+     "chars": 285,
+     "approx": 139,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "f16d98672e15"
+    },
+    {
+     "type": "related_experience",
+     "chars": 700,
+     "approx": 331,
+     "label": "관련",
+     "overlap": 6,
+     "file_hits": 0,
+     "hash": "78fbd4488f90"
+    },
+    {
+     "type": "related_experience",
+     "chars": 175,
+     "approx": 70,
+     "label": "관련",
+     "overlap": 17,
+     "file_hits": 2,
+     "hash": "481f20e7bb9a"
+    },
+    {
+     "type": "related_experience",
+     "chars": 618,
+     "approx": 209,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "3d5e109bef4a"
+    },
+    {
+     "type": "suggest",
+     "chars": 154,
+     "approx": 51,
+     "label": "관련",
+     "overlap": 1,
+     "file_hits": 1,
+     "hash": "00acdda65908"
+    },
+    {
+     "type": "suggest",
+     "chars": 85,
+     "approx": 49,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "c3c7158a585f"
+    },
+    {
+     "type": "related_experience",
+     "chars": 252,
+     "approx": 111,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "79bf5cb1d14d"
+    },
+    {
+     "type": "ledger",
+     "chars": 58,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "9b22af692460"
+    }
+   ]
+  },
+  {
+   "session": "fc1e95b7",
+   "at": "2026-11-23T21:31:09.151Z",
+   "prompt_hash": "74bb495397db",
+   "prompt_chars": 254,
+   "total_input": 255953,
+   "cache_create": 495,
+   "inject_approx": 16,
+   "paras": [
+    {
+     "type": "ledger",
+     "chars": 58,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "bdc28dacb523"
+    }
+   ]
+  },
+  {
+   "session": "fc1e95b7",
+   "at": "2026-11-23T22:11:09.479Z",
+   "prompt_hash": "74bb495397db",
+   "prompt_chars": 254,
+   "total_input": 264015,
+   "cache_create": 3601,
+   "inject_approx": 2116,
+   "paras": [
+    {
+     "type": "target_confirm",
+     "chars": 497,
+     "approx": 234,
+     "label": "필수",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "932717130c4d"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 318,
+     "approx": 168,
+     "label": "관련",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "0b456ad0a05c"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 160,
+     "approx": 101,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "401f2bcc0d21"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 32,
+     "approx": 14,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "dceb65b63702"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 81,
+     "approx": 38,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "b82a184523b0"
+    },
+    {
+     "type": "related_experience",
+     "chars": 364,
+     "approx": 167,
+     "label": "관련",
+     "overlap": 5,
+     "file_hits": 0,
+     "hash": "90b3cda3b467"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 108,
+     "approx": 67,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2d0dd6d4f927"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 198,
+     "approx": 114,
+     "label": "무관",
+     "overlap": 1,
+     "file_hits": 0,
+     "hash": "e26581d50f14"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 105,
+     "approx": 36,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "54b79c206a9b"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 241,
+     "approx": 110,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "4a6ffca6b813"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 169,
+     "approx": 57,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "3a92573cf459"
+    },
+    {
+     "type": "suggest",
+     "chars": 83,
+     "approx": 35,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2068d1d4aca9"
+    },
+    {
+     "type": "suggest",
+     "chars": 285,
+     "approx": 139,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "f16d98672e15"
+    },
+    {
+     "type": "related_experience",
+     "chars": 700,
+     "approx": 331,
+     "label": "관련",
+     "overlap": 6,
+     "file_hits": 0,
+     "hash": "78fbd4488f90"
+    },
+    {
+     "type": "related_experience",
+     "chars": 175,
+     "approx": 70,
+     "label": "관련",
+     "overlap": 17,
+     "file_hits": 2,
+     "hash": "481f20e7bb9a"
+    },
+    {
+     "type": "related_experience",
+     "chars": 618,
+     "approx": 209,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "3d5e109bef4a"
+    },
+    {
+     "type": "suggest",
+     "chars": 154,
+     "approx": 51,
+     "label": "관련",
+     "overlap": 1,
+     "file_hits": 1,
+     "hash": "00acdda65908"
+    },
+    {
+     "type": "suggest",
+     "chars": 85,
+     "approx": 49,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "c3c7158a585f"
+    },
+    {
+     "type": "related_experience",
+     "chars": 252,
+     "approx": 111,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "79bf5cb1d14d"
+    },
+    {
+     "type": "ledger",
+     "chars": 58,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "1928081a031d"
+    }
+   ]
+  },
+  {
+   "session": "fc1e95b7",
+   "at": "2026-11-24T00:31:09.281Z",
+   "prompt_hash": "74bb495397db",
+   "prompt_chars": 254,
+   "total_input": 286525,
+   "cache_create": 466,
+   "inject_approx": 149,
+   "paras": [
+    {
+     "type": "rules_reminder",
+     "chars": 286,
+     "approx": 133,
+     "label": "관련",
+     "overlap": 4,
+     "file_hits": 1,
+     "hash": "e19118c35e59"
+    },
+    {
+     "type": "ledger",
+     "chars": 58,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "08f3ef242319"
+    }
+   ]
+  },
+  {
+   "session": "fc1e95b7",
+   "at": "2026-11-24T13:31:09.494Z",
+   "prompt_hash": "74bb495397db",
+   "prompt_chars": 254,
+   "total_input": 421832,
+   "cache_create": 3600,
+   "inject_approx": 2116,
+   "paras": [
+    {
+     "type": "target_confirm",
+     "chars": 497,
+     "approx": 234,
+     "label": "필수",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "932717130c4d"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 318,
+     "approx": 168,
+     "label": "관련",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "0b456ad0a05c"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 160,
+     "approx": 101,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "401f2bcc0d21"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 32,
+     "approx": 14,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "dceb65b63702"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 81,
+     "approx": 38,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "b82a184523b0"
+    },
+    {
+     "type": "related_experience",
+     "chars": 364,
+     "approx": 167,
+     "label": "관련",
+     "overlap": 5,
+     "file_hits": 0,
+     "hash": "90b3cda3b467"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 108,
+     "approx": 67,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2d0dd6d4f927"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 198,
+     "approx": 114,
+     "label": "무관",
+     "overlap": 1,
+     "file_hits": 0,
+     "hash": "e26581d50f14"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 105,
+     "approx": 36,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "54b79c206a9b"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 241,
+     "approx": 110,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "4a6ffca6b813"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 169,
+     "approx": 57,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "3a92573cf459"
+    },
+    {
+     "type": "suggest",
+     "chars": 83,
+     "approx": 35,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2068d1d4aca9"
+    },
+    {
+     "type": "suggest",
+     "chars": 285,
+     "approx": 139,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "f16d98672e15"
+    },
+    {
+     "type": "related_experience",
+     "chars": 700,
+     "approx": 331,
+     "label": "관련",
+     "overlap": 6,
+     "file_hits": 0,
+     "hash": "78fbd4488f90"
+    },
+    {
+     "type": "related_experience",
+     "chars": 175,
+     "approx": 70,
+     "label": "관련",
+     "overlap": 17,
+     "file_hits": 2,
+     "hash": "481f20e7bb9a"
+    },
+    {
+     "type": "related_experience",
+     "chars": 618,
+     "approx": 209,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "3d5e109bef4a"
+    },
+    {
+     "type": "suggest",
+     "chars": 154,
+     "approx": 51,
+     "label": "관련",
+     "overlap": 1,
+     "file_hits": 1,
+     "hash": "00acdda65908"
+    },
+    {
+     "type": "suggest",
+     "chars": 85,
+     "approx": 49,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "c3c7158a585f"
+    },
+    {
+     "type": "related_experience",
+     "chars": 252,
+     "approx": 111,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "45dcf9edc5cb"
+    },
+    {
+     "type": "ledger",
+     "chars": 58,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "6e6438cc7a0e"
+    }
+   ]
+  },
+  {
+   "session": "fc1e95b7",
+   "at": "2026-11-24T15:51:09.118Z",
+   "prompt_hash": "74bb495397db",
+   "prompt_chars": 254,
+   "total_input": 445314,
+   "cache_create": 375,
+   "inject_approx": 90,
+   "paras": [
+    {
+     "type": "related_experience",
+     "chars": 175,
+     "approx": 74,
+     "label": "관련",
+     "overlap": 8,
+     "file_hits": 1,
+     "hash": "2c0171a6be37"
+    },
+    {
+     "type": "ledger",
+     "chars": 59,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "753f443ad35b"
+    }
+   ]
+  },
+  {
+   "session": "fc1e95b7",
+   "at": "2026-11-25T00:11:09.038Z",
+   "prompt_hash": "74bb495397db",
+   "prompt_chars": 254,
+   "total_input": 531517,
+   "cache_create": 246,
+   "inject_approx": 16,
+   "paras": [
+    {
+     "type": "ledger",
+     "chars": 59,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "161f72580245"
+    }
+   ]
+  },
+  {
+   "session": "fc1e95b7",
+   "at": "2026-11-25T04:51:09.312Z",
+   "prompt_hash": "74bb495397db",
+   "prompt_chars": 254,
+   "total_input": 582326,
+   "cache_create": 513,
+   "inject_approx": 106,
+   "paras": [
+    {
+     "type": "related_experience",
+     "chars": 175,
+     "approx": 90,
+     "label": "관련",
+     "overlap": 6,
+     "file_hits": 0,
+     "hash": "45008a3262db"
+    },
+    {
+     "type": "ledger",
+     "chars": 59,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "fb15bab1ea44"
+    }
+   ]
+  },
+  {
+   "session": "fc1e95b7",
+   "at": "2026-11-25T07:11:09.830Z",
+   "prompt_hash": "74bb495397db",
+   "prompt_chars": 254,
+   "total_input": 608955,
+   "cache_create": 3593,
+   "inject_approx": 2147,
+   "paras": [
+    {
+     "type": "target_confirm",
+     "chars": 497,
+     "approx": 234,
+     "label": "필수",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "932717130c4d"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 318,
+     "approx": 168,
+     "label": "관련",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "0b456ad0a05c"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 160,
+     "approx": 101,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "401f2bcc0d21"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 32,
+     "approx": 14,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "dceb65b63702"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 81,
+     "approx": 38,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "b82a184523b0"
+    },
+    {
+     "type": "related_experience",
+     "chars": 364,
+     "approx": 167,
+     "label": "관련",
+     "overlap": 5,
+     "file_hits": 0,
+     "hash": "90b3cda3b467"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 108,
+     "approx": 67,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2d0dd6d4f927"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 198,
+     "approx": 114,
+     "label": "무관",
+     "overlap": 1,
+     "file_hits": 0,
+     "hash": "e26581d50f14"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 105,
+     "approx": 36,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "54b79c206a9b"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 241,
+     "approx": 110,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "4a6ffca6b813"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 169,
+     "approx": 57,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "3a92573cf459"
+    },
+    {
+     "type": "suggest",
+     "chars": 83,
+     "approx": 35,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2068d1d4aca9"
+    },
+    {
+     "type": "suggest",
+     "chars": 285,
+     "approx": 139,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "f16d98672e15"
+    },
+    {
+     "type": "related_experience",
+     "chars": 700,
+     "approx": 331,
+     "label": "관련",
+     "overlap": 6,
+     "file_hits": 0,
+     "hash": "78fbd4488f90"
+    },
+    {
+     "type": "related_experience",
+     "chars": 175,
+     "approx": 74,
+     "label": "관련",
+     "overlap": 8,
+     "file_hits": 1,
+     "hash": "2b3602c05f77"
+    },
+    {
+     "type": "related_experience",
+     "chars": 618,
+     "approx": 209,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "3d5e109bef4a"
+    },
+    {
+     "type": "suggest",
+     "chars": 154,
+     "approx": 51,
+     "label": "관련",
+     "overlap": 1,
+     "file_hits": 1,
+     "hash": "00acdda65908"
+    },
+    {
+     "type": "suggest",
+     "chars": 85,
+     "approx": 49,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "c3c7158a585f"
+    },
+    {
+     "type": "related_experience",
+     "chars": 326,
+     "approx": 138,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "d8818d30a022"
+    },
+    {
+     "type": "ledger",
+     "chars": 59,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "50c9f2e93aa4"
+    }
+   ]
+  },
+  {
+   "session": "fc1e95b7",
+   "at": "2026-11-25T10:31:09.118Z",
+   "prompt_hash": "74bb495397db",
+   "prompt_chars": 254,
+   "total_input": 639748,
+   "cache_create": 375,
+   "inject_approx": 90,
+   "paras": [
+    {
+     "type": "related_experience",
+     "chars": 175,
+     "approx": 74,
+     "label": "관련",
+     "overlap": 8,
+     "file_hits": 1,
+     "hash": "ec83c631aede"
+    },
+    {
+     "type": "ledger",
+     "chars": 59,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "52b91888d4b2"
+    }
+   ]
+  },
+  {
+   "session": "fc1e95b7",
+   "at": "2026-11-25T13:51:09.654Z",
+   "prompt_hash": "74bb495397db",
+   "prompt_chars": 254,
+   "total_input": 701702,
+   "cache_create": 476,
+   "inject_approx": 154,
+   "paras": [
+    {
+     "type": "related_experience",
+     "chars": 326,
+     "approx": 138,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "db06ebc015a3"
+    },
+    {
+     "type": "ledger",
+     "chars": 59,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "bbe7967673a1"
+    }
+   ]
+  },
+  {
+   "session": "fc1e95b7",
+   "at": "2026-11-25T19:11:10.007Z",
+   "prompt_hash": "74bb495397db",
+   "prompt_chars": 254,
+   "total_input": 780009,
+   "cache_create": 3588,
+   "inject_approx": 2085,
+   "paras": [
+    {
+     "type": "target_confirm",
+     "chars": 497,
+     "approx": 234,
+     "label": "필수",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "932717130c4d"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 318,
+     "approx": 168,
+     "label": "관련",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "0b456ad0a05c"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 160,
+     "approx": 101,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "401f2bcc0d21"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 32,
+     "approx": 14,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "dceb65b63702"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 81,
+     "approx": 38,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "b82a184523b0"
+    },
+    {
+     "type": "related_experience",
+     "chars": 240,
+     "approx": 109,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "b6ccb3f3a630"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 108,
+     "approx": 67,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2d0dd6d4f927"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 198,
+     "approx": 114,
+     "label": "무관",
+     "overlap": 1,
+     "file_hits": 0,
+     "hash": "e26581d50f14"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 105,
+     "approx": 36,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "54b79c206a9b"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 241,
+     "approx": 110,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "4a6ffca6b813"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 169,
+     "approx": 57,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "3a92573cf459"
+    },
+    {
+     "type": "suggest",
+     "chars": 83,
+     "approx": 35,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2068d1d4aca9"
+    },
+    {
+     "type": "suggest",
+     "chars": 285,
+     "approx": 139,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "f16d98672e15"
+    },
+    {
+     "type": "related_experience",
+     "chars": 700,
+     "approx": 331,
+     "label": "관련",
+     "overlap": 6,
+     "file_hits": 0,
+     "hash": "78fbd4488f90"
+    },
+    {
+     "type": "related_experience",
+     "chars": 175,
+     "approx": 70,
+     "label": "관련",
+     "overlap": 17,
+     "file_hits": 2,
+     "hash": "481f20e7bb9a"
+    },
+    {
+     "type": "related_experience",
+     "chars": 618,
+     "approx": 209,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "3d5e109bef4a"
+    },
+    {
+     "type": "suggest",
+     "chars": 154,
+     "approx": 51,
+     "label": "관련",
+     "overlap": 1,
+     "file_hits": 1,
+     "hash": "00acdda65908"
+    },
+    {
+     "type": "suggest",
+     "chars": 85,
+     "approx": 49,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "c3c7158a585f"
+    },
+    {
+     "type": "related_experience",
+     "chars": 326,
+     "approx": 138,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "684d71024251"
+    },
+    {
+     "type": "ledger",
+     "chars": 59,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "48de8417d883"
+    }
+   ]
+  },
+  {
+   "session": "fc1e95b7",
+   "at": "2026-11-25T20:51:09.670Z",
+   "prompt_hash": "74bb495397db",
+   "prompt_chars": 254,
+   "total_input": 145490,
+   "cache_create": 3655,
+   "inject_approx": 2125,
+   "paras": [
+    {
+     "type": "target_confirm",
+     "chars": 497,
+     "approx": 234,
+     "label": "필수",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "932717130c4d"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 318,
+     "approx": 168,
+     "label": "관련",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "0b456ad0a05c"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 160,
+     "approx": 101,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "401f2bcc0d21"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 32,
+     "approx": 14,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "dceb65b63702"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 81,
+     "approx": 38,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "b82a184523b0"
+    },
+    {
+     "type": "related_experience",
+     "chars": 240,
+     "approx": 109,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "b6ccb3f3a630"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 108,
+     "approx": 67,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2d0dd6d4f927"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 198,
+     "approx": 114,
+     "label": "무관",
+     "overlap": 1,
+     "file_hits": 0,
+     "hash": "e26581d50f14"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 105,
+     "approx": 36,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "54b79c206a9b"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 241,
+     "approx": 110,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "4a6ffca6b813"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 169,
+     "approx": 57,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "3a92573cf459"
+    },
+    {
+     "type": "suggest",
+     "chars": 83,
+     "approx": 35,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2068d1d4aca9"
+    },
+    {
+     "type": "suggest",
+     "chars": 285,
+     "approx": 139,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "f16d98672e15"
+    },
+    {
+     "type": "related_experience",
+     "chars": 700,
+     "approx": 331,
+     "label": "관련",
+     "overlap": 6,
+     "file_hits": 0,
+     "hash": "78fbd4488f90"
+    },
+    {
+     "type": "related_experience",
+     "chars": 175,
+     "approx": 83,
+     "label": "관련",
+     "overlap": 8,
+     "file_hits": 0,
+     "hash": "46ae924e10af"
+    },
+    {
+     "type": "related_experience",
+     "chars": 618,
+     "approx": 209,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "3d5e109bef4a"
+    },
+    {
+     "type": "suggest",
+     "chars": 154,
+     "approx": 51,
+     "label": "관련",
+     "overlap": 1,
+     "file_hits": 1,
+     "hash": "00acdda65908"
+    },
+    {
+     "type": "suggest",
+     "chars": 85,
+     "approx": 49,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "c3c7158a585f"
+    },
+    {
+     "type": "suggest",
+     "chars": 400,
+     "approx": 164,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "74946aabf625"
+    },
+    {
+     "type": "ledger",
+     "chars": 59,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "1595b6c3299c"
+    }
+   ]
+  },
+  {
+   "session": "fc1e95b7",
+   "at": "2026-11-26T05:51:09.463Z",
+   "prompt_hash": "74bb495397db",
+   "prompt_chars": 254,
+   "total_input": 243536,
+   "cache_create": 3423,
+   "inject_approx": 2049,
+   "paras": [
+    {
+     "type": "target_confirm",
+     "chars": 497,
+     "approx": 234,
+     "label": "필수",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "932717130c4d"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 318,
+     "approx": 168,
+     "label": "관련",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "0b456ad0a05c"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 160,
+     "approx": 101,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "401f2bcc0d21"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 32,
+     "approx": 14,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "dceb65b63702"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 81,
+     "approx": 38,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "b82a184523b0"
+    },
+    {
+     "type": "related_experience",
+     "chars": 240,
+     "approx": 109,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "b6ccb3f3a630"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 108,
+     "approx": 67,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2d0dd6d4f927"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 198,
+     "approx": 114,
+     "label": "무관",
+     "overlap": 1,
+     "file_hits": 0,
+     "hash": "e26581d50f14"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 105,
+     "approx": 36,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "54b79c206a9b"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 241,
+     "approx": 110,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "4a6ffca6b813"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 169,
+     "approx": 57,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "3a92573cf459"
+    },
+    {
+     "type": "suggest",
+     "chars": 83,
+     "approx": 35,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2068d1d4aca9"
+    },
+    {
+     "type": "suggest",
+     "chars": 285,
+     "approx": 139,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "f16d98672e15"
+    },
+    {
+     "type": "related_experience",
+     "chars": 700,
+     "approx": 331,
+     "label": "관련",
+     "overlap": 6,
+     "file_hits": 0,
+     "hash": "78fbd4488f90"
+    },
+    {
+     "type": "related_experience",
+     "chars": 175,
+     "approx": 61,
+     "label": "관련",
+     "overlap": 5,
+     "file_hits": 0,
+     "hash": "c86d69197145"
+    },
+    {
+     "type": "related_experience",
+     "chars": 618,
+     "approx": 209,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "3d5e109bef4a"
+    },
+    {
+     "type": "suggest",
+     "chars": 154,
+     "approx": 51,
+     "label": "관련",
+     "overlap": 1,
+     "file_hits": 1,
+     "hash": "00acdda65908"
+    },
+    {
+     "type": "suggest",
+     "chars": 85,
+     "approx": 49,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "c3c7158a585f"
+    },
+    {
+     "type": "related_experience",
+     "chars": 252,
+     "approx": 111,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "79bf5cb1d14d"
+    },
+    {
+     "type": "ledger",
+     "chars": 59,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2e081128b06e"
+    }
+   ]
+  },
+  {
+   "session": "fc1e95b7",
+   "at": "2026-11-26T08:31:09.630Z",
+   "prompt_hash": "74bb495397db",
+   "prompt_chars": 254,
+   "total_input": 267858,
+   "cache_create": 3453,
+   "inject_approx": 2058,
+   "paras": [
+    {
+     "type": "target_confirm",
+     "chars": 497,
+     "approx": 234,
+     "label": "필수",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "932717130c4d"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 318,
+     "approx": 168,
+     "label": "관련",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "0b456ad0a05c"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 160,
+     "approx": 101,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "401f2bcc0d21"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 32,
+     "approx": 14,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "dceb65b63702"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 81,
+     "approx": 38,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "b82a184523b0"
+    },
+    {
+     "type": "related_experience",
+     "chars": 240,
+     "approx": 109,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "b6ccb3f3a630"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 108,
+     "approx": 67,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2d0dd6d4f927"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 198,
+     "approx": 114,
+     "label": "무관",
+     "overlap": 1,
+     "file_hits": 0,
+     "hash": "e26581d50f14"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 105,
+     "approx": 36,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "54b79c206a9b"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 241,
+     "approx": 110,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "4a6ffca6b813"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 169,
+     "approx": 57,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "3a92573cf459"
+    },
+    {
+     "type": "suggest",
+     "chars": 83,
+     "approx": 35,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2068d1d4aca9"
+    },
+    {
+     "type": "suggest",
+     "chars": 285,
+     "approx": 139,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "f16d98672e15"
+    },
+    {
+     "type": "related_experience",
+     "chars": 700,
+     "approx": 331,
+     "label": "관련",
+     "overlap": 6,
+     "file_hits": 0,
+     "hash": "78fbd4488f90"
+    },
+    {
+     "type": "related_experience",
+     "chars": 175,
+     "approx": 70,
+     "label": "관련",
+     "overlap": 17,
+     "file_hits": 2,
+     "hash": "481f20e7bb9a"
+    },
+    {
+     "type": "related_experience",
+     "chars": 618,
+     "approx": 209,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "3d5e109bef4a"
+    },
+    {
+     "type": "suggest",
+     "chars": 154,
+     "approx": 51,
+     "label": "관련",
+     "overlap": 1,
+     "file_hits": 1,
+     "hash": "00acdda65908"
+    },
+    {
+     "type": "suggest",
+     "chars": 85,
+     "approx": 49,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "c3c7158a585f"
+    },
+    {
+     "type": "related_experience",
+     "chars": 252,
+     "approx": 111,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "79bf5cb1d14d"
+    },
+    {
+     "type": "ledger",
+     "chars": 59,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "08bd5b18f8a3"
+    }
+   ]
+  },
+  {
+   "session": "fc1e95b7",
+   "at": "2026-11-26T08:51:10.457Z",
+   "prompt_hash": "74bb495397db",
+   "prompt_chars": 254,
+   "total_input": 272038,
+   "cache_create": 3544,
+   "inject_approx": 2058,
+   "paras": [
+    {
+     "type": "target_confirm",
+     "chars": 497,
+     "approx": 234,
+     "label": "필수",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "932717130c4d"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 318,
+     "approx": 168,
+     "label": "관련",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "0b456ad0a05c"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 160,
+     "approx": 101,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "401f2bcc0d21"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 32,
+     "approx": 14,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "dceb65b63702"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 81,
+     "approx": 38,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "b82a184523b0"
+    },
+    {
+     "type": "related_experience",
+     "chars": 240,
+     "approx": 109,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "b6ccb3f3a630"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 108,
+     "approx": 67,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2d0dd6d4f927"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 198,
+     "approx": 114,
+     "label": "무관",
+     "overlap": 1,
+     "file_hits": 0,
+     "hash": "e26581d50f14"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 105,
+     "approx": 36,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "54b79c206a9b"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 241,
+     "approx": 110,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "4a6ffca6b813"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 169,
+     "approx": 57,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "3a92573cf459"
+    },
+    {
+     "type": "suggest",
+     "chars": 83,
+     "approx": 35,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2068d1d4aca9"
+    },
+    {
+     "type": "suggest",
+     "chars": 285,
+     "approx": 139,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "f16d98672e15"
+    },
+    {
+     "type": "related_experience",
+     "chars": 700,
+     "approx": 331,
+     "label": "관련",
+     "overlap": 6,
+     "file_hits": 0,
+     "hash": "78fbd4488f90"
+    },
+    {
+     "type": "related_experience",
+     "chars": 175,
+     "approx": 70,
+     "label": "관련",
+     "overlap": 17,
+     "file_hits": 2,
+     "hash": "481f20e7bb9a"
+    },
+    {
+     "type": "related_experience",
+     "chars": 618,
+     "approx": 209,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "3d5e109bef4a"
+    },
+    {
+     "type": "suggest",
+     "chars": 154,
+     "approx": 51,
+     "label": "관련",
+     "overlap": 1,
+     "file_hits": 1,
+     "hash": "00acdda65908"
+    },
+    {
+     "type": "suggest",
+     "chars": 85,
+     "approx": 49,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "c3c7158a585f"
+    },
+    {
+     "type": "related_experience",
+     "chars": 252,
+     "approx": 111,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "79bf5cb1d14d"
+    },
+    {
+     "type": "ledger",
+     "chars": 59,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "3d92dedbca26"
+    }
+   ]
+  },
+  {
+   "session": "fc1e95b7",
+   "at": "2026-11-26T17:11:09.406Z",
+   "prompt_hash": "74bb495397db",
+   "prompt_chars": 254,
+   "total_input": 374403,
+   "cache_create": 3541,
+   "inject_approx": 2114,
+   "paras": [
+    {
+     "type": "target_confirm",
+     "chars": 497,
+     "approx": 234,
+     "label": "필수",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "932717130c4d"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 318,
+     "approx": 168,
+     "label": "관련",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "0b456ad0a05c"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 160,
+     "approx": 101,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "401f2bcc0d21"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 32,
+     "approx": 14,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "dceb65b63702"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 81,
+     "approx": 38,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "b82a184523b0"
+    },
+    {
+     "type": "related_experience",
+     "chars": 240,
+     "approx": 109,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "b6ccb3f3a630"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 108,
+     "approx": 67,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2d0dd6d4f927"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 198,
+     "approx": 114,
+     "label": "무관",
+     "overlap": 1,
+     "file_hits": 0,
+     "hash": "e26581d50f14"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 105,
+     "approx": 36,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "54b79c206a9b"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 241,
+     "approx": 110,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "4a6ffca6b813"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 169,
+     "approx": 57,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "3a92573cf459"
+    },
+    {
+     "type": "suggest",
+     "chars": 83,
+     "approx": 35,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2068d1d4aca9"
+    },
+    {
+     "type": "suggest",
+     "chars": 285,
+     "approx": 139,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "f16d98672e15"
+    },
+    {
+     "type": "related_experience",
+     "chars": 700,
+     "approx": 331,
+     "label": "관련",
+     "overlap": 6,
+     "file_hits": 0,
+     "hash": "78fbd4488f90"
+    },
+    {
+     "type": "related_experience",
+     "chars": 175,
+     "approx": 70,
+     "label": "관련",
+     "overlap": 17,
+     "file_hits": 2,
+     "hash": "481f20e7bb9a"
+    },
+    {
+     "type": "related_experience",
+     "chars": 618,
+     "approx": 209,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "3d5e109bef4a"
+    },
+    {
+     "type": "suggest",
+     "chars": 154,
+     "approx": 51,
+     "label": "관련",
+     "overlap": 1,
+     "file_hits": 1,
+     "hash": "00acdda65908"
+    },
+    {
+     "type": "suggest",
+     "chars": 85,
+     "approx": 49,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "c3c7158a585f"
+    },
+    {
+     "type": "related_experience",
+     "chars": 380,
+     "approx": 167,
+     "label": "관련",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "cfc4968bdcf5"
+    },
+    {
+     "type": "ledger",
+     "chars": 59,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "03e9e8788a3f"
+    }
+   ]
+  },
+  {
+   "session": "fc1e95b7",
+   "at": "2026-11-27T06:31:10.015Z",
+   "prompt_hash": "74bb495397db",
+   "prompt_chars": 254,
+   "total_input": 515528,
+   "cache_create": 3546,
+   "inject_approx": 2114,
+   "paras": [
+    {
+     "type": "target_confirm",
+     "chars": 497,
+     "approx": 234,
+     "label": "필수",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "932717130c4d"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 318,
+     "approx": 168,
+     "label": "관련",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "0b456ad0a05c"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 160,
+     "approx": 101,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "401f2bcc0d21"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 32,
+     "approx": 14,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "dceb65b63702"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 81,
+     "approx": 38,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "b82a184523b0"
+    },
+    {
+     "type": "related_experience",
+     "chars": 240,
+     "approx": 109,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "b6ccb3f3a630"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 108,
+     "approx": 67,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2d0dd6d4f927"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 198,
+     "approx": 114,
+     "label": "무관",
+     "overlap": 1,
+     "file_hits": 0,
+     "hash": "e26581d50f14"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 105,
+     "approx": 36,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "54b79c206a9b"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 241,
+     "approx": 110,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "4a6ffca6b813"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 169,
+     "approx": 57,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "3a92573cf459"
+    },
+    {
+     "type": "suggest",
+     "chars": 83,
+     "approx": 35,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2068d1d4aca9"
+    },
+    {
+     "type": "suggest",
+     "chars": 285,
+     "approx": 139,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "f16d98672e15"
+    },
+    {
+     "type": "related_experience",
+     "chars": 700,
+     "approx": 331,
+     "label": "관련",
+     "overlap": 6,
+     "file_hits": 0,
+     "hash": "78fbd4488f90"
+    },
+    {
+     "type": "related_experience",
+     "chars": 175,
+     "approx": 70,
+     "label": "관련",
+     "overlap": 17,
+     "file_hits": 2,
+     "hash": "481f20e7bb9a"
+    },
+    {
+     "type": "related_experience",
+     "chars": 618,
+     "approx": 209,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "3d5e109bef4a"
+    },
+    {
+     "type": "suggest",
+     "chars": 154,
+     "approx": 51,
+     "label": "관련",
+     "overlap": 1,
+     "file_hits": 1,
+     "hash": "00acdda65908"
+    },
+    {
+     "type": "suggest",
+     "chars": 85,
+     "approx": 49,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "c3c7158a585f"
+    },
+    {
+     "type": "related_experience",
+     "chars": 380,
+     "approx": 167,
+     "label": "관련",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "cfc4968bdcf5"
+    },
+    {
+     "type": "ledger",
+     "chars": 59,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "771631be999b"
+    }
+   ]
+  },
+  {
+   "session": "fc1e95b7",
+   "at": "2026-11-27T19:11:09.699Z",
+   "prompt_hash": "74bb495397db",
+   "prompt_chars": 254,
+   "total_input": 650419,
+   "cache_create": 3543,
+   "inject_approx": 2114,
+   "paras": [
+    {
+     "type": "target_confirm",
+     "chars": 497,
+     "approx": 234,
+     "label": "필수",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "932717130c4d"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 318,
+     "approx": 168,
+     "label": "관련",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "0b456ad0a05c"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 160,
+     "approx": 101,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "401f2bcc0d21"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 32,
+     "approx": 14,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "dceb65b63702"
+    },
+    {
+     "type": "auto_planner",
+     "chars": 81,
+     "approx": 38,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "b82a184523b0"
+    },
+    {
+     "type": "related_experience",
+     "chars": 240,
+     "approx": 109,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "b6ccb3f3a630"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 108,
+     "approx": 67,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2d0dd6d4f927"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 198,
+     "approx": 114,
+     "label": "무관",
+     "overlap": 1,
+     "file_hits": 0,
+     "hash": "e26581d50f14"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 105,
+     "approx": 36,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "54b79c206a9b"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 241,
+     "approx": 110,
+     "label": "관련",
+     "overlap": 2,
+     "file_hits": 0,
+     "hash": "4a6ffca6b813"
+    },
+    {
+     "type": "emotion_signal",
+     "chars": 169,
+     "approx": 57,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "3a92573cf459"
+    },
+    {
+     "type": "suggest",
+     "chars": 83,
+     "approx": 35,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "2068d1d4aca9"
+    },
+    {
+     "type": "suggest",
+     "chars": 285,
+     "approx": 139,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "f16d98672e15"
+    },
+    {
+     "type": "related_experience",
+     "chars": 700,
+     "approx": 331,
+     "label": "관련",
+     "overlap": 6,
+     "file_hits": 0,
+     "hash": "78fbd4488f90"
+    },
+    {
+     "type": "related_experience",
+     "chars": 175,
+     "approx": 70,
+     "label": "관련",
+     "overlap": 17,
+     "file_hits": 2,
+     "hash": "481f20e7bb9a"
+    },
+    {
+     "type": "related_experience",
+     "chars": 618,
+     "approx": 209,
+     "label": "관련",
+     "overlap": 3,
+     "file_hits": 0,
+     "hash": "3d5e109bef4a"
+    },
+    {
+     "type": "suggest",
+     "chars": 154,
+     "approx": 51,
+     "label": "관련",
+     "overlap": 1,
+     "file_hits": 1,
+     "hash": "00acdda65908"
+    },
+    {
+     "type": "suggest",
+     "chars": 85,
+     "approx": 49,
+     "label": "무관",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "c3c7158a585f"
+    },
+    {
+     "type": "related_experience",
+     "chars": 380,
+     "approx": 167,
+     "label": "관련",
+     "overlap": 4,
+     "file_hits": 0,
+     "hash": "5b99416ca41e"
+    },
+    {
+     "type": "ledger",
+     "chars": 59,
+     "approx": 16,
+     "label": "필수",
+     "overlap": 0,
+     "file_hits": 0,
+     "hash": "4a944d22e773"
+    }
+   ]
+  }
+ ]
+}

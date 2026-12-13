@@ -1,0 +1,2162 @@
+{
+ "generated_at": "2026-12-13T07:29:31+00:00",
+ "total": 113,
+ "closed": 68,
+ "open": 45,
+ "closed_avg_dwell_days": 3.1,
+ "open_avg_dwell_days": 9.06,
+ "categories": {
+  "a": {
+   "label": "구현·시험 완료(또는 판정 인정)인데 기준 미반영",
+   "n": 10,
+   "avg_dwell_days": 8.87,
+   "keys": [
+    "8f39808f",
+    "a3137f0e",
+    "6f0ad2d3",
+    "b21c6162",
+    "a56dc4a2",
+    "cfe06603",
+    "0c626a65",
+    "dfa14fe6",
+    "ed50aa60",
+    "4f1cfd1e"
+   ]
+  },
+  "b": {
+   "label": "독립 승인 대기(증거 제출 후 판정 없음·검토자 잔여)",
+   "n": 3,
+   "avg_dwell_days": 9.3,
+   "keys": [
+    "02e1b556",
+    "0faec58a",
+    "144a24cc"
+   ]
+  },
+  "c": {
+   "label": "판정이 재오픈/잔여 지적(Claude 조치 필요)",
+   "n": 6,
+   "avg_dwell_days": 8.89,
+   "keys": [
+    "5b3bc151",
+    "544b050e",
+    "d65df684",
+    "0349bc55",
+    "6ca33c6e",
+    "476974b7"
+   ]
+  },
+  "d": {
+   "label": "사용자 보류(유료·정책·서명키·화면 없음·PC 비움·네트워크)",
+   "n": 13,
+   "avg_dwell_days": 9.33,
+   "keys": [
+    "7ae27bbd",
+    "8df4da0f",
+    "b30b3fbf",
+    "80c952b2",
+    "87855695",
+    "148979f9",
+    "ac9d67bc",
+    "3fec6744",
+    "fb767756",
+    "6c231a9e",
+    "f9a2bb9b",
+    "e94a469f",
+    "52603ca4"
+   ]
+  },
+  "e": {
+   "label": "다른 PC 필요",
+   "n": 2,
+   "avg_dwell_days": 8.87,
+   "keys": [
+    "7131114a",
+    "e48a2308"
+   ]
+  },
+  "f": {
+   "label": "실제 미착수(잔여 기준 기준)",
+   "n": 11,
+   "avg_dwell_days": 8.96,
+   "keys": [
+    "ce4fcf09",
+    "a60ef0ea",
+    "df8554c9",
+    "996f622c",
+    "791cb106",
+    "fc9d6559",
+    "7d59cb7b",
+    "e8f4c5da",
+    "1521b7a7",
+    "8ec5eb10",
+    "128b0e41"
+   ]
+  }
+ },
+ "transitions_all": {
+  "pending->verified": 29,
+  "external_blocked->verified": 1,
+  "verified->pending": 6,
+  "pending->(삭제/교체)": 2,
+  "pending->external_blocked": 2,
+  "verified->verified": 1
+ },
+ "reopen_entries": 3,
+ "keys_with_reopen_or_verified_to_pending": [
+  "544b050e",
+  "83ba34cc",
+  "d65df684",
+  "6ca33c6e",
+  "a3e1464e",
+  "f9a2bb9b",
+  "144a24cc",
+  "09f30179"
+ ],
+ "review_phrase_key_counts": {
+  "다른SHA·SHA미연결": 7,
+  "미입증·미측정": 35,
+  "사용자보류·유료": 8,
+  "표본부족": 5,
+  "원본연결없음": 8,
+  "독립재실행없음·보고자증거": 7,
+  "다른PC": 2,
+  "원격CI미검증": 14,
+  "분모없음": 1
+ },
+ "gate": {
+  "runs": 15,
+  "by_status": {
+   "regression": {
+    "n": 5,
+    "sec": 7387.2
+   },
+   "blocked": {
+    "n": 3,
+    "sec": 5019.7
+   },
+   "incomplete_staging": {
+    "n": 3,
+    "sec": 0.0
+   },
+   "preexisting": {
+    "n": 2,
+    "sec": 3239.7
+   },
+   "inputs_changed": {
+    "n": 2,
+    "sec": 3616.6
+   }
+  },
+  "lost_runs": 8,
+  "lost_sec": 8636.3,
+  "lost_hours": 2.4,
+  "concurrent_ge4_claude": {
+   "n": 9,
+   "sec": 12452.4,
+   "non_pass": 5
+  },
+  "d1213": {
+   "n": 7,
+   "sec": 11235.1,
+   "usable": 3
+  },
+  "total_sec": 19263.2
+ },
+ "trace_gate": {
+  "by_status": {
+   "success": 89,
+   "unknown": 8,
+   "blocked": 43,
+   "fail": 10
+  },
+  "blocked_fail_reasons": {
+   "메모리 95% 보류": 20,
+   "선정 시험 수집 0건(rc=5)": 19,
+   "사유 비어 있음": 10,
+   "시험 실행 오류(rc)": 1,
+   "전체에서만 실패(순서·부하 의존)": 3
+  }
+ },
+ "replan": {
+  "n": 26,
+  "reasons": {
+   "첫 계획": 1,
+   "고착 기한 초과 N시간 (기아 방지 · 차단 가능성 확인 필요)": 13,
+   "이전 후보 완료·큐에서 사라짐": 1,
+   "공정성 슬롯 (일반 PN 연속 N회 뒤 가장 오래 기다린 후보)": 6,
+   "더 높은 우선순위 도착 (PN < 이전 PN)": 5
+  },
+  "top_pairs": [
+   [
+    "ce4fcf09",
+    "ebd8c22f",
+    10
+   ],
+   [
+    "0faec58a",
+    "ce4fcf09",
+    10
+   ],
+   [
+    "0c0ed399",
+    "ce4fcf09",
+    4
+   ],
+   [
+    "-",
+    "ce4fcf09",
+    1
+   ],
+   [
+    "5b3bc151",
+    "ce4fcf09",
+    1
+   ]
+  ]
+ },
+ "duplicates": [
+  {
+   "a": "8d8435a2",
+   "b": "0c626a65",
+   "jaccard2": 0.336,
+   "a_closed": true,
+   "b_closed": false,
+   "a_text": "P1 기존 launcher 재사용하여 Windows Terminal/PowerShell 독립 실행 모드 제공. 실제 shell",
+   "b_text": "기존 설치/launcher/VS Code 프로필/kit 전파/설정 manifest 및 실제 소비 경로 분석. 모든 등록 PC "
+  },
+  {
+   "a": "83a1c38b",
+   "b": "45d2e009",
+   "jaccard2": 0.306,
+   "a_closed": true,
+   "b_closed": true,
+   "a_text": "DEV-QUALITY-06/VISUAL-EVIDENCE-01: 기존 기능 보존표, 조건별 실제 화면/manifest, 원격 보",
+   "b_text": "기존 P0 연속성·실시간 상태·관제·비용·CI/CD 과제는 별도 구현하지 말고 위 검증과 연결. 동일 SHA/환경/작업의 성공"
+  },
+  {
+   "a": "6ea33b8c",
+   "b": "6534ed89",
+   "jaccard2": 0.305,
+   "a_closed": true,
+   "b_closed": true,
+   "a_text": "session_write_guard.run_action: lk.held=False여도 post에서 _save 실행, pre는 ",
+   "b_text": "session_write_guard.run_action: pre-lock-failed-no-reservation 및 pre-r"
+  },
+  {
+   "a": "68299778",
+   "b": "88a9efc0",
+   "jaccard2": 0.291,
+   "a_closed": true,
+   "b_closed": true,
+   "a_text": "own-cleanup._pycache_regenerable: rel_inside 분기는 실제 파일 유형/링크 검사 생략, 원본",
+   "b_text": "own-cleanup._pyc_pairs_source: 헤더 magic 및 허용 flags 검증이 없어 임의 파일도 mtime"
+  },
+  {
+   "a": "e48a2308",
+   "b": "4c547cb3",
+   "jaccard2": 0.28,
+   "a_closed": false,
+   "b_closed": true,
+   "a_text": "90차 관제에 PC별 실제 적용 프로필/정책 버전/전파 대상/수신/적용/검증/실패/미수신 및 자원 실측 표시. PC 3대 각각",
+   "b_text": "실행 순서: 최신 리뷰 수신 ACK → 기존 실행 환경/안전장치 및 필수 확장 의존성 분석 → 경량 AUTO_DEV 프로필 실"
+  },
+  {
+   "a": "a8f18f4a",
+   "b": "4167e27c",
+   "jaccard2": 0.263,
+   "a_closed": true,
+   "b_closed": true,
+   "a_text": "M01: ai_registry.preferred_for._first는 tier 첫 모델만 선택하며 context_window ",
+   "b_text": "M01: fits의 tokens<=0은 활성만 확인, fallback_chain은 양수일 때만 필터. 실제 router 소비자"
+  },
+  {
+   "a": "72a387af",
+   "b": "45d2e009",
+   "jaccard2": 0.257,
+   "a_closed": true,
+   "b_closed": true,
+   "a_text": "DEV-QUALITY-06: 기존 장단점/보존 대상/영향/합격 기준, 실제 파일·함수·diff, 표적 반례 및 필수 회귀, 실",
+   "b_text": "기존 P0 연속성·실시간 상태·관제·비용·CI/CD 과제는 별도 구현하지 말고 위 검증과 연결. 동일 SHA/환경/작업의 성공"
+  },
+  {
+   "a": "443d9076",
+   "b": "805260ff",
+   "jaccard2": 0.253,
+   "a_closed": true,
+   "b_closed": true,
+   "a_text": "supervisor: _CLAIM_TOKENS가 goal_id별 전역이고 호출자가 _release_claim(goal_id)로",
+   "b_text": "supervisor: _LeaseKeeper.lost는 execute_goal 실행 중 부작용을 막지 못하고 종료 후 소유 확"
+  },
+  {
+   "a": "1521b7a7",
+   "b": "45d2e009",
+   "jaccard2": 0.249,
+   "a_closed": false,
+   "b_closed": true,
+   "a_text": "격리 시험: 동시 세션 A/B 종료 및 초기화, 6시간 이상 활성 작업, 동일 잔여 반복 해제, 백그라운드 알림 누락/실패, ",
+   "b_text": "기존 P0 연속성·실시간 상태·관제·비용·CI/CD 과제는 별도 구현하지 말고 위 검증과 연결. 동일 SHA/환경/작업의 성공"
+  },
+  {
+   "a": "7131114a",
+   "b": "4c547cb3",
+   "jaccard2": 0.248,
+   "a_closed": false,
+   "b_closed": true,
+   "a_text": "사용자 승인 범위인 공통 자동개발 설정 및 기존 kit 전파를 기존 등록 대상에 적용: 대상 발견→버전/호환성/dirty tr",
+   "b_text": "실행 순서: 최신 리뷰 수신 ACK → 기존 실행 환경/안전장치 및 필수 확장 의존성 분석 → 경량 AUTO_DEV 프로필 실"
+  },
+  {
+   "a": "ba0f3993",
+   "b": "9a7c53c3",
+   "jaccard2": 0.245,
+   "a_closed": true,
+   "b_closed": true,
+   "a_text": "M06: quality-baseline.m06의 names=list(hooks.keys())와 set 비교는 dict 키가 유",
+   "b_text": "M06: 현재 중복 검사는 각 row 내부만 수행하여 동일 cid의 복수 dispatcher row 중복을 검출하지 못함. e"
+  },
+  {
+   "a": "83ba34cc",
+   "b": "ed50aa60",
+   "jaccard2": 0.245,
+   "a_closed": true,
+   "b_closed": false,
+   "a_text": "기존 P0를 다음 실행 가능한 작업 우선으로 즉시 구현·검증: 개발/표적시험/전체회귀/Push/전파/운영검증 상태와 의존성을 ",
+   "b_text": "실행 가능 P0(개발 연속성/회귀 분리/승인 및 데이터 안전/실제 상태) 우선, 이후 기존 P1/P2 및 오래된 미완료 항목을"
+  },
+  {
+   "a": "8df4da0f",
+   "b": "80c952b2",
+   "jaccard2": 0.242,
+   "a_closed": false,
+   "b_closed": false,
+   "a_text": "M02/03/04/07: M02 미제출, 승인 비용 내 독립 rubric 20사례 또는 차단 근거. M03 100은 기존 SL",
+   "b_text": "M02/03/04/07: 기존 미완료 과제 유지. M02 비식별 대표 20개 입력·기대 rubric·실제 출력·판정 근거를 p"
+  },
+  {
+   "a": "45d2e009",
+   "b": "6c10e7c9",
+   "jaccard2": 0.242,
+   "a_closed": true,
+   "b_closed": true,
+   "a_text": "기존 P0 연속성·실시간 상태·관제·비용·CI/CD 과제는 별도 구현하지 말고 위 검증과 연결. 동일 SHA/환경/작업의 성공",
+   "b_text": "DEV-QUALITY-06: 동일 부하 전후 개발 유휴시간, 회귀시간, 작업 완료량, CPU/RAM/commit/토큰 및 전파"
+  },
+  {
+   "a": "8d89d17b",
+   "b": "35ab2652",
+   "jaccard2": 0.24,
+   "a_closed": true,
+   "b_closed": true,
+   "a_text": "ai-collab-report.py _review_queue: covered에 원장 열린 항목 하나라도 있으면 해당 요청 전체",
+   "b_text": "ai-collab-report.review_items: 머리 정규식이 '## .*검토'만 인식하고 다음 ##에서 절을 종료하므"
+  },
+  {
+   "a": "0faec58a",
+   "b": "996f622c",
+   "jaccard2": 0.238,
+   "a_closed": false,
+   "b_closed": false,
+   "a_text": "P0 launcher/VS Code 설정/Hook/MCP/Python/캡처/Git/회귀/statusline 실제 소스 및 호출",
+   "b_text": "기존 창 방지/프로세스 실행 wrapper/Hook/launcher/스케줄러/전파/캡처/MCP/statusline 및 Wind"
+  },
+  {
+   "a": "fc9d6559",
+   "b": "1521b7a7",
+   "jaccard2": 0.238,
+   "a_closed": false,
+   "b_closed": false,
+   "a_text": "기존 안전장치가 왜 실제 현상을 막지 못했는지 코드 위치·호출 트리·재현 증거로 보고. Windows 실제 창 생성 이벤트/프",
+   "b_text": "격리 시험: 동시 세션 A/B 종료 및 초기화, 6시간 이상 활성 작업, 동일 잔여 반복 해제, 백그라운드 알림 누락/실패, "
+  },
+  {
+   "a": "0faec58a",
+   "b": "ac9d67bc",
+   "jaccard2": 0.237,
+   "a_closed": false,
+   "b_closed": false,
+   "a_text": "P0 launcher/VS Code 설정/Hook/MCP/Python/캡처/Git/회귀/statusline 실제 소스 및 호출",
+   "b_text": "P2 동일 PC/SHA/작업/세션/MCP/검증 조건 VS Code vs PowerShell cold/warm ABBA, 30분"
+  },
+  {
+   "a": "0349bc55",
+   "b": "c0ad0d2d",
+   "jaccard2": 0.237,
+   "a_closed": false,
+   "b_closed": true,
+   "a_text": "auto-save-next-actions.py update: 읽기 실패와 빈 파일 분리 및 짧은 재시도는 보존. 그러나 os.",
+   "b_text": "보류 저장: auto-save-next-actions.py update 339행 pending 이름 초 단위+PID로 동일 프"
+  },
+  {
+   "a": "fc9d6559",
+   "b": "4c547cb3",
+   "jaccard2": 0.234,
+   "a_closed": false,
+   "b_closed": true,
+   "a_text": "기존 안전장치가 왜 실제 현상을 막지 못했는지 코드 위치·호출 트리·재현 증거로 보고. Windows 실제 창 생성 이벤트/프",
+   "b_text": "실행 순서: 최신 리뷰 수신 ACK → 기존 실행 환경/안전장치 및 필수 확장 의존성 분석 → 경량 AUTO_DEV 프로필 실"
+  },
+  {
+   "a": "72a387af",
+   "b": "83a1c38b",
+   "jaccard2": 0.233,
+   "a_closed": true,
+   "b_closed": true,
+   "a_text": "DEV-QUALITY-06: 기존 장단점/보존 대상/영향/합격 기준, 실제 파일·함수·diff, 표적 반례 및 필수 회귀, 실",
+   "b_text": "DEV-QUALITY-06/VISUAL-EVIDENCE-01: 기존 기능 보존표, 조건별 실제 화면/manifest, 원격 보"
+  },
+  {
+   "a": "72a387af",
+   "b": "6c10e7c9",
+   "jaccard2": 0.233,
+   "a_closed": true,
+   "b_closed": true,
+   "a_text": "DEV-QUALITY-06: 기존 장단점/보존 대상/영향/합격 기준, 실제 파일·함수·diff, 표적 반례 및 필수 회귀, 실",
+   "b_text": "DEV-QUALITY-06: 동일 부하 전후 개발 유휴시간, 회귀시간, 작업 완료량, CPU/RAM/commit/토큰 및 전파"
+  },
+  {
+   "a": "8d8435a2",
+   "b": "996f622c",
+   "jaccard2": 0.229,
+   "a_closed": true,
+   "b_closed": false,
+   "a_text": "P1 기존 launcher 재사용하여 Windows Terminal/PowerShell 독립 실행 모드 제공. 실제 shell",
+   "b_text": "기존 창 방지/프로세스 실행 wrapper/Hook/launcher/스케줄러/전파/캡처/MCP/statusline 및 Wind"
+  },
+  {
+   "a": "fc9d6559",
+   "b": "83a1c38b",
+   "jaccard2": 0.228,
+   "a_closed": false,
+   "b_closed": true,
+   "a_text": "기존 안전장치가 왜 실제 현상을 막지 못했는지 코드 위치·호출 트리·재현 증거로 보고. Windows 실제 창 생성 이벤트/프",
+   "b_text": "DEV-QUALITY-06/VISUAL-EVIDENCE-01: 기존 기능 보존표, 조건별 실제 화면/manifest, 원격 보"
+  },
+  {
+   "a": "0349bc55",
+   "b": "de48f2e0",
+   "jaccard2": 0.226,
+   "a_closed": false,
+   "b_closed": true,
+   "a_text": "auto-save-next-actions.py update: 읽기 실패와 빈 파일 분리 및 짧은 재시도는 보존. 그러나 os.",
+   "b_text": "next-actions update 교체 재시도에서 except _ReadFail: pass 후 os.replace 진행: 최"
+  },
+  {
+   "a": "ce4fcf09",
+   "b": "148979f9",
+   "jaccard2": 0.225,
+   "a_closed": false,
+   "b_closed": false,
+   "a_text": "자원: 물리/commit/CPU/프로세스 트리 및 작업별 검증된 peak 기반 동적 병렬도·분할·모델 선택. 미측정은 UNKN",
+   "b_text": "P1 PC별 실제 CPU/RAM/commit/가용량 및 작업별 실측 peak 기반 동적 admission/병렬도/대기·재개, "
+  }
+ ],
+ "known_groups": {
+  "원장반복해제": [
+   "fb80600f",
+   "5e8dcebb"
+  ],
+  "hook실행종료": [
+   "2edc2bbd",
+   "cfe06603"
+  ],
+  "next-actions복구": [
+   "0349bc55",
+   "c0ad0d2d",
+   "de48f2e0"
+  ],
+  "협업claim승인": [
+   "0ba3b013",
+   "e76cb853",
+   "215bca86",
+   "e94a469f"
+  ],
+  "검증지문": [
+   "ce4fcf09",
+   "a3e1464e",
+   "b21c6162"
+  ],
+  "개발회귀분리": [
+   "83ba34cc",
+   "152e78e3",
+   "d65df684",
+   "0a40dc55"
+  ],
+  "자원admission": [
+   "148979f9",
+   "8ec5eb10",
+   "ac9d67bc"
+  ],
+  "AUTO_DEV": [
+   "8d8435a2",
+   "0c626a65",
+   "7d59cb7b",
+   "4c547cb3"
+  ],
+  "원장정합화": [
+   "09f30179",
+   "2e8804e8",
+   "ed50aa60"
+  ],
+  "화면증거": [
+   "8e950af5",
+   "b30b3fbf",
+   "83a1c38b"
+  ],
+  "독립판단holdout": [
+   "7ae27bbd",
+   "87855695",
+   "fb767756"
+  ],
+  "Windows-spawn": [
+   "996f622c",
+   "54b3547d",
+   "791cb106",
+   "fc9d6559"
+  ]
+ },
+ "today_requestable": [
+  {
+   "item": "d65df684",
+   "kind": "완전",
+   "reason": "d65d_a_input_sha_exit_link_20261213.md(미커밋) 가 12-13 지적(동일 실행 입력 SHA·종료상태 원본 연결)에 직접 대응 + A실패시B진행C차단은 12-13 리뷰가 인정 → 원장 기준 기록만 남음"
+  },
+  {
+   "item": "0349bc55",
+   "kind": "완전(기존 증거 연결)",
+   "reason": "12-13 리뷰가 «기존 증거만 연결» 요구 — test_next_actions_persistence 반례(강제 종료·부분 쓰기·fsync)와 기존 실행 기록 연결 · Windows CI 반복 원격 기록은 [미확인]"
+  },
+  {
+   "item": "544b050e",
+   "kind": "완전(검토자 잔여 제외)",
+   "reason": "544b_relevance_injection_tokens_result(오프라인 토크나이저·라벨) + test_r375_544b_counterexample(반례 fixture) 미커밋 → 리뷰가 요구한 «오프라인 범위 보완» 충족 여부 판정 요청"
+  },
+  {
+   "item": "6ca33c6e",
+   "kind": "부분(결함 1건 재현)",
+   "reason": "6ca3_offline_redelivery + test 5건 중 4 통과·1 실패(결함 재현) → 실패 사실 포함 PARTIAL 판정 요청"
+  },
+  {
+   "item": "476974b7",
+   "kind": "부분",
+   "reason": "schema 1 vs 3 원인 문서(읽기 전용) 로 «원인 확인» 요구 충족 · 운영예산 분모 기준은 증거 없음(종결 불가)"
+  },
+  {
+   "item": "5b3bc151",
+   "kind": "부분(측정 진행 중)",
+   "reason": "5b3b_idle_queue_result.jsonl 1200초 idle 잔존 0·잠금 0 (미추적 · 측정 진행 중) → 완료 뒤 idle/큐 회수 부분 판정 요청 · 재부팅·네트워크는 보류 유지"
+  },
+  {
+   "item": "02e1b556",
+   "kind": "재요청+부분",
+   "reason": "12-11 판정 요청 미판정 → 재요청 · 오늘 퍼징 116건 FAIL 8(결함 후보) 은 결함으로 공개 · 네트워크 단절 부분 사용자 보류"
+  },
+  {
+   "item": "0faec58a",
+   "kind": "재요청(부분)",
+   "reason": "12-11 MCP 중계 node 제거 부분 판정 요청 미판정 → 재요청 · CPU/handle 시계열 실측은 게이트 없을 때"
+  },
+  {
+   "item": "dfa14fe6",
+   "kind": "부분(기준 선언 후)",
+   "reason": "1b9fd508 BM25 + 오늘 기준 측정(개선 전) · experience_type 열 누락 OperationalError 발견 공개 · 기준 미선언이라 먼저 선언"
+  },
+  {
+   "item": "8f39808f",
+   "kind": "부분(기준 선언 후)",
+   "reason": "1b9fd508 BM25 15문항 1위 7→14 · 기준 미선언"
+  },
+  {
+   "item": "a3137f0e",
+   "kind": "완전(기준 선언 후)",
+   "reason": "오늘 환경 의존성 원장(스캔 535파일·JSON 근거·미커밋) + 12-11 4환경 행렬"
+  },
+  {
+   "item": "a56dc4a2",
+   "kind": "부분(기준 선언 후)",
+   "reason": "12-11 4환경 18/18 행렬 · 원문 추가 조건(offline·동시 세션 등) 포함 여부 대조 필요"
+  },
+  {
+   "item": "6f0ad2d3",
+   "kind": "부분(기준 선언 후)",
+   "reason": "12-11 환경 행렬 · capability 모델 상태 구분 증거 연결 필요"
+  },
+  {
+   "item": "b21c6162",
+   "kind": "부분(기준 선언 후)",
+   "reason": "12-11 NONE 16/16 행렬"
+  },
+  {
+   "item": "4f1cfd1e",
+   "kind": "부분",
+   "reason": "CPU_RAM_시간분해: 오늘 24시간 재집계(미커밋) — 작업별 CPU/RAM 열 없는 부분은 미측정 표기 그대로"
+  },
+  {
+   "item": "cfe06603",
+   "kind": "완전(묶음 차이 조건)",
+   "reason": "묶음 대표 2edc2bbd 12-12 종결 + 8a72d9ff 수정·«입증된 결함 없음» → 묶음 차이 조건 판정 요청"
+  },
+  {
+   "item": "0c626a65",
+   "kind": "부분(이 PC 한정)",
+   "reason": "묶음 대표 8d8435a2 12-07 종결 + 이 PC 5곳 설정 대조 차이 0 · 다른 PC [미확인]"
+  },
+  {
+   "item": "ed50aa60",
+   "kind": "완전(원장 정리)",
+   "reason": "CLOSURE-POLICY-20261211 판정대로 다중PC 조건을 e48a2308 에 연결하고 정상 criterion/complete 경로 판정 요청"
+  },
+  {
+   "item": "128b0e41",
+   "kind": "완전",
+   "reason": "이 문서(정체 원인 전수 분석 113 key) + 12-07 대비 개선후정체실측 갱신"
+  }
+ ],
+ "open_keys": [
+  {
+   "item": "7ae27bbd7c3e42b0",
+   "prio": "P1",
+   "category": "d",
+   "why": "독립판정 = 유료 외부 모델/ChatGPT 판정 · 비용 승인 범위 밖",
+   "source": "criteria external_blocked",
+   "first_at": "2026-12-01T12:26:27+00:00",
+   "last_evidence_at": "2026-12-06T11:23:53+00:00",
+   "last_commit": null,
+   "last_review": "## EXECUTION-ASSURANCE-20261208 — AI Agent Execution Assurance 통합 보강 (사용자 요청)",
+   "dwell_days": 11.79,
+   "open_criteria": {
+    "독립판정": "external_blocked"
+   },
+   "transitions": {},
+   "reopen_count": 0,
+   "uncommitted_evidence": [],
+   "last_review_phrases": [
+    "다른SHA·SHA미연결",
+    "미입증·미측정"
+   ]
+  },
+  {
+   "item": "02e1b556326e7d94",
+   "prio": "P2",
+   "category": "b",
+   "why": "12-11 11차 «함께 판정 요청»(긴 명령 우회 차단) 뒤 리뷰 판정 0건 · 오늘 퍼징 116건(FAIL 8) 결과 미커밋 · 네트워크 단절 부분 사용자 보류",
+   "source": "reports:4834·4969",
+   "first_at": "2026-12-01T12:26:27+00:00",
+   "last_evidence_at": null,
+   "last_commit": null,
+   "last_review": null,
+   "dwell_days": 11.79,
+   "open_criteria": {},
+   "transitions": {},
+   "reopen_count": 0,
+   "uncommitted_evidence": [
+    "02e1b556_fuzz_harness.py",
+    "02e1b556_fuzz_result.md"
+   ],
+   "last_review_phrases": []
+  },
+  {
+   "item": "5b3bc151e503fb60",
+   "prio": "P2",
+   "category": "c",
+   "why": "12-13: idle 장시간·큐 회수 상한 미입증 (재부팅·네트워크는 사용자 보류)",
+   "source": "reviews remaining-evidence",
+   "first_at": "2026-12-01T12:26:27+00:00",
+   "last_evidence_at": null,
+   "last_commit": null,
+   "last_review": "### INDEPENDENT-20261213-remaining-evidence",
+   "dwell_days": 11.79,
+   "open_criteria": {},
+   "transitions": {},
+   "reopen_count": 0,
+   "uncommitted_evidence": [
+    "5b3b_idle_queue_measure.py",
+    "5b3b_idle_queue_result.jsonl"
+   ],
+   "last_review_phrases": [
+    "미입증·미측정",
+    "사용자보류·유료"
+   ]
+  },
+  {
+   "item": "8df4da0f136b7be5",
+   "prio": "P1",
+   "category": "d",
+   "why": "M02 독립 평가 20사례 = 유료·외부 평가",
+   "source": "reports:4568",
+   "first_at": "2026-12-01T12:58:13+00:00",
+   "last_evidence_at": null,
+   "last_commit": null,
+   "last_review": null,
+   "dwell_days": 11.77,
+   "open_criteria": {},
+   "transitions": {},
+   "reopen_count": 0,
+   "uncommitted_evidence": [],
+   "last_review_phrases": []
+  },
+  {
+   "item": "b30b3fbf21ed8d0e",
+   "prio": "P1",
+   "category": "d",
+   "why": "PNG 캡처 = block_screen_capture 정책 (우회 금지 · 캡처 정책 철회 유지)",
+   "source": "criteria external_blocked",
+   "first_at": "2026-12-01T12:58:13+00:00",
+   "last_evidence_at": "2026-12-06T11:23:53+00:00",
+   "last_commit": null,
+   "last_review": "## CLOSURE-RECONCILE-20261206 — 기존 구현 우선 정합화 (신규 작업 등록 아님)",
+   "dwell_days": 11.77,
+   "open_criteria": {
+    "PNG캡처": "external_blocked"
+   },
+   "transitions": {},
+   "reopen_count": 0,
+   "uncommitted_evidence": [],
+   "last_review_phrases": []
+  },
+  {
+   "item": "80c952b24a080a72",
+   "prio": "P1",
+   "category": "d",
+   "why": "같은 M02 과제 (8df4da0f 중복)",
+   "source": "reports:4569",
+   "first_at": "2026-12-01T14:33:31+00:00",
+   "last_evidence_at": null,
+   "last_commit": null,
+   "last_review": null,
+   "dwell_days": 11.7,
+   "open_criteria": {},
+   "transitions": {},
+   "reopen_count": 0,
+   "uncommitted_evidence": [],
+   "last_review_phrases": []
+  },
+  {
+   "item": "ce4fcf092c7f898a",
+   "prio": "P0",
+   "category": "f",
+   "why": "자원 동적 병렬도 실측 — 회귀와 동시 측정 시 오염 → 게이트 없는 시간 대기 (replan 고착 후보 반복)",
+   "source": "reports:4996 · replan_history",
+   "first_at": "2026-12-03T02:43:24+00:00",
+   "last_evidence_at": null,
+   "last_commit": null,
+   "last_review": "### 12-11 기다리는 동안 독립 진행 기록",
+   "dwell_days": 10.2,
+   "open_criteria": {},
+   "transitions": {},
+   "reopen_count": 0,
+   "uncommitted_evidence": [],
+   "last_review_phrases": [
+    "표본부족"
+   ]
+  },
+  {
+   "item": "8785569513028f8d",
+   "prio": "P1",
+   "category": "d",
+   "why": "판단 정확도 holdout = 유료·외부",
+   "source": "reports:4570",
+   "first_at": "2026-12-03T02:43:24+00:00",
+   "last_evidence_at": null,
+   "last_commit": null,
+   "last_review": "## CLOSURE-RECONCILE-20261206 — 기존 구현 우선 정합화 (신규 작업 등록 아님)",
+   "dwell_days": 10.2,
+   "open_criteria": {},
+   "transitions": {},
+   "reopen_count": 0,
+   "uncommitted_evidence": [],
+   "last_review_phrases": []
+  },
+  {
+   "item": "a60ef0ea20090044",
+   "prio": "P1",
+   "category": "f",
+   "why": "속도(표적 시험 선택) — 기준 미선언 · 묶음 계획만",
+   "source": "reports:4589",
+   "first_at": "2026-12-03T02:43:24+00:00",
+   "last_evidence_at": null,
+   "last_commit": null,
+   "last_review": null,
+   "dwell_days": 10.2,
+   "open_criteria": {},
+   "transitions": {},
+   "reopen_count": 0,
+   "uncommitted_evidence": [],
+   "last_review_phrases": []
+  },
+  {
+   "item": "8f39808fe09f628e",
+   "prio": "P1",
+   "category": "a",
+   "why": "1b9fd508 BM25 수정+test_memory_temporal_r375 (보고 12-11 11차) · 기준 미선언",
+   "source": "reports:4810",
+   "first_at": "2026-12-03T02:43:24+00:00",
+   "last_evidence_at": null,
+   "last_commit": null,
+   "last_review": null,
+   "dwell_days": 10.2,
+   "open_criteria": {},
+   "transitions": {},
+   "reopen_count": 0,
+   "uncommitted_evidence": [],
+   "last_review_phrases": []
+  },
+  {
+   "item": "df8554c9d8a7131f",
+   "prio": "P1",
+   "category": "f",
+   "why": "전파 adapter — 기준 미선언 · 계획만",
+   "source": "reports:4583",
+   "first_at": "2026-12-03T02:43:24+00:00",
+   "last_evidence_at": null,
+   "last_commit": null,
+   "last_review": "## PRIORITY-EXPLICIT-USER-PROPAGATION-20261206",
+   "dwell_days": 10.2,
+   "open_criteria": {},
+   "transitions": {},
+   "reopen_count": 0,
+   "uncommitted_evidence": [],
+   "last_review_phrases": [
+    "미입증·미측정"
+   ]
+  },
+  {
+   "item": "a3137f0ebcce1c25",
+   "prio": "N1",
+   "category": "a",
+   "why": "환경 행렬 18/18(12-11 9차) + 오늘 환경 의존성 원장(미커밋) · 기준 미선언",
+   "source": "reports:4690 · evidence a3137f0e_env_dependency_ledger.md",
+   "first_at": "2026-12-04T05:44:15+00:00",
+   "last_evidence_at": null,
+   "last_commit": null,
+   "last_review": null,
+   "dwell_days": 9.07,
+   "open_criteria": {},
+   "transitions": {},
+   "reopen_count": 0,
+   "uncommitted_evidence": [
+    "a3137f0e_build_ledger.py",
+    "a3137f0e_env_dependency_ledger.md",
+    "a3137f0e_env_probe.json",
+    "a3137f0e_env_probe.py",
+    "a3137f0e_env_scan.json",
+    "a3137f0e_env_scan.py"
+   ],
+   "last_review_phrases": []
+  },
+  {
+   "item": "6f0ad2d3c802cb9a",
+   "prio": "N2",
+   "category": "a",
+   "why": "환경 행렬 18/18(12-11 9차) · 기준 미선언",
+   "source": "reports:4690",
+   "first_at": "2026-12-04T05:44:15+00:00",
+   "last_evidence_at": null,
+   "last_commit": null,
+   "last_review": null,
+   "dwell_days": 9.07,
+   "open_criteria": {},
+   "transitions": {},
+   "reopen_count": 0,
+   "uncommitted_evidence": [],
+   "last_review_phrases": []
+  },
+  {
+   "item": "b21c61629f46b70b",
+   "prio": "N3",
+   "category": "a",
+   "why": "환경 행렬(NONE 16/16) · 기준 미선언 · 묶음 대표 ce4fcf09 미종결",
+   "source": "reports:4690",
+   "first_at": "2026-12-04T05:44:15+00:00",
+   "last_evidence_at": null,
+   "last_commit": null,
+   "last_review": "## CLOSURE-RECONCILE-20261206 — 기존 구현 우선 정합화 (신규 작업 등록 아님)",
+   "dwell_days": 9.07,
+   "open_criteria": {},
+   "transitions": {},
+   "reopen_count": 0,
+   "uncommitted_evidence": [],
+   "last_review_phrases": []
+  },
+  {
+   "item": "a56dc4a293979aff",
+   "prio": "N4",
+   "category": "a",
+   "why": "4환경 행렬 실행(12-11 9차) · 기준 미선언",
+   "source": "reports:4690",
+   "first_at": "2026-12-04T05:44:15+00:00",
+   "last_evidence_at": null,
+   "last_commit": null,
+   "last_review": null,
+   "dwell_days": 9.07,
+   "open_criteria": {},
+   "transitions": {},
+   "reopen_count": 0,
+   "uncommitted_evidence": [],
+   "last_review_phrases": []
+  },
+  {
+   "item": "0faec58ae2ba3de9",
+   "prio": "N1",
+   "category": "b",
+   "why": "12-11 11차 부분 수정(MCP 중계 node) 판정 요청 뒤 판정 없음 · 나머지 실측은 회귀와 동시 측정 오염 회피로 연기",
+   "source": "reports:4834·4996",
+   "first_at": "2026-12-04T10:37:04+00:00",
+   "last_evidence_at": null,
+   "last_commit": "2026-12-11T16:21:52+09:00",
+   "last_review": "### 12-11 17:20 0faec58a 1회 실측 (회귀 미실행 시점 · 읽기 전용 · Win32_Process 전수)",
+   "dwell_days": 8.87,
+   "open_criteria": {},
+   "transitions": {},
+   "reopen_count": 0,
+   "uncommitted_evidence": [],
+   "last_review_phrases": [
+    "미입증·미측정"
+   ]
+  },
+  {
+   "item": "cfe06603e2b2c977",
+   "prio": "N2",
+   "category": "a",
+   "why": "8a72d9ff fetch 잠금 수정 + «입증된 결함 없음» · 묶음 대표 2edc2bbd 12-12 종결",
+   "source": "reports:4820 · state groups hook실행종료",
+   "first_at": "2026-12-04T10:37:04+00:00",
+   "last_evidence_at": null,
+   "last_commit": "2026-12-11T17:02:56+09:00",
+   "last_review": "### 12-11 18:40 병렬 진행 묶음 — 8a72d9ff (조사 2갈래 서브에이전트 병렬 · 구현·검증은 메인)",
+   "dwell_days": 8.87,
+   "open_criteria": {},
+   "transitions": {},
+   "reopen_count": 0,
+   "uncommitted_evidence": [],
+   "last_review_phrases": []
+  },
+  {
+   "item": "148979f9252a0df7",
+   "prio": "N4",
+   "category": "d",
+   "why": "웹관제표시 — 저장소에 웹 관제 화면 없음 → 사용자 범위 결정 (나머지 기준 2개 verified)",
+   "source": "reports:4563 C표",
+   "first_at": "2026-12-04T10:37:04+00:00",
+   "last_evidence_at": "2026-12-07T07:01:34+00:00",
+   "last_commit": "2026-12-07T16:41:24+09:00",
+   "last_review": "## AGENT-DOMAIN-HOOK-ROUTING-20261208 — 공통 19 + 도메인 15 역할 후보 및 동적 Hook 검증 (사용자 승인)",
+   "dwell_days": 8.87,
+   "open_criteria": {
+    "웹관제표시": "pending"
+   },
+   "transitions": {
+    "pending->verified": 1
+   },
+   "reopen_count": 0,
+   "uncommitted_evidence": [],
+   "last_review_phrases": []
+  },
+  {
+   "item": "ac9d67bcf87381fe",
+   "prio": "N5",
+   "category": "d",
+   "why": "VS Code·PowerShell 30분/1h/8h 비교 = PC 종일 비움 필요",
+   "source": "reports:4566",
+   "first_at": "2026-12-04T10:37:04+00:00",
+   "last_evidence_at": null,
+   "last_commit": null,
+   "last_review": "## CLOSURE-RECONCILE-20261206 — 기존 구현 우선 정합화 (신규 작업 등록 아님)",
+   "dwell_days": 8.87,
+   "open_criteria": {},
+   "transitions": {},
+   "reopen_count": 0,
+   "uncommitted_evidence": [],
+   "last_review_phrases": []
+  },
+  {
+   "item": "996f622c7f9e0b93",
+   "prio": "N1",
+   "category": "f",
+   "why": "창 경로 분석 완료 · 종결 요청 보류(Claude 판단 «콘솔 없는 진입점 위험»)",
+   "source": "reports:4727",
+   "first_at": "2026-12-04T10:37:04+00:00",
+   "last_evidence_at": null,
+   "last_commit": null,
+   "last_review": "## CLOSURE-RECONCILE-20261206 — 기존 구현 우선 정합화 (신규 작업 등록 아님)",
+   "dwell_days": 8.87,
+   "open_criteria": {},
+   "transitions": {},
+   "reopen_count": 0,
+   "uncommitted_evidence": [],
+   "last_review_phrases": []
+  },
+  {
+   "item": "791cb1066702f602",
+   "prio": "N3",
+   "category": "f",
+   "why": "묶음 Windows-spawn 대표 996f622c 결과 대기",
+   "source": "reports:4020",
+   "first_at": "2026-12-04T10:37:04+00:00",
+   "last_evidence_at": null,
+   "last_commit": null,
+   "last_review": "## CLOSURE-RECONCILE-20261206 — 기존 구현 우선 정합화 (신규 작업 등록 아님)",
+   "dwell_days": 8.87,
+   "open_criteria": {},
+   "transitions": {},
+   "reopen_count": 0,
+   "uncommitted_evidence": [],
+   "last_review_phrases": []
+  },
+  {
+   "item": "fc9d6559024bb150",
+   "prio": "N4",
+   "category": "f",
+   "why": "창 계측 부모 명령줄 기록 추가 뒤 새 표본 대기",
+   "source": "reports:4814",
+   "first_at": "2026-12-04T10:37:04+00:00",
+   "last_evidence_at": null,
+   "last_commit": null,
+   "last_review": "### 12-11 기다리는 동안 독립 진행 기록",
+   "dwell_days": 8.87,
+   "open_criteria": {},
+   "transitions": {},
+   "reopen_count": 0,
+   "uncommitted_evidence": [],
+   "last_review_phrases": [
+    "표본부족"
+   ]
+  },
+  {
+   "item": "0c626a65ae75b2e9",
+   "prio": "N1",
+   "category": "a",
+   "why": "health-check vscode-ext + 이 PC 5곳 설정 대조 차이 0 · 묶음 대표 8d8435a2 12-07 종결",
+   "source": "reports:4238 · reviews 12-11 18:40",
+   "first_at": "2026-12-04T10:37:04+00:00",
+   "last_evidence_at": null,
+   "last_commit": "2026-12-11T17:02:56+09:00",
+   "last_review": "### 12-11 18:40 병렬 진행 묶음 — 8a72d9ff (조사 2갈래 서브에이전트 병렬 · 구현·검증은 메인)",
+   "dwell_days": 8.87,
+   "open_criteria": {},
+   "transitions": {},
+   "reopen_count": 0,
+   "uncommitted_evidence": [],
+   "last_review_phrases": [
+    "미입증·미측정"
+   ]
+  },
+  {
+   "item": "7d59cb7bc38b715b",
+   "prio": "N2",
+   "category": "f",
+   "why": "AUTO_DEV 대표 8d8435a2 종결 뒤 차이 조건 검증 미착수",
+   "source": "reports:4021",
+   "first_at": "2026-12-04T10:37:04+00:00",
+   "last_evidence_at": null,
+   "last_commit": null,
+   "last_review": "## CLOSURE-RECONCILE-20261206 — 기존 구현 우선 정합화 (신규 작업 등록 아님)",
+   "dwell_days": 8.87,
+   "open_criteria": {},
+   "transitions": {},
+   "reopen_count": 0,
+   "uncommitted_evidence": [],
+   "last_review_phrases": []
+  },
+  {
+   "item": "7131114a780604fb",
+   "prio": "N3",
+   "category": "e",
+   "why": "등록 PC 전체 수신·적용 확인 · 다른 PC 없음",
+   "source": "reports:4563",
+   "first_at": "2026-12-04T10:37:04+00:00",
+   "last_evidence_at": null,
+   "last_commit": null,
+   "last_review": "## AGENT-DOMAIN-HOOK-ROUTING-20261208 — 공통 19 + 도메인 15 역할 후보 및 동적 Hook 검증 (사용자 승인)",
+   "dwell_days": 8.87,
+   "open_criteria": {},
+   "transitions": {},
+   "reopen_count": 0,
+   "uncommitted_evidence": [],
+   "last_review_phrases": []
+  },
+  {
+   "item": "e48a23081b4c6394",
+   "prio": "N4",
+   "category": "e",
+   "why": "PC 3대 각각 적용 증거 · 단일 PC 범위",
+   "source": "criteria external_blocked",
+   "first_at": "2026-12-04T10:37:04+00:00",
+   "last_evidence_at": "2026-12-06T15:14:29+00:00",
+   "last_commit": null,
+   "last_review": null,
+   "dwell_days": 8.87,
+   "open_criteria": {
+    "PC별적용증거": "external_blocked"
+   },
+   "transitions": {},
+   "reopen_count": 0,
+   "uncommitted_evidence": [],
+   "last_review_phrases": []
+  },
+  {
+   "item": "e8f4c5dad2d9126e",
+   "prio": "N3",
+   "category": "f",
+   "why": "상태줄 표시 항목 목록·출처표 미착수",
+   "source": "reports:4590",
+   "first_at": "2026-12-04T10:37:04+00:00",
+   "last_evidence_at": null,
+   "last_commit": null,
+   "last_review": null,
+   "dwell_days": 8.87,
+   "open_criteria": {},
+   "transitions": {},
+   "reopen_count": 0,
+   "uncommitted_evidence": [],
+   "last_review_phrases": []
+  },
+  {
+   "item": "3fec674444664908",
+   "prio": "N4",
+   "category": "d",
+   "why": "웹 관제 상세 화면 없음 → 사용자 범위 결정",
+   "source": "reports:4564",
+   "first_at": "2026-12-04T10:37:04+00:00",
+   "last_evidence_at": null,
+   "last_commit": null,
+   "last_review": null,
+   "dwell_days": 8.87,
+   "open_criteria": {},
+   "transitions": {},
+   "reopen_count": 0,
+   "uncommitted_evidence": [],
+   "last_review_phrases": []
+  },
+  {
+   "item": "1521b7a741c51805",
+   "prio": "N4",
+   "category": "f",
+   "why": "격리 장애 시험 묶음 미착수",
+   "source": "reports:4587",
+   "first_at": "2026-12-04T10:37:04+00:00",
+   "last_evidence_at": null,
+   "last_commit": null,
+   "last_review": null,
+   "dwell_days": 8.87,
+   "open_criteria": {},
+   "transitions": {},
+   "reopen_count": 0,
+   "uncommitted_evidence": [],
+   "last_review_phrases": []
+  },
+  {
+   "item": "544b050ee594a853",
+   "prio": "N1",
+   "category": "c",
+   "why": "12-13 544b-metrics: 관련 문맥 비율·주입 토큰 미확인 + 반례fixture 검토자 잔여 · verified→pending 1회",
+   "source": "reviews 544b-metrics",
+   "first_at": "2026-12-04T10:37:04+00:00",
+   "last_evidence_at": "2026-12-13T05:28:24+00:00",
+   "last_commit": "2026-12-13T15:52:55+09:00",
+   "last_review": "### INDEPENDENT-20261213-544b-metrics",
+   "dwell_days": 8.87,
+   "open_criteria": {
+    "보존율중복률토큰지연실측": "pending",
+    "반례fixture": "pending"
+   },
+   "transitions": {
+    "verified->pending": 1,
+    "pending->verified": 1
+   },
+   "reopen_count": 0,
+   "uncommitted_evidence": [
+    "544b_relevance_injection_tokens_measure.py",
+    "544b_relevance_injection_tokens_result.json",
+    "544b_relevance_injection_tokens_result.md"
+   ],
+   "last_review_phrases": [
+    "독립재실행없음·보고자증거",
+    "미입증·미측정",
+    "사용자보류·유료"
+   ]
+  },
+  {
+   "item": "fb767756261cadb9",
+   "prio": "N2",
+   "category": "d",
+   "why": "ChatGPT/Claude 판정 일치율 = ChatGPT 쪽 판정 자료 필요",
+   "source": "reports:4572",
+   "first_at": "2026-12-04T10:37:04+00:00",
+   "last_evidence_at": null,
+   "last_commit": null,
+   "last_review": "## EXECUTION-ASSURANCE-20261208 — AI Agent Execution Assurance 통합 보강 (사용자 요청)",
+   "dwell_days": 8.87,
+   "open_criteria": {},
+   "transitions": {},
+   "reopen_count": 0,
+   "uncommitted_evidence": [],
+   "last_review_phrases": [
+    "다른SHA·SHA미연결",
+    "미입증·미측정"
+   ]
+  },
+  {
+   "item": "dfa14fe6d8bd88c3",
+   "prio": "N4",
+   "category": "a",
+   "why": "같은 BM25 수정 + 오늘 검색 평가 기준 측정(미커밋) · 기준 미선언",
+   "source": "reports:4810 · evidence dfa14fe6_search_eval_result.md",
+   "first_at": "2026-12-04T10:37:04+00:00",
+   "last_evidence_at": null,
+   "last_commit": null,
+   "last_review": null,
+   "dwell_days": 8.87,
+   "open_criteria": {},
+   "transitions": {},
+   "reopen_count": 0,
+   "uncommitted_evidence": [
+    "dfa14fe6_search_eval_measure.py",
+    "dfa14fe6_search_eval_result.json",
+    "dfa14fe6_search_eval_result.md"
+   ],
+   "last_review_phrases": []
+  },
+  {
+   "item": "d65df684fc4ad2fd",
+   "prio": "N3",
+   "category": "c",
+   "why": "12-10 재개(REOPEN) · 12-13: A결과오염없음 = 동일 실행 입력 SHA·종료상태 원본 연결 잔여 (A실패시B진행C차단은 인정됐으나 원장 미기록)",
+   "source": "reviews remaining-evidence",
+   "first_at": "2026-12-04T12:24:57+00:00",
+   "last_evidence_at": "2026-12-13T05:28:24+00:00",
+   "last_commit": null,
+   "last_review": "### INDEPENDENT-20261213-remaining-evidence",
+   "dwell_days": 8.79,
+   "open_criteria": {
+    "A실패시B진행C차단": "undeclared",
+    "A결과오염없음": "undeclared"
+   },
+   "transitions": {
+    "pending->(삭제/교체)": 1
+   },
+   "reopen_count": 1,
+   "uncommitted_evidence": [
+    "d65d_a_input_sha_exit_link_20261213.md"
+   ],
+   "last_review_phrases": [
+    "다른SHA·SHA미연결",
+    "원본연결없음"
+   ]
+  },
+  {
+   "item": "ed50aa607f53fc60",
+   "prio": "N2",
+   "category": "a",
+   "why": "CLOSURE-POLICY-20261211: 보고 규칙 상시화·다중PC 조건은 기존 key 연결 후 정상 경로 정리 — 미처리",
+   "source": "reviews CLOSURE-POLICY-20261211",
+   "first_at": "2026-12-04T14:31:24+00:00",
+   "last_evidence_at": "2026-12-11T01:24:05+00:00",
+   "last_commit": null,
+   "last_review": "### CLOSURE-POLICY-20261211 — 기존 11개 보고 지시 정리 및 수신 우선",
+   "dwell_days": 8.7,
+   "open_criteria": {
+    "다중PC충돌방지": "external_blocked"
+   },
+   "transitions": {
+    "pending->verified": 1
+   },
+   "reopen_count": 0,
+   "uncommitted_evidence": [],
+   "last_review_phrases": []
+  },
+  {
+   "item": "0349bc554e92f631",
+   "prio": "P0",
+   "category": "c",
+   "why": "12-13 0349-final: Windows CI 반복·강제종료/부분쓰기/fsync 반례의 기존 실행 증거 연결 잔여",
+   "source": "reviews 0349-final",
+   "first_at": "2026-12-05T04:15:11+00:00",
+   "last_evidence_at": "2026-12-13T05:28:24+00:00",
+   "last_commit": "2026-12-13T15:53:56+09:00",
+   "last_review": "### INDEPENDENT-20261213-0349-final",
+   "dwell_days": 8.13,
+   "open_criteria": {},
+   "transitions": {
+    "pending->verified": 1
+   },
+   "reopen_count": 0,
+   "uncommitted_evidence": [],
+   "last_review_phrases": [
+    "원격CI미검증",
+    "독립재실행없음·보고자증거"
+   ]
+  },
+  {
+   "item": "6ca33c6e8659c0e2",
+   "prio": "P0",
+   "category": "c",
+   "why": "verified→pending 1회 · 12-13: 외부 검토 부재 독립 진행·동일 ID/SHA 재전달 ACK 멱등성 잔여",
+   "source": "reviews remaining-evidence",
+   "first_at": "2026-12-05T10:32:25+00:00",
+   "last_evidence_at": "2026-12-06T16:18:09+00:00",
+   "last_commit": "2026-12-06T23:42:55+09:00",
+   "last_review": "### INDEPENDENT-20261213-remaining-evidence",
+   "dwell_days": 7.87,
+   "open_criteria": {
+    "재연결동기화_독립개발E2E": "pending"
+   },
+   "transitions": {
+    "pending->verified": 1,
+    "verified->pending": 1
+   },
+   "reopen_count": 0,
+   "uncommitted_evidence": [
+    "6ca3_offline_redelivery_20261213.md"
+   ],
+   "last_review_phrases": []
+  },
+  {
+   "item": "476974b7b11dbac7",
+   "prio": "P0",
+   "category": "c",
+   "why": "12-13: 접수/commit/ACK 분모 없음 → 유실0 확정 금지 · schema 1 vs 3 원인 확인 요구",
+   "source": "reviews remaining-evidence",
+   "first_at": "2026-12-05T10:32:25+00:00",
+   "last_evidence_at": "2026-12-11T01:28:50+00:00",
+   "last_commit": "2026-12-07T02:31:14+09:00",
+   "last_review": "### INDEPENDENT-20261213-remaining-evidence",
+   "dwell_days": 7.87,
+   "open_criteria": {
+    "쓰기경로전수_운영예산집계": "pending",
+    "운영예산유실중복순서집계": "pending"
+   },
+   "transitions": {},
+   "reopen_count": 0,
+   "uncommitted_evidence": [
+    "476974b7_schema_version_mismatch_20261213.md"
+   ],
+   "last_review_phrases": [
+    "분모없음"
+   ]
+  },
+  {
+   "item": "8ec5eb10864db827",
+   "prio": "P1",
+   "category": "f",
+   "why": "묶음 자원admission 대표 148979f9(사용자 범위 대기)에 묶임",
+   "source": "reports:4024",
+   "first_at": "2026-12-05T10:32:25+00:00",
+   "last_evidence_at": null,
+   "last_commit": null,
+   "last_review": "## AGENT-DOMAIN-HOOK-ROUTING-20261208 — 공통 19 + 도메인 15 역할 후보 및 동적 Hook 검증 (사용자 승인)",
+   "dwell_days": 7.87,
+   "open_criteria": {},
+   "transitions": {},
+   "reopen_count": 0,
+   "uncommitted_evidence": [],
+   "last_review_phrases": []
+  },
+  {
+   "item": "6c231a9e41ec4e0b",
+   "prio": "P1",
+   "category": "d",
+   "why": "Git출처검증 = 발신 서명 키 필요 → 사용자 결정",
+   "source": "criteria external_blocked",
+   "first_at": "2026-12-05T21:22:59+00:00",
+   "last_evidence_at": "2026-12-06T15:51:05+00:00",
+   "last_commit": null,
+   "last_review": "## CI-47669179584-FAILURE — 필수 Windows 실패 확정 및 기존 6c231a9e 재검사 감사",
+   "dwell_days": 7.42,
+   "open_criteria": {
+    "동일크기시각변경_provenance": "external_blocked",
+    "Git출처검증": "external_blocked"
+   },
+   "transitions": {
+    "pending->external_blocked": 1
+   },
+   "reopen_count": 0,
+   "uncommitted_evidence": [],
+   "last_review_phrases": [
+    "미입증·미측정"
+   ]
+  },
+  {
+   "item": "f9a2bb9bac13e648",
+   "prio": "P1",
+   "category": "d",
+   "why": "REOPEN 12-10 · 12-12 final: 실제 CLI 적용값 비교만 미확인 · 유료 호출 사용자 승인 필요",
+   "source": "reviews f9a2-final",
+   "first_at": "2026-12-05T21:22:59+00:00",
+   "last_evidence_at": "2026-12-06T21:57:20+00:00",
+   "last_commit": "2026-12-10T16:08:08+09:00",
+   "last_review": "### INDEPENDENT-20261212-f9a2-final",
+   "dwell_days": 7.42,
+   "open_criteria": {
+    "구현": "undeclared",
+    "표적시험": "undeclared",
+    "CLI적용값대조": "undeclared"
+   },
+   "transitions": {
+    "pending->verified": 1,
+    "verified->pending": 1,
+    "pending->(삭제/교체)": 1
+   },
+   "reopen_count": 1,
+   "uncommitted_evidence": [],
+   "last_review_phrases": []
+  },
+  {
+   "item": "144a24ccdb42cf92",
+   "prio": "P1",
+   "category": "b",
+   "why": "INDEPENDENT-20261212-144a-final: «Claude 추가 제출 불필요 · 검토자 직접 대조 잔여»",
+   "source": "reviews 144a-final",
+   "first_at": "2026-12-06T01:30:26+00:00",
+   "last_evidence_at": "2026-12-06T16:18:09+00:00",
+   "last_commit": "2026-12-06T23:42:55+09:00",
+   "last_review": "### INDEPENDENT-20261212-144a-final",
+   "dwell_days": 7.25,
+   "open_criteria": {
+    "복원12건_원문SHA트리대조": "pending"
+   },
+   "transitions": {
+    "pending->verified": 1,
+    "verified->pending": 1
+   },
+   "reopen_count": 0,
+   "uncommitted_evidence": [],
+   "last_review_phrases": []
+  },
+  {
+   "item": "e94a469fed49cb54",
+   "prio": "P0",
+   "category": "d",
+   "why": "독립 주체 인증 = 같은 GitHub 계정·서명 없음 → 서명 키/별도 계정 사용자 결정",
+   "source": "criteria external_blocked",
+   "first_at": "2026-12-06T03:32:14+00:00",
+   "last_evidence_at": "2026-12-06T15:10:17+00:00",
+   "last_commit": null,
+   "last_review": "## CLOSURE-RECONCILE-20261206 — 기존 구현 우선 정합화 (신규 작업 등록 아님)",
+   "dwell_days": 7.16,
+   "open_criteria": {
+    "독립주체인증_기준없음호환": "external_blocked"
+   },
+   "transitions": {
+    "pending->external_blocked": 1
+   },
+   "reopen_count": 0,
+   "uncommitted_evidence": [],
+   "last_review_phrases": []
+  },
+  {
+   "item": "128b0e41e61f9feb",
+   "prio": "N1",
+   "category": "f",
+   "why": "개선후정체실측 pending(12-07 «정체 잔존») — 이 문서가 잔여 증거",
+   "source": "criteria pending",
+   "first_at": "2026-12-06T10:02:37+00:00",
+   "last_evidence_at": "2026-12-07T04:47:34+00:00",
+   "last_commit": "2026-12-07T13:50:45+09:00",
+   "last_review": "## AGENT-DOMAIN-HOOK-ROUTING-20261208 — 공통 19 + 도메인 15 역할 후보 및 동적 Hook 검증 (사용자 승인)",
+   "dwell_days": 6.89,
+   "open_criteria": {
+    "개선후정체실측": "pending"
+   },
+   "transitions": {},
+   "reopen_count": 0,
+   "uncommitted_evidence": [],
+   "last_review_phrases": []
+  },
+  {
+   "item": "4f1cfd1e128eb2d7",
+   "prio": "N4",
+   "category": "a",
+   "why": "CPU_RAM_시간분해 pending → 오늘 24시간 재집계 결과(미커밋)",
+   "source": "evidence 4f1cfd1e_24h_time_result.md",
+   "first_at": "2026-12-06T10:02:37+00:00",
+   "last_evidence_at": "2026-12-07T07:44:52+00:00",
+   "last_commit": "2026-12-07T16:45:39+09:00",
+   "last_review": null,
+   "dwell_days": 6.89,
+   "open_criteria": {
+    "CPU_RAM_시간분해": "pending"
+   },
+   "transitions": {},
+   "reopen_count": 0,
+   "uncommitted_evidence": [
+    "4f1cfd1e_24h_time_measure.py",
+    "4f1cfd1e_24h_time_result.json",
+    "4f1cfd1e_24h_time_result.md"
+   ],
+   "last_review_phrases": []
+  },
+  {
+   "item": "52603ca445b6b8d1",
+   "prio": "P0",
+   "category": "d",
+   "why": "사용자 결정 출처 인증 (같은 절 대조는 구현) → 사용자 범위 결정",
+   "source": "reports:4576",
+   "first_at": "2026-12-06T16:18:20+00:00",
+   "last_evidence_at": null,
+   "last_commit": null,
+   "last_review": "### INDEPENDENT-20261210-f62f50b1 — 4차 보고 차이 판정",
+   "dwell_days": 6.63,
+   "open_criteria": {},
+   "transitions": {},
+   "reopen_count": 0,
+   "uncommitted_evidence": [],
+   "last_review_phrases": [
+    "사용자보류·유료"
+   ]
+  }
+ ],
+ "closed_keys": [
+  {
+   "item": "6ea33b8cdfaeb4e4",
+   "prio": "P0",
+   "first_at": "2026-12-01T08:53:16+00:00",
+   "done_at": "2026-12-01T10:10:23+00:00",
+   "dwell_days": 0.05,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "775a353ff9af18fb",
+   "prio": "P0",
+   "first_at": "2026-12-01T08:53:16+00:00",
+   "done_at": "2026-12-01T10:10:23+00:00",
+   "dwell_days": 0.05,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "443d9076202b7761",
+   "prio": "P1",
+   "first_at": "2026-12-01T08:53:16+00:00",
+   "done_at": "2026-12-01T10:10:25+00:00",
+   "dwell_days": 0.05,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "8d89d17b025ecb4d",
+   "prio": "P0",
+   "first_at": "2026-12-01T08:53:16+00:00",
+   "done_at": "2026-12-01T10:10:24+00:00",
+   "dwell_days": 0.05,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "beaec4ac123ffea0",
+   "prio": "P0",
+   "first_at": "2026-12-01T08:53:16+00:00",
+   "done_at": "2026-12-01T10:10:24+00:00",
+   "dwell_days": 0.05,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "6829977856116f19",
+   "prio": "P0",
+   "first_at": "2026-12-01T08:53:16+00:00",
+   "done_at": "2026-12-01T10:10:24+00:00",
+   "dwell_days": 0.05,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "199915c49e13e9a7",
+   "prio": "P1",
+   "first_at": "2026-12-01T08:53:16+00:00",
+   "done_at": "2026-12-01T10:10:25+00:00",
+   "dwell_days": 0.05,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "ecf54f2f2b3e972b",
+   "prio": "P1",
+   "first_at": "2026-12-01T08:53:16+00:00",
+   "done_at": "2026-12-01T10:10:25+00:00",
+   "dwell_days": 0.05,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "6cda522276237dc7",
+   "prio": "P1",
+   "first_at": "2026-12-01T12:26:27+00:00",
+   "done_at": "2026-12-01T12:28:41+00:00",
+   "dwell_days": 0.0,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "30b6cbabe97b15a7",
+   "prio": "P1",
+   "first_at": "2026-12-01T12:26:27+00:00",
+   "done_at": "2026-12-01T12:28:41+00:00",
+   "dwell_days": 0.0,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "81d2fc526e9e5dd2",
+   "prio": "P1",
+   "first_at": "2026-12-01T12:26:27+00:00",
+   "done_at": "2026-12-01T12:28:41+00:00",
+   "dwell_days": 0.0,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "ebd8c22f7646abc9",
+   "prio": "P1",
+   "first_at": "2026-12-01T12:26:27+00:00",
+   "done_at": "2026-12-12T04:12:46+00:00",
+   "dwell_days": 10.66,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "d24ba7eca0a0e5fb",
+   "prio": "R",
+   "first_at": "2026-12-01T12:26:27+00:00",
+   "done_at": "2026-12-10T21:44:48+00:00",
+   "dwell_days": 9.39,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "9b988cfb4bd1a09c",
+   "prio": "R",
+   "first_at": "2026-12-01T12:26:27+00:00",
+   "done_at": "2026-12-01T12:28:42+00:00",
+   "dwell_days": 0.0,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "dbc4b488894fc888",
+   "prio": "P0",
+   "first_at": "2026-12-01T12:27:12+00:00",
+   "done_at": "2026-12-01T12:28:39+00:00",
+   "dwell_days": 0.0,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "35ab26524f410cee",
+   "prio": "P0",
+   "first_at": "2026-12-01T12:27:12+00:00",
+   "done_at": "2026-12-01T12:28:39+00:00",
+   "dwell_days": 0.0,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "6534ed8935532d62",
+   "prio": "P0",
+   "first_at": "2026-12-01T12:27:12+00:00",
+   "done_at": "2026-12-01T12:28:40+00:00",
+   "dwell_days": 0.0,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "805260ffbf989fcf",
+   "prio": "P1",
+   "first_at": "2026-12-01T12:27:12+00:00",
+   "done_at": "2026-12-01T12:28:40+00:00",
+   "dwell_days": 0.0,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "88a9efc0c0f40a74",
+   "prio": "P1",
+   "first_at": "2026-12-01T12:27:12+00:00",
+   "done_at": "2026-12-01T12:28:40+00:00",
+   "dwell_days": 0.0,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "8e950af5bad95291",
+   "prio": "P1",
+   "first_at": "2026-12-01T12:27:12+00:00",
+   "done_at": "2026-12-10T21:44:49+00:00",
+   "dwell_days": 9.39,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "a8f18f4aa8fb00d5",
+   "prio": "P1",
+   "first_at": "2026-12-01T12:58:13+00:00",
+   "done_at": "2026-12-01T14:14:46+00:00",
+   "dwell_days": 0.05,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "ba0f399347097728",
+   "prio": "P1",
+   "first_at": "2026-12-01T12:58:13+00:00",
+   "done_at": "2026-12-01T14:14:46+00:00",
+   "dwell_days": 0.05,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "3c13d617556a1875",
+   "prio": "P1",
+   "first_at": "2026-12-01T12:58:13+00:00",
+   "done_at": "2026-12-01T14:14:47+00:00",
+   "dwell_days": 0.05,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "1b300d1ac57dbfbf",
+   "prio": "P1",
+   "first_at": "2026-12-01T12:58:13+00:00",
+   "done_at": "2026-12-01T14:14:47+00:00",
+   "dwell_days": 0.05,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "ebf664f20a1c789f",
+   "prio": "P0",
+   "first_at": "2026-12-01T14:33:31+00:00",
+   "done_at": "2026-12-01T15:21:41+00:00",
+   "dwell_days": 0.03,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "cdd1ffe4c6ed5080",
+   "prio": "P1",
+   "first_at": "2026-12-01T14:33:31+00:00",
+   "done_at": "2026-12-01T15:21:42+00:00",
+   "dwell_days": 0.03,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "9a7c53c394211d3f",
+   "prio": "P1",
+   "first_at": "2026-12-01T14:33:31+00:00",
+   "done_at": "2026-12-01T15:21:42+00:00",
+   "dwell_days": 0.03,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "4167e27c7868ee0a",
+   "prio": "P1",
+   "first_at": "2026-12-01T14:33:31+00:00",
+   "done_at": "2026-12-01T15:21:43+00:00",
+   "dwell_days": 0.03,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "0c0ed3991f93955d",
+   "prio": "P0",
+   "first_at": "2026-12-03T02:43:24+00:00",
+   "done_at": "2026-12-07T07:42:30+00:00",
+   "dwell_days": 4.21,
+   "transitions": {
+    "pending->verified": 1
+   },
+   "reopen_count": 0
+  },
+  {
+   "item": "83dc167dba66e070",
+   "prio": "P0",
+   "first_at": "2026-12-03T05:28:05+00:00",
+   "done_at": "2026-12-04T14:37:43+00:00",
+   "dwell_days": 1.38,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "21cc446697cdd0ab",
+   "prio": "P0",
+   "first_at": "2026-12-03T05:28:05+00:00",
+   "done_at": "2026-12-04T14:37:43+00:00",
+   "dwell_days": 1.38,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "3be28a5614068ab5",
+   "prio": "P1",
+   "first_at": "2026-12-03T05:28:05+00:00",
+   "done_at": "2026-12-10T21:44:49+00:00",
+   "dwell_days": 7.68,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "21fa54dc346f0404",
+   "prio": "N5",
+   "first_at": "2026-12-04T05:44:15+00:00",
+   "done_at": "2026-12-10T21:44:50+00:00",
+   "dwell_days": 6.67,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "8d8435a2e36fa43d",
+   "prio": "N3",
+   "first_at": "2026-12-04T10:37:04+00:00",
+   "done_at": "2026-12-07T04:50:20+00:00",
+   "dwell_days": 2.76,
+   "transitions": {
+    "pending->verified": 1
+   },
+   "reopen_count": 0
+  },
+  {
+   "item": "72a387afbefc4040",
+   "prio": "N6",
+   "first_at": "2026-12-04T10:37:04+00:00",
+   "done_at": "2026-12-10T21:44:48+00:00",
+   "dwell_days": 6.46,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "54b3547d28de11f6",
+   "prio": "N2",
+   "first_at": "2026-12-04T10:37:04+00:00",
+   "done_at": "2026-12-12T04:12:46+00:00",
+   "dwell_days": 7.73,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "78e49824af0f88d5",
+   "prio": "N1",
+   "first_at": "2026-12-04T10:37:04+00:00",
+   "done_at": "2026-12-12T04:12:46+00:00",
+   "dwell_days": 7.73,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "ed8d259286f83cb6",
+   "prio": "N2",
+   "first_at": "2026-12-04T10:37:04+00:00",
+   "done_at": "2026-12-10T09:03:07+00:00",
+   "dwell_days": 5.93,
+   "transitions": {
+    "external_blocked->verified": 1
+   },
+   "reopen_count": 0
+  },
+  {
+   "item": "c7b4fec5af35f57f",
+   "prio": "N5",
+   "first_at": "2026-12-04T10:37:04+00:00",
+   "done_at": "2026-12-12T04:12:46+00:00",
+   "dwell_days": 7.73,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "83a1c38b52ce436f",
+   "prio": "N6",
+   "first_at": "2026-12-04T10:37:04+00:00",
+   "done_at": "2026-12-10T21:44:48+00:00",
+   "dwell_days": 6.46,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "fb80600f19e897a3",
+   "prio": "N1",
+   "first_at": "2026-12-04T10:37:04+00:00",
+   "done_at": "2026-12-07T06:55:41+00:00",
+   "dwell_days": 2.85,
+   "transitions": {
+    "pending->verified": 2
+   },
+   "reopen_count": 0
+  },
+  {
+   "item": "5e8dcebbe9ffdefe",
+   "prio": "N2",
+   "first_at": "2026-12-04T10:37:04+00:00",
+   "done_at": "2026-12-12T04:12:46+00:00",
+   "dwell_days": 7.73,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "2edc2bbd42cd44f3",
+   "prio": "N3",
+   "first_at": "2026-12-04T10:37:04+00:00",
+   "done_at": "2026-12-12T04:12:46+00:00",
+   "dwell_days": 7.73,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "11c50bb886345ba4",
+   "prio": "N3",
+   "first_at": "2026-12-04T10:37:04+00:00",
+   "done_at": "2026-12-12T04:12:46+00:00",
+   "dwell_days": 7.73,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "45d2e0091f89bbd4",
+   "prio": "N5",
+   "first_at": "2026-12-04T10:37:04+00:00",
+   "done_at": "2026-12-10T21:44:49+00:00",
+   "dwell_days": 6.46,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "4c547cb34b1aaccd",
+   "prio": "R",
+   "first_at": "2026-12-04T10:37:04+00:00",
+   "done_at": "2026-12-10T21:44:50+00:00",
+   "dwell_days": 6.46,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "83ba34cc6468ff39",
+   "prio": "N1",
+   "first_at": "2026-12-04T12:24:57+00:00",
+   "done_at": "2026-12-12T04:12:46+00:00",
+   "dwell_days": 7.66,
+   "transitions": {
+    "pending->verified": 2
+   },
+   "reopen_count": 1
+  },
+  {
+   "item": "152e78e383eb1a15",
+   "prio": "N2",
+   "first_at": "2026-12-04T12:24:57+00:00",
+   "done_at": "2026-12-10T09:19:57+00:00",
+   "dwell_days": 5.87,
+   "transitions": {
+    "pending->verified": 1
+   },
+   "reopen_count": 0
+  },
+  {
+   "item": "6c10e7c9bce10481",
+   "prio": "N4",
+   "first_at": "2026-12-04T12:24:57+00:00",
+   "done_at": "2026-12-10T21:44:49+00:00",
+   "dwell_days": 6.39,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "215bca86a9625021",
+   "prio": "N1",
+   "first_at": "2026-12-04T14:31:24+00:00",
+   "done_at": "2026-12-11T00:08:16+00:00",
+   "dwell_days": 6.4,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "2e8804e82f8b894a",
+   "prio": "N3",
+   "first_at": "2026-12-04T14:31:24+00:00",
+   "done_at": "2026-12-07T04:45:50+00:00",
+   "dwell_days": 2.59,
+   "transitions": {
+    "pending->verified": 1
+   },
+   "reopen_count": 0
+  },
+  {
+   "item": "c0ad0d2df62c5bc4",
+   "prio": "P0",
+   "first_at": "2026-12-05T07:39:52+00:00",
+   "done_at": "2026-12-06T21:56:13+00:00",
+   "dwell_days": 1.59,
+   "transitions": {
+    "pending->verified": 1
+   },
+   "reopen_count": 0
+  },
+  {
+   "item": "e76cb853f044f5e6",
+   "prio": "P0",
+   "first_at": "2026-12-05T10:32:25+00:00",
+   "done_at": "2026-12-12T04:12:46+00:00",
+   "dwell_days": 6.74,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "a3e1464e502874f6",
+   "prio": "P0",
+   "first_at": "2026-12-05T10:32:25+00:00",
+   "done_at": "2026-12-08T04:59:46+00:00",
+   "dwell_days": 2.77,
+   "transitions": {
+    "pending->verified": 2,
+    "verified->pending": 1
+   },
+   "reopen_count": 0
+  },
+  {
+   "item": "e59371322f67ad70",
+   "prio": "P0",
+   "first_at": "2026-12-05T12:12:10+00:00",
+   "done_at": "2026-12-06T13:34:28+00:00",
+   "dwell_days": 1.06,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "de48f2e0e81b470d",
+   "prio": "P0",
+   "first_at": "2026-12-05T21:22:59+00:00",
+   "done_at": "2026-12-06T21:56:13+00:00",
+   "dwell_days": 1.02,
+   "transitions": {
+    "pending->verified": 1
+   },
+   "reopen_count": 0
+  },
+  {
+   "item": "7adefb5daf2b0c61",
+   "prio": "P1",
+   "first_at": "2026-12-05T21:22:59+00:00",
+   "done_at": "2026-12-06T13:28:24+00:00",
+   "dwell_days": 0.67,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "0ba3b013ca07a1ee",
+   "prio": "P1",
+   "first_at": "2026-12-05T21:22:59+00:00",
+   "done_at": "2026-12-12T04:12:46+00:00",
+   "dwell_days": 6.28,
+   "transitions": {
+    "pending->verified": 1,
+    "verified->verified": 1
+   },
+   "reopen_count": 0
+  },
+  {
+   "item": "4c2cd07f3860f466",
+   "prio": "P1",
+   "first_at": "2026-12-06T01:30:26+00:00",
+   "done_at": "2026-12-06T11:29:39+00:00",
+   "dwell_days": 0.42,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "e607d89e5db7815d",
+   "prio": "P1",
+   "first_at": "2026-12-06T03:32:14+00:00",
+   "done_at": "2026-12-06T13:34:28+00:00",
+   "dwell_days": 0.42,
+   "transitions": {},
+   "reopen_count": 0
+  },
+  {
+   "item": "862023713fa786e7",
+   "prio": "P1",
+   "first_at": "2026-12-06T03:32:14+00:00",
+   "done_at": "2026-12-06T21:56:13+00:00",
+   "dwell_days": 0.77,
+   "transitions": {
+    "pending->verified": 1
+   },
+   "reopen_count": 0
+  },
+  {
+   "item": "16f4499cfa651a27",
+   "prio": "P1",
+   "first_at": "2026-12-06T06:09:23+00:00",
+   "done_at": "2026-12-10T09:02:00+00:00",
+   "dwell_days": 4.12,
+   "transitions": {
+    "pending->verified": 1
+   },
+   "reopen_count": 0
+  },
+  {
+   "item": "e238dbbde62ac923",
+   "prio": "P0",
+   "first_at": "2026-12-06T08:16:12+00:00",
+   "done_at": "2026-12-10T09:01:59+00:00",
+   "dwell_days": 4.03,
+   "transitions": {
+    "pending->verified": 1
+   },
+   "reopen_count": 0
+  },
+  {
+   "item": "0a5cc4bd21061431",
+   "prio": "P1",
+   "first_at": "2026-12-06T08:16:12+00:00",
+   "done_at": "2026-12-10T21:44:48+00:00",
+   "dwell_days": 4.56,
+   "transitions": {
+    "pending->verified": 2
+   },
+   "reopen_count": 0
+  },
+  {
+   "item": "09f30179a04ab981",
+   "prio": "N2",
+   "first_at": "2026-12-06T10:02:37+00:00",
+   "done_at": "2026-12-07T08:00:55+00:00",
+   "dwell_days": 0.92,
+   "transitions": {
+    "pending->verified": 2,
+    "verified->pending": 1
+   },
+   "reopen_count": 0
+  },
+  {
+   "item": "0a40dc55dba103e6",
+   "prio": "N3",
+   "first_at": "2026-12-06T10:02:37+00:00",
+   "done_at": "2026-12-11T00:08:16+00:00",
+   "dwell_days": 4.59,
+   "transitions": {
+    "pending->verified": 1
+   },
+   "reopen_count": 0
+  },
+  {
+   "item": "4c49d4e0f4f755f4",
+   "prio": "N5",
+   "first_at": "2026-12-06T10:02:37+00:00",
+   "done_at": "2026-12-07T07:44:07+00:00",
+   "dwell_days": 0.9,
+   "transitions": {
+    "pending->verified": 1
+   },
+   "reopen_count": 0
+  },
+  {
+   "item": "c72fa64516d3412e",
+   "prio": "P0",
+   "first_at": "2026-12-06T16:18:20+00:00",
+   "done_at": "2026-12-12T04:12:46+00:00",
+   "dwell_days": 5.5,
+   "transitions": {},
+   "reopen_count": 0
+  }
+ ]
+}
