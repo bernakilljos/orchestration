@@ -84,3 +84,8 @@
 | 기동 | SessionStart `ensure-state.sh` → `--ensure` (schtasks 아님 · 창 없음) | 2회 호출 started→running |
 
 미해결·미확인: 17:47 장애의 정확한 종료 원인(종료 코드)은 여전히 [미확인] — 이 감시는 다음 발생부터 감지 시각·마지막 상태를 남김. 다중 PC 동시 쓰기 방지는 기존 원장 잠금 범위 그대로(신규 없음).
+
+### 7-1. 게이트가 잡은 회귀와 수정 (22:2x)
+- 격리 게이트(트리 5d2d85cd): `test_r376_no_detached_process_spawn_in_hooks_and_scripts` 실패 [확인] — 감시 기동에 DETACHED_PROCESS|NO_WINDOW 를 써서, DETACHED 와 함께면 NO_WINDOW 가 무시돼 감시가 띄우는 git 마다 창이 뜰 수 있는 조합 (R376 재발 방지 규칙).
+- 수정: 기동 = NEW_PROCESS_GROUP|NO_WINDOW (숨은 콘솔 1개 · conhost 1 확인) · 자식 플래그 = 공통 헬퍼 `hooks/prompt/_common.child_creationflags` 재사용 → 같은 시험 포함 153 passed.
+- 재측정 (수정판): 추적 0.2초 · 감지 1.1초 · 기록 1건(중복 0) · RSS 21.2MB · 원본 `cli_recovery_e2e_20261213.json` 갱신.
