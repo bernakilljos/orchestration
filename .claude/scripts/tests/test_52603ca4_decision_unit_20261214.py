@@ -81,3 +81,14 @@ def test_54dc_particle_after_name_still_accepted(tmp_path):
     k, remote_commit, C = _setup(tmp_path)
     sha = remote_commit(f"\n## USER-DECISION-P\n- {k[:12]} 로그를 요약 증거로 종결 인정\n", "particle")
     assert C(sha).returncode == 0
+
+
+def test_8701_quote_with_key_outside_and_prefix_word_rejected(tmp_path):
+    """8701ada5 판정: key 는 인용 밖·수용 표현은 인용 안 = 결정 아님 · 기준명 뒤 한글이 조사가 아닌 단어(로그이력) = 다른 기준."""
+    k, remote_commit, C = _setup(tmp_path)
+    bad = {
+        "quote_accept_only": f"\n## USER-DECISION-QA\n- {k[:12]} 로그 기준 \"종결 인정\" 이라는 제안 문구\n",
+        "prefix_word": f"\n## USER-DECISION-PW\n- {k[:12]} 로그이력 기준 종결 인정\n",
+    }
+    accepted = [n for n, b in bad.items() if C(remote_commit(b, n)).returncode != 2]
+    assert accepted == []

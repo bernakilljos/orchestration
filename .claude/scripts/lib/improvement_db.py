@@ -1267,8 +1267,9 @@ def _sync_record(op: str, res: dict) -> None:
     except (OSError, ValueError):
         d = {}
     ok = not res.get("refused") and not res.get("error")
+    latest = ok and res.get("latest", True) is not False    # 8701ada5 판정: 받은 것 없음 = 실패는 아니지만 «최신» 아님 → 마지막 성공 갱신 X
     prev = (d.get(op) or {}).get("last_success")
-    d[op] = {"at": _now(), "ok": ok, "last_success": _now() if ok else prev,
+    d[op] = {"at": _now(), "ok": ok, "latest": latest, "last_success": _now() if latest else prev,
              "result": {k: v for k, v in res.items() if k != "reasons"}}
     f.parent.mkdir(parents=True, exist_ok=True)
     tmp = f.with_name(f.name + ".tmp")
@@ -1314,7 +1315,7 @@ def _sync_cli(op: str, repo: Path) -> int:
             res = ack_outbox(ob, repo, tid=tid)
         else:
             if not inc.exists():
-                res = {"imported": 0, "note": "knowledge/incoming 없음 (아직 받은 지식 없음 · 최신 아님)"}
+                res = {"imported": 0, "latest": False, "note": "knowledge/incoming 없음 (아직 받은 지식 없음 · 최신 아님)"}
             else:
                 # 자기 대상 폴더는 받지 않는다 — 자기 지식은 원래 이 PC DB 에 있음 (실측: A 가 자기 산물을 다시 받아 같은 지식 2건
                 #   «지식A»(verified)·«지식a»(proposed) — 수신 제목은 _norm 소문자라 같은 제목 비교도 빗나감)

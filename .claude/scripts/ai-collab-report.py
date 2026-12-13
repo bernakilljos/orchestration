@@ -1956,7 +1956,8 @@ def _added_outside_fence(commit: str, path: str) -> list:
 
 
 _QUOTE_RX = re.compile(r'"[^"]*"|“[^”]*”|‘[^’]*’|`[^`]*`|「[^」]*」|『[^』]*』|\'[^\']*\'')
-_PARTICLE = ("은", "는", "이", "가", "을", "를", "의", "에", "와", "과", "도", "만", "로", "으")
+_PARTICLE = {"은", "는", "이", "가", "을", "를", "의", "에", "와", "과", "도", "만", "로", "으로", "에서", "에는", "으로는", "로는",
+             "이나", "나", "까지", "부터", "처럼", "이며", "이고", "이지만", "이다", "입니다", "과는", "와는"}
 
 
 def _name_token_in(part: str, n: str) -> bool:
@@ -1966,7 +1967,10 @@ def _name_token_in(part: str, n: str) -> bool:
         a, b = m.start(), m.end()
         if a and re.match(r"[A-Za-z0-9_가-힣]", part[a - 1]):
             continue
-        if b < len(part) and (re.match(r"[A-Za-z0-9_]", part[b]) or (re.match(r"[가-힣]", part[b]) and part[b] not in _PARTICLE)):
+        if b < len(part) and re.match(r"[A-Za-z0-9_]", part[b]):
+            continue
+        tail = re.match(r"[가-힣]+", part[b:])          # 8701ada5 판정: 뒤 한글 덩어리 전체가 조사일 때만 (로그이력 = 다른 단어)
+        if tail and tail.group(0) not in _PARTICLE:
             continue
         return True
     return False
@@ -2001,8 +2005,7 @@ def _decision_section_names(sec: list, key: str, names: set) -> bool:
     같은 구절에 ① 이 key 토큰(앞 8자리 이상 · 앞뒤 16진 아님) ② 기준 이름 ③ 수용 표현(수용·인정·종결·채택·범위 제외) 이 함께 있고
     ④ 부정(_NEG_RX) 없음 ⑤ 이 key 접두가 아닌 다른 16진 id 없음 — 하나라도 어긋나면 그 구절은 근거 아님 (fail-closed)."""
     for ln in sec:
-        if _QUOTE_RX.sub("", ln) != ln and re.search(r"[0-9a-f]{8}", "".join(_QUOTE_RX.findall(ln))):
-            ln = _QUOTE_RX.sub(" ", ln)          # 54dc28f8 판정: 인용 문자열 안의 key·기준·수용 표현은 결정이 아님
+        ln = _QUOTE_RX.sub(" ", ln)              # 54dc28f8·8701ada5 판정: 인용 안의 key·기준·수용 표현은 결정 아님 (key 가 인용 밖이어도)
         for part in re.split(r"[.;。]|\s*(?:하되|하며|이고|이며|지만|으나)\s*", ln):
             ids = re.findall(r"(?<![0-9a-fA-F])[0-9a-f]{8,16}(?![0-9a-fA-F])", part)
             if not ids or any(not key.startswith(x) for x in ids):

@@ -307,6 +307,13 @@ def gpu_admission(est_vram_mb: float, pol: Optional[dict] = None, status: Option
 
     if status is None:
         status = gpu_status()
+    import math as _m
+    try:   # 8701ada5 판정: 음수·NaN·무한 추정 VRAM 거부 (허용으로 새지 않게)
+        est_vram_mb = float(est_vram_mb)
+        if not _m.isfinite(est_vram_mb) or est_vram_mb < 0:
+            raise ValueError
+    except (TypeError, ValueError, OverflowError):
+        return {"allowed": False, "level": "unknown", "reason": f"추정 VRAM 형식 오류({est_vram_mb!r}) — 판단 불가"}
 
     if status["status"] == "none":
         return {"allowed": False, "level": "none", "reason": "GPU 없음 — CPU 경로"}
@@ -315,14 +322,19 @@ def gpu_admission(est_vram_mb: float, pol: Optional[dict] = None, status: Option
         return {"allowed": False, "level": "unknown", "reason": "GPU 상태 미확인 — 선택 작업 보류"}
 
     # 각 GPU 중 조건을 만족하는 것이 있는지 확인
+    measured = 0
     for device in status.get("devices", []):
-        # source=cim 이면 used_mb = -1 (미확인) → 계산 불가 → skip
-        if device.get("used_mb", -1) < 0 or device.get("util_pct", -1) < 0:
+        # source=cim 이면 used_mb = -1 (미확인) → 계산 불가 → skip (미측정 · 혼잡 아님)
+        try:
+            used_v, util_v, tot_v = float(device.get("used_mb", -1)), float(device.get("util_pct", -1)), float(device.get("total_mb", 0))
+        except (TypeError, ValueError, OverflowError):
             continue
-
+        # 8701ada5 판정: 비정상 범위(util 0~100 밖 · used > total · 비유한) = 미측정 (조용히 허용·혼잡 판정 X)
+        if not all(_m.isfinite(x) for x in (used_v, util_v, tot_v)) or used_v < 0 or not (0 <= util_v <= 100) \
+                or tot_v <= 0 or used_v > tot_v:
+            continue
+        measured += 1
         total_mb = device.get("total_mb", 0)
-        if total_mb <= 0:
-            continue
 
         used_mb = device["used_mb"]
         util_pct = device["util_pct"]
@@ -340,7 +352,9 @@ def gpu_admission(est_vram_mb: float, pol: Optional[dict] = None, status: Option
                 "reason": f"{device['name']}: ({used_mb}+{est_vram_mb:.0f})/{total_mb}MB = {would_use_pct:.1f}% · util {util_pct}%{shared_note}"
             }
 
-    # 조건을 만족하는 GPU가 없음
+    # 조건을 만족하는 GPU가 없음 — 측정된 장치가 하나도 없으면 혼잡(constrained)이 아니라 미측정(unknown)
+    if status["status"] == "ok" and measured == 0:
+        return {"allowed": False, "level": "unknown", "reason": "VRAM 사용량·util 미측정 장치뿐 (CIM 등) — 판단 불가"}
     if status["status"] == "ok":
         return {
             "allowed": False, "level": "constrained",
@@ -528,7 +542,7 @@ def volume_guard(paths=None, write_paths: Optional[dict] = None, est_write_bytes
         try:
             fe = float(est)
             ok_est = _m.isfinite(fe) and fe >= 0 and not isinstance(est, bool)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             ok_est = False
         if not ok_est:
             bad_est.setdefault(vk, []).append(p_str)

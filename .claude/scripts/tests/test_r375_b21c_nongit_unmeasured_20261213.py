@@ -202,3 +202,21 @@ def test_check_infra_sync_accessible_non_kit_stays_silent(tmp_path):
     p.mkdir()
     env = dict(os.environ, CLAUDE_PROJECT_DIR=str(p))
     assert _run_env("check-infra-sync.sh", p, env).strip() == ""
+
+
+def test_8701_check_infra_sync_project_listing_failure_is_unmeasured(tmp_path):
+    """8701ada5 판정: plugins 접근 오류와 부재를 [ -d ] 하나로 섞지 않는다 — 프로젝트 폴더 목록 조회 실패 = 미측정."""
+    p = tmp_path / "kit"
+    (p / "plugins").mkdir(parents=True)
+    shim = tmp_path / "shim"
+    shim.mkdir()
+    real_ls = shutil.which("ls")
+    (shim / "ls").write_text("#!/bin/bash\n[ \"$1\" = \"-A\" ] && [ \"$2\" = \".\" ] && exit 2\nexec \"%s\" \"$@\"\n"
+                             % Path(real_ls).as_posix(), encoding="utf-8", newline="\n")
+    os.chmod(shim / "ls", 0o755)
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(p))
+    for k in ("GIT_INDEX_FILE", "GIT_DIR", "GIT_WORK_TREE"):
+        env.pop(k, None)
+    env["PATH"] = str(shim) + os.pathsep + env["PATH"]
+    out = _run_env("check-infra-sync.sh", p, env)
+    assert "[미측정]" in out and "목록 조회 실패" in out

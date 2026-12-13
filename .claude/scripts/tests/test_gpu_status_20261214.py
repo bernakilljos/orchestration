@@ -294,7 +294,7 @@ class TestGpuAdmission:
         assert "GPU1" in result["device"]
 
     def test_admission_cim_unknown_vram_skipped(self):
-        """CIM (source=cim): used_mb=-1 (미확인) → 계산 불가 → skip → constrained."""
+        """CIM (source=cim): used_mb=-1 (미확인) → 계산 불가 → 미측정 unknown (8701ada5 판정: 혼잡 constrained 와 구분)."""
         status = {
             "status": "ok",
             "devices": [{
@@ -312,7 +312,7 @@ class TestGpuAdmission:
         result = rs.gpu_admission(est_vram_mb=2000.0, pol=POL, status=status)
 
         assert result["allowed"] is False
-        assert result["level"] == "constrained"
+        assert result["level"] == "unknown"
 
     def test_admission_none_no_gpu(self):
         """GPU 없음 → allowed=False, level='none'."""

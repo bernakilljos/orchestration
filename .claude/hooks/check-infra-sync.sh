@@ -9,7 +9,13 @@ if ! cd "$_CIS_DIR" 2>/dev/null; then
   exit 0
 fi
 # Sub-project guard (접근 가능한 폴더에 plugins 가 없음 = 해당 없음)
-[ -d plugins ] || exit 0
+# 8701ada5 판정: [ -d ] 단일 검사는 목록 조회 실패(권한)와 부재를 섞는다 → 폴더 목록을 읽어 구분
+if ! _CIS_ENTS="$(ls -A . 2>/dev/null)"; then
+  echo "[check-infra-sync] [미측정] 프로젝트 폴더 목록 조회 실패 — plugins 유무를 확인하지 못함 (정상 아님)"
+  exit 0
+fi
+printf '%s\n' "$_CIS_ENTS" | grep -qx 'plugins' || exit 0
+[ -d plugins ] || { echo "[check-infra-sync] [미측정] plugins 항목은 있으나 폴더로 접근 불가 (정상 아님)"; exit 0; }
 
 set -uo pipefail
 
