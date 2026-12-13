@@ -1,0 +1,346 @@
+JSON inventory created
+"inventory_date": "2026-12-14",
+    "git_commit": "13b7130d",
+    "schema_version_check": "included"
+  },
+  "databases": [
+    {
+      "name": "orca.db",
+      "storage": {
+        "path_expression": ".claude/state/orca.db",
+        "path_absolute": "C:/work/orchestration_v1/.claude/state/orca.db",
+        "type": "SQLite 3",
+        "file_size_kb": 4156,
+        "git_tracked": false,
+        "wal_enabled": true
+      },
+      "tables": {
+        "activations": {
+          "rows": 991,
+          "columns": 7
+        },
+        "agent_dag_runs": {
+          "rows": 0,
+          "columns": 4
+        },
+        "budget": {
+          "rows": 1,
+          "columns": 7
+        },
+        "conversations": {
+          "rows": 2807,
+          "columns": 9
+        },
+        "decisions": {
+          "rows": 938,
+          "columns": 10
+        },
+        "executions": {
+          "rows": 0,
+          "columns": 10
+        },
+        "file_audit": {
+          "rows": 645,
+          "columns": 8
+        },
+        "goal_tasks": {
+          "rows": 0,
+          "columns": 3
+        },
+        "goal_transitions": {
+          "rows": 0,
+          "columns": 5
+        },
+        "goals": {
+          "rows": 0,
+          "columns": 7
+        },
+        "hook_spool_applied": {
+          "rows": 2,
+          "columns": 3
+        },
+        "metrics": {
+          "rows": 459,
+          "columns": 12
+        },
+        "ping_pong_tracker": {
+          "rows": 502,
+          "columns": 6
+        },
+        "problem_solutions": {
+          "rows": 32,
+          "columns": 13
+        },
+        "quota": {
+          "rows": 0,
+          "columns": 5
+        },
+        "recurrence_events": {
+          "rows": 3,
+          "columns": 5
+        },
+        "recurrence_improvements": {
+          "rows": 0,
+          "columns": 5
+        },
+        "recurrence_rules": {
+          "rows": 2,
+          "columns": 5
+        },
+        "schema_version": {
+          "rows": 1,
+          "columns": 2
+        },
+        "self_heal_events": {
+          "rows": 0,
+          "columns": 5
+        },
+        "session": {
+          "rows": 1,
+          "columns": 4
+        },
+        "session_summary": {
+          "rows": 41,
+          "columns": 8
+        },
+        "tasks": {
+          "rows": 31,
+          "columns": 11
+        },
+        "tech_candidates": {
+          "rows": 0,
+          "columns": 6
+        },
+        "tech_discovery_runs": {
+          "rows": 0,
+          "columns": 5
+        },
+        "tech_domains": {
+          "rows": 20,
+          "columns": 4
+        },
+        "tech_evidence": {
+          "rows": 0,
+          "columns": 6
+        },
+        "tech_gaps": {
+          "rows": 0,
+          "columns": 5
+        },
+        "verify_after_edit_patterns": {
+          "rows": 487,
+          "columns": 4
+        },
+        "workers": {
+          "rows": 0,
+          "columns": 8
+        }
+      },
+      "total_rows": 9372
+    },
+    {
+      "name": "sessions.db",
+      "storage": {
+        "path_expression": ".claude/state/sessions.db",
+        "path_absolute": "C:/work/orchestration_v1/.claude/state/sessions.db",
+        "type": "SQLite 3",
+        "file_size_kb": 239524,
+        "git_tracked": false,
+        "wal_enabled": true
+      },
+      "tables": {
+        "hook_events": {
+          "rows": 78621,
+          "columns": 5
+        },
+        "ingest_state": {
+          "rows": 3038,
+          "columns": 6
+        },
+        "prompts": {
+          "rows": 25807,
+          "columns": 5
+        },
+        "sessions": {
+          "rows": 2715,
+          "columns": 15
+        },
+        "tool_calls": {
+          "rows": 111239,
+          "columns": 8
+        },
+        "turns": {
+          "rows": 220261,
+          "columns": 15
+        }
+      },
+      "total_rows": 441681,
+      "purpose": "세션 기록 (클라우드 대화 출력.jsonl 증분 적재)"
+    },
+    {
+      "name": "chromadb",
+      "storage": {
+        "path_expression": ".claude/state/chromadb/chroma.sqlite3",
+        "path_absolute": "C:/work/orchestration_v1/.claude/state/chromadb/chroma.sqlite3",
+        "type": "Chroma Vector DB (SQLite3 backend)",
+        "git_tracked": false
+      },
+      "tables": {
+        "acquire_write": {
+          "rows": 864
+        },
+        "collection_metadata": {
+          "rows": 0
+        },
+        "collections": {
+          "rows": 0
+        },
+        "databases": {
+          "rows": 1
+        },
+        "embedding_fulltext_search": {
+          "rows": 0
+        },
+        "embedding_fulltext_search_config": {
+          "rows": 1
+        },
+        "embedding_fulltext_search_content": {
+          "rows": 0
+        },
+        "embedding_fulltext_search_data": {
+          "rows": 2
+        },
+        "embedding_fulltext_search_docsize": {
+          "rows": 0
+        },
+        "embedding_fulltext_search_idx": {
+          "rows": 0
+        },
+        "embedding_metadata": {
+          "rows": 0
+        },
+        "embedding_metadata_array": {
+          "rows": 0
+        },
+        "embeddings": {
+          "rows": 0
+        },
+        "embeddings_queue": {
+          "rows": 0
+        },
+        "embeddings_queue_config": {
+          "rows": 1
+        },
+        "maintenance_log": {
+          "rows": 0
+        },
+        "max_seq_id": {
+          "rows": 0
+        },
+        "migrations": {
+          "rows": 18
+        },
+        "segment_metadata": {
+          "rows": 0
+        },
+        "segments": {
+          "rows": 0
+        },
+        "tenants": {
+          "rows": 1
+        }
+      },
+      "purpose": "벡터 임베딩 저장소 (lookup-rule, rag-recall 등)",
+      "collections_count": 0,
+      "note": "현재 활성 컬렉션 없음 (888건 액세스 대기 · 초기화됨)"
+    },
+    {
+      "name": "improvement.db",
+      "storage": {
+        "path_expression": ".claude/state/improvement/improvement.db",
+        "type": "SQLite 3 (spec-only)",
+        "git_tracked": false,
+        "currently_present": false
+      },
+      "schema_version": 6,
+      "tables_spec": [
+        "meta",
+        "measurements",
+        "improvements",
+        "improvements_fts",
+        "retrieval_log"
+      ],
+      "purpose": "검증된 개선 사항 저장소 (R375 12-05 신규, 아직 미생성)"
+    }
+  ],
+  "event_queues": [
+    {
+      "name": "hook_db_spool",
+      "path_expression": ".claude/state/hook-db-spool.d/",
+      "type": "FIFO event queue (JSON files · 1건 = 1파일)",
+      "max_events": 5000,
+      "event_max_bytes": 65536,
+      "purpose": "훅이 orca.db 쓰기 타임아웃 시 대기 이벤트 보관 (다음 성공 세션에 replay)"
+    }
+  ],
+  "state_files": [
+    {
+      "path": ".claude/state/request-ledger.json",
+      "type": "Request tracking",
+      "purpose": "N/N 완료 게이트 (/Stop 허가)",
+      "git_tracked": false
+    },
+    {
+      "path": ".claude/state/next-actions.md",
+      "type": "Markdown",
+      "purpose": "세션 간 작업 연속성",
+      "git_tracked": false
+    },
+    {
+      "path": ".claude/state/user_style_profile.md",
+      "type": "Markdown",
+      "purpose": "사용자 스타일 프로필 (매 세션 주입)",
+      "git_tracked": false
+    }
+  ],
+  "initialization_points": {
+    "state_db.init_schema": {
+      "file": ".claude/scripts/lib/state_db.py:1330",
+      "idempotent": true,
+      "creates": [
+        "workers",
+        "tasks",
+        "metrics",
+        "quota",
+        "budget",
+        "session",
+        "schema_version"
+      ],
+      "also_creates": [
+        "conversations",
+        "session_summary",
+        "problem_solutions",
+        "file_audit"
+      ]
+    },
+    "improvement_db.init": {
+      "file": ".claude/scripts/lib/improvement_db.py:122",
+      "idempotent": true,
+      "schema_version": 6,
+      "migration_mechanism": "schema_version 행 비교 · 마이그레이션 순차 적용"
+    },
+    "session_history_db.ingest": {
+      "file": ".claude/scripts/session-history-db.py",
+      "command": "--ingest",
+      "tracking": "ingest_state 테이블 (증분)"
+    }
+  },
+  "backup_state": {
+    "orca.db.backup": "unknown",
+    "sessions.db.backup": "unknown",
+    "hook_spool_legacy": {
+      "path": ".claude/state/hook-db-spool.jsonl",
+      "type": "Legacy JSONL (read-only, 이관 대상)"
+    }
+  }
+}
