@@ -49,4 +49,9 @@ case $? in
   2) echo "[$TS] verify-fresh-clone UNKNOWN" >>"$LOG" ;;
   *) echo "[$TS] verify-fresh-clone FAIL" >>"$LOG" ;;
 esac
+# R375 P0-CLI-RECOVERY (12-13): CLI 세션 감시 — 없으면 창 없이 분리 실행 (schtasks 아님 · 단일 인스턴스 · 세션 없으면 10분 뒤 스스로 종료)
+#   끄기: .claude/external-watchdog-disabled (기존 외부 watchdog 과 같은 끄기 표지)
+if [ ! -f "$PROJECT_DIR/.claude/external-watchdog-disabled" ]; then
+  echo "[$TS] cli-sentinel $("$PY" -X utf8 "$PROJECT_DIR/.claude/scripts/external-watchdog.py" --ensure 2>&1 | tail -1)" >>"$LOG"
+fi
 exit 0

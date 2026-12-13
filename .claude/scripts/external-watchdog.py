@@ -158,9 +158,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--once", action="store_true", help="1회 실행 후 종료 (Task Scheduler 권장)")
     parser.add_argument("--loop", action="store_true", help="60초 간격 무한 루프 (디버그)")
+    parser.add_argument("--sessions", action="store_true",
+                        help="R375 P0-CLI-RECOVERY: 이 프로젝트 CLI 세션 감시 (PID 소유권·종료 판정·터미널 복구·재개 준비 · 단일 인스턴스)")
+    parser.add_argument("--ensure", action="store_true", help="세션 감시가 없으면 창 없이 분리 실행 (SessionStart 용)")
     args = parser.parse_args()
 
     root = project_root()
+    if args.sessions or args.ensure:
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+        import cli_sentinel
+        if args.ensure:
+            print(cli_sentinel.ensure_running(root))
+            return 0
+        return cli_sentinel.run_daemon(root)
 
     if args.loop:
         while True:
