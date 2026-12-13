@@ -1308,9 +1308,20 @@ def _sync_cli(op: str, repo: Path) -> int:
                                       timeout=30, creationflags=0x08000000 if os.name == "nt" else 0).stdout.strip()
             except (OSError, subprocess.SubprocessError):
                 head = ""
+            # 13b7130d 2단계: orca.db 해결책(problem_solutions) → 개선 DB (읽기 전용 · 정본 등급 · 검증된 것만 verified)
+            #   종전: ingest_problem_solutions 호출부 0곳 → 해결책이 PC 간에 전달되지 않음 · 세션·파일 원문은 산물 허용 필드 밖 ·
+            #   사용자 경로·비밀이 든 항목은 export 의 _artifact_blocked 가 차단 (fail closed)
+            orca = Path(repo) / ".claude" / "state" / "orca.db"
+            if orca.exists():
+                try:
+                    ing = ingest_problem_solutions(c, orca)
+                except sqlite3.Error as e:
+                    ing = {"error": f"{type(e).__name__}"}     # orca.db 읽기 실패 = 기록만 · 기존 지식 내보내기는 계속
+            else:
+                ing = {"skipped": "orca.db 없음"}
             ex = export_artifacts(c, ob, engine_sha=head, tid=tid)
             st = stage_outbox(ob, repo, tid=tid)
-            res = {"export": ex, "stage": st, "refused": st.get("refused", "")}
+            res = {"ingest": ing, "export": ex, "stage": st, "refused": st.get("refused", "")}
         elif op == "ack":
             res = ack_outbox(ob, repo, tid=tid)
         else:

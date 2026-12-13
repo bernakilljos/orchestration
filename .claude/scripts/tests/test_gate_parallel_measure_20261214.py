@@ -1,12 +1,23 @@
 """R375 회귀 성능 P0 (12-14): 회귀 게이트 병렬 수·직렬 사유 계측.
 실측: pytest-xdist 미설치로 _gate_workers 가 조용히 0(직렬) → 최근 게이트 4회 28~32분 · 결과 파일에 병렬 수 기록 없음 → 안 보였다."""
 import importlib.util
+
+import pytest
 import sys
 from pathlib import Path
 
 LIB = Path(__file__).resolve().parents[1] / "lib"
 sys.path.insert(0, str(LIB))
 import independent_verifier as iv  # noqa: E402
+import repair_sandbox as _sb_pol  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _pin_target(monkeypatch, request):
+    """산식 시험은 목표값을 고정 (운영 정책 값이 바뀌어도 산식 검증이 흔들리지 않게 · 12-14 80→95 상향)."""
+    tgt = getattr(request, "param", None) or 80
+    base = _sb_pol._policy()
+    monkeypatch.setattr(_sb_pol, "_policy", lambda: dict(base, gate_cpu_target_pct=tgt))
 
 
 def _tests(tmp_path, n):
@@ -118,3 +129,19 @@ def test_54dc_high_load_serial_labeled_distinct_from_unknown(tmp_path, monkeypat
     _fake_psutil(monkeypatch, 0, fail=True)
     monkeypatch.setattr(iv.os, "cpu_count", lambda: 1)
     assert iv._gate_workers(tmp_path, ["t"]) == 0 and "측정 불가 기본값" in iv._LAST_GATE_WORKERS["why"]
+
+
+@pytest.mark.parametrize("load,expect", [(0, 11), (14, 9), (61, 4), (95, 0)])
+def test_target_95_raises_workers(monkeypatch, load, expect):
+    """12-14 사용자 «기준도 상향» — 목표 95% 에서 12 스레드: 무부하 11 · 부하 14% → 9 (80% 일 때 7)."""
+    base = _sb_pol._policy()
+    monkeypatch.setattr(_sb_pol, "_policy", lambda: dict(base, gate_cpu_target_pct=95))
+    _fake_psutil(monkeypatch, load, 12)
+    n, why = iv._gate_cpu_budget()
+    assert n == expect and "목표 95%" in why
+
+
+def test_operational_policy_target_is_95():
+    import json
+    p = Path(__file__).resolve().parents[2] / "config" / "sandbox-policy.json"
+    assert json.loads(p.read_text(encoding="utf-8"))["gate_cpu_target_pct"] == 95

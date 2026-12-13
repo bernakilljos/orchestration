@@ -153,3 +153,36 @@ def test_receive_refused_without_allowed_targets(pcs):
     _g("pull", "-q", cwd=B["repo"])
     rc, im = _sync(B, "import", allowed=False)
     assert rc == 1 and "승인 대상" in im["refused"] and _titles(B["db"]) == []      # 승인 대상 없으면 수신 안 함
+
+
+def _orca(repo, rows):
+    d = repo / ".claude" / "state"
+    d.mkdir(parents=True, exist_ok=True)
+    c = sqlite3.connect(str(d / "orca.db"))
+    c.execute("CREATE TABLE problem_solutions (id INTEGER PRIMARY KEY, ts TEXT, session_id TEXT, problem TEXT, category TEXT, "
+              "keywords TEXT, approach TEXT, solution TEXT, files_modified TEXT, commands_run TEXT, verified INTEGER, "
+              "reusable_score REAL, problem_hash TEXT, hit_count INTEGER, last_hit_ts TEXT)")
+    c.executemany("INSERT INTO problem_solutions (session_id, problem, category, approach, solution, files_modified, commands_run, "
+                  "verified) VALUES (?,?,?,?,?,?,?,?)", rows)
+    c.commit()
+    c.close()
+
+
+def test_13b7_export_ingests_orca_solutions_without_session_or_raw_paths(pcs):
+    """2단계: sync export 가 orca.db problem_solutions 를 읽기 전용으로 가져온다 (종전 호출부 0곳) ·
+    산물에 세션 ID·명령 원문·사용자 절대 경로가 실리지 않는다 · orca.db 자체는 Git 에 stage 되지 않는다."""
+    a = pcs["A"]
+    _orca(a["repo"], [("sess-SECRET-1", "빌드 실패 재현", "build", "캐시 삭제", "캐시 폴더 재생성", "src/a.py", "pytest -q", 1),
+                      ("sess-SECRET-2", "경로 문제", "path", "x", "C:\\Users\\someone\\x 수정", "C:\\Users\\someone\\x", "", 1)])
+    rc, out = _sync(a, "export")
+    assert out.get("ingest", {}).get("seen") == 2, out
+    arts = list((a["repo"] / "knowledge").rglob("*.json")) + list(Path(str(a["db"])).parent.joinpath("outbox").glob("*.json"))
+    blob = "".join(p.read_text(encoding="utf-8") for p in arts)
+    assert "sess-SECRET" not in blob and "someone" not in blob and "pytest -q" not in blob
+    staged = _g("status", "--porcelain", cwd=a["repo"])
+    assert "orca.db" not in staged
+
+
+def test_13b7_export_without_orca_db_is_skipped_not_error(pcs):
+    rc, out = _sync(pcs["B"], "export")
+    assert out.get("ingest", {}).get("skipped") == "orca.db 없음"
