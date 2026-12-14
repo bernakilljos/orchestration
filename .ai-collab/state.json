@@ -727,7 +727,7 @@
     ".ai-collab/requests/R354.md": "ebe0383ff95063df29d6d936dc1825f71e17d656",
     ".ai-collab/reviews/R354.md": "a9d3eb202d2a3ae987ee97350da536bbd31675a2",
     ".ai-collab/requests/R375.md": "e7a7950cf47f6891267580489462382034da64c5",
-    ".ai-collab/reviews/R375.md": "2f951545c62b1eab172de83833d4286f907c68f8",
+    ".ai-collab/reviews/R375.md": "9d7771663fa0c7236d089c5acab536b332c165f2",
     ".ai-collab/requests/R369.md": "55db4644307af3e59a1d7c19f20792155db4c746",
     ".ai-collab/requests/R371.md": "cf6c4f46e214a966017941d88699c12ff01c1f06",
     ".ai-collab/requests/R366.md": "fe6c1303780d6f02ca226f78411025aa10ea91f3",
@@ -915,14 +915,6 @@
       "first": "2026-12-13T15:19:52+00:00",
       "wh": "7c43e19bef4aa47a95a1f002a33a52ead09e985e",
       "sid": "e5f9ecf4b408"
-    },
-    ".ai-collab/reviews/R375.md": {
-      "blob": "9d7771663fa0c7236d089c5acab536b332c165f2",
-      "at": "2026-12-14T00:56:22+00:00",
-      "n": 0,
-      "first": "2026-12-14T00:56:22+00:00",
-      "wh": "476c81006b28d1f7a4d7c9596e429701c8414bc7",
-      "sid": "c491599fa998"
     }
   },
   "review_items_done": {
