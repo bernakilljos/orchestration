@@ -11,10 +11,11 @@ defender-test-exclusion.ps1 - Windows Defender real-time scan exclusion for regr
   DEFENDER_EXCL_STATE_DIR (test aid) puts the log and recorded paths elsewhere so tests never touch this PC's records
 
 Paths (single source = gate-isolated.py scan_paths, the same rule the gate uses to place its folders):
-  repo root · <gate worktree base>* (follows ORCH_GATE_WORKTREE; covers snapshot -<tree> and .tmp folders) · <user TEMP>\pytest-of-*
+  <gate worktree base>* (follows ORCH_GATE_WORKTREE; covers snapshot -<tree> and .tmp folders) · <user TEMP>\pytest-of-*
   Need runs as the signed-in user so TEMP / ORCH_GATE_WORKTREE are that user's (an elevated admin account may have a different TEMP).
-  No python -> same rule computed here (repo root · TEMP\orch-gate-* · TEMP\pytest-of-*).
-Narrow-only guard: a path is applied only if it is the repo root, or ends in "<name of 5+ chars>*" under a folder that is not
+  No python -> same rule computed here (TEMP\orch-gate-* · TEMP\pytest-of-*).
+  R375 review bd1da889: approved scope = regression temp folders only. Repo root / whole TEMP are refused (never added).
+Narrow-only guard: a path is applied only if it ends in "<name of 5+ chars>*" under a folder that is not
   a drive root / user profile / Windows / Program Files folder. Anything else is refused and logged.
 Why exclusion, not "turn off": Tamper Protection blocks Set-MpPreference -DisableRealtimeMonitoring; exclusions keep the rest protected.
 Log: <repo>\.claude\logs\defender-exclusion.log · recorded paths: <repo>\.claude\state\defender-scan-paths.json (both per PC, not in git)
@@ -49,12 +50,13 @@ function Get-SotPaths {
       if ($LASTEXITCODE -eq 0 -and $out) { return @((($out | Out-String) | ConvertFrom-Json)) }
     } catch { }
   }
-  return @($Kit, (Join-Path $Tmp 'orch-gate-*'), (Join-Path $Tmp 'pytest-of-*'))
+  return @((Join-Path $Tmp 'orch-gate-*'), (Join-Path $Tmp 'pytest-of-*'))
 }
 
 function Test-Narrow([string]$p) {
   if (-not $p -or -not [IO.Path]::IsPathRooted($p)) { return $false }
-  if ($p.TrimEnd('\') -ieq $Kit.TrimEnd('\')) { return $true }
+  # R375 리뷰 bd1da889: 저장소 루트 전체는 승인 범위 밖 (회귀 시험 전용 임시 폴더만) -> 거부
+  if ($p.TrimEnd('\') -ieq $Kit.TrimEnd('\')) { return $false }
   if (-not $p.EndsWith('*') -or $p.Substring(0, $p.Length - 1).Contains('*')) { return $false }
   $leaf = Split-Path $p -Leaf
   $parent = (Split-Path $p -Parent).TrimEnd('\')

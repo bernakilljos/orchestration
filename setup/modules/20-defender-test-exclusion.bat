@@ -1,7 +1,9 @@
 @echo off
 REM 20-defender-test-exclusion.bat
 REM R824 (2026-12-14): Windows Defender real-time scan exclusion for regression tests only
-REM   paths = kit root + %TEMP%\orch-gate-* + %TEMP%\pytest-of-*  (computed in the ps1 - no hard-coded user/drive)
+REM   paths = %TEMP%\orch-gate-* + %TEMP%\pytest-of-*  (computed in the ps1 - no hard-coded user/drive · repo root / whole TEMP refused)
+REM   R375 review bd1da889: security setting change needs separate user approval -> runs only when
+REM   %USERPROFILE%\.claude\DEFENDER-TEST-EXCLUSION-APPROVED exists (UAC itself is not approval). Not in the install order.
 REM   needs admin: one UAC prompt per PC. Undo: powershell -File .claude\scripts\defender-test-exclusion.ps1 -Action Remove (admin)
 REM   opt-out: %USERPROFILE%\.claude\NO-DEFENDER-EXCLUSION
 REM Dynamic: asks for UAC only when needed (ps1 -Action Need, no admin):
@@ -17,6 +19,10 @@ set "PS1=%TARGET%\.claude\scripts\defender-test-exclusion.ps1"
 
 if not exist "%PS1%" (
   echo   [20] script missing: %PS1% -- skip
+  exit /b 0
+)
+if not exist "%USERPROFILE%\.claude\DEFENDER-TEST-EXCLUSION-APPROVED" (
+  echo   [20] not approved on this PC ^(DEFENDER-TEST-EXCLUSION-APPROVED missing^) -- skip, no UAC
   exit /b 0
 )
 if exist "%USERPROFILE%\.claude\NO-DEFENDER-EXCLUSION" (

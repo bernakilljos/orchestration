@@ -1591,6 +1591,7 @@
         · .claude/scripts/defender-test-exclusion.ps1 -Action Need|Add|Remove|Status (경로 정본 = gate-isolated.py --scan-paths · PC 마다 동적)
         · 필요할 때만 UAC 1회 · Defender 비활성·이미 적용 PC 는 창 없이 건너뜀 · 넓은 경로 거부 · 로그 .claude/logs/defender-exclusion.log
         · 효과는 워커 수 고정 동일 조건 실측 뒤 설치 순서 연결 (현재 미연결)
+        · 범위 축소 (R375 리뷰 bd1da889): 제외 후보 = 게이트 격리 폴더* · TEMP\pytest-of-* 만 (저장소 전체·TEMP 전체 거부) · 보안 설정 변경이라 %USERPROFILE%\.claude\DEFENDER-TEST-EXCLUSION-APPROVED 표식(사용자 별도 승인)이 없으면 UAC 없이 건너뜀 · UAC 창은 승인이 아님 · 이미 적용된 넓은 제외 제거도 소유권 확인 + 별도 승인 뒤
       - 14 회귀 게이트 환경 변수 격리 (2026-12-14 R824): 게이트 범위 변수(ORCH_GATE_HISTORY_DIR·ORCH_GATE_WORKTREE·REGRESSION_GATE_TIMEOUT_SEC)는
         시험 자식에 넘기지 않음(independent_verifier._strip_gate_scope) · 운영자 조정 변수(ORCA_GATE_WORKERS 등 GATE_OPERATOR_ENV)는
         시험마다 conftest 가 제거 → 셸·게이트 설정이 시험 결과를 바꾸지 않음 · ORCA_GATE_TIMING_TESTS·ORCHESTRATION_ROOT·TEMP 는 보존

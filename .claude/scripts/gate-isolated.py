@@ -65,8 +65,9 @@ def scan_paths(repo: Path) -> list[str]:
     """R824 (12-14): 회귀 시험이 파일을 만드는 곳 = 백신 실시간 검사 제외 후보의 정본 (defender-test-exclusion.ps1 이 이 값을 그대로 씀).
     ① 저장소 ② 게이트 격리 폴더 «기본 경로*» — worktree_path 와 같은 규칙이라 ORCH_GATE_WORKTREE 로 옮겨도 따라감 ·
        «*» 하나로 스냅샷 폴더(-<트리>)·임시 폴더(.tmp · _isolation_env 의 TEMP)까지 덮음
-    ③ 게이트 밖 pytest 임시 폴더 (현재 사용자 TEMP\\pytest-of-*). 드라이브·사용자 폴더 같은 넓은 경로는 만들지 않는다."""
-    return [str(repo.resolve()), f"{worktree_path(repo)}*", str(Path(tempfile.gettempdir()) / "pytest-of-*")]
+    ③ 게이트 밖 pytest 임시 폴더 (현재 사용자 TEMP\\pytest-of-*). 드라이브·사용자 폴더 같은 넓은 경로는 만들지 않는다.
+    R375 리뷰 bd1da889: 승인 범위 = 회귀 시험 전용 임시 폴더만 · 저장소 전체·TEMP 전체 제외 금지 → ① 저장소 제거 (②③ 만)."""
+    return [f"{worktree_path(repo)}*", str(Path(tempfile.gettempdir()) / "pytest-of-*")]
 
 
 def env_key() -> str | None:
