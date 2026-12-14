@@ -121,6 +121,8 @@ def fingerprint(scope: str, cls: str, text: str = "") -> str:
 _MAX_ENTRIES = 200
 LOCK_WAIT_S = 1.0      # 상태 잠금 대기 상한 (훅·상태줄 경로라 짧게 · 넘기면 기록 안 함 = unrecorded)
 UNRECORDED = "unrecorded"
+PROBE_LEASE_FACTOR = 10   # 살아 있는 탐침 소유자 보호 기간 = cooldown × 10 (최소 PROBE_LEASE_MIN_S) · 넘으면 멈춘 탐침으로 보고 넘겨받음
+PROBE_LEASE_MIN_S = 600.0
 
 
 def _pl():
@@ -272,12 +274,30 @@ class FailureCircuit:
 
     def claim_probe(self, scope: str, cooldown_s: float = 60.0) -> Optional[str]:
         """띄우기 전 확인 + 반열림 탐침 소유권 (잠금 안에서 원자적으로).
-        → 차단 중이거나 다른 살아 있는 프로세스가 탐침 중인 지문 = 그 지문 (호출자는 띄우지 않음) · 아니면 None.
-        대기가 끝난 차단 지문은 이 프로세스가 탐침을 «소유» 하고 None (동시 프로세스 중 1개만 탐침 · 791c 검토).
-        탐침 소유자가 죽었거나(pid·시작 시각) 대기 시간보다 오래 끝나지 않으면 다음 프로세스가 넘겨받는다.
-        잠금 실패(unrecorded) = 보수적으로 «차단» 쪽 (그 범위에 차단 기록이 있을 때만) — 상태가 없으면 None."""
+        → 차단 중이거나 탐침이 진행 중인 지문 = 그 지문 (호출자는 띄우지 않음) · 아니면 None.
+        대기가 끝난 차단 지문은 이 호출이 탐침을 «소유» 하고 None (동시 프로세스 중 1개만 탐침 · 791c 검토).
+
+        R375 791c 재판정(217dfdfd) 반례 4건 보완:
+        ① 같은 PID 재진입 — 종전엔 자기 PID 탐침을 무시하고 다시 None(두 번째 탐침) → 같은 PID 도 «탐침 중» 으로 본다
+        ② 살아 있는 소유자 — 종전엔 cooldown 만 지나면 넘겨받아 중복 실행 → 살아 있으면 PROBE_LEASE_FACTOR×cooldown(최소 600초) 까지 유지
+        ③ 시작 시각 조회 UNKNOWN — 종전엔 None ≠ 기록값 이라 «다른 프로세스» 로 보고 넘겨받음 → 판정 불가 = 살아 있는 것으로 (보수)
+        ④ 잠금 실패 — 종전엔 생성 시점의 낡은(또는 빈) self.state 로 판정해 None(띄움) 가능 → 잠금 없이 파일을 다시 읽어
+           그 범위에 차단 기록(대기 중·대기 끝 모두)이 있으면 차단 · 기록이 없을 때만 None
+        탐침마다 세대 번호(gen)를 올려 남긴다 — 넘겨받은 기록과 원래 소유자를 구분 (증거·관측용)."""
         pre = scope + "|"
         pl = _pl()
+
+        def _alive(pr) -> bool:
+            try:
+                pid = int(pr.get("pid"))
+            except (TypeError, ValueError):
+                return False
+            if pl.pid_state(pid) == pl.DEAD:
+                return False
+            if not pr.get("start"):
+                return True
+            cur = pl.proc_start(pid)
+            return cur is None or cur == pr.get("start")          # ③ 조회 불가 = 살아 있는 것으로
 
         def _do():
             now = self._now()
@@ -287,20 +307,21 @@ class FailureCircuit:
                 if now - float(e.get("opened_at", 0)) < self._cooldown(e, cooldown_s):
                     return fp                                       # 대기 중
                 pr = e.get("probe") or {}
-                if pr and pr.get("pid") != os.getpid() and now - float(pr.get("at", 0)) < max(cooldown_s, 1.0):
-                    st = pl.pid_state(pr.get("pid"))
-                    same = not pr.get("start") or pl.proc_start(int(pr["pid"])) == pr.get("start")
-                    if st != pl.DEAD and same:
-                        return fp                                   # 다른 살아 있는(또는 확인 불가) 프로세스가 탐침 중
-                e["probe"] = {"pid": os.getpid(), "start": pl.proc_start(os.getpid()), "at": now}
+                lease = max(PROBE_LEASE_FACTOR * max(cooldown_s, 1.0), PROBE_LEASE_MIN_S)
+                if pr and now - float(pr.get("at", 0)) < lease and _alive(pr):
+                    return fp                                       # ①② 탐침 진행 중 (같은 PID 포함)
+                gen = int(pr.get("gen", 0) or 0) + 1 if pr else int(e.get("probe_gen", 0) or 0) + 1
+                e["probe"] = {"pid": os.getpid(), "start": pl.proc_start(os.getpid()), "at": now, "gen": gen}
+                e["probe_gen"] = gen
                 self._save()
-                return None                                         # 이 프로세스가 탐침
+                return None                                         # 이 호출이 탐침
             return None
         sentinel = object()
         r = self._locked(_do, sentinel)
-        if r is sentinel:
-            return self.open_scope(scope, cooldown_s) or next(
-                (fp for fp, e in self.state.items() if fp.startswith(pre) and e.get("action") == "circuit_open"), None)
+        if r is sentinel:                                           # ④ 잠금 실패 — 최신 파일로 보수 판정
+            self._load()
+            return next((fp for fp, e in self.state.items()
+                         if fp.startswith(pre) and e.get("action") == "circuit_open"), None)
         return r
 
     def get_summary_line(self, fingerprint: str, failure_class: str, count: int) -> str:

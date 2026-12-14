@@ -135,3 +135,126 @@ def test_history_keeps_full_only_when_same_tree_result_is_overwritten(tmp_path, 
     iv._gate_history_append(tmp_path, {"tree": "same", "status": "blocked",
                                        "full_only_failures": ["tests/test_p.py::test_perf"]})
     assert iv.timing_sensitive_tests(tmp_path) == ["tests/test_p.py::test_perf"]
+
+
+# ---- R824 12-14 독립 판정 보완 (67b0f473): 단일 마감 · 격리 유효성 · 동적 재분류 · 이력 보존 위치 ----
+
+def _hist_at(d: Path, name: str, full_only, at: float, tree: str = None):
+    d.mkdir(parents=True, exist_ok=True)
+    (d / f"regression-gate.{name}.json").write_text(
+        json.dumps({"tree": tree or name, "at": at, "full_only_failures": full_only}), encoding="utf-8")
+
+
+def test_old_evidence_expires_outside_window_and_is_relearned_on_recurrence(tmp_path, monkeypatch):
+    st = tmp_path / ".claude" / "state"
+    monkeypatch.setenv("ORCH_GATE_HISTORY_DIR", str(st))
+    (tmp_path / ".claude" / "config").mkdir(parents=True)
+    (tmp_path / ".claude" / "config" / "sandbox-policy.json").write_text('{"gate_timing_learn_window_runs": 5}', encoding="utf-8")
+    _hist_at(st, "r0", ["tests/test_old.py::test_x"], at=1000)
+    for i in range(1, 6):
+        _hist_at(st, f"r{i}", [], at=1000 + i)                    # 그 뒤 5회 = 창 밖으로 밀려남
+    assert iv.timing_sensitive_tests(tmp_path) == []
+    assert iv.TIMING_LEARN_LAST["expired"] == ["tests/test_old.py::test_x"]
+    assert iv.TIMING_LEARN_LAST["class"] == "full_only_unclassified"   # 전부 시간 민감이라 가정 X
+    _hist_at(st, "r6", ["tests/test_old.py::test_x"], at=1006)    # 재발 → 재학습
+    assert iv.timing_sensitive_tests(tmp_path) == ["tests/test_old.py::test_x"]
+
+
+def test_test_file_changed_after_evidence_releases_learning(tmp_path, monkeypatch):
+    import subprocess
+    repo = tmp_path / "repo"
+    (repo / "tests").mkdir(parents=True)
+    (repo / "tests" / "test_c.py").write_text("def test_c():\n    pass\n", encoding="utf-8")
+    (repo / "tests" / "test_k.py").write_text("def test_k():\n    pass\n", encoding="utf-8")
+    g = ["git", "-C", str(repo), "-c", "user.email=t@t", "-c", "user.name=t", "-c", "commit.gpgsign=false"]
+    subprocess.run(g[:3] + ["init", "-q"], check=True)
+    env = dict(os.environ, GIT_COMMITTER_DATE="2026-01-01T00:00:00+00:00", GIT_AUTHOR_DATE="2026-01-01T00:00:00+00:00")
+    subprocess.run(g + ["add", "-A"], check=True)
+    subprocess.run(g + ["commit", "-qm", "a"], check=True, env=env)
+    st = repo / ".claude" / "state"
+    monkeypatch.setenv("ORCH_GATE_HISTORY_DIR", str(st))
+    t_ev = 1780000000                                            # 2026-05 근거 시각
+    _hist_at(st, "e", ["tests/test_c.py::test_c", "tests/test_k.py::test_k"], at=t_ev)
+    (repo / "tests" / "test_c.py").write_text("def test_c():\n    assert 1\n", encoding="utf-8")
+    env2 = dict(os.environ, GIT_COMMITTER_DATE="2026-06-01T00:00:00+00:00", GIT_AUTHOR_DATE="2026-06-01T00:00:00+00:00")
+    subprocess.run(g + ["commit", "-qam", "b"], check=True, env=env2)
+    assert iv.timing_sensitive_tests(repo) == ["tests/test_k.py::test_k"]   # 근거 뒤 바뀐 test_c 는 해제 · 그대로인 test_k 유지
+    assert iv.TIMING_LEARN_LAST["released_changed"] == ["tests/test_c.py::test_c"]
+
+
+def test_history_from_isolated_worktree_lands_in_main_logs(tmp_path, monkeypatch):
+    """격리 worktree(cwd) 는 끝나면 지워진다 — 이력은 메인(ORCH_GATE_HISTORY_DIR 의 상위 logs)에 (12-14 실측: 12-11 뒤 이력 0행)."""
+    main_state = tmp_path / "main" / ".claude" / "state"
+    main_state.mkdir(parents=True)
+    wt = tmp_path / "wt"
+    wt.mkdir()
+    monkeypatch.setenv("ORCH_GATE_HISTORY_DIR", str(main_state))
+    iv._gate_history_append(wt, {"tree": "t1", "at": 5, "status": "pass", "full_only_failures": ["tests/a.py::test_a"]})
+    assert (tmp_path / "main" / ".claude" / "logs" / "regression-gate-history.jsonl").is_file()
+    assert not (wt / ".claude" / "logs").exists()
+    assert iv.timing_sensitive_tests(wt) == ["tests/a.py::test_a"]
+
+
+def test_isolation_verdict_yes_no_unknown_follows_policy(tmp_path):
+    q = {"others": 0, "cpu_pct": 10.0}
+    assert iv._isolation_verdict(tmp_path, q, q)["valid"] == "yes"
+    assert iv._isolation_verdict(tmp_path, q, {"others": 1, "cpu_pct": 10.0})["valid"] == "no"     # 다른 게이트 예약
+    assert iv._isolation_verdict(tmp_path, q, {"others": 0, "cpu_pct": 70.0})["valid"] == "no"     # 기본 상한 50
+    assert iv._isolation_verdict(tmp_path, {"others": None, "cpu_pct": 10.0}, q)["valid"] == "UNKNOWN"
+    (tmp_path / ".claude" / "config").mkdir(parents=True)
+    (tmp_path / ".claude" / "config" / "sandbox-policy.json").write_text('{"gate_timing_quiet_cpu_pct": 80}', encoding="utf-8")
+    assert iv._isolation_verdict(tmp_path, q, {"others": 0, "cpu_pct": 70.0})["valid"] == "yes"    # 정책 값 따름
+
+
+def test_budget_exhausted_after_parallel_stage_skips_serial_as_error(tmp_path, monkeypatch):
+    """종전 left=max(60, …) 는 예산을 다 쓴 뒤에도 60초 더 실행 — 단일 마감이면 직렬 단계 미실행 · rc 3 (통과로 숨기지 않음)."""
+    import time as _t
+    monkeypatch.setattr(iv, "_timing_candidates", lambda cwd, tests: ["tests/test_t.py::test_t"])
+    calls = []
+
+    def fake(cwd, tests, timeout, nopyc=False, mark="", extra_env=None, serial=False, deadline=None):
+        calls.append((mark, serial))
+        _t.sleep(1.2)                                            # 병렬 단계가 예산(1초)을 다 씀
+        return set(), "5 passed", 0
+    monkeypatch.setattr(iv, "_pytest_run", fake)
+    fails, summary, rc = iv._pytest_failures(tmp_path, ["tests"], 1)
+    assert calls == [("not timing", False)] and rc == 3 and "예산 소진" in summary
+    assert iv._LAST_GATE_WORKERS["timing_isolated"]["isolation"]["valid"] == "UNKNOWN"
+
+
+def test_pytest_run_counts_admission_wait_in_deadline(tmp_path, monkeypatch):
+    import time as _t
+    released = []
+    monkeypatch.setattr(iv, "_gate_admit_and_reserve", lambda cwd, tests: (_t.sleep(0.3), 0)[1])   # 예약 대기 중 마감 지남
+    monkeypatch.setattr(iv, "_gate_release", lambda: released.append(1))
+    monkeypatch.setattr(iv, "_run_with_peak", lambda *a, **k: pytest.fail("마감 뒤 실행하면 안 됨"))
+    fails, summary, rc = iv._pytest_run(tmp_path, ["tests"], None, deadline=_t.monotonic() + 0.1)
+    assert rc == 3 and "예산 소진" in summary and released == [1]
+
+
+def test_learned_run_reports_isolation_validity(tmp_path, gate_env):
+    p = _project(tmp_path, _XDIST_ONLY_FAIL)
+    _hist(gate_env, "prev", ["tests/test_timing.py::test_sensitive"])
+    fails, summary, rc = iv._pytest_failures(p, ["tests"], 300)
+    assert rc == 0 and "격리 유효성 " in summary
+    assert iv._LAST_GATE_WORKERS["timing_isolated"]["isolation"]["valid"] in ("yes", "no", "UNKNOWN")
+
+
+def test_gate_scope_env_not_leaked_to_test_children(tmp_path, monkeypatch):
+    """게이트 9b43597a 신규 실패(test_i15) 원인: ORCH_GATE_HISTORY_DIR 이 시험 자식에 새어 시험 안 임시 게이트가 메인 logs 에 이력을 씀.
+    시험 자식 env 에는 게이트 범위 변수가 없어야 한다 (게이트 프로세스 자신의 환경은 그대로)."""
+    monkeypatch.setenv("ORCH_GATE_HISTORY_DIR", str(tmp_path / "main_state"))
+    monkeypatch.setenv("ORCH_GATE_WORKTREE", str(tmp_path / "wt"))
+    seen = {}
+
+    def fake_run(cmd, cwd, timeout, env):
+        seen.update(env)
+        import subprocess
+        return subprocess.CompletedProcess(cmd, 0, "1 passed in 0.01s\n", "")
+    monkeypatch.setattr(iv, "_run_with_peak", fake_run)
+    monkeypatch.setattr(iv, "_gate_admit_and_reserve", lambda cwd, tests: 0)
+    iv._pytest_run(tmp_path, ["tests/test_x.py"], 30)
+    assert seen and not any(k in seen for k in iv.GATE_SCOPE_ENV)
+    assert os.environ["ORCH_GATE_HISTORY_DIR"] == str(tmp_path / "main_state")   # 게이트 자신은 유지
+    for site in (iv._strip_gate_scope({"ORCH_GATE_HISTORY_DIR": "x", "A": "1"}),):
+        assert site == {"A": "1"}

@@ -1028,6 +1028,13 @@ def _parent_ident(dst: Path, root: Path):
 
 def _write_atomic(dst: Path, data: bytes = None, src: Path = None, expect: bytes = None, guard=None,
                   expect_absent: bool = False, target_root: Path = None, root: Path = None) -> None:
+    """_write_atomic_raw + 되돌리기 원장에 «이 실행이 쓴 내용» 해시 기록 (df85 12-14 · 되돌릴 때 외부 변경 구분)."""
+    _write_atomic_raw(dst, data, src, expect, guard, expect_absent, target_root, root)
+    _txn_done(dst)
+
+
+def _write_atomic_raw(dst: Path, data: bytes = None, src: Path = None, expect: bytes = None, guard=None,
+                      expect_absent: bool = False, target_root: Path = None, root: Path = None) -> None:
     """대상 파일을 원자적으로 교체 (임시 파일 → os.replace) · expect 를 주면 쓰기 직전 대상이 그 내용인지 다시 확인.
     R375 7차 검토: 백업 검증 뒤 실제 덮어쓰기 전에 대상이 바뀌는 경합 · 쓰는 도중 끊기면 반쯤 쓴 파일이 남던 것.
     47차: root(없으면 target_root) = 승인된 쓰기 루트 — 시작 때와 교체 직전 두 번 부모 신원 검증 (파일·설정·프로필 모든 쓰기 공통)."""
@@ -1471,8 +1478,44 @@ def _envf(name: str, default: float) -> float:
         return default
 
 
+_TXN_DIR = None                         # df85 12-14: 영속 되돌리기 저널 폴더 (<대상>/.claude/state/kit-merge-txn/<run_id>) · None = 메모리만
+_TXN_SEQ = 0
+
+
+def _sha(b) -> str:
+    import hashlib
+    return "" if b is None else hashlib.sha256(b).hexdigest()
+
+
+def _fsync_write(path: Path, data: bytes) -> None:
+    with open(path, "wb") as f:
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
+
+
+def _txn_journal_line(rec: dict) -> None:
+    """저널 한 줄 추가 + fsync — 쓰기 전에 먼저 디스크에 남긴다 (강제 종료돼도 다음 실행이 복구)."""
+    if _TXN_DIR is None:
+        return
+    with open(_TXN_DIR / "journal.jsonl", "ab") as f:
+        f.write((json.dumps(rec, ensure_ascii=False) + "\n").encode("utf-8"))
+        f.flush()
+        os.fsync(f.fileno())
+
+
+def _dir_ident(par: Path):
+    try:
+        st = os.stat(par)
+        return [st.st_dev, st.st_ino, os.path.normcase(os.path.realpath(str(par)))]
+    except OSError:
+        return None
+
+
 def _txn_note(path) -> None:
-    """쓰기 직전 원본 바이트 기록 (경로당 첫 번째만 = 이 실행 전 상태) · 원본을 못 읽으면 되돌림 보장 불가 → 쓰지 않음."""
+    """쓰기 직전 원본 바이트 기록 (경로당 첫 번째만 = 이 실행 전 상태) · 원본을 못 읽으면 되돌림 보장 불가 → 쓰지 않음.
+    df85 12-14: 메모리만이 아니라 저널(원본 바이트 파일 + journal.jsonl)에 fsync 로 먼저 남긴다 — 저널을 못 쓰면 대상도 쓰지 않음."""
+    global _TXN_SEQ
     if _TXN is None:
         return
     path = Path(path)
@@ -1485,23 +1528,66 @@ def _txn_note(path) -> None:
         prior = None
     except OSError as e:
         raise _TargetChanged(str(path), f"되돌리기용 원본을 읽지 못함 ({type(e).__name__}) — 쓰지 않음", "unsafe-held")
-    _TXN[key] = (path, prior)
-
-
-def _txn_rollback() -> tuple:
-    """원장 역순으로 실행 전 바이트 복원 (없던 파일은 삭제) · 복원 후 다시 읽어 바이트 대조 → (정확 일치 여부, 설명)."""
-    import uuid
-    ents = list((_TXN or {}).values())
-    if not ents:
-        return True, "되돌릴 쓰기 없음"
-    bad = []
-    for path, prior in reversed(ents):
+    _TXN_SEQ += 1
+    ent = {"i": _TXN_SEQ, "path": str(path), "prior_sha": _sha(prior), "absent": prior is None,
+           "parent": _dir_ident(path.parent), "post_sha": None}
+    if _TXN_DIR is not None:
         try:
+            if prior is not None:
+                _fsync_write(_TXN_DIR / f"{_TXN_SEQ:06d}.prior", prior)
+            _txn_journal_line({"op": "note", **ent})
+        except OSError as e:
+            raise _TargetChanged(str(path), f"되돌리기 저널 기록 실패 ({type(e).__name__}) — 쓰지 않음", "unsafe-held")
+    _TXN[key] = (path, prior, ent)
+
+
+def _txn_done(path) -> None:
+    """쓰기 성공 직후 이 실행이 쓴 내용의 해시 기록 — 되돌릴 때 현재 내용이 이것(또는 원본)이 아니면 외부 변경으로 보고 덮지 않음."""
+    if _TXN is None:
+        return
+    key = os.path.normcase(os.path.abspath(str(path)))
+    if key not in _TXN:
+        return
+    _p, _prior, ent = _TXN[key]
+    try:
+        ent["post_sha"] = _sha(Path(path).read_bytes())
+    except OSError:
+        ent["post_sha"] = None
+    try:
+        _txn_journal_line({"op": "done", "i": ent["i"], "post_sha": ent["post_sha"]})
+    except OSError:
+        pass                                             # 저널 실패 = post 미상 → 되돌릴 때 보수적(원본·미상 구분 못 하면 덮지 않음)
+
+
+def _txn_restore(ents) -> tuple:
+    """ents = [(경로, 원본 바이트|None, ent)] 역순 복원 — 외부 변경·부모 교체면 그 파일은 건드리지 않고 충돌로 보고.
+    현재 = 원본 → 할 일 없음 · 현재 = 이 실행이 쓴 내용(post_sha) → 원본으로 · 그 밖(외부 수정·post 미상) → 보존(conflict)."""
+    import uuid
+    bad, conflict, done = [], [], 0
+    for path, prior, ent in reversed(ents):
+        path = Path(path)
+        try:
+            if ent.get("parent") and _dir_ident(path.parent) not in (None, ent["parent"]):
+                conflict.append(f"{path} (부모 폴더 교체·정션)")
+                continue
+            try:
+                cur = path.read_bytes() if not os.path.islink(path) else None
+                exists = os.path.lexists(path)
+            except FileNotFoundError:
+                cur, exists = None, False
+            cur_sha = _sha(cur) if exists else ""
+            if (prior is None and not exists) or (prior is not None and exists and cur == prior):
+                done += 1
+                continue                                 # 이미 원본 상태 (쓰기 전에 끊김 등)
+            if not ent.get("post_sha") or cur_sha != ent["post_sha"]:
+                conflict.append(f"{path} (이 실행 뒤 외부에서 바뀜 — 보존)")
+                continue
             if prior is None:
-                if os.path.lexists(path):
-                    os.unlink(path)
+                os.unlink(path)
                 if os.path.lexists(path):
                     bad.append(str(path))
+                else:
+                    done += 1
                 continue
             tmp = path.with_name(f".{path.name}.kit-merge-rb.{os.getpid()}.{uuid.uuid4().hex[:12]}.tmp")
             try:
@@ -1509,17 +1595,101 @@ def _txn_rollback() -> tuple:
                     f.write(prior)
                     f.flush()
                     os.fsync(f.fileno())
+                if _sha(path.read_bytes()) != ent["post_sha"]:     # 교체 직전 재확인 (그 사이 외부 수정)
+                    conflict.append(f"{path} (복원 직전 외부에서 바뀜 — 보존)")
+                    continue
                 os.replace(tmp, path)
             finally:
                 if os.path.lexists(tmp):
                     os.unlink(tmp)
             if path.read_bytes() != prior:
                 bad.append(str(path))
+            else:
+                done += 1
         except OSError as e:
             bad.append(f"{path} ({type(e).__name__})")
+    msg = f"되돌림 {done}/{len(ents)}"
+    if conflict:
+        msg += f" · 외부 변경 보존 {len(conflict)}: " + ", ".join(conflict[:5])
     if bad:
-        return False, f"되돌림 실패 {len(bad)}/{len(ents)}: " + ", ".join(bad[:5])
-    return True, f"되돌림 {len(ents)}개 · 실행 전 바이트와 일치"
+        msg += f" · 실패 {len(bad)}: " + ", ".join(bad[:5])
+    return not bad and not conflict, msg
+
+
+def _txn_rollback() -> tuple:
+    """원장 역순으로 실행 전 바이트 복원 (없던 파일은 삭제) · 복원 후 다시 읽어 바이트 대조 → (정확 일치 여부, 설명)."""
+    ents = list((_TXN or {}).values())
+    if not ents:
+        return True, "되돌릴 쓰기 없음"
+    ok, msg = _txn_restore(ents)
+    return ok, (msg + " · 실행 전 바이트와 일치") if ok else msg
+
+
+def _txn_root(target: Path) -> Path:
+    return Path(target) / ".claude" / "state" / "kit-merge-txn"
+
+
+def _txn_load(jdir: Path) -> list:
+    ents, by = [], {}
+    try:
+        lines = (jdir / "journal.jsonl").read_bytes().decode("utf-8", "replace").splitlines()
+    except OSError:
+        return []
+    for ln in lines:
+        try:
+            r = json.loads(ln)
+        except ValueError:
+            continue                                     # 끊긴 마지막 줄 (강제 종료) — 그 쓰기는 시작 전
+        if r.get("op") == "note":
+            prior = None
+            if not r.get("absent"):
+                try:
+                    prior = (jdir / f"{int(r['i']):06d}.prior").read_bytes()
+                except OSError:
+                    continue                             # 원본 사본 없음 = 저널 줄보다 먼저 쓰므로 줄이 있으면 사본도 있음
+                if _sha(prior) != r.get("prior_sha"):
+                    continue
+            ent = {k: r.get(k) for k in ("i", "path", "prior_sha", "absent", "parent", "post_sha")}
+            by[r["i"]] = ent
+            ents.append((r["path"], prior, ent))
+        elif r.get("op") == "done" and r.get("i") in by:
+            by[r["i"]]["post_sha"] = r.get("post_sha")
+    return ents
+
+
+def _txn_recover(target: Path) -> str:
+    """대상 잠금을 쥔 뒤 호출 — 남은 저널(강제 종료된 이전 실행) 을 외부 변경 보존 규칙으로 되돌리고 정리.
+    완전히 되돌리지 못한 저널은 지우지 않는다 (다음 실행·사람이 다시 볼 수 있게)."""
+    root = _txn_root(target)
+    if not root.is_dir():
+        return ""
+    notes = []
+    for jdir in sorted(d for d in root.iterdir() if d.is_dir()):
+        ents = _txn_load(jdir)
+        ok, msg = _txn_restore(ents) if ents else (True, "기록 없음")
+        notes.append(f"{jdir.name[:8]}: {msg}")
+        if ok:
+            shutil.rmtree(jdir, ignore_errors=True)
+    return " · ".join(notes)
+
+
+def _txn_begin(target: Path, run_id: str) -> None:
+    global _TXN_DIR, _TXN_SEQ
+    _TXN_SEQ = 0
+    d = _txn_root(target) / run_id
+    d.mkdir(parents=True, exist_ok=False)
+    _TXN_DIR = d
+
+
+def _txn_end(clear: bool) -> None:
+    global _TXN_DIR
+    if _TXN_DIR is not None and clear:
+        shutil.rmtree(_TXN_DIR, ignore_errors=True)
+        try:
+            _TXN_DIR.parent.rmdir()                      # 빈 경우만
+        except OSError:
+            pass
+    _TXN_DIR = None
 
 
 def _is_transient(e: BaseException) -> bool:
@@ -1991,12 +2161,27 @@ def _merge_one(target: Path, apply: bool, only: set, force: bool) -> int:
     _PIN_CUR = pin
     _TXN = {} if apply else None
     rc, status, reason, retry = 2, "failed", "", False
+    txn_clear = True
+    if apply:
+        # df85 12-14: 강제 종료로 남은 이전 실행의 저널 → 외부 변경 보존 규칙으로 먼저 복구 · 이번 실행 저널 시작
+        rec = _txn_recover(target)
+        if rec:
+            print(f"  ⚠ 중단된 이전 전파의 되돌리기 저널 복구 — {rec}")
+        try:
+            _txn_begin(target, uuid.uuid4().hex)
+        except OSError as e:
+            why = f"되돌리기 저널을 만들지 못함 ({type(e).__name__}) — 대상 변경 없음"
+            print(f"=== merge-to-target [보류] {target} — {why}", file=sys.stderr)
+            _TXN, _PIN_CUR = None, ""
+            _emit_result(target, "failed", 2, why, retryable=True, head=pin)
+            return 2
     try:
         rc = _merge_one_body(target, apply, only, force)
         status = {0: "ok", 1: "partial"}.get(rc, "failed")
         return rc
     except BaseException as e:
         ok, detail = _txn_rollback()
+        txn_clear = ok
         status, retry, rc = ("rolled_back" if ok else "rollback_failed"), _is_transient(e), 2
         reason = f"{type(e).__name__}: {e}"[:300] + f" · {detail}"
         print(f"[오류] 대상 전파 중 예외 — {reason}" + (" · 일시 오류(재시도 가능)" if retry else ""), file=sys.stderr)
@@ -2004,6 +2189,7 @@ def _merge_one(target: Path, apply: bool, only: set, force: bool) -> int:
             raise
         return 2
     finally:
+        _txn_end(txn_clear)
         _TXN, _PIN_CUR = None, ""
         if _SNAP_CUR is not None:
             _SNAP_CUR.close()
@@ -2021,6 +2207,14 @@ def _merge_one(target: Path, apply: bool, only: set, force: bool) -> int:
 
 
 def _atomic_json(path: Path, obj, root: Path = None) -> bool:
+    """_atomic_json_raw + 되돌리기 원장 쓰기 후 해시 (원장에 없는 경로 = 대상 상태 기록 등은 무시)."""
+    ok = _atomic_json_raw(path, obj, root)
+    if ok:
+        _txn_done(path)
+    return ok
+
+
+def _atomic_json_raw(path: Path, obj, root: Path = None) -> bool:
     """내구 기록 — 임시 파일 + fsync + os.replace (중간에 끊겨도 반쯤 쓴 파일 없음) · 실패 = False (호출부가 rc 2).
     47차: ⓐ 임시 이름 = PID + 무작위 · 배타 생성("x" = O_EXCL · 같은 PID 재사용·동시 실행 충돌 시 남의 임시 파일을 덮지 않음)
     ⓑ root 를 주면 부모가 실제로 그 안일 때만 (state 정션 = 쓰지 않음) ⓒ POSIX 는 폴더도 fsync (교체 내구) · Windows 는 폴더 fsync 미지원 —

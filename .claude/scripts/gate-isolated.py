@@ -61,6 +61,14 @@ def worktree_path(repo: Path, tree: str | None = None) -> Path:
     return Path(f"{base}-{tree[:12]}") if tree else Path(base)
 
 
+def scan_paths(repo: Path) -> list[str]:
+    """R824 (12-14): 회귀 시험이 파일을 만드는 곳 = 백신 실시간 검사 제외 후보의 정본 (defender-test-exclusion.ps1 이 이 값을 그대로 씀).
+    ① 저장소 ② 게이트 격리 폴더 «기본 경로*» — worktree_path 와 같은 규칙이라 ORCH_GATE_WORKTREE 로 옮겨도 따라감 ·
+       «*» 하나로 스냅샷 폴더(-<트리>)·임시 폴더(.tmp · _isolation_env 의 TEMP)까지 덮음
+    ③ 게이트 밖 pytest 임시 폴더 (현재 사용자 TEMP\\pytest-of-*). 드라이브·사용자 폴더 같은 넓은 경로는 만들지 않는다."""
+    return [str(repo.resolve()), f"{worktree_path(repo)}*", str(Path(tempfile.gettempdir()) / "pytest-of-*")]
+
+
 def env_key() -> str | None:
     """재사용 조건에 넣는 실행 환경 지문 (R375 리뷰 22:07 · 34d592e7 표적 · 270dad02 검토):
     실행 파일·파이썬 판·OS + 설치된 패키지(이름=버전) + 시험 결과에 영향을 주는 환경 변수(ENV_AFFECTING · 값은 해시에만).
@@ -709,6 +717,10 @@ def datetime_from_iso(v: str) -> float:
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] in ("--snapshot", "--gate", "--publish"):
         sys.exit(_cli(sys.argv[1:]))
+    if len(sys.argv) > 1 and sys.argv[1] == "--scan-paths":
+        _root = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(__file__).resolve().parents[2]
+        print(json.dumps(scan_paths(_root), ensure_ascii=False))
+        sys.exit(0)
     if len(sys.argv) > 1 and sys.argv[1] == "--reuse-stats":
         _root = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(__file__).resolve().parents[2]
         print(json.dumps(reuse_stats(_root), ensure_ascii=False))

@@ -1587,6 +1587,10 @@
         · .claude/scripts/daily-artifact-refresh.py + wrapper .bat (동적 python 검색)
         · setup/modules/18-daily-artifact-refresh.bat (Task Scheduler Orca_DailyArtifactRefresh 매일 04:00)
         · OVERDUE 산출물 (강의 docx · catalog pptx · md · README) 자동 append + .bak 백업 + idempotent
+      - 13 회귀 시험 Defender 경로 제외 (2026-12-14 R824): setup/modules/20-defender-test-exclusion.bat
+        · .claude/scripts/defender-test-exclusion.ps1 -Action Need|Add|Remove|Status (경로 정본 = gate-isolated.py --scan-paths · PC 마다 동적)
+        · 필요할 때만 UAC 1회 · Defender 비활성·이미 적용 PC 는 창 없이 건너뜀 · 넓은 경로 거부 · 로그 .claude/logs/defender-exclusion.log
+        · 효과는 워커 수 고정 동일 조건 실측 뒤 설치 순서 연결 (현재 미연결)
 
   2026-05-19 AI-Native 3대 플러그인 + 7대 뮤스탱 + 디자인 100+ CDN (신규):
     ✓ AI-Native 3대 플러그인 (dd69eeb, 8d5fb2a, f0843fc 누적)

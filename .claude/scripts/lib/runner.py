@@ -196,7 +196,7 @@ def run_tree(argv: List[str], timeout: float, cwd: Optional[str] = None, env: Op
         except Exception:  # noqa: BLE001
             p.kill()
         if watcher:   # 직계 자식이 먼저 끝나고 손자가 파이프를 쥔 경우 — 트리 조회로 못 찾는 관측 프로세스까지
-            _adopt_orphans(owned, started)
+            _adopt_orphans(owned, started, p.pid)
             _reap_owned(owned)
         try:
             p.communicate(timeout=10)
@@ -205,7 +205,7 @@ def run_tree(argv: List[str], timeout: float, cwd: Optional[str] = None, env: Op
         raise
     except BaseException:   # 취소(KeyboardInterrupt)·호출부 예외 — 띄운 트리를 남기지 않음
         if watcher:
-            _adopt_orphans(owned, started)
+            _adopt_orphans(owned, started, p.pid)
         try:
             _kill_own_tree(p.pid)
         except Exception:  # noqa: BLE001
@@ -215,6 +215,7 @@ def run_tree(argv: List[str], timeout: float, cwd: Optional[str] = None, env: Op
         if watcher:
             stop.set()
             watcher.join(2)
+            _adopt_orphans(owned, started, p.pid)   # 217dfdfd: 정상 종료에서도 부모가 먼저 끝난 손자 보충 (종전 미호출)
             _reap_owned(owned)
     return subprocess.CompletedProcess(argv, p.returncode, out, err)
 
@@ -237,29 +238,57 @@ def _watch_descendants(pid: int, owned: Dict[int, Any], stop: threading.Event) -
         stop.wait(0.2)
 
 
-def _adopt_orphans(owned: Dict[int, Any], since: float) -> None:
+def _adopt_orphans(owned: Dict[int, Any], since: float, root_pid: Optional[int] = None) -> Dict[str, int]:
     """관측 전에 부모가 끝난 손자 보충 (R375 02e1 판정 반례 실측: 직계 자식이 0.2초 관측 주기보다 빨리 손자를 띄우고 끝나
-    손자를 못 찾음). Windows 는 고아의 ppid 가 죽은 부모 pid 로 남는다 → 관측된 pid 를 부모로 갖고 이 실행 시작 뒤 생긴
-    프로세스만 소유로 추가 (생성 시각 대조 = pid 재사용 오인 방지 · 다른 프로세스 대상 X). POSIX 는 고아가 init 으로
-    옮겨 가 이 방법으로 찾지 않는다 (미측정 · 기존 트리 종료만)."""
-    if os.name != "nt" or not owned:
-        return
+    손자를 못 찾음). Windows 는 고아의 ppid 가 죽은 부모 pid 로 남는다 → 관측된 부모의 자식 중 «그 부모보다 늦게 생긴»
+    프로세스만 소유로 추가. POSIX 는 고아가 init 으로 옮겨 가 이 방법으로 찾지 않는다 (미측정 · 기존 트리 종료만).
+
+    R375 02e1 재판정(217dfdfd) 보완:
+    ① owned 가 비어도(직계 자식이 관측 전에 끝남) root_pid(직계 자식)와 실행 시작 시각으로 시작 — 종전엔 즉시 반환
+    ② 부모 PID 재사용 경계 — 관측한 부모 기록의 생성 시각보다 먼저 생긴 자식 X · 그 PID 가 지금 «다른 프로세스»(생성 시각 다름)
+       이면 그 새 프로세스 생성 뒤 생긴 자식은 새 주인의 자식일 수 있어 입양하지 않음(UNKNOWN 으로 셈) · 종전 ppid 숫자+since-1 만으로 추정
+    → {"adopted": n, "unknown": n} (관측 불가는 UNKNOWN · 지어내지 않음)."""
+    out = {"adopted": 0, "unknown": 0}
+    if os.name != "nt" or (not owned and not root_pid):
+        return out
     import psutil
     try:
         procs = [(pr.info["pid"], pr.info["ppid"], pr.info["create_time"])
                  for pr in psutil.process_iter(["pid", "ppid", "create_time"])]
     except psutil.Error:
-        return
+        out["unknown"] = -1
+        return out
+    now_ct = {pid: ct for pid, _pp, ct in procs}
+    # 부모 후보: pid → 그 부모의 생성 시각 하한 (관측 기록 = 정확 · root_pid 만 알면 실행 시작 시각 - 1초)
+    parents: Dict[int, float] = {}
+    for pid, pr in owned.items():
+        try:
+            parents[pid] = float(pr.create_time())
+        except (psutil.Error, AttributeError, TypeError, ValueError):
+            parents[pid] = since - 1.0
+    if root_pid and root_pid not in parents:
+        parents[root_pid] = since - 1.0
     grew = True
     while grew:
         grew = False
         for pid, ppid, ct in procs:
-            if pid not in owned and ppid in owned and ct is not None and ct >= since - 1.0:
-                try:
-                    owned[pid] = psutil.Process(pid)
-                    grew = True
-                except psutil.Error:
-                    pass
+            if pid in owned or ppid not in parents or ct is None:
+                continue
+            pct = parents[ppid]
+            if ct < pct or ct < since - 1.0:
+                continue                                    # 부모보다(또는 이 실행보다) 먼저 생김 = 남의 프로세스
+            reused = now_ct.get(ppid)
+            if reused is not None and abs(reused - pct) > 1.0 and ct >= reused:
+                out["unknown"] += 1                         # 부모 PID 가 재사용됨 · 새 주인의 자식일 수 있음 → 입양 X
+                continue
+            try:
+                owned[pid] = psutil.Process(pid)
+                parents[pid] = float(ct)
+                out["adopted"] += 1
+                grew = True
+            except psutil.Error:
+                pass
+    return out
 
 
 def _reap_owned(owned: Dict[int, Any]) -> Tuple[List[int], List[int]]:

@@ -279,3 +279,68 @@ def test_holdout_on_repo_evidence_is_readonly_and_consistent():
     r = ss.holdout_first_success(ROOT, real if real.is_file() else ROOT / "없음.db")["A_m02_independent"]
     assert r["n"] == len(j) and r["success"] + r["fail"] + r["unknown"] == r["n"]
     assert r["rate_all"] == "UNKNOWN" or r["unknown"] == 0
+
+
+def test_holdout_b_reports_unobserved_count_and_bounds(proj):
+    """12-14 독립 판정: 관측된 행만 분모로 쓰지 않는다 — 미관측 수와 전체 가능 범위를 같이 낸다."""
+    p, db, ss = proj
+    c = sqlite3.connect(db)
+    for i in range(1, 41):
+        c.execute("INSERT INTO problem_solutions (id, problem, solution, files_modified, commands_run) VALUES (?, ?, ?, 'a.py', '')",
+                  (i, f"문제 {i}", f"해결 {i}"))
+    c.commit()
+    c.close()
+    hold = [i for i in range(1, 41) if int(hashlib.sha256(str(i).encode()).hexdigest()[:8], 16) % 5 == 0]
+    b = ss.holdout_first_success(p, db)["B_problem_solutions"]
+    n = len(hold)
+    assert b["unobserved"] == n and b["bounds_all"] == [f"0/{n}", f"{n}/{n}"]
+    fp = _common.content_fingerprint(f"해결 {hold[0]}", "a.py", "")
+    (p / ".claude" / "state" / "experience-outcomes.jsonl").write_text(
+        json.dumps({"id": hold[0], "fingerprint": fp, "result": "success", "session_id": "s"}) + "\n", encoding="utf-8")
+    b = ss.holdout_first_success(p, db)["B_problem_solutions"]
+    assert (b["with_outcome"], b["unobserved"], b["rate"]) == (1, n - 1, "1/1")
+    assert b["bounds_all"] == [f"1/{n}", f"{n}/{n}"]               # 관측 1/1 이어도 전체는 범위로만
+
+
+def _git(repo, *a, email="impl@example.invalid"):
+    import subprocess
+    env = {**__import__("os").environ, "GIT_AUTHOR_EMAIL": email, "GIT_COMMITTER_EMAIL": email,
+           "GIT_AUTHOR_NAME": "x", "GIT_COMMITTER_NAME": "x"}
+    subprocess.run(["git", "-C", str(repo), *a], check=True, capture_output=True, env=env)
+
+
+def test_review_first_pass_since_uses_only_independent_verdicts_after_improvement(tmp_path):
+    """신규 최초 성공률 = since(개선 커밋) 이후 독립 저자(구현자 email 아님) 판정의 key별 첫 판정만.
+    반례: 구현자 본인 커밋의 partial · since 이전 판정 · 판정 없음 = 분모 제외(미관측) · 한 줄 여러 key 부정 = 모두 재작업."""
+    ss = _load("ss8785d", ".claude/scripts/save_solution.py")
+    repo = tmp_path / "r"
+    (repo / ".ai-collab" / "reviews").mkdir(parents=True)
+    _git(repo, "init", "-q")
+    _git(repo, "config", "user.email", "impl@example.invalid")
+    rv = repo / ".ai-collab" / "reviews" / "R1.md"
+    keys = {n: f"{n}" * 8 + "abcdef01" for n in "abcdef"}    # 8자 접두사가 서로 다른 key 6개
+    rv.write_text("", encoding="utf-8")
+    since = "2026-06-01T00:00:00+00:00"
+    def add(text, email, date):
+        rv.write_text(rv.read_text(encoding="utf-8") + text, encoding="utf-8")
+        _git(repo, "add", "-A")
+        e = {**__import__("os").environ, "GIT_COMMITTER_DATE": date, "GIT_AUTHOR_DATE": date}
+        import subprocess
+        subprocess.run(["git", "-C", str(repo), "-c", f"user.email={email}", "commit", "-q", "-m", "v"], check=True,
+                       capture_output=True, env={**e, "GIT_AUTHOR_EMAIL": email, "GIT_COMMITTER_EMAIL": email})
+    add(f"1. {keys['e'][:8]} partial: 이전 판정\n", "rev@example.invalid", "2026-01-01T00:00:00+00:00")   # since 이전
+    add(f"2. {keys['b'][:8]} partial: 근거 부족\n", "rev@example.invalid", "2026-07-01T00:00:00+00:00")
+    add(f"3. {keys['c'][:8]} changes_requested (구현자 자기 표기)\n", "impl@example.invalid", "2026-07-02T00:00:00+00:00")
+    add(f"4. {keys['f'][:8]}·{keys['b'][:8]} 부분 인정\n", "rev@example.invalid", "2026-07-03T00:00:00+00:00")
+    seen = {k: {"rid": "R1"} for k in keys.values()}
+    appr = [{"rid": "R1", "key": keys["a"], "at": "2026-07-05T00:00:00+00:00"},
+            {"rid": "R1", "key": keys["b"], "at": "2026-07-06T00:00:00+00:00"},       # 부정 뒤 승인 = 재작업
+            {"rid": "R1", "key": keys["e"], "at": "2026-01-02T00:00:00+00:00"}]       # since 이전 승인 = 제외
+    (repo / ".ai-collab" / "state.json").write_text(json.dumps({"review_items_seen": seen, "review_approvals": appr}),
+                                                    encoding="utf-8")
+    r = ss.review_first_pass_since(repo, "R1", since)
+    # a 승인(최초 성공) · b 부정→승인(재작업) · f 부정(재작업) · c 구현자 표기만 · d 없음 · e since 이전 → 미관측 3
+    assert (r["decided"], r["first_pass"], r["rework"], r["unobserved"]) == (3, 1, 2, 3)
+    assert r["rate"] == "1/3" and r["search_used"].startswith("UNKNOWN")
+    empty = ss.review_first_pass_since(repo, "R1", "2027-01-01T00:00:00+00:00")
+    assert empty["rate"] == "UNKNOWN" and empty["decided"] == 0 and empty["unobserved"] == 6

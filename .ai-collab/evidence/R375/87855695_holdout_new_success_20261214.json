@@ -1,0 +1,46 @@
+{
+  "A_m02_independent": {
+    "method": "M02 독립 판정 F(첫 통과) · holdout = 과거 최초 제출 전체",
+    "n": 20,
+    "success": 0,
+    "fail": 7,
+    "unknown": 13,
+    "rate_decided": "0/7",
+    "rate_all": "UNKNOWN",
+    "bounds_all": [
+      "0/20",
+      "13/20"
+    ],
+    "note": "개선 전 과거 최초 제출의 기준선 — 개선된 사례 검색의 효과(신규 성공률)가 아님"
+  },
+  "B_problem_solutions": {
+    "method": "problem_solutions id sha256 % 5 == 0 holdout · 가장 이른 재사용 결과",
+    "holdout_rows": 25,
+    "with_outcome": 0,
+    "first_success": 0,
+    "rate": "UNKNOWN",
+    "reason": "holdout 행의 재사용 결과 기록 0건 (experience-outcomes.jsonl 없음 또는 해당 id 기록 없음)",
+    "unobserved": 25,
+    "bounds_all": [
+      "0/25",
+      "25/25"
+    ]
+  },
+  "C_independent_review_since": {
+    "method": "since 이후 독립 저자 리뷰 줄·원장 승인의 key별 첫 판정",
+    "since": "2026-12-14T13:27:27+09:00",
+    "decided": 6,
+    "first_pass": 1,
+    "rework": 5,
+    "unobserved": 107,
+    "rate": "1/6",
+    "search_used": "UNKNOWN (제출마다 case_search 사용 기록 없음)",
+    "reason": ""
+  },
+  "target": {
+    "first_pass": "95%",
+    "source": "R375 8785569513028f8d 원문 «목표 95% (실측 아님)»",
+    "met": "no"
+  },
+  "independent_approvals": 21
+}

@@ -845,7 +845,8 @@ def _gate_history_append(cwd: Path, res: Dict[str, Any]) -> None:
            "conditions": res.get("conditions_start"), "reused_from": res.get("reused_from"),
            "full_only": res.get("full_only_failures") or []}   # R824: 같은 트리 재실행이 결과 파일을 덮어도 «전체에서만 실패» 기록 보존
     try:
-        hp = cwd / ".claude" / "logs" / "regression-gate-history.jsonl"
+        # R824 12-14 독립 판정 보완: 격리 게이트(worktree) 의 cwd 는 지워지는 임시 폴더 — 메인 저장소 logs 에 남긴다 (ORCH_GATE_HISTORY_DIR)
+        hp = _gate_state_dir(cwd).parent / "logs" / "regression-gate-history.jsonl"
         hp.parent.mkdir(parents=True, exist_ok=True)
         with open(hp, "a", encoding="utf-8") as f:
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
@@ -974,7 +975,7 @@ def _pytest_collect(cwd: Path, tests: List[str], timeout: float):
     파라미터 그대로). 반환 (nodeid 목록[순서], nodeid→저장소 루트 기준 파일, 종료 코드, 요약).
     출력 형식 고정 `--verbosity=-1` — ini 의 addopts=-v 와 -q 가 상쇄되면 트리 형식이 나와 0건으로 읽던 결함(66차 전 실측: 1732건 수집
     인데 0건 판독). nodeid 파일 부분은 rootdir 기준이라 실제로 있는 폴더를 찾아 루트 기준으로 바꾼다 (없으면 그대로 → 실행 대조에서 걸림)."""
-    env = {**os.environ, "PYTHONUTF8": "1"}
+    env = _strip_gate_scope({**os.environ, "PYTHONUTF8": "1"})
     env.pop("CLAUDE_PROJECT_DIR", None)
     r = subprocess.run([sys.executable, "-X", "utf8", "-m", "pytest", "--collect-only", "--verbosity=-1", "-p", "no:cacheprovider",
                         "--color=no", *tests], cwd=str(cwd), capture_output=True, text=True, encoding="utf-8",
@@ -1028,6 +1029,7 @@ def _pytest_batch(cwd: Path, args: List[str], timeout: float):
         env = {**os.environ, "PYTHONUTF8": "1", "ORCA_BATCH_OUTCOMES": str(outp),
                "PYTHONPATH": td + os.pathsep + os.environ.get("PYTHONPATH", "")}
         env.pop("CLAUDE_PROJECT_DIR", None)
+        _strip_gate_scope(env)
         p = subprocess.Popen([sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--tb=no", "-rfE",
                               "--color=no", "-p", "orca_batch_outcomes", *args], cwd=str(cwd), stdout=subprocess.PIPE,
                              stderr=subprocess.STDOUT, env=env)
@@ -2357,39 +2359,105 @@ def _gate_state_dir(cwd: Path) -> Path:
     return Path(hd) if hd else Path(cwd) / ".claude" / "state"
 
 
-def timing_sensitive_tests(cwd: Path) -> List[str]:
-    """R824 2단계 (12-14 게이트 2~4회 차단): 시간 민감 시험 = 과거 게이트가 «전체 실행에서만 실패 · 같은 조건 표적 재시험 통과»
-    로 기록한 시험 (regression-gate.<tree>.json 의 full_only_failures · 새 저장소 없이 기존 결과 재사용 · 파일명 하드코딩 X).
-    분류는 실행 순서만 바꾼다 — 직렬 격리 실행에서도 실패하면 그대로 실패 (기준 완화·재시험 통과로 무효화 X)."""
-    sd = _gate_state_dir(cwd)
+def _gate_pol_int(cwd: Path, key: str, default: int) -> int:
     try:
-        cap = int(json.loads((Path(cwd) / ".claude" / "config" / "sandbox-policy.json").read_text(encoding="utf-8"))
-                  .get("gate_timing_learn_max_per_run", 10))
+        v = int(json.loads((Path(cwd) / ".claude" / "config" / "sandbox-policy.json").read_text(encoding="utf-8")).get(key, default))
+        return v if v > 0 else default
     except (OSError, ValueError, TypeError, AttributeError):
-        cap = 10
-    runs: List[List[str]] = []
+        return default
+
+
+def _test_file_changed_since(cwd: Path, rel: str, at: float) -> Optional[bool]:
+    """시험 파일이 학습 근거 시각 뒤에 커밋으로 바뀌었나 (git 마지막 커밋 시각 · 작업본 수정 시각 중 늦은 것). 판정 불가 = None."""
+    try:
+        out = _run_git_in(cwd, ["log", "-1", "--format=%ct", "--", rel]) or ""
+        ct = float(out.strip()) if out.strip() else 0.0
+        mt = (Path(cwd) / rel).stat().st_mtime if (Path(cwd) / rel).is_file() else 0.0
+        if not ct and not mt:
+            return None
+        # 격리 worktree 는 파일을 새로 꺼내 mtime 이 «지금» — 커밋 시각만 본다 (worktree 표지 = ORCH_GATE_HISTORY_DIR)
+        last = ct if os.environ.get("ORCH_GATE_HISTORY_DIR") else max(ct, mt)
+        return last > float(at)
+    except (OSError, ValueError):
+        return None
+
+
+TIMING_LEARN_LAST: Dict[str, Any] = {}
+
+
+GATE_SCOPE_ENV = ("ORCH_GATE_HISTORY_DIR", "ORCH_GATE_WORKTREE")
+
+
+def _strip_gate_scope(env: Dict[str, str]) -> Dict[str, str]:
+    """R824 12-14 (게이트 9b43597a 신규 실패 test_i15): 게이트 범위 변수(메인 state 공유 위치·격리 폴더)는 게이트 프로세스 전용 —
+    시험 자식에 새면 시험 안의 임시 저장소 게이트가 메인 저장소 logs 에 이력을 쓴다(시험 실패 + 메인 이력 오염). 시험 자식 env 정본."""
+    for k in GATE_SCOPE_ENV:
+        env.pop(k, None)
+    return env
+
+
+def timing_sensitive_tests(cwd: Path) -> List[str]:
+    """R824 2단계 (12-14 게이트 2~4회 차단): «전체 실행에서만 실패 · 같은 조건 표적 재시험 통과» 로 기록된 시험
+    (regression-gate.<tree>.json full_only_failures + append-only 이력 full_only · 파일명 하드코딩 X).
+    분류는 실행 순서만 바꾼다 — 직렬 격리 실행에서도 실패하면 그대로 실패 (기준 완화·재시험 통과로 무효화 X).
+
+    R824 12-14 독립 판정 보완 (합집합 무한 누적 금지 · 동적 재분류):
+    ① 근거 창 = 최근 gate_timing_learn_window_runs(기본 30) 회차만 — 오래된 근거는 만료 → 다시 병렬 단계로 돌아가 재관측 (재발하면 재학습)
+    ② 근거 시각 뒤 시험 파일이 바뀌면 학습 해제 (시험 변경 = 재관측) · 판정 불가는 유지(보수)
+    ③ 한 회차 대량(gate_timing_learn_max_per_run 초과) = 환경 붕괴로 보고 학습 X (기존)
+    분류 이름은 «전체 전용 실패(원인 미분류: 시간·부하 또는 순서·상태 의존)» — 전부 시간 민감이라고 가정하지 않는다
+    (TIMING_LEARN_LAST 에 근거 회차·만료·해제 수를 남김)."""
+    sd = _gate_state_dir(cwd)
+    cap = _gate_pol_int(cwd, "gate_timing_learn_max_per_run", 10)
+    window = _gate_pol_int(cwd, "gate_timing_learn_window_runs", 30)
+    runs: Dict[Any, tuple] = {}                     # (tree, at) → (at, 목록) · 결과 파일과 이력의 같은 회차는 하나로
+    def _add(row, src: str) -> None:
+        if not isinstance(row, dict):
+            return
+        fo = row.get("full_only_failures") if "full_only_failures" in row else row.get("full_only")
+        try:
+            at = float(row.get("at") or 0)
+        except (TypeError, ValueError):
+            at = 0.0
+        runs[(row.get("tree") or src, int(at))] = (at, fo if isinstance(fo, list) else [])   # 트리 없는 옛 행 = 출처별 1회차
     try:
         for f in sd.glob("regression-gate.*.json"):
             try:
-                runs.append(json.loads(f.read_text(encoding="utf-8")).get("full_only_failures") or [])
+                _add(json.loads(f.read_text(encoding="utf-8")), f.name)
             except (OSError, ValueError, AttributeError):
                 continue
     except OSError:
         pass
     try:   # append-only 이력 (결과 파일은 같은 트리 재실행에 덮임)
-        for ln in (sd.parent / "logs" / "regression-gate-history.jsonl").read_text(encoding="utf-8").splitlines():
+        for i, ln in enumerate((sd.parent / "logs" / "regression-gate-history.jsonl").read_text(encoding="utf-8").splitlines()):
             try:
-                runs.append(json.loads(ln).get("full_only") or [])
+                _add(json.loads(ln), f"history:{i}")
             except (ValueError, AttributeError):
                 continue
     except OSError:
         pass
-    out = set()
-    for fo in runs:
-        if not isinstance(fo, list) or len(fo) > cap:
+    ordered = sorted(runs.values(), key=lambda x: x[0])
+    recent, expired = ordered[-window:], ordered[:-window]
+    last_at: Dict[str, float] = {}
+    for at, fo in recent:
+        if len(fo) > cap:
             continue                      # 한 회차에 대량 = 환경 붕괴(12-11 1회 170건·12파일) · 시간 민감 아님 → 학습 X
-        out.update(t.replace("\\", "/") for t in fo if isinstance(t, str) and "::" in t)
-    return sorted(out)
+        for t in fo:
+            if isinstance(t, str) and "::" in t:
+                t = t.replace("\\", "/")
+                last_at[t] = max(at, last_at.get(t, 0.0))
+    old_only = {t.replace("\\", "/") for _a, fo in expired if len(fo) <= cap for t in fo
+                if isinstance(t, str) and "::" in t} - set(last_at)
+    out, changed = [], []
+    for t, at in sorted(last_at.items()):
+        if _test_file_changed_since(cwd, t.split("::")[0], at):
+            changed.append(t)
+            continue
+        out.append(t)
+    TIMING_LEARN_LAST.clear()
+    TIMING_LEARN_LAST.update({"class": "full_only_unclassified", "window_runs": len(recent), "learned": len(out),
+                              "expired": sorted(old_only), "released_changed": changed})
+    return out
 
 
 def _in_selection(nodeid: str, tests: List[str]) -> bool:
@@ -2423,22 +2491,61 @@ def _pytest_failures(cwd: Path, tests: List[str], timeout: int, nopyc: bool = Fa
     timing = _timing_candidates(cwd, tests)
     if not timing:
         return _pytest_run(cwd, tests, timeout, nopyc)
-    t0 = _t.monotonic()
+    deadline = _t.monotonic() + timeout             # R824 12-14 보완: 두 단계·예약 대기를 포함한 단일 마감 (총 예산 초과 실행 X)
     learned = [t for t in timing if "::" in t]
     extra = {"ORCA_GATE_TIMING_TESTS": json.dumps(learned, ensure_ascii=False)}
-    f1, s1, rc1 = _pytest_run(cwd, tests, timeout, nopyc, mark=f"not {TIMING_MARK}", extra_env=extra)
-    left = max(60, int(timeout - (_t.monotonic() - t0)))
-    f2, s2, rc2 = _pytest_run(cwd, tests, left, nopyc, mark=TIMING_MARK, extra_env=extra, serial=True)
-    _LAST_GATE_WORKERS["timing_isolated"] = {"candidates": len(timing), "summary": s2, "rc": rc2}
+    f1, s1, rc1 = _pytest_run(cwd, tests, timeout, nopyc, mark=f"not {TIMING_MARK}", extra_env=extra, deadline=deadline)
+    if deadline - _t.monotonic() <= 0:
+        # 예산 소진 — 시간 민감 단계는 실행하지 않고 실행 오류(3)로 보고 (통과·생략으로 숨기지 않음)
+        f2, s2, rc2 = set(), "[regression-gate] 실행 안 함 — 총 시간 예산 소진 (시간 민감 직렬 단계 미실행)", 3
+        iso = {"valid": "UNKNOWN", "why": "단계 미실행"}
+    else:
+        iso0 = _isolation_probe()
+        f2, s2, rc2 = _pytest_run(cwd, tests, None, nopyc, mark=TIMING_MARK, extra_env=extra, serial=True, deadline=deadline)
+        iso = _isolation_verdict(cwd, iso0, _isolation_probe())
+    _LAST_GATE_WORKERS["timing_isolated"] = {"candidates": len(timing), "summary": s2, "rc": rc2, "isolation": iso,
+                                             "learn": dict(TIMING_LEARN_LAST)}
     # 종료 코드 합치기: 5(수집 0) 는 그 단계에 해당 시험이 없다는 뜻 — 두 단계 모두 5 면 5
     rcs = [rc for rc in (rc1, rc2) if rc != 5]
     rc = 5 if not rcs else (max(rcs) if any(r not in (0, 1) for r in rcs) else (1 if 1 in rcs else 0))
-    summary = f"{s1} · 시간 민감 직렬 격리: {s2}"
+    summary = f"{s1} · 시간 민감 직렬 격리: {s2} · 격리 유효성 {iso['valid']}"
     return f1 | f2, summary, rc
 
 
-def _pytest_run(cwd: Path, tests: List[str], timeout: int, nopyc: bool = False, mark: str = "",
-                extra_env: Optional[Dict[str, str]] = None, serial: bool = False):
+def _isolation_probe() -> Dict[str, Any]:
+    """직렬 단계 앞뒤 표본 — 다른 게이트 예약 수(기존 예약 표 재사용) · 전체 CPU 부하(0.5초). 측정 불가 = None (지어내지 않음)."""
+    out: Dict[str, Any] = {"others": None, "cpu_pct": None}
+    try:
+        o, _w = _gate_other_reserved()
+        out["others"] = o if isinstance(o, int) and o >= 0 else None
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        import psutil as _ps
+        v = float(_ps.cpu_percent(interval=0.5))
+        out["cpu_pct"] = v if math.isfinite(v) and 0.0 <= v <= 100.0 else None
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
+def _isolation_verdict(cwd: Path, a: Dict[str, Any], b: Dict[str, Any]) -> Dict[str, Any]:
+    """격리 유효성 yes / no / UNKNOWN — 다른 게이트 예약 0 이고 CPU 가 정책 상한(gate_timing_quiet_cpu_pct · 기본 50) 이하일 때만 yes.
+    직렬(workers=0) 은 내 일꾼만 줄일 뿐 다른 게이트·Agent 부하를 막지 않는다 — 판정만 기록하고 개발을 멈추지 않는다 (결과는 그대로)."""
+    quiet = _gate_pol_int(cwd, "gate_timing_quiet_cpu_pct", 50)
+    vals = [a.get("others"), b.get("others"), a.get("cpu_pct"), b.get("cpu_pct")]
+    if any(v is None for v in vals):
+        valid = "UNKNOWN"
+    elif a["others"] or b["others"] or a["cpu_pct"] > quiet or b["cpu_pct"] > quiet:
+        valid = "no"
+    else:
+        valid = "yes"
+    return {"valid": valid, "start": a, "end": b, "quiet_cpu_pct": quiet,
+            "note": "앞뒤 표본만 (실행 중 부하는 미측정)"}
+
+
+def _pytest_run(cwd: Path, tests: List[str], timeout: Optional[int], nopyc: bool = False, mark: str = "",
+                extra_env: Optional[Dict[str, str]] = None, serial: bool = False, deadline: Optional[float] = None):
     """(실패 nodeid 집합, 요약 줄, 종료 코드) — 시험 파일만 넘긴다. 0 통과 · 1 실패 · 5 수집 0 · 그 외 실행 오류.
     nopyc=True (R314): 바이트코드 캐시를 쓰지도 읽지도 않음 — 같은 초·같은 크기로 고친 시험을 옛 .pyc 로 판정하지 않게
     (반례 재실행·해결 시험처럼 '지금 실행한 결과' 만 증거로 인정하는 호출 · real_repair_chain._nopyc_env 와 같은 방식)."""
@@ -2447,6 +2554,7 @@ def _pytest_run(cwd: Path, tests: List[str], timeout: int, nopyc: bool = False, 
         # R334: 종전 '쓰기 금지 + 매번 빈 폴더' (임시 폴더 잔여 0) 대신 대상 사본만 지우는 공유 캐시
         env.update(fresh_source_env(cwd))
     env.pop("CLAUDE_PROJECT_DIR", None)   # 기준선 사본(worktree)에서 시험이 자기 위치를 ROOT 로 쓰게
+    _strip_gate_scope(env)
     workers = _gate_admit_and_reserve(Path(cwd), tests)
     if serial and workers:
         workers = 0                       # 시간 민감 단계: 예약은 유지(미예약 실행 금지) · 실행은 단독 직렬
@@ -2458,6 +2566,13 @@ def _pytest_run(cwd: Path, tests: List[str], timeout: int, nopyc: bool = False, 
         print(f"[regression-gate] 동시 {workers}개로 실행 (파일 단위 · 직렬로 돌리려면 ORCA_GATE_WORKERS=0)", file=sys.stderr)
     else:
         print(f"[regression-gate] 직렬 실행 — {_LAST_GATE_WORKERS.get('why') or '사유 미기록'}", file=sys.stderr)
+    if deadline is not None:
+        import time as _tm
+        left = deadline - _tm.monotonic()           # 예약 대기 시간까지 뺀 남은 예산 (단일 마감)
+        if left <= 0:
+            _gate_release()
+            return set(), "[regression-gate] 실행 안 함 — 총 시간 예산 소진 (예약 대기 포함)", 3
+        timeout = int(left) if timeout is None else min(int(timeout), int(left))
     try:
         r = _run_with_peak([sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--tb=no", "-rfE",
                         "--color=no", "--durations=15", "--durations-min=1.0",
@@ -3589,7 +3704,7 @@ def codex_check(cwd: Path, report: Optional[Path] = None, timeout: int = 300) ->
         try:
             # 11-13: 같은 초에 같은 크기로 고친 파일은 옛 __pycache__ 가 그대로 쓰여(파이썬은 시각(초)·크기로만 비교)
             #   고친 코드가 아닌 옛 코드로 판정했다 — 쓰지 않고(-B), 읽는 곳도 빈 임시 폴더로 돌려 늘 현재 소스로 돌린다.
-            env = {**os.environ, **fresh_source_env(cwd)}   # R334: 대상만 새로 컴파일 · pytest·표준 라이브러리는 캐시
+            env = _strip_gate_scope({**os.environ, **fresh_source_env(cwd)})   # R334: 대상만 새로 컴파일 · pytest·표준 라이브러리는 캐시
             r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", t], cwd=str(cwd),
                                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
                                env=env)

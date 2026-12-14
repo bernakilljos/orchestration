@@ -1,0 +1,64 @@
+"""시험용 git 저장소 공통 생성 (R824 · 2026-12-14).
+
+왜: 시험 49개 파일이 저장소마다 `git init` + `config` 2회 = 프로세스 3개(+ 첫 commit 2개)를 띄웠다.
+실측(게이트 부하 중 p50): 새로 만들기 1051ms · 미리 만든 원본 복사 119ms. Defender·프로세스 생성 비용이 큰 Windows 에서 특히 크다.
+방식: 같은 인자의 저장소는 프로세스(=xdist 일꾼)당 한 번만 진짜 git 으로 만들고, 그다음부터는 폴더째 복사한다.
+       복사본은 시험마다 독립 (공유 상태 없음) · 원본은 일꾼 종료 때 지운다.
+       선례: test_r325_ai_collab._repo (2026-12-01 · 같은 방식으로 49개 시험 단축).
+
+쓰지 말 것: `git init` 자체·`.git` 생성 시점·훅 샘플·기본 브랜치 결정 등 «초기화 동작» 을 검증하는 시험
+(예: test_r375_a56d_vcs_axes2 의 init → rm .git → init 시나리오) — 그런 시험은 진짜 git init 을 그대로 부른다.
+"""
+from __future__ import annotations
+
+import atexit
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+_TPL: dict[tuple, Path] = {}
+_BASE: list[Path] = []
+
+
+def _git(cwd: Path, *args: str) -> None:
+    subprocess.run(["git", "-C", str(cwd), *args], check=True, capture_output=True)
+
+
+def _base() -> Path:
+    if not _BASE:
+        b = Path(tempfile.mkdtemp(prefix="gitkit-tpl-"))
+        _BASE.append(b)
+        atexit.register(shutil.rmtree, str(b), True)
+    return _BASE[0]
+
+
+def _build(dst: Path, bare: bool, branch: str | None, user: tuple[str, str] | None, commit: bool) -> None:
+    dst.mkdir(parents=True)
+    args = ["init", "-q"] + (["--bare"] if bare else []) + (["-b", branch] if branch else [])
+    _git(dst, *args)
+    if user:
+        _git(dst, "config", "user.name", user[0])
+        _git(dst, "config", "user.email", user[1])
+    if commit and not bare:
+        (dst / "README.txt").write_text("init\n", encoding="utf-8")
+        _git(dst, "add", "-A")
+        _git(dst, "commit", "-q", "-m", "init")
+
+
+def init_repo(dst: Path | str, *, bare: bool = False, branch: str | None = None,
+              user: tuple[str, str] | None = ("t", "t@t"), commit: bool = False) -> Path:
+    """`dst` 에 git 저장소를 만든다 (`git init [-b branch]` + user 설정 [+ README 첫 commit] 과 같은 결과).
+
+    dst 가 이미 있으면 그 안의 기존 파일은 그대로 두고 `.git`(bare 면 저장소 내용)만 채운다 — `git init` 과 같은 동작.
+    """
+    dst = Path(dst)
+    key = (bare, branch, user, commit)
+    tpl = _TPL.get(key)
+    if tpl is None or not tpl.exists():
+        tpl = _base() / f"t{len(_TPL)}"
+        _build(tpl, bare, branch, user, commit)
+        _TPL[key] = tpl
+    dst.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(tpl, dst, dirs_exist_ok=True)
+    return dst

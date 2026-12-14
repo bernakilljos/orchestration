@@ -1,0 +1,48 @@
+@echo off
+REM 20-defender-test-exclusion.bat
+REM R824 (2026-12-14): Windows Defender real-time scan exclusion for regression tests only
+REM   paths = kit root + %TEMP%\orch-gate-* + %TEMP%\pytest-of-*  (computed in the ps1 - no hard-coded user/drive)
+REM   needs admin: one UAC prompt per PC. Undo: powershell -File .claude\scripts\defender-test-exclusion.ps1 -Action Remove (admin)
+REM   opt-out: %USERPROFILE%\.claude\NO-DEFENDER-EXCLUSION
+REM Dynamic: asks for UAC only when needed (ps1 -Action Need, no admin):
+REM   Defender not the active real-time scanner (other antivirus / off / cmdlets missing) -> skip, no prompt
+REM   already applied on this PC (per its log) -> skip, no prompt
+REM Idempotent (Add-MpPreference ignores existing entries).
+
+setlocal EnableExtensions
+
+set "TARGET=%~1"
+if "%TARGET%"=="" set "TARGET=%CD%"
+set "PS1=%TARGET%\.claude\scripts\defender-test-exclusion.ps1"
+
+if not exist "%PS1%" (
+  echo   [20] script missing: %PS1% -- skip
+  exit /b 0
+)
+if exist "%USERPROFILE%\.claude\NO-DEFENDER-EXCLUSION" (
+  echo   [20] NO-DEFENDER-EXCLUSION present -- skip
+  exit /b 0
+)
+
+powershell -NoProfile -ExecutionPolicy Bypass -File "%PS1%" -Action Need >nul 2>&1
+set "NEED=%ERRORLEVEL%"
+if "%NEED%"=="10" (
+  echo   [20] Defender is not the active scanner on this PC -- skip
+  exit /b 0
+)
+if "%NEED%"=="11" (
+  echo   [20] already applied on this PC -- skip
+  exit /b 0
+)
+if not "%NEED%"=="0" (
+  echo   [20] need-check failed ^(%NEED%^) -- skip
+  exit /b 0
+)
+
+powershell -NoProfile -Command "try { $p = Start-Process powershell.exe -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File','\"%PS1%\"','-Action','Add'); exit $p.ExitCode } catch { exit 5 }"
+if errorlevel 1 (
+  echo   [20] Defender exclusion not applied ^(UAC declined or failed^) -- tests still run, only slower
+  exit /b 0
+)
+echo   [20] Defender test-path exclusion applied ^(log: .claude\logs\defender-exclusion.log^)
+exit /b 0

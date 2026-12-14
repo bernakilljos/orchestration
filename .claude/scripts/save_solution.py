@@ -526,8 +526,91 @@ def holdout_first_success(root: Path = None, db: Path = None, folds: int = 5) ->
         b["rate"] = f"{b['first_success']}/{b['with_outcome']}"
     elif not b["reason"]:
         b["reason"] = "holdout 행의 재사용 결과 기록 0건 (experience-outcomes.jsonl 없음 또는 해당 id 기록 없음)"
-    return {"A_m02_independent": a, "B_problem_solutions": b,
+    # 12-14 독립 판정(87855695 partial): 관측된 행만 분모로 쓰지 않는다 — 미관측 수와 가능 범위를 함께 낸다
+    b["unobserved"] = b["holdout_rows"] - b["with_outcome"]
+    b["bounds_all"] = ([f"{b['first_success']}/{b['holdout_rows']}", f"{b['first_success'] + b['unobserved']}/{b['holdout_rows']}"]
+                       if b["holdout_rows"] else None)
+    a["note"] = "개선 전 과거 최초 제출의 기준선 — 개선된 사례 검색의 효과(신규 성공률)가 아님"
+    c = review_first_pass_since(root)
+    return {"A_m02_independent": a, "B_problem_solutions": b, "C_independent_review_since": c,
+            "target": {"first_pass": "95%", "source": "R375 8785569513028f8d 원문 «목표 95% (실측 아님)»",
+                       "met": ("UNKNOWN" if c["rate"] == "UNKNOWN" else
+                               ("yes" if c["first_pass"] * 100 >= 95 * c["decided"] else "no"))},
             "independent_approvals": len(cm.independent_approvals(root / ".ai-collab" / "state.json"))}
+
+
+_NEG_VERDICT = re.compile(r"\b(partial|changes_requested|reject(?:ed)?)\b|부분 인정|미승인|반려", re.I)
+
+
+def review_first_pass_since(root: Path = None, rid: str = "R375", since: str = None) -> dict:
+    """개선 이후 실제 신규 최초 성공률 — 독립 검토자 판정만 (읽기 전용 · 구현자 기록 X).
+
+    since = 개선된 사례 검색(case_search)이 처음 들어간 커밋 시각 (git log -S · 하드코딩 X).
+    판정 원천 = since 이후 리뷰 파일(.ai-collab/reviews/<rid>.md)에 **구현자 아닌 작성자**(git user.email 과 다른 저자)가
+    추가한 줄 + 원장 review_approvals(at >= since). 한 key 의 since 이후 첫 판정이 승인 = 최초 성공 · 부정(partial·
+    changes_requested·reject …) = 재작업. since 이후 판정 없는 key 는 분모에 넣지 않고 미관측으로 센다.
+    한 줄에 key 여러 개 + 부정어가 같이 있으면 그 key 모두 부정으로 본다 (보수적 · 성공 과대 X)."""
+    import subprocess
+    root = Path(root or ROOT)
+    out = {"method": "since 이후 독립 저자 리뷰 줄·원장 승인의 key별 첫 판정", "since": since, "decided": 0, "first_pass": 0,
+           "rework": 0, "unobserved": 0, "rate": "UNKNOWN", "search_used": "UNKNOWN (제출마다 case_search 사용 기록 없음)",
+           "reason": ""}
+
+    def git(*a):
+        r = subprocess.run(["git", "-C", str(root), *a], capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=30)
+        return r.stdout if r.returncode == 0 else ""
+    if since is None:
+        intro = git("log", "--reverse", "--format=%cI", "-S", "def case_search", "--", ".claude/scripts/save_solution.py")
+        since = (intro.split("\n")[0] or "").strip() or None
+        out["since"] = since
+    if not since:
+        out["reason"] = "개선 시점 커밋을 찾지 못함"
+        return out
+    try:
+        st = json.loads((root / ".ai-collab" / "state.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        out["reason"] = f"원장 읽기 실패: {e}"
+        return out
+    keys = [k for k, v in (st.get("review_items_seen") or {}).items() if v.get("rid") == rid]
+    from datetime import datetime
+    def ts(s):
+        try:
+            return datetime.fromisoformat(str(s).replace("Z", "+00:00")).timestamp()
+        except ValueError:
+            return None
+    t0 = ts(since)
+    events: dict = {}
+    for ap in st.get("review_approvals") or []:
+        if ap.get("rid") == rid and ts(ap.get("at")) and ts(ap.get("at")) >= t0:
+            events.setdefault(ap["key"], []).append((ts(ap["at"]), "approve"))
+    me = git("config", "user.email").strip().lower()
+    log = git("log", f"--since={since}", "--reverse", "--format=@@C%x1f%cI%x1f%ae", "-p", "--unified=0", "--",
+              f".ai-collab/reviews/{rid}.md")
+    cur_t, mine = None, True
+    for ln in log.split("\n"):
+        if ln.startswith("@@C\x1f"):
+            _, ci, ae = ln.split("\x1f")
+            cur_t, mine = ts(ci), (ae.strip().lower() == me)
+        elif cur_t and not mine and ln.startswith("+") and not ln.startswith("+++") and _NEG_VERDICT.search(ln):
+            for k in keys:
+                if k[:8] in ln:
+                    events.setdefault(k, []).append((cur_t, "neg"))
+    for k in keys:
+        ev = sorted(events.get(k) or [])
+        if not ev:
+            out["unobserved"] += 1
+            continue
+        out["decided"] += 1
+        if ev[0][1] == "approve":
+            out["first_pass"] += 1
+        else:
+            out["rework"] += 1
+    if out["decided"]:
+        out["rate"] = f"{out['first_pass']}/{out['decided']}"
+    else:
+        out["reason"] = "since 이후 독립 판정 0건"
+    return out
 
 
 if __name__ == "__main__":
