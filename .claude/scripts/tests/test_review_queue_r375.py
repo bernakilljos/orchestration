@@ -962,3 +962,30 @@ def test_1212_short_verdict_line_needs_section_criteria_and_rejects_conflict_and
     assert st["review_approvals"][-1]["evidence_sha"] != head
     o = _run(r, "review-approvals", "R1", "--apply").stdout
     assert "이미 완료" in o or "이미 사용된" in o                                              # 같은 승인 재적용 X
+
+
+def test_20261215_same_rank_small_remaining_first(monkeypatch):
+    """12-15 사용자 지시: 같은 순위면 잔여 작업량 S(남은 기준 ≤1)→M(2~3)→L(4+) 순 · 순위가 다르면 순위 우선 · 기준 기록 없음 = M."""
+    m = _acr("acr_size")
+    for v in ("ORCH_REVIEW_SIZE_S_MAX", "ORCH_REVIEW_SIZE_M_MAX"):
+        monkeypatch.delenv(v, raising=False)
+    from datetime import datetime, timezone
+    t = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    pend = lambda n, ok=0: {f"c{i}": {"state": "pending"} for i in range(n)} | {f"v{i}": {"state": "verified"} for i in range(ok)}
+    big = {"key": "big", "prio": "P1", "text": "L", "first_at": "2026-12-01T00:00:00+00:00", "owner": "claude", "criteria": pend(5)}
+    mid = {"key": "mid", "prio": "P1", "text": "M", "first_at": "2026-12-02T00:00:00+00:00", "owner": "claude", "criteria": pend(2, 3)}
+    small = {"key": "small", "prio": "P1", "text": "S", "first_at": t, "owner": "claude",
+             "criteria": pend(1, 4), "required": ["v0", "c0"]}
+    none = {"key": "none", "prio": "P1", "text": "?", "first_at": "2026-12-03T00:00:00+00:00", "owner": "claude"}
+    p0 = {"key": "p0", "prio": "P0", "text": "L but P0", "first_at": t, "owner": "claude", "criteria": pend(6)}
+    ids = [c[1] for c in m._candidates([], [("R1", [big, mid, small, none, p0], "")])]
+    assert ids[0] == "R1@p0"                                   # 순위가 앞서면 크기 무관
+    rest = ids[1:]
+    assert rest.index("R1@small") < rest.index("R1@mid") < rest.index("R1@big")
+    assert rest.index("R1@none") < rest.index("R1@big")        # 미기록 = M (L 보다 앞 · S 보다 뒤)
+    assert rest.index("R1@small") < rest.index("R1@none")
+    assert [m._remaining_size(x)[0] for x in (small, mid, big, none)] == ["S", "M", "L", "M"]
+    monkeypatch.setenv("ORCH_REVIEW_SIZE_M_MAX", "5")
+    assert m._remaining_size(big)[0] == "M"
+    monkeypatch.setenv("ORCH_REVIEW_SIZE_S_MAX", "x")
+    assert m._size_bounds()[0] == 1

@@ -2076,9 +2076,28 @@ _QUERY_RX = re.compile(r"여부|[?？]|할지|할까|일지|인지(?![가-힣])|
                        r"경우(?:에만|에는|에)|조건부|조건으로|예정|고려|검토\s*후")
 
 
+# dafedea4 독립 검토(52603ca4): 금지어 사전만으론 «종결 제안»·«종결 대상 아님» 같은 미확정 구절이 통과 → fail-closed 허용 목록:
+# 결정 구절은 긍정 결정 값(종결·범위 제외·조건에서 제외·수용·인정·채택 [+처리·확정·승인] [+함·한다·합니다·됨])으로 «끝나야» 한다 (한국어 서술어 = 구절 끝) ·
+# 끝의 괄호 설명(«(기술 PASS 아님)»)·문장부호만 떼고 판단 · 그 밖의 꼬리(제안·대상 아님·여부 확인·검토 등)는 전부 거부.
+_AFFIRM_TAIL_RX = re.compile(r"(?:종결|(?:범위|조건에서)\s*제외|수용|인정|채택)"
+                             r"(?:\s*(?:처리|확정|승인|인정|수용))?"
+                             r"(?:\s*(?:함|한다|합니다|했다|했음|됨|완료))?$")
+
+
+def _affirm_tail(p: str) -> bool:
+    """구절이 명시 긍정 결정 값으로 끝나는가 — 끝 괄호 설명·문장부호·공백 제거 후."""
+    t = p.strip()
+    while True:
+        u = re.sub(r"\s*(?:\([^()]*\)|（[^（）]*）)\s*$", "", t).rstrip(" \t.。!·,-—–")
+        if u == t:
+            break
+        t = u
+    return bool(_AFFIRM_TAIL_RX.search(t))
+
+
 def _not_affirmed(p: str) -> bool:
-    """부정(_NEG_RX) 또는 질문·요청·조건(_QUERY_RX) 이면 그 구절은 결정 값 아님."""
-    return bool(_NEG_RX.search(p) or _QUERY_RX.search(p))
+    """부정(_NEG_RX)·질문·요청·조건(_QUERY_RX)이거나 명시 긍정 결정 값으로 끝나지 않으면 결정 값 아님 (fail-closed)."""
+    return bool(_NEG_RX.search(p) or _QUERY_RX.search(p)) or not _affirm_tail(p)
 
 
 def _scope_closure_affirmed(line: str) -> bool:
@@ -2702,7 +2721,33 @@ def _candidates(q, rq) -> list:
                 # aa1fc0d9: 항목 글에 P<n> 이 있으면 그 순위 (명시 연결 실행 과제가 검토 항목 뒤 순위 10 에 묻혀 runnable 12 에 못 들던 것)
                 pr = _prio_rank(x) if re.search(r"\bP\d\b", str(x.get("text") or "")) else 10
                 out.append(((pr, f"{n:06d}", pr, False), f"{rid}#{x.get('i')}", f"{rid}#{x.get('i')} {(x.get('text') or '')[:120]}"))
-    return sorted(out, key=lambda c: c[0])
+    size = {f"{rid}@{x.get('key')}": _remaining_size(x)[1] for rid, items, _n in rq for x in items}
+    # 12-15 사용자 지시: 같은 순위(대기 가중 반영)면 잔여 작업량 S→M→L 순 · 그다음 처음 본 순 (원장 항목 = 크기 없음 → M 취급)
+    return sorted(out, key=lambda c: (c[0][0], size.get(c[1], 1), c[0][1:]))
+
+
+def _size_bounds() -> tuple:
+    """S·M 상한 (남은 기준 수) — 환경 변수 ORCH_REVIEW_SIZE_S_MAX(기본 1)·ORCH_REVIEW_SIZE_M_MAX(기본 3) · 잘못된 값 = 기본."""
+    def _i(name, d):
+        try:
+            v = int(os.environ.get(name, d))
+            return v if v >= 0 else d
+        except ValueError:
+            return d
+    smax = _i("ORCH_REVIEW_SIZE_S_MAX", 1)
+    return smax, max(smax, _i("ORCH_REVIEW_SIZE_M_MAX", 3))
+
+
+def _remaining_size(x: dict) -> tuple:
+    """검토 항목 잔여 작업량 → (등급 S·M·L, 정렬 0·1·2, 남은 기준 수) — 필수 ∪ 기록된 하위 기준 중 완료(verified·user_accepted)·external_blocked 아닌 수 ·
+    기준 기록이 하나도 없으면 미측정 = M (작게 추정하지 않음)."""
+    crit = x.get("criteria") or {}
+    names = list(dict.fromkeys(list(x.get("required") or []) + list(crit)))
+    if not names:
+        return "M", 1, None
+    n = sum(1 for nm in names if ((crit.get(nm) or {}).get("state") or "pending") not in (*_OK_STATES, "external_blocked"))
+    smax, mmax = _size_bounds()
+    return ("S", 0, n) if n <= smax else ("M", 1, n) if n <= mmax else ("L", 2, n)
 
 
 REPLAN_KEEP = 50

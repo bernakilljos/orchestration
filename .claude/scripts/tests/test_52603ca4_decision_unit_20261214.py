@@ -143,3 +143,40 @@ def test_0f0b7422_question_request_condition_not_decision():
     for t in [f"{k[:12]} 로그 기준 종결 인정", f"{k[:12]} 로그를 요약 증거로 종결 인정",
               f"{k[:12]} 로그 기준은 요약 증거로 종결 인정"]:
         assert m._decision_section_names([t], k, {"로그"}), t
+
+
+# dafedea4 독립 검토: 금지어 사전이 아니라 «명시 긍정 결정 값으로 끝나는 구절» 허용 목록 (fail-closed) — 대표 양성/음성 행렬
+_POS = ["결정: 종결", "결정=범위 제외", "결정: 종결함", "결정: 종결한다", "결정: 범위 종결 확정", "결정: 종결 처리",
+        "- 결정: 범위 종결 · 설명: 다른 것은 하지 말라", "N3 `52603ca4aaaabbbb`: 범위 종결",
+        "N3 `52603ca4aaaabbbb`: 사용자 범위 조정으로 잔여 종결 처리 (기술 PASS 아님)",
+        "사용자 범위 조정으로 R354 잔여 종결 처리하되 기술 검증 PASS로 위장하지 말라.",
+        "HWPX 검증은 종결 조건에서 제외하며 기존 증거는 보존한다.", "범위 종결하되 설명은 확인 필요"]
+_NEG = ["결정: 종결 제안", "결정: 종결 대상 아님", "결정: 종결 대상에서 제외", "결정: 종결 후보", "결정: 종결 검토",
+        "결정: 종결 가능", "결정: 종결 미정", "결정: 종결 전 확인", "결정: 범위 종결 논의", "결정: 종결 의견",
+        "결정: 종결 여부 확인", "결정: 범위 종결?", "결정: 테스트 통과하면 종결", "결정: 조건부 종결", "결정: 종결 예정",
+        "결정: 종결 금지", "결정: 종결 보류", "종결하지 말라", "이 항목 종결 처리는 금지", "범위 종결 판정 요청"]
+
+
+def test_dafedea4_affirmative_value_matrix():
+    m = _acr()
+    k = "52603ca4aaaabbbb"
+    for t in _POS:
+        assert m._scope_closure_affirmed(t), t
+    for t in _NEG:
+        assert not m._scope_closure_affirmed(t), t
+    ok = ["로그 기준 종결 인정", "로그를 요약 증거로 종결 인정", "로그 기준은 요약 증거로 종결 인정", "로그 수용", "로그 기준 채택"]
+    bad = ["로그 기준 종결 인정 제안", "로그 기준 수용 대상 아님", "로그 기준 인정 여부", "로그 기준 수용 검토",
+           "로그 기준 종결 인정 후보", "로그 기준 수용 가능", "로그 기준 인정 예정"]
+    for t in ok:
+        assert m._decision_section_names([f"{k[:12]} {t}"], k, {"로그"}), t
+    for t in bad:
+        assert not m._decision_section_names([f"{k[:12]} {t}"], k, {"로그"}), t
+
+
+def test_dafedea4_git_fixture_tentative_decision_rejected(tmp_path):
+    """실제 Git fixture: 원격 커밋의 USER-DECISION 절 — 미확정 «제안»·«대상 아님» 은 user_accepted 거부, 정상 결정은 수용."""
+    k, remote_commit, C = _setup(tmp_path)
+    assert C(remote_commit(f"\n## USER-DECISION-TP\n- {k[:12]} 로그 기준 종결 인정 제안\n", "tentative")).returncode == 2
+    assert C(remote_commit(f"\n## USER-DECISION-TN\n- {k[:12]} 로그 기준 수용 대상 아님\n", "not-target")).returncode == 2
+    assert C(remote_commit(f"\n## USER-DECISION-TK\n- {k} 결정: 종결 제안\n", "field-tentative")).returncode == 2
+    assert C(remote_commit(f"\n## USER-DECISION-TOK\n- {k[:12]} 로그 기준 종결 인정\n", "legit")).returncode == 0
