@@ -274,16 +274,19 @@
       "items_sig": "94f8ac673544"
     },
     "R375": {
-      "head_commit": "194e4ce085c06e9bce2fc0daa62c1a777130216a",
-      "base_commit": "70c4b266b17b66a1a21b4bec703a92ea712a67b0",
-      "range_tip": "194e4ce085c06e9bce2fc0daa62c1a777130216a",
+      "head_commit": "0f0b7422627fb2aaff27b1a206e97648b07acc4f",
+      "base_commit": "194e4ce085c06e9bce2fc0daa62c1a777130216a",
+      "range_tip": "0f0b7422627fb2aaff27b1a206e97648b07acc4f",
       "status": "PARTIAL",
       "report": "reports/R375.md",
-      "reported_at": "2026-12-14T15:01:56+00:00",
+      "reported_at": "2026-12-14T15:35:41+00:00",
       "reviewed": false,
       "items_sig": "22c65a376014",
-      "report_blob": "b88019ccab86fdf230e84f4da604036dbdc69baf",
-      "report_eps": []
+      "report_blob": "470f5346a8975d23075a0e15b3111fea1a15eef3",
+      "report_eps": [],
+      "answered": {
+        ".ai-collab/reviews/R375.md": "0695fd4eee17b338e06c0e01d22d11aa99514cf4"
+      }
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -693,7 +696,7 @@
       "status": "PARTIAL"
     }
   },
-  "last_head": "194e4ce085c06e9bce2fc0daa62c1a777130216a",
+  "last_head": "0f0b7422627fb2aaff27b1a206e97648b07acc4f",
   "seen": {
     ".ai-collab/requests/R329.md": "02f50b98f2798e1038348bd6b6b8696a3c7c6f90",
     ".ai-collab/requests/R332.md": "37119dbcac04fc796584685ce8f8186ad5144911",
@@ -717,7 +720,7 @@
     ".ai-collab/requests/R354.md": "ebe0383ff95063df29d6d936dc1825f71e17d656",
     ".ai-collab/reviews/R354.md": "a9d3eb202d2a3ae987ee97350da536bbd31675a2",
     ".ai-collab/requests/R375.md": "e7a7950cf47f6891267580489462382034da64c5",
-    ".ai-collab/reviews/R375.md": "996b652c8f618fe88118d85287ac05cbe626ee45",
+    ".ai-collab/reviews/R375.md": "0695fd4eee17b338e06c0e01d22d11aa99514cf4",
     ".ai-collab/requests/R369.md": "55db4644307af3e59a1d7c19f20792155db4c746",
     ".ai-collab/requests/R371.md": "cf6c4f46e214a966017941d88699c12ff01c1f06",
     ".ai-collab/requests/R366.md": "fe6c1303780d6f02ca226f78411025aa10ea91f3",
@@ -750,7 +753,7 @@
     "R351": "f8000065585ac4d6f6d5e2e8af0c3fa7e5ea5c83",
     "R353": "c839445a89b6943ee02158de3075848c1f6dd940",
     "R354": "be25922efa600c839e07676bd6e40396773dcd7b",
-    "R375": "194e4ce085c06e9bce2fc0daa62c1a777130216a",
+    "R375": "0f0b7422627fb2aaff27b1a206e97648b07acc4f",
     "R369": "70c34eca48e5d80384a2434605540655da75f506",
     "R371": "70c34eca48e5d80384a2434605540655da75f506",
     "R366": "fadbd05b5186cc5274de92c867b7f61eae546623",
@@ -904,14 +907,6 @@
       "n": 7,
       "first": "2026-12-13T15:19:52+00:00",
       "wh": "875fc70932c5a579898907e1b6ea6fb420fac746",
-      "sid": "c491599fa998"
-    },
-    ".ai-collab/reviews/R375.md": {
-      "blob": "0695fd4eee17b338e06c0e01d22d11aa99514cf4",
-      "at": "2026-12-14T15:34:55+00:00",
-      "n": 1,
-      "first": "2026-12-14T15:13:24+00:00",
-      "wh": "194e4ce085c06e9bce2fc0daa62c1a777130216a",
       "sid": "c491599fa998"
     }
   },
@@ -6183,8 +6178,8 @@
   },
   "acked": {
     ".ai-collab/reviews/R375.md": {
-      "blob": "996b652c8f618fe88118d85287ac05cbe626ee45",
-      "at": "2026-12-14T15:08:22+00:00"
+      "blob": "0695fd4eee17b338e06c0e01d22d11aa99514cf4",
+      "at": "2026-12-14T15:35:26+00:00"
     }
   }
 }
