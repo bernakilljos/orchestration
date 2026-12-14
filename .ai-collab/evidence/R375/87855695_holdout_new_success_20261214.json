@@ -29,13 +29,18 @@
   "C_independent_review_since": {
     "method": "since 이후 독립 저자 리뷰 줄·원장 승인의 key별 첫 판정",
     "since": "2026-12-14T13:27:27+09:00",
-    "decided": 6,
+    "decided": 10,
     "first_pass": 1,
-    "rework": 5,
-    "unobserved": 107,
-    "rate": "1/6",
+    "rework": 9,
+    "unobserved": 103,
+    "rate": "1/10",
     "search_used": "UNKNOWN (제출마다 case_search 사용 기록 없음)",
-    "reason": ""
+    "reason": "",
+    "bounds_all": [
+      "1/113",
+      "104/113"
+    ],
+    "rate_all": "UNKNOWN"
   },
   "target": {
     "first_pass": "95%",

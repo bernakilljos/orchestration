@@ -280,3 +280,17 @@ def test_outer_gate_and_operator_env_do_not_reach_tests():
                        capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, timeout=120,
                        stdin=subprocess.DEVNULL)
     assert r.returncode == 0 and "1 passed" in r.stdout, r.stdout[-800:]
+
+
+def test_history_rows_carry_run_origin_and_test_rows_skip_real_learning(tmp_path, monkeypatch):
+    """R375 리뷰 bd1da889: 오염 분류의 직접 근거 — 이력 행에 실행 출처(in_pytest·isolated·cwd_tag) 기록 ·
+    시험 안에서 돈 게이트 행은 실제 게이트(시험 밖) 학습에서 빠짐 · 시험 안 읽기에서는 그대로 보임 (단위 시험 재현성)."""
+    import json as _j
+    monkeypatch.setattr(iv, "_test_file_changed_since", lambda *a, **k: False)
+    iv._gate_history_append(tmp_path, {"tree": "t1", "status": "blocked", "at": 100,
+                                       "full_only_failures": ["tests/test_q.py::test_q"]})
+    row = _j.loads((tmp_path / ".claude" / "logs" / "regression-gate-history.jsonl").read_text(encoding="utf-8").splitlines()[-1])
+    assert row["run"]["in_pytest"] is True and len(row["run"]["cwd_tag"]) == 12 and str(tmp_path) not in _j.dumps(row)
+    assert iv.timing_sensitive_tests(tmp_path) == ["tests/test_q.py::test_q"]
+    monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)                   # 실제 게이트(시험 밖)에서 읽기
+    assert iv.timing_sensitive_tests(tmp_path) == []

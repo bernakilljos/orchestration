@@ -215,3 +215,46 @@ def test_unrecorded_ratio_measured_under_contention(tmp_path):
     print(f"[실측] 8프로세스×{n}: 기록 {sum(rec)} · unrecorded {total - sum(rec)} ({(total - sum(rec)) / total:.1%})")
     got = [e for fp, e in _state(tmp_path).items() if fp.startswith("scope:same|")][0]["count"]
     assert got == sum(rec)
+
+
+def _live_other_probe(tmp_path):
+    """살아 있는 다른 프로세스가 탐침을 소유한 차단 지문 상태 → (회로, 지문, 프로세스)."""
+    p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    pl = fc._pl()
+    for _ in range(50):
+        if pl.proc_start(p.pid):
+            break
+        time.sleep(0.05)
+    fp = "scope:fence|dll_init|x"
+    st = fc.state_path_for(tmp_path)
+    st.parent.mkdir(parents=True, exist_ok=True)
+    st.write_text(json.dumps({fp: {"count": 3, "action": "circuit_open", "opened_at": 0, "opens": 1,
+                                   "probe": {"pid": p.pid, "start": pl.proc_start(p.pid), "at": time.time(), "gen": 2}}}),
+                  encoding="utf-8")
+    return fc.FailureCircuit(st), fp, p
+
+
+def test_stale_probe_success_does_not_delete_live_owner_state(tmp_path):
+    """R375 리뷰 bd1da889 fencing: 임대가 끝나 다른 프로세스가 넘겨받은 탐침 상태를 오래된 탐침의 성공 보고가 지우지 않는다
+    · 소유자가 죽으면 정리된다."""
+    circ, fp, p = _live_other_probe(tmp_path)
+    try:
+        assert circ.clear_scope("scope:fence") == []
+        assert circ.mark_success(fp) is None
+        assert fp in _state(tmp_path)                             # 새 소유자 상태 보존
+    finally:
+        p.kill()
+        p.wait()
+    assert [k for k, _ in fc.FailureCircuit(fc.state_path_for(tmp_path)).clear_scope("scope:fence")] == [fp]
+
+
+def test_lock_failure_fallback_unreadable_state_is_unknown_not_launch(tmp_path, monkeypatch):
+    """R375 리뷰 bd1da889: 잠금 실패 + 상태 파일 접근 오류 = «판정 불가» (띄우지 않음) · 확정된 파일 없음만 None."""
+    st = fc.state_path_for(tmp_path)
+    circ = fc.FailureCircuit(st)
+    monkeypatch.setattr(fc.FailureCircuit, "_locked", lambda self, fn, default=None: default)   # 잠금 실패 강제
+    assert circ.claim_probe("scope:x") is None                     # 파일 없음 확정 = 차단 기록 없음
+    st.parent.mkdir(parents=True, exist_ok=True)
+    st.mkdir()                                                     # 읽기 OSError (디렉터리) = 접근 실패
+    monkeypatch.setattr(fc, "LOCK_WAIT_S", 0.05)
+    assert circ.claim_probe("scope:x") == "scope:x|UNKNOWN"

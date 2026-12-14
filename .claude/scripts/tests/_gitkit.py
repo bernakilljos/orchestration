@@ -51,8 +51,17 @@ def init_repo(dst: Path | str, *, bare: bool = False, branch: str | None = None,
     """`dst` 에 git 저장소를 만든다 (`git init [-b branch]` + user 설정 [+ README 첫 commit] 과 같은 결과).
 
     dst 가 이미 있으면 그 안의 기존 파일은 그대로 두고 `.git`(bare 면 저장소 내용)만 채운다 — `git init` 과 같은 동작.
+    이미 저장소이거나(commit=True 일 때) README.txt 가 있으면 FileExistsError (덮어쓰기 대신 거부).
     """
     dst = Path(dst)
+    # R375 리뷰 bd1da889: 템플릿 복사는 기존 저장소·기존 파일을 덮어쓸 수 있다 → 그런 대상은 거부 (조용한 덮어쓰기 X)
+    #   ① 이미 저장소(.git · bare 면 HEAD) — git init 은 기존 저장소를 «재초기화» 할 뿐 설정·참조를 바꾸지 않는데 복사는 덮어씀
+    #   ② commit=True 이고 README.txt 가 이미 있음 — 템플릿의 첫 커밋 파일이 사용자 파일을 바꿈
+    if dst.exists():
+        if (dst / ".git").exists() or (bare and (dst / "HEAD").exists()):
+            raise FileExistsError(f"init_repo: 이미 git 저장소 — 템플릿으로 덮어쓰지 않음 (진짜 git init 을 쓰세요): {dst}")
+        if commit and not bare and (dst / "README.txt").exists():
+            raise FileExistsError(f"init_repo: 기존 README.txt 와 템플릿 첫 커밋 파일 충돌: {dst}")
     key = (bare, branch, user, commit)
     tpl = _TPL.get(key)
     if tpl is None or not tpl.exists():

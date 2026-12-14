@@ -610,6 +610,10 @@ def review_first_pass_since(root: Path = None, rid: str = "R375", since: str = N
         out["rate"] = f"{out['first_pass']}/{out['decided']}"
     else:
         out["reason"] = "since 이후 독립 판정 0건"
+    # R375 리뷰 bd1da889: 관측된 판정만 분모로 쓰면 미관측 key 가 빠진다 → 전체 분모 범위도 함께 (A·B 와 같은 방식)
+    total = out["decided"] + out["unobserved"]
+    out["bounds_all"] = [f"{out['first_pass']}/{total}", f"{out['first_pass'] + out['unobserved']}/{total}"] if total else []
+    out["rate_all"] = "UNKNOWN" if out["unobserved"] else out["rate"]
     return out
 
 

@@ -844,6 +844,12 @@ def _gate_history_append(cwd: Path, res: Dict[str, Any]) -> None:
            "during": {k: md.get(k) for k in ("cpu_avg", "cpu_ge90", "start_pct", "peak_pct", "used_gb")},
            "conditions": res.get("conditions_start"), "reused_from": res.get("reused_from"),
            "full_only": res.get("full_only_failures") or []}   # R824: 같은 트리 재실행이 결과 파일을 덮어도 «전체에서만 실패» 기록 보존
+    # R375 리뷰 bd1da889: 오염 분류를 «트리 객체 없음» 같은 정황이 아니라 직접 근거로 — 실행 출처를 행에 남긴다
+    #   in_pytest = 시험 안에서 돈 게이트(PYTEST_CURRENT_TEST) · isolated = 격리 게이트(ORCH_GATE_HISTORY_DIR) · cwd_tag = 실행 위치 해시(경로 원문 X)
+    import hashlib as _h
+    row["run"] = {"pid": os.getpid(), "in_pytest": bool(os.environ.get("PYTEST_CURRENT_TEST")),
+                  "isolated": bool(os.environ.get("ORCH_GATE_HISTORY_DIR")),
+                  "cwd_tag": _h.sha256(str(Path(cwd).resolve()).encode("utf-8")).hexdigest()[:12]}
     try:
         # R824 12-14 독립 판정 보완: 격리 게이트(worktree) 의 cwd 는 지워지는 임시 폴더 — 메인 저장소 logs 에 남긴다 (ORCH_GATE_HISTORY_DIR)
         hp = _gate_state_dir(cwd).parent / "logs" / "regression-gate-history.jsonl"
@@ -2421,6 +2427,8 @@ def timing_sensitive_tests(cwd: Path) -> List[str]:
     def _add(row, src: str) -> None:
         if not isinstance(row, dict):
             return
+        if (row.get("run") or {}).get("in_pytest") and not os.environ.get("PYTEST_CURRENT_TEST"):
+            return                        # 시험 안에서 돈 게이트의 행 = 실제 게이트 학습에서 제외 (bd1da889 · 출처 기록이 있는 행만 직접 판정)
         fo = row.get("full_only_failures") if "full_only_failures" in row else row.get("full_only")
         try:
             at = float(row.get("at") or 0)

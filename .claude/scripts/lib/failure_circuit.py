@@ -281,6 +281,8 @@ class FailureCircuit:
     def mark_success(self, fingerprint: str) -> Optional[Dict[str, Any]]:
         """성공 → 지문 상태 삭제 · 차단된 적이 있으면 그 기록을 돌려준다 (회복 1줄 용)."""
         def _do():
+            if self._probe_owned_by_other(self.state.get(fingerprint)):
+                return None                                   # fencing: 다른 살아 있는 탐침 소유자의 상태를 지우지 않음
             e = self.state.pop(fingerprint, None)
             if e is not None:
                 self._save()
@@ -292,11 +294,37 @@ class FailureCircuit:
         pre = scope + "|"
 
         def _do():
-            gone = [(fp, self.state.pop(fp)) for fp in [k for k in self.state if k.startswith(pre)]]
+            # R375 리뷰 bd1da889 fencing: 다른 살아 있는 프로세스가 지금 탐침을 소유한 지문은 지우지 않는다
+            #   (임대가 끝나 넘겨받은 새 탐침을 오래된 탐침의 성공 보고가 지우던 것 · 그 결과는 새 소유자가 기록)
+            keys = [k for k in self.state if k.startswith(pre) and not self._probe_owned_by_other(self.state[k])]
+            gone = [(fp, self.state.pop(fp)) for fp in keys]
             if gone:
                 self._save()
             return gone
         return self._locked(_do, [])
+
+    @staticmethod
+    def _probe_owner_alive(pr) -> bool:
+        """탐침 기록의 소유 프로세스가 살아 있나 (PID 재사용은 시작 시각으로 구분 · 시작 시각 조회 불가 = 살아 있는 것으로 · 보수)."""
+        pl = _pl()
+        try:
+            pid = int(pr.get("pid"))
+        except (TypeError, ValueError):
+            return False
+        if pl.pid_state(pid) == pl.DEAD:
+            return False
+        if not pr.get("start"):
+            return True
+        cur = pl.proc_start(pid)
+        return cur is None or cur == pr.get("start")
+
+    def _probe_owned_by_other(self, e) -> bool:
+        pr = (e or {}).get("probe") or {}
+        if not pr:
+            return False
+        if pr.get("pid") == os.getpid() and (not pr.get("start") or pr.get("start") == _pl().proc_start(os.getpid())):
+            return False
+        return self._probe_owner_alive(pr)
 
     def mark_class(self, fingerprint: str, failure_class: str) -> None:
         def _do():
@@ -320,17 +348,7 @@ class FailureCircuit:
         pre = scope + "|"
         pl = _pl()
 
-        def _alive(pr) -> bool:
-            try:
-                pid = int(pr.get("pid"))
-            except (TypeError, ValueError):
-                return False
-            if pl.pid_state(pid) == pl.DEAD:
-                return False
-            if not pr.get("start"):
-                return True
-            cur = pl.proc_start(pid)
-            return cur is None or cur == pr.get("start")          # ③ 조회 불가 = 살아 있는 것으로
+        _alive = self._probe_owner_alive                           # ③ 조회 불가 = 살아 있는 것으로 (공용)
 
         def _do():
             now = self._now()
@@ -352,7 +370,10 @@ class FailureCircuit:
         sentinel = object()
         r = self._locked(_do, sentinel)
         if r is sentinel:                                           # ④ 잠금 실패 — 최신 파일로 보수 판정
-            self._load()
+            # R375 리뷰 bd1da889: 종전 _load(strict=False) 는 접근 오류(OSError)를 «파일 없음» 처럼 빈 상태로 바꿔 None(띄움)
+            #   → 접근 실패와 확정된 파일 없음을 구분: 읽지 못하면 «판정 불가» 지문을 돌려 띄우지 않음 (보수)
+            if not self._load(strict=True):
+                return pre + "UNKNOWN"
             return next((fp for fp, e in self.state.items()
                          if fp.startswith(pre) and e.get("action") == "circuit_open"), None)
         return r

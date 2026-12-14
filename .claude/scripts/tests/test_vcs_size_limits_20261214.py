@@ -181,3 +181,201 @@ def test_svn_commit_hook_size_check_blocks_and_warn_does_not_short_circuit(tmp_p
     monkeypatch.delenv("ORCH_VCS_FILE_BLOCK_MB")
     monkeypatch.setenv("ORCH_VCS_FILE_WARN_MB", str(1000 / vs.MIB))
     assert h._svn_size_check(tmp_path, ["a.bin"]) is None
+
+
+# ── R375 68f8924b 검토 보완 반례 ──────────────────────────────────────────────
+
+@pytest.mark.parametrize("url,kind", [
+    ("https://github.com.evil.example/a/b.git", "unknown"),        # 호스트 뒤에 붙은 가짜 도메인
+    ("https://evil.example/github.com/a.git", "unknown"),          # 경로 속 github.com
+    ("https://github.com:pw@evil.example/a.git", "unknown"),       # 사용자 정보 속 github.com
+    ("git@evil.example:github.com/a.git", "unknown"),              # SCP 경로 속
+    ("C:/repos/github.com/a", "unknown"),                          # Windows 로컬 경로
+    ("https://user@github.com:443/a/b.git", "github"),             # 사용자 정보·포트 제거
+    ("ssh://git@github.com/a/b.git", "github"),
+    ("git@github.com:a/b.git", "github"),
+    ("https://GitHub.COM/a/b", "github"),
+    ("https://notgithub.com/a", "unknown"),                        # 하위 도메인 아님
+    ("https://gitlab.corp.example/a.git", "gitlab"),               # 점 없는 이름 = 호스트 한 마디
+    ("https://mygitlab.example/a.git", "unknown"),
+    ("svn+ssh://srv/r", "svn"),
+    ("https://srv.example/svn/repo", "svn"),
+])
+def test_host_rule_exact_hostname(url, kind):
+    assert vs.limits(url)["kind"] == kind
+
+
+def test_local_host_override_wins_over_kit_rule(tmp_path):
+    cfg = tmp_path / ".claude" / "config"
+    cfg.mkdir(parents=True)
+    (cfg / "vcs-limits.local.json").write_text(json.dumps({"hosts": [
+        {"kind": "corp-ghes", "match": ["ghes.github.com"], "file_block_mb": 1, "file_warn_mb": 0.5}]}), encoding="utf-8")
+    lim = vs.limits("https://ghes.github.com/a.git", tmp_path)
+    assert lim["kind"] == "corp-ghes" and lim["block"] == 1 * vs.MIB
+    assert vs.limits("https://github.com/a.git", tmp_path)["kind"] == "github"
+
+
+def test_invalid_policy_values_ignored_and_reported(tmp_path, monkeypatch):
+    cfg = tmp_path / ".claude" / "config"
+    cfg.mkdir(parents=True)
+    (cfg / "vcs-limits.local.json").write_text(
+        '{"hosts": [{"kind": "svn", "file_block_mb": NaN, "file_warn_mb": -5},'
+        ' {"kind": "github", "file_block_mb": Infinity, "path_limits": [{"glob": "x/*", "block_kb": "big"}]},'
+        ' "junk", {"nokind": 1}], "unknown": [1]}', encoding="utf-8")
+    lim = vs.limits("svn://s/r", tmp_path)
+    assert lim["block"] is None and lim["warn"] is None
+    assert any("NaN" in b or "nan" in b for b in lim["invalid"]) and any("-5" in b for b in lim["invalid"])
+    gh = vs.limits("https://github.com/a", tmp_path)
+    assert gh["block"] == 100 * vs.MIB                                 # 잘못된 덮어쓰기 = 무시 · 정본 값 유지
+    assert all(pl["glob"] != "x/*" for pl in gh["path_limits"])
+    monkeypatch.setenv("ORCH_VCS_FILE_BLOCK_MB", "nan")
+    monkeypatch.setenv("ORCH_VCS_FILE_WARN_MB", "abc")
+    lim = vs.limits("https://github.com/a", tmp_path)
+    assert lim["block"] == 100 * vs.MIB and lim["warn"] == 50 * vs.MIB and not lim["override"]
+    assert "잘못된 한도 설정" in vs.report({"blocked": [], "warned": [], "unknown": [], "checked": 1}, lim, "커밋")
+    (cfg / "vcs-limits.local.json").write_text("[1, 2]", encoding="utf-8")   # 최상위 구조 오류
+    assert vs.limits("svn://s/r", tmp_path)["invalid"]
+
+
+def test_missing_object_is_unmeasured_not_zero_and_gitlink_skipped(tmp_path):
+    r = _repo(tmp_path)
+    (r / "ok.txt").write_text("ok")
+    _g(r, "add", "ok.txt")
+    _g(r, "update-index", "--add", "--cacheinfo", "100644,%s,ghost.bin" % ("1" * 40))
+    _g(r, "update-index", "--add", "--cacheinfo", "160000,%s,sub" % ("2" * 40))
+    items = dict(vs.staged_items(r))
+    assert items["ghost.bin"] is None and "sub" not in items and items["ok.txt"] == 2
+    assert vs.main(["staged", "--root", str(r)]) == 2                  # 미측정 = 통과(0) 아님
+
+
+def _commit(r, msg):
+    _g(r, "add", "-A")
+    _g(r, "commit", "-qm", msg, "--no-verify")
+    return _g(r, "rev-parse", "HEAD").stdout.strip()
+
+
+def test_push_excludes_only_target_remote_objects(tmp_path):
+    """다른 원격에만 있는 큰 파일은 새 원격으로 push 할 때 빼면 안 된다 (종전 --remotes 전체 제외 결함)."""
+    other, target = tmp_path / "other.git", tmp_path / "target.git"
+    for b in (other, target):
+        subprocess.run([GIT, "init", "-q", "--bare", "-b", "main", str(b)], check=True)
+    r = _repo(tmp_path, url=str(target))
+    _g(r, "remote", "add", "other", str(other))
+    (r / "big.bin").write_bytes(b"x" * 3000)
+    head = _commit(r, "big")
+    _g(r, "push", "-q", "--no-verify", "other", "main")                 # other 에만 올라감 → refs/remotes/other/main
+    got = {p for p, _ in vs.push_items(r, [(head, "0" * 40)], "origin")}
+    assert "big.bin" in got                                             # target(origin) 에는 없음 → 세어야 함
+    assert vs.push_items(r, [(head, "0" * 40)], "other") == []          # other 로는 이미 있음
+    assert "big.bin" in {p for p, _ in vs.push_items(r, [(head, "0" * 40)], str(target))}   # URL push = 보수적 전부
+
+
+def test_push_same_blob_multiple_paths_and_special_names(tmp_path):
+    b = _bare(tmp_path)
+    r = _repo(tmp_path, url=str(b))
+    body = b"#" * (500 * 1024 + 1)
+    (r / "keep.yml").write_bytes(body)
+    head = _commit(r, "a")
+    _g(r, "push", "-q", "--no-verify", "origin", "main")
+    wf = r / ".github" / "workflows"
+    wf.mkdir(parents=True)
+    (wf / "ci.yml").write_bytes(body)                                   # 같은 blob · 원격에 이미 있음 → 경로 새로
+    (r / "한글 파일 이름.txt").write_text("가")
+    new = _commit(r, "b")
+    items = vs.push_items(r, [(new, head)], "origin")
+    paths = {p for p, _ in items}
+    assert "한글 파일 이름.txt" in paths
+    assert ".github/workflows/ci.yml" in paths                         # 원격에 이미 있는 blob 이라도 새 경로는 따로 센다
+    res = vs.evaluate(items, vs.limits("https://github.com/a/b", r))
+    assert [p for p, _, _ in res["blocked"]] == [".github/workflows/ci.yml"]   # 경로 한도(500 KB) 적용 · keep.yml 은 원격에 있음
+
+
+def test_svn_size_check_warning_surfaced_and_failure_not_silent(tmp_path, monkeypatch):
+    sys.path.insert(0, str(KIT / ".claude" / "hooks" / "tool"))
+    sys.path.insert(0, str(KIT / ".claude" / "hooks" / "prompt"))
+    import importlib
+    h = importlib.import_module("pre_commit_full_check")
+    (tmp_path / "a.bin").write_bytes(b"x" * 3000)
+    monkeypatch.setenv("ORCH_VCS_FILE_WARN_MB", str(1000 / vs.MIB))
+    warn = []
+    assert h._svn_size_check(tmp_path, ["a.bin"], warn) is None
+    assert warn and "a.bin" in warn[0] and "URL 확인 실패" in warn[0]   # svn 작업본 아님 → 서버 URL 미확인 명시
+    warn = []
+    assert h._svn_size_check(None, ["a.bin"], warn) is None            # 검사기 예외 = 막지 않되 미측정 알림
+    assert warn and "미측정" in warn[0]
+
+
+def test_check_files_uses_real_server_url_when_given(tmp_path):
+    (tmp_path / "a.bin").write_bytes(b"x" * 3000)
+    cfg = tmp_path / ".claude" / "config"
+    cfg.mkdir(parents=True)
+    (cfg / "vcs-limits.local.json").write_text(json.dumps({"hosts": [
+        {"kind": "corp-svn", "match": ["svn.corp.example"], "file_block_mb": 2000 / vs.MIB}]}), encoding="utf-8")
+    rc, msg = vs.check_files(tmp_path, ["a.bin"], "https://svn.corp.example/repos/x")
+    assert rc == 1 and "corp-svn" in msg
+    rc, _ = vs.check_files(tmp_path, ["a.bin"], "svn://other/r")
+    assert rc == 0
+
+
+def _install(r, bash):
+    sc = r / ".claude" / "scripts"
+    (sc / "lib").mkdir(parents=True, exist_ok=True)
+    shutil.copy2(KIT / ".claude" / "scripts" / "install-git-hooks.sh", sc / "install-git-hooks.sh")
+    shutil.copy2(LIB / "vcs_size_limits.py", sc / "lib" / "vcs_size_limits.py")
+    (r / ".claude" / "config").mkdir(exist_ok=True)
+    shutil.copy2(KIT / ".claude" / "config" / "vcs-limits.json", r / ".claude" / "config" / "vcs-limits.json")
+    return subprocess.run([bash, str(sc / "install-git-hooks.sh")], cwd=r, capture_output=True, text=True,
+                          env={**os.environ, "CLAUDE_PROJECT_DIR": str(r)}, check=True)
+
+
+def test_installer_preserves_user_hooks_and_passes_stdin(tmp_path):
+    bash = shutil.which("bash")
+    if bash is None:
+        pytest.skip("bash 없음")
+    b = _bare(tmp_path)
+    r = _repo(tmp_path, url=str(b))
+    hooks = r / ".git" / "hooks"
+    seen = tmp_path / "seen.txt"
+    (hooks / "pre-commit").write_text("#!/usr/bin/env bash\necho user-pc >> '%s'\n" % seen.as_posix(), encoding="utf-8")
+    (hooks / "pre-push").write_text("#!/usr/bin/env bash\n# git lfs pre-push 흉내: 표준 입력을 읽는다\ncat >> '%s'\n"
+                                    % seen.as_posix(), encoding="utf-8")
+    _install(r, bash)
+    assert (hooks / "pre-commit.user").exists() and (hooks / "pre-push.user").exists()
+    assert "vcs_size_limits" in (hooks / "pre-push").read_text(encoding="utf-8")
+    before = {p.name: p.read_text(encoding="utf-8") for p in hooks.iterdir() if p.is_file()}
+    _install(r, bash)                                                   # 다시 설치 = 변화 없음 (.user 덮어쓰기 X)
+    assert {p.name: p.read_text(encoding="utf-8") for p in hooks.iterdir() if p.is_file()} == before
+    (r / "a.txt").write_text("a")
+    _g(r, "add", "a.txt")
+    _g(r, "commit", "-qm", "a")                                         # 훅 경유 커밋
+    assert "user-pc" in seen.read_text(encoding="utf-8")
+    p = _g(r, "push", "origin", "main", check=False)
+    assert p.returncode == 0, p.stderr
+    assert "refs/heads/main" in seen.read_text(encoding="utf-8")       # 사용자 pre-push 가 갱신 ref 목록을 받음
+    (r / "big.bin").write_bytes(b"x" * 3000)
+    _g(r, "add", "big.bin")
+    _g(r, "commit", "-qm", "big", "--no-verify")
+    p = _g(r, "push", "origin", "main", check=False, env={**os.environ, "ORCH_VCS_FILE_BLOCK_MB": str(2000 / vs.MIB)})
+    assert p.returncode != 0 and "big.bin" in p.stderr                  # 사용자 훅 보존해도 용량 검사는 그대로
+
+
+def test_installer_uses_git_hooks_path_and_worktree(tmp_path):
+    bash = shutil.which("bash")
+    if bash is None:
+        pytest.skip("bash 없음")
+    r = _repo(tmp_path)
+    _g(r, "config", "core.hooksPath", "myhooks")
+    _install(r, bash)
+    assert "vcs_size_limits" in (r / "myhooks" / "pre-push").read_text(encoding="utf-8")
+    assert not (r / ".git" / "hooks" / "pre-push").exists()
+    r2 = tmp_path / "w2"
+    r2.mkdir()
+    _g(r2, "init", "-q", "-b", "main")
+    _g(r2, "config", "user.email", "t@t")
+    _g(r2, "config", "user.name", "t")
+    (r2 / "f").write_text("f")
+    _commit(r2, "init")
+    wt = tmp_path / "wt"
+    _g(r2, "worktree", "add", "-q", str(wt), "-b", "side")
+    _install(wt, bash)                                                  # .git 이 파일인 worktree 에서도 설치
+    assert "vcs_size_limits" in (r2 / ".git" / "hooks" / "pre-push").read_text(encoding="utf-8")

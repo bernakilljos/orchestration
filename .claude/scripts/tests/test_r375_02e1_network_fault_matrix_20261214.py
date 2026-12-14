@@ -31,6 +31,11 @@ import runner as _rn  # noqa: E402
 
 MODES = ("refused", "silent", "drop", "partial", "garbage")
 SHORT = 3          # 실제 상한(60·120초) 대신 — 경로·회수 계약은 같음
+# R375 리뷰 bd1da889: «< SHORT + 20» 의 20 이 무엇인지 명시 — runner.run_tree 시간 초과 뒤 정리 단계의 코드상 최대 대기
+#   (_kill_own_tree psutil.wait_procs 5초 + 종료 뒤 communicate 10초 + 감시 스레드 join 2초 = 17초) + git 기동 여유 3초.
+#   측정 구간 = 호출 시작 ~ 잔존 프로세스 확인 끝 (정리 포함)
+KILL_GRACE = 5 + 10 + 2
+START_SLACK = 3
 _RESULTS: list = []
 
 
@@ -89,19 +94,33 @@ class _FaultServer:
             pass
 
 
-def _git_children_alive(marker: str) -> list:
+def _git_children_alive(marker: str):
+    """잔존 git 프로세스 → pid 목록 · 관측 불가 = None (UNKNOWN · 빈 목록과 구분 — R375 리뷰 bd1da889).
+    ① 이 시험 프로세스의 자손(소유 트리) 중 git 계열 — 명령줄에 포트가 없는 자손(git-remote-http 등)도 잡음
+    ② 명령줄에 가짜 원격 포트가 있는 git (부모가 먼저 끝나 트리에서 떨어진 고아)."""
     try:
         import psutil
     except ImportError:
-        return []
-    out = []
-    for p in psutil.process_iter(["pid", "name"]):
-        try:
-            if "git" in str(p.info.get("name") or "").lower() and marker in " ".join(p.cmdline()):
-                out.append(p.pid)
-        except Exception:  # noqa: BLE001
-            pass
-    return out
+        return None
+    out = set()
+    try:
+        for c in psutil.Process().children(recursive=True):
+            try:
+                if "git" in (c.name() or "").lower() and c.is_running():
+                    out.add(c.pid)
+            except (psutil.NoSuchProcess, psutil.ZombieProcess):
+                pass
+        for p in psutil.process_iter(["pid", "name"]):
+            try:
+                if "git" in str(p.info.get("name") or "").lower() and marker in " ".join(p.cmdline()):
+                    out.add(p.pid)
+            except (psutil.NoSuchProcess, psutil.ZombieProcess):
+                pass
+            except psutil.AccessDenied:
+                continue          # 다른 사용자·보호 프로세스 = 이 시험이 띄운 것 아님
+    except Exception:  # noqa: BLE001 — 목록 조회 자체 실패 = 관측 불가
+        return None
+    return sorted(out)
 
 
 def _refs(r: Path) -> str:
@@ -135,16 +154,18 @@ def test_fault_reported_bounded_reaped_refs_intact(tmp_path, monkeypatch, mode, 
             import worker_git
             res = worker_git._git(r, "fetch", "origin")
             failed, detail = res.returncode != 0, f"rc={res.returncode}"
-        took = time.monotonic() - t0
         time.sleep(0.5)
         left = _git_children_alive(str(srv.port))
+        took = time.monotonic() - t0                        # 정리·잔존 확인까지 포함
         fsck = subprocess.run(["git", "-C", str(r), "fsck", "--no-progress"], capture_output=True, text=True)
         row = {"mode": mode, "path": path, "failed": failed, "detail": detail, "sec": round(took, 2),
                "conns": len(srv.conns), "left": left, "refs_same": _refs(r) == before, "fsck_rc": fsck.returncode}
         _RESULTS.append(row)
         print("[장애행렬]", json.dumps(row, ensure_ascii=False))
         assert failed, row                                  # ① 실패를 성공·최신으로 추정하지 않음
-        assert took < SHORT + 20, row                       # ② 상한 시간 안 반환
+        assert took < SHORT + KILL_GRACE + START_SLACK, row  # ② 상한 시간(+정리 단계 코드상 최대 대기) 안 반환
+        if left is None:
+            pytest.skip("잔존 프로세스 관측 불가 (psutil 없음·조회 실패) = UNKNOWN · 통과로 보지 않음: " + json.dumps(row, ensure_ascii=False))
         assert not left, row                                # ③ 하위 프로세스 잔존 0
         assert row["refs_same"] and fsck.returncode == 0, row   # ④ 부분 응답이 참조·객체를 망가뜨리지 않음
         if mode != "refused":

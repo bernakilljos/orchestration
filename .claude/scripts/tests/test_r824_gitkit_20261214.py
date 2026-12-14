@@ -1,6 +1,7 @@
 """R824 공통 git fixture(_gitkit.init_repo) — 진짜 git init 과 같은 결과인지 · 시험 간 오염이 없는지."""
 import subprocess
 from pathlib import Path
+import pytest
 
 from tests._gitkit import init_repo
 
@@ -56,3 +57,30 @@ def test_bare_remote_push_roundtrip(tmp_path):
     # 다음 bare 복사본은 앞 push 결과를 갖지 않음
     r2 = init_repo(tmp_path / "remote2.git", bare=True, branch="main", user=None)
     assert subprocess.run(["git", "-C", str(r2), "rev-parse", "--verify", "-q", "main"], capture_output=True).returncode != 0
+
+
+def test_init_repo_refuses_existing_repo_and_readme_conflict(tmp_path):
+    """R375 리뷰 bd1da889: 템플릿 복사가 기존 저장소·기존 파일을 덮어쓰지 않는다 (거부) · 일반 파일만 있는 폴더는 보존하며 초기화."""
+    import subprocess as sp
+    existing = tmp_path / "has_git"
+    existing.mkdir()
+    sp.run(["git", "init", "-q", str(existing)], check=True, capture_output=True)
+    sp.run(["git", "-C", str(existing), "config", "user.name", "keep-me"], check=True)
+    with pytest.raises(FileExistsError):
+        init_repo(existing)
+    assert sp.run(["git", "-C", str(existing), "config", "user.name"], capture_output=True, text=True).stdout.strip() == "keep-me"
+    bare = tmp_path / "bare.git"
+    sp.run(["git", "init", "-q", "--bare", str(bare)], check=True, capture_output=True)
+    with pytest.raises(FileExistsError):
+        init_repo(bare, bare=True)
+    clash = tmp_path / "clash"
+    clash.mkdir()
+    (clash / "README.txt").write_text("user content", encoding="utf-8")
+    with pytest.raises(FileExistsError):
+        init_repo(clash, commit=True)
+    assert (clash / "README.txt").read_text(encoding="utf-8") == "user content" and not (clash / ".git").exists()
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    (plain / "keep.txt").write_text("k", encoding="utf-8")
+    init_repo(plain)
+    assert (plain / ".git").is_dir() and (plain / "keep.txt").read_text(encoding="utf-8") == "k"

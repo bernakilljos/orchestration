@@ -16,7 +16,12 @@ def run(ctx):
     if is_git_commit_invocation(cmd):
         return Spawn(".claude/hooks/pre-commit-full-check.sh")
     if is_svn_commit_invocation(cmd):
-        return _svn_syntax_gate(ctx)
+        warn = []
+        r = _svn_syntax_gate(ctx, warn)
+        if r is None and warn:   # 용량 경고·미측정은 막지 않고 알림 (R375 68f8924b: 경고 msg 가 출력되지 않던 것)
+            import json
+            return Result(0, json.dumps({"systemMessage": "\n".join(warn)}, ensure_ascii=False) + "\n", "")
+        return r
     return None
 
 
@@ -83,7 +88,7 @@ def _svn_secret_scan(root, changed):
     return None
 
 
-def _svn_size_check(root, changed):
+def _svn_size_check(root, changed, warn=None):
     """2026-12-14: svn commit 전 파일 크기 한도 (정본 lib/vcs_size_limits · 한도 = .claude/config/vcs-limits.json 의 svn 항목·
     .local.json·ORCH_VCS_FILE_BLOCK_MB) · 한도 미확인이면 경고만 · 검사기를 못 읽으면 통과 (서버가 최종 판정 · 크기는 보안 불변식 아님)."""
     import importlib.util
@@ -94,15 +99,19 @@ def _svn_size_check(root, changed):
                                       "scripts", "lib", "vcs_size_limits.py"))
         m = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(m)
-        rc, msg = m.check_files(root, changed or [])
-    except Exception:  # noqa: BLE001
+        rc, msg = m.check_files(root, changed or [])   # url 생략 = 작업본 실제 서버 URL (svn info) 로 서버별 규칙
+    except Exception as e:  # noqa: BLE001 — 크기는 보안 불변식 아님: 막지 않되 조용히 넘기지 않고 미측정으로 알림
+        if warn is not None:
+            warn.append("[용량 검사] svn 크기 검사기 실행 실패 (%s) — 크기 미측정 · 서버가 최종 판정" % type(e).__name__)
         return None
     if rc == 1:
         return Result(2, "", "\n[X] [BLOCK] svn commit 전 파일 크기 한도\n" + msg + "\n")
+    if msg and warn is not None:
+        warn.append(msg)
     return None   # 경고만이면 막지 않고 다음 검사(문법 게이트)로 — 여기서 결과를 돌려주면 문법 게이트를 건너뜀
 
 
-def _svn_syntax_gate(ctx):
+def _svn_syntax_gate(ctx, warn=None):
     import importlib.util
     import json
     import os
@@ -136,7 +145,7 @@ def _svn_syntax_gate(ctx):
     sec = _svn_secret_scan(root, modified)
     if sec:
         return sec
-    size = _svn_size_check(root, modified)
+    size = _svn_size_check(root, modified, warn)
     if size:
         return size
     try:

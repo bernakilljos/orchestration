@@ -342,5 +342,8 @@ def test_review_first_pass_since_uses_only_independent_verdicts_after_improvemen
     # a 승인(최초 성공) · b 부정→승인(재작업) · f 부정(재작업) · c 구현자 표기만 · d 없음 · e since 이전 → 미관측 3
     assert (r["decided"], r["first_pass"], r["rework"], r["unobserved"]) == (3, 1, 2, 3)
     assert r["rate"] == "1/3" and r["search_used"].startswith("UNKNOWN")
+    # bd1da889: 미관측 3 을 분모에서 빼지 않음 → 전체 범위 1/6~4/6 · 전체 성공률은 UNKNOWN
+    assert r["bounds_all"] == ["1/6", "4/6"] and r["rate_all"] == "UNKNOWN"
     empty = ss.review_first_pass_since(repo, "R1", "2027-01-01T00:00:00+00:00")
     assert empty["rate"] == "UNKNOWN" and empty["decided"] == 0 and empty["unobserved"] == 6
+    assert empty["bounds_all"] == ["0/6", "6/6"] and empty["rate_all"] == "UNKNOWN"
