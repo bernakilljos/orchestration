@@ -145,6 +145,7 @@ class FailureCircuit:
         self.state_path = Path(state_path)
         self._now = now
         self.state: Dict[str, Any] = {}
+        self._save_failed = False
         self._load()
 
     def _locked(self, fn: Callable[[], Any], default: Any = None) -> Any:
@@ -162,28 +163,60 @@ class FailureCircuit:
                 return default
             time.sleep(0.005)
         try:
-            self._load()
-            return fn()
+            # R375 791c 게이트 3282b9d4 실측: 잠금 밖 읽기(생성 시 _load · Defender 검사)가 파일을 열고 있으면 Windows 의
+            # os.replace 가 PermissionError → 종전엔 조용히 삼키고 «기록됨» 응답 · 읽기 실패는 빈 상태로 덮어씀 = 유실
+            # (CPU 부하 16 프로세스 4회 중 4회 200 기록 응답 · 실제 174~190) → 읽기·교체를 잠금 대기 상한 안에서 재시도 ·
+            # 끝내 실패하면 default (unrecorded = 기록 안 함 · 거짓 «기록됨» 응답 X)
+            if not self._load(strict=True):
+                return default
+            self._save_failed = False
+            r = fn()
+            return default if self._save_failed else r
         finally:
             pl.release(fd)
 
-    def _load(self) -> None:
-        try:
-            data = json.loads(self.state_path.read_text(encoding="utf-8"))
-            self.state = data if isinstance(data, dict) else {}
-        except (OSError, ValueError):
-            self.state = {}
+    def _load(self, strict: bool = False) -> bool:
+        """상태 읽기 → True. 파일 없음·손상(JSON 오류) = 빈 상태. strict(잠금 안) = 일시 접근 오류는 LOCK_WAIT_S 안에서 재시도 ·
+        끝내 못 읽으면 False (빈 상태로 덮어쓰지 않음)."""
+        end = time.monotonic() + (LOCK_WAIT_S if strict else 0)
+        while True:
+            try:
+                data = json.loads(self.state_path.read_text(encoding="utf-8"))
+                self.state = data if isinstance(data, dict) else {}
+                return True
+            except FileNotFoundError:
+                self.state = {}
+                return True
+            except ValueError:
+                self.state = {}
+                return True
+            except OSError:
+                if not strict:
+                    self.state = {}
+                    return True
+                if time.monotonic() >= end:
+                    return False
+                time.sleep(0.01)
 
     def _save(self) -> None:
         if len(self.state) > _MAX_ENTRIES:   # 오래된 지문부터 버림 (무한 증가 방지)
             keep = sorted(self.state.items(), key=lambda kv: kv[1].get("last_at", 0), reverse=True)[:_MAX_ENTRIES]
             self.state = dict(keep)
         tmp = self.state_path.with_name(f"{self.state_path.name}.{os.getpid()}.tmp")
+        end = time.monotonic() + LOCK_WAIT_S
         try:
             self.state_path.parent.mkdir(parents=True, exist_ok=True)
             tmp.write_text(json.dumps(self.state, ensure_ascii=False, indent=2), encoding="utf-8")
-            os.replace(tmp, self.state_path)
-        except OSError:   # 상태 저장 실패가 본 작업을 막지 않게 (다음 호출은 첫 발생처럼 동작 · 과소 차단 쪽)
+            while True:
+                try:
+                    os.replace(tmp, self.state_path)
+                    return
+                except PermissionError:   # 다른 읽기 핸들(잠금 밖 읽기·백신 검사) — 잠시 뒤 재시도
+                    if time.monotonic() >= end:
+                        raise
+                    time.sleep(0.01)
+        except OSError:   # 상태 저장 실패가 본 작업을 막지 않게 · 호출 결과는 unrecorded (_locked 가 default 로 바꿈)
+            self._save_failed = True
             try:
                 tmp.unlink()
             except OSError:

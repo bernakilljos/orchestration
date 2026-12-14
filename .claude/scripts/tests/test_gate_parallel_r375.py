@@ -36,6 +36,8 @@ def test_three_by_default_and_serial_when_not_safe(repo, monkeypatch):
         monkeypatch.setenv("ORCA_GATE_WORKERS", v)
         assert iv._gate_workers(repo, ["tests"]) == want, v
     monkeypatch.delenv("ORCA_GATE_WORKERS")
+    # R824 12-14: 일꾼당 메모리 추정은 실행 PC state 의 peak 이력에 좌우됨(이 PC 0.38GB → 1GB 여유에도 2개) — 규칙만 보도록 고정
+    monkeypatch.setattr(iv, "_gate_worker_est_gb", lambda: (1.0, "시험 고정"))
     for cm in ({"percent": 85, "phys_free_gb": 8}, {"percent": 40, "phys_free_gb": 1}, {}, {"percent": None, "phys_free_gb": 8}):
         monkeypatch.setattr(sb, "commit_memory", lambda cm=cm: cm)
         assert iv._gate_workers(repo, ["tests"]) == 0, cm

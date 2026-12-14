@@ -99,6 +99,14 @@ def _fixed_commit_memory(monkeypatch):
                                                       "free_gb": 24.0, "phys_free_gb": 24.0, "percent": 25.0})
     monkeypatch.delenv("ORCA_MIN_COMMIT_FREE_GB", raising=False)
     monkeypatch.delenv("ORCA_MAX_COMMIT_PERCENT", raising=False)
+    # R824 12-14: 게이트 범위·운영자 조정 변수가 바깥에서 새어 와도 시험 결과가 바뀌지 않게 (정본 목록 = independent_verifier)
+    try:
+        import independent_verifier as _iv
+        for _k in (*_iv.GATE_SCOPE_ENV, *_iv.GATE_OPERATOR_ENV):
+            monkeypatch.delenv(_k, raising=False)
+    except Exception:  # noqa: BLE001 — 정본을 못 불러오면 최소 목록
+        for _k in ("ORCH_GATE_HISTORY_DIR", "ORCH_GATE_WORKTREE"):
+            monkeypatch.delenv(_k, raising=False)
 
 
 @pytest.fixture

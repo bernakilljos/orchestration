@@ -258,3 +258,25 @@ def test_gate_scope_env_not_leaked_to_test_children(tmp_path, monkeypatch):
     assert os.environ["ORCH_GATE_HISTORY_DIR"] == str(tmp_path / "main_state")   # 게이트 자신은 유지
     for site in (iv._strip_gate_scope({"ORCH_GATE_HISTORY_DIR": "x", "A": "1"}),):
         assert site == {"A": "1"}
+
+
+def test_probe_env_inside_test(monkeypatch):
+    """(하위 프로세스 탐침 전용 · R824_ENV_PROBE=1 일 때만) conftest 격리 뒤 시험 안에서 본 환경."""
+    if os.environ.get("R824_ENV_PROBE") != "1":
+        pytest.skip("탐침 전용")
+    leaked = [k for k in (*iv.GATE_SCOPE_ENV, *iv.GATE_OPERATOR_ENV) if k in os.environ]
+    assert not leaked, leaked
+    assert os.environ.get("ORCA_GATE_TIMING_TESTS") == "[]"          # 보존해야 하는 값은 그대로
+
+
+def test_outer_gate_and_operator_env_do_not_reach_tests():
+    """바깥(게이트·운영자 셸)에 게이트 변수가 있어도 시험 안에서는 보이지 않는다 · 필요한 ORCA_GATE_TIMING_TESTS 는 보존."""
+    import subprocess
+    env = {**os.environ, "R824_ENV_PROBE": "1", "ORCA_GATE_TIMING_TESTS": "[]",
+           **{k: "0" for k in iv.GATE_OPERATOR_ENV}, "ORCH_GATE_HISTORY_DIR": str(KIT / "nonexistent-main-state"),
+           "ORCH_GATE_WORKTREE": "x", "REGRESSION_GATE_TIMEOUT_SEC": "7"}
+    r = subprocess.run([sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider",
+                        f"{Path(__file__).name}::test_probe_env_inside_test"], cwd=str(Path(__file__).parent),
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, timeout=120,
+                       stdin=subprocess.DEVNULL)
+    assert r.returncode == 0 and "1 passed" in r.stdout, r.stdout[-800:]

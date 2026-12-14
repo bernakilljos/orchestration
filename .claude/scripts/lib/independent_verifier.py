@@ -2385,7 +2385,14 @@ def _test_file_changed_since(cwd: Path, rel: str, at: float) -> Optional[bool]:
 TIMING_LEARN_LAST: Dict[str, Any] = {}
 
 
-GATE_SCOPE_ENV = ("ORCH_GATE_HISTORY_DIR", "ORCH_GATE_WORKTREE")
+GATE_SCOPE_ENV = ("ORCH_GATE_HISTORY_DIR", "ORCH_GATE_WORKTREE", "REGRESSION_GATE_TIMEOUT_SEC")   # 게이트 프로세스가 넣는 값 — 시험 자식 X
+# 운영자가 게이트에 주는 조정값 — 게이트 프로세스는 읽지만 시험 결과가 이것에 좌우되면 안 됨 (시험은 monkeypatch 로 직접 설정)
+# 보존(시험에 필요): ORCA_GATE_TIMING_TESTS(conftest 직렬 분류) · ORCA_BATCH_OUTCOMES(결과 플러그인) · ORCHESTRATION_ROOT·TEMP·TMP(스냅샷 격리)
+GATE_OPERATOR_ENV = ("ORCA_GATE_WORKERS", "ORCA_GATE_MEM_WAIT_SEC", "ORCA_GATE_MEM_ABSOLUTE", "ORCA_GATE_PHYS_FREE_GB",
+                     "ORCA_GATE_MEM_FREE_GB", "ORCA_GATE_MEM_MIN_GB", "ORCA_GATE_MEM_MARGIN_X", "ORCA_GATE_MEM_MARGIN_GB",
+                     "ORCA_GATE_CHUNKS", "ORCA_GATE_CHUNK_PHYS_MIN_GB", "REGRESSION_GATE_NO_REUSE", "REGRESSION_GATE_FULL",
+                     "REGRESSION_GATE_NO_PREFLIGHT", "REGRESSION_GATE_NO_CHUNK", "ORCH_GATE_RESV_IN_TEST", "ORCH_GATE_RESV_WAIT_SEC",
+                     "ORCH_GATE_PUBLISH_WAIT_SEC", "ORCH_GATE_SHARE_WAIT_SEC")
 
 
 def _strip_gate_scope(env: Dict[str, str]) -> Dict[str, str]:

@@ -1591,6 +1591,9 @@
         · .claude/scripts/defender-test-exclusion.ps1 -Action Need|Add|Remove|Status (경로 정본 = gate-isolated.py --scan-paths · PC 마다 동적)
         · 필요할 때만 UAC 1회 · Defender 비활성·이미 적용 PC 는 창 없이 건너뜀 · 넓은 경로 거부 · 로그 .claude/logs/defender-exclusion.log
         · 효과는 워커 수 고정 동일 조건 실측 뒤 설치 순서 연결 (현재 미연결)
+      - 14 회귀 게이트 환경 변수 격리 (2026-12-14 R824): 게이트 범위 변수(ORCH_GATE_HISTORY_DIR·ORCH_GATE_WORKTREE·REGRESSION_GATE_TIMEOUT_SEC)는
+        시험 자식에 넘기지 않음(independent_verifier._strip_gate_scope) · 운영자 조정 변수(ORCA_GATE_WORKERS 등 GATE_OPERATOR_ENV)는
+        시험마다 conftest 가 제거 → 셸·게이트 설정이 시험 결과를 바꾸지 않음 · ORCA_GATE_TIMING_TESTS·ORCHESTRATION_ROOT·TEMP 는 보존
 
   2026-05-19 AI-Native 3대 플러그인 + 7대 뮤스탱 + 디자인 100+ CDN (신규):
     ✓ AI-Native 3대 플러그인 (dd69eeb, 8d5fb2a, f0843fc 누적)
@@ -3009,3 +3012,4 @@ scheduler_only goal 33 등록 (PENDING · 수동 호출 X) · 다음 자연 사�
 - 2026-12-14 R375 90차 웹 관제 최소 수직 (.claude/scripts/web-control.py): 신뢰된 사용자 실행 지시가 원장에 등록될 때(ledger_auto_register · 승인 대기·알림·질문 X) 127.0.0.1 동적 포트 서버를 재사용/기동하고 열린 탭이 없을 때만 기본 브라우저 1회 · 토큰+Host+Origin 검증 · 기존 원장 읽기 전용(request-ledger·.ai-collab/state.json·회귀 게이트·merge-to-target-runs.jsonl) · 단계 요청→수신→해석→개발→검증→독립 검토→전파→완료 · 하위 요구 분모가 있을 때만 % · 전부 완료일 때만 닫기(화면만 닫음) · 30분 유휴 종료 · GUI 없으면 `web-control.py snapshot --text` · 끄기 ORCH_WEB_CONTROL=0
 - 2026-12-14 R824 2단계 시간 민감 시험 격리 (lib/independent_verifier._pytest_failures): 과거 게이트가 «전체 실행에서만 실패·표적 재시험 통과»로 기록한 시험(regression-gate.<트리>.json full_only_failures + logs/regression-gate-history.jsonl full_only · 한 회차 대량(sandbox-policy gate_timing_learn_max_per_run=10 초과)은 환경 붕괴로 보고 제외)과 @pytest.mark.timing 시험을 병렬 기능 시험(-m 'not timing')에서 빼고 병렬 종료 뒤 직렬 단독 실행 · 판정 기준 동일(격리 단계 실패 = 실패) · 결과 summary 에 «시간 민감 직렬 격리: …» · 병렬 수는 그대로 동적
 - 2026-12-14 R375 791c·02e1: 실패 회로(lib/failure_circuit) 상태 갱신을 프로세스 간 잠금(<state>.lock · proc_lock) 안에서 다시 읽고 저장 · 잠금 실패면 unrecorded(재시도 X) · 반열림 탐침은 한 프로세스만(claim_probe · 죽은 소유자 인계) / runner.run_tree 가 실행 중 생긴 자손을 추적해 시간 초과·취소·정상 종료 때 자기 자손만 정리(부모가 먼저 끝난 고아 손자 포함 · 무관 프로세스 불가침) / ensure-state schema 단계는 orca.db 잠김일 때만 최대 3회 재시도 / verify-fresh-clone 이 훅이 import 하는 scripts/lib 모듈을 실행 경로로 봄
+- 2026-12-14 R375 791c 게이트 3282b9d4: 실패 회로 상태 저장 유실 수정 — 잠금 밖 읽기(생성 시 읽기·백신 검사)가 파일을 열고 있으면 Windows os.replace 가 PermissionError 인데 종전엔 삼키고 «기록됨» 응답 · 잠금 안 읽기 오류도 빈 상태로 덮어씀 (CPU 부하 4/4 실패 · 200 응답 중 174~190 만 남음) → 잠금 안에서 읽기·교체를 잠금 대기 상한(LOCK_WAIT_S) 안에서 재시도 · 끝내 실패면 unrecorded (거짓 기록 응답 X) · 같은 부하 6/6 통과(유실 0)
