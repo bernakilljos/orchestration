@@ -358,3 +358,40 @@ def test_merge_to_target_help_is_not_a_target():
     r = subprocess.run([sys.executable, "-X", "utf8", str(ROOT / ".claude" / "scripts" / "merge-to-target.py"), "--help"],
                        capture_output=True, text=True, encoding="utf-8")
     assert r.returncode == 0 and "DRY-RUN]" not in r.stdout and "사용:" in r.stdout
+
+
+def test_6f0a_capability_state_axes_and_setting_mismatch(tmp_path, monkeypatch):
+    """R375 6f0ad2d3: 종류별 capability = 상태(available·degraded·unavailable)·관측 시각·로컬 읽기/원격 쓰기/사용자 허용 축 분리 ·
+    사용자 설정(ORCH_VCS_EXPECT·ORCH_VCS_DENY)과 실제 불일치 이유 · 원격 쓰기는 미관측 = unknown (추측 X)."""
+    for v in ("ORCH_VCS_EXPECT", "ORCH_VCS_DENY"):
+        monkeypatch.delenv(v, raising=False)
+    _git(tmp_path / "repo")
+    d = vc.detect(tmp_path / "repo")
+    c = d["caps"]["git"]
+    assert c["state"] == "available" and c["local_read"] == "available" and d["observed_at"] and c["observed_at"]
+    assert c["remote_write"]["state"] == "unknown" and c["user_allowed"]["state"] == "allowed"
+    assert "setting_mismatch" not in d
+    # degraded: 첫 실행 시간 초과 → 재시도 성공
+    real = vc.subprocess.run
+    n = {"c": 0}
+
+    def slow_once(args, **kw):
+        if args[-1] == "--version" and n["c"] == 0:
+            n["c"] += 1
+            raise subprocess.TimeoutExpired(args, kw["timeout"])
+        return real(args, **kw)
+    monkeypatch.setattr(vc.subprocess, "run", slow_once)
+    assert vc.detect(tmp_path / "repo")["caps"]["git"]["state"] == "degraded"
+    monkeypatch.setattr(vc.subprocess, "run", real)
+    # 사용자 설정 불일치: svn 기대인데 없음 · git 거부인데 사용 중 → 이유 2개 · 허용 축만 denied (사용 가능 상태는 그대로)
+    monkeypatch.setenv("ORCH_VCS_EXPECT", "svn,git")
+    monkeypatch.setenv("ORCH_VCS_DENY", "git")
+    d = vc.detect(tmp_path / "repo")
+    assert d["caps"]["git"]["state"] == "available" and d["caps"]["git"]["user_allowed"]["state"] == "denied"
+    assert any("svn 기대" in m for m in d["setting_mismatch"]) and any("ORCH_VCS_DENY" in m for m in d["setting_mismatch"])
+    # 도구 없음 = unavailable (none 아님)
+    monkeypatch.delenv("ORCH_VCS_DENY")
+    monkeypatch.setattr(vc.shutil, "which", lambda name: None)
+    d = vc.detect(tmp_path / "repo")
+    assert d["kind"] == "git" and d["caps"]["git"]["state"] == "unavailable"
+    assert any("git 기대" in m and "도구 없음" in m for m in d["setting_mismatch"])

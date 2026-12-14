@@ -253,6 +253,50 @@ def _preserve(root: Path) -> dict:
     return out
 
 
+_HANDLES: dict = {}   # R375 02e1 «CLI종료원인_종료코드»: 추적 키 → 열어 둔 프로세스 핸들 (종료 뒤 종료 코드 조회용 · 감시 프로세스 수명 동안)
+_STILL_ACTIVE = 259
+_KNOWN_EXIT = {0: "정상 종료(0)", 1: "오류 종료(1)", 0xC000013A: "콘솔 닫힘·Ctrl+C(STATUS_CONTROL_C_EXIT)",
+               0xC0000005: "접근 위반(STATUS_ACCESS_VIOLATION)", 0xC0000409: "스택 버퍼 오버런(STATUS_STACK_BUFFER_OVERRUN)",
+               0xC00000FD: "스택 오버플로(STATUS_STACK_OVERFLOW)", 0xC0000017: "메모리 부족(STATUS_NO_MEMORY)",
+               0x40010004: "디버거·작업 관리자 종료(DBG_TERMINATE_PROCESS)", 0xFFFFFFFF: "강제 종료(-1)"}
+
+
+def _open_handle(pid: int):
+    """살아 있는 동안 핸들을 열어 둔다 — 종료 뒤에도 같은 프로세스 객체의 종료 코드를 읽을 수 있음 (pid 재사용과 무관). Windows 외·실패 = None."""
+    if os.name != "nt":
+        return None
+    try:
+        import ctypes
+        k = ctypes.WinDLL("kernel32", use_last_error=True)
+        k.OpenProcess.restype = ctypes.c_void_p
+        h = k.OpenProcess(0x1000 | 0x00100000, False, int(pid))   # PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE
+        return h or None
+    except (OSError, AttributeError, ValueError):
+        return None
+
+
+def _exit_code(key: str) -> dict:
+    """종료 코드와 출처 — 핸들 없음(감시 시작 전 종료·비Windows·권한) = unknown + 사유 (추측 X) · 아직 실행 중 코드(259) = unknown."""
+    h = _HANDLES.pop(key, None)
+    if h is None:
+        return {"exit_code": None, "exit_source": "unknown: 추적 중 열어 둔 핸들 없음(감시 시작 전 종료·비Windows·권한)"}
+    try:
+        import ctypes
+        from ctypes import wintypes
+        k = ctypes.WinDLL("kernel32", use_last_error=True)
+        code = wintypes.DWORD()
+        ok = k.GetExitCodeProcess(ctypes.c_void_p(h), ctypes.byref(code))
+        k.CloseHandle(ctypes.c_void_p(h))
+    except (OSError, AttributeError, ValueError) as e:
+        return {"exit_code": None, "exit_source": "unknown: 조회 실패 %s" % e.__class__.__name__}
+    if not ok:
+        return {"exit_code": None, "exit_source": "unknown: GetExitCodeProcess 실패"}
+    v = int(code.value)
+    if v == _STILL_ACTIVE:
+        return {"exit_code": None, "exit_source": "unknown: 아직 종료 코드 없음(STILL_ACTIVE)"}
+    return {"exit_code": v, "exit_hex": "0x%08X" % v, "exit_meaning": _KNOWN_EXIT.get(v, "미분류 코드"), "exit_source": "GetExitCodeProcess"}
+
+
 def tick(root: Path, now: float | None = None, dirs=None, writer=None) -> dict:
     """1회 점검 → 이번에 판정한 종료 목록. 상태는 state/cli-sentinel.json (세션별 pid·시작 시각·부모 셸·마지막 진행)."""
     now = now or time.time()
@@ -267,6 +311,10 @@ def tick(root: Path, now: float | None = None, dirs=None, writer=None) -> dict:
         e = tracked.setdefault(key, {"pid": s["pid"], "procStart": s.get("procStart"), "sid": s["sessionId"],
                                      "jsonl": s["_jsonl"], "first_seen": now, **_parent_info(s["pid"])})
         e.update(last_seen=now, status=s.get("status"), updated=s.get("updatedAt"), kind=s.get("kind"))
+        if key not in _HANDLES:
+            h = _open_handle(s["pid"])
+            if h is not None:
+                _HANDLES[key] = h
     ended = []
     for key, e in list(tracked.items()):
         if e.get("last_seen") == now:
@@ -278,7 +326,7 @@ def tick(root: Path, now: float | None = None, dirs=None, writer=None) -> dict:
             continue                     # 확인 불가 = 판정 보류 (종료로 보지 않음)
         kind = classify_end(e["jsonl"])
         rec = {"at": now, "detected_after_sec": round(now - float(e.get("last_seen") or now), 1), "pid": e["pid"],
-               "sid": e["sid"], "end": kind, "last_status": e.get("status")}
+               "sid": e["sid"], "end": kind, "last_status": e.get("status"), **_exit_code(key)}
         if kind.startswith("abnormal") or kind == "rate_limit":
             hist = st.setdefault("abnormal_history", [])
             rec["preserved"] = _preserve(root)

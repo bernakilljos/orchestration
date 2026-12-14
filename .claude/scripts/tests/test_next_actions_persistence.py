@@ -849,3 +849,17 @@ def test_r375_0349_fsync_failure_never_replaces_and_keeps_intent(tmp_path, monke
     assert text.count("새 지시") == 1 and "다른 지시" in text and "기존 지시" in text   # 보류 지시 정확히 1번 반영
     i = order.index("replace:next-actions.md")
     assert order[i - 1] == "fsync"                                                # 정본 교체 바로 전에 디스크 반영
+
+
+def test_02e1_undecodable_manual_line_bytes_preserved(tmp_path):
+    """R375 02e1b556 «비UTF8지시손실» (퍼징 NA-existing-bad8 재현): UTF-8·cp949 둘 다 아닌 바이트가 든 수동 지시 줄은
+    U+FFFD 로 바뀌지 않고 원 바이트 그대로 · 같은 파일의 정상 줄·cp949 줄은 UTF-8 로 · 새 지시도 반영."""
+    m = _load(tmp_path)
+    bad = b"- \xff\xfe\xfd \xc0\x80 \xe0\x80"
+    raw = bad + b"\n" + "- 정상 지시".encode("utf-8") + b"\n" + "- 옛 cp949 지시".encode("cp949") + b"\n"
+    m.OUT.write_bytes(raw)
+    assert m.main(["x", "manual-add", "새 지시 B"]) == 0
+    after = m.OUT.read_bytes()
+    assert bad in after                                                   # 원 바이트 보존
+    assert "�".encode("utf-8") not in after                          # 치환 문자로 바꿔 쓰지 않음
+    assert "- 정상 지시".encode("utf-8") in after and "- 옛 cp949 지시".encode("utf-8") in after and "새 지시 B".encode("utf-8") in after

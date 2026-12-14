@@ -92,12 +92,27 @@ def _read_bytes_retry(path: Path, tries: int = 40) -> bytes | None:
 
 
 def _decode(b: bytes) -> str:
+    """갱신 경로용 — UTF-8 → cp949 → 줄 단위(UTF-8 → cp949 → surrogateescape). R375 02e1 «비UTF8지시손실»: 종전 마지막 단계 replace 가
+    UTF-8·cp949 둘 다 아닌 바이트를 U+FFFD 로 바꿔 다시 써 사람이 남긴 지시의 원 바이트가 사라졌다 → surrogateescape 로 읽고
+    _durable_write 가 같은 방식으로 써 원 바이트 그대로 보존 (표시용 read_robust 는 replace 유지)."""
     for enc in ("utf-8-sig", "cp949"):
         try:
             return b.decode(enc)
         except UnicodeDecodeError:
             continue
-    return b.decode("utf-8", "replace")
+    out = []                                       # 파일 전체가 한 인코딩이 아님 = 줄 단위 (섞인 옛 파일의 cp949 줄은 UTF-8 로 복구)
+    for i, ln in enumerate(b.split(b"\n")):
+        if i == 0 and ln.startswith(b"\xef\xbb\xbf"):
+            ln = ln[3:]
+        for enc in ("utf-8", "cp949"):
+            try:
+                out.append(ln.decode(enc))
+                break
+            except UnicodeDecodeError:
+                continue
+        else:
+            out.append(ln.decode("utf-8", "surrogateescape"))   # 둘 다 아닌 줄만 원 바이트 보존
+    return "\n".join(out)
 
 
 def read_robust(path: Path = None) -> str:
@@ -210,7 +225,7 @@ def _release() -> None:
 def _durable_write(path: Path, text: str) -> None:
     """정본 교체용 임시 파일 = 쓰기 + 디스크 반영(fsync) (R375 0349 잔여 · 12-13) — 실패는 OSError 로 올려 호출부가 교체하지 않게.
     종전 정본 교체 3곳(갱신·보류 복구 2)이 write_text 만 해, fsync 실패·전원 차단 때 덜 쓰인 내용으로 교체될 수 있었다 (보류 파일은 이미 fsync)."""
-    path.write_text(text, encoding="utf-8")
+    path.write_text(text, encoding="utf-8", errors="surrogateescape")   # _decode 가 보존한 원 바이트 그대로 (정상 텍스트는 영향 없음)
     fd = os.open(str(path), os.O_RDWR)
     try:
         os.fsync(fd)
@@ -270,9 +285,15 @@ def _write_pending(tmp: Path, before: bytes, label: str, intent: dict | None = N
     eid = uuid.uuid4().hex[:12]
     pend = OUT.with_name(f"{OUT.name}.pending.{time.strftime('%Y%m%dT%H%M%S')}.{os.getpid()}.{eid}")
     side = pend.with_name(pend.name + ".w")
-    rec = {"id": eid, "base_sha": _sha(before), "label": label, "at": time.time(), "text": tmp.read_text(encoding="utf-8"),
+    rec = {"id": eid, "base_sha": _sha(before), "label": label, "at": time.time(),
+           "text": tmp.read_text(encoding="utf-8", errors="surrogateescape"),
            **(intent or {})}   # 00470769 후속: manual-add 는 의도도 담아 기준 해시가 어긋나도 줄 단위로 반영 (충돌 보존 = 영영 미반영 방지)
-    side.write_text(json.dumps(rec, ensure_ascii=False), encoding="utf-8")
+    js = json.dumps(rec, ensure_ascii=False)
+    try:
+        js.encode("utf-8")
+    except UnicodeEncodeError:                     # 02e1: 보존한 원 바이트(서로게이트)는 \udcXX 이스케이프로 — 읽으면 같은 문자열 복원
+        js = json.dumps(rec, ensure_ascii=True)
+    side.write_text(js, encoding="utf-8")
     os.replace(side, pend)
     tmp.unlink(missing_ok=True)
     return pend

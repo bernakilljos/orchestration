@@ -175,3 +175,39 @@ def test_unknown_pid_state_defers(tmp_path, monkeypatch):
     pl = cs._pl()
     monkeypatch.setattr(pl, "pid_state", lambda x: pl.UNKNOWN)
     assert cs.tick(root, now=1010.0, dirs=[cfg])["ended"] == []          # 확인 불가 = 판정 보류
+
+
+@pytest.mark.skipif(os.name != "nt", reason="종료 코드 조회 = Windows 핸들 (그 밖은 unknown 기록만)")
+@pytest.mark.parametrize("how,want", [("exit7", 7), ("kill", 1)])
+def test_02e1_exit_code_recorded_from_held_handle(tmp_path, monkeypatch, how, want):
+    """R375 02e1 «CLI종료원인_종료코드»: 추적 중 열어 둔 핸들로 실제 종료 코드 기록 (스스로 종료 7 · 강제 종료 = TerminateProcess 1) ·
+    종료 원인 분류(end)와 별도 필드 · 추측 값 없음."""
+    code = "import time,os; time.sleep(1.5); os._exit(7)" if how == "exit7" else "import time; time.sleep(60)"
+    p = subprocess.Popen([sys.executable, "-c", code])
+    root, cfg, jl = _fake_env(tmp_path, p.pid)
+    _jsonl(jl, [USER, TOOL])
+    monkeypatch.setattr(cs, "_approval_pending", lambda r: False)
+    assert cs.tick(root, now=1000.0, dirs=[cfg])["tracked"] == 1
+    if how == "kill":
+        p.kill()
+    p.wait(timeout=30)
+    (cfg / "sessions" / f"{p.pid}.json").unlink()
+    e = cs.tick(root, now=1010.0, dirs=[cfg], writer=lambda *a: None)["ended"][0]
+    assert e["exit_code"] == want and e["exit_source"] == "GetExitCodeProcess" and e["exit_hex"] == "0x%08X" % want
+    assert e["end"] == "abnormal_in_tool"                                   # 원인 분류는 그대로 · 코드는 별도 근거
+    assert json.loads((root / cs.CRASH_REL).read_text(encoding="utf-8").splitlines()[-1])["exit_code"] == want
+
+
+def test_02e1_exit_code_unknown_without_handle(tmp_path, monkeypatch):
+    """감시가 핸들을 열기 전에 끝난 세션 = exit_code None + unknown 사유 (0·1 로 추측하지 않음)."""
+    p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    root, cfg, jl = _fake_env(tmp_path, p.pid)
+    _jsonl(jl, [USER, TOOL])
+    monkeypatch.setattr(cs, "_approval_pending", lambda r: False)
+    monkeypatch.setattr(cs, "_open_handle", lambda pid: None)
+    assert cs.tick(root, now=1000.0, dirs=[cfg])["tracked"] == 1
+    p.kill()
+    p.wait()
+    (cfg / "sessions" / f"{p.pid}.json").unlink()
+    e = cs.tick(root, now=1010.0, dirs=[cfg], writer=lambda *a: None)["ended"][0]
+    assert e["exit_code"] is None and e["exit_source"].startswith("unknown")

@@ -28,7 +28,7 @@ MARKERS = ((".git", "git", "git"), (".svn", "svn", "svn"))
 TIMEOUT = float(os.environ.get("VCS_CAP_TIMEOUT", "10"))  # 3초는 부하 때 svn 첫 실행이 넘겨 «도구 없음» 오판 (회귀 게이트 실측 2026-12-04)
 
 
-def _run(args: List[str], cwd: str, timeout: Optional[float] = None) -> Optional[str]:
+def _run(args: List[str], cwd: str, timeout: Optional[float] = None, meta: Optional[Dict] = None) -> Optional[str]:
     # 2026-12-04 회귀 게이트 실측: 전체 시험 직후 PC 가 바쁠 때 svn 한 번이 10초를 넘겨 «결과 없음» = «도구 없음» 으로 오판 →
     #   시간 초과는 «느림» 이지 «없음» 이 아니다: 그때만 시간을 3배로 한 번 더 (실행 불가·오류 종료는 재시도 없이 즉시 None)
     t = TIMEOUT if timeout is None else timeout
@@ -37,6 +37,8 @@ def _run(args: List[str], cwd: str, timeout: Optional[float] = None) -> Optional
             r = subprocess.run(args, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace",
                                timeout=limit, stdin=subprocess.DEVNULL)
         except subprocess.TimeoutExpired:
+            if meta is not None:
+                meta["timeouts"] = meta.get("timeouts", 0) + 1     # 6f0a: 재시도로 성공 = degraded (느림 · 없음 아님)
             continue
         except (OSError, subprocess.SubprocessError):
             return None
@@ -47,7 +49,7 @@ def _run(args: List[str], cwd: str, timeout: Optional[float] = None) -> Optional
 def detect(path) -> Dict:
     """path 에서 위로 올라가며 표식을 찾는다 — 종류별 가장 가까운 루트 · 도구 실행 가능 여부 · 근거."""
     p = Path(path)
-    out: Dict = {"path": str(p), "kind": "unknown", "roots": {}, "tools": {}, "tool_ok": {}, "reasons": []}
+    out: Dict = {"path": str(p), "kind": "unknown", "roots": {}, "tools": {}, "tool_ok": {}, "reasons": [], "observed_at": _now()}
     try:
         cur = p.resolve()
         if not cur.exists():
@@ -75,18 +77,65 @@ def detect(path) -> Dict:
         if kind in out["roots"]:
             exe = shutil.which(tool)
             out["tools"][kind] = exe
-            ok = bool(exe) and _run([exe, "--version"], out["roots"][kind]) is not None
+            meta: Dict = {}
+            ok = bool(exe) and _run([exe, "--version"], out["roots"][kind], meta=meta) is not None
             out["tool_ok"][kind] = ok
+            out.setdefault("caps", {})[kind] = _cap(kind, exe, ok, meta)
             if not ok:
                 out["reasons"].append("%s 표식은 있으나 도구 %s" % (kind, "실행 실패" if exe else "없음"))
     kinds = [k for _m, k, _t in MARKERS if k in out["roots"]]
     if kinds:
         out["kind"] = "+".join(kinds)
+        mis = _setting_mismatch(kinds, out.get("caps", {}))
+        if mis:
+            out["setting_mismatch"] = mis
     elif denied:
         out["kind"] = "unknown"
         out["reasons"].append("상위 폴더 권한 거부 — 형상관리 여부 미확인")
     else:
         out["kind"] = "none"
+    return out
+
+
+def _now() -> str:
+    from datetime import datetime, timezone
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _csv_env(name: str) -> List[str]:
+    return [x.strip().lower() for x in os.environ.get(name, "").split(",") if x.strip()]
+
+
+def _cap(kind: str, exe: Optional[str], ok: bool, meta: Dict) -> Dict:
+    """R375 6f0ad2d3: 종류별 capability — 상태(available·degraded·unavailable) · 관측 시각 · 축 분리.
+    local_read = 실행 확인 결과 · remote_write = 이 모듈은 원격에 쓰지도 조회하지도 않음 → 항상 unknown(미관측 · 추측 X) ·
+    user_allowed = 사용자 설정 ORCH_VCS_DENY(쉼표 목록)에 있으면 denied · 없으면 «설정 없음 = 기본 허용» (사용 가능과 별개 축)."""
+    if not exe:
+        state, why = "unavailable", "도구 없음(PATH)"
+    elif not ok:
+        state, why = "unavailable", "도구 실행 실패"
+    elif meta.get("timeouts"):
+        state, why = "degraded", "시간 초과 %d회 뒤 재시도 성공 (느림)" % meta["timeouts"]
+    else:
+        state, why = "available", "도구 실행 확인(--version)"
+    denied = kind in _csv_env("ORCH_VCS_DENY")
+    return {"state": state, "reason": why, "observed_at": _now(), "local_read": state,
+            "remote_write": {"state": "unknown", "reason": "미관측 — 원격 쓰기·권한은 이 탐지에서 시도·조회하지 않음"},
+            "user_allowed": {"state": "denied" if denied else "allowed",
+                             "reason": "ORCH_VCS_DENY 설정" if denied else "설정 없음 = 기본 허용"}}
+
+
+def _setting_mismatch(kinds: List[str], caps: Dict) -> List[str]:
+    """사용자 명시 설정 ORCH_VCS_EXPECT(쉼표 목록: 이 경로에 있어야 할 형상관리)와 실제 capability 대조 → 불일치 이유 목록."""
+    out = []
+    for k in _csv_env("ORCH_VCS_EXPECT"):
+        if k not in kinds:
+            out.append("%s 기대(설정) — 표식 없음" % k)
+        elif (caps.get(k) or {}).get("state") not in ("available", "degraded"):
+            out.append("%s 기대(설정) — %s" % (k, (caps.get(k) or {}).get("reason", "상태 미확인")))
+    for k in kinds:
+        if k in _csv_env("ORCH_VCS_DENY"):
+            out.append("%s 사용 중인 경로이나 사용자 설정이 거부(ORCH_VCS_DENY)" % k)
     return out
 
 
