@@ -1,0 +1,12 @@
+기본 5개 중 미사용 후보 0 · 일반개발 43개 중 미사용 후보 16
+[기본]
+  필요 1: ms-vscode.powershell
+  항상 켜짐 2: anthropic.claude-code, pkief.material-icon-theme
+  언어팩 1: ms-ceintl.vscode-language-pack-ko
+  테마 1: fredrikaverpil.vscode-material-theme
+[일반개발]
+  필요 11: esbenp.prettier-vscode, ms-python.debugpy, ms-python.python, ms-python.vscode-pylance, ms-python.vscode-python-envs, ms-vscode.powershell, visualstudioexptteam.intellicode-api-usage-examples, visualstudioexptteam.vscodeintellicode, vmware.vscode-spring-boot, vscjava.migrate-java-to-azure, vue.volar
+  항상 켜짐 15: alefragnani.bookmarks, anthropic.claude-code, dbaeumer.vscode-eslint, johnstoncode.svn-scm, moshfeu.compare-folders, ms-dotnettools.upgrade-agent, ms-dotnettools.vscode-dotnet-runtime, oderwat.indent-rainbow, openai.chatgpt, pkief.material-icon-theme, ritwickdey.liveserver, ryuta46.multi-command, streetsidesoftware.code-spell-checker, svenzhao.var-translation, vscodevim.vim
+  테마 1: fredrikaverpil.vscode-material-theme
+  미사용 후보 16: joyous-coder.common-extension-pack, ms-dotnettools.vscode-dotnet-modernize, octref.vetur, openai.codex-audio, redhat.java, sdras.vue-vscode-snippets, vmware.vscode-boot-dev-pack, vscjava.vscode-gradle, vscjava.vscode-java-debug, vscjava.vscode-java-dependency, vscjava.vscode-java-pack, vscjava.vscode-java-test, vscjava.vscode-java-upgrade, vscjava.vscode-maven, vscjava.vscode-spring-boot-dashboard, vscjava.vscode-spring-initializr
+(읽기만 · 끄기·삭제는 하지 않음)

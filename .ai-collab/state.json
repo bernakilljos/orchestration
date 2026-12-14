@@ -738,7 +738,7 @@
     ".ai-collab/reviews/R371.md": "1c8541f8fe3a2f958b54d1c1f7b8cde1902a00b4",
     ".ai-collab/reviews/R369.md": "c3fc0440f9f804d18e0a30f34098c14a1d2c3dbf"
   },
-  "last_poll_hit": "2026-12-13T23:24:20+00:00",
+  "last_poll_hit": "2026-12-14T00:42:23+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -917,12 +917,12 @@
       "sid": "e5f9ecf4b408"
     },
     ".ai-collab/reviews/R375.md": {
-      "blob": "cdc01386bde32b4aec922c8517a14dcddb69b70e",
-      "at": "2026-12-13T23:24:20+00:00",
+      "blob": "2f951545c62b1eab172de83833d4286f907c68f8",
+      "at": "2026-12-14T00:42:23+00:00",
       "n": 0,
-      "first": "2026-12-13T23:24:20+00:00",
-      "wh": "f37be762e11c9cea4d5e67b8b1fa878ea6109ee0",
-      "sid": "e5f9ecf4b408"
+      "first": "2026-12-14T00:42:23+00:00",
+      "wh": "476c81006b28d1f7a4d7c9596e429701c8414bc7",
+      "sid": "c491599fa998"
     }
   },
   "review_items_done": {
@@ -2581,7 +2581,7 @@
     "R375@4f1cfd1e128eb2d7": "2026-12-06T15:14:14+00:00",
     "R375@e48a23081b4c6394": "2026-12-06T15:14:29+00:00",
     "R375@6c231a9e41ec4e0b": "2026-12-06T15:51:05+00:00",
-    "R375@476974b7b11dbac7": "2026-12-06T17:04:51+00:00",
+    "R375@476974b7b11dbac7": "2026-12-14T00:26:37+00:00",
     "R375@ed50aa607f53fc60": "2026-12-11T01:24:05+00:00",
     "R375@148979f9252a0df7": "2026-12-07T06:57:51+00:00",
     "R375@d65df684fc4ad2fd": "2026-12-13T08:40:17+00:00",
@@ -3603,13 +3603,13 @@
       },
       "운영예산유실중복순서집계": {
         "state": "pending",
-        "evidence": "12-11 재조회(운영 DB 읽기 전용): c4f11ce3(12-05 20:31) 이후 반영 1건(ping_pong_tracker 12-11 00:25) · event_id 중복 0 · 스트림 순번 file_audit·verify 4 · 대기·실패 0 — 표본 1건으로는 순서·유실 판정 불가 · 접수 총수 기록 없음 그대로 → pending 유지",
-        "at": "2026-12-11T01:28:50+00:00"
+        "evidence": "572d86f6 partial: 실제 훅 운영 집계와 fixture 구분 · ordered 스풀 78~95% · drain 6.4~13.5초 · max 782ms 가 0.5초 예산 초과 → bounded_insert/spool 호출부 지연 원인 조사(순서·내구성 훼손 금지) · 전체 기준 승인 보류",
+        "at": "2026-12-14T00:26:37+00:00"
       },
       "접수commitACK분모": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-13T14:40:16+00:00"
+        "state": "verified",
+        "evidence": "572d86f6 INDEPENDENT-20261214-cd4f5323: fixture 실측 원문 9회 10800 접수=commit · 유실/중복/ordered 역전 0 인정(함수 직접 호출) · 9회 반복 요구 금지",
+        "at": "2026-12-14T00:26:37+00:00"
       }
     },
     "e59371322f67ad70": {
@@ -4031,9 +4031,9 @@
         "at": "2026-12-13T13:26:13+00:00"
       },
       "네트워크단절모의": {
-        "state": "external_blocked",
-        "evidence": "12-13 사용자 지시: 네트워크 단절 모의 일시 보류 (삭제·완료 아님)",
-        "at": "2026-12-13T08:40:18+00:00"
+        "state": "pending",
+        "evidence": "2026-12-14 사용자 «네트워크부분도 진행해야해 · 개발 PC로 와서 하고있으니까» → 12-13 일시 보류 해제 · 실제 네트워크 차단 X · 격리 저장소 원격만 닿지 않는 주소(연결 거부·응답 없는 서버)로 모의",
+        "at": "2026-12-14T00:36:58+00:00"
       },
       "DB해시차이_운영쓰기하네스격리구분": {
         "state": "pending",
@@ -4147,8 +4147,8 @@
       },
       "종료취소재시작_기존시험대조": {
         "state": "pending",
-        "evidence": "12-13 cfe06603_headless_mcp_probe_20261213.md: headless launch 상한 없음·취소 잔존 미재현(SUSPECTED) · MCP 죽은 뒤 재기동 경로 없음[확인 · 2026-10-16 의도적 삭제]",
-        "at": "2026-12-13T14:57:35+00:00"
+        "evidence": "572d86f6 #10 partial: f2013d24 측정 스크립트 원문·AccessDenied UNKNOWN·cleanup 생성시각 재확인 인정 · 잔여 = children(recursive=True) 실패 시 obs_miss 없이 break · seen 빈 경우 회수 0 판정 → 관측 불완전/0 표본 UNKNOWN (기존 실측 반복 금지)",
+        "at": "2026-12-14T00:26:36+00:00"
       }
     },
     "8f39808fe09f628e": {
@@ -4200,8 +4200,8 @@
       },
       "실제적용확장_프로필": {
         "state": "pending",
-        "evidence": "",
-        "at": "2026-12-13T14:31:11+00:00"
+        "evidence": "12-14 이 PC 실측(health-check.py vscode-ext · 읽기 전용): 기본 프로필 = 5개(PowerShell·Claude Code·아이콘·한국어팩·테마) 미사용 0 · 일반개발 43개(필요 11·항상 15·미사용 후보 16 = Java/Gradle/Vetur 등) · 원본 evidence/R375/0c626a65_vscode_ext_this_pc_20261214.txt · 끄기·삭제 X(사양 «자동 삭제/전역 비활성화 금지») · 다른 PC 적용은 external_blocked 유지",
+        "at": "2026-12-14T00:33:17+00:00"
       },
       "다른PC적용": {
         "state": "external_blocked",
@@ -4265,8 +4265,8 @@
     "ce4fcf092c7f898a": {
       "동적병렬도_admission": {
         "state": "pending",
-        "evidence": "12-13 작업본 volume_guard(볼륨 동적 감지·조회 실패 UNKNOWN·예상 쓰기량) + 기존 agent_counts_by_memory(RAM) · 시험 3 · 게이트 뒤 커밋 · CPU·프로세스 트리 peak 연결은 잔여",
-        "at": "2026-12-13T14:59:22+00:00"
+        "evidence": "572d86f6 #12 partial: 직렬 공통 admission·_pytest_failures 미실행 시험 인정 · 잔여 = _gate_live_others 가 process_iter cmdline None·조회 예외를 continue/빈 문자열로 처리해 다른 gate 를 0 으로 오인 → 접근 불가 후보 UNKNOWN · 12-14 작업본: agent_counts CPU 축(cpu_cap · 미측정 UNKNOWN 보수) 게이트 중",
+        "at": "2026-12-14T00:26:35+00:00"
       }
     }
   },
@@ -5426,6 +5426,28 @@
         "at": "2026-12-13T08:40:18+00:00"
       },
       "at": "2026-12-13T14:57:35+00:00"
+    },
+    {
+      "key": "476974b7b11dbac7",
+      "rid": "R375",
+      "criterion": "접수commitACK분모",
+      "from": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-13T14:40:16+00:00"
+      },
+      "at": "2026-12-14T00:26:37+00:00"
+    },
+    {
+      "key": "02e1b556326e7d94",
+      "rid": "R375",
+      "criterion": "네트워크단절모의",
+      "from": {
+        "state": "external_blocked",
+        "evidence": "12-13 사용자 지시: 네트워크 단절 모의 일시 보류 (삭제·완료 아님)",
+        "at": "2026-12-13T08:40:18+00:00"
+      },
+      "at": "2026-12-14T00:36:58+00:00"
     }
   ],
   "review_items_groups": {
@@ -5772,14 +5794,6 @@
       "text": "R375@ce4fcf092c7f898a (검토 P0) 자원: 물리/commit/CPU/프로세스 트리 및 작업별 검증된 peak 기반 동적 병렬도·분할·모델 선택. 미측정은 UNKNOWN, 보수적 admission, 체크포인트와 제한 재시도. 66차 nodeid/dead"
     },
     {
-      "id": "R791#1",
-      "text": "R791#1 P0 R791 Q01 성능·Windows 안정성 — R376/R377 창 재발·Python 자식 호출 위험·MCP/worker 지연 실측 (requests/R791.md 완료 기준)"
-    },
-    {
-      "id": "R792#1",
-      "text": "R792#1 P0 R792 Q02 토큰·동적 처리·하드코딩 제거 (requests/R792.md 완료 기준)"
-    },
-    {
       "id": "R375@0faec58ae2ba3de9",
       "text": "R375@0faec58ae2ba3de9 (검토 N1) P0 launcher/VS Code 설정/Hook/MCP/Python/캡처/Git/회귀/statusline 실제 소스 및 호출 경로 분석. PID+생성시각+부모/자식+작업 소유권, CPU, working set/pr"
     },
@@ -5804,16 +5818,24 @@
       "text": "R375@52603ca445b6b8d1 (검토 P0) 7f99667b: ai-collab-report.py _user_decision_commit은 임의 리뷰 diff에 USER-DECISION 문자열이 포함된 추가 줄만 확인하며 요청/key/criterion/결정 범"
     },
     {
-      "id": "R793#1",
-      "text": "R793#1 P1 R793 Q03 전문 Agent 원본/배포 목록 전수 대조·누락 복원·역할 중복 제거 (requests/R793.md)"
+      "id": "R354#4",
+      "text": "R354#4 P1-3 남은 실질 문제 통합 처리 — 큐의 [claude] 항목 전부"
     },
     {
-      "id": "R794#1",
-      "text": "R794#1 P1 R794 Q04 Agent Common SDK·전문 Agent 품질 (Q03 조사 재사용 · requests/R794.md)"
+      "id": "R375@5b3bc151e503fb60",
+      "text": "R375@5b3bc151e503fb60 (검토 P2) 장시간/배포: 승인된 자원 예산 내 반복 작업 및 idle/restart 시 RSS 추세, 열린 핸들/자식 프로세스/큐 증가와 정상 회수 측정. 실제 Windows 설치/업데이트/롤백은 격리 환경 우선, 운영 변경/"
     },
     {
-      "id": "R795#1",
-      "text": "R795#1 P1 R795 Q05 Multi-Agent 동적 선택·handoff·자원 admission (requests/R795.md)"
+      "id": "R375@02e1b556326e7d94",
+      "text": "R375@02e1b556326e7d94 (검토 P2) 장애/퍼징: 격리 fixture에서 MCP timeout, 파일 잠금, 네트워크 단절 모의, 손상 JSON, 비정상 입력/길이/인코딩/경로, 중단 및 재시작. seed/재현 명령/실패 입력/복구 결과 보존, 실제 운"
+    },
+    {
+      "id": "R375@8df4da0f136b7be5",
+      "text": "R375@8df4da0f136b7be5 (검토 P1) M02/03/04/07: M02 미제출, 승인 비용 내 독립 rubric 20사례 또는 차단 근거. M03 100은 기존 SLO 있는 일부 작업만, 실제 질문 p95 79.9초(n33), 작업 중 23초(n15) 개"
+    },
+    {
+      "id": "R375@80c952b24a080a72",
+      "text": "R375@80c952b24a080a72 (검토 P1) M02/03/04/07: 기존 미완료 과제 유지. M02 비식별 대표 20개 입력·기대 rubric·실제 출력·판정 근거를 push하여 독립 검토 가능하게 하고 외부 유료 호출은 승인 전 금지. M03 질문 p95 "
     }
   ],
   "review_items_gen": {
