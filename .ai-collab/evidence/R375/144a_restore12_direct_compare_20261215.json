@@ -1,0 +1,412 @@
+{
+ "base": "808ed6c7",
+ "head": "e28b917bc57a0cb05d233a18c71a2ecf6a8998eb",
+ "rows": [
+  {
+   "request": "R363",
+   "orig_lines": 1,
+   "orig_sha1": "ef646b1123",
+   "orig_present_bytes_equal": true,
+   "heads": {
+    "원": {
+     "sha": "fadbd05b5186cc5274de92c867b7f61eae546623",
+     "main_ancestor": true,
+     "tree": "76b4688738aae2ae8b63094936d7e3534e427334"
+    },
+    "현재": {
+     "sha": "4f952f60caf5c2de984ee57180ec3d9c7557f997",
+     "main_ancestor": true,
+     "tree": "0913d81323e7a60143352ecdf0e72449de3c66b6"
+    }
+   },
+   "test_lines": [
+    {
+     "line": "- 회귀 게이트: pass · 2011 passed, 12 skipped in 1800.51s (0:30:00)",
+     "gate_trees": [
+      "0913d81323e7a60143352ecdf0e72449de3c66b6"
+     ],
+     "same_as_current_head_tree": true
+    },
+    {
+     "line": "- 실행 결과 원문: 수정 후 `13 passed, 1 skipped in 7.23s` · 수정 전 `1 failed, 12 passed, 1 skipped in 7.13s`",
+     "gate_trees": [],
+     "same_as_current_head_tree": false
+    },
+    {
+     "line": "- 기존 승인 게이트 시험 `test_approval_gate_p0.py`: `190 passed in 27.27s`(R363 시험 2개 포함)",
+     "gate_trees": [],
+     "same_as_current_head_tree": false
+    }
+   ]
+  },
+  {
+   "request": "R364",
+   "orig_lines": 1,
+   "orig_sha1": "9a573ab1de",
+   "orig_present_bytes_equal": true,
+   "heads": {
+    "원": {
+     "sha": "fadbd05b5186cc5274de92c867b7f61eae546623",
+     "main_ancestor": true,
+     "tree": "76b4688738aae2ae8b63094936d7e3534e427334"
+    },
+    "현재": {
+     "sha": "4f952f60caf5c2de984ee57180ec3d9c7557f997",
+     "main_ancestor": true,
+     "tree": "0913d81323e7a60143352ecdf0e72449de3c66b6"
+    }
+   },
+   "test_lines": [
+    {
+     "line": "- 회귀 게이트: pass · 2011 passed, 12 skipped in 1800.51s (0:30:00)",
+     "gate_trees": [
+      "0913d81323e7a60143352ecdf0e72449de3c66b6"
+     ],
+     "same_as_current_head_tree": true
+    },
+    {
+     "line": "- `pytest test_r363_e2e_sim.py test_approval_gate_p0.py` → `204 passed, 1 skipped`",
+     "gate_trees": [],
+     "same_as_current_head_tree": false
+    },
+    {
+     "line": "- `pytest test_r365_elevated_task.py` → `11 passed`",
+     "gate_trees": [],
+     "same_as_current_head_tree": false
+    }
+   ]
+  },
+  {
+   "request": "R365",
+   "orig_lines": 1,
+   "orig_sha1": "6ce51398dd",
+   "orig_present_bytes_equal": true,
+   "heads": {
+    "원": {
+     "sha": "fadbd05b5186cc5274de92c867b7f61eae546623",
+     "main_ancestor": true,
+     "tree": "76b4688738aae2ae8b63094936d7e3534e427334"
+    },
+    "현재": {
+     "sha": "4f952f60caf5c2de984ee57180ec3d9c7557f997",
+     "main_ancestor": true,
+     "tree": "0913d81323e7a60143352ecdf0e72449de3c66b6"
+    }
+   },
+   "test_lines": [
+    {
+     "line": "- 회귀 게이트: pass · 2011 passed, 12 skipped in 1800.51s (0:30:00)",
+     "gate_trees": [
+      "0913d81323e7a60143352ecdf0e72449de3c66b6"
+     ],
+     "same_as_current_head_tree": true
+    },
+    {
+     "line": "## 3. 시험 (`test_r365_elevated_task.py` · 11 passed)",
+     "gate_trees": [],
+     "same_as_current_head_tree": false
+    }
+   ]
+  },
+  {
+   "request": "R366",
+   "orig_lines": 1,
+   "orig_sha1": "ba0ac88f39",
+   "orig_present_bytes_equal": true,
+   "heads": {
+    "원": {
+     "sha": "fadbd05b5186cc5274de92c867b7f61eae546623",
+     "main_ancestor": true,
+     "tree": "76b4688738aae2ae8b63094936d7e3534e427334"
+    },
+    "현재": {
+     "sha": "fadbd05b5186cc5274de92c867b7f61eae546623",
+     "main_ancestor": true,
+     "tree": "76b4688738aae2ae8b63094936d7e3534e427334"
+    }
+   },
+   "test_lines": [
+    {
+     "line": "- 회귀 게이트: pass · 2011 passed, 12 skipped in 1800.51s (0:30:00)",
+     "gate_trees": [
+      "0913d81323e7a60143352ecdf0e72449de3c66b6"
+     ],
+     "same_as_current_head_tree": false
+    },
+    {
+     "line": "- 관리자 실행기: 17:55 사용자 승인(appr-25aa0b0e741d)과 UAC로 **설치됨** (`installed:true`). R363 파일: 17:53 **삭제됨**. 코드 `fadbd05b` push, 2차 게이트 990 passed.",
+     "gate_trees": [],
+     "same_as_current_head_tree": false
+    },
+    {
+     "line": "| 1 | 17:19 (`gate363b`) | 누적 R357~R363 stage | `3 failed, 972 passed, 2 skipped in 1223s` — 실패 3건 = 신규 시험 g/h/j의 출력 해석(게이트 콘솔 UTF-8) · 수정 |",
+     "gate_trees": [],
+     "same_as_current_head_tree": false
+    }
+   ]
+  },
+  {
+   "request": "R367",
+   "orig_lines": 7,
+   "orig_sha1": "3660007ba8",
+   "orig_present_bytes_equal": true,
+   "heads": {
+    "원": {
+     "sha": "fadbd05b5186cc5274de92c867b7f61eae546623",
+     "main_ancestor": true,
+     "tree": "76b4688738aae2ae8b63094936d7e3534e427334"
+    },
+    "현재": {
+     "sha": "4f952f60caf5c2de984ee57180ec3d9c7557f997",
+     "main_ancestor": true,
+     "tree": "0913d81323e7a60143352ecdf0e72449de3c66b6"
+    }
+   },
+   "test_lines": [
+    {
+     "line": "- 회귀 게이트: pass · 2011 passed, 12 skipped in 1800.51s (0:30:00)",
+     "gate_trees": [
+      "0913d81323e7a60143352ecdf0e72449de3c66b6"
+     ],
+     "same_as_current_head_tree": true
+    }
+   ]
+  },
+  {
+   "request": "R368",
+   "orig_lines": 6,
+   "orig_sha1": "22defcc405",
+   "orig_present_bytes_equal": true,
+   "heads": {
+    "원": {
+     "sha": "fadbd05b5186cc5274de92c867b7f61eae546623",
+     "main_ancestor": true,
+     "tree": "76b4688738aae2ae8b63094936d7e3534e427334"
+    },
+    "현재": {
+     "sha": "4f952f60caf5c2de984ee57180ec3d9c7557f997",
+     "main_ancestor": true,
+     "tree": "0913d81323e7a60143352ecdf0e72449de3c66b6"
+    }
+   },
+   "test_lines": [
+    {
+     "line": "- 회귀 게이트: pass · 2011 passed, 12 skipped in 1800.51s (0:30:00)",
+     "gate_trees": [
+      "0913d81323e7a60143352ecdf0e72449de3c66b6"
+     ],
+     "same_as_current_head_tree": true
+    }
+   ]
+  },
+  {
+   "request": "R369",
+   "orig_lines": 1,
+   "orig_sha1": "62f95568d4",
+   "orig_present_bytes_equal": true,
+   "heads": {
+    "원": {
+     "sha": "2932899e50bfee3a4ea66f030c86bc1cf6a35f54",
+     "main_ancestor": true,
+     "tree": "83a64356d88895f85239602b25e4e05b0b0f5b1f"
+    },
+    "현재": {
+     "sha": "70c34eca48e5d80384a2434605540655da75f506",
+     "main_ancestor": true,
+     "tree": "1f18f73a7d4e67ce34239f85a8c5cf9fe052ef8f"
+    }
+   },
+   "test_lines": [
+    {
+     "line": "- 회귀 게이트: pass · 2011 passed, 12 skipped in 1800.51s (0:30:00)",
+     "gate_trees": [
+      "0913d81323e7a60143352ecdf0e72449de3c66b6"
+     ],
+     "same_as_current_head_tree": false
+    },
+    {
+     "line": "| 코드 구현·시험 push | **DONE** | `fadbd05b5186cc5274de92c867b7f61eae546623` (회귀 게이트 990 passed, 2 skipped, 신규 실패 0 · 18:25) |",
+     "gate_trees": [],
+     "same_as_current_head_tree": false
+    },
+    {
+     "line": "| 회귀 게이트/배포 | — | 1차 `3 failed, 972 passed`(신규 시험 출력 해석, 수정) · 2차 RUNNING | commit/push/전파 = 진행 중 | 진행 중 |",
+     "gate_trees": [],
+     "same_as_current_head_tree": false
+    }
+   ]
+  },
+  {
+   "request": "R370",
+   "orig_lines": 1,
+   "orig_sha1": "7282cb0c99",
+   "orig_present_bytes_equal": true,
+   "heads": {
+    "원": {
+     "sha": "f0a81e7690132d7458d9c59a2dcc4cd90b496b47",
+     "main_ancestor": true,
+     "tree": "0906aa5933a0fdd722dd134bb679c3ae4bde5e45"
+    },
+    "현재": {
+     "sha": "f0a81e7690132d7458d9c59a2dcc4cd90b496b47",
+     "main_ancestor": true,
+     "tree": "0906aa5933a0fdd722dd134bb679c3ae4bde5e45"
+    }
+   },
+   "test_lines": [
+    {
+     "line": "- 회귀 게이트: pass · 2011 passed, 12 skipped in 1800.51s (0:30:00)",
+     "gate_trees": [
+      "0913d81323e7a60143352ecdf0e72449de3c66b6"
+     ],
+     "same_as_current_head_tree": false
+    },
+    {
+     "line": "- 시험 `test_r370_sysdir_write_guard.py`: 차단 7 + 통과 8 + 훅 종단 1 = **16 passed**. 수정 전 코드에는 판정 자체가 없어 차단 7건이 모두 통과(= FAIL).",
+     "gate_trees": [
+      "498fca841aba6e1a3d3f766b21515010057dfd78"
+     ],
+     "same_as_current_head_tree": false
+    },
+    {
+     "line": "- 커밋·push·전파: **DONE** — `f0a81e7690132d7458d9c59a2dcc4cd90b496b47` (회귀 게이트 1006 passed, 2 skipped, 신규 실패 0) · IFRS·ICMAI 전파·차단 훅 해시 일치.",
+     "gate_trees": [],
+     "same_as_current_head_tree": false
+    }
+   ]
+  },
+  {
+   "request": "R371",
+   "orig_lines": 20,
+   "orig_sha1": "828baa3f78",
+   "orig_present_bytes_equal": true,
+   "heads": {
+    "원": {
+     "sha": "2932899e50bfee3a4ea66f030c86bc1cf6a35f54",
+     "main_ancestor": true,
+     "tree": "83a64356d88895f85239602b25e4e05b0b0f5b1f"
+    },
+    "현재": {
+     "sha": "70c34eca48e5d80384a2434605540655da75f506",
+     "main_ancestor": true,
+     "tree": "1f18f73a7d4e67ce34239f85a8c5cf9fe052ef8f"
+    }
+   },
+   "test_lines": [
+    {
+     "line": "- 회귀 게이트: pass · 2011 passed, 12 skipped in 1800.51s (0:30:00)",
+     "gate_trees": [
+      "0913d81323e7a60143352ecdf0e72449de3c66b6"
+     ],
+     "same_as_current_head_tree": false
+    },
+    {
+     "line": "- 회귀 게이트: 1차 `1 failed, 1025 passed` → 2차 **1026 passed, 2 skipped, 신규 실패 0** (2026-11-24 · 이 PC에서 실제 실행)",
+     "gate_trees": [],
+     "same_as_current_head_tree": false
+    },
+    {
+     "line": "- `fadbd05b5186cc5274de92c867b7f61eae546623`: R357~R366(교착 안내·줄바꿈 무관 승인 해시·관리자 실행기·반복 주입 수정) · 회귀 게이트 **990 passed, 2 skipped, 신규 실패 0**",
+     "gate_trees": [],
+     "same_as_current_head_tree": false
+    }
+   ]
+  },
+  {
+   "request": "R372",
+   "orig_lines": 1,
+   "orig_sha1": "d25ac0fd54",
+   "orig_present_bytes_equal": true,
+   "heads": {
+    "원": {
+     "sha": "bbcc796f4f2013611abc5b42bd63bbc771b11cb8",
+     "main_ancestor": true,
+     "tree": "655b72b8b2e21fd6cf96093d3b6c2ecfa7f9a245"
+    },
+    "현재": {
+     "sha": "bbcc796f4f2013611abc5b42bd63bbc771b11cb8",
+     "main_ancestor": true,
+     "tree": "655b72b8b2e21fd6cf96093d3b6c2ecfa7f9a245"
+    }
+   },
+   "test_lines": [
+    {
+     "line": "- 회귀 게이트: pass · 2011 passed, 12 skipped in 1800.51s (0:30:00)",
+     "gate_trees": [
+      "0913d81323e7a60143352ecdf0e72449de3c66b6"
+     ],
+     "same_as_current_head_tree": false
+    },
+    {
+     "line": "- 테스트: 표적 시험 PASS · 회귀 게이트 **1028 passed, 2 skipped, 신규 실패 0** (2026-11-24 이 PC 실행 · 원격 CI 아님) · push `bbcc796f4f2013611abc5b42bd63bbc771b11cb8` · IFRS·ICMAI 전파(`settings.env +1` · 두 대상 `MCP_TIMEOUT=9",
+     "gate_trees": [],
+     "same_as_current_head_tree": false
+    }
+   ]
+  },
+  {
+   "request": "R373",
+   "orig_lines": 1,
+   "orig_sha1": "b75d2b86fc",
+   "orig_present_bytes_equal": true,
+   "heads": {
+    "원": {
+     "sha": "0ee2440eca7ce846f1e4a6b01765594c5483eeec",
+     "main_ancestor": true,
+     "tree": "eb27d588a3ae7a70ab07c7a4cffeae00052eea80"
+    },
+    "현재": {
+     "sha": "0ee2440eca7ce846f1e4a6b01765594c5483eeec",
+     "main_ancestor": true,
+     "tree": "eb27d588a3ae7a70ab07c7a4cffeae00052eea80"
+    }
+   },
+   "test_lines": [
+    {
+     "line": "- 회귀 게이트: pass · 2011 passed, 12 skipped in 1800.51s (0:30:00)",
+     "gate_trees": [
+      "0913d81323e7a60143352ecdf0e72449de3c66b6"
+     ],
+     "same_as_current_head_tree": false
+    },
+    {
+     "line": "- 이번 세션의 실제 폐루프 1회전: R371 리뷰(changes_requested · reviewed 1385414e) 수신 → 수정 `5e531876` → 보고 `846b05c7` → ChatGPT 후속 리뷰(61d954e4 · reviewed 5e531876 · changes_requested) 수신 → C1 빈틈 4건 수정(`0ee2440e` · 회",
+     "gate_trees": [],
+     "same_as_current_head_tree": false
+    }
+   ]
+  },
+  {
+   "request": "R374",
+   "orig_lines": 1,
+   "orig_sha1": "fdbeaebefe",
+   "orig_present_bytes_equal": true,
+   "heads": {
+    "원": {
+     "sha": "06d8474526ef1d874b2edb9d32304e03abc3f3aa",
+     "main_ancestor": true,
+     "tree": "c83a60ad273fa3d3c448d0368611ae7b2e6ddad2"
+    },
+    "현재": {
+     "sha": "e19bd44b9fc8ebefa121fa6045520618e35a9532",
+     "main_ancestor": true,
+     "tree": "3dad6a5216754ad1d5055c0f667e0c77aa6d8ebf"
+    }
+   },
+   "test_lines": [
+    {
+     "line": "- 회귀 게이트: pass · 2011 passed, 12 skipped in 1800.51s (0:30:00)",
+     "gate_trees": [
+      "0913d81323e7a60143352ecdf0e72449de3c66b6"
+     ],
+     "same_as_current_head_tree": false
+    }
+   ]
+  }
+ ],
+ "summary": {
+  "orig_present": 12,
+  "total": 12,
+  "heads_ok": 12
+ }
+}

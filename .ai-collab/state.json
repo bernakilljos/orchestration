@@ -720,7 +720,7 @@
     ".ai-collab/requests/R354.md": "ebe0383ff95063df29d6d936dc1825f71e17d656",
     ".ai-collab/reviews/R354.md": "a9d3eb202d2a3ae987ee97350da536bbd31675a2",
     ".ai-collab/requests/R375.md": "e7a7950cf47f6891267580489462382034da64c5",
-    ".ai-collab/reviews/R375.md": "c7f3f7b317e837d276dec59475c424c0a630c94b",
+    ".ai-collab/reviews/R375.md": "ece189c8870c6f89e7542b26117a1212a20e736a",
     ".ai-collab/requests/R369.md": "55db4644307af3e59a1d7c19f20792155db4c746",
     ".ai-collab/requests/R371.md": "cf6c4f46e214a966017941d88699c12ff01c1f06",
     ".ai-collab/requests/R366.md": "fe6c1303780d6f02ca226f78411025aa10ea91f3",
@@ -731,7 +731,7 @@
     ".ai-collab/reviews/R371.md": "1c8541f8fe3a2f958b54d1c1f7b8cde1902a00b4",
     ".ai-collab/reviews/R369.md": "c3fc0440f9f804d18e0a30f34098c14a1d2c3dbf"
   },
-  "last_poll_hit": "2026-12-14T21:46:46+00:00",
+  "last_poll_hit": "2026-12-14T22:35:50+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -2605,7 +2605,7 @@
     "R375@148979f9252a0df7": "2026-12-07T06:57:51+00:00",
     "R375@d65df684fc4ad2fd": "2026-12-13T08:40:17+00:00",
     "R375@5b3bc151e503fb60": "2026-12-13T08:40:17+00:00",
-    "R375@02e1b556326e7d94": "2026-12-14T15:08:34+00:00",
+    "R375@02e1b556326e7d94": "2026-12-14T22:51:40+00:00",
     "R375@a3137f0ebcce1c25": "2026-12-13T08:40:18+00:00",
     "R375@52603ca445b6b8d1": "2026-12-13T11:53:02+00:00",
     "R375@8f39808fe09f628e": "2026-12-13T14:31:10+00:00",
@@ -3430,8 +3430,8 @@
       },
       "복원12건_원문SHA트리대조": {
         "state": "pending",
-        "evidence": "de635b7d 보류: 원문/트리 직접 대조 미완료 판정 (sha1 대조·트리 출처 연결 표는 R375.md «144a24cc 보완» 절에 보존)",
-        "at": "2026-12-06T16:18:09+00:00"
+        "evidence": "12-15 직접 대조 스크립트 evidence/R375/144a_restore12_direct_compare.py → _20261215.json: 원문(808ed6c7 판) 12/12 현재 판 바이트 일치 · head 24 실존·main 조상 · 시험 줄 tree 0913d813 = 현재 head tree 5건(R363~365·367·368) · 다름 7건 중 6건(R366·R370~374)은 «다른 트리» 명시가 없었음(12-06 주장 오류) → 6 보고서에 출처 정정 절 추가 · 독립 판정 대기",
+        "at": "2026-12-14T22:45:55+00:00"
       }
     },
     "e94a469fed49cb54": {
@@ -4027,8 +4027,8 @@
       },
       "상태시험매핑_상태줄웹표시증거": {
         "state": "pending",
-        "evidence": "",
-        "at": "2026-12-13T14:31:13+00:00"
+        "evidence": "12-15 evidence/R375/d65d_state_test_display_map_20261215.md: 원문 상태 6+전파차단 ↔ 기존 시험 11개 매핑·재실행 11 passed · 다중PC=단일PC external · 잔여 = 상태줄 timeout·취소·재시작·자원부족 구분 표시 없음 + 웹 표시 미구현(1489·3fec 공통)",
+        "at": "2026-12-14T22:43:53+00:00"
       }
     },
     "5b3bc151e503fb60": {
@@ -4066,8 +4066,8 @@
       },
       "DB해시차이_운영쓰기하네스격리구분": {
         "state": "pending",
-        "evidence": "",
-        "at": "2026-12-13T14:31:13+00:00"
+        "evidence": "12-15 행 단위 스냅샷(sqlite 읽기 전용 · 36표 42654행): 하네스 DB 케이스 SD- 17건 실행 48초 전후 운영 orca.db sha256 323a11fc 동일·행 변경 0 · 평소 도구 호출 구간도 변경 0 · 12-13 차이 구간(16:08~16:12 KST) 시각 행 현재 0건 → 당시 쓴 주체 미확정(추측 X) · 잔여: 전체 하네스 116건 재실행 전후 해시·행 diff(게이트 종료 후 CPU 유휴)",
+        "at": "2026-12-14T23:01:59+00:00"
       },
       "CLI비정상종료_감시복구": {
         "state": "verified",
@@ -4075,24 +4075,24 @@
         "at": "2026-12-13T14:40:18+00:00"
       },
       "CLI터미널복구_실화면캡처": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-13T14:31:20+00:00"
+        "state": "external_blocked",
+        "evidence": "b30b3fbf PNG캡처와 같은 조건: block_screen_capture 훅이 화면 캡처 차단 · 원문이 우회·해제 금지 · 해제 조건 = 사용자 정책 결정(캡처 허용) 또는 대체 증거 인정 판정",
+        "at": "2026-12-14T22:51:40+00:00"
       },
       "CLI종료원인_종료코드": {
         "state": "pending",
-        "evidence": "",
-        "at": "2026-12-13T14:31:20+00:00"
+        "evidence": "12-15 cli_sentinel: 추적 시 프로세스 핸들 보유 → 종료 감지 때 GetExitCodeProcess 로 exit_code·hex·의미·출처 기록(종료 원인 분류 end 와 별도) · 핸들 없음 = None+unknown 사유(추측 X) · 시험 exit7/kill(1)/핸들 없음 3건 HEAD FAIL·모듈 17 pass · 작업본(다음 게이트) · 실제 CLI 비정상 종료 실측은 강제 종료 금지 원칙상 자연 발생 때 기록",
+        "at": "2026-12-14T23:03:12+00:00"
       },
       "비UTF8지시손실": {
         "state": "pending",
-        "evidence": "",
-        "at": "2026-12-13T14:40:16+00:00"
+        "evidence": "12-15 퍼징 NA-existing-bad8 현재 코드 재현 FAIL(원 바이트 보존 False) → auto-save-next-actions._decode 줄 단위(UTF-8→cp949→surrogateescape)·_durable_write surrogateescape·보류 파일 ASCII 이스케이프 · 재실행 NA-existing 5/5 PASS(bad8 원 바이트 보존 True) · 시험 test_02e1_undecodable_manual_line_bytes_preserved(HEAD FAIL·39 pass) · 작업본(다",
+        "at": "2026-12-14T23:00:01+00:00"
       },
       "CLI다중PC": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-13T14:40:16+00:00"
+        "state": "external_blocked",
+        "evidence": "ed50aa60 다중PC충돌방지·e48a2308 PC별적용증거와 같은 조건: 단일 PC 범위(project_personal_use_scope 2026-11-11) · 다른 PC 실측 불가 · 해제 조건 = 다른 PC 2대 실측",
+        "at": "2026-12-14T22:51:39+00:00"
       }
     },
     "dfa14fe6d8bd88c3": {
@@ -4200,8 +4200,8 @@
       },
       "capability상태_권한분리_구현시험매핑": {
         "state": "pending",
-        "evidence": "",
-        "at": "2026-12-13T14:31:11+00:00"
+        "evidence": "12-15 evidence/R375/6f0a_capability_requirement_map_20261215.md: vcs_capability 원문 14요구 매핑 · 시험 21 passed · 충족 9·부분 2(관측시점·kind 분기)·미충족 4(degraded·원격쓰기 축·사용자 허용 축·사용자 설정 불일치) → 잔여 개발",
+        "at": "2026-12-14T22:47:59+00:00"
       }
     },
     "a56dc4a293979aff": {
@@ -5772,6 +5772,28 @@
         "at": "2026-12-14T00:36:58+00:00"
       },
       "at": "2026-12-14T15:08:34+00:00"
+    },
+    {
+      "key": "02e1b556326e7d94",
+      "rid": "R375",
+      "criterion": "CLI다중PC",
+      "from": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-13T14:40:16+00:00"
+      },
+      "at": "2026-12-14T22:51:39+00:00"
+    },
+    {
+      "key": "02e1b556326e7d94",
+      "rid": "R375",
+      "criterion": "CLI터미널복구_실화면캡처",
+      "from": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-13T14:31:20+00:00"
+      },
+      "at": "2026-12-14T22:51:40+00:00"
     }
   ],
   "review_items_groups": {
@@ -6197,8 +6219,8 @@
   },
   "acked": {
     ".ai-collab/reviews/R375.md": {
-      "blob": "c7f3f7b317e837d276dec59475c424c0a630c94b",
-      "at": "2026-12-14T21:47:14+00:00"
+      "blob": "ece189c8870c6f89e7542b26117a1212a20e736a",
+      "at": "2026-12-14T22:36:31+00:00"
     }
   }
 }
