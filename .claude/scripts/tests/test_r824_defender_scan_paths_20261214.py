@@ -61,8 +61,12 @@ def test_narrow_guard_refuses_broad_paths():
     up = os.environ.get("USERPROFILE", r"C:\Users\x")
     tmp = os.environ.get("TEMP", up)
     kit = str(SCRIPTS.parents[1])
+    sot = gi.scan_paths(SCRIPTS.parents[1])
     cases = {kit: False,                                      # 저장소 전체 = 승인 범위 밖 (bd1da889)
-             rf"{tmp}\orch-gate-0123456789*": True, rf"{tmp}\pytest-of-*": True,
+             sot[0]: True, sot[1]: True,                       # 정본 회귀 폴더 그대로만
+             rf"{tmp}\orch-gate-0123456789*": sot[0].lower() == rf"{tmp}\orch-gate-0123456789*".lower(),   # e9b87861: 임의 접두사 X
+             rf"{tmp}\pytest-ofx*": False, rf"{tmp}\anything-12345*": False,
+             rf"{tmp}\x\..\pytest-of-*": False,                 # 정규형 아님 (.. 경유)
              "C:\\": False, "C:\\*": False, rf"{up}\*": False, rf"{up}\a*": False, tmp: False,
              rf"{tmp}\ab*": False, rf"{tmp}\x*y*": False, "relative\\orch-gate-*": False,
              rf"{os.environ.get('SystemRoot', 'C:/Windows')}\orch-gate-*": False}
@@ -104,3 +108,62 @@ def test_setup_module_requires_explicit_approval_before_any_uac():
     assert gate < runas
     for f in (kit / "setup").glob("*.bat"):
         assert "20-defender" not in f.read_text(encoding="utf-8", errors="replace"), f   # 자동 설치 순서 미연결
+
+
+def _approval_env(tmp_path, lines=None):
+    st = tmp_path / "st"
+    st.mkdir(exist_ok=True)
+    env = {**os.environ, "DEFENDER_EXCL_STATE_DIR": str(st), "DEFENDER_EXCL_APPROVAL": str(tmp_path / "APPROVED")}
+    if lines is not None:
+        (tmp_path / "APPROVED").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (st / "defender-scan-paths.json").write_text(json.dumps(gi.scan_paths(SCRIPTS.parents[1])), encoding="utf-8")
+    return env, st
+
+
+@needs_ps
+def test_add_remove_refused_without_user_approval_record(tmp_path):
+    """R375 e9b87861: BAT 표식만이 아니라 PS1 직접 호출도 승인 기록 없으면 거부 (관리자·설정 변경 이전에 종료)."""
+    env, st = _approval_env(tmp_path)
+    for action in ("Add", "Remove"):
+        r = _ps("-Action", action, env=env)
+        assert r.returncode == 20, r.stdout + r.stderr
+    log = (st / "defender-exclusion.log").read_text(encoding="utf-8-sig")
+    assert "REFUSE Add: no user approval record" in log and "REFUSE Remove" in log and "ADDNEW" not in log
+
+
+@needs_ps
+def test_add_refused_when_recorded_path_not_in_approval(tmp_path):
+    """승인 기록에 없는 경로가 기록되어 있으면(경로 변경·재사용) 전체 거부 = 재승인 필요."""
+    sot = gi.scan_paths(SCRIPTS.parents[1])
+    env, st = _approval_env(tmp_path, lines=["# 승인 경로", sot[1]])     # 한 경로만 승인
+    r = _ps("-Action", "Add", env=env)
+    assert r.returncode == 22, r.stdout + r.stderr
+    assert "not in approval record" in (st / "defender-exclusion.log").read_text(encoding="utf-8-sig")
+
+
+def test_ps1_never_removes_unowned_exclusions_statically():
+    """기존 사용자 예외(TEMP 전체 등)를 지우는 경로가 없어야 함: Remove-MpPreference 는 ADDNEW 소유 경로만 대상."""
+    code = PS1.read_text(encoding="utf-8-sig")
+    assert "$Legacy" not in code and "drop broad" not in code.split("function Get-UnknownOwned")[0]
+    rm = [l for l in code.splitlines() if "Remove-MpPreference" in l and not l.strip().startswith("#")]
+    assert rm == ["    if ($mine.Count) { Remove-MpPreference -ExclusionPath $mine }"], rm
+    assert "$mine = @(Get-AddedEver | Where-Object { $cur -icontains $_ })" in code
+    assert "' ADDNEW (" in code                                       # 소유 = 실제 새로 추가한 것만
+
+
+def test_approval_gate_detects_defender_changes_only():
+    spec = importlib.util.spec_from_file_location("ag_r824", SCRIPTS / "approval-gate.py")
+    ag = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ag)
+    hit = ["powershell -NoProfile -File .claude/scripts/defender-test-exclusion.ps1 -Action Add",
+           'powershell -File "C:/k/.claude/scripts/defender-test-exclusion.ps1" -Action Remove',
+           "powershell -Command Add-MpPreference -ExclusionPath C:/x", "Set-MpPreference -DisableRealtimeMonitoring $true",
+           "cmd /c setup\\modules\\20-defender-test-exclusion.bat"]
+    miss = ["powershell -File .claude/scripts/defender-test-exclusion.ps1 -Action Need",
+            "powershell -File .claude/scripts/defender-test-exclusion.ps1 -Action Status",
+            "Get-MpPreference"]
+    for c in hit:
+        d = ag.detect_risk(c)
+        assert d and d["category"] == "system", c
+    for c in miss:
+        assert not ag.detect_risk(c), c

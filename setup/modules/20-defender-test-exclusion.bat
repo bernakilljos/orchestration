@@ -4,6 +4,8 @@ REM R824 (2026-12-14): Windows Defender real-time scan exclusion for regression 
 REM   paths = %TEMP%\orch-gate-* + %TEMP%\pytest-of-*  (computed in the ps1 - no hard-coded user/drive · repo root / whole TEMP refused)
 REM   R375 review bd1da889: security setting change needs separate user approval -> runs only when
 REM   %USERPROFILE%\.claude\DEFENDER-TEST-EXCLUSION-APPROVED exists (UAC itself is not approval). Not in the install order.
+REM   R375 review e9b87861: the approval record must list the approved paths (one per line) - the ps1 itself
+REM   refuses Add/Remove without it, refuses paths not listed (path changed = re-approve), never removes user exclusions.
 REM   needs admin: one UAC prompt per PC. Undo: powershell -File .claude\scripts\defender-test-exclusion.ps1 -Action Remove (admin)
 REM   opt-out: %USERPROFILE%\.claude\NO-DEFENDER-EXCLUSION
 REM Dynamic: asks for UAC only when needed (ps1 -Action Need, no admin):

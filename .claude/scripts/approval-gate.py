@@ -105,6 +105,11 @@ RISK_PATTERNS = {
         (r"SetEnvironmentVariable\([^)]*['\"](Machine|User)['\"]", "영구 환경변수 변경"),
         (r"\bSet-ExecutionPolicy\b.*\b(Bypass|Unrestricted)\b", "실행 정책 완화"),
         (r"\breg\s+(add|delete)\s+", "registry 변경"),
+        # R824 (R375 e9b87861): Defender 보안 설정 변경 = 기존 사용자 승인(/approve) 계약 — UAC 창은 승인이 아님
+        (r"\b(Add|Remove|Set)-MpPreference\b", "Windows Defender 보안 설정 변경"),
+        (r"defender-test-exclusion(?:\.ps1)?[\"']?\s[^;&|\n]*-Action\s+[\"']?(Add|Remove)\b", "Defender 시험 제외 적용·제거 (보안 설정)"),
+        (r"(?:^|[;&|(]\s*|\b(?:call|cmd(?:\.exe)?\s+/c)\s+)[\"']?[^\s;&|\"']*20-defender-test-exclusion\.bat\b",
+         "Defender 시험 제외 설치 모듈 (보안 설정 · UAC)"),
         (r"\balembic\s+upgrade\s+head\b", "DB schema 마이그레이션 (운영 영향)"),
         (r"systemctl\s+(enable|disable|mask)", "systemd 서비스 영구 변경"),
         (r">{1,2}\s*[\"']?[^\s;&|\"']*(?:settings(?:\.local)?\.json|(?<![\w-])\.env)(?![\w.-])", "보호 설정 파일 덮어쓰기"),

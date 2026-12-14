@@ -103,7 +103,7 @@ setup.bat C:\work\myproject
 | 18 | daily-artifact-refresh.bat | (본체 기본 꺼짐 · 2026-12-10 · `ORCH_ARTIFACT_REFRESH=1` 일 때만 문서를 바꿈) Task Scheduler `Orca_DailyArtifactRefresh` 매일 04:00 · OVERDUE 산출물 (강의 docx·pptx·md·README) 자동 refresh · `~/.claude/NO-SCHTASKS` honor (2026-09-16 신설) |
 | 19 | webtech-sync.bat | Task Scheduler Orca_WebTechSync 일요일 05:00 · Java/.NET/Python/Node LTS 등 최신 버전 자동 fetch · WebSearch 능동 반영 (2026-10-13 신설) |
 | 19 | orca-10min-loop.bat | Task Scheduler `Orca_10MinLoop` 10분 주기 메모리 조회·회복·확보 (RAM 임계·claude 프로세스 수·orca.db VACUUM·cleanup 재발동) · `~/.claude/NO-SCHTASKS` honor (2026-10-12 신설) |
-| 20 | defender-test-exclusion.bat | (2026-12-14 R824) 회귀 시험 경로만 Windows Defender 실시간 검사 제외 · 경로 정본 = `gate-isolated.py --scan-paths` (게이트 격리 폴더 · pytest 임시만 · 저장소 전체·TEMP 전체 거부 — R375 리뷰 bd1da889) · 사용자 별도 승인 표식 `%USERPROFILE%\.claude\DEFENDER-TEST-EXCLUSION-APPROVED` 없으면 UAC 없이 건너뜀 · Defender 가 주 백신이 아니거나 이미 같은 경로면 UAC 없이 건너뜀 · 넓은 경로(드라이브·사용자 폴더 전체 등) 거부 · `NO-DEFENDER-EXCLUSION` 있으면 skip · 원복 `defender-test-exclusion.ps1 -Action Remove` · 설치 순서 미연결(효과 실측 후 연결) |
+| 20 | defender-test-exclusion.bat | (2026-12-14 R824) 회귀 시험 경로만 Windows Defender 실시간 검사 제외 · 경로 정본 = `gate-isolated.py --scan-paths` (게이트 격리 폴더 · pytest 임시만 · 저장소 전체·TEMP 전체 거부 — R375 리뷰 bd1da889) · 사용자 별도 승인 표식 `%USERPROFILE%\.claude\DEFENDER-TEST-EXCLUSION-APPROVED` 없으면 UAC 없이 건너뜀 · 승인 기록에 경로를 한 줄씩 적어야 하고 ps1 직접 호출도 승인 기록 없으면 거부·기록에 없는 경로는 전체 거부(재승인) · 이미 있던 사용자 예외는 지우지 않고 스크립트가 새로 추가한 경로(ADDNEW)만 원복 · Claude 실행은 approval-gate(/approve) (R375 리뷰 e9b87861) · Defender 가 주 백신이 아니거나 이미 같은 경로면 UAC 없이 건너뜀 · 넓은 경로(드라이브·사용자 폴더 전체 등) 거부 · `NO-DEFENDER-EXCLUSION` 있으면 skip · 원복 `defender-test-exclusion.ps1 -Action Remove` · 설치 순서 미연결(효과 실측 후 연결) |
 
 ## 7. 설치 후 4주차로 가는 길
 
