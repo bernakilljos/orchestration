@@ -109,8 +109,9 @@ def test_dead_probe_owner_is_taken_over(tmp_path):
 
 def test_probe_failure_reopens_and_releases_ownership(tmp_path):
     fp = _expired_open(tmp_path)
-    assert fc.open_fingerprint(tmp_path, "scope:p", cooldown_s=1.0) is None        # 이 프로세스가 탐침
-    d = fc.FailureCircuit(fc.state_path_for(tmp_path)).try_bounded_retry(fp, max_retries=1, cooldown_s=1.0)
+    blocked, tok = fc.open_probe(tmp_path, "scope:p", cooldown_s=1.0)              # 이 프로세스가 탐침 (세대 토큰)
+    assert blocked is None and tok and tok["fp"] == fp
+    d = fc.FailureCircuit(fc.state_path_for(tmp_path)).try_bounded_retry(fp, max_retries=1, cooldown_s=1.0, token=tok)
     assert d["action"] == "circuit_open"
     e = _state(tmp_path)[fp]
     assert "probe" not in e and e["opens"] == 2
@@ -258,3 +259,32 @@ def test_lock_failure_fallback_unreadable_state_is_unknown_not_launch(tmp_path, 
     st.mkdir()                                                     # 읽기 OSError (디렉터리) = 접근 실패
     monkeypatch.setattr(fc, "LOCK_WAIT_S", 0.05)
     assert circ.claim_probe("scope:x") == "scope:x|UNKNOWN"
+
+
+def test_8397fe4c_generation_fencing_late_results(tmp_path, monkeypatch):
+    """R375 8397fe4c: 탐침 결과는 그 탐침 세대 토큰으로만 상태를 바꾼다.
+    ① 토큰 없는 같은 PID 결과(옛 세대) = 성공해도 지우지 않고 실패해도 탐침을 지우지 않음
+    ② 임대가 끝나 다른 세대가 탐침을 가져간 뒤 늦게 온 옛 세대 성공·실패 = 무시(실패는 횟수만)
+    ③ 지금 세대 토큰 = 성공이면 정리 · 실패면 재차단·탐침 해제."""
+    fp = _expired_open(tmp_path)
+    blocked, tok1 = fc.open_probe(tmp_path, "scope:p", cooldown_s=1.0)
+    assert blocked is None and tok1["gen"] >= 1
+    assert fc.note_success(tmp_path, "scope:p") == [] and fp in _state(tmp_path)                       # ① 성공
+    fc.note_failure(tmp_path, "scope:p", {"class": "dll_init", "hint": "x"}, "x", max_retries=1)        # ① 실패
+    e = _state(tmp_path)[fp]
+    assert e["probe"]["gen"] == tok1["gen"] and e["count"] == 6 and e["opens"] == 1           # 횟수만 · 재차단 X
+    st = _state(tmp_path)                                                       # ② 세대 2 가 넘겨받음 (임대 만료 흉내)
+    st[fp]["probe"]["gen"] = st[fp]["probe_gen"] = tok1["gen"] + 1           # claim_probe 가 남기는 것과 같게
+    fc.state_path_for(tmp_path).write_text(json.dumps(st), encoding="utf-8")
+    before_open = st[fp]["opened_at"]
+    d = fc.note_failure(tmp_path, "scope:p", {"class": "dll_init", "hint": "x"}, "x", max_retries=1, token=tok1)
+    e = _state(tmp_path)[fp]
+    assert d["retry"] is False and e["probe"]["gen"] == tok1["gen"] + 1 and e["opened_at"] == before_open
+    assert fc.note_success(tmp_path, "scope:p", token=tok1) == [] and fp in _state(tmp_path)
+    tok2 = {"fp": fp, "gen": tok1["gen"] + 1}                                  # ③ 지금 세대
+    d = fc.note_failure(tmp_path, "scope:p", {"class": "dll_init", "hint": "x"}, "x", max_retries=1, token=tok2)
+    e = _state(tmp_path)[fp]
+    assert d["action"] == "circuit_open" and "probe" not in e and e["opens"] == 2              # ③ 지금 세대 실패 = 재차단
+    blocked, tok3 = fc.open_probe(tmp_path, "scope:p", cooldown_s=0.0)
+    assert blocked is None and tok3["gen"] == tok2["gen"] + 1
+    assert fc.note_success(tmp_path, "scope:p", token=tok3) and fp not in _state(tmp_path)    # ③ 지금 세대 성공 = 정리

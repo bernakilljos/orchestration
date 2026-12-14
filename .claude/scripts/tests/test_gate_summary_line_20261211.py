@@ -33,3 +33,14 @@ def test_real_pytest_run_with_noisy_exit(tmp_path):
     fails, summary, rc = iv._pytest_failures(tmp_path, [str(f)], 60)
     assert rc == 0 and not fails
     assert summary.startswith("1 passed in ")
+
+
+def test_8397fe4c_gate_records_skipped_tests_with_reason(tmp_path):
+    """R375 8397fe4c: 게이트 결과에 건너뛴 시험·사유를 남긴다 (관측 실패 skip 이 «N skipped» 숫자에만 묻히던 것)."""
+    f = tmp_path / "test_sk.py"
+    f.write_text("import pytest\ndef test_ok():\n    pass\n"
+                 "def test_obs():\n    pytest.skip('잔존 프로세스 관측 불가 = UNKNOWN')\n", encoding="utf-8")
+    fails, summary, rc = iv._pytest_failures(tmp_path, [str(f)], 60)
+    assert rc == 0 and not fails and "1 skipped" in summary
+    sk = iv._LAST_GATE_WORKERS.get("skipped")
+    assert sk and sk[0]["where"].endswith("test_sk.py:5") and "관측 불가" in sk[0]["reason"]

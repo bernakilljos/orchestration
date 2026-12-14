@@ -379,3 +379,54 @@ def test_installer_uses_git_hooks_path_and_worktree(tmp_path):
     _g(r2, "worktree", "add", "-q", str(wt), "-b", "side")
     _install(wt, bash)                                                  # .git 이 파일인 worktree 에서도 설치
     assert "vcs_size_limits" in (r2 / ".git" / "hooks" / "pre-push").read_text(encoding="utf-8")
+
+
+def test_installer_keeps_user_hook_when_move_fails(tmp_path):
+    """8397fe4c: 사용자 훅을 .user 로 옮기지 못하면(잠김·권한) 원본을 kit 훅으로 덮어쓰지 않는다 (종전: mv 실패 뒤 return 0)."""
+    bash = shutil.which("bash")
+    if bash is None:
+        pytest.skip("bash 없음")
+    r = _repo(tmp_path)
+    hooks = r / ".git" / "hooks"
+    orig = "#!/usr/bin/env bash\necho user-hook\n"
+    (hooks / "pre-push").write_text(orig, encoding="utf-8")
+    (hooks / "pre-commit").write_text(orig, encoding="utf-8")
+    fake = tmp_path / "fakebin"
+    fake.mkdir()
+    (fake / "mv").write_text("#!/usr/bin/env bash\nexit 1\n", encoding="utf-8")       # 옮기기 실패 주입
+    (fake / "mv").chmod(0o755)
+    sc = r / ".claude" / "scripts"
+    (sc / "lib").mkdir(parents=True, exist_ok=True)
+    shutil.copy2(KIT / ".claude" / "scripts" / "install-git-hooks.sh", sc / "install-git-hooks.sh")
+    shutil.copy2(LIB / "vcs_size_limits.py", sc / "lib" / "vcs_size_limits.py")
+    env = {**os.environ, "CLAUDE_PROJECT_DIR": str(r),
+           "PATH": subprocess.run([bash, "-lc", f'cygpath -u "{fake}" 2>/dev/null || echo "{fake.as_posix()}"'],
+                                  capture_output=True, text=True).stdout.strip() + ":" + "/usr/bin:/bin:" + os.environ.get("PATH", "")}
+    out = subprocess.run([bash, str(sc / "install-git-hooks.sh")], cwd=r, capture_output=True, text=True, env=env)
+    assert (hooks / "pre-push").read_text(encoding="utf-8") == orig            # 원본 그대로
+    assert (hooks / "pre-commit").read_text(encoding="utf-8") == orig
+    assert not (hooks / "pre-push.user").exists()
+    assert "보존 실패" in out.stdout
+
+
+def test_push_ignores_stale_tracking_ref_after_remote_branch_deleted(tmp_path):
+    """8397fe4c: 원격에서 브랜치가 지워졌는데 로컬 추적 ref(refs/remotes/origin/feat)가 남아 있으면 종전 --remotes 제외가
+    원격에 없는 큰 파일을 빼 검사가 누락됐다 → 지금 원격 실제 ref(ls-remote) 기준 · 조회 실패면 전부(보수적)."""
+    b = _bare(tmp_path)
+    r = _repo(tmp_path, url=str(b))
+    (r / "a.txt").write_text("a")
+    base = _commit(r, "a")
+    _g(r, "push", "-q", "--no-verify", "origin", "main")
+    _g(r, "checkout", "-q", "-b", "feat")
+    (r / "big.bin").write_bytes(b"x" * 3000)
+    feat = _commit(r, "big")
+    _g(r, "push", "-q", "--no-verify", "origin", "feat")
+    subprocess.run([GIT, "-C", str(b), "branch", "-D", "feat"], check=True, capture_output=True)   # 다른 사람이 원격 브랜치 삭제
+    assert _g(r, "rev-parse", "refs/remotes/origin/feat").stdout.strip() == feat                  # 로컬 추적 ref 는 남음(stale)
+    _g(r, "checkout", "-q", "-b", "feat2")
+    got = {p for p, _ in vs.push_items(r, [(feat, "0" * 40)], "origin")}
+    assert "big.bin" in got and "a.txt" not in got                      # 원격 main 에 있는 것만 제외
+    _g(r, "remote", "set-url", "origin", str(tmp_path / "없는-원격.git"))
+    got = {p for p, _ in vs.push_items(r, [(feat, "0" * 40)], "origin")}
+    assert {"big.bin", "a.txt"} <= got                                  # 원격 조회 실패 = 제외 없이 전부
+    assert base

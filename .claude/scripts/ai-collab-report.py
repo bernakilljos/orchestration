@@ -655,6 +655,13 @@ def cmd_report(rid: str, base: str = "", status: str = "", head_override: str = 
     answered = {p: (v or {}).get("blob") for p, v in (st.get("inflight") or {}).items()
                 if (v or {}).get("blob") and p in (f".ai-collab/requests/{rid}.md", f".ai-collab/reviews/{rid}.md")
                 and _received(p, (v or {}).get("blob"))}
+    # 8397fe4c: 보고 전에 ACK 한 리뷰는 inflight 에서 빠져 answered 가 비었다 (requests.R375 answered 없음) →
+    #   이 요청 리뷰를 받은 판 그대로 확정(acked)했고 그 확정이 직전 보고 뒤면 이 보고가 답한 판으로 기록
+    _rv = f".ai-collab/reviews/{rid}.md"
+    _ak = (st.get("acked") or {}).get(_rv) or {}
+    if _rv not in answered and _ak.get("blob") and _ak.get("blob") == (st.get("seen") or {}).get(_rv) \
+            and _ak.get("at", "") > str(ent.get("reported_at") or "") and _received(_rv, _ak["blob"]):
+        answered[_rv] = _ak["blob"]
     _LAST_CT.clear()
     _last_commit_times()
     for p, b in answered.items():
@@ -1181,6 +1188,8 @@ def _remote_files() -> dict:
 def _ack(st: dict, path: str, blob: str) -> None:
     """처리 확정 — 이 내용(blob)은 다시 알리지 않는다. 처리 중 표시는 지운다."""
     st.setdefault("seen", {})[path] = blob
+    # 8397fe4c: 처리 확정 증거 — 어느 판을 언제 확정했는지 (seen 은 blob 만 있어 «최신 처리 확정» 을 보고에 연결할 근거가 없었다)
+    st.setdefault("acked", {})[path] = {"blob": blob, "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     st.setdefault("inflight", {}).pop(path, None)
 
 

@@ -18,7 +18,12 @@ _keep_user_hook() {   # $1 = 훅 파일 · $2 = kit 표식(정규식) → 0 이�
     echo "[install-git-hooks] $(basename "$1") 사용자 훅과 $(basename "$1").user 가 둘 다 있어 kit 훅 설치 안 함 (덮어쓰기 X · 수동 확인)"
     return 1
   fi
-  mv "$1" "$1.user" && chmod +x "$1.user" 2>/dev/null
+  # 8397fe4c: 옮기기 실패(잠김·권한) 뒤 return 0 이면 kit 훅이 원본을 덮어썼다 → 보존 확인 못 하면 설치 안 함
+  if ! mv "$1" "$1.user" 2>/dev/null || [ -e "$1" ] || [ ! -f "$1.user" ]; then
+    echo "[install-git-hooks] $(basename "$1") 사용자 훅 보존 실패 — kit 훅 설치 안 함 (원본 유지 · 수동 확인)"
+    return 1
+  fi
+  chmod +x "$1.user" 2>/dev/null
   echo "[install-git-hooks] 기존 $(basename "$1") 보존 → $(basename "$1").user (kit 훅이 먼저 호출)"
   return 0
 }

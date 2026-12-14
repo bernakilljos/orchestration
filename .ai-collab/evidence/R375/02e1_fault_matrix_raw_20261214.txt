@@ -1,0 +1,21 @@
+============================= test session starts =============================
+platform win32 -- Python 3.14.2, pytest-9.1.1, pluggy-1.6.0
+rootdir: C:\pjt\orchestration_v1\.claude\scripts
+configfile: pytest.ini
+plugins: cov-7.1.0, anyio-4.16.0, langsmith-0.7.26, platformdirs-4.13.0, mock-3.16.0, xdist-3.8.0
+collected 11 items
+
+.claude\scripts\tests\test_r375_02e1_network_fault_matrix_20261214.py [장애행렬] {"mode": "refused", "path": "remote_fresh", "failed": true, "detail": "원격 조회 실패 (fetch)", "sec": 4.87, "conns": 0, "left": [], "refs_same": true, "fsck_rc": 0}
+.[장애행렬] {"mode": "silent", "path": "remote_fresh", "failed": true, "detail": "원격 조회 실패 (fetch timeout)", "sec": 3.81, "conns": 1, "left": [], "refs_same": true, "fsck_rc": 0}
+.[장애행렬] {"mode": "drop", "path": "remote_fresh", "failed": true, "detail": "원격 조회 실패 (fetch)", "sec": 0.83, "conns": 1, "left": [], "refs_same": true, "fsck_rc": 0}
+.[장애행렬] {"mode": "partial", "path": "remote_fresh", "failed": true, "detail": "원격 조회 실패 (fetch)", "sec": 0.86, "conns": 1, "left": [], "refs_same": true, "fsck_rc": 0}
+.[장애행렬] {"mode": "garbage", "path": "remote_fresh", "failed": true, "detail": "원격 조회 실패 (fetch)", "sec": 0.96, "conns": 1, "left": [], "refs_same": true, "fsck_rc": 0}
+.[장애행렬] {"mode": "refused", "path": "worker_git", "failed": true, "detail": "rc=128", "sec": 2.96, "conns": 0, "left": [], "refs_same": true, "fsck_rc": 0}
+.[장애행렬] {"mode": "silent", "path": "worker_git", "failed": true, "detail": "rc=124", "sec": 3.61, "conns": 1, "left": [], "refs_same": true, "fsck_rc": 0}
+.[장애행렬] {"mode": "drop", "path": "worker_git", "failed": true, "detail": "rc=128", "sec": 0.7, "conns": 1, "left": [], "refs_same": true, "fsck_rc": 0}
+.[장애행렬] {"mode": "partial", "path": "worker_git", "failed": true, "detail": "rc=128", "sec": 0.79, "conns": 1, "left": [], "refs_same": true, "fsck_rc": 0}
+.[장애행렬] {"mode": "garbage", "path": "worker_git", "failed": true, "detail": "rc=128", "sec": 0.82, "conns": 1, "left": [], "refs_same": true, "fsck_rc": 0}
+.[재접속] {"fresh": true, "why": ""}
+.
+
+============================= 11 passed in 28.58s =============================

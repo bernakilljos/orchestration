@@ -147,7 +147,8 @@ def test_ps1_never_removes_unowned_exclusions_statically():
     assert "$Legacy" not in code and "drop broad" not in code.split("function Get-UnknownOwned")[0]
     rm = [l for l in code.splitlines() if "Remove-MpPreference" in l and not l.strip().startswith("#")]
     assert rm == ["    if ($mine.Count) { Remove-MpPreference -ExclusionPath $mine }"], rm
-    assert "$mine = @(Get-AddedEver | Where-Object { $cur -icontains $_ })" in code
+    assert "$owned = @(Get-Owned | Where-Object { $cur -icontains $_ })" in code          # 8397fe4c: 현재 소유만
+    assert "$mine = @($owned | Where-Object { $appr -icontains (Get-Canonical \"$_\") })" in code   # 대상별 승인
     assert "' ADDNEW (" in code                                       # 소유 = 실제 새로 추가한 것만
 
 
@@ -167,3 +168,42 @@ def test_approval_gate_detects_defender_changes_only():
         assert d and d["category"] == "system", c
     for c in miss:
         assert not ag.detect_risk(c), c
+
+
+@needs_ps
+def test_remove_takes_only_currently_owned_and_approved_paths(tmp_path):
+    """R375 8397fe4c: Remove = ① 지금 소유(로그 재생 ADDNEW→REMOVE/ABSENT) ② 승인 기록에 있는 경로만 ·
+    승인 없는 소유 경로는 HOLD · 이 스크립트가 없어진 것을 본(ABSENT) 뒤 다시 생긴 경로 = 남이 다시 넣음 → 유지 ·
+    사용자 예외 유지. 실제 Defender 는 건드리지 않음(가짜 cmdlet 함수가 같은 이름을 가림)."""
+    env, st = _approval_env(tmp_path)
+    base = tmp_path / "t"
+    A, B, D, U = (str(base / n) + "*" for n in ("orch-aaaa", "orch-bbbb", "orch-dddd", "user-keep"))
+    (tmp_path / "APPROVED").write_text(A + "\n" + D + "\n", encoding="utf-8")       # A·D 만 승인
+    (st / "defender-exclusion.log").write_text(
+        "2026-12-14 10:00:00 ADDNEW %s ; %s ; %s | already present (not owned) \n" % (A, B, D)
+        + "2026-12-14 11:00:00 ABSENT %s | owned path missing - ownership dropped\n" % D, encoding="utf-8")
+    cur = tmp_path / "cur.txt"
+    cur.write_text("\n".join([A, B, D, U]), encoding="utf-8")          # D = 사용자가 다시 넣음 · U = 사용자 예외
+    removed = tmp_path / "removed.txt"
+    mp = "Mp" + "Preference"
+    wrap = tmp_path / "wrap.ps1"
+    wrap.write_text(f"""
+function Get-{mp} {{ [pscustomobject]@{{ ExclusionPath = @(Get-Content -LiteralPath '{cur}' | Where-Object {{ $_ }}) }} }}
+function Remove-{mp} {{ param([string[]]$ExclusionPath)
+  Add-Content -LiteralPath '{removed}' -Value $ExclusionPath
+  $keep = @(Get-Content -LiteralPath '{cur}' | Where-Object {{ $_ -and ($ExclusionPath -notcontains $_) }})
+  Set-Content -LiteralPath '{cur}' -Value $keep }}
+function Add-{mp} {{ throw 'Add must not run' }}
+function Get-MpComputerStatus {{ [pscustomobject]@{{ RealTimeProtectionEnabled = $true; IsTamperProtected = $true; AMRunningMode = 'Normal' }} }}
+& '{PS1}' -Action Remove
+exit $LASTEXITCODE
+""", encoding="utf-8-sig")
+    r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(wrap)], capture_output=True,
+                       text=True, encoding="utf-8", errors="replace", env=env, timeout=120,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert removed.read_text(encoding="utf-8-sig").split() == [A]                     # 소유·승인 둘 다 = A 만
+    left = cur.read_text(encoding="utf-8-sig").split()
+    assert B in left and D in left and U in left
+    log = (st / "defender-exclusion.log").read_text(encoding="utf-8-sig")
+    assert "HOLD not in approval record (kept): " + B in log

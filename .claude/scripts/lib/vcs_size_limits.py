@@ -268,30 +268,48 @@ def staged_items(root: Path) -> Optional[List[Tuple[str, Optional[int]]]]:
     return [(p, sizes.get(s)) for p, s in pairs]
 
 
-def _remote_has_refs(root: Path, remote: Optional[str]) -> bool:
-    if not remote or "/" in remote or ":" in remote:
-        return False                                     # URL 로 직접 push = 원격 이름 없음
-    return bool((_git(root, "for-each-ref", "--count=1", "--format=%(refname)", "refs/remotes/%s/" % remote) or "").strip())
+def _remote_tips(root: Path, target: Optional[str]) -> Optional[List[str]]:
+    """대상 원격에 **지금 실제로 있는** ref 끝 중 로컬에 있는 커밋 (8397fe4c: 로컬 추적 ref 는 원격 브랜치 삭제·rewind·
+    URL 변경 뒤에도 남아, 원격에 없는 커밋을 «이미 있음» 으로 빼 검사가 누락될 수 있었다).
+    조회 실패 = None (호출부는 제외 없이 전부 = 보수적) · 원격이 비었으면 []."""
+    if not target:
+        return None
+    try:
+        r = subprocess.run(["git", "-C", str(root), "ls-remote", "--", target], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=int(os.environ.get("ORCH_VCS_LSREMOTE_TIMEOUT", "30")),
+                           env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+    if r.returncode != 0:
+        return None
+    shas = sorted({ln.split()[0] for ln in r.stdout.splitlines() if ln.strip() and len(ln.split()[0]) >= 40})
+    if not shas:
+        return []
+    chk = _git(root, "cat-file", "--batch-check=%(objectname) %(objecttype)", inp="\n".join(shas) + "\n")
+    if chk is None:
+        return None
+    return [ln.split()[0] for ln in chk.splitlines() if ln.endswith(" commit")]
 
 
-def push_items(root: Path, updates: Iterable[Tuple[str, str]], remote: Optional[str] = None
-               ) -> Optional[List[Tuple[str, Optional[int]]]]:
+def push_items(root: Path, updates: Iterable[Tuple[str, str]], remote: Optional[str] = None,
+               url: Optional[str] = None) -> Optional[List[Tuple[str, Optional[int]]]]:
     """pre-push (local_sha, remote_sha) 들 → 대상 원격에 없는 커밋이 담은 blob [(경로, 크기 | None)].
-    원격 끝을 로컬이 알면 그 커밋 기준 · 모르면(새 브랜치·남이 먼저 push) **대상 원격**의 추적 브랜치 기준 ·
-    그것도 없으면(URL push·추적 ref 없음) 제외 없이 전부 = 보수적 후보 (다른 원격에만 있는 객체를 빼지 않는다).
+    원격 끝을 로컬이 알면 그 커밋 기준 · 모르면(새 브랜치·남이 먼저 push) 대상 원격을 **지금** 조회(ls-remote · push URL 우선)한
+    끝 중 로컬에 있는 커밋 기준 · 조회 실패면 제외 없이 전부 = 보수적 후보 (오래된 추적 ref·다른 원격 객체를 빼지 않는다).
     같은 blob 이 여러 경로에 있으면 경로마다 따로 (경로별 한도 · workflow 이름 바뀜 누락 방지)."""
     items: Dict[Tuple[str, str], Optional[int]] = {}
-    use_remote = _remote_has_refs(root, remote)
+    tips: Optional[List[str]] = None
+    asked = False
     for local, rsha in updates:
         if not local or local == _ZERO:
             continue                                     # 브랜치 삭제 push
         known = bool(rsha) and rsha != _ZERO and _git(root, "cat-file", "-e", rsha + "^{commit}") is not None
         if known:
             rng = [local, "--not", rsha]
-        elif use_remote:
-            rng = [local, "--not", "--remotes=%s" % remote]
         else:
-            rng = [local]
+            if not asked:
+                tips, asked = _remote_tips(root, url or remote), True
+            rng = [local, "--not", *tips] if tips else [local]
         # 커밋마다 바뀐 경로 전부 (-z = 줄바꿈·특수 문자 이름 안전 · 같은 blob 이 다른 경로에 새로 생겨도 경로별로 잡힘 ·
         #   rev-list --objects 는 같은 blob 을 한 번만 내서 경로 한도를 놓쳤다) · 병합은 부모마다(-m) = 보수적
         out = _git(root, "log", "--raw", "-z", "--no-abbrev", "--no-renames", "--diff-filter=ACMRT", "-m", "--root",
@@ -418,7 +436,7 @@ def main(argv: List[str]) -> int:
             f = line.split()
             if len(f) == 4:
                 ups.append((f[1], f[3]))
-        lim, items, what = limits(url, root), push_items(root, ups, remote), "push"
+        lim, items, what = limits(url, root), push_items(root, ups, remote, url), "push"
     elif cmd == "files":
         rc, msg = check_files(root, argv[1:])
         if msg:

@@ -6,7 +6,8 @@ defender-test-exclusion.ps1 - Windows Defender real-time scan exclusion for regr
           AMRunningMode not Normal = another antivirus is primary / real-time off) · 11 = skip (same paths already applied)
   Add     (admin + approval) apply only recorded paths that are (a) the exact regression folders of the SoT rule,
           (b) listed in the user's approval record, (c) not already excluded. Never removes anything.
-  Remove  (admin + approval) remove only paths this script itself newly added (ADDNEW log lines) - user exclusions stay
+  Remove  (admin + approval) remove only paths this script owns NOW (log replay ADDNEW/REMOVE/ABSENT) and that the
+          approval record lists - user exclusions and unlisted owned paths stay (HOLD)
   Status  (admin to read list) show current exclusions + real-time / tamper state + ownership
   Narrow  (no admin · test aid) print "<True|False> <path>" for each path in -TestPath "a|b|c" through the guard
   DEFENDER_EXCL_STATE_DIR (test aid) puts the log and recorded paths elsewhere so tests never touch this PC's records
@@ -100,6 +101,20 @@ function Get-AddedEver {
   return @($all | Where-Object { $_ } | Sort-Object -Unique)
 }
 
+function Get-Owned {
+  # R375 8397fe4c: ownership NOW, by replaying this script's own log in order - ADDNEW = owned · REMOVE = given back ·
+  # ABSENT = an owned path was found missing (removed by someone else); if it shows up again it was re-added by
+  # someone else -> not owned (unknown = keep). Older ADD lines never give ownership.
+  $own = @{}
+  if (-not (Test-Path -LiteralPath $Log)) { return @() }
+  foreach ($ln in (Get-Content -LiteralPath $Log -Encoding UTF8)) {
+    if ($ln -match ' (ADDNEW|REMOVE|ABSENT) (.*?)( \| .*)?$') {
+      foreach ($q in ($Matches[2] -split ' ; ')) { if ($q) { if ($Matches[1] -eq 'ADDNEW') { $own[$q.ToLowerInvariant()] = $q } else { $own.Remove($q.ToLowerInvariant()) } } }
+    }
+  }
+  return @($own.Values | Sort-Object -Unique)
+}
+
 function Get-UnknownOwned {
   if (-not (Test-Path -LiteralPath $Log)) { return @() }
   $all = foreach ($ln in (Get-Content -LiteralPath $Log -Encoding UTF8)) {
@@ -148,14 +163,21 @@ switch ($Action) {
   }
   'Remove' {
     $cur = @((Get-MpPreference).ExclusionPath | Where-Object { $_ })
-    $mine = @(Get-AddedEver | Where-Object { $cur -icontains $_ })
+    # R375 8397fe4c: each path must be owned NOW and listed in the approval record (per-target approval) - else hold
+    $owned = @(Get-Owned | Where-Object { $cur -icontains $_ })
+    $mine = @($owned | Where-Object { $appr -icontains (Get-Canonical "$_") })
+    $hold = @($owned | Where-Object { $mine -inotcontains $_ })
+    if ($hold.Count) { Write-Log ("HOLD not in approval record (kept): " + ($hold -join ' ; ')) }
     if ($mine.Count) { Remove-MpPreference -ExclusionPath $mine }
-    Write-Log ("REMOVE " + ($mine -join ' ; ') + " | kept (not owned / unknown) " + ((@($cur | Where-Object { $mine -inotcontains $_ })).Count) + " entries")
+    Write-Log ("REMOVE " + ($mine -join ' ; ') + " | kept (not owned / unknown / not approved) " + ((@($cur | Where-Object { $mine -inotcontains $_ })).Count) + " entries")
   }
 }
 $s = Get-MpComputerStatus
 $cur = @((Get-MpPreference).ExclusionPath | Where-Object { $_ })
-$mine = @(Get-AddedEver)
+$mine = @(Get-Owned)
+$gone = @($mine | Where-Object { $cur -inotcontains $_ })
+if ($gone.Count) { Write-Log ("ABSENT " + ($gone -join ' ; ') + " | owned path missing - ownership dropped") }
+$mine = @($mine | Where-Object { $cur -icontains $_ })
 $unk = @(Get-UnknownOwned | Where-Object { $cur -icontains $_ })
 $broadNow = @($cur | Where-Object { -not (Test-Narrow $_) -and ($mine -notcontains $_) })
 Write-Log ("STATUS realtime={0} tamper={1} excluded={2} | unknown-ownership={3} | other-not-narrow={4}" -f

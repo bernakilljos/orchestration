@@ -2006,3 +2006,27 @@ def test_282e_same_number_fallback_held_for_external_collab_request(tmp_path):
     led["requests"].append({"id": "R50", "desc": "[R2] 외부 요청 연결", "status": "verified", "verification": "PARTIAL"})
     led_p.write_text(json.dumps(led, ensure_ascii=False), encoding="utf-8")
     assert _run(r, "report", "R2").returncode == 0
+
+
+def test_8397fe4c_ack_before_report_is_recorded_as_answered(tmp_path):
+    """8397fe4c: 리뷰를 ACK 한 뒤 보고하면 inflight 에서 빠져 requests.<rid>.answered 가 비었다 (처리 확정 증거 없음) →
+    ACK 기록(acked: 판·시각)을 남기고, 직전 보고 뒤 확정한 받은 판은 이 보고의 answered 로 기록 · 확정 전 보고는 기록 X."""
+    r = _repo(tmp_path)
+    other = _origin(tmp_path, r)
+    h = subprocess.run(["git", "-C", str(r), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    _push_file(other, ".ai-collab/reviews/R1.md",
+               f'---\nrequest_id: "R1"\nverdict: "changes_requested"\nreviewed_commit: "{h}"\n---\n판 A\n')
+    assert _run(r, "poll").returncode == 0
+    _merge_origin(r, work=False)
+    ack = _run(r, "ack", ".ai-collab/reviews/R1.md")
+    assert ack.returncode == 0, ack.stderr
+    st = _state(r)
+    blob = st["seen"][".ai-collab/reviews/R1.md"]
+    assert st["acked"][".ai-collab/reviews/R1.md"]["blob"] == blob and st["acked"][".ai-collab/reviews/R1.md"]["at"]
+    _commit_msg(r, "w.txt", "w", "fix: 리뷰 대응 R1")
+    assert _run(r, "report", "R1").returncode == 0
+    assert _state(r)["requests"]["R1"].get("answered", {}).get(".ai-collab/reviews/R1.md") == blob
+    _commit_msg(r, "w2.txt", "w2", "fix: 추가 R1")             # 새 확정 없이 다시 보고 = 예전 확정을 다시 답으로 적지 않음
+    _set_r1_partial(r)
+    assert _run(r, "report", "R1").returncode == 0
+    assert ".ai-collab/reviews/R1.md" not in (_state(r)["requests"]["R1"].get("answered") or {})

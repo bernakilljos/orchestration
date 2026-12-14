@@ -2589,7 +2589,7 @@ def _pytest_run(cwd: Path, tests: List[str], timeout: Optional[int], nopyc: bool
             return set(), "[regression-gate] 실행 안 함 — 총 시간 예산 소진 (예약 대기 포함)", 3
         timeout = int(left) if timeout is None else min(int(timeout), int(left))
     try:
-        r = _run_with_peak([sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--tb=no", "-rfE",
+        r = _run_with_peak([sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--tb=no", "-rfEs",
                         "--color=no", "--durations=15", "--durations-min=1.0",
                         *(["-n", str(workers), "--dist", "loadfile"] if workers else []),
                         *(["-m", mark] if mark else []), *tests],
@@ -2604,6 +2604,10 @@ def _pytest_run(cwd: Path, tests: List[str], timeout: Optional[int], nopyc: bool
     # R375 회귀 성능 P0 계측: 느린 시험 상위 (pytest --durations · 1초 이상만) — 원인 분석·분산 근거
     _LAST_GATE_WORKERS["slowest"] = [{"sec": float(m.group(1)), "phase": m.group(2), "test": m.group(3).replace("\\", "/")}
                                      for m in re.finditer(r"^(\d+\.\d+)s (setup|call|teardown)\s+(\S+)$", out, re.M)][:15]
+    # R375 8397fe4c: 건너뜀(skip)도 사유와 함께 남긴다 — 관측 실패 skip(UNKNOWN)이 «N skipped» 숫자에만 묻혀 어느 시험인지
+    #   확인할 수 없었다 (미측정 ≠ 정상 · -rs 요약 «SKIPPED [n] 파일:줄: 사유»)
+    _LAST_GATE_WORKERS["skipped"] = [{"n": int(m.group(1)), "where": m.group(2).replace("\\", "/"), "reason": m.group(3)[:200]}
+                                     for m in re.finditer(r"^SKIPPED \[(\d+)\] (\S+?:\d+): (.*)$", out, re.M)][:100]
     return fails, pytest_summary_line(out), r.returncode
 
 def code_fingerprint(cwd: Path) -> str:
