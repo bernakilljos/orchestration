@@ -1839,6 +1839,9 @@ def test_full_regression_waits_on_memory(monkeypatch):
     import independent_verifier as iv
     import repair_sandbox as sb
     seq = iter([85, 82, 74])
+    # R824 (12-14 게이트 e314d981): 대기 중 원인 기록(_gate_conditions · 실제 프로세스 목록·CPU 0.5초 측정)이
+    #   게이트 부하에선 대기 상한 5초를 넘겨 82% 에서 «보류» 로 갈렸다 → 이 시험이 보는 것은 대기·재개 판정뿐이라 고정값
+    monkeypatch.setattr(iv, "_gate_conditions", lambda: {"top_rss_mb": []})
     monkeypatch.setattr(sb, "commit_memory", lambda: {"measured": True, "percent": next(seq)})
     monkeypatch.setenv("ORCA_GATE_MEM_WAIT_SEC", "5")
     res = {}

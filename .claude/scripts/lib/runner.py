@@ -172,8 +172,22 @@ def run_tree(argv: List[str], timeout: float, cwd: Optional[str] = None, env: Op
     no_window=False = 부모 콘솔 상속 (콘솔 있는 부모 · ai-collab-report._cf 판정).
     """
     flags = 0x08000000 if (os.name == "nt" and no_window) else 0
+    started = time.time()
     p = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                          text=True, encoding="utf-8", errors="replace", cwd=cwd, env=env, creationflags=flags)
+    # R375 02e1 판정(INDEPENDENT-20261214-db3a2099-B #2): 시간 초과 때만 트리 종료하던 것 → run() 과 같은 계약 재사용 —
+    #   실행 중 하위 프로세스를 관측(_watch_descendants · 생성 시각 보관 = pid 재사용 구분)해 두고, 시간 초과·취소(KeyboardInterrupt 등)·
+    #   예외·정상 종료 어느 경로든 남은 «이 실행이 띄운» 프로세스만 정리(_reap_owned). 부모(직계 자식)가 먼저 끝나면 트리로는
+    #   손자를 못 찾으므로 관측 기록이 소유 근거. psutil 없으면 관측 없음 = 종전 동작(트리 종료) · 미측정.
+    owned: Dict[int, Any] = {}
+    stop = threading.Event()
+    watcher = None
+    try:
+        import psutil  # noqa: F401
+        watcher = threading.Thread(target=_watch_descendants, args=(p.pid, owned, stop), daemon=True)
+        watcher.start()
+    except ImportError:
+        pass
     try:
         out, err = p.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
@@ -181,11 +195,27 @@ def run_tree(argv: List[str], timeout: float, cwd: Optional[str] = None, env: Op
             _kill_own_tree(p.pid)
         except Exception:  # noqa: BLE001
             p.kill()
+        if watcher:   # 직계 자식이 먼저 끝나고 손자가 파이프를 쥔 경우 — 트리 조회로 못 찾는 관측 프로세스까지
+            _adopt_orphans(owned, started)
+            _reap_owned(owned)
         try:
             p.communicate(timeout=10)
         except subprocess.SubprocessError:
             pass
         raise
+    except BaseException:   # 취소(KeyboardInterrupt)·호출부 예외 — 띄운 트리를 남기지 않음
+        if watcher:
+            _adopt_orphans(owned, started)
+        try:
+            _kill_own_tree(p.pid)
+        except Exception:  # noqa: BLE001
+            p.kill()
+        raise
+    finally:
+        if watcher:
+            stop.set()
+            watcher.join(2)
+            _reap_owned(owned)
     return subprocess.CompletedProcess(argv, p.returncode, out, err)
 
 
@@ -205,6 +235,31 @@ def _watch_descendants(pid: int, owned: Dict[int, Any], stop: threading.Event) -
             except psutil.Error:
                 pass
         stop.wait(0.2)
+
+
+def _adopt_orphans(owned: Dict[int, Any], since: float) -> None:
+    """관측 전에 부모가 끝난 손자 보충 (R375 02e1 판정 반례 실측: 직계 자식이 0.2초 관측 주기보다 빨리 손자를 띄우고 끝나
+    손자를 못 찾음). Windows 는 고아의 ppid 가 죽은 부모 pid 로 남는다 → 관측된 pid 를 부모로 갖고 이 실행 시작 뒤 생긴
+    프로세스만 소유로 추가 (생성 시각 대조 = pid 재사용 오인 방지 · 다른 프로세스 대상 X). POSIX 는 고아가 init 으로
+    옮겨 가 이 방법으로 찾지 않는다 (미측정 · 기존 트리 종료만)."""
+    if os.name != "nt" or not owned:
+        return
+    import psutil
+    try:
+        procs = [(pr.info["pid"], pr.info["ppid"], pr.info["create_time"])
+                 for pr in psutil.process_iter(["pid", "ppid", "create_time"])]
+    except psutil.Error:
+        return
+    grew = True
+    while grew:
+        grew = False
+        for pid, ppid, ct in procs:
+            if pid not in owned and ppid in owned and ct is not None and ct >= since - 1.0:
+                try:
+                    owned[pid] = psutil.Process(pid)
+                    grew = True
+                except psutil.Error:
+                    pass
 
 
 def _reap_owned(owned: Dict[int, Any]) -> Tuple[List[int], List[int]]:

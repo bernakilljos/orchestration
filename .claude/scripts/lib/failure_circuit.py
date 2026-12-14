@@ -119,6 +119,21 @@ def fingerprint(scope: str, cls: str, text: str = "") -> str:
 
 # ── 회로 ─────────────────────────────────────────────────────────────
 _MAX_ENTRIES = 200
+LOCK_WAIT_S = 1.0      # 상태 잠금 대기 상한 (훅·상태줄 경로라 짧게 · 넘기면 기록 안 함 = unrecorded)
+UNRECORDED = "unrecorded"
+
+
+def _pl():
+    """proc_lock 정본 (OS 파일 잠금 · pid 생존·시작 시각) — 다른 모듈과 같은 이름으로 공유 (cli_sentinel._pl 와 같은 방식)."""
+    import importlib.util
+    import sys
+    m = sys.modules.get("_kit_proc_lock")
+    if m is None or not all(hasattr(m, a) for a in ("lock_state", "release", "pid_state", "proc_start")):
+        spec = importlib.util.spec_from_file_location("_kit_proc_lock", Path(__file__).with_name("proc_lock.py"))
+        m = importlib.util.module_from_spec(spec)
+        sys.modules["_kit_proc_lock"] = m
+        spec.loader.exec_module(m)   # type: ignore[union-attr]
+    return m
 
 
 class FailureCircuit:
@@ -129,6 +144,26 @@ class FailureCircuit:
         self._now = now
         self.state: Dict[str, Any] = {}
         self._load()
+
+    def _locked(self, fn: Callable[[], Any], default: Any = None) -> Any:
+        """R375 791c 검토: 상태 갱신 = 프로세스 간 잠금 안에서 «다시 읽기 → 변경 → 원자 교체» 한 번에.
+        종전 _load(생성 시)→_save(나중) 는 잠금이 없어 동시 프로세스의 갱신을 덮어썼다 (PID별 tmp+replace 는 교체만 원자).
+        잠금 = proc_lock.lock_state (커널 잠금 · 주인이 죽으면 OS 가 풂) · LOCK_WAIT_S 안에 못 잡거나 판정 불가면 default (기록 안 함)."""
+        pl = _pl()
+        lp = self.state_path.with_name(self.state_path.name + ".lock")
+        end = time.monotonic() + LOCK_WAIT_S
+        while True:
+            st, fd = pl.lock_state(lp)
+            if st == pl.ACQUIRED:
+                break
+            if st != pl.BUSY or time.monotonic() >= end:
+                return default
+            time.sleep(0.005)
+        try:
+            self._load()
+            return fn()
+        finally:
+            pl.release(fd)
 
     def _load(self) -> None:
         try:
@@ -171,7 +206,12 @@ class FailureCircuit:
 
     def try_bounded_retry(self, fingerprint: str, max_retries: int = 2, cooldown_s: float = 60) -> Dict[str, Any]:
         """실패 1건 기록 → {action, count, should_emit_summary, time_since_last_summary}.
-        action: first_occurrence · retry (재시도 허용) · circuit_open (다시 띄우지 말 것 · 대기 끝 뒤 실패면 재차단)."""
+        action: first_occurrence · retry (재시도 허용) · circuit_open (다시 띄우지 말 것 · 대기 끝 뒤 실패면 재차단)
+        · unrecorded (상태 잠금 실패 — 기록 안 함 · 호출자는 재시도하지 않음)."""
+        return self._locked(lambda: self._record_failure(fingerprint, max_retries, cooldown_s),
+                            {"action": UNRECORDED, "count": 0, "should_emit_summary": False, "time_since_last_summary": 0})
+
+    def _record_failure(self, fingerprint: str, max_retries: int, cooldown_s: float) -> Dict[str, Any]:
         now = self._now()
         e = self.state.get(fingerprint)
         if not e:
@@ -192,6 +232,7 @@ class FailureCircuit:
             first_open = int(e.get("opens", 0)) == 0
             e["action"] = "circuit_open"
             e["opened_at"] = now
+            e.pop("probe", None)          # 탐침 실패 = 다시 차단 · 탐침 소유 해제
             e["opens"] = int(e.get("opens", 0)) + 1
             if first_open:
                 e["last_summary_at"] = now
@@ -204,23 +245,63 @@ class FailureCircuit:
 
     def mark_success(self, fingerprint: str) -> Optional[Dict[str, Any]]:
         """성공 → 지문 상태 삭제 · 차단된 적이 있으면 그 기록을 돌려준다 (회복 1줄 용)."""
-        e = self.state.pop(fingerprint, None)
-        if e is not None:
-            self._save()
-        return e
+        def _do():
+            e = self.state.pop(fingerprint, None)
+            if e is not None:
+                self._save()
+            return e
+        return self._locked(_do)
 
     def clear_scope(self, scope: str) -> list:
         """범위의 모든 지문 성공 처리 → [(지문, 기록)] (차단된 적 있는 것만 회복 줄 대상)."""
         pre = scope + "|"
-        gone = [(fp, self.state.pop(fp)) for fp in [k for k in self.state if k.startswith(pre)]]
-        if gone:
-            self._save()
-        return gone
+
+        def _do():
+            gone = [(fp, self.state.pop(fp)) for fp in [k for k in self.state if k.startswith(pre)]]
+            if gone:
+                self._save()
+            return gone
+        return self._locked(_do, [])
 
     def mark_class(self, fingerprint: str, failure_class: str) -> None:
-        if fingerprint in self.state:
-            self.state[fingerprint]["class"] = failure_class
-            self._save()
+        def _do():
+            if fingerprint in self.state:
+                self.state[fingerprint]["class"] = failure_class
+                self._save()
+        self._locked(_do)
+
+    def claim_probe(self, scope: str, cooldown_s: float = 60.0) -> Optional[str]:
+        """띄우기 전 확인 + 반열림 탐침 소유권 (잠금 안에서 원자적으로).
+        → 차단 중이거나 다른 살아 있는 프로세스가 탐침 중인 지문 = 그 지문 (호출자는 띄우지 않음) · 아니면 None.
+        대기가 끝난 차단 지문은 이 프로세스가 탐침을 «소유» 하고 None (동시 프로세스 중 1개만 탐침 · 791c 검토).
+        탐침 소유자가 죽었거나(pid·시작 시각) 대기 시간보다 오래 끝나지 않으면 다음 프로세스가 넘겨받는다.
+        잠금 실패(unrecorded) = 보수적으로 «차단» 쪽 (그 범위에 차단 기록이 있을 때만) — 상태가 없으면 None."""
+        pre = scope + "|"
+        pl = _pl()
+
+        def _do():
+            now = self._now()
+            for fp, e in self.state.items():
+                if not fp.startswith(pre) or e.get("action") != "circuit_open":
+                    continue
+                if now - float(e.get("opened_at", 0)) < self._cooldown(e, cooldown_s):
+                    return fp                                       # 대기 중
+                pr = e.get("probe") or {}
+                if pr and pr.get("pid") != os.getpid() and now - float(pr.get("at", 0)) < max(cooldown_s, 1.0):
+                    st = pl.pid_state(pr.get("pid"))
+                    same = not pr.get("start") or pl.proc_start(int(pr["pid"])) == pr.get("start")
+                    if st != pl.DEAD and same:
+                        return fp                                   # 다른 살아 있는(또는 확인 불가) 프로세스가 탐침 중
+                e["probe"] = {"pid": os.getpid(), "start": pl.proc_start(os.getpid()), "at": now}
+                self._save()
+                return None                                         # 이 프로세스가 탐침
+            return None
+        sentinel = object()
+        r = self._locked(_do, sentinel)
+        if r is sentinel:
+            return self.open_scope(scope, cooldown_s) or next(
+                (fp for fp, e in self.state.items() if fp.startswith(pre) and e.get("action") == "circuit_open"), None)
+        return r
 
     def get_summary_line(self, fingerprint: str, failure_class: str, count: int) -> str:
         return f"[실패 회로] 지문={fingerprint[:80]} · 종류={failure_class} · 발생={count}회"
@@ -266,6 +347,8 @@ def note_failure(root, scope: str, info: Dict[str, Any], text: str = "", *, max_
     circ = FailureCircuit(state_path_for(root), now)
     fp = fingerprint(scope, info["class"], text)
     d = circ.try_bounded_retry(fp, max_retries=max_retries, cooldown_s=cooldown_s)
+    if d["action"] == UNRECORDED:     # 상태 잠금 실패 — 기록·요약 없음 · 다시 띄우지 않음 (회로 우회 방지)
+        return {"fingerprint": fp, "action": UNRECORDED, "count": 0, "summary": None, "retry": False}
     if d["action"] == "first_occurrence":
         circ.mark_class(fp, info["class"])
     line = None
@@ -289,11 +372,12 @@ def note_success(root, scope: str, now: Callable[[], float] = time.time) -> list
 
 
 def open_fingerprint(root, scope: str, cooldown_s: float = 60.0, now: Callable[[], float] = time.time) -> Optional[str]:
-    """범위가 차단 중이면 그 지문 · 아니면 None (상태 파일이 없으면 stat 1회)."""
+    """범위가 차단 중(또는 다른 프로세스가 반열림 탐침 중)이면 그 지문 · 아니면 None (이 프로세스가 탐침을 소유할 수 있음).
+    상태 파일이 없으면 stat 1회."""
     sp = state_path_for(root)
     if not sp.exists():
         return None
-    return FailureCircuit(sp, now).open_scope(scope, cooldown_s)
+    return FailureCircuit(sp, now).claim_probe(scope, cooldown_s)
 
 
 def guarded_run(scope: str, spawn: Callable[[], Any], *, root, log_path, max_retries: int = 1,

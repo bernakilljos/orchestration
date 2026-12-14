@@ -30,7 +30,16 @@ if [[ "$PY" != *WindowsApps* ]] && [ -n "$PY" ]; then
   done
 fi
 
-( cd "$PROJECT_DIR/.claude/scripts/lib" && "$PY" -X utf8 -c "import state_db, supervisor, runner, self_healing; state_db.init_schema(); supervisor.ensure_schema(); runner._ensure_schema(); self_healing._ensure_heal_schema()" ) >>"$LOG" 2>&1 && echo "[$TS] schema ok" >>"$LOG" || echo "[$TS] schema FAIL" >>"$LOG"
+# 2026-12-14: 회귀 게이트 등이 orca.db 를 오래 잡으면 busy_timeout(5초) 안에 못 들어가 'database is locked' 로 FAIL 기록 (202회 중 1회 실측)
+#   비동기 훅이라 기다려도 된다 → 잠김일 때만 최대 3회 (10·20초 간격) 다시 시도 · 다른 오류는 바로 FAIL
+_schema_ok=""
+for _try in 1 2 3; do
+  _out="$( cd "$PROJECT_DIR/.claude/scripts/lib" && "$PY" -X utf8 -c "import state_db, supervisor, runner, self_healing; state_db.init_schema(); supervisor.ensure_schema(); runner._ensure_schema(); self_healing._ensure_heal_schema()" 2>&1 )" && { _schema_ok=1; break; }
+  case "$_out" in *"database is locked"*) [ "$_try" -lt 3 ] && { echo "[$TS] schema 잠김 · ${_try}회 · 재시도" >>"$LOG"; sleep $((_try * 10)); continue; } ;; esac
+  break
+done
+[ -n "$_out" ] && printf '%s\n' "$_out" >>"$LOG"
+[ -n "$_schema_ok" ] && echo "[$TS] schema ok" >>"$LOG" || echo "[$TS] schema FAIL" >>"$LOG"
 
 # R375 80차: 훅 기록 스풀 소비 보장 — 훅 경로는 남은 예산이 짧으면 재생을 건너뛰어 느린 기계에서 스풀이 영영 안 비워졌다 →
 #   세션 시작(비동기)마다 큰 예산(ORCA_SPOOL_DRAIN_SEC · 기본 5초)으로 진행이 멈출 때까지 소비 · 결과는 로그에만

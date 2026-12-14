@@ -18,6 +18,12 @@ def _pin_target(monkeypatch, request):
     tgt = getattr(request, "param", None) or 80
     base = _sb_pol._policy()
     monkeypatch.setattr(_sb_pol, "_policy", lambda: dict(base, gate_cpu_target_pct=tgt))
+    # R824 (12-14 게이트 e314d981): 일꾼당 메모리 추정이 저장소의 실제 이력(gate-worker-peak.jsonl)을 읽어
+    #   이력이 쌓인 PC·게이트 환경(ORCH_GATE_HISTORY_DIR = 메인 state)에선 예상 4 → 9 로 갈렸다 → 빈 이력 폴더로 격리
+    #   (이력 산식을 시험하는 경우는 각 시험이 이 값을 다시 setenv 한다)
+    hist = Path(request.getfixturevalue("tmp_path")) / "_gate_hist"
+    hist.mkdir(exist_ok=True)
+    monkeypatch.setenv("ORCH_GATE_HISTORY_DIR", str(hist))
 
 
 def _tests(tmp_path, n):

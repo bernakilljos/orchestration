@@ -447,6 +447,13 @@ def main() -> int:
             for q in texts:
                 if q.suffix == ".py" and q != p and q.parent.parent == p.parent and any(s in t for s in (q.stem, q.stem.replace("_", "-"))):
                     mods.add(q)
+            # 2026-12-14 R375 791c: hook 이 sys.path 에 scripts/lib 를 넣고 `import x`·`from x import` 로 부르는 lib 모듈도 실행 경로
+            #   (tool-dispatch.py → failure_circuit · 종전 규칙은 형제 폴더 모듈만 봐서 failure-circuit.json 을 '생성기 없음' FAIL 로 잡았다)
+            imported = set(re.findall(r"^\s*(?:import\s+(\w+)|from\s+(\w+)\s+import)", t, re.M))
+            names = {a or b for a, b in imported}
+            for q in texts:
+                if q.suffix == ".py" and q.parent.name == "lib" and q.stem in names:
+                    mods.add(q)
     for q in mods:
         reach.add(q.name)
         reach |= {m for m in run_re.findall(texts[q])}
