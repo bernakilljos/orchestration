@@ -1,0 +1,45 @@
+{
+  "_doc": "2026-12-14 형상관리·CI 용량 한도 정본 (lib/vcs_size_limits.py 가 읽음). 원격 주소로 호스트 종류를 고르고 그 한도로 커밋·push 전 파일 크기를 검사한다. 숫자는 공식 문서 본문을 읽고 확인한 값만 verified=true · 서버 관리자가 정하는 한도(GitLab 자체 설치·SVN·사내 서버)는 null = 미확인 → 경고만 하고 차단하지 않음. PC·저장소 고유 한도는 같은 형식으로 .claude/config/vcs-limits.local.json (전파 안 됨) 또는 환경 변수 ORCH_VCS_FILE_WARN_MB · ORCH_VCS_FILE_BLOCK_MB (가장 우선). Git LFS 로 추적되는 파일은 저장소에 포인터(수백 바이트)만 올라가므로 실제 올라가는 객체 크기로 자연히 제외된다.",
+  "hosts": [
+    {
+      "kind": "github",
+      "match": ["github.com"],
+      "file_warn_mb": 50,
+      "file_block_mb": 100,
+      "unit": "MiB",
+      "path_limits": [
+        {"glob": ".github/workflows/*", "block_kb": 500, "why": "워크플로 파일이 500 KB 를 넘으면 실행되지 않음"}
+      ],
+      "verified": true,
+      "source": [
+        "https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github «larger than 50 MiB, you will receive a warning» · «GitHub blocks files larger than 100 MiB»",
+        "https://docs.github.com/en/actions/reference/limits «Each workflow file in the .github/workflows directory must be 500 KB or smaller to trigger a run»"
+      ],
+      "checked": "2026-12-14"
+    },
+    {
+      "kind": "gitlab",
+      "match": ["gitlab.com", "gitlab"],
+      "file_warn_mb": null,
+      "file_block_mb": null,
+      "verified": false,
+      "source": ["https://docs.gitlab.com/administration/settings/account_and_limit_settings/ «You can change the maximum push size for your instance» — 기본 숫자 없음 · 인스턴스 관리자 설정"],
+      "checked": "2026-12-14"
+    },
+    {
+      "kind": "svn",
+      "match": ["svn://", "svn+ssh://", "/svn/"],
+      "file_warn_mb": null,
+      "file_block_mb": null,
+      "verified": false,
+      "source": ["SVN 자체 파일 크기 한도 없음 · HTTP(Apache) 서버는 LimitRequestBody 설정 — 문서 본문 확인 실패(2026-12-14) · 서버마다 다름"],
+      "checked": "2026-12-14"
+    }
+  ],
+  "unknown": {
+    "kind": "unknown",
+    "file_warn_mb": 50,
+    "file_block_mb": null,
+    "why": "한도를 모르는 원격 — 큰 파일은 경고만 (차단 기준이 없음) · 실제 거부 메시지를 받으면 vcs-limits.local.json 에 그 서버 값을 적는다"
+  }
+}

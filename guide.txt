@@ -1594,6 +1594,11 @@
       - 14 회귀 게이트 환경 변수 격리 (2026-12-14 R824): 게이트 범위 변수(ORCH_GATE_HISTORY_DIR·ORCH_GATE_WORKTREE·REGRESSION_GATE_TIMEOUT_SEC)는
         시험 자식에 넘기지 않음(independent_verifier._strip_gate_scope) · 운영자 조정 변수(ORCA_GATE_WORKERS 등 GATE_OPERATOR_ENV)는
         시험마다 conftest 가 제거 → 셸·게이트 설정이 시험 결과를 바꾸지 않음 · ORCA_GATE_TIMING_TESTS·ORCHESTRATION_ROOT·TEMP 는 보존
+      - 15 형상관리·CI 파일 크기 한도 (2026-12-14 · 사용자 지시 «github·svn·cicd 용량 제한 동적으로»)
+        · 정본 lib/vcs_size_limits.py · 한도 .claude/config/vcs-limits.json (PC·저장소 고유는 vcs-limits.local.json · 전파 안 됨) · 환경 변수 ORCH_VCS_FILE_WARN_MB·ORCH_VCS_FILE_BLOCK_MB 가 가장 우선
+        · 원격 주소로 호스트 판별 → github = 공식 문서 확인값(50 MiB 경고 · 100 MiB 차단 · .github/workflows 파일 500 KB) · gitlab·svn·사내 서버 = 관리자 설정이라 미확인 → 경고만(차단 안 함) · 실제 거부를 받으면 local.json 에 그 서버 값
+        · 검사 위치: git pre-commit(스테이징 blob) · git pre-push(원격에 없는 커밋의 blob 전부 · 커밋 훅을 건너뛴 커밋도) · svn commit PreToolUse(작업본 수정 파일) · install-git-hooks.sh 가 설치(기존 pre-push 가 있으면 덧붙이지 않고 안내)
+        · Git LFS 추적 파일은 포인터만 올라가 자연히 제외 · 수동: python .claude/scripts/lib/vcs_size_limits.py show|staged|outgoing|files <경로>
 
   2026-05-19 AI-Native 3대 플러그인 + 7대 뮤스탱 + 디자인 100+ CDN (신규):
     ✓ AI-Native 3대 플러그인 (dd69eeb, 8d5fb2a, f0843fc 누적)

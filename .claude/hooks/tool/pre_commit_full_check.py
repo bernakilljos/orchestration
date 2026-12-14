@@ -83,6 +83,25 @@ def _svn_secret_scan(root, changed):
     return None
 
 
+def _svn_size_check(root, changed):
+    """2026-12-14: svn commit 전 파일 크기 한도 (정본 lib/vcs_size_limits · 한도 = .claude/config/vcs-limits.json 의 svn 항목·
+    .local.json·ORCH_VCS_FILE_BLOCK_MB) · 한도 미확인이면 경고만 · 검사기를 못 읽으면 통과 (서버가 최종 판정 · 크기는 보안 불변식 아님)."""
+    import importlib.util
+    import os
+    try:
+        spec = importlib.util.spec_from_file_location(
+            "_vcs_size", os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+                                      "scripts", "lib", "vcs_size_limits.py"))
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        rc, msg = m.check_files(root, changed or [])
+    except Exception:  # noqa: BLE001
+        return None
+    if rc == 1:
+        return Result(2, "", "\n[X] [BLOCK] svn commit 전 파일 크기 한도\n" + msg + "\n")
+    return None   # 경고만이면 막지 않고 다음 검사(문법 게이트)로 — 여기서 결과를 돌려주면 문법 게이트를 건너뜀
+
+
 def _svn_syntax_gate(ctx):
     import importlib.util
     import json
@@ -113,9 +132,13 @@ def _svn_syntax_gate(ctx):
     if Path(svn_root).resolve() != root.resolve():
         return _block("프로젝트 폴더가 SVN 작업본(%s)의 하위 폴더 — 작업본 전체 변경을 이 프로젝트 기록으로 검사할 수 없어 차단"
                       " (작업본 루트에서 커밋하거나 범위를 확인)" % svn_root)
-    sec = _svn_secret_scan(root, vcap.svn_modified(det))
+    modified = vcap.svn_modified(det)
+    sec = _svn_secret_scan(root, modified)
     if sec:
         return sec
+    size = _svn_size_check(root, modified)
+    if size:
+        return size
     try:
         spec = importlib.util.spec_from_file_location(
             "_iv_svn_gate", os.path.join(str(root), ".claude", "scripts", "lib", "independent_verifier.py"))
