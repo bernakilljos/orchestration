@@ -166,6 +166,17 @@ def _valid_event(rec) -> bool:
   return bool(rec.get("ops"))
 
 
+def spool_tail_reserve() -> float:
+  """476974b7 (12-15): DB 직접 기록이 예산을 다 쓴 뒤 스풀(순번 fsync + 이벤트 fsync)로 넘어가면 그 비용만큼 예산을 넘었다
+  (실측 4 writer ordered: 초과 18/1200 · sql 대기 ≈510ms + 스풀 ≈13~20ms = max 533ms) → 스풀 꼬리 비용을 예산 안에 남겨 둔다.
+  설정 `ORCH_SPOOL_TAIL_RESERVE_SEC` (기본 0.05 · 0~0.25) · fsync 자체는 생략하지 않음 (느린 디스크는 _spool_diag 에 기록)."""
+  try:
+    v = float(os.environ.get("ORCH_SPOOL_TAIL_RESERVE_SEC", "0.05"))
+  except ValueError:
+    v = 0.05
+  return min(0.25, max(0.0, v))
+
+
 SPOOL_WRITE_SCAN_SEC = 0.2              # writer 상한 확인 탐색 시간 상한 (R375 26차 · 4999건 실측 p50 36ms·최대 98ms 의 약 2배)
 SPOOL_FSYNC_WARN_SEC = 0.5              # fsync 가 이보다 길면 진단 기록 (생략 X · OS I/O 지연은 따로 남김)
 
@@ -999,8 +1010,9 @@ def bounded_insert(db_path, kind: str, ops: list, budget: Optional[float] = None
       raise ValueError(f"stream 이름 형식 오류: {stream!r}")
     return _bounded_insert_ordered(db_path, kind, ops, budget, setup, stream)
   sess = None
+  b = hook_db_budget() if budget is None else float(budget)
   try:
-    sess = BoundedSession(db_path, budget)
+    sess = BoundedSession(db_path, max(0.0, b - spool_tail_reserve()))   # 476974b7: 스풀 꼬리 비용을 예산 안에
     for stmt in setup:
       sess.sql(stmt)
     for stmt, params in ops:
@@ -1060,7 +1072,7 @@ def _bounded_insert_ordered(db_path, kind: str, ops: list, budget, setup: tuple,
     if pend is False and not blocked:
       sess = None
       try:
-        sess = BoundedSession(db_path, max(0.0, deadline - time.monotonic()))
+        sess = BoundedSession(db_path, max(0.0, deadline - time.monotonic() - spool_tail_reserve()))   # 476974b7
         for stmt in setup:
           sess.sql(stmt)
         for stmt, params in ops:

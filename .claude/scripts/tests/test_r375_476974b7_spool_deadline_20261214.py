@@ -80,3 +80,36 @@ def test_ordered_path_passes_deadline(sdb, monkeypatch):
     r = m.bounded_insert(db, "k", [("INSERT INTO t VALUES (?)", (1,))], budget=0.3, stream="s2")
     assert r in ("spooled", "spool-fail:OperationalError") or r.startswith("spool")
     assert seen and seen[0] is not None and seen[0] <= 0.3
+
+
+def _session_budgets(m, monkeypatch):
+    seen = []
+    real = m.BoundedSession
+
+    class Rec(real):
+        def __init__(self, db_path, budget=None):
+            seen.append(budget)
+            super().__init__(db_path, budget)
+    monkeypatch.setattr(m, "BoundedSession", Rec)
+    return seen
+
+
+@pytest.mark.parametrize("stream", [None, "s1"])
+def test_direct_write_leaves_spool_tail_reserve_inside_budget(sdb, monkeypatch, stream):
+    """12-15 원인 실측: DB 대기가 예산을 다 쓴 뒤 스풀 fsync 2회가 붙어 max 533ms(예산 0.5) → 직접 기록은 예산 − 꼬리 예비만 쓴다."""
+    m, db = sdb
+    monkeypatch.setenv("ORCH_SPOOL_TAIL_RESERVE_SEC", "0.07")
+    seen = _session_budgets(m, monkeypatch)
+    r = m.bounded_insert(db, "t", [("INSERT INTO t VALUES (?)", [1])], budget=0.4,
+                         setup=("CREATE TABLE IF NOT EXISTS t (a INTEGER)",), stream=stream)
+    assert r.startswith("ok")
+    assert seen and seen[0] <= 0.4 - 0.07 + 1e-6 and seen[0] > 0.2
+
+
+def test_spool_tail_reserve_bounds(monkeypatch, sdb):
+    m, _ = sdb
+    for raw, want in (("x", 0.05), ("-1", 0.0), ("9", 0.25), ("0.1", 0.1)):
+        monkeypatch.setenv("ORCH_SPOOL_TAIL_RESERVE_SEC", raw)
+        assert m.spool_tail_reserve() == pytest.approx(want)
+    monkeypatch.delenv("ORCH_SPOOL_TAIL_RESERVE_SEC")
+    assert m.spool_tail_reserve() == pytest.approx(0.05)

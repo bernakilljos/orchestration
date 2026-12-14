@@ -28,6 +28,7 @@ import json
 import os
 import re
 import time
+import uuid
 from pathlib import Path
 from typing import Any, Callable, Dict, Optional
 
@@ -251,7 +252,11 @@ class FailureCircuit:
                         token: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         now = self._now()
         e = self.state.get(fingerprint)
-        if e and e.get("probe") and not self._token_may_touch(fingerprint, e, token):
+        if token and token.get("fp") == fingerprint and not e:
+            # R375 fda036d1: 토큰 실행 도중 성공 정리로 기록이 사라짐 = 늦은 실패 → 새 기록을 만들지 않음 (ABA 재사용 방지)
+            return {"action": "circuit_open", "count": 0, "should_emit_summary": False,
+                    "time_since_last_summary": 0, "stale": True}
+        if e and (e.get("probe") or token) and not self._token_may_touch(fingerprint, e, token):
             # R375 8397fe4c: 지금 탐침 세대가 아닌 실행(임대가 끝나 넘겨준 옛 탐침 · 같은 PID 옛 세대 · 다른 살아 있는 소유자)의
             #   늦은 실패 — 횟수만 세고 차단 시각·탐침 소유는 건드리지 않는다 (종전: 다른 소유자의 탐침을 지웠다)
             e["count"] = int(e.get("count", 0)) + 1
@@ -292,7 +297,7 @@ class FailureCircuit:
         """성공 → 지문 상태 삭제 · 차단된 적이 있으면 그 기록을 돌려준다 (회복 1줄 용)."""
         def _do():
             e0 = self.state.get(fingerprint)
-            if e0 and e0.get("probe") and not self._token_may_touch(fingerprint, e0, token):
+            if e0 and (e0.get("probe") or token) and not self._token_may_touch(fingerprint, e0, token):
                 return None                                   # fencing: 다른 살아 있는 탐침 소유자의 상태를 지우지 않음
             e = self.state.pop(fingerprint, None)
             if e is not None:
@@ -309,7 +314,7 @@ class FailureCircuit:
             #   (임대가 끝나 넘겨받은 새 탐침을 오래된 탐침의 성공 보고가 지우던 것 · 그 결과는 새 소유자가 기록)
             # R375 8397fe4c: 탐침 기록이 있는 지문은 그 탐침 세대의 토큰을 가진 실행만 (늦은 성공·같은 PID 옛 세대 X)
             keys = [k for k in self.state if k.startswith(pre)
-                    and (not self.state[k].get("probe") or self._token_may_touch(k, self.state[k], token))]
+                    and self._token_may_touch(k, self.state[k], token)]
             gone = [(fp, self.state.pop(fp)) for fp in keys]
             if gone:
                 self._save()
@@ -345,9 +350,14 @@ class FailureCircuit:
         토큰 없이 온 결과는 탐침 소유자가 자기 PID(=옛 세대)거나 살아 있는 다른 프로세스면 거부 · 소유자가 끝났으면 허용."""
         pr = e.get("probe") or {}
         if not pr:
-            return True
+            # R375 fda036d1: 토큰 지문인데 탐침 기록이 없음 = 그 탐침은 이미 끝남(재차단·정리) → 늦은 결과 거부 · 다른 지문·토큰 없음은 종전대로
+            return not (token and token.get("fp") == fp)
         if token:
-            return token.get("fp") == fp and int(token.get("gen", -1)) == int(pr.get("gen", -2))
+            # R375 fda036d1 ABA: 성공 정리로 기록이 지워진 뒤 같은 지문이 다시 생기면 gen 이 1 부터 재사용됨 →
+            #   실행마다 유일한 run ID 로 비교 (gen 은 관측용) · run 없는 옛 기록·토큰은 세대로만
+            if token.get("fp") != fp or int(token.get("gen", -1)) != int(pr.get("gen", -2)):
+                return False
+            return (token.get("run") or None) == (pr.get("run") or None)
         if pr.get("pid") == os.getpid():
             return False
         return not self._probe_owner_alive(pr)
@@ -393,10 +403,11 @@ class FailureCircuit:
                 if pr and now - float(pr.get("at", 0)) < lease and _alive(pr):
                     return fp, None                                 # ①② 탐침 진행 중 (같은 PID 포함)
                 gen = int(pr.get("gen", 0) or 0) + 1 if pr else int(e.get("probe_gen", 0) or 0) + 1
-                e["probe"] = {"pid": os.getpid(), "start": pl.proc_start(os.getpid()), "at": now, "gen": gen}
+                run = f"{time.time_ns():x}-{os.getpid()}-{uuid.uuid4().hex[:12]}"   # 실행마다 유일 (재사용 X · fda036d1)
+                e["probe"] = {"pid": os.getpid(), "start": pl.proc_start(os.getpid()), "at": now, "gen": gen, "run": run}
                 e["probe_gen"] = gen
                 self._save()
-                return None, {"fp": fp, "gen": gen}                 # 이 호출이 탐침
+                return None, {"fp": fp, "gen": gen, "run": run}     # 이 호출이 탐침
             return None, None
         sentinel = object()
         r = self._locked(_do, sentinel)
@@ -466,7 +477,8 @@ def note_failure(root, scope: str, info: Dict[str, Any], text: str = "", *, max_
         else:
             line = circ.get_summary_line(fp, info["class"], d["count"]) + f" · {info['hint']}"
     return {"fingerprint": fp, "action": d["action"], "count": d["count"], "summary": line,
-            "retry": info["class"] in retry_classes and d["action"] in ("first_occurrence", "retry")}
+            "retry": info["class"] in retry_classes and d["action"] in ("first_occurrence", "retry"),
+            "stale": bool(d.get("stale"))}                   # 늦은 결과(탐침 세대 아님) 표시 · fda036d1
 
 
 def note_success(root, scope: str, now: Callable[[], float] = time.time, token: Optional[Dict[str, Any]] = None) -> list:

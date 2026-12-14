@@ -1,0 +1,113 @@
+[
+ {
+  "scenario": "normal",
+  "M": 4,
+  "N": 300,
+  "calls": 1200,
+  "result_counts": {
+   "ok": 1192,
+   "spooled": 8
+  },
+  "accepted": 1200,
+  "rows": 1200,
+  "distinct": 1200,
+  "duplicates": 0,
+  "lost": 0,
+  "order_inversions": 4,
+  "spool_peak_files": 0,
+  "spool_after": {
+   "json": 0,
+   "ordered": 0,
+   "intake": 0,
+   "inflight": 0,
+   "held": 0,
+   "failed": 0,
+   "unknown": 0
+  },
+  "blocked_streams": [],
+  "drain_status": [
+   "empty"
+  ],
+  "write_s": 17.1,
+  "drain_s": 0.0,
+  "lat_ms_p50": 11.9,
+  "lat_ms_p95": 244.7,
+  "lat_ms_max": 478.2,
+  "tmp": "C:\\Users\\ja205\\AppData\\Local\\Temp\\orch476974b7_5p5fi0cc",
+  "run": 1
+ },
+ {
+  "scenario": "contended",
+  "M": 4,
+  "N": 300,
+  "calls": 1200,
+  "result_counts": {
+   "ok": 1091,
+   "spooled": 109
+  },
+  "accepted": 1200,
+  "rows": 1200,
+  "distinct": 1200,
+  "duplicates": 0,
+  "lost": 0,
+  "order_inversions": 62,
+  "spool_peak_files": 5,
+  "spool_after": {
+   "json": 0,
+   "ordered": 0,
+   "intake": 0,
+   "inflight": 0,
+   "held": 0,
+   "failed": 0,
+   "unknown": 0
+  },
+  "blocked_streams": [],
+  "drain_status": [
+   "empty"
+  ],
+  "write_s": 33.13,
+  "drain_s": 0.0,
+  "lat_ms_p50": 11.1,
+  "lat_ms_p95": 454.4,
+  "lat_ms_max": 488.1,
+  "tmp": "C:\\Users\\ja205\\AppData\\Local\\Temp\\orch476974b7_xbap_fl_",
+  "run": 1
+ },
+ {
+  "scenario": "ordered",
+  "M": 4,
+  "N": 300,
+  "calls": 1200,
+  "result_counts": {
+   "ok": 218,
+   "spooled": 982
+  },
+  "accepted": 1200,
+  "rows": 1200,
+  "distinct": 1200,
+  "duplicates": 0,
+  "lost": 0,
+  "order_inversions": 0,
+  "spool_peak_files": 625,
+  "spool_after": {
+   "json": 0,
+   "ordered": 0,
+   "intake": 0,
+   "inflight": 0,
+   "held": 0,
+   "failed": 0,
+   "unknown": 0
+  },
+  "blocked_streams": [],
+  "drain_status": [
+   "empty"
+  ],
+  "write_s": 32.99,
+  "drain_s": 0.0,
+  "lat_ms_p50": 22.3,
+  "lat_ms_p95": 452.4,
+  "lat_ms_max": 517.4,
+  "tmp": "C:\\Users\\ja205\\AppData\\Local\\Temp\\orch476974b7_a5n7t2ir",
+  "run": 1
+ }
+]

@@ -275,16 +275,50 @@ def test_8397fe4c_generation_fencing_late_results(tmp_path, monkeypatch):
     assert e["probe"]["gen"] == tok1["gen"] and e["count"] == 6 and e["opens"] == 1           # 횟수만 · 재차단 X
     st = _state(tmp_path)                                                       # ② 세대 2 가 넘겨받음 (임대 만료 흉내)
     st[fp]["probe"]["gen"] = st[fp]["probe_gen"] = tok1["gen"] + 1           # claim_probe 가 남기는 것과 같게
+    st[fp]["probe"]["run"] = "run-2"
     fc.state_path_for(tmp_path).write_text(json.dumps(st), encoding="utf-8")
     before_open = st[fp]["opened_at"]
     d = fc.note_failure(tmp_path, "scope:p", {"class": "dll_init", "hint": "x"}, "x", max_retries=1, token=tok1)
     e = _state(tmp_path)[fp]
     assert d["retry"] is False and e["probe"]["gen"] == tok1["gen"] + 1 and e["opened_at"] == before_open
     assert fc.note_success(tmp_path, "scope:p", token=tok1) == [] and fp in _state(tmp_path)
-    tok2 = {"fp": fp, "gen": tok1["gen"] + 1}                                  # ③ 지금 세대
+    tok2 = {"fp": fp, "gen": tok1["gen"] + 1, "run": "run-2"}                 # ③ 지금 세대
     d = fc.note_failure(tmp_path, "scope:p", {"class": "dll_init", "hint": "x"}, "x", max_retries=1, token=tok2)
     e = _state(tmp_path)[fp]
     assert d["action"] == "circuit_open" and "probe" not in e and e["opens"] == 2              # ③ 지금 세대 실패 = 재차단
     blocked, tok3 = fc.open_probe(tmp_path, "scope:p", cooldown_s=0.0)
     assert blocked is None and tok3["gen"] == tok2["gen"] + 1
     assert fc.note_success(tmp_path, "scope:p", token=tok3) and fp not in _state(tmp_path)    # ③ 지금 세대 성공 = 정리
+
+
+def test_fda036d1_aba_generation_reuse_and_missing_probe(tmp_path):
+    """R375 fda036d1: ① 성공 정리 뒤 같은 지문이 다시 차단되면 gen 이 1 부터 재사용됨 → 옛 토큰(같은 gen)의 늦은 결과가
+    새 탐침을 건드리면 안 됨 (실행마다 유일 run ID) ② 토큰 지문의 탐침 기록이 없거나 기록 자체가 지워진 뒤 온 늦은 결과 = 무시."""
+    fp = _expired_open(tmp_path)
+    b, old = fc.open_probe(tmp_path, "scope:p", cooldown_s=1.0)
+    assert b is None and old.get("run")
+    st = _state(tmp_path)                                    # ① 성공 정리 → 새 실패로 같은 지문 재생성·재차단 (probe_gen 초기화)
+    assert fc.note_success(tmp_path, "scope:p", token=old) and fp not in _state(tmp_path)
+    _expired_open(tmp_path)
+    st = _state(tmp_path)
+    st[fp].pop("probe_gen", None)
+    fc.state_path_for(tmp_path).write_text(json.dumps(st), encoding="utf-8")
+    b, new = fc.open_probe(tmp_path, "scope:p", cooldown_s=1.0)
+    assert b is None and new["gen"] == old["gen"] and new["run"] != old["run"]   # 같은 gen 재사용 재현
+    before = _state(tmp_path)[fp]
+    fc.note_failure(tmp_path, "scope:p", {"class": "dll_init", "hint": "x"}, "x", max_retries=1, token=old)
+    e = _state(tmp_path)[fp]
+    assert e["probe"]["run"] == new["run"] and e["opened_at"] == before["opened_at"]     # 옛 실패 = 새 탐침 유지
+    assert fc.note_success(tmp_path, "scope:p", token=old) == [] and fp in _state(tmp_path)  # 옛 성공 = 정리 X
+    d = fc.note_failure(tmp_path, "scope:p", {"class": "dll_init", "hint": "x"}, "x", max_retries=1, token=new)
+    assert d["action"] == "circuit_open" and "probe" not in _state(tmp_path)[fp]           # 지금 run 실패 = 재차단
+    c = _state(tmp_path)[fp]["count"]
+    d = fc.note_failure(tmp_path, "scope:p", {"class": "dll_init", "hint": "x"}, "x", max_retries=1, token=new)
+    e = _state(tmp_path)[fp]
+    assert d.get("stale") and e["opened_at"] == _state(tmp_path)[fp]["opened_at"] and e["count"] == c + 1  # ② 탐침 없음
+    assert fc.note_success(tmp_path, "scope:p", token=new) == [] and fp in _state(tmp_path)
+    st = _state(tmp_path)                                    # ② 기록 자체가 지워진 뒤 늦은 실패 = 새 기록 안 만듦
+    st.pop(fp)
+    fc.state_path_for(tmp_path).write_text(json.dumps(st), encoding="utf-8")
+    d = fc.note_failure(tmp_path, "scope:p", {"class": "dll_init", "hint": "x"}, "x", max_retries=1, token=new)
+    assert d.get("stale") and fp not in _state(tmp_path)

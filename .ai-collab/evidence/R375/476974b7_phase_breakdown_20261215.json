@@ -1,0 +1,155 @@
+{
+ "before_reserve": {
+  "M": 4,
+  "N": 300,
+  "calls": 1200,
+  "p50": 20.1,
+  "p95": 456.7,
+  "max": 533.3,
+  "over_0.5s": 18,
+  "over_avg_phase_ms": {
+   "_count_at_least": 0.8,
+   "_next_seq": 5.4,
+   "_sequence_intake": 1.0,
+   "_spool_write": 6.6,
+   "_stream_scan": 1.8,
+   "commit": 22.2,
+   "fsync": 4.6,
+   "spool_replay": 179.8,
+   "sql": 443.7
+  },
+  "over_worst5": [
+   {
+    "ms": 533.3,
+    "r": "spooled",
+    "_stream_scan": 1.4,
+    "sql": 513.4,
+    "fsync": 4.8,
+    "_next_seq": 8.6,
+    "_count_at_least": 1.1,
+    "_spool_write": 7.7
+   },
+   {
+    "ms": 524.8,
+    "r": "spooled",
+    "_stream_scan": 0.7,
+    "sql": 511.2,
+    "fsync": 2.5,
+    "_next_seq": 4.0,
+    "_count_at_least": 0.1,
+    "_spool_write": 5.8
+   },
+   {
+    "ms": 524.6,
+    "r": "spooled",
+    "_stream_scan": 0.6,
+    "sql": 507.8,
+    "fsync": 4.2,
+    "_next_seq": 7.7,
+    "_count_at_least": 1.1,
+    "_spool_write": 7.3
+   },
+   {
+    "ms": 524.0,
+    "r": "spooled",
+    "_stream_scan": 0.4,
+    "sql": 510.8,
+    "fsync": 4.5,
+    "_next_seq": 4.7,
+    "_count_at_least": 0.3,
+    "_spool_write": 5.1
+   },
+   {
+    "ms": 522.3,
+    "r": "spooled",
+    "_stream_scan": 0.5,
+    "_sequence_intake": 0.2,
+    "fsync": 3.7,
+    "_next_seq": 3.6,
+    "_count_at_least": 0.1,
+    "_spool_write": 4.6,
+    "sql": 349.8,
+    "spool_replay": 357.3
+   }
+  ]
+ },
+ "after_reserve": {
+  "M": 4,
+  "N": 300,
+  "calls": 1200,
+  "p50": 17.2,
+  "p95": 455.6,
+  "max": 507.8,
+  "over_0.5s": 9,
+  "over_avg_phase_ms": {
+   "_count_at_least": 0.5,
+   "_next_seq": 3.1,
+   "_sequence_intake": 0.9,
+   "_spool_write": 3.7,
+   "_stream_scan": 1.2,
+   "commit": 21.7,
+   "fsync": 2.7,
+   "spool_replay": 397.7,
+   "sql": 457.9
+  },
+  "over_worst5": [
+   {
+    "ms": 507.8,
+    "r": "spooled",
+    "_stream_scan": 0.9,
+    "_sequence_intake": 0.4,
+    "fsync": 4.2,
+    "_next_seq": 5.0,
+    "_count_at_least": 0.3,
+    "_spool_write": 6.1,
+    "sql": 468.6,
+    "commit": 12.0,
+    "spool_replay": 491.0
+   },
+   {
+    "ms": 506.1,
+    "r": "spooled",
+    "_stream_scan": 0.8,
+    "_sequence_intake": 0.7,
+    "fsync": 4.9,
+    "_next_seq": 6.2,
+    "_count_at_least": 0.2,
+    "_spool_write": 5.3,
+    "sql": 468.0,
+    "commit": 7.9,
+    "spool_replay": 490.0
+   },
+   {
+    "ms": 505.8,
+    "r": "ok",
+    "_stream_scan": 0.7,
+    "sql": 483.0,
+    "commit": 9.5,
+    "_sequence_intake": 0.2,
+    "spool_replay": 93.7
+   },
+   {
+    "ms": 504.4,
+    "r": "spooled",
+    "_stream_scan": 0.9,
+    "_sequence_intake": 0.7,
+    "fsync": 5.7,
+    "_next_seq": 5.4,
+    "_count_at_least": 0.2,
+    "_spool_write": 7.1,
+    "sql": 417.1,
+    "commit": 57.1,
+    "spool_replay": 488.0
+   },
+   {
+    "ms": 502.7,
+    "r": "ok+replay1",
+    "_stream_scan": 0.6,
+    "sql": 465.7,
+    "commit": 29.4,
+    "_sequence_intake": 0.1,
+    "spool_replay": 496.3
+   }
+  ]
+ }
+}
