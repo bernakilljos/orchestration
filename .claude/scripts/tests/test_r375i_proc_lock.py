@@ -115,7 +115,6 @@ def _copy_without_lib(tmp_path: Path, name: str) -> Path:
 
 def test_r375i_next_actions_missing_lib_never_reclaims(tmp_path):
     """next-actions: 정본을 못 불러오면 잠금을 잡지 않음(쓰기 X · 호출자가 실패·의도 보존) — 예전엔 FileNotFoundError 로 훅이 죽었다."""
-    sys.modules.pop("_kit_proc_lock", None)
     saved = sys.modules.pop("_kit_proc_lock", None)
     try:
         m = _load(_copy_without_lib(tmp_path, "auto-save-next-actions.py"), "asna_r375i")

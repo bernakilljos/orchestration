@@ -275,6 +275,7 @@ def _spawn_start(sp, raw_bytes: bytes) -> dict:
                                 stderr=subprocess.PIPE, **kw)
     except Exception as e:  # noqa: BLE001
         box["err"] = f"SPAWN-FAIL: {type(e).__name__}: {e}"
+        box["exc"] = e   # R375 791cb106: 생성 단계 실패 분류용 (WinError 2·5·1455)
         return box
     box["proc"] = proc
 
@@ -290,6 +291,65 @@ def _spawn_start(sp, raw_bytes: bytes) -> dict:
     th.start()
     box["th"] = th
     return box
+
+
+SPAWN_RETRY_BACKOFF_SEC = 0.2   # R375 791cb106: 생성 실패(DLL 초기화·자원 부족) 재시도 전 대기 · 재시도는 1회
+
+
+def _spawn_failure(sb: dict, res):
+    """R375 791cb106: 위임 훅의 «생성 단계» 실패만 분류 → classify 결과 | None.
+    훅 자신의 종료 코드(0·1·2·127 …)·출력은 보지 않는다 — rc 2 = 정책 차단 · 그 밖은 기존 판정 그대로.
+    대상 = Popen 예외(OSError: WinError 2·5·1455 …) 또는 NTSTATUS 종료 코드(0xC0000142 DLL 초기화 실패 등 · 프로세스 코드 미실행)."""
+    exc = sb.get("exc")
+    rc = getattr(res, "rc", None)
+    nt = isinstance(rc, int) and 0xC0000000 <= (rc & 0xFFFFFFFF) <= 0xCFFFFFFF
+    if exc is None and not nt:
+        return None
+    try:
+        sys.path.insert(0, os.path.join(ROOT, ".claude", "scripts", "lib"))
+        from failure_circuit import classify
+    except Exception:  # noqa: BLE001 — 분류기를 못 불러와도 기존 동작 그대로
+        return None
+    return classify(None if exc is not None else rc, "", exc)
+
+
+def _spawn_with_circuit(name: str, sp, sb: dict, res, perr, raw_bytes: bytes, deadline: float, problems: list):
+    """R375 791cb106: 생성 실패면 회로에 기록 → (DLL 초기화·자원 부족 · 회로 닫힘 · 시간 남음) 일 때만 1회 다시 띄움.
+    요약(새 지문·차단 시작·회복)은 problems → tool-dispatch.log 1줄 · 같은 원인 반복은 기록 X.
+    회로가 열려도 훅을 건너뛰지 않는다 (필수 검사를 건너뛰면 통과/차단이 바뀜) — 재시도만 멈춘다.
+    다시 띄우는 것도 이 함수가 띄운 프로세스뿐 (_spawn_start · 시간 초과 시 _spawn_collect 가 자기 자식 트리만 종료).
+    반환 (res, perr, sb, 분류|None)."""
+    fi = _spawn_failure(sb, res)
+    scope = "tool-dispatch:" + name
+    if fi is None and not os.path.exists(os.path.join(ROOT, ".claude", "state", "failure-circuit.json")):
+        return res, perr, sb, None   # 성공·일반 실패 경로 = stat 1회 · 종전과 같음
+    try:
+        sys.path.insert(0, os.path.join(ROOT, ".claude", "scripts", "lib"))
+        import failure_circuit as _fc
+    except Exception:  # noqa: BLE001
+        return res, perr, sb, fi
+    if fi is None:
+        if res is not None and perr is None:   # 성공 → 이 훅 범위의 지문 정리 (차단된 적 있으면 회복 1줄)
+            problems.extend(f"FAILCIRCUIT {name}: {ln}" for ln in _fc.note_success(ROOT, scope))
+        return res, perr, sb, None
+    retried = False
+    while True:
+        text = str(sb.get("exc") or "") or (getattr(res, "err", "") or "")
+        d = _fc.note_failure(ROOT, scope, fi, text, max_retries=1, retry_classes=_fc.NOT_STARTED)
+        if d["summary"]:
+            problems.append(f"FAILCIRCUIT {name}: {d['summary']}")
+        if retried or not d["retry"] or time.perf_counter() + SPAWN_RETRY_BACKOFF_SEC + 1.0 > deadline:
+            return res, perr, sb, fi
+        retried = True
+        time.sleep(SPAWN_RETRY_BACKOFF_SEC)
+        sb = _spawn_start(sp, raw_bytes)
+        res, perr = _spawn_collect(sb, max(0.1, deadline - time.perf_counter()))
+        fi = _spawn_failure(sb, res)
+        if fi is None:
+            if res is not None and perr is None:
+                problems.extend(f"FAILCIRCUIT {name}: {ln}" for ln in _fc.note_success(ROOT, scope))
+                problems.append(f"FAILCIRCUIT {name}: 생성 실패 뒤 재시도 1회 성공")
+            return res, perr, sb, None
 
 
 def _kill_tree(proc) -> None:
@@ -706,18 +766,22 @@ def main(argv) -> int:
         out = box.get("out")
         if isinstance(out, Spawn):
             sb = _spawn_start(out, raw_bytes)
-            spawns.append((len(results), name, sb, max(float(tmo), SPAWN_MIN_SEC)))
+            spawns.append((len(results), name, sb, max(float(tmo), SPAWN_MIN_SEC), out))
             results.append((name, None))
         else:
             results.append((name, out))
 
-    for idx, name, sb, tmo in spawns:
+    for idx, name, sb, tmo, sp in spawns:
         now = time.perf_counter()
         remain = min(tmo - (now - sb.get("t0", now)), max(1.0, TOTAL_BUDGET_SEC + 5 - (now - t_start)))
+        t_first = sb.get("t0", t_start)
         res, perr = _spawn_collect(sb, remain)
-        timings.append((name + "[spawn]", (time.perf_counter() - sb.get("t0", t_start)) * 1000))
+        # R375 791cb106: 생성 실패(0xC0000142·WinError 1455 …)면 회로 기록 + 조건부 1회 재시도 · 성공 경로는 그대로 (stat 1회)
+        res, perr, sb, sfail = _spawn_with_circuit(name, sp, sb, res, perr, raw_bytes, now + remain, problems)
+        timings.append((name + "[spawn]", (time.perf_counter() - t_first) * 1000))
         cpu.append((name + "[spawn]", timings[-1][1], _child_cpu_ms(sb.get("proc"))))
-        outcomes.append("error" if perr else ("block" if getattr(res, "rc", 0) == 2 else "ok"))
+        # 생성 실패 종료 코드는 종전에 «ok» 로 기록됐다 (rc 3221225794 ≠ 2) → error
+        outcomes.append("error" if (perr or sfail) else ("block" if getattr(res, "rc", 0) == 2 else "ok"))
         if perr:
             problems.append(f"SPAWN {name}: {perr}")
         results[idx] = (name, res)

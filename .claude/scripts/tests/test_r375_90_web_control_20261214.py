@@ -1,0 +1,234 @@
+"""R375 90차 웹 관제 최소 수직 — 격리 fixture (운영 원장·실제 브라우저 X)."""
+import importlib.util
+import json
+import os
+import sys
+import threading
+import time
+import urllib.request
+from pathlib import Path
+
+import pytest
+
+KIT = Path(__file__).resolve().parents[3]
+SCRIPT = KIT / ".claude" / "scripts" / "web-control.py"
+
+
+@pytest.fixture
+def wc(tmp_path, monkeypatch):
+    (tmp_path / ".claude" / "state").mkdir(parents=True)
+    (tmp_path / ".claude" / "logs").mkdir(parents=True)
+    (tmp_path / ".ai-collab").mkdir()
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(tmp_path))
+    spec = importlib.util.spec_from_file_location("wc_under_test", SCRIPT)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    m.ROOT = tmp_path
+    m.STATE = tmp_path / ".claude" / "state"
+    m.SERVER_FILE = m.STATE / "web-control.json"
+    return m
+
+
+def _ledger(m, reqs):
+    (m.STATE / "request-ledger.json").write_text(json.dumps({"requests": reqs}), encoding="utf-8")
+
+
+def _git(head="aaaa1111", dirty="", blobs=None):
+    blobs = blobs or {}
+
+    def g(*args):
+        if args == ("rev-parse", "HEAD"):
+            return head
+        if args[0] == "status":
+            return dirty
+        if args[0] == "rev-parse" and args[1].startswith("HEAD:"):
+            return blobs.get(args[1][5:])
+        return None
+    return g
+
+
+def _runs(m, rows):
+    (m.ROOT / ".claude" / "logs" / "merge-to-target-runs.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+
+
+def _req(**kw):
+    base = {"id": "R1", "desc": "기능 추가", "classification": "execute", "status": "pending",
+            "event_id": "e1", "ts": "t", "ts_epoch": time.time()}
+    base.update(kw)
+    return base
+
+
+def test_no_request_is_not_complete(wc):
+    s = wc.snapshot(git=_git())
+    assert s["request"] is None and s["close_allowed"] is False
+
+
+def test_in_progress_never_closable_and_no_fake_percent(wc):
+    _ledger(wc, [_req()])
+    s = wc.snapshot(git=_git())
+    names = [x["name"] for x in s["stages"]]
+    assert names == ["요청", "수신 확인", "해석", "개발", "검증", "독립 검토", "전파", "완료"]
+    assert s["progress"] is None            # 분모 미확정 → % 없음
+    assert s["close_allowed"] is False
+
+
+def test_partial_items_give_real_denominator(wc):
+    _ledger(wc, [_req(items=[{"state": "done"}, {"state": "open"}, {"state": "na"}, {"state": "open"}])])
+    s = wc.snapshot(git=_git())
+    assert s["progress"] == {"done": 2, "total": 4, "pct": 50}
+    assert s["close_allowed"] is False
+
+
+def test_all_done_and_propagated_enables_close(wc):
+    _ledger(wc, [_req(status="done", verification="PASS", items=[{"state": "done"}])])
+    _runs(wc, [{"target": "A", "head": "aaaa1111", "status": "ok"},
+               {"target": "B", "head": "aaaa1111", "status": "ok"}])
+    s = wc.snapshot(git=_git(head="aaaa1111"))
+    assert s["complete"] is True and s["close_allowed"] is True
+
+
+@pytest.mark.parametrize("rows,dirty,verif", [
+    ([{"target": "A", "head": "aaaa1111", "status": "failed"}], "", "PASS"),        # 전파 실패
+    ([{"target": "A", "head": "old00000", "status": "ok"}], "", "PASS"),             # 구버전 적용
+    ([{"target": "A", "head": "aaaa1111", "status": "ok"}], " M x.py", "PASS"),      # 커밋 전
+    ([{"target": "A", "head": "aaaa1111", "status": "ok"}], "", "PARTIAL"),          # 검증 부분
+    ([], "", "PASS"),                                                               # 전파 기록 없음 = 미측정
+])
+def test_any_gap_blocks_close(wc, rows, dirty, verif):
+    _ledger(wc, [_req(status="done", verification=verif)])
+    _runs(wc, rows)
+    s = wc.snapshot(git=_git(head="aaaa1111", dirty=dirty))
+    assert s["close_allowed"] is False
+
+
+def test_stale_open_request_flagged(wc):
+    _ledger(wc, [_req(ts_epoch=time.time() - 7 * 3600)])
+    s = wc.snapshot(git=_git())
+    assert s["request"]["stale"] is True and s["close_allowed"] is False
+
+
+def test_collab_ack_version(wc):
+    (wc.ROOT / ".ai-collab" / "state.json").write_text(json.dumps({"requests": {
+        "R9": {"status": "PARTIAL", "answered": {".ai-collab/reviews/R9.md": "b1"}},
+        "R8": {"status": "PARTIAL", "answered": {".ai-collab/reviews/R8.md": "c1"}}}}), encoding="utf-8")
+    s = wc.snapshot(git=_git(blobs={".ai-collab/reviews/R9.md": "b2", ".ai-collab/reviews/R8.md": "c1"}))
+    acks = {c["id"]: c["ack"] for c in s["collab"]}
+    assert "보고 전" in acks["R9"] and acks["R8"] == "최신 지시에 보고함"
+
+
+def test_collab_batch_lookup_reviews_and_requests(wc):
+    (wc.ROOT / ".ai-collab" / "state.json").write_text(json.dumps({"requests": {
+        "R9": {"status": "PARTIAL", "answered": {".ai-collab/reviews/R9.md": "b1"}},
+        "R8": {"status": "PARTIAL", "answered": {".ai-collab/requests/R8.md": "c1"}}}}), encoding="utf-8")
+    calls = []
+
+    def g(*args):
+        calls.append(args)
+        if args[0] == "ls-tree":
+            return ("100644 blob b2\t.ai-collab/reviews/R9.md\n"
+                    "100644 blob c1\t.ai-collab/requests/R8.md")
+        return None
+    acks = {c["id"]: c["ack"] for c in wc._collab(g)}
+    assert "보고 전" in acks["R9"] and acks["R8"] == "최신 지시에 보고함"
+    assert sum(1 for c in calls if c[0] == "ls-tree") == 1 and not any(c[0] == "rev-parse" for c in calls)
+
+
+def test_text_view_for_headless(wc):
+    _ledger(wc, [_req()])
+    out = wc.text_view(wc.snapshot(git=_git()))
+    assert "분모 미확정" in out and "닫기: 불가" in out
+
+
+def _serve(wc):
+    wc.IDLE_S = 60
+    t = threading.Thread(target=wc.serve, daemon=True)
+    t.start()
+    for _ in range(50):
+        if wc.SERVER_FILE.exists():
+            break
+        time.sleep(0.1)
+    return json.loads(wc.SERVER_FILE.read_text())
+
+
+def _status(port, path, host=None, origin=None):
+    rq = urllib.request.Request(f"http://127.0.0.1:{port}{path}")
+    if host:
+        rq.add_header("Host", host)
+    if origin:
+        rq.add_header("Origin", origin)
+    try:
+        return urllib.request.urlopen(rq, timeout=5).status
+    except Exception as e:
+        return getattr(e, "code", None)
+
+
+def test_loopback_token_host_origin(wc, monkeypatch):
+    _ledger(wc, [_req()])
+    info = _serve(wc)
+    p, t = info["port"], info["token"]
+    assert _status(p, "/api/state") == 403
+    assert _status(p, "/api/state?t=wrong") == 403
+    assert _status(p, f"/api/state?t={t}", host="evil.example") == 403
+    assert _status(p, f"/api/state?t={t}", origin="http://evil.example") == 403
+    assert _status(p, f"/api/state?t={t}") == 200
+    assert _status(p, f"/?t={t}") == 200
+
+
+def test_reuse_server_and_no_duplicate_tab(wc, monkeypatch):
+    _ledger(wc, [_req()])
+    info = _serve(wc)
+    monkeypatch.setattr(wc, "_pid_alive", lambda pid: True)
+    spawned = []
+    monkeypatch.setattr(wc, "_spawn_server", lambda rid: spawned.append(rid))
+    opened = []
+    r1 = wc.open_control("R1", browser=lambda u: opened.append(u) or True)
+    assert r1["opened"] is True and not spawned
+    _status(info["port"], f"/api/state?t={info['token']}")       # 탭이 조회 중
+    r2 = wc.open_control("R1", browser=lambda u: opened.append(u) or True)
+    assert r2["opened"] is False and len(opened) == 1 and not spawned
+
+
+def test_browser_failure_does_not_block(wc, monkeypatch):
+    _serve(wc)
+    monkeypatch.setattr(wc, "_pid_alive", lambda pid: True)
+
+    def boom(u):
+        raise RuntimeError("no browser")
+    r = wc.open_control("R1", browser=boom)
+    assert r["ok"] is True and r["opened"] is False and "브라우저" in r["reason"]
+
+
+def test_close_does_not_touch_ledger(wc):
+    _ledger(wc, [_req(status="done", verification="PASS")])
+    before = (wc.STATE / "request-ledger.json").read_bytes()
+    wc.snapshot(git=_git())
+    assert "window.close" in wc.PAGE and "/api/close" not in wc.PAGE
+    assert (wc.STATE / "request-ledger.json").read_bytes() == before
+
+
+def test_hook_disabled_by_env(monkeypatch, tmp_path):
+    sys.path.insert(0, str(KIT / ".claude" / "hooks" / "prompt"))
+    import ledger_auto_register as lar
+    calls = []
+    monkeypatch.setattr("subprocess.Popen", lambda *a, **k: calls.append(a))
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(KIT))
+    monkeypatch.setenv("ORCH_WEB_CONTROL", "0")
+    lar._open_web_control("R1")
+    assert calls == []
+    monkeypatch.setenv("ORCH_WEB_CONTROL", "1")
+    lar._open_web_control("R1")
+    assert len(calls) == 1 and "open" in calls[0][0]
+
+
+def test_gate_running_with_filetime_start(wc, monkeypatch):
+    """proc_start 가 FILETIME 이어도 살아 있는 게이트를 실행 중으로 (pid 재사용만 제외)."""
+    import types
+    started = 1797213621
+    ft = str(int((started + 11644473600 + 1) * 1e7))          # 표시 1초 뒤 시작 = 같은 프로세스
+    (wc.STATE / "gate-isolated.running.json").write_text(json.dumps({"tree": "t" * 40, "pid": 4242, "started": started}))
+    fake = types.SimpleNamespace(pid_state=lambda pid: "alive", proc_start=lambda pid: ft)
+    monkeypatch.setitem(sys.modules, "proc_lock", fake)
+    assert len(wc._gate()["running"]) == 1
+    fake.proc_start = lambda pid: str(int((started + 11644473600 + 600) * 1e7))   # 10분 뒤 시작 = 재사용 pid
+    assert wc._gate()["running"] == []

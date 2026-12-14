@@ -599,17 +599,86 @@ def experience_outcomes(eid, path=None) -> list:
     return list(_OUTCOME_CACHE["by"].get(str(eid), []))
 
 
+_APPROVAL_CACHE: dict = {}
+_SHA_RX = re.compile(r"(?<![0-9a-f])[0-9a-f]{7,40}(?![0-9a-f])")
+
+
+def independent_approvals(path=None) -> list:
+    """8785569513028f8d: 독립 검토자(ChatGPT) 승인 정본 = 원장 .ai-collab/state.json 의 review_approvals (ai-collab-report.py
+    _run_approvals 만 기록 · 구조화 원격 승인 신호) — Claude 가 근거 문자열로 남기는 수동 완료(review_items_done 단독)는 독립 승인이 아니다.
+    유효기간 = 그 key 가 지금도 완료(review_items_done · 같은 rid)이고 승인 세대(gen) == 현재 재개 세대(review_items_gen) 일 때만
+    (review-item-reopen 으로 다시 열리면 이전 승인 무효 · 원장에는 이력 보존). 파일 없음·깨짐 = 빈 목록(승인 없음 = fail-closed).
+    반환 [{key, rid, evidence_sha, commit, at, gen}] · 파일 수정 시각으로 캐시 · 읽기 전용."""
+    p = Path(path) if path else ROOT / ".ai-collab" / "state.json"   # ROOT 를 호출 때 읽음 (시험 격리)
+    try:
+        st_ = p.stat()
+    except OSError:
+        return []
+    key = (str(p), st_.st_mtime_ns, st_.st_size)
+    if _APPROVAL_CACHE.get("key") == key:
+        return list(_APPROVAL_CACHE["val"])
+    try:
+        st = json.loads(p.read_text(encoding="utf-8", errors="replace"))
+    except (OSError, ValueError):
+        return []
+    done = st.get("review_items_done") or {}
+    gens = st.get("review_items_gen") or {}
+    out = []
+    for a in st.get("review_approvals") or []:
+        if not isinstance(a, dict):
+            continue
+        k, rid = str(a.get("key") or ""), str(a.get("rid") or "")
+        sha = str(a.get("evidence_sha") or "").lower()
+        d = done.get(k)
+        if not k or not _SHA_RX.fullmatch(sha or "-") or not isinstance(d, dict) or str(d.get("rid") or "") != rid:
+            continue                                    # 재개(완료 해제)·다른 요청·증거 SHA 없음 = 승인 무효
+        if int(a.get("gen") or 0) != int(gens.get(k) or 0):
+            continue                                    # 재개 세대가 바뀐 뒤의 옛 승인
+        out.append({"key": k, "rid": rid, "evidence_sha": sha, "commit": str(a.get("commit") or "").lower(),
+                    "at": str(a.get("at") or ""), "gen": int(a.get("gen") or 0)})
+    _APPROVAL_CACHE.clear()
+    _APPROVAL_CACHE.update(key=key, val=out)
+    return list(out)
+
+
+def experience_approval(solution, files="", commands="", outcomes=None, approvals=None):
+    """해결책이 독립 승인된 커밋에 묶였나 → 승인 dict 또는 None.
+    근거 묶음 = ① 명령 칸 SHA(save_solution 자동 캡처 'commits <SHA,…>' = 이 세션이 쓴 해시와 일치 확인된 커밋) ② 이 판의 success
+    결과 근거(mark-applied --evidence)마다의 SHA. 해결책 칸의 자유 글 SHA 는 쓰지 않는다 (수동 등재 글 = 주장일 뿐).
+    어느 한 묶음의 SHA **전부**가 승인 evidence_sha(검토자가 대조한 커밋 · 접두 일치)일 때만 연결 — 세션 커밋 15개 중 1개만
+    다른 key 로 승인된 경우(12-14 운영 DB #2042 실측)를 승인으로 올리지 않는다. key 이름·검토 파일 커밋(commit)·문제 문장 언급은
+    연결 아님 (문제 문장 = 사용자·검토자 지시 원문이라 «승인된 해결» 의 근거가 아니다)."""
+    if approvals is None:
+        approvals = independent_approvals()
+    if not approvals:
+        return None
+    fp = content_fingerprint(solution, files, commands)
+    groups = [set(_SHA_RX.findall((commands or "").lower()))]
+    groups += [set(_SHA_RX.findall(str(o.get("evidence") or "").lower())) for o in (outcomes or [])
+               if o.get("fingerprint") == fp and o.get("result") == "success"]
+
+    def _hit(h):
+        return next((a for a in approvals if (a.get("evidence_sha") or "").startswith(h)
+                     or h.startswith(a.get("evidence_sha") or "\x00")), None)
+    for g in groups:
+        hits = [_hit(h) for h in g]
+        if g and all(hits):
+            return hits[0]
+    return None
+
+
 def experience_tier(verified, problem, solution, files="", commands="", apply_count=0, exp_type=None,
-                    eid=None, origin_session=None, outcomes=None):
-    """표시 등급 정본 (84차 → 87차 검토 반영).
+                    eid=None, origin_session=None, outcomes=None, approvals=None):
+    """표시 등급 정본 (84차 → 87차 → 8785569513028f8d 검토 반영).
 
     None      = 붙여 넣은 원문·모델 이름 나열 (노출 X · CORE/PROMOTED 승격이어도)
-    verified  = 근거 + **독립 성공 기록** — 이 해결책 판(content_fingerprint)에 대해, 그 해결책을 만든 세션(origin_session)이
-                아닌 세션이 근거와 함께 success 를 남겼고 가장 최근 결과가 success 일 때만.
-                verified 깃발(수동 manual 포함)·apply_count(적용 횟수 ≠ 성공)·승격(experience_type)만으로는 검증완료가 아니다.
-    evidence  = 근거(파일·명령·적용 기록)는 있으나 독립 성공 기록 없음 = «근거 있는 후보»
-    candidate = 근거 없음 · 또는 가장 최근 재사용 결과가 fail
-    outcomes 를 주지 않으면 eid 로 experience-outcomes.jsonl 에서 읽는다."""
+    verified  = 근거 + **독립 검토자 승인** — 해결책의 커밋 SHA 가 원장 review_approvals(유효 세대) 의 evidence_sha 와 같고
+                이 판(content_fingerprint)의 가장 최근 재사용 결과가 fail 이 아닐 때만 (8785: «독립 승인된 사실만 학습»).
+                다른 Claude 세션의 성공 기록(mark-applied)도 자기 보고라 단독으로는 검증완료가 아니다 (→ evidence).
+                verified 깃발(수동 manual 포함)·apply_count(적용 횟수 ≠ 성공)·승격(experience_type)만으로도 아니다.
+    evidence  = 근거(파일·명령·적용 기록)는 있으나 독립 승인 없음 = «근거 있는 후보» (다른 세션 성공 기록 포함)
+    candidate = 근거 없음 · 또는 가장 최근 재사용 결과가 fail (반례)
+    outcomes 를 주지 않으면 eid 로 experience-outcomes.jsonl 에서, approvals 를 주지 않으면 원장에서 읽는다."""
     ok, why = experience_evidence(problem, solution, files, commands, apply_count)
     if why in ("문제가 붙여 넣은 원문", "해결책 내용 없음(모델 이름 나열)"):
         return None
@@ -619,10 +688,7 @@ def experience_tier(verified, problem, solution, files="", commands="", apply_co
     mine = [o for o in outcomes if o.get("fingerprint") == fp and o.get("result") in ("success", "fail")]
     if mine and mine[-1].get("result") == "fail":
         return "candidate"
-    origin = (origin_session or "").strip()
-    indep = [o for o in mine if o.get("result") == "success" and (o.get("evidence") or "").strip()
-             and (o.get("session_id") or "").strip() and o.get("session_id") != origin]
-    if ok and indep:
+    if ok and experience_approval(solution, files, commands, mine, approvals) is not None:
         return "verified"
     if ok:
         return "evidence"

@@ -27,6 +27,8 @@ case "$INPUT" in
     PY="$(command -v python 2>/dev/null || command -v python3 2>/dev/null)"
     if [ -n "$PY" ] && [ -f "$ROOT/.claude/scripts/request-ledger.py" ]; then
       "$PY" -X utf8 "$ROOT/.claude/scripts/request-ledger.py" compact-brief 2>/dev/null || true
+      # 2026-12-14 유휴 동적 압축: 압축 직전 보존(state/compact-handoff.json · 6시간 이내)을 재조회 안내로 붙임
+      [ -f "$ROOT/.claude/scripts/compact-policy.py" ] && "$PY" -X utf8 "$ROOT/.claude/scripts/compact-policy.py" brief 2>/dev/null || true
     fi
     ;;
 esac

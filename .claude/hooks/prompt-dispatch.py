@@ -176,7 +176,14 @@ def main(argv) -> int:
 
     from _common import Ctx, ts_iso_tz
 
-    raw = sys.stdin.buffer.read().decode("utf-8", errors="replace")
+    raw_b = sys.stdin.buffer.read()
+    lossy = ""
+    try:
+        raw = raw_b.decode("utf-8")
+    except UnicodeDecodeError as e:   # 02e1b556 «비 UTF-8 지시 손실»: 종전엔 errors=replace 로 조용히 대체 → 손상 사실을 알리고 기록
+        raw = raw_b.decode("utf-8", errors="replace")
+        lossy = (f"[입력 인코딩 손상] 프롬프트에 UTF-8 이 아닌 바이트 {raw.count(chr(0xFFFD))}곳(첫 위치 {e.start}바이트) → 대체문자(�)로 바뀜 · "
+                 "지시 원문 일부가 손실됐을 수 있음 — 그 부분은 추측하지 말고 사용자에게 다시 받기")
     ctx = Ctx(raw)
     ctx.debug = debug
 
@@ -234,7 +241,7 @@ def main(argv) -> int:
         #   출력 순서(HOOKS 순서)는 그대로 · 보조 훅 출력만 훅 단위로 줄인다
         pieces = [(t.strip("\r\n") if n in REQUIRED_HOOKS else _dedupe_session(t.strip("\r\n"), ctx))
                   for n, t in texts.items() if t]
-        joined = "\n\n".join(p for p in pieces if p)
+        joined = "\n\n".join(p for p in ([lossy] if lossy else []) + pieces if p)
         obj: dict = {}
         for k, vs in extras.items():
             obj[k] = "\n\n".join(str(v) for v in vs) if k == "systemMessage" else vs[-1]
@@ -253,7 +260,7 @@ def main(argv) -> int:
             f"{h}.{lb}={v:.0f}" for h, ms_list in ctx.marks.items() for lb, v in ms_list
         )
         lines = [f"[{ts_iso_tz()}] total={total:.0f}ms {parts}" + (f" | {marks}" if marks else "")]
-        lines += [f"[{ts_iso_tz()}]   {p}" for p in problems]
+        lines += [f"[{ts_iso_tz()}]   {p}" for p in problems + ([f"INPUT-LOSSY {lossy[:120]}"] if lossy else [])]
         def _post():
             _write_log(lines)
             try:  # §78 훅 비용을 요청 추적에 (텍스트 로그만으로는 요청별 집계 불가)

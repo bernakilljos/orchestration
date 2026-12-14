@@ -25,7 +25,8 @@ _HERE = Path(__file__).resolve().parent
 
 def _pl():
     m = sys.modules.get("_kit_proc_lock")
-    if m is None:
+    # 캐시 검증: 필수 함수 확인 · 손상되거나 복사된 모듈은 다시 로드 (R375 test 오염 방지 · 2026-12-14)
+    if m is None or not (hasattr(m, "pid_state") and hasattr(m, "pid_alive") and hasattr(m, "proc_start")):
         spec = importlib.util.spec_from_file_location("_kit_proc_lock", _HERE / "proc_lock.py")
         m = importlib.util.module_from_spec(spec)
         sys.modules["_kit_proc_lock"] = m

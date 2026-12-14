@@ -158,6 +158,37 @@ def _kill_own_tree(pid: int) -> List[int]:
         return []
 
 
+def run_tree(argv: List[str], timeout: float, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None,
+             no_window: bool = True) -> subprocess.CompletedProcess:
+    """R375 02e1 네트워크 타임아웃 · 공유 헬퍼 (ai-collab-report._run_net · improvement_db._remote_fresh ·
+    worker_git._git · broker._Git.__call__ 에서 사용).
+
+    네트워크 git 호출(fetch/ls-remote/pull/push)에서 응답 없는 원격은 직계 자식만 끄고 손자(git-remote-http)가
+    출력 통로를 계속 쥐어 무한 대기. 타임아웃 시 _kill_own_tree 로 트리째 종료.
+
+    Returns subprocess.CompletedProcess (stdout/stderr text mode utf-8 errors=replace).
+    Raises subprocess.TimeoutExpired if deadline 내 완료 안 됨 (호출부 = 실패 기록).
+    창 플래그는 이 함수 안에서만 정한다 (phase17 r376: 호출자가 넘긴 **kwargs creationflags = 출처 불명 · 분리 실행 비트 유입 차단) ·
+    no_window=False = 부모 콘솔 상속 (콘솔 있는 부모 · ai-collab-report._cf 판정).
+    """
+    flags = 0x08000000 if (os.name == "nt" and no_window) else 0
+    p = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                         text=True, encoding="utf-8", errors="replace", cwd=cwd, env=env, creationflags=flags)
+    try:
+        out, err = p.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            _kill_own_tree(p.pid)
+        except Exception:  # noqa: BLE001
+            p.kill()
+        try:
+            p.communicate(timeout=10)
+        except subprocess.SubprocessError:
+            pass
+        raise
+    return subprocess.CompletedProcess(argv, p.returncode, out, err)
+
+
 def _watch_descendants(pid: int, owned: Dict[int, Any], stop: threading.Event) -> None:
     """실행 중 하위 프로세스를 관측해 owned 에 기록 — 부모가 끝나면 트리로 못 찾으므로 소유 근거를 미리 남긴다.
     psutil.Process 는 생성 시각을 함께 보관해 is_running() 이 pid 재사용을 구분한다."""

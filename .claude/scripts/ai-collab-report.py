@@ -40,10 +40,23 @@ def _cf() -> dict:
 
 
 
+_NET_GIT = ("fetch", "ls-remote", "pull", "push")
+
+
+def _run_net(argv: list, timeout: float) -> subprocess.CompletedProcess:
+    """R375 02e1 네트워크 단절 모의(2026-12-14) · 공유 헬퍼 lib/runner.run_tree 로 위임."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+    from runner import run_tree
+    return run_tree(argv, timeout, no_window=bool(_cf().get("creationflags")))
+
+
 def _git(*args: str) -> str:
     try:   # R355: 시간 초과·실행 실패 예외 = 실패(반환 코드≠0)와 같게 빈 값 (예외로 대기 전체가 죽던 것)
-        r = subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True, encoding="utf-8",
-                           errors="replace", timeout=30, **_cf())
+        if args and args[0] in _NET_GIT:
+            r = _run_net(["git", "-C", str(ROOT), *args], 30)
+        else:
+            r = subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True, encoding="utf-8",
+                               errors="replace", timeout=30, **_cf())
     except (subprocess.SubprocessError, OSError) as e:
         print(f"[ai-collab] git {' '.join(args[:2])} 실패: {type(e).__name__}", file=sys.stderr)
         return ""
@@ -1348,8 +1361,7 @@ def pending_lines(fetch_timeout: float = 8.0) -> list:
     _LAST_CT.clear()
     out = []
     try:
-        r = subprocess.run(["git", "-C", str(ROOT), "fetch", "-q", "origin"], capture_output=True, text=True,
-                           timeout=fetch_timeout, **_cf())
+        r = _run_net(["git", "-C", str(ROOT), "fetch", "-q", "origin"], fetch_timeout)
         if r.returncode != 0:
             out.append(f"(원격 확인 실패 — 마지막으로 받아 둔 {_remote_ref()} 기준)")
     except (subprocess.SubprocessError, OSError):
@@ -1508,7 +1520,7 @@ def cmd_poll() -> int:
     임대 시간 안 = 다른 주기·세션이 같은 요청을 겹쳐 받지 않음 · 지나면 다시 전달 (중단·재시작 복구)."""
     _LAST_CT.clear()
     try:
-        r = subprocess.run(["git", "-C", str(ROOT), "fetch", "-q", "origin"], capture_output=True, text=True, timeout=60, **_cf())
+        r = _run_net(["git", "-C", str(ROOT), "fetch", "-q", "origin"], 60)
     except (subprocess.SubprocessError, OSError) as e:   # R355: 시간 초과 = fetch 실패 (2)
         print(f"[ai-collab] fetch 실패: {type(e).__name__}", file=sys.stderr)
         return 2
@@ -2137,6 +2149,28 @@ def _criteria_gate(st: dict, key: str) -> str:
 
 
 _APPROVAL_RX = re.compile(r"(?ms)^```ai-collab-approval[ \t]*\n(.*?)^```[ \t]*$")
+# 12-12 사용자 지시 «끝까지 반영»: 검토자가 원격에 커밋한 짧은 판정 줄 {"request_id","key","verdict"} (evidence_sha·criteria 없음) —
+#   Claude 요청 문구(025ea33b)가 이 형식을 안내해 검토자가 그대로 씀. 블록이 없는 key 만 · 같은 key 상충 판정 = 거부 ·
+#   바로 위 «### …<key 앞 4자리>…» 절 본문이 기준별 근거 (기록·요구 기준명이 그 절에 전부 있어야) · 출처·자체 게시·활성·완료 검사는 블록과 동일 ·
+#   evidence_sha 대신 «그 줄을 넣은 원격 커밋이 이 요청 마지막 보고 head 이후» 로 묶는다 (오래된 판정 재생 X).
+_SHORT_VERDICT_RX = re.compile(r'(?m)^\{"request_id":"([^"]+)","key":"([0-9a-f]{16})","verdict":"([a-z_]+)"\}[ \t]*$')
+
+
+def _short_verdicts(text: str, rid: str) -> list:
+    """원격 검토 본문의 짧은 판정 줄 → [(key, verdict, 절 제목, 절 본문, 줄 원문)] (같은 절·줄 중복은 하나로)."""
+    out, seen = [], set()
+    for m in _SHORT_VERDICT_RX.finditer(text):
+        if m.group(1) != rid:
+            continue
+        before = text[:m.start()]
+        h = before.rfind("\n### ")
+        head_line, _, body = before[h + 1:].partition("\n") if h >= 0 else ("", "", "")
+        sig = (m.group(2), m.group(3), head_line.strip(), body.strip())
+        if sig in seen:
+            continue
+        seen.add(sig)
+        out.append((*sig, m.group(0).strip()))
+    return out
 
 
 def _approval_signals(rid: str, st: dict) -> list:
@@ -2182,10 +2216,22 @@ def _approval_signals(rid: str, st: dict) -> list:
             key_n[str((json.loads(b.group(1)) or {}).get("key") or "")] += 1
         except (ValueError, AttributeError):
             pass
+    items = [(m.group(1), None) for m in blocks]
+    shorts = _short_verdicts(remote.replace("\r\n", "\n"), rid)
+    verd = {}
+    for k, v, *_r in shorts:
+        verd.setdefault(k, set()).add(v)
+    for k, v, htitle, body, raw in shorts:
+        if v != "approved" or k in key_n:
+            continue
+        names = sorted(set((crit_all.get(k) or {}).keys()) | set((req_all.get(k) or {}).get("names") or []))
+        crit = {n: {"verdict": "verified", "evidence": f"{htitle[4:]}: {body}"[:600]} for n in (names or ["독립판정"])}
+        items.append((raw, {"request_id": rid, "key": k, "verdict": v, "criteria": crit,
+                            "_short": {"title": htitle, "body": body, "names": names, "conflict": len(verd[k]) > 1}}))
     out = []
-    for m in blocks:
+    for raw, pre in items:
         try:
-            sig = json.loads(m.group(1))
+            sig = pre if pre is not None else json.loads(raw)
         except ValueError:
             out.append({"key": "", "ok": False, "why": "JSON 형식 오류"})
             continue
@@ -2198,10 +2244,13 @@ def _approval_signals(rid: str, st: dict) -> list:
         crit = sig.get("criteria") if isinstance(sig.get("criteria"), dict) else {}
         rec = crit_all.get(key) or {}
         req = (req_all.get(key) or {}).get("names") or []
+        short = sig.pop("_short", None)
         import hashlib
         ident = hashlib.sha1(json.dumps(sig, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
-        intro = _git("log", "--reverse", "--format=%H%x1f%ae", "-S", m.group(1).strip()[:200], ref, "--", rel).split("\n")[0]
+        intro = _git("log", "--reverse", "--format=%H%x1f%ae", "-S", ((short["body"][-200:] if short is not None else "") or raw.strip()[:200]), ref, "--", rel).split("\n")[0]
         ih, _, iemail = intro.partition("\x1f")
+        if short is not None and ih:
+            sig["evidence_sha"] = ev = ih.lower()     # 짧은 줄 = 그 줄을 넣은 원격 커밋 (head 이후 검사는 아래)
         if key_n[key] > 1:
             why = f"같은 key 승인 블록 {key_n[key]}개 — 중복·상충이라 전부 거부"
         elif ident in used:
@@ -2222,11 +2271,23 @@ def _approval_signals(rid: str, st: dict) -> list:
             why = "이 요청의 활성 검토 항목 키 아님"
         elif key in (st.get("review_items_done") or {}):
             why = "이미 완료"
-        elif not (_SHA40.fullmatch(ev) and _full_commit(ev) == ev):
+        elif short is not None and short["conflict"]:
+            why = "같은 key 짧은 판정 줄이 서로 다름 (승인·수정 요청 상충) — 거부"
+        elif short is not None and not (short["title"] and key[:4] in short["title"] and short["body"]):
+            why = "짧은 판정 줄 바로 위에 이 key 의 검토 절(### …key…) 근거가 없음"
+        elif short is not None and [n for n in short["names"] if n not in short["body"]]:
+            why = "검토 절에 기준명 없음: " + ", ".join([n for n in short["names"] if n not in short["body"]][:5])
+        elif short is not None and any(h.lower() in local_made or (my_email and e.strip().lower() == my_email)
+                                       for h, _s, e in (x.partition("\x1f") for x in _git(
+                                           "log", "--format=%H%x1f%ae", f"{ih}..{ref}", "--", rel).split("\n") if x)):
+            why = f"짧은 판정 줄 커밋 {ih[:8]} 뒤에 이 작업본이 검토 파일을 고침 (상충 줄 삭제 등 자체 편집 X)"
+        elif short is not None and not (head and _git_ok("merge-base", "--is-ancestor", head, ih)):
+            why = f"짧은 판정 줄 커밋 {ih[:8]} 이 이 요청 마지막 보고 head ({head[:8] or '없음'}) 이후가 아님"
+        elif short is None and not (_SHA40.fullmatch(ev) and _full_commit(ev) == ev):
             why = "evidence_sha 가 40자리 실존 커밋 아님"
-        elif ev != reviewed:
+        elif short is None and ev != reviewed:
             why = f"evidence_sha ≠ 검토 머리 reviewed_commit ({reviewed[:8] or '없음'})"
-        elif ev != head:
+        elif short is None and ev != head:
             why = f"evidence_sha ≠ 이 요청 마지막 보고 head ({head[:8] or '없음'}) — 오래된·다른 SHA"
         elif not crit:
             why = "criteria 없음 (기준별 근거 필수)"

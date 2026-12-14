@@ -108,3 +108,27 @@ def test_post_output_logging_is_bounded(tmp_path):
     assert r.returncode == 0
     assert "OUT a" in text
     assert wall < 0.5 + 2.5, wall                        # 수정 전: trace 10초를 기다림
+
+
+def _run_raw(tmp_path, payload: bytes):
+    drv = tmp_path / "drv.py"
+    drv.write_text(DRIVER, encoding="utf-8")
+    log = tmp_path / "pd.log"
+    cfg = {"hooks": [["a", "ok"]], "budget": 3, "hook_to": 2, "trace_sleep": 0, "post": 1.0, "log": str(log)}
+    r = subprocess.run([sys.executable, "-X", "utf8", str(drv), str(DISPATCH), json.dumps(cfg)],
+                       input=payload, capture_output=True, timeout=60,
+                       env={**__import__("os").environ, "PROMPT_INJECT_DEDUPE": "0"})
+    return r, (log.read_text(encoding="utf-8") if log.exists() else "")
+
+
+def test_02e1_non_utf8_prompt_is_flagged_not_silently_replaced(tmp_path):
+    """02e1b556 «비 UTF-8 지시 손실»: 종전 errors=replace 로 조용히 대체 → 손상 알림을 맨 앞에 주입 + 로그 INPUT-LOSSY · 정상 입력은 알림 없음."""
+    bad = b'{"session_id":"s","prompt":"\xea\xb0\x80 \xff\xfe \xeb\x82\x98"}'
+    r, log = _run_raw(tmp_path, bad)
+    assert r.returncode == 0
+    ctx = json.loads(r.stdout.decode("utf-8"))["hookSpecificOutput"]["additionalContext"]
+    assert ctx.startswith("[입력 인코딩 손상]") and "2곳" in ctx and "OUT a" in ctx
+    assert "INPUT-LOSSY" in log
+    good = json.dumps({"session_id": "s", "prompt": "정상 지시"}, ensure_ascii=False).encode("utf-8")
+    r2, log2 = _run_raw(tmp_path / "g" if (tmp_path / "g").mkdir() is None else tmp_path, good)
+    assert "입력 인코딩 손상" not in r2.stdout.decode("utf-8") and "INPUT-LOSSY" not in log2

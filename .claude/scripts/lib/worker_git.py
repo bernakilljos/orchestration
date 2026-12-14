@@ -23,7 +23,17 @@ SENSITIVE = (".env", ".pem", ".key", ".p12", ".pfx", "id_rsa", "id_ed25519", "cr
 
 
 def _git(root, *args) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True,
+    """git 호출 (network subcommand 는 나무 죽이기 헬퍼로 timeout 처리 · 아니면 일반 run)."""
+    argv = ["git", "-C", str(root), *args]
+    network = args and args[0] in ("fetch", "ls-remote", "pull", "push")
+    if network:
+        sys.path.insert(0, str(SCRIPTS / "lib"))
+        from runner import run_tree
+        try:
+            return run_tree(argv, timeout=120)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            return subprocess.CompletedProcess(argv, 124, "", f"git {type(e).__name__}")
+    return subprocess.run(argv, capture_output=True, text=True,
                           encoding="utf-8", errors="replace", timeout=120)
 
 

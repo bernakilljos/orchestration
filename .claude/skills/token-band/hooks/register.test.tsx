@@ -193,3 +193,112 @@ test('줄 배치: push 는 프로젝트 줄 내역 옆 · 하드웨어는 그 �
   expect(await ui.find({ type: 'Text', text: /프로젝트.*push 완료 17:07.*하드웨어 .*CPU 10%/ })).toBeDefined()
   await ui.unmount()
 })
+
+// 2026-12-08 사용자 허락 (R375 LOCAL-LLM-MODS-COMPACT) «Local LLM 한 줄» — 12-10 하드웨어가 프로젝트 아래라 하드웨어 바로 아래 ·
+//   값은 상태줄이 band-lines.json 의 llm 으로 · 칸이 모자라면(하드웨어가 자기 줄이 아니거나 5칸 미만) 생략 · llm 없으면 줄 없음
+test('Local LLM 줄: 하드웨어 아래 · 칸 모자라면 생략 · llm 없으면 없음', async ($, on) => {
+  const at = Date.UTC(2026, 11, 14, 11, 0, 0)
+  on('session.usage', () => ({ value: { context: { percent: 40, tokens: 400000, window: 1000000 }, rateLimits: [] } }))
+  on('clock.now', () => ({ value: at }))
+  on('session.root', () => ({ value: 'C:/work/AlphaApp' }))
+  on('agent.list', () => ({ value: [] }))
+  let file: string | undefined = JSON.stringify({ v: 1, ts: at / 1000 - 5, sub: [], hw: 'CPU 12% · RAM 58%', llm: '7B △ · 14B △ · 32B ✕ │ 끔 · 미설치' })
+  on('fs.read', () => ({ value: file }))
+  let ui = await $.ui.mount({ ...BAND, props: props(5) })
+  expect(await ui.find({ type: 'Text', text: /LocalLLM/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /7B △ · 14B △ · 32B ✕ │ 끔 · 미설치/ })).toBeDefined()
+  await ui.unmount()
+  ui = await $.ui.mount({ ...BAND, props: props(4) })
+  expect(await ui.find({ type: 'Text', text: /LocalLLM/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /하드웨어/ })).toBeDefined()
+  await ui.unmount()
+  file = JSON.stringify({ v: 1, ts: at / 1000 - 5, sub: [], hw: 'CPU 12% · RAM 58%' })
+  ui = await $.ui.mount({ ...BAND, props: props(5) })
+  expect(await ui.find({ type: 'Text', text: /LocalLLM/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+// 2026-12-14 사용자 «맨 아래 서브·멀티 줄도 띠 서브 색(자주)으로 · mods 색상은 그대로»
+test('에이전트 목록 줄: 서브·멀티 팀원 = 띠 라벨과 같은 자주색 · 숨긴 줄은 그대로', async ($, on) => {
+  const ROW = { plugin: 'token-band', surface: 'terminal', component: 'AgentRow' } as const
+  const base = { id: 'x', rowIds: ['x'], status: 'running', taskStatus: 'running', startTime: 0, cwd: 'C:/kit', tokenCount: 0, isHidden: false }
+  let ui = await $.ui.mount({ ...ROW, props: { ...base, kind: 'local_agent', type: 'general-purpose', description: 'd', label: 'poll 시험 실행 중' } as never })
+  const sub = await ui.find({ type: 'Text', text: /^\(상\) general-purpose {2}poll 시험 실행 중$/ })
+  expect(sub).toBeDefined()
+  expect((sub as any).props.color).toBe('#BC3FBC')
+  await ui.unmount()
+  ui = await $.ui.mount({ ...ROW, props: { ...base, kind: 'in_process_teammate', type: 't', name: 'm1', model: 'claude-sonnet-5-5', description: '', label: '' } as never })
+  const team = await ui.find({ type: 'Text', text: /^\(중\) m1$/ })
+  expect(team).toBeDefined()
+  expect((team as any).props.color).toBe('#11A8CD')   // 중 = 청록
+  await ui.unmount()
+})
+
+// 12-14 사용자 «아래랑 위 서브랑 숫자가 안 맞아»: 띠 서브 첫 줄 = 엔진 목록(최상위 서브만) 기준 — 하위 에이전트 제외 · 등급 = 모델
+test('서브 첫 줄 = 아래 목록과 같은 정본 (최상위만 · 등급 모델 기준)', async ($, on) => {
+  const at = Date.UTC(2026, 11, 14, 1, 30, 0)
+  on('session.usage', () => ({ value: { context: { percent: 40, tokens: 400000, window: 1000000 }, rateLimits: [] } }))
+  on('clock.now', () => ({ value: at }))
+  on('session.root', () => ({ value: 'C:/kit' }))
+  on('fs.read', () => ({ value: JSON.stringify({ v: 1, ts: at / 1000 - 5, sub: ['실행 3 · 🟣상×1 🟢하×2 · 최장 옛 기록'] }) }))
+  on('agent.list', () => ({ value: [
+    { id: 'a', kind: 'local_agent', status: 'running', type: 'general-purpose', description: '🟣상 Wire', model: 'claude-opus-5-5', startTime: at - 120000 },
+    { id: 'b', kind: 'local_agent', status: 'running', type: 'general-purpose', description: 'Judgment', model: 'opus', startTime: at - 60000 },
+    { id: 'c', kind: 'local_agent', status: 'running', type: 'general-purpose', description: 'df85', model: 'claude-haiku-4-5', startTime: at - 30000 },
+    { id: 'd', kind: 'local_agent', status: 'running', type: 'general-purpose', description: 'nested', model: 'haiku', parentId: 'c', startTime: at - 10000 },
+  ] }))
+  const ui = await $.ui.mount({ ...BAND, props: props(4) })
+  expect(await ui.find({ type: 'Text', text: /실행 3 · 🟣상×2 🟢하×1 · 최장 Wire 2m00s/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /옛 기록/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+// 2026-12-14 유휴 동적 압축: 판단 = compact-policy.py decide (여기선 결과를 고정) · mod 는 메인 정상 턴 끝에만 묻고, compact=true 일 때만 압축 · 기록 호출
+const turnEnd = (extra: Record<string, unknown> = {}) =>
+  ({ answer: 'ok', durationMs: 1000, isAborted: false, turnId: 't', reason: 'answer', ...extra }) as never
+const idleStubs = (on: any, decide: Record<string, unknown>, calls: string[]) => {
+  on('session.root', () => ({ value: 'C:/kit' }))
+  on('session.id', () => ({ value: 'sid-x' }))
+  on('session.usage', () => ({ value: { context: { percent: 60, tokens: 600000, window: 1000000,
+    breakdown: { categories: [{ name: 'Messages', kind: 'used', tokens: 500000 }, { name: 'System prompt', kind: 'used', tokens: 100000 }] } }, rateLimits: [] } }))
+  on('agent.list', () => ({ value: [{ id: 'ag1', kind: 'local_agent', status: 'running', type: 'general-purpose', description: '개발' }] }))
+  on('clock.now', () => ({ value: 1 }))
+  on('clock.sleep', () => ({ value: undefined }))
+  on('ui.toast', () => ({ value: undefined }))
+  on('session.waitUntil', () => ({ value: undefined }))
+  on('turn.complete', () => ({ text: 'ok' }))
+  on('process.run', (_$: unknown, e: any) => {
+    const cmd = (e.argv ?? e.args ?? e[0] ?? []).find((x: string) => x === 'decide' || x === 'record')
+    calls.push(String(cmd))
+    return { value: { exitCode: 0, stdout: cmd === 'decide' ? JSON.stringify(decide) : '', stderr: '' } }
+  })
+  on('session.compact', () => { calls.push('compact'); return { skip: 'test' } })
+}
+const settle = () => new Promise(r => setTimeout(r, 80))
+
+test('판단이 압축이면 공식 압축 1번 + 전후 기록', async ($, on) => {
+  const calls: string[] = []
+  idleStubs(on, { compact: true, reasons: ['r'], instructions: 'keep', keep_ids: ['ag1'] }, calls)
+  await $.turn.complete(turnEnd())
+  await settle()
+  expect(calls.filter(c => c === 'compact').length).toBe(1)
+  expect(calls).toContain('record')
+})
+
+test('판단이 대기면 압축 안 함', async ($, on) => {
+  const calls: string[] = []
+  idleStubs(on, { compact: false, reasons: ['이득 < 비용'] }, calls)
+  await $.turn.complete(turnEnd())
+  await settle()
+  expect(calls).toContain('decide')
+  expect(calls.filter(c => c === 'compact').length).toBe(0)
+})
+
+test('서브에이전트 종료·중단 턴 = 판단도 안 함', async ($, on) => {
+  const calls: string[] = []
+  idleStubs(on, { compact: true, reasons: [], instructions: 'k' }, calls)
+  await $.turn.complete(turnEnd({ agentId: 'sub-1' }))
+  await $.turn.complete(turnEnd({ reason: 'aborted', isAborted: true }))
+  await settle()
+  expect(calls.length).toBe(0)
+})

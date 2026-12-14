@@ -44,8 +44,21 @@ def test_r375_83_evidence_rules():
     assert ev("문제", "충분히 긴 실제 해결 설명 문장입니다 여기", "", "", 2) == (True, "")     # 실제 적용 기록도 근거
 
 
-def _outcome(root: Path, eid, solution, files, commands, result="success", session="s-other", evidence="pytest 통과 sha abc"):
-    """87차: 재사용 결과 기록 (mark-applied --result 와 같은 형식) — 격리 ROOT 의 state 에."""
+_APPROVED_SHA = "c0ffee12" + "0" * 32
+
+
+def _approve(root: Path, sha=_APPROVED_SHA):
+    """8785569513028f8d: 독립 검토자 승인 원장(review_approvals · 유효 세대) — 검증완료는 승인 커밋에 묶인 해결책만."""
+    (root / ".ai-collab").mkdir(parents=True, exist_ok=True)
+    (root / ".ai-collab" / "state.json").write_text(json.dumps({
+        "review_items_done": {"k8785": {"rid": "R1"}},
+        "review_approvals": [{"rid": "R1", "key": "k8785", "evidence_sha": sha, "gen": 0}]}), encoding="utf-8")
+
+
+def _outcome(root: Path, eid, solution, files, commands, result="success", session="s-other",
+             evidence="pytest 통과 커밋 c0ffee12"):
+    """87차: 재사용 결과 기록 (mark-applied --result 와 같은 형식) — 격리 ROOT 의 state 에 · 8785: 근거 커밋은 승인 원장에."""
+    _approve(root)
     st = root / ".claude" / "state"
     st.mkdir(parents=True, exist_ok=True)
     rec = {"id": eid, "fingerprint": _common.content_fingerprint(solution, files, commands), "result": result,
@@ -147,8 +160,10 @@ def test_r375_84_tiers_attribution_and_history_preserved(tmp_path, monkeypatch):
     assert t(1, "문제", "실제 해결 설명", "a.py", "", 0, outcomes=[]) == "evidence"
     assert t(1, "문제", "실제 해결 설명", "a.py", "", 3, outcomes=[]) == "evidence"      # 87차: 적용 횟수 ≠ 성공 → 검증완료 아님
     ok = [{"fingerprint": _common.content_fingerprint("실제 해결 설명", "a.py", ""), "result": "success",
-           "session_id": "s-2", "evidence": "pytest 통과"}]
-    assert t(0, "문제", "실제 해결 설명", "a.py", "", 3, origin_session="s-1", outcomes=ok) == "verified"
+           "session_id": "s-2", "evidence": "pytest 통과 c0ffee12"}]
+    ap = [{"key": "k8785", "rid": "R1", "evidence_sha": _APPROVED_SHA}]
+    assert t(0, "문제", "실제 해결 설명", "a.py", "", 3, origin_session="s-1", outcomes=ok, approvals=[]) == "evidence"   # 8785: 승인 없음
+    assert t(0, "문제", "실제 해결 설명", "a.py", "", 3, origin_session="s-1", outcomes=ok, approvals=ap) == "verified"
     assert t(1, '<pasted_content id="1">x</pasted_content>', "claude | codex", "", "", 9, "CORE") is None
     spec = importlib.util.spec_from_file_location("ss84", ROOT / ".claude" / "scripts" / "save_solution.py")
     ss = importlib.util.module_from_spec(spec)

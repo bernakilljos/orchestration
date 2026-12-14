@@ -163,6 +163,8 @@ class _FakeRepo:
         st = state or {"seen": {}, "handled": {}, "inflight": {}, "requests": {}}
         monkeypatch.setattr(m, "_state", lambda: st)
         monkeypatch.setattr(m.subprocess, "run", lambda *a, **k: type("R", (), {"returncode": fetch_rc, "stderr": ""})())
+        # 12-14 R375 02e1: 원격 통신 git(fetch 등)은 _run_net(트리째 종료) 경유 — 같은 가짜 결과
+        monkeypatch.setattr(m, "_run_net", lambda *a, **k: type("R", (), {"returncode": fetch_rc, "stderr": "", "stdout": ""})(), raising=False)
         if hasattr(m, "_GC"):
             m._GC.clear()
             m.GIT_CACHE.unlink(missing_ok=True)      # 조상 관계 캐시는 실제로는 불변 — 시험마다 다른 가짜 그래프라 비움

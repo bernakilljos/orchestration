@@ -325,7 +325,7 @@ def _git_commit(sha: str, repo: Optional[Path] = None) -> bool:
         return False
 
 
-def ingest_problem_solutions(c: sqlite3.Connection, orca_db: Path, outcomes_of=None, commit_exists=None) -> dict:
+def ingest_problem_solutions(c: sqlite3.Connection, orca_db: Path, outcomes_of=None, commit_exists=None, approvals=None) -> dict:
     """orca.db problem_solutions → improvements (사용자 합의 30) — orca.db 는 읽기 전용(mode=ro · 핵심 이력 정본 불변).
     등급 = 기존 정본 _common.experience_tier (근거 + 다른 세션의 근거 있는 성공 기록만 verified · 붙여 넣은 원문 = None).
     21043f78 검토 반영 — 증분 갱신(이미 있는 출처도 매번 정본 등급을 다시 계산):
@@ -333,10 +333,18 @@ def ingest_problem_solutions(c: sqlite3.Connection, orca_db: Path, outcomes_of=N
         정본 None 으로 바뀌면 invalidated · 수동 결과(reason 이 AUTO_REASON 접두가 아님)는 그대로 둠
       · 개수 제한 없음: id 오름차순 INGEST_BATCH 묶음으로 끝까지 (같은 실행 안 커서 · 다시 돌려도 결과 같음 = 재시작 안전)
       · verified 증거 = verified_contract 그대로: after_ref = 'outcome:<id>:<지문>' · evidence_sha 는 해결 글·명령 안 16진이 실제 커밋일 때만
-    outcomes_of(eid)·commit_exists(sha) = 시험 주입. 반환 {'seen','added','updated','promoted','demoted','invalidated',
+    8785569513028f8d: verified = 정본 등급 그대로 «독립 검토자 승인(원장 review_approvals 유효 세대) 커밋에 묶인 해결책» 만 —
+      승인 원장 = 그 orca.db 의 프로젝트(<프로젝트>/.claude/state/orca.db → <프로젝트>/.ai-collab/state.json) · 없으면 승인 0 (fail-closed) ·
+      evidence_sha = 승인된 커밋(실제 커밋일 때) 우선.
+    outcomes_of(eid)·commit_exists(sha)·approvals(목록) = 시험 주입. 반환 {'seen','added','updated','promoted','demoted','invalidated',
     'unchanged','manual_kept','excluded','verified','evidence','candidate'}."""
     cm = _tier_mod()
     isc = commit_exists or _git_commit
+    if approvals is None:
+        try:
+            approvals = cm.independent_approvals(Path(orca_db).resolve().parents[2] / ".ai-collab" / "state.json")
+        except IndexError:
+            approvals = []
     out = dict.fromkeys(("seen", "added", "updated", "promoted", "demoted", "invalidated", "unchanged", "manual_kept",
                          "excluded", "verified", "evidence", "candidate"), 0)
     src = sqlite3.connect(f"file:{Path(orca_db).as_posix()}?mode=ro", uri=True, timeout=5)
@@ -356,7 +364,7 @@ def ingest_problem_solutions(c: sqlite3.Connection, orca_db: Path, outcomes_of=N
                 out["seen"] += 1
                 ref = f"orca:problem_solutions:{pid}"
                 seen_refs.add(ref)
-                kw = {"eid": pid, "origin_session": sess}
+                kw = {"eid": pid, "origin_session": sess, "approvals": approvals}
                 if outcomes_of is not None:
                     kw["outcomes"] = outcomes_of(pid)
                 tier = cm.experience_tier(ver, problem, solution, files or "", cmds or "", applied or 0, etype, **kw)
@@ -377,7 +385,11 @@ def ingest_problem_solutions(c: sqlite3.Connection, orca_db: Path, outcomes_of=N
                 after = f"outcome:{pid}:{fp}" if verified else None
                 sha = None
                 if verified:
-                    for m in _SHA_RX.finditer(f"{solution or ''} {cmds or ''}"):
+                    ap = cm.experience_approval(solution, files or "", cmds or "",
+                                                kw["outcomes"] if "outcomes" in kw else cm.experience_outcomes(pid), approvals)
+                    if ap and isc(ap["evidence_sha"]):
+                        sha = ap["evidence_sha"]             # 출처 SHA = 독립 검토자가 대조한 커밋
+                    for m in ([] if sha else _SHA_RX.finditer(f"{solution or ''} {cmds or ''}")):
                         if isc(m.group(0)):
                             sha = m.group(0)
                             break
@@ -1279,17 +1291,28 @@ def _sync_record(op: str, res: dict) -> None:
 
 def _remote_fresh(repo: Path, remote: str = "origin") -> tuple:
     """받은 지식이 «최신» 인가 = 원격 기본 브랜치를 지금 조회했고 그 커밋이 이 저장소 HEAD 에 들어 있음 (pull 완료).
-    조회 실패·원격 브랜치 모름·HEAD 가 뒤처짐 = (False, 사유) — 최신을 추정하지 않는다 (42bff423 판정)."""
+    조회 실패·원격 브랜치 모름·HEAD 가 뒤처짐 = (False, 사유) — 최신을 추정하지 않는다 (42bff423 판정).
+    네트워크 git(fetch/ls-remote)는 R375 02e1 나무 죽이기 헬퍼로 timeout 처리."""
     import subprocess
+    if str(_LIB) not in sys.path:
+        sys.path.insert(0, str(_LIB))
+    from runner import run_tree
     kw = dict(capture_output=True, text=True, timeout=60, creationflags=0x08000000 if os.name == "nt" else 0)
     why = _approved_remote(Path(repo), remote, "")      # 72fb626b 판정: 승인 원격(ORCH_KNOWLEDGE_REMOTE_URL)과 일치할 때만 조회
     if why:
         return False, f"승인 원격 확인 실패: {why}"
     try:
-        if subprocess.run(["git", "-C", str(repo), "fetch", "-q", remote], **kw).returncode != 0:
+        try:
+            fetch_r = run_tree(["git", "-C", str(repo), "fetch", "-q", remote], timeout=60)
+        except subprocess.TimeoutExpired:
+            return False, "원격 조회 실패 (fetch timeout)"
+        if fetch_r.returncode != 0:
             return False, "원격 조회 실패 (fetch)"
         # 72fb626b 판정: 원격 기본 브랜치를 로컬 브랜치로 추정하지 않는다 — 원격에 직접 물어(ls-remote --symref) 확인 · 실패 = 최신 아님
-        sym = subprocess.run(["git", "-C", str(repo), "ls-remote", "--symref", remote, "HEAD"], **kw)
+        try:
+            sym = run_tree(["git", "-C", str(repo), "ls-remote", "--symref", remote, "HEAD"], timeout=60)
+        except subprocess.TimeoutExpired:
+            return False, "원격 기본 브랜치 확인 불가 (ls-remote timeout)"
         m = re.search(r"^ref:\s+refs/heads/(\S+)\s+HEAD", sym.stdout or "", re.M) if sym.returncode == 0 else None
         if not m:
             return False, "원격 기본 브랜치 확인 불가 (ls-remote --symref)"

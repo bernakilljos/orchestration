@@ -58,7 +58,7 @@ const parseAnsi = (s: string): Seg[] => {
   return out.map(x => ({ ...x, text: x.text.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '') })).filter(x => x.text)
 }
 
-type BandLines = { ts: number; sid?: string; sub: string[]; fast?: string; hw?: string; push?: string }
+type BandLines = { ts: number; sid?: string; sub: string[]; fast?: string; hw?: string; llm?: string; push?: string }
 
 // /context 항목 이름 → 한국어 (표시용 · 표에 없는 이름은 원래 이름 그대로 · 판정은 kind 로만)
 const KO_CAT: Record<string, string> = {
@@ -85,6 +85,41 @@ const fmtReset = (iso: string | undefined, now: Date) => {
   const clock = `${hr}:${two(d.getMinutes())}${d.getHours() < 12 ? 'am' : 'pm'}`
   const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()
   return sameDay ? clock : `${d.getMonth() + 1}/${d.getDate()} ${clock}`
+}
+
+// 서브 등급 정본 (상태줄 statusline_context._GRADES 와 같은 표 · 모델 기준 · 모름·상속 = 상)
+const _subGrade = (model?: string): '특' | '상' | '중' | '하' => {
+  const m = String(model || 'inherit').toLowerCase()
+  return /fable|mythos/.test(m) ? '특' : /opus|inherit/.test(m) ? '상' : /sonnet/.test(m) ? '중' : /haiku/.test(m) ? '하' : '상'
+}
+const _GRADE_MARK: Record<string, string> = { 특: '🔴', 상: '🟣', 중: '🔵', 하: '🟢' }
+
+// 유휴 시간 동적 압축 (2026-12-14 사용자 «회귀 때 자동 compact» → «동적으로 · 개발할 땐 개발, 기다릴 땐 정리» · R792·R796·R799 연결)
+//   판단·보존·측정 정본 = .claude/scripts/compact-policy.py (정책 sandbox-policy.json context_compaction) · 여기는 지표 수집과 공식 압축 호출만
+let compactBusy = false
+let lastAutoAt = 0
+const ctxSamples: number[] = []          // 메인 턴 끝마다 사용률 (증가 속도)
+const turnMs: number[] = []              // 메인 턴 응답 시간 (압축 전후 지연 비교)
+let afterCompact: Record<string, unknown> | null = null
+const COMPACT_DELAY_MS = 1500
+
+const growthPerTurn = (xs: number[]): number | null => {
+  const d: number[] = []
+  for (let i = Math.max(1, xs.length - 5); i < xs.length; i++) if (xs[i] >= xs[i - 1]) d.push(xs[i] - xs[i - 1])
+  return d.length ? d.reduce((x, y) => x + y, 0) / d.length : null
+}
+
+const policyRun = async ($: any, root: string, cmd: string, payload: unknown): Promise<any> => {
+  const res = await $.process.run(
+    ['python', '-X', 'utf8', `${root}/.claude/scripts/compact-policy.py`, cmd, '--json', JSON.stringify(payload)],
+    { cwd: root, timeoutMs: 60_000 },
+  )
+  if (res.exitCode !== 0) return null
+  try {
+    return JSON.parse(String(res.stdout || '').trim() || 'null')
+  } catch {
+    return null
+  }
 }
 
 export const register: Register = on => {
@@ -116,6 +151,90 @@ export const register: Register = on => {
   on('session.measure', async ($, e, next) => {
     await update($, tick, n => n + 1)
     return next(e)
+  })
+
+  // 유휴 시간 동적 압축: 메인 턴이 정상 종료(= 할 독립 작업이 없어 멈춤) · 회귀 게이트·백그라운드 에이전트 결과 대기 중일 때만
+  //   compact-policy.py decide 가 사용률·대화 비중·증가 속도·캐시·예상 후속 턴·비용으로 판단 → 압축이면 보존(state/compact-handoff.json) 뒤
+  //   공식 $.session.compact (/compact 와 같은 호출 · 턴 사이에서만 · 턴이 다시 시작되면 거절 = 다음 턴 끝에 재판단) → 전후 측정 기록
+  on('turn.complete', async ($, e, next) => {
+    const r = await next(e)
+    if (e.agentId || e.reason !== 'answer') return r
+    const work = (async () => {
+      let mine = false
+      try {
+        const root = await $.session.root()
+        if (afterCompact) {   // 압축 뒤 첫 턴 = 응답 지연 비교
+          const prev = turnMs.length ? Math.round(turnMs.reduce((x, y) => x + y, 0) / turnMs.length) : null
+          await policyRun($, root, 'record', { ...afterCompact, kind: 'after_turn', duration_ms: e.durationMs, before_avg_ms: prev })
+          afterCompact = null
+          turnMs.length = 0
+        }
+        turnMs.push(e.durationMs)
+        if (turnMs.length > 10) turnMs.shift()
+        if (compactBusy) return
+        compactBusy = mine = true
+        const u = await $.session.usage({ breakdown: 'summary' })
+        const pct = u.context.percent
+        if (typeof pct === 'number') {
+          ctxSamples.push(pct)
+          if (ctxSamples.length > 10) ctxSamples.shift()
+        }
+        const cats = (u.context.breakdown?.categories ?? []).filter(c => c.kind === 'used' && c.tokens > 0)
+        const total = cats.reduce((x, c) => x + c.tokens, 0)
+        const msg = cats.find(c => c.name === 'Messages')
+        const life = read($, cacheLife)
+        const now = await $.clock.now()
+        const agents = (await $.agent.list())
+          .filter(a => a.status === 'running' && !a.parentId && a.type !== 'main')
+          .map(a => ({ id: a.id, name: a.name ?? '', type: a.type, description: String(a.description || '').slice(0, 80) }))
+        const metrics = {
+          sid: await $.session.id(), pct, tokens: u.context.tokens, msg_share: total > 0 && msg ? msg.tokens / total : null,
+          growth_pct_per_turn: growthPerTurn(ctxSamples), cache_left_ms: life ? Math.max(0, life.lastAt + life.ttlMs - now) : 0,
+          agents, last_auto_at: lastAutoAt / 1000,
+        }
+        const d = await policyRun($, root, 'decide', metrics)
+        if (!d || !d.compact) return
+        await $.clock.sleep(COMPACT_DELAY_MS)
+        const t0 = await $.clock.now()
+        const res: any = await $.session.compact({ instructions: d.instructions })
+        const t1 = await $.clock.now()
+        lastAutoAt = t1
+        const after = await $.session.usage()
+        const summary = (res?.messages ?? []).map((m: any) => JSON.stringify(m?.content ?? m)).join('\n')
+        afterCompact = {
+          kind: 'compact', sid: metrics.sid, reasons: d.reasons, skip: res?.skip ?? null,
+          pct_before: pct, tokens_before: res?.tokensBefore ?? u.context.tokens, pct_after: after.context.percent,
+          tokens_after: res?.tokensAfter ?? after.context.tokens, compact_usage: res?.usage ?? null, compact_ms: t1 - t0,
+          keep_ids: d.keep_ids ?? [],
+        }
+        await policyRun($, root, 'record', { ...afterCompact, summary_text: summary })
+        ctxSamples.length = 0
+        $.ui.toast(`대기 중 자동 압축 — ${Math.round(Number(pct))}% → ${Math.round(Number(after.context.percent ?? 0))}%`)
+      } catch {
+        // 턴 진행 중 거절·조회 실패 = 다음 메인 턴 끝에 다시 판단
+      } finally {
+        if (mine) compactBusy = false
+      }
+    })()
+    $.session.waitUntil(work, { label: 'auto-compact-idle' })
+    return r
+  })
+
+  // 2026-12-14 사용자 «🤖️ 서브 색깔도 자주색으로 · 통일성이 없어서 헷갈려 · mods 색상은 그대로 · 맨 아래 · 멀티도»:
+  //   입력창 아래 에이전트 목록(AgentRow)의 서브(local_agent)·멀티 팀원(in_process_teammate) 줄을 띠 «서브»·«멀티» 라벨과 같은 색(C.magenta)으로 ·
+  //   내용은 엔진 줄과 같게 «종류(이름)  설명» · 엔진이 이미 숨긴 줄·빈 body 는 건드리지 않음 · 띠 색은 그대로
+  on('ui.render', { component: 'AgentRow' }, async ($, e, next) => {
+    const pr = e.props as any
+    if (pr.isHidden || pr.body === '' || (pr.kind !== 'local_agent' && pr.kind !== 'in_process_teammate')) return next(e)
+    const { Text } = $.ui.resolve(e)
+    const head = pr.kind === 'in_process_teammate' ? (pr.name || pr.type || '') : (pr.type || pr.name || '')
+    const words = pr.label || pr.description || ''
+    // 12-14 사용자 «앞에 (상) 이렇게만»: 띠 서브 줄 🟣상 과 같은 등급 — 정본 statusline_context._GRADES (모델: fable·mythos 특 · opus·상속 상 · sonnet 중 · haiku 하 · 모름 = 상속 = 상)
+    const grade = _subGrade(pr.model)
+    return (
+      // 12-14 사용자 «서브 하 3개면 아래 색깔도 녹색»: 색 = 등급 색 (띠·상태줄과 같은 체계 · 특 빨강 · 상 자주 · 중 청록 · 하 녹색)
+      <Text color={({ 특: C.red, 상: C.magenta, 중: C.label, 하: C.green } as Record<string, string>)[grade]}>({grade}) {head}{words ? `  ${words}` : ''}</Text>
+    )
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
@@ -214,12 +333,20 @@ export const register: Register = on => {
         {body}
       </Text>
     )
-    const subLines: string[] = !subsRun.length
+    // 12-14 사용자 «아래랑 위 서브랑 숫자가 안 맞아»: 종전 첫 줄 = 상태줄 기록(active-agents.json) — 하위 에이전트가 띄운 에이전트가 섞이고
+    //   Opus 지정 2개가 빠져 «상×1 하×2» (아래 엔진 목록은 상×2 하×1). 첫 줄을 아래 목록과 같은 정본($.agent.list · 최상위 서브만)으로 계산 ·
+    //   등급 = AgentRow 와 같은 _subGrade (모델 · 지정 없음 = 엔진이 준 model) · 형식은 종전 그대로 «실행 N · 🟣상×a 🟢하×b · 최장 … · 정상|주의 10분+ · 상세 /tasks»
+    const top = subsRun.filter(a => !a.parentId)
+    const longest = [...top].sort((a, b) => (a.startTime || 0) - (b.startTime || 0))[0]
+    const counts = (['특', '상', '중', '하'] as const)
+      .map(g => [g, top.filter(a => _subGrade(a.model) === g).length] as const).filter(([, n]) => n > 0)
+    const runSec = longest && longest.startTime ? Math.max(0, Math.floor((now.getTime() - longest.startTime) / 1000)) : 0
+    const runTxt = runSec >= 60 ? `${Math.floor(runSec / 60)}m${String(runSec % 60).padStart(2, '0')}s` : `${runSec}s`
+    const subLines: string[] = !top.length
       ? ['실행 중 없음']
-      : (band && ageSec < 60 && band.sub.length && !(band.sub[0] ?? '').includes('실행 중 없음'))
-        ? band.sub
-        : [`실행 ${subsRun.length} · ` + subsRun.slice(0, 4).map(a => a.description || a.name || a.type).join(', ')
-           + (subsRun.length > 4 ? ` 외 ${subsRun.length - 4}` : '')]
+      : [`실행 ${top.length} · ` + counts.map(([g, n]) => `${_GRADE_MARK[g]}${g}×${n}`).join(' ')
+         + ` · 최장 ${String(longest?.description || longest?.name || longest?.type || '').replace(/^\S*[특상중하]\s/u, '').slice(0, 16)} ${runTxt}`
+         + (runSec >= 600 ? ' · \x1b[33m주의 10분+\x1b[0m' : ' · \x1b[32m정상\x1b[0m') + ' · 상세 /tasks']
     // 멀티 = Agent Teams 팀원 ($.agent.list() 의 in_process_teammate) — 상태별 개수 + 이름
     let multiEl: JSX.Element
     try {
@@ -317,7 +444,13 @@ export const register: Register = on => {
       </Text>
     )
     const projRow = row('📁️', '프로젝트', C.label, projBody, 'proj')
-    const hwRow = hwBody && hwOwnRow ? [row('💻️', '하드웨어', C.label, hwBody, 'hw')] : []
+    // 2026-12-08 사용자 허락 (R375 LOCAL-LLM-MODS-COMPACT) «프로젝트 바로 아래 Local LLM 한 줄» — 12-10 하드웨어가 프로젝트 아래로 내려와
+    //   하드웨어 바로 아래 · 값·판정은 상태줄(statusline_context._band_llm → repair_sandbox.local_llm_status) · 여기는 그리기만 ·
+    //   하드웨어가 자기 줄일 때만(칸이 모자라면 생략 — 기존 줄을 밀어내지 않음) · 값 없으면 줄 없음
+    const hwRow = hwBody && hwOwnRow
+      ? [row('💻️', '하드웨어', C.label, hwBody, 'hw'),
+         ...(band && band.llm && cap >= (teamN0 === 0 ? 5 : 6) ? [row('🧩️', 'LocalLLM', C.label, segs(band.llm), 'llm')] : [])]
+      : []
     if (!Number.isFinite(cap) || cap <= 0) return next(e)
     // 칸이 모자라고 팀원이 없으면 비어 있는 멀티 자리에 프로젝트(·하드웨어) 줄 (팀원이 있으면 멀티 먼저)
     const tail = teamN0 === 0 && cap < 4 + hwRow.length ? [projRow, ...hwRow, multiRow] : [multiRow, projRow, ...hwRow]

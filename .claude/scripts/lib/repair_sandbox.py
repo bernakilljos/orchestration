@@ -403,6 +403,8 @@ def worker_cap(model: str, cm: Optional[dict] = None, pol: Optional[dict] = None
         conf = int((json.loads(Path(p).read_text(encoding="utf-8")).get("workers") or {}).get(model))
     except Exception:  # noqa: BLE001
         conf = None
+    if cm is None:                       # R375 ce4fcf09: 실제 워커 수 결정 = RAM 표 + CPU 여유 (측정 실패 = UNKNOWN 보수적)
+        cm = dict(commit_memory(), cpu_percent=cpu_load())
     ram = agent_counts_by_memory("multiagent", cm, pol)
     lim = ram["max"] if ram.get("measured") else 1
     n = lim if conf is None else max(0, min(conf, lim))
@@ -455,12 +457,182 @@ def agent_counts_by_memory(kind: str = "multiagent", cm: Optional[dict] = None, 
         lo = min(max(1, int(lo0 * scale)), cores)
         hi = min(max(lo, int(hi0 * scale)), cores)
     edge = f"≤{band['le']}%" if band.get("le") is not None else (f"<{band['lt']}%" if band.get("lt") is not None else "그 이상")
+    cpu_note, cpu = "", None
+    if "cpu_percent" in cm and hi > 0:   # R375 ce4fcf09: CPU 축 (cm 에 측정값이 실려 올 때만 · 없으면 종전 RAM 표만)
+        cpu = cpu_cap(cm.get("cpu_percent"), cores, pol)
+        if cpu["state"] == "unknown":    # 미측정 = UNKNOWN → 보수적 admission (구간 최소값)
+            hi = lo
+        else:
+            hi = max(1, min(hi, cpu["cap"]))   # CPU 가 꽉 차도 1개는 유지 (기아 방지 · RAM 0 구간은 위에서 0 유지)
+            lo = min(lo, hi)
+        cpu_note = f" · CPU {cpu['reason']} → 최대 {hi}"
     out.update({"measured": True, "min": lo, "recommended": (lo + hi) // 2, "max": hi, "phys_percent": pct,
-                "phys_total_gb": total, "scale": round(scale, 2), "band": edge, "base": [lo0, hi0],
+                "phys_total_gb": total, "scale": round(scale, 2), "band": edge, "base": [lo0, hi0], "cpu": cpu,
                 "reason": f"물리 RAM {pct}% (총 {total}GB · 배수 {scale:.2f}) · 구간 {edge} 기준 {lo0}~{hi0} → {lo}~{hi}"
-                          + (" · 신규 실행 대기" if hi == 0 else "")})
+                          + cpu_note + (" · 신규 실행 대기" if hi == 0 else "")})
     return out
 
+
+def cpu_load(interval: float = 0.3) -> Optional[float]:
+    """현재 전체 CPU 부하 % (psutil · interval 초 표본) · 측정 불가·비정상 = None (0 으로 채우지 않음)."""
+    import math
+    try:
+        import psutil as _ps
+        v = float(_ps.cpu_percent(interval=interval))
+    except Exception:  # noqa: BLE001
+        return None
+    return v if math.isfinite(v) and 0.0 <= v <= 100.0 else None
+
+
+def cpu_cap(load, cores: int, pol: Optional[dict] = None) -> dict:
+    """R375 ce4fcf09: CPU 여유로 정한 동시 실행 상한 = 논리 코어 × (목표 − 현재 부하)% (목표 = 정책 gate_cpu_target_pct · 회귀 일꾼과 같은 정본).
+    부하·목표가 없거나 비정상(NaN·범위 밖·형식 오류) = state unknown (호출부가 보수적으로 처리)."""
+    import math
+    pol = _policy() if pol is None else pol
+    try:
+        ld = float(load)
+        tg = float((pol or {}).get("gate_cpu_target_pct", 80))
+        if not (math.isfinite(ld) and 0 <= ld <= 100 and math.isfinite(tg) and 0 < tg <= 100):
+            raise ValueError
+    except (TypeError, ValueError, OverflowError):
+        return {"state": "unknown", "cap": None, "load": load, "reason": f"부하 [UNKNOWN 미측정]({load!r}) → 보수적 최소값"}
+    cap = int(max(1, cores) * max(0.0, tg - ld) / 100)
+    return {"state": "measured", "cap": cap, "load": ld, "target": tg,
+            "reason": f"부하 {ld:.0f}% · 목표 {tg:g}% · 코어 {cores} → 여유 상한 {cap}"}
+
+
+def local_llm_models(pol: Optional[dict] = None, home: Optional[Path] = None, env: Optional[dict] = None) -> dict:
+    """설치된 로컬 LLM 모델 발견 (다운로드·실행 없이 메타데이터만 · R375 LOCAL-LLM-CAPABILITY «메타데이터 진단 우선»).
+    Ollama: <OLLAMA_MODELS 또는 ~/.ollama/models>/manifests/**/<tag> 의 model 층 크기 + config blob 의 model_type(예 «8.0B»)·file_type.
+    gguf: 정책 local_llm.gguf_dirs 아래 *.gguf (파일 크기 · 이름의 «7B» 같은 표기로 매개변수 수 · 없으면 None).
+    → {"models": [{"name","params_b","size_gb","quant","source"}], "status": ok|none|unknown, "reason"}"""
+    import re
+    pol = _policy() if pol is None else pol
+    cfg = pol.get("local_llm") or {}
+    env = os.environ if env is None else env
+    home = Path.home() if home is None else home
+    out, bad = [], []
+
+    def pb(txt):
+        m = re.search(r"(\d+(?:\.\d+)?)\s*[bB](?![a-zA-Z])", str(txt or ""))
+        return float(m.group(1)) if m else None
+    root = Path(env.get("OLLAMA_MODELS") or (home / ".ollama" / "models"))
+    man = root / "manifests"
+    try:
+        files = [f for f in man.rglob("*") if f.is_file()] if man.is_dir() else []
+    except OSError as e:
+        files, _ = [], bad.append(f"Ollama 목록 읽기 실패({type(e).__name__})")
+    for f in files:
+        try:
+            m = json.loads(f.read_text(encoding="utf-8"))
+            lay = [x for x in m.get("layers") or [] if str(x.get("mediaType", "")).endswith(".model")]
+            size = sum(int(x.get("size") or 0) for x in lay)
+            conf = {}
+            dg = str((m.get("config") or {}).get("digest") or "").replace(":", "-")
+            if dg and (root / "blobs" / dg).is_file():
+                conf = json.loads((root / "blobs" / dg).read_text(encoding="utf-8"))
+            rel = f.relative_to(man).parts
+            out.append({"name": f"{rel[-2]}:{rel[-1]}" if len(rel) >= 2 else f.name, "params_b": pb(conf.get("model_type")),
+                        "size_gb": round(size / 2 ** 30, 2) if size else None, "quant": conf.get("file_type"), "source": "ollama"})
+        except (OSError, ValueError, TypeError, AttributeError) as e:
+            bad.append(f"{f.name} 해석 실패({type(e).__name__})")
+    for d0 in cfg.get("gguf_dirs") or []:
+        d1 = Path(str(d0).replace("~", str(home), 1)) if str(d0).startswith("~") else Path(str(d0))
+        try:
+            for g in (d1.rglob("*.gguf") if d1.is_dir() else []):
+                out.append({"name": g.stem, "params_b": pb(g.stem), "size_gb": round(g.stat().st_size / 2 ** 30, 2),
+                            "quant": None, "source": "gguf"})
+        except OSError as e:
+            bad.append(f"{d1.name} 읽기 실패({type(e).__name__})")
+    st = "ok" if out else ("unknown" if bad else "none")
+    return {"models": out, "status": st, "reason": " · ".join(bad) or f"모델 {len(out)}개"}
+
+
+def local_llm_status(pol: Optional[dict] = None, cm: Optional[dict] = None, gpu: Optional[dict] = None,
+                     models: Optional[dict] = None, running: Optional[bool] = None) -> dict:
+    """MODS «Local LLM» 한 줄 판정 (R375 LOCAL-LLM-MODS-COMPACT · 2026-12-08 사용자 허락).
+    등급(정책 display_tiers_b)마다 필요 메모리 = 설치된 같은 등급 모델의 실제 크기(±tier_match_ratio) 또는 [추정] 매개변수×est_gb_per_b_param
+    + est_overhead_gb. 비교 대상 = 물리 RAM + GPU 가용 VRAM:
+      ✓ 지금 병행 가능 (현재 여유 − min_phys_free_gb 안) · △ 조건부 (PC 총량엔 들어가나 지금 부하로는 X · 단독 실행 시) ·
+      ✕ 불가 (총량 초과) · ? UNKNOWN (메모리 측정 실패 · 정책 형식 오류).
+    GPU 미측정은 0 으로 보고 «GPU 미측정» 을 사유에 남김 (보수적 · 확정 가능으로 올리지 않음)."""
+    import math
+    pol = _policy() if pol is None else pol
+    cfg = pol.get("local_llm") or {}
+    cm = commit_memory() if cm is None else (cm or {})
+    gpu = gpu_status() if gpu is None else (gpu or {})
+    models = local_llm_models(pol) if models is None else (models or {})
+    if running is None:
+        try:
+            import psutil
+            running = any((p.info.get("name") or "").lower().startswith("ollama") for p in psutil.process_iter(["name"]))
+        except Exception:  # noqa: BLE001
+            running = None
+    mode = str(cfg.get("mode") or "off").lower()
+    out = {"tiers": [], "mode": mode, "running": running, "models": models.get("models") or [], "models_status": models.get("status"),
+           "notes": []}
+    try:
+        tiers = [float(x) for x in cfg["display_tiers_b"]]
+        per_b, ovh = float(cfg["est_gb_per_b_param"]), float(cfg["est_overhead_gb"])
+        ratio = float(cfg.get("tier_match_ratio", 0.25))
+        if not (tiers and all(math.isfinite(x) and x > 0 for x in tiers) and math.isfinite(per_b) and per_b > 0
+                and math.isfinite(ovh) and ovh >= 0 and 0 <= ratio < 1):
+            raise ValueError
+    except (KeyError, TypeError, ValueError):
+        out["notes"].append("정책 local_llm 형식 오류 → 전부 UNKNOWN")
+        out["tiers"] = [{"b": None, "mark": "?", "why": "정책 오류"}]
+        return out
+    try:
+        total = float(cm["phys_total_gb"])
+        free = float(cm["phys_free_gb"])
+        if not (math.isfinite(total) and math.isfinite(free) and total > 0 and 0 <= free <= total):
+            raise ValueError
+    except (KeyError, TypeError, ValueError):
+        total = free = None
+        out["notes"].append("물리 RAM 측정 실패")
+    vt = vf = 0.0
+    if gpu.get("status") == "ok":
+        for dv in gpu.get("devices") or []:
+            if dv.get("shared_memory"):
+                continue                          # 통합 GPU = RAM 공유 → 중복 계산 X
+            try:
+                vt += float(dv.get("total_mb") or 0) / 1024
+                vf += float(dv.get("free_mb") if dv.get("free_mb") is not None else 0) / 1024
+            except (TypeError, ValueError):
+                pass
+    elif gpu.get("status") == "unknown":
+        out["notes"].append("GPU 미측정(0 으로 계산)")
+    keep = float(pol.get("min_phys_free_gb", 0) or 0)
+    for b in tiers:
+        inst = [m for m in out["models"] if m.get("params_b") and m.get("size_gb") and abs(m["params_b"] - b) <= b * ratio]
+        if inst:
+            need, basis = min(m["size_gb"] for m in inst) + ovh, "설치 모델 실측 크기"
+        else:
+            need, basis = b * per_b + ovh, "[추정]"
+        if total is None:
+            mark = "?"
+        elif need <= max(0.0, free - keep) + vf:
+            mark = "✓"
+        elif need <= max(0.0, total - keep) + vt:
+            mark = "△"
+        else:
+            mark = "✕"
+        out["tiers"].append({"b": b, "mark": mark, "need_gb": round(need, 1), "basis": basis, "installed": bool(inst)})
+    out["avail_gb"] = None if free is None else round(max(0.0, free - keep) + vf, 1)
+    out["cap_gb"] = None if total is None else round(max(0.0, total - keep) + vt, 1)
+    return out
+
+
+def local_llm_line(st: dict) -> str:
+    """MODS 한 줄 본문 «7B ✓ · 14B △ · 32B ✕ │ 끔 · 미설치» (한글 · 상세 근거는 agent-counts 의 llm)."""
+    def b(x):
+        return "?" if x is None else ("%g" % x)
+    tiers = " · ".join(f"{b(t['b'])}B {t['mark']}" if t.get("b") is not None else t["mark"] for t in st.get("tiers") or [])
+    mode = {"off": "끔", "auto": "자동"}.get(st.get("mode"), str(st.get("mode")))
+    n = len(st.get("models") or [])
+    inst = (f"설치 {n}" if n else ("설치 확인 불가" if st.get("models_status") == "unknown" else "미설치"))
+    run = "실행 중" if st.get("running") else ("대기" if n else "")
+    return f"{tiers} │ {mode} · {inst}" + (f" · {run}" if run else "")
 
 def _volume_key(p: Path) -> str:
     """경로가 속한 볼륨 식별 — Windows = mount point (GetVolumePathNameW) · POSIX = st_dev · unknown."""
@@ -1729,10 +1901,11 @@ def main(argv):
         print(r["reason"], file=sys.stderr)
         return 0
     if cmd == "agent-counts":   # 12-11: 지금 띄워도 되는 서브에이전트·멀티에이전트 수 (사용자 RAM 표)
-        cm = commit_memory()
+        cm = dict(commit_memory(), cpu_percent=cpu_load())   # R375 ce4fcf09: CPU 축 포함 (측정 실패 = None → UNKNOWN 보수적)
         out = {k: agent_counts_by_memory(k, cm) for k in ("subagent", "multiagent")}
         out["volumes"] = volume_guard()   # 7d3f2f6a: 쓰기 볼륨 여유 — write_ok False = 그 볼륨 쓰기 작업·대형 시험 보류 (읽기 전용은 계속) · None = 확인 불가
         out["gpu"] = gpu_status()   # R375 2026-12-14: GPU 상태 탐지
+        out["llm"] = local_llm_status(cm=cm, gpu=out["gpu"])   # R375 LOCAL-LLM: MODS 한 줄의 상세 근거 (등급별 필요량·근거·설치 모델)
         print(json.dumps(out, ensure_ascii=False, indent=2))
         return 0
     if cmd == "list":

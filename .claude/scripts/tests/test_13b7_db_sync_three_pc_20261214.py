@@ -249,7 +249,11 @@ def test_72fb_verified_solution_artifact_flows_and_sensitive_blocked(pcs, monkey
     cm = m._tier_mod()
     fps = {cm.content_fingerprint(s[3], s[4], s[5]) for s in (good, bad)}
     monkeypatch.setattr(cm, "experience_outcomes", lambda eid, path=None: [
-        {"fingerprint": fp, "result": "success", "session_id": "sess-OTHER", "evidence": "재사용 성공"} for fp in fps])
+        {"fingerprint": fp, "result": "success", "session_id": "sess-OTHER", "evidence": f"재사용 성공 {kit_sha}"} for fp in fps])
+    (A["repo"] / ".ai-collab").mkdir(exist_ok=True)                     # 8785: 검증 = 독립 검토자 승인 커밋에 묶인 해결책만
+    (A["repo"] / ".ai-collab" / "state.json").write_text(json.dumps({
+        "review_items_done": {"k8785": {"rid": "R1"}},
+        "review_approvals": [{"rid": "R1", "key": "k8785", "evidence_sha": kit_sha.lower(), "gen": 0}]}), encoding="utf-8")
     monkeypatch.setenv("ORCH_IMPROVEMENT_DB", str(A["db"]))
     monkeypatch.setenv("ORCH_KNOWLEDGE_REMOTE_URL", str(A["remote"]))
     assert m._sync_cli("export", A["repo"]) == 0
@@ -278,11 +282,12 @@ def test_72fb_ingest_error_is_top_level_failure(pcs):
 def test_331d_fetch_then_remote_moves_is_not_latest(pcs, monkeypatch):
     """331d576a-11: fetch 직후 다른 PC 가 push (경합) — ls-remote 원격 HEAD SHA ≠ 추적 ref SHA 면 latest False.
     실제 경합 재현: fetch 는 그대로 두고, fetch 가 끝난 뒤 A 가 push 하도록 subprocess.run 의 fetch 직후에 끼워 넣는다."""
-    import subprocess as sp
+    # 12-14 02e1: fetch·ls-remote 는 runner.run_tree(시간 초과 시 프로세스 트리째 종료) 경유 — 경합 주입도 그 지점에
+    import runner
     A, B = pcs["A"], pcs["B"]
     monkeypatch.setenv("ORCH_KNOWLEDGE_REMOTE_URL", str(B["remote"]))
     assert m._remote_fresh(B["repo"]) == (True, "")
-    real = sp.run
+    real = runner.run_tree
 
     def run(args, *a, **k):
         r = real(args, *a, **k)
@@ -292,6 +297,6 @@ def test_331d_fetch_then_remote_moves_is_not_latest(pcs, monkeypatch):
             _g("commit", "-q", "-m", "race", cwd=A["repo"])
             _g("push", "-q", "origin", "main", cwd=A["repo"])
         return r
-    monkeypatch.setattr(sp, "run", run)
+    monkeypatch.setattr(runner, "run_tree", run)
     ok, why = m._remote_fresh(B["repo"])
     assert ok is False and "조회 뒤 원격 변경" in why

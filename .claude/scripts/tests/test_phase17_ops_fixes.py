@@ -2529,15 +2529,18 @@ def test_r375_quick_tests_timeout_kills_grandchildren(tmp_path, monkeypatch):
     (tmp_path / "tools").mkdir()
     (tmp_path / "tools" / "run_quick_tests.py").write_text(
         "import subprocess, sys, time\n"
-        "subprocess.Popen([sys.executable, '-c', 'import time,sys; time.sleep(4); open(sys.argv[1],\"w\").write(\"x\")', %r])\n"
+        "subprocess.Popen([sys.executable, '-c', 'import time,sys; time.sleep(9); open(sys.argv[1],\"w\").write(\"x\")', %r])\n"
         "time.sleep(30)\n" % str(marker), encoding="utf-8")
     (tmp_path / "tools" / "x.py").write_text("x = 1\n", encoding="utf-8")
     monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(tmp_path))
-    monkeypatch.setenv("QUICK_TESTS_TIMEOUT_SEC", "1.5")
+    # 12-14 게이트 8f874bbb: 전체 실행 부하에서 1.5초 안에 손자 생성이 끝나지 않아 종료와 생성이 겹침(경합) → 시간 초과 4초 ·
+    # 손자 9초 뒤 표시 · 시작부터 11초까지 기다림 (검사 내용 동일: 시간 초과 때 손자까지 종료)
+    monkeypatch.setenv("QUICK_TESTS_TIMEOUT_SEC", "4")
     raw = json.dumps({"tool_input": {"file_path": os.path.join("tools", "x.py")}})
+    t0 = _t.monotonic()
     res = pw.run(types.SimpleNamespace(raw=raw, raw_bytes=raw.encode("utf-8")))
     assert "시간 초과" in json.loads(res.out)["systemMessage"]
-    _t.sleep(5)
+    _t.sleep(max(0.0, 11 - (_t.monotonic() - t0)))
     assert not marker.exists()                                               # 손자도 종료됨
 
 

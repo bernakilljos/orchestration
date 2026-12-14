@@ -40,20 +40,25 @@ def _clean_env(base: dict | None = None) -> dict:
     return env
 
 
-def _git(cwd: Path, *args: str, timeout: int = 600, isolated: bool = False) -> str | None:
+def _git(cwd: Path, *args: str, timeout: int = 600, isolated: bool = False, env_extra: dict | None = None) -> str | None:
+    env = _clean_env() if isolated else None
+    if env_extra:
+        env = {**(env if env is not None else os.environ), **env_extra}
     try:
         r = subprocess.run(["git", *args], cwd=str(cwd), capture_output=True, text=True, encoding="utf-8",
-                           errors="replace", timeout=timeout, stdin=subprocess.DEVNULL, env=_clean_env() if isolated else None,
+                           errors="replace", timeout=timeout, stdin=subprocess.DEVNULL, env=env,
                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except (OSError, subprocess.SubprocessError):
         return None
     return r.stdout if r.returncode == 0 else None
 
 
-def worktree_path(repo: Path) -> Path:
-    """저장소마다 고정된 격리 폴더 (사용자명·경로 하드코딩 없음 · 임시 폴더 기준)."""
+def worktree_path(repo: Path, tree: str | None = None) -> Path:
+    """저장소마다 고정된 격리 폴더 (사용자명·경로 하드코딩 없음 · 임시 폴더 기준).
+    tree 를 주면 스냅샷 전용 폴더 (<기본 폴더>-<트리 12자> · 12-14 병렬 게이트) — 기본 폴더(단일 게이트)는 건드리지 않음."""
     tag = hashlib.sha256(str(repo.resolve()).lower().encode("utf-8")).hexdigest()[:10]
-    return Path(os.environ.get("ORCH_GATE_WORKTREE") or Path(tempfile.gettempdir()) / f"orch-gate-{tag}")
+    base = str(os.environ.get("ORCH_GATE_WORKTREE") or Path(tempfile.gettempdir()) / f"orch-gate-{tag}")
+    return Path(f"{base}-{tree[:12]}") if tree else Path(base)
 
 
 def env_key() -> str | None:
@@ -149,7 +154,7 @@ def _share_wait_sec() -> float:
         return 3900.0
 
 
-def _wait_and_share(repo: Path, pl, lock: Path, running: Path, keep: Path, tree: str, head: str):
+def _wait_and_share(repo: Path, pl, lock: Path, running: Path, keep: Path, tree: str, head: str, snap: dict | None = None):
     """R375 12-05 P0-3: 다른 격리 게이트가 «같은 트리·HEAD·실행 환경» 을 시험 중이면 끝날 때까지 기다려 결과 공유 (중복 실행 X).
     반환: 종료 코드 · None = 공유 대상 아님(다른 트리 등 → 호출부가 종래대로 종료 3) · 'rerun' = 주인이 결과 없이 끝남(취소·강제 종료)."""
     import time
@@ -182,7 +187,7 @@ def _wait_and_share(repo: Path, pl, lock: Path, running: Path, keep: Path, tree:
         ok = publish(repo, tree, keep)
         print(f"[gate-isolated] 진행 중이던 같은 트리 시험의 통과 결과 공유 · 정본 {'복사' if ok else '복사 안 함(인덱스 바뀜)'}")
         _reuse_log(repo, "share-pass", tree)
-        return 0 if ok else 4
+        return 0 if ok or snap else 4
     iso = (prev or {}).get("isolated") or {}
     if (prev and prev.get("tree") == tree and iso.get("head") == head and iso.get("env") == info.get("env")
             and int(iso.get("started") or 0) >= int(info.get("started") or 0)):
@@ -193,10 +198,17 @@ def _wait_and_share(repo: Path, pl, lock: Path, running: Path, keep: Path, tree:
     return "rerun"
 
 
-def run(repo: Path, runner=None, _shared: bool = False) -> int:
+def run(repo: Path, runner=None, _shared: bool = False, snap: dict | None = None) -> int:
+    """snap (12-14 «누적 스냅샷 병렬 회귀»): 스냅샷 기록(snapshot() 반환값) — 메인 인덱스 대신 그 커밋의 트리를 시험 ·
+    기준선 HEAD = 스냅샷을 만들 때의 브랜치 끝(base) · 잠금·진행 표시·worktree 가 트리별이라 다른 스냅샷 게이트와 동시에 돈다
+    (동시 개수는 고정하지 않음 — 게이트 안의 정본 예약·admission(_gate_admit_and_reserve·memory_admission)이 자원 따라 대기) ·
+    끝나면 worktree·임시 폴더 삭제 (결과 파일은 남김) · 정본 복사 여부와 무관하게 게이트 종료 코드를 돌려줌."""
     state = repo / ".claude" / "state"
-    tree = (_git(repo, "write-tree") or "").strip()
-    head = (_git(repo, "rev-parse", "HEAD") or "").strip()
+    if snap:
+        tree, head = str(snap.get("tree") or ""), str(snap.get("base") or "")
+    else:
+        tree = (_git(repo, "write-tree") or "").strip()
+        head = (_git(repo, "rev-parse", "HEAD") or "").strip()
     if not tree or not head:
         print("[gate-isolated] git 저장소가 아니거나 인덱스를 읽을 수 없음 — 실행 안 함")
         return 1
@@ -210,21 +222,22 @@ def run(repo: Path, runner=None, _shared: bool = False) -> int:
         ok = publish(repo, tree, keep)
         print(f"[gate-isolated] 같은 트리 {tree[:8]} 통과 결과 재사용 · 정본 {'복사' if ok else '복사 안 함(인덱스 바뀜)'}")
         _reuse_log(repo, "reuse", tree)
-        return 0 if ok else 4
+        return 0 if ok or snap else 4
     # R375 리뷰(cb70a05a 검토): 파일 존재 잠금 + 죽은 주인 회수(읽기→판정→unlink)는 두 회수자 경합 때 새 주인 잠금을 지울 수 있다(TOCTOU)
     #   → 정본 proc_lock.lock_state 커널 잠금 재사용: 주인이 죽으면 OS 가 풀고 · 잠금 파일은 지우지 않으며 · 남의 잠금을 건드릴 경로 없음
-    lock = state / "gate-isolated.lock"
+    sfx = f".{tree[:12]}" if snap else ""          # 스냅샷 = 트리별 잠금 (기본 단일 게이트 잠금·진행 표시는 그대로)
+    lock = state / f"gate-isolated{sfx}.lock"
     pl = _proc_lib()
     if pl is None:
         print("[gate-isolated] 잠금 모듈(proc_lock) 적재 실패 — 실행 안 함 (미검증)")
         return 1
     st, fd = pl.lock_state(lock)
-    running = state / "gate-isolated.running.json"
+    running = state / f"gate-isolated{sfx}.running.json"
     if st == pl.BUSY:
         if not _shared:
-            r = _wait_and_share(repo, pl, lock, running, keep, tree, head)
+            r = _wait_and_share(repo, pl, lock, running, keep, tree, head, snap)
             if r == "rerun":
-                return run(repo, runner, _shared=True)    # 주인이 결과 없이 끝남 → 한 번만 직접 실행 (다시 막히면 종료 3)
+                return run(repo, runner, _shared=True, snap=snap)    # 주인이 결과 없이 끝남 → 한 번만 직접 실행 (다시 막히면 종료 3)
             if r is not None:
                 return r
         print(f"[gate-isolated] 다른 격리 게이트 실행 중 ({lock.name}) — 종료")
@@ -241,7 +254,7 @@ def run(repo: Path, runner=None, _shared: bool = False) -> int:
         except OSError:
             pass
         _reuse_log(repo, "run", tree)
-        wt = worktree_path(repo)
+        wt = worktree_path(repo, tree) if snap else worktree_path(repo)   # 기본 호출 형태는 종전 그대로
         if not (wt / ".git").exists():
             if _git(repo, "worktree", "add", "--detach", str(wt), head, isolated=True) is None:
                 print(f"[gate-isolated] worktree 생성 실패: {wt}")
@@ -257,7 +270,7 @@ def run(repo: Path, runner=None, _shared: bool = False) -> int:
             pass
         import time
         started = int(time.time())
-        rc = (runner or _default_runner)(wt)
+        rc = (runner or (lambda w: _default_runner(w, isolate=bool(snap))))(wt)
         try:
             res = json.loads(src.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -283,12 +296,292 @@ def run(repo: Path, runner=None, _shared: bool = False) -> int:
                            "repro": f"git worktree add --detach <폴더> {head} && cd <폴더> && git read-tree -u --reset {tree}"
                                     f" && REGRESSION_GATE_TIMEOUT_SEC={_tmo} python -X utf8 .claude/scripts/lib/independent_verifier.py regression-gate"
                                     f" (env 지문 {env_key()} 일치 확인 · 트리가 커밋 전이면 이 저장소에서만 · 커밋 뒤 커밋 SHA 로)"}
+        if snap:   # 12-14: 결과를 스냅샷에 묶음 — 게시(--publish)가 트리·기준선·시험 수·정책/환경 지문을 대조
+            res["snapshot"] = {k: snap.get(k) for k in ("sha", "tree", "parent", "base", "created_at")}
+            res["bound"] = {"tests": len(res.get("tests") or []),
+                            "nodeids": ((res.get("chunked") or {}).get("collect") or {}).get("nodeids"),
+                            "policy_env_fp": res.get("env_fp"), "env": env_key()}
         keep.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
         ok = publish(repo, tree, keep)
         print(f"[gate-isolated] 종료 코드 {rc} · 결과 {keep.name} · 정본 {'복사' if ok else '복사 안 함 — 시험 중 다시 스테이징됨'}")
-        return rc if ok or rc != 0 else 4
+        return rc if ok or rc != 0 or snap else 4
     finally:
+        if snap:
+            _drop_worktree(repo, worktree_path(repo, tree))
         pl.release(fd)   # 자기 fd 만 풀고 닫음 (파일은 남김 · 다른 주인 잠금에 영향 없음)
+
+
+# ───────── 12-14 누적 스냅샷 병렬 회귀 + 순차 게시 ─────────
+# 종전 병목: 격리 게이트 1개(전역 잠금)가 끝나야 다음 게이트·검증된 작업 push 가 가능했다.
+# 흐름: --snapshot = 지금 인덱스를 불변 커밋 객체로 고정(HEAD·인덱스 안 건드림 · refs/orch-gate/ 로 GC 보호) → 그 트리를 트리별
+#   worktree·잠금으로 시험 (여러 스냅샷 동시 · 개수는 정본 예약 admission) → --publish <sha> = 한 OS 잠금 안에서 통과·조상·원격·커밋 훅을
+#   다시 확인한 뒤 브랜치만 빨리 감기 (push 는 호출자가 평소 `git push origin <브랜치>`).
+PUBLISH_OK = ("pass", "preexisting", "skip")     # 커밋 훅(pre-commit-full-check.sh)이 받는 상태와 같은 집합
+SNAP_REF = "refs/orch-gate/"
+
+
+def _snap_dir(repo: Path) -> Path:
+    return repo / ".claude" / "state" / "gate-snapshots"
+
+
+def _is_ancestor(repo: Path, a: str, b: str) -> bool:
+    """a 가 b 의 조상이거나 같음."""
+    return bool(a and b) and _git(repo, "merge-base", "--is-ancestor", a, b, isolated=True) is not None
+
+
+def _pending_tip(repo: Path, head: str) -> str:
+    """HEAD 위에 쌓인(아직 게시 안 된) 가장 최근 스냅샷 — 새 스냅샷의 부모 (누적 사슬: 뒤 스냅샷이 앞 스냅샷을 조상으로 포함)."""
+    best, best_at = "", -1.0
+    for sha in (_git(repo, "for-each-ref", "--format=%(objectname)", SNAP_REF, isolated=True) or "").split():
+        if sha == head or not _is_ancestor(repo, head, sha):
+            continue
+        try:
+            at = float(json.loads((_snap_dir(repo) / f"{sha[:12]}.json").read_text(encoding="utf-8")).get("created_at") or 0)
+        except (OSError, ValueError):
+            at = 0.0
+        if at > best_at:
+            best, best_at = sha, at
+    return best
+
+
+def snapshot(repo: Path, message: str | None = None, parent: str | None = None) -> dict | None:
+    """지금 인덱스(GIT_INDEX_FILE 이 있으면 그 인덱스)를 불변 커밋으로 — 인덱스 사본으로 write-tree (원본 인덱스 무수정) →
+    commit-tree (부모 = HEAD 위 최근 미게시 스냅샷 또는 HEAD) → refs/orch-gate/<12자> 생성(이미 있으면 실패).
+    반환 {sha, tree, parent, base, created_at, message} · 실패·변경 없음 = None."""
+    import time
+    head = (_git(repo, "rev-parse", "--verify", "HEAD", isolated=True) or "").strip()
+    if not head:
+        print("[gate-isolated] HEAD 없음 — 스냅샷 안 만듦")
+        return None
+    src = os.environ.get("GIT_INDEX_FILE") or (_git(repo, "rev-parse", "--git-path", "index", isolated=True) or "").strip()
+    src_p = Path(src) if Path(src).is_absolute() else repo / src
+    lock_p = Path(str(src_p) + ".lock")
+    end = time.monotonic() + 10
+    while lock_p.exists() and time.monotonic() < end:      # 다른 git 이 인덱스를 쓰는 중이면 잠깐 기다림 (반쪽 사본 방지)
+        time.sleep(0.2)
+    fd, cp = tempfile.mkstemp(prefix="orch-snap-", suffix=".index")
+    os.close(fd)
+    try:
+        shutil.copyfile(src_p, cp)
+        tree = (_git(repo, "write-tree", isolated=True, env_extra={"GIT_INDEX_FILE": cp}) or "").strip()
+    except OSError:
+        tree = ""
+    finally:
+        try:
+            os.unlink(cp)
+        except OSError:
+            pass
+    if not tree:
+        print("[gate-isolated] 인덱스 트리를 못 만듦 (병합 충돌 중?) — 스냅샷 안 만듦")
+        return None
+    parent = parent or _pending_tip(repo, head) or head
+    if tree == (_git(repo, "rev-parse", f"{parent}^{{tree}}", isolated=True) or "").strip():
+        print(f"[gate-isolated] 부모 {parent[:8]} 와 같은 트리 — 스냅샷 안 만듦 (변경 없음)")
+        return None
+    sha = (_git(repo, "commit-tree", tree, "-p", parent, "-m", message or f"orch-gate snapshot {tree[:12]}", isolated=True) or "").strip()
+    if not sha or _git(repo, "update-ref", SNAP_REF + sha[:12], sha, "", isolated=True) is None:
+        print("[gate-isolated] 스냅샷 커밋·참조 생성 실패")
+        return None
+    rec = {"sha": sha, "tree": tree, "parent": parent, "base": head, "created_at": time.time(), "message": message or ""}
+    d = _snap_dir(repo)
+    d.mkdir(parents=True, exist_ok=True)
+    (d / f"{sha[:12]}.json").write_text(json.dumps(rec, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"[gate-isolated] 스냅샷 {sha[:12]} (트리 {tree[:8]} · 부모 {parent[:8]} · 기준 HEAD {head[:8]}) · HEAD·인덱스 그대로")
+    return rec
+
+
+def load_snapshot(repo: Path, sha: str) -> tuple:
+    """(기록, 사유) — 기록 파일·참조·실제 커밋(트리·부모)이 모두 맞을 때만 기록 · 아니면 (None, 사유)."""
+    full = (_git(repo, "rev-parse", "--verify", "-q", f"{sha}^{{commit}}", isolated=True) or "").strip()
+    if not full:
+        return None, f"커밋 {sha} 없음"
+    ref = (_git(repo, "rev-parse", "--verify", "-q", SNAP_REF + full[:12], isolated=True) or "").strip()
+    # 게시 뒤엔 참조를 지우므로(_cleanup_snap_refs) 참조 없음 + 이미 HEAD 에 포함 + 기록 파일 = 이 도구의 (게시된) 스냅샷
+    if ref != full and not (not ref and _is_ancestor(repo, full, (_git(repo, "rev-parse", "HEAD", isolated=True) or "").strip())):
+        return None, f"{full[:12]} 은 이 도구가 만든 스냅샷이 아님 (refs/orch-gate/ 없음)"
+    try:
+        rec = json.loads((_snap_dir(repo) / f"{full[:12]}.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None, "스냅샷 기록 파일 없음·깨짐"
+    tree = (_git(repo, "rev-parse", f"{full}^{{tree}}", isolated=True) or "").strip()
+    parents = (_git(repo, "rev-list", "--parents", "-n", "1", full, isolated=True) or "").split()[1:]
+    if rec.get("sha") != full or rec.get("tree") != tree or parents != [rec.get("parent")] or not rec.get("base"):
+        return None, "스냅샷 기록과 실제 커밋(트리·부모) 불일치"
+    return rec, ""
+
+
+def _passing_result(repo: Path, rec: dict) -> tuple:
+    """(결과, 사유) — 이 스냅샷 트리·기준선·현재 실행 환경으로 통과한 결과만 (같은 트리·같은 기준선이면 다른 스냅샷의 결과도 같은 내용 · 재사용 규칙 = reusable)."""
+    keep = repo / ".claude" / "state" / f"regression-gate.{rec['tree'][:12]}.json"
+    try:
+        res = json.loads(keep.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None, "이 스냅샷 트리의 게이트 결과 없음"
+    iso = res.get("isolated") or {}
+    snap = res.get("snapshot") or {}
+    if res.get("tree") != rec["tree"] or (snap and snap.get("tree") != rec["tree"]):
+        return None, f"결과 트리 {str(res.get('tree'))[:8]} ≠ 스냅샷 트리 {rec['tree'][:8]}"
+    if iso.get("head") != rec["base"]:
+        return None, f"결과 기준선 {str(iso.get('head'))[:8]} ≠ 스냅샷 기준선 {rec['base'][:8]}"
+    if res.get("status") not in PUBLISH_OK:
+        return None, f"게이트 결과 = {res.get('status')} (통과 아님)"
+    if iso.get("env") is None or iso.get("env") != env_key():
+        return None, "실행 환경 지문이 시험 때와 다름·미확정 — 다시 시험"
+    return res, ""
+
+
+class _NoGitLocation:
+    """커밋 훅을 검사용 worktree 기준으로 돌리는 동안 저장소 위치 변수(GIT_INDEX_FILE 등)를 잠시 뺌."""
+
+    def __enter__(self):
+        self.saved = {k: os.environ.pop(k) for k in _GIT_LOCATION_ENV if k in os.environ}
+        return self
+
+    def __exit__(self, *exc):
+        os.environ.update(self.saved)
+        return False
+
+
+def _iv_mod():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("_iv_pub", Path(__file__).resolve().parent / "lib" / "independent_verifier.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def precommit_check(repo: Path, rec: dict, cur: str, result_file: Path):
+    """게시 전 커밋 훅을 스냅샷 트리에 그대로 — 검사용 worktree(HEAD = 지금 브랜치 끝 · 인덱스 = 스냅샷 트리 · 그 트리의 훅) +
+    그 트리의 게이트 결과를 정본 자리에 두고 independent_verifier.staging_preflight(preflight=False) (= 실제 커밋 모드 · 비밀값 훅 포함).
+    반환: [] 통과 · [사유…] 차단 · None 실행 불가 (호출부가 게시 안 함)."""
+    wt = Path(str(worktree_path(repo, rec["tree"])) + "-pub")
+    _drop_worktree(repo, wt)
+    try:
+        if (_git(repo, "worktree", "add", "--detach", str(wt), rec["sha"], isolated=True) is None
+                or _git(wt, "reset", "-q", "--soft", cur, isolated=True) is None):
+            return None
+        dst = wt / GATE_REL
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(result_file, dst)
+        with _NoGitLocation():
+            return _iv_mod().staging_preflight(wt, preflight=False)
+    except Exception:  # noqa: BLE001 — 검사 불가 = 게시 안 함 (fail-closed)
+        return None
+    finally:
+        _drop_worktree(repo, wt)
+
+
+def _publish_wait_sec() -> float:
+    try:
+        v = float(os.environ.get("ORCH_GATE_PUBLISH_WAIT_SEC") or 600)
+        return v if 0 <= v <= 86400 else 600.0
+    except ValueError:
+        return 600.0
+
+
+def publish_snapshot(repo: Path, sha: str, check=None) -> int:
+    """검증된 스냅샷을 브랜치에 순차 게시 (빨리 감기만) — 종료 0 게시·이미 포함 · 5 거부(사유 출력) · 1 확인 불가.
+    한 OS 잠금(state/gate-publish.lock · proc_lock) 안에서 매번 처음부터 다시 확인: ① 스냅샷 기록·참조·커밋 일치 ② 이 트리·기준선의 통과 결과
+    ③ 브랜치 끝이 스냅샷의 조상(사이에 다른 커밋 X) ④ 원격 추적 브랜치가 스냅샷의 조상(원격이 앞서면 push 가 거부될 것) ⑤ 커밋 훅(우회 X)
+    → update-ref <브랜치> <스냅샷> <확인한 끝>(옛 값 대조). 뒤 스냅샷이 앞 스냅샷을 조상으로 포함하고 자기 통과가 있으면 뒤 것을 바로 게시
+    (가운데 건너뜀 · 앞 것이 실패였어도 뒤 것의 자기 통과가 조건) · 앞 스냅샷 단독 게시는 자기 통과 없으면 거부."""
+    import time
+    pl = _proc_lib()
+    if pl is None:
+        print("[gate-isolated] 잠금 모듈 적재 실패 — 게시 안 함")
+        return 1
+    lock = repo / ".claude" / "state" / "gate-publish.lock"
+    end = time.monotonic() + _publish_wait_sec()
+    while True:
+        st, fd = pl.lock_state(lock)
+        if st == pl.ACQUIRED:
+            break
+        if st != pl.BUSY or time.monotonic() >= end:
+            print(f"[gate-isolated] 게시 잠금 {'대기 시간 초과' if st == pl.BUSY else '상태 확인 불가'} — 게시 안 함")
+            return 1
+        time.sleep(0.2)
+    try:
+        rec, why = load_snapshot(repo, sha)
+        if rec is None:
+            print(f"[gate-isolated] 게시 거부: {why}")
+            return 5
+        res, why = _passing_result(repo, rec)
+        if res is None:
+            print(f"[gate-isolated] 게시 거부 {rec['sha'][:12]}: {why}")
+            return 5
+        branch = (_git(repo, "symbolic-ref", "-q", "HEAD", isolated=True) or "").strip()
+        cur = (_git(repo, "rev-parse", "--verify", "HEAD", isolated=True) or "").strip()
+        if not branch.startswith("refs/heads/") or not cur:
+            print("[gate-isolated] 게시 거부: 브랜치에 있지 않음 (detached HEAD)")
+            return 5
+        if _is_ancestor(repo, rec["sha"], cur):
+            print(f"[gate-isolated] {rec['sha'][:12]} 는 이미 {branch[11:]} 에 포함 — 변경 없음")
+            _cleanup_snap_refs(repo, cur)
+            return 0
+        if not _is_ancestor(repo, cur, rec["sha"]):
+            print(f"[gate-isolated] 게시 거부: {branch[11:]} 끝 {cur[:8]} 이 스냅샷의 조상이 아님 (시험 뒤 다른 커밋·pull) — 새 스냅샷으로 다시 시험")
+            return 5
+        up = (_git(repo, "rev-parse", "--verify", "-q", "@{u}", isolated=True) or "").strip()
+        if up and not _is_ancestor(repo, up, rec["sha"]):
+            print(f"[gate-isolated] 게시 거부: 원격 추적 {up[:8]} 이 스냅샷에 없음 (원격이 앞섬) — fetch·병합 뒤 새 스냅샷")
+            return 5
+        keep = repo / ".claude" / "state" / f"regression-gate.{rec['tree'][:12]}.json"
+        miss = (check or precommit_check)(repo, rec, cur, keep)
+        if miss is None:
+            print("[gate-isolated] 게시 거부: 커밋 훅을 실행할 수 없음 (훅·bash 없음·검사 worktree 실패) — 확인 불가")
+            return 1
+        if miss:
+            print("[gate-isolated] 게시 거부: 커밋 훅 차단 — " + " · ".join(miss))
+            return 5
+        if _git(repo, "update-ref", "-m", f"orch-gate publish {rec['sha'][:12]}", branch, rec["sha"], cur, isolated=True) is None:
+            print("[gate-isolated] 게시 거부: 확인 사이에 브랜치가 바뀜 (옛 값 대조 실패)")
+            return 5
+        _cleanup_snap_refs(repo, rec["sha"])
+        _reuse_log(repo, "publish", rec["tree"], sha=rec["sha"][:12], from_=cur[:12])
+        print(f"[gate-isolated] 게시: {branch[11:]} {cur[:8]} → {rec['sha'][:8]} (빨리 감기) · 다음: git push origin {branch[11:]}")
+        return 0
+    finally:
+        pl.release(fd)
+
+
+def _cleanup_snap_refs(repo: Path, tip: str) -> None:
+    """브랜치에 포함된 스냅샷 참조는 이제 브랜치가 GC 를 막으므로 지움 (옛 값 대조 · 기록 파일은 남김)."""
+    for row in (_git(repo, "for-each-ref", "--format=%(objectname) %(refname)", SNAP_REF, isolated=True) or "").splitlines():
+        s, _, ref = row.partition(" ")
+        if ref and _is_ancestor(repo, s, tip):
+            _git(repo, "update-ref", "-d", ref, s, isolated=True)
+
+
+def _cli(argv: list) -> int:
+    import argparse
+    ap = argparse.ArgumentParser(prog="gate-isolated.py", description="누적 스냅샷 병렬 회귀 · 순차 게시 (12-14)")
+    g = ap.add_mutually_exclusive_group(required=True)
+    g.add_argument("--snapshot", action="store_true", help="지금 인덱스로 스냅샷을 만들고 바로 그 트리를 격리 시험")
+    g.add_argument("--gate", metavar="SHA", help="이미 만든 스냅샷을 격리 시험")
+    g.add_argument("--publish", metavar="SHA", help="통과한 스냅샷을 브랜치에 빨리 감기 (push 는 호출자)")
+    ap.add_argument("-m", "--message", help="스냅샷 커밋 메시지 (게시되면 그대로 커밋 메시지)")
+    ap.add_argument("--no-gate", action="store_true", help="--snapshot 만 하고 시험은 나중에 (--gate)")
+    ap.add_argument("--repo", default=str(Path(__file__).resolve().parents[2]))
+    a = ap.parse_args(argv)
+    repo = Path(a.repo)
+    if not (repo / ".git").exists():
+        print(f"[gate-isolated] 저장소 아님: {repo}")
+        return 1
+    if a.publish:
+        return publish_snapshot(repo, a.publish)
+    if a.snapshot:
+        rec = snapshot(repo, a.message)
+        if rec is None:
+            return 1
+        print(f"SNAPSHOT {rec['sha']}")
+        if a.no_gate:
+            return 0
+    else:
+        rec, why = load_snapshot(repo, a.gate)
+        if rec is None:
+            print(f"[gate-isolated] {why}")
+            return 1
+    return run(repo, snap=rec)
 
 
 def _proc_lib():
@@ -315,11 +608,31 @@ def _keep_awake(on: bool) -> bool:
         return False
 
 
-def _default_runner(wt: Path) -> int:
+def _isolation_env(wt: Path) -> dict:
+    """12-14 병렬 스냅샷 게이트: 게이트끼리 겹치지 않게 할 것만 추가 — 상태 DB 위치(ORCHESTRATION_ROOT = 이 worktree · state_db 정본 규칙) ·
+    임시 폴더(TEMP·TMP·TMPDIR = <worktree>.tmp · pytest 임시 폴더·기준선 사본이 다른 게이트 것과 섞이지 않게).
+    이미 격리된 것은 그대로: CLAUDE_PROJECT_DIR 제거(시험이 자기 worktree 를 ROOT 로) · 저장소 위치 변수 제거(_clean_env) ·
+    state·logs 는 worktree 안 · 일꾼 예약·peak 이력(ORCH_GATE_HISTORY_DIR)은 일부러 공유 (동시 게이트 자원 admission 근거)."""
+    t = Path(str(wt) + ".tmp")
+    t.mkdir(parents=True, exist_ok=True)
+    return {"ORCHESTRATION_ROOT": str(wt), "TEMP": str(t), "TMP": str(t), "TMPDIR": str(t)}
+
+
+def _drop_worktree(repo: Path, wt: Path) -> None:
+    """스냅샷 게이트·게시 검사용 worktree 와 그 임시 폴더 정리 (이 도구가 만든 <기본>-<트리> 폴더만 · 기본 단일 게이트 폴더는 대상 아님)."""
+    if _git(repo, "worktree", "remove", "--force", str(wt), isolated=True) is None and wt.exists():
+        shutil.rmtree(wt, ignore_errors=True)
+        _git(repo, "worktree", "prune", isolated=True)
+    shutil.rmtree(Path(str(wt) + ".tmp"), ignore_errors=True)
+
+
+def _default_runner(wt: Path, isolate: bool = False) -> int:
     env = {**_clean_env(), "REGRESSION_GATE_TIMEOUT_SEC": _timeout_sec(),
            # 4de34d67-4: 일꾼 peak 이력은 격리 worktree(임시)가 아니라 메인 저장소 state 에 누적 (임시 폴더면 매번 0건)
            "ORCH_GATE_HISTORY_DIR": str(Path(__file__).resolve().parents[1] / "state")}
     env.pop("CLAUDE_PROJECT_DIR", None)
+    if isolate:
+        env.update(_isolation_env(wt))
     p = subprocess.Popen([sys.executable, "-X", "utf8", str(wt / ".claude" / "scripts" / "lib" / "independent_verifier.py"),
                           "regression-gate"], cwd=str(wt), env=env, stdin=subprocess.DEVNULL,
                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -394,6 +707,8 @@ def datetime_from_iso(v: str) -> float:
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] in ("--snapshot", "--gate", "--publish"):
+        sys.exit(_cli(sys.argv[1:]))
     if len(sys.argv) > 1 and sys.argv[1] == "--reuse-stats":
         _root = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(__file__).resolve().parents[2]
         print(json.dumps(reuse_stats(_root), ensure_ascii=False))

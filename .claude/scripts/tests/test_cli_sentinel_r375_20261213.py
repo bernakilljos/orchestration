@@ -4,8 +4,10 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -73,7 +75,22 @@ def test_restore_terminal_guards(monkeypatch):
     assert calls == [(5, cs.TERM_RESET)] and "\x1b[?1003l" in cs.TERM_RESET and "\x1b[?1006l" in cs.TERM_RESET
 
 
+_SHORT = []
+
+
+@pytest.fixture(autouse=True)
+def _short_cleanup():
+    yield
+    while _SHORT:
+        shutil.rmtree(_SHORT.pop(), ignore_errors=True)
+
+
 def _fake_env(tmp_path, pid, status="busy"):
+    # 12-14 게이트 18db9f75: xdist 아래 tmp_path(popen-gwN·긴 시험 이름) + 프로젝트 경로 slug 폴더 + 세션 jsonl 이
+    # Windows 경로 한도(260자)를 넘어 FileNotFoundError → 전체 실행에서만 실패 · 짧은 임시 폴더를 쓴다
+    base = Path(tempfile.mkdtemp(prefix="cs"))
+    _SHORT.append(base)
+    tmp_path = base
     root = tmp_path / "proj"
     (root / ".claude" / "state").mkdir(parents=True)
     cfg = tmp_path / "cfg"

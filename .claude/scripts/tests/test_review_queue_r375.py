@@ -920,3 +920,45 @@ def test_e76c_real_edits_are_the_heartbeat_of_a_claimed_candidate(tmp_path, monk
     db.commit()
     assert m._claim_active(st, cid) and rl._claimed_by_other(st, cid, "two")
     db.close()
+
+
+def test_1212_short_verdict_line_needs_section_criteria_and_rejects_conflict_and_self(tmp_path, monkeypatch):
+    """12-12 «끝까지 반영»: 검토자가 원격에 커밋한 짧은 판정 줄 {"request_id","key","verdict"} — 바로 위 «### …key…» 절 본문에
+    기록·요구 기준명이 전부 있어야 통과 · 같은 key 승인/수정요청 상충 = 거부 · 절 근거 없음 = 거부 · 자체 게시 = 거부 · 통과분만 완료."""
+    item = "항목 짧은 줄 승인"
+    monkeypatch.setenv("AI_COLLAB_TRUST_REMOTE_APPROVAL", "1")
+    r, other, head, key = _appr_env(tmp_path, item)
+    _push_review(r, other, head, item)
+    _run(r, "queue")
+    assert _run(r, "review-item-criteria-required", "R1", key, "코드,캡처", "--evidence", "원문").returncode == 0
+    line = '{"request_id":"R1","key":"%s","verdict":"%s"}'
+    # ① 절 없음 → 거부
+    _push_review(r, other, head, item, extra="\n" + line % (key, "approved") + "\n")
+    assert "검토 절" in _run(r, "review-approvals", "R1").stdout
+    # ② 절에 기준명 하나 빠짐 → 거부
+    _push_review(r, other, head, item, extra=f"\n### FINAL-{key[:4]}\n코드: diff 대조함.\n\n" + line % (key, "approved") + "\n")
+    assert "기준명 없음: 캡처" in _run(r, "review-approvals", "R1").stdout
+    # ③ 같은 key 승인 + 수정 요청 상충 → 거부
+    sec = f"\n### FINAL-{key[:4]}\n코드: diff 대조 · 캡처: png 해시 대조.\n\n"
+    _push_review(r, other, head, item, extra=sec + line % (key, "approved") + "\n" + f"\n### LATER-{key[:4]}\n재검토\n\n"
+                 + line % (key, "changes_requested") + "\n")
+    assert "상충" in _run(r, "review-approvals", "R1").stdout
+    # ④ 검토자의 상충 판정 중 수정 요청 줄을 이 작업본이 지우고 게시 → 거부 (출처는 검토자 커밋이어도 그 뒤 자체 편집)
+    _push_review(r, other, head, item, extra=sec + line % (key, "approved") + "\n", by=r)
+    assert "자체 편집" in _run(r, "review-approvals", "R1", "--apply").stdout
+    subprocess.run(["git", "-C", str(r), "pull", "-q", "--rebase", "origin", "main"], check=True, capture_output=True)
+    # ④-2 처음부터 이 작업본이 새 절·줄을 게시 → 자체 게시 거부
+    own = f"\n### OWN-{key[:4]}\n코드: 자체 · 캡처: 자체.\n\n"
+    _push_review(r, other, head, item, extra=own + line % (key, "approved") + " \n", by=r)
+    assert "자체" in _run(r, "review-approvals", "R1", "--apply").stdout
+    assert key not in (_st(r).get("review_items_done") or {})
+    # ⑤ 검토자 게시 · 절에 기준 전부 → 완료 · evidence_sha = 그 줄을 넣은 원격 커밋 · 재적용 X
+    _push_review(r, other, head, item, extra=sec.replace("대조.", "대조 (재게시).") + line % (key, "approved") + "\n")
+    a = _run(r, "review-approvals", "R1", "--apply")
+    assert "1건 완료 연결" in a.stdout, a.stdout + a.stderr
+    st = _st(r)
+    assert set(st["review_items_criteria"][key]) == {"코드", "캡처"}
+    assert all(c["state"] == "verified" for c in st["review_items_criteria"][key].values())
+    assert st["review_approvals"][-1]["evidence_sha"] != head
+    o = _run(r, "review-approvals", "R1", "--apply").stdout
+    assert "이미 완료" in o or "이미 사용된" in o                                              # 같은 승인 재적용 X

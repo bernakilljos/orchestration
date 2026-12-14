@@ -175,9 +175,19 @@ class _Git:
         self.env.update({"GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "Never", "GIT_ASKPASS": "", "SSH_ASKPASS": ""})
 
     def __call__(self, mirror: Path, *args, timeout=300):
-        return _run([self.exe, "-c", f"core.hooksPath={self.empty}", "-c", "core.fsmonitor=false",
-                     "-c", "core.sshCommand=ssh", "-c", "protocol.ext.allow=never",
-                     "--git-dir", str(mirror), *args], cwd=str(self.root), env=self.env, timeout=timeout)
+        """git 호출 · network subcommand(fetch/ls-remote/pull/push)는 나무 죽이기 헬퍼 사용."""
+        argv = [self.exe, "-c", f"core.hooksPath={self.empty}", "-c", "core.fsmonitor=false",
+                "-c", "core.sshCommand=ssh", "-c", "protocol.ext.allow=never",
+                "--git-dir", str(mirror), *args]
+        network = args and args[0] in ("fetch", "ls-remote", "pull", "push")
+        if network:
+            sys.path.insert(0, str(SCRIPTS / "lib"))
+            from runner import run_tree
+            try:
+                return run_tree(argv, timeout=timeout, cwd=str(self.root), env=self.env)
+            except (OSError, subprocess.TimeoutExpired) as e:
+                return subprocess.CompletedProcess(argv, 124, "", f"git {type(e).__name__}")
+        return _run(argv, cwd=str(self.root), env=self.env, timeout=timeout)
 
 
 def _regular_file(p: Path, limit: int) -> os.stat_result:

@@ -556,6 +556,31 @@ def _counterexample_hint(entry: dict) -> str:
             "(정상 입력 통과 + 잘못된 입력 거부 양방향)")
 
 
+def _open_web_control(request_id: str) -> None:
+    """R375 90차: 신뢰된 사용자 실행 지시 등록 때만 웹 관제를 연다 (승인 대기·중복·알림·질문 X).
+    분리 실행이라 훅 지연은 프로세스 생성뿐 · 실패해도 개발은 막지 않는다 · 끄기 ORCH_WEB_CONTROL=0."""
+    if os.environ.get("ORCH_WEB_CONTROL", "1") == "0":
+        return
+    try:
+        import subprocess
+        import sys as _sys
+        root = os.environ.get("CLAUDE_PROJECT_DIR", ".")
+        script = os.path.join(root, ".claude", "scripts", "web-control.py")
+        if not os.path.isfile(script):
+            return
+        try:
+            from _common import child_creationflags   # 창 방지 정본 (R363·R376)
+            flags = child_creationflags()
+        except Exception:
+            flags = 0x08000000 if os.name == "nt" else 0
+        subprocess.Popen([_sys.executable, "-X", "utf8", script, "open", "--request", request_id],
+                         cwd=root, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, close_fds=True, creationflags=flags,
+                         start_new_session=(os.name != "nt"))
+    except Exception:
+        pass
+
+
 def run(ctx) -> str:
     """UserPromptSubmit 시점 호출 · 사용자 메시지 → 분류 → 실행 요청만 Ledger 등록."""
     try:
@@ -606,6 +631,7 @@ def run(ctx) -> str:
                 reasons = latest.get("approval_reasons", [])[:3]
                 return f"[ledger] + {result['request_id']} (APPROVAL REQUIRED · reasons={reasons} · class={classification})" + cx
             _append_raw(prompt, session_id, classification, "registered")
+            _open_web_control(result["request_id"])
             return f"[ledger] + {result['request_id']} (event_id={result['event_id']} · class={classification})" + cx
         if result.get("status") == "duplicate_within_window":
             # 중복 의심이지만 원본은 raw 로그에 보존됨 · 실행만 보류 (사용자 지시 "원본 삭제 X")

@@ -386,7 +386,148 @@ def search(query: str, top_k: int = 5, current_project=None) -> list[dict]:
                     "approach": r[3][:300] if r[3] else "", "solution": r[4][:400] if r[4] else "",
                     "files_modified": r[5][:200] if r[5] else "", "reusable_score": r[6], "tier": tier})
     out.sort(key=lambda d: (rank[d["tier"]], -(d["reusable_score"] or 0)))
-    return out[:top_k]
+    out = out[:top_k]
+    # 8785569513028f8d: 결과마다 출처 연결 — 독립 승인(key·evidence_sha·시각 = 출처 SHA·유효 세대) · 최근 실패 반례 · 같은 세션의 decisions
+    by_id = {r[7]: r for r in rows}
+    with _ro(DB) as c:
+        links = decision_links(c, [by_id[d["id"]][12] for d in out])
+    for d in out:
+        r = by_id[d["id"]]
+        outs = cm.experience_outcomes(r[7])
+        fp = cm.content_fingerprint(r[4], r[5], r[9])
+        mine = [o for o in outs if o.get("fingerprint") == fp and o.get("result") in ("success", "fail")]
+        ap = cm.experience_approval(r[4], r[5], r[9], mine) if d["tier"] == "verified" else None
+        d["approval"] = {k: ap[k] for k in ("key", "rid", "evidence_sha", "at")} if ap else None
+        d["counterexample"] = (mine[-1].get("evidence") or "")[:200] if mine and mine[-1].get("result") == "fail" else ""
+        d["decisions"] = links.get(r[12] or "", [])[:10]
+    return out
+
+
+def _ro(db):
+    """읽기 전용 연결 (URI · 공백·한글 경로 인코딩) — 조회·측정이 운영 orca.db 를 쓰지 않게."""
+    from urllib.parse import quote
+    return sqlite3.connect("file:" + quote(Path(db).resolve().as_posix(), safe="/:") + "?mode=ro", uri=True)
+
+
+def decision_links(c, session_ids) -> dict:
+    """8785569513028f8d: decisions ↔ problem_solutions 연결 (스키마 변경·별도 저장소 없이 기존 열로 계산 · 읽기 전용).
+    decisions 에는 세션 열이 없다 → 같은 사용자 원문(앞 200자)이 conversations(role=user) 에 5분 안에 기록된 세션 = 그 결정의 세션
+    → problem_solutions.session_id 와 같은 세션. 실측(12-14 운영 DB): decisions 1432/1473 이 conversations 에 연결 · 그 세션 36 중
+    35 에 problem_solutions 있음. 반환 {session_id: [decision id 오름차순]} · 표가 없는 옛 DB = 빈 dict."""
+    sids = sorted({s for s in session_ids if s})
+    out: dict = {}
+    for sid in sids:
+        try:
+            rows = c.execute(
+                "SELECT DISTINCT d.id FROM conversations v JOIN decisions d "
+                "ON substr(d.user_msg, 1, 200) = substr(v.content, 1, 200) "
+                "AND abs(julianday(d.ts) - julianday(v.ts)) * 86400 <= 300 "
+                "WHERE v.session_id = ? AND v.role = 'user' ORDER BY d.id", (sid,)).fetchall()
+        except sqlite3.OperationalError:
+            return {}
+        if rows:
+            out[sid] = [x[0] for x in rows]
+    return out
+
+
+_JUDGE_ROW = re.compile(r"^\|\s*(\d{1,3})\s*\|\s*([01U])\s*\|\s*([01U])\s*\|\s*([01U])\s*\|\s*(.*?)\s*\|\s*$")
+
+
+def m02_independent_judgments(root: Path = None) -> dict:
+    """M02 사례(.ai-collab/evidence/<요청>/m02-cases/cases.json) + 독립 검토자 판정(.ai-collab/reviews/<요청>.md 의 마지막
+    «| 사례 | F | A | R |» 표 · 구현자 자체 판정 X) → {case_id: {F, A, R, basis, review_key, commit, instruction}}.
+    F=첫 통과 · A=오판 없음 · R=재작업 없음 · 'U' = UNKNOWN 그대로 (0/1 로 채우지 않음). 파일 없음 = 빈 dict · 읽기 전용."""
+    root = Path(root or ROOT)
+    out: dict = {}
+    for cp in sorted((root / ".ai-collab" / "evidence").glob("*/m02-cases/cases.json")):
+        rid = cp.parent.parent.name
+        try:
+            cases = json.loads(cp.read_text(encoding="utf-8")).get("cases") or []
+            review = (root / ".ai-collab" / "reviews" / f"{rid}.md").read_text(encoding="utf-8", errors="replace")
+        except (OSError, ValueError):
+            continue
+        tables, cur, in_tbl = [], {}, False
+        for ln in review.replace("\r\n", "\n").split("\n"):
+            if re.match(r"^\|\s*사례\s*\|\s*F\s*\|\s*A\s*\|\s*R\s*\|", ln):
+                cur, in_tbl = {}, True
+                tables.append(cur)
+                continue
+            m = _JUDGE_ROW.match(ln) if in_tbl else None
+            if m:
+                cur[int(m.group(1))] = {"F": m.group(2), "A": m.group(3), "R": m.group(4), "basis": m.group(5)}
+            elif in_tbl and not ln.startswith("|"):
+                in_tbl = False
+        judged = tables[-1] if tables else {}
+        for c in cases:
+            cid = str(c.get("case_id") or "")
+            n = int(cid.rsplit("-", 1)[-1]) if cid.rsplit("-", 1)[-1].isdigit() else -1
+            j = judged.get(n) or {"F": "U", "A": "U", "R": "U", "basis": "독립 판정 없음"}
+            out[cid] = {**j, "review_key": c.get("review_key"), "commit": (c.get("actual_output") or {}).get("commit"),
+                        "instruction": (c.get("input_instruction") or "")[:400], "rid": rid}
+    return out
+
+
+def case_search(query: str, top_k: int = 5) -> list:
+    """구현 전 M02 사례 검색 — 질의 낱말 2개 이상이 지시 원문에 겹치는 사례 · 독립 판정 F=1(첫 통과) 먼저, F=0(반례 · 실패 원인 = 판정 근거) 다음,
+    UNKNOWN 마지막 (등급 → 겹침 수)."""
+    kws = [k.lower() for k in re.findall(r"[가-힣]{2,}|[A-Za-z_]{3,}", query or "")][:8]
+    if not kws:
+        return []
+    rank = {"1": 0, "0": 1, "U": 2}
+    hits = []
+    for cid, j in m02_independent_judgments().items():
+        text = (j["instruction"] or "").lower()
+        n = sum(1 for k in kws if k in text)
+        if n >= min(2, len(kws)):
+            hits.append((rank.get(j["F"], 2), -n, cid, j))
+    hits.sort(key=lambda x: x[:3])
+    return [{"case_id": cid, **j} for *_x, cid, j in hits[:top_k]]
+
+
+def holdout_first_success(root: Path = None, db: Path = None, folds: int = 5) -> dict:
+    """8785569513028f8d holdout 최초 성공률 (읽기 전용 · 숫자를 지어내지 않음 · 미측정 = UNKNOWN).
+
+    A. M02 독립 판정 holdout — 20 사례는 과거 최초 제출이고 판정은 독립 검토자(구현자 아님)가 했다. 검색·등급 규칙을 이 사례로
+       맞추지 않았으므로 holdout 으로 쓴다. 최초 성공 = F=1 · 실패 = F=0 · U = UNKNOWN.
+       판정 사례 비율 = 성공/판정 · 전체(분모 20) = U 가 하나라도 있으면 UNKNOWN + 가능 범위 [성공/N, (성공+U)/N].
+    B. problem_solutions 재사용 결과 holdout — id 의 sha256 앞 8자리 % folds == 0 인 행(결정적 분할 · 약 1/folds) 중
+       이 판(content_fingerprint)의 결과 기록(experience-outcomes.jsonl)이 있는 행 → 가장 이른 결과가 success 인 비율.
+       결과 기록이 없으면 UNKNOWN (사유 기록)."""
+    root = Path(root or ROOT)
+    db = Path(db or DB)
+    cm = _common_mod()
+    j = m02_independent_judgments(root)
+    n = len(j)
+    f1 = sum(1 for v in j.values() if v["F"] == "1")
+    f0 = sum(1 for v in j.values() if v["F"] == "0")
+    u = n - f1 - f0
+    a = {"method": "M02 독립 판정 F(첫 통과) · holdout = 과거 최초 제출 전체", "n": n, "success": f1, "fail": f0, "unknown": u,
+         "rate_decided": (f"{f1}/{f1 + f0}" if f1 + f0 else "UNKNOWN"),
+         "rate_all": ("UNKNOWN" if u or not n else f"{f1}/{n}"),
+         "bounds_all": ([f"{f1}/{n}", f"{f1 + u}/{n}"] if n else None)}
+    b = {"method": f"problem_solutions id sha256 % {folds} == 0 holdout · 가장 이른 재사용 결과", "holdout_rows": 0,
+         "with_outcome": 0, "first_success": 0, "rate": "UNKNOWN", "reason": ""}
+    import hashlib as _h
+    try:
+        with _ro(db) as c:
+            rows = c.execute("SELECT id, solution, files_modified, commands_run FROM problem_solutions").fetchall()
+    except sqlite3.Error as e:
+        rows, b["reason"] = [], f"DB 읽기 실패: {e}"
+    hold = [r for r in rows if int(_h.sha256(str(r[0]).encode()).hexdigest()[:8], 16) % folds == 0]
+    b["holdout_rows"] = len(hold)
+    for rid, sol, files, cmds in hold:
+        fp = cm.content_fingerprint(sol, files, cmds)
+        mine = [o for o in cm.experience_outcomes(rid, root / ".claude" / "state" / "experience-outcomes.jsonl")
+                if o.get("fingerprint") == fp and o.get("result") in ("success", "fail")]
+        if mine:
+            b["with_outcome"] += 1
+            b["first_success"] += mine[0].get("result") == "success"
+    if b["with_outcome"]:
+        b["rate"] = f"{b['first_success']}/{b['with_outcome']}"
+    elif not b["reason"]:
+        b["reason"] = "holdout 행의 재사용 결과 기록 0건 (experience-outcomes.jsonl 없음 또는 해당 id 기록 없음)"
+    return {"A_m02_independent": a, "B_problem_solutions": b,
+            "independent_approvals": len(cm.independent_approvals(root / ".ai-collab" / "state.json"))}
 
 
 if __name__ == "__main__":
@@ -426,11 +567,22 @@ if __name__ == "__main__":
         print(f"## 검색: {query} - {len(results)} 결과")
         label = {"verified": "검증", "evidence": "근거 있는 후보", "candidate": "후보"}
         for r in results:
-            print(f"\n[#{r['id']} {label[r['tier']]} · {r['category']} - score={r['reusable_score']} - {r['ts']}]")
+            ap = r.get("approval")
+            src = f" · 독립 승인 {ap['key'][:8]}@{ap['evidence_sha'][:8]} {ap['at'][:10]}" if ap else ""
+            print(f"\n[#{r['id']} {label[r['tier']]}{src} · {r['category']} - score={r['reusable_score']} - {r['ts']}]")
+            if r.get("counterexample"):
+                print(f"  반례(최근 실패): {r['counterexample']}")
+            if r.get("decisions"):
+                print(f"  연결 decisions: {','.join(map(str, r['decisions']))}")
             print(f"  문제: {r['problem']}")
             if r['solution']:
                 print(f"  해결: {r['solution']}")
             if r['files_modified']:
                 print(f"  파일: {r['files_modified']}")
+        for cse in case_search(query):
+            tag = {"1": "첫 통과", "0": "반례(첫 제출 실패)"}.get(cse["F"], "독립 판정 UNKNOWN")
+            print(f"\n[{cse['case_id']} {tag} · key {str(cse['review_key'])[:8]} · 커밋 {cse['commit']}]  근거: {cse['basis']}")
+    elif cmd == "holdout":
+        print(json.dumps(holdout_first_success(), ensure_ascii=False, indent=2))
     else:
-        print("usage: save_solution.py {auto|manual <문제> <해결> [카테고리] [점수]|search <쿼리>}")
+        print("usage: save_solution.py {auto|manual <문제> <해결> [카테고리] [점수]|search <쿼리>|holdout}")

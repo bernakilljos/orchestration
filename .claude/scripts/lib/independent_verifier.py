@@ -2189,20 +2189,33 @@ def _gate_release() -> None:
 
 def _gate_live_others() -> int:
     """735d8a39-12: 예약 표를 못 믿을 때(손상) 실제 프로세스로 다른 게이트 확인 — 명령줄에 gate-isolated.py 가 있고 내 조상·나 자신이 아닌 python.
-    조회 실패 = 1 (있다고 보고 대기 · 빈 표로 초기화해 신규 실행하지 않음)."""
+    조회 실패 = 1 (있다고 보고 대기 · 빈 표로 초기화해 신규 실행하지 않음).
+    572d86f6-12: 개별 후보의 cmdline 이 None·조회 예외면 «없음(0)» 이 아니라 UNKNOWN — 이름이 python 이거나 이름도 못 읽는 프로세스는
+    다른 게이트일 수 있으므로 1 로 센다 (보수 · 대기) · 이름이 읽히고 python 이 아니면 게이트가 아님(확정) · 내역은 _LAST_GATE_WORKERS['live_unknown'].
+    복구 조건: UNKNOWN 이 계속되면 호출부(_gate_admit_and_reserve)가 대기 상한(ORCH_GATE_RESV_WAIT_SEC) 뒤 None = 실행 안 함 (미예약 실행 X)."""
     try:
         import psutil as _ps
         me = _ps.Process()
         mine = {me.pid} | {p.pid for p in me.parents()}
-        n = 0
-        for p in _ps.process_iter(["pid", "cmdline"]):
-            try:
-                cl = " ".join(p.info.get("cmdline") or [])
-            except Exception:  # noqa: BLE001
+        n, unk = 0, []
+        for p in _ps.process_iter(["pid", "name", "cmdline"]):
+            pid = p.info.get("pid")
+            if pid in mine:
                 continue
-            if p.info["pid"] not in mine and "gate-isolated.py" in cl:
+            name = str(p.info.get("name") or "").lower()
+            try:
+                raw = p.info.get("cmdline")
+                cl = " ".join(raw) if raw is not None else None
+            except Exception:  # noqa: BLE001
+                cl = None
+            if cl is None:
+                if not name or name.startswith("python") or name.startswith("py."):
+                    unk.append(pid)                    # 게이트인지 확인 불가 → UNKNOWN
+                continue
+            if "gate-isolated.py" in cl:
                 n += 1
-        return n
+        _LAST_GATE_WORKERS["live_unknown"] = unk[:20]
+        return n + (1 if unk else 0)
     except Exception:  # noqa: BLE001
         return 1
 
@@ -2620,25 +2633,33 @@ def risk_tier(sel: Dict[str, Any]) -> str:
     return "medium" if any(v != "변경된 시험" for v in why.values()) else "low"
 
 
-def staging_preflight(cwd: Path) -> Optional[List[str]]:
+def staging_preflight(cwd: Path, preflight: bool = True) -> Optional[List[str]]:
     """R350: 시험 전에 커밋 훅(pre-commit-full-check.sh)을 미리보기로 돌려 동반 파일 누락을 한 번에 받는다.
 
     종전: 회귀 게이트(수 분) → 커밋 → 훅이 그제야 marketplace·guide 누락 발견 → stage → 지문 바뀜 → 게이트 재실행 (세션 실측 3회).
-    정본은 훅 하나 (같은 규칙을 여기 다시 쓰지 않음) · None = 훅 없음/bash 없음/실행 실패 (판정 안 함 · 커밋 때 훅이 그대로 검사)."""
+    정본은 훅 하나 (같은 규칙을 여기 다시 쓰지 않음) · None = 훅 없음/bash 없음/실행 실패 (판정 안 함 · 커밋 때 훅이 그대로 검사).
+    preflight=False (12-14 스냅샷 게시): 실제 커밋과 같은 모드(회귀 게이트 기록 대조 포함)로 — gate-isolated --publish 가 커밋 훅을 우회하지 않게."""
     import shutil
     hook = Path(cwd) / ".claude" / "hooks" / "pre-commit-full-check.sh"
     bash = shutil.which("bash")
     if not hook.is_file() or not bash:
         return None
-    env = {**os.environ, "CLAUDE_PROJECT_DIR": str(cwd), "PRECOMMIT_PREFLIGHT": "1"}
+    env = {**os.environ, "CLAUDE_PROJECT_DIR": str(cwd)}
+    if preflight:
+        env["PRECOMMIT_PREFLIGHT"] = "1"
+    else:
+        env.pop("PRECOMMIT_PREFLIGHT", None)
     try:
-        r = subprocess.run([bash, hook.as_posix()], input=json.dumps({"tool_input": {"command": "git commit"}}),
+        r = subprocess.run([bash, hook.as_posix()],
+                           input=json.dumps({"tool_input": {"command": "git commit"}, "cwd": Path(cwd).as_posix()}),
                            capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, cwd=str(cwd), timeout=60)
     except (OSError, subprocess.SubprocessError):
         return None
     if r.returncode not in (0, 2):
         return None
     miss = [ln.strip()[2:] for ln in (r.stderr or "").splitlines() if ln.strip().startswith("- ")] if r.returncode == 2 else []
+    if r.returncode == 2 and not miss:      # 12-14: 목록 없이 차단(별도 인덱스 형식 등)도 차단으로 — 빈 목록 = 통과로 읽히지 않게
+        miss = [((r.stderr or "").strip().splitlines() or ["커밋 훅 차단 (사유 없음)"])[-1].strip()]
     # 2026-12-11: 게이트 55분을 통과한 뒤 커밋 순간에야 비밀값 훅이 «위험 파일명» 으로 막아 트리를 바꾸고 처음부터 다시 했다
     #   → 같은 훅을 시험 전에 부른다 (규칙은 훅 하나 · 실행 실패는 여기서 판정하지 않고 커밋 때 훅이 그대로 검사)
     scan = Path(cwd) / ".claude" / "hooks" / "secret-scan.sh"

@@ -51,7 +51,7 @@ def test_parallel_finds_the_same_failure_as_serial(repo, monkeypatch):
     got = {}
     for n in (0, 3):
         monkeypatch.setattr(iv, "_gate_workers", lambda *a, n=n: n)
-        fails, summary, rc = iv._pytest_failures(repo, ["tests"], 120)
+        fails, summary, rc = iv._pytest_failures(repo, ["tests"], 600)   # 상한만 (12-14 게이트 8f874bbb: 전체 실행 부하에서 일꾼 3 기동이 120초 초과)
         got[n] = (fails, rc, "1 failed" in summary and f"{iv.GATE_PARALLEL_MIN_FILES * 2 - 1} passed" in summary)
     assert got[0] == got[3] == ({"tests/test_f7.py::test_a"}, 1, True), got
 
@@ -430,3 +430,49 @@ def test_735d_12_real_caller_does_not_run_pytest_when_not_admitted(tmp_path, mon
     monkeypatch.setattr(iv, "_run_with_peak", lambda *a, **k: called.append(a))
     fails, summary, rc = iv._pytest_failures(tmp_path, ["tests"], 60)
     assert rc == 3 and not called and "실행 안 함" in summary
+
+
+def test_572d_12_unreadable_candidate_is_unknown_not_zero(monkeypatch):
+    """572d86f6-12: cmdline None·조회 예외인 python(또는 이름 불명) 후보 = UNKNOWN(1 · 대기) · 이름이 python 이 아니면 게이트 아님 · 읽히는 게이트는 그대로 셈."""
+    import psutil
+
+    class P:
+        def __init__(self, pid, name, cmd, boom=False):
+            self._i = {"pid": pid, "name": name, "cmdline": cmd}
+            self._boom = boom
+
+        @property
+        def info(self):
+            if self._boom:
+                return {"pid": self._i["pid"], "name": self._i["name"], "cmdline": _Boom()}
+            return self._i
+
+    class _Boom(list):
+        def __iter__(self):
+            raise psutil.AccessDenied()
+
+    def run(procs):
+        monkeypatch.setattr(psutil, "process_iter", lambda attrs=None: iter(procs))
+        return iv._gate_live_others()
+    assert run([P(9001, "svchost.exe", None), P(9002, "explorer.exe", None)]) == 0          # python 아님 = 게이트 아님 (확정)
+    assert run([P(9003, "python.exe", None)]) == 1                                        # 읽기 불가 python = UNKNOWN → 대기
+    assert iv._LAST_GATE_WORKERS["live_unknown"] == [9003]
+    assert run([P(9004, "", None)]) == 1                                                  # 이름도 불명 = UNKNOWN
+    assert run([P(9005, "python.exe", [], boom=True)]) == 1                               # 조회 예외 = UNKNOWN (종전 continue = 0)
+    assert run([P(9006, "python.exe", ["python", "gate-isolated.py"]), P(9007, "python.exe", ["python", "x.py"])]) == 1
+    assert run([P(9008, "python.exe", ["python", "x.py"])]) == 0                          # 읽히고 게이트 아님 = 0
+
+
+def test_572d_10_measure_verdict_zero_sample_and_children_failure_unknown():
+    """572d86f6-10: 0 표본·자손 조회 실패·개별 누락·AccessDenied = UNKNOWN · 정상 관측만 «회수 0 잔존»/«잔존 있음»."""
+    import importlib.util
+    f = Path(__file__).resolve().parents[3] / ".ai-collab" / "evidence" / "R375" / "cfe06603_parent_kill_cancel_measure.py"
+    spec = importlib.util.spec_from_file_location("cfe0_measure", f)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)                       # __main__ 가드 = 불러오기만으로 실측 안 함
+    ok = [{"after_s": 10, "alive": [], "unknown": []}]
+    assert m.verdict({}, [], ok) == "UNKNOWN"                                   # 0 표본
+    assert m.verdict({1: (0, "chrome")}, ["children:AccessDenied"], ok) == "UNKNOWN"
+    assert m.verdict({1: (0, "chrome")}, [], [{"after_s": 10, "alive": [], "unknown": [{"pid": 1}]}]) == "UNKNOWN"
+    assert m.verdict({1: (0, "chrome")}, [], ok) == "회수 0 잔존"
+    assert m.verdict({1: (0, "chrome")}, [], [{"after_s": 10, "alive": [{"pid": 1}], "unknown": []}]) == "잔존 있음"

@@ -227,11 +227,14 @@ def test_30_ingest_problem_solutions_readonly_dedupe_verified_split_and_no_evide
     fp1 = cm.content_fingerprint("고침 c4f11ce3 커밋", ".claude/scripts/lib/state_db.py", "git log")
 
     def outcomes(eid):                                                     # 다른 세션(S-B)의 근거 있는 성공 = 1번만
-        return [{"fingerprint": fp1, "result": "success", "evidence": "test 3/3", "session_id": "S-B"}] if eid == 1 else []
+        return [{"fingerprint": fp1, "result": "success", "evidence": "test 3/3 c4f11ce3", "session_id": "S-B"}] if eid == 1 else []
     isc = lambda s: s == "c4f11ce3"                                        # noqa: E731 — 실제 커밋으로 인정할 SHA (시험 주입)
-    r = m.ingest_problem_solutions(c, orca, outcomes_of=outcomes, commit_exists=isc)
+    ap = [{"key": "k8785", "rid": "R1", "evidence_sha": "c4f11ce3" + "0" * 32}]   # 8785: 독립 검토자 승인 커밋
+    assert cm.experience_tier(1, "훅 DB 잠금 지연", "고침 c4f11ce3 커밋", ".claude/scripts/lib/state_db.py", "git log", 2,
+                              eid=1, origin_session="S-A", outcomes=outcomes(1), approvals=[]) == "evidence"   # 승인 없음 = 후보
+    r = m.ingest_problem_solutions(c, orca, outcomes_of=outcomes, commit_exists=isc, approvals=ap)
     assert r["seen"] == 4 and r["verified"] == 1 and r["added"] + r["excluded"] == 4
-    r2 = m.ingest_problem_solutions(c, orca, outcomes_of=outcomes, commit_exists=isc)
+    r2 = m.ingest_problem_solutions(c, orca, outcomes_of=outcomes, commit_exists=isc, approvals=ap)
     assert r2["added"] == 0 and r2["unchanged"] == r["added"]                                        # 중복 0
     assert hashlib.sha256(orca.read_bytes()).hexdigest() == before                                   # 원본 불변
     st = dict(c.execute("SELECT source_ref, status FROM improvements").fetchall())
@@ -323,15 +326,18 @@ def test_review_30_incremental_promote_demote_invalidate_manual_kept_batches(tmp
     assert st()["orca:problem_solutions:1"] == "proposed"
     iid2 = c.execute("SELECT id FROM improvements WHERE source_ref='orca:problem_solutions:2'").fetchone()[0]
     assert m.set_result(c, iid2, "failed", reason="수동 확인: 재현 실패") == ""          # 수동 결과
-    res["o"] = [{"fingerprint": fp, "result": "success", "evidence": "3/3", "session_id": "S-B"}]
-    r = m.ingest_problem_solutions(c, orca, outcomes_of=outc, commit_exists=isc)
+    res["o"] = [{"fingerprint": fp, "result": "success", "evidence": "3/3 abcdef1", "session_id": "S-B"}]
+    r = m.ingest_problem_solutions(c, orca, outcomes_of=outc, commit_exists=isc, approvals=[])
+    assert st()["orca:problem_solutions:1"] == "proposed"                              # 8785: 다른 세션 성공만 = 승인 없음 = 후보
+    ap = [{"key": "k8785", "rid": "R1", "evidence_sha": "abcdef1" + "0" * 33}]
+    r = m.ingest_problem_solutions(c, orca, outcomes_of=outc, commit_exists=isc, approvals=ap)
     assert st()["orca:problem_solutions:1"] == "verified" and r["promoted"] == 1 and r["manual_kept"] == 1
     row = c.execute("SELECT evidence_sha, after_ref FROM improvements WHERE source_ref='orca:problem_solutions:1'").fetchone()
     assert row[0] == "abcdef1" and row[1].startswith("outcome:1:") and m.verified_contract(row[0], row[1]) == ""
     assert st()["orca:problem_solutions:2"] == "failed"                                # 수동 실패 보존
     res["o"] = res["o"] + [{"fingerprint": fp, "result": "fail", "evidence": "회귀", "session_id": "S-C"}]
-    r = m.ingest_problem_solutions(c, orca, outcomes_of=outc, commit_exists=isc)
-    assert st()["orca:problem_solutions:1"] == "proposed" and r["demoted"] == 1         # 최근 실패 = 강등
+    r = m.ingest_problem_solutions(c, orca, outcomes_of=outc, commit_exists=isc, approvals=ap)
+    assert st()["orca:problem_solutions:1"] == "proposed" and r["demoted"] == 1         # 최근 실패 = 강등 (승인 있어도 반례 우선)
     assert m.search(c, "증분 승격 대상 문제")["recommend"] == []
     s = sqlite3.connect(str(orca))
     s.execute("DELETE FROM problem_solutions WHERE id=1")
@@ -355,7 +361,9 @@ def test_review_30_hex_that_is_not_commit_is_not_evidence(tmp_path, monkeypatch)
     fp = cm.content_fingerprint(sol, ".claude/scripts/lib/state_db.py", "git log")
     c = m.connect(p)
     m.ingest_problem_solutions(c, orca, commit_exists=lambda s: False,
-                               outcomes_of=lambda e: [{"fingerprint": fp, "result": "success", "evidence": "ok", "session_id": "S-B"}])
+                               approvals=[{"key": "k8785", "rid": "R1", "evidence_sha": "c0ffee12" + "0" * 32}],
+                               outcomes_of=lambda e: [{"fingerprint": fp, "result": "success", "evidence": "ok c0ffee12",
+                                                       "session_id": "S-B"}])
     row = c.execute("SELECT status, evidence_sha, after_ref FROM improvements").fetchone()
     assert row[0] == "verified" and row[1] is None and row[2].startswith("outcome:1:")   # 결과 기록 참조로만 · SHA 칸 비움
     c.close()

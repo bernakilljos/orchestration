@@ -49,7 +49,19 @@ def iso(tmp_path, monkeypatch):
     return proj, db, ss
 
 
-def _outcome(proj, eid, sol, files, cmds, result="success", session="s-2", evidence="pytest 통과"):
+_APPROVED_SHA = "c0ffee12" + "0" * 32
+
+
+def _approve(proj, sha=_APPROVED_SHA):
+    """8785569513028f8d: 독립 검토자 승인 원장(review_approvals · 유효 세대) — 검증완료는 승인 커밋에 묶인 해결책만."""
+    (proj / ".ai-collab").mkdir(parents=True, exist_ok=True)
+    (proj / ".ai-collab" / "state.json").write_text(json.dumps({
+        "review_items_done": {"k8785": {"rid": "R1"}},
+        "review_approvals": [{"rid": "R1", "key": "k8785", "evidence_sha": sha, "gen": 0}]}), encoding="utf-8")
+
+
+def _outcome(proj, eid, sol, files, cmds, result="success", session="s-2", evidence="pytest 통과 c0ffee12"):
+    _approve(proj)
     p = proj / ".claude" / "state" / "experience-outcomes.jsonl"
     rec = {"id": eid, "fingerprint": _common.content_fingerprint(sol, files, cmds), "result": result,
            "session_id": session, "origin_session": "s-1", "evidence": evidence}
@@ -94,9 +106,14 @@ def test_same_content_resave_keeps_history_and_no_mixing_without_history(iso):
 def test_tier_requires_independent_success_with_evidence():
     t = _common.experience_tier
     fp = _common.content_fingerprint("해결", "a.py", "")
-    succ = lambda sess, ev="pytest 통과": {"fingerprint": fp, "result": "success", "session_id": sess, "evidence": ev}
+    succ = lambda sess, ev="pytest 통과 c0ffee12": {"fingerprint": fp, "result": "success", "session_id": sess, "evidence": ev}
+    ap = [{"key": "k8785", "rid": "R1", "evidence_sha": _APPROVED_SHA}]
+    t = lambda *a, **k: _common.experience_tier(*a, **{"approvals": ap, **k})   # 8785: 승인 원장 고정 (아래 승인 없음 반례 별도)
+    assert _common.experience_tier(0, "문제", "해결", "a.py", "", 0, origin_session="s-1", outcomes=[succ("s-2")],
+                                   approvals=[]) == "evidence"                    # 8785: 다른 세션 성공도 독립 승인 없으면 후보
     assert t(1, "문제", "해결", "a.py", "", 9, outcomes=[]) == "evidence"                       # 수동 verified + 적용 9 = 후보
-    assert t(1, "문제", "해결", "a.py", "", 0, origin_session="s-1", outcomes=[succ("s-1")]) == "evidence"   # 만든 세션 자기 성공
+    assert t(1, "문제", "해결", "a.py", "", 0, origin_session="s-1", outcomes=[succ("s-1", "pytest 통과")]) == "evidence"   # 만든 세션 자기 성공
+    assert t(1, "문제", "해결", "a.py", "", 0, origin_session="s-1", outcomes=[succ("s-1")]) == "verified"   # 8785: 근거 커밋이 독립 승인됨
     assert t(0, "문제", "해결", "a.py", "", 0, origin_session="s-1", outcomes=[succ("s-2", "")]) == "evidence"  # 근거 없는 성공
     assert t(0, "문제", "해결", "a.py", "", 0, origin_session="s-1", outcomes=[succ("s-2")]) == "verified"
     fail = {"fingerprint": fp, "result": "fail", "session_id": "s-3", "evidence": "재현 실패"}
@@ -166,8 +183,10 @@ def test_mark_applied_records_outcome_and_promote_uses_tier(iso, monkeypatch):
     monkeypatch.setattr(pe, "ROOT", str(proj))
     assert [r[0] for r in pe._candidates()[0]] == []
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "s-2")
-    assert ma.mark(4, "success", "다른 세션 pytest z 통과 sha 1234") == 0
-    assert [r[0] for r in pe._candidates()[0]] == [4]                                   # 독립 성공 + score≥8 = 승격 후보
+    assert ma.mark(4, "success", "다른 세션 pytest z 통과 sha c0ffee12") == 0
+    assert [r[0] for r in pe._candidates()[0]] == []                                    # 8785: 다른 세션 성공(자기 보고)만 = 후보
+    _approve(proj)                                                                      # 독립 검토자가 그 커밋을 승인
+    assert [r[0] for r in pe._candidates()[0]] == [4]                                   # 독립 승인 + score≥8 = 승격 후보
     with pytest.raises(SystemExit):
         pe.cmd_mark(["1"])                                                             # 근거 없는 수동 승격 차단
     rec = [json.loads(x) for x in out.read_text(encoding="utf-8").splitlines()]

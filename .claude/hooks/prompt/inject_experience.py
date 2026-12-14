@@ -10,7 +10,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from _common import Ctx, ROOT, experience_evidence, experience_tier, project_markers
+from _common import Ctx, ROOT, experience_approval, experience_evidence, experience_outcomes, experience_tier, project_markers
 
 
 DB = ROOT / ".claude" / "state" / "orca.db"
@@ -110,7 +110,10 @@ def _find_experiences(keywords, top=3, current_project=None):
         continue
     # R344: 동점 정렬을 hit_count(주입될 때마다 +1 = 노출 수)로 하면 한 번 뽑힌 기록이 계속 뽑히는 자기 강화 고리 →
     #   실제 적용 기록(apply_count · mark-applied) 으로
-    scored.sort(key=lambda x: (-x[0], -(x[1][4] or 0), -(x[1][9] if len(x[1]) > 9 else 0)))
+    #   8785569513028f8d: 구현 전 사례 검색은 독립 승인된(verified) 사례가 먼저 — 종전은 낱말 겹침 수가 1순위라 겹침이 많은 후보가
+    #   관련 있는 검증 사례를 밀어냈다 (등급 → 겹침 → 점수 → 적용 수)
+    rank = {"verified": 0, "evidence": 1, "candidate": 2}
+    scored.sort(key=lambda x: (rank.get(x[1][-1], 3), -x[0], -(x[1][4] or 0), -(x[1][9] if len(x[1]) > 9 else 0)))
     return [r for _, r in scored[:top]]
 
 
@@ -148,11 +151,14 @@ def run(ctx: Ctx):
         eid, problem, solution, category, score, verified, hits = row[0], row[1], row[2], row[3], row[4], row[5], row[6]
         exp_type = row[8] if len(row) > 8 else None
         if row[-1] == "verified":
-            status_tag = "[검증완료 ✅ 근거+독립 성공 기록]"
+            ap = experience_approval(row[2], row[10] if len(row) > 10 else "", row[11] if len(row) > 11 else "",
+                                     experience_outcomes(eid))
+            src = f" {ap['key'][:8]}@{ap['evidence_sha'][:8]}" if ap else ""
+            status_tag = f"[검증완료 ✅ 독립 승인{src}]"
         elif row[-1] == "evidence":
-            status_tag = "[근거 있는 후보]"
+            status_tag = "[근거 있는 후보 · 독립 승인 없음]"
         else:
-            status_tag = "[후보 ⭐ 미검증]"
+            status_tag = "[후보 ⭐ 미검증 · 최근 실패면 반례]"
         p_short = (problem or "")[:80].replace("\n", " ")
         s_short = (solution or "")[:120].replace("\n", " ")
         L.append(f"{i}. {status_tag} [{category or '?'}] score={score}: {p_short}")

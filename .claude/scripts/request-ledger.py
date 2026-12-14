@@ -2041,6 +2041,35 @@ def auto_continue_setting() -> tuple:
     return False, raw[:40]
 
 
+# 12-14 사용자 지시 «불필요한 대기를 줄이자» (병목 실측: 이날 Stop 안내 후보를 손으로 보류 12건 · 실측 후보 7 · 판정 대기 3 · 배정 기록 0):
+#   선택기가 «지금 Claude 가 할 수 있는 일» 을 거르지 못해 안내 → 보류 → 다시 안내가 반복됐다. 결정론적 분류(LLM 호출 X):
+#   review_only = 남은(확인 안 된) 하위 기준이 전부 검토자 몫 (근거 글에 판정 대기·검토자 직접·reviewer_pending·독립 판정자) → 안내 X
+#   measure     = 남은 기준이 전부 실측(측정·p95·RSS·ABBA·추세·시계열·peak·동일 부하) → 회귀 게이트가 도는 동안만 안내 X (끝나면 자동 복귀)
+_REVIEW_ONLY_RX = re.compile(r"판정\s*대기|검토자\s*(직접|재개|대조)|reviewer_pending|독립\s*판정자|Claude\s*추가\s*제출\s*금지|ChatGPT\s*판정$")
+_REVIEW_NAME_RX = re.compile(r"독립\s*(검토|판정|승인)|판정대조|ChatGPT_Claude판정")
+_MEASURE_RX = re.compile(r"실측|측정|p95|RSS|ABBA|추세|시계열|peak|동일\s*부하|동일부하|장시간|soak|연속", re.I)
+
+
+def candidate_kind(st: dict, cid: str) -> str:
+    """후보의 남은 일 종류 — "review_only" · "measure" · "" (일반 개발·확인 불가). 기준 기록이 없으면 "" (보수적으로 실행 후보 유지)."""
+    key = cid.split("@", 1)[1] if "@" in cid else ""
+    if not key:
+        return ""
+    crit = (st.get("review_items_criteria") or {}).get(key) or {}
+    names = list(((st.get("review_items_required") or {}).get(key) or {}).get("names") or [])
+    rest = [(n, crit.get(n) or {}) for n in dict.fromkeys(names + list(crit))
+            if (crit.get(n) or {}).get("state", "pending") not in ("verified", "user_accepted", "external_blocked")]
+    if not rest:
+        return ""
+    rev = [bool(_REVIEW_NAME_RX.search(n) or (c.get("evidence") and _REVIEW_ONLY_RX.search(str(c.get("evidence"))))) for n, c in rest]
+    mea = [bool(_MEASURE_RX.search(n)) for n, _c in rest]
+    if all(rev):
+        return "review_only"
+    if all(r or m for r, m in zip(rev, mea)) and any(mea):    # 남은 일 = 검토자 몫 + 실측뿐 → 실측 후보
+        return "measure"
+    return ""
+
+
 def independent_next(payload: dict, data: dict | None = None) -> str:
     """12-10 사용자 지시 (병렬 자동 진행): 이 세션이 회귀 시험·승인·외부 응답을 기다리는 동안 실행 가능한 독립 작업이 있으면 안내문, 없으면 "".
     원인 실측: 종전 게이트는 «백그라운드 작업 running = 할 일 없음» 으로 보고 멈춤을 허용했고 선택기(next_candidate)를 읽지 않았다
@@ -2082,6 +2111,9 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
     held = _held_now(seen)
     busy = set(dispatch_running()) | dispatch_review_wait()   # 실행 중 + 끝나서 판정 대기 = 다시 안내 X
     run = [c for c in run if str(c["id"]) not in held and str(c["id"]) not in busy]   # a79db046: 이미 배정·실행 중인 것은 다시 안내 X
+    # 12-14 «불필요한 대기를 줄이자»: 판정 대기만 남은 후보 = 내 일 아님 · 실측 후보 = 회귀 게이트 중이면 측정 오염 → 이번엔 건너뜀 (자동 복귀)
+    run = [c for c in run if candidate_kind(st, str(c["id"])) != "review_only"
+           and not (gate_bg and candidate_kind(st, str(c["id"])) == "measure")]
     if not run:
         return ""          # 남은 후보가 모두 실제 제약으로 보류·실행 중 = 기다려도 됨
     # 새 턴(사용자 입력·알림으로 깨어남) 또는 기록된 진전이 있으면 다시 셈 · 같은 턴에서 진전 없이 반복 = 비용 낭비 → 멈춤 허용

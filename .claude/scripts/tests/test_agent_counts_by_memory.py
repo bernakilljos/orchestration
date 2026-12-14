@@ -268,3 +268,36 @@ def test_read_only_admission_unaffected_by_low_volume(monkeypatch):
 def test_volume_guard_empty_path_and_unknown_key_are_unknown():
     r = rs.volume_guard(paths=[""], pol={"min_free_gb": 1}, usage=lambda p: _DU(100, 1, 99))
     assert r["write_ok"] is None and r["volumes"][0]["status"] == "unknown"
+
+
+# R375 ce4fcf09: CPU 축 — cm 에 cpu_percent 가 실려 올 때만 · 미측정 = UNKNOWN 보수적 · 꽉 차도 1 유지 · RAM 0 구간은 0
+@pytest.mark.parametrize("load,expect_max", [(10, None), (79, 1), (95, 1)])
+def test_ce4f_cpu_axis_caps_parallel(load, expect_max):
+    base = rs.agent_counts_by_memory("subagent", cm(30), POL)
+    c = dict(cm(30), cpu_percent=load)
+    r = rs.agent_counts_by_memory("subagent", c, POL)
+    cap = rs.cpu_cap(load, rs.os.cpu_count() or 1, POL)["cap"]
+    assert r["cpu"]["state"] == "measured"
+    assert r["max"] == max(1, min(base["max"], cap))
+    if expect_max is not None:
+        assert r["max"] == expect_max
+    assert r["min"] <= r["max"]
+
+
+@pytest.mark.parametrize("bad", [None, float("nan"), -1, 101, "x", 10 ** 400])
+def test_ce4f_cpu_unknown_is_conservative(bad):
+    r = rs.agent_counts_by_memory("subagent", dict(cm(30), cpu_percent=bad), POL)
+    assert r["cpu"]["state"] == "unknown" and "UNKNOWN" in r["reason"]
+    assert r["max"] == r["min"]          # 구간 최소값 (최대 병렬 복귀 X)
+
+
+def test_ce4f_no_cpu_key_keeps_ram_table_and_ram_zero_stays_zero():
+    assert rs.agent_counts_by_memory("subagent", cm(30), POL)["cpu"] is None
+    r = rs.agent_counts_by_memory("subagent", dict(cm(95), cpu_percent=5), POL)
+    assert r["max"] == 0                 # RAM 대기 구간은 CPU 여유가 있어도 0
+
+
+def test_ce4f_bad_cpu_target_policy_is_unknown():
+    pol = copy.deepcopy(POL)
+    pol["gate_cpu_target_pct"] = "abc"
+    assert rs.cpu_cap(10, 16, pol)["state"] == "unknown"

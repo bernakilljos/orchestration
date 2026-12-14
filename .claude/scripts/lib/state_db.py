@@ -196,7 +196,7 @@ def spool_append(db_path, kind: str, ops: list, why: str, setup: tuple = ()) -> 
 
 
 def _spool_write(db_path, kind: str, ops: list, why: str, setup: tuple = (), stream: Optional[str] = None,
-                 seq: Optional[int] = None):
+                 seq: Optional[int] = None, deadline: Optional[float] = None):
   """spool_append 본체 — (상태, 이벤트 ID) 반환 (ID 는 기록 성공 때만).
   R375 FIFO(12-05 사용자 합의 P0-4): stream 이 있으면 파일 이름에 흐름·순번을 넣는다 —
     순번 있음 = 'o~<흐름>~<순번16자리>~<ID>.json' (흐름 잠금 아래 원자 할당) ·
@@ -205,7 +205,10 @@ def _spool_write(db_path, kind: str, ops: list, why: str, setup: tuple = (), str
   d = spool_dir(db_path)
   try:
     d.mkdir(parents=True, exist_ok=True)
-    full = _count_at_least(d, SPOOL_MAX_EVENTS)
+    # 476974b7 (12-14): 순서 흐름은 마감 뒤에도 상한 확인에 고정 0.2초를 더 써 4 writer fixture max 782ms(예산 0.5초) —
+    #   마감을 받으면 남은 시간만 센다 · 못 세면 None = 종전대로 보존 우선 기록 (fsync·순번은 그대로 = 내구성·순서 불변)
+    scan = None if deadline is None else max(0.0, min(SPOOL_WRITE_SCAN_SEC, deadline - time.monotonic()))
+    full = _count_at_least(d, SPOOL_MAX_EVENTS, scan)
     if full:
       _spool_diag(db_path, f"spool full ({kind}) — 대기 {SPOOL_MAX_EVENTS}건 이상 · 이번 기록 미보관 · {why}")
       return "spool-full", None
@@ -1029,7 +1032,7 @@ def _bounded_insert_ordered(db_path, kind: str, ops: list, budget, setup: tuple,
     d.mkdir(parents=True, exist_ok=True)
     pl = _pl_mod()
   except Exception as e:  # noqa: BLE001 — 0bf5acf1 검토: 일반 스풀로 떨어지면 순서 계약 소실 → 흐름 유지한 순번 없는 접수(실패면 spool-fail 명시)
-    return _spool_write(db_path, kind, ops_l, f"stream-prep:{type(e).__name__}", setup, stream, None)[0]
+    return _spool_write(db_path, kind, ops_l, f"stream-prep:{type(e).__name__}", setup, stream, None, deadline=deadline)[0]
   fd = None
   while True:
     st, fd = pl.lock_state(str(_stream_lock(d, stream)))
@@ -1037,7 +1040,7 @@ def _bounded_insert_ordered(db_path, kind: str, ops: list, budget, setup: tuple,
       break
     time.sleep(0.01)
   if fd is None:
-    return _spool_write(db_path, kind, ops_l, f"stream-lock-{st}", setup, stream, None)[0]
+    return _spool_write(db_path, kind, ops_l, f"stream-lock-{st}", setup, stream, None, deadline=deadline)[0]
   eid, result = None, None
   try:
     pend, mx = _stream_scan(d, stream, scan_sec=max(0.0, min(SPOOL_WRITE_SCAN_SEC, deadline - time.monotonic() - 0.05)))
@@ -1049,11 +1052,11 @@ def _bounded_insert_ordered(db_path, kind: str, ops: list, budget, setup: tuple,
       try:
         mx2, all_done = (_sequence_intake(d, stream, mx, deadline=deadline - 0.05) if pend is not False else (mx, True))
         if not all_done:                     # 앞선 접수를 다 순번 매기지 못함 → 자기도 순번 없이 접수 (앞지르지 않음)
-          return _spool_write(db_path, kind, ops_l, f"stream-intake-backlog·{why}", setup, stream, None)
+          return _spool_write(db_path, kind, ops_l, f"stream-intake-backlog·{why}", setup, stream, None, deadline=deadline)
         seq = _next_seq(d, stream, mx2)
       except Exception as e:  # noqa: BLE001 — 순번 기록 실패 → 순번 없이 접수 (소비자가 나중에 부여)
-        return _spool_write(db_path, kind, ops_l, f"stream-seq:{type(e).__name__}·{why}", setup, stream, None)
-      return _spool_write(db_path, kind, ops_l, why, setup, stream, seq)
+        return _spool_write(db_path, kind, ops_l, f"stream-seq:{type(e).__name__}·{why}", setup, stream, None, deadline=deadline)
+      return _spool_write(db_path, kind, ops_l, why, setup, stream, seq, deadline=deadline)
     if pend is False and not blocked:
       sess = None
       try:

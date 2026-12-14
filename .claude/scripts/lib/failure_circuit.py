@@ -1,0 +1,337 @@
+"""failure_circuit.py — R375 791cb106: 프로세스 생성 실패의 분류 · 제한 재시도 · 회로 차단 · 지문당 요약 1회.
+
+재사용 (새로 만들지 않음):
+  - 지문 정규화 = self_healing.failure_signature (숫자·경로·16진수 제거) — 앞에 «범위|분류» 를 붙여 원인이 다르면 다른 지문
+  - 이 모듈은 self_healing.failure_policy 가 못 보는 «생성 단계» 신호만 더한다: OSError.winerror · NTSTATUS 종료 코드
+    (0xC0000142 DLL 초기화 실패 등) — failure_policy 는 오류 원문 패턴만 본다.
+  - lib/backoff.py 는 할당량 복구용 10분~2시간 표라 훅·상태줄의 밀리초 재시도·분 단위 차단 대기에 맞지 않아 쓰지 않는다
+    (format_duration 만 요약 문구에 재사용).
+
+분류 (classify_spawn_failure):
+  not_found · permission · environment · dll_init · resource_exhausted · timeout · other
+  - 작은 종료 코드(2·5·8·13 …)는 프로그램 자신의 종료 코드라 숫자만으로 분류하지 않는다
+    (tool-dispatch 에서 rc 2 = 정책 차단 · git rc 128 = 저장소 아님 등). 숫자 분류는 OSError.winerror 와 NTSTATUS 만.
+
+회로 (FailureCircuit.try_bounded_retry):
+  같은 지문 1회 = first_occurrence(요약 1줄) → max_retries 회까지 retry(요약 없음) → 넘으면 circuit_open(요약 1줄)
+  → 대기(cooldown · 열릴 때마다 2배 · 상한 600초) 동안 is_open=True (호출자는 다시 띄우지 않음)
+  → 대기 끝 = 반열림: is_open=False 라 호출자가 탐침 1회 → 실패 = 곧바로 다시 차단 (같은 원인이라 요약 없음)
+  · 성공 = mark_success / clear_scope (차단된 적 있으면 회복 1줄)
+  요약은 «새 지문» 과 «상태 변화(차단 시작·회복)» 때만 — 같은 원인 반복은 기록하지 않는다.
+
+소유권: 이 모듈은 프로세스를 띄우거나 끝내지 않는다. 호출자가 자기가 띄운 프로세스만 다룬다.
+하드 경로 없음: 상태 = <프로젝트>/.claude/state/failure-circuit.json · 요약 로그 = 호출자가 지정.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import time
+from pathlib import Path
+from typing import Any, Callable, Dict, Optional
+
+# ── 분류 ─────────────────────────────────────────────────────────────
+TRANSIENT = frozenset({"dll_init", "resource_exhausted", "timeout"})   # 잠깐 뒤 다시 하면 될 수 있는 것
+# 프로세스 코드가 아예 실행되지 않은 실패 — 다시 띄워도 부작용이 겹치지 않는다 (훅 재실행 허용 범위)
+NOT_STARTED = frozenset({"dll_init", "resource_exhausted"})
+
+# NTSTATUS (프로세스 종료 코드로 돌아옴 · 부호 있는 값은 & 0xFFFFFFFF 로 맞춤)
+_NTSTATUS = {
+    0xC0000142: "dll_init",            # STATUS_DLL_INIT_FAILED (git.exe 0xc0000142 · 데스크톱 힙·커밋 부족 때 잦음)
+    0xC0000017: "resource_exhausted",  # STATUS_NO_MEMORY
+    0xC000012D: "resource_exhausted",  # STATUS_COMMITMENT_LIMIT
+    0xC000009A: "resource_exhausted",  # STATUS_INSUFFICIENT_RESOURCES
+    0xC0000135: "environment",         # STATUS_DLL_NOT_FOUND
+    0xC0000139: "environment",         # STATUS_ENTRYPOINT_NOT_FOUND
+    0xC0000022: "permission",          # STATUS_ACCESS_DENIED
+}
+# OSError.winerror (CreateProcess 단계 실패 · 프로세스가 생기지 않음)
+_WINERROR = {
+    2: "not_found", 3: "not_found",
+    5: "permission", 1314: "permission", 740: "permission",       # 740 = 관리자 권한 필요
+    8: "resource_exhausted", 14: "resource_exhausted", 1450: "resource_exhausted", 1455: "resource_exhausted",
+    193: "environment", 216: "environment", 14001: "environment",  # 잘못된 실행 파일 · 나란히 실행 구성
+}
+_ERRNO = {2: "not_found", 13: "permission", 12: "resource_exhausted", 8: "environment"}   # ENOENT·EACCES·ENOMEM·ENOEXEC
+
+_TEXT = [   # 순서 = 우선순위
+    (re.compile(r"0xc0000142|dll_init_failed|dll initialization failed", re.I), "dll_init"),
+    (re.compile(r"out of memory|\boom\b|commit(ment)? (limit|memory)|paging file|메모리 부족|페이징 파일|not enough memory", re.I),
+     "resource_exhausted"),
+    (re.compile(r"timeoutexpired|timed out|\btimeout\b", re.I), "timeout"),
+    (re.compile(r"permission denied|access is denied|access denied|액세스가 거부", re.I), "permission"),
+    (re.compile(r"command not found|filenotfounderror|no such file|not recognized as|찾을 수 없습니다", re.I), "not_found"),
+]
+
+_HINT = {
+    "not_found": "실행 파일 없음", "permission": "권한 거부", "environment": "실행 환경(DLL·형식) 문제",
+    "dll_init": "DLL 초기화 실패(0xC0000142)", "resource_exhausted": "메모리·커밋·핸들 부족",
+    "timeout": "시간 초과", "other": "기타",
+}
+
+
+def _u32(rc: Optional[int]) -> Optional[int]:
+    if rc is None:
+        return None
+    try:
+        return int(rc) & 0xFFFFFFFF if int(rc) < 0 else int(rc)
+    except (TypeError, ValueError):
+        return None
+
+
+def classify(returncode: Optional[int] = None, stderr: str = "", exc: Optional[BaseException] = None,
+             exception_type: Optional[str] = None) -> Dict[str, Any]:
+    """생성·실행 실패 → {class, returncode, hint, transient, not_started}."""
+    cls = None
+    if exc is not None:
+        if exception_type is None:
+            exception_type = type(exc).__name__
+        if isinstance(exc, OSError):
+            cls = _WINERROR.get(getattr(exc, "winerror", None) or -1) or _ERRNO.get(getattr(exc, "errno", None) or -1)
+        if cls is None and type(exc).__name__ == "TimeoutExpired":
+            cls = "timeout"
+    rc = _u32(returncode)
+    if cls is None and rc is not None and rc >= 0xC0000000:
+        cls = _NTSTATUS.get(rc)
+    if cls is None and rc == 127:   # 셸 관례: 명령 없음
+        cls = "not_found"
+    if cls is None:
+        text = f"{stderr or ''} {exception_type or ''} {exc or ''}"
+        cls = next((c for pat, c in _TEXT if pat.search(text)), "other")
+    hint = _HINT[cls] if cls != "other" else ((stderr or str(exc or ""))[:100] or _HINT["other"])
+    return {"class": cls, "returncode": returncode, "hint": hint,
+            "transient": cls in TRANSIENT, "not_started": cls in NOT_STARTED}
+
+
+def fingerprint(scope: str, cls: str, text: str = "") -> str:
+    """«범위|분류|정규화 첫 오류 줄» — 정규화는 self_healing.failure_signature 재사용."""
+    try:
+        from self_healing import failure_signature
+    except Exception:  # noqa: BLE001 — 경로 밖에서 불릴 때 (lib 이 sys.path 에 없음)
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("self_healing", Path(__file__).with_name("self_healing.py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)   # type: ignore[union-attr]
+        failure_signature = mod.failure_signature
+    return f"{scope}|{cls}|{failure_signature(text or '')}"
+
+
+# ── 회로 ─────────────────────────────────────────────────────────────
+_MAX_ENTRIES = 200
+
+
+class FailureCircuit:
+    """지문별 제한 재시도 + 회로 차단 (상태 = JSON 1개 · 원자 교체)."""
+
+    def __init__(self, state_path: Path, now: Callable[[], float] = time.time):
+        self.state_path = Path(state_path)
+        self._now = now
+        self.state: Dict[str, Any] = {}
+        self._load()
+
+    def _load(self) -> None:
+        try:
+            data = json.loads(self.state_path.read_text(encoding="utf-8"))
+            self.state = data if isinstance(data, dict) else {}
+        except (OSError, ValueError):
+            self.state = {}
+
+    def _save(self) -> None:
+        if len(self.state) > _MAX_ENTRIES:   # 오래된 지문부터 버림 (무한 증가 방지)
+            keep = sorted(self.state.items(), key=lambda kv: kv[1].get("last_at", 0), reverse=True)[:_MAX_ENTRIES]
+            self.state = dict(keep)
+        tmp = self.state_path.with_name(f"{self.state_path.name}.{os.getpid()}.tmp")
+        try:
+            self.state_path.parent.mkdir(parents=True, exist_ok=True)
+            tmp.write_text(json.dumps(self.state, ensure_ascii=False, indent=2), encoding="utf-8")
+            os.replace(tmp, self.state_path)
+        except OSError:   # 상태 저장 실패가 본 작업을 막지 않게 (다음 호출은 첫 발생처럼 동작 · 과소 차단 쪽)
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
+
+    # 회로 확인 (띄우기 전) — 상태를 바꾸지 않는다
+    def is_open(self, fp: str, cooldown_s: float = 60.0) -> bool:
+        e = self.state.get(fp) or {}
+        if e.get("action") != "circuit_open":
+            return False
+        return self._now() - float(e.get("opened_at", 0)) < self._cooldown(e, cooldown_s)
+
+    def open_scope(self, scope: str, cooldown_s: float = 60.0) -> Optional[str]:
+        """범위(scope) 안에 차단 중인 지문이 있으면 그 지문 · 없으면 None."""
+        pre = scope + "|"
+        return next((fp for fp in self.state if fp.startswith(pre) and self.is_open(fp, cooldown_s)), None)
+
+    @staticmethod
+    def _cooldown(e: Dict[str, Any], base: float, cap: float = 600.0) -> float:
+        opens = max(1, int(e.get("opens", 1)))
+        return min(cap, base * (2 ** (opens - 1))) if base > 0 else 0.0
+
+    def try_bounded_retry(self, fingerprint: str, max_retries: int = 2, cooldown_s: float = 60) -> Dict[str, Any]:
+        """실패 1건 기록 → {action, count, should_emit_summary, time_since_last_summary}.
+        action: first_occurrence · retry (재시도 허용) · circuit_open (다시 띄우지 말 것 · 대기 끝 뒤 실패면 재차단)."""
+        now = self._now()
+        e = self.state.get(fingerprint)
+        if not e:
+            self.state[fingerprint] = {"class": "", "count": 1, "first_at": now, "last_at": now,
+                                       "last_summary_at": now, "action": "first_occurrence", "opens": 0}
+            self._save()
+            return {"action": "first_occurrence", "count": 1, "should_emit_summary": True, "time_since_last_summary": 0}
+        e["count"] = int(e.get("count", 0)) + 1
+        e["last_at"] = now
+        since = now - float(e.get("last_summary_at", now))
+        act = e.get("action")
+        if act == "circuit_open" and now - float(e.get("opened_at", 0)) < self._cooldown(e, cooldown_s):
+            self._save()   # 차단 중 기록 (호출자가 is_open 을 안 본 경우) — 요약 없음
+            return {"action": "circuit_open", "count": e["count"], "should_emit_summary": False,
+                    "time_since_last_summary": since}
+        # 대기가 끝난 뒤의 실패 = 반열림 탐침 실패 → 곧바로 다시 차단 (대기 2배 · 같은 원인이라 요약 없음)
+        if act == "circuit_open" or e["count"] > max_retries + 1:
+            first_open = int(e.get("opens", 0)) == 0
+            e["action"] = "circuit_open"
+            e["opened_at"] = now
+            e["opens"] = int(e.get("opens", 0)) + 1
+            if first_open:
+                e["last_summary_at"] = now
+            self._save()
+            return {"action": "circuit_open", "count": e["count"], "should_emit_summary": first_open,
+                    "time_since_last_summary": 0 if first_open else since}
+        e["action"] = "retry"
+        self._save()
+        return {"action": "retry", "count": e["count"], "should_emit_summary": False, "time_since_last_summary": since}
+
+    def mark_success(self, fingerprint: str) -> Optional[Dict[str, Any]]:
+        """성공 → 지문 상태 삭제 · 차단된 적이 있으면 그 기록을 돌려준다 (회복 1줄 용)."""
+        e = self.state.pop(fingerprint, None)
+        if e is not None:
+            self._save()
+        return e
+
+    def clear_scope(self, scope: str) -> list:
+        """범위의 모든 지문 성공 처리 → [(지문, 기록)] (차단된 적 있는 것만 회복 줄 대상)."""
+        pre = scope + "|"
+        gone = [(fp, self.state.pop(fp)) for fp in [k for k in self.state if k.startswith(pre)]]
+        if gone:
+            self._save()
+        return gone
+
+    def mark_class(self, fingerprint: str, failure_class: str) -> None:
+        if fingerprint in self.state:
+            self.state[fingerprint]["class"] = failure_class
+            self._save()
+
+    def get_summary_line(self, fingerprint: str, failure_class: str, count: int) -> str:
+        return f"[실패 회로] 지문={fingerprint[:80]} · 종류={failure_class} · 발생={count}회"
+
+    # 하위 호환 (기존 시험·호출부)
+    def classify_spawn_failure(self, returncode: Optional[int], stderr: str = "",
+                               exception_type: Optional[str] = None) -> Dict[str, Any]:
+        return classify(returncode, stderr, None, exception_type)
+
+
+def state_path_for(root) -> Path:
+    return Path(root) / ".claude" / "state" / "failure-circuit.json"
+
+
+def get_circuit(cwd: Optional[Path] = None) -> FailureCircuit:
+    root = Path(cwd or os.environ.get("CLAUDE_PROJECT_DIR") or Path.cwd())
+    return FailureCircuit(state_path_for(root))
+
+
+def append_log(log_path, line: str) -> None:
+    """요약 1줄 append (실패는 무시 — 기록 실패가 본 작업을 막지 않게)."""
+    try:
+        p = Path(log_path)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with open(p, "a", encoding="utf-8") as f:
+            f.write(f"[{time.strftime('%Y-%m-%dT%H:%M:%S')}] {line}\n")
+    except OSError:
+        pass
+
+
+def _fmt(sec: float) -> str:
+    try:
+        from backoff import format_duration
+    except Exception:  # noqa: BLE001
+        return f"{int(sec)}s"
+    return format_duration(int(sec))
+
+
+def note_failure(root, scope: str, info: Dict[str, Any], text: str = "", *, max_retries: int = 1,
+                 retry_classes=TRANSIENT, cooldown_s: float = 60.0, now: Callable[[], float] = time.time) -> Dict[str, Any]:
+    """실패 1건을 회로에 기록 → {fingerprint, action, count, retry(이번에 다시 띄워도 되나), summary(로그 1줄 | None)}.
+    summary 는 새 지문·차단 시작 때만 (같은 원인 반복 = None)."""
+    circ = FailureCircuit(state_path_for(root), now)
+    fp = fingerprint(scope, info["class"], text)
+    d = circ.try_bounded_retry(fp, max_retries=max_retries, cooldown_s=cooldown_s)
+    if d["action"] == "first_occurrence":
+        circ.mark_class(fp, info["class"])
+    line = None
+    if d["should_emit_summary"]:
+        if d["action"] == "circuit_open":
+            wait = circ._cooldown(circ.state.get(fp, {}), cooldown_s)
+            line = f"[실패 회로] 차단 시작 · {fp[:80]} · {d['count']}회 연속 · {_fmt(wait)} 동안 재시도·재실행 안 함"
+        else:
+            line = circ.get_summary_line(fp, info["class"], d["count"]) + f" · {info['hint']}"
+    return {"fingerprint": fp, "action": d["action"], "count": d["count"], "summary": line,
+            "retry": info["class"] in retry_classes and d["action"] in ("first_occurrence", "retry")}
+
+
+def note_success(root, scope: str, now: Callable[[], float] = time.time) -> list:
+    """성공 → 범위의 지문 정리 · 차단된 적 있던 지문만 회복 줄 반환. 상태 파일이 없으면 아무것도 안 함 (성공 경로 비용 = stat 1회)."""
+    sp = state_path_for(root)
+    if not sp.exists():
+        return []
+    return [f"[실패 회로] 회복 · {fp[:80]} · 누적 {e.get('count')}회"
+            for fp, e in FailureCircuit(sp, now).clear_scope(scope) if int(e.get("opens", 0)) > 0]
+
+
+def open_fingerprint(root, scope: str, cooldown_s: float = 60.0, now: Callable[[], float] = time.time) -> Optional[str]:
+    """범위가 차단 중이면 그 지문 · 아니면 None (상태 파일이 없으면 stat 1회)."""
+    sp = state_path_for(root)
+    if not sp.exists():
+        return None
+    return FailureCircuit(sp, now).open_scope(scope, cooldown_s)
+
+
+def guarded_run(scope: str, spawn: Callable[[], Any], *, root, log_path, max_retries: int = 1,
+                retry_classes=TRANSIENT, backoff_s: float = 0.1, cooldown_s: float = 60.0,
+                sleep: Callable[[float], None] = time.sleep, now: Callable[[], float] = time.time):
+    """spawn() (subprocess.run 결과 · returncode 0 = 성공) 을 회로 안에서 실행 → (결과 | None, 정보).
+
+    - 상태 파일이 없으면 = 성공 경로: spawn 1회 그대로 · 결과 그대로 (상태 읽기·쓰기 0 · stat 만)
+    - 실패: 분류 → retry_classes 이고 회로가 닫혀 있으면 backoff_s 부터 2배씩 최대 max_retries 회 재시도
+    - 같은 지문이 max_retries 넘게 이어지면 회로 열림 → 대기 동안 spawn 하지 않고 (None, {"skipped": 지문})
+    - 요약은 새 지문·차단 시작·회복 때만 log_path 에 1줄
+    - rc≠0 정상 결과(예: 저장소 아님 rc 128)도 결과는 그대로 돌려주고 회로에만 센다 (호출부 판정 불변)."""
+    fp_open = open_fingerprint(root, scope, cooldown_s, now)
+    if fp_open:
+        return None, {"skipped": fp_open}
+    attempt, delay = 0, backoff_s
+    while True:
+        try:
+            r, exc = spawn(), None
+        except OSError as ex:   # 생성 단계 실패 (WinError 2·5·1455 …)
+            r, exc = None, ex
+        except Exception as ex:  # noqa: BLE001 — subprocess.TimeoutExpired (run 이 자기 자식을 이미 종료)
+            if type(ex).__name__ != "TimeoutExpired":
+                raise
+            r, exc = None, ex
+        if exc is None and getattr(r, "returncode", 1) == 0:
+            for ln in note_success(root, scope, now):
+                append_log(log_path, ln)
+            return r, {"ok": True, "attempts": attempt + 1}
+        text = getattr(r, "stderr", "") or str(exc or "")
+        info = classify(getattr(r, "returncode", None), text if isinstance(text, str) else "", exc)
+        d = note_failure(root, scope, info, text if isinstance(text, str) else "", max_retries=max_retries,
+                         retry_classes=retry_classes, cooldown_s=cooldown_s, now=now)
+        if d["summary"]:
+            append_log(log_path, d["summary"])
+        if d["retry"] and attempt < max_retries:
+            attempt += 1
+            sleep(delay)
+            delay *= 2
+            continue
+        return r, {**info, **d, "attempts": attempt + 1}

@@ -9,11 +9,14 @@ from pathlib import Path
 
 import psutil
 
-KIT = Path(sys.argv[1])
-OUT = Path(sys.argv[2])
-page = OUT.with_suffix(".html")
-page.write_text("<html><body><script>setTimeout(()=>{throw new Error('x')},100)</script></body></html>", encoding="utf-8")
-url = page.resolve().as_uri()
+KIT = OUT = url = None
+
+
+def verdict(seen: dict, obs_miss: list, survivors: list) -> str:
+    """572d86f6-10: 관측 불완전(자손 조회 실패·개별 누락·AccessDenied)이나 0 표본(자손을 하나도 못 봄) = UNKNOWN — «회수 0 잔존» 으로 판정하지 않음."""
+    if not seen or obs_miss or any(s["unknown"] for s in survivors):
+        return "UNKNOWN"
+    return "회수 0 잔존" if not survivors[-1]["alive"] else "잔존 있음"
 
 
 def run(mode: str) -> dict:
@@ -30,7 +33,8 @@ def run(mode: str) -> dict:
                     seen[c.pid] = (c.create_time(), c.name())
                 except psutil.Error:
                     obs_miss.append(c.pid)            # 65deb937-10: 관측 누락 = 기록 (UNKNOWN 근거)
-        except psutil.Error:
+        except psutil.Error as e:
+            obs_miss.append(f"children:{type(e).__name__}")   # 572d86f6-10: 자손 조회 자체 실패도 관측 누락 (종전 기록 없이 break)
             break
         if any("chrome" in n for _, n in seen.values()) and time.time() - t0 > 3:
             break
@@ -73,9 +77,14 @@ def run(mode: str) -> dict:
     return {"mode": mode, "rc": rc, "observed": len(seen),
             "kinds": sorted({n for _, n in seen.values()}), "survivors": survivors, "cleaned_by_measure": cleaned,
             "observation_missed": len(set(obs_miss)),
-            "verdict": "UNKNOWN" if (obs_miss or any(s["unknown"] for s in survivors)) else ("회수 0 잔존" if not survivors[-1]["alive"] else "잔존 있음")}
+            "zero_sample": not seen, "verdict": verdict(seen, obs_miss, survivors)}
 
 
-res = [run("parent_kill"), run("ctrl_break")]
-OUT.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
-print(json.dumps(res, ensure_ascii=False))
+if __name__ == "__main__":
+    KIT, OUT = Path(sys.argv[1]), Path(sys.argv[2])
+    page = OUT.with_suffix(".html")
+    page.write_text("<html><body><script>setTimeout(()=>{throw new Error('x')},100)</script></body></html>", encoding="utf-8")
+    url = page.resolve().as_uri()
+    res = [run("parent_kill"), run("ctrl_break")]
+    OUT.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(json.dumps(res, ensure_ascii=False))

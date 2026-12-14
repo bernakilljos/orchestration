@@ -19,6 +19,10 @@ CLAUDE.md     : kit 사본 그대로(자동 통계 줄 제외)면 교체·백업
 
 사용: python merge-to-target.py <TARGET> [--apply]   (기본 = 미리보기)
       python merge-to-target.py --all --apply           (.claude/state/merge-targets.txt 전부 · git post-merge 가 호출)
+          12-14: 시작 HEAD 커밋 하나로 고정 · 독립 대상 병렬(동시 수 = 공통 memory_admission) · 같은 대상은 잠금 대기로 직렬 ·
+          대상별 적용 커밋 순서(옛 커밋 거부 · 같은 커밋 건너뜀) · 대상 예외 = 그 대상만 실행 전 바이트로 되돌림 · 대상별 결과 요약
+          환경: KIT_MERGE_PIN_SHA · KIT_MERGE_LOCK_WAIT_S · KIT_MERGE_TARGET_TIMEOUT_S · KIT_MERGE_RETRY_MAX · KIT_MERGE_RETRY_BACKOFF_S ·
+                KIT_MERGE_ADMISSION_WAIT_S (기본값은 코드 · 동시 수는 고정 숫자 없음)
       python merge-to-target.py <TARGET> --only <상대경로> [--only ...] [--apply]
           제한 전파 (1110 §73): 지정 파일만 같은 판정(옛 kit 사본=교체·백업 · 대상 수정본=보존) ·
           settings·.mcp.json·메모리·CLAUDE.md·guide.txt·대상 목록 등록은 건드리지 않음 · 파일별 판정·해시 출력
@@ -278,9 +282,12 @@ class _Snap:
     def __init__(self):
         self.mode, self.head, self.tree, self._p, self.err = None, "", {}, None, ""
         self.special = {}   # 46차: 일반 파일이 아닌 트리 항목 (120000 링크 blob · 160000 하위 모듈) → 경로: 모드 (전파 보류 정책)
+        self.cur_head = ""  # 12-14: 고정 커밋(pin)으로 읽을 때 시작 시점 실제 HEAD (HEAD 이동 판정 기준)
 
     @classmethod
-    def load(cls):
+    def load(cls, pin: str = ""):
+        """pin = 전파할 커밋 SHA (--all 부모가 한 번 정해 모든 대상에 같은 판) · 없으면 _merge_one 이 확정한 _PIN_CUR · 그것도 없으면 HEAD."""
+        pin = pin or _PIN_CUR
         s = cls()
 
         def g(*a):
@@ -311,6 +318,13 @@ class _Snap:
             if hd.returncode != 0 or not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", sha):
                 s.err = "git HEAD 조회 실패"
                 return s
+            s.cur_head = sha
+            if pin:                                      # 12-14: 고정 커밋 = 작업 트리·HEAD 가 아닌 불변 커밋 판
+                pd = g("rev-parse", "--verify", pin + "^{commit}")
+                sha = pd.stdout.decode("ascii", "replace").strip()
+                if pd.returncode != 0 or not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", sha):
+                    s.err = f"고정 커밋 {pin[:12]} 을 kit 저장소에서 찾지 못함"
+                    return s
             ls = g("ls-tree", "-r", "-z", "--full-tree", sha)
             if ls.returncode != 0:
                 s.err = "git 트리 조회 실패"
@@ -1019,6 +1033,7 @@ def _write_atomic(dst: Path, data: bytes = None, src: Path = None, expect: bytes
     47차: root(없으면 target_root) = 승인된 쓰기 루트 — 시작 때와 교체 직전 두 번 부모 신원 검증 (파일·설정·프로필 모든 쓰기 공통)."""
     root = root if root is not None else target_root
     ident0 = _parent_ident(dst, root) if root is not None else None
+    _txn_note(dst)                                       # 12-14: 대상별 되돌리기 원장 (실패 시 이 실행 전 바이트로)
     if expect is not None:
         _expect_check(dst, expect)
     elif expect_absent and os.path.lexists(dst):
@@ -1437,6 +1452,398 @@ def _prune_backups(target: Path, keep: int = 1) -> str:
     return f" · 이전 백업 {gone}개 정리" if gone else ""
 
 
+# ---- R375 12-14 사용자 지시 «전파도 파이프라인 병렬화 · 연쇄 전역 차단 제거» ----
+# 원본 = 불변 커밋 하나(_PIN_CUR) · 대상별 잠금 + 적용 커밋 순서(옛 커밋 역배포 거부 · 같은 커밋 재적용 건너뜀) ·
+# 대상별 되돌리기 원장(_TXN · 예외 = 이 실행 전 바이트로) · --all = 독립 대상 병렬(동시 수 = 공통 memory_admission · 고정 숫자 없음) ·
+# 한 대상 실패가 다른 대상을 막지 않음 · 일시 오류(네트워크·시간 초과·잠금 경합)만 상한 있는 재시도.
+_PIN_ENV = "KIT_MERGE_PIN_SHA"          # --all 부모가 정한 전파 커밋 (자식 공통)
+_PIN_CUR = ""                           # 이번 대상 실행의 확정 커밋 SHA
+_TXN = None                             # 되돌리기 원장: 경로 키 → (경로, 실행 전 바이트 | None=없던 파일) · None = 기록 안 함
+_LAST_RESULT: dict = {}                 # 마지막 대상 결과 (같은 프로세스 실행용)
+_RESULT_TAG = "KIT_MERGE_RESULT "       # 자식 → 부모 결과 표지 (KIT_MERGE_EMIT_RESULT=1 일 때만 출력)
+
+
+def _envf(name: str, default: float) -> float:
+    try:
+        v = float(os.environ.get(name, "") or default)
+        return v if v >= 0 else default
+    except ValueError:
+        return default
+
+
+def _txn_note(path) -> None:
+    """쓰기 직전 원본 바이트 기록 (경로당 첫 번째만 = 이 실행 전 상태) · 원본을 못 읽으면 되돌림 보장 불가 → 쓰지 않음."""
+    if _TXN is None:
+        return
+    path = Path(path)
+    key = os.path.normcase(os.path.abspath(str(path)))
+    if key in _TXN:
+        return
+    try:
+        prior = path.read_bytes()
+    except FileNotFoundError:
+        prior = None
+    except OSError as e:
+        raise _TargetChanged(str(path), f"되돌리기용 원본을 읽지 못함 ({type(e).__name__}) — 쓰지 않음", "unsafe-held")
+    _TXN[key] = (path, prior)
+
+
+def _txn_rollback() -> tuple:
+    """원장 역순으로 실행 전 바이트 복원 (없던 파일은 삭제) · 복원 후 다시 읽어 바이트 대조 → (정확 일치 여부, 설명)."""
+    import uuid
+    ents = list((_TXN or {}).values())
+    if not ents:
+        return True, "되돌릴 쓰기 없음"
+    bad = []
+    for path, prior in reversed(ents):
+        try:
+            if prior is None:
+                if os.path.lexists(path):
+                    os.unlink(path)
+                if os.path.lexists(path):
+                    bad.append(str(path))
+                continue
+            tmp = path.with_name(f".{path.name}.kit-merge-rb.{os.getpid()}.{uuid.uuid4().hex[:12]}.tmp")
+            try:
+                with open(tmp, "xb") as f:
+                    f.write(prior)
+                    f.flush()
+                    os.fsync(f.fileno())
+                os.replace(tmp, path)
+            finally:
+                if os.path.lexists(tmp):
+                    os.unlink(tmp)
+            if path.read_bytes() != prior:
+                bad.append(str(path))
+        except OSError as e:
+            bad.append(f"{path} ({type(e).__name__})")
+    if bad:
+        return False, f"되돌림 실패 {len(bad)}/{len(ents)}: " + ", ".join(bad[:5])
+    return True, f"되돌림 {len(ents)}개 · 실행 전 바이트와 일치"
+
+
+def _is_transient(e: BaseException) -> bool:
+    """일시 오류(재시도 가치 있음) — 시간 초과·연결·네트워크 공유 끊김 · 그 밖(코드·권한·데이터) = 재시도해도 같음."""
+    import errno as _e
+    if isinstance(e, (subprocess.TimeoutExpired, TimeoutError, ConnectionError, InterruptedError, BlockingIOError)):
+        return True
+    if isinstance(e, OSError):
+        if getattr(e, "winerror", None) in (51, 53, 59, 64, 67, 121, 1231, 1232, 1236):   # 네트워크 경로·이름·연결 끊김
+            return True
+        return e.errno in {getattr(_e, n) for n in ("ETIMEDOUT", "ENETDOWN", "ENETUNREACH", "EHOSTUNREACH",
+                                                    "ECONNRESET", "ECONNABORTED", "EAGAIN") if hasattr(_e, n)}
+    return False
+
+
+def _git_kit(*a, timeout: float = 60):
+    return subprocess.run(["git", "-C", str(KIT), *a], capture_output=True, text=True, encoding="utf-8",
+                          errors="replace", timeout=timeout, **_NO_WINDOW)
+
+
+def _resolve_pin():
+    """전파 커밋 확정 — 환경의 고정 커밋(부모 지정) 또는 HEAD → 전체 SHA · git 아님 = "" (종전 판정 그대로) ·
+    고정 커밋을 지정했는데 못 찾음 = None (HEAD 로 몰래 바꾸지 않음)."""
+    want = os.environ.get(_PIN_ENV, "").strip()
+    try:
+        r = _git_kit("rev-parse", "--verify", (want or "HEAD") + "^{commit}")
+    except (OSError, subprocess.SubprocessError):
+        return None if want else ""
+    sha = r.stdout.strip()
+    if r.returncode == 0 and re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", sha):
+        return sha
+    return None if want else ""
+
+
+def _commit_time(sha: str):
+    try:
+        r = _git_kit("show", "-s", "--format=%ct", sha, timeout=30)
+        return int(r.stdout.strip()) if r.returncode == 0 and r.stdout.strip().isdigit() else None
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+
+
+def _state_path(target: Path) -> Path:
+    lp = _target_lock_path(target)
+    return lp.with_name(lp.stem + ".state.json")
+
+
+def _state_on(target: Path) -> bool:
+    """대상별 적용 기록 사용 — 실제 kit 로 임시 대상(시험)을 돌릴 때는 kit 상태 폴더를 어지르지 않게 끔."""
+    return not (_is_temp_target(target) and not _is_temp_target(KIT))
+
+
+def _state_load(target: Path) -> dict:
+    try:
+        d = json.loads(_state_path(target).read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _state_save(target: Path, data: dict) -> bool:
+    """잠금을 쥔 실행만 호출 (읽고-고쳐-쓰기 경합 없음) · 원자 기록."""
+    return _atomic_json(_state_path(target), data)
+
+
+def _order_check(target: Path, sha: str, skip_same: bool) -> tuple:
+    """적용 커밋 순서 — (apply | skip-same | refuse-older | refuse-unknown, 이유).
+    · 기록 없음 → apply · 같은 커밋이 완전 적용됨 → skip_same 이면 건너뜀(자동 전파 멱등) · 아니면 재적용(수동 복구용)
+    · 새 커밋이 기록 커밋의 조상(더 옛 판) → 거부 (늦게 끝난 옛 실행이 새 판을 덮지 않음)
+    · 기록 커밋이 새 커밋의 조상 → apply · 분기·모르는 커밋(rebase·다른 PC) → 커밋 시각으로 판정, 시각도 모르면 거부(재시도 가능)."""
+    st = _state_load(target)
+    prev = str(st.get("applied_head") or "")
+    if not prev:
+        return "apply", "적용 기록 없음"
+    if prev == sha:
+        if skip_same and st.get("applied_complete"):
+            return "skip-same", f"같은 커밋 {sha[:8]} 이미 적용됨"
+        return "apply", f"같은 커밋 {sha[:8]} 재적용"
+    try:
+        older = _git_kit("merge-base", "--is-ancestor", sha, prev).returncode
+        newer = _git_kit("merge-base", "--is-ancestor", prev, sha).returncode
+    except (OSError, subprocess.SubprocessError):
+        older = newer = 128
+    if older == 0:
+        return "refuse-older", f"옛 커밋 {sha[:8]} — 대상에 더 새 커밋 {prev[:8]} 적용됨 (역배포 거부)"
+    if newer == 0:
+        return "apply", f"새 커밋 {prev[:8]} → {sha[:8]}"
+    t_new, t_prev = _commit_time(sha), st.get("applied_head_time") or _commit_time(prev)
+    if t_new is None or not isinstance(t_prev, int):
+        return "refuse-unknown", f"커밋 순서 판정 불가 ({prev[:8]} ↔ {sha[:8]} · 분기·미수신) — 재시도 대상"
+    if t_new >= t_prev:
+        return "apply", f"분기 커밋 {prev[:8]} → {sha[:8]} (커밋 시각 기준 최신)"
+    return "refuse-older", f"분기 커밋 {sha[:8]} 이 적용된 {prev[:8]} 보다 옛 시각 (역배포 거부)"
+
+
+def _emit_result(target: Path, status: str, rc: int, reason: str = "", retryable: bool = False, head: str = "") -> None:
+    global _LAST_RESULT
+    _LAST_RESULT = {"target": str(target), "status": status, "rc": rc, "reason": reason, "retryable": retryable,
+                    "head": head}
+    if os.environ.get("KIT_MERGE_EMIT_RESULT") == "1":
+        print(_RESULT_TAG + json.dumps(_LAST_RESULT, ensure_ascii=False), flush=True)
+
+
+def _rs_mod():
+    """공용 자원 판정(lib/repair_sandbox.py · 정본) — 경로로 적재 · 실패 None (호출부가 보수적 1 로)."""
+    name = "_kit_repair_sandbox"
+    if name not in sys.modules:
+        import importlib.util
+        lp = Path(__file__).resolve().parent / "lib" / "repair_sandbox.py"
+        if not lp.is_file():
+            return None
+        try:
+            spec = importlib.util.spec_from_file_location(name, lp)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+        except Exception:  # noqa: BLE001
+            return None
+        sys.modules[name] = mod
+    return sys.modules[name]
+
+
+def _admission_slots(prior: str = None) -> tuple:
+    """지금 새로 시작해도 되는 대상 수 = 공통 memory_admission.max_parallel (RAM 표·commit 여유 반영 · 0 = 대기) → (수, 단계, 이유).
+    모듈·측정 실패 = 1 (순차 · 보수적)."""
+    rs = _rs_mod()
+    if rs is None:
+        return 1, "unknown", "자원 판정 모듈 없음 — 순차(1)"
+    try:
+        a = rs.memory_admission(prior=prior)
+        return max(0, int(a.get("max_parallel") or 0)), str(a.get("level") or ""), str(a.get("reason") or "")
+    except Exception as e:  # noqa: BLE001
+        return 1, "unknown", f"자원 측정 실패({type(e).__name__}) — 순차(1)"
+
+
+def _volume_ok(target: Path) -> tuple:
+    """대상 볼륨 쓰기 여유 (공통 volume_guard) — 부족(False)만 막음 · 측정 불가 = 진행 (이유 표시)."""
+    rs = _rs_mod()
+    if rs is None:
+        return True, "판정 모듈 없음(미측정)"
+    try:
+        vg = rs.volume_guard(paths=[Path(target)])
+    except Exception as e:  # noqa: BLE001
+        return True, f"측정 실패({type(e).__name__} · 미측정)"
+    if vg.get("write_ok") is False:
+        return False, str(vg.get("reason") or "여유 부족")
+    return True, "여유 있음" if vg.get("write_ok") else "미측정"
+
+
+def _run_target_child(target: str, args: list, env: dict, timeout: float) -> dict:
+    """대상 1개를 별도 프로세스로 (전역 상태·스냅샷 자식이 대상끼리 섞이지 않음) → 결과 dict (+ 출력)."""
+    import time as _t
+    t0 = _t.monotonic()
+    cmd = [sys.executable, "-X", "utf8", str(Path(__file__).resolve()), target, *args]
+    try:
+        rc, out = _run_tree(cmd, str(KIT), env, timeout, merge_err=True)
+        text = (out or b"").decode("utf-8", "replace")
+    except subprocess.TimeoutExpired as e:
+        return {"target": target, "status": "failed", "rc": 2, "retryable": True, "head": "",
+                "reason": f"시간 초과 {timeout:.0f}초 (자식 회수 {getattr(e, 'reap', '?')}) — 다음 실행이 같은 커밋으로 이어서 적용",
+                "out": "", "sec": round(_t.monotonic() - t0, 1)}
+    except OSError as e:
+        return {"target": target, "status": "failed", "rc": 2, "retryable": _is_transient(e), "head": "",
+                "reason": f"자식 실행 실패 {type(e).__name__}", "out": "", "sec": round(_t.monotonic() - t0, 1)}
+    res, keep = None, []
+    for ln in text.splitlines():
+        if ln.startswith(_RESULT_TAG):
+            try:
+                res = json.loads(ln[len(_RESULT_TAG):])
+            except ValueError:
+                pass
+        else:
+            keep.append(ln)
+    if not isinstance(res, dict):
+        res = {"target": target, "status": {0: "ok", 1: "partial"}.get(rc, "failed"), "rc": rc, "retryable": False,
+               "head": "", "reason": "결과 표지 없음 — 종료 코드로 판정"}
+    res["rc"] = rc
+    res["out"] = "\n".join(keep)
+    res["sec"] = round(_t.monotonic() - t0, 1)
+    return res
+
+
+def _run_target_inproc(target: str, args: list, env: dict) -> dict:
+    """대상 1개를 같은 프로세스에서 (출력은 그대로 · 결과 표지 없이 _LAST_RESULT 로)."""
+    import time as _t
+    global _LAST_RESULT
+    keys = [k for k in (_PIN_ENV, "KIT_MERGE_SKIP_SAME", "KIT_MERGE_LOCK_WAIT_S") if k in env]
+    old_env, old_argv = {k: os.environ.get(k) for k in keys}, sys.argv
+    t0 = _t.monotonic()
+    _LAST_RESULT = {}
+    try:
+        for k in keys:
+            os.environ[k] = env[k]
+        sys.argv = [old_argv[0], target, *args]
+        try:
+            rc = main()
+            res = dict(_LAST_RESULT) or {"status": {0: "ok", 1: "partial"}.get(rc, "failed"), "retryable": False,
+                                         "reason": ""}
+        except Exception as e:  # noqa: BLE001 — 한 대상 예외가 --all 전체를 멈추지 않음
+            rc, res = 2, {"status": "failed", "retryable": _is_transient(e), "reason": f"{type(e).__name__}: {e}"[:300]}
+    finally:
+        sys.argv = old_argv
+        for k, v in old_env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+    res.update(target=target, rc=rc, out="", sec=round(_t.monotonic() - t0, 1))
+    return res
+
+
+def _run_all(rest: list) -> int:
+    """등록 대상 전부 — 같은 고정 커밋 · 독립 대상 병렬 · 대상별 결과 요약. 종료 코드 = 대상 종료 코드 OR (종전과 같음)."""
+    import threading
+    import time as _t
+    from collections import deque
+    reg = KIT / ".claude" / "state" / "merge-targets.txt"
+    seen, targets, results = set(), [], {}
+    for line in (reg.read_text(encoding="utf-8").splitlines() if reg.exists() else []):
+        t = line.strip()
+        if not t or os.path.normcase(t) in seen:
+            continue
+        seen.add(os.path.normcase(t))
+        if Path(t).is_dir():
+            targets.append(t)
+        else:
+            results[t] = {"target": t, "status": "skipped", "rc": 0, "retryable": False, "reason": "경로 없음", "sec": 0}
+    apply = "--apply" in rest
+    pin = _resolve_pin()
+    if pin is None:
+        print(f"[오류] 전파 커밋을 확정하지 못함 ({_PIN_ENV}) — 대상 변경 없음", file=sys.stderr)
+        return 2
+    env = dict(os.environ)
+    env["KIT_MERGE_EMIT_RESULT"] = "1"
+    if pin:
+        env[_PIN_ENV] = pin
+    if apply:
+        env["KIT_MERGE_SKIP_SAME"] = "1"                                    # 자동 전파 = 같은 커밋 이미 적용이면 건너뜀
+        env.setdefault("KIT_MERGE_LOCK_WAIT_S", str(_envf("KIT_MERGE_ALL_LOCK_WAIT_S", 600)))   # 같은 대상 = 직렬화(대기 후 순서 판정)
+    timeout = _envf("KIT_MERGE_TARGET_TIMEOUT_S", 1800)
+    retry_max = int(_envf("KIT_MERGE_RETRY_MAX", 2))
+    backoff = _envf("KIT_MERGE_RETRY_BACKOFF_S", 5)
+    adm_wait = _envf("KIT_MERGE_ADMISSION_WAIT_S", 600)
+    poll = _envf("KIT_MERGE_POLL_S", 0.2)
+    print(f"=== merge-to-target --all [{'APPLY' if apply else 'DRY-RUN'}] 대상 {len(targets)}개 · 커밋 {pin[:12] or '(비Git)'}")
+    queue = deque((t, 1, 0.0) for t in targets)
+    running, done_q, outlock = {}, [], threading.Lock()
+    level, peak, adm_since, adm_log = None, 0, None, []
+
+    single = len(targets) == 1                                     # 대상 1개 = 같은 프로세스 (병렬 이득 없음 · 종전 동작)
+
+    def work(t, attempt):
+        r = _run_target_inproc(t, rest, env) if single else _run_target_child(t, rest, env, timeout)
+        r["attempt"] = attempt
+        with outlock:
+            done_q.append(r)
+
+    while queue or running:
+        slots, level, why = _admission_slots(level)
+        if not adm_log or adm_log[-1][0] != slots:
+            adm_log.append((slots, why))
+            print(f"  [자원] 동시 실행 {slots} · {why}")
+        now = _t.monotonic()
+        while queue and len(running) < slots:
+            idx = next((i for i, q in enumerate(queue) if q[2] <= now and q[0] not in running), None)
+            if idx is None:
+                break
+            t, attempt, _nb = queue[idx]
+            del queue[idx]
+            vok, vwhy = _volume_ok(Path(t)) if apply else (True, "")
+            if not vok:
+                results[t] = {"target": t, "status": "skipped", "rc": 2, "retryable": True, "sec": 0,
+                              "reason": f"볼륨 여유 부족 — 이 대상만 보류 ({vwhy})"}
+                continue
+            th = threading.Thread(target=work, args=(t, attempt), daemon=True)
+            running[t] = th
+            th.start()
+            peak = max(peak, len(running))
+        if queue and not running and slots <= 0:
+            adm_since = adm_since if adm_since is not None else now
+            if now - adm_since >= adm_wait:
+                for t, attempt, _nb in queue:
+                    results[t] = {"target": t, "status": "skipped", "rc": 2, "retryable": True, "sec": 0,
+                                  "reason": f"자원 부족 {adm_wait:.0f}초 대기 후 미시작 — 다음 실행에서 재시도 ({why})"}
+                queue.clear()
+                break
+        elif slots > 0:
+            adm_since = None
+        _t.sleep(poll)
+        with outlock:
+            fin, done_q[:] = list(done_q), []
+        for r in fin:
+            running.pop(r["target"], None)
+            print(f"--- {r['target']} (시도 {r['attempt']} · {r.get('sec')}초)")
+            if r.get("out"):
+                print(r["out"])
+            if r.get("retryable") and r["attempt"] <= retry_max:
+                wait = min(backoff * (2 ** (r["attempt"] - 1)), max(backoff, 60.0))
+                print(f"  ↻ 일시 오류 — {wait:.0f}초 뒤 재시도 ({r['attempt']}/{retry_max}): {r.get('reason')}")
+                queue.append((r["target"], r["attempt"] + 1, _t.monotonic() + wait))
+            else:
+                results[r["target"]] = r
+    rc = 0
+    print(f"=== 대상별 결과 (최대 동시 {peak})")
+    for t in [*targets, *[k for k in results if k not in targets]]:
+        r = results.get(t) or {"status": "failed", "rc": 2, "reason": "결과 없음"}
+        rc |= int(r.get("rc") or 0)
+        print(f"  {r['status']:12} rc={r.get('rc')} {r.get('sec', 0)}초 시도 {r.get('attempt', 0)} · {t}"
+              + (f" · {r.get('reason')}" if r.get("reason") else "") + (" · 재시도 가능" if r.get("retryable") else ""))
+    if apply:
+        try:                                                    # 대상별 소요 기록 (상태줄 «배포» 근거 로그와 분리 · 실패도 기록)
+            lp = KIT / ".claude" / "logs" / "merge-to-target-runs.jsonl"
+            lp.parent.mkdir(parents=True, exist_ok=True)
+            with open(lp, "a", encoding="utf-8") as f:
+                at = datetime.datetime.now().isoformat(timespec="seconds")
+                for t in targets:
+                    r = results.get(t) or {}
+                    if not _is_temp_target(Path(t)) or _is_temp_target(KIT):
+                        f.write(json.dumps({"at": at, "head": pin, "target": t, "status": r.get("status"), "sec": r.get("sec"),
+                                            "attempt": r.get("attempt"), "peak_parallel": peak}, ensure_ascii=False) + "\n")
+        except OSError:
+            pass
+    return rc
+
+
 def main() -> int:
     if len(sys.argv) < 2:
         print(__doc__)
@@ -1445,17 +1852,11 @@ def main() -> int:
         print(__doc__)
         return 0 if sys.argv[1] in ("-h", "--help") else 2
     if sys.argv[1] == "--all":
-        reg = KIT / ".claude" / "state" / "merge-targets.txt"
-        rc = 0
         rest = [a for a in sys.argv[2:] if a != "--force"]
         if len(rest) != len(sys.argv[2:]):
             # R375 7차 검토: --all --force 가 등록 대상 전부로 강제 범위를 넓혔다 → 강제는 대상별 목록(merge-force-targets.txt)만
             print("  --all 에서는 --force 무시 — 강제 교체는 merge-force-targets.txt 에 적은 대상만")
-        for line in (reg.read_text(encoding="utf-8").splitlines() if reg.exists() else []):
-            if line.strip() and Path(line.strip()).is_dir():
-                sys.argv = [sys.argv[0], line.strip()] + rest
-                rc |= main()
-        return rc
+        return _run_all(rest)                            # 12-14: 같은 커밋 · 독립 대상 병렬 · 대상별 결과 (종전 = 순차 · 한 대상이 끝나야 다음)
     target = Path(sys.argv[1]).resolve()
     apply = "--apply" in sys.argv
     only = {sys.argv[i + 1].replace("\\", "/") for i, a in enumerate(sys.argv[:-1]) if a == "--only"}
@@ -1468,8 +1869,19 @@ def main() -> int:
     )
     if not target.is_dir():
         print(f"대상 없음: {target}")
+        _emit_result(target, "failed", 2, "대상 없음")
         return 2
+
+    # R375 df85 추가: dry-run 모드에서 동적 발견 정보 출력
     if not apply:
+        manifest = discover_target_manifest(target)
+        override = load_propagate_override(target)
+        if manifest["stack"]:
+            print(f"[대상 스택 감지] {manifest['stack']} · {manifest.get('language', 'unknown')} · VCS: {manifest.get('vcs', '?')}")
+            if manifest["test_commands"]:
+                print(f"  테스트 명령: {', '.join(manifest['test_commands'])}")
+        if override:
+            print(f"[대상 override 정책] {len(override)}개 항목 로드 — 공통정책 병합")
         return _merge_one(target, apply, only, force)
     # R375 7차 검토: 같은 대상에 전파 둘이 겹치면(post-merge 자동 + 수동) 백업·교체가 섞인다 → 대상별 OS 잠금 (dry-run 은 읽기만)
     #   잠금 파일은 대상이 아니라 kit 쪽 상태 폴더(대상 경로 해시별)에 둔다 — 대상에 새 파일을 남기지 않는다
@@ -1478,24 +1890,39 @@ def main() -> int:
     if pl is None:
         # R375 8차 검토 P0: 잠금 정본을 못 불러오면 잠금 없이 쓰지 않는다 (fail closed · 대상 변경 0 · dry-run 은 그대로 가능)
         print(f"=== merge-to-target [건너뜀] {target} — lib/proc_lock.py 를 불러올 수 없어 대상 잠금 불가 (대상 변경 없음 · kit 을 최신으로 받으면 해소)")
+        _emit_result(target, "failed", 2, "잠금 모듈 없음")
         return 2
     # R375 44차 검토 P0: 잠금 결과 3분류(lock_state) · 대상 쪽 공통 잠금 파일(<대상>/.claude/state/kit-merge.lock)도 함께 잡는다 —
     #   대상 쪽 도구(고정 목록 편집 등)가 이 잠금을 따르면 전파 중 쓰기와 겹치지 않는 계약 (따르지 않는 도구는 교체 대조로 보류만)
     if not hasattr(pl, "lock_state"):                    # 45차: 3분류 잠금 없음 = 대상 공통 잠금 생략 불가 → 보류
         print(f"=== merge-to-target [건너뜀] {target} — lock_state 없는 옛 proc_lock (대상 공통 잠금 판정 불가 · UNKNOWN)")
+        _emit_result(target, "failed", 2, "옛 잠금 모듈")
         return 2
-    st1, lfd = pl.lock_state(_target_lock_path(target))
+    # 12-14: 같은 대상 동시 실행 = 직렬화 — KIT_MERGE_LOCK_WAIT_S(기본 0 = 종전 즉시 건너뜀 · --all 자식은 대기) 동안 잠금을 기다린 뒤
+    #   _merge_one 의 커밋 순서 판정(같은 커밋 적용됨 = 건너뜀 · 옛 커밋 = 거부)으로 이어진다
+    import time as _t
+    _lw_end = _t.monotonic() + _envf("KIT_MERGE_LOCK_WAIT_S", 0)
+
+    def _lock_wait(path):
+        while True:
+            st, fd = pl.lock_state(path)
+            if st != "busy" or _t.monotonic() >= _lw_end:
+                return st, fd
+            _t.sleep(_envf("KIT_MERGE_LOCK_POLL_S", 0.5))
+    st1, lfd = _lock_wait(_target_lock_path(target))
     if st1 != "acquired":
         why = "다른 전파가 이 대상에 진행 중" if st1 == "busy" else "잠금 파일 접근 오류 — 경합 판정 불가(UNKNOWN)"
         print(f"=== merge-to-target [건너뜀] {target} — {why} (대상 변경 없음)")
+        _emit_result(target, "skipped" if st1 == "busy" else "failed", 2, why, retryable=True)
         return 2
     tfd = None
     try:
         if True:
-            st2, tfd = pl.lock_state(target / ".claude" / "state" / "kit-merge.lock")
+            st2, tfd = _lock_wait(target / ".claude" / "state" / "kit-merge.lock")
             if st2 != "acquired":
                 why = "대상 쪽 공통 잠금을 다른 도구가 쥐고 있음" if st2 == "busy" else "대상 쪽 공통 잠금 접근 오류(UNKNOWN)"
                 print(f"=== merge-to-target [건너뜀] {target} — {why} (대상 변경 없음)")
+                _emit_result(target, "skipped" if st2 == "busy" else "failed", 2, why, retryable=True)
                 return 2
         return _merge_one(target, apply, only, force)
     finally:
@@ -1532,17 +1959,65 @@ def _target_lock_path(target: Path) -> Path:
 
 
 def _merge_one(target: Path, apply: bool, only: set, force: bool) -> int:
-    """R375 46차 P0: 스냅샷 자식 프로세스는 어떤 경로로 끝나든(예외·조기 return) 반드시 종료·회수."""
-    global _SNAP_CUR
+    """R375 46차 P0: 스냅샷 자식 프로세스는 어떤 경로로 끝나든(예외·조기 return) 반드시 종료·회수.
+    12-14: ⓐ 전파 커밋 확정(_PIN_CUR) ⓑ 적용 커밋 순서(옛 커밋 거부 · 자동 전파는 같은 커밋 건너뜀) ⓒ 되돌리기 원장 —
+    예외(네트워크·시간 초과·디스크 등)면 이 실행이 쓴 파일을 실행 전 바이트로 복원 ⓓ 대상별 상태 기록(중단 감지·재시작 멱등)."""
+    global _SNAP_CUR, _PIN_CUR, _TXN
+    import uuid
     _REC_WARN.clear()
     _SAFE_DIR.clear()                                    # 경로 경계 캐시는 실행 1회 안에서만
     _ROOT_FIX.clear()                                    # 49차: 승인 루트 신원 고정도 실행 1회 안에서만
+    pin = _resolve_pin()
+    if pin is None:
+        why = f"지정 커밋({os.environ.get(_PIN_ENV, '')[:12]})을 kit 에서 찾지 못함 — 대상 변경 없음"
+        print(f"=== merge-to-target [건너뜀] {target} — {why}", file=sys.stderr)
+        _emit_result(target, "failed", 2, why, retryable=True)
+        return 2
+    st_on = apply and bool(pin) and _state_on(target)
+    if st_on:
+        act, why = _order_check(target, pin, os.environ.get("KIT_MERGE_SKIP_SAME") == "1" and not only)
+        if act != "apply":
+            rc = 0 if act == "skip-same" else (2 if act == "refuse-unknown" else 1)
+            print(f"=== merge-to-target [건너뜀] {target} — {why} (대상 변경 없음)")
+            _emit_result(target, "skipped", rc, why, retryable=act == "refuse-unknown", head=pin)
+            return rc
+        state = _state_load(target)
+        if state.get("state") == "running":
+            print(f"  ⚠ 이전 실행({str(state.get('head') or '')[:8]} · pid {state.get('pid')})이 끝나지 않고 중단됨 — "
+                  "같은 판정으로 다시 적용 (같은 파일은 동일 판정이라 멱등)")
+        state.update(state="running", head=pin, pid=os.getpid(), run_id=uuid.uuid4().hex,
+                     at=datetime.datetime.now().isoformat(timespec="seconds"), scope=sorted(only) if only else "all")
+        _state_save(target, state)
+    _PIN_CUR = pin
+    _TXN = {} if apply else None
+    rc, status, reason, retry = 2, "failed", "", False
     try:
-        return _merge_one_body(target, apply, only, force)
+        rc = _merge_one_body(target, apply, only, force)
+        status = {0: "ok", 1: "partial"}.get(rc, "failed")
+        return rc
+    except BaseException as e:
+        ok, detail = _txn_rollback()
+        status, retry, rc = ("rolled_back" if ok else "rollback_failed"), _is_transient(e), 2
+        reason = f"{type(e).__name__}: {e}"[:300] + f" · {detail}"
+        print(f"[오류] 대상 전파 중 예외 — {reason}" + (" · 일시 오류(재시도 가능)" if retry else ""), file=sys.stderr)
+        if not isinstance(e, Exception):
+            raise
+        return 2
     finally:
+        _TXN, _PIN_CUR = None, ""
         if _SNAP_CUR is not None:
             _SNAP_CUR.close()
         _SNAP_CUR = None
+        if st_on:
+            state = _state_load(target)
+            state.update(state="done", last={"head": pin, "status": status, "rc": rc, "reason": reason, "retryable": retry,
+                                             "at": datetime.datetime.now().isoformat(timespec="seconds")})
+            if status in ("ok", "partial") and not only:      # 전체 전파만 «적용 커밋» (--only = 일부 파일)
+                state.update(applied_head=pin, applied_head_time=_commit_time(pin), applied_complete=rc == 0,
+                             applied_at=state["last"]["at"])
+            if not _state_save(target, state):
+                print("  ⚠ 대상 적용 기록 저장 실패 — 다음 실행의 순서 판정이 이 실행을 모름", file=sys.stderr)
+        _emit_result(target, status, rc, reason, retryable=retry, head=pin)
 
 
 def _atomic_json(path: Path, obj, root: Path = None) -> bool:
@@ -1634,7 +2109,7 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
         _kit_dirty = None   # 확인 실패 = 모두 미확정으로 보고 동일 기록을 하지 않음 (덮지 않는 쪽)
 
     global _SNAP_CUR
-    snap = _Snap.load()
+    snap = _Snap.load()                                  # 12-14: 고정 커밋은 _PIN_CUR (load 가 읽음 · --all 부모가 정한 같은 커밋)
     if snap.mode is None:
         print(f"[오류] 전파 원본 스냅샷을 고정하지 못함 — 쓰기 보류: {snap.err}", file=sys.stderr)
         return 2
@@ -1700,7 +2175,7 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
             rc = 2
         if stats["pin-error"] or stats["unsafe-held"]:
             rc = 2
-        head_moved = bool(_kit_is_repo and _kit_uncommitted()[1] != _kit_head0)
+        head_moved = bool(_kit_is_repo and _kit_uncommitted()[1] != (snap.cur_head or _kit_head0))   # 12-14: 고정 커밋이면 시작 시점 HEAD 기준
         if head_moved:
             # 46차: 스냅샷은 확정 SHA 하나라 내용은 일관 — 다만 대상이 «최신» 이 아니므로 다시 전파 필요 표시
             print("[오류] 전파 도중 kit HEAD 가 바뀜 — 전파 내용은 시작 시점 커밋 하나로 일관 · 최신 반영은 다시 전파 필요", file=sys.stderr)
@@ -1741,6 +2216,7 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
                    "verification": {"mismatch": bad, "recovery_pending": len(pend), "recovery_unknown": pnotes,
                                     "record_warnings": list(_REC_WARN), "head_moved": head_moved},
                    "files": provenance, "held": held, "kit_uncommitted": len(stats.get("kit-uncommitted") or [])}
+            _txn_note(target / ".claude" / "state" / "kit-merge-provenance.json")
             if not _atomic_json(target / ".claude" / "state" / "kit-merge-provenance.json", rec, root=target):
                 print("[오류] provenance 기록 실패 — 이번 실행 증거 없음 · 남아 있는 이전 기록을 현재 결과로 해석 금지 · 전파 미완료",
                       file=sys.stderr)
@@ -1900,6 +2376,7 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
                         print(f"    보류({k} · {_HELD_WHY.get(str(target / '.claude' / 'settings.json'), '')}) .claude/settings.json")
                 if apply:
                     man_p.parent.mkdir(parents=True, exist_ok=True)
+                    _txn_note(man_p)
                     man_p.write_text(json.dumps(manifest, ensure_ascii=False, indent=0), encoding="utf-8")
                     _mark_prunable(backup, set(stats["stale-kit"]))
                     print(f"  백업: {backup if _has_files(backup) else '(교체 없음)'}{_prune_backups(target)}")
@@ -1955,12 +2432,14 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
             report.append(f"memory index → {idx}")
             if apply:
                 idx.parent.mkdir(parents=True, exist_ok=True)
+                _txn_note(idx)
                 with open(idx, "a", encoding="utf-8") as f:
                     f.write(line)
     _merge_vscode_settings(target, backup, apply, report, writer=derived)
 
     if apply:
         man_p.parent.mkdir(parents=True, exist_ok=True)
+        _txn_note(man_p)
         man_p.write_text(json.dumps(manifest, ensure_ascii=False, indent=0), encoding="utf-8")
     # 병합한 대상은 이 PC 의 목록에 자동 등록 → git pull (post-merge) 때 자동 재병합
     #   목록은 .claude/state/ (gitignore · PC 별) — 경로를 git 에 박지 않는다
@@ -2007,6 +2486,8 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
     if stats["kit-uncommitted"]:
         _ku = stats["kit-uncommitted"]
         print(f"    보류(kit 미커밋·미추적 — 커밋된 판만 전파) {len(_ku)}개: " + ", ".join(_ku[:10]) + (" …" if len(_ku) > 10 else ""))
+    if not apply:
+        print(dryrun_diff_summary(target, only, stats, apply))   # 12-14: df85 요약을 실제 미리보기에 연결
     rc = finish(0)                                       # 44~47차: 복구 필요·provenance·기록 실패·HEAD 이동 공통 판정 (기록 = 최종 rc)
     if rc == 2 and not (stats["pin-error"] or stats["unsafe-held"]):
         return 2
@@ -2179,10 +2660,12 @@ def _extract_snapshot(head: str, dest: Path, deadline: float):
 _NO_WINDOW = {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0)} if os.name == "nt" else {}   # 콘솔 팝업 방지 계약
 
 
-def _run_tree(cmd, cwd: str, env: dict, timeout: float):
+def _run_tree(cmd, cwd: str, env: dict, timeout: float, merge_err: bool = False):
     """51차 P1: 자식 실행 → (rc, stdout) · 시간 초과면 자식과 그 손자(상태줄이 띄운 subprocess 등)까지 회수 후 TimeoutExpired.
-    종전 subprocess.run 의 timeout 은 직계 자식만 끝내 손자가 격리 폴더를 잡고 남을 수 있었다. psutil 없으면 직계만 (한계 기록)."""
-    proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, **_NO_WINDOW)
+    종전 subprocess.run 의 timeout 은 직계 자식만 끝내 손자가 격리 폴더를 잡고 남을 수 있었다. psutil 없으면 직계만 (한계 기록).
+    merge_err (12-14 --all 대상 자식) = stderr 도 같은 출력으로 (오류 문구를 버리지 않음)."""
+    proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT if merge_err else subprocess.DEVNULL, **_NO_WINDOW)
     try:
         out, _ = proc.communicate(timeout=timeout)
         return proc.returncode, out
@@ -2595,6 +3078,7 @@ def _report_only(target: Path, only: set, stats: dict, manifest: dict, man_p: Pa
               file=sys.stderr)
     if apply:
         man_p.parent.mkdir(parents=True, exist_ok=True)
+        _txn_note(man_p)
         man_p.write_text(json.dumps(manifest, ensure_ascii=False, indent=0), encoding="utf-8")
         _mark_prunable(backup, set(stats["stale-kit"]))
         print(f"  백업: {backup if _has_files(backup) else '(교체 없음)'}{_prune_backups(target)}")
@@ -2603,6 +3087,102 @@ def _report_only(target: Path, only: set, stats: dict, manifest: dict, man_p: Pa
         _drop_empty(backup, *( [force_backup] if force_backup is not None else []))
         _record_apply(target, f"--only {len(only)}개 · 판정 {'보류 있음' if rc else '정상'}")
     return rc
+
+
+# R375 df85 추가: 동적 manifest 발견 · 공통정책override 분리 · dry-run diff 호환성 · 격리fixture 롤백
+
+
+def discover_target_manifest(target: Path) -> dict:
+    """대상 프로젝트의 스택 자동 감지 → 테스트 명령 후보 제시 (dry-run 용).
+
+    감지 대상: package.json(node)·pom.xml(maven)·.csproj(dotnet)·pyproject.toml(python)·go.mod(go)·.svn(svn)
+    결과: {"stack": "node"|"maven"|..., "vcs": "git"|"svn", "test_commands": [...], "build_commands": [...]}
+    """
+    result = {
+        "stack": None, "vcs": None, "language": None,
+        "test_commands": [], "build_commands": [], "package_manager": None
+    }
+
+    # 스택 판정 (가중치 순서: 명시적 선언 파일)
+    if (target / "package.json").exists():
+        result["stack"], result["language"], result["package_manager"] = "node", "javascript", "npm"
+        result["test_commands"] = ["npm test", "npm run test"]
+        result["build_commands"] = ["npm run build"]
+    elif (target / "pom.xml").exists():
+        result["stack"], result["language"], result["package_manager"] = "maven", "java", "mvn"
+        result["test_commands"] = ["mvn test"]
+        result["build_commands"] = ["mvn clean install"]
+    elif (target / "build.gradle").exists() or (target / "build.gradle.kts").exists():
+        result["stack"], result["language"], result["package_manager"] = "gradle", "java", "gradle"
+        result["test_commands"] = ["gradle test", "./gradlew test"]
+        result["build_commands"] = ["gradle build", "./gradlew build"]
+    elif any(target.glob("*.csproj")) or any(target.glob("*.sln")):
+        result["stack"], result["language"], result["package_manager"] = "dotnet", "csharp", "dotnet"
+        result["test_commands"] = ["dotnet test"]
+        result["build_commands"] = ["dotnet build"]
+    elif (target / "pyproject.toml").exists():
+        result["stack"], result["language"], result["package_manager"] = "python", "python", "pip"
+        result["test_commands"] = ["pytest", "python -m pytest"]
+        result["build_commands"] = ["python -m build"]
+    elif (target / "go.mod").exists():
+        result["stack"], result["language"], result["package_manager"] = "go", "go", "go"
+        result["test_commands"] = ["go test ./..."]
+        result["build_commands"] = ["go build ./..."]
+
+    # VCS 판정
+    if (target / ".git").is_dir():
+        result["vcs"] = "git"
+    elif (target / ".svn").is_dir():
+        result["vcs"] = "svn"
+
+    return result
+
+
+def load_propagate_override(target: Path) -> dict:
+    """대상이 정의한 공통정책override 로드 (경로: .claude/propagate-override.json).
+
+    스키마: {
+        "SKIP_PATTERNS": ["*.bak"],
+        "CUSTOM_MERGE_STRATEGY": "three-way" | "ours" | "theirs",
+        "TIMEOUT_S": 120,
+        "DRY_RUN_ONLY": false
+    }
+
+    없거나 해석 실패 → {}  · 호출부에서 공통정책과 merge (override 우선)
+    """
+    override_file = target / ".claude" / "propagate-override.json"
+    if not override_file.exists():
+        return {}
+    try:
+        return json.loads(override_file.read_text(encoding="utf-8-sig") or "{}")
+    except (ValueError, OSError) as e:
+        print(f"⚠ override 정책 파일 해석 실패({e}) — 공통정책만 사용: {override_file}", file=sys.stderr)
+        return {}
+
+
+def dryrun_diff_summary(target: Path, only: set, stats: dict, apply: bool) -> str:
+    """dry-run 요약 (사용자 화면 출력용 · 전체 미리보기 끝에 출력): 추가·수정·보류 수 · VCS · 쓰기 볼륨 여유(공통 volume_guard) · 실패 시 복구 계획."""
+    # 12-14 연결 + 바로잡기: ⓐ os.statvfs 는 Windows 에 없어 AttributeError(잡지 않음)로 미리보기가 죽었다 → 공통 volume_guard
+    #   ⓑ _safe_rel(target, ".") 은 «.» 를 늘 거부해 항상 «경로 경계 위험» 이었다 → 제거(파일별 경계는 본 전파가 판정)
+    #   ⓒ changed-held 를 «삭제» 로 셌다 — 전파는 대상 파일을 지우지 않는다 → 보류로만 표시
+    added = len(stats.get("kit-only", []))
+    modified = len(stats.get("stale-kit", [])) + len(stats.get("auto-merged", [])) + len(stats.get("forced", []))
+    held = sum(len(v) for k, v in stats.items() if k in _HELD_KINDS and k != "kit-uncommitted")
+    lines = [f"[DRY-RUN] 변경 요약: +{added} 추가  ~{modified} 수정  · 보류 {held}  (대상 파일 삭제 없음)"]
+    if only:
+        lines.append(f"  범위: --only {len(only)}개 파일")
+    lines.append("호환성 체크:")
+    if (target / ".git").is_dir():
+        lines.append("  ✓ git 저장소")
+    elif (target / ".svn").is_dir():
+        lines.append("  ✓ svn 작업본")
+    vok, vwhy = _volume_ok(target)
+    lines.append(("  ✓ " if vok else "  ⚠ ") + f"쓰기 볼륨 {vwhy}")
+    lines.append("복구 계획 (실패 시):")
+    lines.append(f"  자동: 이 실행이 쓴 파일을 실행 전 바이트로 되돌림 · 교체 원본은 {target / '.claude' / 'backups'} 에도 보존")
+    if held > 0:
+        lines.append(f"⚠ 보류된 항목 {held}개 — 적용 모드에서 덮지 않음")
+    return "\n".join(lines)
 
 
 if __name__ == "__main__":

@@ -36,9 +36,14 @@ def _success(tmp_path, monkeypatch, eid, solution, files):
     st = tmp_path / ".claude" / "state"
     st.mkdir(parents=True, exist_ok=True)
     rec = {"id": eid, "fingerprint": _common.content_fingerprint(solution, files, ""), "result": "success",
-           "session_id": "s-other", "origin_session": "", "evidence": "pytest 통과"}
+           "session_id": "s-other", "origin_session": "", "evidence": "pytest 통과 커밋 c0ffee12"}
     with (st / "experience-outcomes.jsonl").open("a", encoding="utf-8") as f:
         f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    # 8785569513028f8d: 검증완료 = 독립 검토자 승인(원장 review_approvals · 유효 세대)된 커밋에 묶인 해결책만
+    (tmp_path / ".ai-collab").mkdir(exist_ok=True)
+    (tmp_path / ".ai-collab" / "state.json").write_text(json.dumps({
+        "review_items_done": {"k8785": {"rid": "R1"}},
+        "review_approvals": [{"rid": "R1", "key": "k8785", "evidence_sha": "c0ffee12" + "0" * 32, "gen": 0}]}), encoding="utf-8")
 
 
 def test_single_word_overlap_not_injected_and_apply_beats_hits(tmp_path, monkeypatch):

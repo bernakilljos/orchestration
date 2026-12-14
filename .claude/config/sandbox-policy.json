@@ -145,5 +145,36 @@
     "base_sec": 2400,
     "per_extra_session_sec": 1200,
     "max_sec": 14400
+  },
+  "local_llm": {
+    "_note": "R375 LOCAL-LLM-MODS-COMPACT (2026-12-08 사용자 허락 · MODS 하드웨어 아래 한 줄) — 표시 등급만 고정(사양 «UI 표시 등급만 명시적으로 고정») · 판정은 PC 실측 · 정본 lib/repair_sandbox.local_llm_status",
+    "display_tiers_b": [
+      7,
+      14,
+      32
+    ],
+    "mode": "off",
+    "_mode_note": "off = 사용 안 함(기본 · 사양 «기본 OFF») · auto = 자원 여유 있을 때만 사용 — 설치·다운로드·기동은 이 값과 무관하게 사용자 확인 별도",
+    "est_gb_per_b_param": 0.6,
+    "est_overhead_gb": 1.0,
+    "_est_note": "설치된 모델이 없을 때만 쓰는 [추정] — 4bit 양자화 기준 매개변수 10억당 GB + 문맥·런타임 여유 · 설치된 모델은 실제 파일 크기 사용",
+    "tier_match_ratio": 0.25,
+    "gguf_dirs": [
+      "~/.lmstudio/models",
+      "~/.cache/lm-studio/models"
+    ],
+    "_gguf_note": "Ollama 는 OLLAMA_MODELS 환경 변수 → 없으면 ~/.ollama/models · 그 밖 gguf 폴더는 이 목록(홈 기준 · 사용자명 없음)"
+  },
+  "context_compaction": {
+    "_note": "2026-12-14 사용자 «유휴 시간 동적 압축» · compact-policy.py decide · 고정 사용률 하나로 압축 X — 대기 작업 있을 때만·사용률·대화 비중·증가 속도·캐시·예상 후속 턴·비용 종합 · 값 조정 = 여기만",
+    "min_pct": 30,
+    "hard_pct": 70,
+    "headroom_cap_pct": 85,
+    "min_message_share": 0.5,
+    "turns_per_pending_result": 3,
+    "expected_reduction": 0.7,
+    "compaction_cost_ratio": 1.0,
+    "cache_read_rate": 0.1,
+    "min_gap_sec": 900
   }
 }

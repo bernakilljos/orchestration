@@ -313,10 +313,23 @@ def _git_porcelain(cwd):
                     return None
                 _p = _up
         import subprocess as _sp
-        r = _sp.run(["git", "--no-optional-locks", "status", "--porcelain"], cwd=cwd, capture_output=True, stdin=_sp.DEVNULL,
-                    text=True, encoding="utf-8", errors="replace", timeout=3,
-                    creationflags=_child_creationflags())   # 92차 P0-1: 콘솔 없는 부모에서 git 콘솔 창이 뜨지 않게 (R376 정본)
-        if r.returncode != 0:
+
+        def _spawn():
+            return _sp.run(["git", "--no-optional-locks", "status", "--porcelain"], cwd=cwd, capture_output=True, stdin=_sp.DEVNULL,
+                           text=True, encoding="utf-8", errors="replace", timeout=3,
+                           creationflags=_child_creationflags())   # 92차 P0-1: 콘솔 없는 부모에서 git 콘솔 창이 뜨지 않게 (R376 정본)
+        # R375 791cb106: 실패는 캐시하지 않아 렌더(응답마다 · 세션 수만큼 · 동시 8개 실측)마다 git 을 다시 띄웠다 —
+        #   git.exe 0xC0000142(DLL 초기화 실패) 가 자원 부족 때 연달아 나던 경로. 회로 안에서 실행:
+        #   DLL·자원 실패만 0.1초 뒤 1회 재시도 · 같은 실패 지문 3회 연속이면 60초(열릴 때마다 2배·상한 10분) 동안 띄우지 않음(= None, 종전 실패 표시와 같음)
+        #   · 요약은 새 지문·차단 시작·회복 때만 .claude/logs/failure-circuit.log 1줄 · 성공 경로는 종전과 같음 (상태 파일이 없으면 읽기·쓰기 0)
+        if os.path.isdir(os.path.join(cwd, ".claude")):
+            from failure_circuit import guarded_run, NOT_STARTED
+            r, _info = guarded_run("statusline:git-status", _spawn, root=cwd,
+                                   log_path=os.path.join(cwd, ".claude", "logs", "failure-circuit.log"),
+                                   max_retries=1, retry_classes=NOT_STARTED, backoff_s=0.1, cooldown_s=60.0)
+        else:
+            r = _spawn()
+        if r is None or r.returncode != 0:
             return None
         lines = r.stdout.splitlines()
         try:
@@ -1585,14 +1598,44 @@ def _band_hw_cached(cwd: str) -> str:
     return val
 
 
+def _band_llm(cwd: str, prev: dict) -> tuple:
+    """띠 «Local LLM» 본문 (R375 LOCAL-LLM-MODS-COMPACT · 2026-12-08 사용자 허락 «하드웨어 아래 한 줄») —
+    판정 정본 = repair_sandbox.local_llm_status/local_llm_line (모델 발견은 메타데이터만 · 다운로드·실행 X).
+    GPU 조회(nvidia-smi·CIM)가 있어 하드웨어(20초)보다 드물게: BAND_LLM_SEC (기본 60초) · 실패 = 빈 값(줄 생략)."""
+    import time
+    try:
+        if time.time() - float(prev.get("llm_ts") or 0) < float(os.environ.get("BAND_LLM_SEC", "60")) and "llm" in prev:
+            return prev.get("llm") or "", float(prev.get("llm_ts") or 0)
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+        import repair_sandbox as _rs
+        return _rs.local_llm_line(_rs.local_llm_status()), time.time()
+    except Exception:  # noqa: BLE001 — 판정 실패 = 줄 생략 (임의 값 X)
+        return "", 0.0
+
+
 def _band_hw_worker(cwd: str) -> int:
     import time
     st = os.path.join(cwd, ".claude", "state", "band-hw.json")
+    try:
+        with open(st, encoding="utf-8") as f:
+            prev = json.load(f)
+    except Exception:  # noqa: BLE001
+        prev = {}
+    llm, llm_ts = _band_llm(cwd, prev if isinstance(prev, dict) else {})
     tmp = "%s.%d.tmp" % (st, os.getpid())
     with open(tmp, "w", encoding="utf-8") as f:
-        json.dump({"ts": time.time(), "hw": _band_hw(cwd)}, f, ensure_ascii=False)
+        json.dump({"ts": time.time(), "hw": _band_hw(cwd), "llm": llm, "llm_ts": llm_ts}, f, ensure_ascii=False)
     os.replace(tmp, st)
     return 0
+
+
+def _band_llm_cached(cwd: str) -> str:
+    """띠 Local LLM 값 — 하드웨어와 같은 저장 파일(band-hw.json)에서 읽기만 (갱신은 _band_hw_cached 가 띄우는 같은 백그라운드)."""
+    try:
+        with open(os.path.join(cwd, ".claude", "state", "band-hw.json"), encoding="utf-8") as f:
+            return str(json.load(f).get("llm") or "")
+    except Exception:  # noqa: BLE001
+        return ""
 
 
 def render(tokens: int, limit: int, exact_model: bool, no_usage: bool) -> str:
@@ -2173,6 +2216,8 @@ def extra_gauges(cwd, data=None):
 
             def _grade(model):
                 m = (model or "inherit").lower()
+                if m in ("inherit", "default", ""):   # 12-14 사용자 «위는 상인데 아래는 왜 하»: 지정 없는 서브에이전트는 CLAUDE_CODE_SUBAGENT_MODEL 이 실제 모델 (엔진 AgentRow 와 같은 판정)
+                    m = (os.environ.get("CLAUDE_CODE_SUBAGENT_MODEL") or "inherit").lower()
                 for keys, rank, ansi, mark, nm in _GRADES:
                     if any(k in m for k in keys):
                         return rank, ansi, mark, nm
@@ -3439,7 +3484,7 @@ def main() -> None:
         try:
             import time
             _sub = [x for x in _agent_lines if x] or ["\x1b[90m실행 중 없음\x1b[0m"]
-            _pay = {"v": 1, "ts": time.time(), "sid": session_id, "sub": _sub, "fast": _fast, "hw": _band_hw_cached(cwd), "push": _band_push(cwd)}
+            _pay = {"v": 1, "ts": time.time(), "sid": session_id, "sub": _sub, "fast": _fast, "hw": _band_hw_cached(cwd), "llm": _band_llm_cached(cwd), "push": _band_push(cwd)}
             # 92차 P0 세션 격리 (2026-12-04): 종전 cwd 공유 파일 1개라 같은 폴더의 세션 A·B 가 서로의 서브·fast 를 덮어 그렸다
             #   → 세션별 파일(band-lines-<세션>.json)을 정본으로 · 옛 mod 호환용 공유 파일도 계속 씀(새 mod 는 세션 파일 우선 + sid 대조)
             #   (공유 파일은 경로를 직접 적어 씀 — verify-fresh-clone 이 AST 로 «band-lines.json 을 쓰는 곳»을 추적한다)
