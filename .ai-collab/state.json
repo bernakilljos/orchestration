@@ -738,7 +738,7 @@
     ".ai-collab/reviews/R371.md": "1c8541f8fe3a2f958b54d1c1f7b8cde1902a00b4",
     ".ai-collab/reviews/R369.md": "c3fc0440f9f804d18e0a30f34098c14a1d2c3dbf"
   },
-  "last_poll_hit": "2026-12-14T04:34:34+00:00",
+  "last_poll_hit": "2026-12-14T05:09:03+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -917,12 +917,13 @@
       "sid": "c491599fa998"
     },
     ".ai-collab/reviews/R375.md": {
-      "blob": "b207ae8be9dded32e998868bcbb6f68c603d74e9",
-      "at": "2026-12-14T04:34:34+00:00",
-      "n": 0,
-      "first": "2026-12-14T04:34:34+00:00",
+      "blob": "23246f005d295de6bb5f3a0e5fb105c3289abc08",
+      "at": "2026-12-14T05:09:03+00:00",
+      "n": 1,
+      "first": "2026-12-14T04:47:05+00:00",
       "wh": "db3a20999232033d45afa41aff9e10627ecbace7",
-      "sid": "c491599fa998"
+      "sid": "c491599fa998",
+      "frr": true
     }
   },
   "review_items_done": {
@@ -1375,6 +1376,11 @@
       "rid": "R375",
       "at": "2026-12-13T18:31:00+00:00",
       "evidence": "구조화 승인 신호 · evidence_sha 42bff423e5c59dcd1d129d60225341cdedf2283a"
+    },
+    "cfe06603e2b2c977": {
+      "rid": "R375",
+      "at": "2026-12-14T04:53:34+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha db3a20999232033d45afa41aff9e10627ecbace7"
     }
   },
   "review_items_seen": {
@@ -2597,7 +2603,6 @@
     "R375@dfa14fe6d8bd88c3": "2026-12-13T14:57:35+00:00",
     "R375@a3137f0ebcce1c25": "2026-12-13T08:40:18+00:00",
     "R375@52603ca445b6b8d1": "2026-12-13T11:53:02+00:00",
-    "R375@cfe06603e2b2c977": "2026-12-13T14:31:12+00:00",
     "R375@8f39808fe09f628e": "2026-12-13T14:31:10+00:00",
     "R375@6f0ad2d3c802cb9a": "2026-12-13T14:31:10+00:00",
     "R375@a56dc4a293979aff": "2026-12-13T14:31:11+00:00",
@@ -3217,6 +3222,15 @@
       ],
       "evidence": "원문: reviews/R375.md 2005행(NONE 행렬 인정·비Git 미측정 공백) · 2056행(rev-parse 실패 NONE 통과 분기) · 기존 기록 기준 3개 그대로 (새 기준 추가·삭제 없음)",
       "at": "2026-12-13T18:30:45+00:00"
+    },
+    "cfe06603e2b2c977": {
+      "names": [
+        "종료경로_세션구분",
+        "타세션회귀오인정정_훅timeout4건",
+        "종료취소재시작_기존시험대조"
+      ],
+      "evidence": "reviews/R375.md:2276 «기존 두 verified 기준 유지, 마지막 종료취소재시작_기존시험대조…» = 원장에 기록된 하위 기준 3개(종료경로_세션구분 verified 12-13 · 타세션회귀오인정정_훅timeout4건 verified 12-13 · 종료취소재시작_기존시험대조 pending 572d86f6 #10) 그대로 · 0e3d3bc5 구조화 승인 criteria 3개와 같은 이름",
+      "at": "2026-12-14T04:51:36+00:00"
     }
   },
   "review_items_criteria": {
@@ -4144,18 +4158,18 @@
     "cfe06603e2b2c977": {
       "종료경로_세션구분": {
         "state": "verified",
-        "evidence": "6e2f883e session-history-db 사용자종료(도구중) 구분(test_session_end_clean_exit 3) + P0-CLI-RECOVERY cli_sentinel(게이트 중) · 실제 17:47 세션 abnormal_in_tool 판정",
-        "at": "2026-12-13T13:26:13+00:00"
+        "evidence": "원격 승인 db3a2099: 기존 원장 verified 유지",
+        "at": "2026-12-14T04:53:34+00:00"
       },
       "타세션회귀오인정정_훅timeout4건": {
         "state": "verified",
-        "evidence": "원격 판정 a752d43b 이전 9362de24 remaining-12-triage: «8a72d9ff 보고의 타 세션 회귀 오인 정정 및 최근 훅 timeout 4건 인정»",
-        "at": "2026-12-13T14:31:12+00:00"
+        "evidence": "원격 승인 db3a2099: 기존 원장 verified 유지",
+        "at": "2026-12-14T04:53:34+00:00"
       },
       "종료취소재시작_기존시험대조": {
-        "state": "pending",
-        "evidence": "572d86f6 #10 partial: f2013d24 측정 스크립트 원문·AccessDenied UNKNOWN·cleanup 생성시각 재확인 인정 · 잔여 = children(recursive=True) 실패 시 obs_miss 없이 break · seen 빈 경우 회수 0 판정 → 관측 불완전/0 표본 UNKNOWN (기존 실측 반복 금지)",
-        "at": "2026-12-14T00:26:36+00:00"
+        "state": "verified",
+        "evidence": "원격 승인 db3a2099: db3a2099 obs_miss 및 zero_sample UNKNOWN 반례와 기존 6자손 실측, 독립 판정 851651d7; 독립 재실행 없음",
+        "at": "2026-12-14T04:53:34+00:00"
       }
     },
     "8f39808fe09f628e": {
@@ -5808,6 +5822,15 @@
       "ident": "7ba226575876f0d5",
       "commit": "8a2edf4471d5f2a03d29516522be98006179d41e",
       "gen": 0
+    },
+    {
+      "rid": "R375",
+      "key": "cfe06603e2b2c977",
+      "evidence_sha": "db3a20999232033d45afa41aff9e10627ecbace7",
+      "at": "2026-12-14T04:53:34+00:00",
+      "ident": "e2e766d9e15363af",
+      "commit": "0e3d3bc57a0c9851289a11fcc841c3dda5cf4f14",
+      "gen": 0
     }
   ],
   "runnable": [
@@ -5826,10 +5849,6 @@
     {
       "id": "R375@0c626a65ae75b2e9",
       "text": "R375@0c626a65ae75b2e9 (검토 N1) 기존 설치/launcher/VS Code 프로필/kit 전파/설정 manifest 및 실제 소비 경로 분석. 모든 등록 PC 기본 AUTO_DEV: VS Code 경량 프로필(불필요한 확장 기본 OFF, 실제 필수 "
-    },
-    {
-      "id": "R375@cfe06603e2b2c977",
-      "text": "R375@cfe06603e2b2c977 (검토 N2) P0 Hook 중복, Python/MCP/headless Chrome/Git/회귀 종료·timeout·취소·재시작·예외 경로 검증 및 입증된 결함 수정. 기존 lock/lease/캐시 재사용. 타 프로세스 강제 종료"
     },
     {
       "id": "R375@fc9d6559024bb150",
@@ -5858,6 +5877,10 @@
     {
       "id": "R375@80c952b24a080a72",
       "text": "R375@80c952b24a080a72 (검토 P1) M02/03/04/07: 기존 미완료 과제 유지. M02 비식별 대표 20개 입력·기대 rubric·실제 출력·판정 근거를 push하여 독립 검토 가능하게 하고 외부 유료 호출은 승인 전 금지. M03 질문 p95 "
+    },
+    {
+      "id": "R375@8785569513028f8d",
+      "text": "R375@8785569513028f8d (검토 P1) 판단: 기존 decisions/problem_solutions 및 M02 20사례 재사용. 실패 원인·적용 조건·반례·검증된 해결책·유효기간·출처 SHA를 연결하고 구현 전 관련 사례 검색, 독립 승인된 사실만 학습"
     }
   ],
   "review_items_gen": {
