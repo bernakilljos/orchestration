@@ -238,6 +238,7 @@ def test_perf_gate_baseline_is_median_and_needs_absolute_margin(tmp_path, monkey
     assert b["samples"][-1] == 524.0 and len(b["samples"]) == 7 and b["ms"] == 446.0
 
 
+@pytest.mark.timing   # R824: 성능 비교(시간 측정) 시험 — 병렬 기능 시험과 분리해 직렬 격리 실행 (12-14 게이트 4회 병렬 12 부하에서만 실패)
 def test_r356_perf_gate_compares_head_under_same_conditions(tmp_path):
     """R356: 기준선(11-18 391ms)이 데이터 증가로 낡아 아무것도 안 바꾼 HEAD 도 720ms 인데, 상태줄을 더 빠르게 한 커밋까지
     '회귀' 로 막던 것 → 기준선을 넘으면 같은 시점에 HEAD 판(바뀐 trigger 파일만 HEAD 내용으로 잠시 바꿔)도 재서
@@ -303,6 +304,7 @@ def test_r357_perf_item_env_is_applied(tmp_path):
     assert sl.get("env", {}).get("STATUSLINE_CACHE_SEC") == "0"
 
 
+@pytest.mark.timing   # R824: 성능 비교(시간 측정) 시험 — 병렬 기능 시험과 분리해 직렬 격리 실행 (12-14 게이트 4회 병렬 12 부하에서만 실패)
 def test_perf_gate_budget_over_also_compares_head(tmp_path):
     """2026-11-30: «상한» 초과는 HEAD 비교 없이 바로 차단돼, HEAD 판도 상한(600ms)을 넘는 흔들림 구간에서 시험 실패 0 인
     커밋이 막혔다 (도구 호출 직전 검사 작업본 582·HEAD 594~611ms) → 상한 초과도 같은 시점 HEAD 대비 허용 안이면 통과 ·

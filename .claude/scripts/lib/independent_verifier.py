@@ -842,7 +842,8 @@ def _gate_history_append(cwd: Path, res: Dict[str, Any]) -> None:
            "passed": int(m.group(1)) if m else None, "sec": float(m.group(2)) if m else None,
            "tests_selected": len(res.get("tests") or []), "memory_wait": res.get("memory_wait"),
            "during": {k: md.get(k) for k in ("cpu_avg", "cpu_ge90", "start_pct", "peak_pct", "used_gb")},
-           "conditions": res.get("conditions_start"), "reused_from": res.get("reused_from")}
+           "conditions": res.get("conditions_start"), "reused_from": res.get("reused_from"),
+           "full_only": res.get("full_only_failures") or []}   # R824: 같은 트리 재실행이 결과 파일을 덮어도 «전체에서만 실패» 기록 보존
     try:
         hp = cwd / ".claude" / "logs" / "regression-gate-history.jsonl"
         hp.parent.mkdir(parents=True, exist_ok=True)
@@ -2348,26 +2349,120 @@ def pytest_summary_line(out: str) -> str:
     return (hits[-1] if hits else (out.strip().splitlines() or [""])[-1])[:200]
 
 
+TIMING_MARK = "timing"   # pytest.ini 등록 마커 — 시간·부하에 민감한 시험 (병렬 기능 시험과 분리해 직렬 격리 실행)
+
+
+def _gate_state_dir(cwd: Path) -> Path:
+    hd = os.environ.get("ORCH_GATE_HISTORY_DIR")          # gate-isolated 가 메인 state 를 넘김 (격리 worktree 의 state 는 비어 있음)
+    return Path(hd) if hd else Path(cwd) / ".claude" / "state"
+
+
+def timing_sensitive_tests(cwd: Path) -> List[str]:
+    """R824 2단계 (12-14 게이트 2~4회 차단): 시간 민감 시험 = 과거 게이트가 «전체 실행에서만 실패 · 같은 조건 표적 재시험 통과»
+    로 기록한 시험 (regression-gate.<tree>.json 의 full_only_failures · 새 저장소 없이 기존 결과 재사용 · 파일명 하드코딩 X).
+    분류는 실행 순서만 바꾼다 — 직렬 격리 실행에서도 실패하면 그대로 실패 (기준 완화·재시험 통과로 무효화 X)."""
+    sd = _gate_state_dir(cwd)
+    try:
+        cap = int(json.loads((Path(cwd) / ".claude" / "config" / "sandbox-policy.json").read_text(encoding="utf-8"))
+                  .get("gate_timing_learn_max_per_run", 10))
+    except (OSError, ValueError, TypeError, AttributeError):
+        cap = 10
+    runs: List[List[str]] = []
+    try:
+        for f in sd.glob("regression-gate.*.json"):
+            try:
+                runs.append(json.loads(f.read_text(encoding="utf-8")).get("full_only_failures") or [])
+            except (OSError, ValueError, AttributeError):
+                continue
+    except OSError:
+        pass
+    try:   # append-only 이력 (결과 파일은 같은 트리 재실행에 덮임)
+        for ln in (sd.parent / "logs" / "regression-gate-history.jsonl").read_text(encoding="utf-8").splitlines():
+            try:
+                runs.append(json.loads(ln).get("full_only") or [])
+            except (ValueError, AttributeError):
+                continue
+    except OSError:
+        pass
+    out = set()
+    for fo in runs:
+        if not isinstance(fo, list) or len(fo) > cap:
+            continue                      # 한 회차에 대량 = 환경 붕괴(12-11 1회 170건·12파일) · 시간 민감 아님 → 학습 X
+        out.update(t.replace("\\", "/") for t in fo if isinstance(t, str) and "::" in t)
+    return sorted(out)
+
+
+def _in_selection(nodeid: str, tests: List[str]) -> bool:
+    f = nodeid.split("::")[0]
+    for t in tests:
+        t = t.replace("\\", "/").rstrip("/")
+        if nodeid == t or f == t.split("::")[0] or f.startswith(t + "/"):
+            return True
+    return False
+
+
+def _timing_candidates(cwd: Path, tests: List[str]) -> List[str]:
+    """선정 범위 안의 시간 민감 시험 — 학습 목록 + 시험 파일 안 명시 마커(@pytest.mark.timing). 없으면 [] (2단계 생략 · 수집 비용 0)."""
+    learned = [t for t in timing_sensitive_tests(cwd) if _in_selection(t, tests)]
+    marked = []
+    for t in tests:
+        p = Path(cwd) / t.split("::")[0]
+        for fp in (p.rglob("test_*.py") if p.is_dir() else [p]):
+            try:
+                if f"mark.{TIMING_MARK}" in fp.read_text(encoding="utf-8", errors="replace"):
+                    marked.append(fp.relative_to(cwd).as_posix())
+            except (OSError, ValueError):
+                continue
+    return learned + marked
+
+
 def _pytest_failures(cwd: Path, tests: List[str], timeout: int, nopyc: bool = False):
+    """시간 민감 시험이 선정 범위에 있으면 2단계: ① 병렬 기능 시험(-m 'not timing') ② 직렬 격리(-m timing · 병렬 일꾼 종료 뒤 단독).
+    학습 목록은 환경변수로 conftest 에 넘겨 마커를 붙인다 (nodeid 기준 · 실행 순서만 바꿈 · 판정 기준 동일)."""
+    import time as _t
+    timing = _timing_candidates(cwd, tests)
+    if not timing:
+        return _pytest_run(cwd, tests, timeout, nopyc)
+    t0 = _t.monotonic()
+    learned = [t for t in timing if "::" in t]
+    extra = {"ORCA_GATE_TIMING_TESTS": json.dumps(learned, ensure_ascii=False)}
+    f1, s1, rc1 = _pytest_run(cwd, tests, timeout, nopyc, mark=f"not {TIMING_MARK}", extra_env=extra)
+    left = max(60, int(timeout - (_t.monotonic() - t0)))
+    f2, s2, rc2 = _pytest_run(cwd, tests, left, nopyc, mark=TIMING_MARK, extra_env=extra, serial=True)
+    _LAST_GATE_WORKERS["timing_isolated"] = {"candidates": len(timing), "summary": s2, "rc": rc2}
+    # 종료 코드 합치기: 5(수집 0) 는 그 단계에 해당 시험이 없다는 뜻 — 두 단계 모두 5 면 5
+    rcs = [rc for rc in (rc1, rc2) if rc != 5]
+    rc = 5 if not rcs else (max(rcs) if any(r not in (0, 1) for r in rcs) else (1 if 1 in rcs else 0))
+    summary = f"{s1} · 시간 민감 직렬 격리: {s2}"
+    return f1 | f2, summary, rc
+
+
+def _pytest_run(cwd: Path, tests: List[str], timeout: int, nopyc: bool = False, mark: str = "",
+                extra_env: Optional[Dict[str, str]] = None, serial: bool = False):
     """(실패 nodeid 집합, 요약 줄, 종료 코드) — 시험 파일만 넘긴다. 0 통과 · 1 실패 · 5 수집 0 · 그 외 실행 오류.
     nopyc=True (R314): 바이트코드 캐시를 쓰지도 읽지도 않음 — 같은 초·같은 크기로 고친 시험을 옛 .pyc 로 판정하지 않게
     (반례 재실행·해결 시험처럼 '지금 실행한 결과' 만 증거로 인정하는 호출 · real_repair_chain._nopyc_env 와 같은 방식)."""
-    env = {**os.environ, "PYTHONUTF8": "1"}
+    env = {**os.environ, "PYTHONUTF8": "1", **(extra_env or {})}
     if nopyc:
         # R334: 종전 '쓰기 금지 + 매번 빈 폴더' (임시 폴더 잔여 0) 대신 대상 사본만 지우는 공유 캐시
         env.update(fresh_source_env(cwd))
     env.pop("CLAUDE_PROJECT_DIR", None)   # 기준선 사본(worktree)에서 시험이 자기 위치를 ROOT 로 쓰게
     workers = _gate_admit_and_reserve(Path(cwd), tests)
+    if serial and workers:
+        workers = 0                       # 시간 민감 단계: 예약은 유지(미예약 실행 금지) · 실행은 단독 직렬
     if workers is None:                               # 65deb937-12: 미예약 실행 금지 → 실행 오류로 보고 (통과로 보지 않음)
         return set(), f"[regression-gate] 실행 안 함 — {_LAST_GATE_WORKERS.get('why')}", 3
-    if workers:
+    if serial:
+        print("[regression-gate] 시간 민감 시험 직렬 격리 실행 (병렬 단계 종료 뒤 단독)", file=sys.stderr)
+    elif workers:
         print(f"[regression-gate] 동시 {workers}개로 실행 (파일 단위 · 직렬로 돌리려면 ORCA_GATE_WORKERS=0)", file=sys.stderr)
     else:
         print(f"[regression-gate] 직렬 실행 — {_LAST_GATE_WORKERS.get('why') or '사유 미기록'}", file=sys.stderr)
     try:
         r = _run_with_peak([sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--tb=no", "-rfE",
                         "--color=no", "--durations=15", "--durations-min=1.0",
-                        *(["-n", str(workers), "--dist", "loadfile"] if workers else []), *tests],
+                        *(["-n", str(workers), "--dist", "loadfile"] if workers else []),
+                        *(["-m", mark] if mark else []), *tests],
                            cwd=str(cwd), timeout=timeout, env=env)
     finally:
         _gate_release()                               # 직렬도 예약(1)했으므로 항상 해제 (자기 PID 행만)

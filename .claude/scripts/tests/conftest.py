@@ -53,7 +53,25 @@ def _is_git_repo(root):
         return False
 
 
+def _mark_timing(items):
+    """R824 2단계: 회귀 게이트가 넘긴 시간 민감 시험 목록(과거 «전체 실행에서만 실패» 기록)에 timing 마커 — 실행 순서만 바뀜.
+    nodeid 의 경로 기준이 실행 위치마다 달라(저장소 최상위 · .claude/scripts) 파일 경로 끝부분 + 시험 이름으로 대조."""
+    raw = _os.environ.get("ORCA_GATE_TIMING_TESTS")
+    if not raw:
+        return
+    try:
+        want = [t.replace("\\", "/").split("::", 1) for t in json.loads(raw) if isinstance(t, str) and "::" in t]
+    except ValueError:
+        return
+    for item in items:
+        path = Path(str(item.fspath)).as_posix()
+        tail = item.nodeid.split("::", 1)[-1]
+        if any(path.endswith(f) and tail == n for f, n in want):
+            item.add_marker(pytest.mark.timing)
+
+
 def pytest_collection_modifyitems(config, items):
+    _mark_timing(items)
     if not (_ROOT / ".claude" / "state" / "kit-merge-manifest.json").is_file():
         return                                    # kit 또는 전파 대상 아님 → 기존 판정 그대로
     git_ok = None

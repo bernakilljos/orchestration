@@ -9,6 +9,8 @@
   ],
   "min_free_gb": 10,
   "gate_cpu_target_pct": 80,
+  "gate_timing_learn_max_per_run": 10,
+  "_gate_timing_learn_note": "R824 2단계: 한 게이트 회차의 «전체 실행에서만 실패» 가 이 수 이하일 때만 시간 민감 시험으로 학습 (넘으면 환경 붕괴로 보고 학습 X · 12-11 1회 170건 실측) · 학습 시험은 병렬 단계에서 빠져 직렬 격리 실행 (판정 기준 동일)",
   "starvation_hold_max": 2,
   "_starvation_note": "12-14 a79db046 · 같은 후보를 한 세션에서 보류할 수 있는 횟수 — 넘으면 hold-next 거부(실제 배정 dispatch-start 또는 --blocked 와 재평가 조건)",
   "_gate_cpu_note": "12-14 사용자 «기준도 상향» → 95 시험 후 80 복귀 (실측: 일꾼 9~10 = gate17·18·19 매번 시간 예산 시험 부하 의존 실패 · 일꾼 7~8 = gate12~16 5회 0건 · 사용자 재결정 시 변경) · 회귀 일꾼 = floor(사용 가능 스레드 × (목표 − 현재 부하) / 100) · ORCA_GATE_WORKERS 명시 시 그 값",

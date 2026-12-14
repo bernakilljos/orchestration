@@ -309,6 +309,7 @@ def test_r356_six_guards_golden_runs_in_background_unless_block_flag(tmp_path):
     assert r.returncode == 2 and "block-on-fail" in r.stderr and done.exists()   # 차단 플래그 = 동기 실행·차단 (훅이 돌아올 때 골든은 이미 끝남)
 
 
+@pytest.mark.timing   # R824: 성능 비교(시간 측정) 시험 — 병렬 기능 시험과 분리해 직렬 격리 실행 (12-14 게이트 4회 병렬 12 부하에서만 실패)
 def test_r356_standing_gate_parallel_checks_and_shell_path_parse(tmp_path):
     """R356: gate·lang-check 동시 실행(종료 코드·출력 순서 종전과 같음) · transcript_path 를 python 없이 셸로 추출
     (공백·백슬래시 든 Windows 경로가 그대로 전달돼야 함)."""
