@@ -282,11 +282,12 @@
       "reported_at": "2026-12-14T15:35:41+00:00",
       "reviewed": false,
       "items_sig": "22c65a376014",
-      "report_blob": "470f5346a8975d23075a0e15b3111fea1a15eef3",
+      "report_blob": "dab2017cdbd4451b638d6725bcbcffdbb8923521",
       "report_eps": [],
       "answered": {
         ".ai-collab/reviews/R375.md": "0695fd4eee17b338e06c0e01d22d11aa99514cf4"
-      }
+      },
+      "report_body_updated_at": "2026-12-14T21:47:15+00:00"
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -720,7 +721,7 @@
     ".ai-collab/requests/R354.md": "ebe0383ff95063df29d6d936dc1825f71e17d656",
     ".ai-collab/reviews/R354.md": "a9d3eb202d2a3ae987ee97350da536bbd31675a2",
     ".ai-collab/requests/R375.md": "e7a7950cf47f6891267580489462382034da64c5",
-    ".ai-collab/reviews/R375.md": "0695fd4eee17b338e06c0e01d22d11aa99514cf4",
+    ".ai-collab/reviews/R375.md": "c7f3f7b317e837d276dec59475c424c0a630c94b",
     ".ai-collab/requests/R369.md": "55db4644307af3e59a1d7c19f20792155db4c746",
     ".ai-collab/requests/R371.md": "cf6c4f46e214a966017941d88699c12ff01c1f06",
     ".ai-collab/requests/R366.md": "fe6c1303780d6f02ca226f78411025aa10ea91f3",
@@ -731,7 +732,7 @@
     ".ai-collab/reviews/R371.md": "1c8541f8fe3a2f958b54d1c1f7b8cde1902a00b4",
     ".ai-collab/reviews/R369.md": "c3fc0440f9f804d18e0a30f34098c14a1d2c3dbf"
   },
-  "last_poll_hit": "2026-12-14T15:34:55+00:00",
+  "last_poll_hit": "2026-12-14T21:46:46+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -807,106 +808,106 @@
     },
     ".ai-collab/requests/R791.md": {
       "blob": "256afc7bdae875f1ffc2e667fd8b64f0530b50e2",
-      "at": "2026-12-14T12:38:34+00:00",
-      "n": 7,
+      "at": "2026-12-14T17:58:36+00:00",
+      "n": 8,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "875fc70932c5a579898907e1b6ea6fb420fac746",
+      "wh": "0f0b7422627fb2aaff27b1a206e97648b07acc4f",
       "sid": "c491599fa998"
     },
     ".ai-collab/requests/R792.md": {
       "blob": "cf3b823f530a55901642376a785e15fd886ab449",
-      "at": "2026-12-14T12:38:34+00:00",
-      "n": 7,
+      "at": "2026-12-14T17:58:36+00:00",
+      "n": 8,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "875fc70932c5a579898907e1b6ea6fb420fac746",
+      "wh": "0f0b7422627fb2aaff27b1a206e97648b07acc4f",
       "sid": "c491599fa998"
     },
     ".ai-collab/requests/R793.md": {
       "blob": "0ecce0aaa139d7b339e5fc64ddd14a663eb08f1c",
-      "at": "2026-12-14T12:38:34+00:00",
-      "n": 7,
+      "at": "2026-12-14T17:58:36+00:00",
+      "n": 8,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "875fc70932c5a579898907e1b6ea6fb420fac746",
+      "wh": "0f0b7422627fb2aaff27b1a206e97648b07acc4f",
       "sid": "c491599fa998"
     },
     ".ai-collab/requests/R794.md": {
       "blob": "f73cbeab4c4b832c4445600daf9fe80b3e3bade9",
-      "at": "2026-12-14T12:38:34+00:00",
-      "n": 7,
+      "at": "2026-12-14T17:58:36+00:00",
+      "n": 8,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "875fc70932c5a579898907e1b6ea6fb420fac746",
+      "wh": "0f0b7422627fb2aaff27b1a206e97648b07acc4f",
       "sid": "c491599fa998"
     },
     ".ai-collab/requests/R795.md": {
       "blob": "9b747351d1c4a9d817d0a349876ea144fb6b3334",
-      "at": "2026-12-14T12:38:34+00:00",
-      "n": 7,
+      "at": "2026-12-14T17:58:36+00:00",
+      "n": 8,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "875fc70932c5a579898907e1b6ea6fb420fac746",
+      "wh": "0f0b7422627fb2aaff27b1a206e97648b07acc4f",
       "sid": "c491599fa998"
     },
     ".ai-collab/requests/R796.md": {
       "blob": "9f458bf06b308fc87a71969f7593dc9bdea4e420",
-      "at": "2026-12-14T12:38:34+00:00",
-      "n": 7,
+      "at": "2026-12-14T17:58:36+00:00",
+      "n": 8,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "875fc70932c5a579898907e1b6ea6fb420fac746",
+      "wh": "0f0b7422627fb2aaff27b1a206e97648b07acc4f",
       "sid": "c491599fa998"
     },
     ".ai-collab/requests/R797.md": {
       "blob": "1819ec966ad14cdef03ec287726e03c37e1a6634",
-      "at": "2026-12-14T12:38:34+00:00",
-      "n": 7,
+      "at": "2026-12-14T17:58:36+00:00",
+      "n": 8,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "875fc70932c5a579898907e1b6ea6fb420fac746",
+      "wh": "0f0b7422627fb2aaff27b1a206e97648b07acc4f",
       "sid": "c491599fa998"
     },
     ".ai-collab/requests/R798.md": {
       "blob": "79c7a9845280ce0dd36ea0d7ec9147cd158d5ef3",
-      "at": "2026-12-14T12:38:34+00:00",
-      "n": 7,
+      "at": "2026-12-14T17:58:36+00:00",
+      "n": 8,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "875fc70932c5a579898907e1b6ea6fb420fac746",
+      "wh": "0f0b7422627fb2aaff27b1a206e97648b07acc4f",
       "sid": "c491599fa998"
     },
     ".ai-collab/requests/R799.md": {
       "blob": "774dcd82c08fe28927e05988e7ea5827113b78ca",
-      "at": "2026-12-14T12:38:34+00:00",
-      "n": 7,
+      "at": "2026-12-14T17:58:36+00:00",
+      "n": 8,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "875fc70932c5a579898907e1b6ea6fb420fac746",
+      "wh": "0f0b7422627fb2aaff27b1a206e97648b07acc4f",
       "sid": "c491599fa998"
     },
     ".ai-collab/requests/R800.md": {
       "blob": "c8761b5a2293267885426c70bc8ce86561b7e0f8",
-      "at": "2026-12-14T12:38:34+00:00",
-      "n": 7,
+      "at": "2026-12-14T17:58:36+00:00",
+      "n": 8,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "875fc70932c5a579898907e1b6ea6fb420fac746",
+      "wh": "0f0b7422627fb2aaff27b1a206e97648b07acc4f",
       "sid": "c491599fa998"
     },
     ".ai-collab/requests/R801.md": {
       "blob": "0be05fb6da5a7ec84302717a41065de0d26730cc",
-      "at": "2026-12-14T12:38:34+00:00",
-      "n": 7,
+      "at": "2026-12-14T17:58:36+00:00",
+      "n": 8,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "875fc70932c5a579898907e1b6ea6fb420fac746",
+      "wh": "0f0b7422627fb2aaff27b1a206e97648b07acc4f",
       "sid": "c491599fa998"
     },
     ".ai-collab/requests/R802.md": {
       "blob": "78cc21f37b3b9c4c4fa5c2c09cc8480626bcb107",
-      "at": "2026-12-14T12:38:34+00:00",
-      "n": 7,
+      "at": "2026-12-14T17:58:36+00:00",
+      "n": 8,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "875fc70932c5a579898907e1b6ea6fb420fac746",
+      "wh": "0f0b7422627fb2aaff27b1a206e97648b07acc4f",
       "sid": "c491599fa998"
     },
     ".ai-collab/requests/R803.md": {
       "blob": "4ad9c52e5e873e53dc9abd8cffa297d0157c9996",
-      "at": "2026-12-14T12:38:34+00:00",
-      "n": 7,
+      "at": "2026-12-14T17:58:36+00:00",
+      "n": 8,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "875fc70932c5a579898907e1b6ea6fb420fac746",
+      "wh": "0f0b7422627fb2aaff27b1a206e97648b07acc4f",
       "sid": "c491599fa998"
     }
   },
@@ -1365,6 +1366,11 @@
       "rid": "R375",
       "at": "2026-12-14T04:53:34+00:00",
       "evidence": "구조화 승인 신호 · evidence_sha db3a20999232033d45afa41aff9e10627ecbace7"
+    },
+    "dfa14fe6d8bd88c3": {
+      "rid": "R375",
+      "at": "2026-12-14T21:48:05+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha 0f0b7422627fb2aaff27b1a206e97648b07acc4f"
     }
   },
   "review_items_seen": {
@@ -2577,11 +2583,17 @@
       "from": "R375@ce4fcf092c7f898a",
       "to": "R375@0faec58ae2ba3de9",
       "reason": "고착 기한 초과 6시간 (기아 방지 · 차단 가능성 확인 필요)"
+    },
+    {
+      "at": "2026-12-14T20:48:42+00:00",
+      "from": "R375@0faec58ae2ba3de9",
+      "to": "R375@ce4fcf092c7f898a",
+      "reason": "고착 기한 초과 6시간 (기아 방지 · 차단 가능성 확인 필요)"
     }
   ],
   "next_candidate": {
-    "id": "R375@0faec58ae2ba3de9",
-    "since": "2026-12-14T14:45:36+00:00"
+    "id": "R375@ce4fcf092c7f898a",
+    "since": "2026-12-14T20:48:42+00:00"
   },
   "claims": {
     "R375@e94a469fed49cb54": "2026-12-06T15:10:17+00:00",
@@ -2595,7 +2607,6 @@
     "R375@d65df684fc4ad2fd": "2026-12-13T08:40:17+00:00",
     "R375@5b3bc151e503fb60": "2026-12-13T08:40:17+00:00",
     "R375@02e1b556326e7d94": "2026-12-14T15:08:34+00:00",
-    "R375@dfa14fe6d8bd88c3": "2026-12-13T14:57:35+00:00",
     "R375@a3137f0ebcce1c25": "2026-12-13T08:40:18+00:00",
     "R375@52603ca445b6b8d1": "2026-12-13T11:53:02+00:00",
     "R375@8f39808fe09f628e": "2026-12-13T14:31:10+00:00",
@@ -4088,23 +4099,23 @@
     "dfa14fe6d8bd88c3": {
       "정답세트_PRk": {
         "state": "verified",
-        "evidence": "원격 판정 origin/main 9362de24·3b2e0202·2ae20a26 (12-13 17시대) evidence-recheck-B: «정답 세트 PR@k·지연 및 후보/검증 경계 실측 인정»",
-        "at": "2026-12-13T08:40:18+00:00"
+        "evidence": "원격 승인 0f0b7422: 기존 독립 판정 9362de24·3b2e0202·2ae20a26 및 원본 재측정 JSON 1dd6ca5d: 24질의, P@1 .375, R@1 .1235, MRR .375; 측정 완료이지 정확도 목표 달성 아님",
+        "at": "2026-12-14T21:48:05+00:00"
       },
       "검색지연": {
         "state": "verified",
-        "evidence": "원격 판정 origin/main 9362de24·3b2e0202·2ae20a26 (12-13 17시대) evidence-recheck-B: «정답 세트 PR@k·지연 … 실측 인정»",
-        "at": "2026-12-13T08:40:18+00:00"
+        "evidence": "원격 승인 0f0b7422: 1dd6ca5d A.modes[0] 실제 스키마 p50 1.289ms p95 2.695ms; A.modes[1] p50 1.144ms p95 2.012ms, 각 120표본. 문서 36b94ef9 A0/A1 지연 표기 정정 필요, 성능 향상 승인 아님",
+        "at": "2026-12-14T21:48:05+00:00"
       },
       "출처검증_오래된경험오인": {
         "state": "verified",
-        "evidence": "같은 재측정 boundary_tests: STALE·archived 제외·verified 승격·candidate 강등 경계 시험 통과 (dfa14fe6_search_eval_rerun_20261213.json A.boundary_tests)",
-        "at": "2026-12-13T14:57:35+00:00"
+        "evidence": "원격 승인 0f0b7422: 1dd6ca5d A.boundary_tests 5/5, 후보/검증 등급·STALE·실패 강등·지문 변경 검증, 실제 반환 8개 중 verified 0 명시",
+        "at": "2026-12-14T21:48:05+00:00"
       },
       "수정판검색결과_improvementdb미측정범위": {
-        "state": "pending",
-        "evidence": "12-13 재측정(읽기 전용) dfa14fe6_search_rerun_20261213.md·_rerun_20261213.json: 6e2f883e 뒤 운영 스키마 경로 P@1 0.0→0.375 · 0건 질의 24→16 · improvement.db 이 PC 없음[확인] → 범위 미측정 유지",
-        "at": "2026-12-13T14:57:34+00:00"
+        "state": "verified",
+        "evidence": "원격 승인 0f0b7422: 36b94ef9 및 1dd6ca5d 수정판 기존 경험 검색 평가/미측정 범위 명시를 검증. 이 PC improvement.db 없음, 해당 DB 검색 성능·실제 운영 효과 UNKNOWN 유지; 별도 기존 Q07~Q09/8785에서 실제 측정. 이 기준은 범위 명시의 확인이지 미측정 DB 시험 합격 아님",
+        "at": "2026-12-14T21:48:05+00:00"
       }
     },
     "a3137f0ebcce1c25": {
@@ -5912,14 +5923,14 @@
       "at": "2026-12-06T14:13:25+00:00"
     }
   },
-  "p0_streak": 2,
+  "p0_streak": 3,
   "reservations": {
     "R375@0c0ed3991f93955d": "2026-12-07T03:16:18+00:00",
     "R375@ebd8c22f7646abc9": "2026-12-11T09:37:20+00:00",
     "R375@5b3bc151e503fb60": "2026-12-13T01:56:35+00:00",
     "R354#4": "2026-12-14T02:36:22+00:00",
-    "R375@ce4fcf092c7f898a": "2026-12-14T08:41:47+00:00",
-    "R375@0faec58ae2ba3de9": "2026-12-14T14:45:36+00:00"
+    "R375@0faec58ae2ba3de9": "2026-12-14T14:45:36+00:00",
+    "R375@ce4fcf092c7f898a": "2026-12-14T20:48:42+00:00"
   },
   "review_approvals": [
     {
@@ -6110,16 +6121,25 @@
       "ident": "e2e766d9e15363af",
       "commit": "0e3d3bc57a0c9851289a11fcc841c3dda5cf4f14",
       "gen": 0
+    },
+    {
+      "rid": "R375",
+      "key": "dfa14fe6d8bd88c3",
+      "evidence_sha": "0f0b7422627fb2aaff27b1a206e97648b07acc4f",
+      "at": "2026-12-14T21:48:05+00:00",
+      "ident": "95896f7aaeb6bfbd",
+      "commit": "73493f58b9975314c73759ff013206b6798944de",
+      "gen": 0
     }
   ],
   "runnable": [
     {
-      "id": "R375@0faec58ae2ba3de9",
-      "text": "R375@0faec58ae2ba3de9 (검토 N1) P0 launcher/VS Code 설정/Hook/MCP/Python/캡처/Git/회귀/statusline 실제 소스 및 호출 경로 분석. PID+생성시각+부모/자식+작업 소유권, CPU, working set/pr"
-    },
-    {
       "id": "R375@ce4fcf092c7f898a",
       "text": "R375@ce4fcf092c7f898a (검토 P0) 자원: 물리/commit/CPU/프로세스 트리 및 작업별 검증된 peak 기반 동적 병렬도·분할·모델 선택. 미측정은 UNKNOWN, 보수적 admission, 체크포인트와 제한 재시도. 66차 nodeid/dead"
+    },
+    {
+      "id": "R375@0faec58ae2ba3de9",
+      "text": "R375@0faec58ae2ba3de9 (검토 N1) P0 launcher/VS Code 설정/Hook/MCP/Python/캡처/Git/회귀/statusline 실제 소스 및 호출 경로 분석. PID+생성시각+부모/자식+작업 소유권, CPU, working set/pr"
     },
     {
       "id": "R375@0c626a65ae75b2e9",
@@ -6178,8 +6198,8 @@
   },
   "acked": {
     ".ai-collab/reviews/R375.md": {
-      "blob": "0695fd4eee17b338e06c0e01d22d11aa99514cf4",
-      "at": "2026-12-14T15:35:26+00:00"
+      "blob": "c7f3f7b317e837d276dec59475c424c0a630c94b",
+      "at": "2026-12-14T21:47:14+00:00"
     }
   }
 }
