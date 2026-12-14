@@ -113,3 +113,33 @@ def test_72fb_full_key_closure_needs_same_clause_single_key(tmp_path):
                        "same_clause_two_keys": f"\n## USER-DECISION-MY\n- {k} {other} 범위 종결\n"}.items():
         assert C(remote_commit(body, name)).returncode == 2, name
     assert C(remote_commit(f"\n## USER-DECISION-OK2\n- N3 `{k}`: 범위 종결\n", "ok")).returncode == 0
+
+
+def _acr():
+    import importlib.util
+    p = Path(__file__).resolve().parents[1] / "ai-collab-report.py"
+    spec = importlib.util.spec_from_file_location("acr_0f0b", p)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def test_0f0b7422_question_request_condition_not_decision():
+    """0f0b7422 독립 검토: 긍정 표현(종결·수용)이 있어도 질문·확인/검토 요청·조건·계획이면 결정 아님 · 정상 결정은 그대로."""
+    m = _acr()
+    k = "52603ca4aaaabbbb"
+    rejected = [
+        "결정: 종결 여부 확인", "결정: 종결할지 검토", "결정: 범위 종결?", "결정: 종결 검토 요청",
+        "결정: 테스트 통과하면 종결", "결정: 증거 제출 후 종결", "결정: 조건부 종결", "결정: 종결 예정",
+        "범위 종결 여부 확인 바람", "범위 종결 판정 요청", "범위 종결 고려",
+    ]
+    for t in rejected:
+        assert not m._scope_closure_affirmed(t), t
+        assert not m._decision_section_names([f"{k[:12]} 로그 기준 {t}"], k, {"로그"}), t
+    accepted = ["결정: 종결", "결정=범위 제외", "N3 `52603ca4aaaabbbb`: 범위 종결",
+                "결정: 범위 종결 · 설명: 다른 것은 하지 말라", "범위 종결하되 설명은 확인 필요"]
+    for t in accepted:
+        assert m._scope_closure_affirmed(t), t
+    for t in [f"{k[:12]} 로그 기준 종결 인정", f"{k[:12]} 로그를 요약 증거로 종결 인정",
+              f"{k[:12]} 로그 기준은 요약 증거로 종결 인정"]:
+        assert m._decision_section_names([t], k, {"로그"}), t

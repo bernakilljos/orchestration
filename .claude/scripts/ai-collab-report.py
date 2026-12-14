@@ -2061,13 +2061,24 @@ def _decision_section_names(sec: list, key: str, names: set) -> bool:
             ids = re.findall(r"(?<![0-9a-fA-F])[0-9a-f]{8,16}(?![0-9a-fA-F])", part)
             if not ids or any(not key.startswith(x) for x in ids):
                 continue
-            if any(_name_token_in(part, n) for n in names) and _ACCEPT_RX.search(part) and not _NEG_RX.search(part):
+            if any(_name_token_in(part, n) for n in names) and _ACCEPT_RX.search(part) and not _not_affirmed(part):
                 return True
     return False
 
 
 _CLOSE_RX = re.compile(r"종결|범위\s*제외")
 _NEG_RX = re.compile(r"금지|하지\s*(?:말|않)|말라|말\s*것|않는다|않음|않고|불가|보류|안\s*함|하지\s*마")
+# 0f0b7422 독립 검토(52603ca4): 긍정 표현이 있어도 질문·확인/검토 요청·조건·미래 계획이면 결정 값이 아님 («결정: 종결 여부 확인») · fail-closed
+_QUERY_RX = re.compile(r"여부|[?？]|할지|할까|일지|인지(?![가-힣])|"
+                       r"(?:확인|검토|판정|결정)\s*(?:요청|바람|바랍니다|필요|부탁|해\s*(?:주|줘)|중)|"
+                       r"(?:요청|문의)(?:합니다|드립니다|함)?\s*$|"
+                       r"(?:하|되|이|라)면\s*(?:종결|수용|인정|채택)|(?:후|뒤)(?:에)?\s*(?:종결|수용|인정|채택)|"
+                       r"경우(?:에만|에는|에)|조건부|조건으로|예정|고려|검토\s*후")
+
+
+def _not_affirmed(p: str) -> bool:
+    """부정(_NEG_RX) 또는 질문·요청·조건(_QUERY_RX) 이면 그 구절은 결정 값 아님."""
+    return bool(_NEG_RX.search(p) or _QUERY_RX.search(p))
 
 
 def _scope_closure_affirmed(line: str) -> bool:
@@ -2077,9 +2088,9 @@ def _scope_closure_affirmed(line: str) -> bool:
     m = re.search(r"결정\s*[:=]\s*([^·;|]+)", line)
     if m:
         val = m.group(1)
-        return bool(_CLOSE_RX.search(val)) and not _NEG_RX.search(val)
+        return bool(_CLOSE_RX.search(val)) and not _not_affirmed(val)
     parts = re.split(r"[.;。]|\s*(?:하되|하며|이고|이며|지만|으나)\s*", line)
-    return any(_CLOSE_RX.search(p) and not _NEG_RX.search(p) for p in parts)
+    return any(_CLOSE_RX.search(p) and not _not_affirmed(p) for p in parts)
 
 
 def _key_token_rx(key: str):
