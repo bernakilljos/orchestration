@@ -738,7 +738,7 @@
     ".ai-collab/reviews/R371.md": "1c8541f8fe3a2f958b54d1c1f7b8cde1902a00b4",
     ".ai-collab/reviews/R369.md": "c3fc0440f9f804d18e0a30f34098c14a1d2c3dbf"
   },
-  "last_poll_hit": "2026-12-14T00:42:23+00:00",
+  "last_poll_hit": "2026-12-14T00:56:22+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -915,6 +915,14 @@
       "first": "2026-12-13T15:19:52+00:00",
       "wh": "7c43e19bef4aa47a95a1f002a33a52ead09e985e",
       "sid": "e5f9ecf4b408"
+    },
+    ".ai-collab/reviews/R375.md": {
+      "blob": "9d7771663fa0c7236d089c5acab536b332c165f2",
+      "at": "2026-12-14T00:56:22+00:00",
+      "n": 0,
+      "first": "2026-12-14T00:56:22+00:00",
+      "wh": "476c81006b28d1f7a4d7c9596e429701c8414bc7",
+      "sid": "c491599fa998"
     }
   },
   "review_items_done": {
@@ -4259,6 +4267,20 @@
         "state": "pending",
         "evidence": "572d86f6 #12 partial: 직렬 공통 admission·_pytest_failures 미실행 시험 인정 · 잔여 = _gate_live_others 가 process_iter cmdline None·조회 예외를 continue/빈 문자열로 처리해 다른 gate 를 0 으로 오인 → 접근 불가 후보 UNKNOWN · 12-14 작업본: agent_counts CPU 축(cpu_cap · 미측정 UNKNOWN 보수) 게이트 중",
         "at": "2026-12-14T00:26:35+00:00"
+      }
+    },
+    "8df4da0f136b7be5": {
+      "M02독립rubric20사례": {
+        "state": "pending",
+        "evidence": "f6c91af9 INDEPENDENT-20261214-M02-5e431797 사례별 독립 중간 판정: F(첫 통과) 실패 7/20 · R(재작업 없음) 실패 6/20 · A(오판 없음) 확정 0/20 · 나머지 UNKNOWN · 이론 상한 80점(실측 아님) · case-links.py 는 시험 본문을 현재 worktree 에서 읽어 최초 nodeid 증거 단독 사용 불가 · 재작성·재시험 금지 · 독립 판정자 계속 대조",
+        "at": "2026-12-14T00:57:04+00:00"
+      }
+    },
+    "80c952b24a080a72": {
+      "M02_20사례독립판정": {
+        "state": "pending",
+        "evidence": "f6c91af9 INDEPENDENT-20261214-M02-5e431797 사례별 독립 중간 판정: F(첫 통과) 실패 7/20 · R(재작업 없음) 실패 6/20 · A(오판 없음) 확정 0/20 · 나머지 UNKNOWN · 이론 상한 80점(실측 아님) · case-links.py 는 시험 본문을 현재 worktree 에서 읽어 최초 nodeid 증거 단독 사용 불가 · 재작성·재시험 금지 · 독립 판정자 계속 대조",
+        "at": "2026-12-14T00:57:05+00:00"
       }
     }
   },
