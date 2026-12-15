@@ -4,7 +4,10 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # tests._gitkit
+from tests._gitkit import init_repo  # noqa: E402 — R824 공통 git 저장소(복사) · 12-15 적용 확대
 
 KIT = Path(__file__).resolve().parents[3]
 VERB = "git " + "commit"
@@ -124,7 +127,7 @@ def test_c72f_secret_scan_covers_every_publish_form(tmp_path, monkeypatch):
     r, g = _repo(tmp_path)
     other = tmp_path / "other"
     other.mkdir()
-    subprocess.run(["git", "init", "-q", str(other)], check=True)
+    init_repo(other, user=None)
     key = "token gh" + "p_" + "A" * 36 + "\n"
 
     def both(cmd):

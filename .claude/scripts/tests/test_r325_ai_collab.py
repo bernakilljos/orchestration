@@ -6,6 +6,8 @@ import pytest
 import subprocess
 import sys
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # tests._gitkit
+from tests._gitkit import init_repo  # noqa: E402 — R824 공통 git 저장소(복사) · 12-15 적용 확대
 
 ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = ROOT / ".claude" / "scripts" / "ai-collab-report.py"
@@ -249,7 +251,7 @@ def test_poll_reports_only_unread_requests(tmp_path):
     """R330 5분 주기 확인 1회분: 원격에 새 요청이 있으면 0 + 내용 · 다시 확인하면 3 (이미 읽음) · 내용이 바뀌면 다시 0."""
     r = _repo(tmp_path)
     bare = tmp_path / "origin.git"
-    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(bare)], check=True)
+    init_repo(bare, bare=True, branch="main", user=None)
     subprocess.run(["git", "-C", str(r), "remote", "add", "origin", str(bare)], check=True)
     subprocess.run(["git", "-C", str(r), "push", "-q", "origin", "main"], check=True)
     assert _run(r, "poll").returncode == 3                                  # 아직 아무 요청 없음
@@ -279,7 +281,7 @@ def test_poll_reports_only_unread_requests(tmp_path):
 def _origin(tmp_path, r):
     """r 에 origin(bare) 을 붙이고 ChatGPT 역할 clone 을 돌려준다."""
     bare = tmp_path / "origin.git"
-    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(bare)], check=True)
+    init_repo(bare, bare=True, branch="main", user=None)
     subprocess.run(["git", "-C", str(r), "remote", "add", "origin", str(bare)], check=True)
     subprocess.run(["git", "-C", str(r), "push", "-q", "origin", "main"], check=True)
     other = tmp_path / "chatgpt"

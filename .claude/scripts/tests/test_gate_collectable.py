@@ -5,6 +5,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # tests._gitkit
+from tests._gitkit import init_repo  # noqa: E402 — R824 공통 git 저장소(복사) · 12-15 적용 확대
 import independent_verifier as v  # noqa: E402
 
 
@@ -17,7 +19,7 @@ def _repo(tmp_path):
     w("tests/test_ok.py", "def test_a():\n    assert True\n")
     w("tools/run_sidebar_test.py", "import sys\nsys.exit(0)\n")
     w("tools/test_helper.py", "x = 1\n")
-    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    init_repo(tmp_path, user=None)
     subprocess.run(["git", "add", "-A"], cwd=tmp_path, check=True)
     v._COLLECT_CACHE.clear()
     return tmp_path

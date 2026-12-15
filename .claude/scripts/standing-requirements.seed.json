@@ -64,7 +64,7 @@
       "version": "1.2",
       "confirmed": "2026-11-09",
       "scope": "kit+targets",
-      "rule": "사용자 대상 보고는 한글 (헌장 D22) — 검사 = 실제 적용되는 language 설정 (Claude Code 우선순위 local > project > user) 이 Korean · CLAUDE.md 문자열 유무로 판정하지 않음 · 진행·중간·최종 보고·표까지 한국어 · 식별자·명령·경로·원문 오류만 원문 · 한글 .ps1 UTF-8 BOM 은 ensure_ps1_bom 훅이 별도로 강제",
+      "rule": "사용자 대상 보고는 한글 (헌장 D22) — 검사 = 실제 적용되는 language 설정 (Claude Code 우선순위 local > project > user) 이 Korean · CLAUDE.md 문자열 유무로 판정하지 않음 · 진행·중간·최종 보고·표·도구 실행 직전 한 줄까지 한국어 · 검사 범위(도구 직전 서술 포함)는 🔒동결 — 사용자 지시로도 축소 불가 (12-15 · operational-freeze.md) · 식별자·명령·경로·원문 오류만 원문 · 한글 .ps1 UTF-8 BOM 은 ensure_ps1_bom 훅이 별도로 강제",
       "verify_kind": "effective_setting",
       "setting_key": "language",
       "expect": "Korean"

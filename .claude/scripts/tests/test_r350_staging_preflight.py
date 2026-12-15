@@ -225,3 +225,29 @@ def test_regression_stages_map_failures_to_stage_and_keep_unmeasured(tmp_path, m
     # 영향 범위만 = Full skip
     st3 = {s["name"]: s["status"] for s in iv.regression_stages(tmp_path, {**res, "full": "", "status": "pass", "new_failures": []})}
     assert st3["Full"] == "skip" and st3["Core"] == "pass"
+
+
+def test_targeted_first_fails_fast_and_never_runs_tests_twice(tmp_path, monkeypatch):
+    """b075cb07-5: 전체 회귀 전에 영향 시험 먼저(같은 사본·같은 실행 함수) · 실패면 전체 생략 · 통과면 나머지만(--ignore · 두 번 X)."""
+    import importlib.util as _u
+    from pathlib import Path as _P
+    lib = _P(__file__).resolve().parents[1] / "lib" / "independent_verifier.py"
+    sp = _u.spec_from_file_location("iv_tf", lib)
+    iv = _u.module_from_spec(sp)
+    sp.loader.exec_module(iv)
+    calls = []
+
+    def fake(cwd, tests, timeout, nopyc=False):
+        calls.append(list(tests))
+        if tests == ["t/test_a.py"]:
+            return ({"t/test_a.py::x"}, "1 failed", 1) if fake.fail else (set(), "1 passed", 0)
+        return set(), "9 passed", 0
+    monkeypatch.setattr(iv, "_pytest_failures", fake)
+    fake.fail = True
+    res = {}
+    f, s, rc = iv._targeted_then_full(tmp_path, ["t/test_a.py"], [".claude/scripts/tests"], 100, res)
+    assert rc == 1 and f == {"t/test_a.py::x"} and len(calls) == 1 and "생략" in res["targeted_first"]["full_run"]
+    calls.clear()
+    fake.fail = False
+    f, s, rc = iv._targeted_then_full(tmp_path, ["t/test_a.py"], [".claude/scripts/tests"], 100, {})
+    assert rc == 0 and len(calls) == 2 and calls[1] == [".claude/scripts/tests", "--ignore=t/test_a.py"]

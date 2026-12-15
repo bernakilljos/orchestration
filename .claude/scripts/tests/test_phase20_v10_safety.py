@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parents[3]
 SCRIPTS = ROOT / ".claude" / "scripts"
 sys.path.insert(0, str(SCRIPTS / "lib"))
 import real_repair_chain as rc  # noqa: E402
+sys.path.insert(0, str(SCRIPTS))  # tests._gitkit
 from tests._gitkit import init_repo  # noqa: E402 — R824 공통 git 저장소(복사) · 12-15 적용 확대
 
 
@@ -543,7 +544,7 @@ def test_judge_absorb_uses_handoff_anchors(tmp_path, monkeypatch):
 
 def test_affected_tests_selects_only_referencing_tests(tmp_path):
     import independent_verifier as iv
-    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    init_repo(tmp_path, user=None)
     (tmp_path / "shipping.py").write_text("x = 1\n", encoding="utf-8")
     (tmp_path / "test_shipping.py").write_text("import shipping\n", encoding="utf-8")
     (tmp_path / "test_other.py").write_text("import other\n", encoding="utf-8")
@@ -628,7 +629,7 @@ def test_cleanup_candidates_exclude_evidence_and_tasks(tmp_path):
         p = tmp_path / rel
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text("x", encoding="utf-8")
-    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    init_repo(tmp_path, user=None)
     subprocess.run([_bash(), str(sc), "SessionEnd"], capture_output=True, timeout=120)
     got = (tmp_path / ".claude" / "state" / "cleanup-candidates.txt").read_text(encoding="utf-8")
     assert "work/a.tmp" in got
@@ -639,9 +640,7 @@ def test_cleanup_candidates_exclude_evidence_and_tasks(tmp_path):
 # ---------- 2026-11-05 V1.1 3축 검증 · 화면 캡처 차단 ----------
 
 def _git_repo(tmp_path):
-    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
-    subprocess.run(["git", "config", "user.email", "t@example.com"], cwd=tmp_path, check=True)
-    subprocess.run(["git", "config", "user.name", "t"], cwd=tmp_path, check=True)
+    init_repo(tmp_path, user=("t", "t@example.com"))
     (tmp_path / "local_mod.py").write_text("x = 1\n", encoding="utf-8")
     (tmp_path / "app.py").write_text("import os\n", encoding="utf-8")
     subprocess.run(["git", "add", "-A"], cwd=tmp_path, check=True)
@@ -782,7 +781,7 @@ def test_codex_check_runs_related_tests_and_compares_report(tmp_path):
 def _worker_git_env(tmp_path, monkeypatch):
     """임시 원격(bare) + 작업 저장소(upstream 설정) + 임시 orca.db — 실제 원격·운영 DB 무관."""
     remote, work, state = tmp_path / "remote.git", tmp_path / "work", tmp_path / "state_root"
-    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(remote)], check=True)
+    init_repo(remote, bare=True, branch="main", user=None)
     subprocess.run(["git", "clone", "-q", str(remote), str(work)], check=True, capture_output=True)
     for k, v in (("user.email", "t@example.com"), ("user.name", "t")):
         subprocess.run(["git", "-C", str(work), "config", k, v], check=True)
@@ -1110,9 +1109,7 @@ def test_powershell_normal_commands_not_blocked(tmp_path):
 
 def test_same_pattern_finds_unfixed_copy(tmp_path):
     import independent_verifier as iv
-    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
-    subprocess.run(["git", "config", "user.email", "t@example.com"], cwd=tmp_path, check=True)
-    subprocess.run(["git", "config", "user.name", "t"], cwd=tmp_path, check=True)
+    init_repo(tmp_path, user=("t", "t@example.com"))
     bad = "total = price * 1.1  # 세율 하드코딩\n"
     (tmp_path / "a.py").write_text(bad, encoding="utf-8")
     (tmp_path / "b.py").write_text("x = 1\n" + bad, encoding="utf-8")
@@ -1130,9 +1127,7 @@ def test_regression_with_real_runner_and_real_pytest(tmp_path, monkeypatch):
     import independent_verifier as iv
     import runner
     monkeypatch.setattr(runner, "DB", tmp_path / "exec.db")
-    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
-    subprocess.run(["git", "config", "user.email", "t@example.com"], cwd=tmp_path, check=True)
-    subprocess.run(["git", "config", "user.name", "t"], cwd=tmp_path, check=True)
+    init_repo(tmp_path, user=("t", "t@example.com"))
     (tmp_path / "shipping.py").write_text("def fee(w):\n    return w * 2\n", encoding="utf-8")
     (tmp_path / "test_shipping.py").write_text("import shipping\n\n\ndef test_fee():\n    assert shipping.fee(2) == 4\n",
                                                encoding="utf-8")
@@ -2340,15 +2335,15 @@ def test_regression_gate_timeout_default_and_env(monkeypatch):
     """2026-11-12 (R245): 900초 고정 상한 < 영향 시험 실측(1,527초) → 실패 0건인데 늘 BLOCKED. 기본 2400 · 환경변수 조정."""
     import independent_verifier as iv
     import repair_sandbox as rs
-    monkeypatch.setattr(rs, "active_claude_sessions", lambda: 1)   # 12-11: 기본 = 세션 수 기준 (1세션 = 2400) · test_agent_counts_by_memory
+    monkeypatch.setattr(rs, "active_claude_sessions", lambda: 1)   # 12-15 사용자 결정: 기본 = 120분(7200) · test_agent_counts_by_memory
     monkeypatch.delenv("REGRESSION_GATE_TIMEOUT_SEC", raising=False)
-    assert iv._gate_timeout() == 2400
+    assert iv._gate_timeout() == 7200
     monkeypatch.setenv("REGRESSION_GATE_TIMEOUT_SEC", "3600")
     assert iv._gate_timeout() == 3600
     monkeypatch.setenv("REGRESSION_GATE_TIMEOUT_SEC", "5")
     assert iv._gate_timeout() == 60          # 너무 짧은 값은 하한
     monkeypatch.setenv("REGRESSION_GATE_TIMEOUT_SEC", "x")
-    assert iv._gate_timeout() == 2400
+    assert iv._gate_timeout() == 7200
 
 
 def test_remote_agent_capture_event_gated_r266():

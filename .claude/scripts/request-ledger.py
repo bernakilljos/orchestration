@@ -1784,6 +1784,10 @@ def _starvation_hold_max() -> int:
 
 _VERIFY_WAIT_RX = re.compile(r"미실측|미측정|(측정|실측|시험|게이트|회귀)\s*(대기|뒤|후|끝나|중이)")
 _DEV_STEP_RX = re.compile(r"개발\s*단계")
+# 12-15 P0 (ChatGPT 지적 «사유 8자 이상이면 등록 · 실제 제약 검증 부족»): 보류 사유는 실제 제약 범주를 하나 이상 밝혀야 한다
+#   = 파일 충돌·선행 의존·자원·승인·실측 조건·외부/사용자 결정 · 범주 없는 자의적 사유(«나중에», «일단 보류») 거부
+_HOLD_CONSTRAINT_RX = re.compile(r"파일|충돌|의존|선행|앞\s*작업|결과\s*필요|자원|부하|메모리|CPU|RAM|디스크|승인|approval|appr-|"
+                                 r"실측|측정|다른\s*PC|외부|사용자\s*결정|판정|권한|네트워크|R\d+|[0-9a-f]{8}", re.I)
 
 
 def cmd_hold_next(cid: str, reason: str, blocked: bool = False) -> int:
@@ -1801,6 +1805,10 @@ def cmd_hold_next(cid: str, reason: str, blocked: bool = False) -> int:
         print(f"[ledger] {cid} 보류 거부 — 시험·실측 대기는 검증 단계 사유 · 개발 단계는 지금 진행 가능 "
               "(측정 코드·호출부 분석·fixture·병목 설계). 개발 단계를 끝냈거나 못 하는 이유를 사유에 함께: «개발 단계 완료: …» / «개발 단계 불가: …»",
               file=sys.stderr)
+        return 4
+    if not _HOLD_CONSTRAINT_RX.search(reason):
+        print(f"[ledger] {cid} 보류 거부 — 실제 제약 근거가 없음. 사유에 파일 충돌·선행 의존(R·커밋)·자원(메모리·CPU)·승인·실측 조건·"
+              "외부/사용자 결정 중 무엇인지 적으세요 (자의적 일괄 보류 금지)", file=sys.stderr)
         return 4
     seen = _auto_read(sid)
     hist = seen.get("hold_count") or {}
@@ -2083,6 +2091,8 @@ def _cmd_dispatch_locked(op: str, cid: str, agent: str, lane: str, result: str, 
     fl = sorted({f.strip().replace("\\", "/") for f in (files or "").split(",") if f.strip()})
     if fl:
         base["files"] = fl[:200]
+    if op == "beat" and result == "waiting":   # 12-15: 이 배정이 자기 백그라운드 작업 결과를 기다림 — 그동안 «계속 개발» 안내에서 뺌
+        base["waiting"] = True
     ok = _dispatch_append({"event": "beat", **base} if op == "beat" else
                           {"event": "end", **base, "result": result, "evidence": evidence.strip()[:300]})
     if not ok:
@@ -2229,6 +2239,36 @@ def _undelivered_work(st: dict) -> list:
     return sorted(out)
 
 
+def _dev_backlog(limit: int = 4) -> list:
+    """이 저장소 남은 개발 항목 — `.claude/state/next-actions.md` 에서 «미착수» 로 적힌 조각 (12-15 USER-URGENT 33097412).
+    실측: 게이트 중 실행 후보 25건이 모두 보류되고 남은 개발(gitkit·FANOUT·스냅샷·7계층)은 어떤 후보 목록에도 없어
+    Stop 안내가 «보고 초안·증거 정리» 만 내놓음 → 개발 정체. 읽기 실패 = 빈 목록 (막지 않음)."""
+    try:
+        txt = (ROOT / ".claude" / "state" / "next-actions.md").read_text(encoding="utf-8")
+    except OSError:
+        return []
+    out = []
+    for ln in txt.splitlines():
+        for seg in re.split(r"\s·\s|;\s", ln):
+            seg = seg.strip(" -*")
+            if "미착수" in seg and not re.search(r"(?<!미)착수\s*완료|미착수\s*0", seg):
+                seg = seg[:80]
+                if seg not in out:
+                    out.append(seg)
+    return out[:limit]
+
+
+def _all_held_notice(held: dict, busy, reason_kind: str) -> None:
+    """12-15 사용자 «다 보류면 안내라도 해 줘야 내가 지시하지»: 후보가 전부 보류·실행 중이라 멈출 때 화면(systemMessage)에 알린다.
+    Stop 은 막지 않음 (안내만) · 사유가 같은 것은 묶어 상위 3개만."""
+    from collections import Counter
+    rs = Counter(re.sub(r"\s+", " ", str((v or {}).get("reason") or ""))[:50] for v in (held or {}).values())
+    top = " / ".join(f"{r} ({n}건)" for r, n in rs.most_common(3))
+    _PAUSE_NOTES.append(f"[전부 보류 · 개발 멈춤] {reason_kind} — 보류 {len(held or {})}건 · 실행 중 {len(busy or ())}건"
+                        + (f" · 사유: {top}" if top else "")
+                        + " → 이 중 지금 할 것을 지시하면 바로 착수 (보류 풀기 = 해당 ID 를 말하면 됨)")
+
+
 def independent_next(payload: dict, data: dict | None = None) -> str:
     """12-10 사용자 지시 (병렬 자동 진행): 이 세션이 회귀 시험·승인·외부 응답을 기다리는 동안 실행 가능한 독립 작업이 있으면 안내문, 없으면 "".
     원인 실측: 종전 게이트는 «백그라운드 작업 running = 할 일 없음» 으로 보고 멈춤을 허용했고 선택기(next_candidate)를 읽지 않았다
@@ -2271,23 +2311,29 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
     if resumed:
         _PAUSE_NOTES.append(resumed)
         print(resumed, file=sys.stderr)
-    if not run and not (gate_bg or mine):          # 후보 0 · 이 세션과 무관 = 종전대로 (미전달 작업 확인은 관련 세션만 · 아래)
+    # 12-15 실측(16:14 1521 dev start → end 없이 16:30 정체): 내가 시작하고 끝내지 않은 개발 배정이 busy 로 빠져
+    #   «후보 없음 → 멈춤 허용» 의 근거가 됐다 → 이 세션이 연 dev 배정은 안내 대상 (다른 세션 배정만 busy)
+    _open = dispatch_running()
+    # 단, 마지막 신호가 «waiting» beat 이고 백그라운드 작업이 실제로 돌고 있으면 그 결과를 기다리는 중 → 안내 X (알림 오면 이어서)
+    _bg_any = any(isinstance(x, dict) and str(x.get("status", "running")).lower() in ("running", "pending")
+                  for x in (tasks if isinstance(tasks, list) else []))
+    # a79d 계약(다른 실행자에게 맡긴 배정 = 중복 배정 방지로 다시 안내 X) 유지: 메인이 직접 맡은 배정만 «계속 개발» 안내
+    #   (12-15 게이트 B 실측: subagent:a 배정을 own_open 으로 다시 안내해 test_independent_next_skips_running_dispatch 실패)
+    own_open = [cid for cid, e in _open.items() if e.get("sid") == sid and e.get("lane", "dev") == "dev"
+                and not (e.get("waiting") and _bg_any)
+                and not re.match(r"(subagent|agent|codex|gemini|haiku|worker|copilot|cursor)\b", str(e.get("agent") or ""), re.I)]
+    if not run and not (gate_bg or mine or own_open):          # 후보 0 · 이 세션과 무관 = 종전대로 (미전달 작업 확인은 관련 세션만 · 아래)
         return ""
     import hashlib as _hl
     # 4de34d67-6: 진척 = 완료 항목·기준 상태·배정 «완료(end done)» 수 — claim·heartbeat 변경만으로는 진척 아님 (종전 claims 포함)
     _done_n = _valid_done_count()
-    mark = _hl.sha256(json.dumps([sorted(st.get("review_items_done") or {}), st.get("review_items_criteria"), _done_n],
+    # 12-15 P0: 이 세션 열린 요청의 상태 변화(complete·BLOCKED 근거 기록)도 진척 — 답만 하고 손 안 대면 진척 아님
+    _mine_st = sorted((str(r.get("id")), str(r.get("status")), str(r.get("verification"))) for r in mine)
+    mark = _hl.sha256(json.dumps([sorted(st.get("review_items_done") or {}), st.get("review_items_criteria"), _done_n, _mine_st],
                                  sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
     f, seen = _auto_file(sid), _auto_read(sid)
     held = _held_now(seen)
     busy = set(dispatch_running()) | dispatch_review_wait()   # 실행 중 + 끝나서 판정 대기 = 다시 안내 X
-    # 12-15 실측(16:14 1521 dev start → end 없이 16:30 정체): 내가 시작하고 끝내지 않은 개발 배정이 busy 로 빠져
-    #   «후보 없음 → 멈춤 허용» 의 근거가 됐다 → 이 세션이 연 dev 배정은 안내 대상 (다른 세션 배정만 busy)
-    _open = dispatch_running()
-    # a79d 계약(다른 실행자에게 맡긴 배정 = 중복 배정 방지로 다시 안내 X) 유지: 메인이 직접 맡은 배정만 «계속 개발» 안내
-    #   (12-15 게이트 B 실측: subagent:a 배정을 own_open 으로 다시 안내해 test_independent_next_skips_running_dispatch 실패)
-    own_open = [cid for cid, e in _open.items() if e.get("sid") == sid and e.get("lane", "dev") == "dev"
-                and not re.match(r"(subagent|agent|codex|gemini|haiku|worker|copilot|cursor)\b", str(e.get("agent") or ""), re.I)]
     run = [c for c in run if str(c["id"]) not in held and str(c["id"]) not in busy]   # a79db046: 이미 배정·실행 중인 것은 다시 안내 X
     # 12-14 «불필요한 대기를 줄이자»: 판정 대기만 남은 후보 = 내 일 아님
     run = [c for c in run if candidate_kind(st, str(c["id"])) != "review_only"]
@@ -2300,10 +2346,33 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
     if own_open:
         run = [{"id": cid, "text": f"{cid} — 이 세션이 시작한 개발 배정이 끝나지 않음 (계속 개발 · 끝나면 dispatch-end · "
                                    "지금 못 하면 dispatch-end --result cancelled --evidence <사유>)"} for cid in own_open] + run
+    # 12-15 P0 실측(17:21~22 Stop 3회 «대기 중» 답 → 4회째 통과 · 도구 호출 0 · 그동안 이 세션 열린 요청 R844~R857 14건 pending):
+    #   후보를 state.json runnable 에서만 가져와 «사용자가 이 세션에 준 열린 요청» 이 후보에 없었다 → 후보 0 → 멈춤.
+    #   runnable 후보가 없으면 이 세션의 열린 요청(pending·implemented · 근거 있는 verified/승인 대기 제외)을 다음 작업으로 안내.
+    #   단, 협업 후보(state.json runnable)가 이미 대표하는 요청(본문에 그 R 번호가 있음)은 제외 — 그 일은 후보 쪽 상태(완료·보류)로 판정
+    _cov = {re.split(r"[@#]", str(c.get("id")))[0] for c in (st.get("runnable") or []) if isinstance(c, dict) and c.get("id")}
+    #   r338 계약 유지: 가장 최근 열린 요청 = 지금 백그라운드가 처리 중인 일로 보고 기다림 허용 → 그보다 오래된 열린 요청(밀린 일)만 후보
+    if not run and len(mine) > 1:
+        run = [{"id": str(r.get("id")),
+                "text": f"{r.get('id')} (이 세션의 열린 사용자 요청: {str(r.get('desc') or '')[:60]}) — 안내만 하고 멈추지 말고 지금 착수 · "
+                        f"끝났으면 `request-ledger.py complete {r.get('id')} --verification PASS --evidence <근거>` · "
+                        f"지금 못 하면 BLOCKED + 구체 근거(파일 충돌·의존성·자원·승인·실측 조건)"}
+               for r in mine[:-1] if r.get("status") in ("pending", "implemented") and str(r.get("id")) not in held
+               and not any(re.search(r"\b" + re.escape(k) + r"\b", str(r.get("desc") or "")) for k in _cov)][:4]
     # 12-15 실측(게이트 중 2.5·7·19분 정체): 후보가 0 이 되면 «이 세션이 만들고 아직 커밋·보고 안 한 증거» 를 보지 않고 멈춤 허용
     #   → 보고 초안·증거 정리가 남았는데 대기. 후보가 없을 때만 미전달 작업을 다음 작업으로 (세션 관련성: 게이트 중이거나 내 열린 요청)
+    # 12-15 USER-URGENT 33097412: 후보가 비면 문서 정리보다 남은 개발 항목(next-actions «미착수») 을 먼저 — 문서 손질 ≠ 개발 진척
+    if not run and (gate_bg or mine):
+        _bl = _dev_backlog()
+        if _bl:
+            run = [{"id": "next-actions", "text": f"남은 개발 {len(_bl)}건 (next-actions «미착수»): " + " | ".join(_bl)
+                    + " — 게이트 중에도 코드·표적 시험은 지금 착수 (끝내면 next-actions 에서 «미착수» 를 지움 · "
+                      "못 하면 그 줄에 구체 제약 기록)"}]
+            mark = _hl.sha256((mark + json.dumps(_bl, ensure_ascii=False)).encode("utf-8")).hexdigest()[:16]
     undelivered = [] if run or not (gate_bg or mine) else _undelivered_work(st)
     if not run and not undelivered:
+        if gate_bg or mine or own_open:
+            _all_held_notice(held, busy, "실행 가능한 후보·남은 개발·미전달 문서 없음")
         return ""          # 남은 후보가 모두 실제 제약으로 보류·실행 중 + 미전달 작업 없음 = 기다려도 됨
     if undelivered:        # 파일 수정 시각을 진척 표식에 포함 — 실제로 고치면 진척 · 손 안 대고 반복하면 GATE_LOOP_MAX 로 멈춤 허용
         mark = _hl.sha256((mark + json.dumps(undelivered, ensure_ascii=False)).encode("utf-8")).hexdigest()[:16]
@@ -2311,6 +2380,17 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
     fresh = payload.get("hook_event_name") == "Stop" and not payload.get("stop_hook_active")
     n = 0 if fresh or seen.get("mark") != mark else int(seen.get("count") or 0)
     if n >= GATE_LOOP_MAX:
+        # 12-15 P0: 반복 방지는 유지하되 «미착수 종료» 를 조용히 넘기지 않고 기록 (후보가 남은 채 멈춤 = 실행 계약 위반 신호)
+        try:
+            log = LEDGER.parent.parent / "logs" / "stop-gate-loop.log"
+            log.parent.mkdir(parents=True, exist_ok=True)
+            with open(log, "a", encoding="utf-8") as _f:
+                _f.write(f"[{datetime.now().isoformat(timespec='seconds')}] 병렬 안내 반복 해제 · session={sid} · "
+                         f"{'미착수 종료 (남은 후보: ' + ', '.join(str(c['id']) for c in run[:4]) + ')' if run else '정상 대기 (미전달 문서만 · 게이트·승인 대기)'}\n")
+        except OSError:
+            pass
+        _all_held_notice(held, busy, "같은 안내가 진척 없이 " + str(GATE_LOOP_MAX) + "회 반복돼 멈춤"
+                         + (" (남은: " + ", ".join(str(c['id']) for c in run[:3]) + ")" if run else ""))
         return ""
     try:
         # 사용자 실측(12-14): 종전 3키만 다시 써 hold_count(보류 상한 근거)가 사라짐 → 보류 상한 우회 · 다른 키 보존
@@ -2322,7 +2402,8 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
         names = ", ".join(u.split("|", 1)[0] for u in undelivered[:4]) + (f" 외 {len(undelivered) - 4}" if len(undelivered) > 4 else "")
         return (f"[병렬 진행] {why} 후보는 모두 보류·실행 중 — 그래도 이 세션의 미전달 작업 {len(undelivered)}건이 남음: {names}\n"
                 "→ 보고 초안 작성·증거 대조·수치 정리를 지금 계속 (커밋·push 는 게이트 뒤 · 무거운 시험·실측 X) · "
-                "이미 다 썼고 게이트·승인만 남았으면 그대로 멈춰도 됨 (손대지 않고 반복하면 자동으로 멈춤 허용)")
+                "다 썼으면 남은 것이 게이트·승인 결과뿐이라는 근거(실행 중 작업 ID·승인 번호)를 한 줄로 남김 — "
+                "Claude 판단만으로 멈추지 않음 (진척 없이 반복되면 무한 반복 방지로 멈춤 허용 · stop-gate-loop.log 기록)")
     if "unknown" in (mem, use):    # 4de34d67-2·3: 미측정 = 여유 아님 → 고비용 신규 실행 금지 안내
         why += f" · 자원 미측정(메모리 {mem}·사용량 {use}) — 고비용 신규 실행·서브에이전트 추가 금지 · 재측정·읽기·표적 작업만"
     more = " · 그다음: " + ", ".join(str(c["id"]) for c in run[1:4]) if len(run) > 1 else ""
@@ -2334,6 +2415,19 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
 
 def cmd_gate() -> int:
     """Stop hook용. exit 0 = all done · exit 2 = incomplete (block Stop)."""
+    # 12-15 사용자 «실수 안 하게 hook 으로»: 고친 코드 파일을 쓰는 기존 계약 시험을 수정 뒤 안 돌렸으면 1회 차단 (반복 방지 공용)
+    try:
+        import importlib.util as _iu
+        _sp = _iu.spec_from_file_location("_contract_tests", Path(__file__).resolve().parent / "lib" / "contract_tests.py")
+        _ct = _iu.module_from_spec(_sp)
+        _sp.loader.exec_module(_ct)
+        _cp = _ct.pending(ROOT, str(_stop_hook_payload().get("session_id") or ""))
+        if _cp and not _gate_loop_exceeded([{"id": "contract:" + f, "status": str(len(t))} for f, t in _cp.items()]):
+            print(_ct.message(_cp), file=sys.stderr)
+            _ct.record_incident(ROOT, str(_stop_hook_payload().get("session_id") or ""), _cp)   # 사건 즉시 DB 적재
+            return 2
+    except Exception:  # noqa: BLE001 — 감지 실패로 Stop 을 막지 않는다 (기록 없음 = 판단 보류)
+        pass
     # 2026-11-18 R310 fail-closed: 원장이 깨지고 복구본도 없으면 예전엔 main 의 LedgerError 처리가 0 을 돌려
     #   미완료가 있어도 Stop 이 통과했다 (격리 사본 실측 rc=0). 읽지 못한 원장 = 완료 확인 불가 → 막고 복구 안내.
     #   무한 차단은 기존 반복 해제(_gate_loop_exceeded) 가 같은 기준으로 푼다.

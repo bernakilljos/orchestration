@@ -7,7 +7,11 @@
 import importlib.util
 import os
 import sqlite3
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # tests._gitkit
+from tests._gitkit import init_repo  # noqa: E402 — R824 공통 git 저장소(복사) · 12-15 적용 확대
 
 ROOT = Path(__file__).resolve().parents[3]
 LIB = ROOT / ".claude" / "scripts" / "lib"
@@ -661,7 +665,7 @@ def test_review44_stage_rejects_bad_tid_other_target_conflict_and_search_filters
     repo = tmp_path / "repo"
     repo.mkdir()
     U = "https://example.invalid/Org/Repo.git"
-    _sp.run(["git", "init", "-q", str(repo)], check=True, capture_output=True)
+    init_repo(repo, user=None)
     _sp.run(["git", "-C", str(repo), "remote", "add", "origin", U], check=True, capture_output=True)
     import pytest as _pt
     with _pt.raises(ValueError):
@@ -903,7 +907,7 @@ def test_review7abc_ack_requires_fetch_push_url_and_junction_rejected(tmp_path, 
     c.close()
     repo = tmp_path / "repo"
     U = "https://example.invalid/Org/Repo.git"
-    sp.run(["git", "init", "-q", str(repo)], check=True, capture_output=True)
+    init_repo(repo, user=None)
     sp.run(["git", "-C", str(repo), "remote", "add", "origin", U], check=True, capture_output=True)
     assert "fetch 없이" in m.ack_outbox(ob, repo, tid="pcX", approved_url=U, fetch=False)["refused"]
     assert m._norm_url("HTTPS://Example.INVALID/Org/Repo.git") == m._norm_url(U)          # host 대소문자만 무시

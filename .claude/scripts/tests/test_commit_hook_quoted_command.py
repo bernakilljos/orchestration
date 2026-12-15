@@ -3,6 +3,8 @@ git commit 앞에 따옴표가 하나라도 있으면 회귀 게이트·문서 �
 import json
 import sys
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # tests._gitkit
+from tests._gitkit import init_repo  # noqa: E402 — R824 공통 git 저장소(복사) · 12-15 적용 확대
 
 HOOKS = Path(__file__).resolve().parents[2] / "hooks"
 sys.path.insert(0, str(HOOKS / "prompt"))
@@ -85,7 +87,7 @@ def _project_dirs(trace):
 def test_full_check_uses_repo_of_cd_or_dash_c(tmp_path):
     other = tmp_path / "other repo"
     other.mkdir()
-    subprocess.run(["git", "init", "-q", str(other)], check=True)
+    init_repo(other, user=None)
     top = subprocess.run(["git", "-C", str(other), "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip()
     p = str(other).replace("\\", "/")
     for cmd in ('cd "%s" && git commit -m x' % p, 'git -C "%s" commit -m x' % p, "cd /x; cd '%s'; git commit -q -m x" % p):

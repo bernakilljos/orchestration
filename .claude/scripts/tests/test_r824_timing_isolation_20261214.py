@@ -294,3 +294,26 @@ def test_history_rows_carry_run_origin_and_test_rows_skip_real_learning(tmp_path
     assert iv.timing_sensitive_tests(tmp_path) == ["tests/test_q.py::test_q"]
     monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)                   # 실제 게이트(시험 밖)에서 읽기
     assert iv.timing_sensitive_tests(tmp_path) == []
+
+
+def test_1215_serial_stage_reserves_one_and_passes_only_timing_files(tmp_path, monkeypatch):
+    """ChatGPT 병목 ⑥: 직렬 단계가 병렬 일꾼 수(w)를 예약하고 실행만 0 으로 바꾸던 것 → 처음부터 1 예약.
+    병목 ③: 직렬 단계에 전체 범위를 다시 넘겨 재수집 → 시간 민감 후보 파일만."""
+    import contextlib
+    reserved = []
+    monkeypatch.setattr(iv, "_gate_resv_enabled", lambda: True)
+    monkeypatch.setattr(iv, "_GateResvLock", contextlib.nullcontext)
+    monkeypatch.setattr(iv, "_gate_workers", lambda cwd, tests: 5)
+    monkeypatch.setattr(iv, "_gate_other_reserved", lambda: (0, []))
+    monkeypatch.setattr(iv, "_gate_cpu_budget", lambda: (8, "시험"))
+    monkeypatch.setattr(iv, "_gate_reserve", lambda n: reserved.append(n) or True)
+    assert iv._gate_admit_core(tmp_path, ["tests"], serial=True) == 0 and reserved == [1]
+    assert iv._gate_admit_and_reserve(tmp_path, ["tests"]) == 5 and reserved == [1, 5]     # 병렬 단계는 종전 그대로
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "test_t.py").write_text("def test_a():\n    pass\n", encoding="utf-8")
+    calls = []
+    monkeypatch.setattr(iv, "_timing_candidates", lambda cwd, tests: ["tests/test_t.py::test_a"])
+    monkeypatch.setattr(iv, "_isolation_probe", lambda: {"others": 0, "cpu_pct": 1.0})
+    monkeypatch.setattr(iv, "_pytest_run", lambda cwd, tests, *a, **k: calls.append((list(tests), k.get("serial"))) or (set(), "1 passed", 0))
+    iv._pytest_failures(tmp_path, ["tests"], 60)
+    assert calls[0] == (["tests"], None) and calls[1] == (["tests/test_t.py"], True)

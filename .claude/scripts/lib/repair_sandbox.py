@@ -382,13 +382,14 @@ def active_claude_sessions() -> Optional[int]:
 
 def gate_timeout_sec(pol: Optional[dict] = None, sessions: Optional[int] = None) -> dict:
     """12-11 사용자 지시: 회귀 게이트 제한 = 기준(1세션 40분) + 세션 하나 늘 때마다 20분 (2개 60 · 3개 80 · 4개 100분).
-    값은 정책 gate_timeout (sandbox-policy.json) 한 곳 · 세션 수 측정 불가 = 기준값 · 상한 max_sec."""
+    값은 정책 gate_timeout (sandbox-policy.json) 한 곳 · 세션 수 측정 불가 = 기준값 · 상한 max_sec.
+    12-15 사용자 결정: 120분 고정(기본=상한 7200 · 가산 0) — 정책 키가 빠져도 같은 값(종전 40분 대체값 X)."""
     pol = _policy() if pol is None else pol
     cfg = pol.get("gate_timeout") or {}
     bad: list = []
-    base = _num(cfg.get("base_sec", 2400), 2400, 60, 86400, bad, "gate_timeout.base_sec")
-    per = _num(cfg.get("per_extra_session_sec", 1200), 1200, 0, 86400, bad, "gate_timeout.per_extra_session_sec")
-    cap = _num(cfg.get("max_sec", 14400), 14400, 60, 86400, bad, "gate_timeout.max_sec")
+    base = _num(cfg.get("base_sec", 7200), 7200, 60, 86400, bad, "gate_timeout.base_sec")
+    per = _num(cfg.get("per_extra_session_sec", 0), 0, 0, 86400, bad, "gate_timeout.per_extra_session_sec")
+    cap = _num(cfg.get("max_sec", 7200), 7200, 60, 86400, bad, "gate_timeout.max_sec")
     n = active_claude_sessions() if sessions is None else sessions
     sec = base if not n else min(cap, base + per * max(0, int(n) - 1))
     return {"sec": int(sec), "sessions": n, "reason": (f"세션 {n}개 → {int(sec) // 60}분" if n else f"세션 수 측정 불가 → 기준 {int(base) // 60}분"),

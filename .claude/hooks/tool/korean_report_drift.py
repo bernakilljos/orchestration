@@ -36,7 +36,7 @@ def run(ctx):
     if not tp:
         return None
     m = _std()
-    items = m._turn_assistant_texts(tp)
+    items = m._turn_assistant_texts(tp, include_narration=True)   # 도구 전 서술도 화면에 보임 (12-15)
     if not items:
         return None
     last = items[-1]
@@ -59,7 +59,7 @@ def run(ctx):
             json.dump(st, f)
     except Exception:
         pass
-    msg = (f"[STD-KOREAN-001] 방금 보고가 영어였습니다 (한글 비율 {ratio:.0%}). 다음 보고부터 진행 보고·표·짧은 한 줄까지 "
+    msg = (f"[STD-KOREAN-001] 방금 쓴 문장이 영어였습니다 (한글 비율 {ratio:.0%}). 도구 실행 전 한 줄·진행 보고·표까지 전부 "
            "한국어로 쓰세요. 도구 출력·코드가 영어여도 사용자 보고는 한국어 (식별자·명령·경로·원문 오류만 원문).")
     return Result(0, json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": msg}},
                                 ensure_ascii=False), "")

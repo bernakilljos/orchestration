@@ -566,6 +566,17 @@ def impact_selection(cwd: Path, changed: List[str]) -> Dict[str, Any]:
             nxt += users
             seen.update(users)
         if full:      # 이미 전체 회귀 — 더 넓히는 계산은 버려진다 (리뷰 재공격 SHOULD 성능)
+            # 12-15 b075cb07-5 실측: 여기서 바로 돌아가 «바뀐 파일을 직접 참조하는 시험» 을 why 에 못 넣었다 →
+            #   게이트 A 의 test_r256(independent_verifier 직접 참조 · 실패 4건)이 영향 시험에서 빠짐. 전체 회귀 전 먼저 돌릴
+            #   영향 시험(why)만은 1단계 이름(바뀐 파일)으로 채운다 (넓히기 계산은 그대로 생략)
+            base = set().union(*(_name_variants(p) for p in code))
+            for t in tests:
+                if t not in why and base and t.endswith(".py"):
+                    try:
+                        if _mentions((cwd / t).read_text(encoding="utf-8", errors="replace"), base):
+                            why[t] = "바뀐 파일을 직접 참조 (전체 회귀 전 먼저)"
+                    except OSError:
+                        continue
             return {"tests": [t for t in tests if t in why], "full": full, "why": why}
         names |= set().union(*(_name_variants(p) for p in nxt)) if nxt else set()
         frontier = nxt
@@ -2275,11 +2286,18 @@ def _gate_live_others() -> int:
 
 
 def _gate_admit_and_reserve(cwd: Path, tests: List[str]):
+    return _gate_admit_core(cwd, tests, serial=False)
+
+
+def _gate_admit_core(cwd: Path, tests: List[str], serial: bool = False):
     """331d576a-12 · 65deb937-12: 일꾼 수 판정 + 예약을 같은 잠금 안에서 · 직렬도 1 예약 ·
     다른 예약이 예산을 다 썼으면 잠금을 풀고 대기 후 재판정 (직렬로 끼어들어 초과 X) ·
     잠금 실패·예약 실패·대기 시간 초과 = None (실행 안 함 · 미예약 실행 금지). 대기 상한 ORCH_GATE_RESV_WAIT_SEC (기본 1800)."""
+    # 12-15 (ChatGPT 병목 ⑥ · 소스 확인): 직렬 단계가 병렬 일꾼 수(w)를 계산·예약한 뒤 실행만 0 으로 바꿔 «병렬 몫 예약 · 직렬 실행» →
+    #   직렬이면 처음부터 일꾼 0 (예약 1) 로 판정 · 다른 예약 + 1 ≤ 예산 확인은 아래 직렬 경로 그대로
+    _workers = (lambda c, t: _gw(0, "시간 민감 직렬 단계 (예약 1)")) if serial else _gate_workers
     if not _gate_resv_enabled():
-        return _gate_workers(cwd, tests)
+        return _workers(cwd, tests)
     import time as _t
     try:
         wait_max = float(os.environ.get("ORCH_GATE_RESV_WAIT_SEC", "1800"))
@@ -2292,7 +2310,7 @@ def _gate_admit_and_reserve(cwd: Path, tests: List[str]):
         try:
             with _GateResvLock():
                 _LAST_GATE_WORKERS.pop("wait_for_others", None)
-                w = _gate_workers(cwd, tests)
+                w = _workers(cwd, tests)
                 ok = not _LAST_GATE_WORKERS.get("wait_for_others")
                 if ok:
                     # 735d8a39-12: 공통 admission — _gate_workers 의 이른 직렬 반환(파일 적음·xdist 없음·메모리 부족 등)은
@@ -2354,6 +2372,8 @@ def _gate_workers(cwd: Path, tests: List[str]) -> int:
         return _gw(0, "pytest-xdist 미설치 → 직렬 (requirements.txt · auto-install-deps 가 설치)")
     n = 0
     for t in tests:
+        if t.startswith("-"):                            # 12-15: «--ignore=…» 같은 pytest 옵션은 시험 파일 수에 안 셈
+            continue
         p = Path(cwd) / t.split("::")[0]
         n += sum(1 for _ in p.rglob("test_*.py")) if p.is_dir() else 1
     if n < GATE_PARALLEL_MIN_FILES:
@@ -2588,7 +2608,9 @@ def _pytest_failures(cwd: Path, tests: List[str], timeout: int, nopyc: bool = Fa
         iso = {"valid": "UNKNOWN", "why": "단계 미실행"}
     else:
         iso0 = _isolation_probe()
-        f2, s2, rc2 = _pytest_run(cwd, tests, None, nopyc, mark=TIMING_MARK, extra_env=extra, serial=True, deadline=deadline)
+        # 12-15 (ChatGPT 병목 ③): 직렬 단계에 전체 범위(tests)를 다시 넘겨 179파일 재수집 → 시간 민감 후보가 든 파일만 (마커 -m 그대로)
+        tfiles = sorted({t.split("::")[0] for t in timing if (Path(cwd) / t.split("::")[0]).is_file()})
+        f2, s2, rc2 = _pytest_run(cwd, tfiles or tests, None, nopyc, mark=TIMING_MARK, extra_env=extra, serial=True, deadline=deadline)
         iso = _isolation_verdict(cwd, iso0, _isolation_probe())
     _LAST_GATE_WORKERS["timing_isolated"] = {"candidates": len(timing), "summary": s2, "rc": rc2, "isolation": iso,
                                              "learn": dict(TIMING_LEARN_LAST)}
@@ -2597,6 +2619,33 @@ def _pytest_failures(cwd: Path, tests: List[str], timeout: int, nopyc: bool = Fa
     rc = 5 if not rcs else (max(rcs) if any(r not in (0, 1) for r in rcs) else (1 if 1 in rcs else 0))
     summary = f"{s1} · 시간 민감 직렬 격리: {s2} · 격리 유효성 {iso['valid']}"
     return f1 | f2, summary, rc
+
+
+def _targeted_then_full(cwd: Path, narrow: List[str], tests: List[str], timeout: int, res: Dict[str, Any]):
+    """12-15 b075cb07-5 (게이트 A 6실패: 영향 시험만 먼저 돌렸으면 25분 전체 회귀 전에 잡혔다):
+    전체 회귀가 필요할 때 ① 영향 시험(변경 시험·호출 추적 · impact_selection why)을 **같은 격리 사본·같은 환경**에서 먼저 →
+    실패하면 전체를 돌리지 않고 그 실패로 판정(기준선 비교는 종전대로) · ② 통과하면 나머지만 전체 범위로 (영향 시험은 --ignore · 두 번 돌리지 않음).
+    전체 회귀를 대체하지 않는다 — ①+② 합집합 = 종전 전체 범위. 단일 마감 시간."""
+    import time as _t
+    deadline = _t.monotonic() + timeout
+    t0 = _t.monotonic()
+    f1, s1, rc1 = _pytest_failures(cwd, narrow, timeout)
+    info = {"tests": len(narrow), "summary": s1, "rc": rc1, "sec": round(_t.monotonic() - t0, 1)}
+    res["targeted_first"] = info
+    if rc1 == 1 and f1:
+        info["full_run"] = "생략 — 영향 시험 실패 (전체 회귀 예약 안 함)"
+        return f1, "[영향 시험 먼저] " + s1 + " · 전체 회귀 생략", 1
+    if rc1 not in (0, 1, 5):
+        info["full_run"] = "생략 — 영향 시험 실행 오류"
+        return f1, "[영향 시험 먼저] " + s1, rc1
+    left = int(deadline - _t.monotonic())
+    if left <= 0:
+        return f1, "[영향 시험 먼저] " + s1 + " · 총 시간 예산 소진 (전체 단계 미실행)", 3
+    f2, s2, rc2 = _pytest_failures(cwd, list(tests) + ["--ignore=" + t for t in narrow], left)
+    info["full_run"] = "나머지 실행"
+    rcs = [r for r in (rc1, rc2) if r != 5]
+    rc = 5 if not rcs else (max(rcs) if any(r not in (0, 1) for r in rcs) else (1 if 1 in rcs else 0))
+    return f1 | f2, f"[영향 시험 먼저] {s1} · [나머지 전체] {s2}", rc
 
 
 def _isolation_probe() -> Dict[str, Any]:
@@ -2642,9 +2691,9 @@ def _pytest_run(cwd: Path, tests: List[str], timeout: Optional[int], nopyc: bool
         env.update(fresh_source_env(cwd))
     env.pop("CLAUDE_PROJECT_DIR", None)   # 기준선 사본(worktree)에서 시험이 자기 위치를 ROOT 로 쓰게
     _strip_gate_scope(env)
-    workers = _gate_admit_and_reserve(Path(cwd), tests)
+    workers = _gate_admit_core(Path(cwd), tests, serial=True) if serial else _gate_admit_and_reserve(Path(cwd), tests)
     if serial and workers:
-        workers = 0                       # 시간 민감 단계: 예약은 유지(미예약 실행 금지) · 실행은 단독 직렬
+        workers = 0                       # 시간 민감 단계: 실행은 단독 직렬 (예약도 처음부터 1 · _gate_admit_core serial)
     if workers is None:                               # 65deb937-12: 미예약 실행 금지 → 실행 오류로 보고 (통과로 보지 않음)
         return set(), f"[regression-gate] 실행 안 함 — {_LAST_GATE_WORKERS.get('why')}", 3
     if serial:
@@ -2709,7 +2758,7 @@ def _gate_timeout() -> int:
         import repair_sandbox as _sb
         return int(_sb.gate_timeout_sec()["sec"])
     except Exception:  # noqa: BLE001
-        return 2400
+        return 7200   # 12-15 사용자 결정 120분 — 정본을 못 불러와도 같은 값 (종전 2400)
 
 
 PERF_BUDGET = ".claude/config/perf-budget.json"          # kit 공통 항목 (전파됨)
@@ -3186,6 +3235,7 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
             except OSError:
                 ignored = False
             (runners if ignored else tests).append(t)
+        narrow = list(tests)               # 12-15 b075cb07-5: 영향 시험(변경 시험·호출 추적) — 전체 회귀 전에 같은 격리 환경에서 먼저
         if sel["full"]:
             # 전체 회귀 = 공식 시험 범위 (pytest.ini testpaths) · 없으면 시험 파일 폴더 단위
             #   (폴더를 넘겨야 conftest collect_ignore 가 적용된다 · 범위 밖 잔여 파일은 실행하지 않는다)
@@ -3241,6 +3291,8 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
                 with watch:
                     if chunk_need:
                         fails, summary, rc = _pytest_chunked(cwd, tests, timeout, res, chunk_need)
+                    elif sel["full"] and narrow and os.environ.get("REGRESSION_GATE_NO_TARGETED_FIRST") != "1":
+                        fails, summary, rc = _targeted_then_full(cwd, narrow, tests, timeout, res)
                     else:
                         fails, summary, rc = _pytest_failures(cwd, tests, timeout)
             except subprocess.TimeoutExpired:

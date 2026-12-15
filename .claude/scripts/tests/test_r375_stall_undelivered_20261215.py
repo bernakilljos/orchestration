@@ -129,3 +129,38 @@ def test_not_a_git_repo_or_git_failure_does_not_block(tmp_path):
     _evidence(tmp_path)
     g = _stop(tmp_path)
     assert g.returncode == 0 and "미전달" not in g.stderr
+
+
+def test_dev_backlog_beats_doc_work_and_is_bounded(tmp_path):
+    """33097412 USER-URGENT: 후보가 모두 끝·보류여도 next-actions «미착수» 개발이 남으면 문서 정리보다 개발을 먼저 안내 ·
+    지운(착수·완료) 뒤엔 종전 미전달 문서 안내 · 진척 없이 반복 = GATE_LOOP_MAX 뒤 멈춤 허용 (무한 반복 X)."""
+    _repo(tmp_path)
+    _prompt(tmp_path, "R9 남은 항목 수정해줘", SID)
+    _all_candidates_done(tmp_path)
+    _evidence(tmp_path)
+    na = tmp_path / ".claude" / "state" / "next-actions.md"
+    na.parent.mkdir(parents=True, exist_ok=True)
+    na.write_text("- [18:4x] 남은 개발 · ① FANOUT 축소 미착수 · ③ 시간 민감 재수집(완료)\n", encoding="utf-8")
+    g = _stop(tmp_path)
+    assert g.returncode == 2 and "남은 개발 1건" in g.stderr and "FANOUT" in g.stderr and "미전달" not in g.stderr
+    assert "시간 민감" not in g.stderr                                                   # 완료 조각은 후보 아님
+    rcs = [_stop(tmp_path, active=True).returncode for _ in range(4)]
+    assert rcs[-1] == 0                                                                # 진척 없이 반복 = 멈춤 허용
+    na.write_text("- ① FANOUT 축소 완료\n", encoding="utf-8")
+    g = _stop(tmp_path)
+    assert g.returncode == 2 and "미전달 작업 1건" in g.stderr and "남은 개발" not in g.stderr
+
+
+def test_all_held_tells_user_on_screen(tmp_path):
+    """12-15 사용자 «다 보류면 안내라도 해 줘야 내가 지시하지»: 후보가 전부 보류라 멈출 때 systemMessage 로 화면에 보류 수·사유 안내."""
+    _repo(tmp_path)
+    _prompt(tmp_path, "R9 남은 항목 수정해줘", SID)
+    _state(tmp_path)
+    env = {**_env(tmp_path), "CLAUDE_CODE_SESSION_ID": SID}
+    h = subprocess.run([sys.executable, "-X", "utf8", str(LEDGER_PY), "hold-next", "R9@aaaaaaaaaaaaaaaa", "--reason",
+                        "메모리 85% · 무거운 실행 대기"], env=env, capture_output=True, text=True, encoding="utf-8",
+                       errors="replace", cwd=str(tmp_path))
+    assert h.returncode == 0, h.stderr
+    g = _stop(tmp_path)
+    assert g.returncode == 0 and "전부 보류" in g.stdout and "보류 1건" in g.stdout and "메모리 85%" in g.stdout
+    assert json.loads(g.stdout.strip().splitlines()[-1])["systemMessage"]

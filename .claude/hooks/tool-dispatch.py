@@ -88,6 +88,7 @@ POST = [
     ("approval-gate-result", "approval_gate_detect", "Bash|PowerShell", 5, "post"),
     ("orca-heartbeat", "heartbeat", ".*", 60, None),
     ("korean-report-drift", "korean_report_drift", ".*", 3, None),   # §83 턴 중간 영어 보고 즉시 교정 안내
+    ("contract-tests-record", "contract_tests_record", "Edit|Write|MultiEdit|Bash", 5, None),   # 12-15 기존 계약 시험 미실행 감지 기록
     ("periodic-snapshot", "periodic_snapshot", ".*", 5, None),
     ("propagate-rule-change", "propagate_rule_change", "Edit|Write", 60, None),
     # R357: 종전 settings 의 별도 동기 훅 (bash 1 + python 3 · Edit 마다 응답 대기) → in-process 기록

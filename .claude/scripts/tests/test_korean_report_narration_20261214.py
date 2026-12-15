@@ -316,3 +316,46 @@ if __name__ == "__main__":
     print("\n" + "=" * 70)
     print("Note: Run after implementing the fix to verify correct behavior")
     print("=" * 70)
+
+
+def test_case_e_drift_hook_checks_english_narration_before_tool():
+    """12-15: 도구 실행 전 영어 서술도 화면에 보인다 → drift 훅(include_narration=True)은 잡고, Stop 기본 판정은 종전대로."""
+    transcript = create_fixture_transcript("case_a_english_narration_then_korean_report")
+    try:
+        default = sr._turn_assistant_texts(transcript)
+        full = sr._turn_assistant_texts(transcript, include_narration=True)
+        assert all(sr._hangul_ratio(x["text"])[0] >= sr.LANG_MIN_HANGUL for x in default)
+        assert any(sr._hangul_ratio(x["text"])[0] < sr.LANG_MIN_HANGUL for x in full)
+    finally:
+        os.unlink(transcript)
+
+
+def test_case_f_frozen_drift_hook_keeps_narration_scope():
+    """🔒 동결 (12-15 operational-freeze.md): drift 훅은 도구 직전 서술까지 검사 — 이 시험 삭제·완화 금지."""
+    src = (script_dir.parent / "hooks" / "tool" / "korean_report_drift.py").read_text(encoding="utf-8")
+    assert "_turn_assistant_texts(tp, include_narration=True)" in src
+    assert sr.LANG_MIN_HANGUL >= 0.30
+
+
+def test_case_g_frozen_english_reply_during_repeated_stop_blocked_once():
+    """🔒 동결 (12-15): 원장 게이트 반복 차단 중(stop_hook_active)에 쓴 영어 보고도 1회 차단 · 같은 보고 재검사는 통과 (무한 차단 X)."""
+    import subprocess
+    lines = [json.dumps({"type": "user", "uuid": "u1", "message": {"content": [{"type": "text", "text": "Stop hook feedback: 계속"}]}}),
+             json.dumps({"type": "assistant", "uuid": "a1", "message": {"id": "m1", "content": [
+                 {"type": "text", "text": "Undelivered docs are complete. The only remaining step is the gate run, then commit and push."}]}})]
+    fd, tp = tempfile.mkstemp(suffix=".jsonl")
+    os.close(fd)
+    Path(tp).write_text("\n".join(lines), encoding="utf-8")
+    state = Path(tempfile.mkdtemp()) / "lang-check.json"
+    env = {**os.environ}
+    try:
+        def run():
+            code = ("import importlib.util,sys;from pathlib import Path;sp=importlib.util.spec_from_file_location('s',sys.argv[1]);"
+                    "m=importlib.util.module_from_spec(sp);sp.loader.exec_module(m);m.LANG_STATE=Path(sys.argv[2]);"
+                    "m._lang_trace=lambda *a,**k:'';sys.exit(m.cmd_lang_check())")
+            return subprocess.run([sys.executable, "-X", "utf8", "-c", code, str(script_dir / "standing-requirements.py"), str(state)],
+                                  input=json.dumps({"session_id": "s-g", "transcript_path": tp, "stop_hook_active": True}),
+                                  capture_output=True, text=True, encoding="utf-8", env=env).returncode
+        assert run() == 2 and run() == 0
+    finally:
+        os.unlink(tp)

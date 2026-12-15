@@ -93,3 +93,29 @@ def test_vbs_syntax_check_without_running(tmp_path):
     bad.write_text("Option Explicit\r\nDim x\r\nIf x Then\r\n  x = 1\r\n", encoding="ascii")
     assert "compilation error" in iv.vbs_syntax_problem(bad)
     assert iv.vbs_syntax_problem(VBS) == ""
+
+
+def test_vbs_off_switch_and_missing_checker_never_pass(tmp_path, monkeypatch):
+    """b075cb07-2: 검사 끄기(ORCH_VBS_SYNTAX=off)·검사기 없음 = 통과가 아니라 미검증 → 게이트 unverified(커밋 차단).
+    문법 오류 파일도 «통과»로 바뀌지 않음 · 운영 설정 파일에 이 변수를 넣지 않음 (시험 설정 유출 0)."""
+    sys.path.insert(0, str(ROOT / ".claude" / "scripts" / "lib"))
+    import independent_verifier as iv
+    bad = tmp_path / "bad.vbs"
+    bad.write_text("Option Explicit\r\nDim x\r\nIf x Then\r\n  x = 1\r\n", encoding="ascii")
+    for val in ("off", "0", "false", "no"):
+        monkeypatch.setenv("ORCH_VBS_SYNTAX", val)
+        assert iv.vbs_syntax_problem(bad) is None          # None = 미검증 ("" = 통과 아님)
+    monkeypatch.delenv("ORCH_VBS_SYNTAX")
+    monkeypatch.setattr(shutil, "which", lambda name, *a, **k: None)   # 검사기 없는 PC
+    assert iv.vbs_syntax_problem(bad) is None
+    monkeypatch.undo()
+    monkeypatch.setenv("ORCH_VBS_SYNTAX", "off")
+    rel = ".claude/scripts/run-hidden.vbs"
+    chk = iv.staged_syntax_check(ROOT, [rel])
+    assert chk["errors"] == [] and rel not in chk["checked"] and any(rel in u for u in chk["unchecked"])
+    res = {}
+    iv._syntax_verdict(res, chk)
+    assert res["status"] == "unverified"                    # 커밋 차단 판정
+    for cfg in (ROOT / ".claude" / "settings.json", ROOT / ".claude" / "settings.local.json"):
+        if cfg.exists():
+            assert "ORCH_VBS_SYNTAX" not in cfg.read_text(encoding="utf-8")

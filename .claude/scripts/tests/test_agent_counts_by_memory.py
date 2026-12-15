@@ -99,9 +99,9 @@ def test_memory_admission_uses_multiagent_table(monkeypatch):
     assert rs.memory_admission(old, pol)["max_parallel"] == rs.admission_thresholds(pol)["max_parallel"]
 
 
-@pytest.mark.parametrize("n,minutes", [(1, 40), (2, 60), (3, 80), (4, 100), (0, 40), (None, 40), (50, 240)])
+@pytest.mark.parametrize("n,minutes", [(1, 120), (2, 120), (3, 120), (4, 120), (0, 120), (None, 120), (50, 120)])
 def test_gate_timeout_by_session_count(n, minutes, monkeypatch):
-    """12-11 사용자 지시: 회귀 제한 = 1세션 40분 + 세션 하나마다 20분 (4개 100분) · 측정 불가 = 기준 40분 · 상한 정책 max_sec."""
+    """12-15 사용자 결정(종전 12-11 40분+세션당 20분 대체): 회귀 제한 = 세션 수와 무관하게 120분 · 측정 불가도 120분 · 상한 120분."""
     monkeypatch.setattr(rs, "active_claude_sessions", lambda: None)
     assert rs.gate_timeout_sec(POL, sessions=n)["sec"] == minutes * 60
 
@@ -110,12 +110,14 @@ def test_gate_timeout_policy_and_env_override(monkeypatch):
     """위반 주입: 정책 값을 바꾸면 따라 바뀐다 · REGRESSION_GATE_TIMEOUT_SEC 명시는 그대로 우선 (종전 계약)."""
     pol = copy.deepcopy(POL)
     pol["gate_timeout"]["per_extra_session_sec"] = 600
-    assert rs.gate_timeout_sec(pol, sessions=3)["sec"] == 2400 + 1200
+    pol["gate_timeout"]["max_sec"] = 14400
+    assert rs.gate_timeout_sec(pol, sessions=3)["sec"] == 7200 + 1200
+    assert rs.gate_timeout_sec({"gate_timeout": {}}, sessions=3)["sec"] == 7200   # 키 누락 = 정책과 같은 120분
     sys.path.insert(0, str(ROOT / ".claude" / "scripts" / "lib"))
     import independent_verifier as iv
     monkeypatch.setattr(rs, "active_claude_sessions", lambda: 4)
     monkeypatch.delenv("REGRESSION_GATE_TIMEOUT_SEC", raising=False)
-    assert iv._gate_timeout() == 6000
+    assert iv._gate_timeout() == 7200
     monkeypatch.setenv("REGRESSION_GATE_TIMEOUT_SEC", "900")
     assert iv._gate_timeout() == 900
 

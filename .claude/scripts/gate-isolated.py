@@ -787,7 +787,7 @@ def _timeout_sec(repo: Path | None = None) -> str:
         import repair_sandbox as _sb
         return str(int(_sb.gate_timeout_sec()["sec"]))
     except Exception:  # noqa: BLE001
-        return "3600"
+        return "7200"   # 12-15 사용자 결정 120분 — 정본을 못 불러와도 같은 값 (종전 3600 = 정본과 어긋남)
 
 
 def reuse_stats(repo: Path) -> dict:

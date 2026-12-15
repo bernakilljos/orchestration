@@ -11,7 +11,10 @@ from __future__ import annotations
 import importlib.util
 import json
 import re
+import sys
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # tests._gitkit
+from tests._gitkit import init_repo  # noqa: E402 — R824 공통 git 저장소(복사) · 12-15 적용 확대
 
 KIT = Path(__file__).resolve().parents[3]
 
@@ -103,7 +106,7 @@ def test_0c62_vscode_extension_need_from_package_metadata(tmp_path, monkeypatch)
     ws.mkdir()
     for f in ("x.py", "y.ps1"):
         (ws / f).write_text("1", encoding="utf-8")
-    subprocess.run(["git", "init", "-q"], cwd=ws, check=True)
+    init_repo(ws, user=None)
     subprocess.run(["git", "add", "."], cwd=ws, check=True)
     monkeypatch.setattr(hc.os.path, "expanduser", lambda p: str(home) if p == "~" else p)
     monkeypatch.setenv("APPDATA", str(tmp_path / "noappdata"))

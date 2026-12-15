@@ -1,0 +1,246 @@
+"""기존 계약 시험 미실행 감지 (12-15 사용자 «실수 안 하게 hook 으로 · 동적으로»).
+
+실측 사고 (12-15): independent_next 를 고치고 새 시험만 돌려 «통과» 판단 → 같은 함수를 쓰는 기존 계약 시험
+(test_r375_stall_undelivered) 3건이 깨진 것을 몰랐다. 고치기 전·후에 «그 파일을 참조하는 기존 시험» 을 돌렸어야 했다.
+
+동작 (시험 이름 하드코딩 없음 · 그때그때 계산):
+- 코드 파일 수정(PostToolUse Edit|Write) → 그 파일 이름(stem·-/_ 변형)을 본문에 언급하는 시험 파일 = 계약 시험 목록 기록
+  (시험 파일 자체를 고치면 그 시험이 계약 시험)
+- pytest 실행(PostToolUse Bash) → 돈 시험 파일·폴더와 결과(통과/실패/백그라운드 결과 파일) 기록
+- Stop → 마지막 수정 뒤 «통과한 실행» 이 없는 계약 시험이 있으면 목록 반환 (request-ledger cmd_gate 가 1회 차단 · 반복 방지 공용)
+상태 = .claude/state/contract-tests/<세션>.json (세션별 · 다른 세션 간섭 X).
+"""
+from __future__ import annotations
+
+import json
+import re
+import time
+from pathlib import Path
+
+CODE_EXT = (".py", ".sh", ".ps1", ".bat", ".vbs", ".js", ".ts")
+TEST_GLOBS = ("test_*.py",)
+MAX_TESTS_PER_FILE = 60          # 공통 모듈(수십 개가 참조)은 전체 회귀 몫 — 목록만 줄여 보여 줌 (차단 대상은 전부)
+
+
+def _state_file(root: Path, sid: str) -> Path:
+    safe = re.sub(r"[^A-Za-z0-9_-]", "_", sid or "nosession")[:64]
+    return root / ".claude" / "state" / "contract-tests" / f"{safe}.json"
+
+
+def _load(root: Path, sid: str) -> dict:
+    try:
+        d = json.loads(_state_file(root, sid).read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _save(root: Path, sid: str, d: dict) -> None:
+    f = _state_file(root, sid)
+    try:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def _rel(root: Path, p: str) -> str:
+    try:
+        return Path(p).resolve().relative_to(root.resolve()).as_posix()
+    except (ValueError, OSError):
+        return str(p).replace("\\", "/")
+
+
+def _test_files(root: Path) -> list:
+    out = []
+    for d in (root / ".claude" / "scripts" / "tests", root / "tests"):
+        if d.is_dir():
+            for g in TEST_GLOBS:
+                out += [p for p in d.rglob(g) if "__pycache__" not in p.parts]
+    return sorted(set(out))
+
+
+def contract_tests_for(root: Path, rel: str) -> list:
+    """rel 파일을 언급하는 시험 파일 (동적) · 시험 파일 자체면 [자기]."""
+    name = Path(rel).name
+    if re.fullmatch(r"test_.*\.py", name):
+        return [rel]
+    stem = Path(rel).stem
+    if len(stem) < 4:                       # db.py 같은 짧은 이름은 언급 판정 불가 → 추적 안 함 (전체 회귀 몫)
+        return []
+    variants = {stem, stem.replace("-", "_"), stem.replace("_", "-")}
+    rx = re.compile(r"(?<![\w-])(" + "|".join(re.escape(v) for v in sorted(variants)) + r")(?![\w-])")
+    hits = []
+    for t in _test_files(root):
+        try:
+            if rx.search(t.read_text(encoding="utf-8", errors="replace")):
+                hits.append(_rel(root, str(t)))
+        except OSError:
+            continue
+    return hits
+
+
+def touch_session(root: Path, sid: str) -> None:
+    """세션의 첫 도구 사용 시각(since) 기록 — git diff 최종 대조의 기준 (훅 Edit 기록이 빠져도 이 뒤 바뀐 파일을 찾음)."""
+    f = _state_file(root, sid)
+    if f.exists():
+        return
+    _save(root, sid, {"since": time.time()})
+
+
+def _git_changed(root: Path) -> list:
+    """작업본에서 인덱스와 다른 코드 파일 + 추적 안 된 코드 파일 (Bash·Python 으로 고친 것 포함). git 실패 = [] (UNKNOWN · 판정 보류)."""
+    import subprocess
+    out = []
+    for args in (["diff", "--name-only"], ["ls-files", "--others", "--exclude-standard"]):
+        try:
+            r = subprocess.run(["git", "-C", str(root), "-c", "core.quotepath=off", *args], capture_output=True, text=True,
+                               encoding="utf-8", errors="replace", timeout=10)
+        except (OSError, subprocess.SubprocessError):
+            return []
+        if r.returncode != 0:
+            return []
+        out += [x.strip() for x in r.stdout.splitlines() if x.strip()]
+    return [x for x in out if x.endswith(CODE_EXT) and not x.startswith((".ai-collab/", "docs/"))]
+
+
+def _others_edits(root: Path, sid: str) -> set:
+    """다른 세션이 기록한 수정 파일 (그 세션 몫 · 여기서 재촉하지 않음)."""
+    d = _state_file(root, sid).parent
+    me = _state_file(root, sid).name
+    out = set()
+    for f in d.glob("*.json") if d.is_dir() else []:
+        if f.name == me:
+            continue
+        try:
+            out |= set((json.loads(f.read_text(encoding="utf-8")).get("edits") or {}).keys())
+        except (OSError, ValueError, AttributeError):
+            continue
+    return out
+
+
+def record_edit(root: Path, sid: str, path: str) -> None:
+    rel = _rel(root, path)
+    if not rel.endswith(CODE_EXT) or rel.startswith((".ai-collab/", "docs/")):
+        return
+    tests = contract_tests_for(root, rel)
+    if not tests:
+        return
+    d = _load(root, sid)
+    d.setdefault("since", time.time())
+    d.setdefault("edits", {})[rel] = {"at": time.time(), "tests": tests}
+    _save(root, sid, d)
+
+
+_RX_SUMMARY = re.compile(r"=+ (.*?(?:passed|failed|error|no tests ran).*?) in [\d.]+s", re.I)
+_RX_BG_OUT = re.compile(r"Output is being written to:\s*(\S+\.output)")
+
+
+def _verdict(text: str):
+    """pytest 요약 줄 → True 통과 · False 실패 · None 결과 없음."""
+    m = None
+    for m in _RX_SUMMARY.finditer(text or ""):
+        pass
+    if not m:
+        return None
+    s = m.group(1)
+    if re.search(r"\b\d+ (failed|errors?)\b", s):
+        return False
+    return "passed" in s
+
+
+def record_bash(root: Path, sid: str, command: str, output: str) -> None:
+    if "pytest" not in (command or ""):
+        return
+    targets = sorted({t.replace("\\", "/").rstrip("/") for t in re.findall(r"[\w./\\-]*tests[\w./\\-]*", command)
+                      if t.endswith(".py") or not Path(t).suffix})
+    if not targets:
+        return
+    run = {"at": time.time(), "targets": targets, "ok": _verdict(output)}
+    m = _RX_BG_OUT.search(output or "")
+    if run["ok"] is None and m:
+        run["bg_out"] = m.group(1)
+    d = _load(root, sid)
+    d.setdefault("runs", []).append(run)
+    d["runs"] = d["runs"][-200:]
+    _save(root, sid, d)
+
+
+def _covers(target: str, test: str) -> bool:
+    target = target.lstrip("./")
+    test = test.lstrip("./")
+    return test == target or test.startswith(target + "/") or (not target.endswith(".py") and test.endswith("/" + target))
+
+
+def _run_ok(run: dict):
+    if run.get("ok") is not None:
+        return run["ok"]
+    p = run.get("bg_out")
+    if p:
+        try:
+            return _verdict(Path(p).read_text(encoding="utf-8", errors="replace"))
+        except OSError:
+            return None
+    return None
+
+
+def pending(root: Path, sid: str) -> dict:
+    """{수정 파일: [마지막 수정 뒤 통과 실행이 없는 계약 시험]} — 없으면 {}."""
+    d = _load(root, sid)
+    out = {}
+    runs = d.get("runs") or []
+    edits = dict(d.get("edits") or {})
+    since = d.get("since")
+    if isinstance(since, (int, float)):
+        # 12-15 (ChatGPT P0-7): 훅 이벤트가 빠진 수정(Bash·Python·Agent)도 git diff 로 최종 대조 — 이 세션 시작 뒤 바뀐 파일만 ·
+        #   다른 세션이 기록한 파일 제외 · 훅 기록이 실패해도 여기서 다시 잡힘 (기록 없음 ≠ 통과)
+        theirs = _others_edits(root, sid)
+        for rel in _git_changed(root):
+            if rel in edits or rel in theirs:
+                continue
+            try:
+                mt = (root / rel).stat().st_mtime
+            except OSError:
+                continue
+            if mt >= since:
+                ts = contract_tests_for(root, rel)
+                if ts:
+                    edits[rel] = {"at": mt, "tests": ts, "via": "git diff"}
+    for rel, e in edits.items():
+        if not (root / rel).exists():
+            continue
+        left = [t for t in e.get("tests") or []
+                if not any(r.get("at", 0) >= e.get("at", 0) and _run_ok(r) is True and any(_covers(x, t) for x in r.get("targets") or [])
+                           for r in runs)]
+        if left:
+            out[rel] = left
+    return out
+
+
+def message(p: dict) -> str:
+    lines = [f"  - {f}: 기존 계약 시험 {len(ts)}개 미실행·미통과 → {', '.join(Path(t).name for t in ts[:6])}"
+             + (f" 외 {len(ts) - 6}" if len(ts) > 6 else "") for f, ts in list(p.items())[:8]]
+    return ("[계약 시험] 고친 파일을 쓰는 기존 시험을 수정 뒤 돌리지 않았거나 실패 상태입니다 (새 시험만 통과 = 완료 아님 · "
+            "execution-contract «기존 계약 덮어쓰기 금지»):\n" + "\n".join(lines) +
+            "\n→ 위 시험을 돌려 통과를 확인 (pytest <파일들>) · 공통 모듈이라 전체 회귀 몫이면 게이트 결과로 대신")
+
+
+def record_incident(root: Path, sid: str, p: dict) -> None:
+    """12-15 사용자 «DB 는 폼이냐»: 누락을 잡은 순간 해결책 DB(problem_solutions)에 사건으로 적재 — 세션 종료를 기다리지 않음.
+    같은 문제 문장 = 같은 problem_hash → 기존 행 갱신(중복 행 X) · 실패해도 판정에 영향 없음."""
+    import importlib.util as _iu
+    try:
+        sp = _iu.spec_from_file_location("_save_solution_ct", root / ".claude" / "scripts" / "save_solution.py")
+        m = _iu.module_from_spec(sp)
+        sp.loader.exec_module(m)
+        files = sorted(p)
+        m.save({"session_id": sid,
+                "problem": "고친 코드 파일의 기존 계약 시험을 수정 뒤 돌리지 않은 채 멈추려 함 (계약 시험 누락 · contract-tests 감지)",
+                "category": "회귀·검증 누락",
+                "keywords": "계약 시험 기존 시험 누락 회귀 새 시험만",
+                "approach": "Stop 1회 차단 · 계약 시험 목록 안내",
+                "solution": "고친 파일을 참조하는 기존 시험을 수정 뒤 실행해 통과 확인 (lib/contract_tests.pending 목록)",
+                "files_modified": ",".join(files)[:2000],
+                "commands_run": " ".join(sorted({t for ts in p.values() for t in ts}))[:2000]}, verified=0, reusable_score=7)
+    except Exception:  # noqa: BLE001 — 적재 실패는 판정과 무관 (차단은 그대로)
+        pass

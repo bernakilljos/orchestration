@@ -151,10 +151,10 @@
     ]
   },
   "gate_timeout": {
-    "_note": "2026-12-11 사용자 지시 — 회귀 게이트 제한 = 1세션 40분 + 세션 하나 늘 때마다 20분 (2개 60 · 3개 80 · 4개 100분) · 세션 = 최상위 claude 프로세스 수 · 측정 불가 = base · REGRESSION_GATE_TIMEOUT_SEC 를 명시하면 그 값 우선 · 정본 lib/repair_sandbox.gate_timeout_sec",
-    "base_sec": 2400,
-    "per_extra_session_sec": 1200,
-    "max_sec": 14400
+    "_note": "2026-12-15 사용자 결정(USER-URGENT GATE-C-7200 «시간 그냥 2시간으로 해 한도») — 회귀 게이트 전체 실행 제한 = 세션 수와 무관하게 120분(기본=상한 7200 · 세션 가산 0) · 2027-01-15 이후 완료된 전체 회귀 실측(regression-gate-history.jsonl)으로 재산정·사용자 확인 뒤 반영 · 종전 12-11 = 1세션 40분 + 세션당 20분 · REGRESSION_GATE_TIMEOUT_SEC 를 명시하면 그 값 우선 · 정본 lib/repair_sandbox.gate_timeout_sec",
+    "base_sec": 7200,
+    "per_extra_session_sec": 0,
+    "max_sec": 7200
   },
   "local_llm": {
     "_note": "R375 LOCAL-LLM-MODS-COMPACT (2026-12-08 사용자 허락 · MODS 하드웨어 아래 한 줄) — 표시 등급만 고정(사양 «UI 표시 등급만 명시적으로 고정») · 판정은 PC 실측 · 정본 lib/repair_sandbox.local_llm_status",
@@ -202,7 +202,11 @@
       "merge-to-target",
       "install-to",
       "sync-to-team",
-      "_phase\\d"
+      "_phase\\d",
+      "elevated",
+      "network",
+      "termination",
+      "browser"
     ],
     "extension": [
       "plugins/",
@@ -211,7 +215,14 @@
       "\\bagent",
       "skill",
       "statusline",
-      "plugin"
+      "plugin",
+      "registry",
+      "workflow",
+      "office",
+      "product_plan",
+      "roadmap",
+      "case_links",
+      "async_http"
     ],
     "core": [
       "hooks/",
@@ -224,7 +235,17 @@
       "_common",
       "repair_sandbox",
       "proc_lock",
-      "sdk"
+      "sdk",
+      "hook",
+      "korean",
+      "visible_window",
+      "session_",
+      "failure_",
+      "decision",
+      "vcs",
+      "gitkit",
+      "snapshot",
+      "collab"
     ]
   }
 }

@@ -402,7 +402,7 @@ def _hangul_ratio(text: str) -> "tuple[float, int]":
     return ((ko / n) if n else 1.0), n
 
 
-def _turn_assistant_texts(transcript: str) -> list:
+def _turn_assistant_texts(transcript: str, include_narration: bool = False) -> list:
     """이번 턴(마지막 사람 입력·Stop 지적 이후) 메인 스레드 보고 [{uuid, text}] (시간순) — 서브에이전트 제외.
     2026-12-14 오탐 수정: 실제 기록은 한 응답(message.id)의 text 와 tool_use 를 **서로 다른 줄**로 남긴다 →
     같은 message.id 에 tool_use 가 있으면 그 앞 text 는 도구 실행 전 중간 서술로 보고 제외 (tool_use 뒤 text 만 남김) ·
@@ -441,7 +441,10 @@ def _turn_assistant_texts(transcript: str) -> list:
     for key in order:
         blocks = groups[key]["blocks"]
         last_tool = max((i for i, c in enumerate(blocks) if c.get("type") == "tool_use"), default=-1)
-        txt = "\n".join(c.get("text", "") for i, c in enumerate(blocks) if c.get("type") == "text" and i > last_tool)
+        # 12-15: 도구 실행 전 서술도 사용자 화면에 그대로 보인다 → 턴 중간 교정(drift 훅)은 include_narration=True 로 전부 검사
+        #        (25cfdba3 이후 중간 서술 영어가 검사 밖이 되어 12-15 세션 중간 문장 175건 중 108건 영어 · 교정 주입 3회)
+        txt = "\n".join(c.get("text", "") for i, c in enumerate(blocks)
+                         if c.get("type") == "text" and (include_narration or i > last_tool))
         if txt.strip():
             out.append({"uuid": groups[key]["uuid"], "text": txt})
     return out
@@ -520,8 +523,12 @@ def cmd_lang_check() -> int:
     it, ratio, n = bad[-1]
     _lang_trace("fail", error=f"영어 보고 {len(bad)}건 (마지막 한글 비율 {ratio:.0%})",
                 detail={"session": sid, "letters": n, "head": it["text"].strip()[:120],
-                        "blocked": not payload.get("stop_hook_active")})
-    if payload.get("stop_hook_active"):
+                        "blocked": not payload.get("stop_hook_active") or bool(it.get("uuid"))})
+    # 12-15 실측 (🔒 동결 절 · 범위 확대만): 원장 게이트가 반복 차단하는 구간(stop_hook_active)에서 Stop 피드백에 답한 영어 보고가
+    #   «기록만» 으로 빠져나갔다 (오후 영어 답 다수 · 18:16 «Undelivered docs are complete…» 재현: active=False rc2 · active=True rc0).
+    #   대화 기록 uuid 로 «같은 보고 재차단 X» 가 보장되는 보고는 반복 Stop 에서도 1회 차단 · uuid 없는 마지막 메시지만 있을 때는
+    #   종전대로 기록만 (같은 글을 다시 셀 방법이 없어 무한 차단 방지 · test_trace_events 계약)
+    if payload.get("stop_hook_active") and not it.get("uuid"):
         return 0
     print(f"[STD-KOREAN-001] 새 보고 {len(bad)}건이 영어입니다 (마지막 한글 비율 {ratio:.0%}) — 같은 내용을 한국어로 다시 보고하세요 "
           "(식별자·명령·경로·원문 오류만 원문 유지 · 백그라운드 Agent 결과도 한국어로 옮겨 보고).", file=sys.stderr)

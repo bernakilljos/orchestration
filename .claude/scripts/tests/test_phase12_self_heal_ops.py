@@ -14,6 +14,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / ".claude" / "scripts" / "lib"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # tests._gitkit
+from tests._gitkit import init_repo  # noqa: E402 — R824 공통 git 저장소(복사) · 12-15 적용 확대
 import self_healing as sh  # noqa: E402
 import supervisor  # noqa: E402
 
@@ -253,7 +255,7 @@ def test_dead_process_reservation_is_released():
 # ── Multi-Agent DAG (스텁 Agent · 비용 0) ───────────────────────────────────────
 def _dag_env(tmp_path):
     import agent_registry as ar
-    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    init_repo(tmp_path, user=None)
     calls = []
 
     def fake(prompt, cwd, model, tools, role="", **kw):
@@ -345,7 +347,7 @@ def test_resource_policy_is_single_source(monkeypatch):
 def test_policy_ignores_unrelated_root_changes(tmp_path):
     import real_repair_chain as rc
     sbx = tmp_path / "sbx"; sbx.mkdir()
-    subprocess.run(["git", "init", "-q", str(sbx)], check=True)
+    init_repo(sbx, user=None)
     (sbx / "a.py").write_text("x=1\n"); (sbx / "t.py").write_text("t\n")
     subprocess.run(["git", "-C", str(sbx), "add", "."], check=True)
     subprocess.run(["git", "-C", str(sbx), "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "b"], check=True)
