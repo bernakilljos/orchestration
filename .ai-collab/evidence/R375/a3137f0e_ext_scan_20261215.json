@@ -1,0 +1,5698 @@
+{
+ "root": ".",
+ "files_scanned": 558,
+ "points": 578,
+ "by_class": {
+  "ai_cli": 94,
+  "ext_cmd": 133,
+  "db": 342,
+  "ai_api": 9
+ },
+ "by_target": {
+  "ai_api:anthropic": 3,
+  "ai_api:chromadb": 6,
+  "ai_cli:claude": 49,
+  "ai_cli:codex": 21,
+  "ai_cli:gemini": 24,
+  "db:improvement.db": 3,
+  "db:orca.db": 141,
+  "db:sessions.db": 8,
+  "db:sqlite3.connect": 190,
+  "ext_cmd:code": 1,
+  "ext_cmd:curl": 27,
+  "ext_cmd:ffmpeg": 8,
+  "ext_cmd:gh": 3,
+  "ext_cmd:node": 14,
+  "ext_cmd:npm": 13,
+  "ext_cmd:npx": 7,
+  "ext_cmd:ollama": 2,
+  "ext_cmd:pip": 3,
+  "ext_cmd:playwright": 1,
+  "ext_cmd:reg": 5,
+  "ext_cmd:schtasks": 17,
+  "ext_cmd:sqlite3": 5,
+  "ext_cmd:taskkill": 7,
+  "ext_cmd:tasklist": 6,
+  "ext_cmd:tesseract": 3,
+  "ext_cmd:winget": 10,
+  "ext_cmd:wmic": 1
+ },
+ "unguarded_by_target": {
+  "ai_api:chromadb": 4,
+  "ai_cli:claude": 8,
+  "ai_cli:codex": 9,
+  "ai_cli:gemini": 12,
+  "db:improvement.db": 2,
+  "db:orca.db": 115,
+  "db:sessions.db": 5,
+  "db:sqlite3.connect": 173,
+  "ext_cmd:code": 1,
+  "ext_cmd:curl": 10,
+  "ext_cmd:gh": 1,
+  "ext_cmd:node": 1,
+  "ext_cmd:npm": 1,
+  "ext_cmd:npx": 2,
+  "ext_cmd:reg": 3,
+  "ext_cmd:schtasks": 5,
+  "ext_cmd:taskkill": 3,
+  "ext_cmd:tasklist": 2
+ },
+ "settings_hooks": {
+  "count": 54,
+  "interpreters": {
+   "bash": 47,
+   "python": 9
+  },
+  "without_project_dir": []
+ },
+ "github_preserve": [
+  {
+   "file": ".claude/hooks/approval-gate-detect.sh",
+   "uses": [
+    "push"
+   ],
+   "funcs": [
+    "<module>"
+   ]
+  },
+  {
+   "file": ".claude/hooks/pre-commit-full-check.sh",
+   "uses": [
+    ".ai-collab/"
+   ],
+   "funcs": [
+    "<module>"
+   ]
+  },
+  {
+   "file": ".claude/hooks/prompt/_common.py",
+   "uses": [
+    ".ai-collab/"
+   ],
+   "funcs": [
+    "independent_approvals"
+   ]
+  },
+  {
+   "file": ".claude/hooks/prompt/ledger_auto_register.py",
+   "uses": [
+    "push"
+   ],
+   "funcs": [
+    "_append_deferred"
+   ]
+  },
+  {
+   "file": ".claude/hooks/secret-scan.sh",
+   "uses": [
+    "push"
+   ],
+   "funcs": [
+    "<module>"
+   ]
+  },
+  {
+   "file": ".claude/hooks/session-start-git-fetch.sh",
+   "uses": [
+    "fetch",
+    "pull",
+    "push"
+   ],
+   "funcs": [
+    "<module>",
+    "_notice"
+   ]
+  },
+  {
+   "file": ".claude/hooks/tool/approval_gate_detect.py",
+   "uses": [
+    "push"
+   ],
+   "funcs": [
+    "_exc_only",
+    "_gate_log_dir",
+    "_leading_cd_base",
+    "_push_head",
+    "_shell_quote_spans"
+   ]
+  },
+  {
+   "file": ".claude/hooks/tool/pre_commit_secrets.py",
+   "uses": [
+    "push"
+   ],
+   "funcs": [
+    "<module>",
+    "run"
+   ]
+  },
+  {
+   "file": ".claude/hooks/tool/secret_scan.py",
+   "uses": [
+    "push"
+   ],
+   "funcs": [
+    "<module>"
+   ]
+  },
+  {
+   "file": ".claude/hooks/user-prompt-git-fetch.sh",
+   "uses": [
+    "fetch"
+   ],
+   "funcs": [
+    "<module>"
+   ]
+  },
+  {
+   "file": ".claude/scripts/ai-collab-report.py",
+   "uses": [
+    ".ai-collab/",
+    "fetch",
+    "github.com",
+    "ls-remote",
+    "origin/main"
+   ],
+   "funcs": [
+    "<module>",
+    "_answered",
+    "_answered_state",
+    "_approval_signals",
+    "_ci_lookup",
+    "_gh_get",
+    "_last_commit_times",
+    "_poll_apply",
+    "_publication_only",
+    "_remote_files",
+    "_remote_ref",
+    "_report_blobs"
+   ]
+  },
+  {
+   "file": ".claude/scripts/approval-gate.py",
+   "uses": [
+    "push"
+   ],
+   "funcs": [
+    "<module>",
+    "_kit_config"
+   ]
+  },
+  {
+   "file": ".claude/scripts/cleanup-pollution.sh",
+   "uses": [
+    ".ai-collab/"
+   ],
+   "funcs": [
+    "log"
+   ]
+  },
+  {
+   "file": ".claude/scripts/codex-auto-global.bat",
+   "uses": [
+    "push"
+   ],
+   "funcs": [
+    "TASK_PICKED"
+   ]
+  },
+  {
+   "file": ".claude/scripts/codex-auto.bat",
+   "uses": [
+    "push"
+   ],
+   "funcs": [
+    "LOOP",
+    "TASK_PICKED"
+   ]
+  },
+  {
+   "file": ".claude/scripts/codex.bat",
+   "uses": [
+    "push"
+   ],
+   "funcs": [
+    "START"
+   ]
+  },
+  {
+   "file": ".claude/scripts/external-trends-sync.sh",
+   "uses": [
+    "push"
+   ],
+   "funcs": [
+    "<module>"
+   ]
+  },
+  {
+   "file": ".claude/scripts/gate-isolated.py",
+   "uses": [
+    ".ai-collab/"
+   ],
+   "funcs": [
+    "publish"
+   ]
+  },
+  {
+   "file": ".claude/scripts/install-sec-tools.sh",
+   "uses": [
+    "github.com"
+   ],
+   "funcs": [
+    "<module>"
+   ]
+  },
+  {
+   "file": ".claude/scripts/integrated-audit.py",
+   "uses": [
+    "fetch"
+   ],
+   "funcs": [
+    "gen_report"
+   ]
+  },
+  {
+   "file": ".claude/scripts/lib/broker.py",
+   "uses": [
+    "fetch",
+    "ls-remote",
+    "push"
+   ],
+   "funcs": [
+    "__call__",
+    "_contains",
+    "_intake",
+    "_push",
+    "_remote_tip"
+   ]
+  },
+  {
+   "file": ".claude/scripts/lib/improvement_db.py",
+   "uses": [
+    ".ai-collab/",
+    "fetch",
+    "ls-remote"
+   ],
+   "funcs": [
+    "_git",
+    "_remote_fresh",
+    "ingest_problem_solutions"
+   ]
+  },
+  {
+   "file": ".claude/scripts/lib/independent_verifier.py",
+   "uses": [
+    ".ai-collab/"
+   ],
+   "funcs": [
+    "_wt_code_fp",
+    "code_fingerprint"
+   ]
+  },
+  {
+   "file": ".claude/scripts/lib/planner.py",
+   "uses": [
+    "push"
+   ],
+   "funcs": [
+    "propose"
+   ]
+  },
+  {
+   "file": ".claude/scripts/lib/runner.py",
+   "uses": [
+    "push"
+   ],
+   "funcs": [
+    "_policy_check",
+    "run_tree"
+   ]
+  },
+  {
+   "file": ".claude/scripts/lib/vcs_size_limits.py",
+   "uses": [
+    "github.com",
+    "ls-remote",
+    "push"
+   ],
+   "funcs": [
+    "<module>",
+    "_remote_tips"
+   ]
+  },
+  {
+   "file": ".claude/scripts/lib/worker_git.py",
+   "uses": [
+    "fetch",
+    "push"
+   ],
+   "funcs": [
+    "<module>",
+    "commit_owned",
+    "push_approved"
+   ]
+  },
+  {
+   "file": ".claude/scripts/make-itcen-proposal.py",
+   "uses": [
+    "github.com"
+   ],
+   "funcs": [
+    "<module>"
+   ]
+  },
+  {
+   "file": ".claude/scripts/own-cleanup.py",
+   "uses": [
+    "ls-remote"
+   ],
+   "funcs": [
+    "_repo_reason_inner"
+   ]
+  },
+  {
+   "file": ".claude/scripts/quality-baseline.py",
+   "uses": [
+    ".ai-collab/"
+   ],
+   "funcs": [
+    "<module>"
+   ]
+  },
+  {
+   "file": ".claude/scripts/request-ledger.py",
+   "uses": [
+    ".ai-collab/"
+   ],
+   "funcs": [
+    "_review_commit_ts",
+    "cmd_lanes"
+   ]
+  },
+  {
+   "file": ".claude/scripts/resume-last-24h.py",
+   "uses": [
+    "push"
+   ],
+   "funcs": [
+    "section_current_trace"
+   ]
+  },
+  {
+   "file": ".claude/scripts/save_solution.py",
+   "uses": [
+    ".ai-collab/",
+    "push"
+   ],
+   "funcs": [
+    "_extract_category",
+    "_extract_keywords",
+    "m02_independent_judgments",
+    "review_first_pass_since",
+    "ts"
+   ]
+  },
+  {
+   "file": ".claude/scripts/stage1-agent-isolation-check.ps1",
+   "uses": [
+    "credential.",
+    "github.com"
+   ],
+   "funcs": [
+    "Test-BrokerDenied"
+   ]
+  },
+  {
+   "file": ".claude/scripts/statusline_context.py",
+   "uses": [
+    ".ai-collab/",
+    "push"
+   ],
+   "funcs": [
+    "_collab_times",
+    "_progress_tone"
+   ]
+  },
+  {
+   "file": ".claude/scripts/verify-fresh-clone.py",
+   "uses": [
+    "pull"
+   ],
+   "funcs": [
+    "<module>"
+   ]
+  },
+  {
+   "file": ".claude/scripts/web-control.py",
+   "uses": [
+    ".ai-collab/"
+   ],
+   "funcs": [
+    "<module>",
+    "_collab"
+   ]
+  },
+  {
+   "file": "plugins/sec_scan/hooks/pre-commit-secrets.sh",
+   "uses": [
+    "push"
+   ],
+   "funcs": [
+    "<module>"
+   ]
+  },
+  {
+   "file": "setup/install-from-git.bat",
+   "uses": [
+    "github.com"
+   ],
+   "funcs": [
+    "<module>",
+    "CLONE_OK"
+   ]
+  },
+  {
+   "file": "setup/modules/07-github.bat",
+   "uses": [
+    "github.com"
+   ],
+   "funcs": [
+    "PAT_READY"
+   ]
+  },
+  {
+   "file": "setup/modules/10-video-restore.bat",
+   "uses": [
+    "github.com",
+    "pull"
+   ],
+   "funcs": [
+    "CHECK_FFMPEG"
+   ]
+  }
+ ],
+ "points_detail": [
+  {
+   "file": ".claude/hooks/auto-install-deps.sh",
+   "line": 94,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "code": "if command -v claude >/dev/null 2>&1; then"
+  },
+  {
+   "file": ".claude/hooks/auto-install-deps.sh",
+   "line": 107,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "code": "\" 2>/dev/null)\" || MCP_LIST=\"$(claude mcp list 2>&1 || echo '')\""
+  },
+  {
+   "file": ".claude/hooks/auto-install-deps.sh",
+   "line": 111,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "code": "\"playwright|claude mcp add playwright -s user -- cmd /c npx -y @playwright/mcp\""
+  },
+  {
+   "file": ".claude/hooks/auto-install-deps.sh",
+   "line": 112,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "code": "\"fetch|claude mcp add fetch -s user -- uvx mcp-server-fetch\"  # npm @modelcontextprotocol/server-fetch 는 404 (2026-10-02 npm view) · 정본은 PyP"
+  },
+  {
+   "file": ".claude/hooks/auto-install-deps.sh",
+   "line": 122,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "code": "claude mcp remove \"$NAME\" -s user >> \"$LOG\" 2>&1 || true"
+  },
+  {
+   "file": ".claude/hooks/auto-install-deps.sh",
+   "line": 131,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "code": "claude mcp add --transport http -s user context7 \"$C7_URL\" >> \"$LOG\" 2>&1 || true"
+  },
+  {
+   "file": ".claude/hooks/auto-install-deps.sh",
+   "line": 140,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "code": "(cd \"$PROJECT_DIR\" && claude mcp remove filesystem -s local >> \"$LOG\" 2>&1) || true"
+  },
+  {
+   "file": ".claude/hooks/auto-install-deps.sh",
+   "line": 161,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "code": "[ -n \"$LINE\" ] && claude mcp remove \"$NAME\" -s user >> \"$LOG\" 2>&1"
+  },
+  {
+   "file": ".claude/hooks/auto-register-scheduled-tasks.sh",
+   "line": 22,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "guarded": true,
+   "code": "if command -v schtasks.exe >/dev/null 2>&1 || [ -n \"$WINDIR\" ] || [ -n \"$SYSTEMROOT\" ]; then"
+  },
+  {
+   "file": ".claude/hooks/check-js-syntax.sh",
+   "line": 37,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "node",
+   "guarded": true,
+   "code": "command -v node >/dev/null 2>&1 || exit 0"
+  },
+  {
+   "file": ".claude/hooks/check-js-syntax.sh",
+   "line": 38,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "node",
+   "guarded": true,
+   "code": "ERR=\"$(node \"$(dirname \"$0\")/vue-sfc-check.js\" \"$FILE_PATH\" 2>&1)\""
+  },
+  {
+   "file": ".claude/hooks/check-js-syntax.sh",
+   "line": 54,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "node",
+   "guarded": true,
+   "code": "if ! command -v node >/dev/null 2>&1; then exit 0; fi"
+  },
+  {
+   "file": ".claude/hooks/check-js-syntax.sh",
+   "line": 55,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "node",
+   "guarded": true,
+   "code": "ERR=\"$(node --check \"$FILE_PATH\" 2>&1)\""
+  },
+  {
+   "file": ".claude/hooks/check-js-syntax.sh",
+   "line": 66,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "node",
+   "guarded": true,
+   "code": "done)\" && [ -n \"$TSPKG\" ] && command -v node >/dev/null 2>&1; then"
+  },
+  {
+   "file": ".claude/hooks/check-js-syntax.sh",
+   "line": 67,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "node",
+   "guarded": true,
+   "code": "ERR=\"$(node -e 'const ts=require(process.argv[1]),f=process.argv[2];const r=ts.transpileModule(require(\"fs\").readFileSync(f,\"utf8\"),{fileNam"
+  },
+  {
+   "file": ".claude/hooks/check-mcp-health.sh",
+   "line": 28,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "code": "MCP_OUTPUT=$(claude mcp list 2>&1 || echo \"MCP_CHECK_FAILED\")"
+  },
+  {
+   "file": ".claude/hooks/hook-09-ocr-verify.sh",
+   "line": 186,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "ALARM_DB=\"$PROJECT_ROOT/.claude/state/orca.db\""
+  },
+  {
+   "file": ".claude/hooks/hook-09-ocr-verify.sh",
+   "line": 193,
+   "func": "<module>",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "conn = sqlite3.connect(str(db))"
+  },
+  {
+   "file": ".claude/hooks/hook-gemini-recap.sh",
+   "line": 33,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "gemini",
+   "guarded": true,
+   "code": "if ! command -v gemini-a >/dev/null 2>&1 && ! command -v gemini-auto >/dev/null 2>&1; then"
+  },
+  {
+   "file": ".claude/hooks/lookup-history.sh",
+   "line": 34,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "db = os.path.join(os.environ.get('CLAUDE_PROJECT_DIR', '.'), '.claude', 'state', 'orca.db')"
+  },
+  {
+   "file": ".claude/hooks/lookup-history.sh",
+   "line": 38,
+   "func": "<module>",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "c = sqlite3.connect(db)"
+  },
+  {
+   "file": ".claude/hooks/post-impl-verify.sh",
+   "line": 44,
+   "func": "changed_files",
+   "class": "ext_cmd",
+   "target": "node",
+   "guarded": true,
+   "code": "if command -v node &>/dev/null; then"
+  },
+  {
+   "file": ".claude/hooks/post-impl-verify.sh",
+   "line": 47,
+   "func": "changed_files",
+   "class": "ext_cmd",
+   "target": "node",
+   "guarded": true,
+   "code": "node --check \"$f\" 2>/dev/null"
+  },
+  {
+   "file": ".claude/hooks/prompt/inject_experience.py",
+   "line": 16,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "DB = ROOT / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/hooks/prompt/inject_experience.py",
+   "line": 32,
+   "func": "_own_db",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": true,
+   "code": "\"\"\"읽는 DB 가 현재 프로젝트의 state DB 인가 (DB = <프로젝트>/.claude/state/orca.db).\"\"\""
+  },
+  {
+   "file": ".claude/hooks/prompt/inject_experience.py",
+   "line": 47,
+   "func": "_find_experiences",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/hooks/prompt/inject_experience.py",
+   "line": 125,
+   "func": "_update_hits",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB), timeout=0.5) as c:"
+  },
+  {
+   "file": ".claude/hooks/prompt/lookup_history.py",
+   "line": 38,
+   "func": "run",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "db = os.path.join(os.environ.get(\"CLAUDE_PROJECT_DIR\", \".\"), \".claude\", \"state\", \"orca.db\")"
+  },
+  {
+   "file": ".claude/hooks/prompt/lookup_history.py",
+   "line": 47,
+   "func": "run",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "c = sqlite3.connect(db, timeout=0.5)   # 476974b7 전수: 훅 안 보조 조회수 쓰기가 기본 잠금 대기 5초에 묶이지 않게"
+  },
+  {
+   "file": ".claude/hooks/prompt/suggest_skills.py",
+   "line": 28,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "(\"(^|[^a-z0-9_])db([^a-z0-9_]|$)|데이터베이스|sqlite|테이블|orca\", False, \"\\n  - .claude/state/orca.db - kit-stats.py db\"),"
+  },
+  {
+   "file": ".claude/hooks/prompt/update_notice.py",
+   "line": 72,
+   "func": "_exe",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "code": "return os.environ.get(\"CLAUDE_EXE\") or shutil.which(\"claude\") or \"\""
+  },
+  {
+   "file": ".claude/hooks/save-session-summary.sh",
+   "line": 31,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "db = os.path.join(os.environ.get('CLAUDE_PROJECT_DIR', '.'), '.claude', 'state', 'orca.db')"
+  },
+  {
+   "file": ".claude/hooks/save-session-summary.sh",
+   "line": 33,
+   "func": "<module>",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "c = sqlite3.connect(db)"
+  },
+  {
+   "file": ".claude/hooks/session-start-recap.sh",
+   "line": 9,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": true,
+   "code": "DB=\"${PROJECT_DIR}/.claude/state/orca.db\""
+  },
+  {
+   "file": ".claude/hooks/session-start-recap.sh",
+   "line": 23,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "sqlite3",
+   "guarded": true,
+   "code": "LAST_SUMMARY=$(sqlite3 \"$DB\" 2>/dev/null <<EOF || echo \"\""
+  },
+  {
+   "file": ".claude/hooks/session-start-recap.sh",
+   "line": 41,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "sqlite3",
+   "guarded": true,
+   "code": "PENDING_TASKS=$(sqlite3 \"$DB\" 2>/dev/null <<EOF || echo \"\""
+  },
+  {
+   "file": ".claude/hooks/session-start-recap.sh",
+   "line": 47,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "sqlite3",
+   "guarded": true,
+   "code": "sqlite3 \"$DB\" 2>/dev/null <<EOF || true"
+  },
+  {
+   "file": ".claude/hooks/session-stop-snapshot.sh",
+   "line": 11,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": true,
+   "code": "DB=\"${PROJECT_DIR}/.claude/state/orca.db\""
+  },
+  {
+   "file": ".claude/hooks/session-stop-snapshot.sh",
+   "line": 51,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "sqlite3",
+   "guarded": true,
+   "code": "sqlite3 \"$DB\" 2>/dev/null <<EOF || echo \"(none)\""
+  },
+  {
+   "file": ".claude/hooks/session-stop-snapshot.sh",
+   "line": 63,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "sqlite3",
+   "guarded": true,
+   "code": "sqlite3 \"$DB\" 2>/dev/null <<EOF || echo \"(no tasks)\""
+  },
+  {
+   "file": ".claude/hooks/suggest-skills.sh",
+   "line": 70,
+   "func": "_m",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "matches=\"$matches\\n  - .claude/state/orca.db - kit-stats.py db\""
+  },
+  {
+   "file": ".claude/hooks/tool/approval_gate_detect.py",
+   "line": 734,
+   "func": "_maybe_consumed",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "db = os.path.join(alt, \".claude\", \"state\", \"orca.db\") if alt else str(SCRIPTS_DIR.parent / \"state\" / \"orca.db\")"
+  },
+  {
+   "file": ".claude/hooks/tool/approval_gate_detect.py",
+   "line": 737,
+   "func": "_maybe_consumed",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "conn = sqlite3.connect(\"file:%s?mode=ro\" % db.replace(\"\\\\\", \"/\"), uri=True, timeout=2)"
+  },
+  {
+   "file": ".claude/hooks/tool/post_write_pycheck.py",
+   "line": 57,
+   "func": "_kill_tree",
+   "class": "ext_cmd",
+   "target": "taskkill",
+   "guarded": true,
+   "code": "r = subprocess.run([\"taskkill\", \"/T\", \"/F\", \"/PID\", str(p.pid)], capture_output=True, timeout=5,"
+  },
+  {
+   "file": ".claude/hooks/tool/protect_critical_files.py",
+   "line": 25,
+   "func": "run",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "\"orca.db\", \"sessions.db\", \"request-ledger.json\"):"
+  },
+  {
+   "file": ".claude/hooks/tool-dispatch.py",
+   "line": 361,
+   "func": "_kill_tree",
+   "class": "ext_cmd",
+   "target": "taskkill",
+   "guarded": false,
+   "code": "subprocess.run([\"taskkill\", \"/F\", \"/T\", \"/PID\", str(proc.pid)], capture_output=True,"
+  },
+  {
+   "file": ".claude/scripts/adaptive-audit.py",
+   "line": 29,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": true,
+   "code": "DB = ROOT / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/adaptive-audit.py",
+   "line": 42,
+   "func": "axis1_user_prompts",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": true,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/adaptive-audit.py",
+   "line": 74,
+   "func": "axis2_recurrence_cases",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/adaptive-audit.py",
+   "line": 138,
+   "func": "axis3_duplicates",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/adaptive-measure.py",
+   "line": 37,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": true,
+   "code": "DB = os.path.join(ROOT, \".claude\", \"state\", \"orca.db\")"
+  },
+  {
+   "file": ".claude/scripts/adaptive-measure.py",
+   "line": 43,
+   "func": "_measure",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "r[\"error\"] = \"orca.db 없음\""
+  },
+  {
+   "file": ".claude/scripts/adaptive-measure.py",
+   "line": 46,
+   "func": "_measure",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(DB) as c:"
+  },
+  {
+   "file": ".claude/scripts/adaptive-measure.py",
+   "line": 182,
+   "func": "_measure",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": true,
+   "code": "with sqlite3.connect(DB) as c:"
+  },
+  {
+   "file": ".claude/scripts/adaptive-schema-migrate.py",
+   "line": 28,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": true,
+   "code": "DB = os.path.join(ROOT, \".claude\", \"state\", \"orca.db\")"
+  },
+  {
+   "file": ".claude/scripts/adaptive-schema-migrate.py",
+   "line": 47,
+   "func": "main",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "print(f\"[ERR] orca.db 없음: {DB}\", file=sys.stderr)"
+  },
+  {
+   "file": ".claude/scripts/adaptive-schema-migrate.py",
+   "line": 51,
+   "func": "main",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(DB, timeout=30) as c:"
+  },
+  {
+   "file": ".claude/scripts/aggregate-rule-adherence.py",
+   "line": 24,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": true,
+   "code": "DB = ROOT / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/aggregate-rule-adherence.py",
+   "line": 25,
+   "func": "<module>",
+   "class": "db",
+   "target": "sessions.db",
+   "guarded": true,
+   "code": "SESSIONS_DB = ROOT / \".claude\" / \"state\" / \"sessions.db\""
+  },
+  {
+   "file": ".claude/scripts/aggregate-rule-adherence.py",
+   "line": 50,
+   "func": "count_in_window",
+   "class": "db",
+   "target": "sessions.db",
+   "guarded": true,
+   "code": "if tsd.tzinfo:  # sessions.db 는 UTC(Z) · 로컬 naive 로 맞춰 비교"
+  },
+  {
+   "file": ".claude/scripts/aggregate-rule-adherence.py",
+   "line": 73,
+   "func": "main",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "c = sqlite3.connect(SESSIONS_DB)"
+  },
+  {
+   "file": ".claude/scripts/aggregate-rule-adherence.py",
+   "line": 78,
+   "func": "main",
+   "class": "db",
+   "target": "sessions.db",
+   "guarded": false,
+   "code": "source = \"sessions.db:prompts(typed)\""
+  },
+  {
+   "file": ".claude/scripts/aggregate-rule-adherence.py",
+   "line": 80,
+   "func": "main",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "c = sqlite3.connect(DB)"
+  },
+  {
+   "file": ".claude/scripts/aggregate-rule-adherence.py",
+   "line": 85,
+   "func": "main",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": true,
+   "code": "source = \"orca.db:conversations\""
+  },
+  {
+   "file": ".claude/scripts/anti-ping-pong.py",
+   "line": 32,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "DB = ROOT / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/anti-ping-pong.py",
+   "line": 54,
+   "func": "_ensure_table",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "conn = sqlite3.connect(str(DB), timeout=_DB_TIMEOUT)"
+  },
+  {
+   "file": ".claude/scripts/anti-ping-pong.py",
+   "line": 77,
+   "func": "record",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "sqlite3.connect(str(DB)).close()"
+  },
+  {
+   "file": ".claude/scripts/anti-ping-pong.py",
+   "line": 108,
+   "func": "check",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "conn = sqlite3.connect(str(DB), timeout=_DB_TIMEOUT)"
+  },
+  {
+   "file": ".claude/scripts/anti-ping-pong.py",
+   "line": 155,
+   "func": "stats",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "conn = sqlite3.connect(str(DB), timeout=_DB_TIMEOUT)"
+  },
+  {
+   "file": ".claude/scripts/approval-gate.py",
+   "line": 302,
+   "func": "find_request",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "conn = sqlite3.connect(str(get_db_path()))"
+  },
+  {
+   "file": ".claude/scripts/approval-gate.py",
+   "line": 325,
+   "func": "recent_waiting",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "conn = sqlite3.connect(str(get_db_path()))"
+  },
+  {
+   "file": ".claude/scripts/approval-gate.py",
+   "line": 360,
+   "func": "new_request",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "conn = sqlite3.connect(str(get_db_path()), timeout=30, isolation_level=None)"
+  },
+  {
+   "file": ".claude/scripts/approval-gate.py",
+   "line": 398,
+   "func": "request_approval",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "conn = sqlite3.connect(str(db_path), timeout=15)"
+  },
+  {
+   "file": ".claude/scripts/approval-gate.py",
+   "line": 446,
+   "func": "approve",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "conn = sqlite3.connect(str(db_path))"
+  },
+  {
+   "file": ".claude/scripts/approval-gate.py",
+   "line": 476,
+   "func": "reject",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "conn = sqlite3.connect(str(db_path))"
+  },
+  {
+   "file": ".claude/scripts/approval-gate.py",
+   "line": 531,
+   "func": "consume_approval",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "conn = sqlite3.connect(str(get_db_path()), timeout=5, isolation_level=None)"
+  },
+  {
+   "file": ".claude/scripts/approval-gate.py",
+   "line": 596,
+   "func": "expire_if_stale",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "conn = sqlite3.connect(str(get_db_path()), timeout=5, isolation_level=None)"
+  },
+  {
+   "file": ".claude/scripts/approval-gate.py",
+   "line": 629,
+   "func": "record_result",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "conn = sqlite3.connect(str(get_db_path()))"
+  },
+  {
+   "file": ".claude/scripts/approval-gate.py",
+   "line": 654,
+   "func": "expire_stale",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "conn = sqlite3.connect(str(get_db_path()))"
+  },
+  {
+   "file": ".claude/scripts/approval-gate.py",
+   "line": 677,
+   "func": "withdraw",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "conn = sqlite3.connect(str(get_db_path()))"
+  },
+  {
+   "file": ".claude/scripts/approval-gate.py",
+   "line": 703,
+   "func": "list_waiting",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": true,
+   "code": "conn = sqlite3.connect(str(db_path))"
+  },
+  {
+   "file": ".claude/scripts/approval-gate.py",
+   "line": 731,
+   "func": "status",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "conn = sqlite3.connect(str(db_path))"
+  },
+  {
+   "file": ".claude/scripts/audit-15-axes.py",
+   "line": 144,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "print(\"\\n[22] orca.db health\")"
+  },
+  {
+   "file": ".claude/scripts/audit-15-axes.py",
+   "line": 145,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "dbf = R/\".claude/state/orca.db\""
+  },
+  {
+   "file": ".claude/scripts/audit-15-axes.py",
+   "line": 148,
+   "func": "<module>",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "conn = sqlite3.connect(f\"file:{dbf}?mode=ro\", uri=True, timeout=5)"
+  },
+  {
+   "file": ".claude/scripts/audit_file_write.py",
+   "line": 14,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "DB = PROJECT_ROOT / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/auto-dispatch.py",
+   "line": 20,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "ORCA_DB = PROJECT_ROOT / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/auto-dispatch.py",
+   "line": 38,
+   "func": "_register_task",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(ORCA_DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/auto-save-next-actions.py",
+   "line": 47,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "DB = ROOT / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/auto-save-next-actions.py",
+   "line": 631,
+   "func": "_latest_assistant_content",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "c = sqlite3.connect(DB)"
+  },
+  {
+   "file": ".claude/scripts/auto-save-next-actions.py",
+   "line": 680,
+   "func": "cmd_goals",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "f\"### 미완 Goals {len(active)} 건 — 자동 재기록 (정본 orca.db supervisor)\\n\\n\""
+  },
+  {
+   "file": ".claude/scripts/build-arch-lecture-doc.py",
+   "line": 909,
+   "func": "render_chapter",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "\"강사\": [\"안전한 에이전트는 5부품 모두 필요해요. 회사로 비유하면:\", \"1) 입구 경비실 (Guardrails) — 잘못된 입력-민감정보 차단\", \"2) 부장님 (Orchestration) — 작업 분해-라우팅\", \"3) 도구함 (Tools/M"
+  },
+  {
+   "file": ".claude/scripts/build-arch-lecture-doc.py",
+   "line": 951,
+   "func": "render_chapter",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "\"4 Memory\": \"orca.db (워커-태스크) + .claude/state/session-turns/ + ~/.claude/projects/<proj>/memory/\","
+  },
+  {
+   "file": ".claude/scripts/build-arch-lecture-doc.py",
+   "line": 952,
+   "func": "render_chapter",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "\"5 Observability\": \"orca.db metrics + watchdog.log + external-watchdog 1분 간격 점검\","
+  },
+  {
+   "file": ".claude/scripts/build-arch-lecture-doc.py",
+   "line": 962,
+   "func": "render_chapter",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "\"강사\": [\"성공한 에이전트는 다양하지만 망한 에이전트는 9가지 패턴 중 하나. 이거 피하면 사고 80% ↓.\", \"가장 무서운 3개: **#4 Runaway Loop** (재시도 847번), **#8 Cost Blind** ($48,200 청구),"
+  },
+  {
+   "file": ".claude/scripts/build-arch-lecture-doc.py",
+   "line": 1009,
+   "func": "render_chapter",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "\"#7 Non-Determinism\": \"orca.db metrics 에 모든 호출 기록 (model_id-tokens-cost-success)\","
+  },
+  {
+   "file": ".claude/scripts/build-arch-lecture-doc.py",
+   "line": 1010,
+   "func": "render_chapter",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "\"#8 Cost Blind\": \"orca.db budget 테이블 + daily_limit + breaker_tripped 자동 차단\","
+  },
+  {
+   "file": ".claude/scripts/build-arch-lecture-doc.py",
+   "line": 1014,
+   "func": "render_chapter",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "\"점검\": (\"\\\"$48,200 청구\\\" 사고는 9 함정 중?\", \"#8 Cost Blind. 우리는 orca.db budget 으로 차단.\"),"
+  },
+  {
+   "file": ".claude/scripts/build-arch-lecture-doc.py",
+   "line": 1060,
+   "func": "render_chapter",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "\"2 Data\": \"SQLite (orca.db) + 옵션 ChromaDB (exec_offline-vector)\","
+  },
+  {
+   "file": ".claude/scripts/build-arch-lecture-doc.py",
+   "line": 1117,
+   "func": "render_chapter",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "\"DB\": \"SQLite (orca.db) — 무료\","
+  },
+  {
+   "file": ".claude/scripts/build-arch-lecture-doc.py",
+   "line": 1168,
+   "func": "render_chapter",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "\"4 데이터\": \"SQLite (orca.db) — 작은 규모\","
+  },
+  {
+   "file": ".claude/scripts/build-arch-lecture-doc.py",
+   "line": 1277,
+   "func": "render_chapter",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "\"Graph\": \"rag-graph.py — entity 추출 + co-occurrence graph (orca.db graph_edges 1059 edges)\","
+  },
+  {
+   "file": ".claude/scripts/check-official-features.sh",
+   "line": 39,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "curl",
+   "guarded": true,
+   "code": "if ! command -v curl >/dev/null 2>&1; then"
+  },
+  {
+   "file": ".claude/scripts/check-official-features.sh",
+   "line": 62,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "curl",
+   "guarded": false,
+   "code": "if curl -sSL --max-time 10 -o \"$CACHE.tmp\" \"$url\" 2>>\"$LOG\"; then"
+  },
+  {
+   "file": ".claude/scripts/claude-auto.bat",
+   "line": 170,
+   "func": "CLAUDE_TASK_PICKED",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "code": "claude -p \"You are a worker agent. Read and implement this task file: %PICKED_TASK%. Follow all rules in CLAUDE.md and context\\rules.md. Aft"
+  },
+  {
+   "file": ".claude/scripts/claude-auto.bat",
+   "line": 182,
+   "func": "CLAUDE_TASK_PICKED",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "code": "claude -p \"echo ok\" --dangerously-skip-permissions >nul 2>&1"
+  },
+  {
+   "file": ".claude/scripts/claude-auto.bat",
+   "line": 189,
+   "func": "CLAUDE_TASK_PICKED",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "code": "claude -p \"You are a worker agent. Read and implement this task file: %PICKED_TASK%. Follow all rules in CLAUDE.md and context\\rules.md. Aft"
+  },
+  {
+   "file": ".claude/scripts/cleanup-on-demand.sh",
+   "line": 31,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "\".claude/state/orca.db\""
+  },
+  {
+   "file": ".claude/scripts/cleanup-pollution.sh",
+   "line": 116,
+   "func": "_pid_alive",
+   "class": "ext_cmd",
+   "target": "tasklist",
+   "guarded": true,
+   "code": "tasklist //FI \"PID eq $1\" 2>/dev/null | grep -q \" $1 \" && return 0"
+  },
+  {
+   "file": ".claude/scripts/codex-a.bat",
+   "line": 54,
+   "func": "START",
+   "class": "ai_cli",
+   "target": "codex",
+   "guarded": false,
+   "code": "codex"
+  },
+  {
+   "file": ".claude/scripts/codex-a.bat",
+   "line": 86,
+   "func": "START",
+   "class": "ai_cli",
+   "target": "codex",
+   "guarded": false,
+   "code": "call codex exec --sandbox workspace-write \"Read !ANALYZE_TASK! and execute every step in order.\""
+  },
+  {
+   "file": ".claude/scripts/codex-a.bat",
+   "line": 129,
+   "func": "RUN_CODEX",
+   "class": "ai_cli",
+   "target": "codex",
+   "guarded": false,
+   "code": "call codex exec --sandbox workspace-write \"!CODEX_PROMPT!\""
+  },
+  {
+   "file": ".claude/scripts/codex-a.bat",
+   "line": 133,
+   "func": "RUN_CODEX",
+   "class": "ai_cli",
+   "target": "codex",
+   "guarded": true,
+   "code": "call codex exec --sandbox workspace-write \"!CODEX_PROMPT!\""
+  },
+  {
+   "file": ".claude/scripts/codex-auto-global.bat",
+   "line": 220,
+   "func": "TASK_PICKED",
+   "class": "ai_cli",
+   "target": "codex",
+   "guarded": true,
+   "code": "call codex exec \"echo ok\" >nul 2>&1"
+  },
+  {
+   "file": ".claude/scripts/codex-auto.bat",
+   "line": 271,
+   "func": "TASK_PICKED",
+   "class": "ai_cli",
+   "target": "codex",
+   "guarded": true,
+   "code": "call codex exec \"echo ok\" >nul 2>&1"
+  },
+  {
+   "file": ".claude/scripts/codex.bat",
+   "line": 45,
+   "func": "START",
+   "class": "ai_cli",
+   "target": "codex",
+   "guarded": false,
+   "code": "codex --sandbox workspace-write --ask-for-approval on-request"
+  },
+  {
+   "file": ".claude/scripts/codex.bat",
+   "line": 87,
+   "func": "START",
+   "class": "ai_cli",
+   "target": "codex",
+   "guarded": false,
+   "code": "codex --sandbox workspace-write --ask-for-approval on-request \"Read %ANALYZE_TASK% and execute every step in order.\""
+  },
+  {
+   "file": ".claude/scripts/codex.bat",
+   "line": 133,
+   "func": "START",
+   "class": "ai_cli",
+   "target": "codex",
+   "guarded": false,
+   "code": "codex --sandbox workspace-write --ask-for-approval on-request \"%PROMPT%\""
+  },
+  {
+   "file": ".claude/scripts/codex.bat",
+   "line": 136,
+   "func": "START",
+   "class": "ai_cli",
+   "target": "codex",
+   "guarded": false,
+   "code": "codex --sandbox workspace-write --ask-for-approval on-request \"%PROMPT%\""
+  },
+  {
+   "file": ".claude/scripts/cost-dashboard.py",
+   "line": 12,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "DB = PROJECT_ROOT / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/cost-dashboard.py",
+   "line": 18,
+   "func": "query_all",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "return {\"error\": \"orca.db not found\"}"
+  },
+  {
+   "file": ".claude/scripts/cost-dashboard.py",
+   "line": 19,
+   "func": "query_all",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "conn = sqlite3.connect(str(DB))"
+  },
+  {
+   "file": ".claude/scripts/dashboard.py",
+   "line": 26,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": true,
+   "code": "DB = ROOT / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/dashboard.py",
+   "line": 33,
+   "func": "_q",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": true,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/deploy.bat",
+   "line": 43,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "npm",
+   "guarded": true,
+   "code": "call npm run build"
+  },
+  {
+   "file": ".claude/scripts/deploy.bat",
+   "line": 65,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "curl",
+   "guarded": false,
+   "code": "curl -s -o nul -w \"%%{http_code}\" http://%REMOTE_HOST%:%SERVICE_PORT% > .tmp_status.txt"
+  },
+  {
+   "file": ".claude/scripts/design.bat",
+   "line": 59,
+   "func": "START",
+   "class": "ai_cli",
+   "target": "gemini",
+   "guarded": false,
+   "code": "gemini --yolo"
+  },
+  {
+   "file": ".claude/scripts/design.bat",
+   "line": 66,
+   "func": "START",
+   "class": "ai_cli",
+   "target": "gemini",
+   "guarded": false,
+   "code": "call gemini --yolo -p \"Help me create a design using Canva. Read docs\\design-system\\ for brand context if available. Use the Canva MCP tools"
+  },
+  {
+   "file": ".claude/scripts/design.bat",
+   "line": 77,
+   "func": "START",
+   "class": "ai_cli",
+   "target": "gemini",
+   "guarded": false,
+   "code": "call gemini --yolo -p \"Write a detailed English image generation prompt for DALL-E 3 based on this description: %DESC%. Output only the prom"
+  },
+  {
+   "file": ".claude/scripts/design.bat",
+   "line": 92,
+   "func": "START",
+   "class": "ai_cli",
+   "target": "gemini",
+   "guarded": false,
+   "code": "call gemini --yolo -p \"Write a concise video generation prompt for %VIDEO_PROVIDER% based on: %DESC%. Output only the prompt, max 200 charac"
+  },
+  {
+   "file": ".claude/scripts/detect-system.py",
+   "line": 43,
+   "func": "detect_gpu_vram_gb",
+   "class": "ext_cmd",
+   "target": "wmic",
+   "guarded": true,
+   "code": "[\"wmic\", \"path\", \"win32_VideoController\", \"get\", \"AdapterRAM\"],"
+  },
+  {
+   "file": ".claude/scripts/elevated-task.ps1",
+   "line": 40,
+   "func": "Invoke-Schtasks",
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "guarded": false,
+   "code": "try { $null = & schtasks.exe @a 2>&1; return $LASTEXITCODE } finally { $ErrorActionPreference = $eap }"
+  },
+  {
+   "file": ".claude/scripts/expire-stale.py",
+   "line": 27,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": true,
+   "code": "DB = os.path.join(ROOT, \".claude\", \"state\", \"orca.db\")"
+  },
+  {
+   "file": ".claude/scripts/expire-stale.py",
+   "line": 37,
+   "func": "_candidates",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(DB) as c:"
+  },
+  {
+   "file": ".claude/scripts/expire-stale.py",
+   "line": 80,
+   "func": "cmd_apply",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(DB) as c:"
+  },
+  {
+   "file": ".claude/scripts/external-trends-sync.sh",
+   "line": 45,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "curl",
+   "guarded": true,
+   "code": "body=$(curl -sS --max-time 15 -L -A \"Mozilla/5.0 (orchestration_v1 trends-sync)\" \"$url\" 2>/dev/null || echo \"\")"
+  },
+  {
+   "file": ".claude/scripts/external-trends-sync.sh",
+   "line": 166,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "gh",
+   "guarded": true,
+   "code": "if command -v gh >/dev/null 2>&1; then"
+  },
+  {
+   "file": ".claude/scripts/external-trends-sync.sh",
+   "line": 185,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "gh",
+   "guarded": false,
+   "code": "gh pr create --title \"[trends] $TS_FILE — ${DETECTED_CHANGES[*]}\" --body-file \"$PR_BODY\" --base main >/dev/null 2>&1 || \\"
+  },
+  {
+   "file": ".claude/scripts/external-watchdog-register.bat",
+   "line": 39,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "guarded": false,
+   "code": "schtasks /Delete /TN \"%TASK_NAME%\" /F >nul 2>&1"
+  },
+  {
+   "file": ".claude/scripts/external-watchdog-register.bat",
+   "line": 43,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "guarded": false,
+   "code": "schtasks /Create ^"
+  },
+  {
+   "file": ".claude/scripts/external-watchdog-unregister.bat",
+   "line": 4,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "guarded": true,
+   "code": "schtasks /Delete /TN \"%TASK_NAME%\" /F"
+  },
+  {
+   "file": ".claude/scripts/external-watchdog.py",
+   "line": 69,
+   "func": "find_process",
+   "class": "ext_cmd",
+   "target": "tasklist",
+   "guarded": false,
+   "code": "[\"tasklist\", \"/FI\", f\"IMAGENAME eq {name}\", \"/FO\", \"CSV\", \"/NH\"],"
+  },
+  {
+   "file": ".claude/scripts/external-watchdog.py",
+   "line": 109,
+   "func": "restart_vscode",
+   "class": "ext_cmd",
+   "target": "taskkill",
+   "guarded": false,
+   "code": "[\"taskkill\", \"/F\", \"/IM\", \"Code.exe\", \"/T\"],"
+  },
+  {
+   "file": ".claude/scripts/final-verification.py",
+   "line": 20,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": true,
+   "code": "DB = ROOT / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/final-verification.py",
+   "line": 55,
+   "func": "check2_hit_vs_apply",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": true,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/final-verification.py",
+   "line": 170,
+   "func": "check7_evidence_paths",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "\"schema_apply_count\": \"orca.db problem_solutions.apply_count + last_apply_ts (ALTER 완료)\","
+  },
+  {
+   "file": ".claude/scripts/gemini-a.bat",
+   "line": 63,
+   "func": "DO_INTERACTIVE",
+   "class": "ai_cli",
+   "target": "gemini",
+   "guarded": false,
+   "code": "gemini --yolo"
+  },
+  {
+   "file": ".claude/scripts/gemini-a.bat",
+   "line": 109,
+   "func": "DO_RESEARCH",
+   "class": "ai_cli",
+   "target": "gemini",
+   "guarded": false,
+   "code": "type \"!TEMPFILE!\" | gemini --yolo"
+  },
+  {
+   "file": ".claude/scripts/gemini-a.bat",
+   "line": 164,
+   "func": "DO_ANALYZE",
+   "class": "ai_cli",
+   "target": "gemini",
+   "guarded": false,
+   "code": "type \"!TEMPFILE!\" | gemini --yolo"
+  },
+  {
+   "file": ".claude/scripts/gemini-a.bat",
+   "line": 218,
+   "func": "RUN_VERIFY",
+   "class": "ai_cli",
+   "target": "gemini",
+   "guarded": false,
+   "code": "type \"!TEMPFILE!\" | gemini --yolo"
+  },
+  {
+   "file": ".claude/scripts/gemini-auto-global.bat",
+   "line": 166,
+   "func": "TASK_PICKED",
+   "class": "ai_cli",
+   "target": "gemini",
+   "guarded": true,
+   "code": "call gemini -p \"echo ok\" >nul 2>&1"
+  },
+  {
+   "file": ".claude/scripts/gemini-auto.bat",
+   "line": 63,
+   "func": "VALIDATE",
+   "class": "ai_cli",
+   "target": "gemini",
+   "guarded": true,
+   "code": "where gemini >nul 2>&1"
+  },
+  {
+   "file": ".claude/scripts/gemini-auto.bat",
+   "line": 66,
+   "func": "VALIDATE",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "code": "where claude-auto >nul 2>&1"
+  },
+  {
+   "file": ".claude/scripts/gemini-auto.bat",
+   "line": 297,
+   "func": "RETRY_LOOP",
+   "class": "ai_cli",
+   "target": "gemini",
+   "guarded": true,
+   "code": "call gemini -p \"test\" >nul 2>&1"
+  },
+  {
+   "file": ".claude/scripts/gemini.bat",
+   "line": 50,
+   "func": "START",
+   "class": "ai_cli",
+   "target": "gemini",
+   "guarded": false,
+   "code": "gemini --yolo"
+  },
+  {
+   "file": ".claude/scripts/gemini.bat",
+   "line": 64,
+   "func": "START",
+   "class": "ai_cli",
+   "target": "gemini",
+   "guarded": false,
+   "code": "call gemini --yolo \"%ANALYZE_PROMPT%\""
+  },
+  {
+   "file": ".claude/scripts/gemini.bat",
+   "line": 83,
+   "func": "START",
+   "class": "ai_cli",
+   "target": "gemini",
+   "guarded": false,
+   "code": "call gemini --yolo -p \"%VERIFY_PROMPT%\""
+  },
+  {
+   "file": ".claude/scripts/gemini.bat",
+   "line": 85,
+   "func": "START",
+   "class": "ai_cli",
+   "target": "gemini",
+   "guarded": false,
+   "code": "call gemini --yolo \"%VERIFY_PROMPT%\""
+  },
+  {
+   "file": ".claude/scripts/haiku-validate.py",
+   "line": 104,
+   "func": "call_haiku",
+   "class": "ai_api",
+   "target": "anthropic",
+   "guarded": true,
+   "code": "import anthropic"
+  },
+  {
+   "file": ".claude/scripts/health-check.py",
+   "line": 202,
+   "func": "check_codex",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "\"\"\"codex-auto 상태 (orca.db · tasks 테이블).\"\"\""
+  },
+  {
+   "file": ".claude/scripts/health-check.py",
+   "line": 203,
+   "func": "check_codex",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "db = os.path.join(STATE_DIR, \"orca.db\")"
+  },
+  {
+   "file": ".claude/scripts/health-check.py",
+   "line": 208,
+   "func": "check_codex",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(db) as c:"
+  },
+  {
+   "file": ".claude/scripts/health-check.py",
+   "line": 240,
+   "func": "_vscode_builtin_languages",
+   "class": "ext_cmd",
+   "target": "code",
+   "guarded": false,
+   "code": "code = _sh.which(\"code\") or _sh.which(\"code.cmd\")"
+  },
+  {
+   "file": ".claude/scripts/hook-profile.py",
+   "line": 24,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "DB = ROOT / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/hook-profile.py",
+   "line": 43,
+   "func": "ensure_table",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "logger.warning(\"orca.db not found, skipping table creation\")"
+  },
+  {
+   "file": ".claude/scripts/hook-profile.py",
+   "line": 47,
+   "func": "ensure_table",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/hook-profile.py",
+   "line": 72,
+   "func": "record_hook",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "logger.warning(\"orca.db not found, skipping record\")"
+  },
+  {
+   "file": ".claude/scripts/hook-profile.py",
+   "line": 84,
+   "func": "record_hook",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB), timeout=0.5) as c:"
+  },
+  {
+   "file": ".claude/scripts/hook-profile.py",
+   "line": 131,
+   "func": "generate_report",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/hourglass-audit.py",
+   "line": 178,
+   "func": "check_codex_verify",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "db = \".claude/state/orca.db\""
+  },
+  {
+   "file": ".claude/scripts/hourglass-audit.py",
+   "line": 182,
+   "func": "check_codex_verify",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "return {\"status\": \"?\", \"source\": \"N/A\", \"measurable\": False, \"reason\": \"orca.db 없음\"}"
+  },
+  {
+   "file": ".claude/scripts/hourly-report.sh",
+   "line": 26,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "tasklist",
+   "guarded": true,
+   "code": "tasklist 2>/dev/null | grep -iE \"codex|gemini|claude\\.\" | head -10 || echo \"(없음)\""
+  },
+  {
+   "file": ".claude/scripts/hourly-report.sh",
+   "line": 50,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "curl",
+   "guarded": true,
+   "code": "curl -sS -o /dev/null -w \"Flask 5000: %{http_code}\\n\" --max-time 3 http://127.0.0.1:5000 2>&1 || echo \"Flask: DOWN\""
+  },
+  {
+   "file": ".claude/scripts/hourly-report.sh",
+   "line": 54,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "curl",
+   "guarded": true,
+   "code": "curl -sS -o /dev/null -w \"Tunnel: %{http_code}\\n\" --max-time 8 -L \"$URL\" 2>&1 || echo \"Tunnel: DOWN\""
+  },
+  {
+   "file": ".claude/scripts/init-state-db.py",
+   "line": 96,
+   "func": "migrate_quota_flags",
+   "class": "ai_cli",
+   "target": "codex",
+   "guarded": false,
+   "code": "for ai_name in [\"codex\", \"gemini\"]:"
+  },
+  {
+   "file": ".claude/scripts/init-state-db.py",
+   "line": 156,
+   "func": "check_existing_db",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "conn = sqlite3.connect(str(db_path))"
+  },
+  {
+   "file": ".claude/scripts/init-state-db.py",
+   "line": 184,
+   "func": "main",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "print(\"[*] Initializing orca.db...\")"
+  },
+  {
+   "file": ".claude/scripts/init.bat",
+   "line": 39,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "code": "where claude   >nul 2>&1 && echo [OK] claude    || echo [X]  claude    - https://docs.anthropic.com/claude-code"
+  },
+  {
+   "file": ".claude/scripts/init.bat",
+   "line": 40,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "codex",
+   "guarded": true,
+   "code": "where codex    >nul 2>&1 && echo [OK] codex     || echo [X]  codex     - npm install -g @openai/codex"
+  },
+  {
+   "file": ".claude/scripts/init.bat",
+   "line": 41,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "codex",
+   "guarded": true,
+   "code": "where codex-a  >nul 2>&1 && echo [OK] codex-a   || echo [X]  codex-a   - npm install -g @openai/codex"
+  },
+  {
+   "file": ".claude/scripts/init.bat",
+   "line": 42,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "gemini",
+   "guarded": true,
+   "code": "where gemini   >nul 2>&1 && echo [OK] gemini    || echo [X]  gemini    - npm install -g @google/gemini-cli"
+  },
+  {
+   "file": ".claude/scripts/init.bat",
+   "line": 43,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "gemini",
+   "guarded": true,
+   "code": "where gemini-a >nul 2>&1 && echo [OK] gemini-a  || echo [X]  gemini-a  - npm install -g @google/gemini-cli"
+  },
+  {
+   "file": ".claude/scripts/init.sh",
+   "line": 103,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "code": "command -v claude  >/dev/null && echo \"[OK] claude\" || echo \"[X]  claude  -> https://docs.anthropic.com/claude-code\""
+  },
+  {
+   "file": ".claude/scripts/init.sh",
+   "line": 104,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "codex",
+   "guarded": true,
+   "code": "command -v codex   >/dev/null && echo \"[OK] codex\"  || echo \"[X]  codex   -> npm install -g @openai/codex\""
+  },
+  {
+   "file": ".claude/scripts/init.sh",
+   "line": 105,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "gemini",
+   "guarded": true,
+   "code": "command -v gemini  >/dev/null && echo \"[OK] gemini\" || echo \"[X]  gemini  -> npm install -g @google/gemini-cli\""
+  },
+  {
+   "file": ".claude/scripts/inject-experience.py",
+   "line": 32,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": true,
+   "code": "DB = os.path.join(ROOT, \".claude\", \"state\", \"orca.db\")"
+  },
+  {
+   "file": ".claude/scripts/inject-experience.py",
+   "line": 69,
+   "func": "_update_hits",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(DB) as c:"
+  },
+  {
+   "file": ".claude/scripts/inject-lecturer-intros.py",
+   "line": 32,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "\"우리 시스템 = 5부품 모두 풍부. 24 hooks + 11 MCP + orca.db + recall-memory.\","
+  },
+  {
+   "file": ".claude/scripts/inject-lecturer-intros.py",
+   "line": 37,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "\"우리 시스템 대응: watchdog backoff + orca.db budget + failure-mode.md 5중박기.\","
+  },
+  {
+   "file": ".claude/scripts/install-sec-tools.sh",
+   "line": 54,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "pip",
+   "guarded": true,
+   "code": "if command -v pip >/dev/null 2>&1 || command -v python >/dev/null 2>&1; then"
+  },
+  {
+   "file": ".claude/scripts/install-sec-tools.sh",
+   "line": 56,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "pip",
+   "guarded": true,
+   "code": "command -v pip >/dev/null 2>&1 && PIP_CMD=\"pip\""
+  },
+  {
+   "file": ".claude/scripts/install-sec-tools.sh",
+   "line": 104,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "curl",
+   "guarded": true,
+   "code": "if [ -n \"$URL\" ] && command -v curl >/dev/null 2>&1; then"
+  },
+  {
+   "file": ".claude/scripts/install-sec-tools.sh",
+   "line": 106,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "curl",
+   "guarded": true,
+   "code": "curl -sSL --max-time 60 -o \"$ARCHIVE\" \"$URL\" >>\"$LOG\" 2>&1 || echo \"[WARN] curl fail\" >> \"$LOG\""
+  },
+  {
+   "file": ".claude/scripts/install-tools.sh",
+   "line": 17,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "playwright",
+   "guarded": true,
+   "code": "for pkg in chromadb playwright python-docx PyMuPDF pillow psutil; do"
+  },
+  {
+   "file": ".claude/scripts/install-tools.sh",
+   "line": 18,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "pip",
+   "guarded": true,
+   "code": "PYTHONIOENCODING=utf-8 python -c \"import $(echo $pkg | tr '-' '_')\" 2>/dev/null && echo \"  [OK] $pkg\" || pip install \"$pkg\" 2>&1 | tail -1"
+  },
+  {
+   "file": ".claude/scripts/install-tools.sh",
+   "line": 25,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "ollama",
+   "guarded": true,
+   "code": "if command -v ollama >/dev/null 2>&1; then"
+  },
+  {
+   "file": ".claude/scripts/install-tools.sh",
+   "line": 38,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "ffmpeg",
+   "guarded": true,
+   "code": "for cmd in ffmpeg yt-dlp tesseract; do"
+  },
+  {
+   "file": ".claude/scripts/install-tools.sh",
+   "line": 38,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "tesseract",
+   "guarded": true,
+   "code": "for cmd in ffmpeg yt-dlp tesseract; do"
+  },
+  {
+   "file": ".claude/scripts/integrated-audit.py",
+   "line": 40,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": true,
+   "code": "DB = ROOT / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/integrated-audit.py",
+   "line": 59,
+   "func": "r1_learning",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/integrated-audit.py",
+   "line": 200,
+   "func": "r4_codex",
+   "class": "ai_cli",
+   "target": "codex",
+   "guarded": false,
+   "code": "out[\"codex_cli_available\"] = _sh.which(\"codex\") is not None"
+  },
+  {
+   "file": ".claude/scripts/integrated-audit.py",
+   "line": 202,
+   "func": "r4_codex",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/integrated-audit.py",
+   "line": 349,
+   "func": "r8_propagation",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "kit_state_file = tp / \".claude/state/orca.db.bak\"  # 예시"
+  },
+  {
+   "file": ".claude/scripts/integrated-audit.py",
+   "line": 542,
+   "func": "gen_report",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "L.append(\"- orca.db 스키마 변경: ALTER + CREATE 1회 · 영구 부담 미미 (16 columns + 2 indexes 추가)\")"
+  },
+  {
+   "file": ".claude/scripts/kit-stats.py",
+   "line": 22,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": true,
+   "code": "DB = ROOT / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/kit-stats.py",
+   "line": 30,
+   "func": "_q",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": true,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/kit-stats.py",
+   "line": 86,
+   "func": "stats_db",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "_hr(\"[STAT] DB (orca.db)\")"
+  },
+  {
+   "file": ".claude/scripts/kit-stats.py",
+   "line": 93,
+   "func": "stats_db",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "print(_bar_line(\"orca.db 용량\", size, DB_LIMIT, _fmt_bytes(size), _fmt_bytes(DB_LIMIT)))"
+  },
+  {
+   "file": ".claude/scripts/kit-stats.py",
+   "line": 104,
+   "func": "stats_db",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "baks = list(DB.parent.glob(\"orca.db.bak.*\"))"
+  },
+  {
+   "file": ".claude/scripts/learn-style.py",
+   "line": 29,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "DB = ROOT / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/learn-style.py",
+   "line": 64,
+   "func": "analyze_db",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "conn = sqlite3.connect(str(DB))"
+  },
+  {
+   "file": ".claude/scripts/learn-user-patterns.py",
+   "line": 18,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "DB = ROOT / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/learn-user-patterns.py",
+   "line": 54,
+   "func": "main",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "print(\"[WARN] orca.db 없음 · skip\"); return"
+  },
+  {
+   "file": ".claude/scripts/learn-user-patterns.py",
+   "line": 59,
+   "func": "main",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "c = sqlite3.connect(DB)"
+  },
+  {
+   "file": ".claude/scripts/learn-user-patterns.py",
+   "line": 80,
+   "func": "main",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "\"source\": \"orca.db.conversations · 최근 30일 · role=user\","
+  },
+  {
+   "file": ".claude/scripts/learning-report.py",
+   "line": 34,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": true,
+   "code": "DB = os.path.join(ROOT, \".claude\", \"state\", \"orca.db\")"
+  },
+  {
+   "file": ".claude/scripts/learning-report.py",
+   "line": 43,
+   "func": "_collect",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(DB) as c:"
+  },
+  {
+   "file": ".claude/scripts/learning-report.py",
+   "line": 139,
+   "func": "_collect",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": true,
+   "code": "r[\"error\"] = \"orca.db 조회 실패: \" + str(e)"
+  },
+  {
+   "file": ".claude/scripts/learning-report.py",
+   "line": 141,
+   "func": "_collect",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": true,
+   "code": "r[\"note\"] = \"orca.db 없음 (improvement.db 만 조회)\""
+  },
+  {
+   "file": ".claude/scripts/learning-report.py",
+   "line": 177,
+   "func": "_collect",
+   "class": "db",
+   "target": "improvement.db",
+   "guarded": true,
+   "code": "r[\"G_improvement_db\"] = {\"note\": \"improvement.db 미생성\"}"
+  },
+  {
+   "file": ".claude/scripts/learning-report.py",
+   "line": 262,
+   "func": "_md",
+   "class": "db",
+   "target": "improvement.db",
+   "guarded": false,
+   "code": "L.append(\"## G. 개선 DB (improvement.db 메트릭)\")"
+  },
+  {
+   "file": ".claude/scripts/lib/agent_registry.py",
+   "line": 383,
+   "func": "_record_run",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(ROOT / \".claude\" / \"state\" / \"orca.db\")) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/agent_registry.py",
+   "line": 394,
+   "func": "_record_tasks",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(ROOT / \".claude\" / \"state\" / \"orca.db\")) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/auto_goal_from_prompt.py",
+   "line": 29,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "DB = ROOT / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/lib/auto_goal_from_prompt.py",
+   "line": 93,
+   "func": "_is_dup_recent",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/auto_goal_from_prompt.py",
+   "line": 175,
+   "func": "register",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": true,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/broker.py",
+   "line": 144,
+   "func": "_gate",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "db = broker_root / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/lib/broker.py",
+   "line": 146,
+   "func": "_gate",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(db)) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/broker.py",
+   "line": 497,
+   "func": "_broker_rows",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(gate.get_db_path())) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/broker.py",
+   "line": 517,
+   "func": "_note",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(gate.get_db_path())) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/broker.py",
+   "line": 621,
+   "func": "_expire",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(gate.get_db_path())) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/broker.py",
+   "line": 631,
+   "func": "_approved_rows",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(gate.get_db_path())) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/conversation_logger.py",
+   "line": 16,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "DB_PATH = PROJECT_ROOT / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/lib/conversation_logger.py",
+   "line": 82,
+   "func": "_conn",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "conn = sqlite3.connect(str(DB_PATH))"
+  },
+  {
+   "file": ".claude/scripts/lib/improvement_db.py",
+   "line": 61,
+   "func": "db_path",
+   "class": "db",
+   "target": "improvement.db",
+   "guarded": false,
+   "code": "return base / \".claude\" / \"state\" / \"improvement\" / \"improvement.db\""
+  },
+  {
+   "file": ".claude/scripts/lib/improvement_db.py",
+   "line": 83,
+   "func": "connect",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "c = sqlite3.connect(str(p), timeout=30)"
+  },
+  {
+   "file": ".claude/scripts/lib/improvement_db.py",
+   "line": 105,
+   "func": "connect_light",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": true,
+   "code": "c = sqlite3.connect(f\"file:{quote(p.resolve().as_posix())}?mode=rw\", uri=True, timeout=0.2)"
+  },
+  {
+   "file": ".claude/scripts/lib/improvement_db.py",
+   "line": 350,
+   "func": "ingest_problem_solutions",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": true,
+   "code": "src = sqlite3.connect(f\"file:{Path(orca_db).as_posix()}?mode=ro\", uri=True, timeout=5)"
+  },
+  {
+   "file": ".claude/scripts/lib/improvement_db.py",
+   "line": 1251,
+   "func": "backup",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "out = sqlite3.connect(str(dst))"
+  },
+  {
+   "file": ".claude/scripts/lib/improvement_db.py",
+   "line": 1370,
+   "func": "_sync_cli",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": true,
+   "code": "orca = Path(repo) / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/lib/improvement_db.py",
+   "line": 1375,
+   "func": "_sync_cli",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": true,
+   "code": "ing = {\"error\": f\"{type(e).__name__}\"}     # orca.db 읽기 실패 · 기존 지식 내보내기는 계속하되 전체 결과는 실패로"
+  },
+  {
+   "file": ".claude/scripts/lib/improvement_db.py",
+   "line": 1377,
+   "func": "_sync_cli",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": true,
+   "code": "ing = {\"skipped\": \"orca.db 없음\"}"
+  },
+  {
+   "file": ".claude/scripts/lib/improvement_db.py",
+   "line": 1382,
+   "func": "_sync_cli",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "res[\"error\"] = f\"orca.db 가져오기 실패({ing['error']}) — 해결책 미전달 · 기존 지식만 내보냄\""
+  },
+  {
+   "file": ".claude/scripts/lib/independent_verifier.py",
+   "line": 49,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "DB = ROOT / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/lib/independent_verifier.py",
+   "line": 303,
+   "func": "_verified_output",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/independent_verifier.py",
+   "line": 326,
+   "func": "affected_tests",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "_DEFECT_FULL = 3          # orca.db problem_solutions 에 이 파일이 고쳐진 기록이 이 이상이면 재발 위험 → 전체 회귀"
+  },
+  {
+   "file": ".claude/scripts/lib/independent_verifier.py",
+   "line": 330,
+   "func": "_past_defects",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "\"\"\"기존 결함 기록(orca.db problem_solutions.files_modified · 읽기 전용) 재사용 — 파일별 기록 수와 함께 고쳐진 시험.\"\"\""
+  },
+  {
+   "file": ".claude/scripts/lib/independent_verifier.py",
+   "line": 332,
+   "func": "_past_defects",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "db = cwd / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/lib/independent_verifier.py",
+   "line": 337,
+   "func": "_past_defects",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": true,
+   "code": "with sqlite3.connect(\"file:%s?mode=ro\" % db.as_posix(), uri=True, timeout=2) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/independent_verifier.py",
+   "line": 1531,
+   "func": "staged_syntax_check",
+   "class": "ext_cmd",
+   "target": "node",
+   "guarded": false,
+   "code": "bash, node = _sh.which(\"bash\"), _sh.which(\"node\")"
+  },
+  {
+   "file": ".claude/scripts/lib/independent_verifier.py",
+   "line": 1618,
+   "func": "staged_syntax_check",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": false,
+   "code": "ccli = _sh.which(\"claude\")"
+  },
+  {
+   "file": ".claude/scripts/lib/independent_verifier.py",
+   "line": 3194,
+   "func": "_executions_verified",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/independent_verifier.py",
+   "line": 3219,
+   "func": "collect_evidence",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "return {**evidence, \"error\": \"orca.db not found\"}"
+  },
+  {
+   "file": ".claude/scripts/lib/independent_verifier.py",
+   "line": 3221,
+   "func": "collect_evidence",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/ledger_goal_integrity.py",
+   "line": 27,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "DB = ROOT / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/lib/ledger_goal_integrity.py",
+   "line": 48,
+   "func": "check",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "return {\"error\": \"orca.db not found\"}"
+  },
+  {
+   "file": ".claude/scripts/lib/ledger_goal_integrity.py",
+   "line": 50,
+   "func": "check",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/ops_metrics.py",
+   "line": 20,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "DB = ROOT / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/lib/ops_metrics.py",
+   "line": 165,
+   "func": "report",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "c = sqlite3.connect(str(DB))"
+  },
+  {
+   "file": ".claude/scripts/lib/planner.py",
+   "line": 44,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "DB = ROOT / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/lib/planner.py",
+   "line": 51,
+   "func": "ensure_schema",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/planner.py",
+   "line": 164,
+   "func": "investigate",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "return {\"error\": \"orca.db not found\"}"
+  },
+  {
+   "file": ".claude/scripts/lib/planner.py",
+   "line": 165,
+   "func": "investigate",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/planner.py",
+   "line": 262,
+   "func": "propose",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/planner.py",
+   "line": 270,
+   "func": "propose",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/planner.py",
+   "line": 340,
+   "func": "approve",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/planner.py",
+   "line": 358,
+   "func": "reject",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/planner.py",
+   "line": 393,
+   "func": "promote",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": true,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/planner.py",
+   "line": 415,
+   "func": "promote",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/planner.py",
+   "line": 428,
+   "func": "promote",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/planner.py",
+   "line": 439,
+   "func": "promote",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/planner.py",
+   "line": 498,
+   "func": "list_proposals",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": true,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/planner.py",
+   "line": 513,
+   "func": "show_proposal",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/platform_api.py",
+   "line": 24,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "DB = ROOT / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/lib/platform_api.py",
+   "line": 53,
+   "func": "evidence",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/platform_api.py",
+   "line": 76,
+   "func": "approvals",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/platform_api.py",
+   "line": 107,
+   "func": "decide",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/platform_api.py",
+   "line": 117,
+   "func": "agents",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/real_repair_chain.py",
+   "line": 259,
+   "func": "dispatch_agent",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "code": "exe = shutil.which(\"claude\")"
+  },
+  {
+   "file": ".claude/scripts/lib/real_repair_chain.py",
+   "line": 320,
+   "func": "dispatch_agent",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "code": "\"argv_shape\": [\"claude\", \"-p\", \"<prompt>\"] + argv[3:],"
+  },
+  {
+   "file": ".claude/scripts/lib/real_repair_chain.py",
+   "line": 391,
+   "func": "_register_repair_task",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(STATE / \"orca.db\")) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/real_repair_chain.py",
+   "line": 402,
+   "func": "_set_task_spec_sessions",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(STATE / \"orca.db\")) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/real_repair_chain.py",
+   "line": 417,
+   "func": "_set_task_status",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(STATE / \"orca.db\")) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/runner.py",
+   "line": 34,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "DB = ROOT / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/lib/runner.py",
+   "line": 41,
+   "func": "_ensure_schema",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB), timeout=10) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/runner.py",
+   "line": 81,
+   "func": "_record_start",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB), timeout=10) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/runner.py",
+   "line": 99,
+   "func": "_record_end",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB), timeout=10) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/runner.py",
+   "line": 132,
+   "func": "mark_verified",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB), timeout=10) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/runner.py",
+   "line": 155,
+   "func": "_kill_own_tree",
+   "class": "ext_cmd",
+   "target": "taskkill",
+   "guarded": true,
+   "code": "subprocess.run([\"taskkill\", \"/T\", \"/F\", \"/PID\", str(pid)], capture_output=True)"
+  },
+  {
+   "file": ".claude/scripts/lib/runner.py",
+   "line": 448,
+   "func": "list_recent",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": true,
+   "code": "with sqlite3.connect(str(DB), timeout=10) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/self_healing.py",
+   "line": 36,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "DB = ROOT / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/lib/self_healing.py",
+   "line": 41,
+   "func": "_conn",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "return sqlite3.connect(str(DB))"
+  },
+  {
+   "file": ".claude/scripts/lib/self_healing.py",
+   "line": 52,
+   "func": "analyze_failure",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "return {\"error\": \"orca.db not found\"}"
+  },
+  {
+   "file": ".claude/scripts/lib/self_healing.py",
+   "line": 581,
+   "func": "_claim_event",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB), timeout=10, isolation_level=\"IMMEDIATE\") as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/self_healing.py",
+   "line": 627,
+   "func": "process_events",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "return {\"processed\": 0, \"error\": \"orca.db not found\"}"
+  },
+  {
+   "file": ".claude/scripts/lib/state_db.py",
+   "line": 21,
+   "func": "get_db_path",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "\"\"\"Return path to orca.db, creating .claude/state if needed.\"\"\""
+  },
+  {
+   "file": ".claude/scripts/lib/state_db.py",
+   "line": 25,
+   "func": "get_db_path",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "return state_dir / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/lib/state_db.py",
+   "line": 43,
+   "func": "get_db",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "\"\"\"Open connection to orca.db with WAL and busy timeout.\"\"\""
+  },
+  {
+   "file": ".claude/scripts/lib/state_db.py",
+   "line": 45,
+   "func": "get_db",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "conn = sqlite3.connect(str(db_path), timeout=30.0)"
+  },
+  {
+   "file": ".claude/scripts/lib/state_db.py",
+   "line": 101,
+   "func": "__init__",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "self.conn = sqlite3.connect(str(db_path), timeout=0)"
+  },
+  {
+   "file": ".claude/scripts/lib/supervisor.py",
+   "line": 32,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "DB = ROOT / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/lib/supervisor.py",
+   "line": 54,
+   "func": "ensure_schema",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/supervisor.py",
+   "line": 117,
+   "func": "create_goal",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/supervisor.py",
+   "line": 156,
+   "func": "advance",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/supervisor.py",
+   "line": 210,
+   "func": "advance_all_pending",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/supervisor.py",
+   "line": 227,
+   "func": "advance_all_pending",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/supervisor.py",
+   "line": 571,
+   "func": "_count_goal_tasks",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/supervisor.py",
+   "line": 577,
+   "func": "_all_tasks_verified",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/supervisor.py",
+   "line": 591,
+   "func": "_any_task_unverified",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/supervisor.py",
+   "line": 603,
+   "func": "_get_retry_count",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/supervisor.py",
+   "line": 611,
+   "func": "_reset_tasks_for_retry",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/supervisor.py",
+   "line": 628,
+   "func": "_repair_rule_verdict",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/supervisor.py",
+   "line": 962,
+   "func": "decompose_goal",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/supervisor.py",
+   "line": 1100,
+   "func": "execute_goal",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/supervisor.py",
+   "line": 1246,
+   "func": "execute_goal",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/supervisor.py",
+   "line": 1252,
+   "func": "execute_goal",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/supervisor.py",
+   "line": 1335,
+   "func": "status_summary",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/supervisor.py",
+   "line": 1347,
+   "func": "list_goals",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/supervisor.py",
+   "line": 1367,
+   "func": "show_goal",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/supervisor.py",
+   "line": 1483,
+   "func": "main",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/task_state.py",
+   "line": 21,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "DB = ROOT / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/lib/task_state.py",
+   "line": 31,
+   "func": "update",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/tech_discovery.py",
+   "line": 46,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "DB = ROOT / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/lib/tech_discovery.py",
+   "line": 78,
+   "func": "_ensure_schema",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB), timeout=10) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/tech_discovery.py",
+   "line": 184,
+   "func": "analyze_project",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB), timeout=10) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/tech_discovery.py",
+   "line": 206,
+   "func": "list_domains",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB), timeout=10) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/tech_discovery.py",
+   "line": 220,
+   "func": "save_evidence",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB), timeout=10) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/tech_discovery.py",
+   "line": 235,
+   "func": "save_gap",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB), timeout=10) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/tech_discovery.py",
+   "line": 340,
+   "func": "_ensure_candidate_schema",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": true,
+   "code": "with sqlite3.connect(str(DB), timeout=10) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/tech_discovery.py",
+   "line": 409,
+   "func": "run_discovery",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB), timeout=10) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/tech_discovery.py",
+   "line": 414,
+   "func": "run_discovery",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB), timeout=10) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/tech_discovery.py",
+   "line": 431,
+   "func": "approve_candidate",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB), timeout=10) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/tech_discovery.py",
+   "line": 440,
+   "func": "approve_candidate",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB), timeout=10) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/tech_discovery.py",
+   "line": 449,
+   "func": "coverage_audit",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB), timeout=10) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/tech_discovery.py",
+   "line": 482,
+   "func": "summary_report",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": true,
+   "code": "with sqlite3.connect(str(DB), timeout=10) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/tech_discovery.py",
+   "line": 992,
+   "func": "main",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB), timeout=10) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/trace.py",
+   "line": 286,
+   "func": "_db_has_table",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "c = _sqlite3.connect(str(db), timeout=1)"
+  },
+  {
+   "file": ".claude/scripts/lib/trace.py",
+   "line": 308,
+   "func": "emit",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "db = _root() / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/lib/trace.py",
+   "line": 311,
+   "func": "emit",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "c = _sqlite3.connect(str(db), timeout=2)"
+  },
+  {
+   "file": ".claude/scripts/lib/trace.py",
+   "line": 348,
+   "func": "events",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "db = _root() / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/lib/trace.py",
+   "line": 351,
+   "func": "events",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "c = _sqlite3.connect(f\"file:{db.as_posix()}?mode=ro\", uri=True, timeout=2)"
+  },
+  {
+   "file": ".claude/scripts/lib/trace.py",
+   "line": 396,
+   "func": "_cli",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "if cmd == \"init-db\":   # 표 만들기 — 운영 orca.db 에는 승인 후에만 (격리 사본·시험은 경로 지정)"
+  },
+  {
+   "file": ".claude/scripts/lib/trace.py",
+   "line": 397,
+   "func": "_cli",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "db = Path(argv[1]) if len(argv) > 1 else _root() / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/lib/trace.py",
+   "line": 398,
+   "func": "_cli",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "c = _sqlite3.connect(str(db))"
+  },
+  {
+   "file": ".claude/scripts/lib/validate.py",
+   "line": 62,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "\"\"\"Minimal session summary for orca.db.session_summary.\"\"\""
+  },
+  {
+   "file": ".claude/scripts/lib/vcs_capability.py",
+   "line": 307,
+   "func": "audited_files",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "\"\"\"편집 도구 기록(orca.db file_audit)에 있는 이 폴더 안 파일 · since 는 UTC 'YYYY-MM-DD HH:MM:SS' · 기록 없음·오류 = None.\"\"\""
+  },
+  {
+   "file": ".claude/scripts/lib/vcs_capability.py",
+   "line": 310,
+   "func": "audited_files",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "db = root / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/lib/vcs_capability.py",
+   "line": 314,
+   "func": "audited_files",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "c = sqlite3.connect(\"file:%s?mode=ro\" % db.as_posix(), uri=True, timeout=3)"
+  },
+  {
+   "file": ".claude/scripts/lib/vcs_capability.py",
+   "line": 331,
+   "func": "last_edit_at",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "c = sqlite3.connect(\"file:%s?mode=ro\" % (root / \".claude\" / \"state\" / \"orca.db\").as_posix(), uri=True, timeout=1)"
+  },
+  {
+   "file": ".claude/scripts/lib/watchdog_helpers.py",
+   "line": 204,
+   "func": "_get_rss_via_tasklist",
+   "class": "ext_cmd",
+   "target": "tasklist",
+   "guarded": false,
+   "code": "[\"tasklist\", \"/FI\", f\"PID eq {pid}\", \"/FO\", \"CSV\", \"/NH\"],"
+  },
+  {
+   "file": ".claude/scripts/lib/watchdog_helpers.py",
+   "line": 327,
+   "func": "kill_worker_tree",
+   "class": "ext_cmd",
+   "target": "taskkill",
+   "guarded": false,
+   "code": "[\"taskkill\", \"/F\", \"/T\", \"/PID\", str(pid)],"
+  },
+  {
+   "file": ".claude/scripts/lib/worker_git.py",
+   "line": 110,
+   "func": "_mark",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(gate.get_db_path())) as c:"
+  },
+  {
+   "file": ".claude/scripts/lib/worker_git.py",
+   "line": 122,
+   "func": "push_approved",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(gate.get_db_path())) as c:"
+  },
+  {
+   "file": ".claude/scripts/log-activation.py",
+   "line": 12,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "DB_PATH = PROJECT_ROOT / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/log-activation.py",
+   "line": 37,
+   "func": "log",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "conn = sqlite3.connect(str(DB_PATH))"
+  },
+  {
+   "file": ".claude/scripts/log-activation.py",
+   "line": 59,
+   "func": "report",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "conn = sqlite3.connect(str(DB_PATH))"
+  },
+  {
+   "file": ".claude/scripts/log-decision.py",
+   "line": 19,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "DB_PATH = PROJECT_ROOT / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/log-decision.py",
+   "line": 59,
+   "func": "log",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "conn = sqlite3.connect(str(DB_PATH))"
+  },
+  {
+   "file": ".claude/scripts/mark-applied.py",
+   "line": 28,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": true,
+   "code": "DB = os.path.join(ROOT, \".claude\", \"state\", \"orca.db\")"
+  },
+  {
+   "file": ".claude/scripts/mark-applied.py",
+   "line": 47,
+   "func": "mark",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(DB) as c:"
+  },
+  {
+   "file": ".claude/scripts/mark-applied.py",
+   "line": 73,
+   "func": "stats",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(DB) as c:"
+  },
+  {
+   "file": ".claude/scripts/mcp-direct-launch.py",
+   "line": 136,
+   "func": "_kill_tree",
+   "class": "ext_cmd",
+   "target": "taskkill",
+   "guarded": true,
+   "code": "subprocess.run([\"taskkill\", \"/F\", \"/T\", \"/PID\", str(p.pid)], capture_output=True, creationflags=NOWIN, timeout=15)"
+  },
+  {
+   "file": ".claude/scripts/mcp-direct-launch.py",
+   "line": 162,
+   "func": "npm_install",
+   "class": "ext_cmd",
+   "target": "npm",
+   "guarded": true,
+   "code": "npm = shutil.which(\"npm.cmd\") or shutil.which(\"npm\")"
+  },
+  {
+   "file": ".claude/scripts/mcp-direct-launch.py",
+   "line": 218,
+   "func": "real_node",
+   "class": "ext_cmd",
+   "target": "node",
+   "guarded": true,
+   "code": "n = shutil.which(\"node\") or shutil.which(\"node.exe\")"
+  },
+  {
+   "file": ".claude/scripts/mcp-direct-launch.py",
+   "line": 267,
+   "func": "claude_cli",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "code": "return shutil.which(\"claude.exe\") or shutil.which(\"claude\") or shutil.which(\"claude.cmd\")"
+  },
+  {
+   "file": ".claude/scripts/memory-candidate.py",
+   "line": 41,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "STATE_DB = ROOT / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/memory-candidate.py",
+   "line": 49,
+   "func": "_goal_info",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "\"\"\"orca.db.goals 에서 goal 메타 조회.\"\"\""
+  },
+  {
+   "file": ".claude/scripts/memory-candidate.py",
+   "line": 53,
+   "func": "_goal_info",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "conn = sqlite3.connect(STATE_DB)"
+  },
+  {
+   "file": ".claude/scripts/memory-candidate.py",
+   "line": 94,
+   "func": "generate",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "return {\"ok\": False, \"reason\": f\"goal {goal_id} not found in orca.db\"}"
+  },
+  {
+   "file": ".claude/scripts/migrate-approval-gate.py",
+   "line": 31,
+   "func": "migrate",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "conn = sqlite3.connect(str(db_path), timeout=30)"
+  },
+  {
+   "file": ".claude/scripts/monitor.bat",
+   "line": 31,
+   "func": "HEALTH_LOOP",
+   "class": "ext_cmd",
+   "target": "curl",
+   "guarded": false,
+   "code": "curl -s -o nul -w \"%%{http_code}\" http://%REMOTE_HOST%:%SERVICE_PORT% > .tmp_status.txt"
+  },
+  {
+   "file": ".claude/scripts/monitor.sh",
+   "line": 37,
+   "func": "health_check_loop",
+   "class": "ext_cmd",
+   "target": "curl",
+   "guarded": true,
+   "code": "STATUS=$(curl -s -o /dev/null -w \"%{http_code}\" \\"
+  },
+  {
+   "file": ".claude/scripts/nightly-optimize.py",
+   "line": 20,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "DB = ROOT / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/nightly-optimize.py",
+   "line": 55,
+   "func": "backup_one",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "a = sqlite3.connect(f\"file:{src.as_posix()}?mode=ro\", uri=True, timeout=30)"
+  },
+  {
+   "file": ".claude/scripts/nightly-optimize.py",
+   "line": 56,
+   "func": "backup_one",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "o = sqlite3.connect(str(tmp))"
+  },
+  {
+   "file": ".claude/scripts/nightly-optimize.py",
+   "line": 105,
+   "func": "compress_conversations",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/nightly-optimize.py",
+   "line": 118,
+   "func": "vacuum_db",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/notify.bat",
+   "line": 30,
+   "func": "SLACK",
+   "class": "ext_cmd",
+   "target": "curl",
+   "guarded": false,
+   "code": "curl -s -X POST \"%SLACK_WEBHOOK_URL%\" ^"
+  },
+  {
+   "file": ".claude/scripts/notify.bat",
+   "line": 42,
+   "func": "DO_TEAMS",
+   "class": "ext_cmd",
+   "target": "curl",
+   "guarded": false,
+   "code": "curl -s -X POST \"%TEAMS_WEBHOOK_URL%\" ^"
+  },
+  {
+   "file": ".claude/scripts/notify.sh",
+   "line": 50,
+   "func": "send_slack",
+   "class": "ext_cmd",
+   "target": "curl",
+   "guarded": false,
+   "code": "HTTP_STATUS=$(curl -s -o /dev/null -w \"%{http_code}\" \\"
+  },
+  {
+   "file": ".claude/scripts/notify.sh",
+   "line": 88,
+   "func": "send_teams",
+   "class": "ext_cmd",
+   "target": "curl",
+   "guarded": false,
+   "code": "HTTP_STATUS=$(curl -s -o /dev/null -w \"%{http_code}\" \\"
+  },
+  {
+   "file": ".claude/scripts/orca-10min-loop.bat",
+   "line": 54,
+   "func": "python_found",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "echo [STEP 3/3] 실행 중 (메모리 조회·orca.db VACUUM·cleanup-pollution)..."
+  },
+  {
+   "file": ".claude/scripts/orca-10min-loop.py",
+   "line": 33,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "DB_PATH = STATE_DIR / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/orca-10min-loop.py",
+   "line": 144,
+   "func": "optimize_orca_db",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "\"\"\"Run VACUUM on orca.db (optimize storage).\"\"\""
+  },
+  {
+   "file": ".claude/scripts/orca-10min-loop.py",
+   "line": 150,
+   "func": "optimize_orca_db",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "conn = sqlite3.connect(str(DB_PATH))"
+  },
+  {
+   "file": ".claude/scripts/orca-10min-loop.py",
+   "line": 222,
+   "func": "detect_idle_sessions",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "conn = sqlite3.connect(str(DB_PATH))"
+  },
+  {
+   "file": ".claude/scripts/promote-experience.py",
+   "line": 33,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": true,
+   "code": "DB = os.path.join(ROOT, \".claude\", \"state\", \"orca.db\")"
+  },
+  {
+   "file": ".claude/scripts/promote-experience.py",
+   "line": 46,
+   "func": "_candidates",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(DB) as c:"
+  },
+  {
+   "file": ".claude/scripts/promote-experience.py",
+   "line": 86,
+   "func": "cmd_mark",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(DB) as c:"
+  },
+  {
+   "file": ".claude/scripts/promote-experience.py",
+   "line": 102,
+   "func": "cmd_auto",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(DB) as c:"
+  },
+  {
+   "file": ".claude/scripts/promote-solutions.py",
+   "line": 26,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": true,
+   "code": "DB = ROOT / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/promote-solutions.py",
+   "line": 96,
+   "func": "main",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "c = sqlite3.connect(str(DB))"
+  },
+  {
+   "file": ".claude/scripts/quality-baseline.py",
+   "line": 208,
+   "func": "_sessions_db",
+   "class": "db",
+   "target": "sessions.db",
+   "guarded": false,
+   "code": "p = ROOT / \".claude\" / \"state\" / \"sessions.db\""
+  },
+  {
+   "file": ".claude/scripts/quality-baseline.py",
+   "line": 209,
+   "func": "_sessions_db",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "c = sqlite3.connect(str(p))"
+  },
+  {
+   "file": ".claude/scripts/quality-baseline.py",
+   "line": 216,
+   "func": "_sessions_db_ro",
+   "class": "db",
+   "target": "sessions.db",
+   "guarded": false,
+   "code": "p = (ROOT / \".claude\" / \"state\" / \"sessions.db\").resolve()"
+  },
+  {
+   "file": ".claude/scripts/quality-baseline.py",
+   "line": 217,
+   "func": "_sessions_db_ro",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "c = sqlite3.connect(p.as_uri() + \"?mode=ro\", uri=True)"
+  },
+  {
+   "file": ".claude/scripts/quality-baseline.py",
+   "line": 335,
+   "func": "_in_window",
+   "class": "db",
+   "target": "sessions.db",
+   "guarded": false,
+   "code": "\"limits\": [\"성공 판정이 기록에 없어 '성공당' 분모는 직접 입력 수 근사\", \"서브에이전트 usage 는 별도 transcript — sessions.db 적재 범위만\","
+  },
+  {
+   "file": ".claude/scripts/quality-gate.bat",
+   "line": 16,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "npm",
+   "guarded": true,
+   "code": "call npm run lint --if-present >nul 2>&1"
+  },
+  {
+   "file": ".claude/scripts/quality-gate.bat",
+   "line": 23,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "npm",
+   "guarded": true,
+   "code": "call npm run build >nul 2>&1"
+  },
+  {
+   "file": ".claude/scripts/quality-gate.sh",
+   "line": 40,
+   "func": "check",
+   "class": "ext_cmd",
+   "target": "npx",
+   "guarded": false,
+   "code": "check \"Unit Test\" \"npm test -- --watchAll=false 2>&1 | tail -10 || npx jest --passWithNoTests 2>&1 | tail -5\""
+  },
+  {
+   "file": ".claude/scripts/rag-graph.py",
+   "line": 14,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "DB_PATH = PROJECT_ROOT / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/rag-graph.py",
+   "line": 55,
+   "func": "build_graph",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "\"\"\"문서들 -> 엔티티 + 관계 (co-occurrence) -> orca.db.\"\"\""
+  },
+  {
+   "file": ".claude/scripts/rag-graph.py",
+   "line": 56,
+   "func": "build_graph",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "conn = sqlite3.connect(str(DB_PATH))"
+  },
+  {
+   "file": ".claude/scripts/rag-graph.py",
+   "line": 98,
+   "func": "graph_search",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "conn = sqlite3.connect(str(DB_PATH))"
+  },
+  {
+   "file": ".claude/scripts/rag-multimodal.py",
+   "line": 26,
+   "func": "build_image_index",
+   "class": "ai_api",
+   "target": "chromadb",
+   "guarded": false,
+   "code": "import chromadb"
+  },
+  {
+   "file": ".claude/scripts/rag-multimodal.py",
+   "line": 56,
+   "func": "multimodal_search",
+   "class": "ai_api",
+   "target": "chromadb",
+   "guarded": false,
+   "code": "import chromadb"
+  },
+  {
+   "file": ".claude/scripts/rag-recall.py",
+   "line": 28,
+   "func": "_ensure_chromadb",
+   "class": "ai_api",
+   "target": "chromadb",
+   "guarded": true,
+   "code": "import chromadb  # noqa: F401"
+  },
+  {
+   "file": ".claude/scripts/rag-recall.py",
+   "line": 38,
+   "func": "_ensure_chromadb",
+   "class": "ai_api",
+   "target": "chromadb",
+   "guarded": true,
+   "code": "import chromadb  # noqa: F401"
+  },
+  {
+   "file": ".claude/scripts/rag-recall.py",
+   "line": 48,
+   "func": "_get_client",
+   "class": "ai_api",
+   "target": "chromadb",
+   "guarded": false,
+   "code": "import chromadb"
+  },
+  {
+   "file": ".claude/scripts/rag-recall.py",
+   "line": 58,
+   "func": "_get_embedding_fn",
+   "class": "ai_api",
+   "target": "chromadb",
+   "guarded": false,
+   "code": "from chromadb.utils.embedding_functions import SentenceTransformerEmbeddingFunction"
+  },
+  {
+   "file": ".claude/scripts/recall-memory.py",
+   "line": 165,
+   "func": "_recall_mid_term",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "\"\"\"중기 = orca.db decisions table (최근 7일)\"\"\""
+  },
+  {
+   "file": ".claude/scripts/recall-memory.py",
+   "line": 168,
+   "func": "_recall_mid_term",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "db = PROJECT_ROOT / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/recall-memory.py",
+   "line": 172,
+   "func": "_recall_mid_term",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "conn = sqlite3.connect(str(db))"
+  },
+  {
+   "file": ".claude/scripts/recall-memory.py",
+   "line": 187,
+   "func": "_recall_mid_term",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "\"file\": \"orca.db decisions\","
+  },
+  {
+   "file": ".claude/scripts/recurrence-tracker.py",
+   "line": 34,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "DB = ROOT / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/recurrence-tracker.py",
+   "line": 63,
+   "func": "ensure_schema",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "c = sqlite3.connect(DB)"
+  },
+  {
+   "file": ".claude/scripts/recurrence-tracker.py",
+   "line": 122,
+   "func": "archive_stale",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "c = sqlite3.connect(DB)"
+  },
+  {
+   "file": ".claude/scripts/recurrence-tracker.py",
+   "line": 234,
+   "func": "record",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "c = sqlite3.connect(DB)"
+  },
+  {
+   "file": ".claude/scripts/recurrence-tracker.py",
+   "line": 295,
+   "func": "set_root_cause",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "c = sqlite3.connect(DB)"
+  },
+  {
+   "file": ".claude/scripts/recurrence-tracker.py",
+   "line": 362,
+   "func": "set_fix_result",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "c = sqlite3.connect(DB)"
+  },
+  {
+   "file": ".claude/scripts/recurrence-tracker.py",
+   "line": 419,
+   "func": "stats",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "c = sqlite3.connect(DB)"
+  },
+  {
+   "file": ".claude/scripts/recurrence-tracker.py",
+   "line": 514,
+   "func": "quality",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": true,
+   "code": "c = sqlite3.connect(DB)"
+  },
+  {
+   "file": ".claude/scripts/refresh-mcp-status.sh",
+   "line": 26,
+   "func": "count",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "code": "raw=\"$(claude mcp list 2>&1 || true)\""
+  },
+  {
+   "file": ".claude/scripts/refresh-mcp-status.sh",
+   "line": 32,
+   "func": "count",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "code": "raw=\"$(claude mcp list 2>&1 || true)\""
+  },
+  {
+   "file": ".claude/scripts/refresh-mcp-status.sh",
+   "line": 91,
+   "func": "count",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": false,
+   "code": "\"action\": \"연속 %d회 실패 — 원인 확인(mcp-logs) 후 필요하면 사용자가 `claude mcp remove %s` 또는 설정에서 비활성화 (자동 실행 X)\" % (v[\"fail_streak\"], n)}"
+  },
+  {
+   "file": ".claude/scripts/refresh-mcp-status.sh",
+   "line": 96,
+   "func": "count",
+   "class": "ext_cmd",
+   "target": "reg",
+   "guarded": false,
+   "code": "\"missing\": sorted(n for n in reg if n not in servers),        # 등록됐는데 목록에 안 나옴 (설정 손상·신뢰 전 등)"
+  },
+  {
+   "file": ".claude/scripts/render-motion.py",
+   "line": 30,
+   "func": "_ffmpeg",
+   "class": "ext_cmd",
+   "target": "ffmpeg",
+   "guarded": true,
+   "code": "def _ffmpeg(name: str = \"ffmpeg\"):"
+  },
+  {
+   "file": ".claude/scripts/request-ledger.py",
+   "line": 2250,
+   "func": "cmd_to_goals",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "sup_db = ROOT / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/request-ledger.py",
+   "line": 2254,
+   "func": "cmd_to_goals",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(sup_db)) as c:"
+  },
+  {
+   "file": ".claude/scripts/resume-last-24h.py",
+   "line": 51,
+   "func": "_collab_cached",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "DB = ROOT / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/resume-last-24h.py",
+   "line": 65,
+   "func": "section_session_summary",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "c = sqlite3.connect(DB)"
+  },
+  {
+   "file": ".claude/scripts/resume-last-24h.py",
+   "line": 115,
+   "func": "section_last_prompts",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "c = sqlite3.connect(DB)"
+  },
+  {
+   "file": ".claude/scripts/resume-last-24h.py",
+   "line": 139,
+   "func": "_sanitize",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": true,
+   "code": "\"\"\"unpaired surrogate 제거 (orca.db 안 cp949↔utf-8 변환 잔재) — Claude API lone surrogate 400 방지\"\"\""
+  },
+  {
+   "file": ".claude/scripts/rollback.bat",
+   "line": 33,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "curl",
+   "guarded": false,
+   "code": "curl -s -o nul -w \"%%{http_code}\" http://%REMOTE_HOST%:%SERVICE_PORT% > .tmp_status.txt"
+  },
+  {
+   "file": ".claude/scripts/rollback.sh",
+   "line": 72,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "curl",
+   "guarded": true,
+   "code": "STATUS=$(curl -s -o /dev/null -w \"%{http_code}\" \\"
+  },
+  {
+   "file": ".claude/scripts/save_solution.py",
+   "line": 16,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "DB = ROOT / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/save_solution.py",
+   "line": 27,
+   "func": "_extract_category",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "(\"db\", [\"sql\", \"sqlite\", \"database\", \"테이블\", \"orca.db\", \"migration\"]),"
+  },
+  {
+   "file": ".claude/scripts/save_solution.py",
+   "line": 237,
+   "func": "_capture_session",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/save_solution.py",
+   "line": 306,
+   "func": "save",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/save_solution.py",
+   "line": 362,
+   "func": "search",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": true,
+   "code": "with sqlite3.connect(str(DB)) as c:"
+  },
+  {
+   "file": ".claude/scripts/save_solution.py",
+   "line": 407,
+   "func": "_ro",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "\"\"\"읽기 전용 연결 (URI · 공백·한글 경로 인코딩) — 조회·측정이 운영 orca.db 를 쓰지 않게.\"\"\""
+  },
+  {
+   "file": ".claude/scripts/save_solution.py",
+   "line": 409,
+   "func": "_ro",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "return sqlite3.connect(\"file:\" + quote(Path(db).resolve().as_posix(), safe=\"/:\") + \"?mode=ro\", uri=True)"
+  },
+  {
+   "file": ".claude/scripts/session-history-db.py",
+   "line": 41,
+   "func": "<module>",
+   "class": "db",
+   "target": "sessions.db",
+   "guarded": true,
+   "code": "DB_PATH = PROJECT_ROOT / \".claude\" / \"state\" / \"sessions.db\""
+  },
+  {
+   "file": ".claude/scripts/session-history-db.py",
+   "line": 155,
+   "func": "connect",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "conn = sqlite3.connect(str(DB_PATH))"
+  },
+  {
+   "file": ".claude/scripts/smoke-test-screen.sh",
+   "line": 115,
+   "func": "run_api_check",
+   "class": "ext_cmd",
+   "target": "curl",
+   "guarded": true,
+   "code": "status=$(curl -s -o /tmp/smoke-body.txt -w \"%{http_code}\" \"$url\" 2>/dev/null || echo \"000\")"
+  },
+  {
+   "file": ".claude/scripts/stage1-agent-isolation-check.ps1",
+   "line": 122,
+   "func": "Test-BrokerDenied",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "Test-NoTokenBytes \"5\" \"kit orca.db 토큰 사본 (원시 바이트 · WAL 포함)\" @(\"$st\\orca.db\", \"$st\\orca.db-wal\")"
+  },
+  {
+   "file": ".claude/scripts/stage1-agent-isolation-check.ps1",
+   "line": 123,
+   "func": "Test-BrokerDenied",
+   "class": "db",
+   "target": "sessions.db",
+   "guarded": false,
+   "code": "Test-NoTokenBytes \"5s\" \"kit sessions.db 토큰 사본 (원시 바이트 · WAL 포함)\" @(\"$st\\sessions.db\", \"$st\\sessions.db-wal\")"
+  },
+  {
+   "file": ".claude/scripts/stage1-agent-isolation-check.ps1",
+   "line": 125,
+   "func": "Test-BrokerDenied",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "Test-BrokerDenied \"5w\" \"Broker 승인 DB 쓰기 (자기 승인 위험)\" (Join-Path $Broker \".claude\\state\\orca.db\") -Write"
+  },
+  {
+   "file": ".claude/scripts/stage1-agent-isolation-check.ps1",
+   "line": 162,
+   "func": "Test-BrokerDenied",
+   "class": "ext_cmd",
+   "target": "gh",
+   "guarded": true,
+   "code": "gh auth status *> $null"
+  },
+  {
+   "file": ".claude/scripts/statusline_context.py",
+   "line": 648,
+   "func": "_req_progress",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "if _tr._db_has_table(root / \".claude\" / \"state\" / \"orca.db\"):"
+  },
+  {
+   "file": ".claude/scripts/statusline_context.py",
+   "line": 2462,
+   "func": "_bar",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "db = os.path.join(cwd, \".claude\", \"state\", \"orca.db\")"
+  },
+  {
+   "file": ".claude/scripts/statusline_context.py",
+   "line": 2464,
+   "func": "_bar",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(db) as c:"
+  },
+  {
+   "file": ".claude/scripts/statusline_context.py",
+   "line": 3059,
+   "func": "_tr",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "_db = os.path.join(cwd, \".claude\", \"state\", \"orca.db\")"
+  },
+  {
+   "file": ".claude/scripts/suggest-command-from-context.py",
+   "line": 17,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "DB = ROOT / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/suggest-command-from-context.py",
+   "line": 50,
+   "func": "analyze_recent_turns",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "c = sqlite3.connect(DB)"
+  },
+  {
+   "file": ".claude/scripts/sync-assistant-from-jsonl.py",
+   "line": 31,
+   "func": "main",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "db = os.path.join(cwd, \".claude\", \"state\", \"orca.db\")"
+  },
+  {
+   "file": ".claude/scripts/sync-assistant-from-jsonl.py",
+   "line": 35,
+   "func": "main",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "c = sqlite3.connect(db)"
+  },
+  {
+   "file": ".claude/scripts/test.bat",
+   "line": 20,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "npx",
+   "guarded": true,
+   "code": "call npx jest --passWithNoTests 2>&1 | tee docs\\test-result.txt"
+  },
+  {
+   "file": ".claude/scripts/test.sh",
+   "line": 34,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "codex",
+   "guarded": true,
+   "code": "if command -v codex >/dev/null; then"
+  },
+  {
+   "file": ".claude/scripts/test.sh",
+   "line": 35,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "codex",
+   "guarded": true,
+   "code": "codex --model gpt-4o \\"
+  },
+  {
+   "file": ".claude/scripts/test.sh",
+   "line": 52,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "npx",
+   "guarded": false,
+   "code": "if npx jest --passWithNoTests 2>&1 | tee \"$REPORT\"; then"
+  },
+  {
+   "file": ".claude/scripts/test.sh",
+   "line": 73,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "curl",
+   "guarded": true,
+   "code": "status=$(curl -s -o /dev/null -w \"%{http_code}\" \\"
+  },
+  {
+   "file": ".claude/scripts/track-determinism.py",
+   "line": 18,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "DB_PATH = PROJECT_ROOT / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/track-determinism.py",
+   "line": 56,
+   "func": "log",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "conn = sqlite3.connect(str(DB_PATH))"
+  },
+  {
+   "file": ".claude/scripts/track-determinism.py",
+   "line": 102,
+   "func": "report",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "conn = sqlite3.connect(str(DB_PATH))"
+  },
+  {
+   "file": ".claude/scripts/verify-after-edit-logger.py",
+   "line": 13,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "DB_PATH = Path(PROJECT_DIR) / '.claude/state/orca.db'"
+  },
+  {
+   "file": ".claude/scripts/verify-after-edit-logger.py",
+   "line": 26,
+   "func": "init_db",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "conn = sqlite3.connect(DB_PATH)"
+  },
+  {
+   "file": ".claude/scripts/verify-after-edit-logger.py",
+   "line": 99,
+   "func": "generate_weekly_report",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "conn = sqlite3.connect(DB_PATH)"
+  },
+  {
+   "file": ".claude/scripts/verify-improvement.py",
+   "line": 27,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": true,
+   "code": "DB = os.path.join(ROOT, \".claude\", \"state\", \"orca.db\")"
+  },
+  {
+   "file": ".claude/scripts/verify-improvement.py",
+   "line": 44,
+   "func": "cmd_start",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(DB) as c:"
+  },
+  {
+   "file": ".claude/scripts/verify-improvement.py",
+   "line": 62,
+   "func": "cmd_finish",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(DB) as c:"
+  },
+  {
+   "file": ".claude/scripts/verify-improvement.py",
+   "line": 116,
+   "func": "cmd_list",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "with sqlite3.connect(DB) as c:"
+  },
+  {
+   "file": ".claude/scripts/watchdog-start.bat",
+   "line": 24,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "tasklist",
+   "guarded": true,
+   "code": "tasklist /FI \"PID eq !EXISTING_PID!\" 2>nul | findstr /R \"!EXISTING_PID!\" >nul"
+  },
+  {
+   "file": ".claude/scripts/web-cli-auto-bridge.py",
+   "line": 38,
+   "func": "<module>",
+   "class": "ai_api",
+   "target": "anthropic",
+   "guarded": true,
+   "code": "from anthropic import Anthropic"
+  },
+  {
+   "file": ".claude/scripts/workflow-test-repair.py",
+   "line": 37,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "DB = ROOT / \".claude\" / \"state\" / \"orca.db\""
+  },
+  {
+   "file": ".claude/scripts/workflow-test-repair.py",
+   "line": 123,
+   "func": "main",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "conn = sqlite3.connect(str(DB))"
+  },
+  {
+   "file": "plugins/design_ppt/hooks/hook-09-ocr-verify.sh",
+   "line": 186,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "code": "ALARM_DB=\"$PROJECT_ROOT/.claude/state/orca.db\""
+  },
+  {
+   "file": "plugins/design_ppt/hooks/hook-09-ocr-verify.sh",
+   "line": 193,
+   "func": "<module>",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "code": "conn = sqlite3.connect(str(db))"
+  },
+  {
+   "file": "plugins/design_video/scripts/check-ffmpeg.sh",
+   "line": 5,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "ffmpeg",
+   "guarded": true,
+   "code": "if command -v ffmpeg >/dev/null 2>&1; then"
+  },
+  {
+   "file": "plugins/design_video/scripts/check-ffmpeg.sh",
+   "line": 6,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "ffmpeg",
+   "guarded": true,
+   "code": "echo \"  [OK] ffmpeg $(ffmpeg -version 2>&1 | head -1)\""
+  },
+  {
+   "file": "plugins/eval_quality/scripts/score_task.py",
+   "line": 70,
+   "func": "call_haiku",
+   "class": "ai_api",
+   "target": "anthropic",
+   "guarded": true,
+   "code": "import anthropic"
+  },
+  {
+   "file": "plugins/exec_orch/hooks/auto-install-deps.sh",
+   "line": 94,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "code": "if command -v claude >/dev/null 2>&1; then"
+  },
+  {
+   "file": "plugins/exec_orch/hooks/auto-install-deps.sh",
+   "line": 107,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "code": "\" 2>/dev/null)\" || MCP_LIST=\"$(claude mcp list 2>&1 || echo '')\""
+  },
+  {
+   "file": "plugins/exec_orch/hooks/auto-install-deps.sh",
+   "line": 111,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "code": "\"playwright|claude mcp add playwright -s user -- cmd /c npx -y @playwright/mcp\""
+  },
+  {
+   "file": "plugins/exec_orch/hooks/auto-install-deps.sh",
+   "line": 112,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "code": "\"fetch|claude mcp add fetch -s user -- uvx mcp-server-fetch\"  # npm @modelcontextprotocol/server-fetch 는 404 (2026-10-02 npm view) · 정본은 PyP"
+  },
+  {
+   "file": "plugins/exec_orch/hooks/auto-install-deps.sh",
+   "line": 122,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "code": "claude mcp remove \"$NAME\" -s user >> \"$LOG\" 2>&1 || true"
+  },
+  {
+   "file": "plugins/exec_orch/hooks/auto-install-deps.sh",
+   "line": 131,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "code": "claude mcp add --transport http -s user context7 \"$C7_URL\" >> \"$LOG\" 2>&1 || true"
+  },
+  {
+   "file": "plugins/exec_orch/hooks/auto-install-deps.sh",
+   "line": 140,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "code": "(cd \"$PROJECT_DIR\" && claude mcp remove filesystem -s local >> \"$LOG\" 2>&1) || true"
+  },
+  {
+   "file": "plugins/exec_orch/hooks/auto-install-deps.sh",
+   "line": 161,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "code": "[ -n \"$LINE\" ] && claude mcp remove \"$NAME\" -s user >> \"$LOG\" 2>&1"
+  },
+  {
+   "file": "plugins/exec_orch/hooks/hook-05-post-deploy.sh",
+   "line": 18,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "curl",
+   "guarded": true,
+   "code": "if [ -n \"${REMOTE_HOST:-}\" ] && [ -n \"${SERVICE_PORT:-}\" ] && command -v curl >/dev/null 2>&1; then"
+  },
+  {
+   "file": "plugins/exec_orch/hooks/hook-05-post-deploy.sh",
+   "line": 20,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "curl",
+   "guarded": true,
+   "code": "HC=$(curl -s -o /dev/null -w \"%{http_code}\" \"http://${REMOTE_HOST}:${SERVICE_PORT}\" 2>/dev/null || echo \"000\")"
+  },
+  {
+   "file": "plugins/exec_orch/hooks/hook-06-notify.sh",
+   "line": 32,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "curl",
+   "guarded": true,
+   "code": "if ! command -v curl >/dev/null 2>&1; then"
+  },
+  {
+   "file": "plugins/exec_orch/hooks/hook-06-notify.sh",
+   "line": 41,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "curl",
+   "guarded": false,
+   "code": "curl -s -X POST -H 'Content-type: application/json' -d \"$PAYLOAD\" \"$SLACK_WEBHOOK_URL\" >/dev/null 2>&1 \\"
+  },
+  {
+   "file": "plugins/exec_orch/hooks/hook-06-notify.sh",
+   "line": 51,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "curl",
+   "guarded": false,
+   "code": "curl -s -X POST -H 'Content-type: application/json' -d \"$PAYLOAD\" \"$TEAMS_WEBHOOK_URL\" >/dev/null 2>&1 \\"
+  },
+  {
+   "file": "plugins/exec_remote/scripts/bootstrap-vps.sh",
+   "line": 21,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "node",
+   "guarded": true,
+   "code": "if ! command -v node &>/dev/null || [[ \"$(node -v 2>/dev/null)\" != v20* ]]; then"
+  },
+  {
+   "file": "plugins/exec_remote/scripts/bootstrap-vps.sh",
+   "line": 22,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "curl",
+   "guarded": true,
+   "code": "curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -"
+  },
+  {
+   "file": "plugins/exec_remote/scripts/bootstrap-vps.sh",
+   "line": 25,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "node",
+   "guarded": true,
+   "code": "node -v"
+  },
+  {
+   "file": "plugins/exec_remote/scripts/bootstrap-vps.sh",
+   "line": 26,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "npm",
+   "guarded": true,
+   "code": "npm -v"
+  },
+  {
+   "file": "plugins/exec_remote/scripts/bootstrap-vps.sh",
+   "line": 29,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "code": "if ! command -v claude &>/dev/null; then"
+  },
+  {
+   "file": "plugins/exec_remote/scripts/bootstrap-vps.sh",
+   "line": 30,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "curl",
+   "guarded": true,
+   "code": "curl -fsSL https://claude.ai/install.sh | sh"
+  },
+  {
+   "file": "plugins/exec_remote/scripts/bootstrap-vps.sh",
+   "line": 37,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": false,
+   "code": "claude --version || echo \"[!] claude 설치는 됐으나 인증 필요 — 'claude login'\""
+  },
+  {
+   "file": "plugins/exec_remote/scripts/deploy-kit.sh",
+   "line": 53,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": false,
+   "code": "tmux new -s claude 'cd ~/orch && claude login'"
+  },
+  {
+   "file": "plugins/exec_scheduler/scripts/register-task.sh",
+   "line": 25,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "guarded": true,
+   "code": "if command -v schtasks >/dev/null 2>&1; then"
+  },
+  {
+   "file": "plugins/exec_scheduler/scripts/register-task.sh",
+   "line": 27,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "guarded": true,
+   "code": "schtasks /Create /TN \"$NAME\" /TR \"$WRAPPER\" /SC \"$INTERVAL\" /MO \"$EVERY\" /F"
+  },
+  {
+   "file": "plugins/exec_session_guard/hooks/hook-gemini-recap.sh",
+   "line": 33,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "gemini",
+   "guarded": true,
+   "code": "if ! command -v gemini-a >/dev/null 2>&1 && ! command -v gemini-auto >/dev/null 2>&1; then"
+  },
+  {
+   "file": "plugins/exec_session_guard/hooks/outbox-write.sh",
+   "line": 85,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "curl",
+   "guarded": true,
+   "code": "if [ -n \"${SLACK_WEBHOOK_URL:-}\" ] && command -v curl >/dev/null 2>&1; then"
+  },
+  {
+   "file": "plugins/exec_session_guard/hooks/outbox-write.sh",
+   "line": 88,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "curl",
+   "guarded": true,
+   "code": "curl -s -X POST -H 'Content-type: application/json' \\"
+  },
+  {
+   "file": "plugins/mcp_social/scripts/check-mcp.sh",
+   "line": 5,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "code": "if command -v claude >/dev/null 2>&1; then"
+  },
+  {
+   "file": "plugins/music_studio/scripts/check-tools.sh",
+   "line": 5,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "ffmpeg",
+   "guarded": true,
+   "code": "if command -v ffmpeg >/dev/null 2>&1; then"
+  },
+  {
+   "file": "plugins/music_studio/scripts/common.sh",
+   "line": 17,
+   "func": "check_ffmpeg",
+   "class": "ext_cmd",
+   "target": "ffmpeg",
+   "guarded": true,
+   "code": "command -v ffmpeg >/dev/null 2>&1 || { log_error \"ffmpeg 필요 — /mcp_media-install 먼저\"; return 1; }"
+  },
+  {
+   "file": "plugins/review_qa/hooks/post-impl-verify.sh",
+   "line": 93,
+   "func": "changed_files",
+   "class": "ext_cmd",
+   "target": "node",
+   "guarded": true,
+   "code": "if command -v node &>/dev/null; then"
+  },
+  {
+   "file": "plugins/review_qa/hooks/post-impl-verify.sh",
+   "line": 96,
+   "func": "changed_files",
+   "class": "ext_cmd",
+   "target": "node",
+   "guarded": true,
+   "code": "node --check \"$f\" 2>/dev/null"
+  },
+  {
+   "file": "setup/modules/03-settings.bat",
+   "line": 51,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "reg",
+   "guarded": false,
+   "code": "reg delete HKCU\\Environment /v CLAUDE_AUTOCOMPACT_THRESHOLD /f >nul 2>&1"
+  },
+  {
+   "file": "setup/modules/03-settings.bat",
+   "line": 54,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "reg",
+   "guarded": false,
+   "code": "reg delete HKCU\\Environment /v CLAUDE_CODE_SUBAGENT_MODEL /f >nul 2>&1"
+  },
+  {
+   "file": "setup/modules/05-services.bat",
+   "line": 45,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "reg",
+   "guarded": true,
+   "code": "reg add \"HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\" /v \"OrchestrationStatusPush\" /t REG_SZ /d \"wscript.exe \\\"!VBS_PATH!\\\"\" /f >nul "
+  },
+  {
+   "file": "setup/modules/05-services.bat",
+   "line": 52,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "taskkill",
+   "guarded": true,
+   "code": "taskkill /f /fi \"WINDOWTITLE eq remote-agent*\" >nul 2>&1"
+  },
+  {
+   "file": "setup/modules/05-services.bat",
+   "line": 55,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "reg",
+   "guarded": true,
+   "code": "reg add \"HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\" /v \"OrchestrationRemoteAgent\" /t REG_SZ /d \"wscript.exe \\\"!RA_VBS!\\\"\" /f >nul 2"
+  },
+  {
+   "file": "setup/modules/06-prereqs.bat",
+   "line": 14,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "npm",
+   "guarded": true,
+   "code": "where npm >nul 2>&1"
+  },
+  {
+   "file": "setup/modules/06-prereqs.bat",
+   "line": 20,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "winget",
+   "guarded": true,
+   "code": "where winget >nul 2>&1"
+  },
+  {
+   "file": "setup/modules/06-prereqs.bat",
+   "line": 25,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "winget",
+   "guarded": true,
+   "code": "call winget install --id OpenJS.NodeJS.LTS --accept-source-agreements --accept-package-agreements"
+  },
+  {
+   "file": "setup/modules/06-prereqs.bat",
+   "line": 28,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "npm",
+   "guarded": true,
+   "code": "where npm >nul 2>&1"
+  },
+  {
+   "file": "setup/modules/06-prereqs.bat",
+   "line": 36,
+   "func": "CHECK_CODEX",
+   "class": "ai_cli",
+   "target": "codex",
+   "guarded": true,
+   "code": "where codex >nul 2>&1"
+  },
+  {
+   "file": "setup/modules/06-prereqs.bat",
+   "line": 41,
+   "func": "CHECK_CODEX",
+   "class": "ext_cmd",
+   "target": "npm",
+   "guarded": true,
+   "code": "call npm install -g @openai/codex >nul 2>&1"
+  },
+  {
+   "file": "setup/modules/06-prereqs.bat",
+   "line": 42,
+   "func": "CHECK_CODEX",
+   "class": "ai_cli",
+   "target": "codex",
+   "guarded": true,
+   "code": "where codex >nul 2>&1"
+  },
+  {
+   "file": "setup/modules/06-prereqs.bat",
+   "line": 47,
+   "func": "CHECK_CODEX",
+   "class": "ai_cli",
+   "target": "gemini",
+   "guarded": true,
+   "code": "where gemini >nul 2>&1"
+  },
+  {
+   "file": "setup/modules/06-prereqs.bat",
+   "line": 52,
+   "func": "CHECK_CODEX",
+   "class": "ext_cmd",
+   "target": "npm",
+   "guarded": true,
+   "code": "call npm install -g @google/gemini-cli >nul 2>&1"
+  },
+  {
+   "file": "setup/modules/06-prereqs.bat",
+   "line": 53,
+   "func": "CHECK_CODEX",
+   "class": "ai_cli",
+   "target": "gemini",
+   "guarded": true,
+   "code": "where gemini >nul 2>&1"
+  },
+  {
+   "file": "setup/modules/06-prereqs.bat",
+   "line": 59,
+   "func": "CHECK_CLAUDE",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "code": "where claude >nul 2>&1"
+  },
+  {
+   "file": "setup/modules/06-prereqs.bat",
+   "line": 63,
+   "func": "CHECK_CLAUDE",
+   "class": "ext_cmd",
+   "target": "tasklist",
+   "guarded": true,
+   "code": "tasklist /FI \"IMAGENAME eq claude.exe\" 2>nul | findstr /I /B \"claude.exe\" >nul 2>&1"
+  },
+  {
+   "file": "setup/modules/06-prereqs.bat",
+   "line": 72,
+   "func": "CHECK_CLAUDE",
+   "class": "ext_cmd",
+   "target": "winget",
+   "guarded": true,
+   "code": "where winget >nul 2>&1"
+  },
+  {
+   "file": "setup/modules/06-prereqs.bat",
+   "line": 74,
+   "func": "CHECK_CLAUDE",
+   "class": "ext_cmd",
+   "target": "winget",
+   "guarded": true,
+   "code": "call winget install Anthropic.ClaudeCode --accept-source-agreements --accept-package-agreements"
+  },
+  {
+   "file": "setup/modules/06-prereqs.bat",
+   "line": 92,
+   "func": "CHECK_CLAUDE",
+   "class": "ext_cmd",
+   "target": "winget",
+   "guarded": true,
+   "code": "where winget >nul 2>&1"
+  },
+  {
+   "file": "setup/modules/06-prereqs.bat",
+   "line": 94,
+   "func": "CHECK_CLAUDE",
+   "class": "ext_cmd",
+   "target": "winget",
+   "guarded": true,
+   "code": "winget install Cloudflare.cloudflared --accept-source-agreements --accept-package-agreements >nul 2>&1"
+  },
+  {
+   "file": "setup/modules/06-prereqs.bat",
+   "line": 109,
+   "func": "CHECK_CLAUDE",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "code": "where claude      >nul 2>&1 && echo [OK] claude       || echo [X]  claude"
+  },
+  {
+   "file": "setup/modules/06-prereqs.bat",
+   "line": 110,
+   "func": "CHECK_CLAUDE",
+   "class": "ai_cli",
+   "target": "codex",
+   "guarded": true,
+   "code": "where codex       >nul 2>&1 && echo [OK] codex        || echo [X]  codex"
+  },
+  {
+   "file": "setup/modules/06-prereqs.bat",
+   "line": 111,
+   "func": "CHECK_CLAUDE",
+   "class": "ai_cli",
+   "target": "codex",
+   "guarded": true,
+   "code": "where codex-a     >nul 2>&1 && echo [OK] codex-a      || echo [X]  codex-a"
+  },
+  {
+   "file": "setup/modules/06-prereqs.bat",
+   "line": 112,
+   "func": "CHECK_CLAUDE",
+   "class": "ai_cli",
+   "target": "gemini",
+   "guarded": true,
+   "code": "where gemini      >nul 2>&1 && echo [OK] gemini       || echo [X]  gemini"
+  },
+  {
+   "file": "setup/modules/06-prereqs.bat",
+   "line": 113,
+   "func": "CHECK_CLAUDE",
+   "class": "ai_cli",
+   "target": "gemini",
+   "guarded": true,
+   "code": "where gemini-a    >nul 2>&1 && echo [OK] gemini-a     || echo [X]  gemini-a"
+  },
+  {
+   "file": "setup/modules/08-plugins.bat",
+   "line": 14,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "code": "where claude >nul 2>&1"
+  },
+  {
+   "file": "setup/modules/09-finalize.bat",
+   "line": 50,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "npm",
+   "guarded": false,
+   "code": "call npm install"
+  },
+  {
+   "file": "setup/modules/09-finalize.bat",
+   "line": 69,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "code": "where claude >nul 2>&1"
+  },
+  {
+   "file": "setup/modules/09-finalize.bat",
+   "line": 82,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "ollama",
+   "guarded": true,
+   "code": "where ollama >nul 2>&1 && set \"LOCAL_LLM_TYPE=ollama\""
+  },
+  {
+   "file": "setup/modules/09-finalize.bat",
+   "line": 126,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "code": "claude --dangerously-skip-permissions"
+  },
+  {
+   "file": "setup/modules/10-video-restore.bat",
+   "line": 76,
+   "func": "CHECK_FFMPEG",
+   "class": "ext_cmd",
+   "target": "ffmpeg",
+   "guarded": true,
+   "code": "where ffmpeg >nul 2>&1"
+  },
+  {
+   "file": "setup/modules/10-video-restore.bat",
+   "line": 81,
+   "func": "CHECK_FFMPEG",
+   "class": "ext_cmd",
+   "target": "winget",
+   "guarded": true,
+   "code": "where winget >nul 2>&1"
+  },
+  {
+   "file": "setup/modules/10-video-restore.bat",
+   "line": 83,
+   "func": "CHECK_FFMPEG",
+   "class": "ext_cmd",
+   "target": "winget",
+   "guarded": true,
+   "code": "winget install Gyan.FFmpeg --accept-source-agreements --accept-package-agreements >nul 2>&1"
+  },
+  {
+   "file": "setup/modules/10-video-restore.bat",
+   "line": 87,
+   "func": "CHECK_FFMPEG",
+   "class": "ext_cmd",
+   "target": "ffmpeg",
+   "guarded": true,
+   "code": "where ffmpeg >nul 2>&1"
+  },
+  {
+   "file": "setup/modules/11-media-enhance.bat",
+   "line": 43,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "tesseract",
+   "guarded": true,
+   "code": "where tesseract >nul 2>&1"
+  },
+  {
+   "file": "setup/modules/11-media-enhance.bat",
+   "line": 48,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "winget",
+   "guarded": true,
+   "code": "where winget >nul 2>&1"
+  },
+  {
+   "file": "setup/modules/11-media-enhance.bat",
+   "line": 50,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "winget",
+   "guarded": true,
+   "code": "winget install UB-Mannheim.TesseractOCR --accept-source-agreements --accept-package-agreements >nul 2>&1"
+  },
+  {
+   "file": "setup/modules/11-media-enhance.bat",
+   "line": 51,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "tesseract",
+   "guarded": true,
+   "code": "where tesseract >nul 2>&1"
+  },
+  {
+   "file": "setup/modules/13-init-state-db.bat",
+   "line": 29,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": true,
+   "code": "echo       .claude\\state\\orca.db 생성 + 마이그레이션..."
+  },
+  {
+   "file": "setup/modules/14-mcp-figma.bat",
+   "line": 14,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "code": "where claude >nul 2>&1"
+  },
+  {
+   "file": "setup/modules/14-mcp-figma.bat",
+   "line": 21,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "npx",
+   "guarded": true,
+   "code": "where npx >nul 2>&1"
+  },
+  {
+   "file": "setup/modules/14-mcp-figma.bat",
+   "line": 29,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "code": "claude mcp list 2>nul | findstr /I /C:\"ClaudeTalkToFigma\" >nul 2>&1"
+  },
+  {
+   "file": "setup/modules/14-mcp-figma.bat",
+   "line": 38,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "code": "call claude mcp add ClaudeTalkToFigma -- npx -p claude-talk-to-figma-mcp@latest claude-talk-to-figma-mcp-server >nul 2>&1"
+  },
+  {
+   "file": "setup/modules/15-auto-dev.bat",
+   "line": 48,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "guarded": false,
+   "code": "schtasks /delete /tn \"%TASK_NAME%\" /f >nul 2>&1"
+  },
+  {
+   "file": "setup/modules/15-auto-dev.bat",
+   "line": 51,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "guarded": true,
+   "code": "schtasks /create /tn \"%TASK_NAME%\" /tr \"\\\"%WRAPPER_DST%\\\"\" /sc HOURLY /mo 4 /st 00:07 /f >nul 2>&1"
+  },
+  {
+   "file": "setup/modules/16-mcp-headroom-claude-mem.bat",
+   "line": 45,
+   "func": "CLAUDE_MEM",
+   "class": "ext_cmd",
+   "target": "npx",
+   "guarded": true,
+   "code": "where npx >nul 2>&1"
+  },
+  {
+   "file": "setup/modules/16-mcp-headroom-claude-mem.bat",
+   "line": 65,
+   "func": "CLAUDE_MEM",
+   "class": "ext_cmd",
+   "target": "npx",
+   "guarded": true,
+   "code": "where npx >nul 2>&1"
+  },
+  {
+   "file": "setup/modules/17-community-standards.bat",
+   "line": 9,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "npx",
+   "guarded": true,
+   "code": "where npx >nul 2>&1"
+  },
+  {
+   "file": "setup/modules/17-community-standards.bat",
+   "line": 12,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "code": "claude mcp add firecrawl -- cmd /c npx -y firecrawl-mcp 2>nul"
+  },
+  {
+   "file": "setup/modules/17-community-standards.bat",
+   "line": 18,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": false,
+   "code": "claude plugin install anthropics/skills#frontend-design 2>nul"
+  },
+  {
+   "file": "setup/modules/17-community-standards.bat",
+   "line": 24,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": false,
+   "code": "claude plugin install anthropics/skills#react-best-practices 2>nul"
+  },
+  {
+   "file": "setup/modules/18-daily-artifact-refresh.bat",
+   "line": 24,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "guarded": true,
+   "code": "schtasks /delete /tn \"%TASK_NAME%\" /f >nul 2>&1"
+  },
+  {
+   "file": "setup/modules/18-daily-artifact-refresh.bat",
+   "line": 25,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "guarded": true,
+   "code": "schtasks /create /tn \"%TASK_NAME%\" /tr \"\\\"%WRAPPER%\\\"\" /sc DAILY /st 04:00 /f >nul 2>&1"
+  },
+  {
+   "file": "setup/modules/19-orca-10min-loop.bat",
+   "line": 27,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "guarded": true,
+   "code": "schtasks /query /tn \"Orca_10MinLoop\" >nul 2>&1"
+  },
+  {
+   "file": "setup/modules/19-orca-10min-loop.bat",
+   "line": 35,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "guarded": true,
+   "code": "schtasks /create /tn \"Orca_10MinLoop\" /tr \"!WRAPPER_PATH!\" /sc minute /mo 10 /f /rl highest >nul 2>&1"
+  },
+  {
+   "file": "setup/modules/19-orca-10min-loop.bat",
+   "line": 39,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "guarded": true,
+   "code": "schtasks /create /tn \"Orca_10MinLoop\" /tr \"!WRAPPER_PATH!\" /sc minute /mo 10 /f"
+  },
+  {
+   "file": "setup/modules/19-webtech-sync.bat",
+   "line": 26,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "guarded": false,
+   "code": "schtasks /create /tn \"Orca_WebTechSync\" ^"
+  },
+  {
+   "file": "setup/modules/19-webtech-sync.bat",
+   "line": 34,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "guarded": true,
+   "code": "schtasks /delete /tn \"Orca_WebTechSync\" /f 2>nul"
+  },
+  {
+   "file": "setup/modules/19-webtech-sync.bat",
+   "line": 35,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "guarded": true,
+   "code": "schtasks /create /tn \"Orca_WebTechSync\" ^"
+  },
+  {
+   "file": "setup/scripts/auto-dev-wrapper.bat",
+   "line": 13,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "code": "where claude >nul 2>&1"
+  },
+  {
+   "file": "setup/scripts/auto-dev-wrapper.bat",
+   "line": 33,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": false,
+   "code": "claude --print --dangerously-skip-permissions -p \"당신은 24/7 자동 개발 에이전트입니다. 다음을 순서대로 수행하세요: 1) .claude/tasks/ 에 pending task 있으면 처리 2) 없으면 코드 "
+  },
+  {
+   "file": "setup/setup.bat",
+   "line": 44,
+   "func": "SKIP_GUI",
+   "class": "ext_cmd",
+   "target": "npm",
+   "guarded": true,
+   "code": "where npm >nul 2>&1 || goto SKIP_NPM_UNINSTALL"
+  },
+  {
+   "file": "setup/setup.bat",
+   "line": 45,
+   "func": "SKIP_GUI",
+   "class": "ext_cmd",
+   "target": "npm",
+   "guarded": true,
+   "code": "call npm list -g @anthropic-ai/claude-code >nul 2>&1 || goto SKIP_NPM_UNINSTALL"
+  },
+  {
+   "file": "setup/setup.bat",
+   "line": 46,
+   "func": "SKIP_GUI",
+   "class": "ext_cmd",
+   "target": "npm",
+   "guarded": true,
+   "code": "call npm uninstall -g @anthropic-ai/claude-code >nul 2>&1"
+  },
+  {
+   "file": "setup/setup.bat",
+   "line": 307,
+   "func": "MODE_DONE",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": false,
+   "code": "if /i \"!MODE!\"==\"full\"   echo     cd /d \"%TARGET%\" ^&^& claude"
+  }
+ ]
+}
