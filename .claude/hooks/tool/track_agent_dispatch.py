@@ -25,7 +25,9 @@ ENDED_KEEP_S = 30        # 끝난 항목은 30초만 남긴다
 STALE_OPEN_S = 3 * 3600  # 종료 신호를 못 받은 항목(강제 종료 등)은 3시간 뒤 버린다
 
 # agent 정의 파일에 model 이 없을 때의 기본 (내장 에이전트) — inherit = 메인 세션 모델
-_BUILTIN_MODEL = {"explore": "inherit", "plan": "inherit", "general-purpose": "inherit",
+#   "" = 정의에 모델 없음 → CLAUDE_CODE_SUBAGENT_MODEL 적용 · "inherit" = 메인 모델 (환경변수 미적용)
+#   12-15 실측(두 계정 서브 기록 첫 응답 모델): 지정 없는 general-purpose 21회 haiku(환경변수) · Explore 5/5·claude-code-guide·web-fetch = opus(메인)
+_BUILTIN_MODEL = {"explore": "inherit", "plan": "inherit", "general-purpose": "",
                   "fork": "inherit", "claude": "inherit", "statusline-setup": "sonnet",
                   "claude-code-guide": "inherit", "judge": "haiku"}
 
@@ -51,6 +53,17 @@ def _first(d: dict, *keys):
         if v:
             return v
     return ""
+
+
+def _effective(model: str) -> str:
+    """모델 지정이 없는(빈 값·default) 서브에이전트의 실제 모델 = CLAUDE_CODE_SUBAGENT_MODEL (있으면) — 상태줄 statusline_context._grade 와 같은 판정.
+    12-15 사용자 «(하) general-purpose 🟣상 — 상이 아니라 하자나»: 환경변수가 haiku 인데 설명 접두·기록은 inherit=상 으로 적었다.
+    12-15 사용자 «(상) Explore 🟢하 — 상인데 왜 하»: 정의가 inherit(메인 모델)인 내장 에이전트(Explore 등)는 환경변수를 받지 않는다
+    (실제 응답 모델 opus) → inherit 는 그대로 상 · 환경변수는 정의에 모델이 없는 경우("")에만."""
+    m = (model or "").lower()
+    if m in ("", "default"):
+        return (os.environ.get("CLAUDE_CODE_SUBAGENT_MODEL") or "inherit").lower()
+    return m
 
 
 def _agent_model(ctx, agent_type: str) -> str:
@@ -142,7 +155,7 @@ def _tag_description(ctx, ti: dict, atype: str):
     desc = ti.get("description")
     if not isinstance(desc, str) or not desc.strip() or _TAG_RE.match(desc):
         return None   # 설명 없음 · 이미 표식 있음 = 그대로 (중복 접두 방지)
-    model = (ti.get("model") or "").lower() or _agent_model(ctx, atype)
+    model = _effective((ti.get("model") or "").lower() or _agent_model(ctx, atype))
     from _common import Result
     new = dict(ti)
     new["description"] = f"{grade_tag(model)} {desc}"
@@ -179,7 +192,7 @@ def _run_sub(ctx, action, hook, state_dir, state_file, pending_file, now):
         tp, sid = hook.get("transcript_path") or "", hook.get("session_id") or ""
         sub_tp = os.path.join(os.path.dirname(tp), sid, "subagents", f"agent-{agent_id}.jsonl") if tp and sid and agent_id else ""
         agents.append({"id": agent_id or f"{atype}-{_ts(now)}", "type": atype, "description": desc,
-                       "model": model or _agent_model(ctx, atype), "transcript": sub_tp,
+                       "model": _effective(model or _agent_model(ctx, atype)), "transcript": sub_tp,
                        "start_ts": _ts(now), "end_ts": None, "duration_s": 0})
     elif event == "SubagentStop":
         hit = None

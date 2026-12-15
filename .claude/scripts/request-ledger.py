@@ -1913,6 +1913,12 @@ def _cmd_dispatch_locked(op: str, cid: str, agent: str, lane: str, result: str, 
     run = dispatch_running(evs)
     sid = (os.environ.get("CLAUDE_CODE_SESSION_ID") or "")[:36]
     if op == "start":
+        if result or evidence.strip():
+            # 12-15 실측: «지금 못 함» 을 dispatch-start --result blocked 로 남기면 결과는 버려지고 start 만 기록돼
+            #   그 후보가 BG_MAX_MIN 동안 실행 중(busy)으로 숨겨졌다 → 후보 0 → 백그라운드만으로 Stop 허용 (게이트 중 19분 정체)
+            print("[ledger] dispatch-start 거부 — 시작 기록에는 --result·--evidence 를 받지 않음 · "
+                  f"지금 못 하는 후보는 request-ledger.py hold-next {cid} --blocked --reason <사유·재평가 조건>", file=sys.stderr)
+            return 2
         if not agent.strip():
             print("[ledger] dispatch-start 거부 — --agent(실행 주체) 필수", file=sys.stderr)
             return 2
@@ -2070,6 +2076,37 @@ def candidate_kind(st: dict, cid: str) -> str:
     return ""
 
 
+def _undelivered_work(st: dict) -> list:
+    """이 저장소 작업 트리에서 아직 커밋되지 않은 협업 증거·보고 파일 «경로|수정시각» (후보 요청 ID 폴더만 · 원장 state.json 제외).
+    후보 목록(runnable)에 없는 보고 초안·증거 정리를 Stop 판정이 놓치지 않게 (12-15). git 실패 = 빈 목록 (막지 않음 · 판정 근거 없음)."""
+    import subprocess
+    rids = {re.split(r"[@#]", str(c.get("id") or ""))[0] for c in (st.get("runnable") or []) if isinstance(c, dict)}
+    rids |= {re.split(r"[@#]", str(k))[0] for k in (st.get("claims") or {})}
+    rids = {r for r in rids if re.fullmatch(r"R\d+", r)}
+    if not rids:
+        return []
+    try:
+        r = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain", "-uall", "--", ".ai-collab/evidence", ".ai-collab/reports"],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=15)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    if r.returncode != 0:
+        return []
+    out = []
+    for ln in r.stdout.splitlines():
+        path = ln[3:].strip().strip('"')
+        parts = path.split("/")
+        rid = parts[2] if len(parts) > 3 and parts[1] == "evidence" else (Path(path).stem if len(parts) == 3 else "")
+        if rid not in rids:
+            continue
+        try:
+            mt = int((ROOT / path).stat().st_mtime)
+        except OSError:
+            mt = 0
+        out.append(f"{path}|{mt}")
+    return sorted(out)
+
+
 def independent_next(payload: dict, data: dict | None = None) -> str:
     """12-10 사용자 지시 (병렬 자동 진행): 이 세션이 회귀 시험·승인·외부 응답을 기다리는 동안 실행 가능한 독립 작업이 있으면 안내문, 없으면 "".
     원인 실측: 종전 게이트는 «백그라운드 작업 running = 할 일 없음» 으로 보고 멈춤을 허용했고 선택기(next_candidate)를 읽지 않았다
@@ -2100,7 +2137,9 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
         said = " ".join(f"{r.get('desc') or ''} {r.get('evidence') or ''}" for r in mine)
         run = [c for c in run if re.search(r"\b" + re.escape(re.split(r"[@#]", str(c["id"]))[0]) + r"\b", said)] if mine else []
     mem, use = _memory_state(), _usage_state()
-    if not run or _memory_blocked() or _usage_exhausted():   # 멈춤 판정 = 기존 공개 함수 경유 (호출자·시험 교체 지점 유지)
+    if _memory_blocked() or _usage_exhausted():   # 멈춤 판정 = 기존 공개 함수 경유 (호출자·시험 교체 지점 유지)
+        return ""
+    if not run and not (gate_bg or mine):          # 후보 0 · 이 세션과 무관 = 종전대로 (미전달 작업 확인은 관련 세션만 · 아래)
         return ""
     import hashlib as _hl
     # 4de34d67-6: 진척 = 완료 항목·기준 상태·배정 «완료(end done)» 수 — claim·heartbeat 변경만으로는 진척 아님 (종전 claims 포함)
@@ -2114,8 +2153,13 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
     # 12-14 «불필요한 대기를 줄이자»: 판정 대기만 남은 후보 = 내 일 아님 · 실측 후보 = 회귀 게이트 중이면 측정 오염 → 이번엔 건너뜀 (자동 복귀)
     run = [c for c in run if candidate_kind(st, str(c["id"])) != "review_only"
            and not (gate_bg and candidate_kind(st, str(c["id"])) == "measure")]
-    if not run:
-        return ""          # 남은 후보가 모두 실제 제약으로 보류·실행 중 = 기다려도 됨
+    # 12-15 실측(게이트 중 2.5·7·19분 정체): 후보가 0 이 되면 «이 세션이 만들고 아직 커밋·보고 안 한 증거» 를 보지 않고 멈춤 허용
+    #   → 보고 초안·증거 정리가 남았는데 대기. 후보가 없을 때만 미전달 작업을 다음 작업으로 (세션 관련성: 게이트 중이거나 내 열린 요청)
+    undelivered = [] if run or not (gate_bg or mine) else _undelivered_work(st)
+    if not run and not undelivered:
+        return ""          # 남은 후보가 모두 실제 제약으로 보류·실행 중 + 미전달 작업 없음 = 기다려도 됨
+    if undelivered:        # 파일 수정 시각을 진척 표식에 포함 — 실제로 고치면 진척 · 손 안 대고 반복하면 GATE_LOOP_MAX 로 멈춤 허용
+        mark = _hl.sha256((mark + json.dumps(undelivered, ensure_ascii=False)).encode("utf-8")).hexdigest()[:16]
     # 새 턴(사용자 입력·알림으로 깨어남) 또는 기록된 진전이 있으면 다시 셈 · 같은 턴에서 진전 없이 반복 = 비용 낭비 → 멈춤 허용
     fresh = payload.get("hook_event_name") == "Stop" and not payload.get("stop_hook_active")
     n = 0 if fresh or seen.get("mark") != mark else int(seen.get("count") or 0)
@@ -2127,6 +2171,11 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
     except OSError:
         return ""          # 횟수를 못 남기면 무한 반복 위험 → 막지 않음
     why = "회귀 시험이 도는 중" if gate_bg else "기다리는 일이 있지만"
+    if not run:
+        names = ", ".join(u.split("|", 1)[0] for u in undelivered[:4]) + (f" 외 {len(undelivered) - 4}" if len(undelivered) > 4 else "")
+        return (f"[병렬 진행] {why} 후보는 모두 보류·실행 중 — 그래도 이 세션의 미전달 작업 {len(undelivered)}건이 남음: {names}\n"
+                "→ 보고 초안 작성·증거 대조·수치 정리를 지금 계속 (커밋·push 는 게이트 뒤 · 무거운 시험·실측 X) · "
+                "이미 다 썼고 게이트·승인만 남았으면 그대로 멈춰도 됨 (손대지 않고 반복하면 자동으로 멈춤 허용)")
     if "unknown" in (mem, use):    # 4de34d67-2·3: 미측정 = 여유 아님 → 고비용 신규 실행 금지 안내
         why += f" · 자원 미측정(메모리 {mem}·사용량 {use}) — 고비용 신규 실행·서브에이전트 추가 금지 · 재측정·읽기·표적 작업만"
     more = " · 그다음: " + ", ".join(str(c["id"]) for c in run[1:4]) if len(run) > 1 else ""

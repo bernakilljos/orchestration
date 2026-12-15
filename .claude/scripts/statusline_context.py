@@ -2216,7 +2216,7 @@ def extra_gauges(cwd, data=None):
 
             def _grade(model):
                 m = (model or "inherit").lower()
-                if m in ("inherit", "default", ""):   # 12-14 사용자 «위는 상인데 아래는 왜 하»: 지정 없는 서브에이전트는 CLAUDE_CODE_SUBAGENT_MODEL 이 실제 모델 (엔진 AgentRow 와 같은 판정)
+                if m in ("default", ""):   # 12-14 사용자 «위는 상인데 아래는 왜 하»: 모델 지정 없는 서브에이전트는 CLAUDE_CODE_SUBAGENT_MODEL 이 실제 모델 · 12-15 «(상) Explore 🟢하»: inherit(메인 모델 정의 · Explore 등) 은 환경변수 미적용 = 상 (기록은 track_agent_dispatch._effective 가 이미 풀어 둠)
                     m = (os.environ.get("CLAUDE_CODE_SUBAGENT_MODEL") or "inherit").lower()
                 for keys, rank, ansi, mark, nm in _GRADES:
                     if any(k in m for k in keys):

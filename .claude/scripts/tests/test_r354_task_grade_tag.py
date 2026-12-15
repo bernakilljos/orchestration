@@ -16,6 +16,7 @@ DISPATCH = ROOT / ".claude" / "hooks" / "tool-dispatch.py"
 def _run(tool_input, env_extra=None):
     payload = {"hook_event_name": "PreToolUse", "tool_name": "Agent", "cwd": str(ROOT), "tool_input": tool_input}
     env = dict(os.environ, CLAUDE_PROJECT_DIR=str(ROOT))
+    env.pop("CLAUDE_CODE_SUBAGENT_MODEL", None)   # 12-15: 지정 없음 판정이 운영자 환경변수에 좌우되지 않게 (실제 모델 반영은 test_agent_grade_effective_model_20261215)
     env.update(env_extra or {})
     r = subprocess.run([sys.executable, "-X", "utf8", str(DISPATCH), "pre"], input=json.dumps(payload).encode("utf-8"),
                        capture_output=True, env=env, timeout=60)
