@@ -317,3 +317,21 @@ def test_1215_serial_stage_reserves_one_and_passes_only_timing_files(tmp_path, m
     monkeypatch.setattr(iv, "_pytest_run", lambda cwd, tests, *a, **k: calls.append((list(tests), k.get("serial"))) or (set(), "1 passed", 0))
     iv._pytest_failures(tmp_path, ["tests"], 60)
     assert calls[0] == (["tests"], None) and calls[1] == (["tests/test_t.py"], True)
+
+
+@pytest.mark.parametrize("summary,passed,sec,sec_all,phases", [
+    # 12-15 실측 f49779e8: 두 단계 실행 — 종전엔 첫 단계(1661·1112.80)만 기록돼 1개월 재산정 표본이 짧게 잡혔다
+    ("[영향 시험 먼저] 1661 passed, 6 skipped in 1112.80s (0:18:32) · 시간 민감 직렬 격리: 8 passed, 402 deselected in 132.90s"
+     " · 격리 유효성 yes · [나머지 전체] 1329 passed, 10 skipped in 370.58s · 시간 민감 직렬 격리: 12 passed, 440 deselected in 148.29s"
+     " · 격리 유효성 yes", 2990, 1483.38, 1764.57, 2),
+    # 한 단계 실행은 종전 의미 그대로 (주 실행만 · 시간 민감 직렬은 sec_all 에만)
+    ("2962 passed, 16 skipped in 1766.85s · 시간 민감 직렬 격리: 16 passed, 2978 deselected in 279.26s · 격리 유효성 yes",
+     2962, 1766.85, 2046.11, 1),
+    ("27 passed in 4.65s", 27, 4.65, 4.65, 1),
+    ("[영향 시험 먼저] 1661 passed in 10.0s · [나머지 전체] [regression-gate] 실행 안 함", None, None, 10.0, 2),   # 한 단계라도 결과 없음 = 미측정
+    (None, None, None, None, 1),
+])
+def test_1215_history_sums_targeted_and_rest_phases(tmp_path, summary, passed, sec, sec_all, phases):
+    iv._gate_history_append(tmp_path, {"tree": "t", "status": "pass", "summary": summary})
+    row = json.loads((tmp_path / ".claude" / "logs" / "regression-gate-history.jsonl").read_text(encoding="utf-8").splitlines()[-1])
+    assert (row["passed"], row["sec"], row["sec_all"], row["phases"]) == (passed, sec, sec_all, phases)

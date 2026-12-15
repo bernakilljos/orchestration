@@ -847,10 +847,19 @@ def _write_stamp(cwd: Path, res: Dict[str, Any]) -> None:
 
 def _gate_history_append(cwd: Path, res: Dict[str, Any]) -> None:
     """회차 비교용 append-only 이력 (<저장소>/.claude/logs/regression-gate-history.jsonl) — 결과·시간·실행 조건 한 줄."""
-    m = re.search(r"(\d+) passed.*? in ([\d.]+)s", str(res.get("summary") or ""))
+    summ = str(res.get("summary") or "")
+    # 12-15 R375 (1개월 재산정 표본): «영향 시험 먼저 · 나머지 전체» 두 단계 실행은 요약에 단계가 둘 — 첫 단계만 세면
+    #   전체 회귀가 짧게 기록된다(f49779e8: 1661건·1112초만 기록 · 실제 1329건·370초 더). 단계별 주 실행(시간 민감 직렬 제외 · 종전 의미)을 합산.
+    parts = summ.split("[나머지 전체]") if "[나머지 전체]" in summ else [summ]
+    ms = [re.search(r"(\d+) passed.*? in ([\d.]+)s", p.split("시간 민감 직렬 격리")[0]) for p in parts]
+    m = ms[0] if all(ms) else None
     md = res.get("memory_during") or {}
     row = {"at": res.get("at"), "tree": res.get("tree"), "status": res.get("status"), "full": bool(res.get("full")),
-           "passed": int(m.group(1)) if m else None, "sec": float(m.group(2)) if m else None,
+           "passed": sum(int(x.group(1)) for x in ms) if m else None,
+           "sec": round(sum(float(x.group(2)) for x in ms), 2) if m else None,
+           # 모든 pytest 실행(시간 민감 직렬 포함)의 합 — 재산정은 이 값(실제 시험 시간)으로 · 단계 수 함께
+           "sec_all": round(sum(float(x) for x in re.findall(r" in ([\d.]+)s", summ)), 2) or None,
+           "phases": len(parts),
            "tests_selected": len(res.get("tests") or []), "memory_wait": res.get("memory_wait"),
            "during": {k: md.get(k) for k in ("cpu_avg", "cpu_ge90", "start_pct", "peak_pct", "used_gb")},
            "conditions": res.get("conditions_start"), "reused_from": res.get("reused_from"),
