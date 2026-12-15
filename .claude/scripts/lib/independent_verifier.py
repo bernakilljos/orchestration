@@ -3354,6 +3354,21 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
                                          "(통과로 보지 않음 · 확인 필요): " + ", ".join(full_only[:5]))
                     else:
                         res["status"] = "preexisting"
+                    # 12-15 R824 긴급 P0 (검증 무결성): «preexisting» 은 커밋 허용 상태라 근거가 완전할 때만 —
+                    #   ① 기준선·재시험이 실행 오류(rc 2/3/4 · 시간 초과)거나 rc=1 인데 실패 목록이 없으면 실패 집합 비교를 믿을 수 없다
+                    #   ② 영향 시험 먼저 단계가 실패해 나머지 전체를 돌리지 않았으면 필수 범위 미완료 (영향 실패가 원래 실패여도)
+                    #   새 실패(regression)·순서 의존(blocked) 판정은 그대로 · 통과처럼 보이는 preexisting 만 막는다
+                    if res["status"] == "preexisting":
+                        bad = [f"{n} rc={c}" for n, c, got in (("기준선", _brc, bfails), ("재시험", _crc, cfails))
+                               if (n == "재시험" or base_tests) and (c not in (0, 1) or (c == 1 and not got))]
+                        skipped = str((res.get("targeted_first") or {}).get("full_run") or "").startswith("생략")
+                        if bad:
+                            res["status"] = "blocked"
+                            res["reason"] = "기존 실패 비교 근거 불완전 — " + " · ".join(bad) + " (실패 집합만으로 preexisting 판정 X)"
+                        elif skipped:
+                            res["status"] = "blocked"
+                            res["reason"] = ("영향 시험 먼저 단계 실패로 나머지 전체 미실행 — 실패가 기준선에도 있어도 필수 범위 미완료 "
+                                             "(REGRESSION_GATE_NO_TARGETED_FIRST=1 로 전체 범위 한 번에 실행)")
                 except Exception as e:  # noqa: BLE001 — 기준선 못 돌리면 신규 여부를 모른다 → 차단
                     res["status"] = "blocked"
                     res["reason"] = "기준선(HEAD) 시험 실행 불가: %s" % e

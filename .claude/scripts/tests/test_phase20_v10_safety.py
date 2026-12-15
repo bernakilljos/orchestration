@@ -1666,6 +1666,45 @@ def test_regression_gate_pass_regression_preexisting_and_dirty(tmp_path):
     assert iv.regression_gate(r2)["status"] == "blocked"
 
 
+def _preexisting_repo(tmp_path):
+    r2 = _regress_repo(tmp_path / "pre", b_ok=False)      # B 는 원래 실패
+    _edit_a(r2, "1", b_ret="0")
+    (r2 / "src" / "mod.py").write_text((r2 / "src" / "mod.py").read_text(encoding="utf-8") + "# x\n", encoding="utf-8")
+    _git(r2, "add", "src/mod.py")
+    return r2
+
+
+def test_r824_p0_targeted_first_failure_cannot_become_preexisting(tmp_path):
+    """12-15 R824 긴급 P0: 영향 시험 먼저 단계가 (원래 있던) 실패로 끝나 나머지 전체를 안 돌렸는데
+    기준선에도 같은 실패가 있다는 이유로 preexisting(커밋 허용) 이 되던 것 → 필수 범위 미완료 = blocked."""
+    import independent_verifier as iv
+    res = iv.regression_gate(_preexisting_repo(tmp_path), force_full=True)
+    assert str(res["targeted_first"]["full_run"]).startswith("생략"), res
+    assert res["status"] == "blocked" and "나머지 전체 미실행" in res["reason"], res
+
+
+def test_r824_p0_baseline_or_rerun_error_cannot_become_preexisting(tmp_path, monkeypatch):
+    """12-15 R824 긴급 P0: 기준선·재시험 실행 오류(rc 3 · rc 1 인데 실패 목록 없음)를 실패 집합 비교만으로 preexisting 처리하던 것."""
+    import independent_verifier as iv
+    real = iv._pytest_failures
+    for mode in ("base3", "rerun_empty1"):
+        calls = []
+
+        def fake(cwd, tests, timeout, *a, **k):
+            calls.append(str(cwd))
+            got = real(cwd, tests, timeout, *a, **k)
+            if mode == "base3" and "regress-base-" in str(cwd):
+                return got[0], "INTERNALERROR (부분 결과)", 3          # 실패 목록은 같지만 실행 오류 = 부분 결과
+            if mode == "rerun_empty1" and len(calls) == 3:
+                return set(), "1 error", 1
+            return got
+        monkeypatch.setattr(iv, "_pytest_failures", fake)
+        res = iv.regression_gate(_preexisting_repo(tmp_path / mode))
+        assert res["status"] == "blocked" and "근거 불완전" in res["reason"], (mode, res)
+    monkeypatch.setattr(iv, "_pytest_failures", real)              # 정상 기준선이면 종전대로 preexisting (기존 계약 보존)
+    assert iv.regression_gate(_preexisting_repo(tmp_path / "ok"))["status"] == "preexisting"
+
+
 def test_pre_commit_hook_requires_matching_gate_stamp(tmp_path):
     r = _regress_repo(tmp_path)
     (r / "plugins").mkdir()
