@@ -2084,20 +2084,29 @@ _AFFIRM_TAIL_RX = re.compile(r"(?:종결|(?:범위|조건에서)\s*제외|수용
                              r"(?:\s*(?:함|한다|합니다|했다|했음|됨|완료))?$")
 
 
-def _affirm_tail(p: str) -> bool:
-    """구절이 명시 긍정 결정 값으로 끝나는가 — 끝 괄호 설명·문장부호·공백 제거 후."""
+# cbd4e280 독립 검토(52603ca4): 가정·예시·제안·잠정 등 미확정 접두/표지가 긍정 어미로 끝나도 결정 아님 («결정: 가정: 종결»·«예시: 범위 종결»·«결정: 종결 (예시)»)
+_TENTATIVE_RX = re.compile(r"가정|예시|예컨대|가령|제안|잠정|임시|아마|만약|만일|추정|초안|시안|후보")
+# 명시 결정 필드(«결정: …»)는 값 «전체» 가 긍정 결정 값과 정확히 일치해야 함 (끝만 맞으면 통과하던 것 → 정확 일치)
+_AFFIRM_FULL_RX = re.compile(r"(?:범위\s*)?" + _AFFIRM_TAIL_RX.pattern)
+
+
+def _strip_tail_notes(p: str) -> str:
     t = p.strip()
     while True:
         u = re.sub(r"\s*(?:\([^()]*\)|（[^（）]*）)\s*$", "", t).rstrip(" \t.。!·,-—–")
         if u == t:
-            break
+            return t
         t = u
-    return bool(_AFFIRM_TAIL_RX.search(t))
+
+
+def _affirm_tail(p: str) -> bool:
+    """구절이 명시 긍정 결정 값으로 끝나는가 — 끝 괄호 설명·문장부호·공백 제거 후."""
+    return bool(_AFFIRM_TAIL_RX.search(_strip_tail_notes(p)))
 
 
 def _not_affirmed(p: str) -> bool:
-    """부정(_NEG_RX)·질문·요청·조건(_QUERY_RX)이거나 명시 긍정 결정 값으로 끝나지 않으면 결정 값 아님 (fail-closed)."""
-    return bool(_NEG_RX.search(p) or _QUERY_RX.search(p)) or not _affirm_tail(p)
+    """부정(_NEG_RX)·질문·요청·조건(_QUERY_RX)·미확정 표지(_TENTATIVE_RX)이거나 명시 긍정 결정 값으로 끝나지 않으면 결정 값 아님 (fail-closed)."""
+    return bool(_NEG_RX.search(p) or _QUERY_RX.search(p) or _TENTATIVE_RX.search(p)) or not _affirm_tail(p)
 
 
 def _scope_closure_affirmed(line: str) -> bool:
@@ -2107,7 +2116,8 @@ def _scope_closure_affirmed(line: str) -> bool:
     m = re.search(r"결정\s*[:=]\s*([^·;|]+)", line)
     if m:
         val = m.group(1)
-        return bool(_CLOSE_RX.search(val)) and not _not_affirmed(val)
+        return (bool(_CLOSE_RX.search(val)) and not _not_affirmed(val)
+                and bool(_AFFIRM_FULL_RX.fullmatch(_strip_tail_notes(val))))
     parts = re.split(r"[.;。]|\s*(?:하되|하며|이고|이며|지만|으나)\s*", line)
     return any(_CLOSE_RX.search(p) and not _not_affirmed(p) for p in parts)
 

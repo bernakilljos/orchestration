@@ -180,3 +180,17 @@ def test_dafedea4_git_fixture_tentative_decision_rejected(tmp_path):
     assert C(remote_commit(f"\n## USER-DECISION-TN\n- {k[:12]} 로그 기준 수용 대상 아님\n", "not-target")).returncode == 2
     assert C(remote_commit(f"\n## USER-DECISION-TK\n- {k} 결정: 종결 제안\n", "field-tentative")).returncode == 2
     assert C(remote_commit(f"\n## USER-DECISION-TOK\n- {k[:12]} 로그 기준 종결 인정\n", "legit")).returncode == 0
+
+
+_TENTATIVE = ["결정: 가정: 종결", "결정: 예시로 종결", "결정: 제안 — 범위 종결", "결정: 예시) 범위 종결", "예시: 범위 종결",
+              "가정: 종결", "결정: 만약 종결", "결정: 임시 종결", "결정: 잠정 종결", "결정: 종결 (예시)", "결정: 아마 종결",
+              "결정: 이번엔 종결", "결정: 종결 초안", "N3 `52603ca4aaaabbbb`: 잠정 범위 종결"]
+
+
+def test_cbd4e280_tentative_prefix_and_exact_field_value_rejected():
+    """cbd4e280 독립 검토: 미확정 접두·표지가 긍정 어미로 끝나도 결정 아님 · 명시 결정 필드는 값 전체 정확 일치."""
+    m = _acr()
+    for t in _TENTATIVE:
+        assert not m._scope_closure_affirmed(t), t
+    for t in _POS + ["결정: 종결 (기술 PASS 아님)"]:
+        assert m._scope_closure_affirmed(t), t

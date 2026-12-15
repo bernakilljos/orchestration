@@ -2655,3 +2655,19 @@ def test_fb80_release_keeps_item_open_and_blocks_again_on_new_session(tmp_path):
     assert _gate(tmp_path, reqs, {"session_id": "sNew", "stop_hook_active": False}).returncode == 2   # 새 세션 = 다시 막음(재개)
     assert _gate(tmp_path, [_r("R1", "pending"), _r("R2", "pending")],
                  {"session_id": "sA", "stop_hook_active": True}).returncode == 2           # 진전·집합 변경 = 다시 막음
+
+
+def test_8f39_post_edit_bg_python_path_msys_converted(tmp_path, monkeypatch):
+    """R375 8f39808f: python-path.txt 의 MSYS 경로(/c/…/python · bash 가 씀)는 Windows Popen 이 못 찾는다 → 변환·존재 확인·대체."""
+    m, _ = _tool_mod("post_edit_bg", monkeypatch, tmp_path)
+    st = tmp_path / ".claude" / "state"
+    st.mkdir(parents=True)
+    exe = Path(sys.executable)
+    msys = "/" + exe.drive[0].lower() + exe.as_posix()[2:]
+    (st / "python-path.txt").write_text(msys[:-4] if msys.lower().endswith(".exe") else msys, encoding="utf-8")
+    got = m._python(str(tmp_path))
+    assert os.path.isfile(got)
+    if os.name == "nt":
+        assert not got.startswith("/")
+    (st / "python-path.txt").write_text("/z/없는/python", encoding="utf-8")
+    assert m._python(str(tmp_path)) == sys.executable

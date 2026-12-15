@@ -49,14 +49,23 @@ def _detach(args, log: str, env_add: dict) -> None:
 
 
 def _python(project_dir: str) -> str:
+    """R375 8f39808f (2026-12-15): python-path.txt 는 bash(ensure-state.sh)가 MSYS 경로(`/c/Users/…/python`)로 쓴다 —
+    Windows Popen 은 그 경로를 못 찾아 FileNotFoundError 가 _detach 에서 삼켜졌고, 11-23(R357 이식) 뒤 색인 재구성이 한 번도 안 돌았다
+    (rules.json 12-02 · 그 뒤 메모리 5개 검색 불가 실측). `/x/…` → `X:/…` 로 바꾸고 실제 파일일 때만 쓰며, 아니면 이 훅을 돌리는 파이썬."""
     try:
         with open(os.path.join(project_dir, ".claude", "state", "python-path.txt"), encoding="utf-8") as f:
             p = f.read().strip()
-        if p:
-            return p
+        if p and os.name == "nt":
+            m = re.match(r"^/([a-zA-Z])(/.*)?$", p)
+            if m:
+                p = f"{m.group(1).upper()}:{m.group(2) or '/'}"
+        for c in ((p, p + ".exe") if p else ()):
+            if os.path.isfile(c):
+                return c
     except OSError:
         pass
-    return shutil.which("python") or "python"
+    import sys
+    return sys.executable or shutil.which("python") or "python"
 
 
 def run(ctx):
