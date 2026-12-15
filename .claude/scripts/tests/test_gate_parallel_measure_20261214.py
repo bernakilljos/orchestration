@@ -70,6 +70,9 @@ import types  # noqa: E402
 import pytest  # noqa: E402
 
 
+_REAL_AVAIL = iv._gate_avail_threads
+
+
 def _fake_psutil(monkeypatch, load, affinity=12, fail=False):
     ps = types.ModuleType("psutil")
     ps.Error = Exception
@@ -85,6 +88,10 @@ def _fake_psutil(monkeypatch, load, affinity=12, fail=False):
         return load
     ps.cpu_percent = cpu_percent
     monkeypatch.setitem(sys.modules, "psutil", ps)
+    # 12-15 R375#4 CI 실측: _gate_cpu_budget = min(실제 PC 스레드 _gate_avail_threads, affinity) → 4스레드 CI 러너에서
+    #   기대 9·11 대신 3 이 나와 Windows 필수 단계가 43회 실패 → 이 가짜 측정은 PC 스레드 수도 같은 값으로 고정
+    #   측정 실패(fail) 시험은 실제 스레드 계산(cpu_count·affinity)을 검사하므로 원래 함수로 되돌린다
+    monkeypatch.setattr(iv, "_gate_avail_threads", _REAL_AVAIL if fail else (lambda: affinity))
 
 
 @pytest.mark.parametrize("load,affinity,expect", [(0, 12, 9), (18, 12, 7), (61, 12, 2), (79, 12, 0), (95, 12, 0), (0, 4, 3)])

@@ -56,6 +56,8 @@ def test_minor_damage_does_not_drop_items_or_reuse_id(proj, damage):
         assert list((proj / ".claude" / "state").glob("request-ledger.corrupt-*.json"))   # 원 바이트 보관
 
 
+@pytest.mark.skipif(os.name != "nt", reason="R375#6: POSIX 는 명령 인자를 os.fsencode(surrogateescape)로 바꿔 고립 서로게이트 \\ud800 을 "
+                    "넘길 수 없음(UnicodeEncodeError · Linux CI 4버전 실측) — 이 입력은 Windows(UTF-16 인자)에서만 생긴다")
 def test_lone_surrogate_add_saved_not_silent_success(proj):
     r = _run(proj, "add", "고립\ud800서로게이트")
     assert r.returncode == 0 and "fatal" not in r.stderr, r.stderr
