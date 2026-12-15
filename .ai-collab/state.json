@@ -284,7 +284,8 @@
       "items_sig": "22c65a376014",
       "report_blob": "cb7e9658389f3c98bb941613212868733d1646d6",
       "report_eps": [],
-      "report_body_updated_at": "2026-12-15T05:13:09+00:00"
+      "report_body_updated_at": "2026-12-15T05:13:09+00:00",
+      "report_pushed_at": "2026-12-15T05:13:09+00:00"
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -718,7 +719,7 @@
     ".ai-collab/requests/R354.md": "ebe0383ff95063df29d6d936dc1825f71e17d656",
     ".ai-collab/reviews/R354.md": "a9d3eb202d2a3ae987ee97350da536bbd31675a2",
     ".ai-collab/requests/R375.md": "e7a7950cf47f6891267580489462382034da64c5",
-    ".ai-collab/reviews/R375.md": "1011fb40207ce8ef70e11f02248d200025037db9",
+    ".ai-collab/reviews/R375.md": "1d2f217dd56f8273c66d8e7ccf8fcee767254173",
     ".ai-collab/requests/R369.md": "55db4644307af3e59a1d7c19f20792155db4c746",
     ".ai-collab/requests/R371.md": "cf6c4f46e214a966017941d88699c12ff01c1f06",
     ".ai-collab/requests/R366.md": "fe6c1303780d6f02ca226f78411025aa10ea91f3",
@@ -729,7 +730,7 @@
     ".ai-collab/reviews/R371.md": "1c8541f8fe3a2f958b54d1c1f7b8cde1902a00b4",
     ".ai-collab/reviews/R369.md": "c3fc0440f9f804d18e0a30f34098c14a1d2c3dbf"
   },
-  "last_poll_hit": "2026-12-15T04:43:05+00:00",
+  "last_poll_hit": "2026-12-15T05:19:12+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -2620,7 +2621,7 @@
     "R375@0faec58ae2ba3de9": "2026-12-13T14:31:12+00:00",
     "R375@996f622c7f9e0b93": "2026-12-13T14:40:17+00:00",
     "R375@e8f4c5dad2d9126e": "2026-12-13T14:40:17+00:00",
-    "R375@7131114a780604fb": "2026-12-14T08:11:11+00:00",
+    "R375@7131114a780604fb": "2026-12-15T05:23:20+00:00",
     "R375@791cb1066702f602": "2026-12-14T15:15:54+00:00",
     "R375@fc9d6559024bb150": "2026-12-14T15:19:19+00:00"
   },
@@ -3701,9 +3702,9 @@
     },
     "7ae27bbd7c3e42b0": {
       "독립판정": {
-        "state": "external_blocked",
-        "evidence": "독립 판정 = 유료 외부 모델 호출 또는 ChatGPT 판정 필요 (next-actions «AI 행동 holdout 독립 판정(유료/외부)») · 비용 승인 범위 밖",
-        "at": "2026-12-06T11:23:53+00:00"
+        "state": "pending",
+        "evidence": "외부 유료 호출 사유 해소: 0b65cf5d 지시로 ChatGPT 가 실제 출력 독립 채점 · 제출 자료 경로 m02-cases(입력·rubric·첫 제출 SHA·diff 20·raw 13·판정 6/20)·failure-replay·87855695·8f39808f · 학습 전후 AI 행동 holdout transcript 없음=UNKNOWN · evidence/R375/external7_reclass_20261215.md",
+        "at": "2026-12-15T05:23:21+00:00"
       }
     },
     "fb80600f19e897a3": {
@@ -4327,6 +4328,26 @@
         "state": "external_blocked",
         "evidence": "독립 판정 aaed2723: 다른 PC 실제 수신 범위 external_blocked 동의 · 다른 PC 강제 접근/기동 금지 · 이 PC 전파 a69513a2 인정",
         "at": "2026-12-14T08:11:11+00:00"
+      },
+      "대상발견호환성dirty검사": {
+        "state": "pending",
+        "evidence": "판정 요청 · 기존 인정 a69513a2 재사용 · merge-to-target.py 등록 대상(merge-targets.txt 4곳)·커밋 고정/옛 커밋 거부·대상/kit dirty 확인(2295~2327행) · 시험 test_r375_df85_propagate_discovery·test_r375_parallel_propagation::test_old_commit_after_new_is_refused·test_r375g::test_dirty_target_file_is_held_and_reported · 게이트 25deba33 pa",
+        "at": "2026-12-15T05:23:19+00:00"
+      },
+      "dryrun전파": {
+        "state": "pending",
+        "evidence": "판정 요청 · merge-to-target 기본=미리보기(--apply 없을 때) · 시험 df85::TestDryRunDiffRollback 2건·parallel::test_dry_run_summary_is_wired·r375g::test_dry_run_creates_no_backup_dirs · 게이트 25deba33 pass · evidence/R375/external7_reclass_20261215.md",
+        "at": "2026-12-15T05:23:20+00:00"
+      },
+      "설정적용실행검증": {
+        "state": "external_blocked",
+        "evidence": "현재 PC: 12-15 11:22 1a473e93 4대상 전파 ok(merge-to-target-runs.jsonl) · 4대상 settings 디스패처 등록·대상 디스패처 직접 실행 무해 rc0/창 명령 rc2 차단(12-15 실측) · 다른 PC 적용·실행 = 실측 없음 external_blocked(aaed2723 동의 범위) · evidence/R375/external7_reclass_20261215.md",
+        "at": "2026-12-15T05:23:20+00:00"
+      },
+      "백업복구idempotence": {
+        "state": "pending",
+        "evidence": "판정 요청 · 백업 .claude/backups/kit-merge-<ts>·강제 원본 kit-force · 거래 원장 되돌림 · 시험 df85_txn_journal 6건(kill 후 정확 복구)·parallel::test_restart_after_kill_resumes_idempotently·r375g 백업 12건 · 실운영 같은 대상 동시 실행 건너뜀 로그 · 게이트 25deba33 pass · evidence/R375/external7_reclass_20261215.md",
+        "at": "2026-12-15T05:23:20+00:00"
       }
     },
     "791cb1066702f602": {
@@ -5804,6 +5825,17 @@
         "at": "2026-12-13T14:31:20+00:00"
       },
       "at": "2026-12-14T22:51:40+00:00"
+    },
+    {
+      "key": "7ae27bbd7c3e42b0",
+      "rid": "R375",
+      "criterion": "독립판정",
+      "from": {
+        "state": "external_blocked",
+        "evidence": "독립 판정 = 유료 외부 모델 호출 또는 ChatGPT 판정 필요 (next-actions «AI 행동 holdout 독립 판정(유료/외부)») · 비용 승인 범위 밖",
+        "at": "2026-12-06T11:23:53+00:00"
+      },
+      "at": "2026-12-15T05:23:21+00:00"
     }
   ],
   "review_items_groups": {
@@ -6193,6 +6225,10 @@
       "text": "R375@ce4fcf092c7f898a (검토 P0) 자원: 물리/commit/CPU/프로세스 트리 및 작업별 검증된 peak 기반 동적 병렬도·분할·모델 선택. 미측정은 UNKNOWN, 보수적 admission, 체크포인트와 제한 재시도. 66차 nodeid/dead"
     },
     {
+      "id": "R375@7ae27bbd7c3e42b0",
+      "text": "R375@7ae27bbd7c3e42b0 (검토 P1) AI 행동 및 과거 실패 재현: 기존 실제 보고/사용자 요구에서 지시 누락, 하드코딩, 중복 Hook, 승인 오판, 허위 완료, 타 저장소 혼입, 새 리뷰 누락을 비식별 fixture로 재현. 기대 행동 사전 정의,"
+    },
+    {
       "id": "R375@8f39808fe09f628e",
       "text": "R375@8f39808fe09f628e (검토 P1) 기억: 세션→경량 TF→검증된 경험→선택적 의미/시간 관계 검색, 충분한 근거면 중단. 기존 SQLite/메모리 재사용, hybrid 기본 OFF 및 자원/시간 예산, 66차 날짜/체인/holdout 결함 해결. 독"
     },
@@ -6245,6 +6281,10 @@
       "text": "R375@791cb1066702f602 (검토 N3) 기존 재시도/lock/lease 정책 재사용, 동일 실패 지문에 bounded retry/backoff/circuit breaker 및 사용자에게 한 번의 요약, 새로운 원인/상태 변화만 갱신. 정상 재시도 보존. "
     },
     {
+      "id": "R375@7131114a780604fb",
+      "text": "R375@7131114a780604fb (검토 N3) 사용자 승인 범위인 공통 자동개발 설정 및 기존 kit 전파를 기존 등록 대상에 적용: 대상 발견→버전/호환성/dirty tree/충돌 검사→dry-run diff→기존 허용 전파→대상 수신 ACK→실제 설정 적용 "
+    },
+    {
       "id": "R375@e8f4c5dad2d9126e",
       "text": "R375@e8f4c5dad2d9126e (검토 N3) 기존 표시 전수 목록/출처/조건/중복/비용 분석 후 90차 공통 상태 모델을 재사용. 기본 띠에는 현재 PC/프로젝트/실행 모드, 현재 요청 및 최신 리뷰 버전 ACK/미수신/구버전, 단계/차단/다음 행동, CPU/"
     },
@@ -6279,10 +6319,6 @@
     {
       "id": "R375@ac9d67bcf87381fe",
       "text": "R375@ac9d67bcf87381fe (검토 N5) P2 동일 PC/SHA/작업/세션/MCP/검증 조건 VS Code vs PowerShell cold/warm ABBA, 30분/1시간/8시간 연속 시험. CPU p50/p95, private/working set/c"
-    },
-    {
-      "id": "R375@7131114a780604fb",
-      "text": "R375@7131114a780604fb (검토 N3) 사용자 승인 범위인 공통 자동개발 설정 및 기존 kit 전파를 기존 등록 대상에 적용: 대상 발견→버전/호환성/dirty tree/충돌 검사→dry-run diff→기존 허용 전파→대상 수신 ACK→실제 설정 적용 "
     },
     {
       "id": "R375@3fec674444664908",
@@ -6349,8 +6385,8 @@
   },
   "acked": {
     ".ai-collab/reviews/R375.md": {
-      "blob": "1011fb40207ce8ef70e11f02248d200025037db9",
-      "at": "2026-12-14T23:35:11+00:00"
+      "blob": "1d2f217dd56f8273c66d8e7ccf8fcee767254173",
+      "at": "2026-12-15T05:28:08+00:00"
     }
   }
 }
