@@ -1,0 +1,99 @@
+{
+ "source": "sessions.db turns·tool_calls + git log + state.json review_items_done",
+ "range": [
+  "2026-12-11",
+  "2026-12-15"
+ ],
+ "notes": [
+  "토큰 = turns 기록 값 그대로 (계측)",
+  "closures 는 review_items_done 의 at/done_at 날짜 · 없으면 미집계 [미측정 가능]",
+  "개선 후 비교는 같은 스크립트를 수정 반영 뒤 기간에 다시 실행 — 지금 결과는 개선 전 기준선"
+ ],
+ "days": {
+  "2026-12-11": {
+   "main_turns": 2287.0,
+   "main_input": 4728.0,
+   "main_cache_read": 855119022.0,
+   "main_cache_create": 6758236.0,
+   "main_output": 1677807.0,
+   "sub_turns": 730.0,
+   "sub_input": 5504.0,
+   "sub_cache_read": 86930064.0,
+   "sub_cache_create": 7388678.0,
+   "sub_output": 509680.0,
+   "tool_calls": 1447,
+   "tool_errors": 90,
+   "ledger_lookups": 148,
+   "agent_calls": 13,
+   "dev_commits": 13.0,
+   "closures": 2.0,
+   "billable_like_tokens": 16344633.0,
+   "per_dev_commit": 1257279,
+   "per_closure": 8172316
+  },
+  "2026-12-12": {
+   "main_turns": 185.0,
+   "main_input": 372.0,
+   "main_cache_read": 34524967.0,
+   "main_cache_create": 1144977.0,
+   "main_output": 105612.0,
+   "tool_calls": 92,
+   "tool_errors": 3,
+   "ledger_lookups": 43,
+   "closures": 11.0,
+   "billable_like_tokens": 1250961.0,
+   "per_dev_commit": null,
+   "per_closure": 113724
+  },
+  "2026-12-13": {
+   "report_commits": 14.0,
+   "dev_commits": 20.0,
+   "closures": 5.0,
+   "billable_like_tokens": 0,
+   "per_dev_commit": 0,
+   "per_closure": 0
+  },
+  "2026-12-14": {
+   "main_turns": 3649.0,
+   "main_input": 7592.0,
+   "main_cache_read": 1026413221.0,
+   "main_cache_create": 11478151.0,
+   "main_output": 2654564.0,
+   "sub_turns": 957.0,
+   "sub_input": 4880.0,
+   "sub_cache_read": 146483681.0,
+   "sub_cache_create": 9310374.0,
+   "sub_output": 1017569.0,
+   "tool_calls": 2236,
+   "tool_errors": 59,
+   "ledger_lookups": 388,
+   "agent_calls": 19,
+   "dev_commits": 14.0,
+   "report_commits": 17.0,
+   "closures": 2.0,
+   "billable_like_tokens": 24473130.0,
+   "per_dev_commit": 1748081,
+   "per_closure": 12236565
+  },
+  "2026-12-15": {
+   "main_turns": 316.0,
+   "main_input": 632.0,
+   "main_cache_read": 78757129.0,
+   "main_cache_create": 1638218.0,
+   "main_output": 266696.0,
+   "sub_turns": 71.0,
+   "sub_input": 374.0,
+   "sub_cache_read": 7964600.0,
+   "sub_cache_create": 1098627.0,
+   "sub_output": 101837.0,
+   "tool_calls": 180,
+   "tool_errors": 4,
+   "ledger_lookups": 56,
+   "agent_calls": 2,
+   "dev_commits": 1.0,
+   "billable_like_tokens": 3106384.0,
+   "per_dev_commit": 3106384,
+   "per_closure": null
+  }
+ }
+}

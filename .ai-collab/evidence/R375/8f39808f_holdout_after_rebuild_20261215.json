@@ -1,0 +1,255 @@
+{
+ "index_entries": 493,
+ "holdout_n": 12,
+ "gold_missing_from_index": [],
+ "top1": 11,
+ "top5": 12,
+ "dup_rows": 0,
+ "recency": [
+  {
+   "qid": "h06",
+   "newer": "feedback_statusline_frozen_1027_final",
+   "older": "feedback_statusline_frozen_1027",
+   "rank_newer": 4,
+   "rank_older": 3,
+   "newer_above": false
+  }
+ ],
+ "warm_ms": {
+  "median": 10.29,
+  "p95": 11.54,
+  "n": 60
+ },
+ "cold": {
+  "n": 6,
+  "load_ms_median": 2.6,
+  "first_search_ms_median": 17.8,
+  "rss_mb_median": 22.65,
+  "errors": []
+ },
+ "rss_mb": {
+  "before_load": 21.8,
+  "after_load": 21.8,
+  "after_searches": 24.4
+ },
+ "out_chars_median": 633.0,
+ "out_bytes_median": 957.5,
+ "rows": [
+  {
+   "qid": "h01",
+   "query": "cpu 한가할 때 재는 실측은 다른 작업 없이 하나씩 단독으로",
+   "gold": "feedback_idle_measure_solo_not_defer",
+   "gold_in_index": true,
+   "rank": 1,
+   "top5": [
+    "memory:feedback_idle_measure_solo_not_defer",
+    "hook:check-mcp-health",
+    "memory:feedback_user_word_is_absolute",
+    "memory:feedback_no_duplicate_function",
+    "script:ab-compare"
+   ],
+   "dup_in_top5": 0,
+   "out_chars": 572,
+   "out_bytes": 917,
+   "warm_ms_median": 11.42
+  },
+  {
+   "qid": "h02",
+   "query": "push 하기 전에 다른 PC 커밋 먼저 받아서 검토",
+   "gold": "feedback_pull_review_before_push",
+   "gold_in_index": true,
+   "rank": 1,
+   "top5": [
+    "memory:feedback_pull_review_before_push",
+    "memory:feedback_git_push_autonomous",
+    "memory:feedback_low_ram_conservative",
+    "memory:feedback_auto_pull_on_behind",
+    "hook:session-start-git-fetch"
+   ],
+   "dup_in_top5": 0,
+   "out_chars": 624,
+   "out_bytes": 910,
+   "warm_ms_median": 10.1
+  },
+  {
+   "qid": "h03",
+   "query": "보고서 커밋할 때 원장 state.json 같이 넣어",
+   "gold": "feedback_report_commit_include_ledger",
+   "gold_in_index": true,
+   "rank": 1,
+   "top5": [
+    "memory:feedback_report_commit_include_ledger",
+    "script:ai-collab-report",
+    "memory:reference_aitokendash_collab",
+    "memory:feedback_install_guide_on_every_change",
+    "script:web-control"
+   ],
+   "dup_in_top5": 0,
+   "out_chars": 657,
+   "out_bytes": 934,
+   "warm_ms_median": 10.3
+  },
+  {
+   "qid": "h04",
+   "query": "stash pop 했더니 예전 변경이 들어왔다",
+   "gold": "feedback_stash_push_pop_trap",
+   "gold_in_index": true,
+   "rank": 1,
+   "top5": [
+    "memory:feedback_stash_push_pop_trap",
+    "script:test-phase1-vertical-poc",
+    "hook:session-start-git-fetch",
+    "memory:feedback_template_kit_principle",
+    "memory:feedback_auto_pull_on_behind"
+   ],
+   "dup_in_top5": 0,
+   "out_chars": 614,
+   "out_bytes": 874,
+   "warm_ms_median": 9.41
+  },
+  {
+   "qid": "h05",
+   "query": "관리자 권한 작업을 사용자한테 떠넘기지 마",
+   "gold": "feedback_no_admin_handoff",
+   "gold_in_index": true,
+   "rank": 1,
+   "top5": [
+    "memory:feedback_no_admin_handoff",
+    "memory:feedback_run_before_handing_commands",
+    "memory:MEMORY",
+    "script:own-cleanup",
+    "memory:feedback_statusline_problems_fix_first"
+   ],
+   "dup_in_top5": 0,
+   "out_chars": 656,
+   "out_bytes": 1087,
+   "warm_ms_median": 11.54
+  },
+  {
+   "qid": "h06",
+   "query": "상태줄 이제 그만 고치고 동결 유지",
+   "gold": "feedback_statusline_frozen_1027_final",
+   "gold_in_index": true,
+   "rank": 4,
+   "top5": [
+    "memory:project_mods_local_llm_line_allowed",
+    "memory:feedback_statusline_problems_fix_first",
+    "memory:feedback_statusline_frozen_1027",
+    "memory:feedback_statusline_frozen_1027_final",
+    "memory:project_english_internal_rejected"
+   ],
+   "dup_in_top5": 0,
+   "out_chars": 740,
+   "out_bytes": 1080,
+   "warm_ms_median": 9.44
+  },
+  {
+   "qid": "h07",
+   "query": "rebase 충돌을 ours theirs 로 자동 해결하지 마",
+   "gold": "feedback_rebase_no_auto_ours",
+   "gold_in_index": true,
+   "rank": 1,
+   "top5": [
+    "memory:feedback_rebase_no_auto_ours",
+    "memory:feedback_git_push_autonomous",
+    "hook:session-start-git-fetch",
+    "memory:feedback_auto_pull_on_behind",
+    "memory:feedback_pull_review_before_push"
+   ],
+   "dup_in_top5": 0,
+   "out_chars": 614,
+   "out_bytes": 883,
+   "warm_ms_median": 10.99
+  },
+  {
+   "qid": "h08",
+   "query": "codex gemini 워커 켜기 전에 먼저 물어봐",
+   "gold": "feedback_workers_ask_first",
+   "gold_in_index": true,
+   "rank": 1,
+   "top5": [
+    "memory:feedback_workers_ask_first",
+    "memory:feedback_ask_questions_proactively",
+    "hook:check-workers",
+    "script:auto-dispatch",
+    "rule:artifact-freshness-check"
+   ],
+   "dup_in_top5": 0,
+   "out_chars": 495,
+   "out_bytes": 720,
+   "warm_ms_median": 9.22
+  },
+  {
+   "qid": "h09",
+   "query": "16GB 저사양 PC 무거운 작업은 하나씩 천천히",
+   "gold": "feedback_low_ram_conservative",
+   "gold_in_index": true,
+   "rank": 1,
+   "top5": [
+    "memory:feedback_low_ram_conservative",
+    "memory:user_work_pattern_2026_12",
+    "memory:feedback_idle_measure_solo_not_defer",
+    "script:detect-system",
+    "memory:feedback_no_admin_handoff"
+   ],
+   "dup_in_top5": 0,
+   "out_chars": 649,
+   "out_bytes": 1034,
+   "warm_ms_median": 10.41
+  },
+  {
+   "qid": "h10",
+   "query": "ChatGPT 보고할 때 증거를 미리 첨부해 재요청 줄이기",
+   "gold": "feedback_collab_report_evidence_upfront",
+   "gold_in_index": true,
+   "rank": 1,
+   "top5": [
+    "memory:feedback_collab_report_evidence_upfront",
+    "rule:complete-output",
+    "memory:feedback_run_before_handing_commands",
+    "memory:feedback_report_in_korean",
+    "script:final-verification"
+   ],
+   "dup_in_top5": 0,
+   "out_chars": 601,
+   "out_bytes": 985,
+   "warm_ms_median": 11.26
+  },
+  {
+   "qid": "h11",
+   "query": "대기 루프가 강제 종료되면 다시 켜",
+   "gold": "feedback_restart_wait_loop_after_reap",
+   "gold_in_index": true,
+   "rank": 1,
+   "top5": [
+    "memory:feedback_restart_wait_loop_after_reap",
+    "memory:feedback_low_ram_conservative",
+    "hook:detect-repeat-request",
+    "memory:feedback_natural_delete_approval",
+    "memory:feedback_measurement_two_deaths"
+   ],
+   "dup_in_top5": 0,
+   "out_chars": 642,
+   "out_bytes": 981,
+   "warm_ms_median": 9.34
+  },
+  {
+   "qid": "h12",
+   "query": "내부 영어 표준 지시는 적용하지 않음",
+   "gold": "project_english_internal_rejected",
+   "gold_in_index": true,
+   "rank": 1,
+   "top5": [
+    "memory:project_english_internal_rejected",
+    "script:hourglass-audit",
+    "memory:reference_mcp_timeout_compact",
+    "memory:feedback_approve_before_apply",
+    "memory:feedback_report_in_korean"
+   ],
+   "dup_in_top5": 0,
+   "out_chars": 667,
+   "out_bytes": 1106,
+   "warm_ms_median": 10.23
+  }
+ ]
+}
