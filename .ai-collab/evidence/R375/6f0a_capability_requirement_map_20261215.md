@@ -23,7 +23,7 @@
 - 충족 8 · 부분 2 · 미충족 4 (표 14행) → 이 기준은 매핑만으로 verified 아님 [확인]. (12-15 cbd4e280 지적: 종전 «충족 9» 는 합 15 로 표와 불일치 → 표 기준 8 로 정정)
 - 잔여 개발(최소): detect 결과에 state(available·unavailable·unknown·degraded)·observed_at · 원격 쓰기 축(조회만 · 쓰기 시도 X → 미관측 = unknown) · 사용자 허용 축(기존 approval/설정 읽기) · 사용자 설정 불일치 이유.
 
-## 보완 (같은 날 · 미커밋 작업본 → 다음 게이트 묶음)
+## 보완 (같은 날 · 커밋 c9f8ce17 · push 됨 · 게이트 25deba33 포함)
 - `vcs_capability.detect` 결과에 `observed_at` · 종류별 `caps[kind]` = {state: available·degraded·unavailable, reason, observed_at, local_read, remote_write: {unknown · 미관측 사유}, user_allowed: {allowed·denied · 근거}} · `setting_mismatch` = 사용자 설정 ORCH_VCS_EXPECT(있어야 할 종류)·ORCH_VCS_DENY(거부) 와 실제 불일치 이유 목록.
 - degraded = 시간 초과 뒤 재시도 성공(느림 ≠ 없음) · remote_write 는 원격 조회·쓰기를 하지 않으므로 항상 unknown(추측으로 available 표기 X) · 허용 축은 사용 가능 상태와 독립(거부해도 state 는 실제값 유지).
 - 시험 `test_r375_88_vcs_capability.py::test_6f0a_capability_state_axes_and_setting_mismatch` — HEAD 코드 FAIL · 수정 후 모듈 22 passed.

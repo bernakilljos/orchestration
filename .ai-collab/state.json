@@ -286,7 +286,8 @@
       "report_eps": [],
       "answered": {
         ".ai-collab/reviews/R375.md": "1d2f217dd56f8273c66d8e7ccf8fcee767254173"
-      }
+      },
+      "report_pushed_at": "2026-12-15T05:31:02+00:00"
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -720,7 +721,7 @@
     ".ai-collab/requests/R354.md": "ebe0383ff95063df29d6d936dc1825f71e17d656",
     ".ai-collab/reviews/R354.md": "a9d3eb202d2a3ae987ee97350da536bbd31675a2",
     ".ai-collab/requests/R375.md": "e7a7950cf47f6891267580489462382034da64c5",
-    ".ai-collab/reviews/R375.md": "1d2f217dd56f8273c66d8e7ccf8fcee767254173",
+    ".ai-collab/reviews/R375.md": "02c67a965536fd35bcb81ddbb1d15ae51c0b8427",
     ".ai-collab/requests/R369.md": "55db4644307af3e59a1d7c19f20792155db4c746",
     ".ai-collab/requests/R371.md": "cf6c4f46e214a966017941d88699c12ff01c1f06",
     ".ai-collab/requests/R366.md": "fe6c1303780d6f02ca226f78411025aa10ea91f3",
@@ -731,7 +732,7 @@
     ".ai-collab/reviews/R371.md": "1c8541f8fe3a2f958b54d1c1f7b8cde1902a00b4",
     ".ai-collab/reviews/R369.md": "c3fc0440f9f804d18e0a30f34098c14a1d2c3dbf"
   },
-  "last_poll_hit": "2026-12-15T05:19:12+00:00",
+  "last_poll_hit": "2026-12-15T06:25:53+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -2603,7 +2604,7 @@
   },
   "claims": {
     "R375@e94a469fed49cb54": "2026-12-06T15:10:17+00:00",
-    "R375@128b0e41e61f9feb": "2026-12-13T14:40:16+00:00",
+    "R375@128b0e41e61f9feb": "2026-12-15T05:37:58+00:00",
     "R375@4f1cfd1e128eb2d7": "2026-12-06T15:14:14+00:00",
     "R375@e48a23081b4c6394": "2026-12-06T15:14:29+00:00",
     "R375@6c231a9e41ec4e0b": "2026-12-06T15:51:05+00:00",
@@ -2622,7 +2623,7 @@
     "R375@0faec58ae2ba3de9": "2026-12-13T14:31:12+00:00",
     "R375@996f622c7f9e0b93": "2026-12-13T14:40:17+00:00",
     "R375@e8f4c5dad2d9126e": "2026-12-13T14:40:17+00:00",
-    "R375@7131114a780604fb": "2026-12-15T05:23:20+00:00",
+    "R375@7131114a780604fb": "2026-12-15T05:37:51+00:00",
     "R375@791cb1066702f602": "2026-12-14T15:15:54+00:00",
     "R375@fc9d6559024bb150": "2026-12-14T15:19:19+00:00"
   },
@@ -3629,8 +3630,8 @@
       },
       "쓰기경로전수_운영예산집계": {
         "state": "pending",
-        "evidence": "",
-        "at": "2026-12-06T13:34:31+00:00"
+        "evidence": "복합 기준 = 쓰기경로전수(verified 1fd907bf) + 운영예산유실중복순서집계(pending · 0f0b7422 판정 요청) · 두 하위가 끝나면 함께 판정",
+        "at": "2026-12-15T06:16:18+00:00"
       },
       "쓰기경로전수": {
         "state": "verified",
@@ -3639,8 +3640,8 @@
       },
       "운영예산유실중복순서집계": {
         "state": "pending",
-        "evidence": "572d86f6 partial: 실제 훅 운영 집계와 fixture 구분 · ordered 스풀 78~95% · drain 6.4~13.5초 · max 782ms 가 0.5초 예산 초과 → bounded_insert/spool 호출부 지연 원인 조사(순서·내구성 훼손 금지) · 전체 기준 승인 보류",
-        "at": "2026-12-14T00:26:37+00:00"
+        "evidence": "판정 요청 · 572d86f6 잔여(782ms 원인) 대응 0f0b7422(push 됨): 원인 분해 = DB busy 대기가 예산 소진 뒤 스풀 꼬리(fsync 13~20ms) → spool_tail_reserve 0.05초 · ordered max 782→517ms · contended 742→488 · 유실·중복·역전 0 · evidence/R375/476974b7_phase_breakdown_20261215.md · 게이트 25deba33 pass 트리 포함 · 한계: 함수 직접 호출·1회·운영 훅 집계 아님",
+        "at": "2026-12-15T06:16:08+00:00"
       },
       "접수commitACK분모": {
         "state": "verified",
@@ -3789,8 +3790,8 @@
       },
       "웹관제표시": {
         "state": "pending",
-        "evidence": "12-07 조사: 저장소 .claude/scripts·hooks 에서 '90차 웹 관제' 화면 코드(관제/web console/admission html) 0건 · git log --grep 90차 0건 → 표시 대상 화면 미확인 · 자원/대기 이유 원천은 repair_sandbox admission 기록에 있음",
-        "at": "2026-12-07T07:01:34+00:00"
+        "evidence": "판정 요청 · 90차 웹 관제(web-control.py db3a2099)에 현재 PC 실행 허용 단계·동시 수·작업당 비용·대기 이유(memory_admission 정본)·프로세스 수(_gate_conditions 재사용)·측정 시각 표시 추가 · 측정 실패 UNKNOWN · 시험 test_148979f9_resources_* (HEAD FAIL→pass · 파일 20 passed) · 다른 PC UNKNOWN · 커밋은 다음 게이트",
+        "at": "2026-12-15T06:18:33+00:00"
       }
     },
     "5e8dcebbe9ffdefe": {
@@ -3868,9 +3869,9 @@
         "at": "2026-12-13T14:40:16+00:00"
       },
       "목록밖후보_재탐색_판정대기조회지연": {
-        "state": "pending",
-        "evidence": "evidence/R375/cumulative_gate_audit_20261215.md 부록 C 1·5: runnable 12 밖 열린 21건(S 10) 미탐색 · dispatch_review_wait 2.3초/회 실측 · 수정은 판정 뒤",
-        "at": "2026-12-15T00:44:26+00:00"
+        "state": "verified",
+        "evidence": "INDEPENDENT-20261215-508b6a8d-CRITERIA (2800e217) 세부 기준 인정: 814b19a4 · test_r375_runnable_full_list_20261215 (13번째 선택·중복 거부·보류 만료 재발견) · request-ledger _review_commit_ts HEAD 캐시·test_r375_review_ts_cache_20261215 · 게이트 25deba33 · 개선후정체실측 별도 pending",
+        "at": "2026-12-15T05:37:58+00:00"
       }
     },
     "4f1cfd1e128eb2d7": {
@@ -3881,8 +3882,8 @@
       },
       "CPU_RAM_시간분해": {
         "state": "pending",
-        "evidence": "12-07 조사: 기존 계측 sessions.db(sessions·turns·tool_calls·hook_events)에 작업별 CPU·RAM 열 없음 · tool_calls 는 시각만(소요 시간 없음) → CPU/RAM 시간 분해 = 미측정 · 게이트만 memory_during(시작·최대·CPU 평균) 기록 보유 · 작업별 분해는 계측 추가 필요",
-        "at": "2026-12-07T07:44:52+00:00"
+        "evidence": "판정 요청 · 12-15 4f1c_24h_time_breakdown_20261215.md(c7dc7a93 push): 게이트 26회 585분·비통과 8회 246분(42%) · 훅 디스패처 3,556회 956초 · 상위 훅 시간 · 미측정 명시 = 개발·대기 시간·24h 토큰·게이트 밖 CPU/RAM (작업별 계측 없음)",
+        "at": "2026-12-15T06:16:38+00:00"
       },
       "통제된동일부하비교": {
         "state": "pending",
@@ -4051,8 +4052,8 @@
       },
       "설치롤백_격리": {
         "state": "pending",
-        "evidence": "검토 잔여 · 재부팅·네트워크 사용자 보류와 별개로 격리 설치/롤백 미실측",
-        "at": "2026-12-13T08:40:18+00:00"
+        "evidence": "2800e217 판정 반영: 격리 kit 병합/업데이트/복구 = 713 과 같은 증거로 partial 인정(5b3bc151_install_rollback_isolated_map_20261214.md blob 3f795683) · setup.bat 관리자 단계·Task Scheduler 실제 설치 검증 UNKNOWN = 사용자 범위 결정 또는 승인 범위 격리 증거 필요 · 같은 kit 시험 재실행 금지",
+        "at": "2026-12-15T06:16:37+00:00"
       },
       "idle장시간_큐회수상한": {
         "state": "pending",
@@ -4093,13 +4094,13 @@
       },
       "CLI종료원인_종료코드": {
         "state": "pending",
-        "evidence": "12-15 cli_sentinel: 추적 시 프로세스 핸들 보유 → 종료 감지 때 GetExitCodeProcess 로 exit_code·hex·의미·출처 기록(종료 원인 분류 end 와 별도) · 핸들 없음 = None+unknown 사유(추측 X) · 시험 exit7/kill(1)/핸들 없음 3건 HEAD FAIL·모듈 17 pass · 작업본(다음 게이트) · 실제 CLI 비정상 종료 실측은 강제 종료 금지 원칙상 자연 발생 때 기록",
-        "at": "2026-12-14T23:03:12+00:00"
+        "evidence": "판정 요청 · 작업본→커밋 c9f8ce17(push 됨): cli_sentinel GetExitCodeProcess exit_code·hex·의미·출처 · 핸들 없음=None+unknown · 시험 exit7/kill(1)/핸들 없음 3건(HEAD FAIL→pass) · 이후 게이트 25deba33 pass 트리 포함 · 실제 CLI 비정상 종료 실측은 자연 발생 때(강제 종료 금지)",
+        "at": "2026-12-15T06:15:18+00:00"
       },
       "비UTF8지시손실": {
         "state": "pending",
-        "evidence": "12-15 퍼징 NA-existing-bad8 현재 코드 재현 FAIL(원 바이트 보존 False) → auto-save-next-actions._decode 줄 단위(UTF-8→cp949→surrogateescape)·_durable_write surrogateescape·보류 파일 ASCII 이스케이프 · 재실행 NA-existing 5/5 PASS(bad8 원 바이트 보존 True) · 시험 test_02e1_undecodable_manual_line_bytes_preserved(HEAD FAIL·39 pass) · 작업본(다",
-        "at": "2026-12-14T23:00:01+00:00"
+        "evidence": "판정 요청 · 작업본→커밋 c9f8ce17(push 됨): auto-save-next-actions._decode 줄 단위(UTF-8→cp949→surrogateescape)·_durable_write surrogateescape · 퍼징 NA-existing 5/5(bad8 원 바이트 보존) · 시험 test_02e1_undecodable_manual_line_bytes_preserved(HEAD FAIL→pass) · 게이트 25deba33 pass 트리 포함",
+        "at": "2026-12-15T06:15:18+00:00"
       },
       "CLI다중PC": {
         "state": "external_blocked",
@@ -4212,8 +4213,8 @@
       },
       "capability상태_권한분리_구현시험매핑": {
         "state": "pending",
-        "evidence": "12-15 evidence/R375/6f0a_capability_requirement_map_20261215.md: vcs_capability 원문 14요구 매핑 · cbd4e280 지적 반영 집계 정정 충족 8·부분 2·미충족 4 · 보완 코드 c9f8ce17(상태 축·설정 불일치) test_r375_88_vcs_capability.py 22 passed(HEAD 역검증 FAIL 1) · 게이트 b1694ed7740a pass 2893 · 원격 쓰기 UNKNOWN 유지·사용자 승인과 분리 · 판정 요청",
-        "at": "2026-12-15T00:33:51+00:00"
+        "evidence": "판정 요청(«미커밋 보완은 push 후 검토» 조건 충족) · 보완 커밋 c9f8ce17 push 됨: detect caps[kind] state(available·degraded·unavailable)·observed_at·local_read·remote_write(unknown·미관측 사유)·user_allowed · setting_mismatch(ORCH_VCS_EXPECT·DENY) · test_6f0a_capability_state_axes_and_setting_mismatch HEAD FAIL→22 passed · 게이트",
+        "at": "2026-12-15T06:19:03+00:00"
       }
     },
     "a56dc4a293979aff": {
@@ -4306,8 +4307,8 @@
     "ce4fcf092c7f898a": {
       "동적병렬도_admission": {
         "state": "pending",
-        "evidence": "572d86f6 #12 partial: 직렬 공통 admission·_pytest_failures 미실행 시험 인정 · 잔여 = _gate_live_others 가 process_iter cmdline None·조회 예외를 continue/빈 문자열로 처리해 다른 gate 를 0 으로 오인 → 접근 불가 후보 UNKNOWN · 12-14 작업본: agent_counts CPU 축(cpu_cap · 미측정 UNKNOWN 보수) 게이트 중",
-        "at": "2026-12-14T00:26:35+00:00"
+        "evidence": "판정 요청 · 572d86f6-12 잔여 구현 db3a2099(12-14): _gate_live_others cmdline None·조회 예외 = UNKNOWN(1 · 대기) · 이름 읽힘+비python = 게이트 아님 · 시험 test_gate_parallel_r375::test_572d_12_unreadable_candidate_is_unknown_not_zero·test_735d_12_* · agent_counts CPU 축 cpu_cap(test_cpu_budget_invalid_load_is_unknown_fallback)",
+        "at": "2026-12-15T06:15:00+00:00"
       }
     },
     "8df4da0f136b7be5": {
@@ -4332,13 +4333,13 @@
       },
       "대상발견호환성dirty검사": {
         "state": "pending",
-        "evidence": "판정 요청 · 기존 인정 a69513a2 재사용 · merge-to-target.py 등록 대상(merge-targets.txt 4곳)·커밋 고정/옛 커밋 거부·대상/kit dirty 확인(2295~2327행) · 시험 test_r375_df85_propagate_discovery·test_r375_parallel_propagation::test_old_commit_after_new_is_refused·test_r375g::test_dirty_target_file_is_held_and_reported · 게이트 25deba33 pa",
-        "at": "2026-12-15T05:23:19+00:00"
+        "evidence": "INDEPENDENT-20261215-508b6a8d-CRITERIA (2800e217) 부분 인정(등록 대상 순회·옛 커밋 거부·target dirty) · 보완: kit git status 반환 코드 미확인(실패 빈 출력=clean 오해석)·df85 test_dryrun_compatibility_check 리터럴 True → 최소 보완 진행",
+        "at": "2026-12-15T05:37:51+00:00"
       },
       "dryrun전파": {
-        "state": "pending",
-        "evidence": "판정 요청 · merge-to-target 기본=미리보기(--apply 없을 때) · 시험 df85::TestDryRunDiffRollback 2건·parallel::test_dry_run_summary_is_wired·r375g::test_dry_run_creates_no_backup_dirs · 게이트 25deba33 pass · evidence/R375/external7_reclass_20261215.md",
-        "at": "2026-12-15T05:23:20+00:00"
+        "state": "verified",
+        "evidence": "INDEPENDENT-20261215-508b6a8d-CRITERIA (2800e217) 세부 기준 인정: merge-to-target 기본 apply=False·dryrun_diff_summary · parallel::test_dry_run_summary_is_wired_and_windows_safe · r375g::test_dry_run_creates_no_backup_dirs · 게이트 25deba33",
+        "at": "2026-12-15T05:37:50+00:00"
       },
       "설정적용실행검증": {
         "state": "external_blocked",
@@ -4346,9 +4347,9 @@
         "at": "2026-12-15T05:23:20+00:00"
       },
       "백업복구idempotence": {
-        "state": "pending",
-        "evidence": "판정 요청 · 백업 .claude/backups/kit-merge-<ts>·강제 원본 kit-force · 거래 원장 되돌림 · 시험 df85_txn_journal 6건(kill 후 정확 복구)·parallel::test_restart_after_kill_resumes_idempotently·r375g 백업 12건 · 실운영 같은 대상 동시 실행 건너뜀 로그 · 게이트 25deba33 pass · evidence/R375/external7_reclass_20261215.md",
-        "at": "2026-12-15T05:23:20+00:00"
+        "state": "verified",
+        "evidence": "INDEPENDENT-20261215-508b6a8d-CRITERIA (2800e217) 세부 기준 인정(kit 병합 전파 경로): _txn_restore/_txn_rollback/_merge_one · df85_txn_journal os._exit(9) 복구 · parallel restart_after_kill·network_failure 정확 되돌림 · 게이트 25deba33 · 관리자 설치/다른 PC 제외",
+        "at": "2026-12-15T05:37:51+00:00"
       }
     },
     "791cb1066702f602": {
@@ -5837,6 +5838,39 @@
         "at": "2026-12-06T11:23:53+00:00"
       },
       "at": "2026-12-15T05:23:21+00:00"
+    },
+    {
+      "key": "7131114a780604fb",
+      "rid": "R375",
+      "criterion": "dryrun전파",
+      "from": {
+        "state": "pending",
+        "evidence": "판정 요청 · merge-to-target 기본=미리보기(--apply 없을 때) · 시험 df85::TestDryRunDiffRollback 2건·parallel::test_dry_run_summary_is_wired·r375g::test_dry_run_creates_no_backup_dirs · 게이트 25deba33 pass · evidence/R375/external7_reclass_20261215.md",
+        "at": "2026-12-15T05:23:20+00:00"
+      },
+      "at": "2026-12-15T05:37:50+00:00"
+    },
+    {
+      "key": "7131114a780604fb",
+      "rid": "R375",
+      "criterion": "백업복구idempotence",
+      "from": {
+        "state": "pending",
+        "evidence": "판정 요청 · 백업 .claude/backups/kit-merge-<ts>·강제 원본 kit-force · 거래 원장 되돌림 · 시험 df85_txn_journal 6건(kill 후 정확 복구)·parallel::test_restart_after_kill_resumes_idempotently·r375g 백업 12건 · 실운영 같은 대상 동시 실행 건너뜀 로그 · 게이트 25deba33 pass · evidence/R375/external7_reclass_20261215.md",
+        "at": "2026-12-15T05:23:20+00:00"
+      },
+      "at": "2026-12-15T05:37:51+00:00"
+    },
+    {
+      "key": "128b0e41e61f9feb",
+      "rid": "R375",
+      "criterion": "목록밖후보_재탐색_판정대기조회지연",
+      "from": {
+        "state": "pending",
+        "evidence": "evidence/R375/cumulative_gate_audit_20261215.md 부록 C 1·5: runnable 12 밖 열린 21건(S 10) 미탐색 · dispatch_review_wait 2.3초/회 실측 · 수정은 판정 뒤",
+        "at": "2026-12-15T00:44:26+00:00"
+      },
+      "at": "2026-12-15T05:37:58+00:00"
     }
   ],
   "review_items_groups": {
@@ -6254,12 +6288,20 @@
       "text": "R375@996f622c7f9e0b93 (검토 N1) 기존 창 방지/프로세스 실행 wrapper/Hook/launcher/스케줄러/전파/캡처/MCP/statusline 및 Windows shell 호출 전수 분석. subprocess/Popen, os.system, s"
     },
     {
+      "id": "R375@7131114a780604fb",
+      "text": "R375@7131114a780604fb (검토 N3) 사용자 승인 범위인 공통 자동개발 설정 및 기존 kit 전파를 기존 등록 대상에 적용: 대상 발견→버전/호환성/dirty tree/충돌 검사→dry-run diff→기존 허용 전파→대상 수신 ACK→실제 설정 적용 "
+    },
+    {
       "id": "R375@d65df684fc4ad2fd",
       "text": "R375@d65df684fc4ad2fd (검토 N3) 실제 합격 시험: A 전체 회귀를 격리 실행하는 동안 독립 B의 실제 소스 변경+표적 시험 착수/완료 시각 기록; A 실패 시 B 독립 진행 및 A 의존 C 차단; A 시험 중 B 변경이 A 결과를 오염시키지 않음;"
     },
     {
       "id": "R375@144a24ccdb42cf92",
       "text": "R375@144a24ccdb42cf92 (검토 P1) cmd_report 원문 보존: own 필터가 빈 줄 및 생성 접두사와 같은 사용자 문장을 삭제하며 ## 제목 기반 분할은 사용자 작성 동일 제목/코드펜스 안 제목을 생성 절로 오인할 수 있음. 기존 생성 경계 식별"
+    },
+    {
+      "id": "R375@128b0e41e61f9feb",
+      "text": "R375@128b0e41e61f9feb (검토 N1) 기존 소스·원장·Hook·Skill·Agent·Loop·Scheduler·협업 요청/보고/검토 및 실제 실행 로그를 대조해 정체 원인을 전수 분석한다. 구현/시험 완료 미반영, 독립 승인 대기, 중복 지시/시험, 회"
     },
     {
       "id": "R375@5b3bc151e503fb60",
@@ -6282,16 +6324,8 @@
       "text": "R375@791cb1066702f602 (검토 N3) 기존 재시도/lock/lease 정책 재사용, 동일 실패 지문에 bounded retry/backoff/circuit breaker 및 사용자에게 한 번의 요약, 새로운 원인/상태 변화만 갱신. 정상 재시도 보존. "
     },
     {
-      "id": "R375@7131114a780604fb",
-      "text": "R375@7131114a780604fb (검토 N3) 사용자 승인 범위인 공통 자동개발 설정 및 기존 kit 전파를 기존 등록 대상에 적용: 대상 발견→버전/호환성/dirty tree/충돌 검사→dry-run diff→기존 허용 전파→대상 수신 ACK→실제 설정 적용 "
-    },
-    {
       "id": "R375@e8f4c5dad2d9126e",
       "text": "R375@e8f4c5dad2d9126e (검토 N3) 기존 표시 전수 목록/출처/조건/중복/비용 분석 후 90차 공통 상태 모델을 재사용. 기본 띠에는 현재 PC/프로젝트/실행 모드, 현재 요청 및 최신 리뷰 버전 ACK/미수신/구버전, 단계/차단/다음 행동, CPU/"
-    },
-    {
-      "id": "R375@128b0e41e61f9feb",
-      "text": "R375@128b0e41e61f9feb (검토 N1) 기존 소스·원장·Hook·Skill·Agent·Loop·Scheduler·협업 요청/보고/검토 및 실제 실행 로그를 대조해 정체 원인을 전수 분석한다. 구현/시험 완료 미반영, 독립 승인 대기, 중복 지시/시험, 회"
     },
     {
       "id": "R375@4f1cfd1e128eb2d7",
@@ -6386,8 +6420,8 @@
   },
   "acked": {
     ".ai-collab/reviews/R375.md": {
-      "blob": "1d2f217dd56f8273c66d8e7ccf8fcee767254173",
-      "at": "2026-12-15T05:28:08+00:00"
+      "blob": "02c67a965536fd35bcb81ddbb1d15ae51c0b8427",
+      "at": "2026-12-15T06:26:25+00:00"
     }
   }
 }

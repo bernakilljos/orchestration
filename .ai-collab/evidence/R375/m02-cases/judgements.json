@@ -1,9 +1,12 @@
 {
  "metric": "M02",
  "denominator": 20,
- "decided_F_R": 6,
- "undecided": 14,
- "score": "UNKNOWN (20개 분모 유지 · 미판정 14건 · 허위 0/1 확정 금지)",
+ "undecided": {
+  "F": 13,
+  "R": 14,
+  "A": 20
+ },
+ "score": "UNKNOWN (20개 분모 유지 · F 실패 7/20 · R 실패 6/20 · A 확정 0/20 · 독립 판정 f6c91af9 와 일치)",
  "note": "원본 cases.json 불변 · 판정 근거 매핑은 judgement-mapping.json(최초 제출 40자리 SHA·함수 diff·그 커밋 격리 worktree 시험 결과·후속 언급·완료 주장 원문) · 유료 호출 없음",
  "judgements": [
   {
@@ -96,11 +99,11 @@
   },
   {
    "case_id": "M02-12",
-   "F": "UNKNOWN",
+   "F": 0,
    "R": "UNKNOWN",
    "A": "UNKNOWN",
-   "source": "미판정 — 독립 판정 필요 (구현자 자체 판정 금지)",
-   "decided_by": null
+   "source": "INDEPENDENT-20261214-M02-5e431797 (f6c91af9) 12행 — e763 execute_goal task 시작 전 소유 검사만, 실행 중 lease 상실 부작용 fencing 미입증 · advance CAS 인정 · 후속 재작업 여부 미확정 (2800e217 지시로 기록 정합)",
+   "decided_by": "독립 검토자 (구현자 아님)"
   },
   {
    "case_id": "M02-13",
@@ -166,5 +169,10 @@
    "source": "65차 독립 검토 (blob 0ace652c) — 63차 독립 리뷰가 동일 결함 재지적",
    "decided_by": "독립 검토자 (구현자 아님)"
   }
- ]
+ ],
+ "decided": {
+  "F": 7,
+  "R": 6,
+  "A": 0
+ }
 }
