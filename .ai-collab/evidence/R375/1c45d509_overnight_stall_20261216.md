@@ -20,3 +20,9 @@
 
 ## 다음 (수정 아님 · 기존 key 범위 제안)
 - `request-ledger.independent_next` 가 PARTIAL 뒤 정지 판정에서 next-actions 실행 후보를 실제로 세는지 재현 시험 → 구멍이면 최소 보완(기존 함수 재사용)
+
+## 원인 2 판정 경로 실측 (12-16 · 코드 대조 [확인])
+- `request-ledger.py:2300` `mine` = 이 세션 요청 중 `GATE_PASS_STATUS` 밖(미완료)만 · 23:51 R902 는 PARTIAL 기록(verified) → mine 비어 있음
+- `request-ledger.py:2310` 게이트 백그라운드가 없으면 실행 후보 `run` 을 «열린 요청이 언급한 후보» 로만 걸러냄 · mine 이 비면 `run = []` → 후보가 있어도 안내 0 → Stop 허용
+- 설계 의도(같은 docstring «무관한 세션 강제 X») 와 «기다리는 동안 독립 작업 계속» 이 충돌하는 지점 · next-actions.md 수동 항목(R824 등)은 이 판정에 들어가지 않음
+- 최소 보완 후보(미적용 · 독립 판정 뒤): 이 세션이 next-actions 에 남긴 수동 항목이 있으면 mine 이 비어도 정지 안내 1회 (기존 _dev_backlog 재사용)
