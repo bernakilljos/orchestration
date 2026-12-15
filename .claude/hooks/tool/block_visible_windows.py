@@ -13,7 +13,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import subprocess
 
 from _common import Result, bash_read
 _S = r"[ \t\n\r\f\v]"
@@ -222,6 +221,7 @@ def _is_posix_abs(p: str) -> bool:
 
 def _posix_to_win(p: str) -> str:
     """/tmp/x 같은 Git Bash 경로 → Windows 경로 (cygpath · 드물다). 못 풀면 빈 문자열."""
+    import subprocess  # L6 12-15: 드문 경로에서만 적재 (매 Bash 호출 import 비용 제거)
     try:
         r = subprocess.run(["cygpath", "-m", p], capture_output=True, timeout=5, creationflags=_child_creationflags())
         return r.stdout.decode("utf-8", "replace").strip() if r.returncode == 0 else ""

@@ -3,7 +3,7 @@
 PreToolUse hook: log Bash commands to .claude/logs/bash_commands.log (append).
 """
 import json, os, sys
-from datetime import datetime
+import time
 
 def main():
     try:
@@ -17,7 +17,7 @@ def main():
     log_dir = os.path.join(project_dir, ".claude", "logs")
     os.makedirs(log_dir, exist_ok=True)
     path = os.path.join(log_dir, "bash_commands.log")
-    ts = datetime.now().isoformat(timespec="seconds")
+    ts = time.strftime("%Y-%m-%dT%H:%M:%S")
     with open(path, "a", encoding="utf-8") as f:
         f.write(f"{ts}\t{cmd}\t{desc}\n")
 

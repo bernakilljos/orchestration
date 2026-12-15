@@ -6,7 +6,6 @@ stdin 은 UTF-8 로 읽는다 (_common.py_stdin_text).
 """
 from __future__ import annotations
 
-import base64
 import binascii
 import json
 import re
@@ -63,6 +62,7 @@ def _ps_danger(cmd: str, depth: int = 0) -> bool:
         return True
     if depth < 3:
         for m in _PS_ENCODED.finditer(text):
+            import base64  # L6 12-15: 인코딩 명령이 있을 때만 적재 (매 Bash 호출 import 비용 제거)
             try:
                 decoded = base64.b64decode(m.group(1), validate=True).decode("utf-16-le")
             except (binascii.Error, UnicodeDecodeError, ValueError):

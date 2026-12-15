@@ -29,8 +29,23 @@ def _exc_only(e: BaseException) -> str:
 
 from _common import Result, append_text, bash_read, ensure_dir, load_script, project_guard, project_path
 
+
+class _LazyRe:
+    """L6 12-15: 모듈 전역 정규식 21개를 처음 쓸 때 컴파일 — 매 Bash 호출 import 때 전부 컴파일하던 비용(단독 13.9ms) 제거 ·
+    대부분 호출은 앞쪽 빠른 판정에서 끝나 일부만 쓴다. 속성은 컴파일된 Pattern 에 그대로 위임 (동작 동일)."""
+    __slots__ = ("_args", "_pat")
+
+    def __init__(self, *args):
+        self._args, self._pat = args, None
+
+    def __getattr__(self, name):
+        pat = self._pat
+        if pat is None:
+            pat = self._pat = re.compile(*self._args)
+        return getattr(pat, name)
+
 _S = r"[ \t\n\r\f\v]"
-_RISKWORD = re.compile(
+_RISKWORD = _LazyRe(
     r"drop|truncate|delete|rm" + _S + r"|git" + _S + r"+(push|reset|branch)|sudo|curl|wget|runas|chmod|batch|daily-limit|setx|"
     r"reg" + _S + r"+(add|delete)|alembic|systemctl|npm" + _S + r"+publish|docker" + _S + r"+push|gh" + _S + r"+release|terraform|"
     r"\biex\b|invoke-expression|set-executionpolicy|setenvironmentvariable|verb" + _S + r"+runas|"
@@ -185,7 +200,7 @@ _PY_BAD_NAMES = {"eval", "exec", "compile", "__import__", "getattr", "setattr", 
 _PY_BAD_ATTRS = {"os", "sys", "subprocess", "shutil", "importlib", "builtins", "ctypes", "posix", "nt", "pty", "socket",
                  "modules", "system", "popen", "startfile", "spawnl", "spawnv", "execv", "execl", "execvp", "execlp",
                  "run", "call", "check_call", "check_output", "Popen", "loader", "load_module", "exec_module"}
-_RX_GIT_HOOK_TEXT = re.compile(r"\.git[\\/]+hooks|hooksPath", re.I)
+_RX_GIT_HOOK_TEXT = _LazyRe(r"\.git[\\/]+hooks|hooksPath", re.I)
 
 
 def _py_data_only(src: str) -> bool:
@@ -215,10 +230,10 @@ def _py_data_only(src: str) -> bool:
     return True
 
 
-_RX_PY_HEREDOC = re.compile(
+_RX_PY_HEREDOC = _LazyRe(
     r"((?:^|(?<=[;&\n]))[ \t]*(?:py|python(?:3(?:\.\d+)?)?)(?:\.exe)?(?:[ \t]+(?:-X[ \t]+utf8|-Xutf8|-[uBIEs]))*"
     r"[ \t]+-(?:[ \t]+[^\n<>|;&`]*?)?[ \t]*<<-?[ \t]*(['\"])(\w+)\2([^\n]*))\n(.*?)\n(\3)(?=[ \t]*(?:\n|$))", re.S)
-_RX_OUT_TAIL = re.compile(r"\s*(?:2>&1)?\s*(?:\|\s*(?:tail|head)(?:\s+-n)?\s+-?\d+)?\s*")
+_RX_OUT_TAIL = _LazyRe(r"\s*(?:2>&1)?\s*(?:\|\s*(?:tail|head)(?:\s+-n)?\s+-?\d+)?\s*")
 
 
 def _neutralize_py_data_heredoc(cmd: str) -> str:
@@ -277,7 +292,7 @@ def _strip_inert_text(cmd: str, cwd: str = "") -> str:
 #   ① 첫 명령이 출력 전용(echo·printf·Write-Host·Write-Output) 또는 허용 목록 kit 스크립트(HEAD 와 같은 내용)
 #   ② 따옴표 밖에 파이프·리다이렉트·heredoc·명령 치환이 없음 ③ 따옴표 안에 명령 치환($( · `) 없음
 #   셸·인터프리터 래퍼(bash -c · eval · python -c · cmd /c · powershell -Command · xargs) 는 해당 없음 → 그대로 검사.
-_RX_QUOTED = re.compile(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"")
+_RX_QUOTED = _LazyRe(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"")
 _INERT_LEADERS = {"echo", "printf", "write-host", "write-output"}
 #: 인자를 파일에 글로만 적는 kit 스크립트 — 2026-11-15 (R256 · appr-04a492249c3f) request-ledger.py add·complete 추가
 #:   (cmd_add·cmd_complete 는 인자를 Ledger JSON·추적 기록에 문자열로만 저장 · subprocess·exec 없음 · HEAD 와 같은 내용일 때만)
@@ -286,7 +301,7 @@ _INERT_KIT_SCRIPTS = {("auto-save-next-actions.py", "manual-add"),
                       ("request-ledger.py", "add"), ("request-ledger.py", "complete"),
                       ("approval-gate.py", "withdraw"),
                       ("approval-gate.py", "detect")}   # R293 detect 는 문자열 판정·출력만 (실행·기록 X) — 인자의 위험 단어 = 언급
-_RX_PY = re.compile(r"^(?:py|python(?:3(?:\.\d+)?)?)(?:w)?(?:\.exe)?$", re.I)
+_RX_PY = _LazyRe(r"^(?:py|python(?:3(?:\.\d+)?)?)(?:w)?(?:\.exe)?$", re.I)
 
 
 def _mask_inert_quote(m):
@@ -388,7 +403,7 @@ def _inert_args_segment(seg: str, base: str = "") -> bool:
     return os.path.isabs(script) and os.path.isfile(script) and _kit_script_unchanged(script)
 
 
-_RX_SCRIPT = re.compile(r"""(?:"([^"]+\.(?:ps[dm]?1|py|sh|bat|cmd))"|'([^']+\.(?:ps[dm]?1|py|sh|bat|cmd))'|"""
+_RX_SCRIPT = _LazyRe(r"""(?:"([^"]+\.(?:ps[dm]?1|py|sh|bat|cmd))"|'([^']+\.(?:ps[dm]?1|py|sh|bat|cmd))'|"""
                         r"""([^\s"'`;|&<>()]+\.(?:ps[dm]?1|py|sh|bat|cmd)))(?![\w.])""", re.I)
 
 
@@ -396,7 +411,7 @@ class _ArtifactRefused(Exception):
     """스크립트 내용을 확정할 수 없는 명령 — 승인으로 풀지 않고 차단 (사유를 사용자에게 그대로 보인다)."""
 
 
-_RX_CHDIR = re.compile(r"(?:^|[;&|\n(]\s*)(?:cd|pushd|chdir|set-location|push-location|sl)\b|-workingdirectory\b", re.I)
+_RX_CHDIR = _LazyRe(r"(?:^|[;&|\n(]\s*)(?:cd|pushd|chdir|set-location|push-location|sl)\b|-workingdirectory\b", re.I)
 _ART_MAX_FILES = 20
 _ART_TIMEOUT_SEC = 2.5
 
@@ -450,11 +465,11 @@ def _artifacts(cmd: str, raw_cwd: str) -> dict:
 #: 2026-11-10 §75 — 실행하는 셸 스크립트의 «내용» 도 위험 판정 (종전엔 해시만 계산 · 명령줄이 `bash /abs/x.sh` 면
 #:   1차 필터에서 바로 통과 → 스크립트 안 `claude -p`·전역 명령 덮어쓰기가 승인 없이 실행된 사고).
 #:   .py 는 대상 아님 (시험 데이터 오탐 · 문자열 차단은 보안 근거 아님 — 알려진 한계) · $VAR 로 조립한 경로는 따라가지 못함.
-_RX_SHELL_SCRIPT = re.compile(r"""(?:"([^"]+\.(?:ps[dm]?1|sh|bash|bat|cmd))"|'([^']+\.(?:ps[dm]?1|sh|bash|bat|cmd))'|"""
+_RX_SHELL_SCRIPT = _LazyRe(r"""(?:"([^"]+\.(?:ps[dm]?1|sh|bash|bat|cmd))"|'([^']+\.(?:ps[dm]?1|sh|bash|bat|cmd))'|"""
                               # 02e1b556 (12-11 퍼징): 시작 경계가 없으면 공백 없는 긴 글의 모든 위치에서 끝까지 다시 훑어 길이의 제곱으로 느려졌다
                               #   (1.6만 자 3.3초 · 20만 자 약 8분 → 훅 시간 초과 = 검사 없이 실행) · 일치 결과는 같음 (왼쪽 우선이라 늘 글의 시작에서 일치)
                               r"""(?<![^\s"'`;|&<>()$])([^\s"'`;|&<>()$]+\.(?:ps[dm]?1|sh|bash|bat|cmd)))(?![\w.])""", re.I)
-_RX_CD_TARGET = re.compile(r"""(?:^|[;&|\n(]\s*)(?:cd|pushd|chdir|set-location|sl)\s+(?:"([^"]+)"|'([^']+)'|([^\s;&|)]+))""", re.I)
+_RX_CD_TARGET = _LazyRe(r"""(?:^|[;&|\n(]\s*)(?:cd|pushd|chdir|set-location|sl)\s+(?:"([^"]+)"|'([^']+)'|([^\s;&|)]+))""", re.I)
 _SCAN_MAX_BYTES = 512 * 1024
 _SCAN_DEPTH = 2
 #: 2026-11-11 §77 오탐: `rm -f x.sh` (스크립트 파일 삭제) 를 실행으로 보고 본문을 검사함.
@@ -464,7 +479,7 @@ _NON_EXEC_CMDS = {"rm", "del", "erase", "ls", "dir", "cat", "type", "head", "tai
                   "md5sum", "sha1sum", "sha256sum", "grep", "remove-item", "ri", "get-filehash", "get-item",
                   "test-path", "get-content", "gc"}
 _NON_EXEC_GIT = {"add", "rm", "diff", "log", "show", "status", "blame"}
-_RX_INDIRECT_EXEC = re.compile(r"\b(?:eval|source|xargs|iex|invoke-expression)\b|\$\(|`", re.I)
+_RX_INDIRECT_EXEC = _LazyRe(r"\b(?:eval|source|xargs|iex|invoke-expression)\b|\$\(|`", re.I)
 #: 2026-11-21 사이클 1080: `git diff -- x.bat | head -30` 의 x.bat 을 실행으로 보고 본문 setx 로 차단(사이클 1079 2회).
 #:   파이프 뒤 단계가 전부 출력만 거르는 명령이면 내용이 실행될 길이 없다 — sed(e 명령)·awk(system)·셸·xargs 는 제외.
 _PIPE_READ_ONLY = {"head", "tail", "grep", "egrep", "fgrep", "wc", "sort", "uniq", "cut", "less", "more", "nl"}
@@ -636,8 +651,8 @@ def _scan_scripts(raw_cmd: str, cmd: str, raw_cwd: str, detect) -> tuple:
     return None, hashes
 
 
-_RX_GIT_PUSH = re.compile(r"\bgit\b[^;&|\n]*\bpush\b", re.I)
-_RX_GIT_C = re.compile(r"\bgit\b(?:\s+-[^\s]+(?:\s+\S+)?)*?\s+(?:-C\b|--git-dir\b|--work-tree\b)", re.I)
+_RX_GIT_PUSH = _LazyRe(r"\bgit\b[^;&|\n]*\bpush\b", re.I)
+_RX_GIT_C = _LazyRe(r"\bgit\b(?:\s+-[^\s]+(?:\s+\S+)?)*?\s+(?:-C\b|--git-dir\b|--work-tree\b)", re.I)
 
 
 def _push_head(cmd: str, raw_cwd: str):
@@ -810,7 +825,7 @@ def _gate_log_dir(ctx):
 #             메시지·훅 피드백(isMeta)은 사용자 지시가 아니다. 위험 승인(/approve)·비밀 검사·필수 게이트는 이 판정과 무관하게 그대로.
 _INTENT_WORDS = {"push": re.compile(r"(git\s*push|push|푸시|푸쉬)", re.I),
                  "temp_delete": re.compile(r"(지워|지우|삭제|정리|청소|없애|clean\s*up|delete|remove)", re.I)}
-_INTENT_NEG = re.compile(r"(하지\s*마|하지\s*말|말고|금지|안\s*돼|안\s*된|보류|멈춰|중단|don'?t|do\s+not|never)", re.I)
+_INTENT_NEG = _LazyRe(r"(하지\s*마|하지\s*말|말고|금지|안\s*돼|안\s*된|보류|멈춰|중단|don'?t|do\s+not|never)", re.I)
 _INTENT_MAX_AGE = 1800
 
 
@@ -919,9 +934,9 @@ def _human_text(entry: dict) -> str:
     return re.sub(r"<pasted_content[^>]*>.*?</pasted_content[^>]*>", " ", c, flags=re.S)
 
 
-_CMD_TAGS = re.compile(r"<command-name>\s*(/\w+)\s*</command-name>.*?<command-args>(.*?)</command-args>", re.S)
+_CMD_TAGS = _LazyRe(r"<command-name>\s*(/\w+)\s*</command-name>.*?<command-args>(.*?)</command-args>", re.S)
 # 사람이 터미널에 친 슬래시 승인의 기록 꼴 — 내용 전체가 명령 태그 세 개뿐 (앞뒤에 다른 글이 붙으면 알림·붙여넣기이지 명령이 아니다)
-_SLASH_APPROVE = re.compile(r"\s*<command-name>/approve</command-name>\s*<command-message>approve</command-message>"
+_SLASH_APPROVE = _LazyRe(r"\s*<command-name>/approve</command-name>\s*<command-message>approve</command-message>"
                             r"\s*<command-args>([^<>]*)</command-args>\s*")
 
 
@@ -998,14 +1013,14 @@ def _ua():
 
 
 # 69차 P0: 행위 낱말 + 실행을 시키는 말(명령·요청·청유)이 같은 절에 있어야 지시 — 단순 언급·질문·서술은 아님
-_INTENT_ACT = re.compile(r"(해|하고|하자|해줘|해\s*주세요|해라|해요|하세요|하셈|진행|올려|올리고|지워|지우고|정리해|삭제해|비워|please|go\s+ahead|do\s+it|now)", re.I)
-_TEMP_WORDS = re.compile(r"(임시|temp|tmp|scratch|스크래치|시험\s*파일|테스트\s*파일)", re.I)
+_INTENT_ACT = _LazyRe(r"(해|하고|하자|해줘|해\s*주세요|해라|해요|하세요|하셈|진행|올려|올리고|지워|지우고|정리해|삭제해|비워|please|go\s+ahead|do\s+it|now)", re.I)
+_TEMP_WORDS = _LazyRe(r"(임시|temp|tmp|scratch|스크래치|시험\s*파일|테스트\s*파일)", re.I)
 
 
-_PATH_TOKEN = re.compile(r"(?:[A-Za-z]:[\\/]|/[A-Za-z]/|[~.]{0,2}[\\/])?[\w.-]+(?:[\\/][\w.~-]+)+[\\/]?")   # 73차 CI: 가운데 «~» (짧은 이름 RUNNER~1) 포함
+_PATH_TOKEN = _LazyRe(r"(?:[A-Za-z]:[\\/]|/[A-Za-z]/|[~.]{0,2}[\\/])?[\w.-]+(?:[\\/][\w.~-]+)+[\\/]?")   # 73차 CI: 가운데 «~» (짧은 이름 RUNNER~1) 포함
 
 
-_QUOTED = re.compile(r'"([^"\n]+)"|\'([^\'\n]+)\'|`([^`\n]+)`|「([^」\n]+)」|“([^”\n]+)”')
+_QUOTED = _LazyRe(r'"([^"\n]+)"|\'([^\'\n]+)\'|`([^`\n]+)`|「([^」\n]+)」|“([^”\n]+)”')
 
 
 def _said_paths(clause: str) -> list:
@@ -1032,7 +1047,7 @@ def _split_clauses(text: str) -> list:
     return [re.sub(r"\x00(\d+)\x00", lambda m: keep[int(m.group(1))], x).strip() for x in parts]
 
 
-_CUR_REPO = re.compile(r"(이\s*저장소|현재\s*저장소|지금\s*저장소|이\s*레포|현재\s*레포|this\s+repo|current\s+repo|여기)", re.I)
+_CUR_REPO = _LazyRe(r"(이\s*저장소|현재\s*저장소|지금\s*저장소|이\s*레포|현재\s*레포|this\s+repo|current\s+repo|여기)", re.I)
 
 
 def _norm_path(p: str) -> str:

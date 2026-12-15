@@ -644,6 +644,30 @@ def merge_settings(kit: dict, tgt: dict, report: list) -> dict:
             tmatchers.extend(split_out)
             th[ev] = [tm for tm in tmatchers if tm.get("hooks")]
     report.append(f"settings.hooks matcher 보강 {widened}")
+    # 2026-12-15 R375: SessionStart 는 matcher 가 '시작 방식'(startup·resume·clear·compact·fork) — 도구 이름이 아니다.
+    #   kit 이 설치·점검 훅을 'startup|resume|clear' 로 좁혔는데 대상의 matcher 없는 묶음(=전부)에 남아 있으면
+    #   compact 때마다 bash 27개가 동시에 떠 메모리 부족 시 fork 실패(Win32 299)가 났다 → kit 훅만 kit matcher 묶음으로 옮긴다.
+    #   대상이 직접 추가한 훅(kit 에 없는 것)과 이미 matcher 가 있는 묶음은 그대로 둔다.
+    narrowed = 0
+    ss = th.get("SessionStart") or []
+    moved = {}
+    for tm in ss:
+        if tm.get("matcher") or not tm.get("hooks"):
+            continue
+        keep = []
+        for h in tm["hooks"]:
+            want = kit_match.get(("SessionStart", hook_key(h.get("command", ""))))
+            if want:
+                moved.setdefault("|".join(want), []).append(h)
+                narrowed += 1
+            else:
+                keep.append(h)
+        tm["hooks"] = keep
+    for m, hooks in moved.items():
+        ss.append({"matcher": m, "hooks": hooks})
+    if moved:
+        th["SessionStart"] = [tm for tm in ss if tm.get("hooks")]
+    report.append(f"settings.hooks SessionStart 시작 방식 한정 {narrowed}")
     # permissions.allow 합집합
     ka = (kit.get("permissions") or {}).get("allow") or []
     perm = out.setdefault("permissions", {})
