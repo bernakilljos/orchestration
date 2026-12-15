@@ -2651,8 +2651,11 @@ def _targeted_then_full(cwd: Path, narrow: List[str], tests: List[str], timeout:
     if left <= 0:
         info["full_run"] = "생략 — 총 시간 예산 소진"   # R824: 소비자(preexisting 차단·단계 표)가 «생략» 으로 알아보게
         return f1, "[영향 시험 먼저] " + s1 + " · 총 시간 예산 소진 (전체 단계 미실행)", 3
+    t1 = _t.monotonic()
     f2, s2, rc2 = _pytest_failures(cwd, list(tests) + ["--ignore=" + t for t in narrow], left)
     info["full_run"] = "나머지 실행"
+    # R824 7ae0c284: 단계별 monotonic 시간 — 나머지 단계도 영향 단계와 같은 형식으로 기록 (종전 = 영향 단계만 sec)
+    res["rest_phase"] = {"summary": s2, "rc": rc2, "sec": round(_t.monotonic() - t1, 1)}
     rcs = [r for r in (rc1, rc2) if r != 5]
     rc = 5 if not rcs else (max(rcs) if any(r not in (0, 1) for r in rcs) else (1 if 1 in rcs else 0))
     return f1 | f2, f"[영향 시험 먼저] {s1} · [나머지 전체] {s2}", rc
@@ -3165,6 +3168,9 @@ def regression_stages(cwd: Path, res: Dict[str, Any]) -> List[Dict[str, Any]]:
     out[-1]["execution_sets"] = {"planned_nodes": None, "executed_nodes": nodes if (complete and nodes) else None,
                                  "reused_nodes": 0, "reuse_mode": "off",
                                  "phases": ["targeted", "rest"] if tf.get("full_run") == "나머지 실행" else (["targeted"] if tf else ["single"]),
+                                 # R824 7ae0c284: 단계별 monotonic 시간(초) — 기록 없는 단계는 None (미측정 ≠ 0)
+                                 "phase_sec": {"targeted": tf.get("sec"),
+                                               "rest": (res.get("rest_phase") or {}).get("sec") if isinstance(res.get("rest_phase"), dict) else None},
                                  "note": "P 미측정(수집 집합 기록 없음) · R=∅ (재사용 OFF) · 미완료 실행은 E 미측정"}
     return out
 

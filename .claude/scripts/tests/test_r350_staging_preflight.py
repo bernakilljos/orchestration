@@ -290,3 +290,15 @@ def test_r824_targeted_budget_exhausted_marks_full_run_skipped(tmp_path, monkeyp
     res = {}
     f, s, rc = iv._targeted_then_full(tmp_path, ["t/test_a.py"], ["t"], 0, res)
     assert rc == 3 and res["targeted_first"]["full_run"].startswith("생략")
+
+
+def test_r824_phase_sec_recorded_and_missing_is_none(tmp_path, monkeypatch):
+    """R824 7ae0c284: 단계별 시간 — 영향·나머지 둘 다 기록되면 숫자 · 나머지 기록 없으면 None (0 으로 지어내지 않음)."""
+    monkeypatch.setattr(iv, "_stage_rules", lambda: {"order": []})
+    base = {"status": "pass", "full": "전체", "tests": [], "tree": "ab" * 20, "new_failures": [], "perf": {},
+            "summary": "[영향 시험 먼저] 3 passed in 1s · [나머지 전체] 2 passed in 1s",
+            "targeted_first": {"tests": 1, "sec": 12.5, "full_run": "나머지 실행"}, "rest_phase": {"sec": 7.0, "rc": 0}}
+    es = iv.regression_stages(tmp_path, base)[-1]["execution_sets"]
+    assert es["phase_sec"] == {"targeted": 12.5, "rest": 7.0}
+    base2 = dict(base); base2.pop("rest_phase")
+    assert iv.regression_stages(tmp_path, base2)[-1]["execution_sets"]["phase_sec"]["rest"] is None
