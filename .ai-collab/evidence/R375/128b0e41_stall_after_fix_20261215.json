@@ -1,0 +1,77 @@
+{
+ "phases": [
+  {
+   "phase": "A: ~12-06",
+   "days": 4,
+   "closed": 6,
+   "criteria_verified": 34,
+   "reviews": 100,
+   "reports": 102,
+   "turnaround_median_min": 65,
+   "turnaround_n": 100,
+   "review_wait_median_min": 36,
+   "review_wait_n": 102
+  },
+  {
+   "phase": "B: 12-07~12-11",
+   "days": 5,
+   "closed": 26,
+   "criteria_verified": 34,
+   "reviews": 59,
+   "reports": 22,
+   "turnaround_median_min": 106,
+   "turnaround_n": 59,
+   "review_wait_median_min": 50,
+   "review_wait_n": 22
+  },
+  {
+   "phase": "C: 12-12~12-14",
+   "days": 3,
+   "closed": 17,
+   "criteria_verified": 62,
+   "reviews": 71,
+   "reports": 27,
+   "turnaround_median_min": 51,
+   "turnaround_n": 71,
+   "review_wait_median_min": 28,
+   "review_wait_n": 27
+  },
+  {
+   "phase": "D: 12-15",
+   "days": 1,
+   "closed": 1,
+   "criteria_verified": 8,
+   "reviews": 4,
+   "reports": 3,
+   "turnaround_median_min": 29,
+   "turnaround_n": 3,
+   "review_wait_median_min": 19,
+   "review_wait_n": 3
+  }
+ ],
+ "closed_by_day": {
+  "2026-12-01": 25,
+  "2026-12-02": 4,
+  "2026-12-04": 2,
+  "2026-12-06": 4,
+  "2026-12-07": 9,
+  "2026-12-08": 1,
+  "2026-12-10": 4,
+  "2026-12-11": 12,
+  "2026-12-12": 11,
+  "2026-12-13": 2,
+  "2026-12-14": 4,
+  "2026-12-15": 1
+ },
+ "verified_by_day": {
+  "2026-12-06": 34,
+  "2026-12-07": 20,
+  "2026-12-08": 3,
+  "2026-12-10": 4,
+  "2026-12-11": 7,
+  "2026-12-12": 20,
+  "2026-12-13": 26,
+  "2026-12-14": 16,
+  "2026-12-15": 8
+ }
+}

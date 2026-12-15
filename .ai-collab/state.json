@@ -274,19 +274,16 @@
       "items_sig": "94f8ac673544"
     },
     "R375": {
-      "head_commit": "dafedea44e59c01fe45de3e3a381f8d69773599f",
-      "base_commit": "0f0b7422627fb2aaff27b1a206e97648b07acc4f",
-      "range_tip": "dafedea44e59c01fe45de3e3a381f8d69773599f",
+      "head_commit": "50c9f21612cc158a6468384fdb5c73d465239fa2",
+      "base_commit": "c9f8ce17c79770f2ae1e40d251c7824652ca995c",
+      "range_tip": "50c9f21612cc158a6468384fdb5c73d465239fa2",
       "status": "PARTIAL",
       "report": "reports/R375.md",
-      "reported_at": "2026-12-14T22:11:27+00:00",
+      "reported_at": "2026-12-15T00:31:23+00:00",
       "reviewed": false,
       "items_sig": "22c65a376014",
-      "report_blob": "1a986f73ce51e1ce9190705a8b07646b2727a9b8",
-      "report_eps": [],
-      "answered": {
-        ".ai-collab/reviews/R375.md": "c7f3f7b317e837d276dec59475c424c0a630c94b"
-      }
+      "report_blob": "ff48719e6ed468d5707a425139e6180201e69060",
+      "report_eps": []
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -696,7 +693,7 @@
       "status": "PARTIAL"
     }
   },
-  "last_head": "dafedea44e59c01fe45de3e3a381f8d69773599f",
+  "last_head": "50c9f21612cc158a6468384fdb5c73d465239fa2",
   "seen": {
     ".ai-collab/requests/R329.md": "02f50b98f2798e1038348bd6b6b8696a3c7c6f90",
     ".ai-collab/requests/R332.md": "37119dbcac04fc796584685ce8f8186ad5144911",
@@ -720,7 +717,7 @@
     ".ai-collab/requests/R354.md": "ebe0383ff95063df29d6d936dc1825f71e17d656",
     ".ai-collab/reviews/R354.md": "a9d3eb202d2a3ae987ee97350da536bbd31675a2",
     ".ai-collab/requests/R375.md": "e7a7950cf47f6891267580489462382034da64c5",
-    ".ai-collab/reviews/R375.md": "ece189c8870c6f89e7542b26117a1212a20e736a",
+    ".ai-collab/reviews/R375.md": "1011fb40207ce8ef70e11f02248d200025037db9",
     ".ai-collab/requests/R369.md": "55db4644307af3e59a1d7c19f20792155db4c746",
     ".ai-collab/requests/R371.md": "cf6c4f46e214a966017941d88699c12ff01c1f06",
     ".ai-collab/requests/R366.md": "fe6c1303780d6f02ca226f78411025aa10ea91f3",
@@ -731,7 +728,7 @@
     ".ai-collab/reviews/R371.md": "1c8541f8fe3a2f958b54d1c1f7b8cde1902a00b4",
     ".ai-collab/reviews/R369.md": "c3fc0440f9f804d18e0a30f34098c14a1d2c3dbf"
   },
-  "last_poll_hit": "2026-12-14T22:35:50+00:00",
+  "last_poll_hit": "2026-12-14T23:34:31+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -753,7 +750,7 @@
     "R351": "f8000065585ac4d6f6d5e2e8af0c3fa7e5ea5c83",
     "R353": "c839445a89b6943ee02158de3075848c1f6dd940",
     "R354": "be25922efa600c839e07676bd6e40396773dcd7b",
-    "R375": "dafedea44e59c01fe45de3e3a381f8d69773599f",
+    "R375": "50c9f21612cc158a6468384fdb5c73d465239fa2",
     "R369": "70c34eca48e5d80384a2434605540655da75f506",
     "R371": "70c34eca48e5d80384a2434605540655da75f506",
     "R366": "fadbd05b5186cc5274de92c867b7f61eae546623",
@@ -807,106 +804,106 @@
     },
     ".ai-collab/requests/R791.md": {
       "blob": "256afc7bdae875f1ffc2e667fd8b64f0530b50e2",
-      "at": "2026-12-14T17:58:36+00:00",
-      "n": 8,
+      "at": "2026-12-14T23:22:41+00:00",
+      "n": 9,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "0f0b7422627fb2aaff27b1a206e97648b07acc4f",
+      "wh": "c734235c50e184482b6d75022b75803fcb47444a",
       "sid": "c491599fa998"
     },
     ".ai-collab/requests/R792.md": {
       "blob": "cf3b823f530a55901642376a785e15fd886ab449",
-      "at": "2026-12-14T17:58:36+00:00",
-      "n": 8,
+      "at": "2026-12-14T23:22:41+00:00",
+      "n": 9,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "0f0b7422627fb2aaff27b1a206e97648b07acc4f",
+      "wh": "c734235c50e184482b6d75022b75803fcb47444a",
       "sid": "c491599fa998"
     },
     ".ai-collab/requests/R793.md": {
       "blob": "0ecce0aaa139d7b339e5fc64ddd14a663eb08f1c",
-      "at": "2026-12-14T17:58:36+00:00",
-      "n": 8,
+      "at": "2026-12-14T23:22:41+00:00",
+      "n": 9,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "0f0b7422627fb2aaff27b1a206e97648b07acc4f",
+      "wh": "c734235c50e184482b6d75022b75803fcb47444a",
       "sid": "c491599fa998"
     },
     ".ai-collab/requests/R794.md": {
       "blob": "f73cbeab4c4b832c4445600daf9fe80b3e3bade9",
-      "at": "2026-12-14T17:58:36+00:00",
-      "n": 8,
+      "at": "2026-12-14T23:22:41+00:00",
+      "n": 9,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "0f0b7422627fb2aaff27b1a206e97648b07acc4f",
+      "wh": "c734235c50e184482b6d75022b75803fcb47444a",
       "sid": "c491599fa998"
     },
     ".ai-collab/requests/R795.md": {
       "blob": "9b747351d1c4a9d817d0a349876ea144fb6b3334",
-      "at": "2026-12-14T17:58:36+00:00",
-      "n": 8,
+      "at": "2026-12-14T23:22:41+00:00",
+      "n": 9,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "0f0b7422627fb2aaff27b1a206e97648b07acc4f",
+      "wh": "c734235c50e184482b6d75022b75803fcb47444a",
       "sid": "c491599fa998"
     },
     ".ai-collab/requests/R796.md": {
       "blob": "9f458bf06b308fc87a71969f7593dc9bdea4e420",
-      "at": "2026-12-14T17:58:36+00:00",
-      "n": 8,
+      "at": "2026-12-14T23:22:41+00:00",
+      "n": 9,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "0f0b7422627fb2aaff27b1a206e97648b07acc4f",
+      "wh": "c734235c50e184482b6d75022b75803fcb47444a",
       "sid": "c491599fa998"
     },
     ".ai-collab/requests/R797.md": {
       "blob": "1819ec966ad14cdef03ec287726e03c37e1a6634",
-      "at": "2026-12-14T17:58:36+00:00",
-      "n": 8,
+      "at": "2026-12-14T23:22:41+00:00",
+      "n": 9,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "0f0b7422627fb2aaff27b1a206e97648b07acc4f",
+      "wh": "c734235c50e184482b6d75022b75803fcb47444a",
       "sid": "c491599fa998"
     },
     ".ai-collab/requests/R798.md": {
       "blob": "79c7a9845280ce0dd36ea0d7ec9147cd158d5ef3",
-      "at": "2026-12-14T17:58:36+00:00",
-      "n": 8,
+      "at": "2026-12-14T23:22:41+00:00",
+      "n": 9,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "0f0b7422627fb2aaff27b1a206e97648b07acc4f",
+      "wh": "c734235c50e184482b6d75022b75803fcb47444a",
       "sid": "c491599fa998"
     },
     ".ai-collab/requests/R799.md": {
       "blob": "774dcd82c08fe28927e05988e7ea5827113b78ca",
-      "at": "2026-12-14T17:58:36+00:00",
-      "n": 8,
+      "at": "2026-12-14T23:22:41+00:00",
+      "n": 9,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "0f0b7422627fb2aaff27b1a206e97648b07acc4f",
+      "wh": "c734235c50e184482b6d75022b75803fcb47444a",
       "sid": "c491599fa998"
     },
     ".ai-collab/requests/R800.md": {
       "blob": "c8761b5a2293267885426c70bc8ce86561b7e0f8",
-      "at": "2026-12-14T17:58:36+00:00",
-      "n": 8,
+      "at": "2026-12-14T23:22:41+00:00",
+      "n": 9,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "0f0b7422627fb2aaff27b1a206e97648b07acc4f",
+      "wh": "c734235c50e184482b6d75022b75803fcb47444a",
       "sid": "c491599fa998"
     },
     ".ai-collab/requests/R801.md": {
       "blob": "0be05fb6da5a7ec84302717a41065de0d26730cc",
-      "at": "2026-12-14T17:58:36+00:00",
-      "n": 8,
+      "at": "2026-12-14T23:22:41+00:00",
+      "n": 9,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "0f0b7422627fb2aaff27b1a206e97648b07acc4f",
+      "wh": "c734235c50e184482b6d75022b75803fcb47444a",
       "sid": "c491599fa998"
     },
     ".ai-collab/requests/R802.md": {
       "blob": "78cc21f37b3b9c4c4fa5c2c09cc8480626bcb107",
-      "at": "2026-12-14T17:58:36+00:00",
-      "n": 8,
+      "at": "2026-12-14T23:22:41+00:00",
+      "n": 9,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "0f0b7422627fb2aaff27b1a206e97648b07acc4f",
+      "wh": "c734235c50e184482b6d75022b75803fcb47444a",
       "sid": "c491599fa998"
     },
     ".ai-collab/requests/R803.md": {
       "blob": "4ad9c52e5e873e53dc9abd8cffa297d0157c9996",
-      "at": "2026-12-14T17:58:36+00:00",
-      "n": 8,
+      "at": "2026-12-14T23:22:41+00:00",
+      "n": 9,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "0f0b7422627fb2aaff27b1a206e97648b07acc4f",
+      "wh": "c734235c50e184482b6d75022b75803fcb47444a",
       "sid": "c491599fa998"
     }
   },
@@ -3852,8 +3849,8 @@
       },
       "개선후정체실측": {
         "state": "pending",
-        "evidence": "",
-        "at": "2026-12-13T14:40:17+00:00"
+        "evidence": "12-15 128b0e41_stall_after_fix_20261215.md + measure.py/.json: 종결/일 A(~12-06) 1.5 → B 5.2 → C 5.7 · 기준 verified/일 8.5→6.8→20.7 · 보고 커밋 102→22→27 · 검토→보고 중앙값 65→106→51→29분 · B 지연 증가 원인 미확인 · 판정 요청",
+        "at": "2026-12-14T23:25:44+00:00"
       },
       "정체분석_기아근거": {
         "state": "verified",
@@ -4125,8 +4122,8 @@
       },
       "환경의존성원장_전수": {
         "state": "pending",
-        "evidence": "12-13 a3137f0e_dependency_gap_20261213.md: 자체 GitHub 보존 목록 없음[확인] · 기존 스캔 Git/VCS 위주 · 외부 명령·AI 도구·DB 미스캔 후보 [추정] → 보존 목록 작성·스캔 확장 필요",
-        "at": "2026-12-13T14:57:35+00:00"
+        "evidence": "12-15 보완 스캔 578지점 + 기존 생성기 재사용 열 병합 a3137f0e_ext_ledger_20261215.json(호출자 258 확인·검증 ID 341 연결·대상 3분류) + 자체 GitHub 보존 목록 · 잔여 호출자 미확인 320·시험 없음 237 · 판정 요청",
+        "at": "2026-12-14T23:51:43+00:00"
       }
     },
     "52603ca445b6b8d1": {
@@ -4200,8 +4197,8 @@
       },
       "capability상태_권한분리_구현시험매핑": {
         "state": "pending",
-        "evidence": "12-15 evidence/R375/6f0a_capability_requirement_map_20261215.md: vcs_capability 원문 14요구 매핑 · 시험 21 passed · 충족 9·부분 2(관측시점·kind 분기)·미충족 4(degraded·원격쓰기 축·사용자 허용 축·사용자 설정 불일치) → 잔여 개발",
-        "at": "2026-12-14T22:47:59+00:00"
+        "evidence": "12-15 evidence/R375/6f0a_capability_requirement_map_20261215.md: vcs_capability 원문 14요구 매핑 · cbd4e280 지적 반영 집계 정정 충족 8·부분 2·미충족 4 · 보완 코드 c9f8ce17(상태 축·설정 불일치) test_r375_88_vcs_capability.py 22 passed(HEAD 역검증 FAIL 1) · 게이트 b1694ed7740a pass 2893 · 원격 쓰기 UNKNOWN 유지·사용자 승인과 분리 · 판정 요청",
+        "at": "2026-12-15T00:33:51+00:00"
       }
     },
     "a56dc4a293979aff": {
@@ -4246,8 +4243,8 @@
       },
       "PID소유권_CPU핸들commit시계열_계측부하": {
         "state": "pending",
-        "evidence": "",
-        "at": "2026-12-13T14:31:12+00:00"
+        "evidence": "12-15 단독 재측정(게이트 0·300초 30표본) 0faec58a_proc_timeseries_solo_20261215.json · 계측 부하 0.0326%·RSS 27MB · 소유권 PID+생성시각 · 12-14(게이트 동시) 대비 · 단 PC 다름(12/16코어) · commit 근사 · 판정 요청",
+        "at": "2026-12-14T23:45:22+00:00"
       }
     },
     "996f622c7f9e0b93": {
@@ -4258,8 +4255,8 @@
       },
       "간접호출_버전_자식상속_원문범위매핑": {
         "state": "pending",
-        "evidence": "12-13 996f622c_spawn_indirect_map_20261213.md: 호출 180+(근사) · 간접 20+ 는 child_creationflags(_common.py:118) 경유 동적 판정 · wrapper/Hook/launcher/scheduler/MCP 대조 · statusline·전파 세부 [미확인] → pending 유지",
-        "at": "2026-12-13T14:57:58+00:00"
+        "evidence": "12-15 996f622c_spawn_ast_map_20261215.md + .py/.json: AST 정확 집계 spawn 201(플래그 정본15·상수25·펼침40·없음121)·shell=True 6·start_new_session 6·DETACHED 0·버전분기 40 · wrapper 163·간접 호출 463 · 상속 조건(부모 콘솔 없을 때만 창) 체인 4 확인 · consoleless-spawn 운영 기록 0 · 셸 창 직접 대조(의도된 창만) · 범위 9분류 표 · 잔여: 2단계 wrapper·전파 사본 진입점·schtas",
+        "at": "2026-12-14T23:19:48+00:00"
       }
     },
     "e8f4c5dad2d9126e": {
@@ -6219,8 +6216,8 @@
   },
   "acked": {
     ".ai-collab/reviews/R375.md": {
-      "blob": "ece189c8870c6f89e7542b26117a1212a20e736a",
-      "at": "2026-12-14T22:36:31+00:00"
+      "blob": "1011fb40207ce8ef70e11f02248d200025037db9",
+      "at": "2026-12-14T23:35:11+00:00"
     }
   }
 }

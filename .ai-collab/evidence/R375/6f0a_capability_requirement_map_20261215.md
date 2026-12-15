@@ -20,7 +20,7 @@
 | 기존 공통 구조 우선·provider 분기 추가 없이 등록 | MARKERS 한 줄 추가 = 새 종류 :27 · 단 wc_identity·changes 는 kind 별 분기 | test_svn_only_identity_and_modified | **부분** |
 
 ## 판정 (정직 표기)
-- 충족 9 · 부분 2 · 미충족 4 → 이 기준은 매핑만으로 verified 아님 [확인].
+- 충족 8 · 부분 2 · 미충족 4 (표 14행) → 이 기준은 매핑만으로 verified 아님 [확인]. (12-15 cbd4e280 지적: 종전 «충족 9» 는 합 15 로 표와 불일치 → 표 기준 8 로 정정)
 - 잔여 개발(최소): detect 결과에 state(available·unavailable·unknown·degraded)·observed_at · 원격 쓰기 축(조회만 · 쓰기 시도 X → 미관측 = unknown) · 사용자 허용 축(기존 approval/설정 읽기) · 사용자 설정 불일치 이유.
 
 ## 보완 (같은 날 · 미커밋 작업본 → 다음 게이트 묶음)
