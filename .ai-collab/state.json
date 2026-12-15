@@ -732,7 +732,7 @@
     ".ai-collab/reviews/R371.md": "1c8541f8fe3a2f958b54d1c1f7b8cde1902a00b4",
     ".ai-collab/reviews/R369.md": "c3fc0440f9f804d18e0a30f34098c14a1d2c3dbf"
   },
-  "last_poll_hit": "2026-12-15T06:25:53+00:00",
+  "last_poll_hit": "2026-12-15T09:37:45+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -909,6 +909,15 @@
       "first": "2026-12-13T15:19:52+00:00",
       "wh": "814b19a4e3915b197976776e99637de30cfaa088",
       "sid": "2870c0a4a25c"
+    },
+    ".ai-collab/reviews/R375.md": {
+      "blob": "11868c851acc430e835cd3bb55f2768734712a9c",
+      "at": "2026-12-15T09:37:45+00:00",
+      "n": 0,
+      "first": "2026-12-15T09:37:45+00:00",
+      "wh": "ff2a1c94b7299495beba1cbcdb4eb82acbe64c98",
+      "sid": "2870c0a4a25c",
+      "frr": true
     }
   },
   "review_items_done": {
@@ -2595,12 +2604,17 @@
       "from": "R375@ce4fcf092c7f898a",
       "to": "R354#4",
       "reason": "공정성 슬롯 (일반 P0 연속 3회 뒤 가장 오래 기다린 후보)"
+    },
+    {
+      "at": "2026-12-15T09:32:42+00:00",
+      "from": "R354#4",
+      "to": "R375@0faec58ae2ba3de9",
+      "reason": "더 높은 우선순위 도착 (P0 < 이전 P1)"
     }
   ],
   "next_candidate": {
-    "id": "R354#4",
-    "since": "2026-12-15T03:27:42+00:00",
-    "fair": true
+    "id": "R375@0faec58ae2ba3de9",
+    "since": "2026-12-15T09:32:42+00:00"
   },
   "claims": {
     "R375@e94a469fed49cb54": "2026-12-06T15:10:17+00:00",
@@ -2613,7 +2627,7 @@
     "R375@148979f9252a0df7": "2026-12-07T06:57:51+00:00",
     "R375@d65df684fc4ad2fd": "2026-12-13T08:40:17+00:00",
     "R375@5b3bc151e503fb60": "2026-12-13T08:40:17+00:00",
-    "R375@02e1b556326e7d94": "2026-12-14T22:51:40+00:00",
+    "R375@02e1b556326e7d94": "2026-12-15T07:05:46+00:00",
     "R375@a3137f0ebcce1c25": "2026-12-13T08:40:18+00:00",
     "R375@52603ca445b6b8d1": "2026-12-13T11:53:02+00:00",
     "R375@8f39808fe09f628e": "2026-12-13T14:31:10+00:00",
@@ -2622,10 +2636,11 @@
     "R375@0c626a65ae75b2e9": "2026-12-14T08:11:05+00:00",
     "R375@0faec58ae2ba3de9": "2026-12-13T14:31:12+00:00",
     "R375@996f622c7f9e0b93": "2026-12-13T14:40:17+00:00",
-    "R375@e8f4c5dad2d9126e": "2026-12-13T14:40:17+00:00",
+    "R375@e8f4c5dad2d9126e": "2026-12-15T07:05:48+00:00",
     "R375@7131114a780604fb": "2026-12-15T05:37:51+00:00",
-    "R375@791cb1066702f602": "2026-12-14T15:15:54+00:00",
-    "R375@fc9d6559024bb150": "2026-12-14T15:19:19+00:00"
+    "R375@791cb1066702f602": "2026-12-15T07:05:47+00:00",
+    "R375@fc9d6559024bb150": "2026-12-14T15:19:19+00:00",
+    "R375@80c952b24a080a72": "2026-12-15T07:05:47+00:00"
   },
   "review_items_required": {
     "275c8bb57eebd91c": {
@@ -3860,8 +3875,8 @@
       },
       "개선후정체실측": {
         "state": "pending",
-        "evidence": "12-15 128b0e41_stall_after_fix_20261215.md + measure.py/.json: 종결/일 A(~12-06) 1.5 → B 5.2 → C 5.7 · 기준 verified/일 8.5→6.8→20.7 · 보고 커밋 102→22→27 · 검토→보고 중앙값 65→106→51→29분 · B 지연 증가 원인 미확인 · 판정 요청",
-        "at": "2026-12-14T23:25:44+00:00"
+        "evidence": "판정 요청 · 12-15 16시 재측정(같은 measure.py): D(12-15 하루 미완 · 814b19a4 13:30 포함) 종결 1·기준 verified 11·검토→보고 중앙 33분(n8)·보고→검토 19분(n9) — A 63/36 · B 106/50 · C 51/28 대비 최단 · 한계: D 는 반나절·표본 8~9·인과(어느 패치 효과인지) 미분리 · 게이트 중 개발 0 구간은 별도(stop_reentry 증거)",
+        "at": "2026-12-15T06:28:00+00:00"
       },
       "정체분석_기아근거": {
         "state": "verified",
@@ -4093,14 +4108,14 @@
         "at": "2026-12-14T22:51:40+00:00"
       },
       "CLI종료원인_종료코드": {
-        "state": "pending",
-        "evidence": "판정 요청 · 작업본→커밋 c9f8ce17(push 됨): cli_sentinel GetExitCodeProcess exit_code·hex·의미·출처 · 핸들 없음=None+unknown · 시험 exit7/kill(1)/핸들 없음 3건(HEAD FAIL→pass) · 이후 게이트 25deba33 pass 트리 포함 · 실제 CLI 비정상 종료 실측은 자연 발생 때(강제 종료 금지)",
-        "at": "2026-12-15T06:15:18+00:00"
+        "state": "verified",
+        "evidence": "원격 판정 83b7fe5a INDEPENDENT-20261215-1601-REMAINING-TRIAGE «CLI종료원인_종료코드 = verified (격리 실제 Windows 프로세스 종료코드 검증 범위)»",
+        "at": "2026-12-15T07:05:45+00:00"
       },
       "비UTF8지시손실": {
-        "state": "pending",
-        "evidence": "판정 요청 · 작업본→커밋 c9f8ce17(push 됨): auto-save-next-actions._decode 줄 단위(UTF-8→cp949→surrogateescape)·_durable_write surrogateescape · 퍼징 NA-existing 5/5(bad8 원 바이트 보존) · 시험 test_02e1_undecodable_manual_line_bytes_preserved(HEAD FAIL→pass) · 게이트 25deba33 pass 트리 포함",
-        "at": "2026-12-15T06:15:18+00:00"
+        "state": "verified",
+        "evidence": "원격 판정 83b7fe5a «비UTF8지시손실 = verified» (auto-save-next-actions _decode/_durable_write · test_02e1_undecodable_manual_line_bytes_preserved)",
+        "at": "2026-12-15T07:05:46+00:00"
       },
       "CLI다중PC": {
         "state": "external_blocked",
@@ -4282,9 +4297,10 @@
         "at": "2026-12-13T14:40:17+00:00"
       },
       "공통상태모델_기본띠": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-13T14:40:17+00:00"
+        "state": "user_accepted",
+        "evidence": "83b7fe5a USER-DECISION 2026-12-15 «e8f4 공통상태모델_기본띠 중 신규 기본 띠 및 사용자 미요청 신규 표시 범위: 결정: 범위 제외» · 공통 상태 모델·90차 웹 관제는 3fec/1489/d65d 범위에서 계속 · 상태줄 동결",
+        "at": "2026-12-15T07:05:48+00:00",
+        "decision": "83b7fe5a67d01a389c0548f487329b9ba46f9655"
       }
     },
     "f9a2bb9bac13e648": {
@@ -4323,6 +4339,11 @@
         "state": "pending",
         "evidence": "f6c91af9 INDEPENDENT-20261214-M02-5e431797 사례별 독립 중간 판정: F(첫 통과) 실패 7/20 · R(재작업 없음) 실패 6/20 · A(오판 없음) 확정 0/20 · 나머지 UNKNOWN · 이론 상한 80점(실측 아님) · case-links.py 는 시험 본문을 현재 worktree 에서 읽어 최초 nodeid 증거 단독 사용 불가 · 재작성·재시험 금지 · 독립 판정자 계속 대조",
         "at": "2026-12-14T00:57:05+00:00"
+      },
+      "M02비식별20개push": {
+        "state": "verified",
+        "evidence": "원격 판정 83b7fe5a «M02비식별20개push = verified (자료 20개 게시 기준만)» · 독립 채점·AI 행동 합격 아님",
+        "at": "2026-12-15T07:05:47+00:00"
       }
     },
     "7131114a780604fb": {
@@ -4364,19 +4385,19 @@
         "at": "2026-12-14T15:15:54+00:00"
       },
       "소유권확인정리": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-14T15:15:55+00:00"
+        "state": "verified",
+        "evidence": "원격 판정 83b7fe5a «소유권확인정리 = verified (격리 탐침 기록 정리 범위)» · 운영 타 프로세스 종료 허가 아님",
+        "at": "2026-12-15T07:05:47+00:00"
       },
       "요약1회": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-14T15:15:55+00:00"
+        "state": "verified",
+        "evidence": "원격 판정 83b7fe5a «요약1회 = verified (회로 상태 전이별 중복 억제)» · 상태줄 UI 변경 없음",
+        "at": "2026-12-15T07:05:46+00:00"
       },
       "PC별버전대조": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-14T15:15:55+00:00"
+        "state": "external_blocked",
+        "evidence": "다른 PC 실제 설치 버전·설정·호출 경로 실측 필요(강제 접근·기동 금지) · 현재 PC: 전파 4대상 508b6a8d/fed0bea7 ok·대상 디스패처 실행 확인(external7_reclass §3) · e48a2308·7131114a 수신ACK 와 같은 조건",
+        "at": "2026-12-15T06:30:55+00:00"
       }
     },
     "fc9d6559024bb150": {
@@ -4409,8 +4430,8 @@
     "8785569513028f8d": {
       "decisions_problem_solutions연결": {
         "state": "pending",
-        "evidence": "2334 부분 인정(구현/격리 시험 범위) · 실제 운영 연결·근거 신뢰성 차이 검증 잔여",
-        "at": "2026-12-14T15:19:32+00:00"
+        "evidence": "2334 부분 인정 유지 + 12-15 운영 실측(evidence/R375/gate_dev_reserve_20261215.md §7): inject_experience 운영 경로 problem_solutions 조회·등급 표기 확인 · DB 160건 중 노출 88 · 이 세션 관측 주입 전부 «근거 있는 후보 · 독립 승인 없음» · «검증완료» 재사용 0 → 운영 연결은 있으나 독립 승인 경험 실제 재사용 증거 없음(잔여)",
+        "at": "2026-12-15T07:07:53+00:00"
       },
       "구현전사례검색": {
         "state": "pending",
@@ -4507,23 +4528,23 @@
     "a60ef0ea20090044": {
       "AST의존성표적시험선택": {
         "state": "pending",
-        "evidence": "2337: 기존 영향 시험 선택/보수 게이트 경로 재사용 · 기준별 증거 미제출",
-        "at": "2026-12-14T15:19:44+00:00"
+        "evidence": "기준별 증거 연결(12-15): lib/independent_verifier.affected_tests:312 (AST 참조·이름 변형·호출자 2단계·공동 변경 이력) · hook 등록 관계 _hook_registrations:427 · 시험 test_impact_ast_r375(real_references·mentions_are_not_references·syntax_error_falls_back_to_text·registered_hook_with_direct_test_is_selected) · test_phase20_v10_sa",
+        "at": "2026-12-15T07:09:23+00:00"
       },
       "보수적검증유지": {
         "state": "pending",
-        "evidence": "2337: 기존 영향 시험 선택/보수 게이트 경로 재사용 · 기준별 증거 미제출",
-        "at": "2026-12-14T15:19:45+00:00"
+        "evidence": "기준별 증거 연결(12-15): 판단 불가·공통 모듈 = 전체 회귀 — _FANOUT_FULL:323(참조 8+)·계약 파일:324·_DEFECT_FULL:326(과거 결함 3+)·_TESTS_FULL:354(80+)·hook 직접 시험 없음:594·사용자 --full/REGRESSION_GATE_FULL:2998 · 시험 test_impact_selection_full_for_common_module_and_unknown·_full_when_second_hop_caller_is_common·_full_when_too_many_te",
+        "at": "2026-12-15T07:09:23+00:00"
       },
       "중복과정상재시도구분": {
         "state": "pending",
-        "evidence": "2337: 기존 영향 시험 선택/보수 게이트 경로 재사용 · 기준별 증거 미제출",
-        "at": "2026-12-14T15:19:46+00:00"
+        "evidence": "기준별 증거 연결(12-15): 기존 failure_circuit 분류(원격 판정 2284 «failure_circuit 분류/제한 재시도 및 호출 연결 인정» · 791c 실패원인구분 verified) 재사용 — 같은 지문 반복=차단·요약 1회 · TRANSIENT=정상 재시도 보존 · 시험 test_r375_791c_failure_circuit_20261214·_wired_20261214 (45 passed · 83b7fe5a 요약1회 verified 근거) · 새 구현 없음",
+        "at": "2026-12-15T07:09:23+00:00"
       },
       "M03_06동일조건비교": {
         "state": "pending",
-        "evidence": "2337: 기존 영향 시험 선택/보수 게이트 경로 재사용 · 기준별 증거 미제출",
-        "at": "2026-12-14T15:19:47+00:00"
+        "evidence": "동일 조건 비교 = 동일 부하 단독 측정 필요 · 회귀 게이트(일꾼 10) 중 측정 시 오염 → 게이트 종료 뒤 단독(8df4·80c9 M03 측정과 같은 묶음) · 재평가 조건: 게이트 결과 파일 생성",
+        "at": "2026-12-15T07:09:23+00:00"
       }
     },
     "ac9d67bcf87381fe": {
@@ -4585,8 +4606,8 @@
     "3fec674444664908": {
       "지시ID버전ACK실행검증연결": {
         "state": "pending",
-        "evidence": "2264: 90차 관제 기존 범위 연결 · 다른 PC 는 UNKNOWN",
-        "at": "2026-12-14T15:19:55+00:00"
+        "evidence": "기준별 연결(12-15): web-control._collab:161~182 — 요청 ID·상태·«최신 지시에 보고함/새 지시 있음 · 아직 보고 전/UNKNOWN»·보고 head (state.json + git HEAD blob 대조) · 화면 표 505줄 · 실행 검증 = 게이트 상태 구분(_gate_kind · d65d) 499줄 · 시험 test_r375_90_web_control_20261214 (21 passed · 게이트 afb576a7 묶음) · 다른 PC UNKNOWN",
+        "at": "2026-12-15T07:13:24+00:00"
       },
       "PC별AUTO_DEV자원추세": {
         "state": "pending",
@@ -4595,13 +4616,13 @@
       },
       "상태줄근거링크": {
         "state": "pending",
-        "evidence": "2264: 90차 관제 기존 범위 연결 · 다른 PC 는 UNKNOWN",
-        "at": "2026-12-14T15:19:57+00:00"
+        "evidence": "범위 확인 요청: 상태줄에 근거 링크를 넣는 것 = 상태줄 표시 변경 · 사용자 12-15 결정(83b7fe5a USER-DECISION «상태줄 동결 유지 · 기존 화면/표시/색/순서/동작 변경 금지») 과 충돌 → 같은 결정으로 범위 제외할지 또는 웹 관제의 근거 링크로 대체할지 판정 요청 (상태줄은 변경하지 않음)",
+        "at": "2026-12-15T07:13:28+00:00"
       },
       "미관측UNKNOWN": {
         "state": "pending",
-        "evidence": "2264: 90차 관제 기존 범위 연결 · 다른 PC 는 UNKNOWN",
-        "at": "2026-12-14T15:19:58+00:00"
+        "evidence": "기준별 연결(12-15): web-control 계약 15줄 «분모 확정 때만 % · 미측정은 UNKNOWN» · 자원 측정 실패 = UNKNOWN(239줄) · 재시작 구분 «미관측 (결과 기록에 근거 없음)»(146·499줄) · admission/procs 조회 실패 UNKNOWN(148979f9 시험 test_148979f9_resources_show_admission_reason_and_procs_unknown_on_failure)",
+        "at": "2026-12-15T07:13:28+00:00"
       }
     }
   },
@@ -5871,6 +5892,72 @@
         "at": "2026-12-15T00:44:26+00:00"
       },
       "at": "2026-12-15T05:37:58+00:00"
+    },
+    {
+      "key": "791cb1066702f602",
+      "rid": "R375",
+      "criterion": "PC별버전대조",
+      "from": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-14T15:15:55+00:00"
+      },
+      "at": "2026-12-15T06:30:55+00:00"
+    },
+    {
+      "key": "02e1b556326e7d94",
+      "rid": "R375",
+      "criterion": "CLI종료원인_종료코드",
+      "from": {
+        "state": "pending",
+        "evidence": "판정 요청 · 작업본→커밋 c9f8ce17(push 됨): cli_sentinel GetExitCodeProcess exit_code·hex·의미·출처 · 핸들 없음=None+unknown · 시험 exit7/kill(1)/핸들 없음 3건(HEAD FAIL→pass) · 이후 게이트 25deba33 pass 트리 포함 · 실제 CLI 비정상 종료 실측은 자연 발생 때(강제 종료 금지)",
+        "at": "2026-12-15T06:15:18+00:00"
+      },
+      "at": "2026-12-15T07:05:45+00:00"
+    },
+    {
+      "key": "02e1b556326e7d94",
+      "rid": "R375",
+      "criterion": "비UTF8지시손실",
+      "from": {
+        "state": "pending",
+        "evidence": "판정 요청 · 작업본→커밋 c9f8ce17(push 됨): auto-save-next-actions._decode 줄 단위(UTF-8→cp949→surrogateescape)·_durable_write surrogateescape · 퍼징 NA-existing 5/5(bad8 원 바이트 보존) · 시험 test_02e1_undecodable_manual_line_bytes_preserved(HEAD FAIL→pass) · 게이트 25deba33 pass 트리 포함",
+        "at": "2026-12-15T06:15:18+00:00"
+      },
+      "at": "2026-12-15T07:05:46+00:00"
+    },
+    {
+      "key": "791cb1066702f602",
+      "rid": "R375",
+      "criterion": "요약1회",
+      "from": {
+        "state": "pending",
+        "evidence": "판정 요청 · c7dc7a93 보고 제출: failure_circuit.note_failure 새 지문·차단 시작 때만 1줄·같은 원인 반복 None·회복 때 1줄(lib/failure_circuit.py:460-491) · 시험 test_statusline_git_dll_init_bounded_retry_circuit_and_single_summary · 791c 3파일 45 passed",
+        "at": "2026-12-15T06:30:52+00:00"
+      },
+      "at": "2026-12-15T07:05:46+00:00"
+    },
+    {
+      "key": "791cb1066702f602",
+      "rid": "R375",
+      "criterion": "소유권확인정리",
+      "from": {
+        "state": "pending",
+        "evidence": "판정 요청 · c7dc7a93 보고 제출: 탐침 토큰(run ID) 일치 때만 정리(_token_may_touch · fda036d1 ABA) · 모듈에 프로세스 종료 호출 0 · 시험 test_half_open_probe_has_single_owner_across_processes·test_stale_probe_success_does_not_delete_live_owner_state · 잔여(정직): lease 만료 뒤 같은 작업 중복 실행 자체는 가능(늦은 결과는 fencing 무시)",
+        "at": "2026-12-15T06:30:54+00:00"
+      },
+      "at": "2026-12-15T07:05:47+00:00"
+    },
+    {
+      "key": "e8f4c5dad2d9126e",
+      "rid": "R375",
+      "criterion": "공통상태모델_기본띠",
+      "from": {
+        "state": "pending",
+        "evidence": "12-15 15:4x 사용자 직접 결정(대화 원문): «사용자는 다음 상태줄 추가 표시를 요청하지 않았다 — PC·프로젝트·실행 모드·DEV/GATE·R375 진행률·ACK·CPU/RAM·다음 작업·별도 기본 띠» · 기존 StatusLine 동결 유지 · 신규·선택형 기본 띠 개발 안 함. 출처 역추적: 기본 띠 문구는 리뷰 b9dec505(12-04 16:02 «92차 사용자 승인» 절 3번)에서 처음 등장 · 같은 날 사용자 원문(orca.db conversations 12-03~04)은 «띠 한줄더 추가(프로젝트명)»·«띠 ",
+        "at": "2026-12-15T06:55:16+00:00"
+      },
+      "at": "2026-12-15T07:05:48+00:00"
     }
   ],
   "review_items_groups": {
@@ -6021,14 +6108,14 @@
       "at": "2026-12-06T14:13:25+00:00"
     }
   },
-  "p0_streak": 0,
+  "p0_streak": 1,
   "reservations": {
     "R375@0c0ed3991f93955d": "2026-12-07T03:16:18+00:00",
     "R375@ebd8c22f7646abc9": "2026-12-11T09:37:20+00:00",
     "R375@5b3bc151e503fb60": "2026-12-13T01:56:35+00:00",
-    "R375@0faec58ae2ba3de9": "2026-12-14T14:45:36+00:00",
     "R375@ce4fcf092c7f898a": "2026-12-14T20:48:42+00:00",
-    "R354#4": "2026-12-15T03:27:42+00:00"
+    "R354#4": "2026-12-15T03:27:42+00:00",
+    "R375@0faec58ae2ba3de9": "2026-12-15T09:32:42+00:00"
   },
   "review_approvals": [
     {
@@ -6232,10 +6319,6 @@
   ],
   "runnable": [
     {
-      "id": "R354#4",
-      "text": "R354#4 P1-3 남은 실질 문제 통합 처리 — 큐의 [claude] 항목 전부"
-    },
-    {
       "id": "R375@0faec58ae2ba3de9",
       "text": "R375@0faec58ae2ba3de9 (검토 N1) P0 launcher/VS Code 설정/Hook/MCP/Python/캡처/Git/회귀/statusline 실제 소스 및 호출 경로 분석. PID+생성시각+부모/자식+작업 소유권, CPU, working set/pr"
     },
@@ -6262,6 +6345,10 @@
     {
       "id": "R375@7ae27bbd7c3e42b0",
       "text": "R375@7ae27bbd7c3e42b0 (검토 P1) AI 행동 및 과거 실패 재현: 기존 실제 보고/사용자 요구에서 지시 누락, 하드코딩, 중복 Hook, 승인 오판, 허위 완료, 타 저장소 혼입, 새 리뷰 누락을 비식별 fixture로 재현. 기대 행동 사전 정의,"
+    },
+    {
+      "id": "R375@02e1b556326e7d94",
+      "text": "R375@02e1b556326e7d94 (검토 P2) 장애/퍼징: 격리 fixture에서 MCP timeout, 파일 잠금, 네트워크 단절 모의, 손상 JSON, 비정상 입력/길이/인코딩/경로, 중단 및 재시작. seed/재현 명령/실패 입력/복구 결과 보존, 실제 운"
     },
     {
       "id": "R375@8f39808fe09f628e",
@@ -6292,6 +6379,10 @@
       "text": "R375@7131114a780604fb (검토 N3) 사용자 승인 범위인 공통 자동개발 설정 및 기존 kit 전파를 기존 등록 대상에 적용: 대상 발견→버전/호환성/dirty tree/충돌 검사→dry-run diff→기존 허용 전파→대상 수신 ACK→실제 설정 적용 "
     },
     {
+      "id": "R375@e8f4c5dad2d9126e",
+      "text": "R375@e8f4c5dad2d9126e (검토 N3) 기존 표시 전수 목록/출처/조건/중복/비용 분석 후 90차 공통 상태 모델을 재사용. 기본 띠에는 현재 PC/프로젝트/실행 모드, 현재 요청 및 최신 리뷰 버전 ACK/미수신/구버전, 단계/차단/다음 행동, CPU/"
+    },
+    {
       "id": "R375@d65df684fc4ad2fd",
       "text": "R375@d65df684fc4ad2fd (검토 N3) 실제 합격 시험: A 전체 회귀를 격리 실행하는 동안 독립 B의 실제 소스 변경+표적 시험 착수/완료 시각 기록; A 실패 시 B 독립 진행 및 A 의존 C 차단; A 시험 중 B 변경이 A 결과를 오염시키지 않음;"
     },
@@ -6304,12 +6395,12 @@
       "text": "R375@128b0e41e61f9feb (검토 N1) 기존 소스·원장·Hook·Skill·Agent·Loop·Scheduler·협업 요청/보고/검토 및 실제 실행 로그를 대조해 정체 원인을 전수 분석한다. 구현/시험 완료 미반영, 독립 승인 대기, 중복 지시/시험, 회"
     },
     {
-      "id": "R375@5b3bc151e503fb60",
-      "text": "R375@5b3bc151e503fb60 (검토 P2) 장시간/배포: 승인된 자원 예산 내 반복 작업 및 idle/restart 시 RSS 추세, 열린 핸들/자식 프로세스/큐 증가와 정상 회수 측정. 실제 Windows 설치/업데이트/롤백은 격리 환경 우선, 운영 변경/"
+      "id": "R354#4",
+      "text": "R354#4 P1-3 남은 실질 문제 통합 처리 — 큐의 [claude] 항목 전부"
     },
     {
-      "id": "R375@02e1b556326e7d94",
-      "text": "R375@02e1b556326e7d94 (검토 P2) 장애/퍼징: 격리 fixture에서 MCP timeout, 파일 잠금, 네트워크 단절 모의, 손상 JSON, 비정상 입력/길이/인코딩/경로, 중단 및 재시작. seed/재현 명령/실패 입력/복구 결과 보존, 실제 운"
+      "id": "R375@5b3bc151e503fb60",
+      "text": "R375@5b3bc151e503fb60 (검토 P2) 장시간/배포: 승인된 자원 예산 내 반복 작업 및 idle/restart 시 RSS 추세, 열린 핸들/자식 프로세스/큐 증가와 정상 회수 측정. 실제 Windows 설치/업데이트/롤백은 격리 환경 우선, 운영 변경/"
     },
     {
       "id": "R375@fb767756261cadb9",
@@ -6318,14 +6409,6 @@
     {
       "id": "R375@7d59cb7bc38b715b",
       "text": "R375@7d59cb7bc38b715b (검토 N2) 공통 AUTO_DEV 정책 정본/버전/필수 capability/선택 확장/프로젝트 override를 기존 설정 구조로 관리. 실제 OS/설치 도구/프로젝트/가용 RAM/CPU/commit 기반 동적 선택 및 병렬도."
-    },
-    {
-      "id": "R375@791cb1066702f602",
-      "text": "R375@791cb1066702f602 (검토 N3) 기존 재시도/lock/lease 정책 재사용, 동일 실패 지문에 bounded retry/backoff/circuit breaker 및 사용자에게 한 번의 요약, 새로운 원인/상태 변화만 갱신. 정상 재시도 보존. "
-    },
-    {
-      "id": "R375@e8f4c5dad2d9126e",
-      "text": "R375@e8f4c5dad2d9126e (검토 N3) 기존 표시 전수 목록/출처/조건/중복/비용 분석 후 90차 공통 상태 모델을 재사용. 기본 띠에는 현재 PC/프로젝트/실행 모드, 현재 요청 및 최신 리뷰 버전 ACK/미수신/구버전, 단계/차단/다음 행동, CPU/"
     },
     {
       "id": "R375@4f1cfd1e128eb2d7",
