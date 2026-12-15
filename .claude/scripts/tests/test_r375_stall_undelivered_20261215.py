@@ -164,3 +164,18 @@ def test_all_held_tells_user_on_screen(tmp_path):
     g = _stop(tmp_path)
     assert g.returncode == 0 and "전부 보류" in g.stdout and "보류 1건" in g.stdout and "메모리 85%" in g.stdout
     assert json.loads(g.stdout.strip().splitlines()[-1])["systemMessage"]
+
+
+def test_1b3ee34c_backlog_read_failure_is_unknown_not_normal_wait(tmp_path):
+    """1b3ee34c-2·3: next-actions.md 읽기 실패(I/O) 를 «남은 개발 없음» 으로 보지 않음 → 화면 안내·반복 해제 기록이 UNKNOWN.
+    파일이 아예 없으면 종전처럼 «없음» (막지 않음 · 무한 반복 방지 유지)."""
+    _repo(tmp_path)
+    _prompt(tmp_path, "R9 남은 항목 수정해줘", SID)
+    _all_candidates_done(tmp_path)
+    na = tmp_path / ".claude" / "state" / "next-actions.md"
+    na.mkdir(parents=True)                      # 같은 경로가 폴더 = 읽기 실패 (OSError · 파일 없음 아님)
+    g = _stop(tmp_path)
+    assert g.returncode == 0 and "UNKNOWN" in g.stdout and "정상 대기 아님" in g.stdout
+    na.rmdir()                                  # 파일 없음 = 종전 «남은 것 없음» 안내
+    g = _stop(tmp_path)
+    assert g.returncode == 0 and "UNKNOWN" not in g.stdout and "남은 개발·미전달 문서 없음" in g.stdout

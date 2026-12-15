@@ -2239,13 +2239,23 @@ def _undelivered_work(st: dict) -> list:
     return sorted(out)
 
 
+_DEV_BACKLOG_UNKNOWN = False
+
+
 def _dev_backlog(limit: int = 4) -> list:
     """이 저장소 남은 개발 항목 — `.claude/state/next-actions.md` 에서 «미착수» 로 적힌 조각 (12-15 USER-URGENT 33097412).
     실측: 게이트 중 실행 후보 25건이 모두 보류되고 남은 개발(gitkit·FANOUT·스냅샷·7계층)은 어떤 후보 목록에도 없어
-    Stop 안내가 «보고 초안·증거 정리» 만 내놓음 → 개발 정체. 읽기 실패 = 빈 목록 (막지 않음)."""
+    Stop 안내가 «보고 초안·증거 정리» 만 내놓음 → 개발 정체. 파일 없음 = 빈 목록 · 읽기 실패 = 빈 목록 + _DEV_BACKLOG_UNKNOWN 표시
+    (1b3ee34c-2: I/O 실패를 «남은 개발 없음» 으로 보지 않음 → 반복 해제 기록이 UNKNOWN · 막지는 않음)."""
+    global _DEV_BACKLOG_UNKNOWN
+    _DEV_BACKLOG_UNKNOWN = False
+    f = ROOT / ".claude" / "state" / "next-actions.md"
     try:
-        txt = (ROOT / ".claude" / "state" / "next-actions.md").read_text(encoding="utf-8")
+        txt = f.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return []
     except OSError:
+        _DEV_BACKLOG_UNKNOWN = True
         return []
     out = []
     for ln in txt.splitlines():
@@ -2372,7 +2382,8 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
     undelivered = [] if run or not (gate_bg or mine) else _undelivered_work(st)
     if not run and not undelivered:
         if gate_bg or mine or own_open:
-            _all_held_notice(held, busy, "실행 가능한 후보·남은 개발·미전달 문서 없음")
+            _all_held_notice(held, busy, "남은 개발 목록 읽기 실패 — 남은 개발 여부 UNKNOWN (정상 대기 아님 · next-actions.md 확인)"
+                             if _DEV_BACKLOG_UNKNOWN else "실행 가능한 후보·남은 개발·미전달 문서 없음")
         return ""          # 남은 후보가 모두 실제 제약으로 보류·실행 중 + 미전달 작업 없음 = 기다려도 됨
     if undelivered:        # 파일 수정 시각을 진척 표식에 포함 — 실제로 고치면 진척 · 손 안 대고 반복하면 GATE_LOOP_MAX 로 멈춤 허용
         mark = _hl.sha256((mark + json.dumps(undelivered, ensure_ascii=False)).encode("utf-8")).hexdigest()[:16]
@@ -2386,7 +2397,7 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
             log.parent.mkdir(parents=True, exist_ok=True)
             with open(log, "a", encoding="utf-8") as _f:
                 _f.write(f"[{datetime.now().isoformat(timespec='seconds')}] 병렬 안내 반복 해제 · session={sid} · "
-                         f"{'미착수 종료 (남은 후보: ' + ', '.join(str(c['id']) for c in run[:4]) + ')' if run else '정상 대기 (미전달 문서만 · 게이트·승인 대기)'}\n")
+                         f"{'미착수 종료 (남은 후보: ' + ', '.join(str(c['id']) for c in run[:4]) + ')' if run else 'UNKNOWN (남은 개발 목록 읽기 실패 · 정상 대기 판정 근거 없음)' if _DEV_BACKLOG_UNKNOWN else '정상 대기 (미전달 문서만 · 게이트·승인 대기)'}\n")
         except OSError:
             pass
         _all_held_notice(held, busy, "같은 안내가 진척 없이 " + str(GATE_LOOP_MAX) + "회 반복돼 멈춤"

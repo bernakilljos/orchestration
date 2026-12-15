@@ -1129,7 +1129,8 @@ def test_r375_75_intent_clause_keeps_dots_commas_quotes(tmp_path):
             "top": os.path.normcase(str(ROOT)), "same_as_session": True}
     assert agd._intent_scope_ok("orchestration_v1 브랜치 release/1.2 push 해.", "push", push) is True
     assert agd._intent_scope_ok("이 저장소 push 해", "push", push) is True                       # 명시적 현재 저장소
-    assert agd._intent_scope_ok("push 해", "push", push) is False                               # 75차: 대상 없는 절 = 기존 정책
+    assert agd._intent_scope_ok("push 해", "push", push) is True                                # 백금루비(e7353c7c·35f5d452): 대상 생략 = 세션 저장소
+    assert agd._intent_scope_ok("INotification 저장소 push 해", "push", push) is False            # 다른 저장소 지목 = 거부 유지
     assert agd._intent_scope_ok("orchestration_v1 브랜치 release/1.3 push 해", "push", push) is False
     assert agd._intent_scope_ok("orchestration_v1 하고 AiTokenDash push 해", "push", push) is False
     assert agd._intent_scope_ok(f'"{ROOT}" push 해', "push", push) is True

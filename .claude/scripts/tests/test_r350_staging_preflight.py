@@ -251,3 +251,42 @@ def test_targeted_first_fails_fast_and_never_runs_tests_twice(tmp_path, monkeypa
     fake.fail = False
     f, s, rc = iv._targeted_then_full(tmp_path, ["t/test_a.py"], [".claude/scripts/tests"], 100, {})
     assert rc == 0 and len(calls) == 2 and calls[1] == [".claude/scripts/tests", "--ignore=t/test_a.py"]
+
+
+def test_r824_incomplete_run_stages_never_pass(tmp_path, monkeypatch):
+    """R824 db44e461 B: blocked(시간 초과·부분 실행)·inputs_changed 는 새 실패가 없어도 단계 통과 증거가 아님 → unmeasured."""
+    rules = {"order": ["core"], "core": ["approval"]}
+    monkeypatch.setattr(iv, "_stage_rules", lambda: rules)
+    t = tmp_path / "tests"
+    t.mkdir()
+    (t / "test_a.py").write_text("# approval gate\n", encoding="utf-8")
+    base = {"summary": "3 passed", "full": "전체", "tests": ["tests"], "tree": "ab" * 20, "new_failures": [], "perf": {}}
+    for st in ("blocked", "inputs_changed"):
+        s = {x["name"]: x for x in iv.regression_stages(tmp_path, {**base, "status": st})}
+        assert s["Core"]["status"] == "unmeasured" and "통과 증거 아님" in s["Core"]["detail"], st
+        assert s["Impact"]["status"] == "unmeasured" and s["Full"]["status"] == "fail", st
+    # 완료된 판정은 기존 계약 그대로 (pass·preexisting·regression 에서 새 실패 없는 단계 = pass)
+    for st in ("pass", "preexisting", "regression"):
+        s = {x["name"]: x["status"] for x in iv.regression_stages(tmp_path, {**base, "status": st})}
+        assert s["Core"] == "pass" and s["Impact"] == "pass", st
+
+
+def test_r824_execution_sets_record_e_and_empty_reuse(tmp_path, monkeypatch):
+    """R824 B·C: Full 단계에 실제 실행 E(요약 결과 수 합) · 재사용 R=0(OFF) · P 는 미측정(None) · 미완료는 E 미측정."""
+    monkeypatch.setattr(iv, "_stage_rules", lambda: {"order": []})
+    base = {"full": "전체", "tests": [], "tree": "ab" * 20, "new_failures": [], "perf": {},
+            "summary": "[영향 시험 먼저] 10 passed in 1s · [나머지 전체] 20 passed, 2 skipped in 5s",
+            "targeted_first": {"full_run": "나머지 실행"}}
+    es = iv.regression_stages(tmp_path, {**base, "status": "pass"})[-1]["execution_sets"]
+    assert es["executed_nodes"] == 32 and es["reused_nodes"] == 0 and es["planned_nodes"] is None
+    assert es["reuse_mode"] == "off" and es["phases"] == ["targeted", "rest"]
+    es2 = iv.regression_stages(tmp_path, {**base, "status": "blocked"})[-1]["execution_sets"]
+    assert es2["executed_nodes"] is None
+
+
+def test_r824_targeted_budget_exhausted_marks_full_run_skipped(tmp_path, monkeypatch):
+    """R824: 영향 시험 뒤 시간 예산 소진 → full_run 에 «생략» 기록 (preexisting 차단 소비자가 알아봄)."""
+    monkeypatch.setattr(iv, "_pytest_failures", lambda cwd, tests, timeout, nopyc=False: (set(), "1 passed", 0))
+    res = {}
+    f, s, rc = iv._targeted_then_full(tmp_path, ["t/test_a.py"], ["t"], 0, res)
+    assert rc == 3 and res["targeted_first"]["full_run"].startswith("생략")

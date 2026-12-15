@@ -2649,6 +2649,7 @@ def _targeted_then_full(cwd: Path, narrow: List[str], tests: List[str], timeout:
         return f1, "[영향 시험 먼저] " + s1, rc1
     left = int(deadline - _t.monotonic())
     if left <= 0:
+        info["full_run"] = "생략 — 총 시간 예산 소진"   # R824: 소비자(preexisting 차단·단계 표)가 «생략» 으로 알아보게
         return f1, "[영향 시험 먼저] " + s1 + " · 총 시간 예산 소진 (전체 단계 미실행)", 3
     f2, s2, rc2 = _pytest_failures(cwd, list(tests) + ["--ignore=" + t for t in narrow], left)
     info["full_run"] = "나머지 실행"
@@ -3121,6 +3122,9 @@ def regression_stages(cwd: Path, res: Dict[str, Any]) -> List[Dict[str, Any]]:
     out.append({"stage": 1, "name": "Preflight", "status": "fail" if pre_fail else "pass",
                 "detail": (res.get("reason") if pre_fail else f"문법·동반 파일 통과 · {deps} · commit {res.get('commit_memory_pct')}%")})
     ran = st not in ("syntax_error", "unverified", "incomplete_staging", "skip") and bool(res.get("summary"))
+    # R824 db44e461 B «부분 결과만으로 pass 금지»: 실행이 끝까지 간 판정(pass·preexisting·regression)만 «새 실패 없음 = pass» ·
+    #   blocked(시간 초과·부분 실행·근거 불완전)·inputs_changed 등은 실행된 시험이 있어도 그 단계 통과 증거가 아님 → unmeasured
+    complete = st in ("pass", "preexisting", "regression")
     files: List[Path] = []
     for t in res.get("tests") or []:
         q = Path(cwd) / t
@@ -3134,11 +3138,14 @@ def regression_stages(cwd: Path, res: Dict[str, Any]) -> List[Dict[str, Any]]:
     def stage_of(n: int, key: str, name: str) -> Dict[str, Any]:
         fl = by.get(key) or []
         bad = sorted({x for x in newf if any(f.endswith(x) for f in fl)})
-        status = "unmeasured" if not ran or not fl else ("fail" if bad else "pass")
-        return {"stage": n, "name": name, "status": status, "files": len(fl), "new_failures": bad[:10]}
+        status = "unmeasured" if not ran or not fl else ("fail" if bad else "pass" if complete else "unmeasured")
+        d = {"stage": n, "name": name, "status": status, "files": len(fl), "new_failures": bad[:10]}
+        if ran and fl and not bad and not complete:
+            d["detail"] = f"실행 미완료({st}) — 통과 증거 아님"
+        return d
     out.append(stage_of(2, "core", "Core"))
     out.append(stage_of(3, "extension", "Extension"))
-    out.append({"stage": 4, "name": "Impact", "status": "unmeasured" if not ran else ("fail" if newf else "pass"),
+    out.append({"stage": 4, "name": "Impact", "status": "unmeasured" if not ran else ("fail" if newf else "pass" if complete else "unmeasured"),
                 "detail": "전체 회귀에 포함" if res.get("full") else f"영향 선택 {len(files)}파일 · {'; '.join(res.get('why') or [])[:200]}"})
     out.append(stage_of(5, "integration", "Integration"))
     perf = res.get("perf") if isinstance(res.get("perf"), dict) else {}
@@ -3150,6 +3157,15 @@ def regression_stages(cwd: Path, res: Dict[str, Any]) -> List[Dict[str, Any]]:
                                                        else "pass" if st in ("pass", "preexisting") else "fail"),
                 "detail": (f"전체 회귀 · 트리 {str(res.get('tree') or '')[:12]} · 분류 안 된 시험 {len(by.get('') or [])}파일"
                            if res.get("full") else "영향 범위만 (전체 회귀 조건 아님)")})
+    # R824 db44e461 B·C: 계획 P · 실제 실행 E · 재사용 R — 재사용은 OFF(독립 승인 전)라 R=∅ · E = pytest 요약의 실제 결과 수(완료 판정만) ·
+    #   P(수집 nodeid 집합)는 기록 경로가 없어 미측정 (지어내지 않음 · 미측정 ≠ 통과)
+    summ = str(res.get("summary") or "")
+    nodes = sum(int(n) for n, _k in re.findall(r"(\d+) (passed|failed|errors?|skipped|xfailed|xpassed)\b", summ))
+    tf = res.get("targeted_first") if isinstance(res.get("targeted_first"), dict) else {}
+    out[-1]["execution_sets"] = {"planned_nodes": None, "executed_nodes": nodes if (complete and nodes) else None,
+                                 "reused_nodes": 0, "reuse_mode": "off",
+                                 "phases": ["targeted", "rest"] if tf.get("full_run") == "나머지 실행" else (["targeted"] if tf else ["single"]),
+                                 "note": "P 미측정(수집 집합 기록 없음) · R=∅ (재사용 OFF) · 미완료 실행은 E 미측정"}
     return out
 
 

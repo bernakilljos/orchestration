@@ -1083,7 +1083,11 @@ def _intent_scope_ok(clause: str, kind: str, info: dict) -> bool:
         name = (info.get("repo") or "").lower()
         named = bool(name) and re.search(r"(?<![\w.-])" + re.escape(name) + r"(?![\w.-])", low) is not None
         if same:
-            return bool(toks) or named or bool(_CUR_REPO.search(clause))
+            if toks or named or _CUR_REPO.search(clause):
+                return True
+            # 백금루비(e7353c7c·35f5d452): 대상 생략 «push해» = 세션 저장소로 확정 — 다른 저장소를 가리키는 말(«X 저장소/레포/repo»)이 없을 때만
+            other = re.findall(r"([\w.-]+)\s*(?:저장소|레포|repo)", clause, re.I)
+            return all(o.lower() in ("이", "현재", "지금", "this", "current", name) for o in other)
         # 2026-12-11: 세션 밖 저장소 = 그 저장소를 지시에 명시했을 때만 (경로·이름 · kit 이면 «kit/킷/키트» 도) — «이 저장소·여기» 는 X
         kit_word = bool(info.get("is_kit")) and re.search(r"(?<![\w.-])(?:kit|킷|키트)", low) is not None
         return bool(toks) or named or kit_word
