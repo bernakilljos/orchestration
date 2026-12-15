@@ -28,7 +28,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "훅 등록(settings.json)",
+    "refs": [
+     ".claude/settings.json"
+    ]
+   }
   },
   {
    "file": ".claude/hooks/auto-install-deps.sh",
@@ -43,7 +49,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "훅 등록(settings.json)",
+    "refs": [
+     ".claude/settings.json"
+    ]
+   }
   },
   {
    "file": ".claude/hooks/auto-install-deps.sh",
@@ -58,7 +70,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "훅 등록(settings.json)",
+    "refs": [
+     ".claude/settings.json"
+    ]
+   }
   },
   {
    "file": ".claude/hooks/auto-install-deps.sh",
@@ -73,7 +91,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "훅 등록(settings.json)",
+    "refs": [
+     ".claude/settings.json"
+    ]
+   }
   },
   {
    "file": ".claude/hooks/auto-install-deps.sh",
@@ -88,7 +112,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "훅 등록(settings.json)",
+    "refs": [
+     ".claude/settings.json"
+    ]
+   }
   },
   {
    "file": ".claude/hooks/auto-install-deps.sh",
@@ -103,7 +133,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "훅 등록(settings.json)",
+    "refs": [
+     ".claude/settings.json"
+    ]
+   }
   },
   {
    "file": ".claude/hooks/auto-install-deps.sh",
@@ -118,7 +154,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "훅 등록(settings.json)",
+    "refs": [
+     ".claude/settings.json"
+    ]
+   }
   },
   {
    "file": ".claude/hooks/auto-install-deps.sh",
@@ -133,7 +175,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "훅 등록(settings.json)",
+    "refs": [
+     ".claude/settings.json"
+    ]
+   }
   },
   {
    "file": ".claude/hooks/auto-register-scheduled-tasks.sh",
@@ -298,7 +346,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "훅 등록(settings.json)",
+    "refs": [
+     ".claude/settings.json"
+    ]
+   }
   },
   {
    "file": ".claude/hooks/lookup-history.sh",
@@ -315,7 +369,15 @@
     ".claude/scripts/tests/test_phase20_v10_safety.py::(파일 참조 · test_cleanup_keeps_unfinished_tasks_and_live_locks)",
     ".claude/scripts/tests/test_r375_83_experience.py::(파일 참조 · test_r375_83_evidence_rules)",
     ".claude/scripts/tests/test_r375_87_experience_trust.py::(파일 참조 · test_different_solution_does_not_inherit_verification)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/hooks/prompt/lookup_history.py",
+     ".claude/scripts/prompt-hooks-presets.json",
+     ".claude/scripts/retired-hooks.json"
+    ]
+   }
   },
   {
    "file": ".claude/hooks/lookup-history.sh",
@@ -332,7 +394,15 @@
     ".claude/scripts/tests/test_phase20_v10_safety.py::(파일 참조 · test_cleanup_keeps_unfinished_tasks_and_live_locks)",
     ".claude/scripts/tests/test_r375_83_experience.py::(파일 참조 · test_r375_83_evidence_rules)",
     ".claude/scripts/tests/test_r375_87_experience_trust.py::(파일 참조 · test_different_solution_does_not_inherit_verification)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/hooks/prompt/lookup_history.py",
+     ".claude/scripts/prompt-hooks-presets.json",
+     ".claude/scripts/retired-hooks.json"
+    ]
+   }
   },
   {
    "file": ".claude/hooks/post-impl-verify.sh",
@@ -349,7 +419,13 @@
     ".claude/scripts/tests/test_edit_syntax_feedback.py::(파일 참조 · test_python_syntax_error_reaches_claude)",
     ".claude/scripts/tests/test_phase17_ops_fixes.py::(파일 참조 · test_commit_memory_measures_real_machine)",
     ".claude/scripts/tests/test_r354_post_impl_scope.py::(파일 참조 · test_earlier_unpushed_commit_artifact_is_verified)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "훅 등록(settings.json)",
+    "refs": [
+     ".claude/settings.json"
+    ]
+   }
   },
   {
    "file": ".claude/hooks/post-impl-verify.sh",
@@ -366,7 +442,13 @@
     ".claude/scripts/tests/test_edit_syntax_feedback.py::(파일 참조 · test_python_syntax_error_reaches_claude)",
     ".claude/scripts/tests/test_phase17_ops_fixes.py::(파일 참조 · test_commit_memory_measures_real_machine)",
     ".claude/scripts/tests/test_r354_post_impl_scope.py::(파일 참조 · test_earlier_unpushed_commit_artifact_is_verified)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "훅 등록(settings.json)",
+    "refs": [
+     ".claude/settings.json"
+    ]
+   }
   },
   {
    "file": ".claude/hooks/prompt/inject_experience.py",
@@ -650,7 +732,15 @@
    "verify_id": [
     ".claude/scripts/tests/test_r337_delegation_hints.py::(파일 참조 · test_suggest_skills_no_delegation_hint_on_ordinary_sentences)",
     ".claude/scripts/tests/test_r348_same_cause.py::(파일 참조 · test_line_only_misses_sibling_and_caller)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/hooks/prompt/suggest_skills.py",
+     ".claude/scripts/prompt-hooks-presets.json",
+     ".claude/scripts/retired-hooks.json"
+    ]
+   }
   },
   {
    "file": ".claude/hooks/tool/approval_gate_detect.py",
@@ -747,7 +837,14 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/integrated-audit.py",
+     "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.json"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/adaptive-audit.py",
@@ -762,7 +859,14 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/integrated-audit.py",
+     "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.json"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/adaptive-audit.py",
@@ -777,7 +881,14 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/integrated-audit.py",
+     "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.json"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/adaptive-audit.py",
@@ -792,7 +903,14 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/integrated-audit.py",
+     "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.json"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/adaptive-measure.py",
@@ -807,7 +925,16 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/adaptive-audit.py",
+     ".claude/scripts/integrated-audit.py",
+     "docs/ADAPTIVE_ORCHESTRATION_AUDIT.json",
+     "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.json"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/adaptive-measure.py",
@@ -822,7 +949,16 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/adaptive-audit.py",
+     ".claude/scripts/integrated-audit.py",
+     "docs/ADAPTIVE_ORCHESTRATION_AUDIT.json",
+     "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.json"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/adaptive-measure.py",
@@ -837,7 +973,16 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/adaptive-audit.py",
+     ".claude/scripts/integrated-audit.py",
+     "docs/ADAPTIVE_ORCHESTRATION_AUDIT.json",
+     "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.json"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/adaptive-measure.py",
@@ -852,7 +997,16 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/adaptive-audit.py",
+     ".claude/scripts/integrated-audit.py",
+     "docs/ADAPTIVE_ORCHESTRATION_AUDIT.json",
+     "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.json"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/adaptive-schema-migrate.py",
@@ -868,7 +1022,16 @@
    "verify_id": [
     ".claude/scripts/tests/test_db_migration_r375.py::(파일 참조 · test_concurrent_first_open_of_old_db_never_fails)",
     ".claude/scripts/tests/test_r375_8785_judgment_learning_20261214.py::(파일 참조 · test_ddl_mirrors_real_schema_readonly)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/adaptive-audit.py",
+     ".claude/scripts/integrated-audit.py",
+     "docs/ADAPTIVE_ORCHESTRATION_AUDIT.json",
+     "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.json"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/adaptive-schema-migrate.py",
@@ -884,7 +1047,16 @@
    "verify_id": [
     ".claude/scripts/tests/test_db_migration_r375.py::test_nightly_runs_when_log_is_locked_and_never_erases_text_by_default",
     ".claude/scripts/tests/test_r375_8785_judgment_learning_20261214.py::(파일 참조 · test_ddl_mirrors_real_schema_readonly)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/adaptive-audit.py",
+     ".claude/scripts/integrated-audit.py",
+     "docs/ADAPTIVE_ORCHESTRATION_AUDIT.json",
+     "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.json"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/adaptive-schema-migrate.py",
@@ -900,7 +1072,16 @@
    "verify_id": [
     ".claude/scripts/tests/test_db_migration_r375.py::test_nightly_runs_when_log_is_locked_and_never_erases_text_by_default",
     ".claude/scripts/tests/test_r375_8785_judgment_learning_20261214.py::(파일 참조 · test_ddl_mirrors_real_schema_readonly)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/adaptive-audit.py",
+     ".claude/scripts/integrated-audit.py",
+     "docs/ADAPTIVE_ORCHESTRATION_AUDIT.json",
+     "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.json"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/aggregate-rule-adherence.py",
@@ -915,7 +1096,15 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/hooks/aggregate-rule-adherence.sh",
+     ".claude/hooks/prompt-dispatch.py",
+     ".claude/hooks/prompt/aggregate_rule_adherence.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/aggregate-rule-adherence.py",
@@ -930,7 +1119,15 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/hooks/aggregate-rule-adherence.sh",
+     ".claude/hooks/prompt-dispatch.py",
+     ".claude/hooks/prompt/aggregate_rule_adherence.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/aggregate-rule-adherence.py",
@@ -945,7 +1142,15 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/hooks/aggregate-rule-adherence.sh",
+     ".claude/hooks/prompt-dispatch.py",
+     ".claude/hooks/prompt/aggregate_rule_adherence.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/aggregate-rule-adherence.py",
@@ -960,7 +1165,15 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/hooks/aggregate-rule-adherence.sh",
+     ".claude/hooks/prompt-dispatch.py",
+     ".claude/hooks/prompt/aggregate_rule_adherence.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/aggregate-rule-adherence.py",
@@ -975,7 +1188,15 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/hooks/aggregate-rule-adherence.sh",
+     ".claude/hooks/prompt-dispatch.py",
+     ".claude/hooks/prompt/aggregate_rule_adherence.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/aggregate-rule-adherence.py",
@@ -990,7 +1211,15 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/hooks/aggregate-rule-adherence.sh",
+     ".claude/hooks/prompt-dispatch.py",
+     ".claude/hooks/prompt/aggregate_rule_adherence.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/aggregate-rule-adherence.py",
@@ -1005,7 +1234,15 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/hooks/aggregate-rule-adherence.sh",
+     ".claude/hooks/prompt-dispatch.py",
+     ".claude/hooks/prompt/aggregate_rule_adherence.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/anti-ping-pong.py",
@@ -1316,7 +1553,11 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "참조 없음(수동·고아)",
+    "refs": []
+   }
   },
   {
    "file": ".claude/scripts/audit-15-axes.py",
@@ -1331,7 +1572,11 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "참조 없음(수동·고아)",
+    "refs": []
+   }
   },
   {
    "file": ".claude/scripts/audit-15-axes.py",
@@ -1346,7 +1591,11 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "참조 없음(수동·고아)",
+    "refs": []
+   }
   },
   {
    "file": ".claude/scripts/audit_file_write.py",
@@ -1361,7 +1610,17 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     ".claude/scripts/tests/test_phase17_ops_fixes.py::(파일 참조 · test_commit_memory_measures_real_machine)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/hooks/enforce-file-naming.sh",
+     ".claude/hooks/tool/enforce_file_naming.py",
+     ".claude/scripts/lib/state_db.py",
+     ".claude/scripts/lib/vcs_capability.py",
+     ".claude/scripts/save_solution.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/auto-dispatch.py",
@@ -1457,7 +1716,15 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/inject-lecturer-intros.py",
+     ".claude/scripts/lib/builder_helpers.py",
+     ".claude/scripts/reorder-chapters.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/build-arch-lecture-doc.py",
@@ -1472,7 +1739,15 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/inject-lecturer-intros.py",
+     ".claude/scripts/lib/builder_helpers.py",
+     ".claude/scripts/reorder-chapters.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/build-arch-lecture-doc.py",
@@ -1487,7 +1762,15 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/inject-lecturer-intros.py",
+     ".claude/scripts/lib/builder_helpers.py",
+     ".claude/scripts/reorder-chapters.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/build-arch-lecture-doc.py",
@@ -1502,7 +1785,15 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/inject-lecturer-intros.py",
+     ".claude/scripts/lib/builder_helpers.py",
+     ".claude/scripts/reorder-chapters.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/build-arch-lecture-doc.py",
@@ -1517,7 +1808,15 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/inject-lecturer-intros.py",
+     ".claude/scripts/lib/builder_helpers.py",
+     ".claude/scripts/reorder-chapters.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/build-arch-lecture-doc.py",
@@ -1532,7 +1831,15 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/inject-lecturer-intros.py",
+     ".claude/scripts/lib/builder_helpers.py",
+     ".claude/scripts/reorder-chapters.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/build-arch-lecture-doc.py",
@@ -1547,7 +1854,15 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/inject-lecturer-intros.py",
+     ".claude/scripts/lib/builder_helpers.py",
+     ".claude/scripts/reorder-chapters.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/build-arch-lecture-doc.py",
@@ -1562,7 +1877,15 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/inject-lecturer-intros.py",
+     ".claude/scripts/lib/builder_helpers.py",
+     ".claude/scripts/reorder-chapters.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/build-arch-lecture-doc.py",
@@ -1577,7 +1900,15 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/inject-lecturer-intros.py",
+     ".claude/scripts/lib/builder_helpers.py",
+     ".claude/scripts/reorder-chapters.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/build-arch-lecture-doc.py",
@@ -1592,7 +1923,15 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/inject-lecturer-intros.py",
+     ".claude/scripts/lib/builder_helpers.py",
+     ".claude/scripts/reorder-chapters.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/build-arch-lecture-doc.py",
@@ -1607,7 +1946,15 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/inject-lecturer-intros.py",
+     ".claude/scripts/lib/builder_helpers.py",
+     ".claude/scripts/reorder-chapters.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/check-official-features.sh",
@@ -1652,7 +1999,14 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude-plugin/plugin.json",
+     ".claude/scripts/lib/real_repair_chain.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/claude-auto.bat",
@@ -1667,7 +2021,14 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude-plugin/plugin.json",
+     ".claude/scripts/lib/real_repair_chain.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/claude-auto.bat",
@@ -1682,7 +2043,14 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude-plugin/plugin.json",
+     ".claude/scripts/lib/real_repair_chain.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/cleanup-on-demand.sh",
@@ -1697,7 +2065,14 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "명령·스킬 문서(사용자 호출)",
+    "refs": [
+     ".claude/commands/cleanup.md",
+     "plugins/exec_orch/commands/cleanup.md"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/cleanup-pollution.sh",
@@ -1731,7 +2106,15 @@
     ".claude/scripts/tests/test_approval_gate_p0.py::(파일 참조 · test_previously_allowed_risk_now_blocked)",
     ".claude/scripts/tests/test_phase20_v10_safety.py::(파일 참조 · test_cleanup_keeps_unfinished_tasks_and_live_locks)",
     ".claude/scripts/tests/test_r337_delegation_hints.py::(파일 참조 · test_suggest_skills_no_delegation_hint_on_ordinary_sentences)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/codex-auto-global.bat",
+     ".claude/scripts/codex-auto.bat",
+     "codex-auto.bat"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/codex-a.bat",
@@ -1748,7 +2131,15 @@
     ".claude/scripts/tests/test_approval_gate_p0.py::(파일 참조 · test_previously_allowed_risk_now_blocked)",
     ".claude/scripts/tests/test_phase20_v10_safety.py::(파일 참조 · test_cleanup_keeps_unfinished_tasks_and_live_locks)",
     ".claude/scripts/tests/test_r337_delegation_hints.py::(파일 참조 · test_suggest_skills_no_delegation_hint_on_ordinary_sentences)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/codex-auto-global.bat",
+     ".claude/scripts/codex-auto.bat",
+     "codex-auto.bat"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/codex-a.bat",
@@ -1765,7 +2156,15 @@
     ".claude/scripts/tests/test_approval_gate_p0.py::(파일 참조 · test_previously_allowed_risk_now_blocked)",
     ".claude/scripts/tests/test_phase20_v10_safety.py::(파일 참조 · test_cleanup_keeps_unfinished_tasks_and_live_locks)",
     ".claude/scripts/tests/test_r337_delegation_hints.py::(파일 참조 · test_suggest_skills_no_delegation_hint_on_ordinary_sentences)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/codex-auto-global.bat",
+     ".claude/scripts/codex-auto.bat",
+     "codex-auto.bat"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/codex-a.bat",
@@ -1782,7 +2181,15 @@
     ".claude/scripts/tests/test_approval_gate_p0.py::(파일 참조 · test_previously_allowed_risk_now_blocked)",
     ".claude/scripts/tests/test_phase20_v10_safety.py::(파일 참조 · test_cleanup_keeps_unfinished_tasks_and_live_locks)",
     ".claude/scripts/tests/test_r337_delegation_hints.py::(파일 참조 · test_suggest_skills_no_delegation_hint_on_ordinary_sentences)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/codex-auto-global.bat",
+     ".claude/scripts/codex-auto.bat",
+     "codex-auto.bat"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/codex-auto-global.bat",
@@ -1797,7 +2204,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
    "verify_id": [
     ".claude/scripts/tests/test_phase20_v10_safety.py::(파일 참조 · test_cleanup_keeps_unfinished_tasks_and_live_locks)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "문서 언급만",
+    "refs": [
+     "guide.txt"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/codex-auto.bat",
@@ -1813,7 +2226,17 @@
    "verify_id": [
     ".claude/scripts/tests/test_phase20_v10_safety.py::(파일 참조 · test_cleanup_keeps_unfinished_tasks_and_live_locks)",
     ".claude/scripts/tests/test_r337_delegation_hints.py::(파일 참조 · test_suggest_skills_no_delegation_hint_on_ordinary_sentences)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude-plugin/plugin.json",
+     ".claude/scripts/codex-auto-global.bat",
+     ".claude/scripts/lib/independent_verifier.py",
+     ".claude/scripts/lib/worker_git.py",
+     ".claude/scripts/lib/worker_heartbeat.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/codex.bat",
@@ -1896,7 +2319,13 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/smoke-test.sh"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/cost-dashboard.py",
@@ -1911,7 +2340,13 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/smoke-test.sh"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/cost-dashboard.py",
@@ -1926,7 +2361,13 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/smoke-test.sh"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/dashboard.py",
@@ -1942,7 +2383,17 @@
    "verify_id": [
     ".claude/scripts/tests/test_phase19_ledger_goal_policy.py::(파일 참조 · test_chat_and_question_requests_not_promoted)",
     ".claude/scripts/tests/test_phase20_v10_safety.py::(파일 참조 · test_cleanup_keeps_unfinished_tasks_and_live_locks)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/hooks/detect-user-emotion.sh",
+     ".claude/hooks/prompt/detect_user_emotion.py",
+     ".claude/hooks/prompt/suggest_skills.py",
+     ".claude/hooks/suggest-skills.sh",
+     ".claude/scripts/classify-illustration-clip-v2.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/dashboard.py",
@@ -1958,7 +2409,17 @@
    "verify_id": [
     ".claude/scripts/tests/test_phase19_ledger_goal_policy.py::(파일 참조 · test_chat_and_question_requests_not_promoted)",
     ".claude/scripts/tests/test_phase20_v10_safety.py::(파일 참조 · test_cleanup_keeps_unfinished_tasks_and_live_locks)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/hooks/detect-user-emotion.sh",
+     ".claude/hooks/prompt/detect_user_emotion.py",
+     ".claude/hooks/prompt/suggest_skills.py",
+     ".claude/hooks/suggest-skills.sh",
+     ".claude/scripts/classify-illustration-clip-v2.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/deploy.bat",
@@ -1975,7 +2436,13 @@
     ".claude/scripts/tests/test_deploy_vscode_settings_autodev.py::(파일 참조 · test_deploy_vscode_settings_autodev)",
     ".claude/scripts/tests/test_hooks.py::(파일 참조 · test_emotion_keywords_trigger_commands)",
     ".claude/scripts/tests/test_korean_report_narration_20261214.py::(파일 참조 · test_case_a_english_narration_before_tool_then_korean_report)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/lib/independent_verifier.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/deploy.bat",
@@ -1992,7 +2459,13 @@
     ".claude/scripts/tests/test_deploy_vscode_settings_autodev.py::(파일 참조 · test_deploy_vscode_settings_autodev)",
     ".claude/scripts/tests/test_hooks.py::(파일 참조 · test_emotion_keywords_trigger_commands)",
     ".claude/scripts/tests/test_korean_report_narration_20261214.py::(파일 참조 · test_case_a_english_narration_before_tool_then_korean_report)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/lib/independent_verifier.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/design.bat",
@@ -2009,7 +2482,13 @@
     ".claude/scripts/tests/test_ai_registry_fit_r375.py::(파일 참조 · test_tier_priority_preserved_when_fits)",
     ".claude/scripts/tests/test_hooks.py::(파일 참조 · test_emotion_keywords_trigger_commands)",
     ".claude/scripts/tests/test_merge_pin_20261130.py::(파일 참조 · test_without_pin_owned_file_is_overwritten)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "문서 언급만",
+    "refs": [
+     "docs/FINAL_AUDIT_PLAN_2026-11-03.md"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/design.bat",
@@ -2026,7 +2505,13 @@
     ".claude/scripts/tests/test_ai_registry_fit_r375.py::(파일 참조 · test_tier_priority_preserved_when_fits)",
     ".claude/scripts/tests/test_hooks.py::(파일 참조 · test_emotion_keywords_trigger_commands)",
     ".claude/scripts/tests/test_merge_pin_20261130.py::(파일 참조 · test_without_pin_owned_file_is_overwritten)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "문서 언급만",
+    "refs": [
+     "docs/FINAL_AUDIT_PLAN_2026-11-03.md"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/design.bat",
@@ -2043,7 +2528,13 @@
     ".claude/scripts/tests/test_ai_registry_fit_r375.py::(파일 참조 · test_tier_priority_preserved_when_fits)",
     ".claude/scripts/tests/test_hooks.py::(파일 참조 · test_emotion_keywords_trigger_commands)",
     ".claude/scripts/tests/test_merge_pin_20261130.py::(파일 참조 · test_without_pin_owned_file_is_overwritten)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "문서 언급만",
+    "refs": [
+     "docs/FINAL_AUDIT_PLAN_2026-11-03.md"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/design.bat",
@@ -2060,7 +2551,13 @@
     ".claude/scripts/tests/test_ai_registry_fit_r375.py::(파일 참조 · test_tier_priority_preserved_when_fits)",
     ".claude/scripts/tests/test_hooks.py::(파일 참조 · test_emotion_keywords_trigger_commands)",
     ".claude/scripts/tests/test_merge_pin_20261130.py::(파일 참조 · test_without_pin_owned_file_is_overwritten)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "문서 언급만",
+    "refs": [
+     "docs/FINAL_AUDIT_PLAN_2026-11-03.md"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/detect-system.py",
@@ -2107,7 +2604,16 @@
    "verify_id": [
     ".claude/scripts/tests/test_r255_gate_hardening.py::(파일 참조 · test_plain_push_variants_need_no_approval)",
     ".claude/scripts/tests/test_r384_ledger_tidy.py::(파일 참조 · test_stale_approval_from_ended_session_deferred_not_completed)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/approval-gate.py",
+     ".claude/scripts/lib/state_db.py",
+     ".claude/scripts/request-ledger.py",
+     ".claude/scripts/test-state-db.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/expire-stale.py",
@@ -2123,7 +2629,16 @@
    "verify_id": [
     ".claude/scripts/tests/test_r255_gate_hardening.py::(파일 참조 · test_plain_push_variants_need_no_approval)",
     ".claude/scripts/tests/test_r384_ledger_tidy.py::(파일 참조 · test_stale_approval_from_ended_session_deferred_not_completed)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/approval-gate.py",
+     ".claude/scripts/lib/state_db.py",
+     ".claude/scripts/request-ledger.py",
+     ".claude/scripts/test-state-db.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/expire-stale.py",
@@ -2139,7 +2654,16 @@
    "verify_id": [
     ".claude/scripts/tests/test_r255_gate_hardening.py::(파일 참조 · test_plain_push_variants_need_no_approval)",
     ".claude/scripts/tests/test_r384_ledger_tidy.py::(파일 참조 · test_stale_approval_from_ended_session_deferred_not_completed)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/approval-gate.py",
+     ".claude/scripts/lib/state_db.py",
+     ".claude/scripts/request-ledger.py",
+     ".claude/scripts/test-state-db.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/external-trends-sync.sh",
@@ -2154,7 +2678,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/external-trends-sync.bat"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/external-trends-sync.sh",
@@ -2169,7 +2699,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/external-trends-sync.bat"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/external-trends-sync.sh",
@@ -2184,7 +2720,13 @@
    "alt": "shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/external-trends-sync.bat"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/external-watchdog-register.bat",
@@ -2229,7 +2771,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/external-watchdog-register.bat"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/external-watchdog.py",
@@ -2274,7 +2822,11 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "참조 없음(수동·고아)",
+    "refs": []
+   }
   },
   {
    "file": ".claude/scripts/final-verification.py",
@@ -2289,7 +2841,11 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "참조 없음(수동·고아)",
+    "refs": []
+   }
   },
   {
    "file": ".claude/scripts/final-verification.py",
@@ -2304,7 +2860,11 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "참조 없음(수동·고아)",
+    "refs": []
+   }
   },
   {
    "file": ".claude/scripts/gemini-a.bat",
@@ -2319,7 +2879,16 @@
    "alt": "which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11)",
    "verify_id": [
     ".claude/scripts/tests/test_phase20_v10_safety.py::(파일 참조 · test_cleanup_keeps_unfinished_tasks_and_live_locks)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/gemini-auto-global.bat",
+     ".claude/scripts/gemini-auto.bat",
+     ".claude/scripts/gemini-verify.bat",
+     "gemini-auto.bat"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/gemini-a.bat",
@@ -2334,7 +2903,16 @@
    "alt": "which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11)",
    "verify_id": [
     ".claude/scripts/tests/test_phase20_v10_safety.py::(파일 참조 · test_cleanup_keeps_unfinished_tasks_and_live_locks)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/gemini-auto-global.bat",
+     ".claude/scripts/gemini-auto.bat",
+     ".claude/scripts/gemini-verify.bat",
+     "gemini-auto.bat"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/gemini-a.bat",
@@ -2349,7 +2927,16 @@
    "alt": "which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11)",
    "verify_id": [
     ".claude/scripts/tests/test_phase20_v10_safety.py::(파일 참조 · test_cleanup_keeps_unfinished_tasks_and_live_locks)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/gemini-auto-global.bat",
+     ".claude/scripts/gemini-auto.bat",
+     ".claude/scripts/gemini-verify.bat",
+     "gemini-auto.bat"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/gemini-a.bat",
@@ -2364,7 +2951,16 @@
    "alt": "which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11)",
    "verify_id": [
     ".claude/scripts/tests/test_phase20_v10_safety.py::(파일 참조 · test_cleanup_keeps_unfinished_tasks_and_live_locks)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/gemini-auto-global.bat",
+     ".claude/scripts/gemini-auto.bat",
+     ".claude/scripts/gemini-verify.bat",
+     "gemini-auto.bat"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/gemini-auto-global.bat",
@@ -2379,7 +2975,11 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
    "verify_id": [
     ".claude/scripts/tests/test_phase20_v10_safety.py::(파일 참조 · test_cleanup_keeps_unfinished_tasks_and_live_locks)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "참조 없음(수동·고아)",
+    "refs": []
+   }
   },
   {
    "file": ".claude/scripts/gemini-auto.bat",
@@ -2394,7 +2994,14 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
    "verify_id": [
     ".claude/scripts/tests/test_phase20_v10_safety.py::(파일 참조 · test_cleanup_keeps_unfinished_tasks_and_live_locks)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude-plugin/plugin.json",
+     ".claude/scripts/lib/independent_verifier.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/gemini-auto.bat",
@@ -2409,7 +3016,14 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
    "verify_id": [
     ".claude/scripts/tests/test_phase20_v10_safety.py::(파일 참조 · test_cleanup_keeps_unfinished_tasks_and_live_locks)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude-plugin/plugin.json",
+     ".claude/scripts/lib/independent_verifier.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/gemini-auto.bat",
@@ -2424,7 +3038,14 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
    "verify_id": [
     ".claude/scripts/tests/test_phase20_v10_safety.py::(파일 참조 · test_cleanup_keeps_unfinished_tasks_and_live_locks)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude-plugin/plugin.json",
+     ".claude/scripts/lib/independent_verifier.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/gemini.bat",
@@ -2507,7 +3128,14 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (import 실패 = 기능 끔(의미 검색 기본 OFF · BM25 경로))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/haiku-auto.bat",
+     ".claude/scripts/test-haiku.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/health-check.py",
@@ -2586,7 +3214,16 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "문서 언급만",
+    "refs": [
+     ".claude/rules-ref/auto-optimization.md",
+     ".claude/rules/auto-optimization.md",
+     ".github/copilot-instructions.md",
+     "docs/FINAL_AUDIT_PLAN_2026-11-03.md"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/hook-profile.py",
@@ -2601,7 +3238,16 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "문서 언급만",
+    "refs": [
+     ".claude/rules-ref/auto-optimization.md",
+     ".claude/rules/auto-optimization.md",
+     ".github/copilot-instructions.md",
+     "docs/FINAL_AUDIT_PLAN_2026-11-03.md"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/hook-profile.py",
@@ -2616,7 +3262,16 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "문서 언급만",
+    "refs": [
+     ".claude/rules-ref/auto-optimization.md",
+     ".claude/rules/auto-optimization.md",
+     ".github/copilot-instructions.md",
+     "docs/FINAL_AUDIT_PLAN_2026-11-03.md"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/hook-profile.py",
@@ -2631,7 +3286,16 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "문서 언급만",
+    "refs": [
+     ".claude/rules-ref/auto-optimization.md",
+     ".claude/rules/auto-optimization.md",
+     ".github/copilot-instructions.md",
+     "docs/FINAL_AUDIT_PLAN_2026-11-03.md"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/hook-profile.py",
@@ -2646,7 +3310,16 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "문서 언급만",
+    "refs": [
+     ".claude/rules-ref/auto-optimization.md",
+     ".claude/rules/auto-optimization.md",
+     ".github/copilot-instructions.md",
+     "docs/FINAL_AUDIT_PLAN_2026-11-03.md"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/hook-profile.py",
@@ -2661,7 +3334,16 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "문서 언급만",
+    "refs": [
+     ".claude/rules-ref/auto-optimization.md",
+     ".claude/rules/auto-optimization.md",
+     ".github/copilot-instructions.md",
+     "docs/FINAL_AUDIT_PLAN_2026-11-03.md"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/hourglass-audit.py",
@@ -2676,7 +3358,14 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/integrated-audit.py",
+     "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.json"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/hourglass-audit.py",
@@ -2691,7 +3380,14 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/integrated-audit.py",
+     "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.json"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/hourly-report.sh",
@@ -2706,7 +3402,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/hourly-report.bat"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/hourly-report.sh",
@@ -2721,7 +3423,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/hourly-report.bat"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/hourly-report.sh",
@@ -2736,7 +3444,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/hourly-report.bat"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/init-state-db.py",
@@ -2751,7 +3465,14 @@
    "alt": "which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11)",
    "verify_id": [
     ".claude/scripts/tests/test_phase20_v10_safety.py::(파일 참조 · test_cleanup_keeps_unfinished_tasks_and_live_locks)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/migrate-approval-gate.py",
+     "plugins/exec_remote/scripts/deploy-kit.sh"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/init-state-db.py",
@@ -2766,7 +3487,14 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     ".claude/scripts/tests/test_phase20_v10_safety.py::(파일 참조 · test_cleanup_keeps_unfinished_tasks_and_live_locks)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/migrate-approval-gate.py",
+     "plugins/exec_remote/scripts/deploy-kit.sh"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/init-state-db.py",
@@ -2781,7 +3509,14 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     ".claude/scripts/tests/test_phase20_v10_safety.py::test_advance_all_dry_run_alias_changes_nothing"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/migrate-approval-gate.py",
+     "plugins/exec_remote/scripts/deploy-kit.sh"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/init.bat",
@@ -2883,7 +3618,13 @@
     ".claude/scripts/tests/test_13b7_db_sync_three_pc_20261214.py::(파일 참조 · test_a_to_b_to_c_to_a_knowledge_follows_without_duplicates)",
     ".claude/scripts/tests/test_ab_compare_r375.py::(파일 참조 · test_abba_order_balances)",
     ".claude/scripts/tests/test_approval_gate_mentions.py::(파일 참조 · test_document_write_mention_not_flagged)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "훅 등록(settings.json)",
+    "refs": [
+     ".claude/settings.json"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/init.sh",
@@ -2900,7 +3641,13 @@
     ".claude/scripts/tests/test_13b7_db_sync_three_pc_20261214.py::(파일 참조 · test_a_to_b_to_c_to_a_knowledge_follows_without_duplicates)",
     ".claude/scripts/tests/test_ab_compare_r375.py::(파일 참조 · test_abba_order_balances)",
     ".claude/scripts/tests/test_approval_gate_mentions.py::(파일 참조 · test_document_write_mention_not_flagged)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "훅 등록(settings.json)",
+    "refs": [
+     ".claude/settings.json"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/init.sh",
@@ -2917,7 +3664,13 @@
     ".claude/scripts/tests/test_13b7_db_sync_three_pc_20261214.py::(파일 참조 · test_a_to_b_to_c_to_a_knowledge_follows_without_duplicates)",
     ".claude/scripts/tests/test_ab_compare_r375.py::(파일 참조 · test_abba_order_balances)",
     ".claude/scripts/tests/test_approval_gate_mentions.py::(파일 참조 · test_document_write_mention_not_flagged)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "훅 등록(settings.json)",
+    "refs": [
+     ".claude/settings.json"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/inject-experience.py",
@@ -2934,7 +3687,17 @@
     ".claude/scripts/tests/test_r344_experience_reuse.py::(파일 참조 · test_single_word_overlap_not_injected_and_apply_beats_hits)",
     ".claude/scripts/tests/test_r375_544b_counterexample_20261213.py::(파일 참조 · test_resume_new_session_reinjects)",
     ".claude/scripts/tests/test_r375_83_experience.py::(파일 참조 · test_r375_83_evidence_rules)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/hooks/prompt-dispatch.py",
+     ".claude/hooks/prompt/_common.py",
+     ".claude/hooks/prompt/inject_experience.py",
+     ".claude/hooks/suggest-command-from-context.sh",
+     ".claude/scripts/final-verification.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/inject-experience.py",
@@ -2951,7 +3714,17 @@
     ".claude/scripts/tests/test_r375_83_experience.py::test_476974b7_hit_update_does_not_hold_prompt_hook_on_locked_db",
     ".claude/scripts/tests/test_r344_experience_reuse.py::(파일 참조 · test_single_word_overlap_not_injected_and_apply_beats_hits)",
     ".claude/scripts/tests/test_r375_544b_counterexample_20261213.py::(파일 참조 · test_resume_new_session_reinjects)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/hooks/prompt-dispatch.py",
+     ".claude/hooks/prompt/_common.py",
+     ".claude/hooks/prompt/inject_experience.py",
+     ".claude/hooks/suggest-command-from-context.sh",
+     ".claude/scripts/final-verification.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/inject-lecturer-intros.py",
@@ -2966,7 +3739,11 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "참조 없음(수동·고아)",
+    "refs": []
+   }
   },
   {
    "file": ".claude/scripts/inject-lecturer-intros.py",
@@ -2981,7 +3758,11 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "참조 없음(수동·고아)",
+    "refs": []
+   }
   },
   {
    "file": ".claude/scripts/install-sec-tools.sh",
@@ -3056,7 +3837,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "문서 언급만",
+    "refs": [
+     "guide.txt"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/install-tools.sh",
@@ -3071,7 +3858,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "문서 언급만",
+    "refs": [
+     "guide.txt"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/install-tools.sh",
@@ -3086,7 +3879,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "문서 언급만",
+    "refs": [
+     "guide.txt"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/install-tools.sh",
@@ -3101,7 +3900,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "문서 언급만",
+    "refs": [
+     "guide.txt"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/install-tools.sh",
@@ -3116,7 +3921,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "문서 언급만",
+    "refs": [
+     "guide.txt"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/integrated-audit.py",
@@ -3131,7 +3942,16 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/final-verification.py",
+     ".claude/scripts/verify-fresh-clone.py",
+     "docs/FINAL_VERIFICATION.json",
+     "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.json"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/integrated-audit.py",
@@ -3146,7 +3966,16 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/final-verification.py",
+     ".claude/scripts/verify-fresh-clone.py",
+     "docs/FINAL_VERIFICATION.json",
+     "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.json"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/integrated-audit.py",
@@ -3161,7 +3990,16 @@
    "alt": "which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/final-verification.py",
+     ".claude/scripts/verify-fresh-clone.py",
+     "docs/FINAL_VERIFICATION.json",
+     "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.json"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/integrated-audit.py",
@@ -3176,7 +4014,16 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/final-verification.py",
+     ".claude/scripts/verify-fresh-clone.py",
+     "docs/FINAL_VERIFICATION.json",
+     "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.json"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/integrated-audit.py",
@@ -3191,7 +4038,16 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/final-verification.py",
+     ".claude/scripts/verify-fresh-clone.py",
+     "docs/FINAL_VERIFICATION.json",
+     "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.json"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/integrated-audit.py",
@@ -3206,7 +4062,16 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/final-verification.py",
+     ".claude/scripts/verify-fresh-clone.py",
+     "docs/FINAL_VERIFICATION.json",
+     "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.json"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/kit-stats.py",
@@ -3296,7 +4161,13 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/learn-user-patterns.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/learn-style.py",
@@ -3311,7 +4182,13 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/learn-user-patterns.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/learn-user-patterns.py",
@@ -3326,7 +4203,13 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/suggest-learned-patterns.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/learn-user-patterns.py",
@@ -3341,7 +4224,13 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/suggest-learned-patterns.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/learn-user-patterns.py",
@@ -3356,7 +4245,13 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/suggest-learned-patterns.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/learn-user-patterns.py",
@@ -3371,7 +4266,13 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/suggest-learned-patterns.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/learning-report.py",
@@ -3386,7 +4287,17 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))",
    "verify_id": [
     ".claude/scripts/tests/test_q12_improvement_db_bootstrap.py::(파일 참조 · test_q12_improvement_db_first_use_bootstrap)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/adaptive-audit.py",
+     ".claude/scripts/final-verification.py",
+     ".claude/scripts/integrated-audit.py",
+     ".claude/scripts/lookup-rule.py",
+     "docs/ADAPTIVE_ORCHESTRATION_AUDIT.json"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/learning-report.py",
@@ -3401,7 +4312,17 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     ".claude/scripts/tests/test_q12_improvement_db_bootstrap.py::test_q12_learning_report_improvement_db_integration"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/adaptive-audit.py",
+     ".claude/scripts/final-verification.py",
+     ".claude/scripts/integrated-audit.py",
+     ".claude/scripts/lookup-rule.py",
+     "docs/ADAPTIVE_ORCHESTRATION_AUDIT.json"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/learning-report.py",
@@ -3416,7 +4337,17 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))",
    "verify_id": [
     ".claude/scripts/tests/test_q12_improvement_db_bootstrap.py::test_q12_learning_report_improvement_db_integration"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/adaptive-audit.py",
+     ".claude/scripts/final-verification.py",
+     ".claude/scripts/integrated-audit.py",
+     ".claude/scripts/lookup-rule.py",
+     "docs/ADAPTIVE_ORCHESTRATION_AUDIT.json"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/learning-report.py",
@@ -3431,7 +4362,17 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))",
    "verify_id": [
     ".claude/scripts/tests/test_q12_improvement_db_bootstrap.py::test_q12_learning_report_improvement_db_integration"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/adaptive-audit.py",
+     ".claude/scripts/final-verification.py",
+     ".claude/scripts/integrated-audit.py",
+     ".claude/scripts/lookup-rule.py",
+     "docs/ADAPTIVE_ORCHESTRATION_AUDIT.json"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/learning-report.py",
@@ -3446,7 +4387,17 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))",
    "verify_id": [
     ".claude/scripts/tests/test_q12_improvement_db_bootstrap.py::test_q12_learning_report_improvement_db_integration"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/adaptive-audit.py",
+     ".claude/scripts/final-verification.py",
+     ".claude/scripts/integrated-audit.py",
+     ".claude/scripts/lookup-rule.py",
+     "docs/ADAPTIVE_ORCHESTRATION_AUDIT.json"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/learning-report.py",
@@ -3461,7 +4412,17 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     ".claude/scripts/tests/test_q12_improvement_db_bootstrap.py::(파일 참조 · test_q12_improvement_db_first_use_bootstrap)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/adaptive-audit.py",
+     ".claude/scripts/final-verification.py",
+     ".claude/scripts/integrated-audit.py",
+     ".claude/scripts/lookup-rule.py",
+     "docs/ADAPTIVE_ORCHESTRATION_AUDIT.json"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/lib/agent_registry.py",
@@ -3478,7 +4439,14 @@
     ".claude/scripts/tests/test_phase12_self_heal_ops.py::(파일 참조 · test_notification_not_registered)",
     ".claude/scripts/tests/test_phase17_ops_fixes.py::(파일 참조 · test_commit_memory_measures_real_machine)",
     ".claude/scripts/tests/test_q04_sdk_contract_20261214.py::(파일 참조 · test_valid_task_input)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/lib/agent_sdk.py",
+     ".claude/scripts/lib/platform_api.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/lib/agent_registry.py",
@@ -3495,7 +4463,14 @@
     ".claude/scripts/tests/test_phase12_self_heal_ops.py::(파일 참조 · test_notification_not_registered)",
     ".claude/scripts/tests/test_phase17_ops_fixes.py::(파일 참조 · test_commit_memory_measures_real_machine)",
     ".claude/scripts/tests/test_q04_sdk_contract_20261214.py::(파일 참조 · test_valid_task_input)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/lib/agent_sdk.py",
+     ".claude/scripts/lib/platform_api.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/lib/auto_goal_from_prompt.py",
@@ -3560,7 +4535,17 @@
     ".claude/scripts/tests/test_r375j_memory_admission.py::test_broker_cap_follows_level_change_mid_intake",
     ".claude/scripts/tests/test_approval_gate_p0.py::(파일 참조 · test_previously_allowed_risk_now_blocked)",
     ".claude/scripts/tests/test_broker.py::(파일 참조 · test_submit_wait_approve_push_once)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/config/sandbox-policy.json",
+     ".claude/scripts/broker-setup.ps1",
+     ".claude/scripts/lib/repair_sandbox.py",
+     ".claude/scripts/lib/runner.py",
+     ".claude/scripts/stage1-agent-isolation-check.ps1"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/lib/broker.py",
@@ -3577,7 +4562,17 @@
     ".claude/scripts/tests/test_r375j_memory_admission.py::test_broker_cap_follows_level_change_mid_intake",
     ".claude/scripts/tests/test_approval_gate_p0.py::(파일 참조 · test_previously_allowed_risk_now_blocked)",
     ".claude/scripts/tests/test_broker.py::(파일 참조 · test_submit_wait_approve_push_once)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/config/sandbox-policy.json",
+     ".claude/scripts/broker-setup.ps1",
+     ".claude/scripts/lib/repair_sandbox.py",
+     ".claude/scripts/lib/runner.py",
+     ".claude/scripts/stage1-agent-isolation-check.ps1"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/lib/broker.py",
@@ -3594,7 +4589,17 @@
     ".claude/scripts/tests/test_approval_gate_p0.py::(파일 참조 · test_previously_allowed_risk_now_blocked)",
     ".claude/scripts/tests/test_broker.py::(파일 참조 · test_submit_wait_approve_push_once)",
     ".claude/scripts/tests/test_r375j_memory_admission.py::(파일 참조 · test_levels_and_parallel)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/config/sandbox-policy.json",
+     ".claude/scripts/broker-setup.ps1",
+     ".claude/scripts/lib/repair_sandbox.py",
+     ".claude/scripts/lib/runner.py",
+     ".claude/scripts/stage1-agent-isolation-check.ps1"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/lib/broker.py",
@@ -3611,7 +4616,17 @@
     ".claude/scripts/tests/test_approval_gate_p0.py::(파일 참조 · test_previously_allowed_risk_now_blocked)",
     ".claude/scripts/tests/test_broker.py::(파일 참조 · test_submit_wait_approve_push_once)",
     ".claude/scripts/tests/test_r375j_memory_admission.py::(파일 참조 · test_levels_and_parallel)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/config/sandbox-policy.json",
+     ".claude/scripts/broker-setup.ps1",
+     ".claude/scripts/lib/repair_sandbox.py",
+     ".claude/scripts/lib/runner.py",
+     ".claude/scripts/stage1-agent-isolation-check.ps1"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/lib/broker.py",
@@ -3628,7 +4643,17 @@
     ".claude/scripts/tests/test_approval_gate_p0.py::(파일 참조 · test_previously_allowed_risk_now_blocked)",
     ".claude/scripts/tests/test_broker.py::(파일 참조 · test_submit_wait_approve_push_once)",
     ".claude/scripts/tests/test_r375j_memory_admission.py::(파일 참조 · test_levels_and_parallel)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/config/sandbox-policy.json",
+     ".claude/scripts/broker-setup.ps1",
+     ".claude/scripts/lib/repair_sandbox.py",
+     ".claude/scripts/lib/runner.py",
+     ".claude/scripts/stage1-agent-isolation-check.ps1"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/lib/broker.py",
@@ -3645,7 +4670,17 @@
     ".claude/scripts/tests/test_approval_gate_p0.py::(파일 참조 · test_previously_allowed_risk_now_blocked)",
     ".claude/scripts/tests/test_broker.py::(파일 참조 · test_submit_wait_approve_push_once)",
     ".claude/scripts/tests/test_r375j_memory_admission.py::(파일 참조 · test_levels_and_parallel)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/config/sandbox-policy.json",
+     ".claude/scripts/broker-setup.ps1",
+     ".claude/scripts/lib/repair_sandbox.py",
+     ".claude/scripts/lib/runner.py",
+     ".claude/scripts/stage1-agent-isolation-check.ps1"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/lib/conversation_logger.py",
@@ -4079,7 +5114,15 @@
     ".claude/scripts/tests/test_phase12_self_heal_ops.py::(파일 참조 · test_notification_not_registered)",
     ".claude/scripts/tests/test_phase17_ops_fixes.py::(파일 참조 · test_commit_memory_measures_real_machine)",
     ".claude/scripts/tests/test_r375h_subagent_usage.py::(파일 참조 · test_usage_from_transcript_sums_unique_messages)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/init-state-db.py",
+     ".claude/scripts/lib/platform_api.py",
+     ".claude/scripts/lib/real_repair_chain.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/lib/ops_metrics.py",
@@ -4096,7 +5139,15 @@
     ".claude/scripts/tests/test_phase12_self_heal_ops.py::test_ops_metrics_unknown_not_zero",
     ".claude/scripts/tests/test_phase17_ops_fixes.py::test_ops_metrics_measured_vs_unknown",
     ".claude/scripts/tests/test_r375h_subagent_usage.py::(파일 참조 · test_usage_from_transcript_sums_unique_messages)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/init-state-db.py",
+     ".claude/scripts/lib/platform_api.py",
+     ".claude/scripts/lib/real_repair_chain.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/lib/planner.py",
@@ -4350,7 +5401,14 @@
    "verify_id": [
     ".claude/scripts/tests/test_approval_gate_p0.py::(파일 참조 · test_previously_allowed_risk_now_blocked)",
     ".claude/scripts/tests/test_phase12_self_heal_ops.py::(파일 참조 · test_notification_not_registered)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/approval-gate.py",
+     ".claude/scripts/init-state-db.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/lib/platform_api.py",
@@ -4366,7 +5424,14 @@
    "verify_id": [
     ".claude/scripts/tests/test_phase12_self_heal_ops.py::test_discovery_rejects_unsourced_and_requires_approval",
     ".claude/scripts/tests/test_approval_gate_p0.py::(파일 참조 · test_previously_allowed_risk_now_blocked)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/approval-gate.py",
+     ".claude/scripts/init-state-db.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/lib/platform_api.py",
@@ -4382,7 +5447,14 @@
    "verify_id": [
     ".claude/scripts/tests/test_approval_gate_p0.py::(파일 참조 · test_previously_allowed_risk_now_blocked)",
     ".claude/scripts/tests/test_phase12_self_heal_ops.py::(파일 참조 · test_notification_not_registered)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/approval-gate.py",
+     ".claude/scripts/init-state-db.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/lib/platform_api.py",
@@ -4398,7 +5470,14 @@
    "verify_id": [
     ".claude/scripts/tests/test_phase12_self_heal_ops.py::test_platform_api_safety_contract",
     ".claude/scripts/tests/test_approval_gate_p0.py::(파일 참조 · test_previously_allowed_risk_now_blocked)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/approval-gate.py",
+     ".claude/scripts/init-state-db.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/lib/platform_api.py",
@@ -4414,7 +5493,14 @@
    "verify_id": [
     ".claude/scripts/tests/test_approval_gate_p0.py::(파일 참조 · test_previously_allowed_risk_now_blocked)",
     ".claude/scripts/tests/test_phase12_self_heal_ops.py::(파일 참조 · test_notification_not_registered)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/approval-gate.py",
+     ".claude/scripts/init-state-db.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/lib/real_repair_chain.py",
@@ -5143,7 +6229,15 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/codex-auto.bat",
+     ".claude/scripts/gemini-auto.bat",
+     ".claude/scripts/haiku-auto.bat"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/lib/task_state.py",
@@ -5158,7 +6252,15 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/codex-auto.bat",
+     ".claude/scripts/gemini-auto.bat",
+     ".claude/scripts/haiku-auto.bat"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/lib/tech_discovery.py",
@@ -5174,7 +6276,13 @@
    "verify_id": [
     ".claude/scripts/tests/test_phase12_self_heal_ops.py::(파일 참조 · test_notification_not_registered)",
     ".claude/scripts/tests/test_r375_71_product_plan.py::(파일 참조 · test_r375_71_classify_kinds_from_actual_structure)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/lib/platform_api.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/lib/tech_discovery.py",
@@ -5190,7 +6298,13 @@
    "verify_id": [
     ".claude/scripts/tests/test_phase12_self_heal_ops.py::(파일 참조 · test_notification_not_registered)",
     ".claude/scripts/tests/test_r375_71_product_plan.py::(파일 참조 · test_r375_71_classify_kinds_from_actual_structure)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/lib/platform_api.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/lib/tech_discovery.py",
@@ -5206,7 +6320,13 @@
    "verify_id": [
     ".claude/scripts/tests/test_phase12_self_heal_ops.py::(파일 참조 · test_notification_not_registered)",
     ".claude/scripts/tests/test_r375_71_product_plan.py::(파일 참조 · test_r375_71_classify_kinds_from_actual_structure)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/lib/platform_api.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/lib/tech_discovery.py",
@@ -5222,7 +6342,13 @@
    "verify_id": [
     ".claude/scripts/tests/test_phase12_self_heal_ops.py::(파일 참조 · test_notification_not_registered)",
     ".claude/scripts/tests/test_r375_71_product_plan.py::(파일 참조 · test_r375_71_classify_kinds_from_actual_structure)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/lib/platform_api.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/lib/tech_discovery.py",
@@ -5238,7 +6364,13 @@
    "verify_id": [
     ".claude/scripts/tests/test_phase12_self_heal_ops.py::(파일 참조 · test_notification_not_registered)",
     ".claude/scripts/tests/test_r375_71_product_plan.py::(파일 참조 · test_r375_71_classify_kinds_from_actual_structure)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/lib/platform_api.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/lib/tech_discovery.py",
@@ -5254,7 +6386,13 @@
    "verify_id": [
     ".claude/scripts/tests/test_phase12_self_heal_ops.py::(파일 참조 · test_notification_not_registered)",
     ".claude/scripts/tests/test_r375_71_product_plan.py::(파일 참조 · test_r375_71_classify_kinds_from_actual_structure)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/lib/platform_api.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/lib/tech_discovery.py",
@@ -5270,7 +6408,13 @@
    "verify_id": [
     ".claude/scripts/tests/test_phase12_self_heal_ops.py::(파일 참조 · test_notification_not_registered)",
     ".claude/scripts/tests/test_r375_71_product_plan.py::(파일 참조 · test_r375_71_classify_kinds_from_actual_structure)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/lib/platform_api.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/lib/tech_discovery.py",
@@ -5286,7 +6430,13 @@
    "verify_id": [
     ".claude/scripts/tests/test_phase12_self_heal_ops.py::test_discovery_rejects_unsourced_and_requires_approval",
     ".claude/scripts/tests/test_r375_71_product_plan.py::(파일 참조 · test_r375_71_classify_kinds_from_actual_structure)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/lib/platform_api.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/lib/tech_discovery.py",
@@ -5302,7 +6452,13 @@
    "verify_id": [
     ".claude/scripts/tests/test_phase12_self_heal_ops.py::test_discovery_rejects_unsourced_and_requires_approval",
     ".claude/scripts/tests/test_r375_71_product_plan.py::(파일 참조 · test_r375_71_classify_kinds_from_actual_structure)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/lib/platform_api.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/lib/tech_discovery.py",
@@ -5318,7 +6474,13 @@
    "verify_id": [
     ".claude/scripts/tests/test_phase12_self_heal_ops.py::test_discovery_rejects_unsourced_and_requires_approval",
     ".claude/scripts/tests/test_r375_71_product_plan.py::(파일 참조 · test_r375_71_classify_kinds_from_actual_structure)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/lib/platform_api.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/lib/tech_discovery.py",
@@ -5334,7 +6496,13 @@
    "verify_id": [
     ".claude/scripts/tests/test_phase12_self_heal_ops.py::test_discovery_rejects_unsourced_and_requires_approval",
     ".claude/scripts/tests/test_r375_71_product_plan.py::(파일 참조 · test_r375_71_classify_kinds_from_actual_structure)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/lib/platform_api.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/lib/tech_discovery.py",
@@ -5350,7 +6518,13 @@
    "verify_id": [
     ".claude/scripts/tests/test_phase12_self_heal_ops.py::(파일 참조 · test_notification_not_registered)",
     ".claude/scripts/tests/test_r375_71_product_plan.py::(파일 참조 · test_r375_71_classify_kinds_from_actual_structure)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/lib/platform_api.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/lib/tech_discovery.py",
@@ -5366,7 +6540,13 @@
    "verify_id": [
     ".claude/scripts/tests/test_phase12_self_heal_ops.py::(파일 참조 · test_notification_not_registered)",
     ".claude/scripts/tests/test_r375_71_product_plan.py::(파일 참조 · test_r375_71_classify_kinds_from_actual_structure)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/lib/platform_api.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/lib/tech_discovery.py",
@@ -5382,7 +6562,13 @@
    "verify_id": [
     ".claude/scripts/tests/test_r375_71_product_plan.py::test_r375_81_manifest_types_override_types_and_code_only_server",
     ".claude/scripts/tests/test_phase12_self_heal_ops.py::(파일 참조 · test_notification_not_registered)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/lib/platform_api.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/lib/trace.py",
@@ -5535,7 +6721,17 @@
     ".claude/scripts/tests/test_gate_r375_b2.py::(파일 참조 · test_i13_strip_comments_keeps_code_and_strings)",
     ".claude/scripts/tests/test_memory_temporal_r375.py::(파일 참조 · test_recall_marks_superseded_and_ranks_current_first)",
     ".claude/scripts/tests/test_phase17_ops_fixes.py::(파일 참조 · test_commit_memory_measures_real_machine)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/hooks/detect-user-emotion.sh",
+     ".claude/hooks/prompt/detect_user_emotion.py",
+     ".claude/hooks/tool/block_dangerous_bash.py",
+     ".claude/scripts/arch-diagram-pptx.py",
+     ".claude/scripts/audit-tokens.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/lib/vcs_capability.py",
@@ -5642,7 +6838,15 @@
     ".claude/scripts/tests/test_phase20_v10_safety.py::(파일 참조 · test_cleanup_keeps_unfinished_tasks_and_live_locks)",
     ".claude/scripts/tests/test_r375_02e1_network_fault_matrix_20261214.py::(파일 참조 · test_fault_reported_bounded_reaped_refs_intact)",
     ".claude/scripts/tests/test_r375_02e1_network_tree_kill_20261214.py::(파일 참조 · test_run_tree_times_out_bounded)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/codex-auto.bat",
+     ".claude/scripts/lib/broker.py",
+     ".claude/scripts/lib/runner.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/lib/worker_git.py",
@@ -5659,7 +6863,15 @@
     ".claude/scripts/tests/test_phase20_v10_safety.py::test_worker_commit_takes_only_task_owned_files_and_waits_for_push_approval",
     ".claude/scripts/tests/test_r375_02e1_network_fault_matrix_20261214.py::(파일 참조 · test_fault_reported_bounded_reaped_refs_intact)",
     ".claude/scripts/tests/test_r375_02e1_network_tree_kill_20261214.py::(파일 참조 · test_run_tree_times_out_bounded)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/codex-auto.bat",
+     ".claude/scripts/lib/broker.py",
+     ".claude/scripts/lib/runner.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/log-activation.py",
@@ -5674,7 +6886,14 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/hooks/user-prompt-auto-planner.sh",
+     ".claude/scripts/smoke-test.sh"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/log-activation.py",
@@ -5689,7 +6908,14 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/hooks/user-prompt-auto-planner.sh",
+     ".claude/scripts/smoke-test.sh"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/log-activation.py",
@@ -5704,7 +6930,14 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/hooks/user-prompt-auto-planner.sh",
+     ".claude/scripts/smoke-test.sh"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/log-decision.py",
@@ -5719,7 +6952,15 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/hooks/prompt/user_prompt_auto_planner.py",
+     ".claude/hooks/user-prompt-auto-planner.sh",
+     ".claude/scripts/smoke-test.sh"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/log-decision.py",
@@ -5734,7 +6975,15 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/hooks/prompt/user_prompt_auto_planner.py",
+     ".claude/hooks/user-prompt-auto-planner.sh",
+     ".claude/scripts/smoke-test.sh"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/mark-applied.py",
@@ -5864,7 +7113,14 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     ".claude/scripts/tests/test_claude_env_r375.py::(파일 참조 · test_dirs_active_first_without_duplicates)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/test-phase1-e2e-real.py",
+     ".claude/scripts/test-workflow-full-chain-e2e.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/memory-candidate.py",
@@ -5879,7 +7135,14 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     ".claude/scripts/tests/test_claude_env_r375.py::(파일 참조 · test_dirs_active_first_without_duplicates)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/test-phase1-e2e-real.py",
+     ".claude/scripts/test-workflow-full-chain-e2e.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/memory-candidate.py",
@@ -5894,7 +7157,14 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     ".claude/scripts/tests/test_claude_env_r375.py::(파일 참조 · test_dirs_active_first_without_duplicates)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/test-phase1-e2e-real.py",
+     ".claude/scripts/test-workflow-full-chain-e2e.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/memory-candidate.py",
@@ -5909,7 +7179,14 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     ".claude/scripts/tests/test_claude_env_r375.py::(파일 참조 · test_dirs_active_first_without_duplicates)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/test-phase1-e2e-real.py",
+     ".claude/scripts/test-workflow-full-chain-e2e.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/migrate-approval-gate.py",
@@ -5924,7 +7201,13 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     ".claude/scripts/tests/test_db_migration_r375.py::(파일 참조 · test_concurrent_first_open_of_old_db_never_fails)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "시험만",
+    "refs": [
+     ".claude/scripts/tests/test_db_migration_r375.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/monitor.bat",
@@ -5940,7 +7223,17 @@
    "verify_id": [
     ".claude/scripts/tests/test_broker.py::(파일 참조 · test_submit_wait_approve_push_once)",
     ".claude/scripts/tests/test_r338_background_wait.py::(파일 참조 · test_running_background_allows_stop_without_completing)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "문서 언급만",
+    "refs": [
+     ".claude/hooks/hook-06-notify.md",
+     "plugins/design_excel/hooks/hook-06-notify.md",
+     "plugins/design_word/hooks/hook-06-notify.md",
+     "plugins/exec_learning/hooks/hook-06-notify.md",
+     "plugins/exec_orch/hooks/hook-06-notify.md"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/monitor.sh",
@@ -5956,7 +7249,13 @@
    "verify_id": [
     ".claude/scripts/tests/test_broker.py::(파일 참조 · test_submit_wait_approve_push_once)",
     ".claude/scripts/tests/test_r338_background_wait.py::(파일 참조 · test_running_background_allows_stop_without_completing)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/deploy.sh"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/nightly-optimize.py",
@@ -5972,7 +7271,13 @@
    "verify_id": [
     ".claude/scripts/tests/test_db_migration_r375.py::(파일 참조 · test_concurrent_first_open_of_old_db_never_fails)",
     ".claude/scripts/tests/test_phase20_v10_safety.py::(파일 참조 · test_cleanup_keeps_unfinished_tasks_and_live_locks)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/nightly-optimize.bat"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/nightly-optimize.py",
@@ -5988,7 +7293,13 @@
    "verify_id": [
     ".claude/scripts/tests/test_db_migration_r375.py::test_backup_during_writes_restores_schema_rows_and_integrity",
     ".claude/scripts/tests/test_phase20_v10_safety.py::(파일 참조 · test_cleanup_keeps_unfinished_tasks_and_live_locks)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/nightly-optimize.bat"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/nightly-optimize.py",
@@ -6004,7 +7315,13 @@
    "verify_id": [
     ".claude/scripts/tests/test_db_migration_r375.py::test_backup_during_writes_restores_schema_rows_and_integrity",
     ".claude/scripts/tests/test_phase20_v10_safety.py::(파일 참조 · test_cleanup_keeps_unfinished_tasks_and_live_locks)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/nightly-optimize.bat"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/nightly-optimize.py",
@@ -6020,7 +7337,13 @@
    "verify_id": [
     ".claude/scripts/tests/test_db_migration_r375.py::test_nightly_runs_when_log_is_locked_and_never_erases_text_by_default",
     ".claude/scripts/tests/test_phase20_v10_safety.py::(파일 참조 · test_cleanup_keeps_unfinished_tasks_and_live_locks)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/nightly-optimize.bat"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/nightly-optimize.py",
@@ -6036,7 +7359,13 @@
    "verify_id": [
     ".claude/scripts/tests/test_db_migration_r375.py::(파일 참조 · test_concurrent_first_open_of_old_db_never_fails)",
     ".claude/scripts/tests/test_phase20_v10_safety.py::(파일 참조 · test_cleanup_keeps_unfinished_tasks_and_live_locks)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/nightly-optimize.bat"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/notify.bat",
@@ -6052,7 +7381,17 @@
    "verify_id": [
     ".claude/scripts/tests/test_r343_arch_diagram.py::(파일 참조 · test_unsourced_elements_refused_or_marked)",
     ".claude/scripts/tests/test_update_notice.py::(파일 참조 · test_notice_when_newer_installed_and_no_background_work)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "문서 언급만",
+    "refs": [
+     ".claude/hooks/hook-05-post-deploy.md",
+     ".claude/hooks/hook-06-notify.md",
+     "context/rules.md",
+     "plugins/design_excel/hooks/hook-06-notify.md",
+     "plugins/design_word/hooks/hook-06-notify.md"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/notify.bat",
@@ -6068,7 +7407,17 @@
    "verify_id": [
     ".claude/scripts/tests/test_r343_arch_diagram.py::(파일 참조 · test_unsourced_elements_refused_or_marked)",
     ".claude/scripts/tests/test_update_notice.py::(파일 참조 · test_notice_when_newer_installed_and_no_background_work)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "문서 언급만",
+    "refs": [
+     ".claude/hooks/hook-05-post-deploy.md",
+     ".claude/hooks/hook-06-notify.md",
+     "context/rules.md",
+     "plugins/design_excel/hooks/hook-06-notify.md",
+     "plugins/design_word/hooks/hook-06-notify.md"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/notify.sh",
@@ -6117,7 +7466,14 @@
     ".claude/scripts/tests/test_phase17_ops_fixes.py::(파일 참조 · test_commit_memory_measures_real_machine)",
     ".claude/scripts/tests/test_phase19_ledger_goal_policy.py::(파일 참조 · test_chat_and_question_requests_not_promoted)",
     ".claude/scripts/tests/test_phase20_v10_safety.py::(파일 참조 · test_cleanup_keeps_unfinished_tasks_and_live_locks)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/BUILD.md",
+     "setup/modules/19-orca-10min-loop.bat"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/orca-10min-loop.py",
@@ -6134,7 +7490,14 @@
     ".claude/scripts/tests/test_phase17_ops_fixes.py::(파일 참조 · test_commit_memory_measures_real_machine)",
     ".claude/scripts/tests/test_phase19_ledger_goal_policy.py::(파일 참조 · test_chat_and_question_requests_not_promoted)",
     ".claude/scripts/tests/test_phase20_v10_safety.py::(파일 참조 · test_cleanup_keeps_unfinished_tasks_and_live_locks)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/orca-10min-loop.bat",
+     ".claude/scripts/test-10min-loop.sh"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/orca-10min-loop.py",
@@ -6151,7 +7514,14 @@
     ".claude/scripts/tests/test_phase19_ledger_goal_policy.py::test_scheduler_uses_same_to_goals_and_logs_mismatch_as_warn",
     ".claude/scripts/tests/test_phase17_ops_fixes.py::(파일 참조 · test_commit_memory_measures_real_machine)",
     ".claude/scripts/tests/test_phase20_v10_safety.py::(파일 참조 · test_cleanup_keeps_unfinished_tasks_and_live_locks)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/orca-10min-loop.bat",
+     ".claude/scripts/test-10min-loop.sh"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/orca-10min-loop.py",
@@ -6168,7 +7538,14 @@
     ".claude/scripts/tests/test_phase19_ledger_goal_policy.py::test_scheduler_uses_same_to_goals_and_logs_mismatch_as_warn",
     ".claude/scripts/tests/test_phase17_ops_fixes.py::(파일 참조 · test_commit_memory_measures_real_machine)",
     ".claude/scripts/tests/test_phase20_v10_safety.py::(파일 참조 · test_cleanup_keeps_unfinished_tasks_and_live_locks)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/orca-10min-loop.bat",
+     ".claude/scripts/test-10min-loop.sh"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/orca-10min-loop.py",
@@ -6185,7 +7562,14 @@
     ".claude/scripts/tests/test_phase19_ledger_goal_policy.py::test_scheduler_uses_same_to_goals_and_logs_mismatch_as_warn",
     ".claude/scripts/tests/test_phase17_ops_fixes.py::(파일 참조 · test_commit_memory_measures_real_machine)",
     ".claude/scripts/tests/test_phase20_v10_safety.py::(파일 참조 · test_cleanup_keeps_unfinished_tasks_and_live_locks)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/orca-10min-loop.bat",
+     ".claude/scripts/test-10min-loop.sh"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/promote-experience.py",
@@ -6200,7 +7584,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))",
    "verify_id": [
     ".claude/scripts/tests/test_r375_87_experience_trust.py::(파일 참조 · test_different_solution_does_not_inherit_verification)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "시험만",
+    "refs": [
+     ".claude/scripts/tests/test_r375_87_experience_trust.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/promote-experience.py",
@@ -6215,7 +7605,13 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     ".claude/scripts/tests/test_r375_87_experience_trust.py::test_mark_applied_records_outcome_and_promote_uses_tier"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "시험만",
+    "refs": [
+     ".claude/scripts/tests/test_r375_87_experience_trust.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/promote-experience.py",
@@ -6230,7 +7626,13 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     ".claude/scripts/tests/test_r375_87_experience_trust.py::test_mark_applied_records_outcome_and_promote_uses_tier"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "시험만",
+    "refs": [
+     ".claude/scripts/tests/test_r375_87_experience_trust.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/promote-experience.py",
@@ -6245,7 +7647,13 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     ".claude/scripts/tests/test_r375_87_experience_trust.py::(파일 참조 · test_different_solution_does_not_inherit_verification)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "시험만",
+    "refs": [
+     ".claude/scripts/tests/test_r375_87_experience_trust.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/promote-solutions.py",
@@ -6261,7 +7669,14 @@
    "verify_id": [
     ".claude/scripts/tests/test_db_migration_r375.py::(파일 참조 · test_concurrent_first_open_of_old_db_never_fails)",
     ".claude/scripts/tests/test_phase20_v10_safety.py::(파일 참조 · test_cleanup_keeps_unfinished_tasks_and_live_locks)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "시험만",
+    "refs": [
+     ".claude/scripts/tests/test_db_migration_r375.py",
+     ".claude/scripts/tests/test_phase20_v10_safety.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/promote-solutions.py",
@@ -6277,7 +7692,14 @@
    "verify_id": [
     ".claude/scripts/tests/test_db_migration_r375.py::test_nightly_runs_when_log_is_locked_and_never_erases_text_by_default",
     ".claude/scripts/tests/test_phase20_v10_safety.py::test_advance_all_dry_run_alias_changes_nothing"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "시험만",
+    "refs": [
+     ".claude/scripts/tests/test_db_migration_r375.py",
+     ".claude/scripts/tests/test_phase20_v10_safety.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/quality-baseline.py",
@@ -6292,7 +7714,13 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     ".claude/scripts/tests/test_quality_baseline_r375.py::(파일 참조 · test_m05_dedupes_request_records_and_separates_missing_and_bad_ts)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/lib/tech_discovery.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/quality-baseline.py",
@@ -6307,7 +7735,13 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     ".claude/scripts/tests/test_quality_baseline_r375.py::(파일 참조 · test_m05_dedupes_request_records_and_separates_missing_and_bad_ts)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/lib/tech_discovery.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/quality-baseline.py",
@@ -6322,7 +7756,13 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     ".claude/scripts/tests/test_quality_baseline_r375.py::(파일 참조 · test_m05_dedupes_request_records_and_separates_missing_and_bad_ts)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/lib/tech_discovery.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/quality-baseline.py",
@@ -6337,7 +7777,13 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     ".claude/scripts/tests/test_quality_baseline_r375.py::(파일 참조 · test_m05_dedupes_request_records_and_separates_missing_and_bad_ts)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/lib/tech_discovery.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/quality-baseline.py",
@@ -6352,7 +7798,13 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     ".claude/scripts/tests/test_quality_baseline_r375.py::(파일 참조 · test_m05_dedupes_request_records_and_separates_missing_and_bad_ts)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/lib/tech_discovery.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/quality-gate.bat",
@@ -6367,7 +7819,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     ".claude/scripts/tests/test_r275_measurements.py::(파일 참조 · test_r274_do_first_messages_register_as_execute)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/deploy.bat"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/quality-gate.bat",
@@ -6382,7 +7840,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     ".claude/scripts/tests/test_r275_measurements.py::(파일 참조 · test_r274_do_first_messages_register_as_execute)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/deploy.bat"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/quality-gate.sh",
@@ -6397,7 +7861,13 @@
    "alt": "shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사",
    "verify_id": [
     ".claude/scripts/tests/test_r275_measurements.py::(파일 참조 · test_r274_do_first_messages_register_as_execute)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/deploy.sh"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/rag-graph.py",
@@ -6412,7 +7882,13 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/build-arch-lecture-doc.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/rag-graph.py",
@@ -6427,7 +7903,13 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/build-arch-lecture-doc.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/rag-graph.py",
@@ -6442,7 +7924,13 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/build-arch-lecture-doc.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/rag-graph.py",
@@ -6457,7 +7945,13 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/build-arch-lecture-doc.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/rag-multimodal.py",
@@ -6472,7 +7966,13 @@
    "alt": "import 실패 = 기능 끔(의미 검색 기본 OFF · BM25 경로)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/build-arch-lecture-doc.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/rag-multimodal.py",
@@ -6487,7 +7987,13 @@
    "alt": "import 실패 = 기능 끔(의미 검색 기본 OFF · BM25 경로)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/build-arch-lecture-doc.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/rag-recall.py",
@@ -6563,7 +8069,15 @@
    "verify_id": [
     ".claude/scripts/tests/test_claude_env_r375.py::(파일 참조 · test_dirs_active_first_without_duplicates)",
     ".claude/scripts/tests/test_memory_temporal_r375.py::(파일 참조 · test_recall_marks_superseded_and_ranks_current_first)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/hooks/user-prompt-auto-planner.sh",
+     ".claude/scripts/rag-recall.py",
+     ".claude/scripts/smoke-test.sh"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/recall-memory.py",
@@ -6579,7 +8093,15 @@
    "verify_id": [
     ".claude/scripts/tests/test_claude_env_r375.py::(파일 참조 · test_dirs_active_first_without_duplicates)",
     ".claude/scripts/tests/test_memory_temporal_r375.py::(파일 참조 · test_recall_marks_superseded_and_ranks_current_first)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/hooks/user-prompt-auto-planner.sh",
+     ".claude/scripts/rag-recall.py",
+     ".claude/scripts/smoke-test.sh"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/recall-memory.py",
@@ -6595,7 +8117,15 @@
    "verify_id": [
     ".claude/scripts/tests/test_claude_env_r375.py::(파일 참조 · test_dirs_active_first_without_duplicates)",
     ".claude/scripts/tests/test_memory_temporal_r375.py::(파일 참조 · test_recall_marks_superseded_and_ranks_current_first)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/hooks/user-prompt-auto-planner.sh",
+     ".claude/scripts/rag-recall.py",
+     ".claude/scripts/smoke-test.sh"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/recall-memory.py",
@@ -6611,7 +8141,15 @@
    "verify_id": [
     ".claude/scripts/tests/test_claude_env_r375.py::(파일 참조 · test_dirs_active_first_without_duplicates)",
     ".claude/scripts/tests/test_memory_temporal_r375.py::(파일 참조 · test_recall_marks_superseded_and_ranks_current_first)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/hooks/user-prompt-auto-planner.sh",
+     ".claude/scripts/rag-recall.py",
+     ".claude/scripts/smoke-test.sh"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/recurrence-tracker.py",
@@ -6822,7 +8360,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     ".claude/scripts/tests/test_render_motion_r375.py::test_encode_without_ffmpeg_reports_not_ok"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "시험만",
+    "refs": [
+     ".claude/scripts/tests/test_render_motion_r375.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/request-ledger.py",
@@ -6941,7 +8485,15 @@
     ".claude/scripts/tests/test_db_migration_r375.py::(파일 참조 · test_concurrent_first_open_of_old_db_never_fails)",
     ".claude/scripts/tests/test_phase17_ops_fixes.py::(파일 참조 · test_commit_memory_measures_real_machine)",
     ".claude/scripts/tests/test_r375_02e1_fault_fuzz_20261214.py::(파일 참조 · test_bounded_session_respects_budget_expired)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/deploy.bat",
+     ".claude/scripts/monitor.bat",
+     "plugins/exec_orch/hooks/hook-05-post-deploy.sh"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/rollback.sh",
@@ -6958,7 +8510,16 @@
     ".claude/scripts/tests/test_db_migration_r375.py::(파일 참조 · test_concurrent_first_open_of_old_db_never_fails)",
     ".claude/scripts/tests/test_phase17_ops_fixes.py::(파일 참조 · test_commit_memory_measures_real_machine)",
     ".claude/scripts/tests/test_r375_02e1_fault_fuzz_20261214.py::(파일 참조 · test_bounded_session_respects_budget_expired)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/deploy.sh",
+     ".claude/scripts/monitor.sh",
+     ".claude/scripts/retired-hooks.json",
+     "plugins/exec_orch/hooks/hook-05-post-deploy.sh"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/save_solution.py",
@@ -7141,7 +8702,13 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     ".claude/scripts/tests/test_stage1_isolation_check.py::(파일 참조 · test_script_has_bom_and_parses)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "시험만",
+    "refs": [
+     ".claude/scripts/tests/test_stage1_isolation_check.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/stage1-agent-isolation-check.ps1",
@@ -7156,7 +8723,13 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     ".claude/scripts/tests/test_stage1_isolation_check.py::(파일 참조 · test_script_has_bom_and_parses)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "시험만",
+    "refs": [
+     ".claude/scripts/tests/test_stage1_isolation_check.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/stage1-agent-isolation-check.ps1",
@@ -7171,7 +8744,13 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     ".claude/scripts/tests/test_stage1_isolation_check.py::(파일 참조 · test_script_has_bom_and_parses)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "시험만",
+    "refs": [
+     ".claude/scripts/tests/test_stage1_isolation_check.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/stage1-agent-isolation-check.ps1",
@@ -7186,7 +8765,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     ".claude/scripts/tests/test_stage1_isolation_check.py::(파일 참조 · test_script_has_bom_and_parses)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "시험만",
+    "refs": [
+     ".claude/scripts/tests/test_stage1_isolation_check.py"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/statusline_context.py",
@@ -7269,7 +8854,15 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     ".claude/scripts/tests/test_r375_83_experience.py::(파일 참조 · test_r375_83_evidence_rules)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/hooks/prompt-dispatch.py",
+     ".claude/hooks/prompt/suggest_command_from_context.py",
+     ".claude/hooks/suggest-command-from-context.sh"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/suggest-command-from-context.py",
@@ -7284,7 +8877,15 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     ".claude/scripts/tests/test_r375_83_experience.py::(파일 참조 · test_r375_83_evidence_rules)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/hooks/prompt-dispatch.py",
+     ".claude/hooks/prompt/suggest_command_from_context.py",
+     ".claude/hooks/suggest-command-from-context.sh"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/sync-assistant-from-jsonl.py",
@@ -7331,7 +8932,13 @@
     ".claude/scripts/tests/test_13b7_db_sync_three_pc_20261214.py::(파일 참조 · test_a_to_b_to_c_to_a_knowledge_follows_without_duplicates)",
     ".claude/scripts/tests/test_52603ca4_decision_unit_20261214.py::(파일 참조 · test_decision_counterexamples_rejected)",
     ".claude/scripts/tests/test_ab_compare_r375.py::(파일 참조 · test_abba_order_balances)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "명령·스킬 문서(사용자 호출)",
+    "refs": [
+     ".claude/skills/skill-12-domain-detect.md"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/test.sh",
@@ -7348,7 +8955,17 @@
     ".claude/scripts/tests/test_13b7_db_sync_three_pc_20261214.py::(파일 참조 · test_a_to_b_to_c_to_a_knowledge_follows_without_duplicates)",
     ".claude/scripts/tests/test_52603ca4_decision_unit_20261214.py::(파일 참조 · test_decision_counterexamples_rejected)",
     ".claude/scripts/tests/test_ab_compare_r375.py::(파일 참조 · test_abba_order_balances)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/hooks/auto-smoke-test.sh",
+     ".claude/hooks/tool-dispatch.py",
+     ".claude/hooks/tool/post_edit_bg.py",
+     ".claude/scripts/prompt-hooks-presets.json",
+     ".claude/scripts/retired-hooks.json"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/test.sh",
@@ -7365,7 +8982,17 @@
     ".claude/scripts/tests/test_13b7_db_sync_three_pc_20261214.py::(파일 참조 · test_a_to_b_to_c_to_a_knowledge_follows_without_duplicates)",
     ".claude/scripts/tests/test_52603ca4_decision_unit_20261214.py::(파일 참조 · test_decision_counterexamples_rejected)",
     ".claude/scripts/tests/test_ab_compare_r375.py::(파일 참조 · test_abba_order_balances)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/hooks/auto-smoke-test.sh",
+     ".claude/hooks/tool-dispatch.py",
+     ".claude/hooks/tool/post_edit_bg.py",
+     ".claude/scripts/prompt-hooks-presets.json",
+     ".claude/scripts/retired-hooks.json"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/test.sh",
@@ -7382,7 +9009,17 @@
     ".claude/scripts/tests/test_13b7_db_sync_three_pc_20261214.py::(파일 참조 · test_a_to_b_to_c_to_a_knowledge_follows_without_duplicates)",
     ".claude/scripts/tests/test_52603ca4_decision_unit_20261214.py::(파일 참조 · test_decision_counterexamples_rejected)",
     ".claude/scripts/tests/test_ab_compare_r375.py::(파일 참조 · test_abba_order_balances)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/hooks/auto-smoke-test.sh",
+     ".claude/hooks/tool-dispatch.py",
+     ".claude/hooks/tool/post_edit_bg.py",
+     ".claude/scripts/prompt-hooks-presets.json",
+     ".claude/scripts/retired-hooks.json"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/test.sh",
@@ -7399,7 +9036,17 @@
     ".claude/scripts/tests/test_13b7_db_sync_three_pc_20261214.py::(파일 참조 · test_a_to_b_to_c_to_a_knowledge_follows_without_duplicates)",
     ".claude/scripts/tests/test_52603ca4_decision_unit_20261214.py::(파일 참조 · test_decision_counterexamples_rejected)",
     ".claude/scripts/tests/test_ab_compare_r375.py::(파일 참조 · test_abba_order_balances)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/hooks/auto-smoke-test.sh",
+     ".claude/hooks/tool-dispatch.py",
+     ".claude/hooks/tool/post_edit_bg.py",
+     ".claude/scripts/prompt-hooks-presets.json",
+     ".claude/scripts/retired-hooks.json"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/track-determinism.py",
@@ -7414,7 +9061,13 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/smoke-test.sh"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/track-determinism.py",
@@ -7429,7 +9082,13 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/smoke-test.sh"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/track-determinism.py",
@@ -7444,7 +9103,13 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/smoke-test.sh"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/verify-after-edit-logger.py",
@@ -7460,7 +9125,16 @@
    "verify_id": [
     ".claude/scripts/tests/test_phase17_ops_fixes.py::(파일 참조 · test_commit_memory_measures_real_machine)",
     ".claude/scripts/tests/test_phase20_v10_safety.py::(파일 참조 · test_cleanup_keeps_unfinished_tasks_and_live_locks)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/hooks/tool-dispatch.py",
+     ".claude/hooks/tool/verify_after_edit_logger.py",
+     ".claude/scripts/prompt-hooks-presets.json",
+     ".claude/scripts/retired-hooks.json"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/verify-after-edit-logger.py",
@@ -7476,7 +9150,16 @@
    "verify_id": [
     ".claude/scripts/tests/test_phase17_ops_fixes.py::(파일 참조 · test_commit_memory_measures_real_machine)",
     ".claude/scripts/tests/test_phase20_v10_safety.py::(파일 참조 · test_cleanup_keeps_unfinished_tasks_and_live_locks)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/hooks/tool-dispatch.py",
+     ".claude/hooks/tool/verify_after_edit_logger.py",
+     ".claude/scripts/prompt-hooks-presets.json",
+     ".claude/scripts/retired-hooks.json"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/verify-after-edit-logger.py",
@@ -7492,7 +9175,16 @@
    "verify_id": [
     ".claude/scripts/tests/test_phase17_ops_fixes.py::(파일 참조 · test_commit_memory_measures_real_machine)",
     ".claude/scripts/tests/test_phase20_v10_safety.py::(파일 참조 · test_cleanup_keeps_unfinished_tasks_and_live_locks)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/hooks/tool-dispatch.py",
+     ".claude/hooks/tool/verify_after_edit_logger.py",
+     ".claude/scripts/prompt-hooks-presets.json",
+     ".claude/scripts/retired-hooks.json"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/verify-improvement.py",
@@ -7582,7 +9274,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (import 실패 = 기능 끔(의미 검색 기본 OFF · BM25 경로))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "문서 언급만",
+    "refs": [
+     "docs/FINAL_AUDIT_PLAN_2026-11-03.md"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/workflow-test-repair.py",
@@ -7597,7 +9295,14 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "문서 언급만",
+    "refs": [
+     ".claude/workflows/README.md",
+     "guide.txt"
+    ]
+   }
   },
   {
    "file": ".claude/scripts/workflow-test-repair.py",
@@ -7612,7 +9317,14 @@
    "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "문서 언급만",
+    "refs": [
+     ".claude/workflows/README.md",
+     "guide.txt"
+    ]
+   }
   },
   {
    "file": "plugins/design_ppt/hooks/hook-09-ocr-verify.sh",
@@ -7657,7 +9369,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "문서 언급만",
+    "refs": [
+     "plugins/design_video/SPEC.md"
+    ]
+   }
   },
   {
    "file": "plugins/design_video/scripts/check-ffmpeg.sh",
@@ -7672,7 +9390,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "문서 언급만",
+    "refs": [
+     "plugins/design_video/SPEC.md"
+    ]
+   }
   },
   {
    "file": "plugins/eval_quality/scripts/score_task.py",
@@ -7687,7 +9411,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (import 실패 = 기능 끔(의미 검색 기본 OFF · BM25 경로))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     "plugins/eval_quality/scripts/score_task.sh"
+    ]
+   }
   },
   {
    "file": "plugins/exec_orch/hooks/auto-install-deps.sh",
@@ -7822,7 +9552,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/retired-hooks.json"
+    ]
+   }
   },
   {
    "file": "plugins/exec_orch/hooks/hook-05-post-deploy.sh",
@@ -7837,7 +9573,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/retired-hooks.json"
+    ]
+   }
   },
   {
    "file": "plugins/exec_orch/hooks/hook-06-notify.sh",
@@ -7897,7 +9639,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     "plugins/exec_remote/scripts/deploy-kit.sh"
+    ]
+   }
   },
   {
    "file": "plugins/exec_remote/scripts/bootstrap-vps.sh",
@@ -7912,7 +9660,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     "plugins/exec_remote/scripts/deploy-kit.sh"
+    ]
+   }
   },
   {
    "file": "plugins/exec_remote/scripts/bootstrap-vps.sh",
@@ -7927,7 +9681,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     "plugins/exec_remote/scripts/deploy-kit.sh"
+    ]
+   }
   },
   {
    "file": "plugins/exec_remote/scripts/bootstrap-vps.sh",
@@ -7942,7 +9702,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     "plugins/exec_remote/scripts/deploy-kit.sh"
+    ]
+   }
   },
   {
    "file": "plugins/exec_remote/scripts/bootstrap-vps.sh",
@@ -7957,7 +9723,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     "plugins/exec_remote/scripts/deploy-kit.sh"
+    ]
+   }
   },
   {
    "file": "plugins/exec_remote/scripts/bootstrap-vps.sh",
@@ -7972,7 +9744,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     "plugins/exec_remote/scripts/deploy-kit.sh"
+    ]
+   }
   },
   {
    "file": "plugins/exec_remote/scripts/bootstrap-vps.sh",
@@ -7987,7 +9765,13 @@
    "alt": "which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     "plugins/exec_remote/scripts/deploy-kit.sh"
+    ]
+   }
   },
   {
    "file": "plugins/exec_remote/scripts/deploy-kit.sh",
@@ -8002,7 +9786,13 @@
    "alt": "which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     "plugins/exec_remote/scripts/bootstrap-vps.sh"
+    ]
+   }
   },
   {
    "file": "plugins/exec_scheduler/scripts/register-task.sh",
@@ -8017,7 +9807,11 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "참조 없음(수동·고아)",
+    "refs": []
+   }
   },
   {
    "file": "plugins/exec_scheduler/scripts/register-task.sh",
@@ -8032,7 +9826,11 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "참조 없음(수동·고아)",
+    "refs": []
+   }
   },
   {
    "file": "plugins/exec_session_guard/hooks/hook-gemini-recap.sh",
@@ -8092,7 +9890,11 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "참조 없음(수동·고아)",
+    "refs": []
+   }
   },
   {
    "file": "plugins/music_studio/scripts/check-tools.sh",
@@ -8107,7 +9909,11 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "참조 없음(수동·고아)",
+    "refs": []
+   }
   },
   {
    "file": "plugins/music_studio/scripts/common.sh",
@@ -8124,7 +9930,17 @@
     ".claude/scripts/tests/test_approval_gate_mentions.py::(파일 참조 · test_document_write_mention_not_flagged)",
     ".claude/scripts/tests/test_approval_gate_p0.py::(파일 참조 · test_previously_allowed_risk_now_blocked)",
     ".claude/scripts/tests/test_band_hw.py::(파일 참조 · test_totals_and_all_fixed_drives)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/scripts/apply-skill-standards.py",
+     ".claude/scripts/generate-music-plugin.py",
+     ".claude/scripts/generate-new-plugins.py",
+     ".claude/scripts/generate-offline-cowork.py",
+     "plugins/ai_rag/scripts/common.sh"
+    ]
+   }
   },
   {
    "file": "plugins/review_qa/hooks/post-impl-verify.sh",
@@ -8173,7 +9989,13 @@
    "alt": "shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사",
    "verify_id": [
     ".claude/scripts/tests/test_phase20_v10_safety.py::(파일 참조 · test_cleanup_keeps_unfinished_tasks_and_live_locks)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     "plugins/exec_orch/hooks/hook-00-init.sh"
+    ]
+   }
   },
   {
    "file": "setup/modules/03-settings.bat",
@@ -8188,7 +10010,13 @@
    "alt": "shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사",
    "verify_id": [
     ".claude/scripts/tests/test_phase20_v10_safety.py::(파일 참조 · test_cleanup_keeps_unfinished_tasks_and_live_locks)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     "plugins/exec_orch/hooks/hook-00-init.sh"
+    ]
+   }
   },
   {
    "file": "setup/modules/05-services.bat",
@@ -8203,7 +10031,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
   },
   {
    "file": "setup/modules/05-services.bat",
@@ -8218,7 +10052,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
   },
   {
    "file": "setup/modules/05-services.bat",
@@ -8233,7 +10073,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
   },
   {
    "file": "setup/modules/06-prereqs.bat",
@@ -8248,7 +10094,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
   },
   {
    "file": "setup/modules/06-prereqs.bat",
@@ -8263,7 +10115,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
   },
   {
    "file": "setup/modules/06-prereqs.bat",
@@ -8278,7 +10136,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
   },
   {
    "file": "setup/modules/06-prereqs.bat",
@@ -8293,7 +10157,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
   },
   {
    "file": "setup/modules/06-prereqs.bat",
@@ -8308,7 +10178,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
   },
   {
    "file": "setup/modules/06-prereqs.bat",
@@ -8323,7 +10199,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
   },
   {
    "file": "setup/modules/06-prereqs.bat",
@@ -8338,7 +10220,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
   },
   {
    "file": "setup/modules/06-prereqs.bat",
@@ -8353,7 +10241,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
   },
   {
    "file": "setup/modules/06-prereqs.bat",
@@ -8368,7 +10262,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
   },
   {
    "file": "setup/modules/06-prereqs.bat",
@@ -8383,7 +10283,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
   },
   {
    "file": "setup/modules/06-prereqs.bat",
@@ -8398,7 +10304,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
   },
   {
    "file": "setup/modules/06-prereqs.bat",
@@ -8413,7 +10325,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
   },
   {
    "file": "setup/modules/06-prereqs.bat",
@@ -8428,7 +10346,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
   },
   {
    "file": "setup/modules/06-prereqs.bat",
@@ -8443,7 +10367,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
   },
   {
    "file": "setup/modules/06-prereqs.bat",
@@ -8458,7 +10388,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
   },
   {
    "file": "setup/modules/06-prereqs.bat",
@@ -8473,7 +10409,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
   },
   {
    "file": "setup/modules/06-prereqs.bat",
@@ -8488,7 +10430,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
   },
   {
    "file": "setup/modules/06-prereqs.bat",
@@ -8503,7 +10451,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
   },
   {
    "file": "setup/modules/06-prereqs.bat",
@@ -8518,7 +10472,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
   },
   {
    "file": "setup/modules/06-prereqs.bat",
@@ -8533,7 +10493,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
   },
   {
    "file": "setup/modules/06-prereqs.bat",
@@ -8548,7 +10514,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
   },
   {
    "file": "setup/modules/08-plugins.bat",
@@ -8563,7 +10535,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     "install-plugins.ps1"
+    ]
+   }
   },
   {
    "file": "setup/modules/09-finalize.bat",
@@ -8578,7 +10556,13 @@
    "alt": "shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/orca-workers-config.json"
+    ]
+   }
   },
   {
    "file": "setup/modules/09-finalize.bat",
@@ -8593,7 +10577,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/orca-workers-config.json"
+    ]
+   }
   },
   {
    "file": "setup/modules/09-finalize.bat",
@@ -8608,7 +10598,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/orca-workers-config.json"
+    ]
+   }
   },
   {
    "file": "setup/modules/09-finalize.bat",
@@ -8623,7 +10619,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/orca-workers-config.json"
+    ]
+   }
   },
   {
    "file": "setup/modules/10-video-restore.bat",
@@ -8638,7 +10640,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "문서 언급만",
+    "refs": [
+     "plugins/design_video/SPEC.md"
+    ]
+   }
   },
   {
    "file": "setup/modules/10-video-restore.bat",
@@ -8653,7 +10661,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "문서 언급만",
+    "refs": [
+     "plugins/design_video/SPEC.md"
+    ]
+   }
   },
   {
    "file": "setup/modules/10-video-restore.bat",
@@ -8668,7 +10682,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "문서 언급만",
+    "refs": [
+     "plugins/design_video/SPEC.md"
+    ]
+   }
   },
   {
    "file": "setup/modules/10-video-restore.bat",
@@ -8683,7 +10703,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "문서 언급만",
+    "refs": [
+     "plugins/design_video/SPEC.md"
+    ]
+   }
   },
   {
    "file": "setup/modules/11-media-enhance.bat",
@@ -8698,7 +10724,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
   },
   {
    "file": "setup/modules/11-media-enhance.bat",
@@ -8713,7 +10745,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
   },
   {
    "file": "setup/modules/11-media-enhance.bat",
@@ -8728,7 +10766,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
   },
   {
    "file": "setup/modules/11-media-enhance.bat",
@@ -8743,7 +10787,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
   },
   {
    "file": "setup/modules/13-init-state-db.bat",
@@ -8758,7 +10808,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
   },
   {
    "file": "setup/modules/14-mcp-figma.bat",
@@ -8773,7 +10829,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
   },
   {
    "file": "setup/modules/14-mcp-figma.bat",
@@ -8788,7 +10850,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
   },
   {
    "file": "setup/modules/14-mcp-figma.bat",
@@ -8803,7 +10871,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
   },
   {
    "file": "setup/modules/14-mcp-figma.bat",
@@ -8818,7 +10892,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
   },
   {
    "file": "setup/modules/15-auto-dev.bat",
@@ -8833,7 +10913,13 @@
    "alt": "shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
   },
   {
    "file": "setup/modules/15-auto-dev.bat",
@@ -8848,7 +10934,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
   },
   {
    "file": "setup/modules/16-mcp-headroom-claude-mem.bat",
@@ -8863,7 +10955,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
   },
   {
    "file": "setup/modules/16-mcp-headroom-claude-mem.bat",
@@ -8878,7 +10976,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
   },
   {
    "file": "setup/modules/17-community-standards.bat",
@@ -8893,7 +10997,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
   },
   {
    "file": "setup/modules/17-community-standards.bat",
@@ -8908,7 +11018,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
   },
   {
    "file": "setup/modules/17-community-standards.bat",
@@ -8923,7 +11039,13 @@
    "alt": "which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
   },
   {
    "file": "setup/modules/17-community-standards.bat",
@@ -8938,7 +11060,13 @@
    "alt": "which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
   },
   {
    "file": "setup/modules/18-daily-artifact-refresh.bat",
@@ -8953,7 +11081,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     "docs/build_claude_process_100.py"
+    ]
+   }
   },
   {
    "file": "setup/modules/18-daily-artifact-refresh.bat",
@@ -8968,7 +11102,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     "docs/build_claude_process_100.py"
+    ]
+   }
   },
   {
    "file": "setup/modules/19-orca-10min-loop.bat",
@@ -8983,7 +11123,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "문서 언급만",
+    "refs": [
+     "guide.txt"
+    ]
+   }
   },
   {
    "file": "setup/modules/19-orca-10min-loop.bat",
@@ -8998,7 +11144,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "문서 언급만",
+    "refs": [
+     "guide.txt"
+    ]
+   }
   },
   {
    "file": "setup/modules/19-orca-10min-loop.bat",
@@ -9013,7 +11165,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "문서 언급만",
+    "refs": [
+     "guide.txt"
+    ]
+   }
   },
   {
    "file": "setup/modules/19-webtech-sync.bat",
@@ -9028,7 +11186,11 @@
    "alt": "shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "참조 없음(수동·고아)",
+    "refs": []
+   }
   },
   {
    "file": "setup/modules/19-webtech-sync.bat",
@@ -9043,7 +11205,11 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "참조 없음(수동·고아)",
+    "refs": []
+   }
   },
   {
    "file": "setup/modules/19-webtech-sync.bat",
@@ -9058,7 +11224,11 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "참조 없음(수동·고아)",
+    "refs": []
+   }
   },
   {
    "file": "setup/scripts/auto-dev-wrapper.bat",
@@ -9073,7 +11243,13 @@
    "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/modules/15-auto-dev.bat"
+    ]
+   }
   },
   {
    "file": "setup/scripts/auto-dev-wrapper.bat",
@@ -9088,7 +11264,13 @@
    "alt": "which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11)",
    "verify_id": [
     "시험 없음"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "설치·배포(setup)",
+    "refs": [
+     "setup/modules/15-auto-dev.bat"
+    ]
+   }
   },
   {
    "file": "setup/setup.bat",
@@ -9105,7 +11287,17 @@
     ".claude/scripts/tests/test_52603ca4_decision_unit_20261214.py::(파일 참조 · test_decision_counterexamples_rejected)",
     ".claude/scripts/tests/test_claude_terminal_launcher.py::(파일 참조 · test_korean_space_quote_path)",
     ".claude/scripts/tests/test_deploy_vscode_settings_autodev.py::(파일 참조 · test_deploy_vscode_settings_autodev)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/hooks/prompt/suggest_skills.py",
+     ".claude/hooks/suggest-skills.sh",
+     ".claude/scripts/audit-15-axes.py",
+     ".claude/scripts/audit-all.py",
+     ".claude/scripts/audit-bat-lines.py"
+    ]
+   }
   },
   {
    "file": "setup/setup.bat",
@@ -9122,7 +11314,17 @@
     ".claude/scripts/tests/test_52603ca4_decision_unit_20261214.py::(파일 참조 · test_decision_counterexamples_rejected)",
     ".claude/scripts/tests/test_claude_terminal_launcher.py::(파일 참조 · test_korean_space_quote_path)",
     ".claude/scripts/tests/test_deploy_vscode_settings_autodev.py::(파일 참조 · test_deploy_vscode_settings_autodev)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/hooks/prompt/suggest_skills.py",
+     ".claude/hooks/suggest-skills.sh",
+     ".claude/scripts/audit-15-axes.py",
+     ".claude/scripts/audit-all.py",
+     ".claude/scripts/audit-bat-lines.py"
+    ]
+   }
   },
   {
    "file": "setup/setup.bat",
@@ -9139,7 +11341,17 @@
     ".claude/scripts/tests/test_52603ca4_decision_unit_20261214.py::(파일 참조 · test_decision_counterexamples_rejected)",
     ".claude/scripts/tests/test_claude_terminal_launcher.py::(파일 참조 · test_korean_space_quote_path)",
     ".claude/scripts/tests/test_deploy_vscode_settings_autodev.py::(파일 참조 · test_deploy_vscode_settings_autodev)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/hooks/prompt/suggest_skills.py",
+     ".claude/hooks/suggest-skills.sh",
+     ".claude/scripts/audit-15-axes.py",
+     ".claude/scripts/audit-all.py",
+     ".claude/scripts/audit-bat-lines.py"
+    ]
+   }
   },
   {
    "file": "setup/setup.bat",
@@ -9156,7 +11368,30 @@
     ".claude/scripts/tests/test_52603ca4_decision_unit_20261214.py::(파일 참조 · test_decision_counterexamples_rejected)",
     ".claude/scripts/tests/test_claude_terminal_launcher.py::(파일 참조 · test_korean_space_quote_path)",
     ".claude/scripts/tests/test_deploy_vscode_settings_autodev.py::(파일 참조 · test_deploy_vscode_settings_autodev)"
-   ]
+   ],
+   "caller_resolved": {
+    "class": "다른 스크립트 호출",
+    "refs": [
+     ".claude/hooks/prompt/suggest_skills.py",
+     ".claude/hooks/suggest-skills.sh",
+     ".claude/scripts/audit-15-axes.py",
+     ".claude/scripts/audit-all.py",
+     ".claude/scripts/audit-bat-lines.py"
+    ]
+   }
   }
- ]
+ ],
+ "caller_resolution_20261215": {
+  "method": "git ls-files 전 파일 본문에서 파일 이름(·py 는 모듈 이름) 참조 탐색 · 가장 강한 호출 종류 1개 채택",
+  "files": 104,
+  "points_by_class": {
+   "훅 등록(settings.json)": 14,
+   "다른 스크립트 호출": 201,
+   "참조 없음(수동·고아)": 16,
+   "명령·스킬 문서(사용자 호출)": 2,
+   "문서 언급만": 31,
+   "시험만": 12,
+   "설치·배포(setup)": 44
+  }
+ }
 }
