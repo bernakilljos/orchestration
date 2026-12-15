@@ -1,0 +1,113 @@
+[
+ {
+  "scenario": "normal",
+  "M": 4,
+  "N": 300,
+  "calls": 1200,
+  "result_counts": {
+   "ok": 1193,
+   "spooled": 7
+  },
+  "accepted": 1200,
+  "rows": 1200,
+  "distinct": 1200,
+  "duplicates": 0,
+  "lost": 0,
+  "order_inversions": 3,
+  "spool_peak_files": 0,
+  "spool_after": {
+   "json": 0,
+   "ordered": 0,
+   "intake": 0,
+   "inflight": 0,
+   "held": 0,
+   "failed": 0,
+   "unknown": 0
+  },
+  "blocked_streams": [],
+  "drain_status": [
+   "empty"
+  ],
+  "write_s": 10.58,
+  "drain_s": 0.0,
+  "lat_ms_p50": 5.4,
+  "lat_ms_p95": 212.6,
+  "lat_ms_max": 478.9,
+  "tmp": "C:\\Users\\ja205\\AppData\\Local\\Temp\\orch476974b7_yei0mqf8",
+  "run": 1
+ },
+ {
+  "scenario": "contended",
+  "M": 4,
+  "N": 300,
+  "calls": 1200,
+  "result_counts": {
+   "ok": 1116,
+   "spooled": 84
+  },
+  "accepted": 1200,
+  "rows": 1200,
+  "distinct": 1200,
+  "duplicates": 0,
+  "lost": 0,
+  "order_inversions": 39,
+  "spool_peak_files": 4,
+  "spool_after": {
+   "json": 0,
+   "ordered": 0,
+   "intake": 0,
+   "inflight": 0,
+   "held": 0,
+   "failed": 0,
+   "unknown": 0
+  },
+  "blocked_streams": [],
+  "drain_status": [
+   "empty"
+  ],
+  "write_s": 24.79,
+  "drain_s": 0.0,
+  "lat_ms_p50": 7.3,
+  "lat_ms_p95": 449.2,
+  "lat_ms_max": 483.3,
+  "tmp": "C:\\Users\\ja205\\AppData\\Local\\Temp\\orch476974b7_hewrox00",
+  "run": 1
+ },
+ {
+  "scenario": "ordered",
+  "M": 4,
+  "N": 300,
+  "calls": 1200,
+  "result_counts": {
+   "ok": 693,
+   "spooled": 507
+  },
+  "accepted": 1200,
+  "rows": 1200,
+  "distinct": 1200,
+  "duplicates": 0,
+  "lost": 0,
+  "order_inversions": 0,
+  "spool_peak_files": 304,
+  "spool_after": {
+   "json": 0,
+   "ordered": 0,
+   "intake": 0,
+   "inflight": 0,
+   "held": 0,
+   "failed": 0,
+   "unknown": 0
+  },
+  "blocked_streams": [],
+  "drain_status": [
+   "empty"
+  ],
+  "write_s": 24.43,
+  "drain_s": 0.0,
+  "lat_ms_p50": 8.3,
+  "lat_ms_p95": 423.3,
+  "lat_ms_max": 478.0,
+  "tmp": "C:\\Users\\ja205\\AppData\\Local\\Temp\\orch476974b7_1wn_8ejv",
+  "run": 1
+ }
+]
