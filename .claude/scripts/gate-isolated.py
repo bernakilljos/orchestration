@@ -58,7 +58,8 @@ def worktree_path(repo: Path, tree: str | None = None) -> Path:
     """저장소마다 고정된 격리 폴더 (사용자명·경로 하드코딩 없음 · 임시 폴더 기준).
     tree 를 주면 스냅샷 전용 폴더 (<기본 폴더>-<트리 12자> · 12-14 병렬 게이트) — 기본 폴더(단일 게이트)는 건드리지 않음."""
     tag = hashlib.sha256(str(repo.resolve()).lower().encode("utf-8")).hexdigest()[:10]
-    base = str(os.environ.get("ORCH_GATE_WORKTREE") or Path(tempfile.gettempdir()) / f"orch-gate-{tag}")
+    # 12-15: 임시 폴더는 긴 이름(realpath)으로 — TEMP 가 8.3 짧은 이름이어도 백신 제외 정본(scan_paths)과 같은 문자열
+    base = str(os.environ.get("ORCH_GATE_WORKTREE") or Path(os.path.realpath(tempfile.gettempdir())) / f"orch-gate-{tag}")
     return Path(f"{base}-{tree[:12]}") if tree else Path(base)
 
 
@@ -68,7 +69,10 @@ def scan_paths(repo: Path) -> list[str]:
        «*» 하나로 스냅샷 폴더(-<트리>)·임시 폴더(.tmp · _isolation_env 의 TEMP)까지 덮음
     ③ 게이트 밖 pytest 임시 폴더 (현재 사용자 TEMP\\pytest-of-*). 드라이브·사용자 폴더 같은 넓은 경로는 만들지 않는다.
     R375 리뷰 bd1da889: 승인 범위 = 회귀 시험 전용 임시 폴더만 · 저장소 전체·TEMP 전체 제외 금지 → ① 저장소 제거 (②③ 만)."""
-    return [f"{worktree_path(repo)}*", str(Path(tempfile.gettempdir()) / "pytest-of-*")]
+    # 12-15 CI 실측: TEMP 가 8.3 짧은 이름(C:\Users\RUNNER~1\...)이면 ps1 의 정규형 검사(.NET GetFullPath 가 긴 이름으로 폄)가
+    #   정본 경로 자체를 «정규형 아님» 으로 거부 → 정본을 긴 이름(realpath · 같은 실제 폴더)으로 낸다 · 검사 기준은 그대로
+    return [f"{os.path.realpath(worktree_path(repo))}*",
+            str(Path(os.path.realpath(tempfile.gettempdir())) / "pytest-of-*")]
 
 
 def env_key() -> str | None:

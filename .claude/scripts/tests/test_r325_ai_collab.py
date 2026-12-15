@@ -1689,6 +1689,9 @@ def test_r375_i23_queue_refresh_runs_outside_state_lock(monkeypatch, capsys):
     calls = []
     monkeypatch.setattr(mod.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a[0], 0, "", ""))
     monkeypatch.setattr(mod, "_remote_ref", lambda: "origin/main")
+    # 12-15 CI 실측: fetch 는 12-14 부터 _run_net(Popen) 경유 — subprocess.run 만 바꾸면 실제 네트워크 fetch 가 돌아
+    #   fetch 가 안 되는 CI 러너에서 2 (fetch 실패) 로 끝났다 → 네트워크 경로도 가짜로
+    monkeypatch.setattr(mod, "_run_net", lambda *a, **k: subprocess.CompletedProcess(a[0], 0, "", ""))
     monkeypatch.setattr(mod, "_work_head", lambda *a, **k: "")
 
     def fake_apply():
