@@ -27,7 +27,17 @@ def _git(cwd: Path, *args: str) -> None:
 
 def _base() -> Path:
     if not _BASE:
-        b = Path(tempfile.mkdtemp(prefix="gitkit-tpl-"))
+        # 12-15: 템플릿을 회귀 전용 폴더(<TEMP>\pytest-of-<사용자>) 아래에 둔다 — defender-test-exclusion.ps1 의 승인된
+        #   검사 제외 범위 안이라 템플릿 생성·복사 때 실시간 검사 비용이 없음 (TEMP 바로 아래 gitkit-tpl-* 는 제외 밖) ·
+        #   폴더를 못 만들면 종전 위치 (시험은 그대로 동작)
+        parent = None
+        try:
+            import getpass
+            parent = Path(tempfile.gettempdir()) / f"pytest-of-{getpass.getuser()}"
+            parent.mkdir(exist_ok=True)
+        except Exception:  # noqa: BLE001
+            parent = None
+        b = Path(tempfile.mkdtemp(prefix="gitkit-tpl-", dir=str(parent) if parent else None))
         _BASE.append(b)
         atexit.register(shutil.rmtree, str(b), True)
     return _BASE[0]

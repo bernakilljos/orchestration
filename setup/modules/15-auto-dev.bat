@@ -58,6 +58,7 @@ if errorlevel 1 (
 )
 
 call "%~dp0_task-allow-battery.bat" "%TASK_NAME%"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0_task-run-hidden.ps1" -TaskName "%TASK_NAME%" -Vbs "%TARGET%\.claude\scripts\run-hidden.vbs"
 rem === 3. auto-dev 활성 플래그 ===
 echo enabled > "%TARGET%\.claude\auto-dev-enabled"
 echo       Auto-dev flag: %TARGET%\.claude\auto-dev-enabled

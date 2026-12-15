@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import os
 import shutil
 import subprocess
@@ -580,6 +581,104 @@ def _cleanup_snap_refs(repo: Path, tip: str) -> None:
             _git(repo, "update-ref", "-d", ref, s, isolated=True)
 
 
+def _ledger_mod(repo: Path):
+    """request-ledger.py (배정 기록 정본) 적재 — 파싱 규칙을 여기 다시 쓰지 않음."""
+    import importlib.util as _u
+    sp = _u.spec_from_file_location("rl_bundle", repo / ".claude" / "scripts" / "request-ledger.py")
+    m = _u.module_from_spec(sp)
+    sp.loader.exec_module(m)
+    return m
+
+
+def bundle_plan(repo: Path, events: list | None = None) -> dict:
+    """12-15 사용자 «누적 회귀 자동 묶음»: 개발 완료(dispatch-end done --files)된 작업의 바뀐 파일만 모아 다음 게이트 1회 입력으로.
+    묶음 = 이미 스테이징된 파일(사용자·Claude 가 고른 것) ∪ (완료 작업 파일 ∩ HEAD 대비 바뀐 파일) − 개발 중(열린 배정) 파일.
+    크기 고정 없음 (완료된 만큼 · 0 이면 게이트 안 함) · 완료와 개발 중이 같은 파일을 쓰면 개발 중 쪽이 이겨 그 파일은 제외(충돌로 보고)."""
+    rl = _ledger_mod(repo)
+    evs = rl._dispatch_events() if events is None else events
+    running = rl.dispatch_running(evs)
+    last: dict = {}
+    for e in evs:
+        if e.get("event") in ("start", "beat", "end"):
+            last.setdefault(e["cid"], []).append(e)
+    done, open_files = {}, set()
+    for cid, es in last.items():
+        fl = [f for e in es for f in (e.get("files") or [])]
+        if cid in running:
+            open_files.update(fl)
+        elif es[-1].get("event") == "end" and es[-1].get("result") == "done" and fl:
+            done[cid] = sorted(set(fl))
+    changed = set((_git(repo, "diff", "HEAD", "--name-only") or "").split()) | \
+        set((_git(repo, "ls-files", "-o", "--exclude-standard") or "").split())
+    staged = set((_git(repo, "diff", "--cached", "--name-only") or "").split())
+    items = {cid: [f for f in fl if f in changed and f not in open_files] for cid, fl in done.items()}
+    items = {k: v for k, v in items.items() if v}
+    conflict = sorted({f for fl in done.values() for f in fl} & open_files)
+    files = sorted((staged | {f for v in items.values() for f in v}) - open_files)
+    held_staged = sorted(staged & open_files)        # 이미 스테이징됐지만 개발 중 = 묶음에서 빼야 함 (보고 · 강제 unstage X)
+    return {"items": items, "files": files, "excluded_open": sorted(open_files & changed), "conflict": conflict,
+            "staged_but_open": held_staged, "unattributed": sorted(changed - set(files) - open_files)}
+
+
+def _stem_hit(name: str, test_stem: str) -> bool:
+    """파일 이름이 시험 파일 이름 안에 «_ 로 끊긴 낱말» 로 있을 때만 (4자 미만 이름은 우연 일치가 많아 제외 · 예: x.bat ↔ test_..._x)."""
+    return len(name) >= 4 and re.search(r"(^|_)" + re.escape(name) + r"(_|$)", test_stem) is not None
+
+
+def bundle_suspects(manifest: dict, result: dict) -> dict:
+    """묶음 게이트 실패 → 신규 실패 시험과 이름·경로가 닿는 작업 [추정] (원인 확정 아님 · 독립 작업까지 막지 않게 후보만)."""
+    out: dict = {}
+    for t in result.get("new_failures") or []:
+        tf = str(t).split("::", 1)[0]
+        stem = Path(tf).stem.lower()
+        for cid, fl in (manifest.get("items") or {}).items():
+            if any(f == tf or _stem_hit(Path(f).stem.lower().replace("-", "_"), stem) for f in fl):
+                out.setdefault(cid, []).append(t)
+    return out
+
+
+def run_bundle(repo: Path, dry: bool = False, runner=None) -> int:
+    """계획 → (게이트가 돌고 있으면 스테이징 안 하고 3 · 예약 중복 X) → 묶음 파일만 git add → 묶음 내역 기록 → 기존 run() 1회.
+    같은 트리 통과 결과가 있으면 run() 이 재사용 (중복 게이트 X) · 개발 중 파일이 이미 스테이징돼 있으면 묶지 않고 1 (미검증 섞임 방지)."""
+    plan = bundle_plan(repo)
+    print(json.dumps({"bundle_plan": plan}, ensure_ascii=False, indent=1))
+    if plan["staged_but_open"]:
+        print(f"[gate-isolated] 개발 중 배정의 파일이 스테이징돼 있음 {plan['staged_but_open']} — 묶음 안 함 (git restore --staged 후 다시)")
+        return 1
+    if not plan["files"]:
+        print("[gate-isolated] 묶을 완료 작업 없음 — 게이트 안 함")
+        return 0
+    if dry:
+        return 0
+    pl = _proc_lib()
+    lock = repo / ".claude" / "state" / "gate-isolated.lock"
+    if pl is not None:
+        st, fd = pl.lock_state(lock)
+        if st == pl.ACQUIRED:
+            pl.release(fd)
+        elif st == pl.BUSY:
+            print("[gate-isolated] 다른 게이트 실행 중 — 묶음은 그 게이트가 끝난 뒤 (인덱스를 지금 바꾸지 않음 · 예약 중복 X)")
+            return 3
+    if _git(repo, "add", "--", *plan["files"]) is None:
+        print("[gate-isolated] git add 실패 — 게이트 안 함")
+        return 1
+    tree = (_git(repo, "write-tree") or "").strip()
+    mf = repo / ".claude" / "state" / f"gate-bundle.{tree[:12]}.json"
+    try:
+        mf.write_text(json.dumps({"tree": tree, **plan}, ensure_ascii=False, indent=1), encoding="utf-8")
+    except OSError:
+        pass
+    rc = run(repo, runner=runner)
+    try:
+        res = json.loads((repo / ".claude" / "state" / f"regression-gate.{tree[:12]}.json").read_text(encoding="utf-8"))
+        sus = bundle_suspects({"items": plan["items"]}, res) if res.get("new_failures") else {}
+        if sus:
+            print("[gate-isolated] [추정] 실패 시험과 닿는 작업: " + json.dumps(sus, ensure_ascii=False))
+    except (OSError, ValueError):
+        pass
+    return rc
+
+
 def _cli(argv: list) -> int:
     import argparse
     ap = argparse.ArgumentParser(prog="gate-isolated.py", description="누적 스냅샷 병렬 회귀 · 순차 게시 (12-14)")
@@ -737,6 +836,8 @@ def datetime_from_iso(v: str) -> float:
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] in ("--snapshot", "--gate", "--publish"):
         sys.exit(_cli(sys.argv[1:]))
+    if len(sys.argv) > 1 and sys.argv[1] == "--bundle":     # 12-15 누적 회귀 자동 묶음 (--dry = 계획만)
+        sys.exit(run_bundle(Path(__file__).resolve().parents[2], dry="--dry" in sys.argv[2:]))
     if len(sys.argv) > 1 and sys.argv[1] == "--scan-paths":
         _root = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(__file__).resolve().parents[2]
         print(json.dumps(scan_paths(_root), ensure_ascii=False))

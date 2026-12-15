@@ -25,7 +25,7 @@ def _repo(tmp_path):
     (r / "plugins" / "p1" / "commands" / "a.md").write_text("원본 1\n", encoding="utf-8")
     (r / ".claude" / "commands").mkdir(parents=True)
     (r / ".claude" / "commands" / "a.md").write_text("원본 1\n", encoding="utf-8")
-    _git(r, "init", "-q")
+    init_repo(r, user=None)
     _git(r, "add", "-A")
     _git(r, "commit", "-qm", "init")
     return r
@@ -67,6 +67,7 @@ def test_staged_local_edit_also_protected_and_force_overwrites(tmp_path):
 # ── R351 F1: 중복 커밋 훅 정리 — infra-check 가 막는 모든 경우를 full-check 가 막는지 (등록 제거의 안전 근거) ──
 import json as _json
 import os as _os
+from tests._gitkit import init_repo  # noqa: E402 — R824 공통 git 저장소(복사) · 12-15 적용 확대
 
 _HOOKS = ROOT / ".claude" / "hooks"
 
@@ -85,7 +86,7 @@ def test_full_check_covers_every_infra_block(tmp_path):
     import itertools
     r = tmp_path / "hk"
     (r / "plugins").mkdir(parents=True)
-    _git(r, "init", "-q")
+    init_repo(r, user=None)
     (r / "seed.txt").write_text("s\n", encoding="utf-8")
     _git(r, "add", "-A")
     _git(r, "commit", "-qm", "init")
@@ -122,7 +123,7 @@ def _stats_repo(tmp_path):
     (r / "plugins" / "p" / "x.md").write_text("a\n", encoding="utf-8")
     (r / "CLAUDE.md").write_text("# t\n<!-- AUTO-STATS -->\n> old stats\n<!-- AUTO-STATS -->\n", encoding="utf-8")
     (r / "guide.txt").write_text("g\n", encoding="utf-8")
-    _git(r, "init", "-q")
+    init_repo(r, user=None)
     _git(r, "add", "-A")
     _git(r, "commit", "-qm", "init")
     (r / "plugins" / "p" / "x.md").write_text("b\n", encoding="utf-8")

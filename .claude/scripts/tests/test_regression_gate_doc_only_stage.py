@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[3]
 HOOK = ROOT / ".claude" / "hooks" / "pre-commit-full-check.sh"
 sys.path.insert(0, str(ROOT / ".claude" / "scripts" / "lib"))
 import independent_verifier as iv  # noqa: E402
+from tests._gitkit import init_repo  # noqa: E402 — R824 공통 git 저장소(복사) · 12-15 적용 확대
 
 BASH = shutil.which("bash")
 
@@ -30,7 +31,7 @@ def _repo(tmp_path):
     (r / ".claude" / "scripts" / "lib" / "independent_verifier.py").write_text("# placeholder\n", encoding="utf-8")
     (r / "engine" / "a.py").write_text("x = 1\n", encoding="utf-8")
     (r / "notes.md").write_text("one\n", encoding="utf-8")
-    _git(r, "init", "-q")
+    init_repo(r, user=None)
     _git(r, "-c", "user.email=t@t", "-c", "user.name=t", "add", "-A")
     _git(r, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "init")
     return r

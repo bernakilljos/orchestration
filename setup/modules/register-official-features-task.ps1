@@ -1,4 +1,4 @@
-# register-official-features-task.ps1 — Task Scheduler daily + ONLOGON 이중 등록 (idempotent)
+﻿# register-official-features-task.ps1 — Task Scheduler daily + ONLOGON 이중 등록 (idempotent)
 #
 # 트리거: install/setup 또는 SessionStart hook 가 task 미등록 감지 시 자동 호출
 # 동작: 매일 09:00 + 사용자 로그온 시 자동 점검 — claude 세션과 무관
@@ -12,6 +12,8 @@ $ErrorActionPreference = "Continue"
 $projectRoot = (Resolve-Path "$PSScriptRoot\..\..").Path
 $wrapperBat = Join-Path $projectRoot ".claude\scripts\run-official-features-check.bat"
 $runTime = "09:00"
+# shared hidden launcher (no console window on each scheduled run · 996f)
+$hiddenVbs = Join-Path $projectRoot ".claude\scripts\run-hidden.vbs"
 
 if (-not (Test-Path $wrapperBat)) {
     Write-Host "[FAIL] wrapper not found: $wrapperBat"
@@ -33,6 +35,7 @@ foreach ($t in $tasks) {
 
     if ($exists) {
         Write-Host "[SKIP] $taskName already registered"
+        & (Join-Path $PSScriptRoot "_task-run-hidden.ps1") -TaskName $taskName -Vbs $hiddenVbs
         continue
     }
 
@@ -48,6 +51,7 @@ foreach ($t in $tasks) {
 
     if ($createRC -eq 0) {
         Write-Host "[OK] $taskName registered ($($t.Schedule))"
+        & (Join-Path $PSScriptRoot "_task-run-hidden.ps1") -TaskName $taskName -Vbs $hiddenVbs
     } else {
         Write-Host "[WARN] $taskName failed (exit=$createRC): $result"
     }

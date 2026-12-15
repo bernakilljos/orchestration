@@ -30,5 +30,6 @@ if errorlevel 1 (
 )
 
 call "%~dp0_task-allow-battery.bat" "%TASK_NAME%"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0_task-run-hidden.ps1" -TaskName "%TASK_NAME%" -Vbs "%TARGET%\.claude\scripts\run-hidden.vbs"
 echo   [18] Registered: %TASK_NAME% DAILY 04:00
 exit /b 0

@@ -15,6 +15,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+import pytest
+
 try:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 except Exception:
@@ -146,23 +148,56 @@ class TestDryRunDiffRollback:
         assert hash_before == hash_after
         print(f"  ✓ dry-run 결과 변경 없음: {len(changes)} 항목")
 
-    def test_dryrun_compatibility_check(self, tmp_path):
-        """미리보기: 호환성 체크 (경로 경계·버전·링크 등)."""
-        target = tmp_path / "compat_target"
-        target.mkdir()
-        (target / ".git").mkdir()
-        (target / ".claude").mkdir()
+    @pytest.mark.parametrize("kit_status_rc", [0, 128])
+    def test_dryrun_compatibility_check(self, tmp_path, monkeypatch, kit_status_rc):
+        """kit 작업 트리 상태 확인 (2026-12-15 R375 2800e217 — 종전 시험은 리터럴 True 만 assert 했다).
 
-        # 호환성 검사 결과
-        checks = {
-            "path_safety": True,
-            "git_accessible": True,
-            "vcs_type": "git",
-            "disk_free_mb": 1000,
-            "permissions_ok": True
-        }
-        assert all(checks.values())
-        print(f"  ✓ 호환성 체크 통과: {checks}")
+        실제 merge-to-target.main() 을 격리 git kit·대상에 실행: kit `git status` 성공(0) = 같은 파일 소유 기록 ·
+        실패(128 · 빈 출력) = 상태를 모름 → 소유 기록 안 함 (빈 출력을 «깨끗함» 으로 읽던 결함의 반례) · 미리보기는 대상 불변."""
+        import importlib.util
+        import shutil
+        src = Path(__file__).resolve().parents[1]
+        kit = tmp_path / "kit"
+        (kit / ".claude" / "scripts" / "lib").mkdir(parents=True)
+        shutil.copy2(src / "merge-to-target.py", kit / ".claude" / "scripts" / "merge-to-target.py")
+        shutil.copy2(src / "lib" / "proc_lock.py", kit / ".claude" / "scripts" / "lib" / "proc_lock.py")
+        (kit / ".claude" / "rules").mkdir(parents=True)
+        (kit / ".claude" / "rules" / "r1.md").write_text("규칙 v1\n", encoding="utf-8")
+        g = ["-c", "user.email=t@t", "-c", "user.name=t", "-c", "commit.gpgsign=false"]
+        for a in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "A"]):
+            subprocess.run(["git", "-C", str(kit), *g, *a], check=True, capture_output=True)
+        target = tmp_path / "compat_target"
+        (target / ".claude" / "state").mkdir(parents=True)
+        (target / ".claude" / "rules").mkdir(parents=True)
+        (target / ".claude" / "rules" / "r1.md").write_text("규칙 v1\n", encoding="utf-8")   # kit 과 같은 내용
+        for n in ("KIT_MERGE_WORKTREE", "KIT_MERGE_PIN_SHA", "KIT_MERGE_SKIP_SAME", "KIT_MERGE_LOCK_WAIT_S", "KIT_MERGE_EMIT_RESULT"):
+            monkeypatch.delenv(n, raising=False)
+        spec = importlib.util.spec_from_file_location(f"m2t_df85_{kit_status_rc}", kit / ".claude" / "scripts" / "merge-to-target.py")
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        assert m.KIT == kit
+        real_run = m.subprocess.run
+
+        def fake_run(args, *a, **k):
+            if kit_status_rc and "status" in args and "--untracked-files=no" in args and str(kit) in args:
+                return subprocess.CompletedProcess(args, kit_status_rc, "", "fatal: simulated")
+            return real_run(args, *a, **k)
+        monkeypatch.setattr(m.subprocess, "run", fake_run)
+        man = target / ".claude" / "state" / "kit-merge-manifest.json"
+
+        before = _hash_tree(target)
+        monkeypatch.setattr(sys, "argv", ["merge-to-target.py", str(target)])           # 미리보기
+        m.main()
+        assert _hash_tree(target) == before
+
+        monkeypatch.setattr(sys, "argv", ["merge-to-target.py", str(target), "--apply"])
+        m.main()
+        owned = json.loads(man.read_text(encoding="utf-8")) if man.exists() else {}
+        if kit_status_rc == 0:
+            assert ".claude/rules/r1.md" in owned
+        else:
+            assert ".claude/rules/r1.md" not in owned
+        assert (target / ".claude" / "rules" / "r1.md").read_text(encoding="utf-8") == "규칙 v1\n"
 
 
 class TestIsolatedFixtureFailureRollback:

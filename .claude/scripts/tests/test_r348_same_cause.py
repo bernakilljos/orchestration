@@ -3,6 +3,7 @@
 import importlib.util
 import subprocess
 from pathlib import Path
+from tests._gitkit import init_repo  # noqa: E402 — R824 공통 git 저장소(복사) · 12-15 적용 확대
 
 ROOT = Path(__file__).resolve().parents[3]
 spec = importlib.util.spec_from_file_location("iv_r348", ROOT / ".claude" / "scripts" / "lib" / "independent_verifier.py")
@@ -27,7 +28,7 @@ def _repo(tmp_path):
         "from hooks.suggest_skills import should_delegate\n\ndef route(p):\n    return 'explore' if should_delegate(p) else 'main'\n",
         encoding="utf-8")
     (r / "scripts" / "unrelated.py").write_text("def other():\n    return 42\n", encoding="utf-8")
-    _git(r, "init", "-q")
+    init_repo(r, user=None)
     _git(r, "add", "-A")
     _git(r, "commit", "-q", "-m", "base")
     return r

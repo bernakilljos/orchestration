@@ -8,6 +8,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 import independent_verifier as iv  # noqa: E402
+from tests._gitkit import init_repo  # noqa: E402 — R824 공통 git 저장소(복사) · 12-15 적용 확대
 
 N = {"foo_mod", "foo-mod"}
 
@@ -61,7 +62,7 @@ def _repo(tmp_path, with_test):
         (r / ".claude" / "scripts" / "tests" / "test_guard.py").write_text(
             "import guard_x\n\ndef test_g():\n    assert guard_x.run(None) == 0\n", encoding="utf-8")
     (r / "pytest.ini").write_text("[pytest]\npython_files = test_*.py\n", encoding="utf-8")
-    _git(r, "init", "-q")
+    init_repo(r, user=None)
     _git(r, "add", "-A")
     _git(r, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "i")
     return r

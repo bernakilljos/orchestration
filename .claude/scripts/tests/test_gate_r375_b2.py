@@ -11,6 +11,7 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS / "lib"))
 import independent_verifier as iv  # noqa: E402
+from tests._gitkit import init_repo  # noqa: E402 — R824 공통 git 저장소(복사) · 12-15 적용 확대
 
 
 def _git(r, *a):
@@ -26,7 +27,7 @@ def _repo(tmp_path, test_body=None):
     (r / "tests" / "test_mod.py").write_text(test_body or (
         "import sys, pathlib\nsys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / 'src'))\n"
         "import mod\n\ndef test_a():\n    assert mod.a() == 1\n"), encoding="utf-8")
-    _git(r, "init", "-q")
+    init_repo(r, user=None)
     _git(r, "add", "-A")
     _git(r, "commit", "-q", "-m", "base")
     return r

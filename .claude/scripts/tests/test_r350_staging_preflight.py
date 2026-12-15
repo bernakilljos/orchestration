@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[3]
 HOOK = ROOT / ".claude" / "hooks" / "pre-commit-full-check.sh"
 sys.path.insert(0, str(ROOT / ".claude" / "scripts" / "lib"))
 import independent_verifier as iv  # noqa: E402
+from tests._gitkit import init_repo  # noqa: E402 — R824 공통 git 저장소(복사) · 12-15 적용 확대
 
 BASH = shutil.which("bash")
 pytestmark = pytest.mark.skipif(not BASH, reason="bash 없음 (훅 실행 불가)")
@@ -41,7 +42,7 @@ def _repo(tmp_path):
     _write_json(r / "plugins" / "alpha" / "plugin.json", {"name": "alpha", "version": "1.0", "skills": ["s1", "s2"]})
     _write_json(r / ".claude-plugin" / "marketplace.json", {"plugins": [{"name": "alpha", "version": "1.0"}]})
     (r / "guide.txt").write_text("guide\n", encoding="utf-8")
-    _git(r, "init", "-q")
+    init_repo(r, user=None)
     _git(r, "add", "-A")
     _git(r, "commit", "-qm", "init")
     return r
@@ -146,3 +147,81 @@ def test_ordinary_stage_passes_the_scan_hook(tmp_path):
     (r / "my_secret_unstaged.txt").write_text("x\n", encoding="utf-8")
     _git(r, "add", "plain.txt")
     assert _missing(r) == []                      # stage 에 없는 파일로는 막지 않는다
+
+
+# ---- 12-15 Preflight 상태 4종 (READY·DEGRADED·BLOCKED·UNKNOWN) · 기존 검사 묶음 ----
+
+def _pf(monkeypatch, tmp_path, miss=(), xdist=True, level="normal", collect=None):
+    import importlib.util as _u
+    import repair_sandbox as _sb
+    monkeypatch.setattr(iv, "staging_preflight", lambda cwd: None if miss is None else list(miss))
+    real = _u.find_spec
+    monkeypatch.setattr(_u, "find_spec", lambda n, *a: (None if (n == "xdist" and not xdist) else real(n, *a)))
+    if level == "error":
+        monkeypatch.setattr(_sb, "memory_admission", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("x")))
+    else:
+        monkeypatch.setattr(_sb, "memory_admission", lambda *a, **k: {"level": level})
+    return iv.preflight_state(tmp_path)
+
+
+@pytest.mark.parametrize("kw,want", [
+    ({}, "READY"),
+    ({"xdist": False}, "DEGRADED"),
+    ({"level": "constrained"}, "DEGRADED"),
+    ({"miss": ["setup/BUILD.md"]}, "BLOCKED"),
+    ({"miss": None}, "UNKNOWN"),
+    ({"level": "error"}, "UNKNOWN"),
+    ({"miss": ["x"], "xdist": False, "level": "error"}, "BLOCKED"),     # BLOCKED 가 우선
+])
+def test_preflight_state_four_states(monkeypatch, tmp_path, kw, want):
+    res = _pf(monkeypatch, tmp_path, **kw)
+    assert res["state"] == want and isinstance(res["prep_ms"], int)
+    assert {c["name"] for c in res["checks"]} >= {"동반파일·비밀값", "pytest", "xdist", "자원"}
+
+
+def test_preflight_collect_reused_by_fingerprint(monkeypatch, tmp_path):
+    """같은 코드 지문+파이썬 버전이면 수집을 다시 돌리지 않는다 (지문이 바뀌면 다시)."""
+    (tmp_path / ".claude" / "state").mkdir(parents=True)
+    (tmp_path / ".claude" / "scripts" / "tests").mkdir(parents=True)
+    calls = []
+
+    class R:
+        returncode, stdout = 0, ""
+    monkeypatch.setattr(iv.subprocess, "run", lambda *a, **k: calls.append(a) or R())
+    monkeypatch.setattr(iv, "code_fingerprint", lambda cwd: "fp1")
+    monkeypatch.setattr(iv, "staging_preflight", lambda cwd: [])
+    assert iv.preflight_state(tmp_path, collect=True)["state"] in ("READY", "DEGRADED") and len(calls) == 1
+    r2 = iv.preflight_state(tmp_path, collect=True)
+    assert len(calls) == 1 and any("재사용" in c["why"] for c in r2["checks"])
+    monkeypatch.setattr(iv, "code_fingerprint", lambda cwd: "fp2")
+    iv.preflight_state(tmp_path, collect=True)
+    assert len(calls) == 2
+
+
+# ---- 12-15 회귀시험 7단계 (기존 판정을 단계별로 · 미측정 ≠ 통과) ----
+
+def test_regression_stages_map_failures_to_stage_and_keep_unmeasured(tmp_path, monkeypatch):
+    rules = {"order": ["integration", "core", "extension"], "integration": ["merge-to-target"], "core": ["approval"],
+             "extension": ["plugins/"]}
+    monkeypatch.setattr(iv, "_stage_rules", lambda: rules)
+    t = tmp_path / "tests"
+    t.mkdir()
+    (t / "test_a.py").write_text("# approval gate\n", encoding="utf-8")
+    (t / "test_b.py").write_text("# plugins/x\n", encoding="utf-8")
+    (t / "test_c.py").write_text("# merge-to-target flow\n", encoding="utf-8")
+    (t / "test_d.py").write_text("# 기타\n", encoding="utf-8")
+    res = {"status": "regression", "summary": "1 failed", "full": "전체", "tests": ["tests"], "tree": "ab" * 20,
+           "new_failures": ["tests/test_a.py::test_x"], "perf": {}}
+    st = {s["name"]: s for s in iv.regression_stages(tmp_path, res)}
+    assert [s for s in st] == ["Preflight", "Core", "Extension", "Impact", "Integration", "Performance", "Full"]
+    assert st["Preflight"]["status"] == "pass"
+    assert st["Core"]["status"] == "fail" and st["Core"]["new_failures"] == ["tests/test_a.py"]
+    assert st["Extension"]["status"] == "pass" and st["Integration"]["status"] == "pass"
+    assert st["Performance"]["status"] == "unmeasured"            # 성능 검사 없음 = 통과 아님
+    assert st["Full"]["status"] == "fail" and "분류 안 된 시험 1파일" in st["Full"]["detail"]
+    # 문법 오류로 시험 미실행 → Preflight fail · 나머지는 unmeasured (통과로 세지 않음)
+    st2 = {s["name"]: s["status"] for s in iv.regression_stages(tmp_path, {"status": "syntax_error", "reason": "x", "tests": ["tests"]})}
+    assert st2["Preflight"] == "fail" and st2["Core"] == "unmeasured" and st2["Impact"] == "unmeasured"
+    # 영향 범위만 = Full skip
+    st3 = {s["name"]: s["status"] for s in iv.regression_stages(tmp_path, {**res, "full": "", "status": "pass", "new_failures": []})}
+    assert st3["Full"] == "skip" and st3["Core"] == "pass"

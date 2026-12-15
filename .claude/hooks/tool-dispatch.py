@@ -109,6 +109,7 @@ TABLE = {"pre": PRE, "post": POST, "sub": SUB}
 # 2edc2bbd (12-10): 필수 제어 = 판정을 못 내면(시간 초과·오류·건너뜀) 막음 · 나머지는 보조(종전대로 로그만).
 #   실측 12-06~10: 커밋 때 secret-scan 2회·pre-commit-full-check 3회가 시간 초과 → 결과 없음 = 통과였다 (pre 1440회 중 5회).
 #   전부 Bash·PowerShell 쪽만 — 훅 자체가 깨져도 Edit 로 고칠 수 있게 Edit|Write 검사는 넣지 않는다.
+REQUIRED_STOP = frozenset({"stop-request-ledger-gate"})   # 12-15 1521: Stop 쪽 필수 = 원장 게이트 (나머지 2개는 보조)
 REQUIRED_PRE = frozenset({"approval-gate-detect", "secret-scan", "pre-commit-secrets", "pre-commit-full-check",
                           "block_dangerous_bash", "block-file-deletion"})
 
@@ -660,6 +661,26 @@ def _stop_main(event: str) -> int:
             except OSError:
                 pass
     problems = pre_problems + problems
+    # 12-15 R375 1521 «필수 Hook 예외»: 원장 게이트가 오류·시간 초과·비정상 종료로 판정을 못 내면 결과 None/rc≠0·2 → 그대로 Stop 통과였다
+    #   (PRE 의 필수 제어는 2edc2bbd 로 막는데 Stop 은 빠짐) → 판정 없음 = 1회 차단 · 같은 Stop 연쇄(stop_hook_active)에서 다시 실패하면
+    #   무한 차단(토큰 소모) 대신 통과시키되 사유를 systemMessage 로 남긴다
+    _sj = _as_json(raw_bytes.decode("utf-8", "replace")) or {}
+    _again = bool(isinstance(_sj, dict) and _sj.get("stop_hook_active"))
+    _fixed, stop_gate_note = [], ""
+    for name, r in results:
+        bad = name in REQUIRED_STOP and ((r is None and any(p.startswith(name + ":") for p in problems))
+                                         or (r is not None and r.rc not in (0, 2)))
+        if bad:
+            why = next((p.split(":", 1)[1].strip() for p in problems if p.startswith(name + ":")), "") or (
+                f"비정상 종료 코드 {r.rc} " + (((r.err or r.out or "").strip().splitlines() or [""])[-1])[:160])
+            if _again:
+                stop_gate_note = f"[경고] 필수 Stop 검사 {name} 가 다시 판정을 못 냄 ({why.strip()}) — 무한 차단 방지로 통과 · 원장 상태 직접 확인 필요"
+            else:
+                from _common import Result
+                r = Result(rc=2, err=f"[차단] 필수 Stop 검사 {name} 가 판정을 내지 못함 ({why.strip()}) — 통과로 보지 않음. "
+                                     "request-ledger.py status 로 미완료 확인 후 계속 · 반복되면 그 훅을 고칠 것\n")
+        _fixed.append((name, r))
+    results = _fixed
     if not detached:   # 분리 실행이 막힌 환경: 응답이 늦어지더라도 비동기 훅이 빠지지 않게 여기서 돌린다
         r2, t2, p2 = _stop_run(STOP_ASYNC, raw_bytes)
         timings += t2
@@ -701,6 +722,12 @@ def _stop_main(event: str) -> int:
             j = j if isinstance(j, dict) else {}
             j["systemMessage"] = (str(j["systemMessage"]) + "\n" if j.get("systemMessage") else "") + upd
             out = json.dumps(j, ensure_ascii=False)
+    if stop_gate_note and rc == 0:
+        j = _as_json(out) if out else {}
+        j = j if isinstance(j, dict) else {}
+        j["systemMessage"] = (str(j["systemMessage"]) + "\n" if j.get("systemMessage") else "") + stop_gate_note
+        out = json.dumps(j, ensure_ascii=False)
+        problems.append(stop_gate_note)
     if out:
         sys.stdout.buffer.write(_enc(out))
         sys.stdout.buffer.flush()

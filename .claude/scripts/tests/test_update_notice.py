@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from tests._gitkit import init_repo  # noqa: E402 — R824 공통 git 저장소(복사) · 12-15 적용 확대
 
 KIT = Path(__file__).resolve().parents[3]
 HOOKS = KIT / ".claude" / "hooks"
@@ -177,8 +178,7 @@ def test_stop_dispatcher_emits_notice_end_to_end(tmp_path):
 def test_untracked_files_counted_and_labelled(env, tmp_path):
     import subprocess as sp
     m, p, calls, _ = env
-    for a in (["init", "-q"], ["config", "user.email", "t@t"], ["config", "user.name", "t"]):
-        sp.run(["git", "-C", str(p), *a], check=True, capture_output=True)
+    init_repo(p)
     (p / "새파일.txt").write_text("미추적 작업\n", encoding="utf-8")
     msg = m.notice(_payload(tmp_path), p)
     assert msg and "추적·미추적" in msg and "미커밋 변경 0개" not in msg

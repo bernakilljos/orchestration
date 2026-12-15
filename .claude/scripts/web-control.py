@@ -108,7 +108,7 @@ def _start_epoch(v) -> float | None:
 
 
 def _gate() -> dict:
-    running = []
+    running, stopped = [], []
     for p in sorted(STATE.glob("gate-isolated*.running.json")):
         d = _read_json(p, {}) or {}
         pid, started = d.get("pid"), d.get("started")
@@ -123,12 +123,39 @@ def _gate() -> dict:
                 pass
         if alive:
             running.append({"tree": str(d.get("tree", ""))[:12], "since": started})
+        elif pid and d.get("tree"):
+            # 2026-12-15 R375 d65df684: 실행 표시만 남고 프로세스 없음 + 그 트리 결과 없음 = 중단(취소·강제 종료) · 결과가 있으면 정상 종료 뒤 남은 표시
+            tr = str(d.get("tree"))
+            if not (STATE / f"regression-gate.{tr[:12]}.json").exists():
+                stopped.append({"tree": tr[:12], "since": started})
     last = _read_json(STATE / "regression-gate.json", {}) or {}
-    return {"running": running,
+    return {"running": running, "stopped": stopped,
             "last_status": last.get("status") or UNK,
+            "last_kind": _gate_kind(last),
             "last_tree": str(last.get("tree", ""))[:12],
             "last_reason": _short(last.get("reason", "")),
             "last_at": last.get("tested_at") or last.get("at")}
+
+
+_TIMEOUT_RX = __import__("re").compile(r"시간\s*초과|TimeoutExpired|rc=-1")
+_RESOURCE_RX = __import__("re").compile(r"메모리\s*보류|자원|admission|예약|rc=-2|commit\s*여유")
+
+
+def _gate_kind(last: dict) -> str:
+    """2026-12-15 R375 d65df684 «상태 구분 표시»: 기록된 결과(status·reason)만으로 정상·timeout·자원부족·실패·보류 구분 —
+    새로 수집하지 않음 · 재시작은 결과 기록에 구분 근거가 없어 표시하지 않음 (미관측) · 결과 없음 = UNKNOWN."""
+    st, why = str(last.get("status") or ""), str(last.get("reason") or "")
+    if not st:
+        return UNK
+    if st == "pass":
+        return "정상"
+    if _TIMEOUT_RX.search(why):
+        return "timeout"
+    if _RESOURCE_RX.search(why):
+        return "자원부족"
+    return {"regression": "실패(신규 회귀)", "syntax_error": "실패(문법)", "preexisting": "기존 실패만",
+            "blocked": "보류(전체 실행에서만 실패)", "incomplete_staging": "보류(동반 파일 누락)",
+            "unverified": "미검증", "skip": "건너뜀"}.get(st, st)
 
 
 def _collab(head_tree_reader=_git) -> list[dict]:
@@ -206,6 +233,26 @@ def _resources(now: float) -> dict:
         cm = repair_sandbox.commit_memory()
         if cm.get("measured", True) and cm.get("limit_gb"):
             out["commit"] = f"{cm.get('used_gb')}/{cm.get('limit_gb')}GB ({cm.get('percent')}%)"
+    except Exception:
+        pass
+    # 2026-12-15 R375 148979f9 «웹관제표시»: 현재 PC admission(대기 이유)·작업 비용·프로세스 수 — 정본 재사용 (새 수집·상주 X) ·
+    #   측정 실패 = UNKNOWN (0·정상으로 채우지 않음)
+    out["admission"] = {"level": UNK, "max_parallel": UNK, "reason": UNK, "task_est_gb": UNK}
+    try:
+        import repair_sandbox
+        adm = repair_sandbox.memory_admission() or {}
+        out["admission"] = {"level": adm.get("level") or UNK,
+                            "max_parallel": adm.get("max_parallel") if adm.get("max_parallel") is not None else UNK,
+                            "reason": str(adm.get("reason") or UNK),
+                            "task_est_gb": (adm.get("thresholds") or {}).get("task_est_gb", UNK)}
+    except Exception:
+        pass
+    out["procs"] = UNK
+    try:
+        import independent_verifier
+        gc = independent_verifier._gate_conditions()
+        if "error" not in gc:
+            out["procs"] = f"python {gc.get('python_procs')} · claude {gc.get('claude_procs')}"
     except Exception:
         pass
     return out
@@ -449,10 +496,12 @@ async function tick(){if(document.hidden)return;
   +'<dl class="kv" style="margin-top:10px"><dt>상태</dt><dd>'+esc(q?q.status:'-')+'</dd><dt>검증</dt><dd>'+esc(q&&q.verification||'기록 없음')+'</dd><dt>열린 요청</dt><dd>'+s.ledger_open+'건 (원장 전체)</dd></dl>';
  const a=s.agents,g=s.gate;$('agsub').textContent=a.known?('실행 '+a.running.length):'기록 없음';
  $('ag').innerHTML='<div class="sub" style="margin-bottom:4px">실행 중 Agent</div>'+(a.running.length?'<ul>'+a.running.map(x=>'<li>◐ '+esc(x.desc)+' <span class="sub">'+iso(x.since)+'~</span></li>').join('')+'</ul>':'<div class="sub">없음</div>')
-  +'<div class="sub" style="margin:10px 0 4px">회귀 게이트</div><dl class="kv"><dt>실행 중</dt><dd>'+(g.running.length?g.running.map(x=>esc(x.tree)).join(', '):'없음')+'</dd><dt>최근 결과</dt><dd>'+esc(g.last_tree)+' '+esc(g.last_status)+'</dd>'+(g.last_reason?'<dt>사유</dt><dd>'+esc(g.last_reason)+'</dd>':'')+'</dl>'
+  +'<div class="sub" style="margin:10px 0 4px">회귀 게이트</div><dl class="kv"><dt>실행 중</dt><dd>'+(g.running.length?g.running.map(x=>esc(x.tree)).join(', '):'없음')+'</dd><dt>최근 결과</dt><dd>'+esc(g.last_tree)+' '+esc(g.last_status)+' · '+esc(g.last_kind)+'</dd>'+((g.stopped||[]).length?'<dt>중단(결과 없음)</dt><dd>'+g.stopped.map(x=>esc(x.tree)).join(', ')+'</dd>':'')+'<dt>재시작 구분</dt><dd>미관측 (결과 기록에 근거 없음)</dd>'+(g.last_reason?'<dt>사유</dt><dd>'+esc(g.last_reason)+'</dd>':'')+'</dl>'
   +(a.recent.length?'<div class="sub" style="margin:10px 0 4px">최근 끝난 Agent</div><ul>'+a.recent.slice(0,3).map(x=>'<li>● '+esc(x.desc)+' <span class="sub">'+(x.sec!=null?x.sec+'초':'')+'</span></li>').join('')+'</ul>':'');
  const rs=s.resources;$('rsub').textContent=rs.age_s!=null?((rs.stale?'STALE · ':'')+rs.age_s+'초 전 측정'):'미측정';
- $('res').innerHTML='<dt>하드웨어</dt><dd>'+esc(rs.hw)+'</dd><dt>Commit</dt><dd>'+esc(rs.commit)+'</dd><dt>Local LLM</dt><dd>'+esc(rs.llm)+'</dd><dt>토큰</dt><dd>미측정 (상태줄 원천만 표시)</dd>';
+ $('res').innerHTML='<dt>하드웨어</dt><dd>'+esc(rs.hw)+'</dd><dt>Commit</dt><dd>'+esc(rs.commit)+'</dd><dt>Local LLM</dt><dd>'+esc(rs.llm)+'</dd>'
+  +'<dt>실행 허용</dt><dd>'+esc(String((rs.admission||{}).level))+' · 동시 '+esc(String((rs.admission||{}).max_parallel))+' · 작업당 '+esc(String((rs.admission||{}).task_est_gb))+'GB</dd>'
+  +'<dt>대기 이유</dt><dd>'+esc(String((rs.admission||{}).reason))+'</dd><dt>프로세스</dt><dd>'+esc(String(rs.procs))+'</dd><dt>토큰</dt><dd>미측정 (상태줄 원천만 표시)</dd>';
  $('col').innerHTML='<tr><th>요청</th><th>상태</th><th>수신·보고</th><th>보고 head</th></tr>'+(s.collab.length?s.collab.map(c=>'<tr><td>'+esc(c.id)+'</td><td>'+esc(c.status)+'</td><td>'+esc(c.ack)+'</td><td>'+esc(c.report_head)+'</td></tr>').join(''):'<tr><td colspan=4 class="sub">협업 기록 없음</td></tr>');
  $('prop').innerHTML='<tr><th>대상</th><th>상태</th><th>head</th><th>소요</th><th>시각</th></tr>'+(s.propagation.targets.length?s.propagation.targets.map(t=>'<tr><td>'+esc(t.target)+'</td><td class="'+esc(cls(t.state))+'">'+(ICON[t.state]||'○')+' '+esc(t.state)+'</td><td>'+esc(t.head)+'</td><td>'+(t.sec!=null?esc(t.sec)+'초':'')+'</td><td>'+iso(t.at)+'</td></tr>').join(''):'<tr><td colspan=5 class="sub">전파 기록 없음 (미측정)</td></tr>');
  $('evl').innerHTML=s.events.length?s.events.map(e=>'<li><time>'+tm(e.t)+'</time><span class="tag">'+esc(e.src)+'</span>'+esc(e.text)+'</li>').join(''):'<li class="sub">기록 없음</li>';

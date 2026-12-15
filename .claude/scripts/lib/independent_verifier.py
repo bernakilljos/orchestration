@@ -1474,6 +1474,43 @@ _RX_BAT_LABEL = re.compile(r"^\s*:(?!:)([^\s:+]+)", re.M)
 _RX_BAT_JUMP = re.compile(r"(?i)(?:^|[\s&|(])(?:goto\s+:?|call\s+:)([^\s&|)]+)")
 
 
+def vbs_syntax_problem(path: Path):
+    """12-15 (R256 «.vbs 검사기 없음 = 미검증» 보완 · 996f run-hidden.vbs): VBScript 문법 검사 — 실행 없이.
+    VBScript 는 파일 전체를 먼저 컴파일한 뒤 실행하므로, 임시 사본의 첫 실행 문장 자리에 `WScript.Quit 0` 을 넣어
+    cscript 로 돌리면 컴파일 오류만 드러나고 원래 문장은 하나도 실행되지 않는다 (UAC·파일 쓰기 등 부작용 0).
+    Option Explicit 는 첫 문장이어야 하므로 그 뒤에 넣는다. 반환: "" = 통과 · 오류 문구 · None = cscript 없음(미검증)."""
+    import shutil as _sh
+    import tempfile as _tf
+    # ORCH_VBS_SYNTAX=off = 검사기 없는 PC 와 같게 (미검증 경로 시험·cscript 를 쓸 수 없는 환경) — 통과로 바꾸는 스위치가 아님 (None = 미검증)
+    cs = None if str(os.environ.get("ORCH_VBS_SYNTAX", "")).lower() in ("off", "0", "false", "no") else _sh.which("cscript")
+    if not cs:
+        return None
+    lines = path.read_bytes().decode("utf-8", errors="replace").splitlines()
+    at = 0
+    for i, ln in enumerate(lines):
+        t = ln.strip()
+        if not t or t.startswith("'") or t.lower().startswith("rem "):
+            continue
+        at = i + 1 if t.lower().startswith("option explicit") else i
+        break
+    lines.insert(at, "WScript.Quit 0")
+    d = Path(_tf.mkdtemp(prefix="vbs-syntax-"))
+    try:
+        f = d / "check.vbs"
+        f.write_bytes(("\r\n".join(lines) + "\r\n").encode("mbcs" if os.name == "nt" else "utf-8", errors="replace"))
+        r = subprocess.run([cs, "//Nologo", "//T:20", str(f)], capture_output=True, text=True,
+                           encoding="mbcs" if os.name == "nt" else "utf-8", errors="replace", timeout=40)
+        if r.returncode == 0:
+            return ""
+        msg = ((r.stderr or "") + (r.stdout or "")).strip().replace(str(f), path.name)
+        # 컴파일 오류 문구가 없는 실패(예: 정책으로 Windows Script Host 꺼짐·시간 초과) = 문법을 판정 못 함 → 미검증 (문법 오류로 단정 X)
+        if not re.search(r"compilation error|컴파일 오류", msg, re.I):
+            return None
+        return msg
+    finally:
+        _sh.rmtree(d, ignore_errors=True)
+
+
 def bat_syntax_problems(raw: bytes) -> List[str]:
     """12-11: Windows 배치(.bat·.cmd) 최소 문법 검사 — 실행 없이 확정할 수 있는 결함만 (R256 «검사기 없음 = 미검증» 해소 · 사용자 지시).
     ① LF 만 있는 줄 (cmd 가 줄을 잘못 읽어 라벨·블록이 깨짐 · .gitattributes eol=crlf) ② 괄호 짝 — REM·:: 주석 줄 제외 ·
@@ -1645,6 +1682,14 @@ def staged_syntax_check(cwd: Path, files: List[str]) -> Dict[str, Any]:
                     except (ValueError, IndexError):
                         msg = out or r.stderr
                     errors.append({"file": rel, "error": str(msg).strip()[:600]})
+                else:
+                    checked.append(rel)
+            elif ext == ".vbs":
+                vbs_err = vbs_syntax_problem(p)
+                if vbs_err is None:
+                    unchecked.append(rel + " (cscript 없음)")
+                elif vbs_err:
+                    errors.append({"file": rel, "error": "VBScript 문법: " + vbs_err[:400]})
                 else:
                     checked.append(rel)
             else:
@@ -2291,6 +2336,16 @@ def _gate_workers(cwd: Path, tests: List[str]) -> int:
         want = min(max(0, want), cap)
     else:
         want, cpu_why = _gate_cpu_budget()
+        # 12-15 d26ffd4f · 게이트 afb576a7 blocked(CPU 90%↑ 173/481 · 시간 민감 3건 시간 초과): 시작 부하만 보고 정해
+        #   게이트 중 시작한 개발(표적 시험)이 CPU 를 나눠 씀 → 개발 lane 몫 스레드를 먼저 뺀다 (명시 ORCA_GATE_WORKERS 는 그대로)
+        try:
+            _pol = _gate_policy()
+            _rt = max(0, int(_pol.get("gate_dev_reserve_lanes", 1) or 0)) * max(0, int(_pol.get("gate_dev_reserve_threads_per_lane", 0) or 0))
+        except (TypeError, ValueError):
+            _rt = 0
+        if _rt and want:
+            want = max(0, want - _rt)
+            cpu_why += f" · 개발 몫 스레드 {_rt} 예약 → {want}"
     if want < 2:   # 54dc28f8: 고부하 직렬 = 자원 예산 판단 (메모리 admission 차단·측정 불가와 구분해 기록)
         kind = "측정 불가 기본값" if "불가" in cpu_why or "실패" in cpu_why else ("명시 설정" if explicit is not None else "CPU 고부하·스레드 부족")
         return _gw(0, f"CPU 예산 {want} < 2 [{kind}] ({cpu_why})")
@@ -2303,7 +2358,7 @@ def _gate_workers(cwd: Path, tests: List[str]) -> int:
         n += sum(1 for _ in p.rglob("test_*.py")) if p.is_dir() else 1
     if n < GATE_PARALLEL_MIN_FILES:
         return _gw(0, f"시험 파일 {n} < {GATE_PARALLEL_MIN_FILES}")
-    est_why = ""
+    est_why, dev_txt = "", ""
     try:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import repair_sandbox as _sb
@@ -2311,9 +2366,25 @@ def _gate_workers(cwd: Path, tests: List[str]) -> int:
         if float(cm["percent"]) >= th["constrained_pct"]:
             return _gw(0, f"메모리 빠듯 (commit {cm.get('percent')}% ≥ {th['constrained_pct']}%)")
         est_gb, est_why = _gate_worker_est_gb()          # R375 과제 4: 이력 기반 추정 (표본 부족 = 보수값)
-        mem_cap = int(float(cm["phys_free_gb"]) / est_gb)   # 12-14: 물리 여유로 일꾼 수를 줄인다 (종전: 부족하면 바로 직렬)
+        # 12-15 d26ffd4f(GATE-DEVELOPMENT-RESERVE) 실측: 일꾼 10 이 commit 95.5% 까지 채워 memory_admission=blocked
+        #   → 회귀 중 개발 lane 이 막혀 독립 개발 0 (Stop 은 ebd8c22f 계약대로 안내 없음). 종전엔 시작 때 commit % 만 보고
+        #   물리 여유만으로 일꾼을 정해 개발 몫이 없었다 → 개발 몫(admission 의 작업당 예상 × 여유 계수 × 정책 lane 수)과
+        #   시스템 하한을 먼저 빼고, 남은 물리 여유와 «차단선(block_pct) 아래 commit 여유» 중 작은 쪽으로 일꾼 수를 정한다.
+        lanes = max(0, int(_gate_policy().get("gate_dev_reserve_lanes", 1) or 0))
+        dev_gb = lanes * float(th["task_est_gb"]) * float(th["margin"])
+        phys_room = float(cm["phys_free_gb"]) - float(th["min_phys_free_gb"]) - dev_gb
+        if cm.get("limit_gb") is not None and cm.get("used_gb") is not None:
+            commit_room = float(cm["limit_gb"]) * float(th["block_pct"]) / 100.0 - float(cm["used_gb"]) - dev_gb
+            commit_txt = f"commit 차단선({float(th['block_pct']):g}%) 아래 남음 {commit_room:.2f}GB"
+        else:   # 한도·사용량을 못 받은 경우(측정 실패 형태) = 시작 % 검사(위)만 · 물리 기준으로 산정하고 미측정이라고 적는다
+            commit_room = phys_room
+            commit_txt = "commit 한도 [UNKNOWN 미측정] → 물리 기준만"
+        mem_cap = max(0, int(min(phys_room, commit_room) / est_gb))
+        dev_txt = (f"개발 몫 {lanes}×{float(th['task_est_gb']):g}GB×{float(th['margin']):g} = {dev_gb:.2f}GB · "
+                                             f"물리 남음 {phys_room:.2f}GB · {commit_txt}")
         if mem_cap < want:
-            cpu_why += f" · 물리 여유 {cm.get('phys_free_gb')}GB ÷ 일꾼당 {est_gb:.2f}GB ({est_why}) → {mem_cap}"
+            cpu_why += (f" · 물리 여유 {cm.get('phys_free_gb')}GB·commit {cm.get('used_gb')}/{cm.get('limit_gb')}GB − "
+                        f"{dev_txt} ÷ 일꾼당 {est_gb:.2f}GB ({est_why}) → {mem_cap}")
             want = mem_cap
             if want < 2:
                 return _gw(0, f"메모리 빠듯 ({cpu_why})")
@@ -2340,6 +2411,7 @@ def _gate_workers(cwd: Path, tests: List[str]) -> int:
     n_ = _gw(want, "")
     _LAST_GATE_WORKERS["budget"] = cpu_why
     _LAST_GATE_WORKERS["mem_est"] = est_why
+    _LAST_GATE_WORKERS["dev_reserve"] = dev_txt          # d26ffd4f: 개발 몫 산정 근거 (_gw 가 표를 비우므로 뒤에 기록)
     return n_
 
 
@@ -2905,6 +2977,124 @@ def staging_preflight(cwd: Path, preflight: bool = True) -> Optional[List[str]]:
     return miss
 
 
+def preflight_state(cwd: Path, collect: bool = False) -> Dict[str, Any]:
+    """12-15 사용자 «회귀시험 사전 준비 및 Preflight 통합»: 게이트 전에 READY·DEGRADED·BLOCKED·UNKNOWN 한 줄 판정.
+    새 엔진 X — 기존 검사 묶음: 동반 파일·비밀값(staging_preflight) · 의존성(pytest·xdist) · 자원(repair_sandbox.memory_admission)
+    · 수집(선택 · pytest --collect-only · 코드 지문+파이썬 버전이 같으면 이전 결과 재사용).
+    BLOCKED = 게이트가 시험 전에 거절할 것 · DEGRADED = 돌지만 느림(직렬·자원 제한) · UNKNOWN = 판정 못 한 항목 있음 (통과로 보지 않음)."""
+    import importlib.util as _u
+    import time as _t
+    t0 = _t.time()
+    checks: List[Dict[str, Any]] = []
+
+    def add(name: str, state: str, why: str) -> None:
+        checks.append({"name": name, "state": state, "why": why})
+
+    miss = staging_preflight(cwd)
+    add("동반파일·비밀값", "UNKNOWN" if miss is None else "BLOCKED" if miss else "READY",
+        "훅·bash 없음 — 커밋 때 훅이 검사" if miss is None else " · ".join(miss)[:300] if miss else "통과")
+    add("pytest", "READY" if _u.find_spec("pytest") else "BLOCKED", "설치됨" if _u.find_spec("pytest") else "pytest 미설치 — 시험 실행 불가")
+    add("xdist", "READY" if _u.find_spec("xdist") else "DEGRADED",
+        "설치됨" if _u.find_spec("xdist") else "pytest-xdist 미설치 → 게이트 직렬 (auto-install-deps 가 설치)")
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import repair_sandbox as _sb
+        lv = str(_sb.memory_admission().get("level") or "unknown")
+        add("자원", {"normal": "READY", "constrained": "DEGRADED", "blocked": "DEGRADED"}.get(lv, "UNKNOWN"),
+            f"메모리 단계 {lv}" + (" — 게이트 일꾼 축소·대기 (개발 몫 먼저 예약)" if lv in ("constrained", "blocked") else ""))
+    except Exception as e:  # noqa: BLE001 — 측정 실패 = 미측정 (정상 아님)
+        add("자원", "UNKNOWN", f"측정 실패 {type(e).__name__}")
+    if collect:
+        fp = f"{code_fingerprint(cwd)}|{sys.version.split()[0]}"
+        cache = Path(cwd) / ".claude" / "state" / "preflight-collect.json"
+        try:
+            old = json.loads(cache.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            old = {}
+        if fp and old.get("fp") == fp:
+            add("수집", old.get("state", "UNKNOWN"), f"같은 지문 재사용 · {old.get('why', '')}")
+        else:
+            tdir = Path(cwd) / ".claude" / "scripts" / "tests"
+            try:
+                r = subprocess.run([sys.executable, "-X", "utf8", "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider", str(tdir)],
+                                   capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=str(tdir.parent), timeout=300)
+                errs = [ln for ln in (r.stdout or "").splitlines() if ln.startswith("ERROR ")]
+                st, why = ("READY", "수집 오류 0") if r.returncode == 0 else ("BLOCKED", f"수집 오류 {len(errs)}건: " + " · ".join(errs[:3])[:300])
+            except (OSError, subprocess.SubprocessError) as e:
+                st, why = "UNKNOWN", f"수집 실행 실패 {type(e).__name__}"
+            add("수집", st, why)
+            if fp and st != "UNKNOWN":
+                try:
+                    cache.write_text(json.dumps({"fp": fp, "state": st, "why": why}, ensure_ascii=False), encoding="utf-8")
+                except OSError:
+                    pass
+    states = [c["state"] for c in checks]
+    overall = next((s for s in ("BLOCKED", "UNKNOWN", "DEGRADED") if s in states), "READY")
+    return {"state": overall, "checks": checks, "prep_ms": int((_t.time() - t0) * 1000)}
+
+
+def _stage_rules() -> Dict[str, Any]:
+    pol = _gate_policy().get("regression_stages") or {}
+    return pol if isinstance(pol, dict) else {}
+
+
+def classify_test_stage(path: Path, rules: Optional[Dict[str, Any]] = None) -> str:
+    """시험 파일 → core·extension·integration 중 하나 (정책 regression_stages · 이름+본문 정규식 · 앞 규칙 우선) · 못 정하면 ""."""
+    rules = _stage_rules() if rules is None else rules
+    try:
+        text = Path(path).name + "\n" + Path(path).read_text(encoding="utf-8", errors="replace")[:200000]
+    except OSError:
+        text = Path(path).name
+    for stage in rules.get("order") or []:
+        if any(re.search(rx, text, re.I) for rx in rules.get(stage) or []):
+            return str(stage)
+    return ""
+
+
+def regression_stages(cwd: Path, res: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """회귀 7단계 표 — 1 Preflight(문법·동반 파일·의존성·자원) · 2 Core · 3 Extension · 4 Impact(영향 선택) · 5 Integration ·
+    6 Performance(perf) · 7 Full(전체·누적 트리). 상태 = pass·fail·skip·unmeasured (미측정 ≠ 통과 · operating-principles § 9).
+    단계 2·3·5 = 이번에 실제 돈 시험 파일을 분류해 그 단계 실패(신규)가 있으면 fail · 시험이 0개면 unmeasured."""
+    import importlib.util as _u
+    st = str(res.get("status") or "")
+    out: List[Dict[str, Any]] = []
+    pre_fail = st in ("syntax_error", "unverified", "incomplete_staging") or (st == "blocked" and not res.get("summary"))
+    deps = "xdist 없음 → 직렬" if _u.find_spec("xdist") is None else "xdist 있음"
+    out.append({"stage": 1, "name": "Preflight", "status": "fail" if pre_fail else "pass",
+                "detail": (res.get("reason") if pre_fail else f"문법·동반 파일 통과 · {deps} · commit {res.get('commit_memory_pct')}%")})
+    ran = st not in ("syntax_error", "unverified", "incomplete_staging", "skip") and bool(res.get("summary"))
+    files: List[Path] = []
+    for t in res.get("tests") or []:
+        q = Path(cwd) / t
+        files += sorted(q.rglob("test_*.py")) if q.is_dir() else ([q] if q.suffix == ".py" else [])
+    rules = _stage_rules()
+    by: Dict[str, List[str]] = {"core": [], "extension": [], "integration": [], "": []}
+    for f in files:
+        by.setdefault(classify_test_stage(f, rules), []).append(f.as_posix())
+    newf = [str(x).split("::", 1)[0].replace("\\", "/") for x in res.get("new_failures") or []]
+
+    def stage_of(n: int, key: str, name: str) -> Dict[str, Any]:
+        fl = by.get(key) or []
+        bad = sorted({x for x in newf if any(f.endswith(x) for f in fl)})
+        status = "unmeasured" if not ran or not fl else ("fail" if bad else "pass")
+        return {"stage": n, "name": name, "status": status, "files": len(fl), "new_failures": bad[:10]}
+    out.append(stage_of(2, "core", "Core"))
+    out.append(stage_of(3, "extension", "Extension"))
+    out.append({"stage": 4, "name": "Impact", "status": "unmeasured" if not ran else ("fail" if newf else "pass"),
+                "detail": "전체 회귀에 포함" if res.get("full") else f"영향 선택 {len(files)}파일 · {'; '.join(res.get('why') or [])[:200]}"})
+    out.append(stage_of(5, "integration", "Integration"))
+    perf = res.get("perf") if isinstance(res.get("perf"), dict) else {}
+    pst = perf.get("status")
+    out.append({"stage": 6, "name": "Performance",
+                "status": "fail" if pst == "perf_regression" else "unmeasured" if (not perf or pst == "perf_unmeasured") else "pass",
+                "detail": perf.get("reason") or (f"항목 {len(perf.get('items') or [])}" if perf else "성능 검사 없음")})
+    out.append({"stage": 7, "name": "Full", "status": ("skip" if not res.get("full") else "unmeasured" if not ran
+                                                       else "pass" if st in ("pass", "preexisting") else "fail"),
+                "detail": (f"전체 회귀 · 트리 {str(res.get('tree') or '')[:12]} · 분류 안 된 시험 {len(by.get('') or [])}파일"
+                           if res.get("full") else "영향 범위만 (전체 회귀 조건 아님)")})
+    return out
+
+
 def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool = False) -> Dict[str, Any]:
     """회귀 방지 게이트 (2026-11-09 · 사용자 지시: A 를 고쳐 B·C 가 깨지는 것을 커밋 전에 막는다).
 
@@ -3139,6 +3329,11 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
                 res["reason"] = "시험 도중 입력이 바뀜 (%s) — 결과는 진단용 · 이 트리의 합격 증거 아님 · 다시 실행" % ", ".join(changed)
     _write_stamp(cwd, res)
     _gate_history_append(cwd, res)                        # 개선 15: 회차 비교 이력
+    try:   # 12-15 «회귀시험 7단계» — 기존 판정을 단계별로 기록 (실행 순서·시험 범위는 바꾸지 않음 · 실패해도 판정 영향 X)
+        res["stages"] = regression_stages(cwd, res)
+        _write_stamp(cwd, res)
+    except Exception as e:  # noqa: BLE001
+        res["stages_error"] = type(e).__name__
     try:  # §78 회귀 결과를 현재 요청 추적에 (근거 = regression-gate.json)
         import importlib.util as ilu
         spec = ilu.spec_from_file_location("_gate_trace", str(Path(__file__).resolve().with_name("trace.py")))
@@ -3776,6 +3971,12 @@ def _cli_main(argv):
     if argv[1] == "same-cause":          # R348#1: 줄 일치 + 리터럴·짝 파일·호출 1단계 (후보일 뿐 · precision 낮음 — 보고서 R348)
         print(json.dumps(semantic_same_cause(ROOT), ensure_ascii=False, indent=2))
         return 0
+    if argv[1] == "preflight" and "--state" in argv[2:]:   # 12-15: READY 0 · DEGRADED 0(경고) · BLOCKED 1 · UNKNOWN 3
+        res = preflight_state(ROOT, collect="--collect" in argv[2:])
+        print(f"[preflight] {res['state']} ({res['prep_ms']}ms)")
+        for c in res["checks"]:
+            print(f"  - {c['name']}: {c['state']} — {c['why']}")
+        return {"BLOCKED": 1, "UNKNOWN": 3}.get(res["state"], 0)
     if argv[1] == "preflight":           # 2026-12-11: stage 한 직후(인계 전) 몇 초 — 게이트가 시험 전에 거절할 이유를 미리 (0 통과 · 1 누락 · 3 판정 못 함)
         miss = staging_preflight(ROOT)
         print("판정 못 함 (훅·bash 없음)" if miss is None else "통과" if not miss else "거절: " + " · ".join(miss))

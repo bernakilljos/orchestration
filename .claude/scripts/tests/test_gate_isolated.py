@@ -10,6 +10,7 @@ import os
 import subprocess
 import time
 from pathlib import Path
+from tests._gitkit import init_repo  # noqa: E402 — R824 공통 git 저장소(복사) · 12-15 적용 확대
 
 ROOT = Path(__file__).resolve().parents[3]
 _spec = importlib.util.spec_from_file_location("gate_isolated", ROOT / ".claude" / "scripts" / "gate-isolated.py")
@@ -24,7 +25,7 @@ def _git(cwd, *a):
 def _repo(tmp_path):
     repo = tmp_path / "repo"
     repo.mkdir()
-    _git(repo, "init", "-q")
+    init_repo(repo, user=None)
     _git(repo, "config", "user.email", "t@example.invalid")
     _git(repo, "config", "user.name", "t")
     (repo / "a.py").write_text("x = 1\n", encoding="utf-8")
@@ -506,3 +507,78 @@ def test_r375_publish_preexisting_when_only_docs_restaged(tmp_path):
         assert gi.publish(repo, tested, res) is ok, st
         if (repo / gi.GATE_REL).exists():
             (repo / gi.GATE_REL).unlink()
+
+
+# ---- 12-15 누적 회귀 자동 묶음 (1~3 회귀 중 4~7 개발 완료 → 다음 게이트 누적 1회) ----
+
+def _rl_with_log(tmp_path, monkeypatch, events):
+    spec = importlib.util.spec_from_file_location("rl_bundle_t", ROOT / ".claude" / "scripts" / "request-ledger.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    log = tmp_path / "dispatch-log.jsonl"
+    log.write_text("".join(json.dumps(e, ensure_ascii=False) + "\n" for e in events), encoding="utf-8")
+    monkeypatch.setattr(m, "DISPATCH_LOG", log)
+    monkeypatch.setattr(gi, "_ledger_mod", lambda repo: m)
+    return m
+
+
+def test_bundle_four_done_items_one_gate_open_item_excluded(tmp_path, monkeypatch):
+    """A(a.py 스테이징) 뒤 4~7 중 완료 3건(f1~f3) + 개발 중 1건(f4·f5) → 묶음 = a.py+f1~f3 · f4·f5 제외 · 게이트 1회 ·
+    같은 트리 재요청 = 재사용(게이트 0회 추가) · 작업별 파일 내역 기록."""
+    from datetime import datetime, timezone
+    repo = _repo(tmp_path)
+    monkeypatch.setenv("ORCH_GATE_WORKTREE", str(tmp_path / "wt"))
+    for n in range(1, 6):
+        (repo / f"f{n}.py").write_text(f"v = {n}\n", encoding="utf-8")
+    now = datetime.now(timezone.utc).isoformat()
+    ev = []
+    for cid, fl in (("R1@aaaa", ["f1.py"]), ("R1@bbbb", ["f2.py"]), ("R1@cccc", ["f3.py"])):
+        ev += [{"at": now, "sid": "s", "event": "start", "cid": cid, "agent": "c", "lane": "dev", "gen": "g"},
+               {"at": now, "sid": "s", "event": "end", "cid": cid, "result": "done", "evidence": "x" * 9, "gen": "g", "files": fl}]
+    ev += [{"at": now, "sid": "s", "event": "start", "cid": "R1@dddd", "agent": "c", "lane": "dev", "gen": "h"},
+           {"at": now, "sid": "s", "event": "beat", "cid": "R1@dddd", "gen": "h", "files": ["f4.py", "f5.py"]}]
+    _rl_with_log(tmp_path, monkeypatch, ev)
+    plan = gi.bundle_plan(repo)
+    assert plan["files"] == ["a.py", "f1.py", "f2.py", "f3.py"]
+    assert plan["excluded_open"] == ["f4.py", "f5.py"] and set(plan["items"]) == {"R1@aaaa", "R1@bbbb", "R1@cccc"}
+    calls = []
+    assert gi.run_bundle(repo, runner=_fake("pass", 0, calls)) == 0
+    assert len(calls) == 1                                                    # 4회가 아니라 누적 1회
+    staged = set(_git(repo, "diff", "--cached", "--name-only").split())
+    assert staged == {"a.py", "f1.py", "f2.py", "f3.py"}                      # 개발 중 f4·f5 는 스테이징 안 됨
+    tree = _git(repo, "write-tree")
+    mf = json.loads((repo / ".claude" / "state" / f"gate-bundle.{tree[:12]}.json").read_text(encoding="utf-8"))
+    assert mf["items"]["R1@bbbb"] == ["f2.py"]                                # 작업별 근거 연결
+    assert gi.run_bundle(repo, runner=_fake("pass", 0, calls)) == 0 and len(calls) == 1   # 같은 트리 = 재사용
+
+
+def test_bundle_waits_when_gate_running_and_rejects_open_staged(tmp_path, monkeypatch):
+    """게이트가 돌고 있으면 인덱스를 바꾸지 않고 3 (예약 중복 X) · 개발 중 파일이 이미 스테이징돼 있으면 1 (미검증 섞임 X)."""
+    from datetime import datetime, timezone
+    repo = _repo(tmp_path)
+    (repo / "f1.py").write_text("v = 1\n", encoding="utf-8")
+    now = datetime.now(timezone.utc).isoformat()
+    _rl_with_log(tmp_path, monkeypatch, [
+        {"at": now, "sid": "s", "event": "start", "cid": "R1@aaaa", "agent": "c", "lane": "dev", "gen": "g"},
+        {"at": now, "sid": "s", "event": "end", "cid": "R1@aaaa", "result": "done", "evidence": "x" * 9, "gen": "g", "files": ["f1.py"]}])
+    pl = gi._proc_lib()
+    lock = repo / ".claude" / "state" / "gate-isolated.lock"
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    st, fd = pl.lock_state(lock)
+    assert st == pl.ACQUIRED
+    try:
+        before = _git(repo, "write-tree")
+        assert gi.run_bundle(repo, runner=_fake("pass", 0, [])) == 3
+        assert _git(repo, "write-tree") == before
+    finally:
+        pl.release(fd)
+    _rl_with_log(tmp_path, monkeypatch, [
+        {"at": now, "sid": "s", "event": "start", "cid": "R1@eeee", "agent": "c", "lane": "dev", "gen": "k"},
+        {"at": now, "sid": "s", "event": "beat", "cid": "R1@eeee", "gen": "k", "files": ["a.py"]}])
+    assert gi.run_bundle(repo, runner=_fake("pass", 0, [])) == 1             # a.py 는 스테이징돼 있으나 개발 중
+
+
+def test_bundle_suspects_point_to_item_not_whole_bundle():
+    man = {"items": {"R1@aaaa": [".claude/scripts/request-ledger.py"], "R1@bbbb": ["setup/x.bat"]}}
+    res = {"new_failures": [".claude/scripts/tests/test_request_ledger_x.py::test_y"]}
+    assert gi.bundle_suspects(man, res) == {"R1@aaaa": [".claude/scripts/tests/test_request_ledger_x.py::test_y"]}

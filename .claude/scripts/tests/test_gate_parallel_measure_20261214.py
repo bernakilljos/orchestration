@@ -109,9 +109,16 @@ def test_explicit_env_overrides_dynamic_and_memory_caps(tmp_path, monkeypatch):
     monkeypatch.setenv("ORCA_GATE_WORKERS", "0")
     assert iv._gate_workers(tmp_path, _tests(tmp_path, 30)) == 0 and "명시" in iv._LAST_GATE_WORKERS["why"]
     monkeypatch.delenv("ORCA_GATE_WORKERS")
-    assert iv._gate_workers(tmp_path, ["t"]) == 9                               # 무부하 · 목표 80% · 12 스레드
+    _p = iv._gate_policy()
+    _rt = int(_p.get("gate_dev_reserve_lanes", 1) or 0) * int(_p.get("gate_dev_reserve_threads_per_lane", 0) or 0)
+    assert iv._gate_workers(tmp_path, ["t"]) == 9 - _rt                         # 무부하 · 목표 80% · 12 스레드 − 개발 몫 스레드(12-15)
     monkeypatch.setattr(sb, "commit_memory", lambda: {"percent": 30.0, "phys_free_gb": 4.5})
-    assert iv._gate_workers(tmp_path, ["t"]) == 4 and "물리 여유" in iv._LAST_GATE_WORKERS["budget"]   # 메모리로 축소
+    # 12-15 d26ffd4f: 개발 몫(1 lane × 1.0GB × 1.2) + 물리 하한 1.0GB 를 먼저 뺌 → 4.5−2.2 = 2.3 → 2 (종전 4 = 개발 몫 없음)
+    assert iv._gate_workers(tmp_path, ["t"]) == 2 and "물리 여유" in iv._LAST_GATE_WORKERS["budget"]   # 메모리로 축소
+    base = iv._gate_policy()
+    monkeypatch.setattr(iv, "_gate_policy", lambda: dict(base, gate_dev_reserve_lanes=0))
+    assert iv._gate_workers(tmp_path, ["t"]) == 3                               # 개발 몫 0 = 물리 하한 1.0 만 → 3
+    monkeypatch.setattr(iv, "_gate_policy", lambda: base)
     monkeypatch.setattr(sb, "commit_memory", lambda: {"percent": 30.0, "phys_free_gb": 1.5})
     assert iv._gate_workers(tmp_path, ["t"]) == 0                               # 1 < 2 → 직렬
 
@@ -152,3 +159,26 @@ def test_operational_policy_target_is_80_after_95_trial():
     import json
     p = Path(__file__).resolve().parents[2] / "config" / "sandbox-policy.json"
     assert json.loads(p.read_text(encoding="utf-8"))["gate_cpu_target_pct"] == 80
+
+
+def test_d26f_dev_reserve_caps_workers_by_commit_below_block_line(tmp_path, monkeypatch):
+    """12-15 d26ffd4f (GATE-DEVELOPMENT-RESERVE): 시작 commit 이 80% 미만이어도 일꾼 수가 commit 차단선(90%) 아래 남는 여유
+    − 개발 몫 안으로 제한돼야 한다. 실측: 일꾼 10 → commit 95.5% → memory_admission blocked → 회귀 중 개발 lane 0.
+    종전 코드는 물리 여유만 봐서 아래 값에서 9 를 냈다 (역검증)."""
+    if importlib.util.find_spec("xdist") is None:
+        pytest.skip("xdist 없음")
+    import repair_sandbox as sb
+    _fake_psutil(monkeypatch, 0)
+    cm = {"measured": True, "percent": 70.0, "used_gb": 18.0, "limit_gb": 25.69, "free_gb": 7.69, "phys_free_gb": 12.0}
+    monkeypatch.setattr(sb, "commit_memory", lambda: cm)
+    tests = _tests(tmp_path, 30)
+    n = iv._gate_workers(tmp_path, tests)
+    # 25.69 × 0.90 = 23.12 − 18.0 − 1.2(개발 몫) = 3.92 → 일꾼당 1.0GB(이력 없음 보수값) → 3
+    assert n == 3, iv._LAST_GATE_WORKERS
+    assert "개발 몫" in iv._LAST_GATE_WORKERS["dev_reserve"] and "commit 차단선" in iv._LAST_GATE_WORKERS["dev_reserve"]
+    # 일꾼 수만큼 commit 을 써도 차단선 아래 개발 몫이 남는다
+    th = sb.admission_thresholds()
+    assert cm["used_gb"] + n * 1.0 + 1.2 <= cm["limit_gb"] * th["block_pct"] / 100
+    # commit 이 차단선에 붙어 있으면 직렬 (개발 몫을 먹지 않음)
+    monkeypatch.setattr(sb, "commit_memory", lambda: dict(cm, used_gb=21.5, percent=79.0))
+    assert iv._gate_workers(tmp_path, tests) == 0

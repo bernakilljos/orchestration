@@ -8,6 +8,7 @@ import sys
 import time
 from pathlib import Path
 from types import SimpleNamespace
+from tests._gitkit import init_repo  # noqa: E402 — R824 공통 git 저장소(복사) · 12-15 적용 확대
 
 HOOKS = Path(__file__).resolve().parents[2] / "hooks"
 
@@ -19,7 +20,7 @@ def _git(r, *a):
 def _mod(tmp_path, monkeypatch):
     r = tmp_path / "repo"
     r.mkdir()
-    _git(r, "init", "-q")
+    init_repo(r, user=None)
     (r / "a.py").write_text("x = 1\n", encoding="utf-8")
     _git(r, "add", "-A")
     _git(r, "commit", "-q", "-m", "b")

@@ -27,6 +27,7 @@ REM --- 기존 작업 존재 확인 ---
 schtasks /query /tn "Orca_10MinLoop" >nul 2>&1
 if !errorlevel! equ 0 (
   echo [INFO] Task "Orca_10MinLoop" already exists. Skipping.
+  powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0_task-run-hidden.ps1" -TaskName "Orca_10MinLoop" -Vbs "!PROJECT_ROOT!\.claude\scripts\run-hidden.vbs"
   exit /b 0
 )
 
@@ -45,5 +46,6 @@ if errorlevel 1 (
 )
 
 call "%~dp0_task-allow-battery.bat" "Orca_10MinLoop"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0_task-run-hidden.ps1" -TaskName "Orca_10MinLoop" -Vbs "!PROJECT_ROOT!\.claude\scripts\run-hidden.vbs"
 echo [INFO] Task "Orca_10MinLoop" registered successfully (10-min interval)
 exit /b 0

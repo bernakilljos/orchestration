@@ -13,7 +13,7 @@ CLI:
   python request-ledger.py complete <id>                        # 완료 체크
   python request-ledger.py status                               # 현재 ledger
   python request-ledger.py gate                                 # Stop hook 용 (exit 0=all done, exit 2=incomplete)
-  python request-ledger.py clear                                # 전체 비우기 (사용자 명시 시)
+  python request-ledger.py clear [--all]                        # 이 세션 비우기 · --all 전체 (사용자 명시 시)
 
 저장:
   .claude/state/request-ledger.json
@@ -1677,6 +1677,59 @@ def _memory_blocked() -> bool:
     return _memory_state() == "blocked"
 
 
+_PAUSE_NOTES: list = []   # 이번 실행에서 생긴 «개발 중지/재개» 문구 (gate 진입점이 systemMessage 로 내보냄)
+
+
+def _note_dev_pause(blocked: bool, now: datetime | None = None) -> str:
+    """12-15 사용자 «5분이든 10분이든 메모리 부족으로 개발 중지 로 표현을 하던가»: 메모리 blocked 로 개발이 멈춘 구간을
+    조용히 넘기지 않고 dispatch-log 에 pause(시작)·resume(끝·분) 으로 남기고 한 줄을 돌려준다 (Stop 출력·웹 관제·보고 근거).
+    ebd8c22f 계약 유지: «계속 개발하라» 안내가 아니라 멈춘 사실과 재개 조건만 · Stop 을 막지 않음.
+    blocked=True 면 열린 pause 가 없을 때만 새로 기록 · False 면 열린 pause 를 resume 으로 닫음 · 기록·조회 실패 = "" (막지 않음)."""
+    now = now or datetime.now(timezone.utc)
+    try:
+        lines = DISPATCH_LOG.read_text(encoding="utf-8", errors="replace").splitlines() if DISPATCH_LOG.exists() else []
+    except OSError:
+        return ""
+    last = None
+    for ln in reversed(lines[-400:]):
+        try:
+            e = json.loads(ln)
+        except ValueError:
+            continue
+        if e.get("event") in ("pause", "resume") and e.get("why") == "memory":
+            last = e
+            break
+    open_at = None
+    if last and last.get("event") == "pause":
+        try:
+            open_at = datetime.fromisoformat(str(last.get("at")))
+        except ValueError:
+            open_at = None
+    if blocked:
+        detail, resume_pct = "", None
+        try:
+            sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+            import repair_sandbox as _sb
+            adm = _sb.memory_admission()
+            cm = adm.get("commit") or {}
+            detail = f"commit {cm.get('percent')}% · 여유 {cm.get('free_gb')}GB · 물리 {cm.get('phys_percent')}%"
+            resume_pct = (adm.get("thresholds") or {}).get("resume_pct")
+        except Exception:  # noqa: BLE001 — 수치 없이도 사실은 남긴다
+            detail = "[UNKNOWN] 수치 조회 실패"
+        cond = f"commit ≤ {resume_pct:g}%" if isinstance(resume_pct, (int, float)) else "memory_admission 이 blocked 해제"
+        if open_at is None:
+            _dispatch_append({"event": "pause", "why": "memory", "detail": detail, "resume_when": cond})
+            open_at = now
+        mins = max(0, int((now - open_at).total_seconds() // 60))
+        return (f"[개발 중지] 메모리 부족 — {open_at.astimezone().strftime('%H:%M')} 부터 {mins}분째 ({detail}) · "
+                f"재개 조건 {cond} · 회귀 게이트 일꾼이 메모리를 점유 중이면 게이트가 끝날 때 자동 재개")
+    if open_at is not None:
+        mins = max(0, int((now - open_at).total_seconds() // 60))
+        _dispatch_append({"event": "resume", "why": "memory", "paused_min": mins})
+        return f"[개발 재개] 메모리 부족 중지 {mins}분 뒤 재개"
+    return ""
+
+
 def _usage_state() -> str:
     """4de34d67-3: 플랜 사용률 3분류 — exhausted(위임 2단계 이상 · 정본 usage_offload) · normal · unknown(캐시 없음·오래됨·예외).
     오래된 캐시·예외를 여유로 보지 않는다 (계정·세션 전환 뒤 옛 값) · 비밀값은 읽지도 기록하지도 않음(수치만)."""
@@ -1729,6 +1782,10 @@ def _starvation_hold_max() -> int:
         return 2
 
 
+_VERIFY_WAIT_RX = re.compile(r"미실측|미측정|(측정|실측|시험|게이트|회귀)\s*(대기|뒤|후|끝나|중이)")
+_DEV_STEP_RX = re.compile(r"개발\s*단계")
+
+
 def cmd_hold_next(cid: str, reason: str, blocked: bool = False) -> int:
     """hold-next <후보 ID> --reason <8자 이상> — 실제 제약이 있는 작업만 잠시 건너뛰고 그다음 후보로 (완료·차단 처리 아님).
     a79db046 기아 방지: 같은 후보를 이 세션에서 starvation_hold_max 번 넘게 보류하면 거부 (rc 3) — 실제 배정(dispatch-start)하거나
@@ -1738,6 +1795,13 @@ def cmd_hold_next(cid: str, reason: str, blocked: bool = False) -> int:
     if not sid or not re.fullmatch(r"R\d+[@#]\w+", cid or "") or len((reason or "").strip()) < 8:
         print("[ledger] hold-next 거부 — 세션 id · 후보 ID(R<n>@<key>) · 사유 8자 이상 필요", file=sys.stderr)
         return 2
+    # 12-15 실측(16:14~16:17 «미실측·측정 대기» 사유로 6건 BLOCKED → 후보 0 → 게이트 중 개발 정체): 시험·실측 대기는 검증 단계 사유일 뿐
+    #   → 개발 단계(측정 코드·호출부·fixture·설계)를 어떻게 했는지/왜 못 하는지 사유에 없으면 거부 (사용자 «개발 단계와 검증 단계를 분리»)
+    if _VERIFY_WAIT_RX.search(reason) and not _DEV_STEP_RX.search(reason):
+        print(f"[ledger] {cid} 보류 거부 — 시험·실측 대기는 검증 단계 사유 · 개발 단계는 지금 진행 가능 "
+              "(측정 코드·호출부 분석·fixture·병목 설계). 개발 단계를 끝냈거나 못 하는 이유를 사유에 함께: «개발 단계 완료: …» / «개발 단계 불가: …»",
+              file=sys.stderr)
+        return 4
     seen = _auto_read(sid)
     hist = seen.get("hold_count") or {}
     n = int(hist.get(cid) or 0)
@@ -1818,6 +1882,8 @@ def _dispatch_events(with_bad: bool = False):
             v = json.loads(ln)
             if isinstance(v, dict) and v.get("cid"):
                 out.append(v)
+            elif isinstance(v, dict) and v.get("event") in ("pause", "resume") and v.get("why"):
+                continue                  # 12-15 «개발 중지/재개» 기록(_note_dev_pause · 작업 ID 없음) = 정상 줄 · 배정 판정 대상 아님
             else:
                 bad += 1
         except ValueError:
@@ -1941,16 +2007,17 @@ def dispatch_review_wait(events: list | None = None) -> set:
     return out
 
 
-def cmd_dispatch(op: str, cid: str, agent: str = "", lane: str = "", result: str = "", evidence: str = "", token: str = "") -> int:
+def cmd_dispatch(op: str, cid: str, agent: str = "", lane: str = "", result: str = "", evidence: str = "", token: str = "",
+                 files: str = "") -> int:
     try:
         with _DispatchLock():
-            return _cmd_dispatch_locked(op, cid, agent, lane, result, evidence, token)
+            return _cmd_dispatch_locked(op, cid, agent, lane, result, evidence, token, files)
     except (LedgerError, OSError) as e:
         print(f"[ledger] dispatch 잠금 실패 — 기록 안 함: {e}", file=sys.stderr)
         return 1
 
 
-def _cmd_dispatch_locked(op: str, cid: str, agent: str, lane: str, result: str, evidence: str, token: str) -> int:
+def _cmd_dispatch_locked(op: str, cid: str, agent: str, lane: str, result: str, evidence: str, token: str, files: str = "") -> int:
     """a79db046: 실제 실행 기록 — dispatch-start (배정·시작 ACK · 중복 배정 거부 rc 3) · dispatch-beat (heartbeat) ·
     dispatch-end --result done|failed|cancelled --evidence (완료·실패·취소 · 근거 필수). 안내 출력은 실행이 아니다."""
     if not re.fullmatch(r"R\d+[@#]\w+", cid or ""):
@@ -2012,6 +2079,10 @@ def _cmd_dispatch_locked(op: str, cid: str, agent: str, lane: str, result: str, 
     by_token = own.get("sid") != sid                          # 소유 세션이 아닌 실행자(token 위임)
     base = {"cid": cid, "agent": own.get("agent"), "lane": own.get("lane"), "gen": own["gen"],
             "owner_sid": own.get("sid") or "", "by_token": by_token}           # 65deb937-2: 배정 소유자와 실행자(sid) 구분 기록
+    # 12-15 누적 회귀 묶음: 이 작업이 바꾼 파일 (저장소 상대 경로 · 쉼표) — beat = 개발 중(묶음 제외) · end done = 묶음 후보 (gate-isolated --bundle)
+    fl = sorted({f.strip().replace("\\", "/") for f in (files or "").split(",") if f.strip()})
+    if fl:
+        base["files"] = fl[:200]
     ok = _dispatch_append({"event": "beat", **base} if op == "beat" else
                           {"event": "end", **base, "result": result, "evidence": evidence.strip()[:300]})
     if not ok:
@@ -2098,9 +2169,13 @@ def auto_continue_setting() -> tuple:
 #   선택기가 «지금 Claude 가 할 수 있는 일» 을 거르지 못해 안내 → 보류 → 다시 안내가 반복됐다. 결정론적 분류(LLM 호출 X):
 #   review_only = 남은(확인 안 된) 하위 기준이 전부 검토자 몫 (근거 글에 판정 대기·검토자 직접·reviewer_pending·독립 판정자) → 안내 X
 #   measure     = 남은 기준이 전부 실측(측정·p95·RSS·ABBA·추세·시계열·peak·동일 부하) → 회귀 게이트가 도는 동안만 안내 X (끝나면 자동 복귀)
-_REVIEW_ONLY_RX = re.compile(r"판정\s*대기|검토자\s*(직접|재개|대조)|reviewer_pending|독립\s*판정자|Claude\s*추가\s*제출\s*금지|ChatGPT\s*판정$")
+# 12-15: 근거를 «판정 요청 · <보고 SHA> 보고 제출» 로 적은 기준(제출 끝 · 검토자 차례)도 검토자 몫 — 종전엔 «판정 대기» 만 인식해
+#   791c 처럼 제출을 마친 항목을 Stop 이 다음 작업으로 계속 안내했다
+_REVIEW_ONLY_RX = re.compile(r"^\s*판정\s*요청|판정\s*대기|검토자\s*(직접|재개|대조)|reviewer_pending|독립\s*판정자|Claude\s*추가\s*제출\s*금지|ChatGPT\s*판정$")
 _REVIEW_NAME_RX = re.compile(r"독립\s*(검토|판정|승인)|판정대조|ChatGPT_Claude판정")
-_MEASURE_RX = re.compile(r"실측|측정|p95|RSS|ABBA|추세|시계열|peak|동일\s*부하|동일부하|장시간|soak|연속", re.I)
+# 12-15 STOP-REENTRY(99c1e7a3 2번): «실측·측정·추세» 단어만으로 경량 작업(원장·Git 이력 분석 «개선후정체실측» 등)까지 게이트 내내 보류됐다
+#   → 회귀와 겹치면 값이 오염되는 자원 민감 지표(지연·CPU·메모리·부하·시계열)만 «측정» · 그 밖의 실측은 일반 후보 (무거운 단독 계측 격리는 유지)
+_MEASURE_RX = re.compile(r"p95|p99|RSS|ABBA|시계열|peak|동일\s*부하|동일부하|계측\s*부하|장시간|soak|연속|지연|CPU|commit|메모리|wall", re.I)
 
 
 def candidate_kind(st: dict, cid: str) -> str:
@@ -2184,8 +2259,18 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
         said = " ".join(f"{r.get('desc') or ''} {r.get('evidence') or ''}" for r in mine)
         run = [c for c in run if re.search(r"\b" + re.escape(re.split(r"[@#]", str(c["id"]))[0]) + r"\b", said)] if mine else []
     mem, use = _memory_state(), _usage_state()
-    if _memory_blocked() or _usage_exhausted():   # 멈춤 판정 = 기존 공개 함수 경유 (호출자·시험 교체 지점 유지)
+    blocked = _memory_blocked()
+    if blocked or _usage_exhausted():   # 멈춤 판정 = 기존 공개 함수 경유 (호출자·시험 교체 지점 유지)
+        if blocked and (run or gate_bg or mine):     # 12-15: 할 일이 있는데 메모리로 멈춘 것 = 조용히 넘기지 않고 «개발 중지» 기록·표시
+            note = _note_dev_pause(True)
+            if note:
+                _PAUSE_NOTES.append(note)
+                print(note, file=sys.stderr)
         return ""
+    resumed = _note_dev_pause(False)
+    if resumed:
+        _PAUSE_NOTES.append(resumed)
+        print(resumed, file=sys.stderr)
     if not run and not (gate_bg or mine):          # 후보 0 · 이 세션과 무관 = 종전대로 (미전달 작업 확인은 관련 세션만 · 아래)
         return ""
     import hashlib as _hl
@@ -2196,10 +2281,25 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
     f, seen = _auto_file(sid), _auto_read(sid)
     held = _held_now(seen)
     busy = set(dispatch_running()) | dispatch_review_wait()   # 실행 중 + 끝나서 판정 대기 = 다시 안내 X
+    # 12-15 실측(16:14 1521 dev start → end 없이 16:30 정체): 내가 시작하고 끝내지 않은 개발 배정이 busy 로 빠져
+    #   «후보 없음 → 멈춤 허용» 의 근거가 됐다 → 이 세션이 연 dev 배정은 안내 대상 (다른 세션 배정만 busy)
+    _open = dispatch_running()
+    # a79d 계약(다른 실행자에게 맡긴 배정 = 중복 배정 방지로 다시 안내 X) 유지: 메인이 직접 맡은 배정만 «계속 개발» 안내
+    #   (12-15 게이트 B 실측: subagent:a 배정을 own_open 으로 다시 안내해 test_independent_next_skips_running_dispatch 실패)
+    own_open = [cid for cid, e in _open.items() if e.get("sid") == sid and e.get("lane", "dev") == "dev"
+                and not re.match(r"(subagent|agent|codex|gemini|haiku|worker|copilot|cursor)\b", str(e.get("agent") or ""), re.I)]
     run = [c for c in run if str(c["id"]) not in held and str(c["id"]) not in busy]   # a79db046: 이미 배정·실행 중인 것은 다시 안내 X
-    # 12-14 «불필요한 대기를 줄이자»: 판정 대기만 남은 후보 = 내 일 아님 · 실측 후보 = 회귀 게이트 중이면 측정 오염 → 이번엔 건너뜀 (자동 복귀)
-    run = [c for c in run if candidate_kind(st, str(c["id"])) != "review_only"
-           and not (gate_bg and candidate_kind(st, str(c["id"])) == "measure")]
+    # 12-14 «불필요한 대기를 줄이자»: 판정 대기만 남은 후보 = 내 일 아님
+    run = [c for c in run if candidate_kind(st, str(c["id"])) != "review_only"]
+    # 12-15 사용자 «시험 실행 불가 ≠ 코드 개발 불가»: 게이트 중 실측 후보는 빼지 않고 «개발 단계만»(측정 코드·호출부·fixture·병목 설계)
+    #   으로 뒤에 둔다 — 실측 실행만 게이트 뒤 (측정 오염 방지는 그대로) · 종전: 통째로 제외 → 후보 0 → 정체
+    if gate_bg:
+        _m = [c for c in run if candidate_kind(st, str(c["id"])) == "measure"]
+        run = [c for c in run if c not in _m] + [{**c, "text": f"{c.get('text') or c['id']} (실측은 게이트 뒤 · 지금은 개발 단계만: "
+                                                               "측정 코드·호출부 분석·fixture·병목 설계)"} for c in _m]
+    if own_open:
+        run = [{"id": cid, "text": f"{cid} — 이 세션이 시작한 개발 배정이 끝나지 않음 (계속 개발 · 끝나면 dispatch-end · "
+                                   "지금 못 하면 dispatch-end --result cancelled --evidence <사유>)"} for cid in own_open] + run
     # 12-15 실측(게이트 중 2.5·7·19분 정체): 후보가 0 이 되면 «이 세션이 만들고 아직 커밋·보고 안 한 증거» 를 보지 않고 멈춤 허용
     #   → 보고 초안·증거 정리가 남았는데 대기. 후보가 없을 때만 미전달 작업을 다음 작업으로 (세션 관련성: 게이트 중이거나 내 열린 요청)
     undelivered = [] if run or not (gate_bg or mine) else _undelivered_work(st)
@@ -2247,6 +2347,10 @@ def cmd_gate() -> int:
               f"{BACKUP.name} 확인 후 복구 · 복구 못 하면 사실대로 보고", file=sys.stderr)
         return 2
     if not data or not data.get("requests"):
+        nxt = independent_next(_stop_hook_payload(), {"requests": []})   # 12-15 STOP-REENTRY 1번: 원장 없음도 게이트 중 독립 후보는 확인
+        if nxt:
+            print(nxt, file=sys.stderr)
+            return 2
         return 0  # ledger 없음 = 통과
     # 2026-10-16: 시험이 남긴 ledger(session_id "test") 하나가 모든 세션의 Stop 을 막았다.
     #   시험 기록과 오래된 기록(지난 작업)은 이번 세션의 미완이 아니다 → 통과.
@@ -2260,11 +2364,19 @@ def cmd_gate() -> int:
     _own = str(_stop_hook_payload().get("session_id") or "")
     owns_open = bool(_own) and any(r.get("session_id") == _own and is_blocking(r) for r in data["requests"])
     stale = _t.time() - LEDGER.stat().st_mtime > STALE_SEC and not owns_open
-    if (data.get("session_id") == "test" and _ledger_in_temp()) or stale:
-        print("[request-ledger] 시험·지난 작업 ledger — 이번 세션 기준 아님 · 통과", file=sys.stderr)
-        return 0
+    test_ledger = data.get("session_id") == "test" and _ledger_in_temp()
     total = len(data["requests"])
     done = sum(1 for r in data["requests"] if r["status"] in GATE_PASS_STATUS)  # deferred = 다음 세션 지연 · out_of_scope = 범위 외 인계 (2026-10-29) · invalid_registration = 자동 등록 분류기 오탐 (2026-10-30 P5-R1)
+    # 12-15 STOP-REENTRY(99c1e7a3 1번): 지난 원장·전부 완료 조기 통과가 independent_next 보다 앞서 → 이 세션이 회귀 게이트를 돌리는 중이고
+    #   독립 후보가 있어도 안내 없이 Stop 허용. 조기 통과 전에 한 번 확인 (무관 세션·사용자 중단·후보 0 은 independent_next 가 "" → 종전대로)
+    if not test_ledger and (stale or done == total):
+        nxt = independent_next(_stop_hook_payload(), data)
+        if nxt:
+            print(nxt, file=sys.stderr)
+            return 2
+    if test_ledger or stale:
+        print("[request-ledger] 시험·지난 작업 ledger — 이번 세션 기준 아님 · 통과", file=sys.stderr)
+        return 0
     if done == total:
         _gate_loop_reset()
         return 0  # 모두 완료 = 통과
@@ -2315,16 +2427,30 @@ def cmd_gate() -> int:
     return 2
 
 
-def cmd_clear() -> int:
-    """비우기 = 지우지 않고 보관 이름으로 옮김 (2026-11-18 R303 · 되돌릴 수 있게)."""
+def cmd_clear(all_sessions: bool = False) -> int:
+    """비우기 = 지우지 않고 보관 이름으로 옮김 (2026-11-18 R303 · 되돌릴 수 있게).
+    12-15 R375 1521 A/B 동시 존재 반례: 세션 A 의 clear 가 원장 전체를 옮겨 세션 B 의 열린 요청까지 사라졌다
+    → 기본 = 이 세션(CLAUDE_CODE_SESSION_ID) 요청만 보관 · 나머지는 원장에 그대로 · 전체는 --all (세션 id 없으면 종전대로 전체)."""
     _guard_operational()
+    sid = os.environ.get("CLAUDE_CODE_SESSION_ID") or ""
     with _Lock():
-        if LEDGER.exists():
-            dst = LEDGER.with_name(f"request-ledger.cleared-{datetime.now():%Y%m%d-%H%M%S}.json")
-            os.replace(LEDGER, dst)
-            print(f"[ledger] cleared · 보관 {dst.name}")
+        if not LEDGER.exists():
+            print("[ledger] cleared")
             return 0
-    print("[ledger] cleared")
+        dst = LEDGER.with_name(f"request-ledger.cleared-{datetime.now():%Y%m%d-%H%M%S}.json")
+        if all_sessions or not sid:
+            os.replace(LEDGER, dst)
+            print(f"[ledger] cleared (전체) · 보관 {dst.name}")
+            return 0
+        data = json.loads(LEDGER.read_text(encoding="utf-8"))
+        reqs = data.get("requests") or []
+        mine = [r for r in reqs if r.get("session_id") == sid]
+        dst.write_text(json.dumps({**data, "requests": mine}, ensure_ascii=False, indent=2), encoding="utf-8")
+        rest = {**data, "requests": [r for r in reqs if r.get("session_id") != sid]}
+        tmp = LEDGER.with_suffix(".clear.tmp")
+        tmp.write_text(json.dumps(rest, ensure_ascii=False, indent=2), encoding="utf-8")
+        os.replace(tmp, LEDGER)
+        print(f"[ledger] cleared (이 세션 {len(mine)}건 · 다른 세션 {len(rest['requests'])}건 유지) · 보관 {dst.name}")
     return 0
 
 
@@ -2401,6 +2527,7 @@ def main() -> int:
         _p.add_argument("--result", default="")
         _p.add_argument("--evidence", default="")
         _p.add_argument("--token", default="")      # 331d576a-1: 다른 세션이 이어받을 때 start token
+        _p.add_argument("--files", default="")      # 12-15: 바꾼 파일 (쉼표) — 누적 회귀 묶음 근거
     sub.add_parser("lanes")
 
     p_batch = sub.add_parser("add-batch")
@@ -2454,7 +2581,7 @@ def main() -> int:
     p_cb.add_argument("--session", default="")
     p_cb.add_argument("--max-chars", type=int, default=3000)
     sub.add_parser("gate")
-    sub.add_parser("clear")
+    sub.add_parser("clear").add_argument("--all", action="store_true")   # 12-15: 기본 = 이 세션만
     sub.add_parser("to-goals")
 
     args = ap.parse_args()
@@ -2480,7 +2607,8 @@ def _dispatch(ap, args) -> int:
     if args.op == "hold-next":
         return cmd_hold_next(args.cid, args.reason, args.blocked)
     if args.op in ("dispatch-start", "dispatch-beat", "dispatch-end"):
-        return cmd_dispatch(args.op.split("-", 1)[1], args.cid, args.agent, args.lane, args.result, args.evidence, args.token)
+        return cmd_dispatch(args.op.split("-", 1)[1], args.cid, args.agent, args.lane, args.result, args.evidence, args.token,
+                            getattr(args, "files", ""))
     if args.op == "lanes":
         return cmd_lanes()
     if args.op == "add-batch":
@@ -2538,9 +2666,12 @@ def _dispatch(ap, args) -> int:
     if args.op == "status":
         return cmd_status()
     if args.op == "gate":
-        return cmd_gate()
+        rc = cmd_gate()
+        if rc == 0 and _PAUSE_NOTES:     # 12-15: 통과(exit 0) 때 stderr 는 화면에 안 보임 → «개발 중지/재개» 를 systemMessage 로 (Stop 은 막지 않음)
+            print(json.dumps({"systemMessage": "\n".join(_PAUSE_NOTES)}, ensure_ascii=False))
+        return rc
     if args.op == "clear":
-        return cmd_clear()
+        return cmd_clear(getattr(args, "all", False))
     if args.op == "to-goals":
         return cmd_to_goals()
     ap.print_help()

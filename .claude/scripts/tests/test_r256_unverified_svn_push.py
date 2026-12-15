@@ -60,13 +60,20 @@ def _no_tests(monkeypatch):
     monkeypatch.setattr(iv, "impact_selection", lambda cwd, staged: {"full": False, "why": "", "tests": []})
 
 
+@pytest.fixture(autouse=True)
+def _no_vbs_checker(monkeypatch):
+    """12-15: .vbs 문법 검사기(cscript)가 생김 → 이 파일은 «검사 도구 없는 PC» 의 미검증 경로를 시험하므로 검사기를 끈 상태로 (기대 판정은 그대로).
+    자식 프로세스(훅·CLI)도 os.environ 을 물려받아 같은 조건."""
+    monkeypatch.setenv("ORCH_VBS_SYNTAX", "off")
+
+
 def test_unchecked_file_blocks_as_unverified(tmp_path, monkeypatch):
     d, g = _repo(tmp_path)
     (d / "run.vbs").write_text("@echo off\r\necho hi\r\n", encoding="utf-8")
     subprocess.run([g, "add", "run.vbs"], cwd=d, check=True)
     _no_tests(monkeypatch)
     res = iv.regression_gate(d, timeout=60)
-    assert res["status"] == "unverified" and res["syntax_unchecked"] == ["run.vbs (문법 검사기 없음)"]
+    assert res["status"] == "unverified" and res["syntax_unchecked"] == ["run.vbs (cscript 없음)"]   # 12-15: .vbs 검사기 생김 → 도구 없는 PC 표기
     assert "자동 커밋하지 않음" in res["reason"]
 
 

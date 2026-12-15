@@ -17,6 +17,7 @@ import time
 from pathlib import Path
 
 import pytest
+from tests._gitkit import init_repo  # noqa: E402 — R824 공통 git 저장소(복사) · 12-15 적용 확대
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -84,11 +85,12 @@ def test_expire_stale_marks_only_old_waiting(tmp_path, monkeypatch):
 
 
 # ── 1) 변경 소스 문법 검사 ───────────────────────────────────
-def test_syntax_check_catches_injected_errors(tmp_path):
+def test_syntax_check_catches_injected_errors(tmp_path, monkeypatch):
     (tmp_path / "ok.py").write_text("x = 1\n", encoding="utf-8")
     (tmp_path / "bad.py").write_text("def f(:\n    pass\n", encoding="utf-8")
     (tmp_path / "bad.json").write_text('{"a": 1,}', encoding="utf-8")
     (tmp_path / "tsconfig.json").write_text('{ // 주석\n "a": 1 }', encoding="utf-8")
+    monkeypatch.setenv("ORCH_VBS_SYNTAX", "off")   # 12-15: .vbs 검사기 생김 → «검사 도구 없는 PC» 로 미검증 경로 유지
     (tmp_path / "x.vbs").write_text("@echo off\n", encoding="utf-8")   # R256: tsconfig·.ps1 은 이제 실제 검사 → 검사기 없는 .vbs (12-11 .bat 은 최소 검사기 생김)
     files = ["ok.py", "bad.py", "bad.json", "tsconfig.json", "x.vbs"]
     if shutil.which("bash"):
@@ -119,8 +121,7 @@ def _repo(tmp_path):
         pytest.skip("git 없음")
     d = tmp_path / "repo"
     d.mkdir()
-    for a in (["init", "-q"], ["config", "user.email", "t@t"], ["config", "user.name", "t"]):
-        subprocess.run([g, *a], cwd=d, check=True)
+    init_repo(d)
     (d / "base.txt").write_text("b", encoding="utf-8")
     subprocess.run([g, "add", "."], cwd=d, check=True)
     subprocess.run([g, "commit", "-qm", "base"], cwd=d, check=True)
@@ -244,7 +245,7 @@ def test_r356_perf_gate_compares_head_under_same_conditions(tmp_path):
     '회귀' 로 막던 것 → 기준선을 넘으면 같은 시점에 HEAD 판(바뀐 trigger 파일만 HEAD 내용으로 잠시 바꿔)도 재서
     HEAD 대비 허용 안이면 통과(기준선은 실측으로 갱신) · HEAD 보다 느려졌으면 그대로 차단 · 작업 파일은 원래대로 복원."""
     g = lambda *a: subprocess.run(["git", "-C", str(tmp_path), *a], capture_output=True, text=True, check=True)
-    g("init", "-q"); g("config", "user.email", "t@t"); g("config", "user.name", "t")
+    init_repo(tmp_path)
     (tmp_path / "src").mkdir()
     v = tmp_path / "src" / "v.txt"
     v.write_text("0.30", encoding="utf-8")
@@ -273,7 +274,7 @@ def test_perf_gate_head_compare_with_new_trigger_file(tmp_path):
     """2026-11-29: 이번 커밋이 처음 넣는 trigger 파일(HEAD 에 없음)이 있으면 HEAD 비교가 통째로 포기돼(None) 기계 부하로 튄 값이
     그대로 회귀로 막혔다 (kit R375 전파분 · hooks/tool/ 새 파일 2개) → 새 파일은 측정 동안만 치워 HEAD 상태로 비교 · 끝나면 복원."""
     g = lambda *a: subprocess.run(["git", "-C", str(tmp_path), *a], capture_output=True, text=True, check=True)
-    g("init", "-q"); g("config", "user.email", "t@t"); g("config", "user.name", "t")
+    init_repo(tmp_path)
     (tmp_path / "src").mkdir()
     v = tmp_path / "src" / "v.txt"
     v.write_text("0.30", encoding="utf-8")
@@ -310,7 +311,7 @@ def test_perf_gate_budget_over_also_compares_head(tmp_path):
     커밋이 막혔다 (도구 호출 직전 검사 작업본 582·HEAD 594~611ms) → 상한 초과도 같은 시점 HEAD 대비 허용 안이면 통과 ·
     HEAD 보다 확실히 느려졌으면 그대로 차단 · git 이 아니어서 HEAD 를 못 재면 종전대로 차단(test_perf_gate_blocks_over_budget_and_passes_under)."""
     g = lambda *a: subprocess.run(["git", "-C", str(tmp_path), *a], capture_output=True, text=True, check=True)
-    g("init", "-q"); g("config", "user.email", "t@t"); g("config", "user.name", "t")
+    init_repo(tmp_path)
     (tmp_path / "src").mkdir()
     v = tmp_path / "src" / "v.txt"
     v.write_text("0.30", encoding="utf-8")

@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from tests._gitkit import init_repo  # noqa: E402 — R824 공통 git 저장소(복사) · 12-15 적용 확대
 
 ROOT = Path(__file__).resolve().parents[3]
 SCRIPTS = ROOT / ".claude" / "scripts"
@@ -167,7 +168,7 @@ def test_r375i_merge_apply_refused_without_lock_module(tmp_path):
     script = _copy_without_lib(tmp_path, "merge-to-target.py")
     (kit / ".claude" / "hooks" / "x.sh").write_text("echo v1\n", encoding="utf-8")
     g = lambda *a: subprocess.run(["git", "-C", str(kit), *a], capture_output=True, text=True, timeout=60)
-    g("init", "-q"); g("config", "user.email", "t@t"); g("config", "user.name", "t")
+    init_repo(kit)
     g("add", "-A"); g("commit", "-q", "-m", "v1")
     (tgt / ".claude").mkdir(parents=True)
     run = lambda *a: subprocess.run([sys.executable, "-X", "utf8", str(script), str(tgt), *a],

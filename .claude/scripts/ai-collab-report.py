@@ -2116,6 +2116,10 @@ def _scope_closure_affirmed(line: str) -> bool:
     m = re.search(r"결정\s*[:=]\s*([^·;|]+)", line)
     if m:
         val = m.group(1)
+        # 2026-12-15 R375 52603ca4 (5260 잔여): 필드 값만 보고 필드 «앞» 의 미확정 표지(«가정: 결정: 종결한다»·«(예시) 결정: 종결») 를 안 봤다
+        #   → 필드 바로 앞이 미확정 표지(+ : ) ] — · 공백)로 끝나면 결정 아님 · 줄 앞쪽 설명의 일반 단어(«S 후보 … 결정: 종결»)는 종전대로
+        if re.search(r"(?:" + _TENTATIVE_RX.pattern + r")\s*[:：=)）\]]?\s*(?:[-—–·]\s*)?$", line[:m.start()]):
+            return False
         return (bool(_CLOSE_RX.search(val)) and not _not_affirmed(val)
                 and bool(_AFFIRM_FULL_RX.fullmatch(_strip_tail_notes(val))))
     parts = re.split(r"[.;。]|\s*(?:하되|하며|이고|이며|지만|으나)\s*", line)

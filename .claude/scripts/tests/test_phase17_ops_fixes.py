@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[3]
 LIB = ROOT / ".claude" / "scripts" / "lib"
 sys.path.insert(0, str(LIB))
 import repair_sandbox as sb  # noqa: E402
+from tests._gitkit import init_repo  # noqa: E402 — R824 공통 git 저장소(복사) · 12-15 적용 확대
 
 LOW = {"measured": True, "used_gb": 19.5, "limit_gb": 19.7, "free_gb": 0.2, "percent": 99.0}
 OK = {"measured": True, "used_gb": 10.0, "limit_gb": 20.0, "free_gb": 10.0, "percent": 50.0}
@@ -277,8 +278,7 @@ def test_r356_six_guards_golden_runs_in_background_unless_block_flag(tmp_path):
         f"import time,sys,pathlib\npathlib.Path({str(started)!r}).write_text('1')\ntime.sleep(9)\n"
         f"pathlib.Path({str(done)!r}).write_text('1')\nprint('총 1/2 PASS')\n", encoding="utf-8")
     (tmp_path / ".claude/scripts/lib/supervisor.py").write_text("import time\ntime.sleep(7)\n", encoding="utf-8")
-    for a in (["init", "-q"], ["config", "user.email", "t@t"], ["config", "user.name", "t"]):
-        subprocess.run(["git", "-C", str(tmp_path), *a], check=True)
+    init_repo(tmp_path)
     env = {**os.environ, "CLAUDE_PROJECT_DIR": str(tmp_path), "PYTHONUTF8": "1"}
     bash = shutil.which("bash") or "bash"
 
@@ -448,7 +448,7 @@ def test_r357_post_impl_verify_skips_unrelated_edit_and_batches(tmp_path):
     r = tmp_path / "repo"
     r.mkdir()
     g = lambda *a: subprocess.run(["git", *a], cwd=r, capture_output=True)   # noqa: E731
-    g("init", "-q"); g("config", "user.email", "t@t"); g("config", "user.name", "t")
+    init_repo(r)
     (r / "base.py").write_text("x=1\n"); g("add", "."); g("commit", "-qm", "i")
     (r / "base.py").write_text("x=2\n"); g("commit", "-qam", "c")
     (r / "good.py").write_text("ok=1\n")

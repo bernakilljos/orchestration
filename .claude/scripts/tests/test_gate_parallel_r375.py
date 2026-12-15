@@ -26,6 +26,12 @@ def repo(tmp_path, monkeypatch):
 
 def test_three_by_default_and_serial_when_not_safe(repo, monkeypatch):
     # 12-14 사용자 «쓰레드도 80프로까지» (6f5c90de): 기본 = 고정 3 이 아니라 CPU 동적 예산 (_gate_cpu_budget) — 예산 값을 고정해 나머지 규칙 검증
+    _pol = iv._gate_policy()
+    monkeypatch.setattr(iv, "_gate_policy", lambda: dict(_pol, gate_dev_reserve_threads_per_lane=0))   # 12-15 CPU 개발 몫은 별도 시험
+    # 12-15 게이트 A 실측: 앞 단언이 실제 메모리를 읽어 게이트 자신의 일꾼 9개가 쓴 메모리로 상한이 7 아래 → 전체 실행에서만 실패 (단독 통과)
+    #   → 규칙만 보도록 메모리·일꾼당 추정도 처음부터 넉넉하게 고정 (메모리 상한 규칙은 아래 별도 단언)
+    monkeypatch.setattr(iv, "_gate_worker_est_gb", lambda: (1.0, "시험 고정"))
+    monkeypatch.setattr(sb, "commit_memory", lambda: {"percent": 40, "phys_free_gb": 32, "limit_gb": 64, "used_gb": 20})
     monkeypatch.setattr(iv, "_gate_cpu_budget", lambda: (3, "시험 고정"))
     assert iv._gate_workers(repo, ["tests"]) == 3
     monkeypatch.setattr(iv, "_gate_cpu_budget", lambda: (7, "시험 고정"))
@@ -159,6 +165,13 @@ def test_worker_peak_history_empty_sparse_and_corrupt(monkeypatch, tmp_path):
     assert peak == pytest.approx(180.0) and "3건" in why                   # max(173.5, 150, 180)
 
 
+def _dev_and_floor_gb() -> float:
+    """12-15 d26ffd4f: _gate_workers 가 일꾼 수 계산 전에 빼는 몫 = 물리 하한 + 개발 lane × 작업당 예상 × 여유 계수 (정책 값에서 계산 · 숫자 고정 X)."""
+    th = sb.admission_thresholds()
+    lanes = int(iv._gate_policy().get("gate_dev_reserve_lanes", 1) or 0)
+    return float(th["min_phys_free_gb"]) + lanes * float(th["task_est_gb"]) * float(th["margin"])
+
+
 def test_memory_est_history_vs_conservative_and_curve(repo, monkeypatch, tmp_path):
     """표본 부족 = 보수 1GB · 이력 있으면 일꾼당 peak × 1.2 — 일꾼당 500→1500→2500MB 로 커지면 일꾼 수가 선형 이하로 줄어야 한다."""
     _threads(monkeypatch, 24)
@@ -173,7 +186,8 @@ def test_memory_est_history_vs_conservative_and_curve(repo, monkeypatch, tmp_pat
         assert est == pytest.approx(mb * 1.2 / 1024) and "안전 1.2" in why
         monkeypatch.setattr(sb, "commit_memory", lambda: {"percent": 30, "phys_free_gb": 12})
         caps.append(iv._gate_workers(repo, ["tests"]))
-    assert caps == [int(12 / (500 * 1.2 / 1024)), int(12 / (1500 * 1.2 / 1024)), int(12 / (2500 * 1.2 / 1024))]
+    room = 12 - _dev_and_floor_gb()                                        # 12-15 d26ffd4f: 물리 하한 + 개발 몫을 먼저 뺀 뒤 나눔
+    assert caps == [int(room / (500 * 1.2 / 1024)), int(room / (1500 * 1.2 / 1024)), int(room / (2500 * 1.2 / 1024))]
     assert caps[0] > caps[1] > caps[2] >= 2
     assert "일꾼당" in iv._LAST_GATE_WORKERS["budget"] and "안전 1.2" in iv._LAST_GATE_WORKERS["mem_est"]
 
@@ -183,7 +197,7 @@ def test_gate_workers_logs_conservative_reason_on_sparse_history(repo, monkeypat
     _ps(monkeypatch, 0, 24)
     _policy(monkeypatch, tmp_path, [_row(10, 1735)])                       # 이번 실측 1회 = 표본 부족
     monkeypatch.setattr(sb, "commit_memory", lambda: {"percent": 30, "phys_free_gb": 5})
-    assert iv._gate_workers(repo, ["tests"]) == 5                          # 5GB ÷ 보수 1GB
+    assert iv._gate_workers(repo, ["tests"]) == int(5 - _dev_and_floor_gb())   # (5GB − 하한 − 개발 몫) ÷ 보수 1GB (12-15 d26ffd4f · 종전 5)
     assert "보수 정책 1GB" in iv._LAST_GATE_WORKERS["budget"]
     assert math.isfinite(iv._gate_worker_est_gb()[0])
 
@@ -238,6 +252,8 @@ def test_ce4f_other_session_reservation_reduces_workers(tmp_path, monkeypatch):
             "bad": {"pid": "x"}}), encoding="utf-8")
         tot, why = iv._gate_other_reserved()
         assert tot == 4 and "다른 게이트 예약 4" in why
+        _pol = iv._gate_policy()
+        monkeypatch.setattr(iv, "_gate_policy", lambda: dict(_pol, gate_dev_reserve_threads_per_lane=0))   # 12-15 CPU 개발 몫은 별도 시험(d26f)
         monkeypatch.setattr(iv, "_gate_cpu_budget", lambda: (9, "테스트 9"))
         monkeypatch.setattr(sb, "commit_memory", lambda: {"percent": 30.0, "phys_free_gb": 50.0})
         (tmp_path / "t").mkdir()
@@ -478,3 +494,18 @@ def test_572d_10_measure_verdict_zero_sample_and_children_failure_unknown():
     assert m.verdict({1: (0, "chrome")}, [], [{"after_s": 10, "alive": [], "unknown": [{"pid": 1}]}]) == "UNKNOWN"
     assert m.verdict({1: (0, "chrome")}, [], ok) == "회수 0 잔존"
     assert m.verdict({1: (0, "chrome")}, [], [{"after_s": 10, "alive": [{"pid": 1}], "unknown": []}]) == "잔존 있음"
+
+
+def test_d26f_cpu_dev_reserve_threads_taken_before_workers(repo, monkeypatch):
+    """12-15 d26ffd4f · 게이트 afb576a7 blocked(시간 민감 3건 · CPU 90%↑ 173/481): 개발 lane 스레드를 CPU 일꾼 예산에서 먼저 뺀다.
+    종전 코드 = 예산 그대로 7 (역검증) · 수정 = 7 − lane×스레드 · 0 이면 종전 동작 · 명시 ORCA_GATE_WORKERS 는 영향 없음."""
+    monkeypatch.setattr(iv, "_gate_worker_est_gb", lambda: (0.1, "시험 고정"))
+    monkeypatch.setattr(iv, "_gate_cpu_budget", lambda: (7, "시험 고정"))
+    pol = iv._gate_policy()
+    monkeypatch.setattr(iv, "_gate_policy", lambda: dict(pol, gate_dev_reserve_lanes=1, gate_dev_reserve_threads_per_lane=2))
+    assert iv._gate_workers(repo, ["tests"]) == 5 and "개발 몫 스레드 2" in iv._LAST_GATE_WORKERS["budget"]
+    monkeypatch.setattr(iv, "_gate_policy", lambda: dict(pol, gate_dev_reserve_threads_per_lane=0))
+    assert iv._gate_workers(repo, ["tests"]) == 7
+    monkeypatch.setattr(iv, "_gate_policy", lambda: dict(pol, gate_dev_reserve_lanes=1, gate_dev_reserve_threads_per_lane=2))
+    monkeypatch.setenv("ORCA_GATE_WORKERS", "2")
+    assert iv._gate_workers(repo, ["tests"]) == 2

@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from tests._gitkit import init_repo  # noqa: E402 — R824 공통 git 저장소(복사) · 12-15 적용 확대
 
 ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = ROOT / ".claude" / "scripts" / "auto-update-stats.sh"
@@ -63,7 +64,7 @@ def test_git_repo_counts_index_not_working_tree(tmp_path):
     root = tmp_path / "repo"
     root.mkdir()
     _layout(root)
-    _g(root, "init", "-q")
+    init_repo(root, user=None)
     _g(root, "config", "user.email", "t@t")
     _g(root, "config", "user.name", "t")
     _g(root, "add", "-A")
@@ -86,7 +87,7 @@ def test_git_ls_files_failure_exits_nonzero_and_keeps_claude_md(tmp_path):
     root = tmp_path / "repo"
     root.mkdir()
     _layout(root)
-    _g(root, "init", "-q")
+    init_repo(root, user=None)
     _g(root, "config", "user.email", "t@t")
     _g(root, "config", "user.name", "t")
     _g(root, "add", "-A")

@@ -165,6 +165,30 @@ if echo "$STAGED" | grep -qE '(^|/)statusline_context\.py$' && [ -f .claude/scri
   fi
 fi
 
+# 8. 최근 커밋의 변경을 조용히 되돌리는 스테이징 차단 (2026-12-15 R375 · 문서 독립 게시 ↔ 코드 게이트 분리)
+#    별도 인덱스(GIT_INDEX_FILE)로 보고·증거를 먼저 게시하면 HEAD 는 새 문서를 갖지만 기본 인덱스에는 옛 문서가 남는다 →
+#    그 인덱스로 코드를 커밋하면 문서가 옛 판으로 되돌아간다 (코드 지문이 같아 6번은 못 잡음 · 임시 저장소 재현 v2→v1).
+#    gate-isolated --publish 도 브랜치만 빨리 감아 같은 상황이 생길 수 있다. 판정: 최근 20커밋에서 바뀐 경로 중 스테이징 내용이
+#    «그 경로를 마지막으로 바꾼 커밋의 직전 판» 과 같으면(삭제·추가 포함) 되돌림. 고치기: git reset -q HEAD -- <경로> (의도한 되돌림은 git revert).
+if [ -n "$STAGED" ]; then
+  REVERTS=$(python -X utf8 -c "import subprocess,sys
+def g(*a):
+    r=subprocess.run(['git','-c','core.quotepath=off',*a],capture_output=True,text=True,encoding='utf-8',errors='replace')
+    return r.stdout.strip() if r.returncode==0 else None
+recent=set((g('log','-20','--name-only','--format=','HEAD') or '').split('\n'))-{''}
+staged=[p for p in (g('diff','--cached','--name-only','HEAD') or '').split('\n') if p in recent]
+out=[]
+for p in staged[:50]:
+    last=g('log','-1','--format=%H','HEAD','--',p)
+    if not last: continue
+    before=g('rev-parse','-q','--verify',last+'^:'+p)
+    now=g('rev-parse','-q','--verify',':'+p)
+    if (before or '')==(now or '') and g('rev-parse','-q','--verify',last+'^') is not None:
+        out.append(p+' ('+last[:8]+' 이전 판)')
+print(' · '.join(out[:5]))" 2>/dev/null)
+  [ -n "$REVERTS" ] && MISSING="$MISSING\n  - 최근 커밋 변경을 되돌리는 스테이징: $REVERTS — 별도 게시 뒤 기본 인덱스가 옛 판 · git reset -q HEAD -- <경로> 로 맞춘 뒤 커밋 (의도한 되돌림은 git revert)"
+fi
+
 if [ -n "$MISSING" ]; then
   # 사유는 stderr 로 — exit 2 일 때 Claude 에게 돌아가는 것은 stderr 뿐 (2026-10-16, stdout 이라 사유가 사라졌다)
   cat >&2 <<MSG

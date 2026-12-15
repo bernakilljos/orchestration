@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parents[3]
 SCRIPTS = ROOT / ".claude" / "scripts"
 sys.path.insert(0, str(SCRIPTS / "lib"))
 import real_repair_chain as rc  # noqa: E402
+from tests._gitkit import init_repo  # noqa: E402 — R824 공통 git 저장소(복사) · 12-15 적용 확대
 
 
 @functools.lru_cache(maxsize=1)
@@ -2390,7 +2391,7 @@ def test_merge_to_target_identical_to_uncommitted_kit_is_not_kit_owned(tmp_path)
     hook = kit / ".claude" / "hooks" / "x.sh"
     hook.write_text("echo v1\n", encoding="utf-8")
     g = lambda *a: subprocess.run(["git", "-C", str(kit), *a], capture_output=True, text=True, timeout=60)
-    g("init", "-q"); g("config", "user.email", "t@t"); g("config", "user.name", "t")
+    init_repo(kit)
     g("add", "-A"); g("commit", "-q", "-m", "v1")
     run = lambda: subprocess.run([sys.executable, "-X", "utf8", str(kit / ".claude" / "scripts" / "merge-to-target.py"),
                                   str(tgt), "--apply"], capture_output=True, text=True, encoding="utf-8", timeout=120)

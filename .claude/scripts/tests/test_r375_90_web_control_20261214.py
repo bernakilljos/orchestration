@@ -232,3 +232,40 @@ def test_gate_running_with_filetime_start(wc, monkeypatch):
     assert len(wc._gate()["running"]) == 1
     fake.proc_start = lambda pid: str(int((started + 11644473600 + 600) * 1e7))   # 10분 뒤 시작 = 재사용 pid
     assert wc._gate()["running"] == []
+
+
+def test_148979f9_resources_show_admission_reason_and_procs_unknown_on_failure(wc, monkeypatch):
+    """148979f9 «웹관제표시»: 현재 PC admission(대기 이유)·작업 비용·프로세스 수 표시 · 측정 실패 = UNKNOWN (0·정상으로 채우지 않음)."""
+    import types
+    rs = types.SimpleNamespace(commit_memory=lambda: {"measured": True, "used_gb": 9, "limit_gb": 10, "percent": 90},
+                               memory_admission=lambda: {"level": "blocked", "max_parallel": 0, "reason": "commit 여유 부족",
+                                                         "thresholds": {"task_est_gb": 1.0}})
+    iv = types.SimpleNamespace(_gate_conditions=lambda: {"python_procs": 4, "claude_procs": 2})
+    monkeypatch.setitem(sys.modules, "repair_sandbox", rs)
+    monkeypatch.setitem(sys.modules, "independent_verifier", iv)
+    r = wc._resources(time.time())
+    assert r["admission"] == {"level": "blocked", "max_parallel": 0, "reason": "commit 여유 부족", "task_est_gb": 1.0}
+    assert r["procs"] == "python 4 · claude 2"
+
+    def boom():
+        raise OSError("x")
+    monkeypatch.setitem(sys.modules, "repair_sandbox", types.SimpleNamespace(commit_memory=boom, memory_admission=boom))
+    monkeypatch.setitem(sys.modules, "independent_verifier", types.SimpleNamespace(_gate_conditions=lambda: {"error": "AccessDenied"}))
+    r = wc._resources(time.time())
+    assert r["admission"]["level"] == wc.UNK and r["admission"]["reason"] == wc.UNK and r["procs"] == wc.UNK
+
+
+def test_d65d_gate_kind_and_stopped_marker(wc, monkeypatch):
+    """d65df684 «상태 구분 표시»: 기록된 결과만으로 정상·timeout·자원부족·실패 구분 · 프로세스 없는 실행 표시 + 그 트리 결과 없음 = 중단."""
+    K = wc._gate_kind
+    assert K({}) == wc.UNK
+    assert K({"status": "pass"}) == "정상"
+    assert K({"status": "unverified", "reason": "시험 실행 오류 (rc=-1) — 시간 초과 2400s"}) == "timeout"
+    assert K({"status": "blocked", "reason": "메모리 보류 — commit 여유 부족"}) == "자원부족"
+    assert K({"status": "regression", "reason": "신규 실패 2"}) == "실패(신규 회귀)"
+    (wc.STATE / "gate-isolated.running.json").write_text(json.dumps({"pid": 999999, "tree": "abcdef1234567890", "started": 1}), encoding="utf-8")
+    monkeypatch.setattr(wc, "_pid_alive", lambda pid: False)
+    g = wc._gate()
+    assert g["stopped"] == [{"tree": "abcdef123456", "since": 1}] and g["running"] == []
+    (wc.STATE / "regression-gate.abcdef123456.json").write_text("{}", encoding="utf-8")   # 결과 있음 = 정상 종료 뒤 남은 표시
+    assert wc._gate()["stopped"] == []

@@ -26,7 +26,7 @@ Else
 End If
 
 ' SW_HIDE = 0, bWaitOnReturn = False (fire-and-forget background)
-cmd = "cmd /c """"" & pythonExe & """" """ & watchdogPy & """ >> """ & logFile & """ 2>&1"""
+cmd = "cmd /c """"" & pythonExe & """ """ & watchdogPy & """ >> """ & logFile & """ 2>&1"""
 shell.Run cmd, 0, False
 
 Set shell = Nothing

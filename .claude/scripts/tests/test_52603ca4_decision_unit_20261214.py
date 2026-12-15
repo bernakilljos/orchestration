@@ -187,6 +187,16 @@ _TENTATIVE = ["결정: 가정: 종결", "결정: 예시로 종결", "결정: 제
               "결정: 이번엔 종결", "결정: 종결 초안", "N3 `52603ca4aaaabbbb`: 잠정 범위 종결"]
 
 
+def test_5260_tentative_label_before_decision_field_rejected():
+    """2026-12-15 5260 잔여: 필드 값만 보고 필드 앞 미확정 표지를 안 봤다 («가정: 결정: 종결한다» 가 결정으로 통과) ·
+    줄 앞쪽 설명의 일반 단어(«S 후보 … 결정: 종결»)는 종전대로 결정."""
+    m = _acr()
+    for t in ["가정: 결정: 종결한다", "(예시) 결정: 종결", "제안 — 결정: 범위 종결", "예시) 결정=종결", "잠정 결정: 종결"]:
+        assert not m._scope_closure_affirmed(t), t
+    for t in ["S 후보 52603ca4 결정: 종결", "52603ca4 사용자 결정: 종결한다", "결정: 종결"]:
+        assert m._scope_closure_affirmed(t), t
+
+
 def test_cbd4e280_tentative_prefix_and_exact_field_value_rejected():
     """cbd4e280 독립 검토: 미확정 접두·표지가 긍정 어미로 끝나도 결정 아님 · 명시 결정 필드는 값 전체 정확 일치."""
     m = _acr()

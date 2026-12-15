@@ -308,3 +308,29 @@ def test_78e4_cold_cache_waits_for_owner_then_falls_back(tmp_path, monkeypatch):
     held2 = proc_lock.try_lock(str(st / "statusline-cmd-k2.lock"))        # 주인이 값 없이 실패
     threading.Thread(target=lambda: (_time.sleep(0.3), proc_lock.release(held2))).start()
     assert m._cached_cmd(str(tmp_path), "k2", ["c"], 60)[:2] == (0, "mine") and len(calls) == 1
+
+
+def test_required_stop_gate_without_verdict_blocks_once_then_passes_with_warning(tmp_path):
+    """12-15 R375 1521 «필수 Hook 예외»: 원장 Stop 게이트가 죽거나(rc 1) 시간을 넘기면 종전엔 통과였다 →
+    1회 차단(사유) · 같은 Stop 연쇄(stop_hook_active)에서 또 실패하면 무한 차단 대신 통과 + 경고 · 보조 Stop 훅 실패는 종전대로 통과."""
+    (tmp_path / ".claude" / "logs").mkdir(parents=True)
+    (tmp_path / "boom.py").write_text("import sys\nsys.stderr.write('ledger broken\\n')\nsys.exit(1)\n", encoding="utf-8")
+    (tmp_path / "slow.py").write_text("import time\ntime.sleep(30)\n", encoding="utf-8")
+    (tmp_path / "ok.py").write_text("import sys\nsys.exit(0)\n", encoding="utf-8")
+    code = ("import sys,importlib.util as u;sys.path.insert(0,sys.argv[2]);s=u.spec_from_file_location('td',sys.argv[1]);"
+            "m=u.module_from_spec(s);s.loader.exec_module(m);m.ROOT=sys.argv[3];m.STOP_ASYNC[:]=[];"
+            "m._stop_detach_async=lambda raw,pr=None: None;"
+            "m.STOP_SYNC[:]=[(sys.argv[4],'python',sys.argv[5],(),float(sys.argv[6]),None)];sys.exit(m.main(['stop']))")
+
+    def run(name, script, active=False, tmo=10):
+        return subprocess.run([sys.executable, "-X", "utf8", "-c", code, str(HOOK), str(HOOK.parent), str(tmp_path), name, script, str(tmo)],
+                              input=json.dumps({"session_id": "s", "stop_hook_active": active}),
+                              capture_output=True, text=True, encoding="utf-8", timeout=90)
+    r = run("stop-request-ledger-gate", "boom.py")
+    assert r.returncode == 2 and "판정을 내지 못함" in r.stderr and "ledger broken" in r.stderr, r.stderr
+    r = run("stop-request-ledger-gate", "slow.py", tmo=1)
+    assert r.returncode == 2 and "판정을 내지 못함" in r.stderr, r.stderr
+    r = run("stop-request-ledger-gate", "boom.py", active=True)                 # 연쇄 재실패 = 무한 차단 X
+    assert r.returncode == 0 and "다시 판정을 못 냄" in r.stdout, (r.stdout, r.stderr)
+    assert run("stop-request-ledger-gate", "ok.py").returncode == 0               # 정상 통과는 그대로
+    assert run("stop-six-guards", "boom.py").returncode == 0                      # 보조 Stop 훅 실패 = 종전대로

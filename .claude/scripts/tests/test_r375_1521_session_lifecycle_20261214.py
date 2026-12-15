@@ -21,19 +21,22 @@ ROOT = Path(__file__).resolve().parents[3]
 LEDGER_PY = ROOT / ".claude" / "scripts" / "request-ledger.py"
 
 
-def _env(tmp):
-    """요청 원장 테스트 환경."""
+def _env(tmp, sid=None):
+    """요청 원장 테스트 환경 (sid 지정 = 그 세션으로 실행 · 없으면 실행 셸의 세션 id 제거)."""
     env = {**os.environ, "CLAUDE_PROJECT_DIR": str(tmp), "PYTHONUTF8": "1"}
     env.pop("ORCA_TEST_MODE", None)
+    env.pop("CLAUDE_CODE_SESSION_ID", None)
+    if sid:
+        env["CLAUDE_CODE_SESSION_ID"] = sid
     return env
 
 
-def _cli(tmp, *args, stdin=None):
+def _cli(tmp, *args, stdin=None, sid=None):
     """request-ledger.py CLI 호출."""
     (tmp / ".claude" / "state").mkdir(parents=True, exist_ok=True)
     return subprocess.run(
         [sys.executable, "-X", "utf8", str(LEDGER_PY), *args],
-        env=_env(tmp),
+        env=_env(tmp, sid),
         input=stdin,
         capture_output=True,
         text=True,
@@ -61,28 +64,32 @@ def _gate(tmp, session_id: str = "s"):
 # ─────────────────────────────────────────────────────────────────────────────
 
 def test_session_clear_does_not_affect_other_session(tmp_path):
-    """세션 A: add·add → clear · 세션 B: add → 세션 B 만 존재."""
-    # 세션 A: 항목 2개 추가
+    """12-15 A/B 동시 존재 반례: 세션 A clear → A 것만 보관 · B 의 열린 요청은 원장에 그대로 (종전: 원장 전체가 보관으로 옮겨져 B 도 사라짐)."""
     assert _cli(tmp_path, "add", "task-a1", "--session", "s-a").returncode == 0
     assert _cli(tmp_path, "add", "task-a2", "--session", "s-a").returncode == 0
-
-    d1 = _ledger_data(tmp_path)
-    assert len(d1["requests"]) == 2
-
-    # 세션 A: clear
-    assert _cli(tmp_path, "clear").returncode == 0
-
-    # 원장 비어있음
-    d2 = _ledger_data(tmp_path)
-    assert d2 is None or not d2.get("requests")
-
-    # 세션 B: 항목 1개 추가
     assert _cli(tmp_path, "add", "task-b1", "--session", "s-b").returncode == 0
+    assert len(_ledger_data(tmp_path)["requests"]) == 3
 
-    # 세션 B 항목만
-    d3 = _ledger_data(tmp_path)
-    assert len(d3["requests"]) == 1
-    assert d3["requests"][0]["desc"] == "task-b1"
+    r = _cli(tmp_path, "clear", sid="s-a")
+    assert r.returncode == 0, r.stderr
+    left = _ledger_data(tmp_path)["requests"]
+    assert [x["desc"] for x in left] == ["task-b1"]                       # B 유지
+    kept = list((tmp_path / ".claude" / "state").glob("request-ledger.cleared-*.json"))
+    assert len(kept) == 1
+    assert sorted(x["desc"] for x in json.loads(kept[0].read_text(encoding="utf-8"))["requests"]) == ["task-a1", "task-a2"]
+
+
+def test_clear_all_and_no_session_keep_full_archive(tmp_path):
+    """--all = 전체 보관 (사용자 명시) · 세션 id 없는 실행 = 종전대로 전체 (수동 CLI 호환)."""
+    assert _cli(tmp_path, "add", "a", "--session", "s-a").returncode == 0
+    assert _cli(tmp_path, "add", "b", "--session", "s-b").returncode == 0
+    assert _cli(tmp_path, "clear", "--all", sid="s-a").returncode == 0
+    d = _ledger_data(tmp_path)
+    assert d is None or not d.get("requests")
+    assert _cli(tmp_path, "add", "c", "--session", "s-b").returncode == 0
+    assert _cli(tmp_path, "clear").returncode == 0
+    d = _ledger_data(tmp_path)
+    assert d is None or not d.get("requests")
 
 
 # ─────────────────────────────────────────────────────────────────────────────

@@ -154,7 +154,8 @@ def test_stale_lock_is_reclaimed(tmp_path):
 
 def test_clear_archives_instead_of_deleting(tmp_path):
     _seed(tmp_path, 3)
-    assert _run(tmp_path, "clear").returncode == 0
+    # 12-15: clear 기본 = 이 세션만 → 실행 셸의 세션 id 가 새지 않게 비움 (세션 id 없음 = 전체 보관 · 세션 범위는 test_r375_1521)
+    assert _run(tmp_path, "clear", CLAUDE_CODE_SESSION_ID="").returncode == 0
     kept = list((tmp_path / ".claude" / "state").glob("request-ledger.cleared-*.json"))
     assert len(kept) == 1 and len(json.loads(kept[0].read_text(encoding="utf-8"))["requests"]) == 3
 
