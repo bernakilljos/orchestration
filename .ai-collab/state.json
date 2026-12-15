@@ -1391,6 +1391,16 @@
       "rid": "R375",
       "at": "2026-12-15T11:55:18+00:00",
       "evidence": "구조화 승인 신호 · evidence_sha 80685a70fd0a65fe176ed15c7b9be06b2f366b9a"
+    },
+    "128b0e41e61f9feb": {
+      "rid": "R375",
+      "at": "2026-12-15T12:35:10+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha 80685a70fd0a65fe176ed15c7b9be06b2f366b9a"
+    },
+    "144a24ccdb42cf92": {
+      "rid": "R375",
+      "at": "2026-12-15T12:35:10+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha 80685a70fd0a65fe176ed15c7b9be06b2f366b9a"
     }
   },
   "review_items_seen": {
@@ -2629,7 +2639,6 @@
   },
   "claims": {
     "R375@e94a469fed49cb54": "2026-12-06T15:10:17+00:00",
-    "R375@128b0e41e61f9feb": "2026-12-15T05:37:58+00:00",
     "R375@4f1cfd1e128eb2d7": "2026-12-06T15:14:14+00:00",
     "R375@e48a23081b4c6394": "2026-12-06T15:14:29+00:00",
     "R375@6c231a9e41ec4e0b": "2026-12-06T15:51:05+00:00",
@@ -3453,18 +3462,18 @@
     "144a24ccdb42cf92": {
       "구현": {
         "state": "verified",
-        "evidence": "작업 커밋 1e5a5b83 (검토 282e2cce 대응 · R375.md 해당 절)",
-        "at": "2026-12-06T09:55:05+00:00"
+        "evidence": "원격 승인 80685a70: 작업 커밋 1e5a5b83 (검토 282e2cce 대응 · R375.md 해당 절)",
+        "at": "2026-12-15T12:35:10+00:00"
       },
       "표적시험": {
         "state": "verified",
-        "evidence": "test_r325_ai_collab.py::test_282e_legacy_split_fence_dup_title_blank_lines_and_marker_idempotent·test_282e_same_number_fallback_held_for_external_collab_request · 커밋 1e5a5b83 의 격리 게이트 통과(R375.md 해당 절 수치)",
-        "at": "2026-12-06T09:55:05+00:00"
+        "evidence": "원격 승인 80685a70: test_r325_ai_collab.py::test_282e_legacy_split_fence_dup_title_blank_lines_and_marker_idempotent·test_282e_same_number_fallback_held_for_external_collab_request · 커밋 1e5a5b83 의 격리 게이트 통과(R375.md 해당 절 수치)",
+        "at": "2026-12-15T12:35:10+00:00"
       },
       "복원12건_원문SHA트리대조": {
-        "state": "pending",
-        "evidence": "12-15 직접 대조 스크립트 evidence/R375/144a_restore12_direct_compare.py → _20261215.json: 원문(808ed6c7 판) 12/12 현재 판 바이트 일치 · head 24 실존·main 조상 · 시험 줄 tree 0913d813 = 현재 head tree 5건(R363~365·367·368) · 다름 7건 중 6건(R366·R370~374)은 «다른 트리» 명시가 없었음(12-06 주장 오류) → 6 보고서에 출처 정정 절 추가 · 독립 판정 대기",
-        "at": "2026-12-14T22:45:55+00:00"
+        "state": "verified",
+        "evidence": "원격 승인 80685a70: 808ed6c7 및 main의 R363~R374 24개 보고서 직접 조회, 제출 스크립트의 원문 추출 범위에서 12/12 보존 및 각 헤더 SHA 일치 확인. 고유 Git 커밋 9개 직접 조회, tree 9/9 제출 JSON(bea4e0ee)과 일치. 2011 passed tree 0913d813 일치 5건, 불일치 7건 중 R369 기존 명시 및 나머지 6개 정정 절 직접 확인. 원문 범위는 스크립트가 추출한 첫 본문 블록(",
+        "at": "2026-12-15T12:35:10+00:00"
       }
     },
     "e94a469fed49cb54": {
@@ -3880,23 +3889,23 @@
     "128b0e41e61f9feb": {
       "정체원인전수분석": {
         "state": "verified",
-        "evidence": "73de76f2 PRIORITY-CLOSURE 중간 보고 1 — 원장·커밋·대기열·도구 호출·토큰 실측 진단 · 12-06 추가 원인: 미ACK 재전달로 wait 반복 종료(85a51e4d 대응) · 보고서가 코드 게이트에 묶임(641ed5fa 대응)",
-        "at": "2026-12-06T15:14:13+00:00"
+        "evidence": "원격 승인 80685a70: 73de76f2 PRIORITY-CLOSURE 중간 보고 1 — 원장·커밋·대기열·도구 호출·토큰 실측 진단 · 12-06 추가 원인: 미ACK 재전달로 wait 반복 종료(85a51e4d 대응) · 보고서가 코드 게이트에 묶임(641ed5fa 대응)",
+        "at": "2026-12-15T12:35:10+00:00"
       },
       "개선후정체실측": {
-        "state": "pending",
-        "evidence": "판정 요청 · 12-15 16시 재측정(같은 measure.py): D(12-15 하루 미완 · 814b19a4 13:30 포함) 종결 1·기준 verified 11·검토→보고 중앙 33분(n8)·보고→검토 19분(n9) — A 63/36 · B 106/50 · C 51/28 대비 최단 · 한계: D 는 반나절·표본 8~9·인과(어느 패치 효과인지) 미분리 · 게이트 중 개발 0 구간은 별도(stop_reentry 증거)",
-        "at": "2026-12-15T06:28:00+00:00"
+        "state": "verified",
+        "evidence": "원격 승인 80685a70: 보고 head 80685a70에서 원격 측정 소스 48bc1f85 및 원본 JSON 1f250448 직접 대조, main 동일 blob. 원장 at KST 재집계로 A 6/4일=1.5, B 26/5일=5.2, C 17/3일=5.67 종결/일 일치. Git log 보고/검토 파일 기반 중앙값 A 65/36, B 106/50, C 51/28분, D 초기 표본 29/19분(n3/3); 보고의 후속 D 33/19(n8/9)는 별도 표",
+        "at": "2026-12-15T12:35:10+00:00"
       },
       "정체분석_기아근거": {
         "state": "verified",
-        "evidence": "원격 판정 2847fa6d BATCH13-REMOTE-TRIAGE: «정체 분석 및 기아 근거 인정»",
-        "at": "2026-12-13T14:40:16+00:00"
+        "evidence": "원격 승인 80685a70: 원격 판정 2847fa6d BATCH13-REMOTE-TRIAGE: «정체 분석 및 기아 근거 인정»",
+        "at": "2026-12-15T12:35:10+00:00"
       },
       "목록밖후보_재탐색_판정대기조회지연": {
         "state": "verified",
-        "evidence": "INDEPENDENT-20261215-508b6a8d-CRITERIA (2800e217) 세부 기준 인정: 814b19a4 · test_r375_runnable_full_list_20261215 (13번째 선택·중복 거부·보류 만료 재발견) · request-ledger _review_commit_ts HEAD 캐시·test_r375_review_ts_cache_20261215 · 게이트 25deba33 · 개선후정체실측 별도 pending",
-        "at": "2026-12-15T05:37:58+00:00"
+        "evidence": "원격 승인 80685a70: INDEPENDENT-20261215-508b6a8d-CRITERIA (2800e217) 세부 기준 인정: 814b19a4 · test_r375_runnable_full_list_20261215 (13번째 선택·중복 거부·보류 만료 재발견) · request-ledger _review_commit_ts HEAD 캐시·test_r375_review_ts_cache_20261215 · 게이트 25deba33 · 개선후정체실측 별도",
+        "at": "2026-12-15T12:35:10+00:00"
       }
     },
     "4f1cfd1e128eb2d7": {
@@ -6333,6 +6342,24 @@
       "at": "2026-12-15T11:55:18+00:00",
       "ident": "e3fc7b3c0732875f",
       "commit": "2281f0207f06c2d6d0b84273b4f41f94c50829c5",
+      "gen": 0
+    },
+    {
+      "rid": "R375",
+      "key": "128b0e41e61f9feb",
+      "evidence_sha": "80685a70fd0a65fe176ed15c7b9be06b2f366b9a",
+      "at": "2026-12-15T12:35:10+00:00",
+      "ident": "bcaec3059e4c0153",
+      "commit": "6ba7629d858f6970128c9061d85bb3879e1bcc4c",
+      "gen": 0
+    },
+    {
+      "rid": "R375",
+      "key": "144a24ccdb42cf92",
+      "evidence_sha": "80685a70fd0a65fe176ed15c7b9be06b2f366b9a",
+      "at": "2026-12-15T12:35:10+00:00",
+      "ident": "6e7f31b9b3fa41a9",
+      "commit": "2efc5b33228ccec89b40339338ee45a15f509a78",
       "gen": 0
     }
   ],
