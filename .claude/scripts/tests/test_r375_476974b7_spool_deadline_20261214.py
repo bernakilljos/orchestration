@@ -113,3 +113,21 @@ def test_spool_tail_reserve_bounds(monkeypatch, sdb):
         assert m.spool_tail_reserve() == pytest.approx(want)
     monkeypatch.delenv("ORCH_SPOOL_TAIL_RESERVE_SEC")
     assert m.spool_tail_reserve() == pytest.approx(0.05)
+
+
+def test_ordered_replay_session_keeps_spool_tail_reserve(sdb, monkeypatch):
+    """12-16 048dbfeb: 잠금 뒤 재생 세션도 스풀 꼬리 예약을 남긴다 (종전 = 남은 시간 전부 → ordered 9/1200 초과)."""
+    m, db = sdb
+    monkeypatch.setenv("ORCH_SPOOL_TAIL_RESERVE_SEC", "0.1")
+    budgets = []
+    real = m.BoundedSession
+
+    class Rec(real):
+        def __init__(self, path, budget=None):
+            budgets.append(budget)
+            super().__init__(path, budget)
+    monkeypatch.setattr(m, "BoundedSession", Rec)
+    r = m.bounded_insert(db, "t", [("CREATE TABLE IF NOT EXISTS t(a)", ())], budget=1.0, stream="s1")
+    assert r.startswith("ok")
+    assert len(budgets) >= 2                       # 직접 기록 세션 + 잠금 뒤 재생 세션
+    assert all(b <= 1.0 - 0.1 + 1e-6 for b in budgets), budgets   # 두 세션 모두 예약 0.1초를 남김

@@ -1096,7 +1096,8 @@ def _bounded_insert_ordered(db_path, kind: str, ops: list, budget, setup: tuple,
     return result
   sess = None
   try:
-    sess = BoundedSession(db_path, left)
+    # 476974b7 (12-16 048dbfeb): 잠금 뒤 재생도 스풀 꼬리(반영 뒤 파일 정리·fsync) 비용을 예산 안에 남긴다 — 종전 left 전부를 써 ordered 9/1200 초과(max 507.8ms)
+    sess = BoundedSession(db_path, max(0.0, left - spool_tail_reserve()))
     n = spool_replay(sess, db_path)
     if result == "ok":
       return f"ok+replay{n}" if n else "ok"
