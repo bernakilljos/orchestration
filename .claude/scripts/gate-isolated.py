@@ -339,10 +339,16 @@ def _is_ancestor(repo: Path, a: str, b: str) -> bool:
 
 
 def _pending_tip(repo: Path, head: str) -> str:
-    """HEAD 위에 쌓인(아직 게시 안 된) 가장 최근 스냅샷 — 새 스냅샷의 부모 (누적 사슬: 뒤 스냅샷이 앞 스냅샷을 조상으로 포함)."""
+    """HEAD 위에 쌓인(아직 게시 안 된) 가장 최근 «통과한» 스냅샷 — 새 스냅샷의 부모 (누적 사슬은 검증된 것끼리만).
+    12-15 병목 3 (부록 C · 임시 저장소 재현): 종전엔 통과 여부를 보지 않고 최근 스냅샷을 부모로 삼아, 실패·시험 중 스냅샷이
+    뒤 스냅샷의 조상이 되고 뒤 것만 통과해도 게시(빨리 감기) 때 main 이력에 들어갔다. 이제 실패·미검증 스냅샷 위에는 쌓지 않는다
+    (새 스냅샷 트리는 그때 인덱스 전체라 내용 누적은 그대로 · 이력만 검증된 부모 또는 HEAD 위)."""
     best, best_at = "", -1.0
     for sha in (_git(repo, "for-each-ref", "--format=%(objectname)", SNAP_REF, isolated=True) or "").split():
         if sha == head or not _is_ancestor(repo, head, sha):
+            continue
+        rec, _why = load_snapshot(repo, sha)
+        if rec is None or _passing_result(repo, rec)[0] is None:
             continue
         try:
             at = float(json.loads((_snap_dir(repo) / f"{sha[:12]}.json").read_text(encoding="utf-8")).get("created_at") or 0)
@@ -529,6 +535,19 @@ def publish_snapshot(repo: Path, sha: str, check=None) -> int:
             return 0
         if not _is_ancestor(repo, cur, rec["sha"]):
             print(f"[gate-isolated] 게시 거부: {branch[11:]} 끝 {cur[:8]} 이 스냅샷의 조상이 아님 (시험 뒤 다른 커밋·pull) — 새 스냅샷으로 다시 시험")
+            return 5
+        # 12-15 병목 3: 브랜치 끝과 스냅샷 사이 중간 커밋도 전부 «자기 통과가 있는 스냅샷» 이어야 함 — 실패·미검증 커밋이
+        #   뒤 스냅샷의 통과만으로 main 이력에 들어가지 않게 (실패 작업·그 의존 작업만 막고 독립 작업은 검증된 부모 위 새 스냅샷으로)
+        mids = [c for c in (_git(repo, "rev-list", f"{cur}..{rec['sha']}", isolated=True) or "").split() if c != rec["sha"]]
+        bad = []
+        for c in mids:
+            mrec, mwhy = load_snapshot(repo, c)
+            why = mwhy if mrec is None else _passing_result(repo, mrec)[1]
+            if why:
+                bad.append(f"{c[:8]}({why})")
+        if bad:
+            print(f"[gate-isolated] 게시 거부: 중간 커밋이 검증되지 않음 — {' · '.join(bad[:5])} · "
+                  f"검증된 부모 위에 새 스냅샷을 만들어 다시 시험 (gate-isolated.py --snapshot)")
             return 5
         up = (_git(repo, "rev-parse", "--verify", "-q", "@{u}", isolated=True) or "").strip()
         if up and not _is_ancestor(repo, up, rec["sha"]):

@@ -2,7 +2,7 @@
 (임시 git 저장소만 · 가짜 게이트 실행기 · 실제 회귀 시험·실제 원격 push 없음).
 1 스냅샷 = 불변 커밋 · 메인 인덱스·HEAD 무수정 · 시험 중 메인 새 커밋·재스테이징에도 시험 트리 불변
 2 늦게 시작한 뒤 스냅샷 게이트가 앞 스냅샷보다 먼저 끝남 (트리별 잠금 · 전역 잠금 종료 3 없음) · 끝나면 worktree 삭제·결과 유지
-3 앞 스냅샷 실패·뒤 스냅샷 통과 → 앞 것은 게시 거부 · 뒤 것 게시(가운데 건너뜀) · 실패를 포함한 뒤 것도 자기 통과 없으면 거부
+3 앞 스냅샷 실패·뒤 스냅샷 통과 → 앞 것은 게시 거부 · 뒤 것 게시 (12-15 병목 3: 미검증 앞 것은 뒤 것의 조상이 아니라 main 이력에 안 들어감)
 4 동시 게시 2건 = 잠금으로 직렬 (하나 이기고 다른 하나는 다시 확인 → 형제면 거부 · 사슬이면 둘 다 성공·최종 = 뒤 것)
 5 시험 뒤 HEAD·원격이 움직임 → 거부 · 6 결과 트리·기준선·환경·상태 불일치 → 거부 · 7 커밋 훅 차단·실행 불가 → 게시 안 함
 8 자원 부족 → 정본 admission 이 대기했다가 예약이 풀리면 진행 · 9 push 실패(호출자 몫) 뒤에도 상태 일관 · 재게시 = 변경 없음
@@ -110,7 +110,8 @@ def test_later_snapshot_gate_finishes_before_earlier_in_parallel(repo):
     a = gi.snapshot(repo, "dev 1-3")
     _stage(repo, "b.py", "y = 1\n")
     b = gi.snapshot(repo, "dev 1-6")
-    assert b["parent"] == a["sha"] and b["base"] == a["base"]                                      # 누적 사슬
+    # 12-15 병목 3: a 가 아직 시험 전(미검증)이면 b 는 a 위가 아니라 HEAD 위 (내용은 인덱스 전체라 누적 그대로)
+    assert b["parent"] == a["parent"] and b["base"] == a["base"]
     started, release, out, calls = threading.Event(), threading.Event(), {}, []
 
     def slow(wt):
@@ -144,8 +145,9 @@ def test_earlier_fails_later_passes_publish_skips_middle(repo):
     h0 = _git(repo, "rev-parse", "main")
     assert gi.publish_snapshot(repo, a["sha"]) == 5 and _git(repo, "rev-parse", "main") == h0      # 실패한 앞 것 = 게시 X
     assert gi.publish_snapshot(repo, b["sha"]) == 5 and _git(repo, "rev-parse", "main") == h0      # 실패 포함 · 자기 통과 없음 = X
-    assert gi.publish_snapshot(repo, c["sha"]) == 0 and _git(repo, "rev-parse", "main") == c["sha"]  # 가운데 건너뛰고 뒤 것
-    assert _git(repo, "for-each-ref", "refs/orch-gate/") == ""                                      # 포함된 스냅샷 참조 정리
+    assert gi.publish_snapshot(repo, c["sha"]) == 0 and _git(repo, "rev-parse", "main") == c["sha"]  # 뒤 것만
+    assert a["sha"] not in _git(repo, "rev-list", "main").split()                                   # 실패 커밋은 이력에 없음
+    assert c["sha"][:12] not in _git(repo, "for-each-ref", "refs/orch-gate/")                       # 게시된 참조만 정리
     assert gi.publish_snapshot(repo, a["sha"]) == 5                                                # 앞 것은 여전히 단독 게시 X
 
 
@@ -175,10 +177,11 @@ def test_concurrent_publish_is_serialized(repo, tmp_path):
     # 사슬(뒤 것이 앞 것 포함)은 순서와 무관하게 둘 다 성공 · 최종 = 뒤 것
     _stage(repo, "c.py", "z = 1\n")
     c1 = gi.snapshot(repo, "chain 1")
+    assert gi.run(repo, _fake("pass", 0, calls), snap=c1) == 0                                   # 12-15: 통과한 스냅샷만 부모 → c1 통과 뒤 c2
     _stage(repo, "d.py", "w = 1\n")
     c2 = gi.snapshot(repo, "chain 2")
-    for s in (c1, c2):
-        assert gi.run(repo, _fake("pass", 0, calls), snap=s) == 0
+    assert c2["parent"] == c1["sha"]
+    assert gi.run(repo, _fake("pass", 0, calls), snap=c2) == 0
     out2 = {}
     ts = [threading.Thread(target=lambda k=k, s=s: out2.setdefault(k, gi.publish_snapshot(repo, s["sha"]))) for k, s in (("1", c1), ("2", c2))]
     for t in ts:

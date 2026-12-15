@@ -1850,17 +1850,64 @@ def _review_commit_ts(rid: str, key: str = "") -> float:
     """요청 검토 파일(.ai-collab/reviews/<rid>.md)의 마지막 커밋 시각 (epoch) · key 가 있으면 그 후보 판정 식별자(key 앞 8자)가
     들어간 줄이 바뀐 마지막 커밋 (다른 후보 판정이 와도 이 후보 판정 대기는 유지 · 331d576a-1) · 모름 = 0."""
     import subprocess
+    # 12-15 병목 5 실측: 후보마다 검토 파일 전 이력(311 커밋)을 -G 로 diff 검색 → 1.15초/후보 · Stop 마다 반복.
+    #   결과는 «그 파일 이력» 에만 의존 → (저장소·요청·key) 별로 계산한 HEAD 를 기억하고, HEAD 가 같으면 재사용 ·
+    #   기억한 HEAD 가 지금 HEAD 의 조상이면 그 뒤 커밋 범위만 검색해 max · 그 밖(리셋·다른 브랜치·캐시 손상)은 전체 검색.
+    #   git 실패 = -1 (캐시로 대신하지 않음) · 캐시 파일 쓰기 실패 = 다음에 다시 계산할 뿐.
+    def _git(*a):
+        return subprocess.run(["git", "-C", str(ROOT), *a], capture_output=True, text=True, timeout=15)
     try:
         k = re.escape(key[:8])
         v = r"(changes_requested|partial|accepted|approved|rejected|부분 인정|보완 요청)"
         g = ["-G", rf"{k}.*{v}|{v}.*{k}"] if key else []   # 65deb937-1: 단순 언급 X · 그 key 가 든 판정 줄만
-        r = subprocess.run(["git", "-C", str(ROOT), "log", "-1", "--format=%ct", *g, "--", f".ai-collab/reviews/{rid}.md"],
-                           capture_output=True, text=True, timeout=15)
+        path = f".ai-collab/reviews/{rid}.md"
+        h = _git("rev-parse", "--verify", "-q", "HEAD")
+        if h.returncode != 0 or not h.stdout.strip():
+            return -1.0
+        head = h.stdout.strip()
+        ck = f"{ROOT}|{rid}|{key[:8]}"
+        cache = _review_ts_cache_read()
+        ent = cache.get(ck) if isinstance(cache.get(ck), dict) else None
+        if ent and ent.get("head") == head and isinstance(ent.get("ts"), (int, float)):
+            return float(ent["ts"])
+        rng, base_ts = [], 0.0
+        if ent and isinstance(ent.get("ts"), (int, float)) and re.fullmatch(r"[0-9a-f]{40,64}", str(ent.get("head") or "")):
+            if _git("merge-base", "--is-ancestor", ent["head"], head).returncode == 0:
+                rng, base_ts = [f"{ent['head']}..{head}"], float(ent["ts"])
+        r = _git("log", "-1", "--format=%ct", *g, *rng, "--", path)
         if r.returncode != 0:
             return -1.0                                     # 조회 실패 = UNKNOWN (판정 대기로 숨기지 않음)
-        return float(r.stdout.strip() or 0)
+        ts = max(base_ts, float(r.stdout.strip() or 0))
+        cache[ck] = {"head": head, "ts": ts}
+        _review_ts_cache_write(cache)
+        return ts
     except (OSError, ValueError, subprocess.SubprocessError):
         return -1.0
+
+
+def _review_ts_cache_file() -> Path:
+    return ROOT / ".claude" / "state" / "review-ts-cache.json"
+
+
+def _review_ts_cache_read() -> dict:
+    try:
+        d = json.loads(_review_ts_cache_file().read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _review_ts_cache_write(d: dict) -> None:
+    f = _review_ts_cache_file()
+    try:
+        if not f.parent.is_dir():
+            return
+        items = list(d.items())[-500:]                      # 끝난 후보 키가 쌓여도 크기 고정
+        tmp = f.with_name(f"{f.name}.{os.getpid()}.tmp")
+        tmp.write_text(json.dumps(dict(items), ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, f)
+    except OSError:
+        pass
 
 
 REVIEW_UNKNOWN: set = set()      # 마지막 dispatch_review_wait 에서 검토 시각 조회 실패한 후보

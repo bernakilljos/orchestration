@@ -2761,7 +2761,6 @@ def _remaining_size(x: dict) -> tuple:
 
 
 REPLAN_KEEP = 50
-RUNNABLE_KEEP = 12
 def _aging_days() -> float:
     """c0f93818 (a): 몇 일마다 한 단계 (기본 1 · 0.01~365 밖·비숫자 = 1)."""
     return _env_num("AI_COLLAB_AGING_DAYS", 1.0, 0.01, 365.0)
@@ -2874,7 +2873,10 @@ def _plan_next(st: dict, q, rq, write: bool) -> str:
         st["reservations"] = dict(sorted(rv.items(), key=lambda kv: str(kv[1]))[-200:])
         _save_state_quiet(st, "재계획 이력")
     if write:   # 12-10 병렬 자동 진행: Stop·대기 판정(request-ledger independent_next)이 LLM·재계산 없이 읽는 실행 가능 순서
-        run = [{"id": c[1], "text": c[2][:160]} for c in [pick] + [c for c in cands if c[1] != pick[1]]][:RUNNABLE_KEEP]
+        # 12-15 병목 1 (부록 C): 종전 [:RUNNABLE_KEEP=12] 로 잘라 저장 → 원장 전체 후보 42건 중 30건(종결 후보 6건 포함)이
+        #   Stop·대기 판정(independent_next)·lanes 에 보이지 않아, 앞 12건이 모두 보류·실행·판정 대기면 «후보 0» 으로 멈췄다.
+        #   후보 평가(_candidates)는 이미 원장 전체 · 저장도 전체 순서 그대로 (상한 숫자 없음 · 크기 = 실제 열린 후보 수)
+        run = [{"id": c[1], "text": c[2][:160]} for c in [pick] + [c for c in cands if c[1] != pick[1]]]
         if st.get("runnable") != run:
             st["runnable"] = run
             _save_state_quiet(st, "실행 가능 순서")
