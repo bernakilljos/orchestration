@@ -1,0 +1,983 @@
+{
+  "source_count": 18,
+  "parsed_count": 18,
+  "parse_errors": [],
+  "complete_node_set_gates": 6,
+  "reuse_remains_off": true,
+  "observed_reused_nodes": 0,
+  "rows": [
+    {
+      "file": "regression-gate.6e4695aa0a1a.json",
+      "parse": "OK",
+      "duplicate_json_keys": [],
+      "at_utc": "2026-12-16T06:25:49+00:00",
+      "tree": "6e4695aa0a1a55e7462766339890d2b6ec904462",
+      "status": "regression",
+      "risk_tier": "high",
+      "summary": "[영향 시험 먼저] 2 failed, 256 passed, 14 skipped in 471.38s (0:07:51) · 시간 민감 직렬 격리: 24 deselected in 0.19s · 격리 유효성 yes · 전체 회귀 생략",
+      "symbol_first": {
+        "available": false,
+        "names": null,
+        "tests": null,
+        "summary": null,
+        "rc": null,
+        "sec": null,
+        "failed_in_phase": null
+      },
+      "early_failure_detection": "UNKNOWN: symbol_first 미기록",
+      "node_sets": {
+        "available": true,
+        "completeness": "INCOMPLETE/UNKNOWN",
+        "runs": 2,
+        "runs_recorded": 1,
+        "planned_metadata": 272,
+        "executed_metadata": 272,
+        "planned_rows": 272,
+        "planned_unique": 272,
+        "executed_rows": 272,
+        "executed_unique": 272,
+        "missing": 0,
+        "extra": 0,
+        "duplicates": 0,
+        "malformed_executed_rows": 0,
+        "outcomes": {
+          "failed": 2,
+          "passed": 256,
+          "skipped": 14
+        },
+        "planned_sha": "2b72eef91475d191",
+        "metadata_complete": false,
+        "metadata_agrees": false,
+        "set_equal": true,
+        "reason": "완료/회차/개수/집합 검증 중 하나 이상 미충족"
+      },
+      "execution_sets": {
+        "planned_nodes": null,
+        "executed_nodes": 272,
+        "missing_nodes": null,
+        "reuse_mode": "off",
+        "note": "P 미측정(영향+나머지 두 단계 계획 수가 모두 있어야 함) · R=∅ (재사용 OFF) · 미완료 실행은 E 미측정"
+      },
+      "reuse_shadow": {
+        "mode": "off",
+        "status": "UNKNOWN",
+        "reusable": null,
+        "counterexamples": null,
+        "reason": "직전 게이트에 완전한 nodeid 결과 집합 없음"
+      },
+      "reused_nodes": 0
+    },
+    {
+      "file": "regression-gate.54a99a2de01c.json",
+      "parse": "OK",
+      "duplicate_json_keys": [],
+      "at_utc": "2026-12-16T06:43:47+00:00",
+      "tree": "54a99a2de01c1a2c11e985a68d4067f13fd54bfc",
+      "status": "regression",
+      "risk_tier": "high",
+      "summary": "[영향 시험 먼저] 2 failed, 256 passed, 14 skipped in 495.52s (0:08:15) · 시간 민감 직렬 격리: 24 deselected in 0.51s · 격리 유효성 yes · 전체 회귀 생략",
+      "symbol_first": {
+        "available": false,
+        "names": null,
+        "tests": null,
+        "summary": null,
+        "rc": null,
+        "sec": null,
+        "failed_in_phase": null
+      },
+      "early_failure_detection": "UNKNOWN: symbol_first 미기록",
+      "node_sets": {
+        "available": true,
+        "completeness": "INCOMPLETE/UNKNOWN",
+        "runs": 2,
+        "runs_recorded": 1,
+        "planned_metadata": 272,
+        "executed_metadata": 272,
+        "planned_rows": 272,
+        "planned_unique": 272,
+        "executed_rows": 272,
+        "executed_unique": 272,
+        "missing": 0,
+        "extra": 0,
+        "duplicates": 0,
+        "malformed_executed_rows": 0,
+        "outcomes": {
+          "failed": 2,
+          "passed": 256,
+          "skipped": 14
+        },
+        "planned_sha": "2b72eef91475d191",
+        "metadata_complete": false,
+        "metadata_agrees": false,
+        "set_equal": true,
+        "reason": "완료/회차/개수/집합 검증 중 하나 이상 미충족"
+      },
+      "execution_sets": {
+        "planned_nodes": null,
+        "executed_nodes": 272,
+        "missing_nodes": null,
+        "reuse_mode": "off",
+        "note": "P 미측정(영향+나머지 두 단계 계획 수가 모두 있어야 함) · R=∅ (재사용 OFF) · 미완료 실행은 E 미측정"
+      },
+      "reuse_shadow": {
+        "mode": "off",
+        "status": "UNKNOWN",
+        "reusable": null,
+        "counterexamples": null,
+        "reason": "직전 게이트에 완전한 nodeid 결과 집합 없음"
+      },
+      "reused_nodes": 0
+    },
+    {
+      "file": "regression-gate.3816621c6918.json",
+      "parse": "OK",
+      "duplicate_json_keys": [],
+      "at_utc": "2026-12-16T06:54:33+00:00",
+      "tree": "3816621c6918523bf480c2d2144bd98b26225bb3",
+      "status": "preexisting",
+      "risk_tier": "high",
+      "summary": "[영향 시험 먼저] 258 passed, 14 skipped in 470.25s (0:07:50) · 시간 민감 직렬 격리: 24 deselected in 0.20s · 격리 유효성 yes · [나머지 전체] 3 failed, 2635 passed, 147 skipped in 1330.70s (0:22:10) · 시간 민감 직렬 격리: 1 failed, 4 passed, 216 deselected in 51.06s · 격리 유효성 yes",
+      "symbol_first": {
+        "available": false,
+        "names": null,
+        "tests": null,
+        "summary": null,
+        "rc": null,
+        "sec": null,
+        "failed_in_phase": null
+      },
+      "early_failure_detection": "UNKNOWN: symbol_first 미기록",
+      "node_sets": {
+        "available": true,
+        "completeness": "INCOMPLETE/UNKNOWN",
+        "runs": 4,
+        "runs_recorded": 3,
+        "planned_metadata": 3062,
+        "executed_metadata": 3062,
+        "planned_rows": 3062,
+        "planned_unique": 3062,
+        "executed_rows": 3062,
+        "executed_unique": 3062,
+        "missing": 0,
+        "extra": 0,
+        "duplicates": 0,
+        "malformed_executed_rows": 0,
+        "outcomes": {
+          "failed": 4,
+          "passed": 2897,
+          "skipped": 161
+        },
+        "planned_sha": "78a36e8038925317",
+        "metadata_complete": false,
+        "metadata_agrees": false,
+        "set_equal": true,
+        "reason": "완료/회차/개수/집합 검증 중 하나 이상 미충족"
+      },
+      "execution_sets": {
+        "planned_nodes": null,
+        "executed_nodes": 3062,
+        "missing_nodes": null,
+        "reuse_mode": "off",
+        "note": "P 미측정(영향+나머지 두 단계 계획 수가 모두 있어야 함) · R=∅ (재사용 OFF) · 미완료 실행은 E 미측정"
+      },
+      "reuse_shadow": {
+        "mode": "off",
+        "status": "UNKNOWN",
+        "reusable": null,
+        "counterexamples": null,
+        "reason": "직전 게이트에 완전한 nodeid 결과 집합 없음"
+      },
+      "reused_nodes": 0
+    },
+    {
+      "file": "regression-gate.88e50d4d1c62.json",
+      "parse": "OK",
+      "duplicate_json_keys": [],
+      "at_utc": "2026-12-16T07:43:12+00:00",
+      "tree": "88e50d4d1c62598cc65c7c635296823598437f6b",
+      "status": "preexisting",
+      "risk_tier": "high",
+      "summary": "[바뀐 함수 시험 먼저] 82 passed in 140.06s (0:02:20) · [영향 시험 먼저] 171 passed, 14 skipped in 406.78s (0:06:46) · 시간 민감 직렬 격리: 24 deselected in 0.50s · 격리 유효성 yes · [나머지 전체] 3 failed, 2641 passed, 147 skipped in 1874.92s (0:31:14) · 시간 민감 직렬 격리: 1 failed, 4 passed, 216 deselected in 52.65s · 격리 유효성 yes",
+      "symbol_first": {
+        "available": true,
+        "names": [
+          "_ContractNodeRun",
+          "pytest_sessionfinish"
+        ],
+        "tests": [
+          ".claude/scripts/tests/test_r375j_memory_admission.py"
+        ],
+        "summary": "82 passed in 140.06s (0:02:20)",
+        "rc": 0,
+        "sec": 144.2,
+        "failed_in_phase": null
+      },
+      "early_failure_detection": "미발생: symbol_first 통과",
+      "node_sets": {
+        "available": true,
+        "completeness": "INCOMPLETE/UNKNOWN",
+        "runs": 5,
+        "runs_recorded": 4,
+        "planned_metadata": 3063,
+        "executed_metadata": 3063,
+        "planned_rows": 3063,
+        "planned_unique": 3063,
+        "executed_rows": 3063,
+        "executed_unique": 3063,
+        "missing": 0,
+        "extra": 0,
+        "duplicates": 0,
+        "malformed_executed_rows": 0,
+        "outcomes": {
+          "failed": 4,
+          "passed": 2898,
+          "skipped": 161
+        },
+        "planned_sha": "e2ea37d2619d2de2",
+        "metadata_complete": false,
+        "metadata_agrees": false,
+        "set_equal": true,
+        "reason": "완료/회차/개수/집합 검증 중 하나 이상 미충족"
+      },
+      "execution_sets": {
+        "planned_nodes": null,
+        "executed_nodes": 3063,
+        "missing_nodes": null,
+        "reuse_mode": "off",
+        "note": "P 미측정(영향+나머지 두 단계 계획 수가 모두 있어야 함) · R=∅ (재사용 OFF) · 미완료 실행은 E 미측정"
+      },
+      "reuse_shadow": {
+        "mode": "off",
+        "status": "UNKNOWN",
+        "reusable": null,
+        "counterexamples": null,
+        "reason": "직전 게이트에 완전한 nodeid 결과 집합 없음"
+      },
+      "reused_nodes": 0
+    },
+    {
+      "file": "regression-gate.b7b579167730.json",
+      "parse": "OK",
+      "duplicate_json_keys": [],
+      "at_utc": "2026-12-16T08:30:11+00:00",
+      "tree": "b7b579167730cf1555449385ae8fdb893bf45780",
+      "status": "skip",
+      "risk_tier": null,
+      "summary": null,
+      "symbol_first": {
+        "available": false,
+        "names": null,
+        "tests": null,
+        "summary": null,
+        "rc": null,
+        "sec": null,
+        "failed_in_phase": null
+      },
+      "early_failure_detection": "UNKNOWN: symbol_first 미기록",
+      "node_sets": {
+        "available": false,
+        "completeness": "UNKNOWN",
+        "reason": "압축 P/E nodeid 원문 없음"
+      },
+      "execution_sets": {
+        "planned_nodes": null,
+        "executed_nodes": null,
+        "missing_nodes": null,
+        "reuse_mode": "off",
+        "note": "P 미측정(영향+나머지 두 단계 계획 수가 모두 있어야 함) · R=∅ (재사용 OFF) · 미완료 실행은 E 미측정"
+      },
+      "reuse_shadow": {
+        "mode": "off",
+        "status": "UNKNOWN",
+        "reusable": null,
+        "counterexamples": null,
+        "reason": "직전 게이트에 완전한 nodeid 결과 집합 없음"
+      },
+      "reused_nodes": 0
+    },
+    {
+      "file": "regression-gate.3131fae62d83.json",
+      "parse": "OK",
+      "duplicate_json_keys": [],
+      "at_utc": "2026-12-16T08:30:30+00:00",
+      "tree": "3131fae62d832268930f9da2a8d000007daed4a6",
+      "status": "pass",
+      "risk_tier": "low",
+      "summary": "7 passed in 34.57s",
+      "symbol_first": {
+        "available": false,
+        "names": null,
+        "tests": null,
+        "summary": null,
+        "rc": null,
+        "sec": null,
+        "failed_in_phase": null
+      },
+      "early_failure_detection": "UNKNOWN: symbol_first 미기록",
+      "node_sets": {
+        "available": false,
+        "completeness": "UNKNOWN",
+        "reason": "압축 P/E nodeid 원문 없음"
+      },
+      "execution_sets": {
+        "planned_nodes": null,
+        "executed_nodes": 7,
+        "missing_nodes": null,
+        "reuse_mode": "off",
+        "note": "P 미측정(영향+나머지 두 단계 계획 수가 모두 있어야 함) · R=∅ (재사용 OFF) · 미완료 실행은 E 미측정"
+      },
+      "reuse_shadow": {
+        "mode": "off",
+        "status": "UNKNOWN",
+        "reusable": null,
+        "counterexamples": null,
+        "reason": "직전 게이트에 완전한 nodeid 결과 집합 없음"
+      },
+      "reused_nodes": 0
+    },
+    {
+      "file": "regression-gate.ed85555a052e.json",
+      "parse": "OK",
+      "duplicate_json_keys": [],
+      "at_utc": "2026-12-16T08:33:45+00:00",
+      "tree": "ed85555a052e2705384bc976c070ac399c1c2322",
+      "status": "pass",
+      "risk_tier": "low",
+      "summary": "8 passed in 33.94s",
+      "symbol_first": {
+        "available": false,
+        "names": null,
+        "tests": null,
+        "summary": null,
+        "rc": null,
+        "sec": null,
+        "failed_in_phase": null
+      },
+      "early_failure_detection": "UNKNOWN: symbol_first 미기록",
+      "node_sets": {
+        "available": false,
+        "completeness": "UNKNOWN",
+        "reason": "압축 P/E nodeid 원문 없음"
+      },
+      "execution_sets": {
+        "planned_nodes": null,
+        "executed_nodes": 8,
+        "missing_nodes": null,
+        "reuse_mode": "off",
+        "note": "P 미측정(영향+나머지 두 단계 계획 수가 모두 있어야 함) · R=∅ (재사용 OFF) · 미완료 실행은 E 미측정"
+      },
+      "reuse_shadow": {
+        "mode": "off",
+        "status": "UNKNOWN",
+        "reusable": null,
+        "counterexamples": null,
+        "reason": "직전 게이트에 완전한 nodeid 결과 집합 없음"
+      },
+      "reused_nodes": 0
+    },
+    {
+      "file": "regression-gate.95f91b9fbd00.json",
+      "parse": "OK",
+      "duplicate_json_keys": [],
+      "at_utc": "2026-12-16T08:47:24+00:00",
+      "tree": "95f91b9fbd008ae4009415bd82725ffc5f9d6fca",
+      "status": "preexisting",
+      "risk_tier": "high",
+      "summary": "[영향 시험 먼저] 15 passed in 41.02s · [나머지 전체] 3 failed, 2882 passed, 161 skipped in 1516.65s (0:25:16) · 시간 민감 직렬 격리: 1 failed, 4 passed, 216 deselected in 102.40s (0:01:42) · 격리 유효성 yes",
+      "symbol_first": {
+        "available": false,
+        "names": null,
+        "tests": null,
+        "summary": null,
+        "rc": null,
+        "sec": null,
+        "failed_in_phase": null
+      },
+      "early_failure_detection": "UNKNOWN: symbol_first 미기록",
+      "node_sets": {
+        "available": true,
+        "completeness": "COMPLETE",
+        "runs": 3,
+        "runs_recorded": 3,
+        "planned_metadata": 3066,
+        "executed_metadata": 3066,
+        "planned_rows": 3066,
+        "planned_unique": 3066,
+        "executed_rows": 3066,
+        "executed_unique": 3066,
+        "missing": 0,
+        "extra": 0,
+        "duplicates": 0,
+        "malformed_executed_rows": 0,
+        "outcomes": {
+          "failed": 4,
+          "passed": 2901,
+          "skipped": 161
+        },
+        "planned_sha": "0fbfdfd3e6822bb3",
+        "metadata_complete": true,
+        "metadata_agrees": true,
+        "set_equal": true,
+        "reason": null
+      },
+      "execution_sets": {
+        "planned_nodes": 3066,
+        "executed_nodes": 3066,
+        "missing_nodes": 0,
+        "reuse_mode": "off",
+        "note": "P·E = 실제 nodeid 집합(실행 전 수집 · 결과 플러그인 · 집합 원문 res.node_sets) · R=∅ (재사용 OFF) · 미완료 실행은 E 미측정"
+      },
+      "reuse_shadow": {
+        "mode": "off",
+        "status": "UNKNOWN",
+        "reusable": null,
+        "counterexamples": null,
+        "reason": "직전 게이트에 완전한 nodeid 결과 집합 없음"
+      },
+      "reused_nodes": 0
+    },
+    {
+      "file": "regression-gate.33f1ef217075.json",
+      "parse": "OK",
+      "duplicate_json_keys": [],
+      "at_utc": "2026-12-16T10:56:24+00:00",
+      "tree": "33f1ef217075260dba2d9338df85f99a1872bb39",
+      "status": "preexisting",
+      "risk_tier": "high",
+      "summary": "[바뀐 함수 시험 먼저] 24 passed, 1 skipped in 40.28s · 시간 민감 직렬 격리: 25 deselected in 0.28s · 격리 유효성 yes · [영향 시험 먼저] 617 passed, 51 skipped in 362.49s (0:06:02) · 시간 민감 직렬 격리: 2 passed, 35 deselected in 32.82s · 격리 유효성 yes · [나머지 전체] 3 failed, 2257 passed, 109 skipped in 1086.94s (0:18:06) · 시간 민감 직렬 격리: 1 failed, 4 passed, 217 deselected in 97.44s (0:01:37) · 격리 유효성 yes",
+      "symbol_first": {
+        "available": true,
+        "names": [
+          "_add",
+          "_gate_history_append",
+          "timing_sensitive_tests"
+        ],
+        "tests": [
+          ".claude/scripts/tests/test_r824_timing_isolation_20261214.py"
+        ],
+        "summary": "24 passed, 1 skipped in 40.28s · 시간 민감 직렬 격리: 25 deselected in 0.28s · 격리 유효성 yes",
+        "rc": 0,
+        "sec": 46.4,
+        "failed_in_phase": null
+      },
+      "early_failure_detection": "미발생: symbol_first 통과",
+      "node_sets": {
+        "available": true,
+        "completeness": "INCOMPLETE/UNKNOWN",
+        "runs": 6,
+        "runs_recorded": 5,
+        "planned_metadata": 3067,
+        "executed_metadata": 3067,
+        "planned_rows": 3067,
+        "planned_unique": 3067,
+        "executed_rows": 3067,
+        "executed_unique": 3067,
+        "missing": 0,
+        "extra": 0,
+        "duplicates": 0,
+        "malformed_executed_rows": 0,
+        "outcomes": {
+          "failed": 4,
+          "passed": 2902,
+          "skipped": 161
+        },
+        "planned_sha": "79c26fdf5fd03a35",
+        "metadata_complete": false,
+        "metadata_agrees": false,
+        "set_equal": true,
+        "reason": "완료/회차/개수/집합 검증 중 하나 이상 미충족"
+      },
+      "execution_sets": {
+        "planned_nodes": 3044,
+        "executed_nodes": 3069,
+        "missing_nodes": -25,
+        "reuse_mode": "off",
+        "note": "P = 실행별 계획 수 합(xdist 실행 전 확정 · 직렬은 사후 요약) · R=∅ (재사용 OFF) · 미완료 실행은 E 미측정"
+      },
+      "reuse_shadow": {
+        "mode": "off",
+        "status": "UNKNOWN",
+        "reusable": null,
+        "counterexamples": null,
+        "reason": "직전 게이트에 완전한 nodeid 결과 집합 없음"
+      },
+      "reused_nodes": 0
+    },
+    {
+      "file": "regression-gate.dd50b864f482.json",
+      "parse": "OK",
+      "duplicate_json_keys": [],
+      "at_utc": "2026-12-16T11:39:46+00:00",
+      "tree": "dd50b864f48209403a0b7af33a4df382b8617532",
+      "status": "preexisting",
+      "risk_tier": "high",
+      "summary": "[영향 시험 먼저] 195 passed, 9 skipped in 157.70s (0:02:37) · [나머지 전체] 3 failed, 2705 passed, 153 skipped in 1270.70s (0:21:10) · 시간 민감 직렬 격리: 1 failed, 4 passed, 217 deselected in 94.99s (0:01:34) · 격리 유효성 yes",
+      "symbol_first": {
+        "available": false,
+        "names": null,
+        "tests": null,
+        "summary": null,
+        "rc": null,
+        "sec": null,
+        "failed_in_phase": null
+      },
+      "early_failure_detection": "UNKNOWN: symbol_first 미기록",
+      "node_sets": {
+        "available": true,
+        "completeness": "COMPLETE",
+        "runs": 3,
+        "runs_recorded": 3,
+        "planned_metadata": 3070,
+        "executed_metadata": 3070,
+        "planned_rows": 3070,
+        "planned_unique": 3070,
+        "executed_rows": 3070,
+        "executed_unique": 3070,
+        "missing": 0,
+        "extra": 0,
+        "duplicates": 0,
+        "malformed_executed_rows": 0,
+        "outcomes": {
+          "failed": 4,
+          "passed": 2904,
+          "skipped": 162
+        },
+        "planned_sha": "f1b15ac4c1cd6189",
+        "metadata_complete": true,
+        "metadata_agrees": true,
+        "set_equal": true,
+        "reason": null
+      },
+      "execution_sets": {
+        "planned_nodes": 3070,
+        "executed_nodes": 3070,
+        "missing_nodes": 0,
+        "reuse_mode": "off",
+        "note": "P·E = 실제 nodeid 집합(실행 전 수집 · 결과 플러그인 · 집합 원문 res.node_sets) · R=∅ (재사용 OFF) · 미완료 실행은 E 미측정"
+      },
+      "reuse_shadow": {
+        "mode": "off",
+        "status": "UNKNOWN",
+        "reusable": null,
+        "counterexamples": null,
+        "reason": "직전 게이트에 완전한 nodeid 결과 집합 없음"
+      },
+      "reused_nodes": 0
+    },
+    {
+      "file": "regression-gate.da56bf06c7ec.json",
+      "parse": "OK",
+      "duplicate_json_keys": [],
+      "at_utc": "2026-12-16T12:35:17+00:00",
+      "tree": "da56bf06c7ecde2d368c6c942b61938d11bd0e3c",
+      "status": "blocked",
+      "risk_tier": "high",
+      "summary": "[바뀐 함수 시험 먼저] 1 failed, 138 passed, 1 skipped, 1 deselected in 83.36s (0:01:23) · 시간 민감 직렬 격리: 1 failed, 140 deselected in 0.37s · 격리 유효성 yes · 영향·전체 회귀 생략",
+      "symbol_first": {
+        "available": true,
+        "names": [
+          "ensure_history_tables",
+          "log_action",
+          "make_project"
+        ],
+        "tests": [
+          ".claude/scripts/tests/test_phase17_ops_fixes.py"
+        ],
+        "summary": "1 failed, 138 passed, 1 skipped, 1 deselected in 83.36s (0:01:23) · 시간 민감 직렬 격리: 1 failed, 140 deselected in 0.37s · 격리 유효성 yes",
+        "rc": 1,
+        "sec": 89.8,
+        "failed_in_phase": 1
+      },
+      "early_failure_detection": "발견",
+      "node_sets": {
+        "available": true,
+        "completeness": "COMPLETE",
+        "runs": 2,
+        "runs_recorded": 2,
+        "planned_metadata": 141,
+        "executed_metadata": 141,
+        "planned_rows": 141,
+        "planned_unique": 141,
+        "executed_rows": 141,
+        "executed_unique": 141,
+        "missing": 0,
+        "extra": 0,
+        "duplicates": 0,
+        "malformed_executed_rows": 0,
+        "outcomes": {
+          "failed": 2,
+          "passed": 138,
+          "skipped": 1
+        },
+        "planned_sha": "cf43c0eb2ded10e4",
+        "metadata_complete": true,
+        "metadata_agrees": true,
+        "set_equal": true,
+        "reason": null
+      },
+      "execution_sets": {
+        "planned_nodes": null,
+        "executed_nodes": null,
+        "missing_nodes": null,
+        "reuse_mode": "off",
+        "note": "P 미측정(영향+나머지 두 단계 계획 수가 모두 있어야 함) · R=∅ (재사용 OFF) · 미완료 실행은 E 미측정"
+      },
+      "reuse_shadow": {
+        "mode": "off",
+        "status": "UNKNOWN",
+        "reusable": null,
+        "counterexamples": null,
+        "reason": "직전 게이트에 완전한 nodeid 결과 집합 없음"
+      },
+      "reused_nodes": 0
+    },
+    {
+      "file": "regression-gate.10a4ed5f6aa8.json",
+      "parse": "OK",
+      "duplicate_json_keys": [],
+      "at_utc": "2026-12-16T13:20:19+00:00",
+      "tree": "10a4ed5f6aa8dc4a5f7428998477a21b337595d9",
+      "status": "preexisting",
+      "risk_tier": "high",
+      "summary": "[바뀐 함수 시험 먼저] 140 passed, 1 deselected in 114.90s (0:01:54) · 시간 민감 직렬 격리: 1 passed, 140 deselected in 18.41s · 격리 유효성 yes · [영향 시험 먼저] 383 passed in 635.40s (0:10:35) · [나머지 전체] 7 failed, 2520 passed, 16 skipped in 1140.34s (0:19:00) · 시간 민감 직렬 격리: 5 passed, 218 deselected in 122.74s (0:02:02) · 격리 유효성 yes",
+      "symbol_first": {
+        "available": true,
+        "names": [
+          "ensure_history_tables",
+          "log_action",
+          "make_project"
+        ],
+        "tests": [
+          ".claude/scripts/tests/test_phase17_ops_fixes.py"
+        ],
+        "summary": "140 passed, 1 deselected in 114.90s (0:01:54) · 시간 민감 직렬 격리: 1 passed, 140 deselected in 18.41s · 격리 유효성 yes",
+        "rc": 0,
+        "sec": 140.5,
+        "failed_in_phase": null
+      },
+      "early_failure_detection": "미발생: symbol_first 통과",
+      "node_sets": {
+        "available": true,
+        "completeness": "COMPLETE",
+        "runs": 5,
+        "runs_recorded": 5,
+        "planned_metadata": 3071,
+        "executed_metadata": 3071,
+        "planned_rows": 3071,
+        "planned_unique": 3071,
+        "executed_rows": 3071,
+        "executed_unique": 3071,
+        "missing": 0,
+        "extra": 0,
+        "duplicates": 0,
+        "malformed_executed_rows": 0,
+        "outcomes": {
+          "failed": 7,
+          "passed": 3048,
+          "skipped": 16
+        },
+        "planned_sha": "489a121b441956f6",
+        "metadata_complete": true,
+        "metadata_agrees": true,
+        "set_equal": true,
+        "reason": null
+      },
+      "execution_sets": {
+        "planned_nodes": 3071,
+        "executed_nodes": 3071,
+        "missing_nodes": 0,
+        "reuse_mode": "off",
+        "note": "P·E = 실제 nodeid 집합(실행 전 수집 · 결과 플러그인 · 집합 원문 res.node_sets) · R=∅ (재사용 OFF) · 미완료 실행은 E 미측정"
+      },
+      "reuse_shadow": {
+        "mode": "off",
+        "status": "UNKNOWN",
+        "reusable": null,
+        "counterexamples": null,
+        "reason": "직전 게이트에 완전한 nodeid 결과 집합 없음"
+      },
+      "reused_nodes": 0
+    },
+    {
+      "file": "regression-gate.51b60967d6ab.json",
+      "parse": "OK",
+      "duplicate_json_keys": [],
+      "at_utc": "2026-12-16T14:23:42+00:00",
+      "tree": "51b60967d6abe661e84306c80701ab1e72d41b5b",
+      "status": "syntax_error",
+      "risk_tier": null,
+      "summary": null,
+      "symbol_first": {
+        "available": false,
+        "names": null,
+        "tests": null,
+        "summary": null,
+        "rc": null,
+        "sec": null,
+        "failed_in_phase": null
+      },
+      "early_failure_detection": "UNKNOWN: symbol_first 미기록",
+      "node_sets": {
+        "available": false,
+        "completeness": "UNKNOWN",
+        "reason": "압축 P/E nodeid 원문 없음"
+      },
+      "execution_sets": {
+        "planned_nodes": null,
+        "executed_nodes": null,
+        "missing_nodes": null,
+        "reuse_mode": "off",
+        "note": "P 미측정(영향+나머지 두 단계 계획 수가 모두 있어야 함) · R=∅ (재사용 OFF) · 미완료 실행은 E 미측정"
+      },
+      "reuse_shadow": {
+        "mode": "off",
+        "status": "UNKNOWN",
+        "reusable": null,
+        "counterexamples": null,
+        "reason": "직전 게이트에 완전한 nodeid 결과 집합 없음"
+      },
+      "reused_nodes": 0
+    },
+    {
+      "file": "regression-gate.c7ce0c1c198e.json",
+      "parse": "OK",
+      "duplicate_json_keys": [],
+      "at_utc": "2026-12-16T14:24:32+00:00",
+      "tree": "c7ce0c1c198e08e5df4198f22350996457005785",
+      "status": "preexisting",
+      "risk_tier": "high",
+      "summary": "[영향 시험 먼저] 524 passed, 1 deselected in 716.22s (0:11:56) · 시간 민감 직렬 격리: 1 passed, 140 deselected in 18.18s · 격리 유효성 yes · [나머지 전체] 7 failed, 2520 passed, 16 skipped in 1144.78s (0:19:04) · 시간 민감 직렬 격리: 5 passed, 218 deselected in 119.68s (0:01:59) · 격리 유효성 yes",
+      "symbol_first": {
+        "available": false,
+        "names": null,
+        "tests": null,
+        "summary": null,
+        "rc": null,
+        "sec": null,
+        "failed_in_phase": null
+      },
+      "early_failure_detection": "UNKNOWN: symbol_first 미기록",
+      "node_sets": {
+        "available": true,
+        "completeness": "COMPLETE",
+        "runs": 4,
+        "runs_recorded": 4,
+        "planned_metadata": 3072,
+        "executed_metadata": 3072,
+        "planned_rows": 3072,
+        "planned_unique": 3072,
+        "executed_rows": 3072,
+        "executed_unique": 3072,
+        "missing": 0,
+        "extra": 0,
+        "duplicates": 0,
+        "malformed_executed_rows": 0,
+        "outcomes": {
+          "failed": 7,
+          "passed": 3049,
+          "skipped": 16
+        },
+        "planned_sha": "6965087440e79303",
+        "metadata_complete": true,
+        "metadata_agrees": true,
+        "set_equal": true,
+        "reason": null
+      },
+      "execution_sets": {
+        "planned_nodes": 3072,
+        "executed_nodes": 3072,
+        "missing_nodes": 0,
+        "reuse_mode": "off",
+        "note": "P·E = 실제 nodeid 집합(실행 전 수집 · 결과 플러그인 · 집합 원문 res.node_sets) · R=∅ (재사용 OFF) · 미완료 실행은 E 미측정"
+      },
+      "reuse_shadow": {
+        "mode": "off",
+        "status": "UNKNOWN",
+        "reusable": null,
+        "counterexamples": null,
+        "reason": "직전 게이트에 완전한 nodeid 결과 집합 없음"
+      },
+      "reused_nodes": 0
+    },
+    {
+      "file": "regression-gate.23a777b1e146.json",
+      "parse": "OK",
+      "duplicate_json_keys": [],
+      "at_utc": "2026-12-16T15:07:29+00:00",
+      "tree": "23a777b1e1461cc145d092f8c017f0c430686528",
+      "status": "pass",
+      "risk_tier": "high",
+      "summary": "[영향 시험 먼저] 524 passed, 1 deselected in 726.07s (0:12:06) · 시간 민감 직렬 격리: 1 passed, 140 deselected in 18.67s · 격리 유효성 yes · [나머지 전체] 2527 passed, 16 skipped in 1219.74s (0:20:19) · 시간 민감 직렬 격리: 5 passed, 218 deselected in 120.44s (0:02:00) · 격리 유효성 yes",
+      "symbol_first": {
+        "available": false,
+        "names": null,
+        "tests": null,
+        "summary": null,
+        "rc": null,
+        "sec": null,
+        "failed_in_phase": null
+      },
+      "early_failure_detection": "UNKNOWN: symbol_first 미기록",
+      "node_sets": {
+        "available": true,
+        "completeness": "COMPLETE",
+        "runs": 4,
+        "runs_recorded": 4,
+        "planned_metadata": 3072,
+        "executed_metadata": 3072,
+        "planned_rows": 3072,
+        "planned_unique": 3072,
+        "executed_rows": 3072,
+        "executed_unique": 3072,
+        "missing": 0,
+        "extra": 0,
+        "duplicates": 0,
+        "malformed_executed_rows": 0,
+        "outcomes": {
+          "passed": 3056,
+          "skipped": 16
+        },
+        "planned_sha": "6965087440e79303",
+        "metadata_complete": true,
+        "metadata_agrees": true,
+        "set_equal": true,
+        "reason": null
+      },
+      "execution_sets": {
+        "planned_nodes": 3072,
+        "executed_nodes": 3072,
+        "missing_nodes": 0,
+        "reuse_mode": "off",
+        "note": "P·E = 실제 nodeid 집합(실행 전 수집 · 결과 플러그인 · 집합 원문 res.node_sets) · R=∅ (재사용 OFF) · 미완료 실행은 E 미측정"
+      },
+      "reuse_shadow": {
+        "mode": "off",
+        "status": "UNKNOWN",
+        "reusable": null,
+        "counterexamples": null,
+        "reason": "직전 게이트에 완전한 nodeid 결과 집합 없음"
+      },
+      "reused_nodes": 0
+    },
+    {
+      "file": "regression-gate.b94800859e7e.json",
+      "parse": "OK",
+      "duplicate_json_keys": [],
+      "at_utc": "2026-12-16T15:50:07+00:00",
+      "tree": "b94800859e7e9099fdee30d42d8e3cc22f1d2230",
+      "status": "pass",
+      "risk_tier": "low",
+      "summary": "1 passed in 0.33s",
+      "symbol_first": {
+        "available": false,
+        "names": null,
+        "tests": null,
+        "summary": null,
+        "rc": null,
+        "sec": null,
+        "failed_in_phase": null
+      },
+      "early_failure_detection": "UNKNOWN: symbol_first 미기록",
+      "node_sets": {
+        "available": false,
+        "completeness": "UNKNOWN",
+        "reason": "압축 P/E nodeid 원문 없음"
+      },
+      "execution_sets": {
+        "planned_nodes": null,
+        "executed_nodes": 1,
+        "missing_nodes": null,
+        "reuse_mode": "off",
+        "note": "P 미측정(영향+나머지 두 단계 계획 수가 모두 있어야 함) · R=∅ (재사용 OFF) · 미완료 실행은 E 미측정"
+      },
+      "reuse_shadow": {
+        "mode": "off",
+        "status": "UNKNOWN",
+        "reusable": null,
+        "counterexamples": null,
+        "reason": "직전 게이트에 완전한 nodeid 결과 집합 없음"
+      },
+      "reused_nodes": 0
+    },
+    {
+      "file": "regression-gate.03cdd9479763.json",
+      "parse": "OK",
+      "duplicate_json_keys": [],
+      "at_utc": "2026-12-16T15:51:10+00:00",
+      "tree": "03cdd9479763b60fb8aac5013655dc440db99884",
+      "status": "pass",
+      "risk_tier": "low",
+      "summary": "1 passed in 0.29s",
+      "symbol_first": {
+        "available": false,
+        "names": null,
+        "tests": null,
+        "summary": null,
+        "rc": null,
+        "sec": null,
+        "failed_in_phase": null
+      },
+      "early_failure_detection": "UNKNOWN: symbol_first 미기록",
+      "node_sets": {
+        "available": false,
+        "completeness": "UNKNOWN",
+        "reason": "압축 P/E nodeid 원문 없음"
+      },
+      "execution_sets": {
+        "planned_nodes": null,
+        "executed_nodes": 1,
+        "missing_nodes": null,
+        "reuse_mode": "off",
+        "note": "P 미측정(영향+나머지 두 단계 계획 수가 모두 있어야 함) · R=∅ (재사용 OFF) · 미완료 실행은 E 미측정"
+      },
+      "reuse_shadow": {
+        "mode": "off",
+        "status": "UNKNOWN",
+        "reusable": null,
+        "counterexamples": null,
+        "reason": "직전 게이트에 완전한 nodeid 결과 집합 없음"
+      },
+      "reused_nodes": 0
+    },
+    {
+      "file": "regression-gate.5376b4db021d.json",
+      "parse": "OK",
+      "duplicate_json_keys": [],
+      "at_utc": "2026-12-16T16:16:10+00:00",
+      "tree": "5376b4db021d79960435718936efa6c3b94f3cf6",
+      "status": "pass",
+      "risk_tier": "low",
+      "summary": "1 passed in 12.16s",
+      "symbol_first": {
+        "available": false,
+        "names": null,
+        "tests": null,
+        "summary": null,
+        "rc": null,
+        "sec": null,
+        "failed_in_phase": null
+      },
+      "early_failure_detection": "UNKNOWN: symbol_first 미기록",
+      "node_sets": {
+        "available": false,
+        "completeness": "UNKNOWN",
+        "reason": "압축 P/E nodeid 원문 없음"
+      },
+      "execution_sets": {
+        "planned_nodes": null,
+        "executed_nodes": 1,
+        "missing_nodes": null,
+        "reuse_mode": "off",
+        "note": "P 미측정(영향+나머지 두 단계 계획 수가 모두 있어야 함) · R=∅ (재사용 OFF) · 미완료 실행은 E 미측정"
+      },
+      "reuse_shadow": {
+        "mode": "off",
+        "status": "UNKNOWN",
+        "reusable": null,
+        "counterexamples": null,
+        "reason": "직전 게이트에 완전한 nodeid 결과 집합 없음"
+      },
+      "reused_nodes": 0
+    }
+  ]
+}

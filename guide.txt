@@ -3074,3 +3074,4 @@ scheduler_only goal 33 등록 (PENDING · 수동 호출 X) · 다음 자연 사�
 - 2026-12-17 R375 a3137f0e: 기존 578지점 환경 원장 재사용 · 직접 진입/기존 호출 증거와 전파·문서·시험 참조 후보 분리 · 미증명 385지점 및 시험 없음 237지점의 공통경로 검토 버킷 · 옛 미확인 47과 정정된 현행 기준 불일치를 UNKNOWN으로 보존 · evidence/R375/a3137f0e_env_ledger_20261217.md
 - 2026-12-16 T2 격리 snapshot 시험 보정: fake commit hook이 실제 hook의 PRECOMMIT_PREFLIGHT=1 동작을 따르도록 fixture 수정 · 일반 publish 차단 검증 유지 · PATH에 Git Bash를 둔 통합 계약 736 passed
 - 2026-12-17 T7 VCS 4환경 행렬: git·svn·both·none에서 detect와 7 소비자 실제 실행 28/28 PASS · snapshot fixture에 정본 vcs_capability 모듈 연결 전 FileNotFoundError 재현 · 기존 kit 전파 driver는 메모리 fixture 사전조건 오류로 별도 UNKNOWN · evidence/R375/a56dc4a2_vcs_consumer_matrix_20261217.md
+- 2026-12-17 T8 R824 3단계 계측: 게이트 18개 Python 파싱, zlib/base64 P/E nodeid 집합 직접 대조 · 완전 집합 6회 · reuse OFF 유지, 관측 재사용 0 · symbol-first 89.8초 선행 실패 1회와 최근 소형 게이트 UNKNOWN 분리 · evidence/R375/R824_three_stage_measure_20261217.md
