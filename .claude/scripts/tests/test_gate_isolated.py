@@ -9,6 +9,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import time
 from pathlib import Path
 from tests._gitkit import init_repo  # noqa: E402 — R824 공통 git 저장소(복사) · 12-15 적용 확대
@@ -128,6 +129,7 @@ def test_cli_preflight_uses_staged_hook_before_creating_worktree(tmp_path):
     repo = _repo(tmp_path)
     hook = repo / ".claude" / "hooks" / "pre-commit-full-check.sh"
     hook.parent.mkdir(parents=True)
+    (repo / "plugins").mkdir()
     shutil.copy(ROOT / ".claude" / "hooks" / hook.name, hook)
     code = repo / ".claude" / "scripts" / "lib" / "example.py"
     code.parent.mkdir(parents=True)

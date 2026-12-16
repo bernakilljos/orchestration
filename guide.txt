@@ -3070,3 +3070,5 @@ scheduler_only goal 33 등록 (PENDING · 수동 호출 X) · 다음 자연 사�
 - 2026-12-16 T00 기록 단회 소비: 같은 run_id 는 확인한 편집 상태에 연결해 보존하고 새 편집 증거로 재사용하지 않음 · 소비 재사용 반례 계약시험 통과
 - 2026-12-16 T1 timing 학습 필터: `full_only_failures`가 있어도 요약에 실제 `N passed`/`N failed`가 없으면 학습에서 제외 · incomplete/unverified/skip 반례 수정 전 실패
 - 2026-12-16 T2 회귀 게이트 사전 차단: gate-isolated가 기존 staging_preflight를 격리 worktree 생성 전에 실행해 동반 파일 누락 시 `git add` 경로·누락 절을 출력하고 중단 · `REGRESSION_GATE_NO_PREFLIGHT=1` 유지
+- 2026-12-16 T3 file_audit 정본 DDL 연결: audit_file_write가 state_db.FILE_AUDIT_DDL을 기존 bounded_insert setup/spool 경로에 전달 · 빈 DB·잠금 스풀 재생 시험 수정 전 실패 · 임시 측정 DB는 state_db.init_schema로 초기화 · M=4,N=50 normal/contended 3회 실측 결과 evidence/R375/T3_file_audit_schema_20261216.md
+- 2026-12-16 T2 격리 snapshot 시험 보정: fake commit hook이 실제 hook의 PRECOMMIT_PREFLIGHT=1 동작을 따르도록 fixture 수정 · 일반 publish 차단 검증 유지 · PATH에 Git Bash를 둔 통합 계약 736 passed

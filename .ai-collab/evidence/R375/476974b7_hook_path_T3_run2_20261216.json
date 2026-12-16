@@ -1,0 +1,61 @@
+{
+ "kit": "C:\\pjt\\orch-codex-r375",
+ "at": "2026-12-16T21:20:50",
+ "python": "3.14.2",
+ "results": [
+  {
+   "scenario": "normal",
+   "events": 200,
+   "procs": 4,
+   "per_proc": 50,
+   "wall_sec": 20.92,
+   "hook_rc": {
+    "0": 200
+   },
+   "hook_wall_ms": {
+    "p50": 409.2,
+    "p95": 469.0,
+    "max": 611.6
+   },
+   "rows_before_drain": 200,
+   "file_audit_before_drain": 200,
+   "spool_files_before_drain": 3,
+   "drain": "ing': False, 'events': 0, 'capped': False, 'error': '', 'pending': False}, 'after': {'legacy': False, 'migrating': False, 'events': 0, 'capped': False, 'error': '', 'pending': False}, 'left_sec': 5.0}",
+   "rows_after_drain": 200,
+   "file_audit_after_drain": 200,
+   "spool_files_after_drain": 3,
+   "lost": 0,
+   "files": 4,
+   "order_broken_files": 0,
+   "skip_reasons": {},
+   "note": "hook_wall = tool-dispatch post 전체(모든 처리기·파이썬 기동 포함) · DB 예산 0.5초는 record_edit 안쪽 값"
+  },
+  {
+   "scenario": "contended",
+   "events": 200,
+   "procs": 4,
+   "per_proc": 50,
+   "wall_sec": 27.91,
+   "hook_rc": {
+    "0": 200
+   },
+   "hook_wall_ms": {
+    "p50": 514.7,
+    "p95": 861.1,
+    "max": 955.3
+   },
+   "rows_before_drain": 200,
+   "file_audit_before_drain": 200,
+   "spool_files_before_drain": 3,
+   "drain": "ing': False, 'events': 0, 'capped': False, 'error': '', 'pending': False}, 'after': {'legacy': False, 'migrating': False, 'events': 0, 'capped': False, 'error': '', 'pending': False}, 'left_sec': 5.0}",
+   "rows_after_drain": 200,
+   "file_audit_after_drain": 200,
+   "spool_files_after_drain": 3,
+   "lost": 0,
+   "files": 4,
+   "order_broken_files": 0,
+   "skip_reasons": {},
+   "note": "hook_wall = tool-dispatch post 전체(모든 처리기·파이썬 기동 포함) · DB 예산 0.5초는 record_edit 안쪽 값"
+  }
+ ]
+}

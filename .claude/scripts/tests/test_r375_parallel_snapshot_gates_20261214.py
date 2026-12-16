@@ -26,9 +26,11 @@ _spec.loader.exec_module(gi)
 
 HOOK = """#!/usr/bin/env bash
 cd "${CLAUDE_PROJECT_DIR:-$PWD}" || exit 1
-if git diff --cached --name-only | grep -q '^BAD'; then echo "  - BAD 파일 커밋 금지" >&2; exit 2; fi
-T=$(git write-tree)
-grep -q "\\"tree\\": \\"$T\\"" .claude/state/regression-gate.json 2>/dev/null || { echo "  - 회귀 게이트 기록 없음" >&2; exit 2; }
+if [ "${PRECOMMIT_PREFLIGHT:-0}" != 1 ]; then
+  if git diff --cached --name-only | grep -q '^BAD'; then echo "  - BAD 파일 커밋 금지" >&2; exit 2; fi
+  T=$(git write-tree)
+  grep -q "\\"tree\\": \\"$T\\"" .claude/state/regression-gate.json 2>/dev/null || { echo "  - 회귀 게이트 기록 없음" >&2; exit 2; }
+fi
 exit 0
 """
 

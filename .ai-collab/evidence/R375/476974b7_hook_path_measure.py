@@ -38,7 +38,13 @@ def make_project(tmp: Path) -> Path:
             shutil.copytree(src, proj / sub, ignore=shutil.ignore_patterns("tests", "__pycache__", "*.pyc", "backups"))
     (proj / ".claude" / "state").mkdir(parents=True, exist_ok=True)
     (proj / ".claude" / "logs").mkdir(parents=True, exist_ok=True)
-    sqlite3.connect(proj / ".claude" / "state" / "orca.db").close()     # 빈 DB (훅 setup 이 표를 만든다)
+    env = {**os.environ, "ORCHESTRATION_ROOT": str(proj)}
+    code = "import sys;sys.path.insert(0,sys.argv[1]);import state_db;state_db.init_schema()"
+    r = subprocess.run([sys.executable, "-X", "utf8", "-c", code, str(proj / ".claude" / "scripts" / "lib")],
+                       cwd=str(proj), env=env, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                       timeout=60, creationflags=NOWIN)
+    if r.returncode:
+        raise RuntimeError("임시 계측 DB 정본 schema 초기화 실패: " + (r.stderr or "").strip()[-500:])
     (proj / "work").mkdir()
     return proj
 
