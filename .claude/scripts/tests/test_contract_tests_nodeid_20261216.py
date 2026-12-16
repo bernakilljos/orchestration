@@ -110,3 +110,37 @@ def test_subprocess_xdist_controller_records_results(tmp_path):
     assert len(files) == 1
     doc = json.loads(files[0].read_text(encoding="utf-8"))
     assert len(doc["files"][".claude/scripts/tests/test_contract_tests_guard_20261215.py"]) == 6
+
+
+def test_subprocess_empty_failure_skip_and_background_recording(tmp_path):
+    sid = "t00-outcomes-" + uuid.uuid4().hex
+    env = os.environ.copy()
+    env["CLAUDE_CODE_SESSION_ID"] = sid
+    env.pop("ORCA_BATCH_OUTCOMES", None)
+    env.pop("ORCA_BATCH_PLANNED", None)
+    test_path = ROOT / ".claude/scripts/tests" / f"test_t00_runtime_{uuid.uuid4().hex}.py"
+    test_path.write_text(
+        "def test_pass():\n    assert True\n"
+        "def test_skip():\n    import pytest; pytest.skip('분기 검증')\n"
+        "def test_fail():\n    assert False\n", encoding="utf-8")
+    try:
+        base = [sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider"]
+        empty = subprocess.run(base + ["-k", "__t00_unmatched__", str(test_path)], cwd=ROOT, env=env, capture_output=True, text=True)
+        assert empty.returncode == 5 and "0 selected" in empty.stdout
+        empty_files = list((ROOT / ".claude/state/contract-tests/runs").glob(f"{sid}-*.json"))
+        assert len(empty_files) == 1
+        empty_doc = json.loads(empty_files[0].read_text(encoding="utf-8"))
+        assert empty_doc["planned"] == [] and empty_doc["files"] == {}
+        failed = subprocess.run(base + ["-k", "test_fail or test_pass", str(test_path)], cwd=ROOT, env=env, capture_output=True, text=True)
+        assert failed.returncode == 1 and "1 failed" in failed.stdout and "1 passed" in failed.stdout
+        passed = subprocess.run(base + ["-k", "test_skip or test_pass", str(test_path)], cwd=ROOT, env=env, capture_output=True, text=True)
+        assert passed.returncode == 0 and "1 passed" in passed.stdout and "1 skipped" in passed.stdout
+        files = list((ROOT / ".claude/state/contract-tests/runs").glob(f"{sid}-*.json"))
+        assert len(files) == 3
+        docs = [json.loads(p.read_text(encoding="utf-8")) for p in files]
+        assert any(set(result.values()) == {"passed", "failed"} for doc in docs for result in doc["files"].values())
+        assert any(set(result.values()) == {"passed", "skipped"} for doc in docs for result in doc["files"].values())
+        delayed = list((ROOT / ".claude/state/contract-tests/runs").glob(f"{sid}-*.json"))
+        assert len(delayed) == 3
+    finally:
+        test_path.unlink(missing_ok=True)

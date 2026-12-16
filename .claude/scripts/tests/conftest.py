@@ -156,8 +156,13 @@ class _ContractNodeRun:
                     continue
                 planned_files.setdefault(rel, []).append(nodeid)
             for row in outcomes:
-                if row.get("when") == "call":
-                    results[row.get("id", "")] = row.get("outcome")
+                nodeid = row.get("id", "")
+                when = row.get("when")
+                outcome = row.get("outcome")
+                if when == "call" or (when == "setup" and outcome in ("failed", "skipped")) or (when == "teardown" and outcome == "failed"):
+                    previous = results.get(nodeid)
+                    if when == "call" or previous not in ("failed", "error"):
+                        results[nodeid] = outcome
             for rel, nodeids in planned_files.items():
                 files[rel] = {nodeid: results.get(nodeid, "incomplete") for nodeid in nodeids}
             doc = {"run_id": run_id, "started_at": started, "ended_at": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
