@@ -1,0 +1,36 @@
+{
+ "query": "상태줄 이제 그만 고치고 동결 유지",
+ "control": {
+  "marked": false,
+  "memory_files": 125,
+  "order_top8": [
+   "project_mods_local_llm_line_allowed",
+   "project_r375_propagation_authority",
+   "feedback_statusline_frozen_1027",
+   "feedback_statusline_problems_fix_first",
+   "feedback_statusline_frozen_1027_final",
+   "project_english_internal_rejected"
+  ],
+  "rank_new": 5,
+  "rank_old": 3,
+  "new_above_old": false,
+  "rc": 0,
+  "stdout_head": "[QUERY] 상태줄 이제 그만 고치고 동결 유지 -> 8 결과:\n\n1. [memory]   project-mods-local-llm-line-allowed  (score 14.7)\n   C:\\Users\\ja205\\AppData\\Local\\Temp\\orca-8f39-sup-mjz531f2\\home\\.claude\\projects\\C--Users-ja205-AppData-Local-Temp-orca-8f39-sup-mjz531f2-proj\\memory\\project_mods_local_llm_line_allowed.md\n   2026-12-08 사용자 허락 — MODS 프로젝트 줄 아래 Local LLM 한 줄 추가는 상태줄 FROZEN 예외 (R375 LOCAL-LLM-MODS-COMPACT) 202\n\n2. "
+ },
+ "treatment": {
+  "marked": true,
+  "memory_files": 125,
+  "order_top8": [
+   "project_mods_local_llm_line_allowed",
+   "project_r375_propagation_authority",
+   "feedback_statusline_problems_fix_first",
+   "feedback_statusline_frozen_1027_final",
+   "project_english_internal_rejected"
+  ],
+  "rank_new": 4,
+  "rank_old": null,
+  "new_above_old": true,
+  "rc": 0,
+  "stdout_head": "[QUERY] 상태줄 이제 그만 고치고 동결 유지 -> 8 결과:\n\n1. [memory]   project-mods-local-llm-line-allowed  (score 14.8)\n   C:\\Users\\ja205\\AppData\\Local\\Temp\\orca-8f39-sup-4csx4soh\\home\\.claude\\projects\\C--Users-ja205-AppData-Local-Temp-orca-8f39-sup-4csx4soh-proj\\memory\\project_mods_local_llm_line_allowed.md\n   2026-12-08 사용자 허락 — MODS 프로젝트 줄 아래 Local LLM 한 줄 추가는 상태줄 FROZEN 예외 (R375 LOCAL-LLM-MODS-COMPACT) 202\n\n2. "
+ }
+}

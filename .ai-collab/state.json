@@ -4307,8 +4307,8 @@
       },
       "독립holdout_최신성_RSS토큰": {
         "state": "pending",
-        "evidence": "",
-        "at": "2026-12-13T14:31:10+00:00"
+        "evidence": "판정 요청(부분) · evidence/R375/8f39808f_recency_supersession_20261216.md: 재색인 뒤 같은 12문항 top1 6→11·top5 7→12·색인 누락 5→0(분리 집계) · cold/warm·RSS 원본 · 최신성 h06 = 대체 표식(superseded_by) 데이터 누락 — 격리 실험 대조군 새5/옛3 재현 · 실험군 새4/옛 상위 밖(8f39808f_supersession_20261216.json · 운영 기억 변경 없음) · 토큰 UNKNOWN(토크나이저 접근 불가 · 문자 수 대",
+        "at": "2026-12-16T02:33:37+00:00"
       }
     },
     "6f0ad2d3c802cb9a": {
