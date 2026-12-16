@@ -46,6 +46,17 @@ def _run(args: List[str], cwd: str, timeout: Optional[float] = None, meta: Optio
     return None
 
 
+def _marker_present(p: Path) -> bool:
+    """R375 6f0ad2d3 (공식 pathlib 3.14 «Querying file type and status»: exists() 등은 OSError 를 False 로 처리 · 3.14.2 실측):
+    존재 확인을 os.stat 으로 직접 — 없음(FileNotFoundError·NotADirectoryError)만 False · 권한 거부·그 밖의 OS 오류는 그대로 올려
+    호출부가 «미관측» 으로 기록 (부재로 단정하지 않음)."""
+    try:
+        os.stat(p)
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    return True
+
+
 def detect(path) -> Dict:
     """path 에서 위로 올라가며 표식을 찾는다 — 종류별 가장 가까운 루트 · 도구 실행 가능 여부 · 근거."""
     p = Path(path)
@@ -60,16 +71,16 @@ def detect(path) -> Dict:
     except OSError as e:
         out["reasons"].append("경로 확인 실패: %s" % e.__class__.__name__)
         return out
-    denied = False
+    unobserved: List[str] = []                     # 6f0ad2d3: 권한 거부·OS 오류로 못 본 표식 (발견과 함께 보존)
     while True:
         for mark, kind, _tool in MARKERS:
             if kind in out["roots"]:
                 continue
             try:
-                if (cur / mark).exists():          # .git 은 폴더(일반)·파일(worktree·submodule) 둘 다
+                if _marker_present(cur / mark):    # .git 은 폴더(일반)·파일(worktree·submodule) 둘 다
                     out["roots"][kind] = str(cur)
-            except PermissionError:
-                denied = True
+            except OSError as e:                   # 종전 exists()+except PermissionError = 3.14 에서 실행 안 되는 분기 → none 오판
+                unobserved.append("%s (%s)" % (cur / mark, e.__class__.__name__))
         if cur.parent == cur:
             break
         cur = cur.parent
@@ -84,16 +95,21 @@ def detect(path) -> Dict:
             if not ok:
                 out["reasons"].append("%s 표식은 있으나 도구 %s" % (kind, "실행 실패" if exe else "없음"))
     kinds = [k for _m, k, _t in MARKERS if k in out["roots"]]
+    if unobserved:
+        out["unobserved"] = unobserved[:20]
     if kinds:
         out["kind"] = "+".join(kinds)
-        mis = _setting_mismatch(kinds, out.get("caps", {}))
-        if mis:
-            out["setting_mismatch"] = mis
-    elif denied:
+        if unobserved:
+            out["reasons"].append("일부 미관측 — 권한 거부 등으로 못 본 표식 %d개 (발견한 종류 외 형상관리 여부 미확인)" % len(unobserved))
+    elif unobserved:
         out["kind"] = "unknown"
         out["reasons"].append("상위 폴더 권한 거부 — 형상관리 여부 미확인")
     else:
         out["kind"] = "none"
+    # 6f0ad2d3: 사용자 기대 설정 검사를 none·unknown 에도 (종전 = 표식이 하나라도 있을 때만 호출)
+    mis = _setting_mismatch(kinds, out.get("caps", {}), bool(unobserved))
+    if mis:
+        out["setting_mismatch"] = mis
     return out
 
 
@@ -120,17 +136,21 @@ def _cap(kind: str, exe: Optional[str], ok: bool, meta: Dict) -> Dict:
         state, why = "available", "도구 실행 확인(--version)"
     denied = kind in _csv_env("ORCH_VCS_DENY")
     return {"state": state, "reason": why, "observed_at": _now(), "local_read": state,
+            # 6f0ad2d3 (46d2b9f6 subprocess·git-status 원문 대조): local_read 는 도구 실행 가능(--version)까지만 — 저장소 실제 조회는
+            #   changes()·wc_identity()·svn_modified() 가 따로 하고 실패 = None(UNKNOWN) · 이 값을 «조회 성공» 으로 쓰지 않음
+            "local_read_basis": "도구 실행 확인(--version)만 · 저장소 실제 조회 아님",
             "remote_write": {"state": "unknown", "reason": "미관측 — 원격 쓰기·권한은 이 탐지에서 시도·조회하지 않음"},
             "user_allowed": {"state": "denied" if denied else "allowed",
                              "reason": "ORCH_VCS_DENY 설정" if denied else "설정 없음 = 기본 허용"}}
 
 
-def _setting_mismatch(kinds: List[str], caps: Dict) -> List[str]:
-    """사용자 명시 설정 ORCH_VCS_EXPECT(쉼표 목록: 이 경로에 있어야 할 형상관리)와 실제 capability 대조 → 불일치 이유 목록."""
+def _setting_mismatch(kinds: List[str], caps: Dict, unobserved: bool = False) -> List[str]:
+    """사용자 명시 설정 ORCH_VCS_EXPECT(쉼표 목록: 이 경로에 있어야 할 형상관리)와 실제 capability 대조 → 불일치 이유 목록.
+    unobserved = 권한 거부 등으로 못 본 표식이 있음 → 기대한 종류를 못 찾아도 «표식 없음» 이 아니라 «미관측» (6f0ad2d3)."""
     out = []
     for k in _csv_env("ORCH_VCS_EXPECT"):
         if k not in kinds:
-            out.append("%s 기대(설정) — 표식 없음" % k)
+            out.append("%s 기대(설정) — %s" % (k, "미관측(권한 거부 · 부재 단정 X)" if unobserved else "표식 없음"))
         elif (caps.get(k) or {}).get("state") not in ("available", "degraded"):
             out.append("%s 기대(설정) — %s" % (k, (caps.get(k) or {}).get("reason", "상태 미확인")))
     for k in kinds:

@@ -302,3 +302,30 @@ def test_r824_phase_sec_recorded_and_missing_is_none(tmp_path, monkeypatch):
     assert es["phase_sec"] == {"targeted": 12.5, "rest": 7.0}
     base2 = dict(base); base2.pop("rest_phase")
     assert iv.regression_stages(tmp_path, base2)[-1]["execution_sets"]["phase_sec"]["rest"] is None
+
+
+def test_r824_planned_count_from_xdist_or_summary():
+    """R824 7ae0c284: 실행 1회분 P — xdist «N workers [M items]» 우선(실행 전) · 없으면 요약 결과 합(deselected 제외 · 사후) · 둘 다 없으면 None."""
+    assert iv._planned_count("created: 2/2 workers\n2 workers [9 items]\n.........\n9 passed in 1.0s") == {
+        "count": 9, "source": "xdist_items(실행 전)"}
+    assert iv._planned_count("..\n2 passed, 1 skipped, 162 deselected in 4.1s") == {"count": 3, "source": "summary(사후)"}
+    assert iv._planned_count("") is None
+
+
+def test_r824_planned_nodes_and_missing(tmp_path, monkeypatch):
+    """R824 7ae0c284: P = 영향+나머지 실행별 계획 합 · E 보다 크면 누락(missing) · 한 실행이라도 미측정·나머지 단계 없음 = None."""
+    monkeypatch.setattr(iv, "_stage_rules", lambda: {"order": []})
+    x = {"count": 3, "source": "xdist_items(실행 전)"}
+    base = {"status": "pass", "full": "전체", "tests": [], "tree": "ab" * 20, "new_failures": [], "perf": {},
+            "summary": "[영향 시험 먼저] 3 passed in 1s · [나머지 전체] 2 passed in 1s",
+            "targeted_first": {"tests": 1, "sec": 1.0, "full_run": "나머지 실행", "planned": [x]},
+            "rest_phase": {"sec": 1.0, "rc": 0, "planned": [{"count": 2, "source": "summary(사후)"}]}}
+    es = iv.regression_stages(tmp_path, base)[-1]["execution_sets"]
+    assert (es["planned_nodes"], es["executed_nodes"], es["missing_nodes"]) == (5, 5, 0)
+    short = dict(base, rest_phase={"sec": 1.0, "rc": 0, "planned": [{"count": 4, "source": "xdist_items(실행 전)"}]})
+    assert iv.regression_stages(tmp_path, short)[-1]["execution_sets"]["missing_nodes"] == 2   # 계획 7 · 실행 5 = 누락 2
+    unk = dict(base, rest_phase={"sec": 1.0, "rc": 0, "planned": [{"count": 2, "source": "summary(사후)"}, None]})
+    assert iv.regression_stages(tmp_path, unk)[-1]["execution_sets"]["planned_nodes"] is None
+    no_rest = dict(base); no_rest.pop("rest_phase")
+    es2 = iv.regression_stages(tmp_path, no_rest)[-1]["execution_sets"]
+    assert es2["planned_nodes"] is None and es2["missing_nodes"] is None

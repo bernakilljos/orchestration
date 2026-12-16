@@ -369,6 +369,7 @@ def test_6f0a_capability_state_axes_and_setting_mismatch(tmp_path, monkeypatch):
     d = vc.detect(tmp_path / "repo")
     c = d["caps"]["git"]
     assert c["state"] == "available" and c["local_read"] == "available" and d["observed_at"] and c["observed_at"]
+    assert "저장소 실제 조회 아님" in c["local_read_basis"]                     # 6f0ad2d3: 도구 실행 ≠ 실제 조회
     assert c["remote_write"]["state"] == "unknown" and c["user_allowed"]["state"] == "allowed"
     assert "setting_mismatch" not in d
     # degraded: 첫 실행 시간 초과 → 재시도 성공
@@ -395,3 +396,45 @@ def test_6f0a_capability_state_axes_and_setting_mismatch(tmp_path, monkeypatch):
     d = vc.detect(tmp_path / "repo")
     assert d["kind"] == "git" and d["caps"]["git"]["state"] == "unavailable"
     assert any("git 기대" in m and "도구 없음" in m for m in d["setting_mismatch"])
+
+
+def _deny_marker(monkeypatch, under: Path, marks=(".git", ".svn")):
+    """under 아래(포함)의 표식 조회만 권한 거부 — Python 3.14 Path.exists()=os.path.exists 는 이 오류를 False 로 삼킨다 (실측 3.14.2)."""
+    real = vc.os.stat
+    base = str(under.resolve()).lower()
+
+    def fake(p, *a, **k):
+        s = str(p)
+        if s.lower().startswith(base) and Path(s).name in marks:
+            raise PermissionError(13, "denied", s)
+        return real(p, *a, **k)
+    monkeypatch.setattr(vc.os, "stat", fake)
+
+
+def test_6f0a_permission_denied_marker_is_unknown_not_none(tmp_path, monkeypatch):
+    """R375 6f0ad2d3 (46d2b9f6 공식 pathlib 3.14): 표식 조회 권한 거부 = 미관측(unknown) — 종전 exists() 가 False 로 삼켜 none 오판."""
+    for v in ("ORCH_VCS_EXPECT", "ORCH_VCS_DENY"):
+        monkeypatch.delenv(v, raising=False)
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    if vc.detect(plain)["kind"] != "none":
+        pytest.skip("임시 폴더 상위가 형상관리 안")
+    _deny_marker(monkeypatch, tmp_path)
+    d = vc.detect(plain)
+    assert d["kind"] == "unknown" and any("권한 거부" in r for r in d["reasons"]) and d["unobserved"]
+    monkeypatch.setenv("ORCH_VCS_EXPECT", "git")              # 기대 설정도 미관측을 «표식 없음» 으로 단정하지 않음
+    d = vc.detect(plain)
+    assert d["setting_mismatch"] == ["git 기대(설정) — 미관측(권한 거부 · 부재 단정 X)"]
+    monkeypatch.undo()
+    monkeypatch.setenv("ORCH_VCS_EXPECT", "git")              # 권한 문제 없는 진짜 없음 = 표식 없음
+    assert vc.detect(plain)["setting_mismatch"] == ["git 기대(설정) — 표식 없음"]
+
+
+def test_6f0a_found_provider_keeps_unobserved_scope(tmp_path, monkeypatch):
+    """R375 6f0ad2d3: 발견한 git 과 권한 거부로 못 본 상위 범위를 함께 보존 (발견 = 전체 탐색 완료 아님)."""
+    for v in ("ORCH_VCS_EXPECT", "ORCH_VCS_DENY"):
+        monkeypatch.delenv(v, raising=False)
+    _git(tmp_path / "repo")
+    _deny_marker(monkeypatch, tmp_path, marks=(".svn",))
+    d = vc.detect(tmp_path / "repo")
+    assert d["kind"] == "git" and d["unobserved"] and any("일부 미관측" in r for r in d["reasons"])

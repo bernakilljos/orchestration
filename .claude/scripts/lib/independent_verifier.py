@@ -2606,14 +2606,18 @@ def _pytest_failures(cwd: Path, tests: List[str], timeout: int, nopyc: bool = Fa
     import time as _t
     timing = _timing_candidates(cwd, tests)
     if not timing:
-        return _pytest_run(cwd, tests, timeout, nopyc)
+        r0 = _pytest_run(cwd, tests, timeout, nopyc)
+        _LAST_GATE_WORKERS["phase_planned"] = [_LAST_GATE_WORKERS.get("last_planned")]   # R824 7ae0c284: 실행 1회분 P
+        return r0
     deadline = _t.monotonic() + timeout             # R824 12-14 보완: 두 단계·예약 대기를 포함한 단일 마감 (총 예산 초과 실행 X)
     learned = [t for t in timing if "::" in t]
     extra = {"ORCA_GATE_TIMING_TESTS": json.dumps(learned, ensure_ascii=False)}
     f1, s1, rc1 = _pytest_run(cwd, tests, timeout, nopyc, mark=f"not {TIMING_MARK}", extra_env=extra, deadline=deadline)
+    runs_planned = [_LAST_GATE_WORKERS.get("last_planned")]
     if deadline - _t.monotonic() <= 0:
         # 예산 소진 — 시간 민감 단계는 실행하지 않고 실행 오류(3)로 보고 (통과·생략으로 숨기지 않음)
         f2, s2, rc2 = set(), "[regression-gate] 실행 안 함 — 총 시간 예산 소진 (시간 민감 직렬 단계 미실행)", 3
+        runs_planned.append(None)                   # 직렬 단계 미실행 = 그 몫 P 미측정
         iso = {"valid": "UNKNOWN", "why": "단계 미실행"}
     else:
         iso0 = _isolation_probe()
@@ -2621,6 +2625,9 @@ def _pytest_failures(cwd: Path, tests: List[str], timeout: int, nopyc: bool = Fa
         tfiles = sorted({t.split("::")[0] for t in timing if (Path(cwd) / t.split("::")[0]).is_file()})
         f2, s2, rc2 = _pytest_run(cwd, tfiles or tests, None, nopyc, mark=TIMING_MARK, extra_env=extra, serial=True, deadline=deadline)
         iso = _isolation_verdict(cwd, iso0, _isolation_probe())
+        runs_planned.append(_LAST_GATE_WORKERS.get("last_planned"))
+    # R824 7ae0c284: 병렬(-m 'not timing') + 직렬(-m timing) 은 서로 겹치지 않는 선택 → 실행별 P 를 그대로 나열 (합산은 소비자)
+    _LAST_GATE_WORKERS["phase_planned"] = runs_planned
     _LAST_GATE_WORKERS["timing_isolated"] = {"candidates": len(timing), "summary": s2, "rc": rc2, "isolation": iso,
                                              "learn": dict(TIMING_LEARN_LAST)}
     # 종료 코드 합치기: 5(수집 0) 는 그 단계에 해당 시험이 없다는 뜻 — 두 단계 모두 5 면 5
@@ -2639,7 +2646,8 @@ def _targeted_then_full(cwd: Path, narrow: List[str], tests: List[str], timeout:
     deadline = _t.monotonic() + timeout
     t0 = _t.monotonic()
     f1, s1, rc1 = _pytest_failures(cwd, narrow, timeout)
-    info = {"tests": len(narrow), "summary": s1, "rc": rc1, "sec": round(_t.monotonic() - t0, 1)}
+    info = {"tests": len(narrow), "summary": s1, "rc": rc1, "sec": round(_t.monotonic() - t0, 1),
+            "planned": list(_LAST_GATE_WORKERS.get("phase_planned") or [None])}   # R824 7ae0c284: 실행별 P
     res["targeted_first"] = info
     if rc1 == 1 and f1:
         info["full_run"] = "생략 — 영향 시험 실패 (전체 회귀 예약 안 함)"
@@ -2655,7 +2663,8 @@ def _targeted_then_full(cwd: Path, narrow: List[str], tests: List[str], timeout:
     f2, s2, rc2 = _pytest_failures(cwd, list(tests) + ["--ignore=" + t for t in narrow], left)
     info["full_run"] = "나머지 실행"
     # R824 7ae0c284: 단계별 monotonic 시간 — 나머지 단계도 영향 단계와 같은 형식으로 기록 (종전 = 영향 단계만 sec)
-    res["rest_phase"] = {"summary": s2, "rc": rc2, "sec": round(_t.monotonic() - t1, 1)}
+    res["rest_phase"] = {"summary": s2, "rc": rc2, "sec": round(_t.monotonic() - t1, 1),
+                         "planned": list(_LAST_GATE_WORKERS.get("phase_planned") or [None])}
     rcs = [r for r in (rc1, rc2) if r != 5]
     rc = 5 if not rcs else (max(rcs) if any(r not in (0, 1) for r in rcs) else (1 if 1 in rcs else 0))
     return f1 | f2, f"[영향 시험 먼저] {s1} · [나머지 전체] {s2}", rc
@@ -2698,6 +2707,7 @@ def _pytest_run(cwd: Path, tests: List[str], timeout: Optional[int], nopyc: bool
     """(실패 nodeid 집합, 요약 줄, 종료 코드) — 시험 파일만 넘긴다. 0 통과 · 1 실패 · 5 수집 0 · 그 외 실행 오류.
     nopyc=True (R314): 바이트코드 캐시를 쓰지도 읽지도 않음 — 같은 초·같은 크기로 고친 시험을 옛 .pyc 로 판정하지 않게
     (반례 재실행·해결 시험처럼 '지금 실행한 결과' 만 증거로 인정하는 호출 · real_repair_chain._nopyc_env 와 같은 방식)."""
+    _LAST_GATE_WORKERS["last_planned"] = None        # R824 7ae0c284: 이번 실행 계획 수 — 실행 전 반환 경로에서 이전 값이 남지 않게
     env = {**os.environ, "PYTHONUTF8": "1", **(extra_env or {})}
     if nopyc:
         # R334: 종전 '쓰기 금지 + 매번 빈 폴더' (임시 폴더 잔여 0) 대신 대상 사본만 지우는 공유 캐시
@@ -2742,7 +2752,21 @@ def _pytest_run(cwd: Path, tests: List[str], timeout: Optional[int], nopyc: bool
     #   확인할 수 없었다 (미측정 ≠ 정상 · -rs 요약 «SKIPPED [n] 파일:줄: 사유»)
     _LAST_GATE_WORKERS["skipped"] = [{"n": int(m.group(1)), "where": m.group(2).replace("\\", "/"), "reason": m.group(3)[:200]}
                                      for m in re.finditer(r"^SKIPPED \[(\d+)\] (\S+?:\d+): (.*)$", out, re.M)][:100]
+    _LAST_GATE_WORKERS["last_planned"] = _planned_count(out)
     return fails, pytest_summary_line(out), r.returncode
+
+
+def _planned_count(out: str) -> Optional[Dict[str, Any]]:
+    """R824 7ae0c284 계획 집합 P (이번 실행 1회분): xdist 가 실행 전에 확정해 찍는 «N workers [M items]» (선택 필터 적용 뒤) = 계획 ·
+    xdist 없는 실행은 그 줄이 없어 요약의 결과 수 합(선택 제외 deselected 빼고) = 사후 값으로 출처를 밝힌다 · 둘 다 없으면 None (미측정)."""
+    m = re.search(r"^\d+ workers? \[(\d+) items?\]", out or "", re.M)
+    if m:
+        return {"count": int(m.group(1)), "source": "xdist_items(실행 전)"}
+    line = pytest_summary_line(out or "")
+    got = re.findall(r"(\d+) (passed|failed|errors?|skipped|xfailed|xpassed)\b", line)
+    if not got:
+        return None
+    return {"count": sum(int(n) for n, _k in got), "source": "summary(사후)"}
 
 def code_fingerprint(cwd: Path) -> str:
     """스테이징(index)된 코드 파일만의 지문 — 문서(CLAUDE.md AUTO-STATS·guide.txt)만 더 stage 해도 그대로다.
@@ -3165,13 +3189,22 @@ def regression_stages(cwd: Path, res: Dict[str, Any]) -> List[Dict[str, Any]]:
     summ = str(res.get("summary") or "")
     nodes = sum(int(n) for n, _k in re.findall(r"(\d+) (passed|failed|errors?|skipped|xfailed|xpassed)\b", summ))
     tf = res.get("targeted_first") if isinstance(res.get("targeted_first"), dict) else {}
-    out[-1]["execution_sets"] = {"planned_nodes": None, "executed_nodes": nodes if (complete and nodes) else None,
+    rp = res.get("rest_phase") if isinstance(res.get("rest_phase"), dict) else {}
+    # R824 7ae0c284: P = 영향+나머지 단계의 실행별 계획 수 합 — 한 실행이라도 미측정이거나 나머지 단계를 안 돌았으면(전체 범위 P 아님) None
+    runs = list(tf.get("planned") or []) + list(rp.get("planned") or []) if (tf and rp) else []
+    planned = sum(r["count"] for r in runs) if runs and all(isinstance(r, dict) for r in runs) else None
+    executed = nodes if (complete and nodes) else None
+    out[-1]["execution_sets"] = {"planned_nodes": planned, "executed_nodes": executed,
+                                 "planned_source": sorted({r["source"] for r in runs if isinstance(r, dict)}) or None,
+                                 # 계획보다 적게 실행 = 누락 반례 (둘 다 측정됐을 때만 · 아니면 None)
+                                 "missing_nodes": (planned - executed) if (planned is not None and executed is not None) else None,
                                  "reused_nodes": 0, "reuse_mode": "off",
                                  "phases": ["targeted", "rest"] if tf.get("full_run") == "나머지 실행" else (["targeted"] if tf else ["single"]),
                                  # R824 7ae0c284: 단계별 monotonic 시간(초) — 기록 없는 단계는 None (미측정 ≠ 0)
                                  "phase_sec": {"targeted": tf.get("sec"),
                                                "rest": (res.get("rest_phase") or {}).get("sec") if isinstance(res.get("rest_phase"), dict) else None},
-                                 "note": "P 미측정(수집 집합 기록 없음) · R=∅ (재사용 OFF) · 미완료 실행은 E 미측정"}
+                                 "note": ("P = 실행별 계획 수 합(xdist 실행 전 확정 · 직렬은 사후 요약)" if planned is not None
+                                          else "P 미측정(영향+나머지 두 단계 계획 수가 모두 있어야 함)") + " · R=∅ (재사용 OFF) · 미완료 실행은 E 미측정"}
     return out
 
 
