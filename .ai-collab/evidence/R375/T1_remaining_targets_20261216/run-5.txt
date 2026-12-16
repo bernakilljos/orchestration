@@ -1,0 +1,16 @@
+run=5/5
+started_utc=2026-12-16T11:28:48.464937+00:00
+ended_utc=2026-12-16T11:29:06.207909+00:00
+exit=0
+command=['C:\\Users\\ja205\\AppData\\Local\\Programs\\Python\\Python314\\python.exe', '-X', 'utf8', '-m', 'pytest', '-q', '-p', 'no:randomly', '-p', 'no:cacheprovider', '-n', '5', '--dist', 'loadfile', '.claude/scripts/tests/test_render_motion_r375.py', '.claude/scripts/tests/test_ab_compare_r375.py::test_run_once_measures_tree', '.claude/scripts/tests/test_phase17_ops_fixes.py::test_r363_stop_dispatcher_blocks_runs_async_and_kills_timeout', '.claude/scripts/tests/test_r375_791c_circuit_concurrency_20261214.py', '.claude/scripts/tests/test_cli_sentinel_r375_20261213.py']
+
+============================= test session starts =============================
+platform win32 -- Python 3.14.2, pytest-9.1.1, pluggy-1.6.0
+rootdir: C:\pjt\orch-codex-r375\.claude\scripts
+configfile: pytest.ini
+plugins: cov-7.1.0, anyio-4.16.0, langsmith-0.7.26, platformdirs-4.13.0, mock-3.16.0, xdist-3.8.0
+created: 5/5 workers
+5 workers [46 items]
+
+..............................................                           [100%]
+============================= 46 passed in 15.75s =============================

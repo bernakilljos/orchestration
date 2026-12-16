@@ -871,6 +871,7 @@ def _gate_history_append(cwd: Path, res: Dict[str, Any]) -> None:
     m = ms[0] if all(ms) else None
     md = res.get("memory_during") or {}
     row = {"at": res.get("at"), "tree": res.get("tree"), "status": res.get("status"), "full": bool(res.get("full")),
+           "summary": summ,
            "passed": sum(int(x.group(1)) for x in ms) if m else None,
            "sec": round(sum(float(x.group(2)) for x in ms), 2) if m else None,
            # 모든 pytest 실행(시간 민감 직렬 포함)의 합 — 재산정은 이 값(실제 시험 시간)으로 · 단계 수 함께
@@ -2570,6 +2571,9 @@ def timing_sensitive_tests(cwd: Path) -> List[str]:
     def _add(row, src: str) -> None:
         if not isinstance(row, dict):
             return
+        summary = row.get("summary")
+        if not isinstance(summary, str) or not re.search(r"\b\d+\s+(?:passed|failed)\b", summary, re.I):
+            return                              # 실제 시험 건수가 요약에 있는 회차만 학습 (skip·incomplete·unverified 는 제외)
         if (row.get("run") or {}).get("in_pytest") and not os.environ.get("PYTEST_CURRENT_TEST"):
             return                        # 시험 안에서 돈 게이트의 행 = 실제 게이트 학습에서 제외 (bd1da889 · 출처 기록이 있는 행만 직접 판정)
         fo = row.get("full_only_failures") if "full_only_failures" in row else row.get("full_only")
