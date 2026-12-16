@@ -1,0 +1,355 @@
+diff --git a/.claude/scripts/lib/independent_verifier.py b/.claude/scripts/lib/independent_verifier.py
+index 8521b347..6d030965 100644
+--- a/.claude/scripts/lib/independent_verifier.py
++++ b/.claude/scripts/lib/independent_verifier.py
+@@ -2684,6 +2684,54 @@ def _pytest_failures(cwd: Path, tests: List[str], timeout: int, nopyc: bool = Fa
+     return f1 | f2, summary, rc
+ 
+ 
++def changed_symbols(cwd: Path) -> List[str]:
++    """12-16 (게이트 ea003032: 시그니처를 바꾼 _gate_env_fp 를 1인자 lambda 로 교체하던 기존 시험이 영향 단계 18분 뒤에야 실패):
++    스테이징된 파이썬 코드(시험 제외)에서 HEAD 대비 정의가 바뀐·생긴·없어진 함수·클래스 이름 (AST · 본문 비교) ·
++    짧은 이름(4자 미만)·dunder 제외 · 읽기·해석 실패 파일은 건너뜀 (그 파일은 종전 영향 단계가 그대로 다룬다)."""
++    import ast
++    names: set = set()
++    staged = [x.strip() for x in (_run_git_in(cwd, ["diff", "--cached", "--name-only", "--diff-filter=AMD"]) or "").splitlines()]
++    for rel in staged:
++        if not rel.endswith(".py") or re.search(r"(^|/)test_[^/]*\.py$", rel):
++            continue
++
++        def _defs(spec):
++            src = _run_git_in(cwd, ["show", spec])
++            if src is None:
++                return {}
++            try:
++                tree = ast.parse(src)
++            except (SyntaxError, ValueError):
++                return None
++            out = {}
++            for n in ast.walk(tree):
++                if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
++                    out.setdefault(n.name, []).append(ast.dump(n, include_attributes=False))
++            return out
++        old, new = _defs("HEAD:" + rel), _defs(":" + rel)
++        if old is None or new is None:
++            continue
++        for k in set(old) | set(new):
++            if old.get(k) != new.get(k) and len(k) >= 4 and not k.startswith("__"):
++                names.add(k)
++    return sorted(names)
++
++
++def symbol_first_tests(cwd: Path, names: List[str], narrow: List[str]) -> List[str]:
++    """바뀐 이름을 본문에 직접 쓰는 영향 시험 파일 (단어 경계) · 영향 시험의 절반 이상이면 [] (먼저 돌리는 이득 없음)."""
++    if not names or not narrow:
++        return []
++    rx = re.compile(r"(?<![\w])(" + "|".join(re.escape(n) for n in names) + r")(?![\w])")
++    hit = []
++    for t in narrow:
++        try:
++            if rx.search((Path(cwd) / t).read_text(encoding="utf-8", errors="replace")):
++                hit.append(t)
++        except OSError:
++            continue
++    return hit if 2 * len(hit) < len(narrow) else []
++
++
+ def _targeted_then_full(cwd: Path, narrow: List[str], tests: List[str], timeout: int, res: Dict[str, Any]):
+     """12-15 b075cb07-5 (게이트 A 6실패: 영향 시험만 먼저 돌렸으면 25분 전체 회귀 전에 잡혔다):
+     전체 회귀가 필요할 때 ① 영향 시험(변경 시험·호출 추적 · impact_selection why)을 **같은 격리 사본·같은 환경**에서 먼저 →
+@@ -2691,17 +2739,41 @@ def _targeted_then_full(cwd: Path, narrow: List[str], tests: List[str], timeout:
+     전체 회귀를 대체하지 않는다 — ①+② 합집합 = 종전 전체 범위. 단일 마감 시간."""
+     import time as _t
+     deadline = _t.monotonic() + timeout
++    narrow_all = list(narrow)
++    _nodes0: List[Optional[Dict[str, Any]]] = []
++    s0_txt = ""
++    # 12-16 «바뀐 함수 직접 시험 먼저» (R824 3단계 동적 영향 선택의 실행 경로): 영향 시험 중 바뀐 정의 이름을 직접 쓰는 파일만 먼저 ·
++    #   실패 = 즉시 판정(영향·나머지 생략) · 통과 = 그 파일은 영향 단계에서 빼고 나머지 단계 --ignore 에 포함 (두 번 X · 합집합 그대로)
++    if os.environ.get("REGRESSION_GATE_NO_SYMBOL_FIRST") != "1":
++        try:
++            _names = changed_symbols(cwd)
++            first = symbol_first_tests(cwd, _names, narrow)
++        except Exception:  # noqa: BLE001 — 선택 실패 = 이 단계 생략 (종전 순서 그대로)
++            _names, first = [], []
++        if first:
++            tz = _t.monotonic()
++            f0, s0, rc0 = _pytest_failures(cwd, first, timeout)
++            res["symbol_first"] = {"names": _names[:30], "tests": first, "summary": s0, "rc": rc0, "sec": round(_t.monotonic() - tz, 1)}
++            _nodes0 = list(_LAST_GATE_WORKERS.get("phase_nodes") or [None])
++            s0_txt = "[바뀐 함수 시험 먼저] " + s0 + " · "
++            if rc0 == 1 and f0:
++                res["node_sets"] = {**node_sets_summary(_nodes0), "scope": "symbol_only"}
++                res["targeted_first"] = {"tests": len(narrow), "full_run": "생략 — 바뀐 함수 시험 실패", "sec": None}
++                return f0, s0_txt + "영향·전체 회귀 생략", 1
++            if rc0 not in (0, 1, 5):
++                return f0, s0_txt.rstrip(" ·"), rc0
++            narrow = [t for t in narrow if t not in first]
+     t0 = _t.monotonic()
+-    f1, s1, rc1 = _pytest_failures(cwd, narrow, timeout)
++    f1, s1, rc1 = _pytest_failures(cwd, narrow, timeout) if narrow else (set(), "영향 시험 모두 앞 단계에서 실행", 5)
+     info = {"tests": len(narrow), "summary": s1, "rc": rc1, "sec": round(_t.monotonic() - t0, 1),
+             "planned": list(_LAST_GATE_WORKERS.get("phase_planned") or [None])}   # R824 7ae0c284: 실행별 P
+-    _nodes1 = list(_LAST_GATE_WORKERS.get("phase_nodes") or [None])
++    _nodes1 = _nodes0 + (list(_LAST_GATE_WORKERS.get("phase_nodes") or [None]) if narrow else [])
+     res["targeted_first"] = info
+     if rc1 == 1 and f1:
+         info["full_run"] = "생략 — 영향 시험 실패 (전체 회귀 예약 안 함)"
+         # b263f19b: 일찍 끝나도 실행한 영향 단계의 P/E 집합은 남긴다 (scope 표시 · 전체 범위 아님 · 12-16 게이트 ea003032 에서 None)
+         res["node_sets"] = {**node_sets_summary(_nodes1), "scope": "targeted_only"}
+-        return f1, "[영향 시험 먼저] " + s1 + " · 전체 회귀 생략", 1
++        return f1, s0_txt + "[영향 시험 먼저] " + s1 + " · 전체 회귀 생략", 1
+     if rc1 not in (0, 1, 5):
+         info["full_run"] = "생략 — 영향 시험 실행 오류"
+         return f1, "[영향 시험 먼저] " + s1, rc1
+@@ -2710,7 +2782,7 @@ def _targeted_then_full(cwd: Path, narrow: List[str], tests: List[str], timeout:
+         info["full_run"] = "생략 — 총 시간 예산 소진"   # R824: 소비자(preexisting 차단·단계 표)가 «생략» 으로 알아보게
+         return f1, "[영향 시험 먼저] " + s1 + " · 총 시간 예산 소진 (전체 단계 미실행)", 3
+     t1 = _t.monotonic()
+-    f2, s2, rc2 = _pytest_failures(cwd, list(tests) + ["--ignore=" + t for t in narrow], left)
++    f2, s2, rc2 = _pytest_failures(cwd, list(tests) + ["--ignore=" + t for t in narrow_all], left)
+     info["full_run"] = "나머지 실행"
+     # R824 7ae0c284: 단계별 monotonic 시간 — 나머지 단계도 영향 단계와 같은 형식으로 기록 (종전 = 영향 단계만 sec)
+     res["rest_phase"] = {"summary": s2, "rc": rc2, "sec": round(_t.monotonic() - t1, 1),
+@@ -2718,7 +2790,7 @@ def _targeted_then_full(cwd: Path, narrow: List[str], tests: List[str], timeout:
+     res["node_sets"] = node_sets_summary(_nodes1 + list(_LAST_GATE_WORKERS.get("phase_nodes") or [None]))
+     rcs = [r for r in (rc1, rc2) if r != 5]
+     rc = 5 if not rcs else (max(rcs) if any(r not in (0, 1) for r in rcs) else (1 if 1 in rcs else 0))
+-    return f1 | f2, f"[영향 시험 먼저] {s1} · [나머지 전체] {s2}", rc
++    return f1 | f2, f"{s0_txt}[영향 시험 먼저] {s1} · [나머지 전체] {s2}", rc
+ 
+ 
+ def node_sets_summary(runs: List[Optional[Dict[str, Any]]]) -> Dict[str, Any]:
+diff --git a/.claude/scripts/tests/test_r350_staging_preflight.py b/.claude/scripts/tests/test_r350_staging_preflight.py
+index c05e6c46..a1ea6795 100644
+--- a/.claude/scripts/tests/test_r350_staging_preflight.py
++++ b/.claude/scripts/tests/test_r350_staging_preflight.py
+@@ -469,3 +469,57 @@ def test_b263_targeted_fail_still_records_node_sets(tmp_path, monkeypatch):
+     ns = res["node_sets"]
+     assert rc == 1 and ns["scope"] == "targeted_only" and ns["complete"] is True
+     assert ns["planned"] == 2 and ns["executed"] == 2 and ns["missing"] == 0
++
++
++def test_symbol_first_catches_signature_change_before_targeted(tmp_path, monkeypatch):
++    """12-16 게이트 ea003032 재현: _gate_env_fp 를 바꾼 묶음에서 그 이름을 쓰는 시험(test_b2)이 영향 단계 18분 뒤에야 실패 →
++    바뀐 정의 이름을 직접 쓰는 영향 시험을 먼저 · 실패면 즉시 판정(영향·나머지 생략) · 통과면 두 번 돌리지 않고 나머지에서 --ignore."""
++    narrow = ["t/test_b2.py", "t/test_x.py", "t/test_y.py"]
++    for n, body in (("test_b2.py", "iv._gate_env_fp(c)\n"), ("test_x.py", "pass\n"), ("test_y.py", "pass\n")):
++        (tmp_path / "t").mkdir(exist_ok=True)
++        (tmp_path / "t" / n).write_text(body, encoding="utf-8")
++    monkeypatch.setattr(iv, "changed_symbols", lambda cwd: ["_gate_env_fp"])
++    calls = []
++
++    def fake(cwd, tests, timeout, nopyc=False):
++        calls.append(list(tests))
++        iv._LAST_GATE_WORKERS["phase_nodes"] = [None]
++        if tests == ["t/test_b2.py"]:
++            return ({"t/test_b2.py::test_54"}, "1 failed", 1) if fake.fail else (set(), "1 passed", 0)
++        return set(), "5 passed", 0
++    monkeypatch.setattr(iv, "_pytest_failures", fake)
++    fake.fail = True
++    res = {}
++    f, s, rc = iv._targeted_then_full(tmp_path, narrow, ["t"], 100, res)
++    assert rc == 1 and f == {"t/test_b2.py::test_54"} and calls == [["t/test_b2.py"]]
++    assert "바뀐 함수 시험 먼저" in s and res["symbol_first"]["tests"] == ["t/test_b2.py"]
++    calls.clear()
++    fake.fail = False
++    res = {}
++    f, s, rc = iv._targeted_then_full(tmp_path, narrow, ["t"], 100, res)
++    assert rc == 0 and calls[0] == ["t/test_b2.py"] and calls[1] == ["t/test_x.py", "t/test_y.py"]
++    assert calls[2] == ["t", "--ignore=t/test_b2.py", "--ignore=t/test_x.py", "--ignore=t/test_y.py"]   # 합집합 그대로 · 두 번 X
++    monkeypatch.setenv("REGRESSION_GATE_NO_SYMBOL_FIRST", "1")
++    calls.clear()
++    iv._targeted_then_full(tmp_path, narrow, ["t"], 100, {})
++    assert calls[0] == narrow                                                          # 끄면 종전 순서
++
++
++def test_symbol_first_skips_when_no_gain(tmp_path):
++    """바뀐 이름을 영향 시험 절반 이상이 쓰면 먼저 돌리는 이득 없음 → [] · 이름 없음 → []."""
++    (tmp_path / "a.py").write_text("foo_bar()\n", encoding="utf-8")
++    (tmp_path / "b.py").write_text("foo_bar()\n", encoding="utf-8")
++    assert iv.symbol_first_tests(tmp_path, ["foo_bar"], ["a.py", "b.py"]) == []
++    assert iv.symbol_first_tests(tmp_path, [], ["a.py"]) == []
++
++
++def test_changed_symbols_from_staged_diff(tmp_path):
++    """스테이징된 코드의 HEAD 대비 바뀐 정의 이름 (시험 파일 제외 · 짧은 이름 제외)."""
++    r = init_repo(tmp_path / "r")
++    (r / "m.py").write_text("def keep_me():\n    return 1\n\ndef change_me(a):\n    return a\n", encoding="utf-8")
++    subprocess.run(["git", "-C", str(r), "add", "m.py"], check=True, capture_output=True)
++    subprocess.run(["git", "-C", str(r), "commit", "-qm", "b"], check=True, capture_output=True)
++    (r / "m.py").write_text("def keep_me():\n    return 1\n\ndef change_me(a, run_only=False):\n    return a\n\ndef new_func():\n    pass\n",
++                            encoding="utf-8")
++    subprocess.run(["git", "-C", str(r), "add", "m.py"], check=True, capture_output=True)
++    assert iv.changed_symbols(r) == ["change_me", "new_func"]
+diff --git a/.ai-collab/evidence/R375/476974b7_hook_path_measure.py b/.ai-collab/evidence/R375/476974b7_hook_path_measure.py
+new file mode 100644
+index 00000000..4fbecf1d
+--- /dev/null
++++ b/.ai-collab/evidence/R375/476974b7_hook_path_measure.py
+@@ -0,0 +1,165 @@
++"""R375 476974b7 — «실제 훅 경로» 격리 표적 재현 (운영 orca.db 무관 · 임시 프로젝트 복사본).
++
++기존 fixture(476974b7_fixture_load_measure.py)는 state_db.bounded_insert 를 직접 불렀다. 이 측정기는 운영과 같은 진입점
++`python -X utf8 <proj>/.claude/hooks/tool-dispatch.py post` 를 PostToolUse(Edit) stdin 으로 띄운다 →
++verify_after_edit_logger → verify-after-edit-logger.record_edit → bounded_insert(stream="verify_after_edit_patterns") ·
++enforce_file_naming → audit_file_write(stream="file_audit") 가 실제로 탄다.
++
++시나리오: normal(동시 M 프로세스 × N 이벤트) · contended(+ 0.3초 쓰기 잠금/0.2초 쉼 반복 locker)
++측정: 훅 1회 wall(전체 post 처리기 포함 · DB 예산 0.5초와 다른 값이라 따로 표기) · drain 전/후 DB 행 · 스풀 잔여 ·
++      유실(이벤트−행) · 중복(같은 eid 2행+) · 순서(같은 파일 edit_count 가 1..k 연속인지) · 로그 [SKIP] 사유 집계.
++사용법: python 476974b7_hook_path_measure.py <kit> <out.json> [M] [N] [scenario normal|contended|both]
++"""
++import json
++import os
++import shutil
++import sqlite3
++import statistics
++import subprocess
++import sys
++import tempfile
++import threading
++import time
++from pathlib import Path
++
++KIT = Path(sys.argv[1]).resolve()
++OUT = Path(sys.argv[2])
++M = int(sys.argv[3]) if len(sys.argv) > 3 else 4
++N = int(sys.argv[4]) if len(sys.argv) > 4 else 20
++SCEN = sys.argv[5] if len(sys.argv) > 5 else "both"
++NOWIN = 0x08000000 if os.name == "nt" else 0
++
++
++def make_project(tmp: Path) -> Path:
++    proj = tmp / "proj"
++    for sub in (".claude/hooks", ".claude/scripts", ".claude/config", ".claude/rules"):
++        src = KIT / sub
++        if src.exists():
++            shutil.copytree(src, proj / sub, ignore=shutil.ignore_patterns("tests", "__pycache__", "*.pyc", "backups"))
++    (proj / ".claude" / "state").mkdir(parents=True, exist_ok=True)
++    (proj / ".claude" / "logs").mkdir(parents=True, exist_ok=True)
++    sqlite3.connect(proj / ".claude" / "state" / "orca.db").close()     # 빈 DB (훅 setup 이 표를 만든다)
++    (proj / "work").mkdir()
++    return proj
++
++
++def hook_once(proj: Path, fp: str, env: dict):
++    payload = {"hook_event_name": "PostToolUse", "tool_name": "Edit", "session_id": "measure-476974b7",
++               "cwd": str(proj), "tool_input": {"file_path": fp, "old_string": "a", "new_string": "b"},
++               "tool_response": {"filePath": fp, "success": True}}
++    t0 = time.perf_counter()
++    r = subprocess.run([sys.executable, "-X", "utf8", str(proj / ".claude" / "hooks" / "tool-dispatch.py"), "post"],
++                       input=json.dumps(payload), capture_output=True, text=True, encoding="utf-8", errors="replace",
++                       env=env, cwd=str(proj), timeout=60, creationflags=NOWIN)
++    return time.perf_counter() - t0, r.returncode
++
++
++def locker(db: Path, stop: threading.Event):
++    while not stop.is_set():
++        try:
++            c = sqlite3.connect(db, timeout=0.05)
++            c.execute("BEGIN IMMEDIATE")
++            time.sleep(0.3)
++            c.rollback()
++            c.close()
++        except sqlite3.Error:
++            pass
++        time.sleep(0.2)
++
++
++def drain(proj: Path, env: dict):
++    code = ("import sys;sys.path.insert(0,r'%s');import state_db as s;"
++            "print(s.spool_drain(r'%s') if hasattr(s,'spool_drain') else 'no-drain')"
++            % (proj / ".claude" / "scripts" / "lib", proj / ".claude" / "state" / "orca.db"))
++    r = subprocess.run([sys.executable, "-X", "utf8", "-c", code], capture_output=True, text=True, env=env,
++                       timeout=120, creationflags=NOWIN)
++    return (r.stdout or r.stderr).strip()[-200:]
++
++
++def rows(proj: Path):
++    c = sqlite3.connect(proj / ".claude" / "state" / "orca.db")
++    try:
++        va = c.execute("SELECT file_path, edit_count FROM verify_after_edit_patterns ORDER BY id").fetchall()
++    except sqlite3.Error:
++        va = []
++    try:
++        fa = c.execute("SELECT COUNT(*) FROM file_audit").fetchone()[0]
++    except sqlite3.Error:
++        fa = None
++    c.close()
++    return va, fa
++
++
++def spool_left(proj: Path):
++    d = proj / ".claude" / "state"
++    return sum(1 for p in d.rglob("*") if p.is_file() and "spool" in str(p).lower())
++
++
++def scenario(name: str):
++    tmp = Path(tempfile.mkdtemp(prefix="orca-476974b7-hook-"))
++    try:
++        proj = make_project(tmp)
++        env = {**os.environ, "CLAUDE_PROJECT_DIR": str(proj), "PYTHONDONTWRITEBYTECODE": "1"}
++        stop = threading.Event()
++        lk = None
++        if name == "contended":
++            lk = threading.Thread(target=locker, args=(proj / ".claude" / "state" / "orca.db", stop), daemon=True)
++            lk.start()
++        lat, rcs = [], []
++        lock = threading.Lock()
++
++        def proc(i):
++            for k in range(N):
++                w, rc = hook_once(proj, str(proj / "work" / f"f{i}.txt"), env)   # 프로세스별 파일 = 흐름 안 순서 검사 대상
++                with lock:
++                    lat.append(w)
++                    rcs.append(rc)
++        ths = [threading.Thread(target=proc, args=(i,)) for i in range(M)]
++        t0 = time.perf_counter()
++        for t in ths:
++            t.start()
++        for t in ths:
++            t.join()
++        wall = time.perf_counter() - t0
++        stop.set()
++        if lk:
++            lk.join(timeout=2)
++        va0, fa0 = rows(proj)
++        sp0 = spool_left(proj)
++        dr = drain(proj, env)
++        va, fa = rows(proj)
++        per = {}
++        for fp, cnt in va:
++            per.setdefault(fp, []).append(cnt)
++        order_bad = sum(1 for v in per.values() if v != list(range(1, len(v) + 1)))
++        log = proj / ".claude" / "logs" / "verify-after-edit.log"
++        skip = {}
++        if log.exists():
++            for ln in log.read_text(encoding="utf-8", errors="replace").splitlines():
++                if "[SKIP]" in ln:
++                    why = ln.rsplit("—", 1)[-1].strip().split(":")[0]
++                    skip[why] = skip.get(why, 0) + 1
++        lat_s = sorted(lat)
++        return {"scenario": name, "events": M * N, "procs": M, "per_proc": N, "wall_sec": round(wall, 2),
++                "hook_rc": {str(k): rcs.count(k) for k in sorted(set(rcs))},
++                "hook_wall_ms": {"p50": round(1000 * statistics.median(lat_s), 1),
++                                 "p95": round(1000 * lat_s[int(0.95 * (len(lat_s) - 1))], 1),
++                                 "max": round(1000 * lat_s[-1], 1)},
++                "rows_before_drain": len(va0), "file_audit_before_drain": fa0, "spool_files_before_drain": sp0,
++                "drain": dr, "rows_after_drain": len(va), "file_audit_after_drain": fa, "spool_files_after_drain": spool_left(proj),
++                "lost": M * N - len(va), "files": len(per), "order_broken_files": order_bad, "skip_reasons": skip,
++                "note": "hook_wall = tool-dispatch post 전체(모든 처리기·파이썬 기동 포함) · DB 예산 0.5초는 record_edit 안쪽 값"}
++    finally:
++        shutil.rmtree(tmp, ignore_errors=True)
++
++
++def main():
++    scen = ["normal", "contended"] if SCEN == "both" else [SCEN]
++    res = {"kit": str(KIT), "at": time.strftime("%Y-%m-%dT%H:%M:%S"), "python": sys.version.split()[0],
++           "results": [scenario(s) for s in scen]}
++    OUT.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
++    print(json.dumps(res, ensure_ascii=False)[:1500])
++
++
++if __name__ == "__main__":
++    main()
