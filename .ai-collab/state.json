@@ -4450,8 +4450,8 @@
       },
       "대상발견호환성dirty검사": {
         "state": "pending",
-        "evidence": "INDEPENDENT-20261215-508b6a8d-CRITERIA (2800e217) 부분 인정(등록 대상 순회·옛 커밋 거부·target dirty) · 보완: kit git status 반환 코드 미확인(실패 빈 출력=clean 오해석)·df85 test_dryrun_compatibility_check 리터럴 True → 최소 보완 진행",
-        "at": "2026-12-15T05:37:51+00:00"
+        "evidence": "판정 요청 · 보완 2건 완료 80685a70(게이트 276a1031 pass 2962): ① merge-to-target.py:463-465 kit git status returncode≠0 또는 HEAD 없음 = None(상태 모름 · 소유 기록 안 함 · 빈 출력=clean 오해석 제거) ② test_r375_df85_propagate_discovery_20261214::test_dryrun_compatibility_check 리터럴 True → 실제 main() 격리 git kit·대상 실행 · kit_status_rc 매개",
+        "at": "2026-12-16T02:34:32+00:00"
       },
       "dryrun전파": {
         "state": "verified",
