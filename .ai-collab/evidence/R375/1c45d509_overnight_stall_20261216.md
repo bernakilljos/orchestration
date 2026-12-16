@@ -26,3 +26,9 @@
 - `request-ledger.py:2310` 게이트 백그라운드가 없으면 실행 후보 `run` 을 «열린 요청이 언급한 후보» 로만 걸러냄 · mine 이 비면 `run = []` → 후보가 있어도 안내 0 → Stop 허용
 - 설계 의도(같은 docstring «무관한 세션 강제 X») 와 «기다리는 동안 독립 작업 계속» 이 충돌하는 지점 · next-actions.md 수동 항목(R824 등)은 이 판정에 들어가지 않음
 - 최소 보완 후보(미적용 · 독립 판정 뒤): 이 세션이 next-actions 에 남긴 수동 항목이 있으면 mine 이 비어도 정지 안내 1회 (기존 _dev_backlog 재사용)
+
+## 원인 정정 (12-16 11:5x · 읽기 전용 실측 [확인])
+- 세션 JSONL e5616edc 의 프롬프트 주입 줄 «[사용량 위임 L2] … 주간 N%» 시각(UTC): 주간 95%(L2) 진입 **12-15 13:21 UTC = 22:21 KST** · 정지 직전 23:48 KST(14:48 UTC) 95% · 00:22~ 96~97%.
+- `request-ledger.independent_next` 판정 순서: 후보 연결(_linked) **뒤** `if blocked or _usage_exhausted(): return ""` — `_usage_state` 가 위임 2단계(GEMINI_PCT 95%)를 exhausted 로 써서 22:21 KST 이후 모든 Stop 에서 자동 이어하기 안내가 빈 값 → 계약 시험 반복 차단 3회 해제(stop-gate-loop.log 22:44·23:11·23:17·23:23·23:31 KST) 뒤 그대로 Stop 허용.
+- 따라서 야간 7시간 29분 정지의 **결정 원인 = 사용량 위임 단계(95%)를 멈춤으로 쓴 것** (사용자 멈춤선 99%와 불일치) · 1c45(PARTIAL 근거 key 미연결)는 같은 경로의 보조 결함 (고쳐도 그 밤엔 usage 분기에서 빈 값).
+- 수정: d22e5db8 (`usage_offload.STOP_PCT` 99 · `stop_reached` · 시험 r338 반례 95·97 계속/99 멈춤 · 수정 전 2 실패) · 증거 `stop_usage95_root_cause_20261216.md` · 12-16 11:15·11:20 KST Stop 에서 «[병렬 진행] 다음 작업 …» 안내 실제 출력 확인 (수정 후 실경로).
