@@ -201,7 +201,7 @@ def _nodeid_runs(root: Path, sid: str) -> list:
                     continue
                 passed = values.count("passed")
                 failed = sum(value in ("failed", "error", "incomplete") for value in values)
-                found.append({"at": path.stat().st_mtime, "started_at": doc["started_at"], "targets": [rel],
+                found.append({"run_id": doc["run_id"], "at": path.stat().st_mtime, "started_at": doc["started_at"], "targets": [rel],
                               "ok": bool(passed) and failed == 0 and doc.get("exitstatus") == 0})
         except (OSError, ValueError, TypeError, AttributeError):
             continue
@@ -212,8 +212,11 @@ def pending(root: Path, sid: str) -> dict:
     """{수정 파일: [마지막 수정 뒤 통과 실행이 없는 계약 시험]} — 없으면 {}."""
     d = _load(root, sid)
     out = {}
-    runs = list(d.get("runs") or []) + _nodeid_runs(root, sid)
+    legacy_runs = list(d.get("runs") or [])
+    nodeid_runs = _nodeid_runs(root, sid)
     edits = dict(d.get("edits") or {})
+    consumed = set(d.get("consumed_run_ids") or [])
+    used = set()
     since = d.get("since")
     if isinstance(since, (int, float)):
         # 12-15 (ChatGPT P0-7): 훅 이벤트가 빠진 수정(Bash·Python·Agent)도 git diff 로 최종 대조 — 이 세션 시작 뒤 바뀐 파일만 ·
@@ -234,11 +237,37 @@ def pending(root: Path, sid: str) -> dict:
         if not (root / rel).exists():
             continue
         edited_at = __import__("datetime").datetime.fromtimestamp(e.get("at", 0), __import__("datetime").timezone.utc).isoformat()
-        left = [t for t in e.get("tests") or []
-                if not any(r.get("at", 0) >= e.get("at", 0) and r.get("started_at", "") >= edited_at and _run_ok(r) is True and any(_covers(x, t) for x in r.get("targets") or [])
-                           for r in runs)]
+        verified = dict(e.get("verified") or {})
+        left = []
+        for test in e.get("tests") or []:
+            if verified.get(test):
+                continue
+            candidates = [r for r in nodeid_runs
+                          if r.get("at", 0) >= e.get("at", 0) and r.get("started_at", "") >= edited_at
+                          and any(_covers(x, test) for x in r.get("targets") or [])]
+            if candidates:
+                latest = max(candidates, key=lambda r: (r.get("started_at", ""), r.get("at", 0)))
+                run_id = latest.get("run_id")
+                if latest.get("ok") is True and run_id and run_id not in consumed:
+                    verified[test] = run_id
+                    used.add(run_id)
+                    continue
+                left.append(test)
+                continue
+            if any(r.get("at", 0) >= e.get("at", 0) and r.get("started_at", "") >= edited_at
+                   and _run_ok(r) is True and any(_covers(x, test) for x in r.get("targets") or [])
+                   for r in legacy_runs):
+                continue
+            left.append(test)
+        if verified:
+            e["verified"] = verified
         if left:
             out[rel] = left
+    if used:
+        d["consumed_run_ids"] = sorted(consumed | used)
+    d["edits"] = edits
+    if used or any(e.get("verified") for e in edits.values() if isinstance(e, dict)):
+        _save(root, sid, d)
     return out
 
 

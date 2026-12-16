@@ -65,6 +65,26 @@ def test_zero_collection_is_not_a_nodeid_run(tmp_path):
     assert ct.pending(root, sid)
 
 
+def test_nodeid_run_is_consumed_once_per_pending_check(tmp_path):
+    root = tmp_path
+    code, test = _fixture(root)
+    sid = "s-consume"
+    _edit(root, code, test, sid)
+    _write_run(root, sid, "passed")
+    assert ct.pending(root, sid) == {}
+    assert ct.pending(root, sid) == {}
+    other = root / ".claude/scripts/other_core.py"
+    other.write_text("VALUE = 2\n", encoding="utf-8")
+    state = ct._load(root, sid)
+    state["edits"][".claude/scripts/other_core.py"] = {
+        "at": 2, "tests": [".claude/scripts/tests/test_widget.py"]}
+    ct._save(root, sid, state)
+    assert ct.pending(root, sid) == {
+        ".claude/scripts/other_core.py": [".claude/scripts/tests/test_widget.py"]}
+    _write_run(root, sid, "passed")
+    assert ct.pending(root, sid) == {}
+
+
 def test_subprocess_variable_and_crlf_lists_record_real_nodeids(tmp_path):
     root = ROOT
     sid = "t00-subprocess-" + uuid.uuid4().hex
