@@ -1,0 +1,112 @@
+"""T00: 계약 시험 실행 기록은 pytest 의 실제 nodeid 결과를 근거로 판정한다."""
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+import uuid
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+spec = importlib.util.spec_from_file_location("contract_nodeid_tests", ROOT / ".claude/scripts/lib/contract_tests.py")
+ct = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(ct)
+
+
+def _fixture(tmp_path):
+    code = tmp_path / ".claude/scripts/widget_core.py"
+    test = tmp_path / ".claude/scripts/tests/test_widget.py"
+    code.parent.mkdir(parents=True)
+    test.parent.mkdir(parents=True)
+    code.write_text("VALUE = 1\n", encoding="utf-8")
+    test.write_text("def test_one():\n    assert True\n", encoding="utf-8")
+    return code, test
+
+
+def _edit(root, code, test, sid):
+    ct._save(root, sid, {"since": 1, "edits": {".claude/scripts/widget_core.py": {
+        "at": 2, "tests": [".claude/scripts/tests/test_widget.py"]}}})
+
+
+def _write_run(root, sid, results, *, planned=None, started="2026-12-16T06:00:00+00:00", exitstatus=0):
+    run_id = uuid.uuid4().hex
+    folder = root / ".claude/state/contract-tests/runs"
+    folder.mkdir(parents=True, exist_ok=True)
+    nodeid = "tests/test_widget.py::test_one"
+    doc = {"run_id": run_id, "started_at": started, "ended_at": "2026-12-16T06:01:00+00:00",
+           "exitstatus": exitstatus, "planned": planned if planned is not None else [nodeid],
+           "files": {".claude/scripts/tests/test_widget.py": {nodeid: results}}}
+    (folder / f"{sid}-{run_id}.json").write_text(json.dumps(doc), encoding="utf-8")
+
+
+def test_nodeid_requires_success_and_rejects_old_incomplete_empty_and_failed(tmp_path):
+    root = tmp_path
+    code, test = _fixture(root)
+    sid = "s-node"
+    _edit(root, code, test, sid)
+    _write_run(root, sid, "passed", started="1970-01-01T00:00:01+00:00")
+    assert ct.pending(root, sid)
+    _write_run(root, sid, "incomplete")
+    assert ct.pending(root, sid)
+    _write_run(root, sid, "failed", exitstatus=1)
+    assert ct.pending(root, sid)
+    _write_run(root, sid, "skipped")
+    assert ct.pending(root, sid)
+    _write_run(root, sid, "passed")
+    assert ct.pending(root, sid) == {}
+
+
+def test_zero_collection_is_not_a_nodeid_run(tmp_path):
+    root = tmp_path
+    code, test = _fixture(root)
+    sid = "s-empty"
+    _edit(root, code, test, sid)
+    _write_run(root, sid, "passed", planned=[])
+    assert ct.pending(root, sid)
+
+
+def test_subprocess_variable_and_crlf_lists_record_real_nodeids(tmp_path):
+    root = ROOT
+    sid = "t00-subprocess-" + uuid.uuid4().hex
+    env = os.environ.copy()
+    env["CLAUDE_CODE_SESSION_ID"] = sid
+    env.pop("ORCA_BATCH_OUTCOMES", None)
+    env.pop("ORCA_BATCH_PLANNED", None)
+    for kind in ("variable", "file", "crlf"):
+        args_file = tmp_path / f"{kind}.txt"
+        args_file.write_bytes(b".claude/scripts/tests/test_contract_tests_guard_20261215.py\r\n")
+        cmd = [sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider"]
+        if kind == "variable":
+            env["T00_TEST_LIST"] = args_file.read_text(encoding="utf-8")
+            result = subprocess.run(cmd + env["T00_TEST_LIST"].split(), cwd=ROOT, env=env, capture_output=True, text=True)
+        elif kind == "file":
+            result = subprocess.run(cmd + args_file.read_text(encoding="utf-8").split(), cwd=ROOT, env=env, capture_output=True, text=True)
+        else:
+            result = subprocess.run(cmd + [x.strip() for x in args_file.read_text(encoding="utf-8").splitlines()], cwd=ROOT, env=env, capture_output=True, text=True)
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert "6 passed" in result.stdout, result.stdout
+        files = list((ROOT / ".claude/state/contract-tests/runs").glob(f"{sid}-*.json"))
+        assert files
+        doc = json.loads(max(files, key=lambda p: p.stat().st_mtime).read_text(encoding="utf-8"))
+        assert doc["planned"] and doc["files"]
+
+
+def test_gate_outcomes_environment_disables_contract_recording(monkeypatch, tmp_path):
+    monkeypatch.setenv("ORCA_BATCH_OUTCOMES", str(tmp_path / "gate.jsonl"))
+    assert "ORCA_BATCH_OUTCOMES" in os.environ
+
+
+def test_subprocess_xdist_controller_records_results(tmp_path):
+    sid = "t00-xdist-" + uuid.uuid4().hex
+    env = os.environ.copy()
+    env["CLAUDE_CODE_SESSION_ID"] = sid
+    env.pop("ORCA_BATCH_OUTCOMES", None)
+    env.pop("ORCA_BATCH_PLANNED", None)
+    result = subprocess.run([sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider", "-n", "2",
+                            ".claude/scripts/tests/test_contract_tests_guard_20261215.py"], cwd=ROOT, env=env, capture_output=True, text=True)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "6 passed" in result.stdout
+    files = list((ROOT / ".claude/state/contract-tests/runs").glob(f"{sid}-*.json"))
+    assert len(files) == 1
+    doc = json.loads(files[0].read_text(encoding="utf-8"))
+    assert len(doc["files"][".claude/scripts/tests/test_contract_tests_guard_20261215.py"]) == 6

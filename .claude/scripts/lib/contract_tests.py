@@ -156,7 +156,8 @@ def record_bash(root: Path, sid: str, command: str, output: str) -> None:
                       if t.endswith(".py") or not Path(t).suffix})
     if not targets:
         return
-    run = {"at": time.time(), "targets": targets, "ok": _verdict(output)}
+    started = time.time()
+    run = {"at": started, "started_at": __import__("datetime").datetime.fromtimestamp(started, __import__("datetime").timezone.utc).isoformat(), "targets": targets, "ok": _verdict(output)}
     m = _RX_BG_OUT.search(output or "")
     if run["ok"] is None and m:
         run["bg_out"] = m.group(1)
@@ -184,11 +185,34 @@ def _run_ok(run: dict):
     return None
 
 
+def _nodeid_runs(root: Path, sid: str) -> list:
+    session = re.sub(r"[^A-Za-z0-9_-]", "_", sid or "nosession")[:64]
+    folder = root / ".claude" / "state" / "contract-tests" / "runs"
+    found = []
+    for path in folder.glob(f"{session}-*.json") if folder.is_dir() else []:
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+            planned = doc.get("planned") or []
+            if not doc.get("run_id") or not doc.get("started_at") or not doc.get("ended_at") or not planned:
+                continue
+            for rel, results in (doc.get("files") or {}).items():
+                values = list(results.values()) if isinstance(results, dict) else []
+                if len(values) != sum(str(node).split("::", 1)[0].replace("\\", "/").endswith(Path(rel).name) for node in planned):
+                    continue
+                passed = values.count("passed")
+                failed = sum(value in ("failed", "error", "incomplete") for value in values)
+                found.append({"at": path.stat().st_mtime, "started_at": doc["started_at"], "targets": [rel],
+                              "ok": bool(passed) and failed == 0 and doc.get("exitstatus") == 0})
+        except (OSError, ValueError, TypeError, AttributeError):
+            continue
+    return found
+
+
 def pending(root: Path, sid: str) -> dict:
     """{수정 파일: [마지막 수정 뒤 통과 실행이 없는 계약 시험]} — 없으면 {}."""
     d = _load(root, sid)
     out = {}
-    runs = d.get("runs") or []
+    runs = list(d.get("runs") or []) + _nodeid_runs(root, sid)
     edits = dict(d.get("edits") or {})
     since = d.get("since")
     if isinstance(since, (int, float)):
@@ -209,8 +233,9 @@ def pending(root: Path, sid: str) -> dict:
     for rel, e in edits.items():
         if not (root / rel).exists():
             continue
+        edited_at = __import__("datetime").datetime.fromtimestamp(e.get("at", 0), __import__("datetime").timezone.utc).isoformat()
         left = [t for t in e.get("tests") or []
-                if not any(r.get("at", 0) >= e.get("at", 0) and _run_ok(r) is True and any(_covers(x, t) for x in r.get("targets") or [])
+                if not any(r.get("at", 0) >= e.get("at", 0) and r.get("started_at", "") >= edited_at and _run_ok(r) is True and any(_covers(x, t) for x in r.get("targets") or [])
                            for r in runs)]
         if left:
             out[rel] = left
