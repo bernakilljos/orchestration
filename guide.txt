@@ -3066,3 +3066,4 @@ scheduler_only goal 33 등록 (PENDING · 수동 호출 X) · 다음 자연 사�
 - 2026-12-16 T00 계약 시험 실행 근거 통일: 게이트 밖 pytest도 기존 _BATCH_PLUGIN으로 계획·결과 nodeid 기록, pending은 실행별·파일별 완결 결과와 수정 후 시작 시각으로 판정 · 반례/계약시험 258 passed · 게이트 새 실패 0, 기존 실패는 preexisting
 - 2026-12-16 T00 subprocess 반례 보강: 실제 pytest 실행에서 0 selected·일부 실패·skip 혼합 결과별 nodeid 보존, setup skip 결과 분리 · 계약시험 259 passed/14 skipped
 - 2026-12-16 T00 백그라운드 재조회 반례: 하위 pytest 실행 중 pending 미완료 유지, 실행 종료 후 새 runs 기록을 재조회해 계약 해소 확인 · 하위 프로세스 표적시험 통과
+- 2026-12-16 T00 오래된 성공 기록 반례: 실제 하위 pytest의 새 실패 뒤에도 편집 전 성공 기록을 재사용하지 않아 계약 시험이 pending 으로 남는 것 확인

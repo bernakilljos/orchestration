@@ -186,3 +186,30 @@ def test_pending_rereads_record_created_by_background_pytest(tmp_path):
             proc.kill()
             proc.communicate(timeout=10)
         test_path.unlink(missing_ok=True)
+
+
+def test_subprocess_does_not_reuse_stale_passing_run(tmp_path):
+    sid = "t00-stale-subprocess-" + uuid.uuid4().hex
+    test_path = ROOT / ".claude/scripts/tests" / f"test_t00_stale_{uuid.uuid4().hex}.py"
+    rel = ".claude/scripts/tests/" + test_path.name
+    nodeid = "tests/" + test_path.name + "::test_failure"
+    test_path.write_text("def test_failure():\n    assert False\n", encoding="utf-8")
+    run_dir = ROOT / ".claude/state/contract-tests/runs"
+    run_dir.mkdir(parents=True, exist_ok=True)
+    old_id = uuid.uuid4().hex
+    old = {"run_id": old_id, "started_at": "2000-01-01T00:00:00+00:00", "ended_at": "2000-01-01T00:00:01+00:00",
+           "exitstatus": 0, "planned": [nodeid], "files": {rel: {nodeid: "passed"}}}
+    (run_dir / f"{sid}-{old_id}.json").write_text(json.dumps(old), encoding="utf-8")
+    try:
+        ct.record_edit(ROOT, sid, str(test_path))
+        env = os.environ.copy()
+        env["CLAUDE_CODE_SESSION_ID"] = sid
+        env.pop("ORCA_BATCH_OUTCOMES", None)
+        env.pop("ORCA_BATCH_PLANNED", None)
+        result = subprocess.run(
+            [sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider", str(test_path)],
+            cwd=ROOT, env=env, capture_output=True, text=True)
+        assert result.returncode == 1 and "1 failed" in result.stdout, result.stdout + result.stderr
+        assert ct.pending(ROOT, sid) == {rel: [rel]}
+    finally:
+        test_path.unlink(missing_ok=True)
