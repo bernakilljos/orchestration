@@ -1,0 +1,465 @@
+{
+  "svn_tools_available": true,
+  "rows": {
+    "git": {
+      "environment": "git",
+      "detect": "git",
+      "expected_detect": "git",
+      "core_changes": {
+        "kind": "git",
+        "known": true,
+        "complete": true,
+        "files": [
+          ".claude/commands/probe.md",
+          ".claude/scripts/lib/vcs_capability.py",
+          ".claude/state/orca.db",
+          "calc.py"
+        ],
+        "source": [
+          "git"
+        ],
+        "reasons": []
+      },
+      "consumers": {
+        "ai-collab-report.last_edit_at": {
+          "expected": "만료 claim을 세션 file_audit heartbeat로 활성 판정",
+          "actual": {
+            "last_edit_at": "2026-12-16T16:14:33+00:00",
+            "claim_active": true
+          },
+          "pass": true
+        },
+        "request-ledger._change_list": {
+          "expected": "git 환경에서 calc.py 관측",
+          "actual": {
+            "files": [
+              ".claude/commands/probe.md",
+              ".claude/scripts/",
+              "calc.py",
+              "test_calc.py"
+            ],
+            "known": true,
+            "complete": true,
+            "kind": "git",
+            "reasons": []
+          },
+          "pass": true
+        },
+        "save_solution._session_evidence": {
+          "expected": "calc.py 근거",
+          "actual": {
+            "subjects": [
+              "ab1f10eb18855c4c56fab9fdda6c9f2d8f7eaaec 기준"
+            ],
+            "files": [
+              ".claude/commands/probe.md",
+              "calc.py",
+              "test_calc.py"
+            ],
+            "evidence": [
+              "commits ab1f10eb18855c4c56fab9fdda6c9f2d8f7eaaec"
+            ],
+            "uncertain": [],
+            "notes": [],
+            "kind": "git"
+          },
+          "pass": true
+        },
+        "session-snapshot-save._other_status": {
+          "expected": "calc.py와 .claude/commands/probe.md 변경 관측",
+          "actual": {
+            "calc_seen": true,
+            "command_seen": true,
+            "working_tree_excerpt": "\n\n```\nM .claude/commands/probe.md\n M calc.py\n?? .claude/scripts/\n?? .claude/state/\n```\n\n"
+          },
+          "pass": true
+        },
+        "sync-plugins._uncommitted_paths": {
+          "expected": ".claude/commands/probe.md 보호",
+          "actual": [
+            ".claude/commands/probe.md"
+          ],
+          "pass": true
+        },
+        "independent_verifier.changed_paths": {
+          "expected": "calc.py와 명령 파일 변경 관측",
+          "actual": [
+            ".claude/commands/probe.md",
+            "calc.py",
+            ".claude/context-cache/session-snapshot-20261217_011435.md",
+            ".claude/context-cache/session-snapshot.md",
+            ".claude/scripts/lib/vcs_capability.py",
+            ".claude/state/orca.db"
+          ],
+          "pass": true
+        },
+        "vcs_capability CLI": {
+          "expected": {
+            "kind": "git",
+            "changed_exit": 0,
+            "files": [
+              "calc.py",
+              ".claude/commands/probe.md"
+            ]
+          },
+          "actual": {
+            "kind": "git",
+            "changed_exit": 0,
+            "files": [
+              ".claude/commands/probe.md",
+              ".claude/context-cache/session-snapshot-20261217_011435.md",
+              ".claude/context-cache/session-snapshot.md",
+              ".claude/scripts/lib/vcs_capability.py",
+              ".claude/state/orca.db",
+              "calc.py"
+            ]
+          },
+          "pass": true
+        }
+      },
+      "pass": true
+    },
+    "svn": {
+      "environment": "svn",
+      "detect": "svn",
+      "expected_detect": "svn",
+      "core_changes": {
+        "kind": "svn",
+        "known": true,
+        "complete": true,
+        "files": [
+          ".claude/commands/probe.md",
+          ".claude/scripts/lib/vcs_capability.py",
+          ".claude/state/orca.db",
+          "calc.py"
+        ],
+        "source": [
+          "svn"
+        ],
+        "reasons": []
+      },
+      "consumers": {
+        "ai-collab-report.last_edit_at": {
+          "expected": "만료 claim을 세션 file_audit heartbeat로 활성 판정",
+          "actual": {
+            "last_edit_at": "2026-12-16T16:14:36+00:00",
+            "claim_active": true
+          },
+          "pass": true
+        },
+        "request-ledger._change_list": {
+          "expected": "svn 환경에서 calc.py 관측",
+          "actual": {
+            "known": true,
+            "complete": false,
+            "kind": "svn",
+            "reasons": [
+              "요청 뒤 이미 올린 SVN 커밋은 원격 조회가 필요해 빠짐"
+            ],
+            "files": [
+              ".claude/commands/probe.md",
+              ".claude/scripts/lib/vcs_capability.py",
+              "calc.py"
+            ]
+          },
+          "pass": true
+        },
+        "save_solution._session_evidence": {
+          "expected": "calc.py 근거",
+          "actual": {
+            "subjects": [
+              "세션 변경 svn 작업본 r0 · 파일 1 (미커밋 1)"
+            ],
+            "files": [
+              "calc.py"
+            ],
+            "evidence": [
+              "svn uuid=3d17710c-18c0-9344-96e6-061095cc5839 r0 ^/ manifest calc.py:7d0637977e9c43ea"
+            ],
+            "uncertain": [],
+            "notes": [],
+            "kind": "svn"
+          },
+          "pass": true
+        },
+        "session-snapshot-save._other_status": {
+          "expected": "calc.py와 .claude/commands/probe.md 변경 관측",
+          "actual": {
+            "calc_seen": true,
+            "command_seen": true,
+            "working_tree_excerpt": "\n\n```\n형상관리: svn\n.claude/commands/probe.md\n.claude/scripts/lib/vcs_capability.py\n.claude/state/orca.db\ncalc.py\n```\n\n"
+          },
+          "pass": true
+        },
+        "sync-plugins._uncommitted_paths": {
+          "expected": ".claude/commands/probe.md 보호",
+          "actual": [
+            ".claude/commands/probe.md"
+          ],
+          "pass": true
+        },
+        "independent_verifier.changed_paths": {
+          "expected": "calc.py와 명령 파일 변경 관측",
+          "actual": [
+            ".claude/commands/probe.md",
+            ".claude/context-cache/session-snapshot-20261217_011437.md",
+            ".claude/context-cache/session-snapshot.md",
+            ".claude/scripts/lib/vcs_capability.py",
+            ".claude/state/orca.db",
+            "calc.py"
+          ],
+          "pass": true
+        },
+        "vcs_capability CLI": {
+          "expected": {
+            "kind": "svn",
+            "changed_exit": 0,
+            "files": [
+              "calc.py",
+              ".claude/commands/probe.md"
+            ]
+          },
+          "actual": {
+            "kind": "svn",
+            "changed_exit": 0,
+            "files": [
+              ".claude/commands/probe.md",
+              ".claude/context-cache/session-snapshot-20261217_011437.md",
+              ".claude/context-cache/session-snapshot.md",
+              ".claude/scripts/lib/vcs_capability.py",
+              ".claude/state/orca.db",
+              "calc.py"
+            ]
+          },
+          "pass": true
+        }
+      },
+      "pass": true
+    },
+    "both": {
+      "environment": "both",
+      "detect": "git+svn",
+      "expected_detect": "git+svn",
+      "core_changes": {
+        "kind": "git+svn",
+        "known": true,
+        "complete": true,
+        "files": [
+          ".claude/commands/probe.md",
+          ".claude/scripts/lib/vcs_capability.py",
+          ".claude/state/orca.db",
+          "calc.py"
+        ],
+        "source": [
+          "git",
+          "svn"
+        ],
+        "reasons": []
+      },
+      "consumers": {
+        "ai-collab-report.last_edit_at": {
+          "expected": "만료 claim을 세션 file_audit heartbeat로 활성 판정",
+          "actual": {
+            "last_edit_at": "2026-12-16T16:14:40+00:00",
+            "claim_active": true
+          },
+          "pass": true
+        },
+        "request-ledger._change_list": {
+          "expected": "git+svn 환경에서 calc.py 관측",
+          "actual": {
+            "known": true,
+            "complete": false,
+            "kind": "git+svn",
+            "reasons": [
+              "요청 뒤 이미 올린 SVN 커밋은 원격 조회가 필요해 빠짐"
+            ],
+            "files": [
+              ".claude/commands/probe.md",
+              ".claude/scripts/",
+              ".claude/scripts/lib/vcs_capability.py",
+              "calc.py",
+              "test_calc.py"
+            ]
+          },
+          "pass": true
+        },
+        "save_solution._session_evidence": {
+          "expected": "둘 다=동일 깊이 모호 제외",
+          "actual": {
+            "subjects": [],
+            "files": [],
+            "evidence": [],
+            "uncertain": [],
+            "notes": [
+              "관리 범위 모호(같은 깊이 git·svn) 파일 1개 근거 제외"
+            ],
+            "kind": "git+svn"
+          },
+          "pass": true
+        },
+        "session-snapshot-save._other_status": {
+          "expected": "calc.py와 .claude/commands/probe.md 변경 관측",
+          "actual": {
+            "calc_seen": true,
+            "command_seen": true,
+            "working_tree_excerpt": "\n\n```\nM .claude/commands/probe.md\n M calc.py\n?? .claude/scripts/\n?? .claude/state/\n```\n\n"
+          },
+          "pass": true
+        },
+        "sync-plugins._uncommitted_paths": {
+          "expected": ".claude/commands/probe.md 보호",
+          "actual": [
+            ".claude/commands/probe.md"
+          ],
+          "pass": true
+        },
+        "independent_verifier.changed_paths": {
+          "expected": "calc.py와 명령 파일 변경 관측",
+          "actual": [
+            ".claude/commands/probe.md",
+            "calc.py",
+            ".claude/context-cache/session-snapshot-20261217_011442.md",
+            ".claude/context-cache/session-snapshot.md",
+            ".claude/scripts/lib/vcs_capability.py",
+            ".claude/state/orca.db"
+          ],
+          "pass": true
+        },
+        "vcs_capability CLI": {
+          "expected": {
+            "kind": "git+svn",
+            "changed_exit": 0,
+            "files": [
+              "calc.py",
+              ".claude/commands/probe.md"
+            ]
+          },
+          "actual": {
+            "kind": "git+svn",
+            "changed_exit": 0,
+            "files": [
+              ".claude/commands/probe.md",
+              ".claude/context-cache/session-snapshot-20261217_011442.md",
+              ".claude/context-cache/session-snapshot.md",
+              ".claude/scripts/lib/vcs_capability.py",
+              ".claude/state/orca.db",
+              "calc.py"
+            ]
+          },
+          "pass": true
+        }
+      },
+      "pass": true
+    },
+    "none": {
+      "environment": "none",
+      "detect": "none",
+      "expected_detect": "none",
+      "core_changes": {
+        "kind": "none",
+        "known": true,
+        "complete": false,
+        "files": [
+          ".claude/commands/probe.md",
+          "calc.py"
+        ],
+        "source": [
+          "audit"
+        ],
+        "reasons": [
+          "형상관리 없음 — 편집 도구 기록 기준 (셸·외부 편집은 빠질 수 있음)"
+        ]
+      },
+      "consumers": {
+        "ai-collab-report.last_edit_at": {
+          "expected": "만료 claim을 세션 file_audit heartbeat로 활성 판정",
+          "actual": {
+            "last_edit_at": "2026-12-16T16:14:44+00:00",
+            "claim_active": true
+          },
+          "pass": true
+        },
+        "request-ledger._change_list": {
+          "expected": "none 환경에서 calc.py 관측",
+          "actual": {
+            "known": true,
+            "complete": false,
+            "kind": "none",
+            "reasons": [
+              "형상관리 없음 — 편집 도구 기록 기준 (셸·외부 편집은 빠질 수 있음)"
+            ],
+            "files": [
+              ".claude/commands/probe.md",
+              "calc.py"
+            ]
+          },
+          "pass": true
+        },
+        "save_solution._session_evidence": {
+          "expected": "calc.py 근거",
+          "actual": {
+            "subjects": [
+              "세션 변경 (형상관리 없음) · 파일 1"
+            ],
+            "files": [
+              "calc.py"
+            ],
+            "evidence": [
+              "manifest calc.py:7d0637977e9c43ea"
+            ],
+            "uncertain": [],
+            "notes": [],
+            "kind": "none"
+          },
+          "pass": true
+        },
+        "session-snapshot-save._other_status": {
+          "expected": "calc.py와 .claude/commands/probe.md 변경 관측",
+          "actual": {
+            "calc_seen": true,
+            "command_seen": true,
+            "working_tree_excerpt": "\n\n```\n형상관리: none · 형상관리 없음 — 편집 도구 기록 기준 (셸·외부 편집은 빠질 수 있음)\n.claude/commands/probe.md\ncalc.py\n```\n\n"
+          },
+          "pass": true
+        },
+        "sync-plugins._uncommitted_paths": {
+          "expected": ".claude/commands/probe.md 보호",
+          "actual": [
+            ".claude/commands/probe.md"
+          ],
+          "pass": true
+        },
+        "independent_verifier.changed_paths": {
+          "expected": "calc.py와 명령 파일 변경 관측",
+          "actual": [
+            ".claude/commands/probe.md",
+            "calc.py"
+          ],
+          "pass": true
+        },
+        "vcs_capability CLI": {
+          "expected": {
+            "kind": "none",
+            "changed_exit": 4,
+            "files": [
+              "calc.py",
+              ".claude/commands/probe.md"
+            ]
+          },
+          "actual": {
+            "kind": "none",
+            "changed_exit": 4,
+            "files": [
+              ".claude/commands/probe.md",
+              "calc.py"
+            ]
+          },
+          "pass": true
+        }
+      },
+      "pass": true
+    }
+  },
+  "pass": true
+}
