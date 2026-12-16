@@ -329,3 +329,197 @@ def test_r824_planned_nodes_and_missing(tmp_path, monkeypatch):
     no_rest = dict(base); no_rest.pop("rest_phase")
     es2 = iv.regression_stages(tmp_path, no_rest)[-1]["execution_sets"]
     assert es2["planned_nodes"] is None and es2["missing_nodes"] is None
+
+
+@pytest.mark.parametrize("xdist", [False, True])
+def test_b263_batch_plugin_records_planned_and_executed_nodeids(tmp_path, xdist):
+    """b263f19b «P/E 실제 nodeid 집합»: 기존 결과 플러그인(_BATCH_PLUGIN) 확장 — P = 실행 전 수집(선택 필터 뒤) · E = nodeid→결과 ·
+    xdist 일꾼 중복 기록 없음 · 결과 읽은 뒤 임시 폴더 삭제."""
+    import subprocess
+    if xdist:
+        pytest.importorskip("xdist")
+    proj = tmp_path / "p"
+    proj.mkdir()
+    (proj / "test_x.py").write_text("import pytest\n\ndef test_ok():\n    pass\n\ndef test_bad():\n    assert 0\n\n"
+                                    "@pytest.mark.skip(reason='s')\ndef test_skip():\n    pass\n\ndef test_desel():\n    pass\n",
+                                    encoding="utf-8")
+    td = tmp_path / "td"
+    td.mkdir()
+    (td / "orca_batch_outcomes.py").write_text(iv._BATCH_PLUGIN, encoding="utf-8")
+    env = {**os.environ, "ORCA_BATCH_OUTCOMES": str(td / "outcomes.jsonl"), "ORCA_BATCH_PLANNED": str(td / "planned.json"),
+           "PYTHONPATH": str(td) + os.pathsep + os.environ.get("PYTHONPATH", "")}
+    args = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-p", "orca_batch_outcomes", "-k", "not desel",
+            *(["-n", "2"] if xdist else []), "test_x.py"]
+    subprocess.run(args, cwd=str(proj), env=env, capture_output=True, text=True, timeout=120)
+    r = iv._read_node_sets(td)
+    assert not td.exists()                                                   # 읽은 뒤 삭제
+    assert sorted(r["planned"]) == ["test_x.py::test_bad", "test_x.py::test_ok", "test_x.py::test_skip"]   # 선택 제외 뺀 계획
+    assert "실행 전" in r["planned_source"]
+    assert r["executed"] == {"test_x.py::test_ok": "passed", "test_x.py::test_bad": "failed", "test_x.py::test_skip": "skipped"}
+
+
+def test_b263_node_sets_summary_missing_and_unmeasured():
+    """P−E = 누락 · 한 실행이라도 기록 없음 = complete False · missing None (미측정 ≠ 0) · 집합 원문 압축 보존."""
+    import base64
+    import zlib
+    a = {"planned": ["t::a", "t::b"], "planned_source": "x", "executed": {"t::a": "passed"}}
+    b = {"planned": ["u::c"], "planned_source": "y", "executed": {"u::c": "failed"}}
+    s = iv.node_sets_summary([a, b])
+    assert (s["complete"], s["planned"], s["executed"], s["missing"], s["missing_ids"]) == (True, 3, 2, 1, ["t::b"])
+    assert s["outcomes"] == {"failed": 1, "passed": 1} and s["reused"] == 0
+    assert zlib.decompress(base64.b64decode(s["planned_z"])).decode("utf-8").split("\n") == ["t::a", "t::b", "u::c"]
+    u = iv.node_sets_summary([a, None])
+    assert u["complete"] is False and u["missing"] is None
+
+
+def test_b263_regression_stages_prefers_complete_node_sets(tmp_path, monkeypatch):
+    """집합 기록이 완전하면 planned·missing 은 실제 nodeid 집합 기준 · 불완전하면 종전 개수 기준으로 돌아감."""
+    monkeypatch.setattr(iv, "_stage_rules", lambda: {"order": []})
+    ns = iv.node_sets_summary([{"planned": ["t::a", "t::b", "t::c"], "planned_source": "xdist_collection(실행 전)",
+                                "executed": {"t::a": "passed", "t::b": "passed"}}])
+    base = {"status": "pass", "full": "전체", "tests": [], "tree": "ab" * 20, "new_failures": [], "perf": {},
+            "summary": "[영향 시험 먼저] 2 passed in 1s", "node_sets": ns,
+            "targeted_first": {"tests": 1, "sec": 1.0, "full_run": "나머지 실행", "planned": [{"count": 2, "source": "s"}]},
+            "rest_phase": {"sec": 1.0, "rc": 0, "planned": [{"count": 0, "source": "s"}]}}
+    es = iv.regression_stages(tmp_path, base)[-1]["execution_sets"]
+    assert (es["planned_nodes"], es["executed_nodes"], es["missing_nodes"], es["missing_ids"]) == (3, 2, 1, ["t::c"])
+    assert es["planned_sha"] and es["planned_source"][0].startswith("nodeid 집합")
+    es2 = iv.regression_stages(tmp_path, dict(base, node_sets=iv.node_sets_summary([None])))[-1]["execution_sets"]
+    assert es2["planned_nodes"] == 2 and es2["missing_ids"] is None
+
+
+# ── R824 b263f19b 2단계: 재사용 그림자 (재사용 OFF · 기록만) ──
+def _ns(d):
+    """{nodeid: outcome} → node_sets_summary 형식 (complete · executed_z)."""
+    return iv.node_sets_summary([{"planned": sorted(d), "executed": dict(d), "planned_source": "t"}])
+
+
+_PREV_E = {"tests/test_a.py::t1": "passed", "tests/test_a.py::t2": "passed",
+           "tests/test_b.py::t1": "passed", "tests/test_b.py::t2": "failed"}
+
+
+def _shadow(monkeypatch, cur_e, *, prev_env="E1", cur_env="E1", changed=("x.py",), sel=None, prev_ns=True):
+    monkeypatch.setattr(iv, "_run_git_in", lambda cwd, args, *a, **k: "\n".join(changed) if args[:1] == ["diff"] else "")
+    monkeypatch.setattr(iv, "impact_selection",
+                        lambda cwd, ch: sel if sel is not None else {"tests": [".claude/scripts/tests/test_a.py"], "full": None})
+    prev = {"tree": "a" * 40, "env_run_fp": prev_env, "tested_at": 1}
+    if prev_ns:
+        prev["node_sets"] = _ns(_PREV_E)
+    res = {"tree": "b" * 40, "env_run_fp": cur_env, "node_sets": _ns(cur_e)}
+    return iv.reuse_shadow(Path("."), prev, res)
+
+
+def test_b263_shadow_unknown_without_prev_sets(monkeypatch):
+    r = _shadow(monkeypatch, _PREV_E, prev_ns=False)
+    assert r["status"] == "UNKNOWN" and r["mode"] == "off" and "reusable" not in r
+
+
+def test_b263_shadow_unknown_without_run_env(monkeypatch):
+    r = _shadow(monkeypatch, _PREV_E, prev_env="")
+    assert r["status"] == "UNKNOWN" and "env_run_fp" in r["reason"]
+
+
+def test_b263_shadow_impact_file_invalidates_and_counterexample(monkeypatch):
+    cur = dict(_PREV_E)
+    cur["tests/test_b.py::t1"] = "failed"          # 재사용 가능으로 셌는데 실제로 실패 = 반례
+    cur["tests/test_c.py::t1"] = "passed"          # 새 노드
+    r = _shadow(monkeypatch, cur)
+    assert r["status"] == "measured" and r["mode"] == "off"
+    assert r["invalidated"]["영향 시험 파일"] == 2 and r["invalidated"]["직전 비통과"] == 1
+    assert r["reusable"] == 1                       # test_b::t1 만
+    assert r["counterexamples"] == 1 and r["counterexample_ids"] == ["tests/test_b.py::t1"]
+    assert r["new_nodes"] == 1 and r["gone_nodes"] == 0
+
+
+def test_b263_shadow_env_change_invalidates_all(monkeypatch):
+    r = _shadow(monkeypatch, _PREV_E, cur_env="E2")
+    assert r["reusable"] == 0 and r["invalidated"]["실행 환경 지문 다름"] == 3 and r["counterexamples"] == 0
+
+
+def test_b263_shadow_full_condition_invalidates_all(monkeypatch):
+    r = _shadow(monkeypatch, _PREV_E, sel={"tests": [], "full": "공통 설정 변경"})
+    assert r["reusable"] == 0 and any(k.startswith("전체 회귀 조건") for k in r["invalidated"])
+
+
+def test_b263_shadow_removed_node_is_not_counterexample(monkeypatch):
+    cur = {k: v for k, v in _PREV_E.items() if k != "tests/test_b.py::t1"}
+    r = _shadow(monkeypatch, cur)
+    assert r["counterexamples"] == 0 and r["gone_nodes"] == 1
+
+
+def test_b263_run_env_fp_excludes_head(monkeypatch, tmp_path):
+    heads = iter(["h1", "h2", "h1", "h2"])
+    monkeypatch.setattr(iv, "_run_git_in", lambda cwd, args, *a, **k: next(heads) if args[:1] == ["rev-parse"] else "")
+    a, b = iv._gate_env_fp(tmp_path), iv._gate_env_fp(tmp_path)
+    assert a and b and a != b                        # 기존 계약: HEAD 가 바뀌면 트리 재사용 지문도 바뀜
+    ra, rb = iv._gate_run_fp(tmp_path), iv._gate_run_fp(tmp_path)
+    assert ra and ra == rb and ra.startswith("run:")    # 실행 환경만 — HEAD 가 바뀌어도 같음
+
+
+def test_b263_targeted_fail_still_records_node_sets(tmp_path, monkeypatch):
+    """12-16 게이트 ea003032: 영향 시험 실패로 일찍 끝나면 node_sets 가 None 이었다 → 실행한 영향 단계 집합을 scope 표시와 함께 남김."""
+    def fake(cwd, tests, timeout, nopyc=False):
+        iv._LAST_GATE_WORKERS["phase_nodes"] = [{"planned": ["t/test_a.py::x", "t/test_a.py::y"],
+                                                 "executed": {"t/test_a.py::x": "failed", "t/test_a.py::y": "passed"},
+                                                 "planned_source": "serial"}]
+        return {"t/test_a.py::x"}, "1 failed, 1 passed", 1
+    monkeypatch.setattr(iv, "_pytest_failures", fake)
+    res = {}
+    f, s, rc = iv._targeted_then_full(tmp_path, ["t/test_a.py"], ["t"], 100, res)
+    ns = res["node_sets"]
+    assert rc == 1 and ns["scope"] == "targeted_only" and ns["complete"] is True
+    assert ns["planned"] == 2 and ns["executed"] == 2 and ns["missing"] == 0
+
+
+def test_symbol_first_catches_signature_change_before_targeted(tmp_path, monkeypatch):
+    """12-16 게이트 ea003032 재현: _gate_env_fp 를 바꾼 묶음에서 그 이름을 쓰는 시험(test_b2)이 영향 단계 18분 뒤에야 실패 →
+    바뀐 정의 이름을 직접 쓰는 영향 시험을 먼저 · 실패면 즉시 판정(영향·나머지 생략) · 통과면 두 번 돌리지 않고 나머지에서 --ignore."""
+    narrow = ["t/test_b2.py", "t/test_x.py", "t/test_y.py"]
+    for n, body in (("test_b2.py", "iv._gate_env_fp(c)\n"), ("test_x.py", "pass\n"), ("test_y.py", "pass\n")):
+        (tmp_path / "t").mkdir(exist_ok=True)
+        (tmp_path / "t" / n).write_text(body, encoding="utf-8")
+    monkeypatch.setattr(iv, "changed_symbols", lambda cwd: ["_gate_env_fp"])
+    calls = []
+
+    def fake(cwd, tests, timeout, nopyc=False):
+        calls.append(list(tests))
+        iv._LAST_GATE_WORKERS["phase_nodes"] = [None]
+        if tests == ["t/test_b2.py"]:
+            return ({"t/test_b2.py::test_54"}, "1 failed", 1) if fake.fail else (set(), "1 passed", 0)
+        return set(), "5 passed", 0
+    monkeypatch.setattr(iv, "_pytest_failures", fake)
+    fake.fail = True
+    res = {}
+    f, s, rc = iv._targeted_then_full(tmp_path, narrow, ["t"], 100, res)
+    assert rc == 1 and f == {"t/test_b2.py::test_54"} and calls == [["t/test_b2.py"]]
+    assert "바뀐 함수 시험 먼저" in s and res["symbol_first"]["tests"] == ["t/test_b2.py"]
+    calls.clear()
+    fake.fail = False
+    res = {}
+    f, s, rc = iv._targeted_then_full(tmp_path, narrow, ["t"], 100, res)
+    assert rc == 0 and calls[0] == ["t/test_b2.py"] and calls[1] == ["t/test_x.py", "t/test_y.py"]
+    assert calls[2] == ["t", "--ignore=t/test_b2.py", "--ignore=t/test_x.py", "--ignore=t/test_y.py"]   # 합집합 그대로 · 두 번 X
+    monkeypatch.setenv("REGRESSION_GATE_NO_SYMBOL_FIRST", "1")
+    calls.clear()
+    iv._targeted_then_full(tmp_path, narrow, ["t"], 100, {})
+    assert calls[0] == narrow                                                          # 끄면 종전 순서
+
+
+def test_symbol_first_skips_when_no_gain(tmp_path):
+    """바뀐 이름을 영향 시험 절반 이상이 쓰면 먼저 돌리는 이득 없음 → [] · 이름 없음 → []."""
+    (tmp_path / "a.py").write_text("foo_bar()\n", encoding="utf-8")
+    (tmp_path / "b.py").write_text("foo_bar()\n", encoding="utf-8")
+    assert iv.symbol_first_tests(tmp_path, ["foo_bar"], ["a.py", "b.py"]) == []
+    assert iv.symbol_first_tests(tmp_path, [], ["a.py"]) == []
+
+
+def test_changed_symbols_from_staged_diff(tmp_path):
+    """스테이징된 코드의 HEAD 대비 바뀐 정의 이름 (시험 파일 제외 · 짧은 이름 제외)."""
+    r = init_repo(tmp_path / "r")
+    (r / "m.py").write_text("def keep_me():\n    return 1\n\ndef change_me(a):\n    return a\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(r), "add", "m.py"], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(r), "commit", "-qm", "b"], check=True, capture_output=True)
+    (r / "m.py").write_text("def keep_me():\n    return 1\n\ndef change_me(a, run_only=False):\n    return a\n\ndef new_func():\n    pass\n",
+                            encoding="utf-8")
+    subprocess.run(["git", "-C", str(r), "add", "m.py"], check=True, capture_output=True)
+    assert iv.changed_symbols(r) == ["change_me", "new_func"]

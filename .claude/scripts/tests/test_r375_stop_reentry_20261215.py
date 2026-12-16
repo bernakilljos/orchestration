@@ -329,3 +329,33 @@ def test_p0_request_status_change_is_progress_and_loop_guard_kept(rl, tmp_path):
                                        ("appr-1234abcd 승인 대기 중", 0)])
 def test_p0_hold_reason_needs_real_constraint(rl, tmp_path, reason, rc):
     assert rl.cmd_hold_next("R375@cccccccccccccccc", reason) == rc
+
+
+# ---- 1c45d509 (0b6806df 재현): PARTIAL 뒤 세션 관련 후속 후보 ----
+
+KEYC = [{"id": "R375@476974b7b11dbac7", "text": "476974b7 후속 독립 개발"}]
+
+
+def test_1c45_partial_evidence_names_candidate_key_blocks_stop(rl, tmp_path, capsys):
+    """게이트 없음 + 이 세션 요청 PARTIAL(verified) · 근거에 후보 key(476974b7)는 있으나 «R375» 글자는 없음 →
+    종전: 후보 머리(R375)만 대조해 후보 0 → Stop 허용 (야간 7시간 정체 형태) · 수정: key 앞 8자리도 세션 연결로 인정 → 안내 + Stop 막음."""
+    _state(tmp_path, KEYC)
+    _ledger(rl, [DONE[0], {"id": "R2", "status": "verified", "verification": "PARTIAL", "session_id": SID,
+                           "desc": "남은 지시서 빨리하고 push해", "evidence": "476974b7 게이트 pass 커밋 push · 후속 남음"}])
+    assert _gate(rl, {"session_id": SID, "hook_event_name": "Stop", "background_tasks": []}) == 2
+    assert "476974b7 후속 독립 개발" in capsys.readouterr().err
+
+
+def test_1c45_unrelated_partial_still_allows_stop(rl, tmp_path):
+    """무관 세션 보호 유지: 근거가 후보 key·R 번호 어느 것도 안 가리키면 종전대로 멈춤 허용 (무한 Stop 차단 X)."""
+    _state(tmp_path, KEYC)
+    _ledger(rl, [DONE[0], {"id": "R2", "status": "verified", "verification": "PARTIAL", "session_id": SID,
+                           "desc": "다른 일", "evidence": "문서 정리만"}])
+    assert _gate(rl, {"session_id": SID, "hook_event_name": "Stop", "background_tasks": []}) == 0
+
+
+def test_1c45_all_pass_normal_completion_allows_stop(rl, tmp_path):
+    """정상 완료 유지: 이 세션 요청 전부 PASS(completed) · 게이트 없음 → 후보가 있어도 멈춤 허용."""
+    _state(tmp_path, KEYC)
+    _ledger(rl, [dict(DONE[0], evidence="476974b7 완료")])
+    assert _gate(rl, {"session_id": SID, "hook_event_name": "Stop", "background_tasks": []}) == 0

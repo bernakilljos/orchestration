@@ -216,6 +216,9 @@ def test_usage_limit_stops_auto_continue_but_unknown_does_not(tmp_path):
         return _stop(tmp_path, background_tasks=GATE_BG).returncode
     assert rc(100) == 0
     assert (rc(40), rc(100, reset=-10), rc(100, age=3 * 3600)) == (2, 2, 2)
+    # 12-16 실측: 위임 2단계(95%)를 멈춤으로 써서 주간 97% 동안 게이트 대기마다 개발이 멈춤 → 멈춤선 = 99% (사용자 12-15)
+    assert (rc(95), rc(97), rc(98.9)) == (2, 2, 2)
+    assert rc(99) == 0
     f.unlink()
     assert _stop(tmp_path, background_tasks=GATE_BG).returncode == 2
     led = json.loads((tmp_path / ".claude" / "state" / "request-ledger.json").read_text(encoding="utf-8"))
@@ -344,3 +347,20 @@ def test_memory_shortage_really_stops_auto_continue(tmp_path, monkeypatch):
     assert "[병렬 진행]" in _stop(tmp_path, background_tasks=GATE_BG).stderr
     monkeypatch.setenv("ORCA_MIN_PHYS_FREE_GB", "1000")
     assert "[병렬 진행]" not in _stop(tmp_path, background_tasks=GATE_BG).stderr
+
+
+def test_usage_stop_line_is_separate_from_offload_level(monkeypatch):
+    """12-16: 위임 단계(90·95)와 멈춤선(99)은 별개 — 95%↑ 는 위임 2단계지만 멈춤 아님 · 환경 변수로 멈춤선 조정."""
+    import importlib
+    import sys as _s
+    _s.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+    import usage_offload as uo
+    assert uo.level_of({"seven_day": 97.0})[0] == 2 and not uo.stop_reached({"seven_day": 97.0})
+    assert uo.stop_reached({"seven_day": 99.0, "five_hour": 10.0}) and not uo.stop_reached({})
+    monkeypatch.setenv("USAGE_STOP_PCT", "96")
+    uo2 = importlib.reload(uo)
+    try:
+        assert uo2.stop_reached({"seven_day": 97.0})
+    finally:
+        monkeypatch.delenv("USAGE_STOP_PCT")
+        importlib.reload(uo)

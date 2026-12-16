@@ -194,6 +194,19 @@ def _get_rss_via_psutil(pid: int) -> Optional[int]:
         return None
 
 
+def _child_creationflags() -> int:
+    """R375 996f622c: psutil 없는 대체 경로(tasklist·taskkill)의 창 플래그 = 정본 cli_sentinel._child_creationflags
+    (→ hooks/prompt/_common.child_creationflags · 부모 콘솔 있으면 0 · 없으면 CREATE_NO_WINDOW + 계측).
+    watchdog-start.bat 은 pythonw(콘솔 없음)라 지정 없이 띄우면 새 콘솔 창이 생긴다 · 못 불러오면 NO_WINDOW."""
+    if platform.system() != "Windows":
+        return 0
+    try:
+        import cli_sentinel as _cs
+        return _cs._child_creationflags()
+    except Exception:  # noqa: BLE001
+        return 0x08000000
+
+
 def _get_rss_via_tasklist(pid: int) -> Optional[int]:
     """Windows fallback: parse `tasklist /FI` output for RSS in MB."""
     if platform.system() != "Windows":
@@ -204,6 +217,7 @@ def _get_rss_via_tasklist(pid: int) -> Optional[int]:
             ["tasklist", "/FI", f"PID eq {pid}", "/FO", "CSV", "/NH"],
             stderr=subprocess.DEVNULL,
             timeout=5,
+            creationflags=_child_creationflags(),
         ).decode("utf-8", errors="ignore").strip()
         if not out or "No tasks" in out:
             return None
@@ -328,6 +342,7 @@ def kill_worker_tree(pid: int, dry_run: bool = False) -> bool:
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 timeout=10,
+                creationflags=_child_creationflags(),
             )
         else:
             # Send SIGTERM to process group, then SIGKILL after grace

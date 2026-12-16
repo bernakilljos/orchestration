@@ -27,6 +27,9 @@ from claude_env import config_dir, env_num  # noqa: E402
 
 CODEX_PCT = env_num("USAGE_OFFLOAD_CODEX_PCT", 90.0, 1, 100)    # BASIS: agreed(2026-10-17 사용자 지시)
 GEMINI_PCT = env_num("USAGE_OFFLOAD_GEMINI_PCT", 95.0, 1, 100)  # BASIS: agreed(2026-10-17 사용자 지시)
+# 멈춤선 ≠ 위임 단계 (12-16 실측): 위임 2단계(95%)를 «자동 이어하기 멈춤» 으로 같이 써서 주간 95%↑ 동안 게이트 대기마다 개발이 멈췄다
+#   (후보 37·열린 요청 37 인데 independent_next = "") · 멈춤선은 사용자 결정 99% (12-15 «99프로까지»)
+STOP_PCT = env_num("USAGE_STOP_PCT", 99.0, 1, 100)              # BASIS: agreed(2026-12-15 사용자 지시)
 RATE_CACHE = Path(os.environ.get("USAGE_RATE_CACHE") or config_dir() / "state" / "rate-limits.json")
 
 LABEL = {"five_hour": "세션", "seven_day": "주간"}
@@ -68,6 +71,11 @@ def level_of(usage: dict) -> tuple[int, float, str]:
     pct = usage[key]
     lvl = 2 if pct >= GEMINI_PCT else 1 if pct >= CODEX_PCT else 0
     return lvl, pct, key
+
+
+def stop_reached(usage: dict) -> bool:
+    """세션·주간 중 높은 쪽이 멈춤선(STOP_PCT) 이상 — 자동 이어하기·고비용 배정을 멈출 때만 쓴다 (위임 단계와 별개)."""
+    return bool(usage) and max(usage.values()) >= STOP_PCT
 
 
 def cli_available(ai: str) -> bool:

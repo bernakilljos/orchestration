@@ -1731,7 +1731,7 @@ def _note_dev_pause(blocked: bool, now: datetime | None = None) -> str:
 
 
 def _usage_state() -> str:
-    """4de34d67-3: 플랜 사용률 3분류 — exhausted(위임 2단계 이상 · 정본 usage_offload) · normal · unknown(캐시 없음·오래됨·예외).
+    """4de34d67-3: 플랜 사용률 3분류 — exhausted(멈춤선 이상 · 정본 usage_offload.stop_reached · 12-16 위임 2단계 95% 와 분리) · normal · unknown(캐시 없음·오래됨·예외).
     오래된 캐시·예외를 여유로 보지 않는다 (계정·세션 전환 뒤 옛 값) · 비밀값은 읽지도 기록하지도 않음(수치만)."""
     try:
         import time as _t
@@ -1739,7 +1739,9 @@ def _usage_state() -> str:
         import usage_offload as _uo
         if _t.time() - _uo.RATE_CACHE.stat().st_mtime > BG_MAX_MIN * 60:
             return "unknown"
-        return "exhausted" if _uo.level_of(_uo.read_usage())[0] >= 2 else "normal"
+        stop = getattr(_uo, "stop_reached", None)   # 멈춤선 함수가 없는 판(옛 모듈·시험 대역)은 종전 기준(위임 2단계) 그대로
+        u = _uo.read_usage()
+        return "exhausted" if (stop(u) if callable(stop) else _uo.level_of(u)[0] >= 2) else "normal"
     except Exception:  # noqa: BLE001
         return "unknown"
 
@@ -2307,7 +2309,15 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
                   and _GATE_CMD_RX.search(str(x.get("command") or "")) for x in (tasks if isinstance(tasks, list) else []))
     if not gate_bg:
         said = " ".join(f"{r.get('desc') or ''} {r.get('evidence') or ''}" for r in mine)
-        run = [c for c in run if re.search(r"\b" + re.escape(re.split(r"[@#]", str(c["id"]))[0]) + r"\b", said)] if mine else []
+        # 1c45d509 (0b6806df 재현): 후보 머리(R375)만 대조하면 근거에 그 일의 key(예: 476974b7)를 적고도 «R375» 글자가 없는
+        #   PARTIAL 요청은 연결이 끊겨 후보 0 → Stop 허용 (야간 7시간 정체 형태) → 이 세션 원장 근거의 key 앞 8자리도 연결로 인정
+        #   (next-actions 글자 X · 원장 = 정본 · 무관 세션·전부 완료 세션은 종전대로)
+        def _linked(c) -> bool:
+            head, _sep, key = str(c["id"]).partition("@")
+            head = re.split(r"[#]", head)[0]
+            return bool(re.search(r"\b" + re.escape(head) + r"\b", said)
+                        or (len(key) >= 8 and re.search(r"\b" + re.escape(key[:8]), said)))
+        run = [c for c in run if _linked(c)] if mine else []
     mem, use = _memory_state(), _usage_state()
     blocked = _memory_blocked()
     if blocked or _usage_exhausted():   # 멈춤 판정 = 기존 공개 함수 경유 (호출자·시험 교체 지점 유지)
