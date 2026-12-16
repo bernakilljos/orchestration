@@ -112,7 +112,7 @@ def test_subprocess_xdist_controller_records_results(tmp_path):
     assert len(doc["files"][".claude/scripts/tests/test_contract_tests_guard_20261215.py"]) == 6
 
 
-def test_subprocess_empty_failure_skip_and_background_recording(tmp_path):
+def test_subprocess_empty_failed_and_skipped_results_are_recorded(tmp_path):
     sid = "t00-outcomes-" + uuid.uuid4().hex
     env = os.environ.copy()
     env["CLAUDE_CODE_SESSION_ID"] = sid
@@ -143,4 +143,46 @@ def test_subprocess_empty_failure_skip_and_background_recording(tmp_path):
         delayed = list((ROOT / ".claude/state/contract-tests/runs").glob(f"{sid}-*.json"))
         assert len(delayed) == 3
     finally:
+        test_path.unlink(missing_ok=True)
+
+
+def test_pending_rereads_record_created_by_background_pytest(tmp_path):
+    sid = "t00-background-" + uuid.uuid4().hex
+    started = tmp_path / "pytest-started"
+    release = tmp_path / "pytest-release"
+    test_path = ROOT / ".claude/scripts/tests" / f"test_t00_background_{uuid.uuid4().hex}.py"
+    test_path.write_text(
+        "import os\nfrom pathlib import Path\n"
+        "def test_wait_for_parent_release():\n"
+        "    Path(os.environ['T00_STARTED']).write_text('started', encoding='utf-8')\n"
+        "    release = Path(os.environ['T00_RELEASE'])\n"
+        "    import time\n"
+        "    deadline = time.monotonic() + 20\n"
+        "    while not release.exists() and time.monotonic() < deadline: time.sleep(0.01)\n"
+        "    assert release.exists()\n", encoding="utf-8")
+    try:
+        ct.record_edit(ROOT, sid, str(test_path))
+        env = os.environ.copy()
+        env["CLAUDE_CODE_SESSION_ID"] = sid
+        env["T00_STARTED"] = str(started)
+        env["T00_RELEASE"] = str(release)
+        env.pop("ORCA_BATCH_OUTCOMES", None)
+        env.pop("ORCA_BATCH_PLANNED", None)
+        proc = subprocess.Popen(
+            [sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider", str(test_path)],
+            cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        deadline = __import__("time").monotonic() + 15
+        while not started.exists() and proc.poll() is None and __import__("time").monotonic() < deadline:
+            __import__("time").sleep(0.02)
+        assert started.exists(), "하위 pytest가 대기 상태에 들어가지 않음"
+        assert ct.pending(ROOT, sid) == {".claude/scripts/tests/" + test_path.name: [".claude/scripts/tests/" + test_path.name]}
+        release.write_text("release", encoding="utf-8")
+        output, _ = proc.communicate(timeout=30)
+        assert proc.returncode == 0, output
+        assert "1 passed" in output, output
+        assert ct.pending(ROOT, sid) == {}
+    finally:
+        if "proc" in locals() and proc.poll() is None:
+            proc.kill()
+            proc.communicate(timeout=10)
         test_path.unlink(missing_ok=True)
