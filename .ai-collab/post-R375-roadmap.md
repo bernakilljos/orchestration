@@ -147,3 +147,22 @@ Q03 전문 Agent 전수 조사·복원 및 Q04 Common SDK, Q05 협업, Q06 실�
 
 ## USER-DOTNET20-REFERENCE-NOT-MIGRATION-20261215 — 사용자 정정: 닷넷 2.0은 비교 기준본, 전환 대상 아님
 기존 닷넷 2.0의 실제 소스·모듈·설정·화면·업무 동선 중 사용자 승인 및 접근 가능한 원본을 분석하여 왜 제품 완성도가 높은지 근거를 도출하고 현재 각 솔루션의 설계 및 디자인 개선에 적용한다. .NET 프레임워크 교체·신규 .NET 제품 착수·원본 업무 소스/고객 데이터 복제 지시가 아니다. 기존 Python/SQLite 및 각 대상의 현재 기술 스택·업무 기능 유지. 원본 미접근은 UNKNOWN으로 기록하며 분석 완료를 주장하지 않는다. 실제 원본 위치/버전/SHA 및 캡처 기준, 분석 결과→현재 모듈/호출부→차이→개선 설계→실제 전후 검증을 연결한다. 메타데이터 기반 동적 처리, 공통 메뉴/팝업/그리드/검색/권한/상태, 디자인 일관성·사용자 업무 흐름·운영 안정성을 분석 대상으로 삼는다. 기존 제품별 50% 캡처 검토 트리거 및 Digital Twin 방식(실제 캡처→ChatGPT 독립 시각 분석·필요 시 개선 시안/명세→Claude 구현→QA 전후 비교) 유지. 개인용 오케스트레이션 관제와 고객용 제품의 목적·범위를 구분하여 동일 업무 기능/UI 강제 금지. 기존 Q03~Q06/Q13 및 R375 관제 누락 해소 기준에 연결, 신규 R/중복 엔진/프레임워크 전환 금지. 독립 개발 및 현재 회귀는 중단하지 않는다. 기존 승인·보안·원장 종결 기준 유지.
+
+
+## 2026-12-16 사용자 직접 예약 — 다중 CLI 자동 전환·인증·VS Code·전파 설계 (개발 보류)
+기존 R375 리뷰 0f5a8c72 예약의 구체화이며 Q02/Q04/Q05/Q06/Q13 기존 범위에 매핑 검토. 신규 R/key 발행 금지. 이 기능에 한하여 R375 독립 종결 및 Claude 주간 0% 실제 확인 두 조건 충족 전 코드 수정/실행/설치/전파 금지. 기존 R375/R824 및 다른 독립 과제는 그대로 진행. 현재 문서 예약만, 기술 합격 아님.
+### 실제 소스 확인 (HEAD 0f5a8c72)
+- codex-auto.bat (55ac52da) 프로젝트 루트에서 .claude/scripts/codex-a.bat --auto 호출. gemini-auto.bat (20c784c7)는 gemini-a.bat --verify 호출: 현재 동일 개발 역할이 아님. .claude/rules/gemini-review-policy.md (0e971ec5)는 Claude 채택 결정 및 사용자 승인 요구, route.py --check gemini와 orca.db 참조. 기존 정책 우회 금지; Claude 부재시 검증/승인 대기와 공통 개발 가능 작업을 분리하는 명시적 계약 설계 필요.
+- .claude/scripts/external-watchdog.py (52df3288) OS Task Scheduler 독립 실행, 프로젝트 heartbeat/프로세스 이름 확인, 선택적 VS Code 전체 강제 재시작 경로 존재. 다중 엔진 감시에는 PID+생성시각+작업/워크스페이스 소유권, 정상 종료/체크포인트 필요. 기존 전체 Code.exe 종료 경로를 전환에 사용 금지.
+- 기존 7d59_autodev_policy_consumer_map_20261215.md (6b986bc6)는 deploy-vscode-settings.sh, 사용자 override 보존, sandbox-policy.json 및 repair_sandbox 자원 정책을 기록; 실제 AUTO_DEV 실행경로 연결은 부분/미연결 보고. 신규 launcher/프로필/DB 중복 금지, 실제 원본과 설치처 및 호출부 재확인.
+### 공식 원문 확인 2026-12-16 (설치 버전 적용성 미확인)
+- VS Code API https://code.visualstudio.com/api/references/vscode-api : 확장 API 및 인증 provider 범위. VS Code 인증이 세 CLI 계정 인증을 자동 공유한다고 가정 금지. terminal 생성/종료 이벤트와 workspace cwd 계약은 착수 시 설치 버전 대조.
+- Codex App Server https://learn.chatgpt.com/docs/app-server : 인증/이력/승인/이벤트 JSON-RPC, stdio 지원, 자동 작업에는 SDK 권장. 로컬 stdio 우선 검토, 실험적 websocket 강제 도입 금지. 실제 account/rate-limit 조회 및 갱신 지원은 설치 버전 검증.
+- Gemini CLI authentication https://geminicli.com/docs/get-started/authentication/ : 공식 인증 설정 경로. 실제 인증 재사용/갱신/할당량 조회는 버전별 확인. 7일 만료 하드코딩 금지.
+- Claude Hooks https://code.claude.com/docs/en/hooks : lifecycle 이벤트 기반. 한도 소진시 이벤트 호출 보장 가정 금지. 독립 감시가 필요.
+### 설계 계약 및 검증 계획
+1. PC/OS 사용자별 공통 감시, 공급자+계정+한도창별 상태 공유, 프로젝트별 원장/작업/저장소/워크스페이스 분리. 기존 route/DB/watchdog/전파 manifest 우선 재사용. 비밀값 저장·로그·전파 금지. 인증 유효/만료/갱신필요/UNKNOWN과 사용량 소진/복구/UNKNOWN 구분, 공식 갱신만, MFA 사용자 알림. 평상시 가벼운 상태 점검, 95% 사전 인계(개발 계속), 실제 제한시 Claude→Codex→Gemini, 모두 소진시 AI 개발 중지·독립 감시 유지. 상위 엔진 복구시 안전한 인계 후 복귀. 0%는 관측된 reset이지 추정값 아님. 무한 재시도/자동 유료 초과 금지.
+2. VS Code 기존 창 유지, 해당 workspace cwd 및 관리 소유권이 확인된 terminal만 열고 닫기. 외부 cmd 대안은 기존 실행 경로 비교 후 선택. CLI/IDE 종료에도 독립 감시 및 체크포인트 유지. 진행 중 회귀시험 소유권 보존, 강제 kill/전체 VS Code 종료 금지. 계정 공유 프로젝트 중복 실행 방지, 16GB 기존 자원 admission 재사용.
+3. 엔진별 설치/버전/인증/권한/Hook/Skill/MCP/Agent/실제 실행 및 검증 capability 동적 탐지. 구현 가능과 검증 가능 분리. 파일명/프로젝트명만으로 분류 금지. 95% 이전부터 기존 원장에 HEAD/worktree/diff/미완료 기준/시험/승인/다음 작업 체크포인트 갱신. 동일 작업 중복 배정 금지. 독립 검증 및 기존 승인 유지.
+4. AUTO_DEV 원본→설치처 전파: 프로젝트 동적 발견, 기존 manifest/override/버전/ACK/dry-run/diff/rollback 재사용, 사용자 설정 보존. 솔루션별 정책 및 원장 격리, 계정 상태 중복 감시 금지. 신규 프로젝트와 기존 프로젝트 모두 적용 가능해야 함. 구현·독립 검증 후에만 전파.
+5. 착수 후 시험: 95/100/reset, 단기/주간/일일 혼합, 3엔진 전체 소진 및 각 복구 순서, 인증 만료/MFA/네트워크/UNKNOWN, CLI/VS Code 종료, 다중 workspace/계정 공유, dirty worktree/회귀 진행/중복 소유권, Claude 전용 검증 보류, 전파/재전파/rollback/사용자 override. 실제 설치 환경 및 격리 fixture 구분, 기존 시험 재사용. 실제 로그·SHA·상태 전이·전파 ACK 및 독립 판정 제출. 전체 호출부/설치 버전/실제 quota API 확인은 아직 미완료이므로 착수 시 SOURCE/WEB 계약대로 재검증.
