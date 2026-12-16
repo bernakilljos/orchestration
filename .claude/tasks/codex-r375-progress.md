@@ -1,2 +1,4 @@
 # Codex R375 3일 작업 진행 기록 (append-only · 작업서 .claude/tasks/codex-r375-3day-20261216.md § 8-5 형식)
 
+[2026-12-16 KST] T00 · 커밋 `1f796bc3baee58324f8880ea81dfc8fa1e99af95` · 원격 `origin/codex/r375-3day` SHA 동일 확인 · 게이트 트리 `3816621c6918523bf480c2d2144bd98b26225bb3`, status `preexisting`(gate-isolated 종료 코드 0; 새 실패 0; 기존 실패: 전체 3건 및 시간 민감 격리 1건, Full에선 나머지 전체까지 실행됨) · 수정 전 변수 목록 명령이 pending을 해소하는 반례 실패 확인 · 수정 후 nodeid/기존 계약 표적시험 11개 통과, 전체 기존 계약시험 258 passed/14 skipped · 변경 파일: `.claude/scripts/lib/contract_tests.py`, `.claude/scripts/tests/conftest.py`, `.claude/scripts/tests/test_contract_tests_nodeid_20261216.py`, `guide.txt` 한 줄 · 기록 파일: `.claude/state/regression-gate.3816621c6918.json` · UNKNOWN: 사용자 요구의 실제 subprocess 수집 0/부분 실패/skip 및 비동기 pending 재조회 시나리오를 각각 정식 하위 프로세스 시험으로 입증하지 못함; 구현은 미완료로 두고 해당 시험 보강 필요 · Confidence 6/10 — Claude 검토 필요
+
