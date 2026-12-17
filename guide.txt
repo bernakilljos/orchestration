@@ -3079,3 +3079,10 @@ scheduler_only goal 33 등록 (PENDING · 수동 호출 X) · 다음 자연 사�
 - 2026-12-17 R824 P/E 결과 완전성: 실제 pytest 종료 코드·xfail/XPASS 구분 추가 · 실패/timeout/누락/중복 계획/손상 결과/worker 수집 불일치/빈 집합은 complete 아님 · serial/xdist subprocess 반례와 설치 버전·공식 hook 대조 · evidence/R375/R824_nodeid_sets_20261217.md
 - 2026-12-17 전파 대상 정책: 대상의 .claude/propagate-override.json 에 {"DRY_RUN_ONLY": true} 를 두면 merge-to-target --apply 가 그 대상에 쓰지 않는다(--force 도 못 넘음 · 파일이 깨졌으면 보류) · 다른 항목은 쓰이지 않으며 미리보기에 그렇게 표시 · 미리보기는 루트의 스택을 전부 보여 주고 worktree(.git 파일)도 git 으로 본다
 - 2026-12-17 부하 민감 시험 분리: 게이트가 학습한 직렬 시험은 그 시험 함수 자체가 바뀔 때만 풀린다 (같은 파일의 다른 시험을 고치면 유지) · 자동 개발 배치는 RAM 표 worker-cap 이 0 이면 그 회차를 건너뛴다 · 협업 확인은 이미 처리된 승인 블록의 Git 이력을 다시 훑지 않는다 (76~219초 → 7.5초)
+- 2026-12-17 R824 회귀 시간 단축: 시험 파일이 20개 미만이어도 시험 함수가 sandbox-policy gate_parallel_min_tests(100) 이상이면 병렬(일꾼 ≤ 파일 수 · 0 = 종전) — 파일 8~13개에 시험 382~469건이 직렬 629~829초 걸리던 것 · 앞 단계에서 돈 파일(--ignore)은 시간 민감 직렬 단계가 다시 돌지 않음(중복 2~6건) · 수집 첫 기록의 중복 nodeid 도 불일치로 판정(CI Windows 실패 원인)
+- 2026-12-17 원장 근거 보호: request-ledger.py complete 는 다른 세션 요청에 이미 있는 근거 문장을 거부한다 (의도한 공유는 --shared-evidence <사유>) · 바뀌기 전 근거는 요청의 evidence_history 에 최근 10개 보존 (반복문으로 164건을 덮은 사고 재발 방지)
+- 2026-12-17 기록 잇기 조회: python .claude/scripts/lib/trace.py reconstruct <R번호|event_id|커밋|검토 key> — 원장·협업 state·추적·세션 DB·게이트·git 을 읽기만 해서 잇는다 (등급·출처 표시 · 증거 아님 · 기록이 없으면 UNKNOWN)
+- 2026-12-17 지금 유효한 지시만 보기: ai-collab-report.py view <요청ID> (열린 key·상시 제약·사용자 결정 전문 + 나머지 절은 줄 범위 색인) · 원문 일부 = lookup <요청ID> <key|--lines a-b> (데이터 표시) · 읽기 전용이며 전체판 확인(ACK) 조건은 그대로 · queue 는 검토 파일이 없어 못 올린 열린 key 를 UNKNOWN 으로 표시
+- 2026-12-17 웹 관제 화면 개선 (web-control.py open): 협업 검토 항목 종결 수(원장 실측)·CPU/RAM/디스크/가상 메모리 막대·회귀 게이트 상태 표·한국어 상태·다음 작업 펼치기 · 1920/1366/420 폭 · 데이터 모델·보안·닫기 조건은 그대로
+- 2026-12-17 route.py --check 모델별 하루 비용 상한: 없는 열을 조회해 항상 0 이던 것 → 최근 24시간 실제 기록(cost_usd) 합계 · 조회 실패 = UNKNOWN 이고 통과 안 함 · 일일 상한이 없으면 종전과 같음
+- 2026-12-17 kit-stats.py cost 의 «현재 세션» 비용: 없는 열(metrics.session_id)을 조회해 줄이 나오지 않던 것 → task_id 로 조회

@@ -203,6 +203,7 @@ def test_r364_blocked_goals_not_resumed_and_block_stable(tmp_path):
     assert "확인 질문 없이 이어서 진행" not in t and "BLOCKED goal 2 건" in t
 
 
+@pytest.mark.timing   # 벽시계 제한 10초 이하 — 병렬 부하와 겹치면 실패 (12-17 R824) · 기준 그대로 단독 실행
 def test_r371f_dead_holder_lock_reclaimed_immediately(tmp_path):
     """R371 후속 (2026-11-26 실측): 주인이 죽은 잠금도 30초를 다 기다렸고, Stop 경로는 10초에 끊어 유실됐다 →
     잠금에 적힌 pid 가 죽었으면 즉시 회수 (격리 측정: 9개 동시 쓰기 유실 9→0 · 대기 29.6초→0.24초 이하)."""

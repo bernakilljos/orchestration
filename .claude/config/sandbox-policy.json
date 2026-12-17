@@ -22,6 +22,8 @@
   "_gate_dev_reserve_note": "12-15 d26ffd4f GATE-DEVELOPMENT-RESERVE: 회귀 일꾼 수를 정하기 전에 개발 lane 몫(lane 수 × memory_admission 작업당 예상 × 여유 계수)과 시스템 하한(min_phys_free_gb)을 먼저 뺀다 · commit 은 차단선(block_pct) 아래 남는 만큼만 · 실측 근거: 일꾼 10 이 commit 95.5% → 개발 blocked · 0 = 예약 없음(종전 동작)",
   "gate_dev_reserve_threads_per_lane": 2,
   "_gate_dev_reserve_threads_note": "12-15 d26ffd4f · 게이트 afb576a7 blocked 실측: 일꾼 수를 CPU 목표(80%)−시작 부하로만 정해 게이트 중 개발(표적 시험)이 시작되면 CPU 90%↑ 173/481 표본 → 시간 민감 시험 3건 시간 초과 · 개발 lane 마다 이 스레드 수를 일꾼 예산에서 먼저 뺀다 (값 = 표적 시험 1묶음 실측 근거로 조정 · 0 = 종전 동작)",
+  "gate_parallel_min_tests": 100,
+  "_gate_parallel_min_tests_note": "12-17 R824 6f6dab46: 파일이 20개 미만이어도 시험 함수가 이 수 이상이면 병렬 · 근거 = 파일 8~13개에 시험 382~469건 직렬 629~829초(건당 약 1.7초) · 0 = 종전 동작(파일 수만)",
   "gate_cpu_fallback_workers": 3,
   "gate_cpu_fallback_pct": 80,
   "_gate_cpu_priority_note": "R375 과제 5 — 우선순위: ① 명시 ORCA_GATE_WORKERS (상한 = 사용 가능 논리 CPU 절반 · 잘못된 값 = ③ 정책 기본) ② 동적 (gate_cpu_target_pct 기준 · 부하 유한값 0~100 일 때만) ③ 측정 실패 fallback = min(gate_cpu_fallback_workers, 사용 가능 스레드 × gate_cpu_fallback_pct%) · UNKNOWN 으로 기록 · 사용 가능 스레드 = min(cpu_count, affinity)",

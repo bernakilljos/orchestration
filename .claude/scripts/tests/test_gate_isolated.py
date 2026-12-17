@@ -4,6 +4,7 @@
 3 같은 트리 통과 결과 재사용 (실행기 다시 안 부름)
 4 다른 격리 게이트 실행 중(잠금) → 종료 3
 5 실패 결과 = 실행기 종료 코드 그대로 · 재사용 안 함"""
+import pytest
 import importlib.util
 import json
 import os
@@ -336,6 +337,7 @@ def test_r375_default_runner_records_real_pid(tmp_path, monkeypatch):
     assert res["isolated"]["runner_pid"] == res["self_pid"] and res["isolated"]["runner_pid"] != os.getpid()
 
 
+@pytest.mark.timing   # 벽시계 제한 10초 이하 — 병렬 부하와 겹치면 실패 (12-17 R824) · 기준 그대로 단독 실행
 def test_r375_inflight_same_tree_share_fail_owner_gone_and_other_tree(tmp_path, monkeypatch):
     """12-05 P0-3: 진행 중 같은 입력 결과 공유 반례 - (1) 주인 실패 = 실패 공유(같은 입력 재실행 X - 다른 SHA 귀속 X)
     (2) 주인이 결과 없이 강제 종료 = 대기자가 한 번 직접 실행 (3) 다른 트리 시험 중 = 종래대로 종료 3 - 기록은 gate-reuse.log."""

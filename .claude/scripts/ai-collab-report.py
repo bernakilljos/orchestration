@@ -10,6 +10,8 @@
   prune                                                            검토 끝난 완료 보고서 정리 (내용은 Git 이력·원장에 남음)
   poll                                                             5분 주기 확인 1회 — 처리 확정 안 된 requests·reviews 만 출력 (새것 0 · 없음 3)
   ack <요청ID|경로>                                                 처리 확정 (검증·보고 뒤 · report 는 연결 커밋 있는 지시를 자동 확정)
+  view <요청ID>                                                     지금 유효한 지시만 보기 (열린 key·상시 제약·결정 전문 + 나머지 절 색인 · 읽기 전용 · 보류 4)
+  lookup <요청ID> <key|--lines a-b>                                  검토 원문 일부를 «데이터» 표시와 함께 조회 (읽기 전용)
   queue [--no-write]                                               남은 PARTIAL 하위 항목 큐 → next-actions collab 블록 (R354 · 재개 주입)
   wait [--interval 300] [--max-sec 604800]                          셸이 poll 반복 → 새 파일 있을 때만 끝남 (Bash 백그라운드 · 대기 중 모델 호출 0)
 
@@ -2586,6 +2588,9 @@ def cmd_queue(write: bool = True, quiet: bool = False) -> int:
             f"ai-collab-report.py review-item-done <ID> <키> --evidence … · 갱신: ai-collab-report.py queue)")
     if n_dec:                                      # 06004195: 판정 대기(기준 전부 verified·남은 일 = 판정)는 실행 후보 아님 · 0 이면 표시 X
         head += "\n판정 대기 항목은 실행 후보 아님 (다른 실행 가능 후보를 계속 고름 · 판정 재요청 안 함)"
+    orphan = _collab_view().orphan_open(_st, {p.stem for p in rdir.glob("*.md")} if rdir.is_dir() else set())
+    if orphan:                                     # 12-17 D5: 검토 파일이 없어 조용히 빠지던 열린 key
+        head += f"\nUNKNOWN {len(orphan)}건 — 검토 파일이 없어 큐에 못 올린 열린 key (종결 아님): {', '.join(orphan[:5])}"
     nxt = _plan_next(_st, q, rq, write)            # R375 합의 19: 고착(동순위 뒤집기 X) + 바뀔 때만 이력·이유 기록
     if nxt:                                    # R375 12-05 P0-1·P0-2: ChatGPT 연결 없이도 로컬 원장·검토 항목에서 다음 1건 제시
         head += f"\n다음 실행 후보 (자체 판단 · 외부 독립 승인 아님): {nxt}"
@@ -3791,6 +3796,25 @@ def cmd_read(path: str) -> int:
     return 0
 
 
+def _collab_view():
+    """lib/collab_view.py (지금 유효한 지시 보기) — 필요할 때만 불러온다."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("collab_view", str(Path(__file__).resolve().parent / "lib" / "collab_view.py"))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def cmd_view(rid: str, want: str = "") -> int:
+    """지금 유효한 지시 보기(view)·원문 일부 조회(lookup) — state 저장·전체판 읽음 기록 없음 (ACK 조건 완화 아님)."""
+    if not _RID.match(rid):
+        print(f"[ai-collab] 요청 ID 형식 아님: {rid!r}", file=sys.stderr)
+        return 2
+    rc, out = _collab_view().run(sys.modules[__name__], rid, want)
+    print(out, file=sys.stderr if rc else sys.stdout)
+    return rc
+
+
 @_locked
 def cmd_link(rid: str) -> int:
     """aa1fc0d9 P0 ROADMAP-EXECUTION-LINK: 외부 정식 요청(requests/<rid>.md) 수신 → 원장 명시 연결 → 실행 큐 등록 (보고 아님 · 실행 ACK 아님).
@@ -3903,6 +3927,8 @@ def main(argv: list) -> int:
         return cmd_check_requests()
     if op == "read" and len(argv) >= 2:
         return cmd_read(argv[1])
+    if op in ("view", "lookup") and len(argv) >= (2 if op == "view" else 3):   # 12-17 CONTEXT-LIFECYCLE D1·D2 (읽기 전용)
+        return cmd_view(argv[1], argv[-1] if op == "lookup" else "")
     if op == "wait-gaps":
         return cmd_wait_gaps()
     if op == "accuracy":

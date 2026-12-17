@@ -8,6 +8,7 @@
 
 실제 훅 모듈 대신 가짜 모듈로 디스패처 main() 만 시험한다 (os._exit 때문에 하위 프로세스에서).
 """
+import pytest
 import json
 import subprocess
 import sys
@@ -71,6 +72,7 @@ def test_normal_all_hooks_fast(tmp_path):
     assert "TIMEOUT" not in log and "SKIP" not in log
 
 
+@pytest.mark.timing   # 벽시계 제한 10초 이하 — 병렬 부하와 겹치면 실패 (12-17 R824) · 기준 그대로 단독 실행
 def test_slow_optional_cannot_exceed_budget_and_required_still_runs(tmp_path):
     hooks = [["user-approval", "ok"], ["s1", "sleep:5"], ["s2", "sleep:5"], ["s3", "sleep:5"], ["ledger-auto-register", "ok"]]
     r, wall, text, log = _run(tmp_path, hooks, budget=1.5, hook_to=0.8)
@@ -80,6 +82,7 @@ def test_slow_optional_cannot_exceed_budget_and_required_still_runs(tmp_path):
     assert wall < 1.5 + 1.0 + 1.5, wall                 # 기한 + 출력 뒤 상한 + 프로세스 기동 여유 (수정 전: 0.8×3 = 2.4초 대기 + 기동)
 
 
+@pytest.mark.timing   # 벽시계 제한 10초 이하 — 병렬 부하와 겹치면 실패 (12-17 R824) · 기준 그대로 단독 실행
 def test_remaining_budget_shortens_each_wait(tmp_path):
     # 예산 1.0 · 훅 상한 0.8 · 느린 훅 2개 → 둘째는 0.2초만 기다려야 한다 (수정 전 0.8초)
     r, wall, text, log = _run(tmp_path, [["s1", "sleep:5"], ["s2", "sleep:5"]], budget=1.0, hook_to=0.8)
@@ -103,6 +106,7 @@ def test_abandoned_thread_does_not_hijack_next_hook_marks(tmp_path):
     assert "b.late" not in log, log
 
 
+@pytest.mark.timing   # 벽시계 제한 10초 이하 — 병렬 부하와 겹치면 실패 (12-17 R824) · 기준 그대로 단독 실행
 def test_post_output_logging_is_bounded(tmp_path):
     r, wall, text, log = _run(tmp_path, [["a", "ok"]], trace_sleep=10, post=0.5)
     assert r.returncode == 0

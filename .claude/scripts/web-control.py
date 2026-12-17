@@ -306,6 +306,23 @@ def _next_work() -> dict:
     return {"runnable": run, "last_poll": st.get("last_poll_hit")}
 
 
+def _closure() -> dict | None:
+    """협업 검토 항목 종결 수 — 가장 최근에 보고한 요청의 원장(review_items_seen·done) 그대로 셈 · 기록 없음 = None (비율을 만들지 않음)."""
+    st = _read_json(ROOT / ".ai-collab" / "state.json", {}) or {}
+    seen, done = st.get("review_items_seen") or {}, st.get("review_items_done") or {}
+    reqs = st.get("requests") or {}
+    rids = {v.get("rid") for v in seen.values() if isinstance(v, dict) and v.get("rid")}
+    if not rids:
+        return None
+    rid = max(rids, key=lambda r: (str((reqs.get(r) or {}).get("reported_at") or ""), str(r)))
+    keys = [k for k, v in seen.items() if isinstance(v, dict) and v.get("rid") == rid]
+    closed = {k: done.get(k) or done.get(seen[k].get("legacy")) for k in keys}
+    closed = {k: d for k, d in closed.items() if d}
+    recent = sorted(((str(d.get("at") or ""), k) for k, d in closed.items() if isinstance(d, dict)), reverse=True)[:3]
+    return {"id": rid, "done": len(closed), "total": len(keys), "pct": len(closed) * 100 // len(keys),
+            "recent": [{"key": k[:8], "at": at} for at, k in recent if at]}
+
+
 def _epoch(v) -> float | None:
     if v in (None, ""):
         return None
@@ -338,7 +355,7 @@ def _events(ledger: dict, gate: dict, prop: dict, limit: int = 12) -> list[dict]
 
 
 def _common_extra(ledger, gate, prop, now) -> dict:
-    return {"resources": _resources(now), "agents": _agents(now), "next": _next_work(),
+    return {"resources": _resources(now), "agents": _agents(now), "next": _next_work(), "closure": _closure(),
             "events": _events(ledger, gate, prop),
             "ledger_open": sum(1 for r in (ledger or {}).get("requests", [])
                                if isinstance(r, dict) and r.get("classification") in ("execute", "redo")
@@ -451,90 +468,114 @@ def text_view(s: dict) -> str:
 
 
 # ── 서버 ────────────────────────────────────────────────────────────────
-PAGE = """<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>개발 관제</title>
+PAGE = r"""<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>개발 관제</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-:root{--bg:#0b1220;--card:#131e30;--line:#30425b;--tx:#e5edf9;--sub:#93a9c5;--dim:#a6b5cb;
---ok:#4ade80;--run:#fbbf24;--bad:#f87171;--unk:#38bdf8;--na:#7b8aa3;--acc:#60a5fa}
-*{box-sizing:border-box}body{margin:0;padding:20px 24px;background:var(--bg);color:var(--tx);
-font:14px/1.45 'Noto Sans KR','Malgun Gothic',system-ui,sans-serif}
-header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:14px}
-h1{font-size:24px;margin:0;font-weight:600}.sub{color:var(--sub);font-size:13px}
-.req{margin-top:4px;color:var(--dim);font-size:14px;max-width:100%;overflow-wrap:anywhere}
-.right{text-align:right}.right b{color:var(--acc);font-weight:600}
-.flow{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:22px;margin:6px 0 18px}
-.st{position:relative;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-height:92px}
-.st:not(:last-child)::after{content:'→';position:absolute;right:-17px;top:36px;color:#8195b1;font-size:16px}
-.st h3{margin:0 0 6px;font-size:16px;font-weight:600}.st .s{font-size:14px;font-weight:600}
-.st .d{font-size:12px;color:var(--sub);margin-top:4px;overflow-wrap:anywhere}
+:root{--bg:#0b1220;--card:#131e30;--in:#0e1726;--line:#2a3b54;--tx:#e5edf9;--sub:#9fb3cd;--dim:#a6b5cb;
+--ok:#4ade80;--run:#fbbf24;--bad:#f87171;--unk:#38bdf8;--acc:#60a5fa}
+*{box-sizing:border-box}body{margin:0;padding:22px 28px 16px;background:var(--bg);color:var(--tx);
+font:14px/1.5 'Noto Sans KR','Malgun Gothic',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;margin-bottom:18px}
+h1{font-size:22px;margin:0;font-weight:700;letter-spacing:-.02em}.sub{color:var(--sub);font-size:13px}
+.req{margin-top:4px;color:var(--dim);font-size:14px;max-width:100ch;overflow-wrap:anywhere}
+.right{text-align:right;white-space:nowrap}.right b{color:var(--acc);font-weight:600}
+.flow{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:24px;margin:0 0 18px}
+.st{position:relative;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0}
+.st:not(:last-child)::after{content:'→';position:absolute;right:-19px;top:50%;margin-top:-12px;color:#8195b1;font-size:15px}
+.st h3{margin:0;font-size:13px;font-weight:500;color:var(--sub)}.st .s{font-size:16px;font-weight:700;margin-top:2px}
+.st .d{font-size:12px;color:var(--sub);margin-top:4px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .완료{color:var(--ok)}.진행{color:var(--run)}.실패{color:var(--bad)}.미측정{color:var(--unk)}.대기,.해당{color:var(--dim)}
-.st.cur{border-color:var(--run)}.st.fail{border-color:var(--bad)}.st.ok{border-color:#2f6b47}
-.grid3{display:grid;grid-template-columns:1fr 1.05fr 1.1fr;gap:16px;margin-bottom:16px}
+.st.cur{border-color:var(--run);background:#1b2230}.st.fail{border-color:var(--bad)}
+.grid3{display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:16px;margin-bottom:16px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;min-width:0}
-.card h2{font-size:17px;margin:0 0 10px;font-weight:600;display:flex;justify-content:space-between;gap:8px}
-.card h2 small{font-size:12px;color:var(--sub);font-weight:400}
-.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px}.kv dt{color:var(--sub)}.kv dd{margin:0;overflow-wrap:anywhere}
-.bar{height:10px;background:#0e1726;border:1px solid var(--line);border-radius:6px;overflow:hidden;margin:8px 0 4px}
-.bar i{display:block;height:100%;background:var(--ok)}
-table{width:100%;border-collapse:collapse;font-size:13px}th{color:var(--sub);font-weight:500;text-align:left}
-th,td{padding:6px 8px;border-bottom:1px solid #22324a;vertical-align:top;overflow-wrap:anywhere}
-ul{margin:0;padding-left:18px;font-size:13px}li{margin:2px 0}
-.ev{display:grid;grid-template-columns:1.4fr 1fr;gap:16px}.ev time{color:var(--sub);font-variant-numeric:tabular-nums;margin-right:8px}
-.tag{display:inline-block;font-size:11px;padding:1px 6px;border:1px solid var(--line);border-radius:6px;color:var(--sub);margin-right:6px}
-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:4px}
-button{background:#1d4ed8;color:#fff;border:0;border-radius:8px;padding:9px 18px;font-size:14px;cursor:pointer}
-button[disabled]{background:#26344b;color:#7b8aa3;cursor:not-allowed}
-@media (max-width:1280px){.flow{grid-template-columns:repeat(4,minmax(0,1fr))}.st:nth-child(4n)::after{content:''}.grid3{grid-template-columns:1fr 1fr}}
-@media (max-width:760px){body{padding:12px}.flow{grid-template-columns:1fr 1fr;gap:14px}.st::after{content:''!important}
-.grid3,.grid2,.ev{grid-template-columns:1fr}.right{text-align:left}}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;min-width:0}
+.card h2{font-size:15px;margin:0 0 12px;font-weight:700;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.card h2 small{font-size:12px;color:var(--sub);font-weight:400;text-align:right}
+h4{margin:14px 0 6px;font-size:12px;font-weight:500;color:var(--sub)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;font-size:13px;margin:0}.kv dt{color:var(--sub)}.kv dd{margin:0;overflow-wrap:anywhere}
+.big{display:flex;align-items:baseline;gap:10px}.big b{font-size:40px;line-height:1.1;font-weight:700;letter-spacing:-.03em}.big span{color:var(--sub)}
+.bar{height:8px;background:var(--in);border-radius:4px;overflow:hidden;margin:10px 0 8px}.bar i{display:block;height:100%;background:var(--ok);border-radius:4px}
+.bar.hi i{background:var(--run)}.bar.max i{background:var(--bad)}
+.g{display:grid;grid-template-columns:64px 1fr auto;align-items:center;gap:12px;font-size:13px;padding:5px 0}.g .bar{margin:0}.g b{font-weight:600}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:1px 9px;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
+.scroll{max-height:286px;overflow:auto}table{width:100%;border-collapse:collapse;font-size:13px}
+th{color:var(--sub);font-weight:500;text-align:left;position:sticky;top:0;background:var(--card)}
+th,td{padding:7px 10px 7px 0;border-bottom:1px solid #20304a;vertical-align:top;overflow-wrap:anywhere}tr:last-child td{border-bottom:0}
+code{font:12px ui-monospace,Consolas,monospace;color:var(--dim)}
+ul,ol{margin:0;padding:0;list-style:none;font-size:13px}li{padding:6px 0;border-bottom:1px solid #20304a;overflow-wrap:anywhere}li:last-child{border-bottom:0}
+.ev{display:grid;grid-template-columns:72px 76px 1fr;gap:8px}.ev time,.ev em{color:var(--sub);font-style:normal}
+summary{cursor:pointer}li summary{list-style:none}li summary::-webkit-details-marker{display:none}summary:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+footer{display:flex;justify-content:space-between;align-items:center;gap:12px}
+button{background:#1d4ed8;color:#fff;border:0;border-radius:8px;padding:9px 18px;font:inherit;cursor:pointer;white-space:nowrap;flex:none}
+button[disabled]{background:#26344b;color:#9fb0c8;cursor:not-allowed}
+@media (max-width:1280px){.flow{grid-template-columns:repeat(4,minmax(0,1fr))}.st:nth-child(4n)::after{content:''}}
+@media (max-width:1000px){.grid3,.grid2{grid-template-columns:1fr}}
+@media (max-width:760px){body{padding:14px 16px}header{display:block}.right{text-align:left;margin-top:8px;white-space:normal}
+.flow{grid-template-columns:1fr 1fr;gap:10px}.st::after{content:''!important}.ev{grid-template-columns:64px 1fr}.ev em{display:none}.hide{display:none}}
 </style></head><body>
 <header><div><h1>개발 관제</h1><div class="req" id="req">불러오는 중…</div></div>
-<div class="right sub"><b>로컬 관제</b> · 127.0.0.1 전용<br><span id="head"></span></div></header>
+<div class="right sub"><b>로컬 관제</b> · 이 PC 전용<br><span id="head"></span></div></header>
 <section class="flow" id="flow" aria-label="작업 흐름"></section>
 <section class="grid3">
- <div class="card"><h2>진행률 · 현재 요청 <small id="pscope"></small></h2><div id="prog"></div></div>
+ <div class="card"><h2>진행률 <small id="pscope"></small></h2><div id="prog"></div></div>
  <div class="card"><h2>Agent · 회귀시험 <small id="agsub"></small></h2><div id="ag"></div></div>
- <div class="card"><h2>시스템 자원 <small id="rsub"></small></h2><dl class="kv" id="res"></dl></div>
+ <div class="card"><h2>시스템 자원 <small id="rsub"></small></h2><div id="res"></div></div>
 </section>
 <section class="grid2">
- <div class="card"><h2>협업 지시 · 독립 검토 <small>보고한 리뷰 버전 ↔ 현재 리뷰</small></h2><table id="col"></table></div>
- <div class="card"><h2>전파 대상 · 실제 적용 <small>kit 복사 결과 (대상 실행 검증은 별도)</small></h2><table id="prop"></table></div>
+ <div class="card"><h2>협업 지시 · 독립 검토 <small>보고한 지시와 현재 지시 비교</small></h2><div class="scroll"><table id="col"></table></div></div>
+ <div class="card"><h2>전파 대상 · 실제 적용 <small>복사 결과 · 대상에서의 실행 검증은 별도</small></h2><div class="scroll"><table id="prop"></table></div></div>
 </section>
-<section class="card"><h2>최근 이벤트 · 다음 작업 <small>기록된 이벤트만</small></h2>
- <div class="ev"><ul id="evl"></ul><ol id="nxt" style="margin:0;padding-left:18px;font-size:13px"></ol></div></section>
+<section class="grid2">
+ <div class="card"><h2>최근 이벤트 <small>기록된 것만</small></h2><div class="scroll"><ul id="evl"></ul></div></div>
+ <div class="card"><h2>다음 작업 <small>누르면 전체 내용</small></h2><div class="scroll"><ol id="nxt"></ol></div></div>
+</section>
 <footer><span class="sub" id="cnote">닫기는 전부 완료됐을 때만 — 화면만 닫고 작업·원장은 그대로</span>
 <button id="close" disabled>닫기</button></footer>
 <script>
 const T="__TOKEN__";const $=id=>document.getElementById(id);
 const ICON={'완료':'●','진행 중':'◐','실패':'✕','미측정':'?','대기':'○','해당 없음':'–','승인 필요':'!'};
+// 기록값 → 화면 말 (모르는 값은 기록 그대로)
+const KO={pending:'진행 중',implemented:'구현됨',verified:'보완 중',completed:'완료',done:'완료',deferred:'보류',cancelled:'취소',approval_required:'승인 필요',
+ out_of_scope:'범위 밖',PASS:'통과',PARTIAL:'일부 완료',BLOCKED:'막힘',FAIL:'실패',DONE:'완료',blocked:'보류',pass:'통과',regression:'신규 회귀'};
+const TONE={'완료':'완료','통과':'완료','정상':'완료','진행 중':'진행','실행 중':'진행','일부 완료':'진행','보완 중':'진행','구현됨':'진행','실패':'실패','막힘':'실패',timeout:'실패','자원부족':'실패','미측정':'미측정'};
 function esc(x){return String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
-function cls(s){return s.startsWith('진행')?'진행':s.split(' ')[0]}
-function tm(t){return t?new Date(t*1000).toLocaleTimeString():''}
-function iso(t){if(!t)return '';const d=new Date(t);return isNaN(d)?esc(t):d.toLocaleString()}
+function ko(x){return KO[x]||String(x==null?'':x)}
+function cls(s){s=String(s);return s.startsWith('진행')?'진행':s.split(' ')[0]}
+function pill(x){const t=ko(x);return '<span class="pill '+esc(TONE[t]||(t.startsWith('실패')||t.startsWith('중단')||t.startsWith('보류')?'실패':'대기'))+'">'+esc(t)+'</span>'}
+function tm(t){return t?new Date(t*1000).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false}):''}
+function iso(t){if(!t)return '';const d=new Date(t);return isNaN(d)?esc(t):d.toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})}
+function ago(t,now){const m=Math.max(0,Math.round((now-t)/60));return m<60?m+'분째':Math.floor(m/60)+'시간 '+m%60+'분째'}
+function bar(p){return '<div class="bar '+(p>=90?'max':p>=80?'hi':'')+'"><i style="width:'+Math.min(100,Math.max(0,p))+'%"></i></div>'}
+function gauge(n,p,d){return '<div class="g"><span>'+esc(n)+'</span>'+bar(p)+'<span><b>'+esc(p)+'%</b> <span class="sub">'+esc(d)+'</span></span></div>'}
+function row(n,v){return v===''||v==null?'':'<dt>'+esc(n)+'</dt><dd>'+v+'</dd>'}
 async function tick(){if(document.hidden)return;
  try{const r=await fetch('/api/state?t='+T,{cache:'no-store'});const s=await r.json();
- $('head').textContent='kit '+s.kit_head+' · 갱신 '+tm(s.at);
- const q=s.request;$('req').textContent=q?('요청 '+q.id+' · '+q.desc+(q.stale?' · STALE(오래 갱신 없음)':'')):(s.note||'');
- $('flow').innerHTML=s.stages.length?s.stages.map(x=>{const c=cls(x.state);const k=c==='진행'?'cur':c==='실패'?'fail':c==='완료'?'ok':'';
-  return '<div class="st '+k+'"><h3>'+esc(x.name)+'</h3><div class="s '+esc(c)+'">'+(ICON[x.state]||'○')+' '+esc(x.state)+'</div><div class="d">'+esc(x.detail)+'</div></div>'}).join(''):'<div class="sub">표시할 요청 없음</div>';
- const pg=s.progress;$('pscope').textContent=q?('범위: 요청 '+q.id):'';
- $('prog').innerHTML=(pg?('<div style="font-size:26px;font-weight:600">'+pg.pct+'%</div><div class="bar"><i style="width:'+pg.pct+'%"></i></div><div class="sub">하위 요구 '+pg.done+'/'+pg.total+' 완료 (분모 = 원장 하위 요구)</div>')
-  :'<div style="font-size:16px;font-weight:600;color:var(--dim)">분모 미확정 — 단계만 표시</div><div class="sub">원장에 하위 요구 번호가 없어 % 를 만들지 않음</div>')
-  +'<dl class="kv" style="margin-top:10px"><dt>상태</dt><dd>'+esc(q?q.status:'-')+'</dd><dt>검증</dt><dd>'+esc(q&&q.verification||'기록 없음')+'</dd><dt>열린 요청</dt><dd>'+s.ledger_open+'건 (원장 전체)</dd></dl>';
- const a=s.agents,g=s.gate;$('agsub').textContent=a.known?('실행 '+a.running.length):'기록 없음';
- $('ag').innerHTML='<div class="sub" style="margin-bottom:4px">실행 중 Agent</div>'+(a.running.length?'<ul>'+a.running.map(x=>'<li>◐ '+esc(x.desc)+' <span class="sub">'+iso(x.since)+'~</span></li>').join('')+'</ul>':'<div class="sub">없음</div>')
-  +'<div class="sub" style="margin:10px 0 4px">회귀 게이트</div><dl class="kv"><dt>실행 중</dt><dd>'+(g.running.length?g.running.map(x=>esc(x.tree)).join(', '):'없음')+'</dd><dt>최근 결과</dt><dd>'+esc(g.last_tree)+' '+esc(g.last_status)+' · '+esc(g.last_kind)+'</dd>'+((g.stopped||[]).length?'<dt>중단(결과 없음)</dt><dd>'+g.stopped.map(x=>esc(x.tree)).join(', ')+'</dd>':'')+'<dt>최근 실행</dt><dd>'+(g.runs==null?'미관측 (실행 기록 없음)':g.runs.length?g.runs.map(x=>esc(x.tree)+' '+esc(x.state)+(x.restarted?' · 재시작 '+esc(x.starts-1)+'회':'')).join('<br>'):'없음')+'</dd>'+(g.last_reason?'<dt>사유</dt><dd>'+esc(g.last_reason)+'</dd>':'')+'</dl>'
-  +(a.recent.length?'<div class="sub" style="margin:10px 0 4px">최근 끝난 Agent</div><ul>'+a.recent.slice(0,3).map(x=>'<li>● '+esc(x.desc)+' <span class="sub">'+(x.sec!=null?x.sec+'초':'')+'</span></li>').join('')+'</ul>':'');
- const rs=s.resources;$('rsub').textContent=rs.age_s!=null?((rs.stale?'STALE · ':'')+rs.age_s+'초 전 측정'):'미측정';
- $('res').innerHTML='<dt>하드웨어</dt><dd>'+esc(rs.hw)+'</dd><dt>Commit</dt><dd>'+esc(rs.commit)+'</dd><dt>Local LLM</dt><dd>'+esc(rs.llm)+'</dd>'
-  +'<dt>실행 허용</dt><dd>'+esc(String((rs.admission||{}).level))+' · 동시 '+esc(String((rs.admission||{}).max_parallel))+' · 작업당 '+esc(String((rs.admission||{}).task_est_gb))+'GB</dd>'
-  +'<dt>대기 이유</dt><dd>'+esc(String((rs.admission||{}).reason))+'</dd><dt>프로세스</dt><dd>'+esc(String(rs.procs))+'</dd><dt>토큰</dt><dd>미측정 (상태줄 원천만 표시)</dd>';
- $('col').innerHTML='<tr><th>요청</th><th>상태</th><th>수신·보고</th><th>보고 head</th></tr>'+(s.collab.length?s.collab.map(c=>'<tr><td>'+esc(c.id)+'</td><td>'+esc(c.status)+'</td><td>'+esc(c.ack)+'</td><td>'+esc(c.report_head)+'</td></tr>').join(''):'<tr><td colspan=4 class="sub">협업 기록 없음</td></tr>');
- $('prop').innerHTML='<tr><th>대상</th><th>상태</th><th>head</th><th>소요</th><th>시각</th></tr>'+(s.propagation.targets.length?s.propagation.targets.map(t=>'<tr><td>'+esc(t.target)+'</td><td class="'+esc(cls(t.state))+'">'+(ICON[t.state]||'○')+' '+esc(t.state)+'</td><td>'+esc(t.head)+'</td><td>'+(t.sec!=null?esc(t.sec)+'초':'')+'</td><td>'+iso(t.at)+'</td></tr>').join(''):'<tr><td colspan=5 class="sub">전파 기록 없음 (미측정)</td></tr>');
- $('evl').innerHTML=s.events.length?s.events.map(e=>'<li><time>'+tm(e.t)+'</time><span class="tag">'+esc(e.src)+'</span>'+esc(e.text)+'</li>').join(''):'<li class="sub">기록 없음</li>';
- $('nxt').innerHTML=s.next.runnable.length?s.next.runnable.map(n=>'<li>'+esc(n.text)+'</li>').join(''):'<li class="sub">실행 가능 후보 없음</li>';
+ $('head').textContent='kit '+s.kit_head+' · '+tm(s.at)+' 갱신';
+ const q=s.request;$('req').textContent=q?(q.id+'  '+q.desc+(q.stale?' (오래 갱신 없음)':'')):(s.note||'');
+ $('flow').innerHTML=s.stages.length?s.stages.map(x=>{const c=cls(ko(x.state));const k=c==='진행'?'cur':c==='실패'?'fail':'';
+  const d=x.name==='요청'?iso(x.detail):ko(x.detail);
+  return '<div class="st '+k+'"><h3>'+esc(x.name)+'</h3><div class="s '+esc(c)+'">'+(ICON[x.state]||'○')+' '+esc(ko(x.state))+'</div><div class="d">'+esc(d)+'</div></div>'}).join(''):'<div class="sub">표시할 요청 없음</div>';
+ const c=s.closure,pg=s.progress;$('pscope').textContent=c?c.id+' 검토 항목 기준':'';
+ $('prog').innerHTML=(c?'<div class="big"><b>'+c.done+'</b><span>/ '+c.total+'건 종결 · '+c.pct+'% · '+(c.total-c.done)+'건 남음</span></div><div class="bar"><i style="width:'+c.pct+'%"></i></div>'
+   +(c.recent.length?'<h4>최근 종결</h4><ul>'+c.recent.map(x=>'<li><code>'+esc(x.key)+'</code> <span class="sub">'+iso(x.at)+'</span></li>').join('')+'</ul>':''):'<div class="sub">협업 검토 항목 기록 없음 (미측정)</div>')
+  +'<h4>현재 요청</h4><dl class="kv">'+row('하위 요구',pg?pg.done+' / '+pg.total+' ('+pg.pct+'%)':'번호 항목 없음 — 비율 계산 안 함')+row('상태',q?pill(q.status):'-')+row('검증',q&&q.verification?pill(q.verification):'기록 없음')+row('열린 요청',s.ledger_open+'건 (원장 전체)')+'</dl>';
+ const a=s.agents,g=s.gate;$('agsub').textContent=a.known?('실행 중 Agent '+a.running.length+'개'):'Agent 기록 없음';
+ $('ag').innerHTML='<h4 style="margin-top:0">회귀 게이트</h4><dl class="kv">'+row('지금',g.running.length?g.running.map(x=>pill('실행 중')+' <code>'+esc(x.tree)+'</code> '+(x.since?ago(x.since,s.at):'')).join('<br>'):'실행 없음')
+   +row('최근 결과',pill(g.last_kind)+' <code>'+esc(g.last_tree)+'</code> '+(g.last_at?tm(g.last_at)+' 시작':''))+(g.last_reason?row('사유','<details><summary>펼치기</summary>'+esc(g.last_reason)+'</details>'):'')
+   +row('최근 실행',g.runs==null?'미관측 (실행 기록 없음)':g.runs.length?g.runs.map(x=>'<code>'+esc(x.tree)+'</code> '+esc(x.state)+(x.restarted?' · 재시작 '+esc(x.starts-1)+'회':'')).join('<br>'):'없음')
+   +((g.stopped||[]).length?row('중단(결과 없음)',g.stopped.map(x=>'<code>'+esc(x.tree)+'</code>').join(', ')):'')+'</dl>'
+   +'<h4>Agent</h4>'+(a.running.length?'<ul>'+a.running.map(x=>'<li><span class="진행">◐</span> '+esc(x.desc)+' <span class="sub">'+iso(x.since)+' 시작</span></li>').join('')+'</ul>':'<div class="sub">실행 중인 Agent 없음</div>')
+   +(a.recent.length?'<details style="margin-top:8px"><summary class="sub">최근 끝난 Agent '+a.recent.length+'개</summary><ul>'+a.recent.map(x=>'<li>'+esc(x.desc)+' <span class="sub">'+(x.sec!=null?Math.round(x.sec)+'초':'')+'</span></li>').join('')+'</ul></details>':'');
+ const rs=s.resources,ad=rs.admission||{};$('rsub').textContent=rs.age_s!=null?(rs.age_s+'초 전 측정'+(rs.stale?' (오래됨)':'')):'미측정';
+ const hw=[...String(rs.hw).matchAll(/([A-Za-z]+):?\s*(\d+(?:\.\d+)?)%\s*(?:\(([^)]*)\))?/g)].map(m=>gauge(m[1].length===1?m[1]+' 드라이브':m[1],+m[2],m[3]||''));
+ const cm=String(rs.commit).match(/^(.*?)\s*\((\d+(?:\.\d+)?)%\)/);
+ $('res').innerHTML=(hw.length?hw.join(''):'<div class="g"><span>하드웨어</span><span class="미측정">'+esc(rs.hw)+'</span></div>')
+  +(cm?gauge('가상 메모리',+cm[2],cm[1]):'<div class="g"><span>가상 메모리</span><span class="미측정">'+esc(rs.commit)+'</span></div>')
+  +'<h4>새 작업 허용</h4><dl class="kv">'+row('단계',esc(String(ad.level))+' · 동시 '+esc(String(ad.max_parallel))+'개 · 작업당 '+esc(String(ad.task_est_gb))+'GB')+row('대기 이유',esc(String(ad.reason)))+row('프로세스',esc(String(rs.procs)))+row('로컬 LLM',esc(rs.llm))+row('토큰','미측정 (상태줄에서만 표시)')+'</dl>';
+ $('col').innerHTML='<tr><th>요청</th><th>상태</th><th>수신·보고</th><th class="hide">보고 커밋</th></tr>'+(s.collab.length?s.collab.map(c=>'<tr><td>'+esc(c.id)+'</td><td>'+pill(c.status)+'</td><td'+(c.ack.startsWith('새 지시')?' class="진행"':'')+'>'+esc(c.ack)+'</td><td class="hide"><code>'+esc(c.report_head)+'</code></td></tr>').join(''):'<tr><td colspan=4 class="sub">협업 기록 없음</td></tr>');
+ $('prop').innerHTML='<tr><th>대상</th><th>상태</th><th class="hide">커밋</th><th class="hide">소요</th><th>시각</th></tr>'+(s.propagation.targets.length?s.propagation.targets.map(t=>'<tr><td>'+esc(t.target)+'</td><td>'+pill(t.state)+'</td><td class="hide"><code>'+esc(t.head)+'</code></td><td class="hide">'+(t.sec!=null?esc(t.sec)+'초':'')+'</td><td>'+iso(t.at)+'</td></tr>').join(''):'<tr><td colspan=5 class="sub">전파 기록 없음 (미측정)</td></tr>');
+ $('evl').innerHTML=s.events.length?s.events.map(e=>'<li class="ev"><time>'+tm(e.t)+'</time><em>'+esc(e.src)+'</em><span>'+esc(e.text.replace(/^(\S+) ([a-z_]+)(?= ·|$)/,(m,i,x)=>i+' '+ko(x)))+'</span></li>').join(''):'<li class="sub">기록 없음</li>';
+ if(!$('nxt').querySelector('details[open]'))$('nxt').innerHTML=s.next.runnable.length?s.next.runnable.map((n,i)=>{const m=n.text.split(' ');return '<li><details><summary>'+(i+1)+'. '+esc(m.slice(0,9).join(' '))+(m.length>9?' …':'')+'</summary><div class="sub">'+esc(n.text)+'<br><code>'+esc(n.id)+'</code></div></details></li>'}).join(''):'<li class="sub">실행 가능 후보 없음</li>';
  $('close').disabled=!s.close_allowed;$('cnote').textContent=s.close_allowed?'전부 완료 — 닫아도 작업·원장은 그대로':'닫기는 전부 완료됐을 때만 — 화면만 닫고 작업·원장은 그대로';
  }catch(e){$('req').textContent='관제 서버 응답 없음 — 작업은 계속됨';}}
 $('close').onclick=()=>{window.close();document.body.innerHTML='<p style="padding:24px">관제 화면만 닫았습니다. 작업·원장은 그대로입니다.</p>'};

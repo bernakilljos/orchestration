@@ -382,6 +382,679 @@ def chains(evs: list) -> list:
     return res
 
 
+# ─────────────────────────────────────────────────────────────────────────────
+# 2026-12-17 자가 재구성 (설계 .ai-collab/design/self-reconstruction-20261217.md A안 §3.1~3.5)
+#   흩어진 기록(원장·협업 state·trace·세션 DB·게이트·git)을 «읽기만» 해서 잇는다 · 표준 출력만 · 파일·원장·DB·git 쓰기 없음
+#   모든 줄 = 등급 + 출처 · 기록이 없는 연결은 만들지 않고 UNKNOWN · 판정 낱말은 «기록값:» 뒤에만 옮김
+# ─────────────────────────────────────────────────────────────────────────────
+_RC_GRADES = ("관측", "유도", "추정-글자", "추정-시간", "UNKNOWN")   # 앞쪽이 강한 등급 · 사슬 = 가장 약한 연결
+_RC_GIT_READ = ("rev-parse", "cat-file", "log")                       # 읽기 명령만 허용
+_RC_NO_SESSION = ("", "unknown", "batch", "none")                     # 원장의 «세션 모름» 표기
+
+
+def _rc_git(args, stdin=None):
+    """git 읽기 명령만 실행 · git 없음·저장소 아님·실패 = None (예외 없음 · 창 없음 · 잠금 파일 안 만듦)."""
+    if not args or args[0] not in _RC_GIT_READ:
+        return None
+    try:
+        import subprocess
+        root = _root()
+        env = dict(_os.environ, GIT_OPTIONAL_LOCKS="0", GIT_CEILING_DIRECTORIES=root.parent.as_posix())
+        p = subprocess.run(["git", "-C", str(root)] + list(args), input=stdin, capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=30, env=env,
+                           creationflags=0x08000000 if _os.name == "nt" else 0)
+        return p.stdout if p.returncode == 0 else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _rc_mem_hold() -> str:
+    """기존 RAM 표(repair_sandbox.agent_counts_by_memory · sandbox-policy.json)가 «신규 0» 구간이면 보류 사유 · 아니면 ''.
+    새 임계 숫자를 두지 않는다 · 측정·정책 불가 = 보류하지 않음."""
+    try:
+        if not (_root() / ".claude" / "config" / "sandbox-policy.json").is_file():
+            return ""
+        import importlib.util as ilu
+        spec = ilu.spec_from_file_location("_trace_repair_sandbox", str(Path(__file__).with_name("repair_sandbox.py")))
+        m = ilu.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        c = m.agent_counts_by_memory("multiagent")
+        if c.get("measured") and c.get("max") == 0:
+            return f"물리 RAM {c.get('phys_percent')}% — 기존 RAM 표의 신규 0 구간"
+    except Exception:  # noqa: BLE001
+        pass
+    return ""
+
+
+def reconstruct(ref: str) -> dict:
+    """식별자(R 번호·event_id·커밋 SHA·검토 key) 하나에서 기록을 읽기 전용으로 이어 본다.
+    돌려주는 값 = {"ref", "lines"[등급·출처가 붙은 줄], "linked", "broken", "rejected", "ambiguous", "weakest"}.
+    쓰기 없음: 파일·원장·state 저장, 이벤트 기록, 현재 요청 변경, git 쓰기 명령을 부르지 않는다 (DB 는 mode=ro)."""
+    import re
+    from datetime import timezone as _tz
+    root = _root()
+    ref = str(ref or "").strip()
+    rows, seen_rows = [], set()
+
+    def add(grade, text, src, rec="", kind="info"):
+        key = (grade, text, src, rec)
+        if key in seen_rows:
+            return
+        seen_rows.add(key)
+        rows.append((grade, text, src, rec, "broken" if grade == "UNKNOWN" else kind))
+
+    def iso(t):
+        try:
+            return datetime.fromtimestamp(float(t), _tz.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        except Exception:  # noqa: BLE001
+            return "시각 기록 없음"
+
+    def num(v):
+        try:
+            return float(v)
+        except (TypeError, ValueError):
+            return None
+
+    def load(rel, what):
+        p = root / rel
+        if not p.is_file():
+            add("UNKNOWN", f"{what}: 기록 없음(파일 없음)", rel)
+            return None
+        try:
+            d = json.loads(p.read_text(encoding="utf-8"))
+            if not isinstance(d, dict):
+                raise ValueError("객체 아님")
+            return d
+        except Exception as e:  # noqa: BLE001
+            add("UNKNOWN", f"{what}: 읽기 실패({type(e).__name__})", rel)
+            return None
+
+    LEDGER, STATE, TRACE = ".claude/state/request-ledger.json", ".ai-collab/state.json", ".claude/logs/trace-events.jsonl"
+    led = load(LEDGER, "요청 원장")
+    reqs = [r for r in (led.get("requests") if isinstance(led, dict) else None) or [] if isinstance(r, dict)]
+    st = load(STATE, "협업 state")
+    st = st if isinstance(st, dict) else {}
+    hold = _rc_mem_hold()
+
+    def hexes(text):
+        return set(re.findall(r"(?<![0-9A-Za-z])[0-9a-f]{7,40}(?![0-9A-Za-z])", str(text or "")))
+
+    def commits_of(tokens):
+        """글자로 뽑은 16진 토큰 → 실제 커밋 전체 SHA (git 으로 실재 확인 · 날짜·blob·없는 값은 None)."""
+        toks = sorted(tokens)
+        if not toks:
+            return {}
+        out = _rc_git(["cat-file", "--batch-check"], stdin="".join(t + "^{commit}\n" for t in toks))
+        if out is None:
+            add("UNKNOWN", f"16진 토큰 {len(toks)}개의 커밋 실재 확인: 읽기 실패(git 조회 불가 또는 git 저장소 아님)", "git cat-file --batch-check")
+            return {}
+        res = {}
+        for t, line in zip(toks, out.splitlines()):
+            f = line.split()
+            res[t] = f[0] if len(f) >= 2 and f[1] == "commit" else None
+        return res
+
+    def mention(text, full):
+        """text 안에서 이 커밋을 가리키는 토큰 수 · 앞 7자는 같으나 다른 값으로 갈라지는 토큰 목록."""
+        ok, other = 0, []
+        for t in hexes(text):
+            if t[:7] == full[:7]:
+                if full.startswith(t):
+                    ok += 1
+                else:
+                    other.append(t)
+        return ok, other
+
+    def scan(substr, ok=None):
+        """trace 파일 1회 훑기 → 다른 trace 의 언급 {trace_id: 줄 수} · 이 trace_id 자신의 파일 순서 시간 역전 수."""
+        hits, inv, bad, last = {}, 0, 0, None
+        p = root / TRACE
+        if not p.is_file():
+            add("UNKNOWN", "trace 파일: 기록 없음(파일 없음)", TRACE)
+            return hits, inv
+        try:
+            body = p.read_text(encoding="utf-8", errors="replace")
+        except Exception as e:  # noqa: BLE001
+            add("UNKNOWN", f"trace 파일: 읽기 실패({type(e).__name__})", TRACE)
+            return hits, inv
+        for line in body.splitlines():
+            s = line.strip()
+            if not s:
+                continue
+            if not (s.startswith("{") and s.endswith("}")):
+                bad += 1
+                continue
+            if substr not in s:
+                continue
+            try:
+                r = json.loads(s)
+            except ValueError:
+                bad += 1
+                continue
+            if not isinstance(r, dict):
+                bad += 1
+                continue
+            tid = str(r.get("trace_id") or "")
+            if tid == substr:
+                ts = num(r.get("ts"))
+                if ts is not None:
+                    inv += 1 if (last is not None and ts < last) else 0
+                    last = ts
+                continue
+            if ok is None or ok(s):
+                hits[tid] = hits.get(tid, 0) + 1
+        if bad:
+            add("관측", f"trace 파일의 손상 줄 {bad}개는 건너뜀(연결에 쓰지 않음)", TRACE)
+        return hits, inv
+
+    def sdb(sql, args):
+        rel = ".claude/state/sessions.db"
+        if hold:
+            add("UNKNOWN", f"세션 DB 조회: 자원 보류({hold})", rel)
+            return None
+        p = root / rel
+        if not p.is_file():
+            add("UNKNOWN", "세션 DB: 기록 없음(파일 없음)", rel)
+            return None
+        try:
+            c = _sqlite3.connect(f"file:{p.as_posix()}?mode=ro", uri=True, timeout=2)
+            try:
+                return c.execute(sql, args).fetchall()
+            finally:
+                c.close()
+        except Exception as e:  # noqa: BLE001
+            add("UNKNOWN", f"세션 DB: 읽기 실패({type(e).__name__})", rel)
+            return None
+
+    # 요청 구간 = 요청 시작 ~ 같은 세션의 다음 요청 시작 (기록에서만 얻음 · 고정 창 없음)
+    wins, bad_sess, by_sess = [], set(), {}
+    for r in reqs:
+        sid, t = str(r.get("session_id") or "").strip(), num(r.get("ts_epoch"))
+        if sid.lower() in _RC_NO_SESSION or t is None:
+            wins.append((r, t, None, ""))
+            continue
+        prev = by_sess.setdefault(sid, [])
+        if prev and t < prev[-1][1]:
+            bad_sess.add(sid)                     # 원장 순서와 시각이 어긋남 = 그 세션의 구간은 믿지 않음
+        prev.append((r, t))
+    for sid, lst in by_sess.items():
+        lst = sorted(lst, key=lambda x: x[1])
+        for i, (r, t) in enumerate(lst):
+            wins.append((r, t, lst[i + 1][1] if i + 1 < len(lst) else None, sid))
+    win_of = {id(r): (s, e, sid) for r, s, e, sid in wins}
+    by_event = {}
+    for r in reqs:
+        if r.get("event_id"):
+            by_event.setdefault(str(r["event_id"]), []).append(r)
+
+    def rname(r):
+        return f"{r.get('id') or 'R?'}(event_id {r.get('event_id') or '없음'})"
+
+    def time_cands(t):
+        return [r for r, s, e, sid in wins if sid and s is not None and e is not None and s <= t < e]
+
+    _log = {}
+
+    def all_commits():
+        if "v" not in _log:
+            out = _rc_git(["log", "--format=%H %ct"])
+            if out is None:
+                add("UNKNOWN", "커밋 목록: 읽기 실패(git 조회 불가 또는 git 저장소 아님)", "git log --format=%H %ct")
+            _log["v"] = [(f[0], num(f[1])) for f in (ln.split() for ln in (out or "").splitlines()) if len(f) >= 2]
+        return _log["v"]
+
+    def gates_for(full, tree, parents):
+        rel = ".claude/state/regression-gate.<tree12>.json"
+        if hold:
+            add("UNKNOWN", f"커밋 {full[:12]} ↔ 게이트 기록: 자원 보류({hold})", rel)
+            return
+        gdir = root / ".claude" / "state"
+        files = sorted(gdir.glob("regression-gate.*.json")) if gdir.is_dir() else []
+        heads = {full: "이 커밋"}
+        for p_ in parents:
+            heads.setdefault(p_, "부모 커밋")
+        # 부모 커밋 시각 ~ 이 커밋 시각 = 기록에서 얻은 구간 (고정 창 아님) — 그 사이에 기록된 다른 tree 의 게이트를 «거부» 로 보여 준다
+        tmap = dict(all_commits())
+        ct, pts = tmap.get(full), [tmap[p_] for p_ in parents if tmap.get(p_) is not None]
+        pt = max(pts) if pts else None
+        found = 0
+        for f in files:
+            parts = f.name.split(".")
+            t12 = parts[1] if len(parts) == 3 else ""
+            name_hit = len(t12) >= 7 and tree.startswith(t12)
+            try:
+                text = f.read_text(encoding="utf-8", errors="replace")
+            except Exception as e:  # noqa: BLE001
+                add("UNKNOWN", f"게이트 파일 {f.name}: 읽기 실패({type(e).__name__})", f".claude/state/{f.name}")
+                continue
+            try:
+                g = json.loads(text)
+                if not isinstance(g, dict):
+                    raise ValueError("객체 아님")
+            except ValueError:
+                add("UNKNOWN", f"게이트 파일 {f.name}: 읽기 실패(손상된 JSON) — 연결에 쓰지 않음", f".claude/state/{f.name}")
+                continue
+            gtree = str(g.get("tree") or "")
+            iso_ = g.get("isolated") if isinstance(g.get("isolated"), dict) else {}
+            ghead = str(iso_.get("head") or "")
+            ns = g.get("node_sets") if isinstance(g.get("node_sets"), dict) else {}
+            cnt = lambda v: len(v) if isinstance(v, (list, dict)) else v   # noqa: E731
+            rec = (f"status={g.get('status')} · isolated.head={ghead[:12] or '없음'} · node_sets planned={cnt(ns.get('planned'))}"
+                   f" executed={cnt(ns.get('executed'))} reused={cnt(ns.get('reused'))} missing={cnt(ns.get('missing'))}")
+            src = f".claude/state/{f.name}:tree·isolated.head"
+            if gtree and gtree == tree:
+                found += 1
+                add("유도", f"커밋 {full[:12]} ↔ 게이트 {f.name}: 게이트 tree = 커밋 tree {tree[:12]}", src + " + git log %T", rec, "link")
+            elif name_hit:
+                add("관측", f"게이트 {f.name}: 파일명 tree 는 커밋 tree 앞자리와 같으나 파일 안 tree({gtree[:12] or '없음'})가 다름 → 충돌 · 잇지 않음(거부)",
+                    src, rec, "reject")
+            elif ghead in heads:
+                add("관측", f"게이트 {f.name}: isolated.head 가 {heads[ghead]} {ghead[:12]} 이나 게이트 tree {gtree[:12] or '없음'} ≠ 커밋 {full[:12]} 의 tree {tree[:12]}"
+                    f" → 다른 tree 기준 기록이므로 이 커밋의 근거로 잇지 않음(거부)", src, rec, "reject")
+            elif ct is not None and pt is not None and num(g.get("at")) is not None and pt < num(g.get("at")) <= ct:
+                add("추정-시간", f"게이트 {f.name}: 기록 시각 {iso(g.get('at'))} 이 부모 커밋 시각 ~ 커밋 {full[:12]} 시각 사이이나 게이트 tree {gtree[:12] or '없음'} ≠ 커밋 tree {tree[:12]}"
+                    f" → 다른 tree 의 기록이므로 이 커밋의 근거로 잇지 않음(거부)", f".claude/state/{f.name}:at·tree + git log %ct", rec, "reject")
+        if not found:
+            add("UNKNOWN", f"커밋 {full[:12]} 의 tree {tree[:12]} 와 같은 tree 의 게이트 기록 없음(파일 {len(files)}개 확인) → 어느 실행에서 시험됐는지 기록 없음", rel)
+
+    def sec_commit(full):
+        fmt = "git log -1 --format=%H %T %ct %P"
+        out = _rc_git(["log", "-1", "--format=%H %T %ct %P", full])
+        f = (out or "").split()
+        if len(f) < 3:
+            add("UNKNOWN", f"커밋 {full[:12]}: 읽기 실패(git 조회 불가)", fmt)
+            return
+        tree, ct, parents = f[1], num(f[2]), f[3:]
+        add("유도", f"커밋 {full[:12]} → tree {tree[:12]} · 부모 {len(parents)}개 · 커밋 시각 {iso(ct)}", fmt, "", "link")
+        add("UNKNOWN", f"커밋 {full[:12]} → 만든 세션·추적번호: 커밋 기록에 그 필드가 없음(기록 없음) · 다른 작업본·다른 PC 의 기록은 범위 밖이라 채우지 않음", fmt)
+        gates_for(full, tree, parents)
+        for a in st.get("review_approvals") or []:
+            if isinstance(a, dict) and full in (a.get("evidence_sha"), a.get("commit")):
+                which = "evidence_sha" if a.get("evidence_sha") == full else "commit"
+                add("관측", f"커밋 {full[:12]} ↔ 검토 key {a.get('key')}: review_approvals.{which} 일치", STATE + ":review_approvals[]",
+                    f"rid={a.get('rid')} · at={a.get('at')}", "link")
+        for rid, v in (st.get("requests").items() if isinstance(st.get("requests"), dict) else []):
+            if isinstance(v, dict):
+                for k in ("head_commit", "base_commit", "range_tip"):
+                    if v.get(k) == full:
+                        add("관측", f"커밋 {full[:12]} ↔ 협업 요청 {rid}: requests.{k} 일치", STATE + ":requests", f"status={v.get('status')}", "link")
+        for cid, v in (st.get("claim_owner").items() if isinstance(st.get("claim_owner"), dict) else []):
+            h = str(v.get("head") or "") if isinstance(v, dict) else ""
+            if len(h) >= 7 and full.startswith(h):
+                add("관측", f"커밋 {full[:12]} ↔ 배정 {cid}: claim_owner.head 일치 · 세션 {v.get('sid')}", STATE + ":claim_owner", f"at={v.get('at')}", "link")
+        # 글자 일치 — 원장
+        cands, split = [], []
+        for r in reqs:
+            fields = [k for k in ("evidence", "desc", "items") if mention(json.dumps(r.get(k), ensure_ascii=False, default=str), full)[0]]
+            split += mention(json.dumps(r, ensure_ascii=False, default=str), full)[1]
+            if fields:
+                cands.append((r, fields))
+        for r, fields in cands:
+            s = win_of.get(id(r), (None,))[0]
+            order = "요청 시작이 커밋 시각보다 뒤(사후 언급)" if (s is not None and ct is not None and s > ct) else "요청 시작이 커밋 시각보다 앞"
+            amb = f"모호(후보 {len(cands)}개) · " if len(cands) > 1 else ""
+            add("추정-글자", f"{amb}커밋 {full[:12]} ↔ 요청 {rname(r)}: 원장 {'·'.join(fields)} 글자에 SHA 있음 · {order}",
+                LEDGER + ":requests[]." + "/".join(fields) + " + git cat-file", "", "ambig" if len(cands) > 1 else "link")
+        if not cands:
+            add("UNKNOWN", f"커밋 {full[:12]} ↔ 요청(글자): 원장 근거·본문에 이 SHA 를 적은 요청 기록 없음", LEDGER)
+        # 글자 일치 — trace
+        hits, _inv = scan(full[:7], lambda s: mention(s, full)[0] > 0)
+        for tid, n in sorted(hits.items()):
+            owner = by_event.get(tid) or []
+            who = " · ".join(rname(r) for r in owner) if owner else "원장에 없는 trace_id"
+            amb = f"모호(후보 {len(hits)}개) · " if len(hits) > 1 else ""
+            add("추정-글자", f"{amb}커밋 {full[:12]} ↔ trace {tid}: 이벤트 {n}줄의 글자에 SHA 있음 → {who}",
+                TRACE + ":detail/step/evidence" + (" + " + LEDGER + ":event_id" if owner else ""), "", "ambig" if len(hits) > 1 else "link")
+        if not hits:
+            add("UNKNOWN", f"커밋 {full[:12]} ↔ trace(글자): 이 SHA 를 적은 trace 이벤트 기록 없음", TRACE)
+        # 글자 일치 — 세션 DB
+        got = sdb("SELECT session_id, input_brief FROM tool_calls WHERE input_brief LIKE ?", ("%" + full[:7] + "%",))
+        if got is not None:
+            per = {}
+            for sid, brief in got:
+                ok_, other_ = mention(brief, full)
+                split += other_
+                if ok_:
+                    per[sid] = per.get(sid, 0) + 1
+            for sid, n in sorted(per.items()):
+                amb = f"모호(후보 {len(per)}개) · " if len(per) > 1 else ""
+                add("추정-글자", f"{amb}커밋 {full[:12]} ↔ 세션 {sid}: 도구 호출 {n}건의 입력 글자에 SHA 있음",
+                    ".claude/state/sessions.db:tool_calls.input_brief", "", "ambig" if len(per) > 1 else "link")
+            if not per:
+                add("UNKNOWN", f"커밋 {full[:12]} ↔ 세션(글자): 이 SHA 를 적은 도구 호출 기록 없음", ".claude/state/sessions.db:tool_calls.input_brief")
+        for t in sorted(set(split)):
+            add("유도", f"글자 토큰 {t}: 앞자리는 같으나 커밋 {full[:12]} 의 SHA 와 다른 값 → 다른 SHA 이므로 잇지 않음(거부)", "글자 비교 + git log %H", "", "reject")
+        # 시간 — 커밋 시각이 들어가는 요청 구간
+        tc = time_cands(ct) if ct is not None else []
+        for r in tc:
+            sid = win_of[id(r)][2]
+            if sid in bad_sess:
+                add("UNKNOWN", f"커밋 {full[:12]} ↔ 요청 {rname(r)}(시간): 그 세션의 원장 시각이 역전돼 구간을 믿을 수 없음(시각 불신)", LEDGER + ":ts_epoch")
+                continue
+            amb = f"모호(후보 {len(tc)}개) · " if len(tc) > 1 else ""
+            add("추정-시간", f"{amb}커밋 {full[:12]} ↔ 요청 {rname(r)}: 커밋 시각이 이 요청 구간(시작~같은 세션 {sid} 의 다음 요청 시작) 안",
+                LEDGER + ":ts_epoch·session_id + git log %ct", "", "ambig" if len(tc) > 1 else "link")
+        if not tc:
+            add("UNKNOWN", f"커밋 {full[:12]} ↔ 요청(시간): 커밋 시각을 포함하는 «세션이 기록된 닫힌 요청 구간» 없음", LEDGER + ":ts_epoch·session_id")
+
+    def sec_request(r, tid):
+        if r is not None:
+            add("관측", f"요청 {rname(r)} · 세션 {r.get('session_id') or '없음'} · 시작 {iso(r.get('ts_epoch'))}", LEDGER + ":requests[]",
+                f"status={r.get('status')} · verification={r.get('verification')}", "link")
+            its = [i for i in (r.get("items") or []) if isinstance(i, dict)]
+            if its:
+                tally = {}
+                for i in its:
+                    tally[str(i.get("state"))] = tally.get(str(i.get("state")), 0) + 1
+                add("관측", f"요청 {r.get('id')} 하위 항목 {len(its)}개", LEDGER + ":requests[].items",
+                    " · ".join(f"state={k} {v}개" for k, v in sorted(tally.items())))
+            if not tid:
+                add("UNKNOWN", f"요청 {r.get('id')} ↔ trace: 원장에 event_id 가 없음(기록 없음) → trace 로 잇지 못함", LEDGER + ":requests[].event_id")
+                return
+        evs_raw = events(tid)
+        evs, sig = [], set()
+        for e in evs_raw:
+            k = (e.get("trace_id"), e.get("ts"), e.get("kind"), e.get("step"), e.get("status"))
+            if k not in sig:
+                sig.add(k)
+                evs.append(e)
+        _hits, inv = scan(tid)
+        who = ("요청 " + str(r.get("id"))) if r is not None else ("trace " + tid)
+        if not evs:
+            add("UNKNOWN", f"trace {tid}: 이벤트 0건(기록 없음 · 이 PC 의 trace 에 없음)", TRACE + ":trace_id")
+        else:
+            kinds = {}
+            for e in evs:
+                kinds[str(e.get("kind"))] = kinds.get(str(e.get("kind")), 0) + 1
+            add("관측", f"{who + ' ↔ ' if r is not None else ''}trace {tid}: 이벤트 {len(evs)}건 ("
+                + " · ".join(f"{k} {v}" for k, v in sorted(kinds.items())) + f") · {iso(evs[0].get('ts'))} ~ {iso(evs[-1].get('ts'))}",
+                (LEDGER + ":event_id = " if r is not None else "") + TRACE + ":trace_id", "", "link")
+        if len(evs_raw) != len(evs):
+            add("관측", f"trace {tid}: 같은 (trace_id·ts·kind·step·status) 중복 {len(evs_raw) - len(evs)}건을 1건으로 접음", TRACE)
+        if inv:
+            add("관측", f"trace {tid}: 파일 순서 기준 시간 역전 {inv}건 → 이 요청의 시간 추정 연결은 내지 않음", TRACE + ":ts")
+        w_s, w_e, w_sid = win_of.get(id(r), (None, None, "")) if r is not None else (None, None, "")
+        if w_sid and w_s is not None and w_e is not None:
+            late = sum(1 for e in evs if num(e.get("ts")) is not None and not (w_s <= num(e.get("ts")) < w_e))
+            if late:
+                add("관측", f"trace {tid}: 이벤트 {late}건의 시각이 요청 구간({iso(w_s)} ~ {iso(w_e)}) 밖 → 다른 요청·세션의 작업이 같은 추적번호에 섞였을 수 있음(세션 혼합 · 어느 세션 것인지 기록 없음)",
+                    TRACE + ":ts + " + LEDGER + ":ts_epoch·session_id")
+        ch = chains(evs)
+        ok_n, open_n = sum(1 for c in ch if c["success"]), sum(1 for c in ch if not c["success"])
+        if ok_n:
+            add("관측", f"trace {tid}: 같은 단계에서 실패 기록 뒤 이어진 기록이 있는 단계 {ok_n}개 (기록된 순서만 · 원인 단정 아님)", TRACE + " (chains)")
+        if open_n:
+            add("UNKNOWN", f"trace {tid}: 실패 기록 뒤 같은 단계의 뒤 기록이 없는 단계 {open_n}개(기록 없음)", TRACE + " (chains)")
+        sid = str((r or {}).get("session_id") or "").strip()
+        if r is not None and sid.lower() in _RC_NO_SESSION:
+            add("UNKNOWN", f"요청 {r.get('id')} ↔ 세션: 원장 session_id 가 «{sid or '없음'}»(기록 없음)", LEDGER + ":session_id")
+        elif r is not None:
+            got = sdb("SELECT started_at, ended_at, n_turns FROM sessions WHERE session_id=?", (sid,))
+            if got:
+                add("관측", f"요청 {r.get('id')} ↔ 세션 {sid}: 세션 DB 에 같은 session_id", LEDGER + ":session_id = .claude/state/sessions.db:sessions.session_id",
+                    f"started_at={got[0][0]} · ended_at={got[0][1]} · n_turns={got[0][2]}", "link")
+            elif got is not None:
+                add("UNKNOWN", f"요청 {r.get('id')} ↔ 세션 {sid}: 세션 DB 에 그 session_id 기록 없음", ".claude/state/sessions.db:sessions.session_id")
+        tu = [str(e.get("evidence"))[len("transcript:"):] for e in evs if str(e.get("evidence") or "").startswith("transcript:")]
+        tu = sorted({x for x in tu if x})
+        if tu:
+            hit = 0
+            for x in tu:
+                g = sdb("SELECT 1 FROM tool_calls WHERE tool_use_id=?", (x,))
+                if g is None:
+                    hit = None
+                    break
+                hit += 1 if g else 0
+            if hit is not None:
+                add("관측" if hit else "UNKNOWN", f"trace {tid} ↔ 도구 호출: tool_use_id {len(tu)}개 중 세션 DB 와 일치 {hit}개"
+                    + ("" if hit else "(기록 없음)"), TRACE + ":evidence(transcript:) = .claude/state/sessions.db:tool_calls.tool_use_id",
+                    "", "link" if hit else "info")
+        tests = [e for e in evs if e.get("kind") == "test"]
+        if tests:
+            add("UNKNOWN", f"trace {tid} 의 시험(게이트) 이벤트 {len(tests)}건 ↔ 게이트 기록: 이벤트가 tree·커밋을 싣지 않아 어느 실행인지 기록 없음", TRACE + ":kind=test·evidence")
+        # 글자 — 이 요청의 trace·원장 근거에 적힌 16진 토큰 중 git 에 실재하는 커밋 / 게이트 파일 tree
+        text = " ".join(str(e.get(k) or "") for e in evs for k in ("step", "error", "evidence", "detail"))
+        toks = hexes(text) | hexes(json.dumps((r or {}).get("evidence"), ensure_ascii=False, default=str))
+        toks.discard(tid)
+        real = commits_of(toks)
+        shas = sorted({v for v in real.values() if v})
+        for full in shas:
+            amb = f"모호(후보 {len(shas)}개) · " if len(shas) > 1 else ""
+            add("추정-글자", f"{amb}{who} ↔ 커밋 {full[:12]}: trace·원장 근거 글자에 SHA 있음(git 에 실재)",
+                TRACE + ":detail + " + LEDGER + ":evidence + git cat-file --batch-check", "", "ambig" if len(shas) > 1 else "link")
+        gdir = root / ".claude" / "state"
+        gnames = {}
+        if gdir.is_dir():
+            for f in gdir.glob("regression-gate.*.json"):
+                parts = f.name.split(".")
+                if len(parts) == 3 and len(parts[1]) >= 7:
+                    gnames[parts[1]] = f.name
+        gt = sorted({gnames[k] for t in toks for k in gnames if t.startswith(k)})
+        for name in gt:
+            amb = f"모호(후보 {len(gt)}개) · " if len(gt) > 1 else ""
+            add("추정-글자", f"{amb}{who} ↔ 게이트 {name}: trace·원장 글자에 그 tree 앞자리 있음",
+                TRACE + ":detail + .claude/state/" + name + "(파일명)", "", "ambig" if len(gt) > 1 else "link")
+        not_commit = sorted(t for t, v in real.items() if not v and not any(t.startswith(k) for k in gnames))
+        if not_commit:
+            add("유도", f"{who} 의 글자 토큰 {len(not_commit)}개는 git 에 커밋으로 실재하지 않음(날짜·다른 식별자일 수 있음) → 커밋으로 잇지 않음(거부)",
+                "git cat-file --batch-check", "예: " + " ".join(not_commit[:5]), "reject")
+        # 시간 — 이 요청 구간 안의 커밋
+        if r is None:
+            add("UNKNOWN", f"trace {tid} ↔ 커밋(시간): 원장에 이 추적번호의 요청이 없어 세션·구간을 알 수 없음", LEDGER + ":event_id")
+            return
+        s, e_, wsid = win_of.get(id(r), (None, None, ""))
+        if not wsid or s is None:
+            add("UNKNOWN", f"요청 {r.get('id')} ↔ 커밋(시간): 세션 또는 시작 시각 기록 없음 → 시간 추정 안 함", LEDGER + ":session_id·ts_epoch")
+        elif inv or wsid in bad_sess:
+            add("UNKNOWN", f"요청 {r.get('id')} ↔ 커밋(시간): 시간 역전이 있어 시각을 믿을 수 없음(시각 불신) → 시간 추정 안 함", LEDGER + ":ts_epoch + " + TRACE + ":ts")
+        elif e_ is None:
+            add("UNKNOWN", f"요청 {r.get('id')} ↔ 커밋(시간): 같은 세션의 다음 요청이 없어 구간 끝 기록 없음 → 시간 추정 안 함", LEDGER + ":ts_epoch·session_id")
+        else:
+            inside = [(h, t) for h, t in all_commits() if t is not None and s <= t < e_]
+            for h, t in inside:
+                tc = time_cands(t)
+                amb = f"모호(후보 {len(tc)}개: {' · '.join(str(x.get('id')) for x in tc)}) · " if len(tc) > 1 else ""
+                add("추정-시간", f"{amb}요청 {r.get('id')} ↔ 커밋 {h[:12]}: 커밋 시각 {iso(t)} 이 요청 구간({iso(s)} ~ {iso(e_)} · 같은 세션의 다음 요청 시작) 안",
+                    LEDGER + ":ts_epoch·session_id + git log --format=%H %ct", "", "ambig" if len(tc) > 1 else "link")
+            if not inside and all_commits():
+                add("UNKNOWN", f"요청 {r.get('id')} ↔ 커밋(시간): 요청 구간({iso(s)} ~ {iso(e_)}) 안에 커밋 기록 없음", "git log --format=%H %ct")
+
+    _rv = {}
+
+    def review_blocks(key):
+        """검토 원문(.ai-collab/reviews/*.md)의 판정 블록 중 이 key 의 것 · 손상 블록 수 · key 를 적은 파일."""
+        if "v" not in _rv:
+            blocks, broken, files = [], [], []
+            d = root / ".ai-collab" / "reviews"
+            for f in (sorted(d.glob("*.md")) if d.is_dir() else []):
+                try:
+                    body = f.read_text(encoding="utf-8", errors="replace")
+                except Exception as e:  # noqa: BLE001
+                    add("UNKNOWN", f"검토 원문 {f.name}: 읽기 실패({type(e).__name__})", ".ai-collab/reviews/" + f.name)
+                    continue
+                files.append((f.name, body))
+                for m in re.finditer(r"```ai-collab-approval\s*\n(.*?)```", body, re.S):
+                    try:
+                        b = json.loads(m.group(1))
+                        if not isinstance(b, dict):
+                            raise ValueError("객체 아님")
+                        blocks.append((f.name, b))
+                    except ValueError:
+                        broken.append(m.group(1))
+            _rv["v"] = (blocks, broken, files)
+        blocks, broken, files = _rv["v"]
+        return [(n, b) for n, b in blocks if b.get("key") == key], sum(1 for x in broken if key in x), [n for n, body in files if key in body]
+
+    def state_key_tables(key):
+        return {n: st[n][key] for n in ("review_items_seen", "review_items_required", "review_items_criteria", "review_items_done")
+                if isinstance(st.get(n), dict) and key in st[n]}
+
+    def sec_key(key):
+        tabs = state_key_tables(key)
+        seen = tabs.get("review_items_seen")
+        if isinstance(seen, dict):
+            add("관측", f"검토 key {key}: 협업 state 에 접수 기록", STATE + ":review_items_seen", f"rid={seen.get('rid')} · prio={seen.get('prio')}", "link")
+        rq = tabs.get("review_items_required")
+        req_names = sorted(str(x) for x in (rq.get("names") or [])) if isinstance(rq, dict) else []
+        crit = tabs.get("review_items_criteria") if isinstance(tabs.get("review_items_criteria"), dict) else {}
+        if req_names:
+            add("관측", f"검토 key {key}: 요구 기준 {len(req_names)}개", STATE + ":review_items_required.names", " · ".join(req_names), "link")
+        if crit:
+            add("관측", f"검토 key {key}: 기준별 기록 {len(crit)}개", STATE + ":review_items_criteria",
+                " · ".join(f"{n}: state={v.get('state') if isinstance(v, dict) else v}" for n, v in sorted(crit.items())), "link")
+        if req_names and crit and set(req_names) != set(crit):
+            add("관측", f"검토 key {key}: 요구 기준 이름과 기록된 기준 이름이 갈라짐 → 충돌 · 어느 쪽이 맞는지 고르지 않음",
+                STATE + ":review_items_required.names ≠ review_items_criteria",
+                f"요구에만: {' · '.join(sorted(set(req_names) - set(crit))) or '없음'} / 기록에만: {' · '.join(sorted(set(crit) - set(req_names))) or '없음'}", "reject")
+        hist = [h for h in st.get("review_items_history") or [] if isinstance(h, dict) and h.get("key") == key]
+        if hist:
+            add("관측", f"검토 key {key}: 기준 변경 이력 {len(hist)}건", STATE + ":review_items_history[]", f"첫 at={hist[0].get('at')} · 끝 at={hist[-1].get('at')}")
+        blocks, bad, files = review_blocks(key)
+        ev_shas = set()
+        for name, b in blocks:
+            c = b.get("criteria") if isinstance(b.get("criteria"), dict) else {}
+            ev_shas.add(str(b.get("evidence_sha") or ""))
+            add("관측", f"검토 key {key}: 검토 원문 {name} 에 key 가 같은 판정 블록 · 기준 {len(c)}개", ".ai-collab/reviews/" + name + ":ai-collab-approval{key}",
+                f"verdict={b.get('verdict')} · request_id={b.get('request_id')} · evidence_sha={str(b.get('evidence_sha') or '')[:12] or '없음'} · 기준: "
+                + " · ".join(f"{n}={v.get('verdict') if isinstance(v, dict) else v}" for n, v in sorted(c.items())), "link")
+            if crit and set(c) != set(crit):
+                add("관측", f"검토 key {key}: 판정 블록({name})의 기준 이름과 state 기록의 기준 이름이 갈라짐 → 충돌 · 고르지 않음",
+                    ".ai-collab/reviews/" + name + " ≠ " + STATE + ":review_items_criteria",
+                    f"블록에만: {' · '.join(sorted(set(c) - set(crit))) or '없음'} / state 에만: {' · '.join(sorted(set(crit) - set(c))) or '없음'}", "reject")
+        if len(blocks) > 1:
+            add("관측", f"검토 key {key}: 판정 블록이 {len(blocks)}개 → 모호(후보 {len(blocks)}개)"
+                + (" · evidence_sha 가 서로 달라 충돌" if len(ev_shas) > 1 else ""), ".ai-collab/reviews/*.md:ai-collab-approval", "", "ambig")
+        if bad:
+            add("UNKNOWN", f"검토 key {key}: 이 key 를 적은 판정 블록 {bad}개가 손상된 JSON(읽기 실패) → 쓰지 않음", ".ai-collab/reviews/*.md:ai-collab-approval")
+        if not blocks:
+            add("UNKNOWN", f"검토 key {key}: 검토 원문에 key 가 같은 판정 블록 기록 없음(이 작업본의 파일 기준 · key 를 적은 파일 {len(files)}개)", ".ai-collab/reviews/*.md")
+        used = [a for a in st.get("review_approvals") or [] if isinstance(a, dict) and a.get("key") == key]
+        for a in used:
+            ev_shas.add(str(a.get("evidence_sha") or ""))
+            add("관측", f"검토 key {key}: 판정 블록을 처리한 기록", STATE + ":review_approvals[]",
+                f"evidence_sha={str(a.get('evidence_sha') or '')[:12]} · commit={str(a.get('commit') or '')[:12]} · at={a.get('at')}", "link")
+        done = tabs.get("review_items_done")
+        if not used:
+            add("UNKNOWN", f"검토 key {key}: 판정 블록을 처리한 기록 없음(review_approvals 에 이 key 0건 · review_items_done 에 {'있음' if done is not None else '없음'})",
+                STATE + ":review_approvals[]·review_items_done")
+        elif done is not None:
+            add("관측", f"검토 key {key}: review_items_done 에 기록 있음", STATE + ":review_items_done", f"rid={done.get('rid') if isinstance(done, dict) else ''}")
+        # evidence_sha → 커밋 → 게이트
+        for sha in sorted(x for x in ev_shas if x):
+            real = commits_of({sha.lower()}) if re.fullmatch(r"[0-9a-fA-F]{7,40}", sha) else {}
+            full = real.get(sha.lower())
+            if not full:
+                add("UNKNOWN", f"검토 key {key} 의 evidence_sha {sha[:12]}: git 에 커밋으로 실재하는지 확인 못 함(기록 없음 또는 git 조회 불가)", "git cat-file --batch-check")
+                continue
+            out = _rc_git(["log", "-1", "--format=%H %T %ct %P", full])
+            f = (out or "").split()
+            if len(f) < 3:
+                continue
+            add("유도", f"검토 key {key} 의 evidence_sha {full[:12]}: git 에 커밋으로 실재 · tree {f[1][:12]}", "git cat-file --batch-check + git log %T", "", "link")
+            gates_for(full, f[1], f[3:])
+        # 기준 근거 글자 → 커밋·시험 파일
+        ev_text = " ".join(str(v.get("evidence") or "") for v in crit.values() if isinstance(v, dict))
+        ev_text += " " + " ".join(str(v.get("evidence") or "") for _n, b in blocks
+                                  for v in (b.get("criteria") if isinstance(b.get("criteria"), dict) else {}).values() if isinstance(v, dict))
+        real = commits_of(hexes(ev_text) - {key})
+        shas = sorted({v for v in real.values() if v})
+        for full in shas:
+            amb = f"모호(후보 {len(shas)}개) · " if len(shas) > 1 else ""
+            add("추정-글자", f"{amb}검토 key {key} 의 기준 근거 ↔ 커밋 {full[:12]}: 근거 글자에 SHA 있음(git 에 실재)",
+                STATE + ":review_items_criteria.evidence + git cat-file --batch-check", "", "ambig" if len(shas) > 1 else "link")
+        not_commit = sorted(t for t, v in real.items() if not v)
+        if not_commit:
+            add("유도", f"검토 key {key} 의 기준 근거 글자 토큰 {len(not_commit)}개는 git 에 커밋으로 실재하지 않음(날짜·다른 식별자일 수 있음) → 커밋으로 잇지 않음(거부)",
+                "git cat-file --batch-check", "예: " + " ".join(not_commit[:5]), "reject")
+        tests = sorted(set(re.findall(r"test_[A-Za-z0-9_]+\.py", ev_text)))
+        for t in tests:
+            if (root / ".claude" / "scripts" / "tests" / t).is_file():
+                add("추정-글자", f"검토 key {key} 의 기준 근거 ↔ 시험 파일 {t}: 근거 글자에 이름 있음 · 파일 존재", STATE + ":review_items_criteria.evidence + .claude/scripts/tests/", "", "link")
+            else:
+                add("UNKNOWN", f"검토 key {key} 의 기준 근거에 적힌 시험 파일 {t}: 이 작업본에 파일 기록 없음", ".claude/scripts/tests/")
+        if crit or blocks:
+            add("UNKNOWN", f"검토 key {key}: 기준 ↔ 그 기준을 실제로 돌린 시험 실행(nodeid): 근거가 자유 문장이라 실행 기록으로 잇는 필드 없음(기록 없음)", STATE + ":review_items_criteria.evidence")
+        # key 를 적은 원장·trace
+        cands = [r for r in reqs if key in json.dumps(r, ensure_ascii=False, default=str)]
+        for r in cands:
+            amb = f"모호(후보 {len(cands)}개) · " if len(cands) > 1 else ""
+            add("추정-글자", f"{amb}검토 key {key} ↔ 요청 {rname(r)}: 원장 글자에 key 있음", LEDGER + ":requests[]", "", "ambig" if len(cands) > 1 else "link")
+        hits, _inv = scan(key)
+        for tid, n in sorted(hits.items()):
+            owner = by_event.get(tid) or []
+            who = " · ".join(rname(r) for r in owner) if owner else "원장에 없는 trace_id"
+            amb = f"모호(후보 {len(hits)}개) · " if len(hits) > 1 else ""
+            add("추정-글자", f"{amb}검토 key {key} ↔ trace {tid}: 이벤트 {n}줄의 글자에 key 있음 → {who}", TRACE + ":detail/step/evidence", "",
+                "ambig" if len(hits) > 1 else "link")
+        if not cands and not hits:
+            add("UNKNOWN", f"검토 key {key} ↔ 요청·trace(글자): 이 key 를 적은 원장·trace 기록 없음", LEDGER + " · " + TRACE)
+
+    # ── 입력 분류 ──
+    if not ref:
+        add("UNKNOWN", "식별자가 비어 있음 → 재구성할 대상 없음", "명령 인자")
+    elif re.fullmatch(r"[Rr]\d+", ref):
+        ents = [r for r in reqs if str(r.get("id") or "").upper() == ref.upper()]
+        if not ents:
+            add("UNKNOWN", f"요청 {ref.upper()}: 원장에 그 R 번호 기록 없음", LEDGER + ":requests[].id")
+        elif len(ents) > 1:
+            for r in ents:
+                add("관측", f"모호(후보 {len(ents)}개) · R 번호 {ref.upper()} 가 원장에 여러 번 있음(재사용) → 하나를 고르지 않음: {rname(r)} · 세션 {r.get('session_id') or '없음'}",
+                    LEDGER + ":requests[].id", "", "ambig")
+            for r in ents:
+                sec_request(r, str(r.get("event_id") or ""))
+        else:
+            tid = _resolve(ref)
+            sec_request(ents[0], tid if ents[0].get("event_id") else "")
+    else:
+        hexlike = bool(re.fullmatch(r"[0-9a-fA-F]{7,40}", ref))
+        full = commits_of({ref.lower()}).get(ref.lower()) if hexlike else None
+        is_key = bool(state_key_tables(ref)) or any(isinstance(a, dict) and a.get("key") == ref for a in st.get("review_approvals") or []) \
+            or (hexlike and bool(review_blocks(ref)[0]))
+        ents = by_event.get(ref) or []
+        has_trace = bool(ents) or bool(events(ref))
+        kinds = [k for k, v in (("커밋", full), ("검토 key", is_key), ("추적번호", has_trace)) if v]
+        if len(kinds) > 1:
+            add("관측", f"모호(후보 {len(kinds)}개) · 입력 {ref} 가 여러 종류의 식별자와 일치({' · '.join(kinds)}) → 전부 따로 재구성", "git · " + STATE + " · " + LEDGER, "", "ambig")
+        if full:
+            sec_commit(full)
+        if is_key:
+            sec_key(ref)
+        if len(ents) > 1:
+            for r in ents:
+                add("관측", f"모호(후보 {len(ents)}개) · event_id {ref} 가 원장 요청 여러 개에 있음 → 충돌 · 고르지 않음: {r.get('id')}", LEDGER + ":requests[].event_id", "", "ambig")
+        if has_trace:
+            for r in ents or [None]:
+                sec_request(r, ref)
+        if hexlike and not kinds:
+            add("유도", f"입력 {ref}: git 에 커밋으로 실재하지 않음(또는 git 조회 불가·앞자리 중복) → 커밋으로 다루지 않음(거부)", "git cat-file --batch-check", "", "reject")
+        if not kinds:
+            add("UNKNOWN", f"입력 {ref}: 커밋·검토 key·원장 event_id·trace_id 어느 기록과도 일치하지 않음(기록 없음)", "git · " + STATE + " · " + LEDGER + " · " + TRACE)
+
+    stat = {k: sum(1 for x in rows if x[4] == k) for k in ("link", "broken", "reject", "ambig")}
+    linked = [x[0] for x in rows if x[4] == "link"]
+    weakest = max(linked, key=_RC_GRADES.index) if linked else "UNKNOWN"
+    add("유도", f"요약: 이은 연결 {stat['link']} · 끊긴 연결(UNKNOWN) {stat['broken']} · 거부 {stat['reject']} · 모호 {stat['ambig']}"
+        f" · 이은 연결 중 가장 약한 등급 = {weakest}", "위 줄 집계")
+    head = f"재구성 결과 · 증거 아님 [유도] 입력 {ref or '(없음)'} · 아래 줄은 기록을 읽어 이은 것이며 판정이 아님 (출처: trace.py reconstruct · 읽기 전용)"
+    lines = [head] + [f"[{g}] {t} (출처: {s})" + (f" 기록값: {rec}" if rec else "") for g, t, s, rec, _k in rows]
+    # 가림: 사용자 홈 경로 → <HOME> · 비밀 → redact.mask (가림 실패면 원문 대신 버림)
+    homes = {str(Path.home()), Path.home().as_posix()}
+    out = []
+    for ln in lines:
+        ln = ln.replace("\r", " ").replace("\n", " ")
+        for h in homes:
+            if len(h) > 3:
+                ln = ln.replace(h, "<HOME>")
+        ln = re.sub(r"(?i)\b[A-Z]:[\\/]+Users[\\/]+[^\\/\s\"']+", "<HOME>", ln)
+        ln = re.sub(r"(?<![\w.])/(?:home|Users)/[^/\s\"']+", "<HOME>", ln)
+        out.append(ln)
+    masked = str(_mask("\n".join(out))).split("\n")
+    if len(masked) != len(out):
+        masked = [out[0].split(" [유도]")[0] + " [UNKNOWN] 출력 가림 실패로 나머지 줄 생략 (출처: lib/redact.py)"]
+    return {"ref": ref, "lines": masked, "linked": stat["link"], "broken": stat["broken"], "rejected": stat["reject"],
+            "ambiguous": stat["ambig"], "weakest": weakest}
+
+
 def _fmt(e: dict) -> str:
     t = datetime.fromtimestamp(e.get("ts") or 0).strftime("%H:%M:%S")
     ms = f" {e['duration_ms']:.0f}ms" if isinstance(e.get("duration_ms"), (int, float)) else ""
@@ -431,9 +1104,19 @@ def _cli(argv: list) -> int:
             ok = _fmt(ch["success"]) if ch["success"] else "성공 기록 없음 (UNKNOWN)"
             print(f"  ⤷ 실패 {len(ch['failures'])}회 [{ch['kind']}:{ch['step']}] ({fails}) → {ok}")
         return 0
+    if cmd == "reconstruct":   # 읽기 전용 재구성 — 표준 출력만 (파일·원장·DB·git 에 쓰지 않음)
+        if len(argv) < 2:
+            print("사용: trace.py reconstruct <R번호|event_id|커밋 SHA|검토 key>")
+            return 64
+        try:
+            _sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:  # noqa: BLE001
+            pass
+        print("\n".join(reconstruct(argv[1])["lines"]))
+        return 0
     if cmd == "demo":
         return _demo()
-    print("사용: trace.py show [추적번호|R번호] | current | init-db [db] | emit '{json}' | hook-failure < stdin")
+    print("사용: trace.py show [추적번호|R번호] | reconstruct <R번호|event_id|커밋 SHA|검토 key> | current | init-db [db] | emit '{json}' | hook-failure < stdin")
     return 64
 
 

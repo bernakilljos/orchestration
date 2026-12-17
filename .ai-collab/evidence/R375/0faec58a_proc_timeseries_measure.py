@@ -72,7 +72,8 @@ def main():
                     row["procs"].append({"pid": pid, "name": p.name(), "ppid": p.ppid(), "created": round(p.create_time(), 1),
                                          "owner": owner(p, me_tree), "cpu": p.cpu_percent(None),
                                          "ws_mb": round(mi.rss / 2**20, 1), "private_mb": round(getattr(mi, "private", mi.vms) / 2**20, 1),
-                                         "handles": p.num_handles() if hasattr(p, "num_handles") else None})
+                                         "handles": p.num_handles() if hasattr(p, "num_handles") else None,
+                                         "threads": p.num_threads()})         # 1f88ce4d: 원문 «handle/thread» 의 스레드 수
             except psutil.NoSuchProcess:
                 # 누락 종료 반례: 종료를 조용히 버리지 않고 PID+생성 시각과 함께 기록 (PID 재사용 구분)
                 row["exited"].append({"pid": pid, "created": round(getattr(p, "_create_time", 0) or 0, 1)})

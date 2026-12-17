@@ -489,3 +489,19 @@ def test_saved_gate_result_packs_repeated_nodeid_lists_once(tmp_path):
     ex = saved["stages"][0]["execution"]
     assert ex["run_ids"] == ["r1"] and ex["planned_ids_packed"]["count"] == 2000
     assert ex["planned_ids_packed"]["sha"] == r["planned_ids_packed"]["sha"]
+
+
+def test_first_collection_record_already_reports_duplicates(tmp_path, monkeypatch):
+    """12-17 CI Windows 실패: 첫 일꾼 기록에 중복이 있어도 두 번째 기록이 올 때까지 불일치가 False 였다 (일꾼 하나만 보고하면 놓침)."""
+    plan = tmp_path / "planned.json"
+    monkeypatch.setenv("ORCA_BATCH_PLANNED", str(plan))
+    ns = {}
+    exec(compile(iv._BATCH_PLUGIN, "orca_batch_outcomes.py", "exec"), ns)
+    ns["_plan"](["t.py::a", "t.py::a"], "xdist_collection(실행 전)")
+    got = json.loads(plan.read_text(encoding="utf-8"))
+    assert got["collection_mismatch"] is True
+    assert got["collection_errors"][0]["duplicate_ids"] == ["t.py::a"]
+    plan.unlink()
+    ns["_plan"](["t.py::a", "t.py::b"], "xdist_collection(실행 전)")
+    got = json.loads(plan.read_text(encoding="utf-8"))
+    assert got["collection_mismatch"] is False and got["collection_errors"] == []

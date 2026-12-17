@@ -292,6 +292,7 @@ while not os.path.exists(stop):
 """
 
 
+@pytest.mark.timing   # 벽시계 제한 10초 이하 — 병렬 부하와 겹치면 실패 (12-17 R824) · 기준 그대로 단독 실행
 def test_multiprocess_fifo_exactly_once_operational_budget(tmp_path, monkeypatch):
     """운영 기본 예산(0.5초) · 6 프로세스 동시 접수 · 잠금 보유 프로세스가 무작위로 DB 를 막음 →
     유실 0 · 중복 0 · 프로세스 안 순서 0 위반 · 선후 관계(A 반환 뒤 B 시작) 순서 0 위반 · 접수=커밋 대조."""

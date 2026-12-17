@@ -1,6 +1,7 @@
 """quality-self-check.py 판정 시험 (R253) — 가짜 대화 기록으로 PASS·FAIL·PARTIAL·미측정 경계 확인."""
 from __future__ import annotations
 
+import pytest
 import importlib.util
 import json
 from pathlib import Path
@@ -158,6 +159,7 @@ def test_async_hooks_read_from_real_settings():
     assert "process-outbox.sh" in a and "check-sync-drift.sh" in a and "hook-00-init.sh" not in a
 
 
+@pytest.mark.timing   # 벽시계 제한이 있는 시험 — 병렬 부하에서만 실패(12-17 게이트 055b074f) · 기준은 그대로, 단독 실행
 def test_process_outbox_moves_many_files_in_one_batch(tmp_path):
     """R257: 파일마다 mv 를 띄워 87개 11.4초 → 10초 제한에 끊김. 한 번에 옮겨야 함 (본문 + 실제 실행)."""
     import os, shutil, subprocess, time

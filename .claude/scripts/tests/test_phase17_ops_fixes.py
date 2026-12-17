@@ -598,6 +598,7 @@ def _stop_kit(tmp_path):
     return w, td
 
 
+@pytest.mark.timing   # 벽시계 제한 10초 이하 — 병렬 부하와 겹치면 실패 (12-17 R824) · 기준 그대로 단독 실행
 def test_r363_stop_dispatcher_blocks_runs_async_and_kills_timeout(tmp_path):
     """R363: Stop 훅 18개(각각 Git 실행기+bash+conhost) → tool-dispatch stop 1개 · 동기 3개 차단 사유(exit 2·JSON block) 설정 순서로 보존 ·
     비동기 15개는 분리 실행기가 병렬 실행(응답 안 붙잡음 · 환경 변수·인자 전달) · timeout 넘으면 종료."""
@@ -1174,6 +1175,7 @@ def _logger_script():
     return m
 
 
+@pytest.mark.timing   # 벽시계 제한 10초 이하 — 병렬 부하와 겹치면 실패 (12-17 R824) · 기준 그대로 단독 실행
 def test_r375_record_edit_bounded_utc_normalized(tmp_path, monkeypatch):
     import re
     import sqlite3
@@ -1259,6 +1261,7 @@ def test_r375_dispatcher_delivers_doc_context_end_to_end(tmp_path):
     assert time.time() - t0 < 30
 
 
+@pytest.mark.timing   # 벽시계 제한 10초 이하 — 병렬 부하와 겹치면 실패 (12-17 R824) · 기준 그대로 단독 실행
 def test_r375_hook_db_writes_bounded_under_lock(tmp_path, monkeypatch):
     """R375 실측: orca.db 잠금 시 enforce-file-naming·post-edit-ping-pong 이 각 약 7.5초 응답 경로를 붙잡았다
     (sqlite 기본 5초 × 여러 문장) → 기록 전용 연결 대기 ORCA_HOOK_DB_TIMEOUT(기본 0.5초) · 못 잡으면 생략."""
@@ -1342,6 +1345,7 @@ def test_r375_hook_db_budget_env_validated(monkeypatch, raw, want):
     assert _sdb_mod().hook_db_budget() == want
 
 
+@pytest.mark.timing   # 벽시계 제한 10초 이하 — 병렬 부하와 겹치면 실패 (12-17 R824) · 기준 그대로 단독 실행
 def test_r375_bounded_session_total_deadline_and_spool_integrity(tmp_path):
     """문장마다 busy_timeout 을 새로 주지 않고 전체 마감 하나 · 스풀 손상 줄은 보존 · INSERT/CREATE 만 재생."""
     m = _sdb_mod()
@@ -2495,6 +2499,7 @@ def test_r375_gate_loop_state_is_per_session(tmp_path):
     assert len(list(st.glob("stop-gate-loop-" + "x" * 40 + "-*.json"))) == 2
 
 
+@pytest.mark.timing   # 벽시계 제한 10초 이하 — 병렬 부하와 겹치면 실패 (12-17 R824) · 기준 그대로 단독 실행
 def test_r375_post_write_quick_tests_timeout_reports_unverified(tmp_path, monkeypatch):
     """R375 리뷰(88f5b2c0 · 전파 솔루션 공통 대기): .py 편집 후 대상의 tools/run_quick_tests.py 를 timeout 없이 기다리던 것 →
     QUICK_TESTS_TIMEOUT_SEC 초과 = 자식 종료·«결과 미확인»(통과 아님) · 도구 호출을 상한 가까이 붙잡지 않음."""
@@ -2570,6 +2575,7 @@ def test_r375_quick_tests_timeout_kills_grandchildren(tmp_path, monkeypatch):
     assert not marker.exists()                                               # 손자도 종료됨
 
 
+@pytest.mark.timing   # 벽시계 제한 10초 이하 — 병렬 부하와 겹치면 실패 (12-17 R824) · 기준 그대로 단독 실행
 def test_r375_ping_pong_locked_db_spools_then_replays_exactly_once(tmp_path, monkeypatch):
     """R375 9f49ffab CI 검토: 잠긴 DB(느린 fsync 모사) → 기록은 응답을 붙잡지 않고 내구 스풀 · 잠금 해제 뒤 소비 = 정확히 2행
     (유실·중복 0 · 한글 보존) · 스풀 실패가 아니면 미저장 로그 없음."""

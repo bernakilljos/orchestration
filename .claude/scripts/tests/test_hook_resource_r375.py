@@ -67,6 +67,7 @@ def test_62_calls_keep_order_duplicates_outcome_and_cid(tmp_path, monkeypatch):
     assert list(row["hooks"]) == ["a", "b"]                         # 종전 dict 는 호환 유지 (중복이 사라지는 것이 결함 원인)
 
 
+@pytest.mark.timing   # 벽시계 제한이 있는 시험 — 병렬 부하에서만 실패(12-17 게이트 055b074f) · 기준은 그대로, 단독 실행
 def test_required_control_without_verdict_blocks_and_helper_does_not(tmp_path):
     """2edc2bbd: 필수 제어가 오류·시간 초과로 판정을 못 내면 실제 디스패처가 막음(rc 2 · 사유) · 보조 훅 실패와 정상 None 은 통과."""
     hooks = tmp_path / ".claude" / "hooks"

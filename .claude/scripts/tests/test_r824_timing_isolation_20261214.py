@@ -381,3 +381,19 @@ def test_1215_history_sums_targeted_and_rest_phases(tmp_path, summary, passed, s
     iv._gate_history_append(tmp_path, {"tree": "t", "status": "pass", "summary": summary})
     row = json.loads((tmp_path / ".claude" / "logs" / "regression-gate-history.jsonl").read_text(encoding="utf-8").splitlines()[-1])
     assert (row["passed"], row["sec"], row["sec_all"], row["phases"]) == (passed, sec, sec_all, phases)
+
+
+def test_ignored_files_are_not_rerun_in_serial_timing_stage(tmp_path, monkeypatch):
+    """R824 6f6dab46 실측: 앞 단계에서 돈 파일(--ignore)을 시간 민감 직렬 단계가 다시 골라 nodeid 2~6건이 두 번 돌았다."""
+    t = tmp_path / "tests"
+    t.mkdir()
+    body = "import pytest\n\n\n@pytest.mark.timing\ndef test_t():\n    pass\n"
+    for n in ("test_done.py", "test_left.py", "test_learn.py", "test_learn_done.py"):
+        (t / n).write_text(body if "learn" not in n else "def test_t():\n    pass\n", encoding="utf-8")
+    monkeypatch.setattr(iv, "timing_sensitive_tests",
+                        lambda cwd: ["tests/test_learn.py::test_t", "tests/test_learn_done.py::test_t"])
+    allt = iv._timing_candidates(tmp_path, ["tests"])
+    assert sorted(allt) == ["tests/test_done.py", "tests/test_learn.py::test_t", "tests/test_learn_done.py::test_t", "tests/test_left.py"]
+    got = iv._timing_candidates(tmp_path, ["tests", "--ignore=tests/test_done.py", "--ignore=tests/test_learn_done.py"])
+    assert sorted(got) == ["tests/test_learn.py::test_t", "tests/test_left.py"]
+    assert iv._timing_candidates(tmp_path, ["tests", "--ignore=tests"]) == []

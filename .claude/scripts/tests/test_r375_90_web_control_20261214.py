@@ -284,3 +284,44 @@ def test_d65d_restart_and_interrupted_runs_are_distinguished(wc, monkeypatch):
     assert (got["bbb"]["state"], got["bbb"]["restarted"]) == ("중단(결과 없음)", False)
     assert got["ccc"]["state"] == "실행 중"
     assert "x.restarted" in wc.PAGE
+
+
+def test_closure_counts_come_from_review_ledger_only(wc):
+    """12-17 화면 개선: 종결 수 = 가장 최근 보고 요청의 검토 항목 원장 그대로 · 기록 없음 = None (비율을 만들지 않음)."""
+    assert wc.snapshot(git=_git())["closure"] is None
+    st = {"requests": {"R7": {"reported_at": "2026-12-01"}, "R8": {"reported_at": "2026-12-09"}},
+          "review_items_seen": {"a" * 16: {"rid": "R8"}, "b" * 16: {"rid": "R8", "legacy": "old1"}, "c" * 16: {"rid": "R8"}, "d" * 16: {"rid": "R7"}},
+          "review_items_done": {"a" * 16: {"at": "2026-12-09T01:00:00+00:00"}, "old1": {"at": "2026-12-08T01:00:00+00:00"}, "d" * 16: {"at": "x"}}}
+    (wc.ROOT / ".ai-collab" / "state.json").write_text(json.dumps(st), encoding="utf-8")
+    c = wc.snapshot(git=_git())["closure"]
+    assert (c["id"], c["done"], c["total"], c["pct"]) == ("R8", 2, 3, 66)
+    assert [r["key"] for r in c["recent"]] == ["aaaaaaaa", "bbbbbbbb"]
+
+
+def test_page_renders_in_real_browser_without_overflow_or_script_injection(wc):
+    """실제(숨김) 브라우저로 세 폭 렌더 — 가로 넘침·스크립트 오류 0 · 원장 글자가 태그로 실행되지 않음 · 한국어 상태."""
+    pw = pytest.importorskip("playwright.sync_api")
+    _ledger(wc, [_req(desc='<img src=x onerror="window.hacked=1"> 5 < 6 & "x" 매우긴단어' + "가" * 80)])
+    (wc.STATE / "band-hw.json").write_text(json.dumps({"ts": time.time(), "hw": "CPU 12%(8스레드) · RAM 95%(15/16GB)"}), encoding="utf-8")
+    srv = wc._Srv(("127.0.0.1", 0), wc._H)
+    srv.token, srv.last_hit = "tok", time.time()
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        with pw.sync_playwright() as p:
+            try:
+                b = p.chromium.launch(headless=True)
+            except Exception as e:  # noqa: BLE001
+                pytest.skip(f"브라우저 없음: {type(e).__name__}")
+            for w in (1920, 1366, 420):
+                pg, err = b.new_page(viewport={"width": w, "height": 800}), []
+                pg.on("pageerror", lambda e, err=err: err.append(str(e)))
+                pg.goto(f"http://127.0.0.1:{srv.server_address[1]}/?t=tok")
+                pg.wait_for_selector(".st", timeout=30000)
+                assert pg.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth"), w
+                assert not err and pg.evaluate("window.hacked === undefined") and pg.locator("#req img").count() == 0
+                body = pg.inner_text("body")
+                assert "5 < 6" in body and "pending" not in body and "협업 검토 항목 기록 없음" in body
+                assert pg.locator("#res .bar.max").count() >= 1             # RAM 95% = 위험 색
+            b.close()
+    finally:
+        srv.shutdown()

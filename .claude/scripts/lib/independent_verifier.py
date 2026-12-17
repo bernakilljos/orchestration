@@ -1150,8 +1150,10 @@ def _plan(ids, src):
             record.setdefault("collection_errors", []).append("계획 출처 기록이 손상됨")
         record["collection_sources"].append(src)
     except FileNotFoundError:
-        record = {"source": src, "ids": current_ids, "collection_mismatch": False,
-                  "collection_errors": [], "collection_sources": [src],
+        # 12-17 CI(Windows) 실측: 첫 기록의 중복을 안 봐서 두 번째 일꾼 기록이 없으면 «불일치 없음» 으로 남았다 → 첫 기록도 같은 기준
+        record = {"source": src, "ids": current_ids, "collection_mismatch": bool(duplicate_ids),
+                  "collection_errors": [{"source": src, "duplicate_ids": duplicate_ids}] if duplicate_ids else [],
+                  "collection_sources": [src],
                   "planned_at": datetime.now(timezone.utc).isoformat()}
     except (OSError, ValueError, TypeError):
         record = {"source": src, "ids": current_ids, "collection_mismatch": True,
@@ -2528,6 +2530,35 @@ def _gate_admit_core(cwd: Path, tests: List[str], serial: bool = False):
         _t.sleep(1.0)
 
 
+_TEST_DEF_RX = re.compile(r"^\s*(?:async\s+)?def test_", re.M)
+
+
+def _ignored_paths(cwd: Path, tests: List[str]) -> set:
+    """선정 목록의 pytest «--ignore=<경로>» → 절대 경로 집합 (상대 경로는 cwd 기준)."""
+    return {(Path(cwd) / t.split("=", 1)[1]).resolve() for t in tests if t.startswith("--ignore=") and t.split("=", 1)[1]}
+
+
+def _selected_case_count(cwd: Path, tests: List[str]):
+    """선정 범위의 (서로 다른 시험 파일 수, 시험 함수 수) — 수집 없이 «def test_» 만 셈 (parametrize 는 1 로 세어 적게 잡힘)."""
+    ign, whole, picked = _ignored_paths(cwd, tests), set(), {}
+    for t in tests:
+        if t.startswith("-"):
+            continue
+        p = (Path(cwd) / t.split("::")[0]).resolve()
+        if "::" in t:
+            picked.setdefault(p, set()).add(t)
+        else:
+            whole.update(p.rglob("test_*.py") if p.is_dir() else [p])
+    whole = {p for p in whole if p not in ign and not any(i in p.parents for i in ign)}
+    cases = sum(len(v) for p, v in picked.items() if p not in whole)
+    for p in whole:
+        try:
+            cases += len(_TEST_DEF_RX.findall(p.read_text(encoding="utf-8", errors="replace")))
+        except OSError:
+            continue
+    return len(whole | set(picked)), cases
+
+
 def _gate_workers(cwd: Path, tests: List[str]) -> int:
     """전체 회귀를 동시에 몇 개로 나눌지 (0 = 직렬). 12-10 사용자 결정 «3개씩» — 근거: 같은 트리에서 시험 2124건의 이름·결과가 직렬과 전부 같고
     34분59초 → 20분24초. 파일 단위로만 나눔(loadfile · 한 파일 안 순서 유지). 도구 없음·파일 적음·CPU 적음·메모리 빠듯 = 직렬 (시험을 빼지 않음).
@@ -2567,7 +2598,15 @@ def _gate_workers(cwd: Path, tests: List[str]) -> int:
         p = Path(cwd) / t.split("::")[0]
         n += sum(1 for _ in p.rglob("test_*.py")) if p.is_dir() else 1
     if n < GATE_PARALLEL_MIN_FILES:
-        return _gw(0, f"시험 파일 {n} < {GATE_PARALLEL_MIN_FILES}")
+        # 12-17 6f6dab46 실측: 파일 8~13개에 시험 382~469건이 직렬로 629~829초 → 파일이 적어도 시험 수가 정책 하한 이상이면 병렬.
+        #   파일 단위 분배라 일꾼 ≤ 서로 다른 파일 수 · 정책 없음(0) = 종전대로 파일 수만 봄
+        files_, cases = _selected_case_count(cwd, tests)
+        min_cases = _gate_pol_int(Path(cwd), "gate_parallel_min_tests", 0)
+        if files_ < 2 or min_cases <= 0 or cases < min_cases:
+            return _gw(0, f"시험 파일 {n} < {GATE_PARALLEL_MIN_FILES}")
+        if files_ < want:
+            cpu_why += f" · 파일 {files_}개라 일꾼 {want} → {files_}"
+            want = files_
     est_why, dev_txt = "", ""
     try:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -2824,11 +2863,23 @@ def _nodeid_path(cwd: Path, nodeid: str, bases: Optional[List[Path]] = None) -> 
 
 def _timing_candidates(cwd: Path, tests: List[str]) -> List[str]:
     """선정 범위 안의 시간 민감 시험 — 학습 목록 + 시험 파일 안 명시 마커(@pytest.mark.timing). 없으면 [] (2단계 생략 · 수집 비용 0)."""
-    learned = [t for t in timing_sensitive_tests(cwd) if _in_selection(t, tests)]
+    # 12-17 6f6dab46 실측: 앞 단계에서 돈 파일은 --ignore 로 빠지는데 여기서 다시 골라 직렬 단계가 같은 nodeid 를 두 번 돌았다
+    ign = _ignored_paths(cwd, tests)
+
+    def _skip(fp: Path) -> bool:
+        fp = fp.resolve()
+        return fp in ign or any(i in fp.parents for i in ign)
+
+    learned = [t for t in timing_sensitive_tests(cwd)
+               if _in_selection(t, tests) and not (ign and _skip(_nodeid_path(Path(cwd), t)))]
     marked = []
     for t in tests:
+        if t.startswith("-"):
+            continue
         p = Path(cwd) / t.split("::")[0]
         for fp in (p.rglob("test_*.py") if p.is_dir() else [p]):
+            if ign and _skip(fp):
+                continue
             try:
                 if f"mark.{TIMING_MARK}" in fp.read_text(encoding="utf-8", errors="replace"):
                     marked.append(fp.relative_to(cwd).as_posix())

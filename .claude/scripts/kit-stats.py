@@ -136,11 +136,11 @@ def stats_cost():
     print(_bar_line("일일 (24h)", ds * 100, (dl or 1) * 100, f"${ds:.4f}", f"${dl:.2f}" if dl else "∞"))
     print(_bar_line("주간 (7d)", ws * 100, (wl or 1) * 100, f"${ws:.4f}", f"${wl:.2f}" if wl else "∞"))
     print(_bar_line("월간 (30d)", ms * 100, (ml or 1) * 100, f"${ms:.4f}", f"${ml:.2f}" if ml else "∞"))
-    # 세션 (현재 세션)
+    # 세션 (현재 세션 · metrics 에 session_id 열은 없고 세션 행은 task_id 에 세션 ID 를 담는다)
     sid = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
     if sid:
         sr = _q(
-            "SELECT COALESCE(SUM(cost_usd),0) FROM metrics WHERE session_id=?",
+            "SELECT COALESCE(SUM(cost_usd),0) FROM metrics WHERE task_id=?",
             (sid,),
         )
         if sr:

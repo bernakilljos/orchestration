@@ -241,6 +241,7 @@ def test_r375_6_7_improvement_db_verified_only_injected_light_and_safe(tmp_path,
     assert ie._improvement_lines("스풀 순번 문제 해결", proj) == []                          # 판 다름 = 가벼운 연결 안 함
 
 
+@pytest.mark.timing   # 벽시계 제한 10초 이하 — 병렬 부하와 겹치면 실패 (12-17 R824) · 기준 그대로 단독 실행
 def test_review7abc_hook_passes_env_sanitizes_and_measures(tmp_path, monkeypatch):
     """7abc19b0: 훅이 조건(env=target_id)을 실제로 넘김 · 다른 환경 기록은 주입 X · DB 텍스트 정화(제목·코드 울타리) · 전후 시간 측정."""
     import importlib.util
@@ -269,6 +270,7 @@ def test_review7abc_hook_passes_env_sanitizes_and_measures(tmp_path, monkeypatch
     assert ms < 2000                                                                     # 비차단 경로 (실측값은 보고서에)
 
 
+@pytest.mark.timing   # 벽시계 제한 10초 이하 — 병렬 부하와 겹치면 실패 (12-17 R824) · 기준 그대로 단독 실행
 def test_476974b7_hit_update_does_not_hold_prompt_hook_on_locked_db(tmp_path, monkeypatch):
     """476974b7 쓰기 경로 전수: 보조 조회수 쓰기(_update_hits)가 다른 쓰기 잠금에 걸려도 기본 5초가 아니라 0.5초 안에 포기 (실패 = 무시)."""
     import time

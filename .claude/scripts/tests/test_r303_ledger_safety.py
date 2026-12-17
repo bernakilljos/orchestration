@@ -185,6 +185,7 @@ def test_golden_gate_concurrent_does_not_touch_operational_ledger():
     assert after[:len(before)] == before and after.count("T_R1") == before.count("T_R1")
 
 
+@pytest.mark.timing   # 벽시계 제한 10초 이하 — 병렬 부하와 겹치면 실패 (12-17 R824) · 기준 그대로 단독 실행
 def test_killed_writer_mid_save_recovers_fast_without_loss(tmp_path):
     """강제 종료 재현: 잠금을 쥐고 임시 파일까지 쓴 프로세스를 kill → 다음 저장이 60초 기다리지 않고 성공 · 기존 기록 그대로."""
     import time

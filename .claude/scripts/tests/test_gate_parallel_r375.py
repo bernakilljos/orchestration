@@ -512,3 +512,25 @@ def test_d26f_cpu_dev_reserve_threads_taken_before_workers(repo, monkeypatch):
     monkeypatch.setattr(iv, "_gate_policy", lambda: dict(pol, gate_dev_reserve_lanes=1, gate_dev_reserve_threads_per_lane=2))
     monkeypatch.setenv("ORCA_GATE_WORKERS", "2")
     assert iv._gate_workers(repo, ["tests"]) == 2
+
+
+def test_few_files_with_many_cases_run_parallel_by_policy(repo, monkeypatch):
+    """R824 6f6dab46: 파일 8~13개에 시험 382~469건이 직렬로 629~829초 → 시험 수가 정책 하한 이상이면 파일이 적어도 병렬."""
+    pol = dict(iv._gate_policy(), gate_dev_reserve_threads_per_lane=0)
+    monkeypatch.setattr(iv, "_gate_policy", lambda: pol)
+    monkeypatch.setattr(iv, "_gate_worker_est_gb", lambda: (1.0, "시험 고정"))
+    monkeypatch.setattr(sb, "commit_memory", lambda: {"percent": 40, "phys_free_gb": 32, "limit_gb": 64, "used_gb": 20})
+    monkeypatch.setattr(iv, "_gate_cpu_budget", lambda: (7, "시험 고정"))
+    monkeypatch.setattr(iv, "_gate_other_reserved", lambda: (0, ""))
+    for name in ("test_big1.py", "test_big2.py", "test_big3.py"):
+        (repo / "tests" / name).write_text("".join(f"def test_c{i}():\n    pass\n\n\n" for i in range(30)), encoding="utf-8")
+    sel = ["tests/test_big1.py", "tests/test_big2.py", "tests/test_big3.py"]
+    assert iv._gate_workers(repo, sel) == 0                      # 정책 없음 = 종전대로 파일 수만
+    cfg = repo / ".claude" / "config"
+    cfg.mkdir(parents=True)
+    (cfg / "sandbox-policy.json").write_text('{"gate_parallel_min_tests": 60}', encoding="utf-8")
+    assert iv._gate_workers(repo, sel) == 3                      # 일꾼 ≤ 파일 수 (파일 단위 분배)
+    assert iv._gate_workers(repo, sel[:1]) == 0                  # 파일 1개 = 나눌 수 없음
+    assert iv._gate_workers(repo, ["tests/test_f1.py", "tests/test_f2.py"]) == 0                  # 시험 4건 = 직렬
+    assert iv._gate_workers(repo, sel + ["--ignore=tests/test_big2.py", "--ignore=tests/test_big3.py"]) == 0
+    assert iv._selected_case_count(repo, ["tests/test_big1.py::test_c0", "tests/test_big1.py::test_c1", "tests/test_f1.py"]) == (2, 4)

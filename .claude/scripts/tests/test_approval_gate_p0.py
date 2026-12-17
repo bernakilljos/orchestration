@@ -263,6 +263,7 @@ def _risky_ps(extra):
     return "Start-Process powershell -Verb RunAs -Wait " + extra
 
 
+@pytest.mark.timing   # 벽시계 제한 10초 이하 — 병렬 부하와 겹치면 실패 (12-17 R824) · 기준 그대로 단독 실행
 def test_unc_script_refused_fast_without_request(tmp_root):
     t0 = time.time()
     bs = chr(92)

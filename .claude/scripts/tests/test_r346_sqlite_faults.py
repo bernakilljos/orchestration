@@ -3,6 +3,7 @@
 ① 다른 프로세스가 쓰기 잠금을 쥔 동안 쓰기 → 'database is locked' 없이 기다렸다 성공 (대기 시간 측정)
 ② 트랜잭션 도중 강제 종료(kill) → 반쪽 기록 0 · integrity_check ok · 잠금 풀려 다음 쓰기 즉시 성공 (복구 시간 측정)
 """
+import pytest
 import os
 import sqlite3
 import subprocess
@@ -68,6 +69,7 @@ def test_writer_waits_for_lock_then_succeeds(tmp_path):
     assert c.execute("SELECT COUNT(*) FROM fault_t WHERE who='writer'").fetchone()[0] == 1
 
 
+@pytest.mark.timing   # 벽시계 제한 10초 이하 — 병렬 부하와 겹치면 실패 (12-17 R824) · 기준 그대로 단독 실행
 def test_killed_mid_transaction_leaves_no_partial_rows(tmp_path):
     env = _env(tmp_path)
     holder = _start_holder(env, 60.0)

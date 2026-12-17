@@ -45,6 +45,7 @@ def test_r275_impact_counts_real_references(tmp_path):
     assert SL._impact_dependents(str(tmp_path), ["docs/a.md"]) == "의존 해당없음"
 
 
+@pytest.mark.timing   # 벽시계 제한 10초 이하 — 병렬 부하와 겹치면 실패 (12-17 R824) · 기준 그대로 단독 실행
 def test_impact_cache_miss_returns_fast_and_spawns_once(tmp_path, monkeypatch):
     """2026-11-18: 캐시가 없으면 렌더 안에서 세지 않고 백그라운드 1개만 띄우고 «⏳» (종전: 렌더마다 1.5초 · 상태줄 1.8~2.0초)."""
     s = tmp_path / ".claude" / "scripts"

@@ -1129,8 +1129,34 @@ def cmd_cx(rid: str, c: str = "", state: str = "", test: str = "", evidence: str
     return 0
 
 
+EVIDENCE_HISTORY_MAX = 10   # 요청마다 보관하는 이전 근거 수 (원장 크기 상한 · 오래된 것부터 버림)
+
+
+def _evidence_used_elsewhere(reqs: list, r: dict, evidence: str) -> str:
+    """같은 근거 문장을 이미 가진 «다른 세션» 요청 ID ("" = 없음). 같은 세션 안의 묶음 처리는 정상이라 보지 않는다."""
+    ev = (evidence or "").strip()[:500]
+    if not ev:
+        return ""
+    for x in reqs:
+        if x is not r and (x.get("evidence") or "").strip() == ev and x.get("session_id") and r.get("session_id") \
+                and x["session_id"] != r["session_id"]:
+            return str(x.get("id"))
+    return ""
+
+
+def _keep_evidence(r: dict, evidence: str, shared: str = "") -> None:
+    """근거가 바뀌면 이전 근거·판정을 이력에 남긴다 (실수로 덮어도 되돌릴 수 있게)."""
+    old = r.get("evidence") or ""
+    if old and old != (evidence or "")[:500]:
+        r["evidence_history"] = ((r.get("evidence_history") or []) + [{
+            "evidence": old, "verification": r.get("verification", ""), "status": r.get("status", ""),
+            "replaced_at": datetime.now().isoformat(timespec="seconds")}])[-EVIDENCE_HISTORY_MAX:]
+    if shared.strip():
+        r["shared_evidence"] = shared.strip()[:200]
+
+
 def cmd_complete(rid: str, evidence: str = "", verification: str = "", user_approved: str = "",
-                 cx_results: dict = None) -> int:
+                 cx_results: dict = None, shared_evidence: str = "") -> int:
     """4단계: pending → implemented → verified → completed · 증거 필수 (2026-10-16 외부 감사).
     verification=PASS 는 이 요청의 작업을 수행·확인했다는 뜻이다 — 기능 검증 판정(PASS/PARTIAL)을 대신하지 않는다."""
     data = _load()
@@ -1153,6 +1179,14 @@ def cmd_complete(rid: str, evidence: str = "", verification: str = "", user_appr
                 print(f"[ledger] ✗ {rid}: verification 은 {VERIFICATION_VALUES} 중 하나 — 상태 변경 안 함 (설명은 --evidence)",
                       file=sys.stderr)
                 return 2
+            # 12-17 실측: 반복문으로 열린 요청 164건에 같은 근거를 써 원래 근거를 덮었다 (12-07 에도 31건 일괄 기록) →
+            #   ① 다른 세션 요청에 이미 쓰인 근거 문장이면 거부 (의도한 공유는 --shared-evidence <사유>) ② 바뀌기 전 근거는 이력에 보존
+            why_dup = _evidence_used_elsewhere(data["requests"], r, evidence)
+            if why_dup and not shared_evidence.strip():
+                print(f"[ledger] ✗ {rid}: 같은 근거 문장이 다른 세션 요청 {why_dup} 에 이미 있음 — 일괄 덮어쓰기 거부 (상태 그대로) · "
+                      "요청마다 자기 근거를 적거나 정말 같은 근거면 --shared-evidence <사유>", file=sys.stderr)
+                return 2
+            _keep_evidence(r, evidence, shared_evidence)
             # 증거 없으면 implemented 로만 (completed 불허)
             if not evidence:
                 r["status"] = "implemented"
@@ -2653,6 +2687,7 @@ def main() -> int:
     p_comp.add_argument("--evidence", default="", help="실제 수행 증거 (git diff·실행 결과·파일 경로)")
     p_comp.add_argument("--verification", default="", help="PASS·PARTIAL·BLOCKED·FAIL 만 허용 · 이 요청의 결과이며 기능 전체 판정 아님")
     p_comp.add_argument("--user-approved", default="", help="승인 대기 항목의 사용자 승인 원문")
+    p_comp.add_argument("--shared-evidence", default="", help="다른 세션 요청과 같은 근거를 의도적으로 쓰는 사유")
 
     # out-of-scope — 범위 외 요청 (completed 와 혼동 금지 · 2026-10-29 P0 fix)
     p_oos = sub.add_parser("out-of-scope")
@@ -2730,7 +2765,7 @@ def _dispatch(ap, args) -> int:
         return cmd_add_batch(args.json_str)
     if args.op == "complete":
         return cmd_complete(args.rid, args.evidence, args.verification, args.user_approved,
-                            getattr(args, "cx_results", None))
+                            getattr(args, "cx_results", None), shared_evidence=args.shared_evidence)
     if args.op == "cx":
         return cmd_cx(args.rid, args.c, args.state, args.test, args.evidence)
     if args.op == "out-of-scope":

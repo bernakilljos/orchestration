@@ -205,6 +205,20 @@ def cmd_metrics(args):
         print("No metrics recorded")
 
 
+def model_spent_24h(conn, ai: str):
+    """최근 24시간 이 모델의 기록된 지출(USD) · 조회 실패 = None (0 으로 보지 않음).
+    metrics: 비용 = cost_usd · 시각 = recorded_at(epoch 초) · 모델 = model_id(«ai» 는 claude-agent:fix 같은 역할 이름일 수 있음) —
+    종전엔 없는 열(total_cost_usd·ts)을 조회해 항상 0 이었다 (2026-12-17). 비용을 안 남긴 호출(NULL)은 합계에 없다."""
+    try:
+        return float(conn.execute(
+            "SELECT COALESCE(SUM(cost_usd),0) FROM metrics "
+            "WHERE (model_id=? OR ai=?) AND recorded_at >= CAST(strftime('%s','now','-1 day') AS INTEGER)",
+            (ai, ai)).fetchone()[0])
+    except Exception as e:  # noqa: BLE001
+        print(f"[route] {ai} 지출 조회 실패 — UNKNOWN ({type(e).__name__}: {e})", file=sys.stderr)
+        return None
+
+
 def cmd_check(args):
     """Check if an AI can be used (quota + budget + fable-5 20% gate).
 
@@ -250,17 +264,10 @@ def cmd_check(args):
             except Exception:
                 _cap_pct = None
             if _cap_pct and daily_limit:
-                try:
-                    fable_spent = conn.execute(
-                        "SELECT COALESCE(SUM(total_cost_usd),0) FROM metrics "
-                        "WHERE ai=? AND ts > datetime('now','-24 hours')",
-                        (ai,),
-                    ).fetchone()[0] or 0.0
-                except Exception:
-                    fable_spent = 0.0
+                fable_spent = model_spent_24h(conn, ai)
                 fable_cap = daily_limit * (_cap_pct / 100.0)
                 # SUSPEND 모드면 fable_ok 가 이미 0 → 추가 게이트 영향 X
-                if ai not in SUSPEND_MODELS and fable_spent >= fable_cap:
+                if ai not in SUSPEND_MODELS and (fable_spent is None or fable_spent >= fable_cap):   # 지출을 모르면 상한 확인 불가 = 통과 안 함
                     fable_ok = 0
 
     if ai in SUSPEND_MODELS:
@@ -274,7 +281,7 @@ def cmd_check(args):
         # H3 fix: hardcoded 'claude-fable-5' 비교 제거 · fable_cap 존재 자체가 cap 모델 신호
         print(
             f"quota_ok={quota_ok} budget_ok={budget_ok} cap_ok={fable_ok} "
-            f"spent=${fable_spent:.2f} cap=${fable_cap:.2f}"
+            f"spent={'UNKNOWN' if fable_spent is None else f'${fable_spent:.2f}'} cap=${fable_cap:.2f}"
         )
         ok = quota_ok and budget_ok and fable_ok
     else:

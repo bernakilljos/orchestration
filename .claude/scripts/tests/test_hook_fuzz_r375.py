@@ -1,6 +1,7 @@
 """R375 02e1b556 — 훅 입구 퍼징: 시드 고정 비정상 입력(잘린 JSON·깨진 바이트·긴 글·제어문자·이상한 형·경로)에도
 ① 판정(0·2)으로 끝나고 ② 예외가 새지 않으며 ③ 정상 명령은 통과하고 ④ 잡음이 섞인 위험 명령은 놓치지 않는다.
 재현: HOOK_FUZZ_SEED=<시드> HOOK_FUZZ_N=<개수> pytest test_hook_fuzz_r375.py · 실패 입력은 단정문에 그대로 나온다. 명령은 판정만 받고 실행하지 않는다."""
+import pytest
 import json
 import os
 import random
@@ -73,6 +74,7 @@ def test_fuzzed_hook_input_always_gets_a_verdict(tmp_path):
     assert not bad, "시드 %d · %d/%d 실패\n%s" % (SEED, len(bad), len(cases), "\n".join(map(str, bad[:6])))
 
 
+@pytest.mark.timing   # 벽시계 제한 10초 이하 — 병렬 부하와 겹치면 실패 (12-17 R824) · 기준 그대로 단독 실행
 def test_long_command_cannot_outlast_the_hook_limit(tmp_path):
     """02e1b556 (12-11 퍼징 실측): 긴 명령에서 정규식이 길이의 제곱으로 느려져(20만 자 8분) 훅 제한 60초를 넘기면 Claude Code 는 검사 없이 실행한다.
     ① 실행 가능 길이(32,767자)를 넘으면 즉시 차단 ② 그 안에서는 나쁜 모양도 제한 시간의 절반 안에 판정 ③ 긴 글 뒤에 숨긴 위험 명령도 잡음."""

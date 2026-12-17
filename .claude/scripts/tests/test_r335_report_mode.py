@@ -103,3 +103,25 @@ def test_pasted_reference_does_not_set_mode_without_own_instruction(tmp_path):
     text = ("버그 고쳐줘\n<pasted_content id=\"a1\">\n예전 대화: 전부 끝내고 마지막에 보고해 라고 했었음\n</pasted_content id=\"a1\">")
     _prompt(tmp_path, text, SID)
     assert "report_mode" not in _reqs(tmp_path)[-1]
+
+
+def test_same_evidence_cannot_overwrite_other_sessions_and_history_is_kept(tmp_path):
+    """12-17 실측: 반복문이 열린 요청 164건의 근거를 한 문장으로 덮었다 → 다른 세션 요청은 거부 · 바뀌기 전 근거는 이력에 보존."""
+    rids = []
+    for i, sid in enumerate(("sess-old-1", "sess-old-2", SID)):
+        _prompt(tmp_path, f"{i}번 화면 수정해줘", sid)
+        rids.append(_reqs(tmp_path)[-1]["id"])
+    done = lambda rid, ev, *a: _cli(tmp_path, LEDGER_PY, "complete", rid, "--evidence", ev, "--verification", "PARTIAL", *a)  # noqa: E731
+    by = lambda: {r["id"]: r for r in _reqs(tmp_path)}  # noqa: E731
+    assert done(rids[0], "첫 화면 확인 근거").returncode == 1
+    assert done(rids[1], "둘째 화면 확인 근거").returncode == 1
+    for rid in rids[::-1]:                                        # 사고 재현: 같은 문장을 모든 요청에
+        done(rid, "게이트 실행 중")
+    got = by()
+    assert got[rids[2]]["evidence"] == "게이트 실행 중"
+    assert got[rids[0]]["evidence"] == "첫 화면 확인 근거" and got[rids[1]]["evidence"] == "둘째 화면 확인 근거"
+    assert done(rids[0], "첫 화면 다시 확인").returncode == 1        # 자기 근거 갱신은 정상 · 이전 근거 보존
+    h = by()[rids[0]]["evidence_history"]
+    assert [x["evidence"] for x in h] == ["첫 화면 확인 근거"] and h[0]["verification"] == "PARTIAL"
+    assert done(rids[1], "게이트 실행 중", "--shared-evidence", "같은 게이트가 두 요청을 검증").returncode == 1
+    assert by()[rids[1]]["shared_evidence"]
