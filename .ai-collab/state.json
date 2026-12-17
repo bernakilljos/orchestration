@@ -282,12 +282,12 @@
       "reported_at": "2026-12-17T06:38:29+00:00",
       "reviewed": false,
       "items_sig": "22c65a376014",
-      "report_blob": "db6ea66fc642bf57cb834c82226f18e168143518",
+      "report_blob": "30e3e687156a06b74ce8b4b5166be1e722178a15",
       "report_eps": [],
       "answered": {
         ".ai-collab/reviews/R375.md": "78e9a54a4183c36e8a5aa72fe166249d81a654fb"
       },
-      "report_body_updated_at": "2026-12-17T07:36:51+00:00"
+      "report_body_updated_at": "2026-12-17T08:07:49+00:00"
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -721,7 +721,7 @@
     ".ai-collab/requests/R354.md": "ebe0383ff95063df29d6d936dc1825f71e17d656",
     ".ai-collab/reviews/R354.md": "a9d3eb202d2a3ae987ee97350da536bbd31675a2",
     ".ai-collab/requests/R375.md": "e7a7950cf47f6891267580489462382034da64c5",
-    ".ai-collab/reviews/R375.md": "779c407e650096807ac69ea0bde36b28d1ae941e",
+    ".ai-collab/reviews/R375.md": "cb104323bf76bb81e9f29c8d201208d8422366f0",
     ".ai-collab/requests/R369.md": "55db4644307af3e59a1d7c19f20792155db4c746",
     ".ai-collab/requests/R371.md": "cf6c4f46e214a966017941d88699c12ff01c1f06",
     ".ai-collab/requests/R366.md": "fe6c1303780d6f02ca226f78411025aa10ea91f3",
@@ -732,7 +732,7 @@
     ".ai-collab/reviews/R371.md": "1c8541f8fe3a2f958b54d1c1f7b8cde1902a00b4",
     ".ai-collab/reviews/R369.md": "c3fc0440f9f804d18e0a30f34098c14a1d2c3dbf"
   },
-  "last_poll_hit": "2026-12-17T07:35:14+00:00",
+  "last_poll_hit": "2026-12-17T08:08:38+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -6837,14 +6837,6 @@
       "text": "R375@0c626a65ae75b2e9 (검토 N1) 기존 설치/launcher/VS Code 프로필/kit 전파/설정 manifest 및 실제 소비 경로 분석. 모든 등록 PC 기본 AUTO_DEV: VS Code 경량 프로필(불필요한 확장 기본 OFF, 실제 필수 "
     },
     {
-      "id": "R375@e48a23081b4c6394",
-      "text": "R375@e48a23081b4c6394 (검토 N4) 90차 관제에 PC별 실제 적용 프로필/정책 버전/전파 대상/수신/적용/검증/실패/미수신 및 자원 실측 표시. PC 3대 각각 증거 확보 전 전체 완료 주장 금지. 자동개발 지시→수신→실행→검증→보고→독립 검토 실제"
-    },
-    {
-      "id": "R375@ed50aa607f53fc60",
-      "text": "R375@ed50aa607f53fc60 (검토 N2) 실행 가능 P0(개발 연속성/회귀 분리/승인 및 데이터 안전/실제 상태) 우선, 이후 기존 P1/P2 및 오래된 미완료 항목을 의존성·위험·자원·소유권 기준으로 처리. 전체 회귀 중 독립 개발 계속, 관련 작업만 대"
-    },
-    {
       "id": "R375@52603ca445b6b8d1",
       "text": "R375@52603ca445b6b8d1 (검토 P0) 7f99667b: ai-collab-report.py _user_decision_commit은 임의 리뷰 diff에 USER-DECISION 문자열이 포함된 추가 줄만 확인하며 요청/key/criterion/결정 범"
     },
@@ -6865,14 +6857,6 @@
       "text": "R375@5b3bc151e503fb60 (검토 P2) 장시간/배포: 승인된 자원 예산 내 반복 작업 및 idle/restart 시 RSS 추세, 열린 핸들/자식 프로세스/큐 증가와 정상 회수 측정. 실제 Windows 설치/업데이트/롤백은 격리 환경 우선, 운영 변경/"
     },
     {
-      "id": "R375@02e1b556326e7d94",
-      "text": "R375@02e1b556326e7d94 (검토 P2) 장애/퍼징: 격리 fixture에서 MCP timeout, 파일 잠금, 네트워크 단절 모의, 손상 JSON, 비정상 입력/길이/인코딩/경로, 중단 및 재시작. seed/재현 명령/실패 입력/복구 결과 보존, 실제 운"
-    },
-    {
-      "id": "R375@b30b3fbf21ed8d0e",
-      "text": "R375@b30b3fbf21ed8d0e (검토 P1) VISUAL: PNG는 block_screen_capture로 차단 보고. 우회/Hook 해제 금지. 기존 허용 PTY/비식별 transcript 또는 사용자가 직접 제공한 캡처만 사용, 실제 화면 확인 전 UX 점"
-    },
-    {
       "id": "R375@df8554c9d8a7131f",
       "text": "R375@df8554c9d8a7131f (검토 P1) 전파: 기존 kit 전파/adapter/config 분석, 실제 manifest·언어·테스트·환경·위험도 동적 발견, 공통 정책과 프로젝트별 override 분리, dry-run diff/호환성/버전/격리 검증/복구"
     },
@@ -6883,14 +6867,6 @@
     {
       "id": "R375@a56dc4a293979aff",
       "text": "R375@a56dc4a293979aff (검토 N4) 합격 시험: 동일한 작은 프로젝트/동일 사용자 작업을 4개 환경(Git only/SVN only/both/neither)에서 처음부터 끝까지 실행하고 기능별 기대/실제 결과를 행렬로 제출. 혼합은 같은 경로/중첩/분"
-    },
-    {
-      "id": "R375@791cb1066702f602",
-      "text": "R375@791cb1066702f602 (검토 N3) 기존 재시도/lock/lease 정책 재사용, 동일 실패 지문에 bounded retry/backoff/circuit breaker 및 사용자에게 한 번의 요약, 새로운 원인/상태 변화만 갱신. 정상 재시도 보존. "
-    },
-    {
-      "id": "R375@7131114a780604fb",
-      "text": "R375@7131114a780604fb (검토 N3) 사용자 승인 범위인 공통 자동개발 설정 및 기존 kit 전파를 기존 등록 대상에 적용: 대상 발견→버전/호환성/dirty tree/충돌 검사→dry-run diff→기존 허용 전파→대상 수신 ACK→실제 설정 적용 "
     },
     {
       "id": "R375@d65df684fc4ad2fd",
@@ -7005,8 +6981,8 @@
   },
   "acked": {
     ".ai-collab/reviews/R375.md": {
-      "blob": "779c407e650096807ac69ea0bde36b28d1ae941e",
-      "at": "2026-12-17T07:35:28+00:00"
+      "blob": "cb104323bf76bb81e9f29c8d201208d8422366f0",
+      "at": "2026-12-17T08:08:50+00:00"
     }
   }
 }
