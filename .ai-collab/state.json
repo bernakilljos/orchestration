@@ -274,18 +274,18 @@
       "items_sig": "94f8ac673544"
     },
     "R375": {
-      "head_commit": "a65511ad6feb894cbf224a433d8a3af95de4bae7",
-      "base_commit": "cf92177f047d970e1655a781bd57d5d77a83f4dd",
-      "range_tip": "a65511ad6feb894cbf224a433d8a3af95de4bae7",
+      "head_commit": "f1bf0f35a9caa59de71ad9677f4f63e350c9330a",
+      "base_commit": "a65511ad6feb894cbf224a433d8a3af95de4bae7",
+      "range_tip": "f1bf0f35a9caa59de71ad9677f4f63e350c9330a",
       "status": "PARTIAL",
       "report": "reports/R375.md",
-      "reported_at": "2026-12-17T14:30:41+00:00",
+      "reported_at": "2026-12-17T16:05:25+00:00",
       "reviewed": false,
       "items_sig": "22c65a376014",
-      "report_blob": "9ed38ead9759523ae78de4ec921e5d3b491909d7",
+      "report_blob": "6fb69c77f53a6c713b44cf43cf7244eb34123dc3",
       "report_eps": [],
       "answered": {
-        ".ai-collab/reviews/R375.md": "d6084ecffa2f64f355d614542ac761719be42e44"
+        ".ai-collab/reviews/R375.md": "90d50f051940c72731a7cc4aa1a0af2ddad97d7a"
       }
     },
     "R369": {
@@ -696,7 +696,7 @@
       "status": "PARTIAL"
     }
   },
-  "last_head": "a65511ad6feb894cbf224a433d8a3af95de4bae7",
+  "last_head": "f1bf0f35a9caa59de71ad9677f4f63e350c9330a",
   "seen": {
     ".ai-collab/requests/R329.md": "02f50b98f2798e1038348bd6b6b8696a3c7c6f90",
     ".ai-collab/requests/R332.md": "37119dbcac04fc796584685ce8f8186ad5144911",
@@ -720,7 +720,7 @@
     ".ai-collab/requests/R354.md": "ebe0383ff95063df29d6d936dc1825f71e17d656",
     ".ai-collab/reviews/R354.md": "a9d3eb202d2a3ae987ee97350da536bbd31675a2",
     ".ai-collab/requests/R375.md": "ffc6b603b1de0a06c784840cff700cc6419fb3cb",
-    ".ai-collab/reviews/R375.md": "d6084ecffa2f64f355d614542ac761719be42e44",
+    ".ai-collab/reviews/R375.md": "90d50f051940c72731a7cc4aa1a0af2ddad97d7a",
     ".ai-collab/requests/R369.md": "55db4644307af3e59a1d7c19f20792155db4c746",
     ".ai-collab/requests/R371.md": "cf6c4f46e214a966017941d88699c12ff01c1f06",
     ".ai-collab/requests/R366.md": "fe6c1303780d6f02ca226f78411025aa10ea91f3",
@@ -731,7 +731,7 @@
     ".ai-collab/reviews/R371.md": "1c8541f8fe3a2f958b54d1c1f7b8cde1902a00b4",
     ".ai-collab/reviews/R369.md": "c3fc0440f9f804d18e0a30f34098c14a1d2c3dbf"
   },
-  "last_poll_hit": "2026-12-17T13:50:05+00:00",
+  "last_poll_hit": "2026-12-17T14:53:01+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -753,7 +753,7 @@
     "R351": "f8000065585ac4d6f6d5e2e8af0c3fa7e5ea5c83",
     "R353": "c839445a89b6943ee02158de3075848c1f6dd940",
     "R354": "be25922efa600c839e07676bd6e40396773dcd7b",
-    "R375": "a65511ad6feb894cbf224a433d8a3af95de4bae7",
+    "R375": "f1bf0f35a9caa59de71ad9677f4f63e350c9330a",
     "R369": "70c34eca48e5d80384a2434605540655da75f506",
     "R371": "70c34eca48e5d80384a2434605540655da75f506",
     "R366": "fadbd05b5186cc5274de92c867b7f61eae546623",
@@ -2702,11 +2702,18 @@
       "from": "R375@52603ca445b6b8d1",
       "to": "R375@0c626a65ae75b2e9",
       "reason": "고착 기한 초과 6시간 (기아 방지 · 차단 가능성 확인 필요)"
+    },
+    {
+      "at": "2026-12-17T16:05:29+00:00",
+      "from": "R375@0c626a65ae75b2e9",
+      "to": "R354#4",
+      "reason": "공정성 슬롯 (일반 P0 연속 3회 뒤 가장 오래 기다린 후보)"
     }
   ],
   "next_candidate": {
-    "id": "R375@0c626a65ae75b2e9",
-    "since": "2026-12-17T06:45:19+00:00"
+    "id": "R354#4",
+    "since": "2026-12-17T16:05:29+00:00",
+    "fair": true
   },
   "claims": {
     "R375@e94a469fed49cb54": "2026-12-06T15:10:17+00:00",
@@ -4225,8 +4232,8 @@
       },
       "설치롤백_격리": {
         "state": "pending",
-        "evidence": "2800e217 판정 반영: 격리 kit 병합/업데이트/복구 = 713 과 같은 증거로 partial 인정(5b3bc151_install_rollback_isolated_map_20261214.md blob 3f795683) · setup.bat 관리자 단계·Task Scheduler 실제 설치 검증 UNKNOWN = 사용자 범위 결정 또는 승인 범위 격리 증거 필요 · 같은 kit 시험 재실행 금지",
-        "at": "2026-12-15T06:16:37+00:00"
+        "evidence": "판정 3febc004: 등록 실패 뒤 기존 작업 변경 방지 verified(a65511ad · 지적 종결) · 관리자 실제 설치·예약 작업 XML 실측 UNKNOWN 유지 — 사용자 범위 결정 또는 승인 범위 격리 증거 필요",
+        "at": "2026-12-17T14:53:58+00:00"
       },
       "idle장시간_큐회수상한": {
         "state": "verified",
@@ -4685,8 +4692,8 @@
     "df8554c9d8a7131f": {
       "manifest동적발견": {
         "state": "pending",
-        "evidence": "보완 구현 · 시험 27 passed · evidence/R375/df8554c9_discovery_policy_20261217.md (작업본 · 게이트·push 뒤 판정 대상) · 하위 폴더 모노레포 미탐지·실제 대상 적용은 남음",
-        "at": "2026-12-17T01:48:05+00:00"
+        "evidence": "판정 3febc004: 바로가기 폴더 진입 전 차단 보완 부분 verified(a65511ad · 재개발 금지) · 기준 전체는 유지 — 남은 범위(6f8a3447 동적 발견 구현 포함)의 기준 판정 요청 대상 · evidence/R375/df8554c9_discovery_policy_20261217.md",
+        "at": "2026-12-17T14:53:58+00:00"
       },
       "공통정책override분리": {
         "state": "verified",
@@ -6623,16 +6630,16 @@
       "at": "2026-12-06T14:13:25+00:00"
     }
   },
-  "p0_streak": 3,
+  "p0_streak": 0,
   "reservations": {
     "R375@0c0ed3991f93955d": "2026-12-07T03:16:18+00:00",
     "R375@ebd8c22f7646abc9": "2026-12-11T09:37:20+00:00",
     "R375@5b3bc151e503fb60": "2026-12-13T01:56:35+00:00",
     "R375@ce4fcf092c7f898a": "2026-12-14T20:48:42+00:00",
-    "R354#4": "2026-12-15T03:27:42+00:00",
     "R375@0faec58ae2ba3de9": "2026-12-15T09:32:42+00:00",
     "R375@52603ca445b6b8d1": "2026-12-17T00:40:13+00:00",
-    "R375@0c626a65ae75b2e9": "2026-12-17T06:45:19+00:00"
+    "R375@0c626a65ae75b2e9": "2026-12-17T06:45:19+00:00",
+    "R354#4": "2026-12-17T16:05:29+00:00"
   },
   "review_approvals": [
     {
@@ -6890,6 +6897,10 @@
   ],
   "runnable": [
     {
+      "id": "R354#4",
+      "text": "R354#4 P1-3 남은 실질 문제 통합 처리 — 큐의 [claude] 항목 전부"
+    },
+    {
       "id": "R375@0c626a65ae75b2e9",
       "text": "R375@0c626a65ae75b2e9 (검토 N1) 기존 설치/launcher/VS Code 프로필/kit 전파/설정 manifest 및 실제 소비 경로 분석. 모든 등록 PC 기본 AUTO_DEV: VS Code 경량 프로필(불필요한 확장 기본 OFF, 실제 필수 "
     },
@@ -6928,10 +6939,6 @@
     {
       "id": "R375@d65df684fc4ad2fd",
       "text": "R375@d65df684fc4ad2fd (검토 N3) 실제 합격 시험: A 전체 회귀를 격리 실행하는 동안 독립 B의 실제 소스 변경+표적 시험 착수/완료 시각 기록; A 실패 시 B 독립 진행 및 A 의존 C 차단; A 시험 중 B 변경이 A 결과를 오염시키지 않음;"
-    },
-    {
-      "id": "R354#4",
-      "text": "R354#4 P1-3 남은 실질 문제 통합 처리 — 큐의 [claude] 항목 전부"
     },
     {
       "id": "R375@a60ef0ea20090044",
@@ -7050,8 +7057,8 @@
   },
   "acked": {
     ".ai-collab/reviews/R375.md": {
-      "blob": "d6084ecffa2f64f355d614542ac761719be42e44",
-      "at": "2026-12-17T13:51:12+00:00"
+      "blob": "90d50f051940c72731a7cc4aa1a0af2ddad97d7a",
+      "at": "2026-12-17T14:53:38+00:00"
     },
     ".ai-collab/requests/R375.md": {
       "blob": "ffc6b603b1de0a06c784840cff700cc6419fb3cb",
