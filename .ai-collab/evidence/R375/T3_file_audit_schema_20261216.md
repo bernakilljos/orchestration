@@ -60,3 +60,9 @@
 - staged 트리 `23a777b1e146`의 `gate-isolated.py`: 종료 코드 0, status `pass`, `new_failures=[]`, `baseline_failures=[]`, 격리 유효성 `yes`.
 - 영향 시험 524 passed/1 deselected/726.07초; 나머지 전체 2527 passed/16 skipped/1219.74초; 시간 민감 직렬 격리 1 passed 및 5 passed.
 - 이 결과는 T2–T5 통합 staged 코드/시험 트리에 대한 게이트다. T6 산출물은 그 트리에 포함되지 않았다.
+
+## UNKNOWN 해소 — drain 뒤 남는 «스풀 파일 3개» (Claude 12-17 · 임시 프로젝트)
+
+- 같은 측정기의 임시 프로젝트에서 실제 `tool-dispatch.py post` 를 2회 실행한 뒤 파일 이름을 확인: `hook-db-spool.d.lock` · `hook-db-spool.d.stream-file_audit.lock` · `hook-db-spool.d.stream-verify_after_edit_patterns.lock` — 모두 0바이트.
+- 커널 잠금용 파일이며 미처리 이벤트가 아니다 (drain 결과 pending=false·events=0 과 일치). 측정기가 이름에 «spool» 이 든 파일을 모두 세어 3으로 나온 것.
+- 남는 UNKNOWN: 이벤트 ID 단위 중복(두 표에 ID 열 없음 — 행 수 일치로만 확인).

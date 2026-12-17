@@ -1,0 +1,741 @@
+{
+ "root": "01a27ca9-6484-7de2-a37c-1f80aa839020",
+ "main": {
+  "active_sec": 67039.0,
+  "turns": {
+   "turn_aborted": 1,
+   "task_complete": 29,
+   "open": 1
+  },
+  "tokens": {
+   "input_tokens": 478665308,
+   "cached_input_tokens": 475672677,
+   "output_tokens": 950530,
+   "reasoning_output_tokens": 463028,
+   "total_tokens": 479615838
+  },
+  "tool_calls": 3081,
+  "collab_calls": {
+   "spawn_agent": 27,
+   "followup_task": 29,
+   "list_agents": 21
+  },
+  "models": {
+   "gpt-6-luna": 3160
+  }
+ },
+ "subagents": 25,
+ "subagent_sum_sec": 1608.6,
+ "subagent_union_sec": 1292.9,
+ "peak_concurrent_subagents": 3,
+ "overlap_main_union_sec": 1292.9,
+ "subagent_tokens": {
+  "input_tokens": 27752716,
+  "cached_input_tokens": 26050874,
+  "output_tokens": 52543,
+  "reasoning_output_tokens": 7212,
+  "total_tokens": 27805259
+ },
+ "rows": [
+  {
+   "agent": "/root/r824_audit",
+   "started": "12-16 16:22:22",
+   "active_sec": 194.2,
+   "turns": {
+    "task_complete": 6
+   },
+   "overlap_main_sec": 194.2,
+   "overlap_subagents_sec": 134.8,
+   "returned_messages": 11,
+   "tool_calls": 16,
+   "files_touched": 11,
+   "max_shared_files": {
+    "count": 4,
+    "with": "/root/urgent_dynamic_audit"
+   },
+   "tokens": {
+    "input_tokens": 4332828,
+    "cached_input_tokens": 3911437,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 5841,
+    "reasoning_output_tokens": 201,
+    "total_tokens": 4338669
+   },
+   "models": {
+    "gpt-6-luna": 22
+   }
+  },
+  {
+   "agent": "/root/urgent_audit",
+   "started": "12-16 16:22:31",
+   "active_sec": 214.2,
+   "turns": {
+    "task_complete": 7
+   },
+   "overlap_main_sec": 214.2,
+   "overlap_subagents_sec": 134.8,
+   "returned_messages": 14,
+   "tool_calls": 20,
+   "files_touched": 18,
+   "max_shared_files": {
+    "count": 4,
+    "with": "/root/urgent_dynamic_audit"
+   },
+   "tokens": {
+    "input_tokens": 5445174,
+    "cached_input_tokens": 5174764,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 6582,
+    "reasoning_output_tokens": 574,
+    "total_tokens": 5451756
+   },
+   "models": {
+    "gpt-6-luna": 27
+   }
+  },
+  {
+   "agent": "/root/baseline_failures",
+   "started": "12-16 20:31:37",
+   "active_sec": 37.5,
+   "turns": {
+    "task_complete": 2
+   },
+   "overlap_main_sec": 37.5,
+   "overlap_subagents_sec": 33.4,
+   "returned_messages": 3,
+   "tool_calls": 4,
+   "files_touched": 3,
+   "max_shared_files": {
+    "count": 1,
+    "with": "/root/urgent_audit"
+   },
+   "tokens": {
+    "input_tokens": 356824,
+    "cached_input_tokens": 296571,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 813,
+    "reasoning_output_tokens": 54,
+    "total_tokens": 357637
+   },
+   "models": {
+    "gpt-6-luna": 6
+   }
+  },
+  {
+   "agent": "/root/t2_review",
+   "started": "12-16 20:31:42",
+   "active_sec": 18.2,
+   "turns": {
+    "task_complete": 1
+   },
+   "overlap_main_sec": 18.2,
+   "overlap_subagents_sec": 16.5,
+   "returned_messages": 1,
+   "tool_calls": 2,
+   "files_touched": 3,
+   "max_shared_files": {
+    "count": 3,
+    "with": "/root/urgent_dynamic_audit"
+   },
+   "tokens": {
+    "input_tokens": 178894,
+    "cached_input_tokens": 168985,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 411,
+    "reasoning_output_tokens": 0,
+    "total_tokens": 179305
+   },
+   "models": {
+    "gpt-6-luna": 3
+   }
+  },
+  {
+   "agent": "/root/t4_t8_inventory",
+   "started": "12-16 22:59:34",
+   "active_sec": 9.1,
+   "turns": {
+    "task_complete": 1
+   },
+   "overlap_main_sec": 9.1,
+   "overlap_subagents_sec": 5.8,
+   "returned_messages": 1,
+   "tool_calls": 1,
+   "files_touched": 1,
+   "max_shared_files": {
+    "count": 1,
+    "with": "/root/urgent_refresh"
+   },
+   "tokens": {
+    "input_tokens": 59870,
+    "cached_input_tokens": 53648,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 146,
+    "reasoning_output_tokens": 0,
+    "total_tokens": 60016
+   },
+   "models": {
+    "gpt-6-luna": 2
+   }
+  },
+  {
+   "agent": "/root/urgent_refresh",
+   "started": "12-16 22:59:37",
+   "active_sec": 18.5,
+   "turns": {
+    "task_complete": 1
+   },
+   "overlap_main_sec": 18.5,
+   "overlap_subagents_sec": 5.8,
+   "returned_messages": 1,
+   "tool_calls": 3,
+   "files_touched": 1,
+   "max_shared_files": {
+    "count": 1,
+    "with": "/root/urgent_dynamic_audit"
+   },
+   "tokens": {
+    "input_tokens": 130080,
+    "cached_input_tokens": 118892,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 450,
+    "reasoning_output_tokens": 0,
+    "total_tokens": 130530
+   },
+   "models": {
+    "gpt-6-luna": 4
+   }
+  },
+  {
+   "agent": "/root/t6_inventory",
+   "started": "12-16 23:32:01",
+   "active_sec": 54.3,
+   "turns": {
+    "task_complete": 2
+   },
+   "overlap_main_sec": 54.3,
+   "overlap_subagents_sec": 0.0,
+   "returned_messages": 4,
+   "tool_calls": 6,
+   "files_touched": 5,
+   "max_shared_files": {
+    "count": 1,
+    "with": "/root/t6_classification_review"
+   },
+   "tokens": {
+    "input_tokens": 867730,
+    "cached_input_tokens": 854174,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 1900,
+    "reasoning_output_tokens": 210,
+    "total_tokens": 869630
+   },
+   "models": {
+    "gpt-6-luna": 8
+   }
+  },
+  {
+   "agent": "/root/t7_inventory",
+   "started": "12-16 23:32:43",
+   "active_sec": 20.6,
+   "turns": {
+    "task_complete": 1
+   },
+   "overlap_main_sec": 20.6,
+   "overlap_subagents_sec": 0.0,
+   "returned_messages": 2,
+   "tool_calls": 3,
+   "files_touched": 2,
+   "max_shared_files": {
+    "count": 1,
+    "with": "/root/t7_consumers_review"
+   },
+   "tokens": {
+    "input_tokens": 424075,
+    "cached_input_tokens": 417130,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 581,
+    "reasoning_output_tokens": 8,
+    "total_tokens": 424656
+   },
+   "models": {
+    "gpt-6-luna": 4
+   }
+  },
+  {
+   "agent": "/root/t6_classification_review",
+   "started": "12-16 23:42:17",
+   "active_sec": 20.6,
+   "turns": {
+    "task_complete": 1
+   },
+   "overlap_main_sec": 20.6,
+   "overlap_subagents_sec": 0.0,
+   "returned_messages": 1,
+   "tool_calls": 1,
+   "files_touched": 2,
+   "max_shared_files": {
+    "count": 1,
+    "with": "/root/t6_inventory"
+   },
+   "tokens": {
+    "input_tokens": 270272,
+    "cached_input_tokens": 267987,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 382,
+    "reasoning_output_tokens": 0,
+    "total_tokens": 270654
+   },
+   "models": {
+    "gpt-6-luna": 2
+   }
+  },
+  {
+   "agent": "/root/t7_consumers_review",
+   "started": "12-17 00:54:27",
+   "active_sec": 82.6,
+   "turns": {
+    "task_complete": 3
+   },
+   "overlap_main_sec": 82.6,
+   "overlap_subagents_sec": 0.0,
+   "returned_messages": 4,
+   "tool_calls": 6,
+   "files_touched": 10,
+   "max_shared_files": {
+    "count": 4,
+    "with": "/root/urgent_dynamic_audit"
+   },
+   "tokens": {
+    "input_tokens": 473584,
+    "cached_input_tokens": 363922,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 3118,
+    "reasoning_output_tokens": 285,
+    "total_tokens": 476702
+   },
+   "models": {
+    "gpt-6-luna": 9
+   }
+  },
+  {
+   "agent": "/root/t8_gate_audit",
+   "started": "12-17 01:21:22",
+   "active_sec": 283.1,
+   "turns": {
+    "task_complete": 5
+   },
+   "overlap_main_sec": 283.1,
+   "overlap_subagents_sec": 31.3,
+   "returned_messages": 11,
+   "tool_calls": 25,
+   "files_touched": 14,
+   "max_shared_files": {
+    "count": 5,
+    "with": "/root/urgent_dynamic_audit"
+   },
+   "tokens": {
+    "input_tokens": 6028668,
+    "cached_input_tokens": 5761447,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 11310,
+    "reasoning_output_tokens": 4158,
+    "total_tokens": 6039978
+   },
+   "models": {
+    "gpt-6-luna": 30
+   }
+  },
+  {
+   "agent": "/root/urgent_dynamic_audit",
+   "started": "12-17 01:31:34",
+   "active_sec": 169.3,
+   "turns": {
+    "task_complete": 3
+   },
+   "overlap_main_sec": 169.3,
+   "overlap_subagents_sec": 31.3,
+   "returned_messages": 4,
+   "tool_calls": 11,
+   "files_touched": 12,
+   "max_shared_files": {
+    "count": 5,
+    "with": "/root/t8_gate_audit"
+   },
+   "tokens": {
+    "input_tokens": 2101692,
+    "cached_input_tokens": 1816681,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 6492,
+    "reasoning_output_tokens": 580,
+    "total_tokens": 2108184
+   },
+   "models": {
+    "gpt-6-luna": 15
+   }
+  },
+  {
+   "agent": "/root/r824_stage_gap_check",
+   "started": "12-17 04:28:39",
+   "active_sec": 70.0,
+   "turns": {
+    "task_complete": 3
+   },
+   "overlap_main_sec": 70.0,
+   "overlap_subagents_sec": 0.0,
+   "returned_messages": 6,
+   "tool_calls": 6,
+   "files_touched": 3,
+   "max_shared_files": {
+    "count": 3,
+    "with": "/root/urgent_dynamic_audit"
+   },
+   "tokens": {
+    "input_tokens": 767554,
+    "cached_input_tokens": 669887,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 2468,
+    "reasoning_output_tokens": 337,
+    "total_tokens": 770022
+   },
+   "models": {
+    "gpt-6-luna": 9
+   }
+  },
+  {
+   "agent": "/root/urgent_directives_current",
+   "started": "12-17 06:28:54",
+   "active_sec": 23.6,
+   "turns": {
+    "task_complete": 1
+   },
+   "overlap_main_sec": 23.6,
+   "overlap_subagents_sec": 9.1,
+   "returned_messages": 2,
+   "tool_calls": 3,
+   "files_touched": 4,
+   "max_shared_files": {
+    "count": 4,
+    "with": "/root/urgent_inventory_current"
+   },
+   "tokens": {
+    "input_tokens": 130452,
+    "cached_input_tokens": 117135,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 753,
+    "reasoning_output_tokens": 51,
+    "total_tokens": 131205
+   },
+   "models": {
+    "gpt-6-luna": 4
+   }
+  },
+  {
+   "agent": "/root/task_workbook_audit",
+   "started": "12-17 06:28:58",
+   "active_sec": 9.1,
+   "turns": {
+    "task_complete": 1
+   },
+   "overlap_main_sec": 9.1,
+   "overlap_subagents_sec": 9.1,
+   "returned_messages": 1,
+   "tool_calls": 1,
+   "files_touched": 2,
+   "max_shared_files": {
+    "count": 1,
+    "with": "/root/urgent_refresh"
+   },
+   "tokens": {
+    "input_tokens": 73551,
+    "cached_input_tokens": 49510,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 237,
+    "reasoning_output_tokens": 0,
+    "total_tokens": 73788
+   },
+   "models": {
+    "gpt-6-luna": 2
+   }
+  },
+  {
+   "agent": "/root/deadline_change_review",
+   "started": "12-17 06:36:40",
+   "active_sec": 24.2,
+   "turns": {
+    "task_complete": 2
+   },
+   "overlap_main_sec": 24.2,
+   "overlap_subagents_sec": 0.0,
+   "returned_messages": 3,
+   "tool_calls": 2,
+   "files_touched": 4,
+   "max_shared_files": {
+    "count": 4,
+    "with": "/root/r824_final_diff_audit"
+   },
+   "tokens": {
+    "input_tokens": 384940,
+    "cached_input_tokens": 375419,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 724,
+    "reasoning_output_tokens": 0,
+    "total_tokens": 385664
+   },
+   "models": {
+    "gpt-6-luna": 4
+   }
+  },
+  {
+   "agent": "/root/r824_final_diff_audit",
+   "started": "12-17 07:05:43",
+   "active_sec": 55.0,
+   "turns": {
+    "task_complete": 2
+   },
+   "overlap_main_sec": 55.0,
+   "overlap_subagents_sec": 43.3,
+   "returned_messages": 4,
+   "tool_calls": 4,
+   "files_touched": 4,
+   "max_shared_files": {
+    "count": 4,
+    "with": "/root/deadline_change_review"
+   },
+   "tokens": {
+    "input_tokens": 1357985,
+    "cached_input_tokens": 1342831,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 2103,
+    "reasoning_output_tokens": 267,
+    "total_tokens": 1360088
+   },
+   "models": {
+    "gpt-6-luna": 6
+   }
+  },
+  {
+   "agent": "/root/r824_evidence_requirements_audit",
+   "started": "12-17 07:05:48",
+   "active_sec": 53.7,
+   "turns": {
+    "task_complete": 2
+   },
+   "overlap_main_sec": 53.7,
+   "overlap_subagents_sec": 43.3,
+   "returned_messages": 4,
+   "tool_calls": 4,
+   "files_touched": 7,
+   "max_shared_files": {
+    "count": 5,
+    "with": "/root/urgent_dynamic_audit"
+   },
+   "tokens": {
+    "input_tokens": 1340132,
+    "cached_input_tokens": 1327916,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 1935,
+    "reasoning_output_tokens": 123,
+    "total_tokens": 1342067
+   },
+   "models": {
+    "gpt-6-luna": 6
+   }
+  },
+  {
+   "agent": "/root/urgent_inventory_current",
+   "started": "12-17 07:28:14",
+   "active_sec": 37.7,
+   "turns": {
+    "task_complete": 2
+   },
+   "overlap_main_sec": 37.7,
+   "overlap_subagents_sec": 17.3,
+   "returned_messages": 2,
+   "tool_calls": 3,
+   "files_touched": 6,
+   "max_shared_files": {
+    "count": 4,
+    "with": "/root/urgent_dynamic_audit"
+   },
+   "tokens": {
+    "input_tokens": 150181,
+    "cached_input_tokens": 137848,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 952,
+    "reasoning_output_tokens": 0,
+    "total_tokens": 151133
+   },
+   "models": {
+    "gpt-6-luna": 5
+   }
+  },
+  {
+   "agent": "/root/diagnose_contract_test_flake",
+   "started": "12-17 07:45:01",
+   "active_sec": 27.3,
+   "turns": {
+    "task_complete": 1
+   },
+   "overlap_main_sec": 27.3,
+   "overlap_subagents_sec": 22.7,
+   "returned_messages": 1,
+   "tool_calls": 3,
+   "files_touched": 3,
+   "max_shared_files": {
+    "count": 0,
+    "with": "/root/urgent_refresh"
+   },
+   "tokens": {
+    "input_tokens": 450528,
+    "cached_input_tokens": 444357,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 874,
+    "reasoning_output_tokens": 161,
+    "total_tokens": 451402
+   },
+   "models": {
+    "gpt-6-luna": 4
+   }
+  },
+  {
+   "agent": "/root/diagnose_prompt_stall_flake",
+   "started": "12-17 07:45:06",
+   "active_sec": 29.0,
+   "turns": {
+    "task_complete": 1
+   },
+   "overlap_main_sec": 29.0,
+   "overlap_subagents_sec": 22.7,
+   "returned_messages": 2,
+   "tool_calls": 3,
+   "files_touched": 3,
+   "max_shared_files": {
+    "count": 1,
+    "with": "/root/urgent_inventory_current"
+   },
+   "tokens": {
+    "input_tokens": 450531,
+    "cached_input_tokens": 444383,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 1096,
+    "reasoning_output_tokens": 113,
+    "total_tokens": 451627
+   },
+   "models": {
+    "gpt-6-luna": 4
+   }
+  },
+  {
+   "agent": "/root/baseline_failure_rootcause",
+   "started": "12-17 07:59:32",
+   "active_sec": 22.8,
+   "turns": {
+    "task_complete": 1
+   },
+   "overlap_main_sec": 22.8,
+   "overlap_subagents_sec": 0.0,
+   "returned_messages": 2,
+   "tool_calls": 3,
+   "files_touched": 2,
+   "max_shared_files": {
+    "count": 1,
+    "with": "/root/urgent_inventory_current"
+   },
+   "tokens": {
+    "input_tokens": 714179,
+    "cached_input_tokens": 709877,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 729,
+    "reasoning_output_tokens": 0,
+    "total_tokens": 714908
+   },
+   "models": {
+    "gpt-6-luna": 4
+   }
+  },
+  {
+   "agent": "/root/r824_perf_trigger_audit",
+   "started": "12-17 08:45:38",
+   "active_sec": 31.9,
+   "turns": {
+    "task_complete": 1
+   },
+   "overlap_main_sec": 31.9,
+   "overlap_subagents_sec": 0.0,
+   "returned_messages": 2,
+   "tool_calls": 2,
+   "files_touched": 4,
+   "max_shared_files": {
+    "count": 3,
+    "with": "/root/urgent_dynamic_audit"
+   },
+   "tokens": {
+    "input_tokens": 702483,
+    "cached_input_tokens": 695875,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 699,
+    "reasoning_output_tokens": 33,
+    "total_tokens": 703182
+   },
+   "models": {
+    "gpt-6-luna": 3
+   }
+  },
+  {
+   "agent": "/root/r824_seven_stage_audit",
+   "started": "12-17 08:50:19",
+   "active_sec": 22.6,
+   "turns": {
+    "task_complete": 1
+   },
+   "overlap_main_sec": 22.6,
+   "overlap_subagents_sec": 18.1,
+   "returned_messages": 1,
+   "tool_calls": 1,
+   "files_touched": 2,
+   "max_shared_files": {
+    "count": 1,
+    "with": "/root/urgent_dynamic_audit"
+   },
+   "tokens": {
+    "input_tokens": 117499,
+    "cached_input_tokens": 107104,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 621,
+    "reasoning_output_tokens": 0,
+    "total_tokens": 118120
+   },
+   "models": {
+    "gpt-6-luna": 2
+   }
+  },
+  {
+   "agent": "/root/urgent_directive_inventory",
+   "started": "12-17 08:50:24",
+   "active_sec": 79.5,
+   "turns": {
+    "task_complete": 2
+   },
+   "overlap_main_sec": 79.5,
+   "overlap_subagents_sec": 18.1,
+   "returned_messages": 2,
+   "tool_calls": 5,
+   "files_touched": 6,
+   "max_shared_files": {
+    "count": 4,
+    "with": "/root/urgent_inventory_current"
+   },
+   "tokens": {
+    "input_tokens": 443010,
+    "cached_input_tokens": 423094,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 1326,
+    "reasoning_output_tokens": 57,
+    "total_tokens": 444336
+   },
+   "models": {
+    "gpt-6-luna": 7
+   }
+  }
+ ]
+}

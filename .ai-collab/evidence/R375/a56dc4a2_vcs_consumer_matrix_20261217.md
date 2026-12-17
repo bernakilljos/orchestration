@@ -51,3 +51,17 @@
 추가 작업 오류: fixture 실행 전 수동으로 `merge-to-target.py`를 fake HOME 없이 실행해 GUID가 포함된 사용자 `.claude/projects/...` 경로를 생성했다. 이후 정리 `Remove-Item -LiteralPath <검증한 GUID 경로> -Recurse -Force`는 실행 도구가 `Rejected(...blocked by policy)`로 거부했다. 이어진 격리 명령은 PowerShell 자동 변수 `$HOME`/`$home` 충돌로 `HOME 변수는 읽기 전용이거나 상수이므로 덮어쓸 수 없습니다`가 발생했고, 사용자 프로필 밑 두 번째 GUID 경로의 생성 여부는 UNKNOWN이다. 금지 경로를 더 조사·수정하지 않았으며, 이 정리 불가 항목은 진행 기록에도 남긴다.
 
 Confidence: 7/10 — Claude 검토 필요. 격리된 일곱 소비자 경로의 결과는 직접 확인했으나 전체 kit 전파 fixture는 실행기 전제 오류로 확인하지 못했다.
+
+## 추가 (12-17 09:30): kit 전파 포함 전체 E2E 와 전파 실패 원인
+
+`env_matrix_driver.py <짧은 임시 폴더> --overlay` 실제 실행 — 전파부터 응답 종료 검사까지 18단계.
+
+| 환경 | PASS | FAIL | 해당 없음 |
+|---|---:|---:|---:|
+| git | 18 | 0 | 0 |
+| svn | 18 | 0 | 0 |
+| 둘 다 | 18 | 0 | 0 |
+| 없음 | 16 | 0 | 2 (커밋 자체가 없는 단계) |
+
+위 본문의 `FileNotFoundError` 원인은 **경로 길이**다. 대상 폴더가 깊으면 프로젝트 기억 경로(홈 + 대상 경로를 이름으로 편 폴더)가 261자가 돼 Windows 제한을 넘는다 (`LongPathsEnabled=0`). 같은 시험을 긴 폴더에서 돌리면 재현되고(rc 2), 되돌림은 1706/1706 으로 실행 전과 같다. 원인이 드러나지 않던 안내문에 길이와 조치를 넣었다(`merge-to-target._long_path_cause`).
+남음: 중첩 저장소·읽기 전용·동시 세션 행은 이 실행에 포함되지 않음. 네트워크 시험은 사용자 보류.
