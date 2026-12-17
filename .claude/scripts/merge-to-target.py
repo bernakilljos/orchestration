@@ -253,6 +253,17 @@ def norm(b: bytes) -> bytes:
     return re.sub(rb"(?m)^> \*\*" + "현재 상태".encode("utf-8") + rb"\*\*.*$", b"", b)
 
 
+_CRLF_EXT = (".bat", ".cmd", ".ps1")          # .gitattributes 의 eol=crlf 와 같은 종류
+
+
+def _checkout_eol(rel: str, data: bytes) -> bytes:
+    """커밋 스냅샷(LF blob) → 대상에 쓸 바이트. Windows 스크립트는 CRLF (cmd.exe 는 LF 배치 파일을 잘못 읽을 수 있다).
+    2026-12-18 실측: blob 을 그대로 써서 주차 13개·lottoclaude 12개 .bat 이 LF 가 됐다. UTF-16 등(NUL 포함)은 그대로 둔다."""
+    if not rel.lower().endswith(_CRLF_EXT) or b"\0" in data:
+        return data
+    return data.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+
+
 _BLOB_MAX = int(os.environ.get("KIT_MERGE_BLOB_MAX", str(64 * 1024 * 1024)))      # blob 1개 크기 상한 (넘으면 그 파일 보류)
 _BLOB_TIMEOUT = float(os.environ.get("KIT_MERGE_BLOB_TIMEOUT", "30"))             # blob 1개 응답 대기 상한(초)
 
@@ -2411,6 +2422,7 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
 
     def put(rel: str, data: bytes, dst: Path, expect: bytes = None) -> None:
         _pin_guard(target, rel)                          # R375 39차: 쓰기 직전 고정 목록 재확인
+        data = _checkout_eol(rel, data)
         _write_atomic(dst, data=data, expect=expect, guard=lambda: _pin_guard(target, rel),   # 40차: 교체 직전에도
                       expect_absent=expect is None, target_root=target)   # 45차: 스냅샷 바이트 · 복구 원장 = 대상 루트 명시
         manifest[rel] = md5(norm(data))
@@ -2552,6 +2564,12 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
                 stats["identical"].append(rel)
                 if _kit_dirty is not None and rel not in _kit_dirty:
                     manifest[rel] = md5(norm(db))
+                if apply and _checkout_eol(rel, db) != db:     # 내용은 같고 줄끝만 LF 로 깔린 Windows 스크립트 복구
+                    try:
+                        put(rel, sb, dst, expect=db)
+                    except (_TargetChanged, _PinHeld) as e:
+                        stats["identical"].remove(rel)
+                        stats[e.kind].append(rel)
                 continue
             if owned(rel, db):
                 if apply:
