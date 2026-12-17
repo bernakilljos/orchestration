@@ -180,8 +180,21 @@ def owner(det: Dict, file) -> Optional[str]:
     return cands[0][1]
 
 
+def _svn_incomplete(exe: str, root: str) -> Optional[bool]:
+    """update 가 전송 중 끊겨 «받다 만» 폴더가 있는가 (로컬 조회만) · 조회·해석 실패 = None (모름)."""
+    import xml.etree.ElementTree as ET
+    out = _run([exe, "status", "-q", "--xml", "--non-interactive"], root)
+    if out is None:
+        return None
+    try:
+        return any(x.get("item") == "incomplete" for x in ET.fromstring(out).iter("wc-status"))
+    except ET.ParseError:
+        return None
+
+
 def wc_identity(det: Dict, kind: str) -> Optional[Dict]:
-    """버전 증거 식별 — 종류마다 다른 증거 유형으로 (섞지 않음). 도구 실패 = None."""
+    """버전 증거 식별 — 종류마다 다른 증거 유형으로 (섞지 않음). 도구 실패 = None.
+    svn 의 complete: True = 그 리비전을 다 받음 · False = update 가 끊겨 일부가 없음(리비전 번호만으로 완전한 판이라 말할 수 없음) · None = 모름."""
     root = det.get("roots", {}).get(kind)
     if not root or not det.get("tool_ok", {}).get(kind):
         return None
@@ -195,7 +208,8 @@ def wc_identity(det: Dict, kind: str) -> Optional[Dict]:
         url = _run([exe, "info", "--show-item", "relative-url", "--non-interactive"], root)
         if not (uuid and rev):
             return None
-        return {"type": "svn", "uuid": uuid.strip(), "revision": rev.strip(), "path": (url or "").strip()}
+        return {"type": "svn", "uuid": uuid.strip(), "revision": rev.strip(), "path": (url or "").strip(),
+                "complete": None if (inc := _svn_incomplete(exe, root)) is None else not inc}
     return None
 
 
@@ -256,8 +270,11 @@ def _own_repo(p: Path) -> bool:
 def _expand(root: Path, rel: str, out: List[str]) -> bool:
     """통째로 새 폴더면 안의 파일로 펼침 · 상한을 넘으면 False (목록이 완전하지 않음).
     a56dc4a2 (12-17 실측): SVN 작업본 안에 따로 둔 git 저장소의 파일이 바깥 프로젝트의 변경으로 섞였다 →
-    안쪽 저장소는 git status 와 같게 폴더 이름만 남기고 펼치지 않는다 (그 파일의 주인은 안쪽 저장소 · owner 계약)."""
+    안쪽 저장소는 git status 와 같게 폴더 이름만 남기고 펼치지 않는다 (그 파일의 주인은 안쪽 저장소 · owner 계약).
+    12-17 30798f94 F2: svn 이 «.claude/state» 폴더 자체를 새 항목으로 주면 하위 폴더 거르기를 지나쳐 실행 기록이 변경으로 섞였다 → 시작 폴더도 거른다."""
     p = root / rel
+    if (rel.rstrip("/") + "/").startswith(RUNTIME_DIRS) and p.is_dir():
+        return True
     if not p.is_dir():
         out.append(rel)
         return True
@@ -314,7 +331,7 @@ def _git_changes(exe: str, root: Path, files: Optional[List[str]]) -> Optional[L
 
 
 def _svn_changes(exe: str, root: Path, files: Optional[List[str]]) -> Optional[tuple]:
-    """(목록, 완전 여부) — XML 출력이라 한글 이름이 콘솔 코드페이지와 무관."""
+    """(목록, 완전 여부, 미완성 작업본 여부) — XML 출력이라 한글 이름이 콘솔 코드페이지와 무관."""
     import xml.etree.ElementTree as ET
     out = _run([exe, "status", "--xml", "--non-interactive", *(files or ["."])], str(root))
     if out is None:
@@ -323,18 +340,19 @@ def _svn_changes(exe: str, root: Path, files: Optional[List[str]]) -> Optional[t
         tree = ET.fromstring(out)
     except ET.ParseError:
         return None
-    res, full = [], True
+    res, full, partial = [], True, False
     for e in tree.iter("entry"):
         st = e.find("wc-status")
         if st is None:
             continue
         item = st.get("item")
+        partial = partial or item == "incomplete"
         if item in ("modified", "added", "replaced", "conflicted", "deleted", "missing", "unversioned", "obstructed") \
                 or st.get("props") in ("modified", "conflicted"):
             rel = _rel(root, root / e.get("path", ""))
             if rel and rel != ".":
                 full = _expand(root, rel, res) and full
-    return _drop_kit_copies(root, res), full
+    return _drop_kit_copies(root, res), full, partial
 
 
 def audited_files(root, since: Optional[str] = None) -> Optional[List[str]]:
@@ -401,7 +419,10 @@ def changes(root, files: Optional[List[str]] = None, since: Optional[str] = None
             fn = _git_changes if kind == "git" else _svn_changes
             r = fn(det["tools"][kind], root, files)
             if kind == "svn" and r is not None:
-                r, full = r
+                r, full, partial = r
+                if partial:          # 변경 목록(known·complete)은 맞고, 작업본이 그 리비전을 다 받지 못한 것 — 둘을 섞지 않는다
+                    res["wc_complete"] = False
+                    res["reasons"].append("svn 작업본이 미완성 (update 가 중간에 끊김) — 리비전 번호를 완전한 판의 증거로 쓰지 말 것 · svn update 로 이어받기")
                 if not full:
                     res["complete"] = False
                     res["reasons"].append("새 파일이 %d개를 넘어 목록이 잘림" % EXPAND_MAX)

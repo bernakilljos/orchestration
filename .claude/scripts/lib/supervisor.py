@@ -20,6 +20,7 @@ scaffold 수준:
 - 자동 재계획·에이전트 할당은 다음 단계 (이번은 상태머신·DB·CLI 만)
 """
 from __future__ import annotations
+import contextlib
 import sys
 import os
 import json
@@ -108,13 +109,15 @@ def ensure_schema() -> None:
 
 
 def create_goal(description: str, max_retry: int = 3, timeout_h: int = 24,
-                workflow_type: str = "GENERAL", source_ref: str = "", priority: int = 0) -> int:
+                workflow_type: str = "GENERAL", source_ref: str = "", priority: int = 0, conn=None) -> int:
     """workflow_type: GENERAL (일반 목표) | REPAIR (재발 자동 해결 · Diagnose→Repair→Verify)
     source_ref: REPAIR 의 경우 rule_id · improvement_id 등 추적 ref.
-    priority: 0=일반 · 1=긴급 — advance_all_pending 처리 순서에만 영향."""
-    ensure_schema()
+    priority: 0=일반 · 1=긴급 — advance_all_pending 처리 순서에만 영향.
+    conn: 호출자의 열린 트랜잭션에 함께 묶을 때만 (스키마 확인·commit·close 는 호출자 몫)."""
+    if conn is None:
+        ensure_schema()
     now = int(time.time())
-    with sqlite3.connect(str(DB)) as c:
+    with (contextlib.nullcontext(conn) if conn is not None else sqlite3.connect(str(DB))) as c:
         cur = c.execute(
             "INSERT INTO goals (description, status, workflow_type, source_ref, "
             "max_retry, timeout_h, created_at, updated_at, priority) "

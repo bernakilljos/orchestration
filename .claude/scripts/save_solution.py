@@ -189,12 +189,14 @@ def _session_evidence(first_ts: str, touched: dict, root: Path = None) -> dict:
             mod = set(vc.svn_modified(det) or [])
             sroot = Path(det["roots"]["svn"]).resolve()
             nmod = sum(1 for rel in mine if str((root / rel).resolve().relative_to(sroot)).replace("\\", "/") in mod)
+            # 30798f94 F1: 끊긴 update 의 리비전 번호를 완전한 판의 증거로 남기지 않는다
+            part = "" if not ident or ident.get("complete") else "(미완성 작업본)" if ident.get("complete") is False else "(완전 여부 미확인)"
             if ident:
-                res["evidence"].append("svn uuid=%s r%s %s manifest %s" % (ident["uuid"], ident["revision"], ident["path"], tag))
+                res["evidence"].append("svn uuid=%s r%s%s %s manifest %s" % (ident["uuid"], ident["revision"], part, ident["path"], tag))
             else:
                 res["evidence"].append("svn(식별 조회 실패) manifest " + tag)
-            res["subjects"].append("세션 변경 svn 작업본 r%s · 파일 %d (미커밋 %d)" % (
-                ident["revision"] if ident else "?", len(mine), nmod))
+            res["subjects"].append("세션 변경 svn 작업본 r%s%s · 파일 %d (미커밋 %d)" % (
+                ident["revision"] if ident else "?", part, len(mine), nmod))
         else:
             res["evidence"].append("manifest " + tag)
             res["subjects"].append("세션 변경 (형상관리 없음) · 파일 %d" % len(mine))

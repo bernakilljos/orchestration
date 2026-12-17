@@ -234,14 +234,31 @@ def _watch_descendants(pid: int, owned: Dict[int, Any], stop: threading.Event) -
         owned[pid] = psutil.Process(pid)
     except psutil.Error:
         return
+    try:
+        since = owned[pid].create_time()
+    except psutil.Error:
+        since = time.time()
     while not stop.is_set():
-        for pr in list(owned.values()):
-            try:
-                for ch in pr.children(recursive=True):
-                    owned.setdefault(ch.pid, ch)
-            except psutil.Error:
-                pass
+        if os.name == "nt":          # 한 주기 = 부모표 1번 (12-17 1cb77a55 · 종전 = 관측된 프로세스 수만큼 전체 목록을 다시 찍음)
+            _adopt_orphans(owned, since, pid)
+        else:
+            for pr in list(owned.values()):
+                try:
+                    for ch in pr.children(recursive=True):
+                        owned.setdefault(ch.pid, ch)
+                except psutil.Error:
+                    pass
         stop.wait(0.2)
+
+
+def ppid_snapshot() -> Dict[int, int]:
+    """pid → 부모 pid 를 시스템 조회 «한 번» 으로 (12-17 d117a882 실측: Windows psutil 은 프로세스마다 전체 목록을 새로 찍어
+    310개에서 4.24초 · 한 번이면 0.01초). psutil 판에 그 함수가 없으면 종전 방식(느리지만 같은 값)."""
+    import psutil
+    fn = getattr(psutil, "_ppid_map", None)
+    if callable(fn):
+        return dict(fn())
+    return {pr.info["pid"]: pr.info["ppid"] for pr in psutil.process_iter(["pid", "ppid"])}
 
 
 def _adopt_orphans(owned: Dict[int, Any], since: float, root_pid: Optional[int] = None,
@@ -286,15 +303,24 @@ def _adopt_orphans(owned: Dict[int, Any], since: float, root_pid: Optional[int] 
         return out
     import psutil
     try:
-        procs = [(pr.info["pid"], pr.info["ppid"], pr.info["create_time"])
-                 for pr in psutil.process_iter(["pid", "ppid", "create_time"])]
-    except psutil.Error:
+        pp = ppid_snapshot()
+    except (psutil.Error, OSError):
         out["unknown"] = -1
         return out
-    now_ct = {pid: ct for pid, _pp, ct in procs}
+    cts: Dict[int, Optional[float]] = {}
+
+    def now_ct(pid: int) -> Optional[float]:
+        """지금 그 PID 의 생성 시각 (없음·조회 불가 = None). 관련 있는 PID 에만 묻는다 — 접근이 막힌 시스템 프로세스는
+        1개에 13ms 라 전부 물으면 2초 (12-17 실측 152개)."""
+        if pid not in cts:
+            try:
+                cts[pid] = psutil.Process(pid).create_time() if pid in pp else None
+            except psutil.Error:
+                cts[pid] = None
+        return cts[pid]
     # 부모 후보: pid → 그 부모의 생성 시각 하한 (관측 기록 = 정확 · root_pid 만 알면 실행 시작 시각 - 1초)
     parents: Dict[int, float] = {}
-    for pid, pr in owned.items():
+    for pid, pr in list(owned.items()):                     # 관측 스레드가 동시에 추가할 수 있음 (dict 크기 변경 오류 방지)
         try:
             parents[pid] = float(pr.create_time())
         except (psutil.Error, AttributeError, TypeError, ValueError):
@@ -304,18 +330,24 @@ def _adopt_orphans(owned: Dict[int, Any], since: float, root_pid: Optional[int] 
     grew = True
     while grew:
         grew = False
-        for pid, ppid, ct in procs:
-            if pid in owned or ppid not in parents or ct is None:
+        for pid, ppid in pp.items():
+            if pid in owned or ppid not in parents:
+                continue
+            ct = now_ct(pid)
+            if ct is None:
                 continue
             pct = parents[ppid]
             if ct < pct or ct < since - 1.0:
                 continue                                    # 부모보다(또는 이 실행보다) 먼저 생김 = 남의 프로세스
-            reused = now_ct.get(ppid)
+            reused = now_ct(ppid)
             if reused is not None and abs(reused - pct) > 1.0 and ct >= reused:
                 out["unknown"] += 1                         # 부모 PID 가 재사용됨 · 새 주인의 자식일 수 있음 → 입양 X
                 continue
             try:
-                owned[pid] = psutil.Process(pid)
+                pr = psutil.Process(pid)
+                if pr.ppid() != ppid or pr.create_time() != ct:
+                    continue                                # 부모표를 찍은 뒤 끝나고 PID 가 재사용됨 = 다른 프로세스 → 입양 X
+                owned[pid] = pr
                 parents[pid] = float(ct)
                 out["adopted"] += 1
                 grew = True
@@ -328,7 +360,7 @@ def _reap_owned(owned: Dict[int, Any]) -> Tuple[List[int], List[int]]:
     """관측된 이 실행의 프로세스 중 남은 것만 종료 → (종료한 pid, 그래도 남은 pid). 관측 안 된 프로세스는 대상 아님."""
     import psutil
     alive = []
-    for pr in owned.values():
+    for pr in list(owned.values()):
         try:
             # Windows 엔 zombie 상태가 없고 7.2.2 status() 지연 보고가 있어 POSIX 에서만 조회 (상세는 감사 문서 32절 참조)
             if pr.is_running() and (os.name == "nt" or pr.status() != psutil.STATUS_ZOMBIE):

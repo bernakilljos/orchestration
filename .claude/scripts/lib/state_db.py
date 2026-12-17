@@ -66,6 +66,21 @@ def tx():
       conn.close()
 
 
+@contextmanager
+def read_tx():
+  """읽기 전용 트랜잭션 — SELECT 만 하는 함수용 (12-17 d117a882).
+  tx() 는 BEGIN IMMEDIATE 라 읽기만 해도 쓰기 잠금을 잡아, 다른 프로세스가 쓰는 동안 5초 기다리다 locked 로 실패했다.
+  BEGIN(DEFERRED) = 안의 여러 SELECT 가 같은 시점을 본다 · WAL 이라 쓰는 쪽과 서로 막지 않는다 · 쓰기는 query_only 로 거부.
+  읽은 값으로 이어서 쓰는 판단(claim·승인·예산)은 원자성이 필요하므로 계속 tx() 를 쓴다."""
+  conn = get_db()
+  try:
+    conn.execute("PRAGMA query_only=ON")
+    conn.execute("BEGIN")
+    yield conn
+  finally:
+    conn.close()
+
+
 # ── 훅 응답 경로용 시간 상한 기록 (R375 Hook 응답성 · 2026-11-28) ─────────────────
 # 훅(Edit 직후 등)이 orca.db 에 기록할 때 잠금을 오래 기다리면 Edit 응답이 멈춘다 (실측: 잠금 중 약 15초).
 # 문장마다 busy_timeout 을 새로 주면 문장 수만큼 대기가 늘어나므로, 전체 마감(deadline)에서 남은 시간만 쓴다.
@@ -1508,7 +1523,7 @@ def get_live_workers(max_age_sec: int = 300) -> List[Dict[str, Any]]:
   """Return list of workers with recent heartbeat."""
   now = int(time.time())
   cutoff = now - max_age_sec
-  with tx() as conn:
+  with read_tx() as conn:
     rows = conn.execute(
       "SELECT worker_id, ai_type, pid, status FROM workers "
       "WHERE last_heartbeat >= ? AND status != 'dead' "
@@ -1621,7 +1636,7 @@ OUTCOME_UNKNOWN_SQL = ("(COALESCE(error_class,'') = 'outcome_unknown' OR "
 def get_metrics_summary(hours: int = 24) -> Dict[str, Any]:
   """Return aggregated metrics for last N hours."""
   since = int(time.time()) - (hours * 3600)
-  with tx() as conn:
+  with read_tx() as conn:
     rows = conn.execute(
       # R375 8차 검토 P1: error_class=outcome_unknown(결과를 모름 · 서브에이전트 훅) 행은 성공률 분모·분자에서 뺀다
       #   (success 열은 NOT NULL 이라 1 이 들어 있음 → 그대로 더하면 성공률 100% 거짓 값) · 아는 결과 0건 = None(UNKNOWN)
@@ -1714,7 +1729,7 @@ def add_spend(cost_usd: float) -> float:
 
 def is_breaker_tripped() -> bool:
   """Check if budget breaker is tripped."""
-  with tx() as conn:
+  with read_tx() as conn:
     row = conn.execute(
       "SELECT breaker_tripped, daily_limit_usd FROM budget WHERE id = 1"
     ).fetchone()
@@ -1874,7 +1889,7 @@ def update_claude_heartbeat() -> None:
 def is_claude_alive(max_age_sec: int = 300) -> bool:
   """Check if Claude Code session is alive."""
   now = int(time.time())
-  with tx() as conn:
+  with read_tx() as conn:
     row = conn.execute(
       "SELECT claude_heartbeat FROM session WHERE id = 1"
     ).fetchone()
@@ -1896,7 +1911,7 @@ def set_orca_enabled(enabled: bool, reason: str = None) -> None:
 
 def get_all_registered_workers_raw() -> List[Dict[str, Any]]:
   """Return all workers from database (no filtering)."""
-  with tx() as conn:
+  with read_tx() as conn:
     rows = conn.execute(
       "SELECT worker_id, ai_type, pid, status, quota_backoff_until, "
       "quota_retry_count, started_at, last_heartbeat FROM workers "
@@ -1907,7 +1922,7 @@ def get_all_registered_workers_raw() -> List[Dict[str, Any]]:
 
 def get_workers_by_status(status: str) -> List[Dict[str, Any]]:
   """Return workers with a specific status."""
-  with tx() as conn:
+  with read_tx() as conn:
     rows = conn.execute(
       "SELECT worker_id, ai_type, pid, status, quota_retry_count "
       "FROM workers WHERE status = ? ORDER BY worker_id",

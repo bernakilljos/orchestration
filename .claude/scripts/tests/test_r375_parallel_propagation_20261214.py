@@ -311,11 +311,14 @@ def test_monorepo_submodules_are_discovered_without_writing(kit, tmp_path, monke
         (t / d / STACKS[n][0]).write_text(STACKS[n][1], encoding="utf-8")
     d = m.discover_target_manifest(t)
     assert [(x["path"], x["stack"], x["declared"]) for x in d["modules"]] == [("packages/web", "node", True), ("services/api", "python", False)]
-    assert d["module_issues"] == [] and [s["stack"] for s in d["stacks"]] == ["node"]
+    # 12-17 3차: 선언 없는 깊은 폴더(a/b/c/d)는 모듈 목록엔 여전히 없지만 «없음» 이 아니라 사유로 남는다 (그 밖의 사유는 0)
+    assert d["module_issues"] == ["루트 선언 없는 깊이 3단계 초과 폴더 1곳의 표식 파일은 모듈로 판정하지 않음(예: a/b/c/d)"]
+    assert [s["stack"] for s in d["stacks"]] == ["node"]
     before = _tree(t)
     assert _run(m, monkeypatch, str(t)) == 0 and _tree(t) == before
     out = capsys.readouterr().out
     assert "[하위 모듈 감지] services/api · python · 루트 선언 없음 · 테스트 명령(표시만 · 실행 안 함)" in out
+    assert "[하위 모듈 감지] 일부 미확인: 루트 선언 없는 깊이 3단계 초과 폴더 1곳" in out and "a/b/c/d" in out
 
 
 def test_monorepo_incomplete_walk_is_reported_not_hidden(kit, tmp_path, monkeypatch):
@@ -327,6 +330,164 @@ def test_monorepo_incomplete_walk_is_reported_not_hidden(kit, tmp_path, monkeypa
     monkeypatch.setattr(td, "WALK_LIMIT", 0)
     why = " ".join(m.discover_target_manifest(t)["module_issues"])
     assert "형식 오류" in why and "상한 도달" in why
+
+
+# ── 12-17 3차 (검토 INDEPENDENT-20261217-6F8A3447 1번): 루트가 선언한 경로는 깊이 고정 없이 · 못 본 범위는 사유로 ──
+
+DEEP = "apps/domain/team/service"
+
+
+def _mono(tmp_path, workspaces, dirs=(DEEP,)):
+    (t,) = _targets(tmp_path, ["node"])
+    (t / "package.json").write_text(json.dumps({"name": "r", "workspaces": workspaces}), encoding="utf-8")
+    for d in dirs:
+        (t / d).mkdir(parents=True, exist_ok=True)
+        (t / d / "package.json").write_text('{"name": "x"}\n', encoding="utf-8")
+    return t
+
+
+def _mods(d):
+    return [(x["path"], x["stack"], x["declared"]) for x in d["modules"]]
+
+
+@pytest.mark.parametrize("ws", [[DEEP], ["./" + DEEP + "/"], ["apps/**"], ["apps/**/service"], ["apps/*/*/*"], ["apps/*/team/serv?ce"]])
+def test_declared_deep_workspace_is_found_at_any_depth(kit, tmp_path, monkeypatch, capsys, ws):
+    """루트 workspaces 가 선언한 깊이 4 경로(리터럴·** ·* glob) — 종전엔 깊이 1~3 만 봐서 사유 없이 빠졌다. 표시만 · 대상 변경 0."""
+    m, k, a = kit
+    t = _mono(tmp_path, ws)
+    d = m.discover_target_manifest(t)
+    assert _mods(d) == [(DEEP, "node", True)] and d["module_issues"] == []
+    before = _tree(t)
+    assert _run(m, monkeypatch, str(t)) == 0 and _tree(t) == before
+    assert f"[하위 모듈 감지] {DEEP} · node · 루트 선언 있음 · 테스트 명령(표시만 · 실행 안 함)" in capsys.readouterr().out
+
+
+def test_declared_deeper_than_four_and_duplicates_are_single_entries(kit, tmp_path):
+    """깊이를 한 단계 더 늘려도 코드 수정 없이 찾는다(깊이 6) · 같은 폴더를 여러 선언이 가리켜도 1건."""
+    m, k, a = kit
+    six = "a1/b2/c3/d4/e5/f6"
+    t = _mono(tmp_path, [six, "a1/**/f6", "packages/web", "packages/*", "./packages/web/"], dirs=(six, "packages/web"))
+    d = m.discover_target_manifest(t)
+    assert _mods(d) == [(six, "node", True), ("packages/web", "node", True)] and d["module_issues"] == []
+
+
+def test_declared_deep_survives_file_cap_and_glob_budget_overrun_is_reported(kit, tmp_path, monkeypatch):
+    """예산: 선언 없는 탐색이 파일 상한에 걸려도 선언된 깊은 경로는 찾고 상한 사유는 남는다 · ** 가 폴더 예산을 넘으면 그 사실을 남긴다."""
+    import tech_discovery as td
+    m, k, a = kit
+    t = _mono(tmp_path, [DEEP])
+    (t / "aaa").mkdir()
+    for i in range(30):
+        (t / "aaa" / f"f{i:02}.txt").write_text("x", encoding="utf-8")
+    monkeypatch.setattr(td, "WALK_LIMIT", 10)
+    d = m.discover_target_manifest(t)
+    assert _mods(d) == [(DEEP, "node", True)]
+    assert any("상한 도달" in w for w in d["module_issues"]) and not any("예산" in w for w in d["module_issues"])
+    t2 = _mono(tmp_path / "second", ["libs/**"], dirs=[f"libs/m{i:02}/sub" for i in range(12)])
+    monkeypatch.setattr(td, "WALK_LIMIT", 5)
+    d2 = m.discover_target_manifest(t2)
+    why = " ".join(d2["module_issues"])
+    assert "선언 경로 탐색 예산(폴더 5곳) 초과" in why and len(d2["modules"]) < 12
+
+
+def test_declared_path_outside_target_is_never_read(kit, tmp_path, monkeypatch):
+    """루트 밖 선언(../x · 드라이브 절대 경로)은 읽지 않고 사유만 · 앞 «/» 가 떨어진 절대 경로는 루트 안 경로로만 해석(없으면 사유)."""
+    m, k, a = kit
+    out_dir = tmp_path / "x"
+    out_dir.mkdir()
+    (out_dir / "package.json").write_text('{"name": "outside"}', encoding="utf-8")
+    t = _mono(tmp_path, ["../x", out_dir.as_posix(), "/abs/x", "pkgs/../../x"], dirs=())
+    seen = []
+    real_listdir = os.listdir
+    monkeypatch.setattr(os, "listdir", lambda p=".": (seen.append(str(p)), real_listdir(p))[1])
+    d = m.discover_target_manifest(t)
+    assert d["modules"] == [] and not [p for p in seen if Path(p).resolve() == out_dir.resolve()]
+    why = d["module_issues"]
+    assert sum("대상 루트 밖" in w for w in why) == 3, why
+    assert any("abs/x" in w and "찾을 수 없음" in w for w in why), why
+
+
+def test_declared_link_or_junction_is_not_followed(kit, tmp_path, monkeypatch, record_property):
+    """선언 경로가 symlink·junction 이면 따라가지 않고 사유를 남긴다 (리터럴·glob 둘 다).
+    링크를 만들 수 없는 환경이면 건너뛰지 않고, 못 만든 사유를 기록한 뒤 경로 해석을 흉내 내 같은 판정을 확인한다."""
+    m, k, a = kit
+    outside = tmp_path / "outside_pkg"
+    outside.mkdir()
+    (outside / "package.json").write_text('{"name": "o"}', encoding="utf-8")
+    t = _mono(tmp_path, ["linked", "pkgs/*"], dirs=("pkgs/real",))
+    made, why_not = [], []
+    for dst in (t / "linked", t / "pkgs" / "jn"):
+        try:
+            os.symlink(outside, dst, target_is_directory=True)
+            made.append("symlink")
+        except (OSError, NotImplementedError) as e1:
+            try:
+                import _winapi
+                _winapi.CreateJunction(str(outside), str(dst))
+                made.append("junction")
+            except Exception as e2:  # noqa: BLE001
+                why_not.append(f"{dst.name}: symlink {type(e1).__name__} · junction {type(e2).__name__}")
+                dst.mkdir()
+                (dst / "package.json").write_text('{"name": "sim"}', encoding="utf-8")
+    record_property("link_fixture", ", ".join(made) or "만들 수 없음: " + " / ".join(why_not))
+    print("link fixture:", made, why_not)
+    if why_not:                                           # 실제 링크 없음 → 해석 결과만 흉내 (사유는 위에 기록)
+        real = os.path.realpath
+        monkeypatch.setattr(os.path, "realpath",
+                            lambda p, *x, **y: str(outside) if os.path.basename(str(p)) in ("linked", "jn") else real(p, *x, **y))
+    d = m.discover_target_manifest(t)
+    assert _mods(d) == [("pkgs/real", "node", True)]
+    why = [w for w in d["module_issues"] if "링크" in w]
+    assert len(why) == 2 and any("linked" in w for w in why) and any("pkgs/jn" in w for w in why), d["module_issues"]
+    # 선언이 없어도 같다: 순회가 junction 을 따라가 찾은 표식 파일을 모듈로 올리지 않고 사유로 남긴다
+    (t / "package.json").write_text('{"name": "r"}', encoding="utf-8")
+    d = m.discover_target_manifest(t)
+    assert _mods(d) == [("pkgs/real", "node", False)]
+    if not why_not:                                       # 순회가 링크를 따라가지 않는 환경(실제 symlink)이면 볼 것이 없어 사유도 없다
+        seen_by_walk = made[0] == "junction"
+        assert bool([w for w in d["module_issues"] if "링크" in w and "linked" in w]) == seen_by_walk, d["module_issues"]
+
+
+def test_declared_dir_read_failure_is_reported(kit, tmp_path, monkeypatch):
+    """선언 패턴의 폴더를 나열하지 못하면(권한 등) «선언 모듈 없음» 이 아니라 읽기 실패 사유."""
+    m, k, a = kit
+    t = _mono(tmp_path, ["libs/*/*/*/*"], dirs=("libs/a/b/c/d",))
+    real = os.scandir
+
+    def deny(p="."):
+        if os.path.basename(str(p)) == "b":
+            raise PermissionError(13, "denied", str(p))
+        return real(p)
+    monkeypatch.setattr(os, "scandir", deny)
+    d = m.discover_target_manifest(t)
+    assert d["modules"] == []
+    assert any("libs/a/b" in w and "폴더 읽기 실패(PermissionError)" in w for w in d["module_issues"]), d["module_issues"]
+
+
+def test_discovery_module_import_failure_is_reported(kit, tmp_path, monkeypatch):
+    """탐색 모듈을 불러오지 못해도 미리보기는 살아 있고 «하위 모듈 없음» 으로 단정하지 않는다."""
+    m, k, a = kit
+    t = _mono(tmp_path, [DEEP])
+    monkeypatch.setitem(sys.modules, "tech_discovery", None)
+    d = m.discover_target_manifest(t)
+    assert d["modules"] == [] and d["stack"] == "node"
+    assert d["module_issues"] == ["하위 폴더 탐색 모듈을 불러올 수 없음(ModuleNotFoundError)"]
+
+
+def test_unsupported_missing_excluded_and_markerless_declarations_are_reported(kit, tmp_path):
+    """미지원 패턴(중괄호·부정·조각 안 **)·없는 경로·제외 폴더 안 선언·표식 파일 없는 선언 폴더 = 각각 사유 (조용히 빠지지 않음)."""
+    m, k, a = kit
+    t = _mono(tmp_path, ["packages/{a,b}", "!packages/a", "pk**g/x", "nope/deep/er/dir/x", "node_modules/x", ".hidden/y", "docs/guide/v1/ko"],
+              dirs=("packages/a", "node_modules/x", ".hidden/y"))
+    (t / "docs/guide/v1/ko").mkdir(parents=True)
+    (t / "docs/guide/v1/ko" / "Cargo.toml").write_text("[package]\n", encoding="utf-8")
+    d = m.discover_target_manifest(t)
+    assert _mods(d) == [("packages/a", "node", False)]
+    why = d["module_issues"]
+    assert sum("미지원 형식" in w for w in why) == 3, why
+    assert any("nope/deep/er/dir/x" in w and "찾을 수 없음" in w for w in why), why
+    assert sum("제외 폴더" in w for w in why) == 2, why
+    assert any("docs/guide/v1/ko" in w and "표식 파일 없음" in w for w in why), why
 
 
 @pytest.mark.parametrize("body,held", [('{"DRY_RUN_ONLY": true}', True), ("{깨진", True), ("[1]", True), ('{"DRY_RUN_ONLY": "no"}', True),

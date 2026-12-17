@@ -35,6 +35,7 @@ Judge agent 는 **옵션** · LLM 호출 없이도 판정 (안전 default).
 """
 from __future__ import annotations
 import fnmatch
+import hashlib
 import json
 import math
 import os
@@ -424,6 +425,167 @@ def _refs(path: str, text: str, names: set) -> bool:
     return _mentions(_strip_comments(text), names)
 
 
+# R824 2순위 (2026-12-17 · d3e67c3f): 참조 지문 색인 — 같은 내용의 파일은 AST·낱말 추출을 «내용 해시 + 파서/판정 버전» 별 1회.
+#   실측(작업본 변경 묶음): 호출자 추적이 «바뀐 파일 × 저장소 코드 파일» 마다 ast.parse·주석 제거·정규식 검색을 다시 했다.
+#   판정 의미는 _py_refs·_refs·_mentions 그대로 — 지문은 그 판정을 이름과 무관한 부분(추출)과 이름 대조로 나눈 것뿐이다.
+#   이름이 낱말([\w-]+) 꼴이 아니면 지문으로 같은 답을 보장할 수 없어 기존 판정으로 넘긴다(fallback).
+#   프로세스 안 메모리만 쓴다 (지속 캐시 X — 냉 구축이 수 초라 필요가 증명되지 않음) · mtime/size 를 믿지 않는다(매번 본문 해시).
+_REF_POLICY = "ref-1"          # _py_refs·_strip_comments·_mentions 판정 규칙이 바뀌면 올린다 (지문 무효화)
+_REF_FEAT_MAX = 8000           # 지문 수 상한 — 넘으면 비우고 다시 쌓는다 (오래 도는 프로세스의 메모리 상한)
+_REF_FEATS: Dict[tuple, Any] = {}
+_REF_STATS: Dict[str, int] = {}
+_REF_PATS: Dict[frozenset, Any] = {}
+_RX_REF_TOKEN = re.compile(r"[\w-]+")
+_REF_NAME_MAX = 255
+_REF_INVERSE_AFTER = 32        # 이만큼 조회한 뒤에야 역방향 색인을 만든다 — 실측(코드 864개): 구축 0.16초 · 조회 1회 0.8ms vs 지문 훑기 5ms → 손익분기 약 38회
+
+
+def _ref_stat(key: str, n: int = 1) -> None:
+    _REF_STATS[key] = _REF_STATS.get(key, 0) + n
+
+
+def _ref_simple(names) -> bool:
+    """이름이 전부 낱말 꼴인가 — 그래야 «앞뒤가 낱말 글자가 아닌 곳의 이름» = «본문의 최대 낱말» 이 성립한다."""
+    return all(len(n) <= _REF_NAME_MAX and _RX_REF_TOKEN.fullmatch(n) for n in names)
+
+
+def _py_features(text: str):
+    """_py_refs 가 보는 것을 이름과 무관하게 뽑는다 — (식별자, 정확 일치 문자열, 경로·명령 문자열 묶음, 그 낱말). 문법 오류 = None."""
+    import ast
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError):
+        return None
+    idents, exact, parts = set(), set(), []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for a in node.names:
+                idents.update(a.name.split("."))
+        elif isinstance(node, ast.ImportFrom):
+            idents.update((node.module or "").split("."))
+            idents.update(a.name for a in node.names)
+        elif isinstance(node, ast.Name):
+            idents.add(node.id)
+        elif isinstance(node, ast.Attribute):
+            idents.add(node.attr)
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+            s = node.value
+            if len(s) <= _REF_NAME_MAX and _RX_REF_TOKEN.fullmatch(s):
+                exact.add(s)
+            if (len(s) < 2000 and (" " not in s.strip() or "/" in s or "\\" in s)) or \
+                    "bash " in s or "python " in s or s.endswith((".py", ".sh", ".ps1")):
+                parts.append(s)
+    blob = "\x00".join(dict.fromkeys(parts))      # \x00 = 낱말·경로 글자가 아니라 문자열끼리 이어 붙어 맞는 일이 없다
+    return ("ast", frozenset(idents), frozenset(exact), blob, frozenset(_RX_REF_TOKEN.findall(blob)))
+
+
+def _ref_features(path: str, text: str, raw: bool = False):
+    """본문 → 참조 지문 (내용 해시·종류·파서 버전·판정 버전별 1회). raw = 주석을 빼지 않은 낱말(시험 본문 언급 판정용)."""
+    kind = "raw" if raw else ("py" if path.endswith(".py") else "text")
+    key = (hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest(), kind, tuple(sys.version_info[:3]), _REF_POLICY)
+    feat = _REF_FEATS.get(key)
+    if feat is not None:
+        _ref_stat("hit")
+        return feat
+    _ref_stat("miss")
+    feat = _py_features(text) if kind == "py" else None
+    if feat is None:
+        feat = ("text", frozenset(_RX_REF_TOKEN.findall(text if raw else _strip_comments(text))))
+    if len(_REF_FEATS) >= _REF_FEAT_MAX:
+        _REF_FEATS.clear()
+        _ref_stat("evict")
+    _REF_FEATS[key] = feat
+    return feat
+
+
+def _feat_tokens(feat) -> frozenset:
+    """이 파일이 참조할 «수 있는» 낱말 (역방향 색인의 후보 — 실제 판정은 _feat_refs)."""
+    return (feat[1] | feat[2] | feat[4]) if feat[0] == "ast" else feat[1]
+
+
+def _feat_refs(feat, path: str, text: str, names: set, raw: bool = False) -> bool:
+    """지문으로 «names 를 참조하는가» — _refs(path, text, names) (raw 면 _mentions(text, names)) 와 같은 답."""
+    if not names:
+        return False
+    if not _ref_simple(names):
+        _ref_stat("fallback")
+        return _mentions(text, names) if raw else _refs(path, text, names)
+    if feat[0] != "ast":
+        return not feat[1].isdisjoint(names)
+    if not feat[1].isdisjoint(names) or not feat[2].isdisjoint(names):
+        return True
+    if feat[4].isdisjoint(names):
+        return False
+    key = frozenset(names)
+    pat = _REF_PATS.get(key)
+    if pat is None:
+        if len(_REF_PATS) >= 2000:
+            _REF_PATS.clear()
+        pat = _REF_PATS[key] = re.compile(r"(?:(?<=/)|(?<=\\)|(?<![\w-]))(%s)(?=\.\w+|/)" % "|".join(re.escape(n) for n in key))
+    return bool(pat.search(feat[3]))
+
+
+class _RefIndex:
+    """한 번의 영향 분석(같은 snapshot) 안의 본문·참조 지문·역방향 조회(낱말 → 그것을 쓸 수 있는 파일).
+    indexed=False 면 기존 판정 함수를 그대로 부른다(정본·fallback·대조용). 역방향 색인은 후보를 줄일 뿐 —
+    최종 판정은 항상 _feat_refs 이고, 색인이 «의존성이 완전하다» 는 증거는 아니다."""
+
+    def __init__(self, cwd: Path, corpus: List[str], indexed: bool = True):
+        self.cwd, self.corpus, self.indexed = cwd, corpus, indexed
+        self.texts: Dict[str, str] = {}
+        self.feats: Dict[tuple, Any] = {}
+        self._inv: Optional[Dict[str, set]] = None
+        self._lookups = 0
+
+    def text(self, p: str) -> str:
+        if p not in self.texts:
+            try:
+                self.texts[p] = (self.cwd / p).read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                self.texts[p] = ""
+        return self.texts[p]
+
+    def feat(self, p: str, raw: bool = False):
+        k = (p, raw)
+        if k not in self.feats:
+            self.feats[k] = _ref_features(p, self.text(p), raw)
+        return self.feats[k]
+
+    def refs(self, p: str, names: set) -> bool:
+        if not self.indexed:
+            return _refs(p, self.text(p), names)
+        return _feat_refs(self.feat(p), p, self.text(p), names)
+
+    def mentions(self, t: str, names: set) -> bool:
+        """시험 본문이 names 를 언급하는가 (주석 포함 · 읽기 실패 = 언급 없음 — 기존 «건너뜀» 과 같은 결과)."""
+        if not self.indexed:
+            try:
+                return _mentions((self.cwd / t).read_text(encoding="utf-8", errors="replace"), names)
+            except OSError:
+                return False
+        return _feat_refs(self.feat(t, True), t, self.text(t), names, raw=True)
+
+    def _inverse(self) -> Dict[str, set]:
+        if self._inv is None:
+            inv: Dict[str, set] = {}
+            for p in self.corpus:
+                for tok in _feat_tokens(self.feat(p)):
+                    inv.setdefault(tok, set()).add(p)
+            self._inv = inv
+            _ref_stat("inverse_build")
+        return self._inv
+
+    def users(self, names: set, skip: set) -> List[str]:
+        """names(바뀐 파일의 이름 변형)를 참조하는 코드 파일 — corpus 순서 그대로 · skip 제외.
+        조회가 적을 땐 지문을 차례로 훑고(구축 비용 > 이득), 많아지면 역방향 색인으로 후보만 본다 — 어느 쪽이든 판정은 refs."""
+        self._lookups += 1
+        if self.indexed and names and _ref_simple(names) and (self._inv is not None or self._lookups > _REF_INVERSE_AFTER):
+            inv = self._inverse()
+            cand = set().union(*(inv.get(n, ()) for n in names))
+            return [p for p in self.corpus if p in cand and p not in skip and self.refs(p, names)]
+        return [p for p in self.corpus if p not in skip and self.refs(p, names)]
+
+
 def _hook_registrations(cwd: Path) -> Dict[str, str]:
     """R375 개선 12: hook 설정 관계 — {파일 경로(저장소 기준): 등록 위치}. settings.json 의 hook 명령 안 스크립트 경로 +
     tool-dispatch.py 등록표의 모듈 이름(hooks/tool·hooks/prompt 아래 .py). 읽기 실패는 빈 사전(관계 미사용)."""
@@ -450,30 +612,57 @@ def _hook_registrations(cwd: Path) -> Dict[str, str]:
     return regs
 
 
-_COLLECT_CACHE: Dict[str, Any] = {}
+_COLLECT_CACHE: Dict[Any, Any] = {}
+_COLLECT_CACHE_MAX = 64
 
 
-def _collectable(cwd: Path, t: str) -> bool:
+def _collect_rules(cwd: Path, files: Optional[List[str]] = None) -> tuple:
+    """(시험 폴더, python_files 무늬) — pytest.ini 가 정하는 수집 범위.
+    R824 2순위 (2026-12-17): 종전 캐시 키는 cwd 뿐이라 같은 프로세스에서 pytest.ini 내용·시험 파일 목록이 바뀌어도
+    옛 범위를 돌려줬다(재현: test_impact_reverse_index_20261217). 키 = cwd + 지문(등록된 pytest.ini 경로·내용 ·
+    시험 파일 목록 · 그 폴더들의 존재 여부) — mtime/size 가 아니라 내용."""
+    files = _project_files(cwd) if files is None else files
+    inis = [p for p in files if p.endswith("pytest.ini")]
+    ini_txt = []
+    for ini in inis:
+        try:
+            ini_txt.append((ini, (cwd / ini).read_text(encoding="utf-8", errors="replace")))
+        except OSError:
+            ini_txt.append((ini, None))
+    tfiles = [t for t in files if fnmatch.fnmatch(t, "*test_*.py")]
+    parents = sorted({str(Path(t).parent).replace("\\", "/") for t in tfiles})
+    fp = hashlib.sha256(json.dumps([ini_txt, tfiles, [(d, (cwd / d).is_dir()) for d in parents]],
+                                   ensure_ascii=False).encode("utf-8", "surrogatepass")).hexdigest()
+    key = (str(cwd), fp)
+    if key not in _COLLECT_CACHE:
+        pats = set()
+        for _ini, txt in ini_txt:
+            if txt is None:
+                continue
+            m = re.search(r"^\s*python_files\s*=([^\n]*)", txt, re.M)
+            pats.update(m.group(1).split() if m else ["test_*.py", "*_test.py"])
+        if len(_COLLECT_CACHE) >= _COLLECT_CACHE_MAX:
+            _COLLECT_CACHE.clear()
+        _COLLECT_CACHE[key] = (_configured_test_dirs(cwd, files), sorted(pats) or ["test_*.py", "*_test.py"])
+    return _COLLECT_CACHE[key]
+
+
+def _collectable_by(rules: tuple, t: str) -> bool:
+    if not t.endswith(".py"):
+        return True
+    dirs, pats = rules
+    t = t.replace("\\", "/")
+    in_dir = (not dirs) or any(d in (".", "") or t.startswith(d.rstrip("/") + "/") for d in dirs)
+    return in_dir and any(fnmatch.fnmatch(Path(t).name, p) for p in pats)
+
+
+def _collectable(cwd: Path, t: str, files: Optional[List[str]] = None) -> bool:
     """pytest 가 실제로 모으는 시험 파일인가 (pytest.ini 의 testpaths 폴더 안 + python_files 이름).
     2026-11-15: 'git ls-files *_test.py' 가 tools/playwright_sidebar_test.py 같은 실행 스크립트(가져오면 바로 브라우저 로그인 후
     sys.exit)까지 골라 pytest 에 파일로 직접 넘겼고 → 'mainloop: caught unexpected SystemExit' rc=3 로 게이트가 blocked."""
     if not t.endswith(".py"):
         return True
-    key = str(cwd)
-    if key not in _COLLECT_CACHE:
-        pats = set()
-        for ini in [p for p in _project_files(cwd) if p.endswith("pytest.ini")]:
-            try:
-                txt = (cwd / ini).read_text(encoding="utf-8", errors="replace")
-            except OSError:
-                continue
-            m = re.search(r"^\s*python_files\s*=([^\n]*)", txt, re.M)
-            pats.update(m.group(1).split() if m else ["test_*.py", "*_test.py"])
-        _COLLECT_CACHE[key] = (_configured_test_dirs(cwd), sorted(pats) or ["test_*.py", "*_test.py"])
-    dirs, pats = _COLLECT_CACHE[key]
-    t = t.replace("\\", "/")
-    in_dir = (not dirs) or any(d in (".", "") or t.startswith(d.rstrip("/") + "/") for d in dirs)
-    return in_dir and any(fnmatch.fnmatch(Path(t).name, p) for p in pats)
+    return _collectable_by(_collect_rules(cwd, files), t)
 
 
 def _kit_copies(cwd: Path) -> set:
@@ -500,10 +689,35 @@ def _project_files(cwd: Path) -> List[str]:
 
 
 def impact_selection(cwd: Path, changed: List[str]) -> Dict[str, Any]:
-    """{"tests": [...], "full": 사유|None, "why": {시험: 사유}} — 회귀 게이트·self-healing 공용."""
+    """{"tests": [...], "full": 사유|None, "why": {시험: 사유}} — 회귀 게이트·self-healing 공용.
+    R824 2순위 (2026-12-17): 참조 판정을 지문 색인(_RefIndex)으로 — 결과는 기존 판정과 같아야 한다.
+    ORCA_IMPACT_INDEX=0 → 기존 판정만 · =shadow → 둘 다 계산해 다르면 기존 결과를 돌려주고 차이를 남김 ·
+    색인 경로가 예외로 죽으면 기존 판정으로 다시 계산한다."""
+    mode = (os.environ.get("ORCA_IMPACT_INDEX") or "1").strip().lower()
+    if mode in ("0", "off", "false", "legacy"):
+        return _impact_selection(cwd, changed, False)
+    try:
+        new = _impact_selection(cwd, changed, True)
+    except Exception:                      # 색인은 가속 수단 — 실패하면 기존 경로 (같은 예외면 거기서 그대로 드러난다)
+        _ref_stat("index_error")
+        return _impact_selection(cwd, changed, False)
+    if mode == "shadow":
+        old = _impact_selection(cwd, changed, False)
+        if old != new:
+            _ref_stat("shadow_mismatch")
+            old["index_mismatch"] = {"tests_only_legacy": sorted(set(old["tests"]) - set(new["tests"])),
+                                     "tests_only_index": sorted(set(new["tests"]) - set(old["tests"])),
+                                     "full_legacy": old.get("full"), "full_index": new.get("full")}
+            return old
+        _ref_stat("shadow_same")
+    return new
+
+
+def _impact_selection(cwd: Path, changed: List[str], indexed: bool) -> Dict[str, Any]:
     tracked = _project_files(cwd)
+    rules = _collect_rules(cwd, tracked)
     tests = [t for t in tracked if any(fnmatch.fnmatch(t, g) for g in ("*test_*.py", "*_test.py", "*.test.ts", "*.test.js"))
-             and _collectable(cwd, t)]
+             and _collectable_by(rules, t)]
     tset = set(tests)
     code = [p for p in changed if Path(p).suffix in _SRC_EXT and p not in tset]
     why: Dict[str, str] = {t: "변경된 시험" for t in tests if t in changed}
@@ -538,15 +752,7 @@ def impact_selection(cwd: Path, changed: List[str]) -> Dict[str, Any]:
     if full and len(code) > _BULK_CODE_FILES:
         return {"tests": [t for t in tests if t in why], "full": full, "why": why}
     corpus = [p for p in tracked if p.endswith(_SRC_EXT) and p not in tset]
-    texts: Dict[str, str] = {}
-
-    def _text(p):
-        if p not in texts:
-            try:
-                texts[p] = (cwd / p).read_text(encoding="utf-8", errors="replace")
-            except OSError:
-                texts[p] = ""
-        return texts[p]
+    idx = _RefIndex(cwd, corpus, indexed)
 
     # 호출 관계 2단계: 바뀐 파일 → 그것을 부르는 파일 → 그것을 부르는 파일
     names = set().union(*(_name_variants(p) for p in code))
@@ -557,7 +763,7 @@ def impact_selection(cwd: Path, changed: List[str]) -> Dict[str, Any]:
             v = _name_variants(src)
             if not v:
                 continue
-            users = [p for p in corpus if p not in seen and p != src and _refs(p, _text(p), v)]   # 개선 13·12 (주석·문장 언급 제외)
+            users = idx.users(v, seen)   # 개선 13·12 (주석·문장 언급 제외) · src 는 늘 seen 안 · R824: 역방향 색인 후보 → 같은 판정
             # 2단계도 같은 상한 (2026-11-15): 죽은 web 멘션 모듈 삭제 → 1단계 호출자 web/app.py(같은 낱말) →
             #   2단계에서 'app' 이름으로 넓혀 시험 278개를 파일 단위로 골랐고(e2e 포함) 900초 초과로 blocked ·
             #   dev 회차가 61분에 끊겼다. 공통 모듈을 거치면 전체 회귀(405초)가 더 빠르고 정확하다.
@@ -571,23 +777,14 @@ def impact_selection(cwd: Path, changed: List[str]) -> Dict[str, Any]:
             #   영향 시험(why)만은 1단계 이름(바뀐 파일)으로 채운다 (넓히기 계산은 그대로 생략)
             base = set().union(*(_name_variants(p) for p in code))
             for t in tests:
-                if t not in why and base and t.endswith(".py"):
-                    try:
-                        if _mentions((cwd / t).read_text(encoding="utf-8", errors="replace"), base):
-                            why[t] = "바뀐 파일을 직접 참조 (전체 회귀 전 먼저)"
-                    except OSError:
-                        continue
+                if t not in why and base and t.endswith(".py") and idx.mentions(t, base):
+                    why[t] = "바뀐 파일을 직접 참조 (전체 회귀 전 먼저)"
             return {"tests": [t for t in tests if t in why], "full": full, "why": why}
         names |= set().union(*(_name_variants(p) for p in nxt)) if nxt else set()
         frontier = nxt
     for t in tests:
-        if t not in why and names:
-            try:
-                txt = (cwd / t).read_text(encoding="utf-8", errors="replace")
-            except OSError:
-                continue
-            if _mentions(txt, names):
-                why[t] = "변경 파일 또는 그 호출자를 참조"
+        if t not in why and names and idx.mentions(t, names):
+            why[t] = "변경 파일 또는 그 호출자를 참조"
     # 과거 결함 기록: 같은 파일을 고칠 때 함께 고쳐진 시험 (git 이력)
     log = _run_git_in(cwd, ["log", "-n", str(_COCHANGE_COMMITS), "--full-diff", "--format=%x01", "--name-only",
                             "--", *code], timeout=30)
@@ -608,7 +805,7 @@ def impact_selection(cwd: Path, changed: List[str]) -> Dict[str, Any]:
     if hooked and not full:
         for p in hooked:
             v = _name_variants(p)
-            direct = [t for t in tests if v and t.endswith(".py") and _refs(t, _text(t), v)]
+            direct = [t for t in tests if v and t.endswith(".py") and idx.refs(t, v)]
             for t in direct:
                 why.setdefault(t, "hook 등록 파일(%s)을 직접 시험" % hooked[p])
             if not direct:
@@ -1506,10 +1703,12 @@ def _pytest_chunked(cwd: Path, tests: List[str], timeout: int, res: Dict[str, An
     return _finish(1 if fails else 0, head)
 
 
-def _configured_test_dirs(cwd: Path) -> List[str]:
-    """pytest.ini 의 testpaths (저장소에 등록된 설정 전부) → 상대 폴더 목록. 설정이 없으면 시험 파일 폴더."""
+def _configured_test_dirs(cwd: Path, files: Optional[List[str]] = None) -> List[str]:
+    """pytest.ini 의 testpaths (저장소에 등록된 설정 전부) → 상대 폴더 목록. 설정이 없으면 시험 파일 폴더.
+    files = 이미 구한 프로젝트 파일 목록 (R824 2순위: 같은 분석 안에서 git ls-files 를 되풀이하지 않게)."""
+    files = _project_files(cwd) if files is None else files
     dirs = set()
-    for ini in [p for p in _project_files(cwd) if p.endswith("pytest.ini")]:
+    for ini in [p for p in files if p.endswith("pytest.ini")]:
         try:
             txt = (cwd / ini).read_text(encoding="utf-8", errors="replace")
         except OSError:
@@ -1522,7 +1721,7 @@ def _configured_test_dirs(cwd: Path) -> List[str]:
                     dirs.add(str(hit.relative_to(cwd)).replace("\\", "/"))
     if not dirs:
         dirs = {str(Path(t).parent).replace("\\", "/") for t in
-                _project_files(cwd) if fnmatch.fnmatch(t, "*test_*.py")}
+                files if fnmatch.fnmatch(t, "*test_*.py")}
     return sorted(dirs)
 
 

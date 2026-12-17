@@ -1935,7 +1935,8 @@ def _user_decision_commit(evidence: str, rid: str = "", key: str = "", name: str
                           capture_output=True, **_cf()).returncode != 0:
             continue
         added = _added_outside_fence(full, f".ai-collab/reviews/{rid}.md")
-        if any(_decision_section_names(sec, key, names) for sec in _decision_sections(added)):
+        known = _known_criteria(key)
+        if any(_decision_section_names(sec, key, names, known) for sec in _decision_sections(added)):
             return full
         # 06004195·23731629: key 단위 범위 종결 — 같은 한 줄에 이 key(앞 8자리)와 «종결»·«범위 제외» 가 함께 있으면 그 key 의 기준 전체 수용
         #   (기준 이름이 원장 표기와 달라 N3 가 막히던 것 · 보안·시험·독립 승인 기준·needs_independent 거부는 호출부에서 그대로)
@@ -1956,34 +1957,127 @@ def _user_decision_commit(evidence: str, rid: str = "", key: str = "", name: str
                 continue
             # 72fb626b 판정: 같은 결정 단위(구절)에 이 key 와 종결 표현이 함께 있고 다른 16진 id 가 없어야 한다
             #   (종전: 줄 전체로 판정 → «대상KEY 참고; 다른KEY 결정: 종결» 에서 대상KEY 도 수용)
-            _hex = r"(?<![0-9a-fA-F])[0-9a-f]{8,40}(?![0-9a-fA-F])"
-            _mine = lambda ids: all(key.startswith(x) or x.startswith(key) for x in ids)   # noqa: E731
-            if _mine(re.findall(_hex, ln)):
-                if _scope_closure_affirmed(ln) and not _limited_to_other_criterion(ln, key, name):          # 이 key 하나만 있는 줄 = 그 줄 전체가 이 key 의 결정 단위 (실제 결정 23731629 형태 유지)
+            # 6f8a3447 독립 검토(52603ca4): 종결을 긍정한 «그 구절» 이 가리키는 범위를 공통 결정 단위(_decision_unit)로 판정 —
+            #   종전엔 요청 기준 이름이 줄 어디에든 있으면 한정 아님으로 보고 다른 구절의 종결 표현을 받아 범위가 번졌다
+            spans = _clause_spans(ln)
+            if _ids_mine(_HEX_ID_RX.findall(ln), key):
+                # 이 key 하나만 있는 줄 = 그 줄 전체가 이 key 의 결정 단위 (실제 결정 23731629 형태 유지) · 범위는 종결 구절별로
+                if _scope_closure_affirmed(ln) and any(_decision_unit(ln, i, key, names, known) for i in _closure_clause_indexes(ln, spans)):
                     return full
                 continue
-            for part in re.split(r"[.;。]|\s*(?:하되|하며|이고|이며|지만|으나)\s*", ln):   # 다른 key 가 섞인 줄 = 구절 단위로 엄격히
-                ids = re.findall(_hex, part)
-                if key_rx.search(part) and ids and _mine(ids) and _scope_closure_affirmed(part) and not _limited_to_other_criterion(part, key, name):
+            for i, (_pos, part) in enumerate(spans):   # 다른 key 가 섞인 줄 = 구절 단위로 엄격히
+                ids = _HEX_ID_RX.findall(part)
+                if (key_rx.search(part) and ids and _ids_mine(ids, key) and _scope_closure_affirmed(part)
+                        and _decision_unit(ln, i, key, names, known)):
                     return full
     return ""
 
 
 _WHOLE_SCOPE_WORDS = {"전체", "모든", "전", "하위", "나머지", "남은", "잔여", "이", "각", "종결", "완료", "해당"}
+_CLAUSE_SPLIT_RX = re.compile(r"[.;。]|\s*(?:하되|하며|이고|이며|지만|으나)\s*")       # 결정 단위 = 한 줄의 한 구절
+_HEX_ID_RX = re.compile(r"(?<![0-9a-fA-F])[0-9a-f]{8,40}(?![0-9a-fA-F])")
+_REMAINDER_RX = re.compile(r"나머지|남은|잔여|그\s*(?:외|밖)|이외|외에는")
+# 종결 표현을 바로 앞에서 한정한 «<무엇> 기준» (설명 문장의 «기존 기준을 …» 은 무관)
+_CRIT_TAIL = r"(?:만|은|는|을|의|에|이|까지)?\s*[:：]?\s*(?:결정\s*[:=]\s*)?(?:사용자\s*)?(?:범위\s*)?(?:종결|제외|수용)"
+
+
+def _ids_mine(ids: list, key: str) -> bool:
+    return all(key.startswith(x) or x.startswith(key) for x in ids)
+
+
+def _known_criteria(key: str) -> set:
+    """이 key 에 등록된 기준 이름 (요구 기준 목록 + 기록된 기준)."""
+    st = _state()
+    return set((st.get("review_items_required") or {}).get(key, {}).get("names") or []) | set((st.get("review_items_criteria") or {}).get(key) or {})
+
+
+def _clause_spans(line: str) -> list:
+    """한 줄 → [(시작 위치, 구절)] — re.split(_CLAUSE_SPLIT_RX) 와 같은 구절 · 위치 포함."""
+    out, pos = [], 0
+    for m in _CLAUSE_SPLIT_RX.finditer(line):
+        out.append((pos, line[pos:m.start()]))
+        pos = m.end()
+    out.append((pos, line[pos:]))
+    return out
+
+
+def _closure_clause_indexes(line: str, spans: list) -> list:
+    """줄 단위 종결 긍정(_scope_closure_affirmed)의 근거가 된 구절 번호 — 명시 결정 필드가 있으면 그 필드가 시작하는 구절 하나,
+    없으면 «종결/범위 제외» 를 긍정한 구절 전부."""
+    m = re.search(r"결정\s*[:=]\s*([^·;|]+)", line)
+    if m:
+        return [max((i for i, (p, _c) in enumerate(spans) if p <= m.start()), default=0)]
+    return [i for i, (_p, c) in enumerate(spans) if _CLOSE_RX.search(c) and not _not_affirmed(c)]
+
+
+def _clause_scope(clause: str, names: set, known: set) -> tuple:
+    """긍정 결정 구절이 가리키는 범위 → ("requested"|"other"|"whole", 지목된 다른 기준들).
+    다른 기준 = 결정 표현을 «바로 앞에서 한정한» 등록된 다른 기준 이름 또는 «<무엇> 기준»(전체·모든·남은 등 제외) —
+    구절에 증거·설명으로 나열된 기준 이름은 범위 한정이 아니다 (실제 결정 8645a33d: «… 명령, 환경, 전후 SHA를 충분한 종결 증거로 인정한다» = key 전체 결정).
+    요청 기준과 다른 기준이 함께 있으면 나열(A·B / A, B / A와 B / A 및 B)로 묶인 경우만 요청 기준 결정 · 그 밖은 other (애매하면 거부)."""
+    req = {n for n in names if _name_token_in(clause, n)}
+    others = {n for n in known if n not in names and re.search(re.escape(n) + r"(?:\s*기준)?" + _CRIT_TAIL, clause)}
+    others |= {w for w in re.findall(r"([0-9A-Za-z가-힣_]+)\s*기준" + _CRIT_TAIL, clause)
+               if w not in _WHOLE_SCOPE_WORDS and w not in names}
+    if not others:
+        return ("requested" if req else "whole"), others
+    if not req:
+        return "other", others
+    item = r"(?:%s)(?:\s*기준)?" % "|".join(sorted((re.escape(n) for n in req | others), key=len, reverse=True))
+    covered = set()
+    for m in re.finditer(item + r"(?:\s*(?:[·,/]|및|와|과)\s*" + item + r")+", clause):
+        inrun = {n for n in req | others if _name_token_in(m.group(0), n) or (n in others and n in m.group(0))}
+        if inrun & req:
+            covered |= inrun
+    return ("requested" if others <= covered else "other"), others
+
+
+def _decision_denied(clause: str) -> bool:
+    """구절 안의 결정 표현(수용·인정·종결·채택·범위 제외) «자체» 가 부정·질문·미확정인가 — 결정 표현 바로 뒤에 부정·질문이 붙거나
+    («종결하지 않는다»·«수용 금지»·«인정 여부 확인») 바로 앞에 미확정 표지가 붙은(«잠정 종결»·«조건부 수용») 경우만.
+    구절의 다른 서술에 붙은 부정은 상충이 아니다 (실제 결정 3b071ca5 «B2: 강제 재부팅 금지 …» ·
+    8645a33d «N2 종결 반영하고 상세 로그 자체가 검증됐다고 표기하지 않는다»)."""
+    for m in _ACCEPT_RX.finditer(clause):
+        rest = re.sub(r"^\s*(?:처리|확정|승인)?\s*(?:은|는|을|를|이|가|도|만)?\s*", "", clause[m.end():])
+        if _NEG_RX.match(rest) or _QUERY_RX.match(rest) or _TENTATIVE_RX.match(rest):
+            return True
+        if re.search(r"(?:" + _TENTATIVE_RX.pattern + r"|조건부)\s*(?:범위\s*)?$", clause[:m.start()]):
+            return True
+    return False
+
+
+def _decision_unit(line: str, idx: int, key: str, names: set, known: set):
+    """6f8a3447 독립 검토(52603ca4): 두 소비 분기(기준 지목 결정 · key 전체 종결)가 함께 쓰는 구조화된 결정 단위.
+    호출부가 «이 줄의 idx 번째 구절이 이 key 의 긍정 결정» 임을 확인한 뒤 부른다 → 그 결정이 요청 기준(names)의 근거가 되면
+    {"key", "scope": "requested"|"whole", "criterion", "affirmative", "text"} · 아니면 None (fail-closed):
+      ① 결정 구절이 다른 기준을 지목(other) ② 같은 줄의 다른 구절이 요청 기준의 수용·종결을 부정·질문·미확정으로 다룸(상충)
+      ③ 전체 결정이 «나머지·남은·그 밖» 범위인데 요청 기준은 같은 줄 다른 구절에서 따로 다뤄짐(요청 기준이 빠진 나머지).
+    요청 기준 이름이 줄에 언급만 된 것은 근거가 아니다 — 결정 구절 자체가 요청 기준이거나 기준을 지목하지 않은 전체 결정이어야 한다."""
+    spans = _clause_spans(line)
+    clause = spans[idx][1]
+    scope, _others = _clause_scope(clause, names, known)
+    if scope == "other":
+        return None
+    for i, (_pos, c) in enumerate(spans):
+        if i == idx or not _ids_mine(_HEX_ID_RX.findall(c), key) or not any(_name_token_in(c, n) for n in names):
+            continue
+        if scope == "whole" and _REMAINDER_RX.search(clause):
+            return None
+        if _decision_denied(c):
+            return None
+    return {"key": key, "scope": scope, "criterion": (sorted(names, key=len)[-1] if scope == "requested" else ""),
+            "affirmative": True, "text": clause.strip()}
 
 
 def _limited_to_other_criterion(line: str, key: str, name: str) -> bool:
-    """6a0dbded(52603ca4): key 전체 종결 줄처럼 보여도 «다른 기준» 을 지목한 결정이면 참 — 그 기준만의 결정이라 name 의 근거가 못 된다.
-    ① 이 key 에 등록된 다른 기준 이름이 있음 ② 등록 이름이 아니어도 «<무엇> 기준 …» 으로 한정함(전체·모든·남은 기준 등은 전체 결정).
-    name 이 같은 줄에 함께 있으면 한정이 아니다."""
-    if name in line:
-        return False
-    st = _state()
-    known = set((st.get("review_items_required") or {}).get(key, {}).get("names") or []) | set((st.get("review_items_criteria") or {}).get(key) or {})
-    tail = r"(?:만|은|는|을|의|에|이|까지)?\s*[:：]?\s*(?:결정\s*[:=]\s*)?(?:사용자\s*)?(?:범위\s*)?(?:종결|제외|수용)"   # 종결 표현을 바로 앞에서 한정한 경우만 (설명 문장의 «기존 기준을 …» 은 무관)
-    if any(n != name and re.search(re.escape(n) + r"(?:\s*기준)?" + tail, line) for n in known):
-        return True
-    return any(w not in _WHOLE_SCOPE_WORDS for w in re.findall(r"([0-9A-Za-z가-힣_]+)\s*기준" + tail, line))
+    """6a0dbded(52603ca4): 줄의 종결 결정이 «다른 기준» 만 가리키면 참 — name 의 근거가 못 된다.
+    6f8a3447 독립 검토: 종전 «name 이 줄에 있으면 한정 아님» 을 없애고 공통 결정 단위(_decision_unit)로 판정 —
+    종결을 긍정한 구절 중 name(또는 전체 범위)을 가리키는 것이 하나도 없으면 참."""
+    tok = re.match(r"[A-Za-z0-9]+", name)
+    names = {name} | ({tok.group(0)} if tok and len(tok.group(0)) >= 2 else set())
+    known = _known_criteria(key)
+    idxs = _closure_clause_indexes(line, _clause_spans(line))
+    return bool(idxs) and not any(_decision_unit(line, i, key, names, known) for i in idxs)
 
 
 def _added_outside_fence(commit: str, path: str) -> list:
@@ -2068,20 +2162,26 @@ def _decision_sections(added: list) -> list:
 _ACCEPT_RX = re.compile(r"(?i)수용|인정|종결|채택|범위\s*제외|accept")
 
 
-def _decision_section_names(sec: list, key: str, names: set) -> bool:
+def _decision_section_names(sec: list, key: str, names: set, known=None) -> bool:
     """그 절에 이 key 의 이 기준을 «긍정 수용» 하는 결정 단위가 있는가.
     d4e88063 P0: 종전엔 절 안 어디든 key 접두와 기준 이름이 있기만 하면 참 → «로그 기준 수용 금지» 같은 부정 결정도 통과하고
     다른 key 의 기준과 섞여도 통과. 이제 결정 단위 = 한 줄의 한 구절(마침표·;·하되·하며·이고·이며·지만·으나 로 나눔):
     같은 구절에 ① 이 key 토큰(앞 8자리 이상 · 앞뒤 16진 아님) ② 기준 이름 ③ 수용 표현(수용·인정·종결·채택·범위 제외) 이 함께 있고
     ④ 부정(_NEG_RX) 없음 ⑤ 이 key 접두가 아닌 다른 16진 id 없음 — 하나라도 어긋나면 그 구절은 근거 아님 (fail-closed)."""
+    if known is None:
+        known = _known_criteria(key)
     for ln in sec:
         ln = _strip_quotes(ln)              # 54dc28f8·8701ada5 판정: 인용 안의 key·기준·수용 표현은 결정 아님 (key 가 인용 밖이어도)
-        for part in re.split(r"[.;。]|\s*(?:하되|하며|이고|이며|지만|으나)\s*", ln):
+        for i, (_pos, part) in enumerate(_clause_spans(ln)):
             ids = re.findall(r"(?<![0-9a-fA-F])[0-9a-f]{8,16}(?![0-9a-fA-F])", part)
             if not ids or any(not key.startswith(x) for x in ids):
                 continue
             if any(_name_token_in(part, n) for n in names) and _ACCEPT_RX.search(part) and not _not_affirmed(part):
-                return True
+                # 6f8a3447 독립 검토: 이름이 구절에 «있기만» 한 것은 근거 아님 — 그 구절의 결정이 요청 기준을 가리켜야 한다
+                #   («로그 참고하여 명령 기준 종결 인정» = 명령 결정) · key 전체 종결 분기와 같은 결정 단위
+                u = _decision_unit(ln, i, key, names, known)
+                if u and u["scope"] == "requested":
+                    return True
     return False
 
 

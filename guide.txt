@@ -3087,3 +3087,13 @@ scheduler_only goal 33 등록 (PENDING · 수동 호출 X) · 다음 자연 사�
 - 2026-12-17 route.py --check 모델별 하루 비용 상한: 없는 열을 조회해 항상 0 이던 것 → 최근 24시간 실제 기록(cost_usd) 합계 · 조회 실패 = UNKNOWN 이고 통과 안 함 · 일일 상한이 없으면 종전과 같음
 - 2026-12-17 kit-stats.py cost 의 «현재 세션» 비용: 없는 열(metrics.session_id)을 조회해 줄이 나오지 않던 것 → task_id 로 조회
 - 2026-12-17 회귀 게이트 일꾼 비용 실험 (sandbox-policy.json gate_worker_threads·gate_worker_memory_floor_gb·gate_worker_commit_floor_gb): 일꾼 1개당 2스레드·물리 2GB·가상 메모리(commit) 2GB 로 예약해 일꾼 수를 정하는 설정 (현재 1/0/0 = 종전 계산) · 시험별 실패 이유(끝 1500자 · 비밀 가림)와 파일별 시간을 게이트 결과에 저장 · 전파 미리보기가 하위 폴더 프로젝트도 표시 · 사용자 결정(USER-DECISION)이 지목한 기준 밖으로 번지지 않음
+- 2026-12-17 R375 5b3bc151 설치·예약 작업 보존 (setup/modules/15·18·19-webtech·external-watchdog-register.bat): 새 등록이 성공하기 전에는 기존 예약 작업을 지우지 않음 · 15 모듈 괄호 오류로 setup.bat 이 중간에 멈추던 것 수정 · 19-webtech 도 NO-SCHTASKS 를 따르고 실패를 «완료» 로 말하지 않음
+- 2026-12-17 R375 d117a882 SQLite·프로세스 조회 비용: state_db.read_tx() = 읽기만 하는 함수 6개가 쓰기 잠금을 잡지 않음 · session-history-db.py 는 바뀐 세션만 다시 집계(--force = 전체) · nightly-optimize 는 오늘 백업이 없으면 VACUUM 안 함 · 10분 작업은 빈 페이지 10% 이상일 때만 VACUUM · runner.run_tree 의 남은 자식 찾기가 관련 프로세스만 조회
+- 2026-12-17 R375 66d69b60 Stop 검사 지연: 8초를 넘으면 그때 실행 위치를 .claude/logs/stop-gate-slow.log 에 남김 (판정·제한 시간 변경 없음) · 같은 검사 안의 반복 git 조회 공유 · 계약 시험 기록은 시험 파일 경로와 시험 이름 집합이 정확히 같을 때만 실행으로 인정
+- 2026-12-17 R375 7d59cb7b 자동 개발 예약 실행(auto-dev-wrapper.bat): 프로젝트 루트에서 실행 · .claude/auto-dev-enabled 를 지우면 실제로 꺼짐(orca-stopped·NO-SCHTASKS 도 같음) · 자원 상한을 모르면 실행 안 함(종료 3) · Claude 실패를 성공으로 알리지 않음
+- 2026-12-17 R375 df8554c9·52603ca4·a56dc4a2: 전파 미리보기가 루트가 선언한 깊은 폴더까지 찾고 못 본 범위는 사유 표시 · 사용자 결정은 결정 구절이 가리킨 기준에만 적용 · 끊긴 svn update 작업본은 «미완성» 으로 표시하고 SVN 안의 .claude/state 등은 변경 목록에서 제외
+- 2026-12-17 R375 382eb5b8 권한 차단 관측 (tool-dispatch.py observe · .claude/logs/permission-blocks.jsonl): 무엇이·어느 계층에서 막혔는지 비밀 없이 기록만 (허용·재시도 판단 없음) · 자체 훅 차단은 지금 기록 · Claude Code 자동 모드 거부는 settings.json 에 PermissionDenied 훅을 등록해야 기록됨(미등록)
+- 2026-12-17 R375 8f39808f 규칙·기억 검색: 앞부분만 색인된 문서에 잘림 표시 · 본문 조항까지 검색은 lookup-rule.py --clauses 또는 LOOKUP_CLAUSES=1 (기본 꺼짐) · 후보 승인(approve_candidate)은 동시에 눌러도 goal 1개
+- 2026-12-17 R375 d65df684·3fec6744 웹 관제 정확성 (web-control.py): 게이트 상태는 기록된 상태·사유 앞머리로만 구분(시험 이름에 속지 않음) · 새 시작 뒤 중단이면 이전 통과를 정상으로 보이지 않음 · 협업 연결 기록이 없으면 «미측정» 으로 닫기 불가 · 요청 문구의 비밀값 가림
+- 2026-12-17 R824 d3e67c3f 영향 시험 선정 색인 (independent_verifier.py impact_selection · contract_tests.py): 같은 내용 파일의 해석을 1번만 함 · 선정 결과는 기존과 같음 · 끄기 ORCA_IMPACT_INDEX=0 · 둘 다 계산해 대조 ORCA_IMPACT_INDEX=shadow
+- 2026-12-17 R375 7ae27bbd 질문 응답 지연 집계 (session-history-db.py question_latency): 백그라운드 작업을 번호로 연결 — 다른 작업의 완료 알림을 게이트 완료로 세지 않음

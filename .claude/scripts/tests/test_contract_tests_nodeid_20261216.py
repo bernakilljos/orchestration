@@ -256,3 +256,72 @@ def test_run_records_scan_planned_ids_once_not_per_file(tmp_path, monkeypatch):
     found = m._nodeid_runs(tmp_path, "s")
     assert sorted(x["run_id"] for x in found) == ["q"] * 19 + ["r"] * 20      # 계획 수가 안 맞는 파일(q 의 첫 파일)은 그대로 제외
     assert len(calls) <= 2 * len(files)                                       # 종전 = 파일 수 × 시험 수 (2만)
+
+
+def _runs_for(tmp_path, planned, files, sid="ix"):
+    folder = tmp_path / ".claude/state/contract-tests/runs"
+    folder.mkdir(parents=True, exist_ok=True)
+    doc = {"run_id": uuid.uuid4().hex, "started_at": "2026-12-16T06:00:00+00:00", "ended_at": "2026-12-16T06:01:00+00:00",
+           "exitstatus": 0, "planned": planned, "files": files}
+    (folder / f"{sid}-{doc['run_id']}.json").write_text(json.dumps(doc), encoding="utf-8")
+    return sorted(t for r in ct._nodeid_runs(tmp_path, sid) for t in r["targets"])
+
+
+def test_index_same_count_but_different_nodeids_is_not_a_run(tmp_path):
+    """d3e67c3f 1순위: 개수가 같아도 계획과 다른 시험의 결과면 인정하지 않는다."""
+    rel = ".claude/scripts/tests/test_widget.py"
+    assert _runs_for(tmp_path, ["tests/test_widget.py::test_a"], {rel: {"tests/test_widget.py::test_b": "passed"}}) == []
+
+
+def test_index_name_suffix_of_other_file_does_not_mix(tmp_path):
+    """my_test_widget.py·다른 폴더의 같은 이름이 함께 계획돼도 각 파일은 자기 시험으로만 판정한다."""
+    files = {}
+    for rel in ("a/test_widget.py", "a/my_test_widget.py", "b/test_widget.py", "c 한글/test_widget.py"):
+        files[rel] = {f"{rel}::TestK::test_p[x/y::z]": "passed", f"{rel}::test_q": "passed"}
+    planned = [n for r in files.values() for n in r]
+    assert _runs_for(tmp_path, planned, files) == sorted(files)
+    missing = dict(files, **{"b/test_widget.py": {"b/test_widget.py::test_q": "passed"}})
+    assert _runs_for(tmp_path, planned, missing, sid="iy") == sorted(set(files) - {"b/test_widget.py"})
+
+
+def test_index_ambiguous_or_duplicate_plan_is_not_accepted(tmp_path):
+    """깊이가 다른 같은 경로 후보가 둘이거나 계획에 같은 nodeid 가 두 번이면 확정하지 않는다."""
+    got = {"x/test_widget.py": {"test_widget.py::test_a": "passed"}}
+    assert _runs_for(tmp_path, ["test_widget.py::test_a", "x/test_widget.py::test_a"], got) == []
+    assert _runs_for(tmp_path, ["test_widget.py::test_a"] * 2, got, sid="iz") == []
+
+
+def test_index_windows_separator_matches(tmp_path):
+    node = "tests\\test_widget.py::test_a"
+    assert _runs_for(tmp_path, [node], {".claude/scripts/tests/test_widget.py": {node: "passed"}})
+
+
+def test_gate_lookup_asks_git_only_for_wanted_paths(tmp_path, monkeypatch):
+    """12-17 Stop 검사 시간 초과: 게이트 기록마다 저장소 전체 목록을 받지 않는다 · 판정은 같은 내용일 때만."""
+    import base64
+    import zlib
+    code, test = _fixture(tmp_path)
+    (tmp_path / "unrelated.txt").write_text("x\n", encoding="utf-8")
+
+    def git(*a):
+        return subprocess.run(["git", "-C", str(tmp_path), *a], check=True, capture_output=True, text=True).stdout.strip()
+    git("init", "-q")
+    git("add", "-A")
+    tree = git("write-tree")
+    rel, t = ".claude/scripts/widget_core.py", ".claude/scripts/tests/test_widget.py"
+    z = base64.b64encode(zlib.compress(b"tests/test_widget.py::test_one\tpassed")).decode()
+    (tmp_path / ".claude/state").mkdir(parents=True, exist_ok=True)
+    (tmp_path / ".claude/state/regression-gate.x.json").write_text(json.dumps(
+        {"status": "pass", "tree": tree, "node_sets": {"complete": True, "missing": [], "executed_z": z}}), encoding="utf-8")
+    real, seen = subprocess.run, []
+
+    def spy(args, **kw):
+        r = real(args, **kw)
+        if "ls-tree" in args:
+            seen.append(r.stdout)
+        return r
+    monkeypatch.setattr(subprocess, "run", spy)
+    assert ct._gate_verified(tmp_path, {rel: [t]}) == {rel: {t}}
+    assert len(seen) == 1 and "unrelated.txt" not in seen[0]
+    code.write_text("VALUE = 2\n", encoding="utf-8")
+    assert ct._gate_verified(tmp_path, {rel: [t]}) == {}

@@ -214,3 +214,88 @@ def test_cbd4e280_tentative_prefix_and_exact_field_value_rejected():
         assert not m._scope_closure_affirmed(t), t
     for t in _POS + ["결정: 종결 (기술 PASS 아님)"]:
         assert m._scope_closure_affirmed(t), t
+
+
+# ── INDEPENDENT-20261217-6F8A3447-TWO-CRITERIA 2번: 결정 단위 = (정확한 key · 기준 또는 명시적 전체 범위 · 긍정 결정 · 출처) ──
+# 종전: 요청 기준 이름이 줄 어디에든 있으면 «다른 기준 한정 아님», 종결 표현은 같은 줄 다른 구절 것도 수용
+#   → 요청 기준은 언급·부정만 되고 다른 기준만 승인된 줄로도 요청 기준이 user_accepted 됐다.
+def _cross_clause_rejects(k):
+    other = "fedcba9876543210"
+    return {
+        "mention_then_registered_other": f"\n## USER-DECISION-X1\n- {k} 로그 참고. 명령 범위 제외\n",
+        "mention_then_unlisted_other": f"\n## USER-DECISION-X2\n- {k} 로그 참고. 화면 기준 범위 제외\n",
+        "negated_requested_other_closed": f"\n## USER-DECISION-X3\n- {k} 로그 기준은 종결하지 않는다. 명령 범위 제외\n",
+        "negated_requested_rest_closed": f"\n## USER-DECISION-X4\n- {k} 로그 기준은 종결하지 않는다. 그 밖은 범위 종결\n",
+        "remainder_excludes_requested": f"\n## USER-DECISION-X5\n- {k} 로그 기준은 재시험. 나머지 기준 범위 종결\n",
+        "same_key_two_clauses": f"\n## USER-DECISION-X6\n- {k} 명령 기준 범위 제외; 로그 기준은 보류\n",
+        "field_for_other": f"\n## USER-DECISION-X7\n- {k} 로그 참고. 화면 기준: 결정: 범위 제외\n",
+        "one_clause_mention_other_affirmed": f"\n## USER-DECISION-X8\n- {k[:12]} 로그 참고하여 명령 기준 종결 인정\n",
+        "mixed_keys_mention_other": f"\n## USER-DECISION-X9\n- {k} 로그 참고 명령 범위 제외; {other} 결정: 종결\n",
+        "only_other_decided": f"\n## USER-DECISION-X10\n- {k} 명령 기준 범위 제외\n",
+        "requested_query_rest_closed": f"\n## USER-DECISION-X11\n- {k} 로그 기준 수용 여부 확인. 전체 범위 종결\n",
+    }
+
+
+def test_6f8a_cross_clause_scope_does_not_spread(tmp_path):
+    """요청 기준(로그)은 언급·부정만 되고 다른 기준만 긍정 결정된 줄 = 로그 근거 아님 (구절이 달라도 · 한 구절 안이어도)."""
+    k, remote_commit, C = _setup(tmp_path)
+    accepted = [n for n, b in _cross_clause_rejects(k).items() if C(remote_commit(b, n)).returncode != 2]
+    assert accepted == []
+
+
+def test_6f8a_whole_and_exact_criterion_decisions_still_accepted(tmp_path):
+    """정상 전체 결정·정상 해당 기준 결정은 계속 수용 (다른 구절에 다른 기준 설명이 있어도 결정 구절이 요청 기준이면 수용)."""
+    k, remote_commit, C = _setup(tmp_path)
+    ok = {
+        "whole_field": f"\n## USER-DECISION-Y1\n- {k} 결정: 종결\n",
+        "whole_with_plain_mention": f"\n## USER-DECISION-Y2\n- {k} 로그 설명은 위와 같다. 전체 범위 종결\n",
+        "exact_criterion": f"\n## USER-DECISION-Y3\n- {k} 로그 기준 범위 제외\n",
+        "exact_after_other_note": f"\n## USER-DECISION-Y4\n- {k} 명령은 계속 검증한다. 로그 기준 범위 제외\n",
+        "coordinated_list": f"\n## USER-DECISION-Y5\n- {k} 명령·로그 기준 범위 제외\n",
+        "criterion_branch": f"\n## USER-DECISION-Y6\n- {k[:12]} 로그 기준은 요약 증거로 종결 인정\n",
+        "criterion_branch_list": f"\n## USER-DECISION-Y7\n- {k[:12]} 명령과 로그 기준 종결 인정\n",
+    }
+    rejected = [n for n, b in ok.items() if C(remote_commit(b, n)).returncode != 0]
+    assert rejected == []
+
+
+def test_6f8a_blocks_kept_for_whole_decision(tmp_path):
+    """유지: 금지 기준(시험·독립 승인)은 전체 결정으로도 불가 · 이 작업본이 만든 로컬 커밋·코드 펜스·인용은 거부."""
+    k, remote_commit, C = _setup(tmp_path)
+    fence = remote_commit(f"\n## USER-DECISION-Z2\n```\n- {k} 로그 기준 범위 제외\n```\n", "fence")
+    quote = remote_commit(f"\n## USER-DECISION-Z3\n> - {k} 로그 기준 범위 제외\n", "quote")
+    inline = remote_commit(f"\n## USER-DECISION-Z4\n- {k} 참고 \"로그 기준 범위 제외\" 문구\n", "inline-quote")
+    whole = remote_commit(f"\n## USER-DECISION-Z1\n- {k} 결정: 종결\n", "whole")
+    r = Path(tmp_path) / "작업 폴더"
+    for bad in ("표적시험", "독립승인", "보안검사"):
+        assert _run(r, "review-item-criterion", "R9502", k, bad, "user_accepted", "--evidence", f"결정 {whole[:8]}").returncode == 2, bad
+    rv = r / ".ai-collab" / "reviews" / "R9502.md"
+    rv.write_text(rv.read_text(encoding="utf-8") + f"\n## USER-DECISION-LOCAL\n- {k} 결정: 종결\n", encoding="utf-8")
+    sp.run(["git", "-C", str(r), "add", "-A"], check=True, capture_output=True)
+    sp.run(["git", "-C", str(r), "commit", "-qm", "local forged decision"], check=True, capture_output=True)
+    local = sp.run(["git", "-C", str(r), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    assert C(local).returncode == 2                                  # 미승인 로컬 커밋
+    for sha in (fence, quote, inline):
+        assert C(sha).returncode == 2, sha
+
+
+def test_6f8a_decision_unit_scope_matrix():
+    """공통 결정 단위(_decision_unit): 긍정 결정 구절이 가리키는 범위 — requested / whole 만 근거, other·상충·나머지 제외는 None."""
+    m = _acr()
+    k, names, known = "52603ca4aaaabbbb", {"로그"}, {"명령", "로그"}
+
+    def unit(line, pick):
+        spans = m._clause_spans(line)
+        i = next(i for i, (_p, c) in enumerate(spans) if pick in c)
+        return m._decision_unit(line, i, k, names, known)
+
+    assert unit(f"{k} 로그 기준 범위 제외", "제외")["scope"] == "requested"
+    assert unit(f"{k} 결정: 종결", "종결")["scope"] == "whole"
+    assert unit(f"{k} 명령·로그 기준 범위 제외", "제외")["scope"] == "requested"
+    assert unit(f"{k} 명령은 계속 검증한다. 로그 기준 범위 제외", "제외")["criterion"] == "로그"
+    for line, pick in [(f"{k} 로그 참고. 명령 범위 제외", "제외"), (f"{k} 로그 참고. 화면 기준 범위 제외", "제외"),
+                       (f"{k} 로그와 달리 명령 기준 범위 제외", "제외"), (f"{k} 로그 기준은 종결하지 않는다. 그 밖은 범위 종결", "그 밖"),
+                       (f"{k} 로그 기준은 재시험. 나머지 기준 범위 종결", "나머지"), (f"{k} 로그 기준 수용 여부 확인. 전체 범위 종결", "전체")]:
+        assert unit(line, pick) is None, line
+    u = unit(f"{k} 결정: 종결", "종결")
+    assert u["key"] == k and u["affirmative"] is True and u["text"]

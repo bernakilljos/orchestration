@@ -15,6 +15,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import sys
 import time
 from collections import Counter
 from datetime import datetime, timezone
@@ -70,13 +71,31 @@ def _test_files(root: Path) -> list:
     out = []
     for d in (root / ".claude" / "scripts" / "tests", root / "tests"):
         if d.is_dir():
+            skip = _ignored(d)      # R824 2순위 (12-17 실측): 시험 파일마다 conftest 를 다시 해석했다 (조회 1회 = 198번 · 23개 조회 3762번) → 폴더당 1번
             for g in TEST_GLOBS:
-                out += [p for p in d.rglob(g) if "__pycache__" not in p.parts and p.name not in _ignored(d)]
+                out += [p for p in d.rglob(g) if "__pycache__" not in p.parts and p.name not in skip]
     return sorted(set(out))
 
 
-def contract_tests_for(root: Path, rel: str) -> list:
-    """rel 파일을 언급하는 시험 파일 (동적) · 시험 파일 자체면 [자기]."""
+def _test_texts(root: Path, snap=None) -> list:
+    """[(시험 파일 Path, 본문 | None=읽기 실패)] — snap(dict)을 주면 그 한 번의 판정 동안 목록·본문을 1회만 읽는다.
+    R824 2순위 (12-17 실측): 수정 파일마다 시험 195개를 다시 찾고 읽었다 (23개 조회 = 읽기 3724번). snap 은 호출자가
+    한 판정(pending 1회) 안에서만 들고 있다가 버린다 — 프로세스에 남기지 않으므로 다음 판정은 새로 읽는다(오래된 본문 X)."""
+    if snap is not None and "tests" in snap:
+        return snap["tests"]
+    rows = []
+    for t in _test_files(root):
+        try:
+            rows.append((t, t.read_text(encoding="utf-8", errors="replace")))
+        except OSError:
+            rows.append((t, None))
+    if snap is not None:
+        snap["tests"] = rows
+    return rows
+
+
+def contract_tests_for(root: Path, rel: str, snap=None) -> list:
+    """rel 파일을 언급하는 시험 파일 (동적) · 시험 파일 자체면 [자기]. snap = _test_texts 참조 (없으면 매번 새로 읽음)."""
     name = Path(rel).name
     if re.fullmatch(r"test_.*\.py", name):
         return [rel]
@@ -85,14 +104,9 @@ def contract_tests_for(root: Path, rel: str) -> list:
         return []
     variants = {stem, stem.replace("-", "_"), stem.replace("_", "-")}
     rx = re.compile(r"(?<![\w-])(" + "|".join(re.escape(v) for v in sorted(variants)) + r")(?![\w-])")
-    hits = []
-    for t in _test_files(root):
-        try:
-            if rx.search(t.read_text(encoding="utf-8", errors="replace")):
-                hits.append(_rel(root, str(t)))
-        except OSError:
-            continue
-    return hits
+    names = tuple(variants)          # 글자 그대로 들어 있지 않으면 정규식도 맞을 수 없다 — 없는 파일은 정규식 생략 (결과 같음)
+    return [_rel(root, str(t)) for t, text in _test_texts(root, snap)
+            if text is not None and any(n in text for n in names) and rx.search(text)]
 
 
 def touch_session(root: Path, sid: str) -> None:
@@ -260,6 +274,8 @@ def _gate_verified(root: Path, want: dict) -> dict:
     if len(hashed) != len(names):
         return out
     now, used = dict(zip(names, hashed)), 0
+    # 12-17 실측: 게이트마다 저장소 전체 목록(약 0.85MB)을 받아 Stop 검사가 제한 10초를 넘겼다 → 대조할 경로만 묻는다 (명령 길이 한계면 전체)
+    only = ["--", *names] if sum(len(n) + 3 for n in names) < 20000 else []
     for f in files:
         if used >= GATE_LOOKBACK:
             break
@@ -269,11 +285,13 @@ def _gate_verified(root: Path, want: dict) -> dict:
             if g.get("status") != "pass" or not ns.get("complete") or ns.get("missing") or not g.get("tree"):
                 continue
             used += 1
+            listing = git("ls-tree", "-r", str(g["tree"]), *only) or ""
+            blobs = {ln.split("\t", 1)[1]: ln.split()[2] for ln in listing.splitlines() if "\t" in ln}
+            if not any(now.get(rel) and blobs.get(rel) == now[rel] for rel in want):
+                continue                      # 이 게이트는 지금 내용의 수정 파일을 돌리지 않았다 — 결과를 풀 필요 없음
             rows = zlib.decompress(base64.b64decode(ns["executed_z"])).decode("utf-8").split("\n")
-            listing = git("ls-tree", "-r", str(g["tree"])) or ""
         except (OSError, ValueError, KeyError, TypeError, AttributeError, zlib.error):
             continue
-        blobs = {ln.split("\t", 1)[1]: ln.split()[2] for ln in listing.splitlines() if "\t" in ln}
         res: dict = {}
         for row in rows:
             node, _t, outcome = row.rpartition("\t")
@@ -288,6 +306,29 @@ def _gate_verified(root: Path, want: dict) -> dict:
     return out
 
 
+def _file_key(path: str) -> str:
+    path = path.replace("\\", "/")
+    return path.lower() if sys.platform == "win32" else path
+
+
+def _index_nodeids(planned: list) -> dict:
+    """계획 nodeid 목록 1회 순회 → {파일 경로: Counter(nodeid)} (d3e67c3f 1순위)."""
+    out: dict = {}
+    for node in planned:
+        node = str(node)
+        out.setdefault(_file_key(node.split("::", 1)[0]), Counter())[node] += 1
+    return out
+
+
+def _planned_exactly(by_file: dict, rel: str, results: dict) -> bool:
+    """rel 의 결과 nodeid 집합 = 계획 집합인가 — 개수만 같거나 이름 끝만 같은 다른 파일은 인정 안 함.
+
+    nodeid 의 경로는 pytest rootdir 기준이라 저장소 상대경로의 «폴더 경계» 뒷부분과 같다. 여러 깊이가 맞으면 모호 = 인정 안 함."""
+    parts = _file_key(str(rel)).split("/")
+    hits = [k for k in ("/".join(parts[i:]) for i in range(len(parts))) if k in by_file]
+    return len(hits) == 1 and by_file[hits[0]] == Counter(str(n) for n in results)
+
+
 def _nodeid_runs(root: Path, sid: str) -> list:
     session = re.sub(r"[^A-Za-z0-9_-]", "_", sid or "nosession")[:64]
     folder = root / ".claude" / "state" / "contract-tests" / "runs"
@@ -299,12 +340,11 @@ def _nodeid_runs(root: Path, sid: str) -> list:
             if not doc.get("run_id") or not doc.get("started_at") or not doc.get("ended_at") or not planned:
                 continue
             # 12-17 실측: 파일마다 계획 전체를 돌며 Path(rel).name 을 다시 만들어(36만 번 · 7.5초) Stop 검사가 제한 10초를 넘겼다 → 파일별 개수를 한 번만 셈
-            per_file = Counter(str(node).split("::", 1)[0].replace("\\", "/") for node in planned)
+            by_file = _index_nodeids(planned)
             for rel, results in (doc.get("files") or {}).items():
-                name = Path(rel).name
-                values = list(results.values()) if isinstance(results, dict) else []
-                if len(values) != sum(n for f, n in per_file.items() if f.endswith(name)):
+                if not isinstance(results, dict) or not _planned_exactly(by_file, rel, results):
                     continue
+                values = list(results.values())
                 passed = values.count("passed")
                 failed = sum(value in ("failed", "error", "incomplete") for value in values)
                 found.append({"run_id": doc["run_id"], "at": path.stat().st_mtime, "started_at": doc["started_at"], "targets": [rel],
@@ -323,6 +363,7 @@ def pending(root: Path, sid: str) -> dict:
     edits = dict(d.get("edits") or {})
     consumed = set(d.get("consumed_run_ids") or [])
     used = set()
+    snap: dict = {}                       # 이 판정 1회 동안의 시험 목록·본문 (수정 파일마다 다시 읽지 않게 · 판정이 끝나면 버림)
     ignored: dict = {}                    # 폴더별 수집 제외 목록 — 시험마다 conftest 를 다시 해석하지 않게 한 번만
     since = d.get("since")
     if isinstance(since, (int, float)):
@@ -337,7 +378,7 @@ def pending(root: Path, sid: str) -> dict:
             except OSError:
                 continue
             if mt >= since:
-                ts = contract_tests_for(root, rel)
+                ts = contract_tests_for(root, rel, snap)
                 if ts:
                     edits[rel] = {"at": mt, "tests": ts, "via": "git diff"}
     for rel, e in edits.items():

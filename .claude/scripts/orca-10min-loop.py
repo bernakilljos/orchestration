@@ -140,16 +140,26 @@ def top_vscode_mb():
 # Database Optimization
 # ============================================================================
 
+VACUUM_MIN_FREE_RATIO = 0.10   # 빈 페이지가 이 비율 이상일 때만 VACUUM (파일 전체를 다시 쓰고 그동안 쓰기를 막는 작업)
+
+
 def optimize_orca_db():
-    """Run VACUUM on orca.db (optimize storage)."""
+    """되찾을 공간이 있을 때만 VACUUM. 12-17 d117a882 실측: 빈 페이지 0 인데도 10분마다 실행 (기록에 8,246회)."""
     try:
         if not DB_PATH.exists():
             log_msg(f"DB not found: {DB_PATH}", "WARN")
             return False
 
         conn = sqlite3.connect(str(DB_PATH))
-        conn.execute("VACUUM")
-        conn.close()
+        try:
+            pages = conn.execute("PRAGMA page_count").fetchone()[0]
+            free = conn.execute("PRAGMA freelist_count").fetchone()[0]
+            if free < pages * VACUUM_MIN_FREE_RATIO or not free:
+                log_msg(f"DB VACUUM: 건너뜀 (빈 페이지 {free}/{pages})")
+                return True
+            conn.execute("VACUUM")
+        finally:
+            conn.close()
         log_msg("DB VACUUM: OK")
         return True
     except Exception as e:

@@ -104,3 +104,28 @@ def test_corrupt_cache_file_falls_back(rl, tmp_path):
     rl.ROOT = repo
     (repo / ".claude" / "state" / "review-ts-cache.json").write_text("{깨짐", encoding="utf-8")
     assert rl._review_commit_ts("R9", KEY) > 0
+
+
+def test_review_wait_shares_head_checks_across_candidates(rl, monkeypatch):
+    """12-17 Stop 지연: 커밋 직후 후보마다 HEAD·조상 확인을 되풀이하지 않는다 · 단독 호출은 매번 새로 확인한다."""
+    import subprocess
+    import types
+    keys = [f"{i:08d}aaaabbbb" for i in range(6)]
+    calls, old, new = [], "a" * 40, "b" * 40
+    cache = {f"{rl.ROOT}|R9|{k[:8]}": {"head": old, "ts": 5.0} for k in keys}
+
+    def fake(args, **_):
+        a = args[3:]
+        calls.append(a[0])
+        return types.SimpleNamespace(returncode=0, stdout=new + "\n" if a[0] == "rev-parse" else "")
+    monkeypatch.setattr(subprocess, "run", fake)
+    monkeypatch.setattr(rl, "_review_ts_cache_read", lambda: cache)
+    monkeypatch.setattr(rl, "_review_ts_cache_write", lambda c: None)
+    events = [{"cid": f"R9@{k}", "event": "end", "result": "done", "at": "2026-12-17T00:00:00+00:00"} for k in keys]
+    assert rl.dispatch_review_wait(events) == {e["cid"] for e in events}
+    assert calls == ["rev-parse", "merge-base", "log"]              # 후보 6개여도 질문은 각 1번
+    assert all(v == {"head": new, "ts": 5.0} for v in cache.values()) and rl._REVIEW_TS_MEMO is None
+    calls.clear()
+    rl._review_commit_ts("R9", keys[0])
+    rl._review_commit_ts("R9", keys[0])
+    assert calls == ["rev-parse", "rev-parse"]

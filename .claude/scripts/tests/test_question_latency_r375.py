@@ -65,6 +65,20 @@ def test_waiting_bg_from_real_background_gate_and_notification():
     assert s["n"] == 1 and s["first_text_p50"] == 5.0
 
 
+def test_waiting_bg_follows_its_own_task_notification():
+    """판정 5ec74d3b M02-07 반례: 게이트 A 시작 → 다른 작업 B 완료 알림 → 질문 → A 완료 = 질문 때 A 는 아직 실행 중."""
+    c = _db()
+    c.execute("ALTER TABLE tool_calls ADD COLUMN tool_use_id TEXT")
+    gate = '{"command": "python -X utf8 .claude/scripts/gate-isolated.py", "run_in_background": true}'
+    note = "<task-notification>\n<task-id>x</task-id>\n<tool-use-id>%s</tool-use-id>"
+    c.execute("INSERT INTO tool_calls VALUES (1,'S',?,'Bash',?,'toolu_A')", (_z(10), gate))
+    c.execute("INSERT INTO prompts VALUES ('nB','S',?,'system',?,NULL)", (_z(30), note % "toolu_B"))
+    c.execute("INSERT INTO prompts VALUES ('q1','S',?,'typed','끝났어?',NULL)", (_z(60),))
+    c.execute("INSERT INTO prompts VALUES ('nA','S',?,'system',?,NULL)", (_z(120), note % "toolu_A"))
+    c.execute("INSERT INTO prompts VALUES ('q2','S',?,'typed','이제는?',NULL)", (_z(200),))
+    assert [r["waiting_bg"] for r in shdb.question_latency(c, days=1, now=NOW)["rows"]] == [True, False]
+
+
 def test_unanswered_counted_separately_not_zero():
     c = _db()
     c.execute("INSERT INTO prompts VALUES ('p1','S',?,'typed','답 없음?',NULL)", (_z(10),))

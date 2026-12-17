@@ -424,22 +424,28 @@ def run_discovery(project_path: str, max_items: int = 5, model: str = "claude-so
 
 
 def approve_candidate(candidate_id: int, approved_by: str) -> Dict[str, Any]:
-    """승인된 후보만 goal 큐로 (source_ref=discovery:<id>). 이미 결정된 후보는 재처리 X."""
+    """승인된 후보만 goal 큐로 (source_ref=discovery:<id>). 이미 결정된 후보는 재처리 X.
+    상태 확인 → goal 생성 → 승인 기록을 한 쓰기 잠금 안에서 한다 (12-17 재현: 동시 승인 8건 = goal 8개 · 중간 종료 = goal 만 남음)."""
     _ensure_candidate_schema()
     sys.path.insert(0, str(ROOT / ".claude" / "scripts" / "lib"))
     import supervisor as _sup
-    with sqlite3.connect(str(DB), timeout=10) as c:
+    _sup.ensure_schema()
+    c = sqlite3.connect(str(DB), timeout=10, isolation_level=None)
+    try:
+        c.execute("BEGIN IMMEDIATE")
         row = c.execute("SELECT title, rationale, evidence_urls, status FROM tech_candidates WHERE candidate_id=?",
                         (candidate_id,)).fetchone()
-    if not row:
-        return {"ok": False, "reason": "candidate not found"}
-    if row[3] != "proposed":
-        return {"ok": False, "reason": f"already {row[3]}"}
-    gid = _sup.create_goal(f"[discovery] {row[0]} · {row[1][:200]} · evidence: {row[2]}", max_retry=1,
-                           timeout_h=72, source_ref=f"discovery:{candidate_id}")
-    with sqlite3.connect(str(DB), timeout=10) as c:
+        if not row:
+            return {"ok": False, "reason": "candidate not found"}
+        if row[3] != "proposed":
+            return {"ok": False, "reason": f"already {row[3]}"}
+        gid = _sup.create_goal(f"[discovery] {row[0]} · {row[1][:200]} · evidence: {row[2]}", max_retry=1,
+                               timeout_h=72, source_ref=f"discovery:{candidate_id}", conn=c)
         c.execute("UPDATE tech_candidates SET status='approved', goal_id=?, decided_at=?, decided_by=? "
                   "WHERE candidate_id=?", (gid, int(time.time()), approved_by, candidate_id))
+        c.execute("COMMIT")
+    finally:
+        c.close()                                          # commit 전이면 전부 되돌아감
     return {"ok": True, "candidate_id": candidate_id, "goal_id": gid}
 
 

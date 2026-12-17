@@ -372,10 +372,18 @@ def active_claude_sessions() -> Optional[int]:
     12-11 사용자 지시 «세션 3개면 회귀 80분» — 같은 PC 의 다른 세션이 CPU 를 나눠 써 회귀가 느려지는 정도를 세션 수로 본다."""
     try:
         import psutil
-        procs = {p.pid: p for p in psutil.process_iter(["name", "ppid"])}
+        procs = {p.pid: p for p in psutil.process_iter(["name"])}
         names = {pid: (p.info.get("name") or "").lower() for pid, p in procs.items()}
         is_claude = lambda n: n in ("claude.exe", "claude")
-        return sum(1 for pid, n in names.items() if is_claude(n) and not is_claude(names.get(procs[pid].info.get("ppid"), "")))
+
+        def parent(p):   # 부모는 claude 프로세스만 묻는다 — Windows psutil 은 물을 때마다 전체 목록을 새로 찍음 (12-17 실측 310개 4초)
+            if "ppid" in p.info:
+                return p.info["ppid"]
+            try:
+                return p.ppid()
+            except psutil.Error:
+                return None
+        return sum(1 for pid, n in names.items() if is_claude(n) and not is_claude(names.get(parent(procs[pid]), "")))
     except Exception:  # noqa: BLE001
         return None
 

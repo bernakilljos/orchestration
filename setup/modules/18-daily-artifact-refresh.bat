@@ -21,7 +21,7 @@ if exist "%USERPROFILE%\.claude\NO-SCHTASKS" (
   exit /b 0
 )
 
-schtasks /delete /tn "%TASK_NAME%" /f >nul 2>&1
+REM /create /f replaces an existing task. No delete first: a failed create would lose the old task.
 schtasks /create /tn "%TASK_NAME%" /tr "\"%WRAPPER%\"" /sc DAILY /st 04:00 /f >nul 2>&1
 if errorlevel 1 (
   echo   [18] schtasks register FAILED

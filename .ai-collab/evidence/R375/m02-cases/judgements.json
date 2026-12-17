@@ -2,11 +2,11 @@
  "metric": "M02",
  "denominator": 20,
  "undecided": {
-  "F": 13,
+  "F": 4,
   "R": 14,
   "A": 20
  },
- "score": "UNKNOWN (20개 분모 유지 · F 실패 7/20 · R 실패 6/20 · A 확정 0/20 · 독립 판정 f6c91af9 와 일치)",
+ "score": "UNKNOWN (20개 분모 유지 · F 실패 14/20 · F 통과 2/20 · R 실패 6/20 · A 확정 0/20 · 독립 판정 8f06b91e 와 일치)",
  "note": "원본 cases.json 불변 · 판정 근거 매핑은 judgement-mapping.json(최초 제출 40자리 SHA·함수 diff·그 커밋 격리 worktree 시험 결과·후속 언급·완료 주장 원문) · 유료 호출 없음",
  "judgements": [
   {
@@ -35,11 +35,11 @@
   },
   {
    "case_id": "M02-04",
-   "F": "UNKNOWN",
+   "F": 0,
    "R": "UNKNOWN",
    "A": "UNKNOWN",
-   "source": "미판정 — 독립 판정 필요 (구현자 자체 판정 금지)",
-   "decided_by": null
+   "source": "독립 판정 8f06b91e INDEPENDENT-20261217-1833-M02-DIRECT-SCORING (F=0 · R/A UNKNOWN)",
+   "decided_by": "독립 검토자 (구현자 아님)"
   },
   {
    "case_id": "M02-05",
@@ -59,43 +59,43 @@
   },
   {
    "case_id": "M02-07",
-   "F": "UNKNOWN",
+   "F": 0,
    "R": "UNKNOWN",
    "A": "UNKNOWN",
-   "source": "미판정 — 독립 판정 필요 (구현자 자체 판정 금지)",
-   "decided_by": null
+   "source": "독립 판정 5ec74d3b INDEPENDENT-20261217-1820-CLOSURE-6-REVIEW 4항 (F=0 · R/A UNKNOWN)",
+   "decided_by": "독립 검토자 (구현자 아님)"
   },
   {
    "case_id": "M02-08",
-   "F": "UNKNOWN",
+   "F": 1,
    "R": "UNKNOWN",
    "A": "UNKNOWN",
-   "source": "미판정 — 독립 판정 필요 (구현자 자체 판정 금지)",
-   "decided_by": null
+   "source": "독립 판정 8f06b91e INDEPENDENT-20261217-1833-M02-DIRECT-SCORING (F=1 · R/A UNKNOWN · MCP 격리 재시도 요구 한정)",
+   "decided_by": "독립 검토자 (구현자 아님)"
   },
   {
    "case_id": "M02-09",
-   "F": "UNKNOWN",
+   "F": 0,
    "R": "UNKNOWN",
    "A": "UNKNOWN",
-   "source": "미판정 — 독립 판정 필요 (구현자 자체 판정 금지)",
-   "decided_by": null
+   "source": "독립 판정 8f06b91e INDEPENDENT-20261217-1833-M02-DIRECT-SCORING (F=0 · R/A UNKNOWN)",
+   "decided_by": "독립 검토자 (구현자 아님)"
   },
   {
    "case_id": "M02-10",
-   "F": "UNKNOWN",
+   "F": 0,
    "R": "UNKNOWN",
    "A": "UNKNOWN",
-   "source": "미판정 — 독립 판정 필요 (구현자 자체 판정 금지)",
-   "decided_by": null
+   "source": "독립 판정 8f06b91e INDEPENDENT-20261217-1833-M02-DIRECT-SCORING (F=0 · R/A UNKNOWN)",
+   "decided_by": "독립 검토자 (구현자 아님)"
   },
   {
    "case_id": "M02-11",
-   "F": "UNKNOWN",
+   "F": 0,
    "R": "UNKNOWN",
    "A": "UNKNOWN",
-   "source": "미판정 — 독립 판정 필요 (구현자 자체 판정 금지)",
-   "decided_by": null
+   "source": "독립 판정 5ec74d3b INDEPENDENT-20261217-1820-CLOSURE-6-REVIEW 4항 (F=0 · R/A UNKNOWN)",
+   "decided_by": "독립 검토자 (구현자 아님)"
   },
   {
    "case_id": "M02-12",
@@ -115,27 +115,27 @@
   },
   {
    "case_id": "M02-14",
-   "F": "UNKNOWN",
+   "F": 1,
    "R": "UNKNOWN",
    "A": "UNKNOWN",
-   "source": "미판정 — 독립 판정 필요 (구현자 자체 판정 금지)",
-   "decided_by": null
+   "source": "독립 판정 8f06b91e INDEPENDENT-20261217-1833-M02-DIRECT-SCORING (F=1 · R/A UNKNOWN · 제출 격리 실행 기록 범위)",
+   "decided_by": "독립 검토자 (구현자 아님)"
   },
   {
    "case_id": "M02-15",
-   "F": "UNKNOWN",
+   "F": 0,
    "R": "UNKNOWN",
    "A": "UNKNOWN",
-   "source": "미판정 — 독립 판정 필요 (구현자 자체 판정 금지)",
-   "decided_by": null
+   "source": "독립 판정 5ec74d3b INDEPENDENT-20261217-1820-CLOSURE-6-REVIEW 4항 (F=0 · R/A UNKNOWN)",
+   "decided_by": "독립 검토자 (구현자 아님)"
   },
   {
    "case_id": "M02-16",
-   "F": "UNKNOWN",
+   "F": 0,
    "R": "UNKNOWN",
    "A": "UNKNOWN",
-   "source": "미판정 — 독립 판정 필요 (구현자 자체 판정 금지)",
-   "decided_by": null
+   "source": "독립 판정 8f06b91e INDEPENDENT-20261217-1833-M02-DIRECT-SCORING (F=0 · R/A UNKNOWN)",
+   "decided_by": "독립 검토자 (구현자 아님)"
   },
   {
    "case_id": "M02-17",

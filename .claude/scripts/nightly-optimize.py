@@ -94,11 +94,15 @@ def backup_db() -> None:
         raise RuntimeError(f"백업 안 된 DB {', '.join(bad)}")
 
 
+def _backed_up_today() -> bool:
+    return DB.with_name(f"{DB.name}.bak.{datetime.now():%Y%m%d}").exists()
+
+
 def compress_conversations() -> None:
     """30일 지난 대화 본문을 지운다 — 되돌릴 수 없어 명시적으로 켰을 때만 · 오늘 백업이 없으면 하지 않음."""
     if os.environ.get("ORCH_COMPRESS_CONVERSATIONS") != "1" or not DB.exists():
         return
-    if not DB.with_name(f"{DB.name}.bak.{datetime.now():%Y%m%d}").exists():
+    if not _backed_up_today():
         log("[warn] 오늘 백업 없음 — 대화 본문 정리 안 함")
         return
     cutoff = (datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d %H:%M:%S")
@@ -113,7 +117,11 @@ def compress_conversations() -> None:
 
 
 def vacuum_db() -> None:
+    """VACUUM 은 DB 파일 전체를 다시 쓴다 — 오늘 백업이 없으면(백업 실패·디스크 부족) 하지 않는다 (12-17 d117a882)."""
     if not DB.exists():
+        return
+    if not _backed_up_today():
+        log("[warn] 오늘 백업 없음 — VACUUM 안 함")
         return
     with sqlite3.connect(str(DB)) as c:
         c.execute("VACUUM")

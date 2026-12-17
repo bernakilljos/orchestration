@@ -3350,10 +3350,101 @@ def _target_vcs(target: Path):
     return "git" if (target / ".git").exists() else "svn" if (target / ".svn").is_dir() else None
 
 
+_UNDECLARED_DEPTH = 3     # 루트 선언이 없는 하위 폴더를 모듈로 보는 깊이 정책 (tech_discovery.classify_product 의 3단계와 같음) · 넘는 것은 사유로 남긴다
+_ISSUE_EXAMPLES = 3       # 사유 한 줄에 싣는 예시 경로 수
+
+
+def _declared_dirs(target: Path, pats, budget: int, skip_dirs) -> tuple:
+    """루트 manifest 가 선언한 경로 패턴 → 대상 루트 안의 실제 폴더 (깊이 고정 없음 · 읽기만 · 12-17 df85 3차).
+    반환 ({상대 경로: 그 경로를 낸 패턴}, 사유 목록, 따라가지 않은 링크 경로 집합). 조각 단위 glob: * ? [ ] = 한 단계 · ** = 0단계 이상(npm workspaces 의미).
+    읽지 않는 것 = 루트 밖(.. · 절대 경로) · 링크(symlink·junction) · 제외 폴더 · 미지원 형식 — 전부 사유로 남긴다.
+    budget = 방문 폴더 수 상한(전체 스캔 방지) · 넘으면 멈추고 사유."""
+    import fnmatch
+    root = os.path.realpath(str(target))
+    out: dict = {}
+    issues: list = []
+    links: set = set()
+    st = {"spent": 0, "over": False}
+
+    def _charge() -> bool:
+        if st["spent"] >= budget:
+            st["over"] = True
+            return False
+        st["spent"] += 1
+        return True
+
+    def _enter(parts, name, pat, literal=False):
+        """parts 아래 name 폴더로 한 단계 → 실제 이름으로 된 조각 목록 · 못 가면 None."""
+        rel = "/".join([*parts, name])
+        want = os.path.join(root, *parts, name)
+        if not os.path.isdir(want):
+            if literal:
+                issues.append(f"선언 경로 {pat}: {rel} 폴더를 찾을 수 없음")
+            return None
+        real = os.path.realpath(want)
+        if os.path.normcase(real) != os.path.normcase(want):
+            issues.append(f"선언 경로 {pat}: {rel} 는 링크(symlink·junction)이거나 대상 루트 밖을 가리킴 — 따라가지 않음")
+            links.add(rel)
+            return None
+        return [*parts, os.path.basename(real)]
+
+    def _children(parts, pat):
+        if not _charge():
+            return []
+        try:
+            with os.scandir(os.path.join(root, *parts)) as it:
+                return sorted(e.name for e in it if e.name not in skip_dirs and not e.name.startswith(".") and e.is_dir())
+        except OSError as e:
+            issues.append(f"선언 경로 {pat}: {'/'.join(parts) or '.'} 폴더 읽기 실패({type(e).__name__})")
+            return []
+
+    def _go(parts, segs, pat, globbed=False):                # globbed = 앞 조각에 glob 이 있었음 (그 뒤 리터럴 불일치는 «없는 경로» 가 아니라 단순 불일치)
+        if st["over"]:
+            return
+        if not segs:
+            out.setdefault("/".join(parts), pat)
+            return
+        seg, rest = segs[0], segs[1:]
+        if seg == "**":
+            _go(parts, rest, pat, True)
+            for name in _children(parts, pat):
+                nxt = _enter(parts, name, pat)
+                if nxt:
+                    _go(nxt, segs, pat, True)
+        elif any(c in seg for c in "*?["):
+            for name in _children(parts, pat):
+                if fnmatch.fnmatchcase(name, seg):
+                    nxt = _enter(parts, name, pat)
+                    if nxt:
+                        _go(nxt, rest, pat, True)
+        elif seg in skip_dirs or seg.startswith("."):
+            issues.append(f"선언 경로 {pat}: 제외 폴더({seg}) 안 — 확인하지 않음")
+        elif _charge():
+            nxt = _enter(parts, seg, pat, literal=not globbed)
+            if nxt:
+                _go(nxt, rest, pat, globbed)
+
+    for pat in pats:
+        p = str(pat).replace("\\", "/")
+        segs = [x for x in p.split("/") if x not in ("", ".")]
+        if p.startswith("/") or re.match(r"[A-Za-z]:", p) or ".." in segs:
+            issues.append(f"선언 경로 {pat}: 대상 루트 밖 — 확인하지 않음")
+        elif p.startswith("!") or any(("**" in x and x != "**") or "{" in x or "}" in x for x in segs):
+            issues.append(f"선언 패턴 {pat}: 미지원 형식 — 확인하지 않음")
+        else:
+            _go([], segs, pat)
+    if st["over"]:
+        issues.append(f"선언 경로 탐색 예산(폴더 {budget}곳) 초과 — 일부 선언 경로 미확인")
+    out.pop("", None)
+    return out, issues, links
+
+
 def _sub_modules(target: Path) -> dict:
-    """하위 폴더 모노레포 발견 (12-17 df85 잔여) — 탐색·선언 해석은 tech_discovery 정본 재사용(제외 폴더·파일 상한·3단계 깊이 동일).
+    """하위 폴더 모노레포 발견 (12-17 df85 잔여) — 탐색·선언 해석은 tech_discovery 정본 재사용(제외 폴더·파일 상한 동일).
     modules = [{path, stack, test_commands, declared}] (declared = 루트 manifest 의 workspaces·<module>·include·sln 선언에 맞음)
-    issues = 끝까지 못 봤다는 사유 — 비어 있지 않으면 «하위 모듈 없음» 으로 단정하지 않는다."""
+    issues = 끝까지 못 봤다는 사유 — 비어 있지 않으면 «하위 모듈 없음» 으로 단정하지 않는다.
+    3차: 루트가 선언한 경로는 깊이 고정 없이 찾는다(_declared_dirs · 파일 상한에 걸려도) · 선언 없는 폴더는 _UNDECLARED_DEPTH 단계까지만
+    모듈로 보고, 그보다 깊은 표식 파일은 조용히 버리지 않고 사유로 남긴다."""
     import fnmatch
     sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
     try:
@@ -3362,22 +3453,63 @@ def _sub_modules(target: Path) -> dict:
         return {"modules": [], "issues": [f"하위 폴더 탐색 모듈을 불러올 수 없음({type(e).__name__})"]}
     finally:
         sys.path.pop(0)
+
+    def _stacks(names):
+        return [(stack, tc) for marks, stack, _lang, _pm, tc, _bc in _STACK_MARKERS if any(fnmatch.fnmatch(n, x) for n in names for x in marks)]
     walk: dict = {}
     declared, issues = td._declared_modules(target)
+    issues = list(issues)
     found = {}
+    deep = set()
+    via_link = set()
+    plain: dict = {}
+    root = os.path.realpath(str(target))
+
+    def _plain(path: str) -> bool:
+        """폴더가 링크를 거치지 않고 대상 루트 안에 실제로 있는가 — os.walk 는 Windows junction 을 따라간다 (12-17 실측 · Python 3.14)."""
+        if path not in plain:
+            want = os.path.join(root, *path.split("/"))
+            plain[path] = os.path.normcase(os.path.realpath(want)) == os.path.normcase(want)
+        return plain[path]
     for f in td._walk_files(target, stats=walk):
         rel = f.relative_to(target).as_posix()
-        if not 1 <= rel.count("/") <= 3:
+        if rel.count("/") < 1:
             continue
-        for marks, stack, _lang, _pm, tc, _bc in _STACK_MARKERS:
-            if any(fnmatch.fnmatch(f.name, x) for x in marks):
-                path = rel.rsplit("/", 1)[0]
-                found[(path, stack)] = {"path": path, "stack": stack, "test_commands": list(tc),
-                                        "declared": td._matches_declared(path, declared)}
+        path = rel.rsplit("/", 1)[0]
+        for stack, tc in _stacks([f.name]):
+            if not _plain(path):
+                via_link.add(path)
+                continue
+            dec = td._matches_declared(path, declared)
+            if rel.count("/") > _UNDECLARED_DEPTH and not dec:
+                deep.add(path)
+                continue
+            found[(path, stack)] = {"path": path, "stack": stack, "test_commands": list(tc), "declared": dec}
+    dirs, why, links = _declared_dirs(target, declared, td.WALK_LIMIT, td._SKIP_DIRS)
+    issues += why
+    via_link = {p for p in via_link if not any(p == x or p.startswith(x + "/") for x in links)}   # 선언 쪽에서 이미 사유를 남긴 링크는 중복 X
+    if via_link:
+        issues.append(f"링크(symlink·junction)를 거치는 폴더 {len(via_link)}곳의 표식 파일은 모듈로 판정하지 않음"
+                      f"(예: {', '.join(sorted(via_link)[:_ISSUE_EXAMPLES])})")
+    for path, pat in sorted(dirs.items()):
+        try:
+            names = [n for n in sorted(os.listdir(target / path)) if (target / path / n).is_file()]
+        except OSError as e:
+            issues.append(f"선언 경로 {pat}: {path} 폴더 읽기 실패({type(e).__name__})")
+            continue
+        hits = _stacks(names)
+        for stack, tc in hits:
+            found[(path, stack)] = {"path": path, "stack": stack, "test_commands": list(tc), "declared": True}
+        if not hits and not any(c in str(pat) for c in "*?["):
+            issues.append(f"선언 경로 {pat}: 알려진 표식 파일 없음 — 형식 미확인")
+    deep -= {p for p, _s in found}
+    if deep:
+        eg = ", ".join(sorted(deep)[:_ISSUE_EXAMPLES])
+        issues.append(f"루트 선언 없는 깊이 {_UNDECLARED_DEPTH}단계 초과 폴더 {len(deep)}곳의 표식 파일은 모듈로 판정하지 않음(예: {eg})")
     if walk.get("truncated"):
-        issues = [*issues, f"파일 {td.WALK_LIMIT}개 상한 도달 — 일부 폴더 미확인"]
+        issues.append(f"파일 {td.WALK_LIMIT}개 상한 도달 — 일부 폴더 미확인")
     if walk.get("walk_errors"):
-        issues = [*issues, f"폴더 읽기 실패 {walk['walk_errors']}건"]
+        issues.append(f"폴더 읽기 실패 {walk['walk_errors']}건")
     return {"modules": [found[k] for k in sorted(found)], "issues": issues}
 
 

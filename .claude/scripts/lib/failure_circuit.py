@@ -105,6 +105,51 @@ def classify(returncode: Optional[int] = None, stderr: str = "", exc: Optional[B
             "transient": cls in TRANSIENT, "not_started": cls in NOT_STARTED}
 
 
+# ── 권한 차단 분류 (R375 URGENT-SCHEDULED-RESUME-PERMISSION-20261217 · 관측 전용) ─────────────
+# 계층 = 누가 막았나 · 상태 = 성공·일반 실패와 섞지 않는 별도 값. 판정·재시도·권한 변경은 여기서 하지 않는다.
+# 이벤트 이름·입력 필드·reason 형식 근거 = Claude Code hooks 문서(2026-12-17 조회) PermissionDenied·PermissionRequest·Notification 절.
+BLOCKED_PERMISSION = "BLOCKED_PERMISSION"   # provider(auto mode 분류기)가 거부 — 재시도·우회 대상 아님
+BLOCKED_HOOK = "BLOCKED_HOOK"               # 우리 PreToolUse 훅이 차단 (rc 2)
+PENDING_PERMISSION = "PENDING_PERMISSION"   # 승인 창이 떠 사용자 결정을 기다리는 중 (거부 아님)
+LAYER_PROVIDER = "provider_classifier"
+LAYER_SELF_HOOK = "self_hook"
+LAYER_PROMPT = "permission_prompt"
+LAYER_UNKNOWN = "unknown"
+# 문서가 적은 reason 의 세 형식 (그 밖은 unknown — 거부 문구를 추측으로 늘리지 않는다)
+_PERM_NO_VERDICT_PREFIX = "Auto mode could not evaluate this action"
+_PERM_UNAVAILABLE = "Classifier unavailable"
+_PERM_BRACKET = re.compile(r"^\s*\[([^\]\n]{1,120})\]")
+
+
+def classify_permission(payload: Any) -> Dict[str, Any]:
+    """공식 훅 입력(JSON dict) → {event, layer, status, reason_category, reason_label} · 대상이 아니면 status None.
+    순수 함수 (파일·프로세스 X). PostToolUseFailure 는 여기 대상이 아니다 — 도구가 실행된 뒤의 실패라 classify() 가 맡는다
+    (문서: 권한 거부는 PostToolUseFailure 를 일으키지 않는다)."""
+    out = {"event": "", "layer": LAYER_UNKNOWN, "status": None, "reason_category": "unknown", "reason_label": ""}
+    if not isinstance(payload, dict):
+        return out
+    ev = str(payload.get("hook_event_name") or "")
+    out["event"] = ev[:40]
+    if ev == "PermissionDenied":
+        reason = payload.get("reason")
+        reason = reason if isinstance(reason, str) else ""
+        m = _PERM_BRACKET.match(reason)
+        if m:
+            cat, label = "classifier_policy", m.group(1).strip()
+        elif reason.lstrip().startswith(_PERM_NO_VERDICT_PREFIX):
+            cat, label = "classifier_no_verdict", ""
+        elif _PERM_UNAVAILABLE in reason:
+            cat, label = "classifier_unavailable", ""
+        else:
+            cat, label = "unknown", ""
+        out.update(layer=LAYER_PROVIDER, status=BLOCKED_PERMISSION, reason_category=cat, reason_label=label)
+    elif ev == "PermissionRequest":
+        out.update(layer=LAYER_PROMPT, status=PENDING_PERMISSION, reason_category="prompt_shown")
+    elif ev == "Notification" and payload.get("notification_type") == "permission_prompt":
+        out.update(layer=LAYER_PROMPT, status=PENDING_PERMISSION, reason_category="prompt_waiting")
+    return out
+
+
 def fingerprint(scope: str, cls: str, text: str = "") -> str:
     """«범위|분류|정규화 첫 오류 줄» — 정규화는 self_healing.failure_signature 재사용."""
     try:

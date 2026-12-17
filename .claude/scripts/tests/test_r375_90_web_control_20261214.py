@@ -286,6 +286,69 @@ def test_d65d_restart_and_interrupted_runs_are_distinguished(wc, monkeypatch):
     assert "x.restarted" in wc.PAGE
 
 
+@pytest.mark.parametrize("res,want", [
+    ({"status": "regression", "reason": "신규 실패 test_memory_admission.py"}, "실패(신규 회귀)"),
+    ({"status": "regression", "reason": "신규 실패 test_x.py::test_시간 초과_rc=-1"}, "실패(신규 회귀)"),
+    ({"status": "blocked", "reason": "전체 실행에서만 실패하고 … : t.py::test_timeout_rc=-1 자원 예약", "full_only_failures": ["t"]}, "보류(전체 실행에서만 실패)"),
+    ({"status": "blocked", "reason": "시험 실행 오류 (rc=-2) — 메모리 95%"}, "자원부족"),
+    ({"status": "blocked", "reason": "메모리 91% · commit 여유 1.0GB · 물리 여유 0.5GB — 600초 대기 후에도 절대 여유 부족"}, "자원부족"),
+    ({"status": "blocked", "reason": "전체 게이트 시간 예산 소진", "status_before_deadline_check": "pass"}, "timeout"),
+    ({"status": "blocked", "reason": "스테이징 안 된 수정이 남은 코드 파일 — admission.py"}, "보류(사유 확인 필요)"),
+    ({"status": "blocked"}, "보류(사유 미기록)"),
+])
+def test_gate_kind_is_not_fooled_by_test_or_file_names(wc, res, want):
+    """판정 5ec74d3b 반례: 실패 시험·파일 이름의 낱말이 원인으로 표시되면 안 됨."""
+    assert wc._gate_kind(res) == want
+
+
+def test_old_pass_does_not_hide_a_newer_interrupted_run(wc, monkeypatch):
+    """판정 5ec74d3b 반례: 같은 트리 이전 PASS + 새 시작 후 중단 = 정상이 아니라 중단."""
+    (wc.ROOT / ".claude" / "logs" / "gate-reuse.log").write_text(
+        "\n".join(json.dumps({"at": a, "event": "run", "tree": "aaa"}) for a in (100, 900)), encoding="utf-8")
+    f = wc.STATE / "regression-gate.aaa.json"
+    f.write_text(json.dumps({"status": "pass", "tested_at": 101, "gate_timing": {"finished_at": "1970-01-01T00:05:00+00:00"}}), encoding="utf-8")
+    assert wc._gate_runs(set())[0]["state"] == "중단(이전 결과만 있음)"
+    (wc.STATE / "gate-isolated.running.json").write_text(json.dumps({"pid": 999999, "tree": "aaa", "started": 900}), encoding="utf-8")
+    monkeypatch.setattr(wc, "_pid_alive", lambda pid: False)
+    assert [x["tree"] for x in wc._gate()["stopped"]] == ["aaa"]
+    f.write_text(json.dumps({"status": "pass", "gate_timing": {"finished_at": "1970-01-01T00:16:00+00:00"}}), encoding="utf-8")
+    assert wc._gate_runs(set())[0]["state"] == "정상" and wc._gate()["stopped"] == []
+
+
+@pytest.mark.parametrize("desc,extra,state,closable", [
+    ("기능 추가", {}, "미측정", False),                            # 협업 원장은 있는데 연결 없음 = 모름 (완료 아님)
+    ("abcd1234 보완", {}, "대기", False),                         # 판정 전 항목 key
+    ("ffff0000 보완", {}, "완료", True),                          # 승인된 항목 key
+    ("R8 처리", {}, "대기", False),
+    ("기능 추가", {"review_key": "ffff0000" + "0" * 8}, "완료", True),
+])
+def test_unlinked_request_is_not_treated_as_review_not_needed(wc, desc, extra, state, closable):
+    """판정 5ec74d3b(3fec6744): 연결 기록 없음을 «해당 없음» 으로 보아 완료되던 것."""
+    seen = {"abcd1234" + "0" * 8: {"rid": "R8"}, "ffff0000" + "0" * 8: {"rid": "R8"}}
+    (wc.ROOT / ".ai-collab" / "state.json").write_text(json.dumps({
+        "requests": {"R8": {"status": "REVIEW"}}, "review_items_seen": seen, "review_items_done": {"ffff0000" + "0" * 8: {"at": "x"}}}), encoding="utf-8")
+    _ledger(wc, [_req(status="done", verification="PASS", desc=desc, **extra)])
+    _runs(wc, [{"target": "A", "head": "aaaa1111", "status": "ok"}])
+    s = wc.snapshot(git=_git(head="aaaa1111"))
+    assert {x["name"]: x["state"] for x in s["stages"]}["독립 검토"] == state
+    assert s["close_allowed"] is closable
+
+
+def test_shared_legacy_key_does_not_close_a_new_item(wc):
+    """옛 절단 키를 두 항목이 함께 쓰면 옛 완료 기록으로 새 지시를 완료로 보지 않음 (판정 8f06b91e M02-04 종류)."""
+    a, b = "a" * 16, "b" * 16
+    seen = {a: {"rid": "R8", "legacy": "old1"}, b: {"rid": "R8", "legacy": "old1"}}
+    assert wc._item_done(a, seen, {"old1": {"at": "x"}}) is None
+    assert wc._item_done(a, {a: seen[a]}, {"old1": {"at": "x"}}) == {"at": "x"}
+    assert wc._item_done(b, seen, {"old1": {"at": "x"}, b: {"at": "y"}}) == {"at": "y"}
+
+
+def test_request_text_is_masked_before_display(wc):
+    fake = "pass" + "word=" + "Zq9xT7mK2pLw4RvB"
+    assert "Zq9xT7mK2pLw4RvB" not in wc._short("접속 " + fake + " 확인")
+    assert wc._short("평범한 요청") == "평범한 요청"
+
+
 def test_closure_counts_come_from_review_ledger_only(wc):
     """12-17 화면 개선: 종결 수 = 가장 최근 보고 요청의 검토 항목 원장 그대로 · 기록 없음 = None (비율을 만들지 않음)."""
     assert wc.snapshot(git=_git())["closure"] is None

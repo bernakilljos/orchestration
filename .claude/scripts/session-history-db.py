@@ -25,6 +25,7 @@
 import argparse
 import json
 import os
+import re
 import sqlite3
 import sys
 from datetime import datetime, timezone
@@ -214,7 +215,8 @@ def full_len(obj):
 
 
 def ingest_file(conn, path, force=False):
-    """한 jsonl 파일을 증분 적재. 이미 읽은 바이트는 건너뛴다."""
+    """한 jsonl 파일을 증분 적재. 이미 읽은 바이트는 건너뛴다.
+    영향받은 세션은 같은 트랜잭션에서 updated_at 을 비운다 = «다시 집계할 세션» 표시 (집계 전에 죽어도 다음 실행이 이어서 집계)."""
     st = path.stat()
     row = conn.execute("SELECT * FROM ingest_state WHERE file=?", (str(path),)).fetchone()
     offset = 0
@@ -234,6 +236,12 @@ def ingest_file(conn, path, force=False):
     else:
         project = path.parent.name
     n_new = 0
+    dirty = set()
+
+    def owner(table, col, key):   # 이미 다른 세션에 붙어 있던 행을 바꾸면 그 세션 요약도 달라진다 (이어 하기로 복사된 기록)
+        o = conn.execute("SELECT session_id FROM %s WHERE %s=?" % (table, col), (key,)).fetchone()
+        if o and o[0]:
+            dirty.add(o[0])
 
     with open(path, "r", encoding="utf-8", errors="replace") as f:
         f.seek(offset)
@@ -251,6 +259,7 @@ def ingest_file(conn, path, force=False):
             sid = r.get("sessionId") or r.get("session_id")
             if not sid:
                 continue
+            dirty.add(sid)
             ts = r.get("timestamp")
             aid = r.get("agentId")
 
@@ -273,6 +282,7 @@ def ingest_file(conn, path, force=False):
                             continue
                         if b.get("type") == "tool_use":
                             n_tu += 1
+                            owner("tool_calls", "tool_use_id", b.get("id"))
                             conn.execute(
                                 "INSERT INTO tool_calls"
                                 "(session_id,turn_uuid,tool_use_id,ts,tool_name,input_brief,agent_id)"
@@ -284,6 +294,7 @@ def ingest_file(conn, path, force=False):
                             )
                         elif b.get("type") == "text":
                             tlen += len(b.get("text") or "")
+                owner("turns", "uuid", r.get("uuid"))
                 conn.execute(
                     "INSERT OR REPLACE INTO turns"
                     "(uuid,session_id,ts,model,effort,request_id,input_tokens,cache_read,"
@@ -303,6 +314,7 @@ def ingest_file(conn, path, force=False):
                     for b in c:
                         if isinstance(b, dict) and b.get("type") == "tool_result":
                             is_tool_result = True
+                            owner("tool_calls", "tool_use_id", b.get("tool_use_id"))
                             conn.execute(
                                 "UPDATE tool_calls SET is_error=?, result_len=?, answered=1"
                                 " WHERE tool_use_id=?",
@@ -312,6 +324,7 @@ def ingest_file(conn, path, force=False):
                 if not is_tool_result:
                     origin = r.get("origin") or {}
                     if origin.get("kind") == "human" or r.get("promptSource"):
+                        owner("prompts", "uuid", r.get("uuid"))
                         conn.execute(
                             "INSERT OR REPLACE INTO prompts(uuid,session_id,ts,source,text,agent_id)"
                             " VALUES(?,?,?,?,?,?)",
@@ -353,6 +366,9 @@ def ingest_file(conn, path, force=False):
 
         end_offset = f.tell()
 
+    # 종료 표지(cost-state)처럼 sessionId 없는 줄만 늘어도 종료 사유가 바뀔 수 있어, 이 파일을 쓰는 세션도 표시
+    conn.execute("UPDATE sessions SET updated_at=NULL WHERE file=?", (str(path),))
+    conn.executemany("UPDATE sessions SET updated_at=NULL WHERE session_id=?", [(x,) for x in dirty])
     conn.execute(
         "INSERT INTO ingest_state(file,size,mtime,offset,lines,ingested_at) VALUES(?,?,?,?,?,?)"
         " ON CONFLICT(file) DO UPDATE SET size=excluded.size, mtime=excluded.mtime,"
@@ -391,9 +407,34 @@ def _clean_exit_record(sid, conn) -> bool:
     return False
 
 
-def rollup(conn):
-    """세션 요약을 다시 계산한다. 종료 사유는 기록에서 추정한다."""
-    sids = [r[0] for r in conn.execute("SELECT session_id FROM sessions").fetchall()]
+ROLLUP_VERSION = 1   # 집계 규칙(rollup·_clean_exit_record)을 바꾸면 올린다 → 다음 실행이 전체를 한 번 다시 집계 (PRAGMA user_version)
+
+
+def _rollup_targets(conn, full):
+    """다시 집계할 세션 — 표시된 세션(updated_at 비어 있음) + 기록 파일이 사라져 종료 판정이 바뀌는 세션 · 규칙 판이 다르면 전체."""
+    if full or conn.execute("PRAGMA user_version").fetchone()[0] != ROLLUP_VERSION:
+        return [r[0] for r in conn.execute("SELECT session_id FROM sessions")]
+    sids = [r[0] for r in conn.execute("SELECT session_id FROM sessions WHERE updated_at IS NULL")]
+    sids += [r[0] for r in conn.execute("SELECT session_id, file FROM sessions WHERE updated_at IS NOT NULL AND end_reason='사용자종료(도구중)'")
+             if not (r[1] and os.path.exists(r[1]))]
+    return sids
+
+
+def rollup(conn, full=False):
+    """바뀐 세션의 요약만 다시 계산한다 (12-17 d117a882 · 종전 = 매번 전체 세션 × 조회 8번). 종료 사유는 기록에서 추정한다."""
+    if not conn.in_transaction:
+        conn.execute("BEGIN IMMEDIATE")   # 집계하는 사이 다른 적재가 새 줄을 넣고 표시한 것을 지우지 않게, 읽기부터 저장까지 한 잠금
+    try:
+        n = _rollup(conn, _rollup_targets(conn, full))
+        conn.execute("PRAGMA user_version=%d" % ROLLUP_VERSION)
+        conn.commit()
+        return n
+    except BaseException:
+        conn.rollback()
+        raise
+
+
+def _rollup(conn, sids):
     for sid in sids:
         # 세션 요약은 메인 에이전트 턴만 센다. 서브에이전트는 제 컨텍스트를 따로 쓴다.
         agg = conn.execute(
@@ -461,7 +502,7 @@ def rollup(conn):
              datetime.now(timezone.utc).isoformat(timespec="seconds"),
              sub["n"] or 0, sub["na"] or 0, sub["out"] or 0, sid),
         )
-    conn.commit()
+    return len(sids)
 
 
 def cmd_ingest(args):
@@ -479,7 +520,7 @@ def cmd_ingest(args):
         if n:
             touched += 1
             total += n
-    rollup(conn)
+    rollup(conn, full=args.force)
     size_mb = DB_PATH.stat().st_size / 1024 / 1024
     ns = conn.execute("SELECT COUNT(*) FROM sessions").fetchone()[0]
     nt = conn.execute("SELECT COUNT(*) FROM turns").fetchone()[0]
@@ -549,14 +590,23 @@ def question_latency(conn, days: float = 7.0, max_len: int = 60, now=None) -> di
         fa = win[0][0] if win else None
         ft = next((t for t, tl in win if tl > 0), None)
         tb = win[-1][0] if win else None
-        # 실제 대기 중 여부: 질문 전 마지막 regression-gate/wait 백그라운드 시작 뒤, 다음 task-notification 이 질문 뒤에 왔나
-        starts = [_utc(r["ts"]) for r in conn.execute(
-            "SELECT ts FROM tool_calls WHERE session_id=? AND tool_name='Bash' AND input_brief LIKE '%run_in_background%' "
-            "AND (input_brief LIKE '%regression-gate%' OR input_brief LIKE '%ai-collab-report.py wait%')", (sid,))]
-        last_start = max((s for s in starts if s and s < t0), default=None)
-        notes = [_utc(r["ts"]) for r in conn.execute(
-            "SELECT ts FROM prompts WHERE session_id=? AND text LIKE '<task-notification>%'", (sid,))]
-        waiting = bool(last_start and not any(n and last_start < n <= t0 for n in notes))
+        # 실제 대기 중 여부 (판정 5ec74d3b M02-07): 질문 전에 시작한 게이트/대기 작업마다 «그 작업의» 완료 알림을 tool_use_id 로 연결 —
+        #   다른 작업의 알림이 먼저 와도 끝난 것으로 보지 않음 · 번호 없는 옛 알림만 종전처럼 시각 순서로 추정 ·
+        #   알림이 끝내 없는 작업은 마지막 시작일 때만 대기로 봄 (세션 종료로 사라진 옛 작업이 영원히 대기로 남지 않게)
+        starts = [(t, r["tool_use_id"] if "tool_use_id" in r.keys() else None) for r in conn.execute(
+            "SELECT * FROM tool_calls WHERE session_id=? AND tool_name='Bash' AND input_brief LIKE '%run_in_background%' "
+            "AND (input_brief LIKE '%regression-gate%' OR input_brief LIKE '%gate-isolated.py%' OR input_brief LIKE '%ai-collab-report.py wait%')", (sid,))
+            for t in [_utc(r["ts"])] if t and t < t0]
+        last_start = max((t for t, _u in starts), default=None)
+        ended, unnamed = {}, []
+        for r in conn.execute("SELECT ts, text FROM prompts WHERE session_id=? AND text LIKE '<task-notification>%'", (sid,)):
+            t, m = _utc(r["ts"]), re.search(r"<tool-use-id>([^<]+)</tool-use-id>", r["text"] or "")
+            if t and m:
+                ended[m.group(1)] = min(t, ended.get(m.group(1), t))
+            elif t:
+                unnamed.append(t)
+        waiting = any((ended[u] > t0) if u in ended else (t == last_start and not any(t < n <= t0 for n in unnamed))
+                      for t, u in starts)
         rows.append({"session": sid[:8], "ts": t0.isoformat(timespec="seconds"), "text": text,
                      "first_any": round((fa - t0).total_seconds(), 1) if fa else None,
                      "first_text": round((ft - t0).total_seconds(), 1) if ft else None,

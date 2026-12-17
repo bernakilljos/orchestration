@@ -44,10 +44,7 @@ rem === 2. Windows Task Scheduler 등록 (4시간 간격) ===
 echo [+] Registering Task Scheduler (every 4 hours)...
 set "TASK_NAME=OrchestrationAutoDev"
 
-rem 기존 등록 삭제 (idempotent)
-schtasks /delete /tn "%TASK_NAME%" /f >nul 2>&1
-
-rem 새로 등록 — 4시간 간격, 무기한 반복
+rem /create /f replaces an existing task. Do not delete first: a failed create would lose the old task.
 schtasks /create /tn "%TASK_NAME%" /tr "\"%WRAPPER_DST%\"" /sc HOURLY /mo 4 /st 00:07 /f >nul 2>&1
 if errorlevel 1 (
   echo       [WARN] Task Scheduler registration failed
@@ -67,12 +64,12 @@ rem === 4. SessionStart hook 등록 (CronCreate 자동 등록) ===
 echo [+] Creating session-start auto-dev hook...
 set "HOOK_FILE=%TARGET%\.claude\hooks\auto-dev-session-cron.sh"
 (
-echo #!/usr/bin/env bash
+echo #^^!/usr/bin/env bash
 echo # auto-dev-session-cron.sh — SessionStart 시 CronCreate 자동 등록 reminder
 echo # Sub-project guard
 echo [ -d "${CLAUDE_PROJECT_DIR:-$PWD}/plugins" ] ^|^| exit 0
 echo.
-echo PROJECT_DIR="$(cd "$(dirname "$0")/.." ^&^& pwd)"
+echo PROJECT_DIR="$(cd "$(dirname "$0"^)/.." && pwd)"
 echo FLAG="$PROJECT_DIR/auto-dev-enabled"
 echo.
 echo if [ -f "$FLAG" ]; then

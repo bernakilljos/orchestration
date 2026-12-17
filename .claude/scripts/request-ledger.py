@@ -1956,22 +1956,33 @@ def dispatch_running(events: list | None = None, now: float | None = None) -> di
     return out
 
 
+_REVIEW_TS_MEMO: dict | None = None      # dispatch_review_wait 한 번 도는 동안만 켜지는 공유 답 (밖에서는 None = 매번 새로 확인)
+
+
 def _review_commit_ts(rid: str, key: str = "") -> float:
     """요청 검토 파일(.ai-collab/reviews/<rid>.md)의 마지막 커밋 시각 (epoch) · key 가 있으면 그 후보 판정 식별자(key 앞 8자)가
     들어간 줄이 바뀐 마지막 커밋 (다른 후보 판정이 와도 이 후보 판정 대기는 유지 · 331d576a-1) · 모름 = 0."""
     import subprocess
+    memo = _REVIEW_TS_MEMO
     # 12-15 병목 5 실측: 후보마다 검토 파일 전 이력(311 커밋)을 -G 로 diff 검색 → 1.15초/후보 · Stop 마다 반복.
     #   결과는 «그 파일 이력» 에만 의존 → (저장소·요청·key) 별로 계산한 HEAD 를 기억하고, HEAD 가 같으면 재사용 ·
     #   기억한 HEAD 가 지금 HEAD 의 조상이면 그 뒤 커밋 범위만 검색해 max · 그 밖(리셋·다른 브랜치·캐시 손상)은 전체 검색.
     #   git 실패 = -1 (캐시로 대신하지 않음) · 캐시 파일 쓰기 실패 = 다음에 다시 계산할 뿐.
-    def _git(*a):
-        return subprocess.run(["git", "-C", str(ROOT), *a], capture_output=True, text=True, timeout=15)
+    # 12-17 실측: 커밋 직후 첫 Stop 이 후보 15개마다 HEAD·조상 확인을 반복해 git 45회 (Stop 경로 7.4~8.6초 · 재조회 3.5~4.2초) →
+    #   dispatch_review_wait 한 번 안에서는 같은 질문을 한 번만 · 단독 호출은 종전 그대로.
+    def _git(*a, share=False):
+        if share and memo is not None and a in memo:
+            return memo[a]
+        res = subprocess.run(["git", "-C", str(ROOT), *a], capture_output=True, text=True, timeout=15)
+        if share and memo is not None:
+            memo[a] = res
+        return res
     try:
         k = re.escape(key[:8])
         v = r"(changes_requested|partial|accepted|approved|rejected|부분 인정|보완 요청)"
         g = ["-G", rf"{k}.*{v}|{v}.*{k}"] if key else []   # 65deb937-1: 단순 언급 X · 그 key 가 든 판정 줄만
         path = f".ai-collab/reviews/{rid}.md"
-        h = _git("rev-parse", "--verify", "-q", "HEAD")
+        h = _git("rev-parse", "--verify", "-q", "HEAD", share=True)
         if h.returncode != 0 or not h.stdout.strip():
             return -1.0
         head = h.stdout.strip()
@@ -1982,9 +1993,14 @@ def _review_commit_ts(rid: str, key: str = "") -> float:
             return float(ent["ts"])
         rng, base_ts = [], 0.0
         if ent and isinstance(ent.get("ts"), (int, float)) and re.fullmatch(r"[0-9a-f]{40,64}", str(ent.get("head") or "")):
-            if _git("merge-base", "--is-ancestor", ent["head"], head).returncode == 0:
+            if _git("merge-base", "--is-ancestor", ent["head"], head, share=True).returncode == 0:
                 rng, base_ts = [f"{ent['head']}..{head}"], float(ent["ts"])
-        r = _git("log", "-1", "--format=%ct", *g, *rng, "--", path)
+        r = None
+        if rng and memo is not None:                        # 그 사이 검토 파일이 안 바뀌었으면 후보별 내용 검색이 필요 없다
+            t = _git("log", "-1", "--format=%ct", *rng, "--", path, share=True)
+            r = t if t.returncode == 0 and not t.stdout.strip() else None
+        if r is None:
+            r = _git("log", "-1", "--format=%ct", *g, *rng, "--", path)
         if r.returncode != 0:
             return -1.0                                     # 조회 실패 = UNKNOWN (판정 대기로 숨기지 않음)
         ts = max(base_ts, float(r.stdout.strip() or 0))
@@ -2024,6 +2040,15 @@ REVIEW_UNKNOWN: set = set()      # 마지막 dispatch_review_wait 에서 검토 
 
 
 def dispatch_review_wait(events: list | None = None) -> set:
+    global _REVIEW_TS_MEMO
+    before, _REVIEW_TS_MEMO = _REVIEW_TS_MEMO, {}
+    try:
+        return _dispatch_review_wait(events)
+    finally:
+        _REVIEW_TS_MEMO = before
+
+
+def _dispatch_review_wait(events: list | None = None) -> set:
     """판정 대기 = 마지막 배정 신호가 end done 이고 그 시각이 그 요청 검토 파일 마지막 커밋보다 뒤 (새 판정이 오면 다시 후보).
     4de34d67·a79db046: 끝난 일을 다시 안내해 같은 작업을 되풀이하던 것 (0faec 완료 직후 재안내 실측)."""
     last: dict = {}
@@ -2468,6 +2493,33 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
             "승인·보안·회귀 기준은 그대로")
 
 
+def _with_slow_trace(fn, sec: float = 8.0):
+    """Stop 검사가 제한(10초)에 걸리기 직전의 실행 위치를 .claude/logs/stop-gate-slow.log 에 남긴다 (판정 영향 없음).
+    12-17: 단독 1.7초인데 실제 Stop 에서만 초과 · 잠금·부하 재현 실패 → 다음 초과를 증거로. 기록이 없으면 파이썬 시작 전 지연."""
+    import threading
+    import traceback
+    main_id, began = threading.get_ident(), datetime.now(timezone.utc)
+
+    def dump():
+        try:
+            frame = sys._current_frames().get(main_id)
+            path = ROOT / ".claude" / "logs" / "stop-gate-slow.log"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            mode = "w" if path.exists() and path.stat().st_size > 200_000 else "a"
+            with open(path, mode, encoding="utf-8") as f:      # 지역 변수·입력 내용은 남기지 않는다 (위치만)
+                f.write(f"# 시작 {began.isoformat(timespec='seconds')} · {sec}초 초과 · pid {os.getpid()}\n"
+                        + "".join(traceback.format_stack(frame) if frame else ["(위치 확인 불가)\n"]) + "\n")
+        except Exception:  # noqa: BLE001 — 진단 실패가 검사를 바꾸지 않는다
+            pass
+    t = threading.Timer(sec, dump)
+    t.daemon = True
+    t.start()
+    try:
+        return fn()
+    finally:
+        t.cancel()
+
+
 def cmd_gate() -> int:
     """Stop hook용. exit 0 = all done · exit 2 = incomplete (block Stop)."""
     # 12-15 사용자 «실수 안 하게 hook 으로»: 고친 코드 파일을 쓰는 기존 계약 시험을 수정 뒤 안 돌렸으면 1회 차단 (반복 방지 공용)
@@ -2816,7 +2868,7 @@ def _dispatch(ap, args) -> int:
     if args.op == "status":
         return cmd_status()
     if args.op == "gate":
-        rc = cmd_gate()
+        rc = _with_slow_trace(cmd_gate)
         if rc == 0 and _PAUSE_NOTES:     # 12-15: 통과(exit 0) 때 stderr 는 화면에 안 보임 → «개발 중지/재개» 를 systemMessage 로 (Stop 은 막지 않음)
             print(json.dumps({"systemMessage": "\n".join(_PAUSE_NOTES)}, ensure_ascii=False))
         return rc

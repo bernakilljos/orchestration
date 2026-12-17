@@ -242,7 +242,8 @@ TRACE_SCHEMA = """CREATE TABLE IF NOT EXISTS trace_events (
   id INTEGER PRIMARY KEY AUTOINCREMENT, trace_id TEXT NOT NULL, ts REAL NOT NULL, kind TEXT NOT NULL,
   step TEXT, status TEXT, attempt INTEGER, duration_ms REAL, error TEXT, evidence TEXT, detail TEXT);
 CREATE INDEX IF NOT EXISTS ix_trace_events_tid ON trace_events(trace_id, ts);"""
-_STATUSES = {"start", "success", "fail", "retry", "fallback", "reuse", "blocked", "partial", "unknown", "info"}
+_STATUSES = {"start", "success", "fail", "retry", "fallback", "reuse", "blocked", "partial", "unknown", "info",
+             "blocked_permission", "pending_permission"}   # 12-17: provider 권한 거부·승인 대기 = 성공·일반 실패·자체 훅 차단과 분리
 
 
 def _root() -> Path:
@@ -326,6 +327,133 @@ def emit(kind: str, step: str = "", status: str = "info", trace_id: Optional[str
         return "jsonl"
     except Exception:  # noqa: BLE001
         return "none"
+
+
+# ── 권한 차단 관측 기록 (R375 URGENT-SCHEDULED-RESUME-PERMISSION-20261217) ─────────────────────
+# 요청 추적번호가 없어도 남는 append 기록 (emit 은 추적번호가 없으면 'none') · 새 DB·상주 프로세스 없음.
+# 기록만 한다 — 판정·재시도·권한 변경 없음. 도구 입력 원문은 저장하지 않고 지문(sha256 앞 16자)과 키 이름만.
+PERMISSION_LOG_REL = (".claude", "logs", "permission-blocks.jsonl")
+PERMISSION_SEEN_REL = (".claude", "state", "permission-blocks.d")
+PERMISSION_DEDUP_SEC = 24 * 3600.0     # 같은 사건 표식 유효 기간 (승인 요청 만료 24시간과 같은 값) · 지나면 새 사건으로 다시 알림
+PERMISSION_LOG_MAX_BYTES = 5 * 1024 * 1024
+_PERM_TRACE_STATUS = {"BLOCKED_PERMISSION": "blocked_permission", "PENDING_PERMISSION": "pending_permission",
+                      "BLOCKED_HOOK": "blocked"}
+
+
+def _fp(value) -> str:
+    import hashlib
+    try:
+        raw = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, sort_keys=True, default=str)
+    except Exception:  # noqa: BLE001
+        raw = repr(value)
+    return hashlib.sha256(raw.encode("utf-8", "replace")).hexdigest()[:16]
+
+
+def _short(text, n: int) -> str:
+    return (_mask(str(text)) or "")[:n] if text else ""
+
+
+def permission_record(payload: dict, cls: dict, now: Optional[float] = None) -> Dict[str, Any]:
+    """훅 입력 + 분류(failure_circuit.classify_permission 또는 같은 모양) → 저장할 한 줄 (가림·지문 적용 · 파일 X).
+    같은 사건 키 = 세션·계층·도구·사유 분류·사유 이름·입력 지문 (시각·tool_use_id 는 키에 넣지 않아 반복 시도가 한 사건으로 묶인다)."""
+    t = time.time() if now is None else float(now)
+    ti = payload.get("tool_input")
+    sid = str(payload.get("session_id") or "")[:64]
+    tool = str(payload.get("tool_name") or "")[:80]
+    label = _short(cls.get("reason_label"), 120)
+    reason = payload.get("reason")
+    rec = {
+        "at": round(t, 3),
+        "at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t)),
+        "at_local": time.strftime("%Y-%m-%dT%H:%M:%S%z", time.localtime(t)),
+        "event": str(cls.get("event") or "")[:40],
+        "layer": str(cls.get("layer") or "unknown")[:40],
+        "status": cls.get("status") or "UNKNOWN",
+        "tool": tool,
+        "tool_use_id": str(payload.get("tool_use_id") or "")[:64] or None,
+        "permission_mode": str(payload.get("permission_mode") or "")[:24] or None,
+        "session": sid or None,
+        "prompt_id": str(payload.get("prompt_id") or "")[:64] or None,
+        "reason_category": str(cls.get("reason_category") or "unknown")[:40],
+        "reason_label": label or None,
+        "reason_fp": _fp(reason) if isinstance(reason, str) and reason else None,
+        "input_fp": _fp(ti) if ti not in (None, "", {}) else None,
+        "input_keys": sorted(str(k)[:40] for k in ti)[:12] if isinstance(ti, dict) else None,
+        "what": _short(ti.get("description"), 80) if isinstance(ti, dict) else "",
+    }
+    if rec["event"] == "Notification":
+        rec["what"] = _short(payload.get("message"), 80)
+    rec["key"] = _fp("|".join([sid, rec["layer"], tool, rec["reason_category"], label, rec["input_fp"] or ""]))
+    return rec
+
+
+def record_permission_event(rec: Dict[str, Any], root: Optional[Path] = None, mark: bool = True) -> Dict[str, Any]:
+    """한 줄 append + 같은 사건 표식 → {stored, first, key, error}.
+    first = True(이 사건의 첫 기록 → 호출자가 1회 표시) · False(반복 · 표시 생략) · None(표식을 못 써 알 수 없음).
+    저장 실패도 예외 없이 돌려준다 (호출자가 다른 통로에 남김) · 요청 추적번호가 있으면 trace_events 에도 연결."""
+    base = Path(root) if root else _root()
+    res: Dict[str, Any] = {"stored": False, "first": None, "key": rec.get("key"), "error": None}
+    try:
+        p = base.joinpath(*PERMISSION_LOG_REL)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        if p.exists() and p.stat().st_size > PERMISSION_LOG_MAX_BYTES:
+            _os.replace(str(p), str(p) + ".1")
+        with open(p, "a", encoding="utf-8") as f:
+            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        res["stored"] = True
+    except Exception as e:  # noqa: BLE001
+        res["error"] = f"기록 실패 {type(e).__name__}"
+    try:
+        if not mark:                       # 표시가 필요 없는 기록(자체 훅 차단 — 차단 사유가 이미 모델에 전달됨)은 표식을 만들지 않음
+            raise StopIteration
+        d = base.joinpath(*PERMISSION_SEEN_REL)
+        d.mkdir(parents=True, exist_ok=True)
+        m = d / (str(rec.get("key") or "nokey") + ".json")
+        try:
+            fd = _os.open(str(m), _os.O_CREAT | _os.O_EXCL | _os.O_WRONLY)   # 원자적 «처음인가» 판정 (잠금 없이)
+            with _os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(json.dumps({"first_at": rec.get("at"), "layer": rec.get("layer"), "tool": rec.get("tool")}))
+            res["first"] = True
+        except FileExistsError:
+            age = time.time() - m.stat().st_mtime
+            if age > PERMISSION_DEDUP_SEC:
+                _os.utime(str(m), None)
+                res["first"] = True
+            else:
+                res["first"] = False
+    except StopIteration:
+        pass
+    except Exception as e:  # noqa: BLE001
+        res["error"] = (res["error"] + " · " if res["error"] else "") + f"표식 실패 {type(e).__name__}"
+    try:
+        emit("permission", step=rec.get("tool") or rec.get("event") or "", status=_PERM_TRACE_STATUS.get(rec.get("status"), "unknown"),
+             evidence=rec.get("tool_use_id"), error=rec.get("reason_label") or rec.get("reason_category"),
+             detail={k: rec.get(k) for k in ("layer", "event", "reason_category", "input_fp", "key", "permission_mode")})
+    except Exception:  # noqa: BLE001
+        pass
+    return res
+
+
+def permission_incidents(root: Optional[Path] = None, since: float = 0.0) -> list:
+    """기록을 사건(key)별로 묶음 → [{key, layer, status, tool, reason_category, reason_label, count, first_at, last_at}] (읽기 전용)."""
+    base = Path(root) if root else _root()
+    out: Dict[str, Dict[str, Any]] = {}
+    try:
+        with open(base.joinpath(*PERMISSION_LOG_REL), encoding="utf-8") as f:
+            for ln in f:
+                try:
+                    r = json.loads(ln)
+                except Exception:  # noqa: BLE001
+                    continue
+                if not isinstance(r, dict) or float(r.get("at") or 0) < since:
+                    continue
+                e = out.setdefault(str(r.get("key")), {**{k: r.get(k) for k in ("key", "layer", "status", "tool", "reason_category",
+                                                                              "reason_label")}, "count": 0, "first_at": r.get("at")})
+                e["count"] += 1
+                e["last_at"] = r.get("at")
+    except OSError:
+        return []
+    return list(out.values())
 
 
 def _resolve(ref: str) -> str:

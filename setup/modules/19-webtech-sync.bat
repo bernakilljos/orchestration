@@ -5,6 +5,12 @@ REM 목적: 주 1회(일요일 05:00) 최신 기술 버전 자동 fetch
 
 setlocal enabledelayedexpansion
 
+REM NO-SCHTASKS killswitch
+if exist "%USERPROFILE%\.claude\NO-SCHTASKS" (
+  echo [19-webtech-sync] NO-SCHTASKS present -- skip
+  exit /b 0
+)
+
 echo [19-webtech-sync] Task Scheduler 작업 등록 중...
 
 REM Python 경로 동적 검색
@@ -29,13 +35,9 @@ schtasks /create /tn "Orca_WebTechSync" ^
   /f /ru SYSTEM 2>nul
 
 if errorlevel 1 (
-  REM 작업 이미 있으면 업데이트
-  echo [19-webtech-sync] 기존 Task 업데이트...
-  schtasks /delete /tn "Orca_WebTechSync" /f 2>nul
-  schtasks /create /tn "Orca_WebTechSync" ^
-    /tr "\"%PYTHON_PATH%\" \"%SCRIPT_PATH%\"" ^
-    /sc weekly /d SUN /st 05:00 ^
-    /f /ru SYSTEM
+  REM /create /f already replaces an existing task. Keep the old task on failure.
+  echo [19-webtech-sync] schtasks register FAILED - existing task kept
+  exit /b 1
 )
 
 echo [19-webtech-sync] ✓ Task 등록 완료 (일요일 05:00 실행)

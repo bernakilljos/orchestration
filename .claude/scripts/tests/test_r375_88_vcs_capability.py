@@ -455,3 +455,50 @@ def test_6f0a_found_provider_keeps_unobserved_scope(tmp_path, monkeypatch):
     _deny_marker(monkeypatch, tmp_path, marks=(".svn",))
     d = vc.detect(tmp_path / "repo")
     assert d["kind"] == "git" and d["unobserved"] and any("일부 미관측" in r for r in d["reasons"])
+
+
+# ── 30798f94 F1·F2 (12-17): 끊긴 update 의 작업본 · SVN 안의 실행 기록 폴더 ──
+@pytest.mark.skipif(not HAS_SVN, reason="svn 없음")
+def test_svn_interrupted_update_is_not_a_complete_revision(tmp_path, monkeypatch):
+    """F1: 전송이 끊긴 작업본은 r1 «번호» 만 있고 파일이 없다 → 완전한 판의 증거로 남기지 않는다 · 로컬 변경 목록은 그대로 안다."""
+    wc = tmp_path / "wc"
+    _svn(tmp_path, wc)
+    sv = ["svn", "--non-interactive", "-q"]
+    (wc / "a.txt").write_text("1", encoding="utf-8")
+    subprocess.run([*sv, "add", str(wc / "a.txt")], check=True)
+    subprocess.run([*sv, "commit", "-m", "x", str(wc)], check=True)
+    subprocess.run([*sv, "update", str(wc)], check=True)
+    (wc / "a.txt").write_text("내 수정", encoding="utf-8")
+    det = vc.detect(wc)
+    assert vc.wc_identity(det, "svn")["complete"] is True and "wc_complete" not in vc.changes(wc)
+    # 끊긴 update 가 남기는 것과 같은 표시: 작업본 DB 의 루트 상태 = incomplete (실제 전송 끊김 재현은 a56dc4a2_svn_loopback 증거 P4)
+    import sqlite3
+    c = sqlite3.connect(str(wc / ".svn" / "wc.db"))
+    c.execute("UPDATE nodes SET presence='incomplete' WHERE local_relpath='' AND op_depth=0")
+    c.commit()
+    c.close()
+    ident, r = vc.wc_identity(det, "svn"), vc.changes(wc)
+    assert ident["revision"] == "1" and ident["complete"] is False
+    assert r["known"] and r["complete"] and r["files"] == ["a.txt"]          # 로컬 변경 목록은 맞다
+    assert r["wc_complete"] is False and any("미완성" in x for x in r["reasons"])
+    subprocess.run([*sv, "update", str(wc)], check=True)                     # 이어받으면 정상으로
+    assert vc.wc_identity(det, "svn")["complete"] is True and "wc_complete" not in vc.changes(wc)
+    monkeypatch.setattr(vc, "_svn_incomplete", lambda *a: None)              # 조회 실패 = 모름 (완전으로 보지 않음)
+    assert vc.wc_identity(det, "svn")["complete"] is None
+
+
+@pytest.mark.skipif(not HAS_SVN, reason="svn 없음")
+def test_svn_unversioned_runtime_folder_is_not_a_change(tmp_path):
+    """F2: svn 이 «.claude/state» 폴더 자체를 새 항목으로 줄 때도 실행 기록은 변경이 아니다 · 이름이 비슷한 사용자 폴더는 그대로 변경."""
+    wc = tmp_path / "wc"
+    _svn(tmp_path, wc)
+    (wc / ".claude" / "commands").mkdir(parents=True)
+    subprocess.run(["svn", "add", "-q", "--non-interactive", str(wc / ".claude")], check=True)
+    for d in ("state", "logs", "backups", "context-cache", "state2", "statement"):
+        (wc / ".claude" / d / "sub").mkdir(parents=True)
+        (wc / ".claude" / d / "sub" / "f.json").write_text("{}", encoding="utf-8")
+    (wc / "state").mkdir()
+    (wc / "state" / "mine.py").write_text("1", encoding="utf-8")
+    files = vc.changes(wc)["files"]
+    assert {".claude/state2/sub/f.json", ".claude/statement/sub/f.json", "state/mine.py"} <= set(files)
+    assert not [f for f in files if f.startswith(vc.RUNTIME_DIRS)]

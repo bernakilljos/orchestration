@@ -6,6 +6,7 @@
       각 훅의 로직은 그대로 두고 모듈로 옮겨 in-process 로 실행한다.
 
 사용: python tool-dispatch.py pre|post [--debug-per-hook]   (stdin = Claude Code 훅 페이로드 JSON)
+      python tool-dispatch.py observe   (PermissionDenied 등 권한 차단 관측 전용 · 출력 없음 · 항상 exit 0)
 
 구조: .claude/hooks/tool/<훅이름_언더스코어>.py 가 훅 1개씩 (run(ctx) -> Result | Spawn | None).
       공용 도구는 .claude/hooks/prompt/_common.py 하나만 쓴다 (prompt-dispatch.py 와 공유).
@@ -739,9 +740,144 @@ def _stop_main(event: str) -> int:
     return rc
 
 
+# ── 권한 차단 관측 (R375 URGENT-SCHEDULED-RESUME-PERMISSION-20261217) ─────────────────────────
+# observe = PermissionDenied·PermissionRequest·Notification(permission_prompt) 입력을 기록만 한다.
+#   불변: 표준 출력 없음(= retry·allow·deny·decision 을 절대 내지 않음) · 종료 코드 항상 0 · 내부 상한 안에 못 끝내면 버리고 0.
+#   거부된 작업을 다시 실행하거나 권한 설정을 바꾸는 코드는 여기 두지 않는다.
+OBSERVE_BUDGET_SEC = 2.0   # 내부 상한 (settings 등록 timeout 10초 = 기존 PostToolUseFailure 훅과 같은 값 안)
+_OBSERVE_LAYER_KO = {"provider_classifier": "provider 분류기", "self_hook": "자체 훅", "permission_prompt": "승인 창",
+                     "unknown": "계층 미확인"}
+
+
+def _observe_root() -> str:
+    return os.environ.get("CLAUDE_PROJECT_DIR") or ROOT
+
+
+def _observe_lib(name: str):
+    """scripts/lib 모듈을 파일로 로드 (코드는 이 kit · 기록 위치는 _observe_root)."""
+    spec = importlib.util.spec_from_file_location("_observe_" + name, os.path.join(ROOT, ".claude", "scripts", "lib", name + ".py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _observe_notify(root: str, line: str) -> str:
+    """이어서 할 일 정본 writer(auto-save-next-actions.py manual-add)에 한 줄 — 창 없이 분리 실행 · 기다리지 않음.
+    반환 = 'queued' | 'no-writer' | 'spawn-fail:<종류>' (실제 사용자 수신은 별개)."""
+    import subprocess
+
+    script = os.path.join(root, ".claude", "scripts", "auto-save-next-actions.py")
+    if not os.path.isfile(script):
+        return "no-writer"
+    try:
+        from _common import child_creationflags
+        kw = {"creationflags": child_creationflags()} if os.name == "nt" else {"start_new_session": True}
+        subprocess.Popen([sys.executable, "-X", "utf8", script, "manual-add", line], stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=root, close_fds=True,
+                         env={**os.environ, "CLAUDE_PROJECT_DIR": root}, **kw)
+        return "queued"
+    except Exception as e:  # noqa: BLE001
+        return f"spawn-fail:{type(e).__name__}"
+
+
+def _observe_line(rec: dict) -> str:
+    why = rec.get("reason_label") or rec.get("reason_category") or "unknown"
+    what = f" «{rec['what']}»" if rec.get("what") else ""
+    return (f"[{time.strftime('%H:%M')}] 권한 차단 {rec.get('status')} · {_OBSERVE_LAYER_KO.get(rec.get('layer'), rec.get('layer'))} · {why}: "
+            f"{rec.get('tool') or '?'}{what} (tool_use_id {rec.get('tool_use_id') or '없음'} · 사건 {rec.get('key')}) — "
+            "같은 작업 재시도·다른 경로 실행 금지 · 정상 승인 확인 뒤에만 재개 · 이 작업에 묶이지 않은 일은 계속 · "
+            "기록 .claude/logs/permission-blocks.jsonl")
+
+
+def _observe_work(raw_bytes: bytes, box: dict) -> None:
+    """입력 1건 → 분류·기록·(첫 provider 거부만) 한 줄 표시. box 에 결과만 담는다 (출력 X)."""
+    root = _observe_root()
+    try:
+        payload = json.loads(raw_bytes.decode("utf-8", "replace") or "null")
+    except Exception:  # noqa: BLE001
+        payload = None
+    fc = _observe_lib("failure_circuit")
+    tr = _observe_lib("trace")
+    if not isinstance(payload, dict):
+        # 깨진 입력 = 무슨 사건인지 모름 → 성공으로 두지 않고 UNKNOWN 한 줄 (원문은 저장하지 않고 길이·지문만)
+        cls = {"event": "", "layer": fc.LAYER_UNKNOWN, "status": "UNKNOWN", "reason_category": "unparsed_input", "reason_label": ""}
+        rec = tr.permission_record({"tool_input": {"bytes": len(raw_bytes), "fp": tr._fp(raw_bytes.decode("utf-8", "replace"))}}, cls)
+        rec["input_keys"] = None
+        box["rec"], box["res"] = rec, tr.record_permission_event(rec, root, mark=False)
+        return
+    cls = fc.classify_permission(payload)
+    if not cls.get("status"):
+        box["skip"] = cls.get("event") or "?"
+        return
+    rec = tr.permission_record(payload, cls)
+    res = tr.record_permission_event(rec, root)
+    box["rec"], box["res"] = rec, res
+    if res.get("first") and rec["status"] == fc.BLOCKED_PERMISSION:
+        box["notify"] = _observe_notify(root, _observe_line(rec))
+
+
+def _observe_main() -> int:
+    """관측 전용 진입점 — 어떤 경우에도 0 · 표준 출력 없음."""
+    t0 = time.perf_counter()
+    box: dict = {}
+
+    def _run():
+        try:
+            _observe_work(sys.stdin.buffer.read(), box)
+        except BaseException as e:  # noqa: BLE001
+            box["err"] = f"{type(e).__name__}: {e}"[:200]
+
+    th = threading.Thread(target=_run, daemon=True)
+    th.start()
+    th.join(OBSERVE_BUDGET_SEC)
+    timed_out = th.is_alive()
+    try:
+        from _common import ts_iso_tz, write_dispatch_log
+        rec, res = box.get("rec") or {}, box.get("res") or {}
+        if timed_out:
+            tail = f"TIMEOUT {OBSERVE_BUDGET_SEC:.1f}s (기록 미확인 · 원래 동작 그대로)"
+        elif "err" in box:
+            tail = "ERROR " + box["err"]
+        elif "skip" in box:
+            tail = f"skip event={box['skip']}"
+        else:
+            tail = (f"{rec.get('status')} layer={rec.get('layer')} tool={rec.get('tool')} cat={rec.get('reason_category')} key={rec.get('key')} "
+                    f"stored={res.get('stored')} first={res.get('first')} notify={box.get('notify')} err={res.get('error')}")
+        write_dispatch_log(os.path.join(_observe_root(), ".claude", "logs", "tool-dispatch.log"),
+                           [f"[{ts_iso_tz()}] observe total={(time.perf_counter() - t0) * 1000:.0f}ms {tail}"])
+        if not timed_out and (box.get("res") or {}).get("stored") is False:
+            sys.stderr.write("[관측] 권한 차단 기록 저장 실패 — tool-dispatch.log 에만 남김 (판정은 바뀌지 않음)\n")
+    except BaseException:  # noqa: BLE001 — 관측 실패가 원래 동작에 영향을 주지 않게
+        pass
+    if timed_out:
+        try:
+            sys.stderr.flush()
+        except Exception:  # noqa: BLE001
+            pass
+        os._exit(0)
+    return 0
+
+
+def _observe_self_block(raw: str, tname: str, names: list) -> None:
+    """자체 PreToolUse 훅 차단(rc 2)을 같은 기록에 계층 self_hook 으로 남김 (provider 거부와 구분 · 표시는 하지 않음 — 차단 사유가 이미 전달됨)."""
+    try:
+        payload = json.loads(raw or "{}")
+        payload = payload if isinstance(payload, dict) else {}
+        payload.setdefault("tool_name", tname)
+        fc = _observe_lib("failure_circuit")
+        tr = _observe_lib("trace")
+        cls = {"event": "PreToolUse", "layer": fc.LAYER_SELF_HOOK, "status": fc.BLOCKED_HOOK,
+               "reason_category": "+".join(names)[:40] or "unknown", "reason_label": ""}
+        tr.record_permission_event(tr.permission_record(payload, cls), _observe_root(), mark=False)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def main(argv) -> int:
     if argv and argv[0] in ("stop", "stop-async"):
         return _stop_main(argv[0])
+    if argv and argv[0] == "observe":
+        return _observe_main()
     if not argv or argv[0] not in TABLE:
         sys.stderr.write("usage: tool-dispatch.py pre|post|sub [--debug-per-hook]\n")
         return 0
@@ -860,6 +996,8 @@ def main(argv) -> int:
                        error="; ".join(problems)[:300] if problems else None)
         except Exception:  # noqa: BLE001
             pass
+    if event == "pre" and rc == 2 and not debug:
+        _observe_self_block(raw, tname, [n for n, r in results if r is not None and r.rc == 2])
 
     if any(t.is_alive() for t in threading.enumerate() if t is not threading.current_thread()):
         sys.stdout.flush()

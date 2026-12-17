@@ -35,8 +35,7 @@ if not exist "%WRAPPER_BAT%" (
     exit /b 1
 )
 
-rem 기존 작업 있으면 삭제 (idempotent)
-schtasks /Delete /TN "%TASK_NAME%" /F >nul 2>&1
+rem /Create /F replaces an existing task. Do not delete first: a failed create would lose the old task.
 
 rem 1분 간격 등록 — wscript 로 .vbs 호출, .vbs 가 .bat 을 hidden(SW_HIDE) 실행
 rem python 위치는 wrapper.bat 가 매번 동적 검색 (하드코딩 X)

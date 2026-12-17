@@ -72,7 +72,20 @@ def _git(*args) -> str | None:
 _TAG = __import__("re").compile(r"</?[A-Za-z_][\w-]*(?:\s[^<>]*)?>")
 
 
+def _mask(text: str) -> str:
+    """화면으로 나가는 문구의 비밀값 가림 — 공통 정본 lib/redact.mask 재사용 (3fec6744) · 가림 도구를 못 부르면 원문 대신 보류 표시."""
+    try:
+        lib = str(Path(__file__).resolve().parent / "lib")
+        if lib not in sys.path:
+            sys.path.append(lib)
+        import redact
+        return redact.mask(text)
+    except Exception:
+        return "[표시 보류: 가림 도구 없음]" if text else ""
+
+
 def _short(text: str) -> str:
+    text = _mask(str(text or ""))                          # 자르기 전에 가림 (잘린 비밀값은 형식이 깨져 못 찾음)
     t = " ".join(_TAG.sub(" ", str(text or "")).split())   # 붙여넣기 표지 등 태그는 표시하지 않음
     return t if len(t) <= DESC_MAX else t[:DESC_MAX] + "…"
 
@@ -126,7 +139,7 @@ def _gate() -> dict:
         elif pid and d.get("tree"):
             # 2026-12-15 R375 d65df684: 실행 표시만 남고 프로세스 없음 + 그 트리 결과 없음 = 중단(취소·강제 종료) · 결과가 있으면 정상 종료 뒤 남은 표시
             tr = str(d.get("tree"))
-            if not (STATE / f"regression-gate.{tr[:12]}.json").exists():
+            if not _result_covers(STATE / f"regression-gate.{tr[:12]}.json", started):
                 stopped.append({"tree": tr[:12], "since": started})
     last = _read_json(STATE / "regression-gate.json", {}) or {}
     return {"running": running, "stopped": stopped,
@@ -136,6 +149,22 @@ def _gate() -> dict:
             "last_reason": _short(last.get("reason", "")),
             "last_at": last.get("tested_at") or last.get("at"),
             "runs": _gate_runs({r["tree"] for r in running})}
+
+
+def _result_covers(f: Path, started) -> bool:
+    """결과 파일이 «이번 시작» 의 것인가 — 같은 트리의 이전 결과가 남아 있어도 그 뒤 새 시작이 중단됐으면 False (d65df684 12-17 반례).
+    시각 = 게이트가 남긴 끝 시각 → 시험 시각 → (옛 기록) 파일 시각."""
+    if not f.exists():
+        return False
+    d = _read_json(f, {}) or {}
+    t = _epoch((d.get("gate_timing") or {}).get("finished_at")) or _epoch(d.get("tested_at")) or _epoch(d.get("at"))
+    if t is None:
+        try:
+            t = f.stat().st_mtime
+        except OSError:
+            return False
+    st = _epoch(started)
+    return st is None or t >= int(st)
 
 
 def _gate_runs(running: set, limit: int = 3) -> list[dict] | None:
@@ -161,30 +190,76 @@ def _gate_runs(running: set, limit: int = 3) -> list[dict] | None:
     out = list(seen.values())[-limit:][::-1]
     for r in out:
         f = STATE / f"regression-gate.{r['tree']}.json"
-        r["state"] = ("실행 중" if r["tree"] in running else _gate_kind(_read_json(f, {}) or {}) if f.exists() else "중단(결과 없음)")
+        r["state"] = ("실행 중" if r["tree"] in running else _gate_kind(_read_json(f, {}) or {}) if _result_covers(f, r["at"])
+                      else "중단(이전 결과만 있음)" if f.exists() else "중단(결과 없음)")
         r["restarted"] = r["starts"] > 1
     return out
 
 
-_TIMEOUT_RX = __import__("re").compile(r"시간\s*초과|TimeoutExpired|rc=-1")
-_RESOURCE_RX = __import__("re").compile(r"메모리\s*보류|자원|admission|예약|rc=-2|commit\s*여유")
+_RC_RX = __import__("re").compile(r"^시험 실행 오류 \(rc=(-?\d+)\)")
+_KIND = {"pass": "정상", "regression": "실패(신규 회귀)", "syntax_error": "실패(문법)", "perf_regression": "실패(성능)",
+         "preexisting": "기존 실패만", "incomplete_staging": "보류(동반 파일 누락)", "skip": "건너뜀"}
 
 
 def _gate_kind(last: dict) -> str:
-    """2026-12-15 R375 d65df684 «상태 구분 표시»: 기록된 결과(status·reason)만으로 정상·timeout·자원부족·실패·보류 구분 —
-    새로 수집하지 않음 · 재시작은 실행 시작 기록으로 _gate_runs 가 구분 · 결과 없음 = UNKNOWN."""
-    st, why = str(last.get("status") or ""), str(last.get("reason") or "")
+    """2026-12-15 R375 d65df684 «상태 구분 표시»: 기록된 결과만으로 정상·timeout·자원부족·실패·보류 구분 — 새로 수집하지 않음 ·
+    재시작은 실행 시작 기록으로 _gate_runs 가 구분 · 결과 없음 = UNKNOWN.
+    12-17 반례(실패 시험 이름에 admission·timeout 이 들어가면 자원부족·timeout 으로 표시): 사유 문장 속 낱말을 찾지 않는다.
+    ① 원인이 정해진 status 는 그대로 ② 보류·미검증은 게이트가 남긴 필드(full_only_failures·status_before_deadline_check) →
+    사유의 «앞머리»(게이트가 쓰는 고정 형식 · rc) ③ 그래도 모르면 사유 확인 필요로 표시 (추측 X)."""
+    st, why = str(last.get("status") or ""), str(last.get("reason") or "").strip()
     if not st:
         return UNK
-    if st == "pass":
-        return "정상"
-    if _TIMEOUT_RX.search(why):
+    if st in _KIND:
+        return _KIND[st]
+    if st not in ("blocked", "unverified"):
+        return st
+    if last.get("full_only_failures") or why.startswith("전체 실행에서만 실패"):
+        return "보류(전체 실행에서만 실패)"
+    rc = _RC_RX.match(why)
+    if last.get("status_before_deadline_check") or (rc and rc.group(1) == "-1") or why.startswith("시간 초과"):
         return "timeout"
-    if _RESOURCE_RX.search(why):
+    if (rc and rc.group(1) == "-2") or why.startswith("메모리 "):
         return "자원부족"
-    return {"regression": "실패(신규 회귀)", "syntax_error": "실패(문법)", "preexisting": "기존 실패만",
-            "blocked": "보류(전체 실행에서만 실패)", "incomplete_staging": "보류(동반 파일 누락)",
-            "unverified": "미검증", "skip": "건너뜀"}.get(st, st)
+    return "미검증" if st == "unverified" else "보류(사유 확인 필요)" if why else "보류(사유 미기록)"
+
+
+_KEY_RX = __import__("re").compile(r"(?<![0-9a-f])(?:[0-9a-f]{16}|[0-9a-f]{8})(?![0-9a-f])")
+_RID_RX = __import__("re").compile(r"(?<![A-Za-z0-9])R\d+(?!\d)")
+
+
+def _item_done(key: str, seen: dict, done: dict):
+    """항목 완료 기록 — 옛 12자리 키(150자 절단)는 그 키를 쓰는 항목이 하나뿐일 때만 인정 (협업 원장 _review_queue 와 같은 규칙 ·
+    둘 이상이면 어느 것의 완료인지 알 수 없음 · 판정 8f06b91e M02-04 와 같은 종류)."""
+    if done.get(key):
+        return done[key]
+    leg, rid = (seen.get(key) or {}).get("legacy"), (seen.get(key) or {}).get("rid")
+    if not leg or sum(1 for v in seen.values() if isinstance(v, dict) and v.get("legacy") == leg and v.get("rid") == rid) != 1:
+        return None
+    return done.get(leg)
+
+
+def _review_stage(req: dict, collab: list[dict]) -> tuple[str, str]:
+    """독립 검토 단계 — 원장의 연결 필드 → 요청 문구에 적힌 협업 번호·항목 key 순으로 협업 원장과 대조 (3fec6744 12-17).
+    협업 원장이 아예 없는 저장소만 «해당 없음» · 원장은 있는데 연결 기록이 없으면 필수 여부를 모르므로 미측정 (완료를 막음)."""
+    st = _read_json(ROOT / ".ai-collab" / "state.json", {}) or {}
+    reqs, seen, done = st.get("requests") or {}, st.get("review_items_seen") or {}, st.get("review_items_done") or {}
+    link = str(req.get("collab_request") or req.get("review_key") or "")
+    if not link and not reqs and not seen:
+        return NA, "협업 원장 없음"
+    text = link or str(req.get("desc") or "")
+    keys = {k for t in _KEY_RX.findall(text) for k in seen if k.startswith(t)}
+    if keys:
+        left = [k[:8] for k in sorted(keys) if not _item_done(k, seen, done)]
+        return (WAIT, "판정 대기 " + " · ".join(left)) if left else (DONE, "승인 " + " · ".join(sorted(k[:8] for k in keys)))
+    rids = [r for r in dict.fromkeys(_RID_RX.findall(text)) if r in reqs]
+    if rids:
+        left = [r for r in rids if (reqs[r] or {}).get("status") != "DONE"]
+        return (WAIT, "판정 대기 " + " · ".join(left)) if left else (DONE, " · ".join(rids))
+    if link:
+        c = next((c for c in collab if c["id"] == link.split("@")[0]), None)
+        return ((DONE if c["status"] == "DONE" else WAIT) if c else UNK), link
+    return UNK, "협업 연결 기록 없음 — 독립 검토 필요 여부를 알 수 없음"
 
 
 def _collab(head_tree_reader=_git) -> list[dict]:
@@ -316,7 +391,7 @@ def _closure() -> dict | None:
         return None
     rid = max(rids, key=lambda r: (str((reqs.get(r) or {}).get("reported_at") or ""), str(r)))
     keys = [k for k, v in seen.items() if isinstance(v, dict) and v.get("rid") == rid]
-    closed = {k: done.get(k) or done.get(seen[k].get("legacy")) for k in keys}
+    closed = {k: _item_done(k, seen, done) for k in keys}
     closed = {k: d for k, d in closed.items() if d}
     recent = sorted(((str(d.get("at") or ""), k) for k, d in closed.items() if isinstance(d, dict)), reverse=True)[:3]
     return {"id": rid, "done": len(closed), "total": len(keys), "pct": len(closed) * 100 // len(keys),
@@ -409,13 +484,8 @@ def snapshot(rid: str | None = None, now: float | None = None, git=_git) -> dict
     else:
         v = WAIT
     stages.append(("검증", v, ver or ("회귀 실행 중" if gate["running"] else "기록 없음")))
-    # 독립 검토: 이 요청이 협업 지시에 묶였다는 기록이 원장에 있을 때만 판정 (없으면 해당 없음 + 근거)
-    link = req.get("collab_request") or req.get("review_key")
-    if link:
-        c = next((c for c in collab if c["id"] == str(link).split("@")[0]), None)
-        stages.append(("독립 검토", (DONE if c and c["status"] == "DONE" else WAIT) if c else UNK, str(link)))
-    else:
-        stages.append(("독립 검토", NA, "협업 지시 연결 기록 없음"))
+    # 독립 검토: 협업 원장 대조 (연결을 확인 못 하면 해당 없음이 아니라 미측정)
+    stages.append(("독립 검토", *_review_stage(req, collab)))
     # 전파: 커밋 안 된 변경이 있으면 전파 전 · 커밋됐으면 대상별 현재 HEAD 적용 여부
     if dirty:
         p = WAIT
