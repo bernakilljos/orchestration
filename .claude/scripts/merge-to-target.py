@@ -2565,8 +2565,8 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
                 if _kit_dirty is not None and rel not in _kit_dirty:
                     manifest[rel] = md5(norm(db))
                 if apply and _checkout_eol(rel, db) != db:     # 내용은 같고 줄끝만 LF 로 깔린 Windows 스크립트 복구
-                    try:
-                        put(rel, sb, dst, expect=db)
+                    try:                                   # 12-18 검토 6번: 대상 바이트(db)를 변환 — kit 판(sb)으로 덮으면 norm 이 지운 «현재 상태» 줄이 바뀜
+                        put(rel, db, dst, expect=db)
                     except (_TargetChanged, _PinHeld) as e:
                         stats["identical"].remove(rel)
                         stats[e.kind].append(rel)
@@ -2592,7 +2592,8 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
                         shutil.copy2(dst, backup / rel)
                         try:
                             _pin_guard(target, rel)
-                            _write_atomic(dst, data=merged, expect=db, guard=lambda: _pin_guard(target, rel))
+                            _write_atomic(dst, data=_checkout_eol(rel, merged), expect=db,      # 12-18 검토 6번: 병합본(LF)도 Windows 스크립트는 CRLF
+                                          guard=lambda: _pin_guard(target, rel))
                         except _TargetChanged as e:
                             stats[e.kind].append(rel)
                             continue

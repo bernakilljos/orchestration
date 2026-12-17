@@ -31,16 +31,18 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(m, "_retired_names", lambda: set(), raising=False)
     monkeypatch.setattr(m, "kit_newer", lambda rel, target: False)
 
-    def run(name, kit_bytes, old=None, pin=False, apply=True):
+    def run(name, kit_bytes, old=None, pin=False, apply=True, manifest=True):
         rel = f".claude/scripts/{name}"
         (kit / rel).write_bytes(kit_bytes)
         if old is not None:
             (tgt / rel).write_bytes(old)
-            (tgt / ".claude/state/kit-merge-manifest.json").write_text(json.dumps({rel: m.md5(m.norm(old))}), encoding="utf-8")
+            if manifest:
+                (tgt / ".claude/state/kit-merge-manifest.json").write_text(json.dumps({rel: m.md5(m.norm(old))}), encoding="utf-8")
         if pin:
             (tgt / ".claude/state/kit-merge-pin.txt").write_text(rel + "\n", encoding="utf-8")
         monkeypatch.setattr(sys, "argv", ["merge-to-target.py", str(tgt), "--only", rel] + (["--apply"] if apply else []))
         return m.main(), (tgt / rel).read_bytes()
+    run.m = m
     return run
 
 
@@ -67,3 +69,22 @@ def test_utf16_is_left_alone(env):
 def test_dry_run_and_pin_do_not_touch_eol(env):
     assert env("c.bat", LF, LF, apply=False)[1] == LF
     assert env("d.bat", LF, LF, pin=True)[1] == LF
+
+
+# 2026-12-18 독립 검토 6번 (e0015691) 반례 — 줄끝만 복구할 때 대상 바이트 보존 · 3-way 병합본도 CRLF
+STATE_T = "@echo off\n> **현재 상태** 대상 고유\necho kit\n".encode("utf-8")
+STATE_K = "@echo off\n> **현재 상태** kit 판\necho kit\n".encode("utf-8")
+
+
+def test_eol_repair_keeps_target_bytes_other_than_eol(env):
+    """norm 이 «현재 상태» 줄을 지워 같음으로 보는 파일 — 줄끝 복구가 kit 판으로 덮으면 안 된다."""
+    rc, out = env("s.bat", STATE_K, STATE_T)
+    assert rc == 0 and out == STATE_T.replace(b"\n", b"\r\n")
+
+
+def test_three_way_merged_bat_is_crlf(env):
+    """대상 수정본(manifest 기록 없음 = owned 아님)에 3-way 병합본(LF)을 쓸 때도 Windows 스크립트는 CRLF."""
+    merged = b"@echo off\necho kit\necho mine\n"
+    env.m.three_way = lambda rel, db: merged
+    rc, out = env("t.bat", LF, b"@echo off\r\necho mine\r\n", manifest=False)
+    assert rc == 0 and out == merged.replace(b"\n", b"\r\n")
