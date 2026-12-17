@@ -282,12 +282,12 @@
       "reported_at": "2026-12-17T04:40:45+00:00",
       "reviewed": false,
       "items_sig": "22c65a376014",
-      "report_blob": "b4a0cdcb546607f111655313d476a96886ee99b2",
+      "report_blob": "a6c52fb208c4582b75aeeb5305ababf27adf06be",
       "report_eps": [],
       "answered": {
         ".ai-collab/reviews/R375.md": "42f12872b520b7979322e626b5566cd51f5567eb"
       },
-      "report_body_updated_at": "2026-12-17T05:37:32+00:00"
+      "report_body_updated_at": "2026-12-17T05:48:49+00:00"
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -721,7 +721,7 @@
     ".ai-collab/requests/R354.md": "ebe0383ff95063df29d6d936dc1825f71e17d656",
     ".ai-collab/reviews/R354.md": "a9d3eb202d2a3ae987ee97350da536bbd31675a2",
     ".ai-collab/requests/R375.md": "e7a7950cf47f6891267580489462382034da64c5",
-    ".ai-collab/reviews/R375.md": "63db116362abac7104b136c075782a48f403bd8a",
+    ".ai-collab/reviews/R375.md": "35e30ca6435da7bb3b706cd2f37192e6cf320ed9",
     ".ai-collab/requests/R369.md": "55db4644307af3e59a1d7c19f20792155db4c746",
     ".ai-collab/requests/R371.md": "cf6c4f46e214a966017941d88699c12ff01c1f06",
     ".ai-collab/requests/R366.md": "fe6c1303780d6f02ca226f78411025aa10ea91f3",
@@ -732,7 +732,7 @@
     ".ai-collab/reviews/R371.md": "1c8541f8fe3a2f958b54d1c1f7b8cde1902a00b4",
     ".ai-collab/reviews/R369.md": "c3fc0440f9f804d18e0a30f34098c14a1d2c3dbf"
   },
-  "last_poll_hit": "2026-12-17T05:37:09+00:00",
+  "last_poll_hit": "2026-12-17T05:47:37+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -1391,6 +1391,21 @@
       "rid": "R375",
       "evidence": "기준 3/3 충족: 표시84항목목록 verified(2847fa6d) · 표시전수목록_출처조건중복비용 verified(원격 독립 판정 2a266da9) · 공통상태모델_기본띠 user_accepted(83b7fe5a 사용자 범위 결정 · 상태줄 동결)",
       "at": "2026-12-15T13:07:40+00:00"
+    },
+    "476974b7b11dbac7": {
+      "rid": "R375",
+      "at": "2026-12-17T05:43:56+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha d823bf34c5122b9b42a5cd6b7c765827a8f0b7de"
+    },
+    "6f0ad2d3c802cb9a": {
+      "rid": "R375",
+      "at": "2026-12-17T05:47:52+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha d823bf34c5122b9b42a5cd6b7c765827a8f0b7de"
+    },
+    "0faec58ae2ba3de9": {
+      "rid": "R375",
+      "at": "2026-12-17T05:47:52+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha d823bf34c5122b9b42a5cd6b7c765827a8f0b7de"
     }
   },
   "review_items_seen": {
@@ -2638,7 +2653,6 @@
     "R375@4f1cfd1e128eb2d7": "2026-12-06T15:14:14+00:00",
     "R375@e48a23081b4c6394": "2026-12-06T15:14:29+00:00",
     "R375@6c231a9e41ec4e0b": "2026-12-06T15:51:05+00:00",
-    "R375@476974b7b11dbac7": "2026-12-14T00:26:37+00:00",
     "R375@ed50aa607f53fc60": "2026-12-11T01:24:05+00:00",
     "R375@d65df684fc4ad2fd": "2026-12-13T08:40:17+00:00",
     "R375@5b3bc151e503fb60": "2026-12-13T08:40:17+00:00",
@@ -2646,10 +2660,8 @@
     "R375@a3137f0ebcce1c25": "2026-12-13T08:40:18+00:00",
     "R375@52603ca445b6b8d1": "2026-12-13T11:53:02+00:00",
     "R375@8f39808fe09f628e": "2026-12-13T14:31:10+00:00",
-    "R375@6f0ad2d3c802cb9a": "2026-12-13T14:31:10+00:00",
     "R375@a56dc4a293979aff": "2026-12-13T14:31:11+00:00",
     "R375@0c626a65ae75b2e9": "2026-12-14T08:11:05+00:00",
-    "R375@0faec58ae2ba3de9": "2026-12-13T14:31:12+00:00",
     "R375@996f622c7f9e0b93": "2026-12-13T14:40:17+00:00",
     "R375@7131114a780604fb": "2026-12-15T05:37:51+00:00",
     "R375@791cb1066702f602": "2026-12-15T07:05:47+00:00",
@@ -3717,33 +3729,33 @@
     "476974b7b11dbac7": {
       "구현": {
         "state": "verified",
-        "evidence": "작업 커밋 c4f11ce3 (검토 9eb5a12a 대응 · R375.md 해당 절)",
-        "at": "2026-12-06T10:23:01+00:00"
+        "evidence": "원격 승인 d823bf34: 작업 커밋 c4f11ce3 (검토 9eb5a12a 대응 · R375.md 해당 절)",
+        "at": "2026-12-17T05:43:56+00:00"
       },
       "표적시험": {
         "state": "verified",
-        "evidence": "test_r375_fifo_ack.py · test_phase17_ops_fixes.py (스풀 FIFO·ACK) · 커밋 c4f11ce3 의 격리 게이트 통과(R375.md 해당 절 수치)",
-        "at": "2026-12-06T10:23:01+00:00"
+        "evidence": "원격 승인 d823bf34: test_r375_fifo_ack.py · test_phase17_ops_fixes.py (스풀 FIFO·ACK) · 커밋 c4f11ce3 의 격리 게이트 통과(R375.md 해당 절 수치)",
+        "at": "2026-12-17T05:43:56+00:00"
       },
       "쓰기경로전수_운영예산집계": {
-        "state": "pending",
-        "evidence": "복합 기준 = 쓰기경로전수(verified 1fd907bf) + 운영예산유실중복순서집계(pending · 0f0b7422 판정 요청) · 두 하위가 끝나면 함께 판정",
-        "at": "2026-12-15T06:16:18+00:00"
+        "state": "verified",
+        "evidence": "원격 승인 d823bf34: 보고 head d823bf34: JSON blob 8b62b6c1 및 게시된 476974b7_hook_path_measure.py 직접 대조. 4조건 800사건/1600 내부 DB 호출, max386.03ms/500ms 초과0, 양쪽 표 Counter 비교 missing/extra0, 순서위반0, 기존 3600/10800 증거 재사용. 격리 사본 측정이며 전체 hook wall 최대1124.1ms와 내부 예산 구분. 독립 Wi",
+        "at": "2026-12-17T05:43:56+00:00"
       },
       "쓰기경로전수": {
         "state": "verified",
-        "evidence": "1fd907bf: 쓰기 호출 파일 51개 정적 전수 · bounded 경로 사용 5 · 프롬프트 훅 3곳(inject_experience·lookup_history·hook-profile) sqlite timeout 0.5초 상한 · test_r375_83_experience 잠금 시험",
-        "at": "2026-12-06T17:04:51+00:00"
+        "evidence": "원격 승인 d823bf34: 1fd907bf: 쓰기 호출 파일 51개 정적 전수 · bounded 경로 사용 5 · 프롬프트 훅 3곳(inject_experience·lookup_history·hook-profile) sqlite timeout 0.5초 상한 · test_r375_83_experience 잠금 시험",
+        "at": "2026-12-17T05:43:56+00:00"
       },
       "운영예산유실중복순서집계": {
-        "state": "pending",
-        "evidence": "판정 요청 · 병합 7eab048f·게이트 779fa5c3 3090/3090 실패 0 · 실제 훅 경로 3회 1200 사건 유실 0·순서 역전 0 (476974b7_hook_path_T3_run1~3_20261216.json·T3_file_audit_schema_20261216.md) · 남은 스풀 파일 3개는 0바이트 잠금 파일 · 격리 사본 측정",
-        "at": "2026-12-17T00:15:53+00:00"
+        "state": "verified",
+        "evidence": "원격 승인 d823bf34: 보고 head d823bf34: JSON blob 8b62b6c1 및 게시된 476974b7_hook_path_measure.py 직접 대조. 4조건 800사건/1600 내부 DB 호출, max386.03ms/500ms 초과0, 양쪽 표 Counter 비교 missing/extra0, 순서위반0, 기존 3600/10800 증거 재사용. 격리 사본 측정이며 전체 hook wall 최대1124.1ms와 내부 예산 구분. 독립 Wi",
+        "at": "2026-12-17T05:43:56+00:00"
       },
       "접수commitACK분모": {
         "state": "verified",
-        "evidence": "572d86f6 INDEPENDENT-20261214-cd4f5323: fixture 실측 원문 9회 10800 접수=commit · 유실/중복/ordered 역전 0 인정(함수 직접 호출) · 9회 반복 요구 금지",
-        "at": "2026-12-14T00:26:37+00:00"
+        "evidence": "원격 승인 d823bf34: 572d86f6 INDEPENDENT-20261214-cd4f5323: fixture 실측 원문 9회 10800 접수=commit · 유실/중복/ordered 역전 0 인정(함수 직접 호출) · 9회 반복 요구 금지",
+        "at": "2026-12-17T05:43:56+00:00"
       }
     },
     "e59371322f67ad70": {
@@ -4305,13 +4317,33 @@
     "6f0ad2d3c802cb9a": {
       "4환경행렬": {
         "state": "verified",
-        "evidence": "원격 판정 a752d43b 이전 9362de24 remaining-12-triage: «4환경 행렬 보고 인정»",
-        "at": "2026-12-13T14:31:10+00:00"
+        "evidence": "원격 승인 d823bf34: 원격 판정 a752d43b 이전 9362de24 remaining-12-triage: «4환경 행렬 보고 인정»",
+        "at": "2026-12-17T05:47:52+00:00"
       },
       "capability상태_권한분리_구현시험매핑": {
-        "state": "pending",
-        "evidence": "판정 요청(«미커밋 보완은 push 후 검토» 조건 충족) · 보완 커밋 c9f8ce17 push 됨: detect caps[kind] state(available·degraded·unavailable)·observed_at·local_read·remote_write(unknown·미관측 사유)·user_allowed · setting_mismatch(ORCH_VCS_EXPECT·DENY) · test_6f0a_capability_state_axes_and_setting_mismatch HEAD FAIL→22 passed · 게이트",
-        "at": "2026-12-15T06:19:03+00:00"
+        "state": "verified",
+        "evidence": "원격 승인 d823bf34: 위 4기준과 기존 4환경 행렬 충족. --version을 실제 저장소 접근권한으로 주장하지 않으며 미관측 UNKNOWN 유지.",
+        "at": "2026-12-17T05:47:52+00:00"
+      },
+      "capability상태_권한분리": {
+        "state": "verified",
+        "evidence": "원격 승인 d823bf34: vcs_capability.py 257776d0 및 시험 9f625aba: state/local_read_basis/remote_write unknown/user_allowed 별도 축, 실행 가능과 실제 조회 및 승인 구분.",
+        "at": "2026-12-17T05:47:52+00:00"
+      },
+      "실제환경탐색": {
+        "state": "verified",
+        "evidence": "원격 승인 d823bf34: stat 기반 표식 탐색 및 unobserved 보존, 환경 변경/none/unknown/git/svn/both 시험 소스 및 기존 4환경 실측 재사용.",
+        "at": "2026-12-17T05:47:52+00:00"
+      },
+      "구현시험매핑": {
+        "state": "verified",
+        "evidence": "원격 승인 d823bf34: 3478e644 수정 전 3 fail→후 24 pass 보고와 동일 head 시험 소스의 capability 축·환경 변경·권한 반례 대조. 독립 재실행 없음.",
+        "at": "2026-12-17T05:47:52+00:00"
+      },
+      "권한부족반례": {
+        "state": "verified",
+        "evidence": "원격 승인 d823bf34: test_6f0a_permission_denied_marker_is_unknown_not_none 및 test_6f0a_found_provider_keeps_unobserved_scope assertion 직접 대조.",
+        "at": "2026-12-17T05:47:52+00:00"
       }
     },
     "a56dc4a293979aff": {
@@ -4351,13 +4383,33 @@
     "0faec58ae2ba3de9": {
       "MCP중계축소": {
         "state": "verified",
-        "evidence": "원격 판정 a752d43b 이전 9362de24 remaining-12-triage: «MCP 중계 3→1, 77→64MB 보고 인정»",
-        "at": "2026-12-13T14:31:12+00:00"
+        "evidence": "원격 승인 d823bf34: 원격 판정 a752d43b 이전 9362de24 remaining-12-triage: «MCP 중계 3→1, 77→64MB 보고 인정»",
+        "at": "2026-12-17T05:47:52+00:00"
       },
       "PID소유권_CPU핸들commit시계열_계측부하": {
-        "state": "pending",
-        "evidence": "판정 요청 · 병합 7eab048f·게이트 779fa5c3 3090/3090 실패 0 · 같은 PC 게이트 중 59표본·단독 60표본 · commit 정본 측정 59/59 · 계측 부하 CPU 0.03~0.13%·RSS 30.7MB · 접근 거부 0·소유권 미확정 36건 표시 (T4_proc_timeseries_20261216.md)",
-        "at": "2026-12-17T00:15:53+00:00"
+        "state": "verified",
+        "evidence": "원격 승인 d823bf34: 이전 표본 범위 승인과 최신 thread 포함 원본 합산. 게시 측정기 49487ecc는 thread 추가판 아님, 최신 raw JSON 직접 확인; 동일 측정기 수정판 게시/재현성 추적은 기존 증거 이력에 연결하되 전체 반복 요구 없음.",
+        "at": "2026-12-17T05:47:52+00:00"
+      },
+      "PID소유권_수명추적": {
+        "state": "verified",
+        "evidence": "원격 승인 d823bf34: 9c4f8b47 이전 표본 범위 인정 유지. 최신 JSON pid/created/ppid/owner, 종료 관측 496 대조. 표본 사이 짧은 수명 및 오귀속 가능성 UNKNOWN.",
+        "at": "2026-12-17T05:47:52+00:00"
+      },
+      "CPU핸들commit시계열": {
+        "state": "verified",
+        "evidence": "원격 승인 d823bf34: 최신 0faec58a_proc_timeseries_threads_during_gate_20261217.json 직접 집계: 58/58 commit 값, 2410/2410 프로세스 표본에 handles와 threads 숫자, CPU/WS/private 포함. 이전 thread 누락 보완.",
+        "at": "2026-12-17T05:47:52+00:00"
+      },
+      "계측자체부하": {
+        "state": "verified",
+        "evidence": "원격 승인 d823bf34: T4 de6b57df 및 최신 JSON CPU26.453초/609.3초/16논리CPU=0.2713%, RSS30.7MiB.",
+        "at": "2026-12-17T05:47:52+00:00"
+      },
+      "누락종료반례": {
+        "state": "verified",
+        "evidence": "원격 승인 d823bf34: 9c4f8b47 기존 표본 범위 반례 인정 재사용. 최신 종료 관측 496은 전수 종료 검출 보증 아님. 기존 PID 재사용/누락 반례 보고 인정.",
+        "at": "2026-12-17T05:47:52+00:00"
       }
     },
     "996f622c7f9e0b93": {
@@ -6430,6 +6482,33 @@
       "ident": "6e7f31b9b3fa41a9",
       "commit": "2efc5b33228ccec89b40339338ee45a15f509a78",
       "gen": 0
+    },
+    {
+      "rid": "R375",
+      "key": "476974b7b11dbac7",
+      "evidence_sha": "d823bf34c5122b9b42a5cd6b7c765827a8f0b7de",
+      "at": "2026-12-17T05:43:56+00:00",
+      "ident": "550a794417166f2f",
+      "commit": "756a13743f912fe84a896f1be9bb6aa70dbdff38",
+      "gen": 0
+    },
+    {
+      "rid": "R375",
+      "key": "6f0ad2d3c802cb9a",
+      "evidence_sha": "d823bf34c5122b9b42a5cd6b7c765827a8f0b7de",
+      "at": "2026-12-17T05:47:52+00:00",
+      "ident": "ddeea4caa3e37e32",
+      "commit": "3aa161f54f76a2f7e7af925e7ee4b0506a4ca025",
+      "gen": 0
+    },
+    {
+      "rid": "R375",
+      "key": "0faec58ae2ba3de9",
+      "evidence_sha": "d823bf34c5122b9b42a5cd6b7c765827a8f0b7de",
+      "at": "2026-12-17T05:47:52+00:00",
+      "ident": "8be42ea9f6be9e70",
+      "commit": "3aa161f54f76a2f7e7af925e7ee4b0506a4ca025",
+      "gen": 0
     }
   ],
   "runnable": [
@@ -6446,16 +6525,8 @@
       "text": "R375@fc9d6559024bb150 (검토 N4) 기존 안전장치가 왜 실제 현상을 막지 못했는지 코드 위치·호출 트리·재현 증거로 보고. Windows 실제 창 생성 이벤트/프로세스 트리/오류 로그를 허용된 경량 계측으로 연결하고 관측 누락 명시. 정상 작업, 반복"
     },
     {
-      "id": "R375@476974b7b11dbac7",
-      "text": "R375@476974b7b11dbac7 (검토 P0) 4 기존 lib/state_db.py bounded_insert/spool/replay/drain 및 모든 쓰기 호출 경로 전수 대조 후 기존 영속 스풀을 재사용해 FIFO+논리적 single writer+ACK 계"
-    },
-    {
       "id": "R375@ce4fcf092c7f898a",
       "text": "R375@ce4fcf092c7f898a (검토 P0) 자원: 물리/commit/CPU/프로세스 트리 및 작업별 검증된 peak 기반 동적 병렬도·분할·모델 선택. 미측정은 UNKNOWN, 보수적 admission, 체크포인트와 제한 재시도. 66차 nodeid/dead"
-    },
-    {
-      "id": "R375@0faec58ae2ba3de9",
-      "text": "R375@0faec58ae2ba3de9 (검토 N1) P0 launcher/VS Code 설정/Hook/MCP/Python/캡처/Git/회귀/statusline 실제 소스 및 호출 경로 분석. PID+생성시각+부모/자식+작업 소유권, CPU, working set/pr"
     },
     {
       "id": "R375@7ae27bbd7c3e42b0",
@@ -6524,10 +6595,6 @@
     {
       "id": "R375@a56dc4a293979aff",
       "text": "R375@a56dc4a293979aff (검토 N4) 합격 시험: 동일한 작은 프로젝트/동일 사용자 작업을 4개 환경(Git only/SVN only/both/neither)에서 처음부터 끝까지 실행하고 기능별 기대/실제 결과를 행렬로 제출. 혼합은 같은 경로/중첩/분"
-    },
-    {
-      "id": "R375@6f0ad2d3c802cb9a",
-      "text": "R375@6f0ad2d3c802cb9a (검토 N2) 대상별 환경 모델: capability의 상태를 available/unavailable/unknown 및 필요 시 degraded로 구분, 근거/범위/관측 시점 포함. 설치된 도구와 프로젝트 실제 사용, 로컬 읽기와"
     },
     {
       "id": "R375@ac9d67bcf87381fe",
@@ -6602,8 +6669,8 @@
   },
   "acked": {
     ".ai-collab/reviews/R375.md": {
-      "blob": "63db116362abac7104b136c075782a48f403bd8a",
-      "at": "2026-12-17T05:38:24+00:00"
+      "blob": "35e30ca6435da7bb3b706cd2f37192e6cf320ed9",
+      "at": "2026-12-17T05:47:54+00:00"
     }
   }
 }
