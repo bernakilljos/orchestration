@@ -33,8 +33,10 @@ if exist "%PROJECT_ROOT%\.claude\scripts\cleanup-pollution.sh" (
     if exist %%~P set "BASH_EXE=%%~P"
   )
   if not defined BASH_EXE (
-    where bash.exe >nul 2>&1
-    if not errorlevel 1 (set "BASH_EXE=bash.exe")
+    rem 2026-12-18 CI 실측: Windows 폴더·스토어의 bash.exe 는 WSL 안내용 껍데기라 제외
+    for /f "delims=" %%B in ('where bash.exe 2^>nul') do (
+      if not defined BASH_EXE if /i not "%%~dpB"=="%SystemRoot%\System32\" if /i not "%%~dpB"=="%LOCALAPPDATA%\Microsoft\WindowsApps\" set "BASH_EXE=%%~B"
+    )
   )
   if defined BASH_EXE (
     "!BASH_EXE!" -c "bash '%PROJECT_ROOT%/.claude/scripts/cleanup-pollution.sh'" >> "%CLEANUP_LOG%" 2>&1

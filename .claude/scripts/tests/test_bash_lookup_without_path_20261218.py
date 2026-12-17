@@ -62,6 +62,41 @@ def test_official_check_without_any_bash_fails_and_leaves_a_log(tmp_path):
     assert b"bash.exe not found" in (p / ".claude" / "logs" / "check-official-features.log").read_bytes()
 
 
+LOOKUP = [".claude/scripts/run-official-features-check.bat", ".claude/scripts/hourly-report.bat", ".claude/scripts/external-trends-sync.bat",
+          ".claude/scripts/daily-cleanup.bat", "setup/modules/12-kit-sync.bat"]
+
+
+def _lookup_block(rel: str) -> str:
+    """배치에서 bash 를 찾는 부분만 (실제 정리·보고·설치는 실행하지 않는다)."""
+    text = (ROOT / rel).read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n")
+    start = text.index('set "BASH_EXE="')
+    end = text.index("if not defined BASH_EXE (", text.index("if not defined BASH_EXE (", start) + 1)
+    return text[start:end]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows 배치")
+@pytest.mark.parametrize("rel", LOOKUP)
+@pytest.mark.parametrize("where", ["System32", "WindowsApps", "진짜"])
+def test_wsl_stub_is_not_taken_as_bash(tmp_path, rel, where):
+    """12-18 필수 Windows CI 실측: Git 을 못 찾으면 System32 의 WSL 안내용 bash.exe 를 골라 «bash 없음» 기록도 없이 실패했다."""
+    real = os.environ.get("SystemRoot", r"C:\Windows")
+    win, local = tmp_path / "Win", tmp_path / "Local"
+    stub = {"System32": win / "System32", "WindowsApps": local / "Microsoft" / "WindowsApps", "진짜": tmp_path / "my tools"}[where]
+    stub.mkdir(parents=True)
+    shutil.copy(Path(real) / "System32" / "where.exe", stub / "bash.exe")
+    bat = tmp_path / "t.bat"
+    bat.write_text("@echo off\nchcp 65001 >nul\n"
+                   f'set "PROGRAMFILES={tmp_path}\\x"\nset "PROGRAMFILES(X86)={tmp_path}\\x"\nset "LOCALAPPDATA={local}"\n'
+                   f'set "SystemRoot={win}"\n' + _lookup_block(rel) + "\necho [%BASH_EXE%]\n", encoding="utf-8", newline="\r\n")
+    r = _bat(bat, env={**_env(tmp_path), "PATH": f"{stub};{real}\\System32;{real}"})
+    got = r.stdout.decode("utf-8", "replace").strip().splitlines()[-1]
+    if where == "진짜":
+        assert got.lower() in (f"[{stub / 'bash.exe'}]".lower(), "[bash.exe]"), got
+    else:
+        # 장비에 진짜 WSL 껍데기가 있으면 그 폴더는 여기서 바꾼 SystemRoot 밖이라 따로 허용하지 않고 이름만 본다
+        assert str(stub).lower() not in got.lower() and got != "[bash.exe]", got
+
+
 @windows_git
 def test_kit_sync_module_runs_without_bash_on_path(tmp_path):
     p = _project(tmp_path)

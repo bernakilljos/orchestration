@@ -107,7 +107,7 @@ setup.bat C:\work\myproject
 | (공통) | _task-run-hidden.ps1 | (2026-12-15 R375 996f) 예약 작업 등록 뒤 호출 — 작업 동작을 공통 `.claude/scripts/run-hidden.vbs`(숨김 실행·종료 코드 전달)로 감쌈 · 15·18·19(2)·register-official-features 가 사용 · 주기·계정·권한 유지 · 중복 감싸기 X · `-Revert` 롤백 · `~/.claude/NO-SCHTASKS` 면 변경 없음 |
 | (공통) | 예약 작업 등록 | (2026-12-17 R375 5b3bc151) 15·18·19-webtech·external-watchdog-register 는 새 등록이 성공하기 전에 기존 예약 작업을 지우지 않음 — 등록 실패 시 기존 작업 보존 · 15 의 문법 오류(설치가 중간에 끊기던 것) 수정 |
 | (공통) | 설치 결과 안내 | (2026-12-17 R375 a3137f0e) 06·09 는 설치 명령이 실패하면 성공으로 알리지 않음 · 17·09 는 npm 설치본(claude.cmd)에서도 뒤 항목까지 실행(`call`) · 15 의 등록 후처리(배터리·숨김)는 등록 성공 때만 · 시험 test_high_risk_points_20261217.py (가짜 명령) |
-| (공통) | bash 찾기 | (2026-12-18 R375 a3137f0e) 12(kit sync)와 매일 09시 공식 기능 점검은 PATH 에 bash 가 없으면 Git 설치 폴더에서 찾음 — 예약 실행 환경에는 Git\cmd 만 있어 매일 실패하던 것 · 시험 test_bash_lookup_without_path_20261218.py |
+| (공통) | bash 찾기 | (2026-12-18 R375 a3137f0e) 12(kit sync)와 매일 09시 공식 기능 점검은 PATH 에 bash 가 없으면 Git 설치 폴더에서 찾음 — 예약 실행 환경에는 Git\cmd 만 있어 매일 실패하던 것 · 시험 test_bash_lookup_without_path_20261218.py · PATH 에서 찾을 때 System32·WindowsApps 의 WSL 안내용 bash.exe 는 제외 |
 
 ## 7. 설치 후 4주차로 가는 길
 

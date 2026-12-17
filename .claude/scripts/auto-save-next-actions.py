@@ -84,6 +84,10 @@ def _read_bytes_retry(path: Path, tries: int = 40) -> bytes | None:
         except FileNotFoundError:
             return None
         except PermissionError as e:
+            # 2026-12-18 실측: 그 자리에 폴더가 있어도 Windows 는 PermissionError 를 낸다 → 풀릴 수 없는데 재시도를 다 써 호출 1번 10.4초.
+            #   Linux(IsADirectoryError)처럼 바로 실패 · 결과(_ReadFail · 덮어쓰지 않음)는 같다
+            if path.is_dir():
+                raise _ReadFail(f"파일 자리에 폴더가 있음: {e}") from e
             last = e
             time.sleep(0.05 * (1 + i % 4))
         except OSError as e:
