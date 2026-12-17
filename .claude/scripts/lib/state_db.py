@@ -1287,6 +1287,17 @@ def run_ddl(conn, script: str) -> None:
     conn.execute(buf)
 
 
+FILE_AUDIT_DDL = (
+  """CREATE TABLE IF NOT EXISTS file_audit (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      ts TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      session_id TEXT, action TEXT, path TEXT, size INTEGER,
+      hash TEXT, actor TEXT, reason TEXT
+    );""",
+  "CREATE INDEX IF NOT EXISTS idx_file_audit_ts ON file_audit(ts);",
+)
+
+
 def ensure_history_tables(conn) -> None:
   """이력 테이블 4종 (conversations·session_summary·problem_solutions·file_audit). Idempotent.
 
@@ -1317,14 +1328,9 @@ def ensure_history_tables(conn) -> None:
       verified INTEGER DEFAULT 0, reusable_score INTEGER DEFAULT 5,
       problem_hash TEXT UNIQUE, hit_count INTEGER DEFAULT 0, last_hit_ts TIMESTAMP
     );
-    CREATE TABLE IF NOT EXISTS file_audit (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      ts TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-      session_id TEXT, action TEXT, path TEXT, size INTEGER,
-      hash TEXT, actor TEXT, reason TEXT
-    );
-    CREATE INDEX IF NOT EXISTS idx_file_audit_ts ON file_audit(ts);
   """)
+  for statement in FILE_AUDIT_DDL:
+    run_ddl(conn, statement)
   # 이미 만들어진 테이블에 빠진 컬럼 보강 (CREATE IF NOT EXISTS 는 컬럼을 안 더한다)
   #   2026-10-02: session_summary.updated_at 누락 → conversation_logger 의 ON CONFLICT UPDATE 실패,
   #   resume-last-24h 의 WHERE updated_at 조회가 조용히 빈 결과

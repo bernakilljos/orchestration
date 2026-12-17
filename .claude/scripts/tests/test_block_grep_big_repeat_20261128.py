@@ -77,6 +77,17 @@ def test_run_returns_deny_json():
 
 
 @pytest.mark.skipif(not shutil.which("grep"), reason="grep 없음")
+def _linux_peak_mb(pid):
+    """Linux 커널이 기록한 프로세스 최대 상주 메모리(/proc/<pid>/status VmHWM · kB) → MB · 없거나 못 읽으면 None."""
+    try:
+        for ln in Path(f"/proc/{pid}/status").read_text(encoding="ascii", errors="replace").splitlines():
+            if ln.startswith("VmHWM:"):
+                return int(ln.split()[1]) // 1024
+    except (OSError, ValueError, IndexError):
+        return None
+    return None
+
+
 def test_mechanism_superlinear_small_bounds(tmp_path):
     """작은 상한으로만 실제 grep 피크를 잰다 (자식 PID 만 · 400MB 넘으면 그 PID 만 종료)."""
     psutil = pytest.importorskip("psutil")
@@ -90,7 +101,12 @@ def test_mechanism_superlinear_small_bounds(tmp_path):
         while p.poll() is None:
             try:
                 mi = ps.memory_info()   # e9b5a5b8: private 는 Windows 전용 필드 — Linux 는 같은 뜻의 피크 측정으로 rss(상주 메모리)
-                pk = max(pk, getattr(mi, "private", mi.rss) // 2 ** 20)
+                # 12-16 CI e35efa54 Windows (6, 13) 실패: 0.02초 샘플링이 짧은 grep 의 피크를 놓침 → Windows 는 OS 가 기록한
+                #   프로세스 시작 뒤 최대 private(peak_pagefile)을 읽는다 (샘플 간격과 무관한 실제 피크 · 기준값은 그대로)
+                pk = max(pk, getattr(mi, "peak_pagefile", getattr(mi, "private", mi.rss)) // 2 ** 20)
+                hwm = _linux_peak_mb(p.pid)   # 12-16 CI Linux (0, 12): rss 샘플링도 놓침 → 커널 기록 최대 상주 메모리(VmHWM)
+                if hwm is not None:
+                    pk = max(pk, hwm)
             except psutil.Error:
                 break
             if pk > 400 or time.time() - t0 > 20:

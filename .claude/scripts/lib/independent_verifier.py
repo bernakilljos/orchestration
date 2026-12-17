@@ -871,6 +871,7 @@ def _gate_history_append(cwd: Path, res: Dict[str, Any]) -> None:
     m = ms[0] if all(ms) else None
     md = res.get("memory_during") or {}
     row = {"at": res.get("at"), "tree": res.get("tree"), "status": res.get("status"), "full": bool(res.get("full")),
+           "summary": summ,
            "passed": sum(int(x.group(1)) for x in ms) if m else None,
            "sec": round(sum(float(x.group(2)) for x in ms), 2) if m else None,
            # 모든 pytest 실행(시간 민감 직렬 포함)의 합 — 재산정은 이 값(실제 시험 시간)으로 · 단계 수 함께
@@ -1095,6 +1096,7 @@ def _pytest_batch(cwd: Path, args: List[str], timeout: float):
         (Path(td) / "orca_batch_outcomes.py").write_text(_BATCH_PLUGIN, encoding="utf-8")
         outp = Path(td) / "outcomes.jsonl"
         env = {**os.environ, "PYTHONUTF8": "1", "ORCA_BATCH_OUTCOMES": str(outp),
+               "ORCA_BATCH_PLANNED": str(Path(td) / "planned.json"),   # 바깥 실행의 계획 파일에 이 묶음 nodeid 가 섞이지 않게
                "PYTHONPATH": td + os.pathsep + os.environ.get("PYTHONPATH", "")}
         env.pop("CLAUDE_PROJECT_DIR", None)
         _strip_gate_scope(env)
@@ -2570,6 +2572,10 @@ def timing_sensitive_tests(cwd: Path) -> List[str]:
     def _add(row, src: str) -> None:
         if not isinstance(row, dict):
             return
+        summary = row.get("summary")
+        if not isinstance(row.get("passed"), int) and (      # 옛 이력 행은 summary 없이 passed 수만 있다 (12-17: 학습 근거 유실 방지)
+                not isinstance(summary, str) or not re.search(r"\b\d+\s+(?:passed|failed)\b", summary, re.I)):
+            return                              # 실제 시험 건수가 요약에 있는 회차만 학습 (skip·incomplete·unverified 는 제외)
         if (row.get("run") or {}).get("in_pytest") and not os.environ.get("PYTEST_CURRENT_TEST"):
             return                        # 시험 안에서 돈 게이트의 행 = 실제 게이트 학습에서 제외 (bd1da889 · 출처 기록이 있는 행만 직접 판정)
         fo = row.get("full_only_failures") if "full_only_failures" in row else row.get("full_only")

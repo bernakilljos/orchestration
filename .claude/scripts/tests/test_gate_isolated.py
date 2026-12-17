@@ -7,7 +7,9 @@
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
+import sys
 import time
 from pathlib import Path
 from tests._gitkit import init_repo  # noqa: E402 — R824 공통 git 저장소(복사) · 12-15 적용 확대
@@ -81,6 +83,69 @@ def test_publish_reuse_restage_lock_and_failure(tmp_path, monkeypatch):
     n = len(calls)
     assert gi.run(repo, _fake("regression", 2, calls)) == 2
     assert gi.run(repo, _fake("regression", 2, calls)) == 2 and len(calls) == n + 2
+
+
+def test_staging_preflight_blocks_before_worktree_and_lists_repair(tmp_path, monkeypatch, capsys):
+    """R375 T2: 누락 동반 파일이면 격리 worktree/회귀시험 생성 전에 파일과 git add 안내를 낸다."""
+    from types import SimpleNamespace
+
+    repo = _repo(tmp_path)
+    monkeypatch.setenv("ORCH_GATE_WORKTREE", str(tmp_path / "wt"))
+    missing = ["guide.txt (§6-§12-§17)", ".claude-plugin/marketplace.json (alpha 버전 1.1 필요)"]
+    checked = []
+    monkeypatch.setattr(gi, "_iv_mod", lambda: SimpleNamespace(staging_preflight=lambda cwd: checked.append(cwd) or missing))
+    calls = []
+
+    assert gi.run(repo, _fake("pass", 0, calls)) == 1
+    assert checked == [repo]
+    assert calls == []
+    assert not (tmp_path / "wt").exists()
+    output = capsys.readouterr().out
+    assert "git add --" in output and "guide.txt" in output and ".claude-plugin/marketplace.json" in output
+
+
+def test_no_preflight_environment_flag_is_preserved(tmp_path, monkeypatch):
+    """기존 REGRESSION_GATE_NO_PREFLIGHT=1은 격리 래퍼에서도 그대로 존중한다."""
+    from types import SimpleNamespace
+
+    repo = _repo(tmp_path)
+    monkeypatch.setenv("ORCH_GATE_WORKTREE", str(tmp_path / "wt"))
+    monkeypatch.setenv("REGRESSION_GATE_NO_PREFLIGHT", "1")
+    checked = []
+    monkeypatch.setattr(gi, "_iv_mod", lambda: SimpleNamespace(staging_preflight=lambda cwd: checked.append(cwd) or ["guide.txt"]))
+    calls = []
+
+    assert gi.run(repo, _fake("pass", 0, calls)) == 0
+    assert checked == []
+    assert len(calls) == 1
+
+
+def test_cli_preflight_uses_staged_hook_before_creating_worktree(tmp_path):
+    """실제 CLI·기존 커밋 훅으로 누락을 찾아 worktree 생성 전에 종료한다."""
+    bash = shutil.which("bash")
+    if not bash:
+        import pytest
+        pytest.skip("bash 없음 (기존 커밋 훅 실행 불가)")
+    repo = _repo(tmp_path)
+    hook = repo / ".claude" / "hooks" / "pre-commit-full-check.sh"
+    hook.parent.mkdir(parents=True)
+    (repo / "plugins").mkdir()
+    shutil.copy(ROOT / ".claude" / "hooks" / hook.name, hook)
+    code = repo / ".claude" / "scripts" / "lib" / "example.py"
+    code.parent.mkdir(parents=True)
+    code.write_text("value = 1\n", encoding="utf-8")
+    _git(repo, "add", ".claude/scripts/lib/example.py")
+    wt = tmp_path / "cli-wt"
+    env = {**os.environ, "ORCH_GATE_WORKTREE": str(wt)}
+    env.pop("REGRESSION_GATE_NO_PREFLIGHT", None)
+
+    p = subprocess.run([sys.executable, "-X", "utf8", str(ROOT / ".claude" / "scripts" / "gate-isolated.py"), str(repo)],
+                       cwd=str(ROOT), env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+
+    assert p.returncode == 1, p.stdout + p.stderr
+    assert "git add -- guide.txt" in p.stdout and "guide.txt (§6-§12-§17)" in p.stdout, p.stdout
+    assert not wt.exists()
+    assert not (repo / ".claude" / "state" / "gate-isolated.lock").exists()
 
 
 def test_stale_or_mismatched_result_never_published(tmp_path, monkeypatch):

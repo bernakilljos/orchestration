@@ -12,9 +12,11 @@
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 CODE_EXT = (".py", ".sh", ".ps1", ".bat", ".vbs", ".js", ".ts")
@@ -51,12 +53,24 @@ def _rel(root: Path, p: str) -> str:
         return str(p).replace("\\", "/")
 
 
+def _ignored(d: Path) -> set:
+    """conftest 의 collect_ignore — pytest 가 수집하지 않는 파일은 계약 시험으로 요구하지 않는다 (요구하면 영원히 «미실행»)."""
+    import ast
+    try:
+        for n in ast.parse((d / "conftest.py").read_text(encoding="utf-8")).body:
+            if isinstance(n, ast.Assign) and any(getattr(t, "id", "") == "collect_ignore" for t in n.targets):
+                return {Path(str(x)).name for x in ast.literal_eval(n.value)}
+    except (OSError, ValueError, SyntaxError, TypeError):
+        pass
+    return set()
+
+
 def _test_files(root: Path) -> list:
     out = []
     for d in (root / ".claude" / "scripts" / "tests", root / "tests"):
         if d.is_dir():
             for g in TEST_GLOBS:
-                out += [p for p in d.rglob(g) if "__pycache__" not in p.parts]
+                out += [p for p in d.rglob(g) if "__pycache__" not in p.parts and p.name not in _ignored(d)]
     return sorted(set(out))
 
 
@@ -156,7 +170,8 @@ def record_bash(root: Path, sid: str, command: str, output: str) -> None:
                       if t.endswith(".py") or not Path(t).suffix})
     if not targets:
         return
-    run = {"at": time.time(), "targets": targets, "ok": _verdict(output)}
+    started = time.time()
+    run = {"at": started, "started_at": _iso(started), "targets": targets, "ok": _verdict(output)}
     m = _RX_BG_OUT.search(output or "")
     if run["ok"] is None and m:
         run["bg_out"] = m.group(1)
@@ -184,12 +199,126 @@ def _run_ok(run: dict):
     return None
 
 
+def _iso(ts: float) -> str:
+    return datetime.fromtimestamp(ts, timezone.utc).isoformat()
+
+
+def _sha(p: Path) -> str:
+    """줄바꿈 차이(CRLF/LF)를 뺀 내용 해시 · 못 읽으면 "" (= 검증 유지 근거로 쓰지 않음)."""
+    try:
+        return hashlib.sha1(p.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+    except OSError:
+        return ""
+
+
+def _refresh(root: Path, rel: str, e: dict) -> dict:
+    """12-17 병합 검토: 한 번 검증된 수정을 저장해 두면 그 뒤 셸·스크립트로 다시 고친 것을 못 봤다(거짓 통과 재현) →
+    검증은 그때의 내용 해시에 묶는다. 내용이 다르면 검증을 버리고 새 수정으로 본다 (시각만 바뀐 것은 새 수정 아님)."""
+    cur = _sha(root / rel)
+    if e.get("verified") and cur and e.get("sha") == cur:
+        return e
+    try:
+        mt = (root / rel).stat().st_mtime
+    except OSError:
+        return e
+    e = {k: v for k, v in e.items() if k not in ("verified", "sha")}
+    e["at"] = max(float(e.get("at") or 0), mt)
+    return e
+
+
+GATE_LOOKBACK = 5      # 최근 통과 게이트 몇 개까지 대조하나 (결과 파일 한 개 약 0.4MB)
+
+
+def _gate_verified(root: Path, want: dict) -> dict:
+    """{수정 파일: {통과한 계약 시험}} — 통과(pass)한 회귀 게이트가 «지금과 같은 내용» 의 수정 파일·시험 파일을 돌린 경우만.
+    게이트와 이 검사가 같은 실행 증거(node_sets 의 nodeid 결과)를 보게 한다 (12-16: 게이트 3057건 통과 뒤에도 같은 경고 반복).
+    근거 없음·읽기 실패 = 빈 값 (통과로 보지 않음)."""
+    import base64
+    import subprocess
+    import zlib
+
+    def git(*a, inp=None):
+        try:
+            r = subprocess.run(["git", "-C", str(root), "-c", "core.quotepath=off", *a], input=inp, capture_output=True, text=True,
+                               encoding="utf-8", errors="replace", timeout=15)
+        except (OSError, subprocess.SubprocessError):
+            return None
+        return r.stdout if r.returncode == 0 else None
+
+    def mtime(p):
+        try:
+            return p.stat().st_mtime
+        except OSError:
+            return 0.0
+    out: dict = {}
+    names = sorted({p for rel, ts in want.items() for p in [rel, *ts] if (root / p).is_file()})
+    files = sorted((root / ".claude" / "state").glob("regression-gate.*.json"), key=mtime, reverse=True)
+    if not names or not files:
+        return out
+    hashed = (git("hash-object", "--stdin-paths", inp="\n".join(names) + "\n") or "").split()
+    if len(hashed) != len(names):
+        return out
+    now, used = dict(zip(names, hashed)), 0
+    for f in files:
+        if used >= GATE_LOOKBACK:
+            break
+        try:
+            g = json.loads(f.read_text(encoding="utf-8"))
+            ns = g.get("node_sets") or {}
+            if g.get("status") != "pass" or not ns.get("complete") or ns.get("missing") or not g.get("tree"):
+                continue
+            used += 1
+            rows = zlib.decompress(base64.b64decode(ns["executed_z"])).decode("utf-8").split("\n")
+            listing = git("ls-tree", "-r", str(g["tree"])) or ""
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, zlib.error):
+            continue
+        blobs = {ln.split("\t", 1)[1]: ln.split()[2] for ln in listing.splitlines() if "\t" in ln}
+        res: dict = {}
+        for row in rows:
+            node, _t, outcome = row.rpartition("\t")
+            res.setdefault(node.split("::", 1)[0].replace("\\", "/"), []).append(outcome)
+        for rel, ts in want.items():
+            if not now.get(rel) or blobs.get(rel) != now[rel]:
+                continue
+            for t in ts:
+                got = next((v for k, v in res.items() if k == t or t.endswith("/" + k)), [])
+                if now.get(t) and blobs.get(t) == now[t] and "passed" in got and not set(got) - {"passed", "skipped", "xfailed"}:
+                    out.setdefault(rel, set()).add(t)
+    return out
+
+
+def _nodeid_runs(root: Path, sid: str) -> list:
+    session = re.sub(r"[^A-Za-z0-9_-]", "_", sid or "nosession")[:64]
+    folder = root / ".claude" / "state" / "contract-tests" / "runs"
+    found = []
+    for path in folder.glob(f"{session}-*.json") if folder.is_dir() else []:
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+            planned = doc.get("planned") or []
+            if not doc.get("run_id") or not doc.get("started_at") or not doc.get("ended_at") or not planned:
+                continue
+            for rel, results in (doc.get("files") or {}).items():
+                values = list(results.values()) if isinstance(results, dict) else []
+                if len(values) != sum(str(node).split("::", 1)[0].replace("\\", "/").endswith(Path(rel).name) for node in planned):
+                    continue
+                passed = values.count("passed")
+                failed = sum(value in ("failed", "error", "incomplete") for value in values)
+                found.append({"run_id": doc["run_id"], "at": path.stat().st_mtime, "started_at": doc["started_at"], "targets": [rel],
+                              "ok": bool(passed) and failed == 0 and doc.get("exitstatus") == 0})
+        except (OSError, ValueError, TypeError, AttributeError):
+            continue
+    return found
+
+
 def pending(root: Path, sid: str) -> dict:
     """{수정 파일: [마지막 수정 뒤 통과 실행이 없는 계약 시험]} — 없으면 {}."""
     d = _load(root, sid)
     out = {}
-    runs = d.get("runs") or []
+    legacy_runs = list(d.get("runs") or [])
+    nodeid_runs = _nodeid_runs(root, sid)
     edits = dict(d.get("edits") or {})
+    consumed = set(d.get("consumed_run_ids") or [])
+    used = set()
     since = d.get("since")
     if isinstance(since, (int, float)):
         # 12-15 (ChatGPT P0-7): 훅 이벤트가 빠진 수정(Bash·Python·Agent)도 git diff 로 최종 대조 — 이 세션 시작 뒤 바뀐 파일만 ·
@@ -209,11 +338,43 @@ def pending(root: Path, sid: str) -> dict:
     for rel, e in edits.items():
         if not (root / rel).exists():
             continue
-        left = [t for t in e.get("tests") or []
-                if not any(r.get("at", 0) >= e.get("at", 0) and _run_ok(r) is True and any(_covers(x, t) for x in r.get("targets") or [])
-                           for r in runs)]
+        e = edits[rel] = _refresh(root, rel, e)
+        edited_at = _iso(e.get("at", 0))
+        verified = dict(e.get("verified") or {})
+        left = []
+        for test in e.get("tests") or []:
+            if verified.get(test):
+                continue
+            candidates = [r for r in nodeid_runs
+                          if r.get("at", 0) >= e.get("at", 0) and r.get("started_at", "") >= edited_at
+                          and any(_covers(x, test) for x in r.get("targets") or [])]
+            if candidates:
+                latest = max(candidates, key=lambda r: (r.get("started_at", ""), r.get("at", 0)))
+                run_id = latest.get("run_id")
+                if latest.get("ok") is True and run_id and run_id not in consumed:
+                    verified[test] = run_id
+                    used.add(run_id)
+                    continue
+                left.append(test)
+                continue
+            if any(r.get("at", 0) >= e.get("at", 0) and r.get("started_at", "") >= edited_at
+                   and _run_ok(r) is True and any(_covers(x, test) for x in r.get("targets") or [])
+                   for r in legacy_runs):
+                continue
+            left.append(test)
+        if verified:
+            e["verified"], e["sha"] = verified, _sha(root / rel)
         if left:
             out[rel] = left
+    for rel, ok in (_gate_verified(root, out) if out else {}).items():
+        out[rel] = [t for t in out[rel] if t not in ok]
+        if not out[rel]:
+            del out[rel]
+    if used:
+        d["consumed_run_ids"] = sorted(consumed | used)
+    d["edits"] = edits
+    if used or any(e.get("verified") for e in edits.values() if isinstance(e, dict)):
+        _save(root, sid, d)
     return out
 
 

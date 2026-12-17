@@ -54,6 +54,7 @@ def log_action(action: str, path: str, reason: str = "", actor: str = "claude") 
     r = _sdb.bounded_insert(DB, "file_audit", [(
         "INSERT INTO file_audit(ts,session_id,action,path,size,hash,actor,reason) VALUES(?,?,?,?,?,?,?,?)",
         [ts, sid, action, str(p), size, ph, actor, reason[:500]])],
+        setup=_sdb.FILE_AUDIT_DDL,
         stream="file_audit")                      # 12-05 P0-4: 감사 기록은 접수 순서가 의미 = 순서 의존 흐름
     if not r.startswith("ok"):
         sys.stderr.write(f"[audit-file] {r}\n")

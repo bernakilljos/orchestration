@@ -217,6 +217,21 @@ def run(repo: Path, runner=None, _shared: bool = False, snap: dict | None = None
     기준선 HEAD = 스냅샷을 만들 때의 브랜치 끝(base) · 잠금·진행 표시·worktree 가 트리별이라 다른 스냅샷 게이트와 동시에 돈다
     (동시 개수는 고정하지 않음 — 게이트 안의 정본 예약·admission(_gate_admit_and_reserve·memory_admission)이 자원 따라 대기) ·
     끝나면 worktree·임시 폴더 삭제 (결과 파일은 남김) · 정본 복사 여부와 무관하게 게이트 종료 코드를 돌려줌."""
+    # 12-17 병합 검토: 스냅샷 게이트는 지금 인덱스가 아니라 그 스냅샷 트리를 시험한다 → 여기(메인 인덱스) 검사 X (격리 사본 안 게이트가 검사)
+    if not snap and os.environ.get("REGRESSION_GATE_NO_PREFLIGHT") != "1":
+        try:
+            missing = _iv_mod().staging_preflight(repo)
+        except Exception as e:  # noqa: BLE001 — 사전 검사기를 못 불러오면 시험을 시작하지 않는다
+            print(f"[gate-isolated] 동반 파일 사전 검사 실행 불가 ({type(e).__name__}) — worktree/시험 실행 안 함")
+            return 1
+        if missing:
+            paths = sorted({re.match(r"^([^\s(]+)", str(item)).group(1)
+                            for item in missing if re.match(r"^([^\s(]+)", str(item))})
+            print("[gate-isolated] 스테이징 동반 파일 누락 — 격리 worktree/시험 실행 안 함")
+            print("수정 후 실행: git add -- " + " ".join(paths if paths else ["<누락 파일 경로>"]))
+            for item in missing:
+                print("  - " + str(item))
+            return 1
     state = repo / ".claude" / "state"
     if snap:
         tree, head = str(snap.get("tree") or ""), str(snap.get("base") or "")

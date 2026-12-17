@@ -87,6 +87,103 @@ def pytest_collection_modifyitems(config, items):
                 item.add_marker(pytest.mark.skip(reason="해당 없음: 전파 대상이 git 저장소가 아님"))
 
 
+def pytest_configure(config):
+    """게이트 밖 pytest 에서 기존 nodeid 플러그인을 재사용해 계약 실행 증거를 남긴다."""
+    if _os.environ.get("ORCA_BATCH_OUTCOMES"):
+        return
+    sid = _os.environ.get("CLAUDE_CODE_SESSION_ID")
+    if not sid:
+        return
+    try:
+        import importlib.util
+        import json
+        import tempfile
+        import uuid
+        from datetime import datetime, timezone
+        spec = importlib.util.spec_from_file_location("_contract_iv", _ROOT / ".claude/scripts/lib/independent_verifier.py")
+        iv = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(iv)
+        run_id = uuid.uuid4().hex
+        state = _ROOT / ".claude/state/contract-tests/runs"
+        state.mkdir(parents=True, exist_ok=True)
+        td_obj = tempfile.TemporaryDirectory(prefix="contract-nodeids-")
+        td = td_obj.name
+        plugin = Path(td) / "contract_nodeids.py"
+        plugin.write_text(iv._BATCH_PLUGIN, encoding="utf-8")
+        _os.environ["ORCA_BATCH_OUTCOMES"] = str(Path(td) / "outcomes.jsonl")
+        _os.environ["ORCA_BATCH_PLANNED"] = str(Path(td) / "planned.json")
+        plugin_spec = importlib.util.spec_from_file_location("contract_nodeids", plugin)
+        plugin_module = importlib.util.module_from_spec(plugin_spec)
+        plugin_spec.loader.exec_module(plugin_module)
+        config.pluginmanager.register(plugin_module, "contract_nodeids")
+        config._contract_run = (sid, run_id, state, td, td_obj, datetime.now(timezone.utc).isoformat())
+        config.pluginmanager.register(_ContractNodeRun(config))
+        for old in sorted(state.glob("*.json"), key=lambda p: p.stat().st_mtime)[:-200]:   # 기록은 최근 200회만
+            old.unlink(missing_ok=True)
+    except Exception:
+        if not hasattr(config, "_contract_run"):          # 준비 도중 실패 = 환경 변수를 남기지 않는다 (하위 pytest 오염 방지)
+            _os.environ.pop("ORCA_BATCH_OUTCOMES", None)
+            _os.environ.pop("ORCA_BATCH_PLANNED", None)
+        return
+
+
+class _ContractNodeRun:
+    def __init__(self, config):
+        self.config = config
+
+    def pytest_sessionfinish(self, session, exitstatus):
+        info = getattr(self.config, "_contract_run", None)
+        if not info:
+            return
+        sid, run_id, state, td, td_obj, started = info
+        try:
+            import json
+            import os
+            import re
+            from pathlib import Path
+            base = Path(__file__).resolve().parents[3]
+            session_name = re.sub(r"[^A-Za-z0-9_-]", "_", sid)[:64]
+            planned_path = Path(td) / "planned.json"
+            outcomes_path = Path(td) / "outcomes.jsonl"
+            planned = json.loads(planned_path.read_text(encoding="utf-8")) if planned_path.exists() else {"ids": []}
+            outcomes = [json.loads(line) for line in outcomes_path.read_text(encoding="utf-8").splitlines()] if outcomes_path.exists() else []
+            files = {}
+            planned_files = {}
+            results = {}
+            for nodeid in planned.get("ids", []):
+                node_file = nodeid.split("::", 1)[0].replace("\\", "/")
+                node_path = Path(node_file)
+                if not node_path.is_absolute():
+                    node_path = _ROOT / ".claude/scripts" / node_path if not (_ROOT / node_path).exists() else _ROOT / node_path
+                try:
+                    rel = node_path.resolve().relative_to(base).as_posix()
+                except ValueError:
+                    continue
+                planned_files.setdefault(rel, []).append(nodeid)
+            for row in outcomes:
+                nodeid = row.get("id", "")
+                when = row.get("when")
+                outcome = row.get("outcome")
+                if when == "call" or (when == "setup" and outcome in ("failed", "skipped")) or (when == "teardown" and outcome == "failed"):
+                    previous = results.get(nodeid)
+                    if when == "call" or previous not in ("failed", "error"):
+                        results[nodeid] = outcome
+            for rel, nodeids in planned_files.items():
+                files[rel] = {nodeid: results.get(nodeid, "incomplete") for nodeid in nodeids}
+            doc = {"run_id": run_id, "started_at": started, "ended_at": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
+                   "exitstatus": int(exitstatus), "planned": planned.get("ids", []), "files": files}
+            target = state / f"{session_name}-{run_id}.json"
+            temp = target.with_suffix(".tmp")
+            temp.write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+            os.replace(temp, target)
+        except Exception:
+            pass
+        finally:
+            _os.environ.pop("ORCA_BATCH_OUTCOMES", None)
+            _os.environ.pop("ORCA_BATCH_PLANNED", None)
+            td_obj.cleanup()
+
+
 @pytest.fixture(autouse=True)
 def _fixed_commit_memory(monkeypatch):
     """시험 결과가 실행 PC 의 가상 메모리에 좌우되지 않게 고정 (2026-11-05: 90% 근처에서 게이트 의존 시험 18건이 갈렸다).

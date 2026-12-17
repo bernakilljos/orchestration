@@ -9,6 +9,7 @@ import hashlib
 import json
 import sqlite3
 import sys
+from collections import Counter
 from pathlib import Path
 
 
@@ -39,13 +40,15 @@ def snap(db: Path, out: Path):
 
 def diff(a: Path, b: Path):
     A, B = json.loads(a.read_text(encoding="utf-8")), json.loads(b.read_text(encoding="utf-8"))
+    # 12-17 리뷰(411ac94d 대상): 집합 비교는 같은 행의 개수 변화를 잃는다 → 개수까지(Counter) · 표 조회 오류는 따로 드러낸다
+    errors = sorted({t for d in (A, B) for t, v in d["tables"].items() if "error" in v})
     changed = {}
     for t in sorted(set(A["tables"]) | set(B["tables"])):
-        ha, hb = set(A["tables"].get(t, {}).get("hashes") or []), set(B["tables"].get(t, {}).get("hashes") or [])
-        if ha != hb:
-            changed[t] = {"added": len(hb - ha), "removed": len(ha - hb)}
+        ha, hb = (Counter(d["tables"].get(t, {}).get("hashes") or []) for d in (A, B))
+        if ha != hb or (t in A["tables"]) != (t in B["tables"]):
+            changed[t] = {"added": sum((hb - ha).values()), "removed": sum((ha - hb).values())}
     print(json.dumps({"file_sha_same": A["file_sha"] == B["file_sha"], "wal_sha_same": A["wal_sha"] == B["wal_sha"],
-                      "tables_changed": changed, "rows_before": sum(v.get("rows", 0) for v in A["tables"].values()),
+                      "tables_changed": changed, "table_errors": errors, "comparable": not errors, "rows_before": sum(v.get("rows", 0) for v in A["tables"].values()),
                       "rows_after": sum(v.get("rows", 0) for v in B["tables"].values())}, ensure_ascii=False))
 
 

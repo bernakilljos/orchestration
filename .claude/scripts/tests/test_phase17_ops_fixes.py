@@ -1294,6 +1294,31 @@ def test_r375_hook_db_writes_bounded_under_lock(tmp_path, monkeypatch):
     assert sqlite3.connect(db).execute("SELECT COUNT(*) FROM file_audit").fetchone()[0] == 2   # 잠금 중 1건은 스풀 → 이번에 함께 반영 (유실 0)
 
 
+def test_r375_audit_file_write_bootstraps_empty_db_and_replays_spool(tmp_path, monkeypatch):
+    """R375 T3: 정본 DDL이 없는 빈 DB에서도 file_audit 생성 및 잠금 스풀 재생이 된다."""
+    import importlib.util
+
+    db = tmp_path / "orca.db"
+    sqlite3.connect(db).close()
+    spec = importlib.util.spec_from_file_location("r375db_empty_audit", ROOT / ".claude" / "scripts" / "audit_file_write.py")
+    audit = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(audit)
+    monkeypatch.setattr(audit, "DB", db)
+    monkeypatch.setenv("ORCA_HOOK_DB_TIMEOUT", "0.5")
+    lock = sqlite3.connect(db, timeout=0, isolation_level=None)
+    lock.execute("BEGIN EXCLUSIVE")
+    try:
+        assert audit.log_action("write", str(tmp_path / "first.py"), "first") == "spooled"
+    finally:
+        lock.execute("ROLLBACK")
+        lock.close()
+
+    monkeypatch.setenv("ORCA_HOOK_DB_TIMEOUT", "5")
+    audit.log_action("write", str(tmp_path / "second.py"), "second")
+    rows = sqlite3.connect(db).execute("SELECT path FROM file_audit ORDER BY id").fetchall()
+    assert [Path(r[0]).name for r in rows] == ["first.py", "second.py"]
+
+
 def _sdb_mod():
     spec = importlib.util.spec_from_file_location("sdb_r375", ROOT / ".claude" / "scripts" / "lib" / "state_db.py")
     m = importlib.util.module_from_spec(spec)

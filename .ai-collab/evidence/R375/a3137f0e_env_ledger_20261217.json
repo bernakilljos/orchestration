@@ -1,0 +1,5203 @@
+{
+ "source": "a3137f0e_ext_ledger_20261215.json",
+ "points": 578,
+ "classification": {
+  "invocation_proven": 149,
+  "direct_entry_proven": 44,
+  "legacy_graph_candidate": 214,
+  "reference_candidate": 162,
+  "unresolved_no_reference": 9
+ },
+ "invocation_proof_method": "caller_resolved.proven=true는 기존 AST import/dynamic-load/subprocess, settings.json hook, shell/install 실행 줄 분류. 기존 caller의 직접:는 직접 진입 링크. 경유/비어 있지 않은 caller는 basename/import 후보 전파를 포함할 수 있어 호출 증명으로 승격하지 않음",
+ "invocation_proof_by_kind": {
+  "훅 등록(settings.json)": 14,
+  "기존 직접 진입": 44,
+  "실행 연결(동적 로드)": 22,
+  "실행 연결(셸 실행 줄)": 32,
+  "실행 연결(subprocess 실행)": 7,
+  "설치·배포 진입점": 55,
+  "실행 연결(import)": 19
+ },
+ "reference_candidate_by_kind": {
+  "UNKNOWN · 이름 언급(실행 연결 아님)": 112,
+  "UNKNOWN · 참조 없음(수동 실행·고아 후보)": 9,
+  "UNKNOWN · 문서 언급만": 20,
+  "UNKNOWN · 시험만": 30
+ },
+ "legacy_graph_candidate_points": 214,
+ "unresolved_files": [
+  ".claude/hooks/check-js-syntax.sh",
+  ".claude/hooks/hook-09-ocr-verify.sh",
+  ".claude/hooks/lookup-history.sh",
+  ".claude/hooks/prompt/update_notice.py",
+  ".claude/hooks/suggest-skills.sh",
+  ".claude/scripts/adaptive-audit.py",
+  ".claude/scripts/adaptive-measure.py",
+  ".claude/scripts/adaptive-schema-migrate.py",
+  ".claude/scripts/anti-ping-pong.py",
+  ".claude/scripts/approval-gate.py",
+  ".claude/scripts/audit-15-axes.py",
+  ".claude/scripts/auto-dispatch.py",
+  ".claude/scripts/auto-save-next-actions.py",
+  ".claude/scripts/build-arch-lecture-doc.py",
+  ".claude/scripts/claude-auto.bat",
+  ".claude/scripts/cleanup-on-demand.sh",
+  ".claude/scripts/codex-auto-global.bat",
+  ".claude/scripts/codex-auto.bat",
+  ".claude/scripts/codex.bat",
+  ".claude/scripts/deploy.bat",
+  ".claude/scripts/design.bat",
+  ".claude/scripts/detect-system.py",
+  ".claude/scripts/elevated-task.ps1",
+  ".claude/scripts/expire-stale.py",
+  ".claude/scripts/external-trends-sync.sh",
+  ".claude/scripts/external-watchdog-register.bat",
+  ".claude/scripts/external-watchdog-unregister.bat",
+  ".claude/scripts/external-watchdog.py",
+  ".claude/scripts/final-verification.py",
+  ".claude/scripts/gemini-auto-global.bat",
+  ".claude/scripts/gemini-auto.bat",
+  ".claude/scripts/gemini.bat",
+  ".claude/scripts/health-check.py",
+  ".claude/scripts/hook-profile.py",
+  ".claude/scripts/hourglass-audit.py",
+  ".claude/scripts/hourly-report.sh",
+  ".claude/scripts/init.bat",
+  ".claude/scripts/inject-experience.py",
+  ".claude/scripts/inject-lecturer-intros.py",
+  ".claude/scripts/install-sec-tools.sh",
+  ".claude/scripts/install-tools.sh",
+  ".claude/scripts/integrated-audit.py",
+  ".claude/scripts/kit-stats.py",
+  ".claude/scripts/learn-style.py",
+  ".claude/scripts/learn-user-patterns.py",
+  ".claude/scripts/learning-report.py",
+  ".claude/scripts/lib/auto_goal_from_prompt.py",
+  ".claude/scripts/lib/broker.py",
+  ".claude/scripts/lib/conversation_logger.py",
+  ".claude/scripts/lib/improvement_db.py",
+  ".claude/scripts/lib/independent_verifier.py",
+  ".claude/scripts/lib/ledger_goal_integrity.py",
+  ".claude/scripts/lib/planner.py",
+  ".claude/scripts/lib/platform_api.py",
+  ".claude/scripts/lib/real_repair_chain.py",
+  ".claude/scripts/lib/runner.py",
+  ".claude/scripts/lib/self_healing.py",
+  ".claude/scripts/lib/state_db.py",
+  ".claude/scripts/lib/supervisor.py",
+  ".claude/scripts/lib/trace.py",
+  ".claude/scripts/lib/vcs_capability.py",
+  ".claude/scripts/lib/watchdog_helpers.py",
+  ".claude/scripts/mark-applied.py",
+  ".claude/scripts/mcp-direct-launch.py",
+  ".claude/scripts/memory-candidate.py",
+  ".claude/scripts/migrate-approval-gate.py",
+  ".claude/scripts/monitor.bat",
+  ".claude/scripts/nightly-optimize.py",
+  ".claude/scripts/notify.bat",
+  ".claude/scripts/notify.sh",
+  ".claude/scripts/orca-10min-loop.bat",
+  ".claude/scripts/promote-experience.py",
+  ".claude/scripts/promote-solutions.py",
+  ".claude/scripts/quality-baseline.py",
+  ".claude/scripts/rag-graph.py",
+  ".claude/scripts/rag-multimodal.py",
+  ".claude/scripts/rag-recall.py",
+  ".claude/scripts/recurrence-tracker.py",
+  ".claude/scripts/refresh-mcp-status.sh",
+  ".claude/scripts/render-motion.py",
+  ".claude/scripts/request-ledger.py",
+  ".claude/scripts/resume-last-24h.py",
+  ".claude/scripts/save_solution.py",
+  ".claude/scripts/smoke-test-screen.sh",
+  ".claude/scripts/stage1-agent-isolation-check.ps1",
+  ".claude/scripts/statusline_context.py",
+  ".claude/scripts/sync-assistant-from-jsonl.py",
+  ".claude/scripts/verify-improvement.py",
+  ".claude/scripts/watchdog-start.bat",
+  ".claude/scripts/web-cli-auto-bridge.py",
+  ".claude/scripts/workflow-test-repair.py",
+  "plugins/design_ppt/hooks/hook-09-ocr-verify.sh",
+  "plugins/design_video/scripts/check-ffmpeg.sh",
+  "plugins/exec_orch/hooks/hook-05-post-deploy.sh",
+  "plugins/exec_remote/scripts/bootstrap-vps.sh",
+  "plugins/exec_scheduler/scripts/register-task.sh",
+  "plugins/mcp_social/scripts/check-mcp.sh",
+  "plugins/music_studio/scripts/check-tools.sh",
+  "setup/modules/10-video-restore.bat",
+  "setup/modules/18-daily-artifact-refresh.bat",
+  "setup/modules/19-orca-10min-loop.bat",
+  "setup/modules/19-webtech-sync.bat",
+  "setup/scripts/auto-dev-wrapper.bat"
+ ],
+ "untested_points": 237,
+ "untested_by_dependency_class": {
+  "ai_cli": 48,
+  "ext_cmd": 87,
+  "db": 93,
+  "ai_api": 9
+ },
+ "untested_by_scope": {
+  "kit 자체": 164,
+  "대상 프로젝트(플러그인 기능)": 13,
+  "대상 프로젝트(설치)": 60
+ },
+ "untested_by_common_path": {
+  ".claude/hooks": 23,
+  ".claude/scripts": 121,
+  "plugins/design_ppt": 2,
+  "plugins/design_video": 2,
+  "plugins/eval_quality": 1,
+  "plugins/exec_orch": 13,
+  "plugins/exec_remote": 8,
+  "plugins/exec_scheduler": 2,
+  "plugins/exec_session_guard": 3,
+  "plugins/mcp_social": 1,
+  "plugins/music_studio": 1,
+  "setup/modules": 58,
+  "setup/scripts": 2
+ },
+ "untested_screening_buckets": [
+  {
+   "dependency_class": "ai_api",
+   "scope": "kit 자체",
+   "guarded_hint": "보호 후보 없음",
+   "points": 4
+  },
+  {
+   "dependency_class": "ai_api",
+   "scope": "kit 자체",
+   "guarded_hint": "보호 후보 있음",
+   "points": 5
+  },
+  {
+   "dependency_class": "ai_cli",
+   "scope": "kit 자체",
+   "guarded_hint": "보호 후보 없음",
+   "points": 1
+  },
+  {
+   "dependency_class": "ai_cli",
+   "scope": "kit 자체",
+   "guarded_hint": "보호 후보 있음",
+   "points": 23
+  },
+  {
+   "dependency_class": "ai_cli",
+   "scope": "대상 프로젝트(설치)",
+   "guarded_hint": "보호 후보 없음",
+   "points": 3
+  },
+  {
+   "dependency_class": "ai_cli",
+   "scope": "대상 프로젝트(설치)",
+   "guarded_hint": "보호 후보 있음",
+   "points": 18
+  },
+  {
+   "dependency_class": "ai_cli",
+   "scope": "대상 프로젝트(플러그인 기능)",
+   "guarded_hint": "보호 후보 없음",
+   "points": 2
+  },
+  {
+   "dependency_class": "ai_cli",
+   "scope": "대상 프로젝트(플러그인 기능)",
+   "guarded_hint": "보호 후보 있음",
+   "points": 1
+  },
+  {
+   "dependency_class": "db",
+   "scope": "kit 자체",
+   "guarded_hint": "보호 후보 없음",
+   "points": 75
+  },
+  {
+   "dependency_class": "db",
+   "scope": "kit 자체",
+   "guarded_hint": "보호 후보 있음",
+   "points": 15
+  },
+  {
+   "dependency_class": "db",
+   "scope": "대상 프로젝트(설치)",
+   "guarded_hint": "보호 후보 있음",
+   "points": 1
+  },
+  {
+   "dependency_class": "db",
+   "scope": "대상 프로젝트(플러그인 기능)",
+   "guarded_hint": "보호 후보 없음",
+   "points": 2
+  },
+  {
+   "dependency_class": "ext_cmd",
+   "scope": "kit 자체",
+   "guarded_hint": "보호 후보 없음",
+   "points": 10
+  },
+  {
+   "dependency_class": "ext_cmd",
+   "scope": "kit 자체",
+   "guarded_hint": "보호 후보 있음",
+   "points": 31
+  },
+  {
+   "dependency_class": "ext_cmd",
+   "scope": "대상 프로젝트(설치)",
+   "guarded_hint": "보호 후보 없음",
+   "points": 3
+  },
+  {
+   "dependency_class": "ext_cmd",
+   "scope": "대상 프로젝트(설치)",
+   "guarded_hint": "보호 후보 있음",
+   "points": 35
+  },
+  {
+   "dependency_class": "ext_cmd",
+   "scope": "대상 프로젝트(플러그인 기능)",
+   "guarded_hint": "보호 후보 있음",
+   "points": 8
+  }
+ ],
+ "untested_rows": [
+  {
+   "file": ".claude/hooks/auto-install-deps.sh",
+   "line": 94,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "훅 등록(settings.json)",
+    "proven": true,
+    "refs": [
+     ".claude/settings.json"
+    ]
+   }
+  },
+  {
+   "file": ".claude/hooks/auto-install-deps.sh",
+   "line": 107,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "훅 등록(settings.json)",
+    "proven": true,
+    "refs": [
+     ".claude/settings.json"
+    ]
+   }
+  },
+  {
+   "file": ".claude/hooks/auto-install-deps.sh",
+   "line": 111,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "훅 등록(settings.json)",
+    "proven": true,
+    "refs": [
+     ".claude/settings.json"
+    ]
+   }
+  },
+  {
+   "file": ".claude/hooks/auto-install-deps.sh",
+   "line": 112,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "훅 등록(settings.json)",
+    "proven": true,
+    "refs": [
+     ".claude/settings.json"
+    ]
+   }
+  },
+  {
+   "file": ".claude/hooks/auto-install-deps.sh",
+   "line": 122,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "훅 등록(settings.json)",
+    "proven": true,
+    "refs": [
+     ".claude/settings.json"
+    ]
+   }
+  },
+  {
+   "file": ".claude/hooks/auto-install-deps.sh",
+   "line": 131,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "훅 등록(settings.json)",
+    "proven": true,
+    "refs": [
+     ".claude/settings.json"
+    ]
+   }
+  },
+  {
+   "file": ".claude/hooks/auto-install-deps.sh",
+   "line": 140,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "훅 등록(settings.json)",
+    "proven": true,
+    "refs": [
+     ".claude/settings.json"
+    ]
+   }
+  },
+  {
+   "file": ".claude/hooks/auto-install-deps.sh",
+   "line": 161,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "훅 등록(settings.json)",
+    "proven": true,
+    "refs": [
+     ".claude/settings.json"
+    ]
+   }
+  },
+  {
+   "file": ".claude/hooks/auto-register-scheduled-tasks.sh",
+   "line": 22,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "guarded": true,
+   "caller": "직접: SessionStart",
+   "scope": "kit 자체",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": ".claude/hooks/check-mcp-health.sh",
+   "line": 28,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "caller": "직접: SessionStart",
+   "scope": "kit 자체",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": ".claude/hooks/hook-09-ocr-verify.sh",
+   "line": 186,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "PostToolUse(Bash) via tool-dispatch (경유 .claude/hooks/tool/hook_09_ocr_verify.py)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": ".claude/hooks/hook-09-ocr-verify.sh",
+   "line": 193,
+   "func": "<module>",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "caller": "PostToolUse(Bash) via tool-dispatch (경유 .claude/hooks/tool/hook_09_ocr_verify.py)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": ".claude/hooks/hook-gemini-recap.sh",
+   "line": 33,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "gemini",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "훅 등록(settings.json)",
+    "proven": true,
+    "refs": [
+     ".claude/settings.json"
+    ]
+   }
+  },
+  {
+   "file": ".claude/hooks/save-session-summary.sh",
+   "line": 31,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "직접: Stop(async) via tool-dispatch, SessionEnd",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": ".claude/hooks/save-session-summary.sh",
+   "line": 33,
+   "func": "<module>",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "caller": "직접: Stop(async) via tool-dispatch, SessionEnd",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": ".claude/hooks/session-start-recap.sh",
+   "line": 9,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": true,
+   "caller": "직접: SessionStart",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": ".claude/hooks/session-start-recap.sh",
+   "line": 23,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "sqlite3",
+   "guarded": true,
+   "caller": "직접: SessionStart",
+   "scope": "kit 자체",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": ".claude/hooks/session-start-recap.sh",
+   "line": 41,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "sqlite3",
+   "guarded": true,
+   "caller": "직접: SessionStart",
+   "scope": "kit 자체",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": ".claude/hooks/session-start-recap.sh",
+   "line": 47,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "sqlite3",
+   "guarded": true,
+   "caller": "직접: SessionStart",
+   "scope": "kit 자체",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": ".claude/hooks/session-stop-snapshot.sh",
+   "line": 11,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": true,
+   "caller": "직접: Stop(async) via tool-dispatch",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": ".claude/hooks/session-stop-snapshot.sh",
+   "line": 51,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "sqlite3",
+   "guarded": true,
+   "caller": "직접: Stop(async) via tool-dispatch",
+   "scope": "kit 자체",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": ".claude/hooks/session-stop-snapshot.sh",
+   "line": 63,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "sqlite3",
+   "guarded": true,
+   "caller": "직접: Stop(async) via tool-dispatch",
+   "scope": "kit 자체",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": ".claude/hooks/tool/protect_critical_files.py",
+   "line": 25,
+   "func": "run",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "직접: PreToolUse(Edit|Write) via tool-dispatch",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": ".claude/scripts/adaptive-audit.py",
+   "line": 29,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/integrated-audit.py",
+     ".claude/scripts/lookup-rule.py",
+     "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.json",
+     "docs/adaptive-audit-20261019-102459.zip"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/adaptive-audit.py",
+   "line": 42,
+   "func": "axis1_user_prompts",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/integrated-audit.py",
+     ".claude/scripts/lookup-rule.py",
+     "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.json",
+     "docs/adaptive-audit-20261019-102459.zip"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/adaptive-audit.py",
+   "line": 74,
+   "func": "axis2_recurrence_cases",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/integrated-audit.py",
+     ".claude/scripts/lookup-rule.py",
+     "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.json",
+     "docs/adaptive-audit-20261019-102459.zip"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/adaptive-audit.py",
+   "line": 138,
+   "func": "axis3_duplicates",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/integrated-audit.py",
+     ".claude/scripts/lookup-rule.py",
+     "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.json",
+     "docs/adaptive-audit-20261019-102459.zip"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/adaptive-measure.py",
+   "line": 37,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/adaptive-audit.py",
+     ".claude/scripts/integrated-audit.py",
+     ".claude/scripts/learning-report.py",
+     "docs/ADAPTIVE_ORCHESTRATION_AUDIT.json",
+     "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.json"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/adaptive-measure.py",
+   "line": 43,
+   "func": "_measure",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/adaptive-audit.py",
+     ".claude/scripts/integrated-audit.py",
+     ".claude/scripts/learning-report.py",
+     "docs/ADAPTIVE_ORCHESTRATION_AUDIT.json",
+     "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.json"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/adaptive-measure.py",
+   "line": 46,
+   "func": "_measure",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/adaptive-audit.py",
+     ".claude/scripts/integrated-audit.py",
+     ".claude/scripts/learning-report.py",
+     "docs/ADAPTIVE_ORCHESTRATION_AUDIT.json",
+     "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.json"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/adaptive-measure.py",
+   "line": 182,
+   "func": "_measure",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/adaptive-audit.py",
+     ".claude/scripts/integrated-audit.py",
+     ".claude/scripts/learning-report.py",
+     "docs/ADAPTIVE_ORCHESTRATION_AUDIT.json",
+     "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.json"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/aggregate-rule-adherence.py",
+   "line": 24,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "실행 연결(동적 로드)",
+    "proven": true,
+    "refs": [
+     ".claude/hooks/prompt/aggregate_rule_adherence.py"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/aggregate-rule-adherence.py",
+   "line": 25,
+   "func": "<module>",
+   "class": "db",
+   "target": "sessions.db",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "실행 연결(동적 로드)",
+    "proven": true,
+    "refs": [
+     ".claude/hooks/prompt/aggregate_rule_adherence.py"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/aggregate-rule-adherence.py",
+   "line": 50,
+   "func": "count_in_window",
+   "class": "db",
+   "target": "sessions.db",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "실행 연결(동적 로드)",
+    "proven": true,
+    "refs": [
+     ".claude/hooks/prompt/aggregate_rule_adherence.py"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/aggregate-rule-adherence.py",
+   "line": 73,
+   "func": "main",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "실행 연결(동적 로드)",
+    "proven": true,
+    "refs": [
+     ".claude/hooks/prompt/aggregate_rule_adherence.py"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/aggregate-rule-adherence.py",
+   "line": 78,
+   "func": "main",
+   "class": "db",
+   "target": "sessions.db",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "실행 연결(동적 로드)",
+    "proven": true,
+    "refs": [
+     ".claude/hooks/prompt/aggregate_rule_adherence.py"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/aggregate-rule-adherence.py",
+   "line": 80,
+   "func": "main",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "실행 연결(동적 로드)",
+    "proven": true,
+    "refs": [
+     ".claude/hooks/prompt/aggregate_rule_adherence.py"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/aggregate-rule-adherence.py",
+   "line": 85,
+   "func": "main",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "실행 연결(동적 로드)",
+    "proven": true,
+    "refs": [
+     ".claude/hooks/prompt/aggregate_rule_adherence.py"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/audit-15-axes.py",
+   "line": 144,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 참조 없음(수동 실행·고아 후보)",
+    "proven": false,
+    "refs": []
+   }
+  },
+  {
+   "file": ".claude/scripts/audit-15-axes.py",
+   "line": 145,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 참조 없음(수동 실행·고아 후보)",
+    "proven": false,
+    "refs": []
+   }
+  },
+  {
+   "file": ".claude/scripts/audit-15-axes.py",
+   "line": 148,
+   "func": "<module>",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 참조 없음(수동 실행·고아 후보)",
+    "proven": false,
+    "refs": []
+   }
+  },
+  {
+   "file": ".claude/scripts/build-arch-lecture-doc.py",
+   "line": 909,
+   "func": "render_chapter",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/inject-lecturer-intros.py",
+     ".claude/scripts/lib/builder_helpers.py",
+     ".claude/scripts/reorder-chapters.py"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/build-arch-lecture-doc.py",
+   "line": 951,
+   "func": "render_chapter",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/inject-lecturer-intros.py",
+     ".claude/scripts/lib/builder_helpers.py",
+     ".claude/scripts/reorder-chapters.py"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/build-arch-lecture-doc.py",
+   "line": 952,
+   "func": "render_chapter",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/inject-lecturer-intros.py",
+     ".claude/scripts/lib/builder_helpers.py",
+     ".claude/scripts/reorder-chapters.py"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/build-arch-lecture-doc.py",
+   "line": 962,
+   "func": "render_chapter",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/inject-lecturer-intros.py",
+     ".claude/scripts/lib/builder_helpers.py",
+     ".claude/scripts/reorder-chapters.py"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/build-arch-lecture-doc.py",
+   "line": 1009,
+   "func": "render_chapter",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/inject-lecturer-intros.py",
+     ".claude/scripts/lib/builder_helpers.py",
+     ".claude/scripts/reorder-chapters.py"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/build-arch-lecture-doc.py",
+   "line": 1010,
+   "func": "render_chapter",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/inject-lecturer-intros.py",
+     ".claude/scripts/lib/builder_helpers.py",
+     ".claude/scripts/reorder-chapters.py"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/build-arch-lecture-doc.py",
+   "line": 1014,
+   "func": "render_chapter",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/inject-lecturer-intros.py",
+     ".claude/scripts/lib/builder_helpers.py",
+     ".claude/scripts/reorder-chapters.py"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/build-arch-lecture-doc.py",
+   "line": 1060,
+   "func": "render_chapter",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/inject-lecturer-intros.py",
+     ".claude/scripts/lib/builder_helpers.py",
+     ".claude/scripts/reorder-chapters.py"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/build-arch-lecture-doc.py",
+   "line": 1117,
+   "func": "render_chapter",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/inject-lecturer-intros.py",
+     ".claude/scripts/lib/builder_helpers.py",
+     ".claude/scripts/reorder-chapters.py"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/build-arch-lecture-doc.py",
+   "line": 1168,
+   "func": "render_chapter",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/inject-lecturer-intros.py",
+     ".claude/scripts/lib/builder_helpers.py",
+     ".claude/scripts/reorder-chapters.py"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/build-arch-lecture-doc.py",
+   "line": 1277,
+   "func": "render_chapter",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/inject-lecturer-intros.py",
+     ".claude/scripts/lib/builder_helpers.py",
+     ".claude/scripts/reorder-chapters.py"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/check-official-features.sh",
+   "line": 39,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "curl",
+   "guarded": true,
+   "caller": "직접: SessionStart",
+   "scope": "kit 자체",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": ".claude/scripts/check-official-features.sh",
+   "line": 62,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "curl",
+   "guarded": false,
+   "caller": "직접: SessionStart",
+   "scope": "kit 자체",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": ".claude/scripts/claude-auto.bat",
+   "line": 170,
+   "func": "CLAUDE_TASK_PICKED",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude-plugin/plugin.json",
+     ".claude/hooks/cleanup-orphans.sh",
+     ".claude/hooks/hook-worker-failure.sh",
+     ".claude/scripts/gemini-auto.bat",
+     ".claude/scripts/lib/real_repair_chain.py"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/claude-auto.bat",
+   "line": 182,
+   "func": "CLAUDE_TASK_PICKED",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude-plugin/plugin.json",
+     ".claude/hooks/cleanup-orphans.sh",
+     ".claude/hooks/hook-worker-failure.sh",
+     ".claude/scripts/gemini-auto.bat",
+     ".claude/scripts/lib/real_repair_chain.py"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/claude-auto.bat",
+   "line": 189,
+   "func": "CLAUDE_TASK_PICKED",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude-plugin/plugin.json",
+     ".claude/hooks/cleanup-orphans.sh",
+     ".claude/hooks/hook-worker-failure.sh",
+     ".claude/scripts/gemini-auto.bat",
+     ".claude/scripts/lib/real_repair_chain.py"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/cleanup-on-demand.sh",
+   "line": 31,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 문서 언급만",
+    "proven": false,
+    "refs": [
+     ".claude/commands/cleanup.md",
+     ".claude/rules/cleanup-policy.md",
+     "plugins/exec_orch/commands/cleanup.md"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/cost-dashboard.py",
+   "line": 12,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "실행 연결(셸 실행 줄)",
+    "proven": true,
+    "refs": [
+     ".claude/scripts/smoke-test.sh"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/cost-dashboard.py",
+   "line": 18,
+   "func": "query_all",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "실행 연결(셸 실행 줄)",
+    "proven": true,
+    "refs": [
+     ".claude/scripts/smoke-test.sh"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/cost-dashboard.py",
+   "line": 19,
+   "func": "query_all",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "실행 연결(셸 실행 줄)",
+    "proven": true,
+    "refs": [
+     ".claude/scripts/smoke-test.sh"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/detect-system.py",
+   "line": 43,
+   "func": "detect_gpu_vram_gb",
+   "class": "ext_cmd",
+   "target": "wmic",
+   "guarded": true,
+   "caller": "SessionStart (경유 plugins/exec_offline/hooks/install-on-session-start.sh)",
+   "scope": "kit 자체",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": ".claude/scripts/external-trends-sync.sh",
+   "line": 45,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "curl",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/dedupe-skill.py",
+     ".claude/scripts/external-trends-sync.bat",
+     ".claude/scripts/register-external-trends-task.ps1"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/external-trends-sync.sh",
+   "line": 166,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "gh",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/dedupe-skill.py",
+     ".claude/scripts/external-trends-sync.bat",
+     ".claude/scripts/register-external-trends-task.ps1"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/external-trends-sync.sh",
+   "line": 185,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "gh",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/dedupe-skill.py",
+     ".claude/scripts/external-trends-sync.bat",
+     ".claude/scripts/register-external-trends-task.ps1"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/external-watchdog-register.bat",
+   "line": 39,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "guarded": false,
+   "caller": "SessionStart (경유 plugins/exec_orch/hooks/install-external-watchdog.sh)",
+   "scope": "kit 자체",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": ".claude/scripts/external-watchdog-register.bat",
+   "line": 43,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "guarded": false,
+   "caller": "SessionStart (경유 plugins/exec_orch/hooks/install-external-watchdog.sh)",
+   "scope": "kit 자체",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": ".claude/scripts/external-watchdog-unregister.bat",
+   "line": 4,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/external-watchdog-register.bat"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/external-watchdog.py",
+   "line": 69,
+   "func": "find_process",
+   "class": "ext_cmd",
+   "target": "tasklist",
+   "guarded": false,
+   "caller": "SessionStart (경유 .claude/scripts/run-external-watchdog.bat)",
+   "scope": "kit 자체",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": ".claude/scripts/external-watchdog.py",
+   "line": 109,
+   "func": "restart_vscode",
+   "class": "ext_cmd",
+   "target": "taskkill",
+   "guarded": false,
+   "caller": "SessionStart (경유 .claude/scripts/run-external-watchdog.bat)",
+   "scope": "kit 자체",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": ".claude/scripts/final-verification.py",
+   "line": 20,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 참조 없음(수동 실행·고아 후보)",
+    "proven": false,
+    "refs": []
+   }
+  },
+  {
+   "file": ".claude/scripts/final-verification.py",
+   "line": 55,
+   "func": "check2_hit_vs_apply",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 참조 없음(수동 실행·고아 후보)",
+    "proven": false,
+    "refs": []
+   }
+  },
+  {
+   "file": ".claude/scripts/final-verification.py",
+   "line": 170,
+   "func": "check7_evidence_paths",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 참조 없음(수동 실행·고아 후보)",
+    "proven": false,
+    "refs": []
+   }
+  },
+  {
+   "file": ".claude/scripts/haiku-validate.py",
+   "line": 104,
+   "func": "call_haiku",
+   "class": "ai_api",
+   "target": "anthropic",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "해당 파이썬 패키지(anthropic·chromadb)가 설치돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (import 실패 = 기능 끔(의미 검색 기본 OFF · BM25 경로))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "실행 연결(subprocess 실행)",
+    "proven": true,
+    "refs": [
+     ".claude/scripts/test-haiku.py"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/hook-profile.py",
+   "line": 24,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/verify-hook-scope.py",
+     ".cursor/rules/kit-rules.mdc",
+     ".cursorrules",
+     ".windsurfrules"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/hook-profile.py",
+   "line": 43,
+   "func": "ensure_table",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/verify-hook-scope.py",
+     ".cursor/rules/kit-rules.mdc",
+     ".cursorrules",
+     ".windsurfrules"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/hook-profile.py",
+   "line": 47,
+   "func": "ensure_table",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/verify-hook-scope.py",
+     ".cursor/rules/kit-rules.mdc",
+     ".cursorrules",
+     ".windsurfrules"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/hook-profile.py",
+   "line": 72,
+   "func": "record_hook",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/verify-hook-scope.py",
+     ".cursor/rules/kit-rules.mdc",
+     ".cursorrules",
+     ".windsurfrules"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/hook-profile.py",
+   "line": 84,
+   "func": "record_hook",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/verify-hook-scope.py",
+     ".cursor/rules/kit-rules.mdc",
+     ".cursorrules",
+     ".windsurfrules"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/hook-profile.py",
+   "line": 131,
+   "func": "generate_report",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/verify-hook-scope.py",
+     ".cursor/rules/kit-rules.mdc",
+     ".cursorrules",
+     ".windsurfrules"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/hourglass-audit.py",
+   "line": 178,
+   "func": "check_codex_verify",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/integrated-audit.py",
+     "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.json"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/hourglass-audit.py",
+   "line": 182,
+   "func": "check_codex_verify",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/integrated-audit.py",
+     "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.json"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/hourly-report.sh",
+   "line": 26,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "tasklist",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/hourly-report.bat"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/hourly-report.sh",
+   "line": 50,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "curl",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/hourly-report.bat"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/hourly-report.sh",
+   "line": 54,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "curl",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/hourly-report.bat"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/inject-lecturer-intros.py",
+   "line": 32,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 참조 없음(수동 실행·고아 후보)",
+    "proven": false,
+    "refs": []
+   }
+  },
+  {
+   "file": ".claude/scripts/inject-lecturer-intros.py",
+   "line": 37,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 참조 없음(수동 실행·고아 후보)",
+    "proven": false,
+    "refs": []
+   }
+  },
+  {
+   "file": ".claude/scripts/install-sec-tools.sh",
+   "line": 54,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "pip",
+   "guarded": true,
+   "caller": "PreToolUse(Bash|PowerShell) via tool-dispatch (경유 plugins/sec_scan/hooks/pre-commit-secrets.sh)",
+   "scope": "kit 자체",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": ".claude/scripts/install-sec-tools.sh",
+   "line": 56,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "pip",
+   "guarded": true,
+   "caller": "PreToolUse(Bash|PowerShell) via tool-dispatch (경유 plugins/sec_scan/hooks/pre-commit-secrets.sh)",
+   "scope": "kit 자체",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": ".claude/scripts/install-sec-tools.sh",
+   "line": 104,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "curl",
+   "guarded": true,
+   "caller": "PreToolUse(Bash|PowerShell) via tool-dispatch (경유 plugins/sec_scan/hooks/pre-commit-secrets.sh)",
+   "scope": "kit 자체",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": ".claude/scripts/install-sec-tools.sh",
+   "line": 106,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "curl",
+   "guarded": true,
+   "caller": "PreToolUse(Bash|PowerShell) via tool-dispatch (경유 plugins/sec_scan/hooks/pre-commit-secrets.sh)",
+   "scope": "kit 자체",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": ".claude/scripts/install-tools.sh",
+   "line": 17,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "playwright",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 문서 언급만",
+    "proven": false,
+    "refs": [
+     "guide.txt"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/install-tools.sh",
+   "line": 18,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "pip",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 문서 언급만",
+    "proven": false,
+    "refs": [
+     "guide.txt"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/install-tools.sh",
+   "line": 25,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "ollama",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 문서 언급만",
+    "proven": false,
+    "refs": [
+     "guide.txt"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/install-tools.sh",
+   "line": 38,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "ffmpeg",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 문서 언급만",
+    "proven": false,
+    "refs": [
+     "guide.txt"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/install-tools.sh",
+   "line": 38,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "tesseract",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 문서 언급만",
+    "proven": false,
+    "refs": [
+     "guide.txt"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/integrated-audit.py",
+   "line": 40,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/final-verification.py",
+     ".claude/scripts/lookup-rule.py",
+     ".claude/scripts/verify-fresh-clone.py",
+     "docs/FINAL_VERIFICATION.json",
+     "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.json"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/integrated-audit.py",
+   "line": 59,
+   "func": "r1_learning",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/final-verification.py",
+     ".claude/scripts/lookup-rule.py",
+     ".claude/scripts/verify-fresh-clone.py",
+     "docs/FINAL_VERIFICATION.json",
+     "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.json"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/integrated-audit.py",
+   "line": 200,
+   "func": "r4_codex",
+   "class": "ai_cli",
+   "target": "codex",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/final-verification.py",
+     ".claude/scripts/lookup-rule.py",
+     ".claude/scripts/verify-fresh-clone.py",
+     "docs/FINAL_VERIFICATION.json",
+     "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.json"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/integrated-audit.py",
+   "line": 202,
+   "func": "r4_codex",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/final-verification.py",
+     ".claude/scripts/lookup-rule.py",
+     ".claude/scripts/verify-fresh-clone.py",
+     "docs/FINAL_VERIFICATION.json",
+     "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.json"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/integrated-audit.py",
+   "line": 349,
+   "func": "r8_propagation",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/final-verification.py",
+     ".claude/scripts/lookup-rule.py",
+     ".claude/scripts/verify-fresh-clone.py",
+     "docs/FINAL_VERIFICATION.json",
+     "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.json"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/integrated-audit.py",
+   "line": 542,
+   "func": "gen_report",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/final-verification.py",
+     ".claude/scripts/lookup-rule.py",
+     ".claude/scripts/verify-fresh-clone.py",
+     "docs/FINAL_VERIFICATION.json",
+     "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.json"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/kit-stats.py",
+   "line": 22,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": true,
+   "caller": "UserPromptSubmit via prompt-dispatch (경유 .claude/hooks/prompt/suggest_skills.py)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": ".claude/scripts/kit-stats.py",
+   "line": 30,
+   "func": "_q",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": true,
+   "caller": "UserPromptSubmit via prompt-dispatch (경유 .claude/hooks/prompt/suggest_skills.py)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": ".claude/scripts/kit-stats.py",
+   "line": 86,
+   "func": "stats_db",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "UserPromptSubmit via prompt-dispatch (경유 .claude/hooks/prompt/suggest_skills.py)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": ".claude/scripts/kit-stats.py",
+   "line": 93,
+   "func": "stats_db",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "UserPromptSubmit via prompt-dispatch (경유 .claude/hooks/prompt/suggest_skills.py)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": ".claude/scripts/kit-stats.py",
+   "line": 104,
+   "func": "stats_db",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "UserPromptSubmit via prompt-dispatch (경유 .claude/hooks/prompt/suggest_skills.py)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": ".claude/scripts/learn-style.py",
+   "line": 29,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/learn-user-patterns.py"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/learn-style.py",
+   "line": 64,
+   "func": "analyze_db",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/learn-user-patterns.py"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/learn-user-patterns.py",
+   "line": 18,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/suggest-learned-patterns.py"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/learn-user-patterns.py",
+   "line": 54,
+   "func": "main",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/suggest-learned-patterns.py"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/learn-user-patterns.py",
+   "line": 59,
+   "func": "main",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/suggest-learned-patterns.py"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/learn-user-patterns.py",
+   "line": 80,
+   "func": "main",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/suggest-learned-patterns.py"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/ledger_goal_integrity.py",
+   "line": 27,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "PreCompact (경유 .claude/scripts/request-ledger.py)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": ".claude/scripts/lib/ledger_goal_integrity.py",
+   "line": 48,
+   "func": "check",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "PreCompact (경유 .claude/scripts/request-ledger.py)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": ".claude/scripts/lib/ledger_goal_integrity.py",
+   "line": 50,
+   "func": "check",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "caller": "PreCompact (경유 .claude/scripts/request-ledger.py)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": ".claude/scripts/lib/task_state.py",
+   "line": 21,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "실행 연결(셸 실행 줄)",
+    "proven": true,
+    "refs": [
+     ".claude/scripts/codex-auto.bat",
+     ".claude/scripts/gemini-auto.bat",
+     ".claude/scripts/haiku-auto.bat"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/task_state.py",
+   "line": 31,
+   "func": "update",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "실행 연결(셸 실행 줄)",
+    "proven": true,
+    "refs": [
+     ".claude/scripts/codex-auto.bat",
+     ".claude/scripts/gemini-auto.bat",
+     ".claude/scripts/haiku-auto.bat"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/watchdog_helpers.py",
+   "line": 204,
+   "func": "_get_rss_via_tasklist",
+   "class": "ext_cmd",
+   "target": "tasklist",
+   "guarded": false,
+   "caller": "SessionStart (경유 .claude/scripts/watchdog.py)",
+   "scope": "kit 자체",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": ".claude/scripts/lib/watchdog_helpers.py",
+   "line": 327,
+   "func": "kill_worker_tree",
+   "class": "ext_cmd",
+   "target": "taskkill",
+   "guarded": false,
+   "caller": "SessionStart (경유 .claude/scripts/watchdog.py)",
+   "scope": "kit 자체",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": ".claude/scripts/log-activation.py",
+   "line": 12,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "실행 연결(동적 로드)",
+    "proven": true,
+    "refs": [
+     ".claude/hooks/prompt/user_prompt_auto_planner.py"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/log-activation.py",
+   "line": 37,
+   "func": "log",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "실행 연결(동적 로드)",
+    "proven": true,
+    "refs": [
+     ".claude/hooks/prompt/user_prompt_auto_planner.py"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/log-activation.py",
+   "line": 59,
+   "func": "report",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "실행 연결(동적 로드)",
+    "proven": true,
+    "refs": [
+     ".claude/hooks/prompt/user_prompt_auto_planner.py"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/log-decision.py",
+   "line": 19,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "실행 연결(동적 로드)",
+    "proven": true,
+    "refs": [
+     ".claude/hooks/prompt/user_prompt_auto_planner.py"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/log-decision.py",
+   "line": 59,
+   "func": "log",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "실행 연결(동적 로드)",
+    "proven": true,
+    "refs": [
+     ".claude/hooks/prompt/user_prompt_auto_planner.py"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/rag-graph.py",
+   "line": 14,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/hooks/brief-unused-features.sh",
+     ".claude/hooks/detect-efficiency.sh",
+     ".claude/hooks/prompt/detect_efficiency.py",
+     ".claude/scripts/build-arch-lecture-doc.py"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/rag-graph.py",
+   "line": 55,
+   "func": "build_graph",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/hooks/brief-unused-features.sh",
+     ".claude/hooks/detect-efficiency.sh",
+     ".claude/hooks/prompt/detect_efficiency.py",
+     ".claude/scripts/build-arch-lecture-doc.py"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/rag-graph.py",
+   "line": 56,
+   "func": "build_graph",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/hooks/brief-unused-features.sh",
+     ".claude/hooks/detect-efficiency.sh",
+     ".claude/hooks/prompt/detect_efficiency.py",
+     ".claude/scripts/build-arch-lecture-doc.py"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/rag-graph.py",
+   "line": 98,
+   "func": "graph_search",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/hooks/brief-unused-features.sh",
+     ".claude/hooks/detect-efficiency.sh",
+     ".claude/hooks/prompt/detect_efficiency.py",
+     ".claude/scripts/build-arch-lecture-doc.py"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/rag-multimodal.py",
+   "line": 26,
+   "func": "build_image_index",
+   "class": "ai_api",
+   "target": "chromadb",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "해당 파이썬 패키지(anthropic·chromadb)가 설치돼 있음",
+   "alt": "import 실패 = 기능 끔(의미 검색 기본 OFF · BM25 경로)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/hooks/detect-efficiency.sh",
+     ".claude/hooks/prompt/detect_efficiency.py",
+     ".claude/scripts/build-arch-lecture-doc.py"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/rag-multimodal.py",
+   "line": 56,
+   "func": "multimodal_search",
+   "class": "ai_api",
+   "target": "chromadb",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "해당 파이썬 패키지(anthropic·chromadb)가 설치돼 있음",
+   "alt": "import 실패 = 기능 끔(의미 검색 기본 OFF · BM25 경로)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/hooks/detect-efficiency.sh",
+     ".claude/hooks/prompt/detect_efficiency.py",
+     ".claude/scripts/build-arch-lecture-doc.py"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/rag-recall.py",
+   "line": 28,
+   "func": "_ensure_chromadb",
+   "class": "ai_api",
+   "target": "chromadb",
+   "guarded": true,
+   "caller": "UserPromptSubmit via prompt-dispatch (경유 .claude/hooks/prompt/user_prompt_auto_planner.py)",
+   "scope": "kit 자체",
+   "assume": "해당 파이썬 패키지(anthropic·chromadb)가 설치돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (import 실패 = 기능 끔(의미 검색 기본 OFF · BM25 경로))",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": ".claude/scripts/rag-recall.py",
+   "line": 38,
+   "func": "_ensure_chromadb",
+   "class": "ai_api",
+   "target": "chromadb",
+   "guarded": true,
+   "caller": "UserPromptSubmit via prompt-dispatch (경유 .claude/hooks/prompt/user_prompt_auto_planner.py)",
+   "scope": "kit 자체",
+   "assume": "해당 파이썬 패키지(anthropic·chromadb)가 설치돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (import 실패 = 기능 끔(의미 검색 기본 OFF · BM25 경로))",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": ".claude/scripts/rag-recall.py",
+   "line": 48,
+   "func": "_get_client",
+   "class": "ai_api",
+   "target": "chromadb",
+   "guarded": false,
+   "caller": "UserPromptSubmit via prompt-dispatch (경유 .claude/hooks/prompt/user_prompt_auto_planner.py)",
+   "scope": "kit 자체",
+   "assume": "해당 파이썬 패키지(anthropic·chromadb)가 설치돼 있음",
+   "alt": "import 실패 = 기능 끔(의미 검색 기본 OFF · BM25 경로)",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": ".claude/scripts/rag-recall.py",
+   "line": 58,
+   "func": "_get_embedding_fn",
+   "class": "ai_api",
+   "target": "chromadb",
+   "guarded": false,
+   "caller": "UserPromptSubmit via prompt-dispatch (경유 .claude/hooks/prompt/user_prompt_auto_planner.py)",
+   "scope": "kit 자체",
+   "assume": "해당 파이썬 패키지(anthropic·chromadb)가 설치돼 있음",
+   "alt": "import 실패 = 기능 끔(의미 검색 기본 OFF · BM25 경로)",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": ".claude/scripts/sync-assistant-from-jsonl.py",
+   "line": 31,
+   "func": "main",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "Stop(async) via tool-dispatch (경유 .claude/hooks/save-session-summary.sh)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": ".claude/scripts/sync-assistant-from-jsonl.py",
+   "line": 35,
+   "func": "main",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "caller": "Stop(async) via tool-dispatch (경유 .claude/hooks/save-session-summary.sh)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": ".claude/scripts/track-determinism.py",
+   "line": 18,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "실행 연결(셸 실행 줄)",
+    "proven": true,
+    "refs": [
+     ".claude/scripts/smoke-test.sh"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/track-determinism.py",
+   "line": 56,
+   "func": "log",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "실행 연결(셸 실행 줄)",
+    "proven": true,
+    "refs": [
+     ".claude/scripts/smoke-test.sh"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/track-determinism.py",
+   "line": 102,
+   "func": "report",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "실행 연결(셸 실행 줄)",
+    "proven": true,
+    "refs": [
+     ".claude/scripts/smoke-test.sh"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/watchdog-start.bat",
+   "line": 24,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "tasklist",
+   "guarded": true,
+   "caller": "SessionStart (경유 plugins/exec_orch/hooks/force-restart-stale-watchdog.sh)",
+   "scope": "kit 자체",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": ".claude/scripts/web-cli-auto-bridge.py",
+   "line": 38,
+   "func": "<module>",
+   "class": "ai_api",
+   "target": "anthropic",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "해당 파이썬 패키지(anthropic·chromadb)가 설치돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (import 실패 = 기능 끔(의미 검색 기본 OFF · BM25 경로))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 문서 언급만",
+    "proven": false,
+    "refs": [
+     "docs/FINAL_AUDIT_PLAN_2026-11-03.md"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/workflow-test-repair.py",
+   "line": 37,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 문서 언급만",
+    "proven": false,
+    "refs": [
+     ".claude/workflows/README.md",
+     "guide.txt"
+    ]
+   }
+  },
+  {
+   "file": ".claude/scripts/workflow-test-repair.py",
+   "line": 123,
+   "func": "main",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 문서 언급만",
+    "proven": false,
+    "refs": [
+     ".claude/workflows/README.md",
+     "guide.txt"
+    ]
+   }
+  },
+  {
+   "file": "plugins/design_ppt/hooks/hook-09-ocr-verify.sh",
+   "line": 186,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": false,
+   "caller": "PostToolUse(Bash) via tool-dispatch (경유 .claude/hooks/tool/hook_09_ocr_verify.py)",
+   "scope": "대상 프로젝트(플러그인 기능)",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": "plugins/design_ppt/hooks/hook-09-ocr-verify.sh",
+   "line": 193,
+   "func": "<module>",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "guarded": false,
+   "caller": "PostToolUse(Bash) via tool-dispatch (경유 .claude/hooks/tool/hook_09_ocr_verify.py)",
+   "scope": "대상 프로젝트(플러그인 기능)",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": "plugins/design_video/scripts/check-ffmpeg.sh",
+   "line": 5,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "ffmpeg",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(플러그인 기능)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 문서 언급만",
+    "proven": false,
+    "refs": [
+     "plugins/design_video/SPEC.md"
+    ]
+   }
+  },
+  {
+   "file": "plugins/design_video/scripts/check-ffmpeg.sh",
+   "line": 6,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "ffmpeg",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(플러그인 기능)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 문서 언급만",
+    "proven": false,
+    "refs": [
+     "plugins/design_video/SPEC.md"
+    ]
+   }
+  },
+  {
+   "file": "plugins/eval_quality/scripts/score_task.py",
+   "line": 70,
+   "func": "call_haiku",
+   "class": "ai_api",
+   "target": "anthropic",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "해당 파이썬 패키지(anthropic·chromadb)가 설치돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (import 실패 = 기능 끔(의미 검색 기본 OFF · BM25 경로))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "실행 연결(셸 실행 줄)",
+    "proven": true,
+    "refs": [
+     "plugins/eval_quality/scripts/score_task.sh"
+    ]
+   }
+  },
+  {
+   "file": "plugins/exec_orch/hooks/auto-install-deps.sh",
+   "line": 94,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "caller": "직접: SessionStart",
+   "scope": "kit 자체",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": "plugins/exec_orch/hooks/auto-install-deps.sh",
+   "line": 107,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "caller": "직접: SessionStart",
+   "scope": "kit 자체",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": "plugins/exec_orch/hooks/auto-install-deps.sh",
+   "line": 111,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "caller": "직접: SessionStart",
+   "scope": "kit 자체",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": "plugins/exec_orch/hooks/auto-install-deps.sh",
+   "line": 112,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "caller": "직접: SessionStart",
+   "scope": "kit 자체",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": "plugins/exec_orch/hooks/auto-install-deps.sh",
+   "line": 122,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "caller": "직접: SessionStart",
+   "scope": "kit 자체",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": "plugins/exec_orch/hooks/auto-install-deps.sh",
+   "line": 131,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "caller": "직접: SessionStart",
+   "scope": "kit 자체",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": "plugins/exec_orch/hooks/auto-install-deps.sh",
+   "line": 140,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "caller": "직접: SessionStart",
+   "scope": "kit 자체",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": "plugins/exec_orch/hooks/auto-install-deps.sh",
+   "line": 161,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "caller": "직접: SessionStart",
+   "scope": "kit 자체",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": "plugins/exec_orch/hooks/hook-05-post-deploy.sh",
+   "line": 18,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "curl",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/retired-hooks.json"
+    ]
+   }
+  },
+  {
+   "file": "plugins/exec_orch/hooks/hook-05-post-deploy.sh",
+   "line": 20,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "curl",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/scripts/retired-hooks.json"
+    ]
+   }
+  },
+  {
+   "file": "plugins/exec_orch/hooks/hook-06-notify.sh",
+   "line": 32,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "curl",
+   "guarded": true,
+   "caller": "직접: Stop(async) via tool-dispatch",
+   "scope": "kit 자체",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": "plugins/exec_orch/hooks/hook-06-notify.sh",
+   "line": 41,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "curl",
+   "guarded": false,
+   "caller": "직접: Stop(async) via tool-dispatch",
+   "scope": "kit 자체",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": "plugins/exec_orch/hooks/hook-06-notify.sh",
+   "line": 51,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "curl",
+   "guarded": false,
+   "caller": "직접: Stop(async) via tool-dispatch",
+   "scope": "kit 자체",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": "plugins/exec_remote/scripts/bootstrap-vps.sh",
+   "line": 21,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "node",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(플러그인 기능)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     "plugins/exec_remote/scripts/deploy-kit.sh"
+    ]
+   }
+  },
+  {
+   "file": "plugins/exec_remote/scripts/bootstrap-vps.sh",
+   "line": 22,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "curl",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(플러그인 기능)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     "plugins/exec_remote/scripts/deploy-kit.sh"
+    ]
+   }
+  },
+  {
+   "file": "plugins/exec_remote/scripts/bootstrap-vps.sh",
+   "line": 25,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "node",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(플러그인 기능)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     "plugins/exec_remote/scripts/deploy-kit.sh"
+    ]
+   }
+  },
+  {
+   "file": "plugins/exec_remote/scripts/bootstrap-vps.sh",
+   "line": 26,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "npm",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(플러그인 기능)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     "plugins/exec_remote/scripts/deploy-kit.sh"
+    ]
+   }
+  },
+  {
+   "file": "plugins/exec_remote/scripts/bootstrap-vps.sh",
+   "line": 29,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(플러그인 기능)",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     "plugins/exec_remote/scripts/deploy-kit.sh"
+    ]
+   }
+  },
+  {
+   "file": "plugins/exec_remote/scripts/bootstrap-vps.sh",
+   "line": 30,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "curl",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(플러그인 기능)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     "plugins/exec_remote/scripts/deploy-kit.sh"
+    ]
+   }
+  },
+  {
+   "file": "plugins/exec_remote/scripts/bootstrap-vps.sh",
+   "line": 37,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(플러그인 기능)",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     "plugins/exec_remote/scripts/deploy-kit.sh"
+    ]
+   }
+  },
+  {
+   "file": "plugins/exec_remote/scripts/deploy-kit.sh",
+   "line": 53,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(플러그인 기능)",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "실행 연결(셸 실행 줄)",
+    "proven": true,
+    "refs": [
+     "plugins/exec_remote/scripts/bootstrap-vps.sh"
+    ]
+   }
+  },
+  {
+   "file": "plugins/exec_scheduler/scripts/register-task.sh",
+   "line": 25,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/hooks/auto-register-scheduled-tasks.sh"
+    ]
+   }
+  },
+  {
+   "file": "plugins/exec_scheduler/scripts/register-task.sh",
+   "line": 27,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/hooks/auto-register-scheduled-tasks.sh"
+    ]
+   }
+  },
+  {
+   "file": "plugins/exec_session_guard/hooks/hook-gemini-recap.sh",
+   "line": 33,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "gemini",
+   "guarded": true,
+   "caller": "직접: SessionEnd",
+   "scope": "kit 자체",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": "plugins/exec_session_guard/hooks/outbox-write.sh",
+   "line": 85,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "curl",
+   "guarded": true,
+   "caller": "직접: Stop(async) via tool-dispatch, PostToolUseFailure(Bash)",
+   "scope": "kit 자체",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": "plugins/exec_session_guard/hooks/outbox-write.sh",
+   "line": 88,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "curl",
+   "guarded": true,
+   "caller": "직접: Stop(async) via tool-dispatch, PostToolUseFailure(Bash)",
+   "scope": "kit 자체",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ]
+  },
+  {
+   "file": "plugins/mcp_social/scripts/check-mcp.sh",
+   "line": 5,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "kit 자체",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     ".claude/hooks/auto-install-deps.sh",
+     ".claude/hooks/check-mcp-health.sh",
+     ".claude/scripts/refresh-mcp-status.sh",
+     ".claude/scripts/verify-hook-scope.py",
+     ".claude/settings.json"
+    ]
+   }
+  },
+  {
+   "file": "plugins/music_studio/scripts/check-tools.sh",
+   "line": 5,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "ffmpeg",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(플러그인 기능)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 참조 없음(수동 실행·고아 후보)",
+    "proven": false,
+    "refs": []
+   }
+  },
+  {
+   "file": "setup/modules/05-services.bat",
+   "line": 45,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "reg",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/05-services.bat",
+   "line": 52,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "taskkill",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/05-services.bat",
+   "line": 55,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "reg",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/06-prereqs.bat",
+   "line": 14,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "npm",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/06-prereqs.bat",
+   "line": 20,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "winget",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/06-prereqs.bat",
+   "line": 25,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "winget",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/06-prereqs.bat",
+   "line": 28,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "npm",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/06-prereqs.bat",
+   "line": 36,
+   "func": "CHECK_CODEX",
+   "class": "ai_cli",
+   "target": "codex",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/06-prereqs.bat",
+   "line": 41,
+   "func": "CHECK_CODEX",
+   "class": "ext_cmd",
+   "target": "npm",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/06-prereqs.bat",
+   "line": 42,
+   "func": "CHECK_CODEX",
+   "class": "ai_cli",
+   "target": "codex",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/06-prereqs.bat",
+   "line": 47,
+   "func": "CHECK_CODEX",
+   "class": "ai_cli",
+   "target": "gemini",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/06-prereqs.bat",
+   "line": 52,
+   "func": "CHECK_CODEX",
+   "class": "ext_cmd",
+   "target": "npm",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/06-prereqs.bat",
+   "line": 53,
+   "func": "CHECK_CODEX",
+   "class": "ai_cli",
+   "target": "gemini",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/06-prereqs.bat",
+   "line": 59,
+   "func": "CHECK_CLAUDE",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/06-prereqs.bat",
+   "line": 63,
+   "func": "CHECK_CLAUDE",
+   "class": "ext_cmd",
+   "target": "tasklist",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/06-prereqs.bat",
+   "line": 72,
+   "func": "CHECK_CLAUDE",
+   "class": "ext_cmd",
+   "target": "winget",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/06-prereqs.bat",
+   "line": 74,
+   "func": "CHECK_CLAUDE",
+   "class": "ext_cmd",
+   "target": "winget",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/06-prereqs.bat",
+   "line": 92,
+   "func": "CHECK_CLAUDE",
+   "class": "ext_cmd",
+   "target": "winget",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/06-prereqs.bat",
+   "line": 94,
+   "func": "CHECK_CLAUDE",
+   "class": "ext_cmd",
+   "target": "winget",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/06-prereqs.bat",
+   "line": 109,
+   "func": "CHECK_CLAUDE",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/06-prereqs.bat",
+   "line": 110,
+   "func": "CHECK_CLAUDE",
+   "class": "ai_cli",
+   "target": "codex",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/06-prereqs.bat",
+   "line": 111,
+   "func": "CHECK_CLAUDE",
+   "class": "ai_cli",
+   "target": "codex",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/06-prereqs.bat",
+   "line": 112,
+   "func": "CHECK_CLAUDE",
+   "class": "ai_cli",
+   "target": "gemini",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/06-prereqs.bat",
+   "line": 113,
+   "func": "CHECK_CLAUDE",
+   "class": "ai_cli",
+   "target": "gemini",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/08-plugins.bat",
+   "line": 14,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/09-finalize.bat",
+   "line": 50,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "npm",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/09-finalize.bat",
+   "line": 69,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/09-finalize.bat",
+   "line": 82,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "ollama",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/09-finalize.bat",
+   "line": 126,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/10-video-restore.bat",
+   "line": 76,
+   "func": "CHECK_FFMPEG",
+   "class": "ext_cmd",
+   "target": "ffmpeg",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     "setup/modules/11-media-enhance.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/10-video-restore.bat",
+   "line": 81,
+   "func": "CHECK_FFMPEG",
+   "class": "ext_cmd",
+   "target": "winget",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     "setup/modules/11-media-enhance.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/10-video-restore.bat",
+   "line": 83,
+   "func": "CHECK_FFMPEG",
+   "class": "ext_cmd",
+   "target": "winget",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     "setup/modules/11-media-enhance.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/10-video-restore.bat",
+   "line": 87,
+   "func": "CHECK_FFMPEG",
+   "class": "ext_cmd",
+   "target": "ffmpeg",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     "setup/modules/11-media-enhance.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/11-media-enhance.bat",
+   "line": 43,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "tesseract",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/11-media-enhance.bat",
+   "line": 48,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "winget",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/11-media-enhance.bat",
+   "line": 50,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "winget",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/11-media-enhance.bat",
+   "line": 51,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "tesseract",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/13-init-state-db.bat",
+   "line": 29,
+   "func": "<module>",
+   "class": "db",
+   "target": "orca.db",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/14-mcp-figma.bat",
+   "line": 14,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/14-mcp-figma.bat",
+   "line": 21,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "npx",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/14-mcp-figma.bat",
+   "line": 29,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/14-mcp-figma.bat",
+   "line": 38,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/15-auto-dev.bat",
+   "line": 48,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/15-auto-dev.bat",
+   "line": 51,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/16-mcp-headroom-claude-mem.bat",
+   "line": 45,
+   "func": "CLAUDE_MEM",
+   "class": "ext_cmd",
+   "target": "npx",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/16-mcp-headroom-claude-mem.bat",
+   "line": 65,
+   "func": "CLAUDE_MEM",
+   "class": "ext_cmd",
+   "target": "npx",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/17-community-standards.bat",
+   "line": 9,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "npx",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/17-community-standards.bat",
+   "line": 12,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/17-community-standards.bat",
+   "line": 18,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/17-community-standards.bat",
+   "line": 24,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "설치·배포 진입점",
+    "proven": true,
+    "refs": [
+     "setup/setup.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/18-daily-artifact-refresh.bat",
+   "line": 24,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     "docs/build_claude_process_100.py"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/18-daily-artifact-refresh.bat",
+   "line": 25,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     "docs/build_claude_process_100.py"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/19-orca-10min-loop.bat",
+   "line": 27,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 문서 언급만",
+    "proven": false,
+    "refs": [
+     "guide.txt"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/19-orca-10min-loop.bat",
+   "line": 35,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 문서 언급만",
+    "proven": false,
+    "refs": [
+     "guide.txt"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/19-orca-10min-loop.bat",
+   "line": 39,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 문서 언급만",
+    "proven": false,
+    "refs": [
+     "guide.txt"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/19-webtech-sync.bat",
+   "line": 26,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 문서 언급만",
+    "proven": false,
+    "refs": [
+     "guide.txt"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/19-webtech-sync.bat",
+   "line": 34,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 문서 언급만",
+    "proven": false,
+    "refs": [
+     "guide.txt"
+    ]
+   }
+  },
+  {
+   "file": "setup/modules/19-webtech-sync.bat",
+   "line": 35,
+   "func": "<module>",
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 문서 언급만",
+    "proven": false,
+    "refs": [
+     "guide.txt"
+    ]
+   }
+  },
+  {
+   "file": "setup/scripts/auto-dev-wrapper.bat",
+   "line": 13,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": true,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     "setup/modules/15-auto-dev.bat"
+    ]
+   }
+  },
+  {
+   "file": "setup/scripts/auto-dev-wrapper.bat",
+   "line": 33,
+   "func": "<module>",
+   "class": "ai_cli",
+   "target": "claude",
+   "guarded": false,
+   "caller": "호출자 미확인(수동 실행·설치 스크립트·다른 스크립트 문자열 호출)",
+   "scope": "대상 프로젝트(설치)",
+   "assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "alt": "which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11)",
+   "verify_id": [
+    "시험 없음"
+   ],
+   "caller_resolved": {
+    "class": "UNKNOWN · 이름 언급(실행 연결 아님)",
+    "proven": false,
+    "refs": [
+     "setup/modules/15-auto-dev.bat"
+    ]
+   }
+  }
+ ],
+ "unknown_47_reconciliation": {
+  "task_expected": 47,
+  "current_authoritative_unknown_points": 385,
+  "historical_note": "47은 2026-12-15 중간 집계(문서 언급 31 + 참조 없음 16). 후속 정정은 이름/문서/시험 참조를 실행 증거로 보지 않는다. 현 정본 320점 재분류는 proven 149 + 비실행 참조 162 + 무참조 9이고, 다른 258개 중 직접 진입 44만 기존 링크로 남기며 전파 그래프 후보 214는 확정 증거로 세지 않는다.",
+  "unresolved_files_count": 103,
+  "status": "작업서 숫자와 정정된 현 정본 불일치; 47을 강제하지 않고 현재 JSON을 사용"
+ }
+}

@@ -68,6 +68,8 @@ class V(ast.NodeVisitor):
     def __init__(self, src, rel):
         self.src, self.rel = src, rel
         self.stack, self.calls, self.spawns, self.aliases = [], [], [], {}
+        self.functions = []
+        self.version_branches = []
 
     def visit_Import(self, n):
         for a in n.names:
@@ -78,6 +80,7 @@ class V(ast.NodeVisitor):
             self.aliases[a.asname or a.name] = f"{n.module}.{a.name}" if n.module else a.name
 
     def _fn(self, n):
+        self.functions.append(n.name)
         self.stack.append(n)
         self.generic_visit(n)
         self.stack.pop()
@@ -113,6 +116,51 @@ class V(ast.NodeVisitor):
             self.calls.append((fname, d, self.aliases.get(d.split(".")[0], d.split(".")[0]), n.lineno))
         self.generic_visit(n)
 
+    def visit_If(self, n):
+        self._version_branch(n.test, n.body, n.orelse)
+        self.generic_visit(n)
+
+    def visit_IfExp(self, n):
+        self._version_branch(n.test, [n.body], [n.orelse])
+        self.generic_visit(n)
+
+    def _version_branch(self, test, body, otherwise):
+        test_src = ast.get_source_segment(self.src, test) or ast.unparse(test)
+        if not VER_RX.search(test_src):
+            return
+        categories = []
+        for label, rx in (
+            ("os_name", re.compile(r"\bos\.name\b")),
+            ("sys_platform", re.compile(r"\bsys\.platform\b")),
+            ("python_version", re.compile(r"\bsys\.version_info\b")),
+            ("platform_release", re.compile(r"\bplatform\.(?:system|release|version)\b")),
+            ("windows_flag", re.compile(r"\b(?:IS_WIN|_WIN)\b")),
+        ):
+            if rx.search(test_src):
+                categories.append(label)
+
+        def body_kinds(nodes):
+            subtree = [x for node in nodes for x in ast.walk(node)]
+            calls = [x for x in subtree if isinstance(x, ast.Call)]
+            names = [dotted(x.func).lower() for x in calls]
+            kinds = []
+            if any(any((head, tail) in SPAWN for head, tail in [name.rsplit(".", 1)]) for name in names if "." in name):
+                kinds.append("process_creation")
+            rendered = " ".join((ast.get_source_segment(self.src, x) or "") for x in nodes).lower()
+            if any(token in rendered for token in ("tasklist", "taskkill", "createprocess", "creationflags", "startupinfo")):
+                kinds.append("process_management_or_flags")
+            if any(token in rendered for token in ("path", "directory", "os.sep", "platform")):
+                kinds.append("path_or_platform_behavior")
+            if not kinds:
+                kinds.append("other_behavior")
+            return kinds
+
+        self.version_branches.append({
+            "file": self.rel, "line": test.lineno, "condition": test_src,
+            "categories": categories, "then_content": body_kinds(body),
+            "else_content": body_kinds(otherwise) if otherwise else [],
+        })
+
 
 SH = {
     "start_visible": re.compile(r"(?i)(^|[\s&|(])start\s+(?!.*(/b\b|/min\b|//b\b))"),
@@ -128,7 +176,7 @@ ECHO = re.compile(r"(?i)^\s*@?(echo|write-host|printf)\b")
 
 
 def main():
-    spawns, wrappers, calls = [], defaultdict(set), []
+    spawns, wrappers, calls, version_branches, functions = [], defaultdict(set), [], [], []
     for p in files({".py"}):
         rel = p.relative_to(ROOT).as_posix()
         src = p.read_text(encoding="utf-8", errors="replace")
@@ -139,6 +187,8 @@ def main():
         v = V(src, rel)
         v.visit(t)
         spawns += v.spawns
+        version_branches += v.version_branches
+        functions += [(rel, name) for name in v.functions]
         for s in v.spawns:
             if s["func"] != "<module>":
                 wrappers[(rel, s["func"])].add(s["flag_kind"])
@@ -148,15 +198,99 @@ def main():
     for (rel, fn), kinds in wrappers.items():
         by_name[fn].append((rel, kinds))
     indirect = []
+    edges = []
+    by_function_name = defaultdict(list)
+    for rel, fn in functions:
+        by_function_name[fn].append(rel)
     for rel, caller, d, root, line in calls:
         name = d.rsplit(".", 1)[-1]
+        for target_rel in by_function_name.get(name, []):
+            mod = Path(target_rel).stem.replace("-", "_")
+            same = target_rel == rel and "." not in d
+            imported = mod in root or mod in d
+            if (same or imported) and not (target_rel == rel and caller == name):
+                edges.append(((rel, caller), (target_rel, name), line))
         for wrel, kinds in by_name.get(name, []):
             mod = Path(wrel).stem.replace("-", "_")
             same = wrel == rel and "." not in d
             imported = mod in root or mod in d
             if (same or imported) and not (wrel == rel and caller == name):
+                source = (rel, caller)
+                target = (wrel, name)
                 indirect.append({"file": rel, "line": line, "caller": caller, "wrapper": f"{wrel}:{name}",
                                  "wrapper_flags": sorted(kinds), "scope": scope_of(rel)})
+
+    # 고정점으로 직접 생성 함수와 간접 wrapper 호출 함수를 모두 찾고, 2단계 이상 체인을 보존한다.
+    direct = {(rel, fn): sorted(kinds) for (rel, fn), kinds in wrappers.items()}
+    reachable = set(direct)
+    changed = True
+    while changed:
+        changed = False
+    for caller, target, _ in edges:
+            if target in reachable and caller not in reachable:
+                reachable.add(caller)
+                changed = True
+    graph = defaultdict(list)
+    for caller, target, line in edges:
+        if target in reachable:
+            graph[caller].append((target, line))
+
+    def spawn_paths(start, path, seen, limit=8):
+        if len(path) >= limit:
+            return []
+        found = []
+        for target, line in graph.get(start, []):
+            if target in seen:
+                continue
+            next_path = path + [target]
+            if target in direct:
+                found.append((next_path, line))
+            else:
+                found.extend(spawn_paths(target, next_path, seen | {target}, limit))
+        return found
+
+    wrapper_chains = []
+    for start in sorted(reachable - set(direct)):
+        for path, line in spawn_paths(start, [start], {start}):
+            if len(path) >= 3:
+                wrapper_chains.append({
+                    "chain": [f"{rel}:{fn}" for rel, fn in path],
+                    "depth": len(path) - 1,
+                    "call_line": line,
+                    "terminal_flags": direct[path[-1]],
+                })
+
+    # 창 플래그가 없는 직접 spawn까지 이어지는 부모 함수 경로를 후보 증거로 별도 보존한다.
+    reverse = defaultdict(list)
+    for caller, target, line in edges:
+        reverse[target].append((caller, line))
+    spawn_flags = defaultdict(list)
+    spawn_sites = defaultdict(list)
+    for s in spawns:
+        if s["func"] != "<module>":
+            spawn_flags[(s["file"], s["func"])].append(s["flag_kind"])
+            spawn_sites[(s["file"], s["func"])].append(s["line"])
+    unspecified_spawn_parent_chains = []
+    for child, kinds in sorted(direct.items()):
+        if "none" not in kinds:
+            continue
+        frontier = [(child, [child], {child})]
+        while frontier:
+            node, path, seen = frontier.pop(0)
+            for parent, line in reverse.get(node, []):
+                if parent in seen:
+                    continue
+                parent_flags = spawn_flags.get(parent, [])
+                next_path = [parent] + path
+                unspecified_spawn_parent_chains.append({
+                    "chain": [f"{rel}:{fn}" for rel, fn in next_path],
+                    "line": line,
+                    "unspecified_spawn": f"{child[0]}:{child[1]}",
+                    "unspecified_spawn_lines": spawn_sites.get(child, []),
+                    "parent_spawn_flags": sorted(parent_flags),
+                    "parent_has_nonempty_spawn_flags": bool(parent_flags and any(x != "none" for x in parent_flags)),
+                })
+                frontier.append((parent, next_path, seen | {parent}))
     sh = []
     for p in files({".bat", ".cmd", ".ps1", ".sh"}):
         rel = p.relative_to(ROOT).as_posix()
@@ -178,6 +312,15 @@ def main():
         "no_timeout_run": sum(1 for s in spawns if not s["timeout"] and s["api"] in ("subprocess.run", "subprocess.check_output", "subprocess.call")),
         "wrappers": len(wrappers), "indirect_calls": len(indirect),
         "indirect_by_wrapper_flag": dict(Counter("|".join(x["wrapper_flags"]) for x in indirect)),
+        "wrapper_reachable_fixed_point": len(reachable),
+        "wrapper_chains_depth_2_plus": len(wrapper_chains),
+        "wrapper_chains": wrapper_chains,
+        "version_branch_count": len(version_branches),
+        "version_branch_categories": dict(Counter(c for b in version_branches for c in b["categories"])),
+        "version_branch_content": dict(Counter(c for b in version_branches for c in b["then_content"] + b["else_content"])),
+        "version_branches": version_branches,
+        "unspecified_spawn_parent_chain_count": len(unspecified_spawn_parent_chains),
+        "unspecified_spawn_parent_chains": unspecified_spawn_parent_chains,
         "shell_by_kind": dict(Counter(x["kind"] for x in sh)),
         "spawns": spawns, "indirect": indirect, "shell": sh,
     }

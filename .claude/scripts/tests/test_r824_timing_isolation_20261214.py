@@ -25,7 +25,8 @@ N_FILES = max(iv.GATE_PARALLEL_MIN_FILES, 20)
 
 def _hist(d: Path, name: str, full_only):
     d.mkdir(parents=True, exist_ok=True)
-    (d / f"regression-gate.{name}.json").write_text(json.dumps({"full_only_failures": full_only}), encoding="utf-8")
+    (d / f"regression-gate.{name}.json").write_text(
+        json.dumps({"summary": "1 failed in 1.0s", "full_only_failures": full_only}), encoding="utf-8")
 
 
 def test_learned_list_comes_from_existing_gate_results(tmp_path, monkeypatch):
@@ -35,6 +36,26 @@ def test_learned_list_comes_from_existing_gate_results(tmp_path, monkeypatch):
     (st / "regression-gate.bad.json").write_text("{broken", encoding="utf-8")  # 깨진 결과는 건너뜀
     monkeypatch.setenv("ORCH_GATE_HISTORY_DIR", str(st))
     assert iv.timing_sensitive_tests(tmp_path) == ["x/tests/test_a.py::test_one", "x/tests/test_b.py::test_two[p1]"]
+
+
+def test_timing_learning_ignores_runs_without_completed_test_summary(tmp_path, monkeypatch):
+    st = tmp_path / "state"
+    st.mkdir()
+    learned = "tests/test_real_run.py::test_flaky"
+    rows = [
+        {"tree": "incomplete", "at": 1, "status": "incomplete_staging", "summary": "staging incomplete",
+         "full_only_failures": ["tests/test_incomplete.py::test_x"]},
+        {"tree": "unverified", "at": 2, "status": "unverified", "summary": "result unavailable",
+         "full_only_failures": ["tests/test_unverified.py::test_x"]},
+        {"tree": "skip", "at": 3, "status": "skip", "summary": "20 skipped in 1.0s",
+         "full_only_failures": ["tests/test_skip.py::test_x"]},
+        {"tree": "executed", "at": 4, "status": "blocked", "summary": "1 failed in 2.0s",
+         "full_only_failures": [learned]},
+    ]
+    for row in rows:
+        (st / f"regression-gate.{row['tree']}.json").write_text(json.dumps(row), encoding="utf-8")
+    monkeypatch.setenv("ORCH_GATE_HISTORY_DIR", str(st))
+    assert iv.timing_sensitive_tests(tmp_path) == [learned]
 
 
 def test_candidates_scoped_to_selection_and_explicit_marker(tmp_path, monkeypatch):
@@ -132,7 +153,7 @@ def test_history_keeps_full_only_when_same_tree_result_is_overwritten(tmp_path, 
     st = tmp_path / ".claude" / "state"
     _hist(st, "same", [])                                                                    # 5회 통과가 덮어쓴 결과
     monkeypatch.setenv("ORCH_GATE_HISTORY_DIR", str(st))
-    iv._gate_history_append(tmp_path, {"tree": "same", "status": "blocked",
+    iv._gate_history_append(tmp_path, {"tree": "same", "status": "blocked", "summary": "1 failed in 1.0s",
                                        "full_only_failures": ["tests/test_p.py::test_perf"]})
     assert iv.timing_sensitive_tests(tmp_path) == ["tests/test_p.py::test_perf"]
 
@@ -142,7 +163,8 @@ def test_history_keeps_full_only_when_same_tree_result_is_overwritten(tmp_path, 
 def _hist_at(d: Path, name: str, full_only, at: float, tree: str = None):
     d.mkdir(parents=True, exist_ok=True)
     (d / f"regression-gate.{name}.json").write_text(
-        json.dumps({"tree": tree or name, "at": at, "full_only_failures": full_only}), encoding="utf-8")
+        json.dumps({"tree": tree or name, "at": at, "summary": "1 failed in 1.0s", "full_only_failures": full_only}),
+        encoding="utf-8")
 
 
 def test_old_evidence_expires_outside_window_and_is_relearned_on_recurrence(tmp_path, monkeypatch):
@@ -189,7 +211,8 @@ def test_history_from_isolated_worktree_lands_in_main_logs(tmp_path, monkeypatch
     wt = tmp_path / "wt"
     wt.mkdir()
     monkeypatch.setenv("ORCH_GATE_HISTORY_DIR", str(main_state))
-    iv._gate_history_append(wt, {"tree": "t1", "at": 5, "status": "pass", "full_only_failures": ["tests/a.py::test_a"]})
+    iv._gate_history_append(wt, {"tree": "t1", "at": 5, "status": "pass", "summary": "1 failed in 1.0s",
+                                 "full_only_failures": ["tests/a.py::test_a"]})
     assert (tmp_path / "main" / ".claude" / "logs" / "regression-gate-history.jsonl").is_file()
     assert not (wt / ".claude" / "logs").exists()
     assert iv.timing_sensitive_tests(wt) == ["tests/a.py::test_a"]
@@ -287,7 +310,7 @@ def test_history_rows_carry_run_origin_and_test_rows_skip_real_learning(tmp_path
     시험 안에서 돈 게이트 행은 실제 게이트(시험 밖) 학습에서 빠짐 · 시험 안 읽기에서는 그대로 보임 (단위 시험 재현성)."""
     import json as _j
     monkeypatch.setattr(iv, "_test_file_changed_since", lambda *a, **k: False)
-    iv._gate_history_append(tmp_path, {"tree": "t1", "status": "blocked", "at": 100,
+    iv._gate_history_append(tmp_path, {"tree": "t1", "status": "blocked", "at": 100, "summary": "1 failed in 1.0s",
                                        "full_only_failures": ["tests/test_q.py::test_q"]})
     row = _j.loads((tmp_path / ".claude" / "logs" / "regression-gate-history.jsonl").read_text(encoding="utf-8").splitlines()[-1])
     assert row["run"]["in_pytest"] is True and len(row["run"]["cwd_tag"]) == 12 and str(tmp_path) not in _j.dumps(row)
