@@ -48,3 +48,6 @@ agent별 파일: `subagent_r824_audit_20261217.md`, `subagent_r824_evidence_requ
 - 최신 roadmap은 동적 engineering 지시를 포함한다. 기존 Q/R 범위, 실행 증거, CPU/RAM/commit memory, 작업별 실측에 따라 우선순위를 재평가하되 R824 재사용 OFF, 신규 R/key·중복 엔진 금지, 외부/비가역 행위 제한, 검증 및 기존 push/판정 절차를 유지한다. 다중 CLI 계정 전환 항목은 복구 조건 전까지 동결 상태다.
 - 현재 턴에서 `r824_seven_stage_audit`와 `urgent_directive_inventory`를 병렬 실행했다. 이들의 전문/미확인은 각 agent 보고서와 inventory에 기록했다. 협업 runtime은 개별 실행 시간과 token 사용량을 제공하지 않았다.
 - 공식 OpenAI 멀티 에이전트 문서: https://developers.openai.com/api/docs/guides/responses-multi-agent — 독립 작업 분할과 병렬 실행 방식을 설명한다. 현재 턴의 두 agent 실제 동시 수행은 collaboration agent 목록/완료 메시지로 확인했다.
+# 병렬 메트릭 및 공식 레퍼런스
+
+Agent별 wall time/token, Main Agent의 agent 대기시간, 직렬 처리 대비 절감시간 및 추가 token 비용은 runtime/비교군 미제공으로 UNKNOWN이다. 이 세션에서 `r824_seven_stage_audit`와 `urgent_directive_inventory`를 독립 과제로 병렬 실행한 사실은 확인했다. 각 결과, 겹치는 조사 범위, 최신 공식 OpenAI reference 등록은 `subagent_parallel_metrics_20261217.md`에 기록했다. 전체 gate는 2시간을 넘겨 사용자 지시로 Ctrl+C 종료(exit 1); final JSON 없이 미완료다.

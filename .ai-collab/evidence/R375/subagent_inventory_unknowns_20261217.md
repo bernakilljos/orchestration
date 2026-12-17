@@ -20,3 +20,9 @@
 - `subagent_r824_seven_stage_audit_20261217.md`: R824 최신 상태와 실행 순서에 대한 읽기 전용 권고. 새 소스 위치/SHA, 실행시간/token, 정량 병렬 효과는 agent 결과에 없거나 runtime 미제공이므로 UNKNOWN.
 - `subagent_urgent_directive_inventory_20261217.md`: 긴급 인벤토리 agent는 local SHA만으로 원격 최신성 증명이 불가능하다고 지적. 이후 부모가 origin/main fetch와 네 파일 blob을 검증했다. agent의 상세 소스 분석 및 시간/token은 UNKNOWN.
 - 두 agent는 서로 독립 읽기 과제로 실제 동시 실행했다. 직렬 기준이 없어 가속 수치는 UNKNOWN.
+# 사용자 추가 요구 10–13 — 기록 위치
+
+- Agent별 token, 실행시간, Main Agent 대기시간, 정량 병렬 효과는 `subagent_parallel_metrics_20261217.md`에서 측정 가능 여부와 UNKNOWN을 구분했다.
+- 실제 동시 수행은 `r824_seven_stage_audit` 및 `urgent_directive_inventory`가 독립 과제로 함께 활성/회수된 사실까지만 확인했다. 직렬 기준이 없으므로 절감시간과 추가 token 비용은 UNKNOWN.
+- 기존 중앙 reference registry는 저장소에서 발견하지 못했다. 허용된 `.ai-collab/evidence/R375`의 통합 기술 레퍼런스 절에 OpenAI 공식 multi-agent 문서를 등록했다.
+- gate가 foreground 상태였고 staged snapshot이 고정돼 있어 Push하지 않았다. 2시간 초과 후 사용자 지시로 중단; 결과 JSON 없음, 종료코드 1.
