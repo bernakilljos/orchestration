@@ -282,12 +282,12 @@
       "reported_at": "2026-12-17T06:38:29+00:00",
       "reviewed": false,
       "items_sig": "22c65a376014",
-      "report_blob": "7b3de464e50e3b2e0fdd55de85f8d18492574d05",
+      "report_blob": "b2936476cfcc02b77c1745e633c1c0db61ce3ba5",
       "report_eps": [],
       "answered": {
         ".ai-collab/reviews/R375.md": "78e9a54a4183c36e8a5aa72fe166249d81a654fb"
       },
-      "report_body_updated_at": "2026-12-17T07:18:34+00:00"
+      "report_body_updated_at": "2026-12-17T07:27:06+00:00"
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -721,7 +721,7 @@
     ".ai-collab/requests/R354.md": "ebe0383ff95063df29d6d936dc1825f71e17d656",
     ".ai-collab/reviews/R354.md": "a9d3eb202d2a3ae987ee97350da536bbd31675a2",
     ".ai-collab/requests/R375.md": "e7a7950cf47f6891267580489462382034da64c5",
-    ".ai-collab/reviews/R375.md": "cdc4ccfff98a239bfff0f879e322e0047ac78df2",
+    ".ai-collab/reviews/R375.md": "a2eafa130b36a67e942e7fc96de3db390537df50",
     ".ai-collab/requests/R369.md": "55db4644307af3e59a1d7c19f20792155db4c746",
     ".ai-collab/requests/R371.md": "cf6c4f46e214a966017941d88699c12ff01c1f06",
     ".ai-collab/requests/R366.md": "fe6c1303780d6f02ca226f78411025aa10ea91f3",
@@ -732,7 +732,7 @@
     ".ai-collab/reviews/R371.md": "1c8541f8fe3a2f958b54d1c1f7b8cde1902a00b4",
     ".ai-collab/reviews/R369.md": "c3fc0440f9f804d18e0a30f34098c14a1d2c3dbf"
   },
-  "last_poll_hit": "2026-12-17T07:16:15+00:00",
+  "last_poll_hit": "2026-12-17T07:23:12+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -2662,18 +2662,18 @@
     "R375@ed50aa607f53fc60": "2026-12-11T01:24:05+00:00",
     "R375@d65df684fc4ad2fd": "2026-12-13T08:40:17+00:00",
     "R375@5b3bc151e503fb60": "2026-12-17T07:17:34+00:00",
-    "R375@02e1b556326e7d94": "2026-12-15T07:05:46+00:00",
+    "R375@02e1b556326e7d94": "2026-12-17T07:26:35+00:00",
     "R375@a3137f0ebcce1c25": "2026-12-13T08:40:18+00:00",
     "R375@52603ca445b6b8d1": "2026-12-13T11:53:02+00:00",
     "R375@8f39808fe09f628e": "2026-12-13T14:31:10+00:00",
-    "R375@a56dc4a293979aff": "2026-12-17T07:17:36+00:00",
+    "R375@a56dc4a293979aff": "2026-12-17T07:26:15+00:00",
     "R375@0c626a65ae75b2e9": "2026-12-14T08:11:05+00:00",
     "R375@996f622c7f9e0b93": "2026-12-13T14:40:17+00:00",
-    "R375@7131114a780604fb": "2026-12-15T05:37:51+00:00",
+    "R375@7131114a780604fb": "2026-12-17T07:26:14+00:00",
     "R375@791cb1066702f602": "2026-12-15T07:05:47+00:00",
     "R375@fc9d6559024bb150": "2026-12-14T15:19:19+00:00",
     "R375@80c952b24a080a72": "2026-12-15T07:05:47+00:00",
-    "R375@1521b7a741c51805": "2026-12-17T07:17:33+00:00",
+    "R375@1521b7a741c51805": "2026-12-17T07:26:16+00:00",
     "R375@df8554c9d8a7131f": "2026-12-17T07:17:38+00:00"
   },
   "review_items_required": {
@@ -4198,9 +4198,9 @@
         "at": "2026-12-14T15:08:34+00:00"
       },
       "DB해시차이_운영쓰기하네스격리구분": {
-        "state": "pending",
-        "evidence": "재비교 판정 요청 · 병합 7eab048f·게이트 779fa5c3 3090/3090 실패 0 · 중복 행 수까지 비교 36/36 표 동일·표 오류 0 (02e1b556_db_rowdiff.py·db_snapshot_digest_20261217.json·db_isolation_116_20261216.md) · 12-13 차이를 쓴 주체는 미확정",
-        "at": "2026-12-17T00:15:53+00:00"
+        "state": "verified",
+        "evidence": "원격 판정 6a0dbded: 검증 인정 (12-16 격리 실행 전후 관측 범위 · 36/36 표 rows/hash 일치 · 과거 12-13 쓰기 주체 UNKNOWN 유지)",
+        "at": "2026-12-17T07:26:35+00:00"
       },
       "CLI비정상종료_감시복구": {
         "state": "verified",
@@ -4382,6 +4382,11 @@
         "state": "verified",
         "evidence": "원격 판정 3c4eade2 FAST6: verified 로컬 격리 범위 8a834c7a·8b29aae9 (aed6fa94 · 게이트 79f214c86cfe)",
         "at": "2026-12-17T07:17:35+00:00"
+      },
+      "외부차단구분": {
+        "state": "verified",
+        "evidence": "원격 판정 c5e2174e FAST6-SUPPLEMENT-3: verified 모의·로컬 격리 범위 (제출 ce3f9b63 · aed6fa94)",
+        "at": "2026-12-17T07:26:15+00:00"
       }
     },
     "0c626a65ae75b2e9": {
@@ -4513,9 +4518,9 @@
         "at": "2026-12-14T08:11:11+00:00"
       },
       "대상발견호환성dirty검사": {
-        "state": "pending",
-        "evidence": "판정 요청 · 보완 2건 완료 80685a70(게이트 276a1031 pass 2962): ① merge-to-target.py:463-465 kit git status returncode≠0 또는 HEAD 없음 = None(상태 모름 · 소유 기록 안 함 · 빈 출력=clean 오해석 제거) ② test_r375_df85_propagate_discovery_20261214::test_dryrun_compatibility_check 리터럴 True → 실제 main() 격리 git kit·대상 실행 · kit_status_rc 매개",
-        "at": "2026-12-16T02:34:32+00:00"
+        "state": "verified",
+        "evidence": "원격 판정 c5e2174e FAST6-SUPPLEMENT-3: verified 73eb9eda·8593a320·3d28bc71 (제출 ce3f9b63 · aed6fa94)",
+        "at": "2026-12-17T07:26:14+00:00"
       },
       "dryrun전파": {
         "state": "verified",
@@ -4670,9 +4675,9 @@
         "at": "2026-12-17T07:17:32+00:00"
       },
       "필수Hook예외": {
-        "state": "pending",
-        "evidence": "판정 요청 · evidence/R375/closure_index_20261217.md §3 · 기존 시험이 게이트 779fa5c3 에서 실행·통과 · 실제 화면 흐름 대조와 전후 자원 실측은 남음",
-        "at": "2026-12-17T01:48:04+00:00"
+        "state": "verified",
+        "evidence": "원격 판정 c5e2174e FAST6-SUPPLEMENT-3: verified 48d86882·95b3ce48 (제출 ce3f9b63 · aed6fa94)",
+        "at": "2026-12-17T07:26:16+00:00"
       },
       "손상원장": {
         "state": "verified",
@@ -6257,6 +6262,39 @@
         "at": "2026-12-17T01:48:07+00:00"
       },
       "at": "2026-12-17T07:17:38+00:00"
+    },
+    {
+      "key": "7131114a780604fb",
+      "rid": "R375",
+      "criterion": "대상발견호환성dirty검사",
+      "from": {
+        "state": "pending",
+        "evidence": "판정 요청 · 보완 2건 완료 80685a70(게이트 276a1031 pass 2962): ① merge-to-target.py:463-465 kit git status returncode≠0 또는 HEAD 없음 = None(상태 모름 · 소유 기록 안 함 · 빈 출력=clean 오해석 제거) ② test_r375_df85_propagate_discovery_20261214::test_dryrun_compatibility_check 리터럴 True → 실제 main() 격리 git kit·대상 실행 · kit_status_rc 매개",
+        "at": "2026-12-16T02:34:32+00:00"
+      },
+      "at": "2026-12-17T07:26:14+00:00"
+    },
+    {
+      "key": "1521b7a741c51805",
+      "rid": "R375",
+      "criterion": "필수Hook예외",
+      "from": {
+        "state": "pending",
+        "evidence": "판정 요청 · evidence/R375/closure_index_20261217.md §3 · 기존 시험이 게이트 779fa5c3 에서 실행·통과 · 실제 화면 흐름 대조와 전후 자원 실측은 남음",
+        "at": "2026-12-17T01:48:04+00:00"
+      },
+      "at": "2026-12-17T07:26:16+00:00"
+    },
+    {
+      "key": "02e1b556326e7d94",
+      "rid": "R375",
+      "criterion": "DB해시차이_운영쓰기하네스격리구분",
+      "from": {
+        "state": "pending",
+        "evidence": "재비교 판정 요청 · 병합 7eab048f·게이트 779fa5c3 3090/3090 실패 0 · 중복 행 수까지 비교 36/36 표 동일·표 오류 0 (02e1b556_db_rowdiff.py·db_snapshot_digest_20261217.json·db_isolation_116_20261216.md) · 12-13 차이를 쓴 주체는 미확정",
+        "at": "2026-12-17T00:15:53+00:00"
+      },
+      "at": "2026-12-17T07:26:35+00:00"
     }
   ],
   "review_items_groups": {
@@ -6830,8 +6868,8 @@
   },
   "acked": {
     ".ai-collab/reviews/R375.md": {
-      "blob": "cdc4ccfff98a239bfff0f879e322e0047ac78df2",
-      "at": "2026-12-17T07:16:33+00:00"
+      "blob": "a2eafa130b36a67e942e7fc96de3db390537df50",
+      "at": "2026-12-17T07:24:47+00:00"
     }
   }
 }
