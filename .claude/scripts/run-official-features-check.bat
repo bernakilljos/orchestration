@@ -11,13 +11,24 @@ set "PROJECT_ROOT=%~dp0..\.."
 cd /d "%PROJECT_ROOT%"
 
 REM git bash 동적 검색 (하드 경로 금지 - CLAUDE.md § 7-4)
-for /f "delims=" %%i in ('where bash 2^>nul') do (
-    set "BASH=%%i"
-    goto :found
+REM 2026-12-18 실측: 예약 실행의 PATH 에는 Git\cmd 만 있고 bash 가 없어 매일 종료 1 → hourly-report.bat 과 같은 방식(설치 폴더 먼저 · 없으면 PATH)
+set "BASH_EXE="
+for %%P in (
+  "%PROGRAMFILES%\Git\bin\bash.exe"
+  "%PROGRAMFILES(X86)%\Git\bin\bash.exe"
+  "%LOCALAPPDATA%\Programs\Git\bin\bash.exe"
+) do (
+  if exist %%~P set "BASH_EXE=%%~P"
 )
-echo [ERROR] bash not found in PATH
-exit /b 1
-
-:found
-"%BASH%" "%PROJECT_ROOT%\.claude\scripts\check-official-features.sh"
+if not defined BASH_EXE (
+  where bash.exe >nul 2>&1
+  if not errorlevel 1 (set "BASH_EXE=bash.exe")
+)
+if not defined BASH_EXE (
+  echo [ERROR] bash not found
+  if not exist ".claude\logs" mkdir ".claude\logs"
+  echo [%date% %time%] run-official-features-check: bash.exe not found >> ".claude\logs\check-official-features.log"
+  exit /b 1
+)
+"%BASH_EXE%" "%PROJECT_ROOT%\.claude\scripts\check-official-features.sh"
 exit /b %ERRORLEVEL%

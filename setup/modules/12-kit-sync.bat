@@ -17,8 +17,20 @@ pushd "%TARGET%" 2>nul || (
 )
 
 rem --- Git Bash 확인 ---
-where bash >nul 2>&1
-if errorlevel 1 (
+rem 2026-12-18: PATH 에 bash 가 없는 실행(예약·탐색기)에서도 Git 설치 폴더에서 찾음 (hourly-report.bat 과 같은 방식)
+set "BASH_EXE="
+for %%P in (
+  "%PROGRAMFILES%\Git\bin\bash.exe"
+  "%PROGRAMFILES(X86)%\Git\bin\bash.exe"
+  "%LOCALAPPDATA%\Programs\Git\bin\bash.exe"
+) do (
+  if exist %%~P set "BASH_EXE=%%~P"
+)
+if not defined BASH_EXE (
+  where bash.exe >nul 2>&1
+  if not errorlevel 1 (set "BASH_EXE=bash.exe")
+)
+if not defined BASH_EXE (
   echo       [WARN] bash 없음 - Git for Windows 필요
   echo       수동 sync: bash .claude/scripts/sync-plugins.sh
   goto POPD_END
@@ -27,7 +39,7 @@ if errorlevel 1 (
 rem --- sync 실행 ---
 if exist ".claude\scripts\sync-plugins.sh" (
   echo       plugins/ to .claude/ 동기화...
-  bash .claude/scripts/sync-plugins.sh 2>nul | findstr /R "Summary copied skipped renamed orphan"
+  "%BASH_EXE%" .claude/scripts/sync-plugins.sh 2>nul | findstr /R "Summary copied skipped renamed orphan"
   echo.
   echo       [내장 코어 플러그인]
   echo         exec_orch    멀티AI 라우팅 (Claude+Codex+Gemini)
