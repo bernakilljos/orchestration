@@ -10,7 +10,7 @@ psutil>=5.9.0
 python-docx>=1.2.0
 python-pptx>=0.6.23
 Pillow>=10.0.0
-PyMuPDF>=1.23.0
+PyMuPDF>=1.28.2
 
 # Rendering (HTML→PNG·화면 검증 · 2026-12-01 R375 개선 25: 실제 사용 중인데 명세에서 빠져 있던 것 —
 #   SessionStart auto-install-deps.sh 의 설치 목록과 일치 · 브라우저는 `python -m playwright install chromium`)
