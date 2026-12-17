@@ -9,6 +9,7 @@ Team Lead (Claude) performs this directly, but for complex designs, explicitly s
 - Impact scope of 3 or more files
 - Includes DB schema changes
 - Authentication/security-related features
+- 근거가 있는 신호 후보 (`tech_discovery.py candidates` 의 `[signal:…]` · 사용자 요청이 없어도 설계 시작 가능 · 실행은 사람 승인 뒤)
 
 ## Design Procedure
 
@@ -17,6 +18,7 @@ Team Lead (Claude) performs this directly, but for complex designs, explicitly s
 Read research-report.md
   → Alternative A: [structure, pros and cons]
   → Alternative B: [structure, pros and cons]
+  → 현행 유지: [바꾸지 않을 때의 장점과 위험]  (대안은 현행 유지 포함 3개 이상)
   → Write selection rationale
 ```
 
@@ -55,7 +57,16 @@ Decided
 [Impact resulting from this decision]
 
 ## Alternatives
-[Options considered but not chosen]
+| 대안 | 장점 | 위험·상충 (성능·보안·가용성·변경성) |
+|---|---|---|
+| 현행 유지 | | |
+| [A] | | |
+| [B] | | |
+
+## 독립 반증
+- 작성자: [설계한 주체]
+- 검토자: [작성자와 다른 주체]
+- 반례와 결과: [시도한 반례 · 확인 결과 · 미확인은 UNKNOWN]
 ```
 
 ### 4. Generate task-instruction.md

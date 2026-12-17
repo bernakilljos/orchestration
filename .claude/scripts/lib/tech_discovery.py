@@ -423,6 +423,96 @@ def run_discovery(project_path: str, max_items: int = 5, model: str = "claude-so
     return result
 
 
+# ── L4 B안 (결정 30798f94 · 12-17): 내부 관측 신호 → 기존 후보 저장소 → ADR → 독립 반증 → 사람 승인 → goal ──
+#   새 표·자동 승인 없음. 내부 근거(측정 묶음·판)는 rationale 에 JSON 으로 두고 evidence_urls 에 가짜 URL 을 넣지 않는다.
+
+_SIGNAL_RX = re.compile(r"^\[signal:([0-9a-f]{16})\] ")
+_ADR_TODO = "(미작성)"
+
+
+def register_signals(signals: List[Dict[str, Any]], source: str) -> Dict[str, Any]:
+    """탐지 결과를 proposed 후보로 올린다. 같은 묶음(출처·지표·작업·환경·판)은 상태와 무관하게 한 번만 —
+    거부된 신호가 매번 되살아나지 않고, 코드 판이 바뀌면 다른 묶음이라 다시 평가된다."""
+    import hashlib as _h
+    _ensure_candidate_schema()
+    added, known, rejected = [], [], []
+    c = sqlite3.connect(str(DB), timeout=10, isolation_level=None)
+    try:
+        c.execute("BEGIN IMMEDIATE")                       # 확인과 등록을 한 잠금 안에서 (동시 등록 중복 방지)
+        for s in signals:
+            if not s.get("env") or not s.get("version_sha"):
+                rejected.append({"signal": s, "reason": "환경·코드 판 미기록 — 같은 조건 비교 아님"})
+                continue
+            group = [source] + [s.get(k) or "" for k in ("kind", "task_type", "env", "version_sha", "previous_version")]
+            key = _h.sha256(json.dumps(group, ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
+            row = c.execute("SELECT candidate_id, status FROM tech_candidates WHERE title LIKE ?", (f"[signal:{key}] %",)).fetchone()
+            if row:
+                known.append({"candidate_id": row[0], "status": row[1]})
+                continue
+            title = f"[signal:{key}] {s.get('kind')} · {s.get('task_type') or '-'} · 중앙값 {s.get('ratio')}배 (후보 — 원인 미확정)"
+            cid = c.execute("INSERT INTO tech_candidates (title, rationale, evidence_urls, priority, status, created_at) "
+                            "VALUES (?,?,'[]','medium','proposed',?)",
+                            (title, json.dumps({"source": source, "signal": s}, ensure_ascii=False, sort_keys=True), int(time.time()))).lastrowid
+            added.append({"candidate_id": cid, "title": title})
+        c.execute("COMMIT")
+    finally:
+        c.close()
+    return {"added": added, "known": known, "rejected": rejected}
+
+
+def _adr_path(title: str) -> Optional[Path]:
+    m = _SIGNAL_RX.match(title or "")
+    return ROOT / "docs" / "adr" / f"signal-{m.group(1)}.md" if m else None
+
+
+def adr_draft(candidate_id: int) -> Dict[str, Any]:
+    """신호 후보의 ADR 틀을 만든다 (architect 틀 + 현행 유지 포함 대안 3개 · 독립 반증 칸). 이미 있으면 덮지 않는다."""
+    _ensure_candidate_schema()
+    c = sqlite3.connect(str(DB), timeout=10)
+    try:
+        row = c.execute("SELECT title, rationale FROM tech_candidates WHERE candidate_id=?", (candidate_id,)).fetchone()
+    finally:
+        c.close()
+    p = _adr_path(row[0]) if row else None
+    if p is None:
+        return {"ok": False, "reason": "신호 후보가 아님" if row else "candidate not found"}
+    body = (f"# ADR: {row[0]}\nDate: {datetime.now():%Y-%m-%d}\n\n## Status\nProposed\n\n## Context\n관측(원인 확정 아님): `{row[1]}`\n\n"
+            f"## Alternatives\n| 대안 | 장점 | 위험·상충 |\n|---|---|---|\n| 현행 유지 | {_ADR_TODO} | {_ADR_TODO} |\n"
+            f"| {_ADR_TODO} | {_ADR_TODO} | {_ADR_TODO} |\n| {_ADR_TODO} | {_ADR_TODO} | {_ADR_TODO} |\n\n"
+            f"## Decision\n{_ADR_TODO}\n\n## Rationale\n{_ADR_TODO}\n\n## Consequences\n검증 계약·되돌리기: {_ADR_TODO}\n\n"
+            f"## 독립 반증\n- 작성자: {_ADR_TODO}\n- 검토자: {_ADR_TODO}\n- 반례와 결과: {_ADR_TODO}\n")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with open(p, "x", encoding="utf-8", newline="\n") as f:
+            f.write(body)
+    except FileExistsError:
+        return {"ok": True, "path": str(p), "created": False}
+    return {"ok": True, "path": str(p), "created": True}
+
+
+def adr_problems(text: str) -> List[str]:
+    """승인 전에 채워져 있어야 할 것 — 빠진 항목 목록 (빈 목록 = 통과). 내용의 옳고 그름은 사람·독립 검토 몫."""
+    sec = {m.group(1).strip(): m.group(2) for m in re.finditer(r"(?ms)^## ([^\n]+)\n(.*?)(?=^## |\Z)", text)}
+    out = ["미작성 칸이 남음"] if _ADR_TODO in text else []
+    out += [f"{k} 절 없음·빈 칸" for k in ("Context", "Alternatives", "Decision", "Rationale", "Consequences", "독립 반증")
+            if not sec.get(k, "").strip()]
+    if re.search(r"(?m)(?:^|[|:]|-)[ \t]*\[[^\]\n]+\][ \t]*(?:\||$)", text):      # architect 틀의 [안내 글자] 가 칸에 그대로 (링크 [글](주소) 는 해당 없음)
+        out.append("틀의 안내 글자가 그대로 남은 칸이 있음")
+    rows = [[x.strip() for x in ln.strip()[1:].removesuffix("|").split("|")] for ln in sec.get("Alternatives", "").splitlines()
+            if ln.strip().startswith("|")][2:]
+    if any(len(r) < 3 or not all(r) for r in rows):
+        out.append("대안 표에 빈 칸이 있음")
+    alts = {r[0] for r in rows if r[0]}
+    if len(alts) < 3 or "현행 유지" not in alts:
+        out.append("대안이 «현행 유지» 를 포함해 3개 이상이어야 함")
+    who = {k: (re.search(rf"(?m)^- {k}:[ \t]*(.*)$", sec.get("독립 반증", "")) or [None, ""])[1].strip() for k in ("작성자", "검토자", "반례와 결과")}
+    if not all(who.values()):
+        out.append("작성자·검토자·반례 기록 필요")
+    elif who["작성자"].casefold() == who["검토자"].casefold():
+        out.append("작성자와 검토자가 같음 — 독립 반증 아님")
+    return out
+
+
 def approve_candidate(candidate_id: int, approved_by: str) -> Dict[str, Any]:
     """승인된 후보만 goal 큐로 (source_ref=discovery:<id>). 이미 결정된 후보는 재처리 X.
     상태 확인 → goal 생성 → 승인 기록을 한 쓰기 잠금 안에서 한다 (12-17 재현: 동시 승인 8건 = goal 8개 · 중간 종료 = goal 만 남음)."""
@@ -439,7 +529,18 @@ def approve_candidate(candidate_id: int, approved_by: str) -> Dict[str, Any]:
             return {"ok": False, "reason": "candidate not found"}
         if row[3] != "proposed":
             return {"ok": False, "reason": f"already {row[3]}"}
-        gid = _sup.create_goal(f"[discovery] {row[0]} · {row[1][:200]} · evidence: {row[2]}", max_retry=1,
+        evidence, adr = row[2], _adr_path(row[0])
+        if adr is not None:                                # 내부 신호 후보만: 설계·독립 반증 없이 goal 이 되지 않는다 (외부 조사 후보는 종전대로)
+            import hashlib as _h
+            try:
+                raw = adr.read_bytes()
+                bad = adr_problems(raw.decode("utf-8").replace("\r\n", "\n"))
+            except (OSError, UnicodeDecodeError) as e:
+                raw, bad = b"", [f"ADR 을 읽을 수 없음 ({type(e).__name__})"]
+            if bad:
+                return {"ok": False, "reason": "ADR 미완성: " + " · ".join(bad), "adr": str(adr)}
+            evidence = f"{adr.relative_to(ROOT).as_posix()} sha256:{_h.sha256(raw).hexdigest()[:16]}"
+        gid = _sup.create_goal(f"[discovery] {row[0]} · {row[1][:200]} · evidence: {evidence}", max_retry=1,
                                timeout_h=72, source_ref=f"discovery:{candidate_id}", conn=c)
         c.execute("UPDATE tech_candidates SET status='approved', goal_id=?, decided_at=?, decided_by=? "
                   "WHERE candidate_id=?", (gid, int(time.time()), approved_by, candidate_id))
@@ -1007,6 +1108,10 @@ def main(argv):
         by = argv[argv.index("--by") + 1] if "--by" in argv else "manual"
         print(json.dumps(approve_candidate(int(argv[2]), by), ensure_ascii=False, indent=2))
         return 0
+    if cmd == "adr-draft":
+        r = adr_draft(int(argv[2]))
+        print(json.dumps(r, ensure_ascii=False, indent=2))
+        return 0 if r["ok"] else 1
     if cmd == "candidates":
         _ensure_candidate_schema()
         with sqlite3.connect(str(DB), timeout=10) as c:

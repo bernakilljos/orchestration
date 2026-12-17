@@ -60,7 +60,7 @@ goto CHECK_DOCS
 
 :DO_INTERACTIVE
 echo [Gemini-A] Interactive session...
-gemini --yolo
+call gemini --yolo
 goto END
 
 :CHECK_DOCS

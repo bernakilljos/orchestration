@@ -1463,6 +1463,10 @@ def main(argv: list) -> int:
     sy = sub.add_parser("sync")                       # 13b7130d: PC 전환 지식 동기화 — 기존 export·stage·ack·import 를 잇는 실행 경로
     sy.add_argument("op", choices=("export", "ack", "import", "status"))
     sy.add_argument("--repo", default="")
+    ih = sub.add_parser("ingest-hooks")                # L4 B안: 수집·탐지를 사람이 부를 수 있게 (자동 주기 실행 아님)
+    ih.add_argument("--path", default="")
+    rg = sub.add_parser("regressions")
+    rg.add_argument("--register", action="store_true", help="후보를 tech_candidates 에 proposed 로 등록 (승인·실행 아님)")
     ns = ap.parse_args(argv)
     if ns.cmd == "sync":
         return _sync_cli(ns.op, Path(ns.repo) if ns.repo else _LIB.parents[2])
@@ -1487,6 +1491,20 @@ def main(argv: list) -> int:
         elif ns.cmd == "import":
             res = import_artifacts(c, Path(ns.incoming), max_files=ns.max_files, recheck_known=ns.recheck)
             print(json.dumps(res, ensure_ascii=False, default=str))
+        elif ns.cmd == "ingest-hooks":
+            src = Path(ns.path) if ns.path else _LIB.parents[2] / ".claude" / "logs" / "hook-resource.jsonl"
+            if not src.is_file():
+                print(f"계측 기록 없음: {src}")
+                return 1
+            print(json.dumps(ingest_hook_resource(c, src), ensure_ascii=False))
+        elif ns.cmd == "regressions":
+            trend, ver = detect_regressions(c), compare_versions(c)
+            res = {"candidates": trend["candidates"] + ver["candidates"], "unmeasured": len(trend["unmeasured"]) + len(ver["unmeasured"])}
+            if ns.register:
+                sys.path.insert(0, str(_LIB))
+                import tech_discovery
+                res["registered"] = tech_discovery.register_signals(res["candidates"], "improvement_db")
+            print(json.dumps(res, ensure_ascii=False, indent=1))
     finally:
         c.close()
     return 0

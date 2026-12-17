@@ -56,7 +56,7 @@ rem --- Interactive mode ---
 if "%MODE%"=="interactive" (
   echo [Design] Starting design session with Gemini...
   echo          Use Canva MCP / DALL-E / Figma for asset generation
-  gemini --yolo
+  call gemini --yolo
   goto END
 )
 

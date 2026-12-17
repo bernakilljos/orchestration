@@ -1021,7 +1021,7 @@ if errorlevel 2 goto INSTALL_DONE
 cd /d "%TARGET%"
 echo [OK] claude --dangerously-skip-permissions 실행 중...
 echo.
-claude --dangerously-skip-permissions
+call claude --dangerously-skip-permissions
 
 :INSTALL_DONE
 echo.

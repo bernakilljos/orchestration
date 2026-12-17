@@ -47,7 +47,7 @@ echo ============================================================
 rem ─── Interactive mode ───────────────────────────────────────
 if "%MODE%"=="interactive" (
   echo [Gemini] Interactive session...
-  gemini --yolo
+  call gemini --yolo
   goto END
 )
 
