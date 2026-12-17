@@ -1,0 +1,233 @@
+{
+ "python": "3.14.2",
+ "rows": [
+  {
+   "shape": "distinct",
+   "scale": 0.25,
+   "runs": 3,
+   "errors": [],
+   "files": 79,
+   "nodes": 8,
+   "edges": 4,
+   "cycles": 0,
+   "svg_error": null,
+   "wall": {
+    "median": 3.15,
+    "min": 2.96,
+    "max": 5.18
+   },
+   "cpu": {
+    "median": 1.45,
+    "min": 1.45,
+    "max": 2.06
+   },
+   "peak_mb": {
+    "median": 95.14,
+    "min": 94.92,
+    "max": 95.61
+   },
+   "profile_cum_sec": {
+    "parse": 0.226,
+    "walk": 0.424,
+    "import_targets": 0.162,
+    "cycles": 0.001,
+    "layout": 0.004,
+    "savefig": 0.207,
+    "manifest": 1.426,
+    "findall": 0.0,
+    "read_text": 0.15,
+    "json_dumps": 0.0
+   }
+  },
+  {
+   "shape": "distinct",
+   "scale": 1,
+   "runs": 3,
+   "errors": [],
+   "files": 315,
+   "nodes": 181,
+   "edges": 335,
+   "cycles": 0,
+   "svg_error": null,
+   "wall": {
+    "median": 5.41,
+    "min": 5.31,
+    "max": 5.5
+   },
+   "cpu": {
+    "median": 3.66,
+    "min": 3.62,
+    "max": 3.72
+   },
+   "peak_mb": {
+    "median": 99.03,
+    "min": 98.91,
+    "max": 99.2
+   },
+   "profile_cum_sec": {
+    "parse": 1.108,
+    "walk": 2.479,
+    "import_targets": 0.901,
+    "cycles": 0.003,
+    "layout": 0.008,
+    "savefig": 1.089,
+    "manifest": 1.44,
+    "findall": 0.002,
+    "read_text": 0.252,
+    "json_dumps": 0.0
+   }
+  },
+  {
+   "shape": "distinct",
+   "scale": 4,
+   "runs": 3,
+   "errors": [],
+   "files": 1257,
+   "nodes": 724,
+   "edges": 1202,
+   "cycles": 0,
+   "svg_error": null,
+   "wall": {
+    "median": 12.7,
+    "min": 12.7,
+    "max": 12.77
+   },
+   "cpu": {
+    "median": 11.09,
+    "min": 11.02,
+    "max": 11.09
+   },
+   "peak_mb": {
+    "median": 104.77,
+    "min": 104.71,
+    "max": 104.81
+   },
+   "profile_cum_sec": {
+    "parse": 4.129,
+    "walk": 9.828,
+    "import_targets": 3.582,
+    "cycles": 0.009,
+    "layout": 0.029,
+    "savefig": 2.909,
+    "manifest": 1.495,
+    "findall": 0.005,
+    "read_text": 0.499,
+    "json_dumps": 0.001
+   }
+  },
+  {
+   "shape": "distinct",
+   "scale": 10,
+   "runs": 3,
+   "errors": [],
+   "files": 3141,
+   "nodes": 1810,
+   "edges": 2936,
+   "cycles": 0,
+   "svg_error": null,
+   "wall": {
+    "median": 25.74,
+    "min": 25.39,
+    "max": 26.14
+   },
+   "cpu": {
+    "median": 23.95,
+    "min": 23.69,
+    "max": 24.38
+   },
+   "peak_mb": {
+    "median": 111.34,
+    "min": 111.29,
+    "max": 111.8
+   },
+   "profile_cum_sec": {
+    "parse": 10.013,
+    "walk": 24.755,
+    "import_targets": 9.012,
+    "cycles": 0.02,
+    "layout": 0.099,
+    "savefig": 3.905,
+    "manifest": 1.514,
+    "findall": 0.011,
+    "read_text": 1.084,
+    "json_dumps": 0.003
+   }
+  },
+  {
+   "shape": "same",
+   "scale": 4,
+   "runs": 3,
+   "errors": [],
+   "files": 1260,
+   "nodes": 715,
+   "edges": 1970,
+   "cycles": 50,
+   "svg_error": null,
+   "wall": {
+    "median": 14.18,
+    "min": 14.1,
+    "max": 14.43
+   },
+   "cpu": {
+    "median": 12.45,
+    "min": 12.41,
+    "max": 12.7
+   },
+   "peak_mb": {
+    "median": 110.7,
+    "min": 110.41,
+    "max": 110.8
+   },
+   "profile_cum_sec": {
+    "parse": 4.166,
+    "walk": 9.911,
+    "import_targets": 3.61,
+    "cycles": 0.017,
+    "layout": 0.044,
+    "savefig": 5.089,
+    "manifest": 1.443,
+    "findall": 0.006,
+    "read_text": 0.524,
+    "json_dumps": 0.002
+   }
+  },
+  {
+   "shape": "same",
+   "scale": 10,
+   "runs": 3,
+   "errors": [],
+   "files": 3150,
+   "nodes": 1783,
+   "edges": 8696,
+   "cycles": 50,
+   "svg_error": null,
+   "wall": {
+    "median": 34.99,
+    "min": 34.63,
+    "max": 35.12
+   },
+   "cpu": {
+    "median": 33.19,
+    "min": 32.84,
+    "max": 33.2
+   },
+   "peak_mb": {
+    "median": 145.08,
+    "min": 144.83,
+    "max": 145.5
+   },
+   "profile_cum_sec": {
+    "parse": 10.43,
+    "walk": 25.451,
+    "import_targets": 9.345,
+    "cycles": 0.037,
+    "layout": 0.349,
+    "savefig": 17.968,
+    "manifest": 1.476,
+    "findall": 0.012,
+    "read_text": 1.019,
+    "json_dumps": 0.008
+   }
+  }
+ ]
+}
