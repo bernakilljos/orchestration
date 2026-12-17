@@ -1,0 +1,275 @@
+{
+ "kit": "C:\\pjt\\orchestration_v1",
+ "at": "2026-12-17T11:07:34",
+ "python": "3.14.2",
+ "results": [
+  {
+   "scenario": "normal",
+   "events": 200,
+   "procs": 4,
+   "per_proc": 50,
+   "wall_sec": 23.83,
+   "hook_rc": {
+    "0": 200
+   },
+   "hook_wall_ms": {
+    "p50": 472.2,
+    "p95": 577.5,
+    "max": 678.2
+   },
+   "rows_before_drain": 200,
+   "file_audit_before_drain": 200,
+   "spool_files_before_drain": 3,
+   "drain": "ing': False, 'events': 0, 'capped': False, 'error': '', 'pending': False}, 'after': {'legacy': False, 'migrating': False, 'events': 0, 'capped': False, 'error': '', 'pending': False}, 'left_sec': 5.0}",
+   "rows_after_drain": 200,
+   "file_audit_after_drain": 200,
+   "spool_files_after_drain": 3,
+   "lost": 0,
+   "files": 4,
+   "order_broken_files": 0,
+   "skip_reasons": {},
+   "inner_db_ms": {
+    "file_audit": {
+     "calls": 200,
+     "p50": 31.755000000000003,
+     "p95": 56.12,
+     "max": 72.51,
+     "over_500ms": 0,
+     "results": {
+      "ok": 200
+     },
+     "budget_args": [
+      "None"
+     ]
+    },
+    "verify_after_edit_patterns": {
+     "calls": 200,
+     "p50": 21.375,
+     "p95": 40.76,
+     "max": 66.02,
+     "over_500ms": 0,
+     "results": {
+      "ok": 200
+     },
+     "budget_args": [
+      "None"
+     ]
+    }
+   },
+   "id_match_verify": {
+    "sent": 200,
+    "rows": 200,
+    "missing": 0,
+    "extra": 0
+   },
+   "id_match_file_audit": {
+    "sent": 200,
+    "rows": 200,
+    "missing": 0,
+    "extra": 0
+   },
+   "note": "hook_wall = tool-dispatch post 전체(모든 처리기·파이썬 기동 포함) · DB 예산 0.5초는 record_edit 안쪽 값"
+  },
+  {
+   "scenario": "contended",
+   "events": 200,
+   "procs": 4,
+   "per_proc": 50,
+   "wall_sec": 32.63,
+   "hook_rc": {
+    "0": 200
+   },
+   "hook_wall_ms": {
+    "p50": 570.7,
+    "p95": 905.0,
+    "max": 1033.0
+   },
+   "rows_before_drain": 200,
+   "file_audit_before_drain": 200,
+   "spool_files_before_drain": 3,
+   "drain": "ing': False, 'events': 0, 'capped': False, 'error': '', 'pending': False}, 'after': {'legacy': False, 'migrating': False, 'events': 0, 'capped': False, 'error': '', 'pending': False}, 'left_sec': 5.0}",
+   "rows_after_drain": 200,
+   "file_audit_after_drain": 200,
+   "spool_files_after_drain": 3,
+   "lost": 0,
+   "files": 4,
+   "order_broken_files": 0,
+   "skip_reasons": {},
+   "inner_db_ms": {
+    "file_audit": {
+     "calls": 200,
+     "p50": 51.57,
+     "p95": 141.2,
+     "max": 228.16,
+     "over_500ms": 0,
+     "results": {
+      "ok": 200
+     },
+     "budget_args": [
+      "None"
+     ]
+    },
+    "verify_after_edit_patterns": {
+     "calls": 200,
+     "p50": 25.884999999999998,
+     "p95": 346.81,
+     "max": 372.87,
+     "over_500ms": 0,
+     "results": {
+      "ok": 200
+     },
+     "budget_args": [
+      "None"
+     ]
+    }
+   },
+   "id_match_verify": {
+    "sent": 200,
+    "rows": 200,
+    "missing": 0,
+    "extra": 0
+   },
+   "id_match_file_audit": {
+    "sent": 200,
+    "rows": 200,
+    "missing": 0,
+    "extra": 0
+   },
+   "note": "hook_wall = tool-dispatch post 전체(모든 처리기·파이썬 기동 포함) · DB 예산 0.5초는 record_edit 안쪽 값"
+  },
+  {
+   "scenario": "unique",
+   "events": 200,
+   "procs": 4,
+   "per_proc": 50,
+   "wall_sec": 30.07,
+   "hook_rc": {
+    "0": 200
+   },
+   "hook_wall_ms": {
+    "p50": 578.7,
+    "p95": 735.5,
+    "max": 790.7
+   },
+   "rows_before_drain": 200,
+   "file_audit_before_drain": 200,
+   "spool_files_before_drain": 3,
+   "drain": "ing': False, 'events': 0, 'capped': False, 'error': '', 'pending': False}, 'after': {'legacy': False, 'migrating': False, 'events': 0, 'capped': False, 'error': '', 'pending': False}, 'left_sec': 5.0}",
+   "rows_after_drain": 200,
+   "file_audit_after_drain": 200,
+   "spool_files_after_drain": 3,
+   "lost": 0,
+   "files": 200,
+   "order_broken_files": 0,
+   "skip_reasons": {},
+   "inner_db_ms": {
+    "file_audit": {
+     "calls": 200,
+     "p50": 37.370000000000005,
+     "p95": 61.77,
+     "max": 156.38,
+     "over_500ms": 0,
+     "results": {
+      "ok": 200
+     },
+     "budget_args": [
+      "None"
+     ]
+    },
+    "verify_after_edit_patterns": {
+     "calls": 200,
+     "p50": 24.295,
+     "p95": 40.89,
+     "max": 45.11,
+     "over_500ms": 0,
+     "results": {
+      "ok": 200
+     },
+     "budget_args": [
+      "None"
+     ]
+    }
+   },
+   "id_match_verify": {
+    "sent": 200,
+    "rows": 200,
+    "missing": 0,
+    "extra": 0
+   },
+   "id_match_file_audit": {
+    "sent": 200,
+    "rows": 200,
+    "missing": 0,
+    "extra": 0
+   },
+   "note": "hook_wall = tool-dispatch post 전체(모든 처리기·파이썬 기동 포함) · DB 예산 0.5초는 record_edit 안쪽 값"
+  },
+  {
+   "scenario": "unique_contended",
+   "events": 200,
+   "procs": 4,
+   "per_proc": 50,
+   "wall_sec": 39.12,
+   "hook_rc": {
+    "0": 200
+   },
+   "hook_wall_ms": {
+    "p50": 826.8,
+    "p95": 1046.1,
+    "max": 1124.1
+   },
+   "rows_before_drain": 200,
+   "file_audit_before_drain": 200,
+   "spool_files_before_drain": 3,
+   "drain": "ing': False, 'events': 0, 'capped': False, 'error': '', 'pending': False}, 'after': {'legacy': False, 'migrating': False, 'events': 0, 'capped': False, 'error': '', 'pending': False}, 'left_sec': 5.0}",
+   "rows_after_drain": 200,
+   "file_audit_after_drain": 200,
+   "spool_files_after_drain": 3,
+   "lost": 0,
+   "files": 200,
+   "order_broken_files": 0,
+   "skip_reasons": {},
+   "inner_db_ms": {
+    "file_audit": {
+     "calls": 200,
+     "p50": 51.855000000000004,
+     "p95": 287.84,
+     "max": 373.52,
+     "over_500ms": 0,
+     "results": {
+      "ok": 200
+     },
+     "budget_args": [
+      "None"
+     ]
+    },
+    "verify_after_edit_patterns": {
+     "calls": 200,
+     "p50": 36.58,
+     "p95": 351.47,
+     "max": 386.03,
+     "over_500ms": 0,
+     "results": {
+      "ok": 200
+     },
+     "budget_args": [
+      "None"
+     ]
+    }
+   },
+   "id_match_verify": {
+    "sent": 200,
+    "rows": 200,
+    "missing": 0,
+    "extra": 0
+   },
+   "id_match_file_audit": {
+    "sent": 200,
+    "rows": 200,
+    "missing": 0,
+    "extra": 0
+   },
+   "note": "hook_wall = tool-dispatch post 전체(모든 처리기·파이썬 기동 포함) · DB 예산 0.5초는 record_edit 안쪽 값"
+  }
+ ]
+}
