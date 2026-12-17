@@ -65,7 +65,7 @@ def prepare(sha: str, base: Path, name: str) -> dict:
 
 
 def tree_sample(p: psutil.Process, cpu: dict, peak: list) -> None:
-    rss = 0
+    rss = commit = 0
     try:
         procs = [p, *p.children(recursive=True)]
     except psutil.Error:
@@ -74,11 +74,14 @@ def tree_sample(p: psutil.Process, cpu: dict, peak: list) -> None:
         try:
             t = q.cpu_times()
             cpu[q.pid] = t.user + t.system
-            rss += q.memory_info().rss
+            m = q.memory_info()
+            rss += m.rss
+            commit += getattr(m, "private", 0)                  # Windows 전용 commit · 그 밖은 0 = 미측정
         except psutil.Error:
             pass
     peak[0] = max(peak[0], rss)
     peak[1] = max(peak[1], len(procs))
+    peak[2] = max(peak[2], commit)
 
 
 def injected(stdout: str) -> int:
@@ -100,7 +103,7 @@ def one(side: dict, case: tuple, sid: str, measure_tree: bool) -> dict:
         p = psutil.Popen(side["cmds"][ev], cwd=side["root"], env=side["env"], stdin=subprocess.PIPE, stdout=out, stderr=err, creationflags=NOWIN)
         p.stdin.write(json.dumps(data, ensure_ascii=False).encode("utf-8"))
         p.stdin.close()
-        cpu, peak = {}, [0, 0]
+        cpu, peak = {}, [0, 0, 0]
         if measure_tree:
             while p.poll() is None:
                 tree_sample(p, cpu, peak)
@@ -113,6 +116,7 @@ def one(side: dict, case: tuple, sid: str, measure_tree: bool) -> dict:
     blocked = rc == 2 or '"block"' in so or '"deny"' in so
     return {"wall_ms": round(wall * 1000, 1), "cpu_ms": round(sum(cpu.values()) * 1000, 1) if measure_tree else None,
             "rss_mb": round(peak[0] / 2**20, 1) if measure_tree else None, "procs": peak[1] if measure_tree else None,
+            "commit_mb": round(peak[2] / 2**20, 1) if measure_tree else None, "spawned": len(cpu) if measure_tree else None,   # 10ms 표본에 보인 서로 다른 pid 수 (하한)
             "chars": injected(so), "rc": rc, "ok": (blocked == must_block) and rc in (0, 2), "err": se.strip()[-200:]}
 
 
@@ -146,6 +150,7 @@ def main() -> None:
             v = [x["wall_ms"] for x in w]
             row[s] = {"n": len(v), "p50": pct(v, .5), "p95": pct(v, .95), "cpu": statistics.median(x["cpu_ms"] for x in t),
                       "rss": statistics.median(x["rss_mb"] for x in t), "procs": statistics.median(x["procs"] for x in t),
+                      "commit": statistics.median(x["commit_mb"] for x in t), "spawned": statistics.median(x["spawned"] for x in t),
                       "chars": statistics.median(x["chars"] for x in w), "ok": sum(x["ok"] for x in w + t), "total": len(w + t)}
         table[c[0]] = row
         print(c[0], row, flush=True)
