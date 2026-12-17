@@ -235,3 +235,24 @@ def test_subprocess_does_not_reuse_stale_passing_run(tmp_path):
         assert ct.pending(ROOT, sid) == {rel: [rel]}
     finally:
         test_path.unlink(missing_ok=True)
+
+
+def test_run_records_scan_planned_ids_once_not_per_file(tmp_path, monkeypatch):
+    """12-17 실측: 파일 수 × 계획 시험 수만큼 경로를 다시 만들어 Stop 검사가 10초를 넘김 — 시간이 아니라 호출 횟수로 고정 (부하 무관)."""
+    import importlib.util
+    import json
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location("_ct_once", Path(__file__).resolve().parents[1] / "lib" / "contract_tests.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    runs = tmp_path / ".claude" / "state" / "contract-tests" / "runs"
+    runs.mkdir(parents=True)
+    files = {f"tests/test_f{i}.py": {f"tests/test_f{i}.py::t{k}": "passed" for k in range(50)} for i in range(20)}
+    planned = [n for v in files.values() for n in v]
+    (runs / "s-1.json").write_text(json.dumps({"run_id": "r", "started_at": "a", "ended_at": "b", "exitstatus": 0, "planned": planned, "files": files}), encoding="utf-8")
+    (runs / "s-2.json").write_text(json.dumps({"run_id": "q", "started_at": "a", "ended_at": "b", "exitstatus": 0, "planned": planned[1:], "files": files}), encoding="utf-8")
+    calls = []
+    monkeypatch.setattr(m, "Path", lambda *a: calls.append(1) or Path(*a))
+    found = m._nodeid_runs(tmp_path, "s")
+    assert sorted(x["run_id"] for x in found) == ["q"] * 19 + ["r"] * 20      # 계획 수가 안 맞는 파일(q 의 첫 파일)은 그대로 제외
+    assert len(calls) <= 2 * len(files)                                       # 종전 = 파일 수 × 시험 수 (2만)

@@ -11,6 +11,13 @@ import independent_verifier as iv  # noqa: E402
 import repair_sandbox as sb  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def _pin_trial(monkeypatch):
+    """산식 시험은 일꾼당 비용 실험값(사용자 2/2/2 · 12-17)을 빼고 고정 — 운영 정책이 바뀌어도 산식 검증이 흔들리지 않게 (실험값은 test_shared_admission 이 시험)."""
+    base = sb._policy()
+    monkeypatch.setattr(sb, "_policy", lambda: dict(base, gate_worker_threads=1, gate_worker_memory_floor_gb=0, gate_worker_commit_floor_gb=0))
+
+
 @pytest.fixture
 def repo(tmp_path, monkeypatch):
     t = tmp_path / "tests"

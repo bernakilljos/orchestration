@@ -3086,3 +3086,4 @@ scheduler_only goal 33 등록 (PENDING · 수동 호출 X) · 다음 자연 사�
 - 2026-12-17 웹 관제 화면 개선 (web-control.py open): 협업 검토 항목 종결 수(원장 실측)·CPU/RAM/디스크/가상 메모리 막대·회귀 게이트 상태 표·한국어 상태·다음 작업 펼치기 · 1920/1366/420 폭 · 데이터 모델·보안·닫기 조건은 그대로
 - 2026-12-17 route.py --check 모델별 하루 비용 상한: 없는 열을 조회해 항상 0 이던 것 → 최근 24시간 실제 기록(cost_usd) 합계 · 조회 실패 = UNKNOWN 이고 통과 안 함 · 일일 상한이 없으면 종전과 같음
 - 2026-12-17 kit-stats.py cost 의 «현재 세션» 비용: 없는 열(metrics.session_id)을 조회해 줄이 나오지 않던 것 → task_id 로 조회
+- 2026-12-17 회귀 게이트 일꾼 비용 실험 (sandbox-policy.json gate_worker_threads·gate_worker_memory_floor_gb·gate_worker_commit_floor_gb): 일꾼 1개당 2스레드·물리 2GB·가상 메모리(commit) 2GB 로 예약해 일꾼 수를 정하는 설정 (현재 1/0/0 = 종전 계산) · 시험별 실패 이유(끝 1500자 · 비밀 가림)와 파일별 시간을 게이트 결과에 저장 · 전파 미리보기가 하위 폴더 프로젝트도 표시 · 사용자 결정(USER-DECISION)이 지목한 기준 밖으로 번지지 않음

@@ -115,6 +115,16 @@ def test_72fb_full_key_closure_needs_same_clause_single_key(tmp_path):
     assert C(remote_commit(f"\n## USER-DECISION-OK2\n- N3 `{k}`: 범위 종결\n", "ok")).returncode == 0
 
 
+def test_6a0d_decision_for_another_criterion_does_not_spread(tmp_path):
+    """6a0dbded 판정: 전체 key 한 줄에 다른 기준을 지목한 결정 = 그 기준만 · 요청한 «로그» 는 거부. 전체 결정 형태는 계속 수용."""
+    k, remote_commit, C = _setup(tmp_path)
+    for name, body in {"unlisted": f"\n## USER-DECISION-A\n- {k} 화면 기준 범위 제외\n",
+                       "registered": f"\n## USER-DECISION-B\n- {k} 명령 범위 제외.\n",
+                       "field": f"\n## USER-DECISION-C\n- {k} 화면 기준: 결정: 범위 제외\n"}.items():
+        assert C(remote_commit(body, name)).returncode == 2, name
+    assert C(remote_commit(f"\n## USER-DECISION-D\n- {k} 남은 기준 전체 범위 종결\n", "whole")).returncode == 0
+
+
 def _acr():
     import importlib.util
     p = Path(__file__).resolve().parents[1] / "ai-collab-report.py"

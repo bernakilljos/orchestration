@@ -301,6 +301,34 @@ def test_multi_stack_and_worktree_git_file_are_discovered(kit, tmp_path):
     assert e["stack"] is None and e["stacks"] == [] and e["vcs"] is None and e["test_commands"] == []
 
 
+def test_monorepo_submodules_are_discovered_without_writing(kit, tmp_path, monkeypatch, capsys):
+    """12-17 df85 잔여 «하위 폴더 모노레포»: 종전엔 루트만 봐서 하위 프로젝트가 미리보기에 없었다 · 표시만(명령 실행·대상 변경 0)."""
+    m, k, a = kit
+    (t,) = _targets(tmp_path, ["node"])
+    (t / STACKS["node"][0]).write_text('{"name": "r", "workspaces": ["packages/*"]}', encoding="utf-8")
+    for d, n in (("packages/web", "node"), ("services/api", "python"), ("node_modules/x", "node"), ("a/b/c/d", "node")):
+        (t / d).mkdir(parents=True)
+        (t / d / STACKS[n][0]).write_text(STACKS[n][1], encoding="utf-8")
+    d = m.discover_target_manifest(t)
+    assert [(x["path"], x["stack"], x["declared"]) for x in d["modules"]] == [("packages/web", "node", True), ("services/api", "python", False)]
+    assert d["module_issues"] == [] and [s["stack"] for s in d["stacks"]] == ["node"]
+    before = _tree(t)
+    assert _run(m, monkeypatch, str(t)) == 0 and _tree(t) == before
+    out = capsys.readouterr().out
+    assert "[하위 모듈 감지] services/api · python · 루트 선언 없음 · 테스트 명령(표시만 · 실행 안 함)" in out
+
+
+def test_monorepo_incomplete_walk_is_reported_not_hidden(kit, tmp_path, monkeypatch):
+    """상한에 걸리거나 루트 manifest 가 깨졌으면 «하위 모듈 없음» 으로 단정하지 않고 사유를 남긴다."""
+    import tech_discovery as td
+    m, k, a = kit
+    (t,) = _targets(tmp_path, ["node"])
+    (t / STACKS["node"][0]).write_text("{깨진", encoding="utf-8")
+    monkeypatch.setattr(td, "WALK_LIMIT", 0)
+    why = " ".join(m.discover_target_manifest(t)["module_issues"])
+    assert "형식 오류" in why and "상한 도달" in why
+
+
 @pytest.mark.parametrize("body,held", [('{"DRY_RUN_ONLY": true}', True), ("{깨진", True), ("[1]", True), ('{"DRY_RUN_ONLY": "no"}', True),
                                        ('{"DRY_RUN_ONLY": false, "TIMEOUT_S": 9}', False), ("{}", False)])
 def test_target_policy_is_really_consumed_on_apply(kit, tmp_path, monkeypatch, capsys, body, held):

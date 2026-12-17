@@ -2082,6 +2082,11 @@ def main() -> int:
         for s in manifest["stacks"]:
             print(f"[대상 스택 감지] {s['stack']} · {s['language']} · VCS: {manifest['vcs'] or '없음'}")
             print(f"  테스트 명령: {', '.join(s['test_commands'])}")
+        for x in manifest["modules"]:
+            print(f"[하위 모듈 감지] {x['path']} · {x['stack']} · {'루트 선언 있음' if x['declared'] else '루트 선언 없음'}"
+                  f" · 테스트 명령(표시만 · 실행 안 함): {', '.join(x['test_commands'])}")
+        for why in manifest["module_issues"]:
+            print(f"[하위 모듈 감지] 일부 미확인: {why}")
         hold = _override_hold(target)
         if hold:
             print(f"[대상 전파 정책] {hold} (--apply 는 보류됨)")
@@ -3345,6 +3350,37 @@ def _target_vcs(target: Path):
     return "git" if (target / ".git").exists() else "svn" if (target / ".svn").is_dir() else None
 
 
+def _sub_modules(target: Path) -> dict:
+    """하위 폴더 모노레포 발견 (12-17 df85 잔여) — 탐색·선언 해석은 tech_discovery 정본 재사용(제외 폴더·파일 상한·3단계 깊이 동일).
+    modules = [{path, stack, test_commands, declared}] (declared = 루트 manifest 의 workspaces·<module>·include·sln 선언에 맞음)
+    issues = 끝까지 못 봤다는 사유 — 비어 있지 않으면 «하위 모듈 없음» 으로 단정하지 않는다."""
+    import fnmatch
+    sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+    try:
+        import tech_discovery as td
+    except Exception as e:  # noqa: BLE001 — 표시 기능이 전파 미리보기를 죽이지 않게 · 못 본 사실은 남긴다
+        return {"modules": [], "issues": [f"하위 폴더 탐색 모듈을 불러올 수 없음({type(e).__name__})"]}
+    finally:
+        sys.path.pop(0)
+    walk: dict = {}
+    declared, issues = td._declared_modules(target)
+    found = {}
+    for f in td._walk_files(target, stats=walk):
+        rel = f.relative_to(target).as_posix()
+        if not 1 <= rel.count("/") <= 3:
+            continue
+        for marks, stack, _lang, _pm, tc, _bc in _STACK_MARKERS:
+            if any(fnmatch.fnmatch(f.name, x) for x in marks):
+                path = rel.rsplit("/", 1)[0]
+                found[(path, stack)] = {"path": path, "stack": stack, "test_commands": list(tc),
+                                        "declared": td._matches_declared(path, declared)}
+    if walk.get("truncated"):
+        issues = [*issues, f"파일 {td.WALK_LIMIT}개 상한 도달 — 일부 폴더 미확인"]
+    if walk.get("walk_errors"):
+        issues = [*issues, f"폴더 읽기 실패 {walk['walk_errors']}건"]
+    return {"modules": [found[k] for k in sorted(found)], "issues": issues}
+
+
 def discover_target_manifest(target: Path) -> dict:
     """대상 프로젝트의 스택 자동 감지 → 테스트 명령 후보 제시 (dry-run 표시용 · 명령을 실행하지 않음).
 
@@ -3353,7 +3389,8 @@ def discover_target_manifest(target: Path) -> dict:
     stacks = [{"stack": s, "language": lang, "package_manager": pm, "test_commands": list(tc), "build_commands": list(bc)}
               for marks, s, lang, pm, tc, bc in _STACK_MARKERS if any(any(target.glob(x)) for x in marks)]
     first = stacks[0] if stacks else {"stack": None, "language": None, "package_manager": None, "test_commands": [], "build_commands": []}
-    return {**first, "vcs": _target_vcs(target), "stacks": stacks}
+    sub = _sub_modules(target) if target.is_dir() else {"modules": [], "issues": []}
+    return {**first, "vcs": _target_vcs(target), "stacks": stacks, "modules": sub["modules"], "module_issues": sub["issues"]}
 
 
 def load_propagate_override(target: Path):

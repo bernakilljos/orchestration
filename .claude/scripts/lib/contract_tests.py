@@ -16,6 +16,7 @@ import hashlib
 import json
 import re
 import time
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -297,9 +298,12 @@ def _nodeid_runs(root: Path, sid: str) -> list:
             planned = doc.get("planned") or []
             if not doc.get("run_id") or not doc.get("started_at") or not doc.get("ended_at") or not planned:
                 continue
+            # 12-17 실측: 파일마다 계획 전체를 돌며 Path(rel).name 을 다시 만들어(36만 번 · 7.5초) Stop 검사가 제한 10초를 넘겼다 → 파일별 개수를 한 번만 셈
+            per_file = Counter(str(node).split("::", 1)[0].replace("\\", "/") for node in planned)
             for rel, results in (doc.get("files") or {}).items():
+                name = Path(rel).name
                 values = list(results.values()) if isinstance(results, dict) else []
-                if len(values) != sum(str(node).split("::", 1)[0].replace("\\", "/").endswith(Path(rel).name) for node in planned):
+                if len(values) != sum(n for f, n in per_file.items() if f.endswith(name)):
                     continue
                 passed = values.count("passed")
                 failed = sum(value in ("failed", "error", "incomplete") for value in values)
@@ -319,6 +323,7 @@ def pending(root: Path, sid: str) -> dict:
     edits = dict(d.get("edits") or {})
     consumed = set(d.get("consumed_run_ids") or [])
     used = set()
+    ignored: dict = {}                    # 폴더별 수집 제외 목록 — 시험마다 conftest 를 다시 해석하지 않게 한 번만
     since = d.get("since")
     if isinstance(since, (int, float)):
         # 12-15 (ChatGPT P0-7): 훅 이벤트가 빠진 수정(Bash·Python·Agent)도 git diff 로 최종 대조 — 이 세션 시작 뒤 바뀐 파일만 ·
@@ -343,7 +348,10 @@ def pending(root: Path, sid: str) -> dict:
         verified = dict(e.get("verified") or {})
         left = []
         for test in e.get("tests") or []:
-            if Path(test).name in _ignored((root / test).parent):   # 수집 제외 파일 — 이 규칙 전에 저장된 목록에도 적용
+            folder = (root / test).parent
+            if folder not in ignored:
+                ignored[folder] = _ignored(folder)
+            if Path(test).name in ignored[folder]:   # 수집 제외 파일 — 이 규칙 전에 저장된 목록에도 적용
                 continue
             if verified.get(test):
                 continue

@@ -1959,14 +1959,31 @@ def _user_decision_commit(evidence: str, rid: str = "", key: str = "", name: str
             _hex = r"(?<![0-9a-fA-F])[0-9a-f]{8,40}(?![0-9a-fA-F])"
             _mine = lambda ids: all(key.startswith(x) or x.startswith(key) for x in ids)   # noqa: E731
             if _mine(re.findall(_hex, ln)):
-                if _scope_closure_affirmed(ln):          # 이 key 하나만 있는 줄 = 그 줄 전체가 이 key 의 결정 단위 (실제 결정 23731629 형태 유지)
+                if _scope_closure_affirmed(ln) and not _limited_to_other_criterion(ln, key, name):          # 이 key 하나만 있는 줄 = 그 줄 전체가 이 key 의 결정 단위 (실제 결정 23731629 형태 유지)
                     return full
                 continue
             for part in re.split(r"[.;。]|\s*(?:하되|하며|이고|이며|지만|으나)\s*", ln):   # 다른 key 가 섞인 줄 = 구절 단위로 엄격히
                 ids = re.findall(_hex, part)
-                if key_rx.search(part) and ids and _mine(ids) and _scope_closure_affirmed(part):
+                if key_rx.search(part) and ids and _mine(ids) and _scope_closure_affirmed(part) and not _limited_to_other_criterion(part, key, name):
                     return full
     return ""
+
+
+_WHOLE_SCOPE_WORDS = {"전체", "모든", "전", "하위", "나머지", "남은", "잔여", "이", "각", "종결", "완료", "해당"}
+
+
+def _limited_to_other_criterion(line: str, key: str, name: str) -> bool:
+    """6a0dbded(52603ca4): key 전체 종결 줄처럼 보여도 «다른 기준» 을 지목한 결정이면 참 — 그 기준만의 결정이라 name 의 근거가 못 된다.
+    ① 이 key 에 등록된 다른 기준 이름이 있음 ② 등록 이름이 아니어도 «<무엇> 기준 …» 으로 한정함(전체·모든·남은 기준 등은 전체 결정).
+    name 이 같은 줄에 함께 있으면 한정이 아니다."""
+    if name in line:
+        return False
+    st = _state()
+    known = set((st.get("review_items_required") or {}).get(key, {}).get("names") or []) | set((st.get("review_items_criteria") or {}).get(key) or {})
+    tail = r"(?:만|은|는|을|의|에|이|까지)?\s*[:：]?\s*(?:결정\s*[:=]\s*)?(?:사용자\s*)?(?:범위\s*)?(?:종결|제외|수용)"   # 종결 표현을 바로 앞에서 한정한 경우만 (설명 문장의 «기존 기준을 …» 은 무관)
+    if any(n != name and re.search(re.escape(n) + r"(?:\s*기준)?" + tail, line) for n in known):
+        return True
+    return any(w not in _WHOLE_SCOPE_WORDS for w in re.findall(r"([0-9A-Za-z가-힣_]+)\s*기준" + tail, line))
 
 
 def _added_outside_fence(commit: str, path: str) -> list:

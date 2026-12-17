@@ -17,7 +17,8 @@ def _pin_target(monkeypatch, request):
     """산식 시험은 목표값을 고정 (운영 정책 값이 바뀌어도 산식 검증이 흔들리지 않게 · 12-14 80→95 상향)."""
     tgt = getattr(request, "param", None) or 80
     base = _sb_pol._policy()
-    monkeypatch.setattr(_sb_pol, "_policy", lambda: dict(base, gate_cpu_target_pct=tgt))
+    monkeypatch.setattr(_sb_pol, "_policy", lambda: dict(base, gate_cpu_target_pct=tgt,
+                                                        gate_worker_threads=1, gate_worker_memory_floor_gb=0, gate_worker_commit_floor_gb=0))   # 12-17 실험값은 test_shared_admission 이 따로 시험
     # R824 (12-14 게이트 e314d981): 일꾼당 메모리 추정이 저장소의 실제 이력(gate-worker-peak.jsonl)을 읽어
     #   이력이 쌓인 PC·게이트 환경(ORCH_GATE_HISTORY_DIR = 메인 state)에선 예상 4 → 9 로 갈렸다 → 빈 이력 폴더로 격리
     #   (이력 산식을 시험하는 경우는 각 시험이 이 값을 다시 setenv 한다)

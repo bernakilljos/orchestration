@@ -1191,9 +1191,12 @@ def pytest_runtest_logreport(report):
         wasxfail = hasattr(report, "wasxfail") or strict_xpass
         if wasxfail:
             outcome = "xfailed" if report.outcome == "skipped" else "xpassed"
+        row = {"id": report.nodeid, "when": report.when, "outcome": outcome,
+               "failed": report.outcome == "failed", "wasxfail": wasxfail, "sec": round(float(getattr(report, "duration", 0) or 0), 3)}
+        if report.outcome == "failed":      # 12-17 R824: 게이트는 --tb=no 라 전체 실행에서만 난 실패의 단언을 알 수 없었다 → 실패 때만 끝부분 저장
+            row["detail"] = str(getattr(report, "longreprtext", "") or "")[-1500:]
         with open(_OUT, "a", encoding="utf-8") as f:
-            f.write(json.dumps({"id": report.nodeid, "when": report.when, "outcome": outcome,
-                                "failed": report.outcome == "failed", "wasxfail": wasxfail}) + "\\n")
+            f.write(json.dumps(row) + "\\n")
 
 
 def pytest_sessionfinish(session, exitstatus):
@@ -2178,6 +2181,15 @@ def _gate_cpu_budget() -> tuple:
     return n, f"step-1 (동적) 스레드 {avail} · 목표 {target:g}% · 현재 부하 {load:.0f}% → {n} · CPU quota [UNKNOWN 미측정]"
 
 
+def _gate_threads_per_worker() -> int:
+    """일꾼 1개의 계획 스레드 비용 (정책 gate_worker_threads · 없음·오류 = 1 = 종전) — OS 고정이 아니라 예산 계산 단위 (cb66019b 실험)."""
+    try:
+        v = int(_gate_policy().get("gate_worker_threads", 1))
+        return v if 1 <= v <= 64 else 1
+    except (TypeError, ValueError, OverflowError):
+        return 1
+
+
 GATE_WORKER_MIN_SAMPLES = 3      # 이보다 적은 이력 = «표본 부족» → 보수값 (12-14 실측은 1회뿐)
 GATE_WORKER_HISTORY_RECENT = 20  # 최근 이만큼의 행만 본다
 
@@ -2188,7 +2200,7 @@ def _run_with_peak(cmd: list, cwd: str, timeout: float, env: dict):
     import threading
     p = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
                          errors="replace", env=env)
-    peak = {"mb": 0.0, "ok": False}
+    peak = {"mb": 0.0, "ok": False, "commit": None}
     stop = threading.Event()
 
     def _sample():
@@ -2199,9 +2211,11 @@ def _run_with_peak(cmd: list, cwd: str, timeout: float, env: dict):
             return
         while not stop.is_set():
             try:
-                tot = root.memory_info().rss + sum(c.memory_info().rss for c in root.children(recursive=True)
-                                                   if c.is_running())
-                peak["mb"], peak["ok"] = max(peak["mb"], tot / 2 ** 20), True
+                infos = [root.memory_info()] + [c.memory_info() for c in root.children(recursive=True) if c.is_running()]
+                peak["mb"], peak["ok"] = max(peak["mb"], sum(i.rss for i in infos) / 2 ** 20), True
+                priv = [getattr(i, "private", None) for i in infos]      # 5fdffaff: Windows PrivateUsage = 그 프로세스의 commit 몫 · 다른 OS = 미측정 (RSS 로 대신하지 않음)
+                if None not in priv:
+                    peak["commit"] = max(peak["commit"] or 0.0, sum(priv) / 2 ** 20)
             except Exception:  # noqa: BLE001 — 자식이 막 끝난 경합 등 · 다음 표본
                 pass
             stop.wait(1.0)
@@ -2223,6 +2237,7 @@ def _run_with_peak(cmd: list, cwd: str, timeout: float, env: dict):
         stop.set()
         th.join(timeout=5)
     _LAST_GATE_WORKERS["peak_mb"] = round(peak["mb"], 1) if peak["ok"] else None
+    _LAST_GATE_WORKERS["peak_commit_mb"] = round(peak["commit"], 1) if peak["commit"] is not None else None
     return subprocess.CompletedProcess(cmd, p.returncode, so, se)
 
 
@@ -2238,6 +2253,7 @@ def _gate_worker_peak_record(workers: int, peak_mb: float) -> None:
         f.parent.mkdir(parents=True, exist_ok=True)
         # 331d576a-4: 1초 표본 = «관측 최대»(절대 peak 아님)를 행에 명시 · 동시 게이트 기록 무결성 = 잠금 + 한 번의 append 쓰기
         line = (json.dumps({"workers": int(workers), "peak_mb": float(peak_mb), "kind": "observed_max", "sample_s": 1.0,
+                            **({"peak_commit_mb": _LAST_GATE_WORKERS["peak_commit_mb"]} if _LAST_GATE_WORKERS.get("peak_commit_mb") else {}),
                             "timestamp": __import__("time").strftime("%Y-%m-%dT%H:%M:%S%z")}) + "\n").encode("utf-8")
         with _GateResvLock(wait=10.0):
             fd = os.open(str(f), os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_BINARY", 0))
@@ -2249,7 +2265,7 @@ def _gate_worker_peak_record(workers: int, peak_mb: float) -> None:
         print(f"[regression-gate] 일꾼 peak 이력 기록 실패: {type(e).__name__}", file=sys.stderr)
 
 
-def _gate_worker_peak_history() -> tuple:
+def _gate_worker_peak_history(key: str = "peak_mb") -> tuple:
     """R375 과제 4: 일꾼당 실측 peak (MB) 이력 → (최근 표본 중 일꾼당 최대 RSS MB, 근거) · 표본 부족 = (None, 사유).
     행 = {"workers": N, "peak_mb": 프로세스 트리 RSS 합 최대, "timestamp": ISO8601} · 일꾼당 = peak_mb ÷ workers
     (예: 일꾼 10 · 합 1735MB → 173.5MB) · 깨진·비유한·0 이하 행은 건너뛴다 (0 으로 채우지 않음)."""
@@ -2270,7 +2286,7 @@ def _gate_worker_peak_history() -> tuple:
     for ln in lines:
         try:
             r = json.loads(ln)
-            w, pk = float(r["workers"]), float(r["peak_mb"])
+            w, pk = float(r["workers"]), float(r[key])
         except (ValueError, KeyError, TypeError):
             continue
         if math.isfinite(w) and math.isfinite(pk) and w >= 1 and pk > 0:
@@ -2293,11 +2309,34 @@ def _gate_worker_est_gb() -> tuple:
         except (TypeError, ValueError):
             return default
     min_gb, margin = _num("gate_worker_memory_min_gb", GATE_WORKER_EST_GB), _num("gate_worker_memory_safety_margin", 1.2)
+    floor = _num("gate_worker_memory_floor_gb", 0.0)     # cb66019b: 실험용 예약 하한 — 이력 추정·보수값이 더 크면 그 값
     peak_mb, why = _gate_worker_peak_history()
+    if peak_mb is None and floor > min_gb:
+        return floor, f"{why} → 정책 하한 {floor:g}GB"
     if peak_mb is None:
         return min_gb, f"{why} → 보수 정책 {min_gb:g}GB"
     est = peak_mb * margin / 1024.0
+    if floor > est:
+        return floor, f"{why} × 안전 {margin:g} = {est:.2f}GB → 정책 하한 {floor:g}GB"
     return est, f"{why} × 안전 {margin:g} = {est:.2f}GB"
+
+
+def _gate_worker_commit_est_gb() -> tuple:
+    """일꾼 1개 예상 commit(가상 메모리) (GB, 근거) — 5fdffaff: 물리(RSS)와 따로. 정책 gate_worker_commit_floor_gb 가 없으면 (None, "") = 종전 계산.
+    실측 = 프로세스 트리 private commit 합 이력(peak_commit_mb) · 표본 부족이면 하한만 쓰고 그렇게 적는다 (RSS 이력으로 대신하지 않음)."""
+    pol = _gate_policy()
+    try:
+        floor, margin = float(pol.get("gate_worker_commit_floor_gb", 0)), float(pol.get("gate_worker_memory_safety_margin", 1.2))
+    except (TypeError, ValueError):
+        return None, ""
+    if not (math.isfinite(floor) and floor > 0):
+        return None, ""
+    margin = margin if math.isfinite(margin) and margin > 0 else 1.2
+    mb, why = _gate_worker_peak_history("peak_commit_mb")
+    if mb is None:
+        return floor, f"commit {why} → 정책 하한 {floor:g}GB"
+    est = mb * margin / 1024.0
+    return max(est, floor), f"commit {why} × 안전 {margin:g} = {est:.2f}GB · 하한 {floor:g}GB"
 
 
 def _gw(n: int, why: str) -> int:
@@ -2411,7 +2450,7 @@ def _gate_other_reserved() -> tuple:
     return tot, (f"다른 게이트 예약 {tot}" if tot else "")
 
 
-def _gate_reserve(workers: int) -> bool:
+def _gate_reserve(workers: int, kind: str = "gate") -> bool:
     """예약 기록 — 성공 True · 실패 False (65deb937-12: 실패를 삼키고 미예약 실행하던 것 제거 · 호출자가 실행 안 함).
     예약 파일 손상 = 원본을 덮어쓰지 않고 .corrupt-<시각> 으로 보존한 뒤 새 표로."""
     if not _gate_resv_enabled():
@@ -2424,12 +2463,122 @@ def _gate_reserve(workers: int) -> bool:
             os.replace(f, f.with_name(f"{f.name}.corrupt-{__import__('time').strftime('%Y%m%d%H%M%S')}-{os.getpid()}"))
             d = {}
         d[str(os.getpid())] = {"pid": os.getpid(), "ct": _ps.Process().create_time(), "workers": int(workers),
+                               "kind": kind, "protect": kind == "gate" and bool(_LAST_GATE_WORKERS.get("protect")),
                                "at": __import__("time").strftime("%Y-%m-%dT%H:%M:%S%z")}
         _gate_resv_save(d)
         return True
     except Exception as e:  # noqa: BLE001
         print(f"[regression-gate] 일꾼 예약 기록 실패: {type(e).__name__} — 실행 안 함", file=sys.stderr)
         return False
+
+
+def _live_reservations() -> Optional[List[dict]]:
+    """예약 표에서 살아 있는(pid + 생성 시각) 항목 — 나와 내 조상은 «owner»=True. 표 손상·조회 불가 = None (UNKNOWN)."""
+    try:
+        import psutil as _ps
+        tbl = _gate_resv_load(strict=True)
+        if tbl is None:
+            return None
+        me = _ps.Process()
+        mine = {me.pid} | {p.pid for p in me.parents()}
+        out = []
+        for v in tbl.values():
+            try:
+                pid = int(v["pid"])
+                if abs(_ps.Process(pid).create_time() - float(v["ct"])) < 1.0:
+                    out.append({**v, "owner": pid in mine, "kind": v.get("kind") or "gate"})
+            except (KeyError, ValueError, TypeError, _ps.Error):
+                continue
+        return out
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _estimate_test_sec(cwd: Path, args: List[str]) -> tuple:
+    """(직렬로 돌 때 예상 초, 근거) — 최근 게이트 결과의 파일별 실측 시간 합. 이력에 없는 파일만 «시험 수 × 최근 평균» 으로 보조 추정.
+    nodeid 로 일부만 고르면 그 파일 시간을 시험 수 비율로 나눈다."""
+    hist: Dict[str, float] = {}
+    tot_sec, tot_n = 0.0, 0
+    d = _gate_resv_file().parent
+    for f in sorted(d.glob("regression-gate.*.json"), key=lambda p: p.stat().st_mtime, reverse=True)[:5]:
+        try:
+            g = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        for ph in ("rest_phase", "targeted_first", "symbol_first"):
+            for e in (((g.get(ph) or {}).get("phase_evidence") or {}).get("run_events") or []):
+                tot_sec += float(e.get("test_execution_sec") or 0)
+                tot_n += len(e.get("executed_ids") or []) or int((e.get("executed_ids_packed") or {}).get("count") or 0)   # 큰 목록은 압축 보관
+                one: Dict[str, float] = e.get("file_sec") or {}
+                for k, v in one.items():
+                    hist.setdefault(k, float(v))
+    avg = tot_sec / tot_n if tot_n else None
+    files: Dict[Path, set] = {}
+    for a in args:
+        if a.startswith("-"):
+            continue
+        p = (Path(cwd) / a.split("::")[0]).resolve()
+        for q in (sorted(p.rglob("test_*.py")) if p.is_dir() else [p]):
+            files.setdefault(q, set())
+            if "::" in a:
+                files[q].add(a)
+            else:
+                files[q].add("*")
+    for i in _ignored_paths(cwd, args):
+        files = {q: s for q, s in files.items() if q != i and i not in q.parents}
+    sec, guess = 0.0, 0
+    for q, sel in files.items():
+        try:
+            n = max(1, len(_TEST_DEF_RX.findall(q.read_text(encoding="utf-8", errors="replace"))))
+        except OSError:
+            continue
+        part = 1.0 if "*" in sel else min(1.0, len(sel) / n)
+        if q.name in hist:
+            sec += hist[q.name] * part
+        elif avg is None:
+            return None, "시간 이력 없음 (UNKNOWN)"
+        else:
+            guess += 1
+            sec += n * avg * part
+    return sec, f"파일 {len(files)}개 · 이력 실측 {len(files) - guess} · 평균 추정 {guess}"
+
+
+def direct_test_admit(cwd: Path, args: List[str], workers: int = 1) -> tuple:
+    """직접 시작한 pytest(Bash·PowerShell·백그라운드·하위 작업)의 자원 판정 — 게이트와 같은 예약 표·같은 잠금 (12-17 5bcfa6d9).
+    반환 (허용, 사유). 허용된 비싼 시험은 예약을 남겨 뒤에 시작하는 게이트가 그만큼 줄이거나 기다린다 (끝나면 _gate_release).
+    - 내 조상이 살아 있는 예약을 가짐(게이트·이미 허용된 실행의 안쪽) = 그 예약 범위라 다시 세지 않음 (환경 변수로는 면제하지 않음)
+    - 예상 시간이 정책 direct_test_light_sec 이하 = 언제나 허용 · 예약 없음
+    - 살아 있는 게이트가 있으면 개발 몫 스레드(gate_dev_reserve_*) 안에서만 · 게이트의 시간 민감 단독 단계에는 시작하지 않음
+    - 예약 표·시간 이력을 모르면(UNKNOWN) 게이트가 확실히 없을 때만 허용"""
+    if not _gate_resv_enabled():
+        return True, "시험 안 실행 — 판정 안 함"
+    pol = _gate_policy()
+    light = _gate_pol_int(Path(cwd), "direct_test_light_sec", 0)
+    if light <= 0:
+        return True, "정책 꺼짐 (direct_test_light_sec 0)"
+    workers = max(1, int(workers or 1))
+    sec, how = _estimate_test_sec(Path(cwd), args)
+    if sec is not None and sec <= light:
+        return True, f"가벼움 (예상 {sec:.0f}초 ≤ {light}초)"
+    cost = f"예상 {sec:.0f}초 · 일꾼 {workers} ({how})" if sec is not None else how
+    try:
+        with _GateResvLock(wait=5.0):
+            live = _live_reservations()
+            if live is None:
+                return (False, f"예약 표를 읽지 못함 + 게이트 실행 중일 수 있음 · {cost}") if _gate_live_others() else (True, "게이트 없음")
+            if any(r["owner"] for r in live):
+                return True, "이미 예약된 실행의 안쪽"
+            gates = [r for r in live if r["kind"] == "gate"]
+            used = sum(max(0, int(r.get("workers") or 0)) for r in live if r["kind"] != "gate")
+            if gates:
+                share = max(0, int(pol.get("gate_dev_reserve_lanes", 1) or 0)) * max(0, int(pol.get("gate_dev_reserve_threads_per_lane", 0) or 0))
+                if any(r.get("protect") for r in gates):
+                    return False, f"회귀 게이트가 시간 민감 시험을 단독 실행 중 · {cost}"
+                if (used + workers) * _gate_threads_per_worker() > max(share, _gate_threads_per_worker()):
+                    return False, f"회귀 게이트 중 개발 몫 {share} 스레드 초과 (사용 {used} + 이번 {workers}) · {cost}"
+            return (True, f"예약함 · {cost}") if _gate_reserve(workers, kind="pytest") else (False, "예약 기록 실패")
+    except (TimeoutError, OSError) as e:
+        return (False, f"예약 잠금 실패({type(e).__name__}) + 게이트 실행 중일 수 있음") if _gate_live_others() else (True, "게이트 없음")
 
 
 def _gate_release() -> None:
@@ -2515,12 +2664,16 @@ def _gate_admit_core(cwd: Path, tests: List[str], serial: bool = False):
                         if not ok:
                             _LAST_GATE_WORKERS["why"] = f"[UNKNOWN] 예약 표 손상 + 다른 게이트 {live}개 실행 중 — 대기"
                     elif other > 0 and not w:                  # 병렬(w≥2)은 _gate_workers 가 이미 다른 예약을 뺐음 · 직렬 경로만 추가 확인
-                        cap = max(1, int(_gate_cpu_budget()[0] or 0))
+                        cap = max(1, int(_gate_cpu_budget()[0] or 0) // _gate_threads_per_worker())
                         ok = other + mine <= cap
                         if not ok:
                             _LAST_GATE_WORKERS["why"] = f"다른 게이트 예약 {other} + 내 몫 {mine} > 예산 {cap} — 대기"
                 if ok:
-                    return w if _gate_reserve(w if w else 1) else None
+                    _LAST_GATE_WORKERS["protect"] = serial      # 시간 민감 직렬 단계 = 무거운 직접 시험이 비켜야 함 (예약 호출 형태는 종전 그대로)
+                    try:
+                        return w if _gate_reserve(w if w else 1) else None
+                    finally:
+                        _LAST_GATE_WORKERS.pop("protect", None)
         except (TimeoutError, OSError) as e:
             _LAST_GATE_WORKERS["why"] = f"[UNKNOWN] 예약 잠금 실패({type(e).__name__}) — 실행 안 함"
             return None
@@ -2585,6 +2738,10 @@ def _gate_workers(cwd: Path, tests: List[str]) -> int:
         if _rt and want:
             want = max(0, want - _rt)
             cpu_why += f" · 개발 몫 스레드 {_rt} 예약 → {want}"
+        tpw = _gate_threads_per_worker()                  # 남은 «스레드» 를 일꾼 수로 (개발 몫을 뺀 뒤 나눔 · 다른 게이트 예약은 아래에서 일꾼 단위로 뺌)
+        if tpw > 1 and want:
+            want //= tpw
+            cpu_why += f" ÷ 일꾼당 스레드 {tpw} → 일꾼 {want}"
     if want < 2:   # 54dc28f8: 고부하 직렬 = 자원 예산 판단 (메모리 admission 차단·측정 불가와 구분해 기록)
         kind = "측정 불가 기본값" if "불가" in cpu_why or "실패" in cpu_why else ("명시 설정" if explicit is not None else "CPU 고부하·스레드 부족")
         return _gw(0, f"CPU 예산 {want} < 2 [{kind}] ({cpu_why})")
@@ -2628,7 +2785,12 @@ def _gate_workers(cwd: Path, tests: List[str]) -> int:
         else:   # 한도·사용량을 못 받은 경우(측정 실패 형태) = 시작 % 검사(위)만 · 물리 기준으로 산정하고 미측정이라고 적는다
             commit_room = phys_room
             commit_txt = "commit 한도 [UNKNOWN 미측정] → 물리 기준만"
-        mem_cap = max(0, int(min(phys_room, commit_room) / est_gb))
+        c_est, c_why = _gate_worker_commit_est_gb()
+        if c_est is None:                                 # 정책 없음 = 종전: 물리·commit 여유 중 작은 쪽 ÷ 같은 비용
+            mem_cap = max(0, int(min(phys_room, commit_room) / est_gb))
+        else:                                             # 5fdffaff: 차원별 비용으로 따로 나눈 뒤 가장 빠듯한 쪽
+            mem_cap = max(0, min(int(phys_room / est_gb), int(commit_room / c_est)))
+            est_why += f" · {c_why}"
         dev_txt = (f"개발 몫 {lanes}×{float(th['task_est_gb']):g}GB×{float(th['margin']):g} = {dev_gb:.2f}GB · "
                                              f"물리 남음 {phys_room:.2f}GB · {commit_txt}")
         if mem_cap < want:
@@ -3418,6 +3580,8 @@ def _pytest_run(cwd: Path, tests: List[str], timeout: Optional[int], nopyc: bool
                               "executed_report_order": list((run_nodes or {}).get("executed") or {}),
                              "outcomes": dict((run_nodes or {}).get("executed") or {}),
                              "failed_ids": list((run_nodes or {}).get("failed_ids") or []),
+                             "failure_details": dict((run_nodes or {}).get("failure_details") or {}),
+                             "file_sec": dict((run_nodes or {}).get("file_sec") or {}),
                               "duplicate_ids": list((run_nodes or {}).get("duplicate_ids") or []),
                               "duplicate_planned_ids": list((run_nodes or {}).get("duplicate_planned_ids") or []),
                               "record_errors": int((run_nodes or {}).get("record_errors") or 0),
@@ -3432,6 +3596,20 @@ def _pytest_run(cwd: Path, tests: List[str], timeout: Optional[int], nopyc: bool
                                       "completed" if int(r.returncode) == 0 and run_summary.get("complete") else "blocked",
                              "coverage_complete": bool(run_summary.get("coverage_complete"))})
     return fails, pytest_summary_line(out), r.returncode
+
+
+FAIL_DETAIL_MAX = 20      # 실행 1회에 남기는 실패 상세 수 (각 1,500자 상한 · 대량 실패 때 결과 파일이 커지지 않게)
+
+
+def _mask_detail(text: str) -> str:
+    """실패 상세의 홈 경로·비밀 가림 — 가림 실패 = 원문 대신 버림."""
+    try:
+        import redact
+        for h in {str(Path.home()), Path.home().as_posix(), str(Path.home()).replace("\\", "\\\\")}:
+            text = text.replace(h, "<HOME>")
+        return str(redact.mask(text))
+    except Exception:  # noqa: BLE001
+        return "[가림 실패 — 상세 생략]"
 
 
 def _read_node_sets(td: Path) -> Optional[Dict[str, Any]]:
@@ -3462,6 +3640,8 @@ def _read_node_sets(td: Path) -> Optional[Dict[str, Any]]:
         failed_ids: set = set()
         duplicate_ids: set = set()
         record_errors = 0
+        file_sec: Dict[str, float] = {}
+        details: Dict[str, str] = {}
         for ln in lines:
             try:
                 d = json.loads(ln)
@@ -3475,6 +3655,11 @@ def _read_node_sets(td: Path) -> Optional[Dict[str, Any]]:
                 record_errors += 1
                 continue
             oc = str(oc)
+            if isinstance(d.get("sec"), (int, float)):
+                fkey = nid.split("::", 1)[0].replace("\\", "/").rsplit("/", 1)[-1]
+                file_sec[fkey] = round(file_sec.get(fkey, 0.0) + max(0.0, float(d["sec"])), 3)
+            if d.get("detail") and len(details) < FAIL_DETAIL_MAX:
+                details[f"{nid} [{when}]"] = _mask_detail(str(d["detail"]))
             if when == "call" and nid in ex:
                 duplicate_ids.add(nid)
             ex[nid] = "error" if (when != "call" and oc == "failed") else oc
@@ -3486,6 +3671,7 @@ def _read_node_sets(td: Path) -> Optional[Dict[str, Any]]:
                 "planned_source": pl.get("source") if isinstance(pl, dict) else None, "executed": ex,
                 "planned_at": pl.get("planned_at") if isinstance(pl, dict) else None,
                 "failed_ids": sorted(failed_ids), "duplicate_ids": sorted(duplicate_ids),
+                "file_sec": file_sec, "failure_details": details,
                 "session_exitstatus": exitstatus,
                 "started_at": session.get("started_at"),
                 "collection_finished_at": session.get("collection_finished_at"),
