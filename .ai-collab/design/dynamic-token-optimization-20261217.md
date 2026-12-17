@@ -2,7 +2,7 @@
 
 > **상태**: 설계 초안(읽기 전용 조사 결과). 코드·설정·SDK 는 하나도 바꾸지 않았다. 구현 착수 조건 = R375 종결 + 사용자 승인.
 > **연결 항목**: 기존 로드맵 Q02 «토큰·동적 처리» = `.ai-collab/requests/R792.md` (새 R 번호 만들지 않음). 회귀 계층화·영향 선택은 Q01, 디자인 Agent 는 Q03~Q06 기존 범위.
-> **기준 커밋**: kit `b5cf594c9ca62f6c6914ac26bb7ea67bc49f8dbb` (main) · Resume `231d99e4c1ddb3fbb04688cc3bd289fbdc97dfa0` (2026-12-13) · Project1.5 `8b67639376e45d1872100b8404d991b6f69ff92a` (design-unify · 2026-10-29).
+> **기준 커밋**: kit `b5cf594c9ca62f6c6914ac26bb7ea67bc49f8dbb` (main) · Resume `231d99e4c1ddb3fbb04688cc3bd289fbdc97dfa0` (2026-12-13) · Project1.5 `8b67639376e45d1872100b8404d991b6f69ff92a` (design-unify · 2026-10-29) · LottoClaude `610a5cf0` (2026-12-15).
 > **측정일**: 2026-12-17 · 측정 스크립트 `.ai-collab/evidence/R375/token_usage_breakdown_20261217.py` (읽기 전용 · 실행 15초).
 > **표기**: [확인] = 이번에 직접 관측 · [추정] = 근거 있는 가설 · UNKNOWN = 측정 불가/미조사.
 
@@ -102,7 +102,7 @@
 - 훅 stdout 중 실제로 모델 문맥에 들어간 비율(기록 종류 `hook_success` 는 들어간 것과 아닌 것을 구분하지 않음).
 - 작업·종결 건별 토큰(원장 R 번호와 턴을 잇는 열이 없음).
 - 실패·재시도 비용 · CPU·RAM·디스크 사용량(세션 기록에 없음).
-- Resume·Project1.5·LottoClaude 세션의 토큰 소비(이 PC 에 기록 없음).
+- Resume·Project1.5·LottoClaude 세션의 토큰 소비(이 PC 에 기록 없음). LottoClaude 는 소스 정적 대조를 마쳤으나(§ 4) 개발 세션 토큰과 실행 시점 모델 사용량(기록 파일이 저장소에 없음)은 여전히 UNKNOWN.
 
 ---
 
@@ -122,7 +122,7 @@
 | 10 | 로컬 결정적 처리 | 있음 | `verify-office-package.py:136` · `verify-ppt-overflow.py:54` · `verify-render-coverage.py:148` · `verify-docx-pages.py:36` · `verify-image-fit.py` · `hooks/tool-dispatch.py` | 로컬 검사 출력이 길게 문맥으로 들어옴(Bash 12,683,335자) — 요약 출력 계약 없음 |
 | 11 | 적응 동시성 | 있음 | `lib/repair_sandbox.py:416` agent_counts_by_memory · `:836` memory_admission · `:399` worker_cap | 토큰 축은 admission 에 없음(RAM·CPU 만) |
 | 12 | 체크포인트·재개 | 있음 | `auto-save-next-actions.py` · `resume-last-24h.py` · `.claude/state/next-actions.md` · Resume `build_all.py:243` submit_api | 압축 뒤 복구 주입이 1회당 약 25,900자 — 크기 상한 없음 |
-| 13 | 실험 중복 제거 | 부분 | `anti-ping-pong.py:78` · `lib/failure_circuit.py:108` fingerprint · 회귀 결과 재사용(5번) | 데이터 분석 실험 식별자(데이터·파라미터·시드)는 kit 에 없음 · LottoClaude 쪽은 UNKNOWN |
+| 13 | 실험 중복 제거 | 부분 | `anti-ping-pong.py:78` · `lib/failure_circuit.py:108` fingerprint · 회귀 결과 재사용(5번) | 데이터 분석 실험 식별자(데이터·파라미터·시드)는 kit 에 없음 · LottoClaude 는 설정·seed 만 기록하고 동일 실험을 알아보지 못함(§ 4) |
 | 14 | 레퍼런스 검색 | 있음 | `lib/independent_verifier.py:243` record_external_evidence · `:284` external_evidence_rows · `inject-experience.py:50` · `lookup-rule.py` | WebFetch 결과가 통째로 문맥에(50건 1,034,940자 · 24건이 2만 자 초과) — 요약 후 반입 규칙 없음 |
 | 15 | 토큰 관측 | 부분 | `session-history-db.py:79` turns 표(입력·캐시·출력·thinking·문맥) · `statusline_context.py:853` cache_hit_rate · `:1160` · `cost-dashboard.py` · `audit-tokens.py:132~228`(정적 규칙) | 턴 시작 원인·도구별 문자 수·원장 R 번호 연결·서브에이전트 귀속 없음 → 1.5~1.6 표를 지금은 임시 스크립트로만 낼 수 있음 |
 
@@ -218,44 +218,43 @@ sequenceDiagram
 
 ---
 
-## 4. LottoClaude — 로컬 근거로 확인한 범위
+## 4. LottoClaude — 소스 정적 대조 결과 (공개 요약)
+> **기준**: 커밋 `610a5cf0` (2026-12-15) 읽기 전용 사본. 실행·import 없이 읽기와 정적 검색만 했다 → 실행 시간·호출 횟수는 UNKNOWN.
+> **공개 범위**: LottoClaude 는 비공개, 이 문서가 있는 저장소는 공개다. 파일 위치·경로·약점 상세는 싣지 않고 로컬 상세본에만 둔다. 아래는 구조 수준 결론이다.
 
-원격 저장소는 읽지 않았다(인증 필요 · 원격 명령 실행 안 함). 아래는 이 PC 의 kit 저장소 이력·문서·로컬 DB 만으로 확인한 것이다.
+### 4.1 결론
+- **분석 경로(수집·학습·생성·백테스트·ML·보고서)는 모델을 부르지 않는 로컬 계산이다 [확인 · 정적].** 따라서 여기를 고쳐도 모델 토큰 직접 절감은 0 에 가깝고, 효과는 계산 시간 쪽이다 [추정].
+- 실행 시점 모델 토큰은 분석과 무관한 서비스 기능에서만 쓴다. 일부 호출은 사용량 기록이 없어 먼저 관측을 보강해야 한다.
+- 개발 세션 토큰은 이 PC 에 기록이 없어 UNKNOWN.
 
-### 4.1 [확인·로컬 이력]
-
-- LottoClaude 는 kit 의 전파 대상이다. 훅·게이트·상태줄 수정이 양방향으로 오갔다: `628990a5`(2026-11-18 상태줄 영향 계산을 백그라운드로) · `e78ed9c0`(11-16 문서만 바뀌면 회귀 재사용 — 코드 지문) · `5bcfce8a`·`713ca14c`(11-27 협업 분류·세션 시작 훅 10초 초과) · `ea84a4c7`(11-29 SessionEnd 훅 시간 제한) · `f11fd5b5`·`2028d863`(11-30 대상 고정 파일·강제 전파가 지운 고유 수정 복원).
-- 압축 판정을 턴 수에서 문맥 %로 바꾼 교정은 LottoClaude 에서 먼저 했고(2026-08-28) kit 전파로 되돌려졌던 이력이 있다(CLAUDE.md § 3.1.1).
-- 다른 세션(lottoclaude)의 동시 격리 회귀가 이 저장소 게이트를 막은 기록 1회(`.ai-collab/evidence/R375/128b0e41_stall_analysis_20261213.md:45`).
-- 소스 구성 단서(`9baf0a86` 2026-12-08 · `.ai-collab/reviews/R375.md`): `web/fortune_db.py` · `tools/seed_fortune_db.py` · `engine/saju/manse.py` · `storage/platform_db.py` · `*.db` 는 저장소 제외. 그 기록 자체가 «실제 DB 파일·행 수는 직접 실행 검증 아님»이라고 적고 있다.
-- 로컬 DB: `orca.db` conversations 에 관련 언급 31행(대부분 전파·훅 운영 이야기와 오늘 지시서) · `sessions.db` prompts 2행. 분석·통계·모델 소스 경로는 한 건도 나오지 않는다.
-- Q03 조사도 «install 대상 프로젝트 고유 agent 는 조사 범위 밖»으로 적고 있다(`.ai-collab/evidence/post-R375/Q03_agent_inventory_20261213.md:60`).
-
-### 4.2 UNKNOWN (최신 원격 소스와 대조 필요)
-
-- 로또 분석·통계·모델·실험·보고서 생성 소스의 존재와 위치, 데이터 처리 흐름, 반복 계산·중복 실험·재학습·보고서 재생성의 실제 원인.
-- 사용 라이브러리와 버전, 병렬 처리 방식, 난수 시드 관리, 기존 캐시·체크포인트 유무.
-- LottoClaude 세션의 토큰 소비(이 PC 에 세션 기록 없음).
-
-### 4.3 접근이 생기면 볼 항목 (지시서 § 7 후보 대조용)
-
-| 후보 | 확인할 것 | 판정 근거 |
+### 4.2 후보 11개 대조 (전부 «부분» — 이미 있는 장치 위에 보완)
+| 후보 | 이미 있는 것 | 부족한 것 |
 |---|---|---|
-| 신규 데이터 증분 처리 | 회차 추가 때 전체 재계산 여부 | 실행 로그·함수 입력 범위 |
-| 특징·통계 캐시 | 같은 입력 재계산 횟수 | 호출 그래프·시간 측정 |
-| 데이터 지문·실험 식별자 | 데이터 버전·알고리즘·파라미터·시드·라이브러리·환경을 키에 넣는지 | 캐시 키 구성 코드 |
-| 벡터화·배치 | 파이썬 반복문 비중 | 프로파일 |
-| 체크포인트 | 중단 후 재개 가능 여부 | 강제 중단 시험 |
-| 동일 실험 중복 방지 | 같은 설정 재실행 기록 | 실험 원장 |
-| 적응형 실험 예산 | 개선 없는 실험 조기 중단 | 설정·기록 |
-| 자원 기반 병렬 | `n_jobs` 와 BLAS 스레드 과다 구독 | `threadpoolctl` 점검 |
-| 시간 순서 검증 | 무작위 분할 사용 여부 | 분할 코드 |
-| 무작위 기준 모델 비교 | 기준선 유무 | 평가 코드 |
-| 데이터 누출·과적합 | 전처리를 훈련 분할에서만 맞추는지 | 파이프라인 구성 |
+| 신규 데이터 증분 처리 | 수집·저장은 증분 | 학습·통계는 데이터가 그대로여도 반복 |
+| 특징·통계 캐시 | 화면 조회 캐시 | 계산 경로에는 없음 |
+| 데이터 지문·실험 식별자 | 설정·seed 범위 기록 | 식별자가 무작위·시각이라 같은 실험을 못 알아봄. 데이터·라이브러리 버전 기록 없음 |
+| 벡터화·배치 | 일부 numpy | 생성·학습은 순수 파이썬 반복(비중 미측정) |
+| 체크포인트 | 엔진 상태 저장·복구 | 긴 실험은 끝에서만 저장 |
+| 동일 실험 중복 방지 | 원장 id 중복 차단 | 같은 설정·데이터의 재실행은 통과 |
+| 적응형 실험 예산 | 시도 횟수 조절 일부 | 개선 없는 실험 조기 중단 없음 |
+| 자원 기반 병렬 | 프로세스 수 상한 | RAM 기준·BLAS 스레드 제한 없음 |
+| 시간 순서 검증 | 여러 경로에서 지킴 | 일부 백테스트는 안 지킴 |
+| 무작위 기준 비교 | 여러 경로에 있음 | 일부 평가에는 기준 팔 없음 |
+| 데이터 누출·과적합 | 스케일러를 훈련 구간에만 맞춤 | 누출 구조 3건 · 다중 비교 보정 UNKNOWN |
 
-원칙(지시서 그대로): 전체 분석이 필요하면 임의로 생략하지 않는다. 당첨 확률·정확도 개선은 독립 실측 없이는 주장하지 않는다.
+### 4.3 최소 후보 (새 엔진 없음 · 효과는 전부 [추정])
+| # | 후보 | 예상 효과 | 확인 시험 |
+|---|---|---|---|
+| L1 | 조합 채점 때 반복하는 이력 서명을 한 번만 집계 | 계산 시간 | 같은 seed 로 전후 결과 완전 일치 · 이력을 바꾸면 결과도 바뀌는지 역검증 |
+| L2 | 격자 실험에서 정답과 무관한 생성 결과 재사용 | 생성 호출이 회차 수만큼 감소 | 켬·끔 결과 완전 일치 · 상태가 바뀌면 재계산 |
+| L3 | ML 결과 캐시 조건에 데이터 버전 추가 | 불필요한 재학습과 낡은 결과 제거 | 회차 추가 → 재계산 · 같은 조건 → 적중 |
+| L4 | 실험 지문 기록(자동 생략은 기본 꺼짐) | 중복 실험 알림(빈도 미측정) | 데이터·seed·버전이 바뀌면 지문도 바뀜 |
+| L5 | 기록 없는 모델 호출에 기존 사용량 기록 연결 | 직접 절감 0 · 실측의 전제 | 모의 응답으로 기록 1줄 |
 
----
+당첨 확률이나 정확도 개선은 주장하지 않는다. 검증 누출은 절감이 아니라 검증 타당성 문제라 따로 다룬다.
+
+### 4.4 남은 UNKNOWN
+실행 시간·중복 실행 빈도 · 실행 시점/개발 세션 토큰 · 운영 PC 의 실제 라이브러리 버전 · 강제 중단 뒤 재개. 실험 스크립트 약 1,500개는 정적 검색과 표본 읽기로만 확인했다.
 
 ## 5. 공식 자료 대조 (확인일 2026-12-17)
 
@@ -265,7 +264,7 @@ sequenceDiagram
 | https://platform.claude.com/docs/en/build-with-claude/prompt-caching | 앞 39,919자 원문 · 나머지 미확인 | "Cache write tokens with a 1-hour TTL are 2 times the base input tokens price." · "The cache is refreshed for no additional cost each time the cached content is used." · "You can define up to 4 cache breakpoints" · "The lookback window is 20 blocks." | 해당 없음(Claude Code 가 관리) | 무효화 표: 도구 정의 변경 = 전체 무효 · 이미지 추가/삭제 = 메시지 구간 무효 · 추론 수준 변경 = 메시지 구간 무효 | 채택: 단가표에 1시간 쓰기 추가 · 세션 중 도구 구성·추론 수준 변경 최소화. 기각: 자체 캐시 지점 관리(Claude Code 경로에서는 조절 수단 없음) |
 | https://platform.claude.com/docs/en/build-with-claude/vision | 앞 39,927자 원문 · 나머지 미확인 | "The maximum dimensions for each image are 8000x8000 px." · "Claude works best when images come before text." | 해당 없음 | 이미지 토큰 계산식·크기별 토큰 표는 원문에서 확인 못 함 | 보류: 캡처 해상도 하향은 계산식 원문 확인 뒤 판단. 계산식은 UNKNOWN |
 | https://learn.microsoft.com/en-us/office/open-xml/open-xml-sdk | 전체 읽음(1,831자) | "The SDK is built on the System.IO.Packaging API" · "provides strongly-typed classes to manipulate documents that adhere to the Office Open XML File Formats specification" | .NET SDK 미사용 · python-docx 1.2.0 · python-pptx 1.0.2 · openpyxl 3.1.5 | 패키지=파트+관계 구조라는 점만 채택. 렌더 기능 언급 없음 | 기각: .NET SDK 도입(기존 `verify-office-package.py` 가 zip·관계를 이미 읽음). 채택: 파트·관계 단위 지문 |
-| https://joblib.readthedocs.io/en/stable/user_guide/memory.html | 전체 읽음 | "The identifier of the cache entry is based on the pickle's representation of the input arguments." · "Across sessions, function cache is identified by the function's name." · "If it returns True, then the cached result is returned, else the cache for these arguments is cleared and recomputed." | joblib 1.5.3 | 함수 코드 변경 시 무효화를 명시한 문장은 본문에서 확인 못 함 · 버전 간 해시 불보장 · 기본 용량 무제한 | 조건부 채택(LottoClaude 소스 확인 뒤): 데이터 버전·시드·라이브러리 버전을 인자로 명시해 키에 넣고 `cache_validation_callback` 으로 환경 검사. kit 에는 기각(pickle 키가 문서 지문에 맞지 않음) |
+| https://joblib.readthedocs.io/en/stable/user_guide/memory.html | 전체 읽음 | "The identifier of the cache entry is based on the pickle's representation of the input arguments." · "Across sessions, function cache is identified by the function's name." · "If it returns True, then the cached result is returned, else the cache for these arguments is cleared and recomputed." | joblib 1.5.3 | 함수 코드 변경 시 무효화를 명시한 문장은 본문에서 확인 못 함 · 버전 간 해시 불보장 · 기본 용량 무제한 | 조건부 채택(§ 4 L3·L4 구현 승인 때): 데이터 버전·시드·라이브러리 버전을 인자로 명시해 키에 넣고 `cache_validation_callback` 으로 환경 검사. kit 에는 기각(pickle 키가 문서 지문에 맞지 않음) |
 | https://scikit-learn.org/stable/modules/cross_validation.html | 앞 39,930자 원문 · 나머지 미확인 (문서 1.10.0) | "it is safer to use a time-series aware cross-validation scheme" · "knowledge about the test set can “leak” into the model and evaluation metrics" · "A Pipeline makes it easier to compose estimators, providing this behavior under cross-validation" | scikit-learn 1.8.0(문서보다 낮음) | TimeSeriesSplit·permutation_test_score 세부는 원문 미확인 | 조건부 채택(LottoClaude 확인 뒤): 시간 순서 분할·파이프라인 안 전처리. 버전 차이는 적용 전 1.8.0 문서로 재확인 |
 | https://scikit-learn.org/stable/computing/parallelism.html | 전체 읽음 (문서 1.10.0) | "It is generally recommended to avoid using significantly more processes or threads than the number of CPUs on a machine." · "When joblib is configured to use the threading backend, there is no mechanism to avoid oversubscriptions" | scikit-learn 1.8.0 · threadpoolctl 3.6.0 | kit 은 `repair_sandbox.py:416` 로 RAM·CPU 기준 동시 수를 정함 | 조건부 채택(LottoClaude): `n_jobs × BLAS 스레드` 가 코어 수를 넘지 않게 · 기존 자원 판정 재사용 |
 
@@ -285,7 +284,7 @@ sequenceDiagram
 | 4 | **문맥에 들어오는 글 줄이기** — 훅 주입은 내용 해시가 직전과 같으면 생략 · 긴 명령 출력은 요약+파일 경로 · WebFetch 는 서브에이전트 경유 · 같은 파일 재읽기 전에 변경 여부 안내 | `hooks/prompt-dispatch.py` · `hooks/tool-dispatch.py` · `execution-contract § 7` | 직접 글 약 370만 자 + Bash 1,268만 자가 이후 모든 호출에서 재전송됨 → 토큰 환산 UNKNOWN | 중 | 필요한 출력이 잘려 오판 · 규칙 주입 누락 | 훅별 환경 변수 · 원문은 파일로 항상 보존 |
 | 5 | **토큰 관측 확장** — 턴 시작 원인·도구별 문자 수·서브에이전트 귀속·원장 번호를 기존 세션 DB 에 열로 추가, 단가표 보정 | `session-history-db.py:79`·`:216` · `lib/pricing.py` · `statusline_context.py:1160` | 직접 절감 0 · 1~4·6 의 전후 측정 전제 | 소 | 없음(읽기 전용 적재) | 적재 건너뛰기 |
 | 6 | 문서·디자인 증분 검토(3.2) | `verify-office-package.py` · `verify-docx-visual.py` · `design-gate.py` · Resume 원장 형식 | UNKNOWN(문서 Agent 세션 기록 없음) · 반복당 Read 장수 n → k | 중 | 간접 영향 누락 → 의존 확대·최종 전체 검토로 방어 | `--full` 강제 전체 |
-| 7 | LottoClaude 계산 캐시·검증(4.3) | 소스 확인 뒤 결정 | UNKNOWN | UNKNOWN | UNKNOWN | — |
+| 7 | LottoClaude 로컬 계산 재사용·실험 지문·모델 호출 관측(4.3 L1~L5) | LottoClaude 기존 함수(위치는 로컬 상세본) | 모델 토큰 직접 절감은 0 에 가깝다 — 분석 경로가 전부 로컬 계산(4.1 [확인·정적]). 계산 시간 절감은 [추정] · 토큰 실측은 UNKNOWN | 소(L1·L3·L5) ~ 중(L2·L4) | 낡은 집계·잘못된 동일 판정 → 데이터·상태 지문, 불확실하면 재계산 | 후보별 기본값 = 종전 동작 |
 
 ### 6.1 검증 계획 (후보 공통)
 
@@ -355,9 +354,9 @@ flowchart LR
 
 | 단계 | 내용 | 상태 |
 |---|---|---|
-| 1 | 최신 소스·토큰 소비 원인 분석 | 이 문서 § 1~3 (LottoClaude·문서 Agent 세션은 UNKNOWN) |
+| 1 | 최신 소스·토큰 소비 원인 분석 | 이 문서 § 1~4 (LottoClaude 소스는 정적 대조 완료 · LottoClaude·문서 Agent 세션 토큰은 UNKNOWN) |
 | 2 | 기존 기능 재사용 지도·공통 설계 | § 2 · § 6 · § 7 |
-| 3 | 문서·디자인, 데이터 분석 특화 설계 | § 3 완료 · § 4 는 소스 접근 뒤 보완 |
+| 3 | 문서·디자인, 데이터 분석 특화 설계 | § 3 완료 · § 4 소스 근거로 보완(커밋 `610a5cf0` · 실행 실측은 미착수) |
 | 4 | 공식 자료·적용 가능성 | § 5 (부분 읽기 3건 재확인 필요) |
 | 5 | 후보별 우선순위·비용·효과·위험 | § 6 |
 | 6 | 승인 후 격리 PoC·전후 실측 | 미착수 — 후보 5(관측) → 1 → 3 → 4 → 2 → 6 순 권장 |
