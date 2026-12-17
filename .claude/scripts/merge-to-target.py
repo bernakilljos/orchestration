@@ -508,8 +508,51 @@ def load_json(p: Path) -> dict:
 def hook_key(cmd: str) -> str:
     """중복 판정 키 = 실행 스크립트 파일명 + 인자 (경로가 달라도 같은 hook 이면 중복).
     예: .claude/hooks/cleanup-orphans.sh SessionEnd == plugins/x/hooks/cleanup-orphans.sh SessionEnd"""
-    m = re.search(r"([\w.-]+\.(?:sh|py))[\"']?(.*)$", cmd)
+    m = re.search(r"([\w.-]+\.(?:sh|py))[\"']?(.*)$", _strip_run_form(cmd))
     return (m.group(1) + m.group(2).strip()) if m else cmd.strip()
+
+
+_RUN_TAIL = re.compile(r"(?:\s*\d?>>?\s*(?:&\d|[^\s&|;<>\"']+)|\s+&)+\s*$")
+
+
+def _strip_run_form(cmd: str) -> str:
+    """같은 훅의 '실행 방식' 표기(앞 nohup · 끝 출력 버리기 · 끝 &)를 뺀 명령.
+    2026-12-18 실측: 이 꼬리가 중복 판정 키에 들어가, kit 이 cleanup-pollution 을 백그라운드로 바꾼 뒤(9f230212)
+    IFRS·ICMAI 에 옛 동기 등록과 새 등록이 함께 남았다 (동기 쪽은 세션 시작마다 최대 10초 · 같은 파일을 두 벌이 지움)."""
+    return re.sub(r"^\s*nohup\s+", "", _RUN_TAIL.sub("", cmd)).strip()
+
+
+def _sync_run_form(kh: dict, th: dict) -> int:
+    """실행 방식만 다른 같은 kit 훅을 kit 의 명령 하나로 맞춘다 (경로·인자까지 같은 것만 · 대상이 따로 만든 명령은 그대로).
+    kit 이 백그라운드로 등록한 훅만 본다. 바꾸거나 뺀 훅 수를 돌려준다."""
+    changed = 0
+    for ev, kmatchers in kh.items():
+        want = {}
+        for km in kmatchers or []:
+            for h in km.get("hooks", []):
+                cmd = h.get("command", "")
+                if cmd.rstrip().endswith("&") and _strip_run_form(cmd) != cmd.strip():
+                    want[_strip_run_form(cmd)] = cmd
+        if not want:
+            continue
+        seen = set()
+        for tm in th.get(ev) or []:
+            keep = []
+            for h in tm.get("hooks", []):
+                base = _strip_run_form(h.get("command", ""))
+                if base in want:
+                    if base in seen:
+                        changed += 1
+                        continue
+                    seen.add(base)
+                    if h.get("command") != want[base]:
+                        h["command"] = want[base]
+                        changed += 1
+                keep.append(h)
+            tm["hooks"] = keep
+        if ev in th:
+            th[ev] = [tm for tm in th[ev] or [] if tm.get("hooks")]
+    return changed
 
 
 HOOK_TIMEOUT_MIN = int(os.environ.get("HOOK_TIMEOUT_MIN_S", "10"))  # hook-timeout-scan.py 와 같은 이름
@@ -555,6 +598,7 @@ def merge_settings(kit: dict, tgt: dict, report: list) -> dict:
     out = json.loads(json.dumps(tgt))
     # hooks: event 별 command 합집합 (대상 순서 유지, kit 것은 뒤에 append)
     kh, th = kit.get("hooks") or {}, out.setdefault("hooks", {})
+    run_form = _sync_run_form(kh, th)
     added = 0
     for ev, kmatchers in kh.items():
         have = {hook_key(h.get("command", "")) for m in th.get(ev, []) or [] for h in m.get("hooks", [])}
@@ -566,6 +610,7 @@ def merge_settings(kit: dict, tgt: dict, report: list) -> dict:
             have |= {hook_key(h.get("command", "")) for h in new_hooks}
             added += len(new_hooks)
     report.append(f"settings.hooks +{added}")
+    report.append(f"settings.hooks 실행 방식 맞춤 {run_form}")
     # 2026-10-12 — kit 에서 다른 hook 으로 대체된 hook 은 대상에서도 뺀다 (안 빼면 옛 13개 + 새 1개가 같이 돈다).
     #   대체 hook 이 대상에 들어간 경우에만 뺀다 · 대상이 직접 고친 hook 도 같은 이름이면 대체된 것으로 본다.
     retired_n = 0
@@ -3106,7 +3151,7 @@ def _drop_empty(*dirs: Path) -> None:
 def _settings_delta(before: dict, after: dict) -> list:
     """병합 전후 settings 차이 (사람이 읽는 줄) — hook 은 (event, matcher, command 끝) 단위."""
     def hk(cfg):
-        return {(ev, mm.get("matcher", ""), hook_key(h.get("command", "")))
+        return {(ev, mm.get("matcher", ""), hook_key(h.get("command", "")) + (" &" if h.get("command", "").rstrip().endswith("&") else ""))
                 for ev, ms in (cfg.get("hooks") or {}).items() for mm in ms or [] for h in mm.get("hooks", [])}
     hb, ha = hk(before), hk(after)
     out = [f"    + hook {ev} [{m}] {c[-50:]}" for ev, m, c in sorted(ha - hb)]

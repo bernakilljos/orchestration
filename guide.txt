@@ -3106,3 +3106,4 @@ scheduler_only goal 33 등록 (PENDING · 수동 호출 X) · 다음 자연 사�
 - 2026-12-18 R375 a3137f0e 설치·Codex·Gemini·디자인 배치가 외부 명령(.cmd) 실행 뒤 마무리 단계로 돌아오도록 call 추가
 - 2026-12-18 R354·R375 push 뒤에는 GitHub Test Matrix 의 «Test (필수) Windows» 결과까지 확인 — 로컬 게이트 통과와 CI 통과는 다름 · Linux 작업의 success 는 안쪽 시험 실패를 숨길 수 있음(주석 pytest-summary 로 확인) · CI 는 최신 pytest(현재 9.2.0)를 설치
 - 2026-12-18 R375 a3137f0e 매일 09시 공식 기능 점검과 설치 12(kit sync)가 PATH 에 bash 가 없어도 Git 설치 폴더에서 찾아 실행 (예약 실행 환경에서 매일 실패하던 것)
+- 2026-12-18 R375 0e13de6a 전파(merge-to-target): 실행 방식(nohup·출력 버리기·&)만 다른 같은 훅은 두 번 등록하지 않고 kit 명령 하나로 맞춤 — IFRS·ICMAI 에서 정리 훅이 두 벌 돌던 원인 (대상 반영은 R375 종결 뒤 전파 때)
