@@ -282,11 +282,12 @@
       "reported_at": "2026-12-17T08:29:20+00:00",
       "reviewed": false,
       "items_sig": "22c65a376014",
-      "report_blob": "099ad3cb06b59d0fcb6d8fe9b7b854a20cf242ac",
+      "report_blob": "d5bf216b372a765695e13bcf9d9cdcf15df7f6d3",
       "report_eps": [],
       "answered": {
         ".ai-collab/reviews/R375.md": "cb104323bf76bb81e9f29c8d201208d8422366f0"
-      }
+      },
+      "report_body_updated_at": "2026-12-17T08:48:08+00:00"
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -719,8 +720,8 @@
     ".ai-collab/requests/R353.md": "5905c8b27a96fa2565421e1089e947e4243906e3",
     ".ai-collab/requests/R354.md": "ebe0383ff95063df29d6d936dc1825f71e17d656",
     ".ai-collab/reviews/R354.md": "a9d3eb202d2a3ae987ee97350da536bbd31675a2",
-    ".ai-collab/requests/R375.md": "2097b80f35da8431765188768004ea7d2aa9d107",
-    ".ai-collab/reviews/R375.md": "cb104323bf76bb81e9f29c8d201208d8422366f0",
+    ".ai-collab/requests/R375.md": "bbd8851bf6da99fcc93de969c66b40b469853632",
+    ".ai-collab/reviews/R375.md": "08a53008ab21153a8737ae961d7f7ca812210353",
     ".ai-collab/requests/R369.md": "55db4644307af3e59a1d7c19f20792155db4c746",
     ".ai-collab/requests/R371.md": "cf6c4f46e214a966017941d88699c12ff01c1f06",
     ".ai-collab/requests/R366.md": "fe6c1303780d6f02ca226f78411025aa10ea91f3",
@@ -731,7 +732,7 @@
     ".ai-collab/reviews/R371.md": "1c8541f8fe3a2f958b54d1c1f7b8cde1902a00b4",
     ".ai-collab/reviews/R369.md": "c3fc0440f9f804d18e0a30f34098c14a1d2c3dbf"
   },
-  "last_poll_hit": "2026-12-17T08:28:43+00:00",
+  "last_poll_hit": "2026-12-17T08:44:11+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -6980,12 +6981,12 @@
   },
   "acked": {
     ".ai-collab/reviews/R375.md": {
-      "blob": "cb104323bf76bb81e9f29c8d201208d8422366f0",
-      "at": "2026-12-17T08:08:50+00:00"
+      "blob": "08a53008ab21153a8737ae961d7f7ca812210353",
+      "at": "2026-12-17T08:45:35+00:00"
     },
     ".ai-collab/requests/R375.md": {
-      "blob": "2097b80f35da8431765188768004ea7d2aa9d107",
-      "at": "2026-12-17T08:29:19+00:00"
+      "blob": "bbd8851bf6da99fcc93de969c66b40b469853632",
+      "at": "2026-12-17T08:45:35+00:00"
     }
   }
 }
