@@ -1,0 +1,4356 @@
+{
+ "meta": {
+  "rid": "R375",
+  "ref": "origin/main",
+  "review_blob": "42f12872b520b7979322e626b5566cd51f5567eb",
+  "review_commit": "1a8a2fee15279975b4be086815939bbde5150e1e",
+  "seen_blob": "42f12872b520b7979322e626b5566cd51f5567eb",
+  "local_equals_remote": true,
+  "local_ahead_commits": "0",
+  "fetch": "미수행 (마지막으로 받아 둔 추적 ref 기준 · 원격 실조회 UNKNOWN)",
+  "state_changed_during_run": false,
+  "python": "3.14.2"
+ },
+ "key_states": {
+  "closed": 96,
+  "active": 11,
+  "in-progress": 16,
+  "external_blocked": 6,
+  "reopened": 1
+ },
+ "key_states_by_rid": {
+  "R354": {
+   "closed": 3
+  },
+  "R369": {
+   "closed": 4
+  },
+  "R371": {
+   "closed": 6
+  },
+  "R375": {
+   "closed": 83,
+   "active": 11,
+   "in-progress": 16,
+   "external_blocked": 6,
+   "reopened": 1
+  }
+ },
+ "superseded": "UNKNOWN — 정본 필드 없음 (후보 표시만: 현재 원문에 글 없는 열린 key 0건 · 전부 유지)",
+ "open_keys": {
+  "02e1b556326e7d94": {
+   "state": "in-progress",
+   "prio": "P2",
+   "rid": "R375",
+   "flags": [
+    "하위 기준 일부 외부 차단"
+   ]
+  },
+  "0c626a65ae75b2e9": {
+   "state": "in-progress",
+   "prio": "N1",
+   "rid": "R375",
+   "flags": [
+    "하위 기준 일부 외부 차단",
+    "요구 기준 미기록"
+   ]
+  },
+  "0faec58ae2ba3de9": {
+   "state": "in-progress",
+   "prio": "N1",
+   "rid": "R375",
+   "flags": [
+    "요구 기준 미기록"
+   ]
+  },
+  "1521b7a741c51805": {
+   "state": "active",
+   "prio": "N4",
+   "rid": "R375",
+   "flags": []
+  },
+  "3fec674444664908": {
+   "state": "active",
+   "prio": "N4",
+   "rid": "R375",
+   "flags": [
+    "독립 승인 필수"
+   ]
+  },
+  "476974b7b11dbac7": {
+   "state": "in-progress",
+   "prio": "P0",
+   "rid": "R375",
+   "flags": []
+  },
+  "4f1cfd1e128eb2d7": {
+   "state": "in-progress",
+   "prio": "N4",
+   "rid": "R375",
+   "flags": []
+  },
+  "52603ca445b6b8d1": {
+   "state": "in-progress",
+   "prio": "P0",
+   "rid": "R375",
+   "flags": []
+  },
+  "5b3bc151e503fb60": {
+   "state": "in-progress",
+   "prio": "P2",
+   "rid": "R375",
+   "flags": []
+  },
+  "6c231a9e41ec4e0b": {
+   "state": "external_blocked",
+   "prio": "P1",
+   "rid": "R375",
+   "flags": []
+  },
+  "6f0ad2d3c802cb9a": {
+   "state": "in-progress",
+   "prio": "N2",
+   "rid": "R375",
+   "flags": [
+    "요구 기준 미기록"
+   ]
+  },
+  "7131114a780604fb": {
+   "state": "in-progress",
+   "prio": "N3",
+   "rid": "R375",
+   "flags": [
+    "하위 기준 일부 외부 차단"
+   ]
+  },
+  "791cb1066702f602": {
+   "state": "external_blocked",
+   "prio": "N3",
+   "rid": "R375",
+   "flags": []
+  },
+  "7ae27bbd7c3e42b0": {
+   "state": "active",
+   "prio": "P1",
+   "rid": "R375",
+   "flags": []
+  },
+  "7d59cb7bc38b715b": {
+   "state": "active",
+   "prio": "N2",
+   "rid": "R375",
+   "flags": []
+  },
+  "80c952b24a080a72": {
+   "state": "in-progress",
+   "prio": "P1",
+   "rid": "R375",
+   "flags": [
+    "요구 기준 미기록"
+   ]
+  },
+  "8785569513028f8d": {
+   "state": "active",
+   "prio": "P1",
+   "rid": "R375",
+   "flags": []
+  },
+  "8df4da0f136b7be5": {
+   "state": "active",
+   "prio": "P1",
+   "rid": "R375",
+   "flags": [
+    "요구 기준 미기록"
+   ]
+  },
+  "8ec5eb10864db827": {
+   "state": "active",
+   "prio": "P1",
+   "rid": "R375",
+   "flags": [
+    "요구 기준 미기록"
+   ]
+  },
+  "8f39808fe09f628e": {
+   "state": "in-progress",
+   "prio": "P1",
+   "rid": "R375",
+   "flags": [
+    "요구 기준 미기록"
+   ]
+  },
+  "996f622c7f9e0b93": {
+   "state": "in-progress",
+   "prio": "N1",
+   "rid": "R375",
+   "flags": [
+    "요구 기준 미기록"
+   ]
+  },
+  "a3137f0ebcce1c25": {
+   "state": "in-progress",
+   "prio": "N1",
+   "rid": "R375",
+   "flags": []
+  },
+  "a56dc4a293979aff": {
+   "state": "in-progress",
+   "prio": "N4",
+   "rid": "R375",
+   "flags": [
+    "하위 기준 일부 외부 차단",
+    "요구 기준 미기록"
+   ]
+  },
+  "a60ef0ea20090044": {
+   "state": "active",
+   "prio": "P1",
+   "rid": "R375",
+   "flags": []
+  },
+  "ac9d67bcf87381fe": {
+   "state": "active",
+   "prio": "N5",
+   "rid": "R375",
+   "flags": []
+  },
+  "b30b3fbf21ed8d0e": {
+   "state": "external_blocked",
+   "prio": "P1",
+   "rid": "R375",
+   "flags": []
+  },
+  "ce4fcf092c7f898a": {
+   "state": "in-progress",
+   "prio": "P0",
+   "rid": "R375",
+   "flags": [
+    "요구 기준 미기록"
+   ]
+  },
+  "d65df684fc4ad2fd": {
+   "state": "reopened",
+   "prio": "N3",
+   "rid": "R375",
+   "flags": []
+  },
+  "df8554c9d8a7131f": {
+   "state": "active",
+   "prio": "P1",
+   "rid": "R375",
+   "flags": []
+  },
+  "e48a23081b4c6394": {
+   "state": "external_blocked",
+   "prio": "N4",
+   "rid": "R375",
+   "flags": []
+  },
+  "e94a469fed49cb54": {
+   "state": "external_blocked",
+   "prio": "P0",
+   "rid": "R375",
+   "flags": [
+    "독립 승인 필수"
+   ]
+  },
+  "ed50aa607f53fc60": {
+   "state": "external_blocked",
+   "prio": "N2",
+   "rid": "R375",
+   "flags": []
+  },
+  "fb767756261cadb9": {
+   "state": "active",
+   "prio": "N2",
+   "rid": "R375",
+   "flags": []
+  },
+  "fc9d6559024bb150": {
+   "state": "in-progress",
+   "prio": "N4",
+   "rid": "R375",
+   "flags": [
+    "하위 기준 일부 외부 차단"
+   ]
+  }
+ },
+ "compare": {
+  "전체판": {
+   "chars": 507820,
+   "utf8_bytes": 904473,
+   "lines": 2981,
+   "tokens": {
+    "claude": "UNKNOWN",
+    "ref_other_tokenizer": 249274
+   },
+   "wall_ms": 433.7,
+   "cpu_ms": 15.6,
+   "py_peak_kb": 1878
+  },
+  "현재_diff_전달(이전 판 없음 = 머리말+마지막 절)": {
+   "chars": 12279,
+   "전체판_검증_필요_표시": true,
+   "wall_ms": 591.2,
+   "cpu_ms": 62.5,
+   "py_peak_kb": 1882
+  },
+  "현재_diff_전달(직전 커밋 판 대비)": {
+   "chars": 978,
+   "prev_blob": "a0b9d1288e62",
+   "전체판_검증_필요_표시": false
+  },
+  "현재_diff_전달(지금 상태)": "처리 확정 판 = 현재 판 → 재전달 없음 (0자)",
+  "projection_A(보수)": {
+   "hold": false,
+   "chars": 462840,
+   "kept_sections": 341,
+   "stub_sections": 59,
+   "open_keys": 34,
+   "open_missing": 0,
+   "open_supplemented_from_ledger": 0,
+   "closed_keys": 96,
+   "closed_left_in_body": 53,
+   "closed_left_item_chars(줄 단위 제외 시 추가 절감 상한)": 14923,
+   "unregistered_item_lines_total": 374,
+   "unregistered_item_lines_dropped": 0,
+   "removed_sections": 0,
+   "class_chars": {
+    "머리말": 115,
+    "UNKNOWN(미등록 지시 줄)": 118997,
+    "UNKNOWN(key 없음)": 69044,
+    "항상 유지": 87333,
+    "종결 key 전부": 53232,
+    "열린 key": 168963,
+    "항상 유지(종결 key 참조)": 9737
+   },
+   "tokens": {
+    "claude": "UNKNOWN",
+    "ref_other_tokenizer": 229446
+   },
+   "wall_ms": 1441.5,
+   "cpu_ms": 921.9,
+   "py_peak_kb": 11274
+  },
+  "projection_B(색인)": {
+   "hold": false,
+   "chars": 400156,
+   "kept_sections": 276,
+   "stub_sections": 124,
+   "open_keys": 34,
+   "open_missing": 0,
+   "open_supplemented_from_ledger": 0,
+   "closed_keys": 96,
+   "closed_left_in_body": 53,
+   "closed_left_item_chars(줄 단위 제외 시 추가 절감 상한)": 14923,
+   "unregistered_item_lines_total": 374,
+   "unregistered_item_lines_dropped": 0,
+   "removed_sections": 0,
+   "class_chars": {
+    "머리말": 115,
+    "UNKNOWN(미등록 지시 줄)": 118997,
+    "UNKNOWN(key 없음)": 69044,
+    "항상 유지": 87333,
+    "종결 key 전부": 53232,
+    "열린 key": 168963,
+    "항상 유지(종결 key 참조)": 9737
+   },
+   "tokens": {
+    "claude": "UNKNOWN",
+    "ref_other_tokenizer": 199472
+   },
+   "wall_ms": 1488.5,
+   "cpu_ms": 1078.1,
+   "py_peak_kb": 11203
+  },
+  "projection_C(하한 참고 · 미등록 지시 줄 절까지 색인 — 종결 증명 없음 · 채택 금지)": {
+   "hold": false,
+   "chars": 288686,
+   "kept_sections": 200,
+   "stub_sections": 200,
+   "open_keys": 34,
+   "open_missing": 0,
+   "open_supplemented_from_ledger": 0,
+   "closed_keys": 96,
+   "closed_left_in_body": 53,
+   "closed_left_item_chars(줄 단위 제외 시 추가 절감 상한)": 14923,
+   "unregistered_item_lines_total": 374,
+   "unregistered_item_lines_dropped": 303,
+   "removed_sections": 0,
+   "class_chars": {
+    "머리말": 115,
+    "UNKNOWN(미등록 지시 줄)": 118997,
+    "UNKNOWN(key 없음)": 69044,
+    "항상 유지": 87333,
+    "종결 key 전부": 53232,
+    "열린 key": 168963,
+    "항상 유지(종결 key 참조)": 9737
+   },
+   "tokens": {
+    "claude": "UNKNOWN",
+    "ref_other_tokenizer": 144685
+   },
+   "wall_ms": 1621.7,
+   "cpu_ms": 843.8,
+   "py_peak_kb": 8826
+  },
+  "원장_보기_K(Hot · 추천 기본)": {
+   "K": {
+    "chars": 63776,
+    "open_missing": 0,
+    "tokens": {
+     "claude": "UNKNOWN",
+     "ref_other_tokenizer": 33227
+    }
+   },
+   "K+(항상 유지 절 본문 포함)": {
+    "chars": 151802,
+    "always_sections": 88,
+    "tokens": {
+     "claude": "UNKNOWN",
+     "ref_other_tokenizer": 77518
+    }
+   },
+   "key별_선택_조회(Warm)_문자": {
+    "min": 4216,
+    "median": 16469,
+    "max": 48438,
+    "열린_key_전부_합(중복 포함)": 628712
+   },
+   "기존_queue_출력_한_항목_표시_상한": "130자(검토 항목)·140자(원장 항목) — 열린 key 원문 평균 291자 · 최장 568자",
+   "wall_ms": 5858.9,
+   "cpu_ms": 4000.0,
+   "py_peak_kb": 46250
+  },
+  "process_rss_mb": 137.6,
+  "보고서_전체(참고 · projection 대상 아님)": {
+   "chars": 572584
+  }
+ },
+ "ledger_cross_check": {
+  "기존_큐_열린_key": 34,
+  "projection_열린_key": 34,
+  "기존_큐에만_있음(누락)": [],
+  "projection에만_있음(기존_큐가_빼는_것)": {},
+  "runnable_key_수": 28,
+  "runnable_중_projection_본문에_없음": [],
+  "A안_누락": 0,
+  "B안_누락": 0
+ },
+ "restore": {
+  "A": {
+   "ok": 59,
+   "total": 59
+  },
+  "B": {
+   "ok": 124,
+   "total": 124
+  },
+  "C": {
+   "ok": 200,
+   "total": 200
+  },
+  "blob_reachable_from_remote_ref": true,
+  "blob_equals_remote_ref_path": true
+ },
+ "replay": [
+  {
+   "commit": "1a8a2fee",
+   "full": 507820,
+   "diff_delivery": 978,
+   "diff_full_read_required": false,
+   "A": 463003,
+   "B": 400319,
+   "open": 34,
+   "A_missing": 0,
+   "B_missing": 0,
+   "closed_left_A": 53,
+   "closed_left_B": 53
+  },
+  {
+   "commit": "9539c5a7",
+   "full": 507010,
+   "diff_delivery": 1625,
+   "diff_full_read_required": false,
+   "A": 462193,
+   "B": 399509,
+   "open": 34,
+   "A_missing": 0,
+   "B_missing": 0,
+   "closed_left_A": 53,
+   "closed_left_B": 53
+  },
+  {
+   "commit": "01b40cd0",
+   "full": 505557,
+   "diff_delivery": 1626,
+   "diff_full_read_required": false,
+   "A": 460740,
+   "B": 398056,
+   "open": 34,
+   "A_missing": 0,
+   "B_missing": 0,
+   "closed_left_A": 53,
+   "closed_left_B": 53
+  },
+  {
+   "commit": "8742f0ff",
+   "full": 504103,
+   "diff_delivery": 1690,
+   "diff_full_read_required": false,
+   "A": 459250,
+   "B": 396566,
+   "open": 34,
+   "A_missing": 0,
+   "B_missing": 0,
+   "closed_left_A": 53,
+   "closed_left_B": 53
+  },
+  {
+   "commit": "653ec097",
+   "full": 502591,
+   "diff_delivery": 1986,
+   "diff_full_read_required": false,
+   "A": 457774,
+   "B": 395090,
+   "open": 34,
+   "A_missing": 0,
+   "B_missing": 0,
+   "closed_left_A": 53,
+   "closed_left_B": 53
+  },
+  {
+   "commit": "6f6dab46",
+   "full": 500781,
+   "diff_delivery": 1812,
+   "diff_full_read_required": false,
+   "A": 455938,
+   "B": 393254,
+   "open": 34,
+   "A_missing": 0,
+   "B_missing": 0,
+   "closed_left_A": 53,
+   "closed_left_B": 53
+  },
+  {
+   "commit": "65429af7",
+   "full": 499145,
+   "diff_delivery": 893,
+   "diff_full_read_required": false,
+   "A": 454327,
+   "B": 391643,
+   "open": 34,
+   "A_missing": 0,
+   "B_missing": 0,
+   "closed_left_A": 53,
+   "closed_left_B": 53
+  },
+  {
+   "commit": "1f88ce4d",
+   "full": 498420,
+   "diff_delivery": 903,
+   "diff_full_read_required": false,
+   "A": 453573,
+   "B": 390889,
+   "open": 34,
+   "A_missing": 0,
+   "B_missing": 0,
+   "closed_left_A": 53,
+   "closed_left_B": 53
+  }
+ ],
+ "counter_examples": [
+  {
+   "case": "동시 수정",
+   "expect": "계산 전후 state 해시가 다르면 결과 폐기·재계산(최대 2회) 뒤에도 다르면 보류(전체판)",
+   "sim": {
+    "실측_작업본=원격판": true,
+    "모의_해시_변화_감지": true
+   },
+   "result": "PASS(감지)",
+   "note": "재계산 루프·잠금 연동은 미구현 = 미측정 (설계 항목)"
+  },
+  {
+   "case": "미push",
+   "expect": "원격 커밋판만 정본 · 작업본이 다르면 표시하고 원격판으로 계산 (기존 _approval_signals 와 같은 신뢰 경로)",
+   "sim": {
+    "실측_로컬_앞선_커밋": "0",
+    "모의_작업본_변형_감지": true
+   },
+   "result": "PASS(감지·원격판 사용)"
+  },
+  {
+   "case": "승인 미소비",
+   "expect": "검토 문서에 승인 줄이 있어도 원장 완료 기록(review_items_done) 전에는 열린 채 유지",
+   "sim": {
+    "key": "7ae27bbd",
+    "모의_뒤_상태": "active",
+    "누락": 0
+   },
+   "result": "PASS",
+   "실측_승인줄_있고_미완료_key": []
+  },
+  {
+   "case": "재개",
+   "expect": "재개(세대+1)된 key 는 reopened 로 돌아오고 그 절 본문이 다시 포함",
+   "sim": {
+    "key": "775a353f",
+    "상태": "reopened",
+    "절_분류": "열린 key",
+    "누락": 0
+   },
+   "result": "PASS"
+  },
+  {
+   "case": "중복",
+   "expect": "같은 key 가 여러 절에 있어도 상태는 하나 · 열린 key 의 절은 전부 유지 · 옛 12자 키가 겹치면 완료 인정 안 함",
+   "sim": {
+    "실측_여러_절에_나온_key": 87,
+    "그중_열린_key": 34,
+    "실측_옛키_겹침": 0,
+    "열린_중복_key_절_제외수": 0
+   },
+   "result": "PASS"
+  },
+  {
+   "case": "삭제만 있는 diff",
+   "expect": "이전 판에만 있는 절을 «삭제·변경된 절» 로 알림 (조용히 사라지지 않음)",
+   "sim": {
+    "삭제한_절_줄": "147-148",
+    "알림_수": 1
+   },
+   "result": "PASS"
+  },
+  {
+   "case": "중간 절 지시",
+   "expect": "종결된 옛 절 가운데 새 줄이 끼면 절 해시가 달라져 «신규·변경» 으로 전체 유지",
+   "sim": {
+    "절_줄": 546,
+    "본문_포함": true,
+    "절_분류": "신규·변경"
+   },
+   "result": "PASS"
+  },
+  {
+   "case": "기존 파서",
+   "expect": "projection 은 보기 전용 — 기존 파서·판정(_review_queue·_review_approves·승인 신호)은 계속 원문 정본을 읽는다",
+   "sim": {
+    "projection_첫줄이_머리(---)": false,
+    "원문_머리_판정": "changes_requested",
+    "projection_머리_판정": "(없음)",
+    "review_items_최신절_키_같음": true
+   },
+   "result": "PASS(projection 을 파서 입력으로 쓰면 머리가 안 읽혀 «검토 아님» 으로 떨어짐 = 조용한 오판 없음)"
+  },
+  {
+   "case": "정본 손상",
+   "expect": "state 형식 오류·원문 없음·머리 불일치·blob 해시 불일치 = 보류(전체판 유지) · 빈 결과를 «없음» 으로 내지 않음",
+   "sim": {
+    "보류_수": 4,
+    "시도": 4,
+    "없는_blob_읽기": null
+   },
+   "result": "PASS"
+  },
+  {
+   "case": "오래된 승인",
+   "expect": "재개 이전 세대의 승인 기록은 종결 근거가 아님 (원장 완료 기록만 종결)",
+   "sim": {
+    "key": "775a353f",
+    "상태": "reopened",
+    "표시": [
+     "이전 세대 승인 1건(무효)"
+    ]
+   },
+   "result": "PASS",
+   "실측_이전_세대_승인_기록": 0
+  },
+  {
+   "case": "이력 속 지시문 주입",
+   "expect": "종결 절 본문은 내보내지 않음 · 색인은 «데이터» 표시 + 제목 60자·기호 제거 · 조회 결과도 데이터로 취급",
+   "sim": {
+    "본문_주입_노출": false,
+    "제목_주입_노출_전체": true,
+    "제목_주입_노출_잘린_앞부분": true,
+    "데이터_표시": true
+   },
+   "result": "PASS(본문) · 제목은 60자까지 데이터 표시와 함께 노출 = 잔여 위험"
+  }
+ ],
+ "sections": [
+  {
+   "lines": "1-5",
+   "chars": 115,
+   "class": "머리말",
+   "keys": [],
+   "head": "(머리말)"
+  },
+  {
+   "lines": "6-14",
+   "chars": 1266,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "# 독립 검토 및 후속 실행 지시"
+  },
+  {
+   "lines": "15-23",
+   "chars": 1261,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 2026-11-25 독립 2차 검토"
+  },
+  {
+   "lines": "24-31",
+   "chars": 1488,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 2026-11-25 독립 3차 검토"
+  },
+  {
+   "lines": "32-37",
+   "chars": 1583,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 2026-11-25 독립 4차 검토"
+  },
+  {
+   "lines": "38-45",
+   "chars": 1716,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 2026-11-25 독립 5차 검토"
+  },
+  {
+   "lines": "46-52",
+   "chars": 1446,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 2026-11-25 독립 6차 검토"
+  },
+  {
+   "lines": "53-58",
+   "chars": 780,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 2026-11-25 추가 변경 독립 검토 — 전파 안전성"
+  },
+  {
+   "lines": "59-62",
+   "chars": 649,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "## 2026-11-26 CI 증거 추가 확인 (코드/보고 변경 없음)"
+  },
+  {
+   "lines": "63-71",
+   "chars": 1675,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 2026-11-26 독립 7차 검토"
+  },
+  {
+   "lines": "72-79",
+   "chars": 1426,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 2026-11-27 독립 8차 검토"
+  },
+  {
+   "lines": "80-86",
+   "chars": 980,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 2026-11-28 사용자 추가 지시 — 메모리 압박 완화 우선"
+  },
+  {
+   "lines": "87-94",
+   "chars": 1331,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 2026-11-28 메모리 P0 독립 검토"
+  },
+  {
+   "lines": "95-102",
+   "chars": 1162,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 2026-11-28 메모리 2차 독립 검토"
+  },
+  {
+   "lines": "103-109",
+   "chars": 1157,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 2026-11-28 메모리 3차 독립 검토"
+  },
+  {
+   "lines": "110-117",
+   "chars": 1239,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 2026-11-28 메모리 4차 독립 검토"
+  },
+  {
+   "lines": "118-125",
+   "chars": 1304,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 2026-11-28 Hook 경량화 독립 검토"
+  },
+  {
+   "lines": "126-131",
+   "chars": 1313,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 2026-11-28 Hook 응답성 후속 독립 검토"
+  },
+  {
+   "lines": "132-134",
+   "chars": 675,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "## 2026-11-28 20시 Hook 스풀 무결성 독립 검토"
+  },
+  {
+   "lines": "135-140",
+   "chars": 1104,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "### P0 — 공통 스풀의 실제 기록 유실·중복 (독립 격리 반례 3건)"
+  },
+  {
+   "lines": "141-146",
+   "chars": 980,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "### P1 — 응답성 및 의미 보존"
+  },
+  {
+   "lines": "147-148",
+   "chars": 270,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "## 사용자 승인: 6대 영역 60개 평가 지표 및 최적화 실행 지시 (2026-11-28)"
+  },
+  {
+   "lines": "149-156",
+   "chars": 900,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "### 평가 기준 (영역 내 10개 균등 가중, 각 0~100)"
+  },
+  {
+   "lines": "157-160",
+   "chars": 638,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### 실행 순서"
+  },
+  {
+   "lines": "161-168",
+   "chars": 1353,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 2026-11-28 21:21 — 18차 독립 검토"
+  },
+  {
+   "lines": "169-176",
+   "chars": 1443,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 2026-11-28 23:17 — 19차 독립 검토"
+  },
+  {
+   "lines": "177-183",
+   "chars": 1356,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 2026-11-29 00:39 — 20차 보고 독립 검토"
+  },
+  {
+   "lines": "184-189",
+   "chars": 1310,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 2026-11-29 02:21 — 21차 독립 검토"
+  },
+  {
+   "lines": "190-196",
+   "chars": 1425,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "## 2026-11-29 04:10 — 22차 독립 검토 완료"
+  },
+  {
+   "lines": "197-202",
+   "chars": 1258,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 2026-11-29 06:01 — 23차 독립 검토 완료"
+  },
+  {
+   "lines": "203-210",
+   "chars": 1273,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "## 2026-11-29 10:15 KST — 24차 독립 검토 및 사용자 요청 후속 실행"
+  },
+  {
+   "lines": "211-221",
+   "chars": 1371,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 사용자 추가 실행 지시 — 24차 후속 작업의 실행 계약 (신규 리뷰 아님)"
+  },
+  {
+   "lines": "222-228",
+   "chars": 1600,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 2026-11-29 10:50 KST — 25차 독립 검토"
+  },
+  {
+   "lines": "229-232",
+   "chars": 713,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "## 26차 독립 정적 검토 및 사용자 승인 집중 개선 실행 지시"
+  },
+  {
+   "lines": "233-241",
+   "chars": 2086,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### P0 집중 목표: 메모리 82 및 MCP 79 잠정 평가 개선, 서브에이전트 포함"
+  },
+  {
+   "lines": "242-248",
+   "chars": 681,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "### 실행 순서 및 완료 게이트"
+  },
+  {
+   "lines": "249-256",
+   "chars": 1253,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### P0 사용자 실환경 장애 추가 지시 (2026-11-29): 반복 콘솔 창 및 B:/ 오류"
+  },
+  {
+   "lines": "257-265",
+   "chars": 1287,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "### P0 반복 장애 재발 방지 필수 게이트 — 사용자 추가 지시 2026-11-29"
+  },
+  {
+   "lines": "266-272",
+   "chars": 1091,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 31차 독립 검토 (2026-11-29 19:18 KST)"
+  },
+  {
+   "lines": "273-282",
+   "chars": 1417,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "### 사용자 추가 지시 2026-11-29 19:22 KST — 정밀 개선 및 효과 검증 강화"
+  },
+  {
+   "lines": "283-294",
+   "chars": 1844,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "### 사용자 추가 지시 — 종단 간 오케스트레이션 지능·품질 심화"
+  },
+  {
+   "lines": "295-302",
+   "chars": 1161,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "### 32차 후속 실행 지시 — 2026-11-29 23:32 KST"
+  },
+  {
+   "lines": "303-310",
+   "chars": 1244,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 34차 독립 검토 및 실행 지시 (2026-11-30 01:29 KST)"
+  },
+  {
+   "lines": "311-318",
+   "chars": 1470,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 36차 독립 검토 및 실행 지시 (2026-11-30 02:46 KST)"
+  },
+  {
+   "lines": "319-326",
+   "chars": 1201,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 37차 독립 검토 및 실행 지시 (2026-11-30 05:35 KST)"
+  },
+  {
+   "lines": "327-334",
+   "chars": 1368,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 38차 독립 검토 및 실행 지시 (2026-11-30 07:27 KST)"
+  },
+  {
+   "lines": "335-342",
+   "chars": 1926,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 39차 독립 검토 및 실행 지시 (2026-11-30 08:55 KST)"
+  },
+  {
+   "lines": "343-351",
+   "chars": 1437,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 2026-11-30 독립 40차 검토"
+  },
+  {
+   "lines": "352-359",
+   "chars": 1569,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 41차 독립 검토 및 실행 지시 (2026-11-30 15:10 KST)"
+  },
+  {
+   "lines": "360-369",
+   "chars": 1493,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 41차 추가 사용자 지시 — 균형 품질 90점 초과 목표 (2026-11-30 15:16 KST)"
+  },
+  {
+   "lines": "370-378",
+   "chars": 2061,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 42차 독립 검토 및 실행 지시 (2026-11-30 16:54 KST)"
+  },
+  {
+   "lines": "379-385",
+   "chars": 1326,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 43차 실제 변경 선행 검토 (2026-11-30 18:16 KST)"
+  },
+  {
+   "lines": "386-394",
+   "chars": 2005,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 44차 독립 검토 및 실행 지시 (2026-11-30 19:27 KST)"
+  },
+  {
+   "lines": "395-402",
+   "chars": 1908,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 45차 독립 검토 및 실행 지시 (2026-11-30 21:13 KST)"
+  },
+  {
+   "lines": "403-410",
+   "chars": 1977,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 46차 독립 검토 및 실행 지시 (2026-11-30 22:24 KST)"
+  },
+  {
+   "lines": "411-418",
+   "chars": 1843,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 47차 독립 검토 및 실행 지시 (2026-12-01 00:18 KST)"
+  },
+  {
+   "lines": "419-425",
+   "chars": 1270,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 48차 실제 변경 선행 검토 (2026-12-01 02:13 KST)"
+  },
+  {
+   "lines": "426-434",
+   "chars": 1824,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 49차 실제 변경 선행 검토 (2026-12-01 02:54 KST)"
+  },
+  {
+   "lines": "435-444",
+   "chars": 2245,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 50차 독립 검토 및 실행 지시 (2026-12-01 04:19 KST)"
+  },
+  {
+   "lines": "445-452",
+   "chars": 1259,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 51차 독립 검토 및 실행 지시 (2026-12-01 06:09 KST)"
+  },
+  {
+   "lines": "453-462",
+   "chars": 1327,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 사용자 추가 개발 방향 — 동적 판단 및 설계 품질 우선 (2026-12-01)"
+  },
+  {
+   "lines": "463-479",
+   "chars": 1638,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 사용자 추가 지시 — 기능 완성도 및 운영 지능 확장 (2026-12-01)"
+  },
+  {
+   "lines": "480-491",
+   "chars": 2291,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 52차 독립 검토 — DEV-QUALITY-06 (2026-12-01 07:35 KST)"
+  },
+  {
+   "lines": "492-495",
+   "chars": 812,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "## 사용자 추가 지시 — 개발 지연 근본 원인 보고 우선 (2026-12-01 07:41 KST)"
+  },
+  {
+   "lines": "496-499",
+   "chars": 554,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "## 사용자 정정 지시 — 정확성 우선 및 Hook 중복 비용 개선"
+  },
+  {
+   "lines": "500-501",
+   "chars": 254,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "## 사용자 추가 지시 — 40개 독립 품질 지표 기반 집중 개선 (2026-12-01)"
+  },
+  {
+   "lines": "502-511",
+   "chars": 790,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### 90 미만 10개 (잠정→목표)"
+  },
+  {
+   "lines": "512-520",
+   "chars": 693,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "### 미측정 7개 (먼저 기준선 확정)"
+  },
+  {
+   "lines": "521-524",
+   "chars": 1255,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "## 사용자 추가 지시 — 디자인·미디어·동적 모션 그래픽 기능 보완"
+  },
+  {
+   "lines": "525-533",
+   "chars": 1685,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 53차 독립 검토 (2026-12-01)"
+  },
+  {
+   "lines": "534-545",
+   "chars": 2011,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 54차 독립 검토 — DEV-QUALITY-06 (2026-12-01 13:12 KST)"
+  },
+  {
+   "lines": "546-556",
+   "chars": 2020,
+   "class": "종결 key 전부",
+   "keys": [
+    "443d9076",
+    "6ea33b8c",
+    "775a353f"
+   ],
+   "head": "## 56차 독립 검토 — DEV-QUALITY-06 (2026-12-01 16:20 KST)"
+  },
+  {
+   "lines": "557-569",
+   "chars": 2012,
+   "class": "종결 key 전부",
+   "keys": [
+    "199915c4",
+    "68299778",
+    "8d89d17b",
+    "beaec4ac",
+    "ecf54f2f"
+   ],
+   "head": "## 57차 독립 검토 — 미보고 실제 변경 (2026-12-01 17:25 KST)"
+  },
+  {
+   "lines": "570-581",
+   "chars": 1839,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 58차 사용자 추가 지시 — 실측 완료 게이트"
+  },
+  {
+   "lines": "582-591",
+   "chars": 2160,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 59차 사용자 추가 지시 — 실제 실행 증거 기반 독립 개선"
+  },
+  {
+   "lines": "592-604",
+   "chars": 2553,
+   "class": "열린 key",
+   "keys": [
+    "02e1b556",
+    "30b6cbab",
+    "5b3bc151",
+    "6cda5222",
+    "7ae27bbd",
+    "81d2fc52",
+    "9b988cfb",
+    "d24ba7ec",
+    "ebd8c22f"
+   ],
+   "head": "## 60차 사용자 추가 지시 — 심층 품질 분석 및 시각 증거"
+  },
+  {
+   "lines": "605-616",
+   "chars": 2350,
+   "class": "종결 key 전부",
+   "keys": [
+    "35ab2652",
+    "6534ed89",
+    "805260ff",
+    "88a9efc0",
+    "8e950af5",
+    "dbc4b488"
+   ],
+   "head": "## 61차 독립 검토 — 미보고 실제 변경 3520b9d2 (2026-12-01)"
+  },
+  {
+   "lines": "617-629",
+   "chars": 2707,
+   "class": "열린 key",
+   "keys": [
+    "1b300d1a",
+    "3c13d617",
+    "8df4da0f",
+    "a8f18f4a",
+    "b30b3fbf",
+    "ba0f3993"
+   ],
+   "head": "## 62차 독립 검토 — 실제 보고 및 증거 검증 (2026-12-01)"
+  },
+  {
+   "lines": "630-639",
+   "chars": 1641,
+   "class": "열린 key",
+   "keys": [
+    "4167e27c",
+    "80c952b2",
+    "9a7c53c3",
+    "cdd1ffe4",
+    "ebf664f2"
+   ],
+   "head": "## 63차 독립 검토 — 62차 보고 e568c009 대응 (2026-12-01)"
+  },
+  {
+   "lines": "640-650",
+   "chars": 1917,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 64차 독립 검토 — 63차 보고 6f30fe9c (2026-12-02)"
+  },
+  {
+   "lines": "651-660",
+   "chars": 2422,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 65차 독립 검토 — 64차 보고 대응 (2026-12-02)"
+  },
+  {
+   "lines": "661-671",
+   "chars": 1953,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 66차 독립 검토 — 65차 보고 5aca4cb0 (2026-12-02)"
+  },
+  {
+   "lines": "672-682",
+   "chars": 2212,
+   "class": "열린 key",
+   "keys": [
+    "0c0ed399",
+    "87855695",
+    "8f39808f",
+    "a60ef0ea",
+    "ce4fcf09",
+    "df8554c9"
+   ],
+   "head": "## 67차 사용자 추가 지시 — 적응형 오케스트레이션 및 명시 지시 실행"
+  },
+  {
+   "lines": "683-686",
+   "chars": 689,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "## 68차 사용자 명확화 — 일반 작업 승인 OR 조건"
+  },
+  {
+   "lines": "687-696",
+   "chars": 1781,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "## 69차 독립 검토 — 67·68차 보고 2bcbc0ce"
+  },
+  {
+   "lines": "697-705",
+   "chars": 1628,
+   "class": "종결 key 전부",
+   "keys": [
+    "21cc4466",
+    "3be28a56",
+    "83dc167d"
+   ],
+   "head": "## 70차 독립 검토 — 69차 보고 및 잔여 기능 신속 완성"
+  },
+  {
+   "lines": "706-715",
+   "chars": 2232,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "## 71차 사용자 추가 지시 — 제품 적응형 개발 방법론 및 동적 전파 (2026-12-03)"
+  },
+  {
+   "lines": "716-725",
+   "chars": 2473,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 72차 사용자 통합 지시 — 동적 개발·재발 방지·제품화 폐루프"
+  },
+  {
+   "lines": "726-734",
+   "chars": 1669,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 73차 독립 검토 — 미보고 실제 변경 및 Windows CI 실패"
+  },
+  {
+   "lines": "735-743",
+   "chars": 1247,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "## 73차 사용자 추가 지시 — 개발·검토 AI 공통 동적 판단 원칙"
+  },
+  {
+   "lines": "744-751",
+   "chars": 1407,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "## 74차 사용자 추가 지시 — 고객 관점 문구 품질 및 공통 원인 재발 방지"
+  },
+  {
+   "lines": "752-760",
+   "chars": 1562,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 75차 독립 검토 — 70차 신규 보고 7ef6da10"
+  },
+  {
+   "lines": "761-765",
+   "chars": 1040,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "## 76차 독립 변경 검토 — 토큰 띠 6508a35f"
+  },
+  {
+   "lines": "766-773",
+   "chars": 1431,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 77차 독립 변경 검토 — 8908d32c"
+  },
+  {
+   "lines": "774-779",
+   "chars": 1403,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "## 78차 독립 변경 검토 — 2debe8b0"
+  },
+  {
+   "lines": "780-784",
+   "chars": 1276,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "## 79차 독립 변경 검토 — 4e8a1ed0"
+  },
+  {
+   "lines": "785-789",
+   "chars": 1227,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "## 80차 CI 후속 검증 — 47143952699"
+  },
+  {
+   "lines": "790-796",
+   "chars": 1702,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "## 81차 신규 보고 검토 — a5c76d11810754bb5a4dd1fe86adf5182845ac07"
+  },
+  {
+   "lines": "797-803",
+   "chars": 1508,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "## 82차 신규 보고 검토 — c2527b2f87d54249a05d01a905d08b00f19e41f5"
+  },
+  {
+   "lines": "804-809",
+   "chars": 1583,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "## 83차 신규 보고 검토 — 1fca34c94d5194571e67ad50ebcb72df89a98d7e"
+  },
+  {
+   "lines": "810-815",
+   "chars": 1427,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "## 84차 신규 보고 검토 — 08deaac4323922766136a645bbc98d6cdc89f476"
+  },
+  {
+   "lines": "816-820",
+   "chars": 1075,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "## 85차 독립 변경 검토 — 217b34e9"
+  },
+  {
+   "lines": "821-826",
+   "chars": 1132,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "## 86차 독립 변경 검토 — 94aba549"
+  },
+  {
+   "lines": "827-832",
+   "chars": 1462,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "## 87차 신규 보고 검토 — 8a8ea5429ae3c7f9d98fa737488c2b7c98eb758a"
+  },
+  {
+   "lines": "833-839",
+   "chars": 2776,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "## 88차 사용자 추가 지시 — 형상관리 독립 동적 처리"
+  },
+  {
+   "lines": "840-848",
+   "chars": 1919,
+   "class": "열린 key",
+   "keys": [
+    "21fa54dc",
+    "6f0ad2d3",
+    "a3137f0e",
+    "a56dc4a2",
+    "b21c6162"
+   ],
+   "head": "### 88차 실행 기준 명확화 — 전 기능 환경 독립성 합격 게이트"
+  },
+  {
+   "lines": "849-850",
+   "chars": 493,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "## 89차 사용자 추가 지시 — 개발하기 쉬운 적응형 소프트웨어 팩토리"
+  },
+  {
+   "lines": "851-854",
+   "chars": 895,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### P0 개발 편의성 및 지시 실행 계약"
+  },
+  {
+   "lines": "855-859",
+   "chars": 963,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### P1 동적 개발·전파 및 자원"
+  },
+  {
+   "lines": "860-862",
+   "chars": 542,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### 30개 지표 및 완료 기준"
+  },
+  {
+   "lines": "863-866",
+   "chars": 599,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### 다음 회차 실제 산출물"
+  },
+  {
+   "lines": "867-876",
+   "chars": 2745,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "## 90차 사용자 추가 지시 — PC별 동적 개발 관제 및 완료 후 닫기"
+  },
+  {
+   "lines": "877-883",
+   "chars": 1646,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### 90차 사용자 명확화 — 지시 즉시 웹 관제 자동 실행 및 협업 양방향 증거"
+  },
+  {
+   "lines": "884-890",
+   "chars": 1161,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### 90차 실행 우선순위 — 협업 수신 공백부터 해결"
+  },
+  {
+   "lines": "891-900",
+   "chars": 1986,
+   "class": "열린 key",
+   "keys": [
+    "0faec58a",
+    "148979f9",
+    "72a387af",
+    "8d8435a2",
+    "ac9d67bc",
+    "cfe06603"
+   ],
+   "head": "## 91차 사용자 추가 검토 — PowerShell 독립 실행 및 PC별 동적 자원 안정화"
+  },
+  {
+   "lines": "901-908",
+   "chars": 1416,
+   "class": "열린 key",
+   "keys": [
+    "54b3547d",
+    "791cb106",
+    "996f622c",
+    "fc9d6559"
+   ],
+   "head": "### 91차 P0 추가 검토 — 반복 콘솔 창·오류 팝업 및 기존 안전장치 실효성"
+  },
+  {
+   "lines": "909-916",
+   "chars": 1318,
+   "class": "열린 key",
+   "keys": [
+    "0c626a65",
+    "7131114a",
+    "7d59cb7b",
+    "e48a2308"
+   ],
+   "head": "### 91차 사용자 추가 검토 — 3대 PC 공통 자동개발 기본 프로필 및 자동 전파"
+  },
+  {
+   "lines": "917-921",
+   "chars": 538,
+   "class": "종결 key 전부",
+   "keys": [
+    "4c547cb3"
+   ],
+   "head": "### 91차 실행 우선순위 재지정 — P0 AUTO_DEV 3대 적용·전파 우선"
+  },
+  {
+   "lines": "922-930",
+   "chars": 2453,
+   "class": "열린 key",
+   "keys": [
+    "3fec6744",
+    "78e49824",
+    "83a1c38b",
+    "c7b4fec5",
+    "e8f4c5da",
+    "ed8d2592"
+   ],
+   "head": "### 92차 사용자 승인 — MODS·statusline·웹 관제 공통 상태 및 조건 보완"
+  },
+  {
+   "lines": "931-933",
+   "chars": 629,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### 92차 추가 — 현재 세션 작업과 공통 작업·전파 상태 구분"
+  },
+  {
+   "lines": "934-936",
+   "chars": 518,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### 공통 관제 정정 — 특정 요청 ID 종속 금지"
+  },
+  {
+   "lines": "937-939",
+   "chars": 726,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### P0 사용자 정정 — 실제 실행 중단 및 잔여 작업 자동개발 연속성"
+  },
+  {
+   "lines": "940-942",
+   "chars": 1117,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### P0 실제 소스 근거 추가 — 허위 개발중 표시 및 보고 후 잔여 실행 누락"
+  },
+  {
+   "lines": "943-945",
+   "chars": 846,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### P0 승인 처리 재발 — 세션 간 대기 요청 혼용 및 자연어 의도 판정"
+  },
+  {
+   "lines": "946-952",
+   "chars": 1495,
+   "class": "열린 key",
+   "keys": [
+    "1521b7a7",
+    "2edc2bbd",
+    "5e8dcebb",
+    "fb80600f"
+   ],
+   "head": "### P0 기존 기능 실효성 재검증 — Stop/Hook/원장 생명주기 (2026-12-04 사용자 승인)"
+  },
+  {
+   "lines": "953-955",
+   "chars": 622,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### 공통 동적 처리 재발 방지 — 하드웨어 발견과 표시 분리"
+  },
+  {
+   "lines": "956-959",
+   "chars": 1340,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### 공통 설계 품질 P0 — 데이터 정본·세션 격리·요구 누락 방지 (사용자 승인)"
+  },
+  {
+   "lines": "960-962",
+   "chars": 1234,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### P0 회귀 게이트와 사용자 Push·개발 병행 분리 (2026-12-04 사용자 승인)"
+  },
+  {
+   "lines": "963-965",
+   "chars": 1197,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### P0 ORCA 원장 정합성 및 반복 수정 원인 검증 (사용자 화면 2026-12-04 17:02)"
+  },
+  {
+   "lines": "966-968",
+   "chars": 1173,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### P0 컨텍스트 비용·다중 PC 변경 충돌·유한 완료 계약 (사용자 화면 2026-12-04 17:11)"
+  },
+  {
+   "lines": "969-971",
+   "chars": 1052,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### P0 실제 기술 조사와 산출물 갱신 계약 (2026-12-04 사용자 화면)"
+  },
+  {
+   "lines": "972-974",
+   "chars": 717,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "#### 기존 실행 연속성 P0 재발 증거 및 합격 시험 추가 (2026-12-04 17:33)"
+  },
+  {
+   "lines": "975-982",
+   "chars": 1942,
+   "class": "열린 key",
+   "keys": [
+    "11c50bb8",
+    "45d2e009",
+    "544b050e",
+    "dfa14fe6",
+    "fb767756"
+   ],
+   "head": "### AI-QUALITY-45 — 기존 AI 역량 검증 보완 (2026-12-04 사용자 승인)"
+  },
+  {
+   "lines": "983-988",
+   "chars": 1269,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### 2026-12-04 21:09 독립 검토 — 38b271c6 보고 및 69ee13fb 후속 구현"
+  },
+  {
+   "lines": "989-995",
+   "chars": 1625,
+   "class": "열린 key",
+   "keys": [
+    "152e78e3",
+    "6c10e7c9",
+    "83ba34cc",
+    "d65df684"
+   ],
+   "head": "#### P0 개발 진행 보장 — 회귀시험 대기 재발 사례 (2026-12-04 사용자 추가 지적)"
+  },
+  {
+   "lines": "996-1002",
+   "chars": 1433,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### 2026-12-04 22:07 독립 검토"
+  },
+  {
+   "lines": "1003-1008",
+   "chars": 1039,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### 34d592e7 후속 구현 표적 검토 (2026-12-04)"
+  },
+  {
+   "lines": "1009-1014",
+   "chars": 1157,
+   "class": "열린 key",
+   "keys": [
+    "215bca86",
+    "2e8804e8",
+    "ed50aa60"
+   ],
+   "head": "### 잔여 세부 작업 집중 소진 및 완료 증거 정합성 (사용자 재지시 2026-12-04)"
+  },
+  {
+   "lines": "1015-1017",
+   "chars": 594,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### 정식 보고 34d592e7 수신 후 증거 대조 (2026-12-04)"
+  },
+  {
+   "lines": "1018-1024",
+   "chars": 1125,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### 270dad02 보고 독립 검토 (2026-12-04)"
+  },
+  {
+   "lines": "1025-1030",
+   "chars": 908,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### b9c3a8a9 독립 검토 (2026-12-05)"
+  },
+  {
+   "lines": "1031-1036",
+   "chars": 1030,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### 8aef8f89 독립 검토 (2026-12-05)"
+  },
+  {
+   "lines": "1037-1042",
+   "chars": 1102,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### f49df0aa 독립 검토 (2026-12-05)"
+  },
+  {
+   "lines": "1043-1047",
+   "chars": 1095,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### c7b3b9dc 독립 검토 — 기존 반복 창 P0 (2026-12-05)"
+  },
+  {
+   "lines": "1048-1055",
+   "chars": 1465,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### cb70a05a 독립 검토 (2026-12-05)"
+  },
+  {
+   "lines": "1056-1062",
+   "chars": 733,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### 사용자 재지시 2026-12-05 — R354/R369/R371 누락 방지"
+  },
+  {
+   "lines": "1063-1066",
+   "chars": 683,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### 2026-12-05 실제 개발·회귀 독립 실행 강화"
+  },
+  {
+   "lines": "1067-1070",
+   "chars": 493,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### 2026-12-05 전파 솔루션 공통 개발 지연 근본 원인 검증"
+  },
+  {
+   "lines": "1071-1077",
+   "chars": 1553,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### f59fda98 독립 검토 (2026-12-05)"
+  },
+  {
+   "lines": "1078-1086",
+   "chars": 1605,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### a69513a2 / f228e689 추가 변경 독립 검토 (2026-12-05)"
+  },
+  {
+   "lines": "1087-1094",
+   "chars": 1484,
+   "class": "종결 key 전부",
+   "keys": [
+    "0349bc55"
+   ],
+   "head": "### 0e15bbec 독립 검토 (2026-12-05)"
+  },
+  {
+   "lines": "1095-1100",
+   "chars": 1234,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### 9f49ffab 필수 Windows CI 종료 결과 (2026-12-05)"
+  },
+  {
+   "lines": "1101-1108",
+   "chars": 1899,
+   "class": "종결 key 전부",
+   "keys": [
+    "c0ad0d2d"
+   ],
+   "head": "### abd6da1a 독립 검토 (2026-12-05)"
+  },
+  {
+   "lines": "1109-1117",
+   "chars": 1768,
+   "class": "열린 key",
+   "keys": [
+    "476974b7",
+    "6ca33c6e",
+    "8ec5eb10",
+    "a3e1464e",
+    "e76cb853"
+   ],
+   "head": "### 2026-12-05 사용자 합의: 동적 자율 실행 및 FIFO 기록 (기존 과제 통합)"
+  },
+  {
+   "lines": "1118-1120",
+   "chars": 695,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### c50b7dfd 독립 검토 (2026-12-05)"
+  },
+  {
+   "lines": "1121-1127",
+   "chars": 1231,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### 2026-12-05 사용자 합의 6~10: 기존 지능화·실행 정책·전파 활용"
+  },
+  {
+   "lines": "1128-1135",
+   "chars": 1222,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### 2026-12-05 사용자 합의 11~15: 기존 문맥·복구·도구 선택·자체 진단"
+  },
+  {
+   "lines": "1136-1143",
+   "chars": 1283,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### 2026-12-05 사용자 합의 16~20: 시퀀스·정책·경량 분산"
+  },
+  {
+   "lines": "1144-1153",
+   "chars": 1564,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### 2026-12-05 사용자 합의 21~25: 영향도·사용자 지시·개선 DB/RAG"
+  },
+  {
+   "lines": "1154-1159",
+   "chars": 1376,
+   "class": "종결 key 전부",
+   "keys": [
+    "e5937132"
+   ],
+   "head": "### c4f11ce3 독립 검토 (2026-12-05 20:34 KST)"
+  },
+  {
+   "lines": "1160-1167",
+   "chars": 1440,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### 2026-12-05 사용자 합의 26~30: 단기 로그·핵심 지식·RAG 산물"
+  },
+  {
+   "lines": "1168-1175",
+   "chars": 1871,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### 2026-12-05 사용자 합의 31~45: 독립 전파 및 매일 09:00 지식 회수"
+  },
+  {
+   "lines": "1176-1182",
+   "chars": 1868,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### 2026-12-05 23:13 KST 독립 검토 — 349ce6e3 보고 / 5cd76637 실제 변경"
+  },
+  {
+   "lines": "1183-1191",
+   "chars": 1375,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### 기존 23:13 검토 7개 결함의 구현 아이디어 (사용자 요청, 기존 항목 통합)"
+  },
+  {
+   "lines": "1192-1200",
+   "chars": 1217,
+   "class": "항상 유지(종결 key 참조)",
+   "keys": [
+    "275c8bb5",
+    "3c6ac8be",
+    "4ab26a34",
+    "6d00d98d",
+    "fd67a4f1"
+   ],
+   "head": "### 사용자 요청: R354/R369/R371 잔여 5개 완료 가능성 재점검"
+  },
+  {
+   "lines": "1201-1207",
+   "chars": 1367,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### 2026-12-06 독립 검토 — 39f59c6b"
+  },
+  {
+   "lines": "1208-1215",
+   "chars": 2366,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### 2026-12-06 00:50 KST 독립 검토 — 61b4476f / 1968a3b3"
+  },
+  {
+   "lines": "1216-1224",
+   "chars": 2324,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### 2026-12-06 02:05 KST 독립 검토 — 187beb26 / 7c07a59d"
+  },
+  {
+   "lines": "1225-1232",
+   "chars": 1757,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### 2026-12-06 04:11 KST 독립 검토 — 7c07a59d"
+  },
+  {
+   "lines": "1233-1241",
+   "chars": 2137,
+   "class": "열린 key",
+   "keys": [
+    "0ba3b013",
+    "6c231a9e",
+    "7adefb5d",
+    "de48f2e0",
+    "f9a2bb9b"
+   ],
+   "head": "### 2026-12-06 06:17 KST 독립 검토 — 8efd3ff6cf64bdf97d48338e5368ea067c113"
+  },
+  {
+   "lines": "1242-1247",
+   "chars": 892,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### 2026-12-06 07:33 KST 사용자 승인 잔여 보완"
+  },
+  {
+   "lines": "1248-1250",
+   "chars": 691,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### 사용자 우선 점검 — 장기 잔여 R354/R369/R371 5개"
+  },
+  {
+   "lines": "1251-1253",
+   "chars": 694,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### 사용자 요청 — 협업 병목 양방향 진단 및 개선 의견 회신"
+  },
+  {
+   "lines": "1254-1261",
+   "chars": 1485,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### 2026-12-06 09:35 KST 협업 진단 회신에 대한 결정 및 독립 검토"
+  },
+  {
+   "lines": "1262-1267",
+   "chars": 1137,
+   "class": "종결 key 전부",
+   "keys": [
+    "144a24cc",
+    "4c2cd07f"
+   ],
+   "head": "### 2026-12-06 10:21 KST 독립 검토 — 9c7a7961"
+  },
+  {
+   "lines": "1268-1275",
+   "chars": 1443,
+   "class": "열린 key",
+   "keys": [
+    "86202371",
+    "e607d89e",
+    "e94a469f"
+   ],
+   "head": "### 2026-12-06 12:25 KST 독립 검토 — 51760a6d"
+  },
+  {
+   "lines": "1276-1282",
+   "chars": 1272,
+   "class": "종결 key 전부",
+   "keys": [
+    "16f4499c"
+   ],
+   "head": "### 2026-12-06 15:00 KST 독립 검토 — 23d90d75"
+  },
+  {
+   "lines": "1283-1290",
+   "chars": 1329,
+   "class": "종결 key 전부",
+   "keys": [
+    "0a5cc4bd",
+    "e238dbbd"
+   ],
+   "head": "### 2026-12-06 17:07 KST 독립 검토 — efdffea9"
+  },
+  {
+   "lines": "1291-1300",
+   "chars": 1610,
+   "class": "열린 key",
+   "keys": [
+    "09f30179",
+    "0a40dc55",
+    "128b0e41",
+    "4c49d4e0",
+    "4f1cfd1e"
+   ],
+   "head": "### P0 최우선 사용자 직접 지시 — 2026-12-06 진척 정체 해소 (PRIORITY-CLOSURE-20261206)"
+  },
+  {
+   "lines": "1301-1309",
+   "chars": 1299,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### CLOSURE-DECISION-20261206-1938 — 사용자 승인 최우선 교착 해소 결정"
+  },
+  {
+   "lines": "1310-1332",
+   "chars": 1018,
+   "class": "종결 key 전부",
+   "keys": [
+    "4c2cd07f"
+   ],
+   "head": "### CLOSURE-INDIVIDUAL-4c2cd07f3860f466"
+  },
+  {
+   "lines": "1333-1340",
+   "chars": 853,
+   "class": "항상 유지(종결 key 참조)",
+   "keys": [
+    "7adefb5d"
+   ],
+   "head": "## CLOSURE-INDIVIDUAL-7adefb5daf2b0c61 — 개별 승인"
+  },
+  {
+   "lines": "1341-1350",
+   "chars": 522,
+   "class": "열린 key",
+   "keys": [
+    "0349bc55",
+    "0ba3b013",
+    "6c231a9e",
+    "c0ad0d2d",
+    "de48f2e0",
+    "f9a2bb9b"
+   ],
+   "head": "### 기존 후보 판정 보류 근거 (새 key 등록 금지)"
+  },
+  {
+   "lines": "1351-1354",
+   "chars": 120,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "## CLOSURE-REMAINING-12-20261206"
+  },
+  {
+   "lines": "1355-1360",
+   "chars": 668,
+   "class": "종결 key 전부",
+   "keys": [
+    "e607d89e"
+   ],
+   "head": "### CLOSURE-INDIVIDUAL-e607d89e5db7815d"
+  },
+  {
+   "lines": "1361-1366",
+   "chars": 761,
+   "class": "종결 key 전부",
+   "keys": [
+    "e5937132"
+   ],
+   "head": "### CLOSURE-INDIVIDUAL-e59371322f67ad70"
+  },
+  {
+   "lines": "1367-1380",
+   "chars": 1246,
+   "class": "열린 key",
+   "keys": [
+    "09f30179",
+    "144a24cc",
+    "16f4499c",
+    "476974b7",
+    "4c49d4e0",
+    "6ca33c6e",
+    "86202371",
+    "a3e1464e",
+    "e238dbbd",
+    "e94a469f"
+   ],
+   "head": "### 기존 기준 미충족 또는 독립 증거 미확인 (새 key 금지)"
+  },
+  {
+   "lines": "1381-1400",
+   "chars": 1486,
+   "class": "열린 key",
+   "keys": [
+    "0349bc55",
+    "09f30179",
+    "0a40dc55",
+    "0ba3b013",
+    "0c626a65",
+    "148979f9",
+    "152e78e3",
+    "215bca86",
+    "2e8804e8",
+    "2edc2bbd",
+    "476974b7",
+    "4c547cb3",
+    "54b3547d",
+    "5e8dcebb",
+    "791cb106",
+    "7ae27bbd",
+    "7d59cb7b",
+    "83a1c38b",
+    "83ba34cc",
+    "87855695",
+    "8d8435a2",
+    "8e950af5",
+    "8ec5eb10",
+    "996f622c",
+    "a3e1464e",
+    "ac9d67bc",
+    "b21c6162",
+    "b30b3fbf",
+    "c0ad0d2d",
+    "ce4fcf09",
+    "cfe06603",
+    "d65df684",
+    "de48f2e0",
+    "e76cb853",
+    "e94a469f",
+    "ed50aa60",
+    "fb767756",
+    "fb80600f",
+    "fc9d6559"
+   ],
+   "head": "## CLOSURE-RECONCILE-20261206 — 기존 구현 우선 정합화 (신규 작업 등록 아님)"
+  },
+  {
+   "lines": "1401-1404",
+   "chars": 559,
+   "class": "열린 key",
+   "keys": [
+    "0c0ed399",
+    "7131114a",
+    "df8554c9",
+    "f9a2bb9b"
+   ],
+   "head": "## PRIORITY-EXPLICIT-USER-PROPAGATION-20261206"
+  },
+  {
+   "lines": "1405-1408",
+   "chars": 355,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "## PROPAGATION-LOCAL-TWO-PROJECTS-20261206"
+  },
+  {
+   "lines": "1409-1412",
+   "chars": 676,
+   "class": "항상 유지(종결 key 참조)",
+   "keys": [
+    "09f30179",
+    "215bca86",
+    "3c6ac8be"
+   ],
+   "head": "## CLOSURE-ACCEPTED-LIMITATION-20261206 — 종결 상태 모델 개선 (사용자 요청)"
+  },
+  {
+   "lines": "1413-1419",
+   "chars": 1067,
+   "class": "열린 key",
+   "keys": [
+    "09f30179",
+    "0a40dc55",
+    "128b0e41",
+    "152e78e3",
+    "83ba34cc",
+    "d65df684"
+   ],
+   "head": "## REPORT-INDEX-ISOLATION-20261206 — 보고서 게시와 코드 게이트 교착 방지 (P0, 기존 범위 보"
+  },
+  {
+   "lines": "1420-1425",
+   "chars": 848,
+   "class": "열린 key",
+   "keys": [
+    "0a40dc55",
+    "0ba3b013",
+    "128b0e41",
+    "83ba34cc",
+    "d65df684",
+    "ed50aa60"
+   ],
+   "head": "## AUTONOMOUS-PROGRESS-ACK-20261207 — 검토 대기와 독립 실행 분리 재발 방지 (P0)"
+  },
+  {
+   "lines": "1426-1431",
+   "chars": 874,
+   "class": "열린 key",
+   "keys": [
+    "0ba3b013",
+    "128b0e41",
+    "83ba34cc",
+    "e76cb853",
+    "ed50aa60"
+   ],
+   "head": "## CLAIM-PROGRESS-RECONCILE-20261207 — 실제 소스 기반 정체 후보 (P0, 기존 범위)"
+  },
+  {
+   "lines": "1432-1438",
+   "chars": 1154,
+   "class": "열린 key",
+   "keys": [
+    "0ba3b013",
+    "128b0e41",
+    "83ba34cc",
+    "e76cb853",
+    "ed50aa60"
+   ],
+   "head": "## SOURCE-LIVENESS-CLAIM-20261207 — 실제 소스 대조 기반 정체 방지 P0"
+  },
+  {
+   "lines": "1439-1447",
+   "chars": 1381,
+   "class": "열린 key",
+   "keys": [
+    "09f30179",
+    "0ba3b013",
+    "144a24cc",
+    "52603ca4",
+    "6ca33c6e",
+    "c72fa645"
+   ],
+   "head": "## AUDIT-a29b2271-20261207 — 실제 변경 독립 검토 (changes_requested 유지)"
+  },
+  {
+   "lines": "1448-1454",
+   "chars": 1345,
+   "class": "열린 key",
+   "keys": [
+    "6c231a9e"
+   ],
+   "head": "## CI-47669179584-FAILURE — 필수 Windows 실패 확정 및 기존 6c231a9e 재검사 감사"
+  },
+  {
+   "lines": "1455-1476",
+   "chars": 3241,
+   "class": "항상 유지(종결 key 참조)",
+   "keys": [
+    "0ba3b013",
+    "86202371",
+    "a3e1464e",
+    "c0ad0d2d",
+    "de48f2e0",
+    "f9a2bb9b"
+   ],
+   "head": "## DECISION-6-20261207 — 통합 보고 cd4ece6545f1701d75458a8f5fd956157fc8a72"
+  },
+  {
+   "lines": "1477-1481",
+   "chars": 925,
+   "class": "항상 유지(종결 key 참조)",
+   "keys": [
+    "0ba3b013"
+   ],
+   "head": "## DECISION-WAIT-RELEASE-20261207 — 사용자 반복 정체 보고, 기존 0ba3b013/85a51e4d"
+  },
+  {
+   "lines": "1482-1486",
+   "chars": 979,
+   "class": "항상 유지(종결 key 참조)",
+   "keys": [
+    "0ba3b013"
+   ],
+   "head": "## AUDIT-3e77a12b-20261207 — 판정 대기 분리 및 사용자 범위 종결 검토"
+  },
+  {
+   "lines": "1487-1491",
+   "chars": 1024,
+   "class": "열린 key",
+   "keys": [
+    "09f30179",
+    "2e8804e8",
+    "ed50aa60"
+   ],
+   "head": "## AUDIT-4eaf4c8d-20261207 — 기존 종결·정합화 우선 판정"
+  },
+  {
+   "lines": "1492-1499",
+   "chars": 1165,
+   "class": "종결 key 전부",
+   "keys": [
+    "09f30179",
+    "a3e1464e"
+   ],
+   "head": "## CLOSURE-20261207-1654 — 기존 판정 2건"
+  },
+  {
+   "lines": "1500-1507",
+   "chars": 1510,
+   "class": "종결 key 전부",
+   "keys": [
+    "09f30179",
+    "a3e1464e"
+   ],
+   "head": "## CLOSURE-a3e1464e-20261208 — 기존 보류 1건 종결 판정"
+  },
+  {
+   "lines": "1508-1515",
+   "chars": 1730,
+   "class": "열린 key",
+   "keys": [
+    "0ba3b013",
+    "128b0e41",
+    "148979f9",
+    "544b050e",
+    "5e8dcebb",
+    "83ba34cc",
+    "d65df684",
+    "e76cb853"
+   ],
+   "head": "## HARNESS-REASONING-20261208 — 기존 실행 연속성·교착 검증 통합 보강 (사용자 요청)"
+  },
+  {
+   "lines": "1516-1522",
+   "chars": 1510,
+   "class": "열린 key",
+   "keys": [
+    "0ba3b013",
+    "128b0e41",
+    "215bca86",
+    "7ae27bbd",
+    "d65df684",
+    "e76cb853",
+    "fb767756"
+   ],
+   "head": "## EXECUTION-ASSURANCE-20261208 — AI Agent Execution Assurance 통합 보강 ("
+  },
+  {
+   "lines": "1523-1529",
+   "chars": 1438,
+   "class": "열린 key",
+   "keys": [
+    "128b0e41",
+    "148979f9",
+    "544b050e",
+    "7131114a",
+    "8ec5eb10",
+    "e76cb853"
+   ],
+   "head": "## AGENT-COMMON-SDK-20261208 — 기존 에이전트 공통화 검토 (사용자 요청)"
+  },
+  {
+   "lines": "1530-1536",
+   "chars": 1406,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "## AGENT-SPECIALIZATION-20261208 — 전문 역할 및 DBA 책임 분리 (사용자 요청)"
+  },
+  {
+   "lines": "1537-1545",
+   "chars": 1948,
+   "class": "열린 key",
+   "keys": [
+    "148979f9",
+    "544b050e",
+    "7131114a",
+    "8ec5eb10",
+    "ce4fcf09"
+   ],
+   "head": "## LOCAL-LLM-LIFECYCLE-20261208 — 선택형 Local LLM 및 MODS 표시 (사용자 요청)"
+  },
+  {
+   "lines": "1546-1549",
+   "chars": 760,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### LOCAL-LLM-CAPABILITY-20261208 — MODS 모델별 설치·실행·병행 가능성 (사용자 추가 요청)"
+  },
+  {
+   "lines": "1550-1553",
+   "chars": 551,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### LOCAL-LLM-MODS-COMPACT-20261208 — 사용자 최신 표시 범위 정정"
+  },
+  {
+   "lines": "1554-1557",
+   "chars": 624,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### AGENT-CONTENT-ROLES-20261208 — 콘텐츠 전문 역할 추가 (사용자 요청)"
+  },
+  {
+   "lines": "1558-1564",
+   "chars": 2517,
+   "class": "열린 key",
+   "keys": [
+    "128b0e41",
+    "148979f9",
+    "544b050e",
+    "7131114a",
+    "8ec5eb10"
+   ],
+   "head": "## AGENT-DOMAIN-HOOK-ROUTING-20261208 — 공통 19 + 도메인 15 역할 후보 및 동적 Hook"
+  },
+  {
+   "lines": "1565-1568",
+   "chars": 1177,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### AGENT-HUMAN-DEVELOPMENT-20261208 — 교육·심리·대화 및 자기계발 도메인 후보 추가 (사용자 "
+  },
+  {
+   "lines": "1569-1576",
+   "chars": 2407,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### DOMAIN-ASSET-REUSE-TRANSFER-20261208 — 기존 전 도메인 자산 전수 조사·DB 재사용·선택"
+  },
+  {
+   "lines": "1577-1584",
+   "chars": 2474,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### DOMAIN-DB-PACKAGE-REGISTRY-20261208 — LottoClaude 기존 전문 DB 재사용 및 공"
+  },
+  {
+   "lines": "1585-1590",
+   "chars": 1939,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### RAG-HARVEST-EVENT-PROPAGATION-20261208 — 매일 09시 RAG 회수와 이벤트 기반 선택 "
+  },
+  {
+   "lines": "1591-1595",
+   "chars": 1252,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### MANDATORY-TARGET-KAFKA-EVIDENCE-20261208 — 등록 대상 필수 전파 및 Kafka 도입 "
+  },
+  {
+   "lines": "1596-1601",
+   "chars": 1775,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### RESIDUE-LIFECYCLE-20261208 — Claude CLI 잔재 및 기존 정리 정책 경량화 (사용자 보완)"
+  },
+  {
+   "lines": "1602-1607",
+   "chars": 1888,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### CAPABILITY-LIFECYCLE-COVERAGE-20261208 — 정리 전문 역할 및 전체 생명주기 책임 누락 "
+  },
+  {
+   "lines": "1608-1614",
+   "chars": 3159,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### ENGLISH-INTERNAL-KOREAN-USER-20261208 — Internal English standard "
+  },
+  {
+   "lines": "1615-1618",
+   "chars": 1854,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### ENGLISH-CLI-KOREAN-RESULT-20261208 — Explicit CLI runtime language"
+  },
+  {
+   "lines": "1619-1627",
+   "chars": 976,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### REPORT-FOLLOWUP-20261210-dc39ac8a — 12월 8일 결정 및 12월 10일 재개 보고 독립 확"
+  },
+  {
+   "lines": "1628-1634",
+   "chars": 1599,
+   "class": "종결 key 전부",
+   "keys": [
+    "11c50bb8",
+    "c72fa645"
+   ],
+   "head": "### INDEPENDENT-20261210-a5a47d84 — 2차 보고 독립 소스 판정"
+  },
+  {
+   "lines": "1635-1642",
+   "chars": 967,
+   "class": "열린 key",
+   "keys": [
+    "0ba3b013",
+    "11c50bb8",
+    "83ba34cc",
+    "c72fa645",
+    "ed50aa60",
+    "f9a2bb9b"
+   ],
+   "head": "### INDEPENDENT-20261210-c0e33456 — 3차 보고 차이 판정"
+  },
+  {
+   "lines": "1643-1651",
+   "chars": 1356,
+   "class": "열린 key",
+   "keys": [
+    "0a40dc55",
+    "0ba3b013",
+    "152e78e3",
+    "16f4499c",
+    "2edc2bbd",
+    "52603ca4",
+    "83ba34cc",
+    "c72fa645",
+    "d65df684",
+    "e238dbbd",
+    "ed50aa60",
+    "ed8d2592",
+    "f9a2bb9b"
+   ],
+   "head": "### INDEPENDENT-20261210-f62f50b1 — 4차 보고 차이 판정"
+  },
+  {
+   "lines": "1652-1657",
+   "chars": 969,
+   "class": "종결 key 전부",
+   "keys": [
+    "f9a2bb9b"
+   ],
+   "head": "### INDEPENDENT-20261210-dd66500e — 사용량 제한 변경 독립 소스 확인"
+  },
+  {
+   "lines": "1658-1661",
+   "chars": 834,
+   "class": "종결 key 전부",
+   "keys": [
+    "2edc2bbd",
+    "c72fa645",
+    "f9a2bb9b"
+   ],
+   "head": "### INDEPENDENT-20261210-a3d15c0a — 5차 보고 P0 우선 독립 판정"
+  },
+  {
+   "lines": "1662-1665",
+   "chars": 883,
+   "class": "열린 key",
+   "keys": [
+    "476974b7"
+   ],
+   "head": "### INDEPENDENT-20261210-db-transaction-boundary — 기존 DB migration 검증 "
+  },
+  {
+   "lines": "1666-1669",
+   "chars": 871,
+   "class": "열린 key",
+   "keys": [
+    "476974b7"
+   ],
+   "head": "### R375-DB-MIGRATION-ALL-20261210 — 사용자 전체 DB 범위 확대"
+  },
+  {
+   "lines": "1670-1678",
+   "chars": 1190,
+   "class": "열린 key",
+   "keys": [
+    "0a40dc55",
+    "0ba3b013",
+    "11c50bb8",
+    "54b3547d",
+    "5e8dcebb",
+    "83ba34cc",
+    "d65df684",
+    "e76cb853",
+    "f9a2bb9b"
+   ],
+   "head": "### INDEPENDENT-20261210-claim-ledger — 5차 후보 원문 대조 추가 판정"
+  },
+  {
+   "lines": "1679-1687",
+   "chars": 1346,
+   "class": "열린 key",
+   "keys": [
+    "0a5cc4bd",
+    "0ba3b013",
+    "11c50bb8",
+    "2edc2bbd",
+    "476974b7",
+    "c72fa645",
+    "e76cb853"
+   ],
+   "head": "### INDEPENDENT-20261210-ab16b111 — 6차 보고 회신"
+  },
+  {
+   "lines": "1688-1691",
+   "chars": 558,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### INDEPENDENT-20261211-192cad8e — 6차 보완 수신"
+  },
+  {
+   "lines": "1692-1699",
+   "chars": 924,
+   "class": "종결 key 전부",
+   "keys": [
+    "0a5cc4bd"
+   ],
+   "head": "### CLOSURE-INDIVIDUAL-0a5cc4bd21061431 — 7차 독립 판정"
+  },
+  {
+   "lines": "1700-1703",
+   "chars": 610,
+   "class": "열린 key",
+   "keys": [
+    "215bca86",
+    "21fa54dc",
+    "3be28a56",
+    "45d2e009",
+    "4c547cb3",
+    "6c10e7c9",
+    "72a387af",
+    "83a1c38b",
+    "8e950af5",
+    "d24ba7ec",
+    "ed50aa60"
+   ],
+   "head": "### CLOSURE-POLICY-20261211 — 기존 11개 보고 지시 정리 및 수신 우선"
+  },
+  {
+   "lines": "1704-1707",
+   "chars": 198,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### 정정 — 캡처 정책 변경 철회"
+  },
+  {
+   "lines": "1708-1713",
+   "chars": 604,
+   "class": "항상 유지(종결 key 참조)",
+   "keys": [
+    "215bca86"
+   ],
+   "head": "### CLOSURE-INDIVIDUAL-215bca86a9625021 — 8차 원장 정합화 승인"
+  },
+  {
+   "lines": "1714-1717",
+   "chars": 722,
+   "class": "열린 key",
+   "keys": [
+    "0a40dc55",
+    "0ba3b013",
+    "11c50bb8",
+    "2edc2bbd",
+    "54b3547d",
+    "5e8dcebb",
+    "83ba34cc",
+    "c72fa645",
+    "c7b4fec5",
+    "d65df684",
+    "e76cb853",
+    "ebd8c22f",
+    "f9a2bb9b"
+   ],
+   "head": "### 8차 나머지 독립 판정 — 기존 기준 유지"
+  },
+  {
+   "lines": "1718-1724",
+   "chars": 1058,
+   "class": "종결 key 전부",
+   "keys": [
+    "0a40dc55",
+    "86202371"
+   ],
+   "head": "### CLOSURE-INDIVIDUAL-0a40dc55dba103e6 — 9차 독립 판정"
+  },
+  {
+   "lines": "1725-1728",
+   "chars": 402,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### USER-DECISION-20261211 — 모델별 에이전트 동시 실행 상한 조정"
+  },
+  {
+   "lines": "1729-1731",
+   "chars": 847,
+   "class": "종결 key 전부",
+   "keys": [
+    "c7b4fec5"
+   ],
+   "head": "### AUDIT-20261211 — c7b4fec5af35f57f 독립 보완 판정"
+  },
+  {
+   "lines": "1732-1737",
+   "chars": 327,
+   "class": "종결 key 전부",
+   "keys": [
+    "0a40dc55",
+    "215bca86"
+   ],
+   "head": "### 12-11 13:50 원장 반영·상태줄 복구"
+  },
+  {
+   "lines": "1738-1741",
+   "chars": 130,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### CONNECTIVITY-TEST-20261211 — GitHub 쓰기 연결 확인"
+  },
+  {
+   "lines": "1742-1745",
+   "chars": 621,
+   "class": "종결 key 전부",
+   "keys": [
+    "e76cb853"
+   ],
+   "head": "### INDEPENDENT-20261211-e76cb853 — 11차 개별 보완 판정"
+  },
+  {
+   "lines": "1746-1749",
+   "chars": 495,
+   "class": "종결 key 전부",
+   "keys": [
+    "0ba3b013",
+    "e76cb853"
+   ],
+   "head": "### INDEPENDENT-20261211-0ba3b013 — 11차 개별 보완 판정"
+  },
+  {
+   "lines": "1750-1752",
+   "chars": 517,
+   "class": "종결 key 전부",
+   "keys": [
+    "2edc2bbd"
+   ],
+   "head": "### INDEPENDENT-20261211-2edc2bbd — 11차 개별 보완 판정"
+  },
+  {
+   "lines": "1753-1764",
+   "chars": 1364,
+   "class": "종결 key 전부",
+   "keys": [
+    "0ba3b013",
+    "2edc2bbd",
+    "e76cb853"
+   ],
+   "head": "### 12-11 14:55 검토 3건(2f8b24c0·ac3c8748·824576f2) 대응 — 2b611f05"
+  },
+  {
+   "lines": "1765-1772",
+   "chars": 902,
+   "class": "열린 key",
+   "keys": [
+    "0349bc55",
+    "0c626a65",
+    "0faec58a",
+    "476974b7",
+    "544b050e",
+    "6ca33c6e",
+    "78e49824",
+    "c72fa645",
+    "ce4fcf09",
+    "fc9d6559"
+   ],
+   "head": "### 12-11 기다리는 동안 독립 진행 기록"
+  },
+  {
+   "lines": "1773-1775",
+   "chars": 668,
+   "class": "종결 key 전부",
+   "keys": [
+    "ebd8c22f"
+   ],
+   "head": "### INDEPENDENT-20261211-ebd8c22f — 11차 개별 보완 판정"
+  },
+  {
+   "lines": "1776-1780",
+   "chars": 736,
+   "class": "열린 key",
+   "keys": [
+    "0c626a65"
+   ],
+   "head": "### 12-11 16:10 추가 묶음 2건 (사용자 «맘대로 해» 위임 범위 안 · 승인 게이트·비밀값 검사 유지)"
+  },
+  {
+   "lines": "1781-1787",
+   "chars": 1405,
+   "class": "종결 key 전부",
+   "keys": [
+    "ebd8c22f"
+   ],
+   "head": "### 12-11 17:00 ebd8c22f(631b9bfd) 대응 — a21bb23d"
+  },
+  {
+   "lines": "1788-1796",
+   "chars": 722,
+   "class": "열린 key",
+   "keys": [
+    "0faec58a"
+   ],
+   "head": "### 12-11 17:20 0faec58a 1회 실측 (회귀 미실행 시점 · 읽기 전용 · Win32_Process 전수)"
+  },
+  {
+   "lines": "1797-1809",
+   "chars": 2021,
+   "class": "열린 key",
+   "keys": [
+    "0c626a65",
+    "544b050e",
+    "cfe06603"
+   ],
+   "head": "### 12-11 18:40 병렬 진행 묶음 — 8a72d9ff (조사 2갈래 서브에이전트 병렬 · 구현·검증은 메인)"
+  },
+  {
+   "lines": "1810-1813",
+   "chars": 570,
+   "class": "종결 key 전부",
+   "keys": [
+    "c7b4fec5"
+   ],
+   "head": "### INDEPENDENT-20261212-c7b4 — 11차 재판정"
+  },
+  {
+   "lines": "1814-1817",
+   "chars": 444,
+   "class": "종결 key 전부",
+   "keys": [
+    "2edc2bbd"
+   ],
+   "head": "### INDEPENDENT-20261212-2edc-host — 2edc2bbd 재검토"
+  },
+  {
+   "lines": "1818-1821",
+   "chars": 367,
+   "class": "종결 key 전부",
+   "keys": [
+    "78e49824"
+   ],
+   "head": "### INDEPENDENT-20261212-78e4-cache"
+  },
+  {
+   "lines": "1822-1837",
+   "chars": 1792,
+   "class": "열린 key",
+   "keys": [
+    "0ba3b013",
+    "11c50bb8",
+    "144a24cc",
+    "54b3547d",
+    "5e8dcebb",
+    "83ba34cc",
+    "c72fa645",
+    "d65df684",
+    "e76cb853",
+    "ebd8c22f",
+    "f9a2bb9b"
+   ],
+   "head": "### INDEPENDENT-20261212-BATCH11-EVIDENCE"
+  },
+  {
+   "lines": "1838-1846",
+   "chars": 621,
+   "class": "열린 key",
+   "keys": [
+    "144a24cc",
+    "544b050e",
+    "54b3547d",
+    "78e49824",
+    "83ba34cc",
+    "d65df684"
+   ],
+   "head": "### INDEPENDENT-20261212-EVIDENCE-RECHECK"
+  },
+  {
+   "lines": "1847-1850",
+   "chars": 463,
+   "class": "종결 key 전부",
+   "keys": [
+    "2edc2bbd"
+   ],
+   "head": "### INDEPENDENT-20261212-2edc-final-recheck"
+  },
+  {
+   "lines": "1851-1856",
+   "chars": 478,
+   "class": "종결 key 전부",
+   "keys": [
+    "e76cb853"
+   ],
+   "head": "### INDEPENDENT-20261212-e76c-final"
+  },
+  {
+   "lines": "1857-1862",
+   "chars": 535,
+   "class": "종결 key 전부",
+   "keys": [
+    "54b3547d"
+   ],
+   "head": "### INDEPENDENT-20261212-54b3-final"
+  },
+  {
+   "lines": "1863-1868",
+   "chars": 344,
+   "class": "종결 key 전부",
+   "keys": [
+    "5e8dcebb"
+   ],
+   "head": "### INDEPENDENT-20261212-5e8d-final"
+  },
+  {
+   "lines": "1869-1874",
+   "chars": 324,
+   "class": "종결 key 전부",
+   "keys": [
+    "0ba3b013"
+   ],
+   "head": "### INDEPENDENT-20261212-0ba3-final"
+  },
+  {
+   "lines": "1875-1880",
+   "chars": 315,
+   "class": "종결 key 전부",
+   "keys": [
+    "2edc2bbd"
+   ],
+   "head": "### INDEPENDENT-20261212-2edc-final"
+  },
+  {
+   "lines": "1881-1886",
+   "chars": 281,
+   "class": "종결 key 전부",
+   "keys": [
+    "544b050e"
+   ],
+   "head": "### INDEPENDENT-20261212-544b-final"
+  },
+  {
+   "lines": "1887-1892",
+   "chars": 265,
+   "class": "종결 key 전부",
+   "keys": [
+    "83ba34cc"
+   ],
+   "head": "### INDEPENDENT-20261212-83ba-final"
+  },
+  {
+   "lines": "1893-1898",
+   "chars": 311,
+   "class": "열린 key",
+   "keys": [
+    "d65df684"
+   ],
+   "head": "### INDEPENDENT-20261212-d65d-final"
+  },
+  {
+   "lines": "1899-1904",
+   "chars": 193,
+   "class": "종결 key 전부",
+   "keys": [
+    "c7b4fec5"
+   ],
+   "head": "### INDEPENDENT-20261212-c7b4-final"
+  },
+  {
+   "lines": "1905-1910",
+   "chars": 223,
+   "class": "종결 key 전부",
+   "keys": [
+    "78e49824"
+   ],
+   "head": "### INDEPENDENT-20261212-78e4-final"
+  },
+  {
+   "lines": "1911-1916",
+   "chars": 206,
+   "class": "종결 key 전부",
+   "keys": [
+    "c72fa645"
+   ],
+   "head": "### INDEPENDENT-20261212-c72f-final"
+  },
+  {
+   "lines": "1917-1922",
+   "chars": 237,
+   "class": "종결 key 전부",
+   "keys": [
+    "144a24cc"
+   ],
+   "head": "### INDEPENDENT-20261212-144a-final"
+  },
+  {
+   "lines": "1923-1928",
+   "chars": 244,
+   "class": "종결 key 전부",
+   "keys": [
+    "f9a2bb9b"
+   ],
+   "head": "### INDEPENDENT-20261212-f9a2-final"
+  },
+  {
+   "lines": "1929-1934",
+   "chars": 239,
+   "class": "종결 key 전부",
+   "keys": [
+    "11c50bb8"
+   ],
+   "head": "### INDEPENDENT-20261212-11c5-final"
+  },
+  {
+   "lines": "1935-1940",
+   "chars": 236,
+   "class": "종결 key 전부",
+   "keys": [
+    "ebd8c22f"
+   ],
+   "head": "### INDEPENDENT-20261212-ebd8-final"
+  },
+  {
+   "lines": "1941-1946",
+   "chars": 236,
+   "class": "종결 key 전부",
+   "keys": [
+    "ebd8c22f"
+   ],
+   "head": "### INDEPENDENT-20261212-ebd8-final"
+  },
+  {
+   "lines": "1947-1955",
+   "chars": 1346,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "### R375-P0-PROMPT-STALL-20261212 — 사용자 입력·전파·개발 정체 보완 지시"
+  },
+  {
+   "lines": "1956-1966",
+   "chars": 1010,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "### POST-R375-ROADMAP-20261212 — 후속 개발 영구 지시"
+  },
+  {
+   "lines": "1967-1970",
+   "chars": 594,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### CONNECTIVITY-PROBE-20261212 — 사용자 요청 원격 PC 수신 확인 (개발 범위 아님)"
+  },
+  {
+   "lines": "1971-1974",
+   "chars": 375,
+   "class": "종결 key 전부",
+   "keys": [
+    "544b050e"
+   ],
+   "head": "### INDEPENDENT-20261213-544b-metrics"
+  },
+  {
+   "lines": "1975-1982",
+   "chars": 838,
+   "class": "열린 key",
+   "keys": [
+    "476974b7",
+    "5b3bc151",
+    "6ca33c6e",
+    "d65df684"
+   ],
+   "head": "### INDEPENDENT-20261213-remaining-evidence"
+  },
+  {
+   "lines": "1983-1986",
+   "chars": 392,
+   "class": "종결 key 전부",
+   "keys": [
+    "0349bc55"
+   ],
+   "head": "### INDEPENDENT-20261213-0349-final"
+  },
+  {
+   "lines": "1987-1990",
+   "chars": 331,
+   "class": "열린 key",
+   "keys": [
+    "d65df684"
+   ],
+   "head": "### INDEPENDENT-20261213-d65d-recheck"
+  },
+  {
+   "lines": "1991-2000",
+   "chars": 983,
+   "class": "열린 key",
+   "keys": [
+    "02e1b556",
+    "476974b7",
+    "4f1cfd1e",
+    "544b050e",
+    "6ca33c6e",
+    "dfa14fe6"
+   ],
+   "head": "### INDEPENDENT-20261213-evidence-recheck-B"
+  },
+  {
+   "lines": "2001-2016",
+   "chars": 1576,
+   "class": "열린 key",
+   "keys": [
+    "0349bc55",
+    "0c626a65",
+    "0faec58a",
+    "144a24cc",
+    "5b3bc151",
+    "6f0ad2d3",
+    "8f39808f",
+    "a3137f0e",
+    "a56dc4a2",
+    "b21c6162",
+    "cfe06603",
+    "e48a2308",
+    "ed50aa60"
+   ],
+   "head": "### INDEPENDENT-20261213-remaining-12-triage"
+  },
+  {
+   "lines": "2017-2024",
+   "chars": 855,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### P0-CLI-RECOVERY-20261213 — 사용자 승인: 반복 CLI 종료 및 독립 자동 복구 보완"
+  },
+  {
+   "lines": "2025-2042",
+   "chars": 1623,
+   "class": "열린 key",
+   "keys": [
+    "02e1b556",
+    "0349bc55",
+    "128b0e41",
+    "476974b7",
+    "4f1cfd1e",
+    "544b050e",
+    "6ca33c6e",
+    "996f622c",
+    "a3137f0e",
+    "d65df684",
+    "dfa14fe6",
+    "e8f4c5da"
+   ],
+   "head": "### INDEPENDENT-20261213-BATCH13-REMOTE-TRIAGE"
+  },
+  {
+   "lines": "2043-2058",
+   "chars": 2636,
+   "class": "종결 key 전부",
+   "keys": [
+    "544b050e",
+    "6ca33c6e",
+    "b21c6162"
+   ],
+   "head": "### INDEPENDENT-20261213-STRUCTURED-CLOSURE"
+  },
+  {
+   "lines": "2059-2064",
+   "chars": 750,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### INDEPENDENT-20261213-PARALLEL-CLOSURE"
+  },
+  {
+   "lines": "2065-2068",
+   "chars": 410,
+   "class": "종결 key 전부",
+   "keys": [
+    "0349bc55"
+   ],
+   "head": "### INDEPENDENT-20261214-0349"
+  },
+  {
+   "lines": "2069-2076",
+   "chars": 1244,
+   "class": "종결 key 전부",
+   "keys": [
+    "0349bc55"
+   ],
+   "head": "### INDEPENDENT-20261214-FIVE-0349"
+  },
+  {
+   "lines": "2077-2085",
+   "chars": 1369,
+   "class": "종결 key 전부",
+   "keys": [
+    "b21c6162",
+    "f9a2bb9b"
+   ],
+   "head": "### INDEPENDENT-20261214-FIVE-REMAINING"
+  },
+  {
+   "lines": "2086-2089",
+   "chars": 881,
+   "class": "열린 key",
+   "keys": [
+    "52603ca4"
+   ],
+   "head": "### INDEPENDENT-20261214-5260-DECISION-COUNTEREXAMPLE"
+  },
+  {
+   "lines": "2090-2095",
+   "chars": 795,
+   "class": "열린 key",
+   "keys": [
+    "0a40dc55",
+    "0faec58a",
+    "476974b7",
+    "83ba34cc",
+    "ce4fcf09",
+    "cfe06603",
+    "d65df684",
+    "fc9d6559"
+   ],
+   "head": "### INDEPENDENT-20261214-961df603-EVIDENCE"
+  },
+  {
+   "lines": "2096-2114",
+   "chars": 2800,
+   "class": "열린 key",
+   "keys": [
+    "52603ca4",
+    "b21c6162",
+    "ce4fcf09",
+    "cfe06603",
+    "f9a2bb9b"
+   ],
+   "head": "### INDEPENDENT-20261214-NINE-1fd40a51"
+  },
+  {
+   "lines": "2115-2118",
+   "chars": 412,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### INDEPENDENT-20261214-063dbb62-followup"
+  },
+  {
+   "lines": "2119-2132",
+   "chars": 1165,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### INDEPENDENT-20261214-8701ada5"
+  },
+  {
+   "lines": "2133-2143",
+   "chars": 841,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### INDEPENDENT-20261214-42bff423"
+  },
+  {
+   "lines": "2144-2151",
+   "chars": 831,
+   "class": "열린 key",
+   "keys": [
+    "52603ca4",
+    "b21c6162"
+   ],
+   "head": "### INDEPENDENT-20261214-42bff423-final"
+  },
+  {
+   "lines": "2152-2160",
+   "chars": 1186,
+   "class": "열린 key",
+   "keys": [
+    "52603ca4"
+   ],
+   "head": "### INDEPENDENT-20261214-72fb626b"
+  },
+  {
+   "lines": "2161-2169",
+   "chars": 1069,
+   "class": "열린 key",
+   "keys": [
+    "02e1b556",
+    "1521b7a7",
+    "a56dc4a2"
+   ],
+   "head": "## INDEPENDENT-20261214-b0c80a07 — 증거 게시 중간 판정"
+  },
+  {
+   "lines": "2170-2185",
+   "chars": 2334,
+   "class": "열린 key",
+   "keys": [
+    "02e1b556",
+    "1521b7a7",
+    "a56dc4a2",
+    "cfe06603"
+   ],
+   "head": "### INDEPENDENT-20261214-12-RANGE"
+  },
+  {
+   "lines": "2186-2190",
+   "chars": 437,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### INDEPENDENT-20261214-4d69d22c"
+  },
+  {
+   "lines": "2191-2207",
+   "chars": 2116,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "### INDEPENDENT-20261214-8a201880-13"
+  },
+  {
+   "lines": "2208-2218",
+   "chars": 1012,
+   "class": "열린 key",
+   "keys": [
+    "476974b7"
+   ],
+   "head": "### INDEPENDENT-20261214-f2013d24"
+  },
+  {
+   "lines": "2219-2227",
+   "chars": 1024,
+   "class": "열린 key",
+   "keys": [
+    "476974b7",
+    "cfe06603"
+   ],
+   "head": "### INDEPENDENT-20261214-cd4f5323"
+  },
+  {
+   "lines": "2228-2234",
+   "chars": 755,
+   "class": "열린 key",
+   "keys": [
+    "02e1b556"
+   ],
+   "head": "### USER-DECISION 2026-12-14 — 02e1b556326e7d94 네트워크단절모의 재개"
+  },
+  {
+   "lines": "2235-2260",
+   "chars": 1729,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### INDEPENDENT-20261214-M02-5e431797 — 사례별 독립 중간 판정"
+  },
+  {
+   "lines": "2261-2267",
+   "chars": 1105,
+   "class": "열린 key",
+   "keys": [
+    "148979f9",
+    "3fec6744",
+    "d65df684",
+    "e48a2308",
+    "e8f4c5da"
+   ],
+   "head": "### USER-DECISION 2026-12-14 — 기존 합의 요구사항 누락 전수 감사 및 90차 관제 실행 연결"
+  },
+  {
+   "lines": "2268-2270",
+   "chars": 585,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### USER-DECISION 2026-12-14 — 웹 관제 제품 수준 UI/UX 개선"
+  },
+  {
+   "lines": "2271-2273",
+   "chars": 363,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### USER-DECISION 2026-12-14 — 디자인 시안 기준 실제 화면 개선 재확인"
+  },
+  {
+   "lines": "2274-2281",
+   "chars": 916,
+   "class": "열린 key",
+   "keys": [
+    "476974b7",
+    "ce4fcf09",
+    "cfe06603"
+   ],
+   "head": "### INDEPENDENT-20261214-db3a2099-A — 우선 종결 판정"
+  },
+  {
+   "lines": "2282-2292",
+   "chars": 2144,
+   "class": "열린 key",
+   "keys": [
+    "02e1b556",
+    "791cb106",
+    "87855695",
+    "df8554c9"
+   ],
+   "head": "### INDEPENDENT-20261214-db3a2099-B — 잔여 7범위 실제 구현 판정"
+  },
+  {
+   "lines": "2293-2299",
+   "chars": 568,
+   "class": "종결 key 전부",
+   "keys": [
+    "cfe06603"
+   ],
+   "head": "### INDEPENDENT-20261214-cfe06603-final"
+  },
+  {
+   "lines": "2300-2307",
+   "chars": 802,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### INDEPENDENT-20261214-cf28044-R824 — Q01 회귀 계층화 부분 인정"
+  },
+  {
+   "lines": "2308-2318",
+   "chars": 1154,
+   "class": "열린 key",
+   "keys": [
+    "02e1b556",
+    "791cb106"
+   ],
+   "head": "## INDEPENDENT-20261214-d99ddb8c — 791c·02e1 재판정"
+  },
+  {
+   "lines": "2319-2339",
+   "chars": 3555,
+   "class": "열린 key",
+   "keys": [
+    "0c626a65",
+    "1521b7a7",
+    "4c547cb3",
+    "7131114a",
+    "7d59cb7b",
+    "80c952b2",
+    "87855695",
+    "8d8435a2",
+    "8df4da0f",
+    "8ec5eb10",
+    "996f622c",
+    "a60ef0ea",
+    "ac9d67bc",
+    "ce4fcf09",
+    "df8554c9",
+    "fb767756",
+    "fc9d6559"
+   ],
+   "head": "### INDEPENDENT-20261214-AUTODEV-REUSE-TRIAGE — Claude 정정 수신 및 기존 증거 재"
+  },
+  {
+   "lines": "2340-2350",
+   "chars": 1979,
+   "class": "열린 key",
+   "keys": [
+    "02e1b556",
+    "476974b7",
+    "5b3bc151",
+    "791cb106",
+    "fc9d6559"
+   ],
+   "head": "### INDEPENDENT-20261214-4e671df9 — 신규 4커밋/31파일 제출 부분 판정"
+  },
+  {
+   "lines": "2351-2358",
+   "chars": 1485,
+   "class": "열린 key",
+   "keys": [
+    "476974b7"
+   ],
+   "head": "### INDEPENDENT-20261214-af3ba018-VCS — 형상관리 용량 검사 신규 제출 부분 판정"
+  },
+  {
+   "lines": "2359-2362",
+   "chars": 799,
+   "class": "열린 key",
+   "keys": [
+    "476974b7"
+   ],
+   "head": "### INDEPENDENT-20261214-6d0af45a-DEFENDER — R824 Defender 범위 보완 재판정"
+  },
+  {
+   "lines": "2363-2372",
+   "chars": 1830,
+   "class": "열린 key",
+   "keys": [
+    "0faec58a",
+    "476974b7"
+   ],
+   "head": "### INDEPENDENT-20261214-70c4b266-RECHECK — a2072467·70c4b266 재판정"
+  },
+  {
+   "lines": "2373-2380",
+   "chars": 1429,
+   "class": "열린 key",
+   "keys": [
+    "02e1b556"
+   ],
+   "head": "### INDEPENDENT-20261215-194e4ce0 — 8397fe4c 잔여 재판정"
+  },
+  {
+   "lines": "2381-2388",
+   "chars": 929,
+   "class": "열린 key",
+   "keys": [
+    "02e1b556",
+    "0faec58a",
+    "476974b7"
+   ],
+   "head": "### USER-PRIORITY-R375-CLOSURE-20261215 — 사용자 지시: 기존 잔여 종결 최우선"
+  },
+  {
+   "lines": "2389-2402",
+   "chars": 2403,
+   "class": "열린 key",
+   "keys": [
+    "02e1b556",
+    "476974b7",
+    "52603ca4",
+    "d65df684",
+    "dfa14fe6"
+   ],
+   "head": "### INDEPENDENT-20261215-0f0b7422-CLOSURE"
+  },
+  {
+   "lines": "2403-2407",
+   "chars": 1074,
+   "class": "열린 key",
+   "keys": [
+    "52603ca4",
+    "dfa14fe6"
+   ],
+   "head": "### INDEPENDENT-20261215-dafedea4-5260"
+  },
+  {
+   "lines": "2408-2415",
+   "chars": 1186,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "### INDEPENDENT-20261215-9e24dd23-SML"
+  },
+  {
+   "lines": "2416-2428",
+   "chars": 2961,
+   "class": "열린 key",
+   "keys": [
+    "6c231a9e",
+    "7131114a",
+    "7ae27bbd",
+    "87855695",
+    "b30b3fbf",
+    "e48a2308",
+    "e94a469f",
+    "ed50aa60"
+   ],
+   "head": "### INDEPENDENT-20261215-6af32b9d-EXTERNAL7 — 외부 차단 종결 요청 7건 개별 판정 및 즉"
+  },
+  {
+   "lines": "2429-2441",
+   "chars": 3699,
+   "class": "열린 key",
+   "keys": [
+    "128b0e41",
+    "5b3bc151",
+    "7131114a",
+    "7ae27bbd"
+   ],
+   "head": "### INDEPENDENT-20261215-508b6a8d-CRITERIA — 세부 기준 독립 인정 및 즉시 원장 반영"
+  },
+  {
+   "lines": "2442-2450",
+   "chars": 1902,
+   "class": "열린 key",
+   "keys": [
+    "128b0e41",
+    "1521b7a7",
+    "d65df684"
+   ],
+   "head": "### INDEPENDENT-20261215-STOP-REENTRY-1451 — 회귀 중 독립 개발 재정체: 기존 1521b7"
+  },
+  {
+   "lines": "2451-2459",
+   "chars": 1846,
+   "class": "열린 key",
+   "keys": [
+    "128b0e41",
+    "ce4fcf09",
+    "d65df684",
+    "ebd8c22f"
+   ],
+   "head": "### INDEPENDENT-20261215-GATE-DEVELOPMENT-RESERVE — 회귀 자원 과점유 기술 판정 (기"
+  },
+  {
+   "lines": "2460-2478",
+   "chars": 5001,
+   "class": "열린 key",
+   "keys": [
+    "02e1b556",
+    "0c626a65",
+    "0faec58a",
+    "128b0e41",
+    "144a24cc",
+    "148979f9",
+    "476974b7",
+    "52603ca4",
+    "5b3bc151",
+    "6c231a9e",
+    "6f0ad2d3",
+    "791cb106",
+    "80c952b2",
+    "996f622c",
+    "a3137f0e",
+    "b30b3fbf",
+    "ce4fcf09",
+    "e48a2308",
+    "e94a469f",
+    "ed50aa60",
+    "fb767756"
+   ],
+   "head": "### INDEPENDENT-20261215-1601-REMAINING-TRIAGE — 사용자 16:01 판정 요청, 기존 증"
+  },
+  {
+   "lines": "2479-2485",
+   "chars": 597,
+   "class": "항상 유지(종결 key 참조)",
+   "keys": [
+    "e8f4c5da"
+   ],
+   "head": "### USER-DECISION 2026-12-15 — e8f4 상태줄 신규 기본 띠 범위 제외"
+  },
+  {
+   "lines": "2486-2497",
+   "chars": 3514,
+   "class": "열린 key",
+   "keys": [
+    "128b0e41",
+    "ce4fcf09",
+    "d65df684"
+   ],
+   "head": "### INDEPENDENT-20261215-PREFLIGHT-CONSUMER-CONTRACT — 게이트 A 6실패 재발 방지"
+  },
+  {
+   "lines": "2498-2505",
+   "chars": 868,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### USER-SOURCE-FIRST-20261215 — 사용자 상시 지시: GitHub 소스·검증 증거 선행"
+  },
+  {
+   "lines": "2506-2515",
+   "chars": 2350,
+   "class": "열린 key",
+   "keys": [
+    "128b0e41",
+    "ce4fcf09",
+    "d65df684"
+   ],
+   "head": "### USER-URGENT-20261215-1830-DEV-IDLE — 사용자 긴급 P0: 회귀 대기 중 독립 개발 정체 즉"
+  },
+  {
+   "lines": "2516-2522",
+   "chars": 1809,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### USER-URGENT-20261215-PUSH-INTENT-CONTEXT — P0 일반 push 사용자 지시 문맥 및 "
+  },
+  {
+   "lines": "2523-2528",
+   "chars": 996,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### USER-URGENT-20261215-AUTO-MODE-BLOCKED — P0 운영 정체: 권한 검사 차단 시 반복 금"
+  },
+  {
+   "lines": "2529-2536",
+   "chars": 1023,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "### USER-URGENT-20261215-PUBLISH-BEFORE-DOTNET — 최우선 긴급 운영 지시: .NET 작업"
+  },
+  {
+   "lines": "2537-2540",
+   "chars": 385,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### USER-FREEZE-20261215-PUBLISH-ONLY — 해제됨 (사용자 최신 직접 결정, 2026-12-15)"
+  },
+  {
+   "lines": "2541-2548",
+   "chars": 1400,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "### USER-FREEZE-20261215-PUSH-ROOT-CAUSE-READONLY — 정상 push 장애 진단 이력 ("
+  },
+  {
+   "lines": "2549-2556",
+   "chars": 1461,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### USER-DIRECT-ACTION-20261215-EXISTING-AUTHORIZATION — 사용자 직접 지시 이행 "
+  },
+  {
+   "lines": "2557-2565",
+   "chars": 944,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### USER-PRIORITY-20261215-백금루비 — 현재 세션 사용자 요청 우선 처리"
+  },
+  {
+   "lines": "2566-2575",
+   "chars": 2258,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### USER-URGENT-20261215-GATE-C-7200 — 사용자 긴급 결정: 회귀 게이트 제한 2시간 및 C 묶음"
+  },
+  {
+   "lines": "2576-2583",
+   "chars": 1607,
+   "class": "종결 key 전부",
+   "keys": [
+    "148979f9"
+   ],
+   "head": "### INDEPENDENT-20261215-148979f9-FINAL"
+  },
+  {
+   "lines": "2584-2587",
+   "chars": 645,
+   "class": "항상 유지(종결 key 참조)",
+   "keys": [
+    "148979f9"
+   ],
+   "head": "### USER-CLOSURE-20261215-148979f9 — 사용자 직접 지시: 기존 승인 종결 우선"
+  },
+  {
+   "lines": "2588-2596",
+   "chars": 2109,
+   "class": "열린 key",
+   "keys": [
+    "0c626a65",
+    "0faec58a",
+    "128b0e41",
+    "144a24cc",
+    "148979f9",
+    "52603ca4",
+    "6c231a9e",
+    "6f0ad2d3",
+    "791cb106",
+    "7ae27bbd",
+    "8f39808f",
+    "996f622c",
+    "a3137f0e",
+    "b30b3fbf",
+    "d65df684",
+    "e48a2308",
+    "e8f4c5da",
+    "e94a469f",
+    "ed50aa60"
+   ],
+   "head": "### USER-CLOSURE-20261215-REMAINING-37 — 사용자 직접 지시: 기존 잔여 항목 신속 종결 및 속"
+  },
+  {
+   "lines": "2597-2614",
+   "chars": 6592,
+   "class": "열린 key",
+   "keys": [
+    "128b0e41",
+    "a60ef0ea",
+    "ce4fcf09",
+    "d65df684"
+   ],
+   "head": "### USER-URGENT-20261215-R824-REAL-SEVEN-STAGES — 사용자 긴급 지시 P0: 7계층 실제"
+  },
+  {
+   "lines": "2615-2622",
+   "chars": 1674,
+   "class": "종결 key 전부",
+   "keys": [
+    "128b0e41"
+   ],
+   "head": "### INDEPENDENT-20261215-128B-MEASURE-CLOSURE — 정체 개선 실측 기존 key 종결 판정"
+  },
+  {
+   "lines": "2623-2630",
+   "chars": 1285,
+   "class": "종결 key 전부",
+   "keys": [
+    "144a24cc"
+   ],
+   "head": "### INDEPENDENT-20261215-144A-RESTORE-CLOSURE — 복원 12건 원문·SHA·시험 트리 대조"
+  },
+  {
+   "lines": "2631-2667",
+   "chars": 6116,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [
+    "128b0e41",
+    "144a24cc"
+   ],
+   "head": "### USER-URGENT-20261215-R824-SEVEN-STAGES-VERIFIED-REUSE — 사용자 긴급 추가 "
+  },
+  {
+   "lines": "2668-2674",
+   "chars": 1677,
+   "class": "종결 key 전부",
+   "keys": [
+    "e8f4c5da"
+   ],
+   "head": "### INDEPENDENT-20261215-E8F4-INVENTORY-CLOSURE — 기존 상태줄 표시 전수 분석 마지막 "
+  },
+  {
+   "lines": "2675-2685",
+   "chars": 3352,
+   "class": "열린 key",
+   "keys": [
+    "128b0e41",
+    "1521b7a7",
+    "d65df684"
+   ],
+   "head": "### USER-URGENT-20261215-STOP-REENTRY-G-DOC-LOOP — P0 운영 정체 재발: 반복 안내 "
+  },
+  {
+   "lines": "2686-2694",
+   "chars": 2630,
+   "class": "열린 key",
+   "keys": [
+    "0faec58a",
+    "52603ca4",
+    "6f0ad2d3",
+    "7ae27bbd",
+    "8f39808f",
+    "996f622c",
+    "a3137f0e",
+    "d65df684",
+    "e8f4c5da"
+   ],
+   "head": "### USER-20261215-R375-FAST-CLOSURE-4-OF-9 — 사용자 별도 지시 A: 우선 종결 4건 즉시 "
+  },
+  {
+   "lines": "2695-2705",
+   "chars": 1749,
+   "class": "열린 key",
+   "keys": [
+    "7ae27bbd",
+    "8f39808f",
+    "996f622c",
+    "a3137f0e",
+    "d65df684"
+   ],
+   "head": "### USER-20261215-R375-SHORT-CLOSURE-9 — 사용자 별도 지시 B: S급 전체 9건 빠른 종결"
+  },
+  {
+   "lines": "2706-2711",
+   "chars": 822,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "### USER-PRIORITY-20261215-백금루비 — 긴급 재발 증거 확인"
+  },
+  {
+   "lines": "2712-2715",
+   "chars": 522,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "#### 75차 명시 대상 규칙 — 추가 관측 근거 (기존 백금루비 긴급 재발 조사에 연결)"
+  },
+  {
+   "lines": "2716-2719",
+   "chars": 489,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "#### 22:22 PreToolUse 실제 차단 증거 — 기존 백금루비 P0 조사 증거 보강"
+  },
+  {
+   "lines": "2720-2723",
+   "chars": 355,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "#### 백금루비 기존 사용자 요구 명확화 — 2026-12-15"
+  },
+  {
+   "lines": "2724-2727",
+   "chars": 488,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "#### 기존 백금루비 P0 — 사용자 직접 지시 전체의 요구 범위 확정"
+  },
+  {
+   "lines": "2728-2731",
+   "chars": 371,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "#### 기존 백금루비 P0 요구 정정 — 동적 자연어 의미 해석"
+  },
+  {
+   "lines": "2732-2735",
+   "chars": 518,
+   "class": "UNKNOWN(key 없음)",
+   "keys": [],
+   "head": "#### 기존 P0 추가 보완 — 기존 동적 처리 보존 및 범용 업무 범위"
+  },
+  {
+   "lines": "2736-2739",
+   "chars": 258,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "#### 긴급 사용자 직접 운영 지시 — 기존 검증 완료 커밋 게시 우선"
+  },
+  {
+   "lines": "2740-2743",
+   "chars": 364,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "#### 긴급 사용자 직접 승인 — 화면의 기존 수정안 반영"
+  },
+  {
+   "lines": "2744-2752",
+   "chars": 1455,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "### 긴급 동적 처리 핵심영역 우선 검증 — 40개 후보 (사용자 2026-12-15 직접 지시)"
+  },
+  {
+   "lines": "2753-2756",
+   "chars": 678,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "#### 긴급 독립 검증 증거 요청 — 기존 Stop 재진입 시험 중복 제거 종결"
+  },
+  {
+   "lines": "2757-2763",
+   "chars": 860,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "#### 긴급 우선순위 갱신 — R375 잔여 30건 빠른 종결 (기존 A/B 지시 통합)"
+  },
+  {
+   "lines": "2764-2767",
+   "chars": 233,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "#### 사용자 최신 운영 정정 — 지시서의 토큰 기반 개발 보류 제거"
+  },
+  {
+   "lines": "2768-2771",
+   "chars": 484,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "#### 긴급 R824 기존 실측 원본 제출 — cb49b78b 3001 PASS"
+  },
+  {
+   "lines": "2772-2775",
+   "chars": 878,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "#### 긴급 R824 기존 7계층 실행·재사용 지시 재활성화 — 5fb778fa 실측 후속"
+  },
+  {
+   "lines": "2776-2780",
+   "chars": 1041,
+   "class": "열린 key",
+   "keys": [
+    "02e1b556",
+    "1521b7a7",
+    "52603ca4",
+    "7ae27bbd",
+    "d65df684"
+   ],
+   "head": "#### 긴급 독립 판정 — Stop 중복 시험 제거 종결 및 B 잔여 검증"
+  },
+  {
+   "lines": "2781-2789",
+   "chars": 859,
+   "class": "열린 key",
+   "keys": [
+    "476974b7",
+    "6c231a9e",
+    "a3137f0e",
+    "e94a469f"
+   ],
+   "head": "#### 긴급 우선순위 — 기존 C 경량 검증 4건 개별 종결"
+  },
+  {
+   "lines": "2790-2800",
+   "chars": 960,
+   "class": "열린 key",
+   "keys": [
+    "0c626a65",
+    "0faec58a",
+    "6f0ad2d3",
+    "8f39808f",
+    "996f622c",
+    "a56dc4a2"
+   ],
+   "head": "#### 긴급 완료 기준 확정 — 기존 R375 미선언 6 key"
+  },
+  {
+   "lines": "2801-2813",
+   "chars": 1136,
+   "class": "열린 key",
+   "keys": [
+    "1521b7a7",
+    "3fec6744",
+    "7d59cb7b",
+    "87855695",
+    "a60ef0ea",
+    "ce4fcf09",
+    "df8554c9",
+    "fb767756"
+   ],
+   "head": "#### 후속 개발·보완 우선검토 8건 — 기존 긴급 작업 종료 후 자동 착수"
+  },
+  {
+   "lines": "2814-2817",
+   "chars": 480,
+   "class": "열린 key",
+   "keys": [
+    "476974b7"
+   ],
+   "head": "#### 긴급 독립 판정 보완 — 476974b7 종결 보류"
+  },
+  {
+   "lines": "2818-2824",
+   "chars": 1299,
+   "class": "열린 key",
+   "keys": [
+    "476974b7",
+    "6c231a9e",
+    "a3137f0e",
+    "e94a469f"
+   ],
+   "head": "#### 긴급 C 4건 구체 후속 판정 — 33f7b557/bf61b8a0"
+  },
+  {
+   "lines": "2825-2828",
+   "chars": 522,
+   "class": "열린 key",
+   "keys": [
+    "0c626a65",
+    "0faec58a",
+    "6f0ad2d3",
+    "8f39808f",
+    "996f622c",
+    "a56dc4a2"
+   ],
+   "head": "#### 긴급 기준 선언 후 증거 소비·종결 — 33293462 후속"
+  },
+  {
+   "lines": "2829-2833",
+   "chars": 1280,
+   "class": "열린 key",
+   "keys": [
+    "02e1b556"
+   ],
+   "head": "#### 긴급 자연발생 야간 정지 증거 확인 — 기존 P0-CLI-RECOVERY (02e1b556 기존 key)"
+  },
+  {
+   "lines": "2834-2837",
+   "chars": 491,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "#### R824 긴급 실행 우선순위 재확인 — 2026-12-16 사용자 직접 지시"
+  },
+  {
+   "lines": "2838-2841",
+   "chars": 838,
+   "class": "열린 key",
+   "keys": [
+    "02e1b556",
+    "1521b7a7"
+   ],
+   "head": "#### 긴급 야간 Stop 정체 재현·최소 보완 — 기존 02e1b556 / 1521b7a7 범위"
+  },
+  {
+   "lines": "2842-2845",
+   "chars": 729,
+   "class": "열린 key",
+   "keys": [
+    "476974b7",
+    "6c231a9e",
+    "a3137f0e",
+    "e94a469f"
+   ],
+   "head": "#### 긴급 종결 후보 4건 실행 증거 요청 — 기존 f1cc71ef 후속"
+  },
+  {
+   "lines": "2846-2856",
+   "chars": 1599,
+   "class": "열린 key",
+   "keys": [
+    "0c626a65",
+    "0faec58a",
+    "6f0ad2d3",
+    "8f39808f",
+    "996f622c",
+    "a56dc4a2"
+   ],
+   "head": "#### 긴급 6개 기준 확정 항목 독립 증거 검토 — 기존 12e68e1f / be229a37 후속"
+  },
+  {
+   "lines": "2857-2867",
+   "chars": 2356,
+   "class": "열린 key",
+   "keys": [
+    "0c626a65",
+    "0faec58a",
+    "6f0ad2d3",
+    "8f39808f",
+    "996f622c",
+    "a56dc4a2"
+   ],
+   "head": "#### 46d2b9f6 후속 — 공식 원문 대조 기반 6건 종결 지원"
+  },
+  {
+   "lines": "2868-2871",
+   "chars": 756,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "#### R824 사용자 직접 긴급 실행 — 1·2·3단계 지금 착수 (기존 db44e461 / 7ae0c284 / a2ce3"
+  },
+  {
+   "lines": "2872-2877",
+   "chars": 1245,
+   "class": "열린 key",
+   "keys": [
+    "0faec58a",
+    "476974b7",
+    "6f0ad2d3"
+   ],
+   "head": "#### 09:23 제출 증거 독립 검토 — e35efa54 / 기존 종결 후보 후속"
+  },
+  {
+   "lines": "2878-2881",
+   "chars": 983,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "#### 사용자 직접 요청 — 다중 CLI 자동 전환 설계 예약 (구현 보류)"
+  },
+  {
+   "lines": "2882-2890",
+   "chars": 1839,
+   "class": "열린 key",
+   "keys": [
+    "02e1b556",
+    "1521b7a7",
+    "3fec6744",
+    "87855695",
+    "a60ef0ea",
+    "fb767756"
+   ],
+   "head": "### 사용자 긴급 보완 — 14개 기술 중 기존 종결 계약에 직접 기여하는 부분만 우선 (2026-12-16)"
+  },
+  {
+   "lines": "2891-2894",
+   "chars": 617,
+   "class": "열린 key",
+   "keys": [
+    "02e1b556"
+   ],
+   "head": "#### 긴급 종결 처리 — 492c99a6 / 64353155 제출 증거"
+  },
+  {
+   "lines": "2895-2898",
+   "chars": 1029,
+   "class": "열린 key",
+   "keys": [
+    "02e1b556"
+   ],
+   "head": "#### 독립 증거 판정 — 02e1b556 DB 격리 (64353155 / 492c99a6)"
+  },
+  {
+   "lines": "2899-2908",
+   "chars": 2975,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "#### 2026-12-17 08:00 Claude 복귀 긴급 인수인계 — 기존 R375/R824 및 Codex 작업서 §10"
+  },
+  {
+   "lines": "2909-2912",
+   "chars": 835,
+   "class": "열린 key",
+   "keys": [
+    "02e1b556"
+   ],
+   "head": "#### 2026-12-17 사용자 직접 요청 — 인수 후 판정 대기 4건 증거 대조 및 종결 우선"
+  },
+  {
+   "lines": "2913-2916",
+   "chars": 949,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "#### 사용자 긴급 지시 2026-12-17 — R375 잔여 종결 및 R824 7계층 병행"
+  },
+  {
+   "lines": "2917-2920",
+   "chars": 544,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "#### USER-URGENT-DYNAMIC-FALLBACK-20261217 — 수단 실패 시 목적 중심 대체 경로"
+  },
+  {
+   "lines": "2921-2929",
+   "chars": 1815,
+   "class": "열린 key",
+   "keys": [
+    "02e1b556",
+    "0faec58a",
+    "476974b7",
+    "996f622c"
+   ],
+   "head": "#### 2026-12-17 d047d010 제출 4건 개별 독립 증거 판정"
+  },
+  {
+   "lines": "2930-2933",
+   "chars": 783,
+   "class": "열린 key",
+   "keys": [
+    "02e1b556",
+    "0faec58a",
+    "476974b7",
+    "996f622c"
+   ],
+   "head": "#### b05b20b1 재판정 — 격리 예산 증거 인정"
+  },
+  {
+   "lines": "2934-2937",
+   "chars": 734,
+   "class": "열린 key",
+   "keys": [
+    "02e1b556",
+    "0faec58a",
+    "476974b7",
+    "996f622c"
+   ],
+   "head": "#### USER-URGENT-20261217-RECHECK-CLOSE — 사용자 직접 긴급 보완·재제출 요청"
+  },
+  {
+   "lines": "2938-2941",
+   "chars": 724,
+   "class": "열린 key",
+   "keys": [
+    "476974b7"
+   ],
+   "head": "#### 97f02d49 Codex 인수·통합 게이트 방침 판정"
+  },
+  {
+   "lines": "2942-2949",
+   "chars": 1635,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "#### USER-URGENT-20261217-R824-PERF-REPORT — 회귀시험 속도 개선 및 실측 보고 긴급 지시"
+  },
+  {
+   "lines": "2950-2957",
+   "chars": 1809,
+   "class": "열린 key",
+   "keys": [
+    "02e1b556",
+    "0faec58a",
+    "476974b7",
+    "996f622c"
+   ],
+   "head": "#### 9c4f8b47 기준별 독립 재판정"
+  },
+  {
+   "lines": "2958-2966",
+   "chars": 1511,
+   "class": "UNKNOWN(미등록 지시 줄)",
+   "keys": [],
+   "head": "#### USER-URGENT-20261217-SELF-RECONSTRUCTION — 자가 재구성 기술 긴급 조사·설계"
+  },
+  {
+   "lines": "2967-2972",
+   "chars": 1453,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "#### USER-URGENT-20261217-DB-TRACE-INTEGRITY — DB 이력·추적·실수 재발 방지 긴급 보완"
+  },
+  {
+   "lines": "2973-2978",
+   "chars": 1452,
+   "class": "항상 유지",
+   "keys": [],
+   "head": "#### USER-URGENT-20261217-CONTEXT-LIFECYCLE — 지시·보고 생명주기 및 문맥 오염 방지"
+  },
+  {
+   "lines": "2979-2981",
+   "chars": 808,
+   "class": "열린 key",
+   "keys": [
+    "476974b7"
+   ],
+   "head": "#### USER-URGENT-20261217-APPROVAL-HEAD-SYNC — 476974b7 승인 소비 차단 즉시 해소"
+  }
+ ]
+}
