@@ -282,13 +282,12 @@
       "reported_at": "2026-12-17T08:29:20+00:00",
       "reviewed": false,
       "items_sig": "22c65a376014",
-      "report_blob": "d5bf216b372a765695e13bcf9d9cdcf15df7f6d3",
+      "report_blob": "80747678d9612cf3047446679a251b4f8c1ebb51",
       "report_eps": [],
       "answered": {
         ".ai-collab/reviews/R375.md": "cb104323bf76bb81e9f29c8d201208d8422366f0"
       },
-      "report_body_updated_at": "2026-12-17T08:48:08+00:00",
-      "report_pushed_at": "2026-12-17T08:48:53+00:00"
+      "report_body_updated_at": "2026-12-17T09:15:12+00:00"
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -721,8 +720,8 @@
     ".ai-collab/requests/R353.md": "5905c8b27a96fa2565421e1089e947e4243906e3",
     ".ai-collab/requests/R354.md": "ebe0383ff95063df29d6d936dc1825f71e17d656",
     ".ai-collab/reviews/R354.md": "a9d3eb202d2a3ae987ee97350da536bbd31675a2",
-    ".ai-collab/requests/R375.md": "b7d4c9ecfb5c4bcfafbd01652e9a0e4a1e425d7e",
-    ".ai-collab/reviews/R375.md": "08a53008ab21153a8737ae961d7f7ca812210353",
+    ".ai-collab/requests/R375.md": "0690e84b00a946be956dceca4e02209b7f42c5e0",
+    ".ai-collab/reviews/R375.md": "00b3080d558e65c6ae9407742781134005d8d937",
     ".ai-collab/requests/R369.md": "55db4644307af3e59a1d7c19f20792155db4c746",
     ".ai-collab/requests/R371.md": "cf6c4f46e214a966017941d88699c12ff01c1f06",
     ".ai-collab/requests/R366.md": "fe6c1303780d6f02ca226f78411025aa10ea91f3",
@@ -733,7 +732,7 @@
     ".ai-collab/reviews/R371.md": "1c8541f8fe3a2f958b54d1c1f7b8cde1902a00b4",
     ".ai-collab/reviews/R369.md": "c3fc0440f9f804d18e0a30f34098c14a1d2c3dbf"
   },
-  "last_poll_hit": "2026-12-17T08:59:03+00:00",
+  "last_poll_hit": "2026-12-17T09:12:07+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -909,14 +908,6 @@
       "n": 13,
       "first": "2026-12-13T15:19:52+00:00",
       "wh": "d823bf34c5122b9b42a5cd6b7c765827a8f0b7de",
-      "sid": "2870c0a4a25c"
-    },
-    ".ai-collab/requests/R375.md": {
-      "blob": "810da172f767e29b8498802aa74f6b27b77ef02f",
-      "at": "2026-12-17T08:59:03+00:00",
-      "n": 0,
-      "first": "2026-12-17T08:59:03+00:00",
-      "wh": "6f8a34475bb71fdbe4877fcf6e8e04fc6d4c65b6",
       "sid": "2870c0a4a25c"
     }
   },
@@ -2708,7 +2699,8 @@
     "R375@fc9d6559024bb150": "2026-12-14T15:19:19+00:00",
     "R375@80c952b24a080a72": "2026-12-15T07:05:47+00:00",
     "R375@1521b7a741c51805": "2026-12-17T07:26:16+00:00",
-    "R375@df8554c9d8a7131f": "2026-12-17T07:17:38+00:00"
+    "R375@df8554c9d8a7131f": "2026-12-17T07:17:38+00:00",
+    "R375@a60ef0ea20090044": "2026-12-17T09:12:32+00:00"
   },
   "review_items_required": {
     "275c8bb57eebd91c": {
@@ -4734,14 +4726,14 @@
     },
     "a60ef0ea20090044": {
       "AST의존성표적시험선택": {
-        "state": "pending",
-        "evidence": "기준별 증거 연결(12-15): lib/independent_verifier.affected_tests:312 (AST 참조·이름 변형·호출자 2단계·공동 변경 이력) · hook 등록 관계 _hook_registrations:427 · 시험 test_impact_ast_r375(real_references·mentions_are_not_references·syntax_error_falls_back_to_text·registered_hook_with_direct_test_is_selected) · test_phase20_v10_sa",
-        "at": "2026-12-15T07:09:23+00:00"
+        "state": "verified",
+        "evidence": "원격 판정 30798f942e3e46271bd52908c811270deb92f9ff: AST의존성표적시험선택 verified (현재 구현 범위 · 6f8a3447 · 게이트 9690b24a5147)",
+        "at": "2026-12-17T09:12:32+00:00"
       },
       "보수적검증유지": {
-        "state": "pending",
-        "evidence": "기준별 증거 연결(12-15): 판단 불가·공통 모듈 = 전체 회귀 — _FANOUT_FULL:323(참조 8+)·계약 파일:324·_DEFECT_FULL:326(과거 결함 3+)·_TESTS_FULL:354(80+)·hook 직접 시험 없음:594·사용자 --full/REGRESSION_GATE_FULL:2998 · 시험 test_impact_selection_full_for_common_module_and_unknown·_full_when_second_hop_caller_is_common·_full_when_too_many_te",
-        "at": "2026-12-15T07:09:23+00:00"
+        "state": "verified",
+        "evidence": "원격 판정 30798f942e3e46271bd52908c811270deb92f9ff: 보수적검증유지 verified (현재 구현 범위 · 6f8a3447 · 게이트 9690b24a5147)",
+        "at": "2026-12-17T09:12:32+00:00"
       },
       "중복과정상재시도구분": {
         "state": "pending",
@@ -6425,6 +6417,28 @@
         "at": "2026-12-14T22:51:39+00:00"
       },
       "at": "2026-12-17T07:36:04+00:00"
+    },
+    {
+      "key": "a60ef0ea20090044",
+      "rid": "R375",
+      "criterion": "AST의존성표적시험선택",
+      "from": {
+        "state": "pending",
+        "evidence": "기준별 증거 연결(12-15): lib/independent_verifier.affected_tests:312 (AST 참조·이름 변형·호출자 2단계·공동 변경 이력) · hook 등록 관계 _hook_registrations:427 · 시험 test_impact_ast_r375(real_references·mentions_are_not_references·syntax_error_falls_back_to_text·registered_hook_with_direct_test_is_selected) · test_phase20_v10_sa",
+        "at": "2026-12-15T07:09:23+00:00"
+      },
+      "at": "2026-12-17T09:12:32+00:00"
+    },
+    {
+      "key": "a60ef0ea20090044",
+      "rid": "R375",
+      "criterion": "보수적검증유지",
+      "from": {
+        "state": "pending",
+        "evidence": "기준별 증거 연결(12-15): 판단 불가·공통 모듈 = 전체 회귀 — _FANOUT_FULL:323(참조 8+)·계약 파일:324·_DEFECT_FULL:326(과거 결함 3+)·_TESTS_FULL:354(80+)·hook 직접 시험 없음:594·사용자 --full/REGRESSION_GATE_FULL:2998 · 시험 test_impact_selection_full_for_common_module_and_unknown·_full_when_second_hop_caller_is_common·_full_when_too_many_te",
+        "at": "2026-12-15T07:09:23+00:00"
+      },
+      "at": "2026-12-17T09:12:32+00:00"
     }
   ],
   "review_items_groups": {
@@ -6990,12 +7004,12 @@
   },
   "acked": {
     ".ai-collab/reviews/R375.md": {
-      "blob": "08a53008ab21153a8737ae961d7f7ca812210353",
-      "at": "2026-12-17T08:45:35+00:00"
+      "blob": "00b3080d558e65c6ae9407742781134005d8d937",
+      "at": "2026-12-17T09:12:31+00:00"
     },
     ".ai-collab/requests/R375.md": {
-      "blob": "b7d4c9ecfb5c4bcfafbd01652e9a0e4a1e425d7e",
-      "at": "2026-12-17T08:49:12+00:00"
+      "blob": "0690e84b00a946be956dceca4e02209b7f42c5e0",
+      "at": "2026-12-17T09:12:31+00:00"
     }
   }
 }
