@@ -1825,7 +1825,7 @@ def _review_queue(st: dict, covered=None, record: bool = True) -> list:
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     rdir = ROOT / ".ai-collab" / "reviews"
     files = {p.stem: p for p in sorted(rdir.glob("*.md"))} if rdir.is_dir() else {}
-    notes = {}
+    notes, lost_rids = {}, set()
     for rid, p in files.items():
         if not _RID_RX.fullmatch(rid):
             continue
@@ -1845,6 +1845,15 @@ def _review_queue(st: dict, covered=None, record: bool = True) -> list:
         answered_text = (_git("cat-file", "-p", ablob) or "") if re.fullmatch(r"[0-9a-f]{40}", ablob or "") else ""
         if head and not c.lower().startswith(head.lower()[:7]) and not head.lower().startswith(c.lower()[:7]):
             notes[rid] = "검토 대상 %s ≠ 마지막 보고 %s" % (c[:8], head[:8])
+        if not answered_text and head:                 # 12-17 M02-10: 답한 판 본문을 못 읽으면 보고 커밋에 들어 있던 그 파일로 대신
+            answered_text = _git("show", f"{head}:.ai-collab/reviews/{rid}.md") or ""
+        if not answered_text:
+            # 그래도 모르면 종전대로 최신 절만 큐에 넣되, 빠진 이전 절 지시 수를 알린다 (독립 판정 8f06b91e: 조용히 빠지던 것)
+            latest = {review_item_key(rid, pr, t) for pr, t in review_items(txt)}
+            lost = {review_item_key(rid, pr, t) for pr, t in review_items(txt, "(답한 판 모름)")} - latest - set(seen) - set(done)
+            if lost:
+                lost_rids.add(rid)
+                notes[rid] = " · ".join(x for x in (notes.get(rid), "답한 검토 판을 확인 못 함 — 이전 절 지시 %d건은 큐에 없음 (원문 직접 확인)" % len(lost)) if x)
         for pr, t in review_items(txt, answered_text):
             k = review_item_key(rid, pr, t)
             if k not in seen and record:
@@ -1868,6 +1877,8 @@ def _review_queue(st: dict, covered=None, record: bool = True) -> list:
         req = ((st.get("review_items_required") or {}).get(k) or {}).get("names") or []
         extra = ({"criteria": crit} if crit else {}) | ({"required": req} if req else {})
         out.setdefault(rid, []).append(dict(v, key=k, **extra))
+    for rid in lost_rids:
+        out.setdefault(rid, [])                        # 열린 항목이 0 이어도 «빠진 지시 있음» 은 보이게
     return [(rid, sorted(items, key=lambda x: (x.get("prio", "P9"), x.get("first_at", ""))), notes.get(rid, ""))
             for rid, items in sorted(out.items())]
 
@@ -2685,6 +2696,8 @@ def cmd_queue(write: bool = True, quiet: bool = False) -> int:
         _save_state_quiet(_st, "검토 자동 항목 기록")
     n_dec = 0
     for rid, items, note in rq:
+        if not items and note:
+            lines.append(f"- {rid} · {note}")
         for x in items:
             crit_ext = _criteria_external_only(x)          # a5903246 표시 결함: 하위 기준이 전부 외부 대기면 표시도 external
             dec = _decision_pending(x) and x.get("owner") != "external"   # 06004195: 판정 대기 = 실행 가능과 따로 셈

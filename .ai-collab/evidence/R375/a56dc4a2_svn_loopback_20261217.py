@@ -348,6 +348,16 @@ def run_check(root: Path) -> dict:
     return r
 
 
+def _incomplete(check: dict) -> bool:
+    """작업본이 미완성이라고 세 소비자(변경 목록·작업본 식별·명령줄)가 모두 알리는가 — 하나만 알리면 예외로 드러낸다."""
+    got = {"changes": check.get("changes", {}).get("wc_complete") is False,
+           "identity": (check.get("wc_identity_svn") or {}).get("complete") is False,
+           "cli": "미완성" in str((check.get("cli") or {}).get("stderr"))}
+    if len(set(got.values())) != 1:
+        raise AssertionError("소비자마다 미완성 표시가 다름: %s" % got)
+    return got["changes"]
+
+
 def _stable(check: dict) -> str:
     """단계 간 비교용 — 시간·종료 여부를 뺀 소비자 결과 전체."""
     d = {k: v for k, v in check.items() if k not in ("sec", "sec_total", "hung", "rc")}
@@ -355,6 +365,14 @@ def _stable(check: dict) -> str:
     d = json.loads(json.dumps(d))
     if isinstance(d.get("wc_identity_svn"), dict):
         d["wc_identity_svn"].pop("revision", None)
+        d["wc_identity_svn"].pop("complete", None)
+    # 12-17 F1 수정 뒤: «받다 만 작업본» 표시는 이어받기 전에만 붙는 값 — 여기서는 빼고, P5 에서 있어야 할 때 있고 없어야 할 때 없는지 따로 판정
+    for k in ("changes", "request_ledger_change_list"):
+        if isinstance(d.get(k), dict):
+            d[k].pop("wc_complete", None)
+            d[k]["reasons"] = [x for x in d[k].get("reasons") or [] if "미완성" not in x]
+    if isinstance(d.get("cli"), dict) and "미완성" in str(d["cli"].get("stderr")):
+        d["cli"]["stderr"] = ""
     if isinstance(d.get("save_solution_session_evidence"), dict):
         for k in ("subjects", "evidence"):
             d["save_solution_session_evidence"].pop(k, None)
@@ -555,6 +573,7 @@ def run_env(tmp: Path, kind: str, cfg: Path) -> dict:
         resume["revision"] = {"before": r_before, "after_first_commit": r_mid, "after_repeat": r_after}
         post = run_check(root)
         resume["svn_modified_after_commit"] = post.get("svn_modified")
+        resume["incomplete_shown"] = {"before_update": _incomplete(p5["check"]), "after_update": _incomplete(post)}
         resume["changes_after_commit"] = {k: post.get("changes", {}).get(k) for k in ("kind", "known", "complete", "files")}
         resume["state_bytes_same_as_P1"] = all(snapshot(e)[k] == p1["hash"][k] for k in ("ledger", "orca_db"))
         p5["resume"] = resume
@@ -570,6 +589,8 @@ def run_env(tmp: Path, kind: str, cfg: Path) -> dict:
             why5.append("같은 커밋 재시도가 리비전을 또 만듦 (중복)")
         if resume["svn_modified_after_commit"] not in ([],):
             why5.append("커밋 뒤에도 SVN 수정 목록이 남음: %s" % resume["svn_modified_after_commit"])
+        if resume["incomplete_shown"] != {"before_update": True, "after_update": False}:
+            why5.append("미완성 표시가 이어받기 전후와 맞지 않음: %s" % resume["incomplete_shown"])
         if not resume["state_bytes_same_as_P1"]:
             why5.append("상태·원장 파일 바이트 변함")
         res["verdict"]["P5 재연결(같은 포트)"] = ("FAIL" if why5 else "PASS", why5)

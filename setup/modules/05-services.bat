@@ -65,7 +65,7 @@ if not errorlevel 1 (echo       RDP enabled) else (echo       [WARN] RDP failed)
 
 if "!SVC_FAIL!"=="1" (
   echo.
-  echo       [!] Some services failed. Manual start:
+  echo       [X] Some services failed. Manual start:
   echo           wscript "!VBS_PATH!"
   echo           wscript "!RA_VBS!"
 )

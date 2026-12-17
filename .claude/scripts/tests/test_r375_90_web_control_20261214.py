@@ -361,6 +361,58 @@ def test_closure_counts_come_from_review_ledger_only(wc):
     assert [r["key"] for r in c["recent"]] == ["aaaaaaaa", "bbbbbbbb"]
 
 
+def _collab_state(m, acked, blob="b1"):
+    (m.ROOT / ".ai-collab/state.json").write_text(json.dumps({"acked": acked, "requests": {"R9": {
+        "status": "PARTIAL", "answered": {".ai-collab/reviews/R9.md": blob}, "head_commit": "c" * 40, "report": "reports/R9.md"}}}), encoding="utf-8")
+
+
+@pytest.mark.parametrize("acked,want", [({}, "미측정"), ({"blob": "b1", "at": "2026-12-17T00:00:00+00:00"}, "새 판 미수신"), ({"blob": "b2"}, "읽음 확인")])
+def test_3fec_directive_receipt_is_separate_from_report(wc, acked, want):
+    """지시 판 b2 · 보고는 b1 에 함: 읽음 확인과 보고 여부를 따로 보인다."""
+    _collab_state(wc, {".ai-collab/reviews/R9.md": acked} if acked else {})
+    c, = wc._collab(_git(blobs={".ai-collab/reviews/R9.md": "b2"}))
+    assert c["received"] == want and c["ack"] == "새 지시 있음 · 아직 보고 전"
+
+
+@pytest.mark.parametrize("url,ok", [("https://github.com/a/b.git", True), ("https://user:secret@github.com/a/b.git", False),
+                                    ("git@github.com:a/b.git", False), ("https://evil.example/a/b", False), (None, False)])
+def test_3fec_evidence_links_only_for_plain_github_remote(wc, url, ok):
+    _collab_state(wc, {})
+    g = _git(blobs={".ai-collab/reviews/R9.md": "b1"})
+    c, = wc._collab(lambda *a: url if a[0] == "remote" else g(*a))
+    assert bool(c["links"]) is ok and "secret" not in json.dumps(c)
+    if ok:
+        assert c["links"]["커밋"] == "https://github.com/a/b/commit/" + "c" * 40
+
+
+def test_3fec_registered_target_without_record_is_shown_as_not_received(wc):
+    """등록만 되고 적용 기록이 없는 대상이 빠지면 «전부 적용» 으로 보인다 (고치기 전 실패)."""
+    _runs(wc, [{"target": "/x/a", "head": "aaaa1111", "status": "ok"}])
+    (wc.STATE / "merge-targets.paused-until-R1.txt").write_text("# 설명\n/x/a\n/x/b\n", encoding="utf-8")
+    _ledger(wc, [_req(status="completed", verification="PASS")])
+    s = wc.snapshot(git=_git())
+    assert {t["target"]: t["state"] for t in s["propagation"]["targets"]} == {"a": wc.DONE, "b": "미수신"}
+    assert next(x for x in s["stages"] if x["name"] == "전파")["state"] == wc.WAIT and not s["complete"]
+
+
+def test_3fec_fleet_shows_policy_match_trend_and_other_pc_not_received(wc):
+    tpl = wc.ROOT / "setup/templates/vscode-settings.template.json"
+    tpl.parent.mkdir(parents=True)
+    tpl.write_text(json.dumps({"python.x": "__PYTHON_PATH__", "a": 1, "b": [1]}), encoding="utf-8")
+    f = wc._fleet(lambda *a: "abc1234 2026-12-04T19:33:49+09:00", {})
+    assert f["policy"]["head"] == "abc1234" and f["pcs"][0]["auto_dev"] == "미수신" and f["pcs"][0]["trend"] == []
+    ap = wc.STATE / "vscode-template-applied.json"
+    ap.write_text(json.dumps({"python.x": "C:/py", "a": 1, "b": [1]}), encoding="utf-8")
+    assert wc._fleet(lambda *a: None, {})["pcs"][0]["auto_dev"] == "정책과 같음"
+    ap.write_text(json.dumps({"python.x": "C:/py", "a": 2}), encoding="utf-8")
+    rows = [{"at": i, "sec_all": 9, "during": {"cpu_avg": i, "peak_pct": 50}} for i in range(8)] + [{"at": 9, "during": {"cpu_avg": None, "peak_pct": None}}]
+    (wc.ROOT / ".claude/logs/regression-gate-history.jsonl").write_text("깨진 줄\n" + "\n".join(map(json.dumps, rows)), encoding="utf-8")
+    me, other = wc._fleet(lambda *a: None, {"admission": {"max_parallel": 4}})["pcs"]
+    assert (me["auto_dev"], me["diff"], me["parallel"]) == ("정책과 다름", 2, 4)
+    assert [t["cpu"] for t in me["trend"]] == [2, 3, 4, 5, 6, 7]                # 미측정 회차는 0 으로 세지 않고 뺌
+    assert (other["name"], other["auto_dev"], other["parallel"], other["trend"]) == ("다른 PC", "미수신", "미수신", [])
+
+
 def test_page_renders_in_real_browser_without_overflow_or_script_injection(wc):
     """실제(숨김) 브라우저로 세 폭 렌더 — 가로 넘침·스크립트 오류 0 · 원장 글자가 태그로 실행되지 않음 · 한국어 상태."""
     pw = pytest.importorskip("playwright.sync_api")
@@ -384,6 +436,7 @@ def test_page_renders_in_real_browser_without_overflow_or_script_injection(wc):
                 assert not err and pg.evaluate("window.hacked === undefined") and pg.locator("#req img").count() == 0
                 body = pg.inner_text("body")
                 assert "5 < 6" in body and "pending" not in body and "협업 검토 항목 기록 없음" in body
+                assert "자동 개발 환경" in body and "미수신" in body
                 assert pg.locator("#res .bar.max").count() >= 1             # RAM 95% = 위험 색
             b.close()
     finally:

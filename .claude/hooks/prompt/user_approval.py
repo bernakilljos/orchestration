@@ -43,7 +43,32 @@ _NOT_COMMAND = re.compile(
     r"[\"'“”‘’«»「」『』`]|라고|이라고|적혀|따르면|써\s*있|쓰여|"     # 인용
     r"하면|거면|면\s|경우|다면|려면|"                                   # 조건
     r"않|안\s*해도|안\s*지워|필요\s*없|하지\s*말|아니)", re.I)          # 부정
-_TARGET_TOKEN = re.compile(r"[\w.-]*[/\\][\w./\\-]*|[\w-]+\.[A-Za-z0-9]{1,8}\b")
+# 12-17 M02-09: 확장자 뒤 조사(«report.md를»)가 붙으면 \b 가 안 맞아 «대상 안 말함» 으로 보던 것 → 영문·숫자가 이어지지 않으면 이름 끝
+_TARGET_TOKEN = re.compile(r"[\w.-]*[/\\][\w./\\-]*|[\w-]+\.[A-Za-z0-9]{1,8}(?![A-Za-z0-9])")
+_PARTICLE = re.compile(r"(?:을|를|은|는|도|만|이|가)$")
+
+
+def _same_targets(said: list, waiting: dict) -> bool:
+    """12-17 M02-09 (독립 판정 8f06b91e): 말한 대상 집합 = 대기 명령의 대상 집합일 때만 승인. 종전은 명령 글자에 들어 있기만 하면
+    통과해 «build.log» 가 «old-build.log.bak» 을, «tmp/a» 가 «tmp/abc»·«tmp/a 와 다른 폴더» 를 승인했다.
+    같음 = 경로 전체 또는 «/» 경계의 뒷부분 일치 · 명령이 잘렸거나 대상을 확정할 수 없으면(연결·변수·와일드카드) 승인하지 않음(/approve 로)."""
+    import shlex
+    cmd = waiting.get("command_preview") or ""
+    if waiting.get("command_truncated") or re.search(r"[;&|<>$`(){}*?\n]", cmd):
+        return False
+    try:
+        words = shlex.split(cmd.replace("\\", "/"))[1:]
+    except ValueError:
+        return False
+
+    def norm(x):
+        x = x.lower().replace("\\", "/").rstrip("/")
+        return x[2:] if x.startswith("./") else x
+    targets = [norm(x) for x in words if not x.startswith("-")]
+
+    def hit(tok, tgt):
+        return any(t and (tgt == t or tgt.endswith("/" + t.lstrip("/"))) for t in {norm(tok), norm(_PARTICLE.sub("", tok))})
+    return bool(targets) and all(any(hit(s, t) for t in targets) for s in said) and all(any(hit(s, t) for s in said) for t in targets)
 
 
 def natural_approval_target(prompt: str, waiting: list, session: str = "") -> str | None:
@@ -65,10 +90,9 @@ def natural_approval_target(prompt: str, waiting: list, session: str = "") -> st
     w = waiting[0]
     if w.get("category") != "data_loss" or not (0 <= int(w.get("age_sec") or 0) <= _NL_MAX_AGE):
         return None
-    cmd = (w.get("command_preview") or "").lower()
-    for tok in _TARGET_TOKEN.findall(p):              # 대상을 말했으면 대기 명령의 대상과 일치해야 함
-        if tok.lower().strip("./\\") not in cmd:
-            return None
+    said = _TARGET_TOKEN.findall(p)                   # 대상을 말했으면 대기 명령의 대상과 일치해야 함
+    if said and not _same_targets(said, w):
+        return None
     return w.get("task_id") or None
 
 

@@ -429,6 +429,7 @@ def ingest_problem_solutions(c: sqlite3.Connection, orca_db: Path, outcomes_of=N
 
 
 _EVENT_OK = re.compile(r"^[a-z_]{1,20}$")
+_PROV_OK = re.compile(r"[ec]:[0-9a-f]{12}")     # tool-dispatch._provenance 가 만드는 모양
 HOOK_TS_MIN = 1577836800.0              # 2020-01-01 (이보다 이른 시각 = 손상 값)
 
 
@@ -451,8 +452,8 @@ def ingest_hook_resource(c: sqlite3.Connection, path: Path, max_lines: int = 200
     event_id = 줄 내용 해시+지표 (같은 내용 줄 = 같은 사건 · 기록은 at·cid 를 담아 실제 중복 줄은 없음 [가정]). 원문(명령·경로) 저장 X."""
     import math
     out = {"lines": 0, "added": 0, "dup": 0, "bad": 0, "partial": 0, "restart": False, "offset": 0}
-    sql = ("INSERT INTO measurements (at, kind, task_type, unit, value, n, source, day, day_seq, event_id, recorded_at) "
-           "SELECT ?, ?, ?, ?, ?, 1, 'hook-resource.jsonl', ?, (SELECT COALESCE(MAX(day_seq), 0) + 1 FROM measurements WHERE day = ?), "
+    sql = ("INSERT INTO measurements (at, kind, task_type, env, version_sha, unit, value, n, source, day, day_seq, event_id, recorded_at) "
+           "SELECT ?, ?, ?, ?, ?, ?, ?, 1, 'hook-resource.jsonl', ?, (SELECT COALESCE(MAX(day_seq), 0) + 1 FROM measurements WHERE day = ?), "
            "?, strftime('%Y-%m-%d %H:%M:%S', 'now') WHERE NOT EXISTS (SELECT 1 FROM measurements WHERE event_id = ?)")
     p = Path(path)
     try:
@@ -498,12 +499,14 @@ def ingest_hook_resource(c: sqlite3.Connection, path: Path, max_lines: int = 200
                 at = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(ts))
                 ev = str(rec.get("event") or "")
                 ev = ev if _EVENT_OK.match(ev) else "other"
+                # L4 B안 (결정 30798f94): 생산자가 남긴 출처만 싣는다 — 없거나 모양이 다르면 NULL (옛 줄을 지금 판으로 채우지 않음)
+                env, ver = (x if isinstance(x, str) and _PROV_OK.fullmatch(x) else None for x in (rec.get("env"), rec.get("code")))
                 for metric, unit in (("total_ms", "ms"), ("peak_rss_mb", "MB")):
                     v = rec.get(metric)
                     if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
                         continue
                     eid = f"hr:{h}:{metric}"
-                    n = c.execute(sql, (at, f"hook_{metric}:{ev}", _clean(str(rec.get("tool") or ""), 40), unit, float(v), day, day,
+                    n = c.execute(sql, (at, f"hook_{metric}:{ev}", _clean(str(rec.get("tool") or ""), 40), env, ver, unit, float(v), day, day,
                                         eid, eid)).rowcount
                     out["added" if n else "dup"] += 1
         n = min(4096, off)
@@ -561,6 +564,26 @@ def detect_regressions(c: sqlite3.Connection, recent: int = 20, baseline: int = 
                         "n_baseline": len(base), "meta_complete": bool(env and ver),
                         "status": "후보 — 확정 아님(재현·전후 검증 필요)"})
     return {"candidates": out, "unmeasured": unmeasured, "ms": round((time.perf_counter() - t0) * 1000, 3)}
+
+
+def compare_versions(c: sqlite3.Connection, min_samples: int = MIN_SAMPLES, ratio: float = REGRESSION_RATIO, sample: int = 100) -> dict:
+    """같은 환경·같은 작업에서 «바로 앞 코드 판» 과 지금 판의 중앙값 비교 — detect_regressions(한 판 안의 추세)와 다른 질문이라 따로 둔다.
+    판 순서 = 그 판이 마지막으로 관측된 시각 · 환경·판이 NULL 인 행은 쓰지 않음 · 어느 한쪽 표본 부족 = 미측정. 결과 = 후보 (확정 아님)."""
+    out, un = [], []
+    pairs = c.execute("SELECT kind, task_type, env FROM measurements WHERE value IS NOT NULL AND env IS NOT NULL AND version_sha IS NOT NULL "
+                      "GROUP BY kind, task_type, env HAVING COUNT(DISTINCT version_sha) > 1 LIMIT ?", (GROUP_MAX,)).fetchall()
+    for kind, tt, env in pairs:
+        vs = c.execute("SELECT version_sha, MAX(at) m FROM measurements WHERE kind=? AND task_type IS ? AND env=? AND version_sha IS NOT NULL "
+                       "AND value IS NOT NULL GROUP BY version_sha ORDER BY m DESC, version_sha LIMIT 2", (kind, tt, env)).fetchall()
+        g = {"kind": kind, "task_type": tt, "env": env, "version_sha": vs[0][0], "previous_version": vs[1][0]}
+        new, old = ([r[0] for r in c.execute("SELECT value FROM measurements WHERE kind=? AND task_type IS ? AND env=? AND version_sha=? "
+                                             "AND value IS NOT NULL ORDER BY at DESC, id DESC LIMIT ?", (kind, tt, env, v[0], sample))] for v in vs)
+        if min(len(new), len(old)) < min_samples or _median(old) <= 0:
+            un.append({"group": g, "why": f"표본 부족 또는 기준 0 (지금 {len(new)} · 앞 판 {len(old)})"})
+        elif _median(new) / _median(old) >= ratio:
+            out.append({**g, "recent_median": _median(new), "baseline_median": _median(old), "ratio": round(_median(new) / _median(old), 3),
+                        "n_recent": len(new), "n_baseline": len(old), "meta_complete": True, "status": "후보 — 확정 아님(재현·전후 검증 필요)"})
+    return {"candidates": out, "unmeasured": un}
 
 
 def cause_candidates(c: sqlite3.Connection, kind: str, min_samples: int = MIN_SAMPLES, limit: int = 20000) -> dict:

@@ -5,23 +5,25 @@ REM 대상: 새 프로젝트 install 시 자동 반영
 
 echo [17] Community standards install...
 
+REM npm 으로 설치한 claude 는 claude.cmd 라서 call 이 없으면 이 파일이 첫 호출에서 끝나 뒤 항목이 설치되지 않는다 (12-17 a3137f0e)
+
 REM 1. Firecrawl MCP (dev 중 웹 리서치 자동)
 where npx >nul 2>&1
 if %ERRORLEVEL%==0 (
   echo   - Firecrawl MCP registration...
-  claude mcp add firecrawl -- cmd /c npx -y firecrawl-mcp 2>nul
+  call claude mcp add firecrawl -- cmd /c npx -y firecrawl-mcp 2>nul
 )
 
 REM 2. Anthropic 공식 Frontend Design skill
 if not exist "%USERPROFILE%\.claude\skills\frontend-design" (
   echo   - Frontend Design skill install...
-  claude plugin install anthropics/skills#frontend-design 2>nul
+  call claude plugin install anthropics/skills#frontend-design 2>nul
 )
 
 REM 3. React Best Practices skill
 if not exist "%USERPROFILE%\.claude\skills\react-best-practices" (
   echo   - React Best Practices skill install...
-  claude plugin install anthropics/skills#react-best-practices 2>nul
+  call claude plugin install anthropics/skills#react-best-practices 2>nul
 )
 
 REM 4. /go command (plan-then-build) - kit 안에 이미 있음 · sync 로 복사

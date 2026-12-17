@@ -389,7 +389,6 @@ def _pyc_pairs_source(pyc: str, src: str) -> bool:
     시각 기반(flags 0) = 원본 mtime·크기(각 32비트) 일치 · 해시 기반(flags bit0) = importlib.util.source_hash 일치.
     머리를 못 읽음·불일치(원본이 바뀐 낡은 캐시 포함) = 증거 부족 → 보존."""
     import importlib.util
-    import marshal
     pst, sst = _regular_file(pyc), _regular_file(src)
     if not pst or not sst:
         return False
@@ -413,18 +412,43 @@ def _pyc_pairs_source(pyc: str, src: str) -> bool:
     if flags not in (0, 1, 3):                         # PEP 552: bit0 해시 기반 · bit1 check_source · 그 밖 = 알 수 없는 형식
         return False
     try:
-        if type(marshal.loads(data[16:])).__name__ != "code":
-            return False
-    except (ValueError, EOFError, TypeError):
+        with open(src, "rb") as f:
+            text = f.read()
+    except OSError:
         return False
     if flags == 0:
         mt, sz = int.from_bytes(head[8:12], "little"), int.from_bytes(head[12:16], "little")
-        return mt == (int(sst.st_mtime) & 0xFFFFFFFF) and sz == (sst.st_size & 0xFFFFFFFF)
-    if flags & 0x1:
+        if mt != (int(sst.st_mtime) & 0xFFFFFFFF) or sz != (sst.st_size & 0xFFFFFFFF):
+            return False
+    elif importlib.util.source_hash(text) != head[8:16]:
+        return False
+    opt = re.search(r"\.opt-([12])\.pyc$", pyc)
+    return _pyc_body_from_source(data[16:], text, os.path.basename(src), int(opt[1]) if opt else 0)
+
+
+def _pyc_body_from_source(body: bytes, text: bytes, name: str, optimize: int) -> bool:
+    """12-17 M02-13: 본문이 «이 원본을 다시 컴파일한 결과» 와 바이트까지 같은가. 종전은 본문을 marshal 로 풀어 봤다 —
+    공식 문서가 신뢰할 수 없는 입력에 쓰지 말라고 한 함수이고, 풀리기만 하면 원본과 다른 내용도 통과했다.
+    컴파일 때 적힌 파일 이름은 본문에서 «길이 + 글자» 모양으로만 찾는다(해석 X) · 원본은 컴파일만 하고 실행하지 않음 · 다르면 보존.
+    실측: 이 저장소의 유효한 캐시 367개 전부 일치."""
+    import marshal
+    import warnings
+    end_name, names, i = name.encode("utf-8"), [], -1
+    while (i := body.find(end_name, i + 1)) >= 0:
+        end = i + len(end_name)
+        for n in range(len(end_name), min(4096, end - 1)):
+            s = end - n
+            if (n < 256 and body[s - 1] == n and body[s - 2] & 0x7F in b"zZ") or (
+                    s >= 5 and int.from_bytes(body[s - 4:s], "little") == n and body[s - 5] & 0x7F in b"aAu"):
+                names.append(body[s:end].decode("utf-8", "replace"))
+    for fn in list(dict.fromkeys(names))[:8]:          # 이름 후보가 비정상적으로 많은 파일 = 앞 8개만 (나머지는 보존 쪽)
         try:
-            with open(src, "rb") as f:
-                return importlib.util.source_hash(f.read()) == head[8:16]
-        except OSError:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                code = compile(text, fn, "exec", dont_inherit=True, optimize=optimize)
+            if marshal.dumps(code) == body:            # 변수로 잡고 저장해야 파이썬이 캐시를 쓸 때와 참조 표시(FLAG_REF)가 같다
+                return True
+        except (SyntaxError, ValueError, OverflowError, RecursionError, MemoryError):
             return False
     return False
 

@@ -335,3 +335,63 @@ def test_required_stop_gate_without_verdict_blocks_once_then_passes_with_warning
     assert r.returncode == 0 and "다시 판정을 못 냄" in r.stdout, (r.stdout, r.stderr)
     assert run("stop-request-ledger-gate", "ok.py").returncode == 0               # 정상 통과는 그대로
     assert run("stop-six-guards", "boom.py").returncode == 0                      # 보조 Stop 훅 실패 = 종전대로
+
+
+# ── L4 B안 (결정 30798f94 1항): 이벤트 생산 시 실제 환경·코드 출처 ──────────────────────────
+def _kit(m, tmp_path, monkeypatch, body="x = 1\n"):
+    root = tmp_path / "k"
+    for d in (".claude/hooks/tool", ".claude/hooks/prompt", ".claude/scripts/lib", ".claude/state", ".claude/logs"):
+        (root / d).mkdir(parents=True, exist_ok=True)
+    for rel in (".claude/hooks/tool/a.py", ".claude/hooks/prompt/_common.py", ".claude/scripts/lib/b.py", ".claude/hooks/tool-dispatch.py"):
+        (root / rel).write_bytes(body.encode())
+        os.utime(root / rel, (1_700_000_000, 1_700_000_000))
+    monkeypatch.setattr(m, "ROOT", str(root))
+    monkeypatch.setattr(m, "HOOKS_DIR", str(root / ".claude/hooks"))
+    monkeypatch.setattr(m, "TOOL_DIR", str(root / ".claude/hooks/tool"))
+    monkeypatch.setattr(m, "__file__", str(root / ".claude/hooks/tool-dispatch.py"))
+    return root
+
+
+def test_l4_event_carries_env_and_code_of_what_ran(tmp_path, monkeypatch):
+    m = _load()
+    root = _kit(m, tmp_path, monkeypatch)
+    m._write_resource_log("pre", "Bash", 1.0, [])
+    row = json.loads((root / ".claude/logs/hook-resource.jsonl").read_text(encoding="utf-8"))
+    import re
+    assert re.fullmatch(r"e:[0-9a-f]{12}", row["env"]) and re.fullmatch(r"c:[0-9a-f]{12}", row["code"])
+    import getpass
+    import platform
+    assert platform.node().lower() not in json.dumps(row).lower() and getpass.getuser().lower() not in json.dumps(row).lower()
+
+
+def test_l4_code_id_follows_content_not_time_or_line_ending(tmp_path, monkeypatch):
+    m = _load()
+    root = _kit(m, tmp_path, monkeypatch, "x = 1\n")
+    _, first = m._provenance()
+    _kit(m, tmp_path, monkeypatch, "x = 1\r\n")                       # 줄 끝만 다른 설치본 = 같은 코드
+    assert m._provenance()[1] == first
+    lib = root / ".claude/scripts/lib/b.py"
+    lib.write_text("x = 2\n")
+    os.utime(lib, (1_700_000_100, 1_700_000_100))
+    assert m._provenance()[1] not in (None, first)
+
+
+def test_l4_unknown_when_code_changed_after_start_or_unreadable(tmp_path, monkeypatch):
+    m = _load()
+    root = _kit(m, tmp_path, monkeypatch)
+    f = root / ".claude/hooks/tool/a.py"
+    os.utime(f, (m._T_START + 60, m._T_START + 60))                    # 실행 시작 뒤 바뀐 코드 = 무엇을 돌렸는지 모름
+    assert m._provenance()[1] is None
+    monkeypatch.setattr(m, "TOOL_DIR", str(root / "없음"))
+    env, code = m._provenance()
+    assert env and code is None                                       # 못 읽어도 예외 없이 미측정
+
+
+def test_l4_unchanged_code_is_not_read_again(tmp_path, monkeypatch):
+    m = _load()
+    _kit(m, tmp_path, monkeypatch)
+    first = m._provenance()
+    import builtins
+    real, opened = builtins.open, []
+    monkeypatch.setattr(builtins, "open", lambda p, *a, **k: opened.append(str(p)) or real(p, *a, **k))
+    assert m._provenance() == first and not [p for p in opened if p.endswith(".py")]

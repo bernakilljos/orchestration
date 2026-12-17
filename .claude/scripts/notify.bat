@@ -27,10 +27,10 @@ goto TEAMS
 
 :SLACK
 if "%SLACK_WEBHOOK_URL%"=="" ( echo [SKIP] Slack webhook not set & goto TEAMS )
-curl -s -X POST "%SLACK_WEBHOOK_URL%" ^
+curl -sf -X POST "%SLACK_WEBHOOK_URL%" ^
   -H "Content-type: application/json" ^
   -d "{\"attachments\":[{\"color\":\"%COLOR%\",\"title\":\"%TITLE%\",\"text\":\"%MESSAGE%\"}]}" >nul
-echo [OK] Slack sent
+if errorlevel 1 ( echo [FAIL] Slack not sent ) else ( echo [OK] Slack sent )
 
 :TEAMS
 if "%NOTIFY_TYPE%"=="teams" goto DO_TEAMS
@@ -39,10 +39,10 @@ goto DONE
 
 :DO_TEAMS
 if "%TEAMS_WEBHOOK_URL%"=="" ( echo [SKIP] Teams webhook not set & goto DONE )
-curl -s -X POST "%TEAMS_WEBHOOK_URL%" ^
+curl -sf -X POST "%TEAMS_WEBHOOK_URL%" ^
   -H "Content-type: application/json" ^
   -d "{\"@type\":\"MessageCard\",\"title\":\"%TITLE%\",\"text\":\"%MESSAGE%\"}" >nul
-echo [OK] Teams sent
+if errorlevel 1 ( echo [FAIL] Teams not sent ) else ( echo [OK] Teams sent )
 
 :DONE
 endlocal

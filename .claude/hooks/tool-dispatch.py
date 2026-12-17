@@ -243,13 +243,69 @@ def _peak_rss_mb():
         return None
 
 
+_T_START = time.time()
+
+
+def _provenance() -> tuple:
+    """L4 B안 (결정 30798f94 1항 «이벤트 생산 시 실제 출처»): (환경 ID, 코드 ID) — 확정 못 하면 None (= 미측정 · 추정으로 채우지 않음).
+    코드 ID = 실제로 실행되는 훅 코드(디스패처·tool/·prompt/_common·scripts/lib)의 내용 지문. git·하위 프로세스 없음:
+      폴더 목록 2번의 이름·시각·크기로 바뀌었는지만 보고, 바뀐 첫 호출에서만 내용을 읽어 state/hook-code-id.json 에 적어 둔다.
+      이 프로세스가 시작된 뒤 바뀐 파일이 있으면 무엇을 실행했는지 알 수 없으므로 None.
+    환경 ID = 파이썬 판·OS 빌드·CPU 수의 지문 (호스트·사용자 이름 없음)."""
+    import hashlib
+    try:
+        osv = ".".join(map(str, sys.getwindowsversion()[:3])) if os.name == "nt" else os.uname().release
+        env = "e:" + hashlib.sha256(f"{sys.version_info[:3]}|{sys.platform}|{osv}|{os.cpu_count()}".encode()).hexdigest()[:12]
+    except Exception:  # noqa: BLE001
+        env = None
+    try:
+        files = []
+        for d in (TOOL_DIR, os.path.join(ROOT, ".claude", "scripts", "lib")):
+            with os.scandir(d) as it:
+                for e in it:
+                    if e.name.endswith(".py"):
+                        st = e.stat()
+                        files.append((os.path.basename(d) + "/" + e.name, e.path, st.st_mtime_ns, st.st_size))
+        for p in (os.path.abspath(__file__), os.path.join(HOOKS_DIR, "prompt", "_common.py")):
+            st = os.stat(p)
+            files.append((os.path.basename(p), p, st.st_mtime_ns, st.st_size))
+        files.sort()
+        if max(f[2] for f in files) / 1e9 > _T_START:
+            return env, None
+        sig = hashlib.sha256(repr([(f[0], f[2], f[3]) for f in files]).encode()).hexdigest()[:24]
+        store = os.path.join(ROOT, ".claude", "state", "hook-code-id.json")
+        try:
+            with open(store, encoding="utf-8") as f:
+                known = json.load(f)
+            known = known if isinstance(known, dict) else {}
+        except (OSError, ValueError):
+            known = {}
+        code = known.get(sig)
+        if not (isinstance(code, str) and re.fullmatch(r"c:[0-9a-f]{12}", code)):
+            h = hashlib.sha256()
+            for name, p, _, _ in files:
+                with open(p, "rb") as f:
+                    h.update(name.encode() + b"\0" + f.read().replace(b"\r\n", b"\n") + b"\0")   # 줄 끝만 다른 설치본 = 같은 코드
+            code = "c:" + h.hexdigest()[:12]
+            known[sig] = code
+            os.makedirs(os.path.dirname(store), exist_ok=True)
+            tmp = f"{store}.{os.getpid()}.tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(dict(list(known.items())[-32:]), f)
+            os.replace(tmp, store)
+        return env, code
+    except Exception:  # noqa: BLE001 — 출처를 못 남겨도 훅 판정에는 영향 없음
+        return env, None
+
+
 def _write_resource_log(event: str, tname: str, total_ms: float, cpu: list, outcomes=None, cid: str = "") -> None:
     """R375 개선 19: 훅별 [벽시계 ms, CPU ms] + 디스패처 최대 메모리 → .claude/logs/hook-resource.jsonl (5MB 넘으면 .1 로 1개만 보관)."""
     try:
         p = os.path.join(ROOT, ".claude", "logs", "hook-resource.jsonl")
         if os.path.exists(p) and os.path.getsize(p) > 5 * 1024 * 1024:
             os.replace(p, p + ".1")
-        row = {"at": round(time.time(), 3), "event": event, "tool": tname, "total_ms": round(total_ms, 1),
+        env, code = _provenance()
+        row = {"at": round(time.time(), 3), "env": env, "code": code, "event": event, "tool": tname, "total_ms": round(total_ms, 1),
                "peak_rss_mb": _peak_rss_mb(),
                "hooks": {n: [round(w, 1), (round(c, 1) if isinstance(c, (int, float)) else None)] for n, w, c in cpu},
                # 62차 M06: 이름 dict 는 같은 hook 2회 호출을 하나로 합쳐 중복 검출 불가 → 호출 단위 순서·결과·상관 ID 보존

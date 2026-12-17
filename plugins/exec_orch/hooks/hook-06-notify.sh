@@ -38,7 +38,8 @@ fi
 if [ "$NOTIFY_TYPE" = "slack" ] || [ "$NOTIFY_TYPE" = "both" ]; then
   if [ -n "${SLACK_WEBHOOK_URL:-}" ]; then
     PAYLOAD=$(printf '{"attachments":[{"color":"%s","text":"%s"}]}' "$COLOR" "$MESSAGE")
-    curl -s -X POST -H 'Content-type: application/json' -d "$PAYLOAD" "$SLACK_WEBHOOK_URL" >/dev/null 2>&1 \
+    # 본문은 표준 입력으로 — Windows 에서 명령 인자로 넘기면 한글이 UTF-8 이 아닌 바이트로 바뀐다 (12-17 실측)
+    printf '%s' "$PAYLOAD" | curl -sf -X POST -H 'Content-type: application/json' --data-binary @- "$SLACK_WEBHOOK_URL" >/dev/null 2>&1 \
       && echo "[NOTIFY] Slack sent ($LEVEL)" \
       || echo "[NOTIFY-FAIL] Slack 실패"
   fi
@@ -48,7 +49,7 @@ fi
 if [ "$NOTIFY_TYPE" = "teams" ] || [ "$NOTIFY_TYPE" = "both" ]; then
   if [ -n "${TEAMS_WEBHOOK_URL:-}" ]; then
     PAYLOAD=$(printf '{"text":"[%s] %s"}' "$LEVEL" "$MESSAGE")
-    curl -s -X POST -H 'Content-type: application/json' -d "$PAYLOAD" "$TEAMS_WEBHOOK_URL" >/dev/null 2>&1 \
+    printf '%s' "$PAYLOAD" | curl -sf -X POST -H 'Content-type: application/json' --data-binary @- "$TEAMS_WEBHOOK_URL" >/dev/null 2>&1 \
       && echo "[NOTIFY] Teams sent ($LEVEL)" \
       || echo "[NOTIFY-FAIL] Teams 실패"
   fi

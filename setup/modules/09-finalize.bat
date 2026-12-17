@@ -48,7 +48,7 @@ if exist "%TARGET%\package.json" (
   echo [+] Installing project dependencies...
   cd /d "%TARGET%"
   call npm install
-  echo       Done
+  if errorlevel 1 ( echo       [WARN] npm install failed - run manually: npm install ) else ( echo       Done )
 )
 
 echo.
@@ -123,7 +123,7 @@ choice /c YN /n /m "Select [Y/N]: " /t 5 /d Y
 if errorlevel 2 goto END
 cd /d "%TARGET%"
 echo [OK] Starting claude...
-claude --dangerously-skip-permissions
+call claude --dangerously-skip-permissions
 
 :END
 echo [Module 09] Finalize OK

@@ -1,0 +1,35 @@
+{
+ "version": "3.50.4",
+ "source_id": "2025-07-30 19:33:53 4d8adfb30e03f9cf27f800a2c1ba3c48fb4ca1b08b0f5ed59a4d5ecbf45e20a3",
+ "in_affected_range": true,
+ "python": "3.14.2",
+ "extension_dir": "설치본",
+ "journal_mode": "wal",
+ "concurrent": {
+  "rc": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "integrity_ok": true,
+  "lost_confirmed_rows": 0,
+  "rows": 15120
+ },
+ "backup": {
+  "integrity_ok": true,
+  "same_content": true
+ },
+ "killed": {
+  "runs": 5,
+  "integrity_ok": true,
+  "lost_confirmed_rows": 0,
+  "rows": 12170
+ },
+ "kit_schema": {
+  "rc": 0,
+  "tables": 17,
+  "isolated": true
+ },
+ "pass": true
+}

@@ -262,8 +262,15 @@ def _review_stage(req: dict, collab: list[dict]) -> tuple[str, str]:
     return UNK, "협업 연결 기록 없음 — 독립 검토 필요 여부를 알 수 없음"
 
 
+def _web_base(git) -> str | None:
+    """근거 링크의 앞부분 — 원격이 GitHub https 주소일 때만 (인증 정보가 든 주소는 쓰지 않음 · 그 밖 = 링크 없이 경로만)."""
+    m = __import__("re").fullmatch(r"https://github\.com/([\w.-]+/[\w.-]+?)(?:\.git)?/?", (git("remote", "get-url", "origin") or "").strip())
+    return f"https://github.com/{m[1]}" if m else None
+
+
 def _collab(head_tree_reader=_git) -> list[dict]:
     st = _read_json(ROOT / ".ai-collab" / "state.json", {}) or {}
+    acked, web = st.get("acked") or {}, _web_base(head_tree_reader)
     reqs = [(rid, r) for rid, r in (st.get("requests") or {}).items() if isinstance(r, dict) and r.get("answered")]
     reqs.sort(key=lambda x: x[1].get("reported_at") or "", reverse=True)
     reqs = reqs[:8]                                   # 화면 상한을 먼저 (bounded)
@@ -283,7 +290,15 @@ def _collab(head_tree_reader=_git) -> list[dict]:
                 ack = "최신 지시에 보고함"
             else:
                 ack = "새 지시 있음 · 아직 보고 전"
-            out.append({"id": rid, "status": r.get("status") or UNK, "ack": ack,
+            # 3fec6744 (12-17): 지시 판 → 읽음 확인(ACK) → 보고를 따로 — 읽기만 하고 보고 전인 상태와 아직 못 읽은 상태를 구분
+            a = acked.get(path) or {}
+            got = (UNK if cur is None or not a.get("blob") else "읽음 확인" if a["blob"] == cur else "새 판 미수신")
+            out.append({"id": rid, "status": r.get("status") or UNK, "ack": ack, "path": path,
+                        "received": got, "received_at": a.get("at"), "report_blob": str(r.get("report_blob") or "")[:8],
+                        "links": {k: v for k, v in {
+                            "지시": web and cur and f"{web}/blob/main/{path}",
+                            "보고": web and r.get("report") and f"{web}/blob/main/.ai-collab/{r['report']}",
+                            "커밋": web and r.get("head_commit") and f"{web}/commit/{r['head_commit']}"}.items() if v},
                         "reported_at": r.get("reported_at"), "review_blob": (cur or "")[:8],
                         "acked_blob": str(blob)[:8], "report_head": str(r.get("head_commit", ""))[:8]})
     return out
@@ -314,8 +329,65 @@ def _propagation(kit_head: str | None) -> dict:
             state = str(d.get("status") or UNK)
         targets.append({"target": Path(t).name or t, "state": state, "head": str(d.get("head", ""))[:8],
                         "at": d.get("at"), "sec": d.get("sec")})
+    # 3fec6744 (12-17): 등록돼 있는데 적용 기록이 한 번도 없는 대상도 보인다 — 종전에는 목록에서 아예 빠져 전부 적용된 것처럼 보였다
+    have = {os.path.normcase(os.path.normpath(t)) for t in latest}
+    for t in _registered_targets():
+        if os.path.normcase(os.path.normpath(t)) not in have:
+            targets.append({"target": Path(t).name or t, "state": NORECV, "head": "", "at": None, "sec": None})
     targets.sort(key=lambda x: x["target"])
-    return {"targets": targets, "known": bool(targets)}
+    return {"targets": targets, "known": bool(latest)}
+
+
+NORECV = "미수신"
+
+
+def _registered_targets() -> list[str]:
+    """전파 대상 정본(state/merge-targets.txt · 전파 보류 중이면 이름을 바꿔 둔 파일)의 경로 — 읽기만."""
+    out = []
+    for f in sorted(STATE.glob("merge-targets*.txt")):
+        try:
+            rows = f.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            continue
+        out += [x.strip() for x in rows if x.strip() and not x.strip().startswith("#")]
+    return list(dict.fromkeys(out))
+
+
+_POLICY = "setup/templates/vscode-settings.template.json"
+
+
+def _fleet(git, resources: dict) -> dict:
+    """3fec6744 «PC별 AUTO_DEV 자원 추세» (12-17) — 이미 남아 있는 기록만 읽는다 (새 수집·원격 조회 없음).
+    자동 개발 환경 정책 판 = 템플릿의 마지막 커밋 · 이 PC 적용 = state/vscode-template-applied.json 과 값 대조 ·
+    자원 추세 = 회귀 게이트 이력. 다른 PC 는 상태를 보내는 기록 경로가 없으므로 정상도 실패도 아닌 «미수신»."""
+    tpl, got = _read_json(ROOT / _POLICY, None), _read_json(STATE / "vscode-template-applied.json", None)
+    ver = (git("log", "-1", "--format=%h %cI", "--", _POLICY) or "").split()
+    if not isinstance(tpl, dict) or not isinstance(got, dict):
+        env = {"state": UNK if not isinstance(tpl, dict) else NORECV, "diff": None}
+    else:
+        keys = [k for k, v in tpl.items() if not k.startswith(("//", "_")) and "__" not in str(v)]     # 자리표시자(설치 때 채움) 제외
+        diff = sum(got.get(k) != tpl[k] for k in keys)
+        env = {"state": "정책과 같음" if not diff else "정책과 다름", "diff": diff}
+    trend = []
+    try:
+        with open(ROOT / ".claude" / "logs" / "regression-gate-history.jsonl", "rb") as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - 65536))
+            rows = f.read().decode("utf-8", "replace").splitlines()
+    except OSError:
+        rows = []
+    for ln in rows:
+        try:
+            d = json.loads(ln)
+        except ValueError:
+            continue
+        u = d.get("during") or {} if isinstance(d, dict) else {}
+        if u.get("cpu_avg") is not None or u.get("peak_pct") is not None:                              # 측정된 회차만
+            trend.append({"at": d.get("at"), "cpu": u.get("cpu_avg"), "mem": u.get("peak_pct"), "sec": d.get("sec_all")})
+    return {"policy": {"head": ver[0] if ver else UNK, "at": ver[1] if len(ver) > 1 else None},
+            "pcs": [{"name": "이 PC", "auto_dev": env["state"], "diff": env["diff"],
+                     "parallel": (resources.get("admission") or {}).get("max_parallel", UNK), "trend": trend[-6:]},
+                    {"name": "다른 PC", "auto_dev": NORECV, "diff": None, "parallel": NORECV, "trend": []}]}
 
 
 _ANSI = __import__("re").compile(r"\x1b\[[0-9;]*m")
@@ -429,8 +501,9 @@ def _events(ledger: dict, gate: dict, prop: dict, limit: int = 12) -> list[dict]
     return ev[:limit]
 
 
-def _common_extra(ledger, gate, prop, now) -> dict:
-    return {"resources": _resources(now), "agents": _agents(now), "next": _next_work(), "closure": _closure(),
+def _common_extra(ledger, gate, prop, now, git=_git) -> dict:
+    res = _resources(now)
+    return {"resources": res, "fleet": _fleet(git, res), "agents": _agents(now), "next": _next_work(), "closure": _closure(),
             "events": _events(ledger, gate, prop),
             "ledger_open": sum(1 for r in (ledger or {}).get("requests", [])
                                if isinstance(r, dict) and r.get("classification") in ("execute", "redo")
@@ -452,7 +525,7 @@ def snapshot(rid: str | None = None, now: float | None = None, git=_git) -> dict
         return {"request": None, "stages": [], "progress": None, "complete": False,
                 "close_allowed": False, "gate": gate, "propagation": prop, "collab": collab,
                 "kit_head": (kit_head or "")[:8], "at": now, "note": "이 PC 원장에 실행 요청 없음",
-                **_common_extra(ledger, gate, prop, now)}
+                **_common_extra(ledger, gate, prop, now, git)}
 
     status = req.get("status") or UNK
     ver = req.get("verification")
@@ -497,7 +570,8 @@ def snapshot(rid: str | None = None, now: float | None = None, git=_git) -> dict
     elif any(t["state"] == FAIL for t in prop["targets"]):
         p, pd = FAIL, "실패 대상 있음"
     else:
-        p, pd = WAIT, "일부 대상 구버전"
+        miss = sum(t["state"] == NORECV for t in prop["targets"])
+        p, pd = WAIT, "일부 대상 구버전" if not miss else f"적용 기록이 없는 대상 {miss}개"
     stages.append(("전파", p, pd))
 
     blocking = [s for s in stages if s[1] not in (DONE, NA)]
@@ -515,7 +589,7 @@ def snapshot(rid: str | None = None, now: float | None = None, git=_git) -> dict
         "progress": progress, "complete": complete, "close_allowed": complete,
         "gate": gate, "propagation": prop, "collab": collab,
         "kit_head": (kit_head or "")[:8], "at": now,
-        **_common_extra(ledger, gate, prop, now),
+        **_common_extra(ledger, gate, prop, now, git),
     }
 
 
@@ -533,7 +607,9 @@ def text_view(s: dict) -> str:
         out.append(f"  진행: {pg['done']}/{pg['total']} ({pg['pct']}%)" if pg else "  진행: 분모 미확정 — 단계만 표시")
         out.append("  닫기: " + ("가능 (전부 완료)" if s["close_allowed"] else "불가 (미완료 단계 있음)"))
     for c in s.get("collab", [])[:3]:
-        out.append(f"  협업 {c['id']}: {c['status']} · {c['ack']}")
+        out.append(f"  협업 {c['id']}: {c['status']} · {c['received']} · {c['ack']}")
+    for p in (s.get("fleet") or {}).get("pcs", []):
+        out.append(f"  {p['name']}: 자동 개발 정책 {p['auto_dev']} · 동시 작업 {p['parallel']}")
     return "\n".join(out)
 
 
@@ -571,7 +647,7 @@ h4{margin:14px 0 6px;font-size:12px;font-weight:500;color:var(--sub)}
 .scroll{max-height:286px;overflow:auto}table{width:100%;border-collapse:collapse;font-size:13px}
 th{color:var(--sub);font-weight:500;text-align:left;position:sticky;top:0;background:var(--card)}
 th,td{padding:7px 10px 7px 0;border-bottom:1px solid #20304a;vertical-align:top;overflow-wrap:anywhere}tr:last-child td{border-bottom:0}
-code{font:12px ui-monospace,Consolas,monospace;color:var(--dim)}
+a{color:var(--acc)}code{font:12px ui-monospace,Consolas,monospace;color:var(--dim)}
 ul,ol{margin:0;padding:0;list-style:none;font-size:13px}li{padding:6px 0;border-bottom:1px solid #20304a;overflow-wrap:anywhere}li:last-child{border-bottom:0}
 .ev{display:grid;grid-template-columns:72px 76px 1fr;gap:8px}.ev time,.ev em{color:var(--sub);font-style:normal}
 summary{cursor:pointer}li summary{list-style:none}li summary::-webkit-details-marker{display:none}summary:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
@@ -593,7 +669,7 @@ button[disabled]{background:#26344b;color:#9fb0c8;cursor:not-allowed}
 </section>
 <section class="grid2">
  <div class="card"><h2>협업 지시 · 독립 검토 <small>보고한 지시와 현재 지시 비교</small></h2><div class="scroll"><table id="col"></table></div></div>
- <div class="card"><h2>전파 대상 · 실제 적용 <small>복사 결과 · 대상에서의 실행 검증은 별도</small></h2><div class="scroll"><table id="prop"></table></div></div>
+ <div class="card"><h2>전파 대상 · 실제 적용 <small>복사 결과 · 대상에서의 실행 검증은 별도</small></h2><div class="scroll"><table id="prop"></table><div id="pcs"></div></div></div>
 </section>
 <section class="grid2">
  <div class="card"><h2>최근 이벤트 <small>기록된 것만</small></h2><div class="scroll"><ul id="evl"></ul></div></div>
@@ -607,7 +683,7 @@ const ICON={'완료':'●','진행 중':'◐','실패':'✕','미측정':'?','�
 // 기록값 → 화면 말 (모르는 값은 기록 그대로)
 const KO={pending:'진행 중',implemented:'구현됨',verified:'보완 중',completed:'완료',done:'완료',deferred:'보류',cancelled:'취소',approval_required:'승인 필요',
  out_of_scope:'범위 밖',PASS:'통과',PARTIAL:'일부 완료',BLOCKED:'막힘',FAIL:'실패',DONE:'완료',blocked:'보류',pass:'통과',regression:'신규 회귀'};
-const TONE={'완료':'완료','통과':'완료','정상':'완료','진행 중':'진행','실행 중':'진행','일부 완료':'진행','보완 중':'진행','구현됨':'진행','실패':'실패','막힘':'실패',timeout:'실패','자원부족':'실패','미측정':'미측정'};
+const TONE={'완료':'완료','통과':'완료','정상':'완료','진행 중':'진행','실행 중':'진행','일부 완료':'진행','보완 중':'진행','구현됨':'진행','실패':'실패','막힘':'실패',timeout:'실패','자원부족':'실패','미측정':'미측정','미수신':'미측정','정책과 같음':'완료','정책과 다름':'진행'};
 function esc(x){return String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function ko(x){return KO[x]||String(x==null?'':x)}
 function cls(s){s=String(s);return s.startsWith('진행')?'진행':s.split(' ')[0]}
@@ -617,6 +693,8 @@ function iso(t){if(!t)return '';const d=new Date(t);return isNaN(d)?esc(t):d.toL
 function ago(t,now){const m=Math.max(0,Math.round((now-t)/60));return m<60?m+'분째':Math.floor(m/60)+'시간 '+m%60+'분째'}
 function bar(p){return '<div class="bar '+(p>=90?'max':p>=80?'hi':'')+'"><i style="width:'+Math.min(100,Math.max(0,p))+'%"></i></div>'}
 function gauge(n,p,d){return '<div class="g"><span>'+esc(n)+'</span>'+bar(p)+'<span><b>'+esc(p)+'%</b> <span class="sub">'+esc(d)+'</span></span></div>'}
+function links(c){const l=Object.entries(c.links||{}).filter(x=>x[1].startsWith('https://github.com/'));
+ return l.length?l.map(x=>'<a href="'+esc(x[1])+'" target="_blank" rel="noopener noreferrer">'+esc(x[0])+'</a>').join(' · '):'<code>'+esc(c.report_head||'없음')+'</code>'}
 function row(n,v){return v===''||v==null?'':'<dt>'+esc(n)+'</dt><dd>'+v+'</dd>'}
 async function tick(){if(document.hidden)return;
  try{const r=await fetch('/api/state?t='+T,{cache:'no-store'});const s=await r.json();
@@ -642,8 +720,10 @@ async function tick(){if(document.hidden)return;
  $('res').innerHTML=(hw.length?hw.join(''):'<div class="g"><span>하드웨어</span><span class="미측정">'+esc(rs.hw)+'</span></div>')
   +(cm?gauge('가상 메모리',+cm[2],cm[1]):'<div class="g"><span>가상 메모리</span><span class="미측정">'+esc(rs.commit)+'</span></div>')
   +'<h4>새 작업 허용</h4><dl class="kv">'+row('단계',esc(String(ad.level))+' · 동시 '+esc(String(ad.max_parallel))+'개 · 작업당 '+esc(String(ad.task_est_gb))+'GB')+row('대기 이유',esc(String(ad.reason)))+row('프로세스',esc(String(rs.procs)))+row('로컬 LLM',esc(rs.llm))+row('토큰','미측정 (상태줄에서만 표시)')+'</dl>';
- $('col').innerHTML='<tr><th>요청</th><th>상태</th><th>수신·보고</th><th class="hide">보고 커밋</th></tr>'+(s.collab.length?s.collab.map(c=>'<tr><td>'+esc(c.id)+'</td><td>'+pill(c.status)+'</td><td'+(c.ack.startsWith('새 지시')?' class="진행"':'')+'>'+esc(c.ack)+'</td><td class="hide"><code>'+esc(c.report_head)+'</code></td></tr>').join(''):'<tr><td colspan=4 class="sub">협업 기록 없음</td></tr>');
+ $('col').innerHTML='<tr><th>요청</th><th>상태</th><th>수신 확인</th><th>보고</th><th class="hide">근거</th></tr>'+(s.collab.length?s.collab.map(c=>'<tr><td>'+esc(c.id)+' <span class="sub">'+(String(c.path).includes('/requests/')?'지시':'검토')+' <code>'+esc(c.review_blob)+'</code></span></td><td>'+pill(c.status)+'</td><td>'+esc(c.received)+(c.received_at?' <span class="sub">'+iso(c.received_at)+'</span>':'')+'</td><td'+(c.ack.startsWith('새 지시')?' class="진행"':'')+'>'+esc(c.ack)+'</td><td class="hide">'+links(c)+'</td></tr>').join(''):'<tr><td colspan=5 class="sub">협업 기록 없음</td></tr>');
  $('prop').innerHTML='<tr><th>대상</th><th>상태</th><th class="hide">커밋</th><th class="hide">소요</th><th>시각</th></tr>'+(s.propagation.targets.length?s.propagation.targets.map(t=>'<tr><td>'+esc(t.target)+'</td><td>'+pill(t.state)+'</td><td class="hide"><code>'+esc(t.head)+'</code></td><td class="hide">'+(t.sec!=null?esc(t.sec)+'초':'')+'</td><td>'+iso(t.at)+'</td></tr>').join(''):'<tr><td colspan=5 class="sub">전파 기록 없음 (미측정)</td></tr>');
+ const fl=s.fleet;$('pcs').innerHTML='<h4>자동 개발 환경 · 정책 <code>'+esc(fl.policy.head)+'</code> '+iso(fl.policy.at)+'</h4><table><tr><th>PC</th><th>정책 적용</th><th>동시 작업</th><th>최근 회귀 자원 (평균 CPU / 최고 메모리)</th></tr>'
+  +fl.pcs.map(p=>'<tr><td>'+esc(p.name)+'</td><td>'+pill(p.auto_dev)+(p.diff?' <span class="sub">'+esc(p.diff)+'개</span>':'')+'</td><td>'+esc(p.parallel)+'</td><td>'+(p.trend.length?p.trend.map(t=>esc(t.cpu==null?'?':Math.round(t.cpu))+'/'+esc(t.mem==null?'?':Math.round(t.mem))).join(' → ')+' <span class="sub">%</span>':'<span class="미측정">'+(p.auto_dev==='미수신'?'미수신':'미측정')+'</span>')+'</td></tr>').join('')+'</table>';
  $('evl').innerHTML=s.events.length?s.events.map(e=>'<li class="ev"><time>'+tm(e.t)+'</time><em>'+esc(e.src)+'</em><span>'+esc(e.text.replace(/^(\S+) ([a-z_]+)(?= ·|$)/,(m,i,x)=>i+' '+ko(x)))+'</span></li>').join(''):'<li class="sub">기록 없음</li>';
  if(!$('nxt').querySelector('details[open]'))$('nxt').innerHTML=s.next.runnable.length?s.next.runnable.map((n,i)=>{const m=n.text.split(' ');return '<li><details><summary>'+(i+1)+'. '+esc(m.slice(0,9).join(' '))+(m.length>9?' …':'')+'</summary><div class="sub">'+esc(n.text)+'<br><code>'+esc(n.id)+'</code></div></details></li>'}).join(''):'<li class="sub">실행 가능 후보 없음</li>';
  $('close').disabled=!s.close_allowed;$('cnote').textContent=s.close_allowed?'전부 완료 — 닫아도 작업·원장은 그대로':'닫기는 전부 완료됐을 때만 — 화면만 닫고 작업·원장은 그대로';

@@ -72,8 +72,12 @@ if not errorlevel 1 (
   where winget >nul 2>&1
   if not errorlevel 1 (
     call winget install Anthropic.ClaudeCode --accept-source-agreements --accept-package-agreements
-    call refreshenv >nul 2>&1
-    echo [OK] Claude Code installed
+    if errorlevel 1 (
+      echo [WARN] Claude Code install failed - manual: https://claude.ai/download/cli
+    ) else (
+      call refreshenv >nul 2>&1
+      echo [OK] Claude Code installed
+    )
   ) else (
     echo [WARN] Install manually: https://claude.ai/download/cli
   )

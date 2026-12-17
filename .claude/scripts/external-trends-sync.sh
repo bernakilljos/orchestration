@@ -41,8 +41,8 @@ for key in "${!SOURCES[@]}"; do
   cache_file="$STATE_DIR/${key}.sha"
   raw_cache="$STATE_DIR/${key}.raw"
 
-  # fetch (timeout 15s)
-  body=$(curl -sS --max-time 15 -L -A "Mozilla/5.0 (orchestration_v1 trends-sync)" "$url" 2>/dev/null || echo "")
+  # fetch (timeout 15s) · -f = 오류 페이지(400·500)를 «변경된 본문» 으로 보지 않음
+  body=$(curl -sSf --max-time 15 -L -A "Mozilla/5.0 (orchestration_v1 trends-sync)" "$url" 2>/dev/null || echo "")
   if [ -z "$body" ]; then
     echo "[$TS_HUMAN] [skip] $key — fetch failed" >> "$LOG"
     continue
@@ -159,11 +159,26 @@ echo "[$TS_HUMAN] task created: $TASK_FILE" >> "$LOG"
 
 # 4) git branch + commit + push + PR
 if git rev-parse --git-dir >/dev/null 2>&1; then
-  git checkout -b "$BRANCH" 2>/dev/null || git checkout "$BRANCH" 2>/dev/null || true
-  git add "$TASK_FILE" "$STATE_DIR/" 2>/dev/null
-  git commit -m "chore(trends): external-trends-sync $TS_FILE — ${DETECTED_CHANGES[*]}" >/dev/null 2>&1 || true
+  # 12-17 a3137f0e: 임시 작업 폴더에서 이 스크립트가 만든 파일만 커밋한다. 종전(현재 폴더에서 가지 전환 → 커밋 → 복귀)은
+  #   그때 스테이징돼 있던 사용자의 미완성 변경까지 원격에 올리고 작업 폴더를 옛 내용으로 되돌렸다 (격리 저장소 재현).
+  #   시작점 = 원격 main (없으면 현재 커밋) → 아직 push 하지 않은 로컬 커밋도 함께 올라가지 않음
+  BASE="$(git rev-parse --verify -q origin/main || git rev-parse --verify -q HEAD)"
+  WT="$(mktemp -d)/wt"
+  MADE=0
+  if [ -n "$BASE" ] && git worktree add -q -b "$BRANCH" "$WT" "$BASE" >/dev/null 2>&1; then
+    mkdir -p "$WT/$TASKS_DIR" "$WT/$STATE_DIR"
+    cp "$TASK_FILE" "$WT/$TASK_FILE"
+    cp -R "$STATE_DIR/." "$WT/$STATE_DIR/"
+    git -C "$WT" add -- "$TASK_FILE" 2>/dev/null
+    git -C "$WT" add -- "$STATE_DIR/" 2>/dev/null
+    git -C "$WT" commit -q -m "chore(trends): external-trends-sync $TS_FILE — ${DETECTED_CHANGES[*]}" >/dev/null 2>&1 && MADE=1
+    git worktree remove --force "$WT" >/dev/null 2>&1
+  fi
+  rmdir "$(dirname "$WT")" 2>/dev/null
 
-  if command -v gh >/dev/null 2>&1; then
+  if [ "$MADE" != "1" ]; then
+    echo "[$TS_HUMAN] branch/commit 실패 — PR 생략, manual review: $TASK_FILE" >> "$LOG"
+  elif command -v gh >/dev/null 2>&1; then
     GIT_TERMINAL_PROMPT=0 git push -u origin "$BRANCH" >/dev/null 2>&1 || true
     PR_BODY=".claude/state/external-trends/pr-body-${TS_FILE}.md"
     {
@@ -182,13 +197,11 @@ if git rev-parse --git-dir >/dev/null 2>&1; then
       echo "- 보강이면 example 갱신"
     } > "$PR_BODY"
 
-    gh pr create --title "[trends] $TS_FILE — ${DETECTED_CHANGES[*]}" --body-file "$PR_BODY" --base main >/dev/null 2>&1 || \
+    gh pr create --head "$BRANCH" --title "[trends] $TS_FILE — ${DETECTED_CHANGES[*]}" --body-file "$PR_BODY" --base main >/dev/null 2>&1 || \
       echo "[$TS_HUMAN] gh pr create failed (manual review: $TASK_FILE)" >> "$LOG"
   else
     echo "[$TS_HUMAN] gh CLI not found — skip PR, manual review: $TASK_FILE" >> "$LOG"
   fi
-
-  git checkout main 2>/dev/null || git checkout master 2>/dev/null || true
 fi
 
 echo "[$TS_HUMAN] external-trends-sync done (changes: ${#DETECTED_CHANGES[@]})" >> "$LOG"

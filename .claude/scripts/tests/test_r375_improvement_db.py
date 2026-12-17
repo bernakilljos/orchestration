@@ -1129,3 +1129,41 @@ def test_37211dd4_cli_import_recheck_is_a_real_caller(tmp_path, monkeypatch, cap
     assert _j.loads(capsys.readouterr().out.strip().splitlines()[-1])["rejected"] == 0
     assert m.main(["import", str(inc), "--recheck"]) == 0                  # CLI 재검사 = 변조 거부
     assert _j.loads(capsys.readouterr().out.strip().splitlines()[-1])["rejected"] == 1
+
+
+def test_l4_ingest_keeps_producer_provenance_and_old_rows_stay_unknown(tmp_path, monkeypatch):
+    """결정 30798f94: 출처는 생산자가 남긴 값만 · 옛 줄·이상한 값은 NULL(미측정) — 지금 판으로 채우지 않는다."""
+    import json as _j
+    m, p = _m(), _db(tmp_path, monkeypatch)
+    e, v = "e:" + "a" * 12, "c:" + "b" * 12
+    rows = [{"at": 1764946799.0, "env": e, "code": v}, {"at": 1764946800.0}, {"at": 1764946801.0, "env": "C:/Users/x", "code": v + "z"},
+            {"at": 1764946802.0, "env": e, "code": None}]
+    src = tmp_path / "hook-resource.jsonl"
+    src.write_text("".join(_j.dumps({**r, "event": "pre", "tool": "Bash", "total_ms": 1.0}) + "\n" for r in rows), encoding="utf-8")
+    c = m.connect(p)
+    m.ingest_hook_resource(c, src)
+    assert c.execute("SELECT env, version_sha FROM measurements ORDER BY at").fetchall() == [(e, v), (None, None), (None, None), (e, None)]
+    c.close()
+
+
+def test_l4_compare_versions_same_env_only_and_unmeasured_when_short(tmp_path, monkeypatch):
+    m, p = _m(), _db(tmp_path, monkeypatch)
+    c = m.connect(p)
+
+    def put(kind, env, ver, value, n, hour):
+        for i in range(n):
+            c.execute("INSERT INTO measurements (at, kind, task_type, env, version_sha, value) VALUES (?,?,?,?,?,?)",
+                      (f"2026-12-17 {hour:02d}:{i:02d}:00", kind, "Bash", env, ver, value))
+    put("slow", "e1", "v1", 10, 6, 1)
+    put("slow", "e1", "v2", 30, 6, 2)
+    put("slow", "e2", "v1", 99, 6, 3)                                  # 다른 환경은 비교 상대가 아님
+    put("same", "e1", "v1", 10, 6, 1)
+    put("same", "e1", "v2", 11, 6, 2)
+    put("few", "e1", "v1", 10, 6, 1)
+    put("few", "e1", "v2", 90, 2, 2)
+    put("nometa", None, None, 10, 9, 1)
+    r = m.compare_versions(c)
+    (x,) = r["candidates"]
+    assert (x["kind"], x["env"], x["previous_version"], x["version_sha"], x["ratio"]) == ("slow", "e1", "v1", "v2", 3.0)
+    assert "확정 아님" in x["status"] and [u["group"]["kind"] for u in r["unmeasured"]] == ["few"]
+    c.close()

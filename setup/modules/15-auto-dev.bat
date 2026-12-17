@@ -51,11 +51,12 @@ if errorlevel 1 (
   echo       Manual: schtasks /create /tn "%TASK_NAME%" /tr "%WRAPPER_DST%" /sc HOURLY /mo 4 /f
   set "FAIL=1"
 ) else (
-  echo       Registered: %TASK_NAME% (every 4h)
+  echo       Registered: %TASK_NAME% (every 4h^)
+  rem Post-steps only after a successful create: on failure the old task must keep its own settings and action.
+  call "%~dp0_task-allow-battery.bat" "%TASK_NAME%"
+  powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0_task-run-hidden.ps1" -TaskName "%TASK_NAME%" -Vbs "%TARGET%\.claude\scripts\run-hidden.vbs"
 )
 
-call "%~dp0_task-allow-battery.bat" "%TASK_NAME%"
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0_task-run-hidden.ps1" -TaskName "%TASK_NAME%" -Vbs "%TARGET%\.claude\scripts\run-hidden.vbs"
 rem === 3. auto-dev 활성 플래그 ===
 echo enabled > "%TARGET%\.claude\auto-dev-enabled"
 echo       Auto-dev flag: %TARGET%\.claude\auto-dev-enabled
@@ -94,7 +95,7 @@ echo     또는 /schedule 커맨드 사용
 echo.
 
 echo [Module 15] Auto-Dev OK
-if "!FAIL!"=="1" echo       [!] Some steps had warnings
+if "!FAIL!"=="1" echo       [X] Some steps had warnings
 
 endlocal
 exit /b 0

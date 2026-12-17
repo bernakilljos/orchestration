@@ -85,8 +85,10 @@ EOF
   if [ -n "${SLACK_WEBHOOK_URL:-}" ] && command -v curl >/dev/null 2>&1; then
     PAYLOAD=$(printf '{"attachments":[{"color":"%s","title":"%s","text":"event=%s project=%s ts=%s"}]}' \
               "$SLACK_LEVEL" "$SLACK_TITLE" "$EVENT" "$(basename "$PROJECT")" "$NOW")
-    curl -s -X POST -H 'Content-type: application/json' \
-         -d "$PAYLOAD" "$SLACK_WEBHOOK_URL" >/dev/null 2>&1 \
+    # 12-17 a3137f0e: -f = 서버가 400·500 으로 답하면 실패 (종전에는 성공으로 보고 대기 파일을 지워 알림이 사라졌다)
+    # 본문은 표준 입력으로: Windows 에서 명령 인자로 넘기면 한글이 UTF-8 이 아닌 바이트로 바뀐다 (실측)
+    printf '%s' "$PAYLOAD" | curl -sf -X POST -H 'Content-type: application/json' \
+         --data-binary @- "$SLACK_WEBHOOK_URL" >/dev/null 2>&1 \
       && rm -f "$SLACK_FILE"  # 발송 성공 시 큐에서 제거
   fi
 fi

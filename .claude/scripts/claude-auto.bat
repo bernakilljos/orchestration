@@ -167,7 +167,8 @@ for /f "usebackq delims=" %%L in ("%PICKED_TASK%") do (
 
 rem --- Run Claude non-interactively (Sonnet + Opus advisor, unlimited) ---
 rem Sonnet이 실행, 복잡한 판단은 Opus가 조언 (제한 없음)
-claude -p "You are a worker agent. Read and implement this task file: %PICKED_TASK%. Follow all rules in CLAUDE.md and context\rules.md. After completion, write a brief report to docs\report-%CHILD_ID%.md. Do not ask questions - make reasonable decisions and proceed." --dangerously-skip-permissions --model claude-sonnet-4-6 --advisor claude-opus-4-6
+rem call: npm 설치본(claude.cmd)이면 call 이 없을 때 워커가 작업 1건 뒤 끝나고 잠금 파일이 남는다 (12-17 a3137f0e)
+call claude -p "You are a worker agent. Read and implement this task file: %PICKED_TASK%. Follow all rules in CLAUDE.md and context\rules.md. After completion, write a brief report to docs\report-%CHILD_ID%.md. Do not ask questions - make reasonable decisions and proceed." --dangerously-skip-permissions --model claude-sonnet-4-6 --advisor claude-opus-4-6
 
 set "CLAUDE_EXIT=!errorlevel!"
 
@@ -179,14 +180,14 @@ if !CLAUDE_EXIT! NEQ 0 (
   if exist "%PROJECT_ROOT%\.claude\tasks\stop" goto END
   timeout /t 600 /nobreak >nul
   echo [Worker-%CHILD_ID%] Token check...
-  claude -p "echo ok" --dangerously-skip-permissions >nul 2>&1
+  call claude -p "echo ok" --dangerously-skip-permissions >nul 2>&1
   if errorlevel 1 (
     echo [Worker-%CHILD_ID%] Still exhausted. Waiting 10m...
     goto CLAUDE_TOKEN_WAIT
   )
   echo [Worker-%CHILD_ID%] TOKEN RESTORED — 재실행!
   del "%PROJECT_ROOT%\.claude\claude-token-status" 2>nul
-  claude -p "You are a worker agent. Read and implement this task file: %PICKED_TASK%. Follow all rules in CLAUDE.md and context\rules.md. After completion, write a brief report to docs\report-%CHILD_ID%.md. Do not ask questions - make reasonable decisions and proceed." --dangerously-skip-permissions --model claude-sonnet-4-6 --advisor claude-opus-4-6
+  call claude -p "You are a worker agent. Read and implement this task file: %PICKED_TASK%. Follow all rules in CLAUDE.md and context\rules.md. After completion, write a brief report to docs\report-%CHILD_ID%.md. Do not ask questions - make reasonable decisions and proceed." --dangerously-skip-permissions --model claude-sonnet-4-6 --advisor claude-opus-4-6
   set "CLAUDE_EXIT=!errorlevel!"
 )
 
@@ -200,7 +201,8 @@ if exist "%PROJECT_ROOT%\.claude\hooks\post-impl-verify.sh" (
 
 rem --- Metrics 기록 (route_dispatch.md §5 Step 5) — claude-auto 도 메트릭 일관성 ---
 for %%F in ("%PICKED_TASK%") do (
-  set /a TOKENS_IN=(%%~zF)/4
+  rem 따옴표 필수: 블록 안의 닫는 괄호가 for 블록을 끝내 워커가 완료 처리 전에 죽었다 (12-17 재현)
+  set /a "TOKENS_IN=%%~zF/4"
   if "!VERIFY_PASS!"=="true" ( set "SUCCESS=1" ) else ( set "SUCCESS=0" )
   python "%PROJECT_ROOT%\.claude\scripts\lib\record_call.py" ^
     --ai claude --model claude-sonnet-4-6 ^

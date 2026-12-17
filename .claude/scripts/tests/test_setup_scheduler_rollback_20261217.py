@@ -23,6 +23,11 @@ M19 = "setup/modules/19-webtech-sync.bat"
 WATCHDOG = ".claude/scripts/external-watchdog-register.bat"
 ALL = [M15, M18, M19, WATCHDOG]
 
+# 등록 뒤 후처리(배터리 설정·숨김 실행)는 기존 작업의 설정과 실행 명령을 바꾼다 — 불렸는지 기록하는 대역
+POST = """@echo off
+echo POST>> "%ORCA_FAKE_TASK%.post"
+exit /b 0
+"""
 STUB = """@echo off
 if /i "%~1"=="/delete" del "%ORCA_FAKE_TASK%" >nul 2>&1 & exit /b 0
 if /i "%~1"=="/create" if "%ORCA_FAKE_FAIL%"=="1" exit /b 1
@@ -47,7 +52,10 @@ def _run(tmp, rel, fail=False, kill=False):
     task.write_text("OLD")
     s = (ROOT / rel).read_bytes().decode("utf-8").replace("\r\n", "\n")
     s = re.sub(r"(?im)^(\s*)schtasks(?= )", lambda m: f'{m[1]}call "{stub}"', s)
-    s = re.sub(r'(?im)^(\s*)(powershell|choice|call "%~dp0_task).*$', r"\1rem", s)
+    post = tmp / "post.bat"
+    post.write_bytes(POST.replace("\n", "\r\n").encode())
+    s = re.sub(r'(?im)^(\s*)(?:call "%~dp0_task|powershell\b.*(?:_task-run-hidden|Set-ScheduledTask)).*$', lambda m: f'{m[1]}call "{post}"', s)
+    s = re.sub(r'(?im)^(\s*)(powershell|choice).*$', r"\1rem", s)
     assert not re.search(r"(?im)^\s*(schtasks|powershell)\b", s)      # 실제 등록기·설정 변경이 남으면 실행하지 않는다
     (kit / rel).write_bytes(s.replace("\n", "\r\n").encode("utf-8"))
     parent = tmp / "parent.bat"
@@ -64,6 +72,7 @@ def test_failed_register_keeps_existing_task(tmp_path, rel):
     task, out, _ = _run(tmp_path, rel, fail=True)
     assert task == "OLD", out
     assert "CHILD_RC=" in out, out                                    # 부모 설치가 이어진다
+    assert not (tmp_path / "task.txt.post").exists(), "등록 실패인데 기존 작업의 설정·실행 명령을 바꾸는 후처리가 실행됨"   # 판정 046be70a
     assert "등록 완료" not in out and "Registered:" not in out, out     # 실패를 성공으로 알리지 않는다
 
 
@@ -71,12 +80,14 @@ def test_failed_register_keeps_existing_task(tmp_path, rel):
 def test_successful_register_replaces_task(tmp_path, rel):
     task, out, _ = _run(tmp_path, rel)
     assert task == "NEW" and "CHILD_RC=0" in out, out
+    assert (tmp_path / "task.txt.post").exists(), "등록 성공 뒤 후처리가 빠짐"
 
 
 @pytest.mark.parametrize("rel", ALL)
 def test_killswitch_leaves_scheduler_alone(tmp_path, rel):
     task, out, _ = _run(tmp_path, rel, fail=False, kill=True)
     assert task == "OLD" and "CHILD_RC=0" in out, out
+    assert not (tmp_path / "task.txt.post").exists()
 
 
 def test_auto_dev_generates_runnable_hook(tmp_path):

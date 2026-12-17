@@ -717,6 +717,7 @@ def list_waiting() -> list:
                 "task_id": tid,
                 "category": cat,
                 "command_preview": (d.get("command") or "")[:120],
+                "command_truncated": len(d.get("command") or "") > 120,   # 12-17 M02-09: 잘린 명령은 대상 전체를 대조할 수 없음
                 "detail": d.get("detail", ""),
                 "session": d.get("session", ""),
                 "age_sec": int(time.time()) - (ts or 0),

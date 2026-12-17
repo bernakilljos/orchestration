@@ -197,6 +197,21 @@ def _other_live_session(store: dict, sid: str, now: float) -> bool:
     return False
 
 
+def _other_active_transcript(transcript: str, now: float) -> bool:
+    """12-17 M02-11 (독립 판정 5ec74d3b): 기록이 비었거나 낡으면 실제로 일하는 다른 세션을 못 봐 두 세션이 함께 통과했다 →
+    같은 프로젝트 대화 기록 폴더에서 예약 시간(기본 120초) 안에 갱신된 다른 세션 파일이 있나. 예약을 못 했을 때만 부른다.
+    창을 짧게 둔 이유 = 이미 닫은 세션 때문에 혼자 쓰는 사용자를 막지 않기 위해 · 폴더를 못 읽으면 종전대로 원장 기록만으로 판정."""
+    if not transcript:
+        return False
+    me = os.path.normcase(os.path.abspath(transcript))
+    try:
+        with os.scandir(os.path.dirname(me)) as it:
+            return any(e.name.endswith(".jsonl") and os.path.normcase(e.path) != me
+                       and now - e.stat().st_mtime <= _int_env("SESSION_WRITE_RESERVE_SEC", 120) for e in it)
+    except OSError:
+        return False
+
+
 _HOLD_MSG = ("[세션 쓰기 보호] {fp} — 다른 세션이 동시에 작업 중인데 쓰기 예약을 {why}. 충돌을 막기 위해 이번 쓰기를 보류합니다 "
              "(잠시 뒤 같은 작업을 다시 시도하세요 · 진단: logs/session-write-guard.jsonl).")
 
@@ -251,12 +266,14 @@ def run_action(ctx, action):
         # 61차 P0: 예약 불가 = 동시 세션이 살아 있으면 보류(재시도) · 이 세션뿐이면 통과 + 진단 (단일 사용자 오차단 X)
         multi = _other_live_session(d, sid, now)
         if not lk.held:
+            multi = multi or _other_active_transcript(transcript, now)
             _diag("pre-lock-failed-no-reservation", key=key, sid=sid[:8], held=bool(multi))
             return Result(2, "", _HOLD_MSG.format(fp=fp, why="잡지 못했습니다(잠금 실패)")) if multi else None
         prev = d.get(key) if isinstance(d.get(key), dict) else {}
         if not (prev.get("sid") == sid and prev.get("kind") == "write"):
             d[key] = {"sid": sid, "ts": now, "kind": "reserve", "transcript": transcript}
             if not _save(d):
+                multi = multi or _other_active_transcript(transcript, now)
                 _diag("pre-reserve-save-failed", key=key, sid=sid[:8], held=bool(multi))
                 if multi:
                     return Result(2, "", _HOLD_MSG.format(fp=fp, why="저장하지 못했습니다(저장 실패)"))

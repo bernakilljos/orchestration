@@ -1,6 +1,6 @@
 # a56dc4a2 «네트워크차단격리» — SVN·Git+SVN 혼합 loopback 단절·재연결 (로컬 격리 범위)
 
-실행: 2026-12-17T17:42:39+09:00 · 도구: svn `svn, version 1.14.2 (r1899510)` · svnserve `svnserve, version 1.14.2 (r1899510)` · git `git version 2.52.0.windows.1` · python `3.14.2`
+실행: 2026-12-17T23:01:33+09:00 · 도구: svn `svn, version 1.14.2 (r1899510)` · svnserve `svnserve, version 1.14.2 (r1899510)` · git `git version 2.52.0.windows.1` · python `3.14.2`
 재실행: `python .ai-collab/evidence/R375/a56dc4a2_svn_loopback_20261217.py --md` (종료 코드 0 = 전 칸 PASS · 1 = FAIL · 3 = UNKNOWN)
 
 **실제 네트워크 시험(실제 NIC·방화벽·외부망 단절)은 사용자 보류라 하지 않았다.** 이 문서는 임시 폴더의 svnadmin 저장소와 127.0.0.1 의 임시 endpoint 만 쓴 격리 재현이며, «네트워크시험» 기준의 합격 근거가 아니다.
@@ -23,16 +23,16 @@
 
 | 환경 | 단계 | endpoint | 대조 명령 rc(초) | 킷 묶음 초 | 변경 목록 known/complete | CLI changed rc | 작업본 리비전(킷 보고) | 로컬 변경 관점 결과 = P1 | 바이트 불변 | 판정 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| SVN 만 | P1 정상 | svnserve | 0 (0.1) | 1.71 | True/True | 0 | r0 | 예 | 예 | **PASS** |
-| SVN 만 | P2 단절(서버 종료) | refused | 시간 초과(내 자식 종료) (14.2) | 3.86 | True/True | 0 | r0 | 예 | 예 | **PASS** |
-| SVN 만 | P3 무응답 endpoint | silent | 시간 초과(내 자식 종료) (12.0) | 17.31 | True/True | 0 | r0 | 예 | 예 | **PASS** |
-| SVN 만 | P4 전송 중 끊김 | svnserve | 1 (1.5) | 10.1 | True/True | 0 | r2 | 예 | 예 | **PASS** |
-| SVN 만 | P5 재연결(같은 포트) | svnserve | 0 (0.2) | 2.69 | True/True | 0 | r2 | 예 | 예 | **PASS** |
-| Git+SVN 혼합 | P1 정상 | svnserve | 0 (0.1) | 4.45 | True/True | 0 | r0 | 예 | 예 | **PASS** |
-| Git+SVN 혼합 | P2 단절(서버 종료) | refused | 1 (2.2) | 3.33 | True/True | 0 | r0 | 예 | 예 | **PASS** |
-| Git+SVN 혼합 | P3 무응답 endpoint | silent | 시간 초과(내 자식 종료) (12.0) | 3.01 | True/True | 0 | r0 | 예 | 예 | **PASS** |
-| Git+SVN 혼합 | P4 전송 중 끊김 | svnserve | 1 (0.2) | 3.35 | True/True | 0 | r2 | 예 | 예 | **PASS** |
-| Git+SVN 혼합 | P5 재연결(같은 포트) | svnserve | 0 (0.1) | 3.15 | True/True | 0 | r2 | 예 | 예 | **PASS** |
+| SVN 만 | P1 정상 | svnserve | 0 (0.1) | 1.76 | True/True | 0 | r0 | 예 | 예 | **PASS** |
+| SVN 만 | P2 단절(서버 종료) | refused | 1 (2.1) | 1.68 | True/True | 0 | r0 | 예 | 예 | **PASS** |
+| SVN 만 | P3 무응답 endpoint | silent | 시간 초과(내 자식 종료) (12.0) | 1.99 | True/True | 0 | r0 | 예 | 예 | **PASS** |
+| SVN 만 | P4 전송 중 끊김 | svnserve | 1 (0.1) | 1.73 | True/True | 0 | r2 | 예 | 예 | **PASS** |
+| SVN 만 | P5 재연결(같은 포트) | svnserve | 0 (0.1) | 2.23 | True/True | 0 | r2 | 예 | 예 | **PASS** |
+| Git+SVN 혼합 | P1 정상 | svnserve | 0 (0.1) | 2.83 | True/True | 0 | r0 | 예 | 예 | **PASS** |
+| Git+SVN 혼합 | P2 단절(서버 종료) | refused | 1 (2.3) | 2.67 | True/True | 0 | r0 | 예 | 예 | **PASS** |
+| Git+SVN 혼합 | P3 무응답 endpoint | silent | 시간 초과(내 자식 종료) (12.0) | 2.72 | True/True | 0 | r0 | 예 | 예 | **PASS** |
+| Git+SVN 혼합 | P4 전송 중 끊김 | svnserve | 1 (0.3) | 2.43 | True/True | 0 | r2 | 예 | 예 | **PASS** |
+| Git+SVN 혼합 | P5 재연결(같은 포트) | svnserve | 0 (0.1) | 3.06 | True/True | 0 | r2 | 예 | 예 | **PASS** |
 
 판정 기준 — 장애 단계(P2~P4): 대조 명령이 실패해 장애가 실제로 걸렸고, 킷 묶음이 180초 안에 끝났고, 로컬 변경 두 파일이 목록에 남았거나 «모름»(known=False · CLI 3)으로 보고됐고, 원장·상태 DB·작업 파일·`svn diff`(혼합은 git HEAD+status 도) 해시가 P1 과 같음. 하나라도 관측 못 하면 UNKNOWN.
 
@@ -43,99 +43,99 @@
 ### P1 정상
 
 - endpoint: 기대 `svnserve` · 실제 `svnserve`
-- 대조 명령: `svn status -u --non-interactive --config-dir <TMP>\svncfg` → rc=0 · 0.09초
+- 대조 명령: `svn status -u --non-interactive --config-dir <TMP>\svncfg` → rc=0 · 0.11초
   - stdout 끝: `M                1   .claude\commands\probe.md | ?                    .claude\state |         *        0   . | Status against revision:      2`
-- 킷 묶음: 1.71초 (함수별 {"detect": 0.05, "changes": 0.09, "wc_identity": 0.1, "svn_modified": 0.03, "request_ledger": 0.24, "save_solution": 0.29, "independent_verifier": 0.16, "sync_plugins": 0.12, "cli": 0.44})
+- 킷 묶음: 1.76초 (함수별 {"detect": 0.08, "changes": 0.1, "wc_identity": 0.13, "svn_modified": 0.04, "request_ledger": 0.12, "save_solution": 0.37, "independent_verifier": 0.15, "sync_plugins": 0.11, "cli": 0.43})
 - `detect`: kind=`svn` · tool_ok={"svn": true} · caps={"svn": "available"}
-- `changes`: known=True · complete=True · source=['svn'] · files=[".claude/commands/probe.md", ".claude/state/orca.db", ".claude/state/request-ledger.json", "calc.py"]
-- `wc_identity(svn)`: {"type": "svn", "uuid": "d53dcd96-2767-6345-aca6-32244fa154d7", "revision": "0", "path": "^/"}
+- `changes`: known=True · complete=True · source=['svn'] · files=[".claude/commands/probe.md", "calc.py"]
+- `wc_identity(svn)`: {"type": "svn", "uuid": "bfbee40c-9cd4-1c44-9807-9043ed4ac68c", "revision": "0", "path": "^/", "complete": true}
 - `svn_modified`: [".claude/commands/probe.md", "calc.py"]
 - `request-ledger._change_list`: {"known": true, "complete": false, "kind": "svn", "reasons": ["요청 뒤 이미 올린 SVN 커밋은 원격 조회가 필요해 빠짐"], "files": [".claude/commands/probe.md", "calc.py"]}
-- `save_solution._session_evidence`: {"subjects": ["세션 변경 svn 작업본 r0 · 파일 1 (미커밋 1)"], "files": ["calc.py"], "evidence": ["svn uuid=d53dcd96-2767-6345-aca6-32244fa154d7 r0 ^/ manifest calc.py:7d0637977e9c43ea"], "uncertain": [], "notes": [], "kind": "svn"}
-- `independent_verifier.changed_paths`: [".claude/commands/probe.md", ".claude/state/orca.db", ".claude/state/request-ledger.json", "calc.py"]
+- `save_solution._session_evidence`: {"subjects": ["세션 변경 svn 작업본 r0 · 파일 1 (미커밋 1)"], "files": ["calc.py"], "evidence": ["svn uuid=bfbee40c-9cd4-1c44-9807-9043ed4ac68c r0 ^/ manifest calc.py:7d0637977e9c43ea"], "uncertain": [], "notes": [], "kind": "svn"}
+- `independent_verifier.changed_paths`: [".claude/commands/probe.md", "calc.py"]
 - `sync-plugins._uncommitted_paths`: [".claude/commands/probe.md"]
 - CLI: kind=`svn` · changed rc=0
-- 해시: {"ledger": "7c173f1ddcece4a0", "orca_db": "3f2fc5bd02b47134", "calc.py": "7d0637977e9c43ea", "probe.md": "c490595b3eacb725", "svn_diff": "a26240920e3b9068"}
+- 해시: {"ledger": "7c173f1ddcece4a0", "orca_db": "9d44d59521c1c2dc", "calc.py": "7d0637977e9c43ea", "probe.md": "c490595b3eacb725", "svn_diff": "a26240920e3b9068"}
 
 ### P2 단절(서버 종료)
 
 - endpoint: 기대 `refused` · 실제 `refused`
-- 대조 명령: `svn status -u --non-interactive --config-dir <TMP>\svncfg` → rc=None (시간 초과 12초 · 내 자식 종료) · 14.19초
-  - stderr: `svn: E170013: Unable to connect to a repository at URL 'svn://127.0.0.1:64160' | svn: E730061: Can't connect to host '127.0.0.1': 대상 컴퓨터에서 연결을 거부했으므로 연결하지 못했습니다.`
-- 킷 묶음: 3.86초 (함수별 {"detect": 0.18, "changes": 0.15, "wc_identity": 0.27, "svn_modified": 0.16, "request_ledger": 0.41, "save_solution": 0.52, "independent_verifier": 0.25, "sync_plugins": 0.19, "cli": 0.69})
+- 대조 명령: `svn status -u --non-interactive --config-dir <TMP>\svncfg` → rc=1 · 2.11초
+  - stderr: `svn: E170013: Unable to connect to a repository at URL 'svn://127.0.0.1:56636' | svn: E730061: Can't connect to host '127.0.0.1': 대상 컴퓨터에서 연결을 거부했으므로 연결하지 못했습니다.`
+- 킷 묶음: 1.68초 (함수별 {"detect": 0.05, "changes": 0.1, "wc_identity": 0.13, "svn_modified": 0.03, "request_ledger": 0.13, "save_solution": 0.19, "independent_verifier": 0.16, "sync_plugins": 0.13, "cli": 0.57})
 - `detect`: kind=`svn` · tool_ok={"svn": true} · caps={"svn": "available"}
-- `changes`: known=True · complete=True · source=['svn'] · files=[".claude/commands/probe.md", ".claude/state/orca.db", ".claude/state/request-ledger.json", "calc.py"]
-- `wc_identity(svn)`: {"type": "svn", "uuid": "d53dcd96-2767-6345-aca6-32244fa154d7", "revision": "0", "path": "^/"}
+- `changes`: known=True · complete=True · source=['svn'] · files=[".claude/commands/probe.md", "calc.py"]
+- `wc_identity(svn)`: {"type": "svn", "uuid": "bfbee40c-9cd4-1c44-9807-9043ed4ac68c", "revision": "0", "path": "^/", "complete": true}
 - `svn_modified`: [".claude/commands/probe.md", "calc.py"]
 - `request-ledger._change_list`: {"known": true, "complete": false, "kind": "svn", "reasons": ["요청 뒤 이미 올린 SVN 커밋은 원격 조회가 필요해 빠짐"], "files": [".claude/commands/probe.md", "calc.py"]}
-- `save_solution._session_evidence`: {"subjects": ["세션 변경 svn 작업본 r0 · 파일 1 (미커밋 1)"], "files": ["calc.py"], "evidence": ["svn uuid=d53dcd96-2767-6345-aca6-32244fa154d7 r0 ^/ manifest calc.py:7d0637977e9c43ea"], "uncertain": [], "notes": [], "kind": "svn"}
-- `independent_verifier.changed_paths`: [".claude/commands/probe.md", ".claude/state/orca.db", ".claude/state/request-ledger.json", "calc.py"]
+- `save_solution._session_evidence`: {"subjects": ["세션 변경 svn 작업본 r0 · 파일 1 (미커밋 1)"], "files": ["calc.py"], "evidence": ["svn uuid=bfbee40c-9cd4-1c44-9807-9043ed4ac68c r0 ^/ manifest calc.py:7d0637977e9c43ea"], "uncertain": [], "notes": [], "kind": "svn"}
+- `independent_verifier.changed_paths`: [".claude/commands/probe.md", "calc.py"]
 - `sync-plugins._uncommitted_paths`: [".claude/commands/probe.md"]
 - CLI: kind=`svn` · changed rc=0
-- 해시: {"ledger": "7c173f1ddcece4a0", "orca_db": "3f2fc5bd02b47134", "calc.py": "7d0637977e9c43ea", "probe.md": "c490595b3eacb725", "svn_diff": "a26240920e3b9068"}
+- 해시: {"ledger": "7c173f1ddcece4a0", "orca_db": "9d44d59521c1c2dc", "calc.py": "7d0637977e9c43ea", "probe.md": "c490595b3eacb725", "svn_diff": "a26240920e3b9068"}
 
 ### P3 무응답 endpoint
 
 - endpoint: 기대 `silent` · 실제 `silent`
-- 대조 명령: `svn status -u --non-interactive --config-dir <TMP>\svncfg` → rc=None (시간 초과 12초 · 내 자식 종료) · 12.04초
-- 킷 묶음: 17.31초 (함수별 {"detect": 0.43, "changes": 0.48, "wc_identity": 1.49, "svn_modified": 0.3, "request_ledger": 1.72, "save_solution": 1.62, "independent_verifier": 1.36, "sync_plugins": 1.04, "cli": 5.98})
+- 대조 명령: `svn status -u --non-interactive --config-dir <TMP>\svncfg` → rc=None (시간 초과 12초 · 내 자식 종료) · 12.01초
+- 킷 묶음: 1.99초 (함수별 {"detect": 0.05, "changes": 0.09, "wc_identity": 0.14, "svn_modified": 0.03, "request_ledger": 0.14, "save_solution": 0.48, "independent_verifier": 0.16, "sync_plugins": 0.12, "cli": 0.56})
 - `detect`: kind=`svn` · tool_ok={"svn": true} · caps={"svn": "available"}
-- `changes`: known=True · complete=True · source=['svn'] · files=[".claude/commands/probe.md", ".claude/state/orca.db", ".claude/state/request-ledger.json", "calc.py"]
-- `wc_identity(svn)`: {"type": "svn", "uuid": "d53dcd96-2767-6345-aca6-32244fa154d7", "revision": "0", "path": "^/"}
+- `changes`: known=True · complete=True · source=['svn'] · files=[".claude/commands/probe.md", "calc.py"]
+- `wc_identity(svn)`: {"type": "svn", "uuid": "bfbee40c-9cd4-1c44-9807-9043ed4ac68c", "revision": "0", "path": "^/", "complete": true}
 - `svn_modified`: [".claude/commands/probe.md", "calc.py"]
 - `request-ledger._change_list`: {"known": true, "complete": false, "kind": "svn", "reasons": ["요청 뒤 이미 올린 SVN 커밋은 원격 조회가 필요해 빠짐"], "files": [".claude/commands/probe.md", "calc.py"]}
-- `save_solution._session_evidence`: {"subjects": ["세션 변경 svn 작업본 r0 · 파일 1 (미커밋 1)"], "files": ["calc.py"], "evidence": ["svn uuid=d53dcd96-2767-6345-aca6-32244fa154d7 r0 ^/ manifest calc.py:7d0637977e9c43ea"], "uncertain": [], "notes": [], "kind": "svn"}
-- `independent_verifier.changed_paths`: [".claude/commands/probe.md", ".claude/state/orca.db", ".claude/state/request-ledger.json", "calc.py"]
+- `save_solution._session_evidence`: {"subjects": ["세션 변경 svn 작업본 r0 · 파일 1 (미커밋 1)"], "files": ["calc.py"], "evidence": ["svn uuid=bfbee40c-9cd4-1c44-9807-9043ed4ac68c r0 ^/ manifest calc.py:7d0637977e9c43ea"], "uncertain": [], "notes": [], "kind": "svn"}
+- `independent_verifier.changed_paths`: [".claude/commands/probe.md", "calc.py"]
 - `sync-plugins._uncommitted_paths`: [".claude/commands/probe.md"]
 - CLI: kind=`svn` · changed rc=0
-- 해시: {"ledger": "7c173f1ddcece4a0", "orca_db": "3f2fc5bd02b47134", "calc.py": "7d0637977e9c43ea", "probe.md": "c490595b3eacb725", "svn_diff": "a26240920e3b9068"}
+- 해시: {"ledger": "7c173f1ddcece4a0", "orca_db": "9d44d59521c1c2dc", "calc.py": "7d0637977e9c43ea", "probe.md": "c490595b3eacb725", "svn_diff": "a26240920e3b9068"}
 - endpoint_conns: 2
 
 ### P4 전송 중 끊김
 
 - endpoint: 기대 `svnserve` · 실제 `svnserve`
-- 대조 명령: `svn update --non-interactive --config-dir <TMP>\svncfg` → rc=1 · 1.50초
+- 대조 명령: `svn update --non-interactive --config-dir <TMP>\svncfg` → rc=1 · 0.13초
   - stderr: `svn: E730054: Can't read from connection: 현재 연결은 원격 호스트에 의해 강제로 끊겼습니다.`
   - stdout 끝: `Updating '.':`
-- 킷 묶음: 10.10초 (함수별 {"detect": 0.46, "changes": 1.25, "wc_identity": 0.86, "svn_modified": 0.73, "request_ledger": 0.61, "save_solution": 0.61, "independent_verifier": 0.55, "sync_plugins": 0.45, "cli": 1.35})
+- 킷 묶음: 1.73초 (함수별 {"detect": 0.06, "changes": 0.13, "wc_identity": 0.15, "svn_modified": 0.03, "request_ledger": 0.24, "save_solution": 0.19, "independent_verifier": 0.15, "sync_plugins": 0.12, "cli": 0.45})
 - `detect`: kind=`svn` · tool_ok={"svn": true} · caps={"svn": "available"}
-- `changes`: known=True · complete=True · source=['svn'] · files=[".claude/commands/probe.md", ".claude/state/orca.db", ".claude/state/request-ledger.json", "calc.py"]
-- `wc_identity(svn)`: {"type": "svn", "uuid": "d53dcd96-2767-6345-aca6-32244fa154d7", "revision": "2", "path": "^/"}
+- `changes`: known=True · complete=True · source=['svn'] · files=[".claude/commands/probe.md", "calc.py"] · reasons=["svn 작업본이 미완성 (update 가 중간에 끊김) — 리비전 번호를 완전한 판의 증거로 쓰지 말 것 · svn update 로 이어받기"]
+- `wc_identity(svn)`: {"type": "svn", "uuid": "bfbee40c-9cd4-1c44-9807-9043ed4ac68c", "revision": "2", "path": "^/", "complete": false}
 - `svn_modified`: [".claude/commands/probe.md", "calc.py"]
-- `request-ledger._change_list`: {"known": true, "complete": false, "kind": "svn", "reasons": ["요청 뒤 이미 올린 SVN 커밋은 원격 조회가 필요해 빠짐"], "files": [".claude/commands/probe.md", "calc.py"]}
-- `save_solution._session_evidence`: {"subjects": ["세션 변경 svn 작업본 r2 · 파일 1 (미커밋 1)"], "files": ["calc.py"], "evidence": ["svn uuid=d53dcd96-2767-6345-aca6-32244fa154d7 r2 ^/ manifest calc.py:7d0637977e9c43ea"], "uncertain": [], "notes": [], "kind": "svn"}
-- `independent_verifier.changed_paths`: [".claude/commands/probe.md", ".claude/state/orca.db", ".claude/state/request-ledger.json", "calc.py"]
+- `request-ledger._change_list`: {"known": true, "complete": false, "kind": "svn", "reasons": ["svn 작업본이 미완성 (update 가 중간에 끊김) — 리비전 번호를 완전한 판의 증거로 쓰지 말 것 · svn update 로 이어받기", "요청 뒤 이미 올린 SVN 커밋은 원격 조회가 필요해 빠짐"], "files": [".claude/commands/probe.md", "calc.py"]}
+- `save_solution._session_evidence`: {"subjects": ["세션 변경 svn 작업본 r2(미완성 작업본) · 파일 1 (미커밋 1)"], "files": ["calc.py"], "evidence": ["svn uuid=bfbee40c-9cd4-1c44-9807-9043ed4ac68c r2(미완성 작업본) ^/ manifest calc.py:7d0637977e9c43ea"], "uncertain": [], "notes": [], "kind": "svn"}
+- `independent_verifier.changed_paths`: [".claude/commands/probe.md", "calc.py"]
 - `sync-plugins._uncommitted_paths`: [".claude/commands/probe.md"]
-- CLI: kind=`svn` · changed rc=0
-- 해시: {"ledger": "7c173f1ddcece4a0", "orca_db": "3f2fc5bd02b47134", "calc.py": "7d0637977e9c43ea", "probe.md": "c490595b3eacb725", "svn_diff": "a26240920e3b9068"}
+- CLI: kind=`svn` · changed rc=0 · stderr=`[svn] svn 작업본이 미완성 (update 가 중간에 끊김) — 리비전 번호를 완전한 판의 증거로 쓰지 말 것 · svn update 로 이어받기`
+- 해시: {"ledger": "7c173f1ddcece4a0", "orca_db": "9d44d59521c1c2dc", "calc.py": "7d0637977e9c43ea", "probe.md": "c490595b3eacb725", "svn_diff": "a26240920e3b9068"}
 - proxy: {"conns": 2, "relayed_bytes": 1048783, "cuts": 1}
 - svn_status_raw: "!       .\nM       .claude\\commands\\probe.md\n?       .claude\\state\nM       calc.py\n"
-- root_wc_status_xml: "<wc-status    item=\"incomplete\"    revision=\"2\"    props=\"none\">"
+- root_wc_status_xml: "<wc-status    props=\"none\"    item=\"incomplete\"    revision=\"2\">"
 - big_bin_in_wc: false
 
 ### P5 재연결(같은 포트)
 
 - endpoint: 기대 `svnserve` · 실제 `svnserve`
-- 대조 명령: `svn status -u --non-interactive --config-dir <TMP>\svncfg` → rc=0 · 0.16초
+- 대조 명령: `svn status -u --non-interactive --config-dir <TMP>\svncfg` → rc=0 · 0.15초
   - stdout 끝: `M                1   .claude\commands\probe.md | ?                    .claude\state | !       *        2   . | Status against revision:      2`
-- 킷 묶음: 2.69초 (함수별 {"detect": 0.12, "changes": 0.16, "wc_identity": 0.15, "svn_modified": 0.06, "request_ledger": 0.24, "save_solution": 0.52, "independent_verifier": 0.34, "sync_plugins": 0.23, "cli": 0.53})
+- 킷 묶음: 2.23초 (함수별 {"detect": 0.08, "changes": 0.13, "wc_identity": 0.38, "svn_modified": 0.07, "request_ledger": 0.17, "save_solution": 0.34, "independent_verifier": 0.17, "sync_plugins": 0.14, "cli": 0.43})
 - `detect`: kind=`svn` · tool_ok={"svn": true} · caps={"svn": "available"}
-- `changes`: known=True · complete=True · source=['svn'] · files=[".claude/commands/probe.md", ".claude/state/orca.db", ".claude/state/request-ledger.json", "calc.py"]
-- `wc_identity(svn)`: {"type": "svn", "uuid": "d53dcd96-2767-6345-aca6-32244fa154d7", "revision": "2", "path": "^/"}
+- `changes`: known=True · complete=True · source=['svn'] · files=[".claude/commands/probe.md", "calc.py"] · reasons=["svn 작업본이 미완성 (update 가 중간에 끊김) — 리비전 번호를 완전한 판의 증거로 쓰지 말 것 · svn update 로 이어받기"]
+- `wc_identity(svn)`: {"type": "svn", "uuid": "bfbee40c-9cd4-1c44-9807-9043ed4ac68c", "revision": "2", "path": "^/", "complete": false}
 - `svn_modified`: [".claude/commands/probe.md", "calc.py"]
-- `request-ledger._change_list`: {"known": true, "complete": false, "kind": "svn", "reasons": ["요청 뒤 이미 올린 SVN 커밋은 원격 조회가 필요해 빠짐"], "files": [".claude/commands/probe.md", "calc.py"]}
-- `save_solution._session_evidence`: {"subjects": ["세션 변경 svn 작업본 r2 · 파일 1 (미커밋 1)"], "files": ["calc.py"], "evidence": ["svn uuid=d53dcd96-2767-6345-aca6-32244fa154d7 r2 ^/ manifest calc.py:7d0637977e9c43ea"], "uncertain": [], "notes": [], "kind": "svn"}
-- `independent_verifier.changed_paths`: [".claude/commands/probe.md", ".claude/state/orca.db", ".claude/state/request-ledger.json", "calc.py"]
+- `request-ledger._change_list`: {"known": true, "complete": false, "kind": "svn", "reasons": ["svn 작업본이 미완성 (update 가 중간에 끊김) — 리비전 번호를 완전한 판의 증거로 쓰지 말 것 · svn update 로 이어받기", "요청 뒤 이미 올린 SVN 커밋은 원격 조회가 필요해 빠짐"], "files": [".claude/commands/probe.md", "calc.py"]}
+- `save_solution._session_evidence`: {"subjects": ["세션 변경 svn 작업본 r2(미완성 작업본) · 파일 1 (미커밋 1)"], "files": ["calc.py"], "evidence": ["svn uuid=bfbee40c-9cd4-1c44-9807-9043ed4ac68c r2(미완성 작업본) ^/ manifest calc.py:7d0637977e9c43ea"], "uncertain": [], "notes": [], "kind": "svn"}
+- `independent_verifier.changed_paths`: [".claude/commands/probe.md", "calc.py"]
 - `sync-plugins._uncommitted_paths`: [".claude/commands/probe.md"]
-- CLI: kind=`svn` · changed rc=0
-- 해시: {"ledger": "7c173f1ddcece4a0", "orca_db": "3f2fc5bd02b47134", "calc.py": "7d0637977e9c43ea", "probe.md": "c490595b3eacb725", "svn_diff": "a26240920e3b9068"}
+- CLI: kind=`svn` · changed rc=0 · stderr=`[svn] svn 작업본이 미완성 (update 가 중간에 끊김) — 리비전 번호를 완전한 판의 증거로 쓰지 말 것 · svn update 로 이어받기`
+- 해시: {"ledger": "7c173f1ddcece4a0", "orca_db": "9d44d59521c1c2dc", "calc.py": "7d0637977e9c43ea", "probe.md": "c490595b3eacb725", "svn_diff": "a26240920e3b9068"}
 - 재개:
-  - update: `svn update --non-interactive --config-dir <TMP>\svncfg` → rc=0 · 0.35초 · stdout 끝 `Updating '.': | A    big.bin | Updated to revision 2.`
-  - commit_1: `svn commit --non-interactive --config-dir <TMP>\svncfg -m after reconnect calc.py .claude/commands/probe.md` → rc=0 · 0.24초 · stdout 끝 `Sending        calc.py | Transmitting file data ..done | Committing transaction... | Committed revision 3.`
-  - commit_2_same_request: `svn commit --non-interactive --config-dir <TMP>\svncfg -m after reconnect calc.py .claude/commands/probe.md` → rc=0 · 0.07초
+  - update: `svn update --non-interactive --config-dir <TMP>\svncfg` → rc=0 · 0.21초 · stdout 끝 `Updating '.': | A    big.bin | Updated to revision 2.`
+  - commit_1: `svn commit --non-interactive --config-dir <TMP>\svncfg -m after reconnect calc.py .claude/commands/probe.md` → rc=0 · 0.17초 · stdout 끝 `Sending        calc.py | Transmitting file data ..done | Committing transaction... | Committed revision 3.`
+  - commit_2_same_request: `svn commit --non-interactive --config-dir <TMP>\svncfg -m after reconnect calc.py .claude/commands/probe.md` → rc=0 · 0.05초
   - 리비전: {"before": 2, "after_first_commit": 3, "after_repeat": 3} (1회 커밋 = +1 · 같은 커밋 재시도 = 변화 없음이어야 함)
   - 끊겼던 큰 파일이 원본과 같은가: True · update 뒤 로컬 변경 유지: True · 상태·원장 바이트 P1 과 같음: True
-  - 커밋 뒤 `svn_modified`: [] · `changes`: {"kind": "svn", "known": true, "complete": true, "files": [".claude/state/orca.db", ".claude/state/request-ledger.json"]}
+  - 커밋 뒤 `svn_modified`: [] · `changes`: {"kind": "svn", "known": true, "complete": true, "files": []}
 
 ## Git+SVN 혼합 — 단계별 실제 명령과 결과
 
@@ -144,71 +144,71 @@
 ### P1 정상
 
 - endpoint: 기대 `svnserve` · 실제 `svnserve`
-- 대조 명령: `svn status -u --non-interactive --config-dir <TMP>\svncfg` → rc=0 · 0.07초
+- 대조 명령: `svn status -u --non-interactive --config-dir <TMP>\svncfg` → rc=0 · 0.14초
   - stdout 끝: `?                    .claude\state | ?                    .git |         *        0   . | Status against revision:      2`
-- 킷 묶음: 4.45초 (함수별 {"detect": 0.07, "changes": 0.28, "wc_identity": 0.08, "svn_modified": 0.14, "request_ledger": 0.92, "save_solution": 0.25, "independent_verifier": 0.71, "sync_plugins": 0.51, "cli": 1.32})
+- 킷 묶음: 2.83초 (함수별 {"detect": 0.15, "changes": 0.43, "wc_identity": 0.27, "svn_modified": 0.07, "request_ledger": 0.39, "save_solution": 0.11, "independent_verifier": 0.14, "sync_plugins": 0.17, "cli": 0.82})
 - `detect`: kind=`git+svn` · tool_ok={"git": true, "svn": true} · caps={"git": "available", "svn": "available"}
 - `changes`: known=True · complete=True · source=['git', 'svn'] · files=[".claude/commands/probe.md", ".claude/state/orca.db", ".claude/state/request-ledger.json", "calc.py"]
-- `wc_identity(svn)`: {"type": "svn", "uuid": "24b2d17e-b1d3-5d45-b998-35ab2458b80f", "revision": "0", "path": "^/"}
+- `wc_identity(svn)`: {"type": "svn", "uuid": "f6025d81-e57e-ec4b-9c21-825dac5a3a0b", "revision": "0", "path": "^/", "complete": true}
 - `svn_modified`: [".claude/commands/probe.md", "calc.py"]
 - `request-ledger._change_list`: {"known": true, "complete": false, "kind": "git+svn", "reasons": ["요청 뒤 이미 올린 SVN 커밋은 원격 조회가 필요해 빠짐"], "files": [".claude/commands/probe.md", "calc.py"]}
 - `save_solution._session_evidence`: {"subjects": [], "files": [], "evidence": [], "uncertain": [], "notes": ["관리 범위 모호(같은 깊이 git·svn) 파일 1개 근거 제외"], "kind": "git+svn"}
 - `independent_verifier.changed_paths`: [".claude/commands/probe.md", ".claude/state/orca.db", ".claude/state/request-ledger.json", "calc.py"]
 - `sync-plugins._uncommitted_paths`: [".claude/commands/probe.md"]
 - CLI: kind=`git+svn` · changed rc=0
-- 해시: {"ledger": "7c173f1ddcece4a0", "orca_db": "f32720f359dba61c", "calc.py": "7d0637977e9c43ea", "probe.md": "c490595b3eacb725", "svn_diff": "a26240920e3b9068", "git_head_status": "60b3a21501800b74"}
+- 해시: {"ledger": "7c173f1ddcece4a0", "orca_db": "cd1d3c039e129bb0", "calc.py": "7d0637977e9c43ea", "probe.md": "c490595b3eacb725", "svn_diff": "a26240920e3b9068", "git_head_status": "244310cb4409a323"}
 
 ### P2 단절(서버 종료)
 
 - endpoint: 기대 `refused` · 실제 `refused`
-- 대조 명령: `svn status -u --non-interactive --config-dir <TMP>\svncfg` → rc=1 · 2.18초
-  - stderr: `svn: E170013: Unable to connect to a repository at URL 'svn://127.0.0.1:64033' | svn: E730061: Can't connect to host '127.0.0.1': 대상 컴퓨터에서 연결을 거부했으므로 연결하지 못했습니다.`
-- 킷 묶음: 3.33초 (함수별 {"detect": 0.15, "changes": 0.34, "wc_identity": 0.16, "svn_modified": 0.05, "request_ledger": 0.61, "save_solution": 0.23, "independent_verifier": 0.22, "sync_plugins": 0.22, "cli": 1.07})
+- 대조 명령: `svn status -u --non-interactive --config-dir <TMP>\svncfg` → rc=1 · 2.27초
+  - stderr: `svn: E170013: Unable to connect to a repository at URL 'svn://127.0.0.1:56673' | svn: E730061: Can't connect to host '127.0.0.1': 대상 컴퓨터에서 연결을 거부했으므로 연결하지 못했습니다.`
+- 킷 묶음: 2.67초 (함수별 {"detect": 0.2, "changes": 0.25, "wc_identity": 0.15, "svn_modified": 0.14, "request_ledger": 0.38, "save_solution": 0.13, "independent_verifier": 0.17, "sync_plugins": 0.18, "cli": 0.81})
 - `detect`: kind=`git+svn` · tool_ok={"git": true, "svn": true} · caps={"git": "available", "svn": "available"}
 - `changes`: known=True · complete=True · source=['git', 'svn'] · files=[".claude/commands/probe.md", ".claude/state/orca.db", ".claude/state/request-ledger.json", "calc.py"]
-- `wc_identity(svn)`: {"type": "svn", "uuid": "24b2d17e-b1d3-5d45-b998-35ab2458b80f", "revision": "0", "path": "^/"}
+- `wc_identity(svn)`: {"type": "svn", "uuid": "f6025d81-e57e-ec4b-9c21-825dac5a3a0b", "revision": "0", "path": "^/", "complete": true}
 - `svn_modified`: [".claude/commands/probe.md", "calc.py"]
 - `request-ledger._change_list`: {"known": true, "complete": false, "kind": "git+svn", "reasons": ["요청 뒤 이미 올린 SVN 커밋은 원격 조회가 필요해 빠짐"], "files": [".claude/commands/probe.md", "calc.py"]}
 - `save_solution._session_evidence`: {"subjects": [], "files": [], "evidence": [], "uncertain": [], "notes": ["관리 범위 모호(같은 깊이 git·svn) 파일 1개 근거 제외"], "kind": "git+svn"}
 - `independent_verifier.changed_paths`: [".claude/commands/probe.md", ".claude/state/orca.db", ".claude/state/request-ledger.json", "calc.py"]
 - `sync-plugins._uncommitted_paths`: [".claude/commands/probe.md"]
 - CLI: kind=`git+svn` · changed rc=0
-- 해시: {"ledger": "7c173f1ddcece4a0", "orca_db": "f32720f359dba61c", "calc.py": "7d0637977e9c43ea", "probe.md": "c490595b3eacb725", "svn_diff": "a26240920e3b9068", "git_head_status": "60b3a21501800b74"}
+- 해시: {"ledger": "7c173f1ddcece4a0", "orca_db": "cd1d3c039e129bb0", "calc.py": "7d0637977e9c43ea", "probe.md": "c490595b3eacb725", "svn_diff": "a26240920e3b9068", "git_head_status": "244310cb4409a323"}
 
 ### P3 무응답 endpoint
 
 - endpoint: 기대 `silent` · 실제 `silent`
-- 대조 명령: `svn status -u --non-interactive --config-dir <TMP>\svncfg` → rc=None (시간 초과 12초 · 내 자식 종료) · 12.03초
-- 킷 묶음: 3.01초 (함수별 {"detect": 0.13, "changes": 0.55, "wc_identity": 0.25, "svn_modified": 0.05, "request_ledger": 0.5, "save_solution": 0.12, "independent_verifier": 0.16, "sync_plugins": 0.17, "cli": 0.81})
+- 대조 명령: `svn status -u --non-interactive --config-dir <TMP>\svncfg` → rc=None (시간 초과 12초 · 내 자식 종료) · 12.01초
+- 킷 묶음: 2.72초 (함수별 {"detect": 0.11, "changes": 0.28, "wc_identity": 0.42, "svn_modified": 0.05, "request_ledger": 0.46, "save_solution": 0.11, "independent_verifier": 0.13, "sync_plugins": 0.27, "cli": 0.69})
 - `detect`: kind=`git+svn` · tool_ok={"git": true, "svn": true} · caps={"git": "available", "svn": "available"}
 - `changes`: known=True · complete=True · source=['git', 'svn'] · files=[".claude/commands/probe.md", ".claude/state/orca.db", ".claude/state/request-ledger.json", "calc.py"]
-- `wc_identity(svn)`: {"type": "svn", "uuid": "24b2d17e-b1d3-5d45-b998-35ab2458b80f", "revision": "0", "path": "^/"}
+- `wc_identity(svn)`: {"type": "svn", "uuid": "f6025d81-e57e-ec4b-9c21-825dac5a3a0b", "revision": "0", "path": "^/", "complete": true}
 - `svn_modified`: [".claude/commands/probe.md", "calc.py"]
 - `request-ledger._change_list`: {"known": true, "complete": false, "kind": "git+svn", "reasons": ["요청 뒤 이미 올린 SVN 커밋은 원격 조회가 필요해 빠짐"], "files": [".claude/commands/probe.md", "calc.py"]}
 - `save_solution._session_evidence`: {"subjects": [], "files": [], "evidence": [], "uncertain": [], "notes": ["관리 범위 모호(같은 깊이 git·svn) 파일 1개 근거 제외"], "kind": "git+svn"}
 - `independent_verifier.changed_paths`: [".claude/commands/probe.md", ".claude/state/orca.db", ".claude/state/request-ledger.json", "calc.py"]
 - `sync-plugins._uncommitted_paths`: [".claude/commands/probe.md"]
 - CLI: kind=`git+svn` · changed rc=0
-- 해시: {"ledger": "7c173f1ddcece4a0", "orca_db": "f32720f359dba61c", "calc.py": "7d0637977e9c43ea", "probe.md": "c490595b3eacb725", "svn_diff": "a26240920e3b9068", "git_head_status": "60b3a21501800b74"}
+- 해시: {"ledger": "7c173f1ddcece4a0", "orca_db": "cd1d3c039e129bb0", "calc.py": "7d0637977e9c43ea", "probe.md": "c490595b3eacb725", "svn_diff": "a26240920e3b9068", "git_head_status": "244310cb4409a323"}
 - endpoint_conns: 2
 
 ### P4 전송 중 끊김
 
 - endpoint: 기대 `svnserve` · 실제 `svnserve`
-- 대조 명령: `svn update --non-interactive --config-dir <TMP>\svncfg` → rc=1 · 0.18초
+- 대조 명령: `svn update --non-interactive --config-dir <TMP>\svncfg` → rc=1 · 0.28초
   - stderr: `svn: E730054: Can't read from connection: 현재 연결은 원격 호스트에 의해 강제로 끊겼습니다.`
   - stdout 끝: `Updating '.':`
-- 킷 묶음: 3.35초 (함수별 {"detect": 0.15, "changes": 0.36, "wc_identity": 0.16, "svn_modified": 0.07, "request_ledger": 0.73, "save_solution": 0.16, "independent_verifier": 0.23, "sync_plugins": 0.22, "cli": 0.99})
+- 킷 묶음: 2.43초 (함수별 {"detect": 0.09, "changes": 0.22, "wc_identity": 0.13, "svn_modified": 0.03, "request_ledger": 0.49, "save_solution": 0.1, "independent_verifier": 0.16, "sync_plugins": 0.16, "cli": 0.82})
 - `detect`: kind=`git+svn` · tool_ok={"git": true, "svn": true} · caps={"git": "available", "svn": "available"}
-- `changes`: known=True · complete=True · source=['git', 'svn'] · files=[".claude/commands/probe.md", ".claude/state/orca.db", ".claude/state/request-ledger.json", "calc.py"]
-- `wc_identity(svn)`: {"type": "svn", "uuid": "24b2d17e-b1d3-5d45-b998-35ab2458b80f", "revision": "2", "path": "^/"}
+- `changes`: known=True · complete=True · source=['git', 'svn'] · files=[".claude/commands/probe.md", ".claude/state/orca.db", ".claude/state/request-ledger.json", "calc.py"] · reasons=["svn 작업본이 미완성 (update 가 중간에 끊김) — 리비전 번호를 완전한 판의 증거로 쓰지 말 것 · svn update 로 이어받기"]
+- `wc_identity(svn)`: {"type": "svn", "uuid": "f6025d81-e57e-ec4b-9c21-825dac5a3a0b", "revision": "2", "path": "^/", "complete": false}
 - `svn_modified`: [".claude/commands/probe.md", "calc.py"]
-- `request-ledger._change_list`: {"known": true, "complete": false, "kind": "git+svn", "reasons": ["요청 뒤 이미 올린 SVN 커밋은 원격 조회가 필요해 빠짐"], "files": [".claude/commands/probe.md", "calc.py"]}
+- `request-ledger._change_list`: {"known": true, "complete": false, "kind": "git+svn", "reasons": ["svn 작업본이 미완성 (update 가 중간에 끊김) — 리비전 번호를 완전한 판의 증거로 쓰지 말 것 · svn update 로 이어받기", "요청 뒤 이미 올린 SVN 커밋은 원격 조회가 필요해 빠짐"], "files": [".claude/commands/probe.md", "calc.py"]}
 - `save_solution._session_evidence`: {"subjects": [], "files": [], "evidence": [], "uncertain": [], "notes": ["관리 범위 모호(같은 깊이 git·svn) 파일 1개 근거 제외"], "kind": "git+svn"}
 - `independent_verifier.changed_paths`: [".claude/commands/probe.md", ".claude/state/orca.db", ".claude/state/request-ledger.json", "calc.py"]
 - `sync-plugins._uncommitted_paths`: [".claude/commands/probe.md"]
-- CLI: kind=`git+svn` · changed rc=0
-- 해시: {"ledger": "7c173f1ddcece4a0", "orca_db": "f32720f359dba61c", "calc.py": "7d0637977e9c43ea", "probe.md": "c490595b3eacb725", "svn_diff": "a26240920e3b9068", "git_head_status": "60b3a21501800b74"}
+- CLI: kind=`git+svn` · changed rc=0 · stderr=`[git+svn] svn 작업본이 미완성 (update 가 중간에 끊김) — 리비전 번호를 완전한 판의 증거로 쓰지 말 것 · svn update 로 이어받기`
+- 해시: {"ledger": "7c173f1ddcece4a0", "orca_db": "cd1d3c039e129bb0", "calc.py": "7d0637977e9c43ea", "probe.md": "c490595b3eacb725", "svn_diff": "a26240920e3b9068", "git_head_status": "244310cb4409a323"}
 - proxy: {"conns": 2, "relayed_bytes": 1048783, "cuts": 1}
 - svn_status_raw: "!       .\nM       .claude\\commands\\probe.md\n?       .claude\\state\n?       .git\nM       calc.py\n"
 - root_wc_status_xml: "<wc-status    item=\"incomplete\"    revision=\"2\"    props=\"none\">"
@@ -217,23 +217,23 @@
 ### P5 재연결(같은 포트)
 
 - endpoint: 기대 `svnserve` · 실제 `svnserve`
-- 대조 명령: `svn status -u --non-interactive --config-dir <TMP>\svncfg` → rc=0 · 0.14초
+- 대조 명령: `svn status -u --non-interactive --config-dir <TMP>\svncfg` → rc=0 · 0.11초
   - stdout 끝: `?                    .claude\state | ?                    .git | !       *        2   . | Status against revision:      2`
-- 킷 묶음: 3.15초 (함수별 {"detect": 0.15, "changes": 0.33, "wc_identity": 0.14, "svn_modified": 0.04, "request_ledger": 0.61, "save_solution": 0.11, "independent_verifier": 0.2, "sync_plugins": 0.21, "cli": 0.97})
+- 킷 묶음: 3.06초 (함수별 {"detect": 0.16, "changes": 0.43, "wc_identity": 0.19, "svn_modified": 0.06, "request_ledger": 0.64, "save_solution": 0.15, "independent_verifier": 0.17, "sync_plugins": 0.25, "cli": 0.79})
 - `detect`: kind=`git+svn` · tool_ok={"git": true, "svn": true} · caps={"git": "available", "svn": "available"}
-- `changes`: known=True · complete=True · source=['git', 'svn'] · files=[".claude/commands/probe.md", ".claude/state/orca.db", ".claude/state/request-ledger.json", "calc.py"]
-- `wc_identity(svn)`: {"type": "svn", "uuid": "24b2d17e-b1d3-5d45-b998-35ab2458b80f", "revision": "2", "path": "^/"}
+- `changes`: known=True · complete=True · source=['git', 'svn'] · files=[".claude/commands/probe.md", ".claude/state/orca.db", ".claude/state/request-ledger.json", "calc.py"] · reasons=["svn 작업본이 미완성 (update 가 중간에 끊김) — 리비전 번호를 완전한 판의 증거로 쓰지 말 것 · svn update 로 이어받기"]
+- `wc_identity(svn)`: {"type": "svn", "uuid": "f6025d81-e57e-ec4b-9c21-825dac5a3a0b", "revision": "2", "path": "^/", "complete": false}
 - `svn_modified`: [".claude/commands/probe.md", "calc.py"]
-- `request-ledger._change_list`: {"known": true, "complete": false, "kind": "git+svn", "reasons": ["요청 뒤 이미 올린 SVN 커밋은 원격 조회가 필요해 빠짐"], "files": [".claude/commands/probe.md", "calc.py"]}
+- `request-ledger._change_list`: {"known": true, "complete": false, "kind": "git+svn", "reasons": ["svn 작업본이 미완성 (update 가 중간에 끊김) — 리비전 번호를 완전한 판의 증거로 쓰지 말 것 · svn update 로 이어받기", "요청 뒤 이미 올린 SVN 커밋은 원격 조회가 필요해 빠짐"], "files": [".claude/commands/probe.md", "calc.py"]}
 - `save_solution._session_evidence`: {"subjects": [], "files": [], "evidence": [], "uncertain": [], "notes": ["관리 범위 모호(같은 깊이 git·svn) 파일 1개 근거 제외"], "kind": "git+svn"}
 - `independent_verifier.changed_paths`: [".claude/commands/probe.md", ".claude/state/orca.db", ".claude/state/request-ledger.json", "calc.py"]
 - `sync-plugins._uncommitted_paths`: [".claude/commands/probe.md"]
-- CLI: kind=`git+svn` · changed rc=0
-- 해시: {"ledger": "7c173f1ddcece4a0", "orca_db": "f32720f359dba61c", "calc.py": "7d0637977e9c43ea", "probe.md": "c490595b3eacb725", "svn_diff": "a26240920e3b9068", "git_head_status": "60b3a21501800b74"}
+- CLI: kind=`git+svn` · changed rc=0 · stderr=`[git+svn] svn 작업본이 미완성 (update 가 중간에 끊김) — 리비전 번호를 완전한 판의 증거로 쓰지 말 것 · svn update 로 이어받기`
+- 해시: {"ledger": "7c173f1ddcece4a0", "orca_db": "cd1d3c039e129bb0", "calc.py": "7d0637977e9c43ea", "probe.md": "c490595b3eacb725", "svn_diff": "a26240920e3b9068", "git_head_status": "244310cb4409a323"}
 - 재개:
-  - update: `svn update --non-interactive --config-dir <TMP>\svncfg` → rc=0 · 0.30초 · stdout 끝 `Updating '.': | A    big.bin | Updated to revision 2.`
-  - commit_1: `svn commit --non-interactive --config-dir <TMP>\svncfg -m after reconnect calc.py .claude/commands/probe.md` → rc=0 · 0.22초 · stdout 끝 `Sending        calc.py | Transmitting file data ..done | Committing transaction... | Committed revision 3.`
-  - commit_2_same_request: `svn commit --non-interactive --config-dir <TMP>\svncfg -m after reconnect calc.py .claude/commands/probe.md` → rc=0 · 0.09초
+  - update: `svn update --non-interactive --config-dir <TMP>\svncfg` → rc=0 · 0.29초 · stdout 끝 `Updating '.': | A    big.bin | Updated to revision 2.`
+  - commit_1: `svn commit --non-interactive --config-dir <TMP>\svncfg -m after reconnect calc.py .claude/commands/probe.md` → rc=0 · 0.20초 · stdout 끝 `Sending        calc.py | Transmitting file data ..done | Committing transaction... | Committed revision 3.`
+  - commit_2_same_request: `svn commit --non-interactive --config-dir <TMP>\svncfg -m after reconnect calc.py .claude/commands/probe.md` → rc=0 · 0.05초
   - 리비전: {"before": 2, "after_first_commit": 3, "after_repeat": 3} (1회 커밋 = +1 · 같은 커밋 재시도 = 변화 없음이어야 함)
   - 끊겼던 큰 파일이 원본과 같은가: True · update 뒤 로컬 변경 유지: True · 상태·원장 바이트 P1 과 같음: True
   - 커밋 뒤 `svn_modified`: [] · `changes`: {"kind": "git+svn", "known": true, "complete": true, "files": [".claude/commands/probe.md", ".claude/state/orca.db", ".claude/state/request-ledger.json", "big.bin", "calc.py"]}

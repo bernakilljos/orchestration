@@ -519,6 +519,15 @@ WALK_LIMIT = 4000
 READ_LIMIT = 30000
 
 
+def _is_junction(path: str) -> bool:
+    """Windows 폴더 연결(junction)인가 — os.walk 는 symlink 폴더에는 안 들어가지만 junction 은 일반 폴더로 보고 들어간다 (12-17 실측).
+    판정 = lstat 의 재분석 태그 (클라우드 동기화 폴더 같은 다른 재분석 지점은 링크가 아님) · 다른 OS·못 읽음 = False."""
+    try:
+        return getattr(os.lstat(path), "st_reparse_tag", 0) == 0xA0000003      # IO_REPARSE_TAG_MOUNT_POINT
+    except OSError:
+        return False
+
+
 def _walk_files(root: Path, limit: Optional[int] = None, stats: Optional[Dict[str, Any]] = None):
     """81차: 이름순 결정적 탐색 · 상한 도달·폴더 읽기 실패를 stats 에 남긴다 (종전 조용히 끊김·OS 나열 순서) · 상한은 호출 시점 WALK_LIMIT."""
     limit = WALK_LIMIT if limit is None else limit
@@ -526,11 +535,16 @@ def _walk_files(root: Path, limit: Optional[int] = None, stats: Optional[Dict[st
     st = stats if stats is not None else {}
     st.setdefault("truncated", False)
     st.setdefault("walk_errors", 0)
+    st.setdefault("links", [])
 
     def _err(_e):
         st["walk_errors"] += 1
     for dp, dns, fns in os.walk(root, onerror=_err):
         dns[:] = sorted(d for d in dns if d not in _SKIP_DIRS and not d.startswith("."))
+        # 12-17 판정 046be70a (df8554c9): 결과만 버리지 않고 들어가기 «전» 에 끊는다 — 대상 밖 폴더를 읽지 않음 · 안 본 곳은 links 에 남김
+        for d in [d for d in dns if _is_junction(os.path.join(dp, d))]:
+            dns.remove(d)
+            st["links"].append(Path(dp, d).relative_to(root).as_posix())
         for f in sorted(fns):
             n += 1
             if n > limit:

@@ -3487,9 +3487,10 @@ def _sub_modules(target: Path) -> dict:
             found[(path, stack)] = {"path": path, "stack": stack, "test_commands": list(tc), "declared": dec}
     dirs, why, links = _declared_dirs(target, declared, td.WALK_LIMIT, td._SKIP_DIRS)
     issues += why
+    via_link |= set(walk.get("links") or ())              # 탐색이 들어가지 않고 건너뛴 연결 폴더 (046be70a)
     via_link = {p for p in via_link if not any(p == x or p.startswith(x + "/") for x in links)}   # 선언 쪽에서 이미 사유를 남긴 링크는 중복 X
     if via_link:
-        issues.append(f"링크(symlink·junction)를 거치는 폴더 {len(via_link)}곳의 표식 파일은 모듈로 판정하지 않음"
+        issues.append(f"링크(symlink·junction)를 거치는 폴더 {len(via_link)}곳은 대상 밖일 수 있어 보지 않음"
                       f"(예: {', '.join(sorted(via_link)[:_ISSUE_EXAMPLES])})")
     for path, pat in sorted(dirs.items()):
         try:

@@ -136,7 +136,7 @@ if "!INI_VALID!"=="1" goto _INI_M01_DONE
   echo.
   echo GITHUB_PAT=ghp_YOUR_TOKEN_HERE
 ) > "%TARGET%\docs\ini\github.ini"
-echo       [!] docs\ini\github.ini 생성됨 — GITHUB_PAT 에 본인 토큰 입력하세요
+echo       [X] docs\ini\github.ini 생성됨 — GITHUB_PAT 에 본인 토큰 입력하세요
 :_INI_M01_DONE
 rem Copy sample files
 for %%P in (context\rules.md context\project.md templates\prd-template.md templates\api-template.md templates\screen-template.md outputs\result-sample.md) do (

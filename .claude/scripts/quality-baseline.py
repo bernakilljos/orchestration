@@ -676,6 +676,42 @@ def write_manifest(d: Path, scenario: str, command: str, units: str = "", sample
 
 
 # ── 60차 P1: 실제 의존성 그래프 ────────────────────────────────────────────────
+def _import_targets(node, rel: str, by_path: set) -> list:
+    """12-17 M02-16 (독립 판정 8f06b91e): import 한 줄이 가리키는 저장소 파일 [(경로, 확정)]. 종전은 점 이름의 끝 낱말과
+    «from x import y» 의 y 까지 파일 줄기와 맞춰, 같은 이름 파일 전부·표준 라이브러리 이름까지 실제 의존으로 이었다.
+    찾는 순서 = 파이썬이 실제로 쓰는 자리: 자기 폴더 → 이 저장소가 sys.path 에 넣는 폴더. 같은 폴더거나 후보가 하나면 확정,
+    sys.path 폴더에 후보가 둘 이상이면 순서를 알 수 없으므로 전부 «추정»."""
+    import ast
+    here = rel.rsplit("/", 1)[0]
+    roots = [".claude/scripts", ".claude/scripts/lib", ".claude/hooks", ".claude/hooks/tool", ".claude/hooks/prompt"]
+    if isinstance(node, ast.Import):
+        wants, bases = [a.name for a in node.names], None
+    elif isinstance(node, ast.ImportFrom):
+        if node.level:                                 # 상대 import = 자리가 정해져 있음
+            bases = ["/".join(rel.split("/")[:-node.level])]
+        else:
+            bases = None
+        mod = node.module or ""
+        wants = [mod] if mod else []
+        wants += [(mod + "." if mod else "") + a.name for a in node.names]     # 패키지 안 모듈일 때만 파일이 있음
+    else:
+        return []
+
+    def at(base, dotted):
+        q = base + "/" + dotted.replace(".", "/")
+        return next((x for x in (q + ".py", q + "/__init__.py") if x in by_path), None)
+    out = {}
+    for w in wants:
+        if bases is None and at(here, w):
+            found = [at(here, w)]
+        else:
+            found = list(dict.fromkeys(x for x in (at(b, w) for b in (bases if bases is not None else roots)) if x))
+        for x in found:
+            if x != rel:
+                out[x] = out.get(x, False) or len(found) == 1
+    return sorted(out.items())
+
+
 def depgraph(run_id: str = "depgraph") -> dict:
     """실제 소스에서 의존성 그래프 — 정적 import(AST) · 경로 문자열 동적 로드(spec_from_file_location/«이름.py» 리터럴) ·
     hook 등록(settings.json 명령 · tool-dispatch 등록표). 정적/동적/등록 간선 구분 · 해석 못 한 동적 import 는 개수만 (추정 간선 X).
@@ -689,6 +725,7 @@ def depgraph(run_id: str = "depgraph") -> dict:
     for p, r in rel.items():
         by_mod.setdefault(p.stem, []).append(r)
         by_mod.setdefault(p.stem.replace("-", "_"), []).append(r)
+    by_path = set(rel.values())
     edges, unresolved_dynamic, parse_fail = [], 0, []
     for p, r in rel.items():
         try:
@@ -698,15 +735,8 @@ def depgraph(run_id: str = "depgraph") -> dict:
             parse_fail.append(r)
             continue
         for node in ast.walk(tree):
-            names = []
-            if isinstance(node, ast.Import):
-                names = [a.name.split(".")[-1] for a in node.names]
-            elif isinstance(node, ast.ImportFrom) and node.module:
-                names = [node.module.split(".")[-1]] + [a.name for a in node.names]
-            for n in names:
-                for tgt in by_mod.get(n, []):
-                    if tgt != r:
-                        edges.append((r, tgt, "static-import"))
+            for tgt, sure in _import_targets(node, r, by_path):
+                edges.append((r, tgt, "static-import" if sure else "static-import-guess"))
             if isinstance(node, ast.Call) and getattr(node.func, "attr", "") in ("spec_from_file_location", "import_module", "run_path"):
                 lits = [a.value for a in ast.walk(node) if isinstance(a, ast.Constant) and isinstance(a.value, str)]
                 hit = False
@@ -753,7 +783,7 @@ def depgraph(run_id: str = "depgraph") -> dict:
         pass
     d = evidence_dir(run_id)
     data = {"nodes": G.number_of_nodes(), "edges": len(edges),
-            "edges_by_kind": {k: sum(1 for e in edges if e[2] == k) for k in ("static-import", "dynamic-literal", "hook-registration")},
+            "edges_by_kind": {k: sum(1 for e in edges if e[2] == k) for k in ("static-import", "static-import-guess", "dynamic-literal", "hook-registration")},
             "unresolved_dynamic_calls": unresolved_dynamic, "parse_fail": parse_fail, "files_scanned": len(files),
             "fan_in_top": fan_in[:20], "fan_out_top": fan_out[:20], "cycles_found": len(cycles), "cycles_sample": cycles[:10],
             "isolated_files": sorted(r for r in rel.values() if r not in G.nodes)[:200],
@@ -768,7 +798,7 @@ def depgraph(run_id: str = "depgraph") -> dict:
         sub = G.subgraph(core | {u for u, v in G.edges if v in core and G.out_degree(u) >= 3}).copy()
         pos = nx.spring_layout(sub, seed=7, k=0.9)
         plt.figure(figsize=(18, 13))
-        colors = {"static-import": "#4C78A8", "dynamic-literal": "#F58518", "hook-registration": "#54A24B"}
+        colors = {"static-import": "#4C78A8", "static-import-guess": "#B8C9DC", "dynamic-literal": "#F58518", "hook-registration": "#54A24B"}
         for k, c in colors.items():
             nx.draw_networkx_edges(sub, pos, edgelist=[(u, v) for u, v, dd in sub.edges(data=True) if dd["kind"] == k],
                                    edge_color=c, alpha=0.55, arrows=True, arrowsize=8, width=0.8)
@@ -784,7 +814,7 @@ def depgraph(run_id: str = "depgraph") -> dict:
         data["svg_error"] = "%s: %s" % (type(e).__name__, e)
     write_manifest(d, "60차 P1 실제 의존성 그래프", "python .claude/scripts/quality-baseline.py depgraph",
                    units="노드=소스 파일·hook 등록 지점 · 간선=의존", sample="scripts·hooks 아래 .py 전체(tests 제외)",
-                   limits=["동적 import 중 경로를 리터럴로 못 찾은 호출은 간선 없이 개수만", "bash 스크립트 간 호출은 미포함",
+                   limits=["static-import-guess = 이름은 같지만 어느 파일인지 확정 못 한 후보 (실제 호출 아님)", "동적 import 중 경로를 리터럴로 못 찾은 호출은 간선 없이 개수만", "bash 스크립트 간 호출은 미포함",
                            "그림은 fan-in 상위 부분 그래프 (전체는 json)"],
                    mapping={"40지표": ["모듈화", "유지보수", "영향 분석"], "M": ["M06(hook 등록 경로)"]})
     return {k: v for k, v in data.items() if k not in ("edge_list", "isolated_files")}

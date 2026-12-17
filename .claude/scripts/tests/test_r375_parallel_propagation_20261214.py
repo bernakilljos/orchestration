@@ -448,6 +448,32 @@ def test_declared_link_or_junction_is_not_followed(kit, tmp_path, monkeypatch, r
         assert bool([w for w in d["module_issues"] if "링크" in w and "linked" in w]) == seen_by_walk, d["module_issues"]
 
 
+def test_walk_never_lists_folder_behind_junction(kit, tmp_path, monkeypatch):
+    """판정 046be70a: 결과를 버리는 것으로는 부족하다 — 연결 폴더 뒤의 대상 밖 폴더를 나열(scandir)한 횟수가 0 이어야 한다."""
+    m, k, a = kit
+    outside = tmp_path / "outside_pkg"
+    (outside / "deep").mkdir(parents=True)
+    (outside / "deep" / "package.json").write_text('{"name": "o"}', encoding="utf-8")
+    t = _mono(tmp_path, ["pkgs/*"], dirs=("pkgs/real",))
+    try:
+        import _winapi
+        _winapi.CreateJunction(str(outside), str(t / "apps_link"))
+        _winapi.CreateJunction(str(outside), str(t / "pkgs" / "jn"))
+    except (ImportError, OSError) as e:
+        pytest.skip(f"junction 을 만들 수 없음: {type(e).__name__}")
+    real, seen = os.scandir, []
+
+    def spy(p="."):
+        seen.append(os.path.normcase(os.path.realpath(os.fspath(p))))
+        return real(p)
+    monkeypatch.setattr(os, "scandir", spy)
+    d = m.discover_target_manifest(t)
+    out = os.path.normcase(os.path.realpath(outside))
+    assert seen and not [x for x in seen if x == out or x.startswith(out + os.sep)]
+    assert _mods(d) == [("pkgs/real", "node", True)]
+    assert [w for w in d["module_issues"] if "링크" in w and "apps_link" in w], d["module_issues"]      # 안 본 곳은 사유로 남김
+
+
 def test_declared_dir_read_failure_is_reported(kit, tmp_path, monkeypatch):
     """선언 패턴의 폴더를 나열하지 못하면(권한 등) «선언 모듈 없음» 이 아니라 읽기 실패 사유."""
     m, k, a = kit
