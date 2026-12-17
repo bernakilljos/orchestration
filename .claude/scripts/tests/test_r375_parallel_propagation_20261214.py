@@ -285,3 +285,36 @@ def test_dry_run_summary_is_wired_and_windows_safe(kit, tmp_path, monkeypatch, c
     out = capsys.readouterr().out
     assert "[DRY-RUN] 변경 요약: +" in out and "복구 계획" in out
     assert _tree(t) == before
+
+
+def test_multi_stack_and_worktree_git_file_are_discovered(kit, tmp_path):
+    """12-17 df85 «다중 스택·worktree .git 파일»: 종전 elif 는 첫 스택만 · .git 파일(worktree)은 VCS 없음으로 봤다 · 대표 스택은 그대로."""
+    m, k, a = kit
+    (t,) = _targets(tmp_path, ["node"])
+    for n in ("python", "dotnet"):
+        (t / STACKS[n][0]).write_text(STACKS[n][1], encoding="utf-8")
+    (t / ".git").write_text("gitdir: /somewhere/worktrees/x\n", encoding="utf-8")
+    d = m.discover_target_manifest(t)
+    assert [s["stack"] for s in d["stacks"]] == ["node", "dotnet", "python"]
+    assert d["stack"] == "node" and d["test_commands"] == ["npm test", "npm run test"] and d["vcs"] == "git"
+    e = m.discover_target_manifest(tmp_path / "없는폴더")
+    assert e["stack"] is None and e["stacks"] == [] and e["vcs"] is None and e["test_commands"] == []
+
+
+@pytest.mark.parametrize("body,held", [('{"DRY_RUN_ONLY": true}', True), ("{깨진", True), ("[1]", True), ('{"DRY_RUN_ONLY": "no"}', True),
+                                       ('{"DRY_RUN_ONLY": false, "TIMEOUT_S": 9}', False), ("{}", False)])
+def test_target_policy_is_really_consumed_on_apply(kit, tmp_path, monkeypatch, capsys, body, held):
+    """12-17 df85 «실제 소비/오류 처리»: 종전엔 «공통정책 병합» 이라고 출력만 하고 DRY_RUN_ONLY 대상·깨진 정책에도 썼다.
+    보류 = 대상 파일 변경 0 · --force 도 못 넘음 · 쓰이지 않는 항목은 미리보기에 그렇게 표시."""
+    m, k, a = kit
+    (t,) = _targets(tmp_path, ["python"])
+    (t / ".claude" / "propagate-override.json").write_text(body, encoding="utf-8")
+    before = _tree(t)
+    assert _run(m, monkeypatch, str(t)) == 0 and _tree(t) == before          # 미리보기는 늘 가능
+    out = capsys.readouterr().out
+    assert ("--apply 는 보류됨" in out) == held and ("적용되지 않는 항목: TIMEOUT_S" in out) == ("TIMEOUT_S" in body)
+    rc = _run(m, monkeypatch, str(t), "--apply", *(["--force"] if held else []))
+    if held:
+        assert rc == 2 and _tree(t) == before and "[보류]" in capsys.readouterr().out
+    else:
+        assert rc == 0 and (t / ".claude" / "rules" / "r1.md").is_file()

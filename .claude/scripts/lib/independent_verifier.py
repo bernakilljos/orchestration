@@ -843,6 +843,51 @@ def _tested_at(prev: Dict[str, Any]) -> int:
     return v if 0 < v <= int(_t.time()) + 60 else -10 ** 12
 
 
+_PACK_KEYS = ("planned_ids", "executed_ids", "executed_report_order", "outcomes")
+_PACK_MIN = 50
+
+
+def _pack_evidence(res: Dict[str, Any]) -> Dict[str, Any]:
+    """결과 파일에 같은 nodeid 목록·실행 기록을 단계마다 풀어 쓰지 않는다 (메모리 값 res 는 그대로 · 저장본만).
+    실측 12-17: 단계 증거를 그대로 쓰면 0.58MB → 12.1MB · 읽기 9ms → 186ms (상태줄이 매번 읽는 파일).
+    원본은 실행별 run_events 에 한 번만 압축 보관(z = base64(zlib(줄 목록))) · 나머지 자리는 개수와 해시 · 단계는 run_ids 로 참조."""
+    import base64
+    import hashlib
+    import zlib
+
+    def packed(v: Any, full: bool) -> Dict[str, Any]:
+        rows = [f"{k}\t{x}" for k, x in v.items()] if isinstance(v, dict) else [str(x) for x in v]
+        raw = "\n".join(rows).encode("utf-8")
+        out = {"count": len(rows), "sha": hashlib.sha256(raw).hexdigest()[:16]}
+        if full:
+            out["z"] = base64.b64encode(zlib.compress(raw, 9)).decode("ascii")
+        return out
+
+    def slim(o: Dict[str, Any], run: bool = False, stage: bool = False) -> Dict[str, Any]:
+        out: Dict[str, Any] = {}
+        for k, v in o.items():
+            if k == "run_events" and isinstance(v, list):
+                if stage:
+                    out["run_ids"] = [r.get("run_id") for r in v if isinstance(r, dict)]
+                else:
+                    out[k] = [slim(r, run=True) if isinstance(r, dict) else r for r in v]
+            elif k in _PACK_KEYS and isinstance(v, (list, dict)) and len(v) > _PACK_MIN:
+                out[k + "_packed"] = packed(v, run)
+            else:
+                out[k] = v
+        return out
+
+    out = dict(res)
+    for key in ("symbol_first", "targeted_first", "rest_phase"):
+        item = out.get(key)
+        if isinstance(item, dict) and isinstance(item.get("phase_evidence"), dict):
+            out[key] = {**item, "phase_evidence": slim(item["phase_evidence"])}
+    if isinstance(out.get("stages"), list):
+        out["stages"] = [{k: slim(v, stage=True) if k in ("execution", "stage_event") and isinstance(v, dict) else v
+                          for k, v in st.items()} if isinstance(st, dict) else st for st in out["stages"]]
+    return out
+
+
 def _write_stamp(cwd: Path, res: Dict[str, Any]) -> None:
     """54차 검토: stamp 원자적 기록 — 임시 파일에 다 쓰고 os.replace (중간에 끊겨도 반쪽 JSON 이 남지 않음)."""
     stamp = cwd / REGRESSION_STAMP
@@ -850,7 +895,7 @@ def _write_stamp(cwd: Path, res: Dict[str, Any]) -> None:
     tmp = stamp.with_name("%s.%d.tmp" % (stamp.name, os.getpid()))
     try:
         with open(tmp, "w", encoding="utf-8") as f:
-            f.write(json.dumps(res, ensure_ascii=False, indent=1))
+            f.write(json.dumps(_pack_evidence(res), ensure_ascii=False, indent=1))
             f.flush()
             os.fsync(f.fileno())
         os.replace(tmp, stamp)
@@ -897,7 +942,7 @@ def _gate_history_append(cwd: Path, res: Dict[str, Any]) -> None:
         pass
 
 
-def _wait_memory_for_heavy(res: Dict[str, Any]) -> str | None:
+def _wait_memory_for_heavy(res: Dict[str, Any], deadline: Optional[float] = None) -> str | None:
     """STD-MEMORY-001: 무거운 전체 회귀 전 commit 메모리 80%↑면 75% 이하까지 대기 · 90%↑가 계속되면 실행 보류(blocked).
     측정 불가는 막지 않는다 (기록만). 메모리 부족을 이유로 시험을 생략·PASS 처리하지 않는다."""
     import time as _t
@@ -915,6 +960,9 @@ def _wait_memory_for_heavy(res: Dict[str, Any]) -> str | None:
         wait_max = 300.0
     t0 = _t.time()
     while True:
+        if deadline is not None and deadline - _t.monotonic() <= 0:
+            res["memory_wait"] = {"waited_sec": round(_t.time() - t0), "reason": "전체 게이트 시간 예산 소진"}
+            return "전체 게이트 시간 예산 소진 — 메모리 대기 중 시험을 시작하지 않음"
         cm = probe() or {}
         if not cm.get("measured") or cm.get("percent") is None:
             res["memory_wait"] = "측정 불가"
@@ -955,7 +1003,12 @@ def _wait_memory_for_heavy(res: Dict[str, Any]) -> str | None:
                         "보다 여유가 작음 · 전체 회귀 보류 (메모리 회복 후 다시 실행)" % (
                             pct, cm.get("free_gb"), cm.get("phys_free_gb"), wait_max, need_commit, need_phys))
             return None                              # 80~90%·예상 사용량 여유 있음: 병렬 없이 순차 실행 (pytest 단일 프로세스)
-        _t.sleep(min(15.0, max(0.2, wait_max / 20)))
+        nap = min(15.0, max(0.2, wait_max / 20))
+        if deadline is not None:
+            nap = min(nap, max(0.0, deadline - _t.monotonic()))
+        if nap <= 0:
+            continue
+        _t.sleep(nap)
 
 
 def _peaks_ctx() -> str:
@@ -1042,6 +1095,9 @@ def _pytest_collect(cwd: Path, tests: List[str], timeout: float):
 _BATCH_PLUGIN = '''"""분할 실행 묶음의 실제 실행 nodeid 기록 (independent_verifier 가 임시 폴더에 만들어 -p 로 불러옴)."""
 import json
 import os
+import time
+from collections import Counter
+from datetime import datetime, timezone
 
 import pytest
 
@@ -1049,22 +1105,71 @@ _OUT = os.environ.get("ORCA_BATCH_OUTCOMES")
 # b263f19b «P 실제 nodeid 집합»: 회귀 게이트가 주면 실행 전 확정 수집 집합(선택 필터 뒤)을 기록 — 직렬 = session.items ·
 #   xdist = 컨트롤러가 받는 일꾼 수집 목록 · 별도 --collect-only 실행 없음 (비용 0)
 _PLAN = os.environ.get("ORCA_BATCH_PLANNED")
+_STATUS = os.environ.get("ORCA_BATCH_STATUS")
 _W = {"worker": False}
+_TIMING = {"started": None, "started_at": None, "collection_finished": None,
+           "collection_finished_at": None, "test_execution_sec": 0.0}
 
 
 def pytest_configure(config):
     _W["worker"] = hasattr(config, "workerinput")   # xdist 일꾼은 기록 안 함 (컨트롤러가 같은 보고를 다시 받음 · 중복 방지)
 
 
+def pytest_sessionstart(session):
+    if not _W["worker"]:
+        _TIMING["started"] = time.monotonic()
+        _TIMING["started_at"] = datetime.now(timezone.utc).isoformat()
+
+
 def _plan(ids, src):
-    if _PLAN and not os.path.exists(_PLAN):
-        with open(_PLAN, "w", encoding="utf-8") as f:
-            json.dump({"source": src, "ids": list(ids)}, f, ensure_ascii=False)
+    if not _PLAN:
+        return
+    current_ids = list(ids)
+    duplicate_ids = sorted(x for x, count in Counter(current_ids).items() if count > 1)
+    try:
+        with open(_PLAN, encoding="utf-8") as f:
+            record = json.load(f)
+        previous = record.get("ids") if isinstance(record, dict) else None
+        if not isinstance(previous, list):
+            record = {"source": src, "ids": current_ids, "collection_mismatch": True,
+                      "collection_errors": ["기존 계획 nodeid 목록이 손상됨"]}
+        else:
+            if not isinstance(record.get("collection_errors"), list):
+                record["collection_errors"] = ["기존 계획 충돌 기록이 손상됨"]
+                record["collection_mismatch"] = True
+            if previous != current_ids:
+                record["collection_mismatch"] = True
+                record["collection_errors"].append({"source": src, "ids": current_ids})
+        if duplicate_ids:
+            record["collection_mismatch"] = True
+            record["collection_errors"].append({"source": src, "duplicate_ids": duplicate_ids})
+        record.setdefault("planned_at", datetime.now(timezone.utc).isoformat())
+        if not isinstance(record.get("collection_sources"), list):
+            record["collection_sources"] = []
+            record["collection_mismatch"] = True
+            record.setdefault("collection_errors", []).append("계획 출처 기록이 손상됨")
+        record["collection_sources"].append(src)
+    except FileNotFoundError:
+        record = {"source": src, "ids": current_ids, "collection_mismatch": False,
+                  "collection_errors": [], "collection_sources": [src],
+                  "planned_at": datetime.now(timezone.utc).isoformat()}
+    except (OSError, ValueError, TypeError):
+        record = {"source": src, "ids": current_ids, "collection_mismatch": True,
+                  "collection_errors": ["기존 계획 nodeid 목록을 읽지 못함"], "collection_sources": [src]}
+    tmp = _PLAN + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(record, f, ensure_ascii=False)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, _PLAN)
 
 
 def pytest_collection_finish(session):
-    if not _W["worker"] and not getattr(session.config.option, "numprocesses", None):
-        _plan([i.nodeid for i in session.items], "collection_finish(직렬 · 실행 전)")
+    if not _W["worker"]:
+        _TIMING["collection_finished"] = time.monotonic()
+        _TIMING["collection_finished_at"] = datetime.now(timezone.utc).isoformat()
+        if not getattr(session.config.option, "numprocesses", None):
+            _plan([i.nodeid for i in session.items], "collection_finish(직렬 · 실행 전)")
 
 
 @pytest.hookimpl(optionalhook=True)
@@ -1073,12 +1178,37 @@ def pytest_xdist_node_collection_finished(node, ids):
 
 
 def pytest_runtest_logreport(report):
+    if not _W["worker"]:
+        _TIMING["test_execution_sec"] += max(0.0, float(getattr(report, "duration", 0.0) or 0.0))
     if not _OUT or _W["worker"]:
         return
     if report.when == "call" or (report.when == "setup" and report.outcome != "passed") or \\
             (report.when == "teardown" and report.outcome == "failed"):
+        outcome = report.outcome
+        strict_xpass = report.outcome == "failed" and str(report.longrepr).startswith("[XPASS(strict)] ")
+        wasxfail = hasattr(report, "wasxfail") or strict_xpass
+        if wasxfail:
+            outcome = "xfailed" if report.outcome == "skipped" else "xpassed"
         with open(_OUT, "a", encoding="utf-8") as f:
-            f.write(json.dumps({"id": report.nodeid, "when": report.when, "outcome": report.outcome}) + "\\n")
+            f.write(json.dumps({"id": report.nodeid, "when": report.when, "outcome": outcome,
+                                "failed": report.outcome == "failed", "wasxfail": wasxfail}) + "\\n")
+
+
+def pytest_sessionfinish(session, exitstatus):
+    if _STATUS and not _W["worker"]:
+        finished = time.monotonic()
+        started = _TIMING.get("started")
+        collected = _TIMING.get("collection_finished")
+        with open(_STATUS, "w", encoding="utf-8") as f:
+            json.dump({"exitstatus": int(exitstatus),
+                       "started_at": _TIMING.get("started_at"),
+                       "collection_finished_at": _TIMING.get("collection_finished_at"),
+                       "finished_at": datetime.now(timezone.utc).isoformat(),
+                       "collection_sec": round(max(0.0, collected - started), 6)
+                       if isinstance(started, (int, float)) and isinstance(collected, (int, float)) else None,
+                       "test_execution_sec": round(float(_TIMING.get("test_execution_sec") or 0.0), 6),
+                       "session_sec": round(max(0.0, finished - started), 6)
+                       if isinstance(started, (int, float)) else None}, f)
 '''
 
 
@@ -1097,6 +1227,7 @@ def _pytest_batch(cwd: Path, args: List[str], timeout: float):
         outp = Path(td) / "outcomes.jsonl"
         env = {**os.environ, "PYTHONUTF8": "1", "ORCA_BATCH_OUTCOMES": str(outp),
                "ORCA_BATCH_PLANNED": str(Path(td) / "planned.json"),   # 바깥 실행의 계획 파일에 이 묶음 nodeid 가 섞이지 않게
+               "ORCA_BATCH_STATUS": str(Path(td) / "session.json"),
                "PYTHONPATH": td + os.pathsep + os.environ.get("PYTHONPATH", "")}
         env.pop("CLAUDE_PROJECT_DIR", None)
         _strip_gate_scope(env)
@@ -1155,7 +1286,8 @@ def _pytest_batch(cwd: Path, args: List[str], timeout: float):
 _RX_OUTCOME = re.compile(r"(\d+) (passed|failed|skipped|error|errors|xfailed|xpassed|deselected)\b")
 
 
-def _pytest_chunked(cwd: Path, tests: List[str], timeout: int, res: Dict[str, Any], need_gb: float):
+def _pytest_chunked(cwd: Path, tests: List[str], timeout: int, res: Dict[str, Any], need_gb: float,
+                    deadline: Optional[float] = None):
     """사용자 지시 2026-12-02 «메모리가 없어도 할 수 있게» — 여유가 예상 최대 사용량보다 작으면 전체 회귀를 한 프로세스로
     돌리지 않고 시험 파일을 묶음으로 나눠 묶음마다 새 pytest 프로세스로 차례대로 실행 (묶음이 끝나면 메모리 반환).
 
@@ -1171,7 +1303,7 @@ def _pytest_chunked(cwd: Path, tests: List[str], timeout: int, res: Dict[str, An
     import hashlib
     import math
     import time as _t
-    deadline = _t.monotonic() + max(1, int(timeout))
+    deadline = deadline if deadline is not None else _t.monotonic() + max(1, int(timeout))
     t_all = _t.monotonic()
     min_spawn = 1.0
 
@@ -1928,11 +2060,14 @@ def _find_mvn(cwd: Path, mod: Path) -> Optional[str]:
     return str(dists[-1]) if dists else None
 
 
-def _maven_failures(cwd: Path, mods: List[str], timeout: int):
+def _maven_failures(cwd: Path, mods: List[str], timeout: int, deadline: Optional[float] = None):
     """(실패 시험 집합 'module::Class::method', 요약, rc) — rc 0 통과 · 1 시험 실패 · 2 실행 오류(빌드 실패·mvn 없음)."""
     import xml.etree.ElementTree as ET
     fails, total, notes = set(), 0, []
     for m in mods:
+        left = timeout if deadline is None else min(timeout, deadline - time.monotonic())
+        if left <= 0:
+            return fails, "전체 게이트 시간 예산 소진 — Maven 모듈 미실행", 3
         mod = cwd / m
         mvn = _find_mvn(cwd, mod)
         if not mvn:
@@ -1944,7 +2079,7 @@ def _maven_failures(cwd: Path, mods: List[str], timeout: int):
             except OSError:
                 pass
         r = subprocess.run([mvn, "-B", "-q", "test"], cwd=str(mod), capture_output=True, text=True, stdin=subprocess.DEVNULL,
-                           encoding="utf-8", errors="replace", timeout=timeout, shell=mvn.lower().endswith(".cmd"))
+                           encoding="utf-8", errors="replace", timeout=left, shell=mvn.lower().endswith(".cmd"))
         mod_total = 0
         for x in sorted(rep.glob("TEST-*.xml")) if rep.is_dir() else []:
             try:
@@ -1970,6 +2105,8 @@ GATE_PARALLEL_MIN_FILES = 20   # 이보다 작은 묶음은 일꾼 준비 시간
 
 # R375 회귀 성능 P0 계측 (12-14): 병렬 수와 직렬로 떨어진 이유를 결과에 남긴다 — xdist 미설치로 4회 연속 직렬(28~32분)이었는데 기록이 없어 안 보였다
 _LAST_GATE_WORKERS: dict = {}
+_GATE_RUN_EVENTS: List[Dict[str, Any]] = []
+_GATE_RUN_ROLE = "primary"
 
 
 GATE_WORKER_EST_GB = 1.0      # 일꾼 1개 예상 물리 메모리 (종전 «물리 여유 GB < 일꾼 수» 기준과 같은 값 · 실측 peak 로 조정)
@@ -2533,6 +2670,36 @@ def _test_file_changed_since(cwd: Path, rel: str, at: float) -> Optional[bool]:
         return None
 
 
+def _test_node_src(text: str, nodeid: str) -> Optional[str]:
+    """시험 파일 본문에서 nodeid 가 가리키는 함수(데코레이터 포함)의 구문 — 줄 위치·주석·공백 차이는 무시. 못 찾으면 None."""
+    import ast
+    try:
+        node: Any = ast.parse(text)
+    except (SyntaxError, ValueError):
+        return None
+    for name in re.sub(r"\[.*$", "", nodeid, flags=re.S).split("::")[1:]:
+        node = next((c for c in node.body if getattr(c, "name", None) == name), None)
+        if node is None:
+            return None
+        if not isinstance(node, ast.ClassDef):
+            return ast.dump(node)
+    return None
+
+
+def _test_node_same_since(cwd: Path, nodeid: str, at: float) -> bool:
+    """파일은 바뀌었어도 그 시험 함수 자체는 근거 시각 때와 같은가 (확인 못 하면 False = 종전대로 해제).
+    12-17 게이트 b14d866f: 같은 파일의 다른 시험을 고쳤을 뿐인데 파일 단위로 풀려 r363·loopback 이 병렬로 돌아가 같은 부하 실패가 재발했다."""
+    rel = nodeid.split("::")[0]
+    try:
+        old = (_run_git_in(cwd, ["rev-list", "-1", f"--before={int(at)}", "HEAD", "--", rel]) or "").strip()
+        then = _run_git_in(cwd, ["show", f"{old}:{rel}"]) if old else None
+        now = (Path(cwd) / rel).read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        return False
+    a = _test_node_src(then, nodeid) if then else None
+    return a is not None and a == _test_node_src(now, nodeid)
+
+
 TIMING_LEARN_LAST: Dict[str, Any] = {}
 
 
@@ -2561,7 +2728,7 @@ def timing_sensitive_tests(cwd: Path) -> List[str]:
 
     R824 12-14 독립 판정 보완 (합집합 무한 누적 금지 · 동적 재분류):
     ① 근거 창 = 최근 gate_timing_learn_window_runs(기본 30) 회차만 — 오래된 근거는 만료 → 다시 병렬 단계로 돌아가 재관측 (재발하면 재학습)
-    ② 근거 시각 뒤 시험 파일이 바뀌면 학습 해제 (시험 변경 = 재관측) · 판정 불가는 유지(보수)
+    ② 근거 시각 뒤 그 시험 함수가 바뀌면 학습 해제 (시험 변경 = 재관측 · 같은 파일의 다른 시험만 바뀌면 유지 12-17) · 판정 불가는 유지(보수)
     ③ 한 회차 대량(gate_timing_learn_max_per_run 초과) = 환경 붕괴로 보고 학습 X (기존)
     분류 이름은 «전체 전용 실패(원인 미분류: 시간·부하 또는 순서·상태 의존)» — 전부 시간 민감이라고 가정하지 않는다
     (TIMING_LEARN_LAST 에 근거 회차·만료·해제 수를 남김)."""
@@ -2614,7 +2781,7 @@ def timing_sensitive_tests(cwd: Path) -> List[str]:
                 if isinstance(t, str) and "::" in t} - set(last_at)
     out, changed = [], []
     for t, at in sorted(last_at.items()):
-        if _test_file_changed_since(cwd, t.split("::")[0], at):
+        if _test_file_changed_since(cwd, t.split("::")[0], at) and not _test_node_same_since(cwd, t, at):
             changed.append(t)
             continue
         out.append(t)
@@ -2624,13 +2791,35 @@ def timing_sensitive_tests(cwd: Path) -> List[str]:
     return out
 
 
-def _in_selection(nodeid: str, tests: List[str]) -> bool:
+def _in_selection(nodeid: str, tests: List[str], cwd: Optional[Path] = None,
+                  bases: Optional[List[Path]] = None) -> bool:
     f = nodeid.split("::")[0]
-    for t in tests:
+    selectors = [str(t).replace("\\", "/") for t in tests]
+    if cwd is not None:
+        for selector in list(selectors):
+            path, sep, suffix = selector.partition("::")
+            candidate = Path(cwd) / path
+            for base in (bases if bases is not None else _test_bases(Path(cwd))):
+                try:
+                    rel = candidate.relative_to(base).as_posix()
+                except ValueError:
+                    continue
+                selectors.append(rel + (sep + suffix if sep else ""))
+    for t in selectors:
         t = t.replace("\\", "/").rstrip("/")
         if nodeid == t or f == t.split("::")[0] or f.startswith(t + "/"):
             return True
     return False
+
+
+def _nodeid_path(cwd: Path, nodeid: str, bases: Optional[List[Path]] = None) -> Path:
+    """pytest rootdir 기준 nodeid 파일을 저장소 내 실제 파일 경로로 대응한다."""
+    rel = Path(nodeid.split("::", 1)[0].replace("\\", "/"))
+    for base in (bases if bases is not None else _test_bases(cwd)):
+        candidate = base / rel
+        if candidate.is_file():
+            return candidate
+    return cwd / rel
 
 
 def _timing_candidates(cwd: Path, tests: List[str]) -> List[str]:
@@ -2648,17 +2837,18 @@ def _timing_candidates(cwd: Path, tests: List[str]) -> List[str]:
     return learned + marked
 
 
-def _pytest_failures(cwd: Path, tests: List[str], timeout: int, nopyc: bool = False):
+def _pytest_failures(cwd: Path, tests: List[str], timeout: int, nopyc: bool = False,
+                     deadline: Optional[float] = None):
     """시간 민감 시험이 선정 범위에 있으면 2단계: ① 병렬 기능 시험(-m 'not timing') ② 직렬 격리(-m timing · 병렬 일꾼 종료 뒤 단독).
     학습 목록은 환경변수로 conftest 에 넘겨 마커를 붙인다 (nodeid 기준 · 실행 순서만 바꿈 · 판정 기준 동일)."""
     import time as _t
     timing = _timing_candidates(cwd, tests)
     if not timing:
-        r0 = _pytest_run(cwd, tests, timeout, nopyc)
+        r0 = _pytest_run(cwd, tests, timeout, nopyc, deadline=deadline)
         _LAST_GATE_WORKERS["phase_planned"] = [_LAST_GATE_WORKERS.get("last_planned")]   # R824 7ae0c284: 실행 1회분 P
         _LAST_GATE_WORKERS["phase_nodes"] = [_LAST_GATE_WORKERS.get("last_nodes")]       # b263f19b: 실행 1회분 P/E 집합
         return r0
-    deadline = _t.monotonic() + timeout             # R824 12-14 보완: 두 단계·예약 대기를 포함한 단일 마감 (총 예산 초과 실행 X)
+    deadline = deadline if deadline is not None else _t.monotonic() + timeout
     learned = [t for t in timing if "::" in t]
     extra = {"ORCA_GATE_TIMING_TESTS": json.dumps(learned, ensure_ascii=False)}
     f1, s1, rc1 = _pytest_run(cwd, tests, timeout, nopyc, mark=f"not {TIMING_MARK}", extra_env=extra, deadline=deadline)
@@ -2738,13 +2928,58 @@ def symbol_first_tests(cwd: Path, names: List[str], narrow: List[str]) -> List[s
     return hit if 2 * len(hit) < len(narrow) else []
 
 
-def _targeted_then_full(cwd: Path, narrow: List[str], tests: List[str], timeout: int, res: Dict[str, Any]):
+def _targeted_then_full(cwd: Path, narrow: List[str], tests: List[str], timeout: int, res: Dict[str, Any],
+                        deadline: Optional[float] = None):
     """12-15 b075cb07-5 (게이트 A 6실패: 영향 시험만 먼저 돌렸으면 25분 전체 회귀 전에 잡혔다):
     전체 회귀가 필요할 때 ① 영향 시험(변경 시험·호출 추적 · impact_selection why)을 **같은 격리 사본·같은 환경**에서 먼저 →
     실패하면 전체를 돌리지 않고 그 실패로 판정(기준선 비교는 종전대로) · ② 통과하면 나머지만 전체 범위로 (영향 시험은 --ignore · 두 번 돌리지 않음).
     전체 회귀를 대체하지 않는다 — ①+② 합집합 = 종전 전체 범위. 단일 마감 시간."""
     import time as _t
-    deadline = _t.monotonic() + timeout
+    from datetime import datetime, timezone
+
+    def phase_evidence(phase: str, selected: List[str], rc: int, started: str, elapsed: float, run_cursor: int):
+        runs = list(_LAST_GATE_WORKERS.get("phase_nodes") or [])
+        run_events = list(_GATE_RUN_EVENTS[run_cursor:])
+        planned_ids = sorted({str(n) for run in runs if isinstance(run, dict)
+                              for n in (run.get("planned") or [])})
+        executed = {}
+        failed_ids = set()
+        for run in runs:
+            if not isinstance(run, dict):
+                continue
+            executed.update(run.get("executed") or {})
+            failed_ids.update(run.get("failed_ids") or [])
+        summary = node_sets_summary(runs)
+        measured = lambda key: [float(run[key]) for run in run_events
+                                if isinstance(run.get(key), (int, float))]
+        subprocess_wall = sum(measured("session_sec"))
+        reservation_wait_sec = sum(measured("reservation_wait_sec"))
+        collection_sec = sum(measured("collection_sec"))
+        test_execution_sec = sum(measured("test_execution_sec"))
+        state = ("failed" if rc == 1 or failed_ids else
+                 "completed" if rc == 0 and summary.get("complete") else
+                 "unmeasured" if rc == 5 else "blocked")
+        return {"phase": phase, "state": state, "selected": list(selected),
+                "started_at": started, "finished_at": datetime.now(timezone.utc).isoformat(),
+                "duration_sec": round(elapsed, 3), "returncode": rc,
+                "planned_ids": planned_ids, "executed_ids": sorted(executed),
+                "outcomes": {k: executed[k] for k in sorted(executed)},
+                "failed_ids": sorted(failed_ids), "runs": len(runs),
+                "runs_recorded": summary.get("runs_recorded"),
+                "coverage_complete": summary.get("coverage_complete", False),
+                "reason": (f"pytest 종료 코드 {rc}; 실행 nodeid 집합이 완전하지 않음"
+                           if state == "blocked" else "pytest 실패 결과가 기록됨" if state == "failed" else None),
+                "worker_counts": [e.get("workers") for e in run_events],
+                "run_events": run_events,
+                "reservation_wait_sec": round(reservation_wait_sec, 6),
+                "subprocess_wall_sec": round(subprocess_wall, 6),
+                "collection_sec": round(collection_sec, 6),
+                "test_execution_sec": round(test_execution_sec, 6),
+                "coordination_sec": round(max(0.0, elapsed - subprocess_wall - reservation_wait_sec), 6)}
+
+    deadline = deadline if deadline is not None else _t.monotonic() + timeout
+    _LAST_GATE_WORKERS.pop("phase_nodes", None)
+    _LAST_GATE_WORKERS.pop("phase_planned", None)
     narrow_all = list(narrow)
     _nodes0: List[Optional[Dict[str, Any]]] = []
     s0_txt = ""
@@ -2758,8 +2993,12 @@ def _targeted_then_full(cwd: Path, narrow: List[str], tests: List[str], timeout:
             _names, first = [], []
         if first:
             tz = _t.monotonic()
-            f0, s0, rc0 = _pytest_failures(cwd, first, timeout)
-            res["symbol_first"] = {"names": _names[:30], "tests": first, "summary": s0, "rc": rc0, "sec": round(_t.monotonic() - tz, 1)}
+            started_at = datetime.now(timezone.utc).isoformat()
+            run_cursor = len(_GATE_RUN_EVENTS)
+            f0, s0, rc0 = _pytest_failures(cwd, first, timeout, deadline=deadline)
+            ev0 = phase_evidence("symbol_first", first, rc0, started_at, _t.monotonic() - tz, run_cursor)
+            res["symbol_first"] = {"names": _names[:30], "tests": first, "summary": s0, "rc": rc0,
+                                    "sec": round(_t.monotonic() - tz, 1), "phase_evidence": ev0}
             _nodes0 = list(_LAST_GATE_WORKERS.get("phase_nodes") or [None])
             s0_txt = "[바뀐 함수 시험 먼저] " + s0 + " · "
             if rc0 == 1 and f0:
@@ -2770,9 +3009,19 @@ def _targeted_then_full(cwd: Path, narrow: List[str], tests: List[str], timeout:
                 return f0, s0_txt.rstrip(" ·"), rc0
             narrow = [t for t in narrow if t not in first]
     t0 = _t.monotonic()
-    f1, s1, rc1 = _pytest_failures(cwd, narrow, timeout) if narrow else (set(), "영향 시험 모두 앞 단계에서 실행", 5)
+    targeted_started = datetime.now(timezone.utc).isoformat()
+    targeted_run_cursor = len(_GATE_RUN_EVENTS)
+    if narrow:
+        f1, s1, rc1 = _pytest_failures(cwd, narrow, timeout, deadline=deadline)
+    else:
+        _LAST_GATE_WORKERS["phase_nodes"] = [None]
+        _LAST_GATE_WORKERS["phase_planned"] = [None]
+        f1, s1, rc1 = set(), "영향 시험 모두 앞 단계에서 실행", 5
+    targeted_evidence = phase_evidence("targeted", narrow_all, rc1, targeted_started, _t.monotonic() - t0,
+                                       targeted_run_cursor)
     info = {"tests": len(narrow), "summary": s1, "rc": rc1, "sec": round(_t.monotonic() - t0, 1),
-            "planned": list(_LAST_GATE_WORKERS.get("phase_planned") or [None])}   # R824 7ae0c284: 실행별 P
+            "planned": list(_LAST_GATE_WORKERS.get("phase_planned") or [None]),
+            "scope_tests": narrow_all, "phase_evidence": targeted_evidence}   # R824: 실제 단계 실행 증거
     _nodes1 = _nodes0 + (list(_LAST_GATE_WORKERS.get("phase_nodes") or [None]) if narrow else [])
     res["targeted_first"] = info
     if rc1 == 1 and f1:
@@ -2788,11 +3037,17 @@ def _targeted_then_full(cwd: Path, narrow: List[str], tests: List[str], timeout:
         info["full_run"] = "생략 — 총 시간 예산 소진"   # R824: 소비자(preexisting 차단·단계 표)가 «생략» 으로 알아보게
         return f1, "[영향 시험 먼저] " + s1 + " · 총 시간 예산 소진 (전체 단계 미실행)", 3
     t1 = _t.monotonic()
-    f2, s2, rc2 = _pytest_failures(cwd, list(tests) + ["--ignore=" + t for t in narrow_all], left)
+    rest_started = datetime.now(timezone.utc).isoformat()
+    rest_run_cursor = len(_GATE_RUN_EVENTS)
+    f2, s2, rc2 = _pytest_failures(cwd, list(tests) + ["--ignore=" + t for t in narrow_all], left,
+                                    deadline=deadline)
     info["full_run"] = "나머지 실행"
     # R824 7ae0c284: 단계별 monotonic 시간 — 나머지 단계도 영향 단계와 같은 형식으로 기록 (종전 = 영향 단계만 sec)
+    rest_evidence = phase_evidence("rest", list(tests) + ["--ignore=" + t for t in narrow_all],
+                                   rc2, rest_started, _t.monotonic() - t1, rest_run_cursor)
     res["rest_phase"] = {"summary": s2, "rc": rc2, "sec": round(_t.monotonic() - t1, 1),
-                         "planned": list(_LAST_GATE_WORKERS.get("phase_planned") or [None])}
+                         "planned": list(_LAST_GATE_WORKERS.get("phase_planned") or [None]),
+                         "phase_evidence": rest_evidence}
     res["node_sets"] = node_sets_summary(_nodes1 + list(_LAST_GATE_WORKERS.get("phase_nodes") or [None]))
     rcs = [r for r in (rc1, rc2) if r != 5]
     rc = 5 if not rcs else (max(rcs) if any(r not in (0, 1) for r in rcs) else (1 if 1 in rcs else 0))
@@ -2806,7 +3061,8 @@ def node_sets_summary(runs: List[Optional[Dict[str, Any]]]) -> Dict[str, Any]:
     import base64
     import hashlib
     import zlib
-    ok = bool(runs) and all(isinstance(r, dict) and isinstance(r.get("planned"), list) for r in runs)
+    from collections import Counter
+    recorded = bool(runs) and all(isinstance(r, dict) and isinstance(r.get("planned"), list) for r in runs)
     P: set = set()
     E: Dict[str, str] = {}
     for r in runs:
@@ -2814,16 +3070,38 @@ def node_sets_summary(runs: List[Optional[Dict[str, Any]]]) -> Dict[str, Any]:
             P |= set(r.get("planned") or [])
             E.update(r.get("executed") or {})
     z = lambda xs: base64.b64encode(zlib.compress("\n".join(sorted(xs)).encode("utf-8"), 9)).decode("ascii")
-    out: Dict[str, Any] = {"complete": ok, "runs": len(runs), "runs_recorded": sum(isinstance(r, dict) for r in runs),
+    out: Dict[str, Any] = {"complete": False, "runs": len(runs), "runs_recorded": sum(isinstance(r, dict) for r in runs),
                            "planned": len(P), "executed": len(E), "reused": 0,
                            "outcomes": {k: sum(1 for v in E.values() if v == k) for k in sorted(set(E.values()))},
                            "planned_sha": hashlib.sha256("\n".join(sorted(P)).encode("utf-8")).hexdigest()[:16] if P else None,
                            "sources": sorted({str(r.get("planned_source")) for r in runs if isinstance(r, dict) and r.get("planned_source")})}
-    if ok:
+    if recorded:
         miss, extra = sorted(P - set(E)), sorted(set(E) - P)
         out.update({"missing": len(miss), "missing_ids": miss[:50], "extra": len(extra), "extra_ids": extra[:20]})
     else:
         out.update({"missing": None, "extra": None})
+    failed = set().union(*(set(r.get("failed_ids") or []) for r in runs if isinstance(r, dict)))
+    failed.update(k for k, v in E.items() if v in ("failed", "error"))
+    failed_ids = sorted(failed)
+    duplicate_ids = sorted(set().union(*(set(r.get("duplicate_ids") or []) for r in runs if isinstance(r, dict))))
+    record_errors = sum(int(r.get("record_errors") or 0) for r in runs if isinstance(r, dict))
+    collection_mismatch = any(bool(r.get("collection_mismatch")) for r in runs if isinstance(r, dict))
+    duplicate_planned_ids = sorted({str(n) for r in runs if isinstance(r, dict)
+                                    for n, count in Counter(r.get("planned") or []).items() if count > 1})
+    collection_mismatch = collection_mismatch or bool(duplicate_planned_ids)
+    coverage_complete = bool(recorded and P and E and not duplicate_ids and not record_errors and not collection_mismatch
+                             and out.get("missing") == 0 and out.get("extra") == 0
+                             and all(("session_exitstatus" not in r) or r.get("session_exitstatus") in (0, 1)
+                                     for r in runs if isinstance(r, dict)))
+    process_ok = all(("session_exitstatus" not in r) or r.get("session_exitstatus") == 0
+                     for r in runs if isinstance(r, dict))
+    out["coverage_complete"] = coverage_complete
+    out["complete"] = bool(coverage_complete and process_ok and not failed_ids)
+    out["failed_ids"] = failed_ids
+    out["duplicate_ids"] = duplicate_ids
+    out["record_errors"] = record_errors
+    out["collection_mismatch"] = collection_mismatch
+    out["duplicate_planned_ids"] = duplicate_planned_ids
     out["planned_z"] = z(P) if P else None
     out["executed_z"] = z(f"{k}\t{v}" for k, v in E.items()) if E else None
     return out
@@ -2845,58 +3123,132 @@ def _node_file(nodeid: str) -> str:
     return nodeid.split("::", 1)[0].replace("\\", "/")
 
 
+_HYPO_ID_CAP = 50          # 가정 집계 반례 nodeid 기록 상한 (결과 파일 크기 · 상태줄이 매번 읽는 파일)
+
+
+def _reuse_hypothetical(pe: Dict[str, str], ce: Dict[str, str], hit: Optional[set], res: Dict[str, Any],
+                        blocked: Optional[str] = None) -> Dict[str, Any]:
+    """R824 재사용 그림자 가정 집계 — «전체 회귀 조건이어도 영향 선택(변경 시험·직접 참조·호출 추적 why) 밖 nodeid 는
+    직전 통과 결과를 재사용했다» 고 가정했을 때의 재사용 가능 수·반례·예상 절감. 기록만 (재사용 OFF · 판정·실행 범위 불변).
+    반례 = ① 영향 밖에서 직전 통과였는데 이번 실제 결과가 다름 ② 영향 밖 파일에 직전에 없던 nodeid (재사용 규칙이 못 본 시험).
+    blocked(환경 지문 다름 등) = 재사용 불가로 센다 (0 · 반례 대조 없음). 예상 절감은 기록된 단계 시간이 있을 때만 (없으면 None)."""
+    assumption = ("가정: 전체 회귀 조건을 무시하고 영향 선택(직전 트리→이번 트리 diff 의 impact_selection tests) 밖 파일의 "
+                  "직전 통과 nodeid 를 재사용 · 실제 재사용 아님")
+    if blocked:
+        return {"status": "measured", "reusable": 0, "counterexamples": 0, "counterexample_ids": [],
+                "est_saved_sec": None, "reason": blocked + " — 재사용 불가", "assumption": assumption}
+    hit = hit or set()
+    files = {_node_file(k) for k in list(pe) + list(ce)}
+    inside = {f for f in files if any(h == f or h.endswith("/" + f) for h in hit)}
+    out_of = lambda k: _node_file(k) not in inside
+    reusable = {k for k, v in pe.items() if v == "passed" and out_of(k)}
+    differ = sorted(k for k in reusable if k in ce and ce[k] != "passed")
+    fresh = sorted(k for k in ce if k not in pe and out_of(k))
+    reused_now = sum(1 for k in reusable if k in ce)
+    # 예상 절감: nodeid 별 시간은 기록하지 않는다 → 기록된 단계 시간 합 × 재사용 nodeid 비율 (개수 비례 추정 · 단계 시간 없으면 None)
+    secs = [float(v["sec"]) for v in (res.get(k) for k in ("symbol_first", "targeted_first", "rest_phase"))
+            if isinstance(v, dict) and isinstance(v.get("sec"), (int, float)) and not isinstance(v.get("sec"), bool)]
+    tf = res.get("targeted_first") if isinstance(res.get("targeted_first"), dict) else {}
+    est = (round(sum(secs) * reused_now / len(ce), 1)
+           if secs and ce and tf.get("full_run") == "나머지 실행" else None)
+    return {"status": "measured", "impact_files": len(inside), "reusable": len(reusable), "reusable_now": reused_now,
+            "must_run": len(ce) - reused_now, "gone_nodes": len(reusable) - reused_now,
+            "counterexamples": len(differ) + len(fresh),
+            "by_kind": {"결과 다름": len(differ), "직전에 없던 nodeid": len(fresh)},
+            "counterexample_ids": (differ + fresh)[:_HYPO_ID_CAP],
+            "est_saved_sec": est,
+            "est_basis": ("기록된 단계 시간 합 %.1f초 × 재사용 nodeid 비율 (nodeid 별 시간 미기록 · 개수 비례 추정 · "
+                          "직렬 격리·수집 포함)" % sum(secs)) if est is not None else None,
+            "assumption": assumption}
+
+
+_SHADOW_LOOKBACK = 12      # 비교용 직전 기록을 찾을 때 여는 결과 파일 수 상한 (최근 것부터 · 파일당 약 10ms)
+
+
+def _shadow_prev(cwd: Path, prev: Any, res: Dict[str, Any]) -> Any:
+    """그림자 비교용 직전 기록 — 넘겨받은 prev 에 완전한 nodeid 집합이 있으면 그대로.
+    12-17 확인: 격리 게이트는 작업 사본의 지난 결과를 지우고 시작해 prev 가 항상 비었고, 그림자가 한 번도 측정되지 않았다
+    (2f515fbe·779fa5c3 모두 UNKNOWN) → 메인 state 의 트리별 결과 중 가장 최근의 «통과 · 전체 범위 · 집합 완전 · 다른 트리» 를 읽는다.
+    기록 비교 전용: 결과 재사용·판정·실행 범위에는 쓰지 않는다."""
+    def usable(d: Any) -> bool:
+        ns = d.get("node_sets") if isinstance(d, dict) else None
+        return bool(isinstance(ns, dict) and ns.get("executed_z") and ns.get("coverage_complete", ns.get("complete")))
+    if usable(prev):
+        return prev
+    try:
+        files = sorted(_gate_state_dir(cwd).glob("regression-gate.*.json"), key=lambda f: f.stat().st_mtime, reverse=True)
+    except OSError:
+        return prev
+    for f in files[:_SHADOW_LOOKBACK]:
+        try:
+            d = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if usable(d) and d.get("status") == "pass" and (d["node_sets"].get("scope") or "full") == "full" \
+                and d.get("tree") and d.get("tree") != res.get("tree"):
+            return d
+    return prev
+
+
 def reuse_shadow(cwd: Path, prev: Any, res: Dict[str, Any]) -> Dict[str, Any]:
     """R824 b263f19b 2단계 — 검증된 결과 재사용 그림자 (재사용 OFF · 기록만 · 판정·실행 범위 불변).
     직전 게이트 기록(prev)의 실제 결과 집합 E 에서 «통과한 nodeid» 중 이번 변경(직전 트리 → 이번 트리 diff)의 영향 시험 파일에
     들지 않은 것을 «재사용 가능했을 것» 으로 센다. 무효화 사유: 환경 지문 다름 · 전체 회귀 조건 · 영향 시험 파일 · 직전 비통과.
     반례(counterexamples) = 재사용 가능으로 셌는데 이번 실제 실행 결과가 통과가 아님 → 이 규칙으로 재사용하면 놓쳤을 실패.
-    직전 기록이 없거나 집합이 불완전하면 UNKNOWN (미측정 ≠ 0)."""
+    직전 기록이 없거나 집합이 불완전하면 UNKNOWN (미측정 ≠ 0).
+    hypothetical = 전체 회귀 조건을 무시하고 영향 선택 밖을 재사용했다고 가정한 별도 집계 (_reuse_hypothetical · 위 필드 의미·값 불변)."""
     out: Dict[str, Any] = {"mode": "off", "status": "UNKNOWN"}
+
+    def unknown(reason: str) -> Dict[str, Any]:
+        out["reason"] = reason
+        out["hypothetical"] = {"status": "UNKNOWN", "reason": reason}
+        return out
+
     pns = prev.get("node_sets") if isinstance(prev, dict) and isinstance(prev.get("node_sets"), dict) else {}
     cns = res.get("node_sets") if isinstance(res.get("node_sets"), dict) else {}
-    if not pns.get("complete") or not pns.get("executed_z"):
-        out["reason"] = "직전 게이트에 완전한 nodeid 결과 집합 없음"
-        return out
-    if not cns.get("complete") or not cns.get("executed_z"):
-        out["reason"] = "이번 게이트 nodeid 결과 집합 불완전 (반례 대조 불가)"
-        return out
+    if not pns.get("coverage_complete", pns.get("complete")) or not pns.get("executed_z"):
+        return unknown("직전 게이트에 완전한 nodeid 결과 집합 없음")
+    if not cns.get("coverage_complete", cns.get("complete")) or not cns.get("executed_z"):
+        return unknown("이번 게이트 nodeid 결과 집합 불완전 (반례 대조 불가)")
     ptree, tree = str(prev.get("tree") or ""), str(res.get("tree") or "")
     out.update({"prev_tree": ptree[:12] or None, "prev_at": prev.get("tested_at") or prev.get("at"),
                 "prev_scope": pns.get("scope") or "full", "scope": cns.get("scope") or "full"})
     if not ptree or not tree:
-        out["reason"] = "트리 해시 없음"
-        return out
+        return unknown("트리 해시 없음")
     pe = dict(x.split("\t", 1) for x in _unz(pns.get("executed_z")) if "\t" in x)
     ce = dict(x.split("\t", 1) for x in _unz(cns.get("executed_z")) if "\t" in x)
     passed = {k for k, v in pe.items() if v == "passed"}
     inv: Dict[str, int] = {"직전 비통과": len(pe) - len(passed)}
     if not prev.get("env_run_fp") or not res.get("env_run_fp"):
-        out["reason"] = "실행 환경 지문(env_run_fp) 없음"
-        return out
+        return unknown("실행 환경 지문(env_run_fp) 없음")
     if prev.get("env_run_fp") != res.get("env_run_fp"):
         reusable, inv["실행 환경 지문 다름"] = set(), len(passed)
         changed: List[str] = []
+        hypo = _reuse_hypothetical(pe, ce, None, res, blocked="실행 환경 지문 다름")
     else:
         diff = _run_git_in(cwd, ["diff", "--name-only", ptree, tree])
         if diff is None:
-            out["reason"] = "직전 트리와 diff 실패"
-            return out
+            return unknown("직전 트리와 diff 실패")
         changed = [p.strip() for p in diff.splitlines() if p.strip()]
         sel = impact_selection(cwd, changed) if changed else {"tests": [], "full": None}
+        hit = {str(t).replace("\\", "/") for t in sel.get("tests") or []}
+        hypo = _reuse_hypothetical(pe, ce, hit, res)
         if sel.get("full"):
             reusable, inv["전체 회귀 조건: " + str(sel["full"])[:80]] = set(), len(passed)
         else:
-            hit = {str(t).replace("\\", "/") for t in sel.get("tests") or []}
             touched = {k for k in passed if any(h.endswith("/" + _node_file(k)) or h == _node_file(k) for h in hit)}
             reusable = passed - touched
             inv["영향 시험 파일"] = len(touched)
+    if out["prev_scope"] != "full" and hypo.get("by_kind"):
+        hypo["caveat"] = "직전 범위가 부분(%s) — «직전에 없던 nodeid» 는 직전에 돌지 않은 시험을 포함" % out["prev_scope"]
     counter = sorted(k for k in reusable if k in ce and ce[k] != "passed")
     gone = len([k for k in reusable if k not in ce])
     out.update({"status": "measured", "changed_files": len(changed), "prev_executed": len(pe),
                 "reusable": len(reusable), "invalidated": inv,
                 "current_executed": len(ce), "new_nodes": len(set(ce) - set(pe)), "gone_nodes": gone,
                 "counterexamples": len(counter), "counterexample_ids": counter[:30],
-                "note": "그림자 집계만 — 실제 실행 집합·판정은 그대로 (재사용 OFF · 독립 승인 전)"})
+                "note": "그림자 집계만 — 실제 실행 집합·판정은 그대로 (재사용 OFF · 독립 승인 전)",
+                "hypothetical": hypo})
     return out
 
 
@@ -2939,6 +3291,8 @@ def _pytest_run(cwd: Path, tests: List[str], timeout: Optional[int], nopyc: bool
     (반례 재실행·해결 시험처럼 '지금 실행한 결과' 만 증거로 인정하는 호출 · real_repair_chain._nopyc_env 와 같은 방식)."""
     _LAST_GATE_WORKERS["last_planned"] = None        # R824 7ae0c284: 이번 실행 계획 수 — 실행 전 반환 경로에서 이전 값이 남지 않게
     _LAST_GATE_WORKERS["last_nodes"] = None          # b263f19b: 이번 실행 P/E nodeid 집합 (conftest 가 기록 · 없으면 None)
+    import time as _tm
+    admission_started = _tm.monotonic()
     env = {**os.environ, "PYTHONUTF8": "1", **(extra_env or {})}
     if nopyc:
         # R334: 종전 '쓰기 금지 + 매번 빈 폴더' (임시 폴더 잔여 0) 대신 대상 사본만 지우는 공유 캐시
@@ -2946,6 +3300,8 @@ def _pytest_run(cwd: Path, tests: List[str], timeout: Optional[int], nopyc: bool
     env.pop("CLAUDE_PROJECT_DIR", None)   # 기준선 사본(worktree)에서 시험이 자기 위치를 ROOT 로 쓰게
     _strip_gate_scope(env)
     workers = _gate_admit_core(Path(cwd), tests, serial=True) if serial else _gate_admit_and_reserve(Path(cwd), tests)
+    reservation_wait_sec = round(max(0.0, _tm.monotonic() - admission_started), 6)
+    _LAST_GATE_WORKERS["reservation_wait_sec"] = reservation_wait_sec
     if serial and workers:
         workers = 0                       # 시간 민감 단계: 실행은 단독 직렬 (예약도 처음부터 1 · _gate_admit_core serial)
     if workers is None:                               # 65deb937-12: 미예약 실행 금지 → 실행 오류로 보고 (통과로 보지 않음)
@@ -2957,7 +3313,6 @@ def _pytest_run(cwd: Path, tests: List[str], timeout: Optional[int], nopyc: bool
     else:
         print(f"[regression-gate] 직렬 실행 — {_LAST_GATE_WORKERS.get('why') or '사유 미기록'}", file=sys.stderr)
     if deadline is not None:
-        import time as _tm
         left = deadline - _tm.monotonic()           # 예약 대기 시간까지 뺀 남은 예산 (단일 마감)
         if left <= 0:
             _gate_release()
@@ -2968,7 +3323,13 @@ def _pytest_run(cwd: Path, tests: List[str], timeout: Optional[int], nopyc: bool
     _td = _tf.mkdtemp(prefix="orca-gate-nodes-")
     (Path(_td) / "orca_batch_outcomes.py").write_text(_BATCH_PLUGIN, encoding="utf-8")
     env.update({"ORCA_BATCH_OUTCOMES": str(Path(_td) / "outcomes.jsonl"), "ORCA_BATCH_PLANNED": str(Path(_td) / "planned.json"),
+                "ORCA_BATCH_STATUS": str(Path(_td) / "session.json"),
                 "PYTHONPATH": _td + os.pathsep + env.get("PYTHONPATH", "")})
+    import uuid as _uuid
+    from datetime import datetime, timezone
+    run_id = _uuid.uuid4().hex
+    run_started_at = datetime.now(timezone.utc).isoformat()
+    run_started = _tm.monotonic()
     try:
         r = _run_with_peak([sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--tb=no", "-rfEs",
                             "-p", "orca_batch_outcomes",
@@ -2992,6 +3353,33 @@ def _pytest_run(cwd: Path, tests: List[str], timeout: Optional[int], nopyc: bool
                                      for m in re.finditer(r"^SKIPPED \[(\d+)\] (\S+?:\d+): (.*)$", out, re.M)][:100]
     _LAST_GATE_WORKERS["last_planned"] = _planned_count(out)
     _LAST_GATE_WORKERS["last_nodes"] = _read_node_sets(Path(_td))
+    run_nodes = _LAST_GATE_WORKERS["last_nodes"]
+    run_summary = node_sets_summary([run_nodes])
+    _GATE_RUN_EVENTS.append({"run_id": run_id, "attempt_role": _GATE_RUN_ROLE,
+                             "started_at": run_started_at,
+                             "finished_at": datetime.now(timezone.utc).isoformat(),
+                             "duration_sec": round(_tm.monotonic() - run_started, 3),
+                             "reservation_wait_sec": reservation_wait_sec,
+                             "selected": list(tests), "returncode": int(r.returncode),
+                             "planned_at": (run_nodes or {}).get("planned_at"),
+                             "workers": int(workers or 1), "planned_ids": list((run_nodes or {}).get("planned") or []),
+                              "executed_ids": sorted((run_nodes or {}).get("executed") or {}),
+                              "executed_report_order": list((run_nodes or {}).get("executed") or {}),
+                             "outcomes": dict((run_nodes or {}).get("executed") or {}),
+                             "failed_ids": list((run_nodes or {}).get("failed_ids") or []),
+                              "duplicate_ids": list((run_nodes or {}).get("duplicate_ids") or []),
+                              "duplicate_planned_ids": list((run_nodes or {}).get("duplicate_planned_ids") or []),
+                              "record_errors": int((run_nodes or {}).get("record_errors") or 0),
+                              "collection_mismatch": bool((run_nodes or {}).get("collection_mismatch")),
+                              "collection_errors": list((run_nodes or {}).get("collection_errors") or []),
+                              "outcomes_file_present": (run_nodes or {}).get("outcomes_file_present"),
+                              "session_exitstatus": (run_nodes or {}).get("session_exitstatus"),
+                             "collection_sec": (run_nodes or {}).get("collection_sec"),
+                             "test_execution_sec": (run_nodes or {}).get("test_execution_sec"),
+                             "session_sec": (run_nodes or {}).get("session_sec"),
+                             "state": "failed" if int(r.returncode) == 1 or run_summary.get("failed_ids") else
+                                      "completed" if int(r.returncode) == 0 and run_summary.get("complete") else "blocked",
+                             "coverage_complete": bool(run_summary.get("coverage_complete"))})
     return fails, pytest_summary_line(out), r.returncode
 
 
@@ -2999,6 +3387,7 @@ def _read_node_sets(td: Path) -> Optional[Dict[str, Any]]:
     """b263f19b: 결과 플러그인 기록(planned.json · outcomes.jsonl) → {"planned": [nodeid…] | None, "planned_source",
     "executed": {nodeid: 결과(passed·failed·skipped·error)}} · 읽은 뒤 임시 폴더 삭제 · 결과 파일 없음 = None (미측정 · 지어내지 않음)."""
     import shutil as _sh
+    from collections import Counter
     try:
         try:
             pl = json.loads((td / "planned.json").read_text(encoding="utf-8"))
@@ -3006,19 +3395,58 @@ def _read_node_sets(td: Path) -> Optional[Dict[str, Any]]:
             pl = None
         try:
             lines = (td / "outcomes.jsonl").read_text(encoding="utf-8").splitlines()
+            outcomes_file_present = True
+        except FileNotFoundError:
+            lines = []
+            outcomes_file_present = False
         except OSError:
             return None
+        try:
+            session = json.loads((td / "session.json").read_text(encoding="utf-8"))
+            exitstatus = int(session["exitstatus"])
+        except (OSError, ValueError, KeyError, TypeError):
+            session = {}
+            exitstatus = None
         ex: Dict[str, str] = {}
+        failed_ids: set = set()
+        duplicate_ids: set = set()
+        record_errors = 0
         for ln in lines:
             try:
                 d = json.loads(ln)
-            except ValueError:
+                if not isinstance(d, dict):
+                    raise ValueError("결과 행이 JSON object가 아님")
+                nid, when, oc = d.get("id"), d.get("when"), d.get("outcome")
+                if (not isinstance(nid, str) or not nid or when not in ("setup", "call", "teardown")
+                        or oc not in ("passed", "failed", "error", "skipped", "xfailed", "xpassed")):
+                    raise ValueError("결과 행 필드가 올바르지 않음")
+            except (ValueError, TypeError):
+                record_errors += 1
                 continue
-            nid, when, oc = str(d.get("id")), d.get("when"), str(d.get("outcome"))
+            oc = str(oc)
+            if when == "call" and nid in ex:
+                duplicate_ids.add(nid)
             ex[nid] = "error" if (when != "call" and oc == "failed") else oc
+            if d.get("failed") or oc in ("failed", "error"):
+                failed_ids.add(nid)
         ids = pl.get("ids") if isinstance(pl, dict) else None
+        planned_duplicates = sorted(str(x) for x, count in Counter(ids).items() if count > 1) if isinstance(ids, list) else []
         return {"planned": [str(x) for x in ids] if isinstance(ids, list) else None,
-                "planned_source": pl.get("source") if isinstance(pl, dict) else None, "executed": ex}
+                "planned_source": pl.get("source") if isinstance(pl, dict) else None, "executed": ex,
+                "planned_at": pl.get("planned_at") if isinstance(pl, dict) else None,
+                "failed_ids": sorted(failed_ids), "duplicate_ids": sorted(duplicate_ids),
+                "session_exitstatus": exitstatus,
+                "started_at": session.get("started_at"),
+                "collection_finished_at": session.get("collection_finished_at"),
+                "finished_at": session.get("finished_at"),
+                "collection_sec": session.get("collection_sec"),
+                "test_execution_sec": session.get("test_execution_sec"),
+                "session_sec": session.get("session_sec"),
+                "record_errors": record_errors,
+                "outcomes_file_present": outcomes_file_present,
+                "collection_mismatch": (bool(pl.get("collection_mismatch")) or bool(planned_duplicates)) if isinstance(pl, dict) else False,
+                "duplicate_planned_ids": planned_duplicates,
+                "collection_errors": pl.get("collection_errors", []) if isinstance(pl, dict) else []}
     finally:
         _sh.rmtree(td, ignore_errors=True)
 
@@ -3080,7 +3508,7 @@ def _perf_items(cwd: Path) -> List[Dict[str, Any]]:
     return [i for i in items if isinstance(i, dict) and i.get("name") and i.get("cmd")]
 
 
-def _perf_measure(cwd: Path, item: Dict[str, Any]) -> Optional[float]:
+def _perf_measure(cwd: Path, item: Dict[str, Any], deadline: Optional[float] = None) -> Optional[float]:
     """명령을 runs 회 실행한 실행 시간 중앙값(ms) · 실패(종료 코드≠0·시간 초과) = None (측정 실패 = 통과 아님)."""
     import statistics
     import time as _t
@@ -3089,16 +3517,22 @@ def _perf_measure(cwd: Path, item: Dict[str, Any]) -> Optional[float]:
     env = {**os.environ, **{str(k): str(v) for k, v in (item.get("env") or {}).items()}} if item.get("env") else None
     times = []
     for _ in range(max(1, int(item.get("warmup", 1)))):
+        left = float(item.get("timeout_s", 30)) if deadline is None else min(float(item.get("timeout_s", 30)), deadline - _t.monotonic())
+        if left <= 0:
+            return None
         try:
             subprocess.run(item["cmd"], cwd=str(cwd), shell=shell, input=item.get("stdin", ""), capture_output=True, env=env,
-                           text=True, encoding="utf-8", errors="replace", timeout=float(item.get("timeout_s", 30)))
+                           text=True, encoding="utf-8", errors="replace", timeout=left)
         except (OSError, subprocess.SubprocessError):
             return None
     for _ in range(max(3, int(item.get("runs", 5)))):
+        left = float(item.get("timeout_s", 30)) if deadline is None else min(float(item.get("timeout_s", 30)), deadline - _t.monotonic())
+        if left <= 0:
+            return None
         t0 = _t.perf_counter()
         try:
             r = subprocess.run(item["cmd"], cwd=str(cwd), shell=shell, input=item.get("stdin", ""), capture_output=True, env=env,
-                               text=True, encoding="utf-8", errors="replace", timeout=float(item.get("timeout_s", 30)))
+                               text=True, encoding="utf-8", errors="replace", timeout=left)
         except (OSError, subprocess.SubprocessError):
             return None
         if r.returncode != 0:
@@ -3143,18 +3577,24 @@ def _perf_swap_restore(cwd: Path) -> None:
         pass
 
 
-def _perf_measure_head(cwd: Path, item: Dict[str, Any], files: List[str]) -> Optional[float]:
+def _perf_measure_head(cwd: Path, item: Dict[str, Any], files: List[str], deadline: Optional[float] = None) -> Optional[float]:
     """R356 동일 조건 HEAD 측정 — 바뀐 trigger 파일만 잠시 HEAD 내용으로 바꿔 같은 명령을 잰 뒤 원래대로 복원.
     git 이 아니면 None (비교 불가 = 종전 판정 유지). 백업은 끊김 복구용으로 state 에 남긴다.
     2026-11-29: HEAD 에 없는 새 파일(이번 커밋이 처음 넣는 trigger 파일)이 하나라도 있으면 None 이라, 새 파일이 든 커밋은
       기계 부하로 튄 값이 그대로 회귀로 막혔다(kit R375 전파분: hooks/tool/ 새 파일 2개 · 작업본 561·581ms ≈ HEAD 610·563ms) →
       새 파일은 측정하는 동안만 치워 HEAD 상태를 만들고(복원은 같은 백업으로) 비교한다."""
-    r = subprocess.run(["git", "-C", str(cwd), "rev-parse", "--verify", "-q", "HEAD"], capture_output=True, timeout=30)
+    left = 30 if deadline is None else min(30, deadline - time.monotonic())
+    if left <= 0:
+        return None
+    r = subprocess.run(["git", "-C", str(cwd), "rev-parse", "--verify", "-q", "HEAD"], capture_output=True, timeout=left)
     if r.returncode != 0:
         return None
     heads: List[Optional[bytes]] = []
     for rel in files:
-        r = subprocess.run(["git", "-C", str(cwd), "show", f"HEAD:{rel}"], capture_output=True, timeout=30)
+        left = 30 if deadline is None else min(30, deadline - time.monotonic())
+        if left <= 0:
+            return None
+        r = subprocess.run(["git", "-C", str(cwd), "show", f"HEAD:{rel}"], capture_output=True, timeout=left)
         heads.append(r.stdout if r.returncode == 0 else None)     # None = HEAD 에 없는 새 파일 (측정 중 치움)
     sw = cwd / _PERF_SWAP
     try:
@@ -3167,14 +3607,14 @@ def _perf_measure_head(cwd: Path, item: Dict[str, Any], files: List[str]) -> Opt
                 (cwd / rel).unlink()
             else:
                 (cwd / rel).write_bytes(body)
-        return _perf_measure(cwd, item)
+        return _perf_measure(cwd, item, deadline=deadline)
     except OSError:
         return None
     finally:
         _perf_swap_restore(cwd)
 
 
-def perf_gate(cwd: Path, staged: List[str]) -> Dict[str, Any]:
+def perf_gate(cwd: Path, staged: List[str], deadline: Optional[float] = None) -> Dict[str, Any]:
     """R295·R296 성능 회귀 게이트 — 바뀐 파일과 관련된 속도 항목(상태줄·페이지·DB 등)만 재서 느려지면 커밋 차단.
 
     항목 = perf-budget.json(kit) + perf-budget.local.json(대상 고유) 의 items:
@@ -3184,27 +3624,50 @@ def perf_gate(cwd: Path, staged: List[str]) -> Dict[str, Any]:
     기준선 = 최근 통과 측정 7개 중앙값 (R303 · 옛 방식은 마지막 통과값 1개라 빠른 1회에 끌려 내려가 거짓 차단) (.claude/state/perf-baseline.json · 통과할 때만 갱신 · 기계 부하로 흔들리는 값을 그대로 기준 삼지 않게
     처음 측정은 기준선만 저장)."""
     import fnmatch
+    import time as _tm
+    from datetime import datetime, timezone
+    started_at = datetime.now(timezone.utc).isoformat()
+    started_mono = _tm.monotonic()
     out: Dict[str, Any] = {"items": [], "status": "pass"}
+
+    def finish_execution():
+        status = out.get("status")
+        out["execution"] = {"state": "failed" if status == "perf_regression" else
+                             "completed" if status == "pass" else "unmeasured",
+                             "started_at": started_at, "finished_at": datetime.now(timezone.utc).isoformat(),
+                             "duration_sec": round(_tm.monotonic() - started_mono, 3),
+                             "selected_items": [str(x.get("name")) for x in out.get("items") or []],
+                             "outcomes": {str(x.get("name")): x.get("verdict") for x in out.get("items") or []}}
+
     _perf_swap_restore(cwd)   # R356: 앞선 HEAD 비교 측정이 끊겨 남긴 백업이 있으면 작업 파일부터 복원
     items = _perf_items(cwd)
     if not items:
         out["status"] = "none"
+        finish_execution()
         return out
     try:
         base = json.loads((cwd / PERF_BASELINE).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         base = {}
     for it in items:
+        if deadline is not None and deadline - _tm.monotonic() <= 0:
+            out["status"] = "perf_unmeasured"
+            out["reason"] = "전체 게이트 시간 예산 소진 — 성능 측정 미완료"
+            out["items"].append({"name": it.get("name"), "verdict": "unmeasured", "reason": out["reason"]})
+            break
         trig = it.get("triggers") or []
         hit = not trig or any(fnmatch.fnmatch(p, g) for p in staged for g in trig)
         if not hit:
             continue
-        ms = _perf_measure(cwd, it)
+        ms = _perf_measure(cwd, it) if deadline is None else _perf_measure(cwd, it, deadline=deadline)
         rec: Dict[str, Any] = {"name": it["name"], "ms": ms, "baseline_ms": _perf_baseline_ms(base.get(it["name"])),
                                "budget_ms": it.get("budget_ms")}
         if ms is None:
             rec["verdict"] = "unmeasured"
+            rec["reason"] = ("전체 게이트 시간 예산 소진" if deadline is not None and deadline - _tm.monotonic() <= 0
+                             else "성능 명령 측정 실패")
             out["items"].append(rec)
+            out["status"] = "perf_unmeasured"
             continue
         pct = float(it.get("max_regress_pct", 30))
         min_abs = float(it.get("min_regress_ms", PERF_MIN_REGRESS_MS))
@@ -3218,7 +3681,12 @@ def perf_gate(cwd: Path, staged: List[str]) -> Dict[str, Any]:
             return None
         why = _over(ms)
         if why:   # 기계 부하로 한 번 튄 값일 수 있어 1번 더 잰다 · 둘 중 작은 값으로 판정
-            ms2 = _perf_measure(cwd, it)
+            ms2 = _perf_measure(cwd, it) if deadline is None else _perf_measure(cwd, it, deadline=deadline)
+            if deadline is not None and deadline - _tm.monotonic() <= 0:
+                rec.update(ms=ms, verdict="unmeasured", reason="전체 게이트 시간 예산 소진 — 재측정 미완료")
+                out["items"].append(rec)
+                out["status"] = "perf_unmeasured"
+                break
             if ms2 is not None:
                 rec["ms_retry"] = ms2
                 ms = min(ms, ms2)
@@ -3230,7 +3698,13 @@ def perf_gate(cwd: Path, staged: List[str]) -> Dict[str, Any]:
             # R356: 기준선이 데이터 증가·환경 변화로 낡으면(11-23 실측: 기준선 391ms · 아무것도 안 바꾼 HEAD 720ms) 이 변경과 무관하게
             #   모든 커밋이 막힌다 → 같은 시점에 HEAD 판을 재서, HEAD 대비 허용(비율 또는 절대 폭) 안이면 이 변경의 회귀가 아님.
             files = [p for p in staged if any(fnmatch.fnmatch(p, g) for g in trig)] if trig else []
-            hm = _perf_measure_head(cwd, it, files) if files else None
+            hm = ((_perf_measure_head(cwd, it, files) if deadline is None else
+                   _perf_measure_head(cwd, it, files, deadline=deadline)) if files else None)
+            if deadline is not None and deadline - _tm.monotonic() <= 0:
+                rec.update(ms=ms, verdict="unmeasured", reason="전체 게이트 시간 예산 소진 — HEAD 비교 미완료")
+                out["items"].append(rec)
+                out["status"] = "perf_unmeasured"
+                break
             if hm is not None:
                 rec["head_ms"] = hm
 
@@ -3240,7 +3714,12 @@ def perf_gate(cwd: Path, staged: List[str]) -> Dict[str, Any]:
                     # 2026-12-11: 변경 쪽 두 번은 시험 직후 부하가 남은 때 연달아 재고 HEAD 는 그 뒤에 재서, 부하가 빠지는 만큼 변경만 느려 보였다
                     #   (실측: 변경 703ms · HEAD 334ms 로 차단 → 바로 6번 다시 재니 97~101ms).
                     #   차단하기 전에 HEAD «뒤» 에서 한 번 더 잰다 (상한·허용 폭은 그대로 · 정말 느린 변경은 이때도 넘는다).
-                    ms3 = _perf_measure(cwd, it)
+                    ms3 = _perf_measure(cwd, it) if deadline is None else _perf_measure(cwd, it, deadline=deadline)
+                    if deadline is not None and deadline - _tm.monotonic() <= 0:
+                        rec.update(ms=ms, verdict="unmeasured", reason="전체 게이트 시간 예산 소진 — HEAD 후 재측정 미완료")
+                        out["items"].append(rec)
+                        out["status"] = "perf_unmeasured"
+                        break
                     if ms3 is not None:
                         rec["ms_after_head"] = ms3
                         ms = min(ms, ms3)
@@ -3255,6 +3734,9 @@ def perf_gate(cwd: Path, staged: List[str]) -> Dict[str, Any]:
         if why:
             rec["reason"] = why
         out["items"].append(rec)
+    if out["status"] == "perf_unmeasured":
+        finish_execution()
+        return out
     if any(r["verdict"] == "regression" for r in out["items"]):
         out["status"] = "perf_regression"
     elif any(r["verdict"] == "unmeasured" for r in out["items"]):
@@ -3275,6 +3757,7 @@ def perf_gate(cwd: Path, staged: List[str]) -> Dict[str, Any]:
             pass
     if not out["items"]:
         out["status"] = "not_triggered"
+    finish_execution()
     return out
 
 
@@ -3409,48 +3892,179 @@ def regression_stages(cwd: Path, res: Dict[str, Any]) -> List[Dict[str, Any]]:
     6 Performance(perf) · 7 Full(전체·누적 트리). 상태 = pass·fail·skip·unmeasured (미측정 ≠ 통과 · operating-principles § 9).
     단계 2·3·5 = 이번에 실제 돈 시험 파일을 분류해 그 단계 실패(신규)가 있으면 fail · 시험이 0개면 unmeasured."""
     import importlib.util as _u
+    from datetime import datetime, timezone
     st = str(res.get("status") or "")
     out: List[Dict[str, Any]] = []
     pre_fail = st in ("syntax_error", "unverified", "incomplete_staging") or (st == "blocked" and not res.get("summary"))
+    pre_execution = res.get("preflight_execution") if isinstance(res.get("preflight_execution"), dict) else {}
+    pre_state = pre_execution.get("state")
     deps = "xdist 없음 → 직렬" if _u.find_spec("xdist") is None else "xdist 있음"
-    out.append({"stage": 1, "name": "Preflight", "status": "fail" if pre_fail else "pass",
-                "detail": (res.get("reason") if pre_fail else f"문법·동반 파일 통과 · {deps} · commit {res.get('commit_memory_pct')}%")})
+    pre_status = "fail" if pre_fail or pre_state == "failed" else "pass" if pre_state == "completed" else "unmeasured"
+    out.append({"stage": 1, "name": "Preflight", "status": pre_status,
+                "detail": (res.get("reason") if pre_fail else
+                           f"문법·동반 파일 통과 · {deps} · commit {res.get('commit_memory_pct')}%" if pre_state == "completed" else
+                           "실제 사전 검사 실행 기록 없음"),
+                "execution": {**pre_execution, "state": "failed" if pre_fail or pre_state == "failed" else pre_state or "unmeasured",
+                              "planned_ids": [], "executed_ids": [], "missing_ids": [], "failed_ids": [],
+                              "phases": ["preflight"] if pre_execution else [], "tree": res.get("tree"),
+                              "environment_fingerprint": res.get("env_fp"),
+                              "dependency_fingerprint": res.get("env_run_fp")}})
     ran = st not in ("syntax_error", "unverified", "incomplete_staging", "skip") and bool(res.get("summary"))
     # R824 db44e461 B «부분 결과만으로 pass 금지»: 실행이 끝까지 간 판정(pass·preexisting·regression)만 «새 실패 없음 = pass» ·
     #   blocked(시간 초과·부분 실행·근거 불완전)·inputs_changed 등은 실행된 시험이 있어도 그 단계 통과 증거가 아님 → unmeasured
-    complete = st in ("pass", "preexisting", "regression")
+    complete = st in ("pass", "preexisting", "regression", "perf_regression", "perf_unmeasured")
+    ns = res.get("node_sets") if isinstance(res.get("node_sets"), dict) else {}
+    set_recorded = bool(ns.get("runs_recorded")) and ns.get("runs_recorded") == ns.get("runs") and bool(ns.get("planned_z"))
+    set_complete = bool(ns.get("complete")) and set_recorded
     files: List[Path] = []
     for t in res.get("tests") or []:
         q = Path(cwd) / t
         files += sorted(q.rglob("test_*.py")) if q.is_dir() else ([q] if q.suffix == ".py" else [])
     rules = _stage_rules()
+    nodeid_bases = _test_bases(Path(cwd))
+    stage_cache: Dict[Path, str] = {}
+
+    def classify_nodeid(nodeid: str) -> str:
+        path = _nodeid_path(Path(cwd), nodeid, nodeid_bases)
+        if path not in stage_cache:
+            stage_cache[path] = classify_test_stage(path, rules)
+        return stage_cache[path]
     by: Dict[str, List[str]] = {"core": [], "extension": [], "integration": [], "": []}
     for f in files:
         by.setdefault(classify_test_stage(f, rules), []).append(f.as_posix())
     newf = [str(x).split("::", 1)[0].replace("\\", "/") for x in res.get("new_failures") or []]
 
+    phase_events = []
+    for key in ("symbol_first", "targeted_first", "rest_phase"):
+        item = res.get(key) if isinstance(res.get(key), dict) else {}
+        ev = item.get("phase_evidence") if isinstance(item.get("phase_evidence"), dict) else None
+        if ev:
+            phase_events.append(ev)
+    phase_events.sort(key=lambda e: str(e.get("started_at") or ""))
+    phase_order = {str(e.get("phase")): i + 1 for i, e in enumerate(phase_events)}
+
+    def execution_evidence(name: str, scope: Optional[List[str]] = None, stage_key: Optional[str] = None):
+        events = [e for e in phase_events if name != "Impact" or e.get("phase") in ("symbol_first", "targeted")]
+        planned_ids, executed_ids, outcomes, used_events = set(), set(), {}, []
+        for event in events:
+            pids, eids = set(event.get("planned_ids") or []), set(event.get("executed_ids") or [])
+            if stage_key:
+                pids = {n for n in pids if classify_nodeid(n) == stage_key}
+                eids = {n for n in eids if classify_nodeid(n) == stage_key}
+            elif scope is not None:
+                pids = {n for n in pids if _in_selection(n, scope, Path(cwd), nodeid_bases)}
+                eids = {n for n in eids if _in_selection(n, scope, Path(cwd), nodeid_bases)}
+            if pids or eids:
+                used_events.append(event)
+                planned_ids.update(pids)
+                executed_ids.update(eids)
+                outcomes.update({n: o for n, o in (event.get("outcomes") or {}).items() if n in eids})
+        failed_ids = sorted(n for n, o in outcomes.items() if o in ("failed", "error", "xpassed"))
+        missing_ids = sorted(planned_ids - executed_ids)
+        baseline_ids = {str(x).replace("\\", "/") for x in res.get("baseline_failures") or []}
+        if stage_key:
+            baseline_ids = {n for n in baseline_ids if classify_nodeid(n) == stage_key}
+        elif scope is not None:
+            baseline_ids = {n for n in baseline_ids if _in_selection(n, scope, Path(cwd), nodeid_bases)}
+        if not planned_ids:
+            state = "unmeasured"
+        elif failed_ids:
+            state = "failed"
+        elif (missing_ids or any(not e.get("coverage_complete") or e.get("runs_recorded") != e.get("runs")
+                                 for e in used_events)
+              or any(int(r.get("returncode", 0)) not in (0, 1)
+                    for e in used_events for r in e.get("run_events", []))):
+            state = "blocked"
+        elif executed_ids == planned_ids and outcomes and all(v in ("passed", "skipped", "xfailed") for v in outcomes.values()):
+            state = "completed"
+        else:
+            state = "unmeasured"
+        return {"state": state, "planned_ids": sorted(planned_ids), "executed_ids": sorted(executed_ids),
+                "planned_count": len(planned_ids), "executed_count": len(executed_ids),
+                "outcome_counts": {outcome: sum(1 for value in outcomes.values() if value == outcome)
+                                   for outcome in ("passed", "failed", "error", "skipped", "xfailed", "xpassed")},
+                "missing_ids": missing_ids, "failed_ids": failed_ids,
+                "run_ids": list(dict.fromkeys(r.get("run_id") for e in used_events for r in e.get("run_events", [])
+                                               if r.get("run_id"))),
+                "attempt_roles": list(dict.fromkeys(r.get("attempt_role", "primary")
+                                                    for e in used_events for r in e.get("run_events", []))),
+                "returncodes": [r.get("returncode") for e in used_events for r in e.get("run_events", [])],
+                "phases": [e.get("phase") for e in used_events],
+                "phase_order": [phase_order.get(str(e.get("phase"))) for e in used_events],
+                "executed_report_order": [n for e in used_events for r in e.get("run_events", [])
+                                          for n in r.get("executed_report_order", []) if n in planned_ids],
+                "preexisting_ids": sorted(baseline_ids),
+                "preexisting_observed_ids": sorted(baseline_ids & executed_ids),
+                "worker_counts": [w for e in used_events for w in e.get("worker_counts", [])],
+                "run_events": [r for e in used_events for r in e.get("run_events", [])],
+                "reservation_wait_sec": round(sum(float(e.get("reservation_wait_sec") or 0.0) for e in used_events), 6),
+                "subprocess_wall_sec": round(sum(float(e.get("subprocess_wall_sec") or 0.0) for e in used_events), 6),
+                "collection_sec": round(sum(float(e.get("collection_sec") or 0.0) for e in used_events), 6),
+                "test_execution_sec": round(sum(float(e.get("test_execution_sec") or 0.0) for e in used_events), 6),
+                "coordination_sec": round(sum(float(e.get("coordination_sec") or 0.0) for e in used_events), 6),
+                "reason": ("계획 nodeid 없음" if not planned_ids else "결과가 없는 계획 nodeid 있음" if missing_ids else
+                           "pytest 실패 결과 존재" if failed_ids else None),
+                "planned_at": min((r.get("planned_at") for e in used_events for r in e.get("run_events", [])
+                                   if r.get("planned_at")), default=None),
+                "started_at": min((e.get("started_at") for e in used_events if e.get("started_at")), default=None),
+                "finished_at": max((e.get("finished_at") for e in used_events if e.get("finished_at")), default=None),
+                "tree": res.get("tree"), "environment_fingerprint": res.get("env_fp"),
+                "dependency_fingerprint": res.get("env_run_fp")}
+
     def stage_of(n: int, key: str, name: str) -> Dict[str, Any]:
         fl = by.get(key) or []
         bad = sorted({x for x in newf if any(f.endswith(x) for f in fl)})
-        status = "unmeasured" if not ran or not fl else ("fail" if bad else "pass" if complete else "unmeasured")
+        evidence = execution_evidence(name, stage_key=key)
+        status = ("unmeasured" if not ran or not fl else "fail" if bad or evidence["state"] == "failed"
+                  else "pass" if evidence["state"] == "completed" else "unmeasured")
         d = {"stage": n, "name": name, "status": status, "files": len(fl), "new_failures": bad[:10]}
+        d["execution"] = evidence
         if ran and fl and not bad and not complete:
             d["detail"] = f"실행 미완료({st}) — 통과 증거 아님"
+        elif ran and fl and not bad and evidence["state"] != "completed":
+            d["detail"] = f"단계 nodeid 실행 증거 {evidence['state']} — 통과 증거 아님"
         return d
     out.append(stage_of(2, "core", "Core"))
     out.append(stage_of(3, "extension", "Extension"))
-    out.append({"stage": 4, "name": "Impact", "status": "unmeasured" if not ran else ("fail" if newf else "pass" if complete else "unmeasured"),
-                "detail": "전체 회귀에 포함" if res.get("full") else f"영향 선택 {len(files)}파일 · {'; '.join(res.get('why') or [])[:200]}"})
+    impact_tests = ((res.get("targeted_first") or {}).get("scope_tests")
+                    if isinstance(res.get("targeted_first"), dict) else None) or []
+    impact_execution = execution_evidence("Impact", scope=impact_tests)
+    impact_bad = sorted(n for n in newf if _in_selection(n, impact_tests, Path(cwd), nodeid_bases)) if impact_tests else []
+    impact_status = ("unmeasured" if not ran else "fail" if impact_bad or impact_execution["state"] == "failed"
+                     else "pass" if impact_execution["state"] == "completed" else "unmeasured")
+    out.append({"stage": 4, "name": "Impact", "status": impact_status,
+                "detail": "전체 회귀에 포함" if res.get("full") else f"영향 선택 {len(files)}파일 · {'; '.join(res.get('why') or [])[:200]}",
+                "execution": impact_execution})
     out.append(stage_of(5, "integration", "Integration"))
     perf = res.get("perf") if isinstance(res.get("perf"), dict) else {}
     pst = perf.get("status")
+    perf_ev = perf.get("execution") if isinstance(perf.get("execution"), dict) else {}
+    perf_state = ("failed" if pst == "perf_regression" else
+                  "completed" if pst == "pass" and perf_ev.get("state") == "completed" else "unmeasured")
     out.append({"stage": 6, "name": "Performance",
-                "status": "fail" if pst == "perf_regression" else "unmeasured" if (not perf or pst == "perf_unmeasured") else "pass",
-                "detail": perf.get("reason") or (f"항목 {len(perf.get('items') or [])}" if perf else "성능 검사 없음")})
-    out.append({"stage": 7, "name": "Full", "status": ("skip" if not res.get("full") else "unmeasured" if not ran
-                                                       else "pass" if st in ("pass", "preexisting") else "fail"),
+                "status": "fail" if pst == "perf_regression" else "pass" if perf_state == "completed" else "unmeasured",
+                "detail": perf.get("reason") or (f"항목 {len(perf.get('items') or [])}" if perf else "성능 검사 없음"),
+                "execution": {**perf_ev, "state": perf_state, "planned_ids": [], "executed_ids": [],
+                              "missing_ids": [], "failed_ids": [], "phases": ["performance"] if perf_ev else [],
+                              "measurements": perf.get("items") or [],
+                              "timing": res.get("performance_timing"),
+                              "tree": res.get("tree"), "environment_fingerprint": res.get("env_fp"),
+                              "dependency_fingerprint": res.get("env_run_fp")}})
+    full_event = (res.get("rest_phase") or {}).get("phase_evidence") if isinstance(res.get("rest_phase"), dict) else None
+    full_ran = isinstance(full_event, dict) and full_event.get("state") in ("completed", "failed", "blocked")
+    full_status = ("skip" if not res.get("full") else "fail" if full_ran and (st in ("regression", "preexisting") or newf or full_event.get("state") == "failed")
+                   else "unmeasured" if not ran or not complete or not set_complete or not full_ran
+                   else "pass")
+    full_execution = execution_evidence("Full")
+    full_execution["comparison_timing"] = res.get("comparison_timing")
+    full_execution["gate_timing"] = res.get("gate_timing")
+    if res.get("full") and not full_ran:
+        full_execution = {**full_execution, "state": "blocked",
+                          "reason": "필수 나머지 전체 단계가 시작되지 않음"}
+    out.append({"stage": 7, "name": "Full", "status": full_status,
                 "detail": (f"전체 회귀 · 트리 {str(res.get('tree') or '')[:12]} · 분류 안 된 시험 {len(by.get('') or [])}파일"
-                           if res.get("full") else "영향 범위만 (전체 회귀 조건 아님)")})
+                           if res.get("full") else "영향 범위만 (전체 회귀 조건 아님)"),
+                "execution": full_execution})
     # R824 db44e461 B·C: 계획 P · 실제 실행 E · 재사용 R — 재사용은 OFF(독립 승인 전)라 R=∅ · E = pytest 요약의 실제 결과 수(완료 판정만) ·
     #   P(수집 nodeid 집합)는 기록 경로가 없어 미측정 (지어내지 않음 · 미측정 ≠ 통과)
     summ = str(res.get("summary") or "")
@@ -3461,8 +4075,7 @@ def regression_stages(cwd: Path, res: Dict[str, Any]) -> List[Dict[str, Any]]:
     runs = list(tf.get("planned") or []) + list(rp.get("planned") or []) if (tf and rp) else []
     planned = sum(r["count"] for r in runs) if runs and all(isinstance(r, dict) for r in runs) else None
     executed = nodes if (complete and nodes) else None
-    ns = res.get("node_sets") if isinstance(res.get("node_sets"), dict) else {}
-    set_ok = bool(ns.get("complete")) and complete     # b263f19b: 실제 nodeid 집합이 모든 실행에서 기록됐으면 집합 기준이 우선
+    set_ok = set_recorded     # 불완전한 집합도 P/E 누락을 표시하기 위해 사용하되 Full 통과 근거로는 쓰지 않음
     if set_ok:
         planned, executed = ns.get("planned"), ns.get("executed")
     out[-1]["execution_sets"] = {"planned_nodes": planned, "executed_nodes": executed,
@@ -3485,7 +4098,90 @@ def regression_stages(cwd: Path, res: Dict[str, Any]) -> List[Dict[str, Any]]:
                                  "note": ("P·E = 실제 nodeid 집합(실행 전 수집 · 결과 플러그인 · 집합 원문 res.node_sets)" if set_ok else
                                           "P = 실행별 계획 수 합(xdist 실행 전 확정 · 직렬은 사후 요약)" if planned is not None
                                           else "P 미측정(영향+나머지 두 단계 계획 수가 모두 있어야 함)") + " · R=∅ (재사용 OFF) · 미완료 실행은 E 미측정"}
+
+    dependency_keys = {
+        "Preflight": [],
+        "Core": ["Preflight"],
+        "Extension": ["Preflight"],
+        "Impact": ["Preflight"],
+        "Integration": ["Preflight"],
+        "Performance": ["Core", "Extension", "Impact", "Integration"],
+        "Full": ["Preflight", "Core", "Extension", "Impact", "Integration", "Performance"],
+    }
+    run_ids_by_stage = {item["name"]: list((item.get("execution") or {}).get("run_ids") or []) for item in out}
+    planned_by_stage = {item["name"]: set((item.get("execution") or {}).get("planned_ids") or []) for item in out}
+    executed_by_stage = {item["name"]: set((item.get("execution") or {}).get("executed_ids") or []) for item in out}
+    for item in out:
+        name = item["name"]
+        ev = item.get("execution") if isinstance(item.get("execution"), dict) else {}
+        run_ids = run_ids_by_stage.get(name, [])
+        shared_run_ids = sorted({rid for other, ids in run_ids_by_stage.items()
+                                 if other != name for rid in run_ids if rid in ids})
+        linked_stages = sorted(other.lower() for other in run_ids_by_stage if other != name and
+                               (set(run_ids).intersection(run_ids_by_stage[other]) or
+                                planned_by_stage.get(name, set()).intersection(planned_by_stage.get(other, set()))))
+        if name == "Impact":
+            linked_stages = sorted(set(linked_stages).union(
+                other.lower() for other in ("Core", "Extension", "Integration")
+                if planned_by_stage.get(name, set()).intersection(planned_by_stage.get(other, set()))))
+        if name == "Full":
+            linked_stages = sorted(set(linked_stages).union(other.lower() for other in run_ids_by_stage if other != name))
+        state = ev.get("state")
+        if state not in ("planned", "started", "completed", "blocked", "failed", "unmeasured"):
+            state = "failed" if item.get("status") == "fail" else "completed" if item.get("status") == "pass" else "unmeasured"
+        scope_selector = (item.get("execution") or {}).get("selected_items") if name == "Performance" else None
+        if name in ("Core", "Extension", "Integration"):
+            scope_selector = {"classification": name.lower(), "files": item.get("files", 0)}
+        elif name == "Impact":
+            scope_selector = {"files": (res.get("targeted_first") or {}).get("scope_tests") or []}
+        elif name == "Full":
+            scope_selector = {"tests": list(res.get("tests") or []), "full": bool(res.get("full"))}
+        elif name == "Preflight":
+            scope_selector = {"preflight": True}
+        item["stage_event"] = {
+            "event_id": f"{str(res.get('tree') or '')[:12]}:{name.lower()}",
+            "stage_key": name.lower(), "state": state, "status": item.get("status"),
+            "scope_selector": scope_selector,
+            "planned_ids": list((ev.get("planned_ids") or [])),
+            "executed_ids": list((ev.get("executed_ids") or [])),
+            "outcome_by_nodeid": dict(ev.get("outcomes") or {}),
+            "planned_count": len(planned_by_stage.get(name, set())),
+            "executed_count": len(executed_by_stage.get(name, set())),
+            "run_ids": run_ids, "shared_run_ids": shared_run_ids,
+            "linked_stage_keys": linked_stages,
+            "dependency_stage_keys": dependency_keys.get(name, []),
+            "dependency_type": "evidence_prerequisite",
+            "reuse_mode": "off", "reused_from_stage_keys": [],
+            "planned_at": ev.get("planned_at"), "started_at": ev.get("started_at"),
+            "finished_at": ev.get("finished_at"), "verified_at": datetime.now(timezone.utc).isoformat(),
+            "returncodes": list(ev.get("returncodes") or []),
+            "worker_counts": list(ev.get("worker_counts") or []),
+            "duration_sec": ev.get("subprocess_wall_sec", ev.get("duration_sec")),
+            "outcome_counts": dict(ev.get("outcome_counts") or {}),
+            "reason": ev.get("reason") or item.get("detail"),
+            "tree": res.get("tree"), "environment_fingerprint": res.get("env_fp"),
+            "dependency_fingerprint": res.get("env_run_fp"),
+        }
+    unique_run_ids = sorted({run_id for ids in run_ids_by_stage.values() for run_id in ids})
+    out[-1].setdefault("execution_sets", {})["actual_run_ids"] = unique_run_ids
+    out[-1]["execution_sets"]["actual_run_count"] = len(unique_run_ids)
+    out[-1]["execution_sets"]["distinct_planned_nodes"] = len(set().union(*planned_by_stage.values())) if planned_by_stage else 0
+    out[-1]["execution_sets"]["distinct_executed_nodes"] = len(set().union(*executed_by_stage.values())) if executed_by_stage else 0
     return out
+
+
+def _staging_preflight_timed(cwd: Path, res: Dict[str, Any]) -> Optional[List[str]]:
+    import time as _t
+    from datetime import datetime, timezone
+    started_at = datetime.now(timezone.utc).isoformat()
+    started = _t.monotonic()
+    missing = staging_preflight(cwd)
+    res["preflight_execution"] = {"state": "failed" if missing else "completed",
+                                  "started_at": started_at,
+                                  "finished_at": datetime.now(timezone.utc).isoformat(),
+                                  "duration_sec": round(_t.monotonic() - started, 3),
+                                  "missing": list(missing or [])}
+    return missing
 
 
 def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool = False) -> Dict[str, Any]:
@@ -3495,10 +4191,16 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
     실패가 있으면 수정 전(HEAD) 사본(git worktree)에서 같은 시험을 돌려 '원래 있던 실패' 와 '이번 변경으로 생긴 회귀' 를 가른다.
     결과는 스테이징 트리 해시와 함께 REGRESSION_STAMP 에 기록 → pre-commit-full-check.sh 가 해시 일치·상태만 확인 (훅 5초 제한).
     status: skip(코드 변경 없음) · pass · preexisting(실패 전부 HEAD 에서도 실패) · regression(신규 실패 · 커밋 차단) · blocked(실행 불가)."""
+    global _GATE_RUN_ROLE
     import tempfile
     import time as _t
+    from datetime import datetime, timezone
+    gate_started = _t.monotonic()
+    gate_started_at = datetime.now(timezone.utc).isoformat()
+    gate_run_event_start = len(_GATE_RUN_EVENTS)
     if timeout is None:
         timeout = _gate_timeout()
+    gate_deadline = gate_started + max(0.0, float(timeout))
     tree = (_run_git_in(cwd, ["write-tree"]) or "").strip()
     staged = [p.strip() for p in (_run_git_in(cwd, ["diff", "--cached", "--name-only"]) or "").splitlines() if p.strip()]
     code = [p for p in staged if p.lower().endswith(_CODE_EXT)]
@@ -3552,7 +4254,7 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
         _syntax_verdict(res, syn)
     elif _syntax_verdict(res, syn):
         pass   # syntax_error · unverified = 시험 결과와 무관하게 커밋 차단 — 고친 뒤 게이트 재실행
-    elif os.environ.get("REGRESSION_GATE_NO_PREFLIGHT") != "1" and (missing := staging_preflight(cwd)):
+    elif os.environ.get("REGRESSION_GATE_NO_PREFLIGHT") != "1" and (missing := _staging_preflight_timed(cwd, res)):
         # R350: 동반 파일이 빠진 스테이징으로 시험을 돌리면, 채워 넣는 순간 지문이 바뀌어 같은 시험을 또 돌린다 → 시험 전에 한 번에 알림
         res["status"] = "incomplete_staging"
         res["missing"] = missing
@@ -3591,7 +4293,7 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
         res["runners_not_run"] = runners
         res["same_pattern"] = same_pattern_candidates(cwd, limit=10)
         mvn_mods = _maven_modules(cwd) if (not tests and not dirty) else []
-        mem_block = _wait_memory_for_heavy(res) if (((sel["full"] and tests) or mvn_mods) and not dirty) else None
+        mem_block = _wait_memory_for_heavy(res, deadline=gate_deadline) if (((sel["full"] and tests) or mvn_mods) and not dirty) else None
         # 사용자 지시 2026-12-02: 보류 사유가 «예상 최대 사용량보다 여유 부족»(90% 미만)이면 보류 대신 분할 실행 · 90%+·절대 여유 부족은 보류 유지
         chunk_need = None
         if (mem_block and tests and not mvn_mods and isinstance(res.get("memory_wait"), dict)
@@ -3607,7 +4309,7 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
             # R396: Maven 저장소 — 모듈 전체 시험 (기준선 비교 없이 실패 = 차단 · 보수적)
             res["tests"] = ["maven:" + m for m in mvn_mods]
             try:
-                fails, summary, rc = _maven_failures(cwd, mvn_mods, timeout)
+                fails, summary, rc = _maven_failures(cwd, mvn_mods, timeout, deadline=gate_deadline)
             except subprocess.TimeoutExpired:
                 fails, summary, rc = set(), "시간 초과 %ds" % timeout, 2
             res["summary"] = summary
@@ -3635,11 +4337,11 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
             try:
                 with watch:
                     if chunk_need:
-                        fails, summary, rc = _pytest_chunked(cwd, tests, timeout, res, chunk_need)
+                        fails, summary, rc = _pytest_chunked(cwd, tests, timeout, res, chunk_need, deadline=gate_deadline)
                     elif sel["full"] and narrow and os.environ.get("REGRESSION_GATE_NO_TARGETED_FIRST") != "1":
-                        fails, summary, rc = _targeted_then_full(cwd, narrow, tests, timeout, res)
+                        fails, summary, rc = _targeted_then_full(cwd, narrow, tests, timeout, res, deadline=gate_deadline)
                     else:
-                        fails, summary, rc = _pytest_failures(cwd, tests, timeout)
+                        fails, summary, rc = _pytest_failures(cwd, tests, timeout, deadline=gate_deadline)
             except subprocess.TimeoutExpired:
                 fails, summary, rc = set(), "시간 초과 %ds" % timeout, -1
             mem = watch.summary()
@@ -3663,18 +4365,57 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
                 base_dir = Path(tempfile.mkdtemp(prefix="regress-base-"))
                 wt = base_dir / "wt"
                 try:
-                    if _run_git_in(cwd, ["worktree", "add", "--detach", str(wt), "HEAD"], timeout=600) is None:
+                    left = gate_deadline - _t.monotonic()
+                    if left <= 0:
+                        raise TimeoutError("전체 게이트 시간 예산 소진 — 기준선 worktree 미생성")
+                    if _run_git_in(cwd, ["worktree", "add", "--detach", str(wt), "HEAD"], timeout=min(600, max(1, int(left)))) is None:
                         raise RuntimeError("worktree 생성 실패")
                     # 기준선은 '작업 트리에서 실패한 시험' 만 다시 돌린다 — 비교는 fails - bfails 뿐이다(11-13: 범위 전체를
                     #   돌리다 HEAD 쪽 conftest 에 없는 옵트인 탓에 e2e 161개까지 돌아 900초 시간 초과로 커밋이 막혔다).
                     #   200개를 넘으면 명령줄 길이 때문에 파일 단위로 묶는다.
                     picks = sorted(fails) if len(fails) <= 200 else sorted({f.split("::")[0] for f in fails})
                     base_tests = [t for t in picks if (wt / t.split("::")[0]).exists()]
-                    bfails, bsummary, _brc = _pytest_failures(wt, base_tests, timeout) if base_tests else (set(), "", 5)
+                    comparison_started = _t.monotonic()
+                    comparison_started_at = datetime.now(timezone.utc).isoformat()
+                    baseline_started = _t.monotonic()
+                    baseline_started_at = datetime.now(timezone.utc).isoformat()
+                    prior_role = _GATE_RUN_ROLE
+                    _GATE_RUN_ROLE = "baseline"
+                    try:
+                        bfails, bsummary, _brc = (_pytest_failures(wt, base_tests, timeout, deadline=gate_deadline)
+                                                   if base_tests else (set(), "", 5))
+                    finally:
+                        _GATE_RUN_ROLE = prior_role
+                    baseline_elapsed = _t.monotonic() - baseline_started
+                    baseline_finished_at = datetime.now(timezone.utc).isoformat()
                     # R375 원장 항목 6 비교 비대칭: 작업 트리는 전체 실행(부하·순서 영향) · 기준선은 표적 실행이라 조건이 달랐다 →
                     #   작업 트리도 같은 표적으로 다시 돌려 «표적 대 표적» 으로 비교 · 전체에서만 실패하고 양쪽 표적에서 통과 = 순서·부하 의존 →
                     #   통과로 보지 않고 blocked(확인 필요) · 표적에서도 실패하고 기준선은 통과 = 회귀
-                    cfails, csummary, _crc = _pytest_failures(cwd, picks, timeout)
+                    rerun_started = _t.monotonic()
+                    rerun_started_at = datetime.now(timezone.utc).isoformat()
+                    _GATE_RUN_ROLE = "comparison_rerun"
+                    try:
+                        cfails, csummary, _crc = _pytest_failures(cwd, picks, timeout, deadline=gate_deadline)
+                    finally:
+                        _GATE_RUN_ROLE = prior_role
+                    rerun_elapsed = _t.monotonic() - rerun_started
+                    rerun_finished_at = datetime.now(timezone.utc).isoformat()
+                    res["comparison_timing"] = {
+                        "started_at": comparison_started_at,
+                        "baseline_started_at": baseline_started_at,
+                        "baseline_finished_at": baseline_finished_at,
+                        "baseline_sec": round(baseline_elapsed, 6),
+                        "baseline_returncode": int(_brc),
+                        "baseline_failed_ids": sorted(bfails),
+                        "rerun_started_at": rerun_started_at,
+                        "rerun_finished_at": rerun_finished_at,
+                        "rerun_sec": round(rerun_elapsed, 6),
+                        "rerun_returncode": int(_crc),
+                        "rerun_failed_ids": sorted(cfails),
+                        "finished_at": rerun_finished_at,
+                        "comparison_sec": round(max(0.0, _t.monotonic() - comparison_started - baseline_elapsed - rerun_elapsed), 6),
+                        "total_sec": round(_t.monotonic() - comparison_started, 6),
+                    }
                     res["baseline_summary"] = bsummary
                     res["rerun_summary"] = csummary
                     res["baseline_failures"] = sorted(bfails)
@@ -3709,17 +4450,25 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
                     res["status"] = "blocked"
                     res["reason"] = "기준선(HEAD) 시험 실행 불가: %s" % e
                 finally:
-                    _run_git_in(cwd, ["worktree", "remove", "--force", str(wt)], timeout=600)
+                    left = gate_deadline - _t.monotonic()
+                    _run_git_in(cwd, ["worktree", "remove", "--force", str(wt)], timeout=min(600, max(1, int(left))))
                     try:
                         base_dir.rmdir()
                     except OSError:
                         pass
     if res.get("status") in ("pass", "preexisting"):   # R295·R296 시험이 통과한 변경만 속도 검사 (실패는 이미 차단)
+        perf_started = _t.monotonic()
+        perf_started_at = datetime.now(timezone.utc).isoformat()
         try:
-            perf = perf_gate(cwd, staged)
+            perf = perf_gate(cwd, staged, deadline=gate_deadline)
         except Exception as e:  # noqa: BLE001 — 검사 자체가 깨지면 통과로 보지 않는다
             perf = {"status": "perf_unmeasured", "items": [], "reason": "성능 검사 오류: %s" % e}
         res["perf"] = perf
+        res["performance_timing"] = {"started_at": perf_started_at,
+                                     "finished_at": datetime.now(timezone.utc).isoformat(),
+                                     "duration_sec": round(_t.monotonic() - perf_started, 6),
+                                     "measurement_sec": round(sum(float(item.get("ms") or 0.0) for item in perf.get("items", [])) / 1000.0, 6),
+                                     "state": perf.get("status", "UNKNOWN")}
         if perf.get("status") in ("perf_regression", "perf_unmeasured"):
             res["status"] = perf["status"]
             bad = [r for r in perf.get("items", []) if r.get("verdict") != "pass"]
@@ -3739,17 +4488,38 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
                 res["status_measured"] = res["status"]
                 res["status"] = "inputs_changed"
                 res["reason"] = "시험 도중 입력이 바뀜 (%s) — 결과는 진단용 · 이 트리의 합격 증거 아님 · 다시 실행" % ", ".join(changed)
+    res["gate_timing"] = {"started_at": gate_started_at,
+                          "finished_at": datetime.now(timezone.utc).isoformat(),
+                          "duration_sec": round(_t.monotonic() - gate_started, 6),
+                          "pytest_processes": len(_GATE_RUN_EVENTS) - gate_run_event_start}
     _write_stamp(cwd, res)
     _gate_history_append(cwd, res)                        # 개선 15: 회차 비교 이력
     try:   # R824 b263f19b 2단계: 재사용 그림자 — 직전 기록 대비 «재사용 가능했을 nodeid»·무효화·반례 (재사용 OFF · 판정 영향 X)
-        res["reuse_shadow"] = reuse_shadow(cwd, _prev, res)
+        res["reuse_shadow"] = reuse_shadow(cwd, _shadow_prev(cwd, _prev, res), res)
     except Exception as e:  # noqa: BLE001
         res["reuse_shadow"] = {"mode": "off", "status": "UNKNOWN", "reason": "그림자 계산 오류 " + type(e).__name__}
     try:   # 12-15 «회귀시험 7단계» — 기존 판정을 단계별로 기록 (실행 순서·시험 범위는 바꾸지 않음 · 실패해도 판정 영향 X)
         res["stages"] = regression_stages(cwd, res)
-        _write_stamp(cwd, res)
     except Exception as e:  # noqa: BLE001
         res["stages_error"] = type(e).__name__
+    if _t.monotonic() > gate_deadline and res.get("status") in ("pass", "preexisting"):
+        res["status_before_deadline_check"] = res["status"]
+        res["status"] = "blocked"
+        res["reason"] = "전체 게이트 시간 예산 소진 — 최종 증거 집계가 기한 안에 끝나지 않음"
+    res["gate_timing"] = {"started_at": gate_started_at,
+                          "finished_at": datetime.now(timezone.utc).isoformat(),
+                          "duration_sec": round(_t.monotonic() - gate_started, 6),
+                          "pytest_processes": len(_GATE_RUN_EVENTS) - gate_run_event_start}
+    if res.get("stages"):
+        for item in res["stages"]:
+            if item.get("name") == "Full":
+                item.setdefault("execution", {})["gate_timing"] = res["gate_timing"]
+                if res.get("status") == "blocked" and res.get("status_before_deadline_check"):
+                    item["status"] = "unmeasured"
+                    item["execution"]["state"] = "blocked"
+                    item["execution"]["reason"] = res["reason"]
+                break
+    _write_stamp(cwd, res)
     try:  # §78 회귀 결과를 현재 요청 추적에 (근거 = regression-gate.json)
         import importlib.util as ilu
         spec = ilu.spec_from_file_location("_gate_trace", str(Path(__file__).resolve().with_name("trace.py")))

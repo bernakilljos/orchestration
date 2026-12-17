@@ -303,3 +303,64 @@ def test_ce4f_bad_cpu_target_policy_is_unknown():
     pol = copy.deepcopy(POL)
     pol["gate_cpu_target_pct"] = "abc"
     assert rs.cpu_cap(10, 16, pol)["state"] == "unknown"
+
+
+# ── R375 7d59cb7b (12-17): AUTO_DEV 실제 실행 경로(setup/scripts/auto-dev-wrapper.bat)가 자원 상한(worker-cap)을 쓴다 ──
+import os as _os  # noqa: E402
+import shutil as _sh  # noqa: E402
+import subprocess as _sp  # noqa: E402
+
+_WRAP = ROOT / "setup" / "scripts" / "auto-dev-wrapper.bat"
+
+
+def _run_wrapper(tmp_path, cap):
+    """래퍼를 설치 위치 모양(<대상>/.claude/scripts/)으로 복사해 실행 · python·claude 는 가짜(PATH 맨 앞)라 실제 Claude·예약 작업 없음.
+    cap = 가짜 worker-cap 출력 («FAIL» = 출력 없이 실패). 반환 = (종료 코드, Claude 실행 여부, python 이 받은 인자, 로그)."""
+    sdir = tmp_path / "t" / ".claude" / "scripts"
+    sdir.mkdir(parents=True)
+    _sh.copyfile(_WRAP, sdir / "auto-dev-wrapper.bat")
+    stub = tmp_path / "stub"
+    stub.mkdir()
+    (stub / "python.cmd").write_bytes(
+        b'@echo off\r\necho %*> "%FAKE_ARGS%"\r\nif "%FAKE_CAP%"=="FAIL" (\r\n  echo stub-fail 1>&2\r\n  exit /b 1\r\n)\r\n'
+        b'echo stub-reason 1>&2\r\necho %FAKE_CAP%\r\n')
+    (stub / "claude.cmd").write_bytes(b'@echo off\r\necho ran> "%FAKE_MARK%"\r\n')
+    sysroot = _os.environ.get("SystemRoot", r"C:\Windows")
+    env = {k: v for k, v in _os.environ.items() if k.upper() != "PATH"}
+    env.update(PATH=_os.pathsep.join([str(stub), str(Path(sysroot) / "System32")]), FAKE_CAP=str(cap),
+               FAKE_ARGS=str(tmp_path / "args.txt"), FAKE_MARK=str(tmp_path / "ran.txt"))
+    r = _sp.run(["cmd", "/d", "/c", str(sdir / "auto-dev-wrapper.bat")], capture_output=True, env=env, timeout=120,
+                stdin=_sp.DEVNULL, creationflags=getattr(_sp, "CREATE_NO_WINDOW", 0))
+    args = (tmp_path / "args.txt").read_text(errors="replace") if (tmp_path / "args.txt").exists() else ""
+    logs = "".join(f.read_text(encoding="utf-8", errors="replace") for f in (tmp_path / "t").rglob("auto-dev.log"))
+    return r.returncode, (tmp_path / "ran.txt").exists(), args, logs
+
+
+@pytest.mark.skipif(_os.name != "nt" or not _sh.which("cmd"), reason="Windows cmd 전용")
+@pytest.mark.skipif(not _WRAP.is_file(), reason="auto-dev-wrapper.bat 없음 (kit 밖 대상 · setup/ 은 전파되지 않음)")
+@pytest.mark.parametrize("cap,runs", [("2", True), ("1", True), ("0", False), ("FAIL", True)])
+def test_7d59_autodev_wrapper_uses_worker_cap(tmp_path, cap, runs):
+    """여유(2)·보수적(1 · 측정 불가 때 worker-cap 이 돌려주는 값) = 실행 · 부족(0) = 이번 회차 건너뜀(Claude 미실행·사유 로그) ·
+    값을 못 받음(python·스크립트 실패) = 종전대로 1회 실행 + «unknown» 사유 로그. 정본 CLI = repair_sandbox.py worker-cap claude."""
+    rc, ran, args, logs = _run_wrapper(tmp_path, cap)
+    assert rc == 0
+    assert "worker-cap claude" in args and "repair_sandbox.py" in args and str(Path("scripts") / "lib") in args
+    assert ran is runs
+    if cap == "0":
+        assert "skipped" in logs and "stub-reason" in logs and "completed" not in logs     # 사유(stderr)도 로그에 남는다
+    if cap == "FAIL":
+        assert "unknown" in logs and "stub-fail" in logs
+
+
+def test_7d59_worker_cap_claude_by_resource_state():
+    """같은 정본 함수가 자원 조건별로 다른 값을 낸다 (kit 실제 설정·정책): 여유 = 설정값 · RAM 80%↑ = 0 · CPU 포화 = 1 ·
+    측정 불가 = 보수적 1 과 사유 · CPU 만 측정 불가 = 구간 최소값."""
+    conf = rs.worker_cap("claude", cm(30))["config"]
+    w = lambda c: rs.worker_cap("claude", c)
+    assert isinstance(conf, int) and conf >= 1
+    assert w(dict(cm(30), cpu_percent=5.0))["workers"] == conf
+    assert w(dict(cm(85), cpu_percent=5.0))["workers"] == 0
+    assert w(dict(cm(30), cpu_percent=99.0))["workers"] == 1
+    u = w({"measured": False, "reason": "x"})
+    assert u["workers"] == 1 and u["ram_measured"] is False and "측정 불가" in u["reason"]
+    assert 1 <= w(dict(cm(30), cpu_percent=None))["workers"] <= conf

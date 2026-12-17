@@ -106,6 +106,13 @@ def test_uncollected_files_are_not_required(tmp_path):
     assert [Path(x).name for x in ct.contract_tests_for(tmp_path, SRC)] == ["test_ok.py"]
 
 
+def test_uncollected_file_in_saved_list_is_skipped(repo):
+    """12-17 실측: 규칙 전에 저장된 목록의 test_phase5_self_healing.py 가 게이트 통과 뒤에도 계속 «미실행» 으로 남음."""
+    (repo / T).parent.joinpath("conftest.py").write_text('collect_ignore = ["test_e2e.py"]\n', encoding="utf-8")
+    ct._save(repo, "s", {"edits": {SRC: {"at": time.time(), "tests": [".claude/scripts/tests/test_e2e.py"]}}})
+    assert ct.pending(repo, "s") == {}
+
+
 def test_snapshot_gate_skips_main_index_preflight(tmp_path, monkeypatch):
     sp = importlib.util.spec_from_file_location("gi_merge", SCRIPTS / "gate-isolated.py")
     gi = importlib.util.module_from_spec(sp)

@@ -1,0 +1,977 @@
+{
+ "points": 578,
+ "result": {
+  "기존 증명": 193,
+  "정적 실행 경로 확인": 206,
+  "경로 없음(수동 실행·동적 호출·고아 후보)": 179
+ },
+ "graph": {
+  "nodes": 851,
+  "edges": 1495,
+  "roots": {
+   "명령 문서 실행 블록": 464,
+   "훅 등록": 2,
+   "CI 단계": 5,
+   "사용자가 직접 실행하는 설치·실행 파일": 11
+  },
+  "unparsed": []
+ },
+ "files": {
+  ".claude/hooks/check-js-syntax.sh": {
+   "status": "정적 실행 경로 확인",
+   "rows": 6,
+   "was": {
+    "legacy_graph_candidate": 6
+   },
+   "path": [
+    "setup/templates/settings.template.json:0 (훅 등록)"
+   ]
+  },
+  ".claude/hooks/hook-09-ocr-verify.sh": {
+   "status": "정적 실행 경로 확인",
+   "rows": 2,
+   "was": {
+    "legacy_graph_candidate": 2
+   },
+   "path": [
+    "setup/templates/settings.template.json:0 (훅 등록)"
+   ]
+  },
+  ".claude/hooks/lookup-history.sh": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 2,
+   "was": {
+    "reference_candidate": 2
+   },
+   "path": []
+  },
+  ".claude/hooks/prompt/update_notice.py": {
+   "status": "정적 실행 경로 확인",
+   "rows": 1,
+   "was": {
+    "legacy_graph_candidate": 1
+   },
+   "path": [
+    ".claude/settings.json:0 (훅 등록)",
+    ".claude/hooks/tool-dispatch.py:716 (import)"
+   ]
+  },
+  ".claude/hooks/suggest-skills.sh": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 1,
+   "was": {
+    "reference_candidate": 1
+   },
+   "path": []
+  },
+  ".claude/scripts/adaptive-audit.py": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 4,
+   "was": {
+    "reference_candidate": 4
+   },
+   "path": []
+  },
+  ".claude/scripts/adaptive-measure.py": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 4,
+   "was": {
+    "reference_candidate": 4
+   },
+   "path": []
+  },
+  ".claude/scripts/adaptive-schema-migrate.py": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 3,
+   "was": {
+    "reference_candidate": 3
+   },
+   "path": []
+  },
+  ".claude/scripts/anti-ping-pong.py": {
+   "status": "정적 실행 경로 확인",
+   "rows": 5,
+   "was": {
+    "legacy_graph_candidate": 5
+   },
+   "path": [
+    "setup/templates/settings.template.json:0 (훅 등록)",
+    ".claude/hooks/pre-commit-full-check.sh:163 (셸 실행 줄)",
+    ".claude/scripts/design-gate.py:127 (실행·적재 호출(run))"
+   ]
+  },
+  ".claude/scripts/approval-gate.py": {
+   "status": "정적 실행 경로 확인",
+   "rows": 13,
+   "was": {
+    "legacy_graph_candidate": 13
+   },
+   "path": [
+    "setup/templates/settings.template.json:0 (훅 등록)",
+    ".claude/hooks/approval-gate-detect.sh:40 (셸 실행 줄)"
+   ]
+  },
+  ".claude/scripts/audit-15-axes.py": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 3,
+   "was": {
+    "unresolved_no_reference": 3
+   },
+   "path": []
+  },
+  ".claude/scripts/auto-dispatch.py": {
+   "status": "정적 실행 경로 확인",
+   "rows": 2,
+   "was": {
+    "legacy_graph_candidate": 2
+   },
+   "path": [
+    ".github/workflows/auto-review.yml:22 (CI 단계)",
+    ".claude/scripts/smoke-test.sh:21 (셸 실행 줄)"
+   ]
+  },
+  ".claude/scripts/auto-save-next-actions.py": {
+   "status": "정적 실행 경로 확인",
+   "rows": 3,
+   "was": {
+    "legacy_graph_candidate": 3
+   },
+   "path": [
+    ".claude/settings.json:0 (훅 등록)",
+    ".claude/hooks/auto-save-next-actions.sh:13 (셸 실행 줄)"
+   ]
+  },
+  ".claude/scripts/build-arch-lecture-doc.py": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 11,
+   "was": {
+    "reference_candidate": 11
+   },
+   "path": []
+  },
+  ".claude/scripts/claude-auto.bat": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 3,
+   "was": {
+    "reference_candidate": 3
+   },
+   "path": []
+  },
+  ".claude/scripts/cleanup-on-demand.sh": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 1,
+   "was": {
+    "reference_candidate": 1
+   },
+   "path": []
+  },
+  ".claude/scripts/codex-auto-global.bat": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 1,
+   "was": {
+    "reference_candidate": 1
+   },
+   "path": []
+  },
+  ".claude/scripts/codex-auto.bat": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 1,
+   "was": {
+    "reference_candidate": 1
+   },
+   "path": []
+  },
+  ".claude/scripts/codex.bat": {
+   "status": "정적 실행 경로 확인",
+   "rows": 4,
+   "was": {
+    "legacy_graph_candidate": 4
+   },
+   "path": [
+    "install.bat:898 (셸 실행 줄)",
+    ".claude/scripts/analyze.bat:215 (셸 실행 줄)"
+   ]
+  },
+  ".claude/scripts/deploy.bat": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 2,
+   "was": {
+    "reference_candidate": 2
+   },
+   "path": []
+  },
+  ".claude/scripts/design.bat": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 4,
+   "was": {
+    "reference_candidate": 4
+   },
+   "path": []
+  },
+  ".claude/scripts/detect-system.py": {
+   "status": "정적 실행 경로 확인",
+   "rows": 1,
+   "was": {
+    "legacy_graph_candidate": 1
+   },
+   "path": [
+    ".claude/settings.json:0 (훅 등록)",
+    "plugins/exec_offline/hooks/install-on-session-start.sh:15 (셸 실행 줄)"
+   ]
+  },
+  ".claude/scripts/elevated-task.ps1": {
+   "status": "정적 실행 경로 확인",
+   "rows": 1,
+   "was": {
+    "legacy_graph_candidate": 1
+   },
+   "path": [
+    ".claude/settings.json:0 (훅 등록)",
+    ".claude/hooks/resume-last-24h.sh:7 (셸 실행 줄)",
+    ".claude/scripts/resume-last-24h.py:212 (실행·적재 호출(spec_from_file_location))",
+    ".claude/scripts/ai-collab-report.py:50 (실행·적재 호출(run_tree))"
+   ]
+  },
+  ".claude/scripts/expire-stale.py": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 3,
+   "was": {
+    "reference_candidate": 3
+   },
+   "path": []
+  },
+  ".claude/scripts/external-trends-sync.sh": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 3,
+   "was": {
+    "reference_candidate": 3
+   },
+   "path": []
+  },
+  ".claude/scripts/external-watchdog-register.bat": {
+   "status": "정적 실행 경로 확인",
+   "rows": 2,
+   "was": {
+    "legacy_graph_candidate": 2
+   },
+   "path": [
+    "setup/setup.bat:245 (셸 실행 줄)",
+    "setup/modules/09-finalize.bat:30 (셸 실행 줄)"
+   ]
+  },
+  ".claude/scripts/external-watchdog-unregister.bat": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 1,
+   "was": {
+    "reference_candidate": 1
+   },
+   "path": []
+  },
+  ".claude/scripts/external-watchdog.py": {
+   "status": "정적 실행 경로 확인",
+   "rows": 2,
+   "was": {
+    "legacy_graph_candidate": 2
+   },
+   "path": [
+    ".claude/settings.json:0 (훅 등록)",
+    ".claude/hooks/ensure-state.sh:64 (셸 실행 줄)"
+   ]
+  },
+  ".claude/scripts/final-verification.py": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 3,
+   "was": {
+    "unresolved_no_reference": 3
+   },
+   "path": []
+  },
+  ".claude/scripts/gemini-auto-global.bat": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 1,
+   "was": {
+    "reference_candidate": 1
+   },
+   "path": []
+  },
+  ".claude/scripts/gemini-auto.bat": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 3,
+   "was": {
+    "reference_candidate": 3
+   },
+   "path": []
+  },
+  ".claude/scripts/gemini.bat": {
+   "status": "정적 실행 경로 확인",
+   "rows": 4,
+   "was": {
+    "legacy_graph_candidate": 4
+   },
+   "path": [
+    "install.bat:898 (셸 실행 줄)",
+    ".claude/scripts/analyze.bat:224 (셸 실행 줄)"
+   ]
+  },
+  ".claude/scripts/health-check.py": {
+   "status": "정적 실행 경로 확인",
+   "rows": 4,
+   "was": {
+    "legacy_graph_candidate": 4
+   },
+   "path": [
+    ".claude/settings.json:0 (훅 등록)",
+    ".claude/hooks/detect-artifact-staleness.sh:25 (셸 실행 줄)"
+   ]
+  },
+  ".claude/scripts/hook-profile.py": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 6,
+   "was": {
+    "reference_candidate": 6
+   },
+   "path": []
+  },
+  ".claude/scripts/hourglass-audit.py": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 2,
+   "was": {
+    "reference_candidate": 2
+   },
+   "path": []
+  },
+  ".claude/scripts/hourly-report.sh": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 3,
+   "was": {
+    "reference_candidate": 3
+   },
+   "path": []
+  },
+  ".claude/scripts/init.bat": {
+   "status": "정적 실행 경로 확인",
+   "rows": 5,
+   "was": {
+    "legacy_graph_candidate": 5
+   },
+   "path": [
+    "install.bat:884 (셸 실행 줄)"
+   ]
+  },
+  ".claude/scripts/inject-experience.py": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 2,
+   "was": {
+    "reference_candidate": 2
+   },
+   "path": []
+  },
+  ".claude/scripts/inject-lecturer-intros.py": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 2,
+   "was": {
+    "unresolved_no_reference": 2
+   },
+   "path": []
+  },
+  ".claude/scripts/install-sec-tools.sh": {
+   "status": "정적 실행 경로 확인",
+   "rows": 4,
+   "was": {
+    "legacy_graph_candidate": 4
+   },
+   "path": [
+    "setup/templates/settings.template.json:0 (훅 등록)",
+    "plugins/sec_scan/hooks/pre-commit-secrets.sh:51 (셸 실행 줄)"
+   ]
+  },
+  ".claude/scripts/install-tools.sh": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 5,
+   "was": {
+    "reference_candidate": 5
+   },
+   "path": []
+  },
+  ".claude/scripts/integrated-audit.py": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 6,
+   "was": {
+    "reference_candidate": 6
+   },
+   "path": []
+  },
+  ".claude/scripts/kit-stats.py": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 5,
+   "was": {
+    "legacy_graph_candidate": 5
+   },
+   "path": []
+  },
+  ".claude/scripts/learn-style.py": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 2,
+   "was": {
+    "reference_candidate": 2
+   },
+   "path": []
+  },
+  ".claude/scripts/learn-user-patterns.py": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 4,
+   "was": {
+    "reference_candidate": 4
+   },
+   "path": []
+  },
+  ".claude/scripts/learning-report.py": {
+   "status": "정적 실행 경로 확인",
+   "rows": 6,
+   "was": {
+    "reference_candidate": 6
+   },
+   "path": [
+    ".claude/commands/learning-report.md:1 (명령 문서 실행 블록)"
+   ]
+  },
+  ".claude/scripts/lib/auto_goal_from_prompt.py": {
+   "status": "정적 실행 경로 확인",
+   "rows": 3,
+   "was": {
+    "legacy_graph_candidate": 3
+   },
+   "path": [
+    ".claude/settings.json:0 (훅 등록)",
+    ".claude/hooks/prompt-dispatch.py:169 (import)",
+    ".claude/hooks/prompt/user_prompt_auto_planner.py:144 (import)"
+   ]
+  },
+  ".claude/scripts/lib/broker.py": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 6,
+   "was": {
+    "reference_candidate": 6
+   },
+   "path": []
+  },
+  ".claude/scripts/lib/conversation_logger.py": {
+   "status": "정적 실행 경로 확인",
+   "rows": 2,
+   "was": {
+    "legacy_graph_candidate": 2
+   },
+   "path": [
+    ".claude/settings.json:0 (훅 등록)",
+    ".claude/hooks/load-recent-conversations.sh:11 (셸 실행 줄)"
+   ]
+  },
+  ".claude/scripts/lib/improvement_db.py": {
+   "status": "정적 실행 경로 확인",
+   "rows": 9,
+   "was": {
+    "legacy_graph_candidate": 9
+   },
+   "path": [
+    ".claude/commands/learning-report.md:1 (명령 문서 실행 블록)",
+    ".claude/scripts/learning-report.py:163 (import)"
+   ]
+  },
+  ".claude/scripts/lib/independent_verifier.py": {
+   "status": "정적 실행 경로 확인",
+   "rows": 11,
+   "was": {
+    "legacy_graph_candidate": 11
+   },
+   "path": [
+    ".claude/commands/verify.md:2 (명령 문서 실행 블록)"
+   ]
+  },
+  ".claude/scripts/lib/ledger_goal_integrity.py": {
+   "status": "정적 실행 경로 확인",
+   "rows": 3,
+   "was": {
+    "legacy_graph_candidate": 3
+   },
+   "path": [
+    ".claude/settings.json:0 (훅 등록)",
+    ".claude/hooks/prompt-dispatch.py:87 (실행·적재 호출(import_module))",
+    ".claude/scripts/request-ledger.py:2617 (import)"
+   ]
+  },
+  ".claude/scripts/lib/planner.py": {
+   "status": "정적 실행 경로 확인",
+   "rows": 14,
+   "was": {
+    "legacy_graph_candidate": 14
+   },
+   "path": [
+    ".claude/settings.json:0 (훅 등록)",
+    ".claude/hooks/prompt-dispatch.py:169 (import)",
+    ".claude/hooks/prompt/user_prompt_auto_planner.py:144 (import)",
+    ".claude/scripts/lib/auto_goal_from_prompt.py:163 (import)"
+   ]
+  },
+  ".claude/scripts/lib/platform_api.py": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 5,
+   "was": {
+    "reference_candidate": 5
+   },
+   "path": []
+  },
+  ".claude/scripts/lib/real_repair_chain.py": {
+   "status": "정적 실행 경로 확인",
+   "rows": 5,
+   "was": {
+    "legacy_graph_candidate": 5
+   },
+   "path": [
+    ".claude/settings.json:0 (훅 등록)",
+    ".claude/hooks/tool-dispatch.py:312 (import)",
+    ".claude/scripts/lib/failure_circuit.py:111 (import)",
+    ".claude/scripts/lib/self_healing.py:394 (import)"
+   ]
+  },
+  ".claude/scripts/lib/runner.py": {
+   "status": "정적 실행 경로 확인",
+   "rows": 7,
+   "was": {
+    "legacy_graph_candidate": 7
+   },
+   "path": [
+    ".claude/commands/learning-report.md:1 (명령 문서 실행 블록)",
+    ".claude/scripts/learning-report.py:163 (import)",
+    ".claude/scripts/lib/improvement_db.py:1299 (import)"
+   ]
+  },
+  ".claude/scripts/lib/self_healing.py": {
+   "status": "정적 실행 경로 확인",
+   "rows": 5,
+   "was": {
+    "legacy_graph_candidate": 5
+   },
+   "path": [
+    ".claude/settings.json:0 (훅 등록)",
+    ".claude/hooks/tool-dispatch.py:312 (import)",
+    ".claude/scripts/lib/failure_circuit.py:111 (import)"
+   ]
+  },
+  ".claude/scripts/lib/state_db.py": {
+   "status": "정적 실행 경로 확인",
+   "rows": 5,
+   "was": {
+    "legacy_graph_candidate": 5
+   },
+   "path": [
+    ".claude/commands/effort-mythos.md:2 (명령 문서 실행 블록)",
+    ".claude/scripts/route.py:38 (import)"
+   ]
+  },
+  ".claude/scripts/lib/supervisor.py": {
+   "status": "정적 실행 경로 확인",
+   "rows": 20,
+   "was": {
+    "legacy_graph_candidate": 20
+   },
+   "path": [
+    ".claude/settings.json:0 (훅 등록)",
+    ".claude/hooks/prompt-dispatch.py:87 (실행·적재 호출(import_module))",
+    ".claude/scripts/request-ledger.py:2585 (import)"
+   ]
+  },
+  ".claude/scripts/lib/trace.py": {
+   "status": "정적 실행 경로 확인",
+   "rows": 8,
+   "was": {
+    "legacy_graph_candidate": 8
+   },
+   "path": [
+    ".claude/commands/verify.md:2 (명령 문서 실행 블록)",
+    ".claude/scripts/lib/independent_verifier.py:74 (실행·적재 호출(spec_from_file_location))"
+   ]
+  },
+  ".claude/scripts/lib/vcs_capability.py": {
+   "status": "정적 실행 경로 확인",
+   "rows": 4,
+   "was": {
+    "legacy_graph_candidate": 4
+   },
+   "path": [
+    ".claude/commands/verify.md:2 (명령 문서 실행 블록)",
+    ".claude/scripts/lib/independent_verifier.py:74 (실행·적재 호출(spec_from_file_location))"
+   ]
+  },
+  ".claude/scripts/lib/watchdog_helpers.py": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 2,
+   "was": {
+    "legacy_graph_candidate": 2
+   },
+   "path": []
+  },
+  ".claude/scripts/mark-applied.py": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 3,
+   "was": {
+    "legacy_graph_candidate": 3
+   },
+   "path": []
+  },
+  ".claude/scripts/mcp-direct-launch.py": {
+   "status": "정적 실행 경로 확인",
+   "rows": 4,
+   "was": {
+    "legacy_graph_candidate": 4
+   },
+   "path": [
+    ".claude/settings.json:0 (훅 등록)",
+    ".claude/hooks/auto-install-deps.sh:168 (셸 실행 줄)"
+   ]
+  },
+  ".claude/scripts/memory-candidate.py": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 4,
+   "was": {
+    "reference_candidate": 4
+   },
+   "path": []
+  },
+  ".claude/scripts/migrate-approval-gate.py": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 1,
+   "was": {
+    "reference_candidate": 1
+   },
+   "path": []
+  },
+  ".claude/scripts/monitor.bat": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 1,
+   "was": {
+    "reference_candidate": 1
+   },
+   "path": []
+  },
+  ".claude/scripts/nightly-optimize.py": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 5,
+   "was": {
+    "reference_candidate": 5
+   },
+   "path": []
+  },
+  ".claude/scripts/notify.bat": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 2,
+   "was": {
+    "reference_candidate": 2
+   },
+   "path": []
+  },
+  ".claude/scripts/notify.sh": {
+   "status": "정적 실행 경로 확인",
+   "rows": 2,
+   "was": {
+    "legacy_graph_candidate": 2
+   },
+   "path": [
+    ".claude/commands/exec_remote-deploy.md:3 (명령 문서 실행 블록)",
+    ".claude/scripts/deploy.sh:41 (셸 실행 줄)"
+   ]
+  },
+  ".claude/scripts/orca-10min-loop.bat": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 1,
+   "was": {
+    "reference_candidate": 1
+   },
+   "path": []
+  },
+  ".claude/scripts/promote-experience.py": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 4,
+   "was": {
+    "reference_candidate": 4
+   },
+   "path": []
+  },
+  ".claude/scripts/promote-solutions.py": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 2,
+   "was": {
+    "reference_candidate": 2
+   },
+   "path": []
+  },
+  ".claude/scripts/quality-baseline.py": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 5,
+   "was": {
+    "reference_candidate": 5
+   },
+   "path": []
+  },
+  ".claude/scripts/rag-graph.py": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 4,
+   "was": {
+    "reference_candidate": 4
+   },
+   "path": []
+  },
+  ".claude/scripts/rag-multimodal.py": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 2,
+   "was": {
+    "reference_candidate": 2
+   },
+   "path": []
+  },
+  ".claude/scripts/rag-recall.py": {
+   "status": "정적 실행 경로 확인",
+   "rows": 4,
+   "was": {
+    "legacy_graph_candidate": 4
+   },
+   "path": [
+    ".github/workflows/auto-review.yml:22 (CI 단계)",
+    ".claude/scripts/smoke-test.sh:23 (셸 실행 줄)"
+   ]
+  },
+  ".claude/scripts/recurrence-tracker.py": {
+   "status": "정적 실행 경로 확인",
+   "rows": 8,
+   "was": {
+    "legacy_graph_candidate": 8
+   },
+   "path": [
+    ".claude/settings.json:0 (훅 등록)",
+    ".claude/hooks/prompt-dispatch.py:87 (모듈 이름 적재)",
+    ".claude/hooks/prompt/recurrence_tracker.py:81 (실행·적재 호출(spec_from_file_location))"
+   ]
+  },
+  ".claude/scripts/refresh-mcp-status.sh": {
+   "status": "정적 실행 경로 확인",
+   "rows": 4,
+   "was": {
+    "legacy_graph_candidate": 4
+   },
+   "path": [
+    "setup/templates/settings.template.json:0 (훅 등록)",
+    ".claude/scripts/statusline_context.py:2428 (실행·적재 호출(_spawn_refresh))"
+   ]
+  },
+  ".claude/scripts/render-motion.py": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 1,
+   "was": {
+    "reference_candidate": 1
+   },
+   "path": []
+  },
+  ".claude/scripts/request-ledger.py": {
+   "status": "정적 실행 경로 확인",
+   "rows": 2,
+   "was": {
+    "legacy_graph_candidate": 2
+   },
+   "path": [
+    ".claude/settings.json:0 (훅 등록)",
+    ".claude/hooks/prompt-dispatch.py:87 (실행·적재 호출(import_module))"
+   ]
+  },
+  ".claude/scripts/resume-last-24h.py": {
+   "status": "정적 실행 경로 확인",
+   "rows": 4,
+   "was": {
+    "legacy_graph_candidate": 4
+   },
+   "path": [
+    ".claude/settings.json:0 (훅 등록)",
+    ".claude/hooks/resume-last-24h.sh:7 (셸 실행 줄)"
+   ]
+  },
+  ".claude/scripts/save_solution.py": {
+   "status": "정적 실행 경로 확인",
+   "rows": 7,
+   "was": {
+    "legacy_graph_candidate": 7
+   },
+   "path": [
+    ".claude/settings.json:0 (훅 등록)",
+    ".claude/hooks/save-session-summary.sh:52 (셸 실행 줄)"
+   ]
+  },
+  ".claude/scripts/smoke-test-screen.sh": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 1,
+   "was": {
+    "legacy_graph_candidate": 1
+   },
+   "path": []
+  },
+  ".claude/scripts/stage1-agent-isolation-check.ps1": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 4,
+   "was": {
+    "reference_candidate": 4
+   },
+   "path": []
+  },
+  ".claude/scripts/statusline_context.py": {
+   "status": "정적 실행 경로 확인",
+   "rows": 4,
+   "was": {
+    "legacy_graph_candidate": 4
+   },
+   "path": [
+    "setup/templates/settings.template.json:0 (훅 등록)"
+   ]
+  },
+  ".claude/scripts/sync-assistant-from-jsonl.py": {
+   "status": "정적 실행 경로 확인",
+   "rows": 2,
+   "was": {
+    "legacy_graph_candidate": 2
+   },
+   "path": [
+    ".claude/settings.json:0 (훅 등록)",
+    ".claude/hooks/save-session-summary.sh:23 (셸 실행 줄)"
+   ]
+  },
+  ".claude/scripts/verify-improvement.py": {
+   "status": "정적 실행 경로 확인",
+   "rows": 4,
+   "was": {
+    "legacy_graph_candidate": 4
+   },
+   "path": [
+    ".claude/settings.json:0 (훅 등록)",
+    ".claude/hooks/prompt-dispatch.py:87 (모듈 이름 적재)",
+    ".claude/hooks/prompt/recurrence_tracker.py:81 (실행·적재 호출(spec_from_file_location))",
+    ".claude/scripts/recurrence-tracker.py:179 (실행·적재 호출(run))"
+   ]
+  },
+  ".claude/scripts/watchdog-start.bat": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 1,
+   "was": {
+    "legacy_graph_candidate": 1
+   },
+   "path": []
+  },
+  ".claude/scripts/web-cli-auto-bridge.py": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 1,
+   "was": {
+    "reference_candidate": 1
+   },
+   "path": []
+  },
+  ".claude/scripts/workflow-test-repair.py": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 2,
+   "was": {
+    "reference_candidate": 2
+   },
+   "path": []
+  },
+  "plugins/design_ppt/hooks/hook-09-ocr-verify.sh": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 2,
+   "was": {
+    "legacy_graph_candidate": 2
+   },
+   "path": []
+  },
+  "plugins/design_video/scripts/check-ffmpeg.sh": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 2,
+   "was": {
+    "reference_candidate": 2
+   },
+   "path": []
+  },
+  "plugins/exec_orch/hooks/hook-05-post-deploy.sh": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 2,
+   "was": {
+    "reference_candidate": 2
+   },
+   "path": []
+  },
+  "plugins/exec_remote/scripts/bootstrap-vps.sh": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 7,
+   "was": {
+    "reference_candidate": 7
+   },
+   "path": []
+  },
+  "plugins/exec_scheduler/scripts/register-task.sh": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 2,
+   "was": {
+    "reference_candidate": 2
+   },
+   "path": []
+  },
+  "plugins/mcp_social/scripts/check-mcp.sh": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 1,
+   "was": {
+    "reference_candidate": 1
+   },
+   "path": []
+  },
+  "plugins/music_studio/scripts/check-tools.sh": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 1,
+   "was": {
+    "unresolved_no_reference": 1
+   },
+   "path": []
+  },
+  "setup/modules/10-video-restore.bat": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 4,
+   "was": {
+    "reference_candidate": 4
+   },
+   "path": []
+  },
+  "setup/modules/18-daily-artifact-refresh.bat": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 2,
+   "was": {
+    "reference_candidate": 2
+   },
+   "path": []
+  },
+  "setup/modules/19-orca-10min-loop.bat": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 3,
+   "was": {
+    "reference_candidate": 3
+   },
+   "path": []
+  },
+  "setup/modules/19-webtech-sync.bat": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 3,
+   "was": {
+    "reference_candidate": 3
+   },
+   "path": []
+  },
+  "setup/scripts/auto-dev-wrapper.bat": {
+   "status": "경로 없음(수동 실행·동적 호출·고아 후보)",
+   "rows": 2,
+   "was": {
+    "reference_candidate": 2
+   },
+   "path": []
+  }
+ }
+}

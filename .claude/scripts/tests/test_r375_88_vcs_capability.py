@@ -114,6 +114,23 @@ def test_both_nested_and_same_depth(tmp_path):
     assert vc.owner(vc.detect(both), both / "z.py") == "ambiguous"
 
 
+@pytest.mark.skipif(not HAS_SVN, reason="svn 도구 없음 — 실제 실행 미검증")
+def test_nested_git_repo_files_are_not_outer_svn_changes(tmp_path):
+    """a56dc4a2 (12-17): 안쪽 git 저장소 파일이 바깥 SVN 프로젝트의 변경 목록에 섞이지 않는다 (새 폴더 안 깊은 곳도 같음)."""
+    wc = tmp_path / "svnwc"
+    _svn(tmp_path, wc)
+    _git(wc / "inner")
+    (wc / "inner" / "own.py").write_text("x = 1\n", encoding="utf-8")
+    _git(wc / "새 폴더" / "deep")
+    (wc / "새 폴더" / "deep" / "own2.py").write_text("x = 1\n", encoding="utf-8")
+    (wc / "새 폴더" / "mine.py").write_text("x = 1\n", encoding="utf-8")
+    got = vc.changes(wc)
+    assert got["known"] is True
+    assert "새 폴더/mine.py" in got["files"], got
+    assert not any(f.endswith(("own.py", "own2.py")) for f in got["files"]), got
+    assert "own.py" in vc.changes(wc / "inner")["files"]
+
+
 def _ss(monkeypatch, root: Path):
     spec = importlib.util.spec_from_file_location("ss88", ROOT / ".claude" / "scripts" / "save_solution.py")
     ss = importlib.util.module_from_spec(spec)

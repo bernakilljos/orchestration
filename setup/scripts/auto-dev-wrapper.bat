@@ -16,6 +16,21 @@ if errorlevel 1 (
   exit /b 1
 )
 
+rem === 2.5 자원 상한 — 정본 repair_sandbox.py worker-cap (codex-auto.bat 와 같은 방식 · R375 7d59cb7b) ===
+rem   0 = RAM 사용률이 높아 신규 실행 제한 구간 → 이번 회차 건너뜀 (다음 예약 때 다시 판정)
+rem   측정 불가 = worker-cap 이 보수적 1 과 사유를 돌려줌 · 값을 못 받으면(python·스크립트 없음) 종전대로 1회 실행하고 사유를 로그에 남김
+set "LOG_DIR=%PROJECT_DIR%\.claude\logs"
+if not exist "%LOG_DIR%" mkdir "%LOG_DIR%"
+set "_CAP_VAL="
+for /f "usebackq delims=" %%v in (`python -X utf8 "%SCRIPT_DIR%lib\repair_sandbox.py" worker-cap claude 2^>^>"%LOG_DIR%\auto-dev.log"`) do set "_CAP_VAL=%%v"
+if "%_CAP_VAL%"=="" echo [%DATE% %TIME%] auto-dev resource cap unknown ^(worker-cap gave no value^) - run once >> "%LOG_DIR%\auto-dev.log"
+if "%_CAP_VAL%"=="0" (
+  echo [auto-dev] Resource cap 0 - skip this run.
+  echo [%DATE% %TIME%] auto-dev skipped: resource cap 0 >> "%LOG_DIR%\auto-dev.log"
+  exit /b 0
+)
+echo [auto-dev] Resource cap: %_CAP_VAL%
+
 rem === 3. 중복 실행 방지 (lock file) ===
 set "LOCK=%PROJECT_DIR%\.claude\state\auto-dev.lock"
 if exist "%LOCK%" (
@@ -38,8 +53,6 @@ del "%LOCK%" >nul 2>&1
 echo [auto-dev] Finished at %DATE% %TIME%
 
 rem === 6. 로그 ===
-set "LOG_DIR=%PROJECT_DIR%\.claude\logs"
-if not exist "%LOG_DIR%" mkdir "%LOG_DIR%"
 echo [%DATE% %TIME%] auto-dev completed >> "%LOG_DIR%\auto-dev.log"
 
 endlocal

@@ -275,37 +275,17 @@ class TestIsolatedFixtureFailureRollback:
         print(f"  ✓ 외부 변경 감지 & 롤백: config.ver={cfg['ver']}")
 
 
+def _m2t():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("m2t_df85_disc", Path(__file__).resolve().parents[1] / "merge-to-target.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
 def _discover_target_manifest(target: Path) -> dict:
-    """대상의 스택 자동 감지 → 테스트 명령 후보."""
-    result = {"stack": None, "vcs": None, "test_commands": []}
-
-    # 스택 판정
-    if (target / "package.json").exists():
-        result["stack"] = "node"
-        result["test_commands"] = ["npm test", "npm run test"]
-    elif (target / "pom.xml").exists():
-        result["stack"] = "maven"
-        result["test_commands"] = ["mvn test"]
-    elif (target / "build.gradle").exists():
-        result["stack"] = "gradle"
-        result["test_commands"] = ["gradle test", "./gradlew test"]
-    elif any(target.glob("*.csproj")) or any(target.glob("*.sln")):
-        result["stack"] = "dotnet"
-        result["test_commands"] = ["dotnet test"]
-    elif (target / "pyproject.toml").exists():
-        result["stack"] = "python"
-        result["test_commands"] = ["pytest", "python -m pytest"]
-    elif (target / "go.mod").exists():
-        result["stack"] = "go"
-        result["test_commands"] = ["go test ./..."]
-
-    # VCS 판정
-    if (target / ".git").is_dir():
-        result["vcs"] = "git"
-    elif (target / ".svn").is_dir():
-        result["vcs"] = "svn"
-
-    return result
+    """실제 생산 함수 (12-17: 종전엔 시험 파일 안 복사본을 검사해 생산 코드가 달라져도 통과했다)."""
+    return _m2t().discover_target_manifest(target)
 
 
 def _simulate_merge_dryrun(target: Path) -> list:

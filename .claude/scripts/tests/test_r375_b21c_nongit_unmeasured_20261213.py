@@ -111,13 +111,41 @@ def test_check_infra_sync_revparse_failure_is_unknown_not_none(tmp_path):
 
 # --- 반례 테스트: git binary 불가 / cd 실패 (R375 b21c 추가 · 2026-12-14) ---
 
+_GIT_NAMES = ("git", "git.exe")
+
+
+def _shadow_without_git(d: str, into: Path) -> str:
+    """git 이 든 PATH 폴더의 «git 만 뺀» 사본(심볼릭 링크 모음)을 만든다.
+    T11(12-17) CI 실측: Linux 는 git 이 /usr/bin 에 cat·ls·grep 과 함께 있어 폴더째 빼면 훅 8행 `cat` 부터
+    «command not found»(rc 127) — 시험하려던 «git 없음» 이 아니라 «coreutils 없음» 이 됐다. Windows(Git for Windows)는
+    git 폴더와 coreutils 폴더가 달라 폴더째 빼도 됐다 → POSIX 에서만 사본으로 바꿔 같은 조건(git 만 없음)을 만든다."""
+    into.mkdir(parents=True, exist_ok=True)
+    for ent in os.scandir(d):
+        if ent.name in _GIT_NAMES:
+            continue
+        try:
+            os.symlink(ent.path, into / ent.name)
+        except OSError:
+            pass                                   # 같은 이름·깨진 항목은 건너뜀 (git 이 아닌 도구 하나가 빠질 뿐)
+    return str(into)
+
+
 def _nogit_env(proj: Path) -> dict:
-    """PATH 에서 git 이 든 폴더만 뺀다 (bash·coreutils 는 유지 · 경로 하드코딩 X)."""
+    """PATH 에서 git 만 뺀다 (bash·coreutils 는 유지 · 경로 하드코딩 X)."""
     env = dict(os.environ, CLAUDE_PROJECT_DIR=str(proj))
     for k in ("GIT_INDEX_FILE", "GIT_DIR", "GIT_WORK_TREE"):
         env.pop(k, None)
-    keep = [d for d in env.get("PATH", "").split(os.pathsep)
-            if d and not any((Path(d) / n).exists() for n in ("git", "git.exe"))]
+    keep, seen = [], {}
+    for d in env.get("PATH", "").split(os.pathsep):
+        if not d:
+            continue
+        if not any((Path(d) / n).exists() for n in _GIT_NAMES):
+            keep.append(d)
+        elif os.name == "posix":
+            real = os.path.realpath(d)             # /bin → /usr/bin 같은 겹침은 사본 1개
+            if real not in seen:
+                seen[real] = _shadow_without_git(real, proj.parent / f"nogit-path-{len(seen)}")
+                keep.append(seen[real])
     env["PATH"] = os.pathsep.join(keep)
     return env
 

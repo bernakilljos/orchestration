@@ -214,17 +214,17 @@ def test_regression_stages_map_failures_to_stage_and_keep_unmeasured(tmp_path, m
            "new_failures": ["tests/test_a.py::test_x"], "perf": {}}
     st = {s["name"]: s for s in iv.regression_stages(tmp_path, res)}
     assert [s for s in st] == ["Preflight", "Core", "Extension", "Impact", "Integration", "Performance", "Full"]
-    assert st["Preflight"]["status"] == "pass"
+    assert st["Preflight"]["status"] == "unmeasured"
     assert st["Core"]["status"] == "fail" and st["Core"]["new_failures"] == ["tests/test_a.py"]
-    assert st["Extension"]["status"] == "pass" and st["Integration"]["status"] == "pass"
+    assert st["Extension"]["status"] == "unmeasured" and st["Integration"]["status"] == "unmeasured"
     assert st["Performance"]["status"] == "unmeasured"            # 성능 검사 없음 = 통과 아님
-    assert st["Full"]["status"] == "fail" and "분류 안 된 시험 1파일" in st["Full"]["detail"]
+    assert st["Full"]["status"] == "unmeasured" and "분류 안 된 시험 1파일" in st["Full"]["detail"]
     # 문법 오류로 시험 미실행 → Preflight fail · 나머지는 unmeasured (통과로 세지 않음)
     st2 = {s["name"]: s["status"] for s in iv.regression_stages(tmp_path, {"status": "syntax_error", "reason": "x", "tests": ["tests"]})}
     assert st2["Preflight"] == "fail" and st2["Core"] == "unmeasured" and st2["Impact"] == "unmeasured"
     # 영향 범위만 = Full skip
     st3 = {s["name"]: s["status"] for s in iv.regression_stages(tmp_path, {**res, "full": "", "status": "pass", "new_failures": []})}
-    assert st3["Full"] == "skip" and st3["Core"] == "pass"
+    assert st3["Full"] == "skip" and st3["Core"] == "unmeasured" and st3["Preflight"] == "unmeasured"
 
 
 def test_targeted_first_fails_fast_and_never_runs_tests_twice(tmp_path, monkeypatch):
@@ -237,7 +237,7 @@ def test_targeted_first_fails_fast_and_never_runs_tests_twice(tmp_path, monkeypa
     sp.loader.exec_module(iv)
     calls = []
 
-    def fake(cwd, tests, timeout, nopyc=False):
+    def fake(cwd, tests, timeout, nopyc=False, **kwargs):
         calls.append(list(tests))
         if tests == ["t/test_a.py"]:
             return ({"t/test_a.py::x"}, "1 failed", 1) if fake.fail else (set(), "1 passed", 0)
@@ -264,11 +264,15 @@ def test_r824_incomplete_run_stages_never_pass(tmp_path, monkeypatch):
     for st in ("blocked", "inputs_changed"):
         s = {x["name"]: x for x in iv.regression_stages(tmp_path, {**base, "status": st})}
         assert s["Core"]["status"] == "unmeasured" and "통과 증거 아님" in s["Core"]["detail"], st
-        assert s["Impact"]["status"] == "unmeasured" and s["Full"]["status"] == "fail", st
-    # 완료된 판정은 기존 계약 그대로 (pass·preexisting·regression 에서 새 실패 없는 단계 = pass)
+        assert s["Impact"]["status"] == "unmeasured" and s["Full"]["status"] == "unmeasured", st
+    # 완료된 전체 판정도 단계별 nodeid 실행 증거가 없으면 pass 가 아니다.
     for st in ("pass", "preexisting", "regression"):
         s = {x["name"]: x["status"] for x in iv.regression_stages(tmp_path, {**base, "status": st})}
-        assert s["Core"] == "pass" and s["Impact"] == "pass", st
+        assert s["Core"] == "unmeasured" and s["Impact"] == "unmeasured", st
+
+    untriggered = {x["name"]: x["status"] for x in iv.regression_stages(
+        tmp_path, {**base, "status": "pass", "perf": {"status": "not_triggered", "items": []}})}
+    assert untriggered["Performance"] == "unmeasured"
 
 
 def test_r824_execution_sets_record_e_and_empty_reuse(tmp_path, monkeypatch):
@@ -286,7 +290,7 @@ def test_r824_execution_sets_record_e_and_empty_reuse(tmp_path, monkeypatch):
 
 def test_r824_targeted_budget_exhausted_marks_full_run_skipped(tmp_path, monkeypatch):
     """R824: 영향 시험 뒤 시간 예산 소진 → full_run 에 «생략» 기록 (preexisting 차단 소비자가 알아봄)."""
-    monkeypatch.setattr(iv, "_pytest_failures", lambda cwd, tests, timeout, nopyc=False: (set(), "1 passed", 0))
+    monkeypatch.setattr(iv, "_pytest_failures", lambda cwd, tests, timeout, nopyc=False, **kwargs: (set(), "1 passed", 0))
     res = {}
     f, s, rc = iv._targeted_then_full(tmp_path, ["t/test_a.py"], ["t"], 0, res)
     assert rc == 3 and res["targeted_first"]["full_run"].startswith("생략")
@@ -365,7 +369,7 @@ def test_b263_node_sets_summary_missing_and_unmeasured():
     a = {"planned": ["t::a", "t::b"], "planned_source": "x", "executed": {"t::a": "passed"}}
     b = {"planned": ["u::c"], "planned_source": "y", "executed": {"u::c": "failed"}}
     s = iv.node_sets_summary([a, b])
-    assert (s["complete"], s["planned"], s["executed"], s["missing"], s["missing_ids"]) == (True, 3, 2, 1, ["t::b"])
+    assert (s["complete"], s["planned"], s["executed"], s["missing"], s["missing_ids"]) == (False, 3, 2, 1, ["t::b"])
     assert s["outcomes"] == {"failed": 1, "passed": 1} and s["reused"] == 0
     assert zlib.decompress(base64.b64decode(s["planned_z"])).decode("utf-8").split("\n") == ["t::a", "t::b", "u::c"]
     u = iv.node_sets_summary([a, None])
@@ -447,6 +451,108 @@ def test_b263_shadow_removed_node_is_not_counterexample(monkeypatch):
     assert r["counterexamples"] == 0 and r["gone_nodes"] == 1
 
 
+# ── R824 재사용 그림자 가정 집계(hypothetical): 전체 회귀 조건에서도 «영향 선택 밖을 재사용했다면» 절감·반례 (재사용 OFF · 판정 불변) ──
+_FULL_SEL = {"tests": [".claude/scripts/tests/test_a.py"], "full": "공통 모듈 x.py 를 99개 파일이 참조",
+             "why": {".claude/scripts/tests/test_a.py": "바뀐 파일을 직접 참조 (전체 회귀 전 먼저)"}}
+
+
+def test_r824_hypothetical_full_condition_no_counterexample(monkeypatch):
+    """전체 회귀 조건: 기존 필드는 그대로 0 · 가정 집계는 영향 밖 직전 통과 수를 센다 (반례 없음)."""
+    r = _shadow(monkeypatch, _PREV_E, sel=_FULL_SEL)
+    assert r["mode"] == "off" and r["reusable"] == 0 and r["counterexamples"] == 0     # 기존 의미·값 불변
+    assert any(k.startswith("전체 회귀 조건") for k in r["invalidated"])
+    h = r["hypothetical"]
+    assert h["status"] == "measured" and h["reusable"] == 1                            # test_b::t1 (t2 는 직전 실패)
+    assert h["counterexamples"] == 0 and h["counterexample_ids"] == []
+    assert h["est_saved_sec"] is None and "가정" in h["assumption"]                    # 단계 시간 기록 없음 = null
+
+
+def test_r824_hypothetical_counterexample_and_new_nodeid(monkeypatch):
+    """반례 = 영향 밖에서 직전 통과였는데 이번 결과가 다름 + 영향 밖 파일에 직전에 없던 nodeid (영향 파일 안 새 nodeid 는 제외)."""
+    cur = dict(_PREV_E)
+    cur["tests/test_b.py::t1"] = "failed"          # 결과 다름
+    cur["tests/test_b.py::t9"] = "passed"          # 영향 밖 새 nodeid
+    cur["tests/test_a.py::t9"] = "passed"          # 영향 파일 안 새 nodeid — 어차피 실행 → 반례 아님
+    r = _shadow(monkeypatch, cur, sel=_FULL_SEL)
+    h = r["hypothetical"]
+    assert r["reusable"] == 0 and r["counterexamples"] == 0                            # 기존 필드는 전체 회귀 조건이라 0 그대로
+    assert h["reusable"] == 1 and h["counterexamples"] == 2
+    assert h["counterexample_ids"] == ["tests/test_b.py::t1", "tests/test_b.py::t9"]
+    assert h["by_kind"] == {"결과 다름": 1, "직전에 없던 nodeid": 1}
+
+
+def test_r824_hypothetical_counterexample_ids_capped(monkeypatch):
+    cur = dict(_PREV_E, **{"tests/test_b.py::n%03d" % i: "passed" for i in range(70)})
+    h = _shadow(monkeypatch, cur, sel=_FULL_SEL)["hypothetical"]
+    assert h["counterexamples"] == 70 and len(h["counterexample_ids"]) == 50
+
+
+def test_r824_hypothetical_unknown_when_either_set_incomplete(monkeypatch):
+    """한쪽 집합이라도 불완전·없음 = UNKNOWN (미측정 ≠ 0 · 숫자를 만들지 않음)."""
+    h0 = _shadow(monkeypatch, _PREV_E, sel=_FULL_SEL, prev_ns=False)["hypothetical"]
+    assert h0["status"] == "UNKNOWN" and "reusable" not in h0 and "counterexamples" not in h0
+    monkeypatch.setattr(iv, "_run_git_in", lambda cwd, args, *a, **k: "x.py")
+    monkeypatch.setattr(iv, "impact_selection", lambda cwd, ch: _FULL_SEL)
+    bad = iv.node_sets_summary([{"planned": sorted(_PREV_E) + ["tests/test_b.py::lost"], "executed": dict(_PREV_E),
+                                 "planned_source": "t"}])                               # 계획됐는데 결과 없음 = 불완전
+    r = iv.reuse_shadow(Path("."), {"tree": "a" * 40, "env_run_fp": "E1", "node_sets": _ns(_PREV_E)},
+                        {"tree": "b" * 40, "env_run_fp": "E1", "node_sets": bad})
+    assert r["status"] == "UNKNOWN" and r["hypothetical"]["status"] == "UNKNOWN"
+    assert "counterexamples" not in r["hypothetical"]
+
+
+def test_r824_hypothetical_env_change_is_not_reusable(monkeypatch):
+    r = _shadow(monkeypatch, _PREV_E, cur_env="E2", sel=_FULL_SEL)
+    h = r["hypothetical"]
+    assert h["status"] == "measured" and h["reusable"] == 0 and h["counterexamples"] == 0
+    assert h["est_saved_sec"] is None and "환경" in h["reason"]
+
+
+def test_r824_hypothetical_est_saved_only_from_recorded_phase_time(monkeypatch):
+    """예상 절감 = 기록된 단계 시간이 있을 때만 (없으면 null) · 판정·실행 범위 키는 건드리지 않음."""
+    monkeypatch.setattr(iv, "_run_git_in", lambda cwd, args, *a, **k: "x.py")
+    monkeypatch.setattr(iv, "impact_selection", lambda cwd, ch: _FULL_SEL)
+    prev = {"tree": "a" * 40, "env_run_fp": "E1", "node_sets": _ns(_PREV_E)}
+    res = {"tree": "b" * 40, "env_run_fp": "E1", "node_sets": _ns(_PREV_E), "status": "pass", "tests": ["t"],
+           "full": "공통", "targeted_first": {"sec": 30.0, "full_run": "나머지 실행"}, "rest_phase": {"sec": 70.0}}
+    before = {k: res[k] for k in ("status", "tests", "full", "tree", "env_run_fp")}
+    h = iv.reuse_shadow(Path("."), prev, res)["hypothetical"]
+    assert h["reusable"] == 1 and h["est_saved_sec"] == 25.0                           # (30+70) × 1/4
+    assert {k: res[k] for k in before} == before and "reuse_shadow" not in res
+
+
+def test_r824_hypothetical_partial_prev_scope_is_flagged(monkeypatch):
+    """직전 기록이 부분 범위(영향 단계만)면 «직전에 없던 nodeid» 반례는 직전에 돌지 않은 시험을 포함 → caveat 로 표시 (전체 범위면 없음)."""
+    monkeypatch.setattr(iv, "_run_git_in", lambda cwd, args, *a, **k: "x.py")
+    monkeypatch.setattr(iv, "impact_selection", lambda cwd, ch: _FULL_SEL)
+    cur = {"tree": "b" * 40, "env_run_fp": "E1", "node_sets": _ns(dict(_PREV_E, **{"tests/test_b.py::t9": "passed"}))}
+    part = {"tree": "a" * 40, "env_run_fp": "E1", "node_sets": {**_ns(_PREV_E), "scope": "targeted_only"}}
+    h = iv.reuse_shadow(Path("."), part, cur)["hypothetical"]
+    assert h["counterexamples"] == 1 and "targeted_only" in h["caveat"]
+    full = {"tree": "a" * 40, "env_run_fp": "E1", "node_sets": _ns(_PREV_E)}
+    assert "caveat" not in iv.reuse_shadow(Path("."), full, cur)["hypothetical"]
+
+
+def test_r824_shadow_prev_reads_latest_full_pass_for_isolated_gate(monkeypatch, tmp_path):
+    """12-17: 격리 게이트는 직전 결과가 지워져 그림자가 항상 UNKNOWN → 메인 state 의 최근 «통과·전체·집합 완전·다른 트리» 기록으로 비교."""
+    import os as _os
+    monkeypatch.setenv("ORCH_GATE_HISTORY_DIR", str(tmp_path))
+    ns = _ns(_PREV_E)
+    part = dict(ns, scope="targeted_only")
+    rows = [("old", "pass", ns, 1), ("good", "pass", ns, 2), ("bad", "regression", ns, 3), ("part", "pass", part, 4),
+            ("none", "pass", {}, 5), ("cur", "pass", ns, 6)]
+    for name, st, n, at in rows:
+        f = tmp_path / f"regression-gate.{name}.json"
+        f.write_text(json.dumps({"tree": name, "status": st, "node_sets": n}), encoding="utf-8")
+        _os.utime(f, (at, at))
+    (tmp_path / "regression-gate.broken.json").write_text("{", encoding="utf-8")
+    assert iv._shadow_prev(Path("."), {}, {"tree": "cur"})["tree"] == "good"
+    own = {"tree": "x", "node_sets": ns}
+    assert iv._shadow_prev(Path("."), own, {"tree": "cur"}) is own          # 직전 기록이 있으면 종전 그대로
+    monkeypatch.setenv("ORCH_GATE_HISTORY_DIR", str(tmp_path / "없음"))
+    assert iv._shadow_prev(Path("."), {}, {"tree": "cur"}) == {}
+
+
 def test_b263_run_env_fp_excludes_head(monkeypatch, tmp_path):
     heads = iter(["h1", "h2", "h1", "h2"])
     monkeypatch.setattr(iv, "_run_git_in", lambda cwd, args, *a, **k: next(heads) if args[:1] == ["rev-parse"] else "")
@@ -458,7 +564,7 @@ def test_b263_run_env_fp_excludes_head(monkeypatch, tmp_path):
 
 def test_b263_targeted_fail_still_records_node_sets(tmp_path, monkeypatch):
     """12-16 게이트 ea003032: 영향 시험 실패로 일찍 끝나면 node_sets 가 None 이었다 → 실행한 영향 단계 집합을 scope 표시와 함께 남김."""
-    def fake(cwd, tests, timeout, nopyc=False):
+    def fake(cwd, tests, timeout, nopyc=False, **kwargs):
         iv._LAST_GATE_WORKERS["phase_nodes"] = [{"planned": ["t/test_a.py::x", "t/test_a.py::y"],
                                                  "executed": {"t/test_a.py::x": "failed", "t/test_a.py::y": "passed"},
                                                  "planned_source": "serial"}]
@@ -467,7 +573,7 @@ def test_b263_targeted_fail_still_records_node_sets(tmp_path, monkeypatch):
     res = {}
     f, s, rc = iv._targeted_then_full(tmp_path, ["t/test_a.py"], ["t"], 100, res)
     ns = res["node_sets"]
-    assert rc == 1 and ns["scope"] == "targeted_only" and ns["complete"] is True
+    assert rc == 1 and ns["scope"] == "targeted_only" and ns["complete"] is False
     assert ns["planned"] == 2 and ns["executed"] == 2 and ns["missing"] == 0
 
 
@@ -481,7 +587,7 @@ def test_symbol_first_catches_signature_change_before_targeted(tmp_path, monkeyp
     monkeypatch.setattr(iv, "changed_symbols", lambda cwd: ["_gate_env_fp"])
     calls = []
 
-    def fake(cwd, tests, timeout, nopyc=False):
+    def fake(cwd, tests, timeout, nopyc=False, **kwargs):
         calls.append(list(tests))
         iv._LAST_GATE_WORKERS["phase_nodes"] = [None]
         if tests == ["t/test_b2.py"]:

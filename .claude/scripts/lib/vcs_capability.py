@@ -245,14 +245,28 @@ def _rel(root: Path, p) -> Optional[str]:
         return None
 
 
+def _own_repo(p: Path) -> bool:
+    """폴더 자체가 다른 저장소의 루트인가 (표식 확인 실패 = 아님으로 보고 펼침 — 변경을 숨기지 않는 쪽)."""
+    try:
+        return any(_marker_present(p / m) for m, _k, _t in MARKERS)
+    except OSError:
+        return False
+
+
 def _expand(root: Path, rel: str, out: List[str]) -> bool:
-    """통째로 새 폴더면 안의 파일로 펼침 · 상한을 넘으면 False (목록이 완전하지 않음)."""
+    """통째로 새 폴더면 안의 파일로 펼침 · 상한을 넘으면 False (목록이 완전하지 않음).
+    a56dc4a2 (12-17 실측): SVN 작업본 안에 따로 둔 git 저장소의 파일이 바깥 프로젝트의 변경으로 섞였다 →
+    안쪽 저장소는 git status 와 같게 폴더 이름만 남기고 펼치지 않는다 (그 파일의 주인은 안쪽 저장소 · owner 계약)."""
     p = root / rel
     if not p.is_dir():
         out.append(rel)
         return True
     for base, dirs, names in os.walk(p):
         at = Path(base).relative_to(root).as_posix()
+        if _own_repo(Path(base)):
+            dirs[:] = []
+            out.append(at)
+            continue
         dirs[:] = [d for d in dirs if d not in SKIP_DIRS and "%s/%s/" % (at, d) not in RUNTIME_DIRS]
         for n in names:
             if len(out) >= EXPAND_MAX:

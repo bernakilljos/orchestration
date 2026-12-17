@@ -2688,7 +2688,9 @@ def test_8f39_post_edit_bg_python_path_msys_converted(tmp_path, monkeypatch):
     st = tmp_path / ".claude" / "state"
     st.mkdir(parents=True)
     exe = Path(sys.executable)
-    msys = "/" + exe.drive[0].lower() + exe.as_posix()[2:]
+    # T11(12-17) CI 실측 IndexError: POSIX 경로엔 드라이브가 없다(exe.drive == "") — MSYS 표기(/c/…)는 Windows 에만 있는 형식이므로
+    #   POSIX 에선 bash 가 쓰는 경로 그대로가 입력 (존재 확인·대체 계약은 두 OS 공통으로 아래에서 검증)
+    msys = ("/" + exe.drive[0].lower() + exe.as_posix()[2:]) if exe.drive else exe.as_posix()
     (st / "python-path.txt").write_text(msys[:-4] if msys.lower().endswith(".exe") else msys, encoding="utf-8")
     got = m._python(str(tmp_path))
     assert os.path.isfile(got)

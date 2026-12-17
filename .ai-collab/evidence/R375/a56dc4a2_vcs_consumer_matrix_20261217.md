@@ -65,3 +65,20 @@ Confidence: 7/10 — Claude 검토 필요. 격리된 일곱 소비자 경로의 
 
 위 본문의 `FileNotFoundError` 원인은 **경로 길이**다. 대상 폴더가 깊으면 프로젝트 기억 경로(홈 + 대상 경로를 이름으로 편 폴더)가 261자가 돼 Windows 제한을 넘는다 (`LongPathsEnabled=0`). 같은 시험을 긴 폴더에서 돌리면 재현되고(rc 2), 되돌림은 1706/1706 으로 실행 전과 같다. 원인이 드러나지 않던 안내문에 길이와 조치를 넣었다(`merge-to-target._long_path_cause`).
 남음: 중첩 저장소·읽기 전용·동시 세션 행은 이 실행에 포함되지 않음. 네트워크 시험은 사용자 보류.
+
+## 추가 2 (12-17 10시): 중첩·분리·읽기 전용·동시 세션
+
+`env_matrix_driver.py` 에 단계 5개(`layout_scenario`)를 더해 전파된 실제 대상에서 실행.
+
+| 단계 | git | svn | 둘 다 | 없음 |
+|---|---|---|---|---|
+| 중첩 저장소: 안쪽 변경만 정확히 | PASS | PASS | PASS | PASS |
+| 분리 저장소(옆 폴더) | PASS | PASS | PASS | PASS |
+| 바깥 프로젝트와 섞이지 않음 | PASS | 수정 전 **FAIL** → PASS | 수정 전 **FAIL** → PASS | PASS |
+| 읽기 전용 파일: 훅 정상·내용 불변 | PASS | PASS | PASS | PASS |
+| 동시 세션 4개(훅 프로세스 8개 동시): 지시 4/4·번호 중복 0·수정 기록 4/4 | PASS | PASS | PASS | PASS |
+
+- 찾은 결함: SVN 작업본 안에 따로 둔 git 저장소의 파일(`inner repo/lib.py`)이 바깥 프로젝트의 변경 목록에 섞여, 범위 검사·경험 저장이 남의 파일을 자기 변경으로 셀 수 있었다.
+- 수정: `vcs_capability._expand` 가 다른 저장소의 루트를 만나면 git status 와 같게 폴더 이름만 남긴다. 표식을 확인하지 못하면 종전대로 펼친다(변경을 숨기지 않음). 시험 `test_nested_git_repo_files_are_not_outer_svn_changes`.
+- 첫 실행에서 «안쪽 = git» 으로만 기대한 시험 단계는 기존 계약(안쪽 종류 = `git+svn` · `test_both_nested_and_same_depth`)에 맞춰 고쳤다.
+- 남음: 네트워크 시험(사용자 보류) · 다른 PC 실측(범위 밖). 그 밖의 조건은 판정 요청.

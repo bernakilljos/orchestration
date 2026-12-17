@@ -204,6 +204,29 @@ def test_test_file_changed_after_evidence_releases_learning(tmp_path, monkeypatc
     assert iv.TIMING_LEARN_LAST["released_changed"] == ["tests/test_c.py::test_c"]
 
 
+def test_editing_another_test_in_same_file_keeps_learning(tmp_path, monkeypatch):
+    """12-17 게이트 b14d866f 재발: 같은 파일의 다른 시험만 바뀌면 손대지 않은 시험의 학습은 유지 (줄 위치가 밀려도) · 바뀐 시험만 해제."""
+    import subprocess
+    repo = tmp_path / "repo"
+    (repo / "tests").mkdir(parents=True)
+    f = repo / "tests" / "test_c.py"
+    body = "import pytest\n\n\ndef test_keep():\n    한글 = 1\n\n\n@pytest.mark.parametrize('a', [1])\ndef test_p(a):\n    pass\n\n\nclass TestK:\n    def test_m(self):\n        pass\n\n\ndef test_edit():\n    pass\n"
+    f.write_text(body, encoding="utf-8")
+    g = ["git", "-C", str(repo), "-c", "user.email=t@t", "-c", "user.name=t", "-c", "commit.gpgsign=false"]
+    subprocess.run(g[:3] + ["init", "-q"], check=True)
+    when = lambda d: dict(os.environ, GIT_COMMITTER_DATE=d, GIT_AUTHOR_DATE=d)  # noqa: E731
+    subprocess.run(g + ["add", "-A"], check=True)
+    subprocess.run(g + ["commit", "-qm", "a"], check=True, env=when("2026-01-01T00:00:00+00:00"))
+    st = repo / ".claude" / "state"
+    monkeypatch.setenv("ORCH_GATE_HISTORY_DIR", str(st))
+    ids = [f"tests/test_c.py::{n}" for n in ("TestK::test_m", "test_edit", "test_keep", "test_p[1]")]
+    _hist_at(st, "e", ids, at=1780000000)
+    f.write_text(("# 줄이 밀림\n" + body).replace("def test_edit():\n    pass", "def test_edit():\n    assert 1"), encoding="utf-8")
+    subprocess.run(g + ["commit", "-qam", "b"], check=True, env=when("2026-06-01T00:00:00+00:00"))
+    assert iv.timing_sensitive_tests(repo) == [i for i in ids if "test_edit" not in i]
+    assert iv.TIMING_LEARN_LAST["released_changed"] == ["tests/test_c.py::test_edit"]
+
+
 def test_history_from_isolated_worktree_lands_in_main_logs(tmp_path, monkeypatch):
     """격리 worktree(cwd) 는 끝나면 지워진다 — 이력은 메인(ORCH_GATE_HISTORY_DIR 의 상위 logs)에 (12-14 실측: 12-11 뒤 이력 0행)."""
     main_state = tmp_path / "main" / ".claude" / "state"

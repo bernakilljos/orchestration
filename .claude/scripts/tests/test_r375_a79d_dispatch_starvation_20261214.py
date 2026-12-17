@@ -238,8 +238,13 @@ def test_done_dispatch_after_last_review_is_review_wait_not_reoffered(rl, tmp_pa
 # ---- 331d576a 판정 1·6 반례 ----
 
 def _start_worker(args):
-    path, log, cid, i, q = args
+    path, log, cid, i, q, sid = args
     import importlib.util as iu
+    import os
+    # T11(12-17) CI 실측 (Linux 3.14 에서만 전원 rc 2 «세션 ID 없음»): 3.14 부터 POSIX 기본 시작 방식이 forkserver —
+    #   일꾼은 먼저 떠 있던 forkserver 의 환경을 물려받아 fixture 가 넣은 세션 ID 가 없다 (spawn·fork 는 부모 환경 그대로).
+    #   시작 방식에 기대지 않게 세션 ID 를 인자로 넘겨 일꾼 안에서 설정
+    os.environ["CLAUDE_CODE_SESSION_ID"] = sid
     spec = iu.spec_from_file_location(f"rl_p{i}", path)
     m = iu.module_from_spec(spec)
     spec.loader.exec_module(m)
@@ -255,7 +260,8 @@ def test_concurrent_start_only_one_wins(rl, tmp_path):
     with mp.Manager() as mgr:
         bar = mgr.Barrier(6)
         with mp.Pool(6) as pool:
-            rcs = pool.map(_start_worker, [(str(SCRIPT), str(rl.DISPATCH_LOG), cid, i, bar) for i in range(6)])
+            rcs = pool.map(_start_worker, [(str(SCRIPT), str(rl.DISPATCH_LOG), cid, i, bar, "sess-test-a79d")
+                                           for i in range(6)])
     assert sorted(rcs) == [0, 3, 3, 3, 3, 3], rcs
     starts = [json.loads(x) for x in rl.DISPATCH_LOG.read_text(encoding="utf-8").splitlines()]
     assert len(starts) == 1 and starts[0]["gen"]

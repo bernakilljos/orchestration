@@ -269,3 +269,18 @@ def test_d65d_gate_kind_and_stopped_marker(wc, monkeypatch):
     assert g["stopped"] == [{"tree": "abcdef123456", "since": 1}] and g["running"] == []
     (wc.STATE / "regression-gate.abcdef123456.json").write_text("{}", encoding="utf-8")   # 결과 있음 = 정상 종료 뒤 남은 표시
     assert wc._gate()["stopped"] == []
+
+
+def test_d65d_restart_and_interrupted_runs_are_distinguished(wc, monkeypatch):
+    """12-17: 재시작(같은 트리 시작 2번 이상)·중단(시작 기록만 있고 결과 없음)·자원부족을 실제 시작 기록으로 구분 · 기록 없음 = 미관측."""
+    assert wc._gate_runs(set()) is None
+    log = wc.ROOT / ".claude" / "logs" / "gate-reuse.log"
+    rows = [{"at": 1, "event": "run", "tree": "aaa"}, {"at": 2, "event": "run", "tree": "bbb"}, {"at": 3, "event": "busy", "tree": "bbb"},
+            {"at": 4, "event": "run", "tree": "aaa"}, {"at": 5, "event": "run", "tree": "ccc"}]
+    log.write_text("\n".join(json.dumps(r) for r in rows) + "\n{깨진 줄", encoding="utf-8")
+    (wc.STATE / "regression-gate.aaa.json").write_text(json.dumps({"status": "blocked", "reason": "메모리 보류"}), encoding="utf-8")
+    got = {r["tree"]: r for r in wc._gate_runs({"ccc"})}
+    assert (got["aaa"]["state"], got["aaa"]["starts"], got["aaa"]["restarted"]) == ("자원부족", 2, True)
+    assert (got["bbb"]["state"], got["bbb"]["restarted"]) == ("중단(결과 없음)", False)
+    assert got["ccc"]["state"] == "실행 중"
+    assert "x.restarted" in wc.PAGE

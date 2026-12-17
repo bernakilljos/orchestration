@@ -485,6 +485,15 @@ def walk(root: Path, rel_tree: str):
             yield p.relative_to(root).as_posix()
 
 
+def _long_path_cause(e: BaseException) -> str:
+    """a56dc4a2 (12-17 실측): 대상 폴더가 깊으면 프로젝트 기억 경로(홈 + 대상 경로를 이름으로 편 폴더)가 Windows 260자 제한을 넘어
+    «지정된 경로를 찾을 수 없음» 으로만 보였다 → 원인과 길이를 앞에 적는다 (판정·되돌림은 그대로)."""
+    if os.name != "nt" or not isinstance(e, OSError):
+        return ""
+    n = max((len(str(x)) for x in (e.filename, e.filename2) if x), default=0)
+    return f"경로가 {n}자로 Windows 기본 제한(폴더 248·파일 260)을 넘음 — 대상을 더 짧은 폴더로 옮기거나 긴 경로 허용 필요 · " if n >= 248 else ""
+
+
 def proj_memory_dir(target: Path) -> Path:
     safe = re.sub(r"[^a-zA-Z0-9]", "-", str(target))
     return Path.home() / ".claude" / "projects" / safe / "memory"
@@ -2070,12 +2079,15 @@ def main() -> int:
     if not apply:
         manifest = discover_target_manifest(target)
         override = load_propagate_override(target)
-        if manifest["stack"]:
-            print(f"[대상 스택 감지] {manifest['stack']} · {manifest.get('language', 'unknown')} · VCS: {manifest.get('vcs', '?')}")
-            if manifest["test_commands"]:
-                print(f"  테스트 명령: {', '.join(manifest['test_commands'])}")
-        if override:
-            print(f"[대상 override 정책] {len(override)}개 항목 로드 — 공통정책 병합")
+        for s in manifest["stacks"]:
+            print(f"[대상 스택 감지] {s['stack']} · {s['language']} · VCS: {manifest['vcs'] or '없음'}")
+            print(f"  테스트 명령: {', '.join(s['test_commands'])}")
+        hold = _override_hold(target)
+        if hold:
+            print(f"[대상 전파 정책] {hold} (--apply 는 보류됨)")
+        unused = sorted(str(x) for x in (override or {}) if x != "DRY_RUN_ONLY")
+        if unused:
+            print(f"[대상 전파 정책] 적용되지 않는 항목: {', '.join(unused)} (파일별 제외는 .claude/state/kit-merge-pin.txt)")
         return _merge_one(target, apply, only, force)
     # R375 7차 검토: 같은 대상에 전파 둘이 겹치면(post-merge 자동 + 수동) 백업·교체가 섞인다 → 대상별 OS 잠금 (dry-run 은 읽기만)
     #   잠금 파일은 대상이 아니라 kit 쪽 상태 폴더(대상 경로 해시별)에 둔다 — 대상에 새 파일을 남기지 않는다
@@ -2118,6 +2130,11 @@ def main() -> int:
                 print(f"=== merge-to-target [건너뜀] {target} — {why} (대상 변경 없음)")
                 _emit_result(target, "skipped" if st2 == "busy" else "failed", 2, why, retryable=True)
                 return 2
+        hold = _override_hold(target)                    # 잠금을 쥔 뒤 확인 — 정책 변경과 쓰기가 겹치지 않게 · --force 도 넘지 못함
+        if hold:
+            print(f"=== merge-to-target [보류] {target} — {hold} (대상 변경 없음)")
+            _emit_result(target, "skipped", 2, hold)
+            return 2
         return _merge_one(target, apply, only, force)
     finally:
         if tfd is not None:
@@ -2207,7 +2224,7 @@ def _merge_one(target: Path, apply: bool, only: set, force: bool) -> int:
         ok, detail = _txn_rollback()
         txn_clear = ok
         status, retry, rc = ("rolled_back" if ok else "rollback_failed"), _is_transient(e), 2
-        reason = f"{type(e).__name__}: {e}"[:300] + f" · {detail}"
+        reason = _long_path_cause(e) + f"{type(e).__name__}: {e}"[:300] + f" · {detail}"
         print(f"[오류] 대상 전파 중 예외 — {reason}" + (" · 일시 오류(재시도 가능)" if retry else ""), file=sys.stderr)
         if not isinstance(e, Exception):
             raise
@@ -3312,72 +3329,59 @@ def _report_only(target: Path, only: set, stats: dict, manifest: dict, man_p: Pa
 # R375 df85 추가: 동적 manifest 발견 · 공통정책override 분리 · dry-run diff 호환성 · 격리fixture 롤백
 
 
+# 표식 파일 → (스택, 언어, 패키지 도구, 시험 명령, 빌드 명령) · 앞에 있는 것이 대표 스택 (종전 우선순위 그대로)
+_STACK_MARKERS = (
+    (("package.json",), "node", "javascript", "npm", ["npm test", "npm run test"], ["npm run build"]),
+    (("pom.xml",), "maven", "java", "mvn", ["mvn test"], ["mvn clean install"]),
+    (("build.gradle", "build.gradle.kts"), "gradle", "java", "gradle", ["gradle test", "./gradlew test"], ["gradle build", "./gradlew build"]),
+    (("*.csproj", "*.sln"), "dotnet", "csharp", "dotnet", ["dotnet test"], ["dotnet build"]),
+    (("pyproject.toml",), "python", "python", "pip", ["pytest", "python -m pytest"], ["python -m build"]),
+    (("go.mod",), "go", "go", "go", ["go test ./..."], ["go build ./..."]),
+)
+
+
+def _target_vcs(target: Path):
+    """대상 루트의 VCS — worktree·submodule 의 .git 은 폴더가 아니라 파일이다 (12-17: is_dir 만 봐서 «VCS 없음» 으로 표시)."""
+    return "git" if (target / ".git").exists() else "svn" if (target / ".svn").is_dir() else None
+
+
 def discover_target_manifest(target: Path) -> dict:
-    """대상 프로젝트의 스택 자동 감지 → 테스트 명령 후보 제시 (dry-run 용).
+    """대상 프로젝트의 스택 자동 감지 → 테스트 명령 후보 제시 (dry-run 표시용 · 명령을 실행하지 않음).
 
-    감지 대상: package.json(node)·pom.xml(maven)·.csproj(dotnet)·pyproject.toml(python)·go.mod(go)·.svn(svn)
-    결과: {"stack": "node"|"maven"|..., "vcs": "git"|"svn", "test_commands": [...], "build_commands": [...]}
-    """
-    result = {
-        "stack": None, "vcs": None, "language": None,
-        "test_commands": [], "build_commands": [], "package_manager": None
-    }
-
-    # 스택 판정 (가중치 순서: 명시적 선언 파일)
-    if (target / "package.json").exists():
-        result["stack"], result["language"], result["package_manager"] = "node", "javascript", "npm"
-        result["test_commands"] = ["npm test", "npm run test"]
-        result["build_commands"] = ["npm run build"]
-    elif (target / "pom.xml").exists():
-        result["stack"], result["language"], result["package_manager"] = "maven", "java", "mvn"
-        result["test_commands"] = ["mvn test"]
-        result["build_commands"] = ["mvn clean install"]
-    elif (target / "build.gradle").exists() or (target / "build.gradle.kts").exists():
-        result["stack"], result["language"], result["package_manager"] = "gradle", "java", "gradle"
-        result["test_commands"] = ["gradle test", "./gradlew test"]
-        result["build_commands"] = ["gradle build", "./gradlew build"]
-    elif any(target.glob("*.csproj")) or any(target.glob("*.sln")):
-        result["stack"], result["language"], result["package_manager"] = "dotnet", "csharp", "dotnet"
-        result["test_commands"] = ["dotnet test"]
-        result["build_commands"] = ["dotnet build"]
-    elif (target / "pyproject.toml").exists():
-        result["stack"], result["language"], result["package_manager"] = "python", "python", "pip"
-        result["test_commands"] = ["pytest", "python -m pytest"]
-        result["build_commands"] = ["python -m build"]
-    elif (target / "go.mod").exists():
-        result["stack"], result["language"], result["package_manager"] = "go", "go", "go"
-        result["test_commands"] = ["go test ./..."]
-        result["build_commands"] = ["go build ./..."]
-
-    # VCS 판정
-    if (target / ".git").is_dir():
-        result["vcs"] = "git"
-    elif (target / ".svn").is_dir():
-        result["vcs"] = "svn"
-
-    return result
+    stack·language·test_commands 등 = 대표 스택 (종전 계약) · stacks = 루트에서 찾은 스택 전부
+    (12-17 df85 «다중 스택»: 종전 elif 사슬은 node+python 대상에서 python 을 조용히 버렸다)."""
+    stacks = [{"stack": s, "language": lang, "package_manager": pm, "test_commands": list(tc), "build_commands": list(bc)}
+              for marks, s, lang, pm, tc, bc in _STACK_MARKERS if any(any(target.glob(x)) for x in marks)]
+    first = stacks[0] if stacks else {"stack": None, "language": None, "package_manager": None, "test_commands": [], "build_commands": []}
+    return {**first, "vcs": _target_vcs(target), "stacks": stacks}
 
 
-def load_propagate_override(target: Path) -> dict:
-    """대상이 정의한 공통정책override 로드 (경로: .claude/propagate-override.json).
+def load_propagate_override(target: Path):
+    """대상이 정의한 전파 정책 (.claude/propagate-override.json) → dict · 없음 = {} · 읽기·형식 오류 = None (판정 불가).
 
-    스키마: {
-        "SKIP_PATTERNS": ["*.bak"],
-        "CUSTOM_MERGE_STRATEGY": "three-way" | "ours" | "theirs",
-        "TIMEOUT_S": 120,
-        "DRY_RUN_ONLY": false
-    }
-
-    없거나 해석 실패 → {}  · 호출부에서 공통정책과 merge (override 우선)
-    """
-    override_file = target / ".claude" / "propagate-override.json"
-    if not override_file.exists():
-        return {}
+    쓰이는 항목은 DRY_RUN_ONLY(true/false) 하나 — true 면 이 대상에는 쓰지 않는다 (_override_hold).
+    그 밖의 항목은 적용되지 않으며 미리보기에 그렇게 표시한다 (파일별 제외는 kit-merge-pin.txt 가 정본)."""
+    f = target / ".claude" / "propagate-override.json"
     try:
-        return json.loads(override_file.read_text(encoding="utf-8-sig") or "{}")
-    except (ValueError, OSError) as e:
-        print(f"⚠ override 정책 파일 해석 실패({e}) — 공통정책만 사용: {override_file}", file=sys.stderr)
+        d = json.loads(f.read_text(encoding="utf-8-sig") or "{}")
+    except FileNotFoundError:
         return {}
+    except (ValueError, OSError) as e:
+        print(f"⚠ 대상 전파 정책 파일을 읽을 수 없음({type(e).__name__}): {f}", file=sys.stderr)
+        return None
+    return d if isinstance(d, dict) else None
+
+
+def _override_hold(target: Path) -> str:
+    """적용(쓰기) 전 대상 정책 확인 → 보류 사유 ("" = 진행). 12-17 df85: 종전엔 «공통정책 병합» 이라고 출력만 하고 DRY_RUN_ONLY 대상에도 썼다.
+    정책을 못 읽으면 쓰기 금지 여부를 알 수 없으므로 보류 (고정 목록 읽기 오류와 같은 규칙)."""
+    ov = load_propagate_override(target)
+    if ov is None:
+        return "대상 전파 정책(.claude/propagate-override.json) 읽기 오류 — 쓰기 허용 여부 판정 불가"
+    v = ov.get("DRY_RUN_ONLY", False)
+    if not isinstance(v, bool):
+        return "대상 전파 정책 DRY_RUN_ONLY 값이 true/false 가 아님 — 판정 불가"
+    return "대상 전파 정책 DRY_RUN_ONLY=true — 미리보기만 허용" if v else ""
 
 
 def dryrun_diff_summary(target: Path, only: set, stats: dict, apply: bool) -> str:
@@ -3392,10 +3396,9 @@ def dryrun_diff_summary(target: Path, only: set, stats: dict, apply: bool) -> st
     if only:
         lines.append(f"  범위: --only {len(only)}개 파일")
     lines.append("호환성 체크:")
-    if (target / ".git").is_dir():
-        lines.append("  ✓ git 저장소")
-    elif (target / ".svn").is_dir():
-        lines.append("  ✓ svn 작업본")
+    vcs = _target_vcs(target)
+    if vcs:
+        lines.append("  ✓ git 저장소" if vcs == "git" else "  ✓ svn 작업본")
     vok, vwhy = _volume_ok(target)
     lines.append(("  ✓ " if vok else "  ⚠ ") + f"쓰기 볼륨 {vwhy}")
     lines.append("복구 계획 (실패 시):")

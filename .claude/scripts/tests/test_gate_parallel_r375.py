@@ -33,6 +33,9 @@ def test_three_by_default_and_serial_when_not_safe(repo, monkeypatch):
     monkeypatch.setattr(iv, "_gate_worker_est_gb", lambda: (1.0, "시험 고정"))
     monkeypatch.setattr(sb, "commit_memory", lambda: {"percent": 40, "phys_free_gb": 32, "limit_gb": 64, "used_gb": 20})
     monkeypatch.setattr(iv, "_gate_cpu_budget", lambda: (3, "시험 고정"))
+    # T11(12-17) CI 실측 «abc: 2 == 3»: 명시 상한 = _gate_avail_threads()//2 = min(cpu_count, affinity)//2 — fixture 는 cpu_count 만 8 로
+    #   고정해 sched_getaffinity 가 있는 Linux 4스레드 러너에선 상한 2 (Windows 는 affinity 조회가 없어 8). 같은 PC 조건(8스레드)으로 고정
+    monkeypatch.setattr(iv, "_gate_avail_threads", lambda: 8)
     assert iv._gate_workers(repo, ["tests"]) == 3
     monkeypatch.setattr(iv, "_gate_cpu_budget", lambda: (7, "시험 고정"))
     assert iv._gate_workers(repo, ["tests"]) == 7                               # 기본 = 동적 예산 그대로

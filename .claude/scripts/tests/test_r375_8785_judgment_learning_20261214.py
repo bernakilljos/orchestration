@@ -327,7 +327,9 @@ def test_review_first_pass_since_uses_only_independent_verdicts_after_improvemen
         e = {**__import__("os").environ, "GIT_COMMITTER_DATE": date, "GIT_AUTHOR_DATE": date}
         import subprocess
         subprocess.run(["git", "-C", str(repo), "-c", f"user.email={email}", "commit", "-q", "-m", "v"], check=True,
-                       capture_output=True, env={**e, "GIT_AUTHOR_EMAIL": email, "GIT_COMMITTER_EMAIL": email})
+                       capture_output=True, env={**e, "GIT_AUTHOR_EMAIL": email, "GIT_COMMITTER_EMAIL": email,
+                                                 # T11(12-17) CI 실측 «git user.name=없음» → commit rc 128: 이름은 PC 전역 설정에 기대지 않고 _git 과 같이 준다
+                                                 "GIT_AUTHOR_NAME": "x", "GIT_COMMITTER_NAME": "x"})
     add(f"1. {keys['e'][:8]} partial: 이전 판정\n", "rev@example.invalid", "2026-01-01T00:00:00+00:00")   # since 이전
     add(f"2. {keys['b'][:8]} partial: 근거 부족\n", "rev@example.invalid", "2026-07-01T00:00:00+00:00")
     add(f"3. {keys['c'][:8]} changes_requested (구현자 자기 표기)\n", "impl@example.invalid", "2026-07-02T00:00:00+00:00")

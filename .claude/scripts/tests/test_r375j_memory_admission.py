@@ -800,11 +800,17 @@ def test_66_chunk_virtual_clock_no_spawn_after_deadline(tmp_path, monkeypatch):
     """66차 P0: 단일 monotonic 기한 — 수집이 기한을 거의 다 쓰면 새 묶음 프로세스 0 · 대기 sleep ≤ 남은 시간 (가상 시계)."""
     import time as _time
     import independent_verifier as iv
+    import threading as _th
     clock = {"t": 1000.0}
     sleeps = []
     monkeypatch.setattr(_time, "monotonic", lambda: clock["t"])
+    # T11(12-17) CI 실측 «sum([30, 30, …]) = 4343070»: time.sleep 을 프로세스 전체에서 바꿔, 앞 시험이 남긴 배경 스레드의
+    #   30초 주기 sleep(대상 코드는 한 번에 15초 이하)이 가상 시계와 기록에 섞였다 → 이 시험 스레드의 sleep 만 가상 시계로
+    me, real_sleep = _th.get_ident(), _time.sleep
 
     def fake_sleep(s):
+        if _th.get_ident() != me:
+            return real_sleep(s)
         sleeps.append(s)
         clock["t"] += s
     monkeypatch.setattr(_time, "sleep", fake_sleep)

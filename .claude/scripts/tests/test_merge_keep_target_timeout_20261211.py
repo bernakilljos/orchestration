@@ -35,3 +35,17 @@ def _settings(timeout):
 def test_timeout_is_never_lowered(mtt, kit, target, expected):
     out = mtt.merge_settings(_settings(kit), _settings(target), [])
     assert out["hooks"]["SessionStart"][0]["hooks"][0]["timeout"] == expected
+
+
+def test_long_path_failure_names_the_cause():
+    """12-17 실측(a56dc4a2): 깊은 대상 폴더에서 전파가 «지정된 경로를 찾을 수 없음» 으로만 멈춰 원인을 알 수 없었다."""
+    import importlib.util as _u
+    import os as _os
+    from pathlib import Path as _P
+    sp = _u.spec_from_file_location("mtt_long", _P(__file__).resolve().parents[1] / "merge-to-target.py")
+    m = _u.module_from_spec(sp)
+    sp.loader.exec_module(m)
+    long_e = FileNotFoundError(2, "x", "C:/" + "a" * 260)
+    assert ("260" in m._long_path_cause(long_e)) is (_os.name == "nt")
+    assert m._long_path_cause(FileNotFoundError(2, "x", "C:/short")) == ""
+    assert m._long_path_cause(ValueError("x")) == ""

@@ -173,8 +173,14 @@ def run_tree(argv: List[str], timeout: float, cwd: Optional[str] = None, env: Op
     """
     flags = 0x08000000 if (os.name == "nt" and no_window) else 0
     started = time.time()
+    # T11(12-17 · Linux CI 실측 «직계 자식이 먼저 끝난 뒤 통로를 쥔 손자가 남음»): POSIX 는 고아가 init 으로 옮겨 가 ppid 로
+    #   못 찾는다 → 직계 자식을 새 세션(= 새 프로세스 그룹 · 그룹 ID = 직계 자식 pid)으로 띄워, 부모가 먼저 끝나도
+    #   «이 실행이 띄운» 프로세스를 그룹 소속으로 찾는다 (_adopt_orphans own_pgid). Windows 는 종전 그대로(인자 무시).
+    posix = os.name != "nt"
     p = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                         text=True, encoding="utf-8", errors="replace", cwd=cwd, env=env, creationflags=flags)
+                         text=True, encoding="utf-8", errors="replace", cwd=cwd, env=env, creationflags=flags,
+                         start_new_session=posix)
+    pg = p.pid if posix else None
     # R375 02e1 판정(INDEPENDENT-20261214-db3a2099-B #2): 시간 초과 때만 트리 종료하던 것 → run() 과 같은 계약 재사용 —
     #   실행 중 하위 프로세스를 관측(_watch_descendants · 생성 시각 보관 = pid 재사용 구분)해 두고, 시간 초과·취소(KeyboardInterrupt 등)·
     #   예외·정상 종료 어느 경로든 남은 «이 실행이 띄운» 프로세스만 정리(_reap_owned). 부모(직계 자식)가 먼저 끝나면 트리로는
@@ -196,7 +202,7 @@ def run_tree(argv: List[str], timeout: float, cwd: Optional[str] = None, env: Op
         except Exception:  # noqa: BLE001
             p.kill()
         if watcher:   # 직계 자식이 먼저 끝나고 손자가 파이프를 쥔 경우 — 트리 조회로 못 찾는 관측 프로세스까지
-            _adopt_orphans(owned, started, p.pid)
+            _adopt_orphans(owned, started, p.pid, pg)
             _reap_owned(owned)
         try:
             p.communicate(timeout=10)
@@ -205,7 +211,7 @@ def run_tree(argv: List[str], timeout: float, cwd: Optional[str] = None, env: Op
         raise
     except BaseException:   # 취소(KeyboardInterrupt)·호출부 예외 — 띄운 트리를 남기지 않음
         if watcher:
-            _adopt_orphans(owned, started, p.pid)
+            _adopt_orphans(owned, started, p.pid, pg)
         try:
             _kill_own_tree(p.pid)
         except Exception:  # noqa: BLE001
@@ -215,7 +221,7 @@ def run_tree(argv: List[str], timeout: float, cwd: Optional[str] = None, env: Op
         if watcher:
             stop.set()
             watcher.join(2)
-            _adopt_orphans(owned, started, p.pid)   # 217dfdfd: 정상 종료에서도 부모가 먼저 끝난 손자 보충 (종전 미호출)
+            _adopt_orphans(owned, started, p.pid, pg)   # 217dfdfd: 정상 종료에서도 부모가 먼저 끝난 손자 보충 (종전 미호출)
             _reap_owned(owned)
     return subprocess.CompletedProcess(argv, p.returncode, out, err)
 
@@ -238,10 +244,13 @@ def _watch_descendants(pid: int, owned: Dict[int, Any], stop: threading.Event) -
         stop.wait(0.2)
 
 
-def _adopt_orphans(owned: Dict[int, Any], since: float, root_pid: Optional[int] = None) -> Dict[str, int]:
+def _adopt_orphans(owned: Dict[int, Any], since: float, root_pid: Optional[int] = None,
+                   own_pgid: Optional[int] = None) -> Dict[str, int]:
     """관측 전에 부모가 끝난 손자 보충 (R375 02e1 판정 반례 실측: 직계 자식이 0.2초 관측 주기보다 빨리 손자를 띄우고 끝나
     손자를 못 찾음). Windows 는 고아의 ppid 가 죽은 부모 pid 로 남는다 → 관측된 부모의 자식 중 «그 부모보다 늦게 생긴»
-    프로세스만 소유로 추가. POSIX 는 고아가 init 으로 옮겨 가 이 방법으로 찾지 않는다 (미측정 · 기존 트리 종료만).
+    프로세스만 소유로 추가. POSIX 는 고아가 init 으로 옮겨 가 ppid 로는 못 찾는다 → own_pgid(run_tree 가 직계 자식을
+    새 세션으로 띄운 그 프로세스 그룹 ID)가 주어졌을 때만 «그 그룹 소속 + 이 실행 시작 뒤 생성» 프로세스를 소유로 추가
+    (T11 12-17 · 그룹은 구성원이 하나라도 살아 있는 동안 유지 · own_pgid 없음 = 종전대로 찾지 않음).
 
     R375 02e1 재판정(217dfdfd) 보완:
     ① owned 가 비어도(직계 자식이 관측 전에 끝남) root_pid(직계 자식)와 실행 시작 시각으로 시작 — 종전엔 즉시 반환
@@ -249,7 +258,31 @@ def _adopt_orphans(owned: Dict[int, Any], since: float, root_pid: Optional[int] 
        이면 그 새 프로세스 생성 뒤 생긴 자식은 새 주인의 자식일 수 있어 입양하지 않음(UNKNOWN 으로 셈) · 종전 ppid 숫자+since-1 만으로 추정
     → {"adopted": n, "unknown": n} (관측 불가는 UNKNOWN · 지어내지 않음)."""
     out = {"adopted": 0, "unknown": 0}
-    if os.name != "nt" or (not owned and not root_pid):
+    if os.name != "nt":
+        if not own_pgid:
+            return out
+        import psutil
+        try:
+            cands = list(psutil.process_iter(["pid", "create_time"]))
+        except psutil.Error:
+            out["unknown"] = -1
+            return out
+        for pr in cands:
+            pid, ct = pr.info["pid"], pr.info["create_time"]
+            if pid in owned or ct is None:
+                continue
+            try:
+                if os.getpgid(pid) != own_pgid:
+                    continue
+            except OSError:                                 # 그 사이 종료·조회 불가 = 대상 아님
+                continue
+            if ct < since - 1.0:
+                out["unknown"] += 1                         # 그룹 ID 가 같아도 이 실행보다 먼저 생김 = 남의 프로세스일 수 있음 → 입양 X
+                continue
+            owned[pid] = pr
+            out["adopted"] += 1
+        return out
+    if not owned and not root_pid:
         return out
     import psutil
     try:

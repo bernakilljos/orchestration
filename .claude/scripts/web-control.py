@@ -134,7 +134,36 @@ def _gate() -> dict:
             "last_kind": _gate_kind(last),
             "last_tree": str(last.get("tree", ""))[:12],
             "last_reason": _short(last.get("reason", "")),
-            "last_at": last.get("tested_at") or last.get("at")}
+            "last_at": last.get("tested_at") or last.get("at"),
+            "runs": _gate_runs({r["tree"] for r in running})}
+
+
+def _gate_runs(running: set, limit: int = 3) -> list[dict] | None:
+    """d65df684 (12-17) 재시작·중단 구분: 격리 게이트가 실제로 시작할 때 남기는 기록(logs/gate-reuse.log «run»)과 트리별 결과 파일 대조.
+    같은 트리 시작이 2번 이상 = 재시작 · 결과 없고 실행 중 아님 = 중단. 기록 파일 없음 = None (미관측)."""
+    try:
+        with open(ROOT / ".claude" / "logs" / "gate-reuse.log", "rb") as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - 65536))                       # 끝부분만 (bounded)
+            lines = f.read().decode("utf-8", "replace").splitlines()
+    except OSError:
+        return None
+    seen: dict[str, dict] = {}
+    for ln in lines:
+        try:
+            d = json.loads(ln)
+        except ValueError:
+            continue
+        if isinstance(d, dict) and d.get("event") == "run" and d.get("tree"):
+            t = str(d["tree"])[:12]
+            n = seen.pop(t, {}).get("starts", 0)                   # 마지막 시작 순서로 다시 넣음
+            seen[t] = {"tree": t, "starts": n + 1, "at": d.get("at")}
+    out = list(seen.values())[-limit:][::-1]
+    for r in out:
+        f = STATE / f"regression-gate.{r['tree']}.json"
+        r["state"] = ("실행 중" if r["tree"] in running else _gate_kind(_read_json(f, {}) or {}) if f.exists() else "중단(결과 없음)")
+        r["restarted"] = r["starts"] > 1
+    return out
 
 
 _TIMEOUT_RX = __import__("re").compile(r"시간\s*초과|TimeoutExpired|rc=-1")
@@ -143,7 +172,7 @@ _RESOURCE_RX = __import__("re").compile(r"메모리\s*보류|자원|admission|�
 
 def _gate_kind(last: dict) -> str:
     """2026-12-15 R375 d65df684 «상태 구분 표시»: 기록된 결과(status·reason)만으로 정상·timeout·자원부족·실패·보류 구분 —
-    새로 수집하지 않음 · 재시작은 결과 기록에 구분 근거가 없어 표시하지 않음 (미관측) · 결과 없음 = UNKNOWN."""
+    새로 수집하지 않음 · 재시작은 실행 시작 기록으로 _gate_runs 가 구분 · 결과 없음 = UNKNOWN."""
     st, why = str(last.get("status") or ""), str(last.get("reason") or "")
     if not st:
         return UNK
@@ -496,7 +525,7 @@ async function tick(){if(document.hidden)return;
   +'<dl class="kv" style="margin-top:10px"><dt>상태</dt><dd>'+esc(q?q.status:'-')+'</dd><dt>검증</dt><dd>'+esc(q&&q.verification||'기록 없음')+'</dd><dt>열린 요청</dt><dd>'+s.ledger_open+'건 (원장 전체)</dd></dl>';
  const a=s.agents,g=s.gate;$('agsub').textContent=a.known?('실행 '+a.running.length):'기록 없음';
  $('ag').innerHTML='<div class="sub" style="margin-bottom:4px">실행 중 Agent</div>'+(a.running.length?'<ul>'+a.running.map(x=>'<li>◐ '+esc(x.desc)+' <span class="sub">'+iso(x.since)+'~</span></li>').join('')+'</ul>':'<div class="sub">없음</div>')
-  +'<div class="sub" style="margin:10px 0 4px">회귀 게이트</div><dl class="kv"><dt>실행 중</dt><dd>'+(g.running.length?g.running.map(x=>esc(x.tree)).join(', '):'없음')+'</dd><dt>최근 결과</dt><dd>'+esc(g.last_tree)+' '+esc(g.last_status)+' · '+esc(g.last_kind)+'</dd>'+((g.stopped||[]).length?'<dt>중단(결과 없음)</dt><dd>'+g.stopped.map(x=>esc(x.tree)).join(', ')+'</dd>':'')+'<dt>재시작 구분</dt><dd>미관측 (결과 기록에 근거 없음)</dd>'+(g.last_reason?'<dt>사유</dt><dd>'+esc(g.last_reason)+'</dd>':'')+'</dl>'
+  +'<div class="sub" style="margin:10px 0 4px">회귀 게이트</div><dl class="kv"><dt>실행 중</dt><dd>'+(g.running.length?g.running.map(x=>esc(x.tree)).join(', '):'없음')+'</dd><dt>최근 결과</dt><dd>'+esc(g.last_tree)+' '+esc(g.last_status)+' · '+esc(g.last_kind)+'</dd>'+((g.stopped||[]).length?'<dt>중단(결과 없음)</dt><dd>'+g.stopped.map(x=>esc(x.tree)).join(', ')+'</dd>':'')+'<dt>최근 실행</dt><dd>'+(g.runs==null?'미관측 (실행 기록 없음)':g.runs.length?g.runs.map(x=>esc(x.tree)+' '+esc(x.state)+(x.restarted?' · 재시작 '+esc(x.starts-1)+'회':'')).join('<br>'):'없음')+'</dd>'+(g.last_reason?'<dt>사유</dt><dd>'+esc(g.last_reason)+'</dd>':'')+'</dl>'
   +(a.recent.length?'<div class="sub" style="margin:10px 0 4px">최근 끝난 Agent</div><ul>'+a.recent.slice(0,3).map(x=>'<li>● '+esc(x.desc)+' <span class="sub">'+(x.sec!=null?x.sec+'초':'')+'</span></li>').join('')+'</ul>':'');
  const rs=s.resources;$('rsub').textContent=rs.age_s!=null?((rs.stale?'STALE · ':'')+rs.age_s+'초 전 측정'):'미측정';
  $('res').innerHTML='<dt>하드웨어</dt><dd>'+esc(rs.hw)+'</dd><dt>Commit</dt><dd>'+esc(rs.commit)+'</dd><dt>Local LLM</dt><dd>'+esc(rs.llm)+'</dd>'

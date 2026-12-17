@@ -343,6 +343,8 @@ def pending(root: Path, sid: str) -> dict:
         verified = dict(e.get("verified") or {})
         left = []
         for test in e.get("tests") or []:
+            if Path(test).name in _ignored((root / test).parent):   # 수집 제외 파일 — 이 규칙 전에 저장된 목록에도 적용
+                continue
             if verified.get(test):
                 continue
             candidates = [r for r in nodeid_runs

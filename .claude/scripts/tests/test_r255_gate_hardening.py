@@ -153,9 +153,52 @@ def test_gate_pytest_exit5_is_not_pass(tmp_path, monkeypatch):
     subprocess.run([g, "add", "src.py"], cwd=d, check=True)
     monkeypatch.setattr(iv, "impact_selection",
                         lambda cwd, staged: {"full": False, "why": "", "tests": ["tests/test_x.py"]})
-    monkeypatch.setattr(iv, "_pytest_failures", lambda cwd, tests, timeout: (set(), "no tests ran in 0.01s", 5))
+    monkeypatch.setattr(iv, "_pytest_failures", lambda cwd, tests, timeout, **kwargs: (set(), "no tests ran in 0.01s", 5))
     res = iv.regression_gate(d, timeout=60)
     assert res["status"] == "blocked" and "수집되지 않음" in res["reason"]
+
+
+def test_gate_uses_one_deadline_for_primary_baseline_rerun_and_perf(tmp_path, monkeypatch):
+    d, g = _repo(tmp_path)
+    (d / "tests").mkdir()
+    (d / "tests" / "test_x.py").write_text("def test_x(): pass\n", encoding="utf-8")
+    subprocess.run([g, "add", "tests/test_x.py"], cwd=d, check=True)
+    subprocess.run([g, "commit", "-qm", "test"], cwd=d, check=True)
+    (d / "src.py").write_text("x = 1\n", encoding="utf-8")
+    subprocess.run([g, "add", "src.py"], cwd=d, check=True)
+    monkeypatch.setattr(iv, "impact_selection",
+                        lambda cwd, staged: {"full": False, "why": "", "tests": ["tests/test_x.py"]})
+    deadlines = []
+
+    def fake_failures(cwd, tests, timeout, nopyc=False, deadline=None):
+        deadlines.append(deadline)
+        return {"tests/test_x.py::test_x"}, "1 failed", 1
+
+    def fake_perf(cwd, staged, deadline=None):
+        deadlines.append(deadline)
+        return {"status": "none", "items": []}
+
+    monkeypatch.setattr(iv, "_pytest_failures", fake_failures)
+    monkeypatch.setattr(iv, "perf_gate", fake_perf)
+    res = iv.regression_gate(d, timeout=60)
+    assert res["status"] == "preexisting"
+    assert len(deadlines) == 4 and all(d is not None for d in deadlines)
+    assert len(set(deadlines)) == 1
+
+
+def test_perf_deadline_expiry_during_retry_is_unmeasured(tmp_path, monkeypatch):
+    deadline = time.monotonic() + 0.01
+
+    def delayed(cwd, item, deadline=None):
+        time.sleep(0.02)
+        return 700.0
+
+    monkeypatch.setattr(iv, "_perf_measure", delayed)
+    d = _perf_repo(tmp_path, [{"name": "slow", "cmd": _PY + ["pass"], "budget_ms": 600}],
+                   baseline={"slow": {"ms": 100}})
+    result = iv.perf_gate(d, ["x"], deadline=deadline)
+    assert result["status"] == "perf_unmeasured"
+    assert result["items"][0]["verdict"] == "unmeasured"
 
 
 def test_failed_line_with_spaces_in_param_id_is_parsed():
@@ -186,7 +229,10 @@ _PY = [sys.executable, "-c"]
 
 def test_perf_gate_skips_items_not_triggered(tmp_path):
     d = _perf_repo(tmp_path, [{"name": "느린것", "cmd": _PY + ["import time;time.sleep(0.3)"], "triggers": ["src/*"], "budget_ms": 1}])
-    assert iv.perf_gate(d, ["docs/a.md"])["status"] == "not_triggered"
+    result = iv.perf_gate(d, ["docs/a.md"])
+    assert result["status"] == "not_triggered"
+    assert result["execution"]["state"] == "unmeasured"
+    assert result["execution"]["started_at"] and result["execution"]["finished_at"]
 
 
 def test_perf_gate_blocks_over_budget_and_passes_under(tmp_path):
@@ -196,7 +242,9 @@ def test_perf_gate_blocks_over_budget_and_passes_under(tmp_path):
     assert r["status"] == "perf_regression" and "상한" in r["items"][0]["reason"]
     assert not (d / ".claude" / "state" / "perf-baseline.json").exists()      # 실패는 기준선으로 남기지 않음
     d2 = _perf_repo(tmp_path / "b", [{"name": "빠른것", "cmd": _PY + ["pass"], "budget_ms": 5000, "runs": 3}])
-    assert iv.perf_gate(d2, ["any"])["status"] == "pass"
+    passed = iv.perf_gate(d2, ["any"])
+    assert passed["status"] == "pass"
+    assert passed["execution"]["state"] == "completed"
     assert json.loads((d2 / ".claude" / "state" / "perf-baseline.json").read_text(encoding="utf-8"))["빠른것"]["ms"] > 0
 
 

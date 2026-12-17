@@ -724,7 +724,7 @@
     ".ai-collab/requests/R354.md": "ebe0383ff95063df29d6d936dc1825f71e17d656",
     ".ai-collab/reviews/R354.md": "a9d3eb202d2a3ae987ee97350da536bbd31675a2",
     ".ai-collab/requests/R375.md": "e7a7950cf47f6891267580489462382034da64c5",
-    ".ai-collab/reviews/R375.md": "02c67a965536fd35bcb81ddbb1d15ae51c0b8427",
+    ".ai-collab/reviews/R375.md": "90f26c7fabc1a5a087546badca68d6cbb355187a",
     ".ai-collab/requests/R369.md": "55db4644307af3e59a1d7c19f20792155db4c746",
     ".ai-collab/requests/R371.md": "cf6c4f46e214a966017941d88699c12ff01c1f06",
     ".ai-collab/requests/R366.md": "fe6c1303780d6f02ca226f78411025aa10ea91f3",
@@ -735,7 +735,7 @@
     ".ai-collab/reviews/R371.md": "1c8541f8fe3a2f958b54d1c1f7b8cde1902a00b4",
     ".ai-collab/reviews/R369.md": "c3fc0440f9f804d18e0a30f34098c14a1d2c3dbf"
   },
-  "last_poll_hit": "2026-12-15T10:11:31+00:00",
+  "last_poll_hit": "2026-12-17T02:06:32+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -811,114 +811,114 @@
     },
     ".ai-collab/requests/R791.md": {
       "blob": "256afc7bdae875f1ffc2e667fd8b64f0530b50e2",
-      "at": "2026-12-15T10:03:50+00:00",
-      "n": 11,
+      "at": "2026-12-17T00:56:29+00:00",
+      "n": 12,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "80685a70fd0a65fe176ed15c7b9be06b2f366b9a",
+      "wh": "6d0d025b9b2eeeb7d461215d191abfa2ae5ccc5e",
       "sid": "2870c0a4a25c"
     },
     ".ai-collab/requests/R792.md": {
       "blob": "cf3b823f530a55901642376a785e15fd886ab449",
-      "at": "2026-12-15T10:03:50+00:00",
-      "n": 11,
+      "at": "2026-12-17T00:56:29+00:00",
+      "n": 12,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "80685a70fd0a65fe176ed15c7b9be06b2f366b9a",
+      "wh": "6d0d025b9b2eeeb7d461215d191abfa2ae5ccc5e",
       "sid": "2870c0a4a25c"
     },
     ".ai-collab/requests/R793.md": {
       "blob": "0ecce0aaa139d7b339e5fc64ddd14a663eb08f1c",
-      "at": "2026-12-15T10:03:50+00:00",
-      "n": 11,
+      "at": "2026-12-17T00:56:29+00:00",
+      "n": 12,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "80685a70fd0a65fe176ed15c7b9be06b2f366b9a",
+      "wh": "6d0d025b9b2eeeb7d461215d191abfa2ae5ccc5e",
       "sid": "2870c0a4a25c"
     },
     ".ai-collab/requests/R794.md": {
       "blob": "f73cbeab4c4b832c4445600daf9fe80b3e3bade9",
-      "at": "2026-12-15T10:03:50+00:00",
-      "n": 11,
+      "at": "2026-12-17T00:56:29+00:00",
+      "n": 12,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "80685a70fd0a65fe176ed15c7b9be06b2f366b9a",
+      "wh": "6d0d025b9b2eeeb7d461215d191abfa2ae5ccc5e",
       "sid": "2870c0a4a25c"
     },
     ".ai-collab/requests/R795.md": {
       "blob": "9b747351d1c4a9d817d0a349876ea144fb6b3334",
-      "at": "2026-12-15T10:03:50+00:00",
-      "n": 11,
+      "at": "2026-12-17T00:56:29+00:00",
+      "n": 12,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "80685a70fd0a65fe176ed15c7b9be06b2f366b9a",
+      "wh": "6d0d025b9b2eeeb7d461215d191abfa2ae5ccc5e",
       "sid": "2870c0a4a25c"
     },
     ".ai-collab/requests/R796.md": {
       "blob": "9f458bf06b308fc87a71969f7593dc9bdea4e420",
-      "at": "2026-12-15T10:03:50+00:00",
-      "n": 11,
+      "at": "2026-12-17T00:56:29+00:00",
+      "n": 12,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "80685a70fd0a65fe176ed15c7b9be06b2f366b9a",
+      "wh": "6d0d025b9b2eeeb7d461215d191abfa2ae5ccc5e",
       "sid": "2870c0a4a25c"
     },
     ".ai-collab/requests/R797.md": {
       "blob": "1819ec966ad14cdef03ec287726e03c37e1a6634",
-      "at": "2026-12-15T10:03:50+00:00",
-      "n": 11,
+      "at": "2026-12-17T00:56:29+00:00",
+      "n": 12,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "80685a70fd0a65fe176ed15c7b9be06b2f366b9a",
+      "wh": "6d0d025b9b2eeeb7d461215d191abfa2ae5ccc5e",
       "sid": "2870c0a4a25c"
     },
     ".ai-collab/requests/R798.md": {
       "blob": "79c7a9845280ce0dd36ea0d7ec9147cd158d5ef3",
-      "at": "2026-12-15T10:03:50+00:00",
-      "n": 11,
+      "at": "2026-12-17T00:56:29+00:00",
+      "n": 12,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "80685a70fd0a65fe176ed15c7b9be06b2f366b9a",
+      "wh": "6d0d025b9b2eeeb7d461215d191abfa2ae5ccc5e",
       "sid": "2870c0a4a25c"
     },
     ".ai-collab/requests/R799.md": {
       "blob": "774dcd82c08fe28927e05988e7ea5827113b78ca",
-      "at": "2026-12-15T10:03:50+00:00",
-      "n": 11,
+      "at": "2026-12-17T00:56:29+00:00",
+      "n": 12,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "80685a70fd0a65fe176ed15c7b9be06b2f366b9a",
+      "wh": "6d0d025b9b2eeeb7d461215d191abfa2ae5ccc5e",
       "sid": "2870c0a4a25c"
     },
     ".ai-collab/requests/R800.md": {
       "blob": "c8761b5a2293267885426c70bc8ce86561b7e0f8",
-      "at": "2026-12-15T10:03:50+00:00",
-      "n": 11,
+      "at": "2026-12-17T00:56:29+00:00",
+      "n": 12,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "80685a70fd0a65fe176ed15c7b9be06b2f366b9a",
+      "wh": "6d0d025b9b2eeeb7d461215d191abfa2ae5ccc5e",
       "sid": "2870c0a4a25c"
     },
     ".ai-collab/requests/R801.md": {
       "blob": "0be05fb6da5a7ec84302717a41065de0d26730cc",
-      "at": "2026-12-15T10:03:50+00:00",
-      "n": 11,
+      "at": "2026-12-17T00:56:29+00:00",
+      "n": 12,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "80685a70fd0a65fe176ed15c7b9be06b2f366b9a",
+      "wh": "6d0d025b9b2eeeb7d461215d191abfa2ae5ccc5e",
       "sid": "2870c0a4a25c"
     },
     ".ai-collab/requests/R802.md": {
       "blob": "78cc21f37b3b9c4c4fa5c2c09cc8480626bcb107",
-      "at": "2026-12-15T10:03:50+00:00",
-      "n": 11,
+      "at": "2026-12-17T00:56:29+00:00",
+      "n": 12,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "80685a70fd0a65fe176ed15c7b9be06b2f366b9a",
+      "wh": "6d0d025b9b2eeeb7d461215d191abfa2ae5ccc5e",
       "sid": "2870c0a4a25c"
     },
     ".ai-collab/requests/R803.md": {
       "blob": "4ad9c52e5e873e53dc9abd8cffa297d0157c9996",
-      "at": "2026-12-15T10:03:50+00:00",
-      "n": 11,
+      "at": "2026-12-17T00:56:29+00:00",
+      "n": 12,
       "first": "2026-12-13T15:19:52+00:00",
-      "wh": "80685a70fd0a65fe176ed15c7b9be06b2f366b9a",
+      "wh": "6d0d025b9b2eeeb7d461215d191abfa2ae5ccc5e",
       "sid": "2870c0a4a25c"
     },
     ".ai-collab/reviews/R375.md": {
-      "blob": "6352c989be3916fddd9b6d963b1c3679acac1c98",
-      "at": "2026-12-15T10:11:31+00:00",
+      "blob": "ce80e47bd37a9a6af4d0741b0e1abadda03978d7",
+      "at": "2026-12-17T02:06:32+00:00",
       "n": 0,
-      "first": "2026-12-15T10:11:31+00:00",
-      "wh": "80685a70fd0a65fe176ed15c7b9be06b2f366b9a",
+      "first": "2026-12-17T02:06:32+00:00",
+      "wh": "6d0d025b9b2eeeb7d461215d191abfa2ae5ccc5e",
       "sid": "2870c0a4a25c"
     }
   },
@@ -4148,8 +4148,8 @@
       },
       "상태시험매핑_상태줄웹표시증거": {
         "state": "pending",
-        "evidence": "12-15 evidence/R375/d65d_state_test_display_map_20261215.md: 원문 상태 6+전파차단 ↔ 기존 시험 11개 매핑·재실행 11 passed · 다중PC=단일PC external · 잔여 = 상태줄 timeout·취소·재시작·자원부족 구분 표시 없음 + 웹 표시 미구현(1489·3fec 공통)",
-        "at": "2026-12-14T22:43:53+00:00"
+        "evidence": "판정 요청 · 12-17 웹 관제에 재시작·중단 구분 추가(web-control._gate_runs) → 정상·실패·timeout·자원부족·중단·재시작 모두 웹 표시 · 시험 22 passed · 상태줄은 사용자 동결(83b7fe5a)이라 변경 없음 — 웹 표시로 충족되는지 판정 · 다중PC 는 단일 PC 범위",
+        "at": "2026-12-17T00:53:02+00:00"
       }
     },
     "5b3bc151e503fb60": {
@@ -4246,8 +4246,8 @@
       },
       "환경의존성원장_전수": {
         "state": "pending",
-        "evidence": "진행분 · 병합 7eab048f·게이트 779fa5c3 3090/3090 실패 0 · 578지점 재분류: 호출 증명 193·미증명 385(전파 그래프 214·참조 162·없음 9) · 시험 없음 237 (a3137f0e_env_ledger_20261217.md) · 전수 완료 주장 아님",
-        "at": "2026-12-17T00:15:53+00:00"
+        "evidence": "판정 요청 · 12-17 구문 분석으로 미증명 385→179: 진입점에서 이어지는 실행 경로 206지점 확인(a3137f0e_static_reach_20261217.md·.json 파일별 경로) · 남은 179 = 사람이 직접 실행·예약 작업·대체된 훅 61파일 목록 · 한계: 파일 단위 정적 경로 · 시험 없음 237 그대로",
+        "at": "2026-12-17T01:02:03+00:00"
       }
     },
     "52603ca445b6b8d1": {
@@ -4333,8 +4333,8 @@
       },
       "전체E2E_중첩분리읽기전용동시세션행렬": {
         "state": "pending",
-        "evidence": "진행분 · 병합 7eab048f·게이트 779fa5c3 3090/3090 실패 0 · 4환경×소비자 7 + 탐지 28/28 (a56dc4a2_vcs_consumer_matrix_20261217.md) · kit 전파 포함 전체 E2E 는 전파 단계 FileNotFoundError 로 미실행 — 원인 확인 남음",
-        "at": "2026-12-17T00:15:54+00:00"
+        "evidence": "판정 요청 예정(push 뒤) · 전체 E2E git/svn/both 18/18 · none 16+해당없음 2 · 중첩·분리·읽기 전용·동시 4세션 통과 · 긴 경로 261자 실패는 원인 표시와 되돌림 1706/1706 · a56dc4a2_vcs_consumer_matrix_20261217.md",
+        "at": "2026-12-17T01:48:08+00:00"
       },
       "네트워크시험": {
         "state": "external_blocked",
@@ -4550,23 +4550,23 @@
     "df8554c9d8a7131f": {
       "manifest동적발견": {
         "state": "pending",
-        "evidence": "2335 부분 인정 · 다중 스택·실제 소비/오류 처리·강제 종료 중간 쓰기·외부 변경 경합 검증 잔여",
-        "at": "2026-12-14T15:19:34+00:00"
+        "evidence": "보완 구현 · 시험 27 passed · evidence/R375/df8554c9_discovery_policy_20261217.md (작업본 · 게이트·push 뒤 판정 대상) · 하위 폴더 모노레포 미탐지·실제 대상 적용은 남음",
+        "at": "2026-12-17T01:48:05+00:00"
       },
       "공통정책override분리": {
         "state": "pending",
-        "evidence": "2335 부분 인정 · 다중 스택·실제 소비/오류 처리·강제 종료 중간 쓰기·외부 변경 경합 검증 잔여",
-        "at": "2026-12-14T15:19:35+00:00"
+        "evidence": "보완 구현 · 시험 27 passed · evidence/R375/df8554c9_discovery_policy_20261217.md (작업본 · 게이트·push 뒤 판정 대상) · 하위 폴더 모노레포 미탐지·실제 대상 적용은 남음",
+        "at": "2026-12-17T01:48:06+00:00"
       },
       "dryrun_diff호환성": {
         "state": "pending",
-        "evidence": "2335 부분 인정 · 다중 스택·실제 소비/오류 처리·강제 종료 중간 쓰기·외부 변경 경합 검증 잔여",
-        "at": "2026-12-14T15:19:36+00:00"
+        "evidence": "보완 구현 · 시험 27 passed · evidence/R375/df8554c9_discovery_policy_20261217.md (작업본 · 게이트·push 뒤 판정 대상) · 하위 폴더 모노레포 미탐지·실제 대상 적용은 남음",
+        "at": "2026-12-17T01:48:07+00:00"
       },
       "격리fixture실패롤백": {
         "state": "pending",
-        "evidence": "2335 부분 인정 · 다중 스택·실제 소비/오류 처리·강제 종료 중간 쓰기·외부 변경 경합 검증 잔여",
-        "at": "2026-12-14T15:19:36+00:00"
+        "evidence": "보완 구현 · 시험 27 passed · evidence/R375/df8554c9_discovery_policy_20261217.md (작업본 · 게이트·push 뒤 판정 대상) · 하위 폴더 모노레포 미탐지·실제 대상 적용은 남음",
+        "at": "2026-12-17T01:48:07+00:00"
       }
     },
     "7d59cb7bc38b715b": {
@@ -4589,38 +4589,38 @@
     "1521b7a741c51805": {
       "동시세션AB종료초기화": {
         "state": "pending",
-        "evidence": "2331: 최신 실행 결과 연결·A/B 동시 존재 반례·필수 Hook 예외·Windows 흐름 잔여",
-        "at": "2026-12-14T15:19:39+00:00"
+        "evidence": "판정 요청 · evidence/R375/closure_index_20261217.md §3 · 기존 시험이 게이트 779fa5c3 에서 실행·통과 · 실제 화면 흐름 대조와 전후 자원 실측은 남음",
+        "at": "2026-12-17T01:48:01+00:00"
       },
       "6시간활성작업": {
         "state": "pending",
-        "evidence": "2331: 최신 실행 결과 연결·A/B 동시 존재 반례·필수 Hook 예외·Windows 흐름 잔여",
-        "at": "2026-12-14T15:19:40+00:00"
+        "evidence": "판정 요청 · evidence/R375/closure_index_20261217.md §3 · 기존 시험이 게이트 779fa5c3 에서 실행·통과 · 실제 화면 흐름 대조와 전후 자원 실측은 남음",
+        "at": "2026-12-17T01:48:02+00:00"
       },
       "반복해제": {
         "state": "pending",
-        "evidence": "2331: 최신 실행 결과 연결·A/B 동시 존재 반례·필수 Hook 예외·Windows 흐름 잔여",
-        "at": "2026-12-14T15:19:40+00:00"
+        "evidence": "판정 요청 · evidence/R375/closure_index_20261217.md §3 · 기존 시험이 게이트 779fa5c3 에서 실행·통과 · 실제 화면 흐름 대조와 전후 자원 실측은 남음",
+        "at": "2026-12-17T01:48:02+00:00"
       },
       "알림누락": {
         "state": "pending",
-        "evidence": "2331: 최신 실행 결과 연결·A/B 동시 존재 반례·필수 Hook 예외·Windows 흐름 잔여",
-        "at": "2026-12-14T15:19:41+00:00"
+        "evidence": "판정 요청 · evidence/R375/closure_index_20261217.md §3 · 기존 시험이 게이트 779fa5c3 에서 실행·통과 · 실제 화면 흐름 대조와 전후 자원 실측은 남음",
+        "at": "2026-12-17T01:48:03+00:00"
       },
       "필수Hook예외": {
         "state": "pending",
-        "evidence": "2331: 최신 실행 결과 연결·A/B 동시 존재 반례·필수 Hook 예외·Windows 흐름 잔여",
-        "at": "2026-12-14T15:19:42+00:00"
+        "evidence": "판정 요청 · evidence/R375/closure_index_20261217.md §3 · 기존 시험이 게이트 779fa5c3 에서 실행·통과 · 실제 화면 흐름 대조와 전후 자원 실측은 남음",
+        "at": "2026-12-17T01:48:04+00:00"
       },
       "손상원장": {
         "state": "pending",
-        "evidence": "2331: 최신 실행 결과 연결·A/B 동시 존재 반례·필수 Hook 예외·Windows 흐름 잔여",
-        "at": "2026-12-14T15:19:43+00:00"
+        "evidence": "판정 요청 · evidence/R375/closure_index_20261217.md §3 · 기존 시험이 게이트 779fa5c3 에서 실행·통과 · 실제 화면 흐름 대조와 전후 자원 실측은 남음",
+        "at": "2026-12-17T01:48:04+00:00"
       },
       "사용자중단승인대기": {
         "state": "pending",
-        "evidence": "2331: 최신 실행 결과 연결·A/B 동시 존재 반례·필수 Hook 예외·Windows 흐름 잔여",
-        "at": "2026-12-14T15:19:44+00:00"
+        "evidence": "판정 요청 · evidence/R375/closure_index_20261217.md §3 · 기존 시험이 게이트 779fa5c3 에서 실행·통과 · 실제 화면 흐름 대조와 전후 자원 실측은 남음",
+        "at": "2026-12-17T01:48:05+00:00"
       }
     },
     "a60ef0ea20090044": {
@@ -6613,8 +6613,8 @@
   },
   "acked": {
     ".ai-collab/reviews/R375.md": {
-      "blob": "02c67a965536fd35bcb81ddbb1d15ae51c0b8427",
-      "at": "2026-12-15T06:26:25+00:00"
+      "blob": "90f26c7fabc1a5a087546badca68d6cbb355187a",
+      "at": "2026-12-17T01:57:47+00:00"
     }
   }
 }

@@ -35,3 +35,10 @@ PASSED .claude\scripts\tests\test_r375_parallel_propagation_20261214.py::test_ol
 PASSED .claude\scripts\tests\test_r375_parallel_propagation_20261214.py::test_resource_shortage_shrinks_then_recovers
 ============================= 11 passed in 53.12s =============================
 ```
+
+## 추가 (2026-12-17): 웹 표시 잔여 구현
+- 위 표의 «웹 표시: 미구현» 은 12-15 이후 구현됨: 정상·실패·timeout·자원부족·중단 = `web-control._gate`·`_gate_kind` (시험 `test_d65d_gate_kind_and_stopped_marker`).
+- 이번에 채운 것: **재시작·중단 구분** — 격리 게이트의 실제 시작 기록(`logs/gate-reuse.log` `run`)과 트리별 결과 파일을 대조(`_gate_runs`). 최근 3회를 «트리 · 상태 · 재시작 n회» 로 표시하고, 기록이 없으면 «미관측».
+- 실제 확인: `web-control.py snapshot` → 779fa5c3 정상 · 2f515fbe 정상 · 36b451a4 실패(신규 회귀). 시험 `test_d65d_restart_and_interrupted_runs_are_distinguished` · 파일 전체 22 passed · 화면 스크립트 `node --check` 통과.
+- 상태줄 구분 표시: 사용자 결정(83b7fe5a «상태줄 동결 유지»)으로 변경하지 않음 — 웹 표시로 대신할 수 있는지 범위 판정 요청.
+- 다중 PC: 단일 PC 범위(external_blocked).

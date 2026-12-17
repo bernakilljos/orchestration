@@ -234,6 +234,87 @@ def scenario(e: Env):
         e.row("핵심 규칙을 고치면 «위반» 표시", "위반" in out, " ".join(out.split())[-160:], s)
 
 
+def layout_scenario(e: Env):
+    """a56dc4a2 «중첩·분리·읽기 전용·동시 세션» — 같은 대상에서 실제 훅·공통 함수로 확인."""
+    import stat
+    S = e.root / ".claude" / "scripts"
+
+    def changed(root: Path):
+        rc, out, s = e.run([*PY, "-c", "import sys,json;sys.path.insert(0,%r);import vcs_capability as v;r=v.changes(%r);"
+                            "print(json.dumps([r['kind'],r['known'],r['files']],ensure_ascii=False))" % (str(S / "lib"), str(root))])
+        try:
+            return json.loads(out.strip().splitlines()[-1]), s
+        except (ValueError, IndexError):
+            return ["error", False, [out[-200:]]], s
+
+    for label, root in (("중첩", e.root / "inner repo"), ("분리", e.base / "other repo")):
+        root.mkdir()
+        _must(["git", "init", "-q"], root)
+        for k, v in (("user.email", "t@t"), ("user.name", "t"), ("core.autocrlf", "false")):
+            _must(["git", "config", k, v], root)
+        (root / "lib.py").write_text("x = 1\n", encoding="utf-8")
+        _must(["git", "add", "lib.py"], root)
+        _must(["git", "commit", "-q", "-m", "base"], root)
+        (root / "lib.py").write_text("x = 2\n", encoding="utf-8")
+        got, s = changed(root)
+        e.row("%s 저장소: 그 저장소의 변경만 정확히 보임" % label, "git" in got[0] and got[1] is True and got[2] == ["lib.py"], str(got), s)
+    (e.root / "calc.py").write_text(GOOD + "# 중첩 확인\n", encoding="utf-8")
+    got, s = changed(e.root)
+    e.row("바깥 프로젝트가 안쪽·옆 저장소와 섞이지 않음", got[1] is True and "calc.py" in got[2]
+          and not any(f.endswith("lib.py") for f in got[2]), "%s %s" % (got[0], got[2][:8]), s)
+
+    f = e.root / "calc.py"
+    before = f.read_bytes()
+    os.chmod(f, stat.S_IREAD)
+    try:
+        ti = {"file_path": str(f), "old_string": "a", "new_string": "b"}
+        bad, t = [], 0.0
+        for script, arg, ev, kw in (("tool-dispatch.py", "pre", "PreToolUse", {}),
+                                    ("tool-dispatch.py", "post", "PostToolUse", {"tool_response": {"filePath": str(f)}})):
+            rc, out, s = e.run(e.hook(script, arg), e.event(ev, tool_name="Edit", tool_input=ti, **kw))
+            t += s
+            if rc not in (0, 2) or "Traceback" in out:
+                bad.append("%s rc=%s %s" % (arg, rc, out[-160:]))
+        rc, out, s = e.run([*PY, str(S / "session-snapshot-save.py")])
+        if rc != 0 or "Traceback" in out:
+            bad.append("snapshot rc=%s" % rc)
+        e.row("읽기 전용 파일에서도 훅이 죽지 않고 파일을 바꾸지 않음", not bad and f.read_bytes() == before, " · ".join(bad) or "이상 없음", t + s)
+    finally:
+        os.chmod(f, stat.S_IREAD | stat.S_IWRITE)
+
+    sids = ["envmatrix-par-%d" % i for i in range(4)]
+    t0 = time.perf_counter()
+    ps = []
+    for i, sid in enumerate(sids):
+        for script, args, ev in (("prompt-dispatch.py", [], {"hook_event_name": "UserPromptSubmit",
+                                                            "prompt": "calc.py 에 함수 f%d 를 추가하고 시험까지 실행해줘" % i}),
+                                 ("tool-dispatch.py", ["post"], {"hook_event_name": "PostToolUse", "tool_name": "Edit",
+                                                                 "tool_input": {"file_path": str(f), "old_string": "a", "new_string": "b"},
+                                                                 "tool_response": {"filePath": str(f)}})):
+            p = subprocess.Popen(e.hook(script, *args), cwd=str(e.root), stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.DEVNULL, env={**e.env, "CLAUDE_CODE_SESSION_ID": sid})
+            p.stdin.write(json.dumps({"session_id": sid, "cwd": str(e.root), **ev}, ensure_ascii=False).encode("utf-8"))
+            p.stdin.close()
+            ps.append(p)
+    rcs = []
+    for p in ps:
+        try:
+            rcs.append(p.wait(timeout=240))
+        except subprocess.TimeoutExpired:
+            p.kill()
+            p.wait()
+            rcs.append("timeout")
+    reqs = json.loads((e.root / ".claude/state/request-ledger.json").read_text(encoding="utf-8"))["requests"]
+    mine = [r for r in reqs if r.get("session_id") in sids]
+    with sqlite3.connect(str(e.root / ".claude/state/orca.db")) as c:
+        aud = {r[0] for r in c.execute("SELECT DISTINCT session_id FROM file_audit WHERE session_id LIKE 'envmatrix-par-%'")}
+    ok = all(r in (0, 2) for r in rcs) and {r["session_id"] for r in mine} == set(sids) \
+        and len({r["id"] for r in reqs}) == len(reqs) and aud == set(sids)
+    e.row("동시 세션 4개의 지시·수정 기록이 빠지거나 겹치지 않음", ok,
+          "rc=%s · 지시 %d/4 · 번호 중복 %d · 수정 기록 세션 %d/4" % (rcs, len(mine), len(reqs) - len({r["id"] for r in reqs}), len(aud)),
+          round(time.perf_counter() - t0, 2))
+
+
 def main(argv) -> int:
     base = Path(argv[1]).resolve()
     if base.exists() and any(base.iterdir()):
@@ -251,6 +332,7 @@ def main(argv) -> int:
             make_project(e)
             install_kit(e)
             scenario(e)
+            layout_scenario(e)
         except Exception as ex:  # noqa: BLE001 — 한 환경이 중단돼도 나머지는 실행하고 중단 사실을 남김
             e.row("실행기 중단", False, "%s: %s" % (type(ex).__name__, ex))
         res[k] = e.rows

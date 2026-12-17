@@ -178,16 +178,22 @@ class TestEdgeCases:
 
     def test_surrogate_in_description_handled(self, proj):
         """고립 서로게이트 포함 description도 멱등성 처리."""
-        r1 = _run(proj, "add", "작업\ud800", CLAUDE_CODE_SESSION_ID="s1")
-        # 현재 코드는 encode/decode 로 U+FFFD 로 대체
-        assert r1.returncode == 0
-        r2 = _run(proj, "add", "작업\ud800", CLAUDE_CODE_SESSION_ID="s1")
-        # 같은 대체 문자 → skip
-        assert r2.returncode == 0
+        # T11(12-17) CI 실측: POSIX 는 명령 인자를 바이트(utf-8 surrogateescape)로 넘겨 U+D800 은 «시험 프로세스의»
+        #   subprocess.run 에서 UnicodeEncodeError (원장 코드에 닿기 전). POSIX 에서 인자로 실제 도착 가능한 고립 서로게이트는
+        #   잘못된 바이트가 바뀐 U+DC80~U+DCFF 뿐 → 그 값은 모든 OS 에서, U+D800 은 인자로 넘길 수 있는 Windows 에서 확인.
+        lone = ["\udc80"] + (["\ud800"] if os.name == "nt" else [])
+        for ch in lone:
+            r1 = _run(proj, "add", "작업" + ch, CLAUDE_CODE_SESSION_ID="s1")
+            # 현재 코드는 encode/decode 로 U+FFFD 로 대체
+            assert r1.returncode == 0, r1.stderr
+            r2 = _run(proj, "add", "작업" + ch, CLAUDE_CODE_SESSION_ID="s1")
+            # 같은 대체 문자 → skip
+            assert r2.returncode == 0, r2.stderr
         # 멱등성 키 같음 → skip 또는 중복
         ids = _ids(proj)
         # 렉시스트 이상 2개는 아니어야 함
         assert len(ids) <= 2
+        assert _ledger_json(proj)["requests"]              # 원장이 strict utf-8 로 다시 읽힘 (서로게이트가 파일에 남지 않음)
 
 
 class TestIdempotencyWithStorage:

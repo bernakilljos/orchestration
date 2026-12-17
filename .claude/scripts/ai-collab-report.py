@@ -2300,7 +2300,10 @@ def _approval_signals(rid: str, st: dict) -> list:
         short = sig.pop("_short", None)
         import hashlib
         ident = hashlib.sha1(json.dumps(sig, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
-        intro = _git("log", "--reverse", "--format=%H%x1f%ae", "-S", ((short["body"][-200:] if short is not None else "") or raw.strip()[:200]), ref, "--", rel).split("\n")[0]
+        # 어차피 거부될 블록(중복·사용됨·완료)은 커밋 출처를 찾지 않는다 — git log -S 는 블록마다 이력 전체를 훑어
+        # 매 조회 76~129초 동안 상태 잠금을 쥐었다 (12-17 실측 · 거부 판정은 그대로 · 통과 후보는 종전대로 전부 검사)
+        settled = key_n[key] > 1 or ident in used or key in (st.get("review_items_done") or {})
+        intro = "" if settled else _git("log", "--reverse", "--format=%H%x1f%ae", "-S", ((short["body"][-200:] if short is not None else "") or raw.strip()[:200]), ref, "--", rel).split("\n")[0]
         ih, _, iemail = intro.partition("\x1f")
         if short is not None and ih:
             sig["evidence_sha"] = ev = ih.lower()     # 짧은 줄 = 그 줄을 넣은 원격 커밋 (head 이후 검사는 아래)
@@ -2308,6 +2311,8 @@ def _approval_signals(rid: str, st: dict) -> list:
             why = f"같은 key 승인 블록 {key_n[key]}개 — 중복·상충이라 전부 거부"
         elif ident in used:
             why = "이미 사용된 승인 블록 (재개 뒤 같은 승인 재생 X)"
+        elif settled:
+            why = "이미 완료"
         elif not ih:
             why = "승인 블록을 넣은 원격 커밋을 찾지 못함 (출처 확인 불가)"
         elif not lc_ok:
@@ -2322,8 +2327,6 @@ def _approval_signals(rid: str, st: dict) -> list:
             why = f"verdict 가 approved 아님 ({sig.get('verdict')!r})"
         elif not _active_review_item(st, rid, key):
             why = "이 요청의 활성 검토 항목 키 아님"
-        elif key in (st.get("review_items_done") or {}):
-            why = "이미 완료"
         elif short is not None and short["conflict"]:
             why = "같은 key 짧은 판정 줄이 서로 다름 (승인·수정 요청 상충) — 거부"
         elif short is not None and not (short["title"] and key[:4] in short["title"] and short["body"]):
