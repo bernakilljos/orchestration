@@ -274,18 +274,18 @@
       "items_sig": "94f8ac673544"
     },
     "R375": {
-      "head_commit": "cf92177f047d970e1655a781bd57d5d77a83f4dd",
-      "base_commit": "6f8a34475bb71fdbe4877fcf6e8e04fc6d4c65b6",
-      "range_tip": "cf92177f047d970e1655a781bd57d5d77a83f4dd",
+      "head_commit": "a65511ad6feb894cbf224a433d8a3af95de4bae7",
+      "base_commit": "cf92177f047d970e1655a781bd57d5d77a83f4dd",
+      "range_tip": "a65511ad6feb894cbf224a433d8a3af95de4bae7",
       "status": "PARTIAL",
       "report": "reports/R375.md",
-      "reported_at": "2026-12-17T13:34:03+00:00",
+      "reported_at": "2026-12-17T14:30:41+00:00",
       "reviewed": false,
       "items_sig": "22c65a376014",
-      "report_blob": "0b0b3897fdedfe94c0eeef0e9bbab5eec8dde536",
+      "report_blob": "9ed38ead9759523ae78de4ec921e5d3b491909d7",
       "report_eps": [],
       "answered": {
-        ".ai-collab/reviews/R375.md": "be1731244a8344efaf864841329046ba5c33c015"
+        ".ai-collab/reviews/R375.md": "d6084ecffa2f64f355d614542ac761719be42e44"
       }
     },
     "R369": {
@@ -696,7 +696,7 @@
       "status": "PARTIAL"
     }
   },
-  "last_head": "cf92177f047d970e1655a781bd57d5d77a83f4dd",
+  "last_head": "a65511ad6feb894cbf224a433d8a3af95de4bae7",
   "seen": {
     ".ai-collab/requests/R329.md": "02f50b98f2798e1038348bd6b6b8696a3c7c6f90",
     ".ai-collab/requests/R332.md": "37119dbcac04fc796584685ce8f8186ad5144911",
@@ -720,7 +720,7 @@
     ".ai-collab/requests/R354.md": "ebe0383ff95063df29d6d936dc1825f71e17d656",
     ".ai-collab/reviews/R354.md": "a9d3eb202d2a3ae987ee97350da536bbd31675a2",
     ".ai-collab/requests/R375.md": "ffc6b603b1de0a06c784840cff700cc6419fb3cb",
-    ".ai-collab/reviews/R375.md": "be1731244a8344efaf864841329046ba5c33c015",
+    ".ai-collab/reviews/R375.md": "d6084ecffa2f64f355d614542ac761719be42e44",
     ".ai-collab/requests/R369.md": "55db4644307af3e59a1d7c19f20792155db4c746",
     ".ai-collab/requests/R371.md": "cf6c4f46e214a966017941d88699c12ff01c1f06",
     ".ai-collab/requests/R366.md": "fe6c1303780d6f02ca226f78411025aa10ea91f3",
@@ -731,7 +731,7 @@
     ".ai-collab/reviews/R371.md": "1c8541f8fe3a2f958b54d1c1f7b8cde1902a00b4",
     ".ai-collab/reviews/R369.md": "c3fc0440f9f804d18e0a30f34098c14a1d2c3dbf"
   },
-  "last_poll_hit": "2026-12-17T13:33:23+00:00",
+  "last_poll_hit": "2026-12-17T13:50:05+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -753,7 +753,7 @@
     "R351": "f8000065585ac4d6f6d5e2e8af0c3fa7e5ea5c83",
     "R353": "c839445a89b6943ee02158de3075848c1f6dd940",
     "R354": "be25922efa600c839e07676bd6e40396773dcd7b",
-    "R375": "cf92177f047d970e1655a781bd57d5d77a83f4dd",
+    "R375": "a65511ad6feb894cbf224a433d8a3af95de4bae7",
     "R369": "70c34eca48e5d80384a2434605540655da75f506",
     "R371": "70c34eca48e5d80384a2434605540655da75f506",
     "R366": "fadbd05b5186cc5274de92c867b7f61eae546623",
@@ -2453,6 +2453,31 @@
       "first_at": "2026-12-06T16:18:20+00:00",
       "owner": "claude",
       "legacy": "70d9f00cc518"
+    },
+    "0e13de6ab64feee0": {
+      "rid": "R354",
+      "prio": "N1",
+      "text": "**P1 운영 활성 검증:** IFRS/ICMAI 및 orchestration_v1에서 실제 활성 SessionStart 시점의 실행·stdout/stderr·대상 프로젝트·활성 스크립트 해시를 각각 수집하되, 실제 데이터/설정 변경 없이 기존 승인 범위에서 확인하라. 호출 기록 0건은 미관측으로 남겨라. 필요하면 실제 세션이 열렸을 때만 수집하고 닫힌 세션 자동 실행을 주장하지 말라.",
+      "first_at": "2026-12-17T13:51:10+00:00",
+      "owner": "claude",
+      "legacy": "53a5f2c64645"
+    },
+    "230184567479e46b": {
+      "rid": "R354",
+      "prio": "N2",
+      "text": "**P1 CI 원본 대조:** be25922e의 push Actions Test Matrix 및 Security Scan run/job head_sha·event·conclusion을 원본과 대조해 Windows 필수, Linux 3.11~3.14, Security/Dependency의 success/skipped를 구분하라. 현재 게시 JSON만으로 독립 검증 완료로 표기하지 말라.",
+      "first_at": "2026-12-17T13:51:10+00:00",
+      "owner": "claude",
+      "legacy": "fd3c665ec19e",
+      "needs_independent": true
+    },
+    "f8280f34d83b9b24": {
+      "rid": "R354",
+      "prio": "N3",
+      "text": "**P1/P2 잔여:** R340/R344의 동일 조건 전후 wall-time·CPU/RAM·실제 토큰 비용·품질, R347 HWPX 실물·Office 렌더, 외부 화면 캡처·위험 승인 차단 조건을 기존 원장 큐에서 계속 관리하라. 임의 승인·운영 DB/원장/로그/감사 증거 삭제·20분 PARTIAL 반복 전송·중복 신규 요청 금지.",
+      "first_at": "2026-12-17T13:51:10+00:00",
+      "owner": "claude",
+      "legacy": "352a3f476017"
     }
   },
   "replan_history": [
@@ -6929,6 +6954,18 @@
       "text": "R375@4f1cfd1e128eb2d7 (검토 N4) 최근 24시간 실제 개발/분석/회귀/대기/Hook·협업/보고/중복 작업 시간, 호출 횟수, CPU/RAM/토큰, 완료 건수를 기존 계측에서 확인한다. wall/task 중복 집계 금지, 미측정은 미측정. 병목 개선 "
     },
     {
+      "id": "R354@0e13de6ab64feee0",
+      "text": "R354@0e13de6ab64feee0 (검토 N1) **P1 운영 활성 검증:** IFRS/ICMAI 및 orchestration_v1에서 실제 활성 SessionStart 시점의 실행·stdout/stderr·대상 프로젝트·활성 스크립트 해시를 각각 수집하되, 실제"
+    },
+    {
+      "id": "R354@230184567479e46b",
+      "text": "R354@230184567479e46b (검토 N2) **P1 CI 원본 대조:** be25922e의 push Actions Test Matrix 및 Security Scan run/job head_sha·event·conclusion을 원본과 대조해 Windows 필"
+    },
+    {
+      "id": "R354@f8280f34d83b9b24",
+      "text": "R354@f8280f34d83b9b24 (검토 N3) **P1/P2 잔여:** R340/R344의 동일 조건 전후 wall-time·CPU/RAM·실제 토큰 비용·품질, R347 HWPX 실물·Office 렌더, 외부 화면 캡처·위험 승인 차단 조건을 기존 원장 큐에서"
+    },
+    {
       "id": "R375@8df4da0f136b7be5",
       "text": "R375@8df4da0f136b7be5 (검토 P1) M02/03/04/07: M02 미제출, 승인 비용 내 독립 rubric 20사례 또는 차단 근거. M03 100은 기존 SLO 있는 일부 작업만, 실제 질문 p95 79.9초(n33), 작업 중 23초(n15) 개"
     },
@@ -7013,8 +7050,8 @@
   },
   "acked": {
     ".ai-collab/reviews/R375.md": {
-      "blob": "be1731244a8344efaf864841329046ba5c33c015",
-      "at": "2026-12-17T13:33:29+00:00"
+      "blob": "d6084ecffa2f64f355d614542ac761719be42e44",
+      "at": "2026-12-17T13:51:12+00:00"
     },
     ".ai-collab/requests/R375.md": {
       "blob": "ffc6b603b1de0a06c784840cff700cc6419fb3cb",
