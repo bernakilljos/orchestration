@@ -7,6 +7,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -396,14 +397,19 @@ def test_declared_path_outside_target_is_never_read(kit, tmp_path, monkeypatch):
     out_dir = tmp_path / "x"
     out_dir.mkdir()
     (out_dir / "package.json").write_text('{"name": "outside"}', encoding="utf-8")
-    t = _mono(tmp_path, ["../x", out_dir.as_posix(), "/abs/x", "pkgs/../../x"], dirs=())
+    # 12-18 CI(Linux) 실패: 드라이브 문자가 없는 절대 경로는 앞 «/» 가 떨어져 루트 안 경로로 해석된다(위 계약) → 두 모양을 모두 넣고 기대 수를 모양대로 센다
+    absolute = out_dir.as_posix()
+    no_drive = re.sub(r"^[A-Za-z]:", "", absolute)
+    declared = list(dict.fromkeys(["../x", absolute, no_drive, "/abs/x", "pkgs/../../x"]))
+    t = _mono(tmp_path, declared, dirs=())
     seen = []
     real_listdir = os.listdir
     monkeypatch.setattr(os, "listdir", lambda p=".": (seen.append(str(p)), real_listdir(p))[1])
     d = m.discover_target_manifest(t)
     assert d["modules"] == [] and not [p for p in seen if Path(p).resolve() == out_dir.resolve()]
     why = d["module_issues"]
-    assert sum("대상 루트 밖" in w for w in why) == 3, why
+    assert sum("대상 루트 밖" in w for w in why) == (3 if absolute != no_drive else 2), why
+    assert sum("찾을 수 없음" in w for w in why) == 2 and len(why) == len(declared), why      # 선언마다 사유 1개 · 말없이 빠진 것 없음
     assert any("abs/x" in w and "찾을 수 없음" in w for w in why), why
 
 

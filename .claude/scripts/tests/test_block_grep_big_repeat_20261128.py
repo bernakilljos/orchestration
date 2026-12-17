@@ -88,6 +88,34 @@ def _linux_peak_mb(pid):
     return None
 
 
+def _win_peak_mb(handle):
+    """Windows: 프로세스가 끝난 뒤에도 손잡이가 열려 있으면 OS 가 기록한 최대 private 을 읽을 수 있다 → MB · 다른 OS·실패 = None.
+    12-18 실측(상한 800 · 실제 48.6MB): 실행 중 표본은 간격 0.1초에 29.8 · 0.3초에 0.3 으로 놓쳤고, 끝난 뒤 읽기는 늘 48.6."""
+    if sys.platform != "win32":
+        return None
+    import ctypes
+    from ctypes import wintypes
+
+    class Counters(ctypes.Structure):
+        _fields_ = [("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD)] + [(k, ctypes.c_size_t) for k in (
+            "PeakWorkingSetSize", "WorkingSetSize", "QuotaPeakPagedPoolUsage", "QuotaPagedPoolUsage",
+            "QuotaPeakNonPagedPoolUsage", "QuotaNonPagedPoolUsage", "PagefileUsage", "PeakPagefileUsage")]
+    fn = ctypes.WinDLL("kernel32", use_last_error=True).K32GetProcessMemoryInfo
+    fn.argtypes, fn.restype = [wintypes.HANDLE, ctypes.POINTER(Counters), wintypes.DWORD], wintypes.BOOL
+    c = Counters()
+    c.cb = ctypes.sizeof(c)
+    return c.PeakPagefileUsage // 2 ** 20 if fn(int(handle), ctypes.byref(c), c.cb) else None
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows 종료 뒤 최대 메모리 읽기")
+def test_peak_is_read_after_exit_without_sampling():
+    """표본을 한 번도 뜨지 않아도 짧게 끝난 프로세스의 최대 메모리를 읽는다 (60MB 를 잡았다 놓고 끝나는 자식)."""
+    exe = getattr(sys, "_base_executable", None) or sys.executable      # 가상환경 python.exe 는 진짜 python 을 따로 띄우는 실행기(그 메모리는 작음)
+    p = subprocess.Popen([exe, "-c", "x = bytearray(60 * 2 ** 20); del x"])
+    p.wait(timeout=60)
+    assert (_win_peak_mb(p._handle) or 0) >= 60
+
+
 def test_mechanism_superlinear_small_bounds(tmp_path):
     """작은 상한으로만 실제 grep 피크를 잰다 (자식 PID 만 · 400MB 넘으면 그 PID 만 종료)."""
     psutil = pytest.importorskip("psutil")
@@ -114,8 +142,9 @@ def test_mechanism_superlinear_small_bounds(tmp_path):
                 break
             time.sleep(0.02)
         p.wait()
-        return pk
+        return max(pk, _win_peak_mb(getattr(p, "_handle", 0)) or 0)
     small, big = peak(100), peak(800)
+    ver = (subprocess.run(["grep", "--version"], capture_output=True, text=True, errors="replace").stdout.splitlines() or ["?"])[0]
     # R375 개선 26 (2026-12-01): 독립 CI(Windows)에서 (5, 21) 실측 — grep 판본·0.02초 샘플링에 따라 피크가 덜 잡혀 «5배·30MB» 기준만
     #   CI 에서 실패했다(로컬은 통과). 기제(상한 n 이 커지면 피크가 크게 는다)는 그대로 확인하되 기준을 CI 실측 범위로.
-    assert big > small * 3 and big >= 15, (small, big)
+    assert big > small * 3 and big >= 15, (small, big, ver)

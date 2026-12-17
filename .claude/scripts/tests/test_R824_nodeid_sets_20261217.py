@@ -436,8 +436,9 @@ def test_xdist_duplicate_worker_nodeids_block_plan(tmp_path):
     project.mkdir()
     (project / "conftest.py").write_text(
         "def pytest_collection_modifyitems(session, config, items):\n"
-        "    if len(items) > 1:\n"
-        "        items[1]._nodeid = items[0].nodeid\n",
+        # 12-18 CI 재현: pytest 9.2.0 이 내부 변수 _nodeid 를 없애 «이름 바꾸기» 로는 중복이 생기지 않았다(9.1.1 통과 · 9.2.0 실패)
+        #   → 같은 시험을 한 번 더 넣는다 (공개된 items 목록만 사용 · 두 판에서 같은 중복)
+        "    items.append(items[0])\n",
         encoding="utf-8",
     )
     (project / "test_items.py").write_text(

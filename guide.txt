@@ -3104,3 +3104,4 @@ scheduler_only goal 33 등록 (PENDING · 수동 호출 X) · 다음 자연 사�
 - 2026-12-17 R375 2a30b0d8 훅 자원 기록(hook-resource.jsonl)에 환경 ID·코드 ID 추가 — 확정 못 하면 비워 둠(미측정) · 옛 기록은 채우지 않음 · 판 사이 비교 = improvement_db.compare_versions
 - 2026-12-18 R375 2a30b0d8 느려진 훅을 개선 후보로: `improvement_db.py ingest-hooks` → `regressions --register` (후보 등록만 · 실행 아님) → `tech_discovery.py adr-draft <번호>` 로 docs/adr/ 설계 문서를 채움 → 사람 승인 → 목표 1개. 현행 유지 포함 대안 3개·작성자와 다른 검토자의 반증이 없으면 승인이 거부됨 · 환경·코드 ID 없는 기록은 후보가 되지 않음
 - 2026-12-18 R375 a3137f0e 설치·Codex·Gemini·디자인 배치가 외부 명령(.cmd) 실행 뒤 마무리 단계로 돌아오도록 call 추가
+- 2026-12-18 R354·R375 push 뒤에는 GitHub Test Matrix 의 «Test (필수) Windows» 결과까지 확인 — 로컬 게이트 통과와 CI 통과는 다름 · Linux 작업의 success 는 안쪽 시험 실패를 숨길 수 있음(주석 pytest-summary 로 확인) · CI 는 최신 pytest(현재 9.2.0)를 설치
