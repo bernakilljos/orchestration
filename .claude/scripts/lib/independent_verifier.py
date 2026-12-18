@@ -2685,27 +2685,38 @@ def _gate_resv_enabled() -> bool:
 
 def _gate_other_reserved() -> tuple:
     """4de34d67·ce4f «동시 세션 예약»: 같은 PC 다른 게이트(다른 세션)가 예약한 일꾼 합 — 살아 있는 프로세스(PID+생성 시각)만 ·
-    (합, 근거) · 예약 파일 손상·조회 실패 = (0, UNKNOWN 사유) (예약을 지어내지 않음 · 판단 근거로만 기록)."""
+    (합, 근거) · 예약 파일 손상·조회 실패 = (-1, UNKNOWN 사유) (예약을 지어내지 않음 · 0 으로 여유 추정 X → 호출자 보수 경로).
+    831987ac: psutil 없음·접근 거부·PID 조회 실패도 -1 (개별 항목 형식 손상은 종전대로 건너뜀) (종전 0 = «다른 예약 없음» 으로 읽혀 예산 초과 실행) ·
+    정상 종료(NoSuchProcess·PID 없음·생성 시각 다름 = PID 재사용)만 «살아 있지 않음» 으로 건너뜀 · 호출부 3곳(admission 직렬·_gate_workers·격리 표본)은 -1 을 이미 보수 처리."""
     if not _gate_resv_enabled():
         return 0, ""
     try:
         import psutil as _ps
     except ImportError:
-        return 0, "예약 확인 불가(psutil 없음) · UNKNOWN"
-    tot, live = 0, {}
+        return -1, "[UNKNOWN] 예약 확인 불가(psutil 없음)"
+    tot, live, unk = 0, {}, []
     tbl = _gate_resv_load(strict=True)
     if tbl is None:                                   # 331d576a-12: 손상·접근 실패 = UNKNOWN (0 으로 여유 추정 X → 호출자가 보수값)
         return -1, "[UNKNOWN] 예약 파일 손상·접근 실패"
     for k, v in tbl.items():
         try:
             pid, ct, w = int(v["pid"]), float(v["ct"]), int(v["workers"])
-            if pid == os.getpid():
-                continue
-            if _ps.pid_exists(pid) and abs(_ps.Process(pid).create_time() - ct) < 1.0:
+        except (KeyError, ValueError, TypeError):     # 개별 항목 형식 손상 = 종전 계약대로 건너뜀 (test_gate_parallel_r375 "bad" 항목)
+            continue
+        if pid == os.getpid():
+            continue
+        try:
+            if not _ps.pid_exists(pid):
+                continue                              # 정상 종료
+            if abs(_ps.Process(pid).create_time() - ct) < 1.0:
                 tot += max(0, w)
                 live[k] = v
-        except (KeyError, ValueError, TypeError, _ps.Error):
+        except _ps.NoSuchProcess:                     # 확인 사이 종료(좀비 포함) = 정상 종료
             continue
+        except (_ps.Error, OSError) as e:             # 접근 거부·기타 조회 실패 = 살아 있을 수 있음
+            unk.append(f"{k}:{type(e).__name__}")
+    if unk:
+        return -1, "[UNKNOWN] 예약 조회 실패 " + ", ".join(unk[:5])
     return tot, (f"다른 게이트 예약 {tot}" if tot else "")
 
 

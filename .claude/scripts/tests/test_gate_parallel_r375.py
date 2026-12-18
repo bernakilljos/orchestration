@@ -313,6 +313,80 @@ def test_331d_corrupt_reservation_is_unknown(tmp_path, monkeypatch):
     assert n == -1 and "UNKNOWN" in why
 
 
+def _831_resv(tmp_path, monkeypatch, entries):
+    monkeypatch.setenv("ORCH_GATE_HISTORY_DIR", str(tmp_path))
+    monkeypatch.setenv("ORCH_GATE_RESV_IN_TEST", "1")
+    (tmp_path / "gate-reservations.json").write_text(json.dumps(entries), encoding="utf-8")
+
+
+def test_831987ac_psutil_missing_is_unknown_not_zero(tmp_path, monkeypatch):
+    """831987ac: psutil 없음 = -1 UNKNOWN (종전 0 = «다른 예약 없음» 으로 읽혀 호출부 보수 경로를 건너뜀)."""
+    import builtins
+    _831_resv(tmp_path, monkeypatch, {"a": {"pid": 1, "ct": 1.0, "workers": 4}})
+    real = builtins.__import__
+
+    def boom(name, *a, **k):
+        if name == "psutil":
+            raise ImportError("x")
+        return real(name, *a, **k)
+    monkeypatch.setattr(builtins, "__import__", boom)
+    n, why = iv._gate_other_reserved()
+    assert n == -1 and "UNKNOWN" in why and "psutil" in why
+
+
+@pytest.mark.parametrize("exc", ["AccessDenied", "Error", "OSError"])
+def test_831987ac_lookup_denied_is_unknown_not_zero(tmp_path, monkeypatch, exc):
+    """접근 거부·조회 실패 = 살아 있을 수 있음 → -1 (종전 continue → 0)."""
+    import psutil
+    _831_resv(tmp_path, monkeypatch, {"a": {"pid": 424242, "ct": 1.0, "workers": 4}})
+    err = {"AccessDenied": psutil.AccessDenied(424242), "Error": psutil.Error("x"), "OSError": OSError("x")}[exc]
+    monkeypatch.setattr(psutil, "pid_exists", lambda pid: True)
+
+    def proc(pid):
+        raise err
+    monkeypatch.setattr(psutil, "Process", proc)
+    n, why = iv._gate_other_reserved()
+    assert n == -1 and "UNKNOWN" in why
+
+
+def test_831987ac_normal_exit_stays_zero(tmp_path, monkeypatch):
+    """정상 종료(PID 없음 · 확인 사이 NoSuchProcess · PID 재사용) 는 UNKNOWN 이 아니라 0 — 과잉 보수로 게이트를 막지 않음."""
+    import psutil
+    _831_resv(tmp_path, monkeypatch, {"gone": {"pid": 11, "ct": 1.0, "workers": 4},
+                                      "race": {"pid": 22, "ct": 1.0, "workers": 4},
+                                      "reused": {"pid": 33, "ct": 1.0, "workers": 4}})
+    monkeypatch.setattr(psutil, "pid_exists", lambda pid: pid != 11)
+
+    class P:
+        def __init__(self, pid):
+            if pid == 22:
+                raise psutil.NoSuchProcess(pid)
+            self.pid = pid
+
+        def create_time(self):
+            return 999.0
+    monkeypatch.setattr(psutil, "Process", P)
+    assert iv._gate_other_reserved() == (0, "")
+
+
+def test_831987ac_caller_uses_conservative_path(tmp_path, monkeypatch):
+    """실제 소비 호출부: _gate_workers 는 -1 을 보수 상한으로, 직렬 admission 은 살아 있는 게이트 확인 경로로."""
+    import psutil
+    _831_resv(tmp_path, monkeypatch, {"a": {"pid": 424242, "ct": 1.0, "workers": 4}})
+    monkeypatch.setenv("ORCH_GATE_RESV_WAIT_SEC", "0")
+    monkeypatch.setattr(psutil, "pid_exists", lambda pid: True)
+
+    def proc(pid):
+        raise psutil.AccessDenied(pid)
+    monkeypatch.setattr(psutil, "Process", proc)
+    seen = []
+    monkeypatch.setattr(iv, "_gate_live_others", lambda: seen.append(1) or 1)
+    assert iv._gate_admit_core(tmp_path, [], serial=True) is None and seen      # 실행 안 함 · 살아 있는 게이트 확인 경로를 탐
+    monkeypatch.setattr(iv, "_gate_cpu_budget", lambda: (12, "테스트 12"))
+    n, why = iv._gate_other_reserved()
+    assert n == -1                                                              # _gate_workers 의 보수 상한 분기(other < 0) 입력
+
+
 def _peak_proc(args):
     libdir, hdir, bar, i = args
     import os as _o
