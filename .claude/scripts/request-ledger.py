@@ -439,7 +439,8 @@ def _next_id(requests: list) -> str:
 def _idempotency_key(desc: str, session: str = "") -> str:
     """멱등성 키 — 같은 desc 24h 안 재수신 중복 등록 방지 (사용자 지시 2026-10-28)."""
     import hashlib
-    norm = (desc or "").strip().lower()[:300]
+    # 12-18 df98fba4: 앞 300자만 보면 꼬리가 다른 별개 요청이 같은 키로 24h skip 됨 → 전체 정규화 글 기준
+    norm = (desc or "").strip().lower()
     base = f"{norm}|{session or 'unknown'}"
     return hashlib.sha256(base.encode("utf-8")).hexdigest()[:16]
 
@@ -2520,21 +2521,107 @@ def _with_slow_trace(fn, sec: float = 8.0):
         t.cancel()
 
 
+def _stop_reentry_file(sid: str) -> Path:
+    """R375 STOP-REENTRY 12-18: 계약 차단·병렬 안내가 같은 상태에서 번갈아 모델을 깨우지 않게 하는 세션별 «마지막 차단 상태 지문» 파일."""
+    f = _gate_loop_file(sid)
+    return f.with_name("reentry-" + f.name.replace("stop-gate-loop-", "", 1))
+
+
+def _stop_state_fp(payload: dict, cp: dict) -> str:
+    """상태 지문 = 세션 + 계약 시험 집합 + 소스·시험 파일 «내용» 해시 + 실행 결과(성공·실패) + 게이트 실행 여부·ID + 미전달 보고 초안 «내용» 해시.
+    시간·문구·같은 미전달 파일의 수정 시각만으로는 바뀌지 않는다 (경로+개수만 보면 시험 교체를 놓침). 계산 실패 = "" (= 같은 상태로 보지 않음 · 종전대로 막음)."""
+    try:
+        import hashlib as _hl
+        sid = str(payload.get("session_id") or "")
+        parts = [sid]
+        for rel, tests in sorted(cp.items()):
+            parts.append([rel, _ct_sha(rel), [[t, _ct_sha(t)] for t in sorted(tests)]])
+        runs = []
+        try:
+            import importlib.util as _iu
+            _sp = _iu.spec_from_file_location("_contract_tests_fp", Path(__file__).resolve().parent / "lib" / "contract_tests.py")
+            _ct = _iu.module_from_spec(_sp)
+            _sp.loader.exec_module(_ct)
+            runs = sorted([str(r.get("run_id")), str(r.get("started_at")), str(r.get("ok"))] for r in _ct._nodeid_runs(ROOT, sid))
+            runs += sorted([str(r.get("at")), str(_ct._run_ok(r))] for r in (_ct._load(ROOT, sid).get("runs") or []) if isinstance(r, dict))
+        except Exception:  # noqa: BLE001 — 결과 수집 실패 = 결과 없음으로 지문 계산 (파일 내용 지문은 유지)
+            pass
+        parts.append(runs)
+        tasks = payload.get("background_tasks")
+        parts.append(sorted(str(x.get("id") or x.get("task_id") or "?") for x in (tasks if isinstance(tasks, list) else [])
+                            if isinstance(x, dict) and str(x.get("status", "running")).lower() in ("running", "pending")
+                            and _GATE_CMD_RX.search(str(x.get("command") or ""))))
+        try:
+            st = json.loads((ROOT / ".ai-collab" / "state.json").read_text(encoding="utf-8"))
+            parts.append([[u.split("|", 1)[0], _ct_sha(u.split("|", 1)[0])] for u in _undelivered_work(st)])
+        except (OSError, ValueError):
+            parts.append([])
+        return _hl.sha256(json.dumps(parts, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()[:20]
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def _ct_sha(rel: str) -> str:
+    """파일 내용 지문 (CRLF 차이 무시) · 못 읽으면 "" ."""
+    import hashlib as _hl
+    try:
+        return _hl.sha1((ROOT / rel).read_bytes().replace(b"\r\n", b"\n")).hexdigest()[:16]
+    except OSError:
+        return ""
+
+
+def _stop_reentry_seen(sid: str, fp: str) -> bool:
+    """이 세션이 같은 상태 지문으로 이미 한 번 막았나."""
+    if not fp:
+        return False
+    try:
+        return json.loads(_stop_reentry_file(sid).read_text(encoding="utf-8")).get("fp") == fp
+    except (OSError, ValueError):
+        return False
+
+
+def _stop_reentry_mark(sid: str, fp: str) -> None:
+    if not fp:
+        return
+    try:
+        _stop_reentry_file(sid).write_text(json.dumps({"fp": fp, "session_id": sid}, ensure_ascii=False), encoding="utf-8")
+    except OSError:
+        pass
+
+
 def cmd_gate() -> int:
     """Stop hook용. exit 0 = all done · exit 2 = incomplete (block Stop)."""
     # 12-15 사용자 «실수 안 하게 hook 으로»: 고친 코드 파일을 쓰는 기존 계약 시험을 수정 뒤 안 돌렸으면 1회 차단 (반복 방지 공용)
+    _contract_seen = False     # 같은 상태 지문으로 계약 차단을 이미 1회 낸 경우 — 병렬 안내(독립 작업)도 같은 상태에서 다시 막지 않는다
     try:
         import importlib.util as _iu
         _sp = _iu.spec_from_file_location("_contract_tests", Path(__file__).resolve().parent / "lib" / "contract_tests.py")
         _ct = _iu.module_from_spec(_sp)
         _sp.loader.exec_module(_ct)
-        _cp = _ct.pending(ROOT, str(_stop_hook_payload().get("session_id") or ""))
-        if _cp and not _gate_loop_exceeded([{"id": "contract:" + f, "status": str(len(t))} for f, t in _cp.items()]):
-            print(_ct.message(_cp), file=sys.stderr)
-            _ct.record_incident(ROOT, str(_stop_hook_payload().get("session_id") or ""), _cp)   # 사건 즉시 DB 적재
-            return 2
+        _pl = _stop_hook_payload()
+        _csid = str(_pl.get("session_id") or "")
+        _cp = _ct.pending(ROOT, _csid)
+        if _cp:
+            # 12-18 STOP-REENTRY: 계약 차단·병렬 안내는 같은 상태 지문에서 합계 1회 (계약 미완료 기록은 유지 · 지문이 바뀌면 다시 1회)
+            _fp = _stop_state_fp(_pl, _cp)
+            if _stop_reentry_seen(_csid, _fp):
+                _contract_seen = True
+                print("[request-ledger] 계약 시험 미완료 유지 · 같은 상태(소스·시험·결과·게이트·초안 동일)로 이미 안내함 → 다시 막지 않음", file=sys.stderr)
+            elif not _gate_loop_exceeded([{"id": "contract:" + f, "status": str(len(t))} for f, t in _cp.items()]):
+                msg = _ct.message(_cp)
+                try:
+                    hint = independent_next(_pl, None)    # 독립 착수 후보는 첫 차단 문구에 함께 안내
+                except Exception:  # noqa: BLE001 — 안내 실패가 계약 차단을 바꾸지 않는다
+                    hint = ""
+                print(msg + ("\n" + hint if hint else ""), file=sys.stderr)
+                _ct.record_incident(ROOT, _csid, _cp)   # 사건 즉시 DB 적재
+                _stop_reentry_mark(_csid, _fp)
+                return 2
     except Exception:  # noqa: BLE001 — 감지 실패로 Stop 을 막지 않는다 (기록 없음 = 판단 보류)
         pass
+
+    def _nxt(payload, data):
+        return "" if _contract_seen else independent_next(payload, data)
     # 2026-11-18 R310 fail-closed: 원장이 깨지고 복구본도 없으면 예전엔 main 의 LedgerError 처리가 0 을 돌려
     #   미완료가 있어도 Stop 이 통과했다 (격리 사본 실측 rc=0). 읽지 못한 원장 = 완료 확인 불가 → 막고 복구 안내.
     #   무한 차단은 기존 반복 해제(_gate_loop_exceeded) 가 같은 기준으로 푼다.
@@ -2548,7 +2635,7 @@ def cmd_gate() -> int:
               f"{BACKUP.name} 확인 후 복구 · 복구 못 하면 사실대로 보고", file=sys.stderr)
         return 2
     if not data or not data.get("requests"):
-        nxt = independent_next(_stop_hook_payload(), {"requests": []})   # 12-15 STOP-REENTRY 1번: 원장 없음도 게이트 중 독립 후보는 확인
+        nxt = _nxt(_stop_hook_payload(), {"requests": []})   # 12-15 STOP-REENTRY 1번: 원장 없음도 게이트 중 독립 후보는 확인
         if nxt:
             print(nxt, file=sys.stderr)
             return 2
@@ -2571,7 +2658,7 @@ def cmd_gate() -> int:
     # 12-15 STOP-REENTRY(99c1e7a3 1번): 지난 원장·전부 완료 조기 통과가 independent_next 보다 앞서 → 이 세션이 회귀 게이트를 돌리는 중이고
     #   독립 후보가 있어도 안내 없이 Stop 허용. 조기 통과 전에 한 번 확인 (무관 세션·사용자 중단·후보 0 은 independent_next 가 "" → 종전대로)
     if not test_ledger and (stale or done == total):
-        nxt = independent_next(_stop_hook_payload(), data)
+        nxt = _nxt(_stop_hook_payload(), data)
         if nxt:
             print(nxt, file=sys.stderr)
             return 2
@@ -2584,7 +2671,7 @@ def cmd_gate() -> int:
     # 2026-11-02: approval_required = 사용자 승인 대기. Claude 가 계속 일해도 풀 수 없으므로 Stop 을 막지 않는다
     #   (R126: 읽기 전용 분석 요청이 '운영' 단어로 승인 대기 등록 → Stop 9회 연속 차단 · 해결 수단 없음).
     #   항목은 그대로 미완료로 남고 status·statusline 에 보인다 (완료 처리 X).
-    nxt = independent_next(_stop_hook_payload(), data)
+    nxt = _nxt(_stop_hook_payload(), data)
     if nxt:
         print(nxt, file=sys.stderr)
         return 2

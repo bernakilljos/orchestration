@@ -1,0 +1,18 @@
+"""회귀 게이트 환경 지문의 «pytest 동작에 영향 주는 환경 변수» 공통 정본 (R824 12-18 «실험 격리와 결과 혼용 예방»).
+
+종전: gate-isolated.env_key 는 PYTEST_ADDOPTS·PYTEST_PLUGINS 두 이름만, independent_verifier._env_fp_calc 은 PYTEST_* 전부를 각자 따로 골라서
+PYTEST_DISABLE_PLUGIN_AUTOLOAD 같은 변수가 한쪽 지문만 바꿨다 → 격리 게이트가 다른 pytest 동작의 통과 결과를 재사용할 수 있었다.
+두 경로가 이 함수 하나로 같은 변수 집합을 고른다. 값 원문은 호출자가 해시에만 쓴다 (여기서도 저장·출력 X)."""
+from __future__ import annotations
+
+import os
+
+PYTEST_PREFIX = "PYTEST_"
+# 실행 상태일 뿐 설정이 아님 (pytest 가 시험마다 스스로 넣는 값 — 넣으면 같은 설정인데 시험마다 지문이 달라짐)
+PYTEST_IGNORED = ("PYTEST_CURRENT_TEST",)
+
+
+def pytest_env_items(environ=None) -> list:
+    """pytest 시험 선택·실행·플러그인 적재에 영향 주는 환경 변수 (이름 정렬 [(이름, 값)]) — PYTEST_* 전체 − 실행 상태 변수."""
+    env = os.environ if environ is None else environ
+    return sorted((k, v) for k, v in env.items() if k.startswith(PYTEST_PREFIX) and k not in PYTEST_IGNORED)

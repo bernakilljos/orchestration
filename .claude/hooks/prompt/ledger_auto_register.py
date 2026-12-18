@@ -109,27 +109,70 @@ def _split_pasted(text: str) -> tuple:
     return _PASTE_RE.sub(" ", text).strip(), pasted
 
 
-def _intent_text(prompt: str) -> tuple:
-    """분류 대상 글과 종류 — own (직접 쓴 글) · pasted_directive · pasted_report.
-
-    직접 쓴 글이 있으면 그것만 본다 (붙여 넣은 글은 참고 자료).
-    붙여 넣은 글만 왔으면 그 글이 곧 사용자 메시지 — 지시 표지가 있을 때만 지시로 본다."""
-    own, pasted = _split_pasted(prompt)
-    if own or not pasted:
-        return own, "own"
+def _pasted_kind(pasted: str) -> str:
+    """붙여 넣은 글이 지시인가 보고인가 — pasted_directive · pasted_report (표지 판정 정본 1곳)."""
     low = pasted.lower()
     if (_DIRECTIVE_LINE_RE.search(pasted) or _IMPERATIVE_END_RE.search(pasted)
             or any(p in low for p in _DIRECTIVE_PHRASES)):
-        return pasted, "pasted_directive"
+        return "pasted_directive"
     # 위험 단어가 든 존댓말 지시 ("운영 DB 를 수정하세요.") 는 보고 문장이 많아도 지시 — 등록돼야 승인 게이트가 본다
     polite = [ln.lower() for ln in pasted.splitlines() if _POLITE_END_RE.search(ln)]
     if polite and (any(_risk_hits(ln) for ln in polite)
                    or len(polite) >= len(_REPORT_END_RE.findall(pasted))):
-        return pasted, "pasted_directive"
+        return "pasted_directive"
     plain = len(_PLAIN_END_RE.findall(pasted))
     if plain >= 3 and plain > len(_REPORT_END_RE.findall(pasted)):
-        return pasted, "pasted_directive"
-    return pasted, "pasted_report"
+        return "pasted_directive"
+    return "pasted_report"
+
+
+def _intent_text(prompt: str) -> tuple:
+    """분류 대상 글과 종류 — own (직접 쓴 글) · pasted_directive · pasted_report.
+
+    직접 쓴 글이 있으면 그것만 본다 (붙여 넣은 글은 참고 자료 · 직접 글이 «이대로 해줘» 처럼 명시 채택하면
+    run() 이 _adopted_paste 로 원장 항목에 연결한다 — 분류·승인 판정은 여전히 직접 글만).
+    붙여 넣은 글만 왔으면 그 글이 곧 사용자 메시지 — 지시 표지가 있을 때만 지시로 본다."""
+    own, pasted = _split_pasted(prompt)
+    if own or not pasted:
+        return own, "own"
+    return pasted, _pasted_kind(pasted)
+
+
+# R375 12-18: 직접 글이 붙여 넣은 지시를 명시 채택하는 표현 («이대로 해줘»·«위 내용대로»·«이것도 해»·«확인하고»·«반영해»)
+_ADOPT_RE = re.compile(r"이\s*대로|이거\s*대로|그\s*대로|위\s*내용\s*대로|(?:위|아래|붙여\s*넣은|첨부한?)\s*(?:내용|지시|글|문서)"
+                       r"|이것도\s*(?:해|하|처리)|이거\s*(?:도\s*)?(?:반영|처리|진행)|확인하고|반영해")
+_OPEN_TAG_RE = re.compile(r"<pasted_content\b[^>]*>")
+_CLOSE_TAG_RE = re.compile(r"</pasted_content\b[^>]*>")
+
+
+def _paste_boundary_ok(text: str) -> bool:
+    """붙여 넣은 글의 시작·끝 표식이 짝이 맞는가 — 닫는 표식이 없거나 수가 다르면 경계 불명 (채택·연결 안 함)."""
+    return len(_OPEN_TAG_RE.findall(text or "")) == len(_CLOSE_TAG_RE.findall(text or ""))
+
+
+def _paste_summary(pasted: str) -> str:
+    body = _CLOSE_TAG_RE.sub(" ", _OPEN_TAG_RE.sub(" ", pasted))
+    return _mask(re.sub(r"\s+", " ", body).strip())[:160]
+
+
+def _paste_ref(pasted: str, directive: bool) -> dict:
+    """원장 항목에 남기는 붙여 넣은 글 연결 정보 — 원문 해시·길이·요약만 (원문 전체 저장 X)."""
+    return {"sha256": hashlib.sha256(pasted.encode("utf-8", errors="replace")).hexdigest()[:16],
+            "len": len(pasted), "summary": _paste_summary(pasted),
+            "directive": directive, "boundary_ok": _paste_boundary_ok(pasted)}
+
+
+def _adopted_paste(prompt: str):
+    """직접 글이 붙여 넣은 지시를 명시 채택했는가 → (origin, pasted_ref, 승인 판정용 붙여 넣은 글) 또는 None.
+
+    조건: 직접 글 + 붙여 넣은 글 · 채택 표현 · 붙여 넣은 글이 지시로 판정 · 표식 경계가 짝이 맞음.
+    표식 없는 글(전부 직접 글)·위조·경계 불명은 None = 직접 글만 (승인·한도 완화 근거로 쓰지 않음)."""
+    own, pasted = _split_pasted(prompt)
+    if not own or not pasted or not _paste_boundary_ok(prompt) or not _ADOPT_RE.search(own):
+        return None
+    if _pasted_kind(pasted) != "pasted_directive":
+        return None
+    return "pasted_adopted", _paste_ref(pasted, True), pasted
 
 
 _ASKING_RE = re.compile(r"궁금해서|궁금한\s*거|물어보(?:는|려고|자|기)?|물어\s*봐")   # «궁금해서 물어봐» = 질문 표지 (2026-12-04)
@@ -419,7 +462,8 @@ def _ledger_module():
     return _lm
 
 
-def _append_ledger_entry(prompt: str, session_id: str, classification: str, intent: str = None) -> dict:
+def _append_ledger_entry(prompt: str, session_id: str, classification: str, intent: str = None,
+                         provenance: dict = None) -> dict:
     """append-only · event_id 기반 중복 방지 (desc hash 는 참고만).
     intent = 승인 판정 대상 글 (직접 쓴 글 · 또는 지시로 판정된 붙여 넣은 글). desc 는 원문 그대로.
     2026-11-18 R303: 직접 읽고 쓰던 것을 request-ledger.locked_update 로 — 잠금 · 원자 저장 · 직전본 보관 ·
@@ -430,10 +474,17 @@ def _append_ledger_entry(prompt: str, session_id: str, classification: str, inte
         return {"status": "write_error", "error": f"ledger 모듈 로드 실패: {e}"[:100]}
     basis = _approval_basis(prompt if intent is None else intent)
     approval_matches = basis["matched"]
+    prov = provenance or {}
+    if prov.get("approval_text"):   # 채택한 붙여 넣은 글의 위험 단어는 승인 사유를 더할 뿐 · 직접 글의 판정을 풀지 않는다
+        approval_matches = approval_matches + [m for m in _approval_basis(prov["approval_text"])["matched"]
+                                               if m not in approval_matches]
     try:
         items = _lm.extract_items(prompt)
+        own_texts = {i["text"] for i in _lm.extract_items(_split_pasted(prompt)[0])} if prov.get("origin") else set()
         for x in items:
             x["text"] = _mask(x["text"])
+            if prov.get("origin"):   # 직접 글에 없는 항목 = 붙여 넣은 글에서 온 요구 (직접 글의 수정사항이 우선)
+                x["origin"] = "own" if x["text"] in {_mask(t) for t in own_texts} else prov["origin"]
     except Exception:  # noqa: BLE001 — 항목 추출 실패가 등록을 막지 않음 (항목 0 = 기존 동작)
         items = []
     box = {}
@@ -470,6 +521,10 @@ def _append_ledger_entry(prompt: str, session_id: str, classification: str, inte
         }
         if approval_matches:
             entry["approval_reasons"] = approval_matches[:5]
+        if prov.get("origin"):   # R375 12-18: pasted_adopted(직접 글이 채택 · 직접 글 우선) · pasted_only(붙여 넣기만 · 직접 요청보다 낮음)
+            entry["origin"] = prov["origin"]
+            entry["priority"] = {"pasted_adopted": 1, "pasted_only": 2}.get(prov["origin"], 0)   # 0 = 직접 요청
+            entry["pasted_ref"] = prov.get("pasted_ref") or {}
         # R261: 원문 안 번호 붙은 요구사항을 하위 항목으로 — 열린 항목이 있으면 PASS 불가
         if items:
             entry["items"] = items
@@ -604,6 +659,8 @@ def run(ctx) -> str:
         if kind == "pasted_directive" and classification in ("unknown", "status", "question"):
             # 지시 표지가 확인된 붙여 넣은 지시 — 동사 목록에 없는 "확인해."·"유지해." 지시도 실행 요청이다
             classification = "execute"
+        if kind == "own" and classification == "unknown" and _adopted_paste(prompt):
+            classification = "execute"   # «이대로 해줘» 처럼 분류어가 없어도 붙여 넣은 지시를 채택한 실행 요청
         # 모든 UserPromptSubmit → raw log 보존 (사용자 지시 "원본 이벤트 전부 append-only · 삭제 X")
         if classification == "unknown":
             # 분류 불확실 → raw + deferred (원문 2중 보존 · 실행 보류 · 사용자 재해석 가능)
@@ -616,7 +673,14 @@ def run(ctx) -> str:
             _append_raw(prompt, session_id, classification, "skipped_non_exec")
             changed = _apply_mode_only(intent, session_id) if kind == "own" else []   # R335 '멈춰'·'하나씩 보고해'
             return (f"[ledger] 보고 방식 변경 (사용자 최신 지시) → {','.join(changed)}" if changed else "")
-        result = _append_ledger_entry(prompt, session_id, classification, intent)
+        prov = None
+        if kind == "pasted_directive":
+            prov = {"origin": "pasted_only", "pasted_ref": _paste_ref(intent, True)}
+        elif kind == "own":
+            ad = _adopted_paste(prompt)
+            if ad:
+                prov = {"origin": ad[0], "pasted_ref": ad[1], "approval_text": ad[2]}
+        result = _append_ledger_entry(prompt, session_id, classification, intent, prov)
         if result.get("status") == "registered":
             # 승인 요구 여부 확인 (ledger 안 entry 의 status 가 approval_required 인지)
             ledger_path = os.path.join(os.environ.get("CLAUDE_PROJECT_DIR", "."),

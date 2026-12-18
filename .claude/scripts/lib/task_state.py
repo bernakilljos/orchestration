@@ -5,8 +5,8 @@ orca.db.tasks 테이블 상태 전환: pending → locked → completed / failed
 
 사용:
   python task_state.py update <task_id> locked [worker_id]
-  python task_state.py update <task_id> completed
-  python task_state.py update <task_id> failed
+  python task_state.py update <task_id> completed [worker_id]   # worker_id 를 주면 소유 worker 만 성공 (CAS)
+  python task_state.py update <task_id> failed [worker_id]
 
 best-effort: DB 없거나 UPDATE 실패해도 silently return (워커 자체는 방해 X).
 """
@@ -35,6 +35,14 @@ def update(task_id: str, status: str, worker_id: str = "") -> bool:
                     "UPDATE tasks SET status=?, worker_id=?, locked_at=? "
                     "WHERE task_id=? AND status='pending'",
                     (status, worker_id or "unknown", now, task_id),
+                )
+                return cur.rowcount > 0
+            elif status in ("completed", "failed") and worker_id:
+                # 2026-12-18 R375: 소유 worker CAS — 남이 claim 한 작업을 completed/failed 로 바꾸지 못함 (locked 상태 + 같은 worker 만)
+                cur = c.execute(
+                    "UPDATE tasks SET status=?, completed_at=? "
+                    "WHERE task_id=? AND status='locked' AND worker_id=?",
+                    (status, now, task_id, worker_id),
                 )
                 return cur.rowcount > 0
             elif status in ("completed", "failed"):

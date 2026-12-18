@@ -11,6 +11,7 @@ import os
 import json
 import time
 import re
+import hashlib
 from pathlib import Path
 from datetime import datetime
 
@@ -152,12 +153,28 @@ def enqueue(message: str, target: str = "local") -> dict:
     safe_msg = re.sub(r"[^\w\-]", "_", message[:30])
     task_files = []
     task_ids = []
+    duplicates = 0
     for i, chunk in enumerate(chunks, 1):
         chunk_info = f"\n**Chunk**: {i}/{len(chunks)} (자동 분할 — {ai} context 한계 대응)" if len(chunks) > 1 else ""
         instruction = make_task_instruction(chunk, ai, result["task_type"], result["reason"], chunk_info)
         suffix = f"-chunk{i:02d}" if len(chunks) > 1 else ""
-        task_file = queue_dir / f"task-{ts}-{ai}-{safe_msg}{suffix}.md"
-        task_file.write_text(instruction, encoding="utf-8")
+        # 2026-12-18 R375: 파일명 = 초 단위 시각 + 앞 30자 만으론 같은 초·같은 머리말의 다른 요청이 같은 경로 → 덮어쓰기.
+        #   본문 해시(AI + chunk 본문)를 이름에 넣어 구분 · 같은 본문이 큐에 이미 있으면 새로 만들지 않고 그 파일을 돌려줌 ·
+        #   생성은 'x' 모드(원자적 · 이미 있으면 실패) — 어떤 경우에도 기존 파일을 덮어쓰지 않는다.
+        bh = hashlib.sha256(f"{ai}\n{chunk}".encode("utf-8", "replace")).hexdigest()[:10]
+        pending = sorted(queue_dir.glob(f"task-*-{ai}-*-h{bh}{suffix}.md"))
+        if pending:
+            task_files.append(str(pending[0]))
+            duplicates += 1
+            continue
+        task_file = queue_dir / f"task-{ts}-{ai}-{safe_msg}-h{bh}{suffix}.md"
+        try:
+            with open(task_file, "x", encoding="utf-8") as fh:
+                fh.write(instruction)
+        except FileExistsError:   # 동시 호출이 같은 본문을 먼저 만든 경우 — 그 파일을 그대로 씀
+            task_files.append(str(task_file))
+            duplicates += 1
+            continue
         task_files.append(str(task_file))
         # 2026-10-26 P1-1: orca.db.tasks INSERT (status=pending · 워커가 pick-up 시 UPDATE)
         tid = _register_task(str(task_file), ai)
@@ -167,6 +184,7 @@ def enqueue(message: str, target: str = "local") -> dict:
     return {
         **result,
         "dispatched": True,
+        "duplicate": duplicates == len(chunks),
         "task_files": task_files,
         "task_ids": task_ids,
         "chunks": len(chunks),

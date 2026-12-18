@@ -75,6 +75,22 @@ def scan_paths(repo: Path) -> list[str]:
             str(Path(os.path.realpath(tempfile.gettempdir())) / "pytest-of-*")]
 
 
+def _pytest_env_lib():
+    """pytest 환경 변수 선택 정본(lib/gate_env_inputs) — 일반 검증기 지문과 같은 목록 (R824 12-18). 못 불러오면 None → env_key None = 재사용 금지."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+    try:
+        import gate_env_inputs
+        return gate_env_inputs
+    except Exception:  # noqa: BLE001
+        return None
+    finally:
+        sys.path.pop(0)
+
+
+_GEI = _pytest_env_lib()
+pytest_env_items = _GEI.pytest_env_items if _GEI else None
+
+
 def env_key() -> str | None:
     """재사용 조건에 넣는 실행 환경 지문 (R375 리뷰 22:07 · 34d592e7 표적 · 270dad02 검토):
     실행 파일·파이썬 판·OS + 설치된 패키지(이름=버전) + 시험 결과에 영향을 주는 환경 변수(ENV_AFFECTING · 값은 해시에만).
@@ -85,10 +101,11 @@ def env_key() -> str | None:
     if "pkgs" not in _ENV_CACHE:
         _ENV_CACHE["pkgs"] = _packages()
     pkgs = _ENV_CACHE["pkgs"]
-    if pkgs is None:
+    if pkgs is None or pytest_env_items is None:
         return None
     envs = {k: v for k, v in os.environ.items()
             if (k in ENV_AFFECTING or k.startswith(ENV_AFFECTING_PREFIX)) and k not in ENV_IGNORED}
+    envs.update(dict(pytest_env_items()))      # R824: PYTEST_* 전부(PYTEST_DISABLE_PLUGIN_AUTOLOAD 등) — 일반 검증기 지문과 같은 정본
     # R375 리뷰(b9c3a8a9 검토): 구분자로 이어 붙이면 값 안의 «|이름=값» 이 별도 변수와 같은 문자열이 됨 → 구조화된 정규 직렬화(JSON)
     raw = json.dumps({"exe": sys.executable, "py": platform.python_version(), "os": platform.platform(terse=True),
                       "pkgs": pkgs, "env": envs}, sort_keys=True, ensure_ascii=False, separators=(",", ":"))

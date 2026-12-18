@@ -30,6 +30,7 @@ CLAUDE.md     : kit 사본 그대로(자동 통계 줄 제외)면 교체·백업
 """
 from __future__ import annotations
 
+import collections
 import datetime
 import hashlib
 import json
@@ -517,13 +518,25 @@ def load_json(p: Path) -> dict:
 
 
 def hook_key(cmd: str) -> str:
-    """중복 판정 키 = 실행 스크립트 파일명 + 인자 (경로가 달라도 같은 hook 이면 중복).
-    예: .claude/hooks/cleanup-orphans.sh SessionEnd == plugins/x/hooks/cleanup-orphans.sh SessionEnd"""
-    m = re.search(r"([\w.-]+\.(?:sh|py))[\"']?(.*)$", _strip_run_form(cmd))
-    return (m.group(1) + m.group(2).strip()) if m else cmd.strip()
+    """중복 판정 키 = (kit 밖 폴더면 그 폴더) + 실행 스크립트 파일명 + 인자 + 출력 목적지.
+    kit 소유 폴더(.claude/·plugins/ 아래)는 경로가 달라도 같은 hook 이면 중복
+    예: .claude/hooks/cleanup-orphans.sh SessionEnd == plugins/x/hooks/cleanup-orphans.sh SessionEnd
+    2026-12-18 R375: 종전은 파일명만 봐서 ① 같은 파일명·다른 로컬 폴더(tools/x.sh) 의 사용자 훅이 kit 훅으로 취급돼 kit 훅이 빠지고
+    ② 끝의 `>> audit.log` 같은 사용자 지정 로그 목적지가 사라졌다 → 폴더·출력 목적지도 키에 넣는다 (버리기 `>/dev/null 2>&1`·`&`·nohup 은 실행 방식이라 제외)."""
+    base = _strip_run_form(cmd)
+    m = re.search(r"([\w.-]+\.(?:sh|py))[\"']?(.*)$", base)
+    if not m:
+        return cmd.strip()
+    head = base[:m.start()].split()[-1] if base[:m.start()].split() else ""
+    folder = head.strip("\"'").replace("\\", "/").rsplit("/", 1)[0] if "/" in head.replace("\\", "/") else ""
+    folder = re.sub(r"^(?:\$\{?CLAUDE_PROJECT_DIR\}?|%CLAUDE_PROJECT_DIR%)/?", "", folder)
+    folder = re.sub(r"^\./", "", folder)
+    owned = folder == "" or folder.startswith((".claude", "plugins"))
+    return ("" if owned else folder + "/") + m.group(1) + re.sub(r"\s+", " ", m.group(2)).strip()
 
 
-_RUN_TAIL = re.compile(r"(?:\s*\d?>>?\s*(?:&\d|[^\s&|;<>\"']+)|\s+&)+\s*$")
+# 실행 방식 꼬리 = 출력 버리기(/dev/null·NUL 로만)·끝 & — 로그 파일 같은 다른 목적지는 사용자 설정이라 뺀 명령에 남긴다
+_RUN_TAIL = re.compile(r"(?:\s*\d?>>?\s*(?:&\d|/dev/null|NUL)(?=[\s&]|$)|\s+&)+\s*$", re.I)
 
 
 def _strip_run_form(cmd: str) -> str:
@@ -531,6 +544,31 @@ def _strip_run_form(cmd: str) -> str:
     2026-12-18 실측: 이 꼬리가 중복 판정 키에 들어가, kit 이 cleanup-pollution 을 백그라운드로 바꾼 뒤(9f230212)
     IFRS·ICMAI 에 옛 동기 등록과 새 등록이 함께 남았다 (동기 쪽은 세션 시작마다 최대 10초 · 같은 파일을 두 벌이 지움)."""
     return re.sub(r"^\s*nohup\s+", "", _RUN_TAIL.sub("", cmd)).strip()
+
+
+def _collapse_kit_dups(kh: dict, th: dict) -> int:
+    """kit 이 가진 훅과 키가 같고 (이벤트·묶음 조건·훅 내용 전부) 완전히 같은 중복만 하나로 줄인다 (순서 보존 · 첫 것 유지).
+    인자·timeout·로그 목적지·경로·matcher 가 하나라도 다르면 별개라 그대로 — 단순 파일명 중복 제거 아님. 줄인 훅 수를 돌려준다."""
+    gone = 0
+    for ev, tms in th.items():
+        kit_keys = {hook_key(h.get("command", "")) for km in kh.get(ev) or [] for h in km.get("hooks", [])}
+        if not kit_keys:
+            continue
+        seen = set()
+        for tm in tms or []:
+            cond = json.dumps({k: v for k, v in tm.items() if k != "hooks"}, sort_keys=True, ensure_ascii=False)
+            keep = []
+            for h in tm.get("hooks", []):
+                sig = (cond, json.dumps(h, sort_keys=True, ensure_ascii=False))
+                if hook_key(h.get("command", "")) in kit_keys:
+                    if sig in seen:
+                        gone += 1
+                        continue
+                    seen.add(sig)
+                keep.append(h)
+            tm["hooks"] = keep
+        th[ev] = [tm for tm in tms or [] if tm.get("hooks")]
+    return gone
 
 
 def _sync_run_form(kh: dict, th: dict) -> int:
@@ -610,17 +648,32 @@ def merge_settings(kit: dict, tgt: dict, report: list) -> dict:
     # hooks: event 별 command 합집합 (대상 순서 유지, kit 것은 뒤에 append)
     kh, th = kit.get("hooks") or {}, out.setdefault("hooks", {})
     run_form = _sync_run_form(kh, th)
+    collapsed = _collapse_kit_dups(kh, th)
     added = 0
     for ev, kmatchers in kh.items():
         have = {hook_key(h.get("command", "")) for m in th.get(ev, []) or [] for h in m.get("hooks", [])}
         for km in kmatchers or []:
-            new_hooks = [h for h in km.get("hooks", []) if hook_key(h.get("command", "")) not in have]
+            new_hooks = []
+            for h in km.get("hooks", []):
+                k = hook_key(h.get("command", ""))
+                if k not in have:
+                    have.add(k)                     # 같은 묶음 안 kit 중복도 첫 병합부터 하나만 (재병합 무변경)
+                    new_hooks.append(h)
             if not new_hooks:
                 continue
             th.setdefault(ev, []).append({**{k: v for k, v in km.items() if k != "hooks"}, "hooks": new_hooks})
-            have |= {hook_key(h.get("command", "")) for h in new_hooks}
             added += len(new_hooks)
     report.append(f"settings.hooks +{added}")
+    report.append(f"settings.hooks kit 완전 중복 정리 {collapsed}")
+    # 같은 파일명인데 경로·인자·출력 목적지가 달라 별개로 남긴 대상 훅 (사용자 지정 — 지우지 않고 알린다)
+    _fn = lambda c: (re.search(r"[\w.-]+\.(?:sh|py)", c) or [""])[0]
+    conflicts = 0
+    for ev, kmatchers in kh.items():
+        kkeys = {hook_key(h.get("command", "")): _fn(h.get("command", "")) for km in kmatchers or [] for h in km.get("hooks", [])}
+        kfn = {v for v in kkeys.values() if v}
+        conflicts += sum(1 for m in th.get(ev) or [] for h in m.get("hooks", [])
+                         if _fn(h.get("command", "")) in kfn and hook_key(h.get("command", "")) not in kkeys)
+    report.append(f"settings.hooks 같은 파일명·다른 경로/인자/로그 (대상 것 보존) {conflicts}")
     report.append(f"settings.hooks 실행 방식 맞춤 {run_form}")
     # 2026-10-12 — kit 에서 다른 hook 으로 대체된 hook 은 대상에서도 뺀다 (안 빼면 옛 13개 + 새 1개가 같이 돈다).
     #   대체 hook 이 대상에 들어간 경우에만 뺀다 · 대상이 직접 고친 hook 도 같은 이름이면 대체된 것으로 본다.
@@ -3169,12 +3222,12 @@ def _drop_empty(*dirs: Path) -> None:
 
 def _settings_delta(before: dict, after: dict) -> list:
     """병합 전후 settings 차이 (사람이 읽는 줄) — hook 은 (event, matcher, command 끝) 단위."""
-    def hk(cfg):
-        return {(ev, mm.get("matcher", ""), hook_key(h.get("command", "")) + (" &" if h.get("command", "").rstrip().endswith("&") else ""))
-                for ev, ms in (cfg.get("hooks") or {}).items() for mm in ms or [] for h in mm.get("hooks", [])}
+    def hk(cfg):   # Counter — set 은 같은 훅의 개수 변화(중복 4→2)를 못 봤다
+        return collections.Counter((ev, mm.get("matcher", ""), hook_key(h.get("command", "")) + (" &" if h.get("command", "").rstrip().endswith("&") else ""))
+                                   for ev, ms in (cfg.get("hooks") or {}).items() for mm in ms or [] for h in mm.get("hooks", []))
     hb, ha = hk(before), hk(after)
-    out = [f"    + hook {ev} [{m}] {c[-50:]}" for ev, m, c in sorted(ha - hb)]
-    out += [f"    - hook {ev} [{m}] {c[-50:]}" for ev, m, c in sorted(hb - ha)]
+    out = [f"    + hook {ev} [{m}] {c[-50:]}" + (f" x{n}" if n > 1 else "") for (ev, m, c), n in sorted((ha - hb).items())]
+    out += [f"    - hook {ev} [{m}] {c[-50:]}" + (f" x{n}" if n > 1 else "") for (ev, m, c), n in sorted((hb - ha).items())]
     for k in sorted(set(before) | set(after)):
         if k != "hooks" and before.get(k) != after.get(k):
             out.append(f"    ~ {k}")

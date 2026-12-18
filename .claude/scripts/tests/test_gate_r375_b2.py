@@ -279,3 +279,53 @@ def test_r375_73_collab_state_write_is_not_input_change(tmp_path):
     assert iv._wt_code_fp(r) == before
     (r / ".ai-collab" / "other.json").write_text("{}", encoding="utf-8")   # 다른 json 은 여전히 입력
     assert iv._wt_code_fp(r) != before
+
+
+# ── R824 12-18 «실험 격리와 결과 혼용 예방»: 격리 게이트 지문(gate-isolated.env_key)과 일반 검증기 지문이 같은 pytest 환경을 본다 ──
+
+def _load_gate_isolated():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("gate_isolated_r824", SCRIPTS / "gate-isolated.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+_PYTEST_ENV_CASES = (("PYTEST_DISABLE_PLUGIN_AUTOLOAD", "1"), ("PYTEST_PLUGINS", "somepkg.plugin"), ("PYTEST_ADDOPTS", "-k nothing"),
+                     ("PYTEST_DEBUG_TEMPROOT", "x-tmp-root"), ("PYTEST_THEME", "dark"))
+
+
+def _clear_pytest_env(monkeypatch):
+    for k in list(os.environ):
+        if k.startswith("PYTEST_") and k != "PYTEST_CURRENT_TEST":
+            monkeypatch.delenv(k, raising=False)
+
+
+def test_r824_isolated_env_key_tracks_every_pytest_env_like_verifier(tmp_path, monkeypatch):
+    """결함 재현(수정 전 실패): PYTEST_DISABLE_PLUGIN_AUTOLOAD 미설정→1 이 일반 검증기 지문은 바꾸는데 격리 env_key 는 그대로였다
+    (격리 게이트가 플러그인 자동 적재가 다른 실행의 통과 결과를 재사용). 두 지문은 같은 입력에 같이 반응해야 한다 · 값 원문은 지문에 없음."""
+    gi = _load_gate_isolated()
+    monkeypatch.setitem(gi._ENV_CACHE, "pkgs", ["pkg==1.0"])
+    _clear_pytest_env(monkeypatch)
+    base_iso, base_run = gi.env_key(), iv._env_fp_calc(tmp_path, True)
+    assert base_iso and base_run.startswith("run:")
+    for k, v in _PYTEST_ENV_CASES:
+        monkeypatch.setenv(k, v)
+        assert iv._env_fp_calc(tmp_path, True) != base_run, k          # 대조: 일반 검증기는 원래 반응
+        iso = gi.env_key()
+        assert iso != base_iso, k                                      # 격리 지문도 같이 반응
+        assert len(v) < 4 or v not in iso
+        monkeypatch.delenv(k)
+        assert gi.env_key() == base_iso and iv._env_fp_calc(tmp_path, True) == base_run, k
+
+
+def test_r824_pytest_env_selection_is_one_shared_source(tmp_path, monkeypatch):
+    """두 경로가 같은 정본(lib/gate_env_inputs.pytest_env_items)을 쓴다 · 실행 상태 변수(PYTEST_CURRENT_TEST)는 지문에 안 들어감."""
+    import gate_env_inputs as gei
+    gi = _load_gate_isolated()
+    assert gi.pytest_env_items is gei.pytest_env_items and iv.pytest_env_items is gei.pytest_env_items
+    assert gei.pytest_env_items({"PYTEST_ADDOPTS": "a", "PYTEST_CURRENT_TEST": "t", "OTHER": "1"}) == [("PYTEST_ADDOPTS", "a")]
+    monkeypatch.setitem(gi._ENV_CACHE, "pkgs", ["pkg==1.0"])
+    a, ra = gi.env_key(), iv._env_fp_calc(tmp_path, True)
+    monkeypatch.setenv("PYTEST_CURRENT_TEST", "tests/x.py::t (call)")
+    assert gi.env_key() == a and iv._env_fp_calc(tmp_path, True) == ra

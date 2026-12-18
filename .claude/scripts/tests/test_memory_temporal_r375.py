@@ -207,3 +207,39 @@ def test_dfa1_prompt_recall_is_current_relevant_and_model_free(tmp_path, monkeyp
     src = Path(up.__file__).read_text(encoding="utf-8")
     i = src.index('if os.environ.get("ORCH_RAG_RECALL") == "1":')
     assert src.count("_spawn_rag(root, prompt)") == 1 and i < src.index("_spawn_rag(root, prompt)") < i + 200   # 켠 경우에만 띄움
+
+
+def test_a3137f0e_rag_worker_failure_keeps_cache_and_releases_lock(tmp_path, monkeypatch):
+    """a3137f0e (a329ce2b 4번 · 12-18 재산출 «시험 없는 중간 등급» rag-recall.py:48 chromadb):
+    RAG 검색을 켰을 때(ORCH_RAG_RECALL=1) 의미 검색 모듈을 못 불러오면(chromadb 없음·설치 실패 등)
+    워커는 예외를 밖으로 내지 않고 · 직전 결과 캐시를 그대로 두며 · 실행 잠금을 푼다 (다음 프롬프트가 다시 시도 가능)."""
+    import json
+    hooks = Path(__file__).resolve().parents[2] / "hooks" / "prompt"
+    monkeypatch.syspath_prepend(str(hooks))
+    sys.modules.pop("user_prompt_auto_planner", None)
+    import _common
+    import user_prompt_auto_planner as up
+    state = tmp_path / ".claude" / "state"
+    state.mkdir(parents=True)
+    (state / "rag-last.json").write_text('[{"id": "old"}]\n', encoding="utf-8")
+    (state / "rag-running").touch()
+    monkeypatch.setattr(_common, "ROOT", tmp_path)
+    monkeypatch.setenv("AP_PROMPT", "검색어")
+
+    def boom(_name):
+        raise RuntimeError("chromadb unavailable")
+    monkeypatch.setattr(up, "load_script", boom)
+    up.rag_worker()                                                    # 예외가 밖으로 나오지 않음
+    assert json.loads((state / "rag-last.json").read_text(encoding="utf-8")) == [{"id": "old"}]   # 캐시 보존
+    assert not (state / "rag-running").exists()                        # 잠금 해제
+    assert not (state / "rag-last.json.tmp").exists()
+
+    class Ok:
+        @staticmethod
+        def search(prompt, k):
+            return [{"id": "new", "q": prompt, "k": k}]
+    (state / "rag-running").touch()
+    monkeypatch.setattr(up, "load_script", lambda _n: Ok)
+    up.rag_worker()
+    assert json.loads((state / "rag-last.json").read_text(encoding="utf-8")) == [{"id": "new", "q": "검색어", "k": 3}]
+    assert not (state / "rag-running").exists()

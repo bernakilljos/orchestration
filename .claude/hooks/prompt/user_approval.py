@@ -136,12 +136,52 @@ def scheduled_by_agent(prompt: str, transcript: str, project_dir: str = "") -> b
 _REFUSED = "[사용자 승인] 처리 안 됨 — AI 가 예약한 문구이거나 세션 기록을 확인할 수 없음 (사람이 직접 입력한 것만 인정)"
 
 
+# 2026-12-18 R375 P0 (f6bd1983 2번 · S1): 사용자 정의 승인어 — 프롬프트 전체가 이 낱말 하나(앞뒤 공백·마침 부호만)일 때만 명시 승인.
+#   질문(«?»)·부정(«하지 마»)·인용·붙여 넣은 글·다른 말이 섞인 문장은 전체 일치가 안 돼 승인 아님.
+#   범위 = 이 프롬프트의 세션이 만든 30분 안 대기 요청 전부 (종류 제한 없음) · 대기 요청이 없으면 아무것도 승인하지 않는다
+#   (미래 불특정 작업의 상시 권한 아님 · S4). 범위 지문·1회 소비·30분·감사 기록은 approve/consume_approval 그대로.
+APPROVAL_WORD = "백금루비"
+_WORD_ONLY = re.compile(r"[\s.!~,。]*" + re.escape(APPROVAL_WORD) + r"[\s.!~,。]*")
+
+
+def is_approval_word(text: str) -> bool:
+    """글 전체가 승인어 단독인가 (게이트의 human_approval_seen 도 이 판정을 그대로 쓴다 · 정본 1곳)."""
+    return bool(text) and "\n" not in text.strip() and _WORD_ONLY.fullmatch(text) is not None
+
+
+def _approve_by_word(ctx, prompt: str):
+    sid = ctx.field("session_id") or ""
+    if not sid or scheduled_by_agent(prompt, ctx.field("transcript_path"), ctx.project_dir):
+        return _REFUSED
+    gate = _gate(ctx)
+    try:
+        mine = [w for w in gate.list_waiting()
+                if w.get("session") == sid and 0 <= int(w.get("age_sec") or 0) <= _NL_MAX_AGE and w.get("task_id")]
+    except Exception:  # noqa: BLE001 — 목록 조회 실패 = 승인 기록 안 함 (fail closed)
+        return f"[사용자 승인] «{APPROVAL_WORD}» 처리 안 됨 — 대기 요청 목록을 읽지 못함"
+    if not mine:
+        return (f"[사용자 승인] «{APPROVAL_WORD}» — 이 세션이 만든 {_NL_MAX_AGE // 60}분 안 대기 요청이 없어 승인한 것이 없음. "
+                "앞으로 생길 요청의 사전 승인이 아니다 (요청이 생긴 뒤 다시 입력).")
+    done, failed = [], []
+    for w in mine:
+        res = gate.approve(w["task_id"], gate.USER_APPROVER)
+        (failed if res.get("error") else done).append(w["task_id"])
+    msg = (f"[사용자 승인] «{APPROVAL_WORD}» 직접 입력 — 이 세션 대기 요청 {len(done)}건 승인 기록됨: {', '.join(done) or '-'}. "
+           f"각 요청의 원래 명령을 같은 폴더에서 {gate.APPROVAL_TTL_SEC // 60}분 안 1회씩 실행 가능 (스크립트 내용·올라갈 커밋이 바뀌면 재승인). "
+           "Claude 는 approval-gate approve 를 다시 실행하지 않는다.")
+    if failed:
+        msg += f" 처리 안 됨: {', '.join(failed)}"
+    return msg
+
+
 def run(ctx):
     if not ctx.has_plugins():
         return None
     prompt = (ctx.field("user_prompt", "prompt") or "").strip()
     m = _CMD.fullmatch(prompt)
     if not m:
+        if is_approval_word(prompt):
+            return _approve_by_word(ctx, prompt)
         if not _DELETE_INTENT.search(prompt):
             return None
         gate = _gate(ctx)

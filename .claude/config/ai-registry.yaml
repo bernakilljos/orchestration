@@ -240,6 +240,16 @@ thinking_budget:
   xhigh: 16000
   mythos: 32000
 
+# ----- Fable 계열 주간 비중 상한 (계정 단위 · lib/fable_cap.py · 2026-12-18 R375) -----
+# 일 USD 한도(budget_cap_pct × daily_limit)와 별개 척도. 정책값은 여기서만 읽고 코드가 올리지 않는다.
+# 분모 = 같은 7일 모든 모델 비용 + 미정산 예약 · 분자 = fable|mythos 합산 · 리셋 = rate-limits.json seven_day.resets_at (없으면 이동창)
+fable_weekly_policy:
+  version: "2026-12-18.1"
+  cap_pct: 50          # 사용자 «Fable 50%» · 60 으로 자동 상향 금지 (바꾸려면 사용자 명시 후 이 값만 수정)
+  window_days: 7
+  stale_seconds: 21600
+  reservation_ttl_s: 1800
+
 # ----- Classifier 임계값 (H5 참조 · 토큰 기반) -----
 classifier:
   implement_small_tokens: 2000  # 작은 구현 — Sonnet/Haiku

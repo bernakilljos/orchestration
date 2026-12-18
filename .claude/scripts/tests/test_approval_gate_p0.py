@@ -1312,3 +1312,239 @@ def test_f48f_prompt_without_transcript_is_refused(tmp_root):
     ctx = _common.Ctx(json.dumps({"prompt": f"/approve {tid}", "session_id": "s1"}))
     ctx.project_dir = str(ROOT)
     assert "처리 안 됨" in user_approval.run(ctx) and gate.status(tid)["approval_state"] == "waiting"
+
+
+# ── 2026-12-18 R375 P0 (f6bd1983 2번): 사용자 정의 승인어 단독 입력 = 명시 승인 (S1~S6) ──
+#   격리 DB(tmp_root) · 실제 위험 명령 실행 없음(훅 판정만) · 위험 문자열은 런타임 조립
+BG = "백금" + "루비"
+_BG_SID = "sBG"
+AP = "appr" + "ove"
+
+
+def _bg_hook(cmd, cwd, tr, sid=_BG_SID, tool="Bash"):
+    import _common
+    ctx = _common.Ctx(json.dumps({"tool_name": tool, "tool_input": {"command": cmd}, "cwd": str(cwd), "session_id": sid,
+                                  "transcript_path": tr}, ensure_ascii=False))
+    ctx.project_dir = str(ROOT)
+    return ctx
+
+
+def _bg_say(text, tr, sid=_BG_SID):
+    import _common
+    import user_approval
+    ctx = _common.Ctx(json.dumps({"prompt": text, "session_id": sid, "transcript_path": tr}, ensure_ascii=False))
+    ctx.project_dir = str(ROOT)
+    return user_approval.run(ctx)
+
+
+def _bg_state(tid):
+    return gate.status(tid)["approval_state"]
+
+
+def _bg_cmds(tmp_root):
+    s = tmp_root / "clean.sh"
+    s.write_text("rm -r build\n", encoding="utf-8")
+    return s, [("PowerShell", _risky_ps("notepad")), ("Bash", CL + " hello"), ("Bash", 'bash "%s"' % s.as_posix())]
+
+
+def test_bg_solo_word_approves_all_session_waiting_each_once(tmp_root, tmp_path):
+    """S1·S2·S3 정상: 단독 입력 → 이 세션 대기 3건(종류 다름 · 1건은 스크립트 안 위험) 전부 승인 → 각 1회 실행 → 재사용 차단."""
+    _s, cmds = _bg_cmds(tmp_root)
+    tr0 = _r68_transcript(tmp_path, [])
+    ids = [_tid(agd.run(_bg_hook(c, tmp_root, tr0, tool=t))) for t, c in cmds]
+    assert len(set(ids)) == 3 and len({gate.status(i)["risk_category"] for i in ids}) == 3   # 종류 제한 없음
+    assert "clean.sh" in (gate.status(ids[2])["risk_detail"] or {}).get("detail", "")          # 스크립트 안 위험 (nested)
+    other = gate.new_request("rm -r -- dz", "data_loss", "d", None, "base-o", "scope-o", session="sOther")
+    legacy = "appr-0000000000b1"
+    gate.request_approval(legacy, "x", "irreversible", "d")                                    # 세션 기록 없는 옛 요청
+    out = _bg_say("  %s.  " % BG, tr0)
+    assert out and "3건 승인 기록됨" in out and all(i in out for i in ids)
+    assert [_bg_state(i) for i in ids] == ["approved"] * 3
+    assert gate.status(ids[0])["approved_by"] == gate.USER_APPROVER
+    assert _bg_state(other) == "waiting" and _bg_state(legacy) == "waiting" and other not in out
+    tr = _r68_transcript(tmp_path, [_r68_human(BG, age=0, sid=_BG_SID)])
+    for t, c in cmds:
+        assert agd.run(_bg_hook(c, tmp_root, tr, tool=t)) is None, c                          # 각 1회 실행
+    assert [_bg_state(i) for i in ids] == ["consumed"] * 3
+    for t, c in cmds:
+        r = agd.run(_bg_hook(c, tmp_root, tr, tool=t))
+        assert r is not None and r.rc == 2 and _tid(r) not in ids, c                           # 같은 승인 재사용 차단 (새 번호)
+
+
+@pytest.mark.parametrize("text", [
+    BG + " 하지 마", BG + "?", BG + "？", BG + " 해줘", "보고: " + BG, "«" + BG + "»", '"' + BG + '"', BG + BG,
+    "<pasted_content id='z'>\n" + BG + "\n</pasted_content id='z'>", BG + "\n그리고 배포도", BG + " 라고 적혀 있음",
+])
+def test_bg_word_not_alone_is_not_approval(tmp_root, tmp_path, text):
+    a = gate.new_request(CL + " hi", "cost", "d", None, "base-n", "scope-n", session=_BG_SID)
+    out = _bg_say(text, _r68_transcript(tmp_path, []))
+    assert not out and _bg_state(a) == "waiting", text
+
+
+def test_bg_word_other_session_unknown_session_and_scheduled_refused(tmp_root, tmp_path):
+    a = gate.new_request(CL + " hi", "cost", "d", None, "base-s", "scope-s", session="sA")
+    tr = _r68_transcript(tmp_path, [])
+    assert "승인한 것이 없음" in _bg_say(BG, tr, sid="sB") and _bg_state(a) == "waiting"       # 다른 세션의 입력
+    assert "처리 안 됨" in _bg_say(BG, tr, sid="") and _bg_state(a) == "waiting"               # 세션 모름
+    call = json.dumps({"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "CronCreate",
+                                                                     "input": {"prompt": " %s " % BG}}]}}, ensure_ascii=False)
+    sched = _r68_transcript(tmp_path, [], raw_lines=[call])
+    assert "처리 안 됨" in _bg_say(BG, sched, sid="sA") and _bg_state(a) == "waiting"          # AI 예약(CronCreate) 문구
+    assert "처리 안 됨" in _bg_say(BG, str(tmp_path / "none.jsonl"), sid="sA") and _bg_state(a) == "waiting"   # 기록 확인 불가
+    assert a in _bg_say(BG, tr, sid="sA") and _bg_state(a) == "approved"                        # 같은 세션 사람 입력만
+
+
+def test_bg_word_before_request_is_not_standing_permission(tmp_root, tmp_path):
+    """S4: 대기 요청이 없을 때 먼저 친 승인어는 미래 작업의 상시 권한이 아니다 — 뒤에 생긴 요청은 그대로 차단."""
+    tr0 = _r68_transcript(tmp_path, [])
+    assert "승인한 것이 없음" in _bg_say(BG, tr0)
+    pre = _r68_transcript(tmp_path, [_r68_human(BG, age=10, sid=_BG_SID)])                    # 요청 생성 전 입력
+    cmd = CL + " hello"
+    r = agd.run(_bg_hook(cmd, tmp_root, pre))
+    assert r is not None and r.rc == 2
+    tid = _tid(r)
+    assert _bg_state(tid) == "waiting"
+    assert agd.run(_bg_hook(cmd, tmp_root, pre)).rc == 2 and _bg_state(tid) == "waiting"
+    gate.approve(tid, gate.USER_APPROVER)                                                     # 승인 기록만 있고 근거는 요청 전 입력뿐
+    r = agd.run(_bg_hook(cmd, tmp_root, pre))
+    assert r is not None and "직접 입력한 근거" in r.err and _bg_state(tid) == "approved"
+
+
+def test_bg_word_30_minutes(tmp_root, tmp_path):
+    cmd = CL + " hello"
+    tr0 = _r68_transcript(tmp_path, [])
+    tid = _tid(agd.run(_bg_hook(cmd, tmp_root, tr0)))
+    with sqlite3.connect(gate.get_db_path()) as c:
+        c.execute("UPDATE tasks SET created_at=? WHERE task_id=?", (int(time.time()) - 1801 - 5, tid))
+    assert "승인한 것이 없음" in _bg_say(BG, tr0) and _bg_state(tid) == "waiting"              # S1: 30분 지난 대기 요청은 대상 아님
+    gate.approve(tid, gate.USER_APPROVER)                                                     # 기록이 있어도
+    late = _r68_transcript(tmp_path, [_r68_human(BG, age=0, sid=_BG_SID)])
+    r = agd.run(_bg_hook(cmd, tmp_root, late))
+    assert r is not None and "직접 입력한 근거" in r.err                                       # S2: 요청 뒤 30분 넘은 입력은 근거 아님
+
+
+def test_bg_word_evidence_must_be_human_same_session(tmp_root, tmp_path):
+    """S2 반례: 승인 기록이 있어도 세션 기록의 승인어가 사람·같은 세션·단독 입력이 아니면 실행하지 않는다."""
+    cmd = CL + " hello"
+    tid = _tid(agd.run(_bg_hook(cmd, tmp_root, _r68_transcript(tmp_path, []))))
+    gate.approve(tid, gate.USER_APPROVER)
+    row = lambda text=BG, **k: _r68_human(text, age=0, sid=_BG_SID, **k)   # noqa: E731
+    bad = {"기록 없음": [], "다른 세션": [_r68_human(BG, age=0, sid="s2")], "훅 안내": [row(isMeta=True)],
+           "하위 작업 메시지": [row(origin={"kind": "task-notification"})], "사이드체인": [row(isSidechain=True)],
+           "부정": [row(BG + " 하지 마")], "질문": [row(BG + "?")], "문장 속 언급": [row("보고: " + BG)],
+           "붙여 넣은 문서": [row("<pasted_content id='z'>%s</pasted_content id='z'>" % BG)],
+           "입력+붙여 넣은 문서": [row(BG + " <pasted_content id='z'>문서</pasted_content id='z'>")],
+           "도구 출력": [row([{"type": "tool_result", "content": BG}])]}
+    for why, rows in bad.items():
+        r = agd.run(_bg_hook(cmd, tmp_root, _r68_transcript(tmp_path, rows)))
+        assert r is not None and "직접 입력한 근거" in r.err, why
+    ok = _r68_transcript(tmp_path, [row()])
+    r = agd.run(_bg_hook(cmd, tmp_root, ok, sid="sX"))                    # 요청을 만든 세션이 아닌 세션에서 실행
+    assert r is not None and r.rc == 2 and _bg_state(tid) == "approved"   # 거부가 승인을 소모하지 않음
+    assert agd.run(_bg_hook(cmd, tmp_root, ok)) is None and _bg_state(tid) == "consumed"
+
+
+def test_bg_word_approval_bound_to_script_content_and_head(tmp_root, tmp_path):
+    """S3: 승인 뒤 스크립트 내용·올라갈 HEAD 가 바뀌면 그 승인을 쓰지 않는다 → 새 요청 · 다시 입력해야 1회."""
+    s, cmds = _bg_cmds(tmp_root)
+    cmd = cmds[2][1]
+    tr0 = _r68_transcript(tmp_path, [])
+    t1 = _tid(agd.run(_bg_hook(cmd, tmp_root, tr0)))
+    assert t1 in _bg_say(BG, tr0)
+    s.write_text("rm -r build other\n", encoding="utf-8")                                      # 승인 뒤 스크립트 내용 변경
+    typed = _r68_transcript(tmp_path, [_r68_human(BG, age=0, sid=_BG_SID)])
+    r = agd.run(_bg_hook(cmd, tmp_root, typed))
+    t2 = _tid(r)
+    assert r.rc == 2 and t2 != t1 and "바뀌어" in r.err and _bg_state(t2) == "waiting" and _bg_state(t1) == "approved"
+    assert t2 in _bg_say(BG, typed) and t1 not in _bg_say(BG, typed)                            # 재승인 (이미 승인된 t1 은 다시 세지 않음)
+    typed2 = _r68_transcript(tmp_path, [_r68_human(BG, age=0, sid=_BG_SID)])
+    assert agd.run(_bg_hook(cmd, tmp_root, typed2)) is None                                    # 바뀐 내용으로 1회
+    assert agd.run(_bg_hook(cmd, tmp_root, typed2)).rc == 2
+    repo = tmp_root / "repo"
+    commit = _git_repo(repo)
+    push = f"{G} {P} upstream main"
+    p1 = _tid(agd.run(_bg_hook(push, repo, typed2)))
+    assert p1 in _bg_say(BG, typed2)
+    commit("two")                                                                              # 승인 뒤 HEAD 변경
+    typed3 = _r68_transcript(tmp_path, [_r68_human(BG, age=0, sid=_BG_SID)])
+    r = agd.run(_bg_hook(push, repo, typed3))
+    p2 = _tid(r)
+    assert r.rc == 2 and p2 != p1 and "바뀌어" in r.err and _bg_state(p2) == "waiting"
+
+
+def test_bg_refused_form_shows_absolute_path_first_and_is_not_approvable(tmp_root, tmp_path):
+    """S5: «cd + 상대 경로 스크립트» 거부는 승인 대상이 아님 — 안내 맨 앞에 조치 · 승인어로도 풀리지 않음 (동작 변경 없음)."""
+    cmd = "cd sub; " + _risky_ps("-ArgumentList '-File','x.ps1'")
+    tr = _r68_transcript(tmp_path, [_r68_human(BG, age=0, sid=_BG_SID)])
+    r = agd.run(_bg_hook(cmd, tmp_root, tr, tool="PowerShell"))
+    assert r is not None and r.rc == 2
+    reason = json.loads(r.err)["reason"]
+    assert reason.lstrip().startswith("[조치] 절대 경로로 바꿔 다시 실행") and "cd 등" in reason and _n_requests() == 0
+    assert "승인한 것이 없음" in _bg_say(BG, tr)
+    assert agd.run(_bg_hook(cmd, tmp_root, tr, tool="PowerShell")).rc == 2 and _n_requests() == 0
+
+
+def _bg_flagged(cmd, cwd=""):
+    c = agd._strip_inert_text(agd._strip_git_commit_message(cmd), cwd)
+    return gate.detect_risk(c) is not None
+
+
+_BG_PAT = '"\\.%s\\(|%s\\(task|/%s"' % (AP, AP, AP)
+
+
+@pytest.mark.parametrize("cmd", [
+    # 실제 차단됐던 형태 (appr-4c3468a98593): 검색 결과의 칸만 찍는 awk 가 낀 읽기 전용 검색
+    "grep -rnE " + _BG_PAT + " .claude/hooks .claude/scripts --include=*.py --include=*.sh | grep -v \"/tests/\" | "
+    "grep -vE \"^\\S+:\\s*#\" | awk -F: '{print $1}' | sort | uniq -c | sort -rn | head -30",
+    "grep -n \"g.%s(\" a.py | awk '{print $1, $NF}'" % AP,
+    "rg -n \"g.%s(\" .claude/hooks | awk -F: '{print}' | wc -l" % AP,
+])
+def test_bg_s6a_search_pattern_with_print_only_awk_is_mention(cmd):
+    assert not _bg_flagged(cmd), cmd
+
+
+@pytest.mark.parametrize("cmd", [
+    "grep -n \"g.%s(\" a.py | awk '{system($0)}'" % AP,                 # 받은 줄을 실행하는 awk
+    "grep -n \"g.%s(\" a.py | awk '{print $1 | \"sh\"}'" % AP,
+    "grep -n \"g.%s(\" a.py | awk '{print $1 > \"x.sh\"}'" % AP,
+    "grep -n \"g.%s(\" a.py | awk -f prog.awk" % AP,
+    "grep -n \"g.%s(\" a.py | bash" % AP,
+    "python -c \"import g; g.%s('appr-x','user')\"" % AP,               # 실제 호출
+    "grep -n x a.py | awk '{print $1}'; python -c \"g.%s('appr-x')\"" % AP,
+])
+def test_bg_s6a_real_call_or_executing_pipe_still_blocked(cmd):
+    assert _bg_flagged(cmd), cmd
+
+
+def _bg_ledger_only(monkeypatch):
+    """HEAD 와 같은 내용 확인(_kit_script_unchanged · 별도 시험 test_approval_gate_mentions·r256 이 검증)은 작업본 상태에 따라 달라지므로,
+    여기서는 «이 kit 의 request-ledger.py 그 파일» 인지만 보는 판정으로 바꿔 hold-next 예외의 범위만 시험한다."""
+    led = ROOT / ".claude" / "scripts" / "request-ledger.py"
+    same = lambda p: os.path.normcase(os.path.realpath(p)) == os.path.normcase(os.path.realpath(led))   # noqa: E731
+    monkeypatch.setattr(agd, "_kit_script_unchanged", same)
+    return led.as_posix()
+
+
+def test_bg_s6b_hold_next_reason_is_record_only(monkeypatch):
+    led = _bg_ledger_only(monkeypatch)
+    why = "선행 의존: 남은 부분 = 실제 토큰 전후 비교 → 유료 %s 호출 = 사용자 비용 승인 필요 · 개발 단계 완료" % CL
+    assert not _bg_flagged('python -X utf8 %s hold-next "R344#1" --reason "%s"' % (led, why))
+    # 실제 차단됐던 형태 (appr-05361655ab08): 반복문 안 · 상대 경로(세션 작업 위치 기준) · 출력 다듬기 연속
+    loop = ('for x in R344#1 R354#25; do python -X utf8 .claude/scripts/request-ledger.py hold-next "$x" --reason "%s" '
+            "2>&1 | tail -1 | cut -c1-90; done" % why)
+    assert not _bg_flagged(loop, str(ROOT))
+
+
+def test_bg_s6b_real_paid_call_still_blocked(monkeypatch, tmp_path):
+    led = _bg_ledger_only(monkeypatch)
+    why = "선행 의존: 유료 %s 호출" % CL
+    fake = tmp_path / "request-ledger.py"
+    fake.write_text("print(1)\n", encoding="utf-8")
+    for cmd in (CL + " hello",
+                'python %s hold-next "R1#1" --reason "%s"; %s hello' % (led, why, CL),           # 뒤에 붙은 실제 실행
+                'python %s hold-next "R1#1" --reason "$(%s hi)"' % (led, CL),                    # 사유 안 명령 치환
+                'python %s hold-next "R1#1" --reason "%s" | bash' % (led, why),                  # 실행되는 파이프
+                'python %s hold-next "R1#1" --reason "%s"' % (fake.as_posix(), why),             # kit 의 그 파일이 아님
+                'python %s other-op "R1#1" --reason "%s"' % (led, why),                          # 기록 전용이 아닌 하위 명령
+                "for x in a b; do %s hello; done" % CL):
+        assert _bg_flagged(cmd, str(ROOT)), cmd

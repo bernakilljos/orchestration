@@ -288,7 +288,43 @@ def cmd_check(args):
         print(f"quota_ok={quota_ok} budget_ok={budget_ok}")
         ok = quota_ok and budget_ok
 
+    # 주간 Fable 비중 상한 (계정 단위 · 일 USD 한도와 별개 · 2026-12-18 R375) — 가벼운 조회. 신규 호출 직전 권위 경로 = --fable-reserve
+    if ai not in SUSPEND_MODELS:
+        try:
+            from fable_cap import is_fable_family, check as _fable_check
+            if is_fable_family(ai):
+                w = _fable_check()
+                if w.get("measured") is False:
+                    print(f"weekly=NOT_MEASURED reserve_required=1 fallback={w['fallback']}", file=sys.stderr)   # stdout 계약(종전 출력) 보존
+                else:
+                    print(f"weekly_ok={1 if w['ok'] else 0} weekly_share={w.get('share_pct')} weekly_cap={w.get('cap_pct')}"
+                          + ("" if w["ok"] else f" weekly_reason={w['reason']!r} fallback={w['fallback']}"))
+                    if not w["ok"]:
+                        ok = 0
+        except Exception as e:  # noqa: BLE001
+            print(f"weekly_ok=0 weekly_reason='UNKNOWN: {type(e).__name__}: {e}'", file=sys.stderr)
+            ok = 0
     sys.exit(0 if ok else 1)
+
+
+def cmd_fable(args):
+    """신규 Fable 자동 호출 전 원자적 예약 / 정산 / 해제 / 조회 (계정 단위 주간 비중 · fable_cap.py)."""
+    import json as _j
+    from fable_cap import reserve, settle, release, check
+    act, rid = args.fable, args.request_id
+    if act in ("reserve", "settle", "release") and not rid:
+        print(_j.dumps({"ok": False, "reason": "--request-id 필수 (재시도 이중 계산 방지 키)"}, ensure_ascii=False))
+        sys.exit(2)
+    if act == "reserve":
+        out = reserve(rid, args.model or "claude-fable-5-2", args.est_usd)
+    elif act == "settle":
+        out = settle(rid, args.usd)
+    elif act == "release":
+        out = release(rid)
+    else:
+        out = check()
+    print(_j.dumps(out, ensure_ascii=False))
+    sys.exit(0 if out.get("ok") else 1)
 
 
 def cmd_usage(args):
@@ -344,10 +380,21 @@ def main():
              "Exits 0 if OK, 1 if any gate fails.",
     )
 
+    # Fable 계열 주간 비중 상한 (계정 단위) — 신규 Fable 자동 호출 전 예약 → 호출 후 정산
+    parser.add_argument("--fable", choices=["reserve", "settle", "release", "status"],
+                        help="Fable weekly-share cap: reserve|settle|release|status (일 USD 한도와 별개)")
+    parser.add_argument("--request-id", help="예약 멱등 키 (같은 호출의 재시도는 같은 id)")
+    parser.add_argument("--model", help="--fable reserve 대상 모델")
+    parser.add_argument("--est-usd", type=float, help="--fable reserve 추정 비용 (없으면 보류)")
+    parser.add_argument("--usd", type=float, help="--fable settle 실측 비용 (없으면 비용 불명 → 보류 유지)")
+
     args = parser.parse_args()
 
     # Initialize DB schema
     init_schema()
+
+    if args.fable:
+        return cmd_fable(args)
 
     # Route routing decision (default)
     if args.task_type or args.estimated_tokens or args.ambiguous:

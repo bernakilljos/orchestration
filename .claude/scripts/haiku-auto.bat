@@ -198,7 +198,7 @@ rem --- Handle validation failure (exit 1) ---
 if !HAIKU_EXIT!==1 (
   echo [Validator-%CHILD_ID%] Validation failed. Moving to done/ for review.
   rem --- P1-1 상태머신: locked -> failed ---
-  python "%PROJECT_ROOT%\.claude\scripts\lib\task_state.py" update "%TASK_ID%" failed >nul 2>&1
+  python "%PROJECT_ROOT%\.claude\scripts\lib\task_state.py" update "%TASK_ID%" failed "haiku-%CHILD_ID%" >nul 2>&1
   for %%F in ("!PICKED_TASK!") do (
     copy "!PICKED_TASK!" "%PROJECT_ROOT%\.claude\tasks\done\%%~nxF" >nul 2>&1
     del "!PICKED_TASK!" >nul 2>&1
@@ -213,7 +213,7 @@ if !HAIKU_EXIT!==1 (
 rem --- Success (exit 0) ---
 echo [Validator-%CHILD_ID%] Validation succeeded. Review written to docs/%TODAY%/
 rem --- P1-1 상태머신: locked -> completed ---
-python "%PROJECT_ROOT%\.claude\scripts\lib\task_state.py" update "%TASK_ID%" completed >nul 2>&1
+python "%PROJECT_ROOT%\.claude\scripts\lib\task_state.py" update "%TASK_ID%" completed "haiku-%CHILD_ID%" >nul 2>&1
 for %%F in ("!PICKED_TASK!") do (
   copy "!PICKED_TASK!" "%PROJECT_ROOT%\.claude\tasks\done\%%~nxF" >nul 2>&1
   del "!PICKED_TASK!" >nul 2>&1

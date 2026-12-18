@@ -242,7 +242,7 @@ if not exist "%PROJECT_ROOT%\.claude\state\worker-git" mkdir "%PROJECT_ROOT%\.cl
 for /f "usebackq delims=" %%W in (`python "%PROJECT_ROOT%\.claude\scripts\lib\worker_git.py" sandbox "%TASK_ID%" 2^>"%PROJECT_ROOT%\.claude\state\worker-git\%TASK_ID%.sandbox-err.json"`) do set "WORK_DIR=%%W"
 if not defined WORK_DIR (
   echo [Worker-%CHILD_ID%] [ISOLATION] sandbox 생성 실패 - 운영 폴더에서 Codex 실행 안 함
-  python "%PROJECT_ROOT%\.claude\scripts\lib\task_state.py" update "%TASK_ID%" failed >nul 2>&1
+  python "%PROJECT_ROOT%\.claude\scripts\lib\task_state.py" update "%TASK_ID%" failed "codex-%CHILD_ID%" >nul 2>&1
   for %%F in ("%PICKED_TASK%") do attrib -r "%%F" >nul 2>&1
   for %%F in ("%PICKED_TASK%") do del "%PROJECT_ROOT%\.claude\tasks\locks\%%~nF.lock" 2>nul
   echo [Worker-%CHILD_ID%] 사유: .claude\state\worker-git\%TASK_ID%.sandbox-err.json - 30초 후 재시도
@@ -297,7 +297,7 @@ if exist "%PROJECT_ROOT%\.claude\hooks\post-impl-verify.sh" (
   if !VERIFY_EXIT! NEQ 0 (
     echo [Worker-%CHILD_ID%] [VERIFY FAIL] Errors found — task NOT marked as done
     rem --- P1-1 상태머신: locked -> failed ---
-    python "%PROJECT_ROOT%\.claude\scripts\lib\task_state.py" update "%TASK_ID%" failed >nul 2>&1
+    python "%PROJECT_ROOT%\.claude\scripts\lib\task_state.py" update "%TASK_ID%" failed "codex-%CHILD_ID%" >nul 2>&1
     for %%F in ("%PICKED_TASK%") do del "%PROJECT_ROOT%\.claude\tasks\locks\%%~nF.lock" 2>nul
     goto LOOP
   )
@@ -311,7 +311,7 @@ python "%PROJECT_ROOT%\.claude\scripts\lib\independent_verifier.py" codex-check 
 set "CHECK_EXIT=!errorlevel!"
 if !CHECK_EXIT! EQU 2 (
   echo [Worker-%CHILD_ID%] [CHECK FAIL] regression or report FAIL - task NOT marked as done
-  python "%PROJECT_ROOT%\.claude\scripts\lib\task_state.py" update "%TASK_ID%" failed >nul 2>&1
+  python "%PROJECT_ROOT%\.claude\scripts\lib\task_state.py" update "%TASK_ID%" failed "codex-%CHILD_ID%" >nul 2>&1
   for %%F in ("%PICKED_TASK%") do del "%PROJECT_ROOT%\.claude\tasks\locks\%%~nF.lock" 2>nul
   goto LOOP
 )
@@ -333,7 +333,7 @@ for %%F in ("%PICKED_TASK%") do (
 )
 
 rem --- P1-1 상태머신 (2026-10-26): locked -> completed ---
-python "%PROJECT_ROOT%\.claude\scripts\lib\task_state.py" update "%TASK_ID%" completed >nul 2>&1
+python "%PROJECT_ROOT%\.claude\scripts\lib\task_state.py" update "%TASK_ID%" completed "codex-%CHILD_ID%" >nul 2>&1
 
 rem --- Git commit (git 설정된 경우) — 2026-11-06: 이 작업이 바꾼 파일만 커밋 · push 는 승인 대기 등록만 ---
 rem     종전 add . / commit / push 는 승인 게이트 밖 원격 push + 작업 전 미커밋 파일 혼입 (FINAL_AUDIT §42)

@@ -305,3 +305,36 @@ def test_6f8a_decision_unit_scope_matrix():
         assert unit(line, pick) is None, line
     u = unit(f"{k} 결정: 종결", "종결")
     assert u["key"] == k and u["affirmative"] is True and u["text"]
+
+
+def test_f6bd1983_only_particle_scope_rejected_both_paths(tmp_path):
+    """12-18 긴급 지시 f6bd1983 3번: «화면만 종결»·«화면 범위만 종결» 처럼 «만» 으로 다른 범위를 한정한 결정이
+    key 전체(whole) 결정으로 수용돼 요청 기준(로그)의 근거가 되던 것 — 실제 Git 소비 경로 두 갈래(key 앞 12자리 절 판정 · key 전체 줄 판정)."""
+    k, remote_commit, C = _setup(tmp_path)
+    bad = []
+    for i, tail in enumerate(["로그 참고. 화면만 종결", "로그 참고. 화면 범위만 종결", "로그 참고. 화면만 범위에서 제외",
+                              "화면만 종결", "로그 참고. 화면만 범위 종결"]):
+        for kk in (k, k[:12]):
+            sha = remote_commit(f"\n## USER-DECISION-O{i}\n- {kk} {tail}\n", f"only-{i}-{len(kk)}")
+            if C(sha).returncode != 2:
+                bad.append((tail, len(kk)))
+    assert bad == []
+
+
+def test_f6bd1983_only_particle_unit_matrix():
+    m = _acr()
+    k, names, known = "52603ca4aaaabbbb", {"로그"}, {"명령", "로그"}
+
+    def units(line):
+        spans = m._clause_spans(line)
+        return [m._decision_unit(line, i, k, names, known) for i in m._closure_clause_indexes(line, spans)]
+
+    for line in [f"{k} 로그 참고. 화면만 종결", f"{k} 로그 참고. 화면 범위만 종결", f"{k} 화면만 종결",
+                 f"{k} 로그 참고. 화면만 범위 종결"]:
+        assert not any(units(line)), line
+    # 정상 결정은 그대로 수용: 요청 기준만 · 전체 · 정확 기준 · 증거 서술의 «로 종결»
+    assert units(f"{k} 로그만 종결")[0]["scope"] == "requested"
+    assert units(f"{k} 로그 범위만 종결")[0]["scope"] == "requested"
+    assert units(f"{k} 결정: 종결")[0]["scope"] == "whole"
+    assert units(f"{k} 전체 범위 종결")[0]["scope"] == "whole"
+    assert units(f"{k} 로그 기준은 요약 증거로 종결 인정")[0]["scope"] == "requested"

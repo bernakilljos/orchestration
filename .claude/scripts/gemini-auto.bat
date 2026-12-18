@@ -216,9 +216,9 @@ set "GEMINI_EXIT=!errorlevel!"
 
 rem --- P1-1 상태머신: locked -> completed/failed (gemini-a exit code 기반) ---
 if !GEMINI_EXIT! EQU 0 (
-  python "%PROJECT_ROOT%\.claude\scripts\lib\task_state.py" update "%TASK_ID%" completed >nul 2>&1
+  python "%PROJECT_ROOT%\.claude\scripts\lib\task_state.py" update "%TASK_ID%" completed "gemini-%CHILD_ID%" >nul 2>&1
 ) else (
-  python "%PROJECT_ROOT%\.claude\scripts\lib\task_state.py" update "%TASK_ID%" failed >nul 2>&1
+  python "%PROJECT_ROOT%\.claude\scripts\lib\task_state.py" update "%TASK_ID%" failed "gemini-%CHILD_ID%" >nul 2>&1
 )
 
 rem 완료된 태스크 done 폴더로 이동

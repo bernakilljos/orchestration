@@ -161,6 +161,31 @@ def _shell_quote_spans(seg: str):
 _PIPE_INERT = set(_SEARCH_CMDS) | {"head", "tail", "wc", "sort", "uniq", "cut", "tr", "less", "more", "column", "nl"}
 
 
+#: 12-18 R375 P0 S6(a) (appr-4c3468a98593): `grep -rnE "…approve\(…" 폴더 | … | awk -F: '{print $1}' | sort | uniq -c` 처럼
+#:   검색 결과의 칸만 찍는 awk 단계가 끼면 «실행될 수 있는 파이프» 로 보고 검색어를 가리지 않아, 검색어 속 글자가 자기 승인 호출로 차단됐다.
+#:   awk 는 프로그램이 «{print $N…}» 하나뿐일 때만 읽기 전용 (system·getline·파이프·리다이렉트·변수 대입이 있으면 그대로 검사).
+_RX_AWK_PRINT_ONLY = _LazyRe(r"\s*awk(?:\s+-F\s*(?:'[^']{1,3}'|[^\s'\"|;&<>$`]{1,3}))?"
+                             r"\s+'\{\s*print(?:\s+\$(?:\d+|NF)(?:\s*,\s*\$(?:\d+|NF))*)?\s*;?\s*\}'\s*")
+
+
+def _raw_pipe_stages(seg: str, spans: list) -> list:
+    """따옴표 밖의 단일 '|' 로 나눈 원문 단계 (따옴표 안 글자 보존 · _mask_search_segment 의 뼈대 나누기와 같은 경계)."""
+    cuts, k = [], 0
+    for i, ch in enumerate(seg):
+        while k < len(spans) and spans[k][1] <= i:
+            k += 1
+        if k < len(spans) and spans[k][0] <= i < spans[k][1]:
+            continue
+        if ch == "|" and seg[i - 1:i] != "|" and seg[i + 1:i + 2] != "|":
+            cuts.append(i)
+    out, last = [], 0
+    for c in cuts:
+        out.append(seg[last:c])
+        last = c + 1
+    out.append(seg[last:])
+    return out
+
+
 def _mask_search_segment(seg: str) -> str:
     """검색 명령 세그먼트의 검색어만 '__PATTERN__' 으로 — 따옴표 짝 불일치·실행되는 파이프 뒤 명령이면 그대로."""
     spans = _shell_quote_spans(seg)
@@ -172,9 +197,13 @@ def _mask_search_segment(seg: str) -> str:
         last = b
     skel.append(seg[last:])
     stages = re.split(r"(?<!\|)\|(?!\|)", "".join(skel))
-    for st in stages[1:]:
+    raw_stages = _raw_pipe_stages(seg, spans)
+    for n, st in enumerate(stages[1:], 1):
         w = st.strip().split()
-        if not w or os.path.basename(w[0]).lower() not in _PIPE_INERT:
+        name = os.path.basename(w[0]).lower() if w else ""
+        if name == "awk" and len(raw_stages) == len(stages) and _RX_AWK_PRINT_ONLY.fullmatch(raw_stages[n]):
+            continue     # 칸만 찍는 awk — 받은 줄을 실행하지 않는다
+        if name not in _PIPE_INERT:
             return seg   # 검색 결과를 다른 명령이 받아 실행할 수 있음 (grep … | bash)
     out, last = [], 0
     for a, b in spans:
@@ -300,6 +329,9 @@ _INERT_LEADERS = {"echo", "printf", "write-host", "write-output"}
 _INERT_KIT_SCRIPTS = {("auto-save-next-actions.py", "manual-add"),
                       ("request-ledger.py", "add"), ("request-ledger.py", "complete"),
                       ("approval-gate.py", "withdraw"),
+                      # 12-18 R375 P0 S6(b) (appr-05361655ab08): hold-next 사유 문장 속 명령 이름(유료 모델 호출 등)을 실행으로 판정 —
+                      #   cmd_hold_next 는 후보 ID·사유를 세션 보류 기록·dispatch-log 에 문자열로만 저장 (subprocess·exec 없음 · HEAD 와 같은 내용일 때만)
+                      ("request-ledger.py", "hold-next"),
                       ("approval-gate.py", "detect")}   # R293 detect 는 문자열 판정·출력만 (실행·기록 X) — 인자의 위험 단어 = 언급
 _RX_PY = _LazyRe(r"^(?:py|python(?:3(?:\.\d+)?)?)(?:w)?(?:\.exe)?$", re.I)
 
@@ -360,7 +392,9 @@ def _kit_script_unchanged(path: str) -> bool:
 
 def _inert_args_segment(seg: str, base: str = "") -> bool:
     # §84 맨 끝 출력 다듬기(2>&1 · | tail/head -N)는 인자를 실행하지 않는다 — 그것만 떼고 판정 (다른 파이프는 그대로 불허)
-    seg = re.sub(r"(?:\s+2>&1)?(?:\s*\|\s*(?:tail|head)(?:\s+-n)?\s+-?\d+)?\s*$", "", seg)
+    #   12-18 S6(b): 출력 다듬기가 이어진 꼴(| tail -1 | cut -c1-90)·반복문 안(`do <명령>`)도 같은 명령 — 실제 차단된 형태
+    seg = re.sub(r"(?:\s+2>&1)?(?:\s*\|\s*(?:(?:tail|head)(?:\s+-n)?\s+-?\d+|cut\s+-c\s*[\d,-]+))*\s*$", "", seg)
+    seg = re.sub(r"^\s*do\s+", "", seg)
     skeleton = _RX_QUOTED.sub("''", seg)
     # 2026-11-09 리뷰 MUST 1·2: 셸이 따옴표 짝을 정규식과 다르게 읽는 문자(\ ^ $' $")·백그라운드 & ·
     #   짝 안 맞는 따옴표가 따옴표 밖에 있으면 판정하지 않는다 (가리지 않음 → 그대로 검사)
@@ -791,6 +825,12 @@ def run_action(ctx, action):
     return None
 
 
+def _refused_lead(e) -> str:
+    """12-18 R375 P0 S5: «cd + 상대 경로 스크립트» 거부는 승인 대상이 아니다(승인어·/approve 로 풀리지 않음) — 할 일을 문구 맨 앞에.
+    판정·차단 동작은 그대로 (안내 순서만)."""
+    return " [조치] 절대 경로로 바꿔 다시 실행 (승인 대상 아님 — 승인으로 풀리지 않음) ·" if "절대 경로로 실행" in str(e) else ""
+
+
 def _block(reason: str, sysmsg: str):
     err = json.dumps({"decision": "block", "reason": reason, "systemMessage": sysmsg}, ensure_ascii=False, indent=2) + "\n"
     return Result(2, "", err)
@@ -954,6 +994,17 @@ def _typed_slash_approve(entry: dict) -> str:
     return "/approve " + m.group(1).strip() if m else ""
 
 
+def _approval_word_typed(entry: dict) -> bool:
+    """transcript 항목이 사람이 직접 친 승인어 단독 입력인가 (S2 · 판정 정본 = user_approval.is_approval_word).
+    붙여 넣은 글·명령 태그가 섞인 항목('<' 포함)·사람 입력이 아닌 항목(_human_text 가 빈 값)은 아니다."""
+    c = (entry.get("message") or {}).get("content")
+    if isinstance(c, list):
+        c = " ".join(b.get("text", "") for b in c if isinstance(b, dict) and b.get("type") == "text")
+    if not isinstance(c, str) or "<" in c or not _human_text(entry).strip():
+        return False
+    return _ua().is_approval_word(c)
+
+
 def human_approval_seen(payload: dict, task_id: str, st: dict) -> bool:
     """이 세션 기록에 사람이 직접 입력한 승인이 있는가 — origin.kind=human 인 항목 중 요청이 생긴 뒤의 `/approve <id>` 또는
     자연어 삭제 지시(user_approval 이 인정하는 형태). 예약·하위 작업·다른 세션 메시지는 origin 이 human 이 아니라 근거가 안 된다.
@@ -980,6 +1031,12 @@ def human_approval_seen(payload: dict, task_id: str, st: dict) -> bool:
                 if (sid and e.get("sessionId") and e.get("sessionId") != sid) or ts < int(since) - 5 or ts > time.time() + 60:
                     continue
                 if slash and _typed_slash_approve(e) == "/approve " + task_id:
+                    return True
+                # 12-18 R375 P0 S2: 승인어 단독 입력 — 이 세션(훅 세션 = 기록 세션 = 요청을 만든 세션) · 요청이 생긴 뒤 · 30분 안 ·
+                #   그 입력으로 승인이 기록된 시각 앞뒤 2분 안. 요청 전에 미리 친 것(S4)·다른 세션·세션 모름 = 근거 아님
+                if (at and sid and e.get("sessionId") == sid and (st.get("risk_detail") or {}).get("session") == sid
+                        and int(since) <= ts <= int(since) + _INTENT_MAX_AGE and abs(ts - int(at)) <= 120
+                        and _approval_word_typed(e)):
                     return True
                 text = _human_text(e).strip()
                 m = _CMD_TAGS.search(text)
@@ -1224,7 +1281,7 @@ def _run(ctx, box):
             risk, nested = _scan_scripts(raw_cmd, cmd, raw_cwd, mod.detect_risk)
         except _ArtifactRefused as e:
             _safe_log(log, "[%s] REFUSED-SCAN: %s | cmd=%s\n" % (time.strftime("%Y-%m-%d_%H:%M:%S"), e, cmd))
-            return _block(" 실행할 스크립트 내용을 확인할 수 없어 차단 — %s" % e,
+            return _block(_refused_lead(e) + " 실행할 스크립트 내용을 확인할 수 없어 차단 — %s" % e,
                           "HITL Approval Gate — 스크립트 내용 확인 불가로 차단 (승인 요청 없음)")
     if risk is None:
         return None
@@ -1268,7 +1325,7 @@ def _run(ctx, box):
             desc += " · 올라갈 HEAD %s · 브랜치 %s" % (head[:7], arts.get("git:branch"))
     except _ArtifactRefused as e:
         _safe_log(log, "[%s] REFUSED: %s | %s | cmd=%s\n" % (time.strftime("%Y-%m-%d_%H:%M:%S"), category, e, cmd))
-        return _block(" 위험 명령 감지 (%s): %s. 실행할 스크립트 내용을 확정할 수 없어 승인으로도 실행하지 않음 — %s"
+        return _block(_refused_lead(e) + " 위험 명령 감지 (%s): %s. 실행할 스크립트 내용을 확정할 수 없어 승인으로도 실행하지 않음 — %s"
                       % (category, desc, e), "HITL Approval Gate — 스크립트 확정 불가로 차단 (승인 요청 없음)")
     # 2026-11-09 승인 불변성: 범위 지문(명령·폴더 + 스크립트 해시·HEAD·ref·브랜치·원격)이 같은 «승인된» 행만 소비한다.
     #   같은 범위의 대기 행이 있으면 그 번호를 그대로 안내 (수정 X) · 그 밖에는 항상 새 번호로 새 행 (기존 행 덮어쓰기 X).

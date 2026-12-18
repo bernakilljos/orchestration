@@ -2036,7 +2036,10 @@ def _clause_scope(clause: str, names: set, known: set) -> tuple:
     #   ② «기준» 이 없어도 «<무엇> 범위 제외·종결» 의 <무엇> 이 전체 범위 말·key 가 아니면 다른 범위 («로그 참고. 화면 범위 제외»)
     others |= {w for w in re.findall(r"([0-9A-Za-z가-힣_]+)\s*기준", clause)
                if w not in _WHOLE_SCOPE_WORDS and w not in _NOT_SCOPE_WORDS and w not in names}
-    others |= {w for w in re.findall(r"([0-9A-Za-z가-힣_]+)\s+범위\s*(?:제외|종결)", clause)
+    #   ③ 12-18 f6bd1983 3번: «만» 으로 한정한 범위도 같게 («화면만 종결» · «화면 범위만 종결» · «화면만 범위 종결») —
+    #      종전엔 «만» 이 붙으면 위 ② 에 안 걸려 key 전체 결정(whole)으로 수용됐다
+    others |= {w for w in re.findall(r"(?<![0-9A-Za-z가-힣_])([0-9A-Za-z가-힣_]+?)(?:만\s*(?:범위\s*)?(?:에서\s*)?|\s+범위\s*(?:만\s*)?(?:에서\s*)?)"
+                                     r"(?:제외|종결)", clause)
                if w not in _WHOLE_SCOPE_WORDS and w not in _NOT_SCOPE_WORDS and w not in names and not _HEX_ID_RX.fullmatch(w)}
     if not others:
         return ("requested" if req else "whole"), others
@@ -4044,10 +4047,44 @@ def cmd_ack(target: str) -> int:
     return 0 if done and not refused else (4 if blocked else 2)
 
 
+def cmd_report_sync_check() -> int:
+    """3b9fedc3 P0 REPORT-SYNC (12-18): 커밋할 트리(인덱스)의 reports/<ID>.md blob 과 «같은 트리» state.json 의
+    requests.<ID>.report_blob 을 비교 — 다르면 2 (커밋 훅이 차단). report 실행 뒤 본문에 절을 더 붙여 보고 파일만 push 하면
+    원격 blob 이 기록과 영영 달라 report-pushed 관측(poll 1675행)이 성립하지 않았다 (12-18 실측: 31ff2eec ≠ 76000418).
+    고치는 길 = 같은 head 로 `report <ID>` 재실행(본문 blob 만 갱신 · 563~579행) 후 state.json 도 함께 스테이징.
+    보고 기록이 없는 요청·보고 파일을 바꾸지 않은 커밋은 비교하지 않는다 (0). 인덱스의 state 를 못 읽으면 2 (확정 불가 = 차단)."""
+    staged = [p for p in _git("diff", "--cached", "--name-only").split("\n")
+              if re.fullmatch(r"\.ai-collab/reports/[A-Za-z0-9_-]+\.md", p)]
+    if not staged:
+        return 0
+    try:
+        st = json.loads(_git("show", ":.ai-collab/state.json") or "")
+    except ValueError:
+        print("[ai-collab] 보고 동기화 확인 불가 — 커밋할 트리의 .ai-collab/state.json 을 읽지 못함 (UNKNOWN · 차단)", file=sys.stderr)
+        return 2
+    bad = []
+    for p in staged:
+        rid = Path(p).stem
+        ent = (st.get("requests") or {}).get(rid)
+        if not isinstance(ent, dict) or not ent.get("report_blob"):
+            continue
+        blob = _git("rev-parse", ":" + p)
+        if blob and blob != ent["report_blob"]:
+            bad.append(f"{rid}: 커밋할 보고 {blob[:8]} ≠ state.report_blob {str(ent['report_blob'])[:8]}")
+    if bad:
+        print("[ai-collab] 보고 본문과 원장(state.json) 불일치 — " + " · ".join(bad)
+              + " → `python -X utf8 .claude/scripts/ai-collab-report.py report <ID>` 를 다시 실행하고 .ai-collab/state.json 도 함께 스테이징",
+              file=sys.stderr)
+        return 2
+    return 0
+
+
 def main(argv: list) -> int:
     if not argv:
         print(__doc__)
         return 2
+    if argv[0] == "report-sync-check":
+        return cmd_report_sync_check()
     op = argv[0]
     if op == "report" and len(argv) >= 2:
         opts = dict(zip(argv[2::2], argv[3::2]))

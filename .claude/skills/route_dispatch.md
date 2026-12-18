@@ -88,7 +88,7 @@ IF MYTHOS:
     IF estimated_cost_usd >= 5.0:
       ASK USER (cost critical CLAUDE.md § 7-11)
     CLAUDE_FABLE_5 + /effort mythos
-  ELIF result.fable_ok == 0:  # 20% cap 도달
+  ELIF result.fable_ok == 0 OR weekly_ok == 0:  # 일 USD cap 또는 계정 주간 Fable 비중 50% 도달 (신규 호출 전 route.py --fable reserve)
     NOTIFY user (cost critical) → fallback CLAUDE_OPUS_5
   ELSE:
     fallback CLAUDE_OPUS_5 (quota/budget 차단)

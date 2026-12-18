@@ -2035,3 +2035,30 @@ def test_8397fe4c_ack_before_report_is_recorded_as_answered(tmp_path):
     _set_r1_partial(r)
     assert _run(r, "report", "R1").returncode == 0
     assert ".ai-collab/reviews/R1.md" not in (_state(r)["requests"]["R1"].get("answered") or {})
+
+
+def test_3b9fedc3_report_sync_check_blocks_report_only_commit_after_extra_section(tmp_path):
+    """3b9fedc3 P0 REPORT-SYNC (12-18 실측 31ff2eec ≠ 76000418): report 뒤 절을 덧붙인 보고서만 스테이징하면 커밋할 트리의
+    보고 blob ≠ 같은 트리 state.report_blob → report-sync-check 2 (커밋 훅 차단) · report 재실행 + state 함께 스테이징 = 0 ·
+    보고서를 바꾸지 않은 커밋 · 보고 기록 없는 요청 = 비교 안 함(0)."""
+    import subprocess as _sp
+    r = _repo(tmp_path)
+    g = lambda *a: _sp.run(["git", "-C", str(r), *a], capture_output=True, text=True, encoding="utf-8")
+    assert _run(r, "report", "R1").returncode == 0
+    g("add", "-A")
+    assert _run(r, "report-sync-check").returncode == 0                          # report 직후 = 일치
+    g("commit", "-qm", "report")
+    assert _run(r, "report-sync-check").returncode == 0                          # 보고서 미스테이징 = 비교 안 함
+    rpt = r / ".ai-collab" / "reports" / "R1.md"
+    rpt.write_text(rpt.read_text(encoding="utf-8") + "\n## 추가 절\n- 증거\n", encoding="utf-8")
+    g("add", ".ai-collab/reports/R1.md")
+    bad = _run(r, "report-sync-check")
+    assert bad.returncode == 2 and "불일치" in bad.stderr and "R1" in bad.stderr, bad.stderr
+    assert _run(r, "report", "R1").returncode == 0                               # 같은 head → 본문 blob 만 갱신
+    assert _run(r, "report-sync-check").returncode == 2                          # state 를 아직 스테이징 안 함 = 같은 트리 아님
+    g("add", ".ai-collab/state.json")
+    assert _run(r, "report-sync-check").returncode == 0
+    other = r / ".ai-collab" / "reports" / "R77.md"                              # 보고 기록 없는 요청
+    other.write_text("# 메모\n", encoding="utf-8")
+    g("add", ".ai-collab/reports/R77.md")
+    assert _run(r, "report-sync-check").returncode == 0

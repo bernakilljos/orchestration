@@ -1,5 +1,5 @@
 ---
-description: Mythos-class 모드 활성 — Claude Fable 5 직통 (Opus 4.8 2배 비용·일일 budget 20% 게이트)
+description: Mythos-class 모드 활성 — Claude Fable 5 직통 (Opus 4.8 2배 비용·주간 Fable 비중 50% 게이트)
 allowed-tools: Bash(python:*), Read, Edit
 ---
 
@@ -25,7 +25,7 @@ python .claude/scripts/route.py --check claude-fable-5
 
 # 2. 차단 시 자동 fallback
 #  - quota_ok=0 → Opus 4.8 로 자동 fallback
-#  - fable_ok=0 (일일 20% cap 도달) → Opus 4.8 로 자동 fallback + 사용자 알림 (cost critical)
+#  - fable_ok=0 (일 USD cap) 또는 weekly_ok=0 (계정 주간 Fable 비중 50% 도달 · 신규 호출 전 `route.py --fable reserve --request-id <id> --model <m> --est-usd <n>` · 호출 후 `--fable settle --usd <실측>`) → Opus 4.8 로 자동 fallback + 사용자 알림 (cost critical)
 #  - budget_ok=0 → 일일 budget 초과 → 모든 호출 차단
 
 # 3. OK 시 Fable 5 호출
@@ -72,7 +72,7 @@ python .claude/scripts/route.py --check claude-fable-5
 | 조건 | fall back |
 |---|---|
 | quota 초과 | Opus 4.8 |
-| 일일 fable 20% cap | Opus 4.8 + 사용자 알림 (cost critical) |
+| 주간 Fable 비중 50% (계정 단위) · 비용 불명·측정 불가도 보류 | Opus 4.8 + 사용자 알림 (cost critical) |
 | 일일 budget 초과 | 모든 호출 차단 (CLAUDE.md § 3.3) |
 | 보안/생물/화학 키워드 | Opus 4.8 (Anthropic 자동) |
 | Fable 5 API fail | Opus 4.8 + 재시도 (지수 backoff) |

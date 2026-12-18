@@ -3112,3 +3112,12 @@ scheduler_only goal 33 등록 (PENDING · 수동 호출 X) · 다음 자연 사�
 - 2026-12-18 R834 전파(merge-to-target): .bat·.cmd·.ps1 은 CRLF 로 씀 · 이미 LF 로 깔린 것은 다음 전파 때 복구 — 커밋 스냅샷(LF)을 그대로 써서 주차 13개·lottoclaude 12개 배치가 LF 가 됐던 원인
 - 2026-12-18 R834 보완(독립 검토 6번): 줄끝만 복구할 때 대상 파일 자체를 변환(«현재 상태» 줄 등 대상 바이트 보존) · 3-way 병합본도 Windows 스크립트는 CRLF
 - 2026-12-18 R375 52603ca4 보완(독립 검토 3번): 사용자 결정 구절의 «<말> 기준»(결정 표현과 떨어져도)·«<말> 범위 제외»(기준 말 없어도)가 다른 범위를 가리키면 요청 기준 근거 아님 · 실제 결정 재생 16/16·5,665쌍 변화 0
+- 2026-12-18 R375 52603ca4 보완(f6bd1983 3번): «화면만 종결»·«화면 범위만 종결»·«화면만 범위 종결» 처럼 «만» 으로 다른 범위를 한정한 결정도 다른 범위 → 요청 기준 근거 아님 (종전엔 key 전체 결정으로 수용) · 실제 결정 재생 16/16·5,665쌍 변화 0
+- 2026-12-18 R375 백금루비 P0 (f6bd1983 2번): 사용자가 «백금루비» 를 단독 입력하면 이 세션의 30분 안 대기 승인 요청 전부 승인(종류 무관 · 각 1회 · 스크립트·HEAD 바뀌면 재승인 · 먼저 입력은 사전 승인 아님) · cd+상대 경로 거부 문구 맨 앞 «[조치] 절대 경로로 다시 실행» · 검색어 속 approve( · hold-next 사유 속 명령 이름 오탐 제거(실제 실행은 차단 유지)
+- 2026-12-18 R375 REPORT-SYNC (3b9fedc3): 협업 보고서(.ai-collab/reports/<ID>.md)를 커밋할 때 같은 트리의 state.json report_blob 과 다르면 커밋 차단 — report 뒤 절을 더 붙였으면 `ai-collab-report.py report <ID>` 재실행 후 state.json 도 함께 스테이징 (비교 정본 report-sync-check)
+- 2026-12-18 R375 STOP-REENTRY (abf33810): Stop 게이트는 같은 세션·같은 상태(소스·시험 파일 내용, 시험 결과, 게이트 시작/종료, 보고 초안 내용)에서는 계약 시험 차단과 병렬 안내를 합쳐 1회만 막고, 상태가 바뀌면 다시 1회 평가 (독립 착수 후보는 첫 차단 문구에 함께 · 계약 미완료 기록 유지 · 정본 request-ledger._stop_state_fp)
+- 2026-12-18 R375 전파 훅 병합 (aa2f6fb4): merge-to-target 은 훅을 파일명이 아니라 폴더·인자·출력 목적지까지 비교 — 사용자 지정 로그·경로 훅은 보존하고 kit 과 완전히 같은 중복만 하나로 줄이며 재병합은 무변경
+- 2026-12-18 R375 Fable 계정 한도 (928b9809): Fable·Mythos 계열은 계정 단위 주간 사용 비중 50% 까지만 자동 호출 (60 은 FABLE_WEEKLY_CAP_PCT 명시 때만) — 호출 전 `route.py --fable reserve --request-id <id> --model <모델> --est-usd <예상>` · 끝나면 `--fable settle --request-id <id> --usd <실측>` · 한도 도달·비용·측정 불명이면 보류하고 Opus 5.5 로 대체 · 일 USD 한도와 별개 · CLI 주 세션 직접 모델 지정은 사전 통제 불가
+- 2026-12-18 R824 환경 지문 (b1468294): 격리 게이트(gate-isolated)와 일반 검증기는 pytest 동작에 영향 주는 PYTEST_* 환경 변수 전체(PYTEST_DISABLE_PLUGIN_AUTOLOAD·PLUGINS·ADDOPTS 등 · 시험별 PYTEST_CURRENT_TEST 제외)를 같은 정본(lib/gate_env_inputs.py)으로 지문에 넣는다 — 값 원문 대신 해시
+- 2026-12-18 R375 멱등·큐·소유권 (df98fba4): 요청 원장 멱등 키는 전체 글 기준 · auto-dispatch 큐 파일명은 본문 해시 포함·덮어쓰기 금지·같은 본문 재전송은 기존 파일 재사용 · task_state 의 completed/failed 는 worker 인자를 주면 locked 소유 worker 만 성공(codex·gemini·haiku-auto.bat 이 소유 worker 를 넘김 · 인자 없는 호출은 기존 동작)
+- 2026-12-18 R375 직접/복붙 출처 (928b9809): 붙여넣은 글은 직접 쓴 글이 «이대로 해줘» 등으로 명시 채택할 때만 원장 항목에 해시·요약으로 연결(origin=pasted_adopted · 직접 글 우선) · 붙여넣기만 온 지시는 pasted_only(낮은 우선) · 붙여넣은 글의 승인어·«금지» 문구는 승인·한도 완화 근거가 아님

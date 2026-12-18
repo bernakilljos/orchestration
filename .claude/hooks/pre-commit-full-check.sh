@@ -71,6 +71,15 @@ fi
 STAGED=$(git diff --cached --name-only 2>/dev/null)
 MISSING=""
 
+# 0. 3b9fedc3 P0 REPORT-SYNC (12-18): 협업 보고서를 커밋하면 같은 트리의 state.json report_blob 과 일치해야 한다
+#    (report 뒤 절을 더 붙여 보고서만 push → 원격 blob ≠ 원장 → report-pushed 관측 불성립). 비교 정본 = ai-collab-report.py report-sync-check
+if echo "$STAGED" | grep -qE '^\.ai-collab/reports/[^/]+\.md$' && [ -f .claude/scripts/ai-collab-report.py ]; then
+  if ! SYNC_OUT=$(python -X utf8 .claude/scripts/ai-collab-report.py report-sync-check 2>&1); then
+    echo "[X] [BLOCK] $SYNC_OUT" >&2
+    exit 2
+  fi
+fi
+
 # 1. plugins/hooks/scripts 변경 -> guide.txt 필수
 if echo "$STAGED" | grep -qE '^(plugins/|\.claude/hooks/|\.claude/scripts/|setup/)'; then
   echo "$STAGED" | grep -q "^guide.txt" || MISSING="$MISSING\n  - guide.txt (§6-§12-§17)"
