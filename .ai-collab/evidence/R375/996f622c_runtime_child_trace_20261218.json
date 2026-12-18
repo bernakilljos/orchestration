@@ -1,0 +1,595 @@
+{
+ "kit": "orchestration_v1",
+ "python": "3.14.2",
+ "psutil": "7.2.2",
+ "poll_ms": 2,
+ "limit": "creationflags 는 바깥에서 관측 불가 · 2ms 보다 짧게 사는 자식은 놓칠 수 있음",
+ "cases": [
+  {
+   "case": "pre Bash 읽기 명령",
+   "rc": 0,
+   "wall_ms": 490,
+   "children": 1,
+   "visible_window_children": 0,
+   "any_window_children": 0,
+   "tree": [
+    {
+     "exe": "conhost.exe",
+     "cmd": "\\??\\C:\\WINDOWS\\system32\\conhost.exe 0x4",
+     "ppid": 23936,
+     "depth": 1,
+     "windows": []
+    }
+   ]
+  },
+  {
+   "case": "pre Bash 위험 아님 python",
+   "rc": 0,
+   "wall_ms": 495,
+   "children": 1,
+   "visible_window_children": 0,
+   "any_window_children": 0,
+   "tree": [
+    {
+     "exe": "conhost.exe",
+     "cmd": "\\??\\C:\\WINDOWS\\system32\\conhost.exe 0x4",
+     "ppid": 6604,
+     "depth": 1,
+     "windows": []
+    }
+   ]
+  },
+  {
+   "case": "post Bash",
+   "rc": 0,
+   "wall_ms": 389,
+   "children": 1,
+   "visible_window_children": 0,
+   "any_window_children": 0,
+   "tree": [
+    {
+     "exe": "conhost.exe",
+     "cmd": "\\??\\C:\\WINDOWS\\system32\\conhost.exe 0x4",
+     "ppid": 24640,
+     "depth": 1,
+     "windows": []
+    }
+   ]
+  },
+  {
+   "case": "pre Bash git commit 판정",
+   "rc": 0,
+   "wall_ms": 3143,
+   "children": 75,
+   "visible_window_children": 0,
+   "any_window_children": 0,
+   "tree": [
+    {
+     "exe": "conhost.exe",
+     "cmd": "\\??\\C:\\WINDOWS\\system32\\conhost.exe 0x4",
+     "ppid": 25088,
+     "depth": 1,
+     "windows": []
+    },
+    {
+     "exe": "bash.exe",
+     "cmd": "C:\\Program Files\\Git\\usr\\bin\\bash.EXE C:\\pjt\\orchestration_v1/.claude/hooks/secret-scan.sh",
+     "ppid": 25088,
+     "depth": 1,
+     "windows": []
+    },
+    {
+     "exe": "bash.exe",
+     "cmd": "C:\\Program Files\\Git\\usr\\bin\\bash.EXE C:\\pjt\\orchestration_v1/plugins/sec_scan/hooks/pre-commit-secrets.sh",
+     "ppid": 25088,
+     "depth": 1,
+     "windows": []
+    },
+    {
+     "exe": "bash.exe",
+     "cmd": "C:\\Program Files\\Git\\usr\\bin\\bash.EXE C:\\pjt\\orchestration_v1/.claude/hooks/pre-commit-full-check.sh",
+     "ppid": 25088,
+     "depth": 1,
+     "windows": []
+    },
+    {
+     "exe": "bash.exe",
+     "cmd": "C:\\Program Files\\Git\\usr\\bin\\bash.EXE C:\\pjt\\orchestration_v1/.claude/hooks/secret-scan.sh",
+     "ppid": 11008,
+     "depth": 2,
+     "windows": []
+    },
+    {
+     "exe": "bash.exe",
+     "cmd": "C:\\Program Files\\Git\\usr\\bin\\bash.EXE C:\\pjt\\orchestration_v1/plugins/sec_scan/hooks/pre-commit-secrets.sh",
+     "ppid": 10304,
+     "depth": 2,
+     "windows": []
+    },
+    {
+     "exe": "bash.exe",
+     "cmd": "C:\\Program Files\\Git\\usr\\bin\\bash.EXE C:\\pjt\\orchestration_v1/.claude/hooks/pre-commit-full-check.sh",
+     "ppid": 18440,
+     "depth": 2,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "bash.exe",
+     "cmd": "C:\\Program Files\\Git\\usr\\bin\\bash.EXE C:\\pjt\\orchestration_v1/.claude/hooks/pre-commit-full-check.sh",
+     "ppid": 18440,
+     "depth": 2,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "bash.exe",
+     "cmd": "C:\\Program Files\\Git\\usr\\bin\\bash.EXE C:\\pjt\\orchestration_v1/plugins/sec_scan/hooks/pre-commit-secrets.sh",
+     "ppid": 10304,
+     "depth": 2,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "bash.exe",
+     "cmd": "C:\\Program Files\\Git\\usr\\bin\\bash.EXE C:\\pjt\\orchestration_v1/.claude/hooks/pre-commit-full-check.sh",
+     "ppid": 18440,
+     "depth": 2,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "bash.exe",
+     "cmd": "C:\\Program Files\\Git\\usr\\bin\\bash.EXE C:\\pjt\\orchestration_v1/.claude/hooks/pre-commit-full-check.sh",
+     "ppid": 12644,
+     "depth": 3,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "bash.exe",
+     "cmd": "C:\\Program Files\\Git\\usr\\bin\\bash.EXE C:\\pjt\\orchestration_v1/plugins/sec_scan/hooks/pre-commit-secrets.sh",
+     "ppid": 10304,
+     "depth": 2,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "bash.exe",
+     "cmd": "C:\\Program Files\\Git\\usr\\bin\\bash.EXE C:\\pjt\\orchestration_v1/.claude/hooks/pre-commit-full-check.sh",
+     "ppid": 18440,
+     "depth": 2,
+     "windows": []
+    },
+    {
+     "exe": "bash.exe",
+     "cmd": "C:\\Program Files\\Git\\usr\\bin\\bash.EXE C:\\pjt\\orchestration_v1/.claude/hooks/pre-commit-full-check.sh",
+     "ppid": 10280,
+     "depth": 3,
+     "windows": []
+    },
+    {
+     "exe": "bash.exe",
+     "cmd": "C:\\Program Files\\Git\\usr\\bin\\bash.EXE C:\\pjt\\orchestration_v1/plugins/sec_scan/hooks/pre-commit-secrets.sh",
+     "ppid": 10304,
+     "depth": 2,
+     "windows": []
+    },
+    {
+     "exe": "gitleaks.exe",
+     "cmd": "C:\\pjt\\orchestration_v1\\.claude\\state\\tools\\gitleaks.exe protect --staged --report-format json --report-path C:\\pjt\\orchestration_v1/.claude/state/gitleaks-stag",
+     "ppid": 25448,
+     "depth": 3,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "bash.exe",
+     "cmd": "C:\\Program Files\\Git\\usr\\bin\\bash.EXE C:\\pjt\\orchestration_v1/.claude/hooks/pre-commit-full-check.sh",
+     "ppid": 18440,
+     "depth": 2,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "bash.exe",
+     "cmd": "C:\\Program Files\\Git\\usr\\bin\\bash.EXE C:\\pjt\\orchestration_v1/.claude/hooks/pre-commit-full-check.sh",
+     "ppid": 18440,
+     "depth": 2,
+     "windows": []
+    },
+    {
+     "exe": "bash.exe",
+     "cmd": "C:\\Program Files\\Git\\usr\\bin\\bash.EXE C:\\pjt\\orchestration_v1/.claude/hooks/secret-scan.sh",
+     "ppid": 11008,
+     "depth": 2,
+     "windows": []
+    },
+    {
+     "exe": "bash.exe",
+     "cmd": "C:\\Program Files\\Git\\usr\\bin\\bash.EXE C:\\pjt\\orchestration_v1/.claude/hooks/pre-commit-full-check.sh",
+     "ppid": 12444,
+     "depth": 3,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "bash.exe",
+     "cmd": "C:\\Program Files\\Git\\usr\\bin\\bash.EXE C:\\pjt\\orchestration_v1/.claude/hooks/secret-scan.sh",
+     "ppid": 11008,
+     "depth": 2,
+     "windows": []
+    },
+    {
+     "exe": "bash.exe",
+     "cmd": "C:\\Program Files\\Git\\usr\\bin\\bash.EXE C:\\pjt\\orchestration_v1/.claude/hooks/pre-commit-full-check.sh",
+     "ppid": 18440,
+     "depth": 2,
+     "windows": []
+    },
+    {
+     "exe": "bash.exe",
+     "cmd": "C:\\Program Files\\Git\\usr\\bin\\bash.EXE C:\\pjt\\orchestration_v1/.claude/hooks/pre-commit-full-check.sh",
+     "ppid": 11492,
+     "depth": 3,
+     "windows": []
+    },
+    {
+     "exe": "git.exe",
+     "cmd": "C:\\Program Files\\Git\\mingw64\\bin\\git.exe diff --cached --name-only",
+     "ppid": 21744,
+     "depth": 4,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "bash.exe",
+     "cmd": "C:\\Program Files\\Git\\usr\\bin\\bash.EXE C:\\pjt\\orchestration_v1/.claude/hooks/pre-commit-full-check.sh",
+     "ppid": 18440,
+     "depth": 2,
+     "windows": []
+    },
+    {
+     "exe": "bash.exe",
+     "cmd": "C:\\Program Files\\Git\\usr\\bin\\bash.EXE C:\\pjt\\orchestration_v1/.claude/hooks/pre-commit-full-check.sh",
+     "ppid": 18440,
+     "depth": 2,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "bash.exe",
+     "cmd": "C:\\Program Files\\Git\\usr\\bin\\bash.EXE C:\\pjt\\orchestration_v1/.claude/hooks/pre-commit-full-check.sh",
+     "ppid": 18440,
+     "depth": 2,
+     "windows": []
+    },
+    {
+     "exe": "bash.exe",
+     "cmd": "C:\\Program Files\\Git\\usr\\bin\\bash.EXE C:\\pjt\\orchestration_v1/.claude/hooks/pre-commit-full-check.sh",
+     "ppid": 7996,
+     "depth": 3,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "bash.exe",
+     "cmd": "C:\\Program Files\\Git\\usr\\bin\\bash.EXE C:\\pjt\\orchestration_v1/.claude/hooks/pre-commit-full-check.sh",
+     "ppid": 18440,
+     "depth": 2,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    },
+    {
+     "exe": "(사라짐)",
+     "cmd": "",
+     "ppid": null,
+     "depth": null,
+     "windows": []
+    }
+   ]
+  }
+ ]
+}
