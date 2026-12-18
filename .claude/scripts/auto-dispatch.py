@@ -47,6 +47,37 @@ def _register_task(task_file: str, ai: str) -> str:
         return ""  # noqa: BLE001
 
 
+def reconcile_queue(queue_dir: Path) -> dict:
+    """2026-12-18 R375 파일 성공·DB 실패 조정 (재시작·enqueue 때 멱등).
+    - 파일만 있는 고아 (큐 파일 O · tasks 행 X): 그 파일 이름의 추적 ID 로 pending 등록 (INSERT OR IGNORE)
+    - DB 만 있는 고아 (pending 행 O · 파일 X · 5분 지난 것): 실행할 파일이 없으므로 failed 로 닫음 (completed 아님)
+    DB 가 없으면 아무것도 안 함 (파일 큐 단독 동작 유지). 같은 큐 폴더 밑 파일만 대상."""
+    out = {"registered": [], "closed": []}
+    try:
+        import sqlite3
+        if not ORCA_DB.exists() or not Path(queue_dir).exists():
+            return out
+        qd = str(Path(queue_dir))
+        with sqlite3.connect(str(ORCA_DB)) as c:
+            known = {r[0] for r in c.execute("SELECT task_id FROM tasks")}
+            for f in sorted(Path(queue_dir).glob("task-*.md")):
+                if f.stem in known:
+                    continue
+                m = re.match(r"task-\d{8}-\d{6}-([a-z]+)-", f.name)
+                if _register_task(str(f), m.group(1) if m else ""):
+                    out["registered"].append(f.stem)
+            now = int(time.time())
+            for tid, tf in c.execute(
+                "SELECT task_id, task_file FROM tasks WHERE status='pending' AND created_at < ?", (now - 300,)
+            ).fetchall():
+                if tf and str(Path(tf).parent) == qd and not Path(tf).exists():
+                    c.execute("UPDATE tasks SET status='failed', completed_at=? WHERE task_id=? AND status='pending'", (now, tid))
+                    out["closed"].append(tid)
+    except Exception:  # noqa: BLE001 — best-effort
+        pass
+    return out
+
+
 def _evidence_rule() -> str:
     """사실 표기 규칙 — 수정 Agent·Judge 와 같은 정본 (independent_verifier.FACT_TAG_RULE) 을 그대로 쓴다."""
     try:
@@ -148,6 +179,7 @@ def enqueue(message: str, target: str = "local") -> dict:
     chunks = chunk_message(message, chunk_limit)
     queue_dir = GLOBAL_ORCA if target == "global" else TASKS_DIR
     queue_dir.mkdir(parents=True, exist_ok=True)
+    reconcile_queue(queue_dir)   # 이전 호출에서 파일만 남은 고아·DB 만 남은 고아를 먼저 맞춤
 
     ts = datetime.now().strftime("%Y%m%d-%H%M%S")
     safe_msg = re.sub(r"[^\w\-]", "_", message[:30])
@@ -166,6 +198,9 @@ def enqueue(message: str, target: str = "local") -> dict:
         if pending:
             task_files.append(str(pending[0]))
             duplicates += 1
+            tid = _register_task(str(pending[0]), ai)   # 파일만 남은 고아 재전송 시 등록 (INSERT OR IGNORE · 멱등)
+            if tid:
+                task_ids.append(tid)
             continue
         task_file = queue_dir / f"task-{ts}-{ai}-{safe_msg}-h{bh}{suffix}.md"
         try:
@@ -204,5 +239,8 @@ if __name__ == "__main__":
         msg = sys.argv[1] if not sys.argv[1].startswith("--") else " ".join(sys.argv[2:])
 
     target = "global" if "--global" in sys.argv else "local"
+    if "--reconcile" in sys.argv:
+        print(json.dumps(reconcile_queue(GLOBAL_ORCA if target == "global" else TASKS_DIR), ensure_ascii=False))
+        sys.exit(0)
     res = enqueue(msg, target)
     print(json.dumps(res, ensure_ascii=False, indent=2))

@@ -1,0 +1,20 @@
+{
+  "_doc": "Adaptive Intelligence shadow 판정 설정 (R375 3a432280). 기록 전용 - 실제 선택을 바꾸지 않는다.",
+  "read_only_patterns": [
+    "(상태|현황|목록|조회|확인|보여|읽어|출력)\\s*(좀|를|을)?\\s*(해|보|줘|알려)?",
+    "\\b(status|list|show|get|read|cat|diff|log|view)\\b"
+  ],
+  "reversible_patterns": [
+    "(커밋 전|dry-?run|미리보기|임시|시험|테스트\\s*실행)",
+    "\\b(dry-?run|preview|test)\\b"
+  ],
+  "model_required_patterns": [
+    "(설계|판단|결정|분석|리뷰|왜|원인|추론|비교|평가|제안)",
+    "\\b(design|decide|analy[sz]e|review|why|root cause)\\b"
+  ],
+  "candidates": {
+    "read_only": {"kind": "cli", "candidate": "route.py --status / git status / 기존 조회 CLI"},
+    "reversible": {"kind": "cli", "candidate": "기존 dry-run 가능 CLI/Skill"}
+  },
+  "log_file": "adaptive-shadow.jsonl"
+}

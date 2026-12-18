@@ -1959,6 +1959,12 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    # -X utf8 없이 실행하면 cp949 콘솔에서 ✓ 같은 문자로 죽던 결함 (12-18) · trace.py 와 같은 방식
+    for _s in (sys.stdout, sys.stderr):
+        try:
+            _s.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:  # noqa: BLE001
+            pass
     try:
         sys.exit(main(sys.argv))
     except Exception as e:

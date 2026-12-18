@@ -12,6 +12,7 @@
 위치: .claude/context-cache/session-snapshot.md
 """
 import json
+import os
 import subprocess
 from datetime import datetime
 from pathlib import Path
@@ -20,6 +21,23 @@ ROOT = Path(__file__).resolve().parents[2]
 CACHE = ROOT / ".claude" / "context-cache"
 CACHE.mkdir(parents=True, exist_ok=True)
 SNAPSHOT = CACHE / "session-snapshot.md"
+
+
+def _atomic_write(path: Path, text: str) -> None:
+    """2026-12-18 R375 durable: 임시 파일에 다 쓰고 fsync 뒤 os.replace — 중간에 죽어도 원본은 옛 내용 그대로 (부분 쓰기로 원본이 잘리지 않음)."""
+    tmp = path.with_name(path.name + f".{os.getpid()}.tmp")
+    try:
+        with open(tmp, "w", encoding="utf-8") as fh:
+            fh.write(text)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+        raise
 
 
 def _run(cmd: list[str]) -> str:
@@ -134,11 +152,11 @@ def main() -> None:
 (2026-09-08: 3개월 전 목록이 계속 주입되던 결함 교정).
 핵심 룰은 MEMORY.md 인덱스가 세션 시작 시 별도로 주입한다.
 """
-    SNAPSHOT.write_text(content, encoding="utf-8")
+    _atomic_write(SNAPSHOT, content)
     print(f"[snapshot] saved {SNAPSHOT}")
 
     backup = CACHE / f"session-snapshot-{datetime.now().strftime('%Y%m%d_%H%M%S')}.md"
-    backup.write_text(content, encoding="utf-8")
+    _atomic_write(backup, content)
     backups = sorted(CACHE.glob("session-snapshot-*.md"), reverse=True)
     for old in backups[7:]:
         old.unlink()

@@ -329,3 +329,136 @@ def test_r824_pytest_env_selection_is_one_shared_source(tmp_path, monkeypatch):
     a, ra = gi.env_key(), iv._env_fp_calc(tmp_path, True)
     monkeypatch.setenv("PYTEST_CURRENT_TEST", "tests/x.py::t (call)")
     assert gi.env_key() == a and iv._env_fp_calc(tmp_path, True) == ra
+
+
+# ── R824 12-18 (R375.md «첫 변경»·928b9809): 옵션 변경 = 과거 통과 불인정 · 같은 조건 = 재사용 · 정보 불명 = 재사용 금지 · 운영 재사용 OFF 유지 ──
+# 실제 재사용 판정 경로(iv.regression_gate · gate-isolated.run → reusable) 로 증명한다 (지문 함수만 비교하는 위 시험의 보강).
+_OPT_VAR = "PYTEST_THEME"                      # 시험 결과엔 영향 없는 무해한 PYTEST_* 값 — «이름이 PYTEST_ 로 시작» 만으로 지문이 반응해야 함
+
+
+def _gi_repo(tmp_path):
+    repo = tmp_path / "girepo"
+    repo.mkdir()
+    init_repo(repo, user=None)
+    _git(repo, "config", "user.email", "t@example.invalid")
+    _git(repo, "config", "user.name", "t")
+    (repo / "a.py").write_text("x = 1\n", encoding="utf-8")
+    _git(repo, "add", "a.py")
+    _git(repo, "commit", "-qm", "init")
+    (repo / "a.py").write_text("x = 2\n", encoding="utf-8")
+    _git(repo, "add", "a.py")
+    return repo
+
+
+def _gi_runner(calls):
+    import time
+
+    def runner(wt):
+        calls.append(wt)
+        p = wt / ".claude" / "state" / "regression-gate.json"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps({"tree": _git(wt, "write-tree").stdout.strip(), "status": "pass", "at": int(time.time())}),
+                     encoding="utf-8")
+        return 0
+    return runner
+
+
+def test_r824_option_change_not_reused_same_condition_reused_via_real_gate(tmp_path, monkeypatch):
+    """①② 일반 검증기 실제 경로: 같은 조건 반복 = 재사용(안정성) · PYTEST_* 옵션이 바뀌면 같은 트리의 이전 pass 를 불인정 · 되돌려도 방금 기록은 새 조건 기록이라 불인정."""
+    _clear_pytest_env(monkeypatch)
+    monkeypatch.delenv("REGRESSION_GATE_NO_REUSE", raising=False)
+    r = _repo(tmp_path)
+    _touch_src(r, "opt")
+    first = iv.regression_gate(r)
+    assert first["status"] == "pass" and "reused_from" not in first
+    assert iv.regression_gate(r).get("reused_from") == first["at"]               # ② 같은 조건 = 재사용
+    assert iv.regression_gate(r).get("reused_from")                              # ② 반복해도 안정
+    monkeypatch.setenv(_OPT_VAR, "dark")
+    changed = iv.regression_gate(r)
+    assert changed["status"] == "pass" and "reused_from" not in changed          # ① 옵션 바뀜 = 과거 결과 불인정 (새로 실행)
+    assert iv.regression_gate(r).get("reused_from") == changed["at"]             # 새 조건이 안정되면 그 조건끼리 재사용
+    monkeypatch.setenv(_OPT_VAR, "light")                                        # 값만 달라도 불인정
+    assert "reused_from" not in iv.regression_gate(r)
+    monkeypatch.delenv(_OPT_VAR)                                                 # 옵션 제거도 조건 변경
+    assert "reused_from" not in iv.regression_gate(r)
+
+
+def test_r824_option_change_not_reused_via_isolated_gate(tmp_path, monkeypatch):
+    """①② 격리 게이트 실제 경로(gate-isolated.run → reusable → 실제 env_key): PYTEST_DISABLE_PLUGIN_AUTOLOAD 등 모든 PYTEST_* 변경 = 다시 시험 · 같은 조건 = 재사용."""
+    gi = _load_gate_isolated()
+    monkeypatch.setitem(gi._ENV_CACHE, "pkgs", ["pkg==1.0"])                    # 패키지 목록만 고정 (6초 조회 생략)
+    _clear_pytest_env(monkeypatch)
+    repo = _gi_repo(tmp_path)
+    monkeypatch.setenv("ORCH_GATE_WORKTREE", str(tmp_path / "wt"))
+    calls = []
+    assert gi.run(repo, _gi_runner(calls)) == 0 and len(calls) == 1
+    assert gi.run(repo, _gi_runner(calls)) == 0 and len(calls) == 1             # ② 같은 조건 = 재사용
+    assert gi.run(repo, _gi_runner(calls)) == 0 and len(calls) == 1
+    n = 1
+    for k, v in _PYTEST_ENV_CASES:
+        monkeypatch.setenv(k, v)
+        assert gi.run(repo, _gi_runner(calls)) == 0 and len(calls) == n + 1, k   # ① 옵션 바뀜 = 다시 시험
+        n += 1
+        assert gi.run(repo, _gi_runner(calls)) == 0 and len(calls) == n, k       # 새 조건 안정 = 재사용
+        monkeypatch.delenv(k)
+        assert gi.run(repo, _gi_runner(calls)) == 0 and len(calls) == n + 1, k   # 제거 = 또 조건 변경
+        n += 1
+    monkeypatch.setenv("PYTEST_CURRENT_TEST", "tests/x.py::t (call)")           # 기존 무시 변수 = 조건 아님 → 재사용
+    assert gi.run(repo, _gi_runner(calls)) == 0 and len(calls) == n
+
+
+def test_r824_unknown_env_or_failed_shared_source_never_reuses(tmp_path, monkeypatch):
+    """③ 정보 불명 = 재사용 금지. 정본(gate_env_inputs) import 실패 → 격리 env_key None → 같은 트리·HEAD·기록이어도 불인정 ·
+    일반 검증기는 정본 없으면 모듈 적재 자체가 실패(fail-closed) · pytest 플러그인 목록 조회 실패 = 지문 빈 값 = 재사용 안 함."""
+    gi = _load_gate_isolated()
+    monkeypatch.setitem(gi._ENV_CACHE, "pkgs", ["pkg==1.0"])
+    assert gi.env_key()                                                          # 대조: 정상일 땐 지문 있음
+    good = {"tree": "t", "status": "pass", "isolated": {"head": "h", "env": gi.env_key()}}
+    assert gi.reusable(good, "t", "h")
+    monkeypatch.setattr(gi, "pytest_env_items", None)                            # 정본 못 불러온 상태
+    assert gi.env_key() is None and not gi.reusable(good, "t", "h")
+    # 실제 import 실패 경로: 정본 모듈을 불러올 수 없게 한 새 프로세스
+    code = ("import sys, importlib.util\n"
+            "sys.modules['gate_env_inputs'] = None\n"
+            "spec = importlib.util.spec_from_file_location('gi_x', sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)\n"
+            "m._ENV_CACHE['pkgs'] = ['p==1']\n"
+            "print('GEI', m._GEI, m.env_key())\n"
+            "sys.path.insert(0, sys.argv[2])\n"
+            "try:\n    import independent_verifier\n    print('IV loaded')\nexcept ImportError:\n    print('IV ImportError')\n")
+    out = subprocess.run([sys.executable, "-I", "-c", code, str(SCRIPTS / "gate-isolated.py"), str(SCRIPTS / "lib")],
+                         capture_output=True, text=True, timeout=120).stdout
+    assert "GEI None None" in out and "IV ImportError" in out, out
+    # 환경 정보 불명 (패키지 목록 못 읽음 · pytest 플러그인 목록 못 읽음)
+    monkeypatch.undo()
+    gi2 = _load_gate_isolated()
+    monkeypatch.setitem(gi2._ENV_CACHE, "pkgs", None)
+    assert gi2.env_key() is None
+    from importlib import metadata as _md
+
+    def boom():
+        raise RuntimeError("entry points unreadable")
+    monkeypatch.setattr(_md, "entry_points", boom)
+    assert iv._env_fp_calc(tmp_path, True) == ""
+    _clear_pytest_env(monkeypatch)
+    r = _repo(tmp_path)
+    _touch_src(r, "unk")
+    a, b = iv.regression_gate(r), iv.regression_gate(r)
+    assert "reused_from" not in a and "reused_from" not in b                    # 지문 불명끼리 같아도 재사용 X
+
+
+def test_r824_production_reuse_off_switches_kept(tmp_path, monkeypatch):
+    """④ 운영 재사용 OFF 유지: (a) nodeid 단위 재사용은 그림자만(mode off · 판정 불변) (b) REGRESSION_GATE_NO_REUSE=1 은 환경 지문 값이 아니라
+    «재사용 스위치»로 동작(지문엔 안 들어감 → 켜도 지문 불변, 그러나 재사용은 막힘)."""
+    import inspect
+    sh = iv.reuse_shadow(Path("."), None, {"env_run_fp": "x"})
+    assert sh["mode"] == "off" and sh["status"] == "UNKNOWN"
+    src = inspect.getsource(iv.reuse_shadow)
+    assert '"mode": "off"' in src and '"mode": "on"' not in src and "reuse_mode" not in src   # 켜는 분기 없음
+    _clear_pytest_env(monkeypatch)
+    r = _repo(tmp_path)
+    fp = iv._gate_env_fp(r)
+    monkeypatch.setenv("REGRESSION_GATE_NO_REUSE", "1")
+    assert iv._gate_env_fp(r) == fp                                              # 스위치는 지문 입력이 아님
+    _touch_src(r, "off")
+    a, b = iv.regression_gate(r), iv.regression_gate(r)
+    assert a["status"] == "pass" and "reused_from" not in a and "reused_from" not in b   # 스위치 ON = 재사용 없음

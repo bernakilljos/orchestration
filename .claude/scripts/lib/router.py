@@ -323,6 +323,19 @@ def route(
     # Step 4.5: Claude 플랜 사용률 위임 (세션·주간 중 높은 쪽 >=90% codex · >=95% gemini 추가)
     #   정본: lib/usage_offload.py. 설계·애매한 작업은 Claude 유지.
     offload_note = ""
+    offload_tgt = None
+    # 04046372 P0-2: 멈춤선(usage_offload.STOP_PCT · 유효 측정) 도달 = Claude 신규 선택 금지 — 위임·registry·재시도 승격·fallback 어느
+    #   경로로도 되돌아가지 않는다 · 판정 근거는 화면·Stop·배정과 같은 usage_trust · 판정 실패·UNKNOWN·STALE 은 멈춤을 지어내지 않음(평소 라우팅)
+    usage_stop = False
+    try:
+        from usage_offload import usage_trust as _usage_trust
+        usage_stop = _usage_trust().get("state") == "EXHAUSTED"
+    except Exception:  # noqa: BLE001
+        usage_stop = False
+    if usage_stop and (task_type == TaskType.DESIGN or is_ambiguous):
+        # 설계·애매한 작업은 Claude 판단 몫 (Gemini 자동 채택 X · D10) → 다른 모델로 넘기지 않고 명시적 보류
+        return RouteDecision(ai=AiChoice.WAIT, wait_seconds=600,
+                             reason="사용량 멈춤선 도달 — 설계·애매한 작업은 Claude 판단 몫이라 다른 모델로 넘기지 않고 보류 (한도 회복 뒤 재평가)")
     if task_type != TaskType.DESIGN and not is_ambiguous:
         try:
             from usage_offload import offload_target, level_of, read_usage
@@ -333,6 +346,7 @@ def route(
                     lvl, pct, _ = level_of(read_usage())
                     fallback_chain = [preferred_ai] + [a for a in fallback_chain if a not in (preferred_ai, tgt_ai)]
                     preferred_ai = tgt_ai
+                    offload_tgt = tgt_ai
                     use_thinking, thinking_budget = False, 0
                     offload_note = f" [usage-offload L{lvl} {pct:.0f}%]"
         except Exception:
@@ -341,7 +355,8 @@ def route(
     # H4 중앙화 적용 (2026-10-29): Registry preferred 가 유효하고 quota OK 면 승격
     # 하드코딩 분기 결과보다 Registry 가 더 최신 (예: Opus 4.7 → Opus 5.5 자동 승격)
     _registry_decided = False
-    if _registry_pref and _registry_pref != preferred_ai:
+    # 04046372 P0-2: 사용량 위임으로 고른 대상은 registry 가 Claude 로 되돌리지 않는다 (종전: 위임 표시는 남고 선택은 Claude)
+    if _registry_pref and _registry_pref != preferred_ai and not offload_note:
         if _registry_pref in quota_map and quota_map[_registry_pref]:
             # 기존 preferred 를 fallback 맨 앞에 보존
             prev = preferred_ai
@@ -373,14 +388,27 @@ def route(
             return True
     selected_ai = None
     size_rejected = []
+    stop_rejected = []
+
+    def _stop_blocked(ai) -> bool:
+        return usage_stop and ai is not None and ai.value.startswith("claude")
+
     for ai in [preferred_ai] + [a for a in fallback_chain if a != preferred_ai]:
         if ai is None or not quota_map.get(ai, False):
+            continue
+        if _stop_blocked(ai):
+            stop_rejected.append(ai.value)
             continue
         if not _ok_size(ai):
             size_rejected.append(ai.value)
             continue
         selected_ai = ai
         break
+    if not selected_ai and stop_rejected:
+        _why = (" · 위임 후보 %s 는 입력+출력 여유 부족" % ", ".join(size_rejected)) if size_rejected else ""
+        return RouteDecision(ai=AiChoice.WAIT, wait_seconds=600,
+                             reason="사용량 멈춤선 도달 — Claude 후보 %s 제외%s · 위임 가능한 다른 실행자 없음 (보류 · 한도 회복 뒤 재평가)"
+                             % (", ".join(stop_rejected), _why))
     if not selected_ai and size_rejected:
         return RouteDecision(ai=AiChoice.WAIT, reason="context 초과 — 후보 %s 모두 입력+출력 여유 부족 · 입력 분할 필요 (보류)"
                              % ", ".join(size_rejected))
@@ -395,7 +423,8 @@ def route(
                              "검증 없이 선택하지 않고 입력 분할 필요 (보류)" % (estimated_tokens, _unv_max))
     # 65차 P1: 반환 fallback_chain 도 실행 경계에서 안전한 후보만 — 선택 모델 제외 · quota OK · 크기 맞음(검증 가능할 때)
     safe_fallback = [a for a in fallback_chain
-                     if a not in (None, selected_ai, AiChoice.WAIT, AiChoice.BREAKER) and quota_map.get(a, False) and _ok_size(a)]
+                     if a not in (None, selected_ai, AiChoice.WAIT, AiChoice.BREAKER) and quota_map.get(a, False) and _ok_size(a)
+                     and not _stop_blocked(a)]
 
     # Step 6: If all exceeded, return WAIT
     if not selected_ai:
@@ -425,7 +454,13 @@ def route(
         reason += " (ambiguous)"
     if use_thinking:
         reason += f" + thinking({thinking_budget})"
+    if offload_tgt is not None and selected_ai != offload_tgt:
+        # 위임 대상을 실제로는 못 골랐으면 «위임함» 으로 적지 않는다 (화면·설명과 실제 선택 일치)
+        offload_note = " [usage-offload 대상 %s 선택 불가(%s) → %s]" % (
+            offload_tgt.value, "입력+출력 여유 부족" if offload_tgt.value in size_rejected else "quota", selected_ai.value)
     reason += offload_note
+    if stop_rejected:
+        reason += " [usage-stop — Claude 후보 제외]"
     if size_unverified:
         reason += " [context 크기 검증 불가 — registry 비어 있음·읽기 실패]"
 

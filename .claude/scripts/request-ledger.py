@@ -1772,7 +1772,12 @@ def _usage_state() -> str:
         import time as _t
         sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
         import usage_offload as _uo
-        if _t.time() - _uo.RATE_CACHE.stat().st_mtime > BG_MAX_MIN * 60:
+        trust = getattr(_uo, "usage_trust", None)
+        if callable(trust):
+            # 04046372 P0-1: 화면·라우터와 같은 판정 근거(usage_offload.usage_trust) — 손상·빈 객체·두 창 만료·비유한 수치·
+            #   오래된/미래 측정은 normal 이 아니다 · 유효 키 하나가 멈춤선 이상이면 다른 키 UNKNOWN 이 풀지 못한다 (모르는 값 = unknown)
+            return {"EXHAUSTED": "exhausted", "VALID": "normal"}.get(str(trust().get("state")), "unknown")
+        if _t.time() - _uo.RATE_CACHE.stat().st_mtime > BG_MAX_MIN * 60:   # 판정 함수가 없는 판(옛 모듈·시험 대역) = 종전 경로
             return "unknown"
         stop = getattr(_uo, "stop_reached", None)   # 멈춤선 함수가 없는 판(옛 모듈·시험 대역)은 종전 기준(위임 2단계) 그대로
         u = _uo.read_usage()

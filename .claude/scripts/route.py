@@ -67,6 +67,17 @@ def cmd_route(args):
         "fallback_chain": [ai.value for ai in decision.fallback_chain],
     }
 
+    # Adaptive shadow (R375 3a432280): 기록 전용 · 위 output 의 실제 선택은 바꾸지 않음 · 실패 시 생략
+    if getattr(args, "shadow_message", None):
+        try:
+            from adaptive_shadow import decide, record
+            sh = decide(args.shadow_message, actual={"ai": output["ai"], "reason": output["reason"]})
+            if sh:
+                sh["recorded"] = record(sh)
+                output["shadow"] = sh
+        except Exception:  # noqa: BLE001
+            pass
+
     print(json.dumps(output, indent=2))
 
 
@@ -351,6 +362,11 @@ def main():
         "--ambiguous", action="store_true", help="Task is ambiguous"
     )
 
+    parser.add_argument(
+        "--shadow-message",
+        help="shadow 판정(기록 전용): 요청 문장을 정형/읽기전용/가역 여부로 분류해 기록 · 실제 선택은 불변",
+    )
+
     # Status command
     parser.add_argument("--status", action="store_true", help="Print system status")
 
@@ -397,7 +413,7 @@ def main():
         return cmd_fable(args)
 
     # Route routing decision (default)
-    if args.task_type or args.estimated_tokens or args.ambiguous:
+    if args.task_type or args.estimated_tokens or args.ambiguous or args.shadow_message:
         cmd_route(args)
     elif args.status:
         cmd_status(args)

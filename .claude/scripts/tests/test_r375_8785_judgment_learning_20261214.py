@@ -27,12 +27,12 @@ DDL = {
         "hit_count INTEGER DEFAULT 0, last_hit_ts TIMESTAMP, experience_type TEXT, apply_count INTEGER DEFAULT 0, last_apply_ts TEXT)"),
     "decisions": (
         "CREATE TABLE decisions (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TIMESTAMP DEFAULT CURRENT_TIMESTAMP, user_msg TEXT, "
-        "ai_classified TEXT, memory_hits INTEGER DEFAULT 0, keywords TEXT, status TEXT DEFAULT 'logged')"),
+        "ai_classified TEXT, memory_hits INTEGER DEFAULT 0, keywords TEXT, status TEXT DEFAULT 'logged', replay_json TEXT)"),
     "conversations": (
         "CREATE TABLE conversations (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT NOT NULL, turn INTEGER NOT NULL, "
         "role TEXT NOT NULL, content TEXT NOT NULL, content_hash TEXT, tokens INTEGER, ts TIMESTAMP DEFAULT CURRENT_TIMESTAMP, tags TEXT)"),
 }
-LAZY_COLS = {"problem_solutions": {"experience_type", "apply_count", "last_apply_ts"}}   # 실행 중 ALTER 로 붙는 열
+LAZY_COLS = {"problem_solutions": {"experience_type", "apply_count", "last_apply_ts"}, "decisions": {"replay_json"}}   # 실행 중 ALTER 로 붙는 열
 SHA_OK = "c0ffee12" + "0" * 32
 SHA_OTHER = "bead5678" + "1" * 32
 

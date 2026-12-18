@@ -12,6 +12,8 @@ import re
 import json
 import sqlite3
 import time
+import hashlib
+import platform
 from pathlib import Path
 from datetime import datetime, timedelta, timezone
 
@@ -33,6 +35,67 @@ def ensure_table(conn):
     CREATE INDEX IF NOT EXISTS idx_decisions_ts ON decisions(ts);
     CREATE INDEX IF NOT EXISTS idx_decisions_keywords ON decisions(keywords);
     """)
+    # Decision Replay (R375 7eeb42a1): 선택 컬럼 1개 (JSON) — 옛 DB 는 ALTER 로 하위 호환 추가, 옛 행은 NULL
+    cols = [r[1] for r in conn.execute("PRAGMA table_info(decisions)")]
+    if "replay_json" not in cols:
+        conn.execute("ALTER TABLE decisions ADD COLUMN replay_json TEXT")
+
+
+REPLAY_FIELDS = ("policy_version", "env", "executor_version", "input_fp", "rationale", "candidates",
+                 "result_sha", "verification_sha", "external_side_effect")
+_SECRET_KEYS = ("token", "secret", "password", "passwd", "api_key", "apikey", "authorization", "credential", "pat")
+
+
+def _mask_text(text):
+    """정본 lib/redact.mask — 실패하면 원문 대신 가림 표시 (원문 저장·출력 금지)."""
+    if text is None:
+        return None
+    try:
+        lib = str(Path(__file__).resolve().parent / "lib")
+        if lib not in sys.path:
+            sys.path.insert(0, lib)
+        from redact import mask
+        return mask(str(text))
+    except Exception:  # noqa: BLE001
+        return "[가림 실패로 생략]"
+
+
+def input_fingerprint(text: str) -> str:
+    """입력 비식별 지문 — sha256 앞 16자 (원문 저장 X)."""
+    return hashlib.sha256(str(text).encode("utf-8", "replace")).hexdigest()[:16]
+
+
+def policy_version() -> str:
+    """정책 정본(execution-contract.md) 내용 지문. 없으면 'unknown'."""
+    p = PROJECT_ROOT / ".claude" / "rules" / "execution-contract.md"
+    try:
+        return hashlib.sha256(p.read_bytes()).hexdigest()[:12]
+    except OSError:
+        return "unknown"
+
+
+def current_env() -> dict:
+    """현재 환경 지문 (비식별: 경로·사용자명 제외)."""
+    return {"python": platform.python_version(), "os": platform.system() + "-" + platform.release(),
+            "executor_version": os.environ.get("CLAUDE_CODE_VERSION") or os.environ.get("ORCH_EXECUTOR_VERSION") or "unknown",
+            "policy_version": policy_version()}
+
+
+def _clean_replay(replay: dict, user_msg: str) -> str:
+    """replay 선택 필드 정리 — 알려진 필드만 · 문자열은 마스킹 · 입력 지문은 자동 보충."""
+    out = {}
+    for k in REPLAY_FIELDS:
+        if replay.get(k) is not None:
+            v = replay[k]
+            if isinstance(v, str):
+                v = _mask_text(v)[:500]
+            elif isinstance(v, list):
+                v = [{kk: (_mask_text(vv)[:300] if isinstance(vv, str) else vv) for kk, vv in c.items()}
+                     if isinstance(c, dict) else _mask_text(str(c))[:300] for c in v][:20]
+            out[k] = v
+    out.setdefault("input_fp", input_fingerprint(user_msg))
+    out.setdefault("env", current_env())
+    return json.dumps(out, ensure_ascii=False, sort_keys=True)
 
 
 # 사고 패턴 키워드 (재발 검출 대상)
@@ -53,7 +116,7 @@ def extract_pattern_keywords(message: str) -> list:
     return hits
 
 
-def log(user_msg: str, ai_classified: str = "claude", memory_hits: int = 0):
+def log(user_msg: str, ai_classified: str = "claude", memory_hits: int = 0, replay: dict = None):
     """decision 기록 + 패턴 검출."""
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(DB_PATH))
@@ -62,10 +125,13 @@ def log(user_msg: str, ai_classified: str = "claude", memory_hits: int = 0):
     keywords = extract_pattern_keywords(user_msg)
     keywords_str = ",".join(keywords)
 
-    conn.execute(
-        "INSERT INTO decisions (user_msg, ai_classified, memory_hits, keywords) VALUES (?, ?, ?, ?)",
-        (user_msg[:500], ai_classified, memory_hits, keywords_str),
+    # replay=None (옛 호출) 이면 replay_json 은 NULL — 기존 동작 그대로
+    rj = _clean_replay(replay, user_msg) if replay else None
+    cur0 = conn.execute(
+        "INSERT INTO decisions (user_msg, ai_classified, memory_hits, keywords, replay_json) VALUES (?, ?, ?, ?, ?)",
+        (user_msg[:500], ai_classified, memory_hits, keywords_str, rj),
     )
+    decision_id = cur0.lastrowid
     conn.commit()
 
     # 패턴 검출 — 최근 1시간 같은 키워드 3회+
@@ -83,17 +149,98 @@ def log(user_msg: str, ai_classified: str = "claude", memory_hits: int = 0):
             alarms.append({"keyword": kw, "count": count, "window": "1h"})
 
     conn.close()
-    return {"logged": True, "keywords": keywords, "alarms": alarms}
+    return {"logged": True, "keywords": keywords, "alarms": alarms, "decision_id": decision_id}
+
+
+def replay(decision_id, db_path=None, now_env=None) -> dict:
+    """오프라인 replay — 저장된 기록만 읽는다 (읽기 전용 연결). 모델 재호출·외부 변경·승인 소비·DB 쓰기 없음.
+
+    verdict: identical(동일) / reevaluate(환경 다름→재평가 필요) / legacy(옛 형식: 재현 정보 없음) /
+             missing(기록 없음) / corrupt(손상) / unreadable(DB 읽기 실패)
+    """
+    db = Path(db_path) if db_path else DB_PATH
+    res = {"decision_id": decision_id, "verdict": "missing", "differences": [], "offline": True}
+    if not db.exists():
+        res["detail"] = "DB 없음"
+        return res
+    try:
+        conn = sqlite3.connect("file:" + db.as_posix() + "?mode=ro", uri=True)
+    except sqlite3.Error as e:
+        res.update(verdict="unreadable", detail=_mask_text(str(e)))
+        return res
+    try:
+        cols = [r[1] for r in conn.execute("PRAGMA table_info(decisions)")]
+        if not cols:
+            res["detail"] = "decisions 테이블 없음"
+            return res
+        sel = "id, ts, user_msg, ai_classified, replay_json" if "replay_json" in cols else "id, ts, user_msg, ai_classified, NULL"
+        row = conn.execute("SELECT " + sel + " FROM decisions WHERE id = ?", (decision_id,)).fetchone()
+    except sqlite3.Error as e:
+        res.update(verdict="unreadable", detail=_mask_text(str(e)))
+        return res
+    finally:
+        conn.close()
+    if row is None:
+        res["detail"] = "해당 결정 ID 기록 없음"
+        return res
+    res.update(ts=row[1], ai_classified=row[3], user_msg=_mask_text(row[2]))
+    if not row[4]:
+        res.update(verdict="legacy", detail="replay 정보 없는 옛 형식 기록 — 재현 불가 · 기록만 표시")
+        return res
+    try:
+        rec = json.loads(row[4])
+        if not isinstance(rec, dict):
+            raise ValueError("object 아님")
+    except (ValueError, TypeError):
+        res.update(verdict="corrupt", detail="replay_json 파싱 실패")
+        return res
+    # 출력은 마스킹: 비밀 키 값 가림 + 문자열 재마스킹
+    shown = {}
+    for k, v in rec.items():
+        if any(sk in str(k).lower() for sk in _SECRET_KEYS):
+            shown[k] = "[MASKED]"
+        elif isinstance(v, str):
+            shown[k] = _mask_text(v)
+        else:
+            shown[k] = v
+    res["record"] = shown
+    stored_env = rec.get("env")
+    if not isinstance(stored_env, dict) or not rec.get("input_fp"):
+        res.update(verdict="corrupt", detail="env/input_fp 누락")
+        return res
+    # 입력 지문 검증 (저장된 user_msg 는 500자 절단 → 500자 이하일 때만 대조)
+    if row[2] is not None and len(row[2]) < 500 and input_fingerprint(row[2]) != rec["input_fp"]:
+        res["differences"].append({"field": "input_fp", "stored": rec["input_fp"], "now": input_fingerprint(row[2])})
+    cur_env = now_env if now_env is not None else current_env()
+    for k in sorted(set(stored_env) | set(cur_env)):
+        if stored_env.get(k) != cur_env.get(k):
+            res["differences"].append({"field": "env." + k, "stored": stored_env.get(k), "now": cur_env.get(k)})
+    if res["differences"]:
+        res.update(verdict="reevaluate", detail="환경/입력 다름 → 재평가 필요 (같은 입력이어도 저장 결과 재사용 금지)")
+    else:
+        res.update(verdict="identical", detail="저장된 기록과 현재 환경 지문 동일 (모델 비결정성: 결과 재생성은 하지 않음)")
+    if rec.get("external_side_effect"):
+        res["note"] = "외부 부작용 있었던 결정 — replay 는 재실행하지 않음"
+    return res
 
 
 if __name__ == "__main__":
+    if len(sys.argv) >= 3 and sys.argv[1] == "replay":
+        try:
+            _did = int(sys.argv[2])
+        except ValueError:
+            print(json.dumps({"verdict": "missing", "detail": "결정 ID 는 정수"}, ensure_ascii=False))
+            sys.exit(2)
+        _r = replay(_did)
+        print(json.dumps(_r, ensure_ascii=False, indent=2))
+        sys.exit(0 if _r["verdict"] in ("identical", "legacy") else 1)
     # 2026-09-02 수정: 이전 로직은 `len(sys.argv) < 2` 로 판정해 argv[1] 을 메시지로
     # 삼았다. 실제 호출부는
     #     echo "$PROMPT" | python log-decision.py --ai claude --mem-hits 0
     # 이라 argv[1] == '--ai' 였고, stdin 의 진짜 메시지는 버려졌다.
     # 결과: decisions 47건 전부 user_msg='--ai', keywords='' (실측).
     # → 옵션 플래그를 제외한 첫 위치인자만 메시지로 인정하고, 없으면 stdin 을 읽는다.
-    OPTS_WITH_VALUE = {"--ai", "--mem-hits"}
+    OPTS_WITH_VALUE = {"--ai", "--mem-hits", "--replay-json"}
     positional = []
     i = 1
     while i < len(sys.argv):
@@ -126,5 +273,14 @@ if __name__ == "__main__":
         if a == "--mem-hits" and i + 1 < len(sys.argv):
             mem = int(sys.argv[i + 1])
 
-    result = log(msg, ai, mem)
+    rp = None
+    for i, a in enumerate(sys.argv):
+        if a == "--replay-json" and i + 1 < len(sys.argv):
+            try:
+                rp = json.loads(sys.argv[i + 1])
+                rp = rp if isinstance(rp, dict) else None
+            except ValueError:
+                rp = None  # 잘못된 JSON = 선택 필드만 생략 (결정 기록 자체는 유지)
+
+    result = log(msg, ai, mem, rp)
     print(json.dumps(result, ensure_ascii=False, indent=2))

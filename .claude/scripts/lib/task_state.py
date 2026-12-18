@@ -7,6 +7,8 @@ orca.db.tasks 테이블 상태 전환: pending → locked → completed / failed
   python task_state.py update <task_id> locked [worker_id]
   python task_state.py update <task_id> completed [worker_id]   # worker_id 를 주면 소유 worker 만 성공 (CAS)
   python task_state.py update <task_id> failed [worker_id]
+  python task_state.py update <task_id> completed <worker_id> <claim_token>   # 2026-12-18 fencing: claim 때의 locked_at 과 같을 때만
+  (locked 성공 시 claim_token(=locked_at) 을 stdout 에 한 줄 출력 · 매 재claim 마다 단조 증가)
 
 best-effort: DB 없거나 UPDATE 실패해도 silently return (워커 자체는 방해 X).
 """
@@ -21,7 +23,7 @@ ROOT = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path(__file__).resolve().par
 DB = ROOT / ".claude" / "state" / "orca.db"
 
 
-def update(task_id: str, status: str, worker_id: str = "") -> bool:
+def update(task_id: str, status: str, worker_id: str = "", claim_token=None) -> bool:
     """Returns True if row affected, False if no-op or error.
     2026-10-26 CAS: locked 는 pending 상태에서만 성공 (race condition 방지)."""
     if not DB.exists() or not task_id:
@@ -31,23 +33,28 @@ def update(task_id: str, status: str, worker_id: str = "") -> bool:
         with sqlite3.connect(str(DB)) as c:
             if status == "locked":
                 # CAS (compare-and-swap): pending → locked 만 허용 · 이미 locked/completed 면 no-op
+                # 2026-12-18 fencing: 재claim 마다 locked_at 이 엄격히 증가 (같은 초·같은 worker 이름의 재claim 도 옛 claim 과 구분)
                 cur = c.execute(
-                    "UPDATE tasks SET status=?, worker_id=?, locked_at=? "
+                    "UPDATE tasks SET status=?, worker_id=?, "
+                    "locked_at=MAX(?, COALESCE(locked_at, 0) + 1) "
                     "WHERE task_id=? AND status='pending'",
                     (status, worker_id or "unknown", now, task_id),
                 )
                 return cur.rowcount > 0
             elif status in ("completed", "failed") and worker_id:
                 # 2026-12-18 R375: 소유 worker CAS — 남이 claim 한 작업을 completed/failed 로 바꾸지 못함 (locked 상태 + 같은 worker 만)
-                cur = c.execute(
-                    "UPDATE tasks SET status=?, completed_at=? "
-                    "WHERE task_id=? AND status='locked' AND worker_id=?",
-                    (status, now, task_id, worker_id),
-                )
+                sql = ("UPDATE tasks SET status=?, completed_at=? "
+                       "WHERE task_id=? AND status='locked' AND worker_id=?")
+                args = [status, now, task_id, worker_id]
+                if claim_token not in (None, ""):      # fencing: 이번 claim 의 토큰이 아니면 (lease 만료 뒤 재claim) 거부
+                    sql += " AND locked_at=?"
+                    args.append(int(claim_token))
+                cur = c.execute(sql, args)
                 return cur.rowcount > 0
             elif status in ("completed", "failed"):
+                # 인자 없는 기존 호출 호환 · 단 이미 completed 인 작업을 늦은 호출이 되돌리거나 완료 시각을 덮지 않는다
                 cur = c.execute(
-                    "UPDATE tasks SET status=?, completed_at=? WHERE task_id=?",
+                    "UPDATE tasks SET status=?, completed_at=? WHERE task_id=? AND status!='completed'",
                     (status, now, task_id),
                 )
                 return cur.rowcount > 0
@@ -68,6 +75,13 @@ if __name__ == "__main__":
     task_id = sys.argv[2]
     status = sys.argv[3]
     worker_id = sys.argv[4] if len(sys.argv) > 4 else ""
+    token = sys.argv[5] if len(sys.argv) > 5 else None
     if cmd == "update":
-        update(task_id, status, worker_id)
+        if update(task_id, status, worker_id, token) and status == "locked":
+            try:
+                with sqlite3.connect(str(DB)) as _c:
+                    _r = _c.execute("SELECT locked_at FROM tasks WHERE task_id=?", (task_id,)).fetchone()
+                print(_r[0] if _r else "")
+            except Exception:
+                pass
     sys.exit(0)
