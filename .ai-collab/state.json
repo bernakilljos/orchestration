@@ -274,15 +274,15 @@
       "items_sig": "94f8ac673544"
     },
     "R375": {
-      "head_commit": "d73b75465d9087ebeb882bf398f7a1418055d47b",
-      "base_commit": "0edc0af0f356ba036e2f31fcc713da019069923e",
-      "range_tip": "d73b75465d9087ebeb882bf398f7a1418055d47b",
+      "head_commit": "02d964261f2ad8a2c17a95896dfb9a6a2cbfb3c3",
+      "base_commit": "d73b75465d9087ebeb882bf398f7a1418055d47b",
+      "range_tip": "02d964261f2ad8a2c17a95896dfb9a6a2cbfb3c3",
       "status": "PARTIAL",
       "report": "reports/R375.md",
-      "reported_at": "2026-12-18T03:01:23+00:00",
+      "reported_at": "2026-12-18T16:01:28+00:00",
       "reviewed": false,
       "items_sig": "22c65a376014",
-      "report_blob": "90b18c329a53d811a5fc1dd1258eb1f248d6599d",
+      "report_blob": "15902e38bb29825b26b9fbed5e6b603c8f8ab614",
       "report_eps": [
         {
           "path": ".ai-collab/reviews/R375.md",
@@ -700,7 +700,7 @@
       "status": "PARTIAL"
     }
   },
-  "last_head": "d73b75465d9087ebeb882bf398f7a1418055d47b",
+  "last_head": "02d964261f2ad8a2c17a95896dfb9a6a2cbfb3c3",
   "seen": {
     ".ai-collab/requests/R329.md": "02f50b98f2798e1038348bd6b6b8696a3c7c6f90",
     ".ai-collab/requests/R332.md": "37119dbcac04fc796584685ce8f8186ad5144911",
@@ -757,7 +757,7 @@
     "R351": "f8000065585ac4d6f6d5e2e8af0c3fa7e5ea5c83",
     "R353": "c839445a89b6943ee02158de3075848c1f6dd940",
     "R354": "be25922efa600c839e07676bd6e40396773dcd7b",
-    "R375": "d73b75465d9087ebeb882bf398f7a1418055d47b",
+    "R375": "02d964261f2ad8a2c17a95896dfb9a6a2cbfb3c3",
     "R369": "70c34eca48e5d80384a2434605540655da75f506",
     "R371": "70c34eca48e5d80384a2434605540655da75f506",
     "R366": "fadbd05b5186cc5274de92c867b7f61eae546623",
@@ -2556,6 +2556,866 @@
       "owner": "claude",
       "legacy": "de9221862db3",
       "needs_independent": true
+    },
+    "1a4f9ad84af2c536": {
+      "rid": "R375",
+      "prio": "P0",
+      "text": "후보(거짓 성공): setup/setup.bat L239–251은 하위 모듈 반환값을 집계하지만 setup/modules/13-init-state-db.bat(20213cbb) L14–44/L57–59는 대상/Python/초기화 누락·실패도 최종 OK/exit 0; L31의 if errorlevel 0은 정상적인 양의 실패 코드에도 참이다. Microsoft 공식 CMD 의미와 일치. setup/modules/12-kit-sync.bat(2604e3f5) L14–38/L44/L67/L71–89도 sync/schema 검사 결과를 파이프로 보내고 최종 성공을 고정 반환, legacy 전역 ORCA 큐/설정을 생성한다. 상위 설치 성공이 실제 성공을 의미하지 않는 직접 반례. child rc를 즉시 보존하고 실패/필수 누락/선택 미설치/의도적 skip을 구분해 상위와 보고서까지 전달. Robocopy는 별도 코드 체계(8 이상 실패)와 콘텐츠 검증 적용.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "ccd55fd7b001"
+    },
+    "01f4a79d16810846": {
+      "rid": "R375",
+      "prio": "P0",
+      "text": "후보(설치 시 원복/오염): .claude/commands/install-to.md(c2171c43) L22–30/L47–61/L63–81은 plugins 및 state/context-cache를 복사하고 settings.json을 덮고 orca-enabled를 생성하며 개수로 검증한다. init 실패 및 Git hook의 stderr도 억제. 동일 plugin 원본·생성 사본과 실제 사용자 호출부까지 추적. install.sh(b83828be) L29–39는 전체 .claude 및 CLAUDE.md 복사, 이후 글로벌 설정 변경/선택 의존성 경고/CLI 시작까지 수행; install.bat L153/L165, setup/setup.iss L99–105의 광범위 복사는 실제 배포 파일 목록과 보호 제외 조건을 확인해야 한다(실제 패키지에 비밀/상태가 들어갔다고 단정 금지). 대상 고유 설정·DB·인증·감사 이력·실행 큐/캐시를 소스 프로젝트의 것으로 덮어쓰거나 개발 트리에서 운영 파일을 패키징하지 않는다.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "c6975a18bd9a"
+    },
+    "0e6432e214c3be83": {
+      "rid": "R375",
+      "prio": "P1",
+      "text": "후보(진입점 불일치): .claude/scripts/install-to-target.sh(1fa430b1) L89–110은 확장자/일부 Hook 고정 및 복사 실패 무시, L145–180 기존 statusLine을 유지하거나 구형 직접 호출/예외 은폐 후 완료 표시. 최신 .claude/settings.json의 wrapper와 merge-to-target.py(3fde201e) L803–819의 정본 전환 규칙과 불일치. 실제 launcher/구형 script 호출 관계를 확인해서 활성 구형 설치 진입점을 정본 경로로 통합 또는 폐기한다. merge-to-target.py L3168–3208은 설치 대상 정적 정합성과 kit 자체 statusline 실행을 확인하는 방식이므로 기존 검증의 장점 유지하되 대상 설치본의 실제 실행 검증과 구분한다.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "1c1866587fe8"
+    },
+    "6527241017b723ed": {
+      "rid": "R375",
+      "prio": "P1",
+      "text": "후보(스케줄러/오래된 경로): setup/modules/19-orca-10min-loop.bat L19–31은 구형 wrapper 및 기존 작업 존재로 skip하며 helper 호출 후 상태를 확인하지 않고 exit 0; L48–51 후처리 결과 확인 필요. helper가 바꾸는 실제 Action도 추적하여 이름/경로/cwd/interpreter/trigger/권한/중복 검증. ORCH 전환을 뒤집는 신규 설치 금지. NO-SCHTASKS 등 기존 보호 정책 유지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "7f9e5ed0e188"
+    },
+    "aa60968e42e49f29": {
+      "rid": "R375",
+      "prio": "P1",
+      "text": "후보(의존성 준비 완료와 실제 실행 차이): .claude/hooks/auto-install-deps.sh 및 plugin 원본(c987f11a) L17–31은 plugins 디렉터리 guard, 수행 전 throttle marker; L34–81은 PATH 첫 Python + 별도 background pip install/requirements 조건부 설치, L83–87 Chromium 검색/비동기 설치. 대상 requirements.txt는 솔루션 자체 파일일 수 있고 ORCH requirements와 다를 수 있음. 동시에 시작된 pip·실패 후 1시간 보류·venv와 --user 및 실제 실행 interpreter 차이·브라우저 실제 실행을 검증할 것. requirements.txt(c0d62a3e) 및 pyproject.toml의 현재 계약을 조사하고 최소 요구/시험/선택 의존성과 검증된 설치 버전 집합을 구분한다. 모든 PC에 무거운 선택 라이브러리를 일괄 설치하지 않는다. init-state-db.py(409487b6) L147–162/L175–205는 schema_version 행 존재 시 도메인 스키마 보완 후 v1 성공 반환, 나머지 초기 마이그레이션은 신규 경로만 실행하므로 현재 DB 버전/별도 경로의 migration owner 및 재실행·업그레이드 보장 확인 필요(기존 migration 엔진의 동작 추적 전 전체 실패 단정 금지).",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "1edf8e42f2ae"
+    },
+    "ba92800a77aad1f5": {
+      "rid": "R375",
+      "prio": "N1",
+      "text": "P0 전체 임계 경로: 요청→개발→사전 검사→자원 예약→worktree→프로세스 기동/import/plugin→collection→setup/call/teardown→자식 명령·중첩 pytest→잠금/재시도→I/O→결과 저장→검토/종결/Push. 기존 계측 재사용, 부모·자식 중첩 이중 합산 금지. CPU 시간과 wall time 구분.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "8773b36ca132"
+    },
+    "c871b790b7967045": {
+      "rid": "R375",
+      "prio": "N2",
+      "text": "P0 비용 집중 파일 test_r325_ai_collab, test_phase20_v10_safety, test_r354_collab_queue, test_gate_r375_b2, test_review_queue_r375, test_52603ca4_decision_unit, test_r375j_memory_admission 우선. 기존 344초/948회/327초 기록은 디스크 대기율 아님. poll/report/queue/ack/Git add·commit·push·clone의 중복과 필수 통합시험 분리. HEAD 변경·동시성·권한·실제 Git 검증 보존.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "9e1f5d759eac"
+    },
+    "ae809da97d237c7b": {
+      "rid": "R375",
+      "prio": "N3",
+      "text": "P0 pytest/xdist 설치 버전 및 소스 확인. 워커별 collection/session fixture/autouse/중첩 pytest/plugin 로딩 분석. loadfile 장시간 파일 하한 검증, 독립성 증명된 경우 loadscope/loadgroup/worksteal/파일 분할 비교. 기존 순서 변경 효과 0.3~4% 실험 무의미한 반복 금지. 불변 초기화 공유와 변경 상태 격리, fixture scope 확대 오염·순서·경합 반례.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "2a8e1d59f1ea"
+    },
+    "3c2cf9b1ad53458d": {
+      "rid": "R375",
+      "prio": "N4",
+      "text": "P0 7계층 계획/실행 nodeid·횟수·목적·환경·시간 대조. 동일 검증만 중복 제거, 환경별 필수 시험 보존. 영향도 과다 선택·공통 모듈 전파·전체 수집 후 필터 비용 검증. 직접 경로 수집은 conftest/plugin/동적 파라미터/import 의존성 및 선택 동등성 입증 후 적용. force_full/NO_REUSE/7200초/필수 회귀 및 운영 재사용 OFF 유지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "360716d83821"
+    },
+    "7e65e9749e30576f": {
+      "rid": "R375",
+      "prio": "N5",
+      "text": "P0 Windows WPR/WPA 또는 기존 계측으로 파일 작업·물리 읽기/쓰기·지연·큐·CPU/RAM/페이징 동시 측정. queue 폴더 오류 10.4→0.3초 사례처럼 확정 실패 재시도, 없는 파일 반복, 유형 혼동, 권한/잠금 혼동, JSON/Git 조회, 임시 파일 생성·삭제 조사. 실제 잠금 재시도 보존. 승인 없는 Defender 제외·관리자 변경·볼륨/RAM 디스크 금지. 미측정 UNKNOWN.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "3c243cfaa8eb"
+    },
+    "c73a4a08c1d3c854": {
+      "rid": "R375",
+      "prio": "N6",
+      "text": "P1 env_key/reusable/publish/_wait_and_share 호출 비용, 패키지 목록 캐시 환경 변경 누락, 유효 옵션/plugin/기준선 지문, 게시 직전 트리 변경·동시 게시 경합 반례. 확인 불가 재사용 금지. 기존 환경 지문 통합 재사용. pytest.ini -v 출력 비용 및 branch/tmpdir_factory 설정 실제 등록 여부 확인.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "71d9817491ea"
+    },
+    "060f209e83099d15": {
+      "rid": "R375",
+      "prio": "N7",
+      "text": "P1 기존 admission/worker 제어에 디스크 지연·자식 프로세스·잠금·유휴시간을 반영할 필요를 실측으로 판단. 16GB 환경 개발/검토 여유, 명시 설정 및 자원 보호 유지. 고정 워커 강제·하드코딩·피크 진동 금지. 신규 상주 서비스/중복 DB 금지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "58dc6e06f8f2"
+    },
+    "9ed319ca177a59a4": {
+      "rid": "R375",
+      "prio": "N8",
+      "text": "SOURCE/WEB 필수: 실제 최신 소스·호출부·설정·시험과 국내외 원문 비교. https://docs.pytest.org/en/stable/how-to/usage.html · https://pytest-xdist.readthedocs.io/en/stable/how-it-works.html · https://pytest-xdist.readthedocs.io/en/stable/how-to.html · https://learn.microsoft.com/en-us/windows-hardware/test/wpt/built-in-recording-profiles · https://psutil.io/blog/2025/speedup-pytest-startup/ · LINE/숨고 국내 기술 블로그 및 중복 시험 제거 연구 원문 검색·검증. 타사 개선율 전용 금지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "0d5acb073d4e"
+    },
+    "64bbf729380fb35a": {
+      "rid": "R375",
+      "prio": "N9",
+      "text": "동일 트리/시험/환경/자원에서 변수 하나씩 대표 표본 최소 3회 교차 비교(편차 크면 추가), cold/warm 분리. 전체 경과시간·중앙값·편차·계측 비용·임계 경로·nodeid/중복/누락·CPU/RAM/I/O·자식 호출·실패/skip/xfail/종료코드·개선율·미측정·원복 보고. 의도 실패 검출 및 동등성 검증. 효과 불명 또는 안전성 손상 시 기본값 유지/원복, 완료 처리 금지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "ddc382b80c04"
+    },
+    "dfbaa5ebccf2cb16": {
+      "rid": "R375",
+      "prio": "N10",
+      "text": "기존 종결 우선 및 독립 개발/검토/문서 Push 병행. 옵션마다 전체 회귀 반복 금지, 필수 게시 게이트 유지. 재현 결함 최소 수정 후 검증된 독립 변경부터 Push, 원격 SHA·보고 본문·원장 동기화 확인 및 개별 종결 요청. 사용자 직접 중단·Fable 금지·기존 동결 범위 유지. 목표는 동일 검증 신뢰도에서 전체 개발·회귀·종결 시간 단축.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "91dcc55c1ad9"
+    },
+    "831987ac769b204d": {
+      "rid": "R375",
+      "prio": "N1",
+      "text": "P0 예약 UNKNOWN: independent_verifier.py _gate_other_reserved(2634), 호출부 2867/3011에서 psutil 미설치·접근 거부·손상·PID 조회 실패가 0으로 혼용되는 경로를 검증하고 공통 보수 계약 적용. 정상 종료와 접근 불가 구분.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "2ecd236cd7fc"
+    },
+    "0489578f018ecb3e": {
+      "rid": "R375",
+      "prio": "N2",
+      "text": "P0 환경 지문: gate-isolated.env_key, _env_fp_calc, gate_env_inputs의 ORCA_/ORCH_/PYTEST_* 및 정책·패키지·플러그인·기준선 의미별 분류. force_full/NO_REUSE 우회 및 잘못된 재사용 방지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "9f45ca834044"
+    },
+    "e84cb641d33b1fcb": {
+      "rid": "R375",
+      "prio": "N3",
+      "text": "P0 게시 경합: publish의 write-tree→os.replace 사이 인덱스 변경, 역순 완료, 오래된 결과 덮어쓰기와 후속 커밋 훅 검증. 기존 publish_snapshot 잠금/update-ref CAS 재사용.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "1b5402e354de"
+    },
+    "aaa60d14ec2375db": {
+      "rid": "R375",
+      "prio": "N4",
+      "text": "P0 영향도 색인: impact_selection 기본 1, shadow/legacy 동등성, 삭제·이동·동적 import·공통 설정·의존성 변경, 정상 반환 오판 반례. 불확실 시 보수 판정.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "0fd143ed36d2"
+    },
+    "8ff3930ce452acf0": {
+      "rid": "R375",
+      "prio": "N5",
+      "text": "P0 7계층 정확성: 계층별 계획/실행 nodeid·환경·목적 대조, 필수 시험 누락 및 물리 중복 구분, 전체 회귀 계약 보존.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "1785f3509d5a"
+    },
+    "711faa90791cc01d": {
+      "rid": "R375",
+      "prio": "N6",
+      "text": "P1 pytest 중복 수집: _pytest_collect(1274), 분할 호출(1579), xdist 워커별 collection 및 plugin/import 비용 실측. 정확한 분모 보존, 불필요한 수집만 제거.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "f469983a7b88"
+    },
+    "59a5814d69fd5980": {
+      "rid": "R375",
+      "prio": "N7",
+      "text": "P1 fixture: session/autouse/setup/call/teardown 분리, 워커별 초기화·Git/DB 템플릿 기존 재사용 확인, 변경 상태 격리 및 순서 의존 반례.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "b25a0f60c340"
+    },
+    "24c25790544ee86b": {
+      "rid": "R375",
+      "prio": "N8",
+      "text": "P1 중첩 pytest: 게이트 시험 내부 subprocess·CPU 표본 대기·중첩 워커 비용 분리, 단위/통합 계약 유지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "4ccd87d501ae"
+    },
+    "909d782df831534a": {
+      "rid": "R375",
+      "prio": "N9",
+      "text": "P1 자식 명령: 기존 948회/327초 표본의 poll/report/queue/ack/Git 호출 분석. HEAD 변경 및 동시성 보존, 중복 조회만 제거.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "843e3fb27cba"
+    },
+    "0126ea3077e5993e": {
+      "rid": "R375",
+      "prio": "N10",
+      "text": "P1 Windows 디스크 I/O: WPR/WPA 또는 기존 계측으로 물리 읽기/쓰기·지연·큐·페이지·CPU/RAM 동시 측정. 자식 누적 시간을 디스크 대기로 오인 금지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "46ae7868d606"
+    },
+    "ef8dbc6f16871138": {
+      "rid": "R375",
+      "prio": "N11",
+      "text": "P1 재시도: 디렉터리/파일 유형 혼동, 확정 실패와 일시 잠금·권한 오류 구분. 기존 10.4→0.3초 수정의 적용 범위 확인, 무한/중복 대기 방지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "ee94ea2614a7"
+    },
+    "f6b683ab2bace603": {
+      "rid": "R375",
+      "prio": "N12",
+      "text": "P1 병렬 부하 균형: 장시간 파일 하한, loadfile/loadscope/loadgroup/worksteal 비교는 독립성 입증 후. 기존 순서 최적화 0.3~4% 반복 금지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "3543092da010"
+    },
+    "c5b529f1de05c125": {
+      "rid": "R375",
+      "prio": "N13",
+      "text": "P1 동적 admission: CPU/물리·commit RAM/디스크/잠금/자식 프로세스 실제 임계경로 기반 기존 제어 검증. 16GB 환경 과잉·과소 예약, 직렬 경로, 예약 원자성 및 진동 반례.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "13ac023ef0eb"
+    },
+    "4f65157a51d625f3": {
+      "rid": "R375",
+      "prio": "N14",
+      "text": "P1 캐시·잠금·격리: 패키지 목록 캐시 수명, 동일 트리 공유/owner 종료 복구, normal/isolated 잠금 범위, worktree 생성·정리·임시 파일 I/O 및 결과 혼용 검증.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "d4f43ada9961"
+    },
+    "f482275da916c505": {
+      "rid": "R375",
+      "prio": "N15",
+      "text": "P1 계측 및 종결: 전체 임계경로 wall time과 중첩 CPU/자식 시간 분리, 동일 트리/환경/nodeid/자원 A/B 최소 3회, cold/warm 및 편차·실패 검출·원복 증거. 실제 효과 없으면 기본 유지. 검증된 독립 변경부터 개별 Push 및 원격 SHA/보고/원장 대조.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "d3617b090c9d"
+    },
+    "2f1a5cb7cc41323e": {
+      "rid": "R375",
+      "prio": "N1",
+      "text": "전체 파일 인벤토리: tracked/untracked/ignored/.git/worktree/pytest temp/로그/캐시/세션 JSONL/DB 구분. 파일 크기 분포, 개수, 변경률, 접근 빈도, 실제 읽은 바이트·open/stat/close·parse/hash/AST/압축/색인·검색·토큰·Git checkout 비용을 호출별 계측. Windows WPR/WPA 물리 I/O와 논리 I/O/OS 캐시/CPU/메모리/잠금 구분.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "da765abeda77"
+    },
+    "37432fa824ed2bbe": {
+      "rid": "R375",
+      "prio": "N2",
+      "text": "동일 데이터 10MB×1, 1MB×10, 100KB×100 및 실제 분포를 예시로 비교(고정 분할 기준 아님). 전체 순차 읽기/부분 조회/한 레코드 변경/append/삭제·rename/동시 읽기쓰기/재시작, cold/warm, 동일 검색 결과와 증거 보존, 최소 3회 교차 측정. 파일 개수와 총량을 독립 변수로, wall time/p95/bytes/IOPS/peak RSS/token/index update 측정. 로컬 실제 디스크 종류 확인, 캐시 강제 제거/보안 설정 변경 금지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "d6523e3bfc57"
+    },
+    "4b430013e64b1ccb": {
+      "rid": "R375",
+      "prio": "N3",
+      "text": "R375 원장/리뷰/보고의 기존 파서·ACK·승인·SHA 계약을 먼저 대조. append-only 정본 유지하면서 key→offset/길이/내용 지문/세대/최신 상태의 기존 색인 또는 경량 projection 재사용. 전체 재파싱 대신 증분 처리, truncate/replace/동시 append/부분 줄/UTF8/rename/재시작 반례. 정본과 불일치하면 안전 재구축, 승인 누락/중복 금지. 이력 삭제/이동/강제 파일 분할 금지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "d16a5ef4fc33"
+    },
+    "63df9e89b157a00e": {
+      "rid": "R375",
+      "prio": "N4",
+      "text": "statusline·Hook·RAG·회귀의 중복 파일 열기/전체 glob/JSON 파싱과 기존 incremental scan을 비교. hot summary와 cold evidence 분리, 변경 없는 파일 재읽기/재색인 감소. source symbol/AST/문서 heading/key 기반 논리 chunk 및 정확한 path/line/blob SHA 연결, 호출 관계와 역방향 색인 보존. 실제 접근이 함께 발생하는 작은 레코드는 기존 SQLite/FTS5의 batch/transaction 후보, 대형 순차 blob은 파일 유지 후보. FTS external content 동기화·삭제·rename·동시 writer·WAL/checkpoint·잠금·복구 검증. 신규 DB/daemon/중복 RAG 금지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "63f5f2b31987"
+    },
+    "2197da642aecc511": {
+      "rid": "R375",
+      "prio": "N5",
+      "text": "Claude Code 실제 Read/Grep/Glob/도구 출력/CLAUDE.md·rules·skills 자동 로딩과 token usage를 구분. 필요한 부분만 읽고 관련 호출부·시험·정책까지 확장하는 점진 탐색, 안정적 공통 prefix와 기존 캐시 활용. 단순 파일 용량=토큰 가정 금지, 실제 usage 및 cache read/write 계측. 필수 정책 생략·소스 누락·요약만으로 승인 금지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "90fef4f1047b"
+    },
+    "848acc10ae236a4f": {
+      "rid": "R375",
+      "prio": "N6",
+      "text": "Git tracked 문서/이미지/증거가 worktree checkout·fixture clone·git status·pack/maintenance에 실제 미치는 영향 계측. git count-objects -vH 및 기존 worktree 정책 확인. 필요시 기존 유지보수/캐시 전략 검토하되 history rewrite, gc/prune 강제, LFS 전환, 자료 삭제, 보안 제외, 사용자 설정 변경 금지(별도 승인).",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "ce37c47f202d"
+    },
+    "bcb8413c0a48b0ca": {
+      "rid": "R375",
+      "prio": "N7",
+      "text": "공식 원문 및 해외 사례 실제 확인 근거: https://www.sqlite.org/fasterthanfs.html (작은 blob의 open/close 비용, 크기·OS별 결과 차이), https://www.sqlite.org/fts5.html (외부 콘텐츠 동기화 및 integrity-check), https://git-scm.com/docs/git-maintenance (Git 유지보수), https://code.claude.com/docs/en/best-practices (컨텍스트·규칙 범위), https://files.usenix.org/s3fs-public/cdn/fast16-papers-zhang-shuanglong.pdf (CFFS 파일 묶음·메타데이터), https://istc-cc.cmu.edu/publications/papers/2013/ren-USENIXatc13.pdf (TABLEFS), https://www.microsoft.com/en-us/research/wp-content/uploads/2005/12/tr-2005-181.pdf (NTFS 메타데이터/변경 저널). 설치 버전 및 국내 사례 추가 검증, 타사 수치 전용 금지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "e1c46fc5f363"
+    },
+    "1df753cae61e0fec": {
+      "rid": "R375",
+      "prio": "N8",
+      "text": "기존 7계층/force_full/NO_REUSE/7200초/보안/승인/증거 보존 유지. 실측 이득 및 동등성 증명된 최소 변경만 독립 Push, 원격 검증·개별 종결. 현재는 정적 분석 및 원격 용량 확인이며 PC 실측/전체 호출부/시험 미실행. 기존 스프린트 범위 유지, 신규 비긴급 후보는 backlog.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "628821788690"
+    },
+    "d6fba8354668b82f": {
+      "rid": "R375",
+      "prio": "N1",
+      "text": "Adaptive Compression: 데이터 크기·접근 빈도·CPU/I/O 비용 기반 선택, 비압축 포함, 고정 임계값 강제 금지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "1ece60043812"
+    },
+    "4e13d0fb2971ca30": {
+      "rid": "R375",
+      "prio": "N2",
+      "text": "LZ4/Zstandard/Snappy/zlib: 기존 level9 대비 level1/6 및 dictionary 후보, 압축률·압축/해제·RSS·전체 wall time 비교. 버전 태그/기존 reader 호환/손상 검출/원복, 의존성 추가는 실익 입증 후.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "cc8d9aae69e2"
+    },
+    "1068c8bedb2c1393": {
+      "rid": "R375",
+      "prio": "N3",
+      "text": "mmap: 대형 보고서/JSONL/색인 부분 접근, Windows mapping 수명·파일 교체/삭제·truncate·동시 쓰기 안전성 검증.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "b2d5b50bf88d"
+    },
+    "7925b714177fabf5": {
+      "rid": "R375",
+      "prio": "N4",
+      "text": "Zero-copy: memoryview/readinto 및 지원되는 OS 복사 경로 비교, 실제 복사 횟수/할당/메모리 측정, 불변성·수명 보장.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "96ea4725e443"
+    },
+    "258b734d3b47c968": {
+      "rid": "R375",
+      "prio": "N5",
+      "text": "Buffered I/O: 작은 읽기/쓰기 묶음, 버퍼 크기 실측, fsync/원자 게시/내구성 유지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "70ef9fc715ef"
+    },
+    "8c1425cde113b851": {
+      "rid": "R375",
+      "prio": "N6",
+      "text": "Batch I/O: Git subprocess·파일 stat/open·SQLite transaction 묶음, 실패 단위/잠금/동시성 보존.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "653510a7727d"
+    },
+    "d9a7f80d990029cc": {
+      "rid": "R375",
+      "prio": "N7",
+      "text": "Incremental Parsing: append offset·내용 지문·세대 기반, replace/truncate/rename/부분 UTF8/동시 append 반례, 기존 색인 재사용.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "e3c7abde45af"
+    },
+    "03c75436e74c1a8a": {
+      "rid": "R375",
+      "prio": "N8",
+      "text": "Content-addressable storage: 기존 Git blob/hash/증거 캐시 활용, 중복 데이터 저장·복사 절감, 참조 무결성/수명/권한/삭제 안전성. 신규 저장 엔진 금지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "f0760821f399"
+    },
+    "23538762ca05bf08": {
+      "rid": "R375",
+      "prio": "N9",
+      "text": "Copy-on-write 및 복사: shutil.copyfile/copy2, 기존 Git fixture template, worktree/clone, OS 지원 fast-copy/reflink 비교. NTFS/ReFS 실제 지원 탐지, hardlink는 변경 전파 위험 때문에 가변 파일 공유 금지. 격리·권한·메타데이터·symlink·실패 복구 검증. 볼륨 변경/강제 관리자/데이터 삭제 금지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "58e77c2f8878"
+    },
+    "ce9fa9bd925b14a0": {
+      "rid": "R375",
+      "prio": "N10",
+      "text": "SIMD: 기존 네이티브 해시·압축·문자열 라이브러리 가속 여부 및 CPU 기능 탐지, Python 루프 대비 실측, 미지원 fallback.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "bb0145670a9e"
+    },
+    "c319ed558553fa3c": {
+      "rid": "R375",
+      "prio": "N11",
+      "text": "GPU: 실제 GPU/VRAM/드라이버/지원 OS 확인 후 nvCOMP 대량 압축·기존 로컬 임베딩/벡터 검색 후보만 비교. 초기화/전송/VRAM/CPU 경쟁 포함 end-to-end 측정. 일반 pytest/Git/Hook/작은 JSON GPU 강제 금지, GPU 미지원 시 CPU 유지. 드라이버 설치·유료 호출·하드웨어 변경 별도 승인.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "d7a2dad3767c"
+    },
+    "a35482b800a5dc0b": {
+      "rid": "R375",
+      "prio": "N12",
+      "text": "Binary serialization: 기존 JSON/JSONL/압축과 MessagePack 등 비교, schema/version/정확한 타입/구버전 읽기/손상 검출/원본 증거 보존. pickle 등 신뢰 불명 역직렬화 금지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "bbd1ab16dee2"
+    },
+    "20fd33eebd8ff962": {
+      "rid": "R375",
+      "prio": "N1",
+      "text": "최신 admission/worker/reservation/Stop-reentry/상태줄/7계층 호출부와 기존 _gate_mem_need, _mem_reading, _gate_other_reserved, _live_reservations 등 실제 구현·설정·시험 대조. 물리 Available/Working Set/RSS와 Commit Charge/Limit/Private Bytes를 분리, 프로세스 트리 중복 합산 및 공유 페이지 이중계산 방지. Windows 페이지 파일·hard fault·Pages Output/sec·디스크 지연·코어별 CPU·CPU 시간/wall time·잠금 동시 계측. psutil 측정 의미/실패 UNKNOWN 확인. CPU 모델/논리·물리 코어/GPU/VRAM/SSD/볼륨 실제 탐지, 고정 사양 가정 금지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "e9f8e3813425"
+    },
+    "dc992e696e2508d0": {
+      "rid": "R375",
+      "prio": "N2",
+      "text": "Memory Profiling 및 누수 검증: 워커별 import/collection/setup/call/teardown/자식 Git·중첩 pytest peak 및 시간대별 메모리, 종료 후 회수·고아 프로세스·장기 증가·캐시 상한 측정. Lazy Loading/Initialization, 기존 fixture/cache 재사용은 격리·동등성 입증 후. 기존 메모리 보호 우회 금지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "a077ee448378"
+    },
+    "51067034a7cf53d9": {
+      "rid": "R375",
+      "prio": "N3",
+      "text": "Memory-aware Scheduling/Adaptive Concurrency/Resource Budgeting: 기존 admission과 예약 원장을 단일 계약으로 재사용. 개발·검토·회귀·OS 여유, 실제 물리/commit 여유 및 워커별 예상 peak, CPU/I/O 포화·잠금·측정 불확실성 반영. 8/16/32/64GB는 검증 예시이며 고정 분기 금지. 명시 설정/최대 워커/안전 한도 유지. Backpressure는 신규 착수 조절 우선, 실행 중 안전한 작업 강제 종료 금지. Hysteresis/최소 안정 구간/재개 중복 방지 및 기아·진동·교착·예약 누락 반례. 자원 회복 후 독립 개발/검토 자동 재개 계약 유지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "045280eb8e05"
+    },
+    "883e0afcaca7da65": {
+      "rid": "R375",
+      "prio": "N4",
+      "text": "88% 중단 2회 실제 이벤트·임계값·측정 시점·원인·재개·실제 메모리 압력 대조. 정상 보호와 과잉 차단 구분, 임계값 임의 완화/페이지 파일 변경/보안 제외/하드웨어 구매 금지. 4워커 제한이 실제 RAM인지 CPU/SSD/정책인지 확인.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "4c076225fcb3"
+    },
+    "d2ef5931491a0245": {
+      "rid": "R375",
+      "prio": "N5",
+      "text": "동일 트리/시험/환경에서 안전 범위 내 워커 수별 cold/warm 최소 3회 교차 비교. 1/2/4/6/8은 예시, 실제 admission 허용 범위만 실행. 전체 경과시간, 수집/fixture/실행/대기, CPU/RAM/commit/페이지/I/O, nodeid 및 결과 동등성, 개발·검토 응답성 보고. 단독 기준선과 실제 동시 운영을 구분; CPU 유휴만으로 측정 신뢰도 보장 금지. 32GB/64GB 효과는 실제 해당 장비 실측 없으면 조건부 모델로만 보고. 옵션마다 전체 회귀 반복 금지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "9c5377d9116d"
+    },
+    "32691faf43b83b11": {
+      "rid": "R375",
+      "prio": "N6",
+      "text": "SOURCE/WEB: 설치 버전 및 최신 소스·호출부·시험, 공식 원문 https://learn.microsoft.com/en-us/troubleshoot/windows-client/performance/introduction-to-the-page-file ; https://pytest-xdist.readthedocs.io/en/stable/how-it-works.html ; https://pytest-xdist.readthedocs.io/en/stable/distribution.html ; https://psutil.readthedocs.io/en/latest/ ; https://learn.microsoft.com/en-us/windows-hardware/test/wpt/ . EXANTE/Trail of Bits/Ramp/Meadowrun 등 해외 pytest 개선 사례 및 국내 사례는 실제 원문 검색·검증 후 적용성 비교, 외부 개선율 전용 금지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "fe2bc4da4a25"
+    },
+    "9ebbd86131d80782": {
+      "rid": "R375",
+      "prio": "N7",
+      "text": "기존 7계층/force_full/NO_REUSE/7200초/보안/승인/증거 보존 및 독립 종결 유지. 실측 근거로 최소 수정, 검증된 독립 변경부터 Push 및 원격 SHA/본문/원장 확인. 신규 상주 서비스·중복 스케줄러 금지. 현재 지시는 검증 요청이며 실제 구현·성능 개선 완료 아님.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "b129abe5fe44"
+    },
+    "1c56d2a76b7265b1": {
+      "rid": "R375",
+      "prio": "N1",
+      "text": "보고만 하고 게이트 종료를 기다리지 말 것. 안전한 읽기/분석/독립 작업부터 즉시 착수. 최신 Hook 진입점→측정→admission→예약→Stop/reentry→표시→재개 호출부 및 설정·실제 이벤트 시각/값/판정 사유/상태 전이를 추적. 실제 중단과 화면 표시, stale 상태, commit/physical 단위 혼동, 예약 이중 계산, 게이트 대기와 자원 차단을 구분.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "37c7dfd93ca5"
+    },
+    "b522fc181f818b59": {
+      "rid": "R375",
+      "prio": "N2",
+      "text": "Microsoft 공식 https://learn.microsoft.com/en-us/windows/win32/memory/memory-performance-information 및 https://learn.microsoft.com/en-us/windows/client-management/introduction-page-file , Kubernetes 해외 운영 설계 https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/ 의 soft/hard threshold·grace·oscillation 방지 원문 확인. 설치 버전 및 국내외 관련 사례 추가 조사. 타 시스템 임계값 그대로 적용 금지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "a5574b4cc34d"
+    },
+    "eef8804a22b54591": {
+      "rid": "R375",
+      "prio": "N3",
+      "text": "71.3/80 사례와 경계값, stale/UNKNOWN, 동시 예약, 회복 후 게이트 진행 중/완료, 사용자 직접 중단 반례 재현. 기존 정책상 차단이 맞으면 정확한 이유와 재개 조건 표시 및 안전한 독립 작업 진행; 결함이면 기존 공통 판정/상태 계약 최소 수정, 임계값 완화나 보호 우회 금지. 실제 자원 부족 시 무리한 실행 금지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "46a463cff317"
+    },
+    "297dd04eb13040b2": {
+      "rid": "R375",
+      "prio": "N4",
+      "text": "발견→원인→SOURCE/WEB→수정→표적 재현/영향 시험→필수 게이트→Push→원격 확인→독립 판정 요청을 기본 실행 계약으로 적용. 단순 기록/추후 검토/보고만으로 완료 금지. 안전하게 해결 가능한 결함은 사용자 재지시 없이 기존 범위에서 수정. 실제 권한/자원/의존성 차단이면 구체적 근거·해제 조건·가능한 독립 작업·자동 재개 증거 보고. 신규 비긴급 범위 확대 금지. 기존 7계층/보안/승인/사용자 중단/종결 병행 유지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "52d77e1cc453",
+      "needs_independent": true
+    },
+    "bb4971bffc5180cc": {
+      "rid": "R375",
+      "prio": "N5",
+      "text": "보고 문구는 실제 상태에 맞게: '최신 소스와 공식 원문 및 사례를 조사하여 원인을 규명하고, 결함이 확인되면 수정·검증·Push하겠습니다. 현재 확인된 사실과 미확인 사항은 구분하겠습니다.' 완료 후 실제 변경 SHA/시험/재현 전후/남은 위험 보고. 단순 약속을 완료로 처리 금지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "7e10e33faaa4"
+    },
+    "a4ca50f07cd98f13": {
+      "rid": "R375",
+      "prio": "N1",
+      "text": "최신 tool-dispatch.py Stop/계약 시험/admission/dispatch/작업 상태/전파 호출부 및 대상 프로젝트 설정·테스트 확인. 작업별 실제 read/write 자원(서버 인스턴스, 포트, DB/schema, 파일/worktree, 환경, 계정, CPU/RAM/I/O)과 선행 조건을 동적으로 도출. 단순 '시험 중' 또는 작업 종류로 전역 대기 금지. 불명확한 충돌은 확인/격리 후 실행.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "cb4f379969b1"
+    },
+    "f6e027f4770cf676": {
+      "rid": "R375",
+      "prio": "N2",
+      "text": "운영/캡처 대상 서버와 시험 서버의 실제 인스턴스·포트·DB·설정·저장 경로를 확인하고 격리. 운영 서버 재시작/데이터 변경 금지, 시험용 복사본도 외부 DB/공용 계정/공유 경로 충돌 검증. 기존 환경/fixture/worktree 재사용, 포트 하드코딩·무조건 복제·신규 상주 서버 금지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "14cc88031c8a"
+    },
+    "873b4541b98c1a23": {
+      "rid": "R375",
+      "prio": "N3",
+      "text": "의존성 DAG 및 자원 read/write 충돌 기반 ready/blocked/running/review-pending 상태 분리. 독립 캡처/문서/개발/검토는 기존 자원 admission 범위에서 즉시 진행. 충돌 작업만 대기, 해제 이벤트에서 재평가 및 중복 없는 재개. 사용자의 명시 중단과 실제 자원 부족 보호 유지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "2601f284f30d"
+    },
+    "7d710b127db8151f": {
+      "rid": "R375",
+      "prio": "N4",
+      "text": "Stop 계약 시험 미통과는 해당 변경의 완료/게시 승인 차단이지 무관 작업 전체 차단으로 확대 금지. 실제 영향 관계 확인, 표적 계약 시험 및 필수 게이트 유지, 동일 시험 중복 실행 방지. 시험 결과 없이 완료 선언 금지. 게이트 진행 중에도 안전한 독립 작업과 보고 가능.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "14d623fd37dd"
+    },
+    "4fd637c04d171a1b": {
+      "rid": "R375",
+      "prio": "N5",
+      "text": "SOURCE/WEB 필수: 최신 소스/호출부/설정/시험 및 공식 원문 https://code.claude.com/docs/en/hooks ; https://docs.pytest.org/en/stable/how-to/fixtures.html ; https://pytest-xdist.readthedocs.io/en/stable/how-to.html ; https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency ; https://testcontainers.com/guides/ . 국내외 격리/병렬 시험 사례 실제 검색·적용성 비교. 외부 설계 무조건 도입 금지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "010a2baf6966"
+    },
+    "b14ada7872b570c2": {
+      "rid": "R375",
+      "prio": "N6",
+      "text": "재현: MySQL 장시간 시험+독립 UI 캡처 동시 진행, 동일 서버 재시작 충돌 차단, 다른 포트지만 동일 DB 충돌, 자원 부족, Stop 재진입, 시험 실패/종료 후 재개, 중복 실행/캡처 정합성. 기존 정책 유지하며 최소 수정→표적 시험→필수 게이트→Push→원격 검증→독립 종결. 공통 오케스트레이션 수정 후 기존 전파 경로로 대상 솔루션 적용성 검증, 프로젝트별 설정 존중. ICM 실제 적용은 별도 증거로 확인, 현재 등록만으로 해결/전파 완료 주장 금지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "caad5c9691fc"
+    },
+    "a550b6edb690106d": {
+      "rid": "R375",
+      "prio": "N1",
+      "text": "즉시 오염 가능 시험 경로 추가 실행 보류, 안전한 독립 개발/읽기/검토 지속. 실행 중 게이트는 안전한 중단/격리 정책에 따라 처리, 강제 종료 금지. 운영 원장 원본/해시/백업 보존, 삭제·덮어쓰기 금지. 실제 운영 보호 이벤트 계속 기록.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "5f34c6f03716"
+    },
+    "02a6f9a5c0c11c4f": {
+      "rid": "R375",
+      "prio": "N2",
+      "text": "7계층 각각의 실행기→fixture→import→Hook→subprocess/중첩 pytest→writer→reader 경로 전체 매핑. request-ledger/dispatch-log/memory admission/reservation/Stop/reentry/usage/DB/WAL/캐시/RAG/상태줄/승인/ACK/Git/외부 호출 등 모든 가변 부작용 조사. HOME/USERPROFILE/CLAUDE_CONFIG_DIR/절대경로/모듈 import 상수/공유 history/환경 누락/xdist/Windows junction·symlink 반례. 실제 828/72건 provenance와 최초 유입 SHA 확인.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "9f28c45f6057"
+    },
+    "9243a099682ab1c7": {
+      "rid": "R375",
+      "prio": "N3",
+      "text": "기존 공통 경로 resolver/fixture 재사용해 명시적 실행 컨텍스트(운영/시험/게이트 제어), run_id/worker_id/test_id, test root 및 writer capability를 경계에서 전달. 테스트용 mutable 상태는 고유 임시 root/DB, immutable fixture만 안전 공유. 부모→자식 env 전달 및 import 전 설정, 직접 pytest/serial/xdist/중첩/실패/timeout/강제 중단/동시 게이트 검증. PYTEST_CURRENT_TEST 단독 판별 또는 파일명 필터 의존 금지. 운영 writer는 시험 컨텍스트 또는 불명확한 시험 실행의 운영 경로 쓰기 fail closed; 정상 운영 보호와 실제 gate orchestration telemetry는 별도 명시 채널 유지. 테스트 자체를 무력화하는 mock 금지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "4a056da5f9ca"
+    },
+    "3e89fe64abc708b1": {
+      "rid": "R375",
+      "prio": "N4",
+      "text": "공통 writer 경계 및 독립 외부 검증: 허용 경로 canonicalization, junction/symlink/경로 탈출 방지, 운영 상태 쓰기·삭제·외부 전송 금지. 시험 전후 운영 원장/DB/상태 해시 및 writer provenance 비교, 동시 정상 운영 변경은 별도 귀속(전체 해시 불변만 강제하지 말 것). 의도적 누출 시험은 disposable sentinel에서 검증. 누출 시 해당 gate 결과 무효 및 게시 차단, 누출 없는 표적시험→필수 회귀. 기존 7계층 검증 수준/force_full/NO_REUSE 유지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "99f119b21de9"
+    },
+    "75d0096b9cbd155f": {
+      "rid": "R375",
+      "prio": "N5",
+      "text": "기존 오염 복구: 원본 불변 보존, 증거 기반 test/real/unknown 분류, 가짜 828건 수치 재검증, 불확실 기록 자동 삭제 금지. 검증된 운영 projection/통계 재구축 계획과 영향(메모리 중단·재개·admission·색인·성능 학습·승인) 비교. 실제 원장 수정/삭제는 별도 사용자 승인, dry-run 및 원복 계획. 오염된 통계를 의사결정에 사용하지 않도록 안전 처리하되 운영 보호 유지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "966124b84f5b"
+    },
+    "b47af3963e7e1999": {
+      "rid": "R375",
+      "prio": "N6",
+      "text": "SOURCE/WEB 공식 및 사례: pytest https://docs.pytest.org/en/stable/how-to/tmp_path.html 및 https://docs.pytest.org/en/stable/how-to/monkeypatch.html ; Google hermetic integration https://abseil.io/resources/swe-book/html/ch23.html ; 국내 LINE https://engineering.linecorp.com/ko/blog/server-side-test-automation-journey-3/ 및 우아한형제들 https://woowabros.github.io/experience/2020/03/02/pilot-project-wbluke.html . 실제 설치 버전/원문/적용 한계 대조. 컨테이너 강제 도입 금지, 16GB 기존 경량 격리 우선.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "0f4a27087116"
+    },
+    "d9c3c29a8dec3746": {
+      "rid": "R375",
+      "prio": "N7",
+      "text": "수용 기준: 모든 7계층에서 시험 유발 운영 쓰기 0건, 실제 운영 이벤트 정상 기록, serial/xdist/중첩/실패/동시 실행 반례, 시험 검출력 유지, 원장 오염 재발 방지 자동 계약. 기존 오염 분류·영향 보고, 71.3%/80% 중단 오판과 인과관계 별도 입증. 단순 보고 금지, 안전한 최소 수정→표적 검증→필수 게이트→Push→원격 확인→독립 종결. 현재 원격 정적 일부 분석 및 외부 자료 조사, 로컬 재현/복구/전체 호출부 검증 미완료.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "37d94db0a3a6"
+    },
+    "963c66a1ca9cd4cd": {
+      "rid": "R375",
+      "prio": "N1",
+      "text": "P0 운영 오염 격리 우선. 7계층별 nodeid·실행 횟수·setup/call/teardown·fixture·subprocess·CPU/RAM/I/O·검증 계약 매핑. AST clone/semantic similarity/coverage overlap은 후보 탐지에만 사용. stop/memory/gate/review/collab 및 고비용 파일 우선.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "418e686bb410"
+    },
+    "303169e93550666f": {
+      "rid": "R375",
+      "prio": "N2",
+      "text": "Test Suite Minimization/Reduction, AST Clone Detection, Semantic Similarity, Mutation Testing, Coverage Overlap, Cost-aware Set Cover, Impact Analysis, Prioritization, Fixture Deduplication, Parametrization, Cross-layer Deduplication, Redundancy Guard 12개 적용성 검증. 공통 준비 재사용은 격리/상태 초기화 보존; parametrization 자체는 실행 감소 아님. 동일 nodeid라도 환경/계약/순서/독립 검증 목적 다르면 유지. mutation/역검증 및 고유 반례/보안/동시성/부작용 보존, coverage만으로 삭제 금지. 비용 높은 후보부터 shadow 제안→독립 검토→최소 변경, 자동 삭제 금지. 기존 force_full/NO_REUSE/7계층/7200초 유지. 신규 중복 엔진/상주 서비스 금지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "2d84a8c0154b",
+      "needs_independent": true
+    },
+    "5ef23336f83b3ab8": {
+      "rid": "R375",
+      "prio": "N3",
+      "text": "SOURCE/WEB 실제 원문 및 해외·국내 사례: https://docs.pytest.org/en/stable/how-to/fixtures.html ; https://docs.pytest.org/en/stable/how-to/parametrize.html ; https://pytest-xdist.readthedocs.io/en/stable/how-it-works.html ; https://mutmut.readthedocs.io/ ; TSM/TSR·mutation coverage·cost-aware set cover 연구 원문 검색 및 적용 한계 기록. 동일 트리/환경/계약에서 검출력 및 실제 wall time 비교, 외부 수치 전용 금지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "071274bfa424"
+    },
+    "3eb9e34eabdce359": {
+      "rid": "R375",
+      "prio": "N4",
+      "text": "최신 Push 95c5b83e: 읽기 전용 3개 보고서 1단계 부분 인정, 최종 종결 보류. i7-1260P/12C16T/15.7GB/Iris Xe/NTFS/NVMe 보고 근거 유지; GPU nvCOMP/ReFS 미지원 판단은 이 PC 범위만 인정. zlib 비용 수십 ms 및 git batch 후보는 부하 중 표본, 단독 교차 측정 미완. WPR 물리 I/O, 파일 분할/코덱/복사 비교, 국내외 사례 미완 보완. 원시 증거는 재현 가능한 비민감 자료로 게시. 실제 코드 변경/성능 향상으로 집계 금지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "22fbe9fe8682"
+    },
+    "86fb5f66a7643d69": {
+      "rid": "R375",
+      "prio": "N5",
+      "text": "f92b1dcd: Durable reconcile/claim fencing/atomic snapshot, Adaptive shadow, Skill Distill, Decision Replay, usage trust, router, cp949 수정 각각 독립 판정 후보. 게이트 3e7b50e5 영향2072+나머지1627+직렬32=3731 통과 보고는 자체 증거이며 P0 오염 영향·tree/실행 증거·표적 역검증·기준별 실제 호출부 대조 후 개별 종결. 전체 일괄 승인 금지. 5bf9e20e 의존성/Stop 변경도 동일하게 검토. 6874944c는 지시 자체로 구현 완료 아님.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "836053d6d174",
+      "needs_independent": true
+    },
+    "e818ff066bf284ec": {
+      "rid": "R375",
+      "prio": "N6",
+      "text": "원장 대조: 95c5b83e state.requests.R375 head=d73b7546, status PARTIAL, report_blob=90b18c329a53d811a5fc1dd1258eb1f248d6599d; 실제 reports/R375.md blob 일치 확인. 그러나 최신 f92b1dcd/95c5b83e 작업 증거가 해당 요청 head에 아직 반영되지 않음. 보고 본문·작업 SHA·기준별 증거·ACK/관측을 기존 report-sync-check 계약으로 동기화, 실제 최신 원격 재조회. done map 106 entries/required 76/criteria 82/runnable 전체 42는 서로 다른 단위로 총 종결수 추정 금지; 기존 key/prefix/group/세대/승인 소비 대조하여 정확한 전체·종결·잔여·실행/검토/외부차단 분리. 52603ca4·d65df684·a3137f0e·3b9fedc3 등 기존 보고의 판정 요청도 기존 승인 중복 없이 우선 대조. e94a469f·6c231a9e 외부 신뢰 차단 유지. 실제 증거 충족 건은 독립 개별 승인 요청, 부족 건만 구체 보완. 원장 수동 승인/가짜 종결 금지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "c3371ab1acbd"
+    },
+    "bcfbc3bcef074f46": {
+      "rid": "R375",
+      "prio": "N7",
+      "text": "기존 30개 스프린트 범위 유지, P0 격리 우선, 독립 종결 지연 금지. 실제 수정/표적 시험/필수 게이트/Push/원격 검증. 이번 독립 조회는 커밋·원장·보고 blob 및 일부 보고 내용 대조이며 전체 diff/시험 재현 미완, 확정 신규 종결 0건.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "1f53441c1d81"
+    },
+    "0e8bed1d113ecceb": {
+      "rid": "R375",
+      "prio": "N1",
+      "text": "사용자 목표는 하나의 일관된 명칭이다. 제품 정본은 기존 orchestration-kit과 exec_orch를 고려해 **ORCH**(소문자 orch)로 제안·우선 적용: 표기 ORCH, 정규 명령/스킬/설정/스크립트 prefix orch, 환경변수 신규 표준 ORCH_, 신규 DB 파일명 목표 orch.db 및 전역 큐 목표 ~/.claude/orch/. 기존 orca는 호환 마이그레이션용 레거시 이름으로만 취급하며 orcl/orcr은 신규 별도 제품/DB 이름으로 만들지 않는다. 독립적인 다른 용어/외부 제품 및 과거 기록은 의미 보존. 일괄 치환 금지. 정본 선택은 사용자 명시 문자열이 없으므로 제안이며, 다른 명칭을 명시하면 그 값을 따른다. 정상 제품·명령 이름은 이미 orch인 것은 유지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "91b4fe1d01df"
+    },
+    "eda0b06becb06dd2": {
+      "rid": "R375",
+      "prio": "N2",
+      "text": "실제 소스 직접 확인 근거: .claude-plugin/plugin.json 2cfcf4a1 (name orchestration-kit, session_start exec_orca-auto, exec_orch, workers config), plugins/exec_orch/plugin.json 72b4d80d, .claude/commands/exec_orch.md b102bf75, .claude/skills/exec_orca-auto.md d688bb61, auto-dispatch.py 3b219738:20–21 GLOBAL_ORCA/ORCA_DB, orca-dispatch.bat a7328979:34–49 글로벌 큐, state_db.py b7fbdeeb:21–43 get_db_path 및 ORCA_HOOK_DB_TIMEOUT/ORCH_SPOOL_TAIL_RESERVE_SEC 혼용, orca-10min-loop.py dfbc82e3:33–34 DB·로그, .claude/orca-workers-config.json 3e890eae fallback, .claude/settings.json 228e96b4 실제 exec_orch hook 연결. 최신 파일/경로·설정·import·DB writer/reader·환경변수·배치/PowerShell/Bash·CLI/스킬/플러그인 manifest·워크스케줄러·로그·문서·UI·템플릿·배포 대상·테스트 및 구버전 install/전파 전수 인벤토리 작성. 실제 존재/단순 오기/외부 계약/과거 기록 분류. string grep뿐 아니라 동적 경로·간접 실행·Windows 대소문자·설치본 실제 소비 확인.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "f3030440b6ab"
+    },
+    "1c068c37c7316721": {
+      "rid": "R375",
+      "prio": "N3",
+      "text": "공통 naming/path resolution은 기존 resolver/manifest/설정/SDK를 우선 재사용. 정본 이름 맵 단일 출처; 이전 환경변수/경로/명령은 한 실행 경로로 호환 alias/adapter, 신규 이름 우선 및 충돌 시 안전 보류/진단. 구버전 워커와 신버전이 동일 논리 DB·큐를 사용한다는 근거 전에는 물리 rename 금지. 두 DB/두 큐/두 스케줄러 병행 생성·중복 Hook/작업 소비 금지. 범용 외부 환경변수·SQLite 테이블/column은 실제 필요 없으면 변경하지 않는다. alias 제거는 실제 사용자 전환/설치 버전·호환기간 검증 및 승인 뒤. 자동 CI/격리 시험에 신규 잘못된 접두사 탐지(allowlist는 구형 호환/과거 증거 경계 한정, 단순 예제·역사 기록 오탐 금지).",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "17f551a9a727"
+    },
+    "f3431464a763b122": {
+      "rid": "R375",
+      "prio": "N4",
+      "text": "단계: (a) 인벤토리·정본 매핑/변경 영향/실행 단위 및 rollback 계획 → (b) 문서/표시·내부 신규 정본, 레거시 명령 호환을 먼저 개발 → (c) 격리 사본에서 ORCH 단일 namespace 및 구버전 동일 동작, DB/큐/락/worker fencing/idempotent migration 검증 → (d) 검증된 버전만 push/기존 동적 전파 경로와 연결 → (e) 사용자 승인된 안전한 유지보수 시점에서 실제 물리 경로 전환(해당 PC 작업 및 writer 정지 확인, 원본 보존, SQLite 지원 백업 및 WAL/SHM 일관성, 스키마·행·무결성·대기/실행/완료 task ID·소유권·ACK·snapshot 동일성, 원자적 전환/재시작/rollback). DB/큐를 임의 rename/copy/delete하여 양쪽에 기록 분리시키지 않는다. 운영 데이터 삭제/덮어쓰기, 활성 워커 강제 종료·운영 PC 강제 재시작·다른 PC 강제 전파 금지. 운영 전환이 승인/환경 제약으로 막히면 안전한 코드/격리 시험은 계속, blocker와 조건만 명시. 기존 DB 상태와 백업 유지. repo 이름, 원격 URL, 보안 정책, 원장 R/key, 기록 SHA 변경 금지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "00c86eeed5ad"
+    },
+    "ed7f7f6cc98fd114": {
+      "rid": "R375",
+      "prio": "N5",
+      "text": "현재 dec173d3 claim 연동과 52603ca4·P0 운영 원장 오염 격리 시험을 중단/대체/재실행시키지 말고, 의존 충돌 없는 인벤토리/설계부터 병렬 수행. 명칭 변경이 같은 파일을 만지는 경우 최신 검증된 변경 이후 영향에 맞게 순차화; 우선 긴급 결함과 기존 종결 지연 방지. 기존 7계층/NO_REUSE/force_full/보안/승인 유지. 16GB에서 새 상주 프로세스·중복 DB/큐·과도한 설계 금지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "6229863ca455"
+    },
+    "a58567e78d32c4bd": {
+      "rid": "R375",
+      "prio": "N6",
+      "text": "SOURCE/WEB: 직접 조사/공식 원문 https://code.claude.com/docs/en/plugins/overview 및 https://code.claude.com/docs/en/hooks ; https://sqlite.org/backup.html 및 https://sqlite.org/wal.html (WAL은 영속 상태, DB 파일만 분리 이동 금지); 해외 호환 사례 https://kubernetes.io/docs/reference/deprecation-policy/ ; 국내 https://docs.tosspayments.com/reference/versioning . 설치판/실제 namespace 규칙·명령 호환/전환 조건을 원문 및 추가 사례에서 검증, 타 서비스 정책을 강제 복제 금지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "a43feeed05ab"
+    },
+    "9e99f0dabc53b6c3": {
+      "rid": "R375",
+      "prio": "N7",
+      "text": "완료 조건: 기존/신규 이름별 설정·호출·DB·큐·전파·시험 목록 매핑, 정본명 사용 100%(의도된 레거시 alias/과거 증거 제외), 구·신 설치본 호환과 단일 writer/큐, task 누락/중복 0 및 사용자 작업 보호, 실패 중단/재실행/롤백, 원격 SHA/코드·시험·원장 증거. 실제 각 단계 완료·미완 범위 구분하여 검토 요청. 일괄 이름 바꾸기만 하고 완료 금지. 현재 직접 확인한 것은 원격 일부 소스/문서 및 명칭 혼용이며 설계·개발·migration·실제 전파는 아직 실행되지 않았다.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "90beb0b1a903"
+    },
+    "9bb9e8c3a2a4bed6": {
+      "rid": "R375",
+      "prio": "N1",
+      "text": "실제 활성 코드·호출부·명령 및 스킬·배치/Python/Bash/PowerShell·전역/지역 변수·환경변수·설정 키/파일·플러그인 manifest·템플릿·Hook·스케줄러·UI·운영 안내·전파 설치본·DB 경로·큐/락/로그/상태 경로의 자사 명칭을 ORCH(orch/ORCH_)로 전환. 기존 ORCA_* 등은 동일 의미로 rename 및 소비자 전수 동기화, ORCL/ORCR 오기 정정. 기존 orch 식별자 유지, 독립적인 외부 제품/표준 및 감사 이력 강제 변경 금지. 이전 코드 그대로 복제하고 새로운 실행본 추가 금지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "f90374f8b018"
+    },
+    "5c9abb202071bbff": {
+      "rid": "R375",
+      "prio": "N2",
+      "text": "이행은 기존 e1ac517c의 안전 계약 유지: 단일 정본 resolver/단일 writer/큐/스케줄러, 레거시 alias는 하나의 구현으로 연결. 설정·설치 버전·실제 호출을 동적으로 탐지하여 의존성 제거 시점을 검증. DB 원본/백업과 WAL 일관성, task ID/claim/ACK/lock/작업 결과 및 이력 보존. 작업 중 운영 데이터·활성 프로세스를 강제 정리하지 않으며 승인되지 않은 운영 데이터 삭제·덮어쓰기 및 다른 PC 강제 전파 금지. 이름 전환과 데이터 삭제는 별개이다. SOURCE/WEB SQLite https://sqlite.org/backup.html 및 https://sqlite.org/wal.html 공식 원문에 근거하여 물리 DB 이동/백업·복원 절차 검증.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "da4e697273cc"
+    },
+    "4a1c8d29a3545495": {
+      "rid": "R375",
+      "prio": "N3",
+      "text": "최종 수용 기준: (a) 모든 실제 사용 환경에서 신규 ORCH 경로 정상, (b) 기존 ORCA/ORCL/ORCR 자사 명칭에 대한 활성 실행 경로·내부/외부 호출·환경변수/설정·스케줄러·플러그인 및 구형 alias/fallback 0건, (c) ORCH로 운영되는 현행 소스/구성 이름 100%, (d) 단일 논리 DB/큐 및 중복/누락 task 0건, (e) 설치 버전별 전환·롤백/오염 방지·기존 기능 동등성 시험 및 원격 검증. 과거 감사 기록/Git 이력/보존 백업 및 의도된 migration 시험 fixture의 원문은 별개로 보존하되, 현행 실행/문서에서 잘못된 명칭 참조 금지. 제거가 실제 외부 설치/권한/활성 사용 때문에 차단되면 외부 차단 또는 부분 인정으로만 보고; 임시 호환 상태를 완료 판정하거나 무기한 운영하는 설계 금지. 해당 설치를 정상 전환하고 기존 alias/설정/실행파일을 안전한 변경/삭제 권한 범위에서 제거한 뒤 독립 종결 요청.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "a5042afb4331"
+    },
+    "3490ba71a3dcfe9f": {
+      "rid": "R375",
+      "prio": "N4",
+      "text": "진행 단계별 보고: 자산 원문/목표 mapping, 총 발견/변경/미변경/이행용 alias/최종 제거/외부 차단/감사·백업 제외 건수와 실제 근거, 직접/간접 호출 검증, 최신 remote SHA. 개발 완료분 기존 7계층/보안 검증 후 독립 Push. 명칭 제거 또는 전환 불완료 시 실제 종결 금지. 기존 P0/개별 종결과 충돌 없는 작업 병행. 이번 지시 등록은 구현·운영 전환·삭제 완료가 아니다.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "ea2f9a64920f"
+    },
+    "5d7015f2ab803089": {
+      "rid": "R375",
+      "prio": "N1",
+      "text": "실제 설치 버전/설정/부모·자식 permission_mode/Hook 이벤트/명령과 cwd를 대조하여 ORCH 승인, Claude 자체 안전 확인, OS 권한, SVN/계약 시험을 구분. 공식 https://code.claude.com/docs/en/hooks 및 https://code.claude.com/docs/en/settings 원문과 설치 버전 대조. 화면만으로 실제 발생 경로 확정 금지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "bb4263ff8a9d"
+    },
+    "1265565e61a4ef3c": {
+      "rid": "R375",
+      "prio": "N2",
+      "text": "사용자 지정 생성물 정리는 정상 삭제 기능으로 유지. 생성물 소유권·명시적 대상·정본 경로·목록·보존 정책을 확인하고 일반 작업은 기존 정책으로 처리. 작업 디렉터리/프로세스/삭제/재시작/촬영의 책임 분리, 정확한 대상 및 PID 소유권 검증, 실패 시 후속 작업 중단. 재촬영은 필요에 따라 새 run 디렉터리 또는 승인된 기존 생성물 정리 선택. 원본 증빙·사용자 파일·DB·외부 경로·junction/symlink·경로 탈출 보호. 사용자 삭제 의도와 실제 대상 일치 검증.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "ab9725fcaa8c"
+    },
+    "05d5f0dafa6b8764": {
+      "rid": "R375",
+      "prio": "N3",
+      "text": "백금루비 및 bypassPermissions는 기존 신뢰 출처와 작업 범위 계약 안에서만 적용. 자체 승인 중복/오탐은 실제 근거와 반례로 수정하되 Claude 자체 안전 확인/명시적 deny/관리 정책/OS 권한은 존중. 자동 Yes, 외부 승인 우회, 명령 은닉·다른 실행기 이용한 차단 회피, 포괄 allow, 안전 Hook 무력화 금지. 외부 확인이 필요한 작업만 보류하고 독립 작업 지속, 이유/대상/재개 조건 표시. 승인 토큰 재사용·다른 작업 전용 금지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "7d6ae331996a"
+    },
+    "0b0df31f30969e35": {
+      "rid": "R375",
+      "prio": "N4",
+      "text": "일반 생성물 정리/사용자 직접 지시/백금루비/부모·자식 bypass/명시적 deny/불명확 대상/외부 확인/경로 탈출/동시 실행/실패 후 재개 반례를 격리 시험. 기존 관측 이벤트와 승인 원장 구분, 시험 운영 원장 오염 0건. ORCH 명칭 전환 계약 유지, 공통 플러그인과 설치 대상 전파는 실제 호환성 확인 후 수행. SOURCE/WEB 및 국내외 사례, 실제 소스 호출부 분석, 표적 시험→필수 게이트→Push→원격 확인→독립 판정. 현재 정적 일부 확인, 실제 Windows 재현/구현/전파 미완. 기존 R375 승인·관측 항목에 통합하고 신규 중복 R/key 금지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "ac9d584992bd",
+      "needs_independent": true
+    },
+    "4b7ec129facf685d": {
+      "rid": "R375",
+      "prio": "N1",
+      "text": "전파 자산 인벤토리를 기존 kit manifest/merge-to-target.py/sync-plugins.py/health-check.py/설치 및 원장 증거와 연계해 단일 정본 계약으로 확장한다. git 추적된 release SHA·빌드 산출물 hash·경로·자산 종류·소유권(global/project/target/user)·설치 스코프·지원 OS/CLI/버전/역할·필수/선택·선행 의존성·마이그레이션/검증/복원 정책을 기록한다. 코드, 호출부 및 import/동적 로딩, plugin manifest, settings의 실제 참조, 빌드 산출물, 패키지 의존성, 스크립트 및 스케줄러를 동적으로 발견하여 대상별 의존성 closure를 산출. 새 기능/파일이 추가될 때 배포 가능/보호/비대상으로 분류되지 않거나 참조 자산이 빠지면 해당 release 판정에서 검출. 수동 파일 목록/고정 솔루션 경로만으로 전파하지 않는다. 동적 로딩은 테스트·실제 inventory와 대조하며 예외/보호 목록에는 이유를 명시한다. 기존 정본 및 표준 동적 탐색 기능을 대체하지 말 것.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "a3d64ecf5640"
+    },
+    "4e032ad0424c35ff": {
+      "rid": "R375",
+      "prio": "N2",
+      "text": "전체 적용 대상: 설치 EXE(Inno Setup)·install.bat/.sh·setup/modules·Git 신규 설치·/install-to·업데이트/repair·동적 전파·plugin 원본/생성물·skills/commands/agents/rules/templates/docs·Python/PowerShell/Bash/bat/JS 및 모든 lib/resource/import·Python/npm/CLI/Git/SVN/브라우저 런타임 및 실제 버전·Hook(이벤트/순서/중복/설정 소스)·statusline wrapper/모든 의존 모듈/실제 표시 및 성능·MODS/MCP/설치 플러그인 및 사용자/프로젝트 범위·settings/CLAUDE.md/env/권한/user profile·전역/프로젝트 DB와 schema/sql/index/seed·queue/lock/claim/fencing/worker config·스케줄러/watchdog/자동 보고·회귀 도구/테스트 설정·Git/원장 연동/웹 게이트/보안 정책·CLI provider별 연동·기타 현재 존재하는 모든 capability를 실제 호출과 매핑. 명시 열거 외 신규 자산도 동적 발견 대상. 사용자가 등록한 프로젝트 및 PC만 대상으로 동적 발견하고 사용자·솔루션별 설정/비밀/라이선스/권한을 보존.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "dfbcbf663ff3"
+    },
+    "595db1d2b19a4e97": {
+      "rid": "R375",
+      "prio": "N3",
+      "text": "절차: 고정 release SHA로 clean staging/package 생성→대상/기능/환경 discovery→현재 hash/버전/설정 차이 및 지원 여부 확인→dry-run 및 영향 범위→필요 시 일관된 백업·복구 가능성 확인→필요한 종속성/마이그레이션/코드/설정 순서로 staging→검증된 구성 단위로 원자적 activate(원자성 불가한 부분은 durable journal과 보상 절차)→설치 대상 실제 실행/기능 검증→ACK 원장 기록→필요한 나머지 대상 전파. 신규/업그레이드/repair 모두 동일 정책을 달리 적용하는 entrypoint로 통합. 변경 없는 재실행은 no-op, 동일 SHA 중복 적용/동시 writer 방지. 부분 실패 시 해당 구성/대상만 격리하고 이전 정상 구성 유지 또는 실패 단계부터 재개. 동일 PC의 운영 프로세스와 개발/회귀격리 worktree를 분리. 사용자 설정 3-way merge 및 안전한 canonical 경로 해석, 사용자 데이터와 운영 기록/로그/실행 상태/개인 계정/secret/토큰/절대 개인 경로는 배포물에서 제외. 무조건 global 설정 변경, 무단 권한 상승/보호 해제/활성 프로세스 강제 종료 금지. 기존 사용자 승인 및 kill switch 유지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "4098a929dfa8"
+    },
+    "b58c0b1c061c93a7": {
+      "rid": "R375",
+      "prio": "N4",
+      "text": "DB: 소스 운영 DB/큐/WAL을 대상에 통째로 복사 금지. DB별 소유/버전/migration owner/접근 호출을 식별하고 schema+정의된 안전 seed만 전파. 대상 자체 기존 상태 보존. SQLite 지원 백업과 복원 검증/필요 시 WAL 일관성·transaction·schema_version·integrity_check/foreign_key_check·필수 테이블/index/행 수 및 중요 ID/대기·실행·완료 task/claim/ACK·동시 접근 확인. ORCH 전환은 단일 논리DB/큐/스케줄러/활성 writer 보장, 구형·신형 혼용 방지, migration journal·중단 후 재개·중복 0, 비가역 스키마의 코드 롤백은 호환성 검증 또는 일관된 복원 절차로만 실시. 실제 데이터 삭제/덮어쓰기/강제 이동 금지. 감사 기록/백업과 최종 활성 레거시 제거의 경계 유지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "f812c3dbd9f3"
+    },
+    "e6c322c89ac698ed": {
+      "rid": "R375",
+      "prio": "N5",
+      "text": "의존성·실행: 실제 각 entrypoint와 subprocess가 사용하는 interpreter/venv/경로/CLI version을 관측. ORCH와 대상 솔루션 요구사항 분리 및 충돌 검사, 필수 패키지 설치 완료/exit code/같은 interpreter pip check·필수 import·대표 기능 호출 및 브라우저 launch. lock/version/hash 가능 범위 확정, 운영의 기존 검증 버전 무조건 최신화 금지. background install은 pending/failed/ready 상태와 실제 성공 이후 marker/적절한 실패 재시도 및 동일 환경 중복 설치 방지. 특정 capability 미지원/미설치면 독립 개발은 계속, 해당 capability만 제한. 설정 파일 exists와 실제 Claude 설정 precedence·활성 Hook/스킬/plugin/MCP/MODS를 구별. 공식 지원 탐지(/status, doctor, plugin/MCP 명령 등은 설치 버전에서 확인) 및 비밀이 제거된 로그/유효 설정 비교. statusline은 설치 대상 실제 cwd·설치 wrapper·실제 interpreter·대표 stdin/event로 격리 렌더/출력/오류/timeout·호출 수/속도 확인. 기존 UI 동결 및 16GB 성능 기준 유지; 모든 SessionStart에 전체 스캔/재설치/회귀 금지, 경량 cached drift + 변경·실패 범위만 재검증. 스케줄러 실제 등록 내용과 트리거, 중복 없음, 구형 action의 부활 방지. 실행 검증은 운영 hook/DB/실제 외부 API 호출을 오염시키지 않는 격리 환경으로 먼저 실시하고, 승인된 실제 대상 세션의 load ACK와 분리.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "036e7fdf6c37"
+    },
+    "86cf991ba15c3842": {
+      "rid": "R375",
+      "prio": "N6",
+      "text": "종결/보고: 각 release 및 대상에 expected/packaged/installed/loaded/executed/verified 수 및 hash, version, drift/missing/mismatch, optional N/A, pending/blocked/failed, ACK, 원장·설치/시험 SHA, 복구 결과를 남긴다. source Push/빌드/복사/설치/실제 로드/실행 검증은 별개 상태이며 미접속 PC나 미실행 기능은 UNKNOWN/PENDING으로 표시, 필수 설치·검증 실패 0 및 검증된 대상별 scope에서만 완료. 보호 사용자 자산 손실/중복 DB/큐/Hook/작업/스케줄러/운영 원장 오염/비밀 반출 0. 실제 대상에 설치되지 않았는데 전파 완료 보고 금지. 사용자 확인 없이 전 PC를 강제 전파하지 않으며 추후 정상 접속 시 지원 상태에 따라 resume. 이미 검증된 별도 key를 새로 전 PC 증거가 필요하다는 이유만으로 재개하지 않는다.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "e79fa2854b8b"
+    },
+    "b5812edc5fe83ce0": {
+      "rid": "R375",
+      "prio": "N1",
+      "text": "ORCH 원본뿐 아니라 승인된 실제 전파 대상 ICMAI/IFRS 및 기존 등록 프로젝트를 동적으로 발견하여 release SHA, 설치 파일 hash, 실제 로드된 Hook/Skill/Command/Worker/SDK/Statusline/MODS/MCP/설정/DB schema/스케줄러/의존성/interpreter와 호출부 대조. 사용자·프로젝트·local·managed 설정 및 CLAUDE_CONFIG_DIR, cwd, 부모/자식 세션, 구형 캐시/프로세스/설치 사본 차이 확인. 공식 https://code.claude.com/docs/en/hooks 및 https://code.claude.com/docs/en/settings 원문과 실제 설치 버전 대조. 파일 존재만으로 활성화 인정 금지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "2d41f0f0a82d"
+    },
+    "945b2878cd0e67a2": {
+      "rid": "R375",
+      "prio": "N2",
+      "text": "격리된 설치 대상에서 A 장시간 백그라운드 캡처, B 독립 작업, C 의도적 Python syntax 오류, D 승인 대기/외부 DB 미접속/회귀 게이트를 조합하여 재현. A/D 대기 중 B 실제 착수·진행·검증·허용된 개별 게시 증거, C 해당 범위만 차단→수정→재검증, 의존 작업은 선행 결과 전 실행 금지, 백그라운드 완료 후 정확히 1회 자동 재개 및 누락 복구. 사용자 명시 중지/실제 자원 부족/보안·무결성 보호는 유지. 무조건 비동기화·자동 승인·강제 재시작 금지. 16/32GB 등 실제 환경 동적 판정, 토큰/메모리/중복 호출/대기 시간 실측. Statusline 표시와 실제 작업 원장 대조.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "d7bf3a7a9c97"
+    },
+    "b6c810d976d7a4d3": {
+      "rid": "R375",
+      "prio": "N3",
+      "text": "기존 신규 설치/업그레이드/repair/rollback 시험에 위 E2E 계약 연결. 격리된 가짜 작업과 DB/큐/Hook 사용, 운영 원장 오염 0건. 실제 승인된 설치 대상에서는 비파괴 smoke 및 실제 세션 load ACK, 필요한 재시작은 사용자 작업 안전 시점에 적용. 미접속 PC/미전파/구형 세션/실행 미검증은 각각 PENDING/UNKNOWN 등으로 표시, 다른 프로젝트의 성공을 전용 금지.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "7a3bfb14dec8"
+    },
+    "b6b4e284a70663df": {
+      "rid": "R375",
+      "prio": "N4",
+      "text": "대상별 release/installed/loaded/executed/verified SHA 및 사건 타임라인, 독립 진행/차단/재개/중복/실패 증거를 기존 전파 원장에 기록. 기존 설치/전파 key는 실제 대상 증거 충족 범위만 종결. 실패 대상만 보완·재전파하고 무관한 개발/개별 종결 지속. 모든 프로젝트에 동일 문제 재발 방지 계약 적용, 전체 회귀 반복·새 상주 서비스 금지, 기존 7계층/NO_REUSE/force_full/필수 게이트 유지. 현재 지시서 원문 및 공식 문서 확인, 실제 대상 PC 재현/구현/전파 미완.",
+      "first_at": "2026-12-18T16:01:33+00:00",
+      "owner": "claude",
+      "legacy": "95bb368cc8e3"
     }
   },
   "replan_history": [
@@ -2792,11 +3652,17 @@
       "from": "R354#4",
       "to": "R375@0c626a65ae75b2e9",
       "reason": "더 높은 우선순위 도착 (P0 < 이전 P1)"
+    },
+    {
+      "at": "2026-12-18T16:01:34+00:00",
+      "from": "R375@0c626a65ae75b2e9",
+      "to": "R375@52603ca445b6b8d1",
+      "reason": "고착 기한 초과 16시간 (기아 방지 · 차단 가능성 확인 필요)"
     }
   ],
   "next_candidate": {
-    "id": "R375@0c626a65ae75b2e9",
-    "since": "2026-12-17T23:29:44+00:00"
+    "id": "R375@52603ca445b6b8d1",
+    "since": "2026-12-18T16:01:34+00:00"
   },
   "claims": {
     "R375@e94a469fed49cb54": "2026-12-06T15:10:17+00:00",
@@ -6728,16 +7594,16 @@
       "at": "2026-12-06T14:13:25+00:00"
     }
   },
-  "p0_streak": 1,
+  "p0_streak": 2,
   "reservations": {
     "R375@0c0ed3991f93955d": "2026-12-07T03:16:18+00:00",
     "R375@ebd8c22f7646abc9": "2026-12-11T09:37:20+00:00",
     "R375@5b3bc151e503fb60": "2026-12-13T01:56:35+00:00",
     "R375@ce4fcf092c7f898a": "2026-12-14T20:48:42+00:00",
     "R375@0faec58ae2ba3de9": "2026-12-15T09:32:42+00:00",
-    "R375@52603ca445b6b8d1": "2026-12-17T00:40:13+00:00",
     "R354#4": "2026-12-17T16:05:29+00:00",
-    "R375@0c626a65ae75b2e9": "2026-12-17T23:29:44+00:00"
+    "R375@0c626a65ae75b2e9": "2026-12-17T23:29:44+00:00",
+    "R375@52603ca445b6b8d1": "2026-12-18T16:01:34+00:00"
   },
   "review_approvals": [
     {
@@ -7004,16 +7870,84 @@
   ],
   "runnable": [
     {
-      "id": "R375@0c626a65ae75b2e9",
-      "text": "R375@0c626a65ae75b2e9 (검토 N1) 기존 설치/launcher/VS Code 프로필/kit 전파/설정 manifest 및 실제 소비 경로 분석. 모든 등록 PC 기본 AUTO_DEV: VS Code 경량 프로필(불필요한 확장 기본 OFF, 실제 필수 "
-    },
-    {
       "id": "R375@52603ca445b6b8d1",
       "text": "R375@52603ca445b6b8d1 (검토 P0) 7f99667b: ai-collab-report.py _user_decision_commit은 임의 리뷰 diff에 USER-DECISION 문자열이 포함된 추가 줄만 확인하며 요청/key/criterion/결정 범"
     },
     {
+      "id": "R375@0c626a65ae75b2e9",
+      "text": "R375@0c626a65ae75b2e9 (검토 N1) 기존 설치/launcher/VS Code 프로필/kit 전파/설정 manifest 및 실제 소비 경로 분석. 모든 등록 PC 기본 AUTO_DEV: VS Code 경량 프로필(불필요한 확장 기본 OFF, 실제 필수 "
+    },
+    {
       "id": "R375@fc9d6559024bb150",
       "text": "R375@fc9d6559024bb150 (검토 N4) 기존 안전장치가 왜 실제 현상을 막지 못했는지 코드 위치·호출 트리·재현 증거로 보고. Windows 실제 창 생성 이벤트/프로세스 트리/오류 로그를 허용된 경량 계측으로 연결하고 관측 누락 명시. 정상 작업, 반복"
+    },
+    {
+      "id": "R375@ba92800a77aad1f5",
+      "text": "R375@ba92800a77aad1f5 (검토 N1) P0 전체 임계 경로: 요청→개발→사전 검사→자원 예약→worktree→프로세스 기동/import/plugin→collection→setup/call/teardown→자식 명령·중첩 pytest→잠금/재시도→I/O→"
+    },
+    {
+      "id": "R375@831987ac769b204d",
+      "text": "R375@831987ac769b204d (검토 N1) P0 예약 UNKNOWN: independent_verifier.py _gate_other_reserved(2634), 호출부 2867/3011에서 psutil 미설치·접근 거부·손상·PID 조회 실패가 0으로 혼용"
+    },
+    {
+      "id": "R375@963c66a1ca9cd4cd",
+      "text": "R375@963c66a1ca9cd4cd (검토 N1) P0 운영 오염 격리 우선. 7계층별 nodeid·실행 횟수·setup/call/teardown·fixture·subprocess·CPU/RAM/I/O·검증 계약 매핑. AST clone/semantic simila"
+    },
+    {
+      "id": "R375@c871b790b7967045",
+      "text": "R375@c871b790b7967045 (검토 N2) P0 비용 집중 파일 test_r325_ai_collab, test_phase20_v10_safety, test_r354_collab_queue, test_gate_r375_b2, test_review_queue_r"
+    },
+    {
+      "id": "R375@0489578f018ecb3e",
+      "text": "R375@0489578f018ecb3e (검토 N2) P0 환경 지문: gate-isolated.env_key, _env_fp_calc, gate_env_inputs의 ORCA_/ORCH_/PYTEST_* 및 정책·패키지·플러그인·기준선 의미별 분류. force_ful"
+    },
+    {
+      "id": "R375@ae809da97d237c7b",
+      "text": "R375@ae809da97d237c7b (검토 N3) P0 pytest/xdist 설치 버전 및 소스 확인. 워커별 collection/session fixture/autouse/중첩 pytest/plugin 로딩 분석. loadfile 장시간 파일 하한 검증, 독립성"
+    },
+    {
+      "id": "R375@e84cb641d33b1fcb",
+      "text": "R375@e84cb641d33b1fcb (검토 N3) P0 게시 경합: publish의 write-tree→os.replace 사이 인덱스 변경, 역순 완료, 오래된 결과 덮어쓰기와 후속 커밋 훅 검증. 기존 publish_snapshot 잠금/update-ref CA"
+    },
+    {
+      "id": "R375@3c2cf9b1ad53458d",
+      "text": "R375@3c2cf9b1ad53458d (검토 N4) P0 7계층 계획/실행 nodeid·횟수·목적·환경·시간 대조. 동일 검증만 중복 제거, 환경별 필수 시험 보존. 영향도 과다 선택·공통 모듈 전파·전체 수집 후 필터 비용 검증. 직접 경로 수집은 conftest/"
+    },
+    {
+      "id": "R375@aaa60d14ec2375db",
+      "text": "R375@aaa60d14ec2375db (검토 N4) P0 영향도 색인: impact_selection 기본 1, shadow/legacy 동등성, 삭제·이동·동적 import·공통 설정·의존성 변경, 정상 반환 오판 반례. 불확실 시 보수 판정."
+    },
+    {
+      "id": "R375@3490ba71a3dcfe9f",
+      "text": "R375@3490ba71a3dcfe9f (검토 N4) 진행 단계별 보고: 자산 원문/목표 mapping, 총 발견/변경/미변경/이행용 alias/최종 제거/외부 차단/감사·백업 제외 건수와 실제 근거, 직접/간접 호출 검증, 최신 remote SHA. 개발 완료분 기존"
+    },
+    {
+      "id": "R375@7e65e9749e30576f",
+      "text": "R375@7e65e9749e30576f (검토 N5) P0 Windows WPR/WPA 또는 기존 계측으로 파일 작업·물리 읽기/쓰기·지연·큐·CPU/RAM/페이징 동시 측정. queue 폴더 오류 10.4→0.3초 사례처럼 확정 실패 재시도, 없는 파일 반복, 유형 "
+    },
+    {
+      "id": "R375@8ff3930ce452acf0",
+      "text": "R375@8ff3930ce452acf0 (검토 N5) P0 7계층 정확성: 계층별 계획/실행 nodeid·환경·목적 대조, 필수 시험 누락 및 물리 중복 구분, 전체 회귀 계약 보존."
+    },
+    {
+      "id": "R375@86fb5f66a7643d69",
+      "text": "R375@86fb5f66a7643d69 (검토 N5) f92b1dcd: Durable reconcile/claim fencing/atomic snapshot, Adaptive shadow, Skill Distill, Decision Replay, usage trust,"
+    },
+    {
+      "id": "R375@bcfbc3bcef074f46",
+      "text": "R375@bcfbc3bcef074f46 (검토 N7) 기존 30개 스프린트 범위 유지, P0 격리 우선, 독립 종결 지연 금지. 실제 수정/표적 시험/필수 게이트/Push/원격 검증. 이번 독립 조회는 커밋·원장·보고 blob 및 일부 보고 내용 대조이며 전체 diff"
+    },
+    {
+      "id": "R375@1a4f9ad84af2c536",
+      "text": "R375@1a4f9ad84af2c536 (검토 P0) 후보(거짓 성공): setup/setup.bat L239–251은 하위 모듈 반환값을 집계하지만 setup/modules/13-init-state-db.bat(20213cbb) L14–44/L57–59는 대상/Pyt"
+    },
+    {
+      "id": "R375@01f4a79d16810846",
+      "text": "R375@01f4a79d16810846 (검토 P0) 후보(설치 시 원복/오염): .claude/commands/install-to.md(c2171c43) L22–30/L47–61/L63–81은 plugins 및 state/context-cache를 복사하고 setti"
+    },
+    {
+      "id": "R375@ed7f7f6cc98fd114",
+      "text": "R375@ed7f7f6cc98fd114 (검토 N5) 현재 dec173d3 claim 연동과 52603ca4·P0 운영 원장 오염 격리 시험을 중단/대체/재실행시키지 말고, 의존 충돌 없는 인벤토리/설계부터 병렬 수행. 명칭 변경이 같은 파일을 만지는 경우 최신 검증된"
     },
     {
       "id": "R375@ce4fcf092c7f898a",
@@ -7028,12 +7962,12 @@
       "text": "R375@5b3bc151e503fb60 (검토 P2) 장시간/배포: 승인된 자원 예산 내 반복 작업 및 idle/restart 시 RSS 추세, 열린 핸들/자식 프로세스/큐 증가와 정상 회수 측정. 실제 Windows 설치/업데이트/롤백은 격리 환경 우선, 운영 변경/"
     },
     {
-      "id": "R375@a3137f0ebcce1c25",
-      "text": "R375@a3137f0ebcce1c25 (검토 N1) 개발 전 기존 전체 실행 경로에서 환경 의존성 원장 작성: 파일/함수/호출자/대상(오케스트레이션 자체 또는 대상 프로젝트)/현재 가정/실제 탐지 근거/미지원 대체 경로/검증 ID. git 명령뿐 아니라 .git 존재"
+      "id": "R375@a60ef0ea20090044",
+      "text": "R375@a60ef0ea20090044 (검토 P1) 속도: 기존 AST/의존성/동적 호출/변경 diff로 중간 표적 시험 선택, 영향 불명확·핵심 변경은 보수적 검증. 필수 회귀 게이트 및 보안 Hook 유지. 실제 중복과 정상 재시도 구분, 질문 우선 처리 및 안전"
     },
     {
-      "id": "R375@a56dc4a293979aff",
-      "text": "R375@a56dc4a293979aff (검토 N4) 합격 시험: 동일한 작은 프로젝트/동일 사용자 작업을 4개 환경(Git only/SVN only/both/neither)에서 처음부터 끝까지 실행하고 기능별 기대/실제 결과를 행렬로 제출. 혼합은 같은 경로/중첩/분"
+      "id": "R375@a3137f0ebcce1c25",
+      "text": "R375@a3137f0ebcce1c25 (검토 N1) 개발 전 기존 전체 실행 경로에서 환경 의존성 원장 작성: 파일/함수/호출자/대상(오케스트레이션 자체 또는 대상 프로젝트)/현재 가정/실제 탐지 근거/미지원 대체 경로/검증 ID. git 명령뿐 아니라 .git 존재"
     },
     {
       "id": "R375@d65df684fc4ad2fd",
@@ -7042,10 +7976,6 @@
     {
       "id": "R354#4",
       "text": "R354#4 P1-3 남은 실질 문제 통합 처리 — 큐의 [claude] 항목 전부"
-    },
-    {
-      "id": "R375@a60ef0ea20090044",
-      "text": "R375@a60ef0ea20090044 (검토 P1) 속도: 기존 AST/의존성/동적 호출/변경 diff로 중간 표적 시험 선택, 영향 불명확·핵심 변경은 보수적 검증. 필수 회귀 게이트 및 보안 Hook 유지. 실제 중복과 정상 재시도 구분, 질문 우선 처리 및 안전"
     },
     {
       "id": "R375@fb767756261cadb9",
@@ -7074,6 +8004,66 @@
     {
       "id": "R354@f8280f34d83b9b24",
       "text": "R354@f8280f34d83b9b24 (검토 N3) **P1/P2 잔여:** R340/R344의 동일 조건 전후 wall-time·CPU/RAM·실제 토큰 비용·품질, R347 HWPX 실물·Office 렌더, 외부 화면 캡처·위험 승인 차단 조건을 기존 원장 큐에서"
+    },
+    {
+      "id": "R375@0126ea3077e5993e",
+      "text": "R375@0126ea3077e5993e (검토 N10) P1 Windows 디스크 I/O: WPR/WPA 또는 기존 계측으로 물리 읽기/쓰기·지연·큐·페이지·CPU/RAM 동시 측정. 자식 누적 시간을 디스크 대기로 오인 금지."
+    },
+    {
+      "id": "R375@ef8dbc6f16871138",
+      "text": "R375@ef8dbc6f16871138 (검토 N11) P1 재시도: 디렉터리/파일 유형 혼동, 확정 실패와 일시 잠금·권한 오류 구분. 기존 10.4→0.3초 수정의 적용 범위 확인, 무한/중복 대기 방지."
+    },
+    {
+      "id": "R375@f6b683ab2bace603",
+      "text": "R375@f6b683ab2bace603 (검토 N12) P1 병렬 부하 균형: 장시간 파일 하한, loadfile/loadscope/loadgroup/worksteal 비교는 독립성 입증 후. 기존 순서 최적화 0.3~4% 반복 금지."
+    },
+    {
+      "id": "R375@c5b529f1de05c125",
+      "text": "R375@c5b529f1de05c125 (검토 N13) P1 동적 admission: CPU/물리·commit RAM/디스크/잠금/자식 프로세스 실제 임계경로 기반 기존 제어 검증. 16GB 환경 과잉·과소 예약, 직렬 경로, 예약 원자성 및 진동 반례."
+    },
+    {
+      "id": "R375@4f65157a51d625f3",
+      "text": "R375@4f65157a51d625f3 (검토 N14) P1 캐시·잠금·격리: 패키지 목록 캐시 수명, 동일 트리 공유/owner 종료 복구, normal/isolated 잠금 범위, worktree 생성·정리·임시 파일 I/O 및 결과 혼용 검증."
+    },
+    {
+      "id": "R375@f482275da916c505",
+      "text": "R375@f482275da916c505 (검토 N15) P1 계측 및 종결: 전체 임계경로 wall time과 중첩 CPU/자식 시간 분리, 동일 트리/환경/nodeid/자원 A/B 최소 3회, cold/warm 및 편차·실패 검출·원복 증거. 실제 효과 없으면 기본 유"
+    },
+    {
+      "id": "R375@c73a4a08c1d3c854",
+      "text": "R375@c73a4a08c1d3c854 (검토 N6) P1 env_key/reusable/publish/_wait_and_share 호출 비용, 패키지 목록 캐시 환경 변경 누락, 유효 옵션/plugin/기준선 지문, 게시 직전 트리 변경·동시 게시 경합 반례. 확인 "
+    },
+    {
+      "id": "R375@711faa90791cc01d",
+      "text": "R375@711faa90791cc01d (검토 N6) P1 pytest 중복 수집: _pytest_collect(1274), 분할 호출(1579), xdist 워커별 collection 및 plugin/import 비용 실측. 정확한 분모 보존, 불필요한 수집만 제거."
+    },
+    {
+      "id": "R375@060f209e83099d15",
+      "text": "R375@060f209e83099d15 (검토 N7) P1 기존 admission/worker 제어에 디스크 지연·자식 프로세스·잠금·유휴시간을 반영할 필요를 실측으로 판단. 16GB 환경 개발/검토 여유, 명시 설정 및 자원 보호 유지. 고정 워커 강제·하드코딩·피크"
+    },
+    {
+      "id": "R375@59a5814d69fd5980",
+      "text": "R375@59a5814d69fd5980 (검토 N7) P1 fixture: session/autouse/setup/call/teardown 분리, 워커별 초기화·Git/DB 템플릿 기존 재사용 확인, 변경 상태 격리 및 순서 의존 반례."
+    },
+    {
+      "id": "R375@24c25790544ee86b",
+      "text": "R375@24c25790544ee86b (검토 N8) P1 중첩 pytest: 게이트 시험 내부 subprocess·CPU 표본 대기·중첩 워커 비용 분리, 단위/통합 계약 유지."
+    },
+    {
+      "id": "R375@909d782df831534a",
+      "text": "R375@909d782df831534a (검토 N9) P1 자식 명령: 기존 948회/327초 표본의 poll/report/queue/ack/Git 호출 분석. HEAD 변경 및 동시성 보존, 중복 조회만 제거."
+    },
+    {
+      "id": "R375@0e6432e214c3be83",
+      "text": "R375@0e6432e214c3be83 (검토 P1) 후보(진입점 불일치): .claude/scripts/install-to-target.sh(1fa430b1) L89–110은 확장자/일부 Hook 고정 및 복사 실패 무시, L145–180 기존 statusLine을 "
+    },
+    {
+      "id": "R375@6527241017b723ed",
+      "text": "R375@6527241017b723ed (검토 P1) 후보(스케줄러/오래된 경로): setup/modules/19-orca-10min-loop.bat L19–31은 구형 wrapper 및 기존 작업 존재로 skip하며 helper 호출 후 상태를 확인하지 않고 exit"
+    },
+    {
+      "id": "R375@aa60968e42e49f29",
+      "text": "R375@aa60968e42e49f29 (검토 P1) 후보(의존성 준비 완료와 실제 실행 차이): .claude/hooks/auto-install-deps.sh 및 plugin 원본(c987f11a) L17–31은 plugins 디렉터리 guard, 수행 전 throt"
     },
     {
       "id": "R375@8df4da0f136b7be5",
@@ -7134,6 +8124,306 @@
     {
       "id": "R375@7ef56c5b4973a852",
       "text": "R375@7ef56c5b4973a852 (검토 N7) Hierarchical Control (Q03~Q06/Q13): 상위 목표·의도/위험/승인 판단, 중앙 기존 SDK/registry/오케스트레이션의 admission·계획·handoff, 하위 검증된 SDK/CLI/"
+    },
+    {
+      "id": "R375@2f1a5cb7cc41323e",
+      "text": "R375@2f1a5cb7cc41323e (검토 N1) 전체 파일 인벤토리: tracked/untracked/ignored/.git/worktree/pytest temp/로그/캐시/세션 JSONL/DB 구분. 파일 크기 분포, 개수, 변경률, 접근 빈도, 실제 읽은 바이"
+    },
+    {
+      "id": "R375@d6fba8354668b82f",
+      "text": "R375@d6fba8354668b82f (검토 N1) Adaptive Compression: 데이터 크기·접근 빈도·CPU/I/O 비용 기반 선택, 비압축 포함, 고정 임계값 강제 금지."
+    },
+    {
+      "id": "R375@20fd33eebd8ff962",
+      "text": "R375@20fd33eebd8ff962 (검토 N1) 최신 admission/worker/reservation/Stop-reentry/상태줄/7계층 호출부와 기존 _gate_mem_need, _mem_reading, _gate_other_reserved, _live_r"
+    },
+    {
+      "id": "R375@1c56d2a76b7265b1",
+      "text": "R375@1c56d2a76b7265b1 (검토 N1) 보고만 하고 게이트 종료를 기다리지 말 것. 안전한 읽기/분석/독립 작업부터 즉시 착수. 최신 Hook 진입점→측정→admission→예약→Stop/reentry→표시→재개 호출부 및 설정·실제 이벤트 시각/값/판정"
+    },
+    {
+      "id": "R375@a4ca50f07cd98f13",
+      "text": "R375@a4ca50f07cd98f13 (검토 N1) 최신 tool-dispatch.py Stop/계약 시험/admission/dispatch/작업 상태/전파 호출부 및 대상 프로젝트 설정·테스트 확인. 작업별 실제 read/write 자원(서버 인스턴스, 포트, DB"
+    },
+    {
+      "id": "R375@a550b6edb690106d",
+      "text": "R375@a550b6edb690106d (검토 N1) 즉시 오염 가능 시험 경로 추가 실행 보류, 안전한 독립 개발/읽기/검토 지속. 실행 중 게이트는 안전한 중단/격리 정책에 따라 처리, 강제 종료 금지. 운영 원장 원본/해시/백업 보존, 삭제·덮어쓰기 금지. 실제 "
+    },
+    {
+      "id": "R375@9bb9e8c3a2a4bed6",
+      "text": "R375@9bb9e8c3a2a4bed6 (검토 N1) 실제 활성 코드·호출부·명령 및 스킬·배치/Python/Bash/PowerShell·전역/지역 변수·환경변수·설정 키/파일·플러그인 manifest·템플릿·Hook·스케줄러·UI·운영 안내·전파 설치본·DB 경로·큐"
+    },
+    {
+      "id": "R375@5d7015f2ab803089",
+      "text": "R375@5d7015f2ab803089 (검토 N1) 실제 설치 버전/설정/부모·자식 permission_mode/Hook 이벤트/명령과 cwd를 대조하여 ORCH 승인, Claude 자체 안전 확인, OS 권한, SVN/계약 시험을 구분. 공식 https://code"
+    },
+    {
+      "id": "R375@4b7ec129facf685d",
+      "text": "R375@4b7ec129facf685d (검토 N1) 전파 자산 인벤토리를 기존 kit manifest/merge-to-target.py/sync-plugins.py/health-check.py/설치 및 원장 증거와 연계해 단일 정본 계약으로 확장한다. git 추적된 "
+    },
+    {
+      "id": "R375@b5812edc5fe83ce0",
+      "text": "R375@b5812edc5fe83ce0 (검토 N1) ORCH 원본뿐 아니라 승인된 실제 전파 대상 ICMAI/IFRS 및 기존 등록 프로젝트를 동적으로 발견하여 release SHA, 설치 파일 hash, 실제 로드된 Hook/Skill/Command/Worker/S"
+    },
+    {
+      "id": "R375@dfbaa5ebccf2cb16",
+      "text": "R375@dfbaa5ebccf2cb16 (검토 N10) 기존 종결 우선 및 독립 개발/검토/문서 Push 병행. 옵션마다 전체 회귀 반복 금지, 필수 게시 게이트 유지. 재현 결함 최소 수정 후 검증된 독립 변경부터 Push, 원격 SHA·보고 본문·원장 동기화 확인 및"
+    },
+    {
+      "id": "R375@ce9fa9bd925b14a0",
+      "text": "R375@ce9fa9bd925b14a0 (검토 N10) SIMD: 기존 네이티브 해시·압축·문자열 라이브러리 가속 여부 및 CPU 기능 탐지, Python 루프 대비 실측, 미지원 fallback."
+    },
+    {
+      "id": "R375@c319ed558553fa3c",
+      "text": "R375@c319ed558553fa3c (검토 N11) GPU: 실제 GPU/VRAM/드라이버/지원 OS 확인 후 nvCOMP 대량 압축·기존 로컬 임베딩/벡터 검색 후보만 비교. 초기화/전송/VRAM/CPU 경쟁 포함 end-to-end 측정. 일반 pytest/Git"
+    },
+    {
+      "id": "R375@a35482b800a5dc0b",
+      "text": "R375@a35482b800a5dc0b (검토 N12) Binary serialization: 기존 JSON/JSONL/압축과 MessagePack 등 비교, schema/version/정확한 타입/구버전 읽기/손상 검출/원본 증거 보존. pickle 등 신뢰 불명 역직"
+    },
+    {
+      "id": "R375@37432fa824ed2bbe",
+      "text": "R375@37432fa824ed2bbe (검토 N2) 동일 데이터 10MB×1, 1MB×10, 100KB×100 및 실제 분포를 예시로 비교(고정 분할 기준 아님). 전체 순차 읽기/부분 조회/한 레코드 변경/append/삭제·rename/동시 읽기쓰기/재시작, col"
+    },
+    {
+      "id": "R375@4e13d0fb2971ca30",
+      "text": "R375@4e13d0fb2971ca30 (검토 N2) LZ4/Zstandard/Snappy/zlib: 기존 level9 대비 level1/6 및 dictionary 후보, 압축률·압축/해제·RSS·전체 wall time 비교. 버전 태그/기존 reader 호환/손상 검"
+    },
+    {
+      "id": "R375@dc992e696e2508d0",
+      "text": "R375@dc992e696e2508d0 (검토 N2) Memory Profiling 및 누수 검증: 워커별 import/collection/setup/call/teardown/자식 Git·중첩 pytest peak 및 시간대별 메모리, 종료 후 회수·고아 프로세스·장기"
+    },
+    {
+      "id": "R375@b522fc181f818b59",
+      "text": "R375@b522fc181f818b59 (검토 N2) Microsoft 공식 https://learn.microsoft.com/en-us/windows/win32/memory/memory-performance-information 및 https://learn.micro"
+    },
+    {
+      "id": "R375@f6e027f4770cf676",
+      "text": "R375@f6e027f4770cf676 (검토 N2) 운영/캡처 대상 서버와 시험 서버의 실제 인스턴스·포트·DB·설정·저장 경로를 확인하고 격리. 운영 서버 재시작/데이터 변경 금지, 시험용 복사본도 외부 DB/공용 계정/공유 경로 충돌 검증. 기존 환경/fixtur"
+    },
+    {
+      "id": "R375@02a6f9a5c0c11c4f",
+      "text": "R375@02a6f9a5c0c11c4f (검토 N2) 7계층 각각의 실행기→fixture→import→Hook→subprocess/중첩 pytest→writer→reader 경로 전체 매핑. request-ledger/dispatch-log/memory admissio"
+    },
+    {
+      "id": "R375@303169e93550666f",
+      "text": "R375@303169e93550666f (검토 N2) Test Suite Minimization/Reduction, AST Clone Detection, Semantic Similarity, Mutation Testing, Coverage Overlap, Cost-aw"
+    },
+    {
+      "id": "R375@eda0b06becb06dd2",
+      "text": "R375@eda0b06becb06dd2 (검토 N2) 실제 소스 직접 확인 근거: .claude-plugin/plugin.json 2cfcf4a1 (name orchestration-kit, session_start exec_orca-auto, exec_orch, wo"
+    },
+    {
+      "id": "R375@5c9abb202071bbff",
+      "text": "R375@5c9abb202071bbff (검토 N2) 이행은 기존 e1ac517c의 안전 계약 유지: 단일 정본 resolver/단일 writer/큐/스케줄러, 레거시 alias는 하나의 구현으로 연결. 설정·설치 버전·실제 호출을 동적으로 탐지하여 의존성 제거 시점을"
+    },
+    {
+      "id": "R375@1265565e61a4ef3c",
+      "text": "R375@1265565e61a4ef3c (검토 N2) 사용자 지정 생성물 정리는 정상 삭제 기능으로 유지. 생성물 소유권·명시적 대상·정본 경로·목록·보존 정책을 확인하고 일반 작업은 기존 정책으로 처리. 작업 디렉터리/프로세스/삭제/재시작/촬영의 책임 분리, 정확한 "
+    },
+    {
+      "id": "R375@4e032ad0424c35ff",
+      "text": "R375@4e032ad0424c35ff (검토 N2) 전체 적용 대상: 설치 EXE(Inno Setup)·install.bat/.sh·setup/modules·Git 신규 설치·/install-to·업데이트/repair·동적 전파·plugin 원본/생성물·skills/"
+    },
+    {
+      "id": "R375@4b430013e64b1ccb",
+      "text": "R375@4b430013e64b1ccb (검토 N3) R375 원장/리뷰/보고의 기존 파서·ACK·승인·SHA 계약을 먼저 대조. append-only 정본 유지하면서 key→offset/길이/내용 지문/세대/최신 상태의 기존 색인 또는 경량 projection 재사용"
+    },
+    {
+      "id": "R375@1068c8bedb2c1393",
+      "text": "R375@1068c8bedb2c1393 (검토 N3) mmap: 대형 보고서/JSONL/색인 부분 접근, Windows mapping 수명·파일 교체/삭제·truncate·동시 쓰기 안전성 검증."
+    },
+    {
+      "id": "R375@51067034a7cf53d9",
+      "text": "R375@51067034a7cf53d9 (검토 N3) Memory-aware Scheduling/Adaptive Concurrency/Resource Budgeting: 기존 admission과 예약 원장을 단일 계약으로 재사용. 개발·검토·회귀·OS 여유, 실제 물리"
+    },
+    {
+      "id": "R375@eef8804a22b54591",
+      "text": "R375@eef8804a22b54591 (검토 N3) 71.3/80 사례와 경계값, stale/UNKNOWN, 동시 예약, 회복 후 게이트 진행 중/완료, 사용자 직접 중단 반례 재현. 기존 정책상 차단이 맞으면 정확한 이유와 재개 조건 표시 및 안전한 독립 작업 진행"
+    },
+    {
+      "id": "R375@873b4541b98c1a23",
+      "text": "R375@873b4541b98c1a23 (검토 N3) 의존성 DAG 및 자원 read/write 충돌 기반 ready/blocked/running/review-pending 상태 분리. 독립 캡처/문서/개발/검토는 기존 자원 admission 범위에서 즉시 진행. 충돌"
+    },
+    {
+      "id": "R375@9243a099682ab1c7",
+      "text": "R375@9243a099682ab1c7 (검토 N3) 기존 공통 경로 resolver/fixture 재사용해 명시적 실행 컨텍스트(운영/시험/게이트 제어), run_id/worker_id/test_id, test root 및 writer capability를 경계에서 "
+    },
+    {
+      "id": "R375@5ef23336f83b3ab8",
+      "text": "R375@5ef23336f83b3ab8 (검토 N3) SOURCE/WEB 실제 원문 및 해외·국내 사례: https://docs.pytest.org/en/stable/how-to/fixtures.html ; https://docs.pytest.org/en/stable/"
+    },
+    {
+      "id": "R375@1c068c37c7316721",
+      "text": "R375@1c068c37c7316721 (검토 N3) 공통 naming/path resolution은 기존 resolver/manifest/설정/SDK를 우선 재사용. 정본 이름 맵 단일 출처; 이전 환경변수/경로/명령은 한 실행 경로로 호환 alias/adapter,"
+    },
+    {
+      "id": "R375@4a1c8d29a3545495",
+      "text": "R375@4a1c8d29a3545495 (검토 N3) 최종 수용 기준: (a) 모든 실제 사용 환경에서 신규 ORCH 경로 정상, (b) 기존 ORCA/ORCL/ORCR 자사 명칭에 대한 활성 실행 경로·내부/외부 호출·환경변수/설정·스케줄러·플러그인 및 구형 alia"
+    },
+    {
+      "id": "R375@05d5f0dafa6b8764",
+      "text": "R375@05d5f0dafa6b8764 (검토 N3) 백금루비 및 bypassPermissions는 기존 신뢰 출처와 작업 범위 계약 안에서만 적용. 자체 승인 중복/오탐은 실제 근거와 반례로 수정하되 Claude 자체 안전 확인/명시적 deny/관리 정책/OS 권한은"
+    },
+    {
+      "id": "R375@595db1d2b19a4e97",
+      "text": "R375@595db1d2b19a4e97 (검토 N3) 절차: 고정 release SHA로 clean staging/package 생성→대상/기능/환경 discovery→현재 hash/버전/설정 차이 및 지원 여부 확인→dry-run 및 영향 범위→필요 시 일관된 백업·"
+    },
+    {
+      "id": "R375@b6c810d976d7a4d3",
+      "text": "R375@b6c810d976d7a4d3 (검토 N3) 기존 신규 설치/업그레이드/repair/rollback 시험에 위 E2E 계약 연결. 격리된 가짜 작업과 DB/큐/Hook 사용, 운영 원장 오염 0건. 실제 승인된 설치 대상에서는 비파괴 smoke 및 실제 세션 "
+    },
+    {
+      "id": "R375@63df9e89b157a00e",
+      "text": "R375@63df9e89b157a00e (검토 N4) statusline·Hook·RAG·회귀의 중복 파일 열기/전체 glob/JSON 파싱과 기존 incremental scan을 비교. hot summary와 cold evidence 분리, 변경 없는 파일 재읽기/재"
+    },
+    {
+      "id": "R375@7925b714177fabf5",
+      "text": "R375@7925b714177fabf5 (검토 N4) Zero-copy: memoryview/readinto 및 지원되는 OS 복사 경로 비교, 실제 복사 횟수/할당/메모리 측정, 불변성·수명 보장."
+    },
+    {
+      "id": "R375@883e0afcaca7da65",
+      "text": "R375@883e0afcaca7da65 (검토 N4) 88% 중단 2회 실제 이벤트·임계값·측정 시점·원인·재개·실제 메모리 압력 대조. 정상 보호와 과잉 차단 구분, 임계값 임의 완화/페이지 파일 변경/보안 제외/하드웨어 구매 금지. 4워커 제한이 실제 RAM인지 C"
+    },
+    {
+      "id": "R375@7d710b127db8151f",
+      "text": "R375@7d710b127db8151f (검토 N4) Stop 계약 시험 미통과는 해당 변경의 완료/게시 승인 차단이지 무관 작업 전체 차단으로 확대 금지. 실제 영향 관계 확인, 표적 계약 시험 및 필수 게이트 유지, 동일 시험 중복 실행 방지. 시험 결과 없이 완료"
+    },
+    {
+      "id": "R375@3e89fe64abc708b1",
+      "text": "R375@3e89fe64abc708b1 (검토 N4) 공통 writer 경계 및 독립 외부 검증: 허용 경로 canonicalization, junction/symlink/경로 탈출 방지, 운영 상태 쓰기·삭제·외부 전송 금지. 시험 전후 운영 원장/DB/상태 해시 및"
+    },
+    {
+      "id": "R375@3eb9e34eabdce359",
+      "text": "R375@3eb9e34eabdce359 (검토 N4) 최신 Push 95c5b83e: 읽기 전용 3개 보고서 1단계 부분 인정, 최종 종결 보류. i7-1260P/12C16T/15.7GB/Iris Xe/NTFS/NVMe 보고 근거 유지; GPU nvCOMP/ReFS 미"
+    },
+    {
+      "id": "R375@f3431464a763b122",
+      "text": "R375@f3431464a763b122 (검토 N4) 단계: (a) 인벤토리·정본 매핑/변경 영향/실행 단위 및 rollback 계획 → (b) 문서/표시·내부 신규 정본, 레거시 명령 호환을 먼저 개발 → (c) 격리 사본에서 ORCH 단일 namespace 및 구버"
+    },
+    {
+      "id": "R375@0b0df31f30969e35",
+      "text": "R375@0b0df31f30969e35 (검토 N4) 일반 생성물 정리/사용자 직접 지시/백금루비/부모·자식 bypass/명시적 deny/불명확 대상/외부 확인/경로 탈출/동시 실행/실패 후 재개 반례를 격리 시험. 기존 관측 이벤트와 승인 원장 구분, 시험 운영 원장"
+    },
+    {
+      "id": "R375@b58c0b1c061c93a7",
+      "text": "R375@b58c0b1c061c93a7 (검토 N4) DB: 소스 운영 DB/큐/WAL을 대상에 통째로 복사 금지. DB별 소유/버전/migration owner/접근 호출을 식별하고 schema+정의된 안전 seed만 전파. 대상 자체 기존 상태 보존. SQLite "
+    },
+    {
+      "id": "R375@b6b4e284a70663df",
+      "text": "R375@b6b4e284a70663df (검토 N4) 대상별 release/installed/loaded/executed/verified SHA 및 사건 타임라인, 독립 진행/차단/재개/중복/실패 증거를 기존 전파 원장에 기록. 기존 설치/전파 key는 실제 대상 증거"
+    },
+    {
+      "id": "R375@2197da642aecc511",
+      "text": "R375@2197da642aecc511 (검토 N5) Claude Code 실제 Read/Grep/Glob/도구 출력/CLAUDE.md·rules·skills 자동 로딩과 token usage를 구분. 필요한 부분만 읽고 관련 호출부·시험·정책까지 확장하는 점진 탐색,"
+    },
+    {
+      "id": "R375@258b734d3b47c968",
+      "text": "R375@258b734d3b47c968 (검토 N5) Buffered I/O: 작은 읽기/쓰기 묶음, 버퍼 크기 실측, fsync/원자 게시/내구성 유지."
+    },
+    {
+      "id": "R375@d2ef5931491a0245",
+      "text": "R375@d2ef5931491a0245 (검토 N5) 동일 트리/시험/환경에서 안전 범위 내 워커 수별 cold/warm 최소 3회 교차 비교. 1/2/4/6/8은 예시, 실제 admission 허용 범위만 실행. 전체 경과시간, 수집/fixture/실행/대기, CPU"
+    },
+    {
+      "id": "R375@bb4971bffc5180cc",
+      "text": "R375@bb4971bffc5180cc (검토 N5) 보고 문구는 실제 상태에 맞게: '최신 소스와 공식 원문 및 사례를 조사하여 원인을 규명하고, 결함이 확인되면 수정·검증·Push하겠습니다. 현재 확인된 사실과 미확인 사항은 구분하겠습니다.' 완료 후 실제 변경 S"
+    },
+    {
+      "id": "R375@4fd637c04d171a1b",
+      "text": "R375@4fd637c04d171a1b (검토 N5) SOURCE/WEB 필수: 최신 소스/호출부/설정/시험 및 공식 원문 https://code.claude.com/docs/en/hooks ; https://docs.pytest.org/en/stable/how-to/"
+    },
+    {
+      "id": "R375@75d0096b9cbd155f",
+      "text": "R375@75d0096b9cbd155f (검토 N5) 기존 오염 복구: 원본 불변 보존, 증거 기반 test/real/unknown 분류, 가짜 828건 수치 재검증, 불확실 기록 자동 삭제 금지. 검증된 운영 projection/통계 재구축 계획과 영향(메모리 중단·"
+    },
+    {
+      "id": "R375@e6c322c89ac698ed",
+      "text": "R375@e6c322c89ac698ed (검토 N5) 의존성·실행: 실제 각 entrypoint와 subprocess가 사용하는 interpreter/venv/경로/CLI version을 관측. ORCH와 대상 솔루션 요구사항 분리 및 충돌 검사, 필수 패키지 설치 완"
+    },
+    {
+      "id": "R375@848acc10ae236a4f",
+      "text": "R375@848acc10ae236a4f (검토 N6) Git tracked 문서/이미지/증거가 worktree checkout·fixture clone·git status·pack/maintenance에 실제 미치는 영향 계측. git count-objects -vH "
+    },
+    {
+      "id": "R375@8c1425cde113b851",
+      "text": "R375@8c1425cde113b851 (검토 N6) Batch I/O: Git subprocess·파일 stat/open·SQLite transaction 묶음, 실패 단위/잠금/동시성 보존."
+    },
+    {
+      "id": "R375@32691faf43b83b11",
+      "text": "R375@32691faf43b83b11 (검토 N6) SOURCE/WEB: 설치 버전 및 최신 소스·호출부·시험, 공식 원문 https://learn.microsoft.com/en-us/troubleshoot/windows-client/performance/introd"
+    },
+    {
+      "id": "R375@b14ada7872b570c2",
+      "text": "R375@b14ada7872b570c2 (검토 N6) 재현: MySQL 장시간 시험+독립 UI 캡처 동시 진행, 동일 서버 재시작 충돌 차단, 다른 포트지만 동일 DB 충돌, 자원 부족, Stop 재진입, 시험 실패/종료 후 재개, 중복 실행/캡처 정합성. 기존 정책 "
+    },
+    {
+      "id": "R375@b47af3963e7e1999",
+      "text": "R375@b47af3963e7e1999 (검토 N6) SOURCE/WEB 공식 및 사례: pytest https://docs.pytest.org/en/stable/how-to/tmp_path.html 및 https://docs.pytest.org/en/stable/ho"
+    },
+    {
+      "id": "R375@e818ff066bf284ec",
+      "text": "R375@e818ff066bf284ec (검토 N6) 원장 대조: 95c5b83e state.requests.R375 head=d73b7546, status PARTIAL, report_blob=90b18c329a53d811a5fc1dd1258eb1f248d6599d;"
+    },
+    {
+      "id": "R375@a58567e78d32c4bd",
+      "text": "R375@a58567e78d32c4bd (검토 N6) SOURCE/WEB: 직접 조사/공식 원문 https://code.claude.com/docs/en/plugins/overview 및 https://code.claude.com/docs/en/hooks ; https"
+    },
+    {
+      "id": "R375@86cf991ba15c3842",
+      "text": "R375@86cf991ba15c3842 (검토 N6) 종결/보고: 각 release 및 대상에 expected/packaged/installed/loaded/executed/verified 수 및 hash, version, drift/missing/mismatch, o"
+    },
+    {
+      "id": "R375@bcb8413c0a48b0ca",
+      "text": "R375@bcb8413c0a48b0ca (검토 N7) 공식 원문 및 해외 사례 실제 확인 근거: https://www.sqlite.org/fasterthanfs.html (작은 blob의 open/close 비용, 크기·OS별 결과 차이), https://www.sql"
+    },
+    {
+      "id": "R375@d9a7f80d990029cc",
+      "text": "R375@d9a7f80d990029cc (검토 N7) Incremental Parsing: append offset·내용 지문·세대 기반, replace/truncate/rename/부분 UTF8/동시 append 반례, 기존 색인 재사용."
+    },
+    {
+      "id": "R375@9ebbd86131d80782",
+      "text": "R375@9ebbd86131d80782 (검토 N7) 기존 7계층/force_full/NO_REUSE/7200초/보안/승인/증거 보존 및 독립 종결 유지. 실측 근거로 최소 수정, 검증된 독립 변경부터 Push 및 원격 SHA/본문/원장 확인. 신규 상주 서비스·중복 "
+    },
+    {
+      "id": "R375@d9c3c29a8dec3746",
+      "text": "R375@d9c3c29a8dec3746 (검토 N7) 수용 기준: 모든 7계층에서 시험 유발 운영 쓰기 0건, 실제 운영 이벤트 정상 기록, serial/xdist/중첩/실패/동시 실행 반례, 시험 검출력 유지, 원장 오염 재발 방지 자동 계약. 기존 오염 분류·영향 "
+    },
+    {
+      "id": "R375@9e99f0dabc53b6c3",
+      "text": "R375@9e99f0dabc53b6c3 (검토 N7) 완료 조건: 기존/신규 이름별 설정·호출·DB·큐·전파·시험 목록 매핑, 정본명 사용 100%(의도된 레거시 alias/과거 증거 제외), 구·신 설치본 호환과 단일 writer/큐, task 누락/중복 0 및 사용"
+    },
+    {
+      "id": "R375@9ed319ca177a59a4",
+      "text": "R375@9ed319ca177a59a4 (검토 N8) SOURCE/WEB 필수: 실제 최신 소스·호출부·설정·시험과 국내외 원문 비교. https://docs.pytest.org/en/stable/how-to/usage.html · https://pytest-xdist"
+    },
+    {
+      "id": "R375@03c75436e74c1a8a",
+      "text": "R375@03c75436e74c1a8a (검토 N8) Content-addressable storage: 기존 Git blob/hash/증거 캐시 활용, 중복 데이터 저장·복사 절감, 참조 무결성/수명/권한/삭제 안전성. 신규 저장 엔진 금지."
+    },
+    {
+      "id": "R375@64bbf729380fb35a",
+      "text": "R375@64bbf729380fb35a (검토 N9) 동일 트리/시험/환경/자원에서 변수 하나씩 대표 표본 최소 3회 교차 비교(편차 크면 추가), cold/warm 분리. 전체 경과시간·중앙값·편차·계측 비용·임계 경로·nodeid/중복/누락·CPU/RAM/I/O·자"
+    },
+    {
+      "id": "R375@23538762ca05bf08",
+      "text": "R375@23538762ca05bf08 (검토 N9) Copy-on-write 및 복사: shutil.copyfile/copy2, 기존 Git fixture template, worktree/clone, OS 지원 fast-copy/reflink 비교. NTFS/ReF"
+    },
+    {
+      "id": "R375@0e8bed1d113ecceb",
+      "text": "R375@0e8bed1d113ecceb (검토 N1) 사용자 목표는 하나의 일관된 명칭이다. 제품 정본은 기존 orchestration-kit과 exec_orch를 고려해 **ORCH**(소문자 orch)로 제안·우선 적용: 표기 ORCH, 정규 명령/스킬/설정/스크립"
+    },
+    {
+      "id": "R375@945b2878cd0e67a2",
+      "text": "R375@945b2878cd0e67a2 (검토 N2) 격리된 설치 대상에서 A 장시간 백그라운드 캡처, B 독립 작업, C 의도적 Python syntax 오류, D 승인 대기/외부 DB 미접속/회귀 게이트를 조합하여 재현. A/D 대기 중 B 실제 착수·진행·검증·허"
+    },
+    {
+      "id": "R375@297dd04eb13040b2",
+      "text": "R375@297dd04eb13040b2 (검토 N4) 발견→원인→SOURCE/WEB→수정→표적 재현/영향 시험→필수 게이트→Push→원격 확인→독립 판정 요청을 기본 실행 계약으로 적용. 단순 기록/추후 검토/보고만으로 완료 금지. 안전하게 해결 가능한 결함은 사용자 "
+    },
+    {
+      "id": "R375@1df753cae61e0fec",
+      "text": "R375@1df753cae61e0fec (검토 N8) 기존 7계층/force_full/NO_REUSE/7200초/보안/승인/증거 보존 유지. 실측 이득 및 동등성 증명된 최소 변경만 독립 Push, 원격 검증·개별 종결. 현재는 정적 분석 및 원격 용량 확인이며 PC "
     },
     {
       "id": "R340#2",
