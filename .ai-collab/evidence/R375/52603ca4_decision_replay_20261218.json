@@ -1,0 +1,160 @@
+{
+ "remote_ref": "origin/main",
+ "recorded": [
+  {
+   "rid": "R354",
+   "key": "275c8bb57eebd91c",
+   "name": "IFRS관측",
+   "decision_recorded": "23731629ef999e67a9ddbad9d0e2e2f1701bd214",
+   "old": "23731629",
+   "new": "23731629",
+   "same": true
+  },
+  {
+   "rid": "R354",
+   "key": "275c8bb57eebd91c",
+   "name": "ICMAI관측",
+   "decision_recorded": "23731629ef999e67a9ddbad9d0e2e2f1701bd214",
+   "old": "23731629",
+   "new": "23731629",
+   "same": true
+  },
+  {
+   "rid": "R354",
+   "key": "3c6ac8be775552d6",
+   "name": "로그",
+   "decision_recorded": null,
+   "old": "8645a33d",
+   "new": "8645a33d",
+   "same": true
+  },
+  {
+   "rid": "R354",
+   "key": "6d00d98d5ac69c19",
+   "name": "R340R344비용",
+   "decision_recorded": "23731629ef999e67a9ddbad9d0e2e2f1701bd214",
+   "old": "23731629",
+   "new": "23731629",
+   "same": true
+  },
+  {
+   "rid": "R354",
+   "key": "6d00d98d5ac69c19",
+   "name": "R347HWPX",
+   "decision_recorded": "23731629ef999e67a9ddbad9d0e2e2f1701bd214",
+   "old": "23731629",
+   "new": "23731629",
+   "same": true
+  },
+  {
+   "rid": "R354",
+   "key": "6d00d98d5ac69c19",
+   "name": "외부BLOCKED관리",
+   "decision_recorded": "23731629ef999e67a9ddbad9d0e2e2f1701bd214",
+   "old": "23731629",
+   "new": "23731629",
+   "same": true
+  },
+  {
+   "rid": "R371",
+   "key": "fd67a4f1f0ef34d2",
+   "name": "B2재부팅",
+   "decision_recorded": null,
+   "old": "3b071ca5",
+   "new": "3b071ca5",
+   "same": true
+  },
+  {
+   "rid": "R375",
+   "key": "b30b3fbf21ed8d0e",
+   "name": "PNG캡처",
+   "decision_recorded": "d1909bb43864f3405b09dbaf3252c0f27eea5361",
+   "old": "d1909bb4",
+   "new": "d1909bb4",
+   "same": true
+  },
+  {
+   "rid": "R375",
+   "key": "e48a23081b4c6394",
+   "name": "PC별적용증거",
+   "decision_recorded": "d1909bb43864f3405b09dbaf3252c0f27eea5361",
+   "old": "d1909bb4",
+   "new": "d1909bb4",
+   "same": true
+  },
+  {
+   "rid": "R375",
+   "key": "ed50aa607f53fc60",
+   "name": "다중PC충돌방지",
+   "decision_recorded": "d1909bb43864f3405b09dbaf3252c0f27eea5361",
+   "old": "d1909bb4",
+   "new": "d1909bb4",
+   "same": true
+  },
+  {
+   "rid": "R375",
+   "key": "02e1b556326e7d94",
+   "name": "CLI터미널복구_실화면캡처",
+   "decision_recorded": "d1909bb43864f3405b09dbaf3252c0f27eea5361",
+   "old": "d1909bb4",
+   "new": "d1909bb4",
+   "same": true
+  },
+  {
+   "rid": "R375",
+   "key": "02e1b556326e7d94",
+   "name": "CLI다중PC",
+   "decision_recorded": "d1909bb43864f3405b09dbaf3252c0f27eea5361",
+   "old": "d1909bb4",
+   "new": "d1909bb4",
+   "same": true
+  },
+  {
+   "rid": "R375",
+   "key": "e8f4c5dad2d9126e",
+   "name": "공통상태모델_기본띠",
+   "decision_recorded": "83b7fe5a67d01a389c0548f487329b9ba46f9655",
+   "old": "83b7fe5a",
+   "new": "83b7fe5a",
+   "same": true
+  },
+  {
+   "rid": "R375",
+   "key": "7131114a780604fb",
+   "name": "수신ACK",
+   "decision_recorded": "d1909bb43864f3405b09dbaf3252c0f27eea5361",
+   "old": "d1909bb4",
+   "new": "d1909bb4",
+   "same": true
+  },
+  {
+   "rid": "R375",
+   "key": "7131114a780604fb",
+   "name": "설정적용실행검증",
+   "decision_recorded": "d1909bb43864f3405b09dbaf3252c0f27eea5361",
+   "old": "d1909bb4",
+   "new": "d1909bb4",
+   "same": true
+  },
+  {
+   "rid": "R375",
+   "key": "791cb1066702f602",
+   "name": "PC별버전대조",
+   "decision_recorded": "d1909bb43864f3405b09dbaf3252c0f27eea5361",
+   "old": "d1909bb4",
+   "new": "d1909bb4",
+   "same": true
+  }
+ ],
+ "matrix": {
+  "commits_by_rid": {
+   "R354": 2,
+   "R371": 1,
+   "R375": 15
+  },
+  "pairs": 5665,
+  "accepted_old": 26,
+  "accepted_new": 26,
+  "diffs": []
+ }
+}
