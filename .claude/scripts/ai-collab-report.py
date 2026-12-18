@@ -1985,6 +1985,7 @@ def _user_decision_commit(evidence: str, rid: str = "", key: str = "", name: str
 
 
 _WHOLE_SCOPE_WORDS = {"전체", "모든", "전", "하위", "나머지", "남은", "잔여", "이", "각", "종결", "완료", "해당"}
+_NOT_SCOPE_WORDS = {"기준", "기존", "같은", "동일", "위", "이번", "현재", "원래", "사용자", "결정", "판정"}   # «<말> 기준·범위» 의 <말> 이 범위 지목이 아닌 것
 _CLAUSE_SPLIT_RX = re.compile(r"[.;。]|\s*(?:하되|하며|이고|이며|지만|으나)\s*")       # 결정 단위 = 한 줄의 한 구절
 _HEX_ID_RX = re.compile(r"(?<![0-9a-fA-F])[0-9a-f]{8,40}(?![0-9a-fA-F])")
 _REMAINDER_RX = re.compile(r"나머지|남은|잔여|그\s*(?:외|밖)|이외|외에는")
@@ -2030,6 +2031,13 @@ def _clause_scope(clause: str, names: set, known: set) -> tuple:
     others = {n for n in known if n not in names and re.search(re.escape(n) + r"(?:\s*기준)?" + _CRIT_TAIL, clause)}
     others |= {w for w in re.findall(r"([0-9A-Za-z가-힣_]+)\s*기준" + _CRIT_TAIL, clause)
                if w not in _WHOLE_SCOPE_WORDS and w not in names}
+    # 12-18 독립 검토(e0015691) 3번: 애매한 구절은 명시적 전체·정확 기준 결정만 —
+    #   ① 결정 표현에서 떨어져 있어도 «<무엇> 기준» 이 요청 기준 아닌 것을 가리키면 다른 기준 («명령 기준은 요약 증거로 종결 인정, 로그 참고»)
+    #   ② «기준» 이 없어도 «<무엇> 범위 제외·종결» 의 <무엇> 이 전체 범위 말·key 가 아니면 다른 범위 («로그 참고. 화면 범위 제외»)
+    others |= {w for w in re.findall(r"([0-9A-Za-z가-힣_]+)\s*기준", clause)
+               if w not in _WHOLE_SCOPE_WORDS and w not in _NOT_SCOPE_WORDS and w not in names}
+    others |= {w for w in re.findall(r"([0-9A-Za-z가-힣_]+)\s+범위\s*(?:제외|종결)", clause)
+               if w not in _WHOLE_SCOPE_WORDS and w not in _NOT_SCOPE_WORDS and w not in names and not _HEX_ID_RX.fullmatch(w)}
     if not others:
         return ("requested" if req else "whole"), others
     if not req:

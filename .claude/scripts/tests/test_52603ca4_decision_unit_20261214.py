@@ -233,6 +233,10 @@ def _cross_clause_rejects(k):
         "mixed_keys_mention_other": f"\n## USER-DECISION-X9\n- {k} 로그 참고 명령 범위 제외; {other} 결정: 종결\n",
         "only_other_decided": f"\n## USER-DECISION-X10\n- {k} 명령 기준 범위 제외\n",
         "requested_query_rest_closed": f"\n## USER-DECISION-X11\n- {k} 로그 기준 수용 여부 확인. 전체 범위 종결\n",
+        # 12-18 독립 검토(e0015691) 3번: 보고 6절 한계 2건 — «기준» 없는 미등록 다른 범위 · 결정 표현에서 떨어진 다른 기준
+        "unlisted_other_without_word": f"\n## USER-DECISION-X12\n- {k} 로그 참고. 화면 범위 제외\n",
+        "detached_other_criterion": f"\n## USER-DECISION-X13\n- {k[:12]} 명령 기준은 요약 증거로 종결 인정, 로그 참고\n",
+        "detached_other_only": f"\n## USER-DECISION-X14\n- {k} 명령 기준은 요약 증거로 종결 인정\n",
     }
 
 
@@ -295,7 +299,9 @@ def test_6f8a_decision_unit_scope_matrix():
     assert unit(f"{k} 명령은 계속 검증한다. 로그 기준 범위 제외", "제외")["criterion"] == "로그"
     for line, pick in [(f"{k} 로그 참고. 명령 범위 제외", "제외"), (f"{k} 로그 참고. 화면 기준 범위 제외", "제외"),
                        (f"{k} 로그와 달리 명령 기준 범위 제외", "제외"), (f"{k} 로그 기준은 종결하지 않는다. 그 밖은 범위 종결", "그 밖"),
-                       (f"{k} 로그 기준은 재시험. 나머지 기준 범위 종결", "나머지"), (f"{k} 로그 기준 수용 여부 확인. 전체 범위 종결", "전체")]:
+                       (f"{k} 로그 기준은 재시험. 나머지 기준 범위 종결", "나머지"), (f"{k} 로그 기준 수용 여부 확인. 전체 범위 종결", "전체"),
+                       (f"{k} 로그 참고. 화면 범위 제외", "제외"), (f"{k} 명령 기준은 요약 증거로 종결 인정, 로그 참고", "종결"),
+                       (f"{k} 명령 기준은 요약 증거로 종결 인정", "종결")]:
         assert unit(line, pick) is None, line
     u = unit(f"{k} 결정: 종결", "종결")
     assert u["key"] == k and u["affirmative"] is True and u["text"]
