@@ -642,3 +642,45 @@ def test_installer_package_and_entrypoints_p1():
     assert "pip install --quiet playwright pillow matplotlib" in setup and "--upgrade" not in setup
     git = (ROOT / "setup" / "install-from-git.bat").read_bytes().decode("utf-8")
     assert git.count('set "SETUP_RC=!errorlevel!"') == 2 and "exit /b %SETUP_RC%" in git and "FAILED rc=!SETUP_RC!" in git
+
+
+# ── R375 01f4a79d · 595db1d2: 설치 복사 경로가 개발 PC 실행 상태를 대상에 덮지 않고 · 새 설치는 워커 기본 꺼짐 ──
+_KIT = Path(__file__).resolve().parents[3]
+_STATE_DIRS = ("state", "context-cache", "worktrees", "logs", "backups")
+_STATE_FILES = ("*.db", "*.db-wal", "*.db-shm", "*-wal", "*-shm")
+
+
+def _claude_robocopy_lines(rel):
+    txt = (_KIT / rel).read_text(encoding="utf-8", errors="replace")
+    return txt, [ln for ln in txt.splitlines() if ln.lstrip().lower().startswith("robocopy") and '.claude" "%TARGET%\\.claude"' in ln]
+
+
+def test_01f4a79d_claude_copy_excludes_runtime_state():
+    for rel in ("install.bat", "setup/modules/01-core.bat"):
+        txt, lines = _claude_robocopy_lines(rel)
+        assert len(lines) == 1, rel
+        ln = lines[0]
+        for d in _STATE_DIRS:
+            assert re.search(r"/XD\b[^/]*\b" + re.escape(d) + r"\b", ln), (rel, d)
+        for f in _STATE_FILES:
+            assert f in ln.split("/XF", 1)[1], (rel, f)
+        after = txt.split(ln, 1)[1].lstrip().splitlines()[0]
+        assert after.lower().startswith("if errorlevel 8"), (rel, after)       # 복사 실패(rc≥8) 를 버리지 않음
+
+
+def test_01f4a79d_iss_excludes_match_bat():
+    iss = (_KIT / "setup/setup.iss").read_text(encoding="utf-8")
+    ex = re.search(r'Source: "\.\.\\\.claude\\\*".*Excludes: "([^"]+)"', iss).group(1)
+    for d in _STATE_DIRS:
+        assert f"\\{d}\\*" in ex, d
+    for f in _STATE_FILES:
+        assert f in ex, f
+
+
+def test_595db1d2_no_entry_creates_orca_enabled():
+    """12-11 결정: 새 설치 = orca-stopped · 어느 진입점도 orca-enabled 를 새로 만들지 않음 (이미 켠 대상은 그대로)."""
+    for rel in ("install.bat", "setup/setup.iss", "setup/modules/03-settings.bat"):
+        txt = (_KIT / rel).read_text(encoding="utf-8", errors="replace")
+        assert not re.search(r'>\s*"[^"]*orca-enabled"', txt), rel                       # bat 리다이렉션
+        assert not re.search(r"SaveStringToFile\([^;]*orca-enabled", txt), rel          # iss
+        assert "orca-stopped" in txt, rel

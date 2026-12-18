@@ -2757,8 +2757,10 @@ def _live_reservations() -> Optional[List[dict]]:
                 pid = int(v["pid"])
                 if abs(_ps.Process(pid).create_time() - float(v["ct"])) < 1.0:
                     out.append({**v, "owner": pid in mine, "kind": v.get("kind") or "gate"})
-            except (KeyError, ValueError, TypeError, _ps.Error):
-                continue
+            except (KeyError, ValueError, TypeError, _ps.NoSuchProcess):
+                continue                                  # 형식 손상·정상 종료 = 건너뜀 (종전 계약)
+            except (_ps.Error, OSError):
+                return None                               # 20fd33ee: 조회 거부(AccessDenied 등) = UNKNOWN → 호출부 보수 경로 (살아 있는 예약 누락 방지)
         return out
     except Exception:  # noqa: BLE001
         return None

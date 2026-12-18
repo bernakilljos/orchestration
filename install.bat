@@ -162,7 +162,11 @@ rem -----------------------------------------
 echo [2/5] Installing .claude folder...
 if not exist "%TARGET%\.claude" mkdir "%TARGET%\.claude"
 
-robocopy "%SCRIPT_DIR%.claude" "%TARGET%\.claude" /E /NFL /NDL /NJH /NJS /NP >nul 2>&1
+robocopy "%SCRIPT_DIR%.claude" "%TARGET%\.claude" /E /NFL /NDL /NJH /NJS /NP /XD state context-cache worktrees logs backups /XF *.db *.db-wal *.db-shm *-wal *-shm >nul 2>&1
+if errorlevel 8 (
+  echo [FAIL] .claude copy failed ^(robocopy rc ^>= 8^) - install
+  exit /b 1
+)
 
 if exist "%SCRIPT_DIR%CLAUDE.md" (
   copy /Y "%SCRIPT_DIR%CLAUDE.md" "%TARGET%\CLAUDE.md" >nul
@@ -458,11 +462,11 @@ if errorlevel 1 (
   echo       Done
 )
 
-rem --- Orca-auto 활성화 플래그 생성 (orca-stopped 없을 때만) ---
+rem --- Orca-auto: 12-11 decision = new install default OFF (R375 595db1d2/01f4a79d: same as setup/modules/03-settings.bat) ---
 if not exist "%TARGET%\.claude\orca-stopped" (
   if not exist "%TARGET%\.claude\orca-enabled" (
-    echo enabled > "%TARGET%\.claude\orca-enabled"
-    echo       Orca-auto enabled ^(workers auto-start when Claude opens^)
+    echo stopped - default off, use /orcauto-start> "%TARGET%\.claude\orca-stopped"
+    echo       Orca-auto default OFF ^(use /orcauto-start when needed^)
   )
 )
 

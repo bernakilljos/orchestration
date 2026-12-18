@@ -387,6 +387,55 @@ def test_831987ac_caller_uses_conservative_path(tmp_path, monkeypatch):
     assert n == -1                                                              # _gate_workers 의 보수 상한 분기(other < 0) 입력
 
 
+def _20fd_proc(monkeypatch, exc_for_other):
+    """나(인자 없음)는 정상 · 예약 pid 424242 는 exc_for_other 를 던지는 가짜 psutil.Process."""
+    import psutil
+
+    class P:
+        def __init__(self, pid=None):
+            if pid is not None and pid != os.getpid():
+                raise exc_for_other(pid)
+            self.pid = os.getpid()
+
+        def parents(self):
+            return []
+
+        def create_time(self):
+            return 1.0
+    monkeypatch.setattr(psutil, "Process", P)
+
+
+@pytest.mark.parametrize("exc", ["AccessDenied", "Error", "OSError"])
+def test_20fd33ee_live_reservations_denied_is_unknown(tmp_path, monkeypatch, exc):
+    """20fd33ee: 직접 pytest admission 의 _live_reservations 도 조회 거부 = None(UNKNOWN) — 종전 continue 로 살아 있는 게이트 예약이 빠졌다."""
+    import psutil
+    _831_resv(tmp_path, monkeypatch, {"a": {"pid": 424242, "ct": 1.0, "workers": 4, "kind": "gate"}})
+    mk = {"AccessDenied": psutil.AccessDenied, "Error": lambda pid: psutil.Error("x"), "OSError": lambda pid: OSError("x")}[exc]
+    _20fd_proc(monkeypatch, mk)
+    assert iv._live_reservations() is None
+
+
+def test_20fd33ee_live_reservations_normal_exit_skipped(tmp_path, monkeypatch):
+    """정상 종료(NoSuchProcess)·형식 손상 항목은 종전대로 건너뜀 → 빈 목록 (과잉 보수 X)."""
+    import psutil
+    _831_resv(tmp_path, monkeypatch, {"a": {"pid": 424242, "ct": 1.0, "workers": 4}, "bad": {"pid": "x"}})
+    _20fd_proc(monkeypatch, psutil.NoSuchProcess)
+    assert iv._live_reservations() == []
+
+
+def test_20fd33ee_direct_admit_takes_conservative_path(tmp_path, monkeypatch):
+    """실제 소비 호출부 direct_test_admit: None 이면 살아 있는 게이트 확인 경로 → 게이트 있으면 거부."""
+    import psutil
+    _831_resv(tmp_path, monkeypatch, {"a": {"pid": 424242, "ct": 1.0, "workers": 4, "kind": "gate"}})
+    _20fd_proc(monkeypatch, psutil.AccessDenied)
+    monkeypatch.setattr(iv, "_gate_pol_int", lambda cwd, k, d: 1)
+    monkeypatch.setattr(iv, "_estimate_test_sec", lambda cwd, a: (999.0, "시험"))
+    seen = []
+    monkeypatch.setattr(iv, "_gate_live_others", lambda: seen.append(1) or 1)
+    ok, why = iv.direct_test_admit(tmp_path, ["tests/test_heavy.py"], 2)
+    assert not ok and seen and "읽지 못함" in why
+
+
 def _peak_proc(args):
     libdir, hdir, bar, i = args
     import os as _o

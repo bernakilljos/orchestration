@@ -15,8 +15,8 @@ steps:
     args: ["check", "--goal", "{goal_id}"]
     on_detect:
       - action: halt
-      - action: rollback
-        script: .claude/scripts/rollback.py
+      - action: rollback   # 9bb9e8c3: 없는 rollback.py 참조 제거 · rollback.bat/.sh 는 배포 dist 복원용이라 대체 불가 → 승인 게이트 거친 git 되돌림
+        approval: required
       - action: notify_user
   - id: diagnose
     desc: 원인 분석 (environment-dependent-bug.md · measurement-two-deaths.md · investigation-discipline.md)

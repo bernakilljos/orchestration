@@ -97,13 +97,20 @@ def main() -> int:
     # 3. 각 chain step 참조 스크립트 존재
     section("3. 모든 step 참조 스크립트 존재")
     missing = []
+
+    def _walk(node, name, sid):                     # 9bb9e8c3: steps 만이 아니라 switch·on_detect 등 중첩 script 까지
+        if isinstance(node, dict):
+            sid = node.get("id", sid)
+            sc = node.get("script")
+            if isinstance(sc, str) and not (ROOT / sc).exists():
+                missing.append((name, sid, sc))
+            for v in node.values():
+                _walk(v, name, sid)
+        elif isinstance(node, list):
+            for v in node:
+                _walk(v, name, sid)
     for name, chain in chains.items():
-        for step in chain.get("steps") or []:
-            script = step.get("script")
-            if script:
-                sp = ROOT / script
-                if not sp.exists():
-                    missing.append((name, step.get("id", "?"), script))
+        _walk(chain.get("steps") or [], name, "?")
     check(len(missing) == 0, f"미존재 스크립트: {missing or '없음'}")
 
     # 4. F3 snapshot 순서 검증 (05-execute 가 pre, 06-verify 가 post+diff)

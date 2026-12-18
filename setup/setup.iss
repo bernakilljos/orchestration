@@ -312,11 +312,11 @@ begin
           );
       end;
 
-      // orca-enabled 플래그
+      // 12-11 결정: 새 설치 기본 꺼짐 (R375 595db1d2/01f4a79d · 03-settings.bat 과 같음) — 이미 켜 둔 대상은 그대로
       if not FileExists(ExpandConstant('{app}\.claude\orca-stopped')) then
       begin
         if not FileExists(ExpandConstant('{app}\.claude\orca-enabled')) then
-          SaveStringToFile(ExpandConstant('{app}\.claude\orca-enabled'), 'enabled', False);
+          SaveStringToFile(ExpandConstant('{app}\.claude\orca-stopped'), 'stopped - default off, use /orcauto-start', False);
       end;
     end;
   end;

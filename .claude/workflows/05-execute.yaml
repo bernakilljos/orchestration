@@ -22,11 +22,12 @@ steps:
         tool: Agent
         subagent_type: general-purpose
         for_each: "{tasks}"
-      worktree:      # 쓰기 충돌 시 격리
-        script: .claude/scripts/worktree-dispatch.py
+      worktree:      # 쓰기 충돌 시 격리 (9bb9e8c3: 없는 worktree-dispatch.py 대신 공식 Agent 격리)
+        tool: Agent
+        isolation: worktree
       codex:         # 300줄+ · 반복 패턴
-        script: .claude/scripts/orca-dispatch.py
-        args: ["codex", "{task.instruction_file}"]
+        script: .claude/scripts/orca-dispatch.bat   # 9bb9e8c3: 없는 .py → 실제 진입점 · 인자 순서 <task_file> [agent]
+        args: ["{task.instruction_file}", "codex"]
       sequential:    # 순차 (의존성 체인)
         tool: Edit
         serial: true
