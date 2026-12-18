@@ -49,6 +49,62 @@ def _register_task(task_file: str, ai: str) -> str:
         return ""  # noqa: BLE001
 
 
+# 2026-12-19 R375 Durable 게시 경계(30af1dd2 · dec173d3): open(x) 는 «이름 생성» 만 배타적이고 쓰는 동안 최종 task-*.md 가 이미 보여
+#   워커(codex/gemini/haiku-auto.bat 의 task-*.md 검색)가 빈·부분 본문을 집을 수 있었고, 재전송·고아 조정은 이름만 보고 성공·등록했다.
+#   → 소비자 패턴에 안 걸리는 임시 이름(.tmp-….partial)에 끝까지 쓰고 fsync 한 뒤 덮어쓰지 않는 링크로 최종 이름에 게시 ·
+#     본문 끝 봉인 줄(본문 sha256)로 «완성본» 을 판정 · 중복·고아 등록은 완성본만 (부분·봉인 없는 해시 이름 파일은 보존만 · 소비자 쪽 기존 동작 그대로)
+_SEAL_RX = re.compile(r"\n<!-- orch-task-sha256:([0-9a-f]{64}) -->\n?\Z")
+_HASH_NAME_RX = re.compile(r"-h[0-9a-f]{10}(?:-chunk\d{2})?\.md\Z")
+
+
+def _seal(text: str) -> str:
+    return text + "\n<!-- orch-task-sha256:%s -->\n" % hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _task_complete(path: Path) -> bool:
+    """봉인 줄이 있고 그 앞 본문의 sha256 이 일치하면 완성본 (빈 파일·쓰다 만 파일·봉인 없음·손상 = False · 읽기 실패 = False)."""
+    try:
+        text = Path(path).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return False
+    m = _SEAL_RX.search(text)
+    return bool(m) and hashlib.sha256(text[:m.start()].encode("utf-8")).hexdigest() == m.group(1)
+
+
+def _publish(final: Path, text: str) -> bool:
+    """완성본만 최종 이름에 게시 — True = 새로 게시 · False = 같은 이름이 이미 있음(기존 파일 불변).
+    임시 파일 = 같은 폴더(같은 파일시스템) · 소비자 패턴 task-*.md 와 겹치지 않는 이름 · 쓰기 실패 시 자기 임시 파일만 지우고 예외 전달."""
+    import secrets
+    tmp = final.with_name(".tmp-%s.%d.%s.partial" % (final.name, os.getpid(), secrets.token_hex(4)))
+    try:
+        with open(tmp, "x", encoding="utf-8") as fh:
+            fh.write(text)
+            fh.flush()
+            os.fsync(fh.fileno())
+    except BaseException:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+        raise
+    try:
+        os.link(tmp, final)                     # 대상이 있으면 FileExistsError (Windows·POSIX 공통 · 덮어쓰기 없음)
+    except FileExistsError:
+        tmp.unlink()
+        return False
+    except OSError:
+        if os.name != "nt":                     # POSIX rename 은 덮어쓰므로 대체 경로로 쓰지 않는다 (임시 파일은 보존 · 다음 호출이 재시도)
+            raise
+        try:
+            os.rename(tmp, final)               # Windows rename = 대상이 있으면 실패 (덮어쓰기 없음)
+        except FileExistsError:
+            tmp.unlink()
+            return False
+        return True
+    tmp.unlink()
+    return True
+
+
 def reconcile_queue(queue_dir: Path) -> dict:
     """2026-12-18 R375 파일 성공·DB 실패 조정 (재시작·enqueue 때 멱등).
     - 파일만 있는 고아 (큐 파일 O · tasks 행 X): 그 파일 이름의 추적 ID 로 pending 등록 (INSERT OR IGNORE)
@@ -64,6 +120,9 @@ def reconcile_queue(queue_dir: Path) -> dict:
             known = {r[0] for r in c.execute("SELECT task_id FROM tasks")}
             for f in sorted(Path(queue_dir).glob("task-*.md")):
                 if f.stem in known:
+                    continue
+                if _HASH_NAME_RX.search(f.name) and not _task_complete(f):
+                    out.setdefault("incomplete", []).append(f.stem)   # 30af1dd2: 부분·손상 = pending 정상 등록 X (원본 보존)
                     continue
                 m = re.match(r"task-\d{8}-\d{6}-([a-z]+)-", f.name)
                 if _register_task(str(f), m.group(1) if m else ""):
@@ -196,7 +255,8 @@ def enqueue(message: str, target: str = "local") -> dict:
         #   본문 해시(AI + chunk 본문)를 이름에 넣어 구분 · 같은 본문이 큐에 이미 있으면 새로 만들지 않고 그 파일을 돌려줌 ·
         #   생성은 'x' 모드(원자적 · 이미 있으면 실패) — 어떤 경우에도 기존 파일을 덮어쓰지 않는다.
         bh = hashlib.sha256(f"{ai}\n{chunk}".encode("utf-8", "replace")).hexdigest()[:10]
-        pending = sorted(queue_dir.glob(f"task-*-{ai}-*-h{bh}{suffix}.md"))
+        # 30af1dd2: 같은 요청이 큐에 «완성본» 으로 있을 때만 중복 (이름만 같은 빈·부분 파일은 성공으로 세지 않음 · 그 파일은 건드리지 않음)
+        pending = [f for f in sorted(queue_dir.glob(f"task-*-{ai}-*-h{bh}{suffix}.md")) if _task_complete(f)]
         if pending:
             task_files.append(str(pending[0]))
             duplicates += 1
@@ -204,15 +264,25 @@ def enqueue(message: str, target: str = "local") -> dict:
             if tid:
                 task_ids.append(tid)
             continue
-        task_file = queue_dir / f"task-{ts}-{ai}-{safe_msg}-h{bh}{suffix}.md"
-        try:
-            with open(task_file, "x", encoding="utf-8") as fh:
-                fh.write(instruction)
-        except FileExistsError:   # 동시 호출이 같은 본문을 먼저 만든 경우 — 그 파일을 그대로 씀
-            task_files.append(str(task_file))
-            duplicates += 1
-            continue
+        sealed = _seal(instruction)
+        task_file, published = None, False
+        for n_try in range(6):                    # 같은 이름의 부분 파일이 남아 있으면 덮어쓰지 않고 다른 이름으로 (_r1.. · 해시 꼬리 유지)
+            cand = queue_dir / f"task-{ts}-{ai}-{safe_msg}{'_r%d' % n_try if n_try else ''}-h{bh}{suffix}.md"
+            if _publish(cand, sealed):
+                task_file, published = cand, True
+                break
+            if _task_complete(cand):              # 동시 호출이 같은 요청을 먼저 완성 게시 = 그 파일을 그대로 씀
+                task_file = cand
+                break
+        if task_file is None:
+            raise RuntimeError(f"task 게시 실패 — 같은 이름의 미완성 파일이 계속 남음: {queue_dir}")
         task_files.append(str(task_file))
+        if not published:
+            duplicates += 1
+            tid = _register_task(str(task_file), ai)
+            if tid:
+                task_ids.append(tid)
+            continue
         # 2026-10-26 P1-1: orca.db.tasks INSERT (status=pending · 워커가 pick-up 시 UPDATE)
         tid = _register_task(str(task_file), ai)
         if tid:

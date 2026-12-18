@@ -75,7 +75,7 @@ def test_1_reconcile_registers_file_only_and_closes_db_only(tmp_path, monkeypatc
     qd = tmp_path / "tasks"
     qd.mkdir()
     f = qd / "task-20261218-100000-codex-x-habc1234567.md"
-    f.write_text("body", encoding="utf-8")                              # 파일만
+    f.write_text(ad._seal("body"), encoding="utf-8")                    # 파일만 (완성본 · 30af1dd2: 미완성은 아래 별도 시험)
     old = int(time.time()) - 3600
     ghost = qd / "task-20261218-090000-codex-ghost-h1111111111.md"      # DB 만 (파일 없음)
     c = sqlite3.connect(str(db))
@@ -252,3 +252,96 @@ def test_3_corrupt_snapshot_is_overwritten_whole_and_readers_fail_safe(tmp_path,
     assert rm._recall_short_term({"broken"}) == []                       # 손상 = 빈 결과 (예외 X)
     m.main()
     assert snap.read_text(encoding="utf-8").startswith("# 세션 스냅샷")   # 다음 저장이 정상본으로 복구
+
+
+# ── 30af1dd2 (12-19) Durable 게시 경계: 완성 전 노출·부분 파일을 이름만 보고 성공/등록하던 반례 ─────────────────────────────
+def test_30af_publish_never_exposes_partial_to_consumer_glob(tmp_path, monkeypatch):
+    """쓰는 도중(쓰기 전·flush 중)에는 소비자 패턴 task-*.md 에 아무것도 없다 → 게시 뒤 완성본 1개 · 임시 파일 잔류 0."""
+    ad, _ = _ad(tmp_path, monkeypatch)
+    qd = tmp_path / "q"
+    qd.mkdir()
+    seen = []
+    real_fsync = ad.os.fsync
+
+    def spy(fd):
+        seen.append(sorted(p.name for p in qd.glob("task-*.md")))      # 본문을 다 쓴 직후·게시 직전 = 워커가 보는 목록
+        return real_fsync(fd)
+    monkeypatch.setattr(ad.os, "fsync", spy)
+    final = qd / "task-20261219-000000-codex-x-h0123456789.md"
+    assert ad._publish(final, ad._seal("본문")) is True
+    assert seen == [[]]                                                  # 게시 전 노출 0
+    assert [p.name for p in qd.glob("task-*.md")] == [final.name] and ad._task_complete(final)
+    assert [p.name for p in qd.iterdir()] == [final.name]                # 임시 파일 정리
+
+
+def test_30af_publish_crash_mid_write_leaves_no_consumer_file(tmp_path, monkeypatch):
+    """부분 쓰기 중 중단 = 최종 이름 없음 · 자기 임시 파일 정리 · 다음 재전송은 정상 게시."""
+    ad, _ = _ad(tmp_path, monkeypatch)
+    qd = tmp_path / "q"
+    qd.mkdir()
+    monkeypatch.setattr(ad.os, "fsync", lambda fd: (_ for _ in ()).throw(OSError("중단 주입")))
+    with pytest.raises(OSError):
+        ad._publish(qd / "task-20261219-000000-codex-x-h0123456789.md", ad._seal("본문"))
+    assert list(qd.iterdir()) == []
+
+
+def test_30af_partial_file_is_not_duplicate_success_nor_overwritten(tmp_path, monkeypatch):
+    """같은 요청 이름의 빈·부분 파일(중단 잔류)은 재전송 중복 성공으로 세지 않고 원본 그대로 보존 · 새 완성본은 다른 이름으로 게시·등록."""
+    ad, db = _ad(tmp_path, monkeypatch)
+    r1 = ad.enqueue("부분 파일 경계 본문")
+    good = Path(r1["task_files"][0])
+    qd = good.parent
+    partial = good.with_name(good.name.replace("-h", "_old-h", 1))
+    partial.write_text("쓰다 만", encoding="utf-8")                      # 같은 요청 해시 · 봉인 없음
+    good.unlink()
+    sqlite3.connect(str(db)).execute("DELETE FROM tasks").connection.commit()
+    r2 = ad.enqueue("부분 파일 경계 본문")
+    new = Path(r2["task_files"][0])
+    assert r2["duplicate"] is False and new != partial and ad._task_complete(new)
+    assert partial.read_text(encoding="utf-8") == "쓰다 만"              # 원본 보존 (덮어쓰기·삭제 X)
+    assert _q(db, "SELECT task_id FROM tasks") == [(new.stem,)]          # 부분 파일은 pending 등록 X
+    assert ad.reconcile_queue(qd).get("incomplete") == [partial.stem]   # 고아 조정도 등록 X · 이름 보고
+
+
+def test_30af_same_name_partial_collision_uses_alternate_name(tmp_path, monkeypatch):
+    """같은 초·같은 이름에 부분 파일이 이미 있으면(생성 직후 중단) 덮어쓰지 않고 _r1 이름으로 게시."""
+    ad, _ = _ad(tmp_path, monkeypatch)
+    qd = tmp_path / "q"
+    qd.mkdir()
+    name = "task-20261219-000000-codex-x-h0123456789.md"
+    (qd / name).write_text("", encoding="utf-8")
+    assert ad._publish(qd / name, ad._seal("본문")) is False and (qd / name).read_text(encoding="utf-8") == ""
+
+
+def test_30af_concurrent_same_request_publishes_once(tmp_path, monkeypatch):
+    """동일 요청 동시 발행(같은 초): 한쪽만 게시 · 다른 쪽은 그 완성본을 중복으로 받음 · 파일 1개."""
+    ad, db = _ad(tmp_path, monkeypatch)
+    import threading
+    monkeypatch.setattr(ad, "datetime", type("D", (), {"now": staticmethod(lambda: __import__("datetime").datetime(2026, 12, 19, 0, 0, 0))}))
+    outs, barrier = [], threading.Barrier(2)
+
+    def go():
+        barrier.wait()
+        outs.append(ad.enqueue("동시 발행 본문"))
+    ts = [threading.Thread(target=go) for _ in range(2)]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    files = {f for o in outs for f in o["task_files"]}
+    assert len(files) == 1 and sorted(o["duplicate"] for o in outs) == [False, True]
+    assert _q(db, "SELECT COUNT(*) FROM tasks") == [(1,)]
+
+
+def test_30af_complete_orphan_after_db_failure_recovers_on_restart(tmp_path, monkeypatch):
+    """파일 게시 성공·DB 등록 실패 → 재시작(reconcile) 때 완성본 고아는 정상 등록 (기존 file-only fallback 유지)."""
+    ad, db = _ad(tmp_path, monkeypatch)
+    real = ad._register_task
+    monkeypatch.setattr(ad, "_register_task", lambda f, a: "")
+    r = ad.enqueue("재시작 복구 본문")
+    assert _q(db, "SELECT COUNT(*) FROM tasks") == [(0,)]
+    ad2 = _load("dur_ad_restart", "auto-dispatch.py")                   # 재시작 = 새 프로세스(모듈 새로 적재) · 같은 DB
+    monkeypatch.setattr(ad2, "STATE_DB", db)
+    assert ad2._register_task is not real
+    out = ad2.reconcile_queue(Path(r["task_files"][0]).parent)
+    assert out["registered"] == [Path(r["task_files"][0]).stem] and "incomplete" not in out
+    assert _q(db, "SELECT status FROM tasks") == [("pending",)]
+
