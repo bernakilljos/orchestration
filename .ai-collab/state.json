@@ -735,7 +735,7 @@
     ".ai-collab/reviews/R371.md": "1c8541f8fe3a2f958b54d1c1f7b8cde1902a00b4",
     ".ai-collab/reviews/R369.md": "c3fc0440f9f804d18e0a30f34098c14a1d2c3dbf"
   },
-  "last_poll_hit": "2026-12-18T00:25:47+00:00",
+  "last_poll_hit": "2026-12-18T00:55:06+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -914,12 +914,13 @@
       "sid": "2870c0a4a25c"
     },
     ".ai-collab/reviews/R375.md": {
-      "blob": "cd16c77641937786ebe371c4fb5b5c4634469f73",
-      "at": "2026-12-18T00:25:47+00:00",
+      "blob": "620cda5d33c4d7c6f176955a71a49b532bd5165b",
+      "at": "2026-12-18T00:55:06+00:00",
       "n": 0,
-      "first": "2026-12-18T00:25:47+00:00",
-      "wh": "e5f0bf6149d0f525d3bdcc5cf7e81f68a1f7a691",
-      "sid": "5214cfe488e0"
+      "first": "2026-12-18T00:55:06+00:00",
+      "wh": "0edc0af0f356ba036e2f31fcc713da019069923e",
+      "sid": "5214cfe488e0",
+      "frr": true
     }
   },
   "review_items_done": {
@@ -1447,6 +1448,11 @@
       "rid": "R375",
       "evidence": "원격 판정 d1909bb43864f3405b09dbaf3252c0f27eea5361: EXTERNAL8-SCOPE 범위 이관 종결 (기술 합격 아님 · 다른 PC·화면 캡처 미검증 유지 · 후속 전파 때 실제 증거로 재검토)",
       "at": "2026-12-17T07:36:24+00:00"
+    },
+    "df8554c9d8a7131f": {
+      "rid": "R375",
+      "at": "2026-12-18T00:55:13+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha 0edc0af0f356ba036e2f31fcc713da019069923e"
     }
   },
   "review_items_seen": {
@@ -2747,7 +2753,6 @@
     "R375@fc9d6559024bb150": "2026-12-14T15:19:19+00:00",
     "R375@80c952b24a080a72": "2026-12-15T07:05:47+00:00",
     "R375@1521b7a741c51805": "2026-12-17T07:26:16+00:00",
-    "R375@df8554c9d8a7131f": "2026-12-17T07:17:38+00:00",
     "R375@a60ef0ea20090044": "2026-12-17T09:12:32+00:00"
   },
   "review_items_required": {
@@ -4708,24 +4713,24 @@
     },
     "df8554c9d8a7131f": {
       "manifest동적발견": {
-        "state": "pending",
-        "evidence": "판정 3febc004: 바로가기 폴더 진입 전 차단 보완 부분 verified(a65511ad · 재개발 금지) · 기준 전체는 유지 — 남은 범위(6f8a3447 동적 발견 구현 포함)의 기준 판정 요청 대상 · evidence/R375/df8554c9_discovery_policy_20261217.md",
-        "at": "2026-12-17T14:53:58+00:00"
+        "state": "verified",
+        "evidence": "원격 승인 0edc0af0: 2560d985 4차 및 68957840 _walk_files, 50e45754 실제 junction 외부 scandir 0 시험, cf92177f 깊이/선언/상한 및 a65511ad 진입 전 차단, 기존 6f8a3447 다중 스택/worktree/표시 전용. 격리 발견 계약 한정.",
+        "at": "2026-12-18T00:55:13+00:00"
       },
       "공통정책override분리": {
         "state": "verified",
-        "evidence": "원격 판정 3c4eade2 FAST6: verified 격리 범위 3d28bc71·182989e5·e463744f·6d5f3ad3·8593a320 (aed6fa94 · 게이트 79f214c86cfe)",
-        "at": "2026-12-17T07:17:37+00:00"
+        "evidence": "원격 승인 0edc0af0: 기존 3c4eade2 원장 verified 보존; 실제 override 소비 및 fail-closed 시험 50e45754",
+        "at": "2026-12-18T00:55:13+00:00"
       },
       "dryrun_diff호환성": {
         "state": "verified",
-        "evidence": "원격 판정 3c4eade2 FAST6: verified 격리 범위 3d28bc71·182989e5·e463744f·6d5f3ad3·8593a320 (aed6fa94 · 게이트 79f214c86cfe)",
-        "at": "2026-12-17T07:17:37+00:00"
+        "evidence": "원격 승인 0edc0af0: 기존 3c4eade2 verified 및 2560d985 미리보기 무변경 시험",
+        "at": "2026-12-18T00:55:13+00:00"
       },
       "격리fixture실패롤백": {
         "state": "verified",
-        "evidence": "원격 판정 3c4eade2 FAST6: verified 격리 범위 3d28bc71·182989e5·e463744f·6d5f3ad3·8593a320 (aed6fa94 · 게이트 79f214c86cfe)",
-        "at": "2026-12-17T07:17:38+00:00"
+        "evidence": "원격 승인 0edc0af0: 기존 3c4eade2 verified 및 2560d985의 3a719a91/80685a70 증거 연결",
+        "at": "2026-12-18T00:55:13+00:00"
       }
     },
     "7d59cb7bc38b715b": {
@@ -6910,6 +6915,15 @@
       "ident": "8be42ea9f6be9e70",
       "commit": "3aa161f54f76a2f7e7af925e7ee4b0506a4ca025",
       "gen": 0
+    },
+    {
+      "rid": "R375",
+      "key": "df8554c9d8a7131f",
+      "evidence_sha": "0edc0af0f356ba036e2f31fcc713da019069923e",
+      "at": "2026-12-18T00:55:13+00:00",
+      "ident": "b7589f02a3ecad56",
+      "commit": "f6bd1983dddde27d7ac42d344fe2885f42dd0491",
+      "gen": 0
     }
   ],
   "runnable": [
@@ -6936,10 +6950,6 @@
     {
       "id": "R375@5b3bc151e503fb60",
       "text": "R375@5b3bc151e503fb60 (검토 P2) 장시간/배포: 승인된 자원 예산 내 반복 작업 및 idle/restart 시 RSS 추세, 열린 핸들/자식 프로세스/큐 증가와 정상 회수 측정. 실제 Windows 설치/업데이트/롤백은 격리 환경 우선, 운영 변경/"
-    },
-    {
-      "id": "R375@df8554c9d8a7131f",
-      "text": "R375@df8554c9d8a7131f (검토 P1) 전파: 기존 kit 전파/adapter/config 분석, 실제 manifest·언어·테스트·환경·위험도 동적 발견, 공통 정책과 프로젝트별 override 분리, dry-run diff/호환성/버전/격리 검증/복구"
     },
     {
       "id": "R375@a3137f0ebcce1c25",
