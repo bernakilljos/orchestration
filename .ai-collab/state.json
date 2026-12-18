@@ -2807,13 +2807,13 @@
     "R375@a3137f0ebcce1c25": "2026-12-13T08:40:18+00:00",
     "R375@52603ca445b6b8d1": "2026-12-13T11:53:02+00:00",
     "R375@8f39808fe09f628e": "2026-12-13T14:31:10+00:00",
-    "R375@a56dc4a293979aff": "2026-12-17T07:26:15+00:00",
+    "R375@a56dc4a293979aff": "2026-12-18T14:58:41+00:00",
     "R375@0c626a65ae75b2e9": "2026-12-17T09:27:29+00:00",
     "R375@996f622c7f9e0b93": "2026-12-13T14:40:17+00:00",
     "R375@fc9d6559024bb150": "2026-12-14T15:19:19+00:00",
     "R375@80c952b24a080a72": "2026-12-15T07:05:47+00:00",
     "R375@1521b7a741c51805": "2026-12-17T07:26:16+00:00",
-    "R375@a60ef0ea20090044": "2026-12-17T09:12:32+00:00"
+    "R375@a60ef0ea20090044": "2026-12-18T14:58:41+00:00"
   },
   "review_items_required": {
     "275c8bb57eebd91c": {
@@ -4531,6 +4531,11 @@
         "state": "verified",
         "evidence": "원격 판정 c5e2174e FAST6-SUPPLEMENT-3: verified 모의·로컬 격리 범위 (제출 ce3f9b63 · aed6fa94)",
         "at": "2026-12-17T07:26:15+00:00"
+      },
+      "네트워크차단격리": {
+        "state": "verified",
+        "evidence": "원격 판정 f6bd1983(리뷰 blob 620cda5d) 기존 verified 소비(로컬 loopback 한정) · 7eaadae9 CLOSURE-CONSUME 2항 · a56dc4a2_svn_loopback_result_20261217.json blob b3d655a2 · 네트워크시험 external_blocked 유지",
+        "at": "2026-12-18T14:58:41+00:00"
       }
     },
     "0c626a65ae75b2e9": {
@@ -4859,9 +4864,9 @@
         "at": "2026-12-17T09:12:32+00:00"
       },
       "중복과정상재시도구분": {
-        "state": "pending",
-        "evidence": "기준별 증거 연결(12-15): 기존 failure_circuit 분류(원격 판정 2284 «failure_circuit 분류/제한 재시도 및 호출 연결 인정» · 791c 실패원인구분 verified) 재사용 — 같은 지문 반복=차단·요약 1회 · TRANSIENT=정상 재시도 보존 · 시험 test_r375_791c_failure_circuit_20261214·_wired_20261214 (45 passed · 83b7fe5a 요약1회 verified 근거) · 새 구현 없음",
-        "at": "2026-12-15T07:09:23+00:00"
+        "state": "verified",
+        "evidence": "원격 판정 f6bd1983(리뷰 blob 620cda5d) 기존 verified 소비 · 7eaadae9 CLOSURE-CONSUME 1항 · 증거 a60ef0ea_duplicate_vs_retry_20261217.md blob 86a316ea · independent_verifier 34208750 · test_r375_791c_failure_circuit_wired 61e3a602",
+        "at": "2026-12-18T14:58:41+00:00"
       },
       "M03_06동일조건비교": {
         "state": "pending",
@@ -6562,6 +6567,17 @@
         "at": "2026-12-15T07:09:23+00:00"
       },
       "at": "2026-12-17T09:12:32+00:00"
+    },
+    {
+      "key": "a60ef0ea20090044",
+      "rid": "R375",
+      "criterion": "중복과정상재시도구분",
+      "from": {
+        "state": "pending",
+        "evidence": "기준별 증거 연결(12-15): 기존 failure_circuit 분류(원격 판정 2284 «failure_circuit 분류/제한 재시도 및 호출 연결 인정» · 791c 실패원인구분 verified) 재사용 — 같은 지문 반복=차단·요약 1회 · TRANSIENT=정상 재시도 보존 · 시험 test_r375_791c_failure_circuit_20261214·_wired_20261214 (45 passed · 83b7fe5a 요약1회 verified 근거) · 새 구현 없음",
+        "at": "2026-12-15T07:09:23+00:00"
+      },
+      "at": "2026-12-18T14:58:41+00:00"
     }
   ],
   "review_items_groups": {
