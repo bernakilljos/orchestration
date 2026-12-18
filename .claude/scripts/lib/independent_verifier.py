@@ -330,6 +330,8 @@ _FULL_ALWAYS = re.compile(r"(^|/)(conftest\.py|pytest\.ini|tool-dispatch\.py|pre
 _FANOUT_FULL = 8          # 직접 참조하는 파일 수가 이 이상이면 공통 모듈로 보고 전체 회귀
 # 계약(다른 코드가 형식에 의존하는 파일): DB 스키마·마이그레이션·플러그인 스키마 → 전체 회귀
 _CONTRACT = re.compile(r"(^|/)(state_db\.py|[^/]*schema[^/]*\.(json|py)|plugin\.json|[^/]*migrat[^/]*\.py|[^/]*\.sql)$", re.I)
+# R375 aaa60d14: 의존성 선언(설치 버전이 바뀜) — 코드 참조로 범위를 정할 수 없어 전체 회귀 (종전: 시험 0개·full 없음 = 게이트가 아무것도 안 돌림)
+_DEPS_FULL = re.compile(r"(^|/)(requirements[^/]*\.txt|constraints[^/]*\.txt|pyproject\.toml|setup\.cfg|Pipfile(\.lock)?|poetry\.lock|uv\.lock|package(-lock)?\.json|pnpm-lock\.yaml|yarn\.lock)$", re.I)
 _DEFECT_FULL = 3          # orca.db problem_solutions 에 이 파일이 고쳐진 기록이 이 이상이면 재발 위험 → 전체 회귀
 
 
@@ -542,6 +544,7 @@ class _RefIndex:
         self.feats: Dict[tuple, Any] = {}
         self._inv: Optional[Dict[str, set]] = None
         self._lookups = 0
+        self.unreadable: List[str] = []   # R375 aaa60d14: 읽기 실패 = 참조 판단 불가 (빈 본문 = «참조 없음» 으로 세지 않음)
 
     def text(self, p: str) -> str:
         if p not in self.texts:
@@ -549,6 +552,7 @@ class _RefIndex:
                 self.texts[p] = (self.cwd / p).read_text(encoding="utf-8", errors="replace")
             except OSError:
                 self.texts[p] = ""
+                self.unreadable.append(p)
         return self.texts[p]
 
     def feat(self, p: str, raw: bool = False):
@@ -741,6 +745,9 @@ def _impact_selection(cwd: Path, changed: List[str], indexed: bool) -> Dict[str,
     contract = [p for p in changed if _CONTRACT.search(p.replace("\\", "/"))]
     if contract and not full:
         full = "계약 파일 변경 (%s)" % ", ".join(contract[:3])
+    deps = [p for p in changed if _DEPS_FULL.search(p.replace("\\", "/"))]
+    if deps and not full:
+        full = "의존성 선언 변경 (%s)" % ", ".join(deps[:3])
     if not code:
         return {"tests": list(why), "full": full, "why": why}
     defects = _past_defects(cwd, code)
@@ -822,6 +829,8 @@ def _impact_selection(cwd: Path, changed: List[str], indexed: bool) -> Dict[str,
         full = "영향 시험 %d개 — 파일 단위 실행보다 전체 회귀가 빠름" % n_sel
     if not any(t.endswith(".py") for t in why) and not full:   # .ts 등만 잡히면 게이트가 실행할 시험 0 (리뷰 NIT)
         full = "영향 시험을 찾지 못함 — 범위를 안전하게 정할 수 없어 전체 회귀"
+    if idx.unreadable and not full:     # R375 aaa60d14: 읽지 못한 파일이 참조했을 수 있음 → 보수적으로 전체 (기존·색인 경로 같은 규칙)
+        full = "참조 판단용 파일 읽기 실패 %d개 (%s)" % (len(idx.unreadable), ", ".join(idx.unreadable[:3]))
     out = {"tests": [t for t in tests if t in why], "full": full, "why": why}
     if why_skipped:
         out["cochange"] = why_skipped

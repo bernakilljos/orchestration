@@ -454,3 +454,30 @@ def test_contract_tests_unreadable_test_is_skipped(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "read_text", read_text)
     got = ct.contract_tests_for(tmp_path, ".claude/scripts/my_tool.py")
     assert ".claude/scripts/tests/test_uses.py" not in got and "tests/test_root.py" in got
+
+
+# ── R375 aaa60d14: 불확실하면 보수 판정 (색인·기존 경로 같은 규칙) ─────────────────────────────
+def test_aaa60d14_unreadable_reference_file_forces_full(tmp_path, monkeypatch):
+    r = _repo(tmp_path, git=False)
+    real = Path.read_text
+
+    def read_text(self, *a, **k):
+        if self.name == "caller_one.py":
+            raise PermissionError("읽기 실패 (시험)")
+        return real(self, *a, **k)
+    monkeypatch.setattr(Path, "read_text", read_text)
+    sel = _both(r, ["lib/core_util.py"])                       # 종전: full None → 읽지 못한 호출자의 시험이 조용히 빠짐
+    assert sel["full"] and "읽기 실패" in sel["full"] and "caller_one.py" in sel["full"]
+    assert "tests/test_core.py" in sel["tests"]                 # 직접 참조 시험은 그대로 먼저
+
+
+@pytest.mark.parametrize("dep", ["requirements.txt", "requirements-dev.txt", "pyproject.toml", "sub/package.json", "poetry.lock"])
+def test_aaa60d14_dependency_only_change_is_full(tmp_path, dep):
+    r = _repo(tmp_path)
+    sel = _both(r, [dep])                                      # 종전: tests [] · full None = 게이트가 시험 0개
+    assert sel["full"] and "의존성" in sel["full"]
+
+
+def test_aaa60d14_doc_only_change_stays_empty(tmp_path):
+    r = _repo(tmp_path)
+    assert _both(r, ["docs/x.md"]) == {"tests": [], "full": None, "why": {}}     # 과잉 보수 X (기존 계약)
