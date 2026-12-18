@@ -89,6 +89,7 @@ def _pytest_env_lib():
 
 _GEI = _pytest_env_lib()
 pytest_env_items = _GEI.pytest_env_items if _GEI else None
+gate_env_items = getattr(_GEI, "gate_env_items", None) if _GEI else None
 
 
 def env_key() -> str | None:
@@ -101,11 +102,10 @@ def env_key() -> str | None:
     if "pkgs" not in _ENV_CACHE:
         _ENV_CACHE["pkgs"] = _packages()
     pkgs = _ENV_CACHE["pkgs"]
-    if pkgs is None or pytest_env_items is None:
+    if pkgs is None or pytest_env_items is None or gate_env_items is None:
         return None
-    envs = {k: v for k, v in os.environ.items()
-            if (k in ENV_AFFECTING or k.startswith(ENV_AFFECTING_PREFIX)) and k not in ENV_IGNORED}
-    envs.update(dict(pytest_env_items()))      # R824: PYTEST_* 전부(PYTEST_DISABLE_PLUGIN_AUTOLOAD 등) — 일반 검증기 지문과 같은 정본
+    # R375 0489578f: 의미별 환경 변수 집합 = 일반 검증기 지문과 같은 정본(gate_env_items · ORCA_GATE_* 포함 · PYTEST_* 전부)
+    envs = dict(gate_env_items())
     # R375 리뷰(b9c3a8a9 검토): 구분자로 이어 붙이면 값 안의 «|이름=값» 이 별도 변수와 같은 문자열이 됨 → 구조화된 정규 직렬화(JSON)
     raw = json.dumps({"exe": sys.executable, "py": platform.python_version(), "os": platform.platform(terse=True),
                       "pkgs": pkgs, "env": envs}, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
@@ -126,7 +126,7 @@ def _packages() -> list | None:
 # 시험 수집·실행·게이트 판정에 영향을 주는 환경 변수 (이름 목록 · 값은 해시로만)
 ENV_AFFECTING = ("PYTHONPATH", "PYTHONHASHSEED", "PYTHONUTF8", "PYTHONDONTWRITEBYTECODE", "PYTEST_ADDOPTS",
                  "PYTEST_PLUGINS", "STATUSLINE_CACHE_SEC", "STATUSLINE_HEAVY_TTL")
-ENV_AFFECTING_PREFIX = ("REGRESSION_GATE_", "ORCH_")
+ENV_AFFECTING_PREFIX = ("REGRESSION_GATE_", "ORCA_GATE_", "ORCH_")   # R375 0489578f: 정본 gate_env_inputs.AFFECTING_PREFIXES 와 같음
 ENV_IGNORED = ("ORCH_GATE_WORKTREE", "ORCH_GATE_HISTORY_DIR")   # 격리 폴더 위치는 시험 결과와 무관
 
 

@@ -16,3 +16,22 @@ def pytest_env_items(environ=None) -> list:
     """pytest 시험 선택·실행·플러그인 적재에 영향 주는 환경 변수 (이름 정렬 [(이름, 값)]) — PYTEST_* 전체 − 실행 상태 변수."""
     env = os.environ if environ is None else environ
     return sorted((k, v) for k, v in env.items() if k.startswith(PYTEST_PREFIX) and k not in PYTEST_IGNORED)
+
+
+# R375 0489578f (12-19 재현): gate-isolated.env_key 는 ORCH_*·PYTHON*·STATUSLINE_* 를, independent_verifier._env_fp_calc 은
+#   ORCA_GATE_* 를 각자만 넣어 한쪽 지문만 바뀌었다(ORCA_GATE_WORKERS·ORCH_WEB_CONTROL·PYTHONHASHSEED 실측) → 두 경로가 이 집합 하나를 쓴다.
+#   의미별: 실행기(PYTHON*) · 상태줄 렌더(STATUSLINE_*) · 게이트 정책(REGRESSION_GATE_*·ORCA_GATE_*·ORCH_GATE_*) · 기능 플래그(ORCH_*) · pytest(PYTEST_*)
+AFFECTING_NAMES = ("PYTHONPATH", "PYTHONHASHSEED", "PYTHONUTF8", "PYTHONDONTWRITEBYTECODE",
+                   "STATUSLINE_CACHE_SEC", "STATUSLINE_HEAVY_TTL")
+AFFECTING_PREFIXES = ("REGRESSION_GATE_", "ORCA_GATE_", "ORCH_")
+# 격리 폴더 위치·이력 폴더는 결과와 무관 (값이 실행마다 달라 넣으면 같은 조건인데 지문이 달라짐)
+AFFECTING_IGNORED = ("ORCH_GATE_WORKTREE", "ORCH_GATE_HISTORY_DIR")
+
+
+def gate_env_items(environ=None) -> list:
+    """게이트 결과 재사용 지문에 넣는 환경 변수 (이름 정렬 [(이름, 값)]) — 위 의미별 집합 + PYTEST_* (pytest_env_items)."""
+    env = os.environ if environ is None else environ
+    out = {k: v for k, v in env.items()
+           if (k in AFFECTING_NAMES or k.startswith(AFFECTING_PREFIXES)) and k not in AFFECTING_IGNORED}
+    out.update(dict(pytest_env_items(env)))
+    return sorted(out.items())

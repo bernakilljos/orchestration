@@ -47,10 +47,10 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 try:  # R824 12-18: 환경 지문의 pytest 환경 변수 선택 정본 (gate-isolated 와 공유) — 같은 폴더(lib) 모듈
-    from gate_env_inputs import pytest_env_items
+    from gate_env_inputs import pytest_env_items, gate_env_items
 except ImportError:  # 호출 측 sys.path 에 lib 가 없을 때 (이 파일 위치 기준으로 한 번 더)
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from gate_env_inputs import pytest_env_items
+    from gate_env_inputs import pytest_env_items, gate_env_items
 
 ROOT = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path(__file__).resolve().parents[3])
 DB = ROOT / ".claude" / "state" / "orca.db"
@@ -1031,10 +1031,8 @@ def _env_fp_calc(cwd: Path, run_only: bool) -> str:
     # 55차 검토: 시험 선택·실행에 영향을 주는 입력 추가 — PYTEST_*(PYTEST_ADDOPTS·PYTEST_PLUGINS 등) 환경 변수 ·
     #   설치된 pytest 플러그인(pytest11 진입점 이름·판) · pytest.ini·conftest 는 스테이징 트리(tree)에 이미 포함
     #   R824 12-18: PYTEST_* 선택은 격리 게이트(gate-isolated.env_key)와 같은 정본(gate_env_inputs) — 두 지문이 같은 입력에 같이 반응
-    envs = {k: v for k, v in os.environ.items()
-            if (k.startswith(("REGRESSION_GATE_", "ORCA_GATE_")) and k != "REGRESSION_GATE_NO_REUSE")
-            or k == "PYTHONPATH"}
-    envs.update(dict(pytest_env_items()))
+    # R375 0489578f: 격리 게이트(env_key)와 같은 의미별 집합(gate_env_items) · NO_REUSE 는 지문이 아니라 재사용 스위치(기존 계약)
+    envs = {k: v for k, v in gate_env_items() if k != "REGRESSION_GATE_NO_REUSE"}
     try:
         from importlib import metadata as _md
         eps = _md.entry_points()

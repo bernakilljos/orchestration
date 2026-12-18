@@ -649,3 +649,28 @@ def test_bundle_suspects_point_to_item_not_whole_bundle():
     man = {"items": {"R1@aaaa": [".claude/scripts/request-ledger.py"], "R1@bbbb": ["setup/x.bat"]}}
     res = {"new_failures": [".claude/scripts/tests/test_request_ledger_x.py::test_y"]}
     assert gi.bundle_suspects(man, res) == {"R1@aaaa": [".claude/scripts/tests/test_request_ledger_x.py::test_y"]}
+
+
+def test_0489578f_both_fingerprints_react_to_same_env_set(monkeypatch, tmp_path):
+    """R375 0489578f (12-19 재현): env_key 와 _env_fp_calc 이 같은 의미별 환경 변수 집합(gate_env_inputs.gate_env_items)에 같이 반응 —
+    종전 ORCA_GATE_WORKERS 는 env_key 만 그대로, ORCH_*·PYTHONHASHSEED·STATUSLINE_* 는 _env_fp_calc 만 그대로였다.
+    격리 폴더 위치는 둘 다 무시 · NO_REUSE 는 일반 검증기에선 지문이 아닌 스위치(기존 계약)."""
+    import independent_verifier as iv
+    monkeypatch.setitem(gi._ENV_CACHE, "pkgs", ["pkg==1.0"])
+    for k in list(gi.os.environ):
+        if k in gi.ENV_AFFECTING or k.startswith(gi.ENV_AFFECTING_PREFIX) or k.startswith("PYTEST_"):
+            monkeypatch.delenv(k, raising=False)
+
+    def both():
+        return gi.env_key(), iv._env_fp_calc(tmp_path, True)
+    base = both()
+    for k, v in (("ORCA_GATE_WORKERS", "1"), ("ORCH_WEB_CONTROL", "0"), ("PYTHONHASHSEED", "1"),
+                 ("STATUSLINE_CACHE_SEC", "9"), ("PYTEST_DISABLE_PLUGIN_AUTOLOAD", "1"), ("REGRESSION_GATE_FULL", "1")):
+        monkeypatch.setenv(k, v)
+        a = both()
+        assert a[0] != base[0] and a[1] != base[1], k
+        monkeypatch.delenv(k)
+    for k in ("ORCH_GATE_WORKTREE", "ORCH_GATE_HISTORY_DIR", "UNRELATED_VAR_X"):
+        monkeypatch.setenv(k, str(tmp_path / "x"))
+        assert both() == base, k
+        monkeypatch.delenv(k)
