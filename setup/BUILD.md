@@ -94,20 +94,22 @@ setup.bat C:\work\myproject
 | 09 | finalize.bat | 마무리 — claude 자동 실행 default Y (5초 timeout, zero-touch) |
 | 10 | video-restore.bat | 비디오 도구 복원 |
 | 11 | media-enhance.bat | 미디어 의존성 |
-| 12 | kit-sync.bat | sync-plugins.sh 실행 |
-| 13 | init-state-db.bat | SQLite 통합 상태 DB 초기화 |
+| 12 | kit-sync.bat | sync-plugins.sh 실행 · 종료 코드 0 성공/1 실패/2 필수 누락(bash·sync 스크립트 없음) · 출력 파일이 안 생기면 실패 · 전역 큐·설정 만들지 않음 (경로 정본 `orch_names.global_queue_root`) (2026-12-18 R375 7fae0f83 A) |
+| 13 | init-state-db.bat | SQLite 통합 상태 DB 초기화 · 종료 코드 0 성공/1 실패/2 필수 누락 · 블록 안 echo 괄호 rc 255 결함·`if errorlevel 0` 항상 참 결함 수정 (2026-12-18 R375 7fae0f83 A) |
 | 14 | mcp-figma.bat | ClaudeTalkToFigma MCP 등록 |
 | 15 | auto-dev.bat | 24/7 자동 개발 에이전트 (Task Scheduler 4h + auto-dev flag) · `~/.claude/NO-SCHTASKS` 있으면 즉시 skip |
 | 16 | mcp-headroom-claude-mem.bat | Headroom 프롬프트 압축 프록시 + claude-mem 자동 관측 통합 |
 | 17 | community-standards.bat | 커뮤니티 표준 kit 통합 |
 | 18 | daily-artifact-refresh.bat | (본체 기본 꺼짐 · 2026-12-10 · `ORCH_ARTIFACT_REFRESH=1` 일 때만 문서를 바꿈) Task Scheduler `Orca_DailyArtifactRefresh` 매일 04:00 · OVERDUE 산출물 (강의 docx·pptx·md·README) 자동 refresh · `~/.claude/NO-SCHTASKS` honor (2026-09-16 신설) |
 | 19 | webtech-sync.bat | Task Scheduler Orca_WebTechSync 일요일 05:00 · Java/.NET/Python/Node LTS 등 최신 버전 자동 fetch · WebSearch 능동 반영 (2026-10-13 신설) |
-| 19 | orca-10min-loop.bat | Task Scheduler `Orca_10MinLoop` 10분 주기 메모리 조회·회복·확보 (RAM 임계·claude 프로세스 수·orca.db VACUUM·cleanup 재발동) · `~/.claude/NO-SCHTASKS` honor (2026-10-12 신설) |
+| 19 | orca-10min-loop.bat | Task Scheduler `Orca_10MinLoop` 10분 주기 메모리 조회·회복·확보 (RAM 임계·claude 프로세스 수·orca.db VACUUM·cleanup 재발동) · `~/.claude/NO-SCHTASKS` honor (2026-10-12 신설) · 같은 이름이어도 옛 실행 경로면 재등록 · 등록 뒤 재조회·후처리 rc 확인 · wrapper·vbs 없음 = 2 (2026-12-18 R375 7fae0f83 A) |
 | 20 | defender-test-exclusion.bat | (2026-12-14 R824) 회귀 시험 경로만 Windows Defender 실시간 검사 제외 · 경로 정본 = `gate-isolated.py --scan-paths` (게이트 격리 폴더 · pytest 임시만 · 저장소 전체·TEMP 전체 거부 — R375 리뷰 bd1da889) · 사용자 별도 승인 표식 `%USERPROFILE%\.claude\DEFENDER-TEST-EXCLUSION-APPROVED` 없으면 UAC 없이 건너뜀 · 승인 기록에 경로를 한 줄씩 적어야 하고 ps1 직접 호출도 승인 기록 없으면 거부·기록에 없는 경로는 전체 거부(재승인) · 이미 있던 사용자 예외는 지우지 않고 스크립트가 새로 추가한 경로(ADDNEW)만 원복 · Claude 실행은 approval-gate(/approve) (R375 리뷰 e9b87861) · Defender 가 주 백신이 아니거나 이미 같은 경로면 UAC 없이 건너뜀 · 넓은 경로(드라이브·사용자 폴더 전체 등) 거부 · `NO-DEFENDER-EXCLUSION` 있으면 skip · 원복 `defender-test-exclusion.ps1 -Action Remove` · 설치 순서 미연결(효과 실측 후 연결) |
 | (공통) | _task-run-hidden.ps1 | (2026-12-15 R375 996f) 예약 작업 등록 뒤 호출 — 작업 동작을 공통 `.claude/scripts/run-hidden.vbs`(숨김 실행·종료 코드 전달)로 감쌈 · 15·18·19(2)·register-official-features 가 사용 · 주기·계정·권한 유지 · 중복 감싸기 X · `-Revert` 롤백 · `~/.claude/NO-SCHTASKS` 면 변경 없음 |
 | (공통) | 예약 작업 등록 | (2026-12-17 R375 5b3bc151) 15·18·19-webtech·external-watchdog-register 는 새 등록이 성공하기 전에 기존 예약 작업을 지우지 않음 — 등록 실패 시 기존 작업 보존 · 15 의 문법 오류(설치가 중간에 끊기던 것) 수정 |
 | (공통) | 설치 결과 안내 | (2026-12-17 R375 a3137f0e) 06·09 는 설치 명령이 실패하면 성공으로 알리지 않음 · 17·09 는 npm 설치본(claude.cmd)에서도 뒤 항목까지 실행(`call`) · 15 의 등록 후처리(배터리·숨김)는 등록 성공 때만 · 시험 test_high_risk_points_20261217.py (가짜 명령) |
 | (공통) | bash 찾기 | (2026-12-18 R375 a3137f0e) 12(kit sync)와 매일 09시 공식 기능 점검은 PATH 에 bash 가 없으면 Git 설치 폴더에서 찾음 — 예약 실행 환경에는 Git\cmd 만 있어 매일 실패하던 것 · 시험 test_bash_lookup_without_path_20261218.py · PATH 에서 찾을 때 System32·WindowsApps 의 WSL 안내용 bash.exe 는 제외 |
+
+setup.bat 은 단계별 종료 코드를 로그·요약에 남기고 실패 수를 종료 코드로 돌려준다(종전 항상 0). 한글이 든 모듈은 첫머리 `chcp 65001 >nul` (2026-12-18 R375 7fae0f83 A).
 
 ## 7. 설치 후 4주차로 가는 길
 

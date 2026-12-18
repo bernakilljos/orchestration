@@ -31,8 +31,8 @@ if not exist "%SRC%" (
   exit /b 1
 )
 
-set "ORCA_ROOT=%USERPROFILE%\.claude\orca"
-if not exist "%ORCA_ROOT%\tasks" mkdir "%ORCA_ROOT%\tasks" >nul 2>&1
+set "ORCH_QUEUE_ROOT=%USERPROFILE%\.claude\orca"
+if not exist "%ORCH_QUEUE_ROOT%\tasks" mkdir "%ORCH_QUEUE_ROOT%\tasks" >nul 2>&1
 
 rem --- Resolve absolute paths ---
 for %%F in ("%SRC%") do set "SRC_ABS=%%~fF"
@@ -46,7 +46,7 @@ rem --- Build unique task id: YYYYMMDD-HHMMSS-<project>-<rand> ---
 for /f %%T in ('powershell -NoProfile -Command "Get-Date -Format yyyyMMdd-HHmmss"') do set "TS=%%T"
 for /f %%R in ('powershell -NoProfile -Command "'{0:x4}' -f (Get-Random -Max 65535)"') do set "RNDHEX=%%R"
 set "TASK_ID=%TS%-%PROJECT_ID%-%RNDHEX%"
-set "GLOBAL_TASK=%ORCA_ROOT%\tasks\task-%TASK_ID%.md"
+set "GLOBAL_TASK=%ORCH_QUEUE_ROOT%\tasks\task-%TASK_ID%.md"
 
 rem --- Compose frontmatter + original body ---
 powershell -NoProfile -Command ^

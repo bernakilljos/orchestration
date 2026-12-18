@@ -217,7 +217,7 @@ for %%F in ("%PICKED_TASK%") do (
     copy /Y "%%F" "%PROJECT_ROOT%\.claude\tasks\done\%%~nxF" >nul 2>&1
     echo [Worker-%CHILD_ID%] DONE: %%~nxF
   ) else (
-    echo [Worker-%CHILD_ID%] FAILED: %%~nxF (exit=%CLAUDE_EXIT%, verify=!VERIFY_PASS!)
+    echo [Worker-%CHILD_ID%] FAILED: %%~nxF (exit=%CLAUDE_EXIT%, verify=!VERIFY_PASS!^)
   )
   del "%PROJECT_ROOT%\.claude\tasks\locks\%%~nF.lock" 2>nul
 )

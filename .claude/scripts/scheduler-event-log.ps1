@@ -22,4 +22,4 @@ $events = Get-WinEvent -FilterHashtable @{
     "{0} ID={1} Properties0={2}" -f $_.TimeCreated.ToString('HH:mm:ss'), $_.Id, $_.Properties[0].Value
   }
 if ($events) { $events | ForEach-Object { Write-Host $_ } }
-else { Write-Host 'NO_ORCA_EVENTS' }
+else { Write-Host 'NO_ORCH_EVENTS' }

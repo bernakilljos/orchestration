@@ -4,7 +4,7 @@ broker-setup.ps1 — Agent/Broker 계정 분리 구성을 다른 PC·프로젝�
 정본 구성 (DESKTOP 1대 실측 §69 을 그대로 옮김 · 하드 경로 없음):
   %ProgramData%\orca-broker      보호 ACL: SYSTEM F · Administrators F · <Broker> M · <Operator> RX
      python\  표준 라이브러리 사본 (컴퓨터 전체 Python 설치 불필요 §67)
-     scripts\ approval-gate.py · lib\broker.py · lib\repair_sandbox.py · lib\state_db.py (kit 사본)
+     scripts\ approval-gate.py · lib\broker.py · lib\repair_sandbox.py · lib\state_db.py · lib\orch_names.py (kit 사본)
      code-hashes.txt · broker-config.json (원격 주소만 · 인증정보 없음)
      .claude\state · archive  ← 운영 데이터: 전파·삭제 대상 아님 (Uninstall 도 기본 보존)
   %ProgramData%\orca-broker-io   보호 ACL: 위와 같음
@@ -50,7 +50,7 @@ $Io = Join-Path $env:ProgramData 'orca-broker-io'
 $Inbox = Join-Path $Io 'inbox'
 $Outbox = Join-Path $Io 'outbox'
 $Stage = Join-Path $Io 'stage'
-$CodeFiles = @('approval-gate.py', 'lib\broker.py', 'lib\repair_sandbox.py', 'lib\state_db.py')
+$CodeFiles = @('approval-gate.py', 'lib\broker.py', 'lib\repair_sandbox.py', 'lib\state_db.py', 'lib\orch_names.py')
 $SidSystem = 'S-1-5-18'
 $SidAdmins = 'S-1-5-32-544'
 $SidUsers = 'S-1-5-32-545'

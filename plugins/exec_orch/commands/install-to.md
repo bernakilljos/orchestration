@@ -17,66 +17,53 @@ allowed-tools: Bash(cp:*), Bash(mkdir:*), Bash(python:*), Bash(bash:*), Read, Wr
 /install-to /home/user/myproject
 ```
 
-## 동작
+## 동작 (2026-12-18 · 정본 = `.claude/scripts/merge-to-target.py`)
 1. `<target_path>` 존재 확인 (없으면 생성)
-2. plugins/ 전체 복사
-3. .claude/ 인프라 복사 (hooks, scripts, rules, state, settings.json)
-4. .claude-plugin/ 복사
-5. CLAUDE.md + guide.txt 복사
-6. .env.example → .env 자동 생성 (없으면)
-7. sync-plugins.sh 실행 (plugins/ → .claude/commands,skills,agents)
-8. init-state-db.py 실행 (orca.db 초기화)
-9. orca-enabled + auto-dev-enabled 플래그 생성
-10. 검증 (파일 카운트 확인)
+2. 미리보기: `merge-to-target.py <target>` — 추가·교체·보존 판정을 먼저 본다
+3. 적용: `merge-to-target.py <target> --apply` — kit 인프라(plugins·rules·hooks·scripts·commands·skills·agents·config)를 **병합**
+   - 같은 내용 = 건너뜀 · 옛 kit 사본 = 교체(백업) · 대상에서 고친 파일 = 보존
+   - `settings.json` 은 덮지 않고 병합 (hook 합집합 · 없는 키만 추가 · statusLine 은 정본 wrapper 로)
+4. `.env.example → .env` (없을 때만)
+5. `init-state-db.py` 실행 — 종료 코드가 0 이 아니면 **실패로 보고** (stderr 숨기지 않음)
+6. 검증: 각 단계 종료 코드 + 대상에서 `sync-plugins.sh --check` (개수 세기로 판정하지 않는다)
 
 ## 규칙
-- 기존 .claude/ 있으면 .claude.bak-YYYYMMDD_HHMMSS 백업
-- 하드코딩 경로 금지 (동적 검색)
-- setup.bat 의 Module 01~15 핵심 로직을 bash 로 재현
-- Windows + Linux/Mac 둘 다 동작
+- **대상 고유 자산을 kit 것으로 덮지 않는다**: `.claude/state/`(DB·큐·원장) · `.claude/context-cache/` · `settings.json` · `CLAUDE.md`(대상에서 고친 경우) · `.env`
+  - 종전 스크립트는 kit 의 `state/`·`context-cache/` 를 통째 복사하고 `settings.json` 을 덮었다 → 대상 DB·세션 기록·권한 설정이 kit 것으로 바뀜
+- **워커 자동 시작 플래그(`orca-enabled`)를 만들지 않는다** — 새 설치 기본은 꺼짐 (12-11 결정 · 필요하면 `/orcauto-start`)
+- 실패를 숨기지 않는다: `2>/dev/null` 로 오류를 버리지 않고, 한 단계라도 0 이 아니면 «설치 실패(단계·코드)» 로 보고
+- 하드코딩 경로 금지 (동적 검색) · Windows + Linux/Mac 둘 다 동작
+- 백업은 `merge-to-target.py` 가 교체되는 파일만 `<target>/.claude/backups/kit-merge-<ts>/` 에 남긴다
 
 ## 실행 스크립트 (Claude가 직접 실행)
 ```bash
+set -u
 TARGET="$1"
 SOURCE="$(pwd)"  # orchestration_v1
+FAIL=""
+step() { local name="$1"; shift; "$@"; local rc=$?; [ "$rc" -eq 0 ] || FAIL="$FAIL $name(rc=$rc)"; return $rc; }
 
-# 백업
-[ -d "$TARGET/.claude" ] && cp -r "$TARGET/.claude" "$TARGET/.claude.bak-$(date +%Y%m%d_%H%M%S)"
+mkdir -p "$TARGET" || { echo "설치 실패: 대상 폴더를 만들 수 없음 — $TARGET"; exit 2; }
 
-# 복사
-cp -r "$SOURCE/plugins" "$TARGET/"
-for d in hooks scripts rules state context-cache; do
-  mkdir -p "$TARGET/.claude/$d"
-  cp -r "$SOURCE/.claude/$d/"* "$TARGET/.claude/$d/" 2>/dev/null
-done
-cp "$SOURCE/.claude/settings.json" "$TARGET/.claude/"
-cp -r "$SOURCE/.claude-plugin" "$TARGET/"
-cp "$SOURCE/CLAUDE.md" "$SOURCE/guide.txt" "$TARGET/"
+# 1) 미리보기 → 2) 적용 (병합 · 대상 고유 파일 보존)
+step preview python -X utf8 "$SOURCE/.claude/scripts/merge-to-target.py" "$TARGET" \
+  && step apply python -X utf8 "$SOURCE/.claude/scripts/merge-to-target.py" "$TARGET" --apply
 
-# .env
-[ ! -f "$TARGET/.env" ] && [ -f "$SOURCE/.env.example" ] && cp "$SOURCE/.env.example" "$TARGET/.env"
+# 3) .env (없을 때만)
+if [ ! -f "$TARGET/.env" ] && [ -f "$SOURCE/.env.example" ]; then step env cp "$SOURCE/.env.example" "$TARGET/.env"; fi
 
-# sync + init
-cd "$TARGET" && bash .claude/scripts/sync-plugins.sh
-python .claude/scripts/init-state-db.py 2>/dev/null
+# 4) 대상 DB 초기화 (대상 자신의 DB · kit DB 복사 아님) — 적용이 성공했을 때만
+if [ -z "$FAIL" ]; then
+  ( cd "$TARGET" && python -X utf8 .claude/scripts/init-state-db.py ); rc=$?
+  [ "$rc" -eq 0 ] || FAIL="$FAIL init-state-db(rc=$rc)"
+fi
 
-# user-style-profile 복사 (사용자 스타일 자동 주입용 · 2026-10-02 신설)
-mkdir -p "$TARGET/.claude/state"
-[ -f "$SOURCE/setup/templates/user_style_profile.md" ] && \
-  cp "$SOURCE/setup/templates/user_style_profile.md" "$TARGET/.claude/state/user_style_profile.md" 2>/dev/null
+# 5) 검증 (종료 코드 기준)
+if [ -z "$FAIL" ]; then
+  ( cd "$TARGET" && bash .claude/scripts/sync-plugins.sh --check ); rc=$?
+  [ "$rc" -eq 0 ] || FAIL="$FAIL sync-check(rc=$rc)"
+fi
 
-# 플래그
-echo "enabled" > "$TARGET/.claude/orca-enabled"
-echo "enabled" > "$TARGET/.claude/auto-dev-enabled"
-
-# git hook 설치 (guide.txt 누락 방지)
-bash "$TARGET/.claude/scripts/install-git-hooks.sh" 2>/dev/null
-
-# 검증
-echo "=== Install 검증 ==="
-echo "plugins: $(ls "$TARGET/plugins/" | wc -l)"
-echo "commands: $(ls "$TARGET/.claude/commands/" 2>/dev/null | wc -l)"
-echo "skills: $(ls "$TARGET/.claude/skills/" 2>/dev/null | wc -l)"
-echo "hooks: $(ls "$TARGET/.claude/hooks/" 2>/dev/null | wc -l)"
-echo "scripts: $(ls "$TARGET/.claude/scripts/" 2>/dev/null | wc -l)"
+if [ -n "$FAIL" ]; then echo "=== 설치 실패:$FAIL ==="; exit 1; fi
+echo "=== 설치 완료 (검증 통과) — 워커 자동 시작은 꺼짐 · 필요하면 /orcauto-start ==="
 ```

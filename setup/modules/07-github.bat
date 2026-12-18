@@ -1,4 +1,5 @@
 @echo off
+chcp 65001 >nul
 rem =====================================================
 rem Module 07: Git 초기화 + GitHub 저장소 생성
 rem Usage: 07-github.bat [TARGET]

@@ -1,4 +1,5 @@
 @echo off
+chcp 65001 >nul
 REM setup/modules/19-webtech-sync.bat
 REM WebTech Sync 자동화 Task Scheduler 등록
 REM 목적: 주 1회(일요일 05:00) 최신 기술 버전 자동 fetch

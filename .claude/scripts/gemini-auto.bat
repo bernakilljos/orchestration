@@ -209,16 +209,27 @@ echo [Verifier-%CHILD_ID%] Research task: %PICKED_RESEARCH%
 
 rem --- P1-1 상태머신 (2026-10-26): pending -> locked ---
 for %%F in ("%PICKED_RESEARCH%") do set "TASK_ID=%%~nF"
-python "%PROJECT_ROOT%\.claude\scripts\lib\task_state.py" update "%TASK_ID%" locked "gemini-%CHILD_ID%" >nul 2>&1
+rem --- 18b6beed(dec173d3): claim 토큰을 받아 완료·실패에 넘김 (fencing) · 다른 워커가 소유(rc 3)면 실행 안 함 ---
+set "CLAIM_TOKEN="
+python "%PROJECT_ROOT%\.claude\scripts\lib\task_state.py" update "%TASK_ID%" locked "gemini-%CHILD_ID%" > "%TEMP%\orca-claim-gemini-%CHILD_ID%.txt" 2>nul
+set "CLAIM_RC=!errorlevel!"
+if exist "%TEMP%\orca-claim-gemini-%CHILD_ID%.txt" set /p CLAIM_TOKEN=<"%TEMP%\orca-claim-gemini-%CHILD_ID%.txt"
+del "%TEMP%\orca-claim-gemini-%CHILD_ID%.txt" 2>nul
+if "!CLAIM_RC!"=="3" (
+  echo [Verifier-%CHILD_ID%] [CLAIM LOST] 다른 워커가 이 작업을 소유 - 실행하지 않음
+  popd
+  timeout /t 10 /nobreak >nul
+  goto LOOP
+)
 
 call "%SELF_DIR%gemini-a.bat" --research "%PICKED_RESEARCH%"
 set "GEMINI_EXIT=!errorlevel!"
 
 rem --- P1-1 상태머신: locked -> completed/failed (gemini-a exit code 기반) ---
 if !GEMINI_EXIT! EQU 0 (
-  python "%PROJECT_ROOT%\.claude\scripts\lib\task_state.py" update "%TASK_ID%" completed "gemini-%CHILD_ID%" >nul 2>&1
+  python "%PROJECT_ROOT%\.claude\scripts\lib\task_state.py" update "%TASK_ID%" completed "gemini-%CHILD_ID%" !CLAIM_TOKEN! >nul 2>&1
 ) else (
-  python "%PROJECT_ROOT%\.claude\scripts\lib\task_state.py" update "%TASK_ID%" failed "gemini-%CHILD_ID%" >nul 2>&1
+  python "%PROJECT_ROOT%\.claude\scripts\lib\task_state.py" update "%TASK_ID%" failed "gemini-%CHILD_ID%" !CLAIM_TOKEN! >nul 2>&1
 )
 
 rem 완료된 태스크 done 폴더로 이동
@@ -251,7 +262,7 @@ rem --- No report: fall back to general verify ---
 rem --- Idle timeout: 1시간 대기 시 자동 종료 ---
 set /a IDLE_COUNT+=1
 if !IDLE_COUNT! GEQ 60 (
-  echo [Verifier-%CHILD_ID%] Idle timeout (1h). Exiting.
+  echo [Verifier-%CHILD_ID%] Idle timeout (1h^). Exiting.
   popd
   goto END
 )

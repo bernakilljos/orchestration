@@ -114,8 +114,9 @@ def run_dag(tasks: List[Dict[str, Any]], cwd: str, max_parallel: Optional[int] =
     cap_parallel = max_parallel
     _bad: List[str] = []   # R375 2차 검토: 대기 값 NaN·음수·무한 = 기본값 (공통 _num 재사용) · 대기 마감은 monotonic (시계 변경 무관)
     mem_wait = _sbp._num(_sbp._policy().get("dag_mem_wait_sec", 60), 60, 0, 3600, _bad, "dag_mem_wait_sec")
-    if os.environ.get("ORCA_DAG_MEM_WAIT_SEC") is not None:      # 환경 값이 잘못되면 정책값 유지
-        mem_wait = _sbp._num(os.environ["ORCA_DAG_MEM_WAIT_SEC"], mem_wait, 0, 3600, _bad, "ORCA_DAG_MEM_WAIT_SEC")
+    _dag_wait_env = _sbp._names.env_get("ORCH_DAG_MEM_WAIT_SEC")   # ORCH_ 우선 · 레거시 alias 는 orch_names 한 곳
+    if _dag_wait_env is not None:      # 환경 값이 잘못되면 정책값 유지
+        mem_wait = _sbp._num(_dag_wait_env, mem_wait, 0, 3600, _bad, "ORCH_DAG_MEM_WAIT_SEC")
     mem_log: List[Dict[str, Any]] = []
     held: Dict[str, Any] = {}   # tid → 예약 id (프로세스 간 공통 장부 · 작업 끝·실패·예외에 해제)
 

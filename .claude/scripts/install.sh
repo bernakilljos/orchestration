@@ -45,15 +45,14 @@ echo ""
 # ------------------------------------------
 # 2. 전역 orca 큐 디렉토리
 # ------------------------------------------
-echo "[2/5] 전역 orca 큐 생성..."
-mkdir -p ~/.claude/orca/tasks ~/.claude/orca/done ~/.claude/orca/locks ~/.claude/orca/logs
-[ -f ~/.claude/orca/workers-config.json ] || cat > ~/.claude/orca/workers-config.json <<'EOF'
-{
-  "max_workers": { "codex": 4, "gemini": 2, "claude": 2 },
-  "heartbeat_interval_sec": 30
-}
-EOF
-echo "   ✓ ~/.claude/orca/ 준비 완료"
+echo "[2/5] 전역 큐..."
+# 2026-12-18 (R375 7fae0f83 A): 설치가 전역 ~/.claude/orca 큐·설정을 새로 만들지 않는다 (있으면 그대로 둠).
+#   큐가 필요한 명령(orca-dispatch)이 첫 사용 때 만들고, 전역 워커는 설정 파일이 없으면 기본값으로 돈다.
+if [ -d ~/.claude/orca/tasks ]; then
+  echo "   = 기존 전역 큐 유지"
+else
+  echo "   - 전역 큐 없음 (만들지 않음 · 첫 사용 때 생성)"
+fi
 echo ""
 
 # ------------------------------------------

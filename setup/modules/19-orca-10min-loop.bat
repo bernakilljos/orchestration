@@ -1,51 +1,97 @@
 @echo off
+chcp 65001 >nul
 REM ============================================================================
 REM Module 19: Orca 10-Min Loop Scheduler
 REM 목적: Task Scheduler 자동 등록 (idempotent)
+REM 종료 코드 (2026-12-18 R375 7fae0f83 A):
+REM   0 = 등록됨·이미 최신 · 또는 의도적 건너뜀 [SKIP] (NO-SCHTASKS)
+REM   1 = 실패 (등록 실패 · 등록 뒤 조회 안 됨 · 숨김 실행 후처리 실패)
+REM   2 = 필수 누락 (wrapper · run-hidden.vbs 없음)
+REM 종전: 같은 이름의 작업이 있으면 실행 명령이 옛 경로여도 건너뛰고 exit 0 · 후처리 결과를 보지 않았다.
 REM ============================================================================
 
 setlocal enabledelayedexpansion
+set "TASK=Orca_10MinLoop"
 
 REM --- NO-SCHTASKS killswitch 존중 ---
 if exist "%USERPROFILE%\.claude\NO-SCHTASKS" (
-  echo [INFO] NO-SCHTASKS detected. Skipping scheduler registration.
+  echo [SKIP] NO-SCHTASKS detected. Scheduler registration skipped.
   exit /b 0
 )
 
 REM --- wrapper 절대 경로 계산 ---
 REM 이 배치 파일 위치에서 ..\..\로 프로젝트 루트
-for /f "delims=" %%i in ('cd /d "%~dp0..\..\" ^& cd') do set PROJECT_ROOT=%%i
+for /f "delims=" %%i in ('cd /d "%~dp0..\..\" ^& cd') do set "PROJECT_ROOT=%%i"
 
-set WRAPPER_PATH=!PROJECT_ROOT!\.claude\scripts\orca-10min-loop.bat
+set "WRAPPER_PATH=!PROJECT_ROOT!\.claude\scripts\orca-10min-loop.bat"
+set "VBS_PATH=!PROJECT_ROOT!\.claude\scripts\run-hidden.vbs"
 
 if not exist "!WRAPPER_PATH!" (
-  echo [ERROR] Wrapper not found: !WRAPPER_PATH!
-  exit /b 1
+  echo [MISSING] Wrapper not found: !WRAPPER_PATH!
+  exit /b 2
+)
+if not exist "!VBS_PATH!" (
+  echo [MISSING] Hidden launcher not found: !VBS_PATH!
+  exit /b 2
 )
 
-REM --- 기존 작업 존재 확인 ---
-schtasks /query /tn "Orca_10MinLoop" >nul 2>&1
-if !errorlevel! equ 0 (
-  echo [INFO] Task "Orca_10MinLoop" already exists. Skipping.
-  powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0_task-run-hidden.ps1" -TaskName "Orca_10MinLoop" -Vbs "!PROJECT_ROOT!\.claude\scripts\run-hidden.vbs"
-  exit /b 0
+REM --- 기존 작업: 실행 명령이 지금 wrapper 를 가리킬 때만 그대로 둔다 (옛 경로면 다시 등록) ---
+set "NEED_CREATE=1"
+schtasks /query /tn "%TASK%" >nul 2>&1
+if errorlevel 1 goto DO_CREATE
+call :TASK_HAS_WRAPPER
+if "!HAS_WRAPPER!"=="1" (
+  echo [INFO] Task "%TASK%" already points at the current wrapper.
+  set "NEED_CREATE=0"
+) else (
+  echo [INFO] Task "%TASK%" exists but runs a different command - re-registering.
 )
 
-REM --- Task Scheduler 등록 ---
-echo [INFO] Registering Orca_10MinLoop...
-schtasks /create /tn "Orca_10MinLoop" /tr "!WRAPPER_PATH!" /sc minute /mo 10 /f /rl highest >nul 2>&1
+:DO_CREATE
+if "!NEED_CREATE!"=="0" goto POST
+echo [INFO] Registering %TASK%...
+schtasks /create /tn "%TASK%" /tr "!WRAPPER_PATH!" /sc minute /mo 10 /f /rl highest >nul 2>&1
+if not errorlevel 1 goto CREATED
 REM 2026-10-12 — 관리자 아닌 PC 에선 /rl highest 가 "액세스 거부". 이 작업은 관리자 권한 불필요 → 일반 권한으로 재시도
+echo [INFO] highest denied - retry with normal privilege
+schtasks /create /tn "%TASK%" /tr "!WRAPPER_PATH!" /sc minute /mo 10 /f
 if errorlevel 1 (
-  echo [INFO] highest denied - retry with normal privilege
-  schtasks /create /tn "Orca_10MinLoop" /tr "!WRAPPER_PATH!" /sc minute /mo 10 /f
+  echo [ERROR] Failed to register %TASK% - existing task, if any, is unchanged
+  exit /b 1
 )
+:CREATED
+call "%~dp0_task-allow-battery.bat" "%TASK%"
 
-if errorlevel 1 (
-  echo [ERROR] Failed to register Orca_10MinLoop
+:POST
+REM --- 숨김 실행 후처리: 결과 확인 ---
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0_task-run-hidden.ps1" -TaskName "%TASK%" -Vbs "!VBS_PATH!"
+set "HID_RC=!errorlevel!"
+if not "!HID_RC!"=="0" (
+  echo [ERROR] hidden-run post step failed rc=!HID_RC! - task may open a console window
   exit /b 1
 )
 
-call "%~dp0_task-allow-battery.bat" "Orca_10MinLoop"
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0_task-run-hidden.ps1" -TaskName "Orca_10MinLoop" -Vbs "!PROJECT_ROOT!\.claude\scripts\run-hidden.vbs"
-echo [INFO] Task "Orca_10MinLoop" registered successfully (10-min interval)
+REM --- 등록 뒤 실제 상태 확인 ---
+call :TASK_HAS_WRAPPER
+if not "!HAS_WRAPPER!"=="1" (
+  echo [ERROR] %TASK% is not registered with the current wrapper after setup
+  exit /b 1
+)
+
+echo [INFO] Task "%TASK%" ready: 10-min interval, hidden
+exit /b 0
+
+REM --- 등록된 작업의 실행 명령에 지금 wrapper 경로가 들어 있는가 (HAS_WRAPPER=1/0) ---
+REM     findstr 는 UTF-8 콘솔에서 한글 경로를 못 찾는다 (12-18 실측) → 줄마다 cmd 문자열 치환으로 포함 여부를 본다.
+REM     항목 이름(Task To Run)은 Windows 언어마다 달라 이름으로 고르지 않고 모든 줄을 본다.
+:TASK_HAS_WRAPPER
+set "HAS_WRAPPER=0"
+set "QUERY_OUT=%TEMP%\orch-task-query-%RANDOM%%RANDOM%.txt"
+schtasks /query /tn "%TASK%" /fo LIST /v > "%QUERY_OUT%" 2>nul
+if not exist "%QUERY_OUT%" exit /b 0
+for /f "usebackq delims=" %%L in ("%QUERY_OUT%") do (
+  set "LINE=%%L"
+  if not "!LINE:%WRAPPER_PATH%=!"=="!LINE!" set "HAS_WRAPPER=1"
+)
+del "%QUERY_OUT%" >nul 2>&1
 exit /b 0

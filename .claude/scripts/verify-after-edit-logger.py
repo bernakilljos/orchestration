@@ -56,7 +56,7 @@ def normalize_path(file_path: str) -> str:
 
 def record_edit(file_path: str, db_path=None, timeout: float = None, budget: float = None) -> str:
     """성공한 Edit/Write 1건을 시간 제한 안에서 기록 (R375 5·6차 검토 · 훅 응답 경로용 단일 정본).
-    - state_db.bounded_insert: 전체 마감(budget · 기본 ORCA_HOOK_DB_TIMEOUT 검증값) 안에서 문장마다 남은 시간만 대기 · close 보장
+    - state_db.bounded_insert: 전체 마감(budget · 기본 ORCH_HOOK_DB_TIMEOUT 검증값) 안에서 문장마다 남은 시간만 대기 · close 보장
     - 잠금·시간 초과·디스크 오류 = 스풀에 보관하고 다음 성공 때 이어 씀 (조용히 버리지 않음) · timeout 인자는 호환용(미사용)
     - 시각은 UTC 'YYYY-MM-DD HH:MM:SS' 한 형식으로 쓰고 비교 (SQLite CURRENT_TIMESTAMP 와 같은 형식 · 예전: 로컬 ISO 와 비교)
     - 반복 수정 횟수만 센다 — 사용자 재질의는 이 정보로 판정하지 않는다 (requery_pattern 은 비워 둔다 · 예전: 무조건 suspected_requery)

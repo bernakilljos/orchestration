@@ -1,6 +1,6 @@
 """R375 12-05 사용자 합의 P0-4 — 기존 영속 스풀 재사용 FIFO + 논리적 단일 writer + ACK 계약 시험.
 
-운영 기본 예산(ORCA_HOOK_DB_TIMEOUT 미설정 = 0.5초)으로 동시 다중 프로세스·잠금 경합·커밋 직후 종료·독성 이벤트·
+운영 기본 예산(ORCH_HOOK_DB_TIMEOUT 미설정 = 0.5초)으로 동시 다중 프로세스·잠금 경합·커밋 직후 종료·독성 이벤트·
 디스크 일시 실패·느린 fsync·카운터 손실·기아를 확인하고 접수·보류·커밋·ACK·격리 수를 대조한다 (유실 0 · 중복 0 · 순서 위반 0).
 """
 import importlib.util
@@ -59,7 +59,7 @@ def _hold(db):
 
 
 def test_ordered_direct_commit_is_ack(tmp_path, monkeypatch):
-    monkeypatch.delenv("ORCA_HOOK_DB_TIMEOUT", raising=False)
+    monkeypatch.delenv("ORCH_HOOK_DB_TIMEOUT", raising=False)
     m, db = _m(), _db(tmp_path)
     assert m.bounded_insert(db, "t", _op(1, 1), setup=SETUP, stream="s1").startswith("ok")
     assert _rows(db) == [(1, 1)]
@@ -296,9 +296,9 @@ while not os.path.exists(stop):
 def test_multiprocess_fifo_exactly_once_operational_budget(tmp_path, monkeypatch):
     """운영 기본 예산(0.5초) · 6 프로세스 동시 접수 · 잠금 보유 프로세스가 무작위로 DB 를 막음 →
     유실 0 · 중복 0 · 프로세스 안 순서 0 위반 · 선후 관계(A 반환 뒤 B 시작) 순서 0 위반 · 접수=커밋 대조."""
-    monkeypatch.delenv("ORCA_HOOK_DB_TIMEOUT", raising=False)
+    monkeypatch.delenv("ORCH_HOOK_DB_TIMEOUT", raising=False)
     m, db = _m(), _db(tmp_path)
-    env = {k: v for k, v in os.environ.items() if k != "ORCA_HOOK_DB_TIMEOUT"}
+    env = {k: v for k, v in os.environ.items() if k != "ORCH_HOOK_DB_TIMEOUT"}
     stop = tmp_path / "stop"
     ready = tmp_path / "ready"
     holder = subprocess.Popen([sys.executable, "-c", HOLDER, str(db), str(stop), str(ready)], creationflags=NOWIN, env=env)
@@ -350,9 +350,9 @@ def test_multiprocess_fifo_exactly_once_operational_budget(tmp_path, monkeypatch
 
 def test_writer_killed_midway_prefix_no_dup_lock_released(tmp_path, monkeypatch):
     """writer 강제 종료 → 남은 기록 = 0..k 연속 앞부분 (빈칸·중복 0) · 커널 잠금 자동 해제로 다음 writer 진행."""
-    monkeypatch.delenv("ORCA_HOOK_DB_TIMEOUT", raising=False)
+    monkeypatch.delenv("ORCH_HOOK_DB_TIMEOUT", raising=False)
     m, db = _m(), _db(tmp_path)
-    env = {k: v for k, v in os.environ.items() if k != "ORCA_HOOK_DB_TIMEOUT"}
+    env = {k: v for k, v in os.environ.items() if k != "ORCH_HOOK_DB_TIMEOUT"}
     stop = tmp_path / "stop"
     holder = subprocess.Popen([sys.executable, "-c", HOLDER, str(db), str(stop)], creationflags=NOWIN, env=env)
     p = subprocess.Popen([sys.executable, "-c", WRITER, str(LIB), str(db), "0", "400", str(tmp_path / "w0.json")],

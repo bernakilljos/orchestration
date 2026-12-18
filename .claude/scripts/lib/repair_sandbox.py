@@ -28,6 +28,17 @@ from pathlib import Path
 from datetime import datetime
 from typing import Optional
 
+if str(Path(__file__).resolve().parent) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+try:
+    import orch_names as _names  # noqa: E402  정본 이름 맵·레거시 alias (단일 출처)
+except ImportError:   # lib 부분 복사본(orch_names 누락) — 훅·Broker 가 통째로 멈추지 않게 최소 대체 읽기 (alias 제거 묶음 F 에서 함께 삭제)
+    class _names:  # noqa: N801
+        @staticmethod
+        def env_get(name, default=None):
+            suf = name[5:] if name.startswith("ORCH_") else name
+            return os.environ.get("ORCH_" + suf, os.environ.get("ORCA_" + suf, default))
+
 ROOT = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path(__file__).resolve().parents[3])
 # 2026-10-30 Phase 10-R1: 테스트/운영 Sandbox Root 분리.
 #   운영 = ROOT/.repair-sandbox (state: .claude/state/repair-sandboxes.json)
@@ -794,20 +805,20 @@ def admission_thresholds(pol: Optional[dict] = None) -> dict:
     bad: list = []
 
     def g(env, key, d, lo, hi):
-        return _num(os.environ.get(env, pol.get(key, d)), d, lo, hi, bad, key)
+        return _num(_names.env_get(env, pol.get(key, d)), d, lo, hi, bad, key)
 
-    t = {"constrained_pct": g("ORCA_MEM_CONSTRAINED_PERCENT", "mem_constrained_percent", 80, 1, 100),
-         "block_pct": g("ORCA_MAX_COMMIT_PERCENT", "max_commit_percent", 90, 1, 100),
-         "resume_pct": g("ORCA_MEM_RESUME_PERCENT", "mem_resume_percent", 75, 0, 100),
-         "min_free_gb": g("ORCA_MIN_COMMIT_FREE_GB", "min_commit_free_gb", 2, 0, 1024),
-         "min_phys_free_gb": g("ORCA_MIN_PHYS_FREE_GB", "min_phys_free_gb", 1, 0, 1024),
-         "task_est_gb": g("ORCA_TASK_EST_GB", "agent_est_gb", 1.0, 0, 64),
-         "margin": g("ORCA_ESTIMATE_MARGIN", "estimate_margin", 1.2, 1, 10),
-         "max_parallel": int(g("ORCA_AGENT_MAX_PARALLEL", "agent_max_parallel", 3, 1, 64)),
-         "constrained_parallel": int(g("ORCA_MEM_CONSTRAINED_PARALLEL", "mem_constrained_parallel", 1, 1, 64)),
-         "state_ttl_sec": g("ORCA_MEM_STATE_TTL_SEC", "mem_state_ttl_sec", 3600, 1, 86400),
+    t = {"constrained_pct": g("ORCH_MEM_CONSTRAINED_PERCENT", "mem_constrained_percent", 80, 1, 100),
+         "block_pct": g("ORCH_MAX_COMMIT_PERCENT", "max_commit_percent", 90, 1, 100),
+         "resume_pct": g("ORCH_MEM_RESUME_PERCENT", "mem_resume_percent", 75, 0, 100),
+         "min_free_gb": g("ORCH_MIN_COMMIT_FREE_GB", "min_commit_free_gb", 2, 0, 1024),
+         "min_phys_free_gb": g("ORCH_MIN_PHYS_FREE_GB", "min_phys_free_gb", 1, 0, 1024),
+         "task_est_gb": g("ORCH_TASK_EST_GB", "agent_est_gb", 1.0, 0, 64),
+         "margin": g("ORCH_ESTIMATE_MARGIN", "estimate_margin", 1.2, 1, 10),
+         "max_parallel": int(g("ORCH_AGENT_MAX_PARALLEL", "agent_max_parallel", 3, 1, 64)),
+         "constrained_parallel": int(g("ORCH_MEM_CONSTRAINED_PARALLEL", "mem_constrained_parallel", 1, 1, 64)),
+         "state_ttl_sec": g("ORCH_MEM_STATE_TTL_SEC", "mem_state_ttl_sec", 3600, 1, 86400),
          # R375 사용자 합의 8: 완화(더 느슨한 단계로) 전환은 최소 유지 시간이 지나야 — 경계에서 단일↔다중이 진동하지 않게 (강화는 즉시)
-         "min_hold_sec": g("ORCA_MEM_MIN_HOLD_SEC", "mem_min_hold_sec", 60, 0, 3600)}
+         "min_hold_sec": g("ORCH_MEM_MIN_HOLD_SEC", "mem_min_hold_sec", 60, 0, 3600)}
     t["block_pct"] = max(t["block_pct"], t["constrained_pct"])        # 상한 < 진입선 = 설정 실수 → 진입선으로
     t["resume_pct"] = min(t["resume_pct"], t["constrained_pct"])      # 재개선 > 진입선 = 진동 → 진입선으로
     t["gap"] = t["constrained_pct"] - t["resume_pct"]
@@ -909,8 +920,8 @@ def memory_admission(cm: Optional[dict] = None, pol: Optional[dict] = None, prio
 
 def _admission_state_path() -> Optional[Path]:
     """히스테리시스 기록 위치 — 운영/시험 경계 분리: 시험 root 면 그 안 · pytest 실행 중이면 기록 안 함
-    (시험끼리·운영 state 와 직전 단계를 공유하지 않게 · 기록 시험은 ORCA_MEM_ADMISSION_STATE 로 명시)."""
-    env = os.environ.get("ORCA_MEM_ADMISSION_STATE", "").strip()
+    (시험끼리·운영 state 와 직전 단계를 공유하지 않게 · 기록 시험은 ORCH_MEM_ADMISSION_STATE 로 명시)."""
+    env = _names.env_get("ORCH_MEM_ADMISSION_STATE", "").strip()
     if env:
         return Path(env)
     if os.environ.get("PYTEST_CURRENT_TEST"):
@@ -1013,7 +1024,7 @@ def admission_now(cm: Optional[dict] = None, pol: Optional[dict] = None, est_gb:
 
 def _mem_reservation_path() -> Optional[Path]:
     """R375 2차 검토 P0: 호스트 공통 메모리 예약 장부 — 운영/시험 경계는 히스테리시스 기록과 같다."""
-    env = os.environ.get("ORCA_MEM_RESERVATIONS", "").strip()
+    env = _names.env_get("ORCH_MEM_RESERVATIONS", "").strip()
     if env:
         return Path(env)
     if os.environ.get("PYTEST_CURRENT_TEST"):
@@ -1241,7 +1252,7 @@ def reserve_memory(n_wanted: int, owner: str, est_gb: Optional[float] = None, es
     선택 작업: 장부 잠금 실패·손상/접근 실패·쓰기 실패·스키마 이상 항목 존재 = 0 (예약 없는 시작 X).
     필수 복구(essential): 정상 장부에서도 공통 OS 잠금 슬롯(mem_essential_parallel)으로 프로세스 간 상한 · 장부를 못 쓰면 unbooked 표시.
     unknown(측정 불완전)은 전역 상한(constrained_parallel)에서 살아 있는 다른 예약 수를 뺀다.
-    시험 전용 무장부 경로(pytest 중 ORCA_MEM_RESERVATIONS 미지정)는 book='disabled_test' 로 구분."""
+    시험 전용 무장부 경로(pytest 중 ORCH_MEM_RESERVATIONS 미지정)는 book='disabled_test' 로 구분."""
     pol = _policy() if pol is None else pol
     t = admission_thresholds(pol)
     path = _mem_reservation_path()
@@ -1252,7 +1263,7 @@ def reserve_memory(n_wanted: int, owner: str, est_gb: Optional[float] = None, es
         adm.update(granted=[], reserved=False, reserved_gb_others=0.0, book="disabled_test")
         adm["max_parallel"] = min(adm["max_parallel"], n_wanted)
         return adm
-    ttl = _num(os.environ.get("ORCA_MEM_RESERVATION_TTL_SEC", pol.get("mem_reservation_ttl_sec", 1800)),
+    ttl = _num(_names.env_get("ORCH_MEM_RESERVATION_TTL_SEC", pol.get("mem_reservation_ttl_sec", 1800)),
                1800, 30, 86400, t["invalid"], "mem_reservation_ttl_sec")
     ess_cap = int(_num(pol.get("mem_essential_parallel", 1), 1, 0, 8, t["invalid"], "mem_essential_parallel"))
     with _MemBook(path) as mb:

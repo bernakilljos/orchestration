@@ -48,8 +48,8 @@ def _ad(tmp_path, monkeypatch, db_ok=True):
     db = tmp_path / "orca.db"
     _mkdb(db)
     monkeypatch.setattr(ad, "TASKS_DIR", tmp_path / "tasks")
-    monkeypatch.setattr(ad, "GLOBAL_ORCA", tmp_path / "orca")
-    monkeypatch.setattr(ad, "ORCA_DB", db)
+    monkeypatch.setattr(ad, "GLOBAL_QUEUE", tmp_path / "orca")
+    monkeypatch.setattr(ad, "STATE_DB", db)
     monkeypatch.setattr(ad, "classify", lambda m: {"ai": "codex", "task_type": "impl", "reason": "t"})
     return ad, db
 
@@ -95,7 +95,7 @@ def test_1_reconcile_registers_file_only_and_closes_db_only(tmp_path, monkeypatc
 
 def test_1_reconcile_without_db_is_noop(tmp_path, monkeypatch):
     ad, _ = _ad(tmp_path, monkeypatch)
-    monkeypatch.setattr(ad, "ORCA_DB", tmp_path / "none.db")
+    monkeypatch.setattr(ad, "STATE_DB", tmp_path / "none.db")
     (tmp_path / "tasks").mkdir()
     assert ad.reconcile_queue(tmp_path / "tasks") == {"registered": [], "closed": []}
     assert not (tmp_path / "none.db").exists()

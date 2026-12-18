@@ -1,4 +1,5 @@
 @echo off
+chcp 65001 >nul
 rem =====================================================
 rem Module 05: status-push + remote-agent 설치/등록/시작
 rem Usage: 05-services.bat [TARGET] [SCRIPT_DIR] [REAL_USERPROFILE]

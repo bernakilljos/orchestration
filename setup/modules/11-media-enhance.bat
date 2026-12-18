@@ -1,4 +1,5 @@
 @echo off
+chcp 65001 >nul
 rem =====================================================
 rem Module 11: Media Enhance 의존성 설치
 rem   - 오디오: demucs, noisereduce, pydub, librosa

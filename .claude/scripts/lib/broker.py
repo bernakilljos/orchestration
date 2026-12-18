@@ -37,6 +37,21 @@ import tempfile
 import time
 from pathlib import Path
 
+if str(Path(__file__).resolve().parent) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+try:
+    import orch_names as _names  # noqa: E402  정본 이름 맵·레거시 alias (단일 출처)
+except ImportError:   # lib 부분 복사본(orch_names 누락) — 훅·Broker 가 통째로 멈추지 않게 최소 대체 읽기 (alias 제거 묶음 F 에서 함께 삭제)
+    class _names:  # noqa: N801
+        @staticmethod
+        def env_get(name, default=None):
+            suf = name[5:] if name.startswith("ORCH_") else name
+            return os.environ.get("ORCH_" + suf, os.environ.get("ORCA_" + suf, default))
+
+
+def _env(name):
+    return _names.env_get(name)
+
 REQ_KEYS = {"v", "type", "repo_id", "branch", "sha", "submitted_at"}
 _RX_BRANCH = re.compile(r"(?!.*\.\.)(?!/)(?!-)(?!.*//)(?!.*@\{)(?!.*\.lock(?:/|$))[A-Za-z0-9._/-]{1,100}(?<![./])")
 _RX_SHA = re.compile(r"[0-9a-f]{40}")
@@ -69,11 +84,12 @@ def _write_json_atomic(path: Path, data: dict) -> None:
 
 # ── Agent 쪽 클라이언트 (복사 설치용 · 표준 라이브러리만) ───────────────────
 def find_inbox(project_dir=None, inbox=None):
-    """요청 함 위치: 인자 → 환경 변수 ORCA_BROKER_INBOX → 솔루션 루트 .claude/broker-client.json {"inbox": …}."""
+    """요청 함 위치: 인자 → 환경 변수 ORCH_BROKER_INBOX → 솔루션 루트 .claude/broker-client.json {"inbox": …}."""
     if inbox:
         return Path(inbox)
-    if os.environ.get("ORCA_BROKER_INBOX"):
-        return Path(os.environ["ORCA_BROKER_INBOX"])
+    _inbox_env = _env("ORCH_BROKER_INBOX")
+    if _inbox_env:
+        return Path(_inbox_env)
     start = Path(project_dir or os.getcwd()).resolve()
     for d in (start, *start.parents):          # 저장소가 솔루션 하위 폴더여도 찾는다
         cfg = d / ".claude" / "broker-client.json"
@@ -334,7 +350,7 @@ _TRUSTED_SIDS = {"S-1-5-18", "S-1-5-32-544", "S-1-3-0", "S-1-3-1",      # SYSTEM
                  "S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464"}   # TrustedInstaller
 _WRITE_MASK = 0x2 | 0x4 | 0x40 | 0x10000 | 0x40000 | 0x80000 | 0x40000000 | 0x10000000
 _ACL_PS = r"""$ErrorActionPreference='Stop'; $out=@()
-foreach($p in ($env:ORCA_ACL_PATHS -split "`n")){ if(-not $p){continue}; try { $a=Get-Acl -LiteralPath $p
+foreach($p in ($env:ORCH_ACL_PATHS -split "`n")){ if(-not $p){continue}; try { $a=Get-Acl -LiteralPath $p
   try{$own=([Security.Principal.NTAccount]$a.Owner).Translate([Security.Principal.SecurityIdentifier]).Value}catch{$own='?'}
   foreach($e in $a.Access){ if($e.AccessControlType -ne 'Allow'){continue}
     try{$sid=$e.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value}catch{$sid=[string]$e.IdentityReference}
@@ -351,7 +367,7 @@ def acl_writers(paths, trusted=()) -> dict:
     me = _run(["whoami", "/user", "/fo", "csv", "/nh"]).stdout.strip().split(",")[-1].strip('"')
     allow = _TRUSTED_SIDS | {me} | set(trusted)
     paths = [str(p) for p in paths]
-    env = {**os.environ, "ORCA_ACL_PATHS": "\n".join(paths)}      # 명령줄 인자는 -Command 에서 $args 로 안 들어간다
+    env = {**os.environ, "ORCH_ACL_PATHS": "\n".join(paths)}      # 명령줄 인자는 -Command 에서 $args 로 안 들어간다
     r = _run([ps, "-NoProfile", "-NonInteractive", "-Command", _ACL_PS], env=env, timeout=60)
     try:
         rows = json.loads(r.stdout) if r.returncode == 0 and r.stdout.strip() else None
@@ -384,7 +400,7 @@ def preflight(broker_root) -> dict:
     except (OSError, ValueError):
         trusted = []
     paths = [SCRIPTS, SCRIPTS / "approval-gate.py", SCRIPTS / "lib", Path(__file__).resolve(),
-             SCRIPTS / "lib" / "state_db.py", SCRIPTS / "lib" / "repair_sandbox.py", broker_root,
+             SCRIPTS / "lib" / "state_db.py", SCRIPTS / "lib" / "repair_sandbox.py", SCRIPTS / "lib" / "orch_names.py", broker_root,
              broker_root / "broker-config.json", broker_root / ".claude" / "state"]
     res = acl_writers([p for p in paths if p.exists()], [t for t in trusted if t])
     res["ok"] = bool(res["verified"] and not res["unsafe"])
@@ -398,8 +414,8 @@ def _sid_of(name: str) -> str:
 
 
 def _guard(broker_root: Path):
-    """실행 전 점검 — 개발·시험 전용 우회 ORCA_BROKER_DEV=1 (Broker 계정 환경에는 두지 않는다)."""
-    if os.environ.get("ORCA_BROKER_DEV") == "1":
+    """실행 전 점검 — 개발·시험 전용 우회 ORCH_BROKER_DEV=1 (Broker 계정 환경에는 두지 않는다)."""
+    if _env("ORCH_BROKER_DEV") == "1":
         return None
     pf = preflight(broker_root)
     if not pf["ok"]:

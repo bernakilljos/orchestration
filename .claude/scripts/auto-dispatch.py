@@ -17,10 +17,12 @@ from datetime import datetime
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 TASKS_DIR = PROJECT_ROOT / ".claude" / "tasks"
-GLOBAL_ORCA = Path.home() / ".claude" / "orca"
-ORCA_DB = PROJECT_ROOT / ".claude" / "state" / "orca.db"
-
 sys.path.insert(0, str(PROJECT_ROOT / ".claude" / "scripts"))
+sys.path.insert(0, str(PROJECT_ROOT / ".claude" / "scripts" / "lib"))
+import orch_names  # noqa: E402  정본 이름 맵 (물리 DB·전역 큐 이름은 여기 한 곳 · 전환 = 승인 단계 (e))
+
+GLOBAL_QUEUE = orch_names.global_queue_root()
+STATE_DB = orch_names.state_db_path(PROJECT_ROOT)
 from importlib import import_module
 _classify = import_module("classify-task")
 classify = _classify.classify
@@ -32,11 +34,11 @@ def _register_task(task_file: str, ai: str) -> str:
     실패해도 enqueue 자체는 성공 (best-effort · DB 없어도 파일 큐는 유지)."""
     try:
         import sqlite3
-        if not ORCA_DB.exists():
+        if not STATE_DB.exists():
             return ""
         task_id = Path(task_file).stem  # task-20261026-141900-codex-foo
         now = int(time.time())
-        with sqlite3.connect(str(ORCA_DB)) as c:
+        with sqlite3.connect(str(STATE_DB)) as c:
             c.execute(
                 "INSERT OR IGNORE INTO tasks (task_id, task_file, ai_assigned, status, created_at) "
                 "VALUES (?, ?, ?, 'pending', ?)",
@@ -55,10 +57,10 @@ def reconcile_queue(queue_dir: Path) -> dict:
     out = {"registered": [], "closed": []}
     try:
         import sqlite3
-        if not ORCA_DB.exists() or not Path(queue_dir).exists():
+        if not STATE_DB.exists() or not Path(queue_dir).exists():
             return out
         qd = str(Path(queue_dir))
-        with sqlite3.connect(str(ORCA_DB)) as c:
+        with sqlite3.connect(str(STATE_DB)) as c:
             known = {r[0] for r in c.execute("SELECT task_id FROM tasks")}
             for f in sorted(Path(queue_dir).glob("task-*.md")):
                 if f.stem in known:
@@ -177,7 +179,7 @@ def enqueue(message: str, target: str = "local") -> dict:
     CHUNK_SIZE = {"codex": 50000, "haiku": 150000, "gemini": 500000}
     chunk_limit = CHUNK_SIZE.get(ai, 100000)
     chunks = chunk_message(message, chunk_limit)
-    queue_dir = GLOBAL_ORCA if target == "global" else TASKS_DIR
+    queue_dir = GLOBAL_QUEUE if target == "global" else TASKS_DIR
     queue_dir.mkdir(parents=True, exist_ok=True)
     reconcile_queue(queue_dir)   # 이전 호출에서 파일만 남은 고아·DB 만 남은 고아를 먼저 맞춤
 
@@ -240,7 +242,7 @@ if __name__ == "__main__":
 
     target = "global" if "--global" in sys.argv else "local"
     if "--reconcile" in sys.argv:
-        print(json.dumps(reconcile_queue(GLOBAL_ORCA if target == "global" else TASKS_DIR), ensure_ascii=False))
+        print(json.dumps(reconcile_queue(GLOBAL_QUEUE if target == "global" else TASKS_DIR), ensure_ascii=False))
         sys.exit(0)
     res = enqueue(msg, target)
     print(json.dumps(res, ensure_ascii=False, indent=2))

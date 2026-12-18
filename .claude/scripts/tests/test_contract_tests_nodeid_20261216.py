@@ -325,3 +325,29 @@ def test_gate_lookup_asks_git_only_for_wanted_paths(tmp_path, monkeypatch):
     assert len(seen) == 1 and "unrelated.txt" not in seen[0]
     code.write_text("VALUE = 2\n", encoding="utf-8")
     assert ct._gate_verified(tmp_path, {rel: [t]}) == {}
+
+
+def test_5bf9e20e_canonical_gate_file_is_evidence(tmp_path):
+    """5bf9e20e: 직접 실행한 회귀 게이트의 정본 regression-gate.json 도 증거 — 종전엔 트리별 파일만 읽어 같은 내용으로
+    통과한 뒤에도 «미실행» 으로 Stop 을 다시 막았다 (12-18 3,731건 통과 뒤 실측). 실패 게이트·내용이 바뀐 파일은 여전히 불인정."""
+    import base64
+    import zlib
+    code, test = _fixture(tmp_path)
+
+    def git(*a):
+        return subprocess.run(["git", "-C", str(tmp_path), *a], check=True, capture_output=True, text=True).stdout.strip()
+    git("init", "-q")
+    git("add", "-A")
+    tree = git("write-tree")
+    rel, t = ".claude/scripts/widget_core.py", ".claude/scripts/tests/test_widget.py"
+    z = base64.b64encode(zlib.compress(b"tests/test_widget.py::test_one\tpassed")).decode()
+    (tmp_path / ".claude/state").mkdir(parents=True, exist_ok=True)
+    gate = tmp_path / ".claude/state/regression-gate.json"
+    doc = {"status": "pass", "tree": tree, "node_sets": {"complete": True, "missing": [], "executed_z": z}}
+    gate.write_text(json.dumps(doc), encoding="utf-8")
+    assert ct._gate_verified(tmp_path, {rel: [t]}) == {rel: {t}}
+    gate.write_text(json.dumps({**doc, "status": "regression"}), encoding="utf-8")
+    assert ct._gate_verified(tmp_path, {rel: [t]}) == {}
+    gate.write_text(json.dumps(doc), encoding="utf-8")
+    code.write_text("VALUE = 2\n", encoding="utf-8")
+    assert ct._gate_verified(tmp_path, {rel: [t]}) == {}

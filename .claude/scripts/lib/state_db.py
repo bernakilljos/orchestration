@@ -12,17 +12,36 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Optional, Dict, List, Any
 import threading
+import sys as _sys_names
+
+_LIB_DIR = str(Path(__file__).resolve().parent)
+if _LIB_DIR not in _sys_names.path:
+  _sys_names.path.insert(0, _LIB_DIR)
+try:
+  import orch_names as _names  # noqa: E402  정본 이름 맵·레거시 alias (단일 출처)
+except ImportError:   # lib 부분 복사본(orch_names 누락) — 훅·Broker 가 통째로 멈추지 않게 최소 대체 읽기 (alias 제거 묶음 F 에서 함께 삭제)
+  class _names:  # noqa: N801
+    @staticmethod
+    def env_get(name, default=None):
+      suf = name[5:] if name.startswith("ORCH_") else name
+      return os.environ.get("ORCH_" + suf, os.environ.get("ORCA_" + suf, default))
+    @staticmethod
+    def state_db_filename():
+      return "orca.db"
 
 # Thread-local lock to prevent concurrent DB access issues on Windows
 _db_lock = threading.Lock()
 
 
 def get_db_path() -> Path:
-  """Return path to orca.db, creating .claude/state if needed."""
+  """Return path to the state DB, creating .claude/state if needed.
+
+  파일 이름은 orch_names.PHYSICAL['state_db'] 한 곳 (물리 전환 = 승인 단계 (e) · 여기서 임의 rename X).
+  """
   project_root = _get_project_root()
   state_dir = project_root / ".claude" / "state"
   state_dir.mkdir(parents=True, exist_ok=True)
-  return state_dir / "orca.db"
+  return state_dir / _names.state_db_filename()
 
 
 def _get_project_root() -> Path:
@@ -89,10 +108,10 @@ HOOK_DB_BUDGET_DEFAULT = 0.5
 
 
 def hook_db_budget() -> float:
-  """ORCA_HOOK_DB_TIMEOUT 검증 — 숫자 아님·NaN·무한·0.05 미만·5 초과 = 기본 0.5초."""
+  """ORCH_HOOK_DB_TIMEOUT 검증 — 숫자 아님·NaN·무한·0.05 미만·5 초과 = 기본 0.5초."""
   import math
   try:
-    v = float(os.environ.get("ORCA_HOOK_DB_TIMEOUT", HOOK_DB_BUDGET_DEFAULT))
+    v = float(_names.env_get("ORCH_HOOK_DB_TIMEOUT", HOOK_DB_BUDGET_DEFAULT))
     if math.isfinite(v) and 0.05 <= v <= 5.0:
       return v
   except (TypeError, ValueError):
@@ -1192,11 +1211,11 @@ def spool_drain(db_path, budget: Optional[float] = None, rounds: int = 200) -> d
     stalled  = 진행 없음인데 남은 것 있음 (다른 소비자 잠금·처리 불가 항목)
     budget   = 시간 예산 소진 · 남은 것 있음  rounds = 회차 상한 소진 · 남은 것 있음
     error:<종류> = 예외 (데이터는 스풀에 그대로)  skip:DB 없음
-  budget = ORCA_SPOOL_DRAIN_SEC (0.5~60 · 기본 5초) · 반환 {'status','applied','rounds','before','after','left_sec'}."""
+  budget = ORCH_SPOOL_DRAIN_SEC (0.5~60 · 기본 5초) · 반환 {'status','applied','rounds','before','after','left_sec'}."""
   import math
   if budget is None:
     try:
-      budget = float(os.environ.get("ORCA_SPOOL_DRAIN_SEC", SPOOL_DRAIN_SEC_DEFAULT))
+      budget = float(_names.env_get("ORCH_SPOOL_DRAIN_SEC", SPOOL_DRAIN_SEC_DEFAULT))
       if not (math.isfinite(budget) and 0.5 <= budget <= 60):
         budget = SPOOL_DRAIN_SEC_DEFAULT
     except (TypeError, ValueError):

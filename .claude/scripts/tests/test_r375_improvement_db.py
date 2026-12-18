@@ -193,7 +193,7 @@ def test_27_concurrent_writers_unique_contiguous_day_seq(tmp_path, monkeypatch):
     m, p = _m(), _db(tmp_path, monkeypatch)
     m.connect(p).close()
     nowin = 0x08000000 if os.name == "nt" else 0
-    env = {k: v for k, v in os.environ.items() if k != "ORCA_HOOK_DB_TIMEOUT"}
+    env = {k: v for k, v in os.environ.items() if k != "ORCH_HOOK_DB_TIMEOUT"}
     ps = [subprocess.Popen([sys.executable, "-c", _W27, str(LIB / "improvement_db.py"), str(p), "20"], stdout=subprocess.PIPE,
                            text=True, creationflags=nowin, env=env) for _ in range(4)]
     outs = [x.communicate(timeout=180)[0].split() for x in ps]

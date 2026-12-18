@@ -43,8 +43,8 @@ def test_a_key_same_for_intentional_resend_and_case_space():
 def _ad(tmp_path, monkeypatch):
     ad = _load("idem_ad", "auto-dispatch.py")
     monkeypatch.setattr(ad, "TASKS_DIR", tmp_path / "tasks")
-    monkeypatch.setattr(ad, "GLOBAL_ORCA", tmp_path / "orca")
-    monkeypatch.setattr(ad, "ORCA_DB", tmp_path / "none.db")           # 운영 DB 에 쓰지 않음
+    monkeypatch.setattr(ad, "GLOBAL_QUEUE", tmp_path / "orca")
+    monkeypatch.setattr(ad, "STATE_DB", tmp_path / "none.db")           # 운영 DB 에 쓰지 않음
     monkeypatch.setattr(ad, "classify", lambda m: {"ai": "codex", "task_type": "impl", "reason": "t"})
     return ad
 

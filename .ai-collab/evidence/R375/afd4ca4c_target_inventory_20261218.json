@@ -1,0 +1,130 @@
+{
+ "key": "R375 afd4ca4c/7fae0f83",
+ "at": "2026-12-18",
+ "method": "읽기 전용 (대상·원장에 쓰기 0 · sqlite mode=ro) · 기준 release = 7fae0f83 (작업 브랜치의 수정 커밋은 아직 전파 전)",
+ "legend": {
+  "installed": "대상 파일 바이트 = release blob",
+  "loaded": "실제 대상 세션이 Hook·설정을 읽었다는 ACK — 이 작업에서 관측 불가 = PENDING",
+  "executed/verified": "대상 세션에서의 실행·검증 — PENDING · 격리 설치본 실행은 test_install_continuity_e2e_20261218.py (대상 성공으로 전용 금지)"
+ },
+ "targets": [
+  {
+   "target": "C:\\IFRS_PJT",
+   "exists": true,
+   "installed_vs_release": {
+    "release": "7fae0f83",
+    "kit_files": 1744,
+    "same": 1742,
+    "differ": 0,
+    "missing": 2,
+    "differ_sample": [],
+    "missing_list": [
+     ".claude/scripts/logs/common.log",
+     ".claude/scripts/logs/structured.log"
+    ]
+   },
+   "provenance": {
+    "head": "7fae0f8340b799dd63bd673a7b5e5e5abeb538fd",
+    "status": "no-change",
+    "complete": true,
+    "at": "2026-12-18T16:33:20",
+    "rc": 0,
+    "files": 0,
+    "held": 1
+   },
+   "settings": {
+    "hooks_registered": 59,
+    "kit_hooks": 54,
+    "kit_hooks_not_in_target": 0,
+    "target_only_hooks": 2,
+    "registered_script_missing": [],
+    "statusLine": "bash \"$CLAUDE_PROJECT_DIR/.claude/scripts/statusline-wrapper.sh\"",
+    "statusLine_is_kit_wrapper": true,
+    "statusline_wrapper_exists": true,
+    "settings_local": true
+   },
+   "mcp_project_servers": [
+    "excalidraw"
+   ],
+   "db": {
+    "tables": 28,
+    "schema_version": 2,
+    "integrity": "ok"
+   },
+   "flags": {
+    "orca-enabled": true,
+    "orca-stopped": false,
+    "auto-dev-enabled": true
+   },
+   "loaded": "PENDING (대상 세션의 실제 로드 ACK 는 이 작업에서 관측 불가)",
+   "executed": "PENDING",
+   "verified": "PENDING"
+  },
+  {
+   "target": "C:\\ICMAI_PJT",
+   "exists": true,
+   "installed_vs_release": {
+    "release": "7fae0f83",
+    "kit_files": 1744,
+    "same": 1742,
+    "differ": 0,
+    "missing": 2,
+    "differ_sample": [],
+    "missing_list": [
+     ".claude/scripts/logs/common.log",
+     ".claude/scripts/logs/structured.log"
+    ]
+   },
+   "provenance": {
+    "head": "7fae0f8340b799dd63bd673a7b5e5e5abeb538fd",
+    "status": "no-change",
+    "complete": true,
+    "at": "2026-12-18T16:33:20",
+    "rc": 0,
+    "files": 0,
+    "held": 1
+   },
+   "settings": {
+    "hooks_registered": 58,
+    "kit_hooks": 54,
+    "kit_hooks_not_in_target": 0,
+    "target_only_hooks": 1,
+    "registered_script_missing": [],
+    "statusLine": "bash \"$CLAUDE_PROJECT_DIR/.claude/scripts/statusline-wrapper.sh\"",
+    "statusLine_is_kit_wrapper": true,
+    "statusline_wrapper_exists": true,
+    "settings_local": false
+   },
+   "mcp_project_servers": "없음/읽기 실패",
+   "db": {
+    "tables": 22,
+    "schema_version": 2,
+    "integrity": "ok"
+   },
+   "flags": {
+    "orca-enabled": true,
+    "orca-stopped": false,
+    "auto-dev-enabled": true
+   },
+   "loaded": "PENDING (대상 세션의 실제 로드 ACK 는 이 작업에서 관측 불가)",
+   "executed": "PENDING",
+   "verified": "PENDING"
+  },
+  {
+   "target": "C:\\pjt\\INotification",
+   "state": "PENDING (전파 보류 목록 merge-targets.paused-until-R375 · 이번 대조 대상 아님)",
+   "installed": "UNKNOWN",
+   "loaded": "PENDING",
+   "executed": "PENDING",
+   "verified": "PENDING"
+  },
+  {
+   "target": "C:\\pjt\\AiTokenDash",
+   "state": "PENDING (전파 보류 목록 merge-targets.paused-until-R375 · 이번 대조 대상 아님)",
+   "installed": "UNKNOWN",
+   "loaded": "PENDING",
+   "executed": "PENDING",
+   "verified": "PENDING"
+  }
+ ]
+}

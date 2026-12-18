@@ -1,0 +1,3521 @@
+{
+ "base_rev": "a8d0f166",
+ "generated_from": "git grep -I -n -i -E 'orca|orcl|orcr' (작업 트리 + 새 파일 / base)",
+ "totals": {
+  "hits_base": 3497,
+  "hits_now": 3343,
+  "files_base": 510,
+  "files_now": 507,
+  "active_product_now": 1575,
+  "active_product_base": 1729,
+  "physical_names_waiting_stage_e": 956,
+  "final_removal_targets": 1575
+ },
+ "by_location": [
+  {
+   "location": "alias_definition",
+   "found_base": 0,
+   "false_positive": 0,
+   "product_base": 0,
+   "product_now": 31,
+   "changed": 0,
+   "unchanged": 0,
+   "migration_alias": 31,
+   "audit_backup_excluded": 0,
+   "in_locked_file": 0,
+   "kinds_now": {
+    "command_skill": 7,
+    "env_or_const": 4,
+    "flag_or_config_file": 4,
+    "global_queue": 1,
+    "orcl_orcr": 3,
+    "product_mention": 4,
+    "script_name": 6,
+    "state_db": 2
+   }
+  },
+  {
+   "location": "audit_history",
+   "found_base": 1560,
+   "false_positive": 1,
+   "product_base": 1559,
+   "product_now": 1559,
+   "changed": 0,
+   "unchanged": 0,
+   "migration_alias": 0,
+   "audit_backup_excluded": 1559,
+   "in_locked_file": 0,
+   "kinds_now": {
+    "command_skill": 9,
+    "env_or_const": 76,
+    "flag_or_config_file": 30,
+    "orcl_orcr": 20,
+    "product_mention": 59,
+    "python_identifier": 53,
+    "scheduler_or_os_name": 25,
+    "script_name": 119,
+    "state_db": 1168
+   }
+  },
+  {
+   "location": "docs_guides",
+   "found_base": 306,
+   "false_positive": 1,
+   "product_base": 305,
+   "product_now": 306,
+   "changed": 0,
+   "unchanged": 306,
+   "migration_alias": 0,
+   "audit_backup_excluded": 0,
+   "in_locked_file": 96,
+   "kinds_now": {
+    "command_skill": 17,
+    "env_or_const": 20,
+    "flag_or_config_file": 10,
+    "global_queue": 9,
+    "product_mention": 17,
+    "python_identifier": 1,
+    "scheduler_or_os_name": 15,
+    "script_name": 22,
+    "state_db": 195
+   }
+  },
+  {
+   "location": "hooks",
+   "found_base": 46,
+   "false_positive": 0,
+   "product_base": 46,
+   "product_now": 45,
+   "changed": 1,
+   "unchanged": 45,
+   "migration_alias": 0,
+   "audit_backup_excluded": 0,
+   "in_locked_file": 0,
+   "kinds_now": {
+    "command_skill": 2,
+    "flag_or_config_file": 8,
+    "product_mention": 5,
+    "script_name": 5,
+    "state_db": 25
+   }
+  },
+  {
+   "location": "manifest_settings",
+   "found_base": 22,
+   "false_positive": 0,
+   "product_base": 22,
+   "product_now": 22,
+   "changed": 0,
+   "unchanged": 22,
+   "migration_alias": 0,
+   "audit_backup_excluded": 0,
+   "in_locked_file": 0,
+   "kinds_now": {
+    "command_skill": 14,
+    "flag_or_config_file": 5,
+    "product_mention": 2,
+    "python_identifier": 1
+   }
+  },
+  {
+   "location": "other_config",
+   "found_base": 7,
+   "false_positive": 0,
+   "product_base": 7,
+   "product_now": 7,
+   "changed": 0,
+   "unchanged": 7,
+   "migration_alias": 0,
+   "audit_backup_excluded": 0,
+   "in_locked_file": 0,
+   "kinds_now": {
+    "env_or_const": 3,
+    "flag_or_config_file": 1,
+    "script_name": 1,
+    "state_db": 2
+   }
+  },
+  {
+   "location": "past_record",
+   "found_base": 191,
+   "false_positive": 0,
+   "product_base": 191,
+   "product_now": 191,
+   "changed": 0,
+   "unchanged": 0,
+   "migration_alias": 0,
+   "audit_backup_excluded": 191,
+   "in_locked_file": 0,
+   "kinds_now": {
+    "command_skill": 3,
+    "env_or_const": 5,
+    "flag_or_config_file": 5,
+    "product_mention": 83,
+    "scheduler_or_os_name": 2,
+    "script_name": 12,
+    "state_db": 81
+   }
+  },
+  {
+   "location": "plugin_source",
+   "found_base": 133,
+   "false_positive": 5,
+   "product_base": 128,
+   "product_now": 128,
+   "changed": 0,
+   "unchanged": 128,
+   "migration_alias": 0,
+   "audit_backup_excluded": 0,
+   "in_locked_file": 0,
+   "kinds_now": {
+    "command_skill": 18,
+    "flag_or_config_file": 47,
+    "global_queue": 19,
+    "product_mention": 10,
+    "scheduler_or_os_name": 1,
+    "script_name": 12,
+    "state_db": 21
+   }
+  },
+  {
+   "location": "scripts",
+   "found_base": 597,
+   "false_positive": 5,
+   "product_base": 592,
+   "product_now": 481,
+   "changed": 111,
+   "unchanged": 481,
+   "migration_alias": 0,
+   "audit_backup_excluded": 0,
+   "in_locked_file": 98,
+   "kinds_now": {
+    "command_skill": 3,
+    "env_or_const": 50,
+    "flag_or_config_file": 50,
+    "global_queue": 28,
+    "product_mention": 80,
+    "python_identifier": 32,
+    "scheduler_or_os_name": 15,
+    "script_name": 28,
+    "state_db": 195
+   }
+  },
+  {
+   "location": "setup_install",
+   "found_base": 78,
+   "false_positive": 0,
+   "product_base": 78,
+   "product_now": 76,
+   "changed": 2,
+   "unchanged": 76,
+   "migration_alias": 0,
+   "audit_backup_excluded": 0,
+   "in_locked_file": 0,
+   "kinds_now": {
+    "command_skill": 4,
+    "flag_or_config_file": 29,
+    "global_queue": 8,
+    "product_mention": 7,
+    "scheduler_or_os_name": 19,
+    "script_name": 2,
+    "state_db": 7
+   }
+  },
+  {
+   "location": "sync_result",
+   "found_base": 112,
+   "false_positive": 4,
+   "product_base": 108,
+   "product_now": 108,
+   "changed": 0,
+   "unchanged": 108,
+   "migration_alias": 0,
+   "audit_backup_excluded": 0,
+   "in_locked_file": 0,
+   "kinds_now": {
+    "command_skill": 15,
+    "flag_or_config_file": 44,
+    "global_queue": 18,
+    "product_mention": 8,
+    "script_name": 7,
+    "state_db": 16
+   }
+  },
+  {
+   "location": "tests",
+   "found_base": 445,
+   "false_positive": 2,
+   "product_base": 443,
+   "product_now": 371,
+   "changed": 72,
+   "unchanged": 371,
+   "migration_alias": 0,
+   "audit_backup_excluded": 0,
+   "in_locked_file": 0,
+   "kinds_now": {
+    "env_or_const": 124,
+    "flag_or_config_file": 4,
+    "product_mention": 46,
+    "python_identifier": 32,
+    "scheduler_or_os_name": 2,
+    "script_name": 7,
+    "state_db": 156
+   }
+  }
+ ],
+ "active_by_kind": {
+  "state_db": 619,
+  "flag_or_config_file": 202,
+  "env_or_const": 201,
+  "product_mention": 179,
+  "script_name": 90,
+  "global_queue": 83,
+  "command_skill": 80,
+  "python_identifier": 66,
+  "scheduler_or_os_name": 52,
+  "orcl_orcr": 3
+ },
+ "path_names": {
+  "base": [
+   ".claude/commands/orcauto-start.md",
+   ".claude/commands/orcauto-stop.md",
+   ".claude/orca-workers-config.json",
+   ".claude/scripts/orca-10min-loop.bat",
+   ".claude/scripts/orca-10min-loop.py",
+   ".claude/scripts/orca-dispatch.bat",
+   ".claude/scripts/orca-status.sh",
+   ".claude/scripts/switch-orca-tasks-to-s4u.ps1",
+   ".claude/skills/exec_orca-auto.md",
+   "plugins/exec_orch/commands/orcauto-start.md",
+   "plugins/exec_orch/commands/orcauto-stop.md",
+   "plugins/exec_orch/skills/exec_orca-auto.md",
+   "setup/modules/19-orca-10min-loop.bat"
+  ],
+  "now": [
+   ".claude/commands/orcauto-start.md",
+   ".claude/commands/orcauto-stop.md",
+   ".claude/orca-workers-config.json",
+   ".claude/scripts/orca-10min-loop.bat",
+   ".claude/scripts/orca-10min-loop.py",
+   ".claude/scripts/orca-dispatch.bat",
+   ".claude/scripts/orca-status.sh",
+   ".claude/scripts/switch-orca-tasks-to-s4u.ps1",
+   ".claude/skills/exec_orca-auto.md",
+   "plugins/exec_orch/commands/orcauto-start.md",
+   "plugins/exec_orch/commands/orcauto-stop.md",
+   "plugins/exec_orch/skills/exec_orca-auto.md",
+   "setup/modules/19-orca-10min-loop.bat"
+  ]
+ },
+ "env_names_active": {
+  "ORCA_": {
+   "count": 6,
+   "sites": [
+    ".claude/scripts/lib/broker.py:49",
+    ".claude/scripts/lib/orch_names.py:4",
+    ".claude/scripts/lib/orch_names.py:26",
+    ".claude/scripts/lib/orch_names.py:48",
+    ".claude/scripts/lib/repair_sandbox.py:40",
+    ".claude/scripts/lib/state_db.py:27"
+   ]
+  },
+  "ORCA_BATCH_OUTCOMES": {
+   "count": 22,
+   "sites": [
+    ".claude/scripts/lib/independent_verifier.py:1309",
+    ".claude/scripts/lib/independent_verifier.py:1438",
+    ".claude/scripts/lib/independent_verifier.py:3116",
+    ".claude/scripts/lib/independent_verifier.py:3745",
+    ".claude/scripts/tests/conftest.py:92",
+    ".claude/scripts/tests/conftest.py:113",
+    ".claude/scripts/tests/conftest.py:125",
+    ".claude/scripts/tests/conftest.py:182",
+    ".claude/scripts/tests/test_R824_nodeid_sets_20261217.py:280",
+    ".claude/scripts/tests/test_R824_nodeid_sets_20261217.py:315",
+    ".claude/scripts/tests/test_R824_nodeid_sets_20261217.py:357",
+    ".claude/scripts/tests/test_R824_nodeid_sets_20261217.py:411",
+    ".claude/scripts/tests/test_R824_nodeid_sets_20261217.py:451",
+    ".claude/scripts/tests/test_contract_tests_nodeid_20261216.py:95",
+    ".claude/scripts/tests/test_contract_tests_nodeid_20261216.py:117",
+    ".claude/scripts/tests/test_contract_tests_nodeid_20261216.py:118",
+    ".claude/scripts/tests/test_contract_tests_nodeid_20261216.py:125",
+    ".claude/scripts/tests/test_contract_tests_nodeid_20261216.py:141",
+    ".claude/scripts/tests/test_contract_tests_nodeid_20261216.py:191",
+    ".claude/scripts/tests/test_contract_tests_nodeid_20261216.py:229",
+    ".claude/scripts/tests/test_r350_staging_preflight.py:353",
+    ".claude/scripts/tests/test_shared_admission_20261217.py:195"
+   ]
+  },
+  "ORCA_BATCH_PLANNED": {
+   "count": 20,
+   "sites": [
+    ".claude/scripts/lib/independent_verifier.py:1312",
+    ".claude/scripts/lib/independent_verifier.py:1439",
+    ".claude/scripts/lib/independent_verifier.py:3745",
+    ".claude/scripts/tests/conftest.py:114",
+    ".claude/scripts/tests/conftest.py:126",
+    ".claude/scripts/tests/conftest.py:183",
+    ".claude/scripts/tests/test_R824_nodeid_sets_20261217.py:281",
+    ".claude/scripts/tests/test_R824_nodeid_sets_20261217.py:316",
+    ".claude/scripts/tests/test_R824_nodeid_sets_20261217.py:358",
+    ".claude/scripts/tests/test_R824_nodeid_sets_20261217.py:412",
+    ".claude/scripts/tests/test_R824_nodeid_sets_20261217.py:452",
+    ".claude/scripts/tests/test_R824_nodeid_sets_20261217.py:498",
+    ".claude/scripts/tests/test_contract_tests_claude_merge_20261217.py:146",
+    ".claude/scripts/tests/test_contract_tests_nodeid_20261216.py:96",
+    ".claude/scripts/tests/test_contract_tests_nodeid_20261216.py:126",
+    ".claude/scripts/tests/test_contract_tests_nodeid_20261216.py:142",
+    ".claude/scripts/tests/test_contract_tests_nodeid_20261216.py:192",
+    ".claude/scripts/tests/test_contract_tests_nodeid_20261216.py:230",
+    ".claude/scripts/tests/test_r350_staging_preflight.py:353",
+    ".claude/scripts/tests/test_shared_admission_20261217.py:195"
+   ]
+  },
+  "ORCA_BATCH_STATUS": {
+   "count": 9,
+   "sites": [
+    ".claude/scripts/lib/independent_verifier.py:1313",
+    ".claude/scripts/lib/independent_verifier.py:1440",
+    ".claude/scripts/lib/independent_verifier.py:3746",
+    ".claude/scripts/tests/test_R824_nodeid_sets_20261217.py:282",
+    ".claude/scripts/tests/test_R824_nodeid_sets_20261217.py:317",
+    ".claude/scripts/tests/test_R824_nodeid_sets_20261217.py:359",
+    ".claude/scripts/tests/test_R824_nodeid_sets_20261217.py:413",
+    ".claude/scripts/tests/test_R824_nodeid_sets_20261217.py:453",
+    ".claude/scripts/tests/test_shared_admission_20261217.py:196"
+   ]
+  },
+  "ORCA_BROKER_INBOX": {
+   "count": 1,
+   "sites": [
+    "guide.txt:524"
+   ]
+  },
+  "ORCA_GATE_": {
+   "count": 1,
+   "sites": [
+    ".claude/scripts/lib/independent_verifier.py:1026"
+   ]
+  },
+  "ORCA_GATE_CHUNKS": {
+   "count": 5,
+   "sites": [
+    ".claude/scripts/lib/independent_verifier.py:1621",
+    ".claude/scripts/lib/independent_verifier.py:3119",
+    ".claude/scripts/tests/test_r375j_memory_admission.py:885",
+    ".claude/scripts/tests/test_r375j_memory_admission.py:990",
+    "guide.txt:2828"
+   ]
+  },
+  "ORCA_GATE_CHUNK_PHYS_MIN_GB": {
+   "count": 3,
+   "sites": [
+    ".claude/scripts/lib/independent_verifier.py:1533",
+    ".claude/scripts/lib/independent_verifier.py:3119",
+    "guide.txt:2829"
+   ]
+  },
+  "ORCA_GATE_MEM_ABSOLUTE": {
+   "count": 8,
+   "sites": [
+    ".claude/scripts/lib/independent_verifier.py:1189",
+    ".claude/scripts/lib/independent_verifier.py:3117",
+    ".claude/scripts/tests/test_phase20_v10_safety.py:1985",
+    ".claude/scripts/tests/test_phase20_v10_safety.py:1990",
+    ".claude/scripts/tests/test_phase20_v10_safety.py:2456",
+    ".claude/scripts/tests/test_phase20_v10_safety.py:2471",
+    "guide.txt:779",
+    "guide.txt:837"
+   ]
+  },
+  "ORCA_GATE_MEM_FREE_GB": {
+   "count": 5,
+   "sites": [
+    ".claude/scripts/lib/independent_verifier.py:843",
+    ".claude/scripts/lib/independent_verifier.py:3118",
+    ".claude/scripts/tests/test_phase20_v10_safety.py:1983",
+    ".claude/scripts/tests/test_phase20_v10_safety.py:2449",
+    "guide.txt:779"
+   ]
+  },
+  "ORCA_GATE_MEM_MARGIN_GB": {
+   "count": 3,
+   "sites": [
+    ".claude/scripts/lib/independent_verifier.py:846",
+    ".claude/scripts/lib/independent_verifier.py:3118",
+    ".claude/scripts/tests/test_phase20_v10_safety.py:2449"
+   ]
+  },
+  "ORCA_GATE_MEM_MARGIN_X": {
+   "count": 3,
+   "sites": [
+    ".claude/scripts/lib/independent_verifier.py:846",
+    ".claude/scripts/lib/independent_verifier.py:3118",
+    ".claude/scripts/tests/test_phase20_v10_safety.py:2449"
+   ]
+  },
+  "ORCA_GATE_MEM_MIN_GB": {
+   "count": 3,
+   "sites": [
+    ".claude/scripts/lib/independent_verifier.py:847",
+    ".claude/scripts/lib/independent_verifier.py:3118",
+    ".claude/scripts/tests/test_phase20_v10_safety.py:2450"
+   ]
+  },
+  "ORCA_GATE_MEM_WAIT_SEC": {
+   "count": 33,
+   "sites": [
+    ".claude/scripts/lib/independent_verifier.py:1163",
+    ".claude/scripts/lib/independent_verifier.py:1203",
+    ".claude/scripts/lib/independent_verifier.py:1529",
+    ".claude/scripts/lib/independent_verifier.py:3117",
+    ".claude/scripts/tests/test_gate_r375_b2.py:84",
+    ".claude/scripts/tests/test_phase20_v10_safety.py:1881",
+    ".claude/scripts/tests/test_phase20_v10_safety.py:1885",
+    ".claude/scripts/tests/test_phase20_v10_safety.py:1913",
+    ".claude/scripts/tests/test_phase20_v10_safety.py:1961",
+    ".claude/scripts/tests/test_phase20_v10_safety.py:1969",
+    ".claude/scripts/tests/test_phase20_v10_safety.py:1982",
+    ".claude/scripts/tests/test_phase20_v10_safety.py:2455",
+    ".claude/scripts/tests/test_r375j_memory_admission.py:166",
+    ".claude/scripts/tests/test_r375j_memory_admission.py:624",
+    ".claude/scripts/tests/test_r375j_memory_admission.py:647",
+    ".claude/scripts/tests/test_r375j_memory_admission.py:659",
+    ".claude/scripts/tests/test_r375j_memory_admission.py:705",
+    ".claude/scripts/tests/test_r375j_memory_admission.py:717",
+    ".claude/scripts/tests/test_r375j_memory_admission.py:731",
+    ".claude/scripts/tests/test_r375j_memory_admission.py:740",
+    ".claude/scripts/tests/test_r375j_memory_admission.py:753",
+    ".claude/scripts/tests/test_r375j_memory_admission.py:775",
+    ".claude/scripts/tests/test_r375j_memory_admission.py:787",
+    ".claude/scripts/tests/test_r375j_memory_admission.py:817",
+    ".claude/scripts/tests/test_r375j_memory_admission.py:844",
+    ".claude/scripts/tests/test_r375j_memory_admission.py:861",
+    ".claude/scripts/tests/test_r375j_memory_admission.py:884",
+    ".claude/scripts/tests/test_r375j_memory_admission.py:904",
+    ".claude/scripts/tests/test_r375j_memory_admission.py:925",
+    ".claude/scripts/tests/test_r375j_memory_admission.py:937",
+    ".claude/scripts/tests/test_r375j_memory_admission.py:948",
+    ".claude/scripts/tests/test_r375j_memory_admission.py:989",
+    "guide.txt:2828"
+   ]
+  },
+  "ORCA_GATE_PHYS_FREE_GB": {
+   "count": 5,
+   "sites": [
+    ".claude/scripts/lib/independent_verifier.py:848",
+    ".claude/scripts/lib/independent_verifier.py:3117",
+    ".claude/scripts/tests/test_phase20_v10_safety.py:1984",
+    ".claude/scripts/tests/test_phase20_v10_safety.py:2449",
+    "guide.txt:2828"
+   ]
+  },
+  "ORCA_GATE_TIMING_TESTS": {
+   "count": 7,
+   "sites": [
+    ".claude/scripts/lib/independent_verifier.py:3116",
+    ".claude/scripts/lib/independent_verifier.py:3273",
+    ".claude/scripts/tests/conftest.py:59",
+    ".claude/scripts/tests/test_r824_timing_isolation_20261214.py:315",
+    ".claude/scripts/tests/test_r824_timing_isolation_20261214.py:319",
+    ".claude/scripts/tests/test_r824_timing_isolation_20261214.py:321",
+    "guide.txt:1602"
+   ]
+  },
+  "ORCA_GATE_WORKERS": {
+   "count": 34,
+   "sites": [
+    ".claude/config/sandbox-policy.json:20",
+    ".claude/config/sandbox-policy.json:31",
+    ".claude/config/sandbox-policy.json:38",
+    ".claude/scripts/lib/independent_verifier.py:2348",
+    ".claude/scripts/lib/independent_verifier.py:2925",
+    ".claude/scripts/lib/independent_verifier.py:2926",
+    ".claude/scripts/lib/independent_verifier.py:2931",
+    ".claude/scripts/lib/independent_verifier.py:2934",
+    ".claude/scripts/lib/independent_verifier.py:2939",
+    ".claude/scripts/lib/independent_verifier.py:3117",
+    ".claude/scripts/lib/independent_verifier.py:3732",
+    ".claude/scripts/tests/test_gate_parallel_measure_20261214.py:41",
+    ".claude/scripts/tests/test_gate_parallel_measure_20261214.py:47",
+    ".claude/scripts/tests/test_gate_parallel_measure_20261214.py:50",
+    ".claude/scripts/tests/test_gate_parallel_measure_20261214.py:52",
+    ".claude/scripts/tests/test_gate_parallel_measure_20261214.py:59",
+    ".claude/scripts/tests/test_gate_parallel_measure_20261214.py:65",
+    ".claude/scripts/tests/test_gate_parallel_measure_20261214.py:117",
+    ".claude/scripts/tests/test_gate_parallel_measure_20261214.py:119",
+    ".claude/scripts/tests/test_gate_parallel_measure_20261214.py:148",
+    ".claude/scripts/tests/test_gate_parallel_r375.py:27",
+    ".claude/scripts/tests/test_gate_parallel_r375.py:52",
+    ".claude/scripts/tests/test_gate_parallel_r375.py:54",
+    ".claude/scripts/tests/test_gate_parallel_r375.py:154",
+    ".claude/scripts/tests/test_gate_parallel_r375.py:158",
+    ".claude/scripts/tests/test_gate_parallel_r375.py:254",
+    ".claude/scripts/tests/test_gate_parallel_r375.py:511",
+    ".claude/scripts/tests/test_gate_parallel_r375.py:520",
+    ".claude/scripts/tests/test_r824_timing_isolation_20261214.py:107",
+    ".claude/scripts/tests/test_shared_admission_20261217.py:98",
+    ".claude/scripts/tests/test_shared_admission_20261217.py:119",
+    "guide.txt:803",
+    "guide.txt:1601",
+    "guide.txt:2979"
+   ]
+  },
+  "ORCA_HOOK_DB_TIMEOUT": {
+   "count": 2,
+   "sites": [
+    "guide.txt:2781",
+    "guide.txt:2782"
+   ]
+  },
+  "ORCA_IMPACT_INDEX": {
+   "count": 10,
+   "sites": [
+    ".claude/scripts/lib/independent_verifier.py:700",
+    ".claude/scripts/lib/independent_verifier.py:702",
+    ".claude/scripts/tests/test_impact_reverse_index_20261217.py:27",
+    ".claude/scripts/tests/test_impact_reverse_index_20261217.py:48",
+    ".claude/scripts/tests/test_impact_reverse_index_20261217.py:52",
+    ".claude/scripts/tests/test_impact_reverse_index_20261217.py:319",
+    ".claude/scripts/tests/test_impact_reverse_index_20261217.py:330",
+    ".claude/scripts/tests/test_impact_reverse_index_20261217.py:332",
+    "guide.txt:3098",
+    "guide.txt:3098"
+   ]
+  },
+  "ORCA_MEM_MIN_HOLD_SEC": {
+   "count": 1,
+   "sites": [
+    "guide.txt:2934"
+   ]
+  },
+  "ORCA_PSF": {
+   "count": 2,
+   "sites": [
+    ".claude/scripts/lib/independent_verifier.py:1801",
+    ".claude/scripts/lib/independent_verifier.py:2019"
+   ]
+  },
+  "ORCA_ROUTE_UNVERIFIED_MAX_TOKENS": {
+   "count": 1,
+   "sites": [
+    "guide.txt:2829"
+   ]
+  },
+  "ORCA_SPOOL_DRAIN_SEC": {
+   "count": 1,
+   "sites": [
+    "guide.txt:2848"
+   ]
+  },
+  "ORCA_TEST_MODE": {
+   "count": 15,
+   "sites": [
+    ".claude/scripts/golden-test.py:43",
+    ".claude/scripts/request-ledger.py:66",
+    ".claude/scripts/tests/test_ledger_add_session_env_20261121.py:17",
+    ".claude/scripts/tests/test_q06_ledger_idempotency_20261214.py:23",
+    ".claude/scripts/tests/test_r303_ledger_safety.py:25",
+    ".claude/scripts/tests/test_r303_ledger_safety.py:65",
+    ".claude/scripts/tests/test_r303_ledger_safety.py:68",
+    ".claude/scripts/tests/test_r312_counterexample.py:17",
+    ".claude/scripts/tests/test_r314_e2e_scenarios.py:18",
+    ".claude/scripts/tests/test_r317_repair_flow.py:35",
+    ".claude/scripts/tests/test_r375_02e1_fault_fuzz_20261214.py:48",
+    ".claude/scripts/tests/test_r375_1521_session_lifecycle_20261214.py:27",
+    ".claude/scripts/tests/test_r375_ledger_corrupt_recovery_20261213.py:16",
+    ".claude/scripts/tests/test_request_id_namespace_20261214.py:19",
+    "guide.txt:764"
+   ]
+  },
+  "ORCA_X": {
+   "count": 1,
+   "sites": [
+    ".claude/scripts/lib/orch_names.py:5"
+   ]
+  }
+ },
+ "files_by_kind": {
+  "command_skill": {
+   ".claude-plugin/docs/migration-map.md": [
+    23,
+    23,
+    23,
+    33,
+    33,
+    34,
+    34,
+    35,
+    112,
+    133,
+    133,
+    133
+   ],
+   ".claude-plugin/plugin.json": [
+    11
+   ],
+   ".claude/commands/exec_orch.md": [
+    14,
+    18
+   ],
+   ".claude/commands/godmode.md": [
+    16
+   ],
+   ".claude/commands/orcauto-stop.md": [
+    6,
+    6,
+    10,
+    11
+   ],
+   ".claude/hooks/detect-efficiency.sh": [
+    126
+   ],
+   ".claude/hooks/prompt/detect_efficiency.py": [
+    31
+   ],
+   ".claude/rules/execution-contract.md": [
+    130
+   ],
+   ".claude/scripts/install.sh": [
+    117
+   ],
+   ".claude/scripts/tests/test_orch_names_20261218.py": [
+    316,
+    316,
+    318,
+    319,
+    319,
+    320,
+    336
+   ],
+   ".claude/scripts/uninstall.sh": [
+    7
+   ],
+   ".claude/scripts/watchdog.py": [
+    301
+   ],
+   ".claude/skills/exec_orca-auto.md": [
+    2,
+    3,
+    7,
+    9,
+    11,
+    14,
+    14,
+    54
+   ],
+   "CLAUDE.md": [
+    104,
+    193,
+    195
+   ],
+   "README.md": [
+    68
+   ],
+   "docs/install/README.md": [
+    137,
+    268
+   ],
+   "docs/routing-policy.md": [
+    378
+   ],
+   "docs/screens/_analysis/orchestration-v1-gap-analysis.md": [
+    67,
+    195
+   ],
+   "guide.txt": [
+    356,
+    452,
+    453,
+    831,
+    1337,
+    2445,
+    3129
+   ],
+   "plugins/exec_orch/README.md": [
+    18,
+    23
+   ],
+   "plugins/exec_orch/commands/exec_orch.md": [
+    14,
+    18
+   ],
+   "plugins/exec_orch/commands/godmode.md": [
+    16
+   ],
+   "plugins/exec_orch/commands/orcauto-stop.md": [
+    6,
+    6,
+    10,
+    11
+   ],
+   "plugins/exec_orch/plugin.json": [
+    22
+   ],
+   "plugins/exec_orch/scripts/codex-quota-check.sh": [
+    6
+   ],
+   "plugins/exec_orch/skills/exec_orca-auto.md": [
+    2,
+    3,
+    7,
+    9,
+    11,
+    14,
+    14,
+    54
+   ],
+   "setup/BUILD.md": [
+    88
+   ],
+   "setup/modules/03-settings.bat": [
+    88,
+    92,
+    93
+   ]
+  },
+  "env_or_const": {
+   ".claude/config/sandbox-policy.json": [
+    20,
+    31,
+    38
+   ],
+   ".claude/scripts/golden-test.py": [
+    43
+   ],
+   ".claude/scripts/lib/broker.py": [
+    49
+   ],
+   ".claude/scripts/lib/independent_verifier.py": [
+    700,
+    702,
+    843,
+    846,
+    846,
+    847,
+    848,
+    1026,
+    1163,
+    1189,
+    1203,
+    1309,
+    1312,
+    1313,
+    1438,
+    1439,
+    1440,
+    1529,
+    1533,
+    1621,
+    1801,
+    2019,
+    2348,
+    2925,
+    2926,
+    2931,
+    2934,
+    2939,
+    3116,
+    3116,
+    3117,
+    3117,
+    3117,
+    3117,
+    3118,
+    3118,
+    3118,
+    3118,
+    3119,
+    3119,
+    3273,
+    3732,
+    3745,
+    3745,
+    3746
+   ],
+   ".claude/scripts/lib/orch_names.py": [
+    4,
+    5,
+    26,
+    48
+   ],
+   ".claude/scripts/lib/repair_sandbox.py": [
+    40
+   ],
+   ".claude/scripts/lib/state_db.py": [
+    27
+   ],
+   ".claude/scripts/request-ledger.py": [
+    66
+   ],
+   ".claude/scripts/tests/conftest.py": [
+    59,
+    92,
+    113,
+    114,
+    125,
+    126,
+    182,
+    183
+   ],
+   ".claude/scripts/tests/test_R824_nodeid_sets_20261217.py": [
+    280,
+    281,
+    282,
+    315,
+    316,
+    317,
+    357,
+    358,
+    359,
+    411,
+    412,
+    413,
+    451,
+    452,
+    453,
+    498
+   ],
+   ".claude/scripts/tests/test_contract_tests_claude_merge_20261217.py": [
+    146
+   ],
+   ".claude/scripts/tests/test_contract_tests_nodeid_20261216.py": [
+    95,
+    96,
+    117,
+    118,
+    125,
+    126,
+    141,
+    142,
+    191,
+    192,
+    229,
+    230
+   ],
+   ".claude/scripts/tests/test_gate_parallel_measure_20261214.py": [
+    41,
+    47,
+    50,
+    52,
+    59,
+    65,
+    117,
+    119,
+    148
+   ],
+   ".claude/scripts/tests/test_gate_parallel_r375.py": [
+    27,
+    52,
+    54,
+    154,
+    158,
+    254,
+    511,
+    520
+   ],
+   ".claude/scripts/tests/test_gate_r375_b2.py": [
+    84
+   ],
+   ".claude/scripts/tests/test_impact_reverse_index_20261217.py": [
+    27,
+    48,
+    52,
+    319,
+    330,
+    332
+   ],
+   ".claude/scripts/tests/test_ledger_add_session_env_20261121.py": [
+    17
+   ],
+   ".claude/scripts/tests/test_phase20_v10_safety.py": [
+    1881,
+    1885,
+    1913,
+    1961,
+    1969,
+    1982,
+    1983,
+    1984,
+    1985,
+    1990,
+    2449,
+    2449,
+    2449,
+    2449,
+    2450,
+    2455,
+    2456,
+    2471
+   ],
+   ".claude/scripts/tests/test_q06_ledger_idempotency_20261214.py": [
+    23
+   ],
+   ".claude/scripts/tests/test_r303_ledger_safety.py": [
+    25,
+    65,
+    68
+   ],
+   ".claude/scripts/tests/test_r312_counterexample.py": [
+    17
+   ],
+   ".claude/scripts/tests/test_r314_e2e_scenarios.py": [
+    18
+   ],
+   ".claude/scripts/tests/test_r317_repair_flow.py": [
+    35
+   ],
+   ".claude/scripts/tests/test_r350_staging_preflight.py": [
+    353,
+    353
+   ],
+   ".claude/scripts/tests/test_r375_02e1_fault_fuzz_20261214.py": [
+    48
+   ],
+   ".claude/scripts/tests/test_r375_1521_session_lifecycle_20261214.py": [
+    27
+   ],
+   ".claude/scripts/tests/test_r375_ledger_corrupt_recovery_20261213.py": [
+    16
+   ],
+   ".claude/scripts/tests/test_r375j_memory_admission.py": [
+    166,
+    624,
+    647,
+    659,
+    705,
+    717,
+    731,
+    740,
+    753,
+    775,
+    787,
+    817,
+    844,
+    861,
+    884,
+    885,
+    904,
+    925,
+    937,
+    948,
+    989,
+    990
+   ],
+   ".claude/scripts/tests/test_r824_timing_isolation_20261214.py": [
+    107,
+    315,
+    319,
+    321
+   ],
+   ".claude/scripts/tests/test_request_id_namespace_20261214.py": [
+    19
+   ],
+   ".claude/scripts/tests/test_shared_admission_20261217.py": [
+    98,
+    119,
+    195,
+    195,
+    196
+   ],
+   "guide.txt": [
+    524,
+    764,
+    779,
+    779,
+    803,
+    837,
+    1601,
+    1602,
+    2781,
+    2782,
+    2828,
+    2828,
+    2828,
+    2829,
+    2829,
+    2848,
+    2934,
+    2979,
+    3098,
+    3098
+   ]
+  },
+  "flag_or_config_file": {
+   ".claude-plugin/docs/migration-map.md": [
+    105,
+    106,
+    107,
+    108
+   ],
+   ".claude-plugin/plugin.json": [
+    115
+   ],
+   ".claude/commands/check-agents.md": [
+    18,
+    19,
+    19
+   ],
+   ".claude/commands/exec_remote-status.md": [
+    25
+   ],
+   ".claude/commands/godmode.md": [
+    9,
+    10,
+    10,
+    17,
+    22,
+    22
+   ],
+   ".claude/commands/install-to.md": [
+    29,
+    69
+   ],
+   ".claude/commands/orcauto-start.md": [
+    10,
+    10,
+    11,
+    11,
+    15,
+    17,
+    20,
+    22,
+    25,
+    29
+   ],
+   ".claude/hooks/cleanup-orphans.sh": [
+    43,
+    44
+   ],
+   ".claude/hooks/hooks.json": [
+    32,
+    35
+   ],
+   ".claude/hooks/tool-dispatch.py": [
+    90
+   ],
+   ".claude/hooks/tool/heartbeat.py": [
+    1,
+    3,
+    18
+   ],
+   ".claude/orca-workers-config.json": [
+    16
+   ],
+   ".claude/rules/execution-contract.md": [
+    129,
+    130
+   ],
+   ".claude/scripts/claude-auto.bat": [
+    29,
+    32,
+    34,
+    41,
+    41
+   ],
+   ".claude/scripts/codex-auto.bat": [
+    20,
+    23,
+    25,
+    32,
+    32,
+    145,
+    146,
+    151,
+    152
+   ],
+   ".claude/scripts/external-watchdog.py": [
+    9,
+    31
+   ],
+   ".claude/scripts/gemini-auto.bat": [
+    20,
+    23,
+    25,
+    32,
+    32,
+    151,
+    152,
+    157,
+    158
+   ],
+   ".claude/scripts/haiku-auto.bat": [
+    18,
+    19,
+    21,
+    28,
+    28,
+    117,
+    118,
+    123,
+    124
+   ],
+   ".claude/scripts/lib/README.md": [
+    243,
+    243
+   ],
+   ".claude/scripts/lib/orch_names.py": [
+    32,
+    33,
+    34
+   ],
+   ".claude/scripts/lib/repair_sandbox.py": [
+    419,
+    421
+   ],
+   ".claude/scripts/lib/validate.py": [
+    7,
+    41,
+    143
+   ],
+   ".claude/scripts/orca-status.sh": [
+    43,
+    67
+   ],
+   ".claude/scripts/prompt-hooks-presets.json": [
+    446
+   ],
+   ".claude/scripts/retired-hooks.json": [
+    95
+   ],
+   ".claude/scripts/tests/test_agent_counts_by_memory.py": [
+    137,
+    375,
+    375
+   ],
+   ".claude/scripts/tests/test_high_risk_points_20261217.py": [
+    344
+   ],
+   ".claude/scripts/tests/test_orch_names_20261218.py": [
+    316
+   ],
+   ".claude/scripts/uninstall.sh": [
+    49,
+    53
+   ],
+   ".claude/scripts/watchdog.py": [
+    123,
+    125
+   ],
+   ".claude/scripts/worker-health.sh": [
+    4
+   ],
+   ".claude/skills/exec_orca-auto.md": [
+    31,
+    32,
+    33,
+    34,
+    54,
+    55,
+    58,
+    58,
+    58,
+    77,
+    77,
+    90,
+    90,
+    90,
+    91,
+    111,
+    114
+   ],
+   ".claude/skills/haiku-validator.md": [
+    41,
+    150
+   ],
+   ".claude/skills/state_session.md": [
+    96,
+    97,
+    98
+   ],
+   ".gitignore": [
+    49,
+    50,
+    51
+   ],
+   "CLAUDE.md": [
+    190,
+    190,
+    191
+   ],
+   "docs/screens/our-html/func-247-automation.html": [
+    202
+   ],
+   "guide.txt": [
+    640,
+    831,
+    831,
+    3093
+   ],
+   "install.bat": [
+    461,
+    462,
+    463,
+    464,
+    734
+   ],
+   "plugins/exec_orch/commands/check-agents.md": [
+    18,
+    19,
+    19
+   ],
+   "plugins/exec_orch/commands/godmode.md": [
+    9,
+    10,
+    10,
+    17,
+    22,
+    22
+   ],
+   "plugins/exec_orch/commands/install-to.md": [
+    29,
+    69
+   ],
+   "plugins/exec_orch/commands/orcauto-start.md": [
+    10,
+    10,
+    11,
+    11,
+    15,
+    17,
+    20,
+    22,
+    25,
+    29
+   ],
+   "plugins/exec_orch/pipeline.md": [
+    26
+   ],
+   "plugins/exec_orch/skills/exec_orca-auto.md": [
+    31,
+    32,
+    33,
+    34,
+    54,
+    55,
+    58,
+    58,
+    58,
+    77,
+    77,
+    90,
+    90,
+    90,
+    91,
+    111,
+    114
+   ],
+   "plugins/exec_orch/skills/state_session.md": [
+    96,
+    97,
+    98
+   ],
+   "plugins/exec_remote/commands/status.md": [
+    25
+   ],
+   "plugins/exec_session_guard/hooks/cleanup-orphans.sh": [
+    43,
+    44
+   ],
+   "plugins/review_qa/skills/haiku-validator.md": [
+    41,
+    150
+   ],
+   "setup/BUILD.md": [
+    88,
+    88
+   ],
+   "setup/modules/03-settings.bat": [
+    89,
+    89,
+    90,
+    91,
+    92
+   ],
+   "setup/modules/09-finalize.bat": [
+    93,
+    93,
+    94,
+    97
+   ],
+   "setup/scripts/auto-dev-wrapper.bat": [
+    19,
+    22,
+    22
+   ],
+   "setup/setup.iss": [
+    286,
+    287,
+    314,
+    315,
+    317,
+    318
+   ],
+   "setup/templates/settings.template.json": [
+    438
+   ]
+  },
+  "global_queue": {
+   ".claude/scripts/auto-dispatch.py": [
+    7
+   ],
+   ".claude/scripts/codex-auto-global.bat": [
+    8,
+    17
+   ],
+   ".claude/scripts/gemini-auto-global.bat": [
+    11
+   ],
+   ".claude/scripts/hourly-report.sh": [
+    23,
+    31,
+    34
+   ],
+   ".claude/scripts/install.sh": [
+    6,
+    49,
+    49,
+    49,
+    49,
+    50,
+    50,
+    56
+   ],
+   ".claude/scripts/lib/orch_names.py": [
+    4
+   ],
+   ".claude/scripts/orca-dispatch.bat": [
+    15,
+    34
+   ],
+   ".claude/scripts/orca-status.sh": [
+    6,
+    30,
+    31,
+    32,
+    33,
+    34,
+    44,
+    66
+   ],
+   ".claude/scripts/uninstall.sh": [
+    6,
+    37,
+    64
+   ],
+   ".claude/skills/exec_orca-auto.md": [
+    19,
+    40,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    59,
+    80,
+    81,
+    94,
+    95,
+    96,
+    97,
+    111,
+    115
+   ],
+   ".claude/skills/web-cli-dialogue-workflow.md": [
+    64
+   ],
+   "CLAUDE.md": [
+    192,
+    199,
+    200,
+    237
+   ],
+   "docs/install/README.md": [
+    198,
+    211,
+    219,
+    354
+   ],
+   "guide.txt": [
+    225
+   ],
+   "plugins/exec_orch/pipeline.md": [
+    66
+   ],
+   "plugins/exec_orch/skills/exec_orca-auto.md": [
+    19,
+    40,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    59,
+    80,
+    81,
+    94,
+    95,
+    96,
+    97,
+    111,
+    115
+   ],
+   "plugins/exec_orch/skills/web-cli-dialogue-workflow.md": [
+    64
+   ],
+   "setup/modules/04-commands.bat": [
+    17
+   ],
+   "setup/modules/12-kit-sync.bat": [
+    72,
+    74,
+    75,
+    76,
+    77,
+    78,
+    79
+   ]
+  },
+  "orcl_orcr": {
+   ".claude/scripts/tests/test_orch_names_20261218.py": [
+    6,
+    342,
+    350
+   ]
+  },
+  "product_mention": {
+   ".claude-plugin/docs/migration-map.md": [
+    23,
+    136
+   ],
+   ".claude/commands/exec_status.md": [
+    8
+   ],
+   ".claude/commands/gemini-recap.md": [
+    9
+   ],
+   ".claude/hooks/auto-install-deps.sh": [
+    153,
+    157
+   ],
+   ".claude/hooks/hooks.json": [
+    36
+   ],
+   ".claude/hooks/prompt/suggest_skills.py": [
+    28
+   ],
+   ".claude/hooks/suggest-skills.sh": [
+    69
+   ],
+   ".claude/rules-ref/model-release-notes.md": [
+    35
+   ],
+   ".claude/scripts/broker-setup.ps1": [
+    5,
+    10,
+    31,
+    32,
+    48,
+    49
+   ],
+   ".claude/scripts/codex-auto.bat": [
+    144
+   ],
+   ".claude/scripts/elevated-runner.ps1": [
+    2,
+    8,
+    9,
+    10,
+    15,
+    16
+   ],
+   ".claude/scripts/elevated-task.ps1": [
+    4,
+    23,
+    24,
+    29
+   ],
+   ".claude/scripts/external-watchdog.py": [
+    144
+   ],
+   ".claude/scripts/gemini-auto.bat": [
+    150
+   ],
+   ".claude/scripts/haiku-auto.bat": [
+    116
+   ],
+   ".claude/scripts/install.sh": [
+    46,
+    48
+   ],
+   ".claude/scripts/lib/README.md": [
+    80,
+    174,
+    232
+   ],
+   ".claude/scripts/lib/auto_goal_from_prompt.py": [
+    32,
+    34,
+    38,
+    38,
+    132
+   ],
+   ".claude/scripts/lib/improvement_db.py": [
+    365,
+    421,
+    1393,
+    1394,
+    1396
+   ],
+   ".claude/scripts/lib/independent_verifier.py": [
+    1435,
+    1809,
+    1842,
+    1846,
+    1848,
+    1849,
+    1862,
+    2219,
+    3743
+   ],
+   ".claude/scripts/lib/orch_names.py": [
+    1,
+    31,
+    35
+   ],
+   ".claude/scripts/lib/repair_sandbox.py": [
+    49
+   ],
+   ".claude/scripts/lib/state_db.py": [
+    1921
+   ],
+   ".claude/scripts/lib/validate.py": [
+    11,
+    75,
+    76,
+    132,
+    133
+   ],
+   ".claude/scripts/mcp-direct-launch.py": [
+    11,
+    11,
+    170,
+    190,
+    236
+   ],
+   ".claude/scripts/nightly-optimize.bat": [
+    7
+   ],
+   ".claude/scripts/orca-10min-loop.bat": [
+    8,
+    14
+   ],
+   ".claude/scripts/orca-dispatch.bat": [
+    5
+   ],
+   ".claude/scripts/orca-status.sh": [
+    2,
+    18
+   ],
+   ".claude/scripts/own-cleanup.py": [
+    40
+   ],
+   ".claude/scripts/rag-graph.py": [
+    26
+   ],
+   ".claude/scripts/scheduler-event-log.ps1": [
+    19
+   ],
+   ".claude/scripts/stage1-agent-isolation-check.ps1": [
+    3,
+    14
+   ],
+   ".claude/scripts/statusline_context.py": [
+    2473,
+    2484,
+    2899,
+    3280
+   ],
+   ".claude/scripts/suggest-command-from-context.py": [
+    26
+   ],
+   ".claude/scripts/switch-orca-tasks-to-s4u.ps1": [
+    1,
+    6,
+    9
+   ],
+   ".claude/scripts/test-phase1-vertical-poc.py": [
+    117
+   ],
+   ".claude/scripts/test-state-db.py": [
+    226
+   ],
+   ".claude/scripts/tests/conftest.py": [
+    6
+   ],
+   ".claude/scripts/tests/test_durable_residual_20261218.py": [
+    51
+   ],
+   ".claude/scripts/tests/test_idempotent_ids_ownership_20261218.py": [
+    46
+   ],
+   ".claude/scripts/tests/test_orch_names_20261218.py": [
+    6
+   ],
+   ".claude/scripts/tests/test_phase17_ops_fixes.py": [
+    502,
+    522,
+    559,
+    559,
+    561
+   ],
+   ".claude/scripts/tests/test_r365_elevated_task.py": [
+    125
+   ],
+   ".claude/scripts/tests/test_r375_8785_judgment_learning_20261214.py": [
+    146
+   ],
+   ".claude/scripts/tests/test_r375_996f_run_hidden_20261215.py": [
+    60
+   ],
+   ".claude/scripts/tests/test_r375_improvement_db.py": [
+    216,
+    217,
+    228,
+    239,
+    241,
+    243,
+    245,
+    245,
+    248,
+    306,
+    307,
+    315,
+    322,
+    328,
+    330,
+    331,
+    334,
+    335,
+    337,
+    338,
+    339,
+    341,
+    343,
+    344,
+    346,
+    350,
+    351,
+    364,
+    367
+   ],
+   ".claude/scripts/tests/test_sqlite_workload_20261217.py": [
+    25,
+    52,
+    54,
+    63
+   ],
+   ".claude/scripts/tests/test_stage1_isolation_check.py": [
+    3,
+    78
+   ],
+   ".claude/scripts/watchdog.py": [
+    123,
+    305
+   ],
+   ".claude/scripts/weekly-audit.bat": [
+    7
+   ],
+   ".claude/skills/exec_orca-auto.md": [
+    11
+   ],
+   ".claude/skills/route_dispatch.md": [
+    175
+   ],
+   ".claude/skills/skill-38-token-watchdog.md": [
+    18
+   ],
+   ".claude/skills/skill-sec-guidance.md": [
+    37
+   ],
+   ".claude/skills/skill-test-generation.md": [
+    41
+   ],
+   ".claude/skills/state_session.md": [
+    95
+   ],
+   "CLAUDE.md": [
+    104,
+    189
+   ],
+   "docs/CLAUDE_ACCOUNT_SEPARATION.md": [
+    84
+   ],
+   "docs/operational-checklist.md": [
+    29
+   ],
+   "docs/routing-policy.md": [
+    376,
+    378,
+    378
+   ],
+   "docs/screens/_analysis/orchestration-v1-gap-analysis.md": [
+    46,
+    140
+   ],
+   "guide.txt": [
+    518,
+    551,
+    915,
+    923,
+    923,
+    2627,
+    2647
+   ],
+   "install.bat": [
+    461,
+    465
+   ],
+   "plugins/exec_learning/commands/gemini-recap.md": [
+    9
+   ],
+   "plugins/exec_orch/commands/exec_status.md": [
+    8
+   ],
+   "plugins/exec_orch/hooks/auto-install-deps.sh": [
+    153,
+    157
+   ],
+   "plugins/exec_orch/references/accessibility-toolkit.md": [
+    133
+   ],
+   "plugins/exec_orch/skills/exec_orca-auto.md": [
+    11
+   ],
+   "plugins/exec_orch/skills/route_dispatch.md": [
+    175
+   ],
+   "plugins/exec_orch/skills/state_session.md": [
+    95
+   ],
+   "plugins/sec_guidance/skills/skill-sec-guidance.md": [
+    37
+   ],
+   "plugins/test_gen/skills/skill-test-generation.md": [
+    41
+   ],
+   "setup/modules/03-settings.bat": [
+    86,
+    93
+   ],
+   "setup/modules/12-kit-sync.bat": [
+    71,
+    73
+   ],
+   "setup/modules/19-orca-10min-loop.bat": [
+    3
+   ]
+  },
+  "python_identifier": {
+   ".claude-plugin/plugin.json": [
+    120
+   ],
+   ".claude/scripts/lib/README.md": [
+    80,
+    179,
+    180
+   ],
+   ".claude/scripts/lib/improvement_db.py": [
+    328,
+    345,
+    350
+   ],
+   ".claude/scripts/lib/independent_verifier.py": [
+    1436,
+    1445,
+    3744,
+    3755
+   ],
+   ".claude/scripts/lib/state_db.py": [
+    1473,
+    1474,
+    1495,
+    1920,
+    1926,
+    1926
+   ],
+   ".claude/scripts/orca-10min-loop.py": [
+    146,
+    365
+   ],
+   ".claude/scripts/request-ledger.py": [
+    563
+   ],
+   ".claude/scripts/statusline_context.py": [
+    639
+   ],
+   ".claude/scripts/test-state-db.py": [
+    20,
+    225,
+    227,
+    230,
+    233,
+    282,
+    282
+   ],
+   ".claude/scripts/tests/test_13b7_db_sync_three_pc_20261214.py": [
+    158,
+    171,
+    175,
+    186,
+    248
+   ],
+   ".claude/scripts/tests/test_R824_nodeid_sets_20261217.py": [
+    312,
+    321,
+    354,
+    363,
+    408,
+    418,
+    448,
+    458,
+    500
+   ],
+   ".claude/scripts/tests/test_phase17_ops_fixes.py": [
+    79,
+    86
+   ],
+   ".claude/scripts/tests/test_phase19_ledger_goal_policy.py": [
+    99,
+    103
+   ],
+   ".claude/scripts/tests/test_phase20_v10_safety.py": [
+    36,
+    239
+   ],
+   ".claude/scripts/tests/test_r350_staging_preflight.py": [
+    352,
+    355
+   ],
+   ".claude/scripts/tests/test_r375_improvement_db.py": [
+    305,
+    306,
+    322,
+    352,
+    364
+   ],
+   ".claude/scripts/tests/test_report_index_isolation.py": [
+    50
+   ],
+   ".claude/scripts/tests/test_shared_admission_20261217.py": [
+    194,
+    197
+   ],
+   ".claude/scripts/tests/test_sqlite_workload_20261217.py": [
+    222,
+    226
+   ],
+   ".claude/scripts/watchdog.py": [
+    30,
+    122,
+    132,
+    135,
+    306
+   ],
+   "guide.txt": [
+    2830
+   ]
+  },
+  "scheduler_or_os_name": {
+   ".claude/rules-ref/artifact-freshness-check.md": [
+    57
+   ],
+   ".claude/rules-ref/language-standards.md": [
+    125
+   ],
+   ".claude/rules/batch-api-nightly.md": [
+    75
+   ],
+   ".claude/scripts/capture-window.ps1": [
+    20,
+    34,
+    36,
+    37,
+    44
+   ],
+   ".claude/scripts/daily-artifact-refresh.py": [
+    6
+   ],
+   ".claude/scripts/external-watchdog-register.bat": [
+    22
+   ],
+   ".claude/scripts/external-watchdog-unregister.bat": [
+    3
+   ],
+   ".claude/scripts/fix-s4u-task-actions.ps1": [
+    12,
+    13,
+    31,
+    31
+   ],
+   ".claude/scripts/lib/ops_metrics.py": [
+    126
+   ],
+   ".claude/scripts/lib/self_healing.py": [
+    520
+   ],
+   ".claude/scripts/scheduler-event-log.ps1": [
+    19
+   ],
+   ".claude/scripts/tests/test_phase20_v10_safety.py": [
+    1503,
+    1513
+   ],
+   "CLAUDE.md": [
+    218
+   ],
+   "docs/install/README.md": [
+    253,
+    425,
+    425
+   ],
+   "guide.txt": [
+    604,
+    604,
+    604,
+    1593,
+    2494,
+    2501,
+    2619,
+    2666
+   ],
+   "plugins/exec_orch/hooks/install-external-watchdog.sh": [
+    20
+   ],
+   "setup/BUILD.md": [
+    103,
+    104,
+    105
+   ],
+   "setup/modules/18-daily-artifact-refresh.bat": [
+    12
+   ],
+   "setup/modules/19-orca-10min-loop.bat": [
+    27,
+    29,
+    30,
+    35,
+    36,
+    40,
+    44,
+    48,
+    49,
+    50
+   ],
+   "setup/modules/19-webtech-sync.bat": [
+    30,
+    32,
+    45,
+    46
+   ],
+   "setup/modules/_task-allow-battery.bat": [
+    5
+   ]
+  },
+  "script_name": {
+   ".claude/commands/exec_orch.md": [
+    19
+   ],
+   ".claude/commands/exec_remote-mobile.md": [
+    57
+   ],
+   ".claude/commands/exec_status.md": [
+    8
+   ],
+   ".claude/commands/gemini-recap.md": [
+    9,
+    29,
+    54
+   ],
+   ".claude/hooks/hook-gemini-recap.sh": [
+    79,
+    80
+   ],
+   ".claude/hooks/hook-worker-failure.sh": [
+    36
+   ],
+   ".claude/hooks/prompt/_common.py": [
+    210
+   ],
+   ".claude/hooks/prompt/surface_log_errors.py": [
+    3
+   ],
+   ".claude/scripts/lib/ops_metrics.py": [
+    4,
+    21
+   ],
+   ".claude/scripts/lib/supervisor.py": [
+    1125
+   ],
+   ".claude/scripts/orca-10min-loop.bat": [
+    20,
+    35,
+    43,
+    48,
+    55,
+    56,
+    62,
+    67
+   ],
+   ".claude/scripts/orca-10min-loop.py": [
+    7,
+    8,
+    34
+   ],
+   ".claude/scripts/orca-dispatch.bat": [
+    5,
+    8,
+    24,
+    25,
+    30,
+    59,
+    63,
+    64
+   ],
+   ".claude/scripts/orca-status.sh": [
+    2
+   ],
+   ".claude/scripts/statusline_context.py": [
+    877
+   ],
+   ".claude/scripts/switch-orca-tasks-to-s4u.ps1": [
+    1
+   ],
+   ".claude/scripts/test-10min-loop.sh": [
+    2,
+    7,
+    12
+   ],
+   ".claude/scripts/tests/test_orch_names_20261218.py": [
+    317,
+    317,
+    317,
+    318,
+    318,
+    320
+   ],
+   ".claude/scripts/tests/test_phase17_ops_fixes.py": [
+    79,
+    131
+   ],
+   ".claude/scripts/tests/test_phase19_ledger_goal_policy.py": [
+    99
+   ],
+   ".claude/scripts/tests/test_phase20_v10_safety.py": [
+    36,
+    239
+   ],
+   ".claude/scripts/tests/test_report_index_isolation.py": [
+    50
+   ],
+   ".claude/scripts/tests/test_sqlite_workload_20261217.py": [
+    212
+   ],
+   ".claude/skills/exec_orca-auto.md": [
+    105
+   ],
+   ".claude/workflows/05-execute.yaml": [
+    28
+   ],
+   "CLAUDE.md": [
+    198,
+    232
+   ],
+   "docs/install/README.md": [
+    218
+   ],
+   "guide.txt": [
+    622,
+    639,
+    866,
+    876,
+    1435,
+    1856,
+    2182,
+    2189,
+    2190,
+    2495,
+    2495,
+    2502,
+    2512,
+    2516,
+    2520,
+    2595,
+    2619,
+    2659,
+    3049
+   ],
+   "plugins/exec_learning/commands/gemini-recap.md": [
+    9,
+    29,
+    54
+   ],
+   "plugins/exec_learning/hooks/hook-worker-failure.sh": [
+    36
+   ],
+   "plugins/exec_orch/commands/exec_orch.md": [
+    19
+   ],
+   "plugins/exec_orch/commands/exec_status.md": [
+    8
+   ],
+   "plugins/exec_orch/pipeline.md": [
+    60,
+    101
+   ],
+   "plugins/exec_orch/skills/exec_orca-auto.md": [
+    105
+   ],
+   "plugins/exec_remote/commands/mobile.md": [
+    57
+   ],
+   "plugins/exec_session_guard/hooks/hook-gemini-recap.sh": [
+    79,
+    80
+   ],
+   "setup/BUILD.md": [
+    105
+   ],
+   "setup/modules/19-orca-10min-loop.bat": [
+    19
+   ]
+  },
+  "state_db": {
+   ".claude/agents/pm.md": [
+    13
+   ],
+   ".claude/commands/ai-system-stages.md": [
+    39
+   ],
+   ".claude/commands/cleanup.md": [
+    17,
+    39,
+    48
+   ],
+   ".claude/commands/copilot-dispatch.md": [
+    58
+   ],
+   ".claude/commands/graph-run.md": [
+    74
+   ],
+   ".claude/commands/install-to.md": [
+    28
+   ],
+   ".claude/commands/walkthrough.md": [
+    27,
+    33
+   ],
+   ".claude/hooks/cleanup-orphans.sh": [
+    85
+   ],
+   ".claude/hooks/ensure-state.sh": [
+    3,
+    5,
+    33
+   ],
+   ".claude/hooks/hook-09-ocr-verify.sh": [
+    186
+   ],
+   ".claude/hooks/lookup-history.sh": [
+    34
+   ],
+   ".claude/hooks/prompt/inject_experience.py": [
+    16,
+    32
+   ],
+   ".claude/hooks/prompt/ledger_auto_register.py": [
+    516
+   ],
+   ".claude/hooks/prompt/lookup_history.py": [
+    1,
+    38
+   ],
+   ".claude/hooks/prompt/save_user_prompt.py": [
+    1
+   ],
+   ".claude/hooks/prompt/suggest_skills.py": [
+    28
+   ],
+   ".claude/hooks/prompt/user_prompt_auto_planner.py": [
+    219
+   ],
+   ".claude/hooks/save-session-summary.sh": [
+    31
+   ],
+   ".claude/hooks/save-user-prompt.sh": [
+    2
+   ],
+   ".claude/hooks/session-start-recap.sh": [
+    9
+   ],
+   ".claude/hooks/session-stop-snapshot.sh": [
+    11
+   ],
+   ".claude/hooks/suggest-skills.sh": [
+    70
+   ],
+   ".claude/hooks/tool/approval_gate_detect.py": [
+    783,
+    783
+   ],
+   ".claude/hooks/tool/enforce_file_naming.py": [
+    1
+   ],
+   ".claude/hooks/tool/protect_critical_files.py": [
+    25
+   ],
+   ".claude/hooks/tool/verify_after_edit_logger.py": [
+    1,
+    4
+   ],
+   ".claude/rules-ref/auto-optimization.md": [
+    27,
+    47,
+    48,
+    75,
+    89,
+    91
+   ],
+   ".claude/rules-ref/conversation-history.md": [
+    18,
+    18,
+    25,
+    25,
+    26,
+    86,
+    90
+   ],
+   ".claude/rules-ref/investigation-discipline.md": [
+    69
+   ],
+   ".claude/rules-ref/measurement-two-deaths.md": [
+    55
+   ],
+   ".claude/rules-ref/production-file-management.md": [
+    50,
+    51,
+    55,
+    80,
+    112,
+    113,
+    135
+   ],
+   ".claude/rules-ref/solution-reuse.md": [
+    72,
+    139
+   ],
+   ".claude/rules-ref/user-emotion.md": [
+    87
+   ],
+   ".claude/rules/cleanup-policy.md": [
+    69
+   ],
+   ".claude/rules/conversation-history.md": [
+    14,
+    14
+   ],
+   ".claude/rules/embedding-strategy.md": [
+    43
+   ],
+   ".claude/rules/execution-contract.md": [
+    280
+   ],
+   ".claude/rules/gemini-review-policy.md": [
+    32
+   ],
+   ".claude/scripts/adaptive-audit.py": [
+    29
+   ],
+   ".claude/scripts/adaptive-measure.py": [
+    4,
+    37,
+    43
+   ],
+   ".claude/scripts/adaptive-schema-migrate.py": [
+    28,
+    47
+   ],
+   ".claude/scripts/aggregate-rule-adherence.py": [
+    5,
+    24,
+    67,
+    85
+   ],
+   ".claude/scripts/anti-ping-pong.py": [
+    32,
+    33
+   ],
+   ".claude/scripts/audit-15-axes.py": [
+    143,
+    144,
+    145
+   ],
+   ".claude/scripts/audit_file_write.py": [
+    2,
+    14,
+    15
+   ],
+   ".claude/scripts/auto-dispatch.py": [
+    32,
+    216
+   ],
+   ".claude/scripts/auto-save-next-actions.py": [
+    13,
+    47,
+    684
+   ],
+   ".claude/scripts/build-arch-lecture-doc.py": [
+    909,
+    951,
+    952,
+    962,
+    1009,
+    1010,
+    1014,
+    1060,
+    1117,
+    1168,
+    1277
+   ],
+   ".claude/scripts/build-korean-html-diagrams.py": [
+    226,
+    296,
+    341
+   ],
+   ".claude/scripts/cleanup-on-demand.sh": [
+    31
+   ],
+   ".claude/scripts/cost-dashboard.py": [
+    1,
+    12,
+    18
+   ],
+   ".claude/scripts/dashboard.py": [
+    3,
+    26
+   ],
+   ".claude/scripts/expire-stale.py": [
+    27
+   ],
+   ".claude/scripts/final-verification.py": [
+    20,
+    170
+   ],
+   ".claude/scripts/health-check.py": [
+    202,
+    203
+   ],
+   ".claude/scripts/hook-profile.py": [
+    6,
+    24,
+    43,
+    72
+   ],
+   ".claude/scripts/hourglass-audit.py": [
+    178,
+    182
+   ],
+   ".claude/scripts/init-state-db.py": [
+    184
+   ],
+   ".claude/scripts/inject-experience.py": [
+    32
+   ],
+   ".claude/scripts/inject-lecturer-intros.py": [
+    32,
+    37
+   ],
+   ".claude/scripts/integrated-audit.py": [
+    40,
+    201,
+    349,
+    542
+   ],
+   ".claude/scripts/kit-stats.py": [
+    22,
+    86,
+    93,
+    104
+   ],
+   ".claude/scripts/learn-style.py": [
+    2,
+    7,
+    8,
+    9,
+    29
+   ],
+   ".claude/scripts/learn-user-patterns.py": [
+    5,
+    18,
+    54,
+    80
+   ],
+   ".claude/scripts/learning-report.py": [
+    34,
+    40,
+    139,
+    141
+   ],
+   ".claude/scripts/lib/README.md": [
+    188,
+    198
+   ],
+   ".claude/scripts/lib/agent_registry.py": [
+    384,
+    395
+   ],
+   ".claude/scripts/lib/auto_goal_from_prompt.py": [
+    29
+   ],
+   ".claude/scripts/lib/broker.py": [
+    8,
+    160
+   ],
+   ".claude/scripts/lib/conversation_logger.py": [
+    16
+   ],
+   ".claude/scripts/lib/fable_cap.py": [
+    112
+   ],
+   ".claude/scripts/lib/improvement_db.py": [
+    1,
+    3,
+    7,
+    160,
+    329,
+    329,
+    337,
+    337,
+    1390,
+    1393,
+    1398,
+    1400,
+    1405
+   ],
+   ".claude/scripts/lib/independent_verifier.py": [
+    56,
+    333,
+    337,
+    339,
+    5044
+   ],
+   ".claude/scripts/lib/ledger_goal_integrity.py": [
+    27,
+    48
+   ],
+   ".claude/scripts/lib/ops_metrics.py": [
+    20
+   ],
+   ".claude/scripts/lib/orch_names.py": [
+    4,
+    30
+   ],
+   ".claude/scripts/lib/planner.py": [
+    44,
+    164
+   ],
+   ".claude/scripts/lib/platform_api.py": [
+    24
+   ],
+   ".claude/scripts/lib/real_repair_chain.py": [
+    391,
+    402,
+    417
+   ],
+   ".claude/scripts/lib/redact.py": [
+    3
+   ],
+   ".claude/scripts/lib/runner.py": [
+    20,
+    34
+   ],
+   ".claude/scripts/lib/self_healing.py": [
+    36,
+    52,
+    627
+   ],
+   ".claude/scripts/lib/state_db.py": [
+    30,
+    62,
+    104,
+    1339
+   ],
+   ".claude/scripts/lib/supervisor.py": [
+    33
+   ],
+   ".claude/scripts/lib/task_state.py": [
+    4,
+    23
+   ],
+   ".claude/scripts/lib/tech_discovery.py": [
+    12,
+    30,
+    46
+   ],
+   ".claude/scripts/lib/trace.py": [
+    234,
+    309,
+    476,
+    1197,
+    1198
+   ],
+   ".claude/scripts/lib/validate.py": [
+    9,
+    62
+   ],
+   ".claude/scripts/lib/vcs_capability.py": [
+    359,
+    362,
+    383
+   ],
+   ".claude/scripts/log-activation.py": [
+    1,
+    12
+   ],
+   ".claude/scripts/log-decision.py": [
+    3,
+    21
+   ],
+   ".claude/scripts/mark-applied.py": [
+    28
+   ],
+   ".claude/scripts/memory-candidate.py": [
+    41,
+    49,
+    94
+   ],
+   ".claude/scripts/migrate-approval-gate.py": [
+    1
+   ],
+   ".claude/scripts/nightly-optimize.py": [
+    20
+   ],
+   ".claude/scripts/orca-10min-loop.bat": [
+    54
+   ],
+   ".claude/scripts/orca-10min-loop.py": [
+    33
+   ],
+   ".claude/scripts/promote-experience.py": [
+    39
+   ],
+   ".claude/scripts/promote-solutions.py": [
+    26
+   ],
+   ".claude/scripts/rag-graph.py": [
+    14,
+    55
+   ],
+   ".claude/scripts/recall-memory.py": [
+    165,
+    168,
+    187,
+    202
+   ],
+   ".claude/scripts/recurrence-tracker.py": [
+    21,
+    34
+   ],
+   ".claude/scripts/request-ledger.py": [
+    2765
+   ],
+   ".claude/scripts/resume-last-24h.py": [
+    51,
+    139
+   ],
+   ".claude/scripts/save_solution.py": [
+    2,
+    16,
+    27,
+    409
+   ],
+   ".claude/scripts/stage1-agent-isolation-check.ps1": [
+    122,
+    122,
+    122,
+    125
+   ],
+   ".claude/scripts/standing-requirements.py": [
+    53
+   ],
+   ".claude/scripts/statusline_context.py": [
+    648,
+    2462,
+    2493,
+    3055,
+    3059,
+    3170,
+    3188,
+    3188
+   ],
+   ".claude/scripts/suggest-command-from-context.py": [
+    5,
+    17
+   ],
+   ".claude/scripts/sync-assistant-from-jsonl.py": [
+    3,
+    31
+   ],
+   ".claude/scripts/target-test-isolated.py": [
+    3
+   ],
+   ".claude/scripts/test-phase1-e2e-real.py": [
+    68,
+    70
+   ],
+   ".claude/scripts/tests/conftest.py": [
+    215,
+    219
+   ],
+   ".claude/scripts/tests/env_matrix_driver.py": [
+    132,
+    153,
+    309
+   ],
+   ".claude/scripts/tests/test_13b7_db_sync_three_pc_20261214.py": [
+    161,
+    172,
+    173,
+    183,
+    188,
+    271,
+    275,
+    277
+   ],
+   ".claude/scripts/tests/test_ai_registry_fit_r375.py": [
+    86,
+    113
+   ],
+   ".claude/scripts/tests/test_approval_concurrency_r375.py": [
+    67
+   ],
+   ".claude/scripts/tests/test_approval_gate_p0.py": [
+    4,
+    51,
+    52,
+    73,
+    126
+   ],
+   ".claude/scripts/tests/test_broker.py": [
+    71,
+    518,
+    523
+   ],
+   ".claude/scripts/tests/test_db_migration_r375.py": [
+    1,
+    50,
+    143,
+    152,
+    163,
+    164,
+    166,
+    171,
+    187,
+    194,
+    202,
+    227,
+    253,
+    270,
+    271,
+    275
+   ],
+   ".claude/scripts/tests/test_decision_replay_20261218.py": [
+    19,
+    107
+   ],
+   ".claude/scripts/tests/test_discovery_approve_once_20261217.py": [
+    16
+   ],
+   ".claude/scripts/tests/test_durable_residual_20261218.py": [
+    48,
+    107,
+    163
+   ],
+   ".claude/scripts/tests/test_fable_weekly_cap_20261218.py": [
+    33
+   ],
+   ".claude/scripts/tests/test_high_risk_points_20261217.py": [
+    468
+   ],
+   ".claude/scripts/tests/test_idempotent_ids_ownership_20261218.py": [
+    94
+   ],
+   ".claude/scripts/tests/test_l4_signal_candidates_20261217.py": [
+    42,
+    52,
+    141
+   ],
+   ".claude/scripts/tests/test_m02_residual_20261217.py": [
+    76
+   ],
+   ".claude/scripts/tests/test_next_actions_persistence.py": [
+    4,
+    28
+   ],
+   ".claude/scripts/tests/test_phase12_self_heal_ops.py": [
+    22,
+    24
+   ],
+   ".claude/scripts/tests/test_phase17_ops_fixes.py": [
+    154,
+    434,
+    1183,
+    1266,
+    1269,
+    1304,
+    1352,
+    1427,
+    1445,
+    1665,
+    2365,
+    2388,
+    2595,
+    2621
+   ],
+   ".claude/scripts/tests/test_phase18_agent_budget_gate.py": [
+    36
+   ],
+   ".claude/scripts/tests/test_phase19_ledger_goal_policy.py": [
+    26,
+    32,
+    203,
+    407,
+    430,
+    437,
+    438
+   ],
+   ".claude/scripts/tests/test_phase20_v10_safety.py": [
+    78,
+    127,
+    134,
+    145,
+    154,
+    163,
+    187,
+    203,
+    384,
+    429,
+    478,
+    782,
+    1934,
+    2153,
+    2176,
+    2182,
+    2191,
+    2195
+   ],
+   ".claude/scripts/tests/test_phase2_e2e.py": [
+    35
+   ],
+   ".claude/scripts/tests/test_phase3_auto_e2e.py": [
+    35
+   ],
+   ".claude/scripts/tests/test_phase5_self_healing.py": [
+    31
+   ],
+   ".claude/scripts/tests/test_r255_gate_hardening.py": [
+    69
+   ],
+   ".claude/scripts/tests/test_r258_own_cleanup.py": [
+    53
+   ],
+   ".claude/scripts/tests/test_r310_root_cause.py": [
+    21
+   ],
+   ".claude/scripts/tests/test_r312_counterexample.py": [
+    118
+   ],
+   ".claude/scripts/tests/test_r314_e2e_scenarios.py": [
+    91
+   ],
+   ".claude/scripts/tests/test_r317_repair_flow.py": [
+    1
+   ],
+   ".claude/scripts/tests/test_r344_experience_reuse.py": [
+    1,
+    19
+   ],
+   ".claude/scripts/tests/test_r346_ci_gate.py": [
+    44
+   ],
+   ".claude/scripts/tests/test_r346_sqlite_faults.py": [
+    1,
+    56
+   ],
+   ".claude/scripts/tests/test_r363_e2e_sim.py": [
+    41
+   ],
+   ".claude/scripts/tests/test_r375_476974b7_audit_setup_20261216.py": [
+    22
+   ],
+   ".claude/scripts/tests/test_r375_544b_counterexample_20261213.py": [
+    131
+   ],
+   ".claude/scripts/tests/test_r375_83_experience.py": [
+    17,
+    128,
+    193,
+    302
+   ],
+   ".claude/scripts/tests/test_r375_8785_judgment_learning_20261214.py": [
+    4,
+    5,
+    21,
+    59,
+    75,
+    77,
+    273,
+    278
+   ],
+   ".claude/scripts/tests/test_r375_87_experience_trust.py": [
+    2,
+    33,
+    37
+   ],
+   ".claude/scripts/tests/test_r375_88_vcs_capability.py": [
+    241
+   ],
+   ".claude/scripts/tests/test_r375_fifo_ack.py": [
+    37
+   ],
+   ".claude/scripts/tests/test_r375_improvement_db.py": [
+    36,
+    211,
+    216
+   ],
+   ".claude/scripts/tests/test_r375_old_schema_experience_20261213.py": [
+    1,
+    30
+   ],
+   ".claude/scripts/tests/test_r375h_subagent_usage.py": [
+    3,
+    48
+   ],
+   ".claude/scripts/tests/test_redact_writers.py": [
+    1,
+    38,
+    41,
+    70,
+    73
+   ],
+   ".claude/scripts/tests/test_review_queue_r375.py": [
+    904
+   ],
+   ".claude/scripts/tests/test_route_model_cap_20261217.py": [
+    18,
+    30
+   ],
+   ".claude/scripts/tests/test_skill_distill_candidates_20261218.py": [
+    1,
+    37
+   ],
+   ".claude/scripts/tests/test_sqlite_workload_20261217.py": [
+    26,
+    192
+   ],
+   ".claude/scripts/tests/test_stage1_isolation_check.py": [
+    88
+   ],
+   ".claude/scripts/tests/test_supervisor_queue_r375.py": [
+    13,
+    162
+   ],
+   ".claude/scripts/tests/test_trace_events.py": [
+    47,
+    75
+   ],
+   ".claude/scripts/tests/test_usage_route_contract_20261218.py": [
+    30
+   ],
+   ".claude/scripts/track-determinism.py": [
+    3,
+    18
+   ],
+   ".claude/scripts/verify-after-edit-logger.py": [
+    13
+   ],
+   ".claude/scripts/verify-improvement.py": [
+    27
+   ],
+   ".claude/scripts/workflow-test-repair.py": [
+    37
+   ],
+   ".claude/skills/ai-rag-bundle.md": [
+    119
+   ],
+   ".claude/skills/claude-ultracode.md": [
+    104
+   ],
+   ".claude/skills/haiku-validator.md": [
+    111,
+    125
+   ],
+   ".claude/skills/skill-approval-gate.md": [
+    64,
+    91
+   ],
+   ".cursor/rules/kit-rules.mdc": [
+    1234,
+    1235,
+    1239,
+    1264,
+    1296,
+    1297,
+    1319,
+    1339,
+    1359,
+    1360,
+    1387,
+    1401,
+    1403,
+    1504,
+    1571,
+    1582,
+    1582,
+    1589,
+    1589,
+    1590,
+    1650,
+    1654
+   ],
+   ".cursorrules": [
+    1228,
+    1229,
+    1233,
+    1258,
+    1290,
+    1291,
+    1313,
+    1333,
+    1353,
+    1354,
+    1381,
+    1395,
+    1397,
+    1498,
+    1565,
+    1576,
+    1576,
+    1583,
+    1583,
+    1584,
+    1644,
+    1648
+   ],
+   ".dockerignore": [
+    82
+   ],
+   ".github/copilot-instructions.md": [
+    1228,
+    1229,
+    1233,
+    1258,
+    1290,
+    1291,
+    1313,
+    1333,
+    1353,
+    1354,
+    1381,
+    1395,
+    1397,
+    1498,
+    1565,
+    1576,
+    1576,
+    1583,
+    1583,
+    1584,
+    1644,
+    1648
+   ],
+   ".gitignore": [
+    116
+   ],
+   ".windsurfrules": [
+    1228,
+    1229,
+    1233,
+    1258,
+    1290,
+    1291,
+    1313,
+    1333,
+    1353,
+    1354,
+    1381,
+    1395,
+    1397,
+    1498,
+    1565,
+    1576,
+    1576,
+    1583,
+    1583,
+    1584,
+    1644,
+    1648
+   ],
+   "CHANGELOG.md": [
+    46
+   ],
+   "CLAUDE.md": [
+    108,
+    109,
+    178,
+    215,
+    235
+   ],
+   "Dockerfile": [
+    75
+   ],
+   "README.md": [
+    23
+   ],
+   "SECURITY.md": [
+    144,
+    151,
+    245,
+    248
+   ],
+   "docker-compose.yml": [
+    36
+   ],
+   "docs/CLAUDE_ACCOUNT_SEPARATION.md": [
+    65,
+    66,
+    75,
+    113,
+    113
+   ],
+   "docs/FINAL_VERIFICATION.json": [
+    72
+   ],
+   "docs/FINAL_VERIFICATION.md": [
+    104
+   ],
+   "docs/P2_PLATFORM_API_SCOPE.md": [
+    16,
+    39
+   ],
+   "docs/build_claude_process_100.py": [
+    138,
+    192,
+    259,
+    269
+   ],
+   "docs/install/README.md": [
+    274
+   ],
+   "docs/metrics-guide.md": [
+    158,
+    164,
+    170,
+    183,
+    217,
+    254,
+    276,
+    299
+   ],
+   "docs/operational-checklist.md": [
+    31,
+    41,
+    56,
+    59
+   ],
+   "docs/routing-policy.md": [
+    355,
+    362,
+    369
+   ],
+   "docs/screens/_analysis/orchestration-v1-gap-analysis.md": [
+    17,
+    67,
+    137,
+    166,
+    270
+   ],
+   "docs/screens/our-html/arch-system-overview.html": [
+    138
+   ],
+   "docs/ssj/ai-tech-applications-100.md": [
+    309
+   ],
+   "guide.txt": [
+    488,
+    514,
+    523,
+    545,
+    603,
+    671,
+    783,
+    801,
+    846,
+    876,
+    1551,
+    1566,
+    1585,
+    1840,
+    1938,
+    2439,
+    2441,
+    2781,
+    2782,
+    2807,
+    2807,
+    2885,
+    2914,
+    2918,
+    2918,
+    3005,
+    3005,
+    3009,
+    3025
+   ],
+   "plugins/design_ppt/commands/ai-system-stages.md": [
+    39
+   ],
+   "plugins/design_ppt/hooks/hook-09-ocr-verify.sh": [
+    186
+   ],
+   "plugins/exec_graph/commands/graph-run.md": [
+    74
+   ],
+   "plugins/exec_harness_copilot/commands/copilot-dispatch.md": [
+    58
+   ],
+   "plugins/exec_orch/agents/pm.md": [
+    13
+   ],
+   "plugins/exec_orch/commands/cleanup.md": [
+    17,
+    39,
+    48
+   ],
+   "plugins/exec_orch/commands/install-to.md": [
+    28
+   ],
+   "plugins/exec_orch/commands/walkthrough.md": [
+    27,
+    33
+   ],
+   "plugins/exec_orch/references/automation-checklist.md": [
+    67
+   ],
+   "plugins/exec_orch/skills/ai-rag-bundle.md": [
+    119
+   ],
+   "plugins/exec_orch/skills/claude-ultracode.md": [
+    104
+   ],
+   "plugins/exec_orch/skills/skill-approval-gate.md": [
+    64,
+    91
+   ],
+   "plugins/exec_session_guard/hooks/cleanup-orphans.sh": [
+    85
+   ],
+   "plugins/exec_session_guard/hooks/outbox-write.sh": [
+    70
+   ],
+   "plugins/exec_session_guard/hooks/process-outbox.sh": [
+    22
+   ],
+   "plugins/review_qa/skills/haiku-validator.md": [
+    111,
+    125
+   ],
+   "setup/BUILD.md": [
+    105
+   ],
+   "setup/modules/13-init-state-db.bat": [
+    29
+   ],
+   "setup/templates/user_style_profile.md": [
+    3,
+    8,
+    114
+   ]
+  }
+ },
+ "dynamic_or_indirect_sites": [
+  ".claude-plugin/docs/migration-map.md:112:exec_orca-auto.md",
+  ".claude-plugin/docs/migration-map.md:136:orca-",
+  ".claude/commands/ai-system-stages.md:39:orca.db",
+  ".claude/commands/cleanup.md:48:.claude/state/orca.db",
+  ".claude/commands/install-to.md:29:orca-enabled",
+  ".claude/commands/install-to.md:69:$TARGET/.claude/orca-enabled",
+  ".claude/commands/orcauto-stop.md:6:.claude/skills/exec_orca-auto.md",
+  ".claude/commands/orcauto-stop.md:10:exec_orca-auto",
+  ".claude/hooks/auto-install-deps.sh:157:orca-mcp",
+  ".claude/hooks/cleanup-orphans.sh:44:.claude/orca-heartbeat",
+  ".claude/hooks/cleanup-orphans.sh:85:orca.db.bak.",
+  ".claude/hooks/hook-09-ocr-verify.sh:186:$PROJECT_ROOT/.claude/state/orca.db",
+  ".claude/hooks/hook-gemini-recap.sh:80:orca-dispatch",
+  ".claude/hooks/hooks.json:35:.claude/orca-heartbeat",
+  ".claude/hooks/prompt/user_prompt_auto_planner.py:219:orca.db.activations",
+  ".claude/hooks/tool/heartbeat.py:3:$CLAUDE_PROJECT_DIR/.claude/orca-heartbeat",
+  ".claude/rules-ref/auto-optimization.md:27:orca.db",
+  ".claude/rules-ref/auto-optimization.md:48:orca.db.bak.",
+  ".claude/rules-ref/auto-optimization.md:91:orca.db",
+  ".claude/rules-ref/conversation-history.md:25:orca.db.conversations",
+  ".claude/rules-ref/conversation-history.md:26:orca.db.tasks",
+  ".claude/rules-ref/conversation-history.md:86:orca.db.tasks",
+  ".claude/rules-ref/production-file-management.md:50:orca.db.conversations",
+  ".claude/rules-ref/production-file-management.md:51:orca.db.bak.",
+  ".claude/rules-ref/production-file-management.md:55:orca.db.file_audit",
+  ".claude/rules/execution-contract.md:130:/orcauto-start",
+  ".claude/scripts/adaptive-schema-migrate.py:47:orca.db",
+  ".claude/scripts/broker-setup.ps1:5:%ProgramData%\\orca-broker",
+  ".claude/scripts/broker-setup.ps1:10:%ProgramData%\\orca-broker-io",
+  ".claude/scripts/broker-setup.ps1:31:orca-agent",
+  ".claude/scripts/broker-setup.ps1:32:orca-broker",
+  ".claude/scripts/build-arch-lecture-doc.py:909:orca.db",
+  ".claude/scripts/build-arch-lecture-doc.py:952:orca.db",
+  ".claude/scripts/build-arch-lecture-doc.py:962:orca.db",
+  ".claude/scripts/build-korean-html-diagrams.py:226:orca.db",
+  ".claude/scripts/capture-window.ps1:36:OrcaWin",
+  ".claude/scripts/capture-window.ps1:44:OrcaWin",
+  ".claude/scripts/claude-auto.bat:32:%PROJECT_ROOT%\\.claude\\orca-workers-config.json",
+  ".claude/scripts/claude-auto.bat:34:%PROJECT_ROOT%\\.claude\\orca-workers-config.json",
+  ".claude/scripts/claude-auto.bat:41:%PROJECT_ROOT%\\.claude\\orca-workers",
+  ".claude/scripts/claude-auto.bat:41:%PROJECT_ROOT%\\.claude\\orca-workers",
+  ".claude/scripts/codex-auto-global.bat:8:%USERPROFILE%\\.claude\\orca",
+  ".claude/scripts/codex-auto-global.bat:17:%USERPROFILE%\\.claude\\orca",
+  ".claude/scripts/codex-auto.bat:23:%PROJECT_ROOT%\\.claude\\orca-workers-config.json",
+  ".claude/scripts/codex-auto.bat:25:%PROJECT_ROOT%\\.claude\\orca-workers-config.json",
+  ".claude/scripts/codex-auto.bat:32:%PROJECT_ROOT%\\.claude\\orca-workers",
+  ".claude/scripts/codex-auto.bat:32:%PROJECT_ROOT%\\.claude\\orca-workers",
+  ".claude/scripts/codex-auto.bat:145:%PROJECT_ROOT%\\.claude\\orca-stopped",
+  ".claude/scripts/codex-auto.bat:146:orca-stopped",
+  ".claude/scripts/codex-auto.bat:151:%PROJECT_ROOT%\\.claude\\orca-heartbeat",
+  ".claude/scripts/codex-auto.bat:152:%PROJECT_ROOT%\\.claude\\orca-heartbeat",
+  ".claude/scripts/cost-dashboard.py:18:orca.db",
+  ".claude/scripts/elevated-runner.ps1:8:%ProgramData%\\orca-elevated",
+  ".claude/scripts/elevated-runner.ps1:9:%ProgramData%\\orca-elevated-io",
+  ".claude/scripts/elevated-runner.ps1:10:%ProgramData%\\orca-elevated-io",
+  ".claude/scripts/gemini-auto-global.bat:11:%USERPROFILE%\\.claude\\orca",
+  ".claude/scripts/gemini-auto.bat:23:%PROJECT_ROOT%\\.claude\\orca-workers-config.json",
+  ".claude/scripts/gemini-auto.bat:25:%PROJECT_ROOT%\\.claude\\orca-workers-config.json",
+  ".claude/scripts/gemini-auto.bat:32:%PROJECT_ROOT%\\.claude\\orca-workers",
+  ".claude/scripts/gemini-auto.bat:32:%PROJECT_ROOT%\\.claude\\orca-workers",
+  ".claude/scripts/gemini-auto.bat:151:%PROJECT_ROOT%\\.claude\\orca-stopped",
+  ".claude/scripts/gemini-auto.bat:152:orca-stopped",
+  ".claude/scripts/gemini-auto.bat:157:%PROJECT_ROOT%\\.claude\\orca-heartbeat",
+  ".claude/scripts/gemini-auto.bat:158:%PROJECT_ROOT%\\.claude\\orca-heartbeat",
+  ".claude/scripts/haiku-auto.bat:19:%PROJECT_ROOT%\\.claude\\orca-workers-config.json",
+  ".claude/scripts/haiku-auto.bat:21:%PROJECT_ROOT%\\.claude\\orca-workers-config.json",
+  ".claude/scripts/haiku-auto.bat:28:%PROJECT_ROOT%\\.claude\\orca-workers",
+  ".claude/scripts/haiku-auto.bat:28:%PROJECT_ROOT%\\.claude\\orca-workers",
+  ".claude/scripts/haiku-auto.bat:117:%PROJECT_ROOT%\\.claude\\orca-stopped",
+  ".claude/scripts/haiku-auto.bat:118:orca-stopped",
+  ".claude/scripts/haiku-auto.bat:123:%PROJECT_ROOT%\\.claude\\orca-heartbeat",
+  ".claude/scripts/haiku-auto.bat:124:%PROJECT_ROOT%\\.claude\\orca-heartbeat",
+  ".claude/scripts/hourly-report.sh:23:$HOME/.claude/orca",
+  ".claude/scripts/hourly-report.sh:31:$HOME/.claude/orca",
+  ".claude/scripts/hourly-report.sh:34:$HOME/.claude/orca",
+  ".claude/scripts/inject-lecturer-intros.py:32:orca.db",
+  ".claude/scripts/inject-lecturer-intros.py:37:orca.db",
+  ".claude/scripts/kit-stats.py:104:orca.db.bak.",
+  ".claude/scripts/learn-style.py:2:orca.db",
+  ".claude/scripts/learning-report.py:139:orca.db",
+  ".claude/scripts/lib/README.md:174:orca",
+  ".claude/scripts/lib/broker.py:49:ORCA_",
+  ".claude/scripts/lib/independent_verifier.py:846:ORCA_GATE_MEM_MARGIN_X",
+  ".claude/scripts/lib/independent_verifier.py:846:ORCA_GATE_MEM_MARGIN_GB",
+  ".claude/scripts/lib/independent_verifier.py:1445:orca_batch_outcomes",
+  ".claude/scripts/lib/independent_verifier.py:1801:ORCA_PSF",
+  ".claude/scripts/lib/independent_verifier.py:1842:orca-javaparse-",
+  ".claude/scripts/lib/independent_verifier.py:1862:OrcaJavaParse",
+  ".claude/scripts/lib/independent_verifier.py:2931:ORCA_GATE_WORKERS",
+  ".claude/scripts/lib/independent_verifier.py:2934:ORCA_GATE_WORKERS",
+  ".claude/scripts/lib/ledger_goal_integrity.py:48:orca.db",
+  ".claude/scripts/lib/orch_names.py:4:ORCA_",
+  ".claude/scripts/lib/orch_names.py:4:orca.db",
+  ".claude/scripts/lib/planner.py:164:orca.db",
+  ".claude/scripts/lib/repair_sandbox.py:40:ORCA_",
+  ".claude/scripts/lib/self_healing.py:52:orca.db",
+  ".claude/scripts/lib/state_db.py:27:ORCA_",
+  ".claude/scripts/mcp-direct-launch.py:11:%LOCALAPPDATA%\\\\orca-mcp",
+  ".claude/scripts/orca-10min-loop.bat:20:%USERPROFILE%\\.claude\\orca-10min-loop-wrapper.log",
+  ".claude/scripts/orca-10min-loop.bat:35:%USERPROFILE%\\.claude\\orca-10min-loop-wrapper.log",
+  ".claude/scripts/orca-10min-loop.bat:43:%SCRIPT_DIR%orca-10min-loop.py",
+  ".claude/scripts/orca-10min-loop.bat:48:%USERPROFILE%\\.claude\\orca-10min-loop-wrapper.log",
+  ".claude/scripts/orca-10min-loop.bat:55:%USERPROFILE%\\.claude\\orca-10min-loop-wrapper.log",
+  ".claude/scripts/orca-10min-loop.bat:56:%USERPROFILE%\\.claude\\orca-10min-loop-wrapper.log",
+  ".claude/scripts/orca-10min-loop.bat:62:%USERPROFILE%\\.claude\\orca-10min-loop-wrapper.log",
+  ".claude/scripts/orca-10min-loop.bat:67:%%USERPROFILE%%\\.claude\\orca-10min-loop-wrapper.log",
+  ".claude/scripts/orca-dispatch.bat:15:%USERPROFILE%\\.claude\\orca",
+  ".claude/scripts/orca-dispatch.bat:34:%USERPROFILE%\\.claude\\orca",
+  ".claude/scripts/orca-dispatch.bat:63:orca-dispatch",
+  ".claude/scripts/orca-dispatch.bat:64:orca-dispatch",
+  ".claude/scripts/orca-status.sh:32:~/.claude/orca",
+  ".claude/scripts/orca-status.sh:33:~/.claude/orca",
+  ".claude/scripts/orca-status.sh:34:~/.claude/orca",
+  ".claude/scripts/orca-status.sh:44:$HOME/.claude/orca",
+  ".claude/scripts/orca-status.sh:66:$HOME/.claude/orca",
+  ".claude/scripts/prompt-hooks-presets.json:446:$CLAUDE_PROJECT_DIR/.claude/orca-heartbeat",
+  ".claude/scripts/recurrence-tracker.py:21:orca.db.recurrence_rules",
+  ".claude/scripts/scheduler-event-log.ps1:19:Orca_10MinLoop",
+  ".claude/scripts/stage1-agent-isolation-check.ps1:122:$st\\orca.db",
+  ".claude/scripts/stage1-agent-isolation-check.ps1:122:$st\\orca.db-wal",
+  ".claude/scripts/stage1-agent-isolation-check.ps1:125:.claude\\state\\orca.db",
+  ".claude/scripts/statusline_context.py:2484:orca",
+  ".claude/scripts/statusline_context.py:3280:orca",
+  ".claude/scripts/switch-orca-tasks-to-s4u.ps1:9:Orca_",
+  ".claude/scripts/test-10min-loop.sh:7:$PROJECT_ROOT/.claude/scripts/orca-10min-loop.py",
+  ".claude/scripts/test-phase1-e2e-real.py:70:orca.db",
+  ".claude/skills/exec_orca-auto.md:14:/orcauto-stop",
+  ".claude/skills/exec_orca-auto.md:19:~/.claude/orca",
+  ".claude/skills/exec_orca-auto.md:43:~/.claude/orca",
+  ".claude/skills/exec_orca-auto.md:81:~/.claude/orca",
+  ".claude/skills/exec_orca-auto.md:95:~/.claude/orca",
+  ".claude/skills/exec_orca-auto.md:96:~/.claude/orca",
+  ".claude/skills/exec_orca-auto.md:97:~/.claude/orca",
+  ".claude/skills/exec_orca-auto.md:114:.claude/orca-workers-config.json",
+  ".claude/skills/exec_orca-auto.md:115:~/.claude/orca",
+  ".claude/skills/web-cli-dialogue-workflow.md:64:~/.claude/orca",
+  ".cursor/rules/kit-rules.mdc:1234:orca.db.conversations",
+  ".cursor/rules/kit-rules.mdc:1235:orca.db.bak.",
+  ".cursor/rules/kit-rules.mdc:1239:orca.db.file_audit",
+  ".cursor/rules/kit-rules.mdc:1339:orca.db",
+  ".cursor/rules/kit-rules.mdc:1360:orca.db.bak.",
+  ".cursor/rules/kit-rules.mdc:1403:orca.db",
+  ".cursor/rules/kit-rules.mdc:1589:orca.db.conversations",
+  ".cursor/rules/kit-rules.mdc:1590:orca.db.tasks",
+  ".cursor/rules/kit-rules.mdc:1650:orca.db.tasks",
+  ".cursorrules:1228:orca.db.conversations",
+  ".cursorrules:1229:orca.db.bak.",
+  ".cursorrules:1233:orca.db.file_audit",
+  ".cursorrules:1333:orca.db",
+  ".cursorrules:1354:orca.db.bak.",
+  ".cursorrules:1397:orca.db",
+  ".cursorrules:1583:orca.db.conversations",
+  ".cursorrules:1584:orca.db.tasks",
+  ".cursorrules:1644:orca.db.tasks",
+  ".github/copilot-instructions.md:1228:orca.db.conversations",
+  ".github/copilot-instructions.md:1229:orca.db.bak.",
+  ".github/copilot-instructions.md:1233:orca.db.file_audit",
+  ".github/copilot-instructions.md:1333:orca.db",
+  ".github/copilot-instructions.md:1354:orca.db.bak.",
+  ".github/copilot-instructions.md:1397:orca.db",
+  ".github/copilot-instructions.md:1583:orca.db.conversations",
+  ".github/copilot-instructions.md:1584:orca.db.tasks",
+  ".github/copilot-instructions.md:1644:orca.db.tasks",
+  ".gitignore:116:.claude/state/orca.db.bak.",
+  ".windsurfrules:1228:orca.db.conversations",
+  ".windsurfrules:1229:orca.db.bak.",
+  ".windsurfrules:1233:orca.db.file_audit",
+  ".windsurfrules:1333:orca.db",
+  ".windsurfrules:1354:orca.db.bak.",
+  ".windsurfrules:1397:orca.db",
+  ".windsurfrules:1583:orca.db.conversations",
+  ".windsurfrules:1584:orca.db.tasks",
+  ".windsurfrules:1644:orca.db.tasks",
+  "CHANGELOG.md:46:orca.db.conversations",
+  "CLAUDE.md:104:Orca",
+  "CLAUDE.md:104:.claude/skills/exec_orca-auto.md",
+  "CLAUDE.md:109:orca.db",
+  "CLAUDE.md:235:.claude/state/orca.db",
+  "CLAUDE.md:237:~/.claude/orca",
+  "README.md:68:exec_orca-auto",
+  "SECURITY.md:151:.claude/state/orca.db",
+  "SECURITY.md:248:.claude/state/orca.db",
+  "docs/CLAUDE_ACCOUNT_SEPARATION.md:84:Orca_",
+  "docs/CLAUDE_ACCOUNT_SEPARATION.md:113:.claude/state/orca.db.bak.",
+  "docs/build_claude_process_100.py:259:orca.db",
+  "docs/build_claude_process_100.py:269:orca.db",
+  "docs/install/README.md:198:~/.claude/orca",
+  "docs/install/README.md:211:~/.claude/orca",
+  "docs/install/README.md:425:Orca_DailyArtifactRefresh",
+  "docs/metrics-guide.md:299:.claude/state/orca.db",
+  "docs/operational-checklist.md:29:Orca_",
+  "docs/operational-checklist.md:41:.claude/state/orca.db.bak.",
+  "docs/operational-checklist.md:56:.claude/state/orca.db",
+  "docs/screens/_analysis/orchestration-v1-gap-analysis.md:17:orca.db",
+  "docs/screens/_analysis/orchestration-v1-gap-analysis.md:46:Orca",
+  "docs/screens/_analysis/orchestration-v1-gap-analysis.md:137:orca.db",
+  "docs/screens/_analysis/orchestration-v1-gap-analysis.md:166:orca.db",
+  "docs/screens/our-html/func-247-automation.html:202:orca-stopped",
+  "guide.txt:488:orca.db",
+  "guide.txt:915:%LOCALAPPDATA%\\orca-mcp",
+  "guide.txt:923:%ProgramData%\\orca-elevated",
+  "guide.txt:1566:orca.db.conversations",
+  "guide.txt:2495:switch-orca-tasks-to-s4u.ps1",
+  "guide.txt:2512:orca-10min-loop.py",
+  "guide.txt:2520:orca-10min-loop.log",
+  "install.bat:462:%TARGET%\\.claude\\orca-stopped",
+  "install.bat:463:%TARGET%\\.claude\\orca-enabled",
+  "install.bat:464:%TARGET%\\.claude\\orca-enabled",
+  "plugins/design_ppt/commands/ai-system-stages.md:39:orca.db",
+  "plugins/design_ppt/hooks/hook-09-ocr-verify.sh:186:$PROJECT_ROOT/.claude/state/orca.db",
+  "plugins/exec_orch/commands/cleanup.md:48:.claude/state/orca.db",
+  "plugins/exec_orch/commands/install-to.md:29:orca-enabled",
+  "plugins/exec_orch/commands/install-to.md:69:$TARGET/.claude/orca-enabled",
+  "plugins/exec_orch/commands/orcauto-stop.md:6:.claude/skills/exec_orca-auto.md",
+  "plugins/exec_orch/commands/orcauto-stop.md:10:exec_orca-auto",
+  "plugins/exec_orch/hooks/auto-install-deps.sh:157:orca-mcp",
+  "plugins/exec_orch/references/accessibility-toolkit.md:133:Orca",
+  "plugins/exec_orch/references/automation-checklist.md:67:orca.db",
+  "plugins/exec_orch/skills/exec_orca-auto.md:14:/orcauto-stop",
+  "plugins/exec_orch/skills/exec_orca-auto.md:19:~/.claude/orca",
+  "plugins/exec_orch/skills/exec_orca-auto.md:43:~/.claude/orca",
+  "plugins/exec_orch/skills/exec_orca-auto.md:81:~/.claude/orca",
+  "plugins/exec_orch/skills/exec_orca-auto.md:95:~/.claude/orca",
+  "plugins/exec_orch/skills/exec_orca-auto.md:96:~/.claude/orca",
+  "plugins/exec_orch/skills/exec_orca-auto.md:97:~/.claude/orca",
+  "plugins/exec_orch/skills/exec_orca-auto.md:114:.claude/orca-workers-config.json",
+  "plugins/exec_orch/skills/exec_orca-auto.md:115:~/.claude/orca",
+  "plugins/exec_orch/skills/web-cli-dialogue-workflow.md:64:~/.claude/orca",
+  "plugins/exec_session_guard/hooks/cleanup-orphans.sh:44:.claude/orca-heartbeat",
+  "plugins/exec_session_guard/hooks/cleanup-orphans.sh:85:orca.db.bak.",
+  "plugins/exec_session_guard/hooks/hook-gemini-recap.sh:80:orca-dispatch",
+  "setup/modules/03-settings.bat:90:%TARGET%\\.claude\\orca-stopped",
+  "setup/modules/03-settings.bat:91:%TARGET%\\.claude\\orca-enabled",
+  "setup/modules/03-settings.bat:92:/orcauto-start",
+  "setup/modules/03-settings.bat:92:%TARGET%\\.claude\\orca-stopped",
+  "setup/modules/09-finalize.bat:93:%TARGET%\\.claude\\orca-workers-config.json",
+  "setup/modules/09-finalize.bat:93:%TARGET%\\.claude\\orca-workers-config.json",
+  "setup/modules/12-kit-sync.bat:72:%USERPROFILE%\\.claude\\orca",
+  "setup/modules/12-kit-sync.bat:74:%USERPROFILE%\\.claude\\orca",
+  "setup/modules/12-kit-sync.bat:75:%USERPROFILE%\\.claude\\orca",
+  "setup/modules/12-kit-sync.bat:76:%USERPROFILE%\\.claude\\orca",
+  "setup/modules/12-kit-sync.bat:77:%USERPROFILE%\\.claude\\orca",
+  "setup/modules/12-kit-sync.bat:78:%USERPROFILE%\\.claude\\orca",
+  "setup/modules/12-kit-sync.bat:79:%USERPROFILE%\\.claude\\orca",
+  "setup/modules/19-webtech-sync.bat:46:Orca_WebTechSync",
+  "setup/scripts/auto-dev-wrapper.bat:22:%PROJECT_DIR%\\.claude\\orca-stopped",
+  "setup/setup.iss:286:.claude/orca-heartbeat",
+  "setup/setup.iss:287:.claude/orca-enabled",
+  "setup/setup.iss:315:\\.claude\\orca-stopped",
+  "setup/setup.iss:317:\\.claude\\orca-enabled",
+  "setup/setup.iss:318:\\.claude\\orca-enabled",
+  "setup/templates/settings.template.json:438:$CLAUDE_PROJECT_DIR/.claude/orca-heartbeat",
+  "setup/templates/user_style_profile.md:3:orca.db",
+  "setup/templates/user_style_profile.md:8:orca.db",
+  "setup/templates/user_style_profile.md:114:orca.db"
+ ],
+ "locked_files_hits": {
+  ".claude/scripts/ai-collab-report.py": 0,
+  ".claude/scripts/codex-auto.bat": 10,
+  ".claude/scripts/gemini-auto.bat": 10,
+  ".claude/scripts/haiku-auto.bat": 10,
+  ".claude/scripts/lib/contract_tests.py": 0,
+  ".claude/scripts/lib/independent_verifier.py": 63,
+  ".claude/scripts/lib/task_state.py": 2,
+  ".claude/scripts/request-ledger.py": 3,
+  "guide.txt": 96
+ }
+}

@@ -2062,3 +2062,55 @@ def test_3b9fedc3_report_sync_check_blocks_report_only_commit_after_extra_sectio
     other.write_text("# 메모\n", encoding="utf-8")
     g("add", ".ai-collab/reports/R77.md")
     assert _run(r, "report-sync-check").returncode == 0
+
+
+def test_24445c34_report_sync_check_state_side_boundaries(tmp_path):
+    """24445c34 독립 판정 경계 3건 (수정 전: 셋 다 0 또는 예외): ① state 만 스테이징해 report_blob 을 다른 SHA 로 바꿈 = 2 ·
+    ② 참조된 보고 삭제 + state 유지 = 2 (조회 실패를 성공으로 보지 않음) · ③ 정상 JSON 이지만 배열인 state = 원인 명시 2 (예외 X) ·
+    보존: 무관 state 변경(큐·ACK) = 0 · 참조 제거와 보고 삭제 함께(정식 정리) = 0 · 기존 보고 동기화 계약은 위 시험."""
+    import subprocess as _sp
+    r = _repo(tmp_path)
+    g = lambda *a: _sp.run(["git", "-C", str(r), *a], capture_output=True, text=True, encoding="utf-8")
+    assert _run(r, "report", "R1").returncode == 0
+    g("add", "-A")
+    g("commit", "-qm", "report")
+    sp = r / ".ai-collab" / "state.json"
+    base = sp.read_text(encoding="utf-8")
+    st = json.loads(base)
+    good = st["requests"]["R1"]["report_blob"]
+
+    st["queue_note"] = "ack 1"                                                   # 무관 state 변경 (참조 그대로)
+    sp.write_text(json.dumps(st, ensure_ascii=False), encoding="utf-8")
+    g("add", ".ai-collab/state.json")
+    assert _run(r, "report-sync-check").returncode == 0
+
+    st["requests"]["R1"]["report_blob"] = "0" * 40                               # ① state 만 · 참조를 다른 SHA 로
+    sp.write_text(json.dumps(st, ensure_ascii=False), encoding="utf-8")
+    g("add", ".ai-collab/state.json")
+    one = _run(r, "report-sync-check")
+    assert one.returncode == 2 and "R1" in one.stderr and "불일치" in one.stderr, one.stderr
+
+    st["requests"]["R1"]["report_blob"] = good                                   # ② 참조 유지 + 보고 삭제
+    sp.write_text(json.dumps(st, ensure_ascii=False), encoding="utf-8")
+    g("add", ".ai-collab/state.json")
+    g("rm", "-q", ".ai-collab/reports/R1.md")
+    two = _run(r, "report-sync-check")
+    assert two.returncode == 2 and "트리에 없음" in two.stderr, two.stderr
+
+    st["requests"]["R1"].pop("report_blob")                                      # 정식 정리 = 참조 제거 + 보고 삭제
+    sp.write_text(json.dumps(st, ensure_ascii=False), encoding="utf-8")
+    g("add", ".ai-collab/state.json")
+    assert _run(r, "report-sync-check").returncode == 0
+
+    g("reset", "-q", "--", ".")
+    g("checkout", "--", ".")
+    rpt = r / ".ai-collab" / "reports" / "R1.md"                                 # ③ 보고 변경 + 배열 state 동시 스테이징
+    rpt.write_text(rpt.read_text(encoding="utf-8") + "\n## 추가\n", encoding="utf-8")
+    sp.write_text("[]", encoding="utf-8")
+    g("add", ".ai-collab/reports/R1.md", ".ai-collab/state.json")
+    three = _run(r, "report-sync-check")
+    assert three.returncode == 2 and "Traceback" not in three.stderr and "객체 아님" in three.stderr, three.stderr
+    sp.write_text(json.dumps({"requests": []}), encoding="utf-8")                # requests 만 배열
+    g("add", ".ai-collab/state.json")
+    four = _run(r, "report-sync-check")
+    assert four.returncode == 2 and "Traceback" not in four.stderr and "requests" in four.stderr, four.stderr

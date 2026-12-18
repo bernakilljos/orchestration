@@ -397,3 +397,16 @@ def test_change_still_slow_after_head_is_blocked(tmp_path, monkeypatch):
     """정말 느린 변경은 HEAD 뒤에 다시 재도 넘는다 = 차단."""
     r = _perf_order(monkeypatch, tmp_path, [720.0, 703.3, 690.0], 334.4)
     assert r["status"] == "perf_regression" and r["items"][0]["ms_after_head"] == 690.0, r
+
+
+def test_perf_measure_head_with_deadline_no_nameerror(tmp_path, monkeypatch):
+    """12-18 게이트 04ffdf87: 실제 게이트는 deadline 을 넘겨 _perf_measure_head 를 부르는데 그 함수가 모듈에 없는 `time` 을 써
+    NameError → 시험 3,750 전부 통과해도 perf_unmeasured 로 정본 복사 거부. 기존 시험은 이 함수를 대역으로 바꿔 못 잡았다."""
+    repo = init_repo(tmp_path / "r", commit=True)
+    (repo / "README.txt").write_text("changed", encoding="utf-8")
+    seen = {}
+    monkeypatch.setattr(iv, "_perf_measure", lambda cwd, it, deadline=None: seen.setdefault("body", (cwd / "README.txt").read_text()) and 12.5)
+    ms = iv._perf_measure_head(repo, {"name": "x"}, ["README.txt"], deadline=time.monotonic() + 60)
+    assert ms == 12.5
+    assert seen["body"] != "changed"                                   # HEAD 내용으로 잼
+    assert (repo / "README.txt").read_text(encoding="utf-8") == "changed"   # 원래대로 복원

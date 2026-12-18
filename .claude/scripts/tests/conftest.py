@@ -194,8 +194,12 @@ def _fixed_commit_memory(monkeypatch):
     import repair_sandbox as sb
     monkeypatch.setattr(sb, "commit_memory", lambda: {"measured": True, "used_gb": 8.0, "limit_gb": 32.0,
                                                       "free_gb": 24.0, "phys_free_gb": 24.0, "percent": 25.0})
-    monkeypatch.delenv("ORCA_MIN_COMMIT_FREE_GB", raising=False)
-    monkeypatch.delenv("ORCA_MAX_COMMIT_PERCENT", raising=False)
+    import orch_names as _names
+    for _suf in ("MIN_COMMIT_FREE_GB", "MAX_COMMIT_PERCENT"):   # 정본·레거시 이름 둘 다 (운영자 환경이 시험에 새지 않게)
+        monkeypatch.delenv(_names.env_name(_suf), raising=False)
+        monkeypatch.delenv(_names.legacy_env_name(_suf), raising=False)
+    for _suf in _names.ENV_MIGRATED:   # 전환한 이름의 레거시 alias 가 바깥 환경에 남아 있어도 시험 결과가 바뀌지 않게
+        monkeypatch.delenv(_names.legacy_env_name(_suf), raising=False)
     # R824 12-14: 게이트 범위·운영자 조정 변수가 바깥에서 새어 와도 시험 결과가 바뀌지 않게 (정본 목록 = independent_verifier)
     try:
         import independent_verifier as _iv

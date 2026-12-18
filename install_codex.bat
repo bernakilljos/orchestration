@@ -1,4 +1,5 @@
 @echo off
+chcp 65001 >nul
 rem =====================================================
 rem install_codex.bat — install_codex.ps1 wrapper
 rem 한글 echo 깨짐 방지를 위해 PowerShell 본체 호출

@@ -1,0 +1,201 @@
+{
+  "kit_head": "a8d0f166753d",
+  "registry": ".claude\\state\\merge-targets.txt",
+  "discovery": "scan(kit.parent, drive root · depth 1)",
+  "at": "2026-12-18T07:27:48+00:00",
+  "targets": [
+    {
+      "target": "ICMAI_PJT",
+      "exists": true,
+      "files": [
+        {
+          "file": ".claude/scripts/request-ledger.py",
+          "state": "older_kit_commit",
+          "matched_commit": "814b19a4e391",
+          "matched_date": "2026-12-15",
+          "commits_behind": 8
+        },
+        {
+          "file": ".claude/hooks/tool-dispatch.py",
+          "state": "older_kit_commit",
+          "matched_commit": "db3a20999232",
+          "matched_date": "2026-12-14",
+          "commits_behind": 4
+        },
+        {
+          "file": ".claude/scripts/lib/contract_tests.py",
+          "state": "absent"
+        },
+        {
+          "file": ".claude/scripts/ai-collab-report.py",
+          "state": "older_kit_commit",
+          "matched_commit": "814b19a4e391",
+          "matched_date": "2026-12-15",
+          "commits_behind": 8
+        },
+        {
+          "file": ".claude/scripts/lib/repair_sandbox.py",
+          "state": "older_kit_commit",
+          "matched_commit": "db3a20999232",
+          "matched_date": "2026-12-14",
+          "commits_behind": 3
+        }
+      ]
+    },
+    {
+      "target": "IFRS_PJT",
+      "exists": true,
+      "files": [
+        {
+          "file": ".claude/scripts/request-ledger.py",
+          "state": "older_kit_commit",
+          "matched_commit": "814b19a4e391",
+          "matched_date": "2026-12-15",
+          "commits_behind": 8
+        },
+        {
+          "file": ".claude/hooks/tool-dispatch.py",
+          "state": "older_kit_commit",
+          "matched_commit": "db3a20999232",
+          "matched_date": "2026-12-14",
+          "commits_behind": 4
+        },
+        {
+          "file": ".claude/scripts/lib/contract_tests.py",
+          "state": "absent"
+        },
+        {
+          "file": ".claude/scripts/ai-collab-report.py",
+          "state": "older_kit_commit",
+          "matched_commit": "814b19a4e391",
+          "matched_date": "2026-12-15",
+          "commits_behind": 8
+        },
+        {
+          "file": ".claude/scripts/lib/repair_sandbox.py",
+          "state": "older_kit_commit",
+          "matched_commit": "db3a20999232",
+          "matched_date": "2026-12-14",
+          "commits_behind": 3
+        }
+      ]
+    },
+    {
+      "target": "AiTokenDash",
+      "exists": true,
+      "files": [
+        {
+          "file": ".claude/scripts/request-ledger.py",
+          "state": "older_kit_commit",
+          "matched_commit": "814b19a4e391",
+          "matched_date": "2026-12-15",
+          "commits_behind": 8
+        },
+        {
+          "file": ".claude/hooks/tool-dispatch.py",
+          "state": "older_kit_commit",
+          "matched_commit": "db3a20999232",
+          "matched_date": "2026-12-14",
+          "commits_behind": 4
+        },
+        {
+          "file": ".claude/scripts/lib/contract_tests.py",
+          "state": "absent"
+        },
+        {
+          "file": ".claude/scripts/ai-collab-report.py",
+          "state": "older_kit_commit",
+          "matched_commit": "814b19a4e391",
+          "matched_date": "2026-12-15",
+          "commits_behind": 8
+        },
+        {
+          "file": ".claude/scripts/lib/repair_sandbox.py",
+          "state": "older_kit_commit",
+          "matched_commit": "db3a20999232",
+          "matched_date": "2026-12-14",
+          "commits_behind": 3
+        }
+      ]
+    },
+    {
+      "target": "INotification",
+      "exists": true,
+      "files": [
+        {
+          "file": ".claude/scripts/request-ledger.py",
+          "state": "older_kit_commit",
+          "matched_commit": "814b19a4e391",
+          "matched_date": "2026-12-15",
+          "commits_behind": 8
+        },
+        {
+          "file": ".claude/hooks/tool-dispatch.py",
+          "state": "older_kit_commit",
+          "matched_commit": "db3a20999232",
+          "matched_date": "2026-12-14",
+          "commits_behind": 4
+        },
+        {
+          "file": ".claude/scripts/lib/contract_tests.py",
+          "state": "absent"
+        },
+        {
+          "file": ".claude/scripts/ai-collab-report.py",
+          "state": "older_kit_commit",
+          "matched_commit": "814b19a4e391",
+          "matched_date": "2026-12-15",
+          "commits_behind": 8
+        },
+        {
+          "file": ".claude/scripts/lib/repair_sandbox.py",
+          "state": "older_kit_commit",
+          "matched_commit": "db3a20999232",
+          "matched_date": "2026-12-14",
+          "commits_behind": 3
+        }
+      ]
+    },
+    {
+      "target": "orchestration_v1_team",
+      "exists": true,
+      "files": [
+        {
+          "file": ".claude/scripts/request-ledger.py",
+          "state": "same_as_kit_head",
+          "matched_commit": "f92b1dcde3ba",
+          "matched_date": "2026-12-18",
+          "commits_behind": 0
+        },
+        {
+          "file": ".claude/hooks/tool-dispatch.py",
+          "state": "same_as_kit_head",
+          "matched_commit": "a65511ad6feb",
+          "matched_date": "2026-12-17",
+          "commits_behind": 0
+        },
+        {
+          "file": ".claude/scripts/lib/contract_tests.py",
+          "state": "same_as_kit_head",
+          "matched_commit": "cf92177f047d",
+          "matched_date": "2026-12-17",
+          "commits_behind": 0
+        },
+        {
+          "file": ".claude/scripts/ai-collab-report.py",
+          "state": "same_as_kit_head",
+          "matched_commit": "d73b75465d90",
+          "matched_date": "2026-12-18",
+          "commits_behind": 0
+        },
+        {
+          "file": ".claude/scripts/lib/repair_sandbox.py",
+          "state": "same_as_kit_head",
+          "matched_commit": "f92b1dcde3ba",
+          "matched_date": "2026-12-18",
+          "commits_behind": 0
+        }
+      ]
+    }
+  ]
+}

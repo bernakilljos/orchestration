@@ -152,7 +152,7 @@ echo [4/4] Saving docs\project-analysis.md...
   echo.
   echo ## File Counts
   echo ^| Type ^| Count ^|
-  echo ^|------|-------|
+  echo ^|------^|-------^|
   echo ^| .vue   ^| %CNT_VUE%  ^|
   echo ^| .js    ^| %CNT_JS%   ^|
   echo ^| .ts    ^| %CNT_TS%   ^|

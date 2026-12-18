@@ -205,14 +205,14 @@ class TestHookDbBudgetValidation:
 
     @pytest.mark.parametrize("raw", ["abc", "nan", "inf", "-inf", "0", "0.01", "5.1", "-1", ""])
     def test_hook_db_budget_clamps_invalid_values(self, raw, monkeypatch):
-        """331d576a-7: 실제 잘못된 ORCA_HOOK_DB_TIMEOUT 주입 → 기본값 (seed 7001)."""
+        """331d576a-7: 실제 잘못된 ORCH_HOOK_DB_TIMEOUT 주입 → 기본값 (seed 7001)."""
         state_db = _load(STATE_DB, "state_db_02e1_budget")
-        monkeypatch.setenv("ORCA_HOOK_DB_TIMEOUT", raw)
+        monkeypatch.setenv("ORCH_HOOK_DB_TIMEOUT", raw)
         assert state_db.hook_db_budget() == state_db.HOOK_DB_BUDGET_DEFAULT, raw
 
     def test_hook_db_budget_valid_value_used(self, monkeypatch):
         state_db = _load(STATE_DB, "state_db_02e1_budget_ok")
-        monkeypatch.setenv("ORCA_HOOK_DB_TIMEOUT", "1.5")
+        monkeypatch.setenv("ORCH_HOOK_DB_TIMEOUT", "1.5")
         assert state_db.hook_db_budget() == 1.5
 
 

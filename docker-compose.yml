@@ -17,8 +17,8 @@ services:
       CLAUDE_PROJECT_DIR: /kit
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?}
       # Optional: for distributed workers
-      ORCA_WORKER_ID: kit-main
-      ORCA_LOG_LEVEL: INFO
+      ORCH_WORKER_ID: kit-main
+      ORCH_LOG_LEVEL: INFO
     volumes:
       # Persistent state
       - orch-state:/kit/.claude/state

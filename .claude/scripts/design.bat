@@ -76,7 +76,7 @@ if "%MODE%"=="image" (
   echo [Design] Generating DALL-E image prompt for: %DESC%
   call gemini --yolo -p "Write a detailed English image generation prompt for DALL-E 3 based on this description: %DESC%. Output only the prompt text, max 400 characters. Consider the brand style in docs\design-system\ if available."
   echo.
-  echo [Next] Use the prompt above with OpenAI Images API (OPENAI_API_KEY required)
+  echo [Next] Use the prompt above with OpenAI Images API (OPENAI_API_KEY required^)
   echo        Save result to docs\screens\
   goto END
 )
@@ -91,7 +91,7 @@ if "%MODE%"=="video" (
   echo          VIDEO_PROVIDER=%VIDEO_PROVIDER%
   call gemini --yolo -p "Write a concise video generation prompt for %VIDEO_PROVIDER% based on: %DESC%. Output only the prompt, max 200 characters. Focus on visual style, motion, and mood."
   echo.
-  echo [Next] Use the prompt above with your video API (VIDEO_API_KEY required)
+  echo [Next] Use the prompt above with your video API (VIDEO_API_KEY required^)
   echo        Save result to docs\screens\videos\
   goto END
 )

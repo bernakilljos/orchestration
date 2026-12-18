@@ -1986,6 +1986,9 @@ def _user_decision_commit(evidence: str, rid: str = "", key: str = "", name: str
 
 _WHOLE_SCOPE_WORDS = {"전체", "모든", "전", "하위", "나머지", "남은", "잔여", "이", "각", "종결", "완료", "해당"}
 _NOT_SCOPE_WORDS = {"기준", "기존", "같은", "동일", "위", "이번", "현재", "원래", "사용자", "결정", "판정"}   # «<말> 기준·범위» 의 <말> 이 범위 지목이 아닌 것
+_ADVERB_WORDS = {"즉시", "바로", "모두", "최종", "일괄", "정식", "공식", "그대로", "함께", "이제", "지금", "따라서", "그래서", "그러므로", "사용자"}
+_WORK_UNIT_WORDS = {"개발", "작업", "요청", "항목", "과제", "건", "key", "KEY"}      # 그 key 자체를 가리키는 일반 작업 단위 (실제 결정 3b071ca5 «R371 개발을 종결»)
+_ADNOMINAL_ENDINGS = ("한", "된", "인", "는", "던", "할", "될")                     # 관형형 = 종결을 꾸밈 (실제 결정 8645a33d «충분한 종결 증거»)
 _CLAUSE_SPLIT_RX = re.compile(r"[.;。]|\s*(?:하되|하며|이고|이며|지만|으나)\s*")       # 결정 단위 = 한 줄의 한 구절
 _HEX_ID_RX = re.compile(r"(?<![0-9a-fA-F])[0-9a-f]{8,40}(?![0-9a-fA-F])")
 _REMAINDER_RX = re.compile(r"나머지|남은|잔여|그\s*(?:외|밖)|이외|외에는")
@@ -2022,7 +2025,7 @@ def _closure_clause_indexes(line: str, spans: list) -> list:
     return [i for i, (_p, c) in enumerate(spans) if _CLOSE_RX.search(c) and not _not_affirmed(c)]
 
 
-def _clause_scope(clause: str, names: set, known: set) -> tuple:
+def _clause_scope(clause: str, names: set, known: set, aliases: frozenset = frozenset()) -> tuple:
     """긍정 결정 구절이 가리키는 범위 → ("requested"|"other"|"whole", 지목된 다른 기준들).
     다른 기준 = 결정 표현을 «바로 앞에서 한정한» 등록된 다른 기준 이름 또는 «<무엇> 기준»(전체·모든·남은 등 제외) —
     구절에 증거·설명으로 나열된 기준 이름은 범위 한정이 아니다 (실제 결정 8645a33d: «… 명령, 환경, 전후 SHA를 충분한 종결 증거로 인정한다» = key 전체 결정).
@@ -2041,6 +2044,12 @@ def _clause_scope(clause: str, names: set, known: set) -> tuple:
     others |= {w for w in re.findall(r"(?<![0-9A-Za-z가-힣_])([0-9A-Za-z가-힣_]+?)(?:만\s*(?:범위\s*)?(?:에서\s*)?|\s+범위\s*(?:만\s*)?(?:에서\s*)?)"
                                      r"(?:제외|종결)", clause)
                if w not in _WHOLE_SCOPE_WORDS and w not in _NOT_SCOPE_WORDS and w not in names and not _HEX_ID_RX.fullmatch(w)}
+    #   ④ 18b6beed 독립 판정(52603ca4): «만»·«기준»·«범위» 없이 종결 표현 바로 앞에 붙은 범위 말 («화면 종결»·«화면에 대한 종결»·
+    #      «화면을 종결») 도 같게 — 종전엔 key 전체(whole) 결정으로 수용 · 도구 조사(«증거로 종결»)·부사는 범위 지목 아님
+    others |= {w for w in re.findall(r"(?<![0-9A-Za-z가-힣_`])([0-9A-Za-z가-힣_]+?)(?:에\s*대한|에|을|를|의)?\s+종결", clause)
+               if w not in _WHOLE_SCOPE_WORDS and w not in _NOT_SCOPE_WORDS and w not in names and w not in _ADVERB_WORDS
+               and w not in _WORK_UNIT_WORDS and w not in aliases and w != "범위"
+               and not w.endswith(("로", "만") + _ADNOMINAL_ENDINGS) and not _HEX_ID_RX.fullmatch(w)}
     if not others:
         return ("requested" if req else "whole"), others
     if not req:
@@ -2077,7 +2086,10 @@ def _decision_unit(line: str, idx: int, key: str, names: set, known: set):
     요청 기준 이름이 줄에 언급만 된 것은 근거가 아니다 — 결정 구절 자체가 요청 기준이거나 기준을 지목하지 않은 전체 결정이어야 한다."""
     spans = _clause_spans(line)
     clause = spans[idx][1]
-    scope, _others = _clause_scope(clause, names, known)
+    # 18b6beed: 줄에서 이 key 바로 앞에 붙은 표지(실제 결정 8645a33d «N2 3c6ac8be…» → «N2 종결 반영») = 그 key 의 별칭
+    aliases = frozenset(m.group(1) for m in re.finditer(r"([0-9A-Za-z가-힣_]+)\s*`?([0-9a-f]{8,40})(?![0-9a-fA-F])", line)
+                        if _ids_mine([m.group(2)], key))
+    scope, _others = _clause_scope(clause, names, known, aliases)
     if scope == "other":
         return None
     for i, (_pos, c) in enumerate(spans):
@@ -4052,25 +4064,57 @@ def cmd_report_sync_check() -> int:
     requests.<ID>.report_blob 을 비교 — 다르면 2 (커밋 훅이 차단). report 실행 뒤 본문에 절을 더 붙여 보고 파일만 push 하면
     원격 blob 이 기록과 영영 달라 report-pushed 관측(poll 1675행)이 성립하지 않았다 (12-18 실측: 31ff2eec ≠ 76000418).
     고치는 길 = 같은 head 로 `report <ID>` 재실행(본문 blob 만 갱신 · 563~579행) 후 state.json 도 함께 스테이징.
-    보고 기록이 없는 요청·보고 파일을 바꾸지 않은 커밋은 비교하지 않는다 (0). 인덱스의 state 를 못 읽으면 2 (확정 불가 = 차단)."""
-    staged = [p for p in _git("diff", "--cached", "--name-only").split("\n")
-              if re.fullmatch(r"\.ai-collab/reports/[A-Za-z0-9_-]+\.md", p)]
-    if not staged:
+    보고 기록이 없는 요청·보고 파일을 바꾸지 않은 커밋은 비교하지 않는다 (0). 인덱스의 state 를 못 읽으면 2 (확정 불가 = 차단).
+    24445c34 경계: state 만 스테이징해도 report_blob 이 새로 생기거나 바뀐 요청은 대조 · 참조된 보고가 트리에 없으면 2 ·
+    state 구조가 틀리면(최상위·requests 가 객체 아님) 예외 대신 원인 명시 2 · 참조 제거(정식 정리)·무관 state 변경(큐·ACK)은 0."""
+    names = [p for p in _git("diff", "--cached", "--name-only").split("\n") if p]
+    staged = [p for p in names if re.fullmatch(r"\.ai-collab/reports/[A-Za-z0-9_-]+\.md", p)]
+    state_staged = ".ai-collab/state.json" in names
+    if not staged and not state_staged:
         return 0
-    try:
-        st = json.loads(_git("show", ":.ai-collab/state.json") or "")
-    except ValueError:
-        print("[ai-collab] 보고 동기화 확인 불가 — 커밋할 트리의 .ai-collab/state.json 을 읽지 못함 (UNKNOWN · 차단)", file=sys.stderr)
+
+    def _requests_of(rev: str, where: str):
+        """state.json 의 requests (dict) · 없거나 구조가 틀리면 (None, 사유) — 예외로 죽지 않고 UNKNOWN 으로 (24445c34 반례 3)."""
+        raw = _git("show", rev + ".ai-collab/state.json")
+        try:
+            st = json.loads(raw or "")
+        except ValueError:
+            return None, f"{where} .ai-collab/state.json 을 읽지 못함"
+        if not isinstance(st, dict):
+            return None, f"{where} .ai-collab/state.json 최상위가 객체 아님 ({type(st).__name__})"
+        req = st.get("requests")
+        req = {} if req is None else req              # 빈 배열 등 다른 형은 «or {}» 로 덮지 않는다 (구조 오류를 정상으로 X)
+        if not isinstance(req, dict):
+            return None, f"{where} state.requests 가 객체 아님 ({type(req).__name__})"
+        return req, ""
+
+    req, why = _requests_of(":", "커밋할 트리의")
+    if req is None:
+        print(f"[ai-collab] 보고 동기화 확인 불가 — {why} (UNKNOWN · 차단)", file=sys.stderr)
         return 2
+
+    def _ref(reqs: dict, rid: str) -> str:
+        ent = reqs.get(rid)
+        return str(ent.get("report_blob") or "") if isinstance(ent, dict) else ""
+
+    check = {Path(p).stem for p in staged}
+    if state_staged:
+        # 24445c34 반례 1: state 만 스테이징해 report_blob 을 새로 만들거나 바꾸면 보고 변경이 없어도 대조한다
+        #   (참조 제거 = 정식 정리 → 대조할 참조 없음 · 큐·ACK 같은 무관 state 변경 = 참조 그대로 → 대조 안 함)
+        head_req, _ = _requests_of("HEAD:", "HEAD")
+        head_req = head_req or {}
+        check |= {rid for rid in req if _ref(req, rid) and _ref(req, rid) != _ref(head_req, rid)}
     bad = []
-    for p in staged:
-        rid = Path(p).stem
-        ent = (st.get("requests") or {}).get(rid)
-        if not isinstance(ent, dict) or not ent.get("report_blob"):
-            continue
+    for rid in sorted(check):
+        want = _ref(req, rid)
+        if not want:
+            continue                                   # 보고 기록 없는 요청·참조 정리 = 비교 안 함
+        p = f".ai-collab/reports/{rid}.md"
         blob = _git("rev-parse", ":" + p)
-        if blob and blob != ent["report_blob"]:
-            bad.append(f"{rid}: 커밋할 보고 {blob[:8]} ≠ state.report_blob {str(ent['report_blob'])[:8]}")
+        if not blob:                                   # 24445c34 반례 2: 참조된 보고가 커밋할 트리에 없음(삭제·조회 실패) = 성공 아님
+            bad.append(f"{rid}: state.report_blob {want[:8]} 이 가리키는 {p} 가 커밋할 트리에 없음 (삭제 또는 조회 실패)")
+        elif blob != want:
+            bad.append(f"{rid}: 커밋할 보고 {blob[:8]} ≠ state.report_blob {want[:8]}")
     if bad:
         print("[ai-collab] 보고 본문과 원장(state.json) 불일치 — " + " · ".join(bad)
               + " → `python -X utf8 .claude/scripts/ai-collab-report.py report <ID>` 를 다시 실행하고 .ai-collab/state.json 도 함께 스테이징",

@@ -29,6 +29,7 @@ from state_db import (
     add_spend,
 )
 from pricing import estimate_cost, PRICING
+import orch_names as _orch_names  # 정본 이름 맵·레거시 alias (단일 출처)
 
 
 class TaskType(str, Enum):
@@ -415,7 +416,7 @@ def route(
     # 65차 P1: registry 를 못 읽어 크기 검증이 불가(UNKNOWN)한데 입력이 크면 검증 없이 고르지 않고 분할 보류 ·
     #   작은 입력(기본 64000 미만 · 가장 작은 활성 창 200k − 출력 여유 128k 보다 낮게 둔 안전 상한)은 종전 enum 동작 유지
     try:
-        _unv_max = int(os.environ.get("ORCA_ROUTE_UNVERIFIED_MAX_TOKENS", "64000"))
+        _unv_max = int(_orch_names.env_get("ORCH_ROUTE_UNVERIFIED_MAX_TOKENS", "64000"))
     except ValueError:
         _unv_max = 64000
     if selected_ai and size_unverified and estimated_tokens >= _unv_max:

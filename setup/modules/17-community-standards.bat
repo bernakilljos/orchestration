@@ -1,4 +1,5 @@
 @echo off
+chcp 65001 >nul
 REM 17-community-standards - 2026 커뮤니티 표준 6개 자동 설치 (WebSearch 2026-09-03)
 REM 근거: Effective Claude Code Workflows in 2026 · Firecrawl · Anthropic 공식 skills
 REM 대상: 새 프로젝트 install 시 자동 반영

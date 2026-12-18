@@ -570,7 +570,7 @@ def test_0faec58a_direct_entries_retarget_to_real_node(tmp_path, monkeypatch):
                           "f": {"command": "uvx", "args": ["mcp-server-fetch"]}}}
     (tmp_path / ".claude.json").write_text(json.dumps(cfg), encoding="utf-8")
     monkeypatch.setattr(m.Path, "home", classmethod(lambda cls: tmp_path))
-    monkeypatch.setenv("ORCA_MCP_DIR", str(base))
+    monkeypatch.setenv("ORCH_MCP_DIR", str(base))
     assert [n for _s, n, _e in m.retarget_plan(str(real))] == ["shim"]
     assert m.retarget_plan(None) == []
     assert m._missing_command() is False
@@ -1184,7 +1184,7 @@ def test_r375_record_edit_bounded_utc_normalized(tmp_path, monkeypatch):
     sqlite3.connect(db).close()
     # R375 abd6da1a CI 검토: 즉시 기록·재생 계약은 그 단계에만 충분한 예산을 명시해 결정적으로
     #   (느린 러너에서 0.5초를 본 기록이 다 써 'spooled'·재생 생략) · 잠금 단계는 기본 예산 그대로
-    monkeypatch.setenv("ORCA_HOOK_DB_TIMEOUT", "5")
+    monkeypatch.setenv("ORCH_HOOK_DB_TIMEOUT", "5")
     a1, a2 = ("C:\\X\\a.py", "c:/x/./a.py") if os.name == "nt" else ("/x/a.py", "/x/./a.py")   # 플랫폼별 동등 표기
     assert m.record_edit(a1, db_path=db) == "ok"
     assert m.record_edit(a2, db_path=db) == "ok"                             # 같은 파일 다른 표기 → 같은 경로로 셈
@@ -1195,7 +1195,7 @@ def test_r375_record_edit_bounded_utc_normalized(tmp_path, monkeypatch):
     assert [r[2] for r in rows] == [1, 2] and len({r[1] for r in rows}) == 1
     assert all(r[3] is None for r in rows)                                    # 반복 수정만으로 재질의 단정 X
     assert rows[1][4] == "repeat_edit_1h" and re.fullmatch(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d", rows[0][0])   # UTC 한 형식
-    monkeypatch.delenv("ORCA_HOOK_DB_TIMEOUT", raising=False)                # 잠금 단계 = 기본 예산 0.5초
+    monkeypatch.delenv("ORCH_HOOK_DB_TIMEOUT", raising=False)                # 잠금 단계 = 기본 예산 0.5초
     lock = sqlite3.connect(db, isolation_level=None)
     lock.execute("BEGIN EXCLUSIVE")                                           # 다른 쪽이 DB 를 잠금
     try:
@@ -1205,7 +1205,7 @@ def test_r375_record_edit_bounded_utc_normalized(tmp_path, monkeypatch):
     finally:
         lock.execute("ROLLBACK")
         lock.close()
-    monkeypatch.setenv("ORCA_HOOK_DB_TIMEOUT", "5")                         # 재생 계약 단계 = 충분한 예산
+    monkeypatch.setenv("ORCH_HOOK_DB_TIMEOUT", "5")                         # 재생 계약 단계 = 충분한 예산
     # 12-05 P0-4: verify_after_edit_patterns = 순서 의존 흐름 → c.py 는 남은 b.py 뒤에 줄 서고(바로 commit 하면 순서 뒤집힘)
     #   재생이 b → c 순으로 둘 다 반영 · c 자신의 commit 이 확인됐으므로 ok(ACK) · 재생 수 2
     assert m.record_edit("C:/x/c.py", db_path=db) == "ok+replay2"
@@ -1264,7 +1264,7 @@ def test_r375_dispatcher_delivers_doc_context_end_to_end(tmp_path):
 @pytest.mark.timing   # 벽시계 제한 10초 이하 — 병렬 부하와 겹치면 실패 (12-17 R824) · 기준 그대로 단독 실행
 def test_r375_hook_db_writes_bounded_under_lock(tmp_path, monkeypatch):
     """R375 실측: orca.db 잠금 시 enforce-file-naming·post-edit-ping-pong 이 각 약 7.5초 응답 경로를 붙잡았다
-    (sqlite 기본 5초 × 여러 문장) → 기록 전용 연결 대기 ORCA_HOOK_DB_TIMEOUT(기본 0.5초) · 못 잡으면 생략."""
+    (sqlite 기본 5초 × 여러 문장) → 기록 전용 연결 대기 ORCH_HOOK_DB_TIMEOUT(기본 0.5초) · 못 잡으면 생략."""
     import importlib
     db = tmp_path / "orca.db"
     c = sqlite3.connect(db)
@@ -1292,7 +1292,7 @@ def test_r375_hook_db_writes_bounded_under_lock(tmp_path, monkeypatch):
     finally:
         lock.execute("ROLLBACK")
         lock.close()
-    monkeypatch.setenv("ORCA_HOOK_DB_TIMEOUT", "5")                         # abd6da1a CI 검토: 재생 계약 단계만 충분한 예산 (잠금 단계는 기본)
+    monkeypatch.setenv("ORCH_HOOK_DB_TIMEOUT", "5")                         # abd6da1a CI 검토: 재생 계약 단계만 충분한 예산 (잠금 단계는 기본)
     out["audit_file_write"].log_action("write", str(tmp_path / "x.py"), "t")
     assert sqlite3.connect(db).execute("SELECT COUNT(*) FROM file_audit").fetchone()[0] == 2   # 잠금 중 1건은 스풀 → 이번에 함께 반영 (유실 0)
 
@@ -1307,7 +1307,7 @@ def test_r375_audit_file_write_bootstraps_empty_db_and_replays_spool(tmp_path, m
     audit = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(audit)
     monkeypatch.setattr(audit, "DB", db)
-    monkeypatch.setenv("ORCA_HOOK_DB_TIMEOUT", "0.5")
+    monkeypatch.setenv("ORCH_HOOK_DB_TIMEOUT", "0.5")
     lock = sqlite3.connect(db, timeout=0, isolation_level=None)
     lock.execute("BEGIN EXCLUSIVE")
     try:
@@ -1316,7 +1316,7 @@ def test_r375_audit_file_write_bootstraps_empty_db_and_replays_spool(tmp_path, m
         lock.execute("ROLLBACK")
         lock.close()
 
-    monkeypatch.setenv("ORCA_HOOK_DB_TIMEOUT", "5")
+    monkeypatch.setenv("ORCH_HOOK_DB_TIMEOUT", "5")
     audit.log_action("write", str(tmp_path / "second.py"), "second")
     rows = sqlite3.connect(db).execute("SELECT path FROM file_audit ORDER BY id").fetchall()
     assert [Path(r[0]).name for r in rows] == ["first.py", "second.py"]
@@ -1341,7 +1341,7 @@ def _sdb_mod_replay():
 @pytest.mark.parametrize("raw,want", [("abc", 0.5), ("nan", 0.5), ("-1", 0.5), ("inf", 0.5), ("99", 0.5),
                                       ("0.01", 0.5), ("1.5", 1.5), ("", 0.5)])
 def test_r375_hook_db_budget_env_validated(monkeypatch, raw, want):
-    monkeypatch.setenv("ORCA_HOOK_DB_TIMEOUT", raw)
+    monkeypatch.setenv("ORCH_HOOK_DB_TIMEOUT", raw)
     assert _sdb_mod().hook_db_budget() == want
 
 
@@ -2199,7 +2199,7 @@ def test_r375_spool_big_line_skip_progress_resumes(tmp_path, monkeypatch):
 
 def test_r375_spool_big_line_blank_prefix_preserved(tmp_path, monkeypatch):
     """23차 검토 P0: 상한 초과 줄의 앞부분이 공백뿐이면 held 없이 건너뛰어 원본을 지우던 결함 → 큰 줄은 내용과 무관하게 보존 · 뒤 정상 줄은 이관."""
-    monkeypatch.setenv("ORCA_HOOK_DB_TIMEOUT", "5")                       # 80차: 이관 정확성 시험 = 기계 속도와 분리 (느린 CI 는 0.5초 예산을 본 기록이 다 써 재생이 시작 안 됨 · 그 기아는 아래 spool_drain 시험이 따로)
+    monkeypatch.setenv("ORCH_HOOK_DB_TIMEOUT", "5")                       # 80차: 이관 정확성 시험 = 기계 속도와 분리 (느린 CI 는 0.5초 예산을 본 기록이 다 써 재생이 시작 안 됨 · 그 기아는 아래 spool_drain 시험이 따로)
     m = _sdb_mod_replay()
     db = _t_db(tmp_path)
     monkeypatch.setattr(m, "SPOOL_EVENT_MAX_BYTES", 200)
@@ -2234,7 +2234,7 @@ def _t_assert_unknown(m, db, mig):
 
 def test_r375_spool_initial_checkpoint_with_progress_preserved(tmp_path, monkeypatch):
     """23차 검토 P0: 초기 상태(size=-1)인데 pos=EOF 인 유효 JSON → identity 를 채우고 끝으로 판정해 원본을 지우던 결함 → 상태 계약 위반 · unknown/ 보존."""
-    monkeypatch.setenv("ORCA_HOOK_DB_TIMEOUT", "5")                       # 80차: 이관 정확성 시험 = 기계 속도와 분리 (느린 CI 는 0.5초 예산을 본 기록이 다 써 재생이 시작 안 됨 · 그 기아는 아래 spool_drain 시험이 따로)
+    monkeypatch.setenv("ORCH_HOOK_DB_TIMEOUT", "5")                       # 80차: 이관 정확성 시험 = 기계 속도와 분리 (느린 CI 는 0.5초 예산을 본 기록이 다 써 재생이 시작 안 됨 · 그 기아는 아래 spool_drain 시험이 따로)
     m = _sdb_mod_replay()
     db = _t_db(tmp_path)
     mig = _t_forged_ckpt(m, db, lambda m, mig, s: {"gen": "aaaaaaaaaaaa", "pos": s, "idx": 0, "size": -1, "head": "", "held": 0})
@@ -2243,7 +2243,7 @@ def test_r375_spool_initial_checkpoint_with_progress_preserved(tmp_path, monkeyp
 
 def test_r375_spool_skip_not_at_pos_preserved(tmp_path, monkeypatch):
     """23차 검토: skip[0] 이 저장 위치와 다르면(멈춘 줄 시작이 아님) 진행 증거 불일치 → unknown/ 보존."""
-    monkeypatch.setenv("ORCA_HOOK_DB_TIMEOUT", "5")                       # 80차: 이관 정확성 시험 = 기계 속도와 분리 (느린 CI 는 0.5초 예산을 본 기록이 다 써 재생이 시작 안 됨 · 그 기아는 아래 spool_drain 시험이 따로)
+    monkeypatch.setenv("ORCH_HOOK_DB_TIMEOUT", "5")                       # 80차: 이관 정확성 시험 = 기계 속도와 분리 (느린 CI 는 0.5초 예산을 본 기록이 다 써 재생이 시작 안 됨 · 그 기아는 아래 spool_drain 시험이 따로)
     m = _sdb_mod_replay()
     db = _t_db(tmp_path)
     mig = _t_forged_ckpt(m, db, lambda m, mig, s: {"gen": "aaaaaaaaaaaa", "pos": 0, "idx": 0, "size": s, "head": m._head_sig(mig),
@@ -2253,7 +2253,7 @@ def test_r375_spool_skip_not_at_pos_preserved(tmp_path, monkeypatch):
 
 def test_r375_spool_pos_not_line_boundary_preserved(tmp_path, monkeypatch):
     """23차 검토: 저장 위치가 줄 경계가 아니면(앞 바이트 ≠ 줄바꿈) 진행 증거 불일치 → unknown/ 보존 (줄 중간부터 이관 X)."""
-    monkeypatch.setenv("ORCA_HOOK_DB_TIMEOUT", "5")                       # 80차: 이관 정확성 시험 = 기계 속도와 분리 (느린 CI 는 0.5초 예산을 본 기록이 다 써 재생이 시작 안 됨 · 그 기아는 아래 spool_drain 시험이 따로)
+    monkeypatch.setenv("ORCH_HOOK_DB_TIMEOUT", "5")                       # 80차: 이관 정확성 시험 = 기계 속도와 분리 (느린 CI 는 0.5초 예산을 본 기록이 다 써 재생이 시작 안 됨 · 그 기아는 아래 spool_drain 시험이 따로)
     m = _sdb_mod_replay()
     db = _t_db(tmp_path)
     mig = _t_forged_ckpt(m, db, lambda m, mig, s: {"gen": "aaaaaaaaaaaa", "pos": 3, "idx": 0, "size": s, "head": m._head_sig(mig),
@@ -2267,7 +2267,7 @@ def test_r375_80_spool_starves_under_tight_hook_budget_and_drain_completes(tmp_p
     m = _sdb_mod()
     db = _t_db(tmp_path)
     monkeypatch.setattr(m, "SPOOL_EVENT_MAX_BYTES", 200)
-    monkeypatch.setenv("ORCA_HOOK_DB_TIMEOUT", "0.05")                          # 느린 기계 흉내 (예산 하한)
+    monkeypatch.setenv("ORCH_HOOK_DB_TIMEOUT", "0.05")                          # 느린 기계 흉내 (예산 하한)
     ok = json.dumps({"kind": "t", "ops": [["INSERT INTO t VALUES(?)", [2]]]})
     m.spool_path(db).write_bytes(b" " * 300 + b'{"secret":"tail"}\n' + ok.encode() + b"\n")
     for _ in range(10):
@@ -2281,7 +2281,7 @@ def test_r375_80_spool_starves_under_tight_hook_budget_and_drain_completes(tmp_p
     assert any(b'"secret":"tail"' in x.read_bytes() for x in held)
     r2 = m.spool_drain(db, budget=5)
     assert r2["status"] == "empty" and r2["applied"] == 0 and sorted(x for x in _t_rows(db) if x < 100) == [2]   # 중복 반영 X
-    monkeypatch.setenv("ORCA_SPOOL_DRAIN_SEC", "nan")
+    monkeypatch.setenv("ORCH_SPOOL_DRAIN_SEC", "nan")
     assert m.spool_drain(db)["status"] == "empty"                              # 잘못된 설정값 = 기본 5초
     assert m.spool_drain(tmp_path / "없음.db")["status"].startswith("skip")
 
@@ -2382,7 +2382,7 @@ def test_r375_82_stop_snapshot_drain_events_and_no_python(tmp_path):
     hooks.mkdir(parents=True)
     shutil.copy2(ROOT / "plugins" / "exec_session_guard" / "hooks" / "stop-snapshot.sh", hooks / "stop-snapshot.sh")
     (proj / ".claude" / "scripts" / "lib").mkdir(parents=True)
-    for f in ("state_db.py", "proc_lock.py"):
+    for f in ("state_db.py", "proc_lock.py", "orch_names.py"):          # orch_names = state_db 가 이름 맵을 받는 곳 (lib 는 통째 전파)
         shutil.copy2(ROOT / ".claude" / "scripts" / "lib" / f, proj / ".claude" / "scripts" / "lib" / f)
     (proj / ".claude" / "state").mkdir(parents=True)
     sqlite3.connect(proj / ".claude" / "state" / "orca.db").close()
@@ -2587,7 +2587,7 @@ def test_r375_ping_pong_locked_db_spools_then_replays_exactly_once(tmp_path, mon
     (tmp_path / ".claude" / "logs").mkdir()
     shutil.copy(ROOT / ".claude" / "scripts" / "anti-ping-pong.py", tmp_path / ".claude" / "scripts" / "anti-ping-pong.py")
     monkeypatch.setenv("CLAUDE_SESSION_ID", "sess-lock")
-    monkeypatch.setenv("ORCA_HOOK_DB_TIMEOUT", "0.1")
+    monkeypatch.setenv("ORCH_HOOK_DB_TIMEOUT", "0.1")
     m, Ctx = _tool_mod("post_edit_ping_pong", monkeypatch, tmp_path)
     m._MOD = None
     pl = {"tool_name": "Edit", "tool_input": {"file_path": "C:/x/b.py", "new_string": "잠금 중 한글 기록"}}

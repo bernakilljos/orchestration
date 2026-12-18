@@ -92,7 +92,7 @@ rem ─── Auto / Full-auto modes ──────────────�
 if not exist "%TASK_FILE%" (
   echo [ERROR] Task file not found: %TASK_FILE%
   echo         Create task-instruction.md first
-  echo         Or run: codex.bat  (interactive)
+  echo         Or run: codex.bat  (interactive^)
   exit /b 1
 )
 

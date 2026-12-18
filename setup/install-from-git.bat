@@ -66,9 +66,11 @@ rem --- setup 폴더 확인 ---
 if exist "!TEMP_KIT!\setup\setup.bat" (
   echo [2/3] Running modular setup...
   call "!TEMP_KIT!\setup\setup.bat" "%TARGET%"
+  set "SETUP_RC=!errorlevel!"
 ) else if exist "!TEMP_KIT!\install.bat" (
   echo [2/3] Running legacy install...
   call "!TEMP_KIT!\install.bat" "%TARGET%"
+  set "SETUP_RC=!errorlevel!"
 ) else (
   echo [ERROR] No setup script found in cloned repo
   pause
@@ -82,6 +84,12 @@ echo       [OK] Done
 
 echo.
 echo ============================================================
+if "!SETUP_RC!"=="0" goto GIT_INSTALL_OK
+echo   Installation FAILED rc=!SETUP_RC! - see the messages above
+echo ============================================================
+pause
+endlocal & exit /b %SETUP_RC%
+:GIT_INSTALL_OK
 echo   Installation complete via git clone!
 echo ============================================================
 pause

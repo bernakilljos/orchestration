@@ -38,8 +38,8 @@ def remote_tip(remote):
 @pytest.fixture
 def env(tmp_path, monkeypatch):
     monkeypatch.setenv("ORCHESTRATION_ROOT", str(tmp_path / "unused"))   # 시험 뒤 원래 값으로 복원
-    monkeypatch.delenv("ORCA_BROKER_INBOX", raising=False)
-    monkeypatch.setenv("ORCA_BROKER_DEV", "1")        # 시험 코드는 kit(Authenticated Users 수정 가능)에서 돈다 — 사전 점검은 별도 시험
+    monkeypatch.delenv("ORCH_BROKER_INBOX", raising=False)
+    monkeypatch.setenv("ORCH_BROKER_DEV", "1")        # 시험 코드는 kit(Authenticated Users 수정 가능)에서 돈다 — 사전 점검은 별도 시험
     remote = tmp_path / "remote.git"
     git(tmp_path, "init", "-q", "--bare", "-b", "main", str(remote))
     agent = tmp_path / "agent"
@@ -502,7 +502,7 @@ def test_preflight_detects_other_account_write_and_refuses(env, tmp_path, monkey
     r = b.acl_writers([f])
     assert r["verified"] and "S-1-5-32-545" in r["unsafe"].get(str(f), [])
     assert b.acl_writers([tmp_path / "없는파일.txt"])["unsafe"]                       # 결과 없음 = 안전으로 안 셈
-    monkeypatch.delenv("ORCA_BROKER_DEV")
+    monkeypatch.delenv("ORCH_BROKER_DEV")
     monkeypatch.setattr(b, "preflight", lambda root: {"ok": False, "verified": True, "unsafe": {"x": ["S-1-5-11"]}})
     assert b.process(env["broker"])[0]["result"] == "refused"                      # 안전하지 않으면 처리 0
     assert "error" in b.approve(env["broker"], "appr-x", "deadbeef")
@@ -535,7 +535,7 @@ def test_copied_client_without_broker_or_git_blocks_only_risky_work(tmp_path):
     git(repo, "add", "a")
     git(repo, "commit", "-q", "-m", "1")
     base_env = {k: v for k, v in os.environ.items()                    # PYTHONIOENCODING 없이 = 한국어 Windows 기본 cp949 파이프
-                if k not in ("ORCA_BROKER_INBOX", "ORCHESTRATION_ROOT", "PYTHONIOENCODING", "PYTHONUTF8")}
+                if k not in ("ORCH_BROKER_INBOX", "ORCHESTRATION_ROOT", "PYTHONIOENCODING", "PYTHONUTF8")}
     r = subprocess.run([sys.executable, str(sol / "tools" / "broker.py"), "submit", str(repo), "rpa", "main"],
                        capture_output=True, text=True, encoding="utf-8", env=base_env, cwd=str(sol))
     assert r.returncode == 3 and json.loads(r.stdout)["status"] == "BLOCKED"       # Broker 없음 → 위험 작업 차단

@@ -3,24 +3,24 @@ chcp 65001 >nul
 setlocal enabledelayedexpansion
 set "SELF_DIR=%~dp0"
 rem =====================================================
-rem gemini-auto-global - Gemini worker for global orca queue
+rem gemini-auto-global - Gemini worker for global ORCH queue
 rem Mirrors codex-auto-global but calls gemini-a and picks
 rem tasks whose frontmatter sets agent=gemini.
 rem =====================================================
 
-set "ORCA_ROOT=%USERPROFILE%\.claude\orca"
-set "WORKERS_DIR=%ORCA_ROOT%\workers"
+set "ORCH_QUEUE_ROOT=%USERPROFILE%\.claude\orca"
+set "WORKERS_DIR=%ORCH_QUEUE_ROOT%\workers"
 set "IS_CHILD=false"
 set "CHILD_ID="
 set "REQUESTED_COUNT="
 
-if not exist "%ORCA_ROOT%" exit /b 1
+if not exist "%ORCH_QUEUE_ROOT%" exit /b 1
 if not exist "%WORKERS_DIR%" mkdir "%WORKERS_DIR%" >nul 2>&1
 
 set "MAX_WORKERS=2"
-if exist "%ORCA_ROOT%\workers-config.json" (
-  set "_MW_TMP=%TEMP%\_orca_max_gemini_%RANDOM%.txt"
-  powershell -NoProfile -Command "try { (Get-Content '%ORCA_ROOT%\workers-config.json' -Raw | ConvertFrom-Json).max_workers.gemini } catch { '' }" > "!_MW_TMP!" 2>nul
+if exist "%ORCH_QUEUE_ROOT%\workers-config.json" (
+  set "_MW_TMP=%TEMP%\_orch_max_gemini_%RANDOM%.txt"
+  powershell -NoProfile -Command "try { (Get-Content '%ORCH_QUEUE_ROOT%\workers-config.json' -Raw | ConvertFrom-Json).max_workers.gemini } catch { '' }" > "!_MW_TMP!" 2>nul
   if exist "!_MW_TMP!" (
     set /p _MW_VAL=<"!_MW_TMP!"
     if not "!_MW_VAL!"=="" set "MAX_WORKERS=!_MW_VAL!"
@@ -38,7 +38,7 @@ shift & goto PARSE_ARGS
 
 if "%IS_CHILD%"=="true" goto CHILD_WORKER
 
-set "_ALIVE_TMP=%TEMP%\_orca_alive_gemini_%RANDOM%.txt"
+set "_ALIVE_TMP=%TEMP%\_orch_alive_gemini_%RANDOM%.txt"
 powershell -NoProfile -Command ^
   "$dir='%WORKERS_DIR%';" ^
   "if(-not (Test-Path $dir)){ '0'; exit };" ^
@@ -90,30 +90,30 @@ set "IDLE_COUNT=0"
 :LOOP
 echo alive %DATE% %TIME%> "%HB_FILE%"
 
-if exist "%ORCA_ROOT%\stop" goto UNREGISTER
+if exist "%ORCH_QUEUE_ROOT%\stop" goto UNREGISTER
 
-if exist "%ORCA_ROOT%\heartbeat" (
-  powershell -NoProfile -Command "$hb=Get-Item '%ORCA_ROOT%\heartbeat' -ErrorAction SilentlyContinue; if($hb -and ([datetime]::Now - $hb.LastWriteTime).TotalMinutes -gt 5){exit 1}else{exit 0}" >nul 2>&1
+if exist "%ORCH_QUEUE_ROOT%\heartbeat" (
+  powershell -NoProfile -Command "$hb=Get-Item '%ORCH_QUEUE_ROOT%\heartbeat' -ErrorAction SilentlyContinue; if($hb -and ([datetime]::Now - $hb.LastWriteTime).TotalMinutes -gt 5){exit 1}else{exit 0}" >nul 2>&1
   if errorlevel 1 goto UNREGISTER
 )
 
-if exist "%ORCA_ROOT%\locks\*.lock" (
-  powershell -NoProfile -Command "Get-ChildItem '%ORCA_ROOT%\locks\*.lock' -ErrorAction SilentlyContinue | Where-Object { ([datetime]::Now - $_.LastWriteTime).TotalMinutes -gt 30 } | ForEach-Object { Remove-Item $_.FullName -Force }" 2>nul
+if exist "%ORCH_QUEUE_ROOT%\locks\*.lock" (
+  powershell -NoProfile -Command "Get-ChildItem '%ORCH_QUEUE_ROOT%\locks\*.lock' -ErrorAction SilentlyContinue | Where-Object { ([datetime]::Now - $_.LastWriteTime).TotalMinutes -gt 30 } | ForEach-Object { Remove-Item $_.FullName -Force }" 2>nul
 )
 
 powershell -NoProfile -Command "Get-ChildItem '%WORKERS_DIR%\gemini-*.hb' -ErrorAction SilentlyContinue | Where-Object { ([datetime]::Now - $_.LastWriteTime).TotalMinutes -gt 10 } | ForEach-Object { Remove-Item $_.FullName -Force }" 2>nul
 
 set "PICKED_TASK="
 set "PICKED_NAME="
-for %%F in ("%ORCA_ROOT%\tasks\task-*.md") do (
+for %%F in ("%ORCH_QUEUE_ROOT%\tasks\task-*.md") do (
   set "TNAME=%%~nF"
-  if not exist "%ORCA_ROOT%\locks\!TNAME!.lock" (
+  if not exist "%ORCH_QUEUE_ROOT%\locks\!TNAME!.lock" (
     rem Only pick tasks with agent=gemini
     powershell -NoProfile -Command "$c=Get-Content '%%F' -Raw -ErrorAction SilentlyContinue; if($c -match '(?ms)^---\s*\r?\n(.*?)\r?\n---'){ $fm=$matches[1]; if($fm -match '(?m)^agent:\s*(\S+)'){ if($matches[1] -eq 'gemini'){ exit 0 } else { exit 1 } } else { exit 1 } } else { exit 1 }" >nul 2>&1
     if not errorlevel 1 (
-      echo %WORKER_TAG% %DATE% %TIME%> "%ORCA_ROOT%\locks\!TNAME!.lock" 2>nul
-      if exist "%ORCA_ROOT%\locks\!TNAME!.lock" (
-        set /p LOCK_OWNER=<"%ORCA_ROOT%\locks\!TNAME!.lock"
+      echo %WORKER_TAG% %DATE% %TIME%> "%ORCH_QUEUE_ROOT%\locks\!TNAME!.lock" 2>nul
+      if exist "%ORCH_QUEUE_ROOT%\locks\!TNAME!.lock" (
+        set /p LOCK_OWNER=<"%ORCH_QUEUE_ROOT%\locks\!TNAME!.lock"
         for /f "tokens=1" %%O in ("!LOCK_OWNER!") do (
           if /i "%%O"=="%WORKER_TAG%" (
             set "PICKED_TASK=%%F"
@@ -138,7 +138,7 @@ goto LOOP
 set "IDLE_COUNT=0"
 echo [Worker-%CHILD_ID%] Picked: %PICKED_NAME%
 
-set "_PR_TMP=%TEMP%\_orca_pr_%CHILD_ID%_%RANDOM%.txt"
+set "_PR_TMP=%TEMP%\_orch_pr_%CHILD_ID%_%RANDOM%.txt"
 powershell -NoProfile -Command "$c=Get-Content '%PICKED_TASK%' -Raw; if($c -match '(?ms)^---\s*\r?\n(.*?)\r?\n---'){ $fm=$matches[1]; if($fm -match '(?m)^project_root:\s*(.+)$'){ $matches[1].Trim() } }" > "%_PR_TMP%" 2>nul
 set /p TASK_PROJECT_ROOT=<"%_PR_TMP%"
 del "%_PR_TMP%" >nul 2>&1
@@ -150,7 +150,7 @@ echo [Worker-%CHILD_ID%] Project: %TASK_PROJECT_ROOT%
 pushd "%TASK_PROJECT_ROOT%"
 
 attrib +r "%PICKED_TASK%" >nul 2>&1
-copy /Y "%PICKED_TASK%" "%ORCA_ROOT%\done\%PICKED_NAME%.bak" >nul 2>&1
+copy /Y "%PICKED_TASK%" "%ORCH_QUEUE_ROOT%\done\%PICKED_NAME%.bak" >nul 2>&1
 
 call "%SELF_DIR%gemini-a.bat" --verify "%PICKED_TASK%" 2>"%TEMP%\gemini-global-%CHILD_ID%-err.log"
 set "GEM_EXIT=!errorlevel!"
@@ -160,7 +160,7 @@ if !GEM_EXIT! NEQ 0 (
   if not errorlevel 1 (
     echo [Worker-%CHILD_ID%] TOKEN EXHAUSTED
     :GEM_TOKEN_WAIT
-    if exist "%ORCA_ROOT%\stop" goto UNREGISTER_POP
+    if exist "%ORCH_QUEUE_ROOT%\stop" goto UNREGISTER_POP
     echo alive %DATE% %TIME%> "%HB_FILE%"
     timeout /t 600 /nobreak >nul
     call gemini -p "echo ok" >nul 2>&1
@@ -170,8 +170,8 @@ if !GEM_EXIT! NEQ 0 (
 )
 
 attrib -r "%PICKED_TASK%" >nul 2>&1
-move /Y "%PICKED_TASK%" "%ORCA_ROOT%\done\%PICKED_NAME%.md" >nul 2>&1
-del "%ORCA_ROOT%\locks\%PICKED_NAME%.lock" 2>nul
+move /Y "%PICKED_TASK%" "%ORCH_QUEUE_ROOT%\done\%PICKED_NAME%.md" >nul 2>&1
+del "%ORCH_QUEUE_ROOT%\locks\%PICKED_NAME%.lock" 2>nul
 popd
 echo [Worker-%CHILD_ID%] Done.
 timeout /t 15 /nobreak >nul
@@ -179,8 +179,8 @@ goto LOOP
 
 :INVALID_TASK
 echo [Worker-%CHILD_ID%] [ERROR] Invalid task: %PICKED_NAME%
-move /Y "%PICKED_TASK%" "%ORCA_ROOT%\done\%PICKED_NAME%.invalid.md" >nul 2>&1
-del "%ORCA_ROOT%\locks\%PICKED_NAME%.lock" 2>nul
+move /Y "%PICKED_TASK%" "%ORCH_QUEUE_ROOT%\done\%PICKED_NAME%.invalid.md" >nul 2>&1
+del "%ORCH_QUEUE_ROOT%\locks\%PICKED_NAME%.lock" 2>nul
 goto LOOP
 
 :UNREGISTER_POP

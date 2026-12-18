@@ -331,6 +331,83 @@ def test_r824_pytest_env_selection_is_one_shared_source(tmp_path, monkeypatch):
     assert gi.env_key() == a and iv._env_fp_calc(tmp_path, True) == ra
 
 
+# ── R824 12-18 독립 판정(3c9df44f) «일반 지문 구조 충돌»: k=v 를 | 로 이어 붙이던 _env_fp_calc → 구조화 정규 직렬화 ──
+_COLLIDE_A = {"PYTEST_A": "x|PYTEST_DISABLE_PLUGIN_AUTOLOAD=1"}            # 합성 경계값 (운영 설정 제안 아님)
+_COLLIDE_B = {"PYTEST_A": "x", "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1"}
+
+
+def _fp_with(monkeypatch, tmp_path, env, run_only):
+    _clear_pytest_env(monkeypatch)
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
+    return iv._env_fp_calc(tmp_path, run_only)
+
+
+@pytest.mark.parametrize("run_only", [True, False])
+def test_r824_env_fp_value_with_separator_does_not_collide(tmp_path, monkeypatch, run_only):
+    """결함 재현(수정 전 실패 · 같은 raw·같은 hash): A 의 값 안 «|이름=값» 과 B 의 별도 변수는 실제 설정이 다르다 → 다른 지문 (run_only·전체 둘 다)."""
+    r = tmp_path if run_only else _repo(tmp_path)
+    a = _fp_with(monkeypatch, r, _COLLIDE_A, run_only)
+    b = _fp_with(monkeypatch, r, _COLLIDE_B, run_only)
+    assert a and b and a != b
+    assert a.startswith("run:" if run_only else "env:")                 # 접두사 계약 유지
+    assert "PYTEST_DISABLE_PLUGIN_AUTOLOAD" not in a and "x|" not in a  # 값 원문은 해시에만
+
+
+@pytest.mark.parametrize("run_only", [True, False])
+def test_r824_env_fp_structured_keeps_normal_contracts(tmp_path, monkeypatch, run_only):
+    """정상 옵션 변경 = 다른 지문 · 설정 순서·실행 상태 변수·무관 변수 = 같은 지문 (구조화로 바뀐 계약 없음)."""
+    r = tmp_path if run_only else _repo(tmp_path)
+    base = _fp_with(monkeypatch, r, {"PYTEST_ADDOPTS": "-q", "PYTEST_PLUGINS": "p1"}, run_only)
+    assert _fp_with(monkeypatch, r, {"PYTEST_ADDOPTS": "-x", "PYTEST_PLUGINS": "p1"}, run_only) != base
+    assert _fp_with(monkeypatch, r, {"PYTEST_PLUGINS": "p1", "PYTEST_ADDOPTS": "-q"}, run_only) == base   # 넣는 순서 무관
+    _fp_with(monkeypatch, r, {"PYTEST_ADDOPTS": "-q", "PYTEST_PLUGINS": "p1"}, run_only)
+    monkeypatch.setenv("PYTEST_CURRENT_TEST", "tests/x.py::t (call)")
+    monkeypatch.setenv("SOME_UNRELATED_VAR_R824", "1")
+    assert iv._env_fp_calc(r, run_only) == base
+
+
+def test_r824_env_fp_plugin_list_boundary_is_structured(tmp_path, monkeypatch):
+    """플러그인 이름·판 경계: 이름 안의 «=»·«,» 가 다른 플러그인 묶음과 같은 문자열이 되지 않는다 (종전 «이름=판» 을 «,» 로 이어 붙임)."""
+    from importlib import metadata as md
+
+    class _Dist:
+        def __init__(self, v):
+            self.version = v
+
+    class _EP:
+        def __init__(self, name, v):
+            self.name, self.dist = name, _Dist(v)
+
+    class _EPS(list):
+        def select(self, group):
+            return self if group == "pytest11" else []
+
+    _clear_pytest_env(monkeypatch)
+    monkeypatch.setattr(md, "entry_points", lambda: _EPS([_EP("a=1,b", "2")]))
+    one = iv._env_fp_calc(tmp_path, True)
+    monkeypatch.setattr(md, "entry_points", lambda: _EPS([_EP("a", "1"), _EP("b", "2")]))
+    two = iv._env_fp_calc(tmp_path, True)
+    assert one and two and one != two
+
+
+def test_r824_env_fp_collision_not_reused_via_real_gate(tmp_path, monkeypatch):
+    """실제 재사용 소비 경로(iv.regression_gate): A 조건의 통과를 B 조건에서 재사용하지 않는다 (수정 전: 같은 지문 → 재사용)."""
+    _clear_pytest_env(monkeypatch)
+    monkeypatch.delenv("REGRESSION_GATE_NO_REUSE", raising=False)
+    r = _repo(tmp_path)
+    _touch_src(r, "collide")
+    for k, v in _COLLIDE_A.items():
+        monkeypatch.setenv(k, v)
+    first = iv.regression_gate(r)
+    assert first["status"] == "pass" and "reused_from" not in first
+    assert iv.regression_gate(r).get("reused_from") == first["at"]               # 같은 조건 = 재사용 (대조)
+    _clear_pytest_env(monkeypatch)
+    for k, v in _COLLIDE_B.items():
+        monkeypatch.setenv(k, v)
+    assert "reused_from" not in iv.regression_gate(r)                            # 다른 설정 = 불인정
+
+
 # ── R824 12-18 (R375.md «첫 변경»·928b9809): 옵션 변경 = 과거 통과 불인정 · 같은 조건 = 재사용 · 정보 불명 = 재사용 금지 · 운영 재사용 OFF 유지 ──
 # 실제 재사용 판정 경로(iv.regression_gate · gate-isolated.run → reusable) 로 증명한다 (지문 함수만 비교하는 위 시험의 보강).
 _OPT_VAR = "PYTEST_THEME"                      # 시험 결과엔 영향 없는 무해한 PYTEST_* 값 — «이름이 PYTEST_ 로 시작» 만으로 지문이 반응해야 함

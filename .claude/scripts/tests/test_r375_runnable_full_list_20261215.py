@@ -21,10 +21,10 @@ IDS = [f"R9@{i:016x}" for i in range(1, 21)]          # 20 후보 (종전 저장
 @pytest.fixture(autouse=True)
 def _no_real_usage(tmp_path, monkeypatch):
     monkeypatch.setenv("USAGE_RATE_CACHE", str(tmp_path / "rate.json"))
-    monkeypatch.setenv("ORCA_MAX_COMMIT_PERCENT", "100")
-    monkeypatch.setenv("ORCA_MIN_COMMIT_FREE_GB", "0")
-    monkeypatch.setenv("ORCA_MIN_PHYS_FREE_GB", "0")
-    monkeypatch.setenv("ORCA_TASK_EST_GB", "0")
+    monkeypatch.setenv("ORCH_MAX_COMMIT_PERCENT", "100")
+    monkeypatch.setenv("ORCH_MIN_COMMIT_FREE_GB", "0")
+    monkeypatch.setenv("ORCH_MIN_PHYS_FREE_GB", "0")
+    monkeypatch.setenv("ORCH_TASK_EST_GB", "0")
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", SID)
 
 

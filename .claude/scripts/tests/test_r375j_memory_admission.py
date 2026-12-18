@@ -88,15 +88,15 @@ def test_policy_values_validated(monkeypatch):
     assert t["block_pct"] == 90 and t["min_free_gb"] == 2 and t["max_parallel"] == 3     # 기본값으로
     assert t["resume_pct"] == 80                                                         # 재개 > 진입 = 진입선으로
     assert {"max_commit_percent", "min_commit_free_gb", "agent_max_parallel"} <= set(t["invalid"])
-    monkeypatch.setenv("ORCA_MEM_CONSTRAINED_PERCENT", "70")
+    monkeypatch.setenv("ORCH_MEM_CONSTRAINED_PERCENT", "70")
     assert sb.memory_admission(cm(72), POL)["level"] == "constrained"
-    monkeypatch.setenv("ORCA_MAX_COMMIT_PERCENT", "60")                                   # 상한 < 진입선 = 진입선으로
+    monkeypatch.setenv("ORCH_MAX_COMMIT_PERCENT", "60")                                   # 상한 < 진입선 = 진입선으로
     assert sb.admission_thresholds(POL)["block_pct"] == 70
 
 
 def test_state_persists_across_calls(tmp_path, monkeypatch):
     st = tmp_path / "adm.json"
-    monkeypatch.setenv("ORCA_MEM_ADMISSION_STATE", str(st))
+    monkeypatch.setenv("ORCH_MEM_ADMISSION_STATE", str(st))
     a = sb.admission_now(cm(91), POL, est_gb=0)
     assert a["level"] == "blocked" and a["state_written"]
     assert json.loads(st.read_text(encoding="utf-8"))["level"] == "blocked"
@@ -109,7 +109,7 @@ def test_state_persists_across_calls(tmp_path, monkeypatch):
 def test_corrupt_stale_future_state_ignored(tmp_path, monkeypatch):
     import time
     st = tmp_path / "adm.json"
-    monkeypatch.setenv("ORCA_MEM_ADMISSION_STATE", str(st))
+    monkeypatch.setenv("ORCH_MEM_ADMISSION_STATE", str(st))
     st.write_text("{깨짐", encoding="utf-8")
     assert sb.admission_now(cm(50), POL, est_gb=0)["level"] == "normal"
     for ts, lvl in ((0, "blocked"), (time.time() + 3600, "blocked"), (time.time(), "weird")):   # 만료·미래 시각·모르는 값
@@ -120,7 +120,7 @@ def test_corrupt_stale_future_state_ignored(tmp_path, monkeypatch):
 
 def test_concurrent_threads_and_lock_unavailable(tmp_path, monkeypatch):
     st = tmp_path / "adm.json"
-    monkeypatch.setenv("ORCA_MEM_ADMISSION_STATE", str(st))
+    monkeypatch.setenv("ORCH_MEM_ADMISSION_STATE", str(st))
     errs, out = [], []
 
     def worker(p):
@@ -143,7 +143,7 @@ def test_concurrent_threads_and_lock_unavailable(tmp_path, monkeypatch):
 
 
 def test_state_not_written_under_pytest_unless_explicit(monkeypatch):
-    monkeypatch.delenv("ORCA_MEM_ADMISSION_STATE", raising=False)
+    monkeypatch.delenv("ORCH_MEM_ADMISSION_STATE", raising=False)
     assert sb._admission_state_path() is None
     monkeypatch.delenv("PYTEST_CURRENT_TEST")
     p = sb._admission_state_path()
@@ -153,7 +153,7 @@ def test_state_not_written_under_pytest_unless_explicit(monkeypatch):
 
 def test_broker_uses_full_measurement_and_rechecks(monkeypatch, tmp_path):
     import broker as b
-    monkeypatch.delenv("ORCA_MEM_ADMISSION_STATE", raising=False)
+    monkeypatch.delenv("ORCH_MEM_ADMISSION_STATE", raising=False)
     assert b._memory_level(cm(50)) == "normal" and b._memory_level(cm(85)) == "constrained"
     assert b._memory_level(cm(40, free=1.0)) == "blocked"                 # 예전: 퍼센트만 넘겨 normal 이었음
     assert b._memory_level({"measured": False}) == "unknown"
@@ -169,9 +169,9 @@ def test_regression_gate_wait_blocks_on_absolute_shortage(monkeypatch):
     msg = iv._wait_memory_for_heavy(res)
     assert msg and "절대 여유 부족" in msg                                   # 예전: 40% < 80 이라 즉시 진행
     monkeypatch.setattr(sb, "commit_memory", lambda: cm(65, free=8.0))
-    monkeypatch.setenv("ORCA_MEM_CONSTRAINED_PERCENT", "60")
+    monkeypatch.setenv("ORCH_MEM_CONSTRAINED_PERCENT", "60")
     assert iv._wait_memory_for_heavy({}) is None                              # 60~90%: 대기 만료 후 순차 진행 (사용자 정책 유지)
-    monkeypatch.setenv("ORCA_MAX_COMMIT_PERCENT", "64")
+    monkeypatch.setenv("ORCH_MAX_COMMIT_PERCENT", "64")
     assert "64" in (iv._wait_memory_for_heavy({}) or "")
 
 
@@ -184,7 +184,7 @@ def _dag(monkeypatch, tmp_path, seq, max_parallel=None, wait="0"):
         v = next(it, last["v"])
         return {"max_parallel": v, "level": "blocked" if v == 0 else "normal"}
     monkeypatch.setattr(sb, "admission_now", fake_adm)
-    monkeypatch.setenv("ORCA_DAG_MEM_WAIT_SEC", wait)
+    monkeypatch.setenv("ORCH_DAG_MEM_WAIT_SEC", wait)
     ag = {"name": "a", "tools": ["Read"], "model": "m", "body": "", "selection": "t"}
     monkeypatch.setattr(ar, "load_agents", lambda: [ag])
     monkeypatch.setattr(ar, "select_agent", lambda *a, **k: ag)
@@ -226,8 +226,8 @@ FULL = {"measured": True, "percent": 50.0, "free_gb": 4.5, "phys_free_gb": 8.0, 
 
 def _book(monkeypatch, tmp_path):
     p = tmp_path / "mem-res.json"
-    monkeypatch.setenv("ORCA_MEM_RESERVATIONS", str(p))
-    monkeypatch.delenv("ORCA_MEM_ADMISSION_STATE", raising=False)
+    monkeypatch.setenv("ORCH_MEM_RESERVATIONS", str(p))
+    monkeypatch.delenv("ORCH_MEM_ADMISSION_STATE", raising=False)
     return p
 
 
@@ -354,7 +354,7 @@ def test_run_dag_releases_reservation_on_failure_and_bad_wait(monkeypatch, tmp_p
     p = _book(monkeypatch, tmp_path)
     monkeypatch.setattr(sb, "commit_memory", lambda: dict(FULL, free_gb=20.0, phys_free_gb=20.0))
     monkeypatch.setattr(sb, "_policy", lambda: dict(POL, dag_mem_wait_sec=0))
-    monkeypatch.setenv("ORCA_DAG_MEM_WAIT_SEC", "nan")                 # 예전: NaN 이면 blocked 때 영원히 대기
+    monkeypatch.setenv("ORCH_DAG_MEM_WAIT_SEC", "nan")                 # 예전: NaN 이면 blocked 때 영원히 대기
     ag = {"name": "a", "tools": ["Read"], "model": "m", "body": "", "selection": "t"}
     monkeypatch.setattr(ar, "load_agents", lambda: [ag])
     monkeypatch.setattr(ar, "select_agent", lambda *a, **k: ag)
@@ -1031,7 +1031,7 @@ def test_r375_8_min_hold_relax_delayed_tighten_immediate_and_grades(tmp_path, mo
     등급 = S 다중 · A 제한 다중(측정 불완전) · B 단일 · C 최소 복구(새 작업 0) — 숫자는 정책 정본에서."""
     import time
     st = tmp_path / "adm.json"
-    monkeypatch.setenv("ORCA_MEM_ADMISSION_STATE", str(st))
+    monkeypatch.setenv("ORCH_MEM_ADMISSION_STATE", str(st))
     pol = {**POL, "mem_min_hold_sec": 30}
     a = sb.admission_now(cm(91), pol, est_gb=0)
     assert a["level"] == "blocked" and a["grade"] == "C" and a["max_parallel"] == 0           # 강화 즉시

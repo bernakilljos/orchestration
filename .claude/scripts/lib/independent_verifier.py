@@ -1022,19 +1022,24 @@ def _env_fp_calc(cwd: Path, run_only: bool) -> str:
     # 55차 검토: 시험 선택·실행에 영향을 주는 입력 추가 — PYTEST_*(PYTEST_ADDOPTS·PYTEST_PLUGINS 등) 환경 변수 ·
     #   설치된 pytest 플러그인(pytest11 진입점 이름·판) · pytest.ini·conftest 는 스테이징 트리(tree)에 이미 포함
     #   R824 12-18: PYTEST_* 선택은 격리 게이트(gate-isolated.env_key)와 같은 정본(gate_env_inputs) — 두 지문이 같은 입력에 같이 반응
-    envs = sorted("%s=%s" % (k, v) for k, v in os.environ.items()
-                  if (k.startswith(("REGRESSION_GATE_", "ORCA_GATE_")) and k != "REGRESSION_GATE_NO_REUSE")
-                  or k == "PYTHONPATH")
-    envs = sorted(envs + ["%s=%s" % kv for kv in pytest_env_items()])
+    envs = {k: v for k, v in os.environ.items()
+            if (k.startswith(("REGRESSION_GATE_", "ORCA_GATE_")) and k != "REGRESSION_GATE_NO_REUSE")
+            or k == "PYTHONPATH"}
+    envs.update(dict(pytest_env_items()))
     try:
         from importlib import metadata as _md
         eps = _md.entry_points()
         sel = eps.select(group="pytest11") if hasattr(eps, "select") else eps.get("pytest11", [])
-        plugins = sorted("%s=%s" % (e.name, getattr(getattr(e, "dist", None), "version", "?")) for e in sel)
+        plugins = sorted([e.name, str(getattr(getattr(e, "dist", None), "version", "?"))] for e in sel)
     except Exception:  # noqa: BLE001 — 플러그인 목록을 못 얻으면 지문 불명 = 재사용 안 함
         return ""
-    parts = [sys.version, ptv] if run_only else [sys.version, ptv, pol, head]
-    raw = "|".join(parts + envs + ["plugins:" + ",".join(plugins)])
+    # R824 12-18 독립 판정(3c9df44f): «k=v» 를 «|» 로 이어 붙이면 값 안의 «x|PYTEST_DISABLE_PLUGIN_AUTOLOAD=1» 이 별도 변수와
+    #   같은 문자열·같은 해시가 됨 → 격리 경로(gate-isolated.env_key)와 같은 구조화 정규 직렬화(JSON · 키 정렬) · 값 원문은 해시에만
+    #   (접두사 env:/run: 유지 · 해시 값이 바뀌므로 옛 지문과 일치하지 않음 = 기존 재검증 경로)
+    doc = {"py": sys.version, "pytest": ptv, "env": envs, "plugins": plugins}
+    if not run_only:
+        doc.update(policy=pol, head=head)
+    raw = json.dumps(doc, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
     return ("run:" if run_only else "env:") + hashlib.sha1(raw.encode("utf-8")).hexdigest()
 
 
@@ -1919,6 +1924,12 @@ def vbs_syntax_problem(path: Path):
         _sh.rmtree(d, ignore_errors=True)
 
 
+# echo 뒤에서 실제 명령으로 이어지는 낱말 (그 밖의 «|»·«&» 는 글자로 쓰려던 것 = 이스케이프 누락)
+_BAT_PIPE_CONSUMERS = frozenset(("findstr", "find", "sort", "more", "clip"))
+_BAT_CHAIN_COMMANDS = frozenset(("goto", "exit", "set", "call", "echo", "pause", "cd", "del", "copy", "move", "start", "if", "for",
+                                 "shift", "popd", "pushd", "endlocal", "timeout", "type", "rem", "title", "color", "cls"))
+
+
 def bat_syntax_problems(raw: bytes) -> List[str]:
     """12-11: Windows 배치(.bat·.cmd) 최소 문법 검사 — 실행 없이 확정할 수 있는 결함만 (R256 «검사기 없음 = 미검증» 해소 · 사용자 지시).
     ① LF 만 있는 줄 (cmd 가 줄을 잘못 읽어 라벨·블록이 깨짐 · .gitattributes eol=crlf) ② 괄호 짝 — REM·:: 주석 줄 제외 ·
@@ -1930,7 +1941,17 @@ def bat_syntax_problems(raw: bytes) -> List[str]:
         out.append("LF 만 있는 줄 %d개 (CRLF 필요)" % lf_only)
     text = raw.decode("utf-8", "replace")
     depth = 0
-    for no, line in enumerate(text.splitlines(), 1):
+    all_lines = text.splitlines()
+
+    def _next_code(i: int) -> str:
+        """i 번째(0부터) 줄 뒤의 첫 실행 줄 (빈 줄·주석 제외) — 없으면 빈 문자열."""
+        for nxt in all_lines[i + 1:]:
+            t = nxt.strip()
+            if t and not t.lower().startswith(("rem ", "rem" + chr(9), "::")) and t.lower() != "rem":
+                return t
+        return ""
+
+    for no, line in enumerate(all_lines, 1):
         s = line.strip()
         low = s.lower()
         if not s or low.startswith(("rem ", "rem" + chr(9), "::")) or low == "rem":
@@ -1940,6 +1961,37 @@ def bat_syntax_problems(raw: bytes) -> List[str]:
         s = re.sub(r'"[^"]*"', "", s)          # 따옴표 안
         if re.match(r"(?i)@?echo[\s.:]", s):  # echo 글 안 괄호는 셈하지 않음 (블록 안 «(» 는 무해 · 생성 스크립트 글의 | 도 있음)
             if not re.search(r"(?:\|\||&&)\s*\($", s):   # 단 «echo … | findstr … || (» 처럼 줄 끝에서 블록을 여는 경우만 셈
+                # 12-18 R375 7fae0f83 A: 블록 안 echo 글의 이스케이프 안 된 «)» 는 그 블록을 닫는다 (따옴표 밖 · ^) 아님) —
+                #   뒤 글이 남으면 «… was unexpected» 로 배치와 그 부모(call 한 setup.bat)까지 rc 255 로 죽고, 줄 끝이면 else 가지가 무조건 실행된다
+                #   (실측: 13-init-state-db.bat «이(가) 없음» · 03-settings.bat «(workspace optimization)...»). «>» 뒤(리다이렉션 대상)는 보지 않는다.
+                body = s.split(">", 1)[0]
+                if depth > 0 and ")" in body:
+                    # 줄 끝의 «)» 하나뿐이고 다음 실행 줄이 «)» 로 시작하지 않으면 그 «)» 가 블록을 닫는 정상 문법
+                    #   (예: «if x (» / «  echo done)») → 깊이만 줄인다. 다음 줄이 «)»·«) else» 면 글자로 쓰려던 괄호 = 결함.
+                    if s.endswith(")") and body.count(")") == 1 and not _next_code(no - 1).startswith(")"):
+                        depth -= 1
+                    else:
+                        out.append("%d행: 블록 안 echo 글의 «)» 가 블록을 닫음 (^) 로 이스케이프)" % no)
+                # 12-18 (Opus 독립 검증 P1): 블록 안 echo 글의 따옴표 밖·이스케이프 안 된 «|»·«&»·«<» 는 글자가 아니라 파이프·명령 연결·입력 전환이 된다
+                #   (status-push.bat 실측: 생성하려던 PowerShell 줄의 «|» 뒤가 cmd 명령으로 실행됨). 줄 끝에서 블록을 여는 «|| (»·«&& (» 는 위에서 따로 처리.
+                #   실제 명령 연결은 결함이 아니다: «echo 값 | findstr …»(파이프를 받는 명령) · «|| 명령»·«&& 명령» · «& goto/exit/set …» — 그 뒤는 명령이라 보지 않는다.
+                if depth > 0:
+                    bad, k = set(), 0
+                    while k < len(body):
+                        ch = body[k]
+                        if ch in "|&":
+                            if body[k:k + 2] in ("||", "&&"):
+                                break
+                            word = re.match(r"\s*([A-Za-z][\w.-]*)", body[k + 1:])
+                            if word and word.group(1).lower() in (_BAT_PIPE_CONSUMERS if ch == "|" else _BAT_CHAIN_COMMANDS):
+                                break
+                            bad.add(ch)
+                        elif ch == "<":
+                            bad.add(ch)
+                        k += 1
+                    bad = sorted(bad)
+                    if bad:
+                        out.append("%d행: 블록 안 echo 글의 «%s» 가 명령으로 해석됨 (^ 로 이스케이프)" % (no, "»·«".join(bad)))
                 continue
             s = "("
         for ch in s:
@@ -4027,6 +4079,7 @@ def _perf_measure_head(cwd: Path, item: Dict[str, Any], files: List[str], deadli
     2026-11-29: HEAD 에 없는 새 파일(이번 커밋이 처음 넣는 trigger 파일)이 하나라도 있으면 None 이라, 새 파일이 든 커밋은
       기계 부하로 튄 값이 그대로 회귀로 막혔다(kit R375 전파분: hooks/tool/ 새 파일 2개 · 작업본 561·581ms ≈ HEAD 610·563ms) →
       새 파일은 측정하는 동안만 치워 HEAD 상태를 만들고(복원은 같은 백업으로) 비교한다."""
+    import time   # 12-18: 모듈 전역 import 가 없어 deadline 을 넘기는 게이트 경로에서만 NameError → perf_unmeasured (d823bf34 이후)
     left = 30 if deadline is None else min(30, deadline - time.monotonic())
     if left <= 0:
         return None

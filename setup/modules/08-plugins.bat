@@ -1,4 +1,5 @@
 @echo off
+chcp 65001 >nul
 rem =====================================================
 rem Module 08: Claude 플러그인 설치
 rem Usage: 08-plugins.bat [TARGET] [SCRIPT_DIR]

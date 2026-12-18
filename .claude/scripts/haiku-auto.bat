@@ -164,7 +164,7 @@ for %%F in ("%PROJECT_ROOT%\.claude\tasks\task-*.md") do (
 rem --- No task found: idle ---
 set /a IDLE_COUNT+=1
 if !IDLE_COUNT! GEQ 60 (
-  echo [Validator-%CHILD_ID%] Idle timeout (60 min). Exiting.
+  echo [Validator-%CHILD_ID%] Idle timeout (60 min^). Exiting.
   popd
   goto END
 )
@@ -179,7 +179,18 @@ echo [Validator-%CHILD_ID%] Processing: !PICKED_TASK!
 
 rem --- P1-1 상태머신 (2026-10-26): pending -> locked ---
 for %%F in ("!PICKED_TASK!") do set "TASK_ID=%%~nF"
-python "%PROJECT_ROOT%\.claude\scripts\lib\task_state.py" update "%TASK_ID%" locked "haiku-%CHILD_ID%" >nul 2>&1
+rem --- 18b6beed(dec173d3): claim 토큰을 받아 완료·실패에 넘김 (fencing) · 다른 워커가 소유(rc 3)면 실행 안 함 ---
+set "CLAIM_TOKEN="
+python "%PROJECT_ROOT%\.claude\scripts\lib\task_state.py" update "%TASK_ID%" locked "haiku-%CHILD_ID%" > "%TEMP%\orca-claim-haiku-%CHILD_ID%.txt" 2>nul
+set "CLAIM_RC=!errorlevel!"
+if exist "%TEMP%\orca-claim-haiku-%CHILD_ID%.txt" set /p CLAIM_TOKEN=<"%TEMP%\orca-claim-haiku-%CHILD_ID%.txt"
+del "%TEMP%\orca-claim-haiku-%CHILD_ID%.txt" 2>nul
+if "!CLAIM_RC!"=="3" (
+  echo [Validator-%CHILD_ID%] [CLAIM LOST] 다른 워커가 이 작업을 소유 - 실행하지 않음
+  popd
+  timeout /t 30 /nobreak >nul
+  goto LOOP
+)
 
 rem --- Call haiku-validate.py ---
 python "%PROJECT_ROOT%\.claude\scripts\haiku-validate.py" "!PICKED_TASK!" --worker-id "haiku-%CHILD_ID%" --project-root "%PROJECT_ROOT%"
@@ -198,7 +209,7 @@ rem --- Handle validation failure (exit 1) ---
 if !HAIKU_EXIT!==1 (
   echo [Validator-%CHILD_ID%] Validation failed. Moving to done/ for review.
   rem --- P1-1 상태머신: locked -> failed ---
-  python "%PROJECT_ROOT%\.claude\scripts\lib\task_state.py" update "%TASK_ID%" failed "haiku-%CHILD_ID%" >nul 2>&1
+  python "%PROJECT_ROOT%\.claude\scripts\lib\task_state.py" update "%TASK_ID%" failed "haiku-%CHILD_ID%" !CLAIM_TOKEN! >nul 2>&1
   for %%F in ("!PICKED_TASK!") do (
     copy "!PICKED_TASK!" "%PROJECT_ROOT%\.claude\tasks\done\%%~nxF" >nul 2>&1
     del "!PICKED_TASK!" >nul 2>&1
@@ -213,7 +224,7 @@ if !HAIKU_EXIT!==1 (
 rem --- Success (exit 0) ---
 echo [Validator-%CHILD_ID%] Validation succeeded. Review written to docs/%TODAY%/
 rem --- P1-1 상태머신: locked -> completed ---
-python "%PROJECT_ROOT%\.claude\scripts\lib\task_state.py" update "%TASK_ID%" completed "haiku-%CHILD_ID%" >nul 2>&1
+python "%PROJECT_ROOT%\.claude\scripts\lib\task_state.py" update "%TASK_ID%" completed "haiku-%CHILD_ID%" !CLAIM_TOKEN! >nul 2>&1
 for %%F in ("!PICKED_TASK!") do (
   copy "!PICKED_TASK!" "%PROJECT_ROOT%\.claude\tasks\done\%%~nxF" >nul 2>&1
   del "!PICKED_TASK!" >nul 2>&1

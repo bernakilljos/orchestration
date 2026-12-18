@@ -1,4 +1,5 @@
 @echo off
+chcp 65001 >nul
 rem =====================================================
 rem Module 06: 필수 도구 설치 (Node.js, Claude Code, cloudflared)
 rem Usage: 06-prereqs.bat

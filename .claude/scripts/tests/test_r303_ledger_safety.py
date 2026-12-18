@@ -280,3 +280,52 @@ def test_unreadable_ledger_blocks_stop_instead_of_passing(tmp_path):
     assert bad.returncode == 2, bad.stderr
     assert "확인 불가" in bad.stderr
     assert p.read_text(encoding="utf-8") == '{"requests":[{"id":"R1",'  # 손상본 보존 (덮어쓰기 X)
+
+
+def _rl_ledger_only(tmp_path, monkeypatch, name):
+    """LEDGER 만 임시 폴더로 바꾼 시험 (test_r338 등 실제 오염 경로와 같은 모양) — CLAUDE_PROJECT_DIR 는 건드리지 않음."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(name, LEDGER_PY)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    monkeypatch.setattr(m, "LEDGER", tmp_path / ".claude" / "state" / "request-ledger.json")
+    return m
+
+
+def test_6874944c_ledger_only_patch_keeps_side_files_in_tmp(tmp_path, monkeypatch):
+    """6874944c P0 (12-18 14:27·14:31 실측): LEDGER 만 바꾼 시험이 import 때 고정된 운영 경로에 dispatch-log(가짜 pause 73건)·
+    prev.json(1건 원장으로 덮임)·auto-continue-s338 을 썼다 → 따로 바꾸지 않은 상태 파일은 현재 LEDGER 폴더를 따른다."""
+    m = _rl_ledger_only(tmp_path, monkeypatch, "rl_6874_a")
+    st = tmp_path / ".claude" / "state"
+    assert m._dlog() == st / "dispatch-log.jsonl" and m._backup() == st / "request-ledger.prev.json"
+    assert m._lock().parent == st and m._gate_loop_file("s338").parent == st
+    assert m._auto_file("s338").parent == st and m._stop_reentry_file("s338").parent == st
+    assert m._review_ts_cache_file().parent == st
+    st.mkdir(parents=True)
+    before = {p.name: _sha(p) for p in (REAL.with_name("dispatch-log.jsonl"), REAL.with_name("request-ledger.prev.json"))}
+    assert m._dispatch_append({"event": "pause", "why": "memory"}) is True
+    assert (st / "dispatch-log.jsonl").read_text(encoding="utf-8").count('"pause"') == 1
+    assert before == {p.name: _sha(p) for p in (REAL.with_name("dispatch-log.jsonl"), REAL.with_name("request-ledger.prev.json"))}
+    monkeypatch.setattr(m, "DISPATCH_LOG", tmp_path / "own.jsonl")      # 시험이 직접 바꾼 값은 그대로 존중
+    assert m._dlog() == tmp_path / "own.jsonl"
+
+
+def test_6874944c_state_write_outside_temp_fails_closed(tmp_path, monkeypatch):
+    """시험 프로세스가 TEMP 밖 상태 파일에 쓰려 하면 조용히 쓰지 않고 LedgerError (원장 저장과 같은 기준 · 실패로 드러냄).
+    TEMP 기준을 시험 폴더 안 sandbox 로 바꿔 «밖» 경로도 임시 폴더 안에 둔다 — 운영 경로를 건드리지 않고, 격리 게이트(worktree 가
+    TEMP 아래)에서도 같은 판정 (12-18 격리 게이트 실측: 운영 상대 경로를 «밖» 으로 쓰면 worktree 에선 TEMP 안이라 통과해 버림)."""
+    import pytest
+    import tempfile
+    m = _rl_ledger_only(tmp_path / "sandbox", monkeypatch, "rl_6874_b")
+    monkeypatch.setenv("ORCA_TEST_MODE", "1")
+    monkeypatch.setattr(tempfile, "gettempdir", lambda: str(tmp_path / "sandbox"))
+    outside = tmp_path / "outside" / "dispatch-log.jsonl"             # sandbox(=TEMP 기준) 밖
+    outside.parent.mkdir(parents=True)
+    monkeypatch.setattr(m, "DISPATCH_LOG", outside)
+    with pytest.raises(m.LedgerError, match="운영 원장 쓰기 차단"):
+        m._dispatch_append({"event": "pause", "why": "memory"})
+    assert not outside.exists()
+    inside = tmp_path / "sandbox" / "x" / "dispatch-log.jsonl"         # 기준 안은 그대로 기록
+    inside.parent.mkdir(parents=True)
+    monkeypatch.setattr(m, "DISPATCH_LOG", inside)
+    assert m._dispatch_append({"event": "pause", "why": "memory"}) is True and inside.exists()

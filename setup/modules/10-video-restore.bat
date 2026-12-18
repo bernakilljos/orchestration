@@ -1,4 +1,5 @@
 @echo off
+chcp 65001 >nul
 rem =====================================================
 rem Module 10: Video Restoration Tools
 rem   - Python / CUDA / FFmpeg 확인
@@ -65,7 +66,7 @@ if not errorlevel 1 (
   for /f "tokens=*" %%C in ('nvidia-smi --query-gpu=driver_version --format=csv,noheader 2^>nul') do echo       [OK] Driver: %%C
   set "HAS_GPU=1"
 ) else (
-  echo       [WARN] nvidia-smi not found - CPU mode will be used (slow)
+  echo       [WARN] nvidia-smi not found - CPU mode will be used (slow^)
   echo              For GPU: install NVIDIA drivers + CUDA Toolkit
   set "HAS_GPU=0"
 )
@@ -267,7 +268,7 @@ echo ============================================================
 if "!ERRORS!"=="0" (
   echo   Video Restoration Setup Complete!
 ) else (
-  echo   Setup Complete with !ERRORS! issue(s)
+  echo   Setup Complete with !ERRORS! issue(s^)
 )
 echo.
 echo   Usage:

@@ -1,4 +1,5 @@
 @echo off
+chcp 65001 >nul
 REM setup/modules/16-mcp-headroom-claude-mem.bat
 REM Headroom (프롬프트 압축 60~95%) + claude-mem (자동 세션 관측) 자동 설치
 REM 원칙: Zero-touch · idempotent · 실패 조용

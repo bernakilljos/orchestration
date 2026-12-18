@@ -1,4 +1,5 @@
 @echo off
+chcp 65001 >nul
 rem =====================================================
 rem Module 09: 프로젝트 초기화, npm install, Claude 실행
 rem Usage: 09-finalize.bat [TARGET] [ANALYZE_MODE]
@@ -31,7 +32,7 @@ if exist "%TARGET%\.claude\scripts\external-watchdog-register.bat" (
   if errorlevel 1 (
     echo       [WARN] Task Scheduler 등록 실패 - SessionStart hook 에서 재시도됨
   ) else (
-    echo       Done (1분 간격, Hidden, VSCode hang 감지)
+    echo       Done (1분 간격, Hidden, VSCode hang 감지^)
   )
 )
 
@@ -85,7 +86,7 @@ if "!LOCAL_LLM_TYPE!"=="null" where llamafile >nul 2>&1 && set "LOCAL_LLM_TYPE=l
 
 if not "!LOCAL_LLM_TYPE!"=="null" (
   echo       감지됨: !LOCAL_LLM_TYPE!
-  echo       로컬 LLM 워커를 활성화할까요? (10초 후 자동 N)
+  echo       로컬 LLM 워커를 활성화할까요? (10초 후 자동 N^)
   choice /c YN /n /m "  [Y/N]: " /t 10 /d N
   if errorlevel 2 (
     echo       [SKIP] 로컬 LLM 비활성화

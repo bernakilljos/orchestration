@@ -3,7 +3,7 @@ chcp 65001 >nul
 setlocal enabledelayedexpansion
 set "SELF_DIR=%~dp0"
 rem =====================================================
-rem codex-auto-global - Codex worker for global orca queue
+rem codex-auto-global - Codex worker for global ORCH queue
 rem
 rem Reads tasks from %USERPROFILE%\.claude\orca\tasks\ and
 rem runs them in the project_root embedded in each task's frontmatter.
@@ -14,23 +14,23 @@ rem   codex-auto-global N          Parent: spawn up to N workers (capped)
 rem   codex-auto-global --child ID Child: single worker loop
 rem =====================================================
 
-set "ORCA_ROOT=%USERPROFILE%\.claude\orca"
-set "WORKERS_DIR=%ORCA_ROOT%\workers"
+set "ORCH_QUEUE_ROOT=%USERPROFILE%\.claude\orca"
+set "WORKERS_DIR=%ORCH_QUEUE_ROOT%\workers"
 set "IS_CHILD=false"
 set "CHILD_ID="
 set "REQUESTED_COUNT="
 
-if not exist "%ORCA_ROOT%" (
-  echo [ERROR] Global orca dir missing: %ORCA_ROOT%
+if not exist "%ORCH_QUEUE_ROOT%" (
+  echo [ERROR] Global ORCH queue dir missing: %ORCH_QUEUE_ROOT%
   exit /b 1
 )
 if not exist "%WORKERS_DIR%" mkdir "%WORKERS_DIR%" >nul 2>&1
 
 rem --- Global max workers for codex ---
 set "MAX_WORKERS=4"
-if exist "%ORCA_ROOT%\workers-config.json" (
-  set "_MW_TMP=%TEMP%\_orca_max_codex_%RANDOM%.txt"
-  powershell -NoProfile -Command "try { (Get-Content '%ORCA_ROOT%\workers-config.json' -Raw | ConvertFrom-Json).max_workers.codex } catch { '' }" > "!_MW_TMP!" 2>nul
+if exist "%ORCH_QUEUE_ROOT%\workers-config.json" (
+  set "_MW_TMP=%TEMP%\_orch_max_codex_%RANDOM%.txt"
+  powershell -NoProfile -Command "try { (Get-Content '%ORCH_QUEUE_ROOT%\workers-config.json' -Raw | ConvertFrom-Json).max_workers.codex } catch { '' }" > "!_MW_TMP!" 2>nul
   if exist "!_MW_TMP!" (
     set /p _MW_VAL=<"!_MW_TMP!"
     if not "!_MW_VAL!"=="" set "MAX_WORKERS=!_MW_VAL!"
@@ -55,7 +55,7 @@ rem         spawn enough to fill up to cap.
 rem =====================================================
 
 rem --- Count fresh codex worker heartbeats (updated within 2 min) ---
-set "_ALIVE_TMP=%TEMP%\_orca_alive_codex_%RANDOM%.txt"
+set "_ALIVE_TMP=%TEMP%\_orch_alive_codex_%RANDOM%.txt"
 powershell -NoProfile -Command ^
   "$dir='%WORKERS_DIR%';" ^
   "if(-not (Test-Path $dir)){ '0'; exit };" ^
@@ -105,7 +105,7 @@ echo started %DATE% %TIME%> "%HB_FILE%"
 echo.
 echo ============================================================
 echo   codex-auto-global Worker #%CHILD_ID% [%WORKER_TAG%]
-echo   Queue: %ORCA_ROOT%\tasks
+echo   Queue: %ORCH_QUEUE_ROOT%\tasks
 echo ============================================================
 
 set "IDLE_COUNT=0"
@@ -115,14 +115,14 @@ rem --- Refresh heartbeat ---
 echo alive %DATE% %TIME%> "%HB_FILE%"
 
 rem --- Global stop flag ---
-if exist "%ORCA_ROOT%\stop" (
+if exist "%ORCH_QUEUE_ROOT%\stop" (
   echo [Worker-%CHILD_ID%] Global stop. Exit.
   goto UNREGISTER
 )
 
 rem --- Claude heartbeat staleness ---
-if exist "%ORCA_ROOT%\heartbeat" (
-  powershell -NoProfile -Command "$hb=Get-Item '%ORCA_ROOT%\heartbeat' -ErrorAction SilentlyContinue; if($hb -and ([datetime]::Now - $hb.LastWriteTime).TotalMinutes -gt 5){exit 1}else{exit 0}" >nul 2>&1
+if exist "%ORCH_QUEUE_ROOT%\heartbeat" (
+  powershell -NoProfile -Command "$hb=Get-Item '%ORCH_QUEUE_ROOT%\heartbeat' -ErrorAction SilentlyContinue; if($hb -and ([datetime]::Now - $hb.LastWriteTime).TotalMinutes -gt 5){exit 1}else{exit 0}" >nul 2>&1
   if errorlevel 1 (
     echo [Worker-%CHILD_ID%] Claude heartbeat stale. Exit.
     goto UNREGISTER
@@ -130,8 +130,8 @@ if exist "%ORCA_ROOT%\heartbeat" (
 )
 
 rem --- Stale lock cleanup (30 min) ---
-if exist "%ORCA_ROOT%\locks\*.lock" (
-  powershell -NoProfile -Command "Get-ChildItem '%ORCA_ROOT%\locks\*.lock' -ErrorAction SilentlyContinue | Where-Object { ([datetime]::Now - $_.LastWriteTime).TotalMinutes -gt 30 } | ForEach-Object { Remove-Item $_.FullName -Force }" 2>nul
+if exist "%ORCH_QUEUE_ROOT%\locks\*.lock" (
+  powershell -NoProfile -Command "Get-ChildItem '%ORCH_QUEUE_ROOT%\locks\*.lock' -ErrorAction SilentlyContinue | Where-Object { ([datetime]::Now - $_.LastWriteTime).TotalMinutes -gt 30 } | ForEach-Object { Remove-Item $_.FullName -Force }" 2>nul
 )
 
 rem --- Stale worker-heartbeat cleanup (10 min) ---
@@ -140,15 +140,15 @@ powershell -NoProfile -Command "Get-ChildItem '%WORKERS_DIR%\codex-*.hb' -ErrorA
 rem --- Find next unlocked codex task ---
 set "PICKED_TASK="
 set "PICKED_NAME="
-for %%F in ("%ORCA_ROOT%\tasks\task-*.md") do (
+for %%F in ("%ORCH_QUEUE_ROOT%\tasks\task-*.md") do (
   set "TNAME=%%~nF"
-  if not exist "%ORCA_ROOT%\locks\!TNAME!.lock" (
+  if not exist "%ORCH_QUEUE_ROOT%\locks\!TNAME!.lock" (
     powershell -NoProfile -Command "$c=Get-Content '%%F' -Raw -ErrorAction SilentlyContinue; if($c -match '(?ms)^---\s*\r?\n(.*?)\r?\n---'){ $fm=$matches[1]; if($fm -match '(?m)^agent:\s*(\S+)'){ if($matches[1] -eq 'codex'){ exit 0 } else { exit 1 } } else { exit 0 } } else { exit 0 }" >nul 2>&1
     if not errorlevel 1 (
-      echo %WORKER_TAG% %DATE% %TIME%> "%ORCA_ROOT%\locks\!TNAME!.lock" 2>nul
-      if exist "%ORCA_ROOT%\locks\!TNAME!.lock" (
+      echo %WORKER_TAG% %DATE% %TIME%> "%ORCH_QUEUE_ROOT%\locks\!TNAME!.lock" 2>nul
+      if exist "%ORCH_QUEUE_ROOT%\locks\!TNAME!.lock" (
         rem Verify lock is ours (race check)
-        set /p LOCK_OWNER=<"%ORCA_ROOT%\locks\!TNAME!.lock"
+        set /p LOCK_OWNER=<"%ORCH_QUEUE_ROOT%\locks\!TNAME!.lock"
         for /f "tokens=1" %%O in ("!LOCK_OWNER!") do (
           if /i "%%O"=="%WORKER_TAG%" (
             set "PICKED_TASK=%%F"
@@ -180,16 +180,16 @@ rem 각 project 가 quarantine 검토 후 승인 시 .claude/tasks/ 로 다시 e
 findstr /R /I /C:"DROP[ ]*TABLE" /C:"rm -rf" /C:"git push --force" /C:"sudo " /C:"curl .* | .*bash" /C:"--auto-approve" /C:"npm publish" /C:"docker push" "%PICKED_TASK%" >nul 2>&1
 if not errorlevel 1 (
   echo [Worker-%CHILD_ID%] [HITL BLOCK] 위험 패턴 감지 — quarantine 으로 이동
-  if not exist "%ORCA_ROOT%\quarantine" mkdir "%ORCA_ROOT%\quarantine" >nul 2>&1
-  move /Y "%PICKED_TASK%" "%ORCA_ROOT%\quarantine\%PICKED_NAME%.md" >nul 2>&1
-  del "%ORCA_ROOT%\locks\%PICKED_NAME%.lock" 2>nul
-  echo [Worker-%CHILD_ID%] [HITL] Quarantined: %ORCA_ROOT%\quarantine\%PICKED_NAME%.md
+  if not exist "%ORCH_QUEUE_ROOT%\quarantine" mkdir "%ORCH_QUEUE_ROOT%\quarantine" >nul 2>&1
+  move /Y "%PICKED_TASK%" "%ORCH_QUEUE_ROOT%\quarantine\%PICKED_NAME%.md" >nul 2>&1
+  del "%ORCH_QUEUE_ROOT%\locks\%PICKED_NAME%.lock" 2>nul
+  echo [Worker-%CHILD_ID%] [HITL] Quarantined: %ORCH_QUEUE_ROOT%\quarantine\%PICKED_NAME%.md
   timeout /t 30 /nobreak >nul
   goto LOOP
 )
 
 rem --- Extract project_root ---
-set "_PR_TMP=%TEMP%\_orca_pr_%CHILD_ID%_%RANDOM%.txt"
+set "_PR_TMP=%TEMP%\_orch_pr_%CHILD_ID%_%RANDOM%.txt"
 powershell -NoProfile -Command "$c=Get-Content '%PICKED_TASK%' -Raw; if($c -match '(?ms)^---\s*\r?\n(.*?)\r?\n---'){ $fm=$matches[1]; if($fm -match '(?m)^project_root:\s*(.+)$'){ $matches[1].Trim() } }" > "%_PR_TMP%" 2>nul
 set /p TASK_PROJECT_ROOT=<"%_PR_TMP%"
 del "%_PR_TMP%" >nul 2>&1
@@ -202,7 +202,7 @@ pushd "%TASK_PROJECT_ROOT%"
 
 rem --- Readonly + backup ---
 attrib +r "%PICKED_TASK%" >nul 2>&1
-copy /Y "%PICKED_TASK%" "%ORCA_ROOT%\done\%PICKED_NAME%.bak" >nul 2>&1
+copy /Y "%PICKED_TASK%" "%ORCH_QUEUE_ROOT%\done\%PICKED_NAME%.bak" >nul 2>&1
 
 rem --- Run codex-a ---
 call "%SELF_DIR%codex-a.bat" --auto "%PICKED_TASK%" 2>"%TEMP%\codex-global-%CHILD_ID%-err.log"
@@ -214,7 +214,7 @@ if !CODEX_EXIT! NEQ 0 (
   if not errorlevel 1 (
     echo [Worker-%CHILD_ID%] TOKEN EXHAUSTED — 10m retry loop
     :CODEX_TOKEN_WAIT
-    if exist "%ORCA_ROOT%\stop" goto UNREGISTER_POP
+    if exist "%ORCH_QUEUE_ROOT%\stop" goto UNREGISTER_POP
     echo alive %DATE% %TIME%> "%HB_FILE%"
     timeout /t 600 /nobreak >nul
     call codex exec "echo ok" >nul 2>&1
@@ -233,7 +233,7 @@ if exist "%TASK_PROJECT_ROOT%\.claude\hooks\post-impl-verify.sh" (
   bash "%TASK_PROJECT_ROOT%\.claude\hooks\post-impl-verify.sh" 2>&1
   if errorlevel 1 (
     echo [Worker-%CHILD_ID%] [VERIFY FAIL] Errors — task NOT marked done
-    del "%ORCA_ROOT%\locks\%PICKED_NAME%.lock" 2>nul
+    del "%ORCH_QUEUE_ROOT%\locks\%PICKED_NAME%.lock" 2>nul
     popd
     goto LOOP
   )
@@ -273,8 +273,8 @@ if errorlevel 1 (
   )
 )
 
-move /Y "%PICKED_TASK%" "%ORCA_ROOT%\done\%PICKED_NAME%.md" >nul 2>&1
-del "%ORCA_ROOT%\locks\%PICKED_NAME%.lock" 2>nul
+move /Y "%PICKED_TASK%" "%ORCH_QUEUE_ROOT%\done\%PICKED_NAME%.md" >nul 2>&1
+del "%ORCH_QUEUE_ROOT%\locks\%PICKED_NAME%.lock" 2>nul
 popd
 echo [Worker-%CHILD_ID%] Done. Next in 15s.
 timeout /t 15 /nobreak >nul
@@ -282,8 +282,8 @@ goto LOOP
 
 :INVALID_TASK
 echo [Worker-%CHILD_ID%] [ERROR] Invalid task ^(no project_root or path^): %PICKED_NAME%
-move /Y "%PICKED_TASK%" "%ORCA_ROOT%\done\%PICKED_NAME%.invalid.md" >nul 2>&1
-del "%ORCA_ROOT%\locks\%PICKED_NAME%.lock" 2>nul
+move /Y "%PICKED_TASK%" "%ORCH_QUEUE_ROOT%\done\%PICKED_NAME%.invalid.md" >nul 2>&1
+del "%ORCH_QUEUE_ROOT%\locks\%PICKED_NAME%.lock" 2>nul
 goto LOOP
 
 :UNREGISTER_POP

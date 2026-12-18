@@ -73,7 +73,8 @@ MISSING=""
 
 # 0. 3b9fedc3 P0 REPORT-SYNC (12-18): 협업 보고서를 커밋하면 같은 트리의 state.json report_blob 과 일치해야 한다
 #    (report 뒤 절을 더 붙여 보고서만 push → 원격 blob ≠ 원장 → report-pushed 관측 불성립). 비교 정본 = ai-collab-report.py report-sync-check
-if echo "$STAGED" | grep -qE '^\.ai-collab/reports/[^/]+\.md$' && [ -f .claude/scripts/ai-collab-report.py ]; then
+#    24445c34: state.json 만 스테이징해도 report_blob 참조가 바뀌면 대조해야 하므로 state 스테이징도 호출 (참조 변화 없으면 검사기가 0)
+if echo "$STAGED" | grep -qE '^\.ai-collab/(reports/[^/]+\.md|state\.json)$' && [ -f .claude/scripts/ai-collab-report.py ]; then
   if ! SYNC_OUT=$(python -X utf8 .claude/scripts/ai-collab-report.py report-sync-check 2>&1); then
     echo "[X] [BLOCK] $SYNC_OUT" >&2
     exit 2

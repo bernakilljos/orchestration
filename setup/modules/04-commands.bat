@@ -1,4 +1,5 @@
 @echo off
+chcp 65001 >nul
 rem =====================================================
 rem Module 04: 글로벌 명령어 설치 (codex-a, gemini-a 등)
 rem Usage: 04-commands.bat [TARGET]

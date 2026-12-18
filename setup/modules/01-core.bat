@@ -1,4 +1,5 @@
 @echo off
+chcp 65001 >nul
 rem =====================================================
 rem Module 01: Core Files - .claude 폴더 복사, 디렉토리 생성
 rem Usage: 01-core.bat [TARGET] [SCRIPT_DIR]
@@ -99,7 +100,7 @@ if exist "%SCRIPT_DIR%plugins" (
       robocopy "%%P\hooks" "%TARGET%\.claude\hooks" /NFL /NDL /NJH /NJS /NP /XC /XN /XO >nul 2>&1
     )
   )
-  echo       plugins/*/{commands,skills,agents,hooks} → .claude/ fanout (네임스페이스 충돌 해결)
+  echo       plugins/*/{commands,skills,agents,hooks} → .claude/ fanout (네임스페이스 충돌 해결^)
 )
 echo       Done
 

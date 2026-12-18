@@ -147,5 +147,5 @@ def test_65_router_registry_unknown_large_input_holds_small_keeps_contract(monke
     assert small.ai not in (rt.AiChoice.WAIT, rt.AiChoice.BREAKER) and "검증 불가" in small.reason   # 종전 계약 + UNKNOWN 표시
     big = rt.route(rt.TaskType.DESIGN, 500_000)
     assert big.ai == rt.AiChoice.WAIT and "UNKNOWN" in big.reason and "분할" in big.reason
-    monkeypatch.setenv("ORCA_ROUTE_UNVERIFIED_MAX_TOKENS", "1000000")
+    monkeypatch.setenv("ORCH_ROUTE_UNVERIFIED_MAX_TOKENS", "1000000")
     assert rt.route(rt.TaskType.DESIGN, 500_000).ai != rt.AiChoice.WAIT              # 이름 붙인 설정으로만 조정

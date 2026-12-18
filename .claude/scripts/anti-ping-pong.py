@@ -31,7 +31,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 DB = ROOT / ".claude" / "state" / "orca.db"
 # R375 Hook 응답성 (2026-11-28 실측): 훅 응답 경로에서 orca.db 잠금 시 기본 5초 대기 × 여러 문장 = Edit 마다 약 7.5초 정지
-#   → 기록 전용 연결은 짧게 기다리고 못 잡으면 기록 생략 (ORCA_HOOK_DB_TIMEOUT 초 · 기본 0.5)
+#   → 기록 전용 연결은 짧게 기다리고 못 잡으면 기록 생략 (ORCH_HOOK_DB_TIMEOUT 초 · 기본 0.5)
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import state_db as _sdb  # noqa: E402 — 훅 기록 정본 (전체 마감 · 스풀)
 _DB_TIMEOUT = _sdb.hook_db_budget()

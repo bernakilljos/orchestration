@@ -1,4 +1,5 @@
 @echo off
+chcp 65001 >nul
 rem =====================================================
 rem Module 03: Claude 글로벌 설정 + PowerShell UTF-8 프로필
 rem Usage: 03-settings.bat [REAL_USERPROFILE] [TARGET]
@@ -69,7 +70,7 @@ if not "%TARGET%"=="" (
   set "VSC_SRC=%~dp0..\templates\vscode-settings.template.json"
   set "VSC_DST=%TARGET%\.vscode\settings.json"
   if exist "!VSC_SRC!" (
-    echo [+] Deploying .vscode/settings.json (workspace optimization)...
+    echo [+] Deploying .vscode/settings.json (workspace optimization^)...
     if not exist "%TARGET%\.vscode" mkdir "%TARGET%\.vscode" >nul 2>&1
     rem Python 인터프리터 동적 검색 (하드코딩 금지)
     set "PY_PATH="

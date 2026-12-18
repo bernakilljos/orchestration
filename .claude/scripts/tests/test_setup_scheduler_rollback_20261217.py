@@ -25,14 +25,14 @@ ALL = [M15, M18, M19, WATCHDOG]
 
 # 등록 뒤 후처리(배터리 설정·숨김 실행)는 기존 작업의 설정과 실행 명령을 바꾼다 — 불렸는지 기록하는 대역
 POST = """@echo off
-echo POST>> "%ORCA_FAKE_TASK%.post"
+echo POST>> "%ORCH_FAKE_TASK%.post"
 exit /b 0
 """
 STUB = """@echo off
-if /i "%~1"=="/delete" del "%ORCA_FAKE_TASK%" >nul 2>&1 & exit /b 0
-if /i "%~1"=="/create" if "%ORCA_FAKE_FAIL%"=="1" exit /b 1
-if /i "%~1"=="/create" echo NEW> "%ORCA_FAKE_TASK%"& exit /b 0
-if exist "%ORCA_FAKE_TASK%" exit /b 0
+if /i "%~1"=="/delete" del "%ORCH_FAKE_TASK%" >nul 2>&1 & exit /b 0
+if /i "%~1"=="/create" if "%ORCH_FAKE_FAIL%"=="1" exit /b 1
+if /i "%~1"=="/create" echo NEW> "%ORCH_FAKE_TASK%"& exit /b 0
+if exist "%ORCH_FAKE_TASK%" exit /b 0
 exit /b 1
 """
 
@@ -61,7 +61,7 @@ def _run(tmp, rel, fail=False, kill=False):
     parent = tmp / "parent.bat"
     parent.write_bytes((f'@echo off\r\nchcp 65001 >nul\r\ncall "{kit / rel}" "{kit}" "{kit}\\setup\\" "{home}"\r\n'
                         "echo CHILD_RC=%errorlevel%\r\n").encode("utf-8"))
-    env = dict(os.environ, USERPROFILE=str(home), ORCA_FAKE_TASK=str(task), ORCA_FAKE_FAIL="1" if fail else "0")
+    env = dict(os.environ, USERPROFILE=str(home), ORCH_FAKE_TASK=str(task), ORCH_FAKE_FAIL="1" if fail else "0")
     r = subprocess.run(["cmd", "/d", "/c", str(parent)], env=env, capture_output=True, stdin=subprocess.DEVNULL,
                        timeout=60, creationflags=subprocess.CREATE_NO_WINDOW)
     return (task.read_text().strip() if task.exists() else None), r.stdout.decode("utf-8", "replace"), kit

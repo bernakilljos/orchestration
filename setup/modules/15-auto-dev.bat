@@ -1,4 +1,5 @@
 @echo off
+chcp 65001 >nul
 rem [차단] 스케줄 자동 등록 킬스위치 — 파일 있으면 아무것도 안 하고 종료
 if exist "%USERPROFILE%\.claude\NO-SCHTASKS" exit /b 0
 rem =====================================================

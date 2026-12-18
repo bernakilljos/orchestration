@@ -267,7 +267,11 @@ def _gate_verified(root: Path, want: dict) -> dict:
             return 0.0
     out: dict = {}
     names = sorted({p for rel, ts in want.items() for p in [rel, *ts] if (root / p).is_file()})
-    files = sorted((root / ".claude" / "state").glob("regression-gate.*.json"), key=mtime, reverse=True)
+    st = root / ".claude" / "state"
+    # 5bf9e20e: 직접 실행한 회귀 게이트(정본 regression-gate.json)도 증거 — 종전엔 격리 게이트의 트리별 파일만 읽어
+    #   같은 트리·같은 내용으로 3,731건 통과한 뒤에도 «미실행» 으로 Stop 을 다시 막았다 (12-18 실측 · 같은 시험 중복 실행 유도)
+    files = sorted([*st.glob("regression-gate.*.json"), *[p for p in [st / "regression-gate.json"] if p.is_file()]],
+                   key=mtime, reverse=True)
     if not names or not files:
         return out
     hashed = (git("hash-object", "--stdin-paths", inp="\n".join(names) + "\n") or "").split()

@@ -1,4 +1,5 @@
 @echo off
+chcp 65001 >nul
 REM 20-defender-test-exclusion.bat
 REM R824 (2026-12-14): Windows Defender real-time scan exclusion for regression tests only
 REM   paths = %TEMP%\orch-gate-* + %TEMP%\pytest-of-*  (computed in the ps1 - no hard-coded user/drive · repo root / whole TEMP refused)

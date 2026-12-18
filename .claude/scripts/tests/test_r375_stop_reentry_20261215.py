@@ -234,6 +234,34 @@ def test_user_1215_memory_pause_is_recorded_and_shown_not_silent(rl, monkeypatch
     assert rl._note_dev_pause(False) == ""                                   # 닫힌 뒤 = 아무 기록 없음
 
 
+def test_8a749900_resume_cond_names_real_cause_ram_table(rl, monkeypatch):
+    """8a749900 결함 A: 물리 RAM 표 80% 구간(신규 0)으로 막혔는데 commit 은 낮을 때 «commit ≤ 75%» 만 보이던 결함.
+    재개 조건 = RAM 표 해제선(정책의 마지막 1개 이상 구간) + 지금 물리 % · commit 조건은 넣지 않는다."""
+    from datetime import datetime, timezone
+    sb = _sb()
+    monkeypatch.setattr(sb, "memory_admission", lambda *a, **k: {
+        "level": "blocked", "commit": {"percent": 60.0, "free_gb": 12.0, "phys_free_gb": 2.8, "phys_percent": 82.4},
+        "thresholds": {"resume_pct": 75.0, "block_pct": 90.0, "min_free_gb": 2.0, "min_phys_free_gb": 1.0,
+                       "task_est_gb": 1.0, "margin": 1.2},
+        "ram_table": {"kind": "multiagent", "measured": True, "max": 0, "phys_percent": 82.4}})
+    monkeypatch.setattr(sb, "_policy", lambda: {"agent_counts_by_memory": {"multiagent": [
+        {"lt": 70, "range": [1, 2]}, {"lt": 80, "range": [1, 1]}, {"range": [0, 0]}]}})
+    note = rl._note_dev_pause(True, now=datetime(2026, 12, 18, 5, 31, tzinfo=timezone.utc))
+    assert "물리 RAM <80%" in note and "지금 82.4%" in note and "commit ≤" not in note, note
+    ev = json.loads(rl.DISPATCH_LOG.read_text(encoding="utf-8").splitlines()[0])
+    assert "물리 RAM <80%" in ev["resume_when"]
+
+
+def test_8a749900_resume_cond_commit_and_free_causes(rl):
+    sb = _sb()
+    t = {"resume_pct": 75.0, "block_pct": 90.0, "min_free_gb": 2.0, "min_phys_free_gb": 1.0, "task_est_gb": 1.0, "margin": 1.2}
+    c = rl._pause_resume_cond({"commit": {"percent": 91.0, "free_gb": 2.5, "phys_free_gb": 5.0}, "thresholds": t}, sb)
+    assert c == "commit ≤ 75% · commit 여유 ≥ 3.2GB", c
+    assert rl._pause_resume_cond({"commit": {"percent": 50.0, "free_gb": 9, "phys_free_gb": 1.5}, "thresholds": t}, sb) \
+        == "물리 여유 ≥ 2.2GB"
+    assert rl._pause_resume_cond({"commit": {}, "thresholds": {}}, sb) == ""      # 판정 불가 = 호출부 종전 문구
+
+
 def test_user_1215_blocked_gate_session_emits_pause_but_no_guidance(rl, monkeypatch, capsys):
     """게이트 중 + 후보 있음 + memory blocked → independent_next 는 "" (계약) 이지만 _PAUSE_NOTES 에 «개발 중지» 가 남는다
     (gate 진입점이 systemMessage 로 출력). 수정 전에는 아무 흔적 없이 "" 였다 (역검증)."""

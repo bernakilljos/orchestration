@@ -196,7 +196,7 @@ if exist "%PROJECT_ROOT%\.claude\tasks\task-instruction.md" (
 rem --- Idle timeout: 태스크 없이 1시간(60회 x 60초) 대기 시 자동 종료 ---
 set /a IDLE_COUNT+=1
 if !IDLE_COUNT! GEQ 60 (
-  echo [Worker-%CHILD_ID%] Idle timeout (1h no tasks). Exiting.
+  echo [Worker-%CHILD_ID%] Idle timeout (1h no tasks^). Exiting.
   popd
   goto END
 )
@@ -211,7 +211,18 @@ echo [Worker-%CHILD_ID%] Picked: %PICKED_TASK%
 
 rem --- P1-1 상태머신 (2026-10-26): tasks.status pending -> locked ---
 for %%F in ("%PICKED_TASK%") do set "TASK_ID=%%~nF"
-python "%PROJECT_ROOT%\.claude\scripts\lib\task_state.py" update "%TASK_ID%" locked "codex-%CHILD_ID%" >nul 2>&1
+rem --- 18b6beed(dec173d3): claim 토큰을 받아 완료·실패에 넘김 (fencing) · 다른 워커가 소유(rc 3)면 실행 안 함 ---
+set "CLAIM_TOKEN="
+python "%PROJECT_ROOT%\.claude\scripts\lib\task_state.py" update "%TASK_ID%" locked "codex-%CHILD_ID%" > "%TEMP%\orca-claim-codex-%CHILD_ID%.txt" 2>nul
+set "CLAIM_RC=!errorlevel!"
+if exist "%TEMP%\orca-claim-codex-%CHILD_ID%.txt" set /p CLAIM_TOKEN=<"%TEMP%\orca-claim-codex-%CHILD_ID%.txt"
+del "%TEMP%\orca-claim-codex-%CHILD_ID%.txt" 2>nul
+if "!CLAIM_RC!"=="3" (
+  echo [Worker-%CHILD_ID%] [CLAIM LOST] 다른 워커가 이 작업을 소유 - 실행하지 않음
+  popd
+  timeout /t 30 /nobreak >nul
+  goto LOOP
+)
 
 rem --- HITL Approval Gate (CLAUDE.md §7-23) — 위험 패턴 task 차단 ---
 rem 매치 시 lock 해제 + LOOP — 사용자가 /approve <task_id> 후 재처리
@@ -242,7 +253,7 @@ if not exist "%PROJECT_ROOT%\.claude\state\worker-git" mkdir "%PROJECT_ROOT%\.cl
 for /f "usebackq delims=" %%W in (`python "%PROJECT_ROOT%\.claude\scripts\lib\worker_git.py" sandbox "%TASK_ID%" 2^>"%PROJECT_ROOT%\.claude\state\worker-git\%TASK_ID%.sandbox-err.json"`) do set "WORK_DIR=%%W"
 if not defined WORK_DIR (
   echo [Worker-%CHILD_ID%] [ISOLATION] sandbox 생성 실패 - 운영 폴더에서 Codex 실행 안 함
-  python "%PROJECT_ROOT%\.claude\scripts\lib\task_state.py" update "%TASK_ID%" failed "codex-%CHILD_ID%" >nul 2>&1
+  python "%PROJECT_ROOT%\.claude\scripts\lib\task_state.py" update "%TASK_ID%" failed "codex-%CHILD_ID%" !CLAIM_TOKEN! >nul 2>&1
   for %%F in ("%PICKED_TASK%") do attrib -r "%%F" >nul 2>&1
   for %%F in ("%PICKED_TASK%") do del "%PROJECT_ROOT%\.claude\tasks\locks\%%~nF.lock" 2>nul
   echo [Worker-%CHILD_ID%] 사유: .claude\state\worker-git\%TASK_ID%.sandbox-err.json - 30초 후 재시도
@@ -297,7 +308,7 @@ if exist "%PROJECT_ROOT%\.claude\hooks\post-impl-verify.sh" (
   if !VERIFY_EXIT! NEQ 0 (
     echo [Worker-%CHILD_ID%] [VERIFY FAIL] Errors found — task NOT marked as done
     rem --- P1-1 상태머신: locked -> failed ---
-    python "%PROJECT_ROOT%\.claude\scripts\lib\task_state.py" update "%TASK_ID%" failed "codex-%CHILD_ID%" >nul 2>&1
+    python "%PROJECT_ROOT%\.claude\scripts\lib\task_state.py" update "%TASK_ID%" failed "codex-%CHILD_ID%" !CLAIM_TOKEN! >nul 2>&1
     for %%F in ("%PICKED_TASK%") do del "%PROJECT_ROOT%\.claude\tasks\locks\%%~nF.lock" 2>nul
     goto LOOP
   )
@@ -311,7 +322,7 @@ python "%PROJECT_ROOT%\.claude\scripts\lib\independent_verifier.py" codex-check 
 set "CHECK_EXIT=!errorlevel!"
 if !CHECK_EXIT! EQU 2 (
   echo [Worker-%CHILD_ID%] [CHECK FAIL] regression or report FAIL - task NOT marked as done
-  python "%PROJECT_ROOT%\.claude\scripts\lib\task_state.py" update "%TASK_ID%" failed "codex-%CHILD_ID%" >nul 2>&1
+  python "%PROJECT_ROOT%\.claude\scripts\lib\task_state.py" update "%TASK_ID%" failed "codex-%CHILD_ID%" !CLAIM_TOKEN! >nul 2>&1
   for %%F in ("%PICKED_TASK%") do del "%PROJECT_ROOT%\.claude\tasks\locks\%%~nF.lock" 2>nul
   goto LOOP
 )
@@ -333,7 +344,7 @@ for %%F in ("%PICKED_TASK%") do (
 )
 
 rem --- P1-1 상태머신 (2026-10-26): locked -> completed ---
-python "%PROJECT_ROOT%\.claude\scripts\lib\task_state.py" update "%TASK_ID%" completed "codex-%CHILD_ID%" >nul 2>&1
+python "%PROJECT_ROOT%\.claude\scripts\lib\task_state.py" update "%TASK_ID%" completed "codex-%CHILD_ID%" !CLAIM_TOKEN! >nul 2>&1
 
 rem --- Git commit (git 설정된 경우) — 2026-11-06: 이 작업이 바꾼 파일만 커밋 · push 는 승인 대기 등록만 ---
 rem     종전 add . / commit / push 는 승인 게이트 밖 원격 push + 작업 전 미커밋 파일 혼입 (FINAL_AUDIT §42)

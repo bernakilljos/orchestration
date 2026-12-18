@@ -1,4 +1,5 @@
 @echo off
+chcp 65001 >nul
 rem =====================================================
 rem Module 02: Windows Defender 예외 추가
 rem Usage: 02-defender.bat [REAL_USERPROFILE]

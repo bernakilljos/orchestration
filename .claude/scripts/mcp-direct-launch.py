@@ -8,7 +8,7 @@ R357 (2026-11-23 실측 · sequential-thinking 같은 서버 비교):
 
 방식:
   1) 패키지를 고정 위치에 설치 — npx 캐시(_npx/<해시>) 는 이름이 바뀌고 지워질 수 있어 경로로 쓰지 않는다
-     위치 = %LOCALAPPDATA%\\orca-mcp (Windows) · ~/.local/share/orca-mcp (그 밖) · ORCA_MCP_DIR 로 변경
+     위치 = %LOCALAPPDATA%\\orca-mcp (Windows) · ~/.local/share/orca-mcp (그 밖) · ORCH_MCP_DIR 로 변경
   2) package.json 의 bin 으로 진입 파일을 찾고, 실제 MCP initialize 응답을 받은 서버만 바꾼다 (실패 = 그대로 둠)
   3) 인자·환경 변수·type 등 나머지 설정은 그대로 · 이전 등록은 .claude/state/mcp-direct-backup.json 에 보관
   4) 등록 변경은 공식 CLI 로만 (claude mcp remove -s user → claude mcp add-json -s user) · ~/.claude.json 직접 쓰기 X
@@ -36,6 +36,7 @@ ROOT = Path(__file__).resolve().parents[2]
 LOG = ROOT / ".claude" / "logs" / "mcp-direct.log"
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import claude_env  # noqa: E402
+import orch_names  # noqa: E402  정본 이름 맵·레거시 alias (단일 출처)
 
 
 def _acct() -> str:
@@ -50,11 +51,12 @@ NOWIN = 0x08000000 if os.name == "nt" else 0
 
 
 def base_dir() -> Path:
-    if os.environ.get("ORCA_MCP_DIR"):
-        return Path(os.environ["ORCA_MCP_DIR"])
+    _mcp_env = orch_names.env_get("ORCH_MCP_DIR")
+    if _mcp_env:
+        return Path(_mcp_env)
     if os.name == "nt" and os.environ.get("LOCALAPPDATA"):
-        return Path(os.environ["LOCALAPPDATA"]) / "orca-mcp"
-    return Path.home() / ".local" / "share" / "orca-mcp"
+        return Path(os.environ["LOCALAPPDATA"]) / orch_names.mcp_dir_name()
+    return Path.home() / ".local" / "share" / orch_names.mcp_dir_name()
 
 
 def log(msg: str) -> None:

@@ -52,6 +52,24 @@ LEDGER = ROOT / ".claude" / "state" / "request-ledger.json"
 #  ④ 기존 ID 가 사라지는 저장·ID 중복·시험 프로세스의 운영 원장 쓰기             → 저장 전 검사로 거부
 BACKUP = LEDGER.with_name("request-ledger.prev.json")  # *.bak 은 cleanup-pollution 이 3일 뒤 지운다 → 정리 대상 아닌 이름
 LOCK = LEDGER.with_name(LEDGER.name + ".lock")
+_LEDGER0, _BACKUP0, _LOCK0 = LEDGER, BACKUP, LOCK
+
+
+def _sp(cur: Path, default: Path) -> Path:
+    """6874944c P0: 상태 파일 경로가 import 때 LEDGER 기준으로 고정돼, LEDGER 만 임시 폴더로 바꾼 시험이 운영 dispatch-log·
+    원장 백업(prev.json)·세션 상태 파일에 쓰던 결함 (12-18 14:27·14:31 실측: prev.json 1건 원장으로 덮임 · 가짜 pause 73건 ·
+    auto-continue-s338). 그 경로를 따로 바꾸지 않았으면 현재 LEDGER 폴더를 따른다 · 따로 바꾼 값(시험 monkeypatch)은 그대로."""
+    if cur != default or LEDGER == _LEDGER0:
+        return cur
+    return LEDGER.parent / default.name
+
+
+def _backup() -> Path:
+    return _sp(BACKUP, _BACKUP0)
+
+
+def _lock() -> Path:
+    return _sp(LOCK, _LOCK0)
 LOCK_WAIT_SEC = 30.0  # 교체 재시도(최대 10초)를 기다리는 다른 쓰기까지 감안
 REPLACE_WAIT_SEC = 10.0
 _lock_depth = 0
@@ -66,18 +84,32 @@ def _is_test_process() -> bool:
     return bool(os.environ.get("PYTEST_CURRENT_TEST") or os.environ.get("ORCA_TEST_MODE"))
 
 
-def _guard_operational() -> None:
-    """시험 프로세스는 시스템 임시 폴더 아래 원장에만 쓴다 (실제 프로젝트 원장은 TEMP 아래에 없다 · 사본 스크립트로 도는 시험도 같은 기준)."""
-    if not _is_test_process() or os.environ.get("LEDGER_ALLOW_OPERATIONAL_WRITE") == "1":
-        return
+def _under_tmp(p: "Path") -> bool:
     import tempfile
     try:
-        tmp = Path(tempfile.gettempdir()).resolve()
-        ok = LEDGER.resolve().is_relative_to(tmp)
+        return Path(p).resolve().is_relative_to(Path(tempfile.gettempdir()).resolve())
     except (OSError, ValueError):
-        ok = False
-    if not ok:
-        raise LedgerError("시험 실행 중 운영 원장 쓰기 차단 — CLAUDE_PROJECT_DIR 를 임시 폴더로 지정할 것: " + str(LEDGER))
+        return False
+
+
+def _is_temp_copy_script() -> bool:
+    """이 스크립트 자체가 임시 폴더 아래 사본(게이트 격리 트리·시험 사본)인가 — 환경 변수와 무관한 구조 신호.
+    18b6beed 후속: 시험 표시 변수(PYTEST_CURRENT_TEST·ORCA_TEST_MODE)를 지운 자식 프로세스가 CLAUDE_PROJECT_DIR 만 실제 프로젝트로
+    넘겨받아도 «TEMP 사본 스크립트 → TEMP 밖 원장» 이면 시험으로 본다. TEMP 아래 실제 운영 설치는 원장도 TEMP 아래라 막히지 않는다."""
+    return _under_tmp(Path(__file__))
+
+
+def _guard_operational(path: "Path | None" = None) -> None:
+    """시험 프로세스는 시스템 임시 폴더 아래 원장에만 쓴다 (실제 프로젝트 원장은 TEMP 아래에 없다 · 사본 스크립트로 도는 시험도 같은 기준).
+    path = 원장 말고 같은 상태 폴더의 다른 파일 (6874944c: dispatch-log·세션 상태·캐시도 같은 기준 · 종전엔 원장 저장만 막혀 빠져나감).
+    판정 2갈래: ① 시험 표시 변수 (LEDGER_ALLOW_OPERATIONAL_WRITE=1 로만 해제) ② TEMP 사본 스크립트 (구조 신호 · 해제 변수 무시 —
+    격리 사본이 운영 원장에 쓸 정당한 경우가 없다)."""
+    target = Path(path or LEDGER)
+    by_env = _is_test_process() and os.environ.get("LEDGER_ALLOW_OPERATIONAL_WRITE") != "1"
+    if not (by_env or _is_temp_copy_script()):
+        return
+    if not _under_tmp(target):
+        raise LedgerError("시험 실행 중 운영 원장 쓰기 차단(상태 파일 포함) — CLAUDE_PROJECT_DIR 를 임시 폴더로 지정할 것: " + str(target))
 
 
 class _Lock:
@@ -92,8 +124,9 @@ class _Lock:
             _lock_depth += 1
             return self
         import time as _t
-        LOCK.parent.mkdir(parents=True, exist_ok=True)
-        fh = open(LOCK, "a+b")
+        _lk = _lock()
+        _lk.parent.mkdir(parents=True, exist_ok=True)
+        fh = open(_lk, "a+b")
         t0 = _t.time()
         while True:
             try:
@@ -108,7 +141,7 @@ class _Lock:
             except OSError:
                 if _t.time() - t0 > LOCK_WAIT_SEC:
                     fh.close()
-                    raise LedgerError(f"원장 잠금 {LOCK_WAIT_SEC:.0f}초 대기 초과 — 저장하지 않음 ({LOCK})")
+                    raise LedgerError(f"원장 잠금 {LOCK_WAIT_SEC:.0f}초 대기 초과 — 저장하지 않음 ({_lock()})")
                 _t.sleep(0.05)
         _lock_fh = fh
         _lock_depth = 1
@@ -174,9 +207,9 @@ def _load() -> dict:
         return d
     except Exception:  # noqa: BLE001 — 구조까지 깨짐 → 종전대로 prev.json
         pass
-    if BACKUP.exists():
+    if _backup().exists():
         try:
-            d = _parse(BACKUP)
+            d = _parse(_backup())
             # 65deb937-7: 복구 범위 = prev.json 시점까지 · 손상본에 남은 ID 중 복구본에 없는 것 = 유실 가능 (보고 · 손상본은 보관)
             try:
                 raw_ids = set(re.findall(r'"id"\s*:\s*"(R\d+)"', LEDGER.read_text(encoding="utf-8", errors="replace")))
@@ -305,7 +338,7 @@ def _save(data: dict) -> None:
                 try:
                     before = _parse(LEDGER, lenient=True)
                 except Exception:  # noqa: BLE001
-                    before = _parse(BACKUP) if BACKUP.exists() else None
+                    before = _parse(_backup()) if _backup().exists() else None
         probs = check_integrity(data, before)
         if probs:
             raise LedgerError("원장 저장 거부 — " + " · ".join(probs))
@@ -318,7 +351,7 @@ def _save(data: dict) -> None:
         json.loads(body)  # 쓰기 전 직렬화 결과 재확인
         _atomic_write(LEDGER, raw)
         try:  # 검사를 통과해 저장된 최신 정상본 = 복구본 (원장이 나중에 깨져도 0건 손실로 되살림)
-            _atomic_write(BACKUP, raw)
+            _atomic_write(_backup(), raw)
         except LedgerError:
             pass
 
@@ -1464,6 +1497,7 @@ def cmd_status() -> int:
 
 
 GATE_LOOP_FILE = LEDGER.parent / "stop-gate-loop.json"
+_GLF0 = GATE_LOOP_FILE
 GATE_LOOP_MAX = 3  # 같은 미완료 집합으로 stop_hook_active 차단이 이만큼 이어지면 루프로 본다
 
 
@@ -1492,11 +1526,11 @@ def _gate_loop_file(sid: str) -> Path:
     """R375 리뷰 P0 (2026-12-04): 반복 해제 상태를 세션별 파일로 — 종전 공유 파일 1개라 세션 B 의 기록이 A 의 횟수를 지우고
     한 세션의 Stop 통과(reset)가 다른 세션 상태까지 삭제했다. 세션 id 가 없으면(터미널 직접 실행) 종전 공유 파일."""
     if not sid:
-        return GATE_LOOP_FILE
+        return _sp(GATE_LOOP_FILE, _GLF0)
     import hashlib as _hl
     # R375 리뷰 22:07: 문자 정규화·절단만 하면 다른 세션 id 가 같은 파일명이 될 수 있음 → 원문 해시를 붙여 충돌 방지
     safe = "".join(c for c in sid if c.isalnum() or c in "-_")[:40]
-    return GATE_LOOP_FILE.with_name(f"stop-gate-loop-{safe}-{_hl.sha256(sid.encode('utf-8')).hexdigest()[:10]}.json")
+    return _sp(GATE_LOOP_FILE, _GLF0).with_name(f"stop-gate-loop-{safe}-{_hl.sha256(sid.encode('utf-8')).hexdigest()[:10]}.json")
 
 
 def _gate_loop_reset() -> None:
@@ -1528,6 +1562,7 @@ def _gate_loop_exceeded(blocking: list) -> bool:
     st["count"] = int(st.get("count", 0)) + 1
     if st["count"] > GATE_LOOP_MAX:
         try:
+            _guard_operational(loop_file)   # 6874944c: 시험의 운영 상태 쓰기 = 실패로 드러냄
             loop_file.write_text(json.dumps({"key": key, "session_id": sid, "count": st["count"], "released": True},
                                                  ensure_ascii=False), encoding="utf-8")
         except Exception:
@@ -1544,6 +1579,7 @@ def _gate_loop_exceeded(blocking: list) -> bool:
         print("[request-ledger] " + line.strip(), file=sys.stderr)
         return True
     try:
+        _guard_operational(loop_file)   # 6874944c: 시험의 운영 상태 쓰기 = 실패로 드러냄
         loop_file.write_text(json.dumps(st, ensure_ascii=False), encoding="utf-8")
     except Exception:
         pass
@@ -1712,6 +1748,38 @@ def _memory_blocked() -> bool:
     return _memory_state() == "blocked"
 
 
+def _pause_resume_cond(adm: dict, sb) -> str:
+    """8a749900 결함 A: 재개 조건을 실제로 막은 원인별로 만든다 (종전 = 원인과 무관하게 «commit ≤ 75%» 고정 →
+    물리 RAM 표 80% 구간으로 막혔는데 commit 25% 화면에서 «commit ≤ 75%» 가 떠 원인을 숨김).
+    원인 = commit 초과 · commit 여유 부족 · 물리 여유 부족 · RAM 표 신규 0 구간 · 판정 불가면 "" (호출부가 종전 문구)."""
+    t, cm = adm.get("thresholds") or {}, adm.get("commit") or {}
+
+    def num(v):
+        return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+    pct, free, pfree = num(cm.get("percent")), num(cm.get("free_gb")), num(cm.get("phys_free_gb"))
+    resume, block = num(t.get("resume_pct")), num(t.get("block_pct"))
+    need = (num(t.get("task_est_gb")) or 0) * (num(t.get("margin")) or 1)
+    out = []
+    lim = block if block is not None else resume
+    if pct is not None and lim is not None and pct > lim and resume is not None:
+        out.append(f"commit ≤ {resume:g}%")
+    if free is not None and num(t.get("min_free_gb")) is not None and free - need < t["min_free_gb"]:
+        out.append(f"commit 여유 ≥ {t['min_free_gb'] + need:.1f}GB")
+    if pfree is not None and num(t.get("min_phys_free_gb")) is not None and pfree - need < t["min_phys_free_gb"]:
+        out.append(f"물리 여유 ≥ {t['min_phys_free_gb'] + need:.1f}GB")
+    ram = adm.get("ram_table") or {}
+    if ram.get("measured") and num(ram.get("max")) == 0:
+        edge = None
+        try:   # 신규 실행이 1 이상인 마지막 구간의 상한 = RAM 표 해제선 (정책 한 곳 · 코드에 경계 숫자 없음)
+            for b in (sb._policy().get("agent_counts_by_memory") or {}).get(ram.get("kind") or "multiagent") or []:
+                if int((b.get("range") or [0, 0])[1]) > 0:
+                    edge = f"<{b['lt']}%" if b.get("lt") is not None else (f"≤{b['le']}%" if b.get("le") is not None else edge)
+        except Exception:  # noqa: BLE001
+            edge = None
+        out.append(f"물리 RAM {edge or '사용률 하락'} (RAM 표 신규 0 구간 · 지금 {ram.get('phys_percent')}%)")
+    return " · ".join(out)
+
+
 _PAUSE_NOTES: list = []   # 이번 실행에서 생긴 «개발 중지/재개» 문구 (gate 진입점이 systemMessage 로 내보냄)
 
 
@@ -1722,7 +1790,7 @@ def _note_dev_pause(blocked: bool, now: datetime | None = None) -> str:
     blocked=True 면 열린 pause 가 없을 때만 새로 기록 · False 면 열린 pause 를 resume 으로 닫음 · 기록·조회 실패 = "" (막지 않음)."""
     now = now or datetime.now(timezone.utc)
     try:
-        lines = DISPATCH_LOG.read_text(encoding="utf-8", errors="replace").splitlines() if DISPATCH_LOG.exists() else []
+        lines = _dlog().read_text(encoding="utf-8", errors="replace").splitlines() if _dlog().exists() else []
     except OSError:
         return ""
     last = None
@@ -1747,11 +1815,14 @@ def _note_dev_pause(blocked: bool, now: datetime | None = None) -> str:
             import repair_sandbox as _sb
             adm = _sb.memory_admission()
             cm = adm.get("commit") or {}
-            detail = f"commit {cm.get('percent')}% · 여유 {cm.get('free_gb')}GB · 물리 {cm.get('phys_percent')}%"
+            pp = cm.get("phys_percent")
+            detail = (f"commit {cm.get('percent')}% · 여유 {cm.get('free_gb')}GB · 물리 "
+                      + (f"{pp}%" if isinstance(pp, (int, float)) else "미측정"))
             resume_pct = (adm.get("thresholds") or {}).get("resume_pct")
+            cond = _pause_resume_cond(adm, _sb)
         except Exception:  # noqa: BLE001 — 수치 없이도 사실은 남긴다
-            detail = "[UNKNOWN] 수치 조회 실패"
-        cond = f"commit ≤ {resume_pct:g}%" if isinstance(resume_pct, (int, float)) else "memory_admission 이 blocked 해제"
+            detail, cond = "[UNKNOWN] 수치 조회 실패", ""
+        cond = cond or (f"commit ≤ {resume_pct:g}%" if isinstance(resume_pct, (int, float)) else "memory_admission 이 blocked 해제")
         if open_at is None:
             _dispatch_append({"event": "pause", "why": "memory", "detail": detail, "resume_when": cond})
             open_at = now
@@ -1813,6 +1884,11 @@ def _held_now(seen: dict) -> dict:
 
 
 DISPATCH_LOG = LEDGER.with_name("dispatch-log.jsonl")   # a79db046: 실제 배정·시작·결과 기록 (안내 출력 ≠ 실행)
+_DLOG0 = DISPATCH_LOG
+
+
+def _dlog() -> Path:
+    return _sp(DISPATCH_LOG, _DLOG0)
 
 
 def _starvation_hold_max() -> int:
@@ -1862,6 +1938,7 @@ def cmd_hold_next(cid: str, reason: str, blocked: bool = False) -> int:
     held = _held_now(seen)
     held[cid] = {"reason": reason.strip()[:300], "at": int(_t.time()), **({"blocked": True} if blocked else {})}
     hist[cid] = n + 1
+    _guard_operational(_auto_file(sid))   # 6874944c: 시험의 운영 상태 쓰기 = 실패로 드러냄
     _auto_file(sid).write_text(json.dumps({**seen, "held": held, "hold_count": hist, "count": 0}, ensure_ascii=False), encoding="utf-8")
     _dispatch_append({"event": "blocked" if blocked else "hold", "cid": cid, "reason": reason.strip()[:300], "n": n + 1})
     print(f"[ledger] {cid} {'차단(BLOCKED)' if blocked else '잠시 보류'} ({BG_MAX_MIN}분 · 이 세션만 · {n + 1}회째): {reason.strip()[:120]}")
@@ -1871,8 +1948,9 @@ def cmd_hold_next(cid: str, reason: str, blocked: bool = False) -> int:
 def _dispatch_append(ev: dict) -> bool:
     """기록 성공 = True · 실패 = False (R375 331d576a-1: 종전 실패에도 rc 0)."""
     ev = {"at": datetime.now(timezone.utc).isoformat(timespec="microseconds"), "sid": (os.environ.get("CLAUDE_CODE_SESSION_ID") or "")[:36], **ev}
+    _guard_operational(_dlog())                  # 6874944c: 시험이 운영 dispatch-log 에 쓰면 실패로 드러냄 (조용히 오염 X)
     try:
-        with open(DISPATCH_LOG, "a", encoding="utf-8") as fh:
+        with open(_dlog(), "a", encoding="utf-8") as fh:
             fh.write(json.dumps(ev, ensure_ascii=False) + "\n")
         return True
     except OSError as e:
@@ -1885,7 +1963,7 @@ class _DispatchLock:
 
     def __enter__(self):
         import time as _t
-        self.fh = open(DISPATCH_LOG.with_name(DISPATCH_LOG.name + ".lock"), "a+b")
+        self.fh = open(_dlog().with_name(_dlog().name + ".lock"), "a+b")
         t0 = _t.time()
         while True:
             try:
@@ -1921,7 +1999,7 @@ class _DispatchLock:
 def _dispatch_events(with_bad: bool = False):
     """이력 (깨진 줄은 건너뜀) · with_bad=True 면 (이력, 깨진 줄 수 · 읽기 실패 = -1)."""
     try:
-        lines = DISPATCH_LOG.read_text(encoding="utf-8", errors="replace").splitlines() if DISPATCH_LOG.exists() else []
+        lines = _dlog().read_text(encoding="utf-8", errors="replace").splitlines() if _dlog().exists() else []
     except OSError:
         return ([], -1) if with_bad else []
     out, bad = [], 0
@@ -2018,7 +2096,8 @@ def _review_commit_ts(rid: str, key: str = "") -> float:
 
 
 def _review_ts_cache_file() -> Path:
-    return ROOT / ".claude" / "state" / "review-ts-cache.json"
+    f = ROOT / ".claude" / "state" / "review-ts-cache.json"
+    return _sp(f, f)                                       # 6874944c: LEDGER 만 바꾼 시험도 같은 임시 폴더로
 
 
 def _review_ts_cache_read() -> dict:
@@ -2036,6 +2115,7 @@ def _review_ts_cache_write(d: dict) -> None:
             return
         items = list(d.items())[-500:]                      # 끝난 후보 키가 쌓여도 크기 고정
         tmp = f.with_name(f"{f.name}.{os.getpid()}.tmp")
+        _guard_operational(tmp)   # 6874944c: 시험의 운영 상태 쓰기 = 실패로 드러냄
         tmp.write_text(json.dumps(dict(items), ensure_ascii=False), encoding="utf-8")
         os.replace(tmp, f)
     except OSError:
@@ -2112,7 +2192,7 @@ def _cmd_dispatch_locked(op: str, cid: str, agent: str, lane: str, result: str, 
             print("[ledger] dispatch-start 거부 — --agent(실행 주체) 필수", file=sys.stderr)
             return 2
         if bad:                                     # 331d576a-1: 손상·읽기 실패 = 열린 배정 UNKNOWN → 중복 가능성 → 신규 배정 X
-            print(f"[ledger] [UNKNOWN] dispatch-log 손상 {bad}줄 — 열린 배정 판정 불가 · 신규 배정 거부 ({DISPATCH_LOG})", file=sys.stderr)
+            print(f"[ledger] [UNKNOWN] dispatch-log 손상 {bad}줄 — 열린 배정 판정 불가 · 신규 배정 거부 ({_dlog()})", file=sys.stderr)
             return 4
         if cid in run:
             print(f"[ledger] {cid} 이미 배정됨({run[cid].get('agent')}) — 중복 배정 거부", file=sys.stderr)
@@ -2480,6 +2560,7 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
         return ""
     try:
         # 사용자 실측(12-14): 종전 3키만 다시 써 hold_count(보류 상한 근거)가 사라짐 → 보류 상한 우회 · 다른 키 보존
+        _guard_operational(f)   # 6874944c: 시험의 운영 상태 쓰기 = 실패로 드러냄
         f.write_text(json.dumps({**seen, "mark": mark, "count": n + 1, "held": held}, ensure_ascii=False), encoding="utf-8")
     except OSError:
         return ""          # 횟수를 못 남기면 무한 반복 위험 → 막지 않음
@@ -2589,6 +2670,7 @@ def _stop_reentry_mark(sid: str, fp: str) -> None:
     if not fp:
         return
     try:
+        _guard_operational(_stop_reentry_file(sid))   # 6874944c: 시험의 운영 상태 쓰기 = 실패로 드러냄
         _stop_reentry_file(sid).write_text(json.dumps({"fp": fp, "session_id": sid}, ensure_ascii=False), encoding="utf-8")
     except OSError:
         pass
@@ -2637,7 +2719,7 @@ def cmd_gate() -> int:
             return 0
         print(f"[request-ledger] 원장을 읽을 수 없어 완료 여부 확인 불가 — Stop 차단: {e}\n"
               f"→ 손상 파일 {LEDGER.name} 은 지우지 말고 보존 · 같은 폴더 request-ledger.cleared-*.json·"
-              f"{BACKUP.name} 확인 후 복구 · 복구 못 하면 사실대로 보고", file=sys.stderr)
+              f"{_backup().name} 확인 후 복구 · 복구 못 하면 사실대로 보고", file=sys.stderr)
         return 2
     if not data or not data.get("requests"):
         nxt = _nxt(_stop_hook_payload(), {"requests": []})   # 12-15 STOP-REENTRY 1번: 원장 없음도 게이트 중 독립 후보는 확인

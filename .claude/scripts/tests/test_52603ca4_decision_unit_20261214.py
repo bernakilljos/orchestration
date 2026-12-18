@@ -338,3 +338,41 @@ def test_f6bd1983_only_particle_unit_matrix():
     assert units(f"{k} 결정: 종결")[0]["scope"] == "whole"
     assert units(f"{k} 전체 범위 종결")[0]["scope"] == "whole"
     assert units(f"{k} 로그 기준은 요약 증거로 종결 인정")[0]["scope"] == "requested"
+
+
+# ── 18b6beed 독립 판정(7401dbc9) 52603ca4 새 반례: «만»·«기준»·«범위» 없이 종결 표현 바로 앞에 붙은 미등록 범위
+#    («화면 종결»·«화면에 대한 종결») 가 key 전체(whole) 결정으로 수용됐다 → 불명확 범위 = fail-closed
+_BARE_OTHER = ["로그 참고. 화면 종결", "화면 종결", "로그 참고. 화면에 대한 종결", "로그 참고. 화면에 종결",
+               "로그 참고. 화면을 종결", "로그 참고. 화면의 종결"]
+
+
+def test_18b6beed_bare_other_scope_unit_matrix():
+    m = _acr()
+    k, names, known = "52603ca4aaaabbbb", {"로그"}, {"명령", "로그"}
+
+    def units(line):
+        spans = m._clause_spans(line)
+        return [m._decision_unit(line, i, k, names, known) for i in m._closure_clause_indexes(line, spans)]
+
+    for tail in _BARE_OTHER:
+        assert not any(units(f"{k} {tail}")), tail
+    # 정상 결정 유지: 요청 기준 · 명시 전체 · 증거 서술 «로 종결» · 잔여·남은 · key 직후 종결
+    for tail, scope in [("로그만 종결", "requested"), ("로그 종결", "requested"), ("결정: 종결", "whole"),
+                        ("전체 범위 종결", "whole"), ("전체 종결", "whole"), ("잔여 종결 처리", "whole"),
+                        ("로그 기준은 요약 증거로 종결 인정", "requested"), ("범위 종결", "whole")]:
+        u = units(f"{k} {tail}")
+        assert u and u[0] and u[0]["scope"] == scope, tail
+    assert units(f"`{k}`: 범위 종결")[0]["scope"] == "whole"
+    assert units(f"{k} 종결")[0]["scope"] == "whole"
+
+
+def test_18b6beed_bare_other_scope_rejected_both_paths(tmp_path):
+    """실제 Git 소비 경로 두 갈래(key 앞 12자리 · key 전체) 모두 거부 · 정상 전체 결정은 수용."""
+    k, remote_commit, C = _setup(tmp_path)
+    bad = []
+    for i, tail in enumerate(_BARE_OTHER):
+        for kk in (k, k[:12]):
+            if C(remote_commit(f"\n## USER-DECISION-B{i}\n- {kk} {tail}\n", f"bare-{i}-{len(kk)}")).returncode != 2:
+                bad.append((tail, len(kk)))
+    assert bad == []
+    assert C(remote_commit(f"\n## USER-DECISION-BOK\n- {k} 전체 범위 종결\n", "bare-ok")).returncode == 0

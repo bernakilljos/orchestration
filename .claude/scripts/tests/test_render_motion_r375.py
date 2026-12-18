@@ -83,6 +83,7 @@ def _can_render():
     return importlib.util.find_spec("playwright") is not None and importlib.util.find_spec("PIL") is not None
 
 
+@pytest.mark.timing  # 실브라우저 렌더 = 부하 의존 (gate8 전체 실행에서만 실패·단독 통과)
 @pytest.mark.skipif(not _can_render(), reason="Playwright·FFmpeg 없음 (설치는 사용자 결정)")
 def test_real_render_sample_is_deterministic_and_probed(tmp_path, capsys):
     import json
@@ -100,6 +101,7 @@ def test_real_render_sample_is_deterministic_and_probed(tmp_path, capsys):
         assert p["ok"] and p["width"] == 320 and p["height"] == 180 and abs(p["frames"] - 13) <= 1
 
 
+@pytest.mark.timing
 @pytest.mark.skipif(not _can_render(), reason="Playwright·FFmpeg 없음")
 def test_reduced_motion_renders_final_state(tmp_path, capsys):
     import json

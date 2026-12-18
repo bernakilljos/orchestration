@@ -16,14 +16,18 @@ def _mod(tmp_path):
 
 
 def _stuck_here():
-    time.sleep(0.6)
+    time.sleep(2.0)     # 부하 시 0.1초 타이머 스레드가 늦게 깨도 cancel 전에 기록하도록 여유 (12-18 게이트 부하 실패)
     return 2
 
 
 def test_slow_gate_leaves_location_and_keeps_verdict(tmp_path):
     m = _mod(tmp_path)
     assert m._with_slow_trace(_stuck_here, 0.1) == 2
-    text = (tmp_path / ".claude/logs/stop-gate-slow.log").read_text(encoding="utf-8")
+    log = tmp_path / ".claude/logs/stop-gate-slow.log"
+    deadline = time.time() + 5          # 기록 스레드가 쓰기를 끝낼 때까지 (판정 기준은 그대로)
+    while time.time() < deadline and "0.1초 초과" not in (log.read_text(encoding="utf-8") if log.exists() else ""):
+        time.sleep(0.05)
+    text = log.read_text(encoding="utf-8")
     assert "_stuck_here" in text and "0.1초 초과" in text
 
 

@@ -1,4 +1,5 @@
 @echo off
+chcp 65001 >nul
 rem =====================================================
 rem Module 14: ClaudeTalkToFigma MCP 등록
 rem npx 런타임 기반 (로컬 clone 불필요) — claude mcp add 만 실행

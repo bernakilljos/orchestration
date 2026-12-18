@@ -22,10 +22,10 @@ def _no_real_usage(tmp_path, monkeypatch):
     """시험 결과가 이 PC 의 실제 사용량·메모리에 따라 바뀌지 않게."""
     monkeypatch.setenv("USAGE_RATE_CACHE", str(tmp_path / "rate.json"))
     # 12-11 회귀 실측: 옆에서 다른 시험이 메모리를 채우면 «자원 부족 = 안내 안 함» 이 되어 6건이 실패했다 (같은 조건으로 재현)
-    monkeypatch.setenv("ORCA_MAX_COMMIT_PERCENT", "100")
-    monkeypatch.setenv("ORCA_MIN_COMMIT_FREE_GB", "0")
-    monkeypatch.setenv("ORCA_MIN_PHYS_FREE_GB", "0")
-    monkeypatch.setenv("ORCA_TASK_EST_GB", "0")
+    monkeypatch.setenv("ORCH_MAX_COMMIT_PERCENT", "100")
+    monkeypatch.setenv("ORCH_MIN_COMMIT_FREE_GB", "0")
+    monkeypatch.setenv("ORCH_MIN_PHYS_FREE_GB", "0")
+    monkeypatch.setenv("ORCH_TASK_EST_GB", "0")
 
 
 def _ts(sec_ago=0):
@@ -345,7 +345,7 @@ def test_memory_shortage_really_stops_auto_continue(tmp_path, monkeypatch):
     _prompt(tmp_path, "로그인 버그 고쳐줘", SID)
     _state(tmp_path)
     assert "[병렬 진행]" in _stop(tmp_path, background_tasks=GATE_BG).stderr
-    monkeypatch.setenv("ORCA_MIN_PHYS_FREE_GB", "1000")
+    monkeypatch.setenv("ORCH_MIN_PHYS_FREE_GB", "1000")
     assert "[병렬 진행]" not in _stop(tmp_path, background_tasks=GATE_BG).stderr
 
 

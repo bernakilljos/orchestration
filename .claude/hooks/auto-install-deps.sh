@@ -21,11 +21,24 @@ LOG="$PROJECT_DIR/.claude/logs/auto-install-deps.log"
 mkdir -p "$PROJECT_DIR/.claude/logs" 2>/dev/null
 TS="$(date '+%Y-%m-%d %H:%M:%S')"
 
-# Throttle: don't re-run within 1 hour
+# Throttle: 1시간에 한 번 · 단 직전 설치가 실패했으면 10분 뒤 다시 (12-18 R375 7fae0f83 A)
+#   종전: 일을 하기 전에 표식부터 남겨, 설치가 실패해도 1시간 동안 다시 시도하지 않았고 실패했는지도 남지 않았다.
+#   상태 파일 auto-install-deps.status = state=pending|ready|failed (+ 실패 단계·종료 코드) — 표식(.last)은 «시도한 때», 상태는 «결과».
 MARK="$PROJECT_DIR/.claude/state/auto-install-deps.last"
+STATUS="$PROJECT_DIR/.claude/state/auto-install-deps.status"
+THROTTLE_S=3600
+FAILS=0
+if grep -q '^state=failed' "$STATUS" 2>/dev/null; then
+  # 실패 재시도 = 지수 백오프(기본 10분 → 20분 → 40분 …) · 상한 6시간 (연속 실패 횟수 fails= 는 상태 파일에 누적 · 성공하면 0)
+  FAILS=$(sed -n 's/^fails=\([0-9][0-9]*\)$/\1/p' "$STATUS" 2>/dev/null | head -1); FAILS="${FAILS:-1}"
+  BASE="${AUTO_INSTALL_RETRY_S:-600}"; CAP="${AUTO_INSTALL_RETRY_MAX_S:-21600}"
+  SHIFT=$(( FAILS - 1 )); [ "$SHIFT" -gt 10 ] && SHIFT=10
+  THROTTLE_S=$(( BASE << SHIFT )); [ "$THROTTLE_S" -gt "$CAP" ] && THROTTLE_S="$CAP"
+fi
+# 설치가 아직 돌고 있으면(pending) 같은 환경에 또 띄우지 않는다 — 1시간 넘은 pending 은 끊긴 것으로 보고 다시 시도
 if [ -f "$MARK" ]; then
   AGE=$(( $(date +%s) - $(stat -c %Y "$MARK" 2>/dev/null || echo 0) ))
-  [ "$AGE" -lt 3600 ] && exit 0
+  [ "$AGE" -lt "$THROTTLE_S" ] && exit 0
 fi
 mkdir -p "$PROJECT_DIR/.claude/state" 2>/dev/null
 date +%s > "$MARK"
@@ -39,16 +52,14 @@ for cand in python python py; do
 done
 
 if [ -n "$PYBIN" ]; then
-  if ! "$PYBIN" -c "import playwright" >/dev/null 2>&1; then
-    echo "[$TS] pip install playwright pillow PyMuPDF python-docx" >> "$LOG"
-    nohup "$PYBIN" -m pip install --quiet --user playwright pillow PyMuPDF python-docx \
-      >> "$LOG" 2>&1 &
-    disown 2>/dev/null || true
-  fi
+  NEED_PW=0; NEED_REQ=0; NEED_CHROMIUM=0
+  "$PYBIN" -c "import playwright" >/dev/null 2>&1 || NEED_PW=1
   # R375 회귀 성능 (12-14): requirements.txt 에 있는데 빠진 패키지 전부 설치 — 실측: pytest-xdist 누락으로 회귀 게이트가 직렬(28~32분) ·
   #   같은 날 anthropic·mypy·black·isort 도 누락 (CI test-matrix 는 -r requirements.txt 로 전부 설치 · 로컬만 고정 목록이라 빠짐)
+  # 12-18: kit 자신(setup/modules 있음)의 requirements.txt 만 본다 — 설치 대상 프로젝트 루트의 requirements.txt 는 그 솔루션 것이라
+  #   ORCH 훅이 대신 설치하면 안 된다 (대상에는 kit requirements.txt 가 전파되지 않는다).
   REQ="$PROJECT_DIR/requirements.txt"
-  if [ -f "$REQ" ]; then
+  if [ -f "$REQ" ] && [ -d "$PROJECT_DIR/setup/modules" ]; then
     MISSING_REQ=$("$PYBIN" -X utf8 -c '
 import sys
 from importlib import metadata
@@ -56,8 +67,10 @@ try:
     from packaging.requirements import Requirement
     from packaging.markers import default_environment
 except ImportError:
-    print("?"); sys.exit()
+    print("packaging"); sys.exit()   # 판정 도구가 없으면 그것만 설치 (다음 실행에서 빠진 것을 가린다)
 env = default_environment()
+# 선택 묶음(벡터 DB·임베딩·torch — 수 GB)은 자동 설치하지 않는다: 필요한 PC 에서만 직접 pip install (AUTO_INSTALL_SKIP 로 조정)
+skip = {x.lower().replace("_", "-") for x in sys.argv[2].split()}
 for ln in open(sys.argv[1], encoding="utf-8"):
     s = ln.split("#")[0].strip()
     if not s or s.startswith("-"):
@@ -68,25 +81,53 @@ for ln in open(sys.argv[1], encoding="utf-8"):
         continue
     if r.marker and not r.marker.evaluate(env):
         continue
+    if r.name.lower().replace("_", "-") in skip:
+        continue
     try:
         if r.specifier and metadata.version(r.name) not in r.specifier:
-            print(r.name)
+            print(s)
     except metadata.PackageNotFoundError:
-        print(r.name)
-' "$REQ" 2>/dev/null)
-    if [ -n "$MISSING_REQ" ]; then
-      echo "[$TS] requirements 누락: $(echo $MISSING_REQ | tr '\n' ' ') → pip install -r requirements.txt" >> "$LOG"
-      nohup "$PYBIN" -m pip install --quiet --user -r "$REQ" >> "$LOG" 2>&1 &
-      disown 2>/dev/null || true
-    fi
+        print(s)
+' "$REQ" "${AUTO_INSTALL_SKIP:-chromadb sentence-transformers torch}" 2>/dev/null)
+    [ -n "$MISSING_REQ" ] && NEED_REQ=1
   fi
-  # Chromium driver — only if playwright imports successfully
-  if "$PYBIN" -c "import playwright" >/dev/null 2>&1; then
-    if ! "$PYBIN" -c "import playwright; from pathlib import Path; import sys; sys.exit(0 if any(Path(p).rglob('chrome.exe') or Path(p).rglob('chrome') for p in [str(Path.home() / 'AppData/Local/ms-playwright'), '/opt/ms-playwright', str(Path.home() / '.cache/ms-playwright')] if Path(p).exists()) else 1)" 2>/dev/null; then
-      echo "[$TS] playwright install chromium" >> "$LOG"
-      nohup "$PYBIN" -m playwright install chromium >> "$LOG" 2>&1 &
-      disown 2>/dev/null || true
-    fi
+  # Chromium driver — playwright 가 이미 있으면 지금 확인 · 지금 설치할 거면 설치 뒤 확인(아래 연쇄 안)
+  CHROMIUM_CHECK="import playwright; from pathlib import Path; import sys; sys.exit(0 if any(Path(p).rglob('chrome.exe') or Path(p).rglob('chrome') for p in [str(Path.home() / 'AppData/Local/ms-playwright'), '/opt/ms-playwright', str(Path.home() / '.cache/ms-playwright')] if Path(p).exists()) else 1)"
+  if [ "$NEED_PW" = 0 ] && ! "$PYBIN" -c "$CHROMIUM_CHECK" 2>/dev/null; then NEED_CHROMIUM=1; fi
+
+  if [ "$NEED_PW" = 1 ] || [ "$NEED_REQ" = 1 ] || [ "$NEED_CHROMIUM" = 1 ]; then
+    # 12-18: pip 을 한 번에 하나씩 (종전: pip 2개 + 브라우저 설치를 동시에 띄워 같은 site-packages 를 함께 고침) ·
+    #   가상환경이면 --user 를 빼고(venv 에서 --user 는 오류) · 끝난 뒤 «같은 인터프리터» 로 import 를 다시 확인해 결과를 상태 파일에 남긴다.
+    USER_FLAG="--user"
+    "$PYBIN" -c "import sys; sys.exit(0 if sys.prefix != getattr(sys, 'base_prefix', sys.prefix) else 1)" >/dev/null 2>&1 && USER_FLAG=""
+    echo "[$TS] 설치 시작 (playwright=$NEED_PW requirements=$NEED_REQ chromium=$NEED_CHROMIUM${MISSING_REQ:+ · 누락: $(echo $MISSING_REQ | tr '\n' ' ')})" >> "$LOG"
+    printf 'state=pending\nts=%s\n' "$(date +%s)" > "$STATUS"
+    PYBIN="$PYBIN" MISSING_REQ="${MISSING_REQ:-}" FAILS="$FAILS" STATUS="$STATUS" USER_FLAG="$USER_FLAG" NEED_PW="$NEED_PW" NEED_REQ="$NEED_REQ" \
+    NEED_CHROMIUM="$NEED_CHROMIUM" CHROMIUM_CHECK="$CHROMIUM_CHECK" nohup bash -c '
+      fail=""
+      if [ "$NEED_PW" = 1 ]; then
+        "$PYBIN" -m pip install --quiet $USER_FLAG playwright pillow PyMuPDF python-docx || fail="$fail pip-playwright(rc=$?)"
+        "$PYBIN" -c "import playwright" >/dev/null 2>&1 || fail="$fail import-playwright"
+      fi
+      if [ "$NEED_REQ" = 1 ]; then
+        # 빠진 것만 (종전 -r requirements.txt 전체 = 이미 있는 패키지까지 다시 풀고 선택 묶음도 받았다) · 한 줄 = 요구 사항 하나
+        req_args=(); while IFS= read -r one; do [ -n "$one" ] && req_args+=("$one"); done <<< "$MISSING_REQ"
+        [ "${#req_args[@]}" -gt 0 ] && { "$PYBIN" -m pip install --quiet $USER_FLAG "${req_args[@]}" || fail="$fail pip-requirements(rc=$?)"; }
+      fi
+      if [ -z "$fail" ] && { [ "$NEED_CHROMIUM" = 1 ] || { [ "$NEED_PW" = 1 ] && ! "$PYBIN" -c "$CHROMIUM_CHECK" 2>/dev/null; }; }; then
+        "$PYBIN" -m playwright install chromium || fail="$fail playwright-chromium(rc=$?)"
+      fi
+      if [ -n "$fail" ]; then
+        printf "state=failed\nts=%s\nfails=%s\ndetail=%s\n" "$(date +%s)" "$(( FAILS + 1 ))" "$fail" > "$STATUS"
+        echo "[auto-install-deps] 설치 실패:$fail"
+      else
+        printf "state=ready\nts=%s\n" "$(date +%s)" > "$STATUS"
+        echo "[auto-install-deps] 설치 완료"
+      fi
+    ' >> "$LOG" 2>&1 &
+    disown 2>/dev/null || true
+  else
+    printf 'state=ready\nts=%s\n' "$(date +%s)" > "$STATUS"
   fi
 fi
 

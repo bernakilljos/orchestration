@@ -8,7 +8,8 @@ orca.db.tasks 테이블 상태 전환: pending → locked → completed / failed
   python task_state.py update <task_id> completed [worker_id]   # worker_id 를 주면 소유 worker 만 성공 (CAS)
   python task_state.py update <task_id> failed [worker_id]
   python task_state.py update <task_id> completed <worker_id> <claim_token>   # 2026-12-18 fencing: claim 때의 locked_at 과 같을 때만
-  (locked 성공 시 claim_token(=locked_at) 을 stdout 에 한 줄 출력 · 매 재claim 마다 단조 증가)
+  (locked 성공 시 claim_token(=locked_at) 을 stdout 에 한 줄 출력 · 매 재claim 마다 단조 증가 ·
+   행이 있는데 claim 못 하면 rc 3 = 실행하지 말 것 · 워커 배치 3개는 이 토큰을 completed/failed 에 넘긴다)
 
 best-effort: DB 없거나 UPDATE 실패해도 silently return (워커 자체는 방해 X).
 """
@@ -77,11 +78,21 @@ if __name__ == "__main__":
     worker_id = sys.argv[4] if len(sys.argv) > 4 else ""
     token = sys.argv[5] if len(sys.argv) > 5 else None
     if cmd == "update":
-        if update(task_id, status, worker_id, token) and status == "locked":
+        ok = update(task_id, status, worker_id, token)
+        if ok and status == "locked":
             try:
                 with sqlite3.connect(str(DB)) as _c:
                     _r = _c.execute("SELECT locked_at FROM tasks WHERE task_id=?", (task_id,)).fetchone()
                 print(_r[0] if _r else "")
             except Exception:
+                pass
+        elif not ok and status == "locked" and DB.exists():
+            # 18b6beed 독립 판정(dec173d3): 워커 배치가 claim 결과를 버리고 실행하던 것 — DB 에 행이 있는데 pending 이 아니면
+            # (다른 워커 소유·완료) rc 3 → 호출부가 실행하지 않는다. DB·행 없음은 rc 0 (종전 파일 잠금 흐름 · 토큰 없음)
+            try:
+                with sqlite3.connect(str(DB)) as _c:
+                    if _c.execute("SELECT 1 FROM tasks WHERE task_id=?", (task_id,)).fetchone():
+                        sys.exit(3)
+            except sqlite3.Error:
                 pass
     sys.exit(0)
