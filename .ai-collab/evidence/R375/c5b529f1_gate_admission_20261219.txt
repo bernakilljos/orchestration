@@ -1,0 +1,12 @@
+c5b529f1 게이트 일꾼 수 결정(_gate_workers) 반복 실측 · 2026-12-19 · 단독(게이트 없음) · 16 논리 스레드 · 15.69GB
+방법: CPU 바쁜 루프 프로세스 0/4/8/12/16 개 띄우고 2초 뒤 _gate_workers(Path('.'),['tests']) 4회 + memory_admission() · ORCA_GATE_WORKERS 미설정
+스크립트: <임시폴더>/m060/adm.py (아래 결과 원문)
+부하 | 4회 일꾼 수 | 결정 시간
+0  | 6,6,6,6 | 0.52~0.56s
+4  | 2,3,4,3 | 0.51~0.52s   ← 같은 부하에서 2~4 진동
+8  | 0,0,0,0 (직렬) | 0.50~0.51s
+12 | 0,0,0,0 | 0.50~0.51s
+16 | 0,0,0,0 | 0.80~0.97s
+memory_admission(무부하): level normal · max_parallel 3 · commit 67.9% (17.46/25.69GB) · 물리 58.1% · 물리 여유 6.57GB
+정책: gate_cpu_target_pct 80 · gate_dev_reserve_lanes 1 × threads 2 · gate_worker_threads 1 · gate_cpu_fallback_workers 3
+관측: 게이트 일꾼 메모리 상한은 memory_admission.max_parallel(3)이 아니라 _gate_workers 자체 산정(물리 여유·commit 차단선 − 개발 몫 ÷ 일꾼당 추정)으로 6 허용 — 두 값이 다른 기준(일반 작업 vs 게이트 일꾼) [확인 · 결함 여부 미판정]
