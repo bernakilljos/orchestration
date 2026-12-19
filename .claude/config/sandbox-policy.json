@@ -253,7 +253,10 @@
       "vcs",
       "gitkit",
       "snapshot",
-      "collab"
+      "collab",
+      "task_state",
+      "next-actions",
+      "watchdog"
     ]
   }
 }

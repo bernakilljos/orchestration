@@ -326,6 +326,7 @@ def affected_tests(cwd: Path, changed: List[str]) -> List[str]:
 #   pre_commit_full_check(_) ↔ pre-commit-full-check(-) 이름 차이·호출하는 쪽 미추적).
 #   공통 모듈·판단 불가 → 전체 회귀. 새 검사 엔진 X — 기존 선정 함수 안에서 넓힌다.
 _SRC_EXT = (".py", ".sh", ".ps1", ".psm1", ".bat", ".cmd", ".ts", ".tsx", ".js")
+_CONFIG_EXT = (".json", ".yml", ".yaml", ".toml", ".ini", ".cfg")   # 코드가 이름으로 읽는 설정 — 참조 추적 대상 (8ff3930c 후속)
 _FULL_ALWAYS = re.compile(r"(^|/)(conftest\.py|pytest\.ini|tool-dispatch\.py|pre-dispatch-guard\.py|_common\.py|settings\.json)$")
 _FANOUT_FULL = 8          # 직접 참조하는 파일 수가 이 이상이면 공통 모듈로 보고 전체 회귀
 # 계약(다른 코드가 형식에 의존하는 파일): DB 스키마·마이그레이션·플러그인 스키마 → 전체 회귀
@@ -752,6 +753,10 @@ def _impact_selection(cwd: Path, changed: List[str], indexed: bool) -> Dict[str,
              and _collectable_by(rules, t)]
     tset = set(tests)
     code = [p for p in changed if Path(p).suffix in _SRC_EXT and p not in tset]
+    # R375 8ff3930c 후속 (12-19 gate33 실측): sandbox-policy.json 만 바꾸면 code 가 비어 «시험 0개·full 없음» 으로
+    #   읽는 쪽(repair_sandbox 등 8개) 시험이 하나도 안 돌았다 → 시험 아닌 설정 파일도 이름으로 참조를 따라간다
+    #   (참조 많으면 공통 모듈 전체 · 아무도 안 읽으면 아래 «영향 시험을 찾지 못함» 전체 · 의존성·계약·항상 전체 규칙이 먼저)
+    code += [p for p in changed if Path(p).suffix.lower() in _CONFIG_EXT and p not in tset and p not in code]
     why: Dict[str, str] = {t: "변경된 시험" for t in tests if t in changed}
     # R375 aaa60d14 잔여 (12-19 실측): 시험 도우미로 쓰이는 시험 모듈(test_r314_e2e_scenarios 등)이 바뀌면 그것만 골라
     #   그 모듈을 import 하는 시험 4개(test_r338 등)가 빠졌다 → 바뀐 시험 모듈을 import 하는 시험도 함께 (1단계 · 읽기 실패는 아래 보수 규칙)
