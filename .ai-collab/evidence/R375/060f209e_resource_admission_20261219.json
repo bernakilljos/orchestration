@@ -1,0 +1,162 @@
+{
+ "key": "060f209e83099d15",
+ "date": "2026-12-19",
+ "set": "영향 선택 계약 7파일 254건",
+ "sampler": "psutil 0.5초 · cpu%·mem%·disk read/write_time 증분·io 횟수·python 프로세스 수",
+ "runs": {
+  "w1_1": {
+   "wall_s": 647.3,
+   "samples": 1264,
+   "result": "254 passed",
+   "cpu": {
+    "med": 43.150000000000006,
+    "p95": 98.2,
+    "max": 100.0
+   },
+   "mem": {
+    "med": 61.2,
+    "p95": 62.3,
+    "max": 63.5
+   },
+   "disk_busy_ms_per_s": {
+    "med": 0.0,
+    "p95": 0.0,
+    "max": 2.0
+   },
+   "io_ops_per_s": {
+    "med": 27.8,
+    "p95": 241.4,
+    "max": 11764.6
+   },
+   "python_procs": {
+    "med": 8.0,
+    "p95": 15,
+    "max": 19
+   }
+  },
+  "w3_1": {
+   "wall_s": 254.1,
+   "samples": 504,
+   "result": "254 passed",
+   "cpu": {
+    "med": 29.55,
+    "p95": 50.2,
+    "max": 69.1
+   },
+   "mem": {
+    "med": 61.0,
+    "p95": 61.6,
+    "max": 62.1
+   },
+   "disk_busy_ms_per_s": {
+    "med": 0.0,
+    "p95": 0.0,
+    "max": 2.0
+   },
+   "io_ops_per_s": {
+    "med": 31.85,
+    "p95": 234.6,
+    "max": 2197.3
+   },
+   "python_procs": {
+    "med": 10.0,
+    "p95": 12,
+    "max": 13
+   }
+  },
+  "w1_2": {
+   "wall_s": 427.5,
+   "samples": 847,
+   "result": "254 passed",
+   "cpu": {
+    "med": 21.8,
+    "p95": 49.0,
+    "max": 100.0
+   },
+   "mem": {
+    "med": 58.7,
+    "p95": 59.5,
+    "max": 61.2
+   },
+   "disk_busy_ms_per_s": {
+    "med": 0.0,
+    "p95": 0.0,
+    "max": 2.0
+   },
+   "io_ops_per_s": {
+    "med": 21.9,
+    "p95": 152.6,
+    "max": 3880.3
+   },
+   "python_procs": {
+    "med": 7,
+    "p95": 9,
+    "max": 17
+   }
+  },
+  "w3_2": {
+   "wall_s": 252.0,
+   "samples": 500,
+   "result": "254 passed",
+   "cpu": {
+    "med": 30.2,
+    "p95": 57.9,
+    "max": 99.5
+   },
+   "mem": {
+    "med": 59.6,
+    "p95": 60.3,
+    "max": 61.1
+   },
+   "disk_busy_ms_per_s": {
+    "med": 0.0,
+    "p95": 0.0,
+    "max": 2.0
+   },
+   "io_ops_per_s": {
+    "med": 38.599999999999994,
+    "p95": 354.9,
+    "max": 4397.4
+   },
+   "python_procs": {
+    "med": 10.0,
+    "p95": 12,
+    "max": 14
+   }
+  },
+  "idle": {
+   "wall_s": 20.1,
+   "samples": 40,
+   "result": null,
+   "cpu": {
+    "med": 52.5,
+    "p95": 83.8,
+    "max": 96.7
+   },
+   "mem": {
+    "med": 60.150000000000006,
+    "p95": 60.8,
+    "max": 61.8
+   },
+   "disk_busy_ms_per_s": {
+    "med": 0.0,
+    "p95": 0.0,
+    "max": 2.0
+   },
+   "io_ops_per_s": {
+    "med": 19.799999999999997,
+    "p95": 2257.3,
+    "max": 3680.0
+   },
+   "python_procs": {
+    "med": 8.0,
+    "p95": 10,
+    "max": 11
+   }
+  }
+ },
+ "notes": [
+  "Windows psutil disk read_time/write_time 증분이 0~2ms/s 로만 나와 지연 지표로 신뢰 불가 → 디스크 지연 미측정",
+  "유휴 CPU 중앙값 52% = MsMpEng(백신)·sqlservr·다른 python 세션 부하 (프로세스별 표본)"
+ ]
+}
