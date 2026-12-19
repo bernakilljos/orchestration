@@ -335,3 +335,33 @@ def test_compare_treats_ci_workspace_path_as_same_but_not_other_paths():
     r = m.compare(lin, win)
     assert len(r["only_a"]) == 1 and len(r["only_b"]) == 1 and "other" in r["only_a"][0]
     assert r["diff"] == [("m::u", "passed", "skipped")]
+
+
+def test_ae809da9_collectreport_pops_tmp_kit_modules_and_caches_resolve(tmp_path, monkeypatch):
+    """R346 후속 계약 + 12-19 ae809da9: 임시 폴더의 .claude 사본에서 온 모듈은 수집 보고마다 sys.modules 에서 빠지고
+    kit 안 모듈은 남는다 · 같은 파일 경로는 resolve 를 한 번만 (수집 시간 대부분이 이 훅의 반복 resolve 였다)."""
+    import types
+    import tempfile as _tf
+    import importlib.util
+    _sp = importlib.util.spec_from_file_location("_cf_ae809", Path(__file__).with_name("conftest.py"))
+    cf = importlib.util.module_from_spec(_sp)
+    _sp.loader.exec_module(cf)
+    fake_dir = Path(_tf.mkdtemp(dir=str(tmp_path))) / ".claude" / "scripts"
+    fake_dir.mkdir(parents=True)
+    tmp_mod = types.ModuleType("_ae809_tmp_copy")
+    tmp_mod.__file__ = str(fake_dir / "state_db.py")
+    kit_mod = types.ModuleType("_ae809_kit")
+    kit_mod.__file__ = str(ROOT / ".claude" / "scripts" / "lib" / "state_db.py")
+    monkeypatch.setitem(sys.modules, tmp_mod.__name__, tmp_mod)
+    monkeypatch.setitem(sys.modules, kit_mod.__name__, kit_mod)
+    monkeypatch.setattr(cf.tempfile, "gettempdir", lambda: str(tmp_path))
+    calls = []
+    real = Path.resolve
+    monkeypatch.setattr(Path, "resolve", lambda self, *a, **k: (calls.append(str(self)), real(self, *a, **k))[1])
+    monkeypatch.setattr(cf, "_RESOLVED", {}, raising=False)
+    monkeypatch.setattr(cf, "_VERDICT", {}, raising=False)
+    cf.pytest_collectreport(None)
+    assert tmp_mod.__name__ not in sys.modules and kit_mod.__name__ in sys.modules
+    first = calls.count(kit_mod.__file__)
+    cf.pytest_collectreport(None)
+    assert first == 1 and calls.count(kit_mod.__file__) == 1
