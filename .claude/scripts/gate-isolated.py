@@ -138,6 +138,30 @@ def reusable(result: dict | None, tree: str, head: str = "") -> bool:
 
 
 def publish(repo: Path, tree: str, result_file: Path) -> bool:
+    """R375 e84cb641: 확인·복사를 publish_snapshot 과 같은 OS 잠금(state/gate-publish.lock) 안에서 한다 —
+    잠금 없이 «인덱스 확인 → 복사» 사이에 다른 게시가 끝나면 늦은 os.replace 가 더 새 결과를 덮었다(반례 시험).
+    잠금 모듈 적재 실패·대기 초과 = 복사 안 함 (fail-closed · 트리별 결과 파일은 그대로)."""
+    import time
+    pl = _proc_lib()
+    if pl is None:
+        return False
+    lock = repo / ".claude" / "state" / "gate-publish.lock"
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    end = time.monotonic() + _publish_wait_sec()
+    while True:
+        st, fd = pl.lock_state(lock)
+        if st == pl.ACQUIRED:
+            break
+        if st != pl.BUSY or time.monotonic() >= end:
+            return False
+        time.sleep(0.2)
+    try:
+        return _publish_locked(repo, tree, result_file)
+    finally:
+        pl.release(fd)
+
+
+def _publish_locked(repo: Path, tree: str, result_file: Path) -> bool:
     """메인 인덱스가 시험한 트리와 같을 때만 정본으로 복사 —
     R375 641ed5fa: 트리가 달라도 코드 지문(code_fingerprint · .ai-collab/ 제외)이 시험 결과의 code_tree 와 같으면 복사
     (시험 중 보고서·문서만 게시된 경우 · 커밋 훅이 같은 기준으로 허용 · 코드가 바뀌었으면 종전대로 복사 안 함)."""

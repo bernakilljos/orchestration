@@ -674,3 +674,47 @@ def test_0489578f_both_fingerprints_react_to_same_env_set(monkeypatch, tmp_path)
         monkeypatch.setenv(k, str(tmp_path / "x"))
         assert both() == base, k
         monkeypatch.delenv(k)
+
+
+def test_e84cb641_publish_reverse_order_does_not_overwrite_newer(tmp_path, monkeypatch):
+    """R375 e84cb641 반례: 게시 A(옛 트리 T1)가 인덱스 확인 뒤 복사하는 사이 인덱스가 T2 로 바뀌고 게시 B(T2)가 먼저 끝나면,
+    A 의 늦은 os.replace 가 더 새 T2 결과를 덮어 정본이 인덱스와 어긋난다(커밋 훅은 stale 로 막지만 불필요한 재게이트).
+    → publish 가 gate-publish 잠금 안에서 확인·복사 → B 는 A 뒤에 재확인해 T2 를 게시 · 최종 정본 = 지금 인덱스 트리."""
+    repo = _repo(tmp_path)
+    state = repo / ".claude" / "state"
+    state.mkdir(parents=True, exist_ok=True)
+    t1 = _git(repo, "write-tree")
+    k1 = state / f"regression-gate.{t1[:12]}.json"
+    k1.write_text(json.dumps({"tree": t1, "status": "pass"}), encoding="utf-8")
+    (repo / "a.py").write_text("x = 9\n", encoding="utf-8")
+    t2_src = repo / "a.py"
+    monkeypatch.setenv("ORCH_GATE_PUBLISH_WAIT_SEC", "30")
+    script = ("import importlib.util,sys,json;from pathlib import Path;"
+              "s=importlib.util.spec_from_file_location('g',sys.argv[1]);g=importlib.util.module_from_spec(s);s.loader.exec_module(g);"
+              "r=Path(sys.argv[2]);print(g.publish(r,sys.argv[3],Path(sys.argv[4])))")
+    real_copy = gi.shutil.copyfile
+    box = {}
+
+    def racing_copy(src, dst):
+        if "b" not in box:     # A 의 확인 뒤·복사 전 창: 인덱스 T2 로 바꾸고 B 게시를 별도 프로세스로
+            _git(repo, "add", "a.py")
+            t2 = _git(repo, "write-tree")
+            k2 = state / f"regression-gate.{t2[:12]}.json"
+            k2.write_text(json.dumps({"tree": t2, "status": "pass"}), encoding="utf-8")
+            box["t2"] = t2
+            box["b"] = subprocess.Popen([sys.executable, "-X", "utf8", "-c", script, str(ROOT / ".claude" / "scripts" / "gate-isolated.py"),
+                                         str(repo), t2, str(k2)], stdout=subprocess.PIPE, text=True,
+                                        env={**os.environ, "ORCH_GATE_PUBLISH_WAIT_SEC": "30"})
+            try:
+                box["b"].wait(timeout=8)      # 잠금 없으면 B 가 먼저 끝남 · 잠금 있으면 A 가 놓을 때까지 B 대기
+            except subprocess.TimeoutExpired:
+                pass
+        return real_copy(src, dst)
+
+    monkeypatch.setattr(gi.shutil, "copyfile", racing_copy)
+    assert t2_src.is_file()
+    a_ok = gi.publish(repo, t1, k1)
+    out, _ = box["b"].communicate(timeout=60)
+    final = json.loads((repo / gi.GATE_REL).read_text(encoding="utf-8"))
+    assert _git(repo, "write-tree") == box["t2"]
+    assert final["tree"] == box["t2"], f"옛 T1 결과가 더 새 T2 를 덮음 (A={a_ok} B={out.strip()})"

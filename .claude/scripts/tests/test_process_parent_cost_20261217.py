@@ -96,9 +96,11 @@ def test_watcher_takes_one_snapshot_per_cycle(monkeypatch):
         snaps[0] += 1
         return real()
 
+    deadline = time.monotonic() + 30   # 12-19 gate17: 60주기(≈6초) 상한은 전체 회귀 부하(Defender 가 새 python 검사)에서 손자 3개가 다 뜨기 전에 끝남 → 시간 상한 30초 (계약 그대로)
+
     class Stop:
         def is_set(self):
-            return cycles[0] >= 60 or (len(owned) >= 4 and cycles[0] >= 5)
+            return time.monotonic() >= deadline or (len(owned) >= 4 and cycles[0] >= 5)
 
         def wait(self, s):
             cycles[0] += 1
@@ -109,7 +111,7 @@ def test_watcher_takes_one_snapshot_per_cycle(monkeypatch):
     monkeypatch.setattr(psutil.Process, "children", lambda self, recursive=False: calls.__setitem__(0, calls[0] + 1) or kids(self, recursive))
     try:
         runner._watch_descendants(top.pid, owned, Stop())
-        assert len(owned) >= 4 and top.pid in owned
+        assert len(owned) >= 4 and top.pid in owned, f"owned={len(owned)} cycles={cycles[0]}"
         assert snaps[0] == cycles[0] and calls[0] == 0
     finally:
         runner._reap_owned(owned)
