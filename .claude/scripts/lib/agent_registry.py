@@ -147,12 +147,17 @@ def _upper_stop() -> Dict[str, Any]:
 
 def run_dag(tasks: List[Dict[str, Any]], cwd: str, max_parallel: Optional[int] = None,
             dispatch=None, goal_id: Optional[int] = None, max_dynamic: int = 3,
-            upper_check=None) -> Dict[str, Any]:
+            upper_check=None, task_check=None) -> Dict[str, Any]:
     """tasks: [{id, needs, skills, depends_on, prompt, allow_paths, may_spawn, spawn_allow_paths}]
     → 결과·선택·wave·지표. may_spawn 작업의 JSON 결과 {"followups":[...]} 는 새 작업으로 추가된다
-    (편집 범위는 spawn_allow_paths 안으로 제한)."""
+    (편집 범위는 spawn_allow_paths 안으로 제한).
+    R375 7ef56c5b 보완: task_check = 작업 시작 직전·종료 직후 상위 멈춤 재확인 (기본 = upper_check 생략 시 _upper_stop · 지정 시 그 함수 ·
+    upper_check 만 지정하면 호출 횟수 계약 유지를 위해 사용 안 함). 시작 전이면 dispatch 없이 취소(skipped·deferred) ·
+    실행 중 작업은 강제 종료하지 않고 끝까지 둔 뒤 결과에 upper_stop_during_run=True 로 구분."""
     sys.path.insert(0, str(LIB))
     import repair_sandbox as _sbp
+    if task_check is None and upper_check is None:
+        task_check = _upper_stop
     # R375 독립 검토: 시작 때 한 번이 아니라 wave 마다 공통 admission 재판정 · 명시 max_parallel 도 상한일 뿐 판정을 건너뛰지 않음
     #   · blocked(0) 를 1 로 바꾸지 않고 보류 → 회복 대기(상한 있는 backoff) → 그래도 blocked 면 남은 작업 deferred (재실행으로 재개)
     cap_parallel = max_parallel
@@ -190,6 +195,15 @@ def run_dag(tasks: List[Dict[str, Any]], cwd: str, max_parallel: Optional[int] =
         results[tid] = {"status": "failed", "reason": f"duplicate task id: {tid} ({all_ids.count(tid)}건)"}
     before = set(_changed_files(cwd))
 
+    def _task_stop() -> Optional[Dict[str, Any]]:
+        if task_check is None:
+            return None
+        try:
+            u = task_check()
+        except Exception:  # noqa: BLE001 — 판정 실패는 멈추지 않음 (wave 판정과 같은 원칙)
+            return None
+        return u if isinstance(u, dict) and u.get("stop") else None
+
     def run_one(tid: str) -> Dict[str, Any]:
         t = by_id[tid]
         failed_deps = [d for d in t.get("depends_on") or [] if results.get(d, {}).get("status") != "ok"]
@@ -204,16 +218,25 @@ def run_dag(tasks: List[Dict[str, Any]], cwd: str, max_parallel: Optional[int] =
         prompt = t["prompt"] + (f"\n\nResults of tasks you depend on:\n{dep_out}" if dep_out else "")
         if t.get("allow_paths"):
             prompt += f"\n\nYou may modify only: {', '.join(t['allow_paths'])}."
+        pre = _task_stop()
+        if pre:   # wave 판정 뒤(메모리 admission 대기 등) 멈춤이 왔다 → 시작 전 취소 (실패 아님 · 재실행 시 재개)
+            return {"status": "skipped", "deferred": True,
+                    "reason": f"상위 멈춤({pre.get('reason')}) — 시작 전 취소 · 재실행 시 재개"}
         started = time.time()
         r = dispatch(prompt, cwd, ag["model"], tools, role=f"dag:{tid}",
                      system_prompt=ag["body"][:6000])
+        post = _task_stop()
         if r.get("deferred"):       # 자원 부족으로 시작 보류 — 실패가 아니다
             return {"status": "skipped", "deferred": True, "agent": ag["name"], "reason": r.get("error")}
-        return {"status": "ok" if r.get("ok") else "failed", "agent": ag["name"],
-                "selection": ag["selection"], "tools": tools, "model": ag["model"],
-                "agent_session_id": r.get("agent_session_id"), "invocation": r.get("invocation"),
-                "cost_usd": r.get("cost_usd"), "started": round(started, 1),
-                "ended": round(time.time(), 1), "result": (r.get("result") or "")[-1500:]}
+        out = {"status": "ok" if r.get("ok") else "failed", "agent": ag["name"],
+               "selection": ag["selection"], "tools": tools, "model": ag["model"],
+               "agent_session_id": r.get("agent_session_id"), "invocation": r.get("invocation"),
+               "cost_usd": r.get("cost_usd"), "started": round(started, 1),
+               "ended": round(time.time(), 1), "result": (r.get("result") or "")[-1500:]}
+        if post:   # 실행 중 멈춤이 도착 — 작업은 끝까지 수행됨(강제 종료 X) · 결과만 구분 표기
+            out["upper_stop_during_run"] = True
+            out["upper_stop_reason"] = post.get("reason")
+        return out
 
     # 동적 스케줄러 (2026-10-30 Phase 13): 준비된 작업 중 쓰기 범위가 겹치지 않는 것만 같은 wave 로 병렬 ·
     # max_parallel 상한 · may_spawn 작업은 결과의 followups 로 새 작업 추가 (max_dynamic 상한).
