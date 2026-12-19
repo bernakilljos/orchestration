@@ -74,3 +74,57 @@ def test_check_failure_does_not_stop(monkeypatch):
     monkeypatch.setattr(uo, "usage_trust", boom)
     up = ar._upper_stop()
     assert up["stop"] is False and "판정 실패" in up["reason"]
+
+
+# ---- 사용자 «멈춰» 원장 신호 (report_mode=stop · 세션별 · 최근 열린 요청 기준) ----
+
+def _ledger(tmp_path, reqs):
+    p = tmp_path / "request-ledger.json"
+    p.write_text(json.dumps({"requests": reqs}, ensure_ascii=False), encoding="utf-8")
+    return p
+
+
+def test_user_stop_latest_open_request_stops(tmp_path):
+    p = _ledger(tmp_path, [{"id": "R1", "session_id": "s1", "status": "pending"},
+                           {"id": "R2", "session_id": "s1", "status": "pending", "report_mode": "stop"}])
+    r = ar._user_stop("s1", p)
+    assert r["stop"] is True and "R2" in r["reason"]
+
+
+def test_user_stop_other_session_ignored(tmp_path):
+    p = _ledger(tmp_path, [{"id": "R1", "session_id": "other", "status": "pending", "report_mode": "stop"},
+                           {"id": "R2", "session_id": "s1", "status": "pending"}])
+    assert ar._user_stop("s1", p)["stop"] is False
+
+
+def test_user_stop_superseded_by_new_instruction(tmp_path):
+    p = _ledger(tmp_path, [{"id": "R1", "session_id": "s1", "status": "pending", "report_mode": "stop"},
+                           {"id": "R2", "session_id": "s1", "status": "pending"}])        # «멈춰» 뒤 새 지시
+    assert ar._user_stop("s1", p)["stop"] is False
+
+
+def test_user_stop_completed_request_ignored(tmp_path):
+    p = _ledger(tmp_path, [{"id": "R1", "session_id": "s1", "status": "completed", "report_mode": "stop"}])
+    assert ar._user_stop("s1", p)["stop"] is False
+
+
+def test_user_stop_unknown_session_or_broken_ledger_no_decision(tmp_path):
+    assert ar._user_stop("", _ledger(tmp_path, [])) is None
+    bad = tmp_path / "broken.json"
+    bad.write_text("{깨짐", encoding="utf-8")
+    assert ar._user_stop("s1", bad) is None
+
+
+def test_run_dag_default_check_honors_user_stop(monkeypatch, tmp_path):
+    """상위 판정 기본 경로(upper_check 생략)가 사용자 «멈춰» 를 따른다 — 사용량이 정상이어도 새 wave 0."""
+    tasks, calls, disp = _setup(monkeypatch)
+    led = tmp_path / ".claude" / "state" / "request-ledger.json"
+    led.parent.mkdir(parents=True)
+    led.write_text(json.dumps({"requests": [{"id": "R9", "session_id": "sx", "status": "pending", "report_mode": "stop"}]}),
+                   encoding="utf-8")
+    monkeypatch.setattr(ar, "ROOT", tmp_path)
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "sx")
+    monkeypatch.setattr(uo, "usage_trust", lambda *a, **k: {"state": "VALID", "reason": "정상"})
+    r = ar.run_dag(tasks, str(tmp_path), dispatch=disp)
+    assert calls == [] and all(v.get("deferred") for v in r["results"].values())
+    assert "R9" in r["results"]["t0"]["reason"]

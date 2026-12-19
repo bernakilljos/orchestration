@@ -61,3 +61,24 @@ def test_copy_failure_fails_install(tmp_path):
     (tgt / ".claude").write_text("파일이 폴더 자리를 차지", encoding="utf-8")   # mkdir·압축 풀기 실패
     r = _run(tmp_path, kit, tgt)
     assert r.returncode != 0 and "COPIED" not in r.stdout, r.stdout + r.stderr
+
+
+def test_target_claude_md_preserved(tmp_path):
+    """CLAUDE.md = 대상 고유본 — 이미 있으면 kit 것으로 덮지 않는다 (merge-to-target «고쳤으면 보존» 과 같은 방향)."""
+    kit, tgt = tmp_path / "kit", tmp_path / "tgt"
+    _w(kit / ".claude" / "scripts" / "a.py", "kit")
+    _w(kit / "CLAUDE.md", "KIT-CLAUDE")
+    _w(tgt / "CLAUDE.md", "TARGET-CLAUDE")
+    r = _run(tmp_path, kit, tgt)
+    assert r.returncode == 0 and "COPIED" in r.stdout, r.stdout + r.stderr
+    assert (tgt / "CLAUDE.md").read_text(encoding="utf-8") == "TARGET-CLAUDE"
+    assert "[KEEP] CLAUDE.md" in r.stdout
+
+
+def test_missing_claude_md_copied(tmp_path):
+    kit, tgt = tmp_path / "kit", tmp_path / "tgt"
+    _w(kit / ".claude" / "scripts" / "a.py", "kit")
+    _w(kit / "CLAUDE.md", "KIT-CLAUDE")
+    r = _run(tmp_path, kit, tgt)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert (tgt / "CLAUDE.md").read_text(encoding="utf-8") == "KIT-CLAUDE"

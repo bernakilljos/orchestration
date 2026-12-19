@@ -43,8 +43,15 @@ if [ "${_kit_copy_rc[0]}" -ne 0 ] || [ "${_kit_copy_rc[1]}" -ne 0 ]; then
   echo "[FAIL] .claude copy failed (tar rc ${_kit_copy_rc[*]}) - install"
   exit 1
 fi
+# R375 01f4a79d: CLAUDE.md = 대상 고유본 — 없을 때만 복사 · 있으면 보존 (갱신은 install-to/merge-to-target 의 «kit 사본이면 교체·고쳤으면 보존» 판정)
+if [ ! -f "$SCRIPT_DIR/CLAUDE.md" ]; then
+  :
+elif [ ! -f "$TARGET/CLAUDE.md" ]; then
+  cp "$SCRIPT_DIR/CLAUDE.md" "$TARGET/CLAUDE.md" || { echo "[FAIL] CLAUDE.md copy failed - install"; exit 1; }
+else
+  echo "      [KEEP] CLAUDE.md (target-custom preserved)"
+fi
 # <<< kit-copy
-cp "$SCRIPT_DIR/CLAUDE.md" "$TARGET/CLAUDE.md"
 echo "      Done"
 
 # docs folder

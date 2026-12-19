@@ -60,9 +60,15 @@ if errorlevel 1 (
   exit /b 1
 )
 :CREATED
-call "%~dp0_task-allow-battery.bat" "%TASK%"
 
 :POST
+REM --- 배터리·놓친 실행 설정: 이미 있던 작업에도 매번 적용 · 결과 확인 (2026-12-19 R375 65272410 · 종전 결과 미확인) ---
+call "%~dp0_task-allow-battery.bat" "%TASK%"
+set "BAT_RC=!errorlevel!"
+if not "!BAT_RC!"=="0" (
+  echo [ERROR] battery/StartWhenAvailable settings not applied rc=!BAT_RC! - task may not run on battery
+  exit /b 1
+)
 REM --- 숨김 실행 후처리: 결과 확인 ---
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0_task-run-hidden.ps1" -TaskName "%TASK%" -Vbs "!VBS_PATH!"
 set "HID_RC=!errorlevel!"

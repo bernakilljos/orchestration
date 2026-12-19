@@ -83,7 +83,7 @@ setup.bat C:\work\myproject
 
 | # | 모듈 | 역할 |
 |---|---|---|
-| 01 | core.bat | 폴더 구조 + .env 초기화 · `.claude` 복사는 개발 PC 실행 상태 제외(state·context-cache·worktrees·logs·backups·DB/WAL · setup.iss Excludes 와 같음) + robocopy rc≥8 이면 실패 반환 (2026-12-19 R375 01f4a79d · install.bat 도 같음 · install.bat·setup.iss 새 설치도 워커 기본 꺼짐 595db1d2) |
+| 01 | core.bat | 폴더 구조 + .env 초기화 · `.claude` 복사는 개발 PC 실행 상태 제외(state·context-cache·worktrees·logs·backups·DB/WAL · setup.iss Excludes 와 같음) + robocopy rc≥8 이면 실패 반환 (2026-12-19 R375 01f4a79d · install.bat 도 같음 · install.bat·setup.iss 새 설치도 워커 기본 꺼짐 595db1d2) · CLAUDE.md 는 대상에 없을 때만 복사 · 있으면 [KEEP] 대상 고유본 보존 (2026-12-19 R375 01f4a79d · install.sh·install.bat 같음) |
 | 02 | defender.bat | Windows Defender 예외 |
 | 03 | settings.bat | `.claude/settings.json` (bypassPermissions 강제) + `.vscode/settings.json` 자동 배포 (interpreter 동적 검색, file watcher exclude · 이미 있으면 없는 키만 채움 = 사용자 값 보존 · 2026-12-11 R375 0c626a65) · 전역 명령 원본 = 루트 `.claude/commands` (2026-11-10 §71: 종전 `setup\.claude\commands` 는 없는 폴더라 매번 SKIP → 전역 명령 옛 사본 고착) · 워커(codex·gemini) 자동 시작 기본 꺼짐 = `.claude/orca-stopped` (2026-12-11 사용자 결정 · 이미 orca-enabled 인 대상은 유지 · 필요 시 /orcauto-start) |
 | 04 | commands.bat | 글로벌 명령어 (codex-a, gemini-a) |
@@ -102,7 +102,7 @@ setup.bat C:\work\myproject
 | 17 | community-standards.bat | 커뮤니티 표준 kit 통합 |
 | 18 | daily-artifact-refresh.bat | (본체 기본 꺼짐 · 2026-12-10 · `ORCH_ARTIFACT_REFRESH=1` 일 때만 문서를 바꿈) Task Scheduler `Orca_DailyArtifactRefresh` 매일 04:00 · OVERDUE 산출물 (강의 docx·pptx·md·README) 자동 refresh · `~/.claude/NO-SCHTASKS` honor (2026-09-16 신설) |
 | 19 | webtech-sync.bat | Task Scheduler Orca_WebTechSync 일요일 05:00 · Java/.NET/Python/Node LTS 등 최신 버전 자동 fetch · WebSearch 능동 반영 (2026-10-13 신설) |
-| 19 | orca-10min-loop.bat | Task Scheduler `Orca_10MinLoop` 10분 주기 메모리 조회·회복·확보 (RAM 임계·claude 프로세스 수·orca.db VACUUM·cleanup 재발동) · `~/.claude/NO-SCHTASKS` honor (2026-10-12 신설) · 같은 이름이어도 옛 실행 경로면 재등록 · 등록 뒤 재조회·후처리 rc 확인 · wrapper·vbs 없음 = 2 (2026-12-18 R375 7fae0f83 A) |
+| 19 | orca-10min-loop.bat | Task Scheduler `Orca_10MinLoop` 10분 주기 메모리 조회·회복·확보 (RAM 임계·claude 프로세스 수·orca.db VACUUM·cleanup 재발동) · `~/.claude/NO-SCHTASKS` honor (2026-10-12 신설) · 같은 이름이어도 옛 실행 경로면 재등록 · 등록 뒤 재조회·후처리 rc 확인 · wrapper·vbs 없음 = 2 (2026-12-18 R375 7fae0f83 A) · 배터리/StartWhenAvailable 설정을 기존 작업에도 매번 적용하고 `_task-allow-battery.bat` 결과(0 적용·1 설정 실패·2 사후 조회 불일치·3 작업 없음)가 0 아니면 rc 1 (2026-12-19 R375 65272410) |
 | 20 | defender-test-exclusion.bat | (2026-12-14 R824) 회귀 시험 경로만 Windows Defender 실시간 검사 제외 · 경로 정본 = `gate-isolated.py --scan-paths` (게이트 격리 폴더 · pytest 임시만 · 저장소 전체·TEMP 전체 거부 — R375 리뷰 bd1da889) · 사용자 별도 승인 표식 `%USERPROFILE%\.claude\DEFENDER-TEST-EXCLUSION-APPROVED` 없으면 UAC 없이 건너뜀 · 승인 기록에 경로를 한 줄씩 적어야 하고 ps1 직접 호출도 승인 기록 없으면 거부·기록에 없는 경로는 전체 거부(재승인) · 이미 있던 사용자 예외는 지우지 않고 스크립트가 새로 추가한 경로(ADDNEW)만 원복 · Claude 실행은 approval-gate(/approve) (R375 리뷰 e9b87861) · Defender 가 주 백신이 아니거나 이미 같은 경로면 UAC 없이 건너뜀 · 넓은 경로(드라이브·사용자 폴더 전체 등) 거부 · `NO-DEFENDER-EXCLUSION` 있으면 skip · 원복 `defender-test-exclusion.ps1 -Action Remove` · 설치 순서 미연결(효과 실측 후 연결) |
 | (공통) | _task-run-hidden.ps1 | (2026-12-15 R375 996f) 예약 작업 등록 뒤 호출 — 작업 동작을 공통 `.claude/scripts/run-hidden.vbs`(숨김 실행·종료 코드 전달)로 감쌈 · 15·18·19(2)·register-official-features 가 사용 · 주기·계정·권한 유지 · 중복 감싸기 X · `-Revert` 롤백 · `~/.claude/NO-SCHTASKS` 면 변경 없음 |
 | (공통) | 예약 작업 등록 | (2026-12-17 R375 5b3bc151) 15·18·19-webtech·external-watchdog-register 는 새 등록이 성공하기 전에 기존 예약 작업을 지우지 않음 — 등록 실패 시 기존 작업 보존 · 15 의 문법 오류(설치가 중간에 끊기던 것) 수정 |

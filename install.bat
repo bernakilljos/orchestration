@@ -168,8 +168,17 @@ if errorlevel 8 (
   exit /b 1
 )
 
+rem R375 01f4a79d: CLAUDE.md = target-custom - copy only when missing (updates via install-to / merge-to-target)
 if exist "%SCRIPT_DIR%CLAUDE.md" (
-  copy /Y "%SCRIPT_DIR%CLAUDE.md" "%TARGET%\CLAUDE.md" >nul
+  if exist "%TARGET%\CLAUDE.md" (
+    echo       [KEEP] CLAUDE.md ^(target-custom preserved^)
+  ) else (
+    copy /Y "%SCRIPT_DIR%CLAUDE.md" "%TARGET%\CLAUDE.md" >nul
+    if errorlevel 1 (
+      echo [FAIL] CLAUDE.md copy failed - install
+      exit /b 1
+    )
+  )
 )
 echo       Done
 

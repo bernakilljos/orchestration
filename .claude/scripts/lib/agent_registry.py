@@ -102,9 +102,37 @@ def _changed_files(cwd: str) -> List[str]:
     return [l[3:].strip().strip('"').replace("\\", "/") for l in out.splitlines() if l.strip()]
 
 
+_LEDGER_DONE = ("completed", "deferred", "out_of_scope", "invalid_registration")   # request-ledger.GATE_PASS_STATUS 와 같은 집합
+
+
+def _user_stop(sid: Optional[str] = None, ledger: Optional[Path] = None) -> Optional[Dict[str, Any]]:
+    """R375 7ef56c5b: 사용자 «멈춰»(원장 report_mode=stop · request-ledger.detect_report_mode 정본)가 이 세션의 열린 요청에 있으면 멈춤.
+    세션 = CLAUDE_CODE_SESSION_ID (Stop 입력 session_id 와 같은 값) · 세션 모름·원장 읽기 실패 = 판정 없음(None · 멈추지 않음 · 사유는 상위가 기록)
+    · 다른 세션의 «멈춰» 는 이 실행을 멈추지 않는다 (세션별 지시)."""
+    sid = (sid if sid is not None else os.environ.get("CLAUDE_CODE_SESSION_ID", "")).strip()
+    if not sid:
+        return None
+    p = ledger or (ROOT / ".claude" / "state" / "request-ledger.json")
+    try:
+        reqs = json.loads(p.read_text(encoding="utf-8")).get("requests") or []
+    except (OSError, ValueError, AttributeError):
+        return None
+    # 이 세션의 가장 최근 열린 요청 기준 — «멈춰» 뒤 새 지시(새 요청)가 오면 그 지시를 따른다 (옛 stop 이 영구 멈춤이 되지 않게)
+    open_ = [r for r in reqs if isinstance(r, dict) and r.get("session_id") == sid and r.get("status") not in _LEDGER_DONE]
+    if open_ and open_[-1].get("report_mode") == "stop":
+        return {"stop": True, "state": "USER_STOP", "reason": f"사용자 멈춤 지시(원장 {open_[-1].get('id')} report_mode=stop)"}
+    return {"stop": False, "state": "USER_GO", "reason": ""}
+
+
 def _upper_stop() -> Dict[str, Any]:
-    """R375 7ef56c5b H3: 상위 멈춤 판정 — 사용량 멈춤선(usage_offload.usage_trust EXHAUSTED = 유효 키가 STOP_PCT 이상).
+    """R375 7ef56c5b H3: 상위 멈춤 판정 — ① 사용자 «멈춰»(원장 report_mode=stop · 이 세션) ② 사용량 멈춤선(usage_offload.usage_trust EXHAUSTED = 유효 키가 STOP_PCT 이상).
     UNKNOWN·STALE·판정 실패는 멈추지 않고 그 사유를 기록만 한다(사용량을 지어내지 않음 · 메모리 admission 은 별도로 계속 강제)."""
+    try:
+        us = _user_stop()
+        if us and us.get("stop"):
+            return us
+    except Exception:  # noqa: BLE001 — 사용자 신호 판정 실패가 사용량 판정을 막지 않음
+        pass
     try:
         sys.path.insert(0, str(LIB))
         import usage_offload as _uo
