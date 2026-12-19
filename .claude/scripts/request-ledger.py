@@ -371,6 +371,8 @@ def _atomic_write(path: Path, raw: bytes) -> None:
             os.replace(tmp, path)
             return
         except PermissionError:
+            if path.is_dir():          # R375 ef8dbc6f: 대상 자리에 폴더 = 풀리지 않는 확정 실패 (Windows 는 WinError 5) → 재시도 없이 실패
+                break
             if _t.time() - t0 > REPLACE_WAIT_SEC:
                 break
             _t.sleep(min(0.05 * (2 ** min(i, 4)), 0.5))
@@ -2426,6 +2428,57 @@ def _all_held_notice(held: dict, busy, reason_kind: str) -> None:
                         + " → 이 중 지금 할 것을 지시하면 바로 착수 (보류 풀기 = 해당 ID 를 말하면 됨)")
 
 
+def _gate_published_events(since: int, tail_bytes: int = 200_000) -> list:
+    """R375 bde0fe4e E5: 격리 게이트가 남긴 게시 이벤트(gate-reuse.log · event=gate-published) 중 since 이후 것 (오래된 순).
+    읽기 실패·깨진 줄은 건너뜀 (이벤트 없음과 같음 · 판정을 바꾸지 않음)."""
+    p = LEDGER.parent.parent / "logs" / "gate-reuse.log"
+    try:
+        with open(p, "rb") as fh:
+            fh.seek(0, 2)
+            size = fh.tell()
+            fh.seek(max(0, size - tail_bytes))
+            raw = fh.read().decode("utf-8", "replace")
+    except OSError:
+        return []
+    out = []
+    for line in raw.splitlines():
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(e, dict) and e.get("event") == "gate-published" and e.get("event_id") \
+                and isinstance(e.get("at"), (int, float)) and e["at"] >= since:
+            out.append(e)
+    return out
+
+
+def _gate_resume_notice(sid: str, seen: dict, gate_bg: bool, now: "int | None" = None) -> str:
+    """R375 bde0fe4e E5 «게이트 완료 1회 재개»: 이 세션이 게이트를 기다리던 중(gate_bg)이면 대기 시작 시각을 남기고,
+    게이트가 끝나면(gate_bg 아님) 그 뒤의 게시 이벤트를 event_id 로 세션별 ACK 해 1번만 재개 안내 (같은 ID 재게시·다음 Stop = 안내 X).
+    게시 없이 끝남(강제 종료 등) = 1번만 «게시 없음» 안내. seen 을 고치고 바뀌면 True 표식(_gate_ack_dirty)."""
+    import time as _t
+    now = int(now if now is not None else _t.time())
+    if gate_bg:
+        if not seen.get("gate_wait_since"):
+            seen["gate_wait_since"] = now
+            seen["_gate_ack_dirty"] = True
+        return ""
+    since = seen.get("gate_wait_since")
+    if not isinstance(since, (int, float)):
+        return ""
+    acked = [str(x) for x in (seen.get("gate_acked") or []) if x]
+    new = [e for e in _gate_published_events(int(since) - 60) if str(e["event_id"]) not in acked]
+    seen.pop("gate_wait_since", None)
+    seen["_gate_ack_dirty"] = True
+    if not new:
+        return ("[게이트 종료 · 게시 없음] 이 세션이 기다리던 회귀 게이트가 결과 게시 없이 끝남 (강제 종료·오류 가능) — "
+                "게이트 로그 확인 후 재실행 여부 판단 (1회 안내)")
+    seen["gate_acked"] = (acked + [str(e["event_id"]) for e in new])[-50:]
+    e = new[-1]
+    return (f"[게이트 완료 이벤트] {e['event_id']} (트리 {e.get('tree')} · {e.get('status')}) — 이 세션 1회 재개: "
+            "결과 확인 → 통과면 커밋·push · 실패면 새 실패 원인 분석 (같은 이벤트는 다시 안내 X)")
+
+
 def independent_next(payload: dict, data: dict | None = None) -> str:
     """12-10 사용자 지시 (병렬 자동 진행): 이 세션이 회귀 시험·승인·외부 응답을 기다리는 동안 실행 가능한 독립 작업이 있으면 안내문, 없으면 "".
     원인 실측: 종전 게이트는 «백그라운드 작업 running = 할 일 없음» 으로 보고 멈춤을 허용했고 선택기(next_candidate)를 읽지 않았다
@@ -2497,6 +2550,13 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
     mark = _hl.sha256(json.dumps([sorted(st.get("review_items_done") or {}), st.get("review_items_criteria"), _done_n, _mine_st],
                                  sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
     f, seen = _auto_file(sid), _auto_read(sid)
+    gate_note = _gate_resume_notice(sid, seen, gate_bg)
+    if seen.pop("_gate_ack_dirty", None):
+        try:
+            _guard_operational(f)
+            f.write_text(json.dumps(seen, ensure_ascii=False), encoding="utf-8")
+        except (OSError, LedgerError):   # 쓰기 차단(시험)·실패 = 안내 안 함 (쓰기는 막힌 그대로)
+            gate_note = ""     # ACK 를 못 남기면 같은 안내가 반복될 수 있어 안내하지 않음
     held = _held_now(seen)
     busy = set(dispatch_running()) | dispatch_review_wait()   # 실행 중 + 끝나서 판정 대기 = 다시 안내 X
     run = [c for c in run if str(c["id"]) not in held and str(c["id"]) not in busy]   # a79db046: 이미 배정·실행 중인 것은 다시 안내 X
@@ -2539,7 +2599,7 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
         if gate_bg or mine or own_open:
             _all_held_notice(held, busy, "남은 개발 목록 읽기 실패 — 남은 개발 여부 UNKNOWN (정상 대기 아님 · next-actions.md 확인)"
                              if _DEV_BACKLOG_UNKNOWN else "실행 가능한 후보·남은 개발·미전달 문서 없음")
-        return ""          # 남은 후보가 모두 실제 제약으로 보류·실행 중 + 미전달 작업 없음 = 기다려도 됨
+        return gate_note   # 남은 후보가 모두 실제 제약으로 보류·실행 중 + 미전달 작업 없음 = 기다려도 됨
     if undelivered:        # 파일 수정 시각을 진척 표식에 포함 — 실제로 고치면 진척 · 손 안 대고 반복하면 GATE_LOOP_MAX 로 멈춤 허용
         mark = _hl.sha256((mark + json.dumps(undelivered, ensure_ascii=False)).encode("utf-8")).hexdigest()[:16]
     # 새 턴(사용자 입력·알림으로 깨어남) 또는 기록된 진전이 있으면 다시 셈 · 같은 턴에서 진전 없이 반복 = 비용 낭비 → 멈춤 허용
@@ -2557,24 +2617,24 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
             pass
         _all_held_notice(held, busy, "같은 안내가 진척 없이 " + str(GATE_LOOP_MAX) + "회 반복돼 멈춤"
                          + (" (남은: " + ", ".join(str(c['id']) for c in run[:3]) + ")" if run else ""))
-        return ""
+        return gate_note
     try:
         # 사용자 실측(12-14): 종전 3키만 다시 써 hold_count(보류 상한 근거)가 사라짐 → 보류 상한 우회 · 다른 키 보존
         _guard_operational(f)   # 6874944c: 시험의 운영 상태 쓰기 = 실패로 드러냄
         f.write_text(json.dumps({**seen, "mark": mark, "count": n + 1, "held": held}, ensure_ascii=False), encoding="utf-8")
     except OSError:
-        return ""          # 횟수를 못 남기면 무한 반복 위험 → 막지 않음
+        return gate_note   # 횟수를 못 남기면 무한 반복 위험 → 막지 않음
     why = "회귀 시험이 도는 중" if gate_bg else "기다리는 일이 있지만"
     if not run:
         names = ", ".join(u.split("|", 1)[0] for u in undelivered[:4]) + (f" 외 {len(undelivered) - 4}" if len(undelivered) > 4 else "")
-        return (f"[병렬 진행] {why} 후보는 모두 보류·실행 중 — 그래도 이 세션의 미전달 작업 {len(undelivered)}건이 남음: {names}\n"
+        return (gate_note + "\n" if gate_note else "") + (f"[병렬 진행] {why} 후보는 모두 보류·실행 중 — 그래도 이 세션의 미전달 작업 {len(undelivered)}건이 남음: {names}\n"
                 "→ 보고 초안 작성·증거 대조·수치 정리를 지금 계속 (커밋·push 는 게이트 뒤 · 무거운 시험·실측 X) · "
                 "다 썼으면 남은 것이 게이트·승인 결과뿐이라는 근거(실행 중 작업 ID·승인 번호)를 한 줄로 남김 — "
                 "Claude 판단만으로 멈추지 않음 (진척 없이 반복되면 무한 반복 방지로 멈춤 허용 · stop-gate-loop.log 기록)")
     if "unknown" in (mem, use):    # 4de34d67-2·3: 미측정 = 여유 아님 → 고비용 신규 실행 금지 안내
         why += f" · 자원 미측정(메모리 {mem}·사용량 {use}) — 고비용 신규 실행·서브에이전트 추가 금지 · 재측정·읽기·표적 작업만"
     more = " · 그다음: " + ", ".join(str(c["id"]) for c in run[1:4]) if len(run) > 1 else ""
-    return (f"[병렬 진행] {why} 독립 작업은 계속할 수 있음 → 다음 작업 {run[0]['text'] if run[0].get('text') else run[0]['id']}{more}\n"
+    return (gate_note + "\n" if gate_note else "") + (f"[병렬 진행] {why} 독립 작업은 계속할 수 있음 → 다음 작업 {run[0]['text'] if run[0].get('text') else run[0]['id']}{more}\n"
             "→ 기다리지 말고 지금 시작 (회귀 시험은 고정된 복사본에서 돌아 작업 폴더를 고쳐도 됨 · 시험이 끝날 때까지 git add·커밋·병합만 보류 · 무거운 시험 묶음은 함께 돌리지 말고 표적 시험만) · "
             "같은 파일·앞 작업 결과·자원 때문에 지금만 못 하면 `request-ledger.py hold-next <ID> --reason <사유>` 뒤 그다음 후보로 · "
             "승인·보안·회귀 기준은 그대로")

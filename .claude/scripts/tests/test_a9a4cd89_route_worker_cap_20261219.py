@@ -1,0 +1,66 @@
+"""R375 a9a4cd89 P1: RouteDecision.worker_count = 실측 자원(repair_sandbox.worker_cap) — 고정 상수(codex 4 · 그 외 1) 대체.
+RAM 정상 = 설정값 · RAM 80%↑ = 0(신규 제한) · 측정 불가 = 1(보수) · 근거는 reason 에 남는다."""
+import sys
+from pathlib import Path
+
+import pytest
+
+LIB = Path(__file__).resolve().parents[1] / "lib"
+sys.path.insert(0, str(LIB))
+
+import repair_sandbox  # noqa: E402
+import router  # noqa: E402
+
+def _cm(pct, total_gb=16, cpu=10.0):
+    return {"phys_percent": pct, "phys_total_gb": total_gb, "cpu_percent": cpu}
+
+
+@pytest.mark.parametrize("ai,key", [(router.AiChoice.CODEX, "codex"), (router.AiChoice.GEMINI, "gemini"),
+                                    (router.AiChoice.CLAUDE_HAIKU_4_5, "haiku"), (router.AiChoice.CLAUDE_OPUS_4_7, "claude")])
+def test_worker_count_follows_worker_cap(ai, key):
+    cm = _cm(30)
+    want = repair_sandbox.worker_cap(key, cm)
+    got = router._worker_count(ai, cm)
+    assert got["workers"] == want["workers"], (got, want)
+    assert got["model"] == key
+
+
+def test_codex_not_fixed_four_when_ram_normal():
+    assert router._worker_count(router.AiChoice.CODEX, _cm(30))["workers"] <= 2  # 설정 codex 2 (12-11 사용자 결정)
+
+
+def test_ram_high_gives_zero():
+    assert router._worker_count(router.AiChoice.CODEX, _cm(92))["workers"] == 0
+
+
+def test_unmeasured_is_conservative_one():
+    assert router._worker_count(router.AiChoice.CODEX, {"phys_percent": None})["workers"] == 1
+
+
+def test_route_uses_resources_and_records_reason(monkeypatch):
+    monkeypatch.setattr(router, "_worker_count", lambda ai, cm=None: {"model": "codex", "workers": 0, "reason": "시험 RAM 92%"})
+    d = router.route(router.TaskType.SIMPLE_EDIT if hasattr(router.TaskType, "SIMPLE_EDIT") else list(router.TaskType)[0],
+                     1000, resources=_cm(92))
+    if d.ai in (router.AiChoice.WAIT, router.AiChoice.BREAKER):
+        pytest.skip("격리 DB 상태상 WAIT/BREAKER — worker_count 경로 아님")
+    assert d.worker_count == 0
+    assert "[worker_cap 0]" in d.reason and "시험 RAM 92%" not in d.reason   # 결과 수만 · 실측 문구 X (출력 불변 계약)
+
+
+def test_worker_cap_failure_is_unknown_one(monkeypatch):
+    def boom(*a, **k):
+        raise RuntimeError("x")
+    monkeypatch.setattr(repair_sandbox, "worker_cap", boom)
+    r = router._worker_count(router.AiChoice.CODEX, _cm(30))
+    assert r["workers"] == 1 and "UNKNOWN" in r["reason"]
+
+
+def test_route_reason_stable_across_measurements(monkeypatch):
+    """gate22 회귀 원인 반례: 같은 입력이면 RAM·CPU 실측이 달라도 route 출력(reason)이 같아야 한다 (test_adaptive_shadow 계약)."""
+    out = []
+    for pct in (61.2, 63.9):
+        monkeypatch.setattr(router, "_worker_count",
+                            lambda ai, cm=None, _p=pct: {"model": "claude", "workers": 2, "reason": "물리 RAM %.1f%% · CPU 부하 %d%%" % (_p, _p)})
+        d = router.route(router.TaskType.SIMPLE_EDIT if hasattr(router.TaskType, "SIMPLE_EDIT") else list(router.TaskType)[0], 1000)
+        out.append(d.reason)
+    assert out[0] == out[1] and "%" not in out[0]

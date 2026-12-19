@@ -121,3 +121,48 @@ def test_cli_replay_exit_codes(tmp_path):
     # CLI 는 정본 DB_PATH 를 쓰므로 운영 DB 를 건드리지 않게 존재하지 않는 ID 만 조회 (읽기 전용)
     r = subprocess.run([sys.executable, "-X", "utf8", str(SCRIPT), "replay", "not-int"], capture_output=True, text=True, encoding="utf-8")
     assert r.returncode == 2 and "missing" in r.stdout
+
+
+def test_7eeb42a1_real_hook_call_records_replay_fields(tmp_path, monkeypatch):
+    """12-19 7eeb42a1 독립 판정 «실제 auto-planner hook 에서 replay 필드·결정 ID·후보 근거 연결 미구현» —
+    훅 run() 을 그대로 돌려(분류·회상 모듈만 가짜 · log-decision 은 실제 모듈 + 임시 DB) 기록 행에
+    근거·후보·외부 부작용 없음·입력 지문·환경이 남고, 그 결정 ID 로 replay 가 legacy 가 아닌 판정을 내는지 본다."""
+    hooks = ROOT / ".claude" / "hooks" / "prompt"
+    monkeypatch.syspath_prepend(str(hooks))
+    sys.modules.pop("user_prompt_auto_planner", None)
+    import user_prompt_auto_planner as up
+    ld = _mod(tmp_path)
+
+    class _Cls:
+        @staticmethod
+        def classify(_m):
+            return {"ai": "claude", "task_type": "bugfix", "reason": "근거-시험", "matched_pattern": "고쳐"}
+
+    class _Rec:
+        @staticmethod
+        def recall(_m):
+            return [{"file": "x.md", "description": "d"}]
+
+    fakes = {"classify-task": _Cls, "recall-memory": _Rec, "log-decision": ld}
+    monkeypatch.setattr(up, "load_script", lambda name: fakes.get(name))
+    monkeypatch.setenv("AUTO_GOAL_REGISTER", "0")
+
+    class _Ctx:
+        root = tmp_path
+        payload = {"prompt": "이 함수 버그 고쳐줘 token=abc123secret"}
+
+        def mark(self, _n):
+            pass
+
+    up.run(_Ctx())
+    rows = _rows(ld.DB_PATH, "SELECT id, replay_json FROM decisions")
+    assert len(rows) == 1 and rows[0][1], rows
+    rec = json.loads(rows[0][1])
+    assert rec["rationale"] == "근거-시험"
+    assert rec["candidates"] == [{"ai": "claude", "task_type": "bugfix", "matched_pattern": "고쳐", "chosen": True}]
+    assert rec["external_side_effect"] is False
+    assert rec["input_fp"] and rec["env"]["policy_version"]
+    assert "result_sha" not in rec and "verification_sha" not in rec   # 이 시점에 모르는 값은 추측 기록 X
+    assert "abc123secret" not in rows[0][1]                            # 원문 비밀 미저장
+    v = ld.replay(rows[0][0], db_path=ld.DB_PATH)
+    assert v["verdict"] in ("identical", "reevaluate") and "note" not in v, v

@@ -123,6 +123,7 @@ def route(
     is_ambiguous: bool = False,
     retry_count: int = 0,
     prior_ai: Optional[AiChoice] = None,
+    resources: Optional[dict] = None,
 ) -> RouteDecision:
     """
     Route a task to the best available AI.
@@ -464,17 +465,44 @@ def route(
         reason += " [usage-stop — Claude 후보 제외]"
     if size_unverified:
         reason += " [context 크기 검증 불가 — registry 비어 있음·읽기 실패]"
+    wc = _worker_count(selected_ai, resources)
+    # 실측 문구(RAM%·CPU%)는 호출마다 달라져 같은 입력의 route 출력 불변 계약(test_adaptive_shadow)을 깬다 → 결과 수만 남김
+    #   (측정 근거 = `repair_sandbox.py worker-cap <모델>` · gate22 회귀 2건 원인)
+    reason += " [worker_cap %d]" % wc["workers"]
 
     return RouteDecision(
         ai=selected_ai,
         use_thinking=use_thinking,
         thinking_budget=thinking_budget,
         use_caching=True,
-        worker_count=4 if selected_ai == AiChoice.CODEX else 1,
+        worker_count=wc["workers"],
         reason=reason,
         estimated_cost_usd=estimated_cost,
         fallback_chain=safe_fallback,
     )
+
+
+
+def _worker_model_key(ai: AiChoice) -> str:
+    """AiChoice → orca-workers-config.json workers 키 (codex·gemini·haiku·claude)."""
+    v = getattr(ai, "value", str(ai))
+    if v.startswith("claude-haiku"):
+        return "haiku"
+    if v.startswith("claude"):
+        return "claude"
+    return v
+
+
+def _worker_count(ai: AiChoice, cm: Optional[dict] = None) -> dict:
+    """R375 a9a4cd89 P1: 동시 워커 수 = repair_sandbox.worker_cap (설정 상한 · RAM 표 · CPU 여유) — 종전 고정 상수(codex 4 · 그 외 1) 대체.
+    cm = 자원 측정값 주입(시험·호출자) · None 이면 worker_cap 이 직접 측정 · 판정 실패 = UNKNOWN 보수 1."""
+    key = _worker_model_key(ai)
+    try:
+        import repair_sandbox
+        r = repair_sandbox.worker_cap(key, cm)
+        return {"model": key, "workers": int(r["workers"]), "reason": str(r.get("reason", ""))}
+    except Exception as e:  # noqa: BLE001
+        return {"model": key, "workers": 1, "reason": "UNKNOWN(worker_cap 실패: %s) → 1" % type(e).__name__}
 
 
 def register_outcome(

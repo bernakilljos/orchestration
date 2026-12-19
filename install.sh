@@ -34,7 +34,16 @@ fi
 
 # Copy .claude
 echo "[2/5] Installing .claude folder..."
-cp -r "$SCRIPT_DIR/.claude" "$TARGET/"
+# >>> kit-copy (R375 01f4a79d: install.bat:165 robocopy /XD·/XF 와 같은 제외 — 대상 고유 DB·큐·원장·로그·캐시를 kit 것으로 덮지 않음 · 복사 실패 = 설치 실패)
+mkdir -p "$TARGET/.claude"
+( cd "$SCRIPT_DIR/.claude" && tar cf - --exclude=state --exclude=context-cache --exclude=worktrees --exclude=logs --exclude=backups \
+    --exclude='*.db' --exclude='*.db-wal' --exclude='*.db-shm' --exclude='*-wal' --exclude='*-shm' . ) | ( cd "$TARGET/.claude" && tar xf - )
+_kit_copy_rc=("${PIPESTATUS[@]}")
+if [ "${_kit_copy_rc[0]}" -ne 0 ] || [ "${_kit_copy_rc[1]}" -ne 0 ]; then
+  echo "[FAIL] .claude copy failed (tar rc ${_kit_copy_rc[*]}) - install"
+  exit 1
+fi
+# <<< kit-copy
 cp "$SCRIPT_DIR/CLAUDE.md" "$TARGET/CLAUDE.md"
 echo "      Done"
 

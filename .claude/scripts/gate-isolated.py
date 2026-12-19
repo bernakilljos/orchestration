@@ -185,7 +185,23 @@ def _publish_locked(repo: Path, tree: str, result_file: Path) -> bool:
     tmp = dst.with_name(dst.name + f".{os.getpid()}.tmp")
     shutil.copyfile(result_file, tmp)
     os.replace(tmp, dst)
+    _published_event(repo, tree, dst)
     return True
+
+
+def _published_event(repo: Path, tree: str, dst: Path) -> None:
+    """R375 bde0fe4e E3: 게시를 이벤트로 남긴다 (gate-reuse.log · gate-published) — event_id = 트리 12자 + 게시 결과 sha256 12자
+    (같은 결과 재게시 = 같은 ID → 소비자가 1회만 처리) · 기록 실패는 게시를 막지 않는다 (_reuse_log 와 같은 원칙)."""
+    try:
+        import hashlib
+        data = Path(dst).read_bytes()
+        try:
+            st = json.loads(data.decode("utf-8")).get("status")
+        except Exception:  # noqa: BLE001
+            st = None
+        _reuse_log(repo, "gate-published", tree, event_id=tree[:12] + ":" + hashlib.sha256(data).hexdigest()[:12], status=st)
+    except OSError:
+        pass
 
 
 def _reuse_log(repo: Path, event: str, tree: str, **kw) -> None:

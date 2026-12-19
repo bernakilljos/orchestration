@@ -173,6 +173,11 @@ def _judge(row, outcomes, tier, now, ttl_days, min_repeat, env):
     envs = [o.get("env") for o in ok_out if isinstance(o.get("env"), dict)]
     if envs and any(envs[-1].get(k) not in (None, v) for k, v in env.items()):
         return False, f"환경 불일치(기록 {envs[-1]} ≠ 현재 {env})", detail
+    # 12-19 R375 d09a9756: 성공 기록에 환경이 없거나 키가 빠지면 위 비교를 건너뛰어 «현재 환경에서 유효» 로 보였다
+    #   (결과 기록기 mark-applied 가 env 를 남기지 않아 실제 운영에선 늘 이 경우). 판정 계약(후보 여부)은 그대로 두고
+    #   환경 확인 상태를 따로 밝힌다: verified = 마지막 성공 환경의 모든 키가 현재와 같음 · unknown = 기록 없음·키 누락.
+    detail["success_env"] = envs[-1] if envs else None
+    detail["env_status"] = "verified" if envs and all(envs[-1].get(k) == v for k, v in env.items()) else "unknown"
     lines = _commands(cmds)
     if not lines:
         return False, "정형 절차 아님(실행 명령 기록 없음)", detail
@@ -263,7 +268,8 @@ def cmd_distill(args):
                "valid_until": (datetime.fromisoformat(detail["last_success_ts"]) + timedelta(days=ttl)).isoformat(timespec="seconds")
                if detail.get("last_success_ts") else None,
                "conditions": {"min_repeat": rep, "ttl_days": ttl, "repeat_sessions": detail.get("repeat_sessions"),
-                              "steps": detail.get("steps")},
+                              "steps": detail.get("steps"), "env_status": detail.get("env_status"),
+                              "success_env": detail.get("success_env")},
                "procedure": detail.get("commands") if ok else None,
                "promotion": "none — 기존 mark/auto --confirm 승인 절차만 (자동 승격·배포 없음)"}
         if not dry:

@@ -102,8 +102,24 @@ def _changed_files(cwd: str) -> List[str]:
     return [l[3:].strip().strip('"').replace("\\", "/") for l in out.splitlines() if l.strip()]
 
 
+def _upper_stop() -> Dict[str, Any]:
+    """R375 7ef56c5b H3: 상위 멈춤 판정 — 사용량 멈춤선(usage_offload.usage_trust EXHAUSTED = 유효 키가 STOP_PCT 이상).
+    UNKNOWN·STALE·판정 실패는 멈추지 않고 그 사유를 기록만 한다(사용량을 지어내지 않음 · 메모리 admission 은 별도로 계속 강제)."""
+    try:
+        sys.path.insert(0, str(LIB))
+        import usage_offload as _uo
+        tr = _uo.usage_trust()
+        st = tr.get("state")
+        if st == "EXHAUSTED":
+            return {"stop": True, "state": st, "reason": f"사용량 멈춤선 {_uo.STOP_PCT}% 이상 · {tr.get('reason', '')}".strip(" ·")}
+        return {"stop": False, "state": st, "reason": tr.get("reason", "")}
+    except Exception as e:  # noqa: BLE001
+        return {"stop": False, "state": "UNKNOWN", "reason": f"상위 판정 실패({type(e).__name__}) — 멈추지 않음"}
+
+
 def run_dag(tasks: List[Dict[str, Any]], cwd: str, max_parallel: Optional[int] = None,
-            dispatch=None, goal_id: Optional[int] = None, max_dynamic: int = 3) -> Dict[str, Any]:
+            dispatch=None, goal_id: Optional[int] = None, max_dynamic: int = 3,
+            upper_check=None) -> Dict[str, Any]:
     """tasks: [{id, needs, skills, depends_on, prompt, allow_paths, may_spawn, spawn_allow_paths}]
     → 결과·선택·wave·지표. may_spawn 작업의 JSON 결과 {"followups":[...]} 는 새 작업으로 추가된다
     (편집 범위는 spawn_allow_paths 안으로 제한)."""
@@ -118,6 +134,7 @@ def run_dag(tasks: List[Dict[str, Any]], cwd: str, max_parallel: Optional[int] =
     if _dag_wait_env is not None:      # 환경 값이 잘못되면 정책값 유지
         mem_wait = _sbp._num(_dag_wait_env, mem_wait, 0, 3600, _bad, "ORCH_DAG_MEM_WAIT_SEC")
     mem_log: List[Dict[str, Any]] = []
+    upper_log: List[Dict[str, Any]] = []
     held: Dict[str, Any] = {}   # tid → 예약 id (프로세스 간 공통 장부 · 작업 끝·실패·예외에 해제)
 
     def admit_wave(want: int):
@@ -195,6 +212,14 @@ def run_dag(tasks: List[Dict[str, Any]], cwd: str, max_parallel: Optional[int] =
                 pending.pop(tid)
             break
         cand = _conflict_free(sorted(ready), by_id)
+        up = (upper_check or _upper_stop)()     # R375 7ef56c5b H3: 하위 실행이 상위 멈춤(사용량 멈춤선)을 우회하지 않게 wave 마다 확인
+        upper_log.append(up)
+        if up.get("stop"):
+            for tid in sorted(pending):
+                results[tid] = {"status": "skipped", "deferred": True,
+                                "reason": f"상위 멈춤({up.get('reason')}) — 새 wave 시작 X · 재실행 시 재개"}
+            pending.clear()
+            break
         n_start, grants = admit_wave(len(cand))
         if n_start <= 0:            # 메모리 blocked 지속 — 새 작업 시작 X · 실패 아님 (재실행으로 재개)
             for tid in sorted(pending):
@@ -272,6 +297,7 @@ def run_dag(tasks: List[Dict[str, Any]], cwd: str, max_parallel: Optional[int] =
         _record_run(goal_id, metrics)
     return {"layers": waves, "waves": waves, "results": results, "changed_files": changed,
             "memory_admission": mem_log[-20:],
+            "upper_control": upper_log[-20:],
             "unclaimed_changes": [p for p in changed if p not in claimed], "spawned": spawned,
             "metrics": metrics}
 

@@ -108,7 +108,7 @@ def _atomic_write(path: Path, data: bytes) -> None:
                 os.replace(tmp, path)
                 break
             except PermissionError:
-                if i == 39:
+                if i == 39 or path.is_dir():             # R375 ef8dbc6f: 대상 자리에 폴더 = 확정 실패 → 재시도 없이
                     raise
                 time.sleep(0.05)
     except BaseException:

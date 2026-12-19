@@ -166,6 +166,12 @@ def ensure_domain_schemas() -> list:
   """supervisor(goals·goal_tasks)·runner(executions)·self-heal(self_heal_events) 스키마 (IF NOT EXISTS · 데이터 무변경).
   2026-11-03 F8: 새 clone 에서는 이 표들이 첫 사용 전까지 없어 읽기 전용 경로(platform_api·ops_metrics·verifier)가 실패했다."""
   import supervisor, runner, self_healing
+  # 12-19 R375 aa60968e: 세 모듈은 DB 경로를 CLAUDE_PROJECT_DIR·파일 위치로 따로 정해 ORCHESTRATION_ROOT 를 무시했다 →
+  #   격리 대상(ORCHESTRATION_ROOT=임시 폴더)을 초기화해도 도메인 표는 kit 운영 상태 DB 에 만들어지고 대상 DB 에는 빠졌다.
+  #   이 스크립트가 초기화하는 DB(state_db 정본 경로) 하나에만 만들도록 맞춘다 (세 함수는 호출 때 모듈 변수 DB 를 읽는다).
+  db = get_db_path()
+  for mod in (supervisor, runner, self_healing):
+    mod.DB = db
   supervisor.ensure_schema()
   runner._ensure_schema()
   self_healing._ensure_heal_schema()
@@ -177,6 +183,10 @@ def main() -> int:
   try:
     # Check if already initialized
     if check_existing_db():
+      # 12-19 R375 aa60968e: schema_version 행만 보고 init_schema() 를 건너뛰어, 다른 모듈이 schema_version 만 먼저 만든 DB 는
+      #   tasks·workers 등 핵심 표 없이 «already initialized»·rc 0 이었다 (격리 재현). init_schema 는 IF NOT EXISTS 이고
+      #   핵심 표가 모두 있으면 바로 돌아오므로 기존 DB 에도 매번 부른다 (데이터 무변경).
+      init_schema()
       ensure_domain_schemas()
       print("[OK] Database already initialized with schema v1")
       return 0

@@ -684,3 +684,33 @@ def test_595db1d2_no_entry_creates_orca_enabled():
         assert not re.search(r'>\s*"[^"]*orca-enabled"', txt), rel                       # bat 리다이렉션
         assert not re.search(r"SaveStringToFile\([^;]*orca-enabled", txt), rel          # iss
         assert "orca-stopped" in txt, rel
+
+
+def _tables(db: Path) -> set:
+    import sqlite3
+    with sqlite3.connect(str(db)) as c:
+        return {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+
+
+def test_aa60968e_init_state_db_fills_partial_db_in_target_only(tmp_path):
+    """12-19 R375 aa60968e: schema_version 행만 있는 DB 를 «already initialized»·rc 0 으로 두던 것 ·
+    도메인 표(goals·executions·self_heal_events)를 ORCHESTRATION_ROOT 가 아닌 CLAUDE_PROJECT_DIR 쪽 DB 에 만들던 것.
+    둘 다 격리 폴더에서만 실행 (CLAUDE_PROJECT_DIR = 빈 감시 폴더 · 그곳에 DB 가 생기면 결함)."""
+    import sqlite3
+    target, watch = tmp_path / "target", tmp_path / "watch"
+    (target / ".claude" / "state").mkdir(parents=True)
+    watch.mkdir()
+    db = target / ".claude" / "state" / "orca.db"
+    with sqlite3.connect(str(db)) as c:
+        c.execute("CREATE TABLE schema_version(version INTEGER, applied_at INTEGER)")
+        c.execute("INSERT INTO schema_version VALUES(1, 0)")
+    env = {**os.environ, "ORCHESTRATION_ROOT": str(target), "CLAUDE_PROJECT_DIR": str(watch), "PYTHONUTF8": "1"}
+    r = subprocess.run([sys.executable, str(ROOT / ".claude" / "scripts" / "init-state-db.py")],
+                       env=env, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                       timeout=120, creationflags=NW)
+    assert r.returncode == 0, r.stderr
+    have = _tables(db)
+    missing = {"workers", "tasks", "metrics", "quota", "budget", "session",
+               "goals", "executions", "self_heal_events"} - have
+    assert not missing, f"대상 DB 에 빠진 표: {sorted(missing)}"
+    assert not list(watch.rglob("*.db")), "도메인 표가 대상이 아닌 CLAUDE_PROJECT_DIR 쪽 DB 에 만들어짐"

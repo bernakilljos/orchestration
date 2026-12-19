@@ -170,3 +170,35 @@ def test_check_invalidates_on_counterexample_and_expiry(iso):
         last[r["source_id"]] = r
     assert last[pid]["status"] == "invalidated" and "반례" in last[pid]["reason"]
     assert last[old]["status"] == "invalidated" and "만료" in last[old]["reason"]
+
+
+def test_d09a9756_env_status_marks_unknown_when_success_env_missing(iso):
+    """12-19 d09a9756 독립 판정 «env 누락 시 실제 환경 유효성 보증 없음» — 결과 기록에 환경이 없으면(종전 mark-applied 기록 전부)
+    후보 판정 계약은 그대로 두되 env_status=unknown · 같은 환경이 기록된 성공만 verified · 키 누락도 unknown."""
+    pe, proj, db, out = iso
+    cur = pe._env_now()
+    none = _add(db, proj, "환경 기록 없는 성공")
+    same = _add(db, proj, "같은 환경 성공", env=dict(cur))
+    partial = _add(db, proj, "키 빠진 환경 성공", env={"platform": cur["platform"]})
+    pe.cmd_distill([])
+    r = _by(_recs(out))
+    for pid in (none, same, partial):
+        assert r[pid]["status"] == "candidate", r[pid]
+    assert r[none]["conditions"]["env_status"] == "unknown" and r[none]["conditions"]["success_env"] is None
+    assert r[same]["conditions"]["env_status"] == "verified" and r[same]["conditions"]["success_env"] == cur
+    assert r[partial]["conditions"]["env_status"] == "unknown"
+
+
+def test_d09a9756_mark_applied_records_success_env(iso, monkeypatch):
+    """결과 기록기가 성공 환경을 남긴다 — 그래야 위 verified 가 실제 운영에서 생긴다."""
+    pe, proj, db, out = iso
+    pid = _add(db, proj, "기록기 시험", sessions=())
+    spec = importlib.util.spec_from_file_location("ma_t", ROOT / ".claude/scripts/mark-applied.py")
+    ma = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ma)
+    monkeypatch.setattr(ma, "DB", str(db))
+    outcomes = proj / ".claude" / "state" / "experience-outcomes.jsonl"
+    rc = ma.mark(pid, result="success", evidence="pytest 통과 " + SHA[:8], outcomes_path=str(outcomes))
+    assert rc == 0
+    rec = json.loads(outcomes.read_text(encoding="utf-8").splitlines()[-1])
+    assert rec["env"] == pe._env_now()

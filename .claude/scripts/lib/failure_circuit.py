@@ -258,7 +258,7 @@ class FailureCircuit:
                     os.replace(tmp, self.state_path)
                     return
                 except PermissionError:   # 다른 읽기 핸들(잠금 밖 읽기·백신 검사) — 잠시 뒤 재시도
-                    if time.monotonic() >= end:
+                    if self.state_path.is_dir() or time.monotonic() >= end:   # R375 ef8dbc6f: 폴더 자리 = 확정 실패 · 재시도 X
                         raise
                     time.sleep(0.01)
         except OSError:   # 상태 저장 실패가 본 작업을 막지 않게 · 호출 결과는 unrecorded (_locked 가 default 로 바꿈)
