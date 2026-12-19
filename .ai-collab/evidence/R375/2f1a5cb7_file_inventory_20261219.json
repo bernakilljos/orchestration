@@ -1,0 +1,186 @@
+{
+ "tracked": {
+  "n": 7633,
+  "total_mb": 267.8,
+  "p50_kb": 23.6,
+  "p95_kb": 78.3,
+  "max_mb": 8.62,
+  "le4k": 1463,
+  "le64k": 5639,
+  "le1m": 518,
+  "gt1m": 13
+ },
+ "untracked": {
+  "n": 62,
+  "total_mb": 1.8,
+  "p50_kb": 1.6,
+  "p95_kb": 56.9,
+  "max_mb": 1.22,
+  "le4k": 43,
+  "le64k": 17,
+  "le1m": 1,
+  "gt1m": 1
+ },
+ "ignored": {
+  "n": 16579,
+  "total_mb": 2045.3,
+  "p50_kb": 1.1,
+  "p95_kb": 39.0,
+  "max_mb": 211.19,
+  "le4k": 13364,
+  "le64k": 2575,
+  "le1m": 441,
+  "gt1m": 199
+ },
+ "ignored_top": {
+  ".claude/state": {
+   "n": 9734,
+   "total_mb": 1170.8,
+   "p50_kb": 1.0,
+   "p95_kb": 3.3,
+   "max_mb": 102.56,
+   "le4k": 9293,
+   "le64k": 275,
+   "le1m": 94,
+   "gt1m": 72
+  },
+  ".codex": {
+   "n": 5257,
+   "total_mb": 52.4,
+   "p50_kb": 1.5,
+   "p95_kb": 28.0,
+   "max_mb": 3.0,
+   "le4k": 3736,
+   "le64k": 1406,
+   "le1m": 111,
+   "gt1m": 4
+  },
+  ".claude/scripts": {
+   "n": 785,
+   "total_mb": 27.0,
+   "p50_kb": 14.6,
+   "p95_kb": 129.8,
+   "max_mb": 0.62,
+   "le4k": 103,
+   "le64k": 579,
+   "le1m": 103,
+   "gt1m": 0
+  },
+  "outputs": {
+   "n": 405,
+   "total_mb": 409.7,
+   "p50_kb": 68.9,
+   "p95_kb": 1641.1,
+   "max_mb": 48.55,
+   "le4k": 14,
+   "le64k": 188,
+   "le1m": 96,
+   "gt1m": 107
+  },
+  ".claude/logs": {
+   "n": 200,
+   "total_mb": 95.8,
+   "p50_kb": 1.3,
+   "p95_kb": 1488.5,
+   "max_mb": 27.45,
+   "le4k": 135,
+   "le64k": 25,
+   "le1m": 29,
+   "gt1m": 11
+  },
+  ".claude/hooks": {
+   "n": 82,
+   "total_mb": 0.8,
+   "p50_kb": 4.2,
+   "p95_kb": 48.1,
+   "max_mb": 0.11,
+   "le4k": 40,
+   "le64k": 40,
+   "le1m": 2,
+   "gt1m": 0
+  },
+  ".ai-collab": {
+   "n": 40,
+   "total_mb": 0.7,
+   "p50_kb": 12.9,
+   "p95_kb": 67.2,
+   "max_mb": 0.07,
+   "le4k": 2,
+   "le64k": 35,
+   "le1m": 3,
+   "gt1m": 0
+  },
+  ".claude/skills": {
+   "n": 20,
+   "total_mb": 3.3,
+   "p50_kb": 17.9,
+   "p95_kb": 1598.7,
+   "max_mb": 1.56,
+   "le4k": 5,
+   "le64k": 13,
+   "le1m": 0,
+   "gt1m": 2
+  },
+  ".claude/context-cache": {
+   "n": 11,
+   "total_mb": 0.0,
+   "p50_kb": 3.9,
+   "p95_kb": 14.3,
+   "max_mb": 0.01,
+   "le4k": 10,
+   "le64k": 1,
+   "le1m": 0,
+   "gt1m": 0
+  },
+  "docs": {
+   "n": 10,
+   "total_mb": 0.2,
+   "p50_kb": 18.2,
+   "p95_kb": 65.8,
+   "max_mb": 0.06,
+   "le4k": 3,
+   "le64k": 6,
+   "le1m": 1,
+   "gt1m": 0
+  },
+  ".ruff_cache": {
+   "n": 9,
+   "total_mb": 0.0,
+   "p50_kb": 0.2,
+   "p95_kb": 1.2,
+   "max_mb": 0.0,
+   "le4k": 9,
+   "le64k": 0,
+   "le1m": 0,
+   "gt1m": 0
+  },
+  ".pytest_cache": {
+   "n": 4,
+   "total_mb": 0.0,
+   "p50_kb": 0.2,
+   "p95_kb": 0.3,
+   "max_mb": 0.0,
+   "le4k": 4,
+   "le64k": 0,
+   "le1m": 0,
+   "gt1m": 0
+  }
+ },
+ ".git": {
+  "n": 7237,
+  "total_mb": 5009.2,
+  "p50_kb": 1.7,
+  "p95_kb": 343.6,
+  "max_mb": 128.0,
+  "le4k": 4895,
+  "le64k": 1366,
+  "le1m": 931,
+  "gt1m": 45
+ },
+ "worktrees": 25,
+ "changed_7d": {
+  "file_touches": 2043,
+  "distinct": 817,
+  "rate_vs_tracked": 0.107
+ }
+}
