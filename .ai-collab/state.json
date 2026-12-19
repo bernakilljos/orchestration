@@ -274,15 +274,15 @@
       "items_sig": "94f8ac673544"
     },
     "R375": {
-      "head_commit": "b8be73a08f150d6c806c4f538673bc9bfbde1d2f",
-      "base_commit": "0da9aa8e8d89b4f3c6c82da9fe3d5021a38ffa02",
-      "range_tip": "b8be73a08f150d6c806c4f538673bc9bfbde1d2f",
+      "head_commit": "f39bf50a147929c331567636e75f6d837366ddd7",
+      "base_commit": "b8be73a08f150d6c806c4f538673bc9bfbde1d2f",
+      "range_tip": "f39bf50a147929c331567636e75f6d837366ddd7",
       "status": "PARTIAL",
       "report": "reports/R375.md",
-      "reported_at": "2026-12-19T06:47:14+00:00",
+      "reported_at": "2026-12-19T06:54:02+00:00",
       "reviewed": false,
       "items_sig": "22c65a376014",
-      "report_blob": "8a72bbd2f46576d538a53d644789394e718ec456",
+      "report_blob": "3c2c3aa26b6f7ac0563c8f4348f29b757e8871a0",
       "report_eps": [
         {
           "path": ".ai-collab/reviews/R375.md",
@@ -700,7 +700,7 @@
       "status": "PARTIAL"
     }
   },
-  "last_head": "b8be73a08f150d6c806c4f538673bc9bfbde1d2f",
+  "last_head": "f39bf50a147929c331567636e75f6d837366ddd7",
   "seen": {
     ".ai-collab/requests/R329.md": "02f50b98f2798e1038348bd6b6b8696a3c7c6f90",
     ".ai-collab/requests/R332.md": "37119dbcac04fc796584685ce8f8186ad5144911",
@@ -757,7 +757,7 @@
     "R351": "f8000065585ac4d6f6d5e2e8af0c3fa7e5ea5c83",
     "R353": "c839445a89b6943ee02158de3075848c1f6dd940",
     "R354": "be25922efa600c839e07676bd6e40396773dcd7b",
-    "R375": "b8be73a08f150d6c806c4f538673bc9bfbde1d2f",
+    "R375": "f39bf50a147929c331567636e75f6d837366ddd7",
     "R369": "70c34eca48e5d80384a2434605540655da75f506",
     "R371": "70c34eca48e5d80384a2434605540655da75f506",
     "R366": "fadbd05b5186cc5274de92c867b7f61eae546623",
