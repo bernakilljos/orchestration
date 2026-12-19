@@ -282,7 +282,7 @@
       "reported_at": "2026-12-19T04:21:30+00:00",
       "reviewed": false,
       "items_sig": "22c65a376014",
-      "report_blob": "f0d74f74a4ed3d981b0850854e12bb15247c1ad2",
+      "report_blob": "db003dfd2e03b06682129b1c05a43819be39b86f",
       "report_eps": [
         {
           "path": ".ai-collab/reviews/R375.md",
@@ -290,7 +290,8 @@
           "session": "5214cfe488e0",
           "attempt": 0
         }
-      ]
+      ],
+      "report_body_updated_at": "2026-12-19T04:23:55+00:00"
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
