@@ -69,17 +69,24 @@ def _run19(tmp: Path, existing: bool, bat_rc: int):
     stub.write_bytes(STUB.replace("\n", "\r\n").encode())
     battery.write_bytes(f'@echo off\r\necho BATTERY %*>> "%FAKE_LOG%"\r\nexit /b {bat_rc}\r\n'.encode())
     hidden.write_bytes(b'@echo off\r\necho HIDDEN>> "%FAKE_LOG%"\r\nexit /b 0\r\n')
-    if existing:
+    if existing == "substring":                                  # 다른 명령의 인수에 경로가 섞인 작업
+        task.write_text(f'Task To Run: cmd.exe /c echo "{wrapper}"\n', encoding="utf-8")
+    elif existing:
         task.write_text(f'Task To Run: wscript.exe //B "{wrapper}"\n', encoding="utf-8")
     s = M19.read_bytes().decode("utf-8").replace("\r\n", "\n")
     s = re.sub(r"(?im)^(\s*)schtasks(?= )", lambda m: f'{m[1]}call "{stub}"', s)
     s = re.sub(r'(?im)^(\s*)call "%~dp0_task-allow-battery.*$', lambda m: f'{m[1]}call "{battery}" "%TASK%"', s)
+    verify = tmp / "verify.py"                                   # TASK_HAS_WRAPPER(-Expect) 대역 = 정확 일치 (12-19 Action 정확 대조)
+    verify.write_text("import os,sys\nw=os.environ['FAKE_WRAPPER']\n"
+                      "l=open(os.environ['FAKE_TASK'],encoding='utf-8',errors='replace').read().splitlines()[0].strip() if os.path.exists(os.environ['FAKE_TASK']) else ''\n"
+                      "sys.exit(0 if l in ('Task To Run: '+w,'Task To Run: wscript.exe //B \"'+w+'\"') else 6)\n", encoding="utf-8")
+    s = re.sub(r"(?im)^(\s*)powershell\b.*_task-run-hidden.*-Expect.*$", lambda m: f'{m[1]}"{sys.executable}" "{verify}" >nul 2>&1', s)
     s = re.sub(r"(?im)^(\s*)powershell\b.*_task-run-hidden.*$", lambda m: f'{m[1]}call "{hidden}"', s)
     code = "\n".join(ln for ln in s.splitlines() if not ln.strip().lower().startswith("rem"))
     assert not re.search(r"(?i)(?<![\w-])(schtasks|powershell)(\.exe)?\s+[/-]", code), code   # 실제 등록기 0
     bat = kit / "setup" / "modules" / M19.name
     bat.write_bytes(s.replace("\n", "\r\n").encode("utf-8"))
-    env = {**os.environ, "USERPROFILE": str(home), "FAKE_LOG": str(log), "FAKE_TASK": str(task)}
+    env = {**os.environ, "USERPROFILE": str(home), "FAKE_LOG": str(log), "FAKE_TASK": str(task), "FAKE_WRAPPER": str(wrapper)}
     rc, out = _cmd(bat, env=env)
     calls = log.read_text(encoding="utf-8", errors="replace").splitlines() if log.exists() else []
     return rc, out, calls
@@ -98,3 +105,49 @@ def test_module19_existing_task_still_gets_battery_settings(tmp_path):
     """종전: 이미 지금 wrapper 를 가리키는 작업은 배터리 설정을 건너뜀 (옛 기본값이 남아도 확인 안 함)."""
     rc, out, calls = _run19(tmp_path, existing=True, bat_rc=0)
     assert rc == 0 and any(c.startswith("BATTERY") for c in calls) and not any(c.startswith("/create") for c in calls), (out, calls)
+
+
+# ── 12-19 부분 판정 보완: TASK_HAS_WRAPPER 부분 문자열 → Action 정확 대조 (_task-run-hidden.ps1 -Expect) ──
+RUN_HIDDEN = MOD / "_task-run-hidden.ps1"
+_W = r"C:\kit\.claude\scripts\orca-10min-loop.bat"
+_V = r"C:\kit\.claude\scripts\run-hidden.vbs"
+_WRAP = '//B //NoLogo "%s" "%s"'
+_CASES = {   # 이름: (Actions, Triggers, 기대 rc)
+    "plain": ([{"Execute": _W, "Arguments": ""}], ["PT10M"], 0),
+    "wrapped": ([{"Execute": "wscript.exe", "Arguments": _WRAP % (_V, _W)}], ["PT10M"], 0),
+    "quoted_case": ([{"Execute": '"' + _W.upper() + '"', "Arguments": ""}], ["PT10M"], 0),
+    "old_vbs": ([{"Execute": "wscript.exe", "Arguments": _WRAP % (r"C:\old\run-hidden.vbs", _W)}], ["PT10M"], 6),
+    "substring_in_args": ([{"Execute": "cmd.exe", "Arguments": "/c echo " + _W}], ["PT10M"], 6),
+    "bak_path": ([{"Execute": _W + ".bak", "Arguments": ""}], ["PT10M"], 6),
+    "two_actions": ([{"Execute": _W, "Arguments": ""}, {"Execute": "other.exe", "Arguments": ""}], ["PT10M"], 6),
+    "extra_args": ([{"Execute": _W, "Arguments": "--x"}], ["PT10M"], 6),
+    "wrapped_extra": ([{"Execute": "wscript.exe", "Arguments": _WRAP % (_V, _W) + " --x"}], ["PT10M"], 6),
+    "wrong_interval": ([{"Execute": _W, "Arguments": ""}], ["PT1H"], 6),
+}
+
+
+@windows
+@pytest.mark.parametrize("name", sorted(_CASES))
+def test_run_hidden_expect_exact_action_match(tmp_path, name):
+    import json
+    acts, trigs, want = _CASES[name]
+    snap = tmp_path / "snap.json"
+    snap.write_text(json.dumps({"Actions": acts, "Triggers": [{"Interval": t} for t in trigs]}), encoding="utf-8")
+    r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(RUN_HIDDEN), "-TaskName", "X",
+                        "-Vbs", _V, "-Expect", _W, "-ExpectInterval", "PT10M", "-Snapshot", str(snap)],
+                       capture_output=True, text=True, timeout=60)
+    assert r.returncode == want, (name, r.returncode, r.stdout, r.stderr)
+
+
+def test_run_hidden_rewraps_old_launcher_text():
+    """기존 wscript 작업을 무조건 두던 것 → 우리 launcher 패턴인데 vbs 경로가 다르면 지금 vbs 로 다시 감쌈 (정적 확인 · 실제 스케줄러 변경 X)."""
+    s = RUN_HIDDEN.read_text(encoding="utf-8-sig")
+    body = s.split("foreach ($a in @($t.Actions))")[1]
+    assert "if ($isWscript) {" in body and "-ne (Get-NormPath $Vbs)" in body and "$a.Arguments = $new" in body
+
+
+@windows
+def test_module19_substring_only_task_is_reregistered(tmp_path):
+    """종전: 작업 정보 어딘가에 wrapper 경로가 들어 있기만 하면(다른 명령의 인수라도) 현재 작업으로 보고 그대로 둠."""
+    rc, out, calls = _run19(tmp_path, existing="substring", bat_rc=0)
+    assert rc == 0 and any(c.startswith("/create") for c in calls), (out, calls)

@@ -214,6 +214,29 @@ if /i "%~1"=="/create" (
 exit /b 1
 """
 POST_STUB = "@echo off\r\necho POST %*>> \"%FAKE_LOG%\"\r\nexit /b %FAKE_POST_RC%\r\n"
+# 12-19 R375 65272410: 19번 TASK_HAS_WRAPPER = _task-run-hidden.ps1 -Expect (Action 정확 일치) → 대역도 정확 일치로 판정
+#   (대역 작업 파일의 첫 줄이 wrapper 그 자체 또는 wscript 가 감싼 wrapper 일 때만 0 · 부분 문자열 X)
+VERIFY_PY = r"""import os, sys
+w = os.environ["FAKE_WRAPPER"]
+try:
+    b = open(os.environ["FAKE_TASK"], "rb").read()
+except OSError:
+    sys.exit(3)
+for enc in ("utf-8", "mbcs"):
+    try:
+        line = b.decode(enc).splitlines()[0].strip()
+        break
+    except (UnicodeDecodeError, LookupError, IndexError):
+        line = ""
+sys.exit(0 if line in ("Task To Run: " + w, 'Task To Run: wscript.exe //B "' + w + '"') else 6)
+"""
+
+
+def _verify_stub(tmp: Path) -> Path:
+    py, bat = tmp / "fake-verify.py", tmp / "fake-verify.bat"
+    py.write_text(VERIFY_PY, encoding="utf-8")
+    bat.write_bytes(f'@"{sys.executable}" "{py}"\r\n@exit /b %errorlevel%\r\n'.encode())
+    return bat
 
 
 def _run19(tmp: Path, existing=None, kill=False, wrapper=True, vbs=True, **flags):
@@ -237,12 +260,14 @@ def _run19(tmp: Path, existing=None, kill=False, wrapper=True, vbs=True, **flags
         task.write_text("Task To Run: C:\\old\\place\\orca-10min-loop.bat\n")
     s = M19.read_bytes().decode("utf-8").replace("\r\n", "\n")
     s = re.sub(r"(?im)^(\s*)schtasks(?= )", lambda m: f'{m[1]}call "{stub}"', s)
+    verify = _verify_stub(tmp)
+    s = re.sub(r"(?im)^(\s*)powershell\b.*_task-run-hidden.*-Expect.*$", lambda m: f'{m[1]}call "{verify}" >nul 2>&1', s)
     s = re.sub(r'(?im)^(\s*)(?:call "%~dp0_task-allow-battery|powershell\b.*_task-run-hidden).*$', lambda m: f'{m[1]}call "{post}"', s)
     code = "\n".join(ln for ln in s.splitlines() if not ln.strip().lower().startswith("rem"))
     assert not re.search(r"(?i)(?<![\w-])(schtasks|powershell)(\.exe)?\s+[/-]", code), code   # 실제 등록기가 한 곳이라도 남으면 실행하지 않는다
     bat = kit / "setup" / "modules" / M19.name
     bat.write_bytes(s.replace("\n", "\r\n").encode("utf-8"))
-    env = _env(home, FAKE_LOG=str(log), FAKE_TASK=str(task), FAKE_POST_RC=str(flags.get("post_rc", 0)),
+    env = _env(home, FAKE_LOG=str(log), FAKE_TASK=str(task), FAKE_WRAPPER=str(wrapper_path), FAKE_POST_RC=str(flags.get("post_rc", 0)),
                FAKE_CREATE_FAIL="1" if flags.get("create_fail") else "0", FAKE_CREATE_NOOP="1" if flags.get("create_noop") else "0")
     rc, out = _cmd(bat, env=env)
     calls = log.read_text(encoding="utf-8", errors="replace").splitlines() if log.exists() else []
