@@ -9,6 +9,8 @@
   ],
   "min_free_gb": 10,
   "gate_cpu_target_pct": 80,
+  "gate_cpu_samples": 3,
+  "_gate_cpu_samples_note": "12-19 c5b529f1: 게이트 일꾼 수의 CPU 부하 = 0.5초 표본 이 횟수의 중앙값 (1 = 종전 · 같은 부하에서 일꾼 2~4 진동 실측 · 정본 independent_verifier._gate_cpu_budget)",
   "gate_timing_learn_max_per_run": 10,
   "gate_timing_learn_window_runs": 30,
   "_gate_timing_learn_window_note": "R824 12-14 독립 판정 보완: 학습 근거는 최근 이 회차 수 안의 게이트만 (오래된 근거 만료 → 병렬 단계로 돌아가 재관측 · 재발하면 재학습) · 근거 뒤 시험 파일이 바뀌면 학습 해제",

@@ -2463,7 +2463,15 @@ def _gate_cpu_budget() -> tuple:
             avail = min(aff_n, len(_ps.Process().cpu_affinity()) or aff_n)
         except (AttributeError, OSError, _ps.Error):
             avail = aff_n
-        load = float(_ps.cpu_percent(interval=0.5))
+        # 12-19 c5b529f1 실측: 0.5초 표본 1번이면 같은 부하(바쁜 프로세스 4)에서 일꾼 2·3·4·3 으로 진동 → 정책 gate_cpu_samples 번 재서 중앙값
+        #   (정책 없음·오류 = 1번 = 종전 · 표본 하나라도 측정 실패면 아래 except 로 fallback · 시험이 넣는 가짜 측정값도 같은 경로)
+        try:
+            k = int(pol.get("gate_cpu_samples", 1))
+            k = k if 1 <= k <= 9 else 1
+        except (TypeError, ValueError, OverflowError):
+            k = 1
+        samples = sorted(float(_ps.cpu_percent(interval=0.5)) for _ in range(k))
+        load = samples[len(samples) // 2]
     except Exception as e:  # noqa: BLE001
         return _fallback(f"CPU 부하 측정 불가({type(e).__name__})")
     if not math.isfinite(load) or not (0.0 <= load <= 100.0):
