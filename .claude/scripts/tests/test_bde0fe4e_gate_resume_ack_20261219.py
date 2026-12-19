@@ -94,3 +94,31 @@ def test_broken_log_lines_skipped(rl, tmp_path):
     _publish(tmp_path, "good:event")
     out = _stop(rl, [])
     assert "good:event" in out and "x (" not in out
+
+
+# ── 12-19 검토 831f8ee8 반례: since−60 + 대상 미대조 → 대기 전 다른 트리 게시를 완료로 안내·ACK ──
+def test_unrelated_earlier_other_tree_publish_is_not_completion(rl, tmp_path, monkeypatch):
+    monkeypatch.setattr(rl, "_staged_tree", lambda: "aaaaaaaaaaaa")
+    seen = {}
+    rl._gate_resume_notice(SID, seen, True, now=1000)                 # t=1000 대기 시작 (대기 트리 aaaa…)
+    _publish(tmp_path, "bbbbbbbbbbbb:x", at=970, tree="bbbbbbbbbbbb")  # t=970 다른 트리 pass
+    out = rl._gate_resume_notice(SID, seen, False, now=1100)          # t=1100 이 세션 게이트는 게시 없이 끝남
+    assert "게이트 완료 이벤트" not in out and "게시 없음" in out, out
+    assert "bbbbbbbbbbbb:x" not in (seen.get("gate_acked") or [])
+
+
+def test_same_tree_publish_within_tolerance_is_completion(rl, tmp_path, monkeypatch):
+    monkeypatch.setattr(rl, "_staged_tree", lambda: "aaaaaaaaaaaa")
+    seen = {}
+    rl._gate_resume_notice(SID, seen, True, now=1000)
+    _publish(tmp_path, "aaaaaaaaaaaa:y", at=980, tree="aaaaaaaaaaaa")  # 대기 감지가 게시보다 늦은 경우 (60초 여유 안)
+    assert "aaaaaaaaaaaa:y" in rl._gate_resume_notice(SID, seen, False, now=1100)
+
+
+def test_unknown_wait_tree_uses_strict_since(rl, tmp_path, monkeypatch):
+    monkeypatch.setattr(rl, "_staged_tree", lambda: "")
+    seen = {}
+    rl._gate_resume_notice(SID, seen, True, now=1000)
+    _publish(tmp_path, "cccccccccccc:z", at=970, tree="cccccccccccc")
+    out = rl._gate_resume_notice(SID, seen, False, now=1100)
+    assert "게이트 완료 이벤트" not in out and "게시 없음" in out, out

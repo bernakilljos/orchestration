@@ -77,8 +77,10 @@ if not "!HID_RC!"=="0" (
   exit /b 1
 )
 
-REM --- 등록 뒤 실제 상태 확인 ---
+REM --- 등록 뒤 실제 상태 확인 (숨김 후처리 뒤라 wscript 로 감싼 형태만 통과 · 12-19 검토 c2dcf188) ---
+set "EXPECT_HIDDEN=-ExpectHidden"
 call :TASK_HAS_WRAPPER
+set "EXPECT_HIDDEN="
 if not "!HAS_WRAPPER!"=="1" (
   echo [ERROR] %TASK% is not registered with the current wrapper after setup
   exit /b 1
@@ -92,6 +94,6 @@ REM     2026-12-19 R375 65272410: 종전 LIST 전체 부분 문자열 검색은 
 REM     _task-run-hidden.ps1 -Expect = 읽기 전용 · Action 1개 · 실행 파일(또는 wscript 가 감싼 지금 vbs+wrapper) 정확 일치 · 10분 반복 트리거.
 :TASK_HAS_WRAPPER
 set "HAS_WRAPPER=0"
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0_task-run-hidden.ps1" -TaskName "%TASK%" -Vbs "!VBS_PATH!" -Expect "!WRAPPER_PATH!" -ExpectInterval PT10M >nul 2>&1
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0_task-run-hidden.ps1" -TaskName "%TASK%" -Vbs "!VBS_PATH!" -Expect "!WRAPPER_PATH!" -ExpectInterval PT10M !EXPECT_HIDDEN! >nul 2>&1
 if not errorlevel 1 set "HAS_WRAPPER=1"
 exit /b 0

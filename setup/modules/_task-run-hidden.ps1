@@ -15,7 +15,11 @@
 #     action is either <wrapper> with no arguments, or wscript.exe //B //NoLogo "<Vbs>" "<wrapper>"
 #     with nothing after it (exact path match, case-insensitive · not a substring search), and,
 #     with -ExpectInterval, a trigger repeats at that interval. -Snapshot <json> reads
-#     {"Actions":[{"Execute","Arguments"}],"Triggers":[{"Interval"}]} instead of the scheduler (tests).
+#     {"Actions":[{"Execute","Arguments"}],"Triggers":[{"Interval","Enabled"}]} instead of the scheduler (tests).
+#     12-19 follow-up (review c2dcf188): -ExpectInterval = exactly ONE enabled trigger and it repeats at that interval
+#     (a disabled PT10M or an extra enabled trigger = mismatch) · wscript host must be bare wscript.exe or the one in
+#     %SystemRoot%\System32 / SysWOW64 (same file name elsewhere = mismatch) · -ExpectHidden = only the wrapped form passes
+#     (after the hidden post step a direct wrapper action means the console window may show).
 # Exit: 0 changed or nothing to do (or -Expect matched) · 3 task not found · 4 vbs missing
 #       5 update failed · 6 -Expect mismatch
 # ASCII only on purpose (PowerShell 5.1 reads BOM-less .ps1 in the ANSI code page).
@@ -25,7 +29,8 @@ param(
   [switch]$Revert,
   [string]$Expect = "",
   [string]$ExpectInterval = "",
-  [string]$Snapshot = ""
+  [string]$Snapshot = "",
+  [switch]$ExpectHidden
 )
 $ErrorActionPreference = "Stop"
 
@@ -39,10 +44,12 @@ $wrapRx = '^//B //NoLogo "(?<vbs>[^"]*run-hidden\.vbs)" "(?<exe>[^"]+)"(?: (?<re
 if ($Expect) {
   if ($Snapshot) {
     try { $snap = Get-Content -LiteralPath $Snapshot -Raw -Encoding UTF8 | ConvertFrom-Json } catch { Write-Host "  [run-hidden] snapshot unreadable"; exit 3 }
-    $acts = @($snap.Actions); $trigs = @($snap.Triggers | ForEach-Object { [string]$_.Interval })
+    $acts = @($snap.Actions)
+    $trigs = @($snap.Triggers | ForEach-Object { [pscustomobject]@{ Interval = [string]$_.Interval; Enabled = ($_.Enabled -ne $false) } })
   } else {
     try { $tq = Get-ScheduledTask -TaskName $TaskName -ErrorAction Stop } catch { Write-Host "  [run-hidden] task not found: $TaskName"; exit 3 }
-    $acts = @($tq.Actions); $trigs = @($tq.Triggers | ForEach-Object { [string]$_.Repetition.Interval })
+    $acts = @($tq.Actions)
+    $trigs = @($tq.Triggers | ForEach-Object { [pscustomobject]@{ Interval = [string]$_.Repetition.Interval; Enabled = [bool]$_.Enabled } })
   }
   if ($acts.Count -ne 1) { Write-Host "  [run-hidden] $TaskName has $($acts.Count) actions (expected 1)"; exit 6 }
   $want = Get-NormPath $Expect
@@ -50,10 +57,17 @@ if ($Expect) {
   $ar = ([string]$acts[0].Arguments).Trim()
   $ok = $false
   if ((Split-Path $ex -Leaf) -ieq "wscript.exe") {
-    if ($ar -match $wrapRx -and -not $Matches['rest'] -and (Get-NormPath $Matches['exe']) -eq $want -and (-not $Vbs -or (Get-NormPath $Matches['vbs']) -eq (Get-NormPath $Vbs))) { $ok = $true }
-  } elseif ((Get-NormPath $ex) -eq $want -and -not $ar) { $ok = $true }
+    $hosts = @((Get-NormPath (Join-Path $env:SystemRoot "System32\wscript.exe")), (Get-NormPath (Join-Path $env:SystemRoot "SysWOW64\wscript.exe")))
+    $hostOk = ($ex -ieq "wscript.exe") -or ($hosts -contains (Get-NormPath $ex))
+    if ($hostOk -and $ar -match $wrapRx -and -not $Matches['rest'] -and (Get-NormPath $Matches['exe']) -eq $want -and (-not $Vbs -or (Get-NormPath $Matches['vbs']) -eq (Get-NormPath $Vbs))) { $ok = $true }
+  } elseif ((Get-NormPath $ex) -eq $want -and -not $ar -and -not $ExpectHidden) { $ok = $true }
   if (-not $ok) { Write-Host "  [run-hidden] $TaskName action does not match ${Expect}: $ex $ar"; exit 6 }
-  if ($ExpectInterval -and -not ($trigs -contains $ExpectInterval)) { Write-Host "  [run-hidden] $TaskName has no $ExpectInterval trigger ($($trigs -join ','))"; exit 6 }
+  if ($ExpectInterval) {
+    $on = @($trigs | Where-Object { $_.Enabled })
+    if ($on.Count -ne 1 -or $on[0].Interval -ne $ExpectInterval) {
+      Write-Host "  [run-hidden] $TaskName needs exactly one enabled $ExpectInterval trigger (enabled: $(@($on | ForEach-Object { $_.Interval }) -join ','))"; exit 6
+    }
+  }
   exit 0
 }
 

@@ -30,7 +30,20 @@ if errorlevel 8 (
   echo [FAIL] .claude copy failed ^(robocopy rc ^>= 8^) - 01-core, see %TEMP%\install-claude.log
   exit /b 1
 )
-if exist "%SCRIPT_DIR%CLAUDE.md" copy /Y "%SCRIPT_DIR%CLAUDE.md" "%TARGET%\CLAUDE.md" >nul
+rem >>> claude-md
+rem 2026-12-19 R375 01f4a79d: CLAUDE.md 는 대상에 없을 때만 복사 · 있으면 대상 고유본 보존 (install.bat·install.sh 와 같은 규칙)
+if exist "%SCRIPT_DIR%CLAUDE.md" (
+  if exist "%TARGET%\CLAUDE.md" (
+    echo       [KEEP] CLAUDE.md ^(target-custom preserved^)
+  ) else (
+    copy /Y "%SCRIPT_DIR%CLAUDE.md" "%TARGET%\CLAUDE.md" >nul
+    if errorlevel 1 (
+      echo [FAIL] CLAUDE.md copy failed - 01-core
+      exit /b 1
+    )
+  )
+)
+rem <<< claude-md
 
 rem --- Plugin manifest (.claude-plugin/) ---
 if exist "%SCRIPT_DIR%.claude-plugin" (
@@ -40,30 +53,28 @@ if exist "%SCRIPT_DIR%.claude-plugin" (
 )
 
 rem --- Local plugins (exec_*, design_*, mcp_*, review_*, exec_session_guard 등) ---
-rem 강화: /R:3 /W:5 (locked file 재시도) + log + 사후 검증 + 누락 시 재시도
+rem 강화: /R:3 /W:5 (locked file 재시도) + log + 사후 검증 + 다르면 재시도 · 재시도 뒤에도 다르면 실패 (rc 1)
+rem 2026-12-19 R375 1a4f9ad8: 종전 파일 개수 비교 → 같은 개수·다른 내용을 못 잡고 재시도 뒤 부족도 WARN 만 (rc 0)
+rem   → robocopy /L(목록만 · 복사 X) 로 원본과 대상의 크기·수정 시각이 다른 파일·누락 파일을 직접 대조 (:PLUGINS_DIFF)
+rem >>> plugins-copy
 if exist "%SCRIPT_DIR%plugins" (
   if not exist "%TARGET%\plugins" mkdir "%TARGET%\plugins"
   set "ROBOCOPY_LOG=%TEMP%\install-plugins.log"
   robocopy "%SCRIPT_DIR%plugins" "%TARGET%\plugins" /E /R:3 /W:5 /NFL /NDL /NJH /NJS /NP /LOG:"!ROBOCOPY_LOG!" >nul 2>&1
-
-  rem --- 사후 검증: orch 와 target 파일 갯수 비교 ---
-  set "SRC_COUNT=0"
-  set "DST_COUNT=0"
-  for /f %%C in ('dir "%SCRIPT_DIR%plugins" /S /B /A:-D 2^>nul ^| find /C /V ""') do set "SRC_COUNT=%%C"
-  for /f %%C in ('dir "%TARGET%\plugins" /S /B /A:-D 2^>nul ^| find /C /V ""') do set "DST_COUNT=%%C"
-
-  if !DST_COUNT! LSS !SRC_COUNT! (
-    echo       [WARN] plugins/ 일부 누락 ^(src=!SRC_COUNT! dst=!DST_COUNT!^) - 재시도
+  call :PLUGINS_DIFF
+  if not "!PLUGINS_DIFF!"=="0" (
+    echo       [WARN] plugins/ 원본과 다른 파일 있음 ^(robocopy /L rc !PD_RC!^) - 재시도
     robocopy "%SCRIPT_DIR%plugins" "%TARGET%\plugins" /E /R:5 /W:10 /NFL /NDL /NJH /NJS /NP /LOG+:"!ROBOCOPY_LOG!" >nul 2>&1
-    for /f %%C in ('dir "%TARGET%\plugins" /S /B /A:-D 2^>nul ^| find /C /V ""') do set "DST_COUNT=%%C"
-    if !DST_COUNT! LSS !SRC_COUNT! (
-      echo       [WARN] 재시도 후에도 부족 ^(src=!SRC_COUNT! dst=!DST_COUNT!^) - 로그: !ROBOCOPY_LOG!
-    ) else (
-      echo       plugins/ copied ^(재시도 OK, src=!SRC_COUNT! dst=!DST_COUNT!^)
+    call :PLUGINS_DIFF
+    if not "!PLUGINS_DIFF!"=="0" (
+      echo [FAIL] plugins/ copy still differs from source after retry ^(robocopy /L rc !PD_RC!^) - 01-core, see !ROBOCOPY_LOG!
+      exit /b 1
     )
+    echo       plugins/ copied ^(재시도 OK · 원본과 일치^)
   ) else (
-    echo       plugins/ copied ^(src=!SRC_COUNT! dst=!DST_COUNT!^)
+    echo       plugins/ copied ^(원본과 일치^)
   )
+rem <<< plugins-copy
 
   rem --- Fanout: plugins/*/commands|skills|agents|hooks → .claude/{commands,skills,agents,hooks} ---
   rem Claude Code는 .claude/ 하위만 읽으므로 plugin 자산을 중복 복사 (plugins/ 는 마스터 보관)
@@ -219,3 +230,14 @@ echo       Done
 echo [Module 01] Core files installed OK
 endlocal
 exit /b 0
+
+rem >>> plugins-diff
+rem --- 원본 plugins 와 대상의 차이 (PLUGINS_DIFF=0 일치) · robocopy /L 은 복사하지 않고 «복사할 파일» 만 센다
+rem     rc 비트: 1 = 복사할(다른·누락) 파일 · 4 = 파일/폴더 종류 불일치 · 8 이상 = 비교 실패 (2 = 대상에만 있는 파일은 허용)
+:PLUGINS_DIFF
+robocopy "%SCRIPT_DIR%plugins" "%TARGET%\plugins" /E /L /R:0 /W:0 /NFL /NDL /NJH /NJS /NP /LOG+:"!ROBOCOPY_LOG!" >nul 2>&1
+set "PD_RC=!errorlevel!"
+set /a "PLUGINS_DIFF=PD_RC & 5"
+if !PD_RC! GEQ 8 set "PLUGINS_DIFF=!PD_RC!"
+exit /b 0
+rem <<< plugins-diff

@@ -664,3 +664,31 @@ def test_few_files_with_many_cases_run_parallel_by_policy(repo, monkeypatch):
     assert iv._gate_workers(repo, ["tests/test_f1.py", "tests/test_f2.py"]) == 0                  # 시험 4건 = 직렬
     assert iv._gate_workers(repo, sel + ["--ignore=tests/test_big2.py", "--ignore=tests/test_big3.py"]) == 0
     assert iv._selected_case_count(repo, ["tests/test_big1.py::test_c0", "tests/test_big1.py::test_c1", "tests/test_f1.py"]) == (2, 4)
+
+
+# ── 12-19 831987ac·20fd33ee 부분 판정: 유효 JSON 안 개별 행 손상 경계 (살아 있는 프로세스의 예약 손상 ≠ 형식 쓰레기) ──
+@pytest.mark.parametrize("row", [{"pid": 424242, "workers": 4}, {"pid": 424242, "ct": 1.0},
+                                 {"pid": 424242, "ct": "x", "workers": 4}, {"pid": 424242, "ct": 1.0, "workers": "many"}])
+def test_831987ac_single_damaged_live_row_is_unknown_not_zero(tmp_path, monkeypatch, row):
+    """종전: 단일 손상 행 = continue → 합계 0 (다른 예약 없음으로 읽혀 예산 초과). 지금: 그 pid 가 살아 있으면 -1 UNKNOWN."""
+    import psutil
+    _831_resv(tmp_path, monkeypatch, {"a": row})
+    monkeypatch.setattr(psutil, "pid_exists", lambda pid: True)
+    tot, why = iv._gate_other_reserved()
+    assert tot == -1 and "[UNKNOWN]" in why and "손상" in why, (tot, why)
+
+
+def test_831987ac_damaged_row_of_dead_process_or_junk_still_skipped(tmp_path, monkeypatch):
+    """기존 계약 보존: pid 가 정수가 아닌 쓰레기 행·죽은 프로세스의 손상 행 = 건너뜀 (0)."""
+    import psutil
+    _831_resv(tmp_path, monkeypatch, {"bad": {"pid": "x"}, "dead": {"pid": 11, "workers": 4}})
+    monkeypatch.setattr(psutil, "pid_exists", lambda pid: False)
+    assert iv._gate_other_reserved() == (0, "")
+
+
+def test_20fd33ee_live_reservations_damaged_live_row_is_unknown(tmp_path, monkeypatch):
+    import psutil
+    _831_resv(tmp_path, monkeypatch, {"a": {"pid": 424242, "workers": 4}})
+    _20fd_proc(monkeypatch, psutil.NoSuchProcess)
+    monkeypatch.setattr(psutil, "pid_exists", lambda pid: True)
+    assert iv._live_reservations() is None

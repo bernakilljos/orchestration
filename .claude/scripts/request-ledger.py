@@ -2452,6 +2452,17 @@ def _gate_published_events(since: int, tail_bytes: int = 200_000) -> list:
     return out
 
 
+def _staged_tree() -> str:
+    """대기 시작 때 기다리는 게이트 대상 = 지금 스테이징 트리 앞 12자 (게이트 중엔 인덱스를 바꾸지 않는 운영 규칙) · 실패 = "" (귀속 미상)."""
+    import subprocess
+    try:
+        r = subprocess.run(["git", "write-tree"], cwd=str(ROOT), capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    t = (r.stdout or "").strip()
+    return t[:12] if r.returncode == 0 and re.fullmatch(r"[0-9a-f]{40,64}", t) else ""
+
+
 def _gate_resume_notice(sid: str, seen: dict, gate_bg: bool, now: "int | None" = None) -> str:
     """R375 bde0fe4e E5 «게이트 완료 1회 재개»: 이 세션이 게이트를 기다리던 중(gate_bg)이면 대기 시작 시각을 남기고,
     게이트가 끝나면(gate_bg 아님) 그 뒤의 게시 이벤트를 event_id 로 세션별 ACK 해 1번만 재개 안내 (같은 ID 재게시·다음 Stop = 안내 X).
@@ -2461,14 +2472,23 @@ def _gate_resume_notice(sid: str, seen: dict, gate_bg: bool, now: "int | None" =
     if gate_bg:
         if not seen.get("gate_wait_since"):
             seen["gate_wait_since"] = now
+            seen["gate_wait_tree"] = _staged_tree()
             seen["_gate_ack_dirty"] = True
         return ""
     since = seen.get("gate_wait_since")
     if not isinstance(since, (int, float)):
         return ""
     acked = [str(x) for x in (seen.get("gate_acked") or []) if x]
-    new = [e for e in _gate_published_events(int(since) - 60) if str(e["event_id"]) not in acked]
+    # 12-19 검토 831f8ee8 반례: 종전 since−60 + 대상 미대조 → 대기 전(t=970) 다른 트리 게시를 이 세션 게이트 완료로 안내·ACK.
+    #   대기 트리를 알면 그 트리 게시만 (60초 여유는 대기 감지가 게시보다 늦은 경우) · 모르면 대기 시작 뒤 게시만 (여유 없음).
+    wt = str(seen.get("gate_wait_tree") or "")[:12]
+    if wt:
+        new = [e for e in _gate_published_events(int(since) - 60)
+               if str(e.get("tree") or "")[:12] == wt and str(e["event_id"]) not in acked]
+    else:
+        new = [e for e in _gate_published_events(int(since)) if str(e["event_id"]) not in acked]
     seen.pop("gate_wait_since", None)
+    seen.pop("gate_wait_tree", None)
     seen["_gate_ack_dirty"] = True
     if not new:
         return ("[게이트 종료 · 게시 없음] 이 세션이 기다리던 회귀 게이트가 결과 게시 없이 끝남 (강제 종료·오류 가능) — "

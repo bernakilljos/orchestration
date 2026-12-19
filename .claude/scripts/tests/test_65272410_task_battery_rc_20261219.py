@@ -57,7 +57,7 @@ exit /b 1
 """
 
 
-def _run19(tmp: Path, existing: bool, bat_rc: int):
+def _run19(tmp: Path, existing: bool, bat_rc: int, hidden_wraps: bool = True):
     home, kit = tmp / "home", tmp / "kit"
     (home / ".claude").mkdir(parents=True)
     (kit / ".claude" / "scripts").mkdir(parents=True)
@@ -68,7 +68,9 @@ def _run19(tmp: Path, existing: bool, bat_rc: int):
     stub, battery, hidden, log, task = (tmp / "t.bat", tmp / "battery.bat", tmp / "hidden.bat", tmp / "calls.log", tmp / "task.txt")
     stub.write_bytes(STUB.replace("\n", "\r\n").encode())
     battery.write_bytes(f'@echo off\r\necho BATTERY %*>> "%FAKE_LOG%"\r\nexit /b {bat_rc}\r\n'.encode())
-    hidden.write_bytes(b'@echo off\r\necho HIDDEN>> "%FAKE_LOG%"\r\nexit /b 0\r\n')
+    hidden.write_bytes(b'@echo off\r\necho HIDDEN>> "%FAKE_LOG%"\r\n'          # 실제 후처리처럼 대역 작업을 wscript 로 감쌈
+                       + (b'if exist "%FAKE_TASK%" > "%FAKE_TASK%" echo Task To Run: wscript.exe //B "%FAKE_WRAPPER%"\r\n' if hidden_wraps else b'')
+                       + b'exit /b 0\r\n')
     if existing == "substring":                                  # 다른 명령의 인수에 경로가 섞인 작업
         task.write_text(f'Task To Run: cmd.exe /c echo "{wrapper}"\n', encoding="utf-8")
     elif existing:
@@ -79,7 +81,8 @@ def _run19(tmp: Path, existing: bool, bat_rc: int):
     verify = tmp / "verify.py"                                   # TASK_HAS_WRAPPER(-Expect) 대역 = 정확 일치 (12-19 Action 정확 대조)
     verify.write_text("import os,sys\nw=os.environ['FAKE_WRAPPER']\n"
                       "l=open(os.environ['FAKE_TASK'],encoding='utf-8',errors='replace').read().splitlines()[0].strip() if os.path.exists(os.environ['FAKE_TASK']) else ''\n"
-                      "sys.exit(0 if l in ('Task To Run: '+w,'Task To Run: wscript.exe //B \"'+w+'\"') else 6)\n", encoding="utf-8")
+                      "ok=['Task To Run: wscript.exe //B \"'+w+'\"']+([] if os.environ.get('EXPECT_HIDDEN') else ['Task To Run: '+w])\n"
+                      "sys.exit(0 if l in ok else 6)\n", encoding="utf-8")
     s = re.sub(r"(?im)^(\s*)powershell\b.*_task-run-hidden.*-Expect.*$", lambda m: f'{m[1]}"{sys.executable}" "{verify}" >nul 2>&1', s)
     s = re.sub(r"(?im)^(\s*)powershell\b.*_task-run-hidden.*$", lambda m: f'{m[1]}call "{hidden}"', s)
     code = "\n".join(ln for ln in s.splitlines() if not ln.strip().lower().startswith("rem"))
@@ -126,13 +129,27 @@ _CASES = {   # 이름: (Actions, Triggers, 기대 rc)
 }
 
 
+_SYS_WS = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "wscript.exe")
+_CASES.update({   # 12-19 검토 c2dcf188 후속: 비활성·복수 트리거 · 같은 이름 다른 경로의 wscript
+    "disabled_only_pt10m": ([{"Execute": _W, "Arguments": ""}], [("PT10M", False)], 6),
+    "extra_enabled_trigger": ([{"Execute": _W, "Arguments": ""}], [("PT10M", True), ("PT1H", True)], 6),
+    "disabled_extra_ok": ([{"Execute": _W, "Arguments": ""}], [("PT10M", True), ("PT1H", False)], 0),
+    "system_wscript_full_path": ([{"Execute": _SYS_WS, "Arguments": _WRAP % (_V, _W)}], ["PT10M"], 0),
+    "foreign_wscript_same_name": ([{"Execute": r"C:\evil\wscript.exe", "Arguments": _WRAP % (_V, _W)}], ["PT10M"], 6),
+})
+
+
+def _trig(t):
+    return {"Interval": t[0], "Enabled": t[1]} if isinstance(t, tuple) else {"Interval": t}
+
+
 @windows
 @pytest.mark.parametrize("name", sorted(_CASES))
 def test_run_hidden_expect_exact_action_match(tmp_path, name):
     import json
     acts, trigs, want = _CASES[name]
     snap = tmp_path / "snap.json"
-    snap.write_text(json.dumps({"Actions": acts, "Triggers": [{"Interval": t} for t in trigs]}), encoding="utf-8")
+    snap.write_text(json.dumps({"Actions": acts, "Triggers": [_trig(t) for t in trigs]}), encoding="utf-8")
     r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(RUN_HIDDEN), "-TaskName", "X",
                         "-Vbs", _V, "-Expect", _W, "-ExpectInterval", "PT10M", "-Snapshot", str(snap)],
                        capture_output=True, text=True, timeout=60)
@@ -151,3 +168,24 @@ def test_module19_substring_only_task_is_reregistered(tmp_path):
     """종전: 작업 정보 어딘가에 wrapper 경로가 들어 있기만 하면(다른 명령의 인수라도) 현재 작업으로 보고 그대로 둠."""
     rc, out, calls = _run19(tmp_path, existing="substring", bat_rc=0)
     assert rc == 0 and any(c.startswith("/create") for c in calls), (out, calls)
+
+
+@windows
+@pytest.mark.parametrize("wrapped,want", [(True, 0), (False, 6)])
+def test_run_hidden_expect_hidden_requires_wrapped_form(tmp_path, wrapped, want):
+    """등록 뒤 확인(-ExpectHidden): 숨김 후처리 뒤에도 직접 wrapper 실행이 남아 있으면 불일치 (창이 뜰 수 있음)."""
+    import json
+    act = {"Execute": "wscript.exe", "Arguments": _WRAP % (_V, _W)} if wrapped else {"Execute": _W, "Arguments": ""}
+    snap = tmp_path / "snap.json"
+    snap.write_text(json.dumps({"Actions": [act], "Triggers": [{"Interval": "PT10M"}]}), encoding="utf-8")
+    r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(RUN_HIDDEN), "-TaskName", "X",
+                        "-Vbs", _V, "-Expect", _W, "-ExpectInterval", "PT10M", "-ExpectHidden", "-Snapshot", str(snap)],
+                       capture_output=True, text=True, timeout=60)
+    assert r.returncode == want, (r.stdout, r.stderr)
+
+
+@windows
+def test_module19_post_check_rejects_direct_wrapper_after_hidden_step(tmp_path):
+    """숨김 후처리가 작업을 감싸지 못했으면(대역 rc 0 인데 그대로) 등록 뒤 확인이 실패해야 함."""
+    rc, out, calls = _run19(tmp_path, existing=False, bat_rc=0, hidden_wraps=False)
+    assert rc == 1 and "not registered with the current wrapper" in out, (out, calls)

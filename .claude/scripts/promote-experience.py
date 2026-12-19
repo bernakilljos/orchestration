@@ -170,14 +170,20 @@ def _judge(row, outcomes, tier, now, ttl_days, min_repeat, env):
     detail = {"fingerprint": fp, "last_success_ts": last.isoformat(timespec="seconds") if last else None}
     if last is None or now - last > timedelta(days=ttl_days):
         return False, f"만료(마지막 성공 {detail['last_success_ts']} · 유효 {ttl_days}일)", detail
+    # 12-19 R375 d09a9756 보완: 성공 행을 시각순으로 정렬 (파일 순서 ≠ 시각 순서) · 같은 시각은 기록 순서 유지
+    ok_out = sorted(ok_out, key=lambda o: _parse_ts(o.get("ts")) or datetime.min)
     envs = [o.get("env") for o in ok_out if isinstance(o.get("env"), dict)]
     if envs and any(envs[-1].get(k) not in (None, v) for k, v in env.items()):
         return False, f"환경 불일치(기록 {envs[-1]} ≠ 현재 {env})", detail
     # 12-19 R375 d09a9756: 성공 기록에 환경이 없거나 키가 빠지면 위 비교를 건너뛰어 «현재 환경에서 유효» 로 보였다
     #   (결과 기록기 mark-applied 가 env 를 남기지 않아 실제 운영에선 늘 이 경우). 판정 계약(후보 여부)은 그대로 두고
     #   환경 확인 상태를 따로 밝힌다: verified = 마지막 성공 환경의 모든 키가 현재와 같음 · unknown = 기록 없음·키 누락.
-    detail["success_env"] = envs[-1] if envs else None
-    detail["env_status"] = "verified" if envs and all(envs[-1].get(k) == v for k, v in env.items()) else "unknown"
+    #   12-19 보완(검토 d09a9756 부분 승인): 환경 없는 행을 먼저 걸러 «과거 일치 + 최신 누락» 이 이전 환경으로 verified 되던 것
+    #   → 확인 상태는 최신 성공 행 하나로만 판정 (그 행에 환경이 없거나 키가 빠지면 unknown)
+    latest_env = ok_out[-1].get("env") if ok_out else None
+    latest_env = latest_env if isinstance(latest_env, dict) else None
+    detail["success_env"] = latest_env
+    detail["env_status"] = "verified" if latest_env and all(latest_env.get(k) == v for k, v in env.items()) else "unknown"
     lines = _commands(cmds)
     if not lines:
         return False, "정형 절차 아님(실행 명령 기록 없음)", detail

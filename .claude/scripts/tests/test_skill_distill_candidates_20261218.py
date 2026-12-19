@@ -202,3 +202,40 @@ def test_d09a9756_mark_applied_records_success_env(iso, monkeypatch):
     assert rc == 0
     rec = json.loads(outcomes.read_text(encoding="utf-8").splitlines()[-1])
     assert rec["env"] == pe._env_now()
+
+
+def _append_outcome(proj, pid, sol, files, cmds, session, days_ago, env=None):
+    fp = _common.content_fingerprint(sol, files, cmds)
+    rec = {"id": pid, "fingerprint": fp, "result": "success", "session_id": session, "origin_session": "s-1",
+           "evidence": "pytest 통과 " + SHA[:8], "ts": (datetime.now() - timedelta(days=days_ago)).isoformat(timespec="seconds")}
+    if env is not None:
+        rec["env"] = env
+    with (proj / ".claude" / "state" / "experience-outcomes.jsonl").open("a", encoding="utf-8") as f:
+        f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+
+
+def test_d09a9756_latest_success_without_env_is_unknown_even_if_past_matched(iso):
+    """검토 d09a9756 부분 승인 잔여 — 과거 성공은 같은 환경 · 최신 성공은 환경 누락 → 이전 환경으로 verified 금지 (unknown)."""
+    pe, proj, db, out = iso
+    cur = pe._env_now()
+    args = ("x.py 수정", "x.py", "python -m pytest tests/x -q")
+    pid = _add(db, proj, "과거 일치 최신 누락", sessions=())
+    _append_outcome(proj, pid, *args, "s-2", 3, env=dict(cur))   # 과거: 같은 환경
+    _append_outcome(proj, pid, *args, "s-3", 1)                  # 최신: 환경 없음
+    pe.cmd_distill([])
+    c = _by(_recs(out))[pid]
+    assert c["status"] == "candidate", c                          # 후보 판정 계약은 그대로
+    assert c["conditions"]["env_status"] == "unknown" and c["conditions"]["success_env"] is None
+
+
+def test_d09a9756_latest_by_time_not_file_order(iso):
+    """파일 순서 ≠ 시각 순서 — 최신(1일 전·같은 환경)이 먼저 쓰이고 과거(3일 전·환경 없음)가 나중에 쓰여도 최신 기준 verified."""
+    pe, proj, db, out = iso
+    cur = pe._env_now()
+    args = ("x.py 수정", "x.py", "python -m pytest tests/x -q")
+    pid = _add(db, proj, "파일 순서 역전", sessions=())
+    _append_outcome(proj, pid, *args, "s-3", 1, env=dict(cur))   # 최신 먼저 기록
+    _append_outcome(proj, pid, *args, "s-2", 3)                  # 과거 나중 기록
+    pe.cmd_distill([])
+    c = _by(_recs(out))[pid]
+    assert c["conditions"]["env_status"] == "verified" and c["conditions"]["success_env"] == cur

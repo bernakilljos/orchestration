@@ -1,6 +1,7 @@
 """Adaptive shadow (R375 3a432280): 기록 전용 · 실제 선택 불변 · 예외 시 기존 경로 · 분류 · 사유 기록."""
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -27,6 +28,14 @@ def kit(tmp_path):
         return subprocess.run([sys.executable, "-X", "utf8", str(s / "route.py"), *a], env=env, cwd=tmp_path,
                               capture_output=True, text=True, encoding="utf-8", timeout=90)
     return run, tmp_path
+
+
+def _sel(d):
+    """실행 순간 자원 측정값(worker_cap · RAM/CPU)은 두 실행 사이에 달라질 수 있어 비교에서 뺀다 (gate26 부하 실측)."""
+    d = dict(d)
+    d.pop("worker_count", None)
+    d["reason"] = re.sub(r" \[worker_cap \d+\]", "", d.get("reason", ""))
+    return d
 
 
 def test_classification_readonly_reversible_unknown_risky():
@@ -63,7 +72,7 @@ def test_route_output_unchanged_by_shadow(kit):
     assert base.returncode == 0 and with_sh.returncode == 0
     a, b = json.loads(base.stdout), json.loads(with_sh.stdout)
     shadow = b.pop("shadow")
-    assert a == b                                         # 실제 선택·사유 불변
+    assert _sel(a) == _sel(b)                             # 실제 선택·사유 불변 (자원 측정값 제외)
     assert shadow["class"] == "read_only" and shadow["recorded"] is True
     assert shadow["actual_selection"]["ai"] == a["ai"]
     line = (root / ".claude" / "state" / "adaptive-shadow.jsonl").read_text(encoding="utf-8").strip()
@@ -76,7 +85,9 @@ def test_route_falls_back_when_shadow_breaks(kit):
     base = run("--task-type", "simple", "--estimated-tokens", "100")
     r = run("--task-type", "simple", "--estimated-tokens", "100", "--shadow-message", "상태 조회")
     assert r.returncode == 0
-    assert json.loads(r.stdout) == json.loads(base.stdout)   # shadow 키 없이 기존 출력 그대로
+    out = json.loads(r.stdout)
+    assert "shadow" not in out
+    assert _sel(out) == _sel(json.loads(base.stdout))   # shadow 키 없이 기존 출력 그대로 (자원 측정값 제외)
 
 
 def _run_hook(tmp_path, monkeypatch, prompt, env=None):

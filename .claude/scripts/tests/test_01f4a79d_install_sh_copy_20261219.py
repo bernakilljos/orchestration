@@ -82,3 +82,41 @@ def test_missing_claude_md_copied(tmp_path):
     r = _run(tmp_path, kit, tgt)
     assert r.returncode == 0, r.stdout + r.stderr
     assert (tgt / "CLAUDE.md").read_text(encoding="utf-8") == "KIT-CLAUDE"
+
+
+# ── 12-19 부분 판정 보완: setup/modules/01-core.bat 도 같은 규칙 (종전 copy /Y 로 대상 CLAUDE.md 덮음) ──
+_CORE = ROOT / "setup" / "modules" / "01-core.bat"
+
+
+def _core_claude_md(tmp_path, target_has: bool):
+    import sys as _sys
+    if _sys.platform != "win32":
+        pytest.skip("Windows 전용 배치")
+    s = _CORE.read_bytes().decode("utf-8").replace("\r\n", "\n")
+    blk = s[s.index("rem >>> claude-md"):s.index("rem <<< claude-md")]
+    kit, dst = tmp_path / "kit", tmp_path / "dst"
+    kit.mkdir(); dst.mkdir()
+    (kit / "CLAUDE.md").write_text("KIT-VERSION", encoding="utf-8")
+    if target_has:
+        (dst / "CLAUDE.md").write_bytes(b"TARGET-OWN\r\n\xea\xb3\xa0\xec\x9c\xa0")
+    bat = tmp_path / "core-claude.bat"
+    bat.write_bytes(("@echo off\nsetlocal enabledelayedexpansion\n"
+                     f'set "SCRIPT_DIR={kit}\\"\nset "TARGET={dst}"\n{blk}\necho DONE\nexit /b 0\n').replace("\n", "\r\n").encode("utf-8"))
+    r = subprocess.run(f'cmd /d /c call "{bat}"', capture_output=True, timeout=60, stdin=subprocess.DEVNULL)
+    return r.returncode, r.stdout.decode("utf-8", "replace"), dst / "CLAUDE.md"
+
+
+def test_core_bat_preserves_target_claude_md(tmp_path):
+    rc, out, f = _core_claude_md(tmp_path, target_has=True)
+    assert rc == 0 and "[KEEP] CLAUDE.md" in out and f.read_bytes() == b"TARGET-OWN\r\n\xea\xb3\xa0\xec\x9c\xa0", out
+
+
+def test_core_bat_copies_missing_claude_md_without_keep_line(tmp_path):
+    rc, out, f = _core_claude_md(tmp_path, target_has=False)
+    assert rc == 0 and f.read_text(encoding="utf-8") == "KIT-VERSION" and "[KEEP]" not in out and "DONE" in out, out
+
+
+def test_core_bat_has_no_unconditional_overwrite():
+    s = _CORE.read_text(encoding="utf-8", errors="replace")
+    assert not [ln for ln in s.splitlines() if "CLAUDE.md" in ln and "copy /Y" in ln and "if not exist" not in ln
+                and not ln.startswith(" ")], "조건 없는 CLAUDE.md 덮어쓰기 남음"

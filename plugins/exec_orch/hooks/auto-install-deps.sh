@@ -92,7 +92,9 @@ for ln in open(sys.argv[1], encoding="utf-8"):
     [ -n "$MISSING_REQ" ] && NEED_REQ=1
   fi
   # Chromium driver — playwright 가 이미 있으면 지금 확인 · 지금 설치할 거면 설치 뒤 확인(아래 연쇄 안)
-  CHROMIUM_CHECK="import playwright; from pathlib import Path; import sys; sys.exit(0 if any(Path(p).rglob('chrome.exe') or Path(p).rglob('chrome') for p in [str(Path.home() / 'AppData/Local/ms-playwright'), '/opt/ms-playwright', str(Path.home() / '.cache/ms-playwright')] if Path(p).exists()) else 1)"
+  # 12-19 R375 aa60968e: 종전 any(Path.rglob(...)) 는 rglob «반복자» 를 검사해 빈 캐시 폴더도 참 → 설치된 playwright 판이 실제로 쓰는
+  #   chromium 실행 파일 경로(executable_path)가 파일로 있고 실행 가능할 때만 0 · 실패·예외 = 1 (설치 필요)
+  CHROMIUM_CHECK="import playwright, os, sys; from playwright.sync_api import sync_playwright; p = sync_playwright().start(); e = p.chromium.executable_path; p.stop(); sys.exit(0 if e and os.path.isfile(e) and os.access(e, os.X_OK) else 1)"
   if [ "$NEED_PW" = 0 ] && ! "$PYBIN" -c "$CHROMIUM_CHECK" 2>/dev/null; then NEED_CHROMIUM=1; fi
 
   if [ "$NEED_PW" = 1 ] || [ "$NEED_REQ" = 1 ] || [ "$NEED_CHROMIUM" = 1 ]; then

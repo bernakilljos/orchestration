@@ -139,7 +139,10 @@ fi
 #    PRECOMMIT_PREFLIGHT=1 (R350): 회귀 게이트가 시험 전에 이 훅을 미리보기로 불러 동반 파일 누락을 먼저 한 번에 받는다 — 이때는 게이트 자신을 검사하지 않음
 #    R375 641ed5fa: .ai-collab/ (협업 보고서·원장 state.json) 은 실행 코드가 아니다 — .json 확장자만으로 코드 게이트를 요구해
 #    보고서 게시가 막히던 것 제외 (커밋 대상에 실제 코드가 있으면 종전대로 게이트 필수).
-if [ "${PRECOMMIT_PREFLIGHT:-0}" != 1 ] && echo "$STAGED" | grep -v '^\.ai-collab/' | grep -qiE '\.(py|sh|ps1|psm1|bat|cmd|js|ts|tsx|vue|jsx|mjs|cjs|json|java|xml|yml|yaml|go|vbs)$' && [ -f .claude/scripts/lib/independent_verifier.py ]; then
+#    12-19 R375 e84cb641: 시험 정책 파일(pytest.ini·tox.ini·.coveragerc)·의존성 목록만 바꾼 커밋도 게이트 요구 + 지문 포함
+#    (= independent_verifier._gate_input · 종전 확장자 필터만이라 pytest.ini 수집 범위 변경이 지난 게이트 결과로 통과)
+POLICY_RX='(^|/)(pytest\.ini|tox\.ini|\.coveragerc|requirements[^/]*\.txt|constraints[^/]*\.txt|pyproject\.toml|setup\.cfg|Pipfile(\.lock)?|poetry\.lock|uv\.lock|package(-lock)?\.json|pnpm-lock\.yaml|yarn\.lock)$'
+if [ "${PRECOMMIT_PREFLIGHT:-0}" != 1 ] && { echo "$STAGED" | grep -v '^\.ai-collab/' | grep -qiE '\.(py|sh|ps1|psm1|bat|cmd|js|ts|tsx|vue|jsx|mjs|cjs|json|java|xml|yml|yaml|go|vbs)$' || echo "$STAGED" | grep -v '^\.ai-collab/' | grep -qiE "$POLICY_RX"; } && [ -f .claude/scripts/lib/independent_verifier.py ]; then
   TREE=$(git write-tree 2>/dev/null || echo "")
   PYBIN=$(command -v python || command -v python3 || echo "")
   if [ -n "$TREE" ] && [ -n "$PYBIN" ]; then
@@ -151,9 +154,11 @@ except Exception: print('none'); sys.exit()
 if d.get('tree')==sys.argv[1]: print(d.get('status')); sys.exit()
 ext=('.py','.sh','.ps1','.psm1','.bat','.cmd','.js','.ts','.tsx','.vue','.jsx','.mjs','.cjs','.json','.java','.xml','.yml','.yaml','.go','.vbs')
 out=subprocess.run(['git','-c','core.quotepath=off','ls-files','-s'],capture_output=True,text=True,encoding='utf-8',errors='replace').stdout
-rows=[l for l in out.splitlines() if l.split('\t')[-1].lower().endswith(ext) and not l.split('\t')[-1].startswith('.ai-collab/')]
+import re
+pol=re.compile(sys.argv[2],re.I)
+rows=[l for l in out.splitlines() if (l.split('\t')[-1].lower().endswith(ext) or pol.search(l.split('\t')[-1])) and not l.split('\t')[-1].startswith('.ai-collab/')]
 fp=hashlib.sha1('\n'.join(rows).encode('utf-8')).hexdigest() if rows else ''
-print(d.get('status') if fp and d.get('code_tree')==fp else 'stale')" "$TREE" 2>/dev/null || echo "none")
+print(d.get('status') if fp and d.get('code_tree')==fp else 'stale')" "$TREE" "$POLICY_RX" 2>/dev/null || echo "none")
     case "$GATE" in
       pass|preexisting|skip) ;;
       syntax_error) MISSING="$MISSING\n  - 변경 소스 문법 오류: .claude/state/regression-gate.json 의 syntax_errors 파일을 고친 뒤 regression-gate 다시 실행" ;;

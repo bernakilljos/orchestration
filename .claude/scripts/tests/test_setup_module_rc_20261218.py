@@ -213,7 +213,10 @@ if /i "%~1"=="/create" (
 )
 exit /b 1
 """
-POST_STUB = "@echo off\r\necho POST %*>> \"%FAKE_LOG%\"\r\nexit /b %FAKE_POST_RC%\r\n"
+POST_STUB = ("@echo off\r\necho POST %*>> \"%FAKE_LOG%\"\r\n"
+             # 실제 숨김 후처리처럼 등록된 대역 작업을 wscript 로 감쌈 (성공일 때만 · 작업이 있을 때만)
+             "if \"%FAKE_POST_RC%\"==\"0\" if exist \"%FAKE_TASK%\" > \"%FAKE_TASK%\" echo Task To Run: wscript.exe //B \"%FAKE_WRAPPER%\"\r\n"
+             "exit /b %FAKE_POST_RC%\r\n")
 # 12-19 R375 65272410: 19번 TASK_HAS_WRAPPER = _task-run-hidden.ps1 -Expect (Action 정확 일치) → 대역도 정확 일치로 판정
 #   (대역 작업 파일의 첫 줄이 wrapper 그 자체 또는 wscript 가 감싼 wrapper 일 때만 0 · 부분 문자열 X)
 VERIFY_PY = r"""import os, sys
@@ -228,7 +231,10 @@ for enc in ("utf-8", "mbcs"):
         break
     except (UnicodeDecodeError, LookupError, IndexError):
         line = ""
-sys.exit(0 if line in ("Task To Run: " + w, 'Task To Run: wscript.exe //B "' + w + '"') else 6)
+ok = ['Task To Run: wscript.exe //B "' + w + '"']
+if not os.environ.get("EXPECT_HIDDEN"):      # 등록 뒤 확인(-ExpectHidden)은 감싼 형태만 (12-19 c2dcf188)
+    ok.append("Task To Run: " + w)
+sys.exit(0 if line in ok else 6)
 """
 
 
@@ -507,7 +513,13 @@ def _deps(tmp: Path, *, playwright="present", pip_rc=0, kit=True, requirements=N
                           creationflags=NW).stdout.strip()
     # claude CLI 가 PATH 에 있으면 MCP 등록 단계가 돈다 → claude 없는 PATH 로 (실제 MCP 설정을 건드리지 않는다)
     runner = tmp / "run.sh"
-    runner.write_bytes(f'export PATH="{unix}:/usr/bin:/bin"\nbash "{hook.as_posix()}"\nrc=$?\nsleep {wait}\nexit $rc\n'.encode("utf-8"))
+    # 12-19 gate27: 고정 sleep 은 부하 때 백그라운드 설치가 덜 끝나 status 가 pending 인 채로 읽혔다 (전체 실행에서만 실패) →
+    #   훅이 앞단에서 쓰는 pending 이 최종(ready·failed)으로 바뀔 때까지 기다린다 (상한 90초 · 백그라운드 안 띄우면 바로 끝)
+    st = (proj / ".claude" / "state" / "auto-install-deps.status").as_posix()
+    runner.write_bytes((f'export PATH="{unix}:/usr/bin:/bin"\nbash "{hook.as_posix()}"\nrc=$?\n'
+                        f'end=$(( $(date +%s) + 90 ))\n'
+                        f'while grep -q "^state=pending" "{st}" 2>/dev/null && [ "$(date +%s)" -lt "$end" ]; do sleep 0.2; done\n'
+                        f'sleep 0.3\nexit $rc\n').encode("utf-8"))
     env = {k: v for k, v in os.environ.items() if k.upper() != "MSYSTEM"}
     env.update({"CLAUDE_PROJECT_DIR": proj.as_posix(), "HOME": str(home), "USERPROFILE": str(home), "CLAUDE_CONFIG_DIR": str(home)})
     env.update(env_extra or {})

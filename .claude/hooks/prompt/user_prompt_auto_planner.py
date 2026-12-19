@@ -272,6 +272,10 @@ def run(ctx):
                                     "matched_pattern": cls_res.get("matched_pattern"), "chosen": True}],
                     "external_side_effect": False,   # 이 훅은 분류·기록만 (외부 변경 없음)
                 }
+                # 12-19 7eeb42a1 잔여: 커밋 시점 자동 연결 키 (PostToolUse decision_commit_link 가 같은 세션의 최근 결정을 찾음)
+                _sid = ctx.payload.get("session_id")
+                if isinstance(_sid, str) and _sid:
+                    replay_rec["session_id"] = _sid
                 ld.log(COMPAT_DECISION_MSG or prompt, ai, mem_count, replay_rec)
             except Exception:
                 pass  # noqa: BLE001

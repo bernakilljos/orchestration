@@ -2690,6 +2690,21 @@ def _gate_resv_enabled() -> bool:
     return not os.environ.get("PYTEST_CURRENT_TEST") or os.environ.get("ORCH_GATE_RESV_IN_TEST") == "1"
 
 
+def _resv_row_live_damaged(v, ps) -> bool:
+    """12-19 R375 831987ac·20fd33ee 부분 판정: 예약 행 손상 경계 — pid 가 정수이고 그 프로세스가 살아 있는데 ct·workers 가
+    빠졌거나 깨진 행 = «실제 예약 정보 손상» (True · 호출자 UNKNOWN) · pid 자체가 정수가 아니거나 프로세스가 없는 행 = 종전 계약대로 건너뜀."""
+    try:
+        pid = int(v["pid"]) if isinstance(v, dict) and not isinstance(v.get("pid"), bool) else 0
+    except (KeyError, ValueError, TypeError):
+        return False
+    if pid <= 0 or pid == os.getpid():
+        return False
+    try:
+        return bool(ps.pid_exists(pid))
+    except Exception:  # noqa: BLE001 — 조회 실패 = 살아 있을 수 있음
+        return True
+
+
 def _gate_other_reserved() -> tuple:
     """4de34d67·ce4f «동시 세션 예약»: 같은 PC 다른 게이트(다른 세션)가 예약한 일꾼 합 — 살아 있는 프로세스(PID+생성 시각)만 ·
     (합, 근거) · 예약 파일 손상·조회 실패 = (-1, UNKNOWN 사유) (예약을 지어내지 않음 · 0 으로 여유 추정 X → 호출자 보수 경로).
@@ -2708,7 +2723,11 @@ def _gate_other_reserved() -> tuple:
     for k, v in tbl.items():
         try:
             pid, ct, w = int(v["pid"]), float(v["ct"]), int(v["workers"])
+            if ct != ct or w < 0:                     # NaN 생성 시각·음수 일꾼 = 형식 손상
+                raise ValueError
         except (KeyError, ValueError, TypeError):     # 개별 항목 형식 손상 = 종전 계약대로 건너뜀 (test_gate_parallel_r375 "bad" 항목)
+            if _resv_row_live_damaged(v, _ps):        # 12-19: 단, 살아 있는 프로세스의 예약이 깨진 것 = 합계 0 으로 읽지 않음
+                unk.append(f"{k}:손상")
             continue
         if pid == os.getpid():
             continue
@@ -2765,6 +2784,8 @@ def _live_reservations() -> Optional[List[dict]]:
                 if abs(_ps.Process(pid).create_time() - float(v["ct"])) < 1.0:
                     out.append({**v, "owner": pid in mine, "kind": v.get("kind") or "gate"})
             except (KeyError, ValueError, TypeError, _ps.NoSuchProcess):
+                if _resv_row_live_damaged(v, _ps):        # 12-19: 살아 있는 프로세스의 예약 정보 손상 = UNKNOWN (누락 방지)
+                    return None
                 continue                                  # 형식 손상·정상 종료 = 건너뜀 (종전 계약)
             except (_ps.Error, OSError):
                 return None                               # 20fd33ee: 조회 거부(AccessDenied 등) = UNKNOWN → 호출부 보수 경로 (살아 있는 예약 누락 방지)
@@ -3979,13 +4000,26 @@ def _planned_count(out: str) -> Optional[Dict[str, Any]]:
         return None
     return {"count": sum(int(n) for n, _k in got), "source": "summary(사후)"}
 
+# 12-19 R375 e84cb641 (검토 반례): pytest.ini 의 python_files 만 바꾸면 write-tree 는 바뀌어도 확장자 필터 지문은 같아
+#   커밋 훅이 지난 게이트 결과를 «최신» 으로 받아들였다 → 시험 정책 파일·의존성 목록(_DEPS_FULL)도 지문에 포함.
+#   커밋 훅(pre-commit-full-check.sh)의 같은 계산과 일치해야 한다 — 시험이 대조.
+_GATE_POLICY_RX = re.compile(r"(^|/)(pytest\.ini|tox\.ini|\.coveragerc)$", re.I)
+
+
+def _gate_input(path: str) -> bool:
+    """회귀 게이트 결과에 영향을 주는 파일인가 — 코드 확장자 · 시험 정책 파일 · 의존성 목록 (.ai-collab/ 제외)."""
+    if path.startswith(".ai-collab/"):
+        return False
+    return path.lower().endswith(_CODE_EXT) or bool(_GATE_POLICY_RX.search(path)) or bool(_DEPS_FULL.search(path))
+
+
 def code_fingerprint(cwd: Path) -> str:
     """스테이징(index)된 코드 파일만의 지문 — 문서(CLAUDE.md AUTO-STATS·guide.txt)만 더 stage 해도 그대로다.
     lottoclaude 11-16 21:40: 전체 회귀(7분 15초) 통과 직후 커밋 훅이 CLAUDE.md 날짜 한 줄 stage 를 요구 → 트리 해시가 바뀌어
     stale → 재실행 중 dev 회차 61분 시간 초과. pre-commit-full-check.sh 가 같은 식으로 계산해 비교한다."""
     import hashlib
     rows = [ln for ln in (_run_git_in(cwd, ["-c", "core.quotepath=off", "ls-files", "-s"]) or "").splitlines()
-            if ln.split("\t")[-1].lower().endswith(_CODE_EXT) and not ln.split("\t")[-1].startswith(".ai-collab/")]
+            if _gate_input(ln.split("\t")[-1])]
     # R375 641ed5fa: .ai-collab/(협업 보고서·원장 state.json) 은 실행 코드가 아니다 — 보고서 게시만으로 지문이 바뀌어
     #   통과한 게이트 결과를 버리던 것 제외 (pre-commit-full-check.sh 의 같은 계산과 일치)
     return hashlib.sha1("\n".join(rows).encode("utf-8")).hexdigest() if rows else ""

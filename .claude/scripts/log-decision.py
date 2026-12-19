@@ -42,7 +42,9 @@ def ensure_table(conn):
 
 
 REPLAY_FIELDS = ("policy_version", "env", "executor_version", "input_fp", "rationale", "candidates",
-                 "result_sha", "verification_sha", "external_side_effect")
+                 "result_sha", "verification_sha", "external_side_effect", "session_id")
+# 12-19 R375 7eeb42a1: 세션 ID = 커밋 자동 연결 키 (식별자라 가림 대상 아님 · 형식 밖 값은 저장 안 함)
+_SID_RX = re.compile(r"^[A-Za-z0-9_.:-]{1,128}$")
 _SECRET_KEYS = ("token", "secret", "password", "passwd", "api_key", "apikey", "authorization", "credential", "pat")
 
 
@@ -87,6 +89,10 @@ def _clean_replay(replay: dict, user_msg: str) -> str:
     for k in REPLAY_FIELDS:
         if replay.get(k) is not None:
             v = replay[k]
+            if k == "session_id":
+                if isinstance(v, str) and _SID_RX.match(v):
+                    out[k] = v
+                continue
             if isinstance(v, str):
                 v = _mask_text(v)[:500]
             elif isinstance(v, list):
@@ -211,6 +217,36 @@ def link_result(decision_id, result_sha=None, verification_sha=None, db_path=Non
         return {"ok": False, "reason": _mask_text(str(e))}
     finally:
         conn.close()
+
+
+def latest_for_session(session_id, db_path=None) -> dict:
+    """R375 7eeb42a1 커밋 자동 연결용: 이 세션의 가장 최근 결정 1건 (읽기 전용 연결).
+    반환 {"ok": True, "decision_id", "result_sha"(없으면 None)} | {"ok": False, "reason"} ·
+    세션 ID 없는 옛 행·손상 행은 건너뛴다 (json_valid 로 거름 · 손상 행 때문에 조회 실패 X)."""
+    if not isinstance(session_id, str) or not _SID_RX.match(session_id):
+        return {"ok": False, "reason": "no_session"}
+    db = Path(db_path) if db_path else DB_PATH
+    if not db.exists():
+        return {"ok": False, "reason": "no_db"}
+    try:
+        conn = sqlite3.connect("file:" + db.as_posix() + "?mode=ro", uri=True, timeout=5)
+    except sqlite3.Error as e:
+        return {"ok": False, "reason": "db_error", "detail": _mask_text(str(e))}
+    try:
+        cols = [r[1] for r in conn.execute("PRAGMA table_info(decisions)")]
+        if "replay_json" not in cols:
+            return {"ok": False, "reason": "no_decision"}
+        row = conn.execute(
+            "SELECT id, CASE WHEN json_valid(replay_json) THEN json_extract(replay_json, '$.result_sha') END FROM decisions "
+            "WHERE replay_json LIKE ? AND (CASE WHEN json_valid(replay_json) THEN json_extract(replay_json, '$.session_id') END) = ? "
+            "ORDER BY id DESC LIMIT 1", ("%" + session_id + "%", session_id)).fetchone()
+    except sqlite3.Error as e:
+        return {"ok": False, "reason": "db_error", "detail": _mask_text(str(e))}
+    finally:
+        conn.close()
+    if row is None:
+        return {"ok": False, "reason": "no_decision"}
+    return {"ok": True, "decision_id": row[0], "result_sha": row[1] or None}
 
 
 def replay(decision_id, db_path=None, now_env=None) -> dict:

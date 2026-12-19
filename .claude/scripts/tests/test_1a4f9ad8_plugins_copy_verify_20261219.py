@@ -1,0 +1,100 @@
+"""R375 1a4f9ad8 부분 판정 보완 (12-19): 01-core plugins 복사 사후 검증.
+
+종전: 원본·대상 파일 «개수» 만 비교 → 같은 개수·다른 내용은 통과 · 재시도 뒤에도 부족하면 [WARN] 만 찍고 rc 0.
+지금: robocopy /L(목록 · 복사 없음) 로 원본과 크기·수정 시각이 다른 파일·누락 파일을 대조 → 다르면 재시도 → 그래도 다르면 [FAIL] rc 1.
+시험은 01-core 의 plugins-copy·plugins-diff 블록만 떼어 임시 폴더에서 실제 robocopy 로 실행 (복사 단계만 대역으로 실패 흉내).
+한계: robocopy 비교는 크기·시각 기준 — 크기·시각까지 같은 내용 변조는 대상 아님 (해시 전수 대조는 설치 시간 부담).
+"""
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[3]
+CORE = ROOT / "setup" / "modules" / "01-core.bat"
+windows = pytest.mark.skipif(sys.platform != "win32", reason="Windows 전용 배치")
+
+
+def _block(s: str, name: str) -> str:
+    a, b = s.index(f"rem >>> {name}"), s.index(f"rem <<< {name}")
+    return s[a:b]
+
+
+def _harness(tmp: Path, copy_works: bool) -> Path:
+    s = CORE.read_bytes().decode("utf-8").replace("\r\n", "\n")
+    copy, diff = _block(s, "plugins-copy"), _block(s, "plugins-diff")
+    stub = tmp / "fake-copy.bat"                                   # 복사 단계 대역 (잠긴 파일 등으로 복사 못 함 흉내)
+    stub.write_bytes((b'@echo off\r\n' + (b'robocopy %*\r\nexit /b %errorlevel%\r\n' if copy_works else b'exit /b 0\r\n')))
+    lines = []
+    for ln in copy.splitlines():                                    # /L(대조) 줄은 실제 robocopy 그대로
+        if ln.lstrip().lower().startswith("robocopy") and " /L " not in ln:
+            ln = ln.replace("robocopy", f'call "{stub}"', 1)
+        lines.append(ln)
+    body = "\n".join(lines)
+    bat = tmp / "core-plugins.bat"
+    txt = ("@echo off\nsetlocal enabledelayedexpansion\n"
+           f'set "SCRIPT_DIR={tmp / "kit"}\\"\nset "TARGET={tmp / "dst"}"\n'
+           f"{body}\n)\necho DONE\nexit /b 0\n\n{diff}\n")
+    bat.write_bytes(txt.replace("\n", "\r\n").encode("utf-8"))
+    return bat
+
+
+def _run(bat: Path, tmp: Path):
+    env = {**os.environ, "TEMP": str(tmp), "TMP": str(tmp)}
+    # 실제 설치와 같은 호출 방식 (setup.bat:204 `call "%MOD%\\01-core.bat"`) — `cmd /c 배치` 직접 실행은
+    # 블록 안 call :라벨 뒤 exit /b 1 의 종료 코드가 0 으로 사라지는 cmd 특성이 있음 (12-19 실측: 직접 rc 0 · call rc 1)
+    r = subprocess.run(f'cmd /d /c call "{bat}"', capture_output=True, timeout=120, env=env)
+    out = r.stdout.decode("utf-8", "replace") + r.stderr.decode("utf-8", "replace")
+    return r.returncode, out
+
+
+def _tree(tmp: Path):
+    p = tmp / "kit" / "plugins" / "a"
+    p.mkdir(parents=True)
+    (p / "x.md").write_text("source-x-content", encoding="utf-8")
+    (p / "y.md").write_text("y", encoding="utf-8")
+    d = tmp / "dst" / "plugins" / "a"
+    d.mkdir(parents=True)
+    return p, d
+
+
+@windows
+def test_same_count_different_content_fails_after_retry(tmp_path):
+    """대상에 같은 이름·같은 개수지만 내용(크기)이 다른 파일 + 복사가 계속 안 됨 → 종전 통과, 지금 rc 1."""
+    _, d = _tree(tmp_path)
+    (d / "x.md").write_text("OLD", encoding="utf-8")
+    (d / "y.md").write_text("y", encoding="utf-8")
+    rc, out = _run(_harness(tmp_path, copy_works=False), tmp_path)
+    assert rc == 1 and "[FAIL] plugins/" in out and "DONE" not in out, out
+
+
+@windows
+def test_missing_file_after_retry_fails_not_warn(tmp_path):
+    """재시도 뒤에도 누락 → 종전 [WARN] 뒤 rc 0, 지금 [FAIL] rc 1."""
+    _tree(tmp_path)
+    rc, out = _run(_harness(tmp_path, copy_works=False), tmp_path)
+    assert rc == 1 and "[FAIL] plugins/" in out, out
+
+
+@windows
+def test_normal_copy_matches_and_continues(tmp_path):
+    _tree(tmp_path)
+    rc, out = _run(_harness(tmp_path, copy_works=True), tmp_path)
+    assert rc == 0 and "DONE" in out and "[WARN]" not in out and "[FAIL]" not in out, out
+    assert (tmp_path / "dst" / "plugins" / "a" / "x.md").read_text(encoding="utf-8") == "source-x-content"
+
+
+@windows
+def test_target_only_extra_file_is_allowed(tmp_path):
+    """대상에만 있는 파일(rc 비트 2)은 실패 아님 — 대상 고유 플러그인 보존."""
+    _, d = _tree(tmp_path)
+    (d / "mine.md").write_text("target-own", encoding="utf-8")
+    rc, out = _run(_harness(tmp_path, copy_works=True), tmp_path)
+    assert rc == 0 and "DONE" in out and (d / "mine.md").exists(), out
+
+
+def test_count_only_check_removed():
+    s = CORE.read_text(encoding="utf-8", errors="replace")
+    assert "SRC_COUNT" not in s and "/L " in _block(s, "plugins-diff") and "exit /b 1" in _block(s, "plugins-copy")

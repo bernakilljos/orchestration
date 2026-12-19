@@ -149,7 +149,12 @@ def test_2_other_worker_late_completion_rejected_and_state_kept(tmp_path, monkey
 
 def test_2_legacy_calls_without_worker_still_work_but_do_not_undo_completed(tmp_path, monkeypatch):
     t, db = _ts(tmp_path, monkeypatch)
-    assert t.update("t", "locked", "w") and t.update("t", "completed") is True      # 인자 없는 기존 호출 호환
+    # 12-19 dec173d3 검토 판정(6118651d): 무인자 호환은 소유자 없는 locked 만 — 명시적 소유자 "w" 의 locked 는 거부
+    assert t.update("t", "locked", "w") and t.update("t", "completed") is False
+    assert _q(db, "SELECT status FROM tasks") == [("locked",)]
+    with sqlite3.connect(str(db)) as c:                                            # 다시 pending 으로 (commit)
+        c.execute("UPDATE tasks SET status='pending', worker_id=NULL")
+    assert t.update("t", "locked") and t.update("t", "completed") is True         # 소유자 미지정 claim('unknown') = 호환 유지
     assert t.update("t", "failed") is False                                          # 늦은 legacy failed 가 완료를 덮지 않음
     assert _q(db, "SELECT status FROM tasks") == [("completed",)]
 
