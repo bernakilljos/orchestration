@@ -1,0 +1,15 @@
+import subprocess, sys, time, json, psutil
+files = ["tests/test_phase20_v10_safety.py","tests/test_gate_r375_b2.py","tests/test_aaa60d14_dynamic_import_literal_20261219.py",
+         "tests/test_impact_reverse_index_20261217.py","tests/test_process_parent_cost_20261217.py","tests/test_gate_parallel_r375.py","tests/test_shared_admission_20261217.py"]
+plan = [0,2,3,4,6]
+out = []
+for rnd in range(2):
+    for w in (plan if rnd == 0 else plan[::-1]):
+        args = [sys.executable,"-X","utf8","-m","pytest","-q","-p","no:cacheprovider",*files] + (["-n",str(w),"--dist","loadfile"] if w else [])
+        psutil.cpu_percent(None); t = time.time()
+        r = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        dt = time.time()-t; cpu = psutil.cpu_percent(None)
+        tail = (r.stdout.strip().splitlines() or [""])[-1]
+        rec = {"round": rnd, "workers": w, "sec": round(dt,1), "rc": r.returncode, "cpu_avg": cpu, "mem_pct": psutil.virtual_memory().percent, "tail": tail[-120:]}
+        out.append(rec); print(json.dumps(rec, ensure_ascii=False), flush=True)
+        time.sleep(20)
