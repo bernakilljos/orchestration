@@ -1,0 +1,28 @@
+{
+  "hook_event_name": "SubagentStop",
+  "permission_mode": "bypassPermissions",
+  "agent_id": "a36495925ce12d41a",
+  "agent_type": "",
+  "model": "claude-opus-5-5",
+  "stop_hook_active": false,
+  "_관측": "2026-12-19 · .claude/state/subagent-last-payload.json (SubagentStop 훅 stdin 원본에서 필드만 추출 · 경로·본문 제외)",
+  "_있던_키": [
+    "agent_id",
+    "agent_transcript_path",
+    "agent_type",
+    "background_tasks",
+    "context_window",
+    "cwd",
+    "effort",
+    "hook_event_name",
+    "last_assistant_message",
+    "model",
+    "permission_mode",
+    "prompt_id",
+    "scratchpad_dir",
+    "session_crons",
+    "session_id",
+    "stop_hook_active",
+    "transcript_path"
+  ]
+}
