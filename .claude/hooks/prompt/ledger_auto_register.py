@@ -638,6 +638,7 @@ def _open_web_control(request_id: str) -> None:
 
 def run(ctx) -> str:
     """UserPromptSubmit 시점 호출 · 사용자 메시지 → 분류 → 실행 요청만 Ledger 등록."""
+    _mk = getattr(ctx, "mark", None) or (lambda _lb: None)   # 구간 시간 표시 (prompt-dispatch 로그 `ledger-auto-register.<구간>=누적ms` · 12-19 a60ef0ea p95 1.2s 원인 분해 · 동작 무변경)
     try:
         payload = getattr(ctx, "payload", {}) or {}
         # 기존 hook (save_user_prompt) 와 동일 key 패턴 — user_prompt | prompt
@@ -656,6 +657,7 @@ def run(ctx) -> str:
             _append_raw(prompt, session_id, "pasted_report", "skipped_non_exec")
             return ""
         classification = _classify(intent)
+        _mk("classify")
         if kind == "pasted_directive" and classification in ("unknown", "status", "question"):
             # 지시 표지가 확인된 붙여 넣은 지시 — 동사 목록에 없는 "확인해."·"유지해." 지시도 실행 요청이다
             classification = "execute"
@@ -681,6 +683,7 @@ def run(ctx) -> str:
             if ad:
                 prov = {"origin": ad[0], "pasted_ref": ad[1], "approval_text": ad[2]}
         result = _append_ledger_entry(prompt, session_id, classification, intent, prov)
+        _mk("ledger-write")
         if result.get("status") == "registered":
             # 승인 요구 여부 확인 (ledger 안 entry 의 status 가 approval_required 인지)
             ledger_path = os.path.join(os.environ.get("CLAUDE_PROJECT_DIR", "."),
@@ -695,7 +698,9 @@ def run(ctx) -> str:
                 reasons = latest.get("approval_reasons", [])[:3]
                 return f"[ledger] + {result['request_id']} (APPROVAL REQUIRED · reasons={reasons} · class={classification})" + cx
             _append_raw(prompt, session_id, classification, "registered")
+            _mk("reread-raw")
             _open_web_control(result["request_id"])
+            _mk("web-control")
             return f"[ledger] + {result['request_id']} (event_id={result['event_id']} · class={classification})" + cx
         if result.get("status") == "duplicate_within_window":
             # 중복 의심이지만 원본은 raw 로그에 보존됨 · 실행만 보류 (사용자 지시 "원본 삭제 X")
