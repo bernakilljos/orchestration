@@ -723,6 +723,28 @@ def impact_selection(cwd: Path, changed: List[str]) -> Dict[str, Any]:
     return new
 
 
+def _helper_importers(cwd: Path, tests: List[str], changed_tests: List[str], why: Dict[str, str],
+                      reason: str = "바뀐 시험 모듈(%s)을 import") -> None:
+    """바뀐(또는 선택된) 시험 모듈(이름 stem)을 `from stem import` / `import stem` 으로 가져오는 시험을 why 에 추가 (제자리 갱신).
+    파일을 못 읽으면 그 시험을 포함한다 (참조 여부를 모르면 보수적으로)."""
+    stems = {Path(t).stem for t in changed_tests}
+    if not stems:
+        return
+    alt = "|".join(map(re.escape, sorted(stems)))
+    rx = re.compile(r"^\s*(?:from\s+(%s)\s+import\b|import\s+(%s)\b)" % (alt, alt), re.M)
+    for t in tests:
+        if t in why or not t.endswith(".py"):
+            continue
+        try:
+            text = (Path(cwd) / t).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            why[t] = "시험 도우미 import 여부 확인 불가 (읽기 실패 · 보수 포함)"
+            continue
+        m = rx.search(text)
+        if m:
+            why[t] = reason % (m.group(1) or m.group(2))
+
+
 def _impact_selection(cwd: Path, changed: List[str], indexed: bool) -> Dict[str, Any]:
     tracked = _project_files(cwd)
     rules = _collect_rules(cwd, tracked)
@@ -731,6 +753,9 @@ def _impact_selection(cwd: Path, changed: List[str], indexed: bool) -> Dict[str,
     tset = set(tests)
     code = [p for p in changed if Path(p).suffix in _SRC_EXT and p not in tset]
     why: Dict[str, str] = {t: "변경된 시험" for t in tests if t in changed}
+    # R375 aaa60d14 잔여 (12-19 실측): 시험 도우미로 쓰이는 시험 모듈(test_r314_e2e_scenarios 등)이 바뀌면 그것만 골라
+    #   그 모듈을 import 하는 시험 4개(test_r338 등)가 빠졌다 → 바뀐 시험 모듈을 import 하는 시험도 함께 (1단계 · 읽기 실패는 아래 보수 규칙)
+    _helper_importers(cwd, tests, [t for t in tests if t in changed and t.endswith(".py")], why)
     full = None
     kit = _kit_copies(cwd)
     for p in changed:
@@ -824,6 +849,10 @@ def _impact_selection(cwd: Path, changed: List[str], indexed: bool) -> Dict[str,
             if not direct:
                 full = "hook 등록 파일 %s (%s) 를 직접 다루는 시험이 없음" % (p, hooked[p])
                 break
+    # R375 aaa60d14: 선택된 시험에서 대상 경로·도우미를 import 해 쓰는 시험(test_r375_6ca3 ← test_r325 의 SCRIPT 등)은
+    #   대상 이름이 자기 본문에 없어 위 참조 판정으로 못 잡힌다 → 선택된 시험 모듈을 import 하는 시험도 함께 (1단계)
+    _helper_importers(cwd, tests, [t for t in tests if t in why and t.endswith(".py")], why,
+                      "선택된 시험 모듈(%s)을 import (대상 참조 상속)")
     n_sel = sum(1 for t in why if t.endswith(".py"))
     if n_sel > _TESTS_FULL and not full:
         full = "영향 시험 %d개 — 파일 단위 실행보다 전체 회귀가 빠름" % n_sel
