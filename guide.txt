@@ -3177,3 +3177,4 @@ scheduler_only goal 33 등록 (PENDING · 수동 호출 X) · 다음 자연 사�
 
 - 2026-12-19 R375 aaa60d14 잔여: 영향도 선택(independent_verifier.impact_selection)이 «바뀐 시험 모듈을 import 하는 시험»과 «선택된 시험 모듈을 import 해 대상 경로를 물려받는 시험»(test_r338 ← test_r314 등)도 함께 고름 · 이름 리터럴 없는 동적 import 가 새로 생기면 test_aaa60d14_dynamic_import_literal 시험이 실패해 알림(예외는 사유와 함께 목록에)
 - 2026-12-19 R375 4f65157a: 격리 게이트(gate-isolated.py)의 패키지 목록 캐시가 프로세스 수명 내내 유지돼 시험 도중·공유 대기 중 패키지 변경이 지문에 안 보이던 빈틈 수정 — env_key_fresh() 로 끝난 뒤·대기 뒤 다시 읽고, 시작/끝 지문이 다르면 결과 env=None(재사용·커밋 근거 불가 · env_start/env_end 기록) · 대기자는 주인 통과 + 환경 변경이면 통과·실패 공유 대신 지금 환경에서 1회 직접 실행(gate-reuse.log share-env-changed). 시험 test_4f65157a_env_cache_lifetime_20261219.py
+- 2026-12-19 R375 eef8804a: 메모리 71.3%/80% 차단 사례 재생 — 정책대로 물리 RAM 80.0% 에서 막힌 것(ram_table max 0)으로 확인 · 측정값 검사(repair_sandbox._measure_problems)가 phys_percent 의 NaN·None·범위 밖(0~100 밖) 값을 통과시켜 정상으로 판정하던 결함 수정(unknown 처리 · 키가 없는 옛 측정값은 종전 판정 유지). 시험 test_eef8804a_mem_713_80_replay_20261219.py
