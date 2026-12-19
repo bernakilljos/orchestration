@@ -115,6 +115,13 @@ def env_key() -> str | None:
 _ENV_CACHE: dict = {}
 
 
+def env_key_fresh() -> str | None:
+    """R375 4f65157a: 패키지 목록 캐시는 프로세스 수명 동안 유지되므로 긴 시험·공유 대기 뒤 판정 직전엔 다시 읽는다
+    (시험 도중 패키지 설치·삭제가 지문에 안 보이던 빈틈)."""
+    _ENV_CACHE.pop("pkgs", None)
+    return env_key()
+
+
 def _packages() -> list | None:
     try:
         from importlib import metadata
@@ -254,12 +261,18 @@ def _wait_and_share(repo: Path, pl, lock: Path, running: Path, keep: Path, tree:
         prev = json.loads(keep.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         prev = None
+    env_key_fresh()   # R375 4f65157a: 공유 대기 중 패키지가 바뀌었으면 재사용 판정에 반영
     if reusable(prev, tree, head):
         ok = publish(repo, tree, keep)
         print(f"[gate-isolated] 진행 중이던 같은 트리 시험의 통과 결과 공유 · 정본 {'복사' if ok else '복사 안 함(인덱스 바뀜)'}")
         _reuse_log(repo, "share-pass", tree)
         return 0 if ok or snap else 4
     iso = (prev or {}).get("isolated") or {}
+    if prev and prev.get("status") == "pass" and prev.get("tree") == tree and iso.get("head") == head:
+        # R375 4f65157a: 주인은 통과했지만 대기 중(또는 시험 중) 실행 환경이 바뀜 → 통과 공유 X · 실패로 잘못 공유 X · 새 환경에서 한 번 직접 실행
+        print("[gate-isolated] 같은 트리 통과 결과가 있으나 실행 환경 지문이 바뀜 — 지금 환경에서 다시 시험")
+        _reuse_log(repo, "share-env-changed", tree)
+        return "rerun"
     if (prev and prev.get("tree") == tree and iso.get("head") == head and iso.get("env") == info.get("env")
             and int(iso.get("started") or 0) >= int(info.get("started") or 0)):
         print(f"[gate-isolated] 진행 중이던 같은 트리 시험 결과 = {prev.get('status')} — 공유 (같은 입력 재실행 X · 고친 뒤 새 트리로)")
@@ -335,7 +348,7 @@ def run(repo: Path, runner=None, _shared: bool = False, snap: dict | None = None
     try:
         import time as _t
         try:   # 같은 입력 대기자가 결과를 공유하도록 진행 중 표시 (주인 판정은 잠금 · 이 파일은 정보용)
-            running.write_text(json.dumps({"tree": tree, "head": head, "env": env_key(), "pid": os.getpid(),
+            running.write_text(json.dumps({"tree": tree, "head": head, "env": env_key_fresh(), "pid": os.getpid(),
                                            "started": int(_t.time())}), encoding="utf-8")
         except OSError:
             pass
@@ -375,7 +388,12 @@ def run(repo: Path, runner=None, _shared: bool = False, snap: dict | None = None
         #   인덱스 트리는 커밋 전엔 이 저장소에만 있음(커밋 뒤 같은 트리 = 커밋 트리) → tree_in_head 로 표시
         _tmo = _timeout_sec(repo)
         _head_tree = (_git(repo, "rev-parse", f"{head}^{{tree}}") or "").strip()
-        res["isolated"] = {"head": head, "tree": tree, "env": env_key(), "started": started, "ended": int(time.time()),
+        _env0 = env_key()                  # 시작 때 읽은 지문 (캐시)
+        _env1 = env_key_fresh()            # R375 4f65157a: 끝난 뒤 다시 읽음 — 시험 도중 환경이 바뀌면 재사용 금지(env=None)
+        _env_rec = _env0 if _env0 == _env1 else None
+        if _env_rec is None:
+            print(f"[gate-isolated] 시험 도중 실행 환경 지문 변경 ({_env0} → {_env1}) — 이 결과는 재사용·커밋 근거 불가 (미검증)")
+        res["isolated"] = {"head": head, "tree": tree, "env": _env_rec, "env_start": _env0, "env_end": _env1, "started": started, "ended": int(time.time()),
                            "runner_pid": _RUN_INFO.get("pid"), "python": platform.python_version(),
                            "platform": platform.platform(terse=True), "exe": os.path.basename(sys.executable),
                            "timeout_sec": _tmo, "tree_in_head": _head_tree == tree,

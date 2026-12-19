@@ -3176,3 +3176,4 @@ scheduler_only goal 33 등록 (PENDING · 수동 호출 X) · 다음 자연 사�
 - 2026-12-19 R375 run_dag wave 격리·상위 중단 보완(7ef56c5b 보완): 작업 시작 직전·종료 직후 task_check 로 상위 멈춤 재확인 - 시작 전이면 dispatch 없이 취소(skipped·deferred) · 실행 중 작업은 강제 종료 없이 끝까지 두고 upper_stop_during_run 표기 · 실패 격리/의존 작업 건너뜀(사유)은 기존 동작 시험으로 고정 (test_7ef56c5b_wave_isolation_20261219.py)
 
 - 2026-12-19 R375 aaa60d14 잔여: 영향도 선택(independent_verifier.impact_selection)이 «바뀐 시험 모듈을 import 하는 시험»과 «선택된 시험 모듈을 import 해 대상 경로를 물려받는 시험»(test_r338 ← test_r314 등)도 함께 고름 · 이름 리터럴 없는 동적 import 가 새로 생기면 test_aaa60d14_dynamic_import_literal 시험이 실패해 알림(예외는 사유와 함께 목록에)
+- 2026-12-19 R375 4f65157a: 격리 게이트(gate-isolated.py)의 패키지 목록 캐시가 프로세스 수명 내내 유지돼 시험 도중·공유 대기 중 패키지 변경이 지문에 안 보이던 빈틈 수정 — env_key_fresh() 로 끝난 뒤·대기 뒤 다시 읽고, 시작/끝 지문이 다르면 결과 env=None(재사용·커밋 근거 불가 · env_start/env_end 기록) · 대기자는 주인 통과 + 환경 변경이면 통과·실패 공유 대신 지금 환경에서 1회 직접 실행(gate-reuse.log share-env-changed). 시험 test_4f65157a_env_cache_lifetime_20261219.py
