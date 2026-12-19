@@ -1,0 +1,13 @@
+{
+ "python": "3.14.2",
+ "os": "Windows-11",
+ "size": 1600000,
+ "partial_read": "{\"k\":1}\n",
+ "replace_onto_mapped": "PermissionError: [WinError 5] 액세스가 거부되었습니다: '<임시폴더>\\\\new.jsonl' -> '<임시폴더>\\\\big.jsonl'",
+ "remove_mapped": "PermissionError: [WinError 32] 다른 프로세스가 파일을 사용 중이기 때문에 프로세스가 액세스 할 수 없습니다: '<임시폴더>\\\\big.jsonl'",
+ "shrink_mapped": "PermissionError: [Errno 13] Permission denied",
+ "append_mapped": "성공",
+ "map_len_after_append": 1600000,
+ "file_len_after_append": 1600008,
+ "replace_after_close": "성공"
+}
