@@ -1,0 +1,40 @@
+import json,glob,os,heapq,collections,sys
+def unpack(e):
+    ids=e.get('executed_ids') or []
+    pk=e.get('executed_ids_packed')
+    if not ids and pk and pk.get('z'):
+        import base64,zlib
+        ids=zlib.decompress(base64.b64decode(pk['z'])).decode('utf-8').split('\n')
+    return ids
+def sim(order,dur,w):
+    h=[0.0]*w; heapq.heapify(h)
+    for f in order:
+        t=heapq.heappop(h); heapq.heappush(h,t+dur[f])
+    return max(h)
+files=sorted(glob.glob('.claude/state/regression-gate.*.json'),key=os.path.getmtime)[-12:]
+hist=collections.defaultdict(list)
+import statistics
+def H(f,cnt):
+    v=hist.get(f)
+    if v: return statistics.median(v[-5:])
+    allv=[statistics.median(x[-5:]) for x in hist.values() if x]
+    return None
+rows=[]
+for p in files:
+    g=json.load(open(p,encoding='utf-8'))
+    for ph in ('targeted_first','rest_phase'):
+        for e in ((g.get(ph) or {}).get('phase_evidence') or {}).get('run_events') or []:
+            fs=e.get('file_sec') or {}; w=int(e.get('workers') or 1)
+            if w<2 or len(fs)<10: continue
+            cnt=collections.Counter(i.split('::')[0].split('/')[-1] for i in unpack(e))
+            if not cnt: continue
+            dur={f:fs.get(f,0.0) for f in cnt}
+            by_count=sorted(dur,key=lambda f:-cnt[f])
+            by_true=sorted(dur,key=lambda f:-dur[f])
+            by_hist=sorted(dur,key=lambda f:(-(H(f,cnt) if H(f,cnt) is not None else 1e9), -cnt[f]))
+            by_mix=sorted(dur,key=lambda f:-(H(f,cnt) if H(f,cnt) is not None else 0.0))
+            lb=max(sum(dur.values())/w,max(dur.values()))
+            rows.append((os.path.basename(p)[16:28],ph,w,len(dur),round(sum(dur.values())),round(lb),round(sim(by_count,dur,w)),round(sim(by_hist,dur,w)),round(sim(by_mix,dur,w)),round(sim(by_true,dur,w))))
+            for f,v in fs.items(): hist[f].append(v)
+print('tree        phase           w files work  하한 개수순 이력(미지=앞) 이력(미지=뒤) 실측순')
+for r in rows: print(*r)

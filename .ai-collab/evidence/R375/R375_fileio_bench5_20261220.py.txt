@@ -1,0 +1,86 @@
+# R375 fileio bench5 (읽기 전용 측정 · 생산 코드 수정 없음). 실행: python -X utf8 <이 파일을 .py 로 복사해 임시폴더에서> 
+import json, orjson, os, sys, time, zlib, shutil, subprocess, tempfile, hashlib, statistics, glob, sqlite3, base64
+import psutil
+REPO = os.environ.get("BENCH_REPO") or os.getcwd()
+OUT = {}
+def cpu(): return psutil.cpu_percent(interval=0.5)
+def stat(xs): return {"med": round(statistics.median(xs), 6), "min": round(min(xs), 6), "max": round(max(xs), 6)}
+def run(cmd, cwd=REPO):
+    t = time.perf_counter(); r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True); return time.perf_counter() - t, r
+TMP = tempfile.mkdtemp(prefix="r375_bench5_"); OUT["tmp"] = TMP
+
+# 1) json vs orjson
+st = os.path.join(REPO, ".claude/state")
+js = sorted(glob.glob(st + "/*.json"), key=os.path.getsize, reverse=True)[:3]
+res = {}
+for p in js:
+    b = open(p, "rb").read(); t = {"json": [], "orjson": []}; cp = []
+    for _ in range(3):
+        cp.append(cpu())
+        s = time.perf_counter(); a = json.loads(open(p, encoding="utf-8").read()); t["json"].append(time.perf_counter() - s)
+        s = time.perf_counter(); o = orjson.loads(open(p, "rb").read()); t["orjson"].append(time.perf_counter() - s)
+    res[os.path.basename(p)] = {"bytes": len(b), "json": stat(t["json"]), "orjson": stat(t["orjson"]), "equal": a == o, "cpu": cp}
+OUT["1"] = res
+
+# 2) zlib
+ev = sorted(glob.glob(os.path.join(REPO, ".ai-collab/evidence/R375/*")), key=os.path.getsize, reverse=True)
+sizes = sorted(os.path.getsize(p) for p in ev)
+OUT["2_dist"] = {"n": len(sizes), "total": sum(sizes), "median": statistics.median(sizes), "p90": sizes[int(len(sizes) * .9)], "max": sizes[-1]}
+gate = sorted(glob.glob(st + "/regression-gate*.json"), key=os.path.getsize, reverse=True)
+inputs = {"evidence_max": ev[0], "evidence_3rd": ev[2], "evidence_median": ev[len(ev) // 2], "gate_max": gate[0], "gate_median": gate[len(gate) // 2]}
+z = {}
+for name, p in inputs.items():
+    d = open(p, "rb").read(); r = {"bytes": len(d)}
+    for lv in (1, 6, 9):
+        ts, cs, ds = [], [], []
+        for _ in range(3):
+            cs.append(cpu()); s = time.perf_counter(); c = zlib.compress(d, lv); ts.append(time.perf_counter() - s)
+            s = time.perf_counter(); zlib.decompress(c); ds.append(time.perf_counter() - s)
+        r["L%d" % lv] = {"comp": stat(ts), "decomp": stat(ds), "ratio": round(len(c) / len(d), 4), "cpu_med": statistics.median(cs)}
+    s = time.perf_counter(); [base64.b64encode(d) for _ in range(3)]; r["b64_enc_s"] = (time.perf_counter() - s) / 3
+    z[name] = r
+OUT["2"] = z
+
+# 3) worktree vs clone, copy2 vs copyfile
+head = run(["git", "rev-parse", "HEAD"])[1].stdout.strip()
+wt, cl, wtp = [], [], []; cps = []
+for i in range(3):
+    cps.append(cpu())
+    p = os.path.join(TMP, "wt%d" % i); t, r = run(["git", "worktree", "add", "--detach", p, head]); wt.append(t); wtp.append(p); assert r.returncode == 0, r.stderr
+    p2 = os.path.join(TMP, "cl%d" % i)
+    t1, r1 = run(["git", "clone", "--local", "--no-checkout", REPO, p2]); t2, r2 = run(["git", "checkout", head], cwd=p2)
+    cl.append(t1 + t2); OUT.setdefault("3_clone_parts", []).append([round(t1, 3), round(t2, 3), r1.returncode, r2.returncode])
+nfiles = len(run(["git", "ls-files"])[1].stdout.splitlines())
+for p in wtp: run(["git", "worktree", "remove", "--force", p])
+big = max((os.path.join(dp, f) for dp, _, fs in os.walk(os.path.join(REPO, ".ai-collab/evidence/R375")) for f in fs), key=os.path.getsize)
+c2, cf = [], []
+for i in range(3):
+    s = time.perf_counter(); shutil.copy2(big, os.path.join(TMP, "c2_%d" % i)); c2.append(time.perf_counter() - s)
+    s = time.perf_counter(); shutil.copyfile(big, os.path.join(TMP, "cf_%d" % i)); cf.append(time.perf_counter() - s)
+OUT["3"] = {"tracked_files": nfiles, "worktree": stat(wt), "clone+checkout": stat(cl), "cpu": cps, "bigfile": os.path.getsize(big), "copy2": stat(c2), "copyfile": stat(cf)}
+
+# 4) fixture repo
+fx = []
+for i in range(3):
+    d = os.path.join(TMP, "fx%d" % i); os.makedirs(d); s = time.perf_counter()
+    for c in (["init", "-q"], ["config", "user.email", "a@b"], ["config", "user.name", "x"]): run(["git"] + c, cwd=d)
+    for k in range(5): open(os.path.join(d, "f%d.txt" % k), "w").write("x" * 100)
+    run(["git", "add", "."], cwd=d); run(["git", "commit", "-q", "-m", "m"], cwd=d); fx.append(time.perf_counter() - s)
+OUT["4"] = {"fixture_init_add_commit": stat(fx), "count_objects": run(["git", "count-objects", "-v"])[1].stdout.split(), "cpu": cpu()}
+
+# 5) run_events 중복
+seen = {}; tot = 0; totb = 0; rid = {}; nfile = 0
+def walk(o):
+    global tot, totb
+    if isinstance(o, dict):
+        if isinstance(o.get("z"), str):
+            h = hashlib.sha256(o["z"].encode()).hexdigest(); tot += 1; totb += len(o["z"]); seen.setdefault(h, [0, len(o["z"])])[0] += 1
+        for v in o.values(): walk(v)
+    elif isinstance(o, list):
+        for v in o: walk(v)
+for p in glob.glob(st + "/regression-gate*.json"):
+    nfile += 1; d = orjson.loads(open(p, "rb").read()); walk(d)
+uniq = len(seen); ub = sum(v[1] for v in seen.values())
+OUT["5"] = {"files": nfile, "z_blocks": tot, "z_unique": uniq, "z_bytes_total": totb, "z_bytes_unique": ub,
+            "max_dup": max((v[0] for v in seen.values()), default=0)}
+print(json.dumps(OUT, ensure_ascii=False, indent=1))

@@ -1,0 +1,28 @@
+import importlib.util, json, os, statistics as st, subprocess, sys, tempfile, time
+from pathlib import Path
+repo = Path(sys.argv[1])
+spec = importlib.util.spec_from_file_location("gi", repo/".claude/scripts/gate-isolated.py")
+gi = importlib.util.module_from_spec(spec); spec.loader.exec_module(gi)
+def t(fn, n):
+    xs=[]
+    for _ in range(n):
+        a=time.perf_counter(); fn(); xs.append((time.perf_counter()-a)*1000)
+    return round(st.median(xs),2), round(max(xs),2)
+out={}
+a=time.perf_counter(); k=gi.env_key(); out["env_key_cold_ms"]=round((time.perf_counter()-a)*1000,1)
+out["env_key_warm_ms(med,max)"]=t(gi.env_key,20)
+out["env_key_fresh_ms(med,max)"]=t(gi.env_key_fresh,5)
+out["packages_n"]=len(gi._ENV_CACHE.get("pkgs") or [])
+res={"tree":"t","status":"pass","isolated":{"head":"h","env":k}}
+out["reusable_ms(med,max)"]=t(lambda: gi.reusable(res,"t","h"),20)
+# publish on temp git repo
+d=Path(tempfile.mkdtemp(prefix="c73pub-"))
+g=lambda *a: subprocess.run(["git",*a],cwd=d,capture_output=True,text=True).stdout.strip()
+g("init","-q"); (d/"a.txt").write_text("x"); g("add","a.txt")
+tree=g("write-tree"); rf=d/"r.json"; rf.write_text(json.dumps({"tree":tree,"status":"pass"}))
+(d/".claude/state").mkdir(parents=True)
+out["publish_same_tree_ms(med,max)"]=t(lambda: gi.publish(d,tree,rf),10)
+(d/"b.txt").write_text("y"); g("add","b.txt")
+out["publish_tree_changed_ms(med,max)"]=t(lambda: gi.publish(d,tree,rf),5)
+out["publish_tree_changed_result"]=gi.publish(d,tree,rf)
+print(json.dumps(out,ensure_ascii=False,indent=1))
