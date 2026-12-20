@@ -708,13 +708,27 @@
       "report_body_updated_at": "2026-12-20T13:44:41+00:00"
     },
     "R797": {
-      "linked": {
-        "ledger_id": "R810",
-        "blob": "1819ec966ad14cdef03ec287726e03c37e1a6634",
-        "items_open": 1,
-        "at": "2026-12-13T22:48:43+00:00"
+      "head_commit": "1456bd0620438dc8040cc8d3a041fe5784aa542f",
+      "base_commit": "1946f94b467a3f58c31f3d559c60745956d1e2e5",
+      "range_tip": "1456bd0620438dc8040cc8d3a041fe5784aa542f",
+      "status": "PARTIAL",
+      "report": "reports/R797.md",
+      "reported_at": "2026-12-20T15:25:31+00:00",
+      "reviewed": false,
+      "items_sig": "665f66b0cf05",
+      "report_blob": "f3493732ba7404ccf4327cd62b9545efa44f1c07",
+      "report_eps": [
+        {
+          "path": ".ai-collab/requests/R797.md",
+          "blob": "1819ec966ad14cdef03ec287726e03c37e1a6634",
+          "session": "5214cfe488e0",
+          "attempt": 16
+        }
+      ],
+      "answered": {
+        ".ai-collab/requests/R797.md": "1819ec966ad14cdef03ec287726e03c37e1a6634"
       },
-      "status": "PARTIAL"
+      "report_body_updated_at": "2026-12-20T15:26:06+00:00"
     },
     "R798": {
       "linked": {
