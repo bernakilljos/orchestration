@@ -124,3 +124,26 @@ def test_hold_next_changes_state_so_next_candidate_is_offered_again(env):
     rc, err = _stop(rl, SA, active=True)
     assert rc == 2 and "test_widget.py" in err                                 # 보류 = 상태 변화 → 다음 후보 포함 재안내
     assert _stop(rl, SA, active=True)[0] != 2                                  # 같은 보류 상태 재진입 = 다시 억제 (무한 차단 X)
+
+
+@pytest.mark.parametrize("reason,ok", [
+    # 245b7a38 gate47 실측 원문 = 게이트 사본과의 «파일 충돌» 만 제약 → 거부 (작업 폴더 개발은 가능)
+    ("파일 충돌: 대상(gate-isolated·independent_verifier 게이트 경로)이 gate46 실패 수정분과 같은 파일이라 gate47 커밋 전 손대면 "
+     "시험 판과 어긋남 · 개발 단계 불가: 같은 파일 Writer=1 · 재평가: gate47 커밋 직후", False),
+    ("같은 파일이 회귀 시험 중이라 스테이징 판과 어긋남 · 개발 단계 불가", False),
+    # 다른 실제 제약이 함께 있으면 허용 (기존 계약 · 자원 실측·승인)
+    ("자원: CPU 단독 실측 — gate45 부하가 측정 오염 · 개발 단계 완료: 측정 스크립트 작성", True),
+    ("승인 appr-1234 대기 · gate 뒤 커밋 · 개발 단계 완료: 코드 작성", True),
+    # 게이트 언급 없는 진짜 파일 충돌(다른 세션 작업 중) = 허용
+    ("파일 충돌: 다른 세션이 request-ledger.py 수정 중 (Writer=1)", True),
+])
+def test_hold_reason_gate_copy_file_conflict_rejected(env, monkeypatch, reason, ok):
+    """245b7a38: gate47 DEV-IDLE 재발 원인 = 고정 사본에서 도는 게이트를 이유로 한 «파일 충돌» 보류를 원장이 받아 후보 0 → Stop 허용."""
+    rl, ct, tmp = env
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", SA)
+    buf = io.StringIO()
+    with contextlib.redirect_stderr(buf), contextlib.redirect_stdout(io.StringIO()):
+        rc = rl.cmd_hold_next("R375@4f65157a51d625f3", reason, blocked=True)
+    assert (rc == 0) is ok, buf.getvalue()
+    if not ok:
+        assert rc == 4 and "고정 사본" in buf.getvalue()

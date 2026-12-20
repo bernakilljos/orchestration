@@ -1910,6 +1910,20 @@ _HOLD_CONSTRAINT_RX = re.compile(r"파일|충돌|의존|선행|앞\s*작업|결�
                                  r"실측|측정|다른\s*PC|외부|사용자\s*결정|판정|권한|네트워크|R\d+|[0-9a-f]{8}", re.I)
 
 
+# R375 245b7a38 (gate47 DEV-IDLE 재발 원인 · 12-20 14:4x 실측): Claude 가 «파일 충돌: gate47 커밋 전 손대면 시험 판과 어긋남 · 개발 단계 불가»로
+#   후보 4건을 보류 → 위 두 검사를 통과(«파일·충돌» 범주 + «개발 단계» 표기) → 후보 0 → 백그라운드 게이트 대기로 Stop 허용.
+#   격리 게이트는 고정 사본에서 돌아 작업 폴더 수정은 충돌이 아니다 (보류 대상 = git add·커밋·병합뿐) → 게이트를 이유로 한 파일 충돌은 거부.
+#   자원(CPU·메모리 부하 실측)·승인·외부/사용자 결정·다른 PC 처럼 실제 다른 제약이 함께 적힌 사유는 그대로 허용.
+_GATE_RX = re.compile(r"gate\s*\d*|게이트|회귀\s*시험", re.I)
+_GATE_FILE_RX = re.compile(r"파일\s*충돌|같은\s*파일|시험(한)?\s*판|스테이징|커밋\s*(전|뒤|후|직후)|어긋")
+_OTHER_CONSTRAINT_RX = re.compile(r"자원|부하|메모리|CPU|RAM|디스크|승인|approval|appr-|외부|사용자\s*결정|다른\s*PC|권한|네트워크", re.I)
+
+
+def _gate_file_conflict_only(reason: str) -> bool:
+    """사유가 «실행 중 게이트와 같은 파일» 만을 제약으로 드는가 (다른 실제 제약 없음)."""
+    return bool(_GATE_RX.search(reason) and _GATE_FILE_RX.search(reason) and not _OTHER_CONSTRAINT_RX.search(reason))
+
+
 def cmd_hold_next(cid: str, reason: str, blocked: bool = False) -> int:
     """hold-next <후보 ID> --reason <8자 이상> — 실제 제약이 있는 작업만 잠시 건너뛰고 그다음 후보로 (완료·차단 처리 아님).
     a79db046 기아 방지: 같은 후보를 이 세션에서 starvation_hold_max 번 넘게 보류하면 거부 (rc 3) — 실제 배정(dispatch-start)하거나
@@ -1925,6 +1939,11 @@ def cmd_hold_next(cid: str, reason: str, blocked: bool = False) -> int:
         print(f"[ledger] {cid} 보류 거부 — 시험·실측 대기는 검증 단계 사유 · 개발 단계는 지금 진행 가능 "
               "(측정 코드·호출부 분석·fixture·병목 설계). 개발 단계를 끝냈거나 못 하는 이유를 사유에 함께: «개발 단계 완료: …» / «개발 단계 불가: …»",
               file=sys.stderr)
+        return 4
+    if _gate_file_conflict_only(reason):
+        print(f"[ledger] {cid} 보류 거부 — 회귀 게이트는 고정 사본에서 돌아 작업 폴더 수정은 파일 충돌이 아님 "
+              "(게이트 중 보류 = git add·커밋·병합·무거운 시험 묶음뿐). 작업 폴더에서 지금 개발하고 커밋만 게이트 뒤로 · "
+              "실제 다른 제약(자원 부하 실측·승인·외부/사용자 결정)이 있으면 그 범주를 사유에 적으세요", file=sys.stderr)
         return 4
     if not _HOLD_CONSTRAINT_RX.search(reason):
         print(f"[ledger] {cid} 보류 거부 — 실제 제약 근거가 없음. 사유에 파일 충돌·선행 의존(R·커밋)·자원(메모리·CPU)·승인·실측 조건·"
