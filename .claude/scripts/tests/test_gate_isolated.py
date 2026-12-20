@@ -311,6 +311,8 @@ def test_r354_result_records_reproduction_metadata(tmp_path, monkeypatch):
     iso = json.loads((repo / gi.GATE_REL).read_text(encoding="utf-8"))["isolated"]
     assert head in iso["repro"] and tree in iso["repro"] and "regression-gate" in iso["repro"]     # 전체 SHA
     assert iso["head"] == head and iso["tree"] == tree and iso["tree_in_head"] is False         # 스테이징 트리 = 커밋 전
+    # 12-20 R375 4f65157a: worktree 준비 비용·새 생성 여부 기록 (종전 미기록)
+    assert isinstance(iso["prep_sec"], float) and iso["prep_sec"] >= 0 and isinstance(iso["worktree_created"], bool)
     assert f"REGRESSION_GATE_TIMEOUT_SEC={iso['timeout_sec']}" in iso["repro"] and iso["env"] in iso["repro"]
     assert iso["python"] == platform.python_version() and iso["platform"] and iso["exe"]
     assert iso["ended"] >= iso["started"] and "runner_pid" in iso

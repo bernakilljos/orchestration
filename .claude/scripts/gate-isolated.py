@@ -354,6 +354,8 @@ def run(repo: Path, runner=None, _shared: bool = False, snap: dict | None = None
             pass
         _reuse_log(repo, "run", tree)
         wt = worktree_path(repo, tree) if snap else worktree_path(repo)   # 기본 호출 형태는 종전 그대로
+        _prep0 = _t.perf_counter()        # 12-20 R375 4f65157a: worktree 준비 비용(생성·트리 펼치기)을 결과에 남김 (종전 미기록)
+        _wt_new = not (wt / ".git").exists()
         if not (wt / ".git").exists():
             if _git(repo, "worktree", "add", "--detach", str(wt), head, isolated=True) is None:
                 print(f"[gate-isolated] worktree 생성 실패: {wt}")
@@ -361,7 +363,9 @@ def run(repo: Path, runner=None, _shared: bool = False, snap: dict | None = None
         if _git(wt, "reset", "-q", "--soft", head, isolated=True) is None or _git(wt, "read-tree", "-u", "--reset", tree, isolated=True) is None:
             print(f"[gate-isolated] worktree 에 트리 {tree[:8]} 펼치기 실패")
             return 1
-        print(f"[gate-isolated] 트리 {tree[:8]} (HEAD {head[:8]}) 시험 시작 · 폴더 {wt} · 메인 작업 트리는 계속 개발 가능")
+        _prep_sec = round(_t.perf_counter() - _prep0, 3)
+        print(f"[gate-isolated] 트리 {tree[:8]} (HEAD {head[:8]}) 시험 시작 · 폴더 {wt} · 메인 작업 트리는 계속 개발 가능"
+              f" · 준비 {_prep_sec}초({'새로 생성' if _wt_new else '기존 폴더 재사용'})")
         src = wt / GATE_REL
         try:
             src.unlink()   # R375 리뷰 22:07: 재사용 폴더에 남은 지난 결과를 새 결과로 착각해 복사하지 않게 시작 전에 치움
@@ -397,6 +401,7 @@ def run(repo: Path, runner=None, _shared: bool = False, snap: dict | None = None
                            "runner_pid": _RUN_INFO.get("pid"), "python": platform.python_version(),
                            "platform": platform.platform(terse=True), "exe": os.path.basename(sys.executable),
                            "timeout_sec": _tmo, "tree_in_head": _head_tree == tree,
+                           "prep_sec": _prep_sec, "worktree_created": _wt_new,
                            "repro": f"git worktree add --detach <폴더> {head} && cd <폴더> && git read-tree -u --reset {tree}"
                                     f" && REGRESSION_GATE_TIMEOUT_SEC={_tmo} python -X utf8 .claude/scripts/lib/independent_verifier.py regression-gate"
                                     f" (env 지문 {env_key()} 일치 확인 · 트리가 커밋 전이면 이 저장소에서만 · 커밋 뒤 커밋 SHA 로)"}
