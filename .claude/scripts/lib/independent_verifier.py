@@ -4126,7 +4126,9 @@ def _planned_count(out: str) -> Optional[Dict[str, Any]]:
 # 12-19 R375 e84cb641 (검토 반례): pytest.ini 의 python_files 만 바꾸면 write-tree 는 바뀌어도 확장자 필터 지문은 같아
 #   커밋 훅이 지난 게이트 결과를 «최신» 으로 받아들였다 → 시험 정책 파일·의존성 목록(_DEPS_FULL)도 지문에 포함.
 #   커밋 훅(pre-commit-full-check.sh)의 같은 계산과 일치해야 한다 — 시험이 대조.
-_GATE_POLICY_RX = re.compile(r"(^|/)(pytest\.ini|tox\.ini|\.coveragerc)$", re.I)
+# 12-20 R375 0489578f 잔여: 코드가 이름으로 읽는 설정(_CONFIG_EXT 의 .toml·.ini·.cfg)은 영향 선택(impact_selection)엔 들어가는데
+#   지문·커밋 훅 게이트 요구에선 빠졌다(.json·.yml 은 _CODE_EXT 로 이미 포함) → 같은 설정 집합으로 맞춘다 (커밋 훅 POLICY_RX 와 일치 · 시험 대조)
+_GATE_POLICY_RX = re.compile(r"(^|/)(pytest\.ini|tox\.ini|\.coveragerc)$|\.(toml|ini|cfg)$", re.I)
 
 
 def _gate_input(path: str) -> bool:

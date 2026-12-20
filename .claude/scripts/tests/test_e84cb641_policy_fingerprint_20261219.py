@@ -110,3 +110,15 @@ def test_wt_fingerprint_sees_unstaged_policy_edit(tmp_path):
     assert iv._wt_code_fp(d) == base
     (d / "pytest.ini").write_text("[pytest]\npython_files = check_*.py\n", encoding="utf-8")
     assert iv._wt_code_fp(d) != base
+
+
+# ── 12-20 R375 0489578f 잔여: 코드가 읽는 설정(.toml·.ini·.cfg)은 영향 선택(_CONFIG_EXT)엔 있는데 지문·훅에서 빠졌다 ──
+def test_config_ext_is_gate_input_and_hook_agrees():
+    sh = (KIT / ".claude/hooks/pre-commit-full-check.sh").read_text(encoding="utf-8")
+    rx = re.compile(re.search(r"POLICY_RX='([^']*)'", sh).group(1), re.I)
+    for n in [".codex/config.toml", "setup/modules/x.ini", "conf/a.cfg", ".claude/config/x.json", "x.yaml"]:
+        assert n.lower().endswith(iv._CONFIG_EXT)
+        assert iv._gate_input(n), n                                     # 영향 선택 대상이면 게이트 입력
+        assert bool(rx.search(n)) or n.lower().endswith(iv._CODE_EXT), n  # 커밋 훅도 게이트 요구
+    for n in [".ai-collab/x.toml", "notes/config.toml.md", "README.md", "a.ini.bak"]:
+        assert not iv._gate_input(n), n

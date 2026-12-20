@@ -141,7 +141,7 @@ fi
 #    보고서 게시가 막히던 것 제외 (커밋 대상에 실제 코드가 있으면 종전대로 게이트 필수).
 #    12-19 R375 e84cb641: 시험 정책 파일(pytest.ini·tox.ini·.coveragerc)·의존성 목록만 바꾼 커밋도 게이트 요구 + 지문 포함
 #    (= independent_verifier._gate_input · 종전 확장자 필터만이라 pytest.ini 수집 범위 변경이 지난 게이트 결과로 통과)
-POLICY_RX='(^|/)(pytest\.ini|tox\.ini|\.coveragerc|requirements[^/]*\.txt|constraints[^/]*\.txt|pyproject\.toml|setup\.cfg|Pipfile(\.lock)?|poetry\.lock|uv\.lock|package(-lock)?\.json|pnpm-lock\.yaml|yarn\.lock)$'
+POLICY_RX='(^|/)(pytest\.ini|tox\.ini|\.coveragerc|requirements[^/]*\.txt|constraints[^/]*\.txt|pyproject\.toml|setup\.cfg|Pipfile(\.lock)?|poetry\.lock|uv\.lock|package(-lock)?\.json|pnpm-lock\.yaml|yarn\.lock)$|\.(toml|ini|cfg)$'
 if [ "${PRECOMMIT_PREFLIGHT:-0}" != 1 ] && { echo "$STAGED" | grep -v '^\.ai-collab/' | grep -qiE '\.(py|sh|ps1|psm1|bat|cmd|js|ts|tsx|vue|jsx|mjs|cjs|json|java|xml|yml|yaml|go|vbs)$' || echo "$STAGED" | grep -v '^\.ai-collab/' | grep -qiE "$POLICY_RX"; } && [ -f .claude/scripts/lib/independent_verifier.py ]; then
   TREE=$(git write-tree 2>/dev/null || echo "")
   PYBIN=$(command -v python || command -v python3 || echo "")
