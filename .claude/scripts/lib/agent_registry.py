@@ -60,6 +60,54 @@ def _parse_frontmatter(text: str) -> (Dict[str, str], str):
     return meta, text[end + 4:].lstrip("-\n")
 
 
+DEFAULT_MODEL = "claude-opus-5-5"          # .md 에 model 이 없을 때의 종전 기본값 (선언 파일 항목도 같은 값 · 정본 1곳)
+# R794 Q04: 선언 파일(agent_sdk.load_agent_manifest) 소비자 — 이 파일이 있을 때만 읽음 (없으면 종전 동작 그대로 · 새 환경변수 없음)
+MANIFEST_CANDIDATES = (ROOT / ".claude" / "config" / "agent-manifest.yaml", ROOT / ".claude" / "config" / "agent-manifest.json")
+MANIFEST_ERRORS: List[str] = []             # 마지막 load_agents 의 선언 파일 오류 (조용히 버리지 않음 · 예외 대신 기록)
+
+
+def _manifest_agents(md_names: set) -> List[Dict[str, Any]]:
+    """선언 파일 항목을 .md 항목과 같은 모양으로 정규화. run_dag 가 쓰는 body·model·tools 를 채운다.
+    - 같은 name 이 .md 에 있으면 .md 우선 (선언 파일 항목은 제외 + 오류 기록 · 기존 에이전트를 덮지 않음)
+    - tools 비면 선언 capabilities 로 도구를 정함 · tools 가 있으면 capabilities 가 그 도구로 충족돼야 함 (권한보다 큰 능력 선언 거부)
+    - 알 수 없는 도구 이름 = 거부 · model 없음 = DEFAULT_MODEL · body = description (시스템 프롬프트)"""
+    MANIFEST_ERRORS.clear()
+    path = next((p for p in MANIFEST_CANDIDATES if p.exists()), None)
+    if path is None:
+        return []
+    try:
+        import agent_sdk                     # 지연 import (agent_sdk 가 이 모듈을 import 함 · 순환 방지)
+    except ImportError:
+        if str(LIB) not in sys.path:
+            sys.path.insert(0, str(LIB))
+        import agent_sdk
+    raw, errs = agent_sdk.load_agent_manifest(str(path))
+    MANIFEST_ERRORS.extend(f"{path.name}: {e}" for e in errs)
+    out = []
+    for a in raw:
+        name = a["name"]
+        if name in md_names or name in {o["name"] for o in out}:
+            MANIFEST_ERRORS.append(f"{path.name}: agent '{name}': 이름 중복 — 기존 항목 유지, 이 항목 제외")
+            continue
+        tools = set(a.get("tools") or [])
+        unknown = sorted(tools - ALL_TOOLS)
+        if unknown:
+            MANIFEST_ERRORS.append(f"{path.name}: agent '{name}': 알 수 없는 도구 {unknown}")
+            continue
+        caps = set(a["capabilities"])
+        if not tools:
+            tools = set().union(*(TOOL_CAPS[c] for c in caps))
+        elif not caps <= {c for c, ts in TOOL_CAPS.items() if tools & ts}:
+            MANIFEST_ERRORS.append(f"{path.name}: agent '{name}': capabilities {sorted(caps)} 가 tools 로 충족되지 않음")
+            continue
+        m = a.get("model")
+        out.append({"name": name, "file": a.get("file", path.name), "description": a.get("description", ""),
+                    "tools": sorted(tools), "capabilities": sorted(caps),
+                    "model": MODEL_ALIAS.get(m or "", m or DEFAULT_MODEL),
+                    "body": (a.get("description") or "").strip(), "source": "manifest:" + path.name})
+    return out
+
+
 def load_agents() -> List[Dict[str, Any]]:
     agents = []
     for f in sorted(AGENTS_DIR.glob("*.md")):
@@ -71,8 +119,9 @@ def load_agents() -> List[Dict[str, Any]]:
         caps = sorted(c for c, ts in TOOL_CAPS.items() if tools & ts)
         agents.append({"name": meta["name"], "file": f.name, "description": meta.get("description", ""),
                        "tools": sorted(tools), "capabilities": caps,
-                       "model": MODEL_ALIAS.get(meta.get("model", ""), meta.get("model") or "claude-opus-5-5"),
+                       "model": MODEL_ALIAS.get(meta.get("model", ""), meta.get("model") or DEFAULT_MODEL),
                        "body": body.strip()})
+    agents.extend(_manifest_agents({a["name"] for a in agents}))
     return agents
 
 
