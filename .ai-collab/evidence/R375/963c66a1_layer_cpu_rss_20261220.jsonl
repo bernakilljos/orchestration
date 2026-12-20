@@ -1,0 +1,4 @@
+{"layer": "미분류", "file": "test_claim_fencing_callers_20261218.py", "wall": 11.1, "cpu": 5.0, "peak_rss_mb": 88, "max_procs": 4, "rc": 0, "tail": ["============================= 18 passed in 10.00s ============================="]}
+{"layer": "extension", "file": "test_fable_weekly_cap_20261218.py", "wall": 17.8, "cpu": 7.6, "peak_rss_mb": 77, "max_procs": 3, "rc": 0, "tail": ["============================= 13 passed in 16.30s ============================="]}
+{"layer": "integration", "file": "test_phase17_ops_fixes.py", "wall": 114.2, "cpu": 20.5, "peak_rss_mb": 205, "max_procs": 9, "rc": 0, "tail": ["======================= 141 passed in 113.13s (0:01:53) ======================="]}
+{"layer": "core", "file": "test_review_queue_r375.py", "wall": 107.5, "cpu": 30.2, "peak_rss_mb": 126, "max_procs": 6, "rc": 0, "tail": ["======================= 38 passed in 106.62s (0:01:46) ========================"]}

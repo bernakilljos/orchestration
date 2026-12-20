@@ -1,0 +1,22 @@
+# 계층 대표 파일 1개씩 단독 실행 · 프로세스 트리 CPU(user+sys)·최대 RSS 합·wall 측정 (읽기 전용 시험 실행)
+import psutil, subprocess, sys, time, json
+files = [("미분류","test_claim_fencing_callers_20261218.py"),("extension","test_fable_weekly_cap_20261218.py"),
+         ("integration","test_phase17_ops_fixes.py"),("core","test_review_queue_r375.py")]
+out=[]
+for layer,f in files:
+    t0=time.time()
+    p=subprocess.Popen([sys.executable,"-X","utf8","-m","pytest","-q","-p","no:cacheprovider",".claude/scripts/tests/"+f],stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+    pp=psutil.Process(p.pid); cpu={}; peak=0; nproc=1
+    while p.poll() is None:
+        try:
+            procs=[pp]+pp.children(recursive=True); nproc=max(nproc,len(procs)); rss=0
+            for q in procs:
+                try:
+                    c=q.cpu_times(); cpu[q.pid]=c.user+c.system; rss+=q.memory_info().rss
+                except psutil.Error: pass
+            peak=max(peak,rss)
+        except psutil.Error: pass
+        time.sleep(0.2)
+    tail=p.stdout.read().decode('utf-8','replace').strip().splitlines()[-1:]
+    r=dict(layer=layer,file=f,wall=round(time.time()-t0,1),cpu=round(sum(cpu.values()),1),peak_rss_mb=round(peak/2**20),max_procs=nproc,rc=p.returncode,tail=tail)
+    print(json.dumps(r,ensure_ascii=False),flush=True); out.append(r)
