@@ -1,0 +1,21 @@
+# 시험 1파일 실행 중 자식 프로세스 종류 분류 (실행 파일 이름 + git/python 하위 명령) · 0.05초 표본(짧은 자식은 일부 빠짐 = 하한)
+import psutil, subprocess, sys, time, json, collections, os
+f=sys.argv[1]; p=subprocess.Popen([sys.executable,"-X","utf8","-m","pytest","-q","-p","no:cacheprovider",".claude/scripts/tests/"+f],stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+root=psutil.Process(p.pid); kinds={}; t0=time.time()
+while p.poll() is None:
+    try: ch=root.children(recursive=True)
+    except psutil.Error: ch=[]
+    for q in ch:
+        if q.pid in kinds: continue
+        try:
+            cl=q.cmdline(); exe=os.path.basename(cl[0]).lower() if cl else q.name().lower()
+            sub=""
+            if "git" in exe and len(cl)>1: sub=next((a for a in cl[1:] if not a.startswith("-") and "=" not in a),"")
+            elif "python" in exe: sub=next((os.path.basename(a) for a in cl[1:] if a.endswith(".py") or a in ("-c","-m")),"")
+            elif exe in ("bash.exe","sh.exe"): sub=next((os.path.basename(a) for a in cl[1:] if a.endswith(".sh")),"-c")
+            kinds[q.pid]=f"{exe} {sub}".strip()
+        except psutil.Error: pass
+    time.sleep(0.05)
+tail=p.stdout.read().decode("utf-8","replace").strip().splitlines()[-1:]
+c=collections.Counter(kinds.values())
+print(json.dumps(dict(file=f,wall=round(time.time()-t0,1),children=len(kinds),top=c.most_common(15),tail=tail),ensure_ascii=False))
