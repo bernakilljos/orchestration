@@ -882,7 +882,7 @@ def test_66_chunk_real_run_collection_set_exact_ids_and_learns_peaks(tmp_path, m
 def test_66_peaks_learned_only_from_complete_batches_and_keep_max(tmp_path, monkeypatch):
     import independent_verifier as iv
     monkeypatch.setenv("ORCA_GATE_MEM_WAIT_SEC", "0")
-    monkeypatch.setenv("ORCA_GATE_CHUNKS", "5")
+    monkeypatch.setenv("ORCH_GATE_CHUNKS", "5")
     monkeypatch.setattr(sb, "commit_memory", lambda: cm(70.0, free=6.0, phys=6.0))
     broken = lambda a: (set(), "1 failed", 1, _rows_for(a), 2.0, 5)                    # noqa: E731 — fail_no_list = 학습 X
     low = lambda a: (set(), "1 passed", 0, _rows_for(a), 1.0, 5)                       # noqa: E731
@@ -987,7 +987,7 @@ def test_70_exact_nodeid_contract(tmp_path, monkeypatch, mode, ok):
     import tempfile
     import independent_verifier as iv
     monkeypatch.setenv("ORCA_GATE_MEM_WAIT_SEC", "0")
-    monkeypatch.setenv("ORCA_GATE_CHUNKS", "1")
+    monkeypatch.setenv("ORCH_GATE_CHUNKS", "1")
     monkeypatch.setattr(sb, "commit_memory", lambda: cm(70.0, free=6.0, phys=6.0))
     repo = _param_repo(tmp_path, volatile=(mode != "exact"))
     ids0, _w, _rc, _s = iv._pytest_collect(repo, ["tests"], 120)

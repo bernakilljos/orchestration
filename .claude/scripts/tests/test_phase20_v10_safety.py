@@ -1980,8 +1980,9 @@ def test_memory_wait_skips_only_when_absolute_headroom_is_enough(monkeypatch):
     import repair_sandbox as sb
     import independent_verifier as iv
     monkeypatch.setenv("ORCA_GATE_MEM_WAIT_SEC", "1")
-    monkeypatch.delenv("ORCA_GATE_MEM_FREE_GB", raising=False)
-    monkeypatch.delenv("ORCA_GATE_PHYS_FREE_GB", raising=False)
+    for k in ("GATE_MEM_FREE_GB", "GATE_PHYS_FREE_GB"):                 # R375 3490ba71: 정본·레거시 둘 다 비움
+        monkeypatch.delenv(iv._names.env_name(k), raising=False)
+        monkeypatch.delenv(iv._names.legacy_env_name(k), raising=False)
     monkeypatch.delenv("ORCA_GATE_MEM_ABSOLUTE", raising=False)
     sb_cm = {"percent": 87.5, "free_gb": 3.22, "phys_free_gb": 4.66}
     monkeypatch.setattr(sb, "commit_memory", lambda: dict(sb_cm, measured=True))
@@ -2446,9 +2447,9 @@ def test_r352_memory_need_from_measured_history_and_watch(monkeypatch):
     여유 충분이면 대기 없음 · 이력상 부족하면 대기 · 90%+ 보류 · 기본 꺼짐은 그대로 · 측정 불가는 0 으로 만들지 않음."""
     import repair_sandbox as sb
     import independent_verifier as iv
-    for k in ("ORCA_GATE_MEM_FREE_GB", "ORCA_GATE_PHYS_FREE_GB", "ORCA_GATE_MEM_MARGIN_X", "ORCA_GATE_MEM_MARGIN_GB",
-              "ORCA_GATE_MEM_MIN_GB"):
-        monkeypatch.delenv(k, raising=False)
+    for k in ("GATE_MEM_FREE_GB", "GATE_PHYS_FREE_GB", "GATE_MEM_MARGIN_X", "GATE_MEM_MARGIN_GB", "GATE_MEM_MIN_GB"):
+        monkeypatch.delenv(iv._names.env_name(k), raising=False)       # R375 3490ba71: 정본·레거시 둘 다 비움
+        monkeypatch.delenv(iv._names.legacy_env_name(k), raising=False)
     assert iv._gate_mem_need(None) == (2.0, 3.0)                       # 이력 없음 = 종전 기본값
     assert iv._gate_mem_need([1.2, 3.0]) == (5.0, 3.0)                 # 최대 3.0 × 1.5 + 0.5
     assert iv._gate_mem_need([0.1])[0] == 1.0                          # 하한

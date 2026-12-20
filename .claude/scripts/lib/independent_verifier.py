@@ -51,6 +51,12 @@ try:  # R824 12-18: 환경 지문의 pytest 환경 변수 선택 정본 (gate-is
 except ImportError:  # 호출 측 sys.path 에 lib 가 없을 때 (이 파일 위치 기준으로 한 번 더)
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from gate_env_inputs import pytest_env_items, gate_env_items
+try:  # R375 3490ba71: 정본 이름 맵·레거시 alias (단일 출처) — gate-isolated 는 이 파일을 경로로 직접 로드하고 gate_env_inputs 는
+    #   이미 sys.modules 에 있어 위 except(경로 보강)를 안 탄다 → 여기서도 같은 보강 (gate55 사전 검사 ModuleNotFoundError 실측)
+    import orch_names as _names
+except ImportError:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import orch_names as _names
 
 ROOT = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path(__file__).resolve().parents[3])
 DB = ROOT / ".claude" / "state" / "orca.db"
@@ -882,15 +888,15 @@ def _gate_mem_need(history: Optional[List[float]] = None) -> tuple:
     물리 기준은 강제 종료 시점 물리 여유 2.3GB 보다 위 (3.0). 모두 환경 변수로 조정 (이름 붙인 안전 상수)."""
     def _f(name, default):
         try:
-            return max(0.0, float(os.environ.get(name, default)))
+            return max(0.0, float(_names.env_get(name, default)))
         except ValueError:
             return float(default)
-    floor = _f("ORCA_GATE_MEM_FREE_GB", "2.0")
+    floor = _f("ORCH_GATE_MEM_FREE_GB", "2.0")
     used = [float(x) for x in (history or []) if isinstance(x, (int, float)) and x >= 0]
     if used:
-        need = max(used) * _f("ORCA_GATE_MEM_MARGIN_X", "1.5") + _f("ORCA_GATE_MEM_MARGIN_GB", "0.5")
-        floor = max(need, _f("ORCA_GATE_MEM_MIN_GB", "1.0"))
-    return floor, _f("ORCA_GATE_PHYS_FREE_GB", "3.0")
+        need = max(used) * _f("ORCH_GATE_MEM_MARGIN_X", "1.5") + _f("ORCH_GATE_MEM_MARGIN_GB", "0.5")
+        floor = max(need, _f("ORCH_GATE_MEM_MIN_GB", "1.0"))
+    return floor, _f("ORCH_GATE_PHYS_FREE_GB", "3.0")
 
 
 class _CommitWatch:
@@ -1614,7 +1620,7 @@ def _pytest_chunked(cwd: Path, tests: List[str], timeout: int, res: Dict[str, An
     except ValueError:
         wait_max = 300.0
     try:
-        phys_min = max(0.0, float(os.environ.get("ORCA_GATE_CHUNK_PHYS_MIN_GB", "1.5")))   # 묶음 하나 시작에 남길 물리 여유 하한
+        phys_min = max(0.0, float(_names.env_get("ORCH_GATE_CHUNK_PHYS_MIN_GB", "1.5")))   # 묶음 하나 시작에 남길 물리 여유 하한
     except ValueError:
         phys_min = 1.5
     ctx = _peaks_ctx()
@@ -1702,7 +1708,7 @@ def _pytest_chunked(cwd: Path, tests: List[str], timeout: int, res: Dict[str, An
         return _finish(-2, "분할 실행 보류 — 단일 시험 파일도 여유보다 큼 (%s 필요 %.2fGB > 여유 %.2fGB)" % (
             too_big[0], _known(too_big[0]), avail))
     try:
-        n = int(os.environ.get("ORCA_GATE_CHUNKS", "0"))
+        n = int(_names.env_get("ORCH_GATE_CHUNKS", "0"))
     except ValueError:
         n = 0
     n = n if n > 0 else max(2, math.ceil(need_gb / max(0.5, avail)))
@@ -3318,9 +3324,11 @@ TIMING_LEARN_LAST: Dict[str, Any] = {}
 GATE_SCOPE_ENV = ("ORCH_GATE_HISTORY_DIR", "ORCH_GATE_WORKTREE", "REGRESSION_GATE_TIMEOUT_SEC")   # 게이트 프로세스가 넣는 값 — 시험 자식 X
 # 운영자가 게이트에 주는 조정값 — 게이트 프로세스는 읽지만 시험 결과가 이것에 좌우되면 안 됨 (시험은 monkeypatch 로 직접 설정)
 # 보존(시험에 필요): ORCA_GATE_TIMING_TESTS(conftest 직렬 분류) · ORCA_BATCH_OUTCOMES(결과 플러그인) · ORCHESTRATION_ROOT·TEMP·TMP(스냅샷 격리)
-GATE_OPERATOR_ENV = ("ORCA_GATE_WORKERS", "ORCA_GATE_MEM_WAIT_SEC", "ORCA_GATE_MEM_ABSOLUTE", "ORCA_GATE_PHYS_FREE_GB",
-                     "ORCA_GATE_MEM_FREE_GB", "ORCA_GATE_MEM_MIN_GB", "ORCA_GATE_MEM_MARGIN_X", "ORCA_GATE_MEM_MARGIN_GB",
-                     "ORCA_GATE_CHUNKS", "ORCA_GATE_CHUNK_PHYS_MIN_GB", "REGRESSION_GATE_NO_REUSE", "REGRESSION_GATE_FULL",
+_GATE_MEM_MIGRATED = ("GATE_PHYS_FREE_GB", "GATE_MEM_FREE_GB", "GATE_MEM_MIN_GB", "GATE_MEM_MARGIN_X", "GATE_MEM_MARGIN_GB",
+                      "GATE_CHUNKS", "GATE_CHUNK_PHYS_MIN_GB")   # R375 3490ba71: 정본 ORCH_ + 이행 중 레거시 이름 둘 다 시험 자식에서 제거
+GATE_OPERATOR_ENV = ("ORCA_GATE_WORKERS", "ORCA_GATE_MEM_WAIT_SEC", "ORCA_GATE_MEM_ABSOLUTE",
+                     *(_names.env_name(s) for s in _GATE_MEM_MIGRATED), *(_names.legacy_env_name(s) for s in _GATE_MEM_MIGRATED),
+                     "REGRESSION_GATE_NO_REUSE", "REGRESSION_GATE_FULL",
                      "REGRESSION_GATE_NO_PREFLIGHT", "REGRESSION_GATE_NO_CHUNK", "ORCH_GATE_RESV_IN_TEST", "ORCH_GATE_RESV_WAIT_SEC",
                      "ORCH_GATE_PUBLISH_WAIT_SEC", "ORCH_GATE_SHARE_WAIT_SEC")
 
