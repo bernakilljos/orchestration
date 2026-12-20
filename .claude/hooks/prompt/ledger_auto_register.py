@@ -632,7 +632,8 @@ def _append_ledger_entry(prompt: str, session_id: str, classification: str, inte
                 data, entry, _lm.detect_report_mode(prompt if intent is None else intent))
         except Exception:  # noqa: BLE001 — 판정 실패 = 기존 기본 동작
             pass
-        box.update({"status": "registered", "request_id": rid, "event_id": event_id})
+        box.update({"status": "registered", "request_id": rid, "event_id": event_id,
+                    "entry": json.loads(json.dumps(entry, ensure_ascii=False))})   # R375 훅 I/O R5: 호출부가 원장을 다시 읽지 않게 (저장 직전 사본)
         return True
 
     try:
@@ -659,7 +660,7 @@ def _append_ledger_entry(prompt: str, session_id: str, classification: str, inte
     except Exception:  # noqa: BLE001 — 추적 실패가 등록을 막지 않음
         pass
     return {"status": "registered", "request_id": rid, "event_id": event_id,
-            "classification": classification}
+            "classification": classification, "entry": box.get("entry")}
 
 
 def _apply_mode_only(text: str, session_id: str) -> list:
@@ -778,12 +779,15 @@ def run(ctx) -> str:
         _mk("ledger-write")
         if result.get("status") == "registered":
             # 승인 요구 여부 확인 (ledger 안 entry 의 status 가 approval_required 인지)
-            ledger_path = os.path.join(os.environ.get("CLAUDE_PROJECT_DIR", "."),
-                                       ".claude", "state", "request-ledger.json")
-            with open(ledger_path, "r", encoding="utf-8") as f:
-                d = json.load(f)
-            # R303: 마지막 항목이 아니라 방금 등록한 ID 로 (그 사이 다른 세션이 추가했을 수 있음)
-            latest = next((r for r in reversed(d.get("requests", [])) if r.get("id") == result["request_id"]), {})
+            # R375 훅 I/O R5 (12-20 조사: 등록마다 원장 전체 재읽기·파싱 ≈24ms): 잠금 안에서 저장한 항목 사본을 그대로 쓴다
+            #   (같은 ID·같은 내용) · 사본이 없을 때(옛 경로·시험 대역)만 종전처럼 원장에서 방금 등록한 ID 로 찾는다 (R303)
+            latest = result.get("entry") if isinstance(result.get("entry"), dict) else None
+            if latest is None:
+                ledger_path = os.path.join(os.environ.get("CLAUDE_PROJECT_DIR", "."),
+                                           ".claude", "state", "request-ledger.json")
+                with open(ledger_path, "r", encoding="utf-8") as f:
+                    d = json.load(f)
+                latest = next((r for r in reversed(d.get("requests", [])) if r.get("id") == result["request_id"]), {})
             cx = _counterexample_hint(latest)
             if latest.get("status") == "approval_required":
                 _append_raw(prompt, session_id, classification, "approval_required")

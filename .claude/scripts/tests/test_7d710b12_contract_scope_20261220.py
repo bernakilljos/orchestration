@@ -108,3 +108,19 @@ def test_new_edit_after_block_changes_state_and_blocks_again_only_for_changed(en
     ct.record_edit(tmp, SA, str(tmp / ".claude/scripts/widget_core.py"))
     rc, err = _stop(rl, SA, active=True)
     assert rc == 2 and "test_widget.py" in err and "test_other.py" not in err
+
+
+def test_hold_next_changes_state_so_next_candidate_is_offered_again(env):
+    """12-20 gate44 실측 반례: 첫 독립 후보를 hold-next 로 보류해도 상태 지문이 같아 재진입 억제가 «그다음» 후보 안내까지
+    가렸다 → 보류 목록이 지문에 들어가 보류 직후 Stop 은 다시 1회 안내(차단) · 같은 보류 상태 재진입은 종전대로 억제."""
+    import time
+    rl, ct, tmp = env
+    ct.record_edit(tmp, SA, str(tmp / ".claude/scripts/widget_core.py"))
+    _ledger(rl, SA)
+    assert _stop(rl, SA)[0] == 2
+    assert _stop(rl, SA, active=True)[0] != 2                                  # 같은 상태 = 억제 (기존 계약)
+    rl._auto_file(SA).write_text(json.dumps({"held": {"R375@first": {"reason": "CPU 단독 실측 · 게이트 뒤", "at": int(time.time())}}}),
+                                 encoding="utf-8")
+    rc, err = _stop(rl, SA, active=True)
+    assert rc == 2 and "test_widget.py" in err                                 # 보류 = 상태 변화 → 다음 후보 포함 재안내
+    assert _stop(rl, SA, active=True)[0] != 2                                  # 같은 보류 상태 재진입 = 다시 억제 (무한 차단 X)

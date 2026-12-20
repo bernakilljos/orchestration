@@ -106,3 +106,36 @@ def test_missing_transcript_registers_as_user_request(mods, tmp_path):
     lar, _ = mods
     assert lar._scheduled_prompt("무엇이든", {"transcript_path": str(tmp_path / "없음.jsonl")}) is False
     assert lar._scheduled_prompt("무엇이든", {}) is False
+
+
+class _Ctx:
+    def __init__(self, payload):
+        self.payload = payload
+        self.labels = []
+        self.mark = self.labels.append
+
+
+def test_r5_registration_uses_saved_entry_without_reread(tmp_path, monkeypatch):
+    """R5 (12-20): 등록 뒤 원장 전체를 다시 읽지 않고 잠금 안에서 저장한 항목 사본을 쓴다 — 저장본과 같고 결과 문구도 같다."""
+    (tmp_path / ".claude" / "state").mkdir(parents=True)
+    (tmp_path / ".claude" / "logs").mkdir(parents=True)
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+    lar = _load("lar_r5_test", "ledger_auto_register.py")
+    res = lar._append_ledger_entry("이 파일 고쳐줘", "s-r5", "execute")
+    assert res["status"] == "registered" and isinstance(res.get("entry"), dict)
+    saved = json.loads((tmp_path / ".claude" / "state" / "request-ledger.json").read_text(encoding="utf-8"))
+    on_disk = next(r for r in saved["requests"] if r["id"] == res["request_id"])
+    assert res["entry"] == on_disk                                  # 사본 = 저장본
+    opened = []
+    real_open = open
+
+    def spy(p, *a, **k):
+        opened.append(str(p))
+        return real_open(p, *a, **k)
+    monkeypatch.setattr("builtins.open", spy)
+    out = lar.run(_Ctx({"prompt": "이 함수 수정해줘", "session_id": "s-r5b"}))
+    assert out.startswith("[ledger] + R")
+    ledger_reads = [p for p in opened if p.endswith("request-ledger.json")]
+    # 등록 뒤 호출부가 원장 파일을 다시 열지 않음 (HEAD 판 = 1회 · 잠금 갱신은 builtins.open 을 쓰지 않음)
+    assert ledger_reads == [], ledger_reads

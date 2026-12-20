@@ -2722,6 +2722,12 @@ def _stop_state_fp(payload: dict, cp: dict) -> str:
             parts.append([[u.split("|", 1)[0], _ct_sha(u.split("|", 1)[0])] for u in _undelivered_work(st)])
         except (OSError, ValueError):
             parts.append([])
+        # R375 7d710b12 (12-20 gate44 실측): 첫 독립 후보를 hold-next 로 보류해도 지문이 그대로라 재진입 억제(_contract_seen)가
+        #   «그다음» 후보(831987ac)까지 가려 Stop 이 통과했다 → 유효한 보류 목록도 상태에 넣어 보류·만료마다 다음 후보를 1회 다시 안내
+        try:
+            parts.append(sorted(_held_now(_auto_read(sid))))
+        except Exception:  # noqa: BLE001 — 보류 기록 못 읽음 = 빈 목록 (지문 계산은 유지)
+            parts.append([])
         return _hl.sha256(json.dumps(parts, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()[:20]
     except Exception:  # noqa: BLE001
         return ""

@@ -499,3 +499,45 @@ def test_reverse_check_timeline_first_line_drop_matters(tl):
     path.write_text("".join(trow(i) for i in range(400)), encoding="utf-8")
     assert ns["_read_timeline"](max_bytes=1031)[1]["bad"] >= 1
     assert acr._read_timeline(max_bytes=1031)[1]["bad"] == 0
+
+
+# =========================================================================== d9a7f80d 검토 반례 (12-20 · 앞 4KB 같음)
+def _big(n0, n1, tokens=10):
+    return "".join(rec(i, tokens) for i in range(n0, n1))
+
+
+def test_d9a7_middle_edit_with_same_head_then_append(scan):
+    """앞 4KB 는 그대로 두고 1/2 지점 기록을 고친 뒤 이어 쓰면 → 처음부터 다시 (옛 오프셋 신뢰 X)."""
+    p = scan / "s.jsonl"
+    body = _big(0, 200)
+    p.write_bytes(body.encode("utf-8"))
+    inc(p)
+    lines = body.splitlines(keepends=True)
+    lines[100] = rec(100, 99)                       # 같은 글자 수 ("10" → "99") · 앞 4KB 밖
+    p.write_bytes(("".join(lines) + rec(500, 7)).encode("utf-8"))
+    assert inc(p) == full(p)
+
+
+def test_d9a7_truncate_keep_head_regrow_past_old_size(scan):
+    """앞 4KB 를 남기고 잘린 뒤 다른 내용으로 옛 크기보다 커지면 → 처음부터 다시 (끝 창 지문 불일치)."""
+    p = scan / "s.jsonl"
+    p.write_bytes(_big(0, 120).encode("utf-8"))
+    inc(p)
+    head = _big(0, 30)                              # 앞부분은 같은 바이트
+    p.write_bytes((head + _big(1000, 1200, tokens=55)).encode("utf-8"))
+    assert inc(p) == full(p)
+
+
+def test_d9a7_reverse_check_head_only_fingerprint_misses(scan, monkeypatch):
+    """역검증 — 지문을 종전처럼 앞 4KB 만 보면 위 반례가 실제로 틀린다 (반례가 의미 있음을 증명)."""
+    import hashlib
+
+    def head_only(path, off):
+        with open(path, "rb") as f:
+            return hashlib.sha1(f.read(min(off, sc._SCAN_HEAD))).hexdigest()
+    monkeypatch.setattr(sc, "_scan_head", head_only)
+    p = scan / "s.jsonl"
+    p.write_bytes(_big(0, 120).encode("utf-8"))
+    inc(p)
+    p.write_bytes((_big(0, 30) + _big(1000, 1200, tokens=55)).encode("utf-8"))
+    assert inc(p) != full(p)

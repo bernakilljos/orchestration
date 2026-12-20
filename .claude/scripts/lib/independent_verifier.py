@@ -1013,7 +1013,9 @@ def _wt_code_fp(cwd: Path) -> str:
     rows = []
     for ln in out.splitlines():
         path = ln[3:].split(" -> ")[-1].strip().strip('"')
-        if not path.lower().endswith(_CODE_EXT) or ln[:2] in ("M ", "A ", "D ", "R "):   # 스테이징만 된 것은 인덱스 지문이 담당
+        # R375 e84cb641 잔여: 미스테이징 pytest.ini·의존성 목록 수정도 시험 결과를 바꾼다 → _gate_input 을 «추가» (기존 확장자 기준 유지 ·
+        #   gate46 실측: _gate_input 단독으로 바꾸자 .ai-collab/ 의 다른 json 이 지문에서 빠져 73차 계약 시험 실패 → 기존 계약 우선)
+        if not (path.lower().endswith(_CODE_EXT) or _gate_input(path)) or ln[:2] in ("M ", "A ", "D ", "R "):   # 스테이징만 된 것은 인덱스 지문이 담당
             continue
         # R375 73차 실측: 협업 대기 루프가 게이트 도중 .ai-collab/state.json(수신 상태)을 써 «입력 바뀜» 오탐 → 실행 상태로 제외
         if path.startswith((".claude/state/", ".claude/logs/", ".claude/context-cache/")) or path == ".ai-collab/state.json" \
@@ -4876,7 +4878,12 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
     tree = (_run_git_in(cwd, ["write-tree"]) or "").strip()
     staged = [p.strip() for p in (_run_git_in(cwd, ["diff", "--cached", "--name-only"]) or "").splitlines() if p.strip()]
     code = [p for p in staged if p.lower().endswith(_CODE_EXT)]
+    # R375 e84cb641 잔여 (12-20): 지문(code_fingerprint)은 12-19 에 시험 정책·의존성 파일을 넣었지만 «건너뛰기» 판정은
+    #   여전히 확장자 목록만 봐서 pytest.ini·requirements.txt 만 stage 하면 시험 0개 status=skip → 커밋 훅이 skip 을 통과시켰다.
+    #   건너뛰기는 게이트 입력(_gate_input) 기준 · 문법 검사 대상(code)은 종전대로 소스 확장자만 (ini 는 검사기 없음 = unverified 오판 방지)
+    gate_in = [p for p in staged if _gate_input(p)]
     res: Dict[str, Any] = {"tree": tree, "code_tree": code_fingerprint(cwd), "at": int(_t.time()), "changed_code": code,
+                           "changed_inputs": gate_in,
                            "tests": [], "failures": [], "baseline_failures": [], "new_failures": []}
     res["conditions_start"] = _gate_conditions()          # 개선 15
     res["wt_code"] = _wt_code_fp(cwd)                     # 항목 6: 재사용 판정용 작업 트리 코드 상태 (내용 해시)
@@ -4921,7 +4928,7 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
         res["status"] = "blocked"
         res["reason"] = "스테이징 트리 해시를 못 얻음 (병합 충돌 중?)"
         _syntax_verdict(res, {"errors": [], "checked": [], "unchecked": []})
-    elif not code:
+    elif not gate_in:
         res["status"] = "skip"
         _syntax_verdict(res, syn)
     elif _syntax_verdict(res, syn):

@@ -61,3 +61,52 @@ def test_hook_policy_regex_matches_gate_inputs():
         hook = bool(rx.search(n)) or n.lower().endswith(iv._CODE_EXT)
         assert hook == iv._gate_input(n), n
     assert iv._gate_input("pytest.ini") and not iv._gate_input("guide.txt") and not iv._gate_input(".ai-collab/state.json")
+
+
+# ── 12-20 잔여 보완: 지문만 고치고 «건너뛰기» 판정은 확장자 목록이라 pytest.ini·의존성만 stage 하면 시험 0개 skip 통과 ──
+class _Reached(Exception):
+    pass
+
+
+def _gate_past_skip(d: Path, monkeypatch) -> dict:
+    """게이트가 skip 에서 멈추는지, 시험 선택(impact_selection)까지 가는지만 본다 (실제 시험 실행 X)."""
+    monkeypatch.setenv("REGRESSION_GATE_NO_PREFLIGHT", "1")
+    monkeypatch.setenv("REGRESSION_GATE_NO_REUSE", "1")
+
+    def _stop(*a, **k):
+        raise _Reached()
+    monkeypatch.setattr(iv, "impact_selection", _stop)
+    try:
+        return iv.regression_gate(d)
+    except _Reached:
+        return {"status": "reached_selection"}
+
+
+@pytest.mark.parametrize("name,new", [("pytest.ini", "[pytest]\npython_files = check_*.py\n"),
+                                      ("requirements.txt", "pytest==9.0\n")])
+def test_policy_only_staging_is_not_skipped(tmp_path, monkeypatch, name, new):
+    d = _repo(tmp_path)
+    subprocess.run([GIT, "commit", "-qm", "base"], cwd=d, check=True)
+    (d / name).write_text(new, encoding="utf-8")
+    subprocess.run([GIT, "add", name], cwd=d, check=True)
+    assert _gate_past_skip(d, monkeypatch)["status"] == "reached_selection"
+
+
+def test_doc_only_staging_still_skips(tmp_path, monkeypatch):
+    """기존 계약 보존: 문서만 stage = 시험 없이 skip."""
+    d = _repo(tmp_path)
+    subprocess.run([GIT, "commit", "-qm", "base"], cwd=d, check=True)
+    (d / "guide.txt").write_text("doc\n", encoding="utf-8")
+    subprocess.run([GIT, "add", "guide.txt"], cwd=d, check=True)
+    assert _gate_past_skip(d, monkeypatch)["status"] == "skip"
+
+
+def test_wt_fingerprint_sees_unstaged_policy_edit(tmp_path):
+    """미스테이징 pytest.ini 수정도 재사용 판정용 작업 트리 지문을 바꾼다 (문서 수정은 그대로)."""
+    d = _repo(tmp_path)
+    subprocess.run([GIT, "commit", "-qm", "base"], cwd=d, check=True)
+    base = iv._wt_code_fp(d)
+    (d / "guide.txt").write_text("doc\n", encoding="utf-8")
+    assert iv._wt_code_fp(d) == base
+    (d / "pytest.ini").write_text("[pytest]\npython_files = check_*.py\n", encoding="utf-8")
+    assert iv._wt_code_fp(d) != base

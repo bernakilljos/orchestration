@@ -77,14 +77,18 @@ def score_memory(mem_content: str, keywords: set) -> int:
     return score
 
 
-def _validity_tools(mem_dir: Path):
-    """(판정 함수, 이름→frontmatter 조회) — 공통 정본을 못 읽으면 종전처럼 superseded_by 만 보고 표시 (조용한 무시 X)."""
+def _validity_tools(mem_dir: Path, texts: dict = None):
+    """(판정 함수, 이름→frontmatter 조회) — 공통 정본을 못 읽으면 종전처럼 superseded_by 만 보고 표시 (조용한 무시 X).
+    texts 를 주면 읽은 본문을 {경로: 본문} 으로 채운다 (R375 훅 I/O R2: _recall_long_term 이 같은 파일을 다시 읽지 않게)."""
     names = {}
     for p in mem_dir.glob("*.md"):
         try:
-            f = parse_frontmatter(p.read_text(encoding="utf-8"))
+            body = p.read_text(encoding="utf-8")
+            f = parse_frontmatter(body)
         except Exception:
             continue
+        if texts is not None:
+            texts[p] = body
         names.setdefault(p.stem, f)
         if f.get("name"):
             names.setdefault(f["name"], f)
@@ -105,18 +109,20 @@ def _recall_long_term(keywords: set, top_n: int) -> list:
     if first is None:
         return []
     # 계정 폴더가 나뉘어 있으면 둘 다 읽음 — 같은 이름은 지금 계정 것 우선 (첫 폴더 = 지금 계정)
-    files, tools = {}, {}
+    files, tools, texts = {}, {}, {}
     for d in [first] + [d for d in MEMORY_DIR_CANDIDATES if first in MEMORY_DIR_CANDIDATES and d != first and d.exists()]:
-        tools[d] = _validity_tools(d)
+        tools[d] = _validity_tools(d, texts)
         for mf in d.glob("feedback_*.md"):
             files.setdefault(mf.name, mf)
     matches = []
     for mf in files.values():
         validity, lookup = tools[mf.parent]
-        try:
-            content = mf.read_text(encoding="utf-8")
-        except Exception:
-            continue
+        content = texts.get(mf)
+        if content is None:          # 판정용 읽기에서 실패한 파일 = 종전처럼 여기서 다시 시도
+            try:
+                content = mf.read_text(encoding="utf-8")
+            except Exception:
+                continue
         score = score_memory(content, keywords)
         if score > 0:
             fm = parse_frontmatter(content)

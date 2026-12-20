@@ -1177,11 +1177,20 @@ def _scan_entry_ok(ent) -> bool:
 
 
 def _scan_head(path: str, off: int) -> str:
-    """이미 센 범위의 앞부분 지문 (앞 최대 4KB) — 읽기 실패 = 빈 문자열(다음 호출에서 불일치 → 처음부터)."""
+    """이미 센 범위 [0, off) 의 표본 지문 — 읽기 실패 = 빈 문자열(다음 호출에서 불일치 → 처음부터).
+    R375 d9a7f80d 검토(12-20): 앞 4KB 만 보면 «앞은 같고 중간 수정 뒤 이어 쓰기»·«잘림 뒤 옛 크기보다 다시 커짐» 에서
+    옛 오프셋을 믿었다 → 앞 4KB + 1/4·1/2·3/4 지점 4KB + 끝(off 바로 앞) 4KB 다섯 창을 함께 해시한다 (읽기 최대 20KB).
+    끝 창은 잘림·재성장(같은 자리 내용이 바뀜)을, 중간 창은 그 지점 수정을 잡는다. 창 밖 중간 수정까지 잡으려면 전체를 읽어야
+    하므로 잡지 않는다 — 대상 기록(Claude Code 대화 jsonl)은 덧붙이기만 하는 쓰기(append-only)라는 계약에 기댄다."""
     import hashlib
     try:
+        h = hashlib.sha1()
         with open(path, "rb") as f:
-            return hashlib.sha1(f.read(min(off, _SCAN_HEAD))).hexdigest()
+            for start in sorted({0, off // 4, off // 2, (off * 3) // 4, max(0, off - _SCAN_HEAD)}):
+                f.seek(start)
+                h.update(start.to_bytes(8, "little"))
+                h.update(f.read(min(_SCAN_HEAD, max(0, off - start))))
+        return "w5:" + h.hexdigest()
     except OSError:
         return ""
 
