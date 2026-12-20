@@ -19,9 +19,17 @@ wait_unlock() {
   while [ "$elapsed" -lt "$max_sec" ]; do
     # write 가능 테스트 (rename trick)
     local test_path="${path}.lock-test-$$"
+    # R375 ef8dbc6f: 없는 파일 = 잠금 없음 · 원복 mv 실패를 무시하면 원본이 .lock-test 이름으로 남음 → 재시도 후 실패 보고
+    [ -e "$path" ] || return 0
     if mv "$path" "$test_path" 2>/dev/null; then
-      mv "$test_path" "$path" 2>/dev/null
-      return 0
+      local k=0
+      while [ "$k" -lt 25 ]; do
+        mv "$test_path" "$path" 2>/dev/null && return 0
+        sleep 0.2
+        k=$((k + 1))
+      done
+      echo "[FAIL] 원래 이름으로 되돌리지 못함 — 파일이 $test_path 에 남아 있음" >&2
+      return 1
     fi
 
     if [ "$elapsed" -eq 0 ]; then

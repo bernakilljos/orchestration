@@ -1156,6 +1156,44 @@ import atexit as _atexit
 _atexit.register(_scan_save)
 
 
+_SCAN_HEAD = 4096
+
+
+def _scan_entry_ok(ent) -> bool:
+    """캐시 항목 형식 — size·off 는 0 이상 정수(bool 제외)·off ≤ size · ids 는 dict (손상 = 처음부터 다시)."""
+    if not isinstance(ent, dict) or not isinstance(ent.get("ids"), dict):
+        return False
+    s, o = ent.get("size"), ent.get("off")
+    return all(isinstance(v, int) and not isinstance(v, bool) and v >= 0 for v in (s, o)) and o <= s
+
+
+def _scan_head(path: str, off: int) -> str:
+    """이미 센 범위의 앞부분 지문 (앞 최대 4KB) — 읽기 실패 = 빈 문자열(다음 호출에서 불일치 → 처음부터)."""
+    import hashlib
+    try:
+        with open(path, "rb") as f:
+            return hashlib.sha1(f.read(min(off, _SCAN_HEAD))).hexdigest()
+    except OSError:
+        return ""
+
+
+def _scan_same_file(path: str, st, ent) -> bool:
+    """캐시 항목이 지금 파일의 앞부분 그대로인지 — 파일 ID 가 다르거나 앞부분 지문이 다르면 다른 파일(교체·재생성)."""
+    if not ent.get("off"):
+        return True                                   # 아직 센 범위 없음 → 처음부터 읽는 것과 같음
+    if "head" not in ent or "ino" not in ent:
+        return False                                  # 옛 형식(지문 없음) → 한 번 처음부터
+    if ent.get("ino") and st.st_ino and ent["ino"] != st.st_ino:
+        return False
+    if ent["size"] == st.st_size and ent.get("mtime") == st.st_mtime_ns:
+        # 바뀐 것 없음 → 파일을 열지 않음. 단 Windows 는 연달아 쓰면 mtime 이 같은 값으로 남는다(12-20 실측) →
+        #   캐시를 만든 시각이 마지막 수정보다 2초 넘게 뒤일 때만 믿고, 아니면 처음부터 다시 (최근 수정 파일만 해당 · 비용 작음)
+        return int(ent.get("seen") or 0) - st.st_mtime_ns > 2_000_000_000
+    if ent["size"] == st.st_size:
+        return False                                  # 크기 같고 시각만 바뀜 = 내용 교체 → 처음부터
+    return _scan_head(path, ent["off"]) == ent["head"]
+
+
 def _scan_jsonl(jsonl_path: str, default_model: str = "", ts_prefix: str = "") -> tuple[float, int, int, int]:
     """(비용 USD, input, cache_write, cache_read) — message.id 별 마지막 usage 만 센다.
 
@@ -1167,11 +1205,15 @@ def _scan_jsonl(jsonl_path: str, default_model: str = "", ts_prefix: str = "") -
         return (0.0, 0, 0, 0)
     cache = _scan_load()
     key = os.path.abspath(jsonl_path) + "|" + (default_model or "") + "|v2"  # v2: 항목에 timestamp 추가
-    size = os.path.getsize(jsonl_path)
+    st = os.stat(jsonl_path)
+    size = st.st_size
     ent = cache.get(key)
-    if not ent or ent.get("size", 0) > size:
+    # R375 4b430013·d9a7f80d (12-20 반례 4건): 종전 크기만 비교 → ① 같은 크기 내용 교체 = 옛 값 ② 교체(rename·재생성)·truncate 뒤
+    #   옛 크기보다 커지면 옛 오프셋부터 읽어 앞부분 누락 ③ 항목 구조 손상 = 예외를 삼켜 0 표시.
+    #   → 항목 형식 검사 · 파일 ID(st_ino)·앞부분 지문(앞 4KB sha1)·mtime 으로 «같은 파일의 이어 쓰기» 일 때만 증분, 아니면 처음부터
+    if not _scan_entry_ok(ent) or ent["size"] > size or not _scan_same_file(jsonl_path, st, ent):
         ent = {"size": 0, "off": 0, "ids": {}}
-    if ent["size"] != size:
+    if ent["size"] != size or ent.get("mtime") != st.st_mtime_ns:
         try:
             with open(jsonl_path, "rb") as f:
                 f.seek(ent["off"])
@@ -1196,6 +1238,10 @@ def _scan_jsonl(jsonl_path: str, default_model: str = "", ts_prefix: str = "") -
                     ent["ids"][msg.get("id") or f"_off{n0}_{i}"] = [cost, ti, tw, tr, str(rec.get("timestamp") or "")[:10]]
                 ent["off"] += end + 1
             ent["size"] = size
+            ent["mtime"] = st.st_mtime_ns
+            ent["seen"] = __import__("time").time_ns()
+            ent["ino"] = st.st_ino
+            ent["head"] = _scan_head(jsonl_path, ent["off"])
             cache[key] = ent
             _SCAN_DIRTY = True
         except Exception:

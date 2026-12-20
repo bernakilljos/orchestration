@@ -1,0 +1,110 @@
+"""R375 7d710b12 (검토 N4) 교차 반례 — 변경 A 의 Stop 계약 시험 미통과는 A 의 완료/게시만 막고 무관 작업 B 의 진행·보고는 막지 않는다.
+경로 전부 tmp 주입 (운영 원장·state 무수정). 기존 test_r375_stop_state_fp / test_contract_tests_guard 의 fixture 패턴 재사용."""
+import contextlib
+import importlib.util
+import io
+import json
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[3]
+SA, SB = "s-A", "s-B"
+DONE = [{"id": "R1", "status": "completed", "desc": "끝난 요청"}]
+
+
+def _load(name, rel):
+    sp = importlib.util.spec_from_file_location(name, ROOT / rel)
+    m = importlib.util.module_from_spec(sp)
+    sp.loader.exec_module(m)
+    return m
+
+
+@pytest.fixture()
+def env(tmp_path, monkeypatch):
+    sc = tmp_path / ".claude" / "scripts"
+    t = sc / "tests"
+    t.mkdir(parents=True)
+    (tmp_path / ".claude" / "state").mkdir(parents=True)
+    (tmp_path / ".ai-collab").mkdir()
+    for core, test in (("widget_core", "test_widget"), ("other_core", "test_other")):   # A = widget · B = other (서로 import 없음)
+        (sc / f"{core}.py").write_text("x = 1\n", encoding="utf-8")
+        (t / f"{test}.py").write_text(f"import {core}\n", encoding="utf-8")
+    rl = _load("rl_7d71", ".claude/scripts/request-ledger.py")
+    monkeypatch.setattr(rl, "ROOT", tmp_path)
+    monkeypatch.setattr(rl, "LEDGER", tmp_path / ".claude" / "state" / "request-ledger.json")
+    monkeypatch.setattr(rl, "DISPATCH_LOG", tmp_path / "dispatch-log.jsonl")
+    monkeypatch.setattr(rl, "_auto_file", lambda sid: tmp_path / f"auto-{sid}.json")
+    monkeypatch.setattr(rl, "_gate_loop_file", lambda sid: tmp_path / f"loop-{sid}.json")
+    monkeypatch.setattr(rl, "_memory_state", lambda: "normal")
+    monkeypatch.setattr(rl, "_usage_state", lambda: "normal")
+    monkeypatch.setattr(rl, "_memory_blocked", lambda: False)
+    monkeypatch.setattr(rl, "_usage_exhausted", lambda: False)
+    monkeypatch.delenv("ORCH_AUTO_CONTINUE", raising=False)
+    ct = _load("ct_7d71", ".claude/scripts/lib/contract_tests.py")
+    return rl, ct, tmp_path
+
+
+def _ledger(rl, sid):
+    rl.LEDGER.write_text(json.dumps({"session_id": sid, "requests": [dict(r, session_id=sid) for r in DONE]}), encoding="utf-8")
+
+
+def _stop(rl, sid, active=False):
+    rl._STOP_PAYLOAD = {"session_id": sid, "hook_event_name": "Stop", **({"stop_hook_active": True} if active else {})}
+    buf = io.StringIO()
+    with contextlib.redirect_stderr(buf):
+        rc = rl.cmd_gate()
+    return rc, buf.getvalue()
+
+
+def test_other_session_B_not_blocked_by_A_pending(env):
+    rl, ct, tmp = env
+    ct.record_edit(tmp, SA, str(tmp / ".claude/scripts/widget_core.py"))
+    assert ct.pending(tmp, SA)                                    # A 는 미통과 계약 시험 보유
+    _ledger(rl, SB)
+    assert ct.pending(tmp, SB) == {}                              # B 세션에는 A 의 미통과가 번지지 않음
+    rc, err = _stop(rl, SB)
+    assert rc == 0 and "test_widget" not in err                   # B 의 Stop(보고) 은 막히지 않음
+    _ledger(rl, SA)
+    rc, err = _stop(rl, SA)
+    assert rc == 2 and "test_widget.py" in err                    # A 의 완료만 막힘
+
+
+def test_same_session_block_names_only_A_and_B_report_passes_after(env):
+    rl, ct, tmp = env
+    ct.record_edit(tmp, SA, str(tmp / ".claude/scripts/widget_core.py"))
+    ct.record_edit(tmp, SA, str(tmp / ".claude/scripts/other_core.py"))
+    ct.record_bash(tmp, SA, "python -m pytest .claude/scripts/tests/test_other.py", "== 2 passed in 1.0s ==")   # B 는 통과
+    assert list(ct.pending(tmp, SA)) == [".claude/scripts/widget_core.py"]                                      # A 만 남음
+    _ledger(rl, SA)
+    rc1, err1 = _stop(rl, SA)
+    assert rc1 == 2 and "test_widget.py" in err1 and "test_other.py" not in err1                                # 차단 문구 = A 만
+    rc2, err2 = _stop(rl, SA, active=True)
+    assert rc2 != 2 and "이미 안내함" in err2                                                                    # 같은 상태 재차단 X (B 보고 진행)
+    assert ct.pending(tmp, SA)                                                                                  # 그래도 A 미완료 기록은 유지 (완료 아님)
+
+
+def test_B_pass_does_not_clear_A_and_A_pass_releases(env):
+    rl, ct, tmp = env
+    ct.record_edit(tmp, SA, str(tmp / ".claude/scripts/widget_core.py"))
+    ct.record_bash(tmp, SA, "python -m pytest .claude/scripts/tests/test_other.py", "== 5 passed in 1.0s ==")   # 무관 시험 통과는 A 해소 아님
+    assert ct.pending(tmp, SA)
+    ct.record_bash(tmp, SA, "python -m pytest .claude/scripts/tests/test_widget.py", "== 1 failed in 1.0s ==")
+    assert ct.pending(tmp, SA)                                                                                  # 실패 실행도 해소 아님
+    ct.record_bash(tmp, SA, "python -m pytest .claude/scripts/tests/test_widget.py", "== 1 passed in 1.0s ==")
+    assert ct.pending(tmp, SA) == {}
+    _ledger(rl, SA)
+    assert _stop(rl, SA)[0] == 0                                                                                # 통과 뒤 A 도 정상 종료
+
+
+def test_new_edit_after_block_changes_state_and_blocks_again_only_for_changed(env):
+    """A 를 다시 고치면(상태 지문 변경) 다시 1회 막되, 무관 B 수정 통과는 그 차단에 끼어들지 않는다."""
+    rl, ct, tmp = env
+    ct.record_edit(tmp, SA, str(tmp / ".claude/scripts/widget_core.py"))
+    _ledger(rl, SA)
+    assert _stop(rl, SA)[0] == 2
+    assert _stop(rl, SA, active=True)[0] != 2
+    (tmp / ".claude/scripts/widget_core.py").write_text("x = 2\n", encoding="utf-8")
+    ct.record_edit(tmp, SA, str(tmp / ".claude/scripts/widget_core.py"))
+    rc, err = _stop(rl, SA, active=True)
+    assert rc == 2 and "test_widget.py" in err and "test_other.py" not in err

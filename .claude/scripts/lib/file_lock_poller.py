@@ -24,20 +24,45 @@ T = TypeVar("T")
 def wait_unlock(path: Path | str, max_sec: int = 60, interval: int = 2) -> bool:
     """파일 잠금 해제까지 폴링. 반환: True=풀림 / False=timeout."""
     p = Path(path)
+    test = p.with_suffix(p.suffix + ".lock-test")
+    # R375 ef8dbc6f (12-20 재현): 종전 ① 잠금이 아닌 OSError(파일 없음 등)도 잠김으로 보고 max_sec 를 다 기다림
+    #   ② 이름 바꾸기 확인에서 원복 rename 이 실패하면 예외를 삼켜 원본이 «.lock-test» 이름으로 남은 채 False (원본 소실처럼 보임)
+    #   → 공유 위반(PermissionError)만 기다리고 · 원복 실패는 짧게 다시 원복 · 끝내 실패하면 남은 경로를 알리고 실패
+    if not p.exists() and test.exists():
+        if not _restore(test, p):
+            return False
     elapsed = 0
     while elapsed < max_sec:
+        if not p.exists():
+            return True                      # 없는 파일 = 잠금 없음 (기다릴 대상 아님)
         try:
-            # rename trick — Windows 파일 잠금 감지
-            test = p.with_suffix(p.suffix + ".lock-test")
-            p.rename(test)
-            test.rename(p)
-            return True
-        except (PermissionError, OSError):
+            p.rename(test)                   # rename trick — Windows 파일 잠금 감지
+        except PermissionError:
             if elapsed == 0:
                 print(f"[WAIT] {p.name} 잠김 — {max_sec}초 폴링", file=sys.stderr)
             time.sleep(interval)
             elapsed += interval
+            continue
+        except OSError as e:                 # 공유 위반이 아닌 실패 = 기다려도 안 풀림
+            print(f"[FAIL] {p.name} 잠금 확인 불가 ({type(e).__name__}: {e})", file=sys.stderr)
+            return False
+        return _restore(test, p)
     print(f"[FAIL] {p.name} 잠금 안 풀림 ({max_sec}초)", file=sys.stderr)
+    return False
+
+
+def _restore(test: Path, p: Path, tries: int = 25, gap: float = 0.2) -> bool:
+    """확인용으로 옮긴 파일을 원래 이름으로 되돌림 (공유 위반이면 짧게 재시도 · 끝내 실패 = 남은 경로 안내 후 False)."""
+    for i in range(tries):
+        try:
+            test.rename(p)
+            return True
+        except PermissionError:
+            if i < tries - 1:
+                time.sleep(gap)
+        except OSError:
+            break
+    print(f"[FAIL] 원래 이름으로 되돌리지 못함 — 파일이 {test} 에 남아 있음", file=sys.stderr)
     return False
 
 
