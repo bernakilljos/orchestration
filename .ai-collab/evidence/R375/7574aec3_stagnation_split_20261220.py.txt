@@ -1,0 +1,18 @@
+# R375 7574aec3: 최근 이틀 신규/종결/재개/대기 분리 — 원격 원장(state.json) 기록만 · 추정 없음
+import json,sys,collections
+s=json.load(open(sys.argv[1],encoding='utf-8'))
+seen={k:v for k,v in (s.get('review_items_seen') or {}).items() if v.get('rid')=='R375'}
+done={k:v for k,v in (s.get('review_items_done') or {}).items() if v.get('rid')=='R375'}
+hist=[h for h in (s.get('review_items_history') or []) if isinstance(h,dict)]
+appr=[a for a in (s.get('review_approvals') or []) if a.get('rid')=='R375']
+c=collections.Counter()
+def d(t): return (t or '')[:10] or '시각없음'
+for k,v in seen.items(): c[('신규(seen)',d(v.get('first_at')))]+=1
+for k,v in done.items(): c[('종결(done)',d(v.get('at')))]+=1
+for a in appr: c[('승인소비',d(a.get('at')))]+=1
+ev=collections.Counter((h.get('event') or h.get('op') or h.get('kind') or '?') for h in hist)
+for h in hist:
+    if h.get('rid','R375')=='R375': c[('이력:'+('재개' if 'reopen_reason' in h else '기준변경' if 'criterion' in h else '요구기준선언' if 'required_from' in h else '?'),d(h.get('at') or h.get('ts')))]+=1
+for (kind,day),n in sorted(c.items(), key=lambda x:(x[0][1],x[0][0])):
+    if day>='2026-12-18' or day=='시각없음': print(day,kind,n)
+print('합계 seen',len(seen),'done',len(done),'open',len(set(seen)-set(done)),'승인소비',len(appr),'이력종류',dict(ev))
