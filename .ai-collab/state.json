@@ -274,15 +274,15 @@
       "items_sig": "94f8ac673544"
     },
     "R375": {
-      "head_commit": "bd1fe1632b0a7d78db1de3ceea202da31ca38937",
-      "base_commit": "3acf709c8f71c8c564b69b2397065a0bc995c441",
-      "range_tip": "bd1fe1632b0a7d78db1de3ceea202da31ca38937",
+      "head_commit": "30fbcefbe44223273f67d9e26f7c9c4a361d181e",
+      "base_commit": "bd1fe1632b0a7d78db1de3ceea202da31ca38937",
+      "range_tip": "30fbcefbe44223273f67d9e26f7c9c4a361d181e",
       "status": "PARTIAL",
       "report": "reports/R375.md",
-      "reported_at": "2026-12-20T13:32:48+00:00",
+      "reported_at": "2026-12-20T15:41:00+00:00",
       "reviewed": false,
       "items_sig": "22c65a376014",
-      "report_blob": "34068c0e0f1d389882ef3ae590a6cc4c5087f756",
+      "report_blob": "dba42d107bc091e21d032f84c6fac318788d2aa6",
       "report_eps": [
         {
           "path": ".ai-collab/reviews/R375.md",
@@ -291,7 +291,7 @@
           "attempt": 0
         }
       ],
-      "report_body_updated_at": "2026-12-20T13:35:15+00:00"
+      "report_body_updated_at": "2026-12-20T15:41:24+00:00"
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -785,7 +785,7 @@
       "status": "PARTIAL"
     }
   },
-  "last_head": "1456bd0620438dc8040cc8d3a041fe5784aa542f",
+  "last_head": "30fbcefbe44223273f67d9e26f7c9c4a361d181e",
   "seen": {
     ".ai-collab/requests/R329.md": "02f50b98f2798e1038348bd6b6b8696a3c7c6f90",
     ".ai-collab/requests/R332.md": "37119dbcac04fc796584685ce8f8186ad5144911",
@@ -845,7 +845,7 @@
     "R351": "f8000065585ac4d6f6d5e2e8af0c3fa7e5ea5c83",
     "R353": "c839445a89b6943ee02158de3075848c1f6dd940",
     "R354": "be25922efa600c839e07676bd6e40396773dcd7b",
-    "R375": "bd1fe1632b0a7d78db1de3ceea202da31ca38937",
+    "R375": "30fbcefbe44223273f67d9e26f7c9c4a361d181e",
     "R369": "70c34eca48e5d80384a2434605540655da75f506",
     "R371": "70c34eca48e5d80384a2434605540655da75f506",
     "R366": "fadbd05b5186cc5274de92c867b7f61eae546623",
@@ -1569,6 +1569,11 @@
     "01f4a79d16810846": {
       "rid": "R375",
       "at": "2026-12-20T13:35:04+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha bd1fe1632b0a7d78db1de3ceea202da31ca38937"
+    },
+    "d6fba8354668b82f": {
+      "rid": "R375",
+      "at": "2026-12-20T15:41:07+00:00",
       "evidence": "구조화 승인 신호 · evidence_sha bd1fe1632b0a7d78db1de3ceea202da31ca38937"
     }
   },
@@ -6034,6 +6039,13 @@
         "evidence": "원격 승인 bd1fe163: 기존 ccfec41e 부분 승인 유지 + 01-core.bat 대상 존재 시 KEEP, 미존재 시 copy 및 실패 rc 1. 실제 배치 블록 추출 실행 시험의 한글 포함 바이트 동일·최초 복사 검증과 7 passed 보고 대조. 최신 bd1fe163 원격 01-core.bat 및 실제 배치 블록 시험 정의 재대조: 대상 고유본 보존/최초 복사/실패 반환 유지. 기존 7 passed 보고 재사용, 독립 Windows 재실행 없",
         "at": "2026-12-20T13:35:04+00:00"
       }
+    },
+    "d6fba8354668b82f": {
+      "독립판정": {
+        "state": "verified",
+        "evidence": "원격 승인 bd1fe163: 최신 independent_verifier.py의 zlib 9 두 압축 경로 및 복원 경로 직접 확인. R375 d6fba835 394KB 20회 측정 및 bench5 §2 실제 크기 분포 3회 보고 대조. Python 공식 https://docs.python.org/3/library/zlib.html level 0/1/9 계약 확인. 수 ms 차이와 제한된 호출 빈도로 adaptive 분기 도입 실익 없음; 현행 유지 결정 ",
+        "at": "2026-12-20T15:41:07+00:00"
+      }
     }
   },
   "review_items_history": [
@@ -8173,6 +8185,15 @@
       "ident": "efc759fbb542dab8",
       "commit": "7956c217c88274b5e5d1bd11dba41ed94bfea0a9",
       "gen": 0
+    },
+    {
+      "rid": "R375",
+      "key": "d6fba8354668b82f",
+      "evidence_sha": "bd1fe1632b0a7d78db1de3ceea202da31ca38937",
+      "at": "2026-12-20T15:41:07+00:00",
+      "ident": "391e69bcc912101a",
+      "commit": "3ecd1649ab92f55e278cbee3e43e1b040435c586",
+      "gen": 0
     }
   ],
   "runnable": [
@@ -8407,10 +8428,6 @@
     {
       "id": "R375@2f1a5cb7cc41323e",
       "text": "R375@2f1a5cb7cc41323e (검토 N1) 전체 파일 인벤토리: tracked/untracked/ignored/.git/worktree/pytest temp/로그/캐시/세션 JSONL/DB 구분. 파일 크기 분포, 개수, 변경률, 접근 빈도, 실제 읽은 바이"
-    },
-    {
-      "id": "R375@d6fba8354668b82f",
-      "text": "R375@d6fba8354668b82f (검토 N1) Adaptive Compression: 데이터 크기·접근 빈도·CPU/I/O 비용 기반 선택, 비압축 포함, 고정 임계값 강제 금지."
     },
     {
       "id": "R375@20fd33eebd8ff962",
