@@ -21,7 +21,10 @@ with out.open("a", encoding="utf-8", newline="\n") as f:
         r = subprocess.run(["typeperf", *COUNTERS, "-sc", "1"], capture_output=True, text=True, encoding="mbcs", errors="replace", timeout=60)
         rows = [x for x in csv.reader(io.StringIO(r.stdout)) if x]
         vals = {}
-        if len(rows) >= 2:
+        # 12-20 보완: 머리줄·값 줄 열 수가 다르면 값이 밀림(13표본 실측) → 행 전체 invalid + stderr 보존
+        if len(rows) >= 2 and len(rows[0]) != len(rows[1]):
+            vals = {"invalid": "열 수 불일치 %d/%d" % (len(rows[0]), len(rows[1])), "stderr": (r.stderr or "")[-300:]}
+        elif len(rows) >= 2:
             for h, v in zip(rows[0][1:], rows[1][1:]):
                 try:
                     vals[h.split("\\", 3)[-1]] = round(float(v), 4)
