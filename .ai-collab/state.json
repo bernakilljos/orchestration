@@ -282,7 +282,7 @@
       "reported_at": "2026-12-20T13:32:48+00:00",
       "reviewed": false,
       "items_sig": "22c65a376014",
-      "report_blob": "337628acc8dc2be9e1798454b04434acaa53d943",
+      "report_blob": "34068c0e0f1d389882ef3ae590a6cc4c5087f756",
       "report_eps": [
         {
           "path": ".ai-collab/reviews/R375.md",
@@ -290,7 +290,8 @@
           "session": "5214cfe488e0",
           "attempt": 0
         }
-      ]
+      ],
+      "report_body_updated_at": "2026-12-20T13:35:15+00:00"
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -1498,6 +1499,11 @@
       "rid": "R375",
       "at": "2026-12-19T04:44:55+00:00",
       "evidence": "구조화 승인 신호 · evidence_sha ccfec41e7eff4de78daff03af8d83c7edc8bef4d"
+    },
+    "01f4a79d16810846": {
+      "rid": "R375",
+      "at": "2026-12-20T13:35:04+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha bd1fe1632b0a7d78db1de3ceea202da31ca38937"
     }
   },
   "review_items_seen": {
@@ -5955,6 +5961,13 @@
         "evidence": "원격 승인 ccfec41e: R824_9764da29_file_io_inventory §5·7과 보고 재대조. 자동 로드 후보 바이트와 세션별 실제 cache_write/read 분리, 이후 cache_read 97~99.6% 표본, hook attachment 관측과 직접 실행 미측정 구분. 원장 부작용이 있는 훅 재실행 없이 계측·분석 기준 승인. 개별 도구 절감량이나 정책 축소는 승인 범위 밖.",
         "at": "2026-12-19T04:44:55+00:00"
       }
+    },
+    "01f4a79d16810846": {
+      "독립판정": {
+        "state": "verified",
+        "evidence": "원격 승인 bd1fe163: 기존 ccfec41e 부분 승인 유지 + 01-core.bat 대상 존재 시 KEEP, 미존재 시 copy 및 실패 rc 1. 실제 배치 블록 추출 실행 시험의 한글 포함 바이트 동일·최초 복사 검증과 7 passed 보고 대조. 최신 bd1fe163 원격 01-core.bat 및 실제 배치 블록 시험 정의 재대조: 대상 고유본 보존/최초 복사/실패 반환 유지. 기존 7 passed 보고 재사용, 독립 Windows 재실행 없",
+        "at": "2026-12-20T13:35:04+00:00"
+      }
     }
   },
   "review_items_history": [
@@ -8084,6 +8097,15 @@
       "at": "2026-12-19T04:44:55+00:00",
       "ident": "94a73a6073392990",
       "commit": "3c2dd5aac3b693414bc93c7d45ef6e18f35fd291",
+      "gen": 0
+    },
+    {
+      "rid": "R375",
+      "key": "01f4a79d16810846",
+      "evidence_sha": "bd1fe1632b0a7d78db1de3ceea202da31ca38937",
+      "at": "2026-12-20T13:35:04+00:00",
+      "ident": "efc759fbb542dab8",
+      "commit": "7956c217c88274b5e5d1bd11dba41ed94bfea0a9",
       "gen": 0
     }
   ],
