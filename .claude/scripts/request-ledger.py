@@ -1892,6 +1892,26 @@ def _held_now(seen: dict) -> dict:
             if isinstance(v, dict) and v.get("reason") and 0 <= now - float(v.get("at") or 0) <= BG_MAX_MIN * 60}
 
 
+# 12-21 R375 7d710b12 재발(7b162822): 게이트·유휴 조건으로 보류한 후보가 조건이 풀려도 90분 경과 전엔 돌아오지 않아
+#   게이트 없는 동안 실측 후보가 그대로 묻혔다 → 보류 사유가 «게이트·유휴(단독 실측)» 뿐이면 그 조건의 실측이 풀린 때(게이트 없음 ·
+#   살아 있는 게이트 예약 0 · 메모리 normal) 해당 후보만 다시 후보로 (90분 경과를 유일한 해제 조건으로 삼지 않음).
+#   UNKNOWN(예약 조회 실패·메모리 unknown/constrained)·승인·다른 PC·외부·사용자 결정이 함께 적힌 보류는 그대로 유지.
+_IDLE_HOLD_RX = re.compile(r"유휴|단독\s*실측|CPU\s*(?:가\s*)?한가|게이트\s*(?:중|뒤|끝|실행|돌)|회귀\s*(?:시험|게이트)\s*(?:중|뒤)")
+_KEEP_HOLD_RX = re.compile(r"승인|다른\s*PC|외부|사용자\s*(?:결정|허가|승인)|IFRS|ICMAI|판정\s*대기|검토자")
+
+
+def _reeligible_holds(held: dict, gate_bg: bool, live_gates="probe", mem=None) -> list:
+    """다시 후보로 돌릴 보류 ID 목록 (조건 실측이 풀린 게이트·유휴 보류만) · 시험은 live_gates·mem 주입."""
+    if gate_bg or not held:
+        return []
+    g = _live_gate_reservations() if live_gates == "probe" else live_gates
+    m = _memory_state() if mem is None else mem
+    if not (isinstance(g, int) and not isinstance(g, bool) and g == 0 and m == "normal"):
+        return []
+    return [cid for cid, v in held.items() if isinstance(v, dict)
+            and _IDLE_HOLD_RX.search(str(v.get("reason") or "")) and not _KEEP_HOLD_RX.search(str(v.get("reason") or ""))]
+
+
 DISPATCH_LOG = LEDGER.with_name("dispatch-log.jsonl")   # a79db046: 실제 배정·시작·결과 기록 (안내 출력 ≠ 실행)
 _DLOG0 = DISPATCH_LOG
 
@@ -2668,6 +2688,18 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
         except (OSError, LedgerError):   # 쓰기 차단(시험)·실패 = 안내 안 함 (쓰기는 막힌 그대로)
             gate_note = ""     # ACK 를 못 남기면 같은 안내가 반복될 수 있어 안내하지 않음
     held = _held_now(seen)
+    _rel = _reeligible_holds(held, gate_bg)
+    if _rel:                       # 7d710b12: 조건이 풀린 보류만 해제 · 해제 기록 1회 (보류 항목을 지우므로 같은 해제가 반복되지 않음)
+        try:
+            _guard_operational(f)
+            for cid in _rel:
+                v = (seen.get("held") or {}).pop(cid, None) or {}
+                held.pop(cid, None)
+                _dispatch_append({"event": "reeligible", "cid": cid, "hold_at": v.get("at"),
+                                  "why": "게이트 없음·게이트 예약 0·메모리 normal (보류 사유 = 게이트·유휴)"})
+            f.write_text(json.dumps(seen, ensure_ascii=False), encoding="utf-8")
+        except (OSError, LedgerError):   # 쓰기 실패 = 해제하지 않음 (보류 유지 · 다음 평가에서 다시)
+            held = _held_now(_auto_read(sid))
     busy = set(dispatch_running()) | dispatch_review_wait()   # 실행 중 + 끝나서 판정 대기 = 다시 안내 X
     run = [c for c in run if str(c["id"]) not in held and str(c["id"]) not in busy]   # a79db046: 이미 배정·실행 중인 것은 다시 안내 X
     # 12-14 «불필요한 대기를 줄이자»: 판정 대기만 남은 후보 = 내 일 아님

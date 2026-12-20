@@ -164,3 +164,121 @@ def test_hold_claim_facts_contrast(reason, mem, gates, appr, expect):
     got = rl._hold_claim_facts(reason, mem=mem if mem is not None else "normal", gates=gates if gates is not None else 0,
                                appr=appr if appr is not None else 0)
     assert {k: v["verdict"] for k, v in got.items()} == expect, got
+
+
+# ── 12-21 R375 7d710b12 재발(7b162822): 게이트·유휴 보류가 조건이 풀려도 90분 전엔 돌아오지 않던 것 → 조건 실측 해제 ──
+#    합격 반례 (a)~(f) · 운영 원장·state 무수정 (경로 전부 tmp)
+SID = "sess-7d71-reelig"
+K1, K2 = "R375@1111aaaa2222bbbb", "R375@3333cccc4444dddd"
+GATE_BG = [{"status": "running", "command": "python -X utf8 .claude/scripts/gate-isolated.py"}]
+
+
+@pytest.fixture()
+def rn(tmp_path, monkeypatch):
+    m = _load("rl_7d71_re", ".claude/scripts/request-ledger.py")
+    (tmp_path / ".ai-collab").mkdir()
+    (tmp_path / ".claude" / "state").mkdir(parents=True)
+    monkeypatch.setattr(m, "ROOT", tmp_path)
+    monkeypatch.setattr(m, "LEDGER", tmp_path / ".claude" / "state" / "request-ledger.json")
+    monkeypatch.setattr(m, "DISPATCH_LOG", tmp_path / "dispatch-log.jsonl")
+    monkeypatch.setattr(m, "_auto_file", lambda sid: tmp_path / f"auto-{sid}.json")
+    monkeypatch.setattr(m, "_memory_state", lambda: "normal")
+    monkeypatch.setattr(m, "_usage_state", lambda: "normal")
+    monkeypatch.setattr(m, "_memory_blocked", lambda: False)
+    monkeypatch.setattr(m, "_usage_exhausted", lambda: False)
+    monkeypatch.setattr(m, "_live_gate_reservations", lambda: 0)
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", SID)
+    monkeypatch.delenv("ORCH_AUTO_CONTINUE", raising=False)
+    st = {"runnable": [{"id": K1, "text": f"{K1} 유휴 실측 작업"}, {"id": K2, "text": f"{K2} 다른 PC 겹침 작업"}]}
+    (tmp_path / ".ai-collab" / "state.json").write_text(json.dumps(st), encoding="utf-8")
+    return m, tmp_path
+
+
+def _hold(m, tmp, held):
+    import time
+    now = int(time.time())
+    m._auto_file(SID).write_text(json.dumps({"held": {k: {"reason": r, "at": now, "blocked": True} for k, r in held.items()}}),
+                                 encoding="utf-8")
+
+
+DATA = {"requests": [{"id": "R9", "session_id": SID, "status": "pending", "desc": "R375 후속 개발"}]}
+
+
+def _next(m, gate=False):
+    return m.independent_next({"session_id": SID, "hook_event_name": "Stop", **({"background_tasks": GATE_BG} if gate else {})},
+                              data=DATA)
+
+
+def _events(tmp, ev):
+    p = tmp / "dispatch-log.jsonl"
+    return [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines() if json.loads(x).get("event") == ev] if p.exists() else []
+
+
+IDLE = "유휴 단독 실측 필요(CPU 한가할 때 1건씩) · 개발 단계 완료: 측정 스크립트"
+OTHER = "다른 PC 작업·IFRS 실운영 실측과 겹침 · 재평가 = 다른 PC 완료 통보"
+
+
+def test_a_gate_finished_releases_idle_hold_once_with_ack(rn):
+    """(a) 게이트 실행 중 유휴 보류 → 게이트 끝남(사용자 입력 없음) → 90분 전이라도 그 후보만 복귀 · 해제 ACK 1회."""
+    m, tmp = rn
+    _hold(m, tmp, {K1: IDLE, K2: OTHER})
+    assert K1 not in _next(m, gate=True)                           # 게이트 중 = 보류 유지
+    assert _events(tmp, "reeligible") == []
+    msg = _next(m, gate=False)                                     # 게이트 끝남
+    assert K1 in msg and K2 not in msg, msg                        # 다른 PC 사유 보류는 유지
+    assert [e["cid"] for e in _events(tmp, "reeligible")] == [K1]
+    _next(m, gate=False)
+    assert len(_events(tmp, "reeligible")) == 1                    # (d) 같은 해제 중복 기록 X
+
+
+def test_b_no_gate_from_start_offers_measure_directly(rn):
+    """(b) 처음부터 게이트 없음·보류 없음 = 바로 안내."""
+    m, tmp = rn
+    assert K1 in _next(m, gate=False)
+
+
+@pytest.mark.parametrize("gates,mem", [(1, "normal"), (None, "normal"), (0, "unknown"), (0, "constrained"), (0, "blocked")])
+def test_c_resource_still_busy_or_unknown_keeps_hold(rn, monkeypatch, gates, mem):
+    """(c) 게이트 예약 남음·조회 불가(UNKNOWN)·메모리 unknown/constrained/blocked = 보류 유지 (UNKNOWN 을 정상으로 추정 X)."""
+    m, tmp = rn
+    monkeypatch.setattr(m, "_live_gate_reservations", lambda: gates)
+    monkeypatch.setattr(m, "_memory_state", lambda: mem)
+    _hold(m, tmp, {K1: IDLE})
+    assert m._reeligible_holds(m._held_now(m._auto_read(SID)), False) == []
+    assert _events(tmp, "reeligible") == []
+
+
+@pytest.mark.parametrize("reason", [OTHER, "승인 appr-1 대기 · 유휴 실측", "검토자 판정 대기 · 유휴 실측 뒤",
+                                    "외부 차단: 유료 호출 승인 전 · 단독 실측"])
+def test_d_non_idle_constraints_never_released_by_gate_end(rn, reason):
+    """(d) 승인·다른 PC·외부·판정 대기가 함께 적힌 보류는 게이트가 끝나도 유지 (진짜 외부·권한 차단 보존)."""
+    m, tmp = rn
+    _hold(m, tmp, {K1: reason})
+    assert m._reeligible_holds(m._held_now(m._auto_read(SID)), False, live_gates=0, mem="normal") == []
+
+
+def test_e_write_failure_keeps_hold_no_ack(rn, monkeypatch):
+    """(e) 해제 기록을 못 쓰면 해제하지 않음 (보류 유지 · 다음 평가에서 다시) — 조용한 유실 X."""
+    m, tmp = rn
+    _hold(m, tmp, {K1: IDLE})
+
+    real, target = m._guard_operational, m._auto_file(SID)
+
+    def boom(p):                                                    # 보류 파일 쓰기만 차단 (다른 기록 경로는 그대로)
+        if str(p) == str(target):
+            raise OSError("쓰기 실패(디스크·잠금)")
+        return real(p)
+    monkeypatch.setattr(m, "_guard_operational", boom)
+    assert K1 not in _next(m, gate=False)
+    assert K1 in json.loads(m._auto_file(SID).read_text(encoding="utf-8"))["held"]
+
+
+def test_f_rehold_after_release_follows_same_rules(rn):
+    """(f) 해제 뒤 다시 게이트가 돌 때 같은 사유로 보류하면 다시 보류·다시 끝나면 다시 1회 해제 (조건 변화마다 재평가)."""
+    m, tmp = rn
+    _hold(m, tmp, {K1: IDLE})
+    _next(m, gate=False)
+    _hold(m, tmp, {K1: IDLE})
+    assert K1 not in _next(m, gate=True)
+    assert K1 in _next(m, gate=False)
+    assert len(_events(tmp, "reeligible")) == 2

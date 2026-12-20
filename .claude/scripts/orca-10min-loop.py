@@ -438,6 +438,31 @@ def main():
         except Exception as e:
             log_msg(f"self-heal tick exception: {e}", "WARN")
 
+        # 3f. 개선 계측 자동 수집 (12-21 R375 9bd3cc21 판정 2번 · 기존 ingest-hooks 재사용 · L4 B안 수동 → 이 주기 실행)
+        #     훅 동기 I/O·LLM 호출 없음 · 운영 원본(hook-resource.jsonl)은 읽기만, improvement.db 에만 기록 · 기존 event_id·체크포인트로 중복 0 ·
+        #     자원 압박(RAM HIGH·commit 부족)이면 이번 주기 건너뜀(다음 주기 재개) · 끄기 ORCH_IMPROVEMENT_AUTO_INGEST=0
+        if os.environ.get("ORCH_IMPROVEMENT_AUTO_INGEST", "1") != "0":
+            if alerts:
+                log_msg(f"improvement ingest-hooks: 건너뜀 (자원 경고 {len(alerts)}건 · 다음 주기)")
+            else:
+                try:
+                    imp_py = PROJECT_ROOT / ".claude" / "scripts" / "lib" / "improvement_db.py"
+                    ires = subprocess.run(
+                        [sys.executable, str(imp_py), "ingest-hooks"],
+                        capture_output=True, text=True, encoding="utf-8", errors="backslashreplace", timeout=120,
+                        env={**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"},
+                        cwd=str(PROJECT_ROOT)
+                    )
+                    if ires.returncode != 0:
+                        step_failures.append(f"improvement ingest-hooks rc={ires.returncode}")
+                    log_msg(f"improvement ingest-hooks rc={ires.returncode}: {(ires.stdout or ires.stderr).strip()[:300]}",
+                            "INFO" if ires.returncode == 0 else "WARN")
+                except subprocess.TimeoutExpired:
+                    step_failures.append("improvement ingest-hooks timeout")
+                    log_msg("improvement ingest-hooks timeout 120s (다음 주기에 체크포인트부터 재개)", "WARN")
+                except Exception as e:
+                    log_msg(f"improvement ingest-hooks exception: {e}", "WARN")
+
         # 3d. Idle session info (list only)
         idle = detect_idle_sessions()
         if idle:
