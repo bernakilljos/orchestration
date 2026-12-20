@@ -837,27 +837,16 @@
       "report_body_updated_at": "2026-12-20T16:33:28+00:00"
     },
     "R802": {
-      "head_commit": "d10896f8cc01f745589a4fc15a47a61a8bd3ab27",
+      "head_commit": "079c109ae6c078d228584139686ece31f277d521",
       "base_commit": "1946f94b467a3f58c31f3d559c60745956d1e2e5",
-      "range_tip": "d10896f8cc01f745589a4fc15a47a61a8bd3ab27",
+      "range_tip": "079c109ae6c078d228584139686ece31f277d521",
       "status": "PARTIAL",
       "report": "reports/R802.md",
-      "reported_at": "2026-12-20T16:56:47+00:00",
+      "reported_at": "2026-12-20T17:02:14+00:00",
       "reviewed": false,
-      "items_sig": "665f66b0cf05",
-      "report_blob": "4934a280c9062fcbc49fdc061c4e8916e6f66cbe",
-      "report_eps": [
-        {
-          "path": ".ai-collab/requests/R802.md",
-          "blob": "78cc21f37b3b9c4c4fa5c2c09cc8480626bcb107",
-          "session": "5214cfe488e0",
-          "attempt": 16
-        }
-      ],
-      "answered": {
-        ".ai-collab/requests/R802.md": "78cc21f37b3b9c4c4fa5c2c09cc8480626bcb107"
-      },
-      "report_body_updated_at": "2026-12-20T16:56:56+00:00"
+      "items_sig": "cc09970ace38",
+      "report_blob": "cca2570422d5bf4defb1722008901d5e07aee79f",
+      "report_eps": []
     },
     "R803": {
       "head_commit": "f37be762e11c9cea4d5e67b8b1fa878ea6109ee0",
@@ -883,7 +872,7 @@
       "report_body_updated_at": "2026-12-20T16:33:31+00:00"
     }
   },
-  "last_head": "d10896f8cc01f745589a4fc15a47a61a8bd3ab27",
+  "last_head": "079c109ae6c078d228584139686ece31f277d521",
   "seen": {
     ".ai-collab/requests/R329.md": "02f50b98f2798e1038348bd6b6b8696a3c7c6f90",
     ".ai-collab/requests/R332.md": "37119dbcac04fc796584685ce8f8186ad5144911",
@@ -959,7 +948,7 @@
     "R795": "1456bd0620438dc8040cc8d3a041fe5784aa542f",
     "R791": "f37be762e11c9cea4d5e67b8b1fa878ea6109ee0",
     "R803": "f37be762e11c9cea4d5e67b8b1fa878ea6109ee0",
-    "R802": "d10896f8cc01f745589a4fc15a47a61a8bd3ab27"
+    "R802": "079c109ae6c078d228584139686ece31f277d521"
   },
   "inflight": {
     ".ai-collab/requests/R347.md": {
