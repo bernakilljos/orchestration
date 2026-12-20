@@ -1,0 +1,23 @@
+# R375 7574aec3: 보고 head 갱신 ↔ 승인 블록 SHA 경합 시간선 (기존 git 이력만 · 읽기 전용)
+import subprocess, json, re, sys
+def g(*a): return subprocess.run(['git',*a],capture_output=True,text=True,encoding='utf-8',errors='replace').stdout
+since=sys.argv[1] if len(sys.argv)>1 else '2026-12-18'
+rows=[]
+for line in g('log','--since',since,'--format=%H %cI %s','--','.ai-collab/state.json','.ai-collab/reviews/R375.md').splitlines():
+    h,t,subj=line.split(' ',2)
+    files=g('show','--name-only','--format=',h).split()
+    ev={}
+    if '.ai-collab/state.json' in files:
+        try:
+            s=json.loads(g('show',f'{h}:.ai-collab/state.json'))
+            ev['head']=s['requests']['R375'].get('head_commit','')[:8]
+            ev['approvals']=len(s.get('review_approvals') or [])
+        except Exception as e: ev['err']=str(e)[:40]
+    if '.ai-collab/reviews/R375.md' in files:
+        body=g('show',f'{h}:.ai-collab/reviews/R375.md')
+        m=re.search(r'reviewed_commit:\s*"?([0-9a-f]{7,40})',body)
+        ev['reviewed_commit']=m.group(1)[:8] if m else None
+        diff=g('show',h,'--','.ai-collab/reviews/R375.md')
+        ev['new_evidence_sha']=sorted({x[:8] for x in re.findall(r'^\+.*evidence_sha\W+([0-9a-f]{7,40})',diff,re.M)})
+    rows.append((t,h[:8],subj[:60],ev))
+for r in reversed(rows): print(json.dumps(r,ensure_ascii=False))

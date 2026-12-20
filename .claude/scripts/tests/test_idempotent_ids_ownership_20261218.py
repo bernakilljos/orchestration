@@ -133,5 +133,7 @@ def test_c_owner_can_fail_and_pending_cannot_be_completed_by_worker(tmp_path, mo
 def test_c_legacy_call_without_worker_unchanged(tmp_path, monkeypatch):
     t, db = _ts(tmp_path, monkeypatch)
     assert t.update("a", "locked", "w") is True
-    assert t.update("a", "completed") is True                           # 기존 계약 (test_high_risk_points 와 동일)
-    assert _row(db, "a")[0] == "completed"
+    assert t.update("a", "completed") is False                          # 12-19 dec173d3 검토 판정: 명시 소유자 locked 무토큰 완료 거부
+    assert _row(db, "a") == ("locked", "w")
+    assert t.update("b", "locked") is True and t.update("b", "completed") is True   # 소유자 미지정 claim = 기존 호환 유지
+    assert _row(db, "b")[0] == "completed"

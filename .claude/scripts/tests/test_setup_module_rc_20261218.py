@@ -213,7 +213,36 @@ if /i "%~1"=="/create" (
 )
 exit /b 1
 """
-POST_STUB = "@echo off\r\necho POST %*>> \"%FAKE_LOG%\"\r\nexit /b %FAKE_POST_RC%\r\n"
+POST_STUB = ("@echo off\r\necho POST %*>> \"%FAKE_LOG%\"\r\n"
+             # 실제 숨김 후처리처럼 등록된 대역 작업을 wscript 로 감쌈 (성공일 때만 · 작업이 있을 때만)
+             "if \"%FAKE_POST_RC%\"==\"0\" if exist \"%FAKE_TASK%\" > \"%FAKE_TASK%\" echo Task To Run: wscript.exe //B \"%FAKE_WRAPPER%\"\r\n"
+             "exit /b %FAKE_POST_RC%\r\n")
+# 12-19 R375 65272410: 19번 TASK_HAS_WRAPPER = _task-run-hidden.ps1 -Expect (Action 정확 일치) → 대역도 정확 일치로 판정
+#   (대역 작업 파일의 첫 줄이 wrapper 그 자체 또는 wscript 가 감싼 wrapper 일 때만 0 · 부분 문자열 X)
+VERIFY_PY = r"""import os, sys
+w = os.environ["FAKE_WRAPPER"]
+try:
+    b = open(os.environ["FAKE_TASK"], "rb").read()
+except OSError:
+    sys.exit(3)
+for enc in ("utf-8", "mbcs"):
+    try:
+        line = b.decode(enc).splitlines()[0].strip()
+        break
+    except (UnicodeDecodeError, LookupError, IndexError):
+        line = ""
+ok = ['Task To Run: wscript.exe //B "' + w + '"']
+if not os.environ.get("EXPECT_HIDDEN"):      # 등록 뒤 확인(-ExpectHidden)은 감싼 형태만 (12-19 c2dcf188)
+    ok.append("Task To Run: " + w)
+sys.exit(0 if line in ok else 6)
+"""
+
+
+def _verify_stub(tmp: Path) -> Path:
+    py, bat = tmp / "fake-verify.py", tmp / "fake-verify.bat"
+    py.write_text(VERIFY_PY, encoding="utf-8")
+    bat.write_bytes(f'@"{sys.executable}" "{py}"\r\n@exit /b %errorlevel%\r\n'.encode())
+    return bat
 
 
 def _run19(tmp: Path, existing=None, kill=False, wrapper=True, vbs=True, **flags):
@@ -237,12 +266,14 @@ def _run19(tmp: Path, existing=None, kill=False, wrapper=True, vbs=True, **flags
         task.write_text("Task To Run: C:\\old\\place\\orca-10min-loop.bat\n")
     s = M19.read_bytes().decode("utf-8").replace("\r\n", "\n")
     s = re.sub(r"(?im)^(\s*)schtasks(?= )", lambda m: f'{m[1]}call "{stub}"', s)
+    verify = _verify_stub(tmp)
+    s = re.sub(r"(?im)^(\s*)powershell\b.*_task-run-hidden.*-Expect.*$", lambda m: f'{m[1]}call "{verify}" >nul 2>&1', s)
     s = re.sub(r'(?im)^(\s*)(?:call "%~dp0_task-allow-battery|powershell\b.*_task-run-hidden).*$', lambda m: f'{m[1]}call "{post}"', s)
     code = "\n".join(ln for ln in s.splitlines() if not ln.strip().lower().startswith("rem"))
     assert not re.search(r"(?i)(?<![\w-])(schtasks|powershell)(\.exe)?\s+[/-]", code), code   # 실제 등록기가 한 곳이라도 남으면 실행하지 않는다
     bat = kit / "setup" / "modules" / M19.name
     bat.write_bytes(s.replace("\n", "\r\n").encode("utf-8"))
-    env = _env(home, FAKE_LOG=str(log), FAKE_TASK=str(task), FAKE_POST_RC=str(flags.get("post_rc", 0)),
+    env = _env(home, FAKE_LOG=str(log), FAKE_TASK=str(task), FAKE_WRAPPER=str(wrapper_path), FAKE_POST_RC=str(flags.get("post_rc", 0)),
                FAKE_CREATE_FAIL="1" if flags.get("create_fail") else "0", FAKE_CREATE_NOOP="1" if flags.get("create_noop") else "0")
     rc, out = _cmd(bat, env=env)
     calls = log.read_text(encoding="utf-8", errors="replace").splitlines() if log.exists() else []
@@ -482,7 +513,13 @@ def _deps(tmp: Path, *, playwright="present", pip_rc=0, kit=True, requirements=N
                           creationflags=NW).stdout.strip()
     # claude CLI 가 PATH 에 있으면 MCP 등록 단계가 돈다 → claude 없는 PATH 로 (실제 MCP 설정을 건드리지 않는다)
     runner = tmp / "run.sh"
-    runner.write_bytes(f'export PATH="{unix}:/usr/bin:/bin"\nbash "{hook.as_posix()}"\nrc=$?\nsleep {wait}\nexit $rc\n'.encode("utf-8"))
+    # 12-19 gate27: 고정 sleep 은 부하 때 백그라운드 설치가 덜 끝나 status 가 pending 인 채로 읽혔다 (전체 실행에서만 실패) →
+    #   훅이 앞단에서 쓰는 pending 이 최종(ready·failed)으로 바뀔 때까지 기다린다 (상한 90초 · 백그라운드 안 띄우면 바로 끝)
+    st = (proj / ".claude" / "state" / "auto-install-deps.status").as_posix()
+    runner.write_bytes((f'export PATH="{unix}:/usr/bin:/bin"\nbash "{hook.as_posix()}"\nrc=$?\n'
+                        f'end=$(( $(date +%s) + 90 ))\n'
+                        f'while grep -q "^state=pending" "{st}" 2>/dev/null && [ "$(date +%s)" -lt "$end" ]; do sleep 0.2; done\n'
+                        f'sleep 0.3\nexit $rc\n').encode("utf-8"))
     env = {k: v for k, v in os.environ.items() if k.upper() != "MSYSTEM"}
     env.update({"CLAUDE_PROJECT_DIR": proj.as_posix(), "HOME": str(home), "USERPROFILE": str(home), "CLAUDE_CONFIG_DIR": str(home)})
     env.update(env_extra or {})
@@ -684,3 +721,33 @@ def test_595db1d2_no_entry_creates_orca_enabled():
         assert not re.search(r'>\s*"[^"]*orca-enabled"', txt), rel                       # bat 리다이렉션
         assert not re.search(r"SaveStringToFile\([^;]*orca-enabled", txt), rel          # iss
         assert "orca-stopped" in txt, rel
+
+
+def _tables(db: Path) -> set:
+    import sqlite3
+    with sqlite3.connect(str(db)) as c:
+        return {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+
+
+def test_aa60968e_init_state_db_fills_partial_db_in_target_only(tmp_path):
+    """12-19 R375 aa60968e: schema_version 행만 있는 DB 를 «already initialized»·rc 0 으로 두던 것 ·
+    도메인 표(goals·executions·self_heal_events)를 ORCHESTRATION_ROOT 가 아닌 CLAUDE_PROJECT_DIR 쪽 DB 에 만들던 것.
+    둘 다 격리 폴더에서만 실행 (CLAUDE_PROJECT_DIR = 빈 감시 폴더 · 그곳에 DB 가 생기면 결함)."""
+    import sqlite3
+    target, watch = tmp_path / "target", tmp_path / "watch"
+    (target / ".claude" / "state").mkdir(parents=True)
+    watch.mkdir()
+    db = target / ".claude" / "state" / "orca.db"
+    with sqlite3.connect(str(db)) as c:
+        c.execute("CREATE TABLE schema_version(version INTEGER, applied_at INTEGER)")
+        c.execute("INSERT INTO schema_version VALUES(1, 0)")
+    env = {**os.environ, "ORCHESTRATION_ROOT": str(target), "CLAUDE_PROJECT_DIR": str(watch), "PYTHONUTF8": "1"}
+    r = subprocess.run([sys.executable, str(ROOT / ".claude" / "scripts" / "init-state-db.py")],
+                       env=env, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                       timeout=120, creationflags=NW)
+    assert r.returncode == 0, r.stderr
+    have = _tables(db)
+    missing = {"workers", "tasks", "metrics", "quota", "budget", "session",
+               "goals", "executions", "self_heal_events"} - have
+    assert not missing, f"대상 DB 에 빠진 표: {sorted(missing)}"
+    assert not list(watch.rglob("*.db")), "도메인 표가 대상이 아닌 CLAUDE_PROJECT_DIR 쪽 DB 에 만들어짐"

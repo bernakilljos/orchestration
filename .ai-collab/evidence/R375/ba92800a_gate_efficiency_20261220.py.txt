@@ -1,0 +1,16 @@
+# 사용: python -X utf8 <이 파일> <regression-gate.<tree>.json> ...   (읽기 전용)
+# 병렬 실행마다 wall·일꾼 시험 합·효율(= 시험 합 / (wall-수집) / 일꾼) · 하한(=max(합/일꾼, 최장 파일)) 대비 초과
+import json, sys
+for p in sys.argv[1:]:
+    d = json.load(open(p, encoding="utf-8"))
+    for ph in ("targeted_first", "rest_phase"):
+        for e in ((d.get(ph) or {}).get("phase_evidence") or {}).get("run_events") or []:
+            w = int(e.get("workers") or 1)
+            if w < 2:
+                continue
+            fs = e.get("file_sec") or {}
+            work = float(e.get("test_execution_sec") or 0)
+            wall = float(e.get("session_sec") or e.get("duration_sec") or 0) - float(e.get("collection_sec") or 0)
+            lb = max(sum(fs.values()) / w, max(fs.values() or [0]))
+            print(f"{p[-17:-5]} {ph:14} order={e.get('file_order','count(종전)'):22} w={w} files={len(fs):3} "
+                  f"work={work:7.1f} wall={wall:7.1f} eff={work / max(wall, 1e-9) / w:5.3f} lb={lb:7.1f} over={wall - lb:6.1f}")

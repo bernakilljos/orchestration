@@ -51,6 +51,12 @@ try:  # R824 12-18: 환경 지문의 pytest 환경 변수 선택 정본 (gate-is
 except ImportError:  # 호출 측 sys.path 에 lib 가 없을 때 (이 파일 위치 기준으로 한 번 더)
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from gate_env_inputs import pytest_env_items, gate_env_items
+try:  # R375 3490ba71: 정본 이름 맵·레거시 alias (단일 출처) — gate-isolated 는 이 파일을 경로로 직접 로드하고 gate_env_inputs 는
+    #   이미 sys.modules 에 있어 위 except(경로 보강)를 안 탄다 → 여기서도 같은 보강 (gate55 사전 검사 ModuleNotFoundError 실측)
+    import orch_names as _names
+except ImportError:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import orch_names as _names
 
 ROOT = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path(__file__).resolve().parents[3])
 DB = ROOT / ".claude" / "state" / "orca.db"
@@ -326,7 +332,10 @@ def affected_tests(cwd: Path, changed: List[str]) -> List[str]:
 #   pre_commit_full_check(_) ↔ pre-commit-full-check(-) 이름 차이·호출하는 쪽 미추적).
 #   공통 모듈·판단 불가 → 전체 회귀. 새 검사 엔진 X — 기존 선정 함수 안에서 넓힌다.
 _SRC_EXT = (".py", ".sh", ".ps1", ".psm1", ".bat", ".cmd", ".ts", ".tsx", ".js")
-_FULL_ALWAYS = re.compile(r"(^|/)(conftest\.py|pytest\.ini|tool-dispatch\.py|pre-dispatch-guard\.py|_common\.py|settings\.json)$")
+_CONFIG_EXT = (".json", ".yml", ".yaml", ".toml", ".ini", ".cfg")   # 코드가 이름으로 읽는 설정 — 참조 추적 대상 (8ff3930c 후속)
+# 12-20 R375 0489578f (pytest 공식 customize: pytest 9.0+ «pytest.toml·.pytest.toml 이 최우선 · pytest.ini·.pytest.ini 그다음» · 설치 9.1.1):
+#   종전 pytest.ini 만 → 같은 지위의 pytest.toml·.pytest.toml·.pytest.ini 변경이 전체 회귀로 승격되지 않음 → 함께
+_FULL_ALWAYS = re.compile(r"(^|/)(conftest\.py|\.?pytest\.(ini|toml)|tool-dispatch\.py|pre-dispatch-guard\.py|_common\.py|settings\.json)$")
 _FANOUT_FULL = 8          # 직접 참조하는 파일 수가 이 이상이면 공통 모듈로 보고 전체 회귀
 # 계약(다른 코드가 형식에 의존하는 파일): DB 스키마·마이그레이션·플러그인 스키마 → 전체 회귀
 _CONTRACT = re.compile(r"(^|/)(state_db\.py|[^/]*schema[^/]*\.(json|py)|plugin\.json|[^/]*migrat[^/]*\.py|[^/]*\.sql)$", re.I)
@@ -701,9 +710,9 @@ def _project_files(cwd: Path) -> List[str]:
 def impact_selection(cwd: Path, changed: List[str]) -> Dict[str, Any]:
     """{"tests": [...], "full": 사유|None, "why": {시험: 사유}} — 회귀 게이트·self-healing 공용.
     R824 2순위 (2026-12-17): 참조 판정을 지문 색인(_RefIndex)으로 — 결과는 기존 판정과 같아야 한다.
-    ORCA_IMPACT_INDEX=0 → 기존 판정만 · =shadow → 둘 다 계산해 다르면 기존 결과를 돌려주고 차이를 남김 ·
+    ORCH_IMPACT_INDEX(레거시 이름 이행 중 인정)=0 → 기존 판정만 · =shadow → 둘 다 계산해 다르면 기존 결과를 돌려주고 차이를 남김 ·
     색인 경로가 예외로 죽으면 기존 판정으로 다시 계산한다."""
-    mode = (os.environ.get("ORCA_IMPACT_INDEX") or "1").strip().lower()
+    mode = (_names.env_get("IMPACT_INDEX") or "1").strip().lower()
     if mode in ("0", "off", "false", "legacy"):
         return _impact_selection(cwd, changed, False)
     try:
@@ -723,6 +732,42 @@ def impact_selection(cwd: Path, changed: List[str]) -> Dict[str, Any]:
     return new
 
 
+def _helper_importers(cwd: Path, tests: List[str], changed_tests: List[str], why: Dict[str, str],
+                      reason: str = "바뀐 시험 모듈(%s)을 import") -> None:
+    """바뀐(또는 선택된) 시험 모듈(이름 stem)을 참조하는 시험을 why 에 추가 (제자리 갱신).
+    12-20 407b9507 반례: 종전 bare `from stem import`·`import stem` 정규식은 한 줄 다중 import·패키지 경로(tests.stem)·
+    상대 import(from . import stem)·동적 import 문자열·전이 참조를 놓쳤다 → 이름이 단어로 나오면 포함(불확실 = 보수) ·
+    새로 포함된 시험 모듈을 다시 참조하는 시험도 반복해 포함(전이 · 깊이 상한) · 파일을 못 읽으면 그 시험을 포함."""
+    stems = {Path(t).stem for t in changed_tests}
+    texts: Dict[str, Optional[str]] = {}
+    seen = set(stems)
+    for depth in range(_HELPER_IMPORT_DEPTH):
+        if not stems:
+            return
+        rx = re.compile(r"(?<![\w])(%s)(?![\w])" % "|".join(map(re.escape, sorted(stems))))
+        found = set()
+        for t in tests:
+            if t in why or not t.endswith(".py"):
+                continue
+            if t not in texts:
+                try:
+                    texts[t] = (Path(cwd) / t).read_text(encoding="utf-8", errors="replace")
+                except OSError:
+                    texts[t] = None
+            if texts[t] is None:
+                why[t] = "시험 도우미 import 여부 확인 불가 (읽기 실패 · 보수 포함)"
+                continue
+            m = rx.search(texts[t])
+            if m:
+                why[t] = reason % m.group(1) + (" (전이 %d단계)" % (depth + 1) if depth else "")
+                found.add(Path(t).stem)
+        stems = found - seen
+        seen |= found
+
+
+_HELPER_IMPORT_DEPTH = 5     # 전이 참조 반복 상한 (12-20 저장소 273개 실측 최대 3단계)
+
+
 def _impact_selection(cwd: Path, changed: List[str], indexed: bool) -> Dict[str, Any]:
     tracked = _project_files(cwd)
     rules = _collect_rules(cwd, tracked)
@@ -730,7 +775,14 @@ def _impact_selection(cwd: Path, changed: List[str], indexed: bool) -> Dict[str,
              and _collectable_by(rules, t)]
     tset = set(tests)
     code = [p for p in changed if Path(p).suffix in _SRC_EXT and p not in tset]
+    # R375 8ff3930c 후속 (12-19 gate33 실측): sandbox-policy.json 만 바꾸면 code 가 비어 «시험 0개·full 없음» 으로
+    #   읽는 쪽(repair_sandbox 등 8개) 시험이 하나도 안 돌았다 → 시험 아닌 설정 파일도 이름으로 참조를 따라간다
+    #   (참조 많으면 공통 모듈 전체 · 아무도 안 읽으면 아래 «영향 시험을 찾지 못함» 전체 · 의존성·계약·항상 전체 규칙이 먼저)
+    code += [p for p in changed if Path(p).suffix.lower() in _CONFIG_EXT and p not in tset and p not in code]
     why: Dict[str, str] = {t: "변경된 시험" for t in tests if t in changed}
+    # R375 aaa60d14 잔여 (12-19 실측): 시험 도우미로 쓰이는 시험 모듈(test_r314_e2e_scenarios 등)이 바뀌면 그것만 골라
+    #   그 모듈을 import 하는 시험 4개(test_r338 등)가 빠졌다 → 바뀐 시험 모듈을 import 하는 시험도 함께 (1단계 · 읽기 실패는 아래 보수 규칙)
+    _helper_importers(cwd, tests, [t for t in tests if t in changed and t.endswith(".py")], why)
     full = None
     kit = _kit_copies(cwd)
     for p in changed:
@@ -824,6 +876,10 @@ def _impact_selection(cwd: Path, changed: List[str], indexed: bool) -> Dict[str,
             if not direct:
                 full = "hook 등록 파일 %s (%s) 를 직접 다루는 시험이 없음" % (p, hooked[p])
                 break
+    # R375 aaa60d14: 선택된 시험에서 대상 경로·도우미를 import 해 쓰는 시험(test_r375_6ca3 ← test_r325 의 SCRIPT 등)은
+    #   대상 이름이 자기 본문에 없어 위 참조 판정으로 못 잡힌다 → 선택된 시험 모듈을 import 하는 시험도 함께 (1단계)
+    _helper_importers(cwd, tests, [t for t in tests if t in why and t.endswith(".py")], why,
+                      "선택된 시험 모듈(%s)을 import (대상 참조 상속)")
     n_sel = sum(1 for t in why if t.endswith(".py"))
     if n_sel > _TESTS_FULL and not full:
         full = "영향 시험 %d개 — 파일 단위 실행보다 전체 회귀가 빠름" % n_sel
@@ -846,15 +902,15 @@ def _gate_mem_need(history: Optional[List[float]] = None) -> tuple:
     물리 기준은 강제 종료 시점 물리 여유 2.3GB 보다 위 (3.0). 모두 환경 변수로 조정 (이름 붙인 안전 상수)."""
     def _f(name, default):
         try:
-            return max(0.0, float(os.environ.get(name, default)))
+            return max(0.0, float(_names.env_get(name, default)))
         except ValueError:
             return float(default)
-    floor = _f("ORCA_GATE_MEM_FREE_GB", "2.0")
+    floor = _f("ORCH_GATE_MEM_FREE_GB", "2.0")
     used = [float(x) for x in (history or []) if isinstance(x, (int, float)) and x >= 0]
     if used:
-        need = max(used) * _f("ORCA_GATE_MEM_MARGIN_X", "1.5") + _f("ORCA_GATE_MEM_MARGIN_GB", "0.5")
-        floor = max(need, _f("ORCA_GATE_MEM_MIN_GB", "1.0"))
-    return floor, _f("ORCA_GATE_PHYS_FREE_GB", "3.0")
+        need = max(used) * _f("ORCH_GATE_MEM_MARGIN_X", "1.5") + _f("ORCH_GATE_MEM_MARGIN_GB", "0.5")
+        floor = max(need, _f("ORCH_GATE_MEM_MIN_GB", "1.0"))
+    return floor, _f("ORCH_GATE_PHYS_FREE_GB", "3.0")
 
 
 class _CommitWatch:
@@ -979,7 +1035,9 @@ def _wt_code_fp(cwd: Path) -> str:
     rows = []
     for ln in out.splitlines():
         path = ln[3:].split(" -> ")[-1].strip().strip('"')
-        if not path.lower().endswith(_CODE_EXT) or ln[:2] in ("M ", "A ", "D ", "R "):   # 스테이징만 된 것은 인덱스 지문이 담당
+        # R375 e84cb641 잔여: 미스테이징 pytest.ini·의존성 목록 수정도 시험 결과를 바꾼다 → _gate_input 을 «추가» (기존 확장자 기준 유지 ·
+        #   gate46 실측: _gate_input 단독으로 바꾸자 .ai-collab/ 의 다른 json 이 지문에서 빠져 73차 계약 시험 실패 → 기존 계약 우선)
+        if not (path.lower().endswith(_CODE_EXT) or _gate_input(path)) or ln[:2] in ("M ", "A ", "D ", "R "):   # 스테이징만 된 것은 인덱스 지문이 담당
             continue
         # R375 73차 실측: 협업 대기 루프가 게이트 도중 .ai-collab/state.json(수신 상태)을 써 «입력 바뀜» 오탐 → 실행 상태로 제외
         if path.startswith((".claude/state/", ".claude/logs/", ".claude/context-cache/")) or path == ".ai-collab/state.json" \
@@ -1172,7 +1230,7 @@ def _wait_memory_for_heavy(res: Dict[str, Any], deadline: Optional[float] = None
         return None
     enter, resume, block = th["constrained_pct"], th["resume_pct"], th["block_pct"]
     try:
-        wait_max = float(os.environ.get("ORCA_GATE_MEM_WAIT_SEC", "300"))
+        wait_max = float(_names.env_get("GATE_MEM_WAIT_SEC", "300"))
     except ValueError:                      # 잘못된 값으로 게이트가 죽지 않게 (리뷰 SHOULD 10)
         wait_max = 300.0
     t0 = _t.time()
@@ -1198,7 +1256,7 @@ def _wait_memory_for_heavy(res: Dict[str, Any], deadline: Optional[float] = None
         #   90% 미만이고 commit 여유·물리 여유가 둘 다 넉넉하면 바로 진행 · 하나라도 부족하면 종전대로 대기 · 90%+ 는 종전대로 보류.
         need_commit, need_phys = _gate_mem_need(res.get("memory_history"))
         # 기본 꺼짐: STD-MEMORY-001(사용자 확정 2026-11-09 '80%부터 무거운 작업 대기') 을 바꾸는 판정이라 사용자 결정 전까지 opt-in
-        if os.environ.get("ORCA_GATE_MEM_ABSOLUTE") == "1" and pct < block and not starved and (cm.get("free_gb") or 0) >= need_commit and (cm.get("phys_free_gb") or 0) >= need_phys:
+        if _names.env_get("GATE_MEM_ABSOLUTE") == "1" and pct < block and not starved and (cm.get("free_gb") or 0) >= need_commit and (cm.get("phys_free_gb") or 0) >= need_phys:
             res["memory_wait"]["reason"] = "여유 충분 (commit %.2fGB ≥ %.1f · 물리 %.2fGB ≥ %.1f)" % (
                 cm["free_gb"], need_commit, cm["phys_free_gb"], need_phys)
             return None
@@ -1212,7 +1270,7 @@ def _wait_memory_for_heavy(res: Dict[str, Any], deadline: Optional[float] = None
                     pct, cm.get("free_gb"), cm.get("phys_free_gb"), wait_max)
             # 64차 P0: 종전 «80~90% 면 대기 뒤 그대로 순차 실행» → 실제 Claude Code 강제 종료 재발(63차 · 88.6% 에서 시작).
             #   대기 뒤에도 commit·물리 여유가 «직전 게이트들의 실측 증가량 × 여유» 보다 작으면 새 고부하 실행 보류(blocked) ·
-            #   다시 실행하면 같은 판정을 반복(제한 재시도 = 대기 상한 ORCA_GATE_MEM_WAIT_SEC) · IDE·Claude 종료 X · 통과 처리 X
+            #   다시 실행하면 같은 판정을 반복(제한 재시도 = 대기 상한 ORCH_GATE_MEM_WAIT_SEC) · IDE·Claude 종료 X · 통과 처리 X
             if (cm.get("free_gb") or 0) < need_commit or (cm.get("phys_free_gb") or 0) < need_phys:
                 res["memory_wait"]["reason"] = "예상 최대 사용량보다 여유 부족 (commit %.2fGB < %.1f 또는 물리 %.2fGB < %.1f)" % (
                     cm.get("free_gb") or 0, need_commit, cm.get("phys_free_gb") or 0, need_phys)
@@ -1330,6 +1388,40 @@ _TIMING = {"started": None, "started_at": None, "collection_finished": None,
 
 def pytest_configure(config):
     _W["worker"] = hasattr(config, "workerinput")   # xdist 일꾼은 기록 안 함 (컨트롤러가 같은 보고를 다시 받음 · 중복 방지)
+
+
+_ORDER = os.environ.get("ORCH_GATE_FILE_ORDER")
+
+
+def _fname(item):
+    return item.nodeid.split("::", 1)[0].replace("\\\\", "/").rsplit("/", 1)[-1]
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_collection_modifyitems(config, items):
+    """R824 ba92800a: 파일 단위 배정 순서 = 이력 없는 파일(시험 수 많은 순) → 이력 중앙값 긴 순.
+    파일 안 순서·시험 집합은 그대로(안정 정렬) · 모든 일꾼이 같은 입력이라 같은 순서(xdist 수집 일치 검사 유지)."""
+    if not _ORDER:
+        return
+    try:
+        with open(_ORDER, encoding="utf-8") as f:
+            est = json.load(f)
+    except (OSError, ValueError):
+        return
+    if not isinstance(est, dict):
+        return
+    cnt = Counter(_fname(i) for i in items)
+    first = {}
+    for n, i in enumerate(items):
+        first.setdefault(_fname(i), n)
+
+    def key(i):
+        f = _fname(i)
+        v = est.get(f)
+        known = isinstance(v, (int, float)) and not isinstance(v, bool) and v == v and 0 <= v < float("inf")
+        return (1, -float(v), first[f]) if known else (0, -cnt[f], first[f])
+
+    items[:] = sorted(items, key=key)
 
 
 def pytest_sessionstart(session):
@@ -1538,11 +1630,11 @@ def _pytest_chunked(cwd: Path, tests: List[str], timeout: int, res: Dict[str, An
     except Exception:  # noqa: BLE001
         probe, block = (lambda: {}), 90
     try:
-        wait_max = float(os.environ.get("ORCA_GATE_MEM_WAIT_SEC", "300"))
+        wait_max = float(_names.env_get("GATE_MEM_WAIT_SEC", "300"))
     except ValueError:
         wait_max = 300.0
     try:
-        phys_min = max(0.0, float(os.environ.get("ORCA_GATE_CHUNK_PHYS_MIN_GB", "1.5")))   # 묶음 하나 시작에 남길 물리 여유 하한
+        phys_min = max(0.0, float(_names.env_get("ORCH_GATE_CHUNK_PHYS_MIN_GB", "1.5")))   # 묶음 하나 시작에 남길 물리 여유 하한
     except ValueError:
         phys_min = 1.5
     ctx = _peaks_ctx()
@@ -1630,7 +1722,7 @@ def _pytest_chunked(cwd: Path, tests: List[str], timeout: int, res: Dict[str, An
         return _finish(-2, "분할 실행 보류 — 단일 시험 파일도 여유보다 큼 (%s 필요 %.2fGB > 여유 %.2fGB)" % (
             too_big[0], _known(too_big[0]), avail))
     try:
-        n = int(os.environ.get("ORCA_GATE_CHUNKS", "0"))
+        n = int(_names.env_get("ORCH_GATE_CHUNKS", "0"))
     except ValueError:
         n = 0
     n = n if n > 0 else max(2, math.ceil(need_gb / max(0.5, avail)))
@@ -2404,7 +2496,7 @@ def _gate_avail_threads() -> int:
 
 
 def _gate_cpu_budget() -> tuple:
-    """R375 과제 5 — 우선순위: ① 명시 ORCA_GATE_WORKERS(_gate_workers 가 처리) > ② step-1 동적 > ③ step-2 fallback policy.
+    """R375 과제 5 — 우선순위: ① 명시 ORCH_GATE_WORKERS(_gate_workers 가 처리) > ② step-1 동적 > ③ step-2 fallback policy.
     step-1 (동적): 일꾼 = floor(사용 가능 스레드 × (목표 − 현재 부하) / 100) · 목표 = 정책 gate_cpu_target_pct (운영값·키 없을 때 기본 80 · 정책 읽기 실패 = step-2 fallback · 95 는 12-14 시험 후 복귀) · 부하는 0.5초 표본(psutil).
     step-2 (fallback policy): 측정 실패·부하가 비유한/범위 밖·목표 정책 오류 = UNKNOWN 으로 기록하고
     min(gate_cpu_fallback_workers(3), 사용 가능 스레드 × gate_cpu_fallback_pct(80)%) (가짜 측정값으로 바꾸지 않음)."""
@@ -2429,7 +2521,18 @@ def _gate_cpu_budget() -> tuple:
             avail = min(aff_n, len(_ps.Process().cpu_affinity()) or aff_n)
         except (AttributeError, OSError, _ps.Error):
             avail = aff_n
-        load = float(_ps.cpu_percent(interval=0.5))
+        # 12-19 c5b529f1 실측: 0.5초 표본 1번이면 같은 부하(바쁜 프로세스 4)에서 일꾼 2·3·4·3 으로 진동 → 정책 gate_cpu_samples 번 재서 중앙값
+        #   (정책 없음·오류 = 1번 = 종전 · 표본 하나라도 측정 실패면 아래 except 로 fallback · 시험이 넣는 가짜 측정값도 같은 경로)
+        try:
+            k = int(pol.get("gate_cpu_samples", 1))
+            k = k if 1 <= k <= 9 else 1
+        except (TypeError, ValueError, OverflowError):
+            k = 1
+        samples = [float(_ps.cpu_percent(interval=0.5)) for _ in range(k)]
+        # 12-20 51067034 반례: NaN 은 예외가 아니라 sorted 위치에 따라 중앙값이 정상값([nan,50,60]→50)이 되거나 NaN([50,nan,60])이 돼
+        #   같은 입력이 순서만으로 step-1/step-2 로 갈렸다 → 비정상 표본이 하나라도 있으면 측정 불가(아래 fallback · 단일 표본 경로와 같은 계약)
+        bad = [s for s in samples if not (math.isfinite(s) and 0.0 <= s <= 100.0)]
+        load = bad[0] if bad else sorted(samples)[len(samples) // 2]
     except Exception as e:  # noqa: BLE001
         return _fallback(f"CPU 부하 측정 불가({type(e).__name__})")
     if not math.isfinite(load) or not (0.0 <= load <= 100.0):
@@ -2690,6 +2793,51 @@ def _gate_resv_enabled() -> bool:
     return not os.environ.get("PYTEST_CURRENT_TEST") or os.environ.get("ORCH_GATE_RESV_IN_TEST") == "1"
 
 
+_RESV_PID_MAX = 2 ** 32       # Windows·POSIX PID 는 32비트 안 · 그 밖 = 식별 불가
+
+
+def _resv_int(x) -> int:
+    """12-20 407b9507 반례: 예약 행 정수 칸 엄격 해석 — bool·분수·비유한 실수·«3.5» 문자열 = ValueError (종전 int() 는 조용히 1·내림)."""
+    if isinstance(x, bool):
+        raise ValueError("bool")
+    if isinstance(x, float):
+        if not math.isfinite(x) or x != int(x):
+            raise ValueError("non-integral")
+        return int(x)
+    if isinstance(x, (int, str)):
+        return int(x)
+    raise TypeError(type(x).__name__)
+
+
+def _resv_row_parse(v) -> tuple:
+    """(pid, ct, workers) — 형식 손상이면 ValueError·TypeError·KeyError (OverflowError 는 ValueError 로 바꿈 · 함수 밖으로 새지 않게)."""
+    try:
+        pid, w = _resv_int(v["pid"]), _resv_int(v["workers"])
+        if isinstance(v["ct"], bool):
+            raise ValueError("bool ct")
+        ct = float(v["ct"])
+    except OverflowError as e:
+        raise ValueError("overflow") from e
+    if not math.isfinite(ct) or w < 0 or not 0 < pid < _RESV_PID_MAX:   # NaN·±inf 생성 시각·음수 일꾼·범위 밖 PID
+        raise ValueError("range")
+    return pid, ct, w
+
+
+def _resv_row_live_damaged(v, ps) -> bool:
+    """12-19 R375 831987ac·20fd33ee 부분 판정: 예약 행 손상 경계 — pid 가 정수이고 그 프로세스가 살아 있는데 ct·workers 가
+    빠졌거나 깨진 행 = «실제 예약 정보 손상» (True · 호출자 UNKNOWN) · pid 자체가 정수가 아니거나 프로세스가 없는 행 = 종전 계약대로 건너뜀."""
+    try:
+        pid = _resv_int(v["pid"]) if isinstance(v, dict) else 0   # bool·분수·비유한 = 식별 불가 쓰레기 (종전 계약: 건너뜀)
+    except (KeyError, ValueError, TypeError, OverflowError):
+        return False
+    if not 0 < pid < _RESV_PID_MAX or pid == os.getpid():
+        return False
+    try:
+        return bool(ps.pid_exists(pid))
+    except Exception:  # noqa: BLE001 — 조회 실패 = 살아 있을 수 있음
+        return True
+
+
 def _gate_other_reserved() -> tuple:
     """4de34d67·ce4f «동시 세션 예약»: 같은 PC 다른 게이트(다른 세션)가 예약한 일꾼 합 — 살아 있는 프로세스(PID+생성 시각)만 ·
     (합, 근거) · 예약 파일 손상·조회 실패 = (-1, UNKNOWN 사유) (예약을 지어내지 않음 · 0 으로 여유 추정 X → 호출자 보수 경로).
@@ -2707,8 +2855,10 @@ def _gate_other_reserved() -> tuple:
         return -1, "[UNKNOWN] 예약 파일 손상·접근 실패"
     for k, v in tbl.items():
         try:
-            pid, ct, w = int(v["pid"]), float(v["ct"]), int(v["workers"])
+            pid, ct, w = _resv_row_parse(v)            # NaN·±inf 생성 시각·음수·bool·분수 일꾼·범위 밖 PID = 형식 손상 (12-20)
         except (KeyError, ValueError, TypeError):     # 개별 항목 형식 손상 = 종전 계약대로 건너뜀 (test_gate_parallel_r375 "bad" 항목)
+            if _resv_row_live_damaged(v, _ps):        # 12-19: 단, 살아 있는 프로세스의 예약이 깨진 것 = 합계 0 으로 읽지 않음
+                unk.append(f"{k}:손상")
             continue
         if pid == os.getpid():
             continue
@@ -2761,10 +2911,12 @@ def _live_reservations() -> Optional[List[dict]]:
         out = []
         for v in tbl.values():
             try:
-                pid = int(v["pid"])
-                if abs(_ps.Process(pid).create_time() - float(v["ct"])) < 1.0:
+                pid, ct, _w = _resv_row_parse(v)        # 12-20: ±inf ct·bool/분수 칸 = 손상 → 아래 살아 있음 판정
+                if abs(_ps.Process(pid).create_time() - ct) < 1.0:
                     out.append({**v, "owner": pid in mine, "kind": v.get("kind") or "gate"})
             except (KeyError, ValueError, TypeError, _ps.NoSuchProcess):
+                if _resv_row_live_damaged(v, _ps):        # 12-19: 살아 있는 프로세스의 예약 정보 손상 = UNKNOWN (누락 방지)
+                    return None
                 continue                                  # 형식 손상·정상 종료 = 건너뜀 (종전 계약)
             except (_ps.Error, OSError):
                 return None                               # 20fd33ee: 조회 거부(AccessDenied 등) = UNKNOWN → 호출부 보수 경로 (살아 있는 예약 누락 방지)
@@ -2773,13 +2925,13 @@ def _live_reservations() -> Optional[List[dict]]:
         return None
 
 
-def _estimate_test_sec(cwd: Path, args: List[str]) -> tuple:
-    """(직렬로 돌 때 예상 초, 근거) — 최근 게이트 결과의 파일별 실측 시간 합. 이력에 없는 파일만 «시험 수 × 최근 평균» 으로 보조 추정.
-    nodeid 로 일부만 고르면 그 파일 시간을 시험 수 비율로 나눈다."""
-    hist: Dict[str, float] = {}
+def _file_sec_history(limit: int = 5) -> tuple:
+    """({파일 이름: [최근→과거 실측 초]}, 전체 시험 초 합, 전체 시험 수) — 최근 게이트 결과 limit 개의 run_events.file_sec.
+    _estimate_test_sec(자원 예약 추정)와 _gate_file_order(배정 순서)가 같은 이력을 쓴다."""
+    hist: Dict[str, List[float]] = {}
     tot_sec, tot_n = 0.0, 0
     d = _gate_resv_file().parent
-    for f in sorted(d.glob("regression-gate.*.json"), key=lambda p: p.stat().st_mtime, reverse=True)[:5]:
+    for f in sorted(d.glob("regression-gate.*.json"), key=lambda p: p.stat().st_mtime, reverse=True)[:limit]:
         try:
             g = json.loads(f.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -2790,7 +2942,35 @@ def _estimate_test_sec(cwd: Path, args: List[str]) -> tuple:
                 tot_n += len(e.get("executed_ids") or []) or int((e.get("executed_ids_packed") or {}).get("count") or 0)   # 큰 목록은 압축 보관
                 one: Dict[str, float] = e.get("file_sec") or {}
                 for k, v in one.items():
-                    hist.setdefault(k, float(v))
+                    try:
+                        x = float(v)
+                    except (TypeError, ValueError):
+                        continue
+                    if math.isfinite(x) and x >= 0:
+                        hist.setdefault(k, []).append(x)
+    return hist, tot_sec, tot_n
+
+
+def _gate_file_order() -> Optional[Dict[str, float]]:
+    """R824 긴급 보완(ba92800a): 병렬 배정 순서용 파일별 예상 초 = 최근 게이트 5개의 실측 중앙값.
+    xdist loadfile 기본 순서는 «파일당 시험 수 많은 순»(--loadscope-reorder 기본값) 이라 시험 수는 적고 오래 걸리는 파일이
+    뒤로 밀려 꼬리 대기가 생긴다 — 오래 걸린 파일부터 넘긴다(LPT). 이력 없는 파일은 플러그인이 맨 앞(시험 수 순)에 둔다.
+    끄기: ORCH_GATE_ORDER=count (종전 순서) · 이력이 없으면 None = 종전 순서."""
+    if os.environ.get("ORCH_GATE_ORDER", "").strip().lower() == "count":
+        return None
+    try:
+        hist, _s, _n = _file_sec_history()
+    except Exception:  # noqa: BLE001 — 순서 최적화 실패는 종전 순서로 (시험 집합은 그대로)
+        return None
+    import statistics
+    return {k: round(statistics.median(v), 3) for k, v in hist.items() if v} or None
+
+
+def _estimate_test_sec(cwd: Path, args: List[str]) -> tuple:
+    """(직렬로 돌 때 예상 초, 근거) — 최근 게이트 결과의 파일별 실측 시간 합. 이력에 없는 파일만 «시험 수 × 최근 평균» 으로 보조 추정.
+    nodeid 로 일부만 고르면 그 파일 시간을 시험 수 비율로 나눈다."""
+    hist_all, tot_sec, tot_n = _file_sec_history()
+    hist: Dict[str, float] = {k: v[0] for k, v in hist_all.items() if v}   # 종전과 같음: 가장 최근 값
     avg = tot_sec / tot_n if tot_n else None
     files: Dict[Path, set] = {}
     for a in args:
@@ -2994,21 +3174,21 @@ def _selected_case_count(cwd: Path, tests: List[str]):
 def _gate_workers(cwd: Path, tests: List[str]) -> int:
     """전체 회귀를 동시에 몇 개로 나눌지 (0 = 직렬). 12-10 사용자 결정 «3개씩» — 근거: 같은 트리에서 시험 2124건의 이름·결과가 직렬과 전부 같고
     34분59초 → 20분24초. 파일 단위로만 나눔(loadfile · 한 파일 안 순서 유지). 도구 없음·파일 적음·CPU 적음·메모리 빠듯 = 직렬 (시험을 빼지 않음).
-    조정: ORCA_GATE_WORKERS (0·1 = 직렬 · 잘못된 값 = 3)."""
-    explicit = os.environ.get("ORCA_GATE_WORKERS")
+    조정: ORCH_GATE_WORKERS (0·1 = 직렬 · 잘못된 값 = 3)."""
+    explicit = _names.env_get("GATE_WORKERS")
     if explicit is not None:                              # ① 명시 상한·직렬 설정 (0·1 = 직렬 · 잘못된 값 = 정책 fallback 기본)
         cap = max(1, _gate_avail_threads() // 2)          # 상한 = 사용 가능 논리 스레드 절반 (affinity 반영)
         try:
             want = int(explicit)
-            cpu_why = f"명시 ORCA_GATE_WORKERS={explicit}"
+            cpu_why = f"명시 ORCH_GATE_WORKERS={explicit}"
         except ValueError:
             want = int(_gate_policy().get("gate_cpu_fallback_workers", 3) or 3)
-            cpu_why = f"명시 ORCA_GATE_WORKERS={explicit} 오류값 → fallback 정책 {want}"
+            cpu_why = f"명시 ORCH_GATE_WORKERS={explicit} 오류값 → fallback 정책 {want}"
         want = min(max(0, want), cap)
     else:
         want, cpu_why = _gate_cpu_budget()
         # 12-15 d26ffd4f · 게이트 afb576a7 blocked(CPU 90%↑ 173/481 · 시간 민감 3건 시간 초과): 시작 부하만 보고 정해
-        #   게이트 중 시작한 개발(표적 시험)이 CPU 를 나눠 씀 → 개발 lane 몫 스레드를 먼저 뺀다 (명시 ORCA_GATE_WORKERS 는 그대로)
+        #   게이트 중 시작한 개발(표적 시험)이 CPU 를 나눠 씀 → 개발 lane 몫 스레드를 먼저 뺀다 (명시 ORCH_GATE_WORKERS 는 그대로)
         try:
             _pol = _gate_policy()
             _rt = max(0, int(_pol.get("gate_dev_reserve_lanes", 1) or 0)) * max(0, int(_pol.get("gate_dev_reserve_threads_per_lane", 0) or 0))
@@ -3186,9 +3366,10 @@ TIMING_LEARN_LAST: Dict[str, Any] = {}
 GATE_SCOPE_ENV = ("ORCH_GATE_HISTORY_DIR", "ORCH_GATE_WORKTREE", "REGRESSION_GATE_TIMEOUT_SEC")   # 게이트 프로세스가 넣는 값 — 시험 자식 X
 # 운영자가 게이트에 주는 조정값 — 게이트 프로세스는 읽지만 시험 결과가 이것에 좌우되면 안 됨 (시험은 monkeypatch 로 직접 설정)
 # 보존(시험에 필요): ORCA_GATE_TIMING_TESTS(conftest 직렬 분류) · ORCA_BATCH_OUTCOMES(결과 플러그인) · ORCHESTRATION_ROOT·TEMP·TMP(스냅샷 격리)
-GATE_OPERATOR_ENV = ("ORCA_GATE_WORKERS", "ORCA_GATE_MEM_WAIT_SEC", "ORCA_GATE_MEM_ABSOLUTE", "ORCA_GATE_PHYS_FREE_GB",
-                     "ORCA_GATE_MEM_FREE_GB", "ORCA_GATE_MEM_MIN_GB", "ORCA_GATE_MEM_MARGIN_X", "ORCA_GATE_MEM_MARGIN_GB",
-                     "ORCA_GATE_CHUNKS", "ORCA_GATE_CHUNK_PHYS_MIN_GB", "REGRESSION_GATE_NO_REUSE", "REGRESSION_GATE_FULL",
+_GATE_MEM_MIGRATED = ("GATE_PHYS_FREE_GB", "GATE_MEM_FREE_GB", "GATE_MEM_MIN_GB", "GATE_MEM_MARGIN_X", "GATE_MEM_MARGIN_GB",
+                      "GATE_CHUNKS", "GATE_CHUNK_PHYS_MIN_GB", "GATE_MEM_WAIT_SEC", "GATE_MEM_ABSOLUTE", "GATE_WORKERS")   # R375 3490ba71: 정본 ORCH_ + 이행 중 레거시 이름 둘 다 시험 자식에서 제거
+GATE_OPERATOR_ENV = (*(_names.env_name(s) for s in _GATE_MEM_MIGRATED), *(_names.legacy_env_name(s) for s in _GATE_MEM_MIGRATED),
+                     "REGRESSION_GATE_NO_REUSE", "REGRESSION_GATE_FULL",
                      "REGRESSION_GATE_NO_PREFLIGHT", "REGRESSION_GATE_NO_CHUNK", "ORCH_GATE_RESV_IN_TEST", "ORCH_GATE_RESV_WAIT_SEC",
                      "ORCH_GATE_PUBLISH_WAIT_SEC", "ORCH_GATE_SHARE_WAIT_SEC")
 
@@ -3801,7 +3982,7 @@ def _pytest_run(cwd: Path, tests: List[str], timeout: Optional[int], nopyc: bool
     if serial:
         print("[regression-gate] 시간 민감 시험 직렬 격리 실행 (병렬 단계 종료 뒤 단독)", file=sys.stderr)
     elif workers:
-        print(f"[regression-gate] 동시 {workers}개로 실행 (파일 단위 · 직렬로 돌리려면 ORCA_GATE_WORKERS=0)", file=sys.stderr)
+        print(f"[regression-gate] 동시 {workers}개로 실행 (파일 단위 · 직렬로 돌리려면 ORCH_GATE_WORKERS=0)", file=sys.stderr)
     else:
         print(f"[regression-gate] 직렬 실행 — {_LAST_GATE_WORKERS.get('why') or '사유 미기록'}", file=sys.stderr)
     if deadline is not None:
@@ -3817,6 +3998,20 @@ def _pytest_run(cwd: Path, tests: List[str], timeout: Optional[int], nopyc: bool
     env.update({"ORCA_BATCH_OUTCOMES": str(Path(_td) / "outcomes.jsonl"), "ORCA_BATCH_PLANNED": str(Path(_td) / "planned.json"),
                 "ORCA_BATCH_STATUS": str(Path(_td) / "session.json"),
                 "PYTHONPATH": _td + os.pathsep + env.get("PYTHONPATH", "")})
+    order_args: List[str] = []
+    file_order = "count"                              # 종전: xdist 기본 (파일당 시험 수 많은 순)
+    env.pop("ORCH_GATE_FILE_ORDER", None)             # gate41 실측: 바깥 게이트 값이 안쪽 실행(직렬 포함)으로 새지 않게 — 이번 실행이 정할 때만 넣는다
+    if workers:
+        est = _gate_file_order()
+        if est:
+            try:
+                (Path(_td) / "file_order.json").write_text(json.dumps(est, ensure_ascii=False), encoding="utf-8")
+                env["ORCH_GATE_FILE_ORDER"] = str(Path(_td) / "file_order.json")
+                order_args = ["--no-loadscope-reorder"]   # 수집 순서(플러그인이 정함)대로 배정
+                file_order = f"history_median({len(est)})"
+            except OSError:
+                pass
+    _LAST_GATE_WORKERS["file_order"] = file_order
     import uuid as _uuid
     from datetime import datetime, timezone
     run_id = _uuid.uuid4().hex
@@ -3826,7 +4021,7 @@ def _pytest_run(cwd: Path, tests: List[str], timeout: Optional[int], nopyc: bool
         r = _run_with_peak([sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--tb=no", "-rfEs",
                             "-p", "orca_batch_outcomes",
                         "--color=no", "--durations=15", "--durations-min=1.0",
-                        *(["-n", str(workers), "--dist", "loadfile"] if workers else []),
+                        *(["-n", str(workers), "--dist", "loadfile", *order_args] if workers else []),
                         *(["-m", mark] if mark else []), *tests],
                            cwd=str(cwd), timeout=timeout, env=env)
     finally:
@@ -3854,7 +4049,7 @@ def _pytest_run(cwd: Path, tests: List[str], timeout: Optional[int], nopyc: bool
                              "reservation_wait_sec": reservation_wait_sec,
                              "selected": list(tests), "returncode": int(r.returncode),
                              "planned_at": (run_nodes or {}).get("planned_at"),
-                             "workers": int(workers or 1), "planned_ids": list((run_nodes or {}).get("planned") or []),
+                             "workers": int(workers or 1), "file_order": file_order, "planned_ids": list((run_nodes or {}).get("planned") or []),
                               "executed_ids": sorted((run_nodes or {}).get("executed") or {}),
                               "executed_report_order": list((run_nodes or {}).get("executed") or {}),
                              "outcomes": dict((run_nodes or {}).get("executed") or {}),
@@ -3979,13 +4174,28 @@ def _planned_count(out: str) -> Optional[Dict[str, Any]]:
         return None
     return {"count": sum(int(n) for n, _k in got), "source": "summary(사후)"}
 
+# 12-19 R375 e84cb641 (검토 반례): pytest.ini 의 python_files 만 바꾸면 write-tree 는 바뀌어도 확장자 필터 지문은 같아
+#   커밋 훅이 지난 게이트 결과를 «최신» 으로 받아들였다 → 시험 정책 파일·의존성 목록(_DEPS_FULL)도 지문에 포함.
+#   커밋 훅(pre-commit-full-check.sh)의 같은 계산과 일치해야 한다 — 시험이 대조.
+# 12-20 R375 0489578f 잔여: 코드가 이름으로 읽는 설정(_CONFIG_EXT 의 .toml·.ini·.cfg)은 영향 선택(impact_selection)엔 들어가는데
+#   지문·커밋 훅 게이트 요구에선 빠졌다(.json·.yml 은 _CODE_EXT 로 이미 포함) → 같은 설정 집합으로 맞춘다 (커밋 훅 POLICY_RX 와 일치 · 시험 대조)
+_GATE_POLICY_RX = re.compile(r"(^|/)(\.?pytest\.(ini|toml)|tox\.ini|\.coveragerc)$|\.(toml|ini|cfg)$", re.I)
+
+
+def _gate_input(path: str) -> bool:
+    """회귀 게이트 결과에 영향을 주는 파일인가 — 코드 확장자 · 시험 정책 파일 · 의존성 목록 (.ai-collab/ 제외)."""
+    if path.startswith(".ai-collab/"):
+        return False
+    return path.lower().endswith(_CODE_EXT) or bool(_GATE_POLICY_RX.search(path)) or bool(_DEPS_FULL.search(path))
+
+
 def code_fingerprint(cwd: Path) -> str:
     """스테이징(index)된 코드 파일만의 지문 — 문서(CLAUDE.md AUTO-STATS·guide.txt)만 더 stage 해도 그대로다.
     lottoclaude 11-16 21:40: 전체 회귀(7분 15초) 통과 직후 커밋 훅이 CLAUDE.md 날짜 한 줄 stage 를 요구 → 트리 해시가 바뀌어
     stale → 재실행 중 dev 회차 61분 시간 초과. pre-commit-full-check.sh 가 같은 식으로 계산해 비교한다."""
     import hashlib
     rows = [ln for ln in (_run_git_in(cwd, ["-c", "core.quotepath=off", "ls-files", "-s"]) or "").splitlines()
-            if ln.split("\t")[-1].lower().endswith(_CODE_EXT) and not ln.split("\t")[-1].startswith(".ai-collab/")]
+            if _gate_input(ln.split("\t")[-1])]
     # R375 641ed5fa: .ai-collab/(협업 보고서·원장 state.json) 은 실행 코드가 아니다 — 보고서 게시만으로 지문이 바뀌어
     #   통과한 게이트 결과를 버리던 것 제외 (pre-commit-full-check.sh 의 같은 계산과 일치)
     return hashlib.sha1("\n".join(rows).encode("utf-8")).hexdigest() if rows else ""
@@ -4519,6 +4729,10 @@ def regression_stages(cwd: Path, res: Dict[str, Any]) -> List[Dict[str, Any]]:
                 "collection_sec": round(sum(float(e.get("collection_sec") or 0.0) for e in used_events), 6),
                 "test_execution_sec": round(sum(float(e.get("test_execution_sec") or 0.0) for e in used_events), 6),
                 "coordination_sec": round(sum(float(e.get("coordination_sec") or 0.0) for e in used_events), 6),
+                # 12-20 R375 963c66a1 발견: 위 *_sec 는 이 계층 시험이 든 실행(run) 전체 합 — 한 실행에 여러 계층이 섞여
+                #   Core·Integration·Full 이 같은 실행을 공유 → 계층끼리 더하면 중복 · 읽는 쪽이 합산하지 않게 범위를 밝힌다 (값은 그대로)
+                "time_scope": "runs_containing_stage",
+                "time_additive": False,
                 "reason": ("계획 nodeid 없음" if not planned_ids else "결과가 없는 계획 nodeid 있음" if missing_ids else
                            "pytest 실패 결과 존재" if failed_ids else None),
                 "planned_at": min((r.get("planned_at") for e in used_events for r in e.get("run_events", [])
@@ -4726,7 +4940,12 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
         tree = ""
     staged = [p.strip() for p in (_staged_out or "").splitlines() if p.strip()]
     code = [p for p in staged if p.lower().endswith(_CODE_EXT)]
+    # R375 e84cb641 잔여 (12-20): 지문(code_fingerprint)은 12-19 에 시험 정책·의존성 파일을 넣었지만 «건너뛰기» 판정은
+    #   여전히 확장자 목록만 봐서 pytest.ini·requirements.txt 만 stage 하면 시험 0개 status=skip → 커밋 훅이 skip 을 통과시켰다.
+    #   건너뛰기는 게이트 입력(_gate_input) 기준 · 문법 검사 대상(code)은 종전대로 소스 확장자만 (ini 는 검사기 없음 = unverified 오판 방지)
+    gate_in = [p for p in staged if _gate_input(p)]
     res: Dict[str, Any] = {"tree": tree, "code_tree": code_fingerprint(cwd), "at": int(_t.time()), "changed_code": code,
+                           "changed_inputs": gate_in,
                            "tests": [], "failures": [], "baseline_failures": [], "new_failures": []}
     res["conditions_start"] = _gate_conditions()          # 개선 15
     res["wt_code"] = _wt_code_fp(cwd)                     # 항목 6: 재사용 판정용 작업 트리 코드 상태 (내용 해시)
@@ -4772,7 +4991,7 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
         res["reason"] = ("스테이징 목록(git diff --cached)을 못 얻음 (시간 초과?) — 변경 없음으로 보지 않음" if _staged_out is None
                          else "스테이징 트리 해시를 못 얻음 (병합 충돌 중?)")
         _syntax_verdict(res, {"errors": [], "checked": [], "unchecked": []})
-    elif not code:
+    elif not gate_in:
         res["status"] = "skip"
         _syntax_verdict(res, syn)
     elif _syntax_verdict(res, syn):

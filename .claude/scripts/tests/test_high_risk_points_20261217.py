@@ -493,7 +493,9 @@ def test_task_state_claim_is_won_once(tmp_path, monkeypatch):
     [x.start() for x in ts]
     [x.join(60) for x in ts]
     assert wins.count(True) == 1 and len(wins) == 8
-    assert t.update("a", "completed") is True and t.update("a", "locked", "late") is False
+    winner = _rows(db, "SELECT worker_id FROM tasks WHERE task_id='a'")[0][0]
+    assert t.update("a", "completed") is False                                       # 12-19 dec173d3: 명시 소유자 locked 무토큰 완료 거부
+    assert t.update("a", "completed", winner) is True and t.update("a", "locked", "late") is False
     assert _rows(db, "SELECT status FROM tasks ORDER BY task_id") == [("completed",), ("pending",)]
 
 

@@ -166,15 +166,34 @@ def run(ctx):
 
     # MoE 자동 분류
     ai, reason = "claude", "기본"
+    cls_res = {}
     cls = load_script("classify-task")
     if cls is not None:
         try:
             res = cls.classify(prompt.strip())
+            cls_res = res if isinstance(res, dict) else {}
             ai = res.get("ai") or ai
             reason = res.get("reason") or reason
         except Exception:
             pass  # noqa: BLE001
     ctx.mark("classify")
+
+    # 12-19 R375 3a432280: Adaptive shadow 를 실제 분류 경로에 연결 — 종전엔 route.py --shadow-message 로만 불려 호출부 0건.
+    #   기록 전용(adopted=False · 위 ai 선택 불변) · 원문 프롬프트는 기록하지 않음(분류·사유만) · 실패는 무시(기존 경로 그대로).
+    #   끄기: ORCH_ADAPTIVE_SHADOW=0
+    if os.environ.get("ORCH_ADAPTIVE_SHADOW", "1") != "0":
+        try:
+            lib = str(ctx.root / ".claude" / "scripts" / "lib")
+            if lib not in sys.path:
+                sys.path.insert(0, lib)
+            import adaptive_shadow
+            sh = adaptive_shadow.decide(prompt.strip(), actual={"ai": ai, "reason": reason,
+                                                                "task_type": cls_res.get("task_type")})
+            if sh:
+                adaptive_shadow.record(sh, root=ctx.root)
+        except Exception:  # noqa: BLE001
+            pass
+    ctx.mark("adaptive-shadow")
 
     # 키워드 3-tier 회상
     rec_text = "[]"
@@ -244,7 +263,20 @@ def run(ctx):
         mem_count = sum(1 for ln in rec_text.split("\n") if '"file"' in ln)
         if mem_count > 0 or not COMPAT_SKIP_ZERO_HIT_DECISION:
             try:
-                ld.log(COMPAT_DECISION_MSG or prompt, ai, mem_count)
+                # 12-19 R375 7eeb42a1: 실제 훅 호출에도 재생 기록(근거·후보·외부 부작용 없음)을 남긴다 — 종전엔 replay 없이 불러
+                #   decisions.replay_json 이 늘 NULL 이었다 (replay 는 «legacy» 판정뿐). 입력 지문·환경·정책 버전은 log 가 채운다.
+                #   결과·검증 SHA 는 이 시점에 없으므로 비워 둔다 (나중 단계가 아는 값 · 추측 기록 X).
+                replay_rec = {
+                    "rationale": reason,
+                    "candidates": [{"ai": ai, "task_type": cls_res.get("task_type"),
+                                    "matched_pattern": cls_res.get("matched_pattern"), "chosen": True}],
+                    "external_side_effect": False,   # 이 훅은 분류·기록만 (외부 변경 없음)
+                }
+                # 12-19 7eeb42a1 잔여: 커밋 시점 자동 연결 키 (PostToolUse decision_commit_link 가 같은 세션의 최근 결정을 찾음)
+                _sid = ctx.payload.get("session_id")
+                if isinstance(_sid, str) and _sid:
+                    replay_rec["session_id"] = _sid
+                ld.log(COMPAT_DECISION_MSG or prompt, ai, mem_count, replay_rec)
             except Exception:
                 pass  # noqa: BLE001
     ctx.mark("log-decision")

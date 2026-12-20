@@ -82,11 +82,11 @@ def test_empty_canonical_still_wins(clean):
 
 
 def test_legacy_env_in_use_reports_state_without_values(clean):
-    env = {LEGACY + "HOOK_DB_TIMEOUT": "secret-1", LEGACY + "GATE_WORKERS": "2", LEGACY + "NOPE": "x",
+    env = {LEGACY + "HOOK_DB_TIMEOUT": "secret-1", LEGACY + "GATE_TIMING_TESTS": "2", LEGACY + "NOPE": "x",
            "ORCH_HOOK_DB_TIMEOUT": "secret-2", "PATH": "p"}
     got = {u["legacy"]: u for u in names.legacy_env_in_use(env)}
     assert got[LEGACY + "HOOK_DB_TIMEOUT"]["state"] == "migrated" and got[LEGACY + "HOOK_DB_TIMEOUT"]["conflict"] is True
-    assert got[LEGACY + "GATE_WORKERS"]["state"] == "pending" and got[LEGACY + "NOPE"]["state"] == "unknown"
+    assert got[LEGACY + "GATE_TIMING_TESTS"]["state"] == "pending" and got[LEGACY + "NOPE"]["state"] == "unknown"
     assert "secret" not in repr(got)                                     # 값은 내보내지 않는다
 
 
@@ -300,7 +300,7 @@ def test_no_new_legacy_env_names_in_active_files():
 def test_detector_catches_injected_violation(tmp_path):
     """역검증 — 위반을 넣으면 잡고, 보류 이름·정본 이름은 통과."""
     f = tmp_path / "x.py"
-    f.write_text('a = os.environ.get("%sHOOK_DB_TIMEOUT")\nb = "%sBRAND_NEW"\nc = "%sGATE_WORKERS"\nd = "ORCH_OK"\n'
+    f.write_text('a = os.environ.get("%sHOOK_DB_TIMEOUT")\nb = "%sBRAND_NEW"\nc = "%sGATE_TIMING_TESTS"\nd = "ORCH_OK"\n'
                  % (LEGACY, LEGACY, LEGACY), encoding="utf-8")
     global ROOT
     keep, ROOT = ROOT, tmp_path

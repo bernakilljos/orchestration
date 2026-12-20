@@ -1,0 +1,23 @@
+# 기존 계측(psutil · 관리자 권한·WPR 없이): 프로세스 트리 I/O 횟수·바이트·other(메타데이터 조회 등)·페이지 폴트·CPU 를 wall 과 함께
+# 0.2초 표본 · 짧게 끝난 자식은 빠짐(하한) · 단독 실행
+import psutil, subprocess, sys, time, json
+files=[("미분류","test_claim_fencing_callers_20261218.py"),("extension","test_fable_weekly_cap_20261218.py"),
+       ("integration","test_phase17_ops_fixes.py"),("core","test_review_queue_r375.py")]
+for layer,f in files:
+    t0=time.time(); p=subprocess.Popen([sys.executable,"-X","utf8","-m","pytest","-q","-p","no:cacheprovider",".claude/scripts/tests/"+f],stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+    root=psutil.Process(p.pid); last={}; seen=set()
+    while p.poll() is None:
+        try: procs=[root]+root.children(recursive=True)
+        except psutil.Error: procs=[]
+        for q in procs:
+            try:
+                io=q.io_counters(); c=q.cpu_times(); m=q.memory_info()
+                last[q.pid]=dict(rc=io.read_count,wc=io.write_count,oc=io.other_count,rb=io.read_bytes,wb=io.write_bytes,cpu=c.user+c.system,pf=getattr(m,"num_page_faults",0)); seen.add(q.pid)
+            except psutil.Error: pass
+        time.sleep(0.2)
+    tail=p.stdout.read().decode("utf-8","replace").strip().splitlines()[-1:]
+    tot={k:sum(v[k] for v in last.values()) for k in ("rc","wc","oc","rb","wb","cpu","pf")}
+    wall=time.time()-t0
+    print(json.dumps(dict(layer=layer,file=f,wall=round(wall,1),procs_seen=len(seen),read_ops=tot["rc"],write_ops=tot["wc"],other_ops=tot["oc"],
+        read_mb=round(tot["rb"]/2**20,1),write_mb=round(tot["wb"]/2**20,1),cpu=round(tot["cpu"],1),page_faults=tot["pf"],
+        ops_per_sec=round((tot["rc"]+tot["wc"]+tot["oc"])/wall),rc=p.returncode,tail=tail),ensure_ascii=False),flush=True)

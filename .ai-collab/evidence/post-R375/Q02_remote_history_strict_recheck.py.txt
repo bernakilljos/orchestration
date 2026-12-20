@@ -1,0 +1,21 @@
+import json,re,subprocess,sys,hashlib,collections
+git=sys.argv[1]; hits=sys.argv[2]; out=sys.argv[3]
+L=[json.loads(l) for l in open(hits,encoding='utf-8')][1:]
+blobs=sorted({x['blob'] for x in L if x.get('blob')}); paths=collections.defaultdict(set)
+for x in L:
+    if x.get('blob'): paths[x['blob']].add(x.get('path',''))
+P={'github_pat':rb'github_pat_[A-Za-z0-9_]{60,}','gh_token':rb'gh[pousr]_[A-Za-z0-9]{36,}',
+   'anthropic':rb'sk-ant-[A-Za-z0-9_\-]{30,}','openai':rb'sk-(?:proj-)?[A-Za-z0-9]{40,}',
+   'aws':rb'AKIA[0-9A-Z]{16}','slack':rb'xox[baprs]-[A-Za-z0-9-]{20,}','google':rb'AIza[0-9A-Za-z_\-]{35}'}
+p=subprocess.Popen(['git','--git-dir',git,'cat-file','--batch'],stdin=subprocess.PIPE,stdout=subprocess.PIPE)
+res=collections.defaultdict(lambda:{'blobs':set(),'paths':set(),'kind':None,'pre':'','len':0})
+for b in blobs:
+    p.stdin.write((b+'\n').encode()); p.stdin.flush()
+    hdr=p.stdout.readline().split(); n=int(hdr[2]); data=p.stdout.read(n); p.stdout.read(1)
+    for k,rx in P.items():
+        for m in re.finditer(rx,data):
+            v=m.group(0); h=hashlib.sha256(v).hexdigest()[:12]
+            r=res[h]; r['kind']=k; r['pre']=v[:4].decode(); r['len']=len(v); r['blobs'].add(b); r['paths']|=paths[b]
+rows=[{'h':h,'kind':r['kind'],'prefix':r['pre'],'len':r['len'],'blobs':len(r['blobs']),'paths':sorted(r['paths'])[:6]} for h,r in res.items()]
+json.dump({'blobs_rechecked':len(blobs),'distinct':len(rows),'rows':rows},open(out,'w',encoding='utf-8'),ensure_ascii=False,indent=1)
+print(len(blobs),len(rows)); [print(r['kind'],r['prefix'],r['len'],r['blobs'],r['paths'][:3]) for r in rows]

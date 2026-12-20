@@ -1,0 +1,9 @@
+{"file": "test_ae809da9_plugin_autoload_20261219.py", "nested_pytest": 1, "wall": 4.2, "rc": 0, "tail": ["============================== 2 passed in 2.35s =============================="]}
+{"file": "test_ba92800a_file_order_20261220.py", "nested_pytest": 7, "wall": 43.7, "rc": 0, "tail": ["============================= 7 passed in 41.93s =============================="]}
+{"file": "test_contract_tests_nodeid_20261216.py", "nested_pytest": 9, "wall": 32.4, "rc": 0, "tail": ["============================= 16 passed in 30.81s ============================="]}
+{"file": "test_r314_e2e_scenarios.py", "nested_pytest": 11, "wall": 54.8, "rc": 0, "tail": ["============================= 8 passed in 53.02s =============================="]}
+{"file": "test_r350_staging_preflight.py", "nested_pytest": 2, "wall": 59.0, "rc": 0, "tail": ["============================= 48 passed in 57.12s ============================="]}
+{"file": "test_R824_nodeid_sets_20261217.py", "nested_pytest": 10, "wall": 39.0, "rc": 0, "tail": ["============================= 21 passed in 37.80s ============================="]}
+{"file": "test_r824_timing_isolation_20261214.py", "nested_pytest": 8, "wall": 56.4, "rc": 0, "tail": ["======================= 26 passed, 1 skipped in 54.76s ========================"]}
+{"file": "test_shared_admission_20261217.py", "nested_pytest": 1, "wall": 21.1, "rc": 0, "tail": ["============================= 16 passed in 19.18s ============================="]}
+{"total_nested_pytest": 49}

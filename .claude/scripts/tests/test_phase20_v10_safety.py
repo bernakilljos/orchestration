@@ -1437,8 +1437,17 @@ def test_supervisor_approval_gate_blocks_outside_utf8_mode():
 _KO_PS1 = "Write-Host '관리자 권한 필요'\n"
 
 
+_DISPATCH_STATE = None
+
+
 def _dispatch(event, payload):
-    env = {**os.environ, "CLAUDE_PROJECT_DIR": str(ROOT), "PYTHONUTF8": "1"}
+    # R802 Q12 (2026-12-21): 실제 훅 실행이 운영 orca.db(file_audit·ping_pong_tracker·verify_after_edit_patterns)에
+    #   pytest 임시 경로 행을 남기던 것 → 상태 DB 만 임시 폴더로 (ORCHESTRATION_ROOT = 기존 시험 52곳과 같은 격리 방식)
+    global _DISPATCH_STATE
+    if _DISPATCH_STATE is None:
+        import tempfile
+        _DISPATCH_STATE = tempfile.mkdtemp(prefix="p20-dispatch-state-")
+    env = {**os.environ, "CLAUDE_PROJECT_DIR": str(ROOT), "PYTHONUTF8": "1", "ORCHESTRATION_ROOT": _DISPATCH_STATE}
     return subprocess.run([sys.executable, "-X", "utf8", str(ROOT / ".claude" / "hooks" / "tool-dispatch.py"), event],
                           input=json.dumps(payload), capture_output=True, text=True, encoding="utf-8", env=env,
                           timeout=60)
@@ -1878,11 +1887,11 @@ def test_full_regression_waits_on_memory(monkeypatch):
     #   게이트 부하에선 대기 상한 5초를 넘겨 82% 에서 «보류» 로 갈렸다 → 이 시험이 보는 것은 대기·재개 판정뿐이라 고정값
     monkeypatch.setattr(iv, "_gate_conditions", lambda: {"top_rss_mb": []})
     monkeypatch.setattr(sb, "commit_memory", lambda: {"measured": True, "percent": next(seq)})
-    monkeypatch.setenv("ORCA_GATE_MEM_WAIT_SEC", "5")
+    monkeypatch.setenv("ORCH_GATE_MEM_WAIT_SEC", "5")
     res = {}
     assert iv._wait_memory_for_heavy(res) is None and res["memory_wait"]["percent"] == 74
     monkeypatch.setattr(sb, "commit_memory", lambda: {"measured": True, "percent": 95})
-    monkeypatch.setenv("ORCA_GATE_MEM_WAIT_SEC", "0.5")
+    monkeypatch.setenv("ORCH_GATE_MEM_WAIT_SEC", "0.5")
     assert "보류" in (iv._wait_memory_for_heavy({}) or "")                    # 생략·PASS 아님 → blocked
 
 
@@ -1910,7 +1919,7 @@ def test_impact_selection_review_fixes(tmp_path, monkeypatch):   # 2026-11-09 �
     assert iv._configured_test_dirs(r) == ["plugA/tests", "tests"]                 # 글롭 · 여러 줄
     import repair_sandbox as sb
     monkeypatch.setattr(sb, "commit_memory", lambda: {"measured": True, "percent": 10})
-    monkeypatch.setenv("ORCA_GATE_MEM_WAIT_SEC", "abc")
+    monkeypatch.setenv("ORCH_GATE_MEM_WAIT_SEC", "abc")
     assert iv._wait_memory_for_heavy({}) is None                                    # 잘못된 값으로 죽지 않음
 
 
@@ -1958,7 +1967,7 @@ def test_regression_gate_memory_throttle_end_to_end(tmp_path, monkeypatch):
     _git(r, "add", "src/mod.py")
     monkeypatch.setattr(iv, "impact_selection", lambda c, ch: {"tests": [], "full": "전체 회귀 강제", "why": {}})
     monkeypatch.setattr(iv, "_configured_test_dirs", lambda c: ["tests"])
-    monkeypatch.setenv("ORCA_GATE_MEM_WAIT_SEC", "6")
+    monkeypatch.setenv("ORCH_GATE_MEM_WAIT_SEC", "6")
     seq = iter([85, 85, 74] + [74] * 50)
     monkeypatch.setattr(sb, "commit_memory", lambda: {"measured": True, "percent": next(seq)})
     t0 = time.time()
@@ -1966,7 +1975,7 @@ def test_regression_gate_memory_throttle_end_to_end(tmp_path, monkeypatch):
     assert res["status"] == "pass" and "2 passed" in res["summary"], res     # 대기 후 실제 시험 실행
     assert res["memory_wait"]["percent"] == 74 and time.time() - t0 >= 0.5
     monkeypatch.setattr(sb, "commit_memory", lambda: {"measured": True, "percent": 95})
-    monkeypatch.setenv("ORCA_GATE_MEM_WAIT_SEC", "1")
+    monkeypatch.setenv("ORCH_GATE_MEM_WAIT_SEC", "1")
     monkeypatch.setenv("REGRESSION_GATE_NO_REUSE", "1")   # R375 개선 30: 같은 트리 통과 결과 재사용을 끄고 throttle 경로만 시험
     res = iv.regression_gate(r)
     assert res["status"] == "blocked" and "보류" in res["reason"] and not res.get("summary"), res   # 시험 생략 PASS 아님
@@ -1979,15 +1988,16 @@ def test_memory_wait_skips_only_when_absolute_headroom_is_enough(monkeypatch):
     하나라도 부족하면 종전대로 대기 · 90%+ 는 대기 후 보류. 센서 값만 주입 (실제 메모리를 올리지 않음)."""
     import repair_sandbox as sb
     import independent_verifier as iv
-    monkeypatch.setenv("ORCA_GATE_MEM_WAIT_SEC", "1")
-    monkeypatch.delenv("ORCA_GATE_MEM_FREE_GB", raising=False)
-    monkeypatch.delenv("ORCA_GATE_PHYS_FREE_GB", raising=False)
-    monkeypatch.delenv("ORCA_GATE_MEM_ABSOLUTE", raising=False)
+    monkeypatch.setenv("ORCH_GATE_MEM_WAIT_SEC", "1")
+    for k in ("GATE_MEM_FREE_GB", "GATE_PHYS_FREE_GB"):                 # R375 3490ba71: 정본·레거시 둘 다 비움
+        monkeypatch.delenv(iv._names.env_name(k), raising=False)
+        monkeypatch.delenv(iv._names.legacy_env_name(k), raising=False)
+    monkeypatch.delenv("ORCH_GATE_MEM_ABSOLUTE", raising=False)
     sb_cm = {"percent": 87.5, "free_gb": 3.22, "phys_free_gb": 4.66}
     monkeypatch.setattr(sb, "commit_memory", lambda: dict(sb_cm, measured=True))
     t0 = time.time()
     assert iv._wait_memory_for_heavy({}) is None and time.time() - t0 >= 0.9    # 기본 꺼짐 = STD-MEMORY-001 그대로 대기
-    monkeypatch.setenv("ORCA_GATE_MEM_ABSOLUTE", "1")
+    monkeypatch.setenv("ORCH_GATE_MEM_ABSOLUTE", "1")
 
     def run(cm):
         monkeypatch.setattr(sb, "commit_memory", lambda: dict(cm, measured=True))
@@ -2446,14 +2456,14 @@ def test_r352_memory_need_from_measured_history_and_watch(monkeypatch):
     여유 충분이면 대기 없음 · 이력상 부족하면 대기 · 90%+ 보류 · 기본 꺼짐은 그대로 · 측정 불가는 0 으로 만들지 않음."""
     import repair_sandbox as sb
     import independent_verifier as iv
-    for k in ("ORCA_GATE_MEM_FREE_GB", "ORCA_GATE_PHYS_FREE_GB", "ORCA_GATE_MEM_MARGIN_X", "ORCA_GATE_MEM_MARGIN_GB",
-              "ORCA_GATE_MEM_MIN_GB"):
-        monkeypatch.delenv(k, raising=False)
+    for k in ("GATE_MEM_FREE_GB", "GATE_PHYS_FREE_GB", "GATE_MEM_MARGIN_X", "GATE_MEM_MARGIN_GB", "GATE_MEM_MIN_GB"):
+        monkeypatch.delenv(iv._names.env_name(k), raising=False)       # R375 3490ba71: 정본·레거시 둘 다 비움
+        monkeypatch.delenv(iv._names.legacy_env_name(k), raising=False)
     assert iv._gate_mem_need(None) == (2.0, 3.0)                       # 이력 없음 = 종전 기본값
     assert iv._gate_mem_need([1.2, 3.0]) == (5.0, 3.0)                 # 최대 3.0 × 1.5 + 0.5
     assert iv._gate_mem_need([0.1])[0] == 1.0                          # 하한
-    monkeypatch.setenv("ORCA_GATE_MEM_WAIT_SEC", "1")
-    monkeypatch.setenv("ORCA_GATE_MEM_ABSOLUTE", "1")
+    monkeypatch.setenv("ORCH_GATE_MEM_WAIT_SEC", "1")
+    monkeypatch.setenv("ORCH_GATE_MEM_ABSOLUTE", "1")
 
     def run(cm, hist):
         monkeypatch.setattr(sb, "commit_memory", lambda: dict(cm, measured=True))
@@ -2468,7 +2478,7 @@ def test_r352_memory_need_from_measured_history_and_watch(monkeypatch):
     assert out and "예상 최대 사용량" in out and dt >= 0.9 and "여유 부족" in res["memory_wait"]["reason"]
     out, res, dt = run({"percent": 92.0, "free_gb": 9.0, "phys_free_gb": 9.0}, [0.5])    # 90%+ = 여유와 무관하게 보류
     assert out and "보류" in out
-    monkeypatch.delenv("ORCA_GATE_MEM_ABSOLUTE", raising=False)
+    monkeypatch.delenv("ORCH_GATE_MEM_ABSOLUTE", raising=False)
     out, res, dt = run({"percent": 85.0, "free_gb": 9.0, "phys_free_gb": 9.0}, [0.5])    # 기본 꺼짐 = STD-MEMORY-001 대기
     assert out is None and dt >= 0.9
 

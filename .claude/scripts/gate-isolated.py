@@ -115,6 +115,13 @@ def env_key() -> str | None:
 _ENV_CACHE: dict = {}
 
 
+def env_key_fresh() -> str | None:
+    """R375 4f65157a: 패키지 목록 캐시는 프로세스 수명 동안 유지되므로 긴 시험·공유 대기 뒤 판정 직전엔 다시 읽는다
+    (시험 도중 패키지 설치·삭제가 지문에 안 보이던 빈틈)."""
+    _ENV_CACHE.pop("pkgs", None)
+    return env_key()
+
+
 def _packages() -> list | None:
     try:
         from importlib import metadata
@@ -185,7 +192,23 @@ def _publish_locked(repo: Path, tree: str, result_file: Path) -> bool:
     tmp = dst.with_name(dst.name + f".{os.getpid()}.tmp")
     shutil.copyfile(result_file, tmp)
     os.replace(tmp, dst)
+    _published_event(repo, tree, dst)
     return True
+
+
+def _published_event(repo: Path, tree: str, dst: Path) -> None:
+    """R375 bde0fe4e E3: 게시를 이벤트로 남긴다 (gate-reuse.log · gate-published) — event_id = 트리 12자 + 게시 결과 sha256 12자
+    (같은 결과 재게시 = 같은 ID → 소비자가 1회만 처리) · 기록 실패는 게시를 막지 않는다 (_reuse_log 와 같은 원칙)."""
+    try:
+        import hashlib
+        data = Path(dst).read_bytes()
+        try:
+            st = json.loads(data.decode("utf-8")).get("status")
+        except Exception:  # noqa: BLE001
+            st = None
+        _reuse_log(repo, "gate-published", tree, event_id=tree[:12] + ":" + hashlib.sha256(data).hexdigest()[:12], status=st)
+    except OSError:
+        pass
 
 
 def _reuse_log(repo: Path, event: str, tree: str, **kw) -> None:
@@ -238,12 +261,18 @@ def _wait_and_share(repo: Path, pl, lock: Path, running: Path, keep: Path, tree:
         prev = json.loads(keep.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         prev = None
+    env_key_fresh()   # R375 4f65157a: 공유 대기 중 패키지가 바뀌었으면 재사용 판정에 반영
     if reusable(prev, tree, head):
         ok = publish(repo, tree, keep)
         print(f"[gate-isolated] 진행 중이던 같은 트리 시험의 통과 결과 공유 · 정본 {'복사' if ok else '복사 안 함(인덱스 바뀜)'}")
         _reuse_log(repo, "share-pass", tree)
         return 0 if ok or snap else 4
     iso = (prev or {}).get("isolated") or {}
+    if prev and prev.get("status") == "pass" and prev.get("tree") == tree and iso.get("head") == head:
+        # R375 4f65157a: 주인은 통과했지만 대기 중(또는 시험 중) 실행 환경이 바뀜 → 통과 공유 X · 실패로 잘못 공유 X · 새 환경에서 한 번 직접 실행
+        print("[gate-isolated] 같은 트리 통과 결과가 있으나 실행 환경 지문이 바뀜 — 지금 환경에서 다시 시험")
+        _reuse_log(repo, "share-env-changed", tree)
+        return "rerun"
     if (prev and prev.get("tree") == tree and iso.get("head") == head and iso.get("env") == info.get("env")
             and int(iso.get("started") or 0) >= int(info.get("started") or 0)):
         print(f"[gate-isolated] 진행 중이던 같은 트리 시험 결과 = {prev.get('status')} — 공유 (같은 입력 재실행 X · 고친 뒤 새 트리로)")
@@ -319,12 +348,14 @@ def run(repo: Path, runner=None, _shared: bool = False, snap: dict | None = None
     try:
         import time as _t
         try:   # 같은 입력 대기자가 결과를 공유하도록 진행 중 표시 (주인 판정은 잠금 · 이 파일은 정보용)
-            running.write_text(json.dumps({"tree": tree, "head": head, "env": env_key(), "pid": os.getpid(),
+            running.write_text(json.dumps({"tree": tree, "head": head, "env": env_key_fresh(), "pid": os.getpid(),
                                            "started": int(_t.time())}), encoding="utf-8")
         except OSError:
             pass
         _reuse_log(repo, "run", tree)
         wt = worktree_path(repo, tree) if snap else worktree_path(repo)   # 기본 호출 형태는 종전 그대로
+        _prep0 = _t.perf_counter()        # 12-20 R375 4f65157a: worktree 준비 비용(생성·트리 펼치기)을 결과에 남김 (종전 미기록)
+        _wt_new = not (wt / ".git").exists()
         if not (wt / ".git").exists():
             if _git(repo, "worktree", "add", "--detach", str(wt), head, isolated=True) is None:
                 print(f"[gate-isolated] worktree 생성 실패: {wt}")
@@ -332,7 +363,9 @@ def run(repo: Path, runner=None, _shared: bool = False, snap: dict | None = None
         if _git(wt, "reset", "-q", "--soft", head, isolated=True) is None or _git(wt, "read-tree", "-u", "--reset", tree, isolated=True) is None:
             print(f"[gate-isolated] worktree 에 트리 {tree[:8]} 펼치기 실패")
             return 1
-        print(f"[gate-isolated] 트리 {tree[:8]} (HEAD {head[:8]}) 시험 시작 · 폴더 {wt} · 메인 작업 트리는 계속 개발 가능")
+        _prep_sec = round(_t.perf_counter() - _prep0, 3)
+        print(f"[gate-isolated] 트리 {tree[:8]} (HEAD {head[:8]}) 시험 시작 · 폴더 {wt} · 메인 작업 트리는 계속 개발 가능"
+              f" · 준비 {_prep_sec}초({'새로 생성' if _wt_new else '기존 폴더 재사용'})")
         src = wt / GATE_REL
         try:
             src.unlink()   # R375 리뷰 22:07: 재사용 폴더에 남은 지난 결과를 새 결과로 착각해 복사하지 않게 시작 전에 치움
@@ -359,10 +392,16 @@ def run(repo: Path, runner=None, _shared: bool = False, snap: dict | None = None
         #   인덱스 트리는 커밋 전엔 이 저장소에만 있음(커밋 뒤 같은 트리 = 커밋 트리) → tree_in_head 로 표시
         _tmo = _timeout_sec(repo)
         _head_tree = (_git(repo, "rev-parse", f"{head}^{{tree}}") or "").strip()
-        res["isolated"] = {"head": head, "tree": tree, "env": env_key(), "started": started, "ended": int(time.time()),
+        _env0 = env_key()                  # 시작 때 읽은 지문 (캐시)
+        _env1 = env_key_fresh()            # R375 4f65157a: 끝난 뒤 다시 읽음 — 시험 도중 환경이 바뀌면 재사용 금지(env=None)
+        _env_rec = _env0 if _env0 == _env1 else None
+        if _env_rec is None:
+            print(f"[gate-isolated] 시험 도중 실행 환경 지문 변경 ({_env0} → {_env1}) — 이 결과는 재사용·커밋 근거 불가 (미검증)")
+        res["isolated"] = {"head": head, "tree": tree, "env": _env_rec, "env_start": _env0, "env_end": _env1, "started": started, "ended": int(time.time()),
                            "runner_pid": _RUN_INFO.get("pid"), "python": platform.python_version(),
                            "platform": platform.platform(terse=True), "exe": os.path.basename(sys.executable),
                            "timeout_sec": _tmo, "tree_in_head": _head_tree == tree,
+                           "prep_sec": _prep_sec, "worktree_created": _wt_new,
                            "repro": f"git worktree add --detach <폴더> {head} && cd <폴더> && git read-tree -u --reset {tree}"
                                     f" && REGRESSION_GATE_TIMEOUT_SEC={_tmo} python -X utf8 .claude/scripts/lib/independent_verifier.py regression-gate"
                                     f" (env 지문 {env_key()} 일치 확인 · 트리가 커밋 전이면 이 저장소에서만 · 커밋 뒤 커밋 SHA 로)"}

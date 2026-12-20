@@ -1,0 +1,15 @@
+# 중첩 실행 비용: 자식 python 기동 vs 자식 pytest(빈 폴더 시험 1개) · 각 10회 단독 · wall 중앙값/최소/최대
+import subprocess, sys, time, tempfile, os, statistics, json
+d=tempfile.mkdtemp(prefix="nested_cost_")
+open(os.path.join(d,"test_one.py"),"w").write("def test_x():\n    assert True\n")
+cases={"python_pass":[sys.executable,"-c","pass"],
+       "python_import_pytest":[sys.executable,"-c","import pytest"],
+       "pytest_one_test":[sys.executable,"-m","pytest","-q","-p","no:cacheprovider",d]}
+res={}
+for k,cmd in cases.items():
+    ts=[]
+    for _ in range(10):
+        t=time.perf_counter(); r=subprocess.run(cmd,capture_output=True,cwd=d); ts.append(time.perf_counter()-t)
+        assert r.returncode==0,(k,r.stdout[-300:])
+    res[k]=dict(n=10,median=round(statistics.median(ts),3),min=round(min(ts),3),max=round(max(ts),3))
+    print(json.dumps({k:res[k]}),flush=True)

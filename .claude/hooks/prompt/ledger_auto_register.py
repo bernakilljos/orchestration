@@ -73,10 +73,102 @@ def _scheduled_prompt(prompt: str, payload: dict) -> bool:
     if not os.path.isfile(tr):
         return False
     try:
-        import user_approval
-        return user_approval.scheduled_by_agent(prompt, tr)
+        want = " ".join((prompt or "").split())
+        return bool(want) and want in _scheduled_prompts_incremental(tr)
     except Exception:  # noqa: BLE001 — 판정 실패 = 등록하는 쪽
         return False
+
+
+def _scheduled_prompts_incremental(transcript: str) -> set:
+    """R375 훅 I/O R1 (12-20 조사: 매 프롬프트 대화 기록 전체 읽기 = 중앙 107ms · 큰 세션 650~700ms):
+    예약 도구(user_approval._SCHEDULERS)가 넣은 프롬프트 집합을 파일별 «마지막으로 읽은 완결 줄 끝 오프셋» 과 함께
+    임시 폴더에 캐시하고, 늘어난 부분만 읽는다. 판정 기준(도구 이름·input.prompt 공백 정규화 일치)은 정본과 같다.
+    파일이 줄었거나(교체·잘림) 캐시가 깨지면 처음부터 다시 읽는다. 끝의 미완결 줄은 오프셋에 넣지 않는다(다음에 다시 읽음).
+    승인 경로(user_approval.scheduled_by_agent · fail-closed)는 바꾸지 않는다 — 여기는 원장 등록용(fail-open)."""
+    import glob
+    import tempfile
+    from user_approval import _SCHEDULERS
+    key = hashlib.sha1(os.path.normcase(os.path.abspath(transcript)).encode("utf-8")).hexdigest()[:16]
+    cache_p = os.path.join(tempfile.gettempdir(), "orch-sched-cache", key + ".json")
+    try:
+        with open(cache_p, encoding="utf-8") as f:
+            cache = json.load(f)
+        if not isinstance(cache, dict) or not isinstance(cache.get("files"), dict):
+            raise ValueError
+    except (OSError, ValueError):
+        cache = {"files": {}, "prompts": []}
+    files, found = cache["files"], set(cache.get("prompts") or [])
+    paths = [transcript, *glob.glob(os.path.join(glob.escape(os.path.splitext(transcript)[0]), "subagents", "**", "*.jsonl"),
+                                    recursive=True)]
+    changed = False
+    for path in paths:
+        try:
+            size = os.path.getsize(path)
+        except OSError:
+            continue
+        off = files.get(path, 0)
+        if not isinstance(off, int) or off < 0 or off > size:
+            # 잘림·교체 = 전체 다시 (다른 파일 몫도 버리고 처음부터)
+            return _rescan(transcript, paths, cache_p, _SCHEDULERS)
+        if off == size:
+            continue
+        with open(path, "rb") as f:
+            f.seek(off)
+            data = f.read(size - off)
+        end = data.rfind(b"\n")
+        if end < 0:
+            continue                                              # 완결 줄 없음 = 다음 프롬프트에 다시
+        _collect(data[:end + 1], found, _SCHEDULERS)
+        files[path] = off + end + 1
+        changed = True
+    if changed:
+        _save_cache(cache_p, files, found)
+    return found
+
+
+def _collect(data: bytes, found: set, schedulers) -> None:
+    for raw in data.split(b"\n"):
+        line = raw.decode("utf-8", "replace")
+        if '"tool_use"' not in line or not any(s in line for s in schedulers):
+            continue
+        try:
+            blocks = (json.loads(line).get("message") or {}).get("content")
+        except (ValueError, AttributeError):
+            continue
+        for b in blocks if isinstance(blocks, list) else ():
+            if isinstance(b, dict) and b.get("type") == "tool_use" and b.get("name") in schedulers:
+                p = " ".join(str((b.get("input") or {}).get("prompt") or "").split())
+                if p:
+                    found.add(p)
+
+
+def _rescan(transcript: str, paths, cache_p: str, schedulers) -> set:
+    files, found = {}, set()
+    for path in paths:
+        try:
+            with open(path, "rb") as f:
+                data = f.read()
+        except OSError:
+            continue
+        end = data.rfind(b"\n")
+        if end >= 0:
+            _collect(data[:end + 1], found, schedulers)
+            files[path] = end + 1
+        else:
+            files[path] = 0
+    _save_cache(cache_p, files, found)
+    return found
+
+
+def _save_cache(cache_p: str, files: dict, found: set) -> None:
+    try:
+        os.makedirs(os.path.dirname(cache_p), exist_ok=True)
+        tmp = cache_p + f".{os.getpid()}.tmp"
+        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+            json.dump({"files": files, "prompts": sorted(found)}, f, ensure_ascii=False)
+        os.replace(tmp, cache_p)
+    except OSError:
+        pass                                                      # 캐시 저장 실패 = 다음에 다시 읽을 뿐 (판정은 이미 끝)
 
 
 # 2026-11-06 R167~R170: 붙여 넣은 평가 보고가 안의 '해줘'·'유료'·'배포' 단어로 실행·승인 요청에 등록됐다.
@@ -463,7 +555,7 @@ def _ledger_module():
 
 
 def _append_ledger_entry(prompt: str, session_id: str, classification: str, intent: str = None,
-                         provenance: dict = None) -> dict:
+                         provenance: dict = None, mark=None) -> dict:
     """append-only · event_id 기반 중복 방지 (desc hash 는 참고만).
     intent = 승인 판정 대상 글 (직접 쓴 글 · 또는 지시로 판정된 붙여 넣은 글). desc 는 원문 그대로.
     2026-11-18 R303: 직접 읽고 쓰던 것을 request-ledger.locked_update 로 — 잠금 · 원자 저장 · 직전본 보관 ·
@@ -540,11 +632,20 @@ def _append_ledger_entry(prompt: str, session_id: str, classification: str, inte
                 data, entry, _lm.detect_report_mode(prompt if intent is None else intent))
         except Exception:  # noqa: BLE001 — 판정 실패 = 기존 기본 동작
             pass
-        box.update({"status": "registered", "request_id": rid, "event_id": event_id})
+        box.update({"status": "registered", "request_id": rid, "event_id": event_id,
+                    "entry": json.loads(json.dumps(entry, ensure_ascii=False))})   # R375 훅 I/O R5: 호출부가 원장을 다시 읽지 않게 (저장 직전 사본)
         return True
 
     try:
-        _lm.locked_update(_apply)
+        if mark is None:
+            _lm.locked_update(_apply)
+        else:   # 12-20 a60ef0ea: 잠금 대기·읽기·변경·저장 구간 표시 (mark 를 받는 정본일 때만 · 시험 대역·옛 판은 종전 호출)
+            try:
+                _lm.locked_update(_apply, mark=mark)
+            except TypeError as te:
+                if "mark" not in str(te):
+                    raise
+                _lm.locked_update(_apply)
     except Exception as e:  # noqa: BLE001 — LedgerError 포함 · 기존 원장은 그대로
         return {"status": "write_error", "error": str(e)[:200]}
     if box.get("status") != "registered":
@@ -567,7 +668,7 @@ def _append_ledger_entry(prompt: str, session_id: str, classification: str, inte
     except Exception:  # noqa: BLE001 — 추적 실패가 등록을 막지 않음
         pass
     return {"status": "registered", "request_id": rid, "event_id": event_id,
-            "classification": classification}
+            "classification": classification, "entry": box.get("entry")}
 
 
 def _apply_mode_only(text: str, session_id: str) -> list:
@@ -638,6 +739,7 @@ def _open_web_control(request_id: str) -> None:
 
 def run(ctx) -> str:
     """UserPromptSubmit 시점 호출 · 사용자 메시지 → 분류 → 실행 요청만 Ledger 등록."""
+    _mk = getattr(ctx, "mark", None) or (lambda _lb: None)   # 구간 시간 표시 (prompt-dispatch 로그 `ledger-auto-register.<구간>=누적ms` · 12-19 a60ef0ea p95 1.2s 원인 분해 · 동작 무변경)
     try:
         payload = getattr(ctx, "payload", {}) or {}
         # 기존 hook (save_user_prompt) 와 동일 key 패턴 — user_prompt | prompt
@@ -656,6 +758,7 @@ def run(ctx) -> str:
             _append_raw(prompt, session_id, "pasted_report", "skipped_non_exec")
             return ""
         classification = _classify(intent)
+        _mk("classify")
         if kind == "pasted_directive" and classification in ("unknown", "status", "question"):
             # 지시 표지가 확인된 붙여 넣은 지시 — 동사 목록에 없는 "확인해."·"유지해." 지시도 실행 요청이다
             classification = "execute"
@@ -680,22 +783,31 @@ def run(ctx) -> str:
             ad = _adopted_paste(prompt)
             if ad:
                 prov = {"origin": ad[0], "pasted_ref": ad[1], "approval_text": ad[2]}
-        result = _append_ledger_entry(prompt, session_id, classification, intent, prov)
+        # 12-20 a60ef0ea: 잠금 안쪽 구간 표시는 구간 표시를 받는 ctx 일 때만 넘긴다 — 기존 시험 대역(위치 인자만 받는 _append_ledger_entry)
+        #   계약 보존 (test_approval_gate_p0 «lambda p, *a» · 키워드 추가 시 TypeError → 등록 0 실측)
+        _kw = {"mark": (lambda lb: _mk("ledger-write." + lb))} if getattr(ctx, "mark", None) else {}
+        result = _append_ledger_entry(prompt, session_id, classification, intent, prov, **_kw)
+        _mk("ledger-write")
         if result.get("status") == "registered":
             # 승인 요구 여부 확인 (ledger 안 entry 의 status 가 approval_required 인지)
-            ledger_path = os.path.join(os.environ.get("CLAUDE_PROJECT_DIR", "."),
-                                       ".claude", "state", "request-ledger.json")
-            with open(ledger_path, "r", encoding="utf-8") as f:
-                d = json.load(f)
-            # R303: 마지막 항목이 아니라 방금 등록한 ID 로 (그 사이 다른 세션이 추가했을 수 있음)
-            latest = next((r for r in reversed(d.get("requests", [])) if r.get("id") == result["request_id"]), {})
+            # R375 훅 I/O R5 (12-20 조사: 등록마다 원장 전체 재읽기·파싱 ≈24ms): 잠금 안에서 저장한 항목 사본을 그대로 쓴다
+            #   (같은 ID·같은 내용) · 사본이 없을 때(옛 경로·시험 대역)만 종전처럼 원장에서 방금 등록한 ID 로 찾는다 (R303)
+            latest = result.get("entry") if isinstance(result.get("entry"), dict) else None
+            if latest is None:
+                ledger_path = os.path.join(os.environ.get("CLAUDE_PROJECT_DIR", "."),
+                                           ".claude", "state", "request-ledger.json")
+                with open(ledger_path, "r", encoding="utf-8") as f:
+                    d = json.load(f)
+                latest = next((r for r in reversed(d.get("requests", [])) if r.get("id") == result["request_id"]), {})
             cx = _counterexample_hint(latest)
             if latest.get("status") == "approval_required":
                 _append_raw(prompt, session_id, classification, "approval_required")
                 reasons = latest.get("approval_reasons", [])[:3]
                 return f"[ledger] + {result['request_id']} (APPROVAL REQUIRED · reasons={reasons} · class={classification})" + cx
             _append_raw(prompt, session_id, classification, "registered")
+            _mk("reread-raw")
             _open_web_control(result["request_id"])
+            _mk("web-control")
             return f"[ledger] + {result['request_id']} (event_id={result['event_id']} · class={classification})" + cx
         if result.get("status") == "duplicate_within_window":
             # 중복 의심이지만 원본은 raw 로그에 보존됨 · 실행만 보류 (사용자 지시 "원본 삭제 X")

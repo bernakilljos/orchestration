@@ -126,8 +126,14 @@ def test_supervisor_skips_repairing_goal_with_active_event():
     assert {"goal_id": gid, "action": "skip(self_heal_event_active)"} in res["details"]
 
 
-def test_discovery_rejects_unsourced_and_requires_approval(tmp_path):
+def test_discovery_rejects_unsourced_and_requires_approval(tmp_path, monkeypatch):
+    # R802 Q12 (2026-12-21): 운영 orca.db 에 직접 쓰고 끝에서 지우던 방식 → 중간 실패·강제 종료 시 가짜 후보가 남음
+    #   (실측: 운영 tech_discovery_runs run 389·tech_candidates 387 'somepkg: 1.0 → 2.0' high = 이 시험 잔여) → 임시 DB 로 격리
     import tech_discovery as td
+    db = tmp_path / "orca.db"
+    monkeypatch.setattr(td, "DB", db)
+    monkeypatch.setattr(supervisor, "DB", db)
+    supervisor.ensure_schema()                     # 임시 DB 에 goals 표 (운영은 진입점마다 같은 함수)
     (tmp_path / "requirements.txt").write_text("somepkg>=1.0\n", encoding="utf-8")
     reply = json.dumps({"findings": [
         {"domain": "backend", "technology": "somepkg", "latest_version": "2.0", "source_url": "https://example.org/rel",
@@ -142,18 +148,14 @@ def test_discovery_rejects_unsourced_and_requires_approval(tmp_path):
     assert [e["technology"] for e in r["evidence"]] == ["somepkg"]
     assert len(r["candidates"]) == 1 and len(r["rejected"]) == 2
     cid = r["candidates"][0]["candidate_id"]
-    with sqlite3.connect(str(DB)) as c:
+    with sqlite3.connect(str(db)) as c:
         assert c.execute("SELECT status, goal_id FROM tech_candidates WHERE candidate_id=?", (cid,)).fetchone() == ("proposed", None)
         assert c.execute("SELECT COUNT(*) FROM goals WHERE source_ref=?", (f"discovery:{cid}",)).fetchone()[0] == 0
     a = td.approve_candidate(cid, "pytest")
     assert a["ok"] and td.approve_candidate(cid, "pytest")["ok"] is False
-    with sqlite3.connect(str(DB)) as c:   # 테스트 산출물 정리
-        c.execute("DELETE FROM goal_transitions WHERE goal_id=?", (a["goal_id"],))
-        c.execute("DELETE FROM goals WHERE goal_id=?", (a["goal_id"],))
-        c.execute("DELETE FROM tech_candidates WHERE run_id=?", (r["run_id"],))
-        c.execute("DELETE FROM tech_gaps WHERE project_path=?", (str(tmp_path.resolve()),))
-        c.execute("DELETE FROM tech_evidence WHERE source_url='https://example.org/rel'")
-        c.execute("DELETE FROM tech_discovery_runs WHERE run_id=?", (r["run_id"],))
+    with sqlite3.connect(str(db)) as c:   # 승인 = goal 1개 + 후보 approved (임시 DB 안에서 확인 · 정리 불필요)
+        assert c.execute("SELECT COUNT(*) FROM goals WHERE source_ref=?", (f"discovery:{cid}",)).fetchone()[0] == 1
+        assert c.execute("SELECT status FROM tech_candidates WHERE candidate_id=?", (cid,)).fetchone()[0] == "approved"
 
 
 # ── 디스크 안전 (2026-10-30 C: 1.85GB 사고 재발 방지) ─────────────────────────────

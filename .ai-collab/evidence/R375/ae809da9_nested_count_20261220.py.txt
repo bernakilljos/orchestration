@@ -1,0 +1,20 @@
+# 중첩 pytest 실제 호출 횟수: 파일마다 실행하며 자식 중 «python -m pytest» 를 PID 로 셈 (0.05초 표본 · 횟수 세기용 · 시간 측정 아님)
+import psutil, subprocess, sys, time, json
+tot=0
+for f in sys.argv[1:]:
+    p=subprocess.Popen([sys.executable,"-X","utf8","-m","pytest","-q","-p","no:cacheprovider",".claude/scripts/tests/"+f],stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+    root=psutil.Process(p.pid); seen=set(); t0=time.time()
+    while p.poll() is None:
+        try: ch=root.children(recursive=True)
+        except psutil.Error: ch=[]
+        for q in ch:
+            if q.pid in seen: continue
+            try:
+                cl=q.cmdline()
+                if "-m" in cl and cl[cl.index("-m")+1:cl.index("-m")+2]==["pytest"]: seen.add(q.pid)
+            except (psutil.Error, ValueError): pass
+        time.sleep(0.05)
+    tail=p.stdout.read().decode("utf-8","replace").strip().splitlines()[-1:]
+    tot+=len(seen)
+    print(json.dumps(dict(file=f,nested_pytest=len(seen),wall=round(time.time()-t0,1),rc=p.returncode,tail=tail),ensure_ascii=False),flush=True)
+print(json.dumps(dict(total_nested_pytest=tot)))

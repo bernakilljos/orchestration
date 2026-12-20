@@ -1,0 +1,6 @@
+import sys, pytest
+class P:
+    ids=[]
+    def pytest_collection_finish(self, session): P.ids=sorted(i.nodeid for i in session.items)
+pytest.main(["--collect-only","-q","-p","no:cacheprovider",*sys.argv[2:]],plugins=[P()])
+open(sys.argv[1],"w",encoding="utf-8").write("\n".join(P.ids)+"\n")

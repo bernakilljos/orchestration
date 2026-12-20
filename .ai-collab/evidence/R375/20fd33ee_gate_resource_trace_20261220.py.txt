@@ -1,0 +1,117 @@
+# R375 20fd33ee 잔여 실측 — 게이트 실행 중 hard fault·코어별 CPU·디스크 지연 시간대 + 실제 _mem_reading 판정
+# 실행: python -X utf8 <이 파일> <샘플 수> <간격초> <출력 jsonl>
+# 읽기 전용 (OS 성능 카운터 typeperf · repair_sandbox.commit_memory · independent_verifier._mem_reading 호출만)
+import csv, io, json, subprocess, sys, time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / ".claude" / "scripts" / "lib"))
+import repair_sandbox as rs              # noqa: E402
+import independent_verifier as iv        # noqa: E402
+
+COUNTERS = [r"\Memory\Pages Input/sec", r"\Memory\Page Faults/sec", r"\Memory\Committed Bytes",
+            r"\Processor(*)\% Processor Time",
+            r"\PhysicalDisk(_Total)\Avg. Disk sec/Transfer", r"\PhysicalDisk(_Total)\% Idle Time",
+            r"\PhysicalDisk(_Total)\Current Disk Queue Length"]
+
+def expand_counters(base):
+    """12-20 b50763c0: Processor(*) 와일드카드는 표본마다 반환 인스턴스가 달라질 수 있음 → typeperf -qx 로 인스턴스를 한 번 펼쳐 명시 경로로 요청
+    (공식 https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/typeperf : -qx = 인스턴스 포함 카운터 목록)."""
+    out = []
+    for c in base:
+        if "(*)" not in c:
+            out.append(c)
+            continue
+        obj = c.split("\\")[1].split("(")[0]
+        r = subprocess.run(["typeperf", "-qx", obj], capture_output=True, text=True, encoding="mbcs", errors="replace", timeout=60)
+        tail = c.split(")", 1)[1]
+        got = [ln.strip() for ln in r.stdout.splitlines() if ln.strip().startswith("\\") and ln.strip().endswith(tail)]
+        out += got or [c]
+    return out
+
+
+def _norm(h):
+    """CSV 머리줄 이름 '\\\\PC\\Memory\\Pages Input/sec' → '\\Memory\\Pages Input/sec' (컴퓨터 이름 제거 · 대소문자 무시 비교용)."""
+    h = h.strip()
+    if h.startswith("\\\\"):
+        h = "\\" + h[2:].split("\\", 1)[1]
+    return h.lower()
+
+
+def parse_sample(requested, stdout):
+    """요청 카운터 이름 집합과 반환 머리줄을 «이름»으로 대조 (순서·위치 X) — 누락 = None(UNKNOWN) · 중복·요청 외 이름·열 수 불일치 = 행 invalid.
+    반환 (값 dict{요청이름: float|None}, 문제 dict)."""
+    rows = [x for x in csv.reader(io.StringIO(stdout)) if x]
+    req = {_norm(c): c for c in requested}
+    vals = {c: None for c in requested}
+    prob = {}
+    if len(rows) < 2:
+        prob["invalid"] = "값 줄 없음"
+        return vals, prob
+    hdr, val = rows[0][1:], rows[1][1:]
+    if len(hdr) != len(val):
+        prob["invalid"] = "열 수 불일치 %d/%d" % (len(hdr), len(val))
+        return {c: None for c in requested}, prob
+    names = [_norm(h) for h in hdr]
+    dup = sorted({n for n in names if names.count(n) > 1})
+    extra = sorted({n for n in names if n not in req})
+    if dup or extra:
+        prob["invalid"] = "중복 %s · 요청 외 %s" % (dup, extra)
+        return {c: None for c in requested}, prob
+    for n, v in zip(names, val):
+        try:
+            vals[req[n]] = round(float(v), 4)
+        except ValueError:
+            vals[req[n]] = None
+    miss = [c for c in requested if _norm(c) not in names]
+    if miss:
+        prob["missing"] = miss                         # 누락 카운터 = UNKNOWN (0 으로 채우지 않음)
+    return vals, prob
+
+
+def selftest():
+    req = [r"\Memory\Pages Input/sec", r"\Processor(0)\% Processor Time", r"\PhysicalDisk(_Total)\Current Disk Queue Length"]
+    H = lambda *ns: ",".join(['"(PDH-CSV 4.0)"'] + ['"\\\\PC%s"' % n for n in ns])
+    V = lambda *xs: ",".join(['"t"'] + ['"%s"' % x for x in xs])
+    cases = {
+        "정상": (H(*req), V(1, 50, 0)),
+        "순서 변경": (H(req[2], req[0], req[1]), V(0, 1, 50)),
+        "머리줄 누락(값 그대로 = 13표본 형태)": (H(req[0], req[2]), V(1, 50, 0)),
+        "누락(값도 같이 빠짐)": (H(req[0], req[2]), V(1, 0)),
+        "중복": (H(req[0], req[0], req[2]), V(1, 1, 0)),
+        "요청 외 이름": (H(req[0], r"\Processor(9)\% Processor Time", req[2]), V(1, 9, 0)),
+    }
+    res = {}
+    for k, (h, v) in cases.items():
+        vals, prob = parse_sample(req, h + "\n" + v + "\n")
+        res[k] = {"vals": {c.split("\\")[-1]: x for c, x in vals.items()}, "prob": prob}
+    assert res["정상"]["vals"]["Current Disk Queue Length"] == 0 and not res["정상"]["prob"]
+    assert res["순서 변경"]["vals"]["% Processor Time"] == 50 and not res["순서 변경"]["prob"]
+    assert "invalid" in res["머리줄 누락(값 그대로 = 13표본 형태)"]["prob"]          # 종전 zip 은 여기서 값이 밀렸다
+    p = res["누락(값도 같이 빠짐)"]
+    assert p["vals"]["% Processor Time"] is None and p["prob"]["missing"] and p["vals"]["Current Disk Queue Length"] == 0
+    assert "invalid" in res["중복"]["prob"] and "invalid" in res["요청 외 이름"]["prob"]
+    print(json.dumps(res, ensure_ascii=False, indent=1))
+
+
+if __name__ == "__main__" and sys.argv[1:2] == ["--selftest"]:
+    selftest()
+    sys.exit(0)
+
+n, gap, out = int(sys.argv[1]), int(sys.argv[2]), Path(sys.argv[3])
+COUNTERS = expand_counters(COUNTERS)
+with out.open("a", encoding="utf-8", newline="\n") as f:
+    for _ in range(n):
+        t0 = time.time()
+        r = subprocess.run(["typeperf", *COUNTERS, "-sc", "1"], capture_output=True, text=True, encoding="mbcs", errors="replace", timeout=60)
+        vals, prob = parse_sample(COUNTERS, r.stdout)
+        if prob:
+            prob["stderr"] = (r.stderr or "")[-300:]
+        cm = rs.commit_memory()
+        ok, why = iv._mem_reading(cm)
+        f.write(json.dumps({"t": time.strftime("%H:%M:%S"), "counters": {c.lstrip("\\"): v for c, v in vals.items()},
+                            "problems": prob,
+                            "commit_memory": {k: cm.get(k) for k in ("percent", "free_gb", "phys_free_gb")},
+                            "mem_reading": {"ok": ok, "why": why}}, ensure_ascii=False) + "\n")
+        f.flush()
+        time.sleep(max(0.0, gap - (time.time() - t0)))

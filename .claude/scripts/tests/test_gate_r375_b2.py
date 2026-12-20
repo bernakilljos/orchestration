@@ -81,7 +81,7 @@ def test_i16_memory_wait_records_cause(tmp_path, monkeypatch):
                 {"measured": True, "percent": 70.0, "free_gb": 9, "phys_free_gb": 9}])
     monkeypatch.setattr(sb, "commit_memory", lambda: next(seq))
     monkeypatch.setattr(sb, "memory_admission", lambda cm, est_gb=0: {"level": "ok"})
-    monkeypatch.setenv("ORCA_GATE_MEM_WAIT_SEC", "5")
+    monkeypatch.setenv("ORCH_GATE_MEM_WAIT_SEC", "5")
     monkeypatch.setattr("time.sleep", lambda s: None)
     res = {}
     assert iv._wait_memory_for_heavy(res) is None

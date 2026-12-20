@@ -840,6 +840,13 @@ def _measure_problems(cm: dict) -> list:
                 out.append(k)
         except (TypeError, ValueError):
             out.append(k)
+    if "phys_percent" in cm:   # R375 eef8804a: 키가 있는데 NaN·None·범위 밖이면 물리 RAM 표가 «측정 불가 → 보수 1» 로 빠지며 단계는 normal(선택 작업 안 미룸)로
+        try:                   #   남던 빈틈 → 측정 불완전(unknown 경로). 키가 아예 없는 옛 측정값은 종전 판정 그대로 (기존 계약)
+            v = float(cm.get("phys_percent"))
+            if not (math.isfinite(v) and 0 <= v <= 100):
+                out.append("phys_percent")
+        except (TypeError, ValueError):
+            out.append("phys_percent")
     if cm.get("ts") is not None:
         try:
             ts = float(cm["ts"])

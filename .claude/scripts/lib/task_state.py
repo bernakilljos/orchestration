@@ -5,7 +5,7 @@ orca.db.tasks 테이블 상태 전환: pending → locked → completed / failed
 
 사용:
   python task_state.py update <task_id> locked [worker_id]
-  python task_state.py update <task_id> completed [worker_id]   # worker_id 를 주면 소유 worker 만 성공 (CAS)
+  python task_state.py update <task_id> completed [worker_id]   # worker_id 를 주면 소유 worker 만 성공 (CAS) · 없으면 소유자 없는 locked·비 locked 만 (12-19 dec173d3)
   python task_state.py update <task_id> failed [worker_id]
   python task_state.py update <task_id> completed <worker_id> <claim_token>   # 2026-12-18 fencing: claim 때의 locked_at 과 같을 때만
   (locked 성공 시 claim_token(=locked_at) 을 stdout 에 한 줄 출력 · 매 재claim 마다 단조 증가 ·
@@ -54,8 +54,12 @@ def update(task_id: str, status: str, worker_id: str = "", claim_token=None) -> 
                 return cur.rowcount > 0
             elif status in ("completed", "failed"):
                 # 인자 없는 기존 호출 호환 · 단 이미 completed 인 작업을 늦은 호출이 되돌리거나 완료 시각을 덮지 않는다
+                # 2026-12-19 R375 dec173d3 (검토 판정 6118651d): 명시적 소유자가 claim 한 locked 행은 토큰·worker 없는
+                #   완료·실패를 거부 — 호환은 소유자 없음이 입증된 locked(worker_id 빈 값·NULL·claim 때 worker 미지정 'unknown')
+                #   와 locked 가 아닌 행(pending·failed 등)만. 생산 호출부(codex/gemini/haiku-auto)는 모두 worker+토큰 전달.
                 cur = c.execute(
-                    "UPDATE tasks SET status=?, completed_at=? WHERE task_id=? AND status!='completed'",
+                    "UPDATE tasks SET status=?, completed_at=? WHERE task_id=? AND status!='completed' "
+                    "AND (status!='locked' OR COALESCE(worker_id, '') IN ('', 'unknown'))",
                     (status, now, task_id),
                 )
                 return cur.rowcount > 0

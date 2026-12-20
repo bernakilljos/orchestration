@@ -60,6 +60,7 @@ class TaskInput:
     # DAG spawn
     may_spawn: bool = False
     spawn_allow_paths: List[str] = field(default_factory=list)
+    spawn_needs: List[str] = field(default_factory=list)  # R795: followups 에 미리 허락한 능력 (부모 needs 초과분)
     
     def validate(self) -> List[str]:
         """Return list of validation errors (empty if valid)."""
@@ -77,6 +78,9 @@ class TaskInput:
             invalid = [n for n in self.needs if n not in valid_needs]
             if invalid:
                 errors.append(f"invalid needs: {invalid} (must be in {valid_needs})")
+        bad_spawn = [n for n in self.spawn_needs if n not in {"read", "edit", "execute", "web"}]
+        if bad_spawn:
+            errors.append(f"invalid spawn_needs: {bad_spawn}")
         
         # Validate timeout_sec range (1 ~ 86400 = 24h)
         if not isinstance(self.timeout_sec, int) or self.timeout_sec < 1 or self.timeout_sec > 86400:
@@ -95,6 +99,7 @@ class TaskInput:
             "allow_paths": self.allow_paths,
             "may_spawn": self.may_spawn,
             "spawn_allow_paths": self.spawn_allow_paths,
+            "spawn_needs": self.spawn_needs,
             # Store SDK fields as underscore-prefixed for backward compat
             "_timeout_sec": self.timeout_sec,
             "_estimated_tokens": self.estimated_tokens,

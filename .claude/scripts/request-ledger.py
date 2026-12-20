@@ -371,6 +371,8 @@ def _atomic_write(path: Path, raw: bytes) -> None:
             os.replace(tmp, path)
             return
         except PermissionError:
+            if path.is_dir():          # R375 ef8dbc6f: 대상 자리에 폴더 = 풀리지 않는 확정 실패 (Windows 는 WinError 5) → 재시도 없이 실패
+                break
             if _t.time() - t0 > REPLACE_WAIT_SEC:
                 break
             _t.sleep(min(0.05 * (2 ** min(i, 4)), 0.5))
@@ -382,14 +384,21 @@ def _atomic_write(path: Path, raw: bytes) -> None:
     raise LedgerError(f"원장 교체 {REPLACE_WAIT_SEC:.0f}초 재시도 실패 — 저장하지 않음 ({path})")
 
 
-def locked_update(fn):
-    """잠금 안에서 읽기→fn(data)→저장. fn 이 None 반환 = 저장 안 함. 프롬프트 hook 도 이것만 쓴다."""
+def locked_update(fn, mark=None):
+    """잠금 안에서 읽기→fn(data)→저장. fn 이 None 반환 = 저장 안 함. 프롬프트 hook 도 이것만 쓴다.
+    mark(구간) = 12-20 R375 a60ef0ea 잔여: 실사용 ledger-write 417~1,277ms 인데 유휴 단계 합 ≈84ms(사본 실측) →
+    잠금 대기·읽기·변경·저장 중 어디인지 프롬프트 로그에 누적 ms 로 남긴다 (호출자가 넘길 때만 · 동작 무변경)."""
+    mk = mark or (lambda _lb: None)
     _guard_operational()
     with _Lock():
+        mk("lock-wait")
         data = _load()
+        mk("load")
         result = fn(data)
+        mk("apply")
         if result is not None:
             _save(data)
+            mk("save")
         return result
 
 
@@ -1883,6 +1892,26 @@ def _held_now(seen: dict) -> dict:
             if isinstance(v, dict) and v.get("reason") and 0 <= now - float(v.get("at") or 0) <= BG_MAX_MIN * 60}
 
 
+# 12-21 R375 7d710b12 재발(7b162822): 게이트·유휴 조건으로 보류한 후보가 조건이 풀려도 90분 경과 전엔 돌아오지 않아
+#   게이트 없는 동안 실측 후보가 그대로 묻혔다 → 보류 사유가 «게이트·유휴(단독 실측)» 뿐이면 그 조건의 실측이 풀린 때(게이트 없음 ·
+#   살아 있는 게이트 예약 0 · 메모리 normal) 해당 후보만 다시 후보로 (90분 경과를 유일한 해제 조건으로 삼지 않음).
+#   UNKNOWN(예약 조회 실패·메모리 unknown/constrained)·승인·다른 PC·외부·사용자 결정이 함께 적힌 보류는 그대로 유지.
+_IDLE_HOLD_RX = re.compile(r"유휴|단독\s*실측|CPU\s*(?:가\s*)?한가|게이트\s*(?:중|뒤|끝|실행|돌)|회귀\s*(?:시험|게이트)\s*(?:중|뒤)")
+_KEEP_HOLD_RX = re.compile(r"승인|다른\s*PC|외부|사용자\s*(?:결정|허가|승인)|IFRS|ICMAI|판정\s*대기|검토자")
+
+
+def _reeligible_holds(held: dict, gate_bg: bool, live_gates="probe", mem=None) -> list:
+    """다시 후보로 돌릴 보류 ID 목록 (조건 실측이 풀린 게이트·유휴 보류만) · 시험은 live_gates·mem 주입."""
+    if gate_bg or not held:
+        return []
+    g = _live_gate_reservations() if live_gates == "probe" else live_gates
+    m = _memory_state() if mem is None else mem
+    if not (isinstance(g, int) and not isinstance(g, bool) and g == 0 and m == "normal"):
+        return []
+    return [cid for cid, v in held.items() if isinstance(v, dict)
+            and _IDLE_HOLD_RX.search(str(v.get("reason") or "")) and not _KEEP_HOLD_RX.search(str(v.get("reason") or ""))]
+
+
 DISPATCH_LOG = LEDGER.with_name("dispatch-log.jsonl")   # a79db046: 실제 배정·시작·결과 기록 (안내 출력 ≠ 실행)
 _DLOG0 = DISPATCH_LOG
 
@@ -1908,6 +1937,77 @@ _HOLD_CONSTRAINT_RX = re.compile(r"파일|충돌|의존|선행|앞\s*작업|결�
                                  r"실측|측정|다른\s*PC|외부|사용자\s*결정|판정|권한|네트워크|R\d+|[0-9a-f]{8}", re.I)
 
 
+# R375 245b7a38 (gate47 DEV-IDLE 재발 원인 · 12-20 14:4x 실측): Claude 가 «파일 충돌: gate47 커밋 전 손대면 시험 판과 어긋남 · 개발 단계 불가»로
+#   후보 4건을 보류 → 위 두 검사를 통과(«파일·충돌» 범주 + «개발 단계» 표기) → 후보 0 → 백그라운드 게이트 대기로 Stop 허용.
+#   격리 게이트는 고정 사본에서 돌아 작업 폴더 수정은 충돌이 아니다 (보류 대상 = git add·커밋·병합뿐) → 게이트를 이유로 한 파일 충돌은 거부.
+#   자원(CPU·메모리 부하 실측)·승인·외부/사용자 결정·다른 PC 처럼 실제 다른 제약이 함께 적힌 사유는 그대로 허용.
+_GATE_RX = re.compile(r"gate\s*\d*|게이트|회귀\s*시험", re.I)
+_GATE_FILE_RX = re.compile(r"파일\s*충돌|같은\s*파일|시험(한)?\s*판|스테이징|커밋\s*(전|뒤|후|직후)|어긋")
+_OTHER_CONSTRAINT_RX = re.compile(r"자원|부하|메모리|CPU|RAM|디스크|승인|approval|appr-|외부|사용자\s*결정|다른\s*PC|권한|네트워크", re.I)
+
+
+def _gate_file_conflict_only(reason: str) -> bool:
+    """사유가 «실행 중 게이트와 같은 파일» 만을 제약으로 드는가 (다른 실제 제약 없음)."""
+    return bool(_GATE_RX.search(reason) and _GATE_FILE_RX.search(reason) and not _OTHER_CONSTRAINT_RX.search(reason))
+
+
+# 12-20 R375 7d710b12 (b50763c0 «사유 문자열 분류 ≠ 실제 차단 증거»): 보류 사유가 주장한 제약을 그 시각의 실측 사실과 대조해
+#   dispatch-log 에 함께 남긴다 — 자원 주장 = 메모리 판정(_memory_state) 또는 살아 있는 게이트 예약 · 승인 주장 = 대기 중 승인 요청 수.
+#   사실이 주장을 받치지 않으면 «unverified» 로 기록·경고 (거부는 하지 않음 — 기존 정상 차단·사용자 중단·외부 판정 대기 보존 · 기존 계약 우선)
+_CLAIM_RESOURCE_RX = re.compile(r"자원|메모리|CPU|RAM|부하|경합", re.I)
+_CLAIM_APPROVAL_RX = re.compile(r"승인\s*(대기|요청|필요)|approval|appr-[0-9a-f]+", re.I)
+
+
+def _live_gate_reservations() -> "int | None":
+    """살아 있는 게이트 예약 수 (PID+생성 시각 일치) · 조회 불가 = None (UNKNOWN · 0 으로 읽지 않음)."""
+    try:
+        import psutil as _ps
+        f = ROOT / ".claude" / "state" / "gate-reservations.json"
+        tbl = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+        n = 0
+        for v in (tbl or {}).values():
+            try:
+                pid, ct = int(v["pid"]), float(v["ct"])
+                if _ps.pid_exists(pid) and abs(_ps.Process(pid).create_time() - ct) < 1.0:
+                    n += 1
+            except (KeyError, ValueError, TypeError, _ps.NoSuchProcess):
+                continue
+        return n
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _pending_approvals() -> "int | None":
+    """대기 중 승인 요청 수 (approval-gate 기록 · 읽기 전용) · 조회 불가 = None."""
+    try:
+        import sqlite3
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+        from state_db import get_db_path
+        con = sqlite3.connect(f"file:{get_db_path()}?mode=ro", uri=True, timeout=5)
+        try:
+            return int(con.execute("SELECT COUNT(*) FROM tasks WHERE task_file = '<approval-gate>' "
+                                   "AND approval_state = 'waiting'").fetchone()[0])
+        finally:
+            con.close()
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _hold_claim_facts(reason: str, mem=None, gates=None, appr=None) -> dict:
+    """사유가 주장한 제약별 {claimed, facts, verdict: supported|unverified|unknown} (시험은 mem·gates·appr 주입)."""
+    out = {}
+    if _CLAIM_RESOURCE_RX.search(reason or ""):
+        m = _memory_state() if mem is None else mem
+        g = _live_gate_reservations() if gates is None else gates
+        v = ("supported" if m == "blocked" or (isinstance(g, int) and g > 0)
+             else "unknown" if m == "unknown" or g is None else "unverified")
+        out["resource"] = {"memory": m, "live_gates": g, "verdict": v}
+    if _CLAIM_APPROVAL_RX.search(reason or ""):
+        a = _pending_approvals() if appr is None else appr
+        out["approval"] = {"pending": a, "verdict": "unknown" if a is None else "supported" if a > 0 else "unverified"}
+    return out
+
+
 def cmd_hold_next(cid: str, reason: str, blocked: bool = False) -> int:
     """hold-next <후보 ID> --reason <8자 이상> — 실제 제약이 있는 작업만 잠시 건너뛰고 그다음 후보로 (완료·차단 처리 아님).
     a79db046 기아 방지: 같은 후보를 이 세션에서 starvation_hold_max 번 넘게 보류하면 거부 (rc 3) — 실제 배정(dispatch-start)하거나
@@ -1923,6 +2023,11 @@ def cmd_hold_next(cid: str, reason: str, blocked: bool = False) -> int:
         print(f"[ledger] {cid} 보류 거부 — 시험·실측 대기는 검증 단계 사유 · 개발 단계는 지금 진행 가능 "
               "(측정 코드·호출부 분석·fixture·병목 설계). 개발 단계를 끝냈거나 못 하는 이유를 사유에 함께: «개발 단계 완료: …» / «개발 단계 불가: …»",
               file=sys.stderr)
+        return 4
+    if _gate_file_conflict_only(reason):
+        print(f"[ledger] {cid} 보류 거부 — 회귀 게이트는 고정 사본에서 돌아 작업 폴더 수정은 파일 충돌이 아님 "
+              "(게이트 중 보류 = git add·커밋·병합·무거운 시험 묶음뿐). 작업 폴더에서 지금 개발하고 커밋만 게이트 뒤로 · "
+              "실제 다른 제약(자원 부하 실측·승인·외부/사용자 결정)이 있으면 그 범주를 사유에 적으세요", file=sys.stderr)
         return 4
     if not _HOLD_CONSTRAINT_RX.search(reason):
         print(f"[ledger] {cid} 보류 거부 — 실제 제약 근거가 없음. 사유에 파일 충돌·선행 의존(R·커밋)·자원(메모리·CPU)·승인·실측 조건·"
@@ -1940,8 +2045,15 @@ def cmd_hold_next(cid: str, reason: str, blocked: bool = False) -> int:
     hist[cid] = n + 1
     _guard_operational(_auto_file(sid))   # 6874944c: 시험의 운영 상태 쓰기 = 실패로 드러냄
     _auto_file(sid).write_text(json.dumps({**seen, "held": held, "hold_count": hist, "count": 0}, ensure_ascii=False), encoding="utf-8")
-    _dispatch_append({"event": "blocked" if blocked else "hold", "cid": cid, "reason": reason.strip()[:300], "n": n + 1})
+    claims = _hold_claim_facts(reason)
+    _dispatch_append({"event": "blocked" if blocked else "hold", "cid": cid, "reason": reason.strip()[:300], "n": n + 1,
+                      **({"claims": claims} if claims else {})})
     print(f"[ledger] {cid} {'차단(BLOCKED)' if blocked else '잠시 보류'} ({BG_MAX_MIN}분 · 이 세션만 · {n + 1}회째): {reason.strip()[:120]}")
+    for k, c in claims.items():
+        if c.get("verdict") == "unverified":
+            print(f"[ledger] ⚠ {cid} 사유의 {'자원' if k == 'resource' else '승인'} 제약이 지금 실측과 맞지 않음 "
+                  f"({json.dumps({x: y for x, y in c.items() if x != 'verdict'}, ensure_ascii=False)}) — 실제 제약이 아니면 보류 대신 착수",
+                  file=sys.stderr)
     return 0
 
 
@@ -2426,6 +2538,77 @@ def _all_held_notice(held: dict, busy, reason_kind: str) -> None:
                         + " → 이 중 지금 할 것을 지시하면 바로 착수 (보류 풀기 = 해당 ID 를 말하면 됨)")
 
 
+def _gate_published_events(since: int, tail_bytes: int = 200_000) -> list:
+    """R375 bde0fe4e E5: 격리 게이트가 남긴 게시 이벤트(gate-reuse.log · event=gate-published) 중 since 이후 것 (오래된 순).
+    읽기 실패·깨진 줄은 건너뜀 (이벤트 없음과 같음 · 판정을 바꾸지 않음)."""
+    p = LEDGER.parent.parent / "logs" / "gate-reuse.log"
+    try:
+        with open(p, "rb") as fh:
+            fh.seek(0, 2)
+            size = fh.tell()
+            fh.seek(max(0, size - tail_bytes))
+            raw = fh.read().decode("utf-8", "replace")
+    except OSError:
+        return []
+    out = []
+    for line in raw.splitlines():
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(e, dict) and e.get("event") == "gate-published" and e.get("event_id") \
+                and isinstance(e.get("at"), (int, float)) and e["at"] >= since:
+            out.append(e)
+    return out
+
+
+def _staged_tree() -> str:
+    """대기 시작 때 기다리는 게이트 대상 = 지금 스테이징 트리 앞 12자 (게이트 중엔 인덱스를 바꾸지 않는 운영 규칙) · 실패 = "" (귀속 미상)."""
+    import subprocess
+    try:
+        r = subprocess.run(["git", "write-tree"], cwd=str(ROOT), capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    t = (r.stdout or "").strip()
+    return t[:12] if r.returncode == 0 and re.fullmatch(r"[0-9a-f]{40,64}", t) else ""
+
+
+def _gate_resume_notice(sid: str, seen: dict, gate_bg: bool, now: "int | None" = None) -> str:
+    """R375 bde0fe4e E5 «게이트 완료 1회 재개»: 이 세션이 게이트를 기다리던 중(gate_bg)이면 대기 시작 시각을 남기고,
+    게이트가 끝나면(gate_bg 아님) 그 뒤의 게시 이벤트를 event_id 로 세션별 ACK 해 1번만 재개 안내 (같은 ID 재게시·다음 Stop = 안내 X).
+    게시 없이 끝남(강제 종료 등) = 1번만 «게시 없음» 안내. seen 을 고치고 바뀌면 True 표식(_gate_ack_dirty)."""
+    import time as _t
+    now = int(now if now is not None else _t.time())
+    if gate_bg:
+        if not seen.get("gate_wait_since"):
+            seen["gate_wait_since"] = now
+            seen["gate_wait_tree"] = _staged_tree()
+            seen["_gate_ack_dirty"] = True
+        return ""
+    since = seen.get("gate_wait_since")
+    if not isinstance(since, (int, float)):
+        return ""
+    acked = [str(x) for x in (seen.get("gate_acked") or []) if x]
+    # 12-19 검토 831f8ee8 반례: 종전 since−60 + 대상 미대조 → 대기 전(t=970) 다른 트리 게시를 이 세션 게이트 완료로 안내·ACK.
+    #   대기 트리를 알면 그 트리 게시만 (60초 여유는 대기 감지가 게시보다 늦은 경우) · 모르면 대기 시작 뒤 게시만 (여유 없음).
+    wt = str(seen.get("gate_wait_tree") or "")[:12]
+    if wt:
+        new = [e for e in _gate_published_events(int(since) - 60)
+               if str(e.get("tree") or "")[:12] == wt and str(e["event_id"]) not in acked]
+    else:
+        new = [e for e in _gate_published_events(int(since)) if str(e["event_id"]) not in acked]
+    seen.pop("gate_wait_since", None)
+    seen.pop("gate_wait_tree", None)
+    seen["_gate_ack_dirty"] = True
+    if not new:
+        return ("[게이트 종료 · 게시 없음] 이 세션이 기다리던 회귀 게이트가 결과 게시 없이 끝남 (강제 종료·오류 가능) — "
+                "게이트 로그 확인 후 재실행 여부 판단 (1회 안내)")
+    seen["gate_acked"] = (acked + [str(e["event_id"]) for e in new])[-50:]
+    e = new[-1]
+    return (f"[게이트 완료 이벤트] {e['event_id']} (트리 {e.get('tree')} · {e.get('status')}) — 이 세션 1회 재개: "
+            "결과 확인 → 통과면 커밋·push · 실패면 새 실패 원인 분석 (같은 이벤트는 다시 안내 X)")
+
+
 def independent_next(payload: dict, data: dict | None = None) -> str:
     """12-10 사용자 지시 (병렬 자동 진행): 이 세션이 회귀 시험·승인·외부 응답을 기다리는 동안 실행 가능한 독립 작업이 있으면 안내문, 없으면 "".
     원인 실측: 종전 게이트는 «백그라운드 작업 running = 할 일 없음» 으로 보고 멈춤을 허용했고 선택기(next_candidate)를 읽지 않았다
@@ -2497,7 +2680,26 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
     mark = _hl.sha256(json.dumps([sorted(st.get("review_items_done") or {}), st.get("review_items_criteria"), _done_n, _mine_st],
                                  sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
     f, seen = _auto_file(sid), _auto_read(sid)
+    gate_note = _gate_resume_notice(sid, seen, gate_bg)
+    if seen.pop("_gate_ack_dirty", None):
+        try:
+            _guard_operational(f)
+            f.write_text(json.dumps(seen, ensure_ascii=False), encoding="utf-8")
+        except (OSError, LedgerError):   # 쓰기 차단(시험)·실패 = 안내 안 함 (쓰기는 막힌 그대로)
+            gate_note = ""     # ACK 를 못 남기면 같은 안내가 반복될 수 있어 안내하지 않음
     held = _held_now(seen)
+    _rel = _reeligible_holds(held, gate_bg)
+    if _rel:                       # 7d710b12: 조건이 풀린 보류만 해제 · 해제 기록 1회 (보류 항목을 지우므로 같은 해제가 반복되지 않음)
+        try:
+            _guard_operational(f)
+            for cid in _rel:
+                v = (seen.get("held") or {}).pop(cid, None) or {}
+                held.pop(cid, None)
+                _dispatch_append({"event": "reeligible", "cid": cid, "hold_at": v.get("at"),
+                                  "why": "게이트 없음·게이트 예약 0·메모리 normal (보류 사유 = 게이트·유휴)"})
+            f.write_text(json.dumps(seen, ensure_ascii=False), encoding="utf-8")
+        except (OSError, LedgerError):   # 쓰기 실패 = 해제하지 않음 (보류 유지 · 다음 평가에서 다시)
+            held = _held_now(_auto_read(sid))
     busy = set(dispatch_running()) | dispatch_review_wait()   # 실행 중 + 끝나서 판정 대기 = 다시 안내 X
     run = [c for c in run if str(c["id"]) not in held and str(c["id"]) not in busy]   # a79db046: 이미 배정·실행 중인 것은 다시 안내 X
     # 12-14 «불필요한 대기를 줄이자»: 판정 대기만 남은 후보 = 내 일 아님
@@ -2539,7 +2741,7 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
         if gate_bg or mine or own_open:
             _all_held_notice(held, busy, "남은 개발 목록 읽기 실패 — 남은 개발 여부 UNKNOWN (정상 대기 아님 · next-actions.md 확인)"
                              if _DEV_BACKLOG_UNKNOWN else "실행 가능한 후보·남은 개발·미전달 문서 없음")
-        return ""          # 남은 후보가 모두 실제 제약으로 보류·실행 중 + 미전달 작업 없음 = 기다려도 됨
+        return gate_note   # 남은 후보가 모두 실제 제약으로 보류·실행 중 + 미전달 작업 없음 = 기다려도 됨
     if undelivered:        # 파일 수정 시각을 진척 표식에 포함 — 실제로 고치면 진척 · 손 안 대고 반복하면 GATE_LOOP_MAX 로 멈춤 허용
         mark = _hl.sha256((mark + json.dumps(undelivered, ensure_ascii=False)).encode("utf-8")).hexdigest()[:16]
     # 새 턴(사용자 입력·알림으로 깨어남) 또는 기록된 진전이 있으면 다시 셈 · 같은 턴에서 진전 없이 반복 = 비용 낭비 → 멈춤 허용
@@ -2557,24 +2759,24 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
             pass
         _all_held_notice(held, busy, "같은 안내가 진척 없이 " + str(GATE_LOOP_MAX) + "회 반복돼 멈춤"
                          + (" (남은: " + ", ".join(str(c['id']) for c in run[:3]) + ")" if run else ""))
-        return ""
+        return gate_note
     try:
         # 사용자 실측(12-14): 종전 3키만 다시 써 hold_count(보류 상한 근거)가 사라짐 → 보류 상한 우회 · 다른 키 보존
         _guard_operational(f)   # 6874944c: 시험의 운영 상태 쓰기 = 실패로 드러냄
         f.write_text(json.dumps({**seen, "mark": mark, "count": n + 1, "held": held}, ensure_ascii=False), encoding="utf-8")
     except OSError:
-        return ""          # 횟수를 못 남기면 무한 반복 위험 → 막지 않음
+        return gate_note   # 횟수를 못 남기면 무한 반복 위험 → 막지 않음
     why = "회귀 시험이 도는 중" if gate_bg else "기다리는 일이 있지만"
     if not run:
         names = ", ".join(u.split("|", 1)[0] for u in undelivered[:4]) + (f" 외 {len(undelivered) - 4}" if len(undelivered) > 4 else "")
-        return (f"[병렬 진행] {why} 후보는 모두 보류·실행 중 — 그래도 이 세션의 미전달 작업 {len(undelivered)}건이 남음: {names}\n"
+        return (gate_note + "\n" if gate_note else "") + (f"[병렬 진행] {why} 후보는 모두 보류·실행 중 — 그래도 이 세션의 미전달 작업 {len(undelivered)}건이 남음: {names}\n"
                 "→ 보고 초안 작성·증거 대조·수치 정리를 지금 계속 (커밋·push 는 게이트 뒤 · 무거운 시험·실측 X) · "
                 "다 썼으면 남은 것이 게이트·승인 결과뿐이라는 근거(실행 중 작업 ID·승인 번호)를 한 줄로 남김 — "
                 "Claude 판단만으로 멈추지 않음 (진척 없이 반복되면 무한 반복 방지로 멈춤 허용 · stop-gate-loop.log 기록)")
     if "unknown" in (mem, use):    # 4de34d67-2·3: 미측정 = 여유 아님 → 고비용 신규 실행 금지 안내
         why += f" · 자원 미측정(메모리 {mem}·사용량 {use}) — 고비용 신규 실행·서브에이전트 추가 금지 · 재측정·읽기·표적 작업만"
     more = " · 그다음: " + ", ".join(str(c["id"]) for c in run[1:4]) if len(run) > 1 else ""
-    return (f"[병렬 진행] {why} 독립 작업은 계속할 수 있음 → 다음 작업 {run[0]['text'] if run[0].get('text') else run[0]['id']}{more}\n"
+    return (gate_note + "\n" if gate_note else "") + (f"[병렬 진행] {why} 독립 작업은 계속할 수 있음 → 다음 작업 {run[0]['text'] if run[0].get('text') else run[0]['id']}{more}\n"
             "→ 기다리지 말고 지금 시작 (회귀 시험은 고정된 복사본에서 돌아 작업 폴더를 고쳐도 됨 · 시험이 끝날 때까지 git add·커밋·병합만 보류 · 무거운 시험 묶음은 함께 돌리지 말고 표적 시험만) · "
             "같은 파일·앞 작업 결과·자원 때문에 지금만 못 하면 `request-ledger.py hold-next <ID> --reason <사유>` 뒤 그다음 후보로 · "
             "승인·보안·회귀 기준은 그대로")
@@ -2641,6 +2843,12 @@ def _stop_state_fp(payload: dict, cp: dict) -> str:
             st = json.loads((ROOT / ".ai-collab" / "state.json").read_text(encoding="utf-8"))
             parts.append([[u.split("|", 1)[0], _ct_sha(u.split("|", 1)[0])] for u in _undelivered_work(st)])
         except (OSError, ValueError):
+            parts.append([])
+        # R375 7d710b12 (12-20 gate44 실측): 첫 독립 후보를 hold-next 로 보류해도 지문이 그대로라 재진입 억제(_contract_seen)가
+        #   «그다음» 후보(831987ac)까지 가려 Stop 이 통과했다 → 유효한 보류 목록도 상태에 넣어 보류·만료마다 다음 후보를 1회 다시 안내
+        try:
+            parts.append(sorted(_held_now(_auto_read(sid))))
+        except Exception:  # noqa: BLE001 — 보류 기록 못 읽음 = 빈 목록 (지문 계산은 유지)
             parts.append([])
         return _hl.sha256(json.dumps(parts, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()[:20]
     except Exception:  # noqa: BLE001

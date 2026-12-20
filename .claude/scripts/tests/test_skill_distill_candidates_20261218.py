@@ -170,3 +170,72 @@ def test_check_invalidates_on_counterexample_and_expiry(iso):
         last[r["source_id"]] = r
     assert last[pid]["status"] == "invalidated" and "반례" in last[pid]["reason"]
     assert last[old]["status"] == "invalidated" and "만료" in last[old]["reason"]
+
+
+def test_d09a9756_env_status_marks_unknown_when_success_env_missing(iso):
+    """12-19 d09a9756 독립 판정 «env 누락 시 실제 환경 유효성 보증 없음» — 결과 기록에 환경이 없으면(종전 mark-applied 기록 전부)
+    후보 판정 계약은 그대로 두되 env_status=unknown · 같은 환경이 기록된 성공만 verified · 키 누락도 unknown."""
+    pe, proj, db, out = iso
+    cur = pe._env_now()
+    none = _add(db, proj, "환경 기록 없는 성공")
+    same = _add(db, proj, "같은 환경 성공", env=dict(cur))
+    partial = _add(db, proj, "키 빠진 환경 성공", env={"platform": cur["platform"]})
+    pe.cmd_distill([])
+    r = _by(_recs(out))
+    for pid in (none, same, partial):
+        assert r[pid]["status"] == "candidate", r[pid]
+    assert r[none]["conditions"]["env_status"] == "unknown" and r[none]["conditions"]["success_env"] is None
+    assert r[same]["conditions"]["env_status"] == "verified" and r[same]["conditions"]["success_env"] == cur
+    assert r[partial]["conditions"]["env_status"] == "unknown"
+
+
+def test_d09a9756_mark_applied_records_success_env(iso, monkeypatch):
+    """결과 기록기가 성공 환경을 남긴다 — 그래야 위 verified 가 실제 운영에서 생긴다."""
+    pe, proj, db, out = iso
+    pid = _add(db, proj, "기록기 시험", sessions=())
+    spec = importlib.util.spec_from_file_location("ma_t", ROOT / ".claude/scripts/mark-applied.py")
+    ma = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ma)
+    monkeypatch.setattr(ma, "DB", str(db))
+    outcomes = proj / ".claude" / "state" / "experience-outcomes.jsonl"
+    rc = ma.mark(pid, result="success", evidence="pytest 통과 " + SHA[:8], outcomes_path=str(outcomes))
+    assert rc == 0
+    rec = json.loads(outcomes.read_text(encoding="utf-8").splitlines()[-1])
+    assert rec["env"] == pe._env_now()
+
+
+def _append_outcome(proj, pid, sol, files, cmds, session, days_ago, env=None):
+    fp = _common.content_fingerprint(sol, files, cmds)
+    rec = {"id": pid, "fingerprint": fp, "result": "success", "session_id": session, "origin_session": "s-1",
+           "evidence": "pytest 통과 " + SHA[:8], "ts": (datetime.now() - timedelta(days=days_ago)).isoformat(timespec="seconds")}
+    if env is not None:
+        rec["env"] = env
+    with (proj / ".claude" / "state" / "experience-outcomes.jsonl").open("a", encoding="utf-8") as f:
+        f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+
+
+def test_d09a9756_latest_success_without_env_is_unknown_even_if_past_matched(iso):
+    """검토 d09a9756 부분 승인 잔여 — 과거 성공은 같은 환경 · 최신 성공은 환경 누락 → 이전 환경으로 verified 금지 (unknown)."""
+    pe, proj, db, out = iso
+    cur = pe._env_now()
+    args = ("x.py 수정", "x.py", "python -m pytest tests/x -q")
+    pid = _add(db, proj, "과거 일치 최신 누락", sessions=())
+    _append_outcome(proj, pid, *args, "s-2", 3, env=dict(cur))   # 과거: 같은 환경
+    _append_outcome(proj, pid, *args, "s-3", 1)                  # 최신: 환경 없음
+    pe.cmd_distill([])
+    c = _by(_recs(out))[pid]
+    assert c["status"] == "candidate", c                          # 후보 판정 계약은 그대로
+    assert c["conditions"]["env_status"] == "unknown" and c["conditions"]["success_env"] is None
+
+
+def test_d09a9756_latest_by_time_not_file_order(iso):
+    """파일 순서 ≠ 시각 순서 — 최신(1일 전·같은 환경)이 먼저 쓰이고 과거(3일 전·환경 없음)가 나중에 쓰여도 최신 기준 verified."""
+    pe, proj, db, out = iso
+    cur = pe._env_now()
+    args = ("x.py 수정", "x.py", "python -m pytest tests/x -q")
+    pid = _add(db, proj, "파일 순서 역전", sessions=())
+    _append_outcome(proj, pid, *args, "s-3", 1, env=dict(cur))   # 최신 먼저 기록
+    _append_outcome(proj, pid, *args, "s-2", 3)                  # 과거 나중 기록
+    pe.cmd_distill([])
+    c = _by(_recs(out))[pid]
+    assert c["conditions"]["env_status"] == "verified" and c["conditions"]["success_env"] == cur

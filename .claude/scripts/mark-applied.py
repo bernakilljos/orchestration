@@ -14,7 +14,7 @@ r"""mark-applied — hit (검색됨) vs apply (실제 적용) 구분 (2026-10-19
   «만든 세션이 아닌 세션의 근거 있는 success» 를 검증완료 조건으로 읽는다.
 """
 from __future__ import annotations
-import json, os, sqlite3, sys
+import json, os, platform, sqlite3, sys
 from datetime import datetime
 
 try:
@@ -57,7 +57,10 @@ def mark(sid: int, result: str = "", evidence: str = "", outcomes_path: str = ""
     if result:
         rec = {"id": sid, "fingerprint": _fingerprint(row[1], row[2], row[3]), "result": result,
                "session_id": os.environ.get("CLAUDE_CODE_SESSION_ID", ""), "origin_session": row[0] or "",
-               "evidence": evidence.strip()[:500], "ts": now}
+               "evidence": evidence.strip()[:500], "ts": now,
+               # 12-19 R375 d09a9756: 성공한 환경을 함께 남긴다 (promote-experience._env_now 와 같은 키) — 종전엔 env 가 없어
+               #   경험 후보의 환경 일치 확인이 한 번도 실행되지 않았다
+               "env": {"platform": platform.system().lower(), "python": "%d.%d" % sys.version_info[:2]}}
         p = outcomes_path or os.path.join(ROOT, ".claude", "state", "experience-outcomes.jsonl")
         with open(p, "a", encoding="utf-8") as f:               # 덧붙이기만 (기존 결과 보존)
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")

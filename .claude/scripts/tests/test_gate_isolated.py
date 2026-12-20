@@ -311,6 +311,8 @@ def test_r354_result_records_reproduction_metadata(tmp_path, monkeypatch):
     iso = json.loads((repo / gi.GATE_REL).read_text(encoding="utf-8"))["isolated"]
     assert head in iso["repro"] and tree in iso["repro"] and "regression-gate" in iso["repro"]     # 전체 SHA
     assert iso["head"] == head and iso["tree"] == tree and iso["tree_in_head"] is False         # 스테이징 트리 = 커밋 전
+    # 12-20 R375 4f65157a: worktree 준비 비용·새 생성 여부 기록 (종전 미기록)
+    assert isinstance(iso["prep_sec"], float) and iso["prep_sec"] >= 0 and isinstance(iso["worktree_created"], bool)
     assert f"REGRESSION_GATE_TIMEOUT_SEC={iso['timeout_sec']}" in iso["repro"] and iso["env"] in iso["repro"]
     assert iso["python"] == platform.python_version() and iso["platform"] and iso["exe"]
     assert iso["ended"] >= iso["started"] and "runner_pid" in iso
@@ -653,7 +655,7 @@ def test_bundle_suspects_point_to_item_not_whole_bundle():
 
 def test_0489578f_both_fingerprints_react_to_same_env_set(monkeypatch, tmp_path):
     """R375 0489578f (12-19 재현): env_key 와 _env_fp_calc 이 같은 의미별 환경 변수 집합(gate_env_inputs.gate_env_items)에 같이 반응 —
-    종전 ORCA_GATE_WORKERS 는 env_key 만 그대로, ORCH_*·PYTHONHASHSEED·STATUSLINE_* 는 _env_fp_calc 만 그대로였다.
+    종전 ORCH_GATE_WORKERS 는 env_key 만 그대로, ORCH_*·PYTHONHASHSEED·STATUSLINE_* 는 _env_fp_calc 만 그대로였다.
     격리 폴더 위치는 둘 다 무시 · NO_REUSE 는 일반 검증기에선 지문이 아닌 스위치(기존 계약)."""
     import independent_verifier as iv
     monkeypatch.setitem(gi._ENV_CACHE, "pkgs", ["pkg==1.0"])
@@ -664,7 +666,7 @@ def test_0489578f_both_fingerprints_react_to_same_env_set(monkeypatch, tmp_path)
     def both():
         return gi.env_key(), iv._env_fp_calc(tmp_path, True)
     base = both()
-    for k, v in (("ORCA_GATE_WORKERS", "1"), ("ORCH_WEB_CONTROL", "0"), ("PYTHONHASHSEED", "1"),
+    for k, v in (("ORCH_GATE_WORKERS", "1"), ("ORCH_WEB_CONTROL", "0"), ("PYTHONHASHSEED", "1"),
                  ("STATUSLINE_CACHE_SEC", "9"), ("PYTEST_DISABLE_PLUGIN_AUTOLOAD", "1"), ("REGRESSION_GATE_FULL", "1")):
         monkeypatch.setenv(k, v)
         a = both()

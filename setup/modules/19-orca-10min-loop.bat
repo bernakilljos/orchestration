@@ -60,9 +60,15 @@ if errorlevel 1 (
   exit /b 1
 )
 :CREATED
-call "%~dp0_task-allow-battery.bat" "%TASK%"
 
 :POST
+REM --- 배터리·놓친 실행 설정: 이미 있던 작업에도 매번 적용 · 결과 확인 (2026-12-19 R375 65272410 · 종전 결과 미확인) ---
+call "%~dp0_task-allow-battery.bat" "%TASK%"
+set "BAT_RC=!errorlevel!"
+if not "!BAT_RC!"=="0" (
+  echo [ERROR] battery/StartWhenAvailable settings not applied rc=!BAT_RC! - task may not run on battery
+  exit /b 1
+)
 REM --- 숨김 실행 후처리: 결과 확인 ---
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0_task-run-hidden.ps1" -TaskName "%TASK%" -Vbs "!VBS_PATH!"
 set "HID_RC=!errorlevel!"
@@ -71,8 +77,10 @@ if not "!HID_RC!"=="0" (
   exit /b 1
 )
 
-REM --- 등록 뒤 실제 상태 확인 ---
+REM --- 등록 뒤 실제 상태 확인 (숨김 후처리 뒤라 wscript 로 감싼 형태만 통과 · 12-19 검토 c2dcf188) ---
+set "EXPECT_HIDDEN=-ExpectHidden"
 call :TASK_HAS_WRAPPER
+set "EXPECT_HIDDEN="
 if not "!HAS_WRAPPER!"=="1" (
   echo [ERROR] %TASK% is not registered with the current wrapper after setup
   exit /b 1
@@ -81,17 +89,11 @@ if not "!HAS_WRAPPER!"=="1" (
 echo [INFO] Task "%TASK%" ready: 10-min interval, hidden
 exit /b 0
 
-REM --- 등록된 작업의 실행 명령에 지금 wrapper 경로가 들어 있는가 (HAS_WRAPPER=1/0) ---
-REM     findstr 는 UTF-8 콘솔에서 한글 경로를 못 찾는다 (12-18 실측) → 줄마다 cmd 문자열 치환으로 포함 여부를 본다.
-REM     항목 이름(Task To Run)은 Windows 언어마다 달라 이름으로 고르지 않고 모든 줄을 본다.
+REM --- 등록된 작업이 지금 wrapper 를 정확히 실행하는가 (HAS_WRAPPER=1/0) ---
+REM     2026-12-19 R375 65272410: 종전 LIST 전체 부분 문자열 검색은 다른 Action·인수에 경로가 섞여도 통과했다.
+REM     _task-run-hidden.ps1 -Expect = 읽기 전용 · Action 1개 · 실행 파일(또는 wscript 가 감싼 지금 vbs+wrapper) 정확 일치 · 10분 반복 트리거.
 :TASK_HAS_WRAPPER
 set "HAS_WRAPPER=0"
-set "QUERY_OUT=%TEMP%\orch-task-query-%RANDOM%%RANDOM%.txt"
-schtasks /query /tn "%TASK%" /fo LIST /v > "%QUERY_OUT%" 2>nul
-if not exist "%QUERY_OUT%" exit /b 0
-for /f "usebackq delims=" %%L in ("%QUERY_OUT%") do (
-  set "LINE=%%L"
-  if not "!LINE:%WRAPPER_PATH%=!"=="!LINE!" set "HAS_WRAPPER=1"
-)
-del "%QUERY_OUT%" >nul 2>&1
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0_task-run-hidden.ps1" -TaskName "%TASK%" -Vbs "!VBS_PATH!" -Expect "!WRAPPER_PATH!" -ExpectInterval PT10M !EXPECT_HIDDEN! >nul 2>&1
+if not errorlevel 1 set "HAS_WRAPPER=1"
 exit /b 0

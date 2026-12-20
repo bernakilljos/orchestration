@@ -100,7 +100,8 @@ def test_loop_survives_winerror_1455_and_reports_failure(tmp_path, monkeypatch):
                         lambda argv, **k: calls.append(argv) or subprocess.CompletedProcess(argv, 0, "ok", ""))
     rc = m.main()
     assert rc == 2                                     # 성공(0)으로 숨기지 않음
-    assert len(calls) == 3                             # 이후 단계(to-goals·advance-all·heal-tick)는 계속 실행
+    assert len(calls) == 4                             # 이후 단계(to-goals·advance-all·heal-tick·improvement ingest-hooks(12-21 3f))는 계속 실행
+    assert any("ingest-hooks" in argv for argv in calls)
     st = json.loads((tmp_path / "state.json").read_text(encoding="utf-8"))
     assert any("reap_stuck_orphans" in s for s in st["step_failures"])
     assert "commit" in st["metrics"]
@@ -131,10 +132,28 @@ def test_loop_all_subprocess_calls_decode_utf8():
     tree = ast.parse((ROOT / ".claude" / "scripts" / "orca-10min-loop.py").read_text(encoding="utf-8"))
     runs = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "run"
             and getattr(n.func.value, "id", "") == "subprocess"]
-    assert len(runs) == 4
+    assert len(runs) == 5                              # 12-21 3f improvement ingest-hooks 추가 · 같은 utf-8 계약
     for n in runs:
         kw = {k.arg: k.value for k in n.keywords}
         assert getattr(kw.get("encoding"), "value", None) == "utf-8", f"line {n.lineno}"
+
+
+def test_loop_improvement_ingest_off_and_skipped_on_alert(tmp_path, monkeypatch):
+    """12-21 R375 9bd3cc21 판정 2번 3f · 끄기(ORCH_IMPROVEMENT_AUTO_INGEST=0)·자원 경고 시 건너뜀 · rc≠0 는 단계 실패."""
+    monkeypatch.setattr(sb, "_policy", lambda: POL)
+    for env, mem, expect_call, expect_rc in (("0", OK, False, 0), ("1", LOW, False, 0), ("1", OK, True, 2)):
+        m = _load_loop(tmp_path, monkeypatch)
+        monkeypatch.setenv("ORCH_IMPROVEMENT_AUTO_INGEST", env)
+        monkeypatch.setattr(m, "reap_stuck_orphans", lambda: 0)
+        monkeypatch.setattr(sb, "commit_memory", lambda mem=mem: mem)
+        calls = []
+        monkeypatch.setattr(m.subprocess, "run",
+                            lambda argv, **k: calls.append(argv) or subprocess.CompletedProcess(argv, 4 if "ingest-hooks" in argv else 0, "", "x"))
+        assert m.main() == expect_rc, (env, mem)
+        assert any("ingest-hooks" in a for a in calls) is expect_call, (env, mem)
+        if expect_call:
+            st = json.loads((tmp_path / "state.json").read_text(encoding="utf-8"))
+            assert any("ingest-hooks rc=4" in f for f in st["step_failures"])
 
 
 def test_utf8_decode_keeps_korean_bad_bytes_and_rc():
@@ -1251,7 +1270,7 @@ def test_r375_dispatcher_delivers_doc_context_end_to_end(tmp_path):
     g.write_text("# 제목\n", encoding="utf-8")
     payload = json.dumps({"session_id": "t", "hook_event_name": "PostToolUse", "tool_name": "Edit",
                           "tool_input": {"file_path": str(g)}, "tool_response": {"success": True}})
-    env = {**os.environ, "CLAUDE_PROJECT_DIR": str(tmp_path)}
+    env = {**os.environ, "CLAUDE_PROJECT_DIR": str(tmp_path), "ORCHESTRATION_ROOT": str(tmp_path)}  # R802 Q12: 상태 DB 도 임시 폴더 (운영 file_audit 에 pytest 경로 행이 남던 것)
     t0 = time.time()
     r = subprocess.run([sys.executable, "-X", "utf8", str(ROOT / ".claude" / "hooks" / "tool-dispatch.py"), "post"],
                        input=payload.encode(), capture_output=True, env=env, timeout=60)

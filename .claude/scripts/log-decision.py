@@ -42,7 +42,9 @@ def ensure_table(conn):
 
 
 REPLAY_FIELDS = ("policy_version", "env", "executor_version", "input_fp", "rationale", "candidates",
-                 "result_sha", "verification_sha", "external_side_effect")
+                 "result_sha", "verification_sha", "external_side_effect", "session_id")
+# 12-19 R375 7eeb42a1: 세션 ID = 커밋 자동 연결 키 (식별자라 가림 대상 아님 · 형식 밖 값은 저장 안 함)
+_SID_RX = re.compile(r"^[A-Za-z0-9_.:-]{1,128}$")
 _SECRET_KEYS = ("token", "secret", "password", "passwd", "api_key", "apikey", "authorization", "credential", "pat")
 
 
@@ -87,6 +89,10 @@ def _clean_replay(replay: dict, user_msg: str) -> str:
     for k in REPLAY_FIELDS:
         if replay.get(k) is not None:
             v = replay[k]
+            if k == "session_id":
+                if isinstance(v, str) and _SID_RX.match(v):
+                    out[k] = v
+                continue
             if isinstance(v, str):
                 v = _mask_text(v)[:500]
             elif isinstance(v, list):
@@ -150,6 +156,97 @@ def log(user_msg: str, ai_classified: str = "claude", memory_hits: int = 0, repl
 
     conn.close()
     return {"logged": True, "keywords": keywords, "alarms": alarms, "decision_id": decision_id}
+
+
+_SHA_RX = re.compile(r"^[0-9a-f]{7,40}$")
+
+
+def link_result(decision_id, result_sha=None, verification_sha=None, db_path=None) -> dict:
+    """R375 7eeb42a1: 결정 ID 에 결과(작업 커밋)·검증(게이트 트리·커밋) SHA 를 사후 연결 — 비어 있을 때만 1회 기록 (write-once).
+    같은 값 재기록 = 변화 없음(ok) · 다른 값 = 거부(conflict · 감사 기록 덮어쓰기 금지) · 옛 형식(replay_json 없음)·손상 = 거부 ·
+    SHA 형식(16진 7~40자)만 허용 · 다른 필드(input_fp·env·후보·근거)는 건드리지 않음."""
+    want = {k: v.strip().lower() for k, v in (("result_sha", result_sha), ("verification_sha", verification_sha)) if v}
+    if not want:
+        return {"ok": False, "reason": "연결할 SHA 없음"}
+    bad = [k for k, v in want.items() if not _SHA_RX.match(v)]
+    if bad:
+        return {"ok": False, "reason": "SHA 형식 아님: " + ", ".join(bad)}
+    db = Path(db_path) if db_path else DB_PATH
+    if not db.exists():
+        return {"ok": False, "reason": "DB 없음"}
+    try:
+        conn = sqlite3.connect(str(db), timeout=10)
+    except sqlite3.Error as e:
+        return {"ok": False, "reason": _mask_text(str(e))}
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        cols = [r[1] for r in conn.execute("PRAGMA table_info(decisions)")]
+        if "replay_json" not in cols:
+            conn.rollback()
+            return {"ok": False, "reason": "replay 형식 아님(옛 DB)"}
+        row = conn.execute("SELECT replay_json FROM decisions WHERE id = ?", (decision_id,)).fetchone()
+        if row is None:
+            conn.rollback()
+            return {"ok": False, "reason": "해당 결정 ID 기록 없음"}
+        if not row[0]:
+            conn.rollback()
+            return {"ok": False, "reason": "옛 형식 기록(replay 정보 없음) — 사후 연결 안 함"}
+        try:
+            rec = json.loads(row[0])
+            if not isinstance(rec, dict):
+                raise ValueError
+        except (ValueError, TypeError):
+            conn.rollback()
+            return {"ok": False, "reason": "replay_json 손상 — 사후 연결 안 함"}
+        conflict = {k: rec[k] for k, v in want.items() if rec.get(k) and rec[k] != v}
+        if conflict:
+            conn.rollback()
+            return {"ok": False, "reason": "이미 다른 값이 연결됨(덮어쓰기 금지)", "existing": conflict}
+        add = {k: v for k, v in want.items() if not rec.get(k)}
+        if add:
+            rec.update(add)
+            conn.execute("UPDATE decisions SET replay_json = ? WHERE id = ?",
+                         (json.dumps(rec, ensure_ascii=False, sort_keys=True), decision_id))
+        conn.commit()
+        return {"ok": True, "linked": add, "unchanged": sorted(set(want) - set(add))}
+    except sqlite3.Error as e:
+        try:
+            conn.rollback()
+        except sqlite3.Error:
+            pass
+        return {"ok": False, "reason": _mask_text(str(e))}
+    finally:
+        conn.close()
+
+
+def latest_for_session(session_id, db_path=None) -> dict:
+    """R375 7eeb42a1 커밋 자동 연결용: 이 세션의 가장 최근 결정 1건 (읽기 전용 연결).
+    반환 {"ok": True, "decision_id", "result_sha"(없으면 None)} | {"ok": False, "reason"} ·
+    세션 ID 없는 옛 행·손상 행은 건너뛴다 (json_valid 로 거름 · 손상 행 때문에 조회 실패 X)."""
+    if not isinstance(session_id, str) or not _SID_RX.match(session_id):
+        return {"ok": False, "reason": "no_session"}
+    db = Path(db_path) if db_path else DB_PATH
+    if not db.exists():
+        return {"ok": False, "reason": "no_db"}
+    try:
+        conn = sqlite3.connect("file:" + db.as_posix() + "?mode=ro", uri=True, timeout=5)
+    except sqlite3.Error as e:
+        return {"ok": False, "reason": "db_error", "detail": _mask_text(str(e))}
+    try:
+        cols = [r[1] for r in conn.execute("PRAGMA table_info(decisions)")]
+        if "replay_json" not in cols:
+            return {"ok": False, "reason": "no_decision"}
+        row = conn.execute(
+            "SELECT id, CASE WHEN json_valid(replay_json) THEN json_extract(replay_json, '$.result_sha') END FROM decisions "
+            "WHERE replay_json LIKE ? AND (CASE WHEN json_valid(replay_json) THEN json_extract(replay_json, '$.session_id') END) = ? "
+            "ORDER BY id DESC LIMIT 1", ("%" + session_id + "%", session_id)).fetchone()
+    except sqlite3.Error as e:
+        return {"ok": False, "reason": "db_error", "detail": _mask_text(str(e))}
+    finally:
+        conn.close()
+    if row is None:
+        return {"ok": False, "reason": "no_decision"}
+    return {"ok": True, "decision_id": row[0], "result_sha": row[1] or None}
 
 
 def replay(decision_id, db_path=None, now_env=None) -> dict:
@@ -225,6 +322,17 @@ def replay(decision_id, db_path=None, now_env=None) -> dict:
 
 
 if __name__ == "__main__":
+    if len(sys.argv) >= 3 and sys.argv[1] == "link":
+        # R375 7eeb42a1: python log-decision.py link <결정ID> [--result-sha X] [--verification-sha Y]
+        try:
+            _did = int(sys.argv[2])
+        except ValueError:
+            print(json.dumps({"ok": False, "reason": "결정 ID 는 정수"}, ensure_ascii=False))
+            sys.exit(2)
+        _kv = dict(zip(sys.argv[3::2], sys.argv[4::2]))
+        _r = link_result(_did, _kv.get("--result-sha"), _kv.get("--verification-sha"))
+        print(json.dumps(_r, ensure_ascii=False))
+        sys.exit(0 if _r["ok"] else 1)
     if len(sys.argv) >= 3 and sys.argv[1] == "replay":
         try:
             _did = int(sys.argv[2])

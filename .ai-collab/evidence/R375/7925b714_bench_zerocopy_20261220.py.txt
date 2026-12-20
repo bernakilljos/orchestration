@@ -1,0 +1,34 @@
+import os, tempfile, time, tracemalloc, statistics as st, shutil
+d = tempfile.mkdtemp(prefix="bzc-"); f = os.path.join(d, "a.bin"); g = os.path.join(d, "b.bin")
+SZ = 32 * 2**20
+with open(f, "wb") as fh: fh.write(os.urandom(SZ))
+def read_all():
+    with open(f, "rb") as fh: b = fh.read()
+    return len(b)
+buf = bytearray(SZ); mv = memoryview(buf)
+def readinto():
+    with open(f, "rb", buffering=0) as fh: n = fh.readinto(mv)
+    return n
+def slice_bytes():
+    with open(f, "rb") as fh: b = fh.read()
+    return len(b[1024:SZ-1024])          # bytes 슬라이스 = 복사
+def slice_mv():
+    with open(f, "rb") as fh: b = fh.read()
+    return len(memoryview(b)[1024:SZ-1024])   # memoryview 슬라이스 = 복사 없음
+def copy_py():
+    with open(f, "rb") as s, open(g, "wb") as t:
+        while True:
+            c = s.read(1 << 20)
+            if not c: break
+            t.write(c)
+def copy_os():
+    shutil.copyfile(f, g)                 # Windows: CopyFile2 계열 OS 복사 경로
+res = {}
+for rnd in range(4):
+    for name, fn in [("read()", read_all), ("readinto(memoryview)", readinto), ("bytes 슬라이스", slice_bytes), ("memoryview 슬라이스", slice_mv), ("파이썬 1MB 루프 복사", copy_py), ("shutil.copyfile", copy_os)][::(1 if rnd % 2 == 0 else -1)]:
+        tracemalloc.start(); t = time.perf_counter(); fn(); dt = time.perf_counter() - t
+        peak = tracemalloc.get_traced_memory()[1]; tracemalloc.stop()
+        res.setdefault(name, []).append((dt, peak))
+for k, v in res.items():
+    print(f"{k}\t중앙 {st.median(x[0] for x in v)*1000:.1f}ms\t추가 할당 최대 {max(x[1] for x in v)/2**20:.1f}MB")
+os.remove(f); os.remove(g); os.rmdir(d)

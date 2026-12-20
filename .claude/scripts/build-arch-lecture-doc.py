@@ -1550,20 +1550,12 @@ OUT.parent.mkdir(parents=True, exist_ok=True)
 
 
 def _wait_unlock(path, max_sec=60, interval=2):
-    """잠금 해제 대기 — 사용자가 Word 닫을 때까지 폴링."""
-    elapsed = 0
-    while elapsed < max_sec:
-        try:
-            test = path.with_suffix(path.suffix + ".lock-test")
-            path.rename(test)
-            test.rename(path)
-            return True
-        except (PermissionError, OSError):
-            if elapsed == 0:
-                print(f"[WAIT] {path.name} 잠김 — 자동 폴링 ({max_sec}초). 다른 작업 진행 가능.")
-            _time.sleep(interval)
-            elapsed += interval
-    return False
+    """잠금 해제 대기 — 사용자가 Word 닫을 때까지 폴링. R375 ef8dbc6f: 정본 lib/file_lock_poller.wait_unlock 재사용
+    (같은 복사본이 잠금 아닌 오류도 60초 대기·원복 실패 시 원본을 .lock-test 이름으로 남기던 결함을 함께 가짐)."""
+    import sys as _sys
+    _sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+    from file_lock_poller import wait_unlock
+    return wait_unlock(path, max_sec=max_sec, interval=interval)
 
 
 if OUT.exists():

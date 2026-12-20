@@ -1,0 +1,121 @@
+"""R375 d2ef5931 보완 3 (12-20 리뷰 2ecdb7f5 요구 반영): 실행마다 시험 트리·nodeid·버전·순서·단계 시간을 함께 기록.
+사용: python -X utf8 <이 파일> <커밋SHA> <출력.jsonl> [라운드수]
+- <커밋SHA> 를 임시 worktree(--detach)에 펼쳐 그 트리에서만 실행 → tested tree = 커밋 트리 (작업 폴더 변경 무관)
+- 매 실행 전 같은 파일 목록 collect-only 로 nodeid 목록 sha256 · 실행 결과 nodeid(-rA 줄) sha256 · 둘 다 기록
+- --durations=0 --durations-min=0 출력에서 setup/call/teardown 합계 · wall − pytest 보고 시간 = 시작·수집·대기
+- 직접 pytest 호출(제품 _pytest_run 의 자원 예약·결과 수집 경로 아님 — 한계로 기록)
+- 끝나면 worktree 는 `git worktree remove --force` (폴더 직접 삭제 X)"""
+import hashlib
+import json
+import re
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+import psutil
+
+REPO = Path(__file__).resolve().parents[3]
+FILES = ["tests/test_phase20_v10_safety.py", "tests/test_gate_r375_b2.py", "tests/test_aaa60d14_dynamic_import_literal_20261219.py",
+         "tests/test_impact_reverse_index_20261217.py", "tests/test_process_parent_cost_20261217.py", "tests/test_gate_parallel_r375.py",
+         "tests/test_shared_admission_20261217.py"]
+PLAN = [0, 2, 3, 4, 6]
+
+# ae809da9: 워커별(xdist 워커·직렬 본체) 프로세스 시작→configure(플러그인·conftest 적재)→수집 시작/끝→세션 끝 시각을 JSONL 로 남기는 플러그인
+PLUGIN = r"""
+import json, os, time
+import psutil
+_T = {}
+def _w():
+    return os.environ.get("PYTEST_XDIST_WORKER") or "main"
+def pytest_configure(config):
+    _T["proc_start"] = psutil.Process().create_time(); _T["configure"] = time.time()
+def pytest_collection(session):
+    _T["collect_start"] = time.time()
+def pytest_collection_finish(session):
+    _T["collect_end"] = time.time(); _T["items"] = len(session.items)
+def pytest_sessionfinish(session, exitstatus):
+    p = os.environ.get("SWEEP3_PHASE_OUT")
+    if not p:
+        return
+    t = dict(_T, end=time.time(), worker=_w())
+    rec = {"worker": t["worker"], "items": t.get("items"),
+           "startup_to_configure": round(t["configure"] - t["proc_start"], 3),
+           "configure_to_collect": round(t.get("collect_start", t["configure"]) - t["configure"], 3),
+           "collect": round(t.get("collect_end", 0) - t.get("collect_start", 0), 3) if "collect_end" in t else None,
+           "run_and_teardown": round(t["end"] - t.get("collect_end", t["end"]), 3)}
+    with open(p, "a", encoding="utf-8") as f:
+        f.write(json.dumps(rec) + "\n")
+"""
+RX_DUR = re.compile(r"^\s*([0-9.]+)s (setup|call|teardown)\s", re.M)
+RX_RES = re.compile(r"^(PASSED|FAILED|ERROR|SKIPPED|XFAIL|XPASS) (\S+)", re.M)
+RX_TIME = re.compile(r" in ([0-9.]+)s")
+
+
+def git(*a, cwd=REPO):
+    return subprocess.run(["git", *a], cwd=cwd, capture_output=True, text=True, encoding="utf-8").stdout.strip()
+
+
+def sha(s: str) -> str:
+    return hashlib.sha256(s.encode("utf-8")).hexdigest()[:16]
+
+
+def main():
+    commit, outp = sys.argv[1], Path(sys.argv[2])
+    rounds = int(sys.argv[3]) if len(sys.argv) > 3 else 1
+    wt = Path(tempfile.mkdtemp(prefix="d2ef-sweep3-")) / "wt"
+    subprocess.run(["git", "worktree", "add", "--detach", str(wt), commit], cwd=REPO, check=True, capture_output=True)
+    try:
+        tree = git("rev-parse", commit + "^{tree}")
+        pdir = wt.parent / "plug"
+        pdir.mkdir()
+        (pdir / "sweep3_phase.py").write_text(PLUGIN, encoding="utf-8")
+        import os
+        env = dict(os.environ, PYTHONPATH=str(pdir))
+        cwd = wt / ".claude" / "scripts"
+        vers = subprocess.run([sys.executable, "-c", "import pytest,xdist,sys;print(pytest.__version__,xdist.__version__,sys.version.split()[0])"],
+                              capture_output=True, text=True).stdout.split()
+        coll = subprocess.run([sys.executable, "-X", "utf8", "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider", *FILES],
+                              cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
+        nodeids = sorted(l.strip() for l in coll.splitlines() if "::" in l)
+        order = 0
+        for rnd in range(rounds):
+            seq = PLAN if rnd % 2 == 0 else PLAN[::-1]
+            for w in seq:
+                order += 1
+                ph = wt.parent / f"phase_{order}.jsonl"
+                args = [sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-rA", "-p", "no:cacheprovider", "-p", "sweep3_phase",
+                        "--durations=0", "--durations-min=0", *FILES] + (["-n", str(w), "--dist", "loadfile"] if w else [])
+                psutil.cpu_percent(None)
+                t = time.time()
+                r = subprocess.run(args, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                   env=dict(env, SWEEP3_PHASE_OUT=str(ph)))
+                phases = [json.loads(x) for x in ph.read_text(encoding="utf-8").splitlines() if x.strip()] if ph.exists() else []
+                wall = time.time() - t
+                cpu = psutil.cpu_percent(None)
+                out = r.stdout
+                durs = {"setup": 0.0, "call": 0.0, "teardown": 0.0}
+                for v, ph in RX_DUR.findall(out):
+                    durs[ph] += float(v)
+                ran = sorted(n for _s, n in RX_RES.findall(out))
+                tail = (out.strip().splitlines() or [""])[-1]
+                m = RX_TIME.search(tail)
+                rep = float(m.group(1)) if m else None
+                rec = {"order": order, "round": rnd, "workers": w, "commit": commit, "tree": tree, "versions": vers,
+                       "collected_n": len(nodeids), "collected_sha": sha("\n".join(nodeids)),
+                       "ran_n": len(ran), "ran_sha": sha("\n".join(ran)), "ran_equals_collected": ran == nodeids,
+                       "rc": r.returncode, "wall_sec": round(wall, 1), "pytest_sec": rep,
+                       "startup_wait_sec": round(wall - rep, 1) if rep else None,
+                       "sum_setup": round(durs["setup"], 1), "sum_call": round(durs["call"], 1), "sum_teardown": round(durs["teardown"], 1),
+                       "phases": phases, "cpu_avg": cpu, "mem_pct": psutil.virtual_memory().percent, "tail": tail[-120:]}
+                with open(outp, "a", encoding="utf-8") as f:
+                    f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+                print(json.dumps(rec, ensure_ascii=False), flush=True)
+                time.sleep(20)
+    finally:
+        subprocess.run(["git", "worktree", "remove", "--force", str(wt)], cwd=REPO, capture_output=True)
+
+
+if __name__ == "__main__":
+    main()

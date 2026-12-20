@@ -1,0 +1,524 @@
+# -*- coding: utf-8 -*-
+"""R375 963c66a1 / 8ff3930c / 3c2cf9b1 - 시험 7계층 x nodeid 통합 매핑 분석 (읽기 전용).
+
+실행: python -X utf8 .ai-collab/evidence/R375/R375_test_layers_20261220.py.txt  (저장소 루트에서)
+산출: R375_test_layers_20261220.md / R375_test_layers_nodeids_20261220.json  (같은 폴더)
+시험을 실행하지 않는다 - pytest --collect-only, AST, git ls-files, regression-gate.json 읽기만.
+"""
+import ast
+import base64
+import collections
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import zlib
+from pathlib import Path
+
+ROOT = Path(os.getcwd()).resolve()
+OUT = ROOT / ".ai-collab" / "evidence" / "R375"
+TESTS_REL = ".claude/scripts/tests"
+STDLIB = set(sys.stdlib_module_names)
+LAYERS = ["L1", "L2", "L3", "L4", "L5", "L6", "L7"]
+LAYER_NAME = {
+    "L1": "순수 단위", "L2": "파일/DB 격리", "L3": "자식 프로세스", "L4": "중첩 pytest",
+    "L5": "git 저장소 조작", "L6": "계약/정책 정적 검사", "L7": "실측/타이밍",
+}
+
+
+def run(cmd, cwd):
+    p = subprocess.run(cmd, cwd=str(cwd), capture_output=True, text=True, encoding="utf-8", errors="replace")
+    return p.returncode, p.stdout, p.stderr
+
+
+def collect(cwd, extra):
+    t = time.time()
+    rc, out, err = run([sys.executable, "-X", "utf8", "-m", "pytest", "--collect-only", "-q",
+                        "-p", "no:cacheprovider", "-p", "no:langsmith_plugin"] + extra, cwd)
+    ids = [l.strip() for l in out.splitlines() if "::" in l and not l.startswith(("ERROR", "FAILED", " "))]
+    last = [l for l in out.splitlines() if " collected" in l or "error" in l.lower()][-2:]
+    return ids, rc, round(time.time() - t, 1), last
+
+
+# ---------------------------------------------------------------- 1) 수집
+scripts_cwd = ROOT / ".claude" / "scripts"
+ids_scripts, rc_s, sec_s, last_s = collect(scripts_cwd, ["-o", "addopts="])
+ids_root, rc_r, sec_r, last_r = collect(ROOT, ["-o", "addopts="])
+# 루트를 기본 addopts(--strict-markers) 그대로 수집 - 마커 미등록 오류 재현
+_rc, _o, _e = run([sys.executable, "-X", "utf8", "-m", "pytest", "--collect-only", "-q",
+                   "-p", "no:cacheprovider", "-p", "no:langsmith_plugin"], ROOT)
+root_default_tail = [re.sub(r"[=! ]+", " ", l).strip() for l in _o.splitlines() if " collected" in l and "error" in l][-1:]
+root_default_err = sorted({l.split(" - ")[0].replace("ERROR ", "").strip() for l in _o.splitlines() if l.startswith("ERROR ")})
+root_default_err_msg = sorted({l.split(" - ", 1)[1] for l in _o.splitlines() if l.startswith("ERROR ") and " - " in l})[:3]
+
+# scripts cwd 의 nodeid 는 tests/... -> 루트 기준으로 정규화
+ids_scripts_norm = [TESTS_REL + "/" + i[len("tests/"):] if i.startswith("tests/") else i for i in ids_scripts]
+same_sets = set(ids_scripts_norm) == set(ids_root)
+ALL = sorted(set(ids_root) | set(ids_scripts_norm))
+
+
+_CWD_PARAM = re.compile(r"(-?)C:\\\\+[^\]]*?(orch-gate-[0-9a-f]+|orchestration_v1)\]$")
+
+
+def norm_cwd(i):
+    """param id 끝에 붙는 작업 폴더 절대경로(게이트 임시 worktree vs 저장소) 를 <CWD> 로 - 경로 의존 nodeid 표시용"""
+    return _CWD_PARAM.sub(r"\1<CWD>]", i)
+
+
+def split_id(n):
+    f, _, rest = n.partition("::")
+    func = rest.split("::")[-1].split("[")[0]
+    return f, func, rest
+
+
+by_file = collections.defaultdict(list)
+for n in ALL:
+    by_file[split_id(n)[0]].append(n)
+
+# ---------------------------------------------------------------- 2) 파일별 분석
+def first_doc_line(tree, src):
+    d = ast.get_docstring(tree)
+    if d:
+        for l in d.splitlines():
+            if l.strip():
+                return l.strip()[:90]
+    for l in src.splitlines()[:12]:
+        s = l.strip()
+        if s.startswith("#") and not s.startswith(("#!", "# -*-")) and len(s) > 3:
+            return s.lstrip("# ").strip()[:90]
+    return "(docstring 없음)"
+
+
+def is_timing_deco(d):
+    return "timing" in ast.dump(d) and "mark" in ast.dump(d)
+
+
+def analyze_file(rel):
+    p = ROOT / rel
+    src = p.read_text(encoding="utf-8", errors="replace")
+    try:
+        tree = ast.parse(src)
+    except SyntaxError:
+        return {"error": "syntax"}
+    imports, names, attrs, strings, argnames = set(), set(), set(), [], set()
+    sleep_big = False
+    timing_marker = "pytest.mark.timing" in src or "mark.timing" in src
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Import):
+            imports.update(a.name.split(".")[0] for a in n.names)
+        elif isinstance(n, ast.ImportFrom) and n.module:
+            imports.add(n.module.split(".")[0])
+        elif isinstance(n, ast.Name):
+            names.add(n.id)
+        elif isinstance(n, ast.Attribute):
+            attrs.add(n.attr)
+        elif isinstance(n, ast.Constant) and isinstance(n.value, str):
+            strings.append(n.value)
+        elif isinstance(n, ast.arg):
+            argnames.add(n.arg)
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "sleep" and n.args:
+            a = n.args[0]
+            if isinstance(a, ast.Constant) and isinstance(a.value, (int, float)) and a.value >= 0.5:
+                sleep_big = True
+    sset = set(strings)
+    low = [s.lower() for s in strings]
+    sig = {}
+    sig["tmp"] = bool(argnames & {"tmp_path", "tmp_path_factory", "tmpdir", "tmpdir_factory"}) or bool(imports & {"tempfile", "sqlite3"}) \
+        or bool(attrs & {"mkdtemp", "NamedTemporaryFile", "TemporaryDirectory"})
+    sig["proc"] = bool(imports & {"subprocess"}) or bool(attrs & {"Popen", "check_output", "check_call"}) \
+        or ("executable" in attrs and "sys" in names)
+    sig["nested_pytest"] = ("pytest.main" in src or "pytester" in argnames or "runpytest" in attrs
+                            or (sig["proc"] and ("pytest" in sset or any(s.startswith("-m ") and "pytest" in s for s in strings)
+                                                 or ("-m" in sset and "pytest" in sset))))
+    git_lit = ("git" in sset) or any(s.startswith("git ") for s in strings)
+    sig["git_ops"] = git_lit and (("init" in sset) or ("worktree" in sset) or any(("git init" in s or "worktree add" in s) for s in strings))
+    base = Path(rel).name.lower()
+    sig["contract"] = bool(re.search(r"contract|policy|schema|settings|hook|plugin_json|wired|refs|rules|registered|consistency", base)) \
+        or bool(sset & {"settings.json", "plugin.json"}) or any((".claude/rules" in s or ".claude/hooks" in s) for s in strings)
+    sig["timing"] = timing_marker or "perf_counter" in attrs or sleep_big or bool(re.search(r"perf|bench|timing", base))
+    # 환경
+    env = []
+    if "git" in sset or git_lit:
+        env.append("git")
+    if any(s == "bash" or s.endswith(".sh") for s in strings):
+        env.append("bash")
+    if any(k in s for s in low for k in ("win32", ".ps1", ".bat", "powershell", "schtasks", "taskkill", "cmd.exe")) or "windll" in attrs \
+            or imports & {"winreg", "msvcrt"}:
+        env.append("windows")
+    if "psutil" in imports:
+        env.append("psutil")
+    if imports & {"socket", "urllib", "requests", "aiohttp", "http"} or any(k in s for s in low for k in ("localhost", "127.0.0.1")):
+        env.append("network")
+    if "sqlite3" in imports:
+        env.append("sqlite")
+    if "playwright" in imports or "playwright" in low:
+        env.append("playwright")
+    # 계층: 가장 높은 계층 + 보조
+    hit = []
+    if sig["tmp"]:
+        hit.append("L2")
+    if sig["proc"]:
+        hit.append("L3")
+    if sig["nested_pytest"]:
+        hit.append("L4")
+    if sig["git_ops"]:
+        hit.append("L5")
+    if sig["contract"]:
+        hit.append("L6")
+    if sig["timing"]:
+        hit.append("L7")
+    primary = hit[-1] if hit else "L1"
+    ev = {k: v for k, v in sig.items() if v}
+    # 시험 함수 수집 (중복 분석용)
+    funcs = []
+    for node in tree.body:
+        cands = []
+        if isinstance(node, ast.FunctionDef) and node.name.startswith("test"):
+            cands.append((node, ""))
+        elif isinstance(node, ast.ClassDef) and node.name.startswith("Test"):
+            cands += [(m, node.name) for m in node.body if isinstance(m, ast.FunctionDef) and m.name.startswith("test")]
+        for fn, cls in cands:
+            funcs.append((cls, fn))
+    # 함수별 timing 마커
+    mod_timing = bool(re.search(r"pytestmark\s*=.*timing", src))
+    timing_funcs = set()
+    for node in tree.body:
+        if isinstance(node, ast.ClassDef):
+            cls_t = any(is_timing_deco(d) for d in node.decorator_list)
+            for m in node.body:
+                if isinstance(m, ast.FunctionDef) and (cls_t or mod_timing or any(is_timing_deco(d) for d in m.decorator_list)):
+                    timing_funcs.add(m.name)
+        elif isinstance(node, ast.FunctionDef) and (mod_timing or any(is_timing_deco(d) for d in node.decorator_list)):
+            timing_funcs.add(node.name)
+    return {
+        "primary": primary, "all_layers": ["L1"] if not hit else hit, "evidence": ev, "env": env,
+        "doc": first_doc_line(tree, src), "imports": imports, "funcs": funcs, "timing_funcs": timing_funcs,
+        "tree": tree,
+    }
+
+
+info = {}
+for f in sorted(by_file):
+    info[f] = analyze_file(f)
+
+# ---------------------------------------------------------------- 3) 계층 집계
+layer_ids = {L: [] for L in LAYERS}
+layer_files = {L: [] for L in LAYERS}
+file_layer = {}
+for f, ns in by_file.items():
+    a = info[f]
+    if "error" in a:
+        a = {"primary": "L1", "all_layers": ["L1"], "evidence": {}, "env": [], "doc": "(구문 오류)"}
+    file_layer[f] = a["primary"]
+    layer_ids[a["primary"]] += ns
+    layer_files[a["primary"]].append(f)
+
+_tp = run([sys.executable, "-X", "utf8", "-m", "pytest", "--collect-only", "-q", "-o", "addopts=", "-m", "timing",
+           "-p", "no:cacheprovider", "-p", "no:langsmith_plugin"], scripts_cwd)[1]
+timing_pm_ids = sorted(norm_cwd(l.strip()) for l in _tp.splitlines() if "::" in l)
+timing_ids = []
+for f, ns in by_file.items():
+    tf = info[f].get("timing_funcs") or set()
+    timing_ids += [n for n in ns if split_id(n)[1] in tf]
+
+# 게이트 기록 (읽기 전용)
+gate_path = ROOT / ".claude" / "state" / "regression-gate.json"
+gate = json.loads(gate_path.read_text(encoding="utf-8"))
+planned = set(zlib.decompress(base64.b64decode(gate["node_sets"]["planned_z"])).decode("utf-8").split("\n")) - {""}
+executed = {x.split("\t")[0] for x in zlib.decompress(base64.b64decode(gate["node_sets"]["executed_z"])).decode("utf-8").split("\n") if x}
+cur_short = {i[len(TESTS_REL) + 1:] if i.startswith(TESTS_REL + "/") else i: i for i in ALL}
+cur_keys = set(cur_short)
+plan_keys = {(i[len(TESTS_REL) + 1:] if i.startswith(TESTS_REL + "/") else i) for i in planned}
+# 게이트 nodeid 는 tests/... 또는 파일명 형태일 수 있어 둘 다 정규화
+def norm_gate(i):
+    for pre in (TESTS_REL + "/", "tests/"):
+        if i.startswith(pre):
+            i = i[len(pre):]
+            break
+    return norm_cwd(i)
+plan_keys = {norm_gate(i) for i in planned}
+exec_keys = {norm_gate(i) for i in executed}
+cur_keys = {norm_gate(i) for i in ALL}
+gone = sorted(plan_keys - cur_keys)
+new_nodes = sorted(cur_keys - plan_keys)
+id_by_key = {norm_gate(i): i for i in ALL}
+gate_layer_planned = collections.Counter()
+for L in LAYERS:
+    for n in layer_ids[L]:
+        if norm_gate(n) in plan_keys:
+            gate_layer_planned[L] += 1
+stage_rows = []
+for s in gate["stages"]:
+    e = s.get("execution", {})
+    stage_rows.append((s["stage"], s["name"], s["status"], s.get("files"), e.get("planned_count"), e.get("executed_count"),
+                       e.get("phases"), e.get("worker_counts")))
+
+# ---------------------------------------------------------------- 4) 중복 후보
+def norm_func(fn):
+    fn = ast.parse(ast.unparse(fn)).body[0]  # 복사
+    if fn.body and isinstance(fn.body[0], ast.Expr) and isinstance(getattr(fn.body[0], "value", None), ast.Constant) \
+            and isinstance(fn.body[0].value.value, str):
+        fn.body = fn.body[1:] or [ast.Pass()]
+    fn.name = "f"
+    fn.decorator_list = []
+    return fn
+
+
+def targets_and_asserts(fn, file_imports):
+    asserts = set()
+    tg = {m for m in file_imports if m not in STDLIB and m not in {"pytest", "conftest", "_pytest"}}
+    for n in ast.walk(fn):
+        if isinstance(n, ast.Assert):
+            for c in ast.walk(n):
+                if isinstance(c, ast.Constant) and isinstance(c.value, str) and len(c.value) >= 4:
+                    asserts.add(c.value)
+        if isinstance(n, ast.Constant) and isinstance(n.value, str) and re.search(r"\.(py|sh|json|ps1|bat)$", n.value):
+            tg.add(n.value)
+    return frozenset(tg), frozenset(asserts)
+
+
+hashA = collections.defaultdict(list)
+hashA2 = collections.defaultdict(list)
+
+
+class _ConstNorm(ast.NodeTransformer):
+    def visit_Constant(self, node):
+        return ast.copy_location(ast.Constant(value="<c>" if isinstance(node.value, (str, int, float)) else node.value), node)
+
+keyB = collections.defaultdict(list)
+n_funcs = 0
+for f, a in info.items():
+    if "error" in a:
+        continue
+    cnt = collections.Counter(split_id(n)[1] for n in by_file.get(f, []))
+    for cls, fn in a["funcs"]:
+        n_funcs += 1
+        size = sum(1 for _ in ast.walk(fn))
+        if size < 40:
+            continue
+        nf = norm_func(fn)
+        h = hashlib.md5(ast.dump(nf).encode()).hexdigest()[:12]
+        rec = (f, (cls + "::" if cls else "") + fn.name, cnt.get(fn.name, 0), size)
+        hashA[h].append(rec)
+        h2 = hashlib.md5(ast.dump(_ConstNorm().visit(norm_func(fn))).encode()).hexdigest()[:12]
+        hashA2[h2].append(rec)
+        tg, asr = targets_and_asserts(fn, a["imports"])
+        if tg and len(asr) >= 2:
+            keyB[(tg, asr)].append(rec)
+groupsA = [v for v in hashA.values() if len(v) >= 2]
+inA = {(r[0], r[1]) for g in groupsA for r in g}
+groupsB = []
+for k, v in keyB.items():
+    v2 = [r for r in v if (r[0], r[1]) not in inA]
+    if len(v2) >= 2 and len({r[0] for r in v2}) >= 2:
+        groupsB.append((k, v2))
+groupsA2 = [v for v in hashA2.values() if len(v) >= 2 and len({(r[0], r[1]) for r in v} - inA) >= 2]
+groupsA2 = [g for g in groupsA2 if len({r[0] for r in g}) >= 1]
+groupsA2.sort(key=lambda g: (-len(g), -sum(r[3] for r in g)))
+groupsA.sort(key=lambda g: (-len(g), -sum(r[3] for r in g)))
+groupsB.sort(key=lambda g: (-len(g[1]),))
+
+# ---------------------------------------------------------------- 5) 필수 누락 후보
+iv_src = (ROOT / ".claude/scripts/lib/independent_verifier.py").read_text(encoding="utf-8")
+iv_tree = ast.parse(iv_src)
+patterns = {}
+for node in iv_tree.body:
+    if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name) and node.targets[0].id in ("_FULL_ALWAYS", "_CONTRACT", "_DEPS_FULL"):
+        call = node.value
+        if isinstance(call, ast.Call) and call.args and isinstance(call.args[0], ast.Constant):
+            fl = re.I if len(call.args) > 1 and "I" in ast.dump(call.args[1]) else 0
+            patterns[node.targets[0].id] = re.compile(call.args[0].value, fl)
+rc_, tracked_out, _ = run(["git", "ls-files"], ROOT)
+tracked = [l for l in tracked_out.splitlines() if l]
+test_texts = {}
+for f in by_file:
+    test_texts[f] = (ROOT / f).read_text(encoding="utf-8", errors="replace")
+all_test_text = "\n".join(test_texts.values())
+trigger = {}
+for nm, rx in patterns.items():
+    hits = [p for p in tracked if rx.search(p.replace("\\", "/")) and "/tests/" not in "/" + p.replace("\\", "/")]  # 시험 파일 자체(이름에 schema·migrat 포함)는 제외
+    rows = []
+    for p in hits:
+        base = Path(p).name
+        stem = Path(p).stem
+        refs = sum(1 for t in test_texts.values() if base in t)
+        refs_stem = sum(1 for t in test_texts.values() if stem in t) if len(stem) >= 6 else refs
+        rows.append((p, refs, refs_stem))
+    trigger[nm] = rows
+# 수집 0 인 추적 시험 파일
+tracked_tests = [p for p in tracked if re.search(r"(^|/)tests/test_[^/]*\.py$|(^|/)test_[^/]*\.py$", p)]
+no_collect = [p for p in tracked_tests if p not in by_file]
+# 계획에는 있었는데 파일째 없는 것
+gone_files = sorted({k.split("::")[0] for k in gone})
+
+conf_src = (ROOT / TESTS_REL / "conftest.py").read_text(encoding="utf-8", errors="replace")
+ci = re.search(r"collect_ignore\s*=\s*\[(.*?)\]", conf_src, re.S)
+collect_ignored = sorted(re.findall(r"[\"']([^\"']+)[\"']", ci.group(1))) if ci else []
+scope_planned = sorted(set(gate.get("why", {}).keys()) | set(gate.get("targeted_first", {}).get("scope_tests", [])))
+planned_uncollected = sorted(p for p in scope_planned if p not in by_file and (TESTS_REL + "/" + Path(p).name) not in by_file)
+
+# ---------------------------------------------------------------- 6) 출력
+def short(s, n=70):
+    return s if len(s) <= n else s[:n - 1] + "…"
+
+
+json_out = {
+    "meta": {
+        "generated": time.strftime("%Y-%m-%d"), "total_nodeids": len(ALL), "files": len(by_file),
+        "scripts_cwd_collected": len(ids_scripts_norm), "root_collected": len(ids_root), "sets_equal": same_sets,
+        "rule": "파일 단위 AST 판정 · 가장 높은 계층이 primary · 보조는 file_secondary",
+    },
+    "layers": {L: sorted(layer_ids[L]) for L in LAYERS},
+    "file_primary": file_layer,
+    "file_secondary": {f: a["all_layers"] for f, a in info.items() if "error" not in a and len(a["all_layers"]) > 1},
+    "file_env": {f: a["env"] for f, a in info.items() if "error" not in a and a["env"]},
+    "timing_marked_nodeids": sorted(timing_ids),
+    "collect_ignored": collect_ignored, "planned_but_uncollected_files": planned_uncollected, "gate_gone_nodeids": gone, "gate_new_nodeids": new_nodes, "timing_marker_nodeids_pytest_m": timing_pm_ids,
+}
+(OUT / "R375_test_layers_nodeids_20261220.json").write_text(json.dumps(json_out, ensure_ascii=False, indent=1), encoding="utf-8")
+
+L = []
+w = L.append
+w("# R375 시험 7계층 x nodeid 통합 매핑 (963c66a1 · 8ff3930c · 3c2cf9b1)\n")
+w("> 2026-12-20 · 읽기 전용 분석 (시험 미실행: `pytest --collect-only` · AST · `git ls-files` · `regression-gate.json` 읽기). 사용자 경로는 `<사용자폴더>`, 저장소 루트는 `<저장소>`.")
+w("> 생성: `.ai-collab/evidence/R375/R375_test_layers_20261220.py.txt` (재현: 저장소 루트에서 `python -X utf8 <스크립트>.py.txt`) · 전체 nodeid: `R375_test_layers_nodeids_20261220.json`\n")
+w("## 1. 수집 결과 [확인]\n")
+w("| 수집 위치 | 명령 | nodeid 수 | 비고 |\n|---|---|---|---|")
+w("| `<저장소>/.claude/scripts` | `pytest --collect-only -q -o addopts=` | %d | %.1f초 · rc=%d |" % (len(ids_scripts_norm), sec_s, rc_s))
+w("| `<저장소>` (루트 pytest.ini) | 같은 명령 | %d | %.1f초 · rc=%d |" % (len(ids_root), sec_r, rc_r))
+w("| `<저장소>` 루트 · 기본 addopts(--strict-markers) | `pytest --collect-only -q` | %s | **수집 오류 %d 파일** (%s) |" % (
+    "; ".join(root_default_tail) or "-", len(root_default_err), short(" / ".join(root_default_err_msg), 90)))
+w("")
+w("- 두 위치 nodeid 집합 일치: **%s** (경로 접두어만 `tests/` ↔ `.claude/scripts/tests/` 로 다름 · 정규화 후 비교)." % ("예" if same_sets else "아니오"))
+w("- 통합 nodeid: **%d개 · 시험 파일 %d개** (`plugins/*/tests` 수집 0 · 루트 testpaths 에 포함되나 시험 없음 [확인])." % (len(ALL), len(by_file)))
+w("- 시험 함수(정의) 수 %d · nodeid 는 parametrize 확장 포함." % n_funcs)
+w("- 게이트(`.claude/scripts/pytest.ini` 기준 · 마커 `timing` 등록)는 scripts 디렉터리에서 실행. 루트 `pytest.ini` 는 `timing` 마커 미등록 + `--strict-markers` 라 **루트에서 기본 옵션으로 수집하면 오류** (아래 §6 필수 누락 후보 1).\n")
+
+w("## 2. 계층 분류 규칙 (파일 단위 · AST 문자열·호출 근거 · 자동)\n")
+w("| 계층 | 판정 근거 (하나라도 해당) |\n|---|---|")
+w("| L1 순수 단위 | 아래 L2~L7 근거가 전혀 없음 |")
+w("| L2 파일/DB 격리 | 인자 `tmp_path`·`tmp_path_factory`·`tmpdir` · `tempfile`/`sqlite3` import · `mkdtemp`/`TemporaryDirectory` 사용 |")
+w("| L3 자식 프로세스 | `subprocess` import · `Popen`/`check_output`/`check_call` · `sys.executable` |")
+w("| L4 중첩 pytest | `pytest.main`·`pytester`·`runpytest` · 또는 L3 근거 + 문자열 `pytest`(`-m pytest` 인자) |")
+w("| L5 git 저장소 조작 | 문자열 `git` + (`init` 또는 `worktree`) · `git init`/`worktree add` 문자열 |")
+w("| L6 계약/정책 정적 검사 | 파일명에 contract·policy·schema·settings·hook·wired·refs·rules·registered·consistency · 문자열 `settings.json`/`plugin.json`/`.claude/rules`/`.claude/hooks` |")
+w("| L7 실측/타이밍 | `pytest.mark.timing` · `perf_counter` · 0.5초 이상 `time.sleep` 상수 · 파일명 perf/bench/timing |")
+w("")
+w("- 한 파일이 여러 근거에 걸리면 **가장 높은 번호가 primary**, 나머지는 보조(JSON `file_secondary`). 시험 함수 단위가 아니라 **파일 단위** 판정.")
+w("- 한계: 문자열·이름 기반 정적 판정이므로 L6(파일명 키워드)·L3(subprocess 만 import 하고 실제론 mock) 는 과대 분류 가능 [추정]. 함수 단위 판정은 하지 않음.\n")
+
+w("## 3. 계층별 대조표 [확인]\n")
+w("| 계층 | 파일 수 | nodeid 수 | 비율 | 그중 게이트 계획(4064)에 있던 수 | 환경 요구 (파일 수) | 보조 계층이 붙은 파일 |\n|---|---|---|---|---|---|---|")
+for Lk in LAYERS:
+    fl = layer_files[Lk]
+    envc = collections.Counter(e for f in fl for e in info[f].get("env", []))
+    envs = ", ".join("%s %d" % (k, v) for k, v in envc.most_common()) or "-"
+    sec = sum(1 for f in fl if len(info[f].get("all_layers", [])) > 1)
+    w("| %s %s | %d | %d | %.1f%% | %d | %s | %d |" % (Lk, LAYER_NAME[Lk], len(fl), len(layer_ids[Lk]),
+                                                  100.0 * len(layer_ids[Lk]) / len(ALL), gate_layer_planned[Lk], envs, sec))
+w("| **합계** | %d | %d | 100%% | %d | | |" % (len(by_file), len(ALL), sum(gate_layer_planned.values())))
+w("")
+w("### 계층별 대표 목적 (nodeid 수 상위 3개 파일 · 파일 docstring 첫 줄)\n")
+for Lk in LAYERS:
+    fl = sorted(layer_files[Lk], key=lambda f: -len(by_file[f]))[:3]
+    w("**%s %s**" % (Lk, LAYER_NAME[Lk]))
+    if not fl:
+        w("- (해당 파일 없음)")
+    for f in fl:
+        w("- `%s` (%d) - %s" % (Path(f).name, len(by_file[f]), info[f].get("doc", "")))
+    w("")
+
+w("## 4. 게이트 실행 횟수 대조 (`.claude/state/regression-gate.json` · 읽기 전용) [확인]\n")
+w("- 기록 시각(tested_at) %s · risk_tier=%s · 상태=%s · 요약: %s" % (gate["tested_at"], gate["risk_tier"], gate["status"], short(gate["summary"], 200)))
+w("- node_sets: planned=%d executed=%d reused=%d runs=%s duplicate_ids=%s missing=%s" % (
+    gate["node_sets"]["planned"], gate["node_sets"]["executed"], gate["node_sets"]["reused"], gate["node_sets"]["runs"],
+    len(gate["node_sets"]["duplicate_ids"]), gate["node_sets"]["missing"]))
+w("")
+w("| 게이트 단계 | 이름 | 상태 | 파일 | 계획 | 실행 | 단계(phase) | 워커 |\n|---|---|---|---|---|---|---|---|")
+for r in stage_rows:
+    w("| %s | %s | %s | %s | %s | %s | %s | %s |" % tuple("-" if x is None else x for x in r))
+w("")
+w("- 해석 [확인+추정]: Core(1952)+Extension(166)+Integration(1946)=4064=Full 이고 각 nodeid 는 `duplicate_ids=0` · `reused=0` → **전체 회귀에서 nodeid 당 실행 1회**. Impact(3687)는 Full 의 부분집합 뷰(별도 재실행 아님 · targeted 단계가 먼저 돌고 rest 가 나머지)로 보이나 단계별 nodeid 목록은 기록에 sha 만 있어 직접 교집합은 검증 못 함 [추정].")
+w("- 시간 민감(`timing`) 격리: 게이트 요약 '40 passed(직렬 격리)' vs 이번 수집에서 함수 단위 timing 마커 nodeid **%d개** %s." % (len(timing_pm_ids), "(일치)" if len(timing_pm_ids) == 40 else "(불일치 2 - 게이트 기록 이후 시험 파일 변경 때문으로 추정 [추정] · AST 함수 단위 판정은 %d 로 `-m timing` 과 %s)" % (len(timing_ids), "같음" if len(timing_ids) == len(timing_pm_ids) else "다름")))
+w("- 게이트 계획 대비 현재 수집: 계획 %d · 현재 %d · **계획에만 있음(사라짐) %d** · **현재에만 있음(신규) %d** (신규는 게이트 기록 이후 추가된 시험 파일: %s)." % (
+    len(plan_keys), len(cur_keys), len(gone), len(new_nodes), ", ".join(sorted({Path(k.split('::')[0]).name for k in new_nodes})[:8]) or "-"))
+w("- 게이트 실행(executed) 에 없는 계획(planned) nodeid: %d [확인]." % len(plan_keys - exec_keys))
+w("")
+
+w("## 5. 물리 중복 후보 (동일 검증 중복 제거 판정용 · 후보까지만) \n")
+w("판정 규칙: 시험 함수 본문 AST (docstring·함수명·데코레이터 제거 · AST 노드 40개 미만 제외) 정규화 해시 동일 = **A형(본문 동일)**. "
+  "A형이 아니면서 같은 외부 대상(비표준 import 모듈 + `.py/.sh/.json` 문자열)과 같은 단언 문자열 집합(2개 이상)을 공유하는 함수 = **B형(대상·단언 동일)**.")
+nA_funcs = sum(len(g) for g in groupsA)
+nA_ids = sum(r[2] for g in groupsA for r in g)
+w("- A형 그룹 **%d개** (관여 함수 %d · nodeid %d) · A2형(상수 정규화) 그룹 **%d개** (관여 함수 %d · nodeid %d) · B형 그룹 **%d개** (관여 함수 %d)." % (
+    len(groupsA), nA_funcs, nA_ids, len(groupsA2), sum(len(g) for g in groupsA2), sum(r[2] for g in groupsA2 for r in g),
+    len(groupsB), sum(len(g[1]) for g in groupsB)))
+w("- **삭제 권고 아님.** 같은 본문이라도 입력(parametrize·픽스처 외부)·환경(tmp 격리 vs 실경로)·검출력(역검증 시 실패하는 위반 종류)이 다를 수 있어, 제거 전 반드시 **검출력 비교(결함 주입 후 양쪽 모두 fail 하는지)** 필요. 파일 간 동일이면 복사 시험(R375 일별 파일 복제)일 가능성이 높음 [추정].\n")
+w("### 상위 5 (A형 · 그룹 크기순)\n")
+w("| # | 구성원 수 | nodeid 합 | 구성원(파일::함수) |\n|---|---|---|---|")
+for i, g in enumerate(groupsA[:5], 1):
+    mem = "<br>".join("`%s::%s`" % (Path(r[0]).name, r[1]) for r in g[:4]) + (" 외 %d" % (len(g) - 4) if len(g) > 4 else "")
+    w("| %d | %d | %d | %s |" % (i, len(g), sum(r[2] for r in g), mem))
+w("")
+w("### 상위 5 (A2형 · 문자열·숫자 상수만 다르고 구조 동일 - A형 제외)\n")
+w("| # | 구성원 수 | nodeid 합 | 구성원(파일::함수) |\n|---|---|---|---|")
+for i, g in enumerate(groupsA2[:5], 1):
+    mem = "<br>".join("`%s::%s`" % (Path(r[0]).name, r[1]) for r in g[:4]) + (" 외 %d" % (len(g) - 4) if len(g) > 4 else "")
+    w("| %d | %d | %d | %s |" % (i, len(g), sum(r[2] for r in g), mem))
+w("")
+w("### 상위 5 (B형)\n")
+w("| # | 구성원 수 | 공통 대상 | 구성원 |\n|---|---|---|---|")
+for i, (k, v) in enumerate(groupsB[:5], 1):
+    mem = "<br>".join("`%s::%s`" % (Path(r[0]).name, r[1]) for r in v[:3]) + (" 외 %d" % (len(v) - 3) if len(v) > 3 else "")
+    w("| %d | %d | %s | %s |" % (i, len(v), short(", ".join(sorted(k[0]))[:80], 60), mem))
+w("")
+# 파일 단위 겹침 (A형이 파일 전체 복제인지)
+fa = collections.Counter()
+for g in groupsA:
+    fs = tuple(sorted({r[0] for r in g}))
+    if len(fs) >= 2:
+        fa[fs] += 1
+w("- 파일 간 A형 중복이 가장 많은 파일 조합 (함수 그룹 수): " + (" · ".join("%s = %d" % (" ↔ ".join(Path(x).name for x in k[:3]), v) for k, v in fa.most_common(3)) or "없음"))
+w("")
+
+w("## 6. 필수 누락 후보 (계획에 있으나 수집되지 않음 · 후보까지만)\n")
+w("게이트 영향 선택 정본(`.claude/scripts/lib/independent_verifier.py`) 의 `_FULL_ALWAYS`·`_CONTRACT`·`_DEPS_FULL` 은 **변경 파일 경로 정규식**이며 시험 목록이 아니다 [확인: 330·333·~336행]. "
+  "그러므로 «계획에 있으나 수집 안 됨» 을 (1) 정규식 대상 추적 파일에 대응하는 시험 참조 유무 (2) 게이트 계획 nodeid 의 현재 수집 여부 (3) 추적 시험 파일의 수집 여부 로 점검했다.\n")
+w("**후보 1 - 루트 `pytest.ini` 에 `timing` 마커 미등록 (_FULL_ALWAYS 대상 `pytest.ini`)** [확인]: 루트에서 기본 addopts 수집 시 %d 개 파일이 `'timing' not found in markers` 류 오류 (예: %s). 게이트는 scripts 쪽 ini 사용이라 게이트 자체엔 영향 없으나, 루트에서 전체 시험을 돌리는 경로는 수집 단계에서 중단됨." % (
+    len(root_default_err), ", ".join(Path(x).name for x in root_default_err[:3])))
+w("")
+w("**후보 2 - 게이트 계획 nodeid 중 현재 수집 안 되는 것**: %d개 [확인]%s" % (len(gone), (" (파일: %s)" % ", ".join(gone_files[:5])) if gone else " → 사라진 시험 없음 (reuse_shadow.gone_nodes=0 과 일치)"))
+w("")
+w("**후보 3 - 추적 시험 파일인데 수집 nodeid 0**: %d개 %s [확인]" % (len(no_collect), ("(" + ", ".join(no_collect[:6]) + ")") if no_collect else ""))
+w("")
+w("**후보 3b - `conftest.py` 의 `collect_ignore` 로 의도적으로 수집 제외된 파일** [확인]: %s. 위 후보 3 의 파일과 같은 집합이면 «누락» 이 아니라 의도적 제외 (제외 사유·대체 시험은 conftest 주석 확인 필요)." % ", ".join("`%s`" % x for x in collect_ignored))
+w("")
+w("**후보 3c - 게이트 영향 선택(`why`·`scope_tests`) 이 계획에 넣었으나 수집되지 않는 시험 파일**: %d개 %s [확인] - 게이트 계획 nodeid 4064 에는 없으므로 «선택됐는데 0 건 실행» 이면 허위 커버리지 신호가 될 수 있어 우선 확인 대상." % (len(planned_uncollected), ", ".join("`%s`" % Path(x).name for x in planned_uncollected[:6])))
+w("")
+w("**후보 4 - 정규식 대상 추적 파일 중 이름을 참조하는 시험 파일이 0 인 것** (계약·항상-전체 트리거인데 시험이 이름으로 가리키지 않음 · 추정용 신호):")
+for nm, rows in trigger.items():
+    zero = [r for r in rows if r[1] == 0 and r[2] == 0]
+    w("- `%s`: 추적 파일 %d · 시험 참조 0 = **%d개**%s" % (
+        nm, len(rows), len(zero), (" - 예: " + ", ".join("`%s`" % short(r[0], 48) for r in zero[:6])) if zero else ""))
+w("  - 참조 0 이어도 다른 이름(스크립트 경로 조립·glob)으로 검증될 수 있어 «누락» 이 아니라 **후보** [추정]. 판정에는 호출 경로 추적 또는 결함 주입 필요.")
+w("")
+
+w("## 7. 중복 제거 판정 요약 (3c2cf9b1 · 8ff3930c)\n")
+w("| 구분 | 건수 | 판정 상태 |\n|---|---|---|")
+w("| nodeid 당 게이트 실행 | 1회 (duplicate_ids 0 · reused 0) | 게이트 단계 간 동일 nodeid 재실행 없음 [확인] |")
+w("| 물리 중복 후보 A형 (본문 동일) | %d 그룹 | 후보 - 검출력 비교 전 제거 금지 |" % len(groupsA))
+w("| 물리 중복 후보 A2형 (상수만 다른 동일 구조) | %d 그룹 | 후보 - 입력만 다른 변형 시험일 수 있음 (검출력은 입력별로 다름) |" % len(groupsA2))
+w("| 물리 중복 후보 B형 (대상·단언 동일) | %d 그룹 | 후보 - 노이즈 가능성 높음 |" % len(groupsB))
+w("| 필수 누락 후보 | 위 §6 (후보 1: 루트 ini timing 마커 · 후보 2: %d · 후보 3: %d · 후보 3c: %d) | 후보 |" % (len(gone), len(no_collect), len(planned_uncollected)))
+w("")
+w("## 8. 한계 [확인/추정]\n")
+w("- 시험을 실행하지 않았다 (다른 게이트 실행 중). 통과 여부·소요시간·계층별 실행 시간은 이 문서에 없다.")
+w("- 계층은 **파일 단위 정적 추정**. 한 파일에 순수 단위와 subprocess 시험이 섞이면 상위 계층으로 올라가 L1 수가 과소 [추정].")
+w("- 게이트 기록(%s)은 과거 트리 기준(planned 4064) 이고 현재 수집(%d)은 그 뒤 추가분 포함. 단계별 nodeid 목록은 기록에 sha·개수만 있어 단계 간 교집합은 직접 계산 못 함." % (gate["tested_at"], len(ALL)))
+w("- 중복 판정은 AST 구조 동일성 기준: 이름만 바꾼 변수는 같은 것으로 보지 않고(변수명 유지), 상수만 다른 복사본도 다른 것으로 본다 → **과소 검출** 가능. B형은 반대로 과대 검출 가능.")
+w("- `plugins/*/tests` 는 수집 0 이라 대상에서 사실상 제외.")
+(OUT / "R375_test_layers_20261220.md").write_text("\n".join(L) + "\n", encoding="utf-8")
+print("done", len(ALL), len(by_file), {Lk: len(layer_ids[Lk]) for Lk in LAYERS}, len(groupsA), len(groupsB), len(gone), len(no_collect), len(timing_ids))

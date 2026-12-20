@@ -73,48 +73,85 @@ def _tail_lines(path: str, n: int) -> list:
     return lines[-n:]
 
 
-def _scan(log_dir: str):
+def _parse_lines(name: str, lines: list):
+    """파일 한 개의 끝 500줄 → (오류·경고 기록, 해소 표시) · 시각 창(24h) 필터 전 단계 (R375 훅 I/O R3 · 캐시 대상)."""
+    resolved = []                      # (줄 순서, 해소 문구)
+    recs = []                          # (줄 순서, 시각 epoch, key, kind, sample, ref, head)
+    for idx, ln in enumerate(lines):
+        rm = RESOLVED_RE.search(ln)
+        if rm:
+            phrase = rm.group(1).strip()
+            # R354 5차 검토 P2: 짧거나 오류 단어뿐인 문구(«[RESOLVED] ERROR»)는 다른 미해소 오류까지 숨긴다 → 무시
+            if len(phrase) >= 8 and not ERR_RE.fullmatch(phrase):
+                resolved.append((idx, phrase))
+            continue
+        if DEBUG_RE.match(ln):
+            continue
+        e, w = ERR_RE.search(ln), WARN_RE.search(ln)
+        if not (e or w):
+            continue
+        m = TS_RE.search(ln)
+        if not m:
+            continue
+        ts = time.mktime(tuple(map(int, m.groups())) + (0, 0, -1))
+        # R354 8차 검토 P2: _sig 가 숫자를 지워 숫자만 다른 ref 오류가 한 key 로 합쳐졌다 → ref 를 key 에 넣어 따로 센다
+        em = REF_RE.search(ln)
+        eref = em.group(1) if em else ""
+        # R354 10차: 머리는 200자 잘린 표본이 아니라 원래 줄에서 · ref 오류는 머리까지 키에 (지문은 앞 120자·숫자 지움)
+        hm = ERR_HEAD_RE.search(ln)
+        ehead = hm.group(1).strip().casefold() if hm else ""
+        key = name + " | " + _sig(ln) + (f" | ref={eref} | head={ehead}" if eref else "")
+        recs.append((idx, ts, key, "ERROR" if e else "WARN", ln.strip()[:200], eref, ehead))
+    return recs, resolved
+
+
+def _load_cache(cache_p):
+    if not cache_p:
+        return {}
+    try:
+        with open(cache_p, encoding="utf-8") as f:
+            c = json.load(f)
+        return c if isinstance(c, dict) and c.get("v") == 1 and isinstance(c.get("files"), dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _scan(log_dir: str, cache_p: str = ""):
+    """R375 훅 I/O R3 (12-20 조사: 매 프롬프트 64~75ms · 합계 373초): 파일별 파싱 결과를 (mtime_ns, size) 키로
+    cache_p 에 둔다 — 바뀐 로그만 다시 읽는다. 24h 창은 매번 현재 시각으로 다시 거르므로(캐시는 창 필터 전 단계)
+    로그가 그대로여도 시간이 지나면 오래된 오류는 빠진다. 해소(RESOLVED) 판정은 종전과 같은 순서·규칙."""
     cutoff = time.time() - 86400
     found: dict[str, dict] = {}
+    cache = _load_cache(cache_p)
+    old_files = cache.get("files") or {}
+    new_files = {}
+    changed = False
     for lp in glob.glob(os.path.join(log_dir, "*.log")):
         name = os.path.basename(lp)
         if name in SKIP:
             continue
         try:
-            if os.path.getmtime(lp) < cutoff:
+            st = os.stat(lp)
+            if st.st_mtime < cutoff:
                 continue
-            lines = _tail_lines(lp, 500)
-        except OSError:
+            sig = [st.st_mtime_ns, st.st_size]
+            ent = old_files.get(name)
+            if ent and ent.get("sig") == sig:
+                recs = [tuple(r) for r in ent["recs"]]
+                resolved = [tuple(r) for r in ent["resolved"]]
+            else:
+                recs, resolved = _parse_lines(name, _tail_lines(lp, 500))
+                changed = True
+            new_files[name] = {"sig": sig, "recs": recs, "resolved": resolved}
+        except (OSError, KeyError, TypeError, ValueError):
             continue
-        resolved = []                      # (줄 순서, 해소 문구)
         last_at: dict = {}                 # 오류 key → 이 파일에서 마지막으로 나온 줄 순서
-        for idx, ln in enumerate(lines):
-            rm = RESOLVED_RE.search(ln)
-            if rm:
-                phrase = rm.group(1).strip()
-                # R354 5차 검토 P2: 짧거나 오류 단어뿐인 문구(«[RESOLVED] ERROR»)는 다른 미해소 오류까지 숨긴다 → 무시
-                if len(phrase) >= 8 and not ERR_RE.fullmatch(phrase):
-                    resolved.append((idx, phrase))
+        for idx, ts, key, kind, sample, eref, ehead in recs:
+            if ts < cutoff:
                 continue
-            if DEBUG_RE.match(ln):
-                continue
-            e, w = ERR_RE.search(ln), WARN_RE.search(ln)
-            if not (e or w):
-                continue
-            m = TS_RE.search(ln)
-            if not m or time.mktime(tuple(map(int, m.groups())) + (0, 0, -1)) < cutoff:
-                continue
-            # R354 8차 검토 P2: _sig 가 숫자를 지워 숫자만 다른 ref 오류가 한 key 로 합쳐졌다 → ref 를 key 에 넣어 따로 센다
-            em = REF_RE.search(ln)
-            eref = em.group(1) if em else ""
-            # R354 10차: 머리는 200자 잘린 표본이 아니라 원래 줄에서 · ref 오류는 머리까지 키에 (지문은 앞 120자·숫자 지움)
-            hm = ERR_HEAD_RE.search(ln)
-            ehead = hm.group(1).strip().casefold() if hm else ""
-            key = name + " | " + _sig(ln) + (f" | ref={eref} | head={ehead}" if eref else "")
-            d = found.setdefault(key, {"kind": "ERROR" if e else "WARN", "n": 0, "file": name, "sample": "", "ref": eref,
-                                       "head": ehead})
+            d = found.setdefault(key, {"kind": kind, "n": 0, "file": name, "sample": "", "ref": eref, "head": ehead})
             d["n"] += 1
-            d["sample"] = ln.strip()[:200]
+            d["sample"] = sample
             last_at[key] = idx
         drop = set()
         for r_idx, phrase in resolved:
@@ -132,6 +169,15 @@ def _scan(log_dir: str):
                 drop.update(hits)
         for key in drop:
             found.pop(key, None)
+    if cache_p and (changed or set(new_files) != set(old_files)):
+        try:
+            os.makedirs(os.path.dirname(cache_p), exist_ok=True)
+            tmp = cache_p + f".{os.getpid()}.tmp"
+            with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+                json.dump({"v": 1, "files": new_files}, f, ensure_ascii=False)
+            os.replace(tmp, cache_p)
+        except OSError:
+            pass                           # 캐시 저장 실패 = 다음 프롬프트에 다시 읽을 뿐
     return found
 
 
@@ -141,7 +187,7 @@ def run(ctx):
     log_dir = project_path(ctx, ".claude", "logs")
     if not os.path.isdir(log_dir):
         return None
-    found = _scan(log_dir)
+    found = _scan(log_dir, project_path(ctx, ".claude", "state", "log-errors-scan-cache.json"))
     if not found:
         return None
     seen_p = project_path(ctx, ".claude", "state", "log-errors-seen.json")

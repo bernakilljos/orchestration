@@ -24,7 +24,7 @@ N = {"foo_mod", "foo-mod"}
 
 @pytest.fixture(autouse=True)
 def _clean(monkeypatch):
-    monkeypatch.delenv("ORCA_IMPACT_INDEX", raising=False)
+    monkeypatch.delenv("ORCH_IMPACT_INDEX", raising=False)
     iv._REF_FEATS.clear()
     iv._REF_STATS.clear()
     iv._COLLECT_CACHE.clear()
@@ -45,11 +45,11 @@ def _w(root, rel, txt):
 
 
 def _legacy(cwd, changed):
-    os.environ["ORCA_IMPACT_INDEX"] = "0"
+    os.environ["ORCH_IMPACT_INDEX"] = "0"
     try:
         return iv.impact_selection(cwd, changed)
     finally:
-        del os.environ["ORCA_IMPACT_INDEX"]
+        del os.environ["ORCH_IMPACT_INDEX"]
 
 
 def _both(cwd, changed):
@@ -316,7 +316,7 @@ def test_broken_index_is_detected_and_shadow_returns_legacy(tmp_path, monkeypatc
     assert broken != good and set(good["tests"]) - set(broken["tests"])        # 대조 시험이 실제로 누락을 본다
     with pytest.raises(AssertionError):
         _both(r, ["lib/core_util.py"])
-    monkeypatch.setenv("ORCA_IMPACT_INDEX", "shadow")
+    monkeypatch.setenv("ORCH_IMPACT_INDEX", "shadow")
     out = iv.impact_selection(r, ["lib/core_util.py"])
     mis = out.pop("index_mismatch")
     assert out == good and mis["tests_only_legacy"] and not mis["tests_only_index"]
@@ -327,9 +327,9 @@ def test_shadow_same_and_legacy_switch_and_exception_fallback(tmp_path, monkeypa
     r = _repo(tmp_path)
     good = _legacy(r, ["lib/core_util.py"])
     assert iv._REF_STATS.get("miss", 0) == 0                                    # 기존 경로는 색인을 건드리지 않는다
-    monkeypatch.setenv("ORCA_IMPACT_INDEX", "shadow")
+    monkeypatch.setenv("ORCH_IMPACT_INDEX", "shadow")
     assert iv.impact_selection(r, ["lib/core_util.py"]) == good and iv._REF_STATS["shadow_same"] == 1
-    monkeypatch.delenv("ORCA_IMPACT_INDEX")
+    monkeypatch.delenv("ORCH_IMPACT_INDEX")
 
     def boom(*a, **k):
         raise RuntimeError("색인 고장 (시험)")

@@ -209,6 +209,11 @@ def test_full_gate_keeps_actual_targeted_and_rest_phase_evidence(tmp_path, monke
     assert len(set(stages["Full"]["execution"]["run_ids"])) == 2
     assert stages["Full"]["execution"]["returncodes"] == [0, 0]
     assert stages["Full"]["execution"]["subprocess_wall_sec"] > 0
+    # 12-20 R375 963c66a1: 계층 시간은 그 계층이 든 실행 전체 합 → 합산 불가 표시 (계층끼리 더하면 중복)
+    for st in stages.values():
+        ex = st.get("execution") or {}
+        if "subprocess_wall_sec" in ex:
+            assert ex["time_scope"] == "runs_containing_stage" and ex["time_additive"] is False
     assert stages["Full"]["execution"]["reservation_wait_sec"] >= 0
     assert stages["Full"]["execution"]["collection_sec"] >= 0
     assert stages["Full"]["execution"]["test_execution_sec"] >= 0
