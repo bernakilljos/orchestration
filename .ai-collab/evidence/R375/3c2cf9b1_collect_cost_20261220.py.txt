@@ -1,0 +1,13 @@
+# 수집 비용: 전체 수집 vs 전체 수집+-k 필터 vs 단일 파일 직접 경로 · 각 3회 · --collect-only(시험 실행 없음)
+import subprocess, sys, time, statistics, json, re
+T=".claude/scripts/tests"; F=T+"/test_4b430013_incremental_read_20261220.py"
+cases={"full_collect":[T],"full_collect_k_filter":[T,"-k","incremental_read"],"direct_file":[F]}
+for k,a in cases.items():
+    ts=[];n=None
+    for _ in range(3):
+        t=time.perf_counter()
+        r=subprocess.run([sys.executable,"-X","utf8","-m","pytest","--collect-only","-q","-p","no:cacheprovider",*a],capture_output=True,text=True,encoding="utf-8",errors="replace")
+        ts.append(time.perf_counter()-t)
+        m=re.search(r"(\d+)(?:/\d+)? tests? (?:collected|selected)",r.stdout) or re.search(r"(\d+) tests? collected",r.stdout)
+        n=m.group(0) if m else r.stdout.strip().splitlines()[-1][:120]
+    print(json.dumps({k:dict(n=3,median=round(statistics.median(ts),2),min=round(min(ts),2),max=round(max(ts),2),result=n)},ensure_ascii=False),flush=True)
