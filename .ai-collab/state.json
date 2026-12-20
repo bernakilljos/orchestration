@@ -294,7 +294,8 @@
       "answered": {
         ".ai-collab/reviews/R375.md": "1d133627cd21fdee2aeee981b2e6c3315d71823b"
       },
-      "report_body_updated_at": "2026-12-20T23:17:40+00:00"
+      "report_body_updated_at": "2026-12-20T23:17:40+00:00",
+      "report_pushed_at": "2026-12-20T23:34:59+00:00"
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -929,7 +930,7 @@
     ".ai-collab/requests/R803.md": "4ad9c52e5e873e53dc9abd8cffa297d0157c9996",
     ".ai-collab/requests/R802.md": "78cc21f37b3b9c4c4fa5c2c09cc8480626bcb107"
   },
-  "last_poll_hit": "2026-12-20T22:12:44+00:00",
+  "last_poll_hit": "2026-12-20T23:34:59+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -1066,11 +1067,11 @@
       "sid": "5214cfe488e0"
     },
     ".ai-collab/reviews/R375.md": {
-      "blob": "1d133627cd21fdee2aeee981b2e6c3315d71823b",
-      "at": "2026-12-20T22:12:44+00:00",
+      "blob": "cbea2b5516c8f0515aa2e45e8ccb79ea150c8f5f",
+      "at": "2026-12-20T23:34:59+00:00",
       "n": 0,
-      "first": "2026-12-20T22:12:44+00:00",
-      "wh": "079c109ae6c078d228584139686ece31f277d521",
+      "first": "2026-12-20T23:34:59+00:00",
+      "wh": "3c085613d68feaf317383d6f3fb2da236966925c",
       "sid": "5214cfe488e0",
       "frr": true
     }
@@ -1660,6 +1661,26 @@
       "rid": "R375",
       "at": "2026-12-20T15:41:07+00:00",
       "evidence": "구조화 승인 신호 · evidence_sha bd1fe1632b0a7d78db1de3ceea202da31ca38937"
+    },
+    "831987ac769b204d": {
+      "rid": "R375",
+      "at": "2026-12-20T23:35:48+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha 3c085613d68feaf317383d6f3fb2da236966925c"
+    },
+    "e84cb641d33b1fcb": {
+      "rid": "R375",
+      "at": "2026-12-20T23:35:48+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha 3c085613d68feaf317383d6f3fb2da236966925c"
+    },
+    "4fd637c04d171a1b": {
+      "rid": "R375",
+      "at": "2026-12-20T23:35:48+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha 3c085613d68feaf317383d6f3fb2da236966925c"
+    },
+    "b47af3963e7e1999": {
+      "rid": "R375",
+      "at": "2026-12-20T23:35:48+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha 3c085613d68feaf317383d6f3fb2da236966925c"
     }
   },
   "review_items_seen": {
@@ -6138,6 +6159,34 @@
         "evidence": "원격 승인 bd1fe163: 최신 independent_verifier.py의 zlib 9 두 압축 경로 및 복원 경로 직접 확인. R375 d6fba835 394KB 20회 측정 및 bench5 §2 실제 크기 분포 3회 보고 대조. Python 공식 https://docs.python.org/3/library/zlib.html level 0/1/9 계약 확인. 수 ms 차이와 제한된 호출 빈도로 adaptive 분기 도입 실익 없음; 현행 유지 결정 ",
         "at": "2026-12-20T15:41:07+00:00"
       }
+    },
+    "831987ac769b204d": {
+      "독립판정": {
+        "state": "verified",
+        "evidence": "원격 승인 3c085613: 기존 3fb27f29 부분 판정의 psutil 미설치·조회 실패·정상 종료 분리 보존. 최신 independent_verifier.py ea1e6acb:2799–2925 공통 엄격 수치 해석 및 살아 있는 손상 행 UNKNOWN, 3055–3085·3119–3124·3263–3270·3932–3935 호출부 보수 계약 확인. test_831987ac_resv_numeric_edges_20261220.py 9e3a7cae:39–",
+        "at": "2026-12-20T23:35:48+00:00"
+      }
+    },
+    "e84cb641d33b1fcb": {
+      "독립판정": {
+        "state": "verified",
+        "evidence": "원격 승인 3c085613: 이전 5a5c15e6 부분 승인(잠금·역순·CAS) 유지. 최신 gate-isolated.py 8ffc6926:147–196,597–664 및 test_e84cb641_publish_order_20261220.py 353ebcad:49–132 인덱스 교체 직전 변경·T1 온전한 결과·T2 교체·잠금/복사 실패 시험 대조. independent_verifier.py ea1e6acb:1028–1056,4177–4196과 pre-c",
+        "at": "2026-12-20T23:35:48+00:00"
+      }
+    },
+    "4fd637c04d171a1b": {
+      "독립판정": {
+        "state": "verified",
+        "evidence": "원격 승인 3c085613: 연구/적용성 비교 기준 한정. R375_external_read8_20261220.md 2289436d의 설치 pytest 9.1.1·xdist 3.8.0 보고 및 원문별 매트릭스 대조. 최신 settings.json Stop, tool-dispatch.py, gate-isolated.py 8ffc6926 잠금/고정 worktree 및 test_gate_isolated.py 906d3fa4:28–124 tmp_path/monk",
+        "at": "2026-12-20T23:35:48+00:00"
+      }
+    },
+    "b47af3963e7e1999": {
+      "독립판정": {
+        "state": "verified",
+        "evidence": "원격 승인 3c085613: 연구/적용성 비교 기준 한정. R375_external_read8_20261220.md 2289436d의 5개 지정 원문 및 pytest 9.1.1 보고 대조. https://docs.pytest.org/en/stable/how-to/tmp_path.html ; https://docs.pytest.org/en/stable/how-to/monkeypatch.html ; https://abseil.io/resources/swe-b",
+        "at": "2026-12-20T23:35:48+00:00"
+      }
     }
   },
   "review_items_history": [
@@ -8286,6 +8335,42 @@
       "ident": "391e69bcc912101a",
       "commit": "3ecd1649ab92f55e278cbee3e43e1b040435c586",
       "gen": 0
+    },
+    {
+      "rid": "R375",
+      "key": "831987ac769b204d",
+      "evidence_sha": "3c085613d68feaf317383d6f3fb2da236966925c",
+      "at": "2026-12-20T23:35:48+00:00",
+      "ident": "80997dfdce017d83",
+      "commit": "4c8fa853d5afde858e1f5fb09bb365e541bb0f7a",
+      "gen": 0
+    },
+    {
+      "rid": "R375",
+      "key": "e84cb641d33b1fcb",
+      "evidence_sha": "3c085613d68feaf317383d6f3fb2da236966925c",
+      "at": "2026-12-20T23:35:48+00:00",
+      "ident": "19e2cdeaa0559b0e",
+      "commit": "4c8fa853d5afde858e1f5fb09bb365e541bb0f7a",
+      "gen": 0
+    },
+    {
+      "rid": "R375",
+      "key": "4fd637c04d171a1b",
+      "evidence_sha": "3c085613d68feaf317383d6f3fb2da236966925c",
+      "at": "2026-12-20T23:35:48+00:00",
+      "ident": "536911f7b91d8214",
+      "commit": "4c8fa853d5afde858e1f5fb09bb365e541bb0f7a",
+      "gen": 0
+    },
+    {
+      "rid": "R375",
+      "key": "b47af3963e7e1999",
+      "evidence_sha": "3c085613d68feaf317383d6f3fb2da236966925c",
+      "at": "2026-12-20T23:35:48+00:00",
+      "ident": "45874bd338a3b2ff",
+      "commit": "4c8fa853d5afde858e1f5fb09bb365e541bb0f7a",
+      "gen": 0
     }
   ],
   "runnable": [
@@ -8310,10 +8395,6 @@
       "text": "R375@ba92800a77aad1f5 (검토 N1) P0 전체 임계 경로: 요청→개발→사전 검사→자원 예약→worktree→프로세스 기동/import/plugin→collection→setup/call/teardown→자식 명령·중첩 pytest→잠금/재시도→I/O→"
     },
     {
-      "id": "R375@831987ac769b204d",
-      "text": "R375@831987ac769b204d (검토 N1) P0 예약 UNKNOWN: independent_verifier.py _gate_other_reserved(2634), 호출부 2867/3011에서 psutil 미설치·접근 거부·손상·PID 조회 실패가 0으로 혼용"
-    },
-    {
       "id": "R375@963c66a1ca9cd4cd",
       "text": "R375@963c66a1ca9cd4cd (검토 N1) P0 운영 오염 격리 우선. 7계층별 nodeid·실행 횟수·setup/call/teardown·fixture·subprocess·CPU/RAM/I/O·검증 계약 매핑. AST clone/semantic simila"
     },
@@ -8324,10 +8405,6 @@
     {
       "id": "R375@ae809da97d237c7b",
       "text": "R375@ae809da97d237c7b (검토 N3) P0 pytest/xdist 설치 버전 및 소스 확인. 워커별 collection/session fixture/autouse/중첩 pytest/plugin 로딩 분석. loadfile 장시간 파일 하한 검증, 독립성"
-    },
-    {
-      "id": "R375@e84cb641d33b1fcb",
-      "text": "R375@e84cb641d33b1fcb (검토 N3) P0 게시 경합: publish의 write-tree→os.replace 사이 인덱스 변경, 역순 완료, 오래된 결과 덮어쓰기와 후속 커밋 훅 검증. 기존 publish_snapshot 잠금/update-ref CA"
     },
     {
       "id": "R375@3c2cf9b1ad53458d",
@@ -8710,10 +8787,6 @@
       "text": "R375@d2ef5931491a0245 (검토 N5) 동일 트리/시험/환경에서 안전 범위 내 워커 수별 cold/warm 최소 3회 교차 비교. 1/2/4/6/8은 예시, 실제 admission 허용 범위만 실행. 전체 경과시간, 수집/fixture/실행/대기, CPU"
     },
     {
-      "id": "R375@4fd637c04d171a1b",
-      "text": "R375@4fd637c04d171a1b (검토 N5) SOURCE/WEB 필수: 최신 소스/호출부/설정/시험 및 공식 원문 https://code.claude.com/docs/en/hooks ; https://docs.pytest.org/en/stable/how-to/"
-    },
-    {
       "id": "R375@75d0096b9cbd155f",
       "text": "R375@75d0096b9cbd155f (검토 N5) 기존 오염 복구: 원본 불변 보존, 증거 기반 test/real/unknown 분류, 가짜 828건 수치 재검증, 불확실 기록 자동 삭제 금지. 검증된 운영 projection/통계 재구축 계획과 영향(메모리 중단·"
     },
@@ -8736,10 +8809,6 @@
     {
       "id": "R375@b14ada7872b570c2",
       "text": "R375@b14ada7872b570c2 (검토 N6) 재현: MySQL 장시간 시험+독립 UI 캡처 동시 진행, 동일 서버 재시작 충돌 차단, 다른 포트지만 동일 DB 충돌, 자원 부족, Stop 재진입, 시험 실패/종료 후 재개, 중복 실행/캡처 정합성. 기존 정책 "
-    },
-    {
-      "id": "R375@b47af3963e7e1999",
-      "text": "R375@b47af3963e7e1999 (검토 N6) SOURCE/WEB 공식 및 사례: pytest https://docs.pytest.org/en/stable/how-to/tmp_path.html 및 https://docs.pytest.org/en/stable/ho"
     },
     {
       "id": "R375@e818ff066bf284ec",
