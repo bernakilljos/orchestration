@@ -1251,7 +1251,7 @@ def test_r375_dispatcher_delivers_doc_context_end_to_end(tmp_path):
     g.write_text("# 제목\n", encoding="utf-8")
     payload = json.dumps({"session_id": "t", "hook_event_name": "PostToolUse", "tool_name": "Edit",
                           "tool_input": {"file_path": str(g)}, "tool_response": {"success": True}})
-    env = {**os.environ, "CLAUDE_PROJECT_DIR": str(tmp_path)}
+    env = {**os.environ, "CLAUDE_PROJECT_DIR": str(tmp_path), "ORCHESTRATION_ROOT": str(tmp_path)}  # R802 Q12: 상태 DB 도 임시 폴더 (운영 file_audit 에 pytest 경로 행이 남던 것)
     t0 = time.time()
     r = subprocess.run([sys.executable, "-X", "utf8", str(ROOT / ".claude" / "hooks" / "tool-dispatch.py"), "post"],
                        input=payload.encode(), capture_output=True, env=env, timeout=60)
