@@ -1,0 +1,54 @@
+"""Q02(R792) 원격 전체 이력 PAT 노출 전수 검사 — 읽기 전용.
+사용: python -X utf8 <이 파일> <미러 저장소 경로> <결과 jsonl>
+- 미러 = git clone --mirror (원격 refs/heads·refs/pull·refs/tags 전부) · 메인 저장소 ref 불변
+- 패턴 = lib/redact.SECRET_RE (정본 재사용 · 새 패턴 X)
+- 대상 = 모든 ref 에서 닿는 blob 전부 + 모든 커밋 메시지
+- 출력 = 값 원문 금지 · 앞 4자 + 길이 + sha256 앞 12자 만
+"""
+import hashlib, json, re, subprocess, sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / ".claude" / "scripts" / "lib"))
+from redact import SECRET_RE  # noqa: E402
+
+mirror, out = sys.argv[1], Path(sys.argv[2])
+g = ["git", "-C", mirror]
+refs = subprocess.run(g + ["for-each-ref", "--format=%(refname)"], capture_output=True, text=True, check=True).stdout.split()
+objs = subprocess.run(g + ["rev-list", "--all", "--objects"], capture_output=True, text=True, check=True, encoding="utf-8", errors="replace").stdout.splitlines()
+paths = {}
+for ln in objs:
+    sha, _, p = ln.partition(" ")
+    if p:
+        paths.setdefault(sha, p)
+cands = list(paths)
+types = subprocess.run(g + ["cat-file", "--batch-check=%(objectname) %(objecttype) %(objectsize)"], input="\n".join(cands) + "\n",
+                       capture_output=True, text=True, check=True).stdout.splitlines()
+blobs = [t.split()[0] for t in types if t.split()[1] == "blob" and int(t.split()[2]) <= 20_000_000]
+hits, scanned, nbytes = [], 0, 0
+p = subprocess.Popen(g + ["cat-file", "--batch"], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+for sha in blobs:
+    p.stdin.write((sha + "\n").encode()); p.stdin.flush()
+    hdr = p.stdout.readline().split()
+    size = int(hdr[2]); data = p.stdout.read(size); p.stdout.read(1)
+    scanned += 1; nbytes += size
+    for m in SECRET_RE.finditer(data.decode("utf-8", "replace")):
+        v = m.group(0)
+        hits.append({"kind": "blob", "blob": sha, "path": paths[sha], "prefix": v[:4], "len": len(v),
+                     "h": hashlib.sha256(v.encode()).hexdigest()[:12]})
+p.stdin.close(); p.wait()
+msgs = subprocess.run(g + ["log", "--all", "--format=%H%x00%B%x01"], capture_output=True, check=True).stdout.decode("utf-8", "replace")
+ncommit = 0
+for rec in msgs.split("\x01"):
+    if "\x00" not in rec:
+        continue
+    ncommit += 1
+    h, body = rec.strip("\n").split("\x00", 1)
+    for m in SECRET_RE.finditer(body):
+        v = m.group(0)
+        hits.append({"kind": "commit_msg", "commit": h, "prefix": v[:4], "len": len(v), "h": hashlib.sha256(v.encode()).hexdigest()[:12]})
+summary = {"refs": len(refs), "blobs_scanned": scanned, "bytes": nbytes, "commits": ncommit, "hits": len(hits),
+           "distinct_values": len({x["h"] for x in hits})}
+with out.open("w", encoding="utf-8", newline="\n") as f:
+    f.write(json.dumps({"summary": summary}, ensure_ascii=False) + "\n")
+    for x in hits:
+        f.write(json.dumps(x, ensure_ascii=False) + "\n")
+print(json.dumps(summary, ensure_ascii=False))
