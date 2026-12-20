@@ -734,24 +734,38 @@ def impact_selection(cwd: Path, changed: List[str]) -> Dict[str, Any]:
 
 def _helper_importers(cwd: Path, tests: List[str], changed_tests: List[str], why: Dict[str, str],
                       reason: str = "바뀐 시험 모듈(%s)을 import") -> None:
-    """바뀐(또는 선택된) 시험 모듈(이름 stem)을 `from stem import` / `import stem` 으로 가져오는 시험을 why 에 추가 (제자리 갱신).
-    파일을 못 읽으면 그 시험을 포함한다 (참조 여부를 모르면 보수적으로)."""
+    """바뀐(또는 선택된) 시험 모듈(이름 stem)을 참조하는 시험을 why 에 추가 (제자리 갱신).
+    12-20 407b9507 반례: 종전 bare `from stem import`·`import stem` 정규식은 한 줄 다중 import·패키지 경로(tests.stem)·
+    상대 import(from . import stem)·동적 import 문자열·전이 참조를 놓쳤다 → 이름이 단어로 나오면 포함(불확실 = 보수) ·
+    새로 포함된 시험 모듈을 다시 참조하는 시험도 반복해 포함(전이 · 깊이 상한) · 파일을 못 읽으면 그 시험을 포함."""
     stems = {Path(t).stem for t in changed_tests}
-    if not stems:
-        return
-    alt = "|".join(map(re.escape, sorted(stems)))
-    rx = re.compile(r"^\s*(?:from\s+(%s)\s+import\b|import\s+(%s)\b)" % (alt, alt), re.M)
-    for t in tests:
-        if t in why or not t.endswith(".py"):
-            continue
-        try:
-            text = (Path(cwd) / t).read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            why[t] = "시험 도우미 import 여부 확인 불가 (읽기 실패 · 보수 포함)"
-            continue
-        m = rx.search(text)
-        if m:
-            why[t] = reason % (m.group(1) or m.group(2))
+    texts: Dict[str, Optional[str]] = {}
+    seen = set(stems)
+    for depth in range(_HELPER_IMPORT_DEPTH):
+        if not stems:
+            return
+        rx = re.compile(r"(?<![\w])(%s)(?![\w])" % "|".join(map(re.escape, sorted(stems))))
+        found = set()
+        for t in tests:
+            if t in why or not t.endswith(".py"):
+                continue
+            if t not in texts:
+                try:
+                    texts[t] = (Path(cwd) / t).read_text(encoding="utf-8", errors="replace")
+                except OSError:
+                    texts[t] = None
+            if texts[t] is None:
+                why[t] = "시험 도우미 import 여부 확인 불가 (읽기 실패 · 보수 포함)"
+                continue
+            m = rx.search(texts[t])
+            if m:
+                why[t] = reason % m.group(1) + (" (전이 %d단계)" % (depth + 1) if depth else "")
+                found.add(Path(t).stem)
+        stems = found - seen
+        seen |= found
+
+
+_HELPER_IMPORT_DEPTH = 5     # 전이 참조 반복 상한 (12-20 저장소 273개 실측 최대 3단계)
 
 
 def _impact_selection(cwd: Path, changed: List[str], indexed: bool) -> Dict[str, Any]:
@@ -1216,7 +1230,7 @@ def _wait_memory_for_heavy(res: Dict[str, Any], deadline: Optional[float] = None
         return None
     enter, resume, block = th["constrained_pct"], th["resume_pct"], th["block_pct"]
     try:
-        wait_max = float(os.environ.get("ORCA_GATE_MEM_WAIT_SEC", "300"))
+        wait_max = float(_names.env_get("GATE_MEM_WAIT_SEC", "300"))
     except ValueError:                      # 잘못된 값으로 게이트가 죽지 않게 (리뷰 SHOULD 10)
         wait_max = 300.0
     t0 = _t.time()
@@ -1242,7 +1256,7 @@ def _wait_memory_for_heavy(res: Dict[str, Any], deadline: Optional[float] = None
         #   90% 미만이고 commit 여유·물리 여유가 둘 다 넉넉하면 바로 진행 · 하나라도 부족하면 종전대로 대기 · 90%+ 는 종전대로 보류.
         need_commit, need_phys = _gate_mem_need(res.get("memory_history"))
         # 기본 꺼짐: STD-MEMORY-001(사용자 확정 2026-11-09 '80%부터 무거운 작업 대기') 을 바꾸는 판정이라 사용자 결정 전까지 opt-in
-        if os.environ.get("ORCA_GATE_MEM_ABSOLUTE") == "1" and pct < block and not starved and (cm.get("free_gb") or 0) >= need_commit and (cm.get("phys_free_gb") or 0) >= need_phys:
+        if _names.env_get("GATE_MEM_ABSOLUTE") == "1" and pct < block and not starved and (cm.get("free_gb") or 0) >= need_commit and (cm.get("phys_free_gb") or 0) >= need_phys:
             res["memory_wait"]["reason"] = "여유 충분 (commit %.2fGB ≥ %.1f · 물리 %.2fGB ≥ %.1f)" % (
                 cm["free_gb"], need_commit, cm["phys_free_gb"], need_phys)
             return None
@@ -1256,7 +1270,7 @@ def _wait_memory_for_heavy(res: Dict[str, Any], deadline: Optional[float] = None
                     pct, cm.get("free_gb"), cm.get("phys_free_gb"), wait_max)
             # 64차 P0: 종전 «80~90% 면 대기 뒤 그대로 순차 실행» → 실제 Claude Code 강제 종료 재발(63차 · 88.6% 에서 시작).
             #   대기 뒤에도 commit·물리 여유가 «직전 게이트들의 실측 증가량 × 여유» 보다 작으면 새 고부하 실행 보류(blocked) ·
-            #   다시 실행하면 같은 판정을 반복(제한 재시도 = 대기 상한 ORCA_GATE_MEM_WAIT_SEC) · IDE·Claude 종료 X · 통과 처리 X
+            #   다시 실행하면 같은 판정을 반복(제한 재시도 = 대기 상한 ORCH_GATE_MEM_WAIT_SEC) · IDE·Claude 종료 X · 통과 처리 X
             if (cm.get("free_gb") or 0) < need_commit or (cm.get("phys_free_gb") or 0) < need_phys:
                 res["memory_wait"]["reason"] = "예상 최대 사용량보다 여유 부족 (commit %.2fGB < %.1f 또는 물리 %.2fGB < %.1f)" % (
                     cm.get("free_gb") or 0, need_commit, cm.get("phys_free_gb") or 0, need_phys)
@@ -1616,7 +1630,7 @@ def _pytest_chunked(cwd: Path, tests: List[str], timeout: int, res: Dict[str, An
     except Exception:  # noqa: BLE001
         probe, block = (lambda: {}), 90
     try:
-        wait_max = float(os.environ.get("ORCA_GATE_MEM_WAIT_SEC", "300"))
+        wait_max = float(_names.env_get("GATE_MEM_WAIT_SEC", "300"))
     except ValueError:
         wait_max = 300.0
     try:
@@ -2482,7 +2496,7 @@ def _gate_avail_threads() -> int:
 
 
 def _gate_cpu_budget() -> tuple:
-    """R375 과제 5 — 우선순위: ① 명시 ORCA_GATE_WORKERS(_gate_workers 가 처리) > ② step-1 동적 > ③ step-2 fallback policy.
+    """R375 과제 5 — 우선순위: ① 명시 ORCH_GATE_WORKERS(_gate_workers 가 처리) > ② step-1 동적 > ③ step-2 fallback policy.
     step-1 (동적): 일꾼 = floor(사용 가능 스레드 × (목표 − 현재 부하) / 100) · 목표 = 정책 gate_cpu_target_pct (운영값·키 없을 때 기본 80 · 정책 읽기 실패 = step-2 fallback · 95 는 12-14 시험 후 복귀) · 부하는 0.5초 표본(psutil).
     step-2 (fallback policy): 측정 실패·부하가 비유한/범위 밖·목표 정책 오류 = UNKNOWN 으로 기록하고
     min(gate_cpu_fallback_workers(3), 사용 가능 스레드 × gate_cpu_fallback_pct(80)%) (가짜 측정값으로 바꾸지 않음)."""
@@ -2779,14 +2793,44 @@ def _gate_resv_enabled() -> bool:
     return not os.environ.get("PYTEST_CURRENT_TEST") or os.environ.get("ORCH_GATE_RESV_IN_TEST") == "1"
 
 
+_RESV_PID_MAX = 2 ** 32       # Windows·POSIX PID 는 32비트 안 · 그 밖 = 식별 불가
+
+
+def _resv_int(x) -> int:
+    """12-20 407b9507 반례: 예약 행 정수 칸 엄격 해석 — bool·분수·비유한 실수·«3.5» 문자열 = ValueError (종전 int() 는 조용히 1·내림)."""
+    if isinstance(x, bool):
+        raise ValueError("bool")
+    if isinstance(x, float):
+        if not math.isfinite(x) or x != int(x):
+            raise ValueError("non-integral")
+        return int(x)
+    if isinstance(x, (int, str)):
+        return int(x)
+    raise TypeError(type(x).__name__)
+
+
+def _resv_row_parse(v) -> tuple:
+    """(pid, ct, workers) — 형식 손상이면 ValueError·TypeError·KeyError (OverflowError 는 ValueError 로 바꿈 · 함수 밖으로 새지 않게)."""
+    try:
+        pid, w = _resv_int(v["pid"]), _resv_int(v["workers"])
+        if isinstance(v["ct"], bool):
+            raise ValueError("bool ct")
+        ct = float(v["ct"])
+    except OverflowError as e:
+        raise ValueError("overflow") from e
+    if not math.isfinite(ct) or w < 0 or not 0 < pid < _RESV_PID_MAX:   # NaN·±inf 생성 시각·음수 일꾼·범위 밖 PID
+        raise ValueError("range")
+    return pid, ct, w
+
+
 def _resv_row_live_damaged(v, ps) -> bool:
     """12-19 R375 831987ac·20fd33ee 부분 판정: 예약 행 손상 경계 — pid 가 정수이고 그 프로세스가 살아 있는데 ct·workers 가
     빠졌거나 깨진 행 = «실제 예약 정보 손상» (True · 호출자 UNKNOWN) · pid 자체가 정수가 아니거나 프로세스가 없는 행 = 종전 계약대로 건너뜀."""
     try:
-        pid = int(v["pid"]) if isinstance(v, dict) and not isinstance(v.get("pid"), bool) else 0
-    except (KeyError, ValueError, TypeError):
+        pid = _resv_int(v["pid"]) if isinstance(v, dict) else 0   # bool·분수·비유한 = 식별 불가 쓰레기 (종전 계약: 건너뜀)
+    except (KeyError, ValueError, TypeError, OverflowError):
         return False
-    if pid <= 0 or pid == os.getpid():
+    if not 0 < pid < _RESV_PID_MAX or pid == os.getpid():
         return False
     try:
         return bool(ps.pid_exists(pid))
@@ -2811,9 +2855,7 @@ def _gate_other_reserved() -> tuple:
         return -1, "[UNKNOWN] 예약 파일 손상·접근 실패"
     for k, v in tbl.items():
         try:
-            pid, ct, w = int(v["pid"]), float(v["ct"]), int(v["workers"])
-            if ct != ct or w < 0:                     # NaN 생성 시각·음수 일꾼 = 형식 손상
-                raise ValueError
+            pid, ct, w = _resv_row_parse(v)            # NaN·±inf 생성 시각·음수·bool·분수 일꾼·범위 밖 PID = 형식 손상 (12-20)
         except (KeyError, ValueError, TypeError):     # 개별 항목 형식 손상 = 종전 계약대로 건너뜀 (test_gate_parallel_r375 "bad" 항목)
             if _resv_row_live_damaged(v, _ps):        # 12-19: 단, 살아 있는 프로세스의 예약이 깨진 것 = 합계 0 으로 읽지 않음
                 unk.append(f"{k}:손상")
@@ -2869,8 +2911,8 @@ def _live_reservations() -> Optional[List[dict]]:
         out = []
         for v in tbl.values():
             try:
-                pid = int(v["pid"])
-                if abs(_ps.Process(pid).create_time() - float(v["ct"])) < 1.0:
+                pid, ct, _w = _resv_row_parse(v)        # 12-20: ±inf ct·bool/분수 칸 = 손상 → 아래 살아 있음 판정
+                if abs(_ps.Process(pid).create_time() - ct) < 1.0:
                     out.append({**v, "owner": pid in mine, "kind": v.get("kind") or "gate"})
             except (KeyError, ValueError, TypeError, _ps.NoSuchProcess):
                 if _resv_row_live_damaged(v, _ps):        # 12-19: 살아 있는 프로세스의 예약 정보 손상 = UNKNOWN (누락 방지)
@@ -3132,21 +3174,21 @@ def _selected_case_count(cwd: Path, tests: List[str]):
 def _gate_workers(cwd: Path, tests: List[str]) -> int:
     """전체 회귀를 동시에 몇 개로 나눌지 (0 = 직렬). 12-10 사용자 결정 «3개씩» — 근거: 같은 트리에서 시험 2124건의 이름·결과가 직렬과 전부 같고
     34분59초 → 20분24초. 파일 단위로만 나눔(loadfile · 한 파일 안 순서 유지). 도구 없음·파일 적음·CPU 적음·메모리 빠듯 = 직렬 (시험을 빼지 않음).
-    조정: ORCA_GATE_WORKERS (0·1 = 직렬 · 잘못된 값 = 3)."""
-    explicit = os.environ.get("ORCA_GATE_WORKERS")
+    조정: ORCH_GATE_WORKERS (0·1 = 직렬 · 잘못된 값 = 3)."""
+    explicit = _names.env_get("GATE_WORKERS")
     if explicit is not None:                              # ① 명시 상한·직렬 설정 (0·1 = 직렬 · 잘못된 값 = 정책 fallback 기본)
         cap = max(1, _gate_avail_threads() // 2)          # 상한 = 사용 가능 논리 스레드 절반 (affinity 반영)
         try:
             want = int(explicit)
-            cpu_why = f"명시 ORCA_GATE_WORKERS={explicit}"
+            cpu_why = f"명시 ORCH_GATE_WORKERS={explicit}"
         except ValueError:
             want = int(_gate_policy().get("gate_cpu_fallback_workers", 3) or 3)
-            cpu_why = f"명시 ORCA_GATE_WORKERS={explicit} 오류값 → fallback 정책 {want}"
+            cpu_why = f"명시 ORCH_GATE_WORKERS={explicit} 오류값 → fallback 정책 {want}"
         want = min(max(0, want), cap)
     else:
         want, cpu_why = _gate_cpu_budget()
         # 12-15 d26ffd4f · 게이트 afb576a7 blocked(CPU 90%↑ 173/481 · 시간 민감 3건 시간 초과): 시작 부하만 보고 정해
-        #   게이트 중 시작한 개발(표적 시험)이 CPU 를 나눠 씀 → 개발 lane 몫 스레드를 먼저 뺀다 (명시 ORCA_GATE_WORKERS 는 그대로)
+        #   게이트 중 시작한 개발(표적 시험)이 CPU 를 나눠 씀 → 개발 lane 몫 스레드를 먼저 뺀다 (명시 ORCH_GATE_WORKERS 는 그대로)
         try:
             _pol = _gate_policy()
             _rt = max(0, int(_pol.get("gate_dev_reserve_lanes", 1) or 0)) * max(0, int(_pol.get("gate_dev_reserve_threads_per_lane", 0) or 0))
@@ -3325,9 +3367,8 @@ GATE_SCOPE_ENV = ("ORCH_GATE_HISTORY_DIR", "ORCH_GATE_WORKTREE", "REGRESSION_GAT
 # 운영자가 게이트에 주는 조정값 — 게이트 프로세스는 읽지만 시험 결과가 이것에 좌우되면 안 됨 (시험은 monkeypatch 로 직접 설정)
 # 보존(시험에 필요): ORCA_GATE_TIMING_TESTS(conftest 직렬 분류) · ORCA_BATCH_OUTCOMES(결과 플러그인) · ORCHESTRATION_ROOT·TEMP·TMP(스냅샷 격리)
 _GATE_MEM_MIGRATED = ("GATE_PHYS_FREE_GB", "GATE_MEM_FREE_GB", "GATE_MEM_MIN_GB", "GATE_MEM_MARGIN_X", "GATE_MEM_MARGIN_GB",
-                      "GATE_CHUNKS", "GATE_CHUNK_PHYS_MIN_GB")   # R375 3490ba71: 정본 ORCH_ + 이행 중 레거시 이름 둘 다 시험 자식에서 제거
-GATE_OPERATOR_ENV = ("ORCA_GATE_WORKERS", "ORCA_GATE_MEM_WAIT_SEC", "ORCA_GATE_MEM_ABSOLUTE",
-                     *(_names.env_name(s) for s in _GATE_MEM_MIGRATED), *(_names.legacy_env_name(s) for s in _GATE_MEM_MIGRATED),
+                      "GATE_CHUNKS", "GATE_CHUNK_PHYS_MIN_GB", "GATE_MEM_WAIT_SEC", "GATE_MEM_ABSOLUTE", "GATE_WORKERS")   # R375 3490ba71: 정본 ORCH_ + 이행 중 레거시 이름 둘 다 시험 자식에서 제거
+GATE_OPERATOR_ENV = (*(_names.env_name(s) for s in _GATE_MEM_MIGRATED), *(_names.legacy_env_name(s) for s in _GATE_MEM_MIGRATED),
                      "REGRESSION_GATE_NO_REUSE", "REGRESSION_GATE_FULL",
                      "REGRESSION_GATE_NO_PREFLIGHT", "REGRESSION_GATE_NO_CHUNK", "ORCH_GATE_RESV_IN_TEST", "ORCH_GATE_RESV_WAIT_SEC",
                      "ORCH_GATE_PUBLISH_WAIT_SEC", "ORCH_GATE_SHARE_WAIT_SEC")
@@ -3941,7 +3982,7 @@ def _pytest_run(cwd: Path, tests: List[str], timeout: Optional[int], nopyc: bool
     if serial:
         print("[regression-gate] 시간 민감 시험 직렬 격리 실행 (병렬 단계 종료 뒤 단독)", file=sys.stderr)
     elif workers:
-        print(f"[regression-gate] 동시 {workers}개로 실행 (파일 단위 · 직렬로 돌리려면 ORCA_GATE_WORKERS=0)", file=sys.stderr)
+        print(f"[regression-gate] 동시 {workers}개로 실행 (파일 단위 · 직렬로 돌리려면 ORCH_GATE_WORKERS=0)", file=sys.stderr)
     else:
         print(f"[regression-gate] 직렬 실행 — {_LAST_GATE_WORKERS.get('why') or '사유 미기록'}", file=sys.stderr)
     if deadline is not None:

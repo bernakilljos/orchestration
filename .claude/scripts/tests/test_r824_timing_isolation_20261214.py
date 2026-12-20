@@ -104,7 +104,7 @@ def gate_env(tmp_path, monkeypatch):
     for k in [k for k in os.environ if k.startswith("PYTEST_XDIST")]:
         monkeypatch.delenv(k)          # 바깥 시험이 xdist 일꾼일 때 안쪽 직렬 단계가 그 표지를 물려받지 않게
     monkeypatch.setenv("ORCH_GATE_HISTORY_DIR", str(st))
-    monkeypatch.setenv("ORCA_GATE_WORKERS", "2")
+    monkeypatch.setenv("ORCH_GATE_WORKERS", "2")
     monkeypatch.setattr(iv, "_gate_admit_and_reserve", lambda cwd, tests: 2)   # 자원 admission 은 별도 시험 (여기선 2단계 흐름만)
     monkeypatch.setattr(iv, "_gate_release", lambda: None)
     return st

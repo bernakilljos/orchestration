@@ -19,7 +19,7 @@
   "_gate_timing_learn_note": "R824 2단계: 한 게이트 회차의 «전체 실행에서만 실패» 가 이 수 이하일 때만 시간 민감 시험으로 학습 (넘으면 환경 붕괴로 보고 학습 X · 12-11 1회 170건 실측) · 학습 시험은 병렬 단계에서 빠져 직렬 격리 실행 (판정 기준 동일)",
   "starvation_hold_max": 2,
   "_starvation_note": "12-14 a79db046 · 같은 후보를 한 세션에서 보류할 수 있는 횟수 — 넘으면 hold-next 거부(실제 배정 dispatch-start 또는 --blocked 와 재평가 조건)",
-  "_gate_cpu_note": "12-14 사용자 «기준도 상향» → 95 시험 후 80 복귀 (실측: 일꾼 9~10 = gate17·18·19 매번 시간 예산 시험 부하 의존 실패 · 일꾼 7~8 = gate12~16 5회 0건 · 사용자 재결정 시 변경) · 회귀 일꾼 = floor(사용 가능 스레드 × (목표 − 현재 부하) / 100) · ORCA_GATE_WORKERS 명시 시 그 값",
+  "_gate_cpu_note": "12-14 사용자 «기준도 상향» → 95 시험 후 80 복귀 (실측: 일꾼 9~10 = gate17·18·19 매번 시간 예산 시험 부하 의존 실패 · 일꾼 7~8 = gate12~16 5회 0건 · 사용자 재결정 시 변경) · 회귀 일꾼 = floor(사용 가능 스레드 × (목표 − 현재 부하) / 100) · ORCH_GATE_WORKERS 명시 시 그 값",
   "gate_dev_reserve_lanes": 1,
   "_gate_dev_reserve_note": "12-15 d26ffd4f GATE-DEVELOPMENT-RESERVE: 회귀 일꾼 수를 정하기 전에 개발 lane 몫(lane 수 × memory_admission 작업당 예상 × 여유 계수)과 시스템 하한(min_phys_free_gb)을 먼저 뺀다 · commit 은 차단선(block_pct) 아래 남는 만큼만 · 실측 근거: 일꾼 10 이 commit 95.5% → 개발 blocked · 0 = 예약 없음(종전 동작)",
   "gate_dev_reserve_threads_per_lane": 2,
@@ -30,14 +30,14 @@
   "_gate_parallel_min_tests_note": "12-17 R824 6f6dab46: 파일이 20개 미만이어도 시험 함수가 이 수 이상이면 병렬 · 근거 = 파일 8~13개에 시험 382~469건 직렬 629~829초(건당 약 1.7초) · 0 = 종전 동작(파일 수만)",
   "gate_cpu_fallback_workers": 3,
   "gate_cpu_fallback_pct": 80,
-  "_gate_cpu_priority_note": "R375 과제 5 — 우선순위: ① 명시 ORCA_GATE_WORKERS (상한 = 사용 가능 논리 CPU 절반 · 잘못된 값 = ③ 정책 기본) ② 동적 (gate_cpu_target_pct 기준 · 부하 유한값 0~100 일 때만) ③ 측정 실패 fallback = min(gate_cpu_fallback_workers, 사용 가능 스레드 × gate_cpu_fallback_pct%) · UNKNOWN 으로 기록 · 사용 가능 스레드 = min(cpu_count, affinity)",
+  "_gate_cpu_priority_note": "R375 과제 5 — 우선순위: ① 명시 ORCH_GATE_WORKERS (상한 = 사용 가능 논리 CPU 절반 · 잘못된 값 = ③ 정책 기본) ② 동적 (gate_cpu_target_pct 기준 · 부하 유한값 0~100 일 때만) ③ 측정 실패 fallback = min(gate_cpu_fallback_workers, 사용 가능 스레드 × gate_cpu_fallback_pct%) · UNKNOWN 으로 기록 · 사용 가능 스레드 = min(cpu_count, affinity)",
   "gate_worker_memory_history_file": "state/gate-worker-peak.jsonl",
   "gate_worker_memory_safety_margin": 1.2,
   "gate_worker_memory_min_gb": 1.0,
   "gate_worker_threads": 1,
   "gate_worker_memory_floor_gb": 0,
   "gate_worker_commit_floor_gb": 0,
-  "_gate_worker_trial_note": "12-17 cb66019b 사용자 실험 «1워커에 2쓰레드에 2기가»: gate_worker_threads=2 · gate_worker_memory_floor_gb=2 · gate_worker_commit_floor_gb=2(가상 메모리 따로 · 5fdffaff) 로 바꾸면 적용 · 현재 1/0/0 = 종전 계산 (12-17 16GB PC 에서 2/2/2 는 일꾼 1 → 사용자 «중지하고 · 2개로» · 일꾼 1~6·동적 비교 뒤 결정) · 계획·예약 비용일 뿐 OS 고정·메모리 강제 아님 · 이력 추정이 하한보다 크면 이력 값 · ORCA_GATE_WORKERS 명시값은 그대로",
+  "_gate_worker_trial_note": "12-17 cb66019b 사용자 실험 «1워커에 2쓰레드에 2기가»: gate_worker_threads=2 · gate_worker_memory_floor_gb=2 · gate_worker_commit_floor_gb=2(가상 메모리 따로 · 5fdffaff) 로 바꾸면 적용 · 현재 1/0/0 = 종전 계산 (12-17 16GB PC 에서 2/2/2 는 일꾼 1 → 사용자 «중지하고 · 2개로» · 일꾼 1~6·동적 비교 뒤 결정) · 계획·예약 비용일 뿐 OS 고정·메모리 강제 아님 · 이력 추정이 하한보다 크면 이력 값 · ORCH_GATE_WORKERS 명시값은 그대로",
   "_gate_worker_memory_note": "R375 과제 4 — 일꾼당 예상 메모리 = 이력(행: workers·peak_mb·timestamp · peak_mb = 프로세스 트리 RSS 합) 최근 표본의 일꾼당 최대값 × safety_margin · 표본 3건 미만 = min_gb 보수값 (사유 기록) · 경로는 .claude 기준 상대 · 실측 근거 12-14 gate17: 일꾼 10 · RSS 합 1735MB (표본 1회라 아직 보수값 적용)",
   "min_commit_free_gb": 2,
   "max_commit_percent": 90,
@@ -259,7 +259,7 @@
       "task_state",
       "next-actions",
       "watchdog",
-      "ini_markers"
+      "ini_markers", "supervisor"
     ]
   }
 }

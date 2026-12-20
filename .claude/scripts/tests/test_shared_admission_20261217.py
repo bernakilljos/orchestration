@@ -95,7 +95,7 @@ def test_worker_thread_and_memory_cost_policy(iv, tmp_path, monkeypatch, tpw, fl
     monkeypatch.setattr(iv, "_gate_policy", lambda: pol)
     monkeypatch.setattr(iv, "_gate_cpu_budget", lambda: (11, "시험"))
     monkeypatch.setattr(iv, "_gate_worker_peak_history", lambda: (512.0, "이력"))
-    monkeypatch.delenv("ORCA_GATE_WORKERS", raising=False)
+    monkeypatch.delenv("ORCH_GATE_WORKERS", raising=False)
     assert iv._gate_worker_est_gb()[0] == want_gb
     sys.path.insert(0, str(LIB))
     import repair_sandbox as sb
@@ -116,7 +116,7 @@ def test_commit_budget_is_a_separate_dimension(iv, tmp_path, monkeypatch):
     monkeypatch.setattr(iv, "_gate_policy", lambda: pol)
     monkeypatch.setattr(iv, "_gate_cpu_budget", lambda: (9, "시험"))
     monkeypatch.setattr(iv, "GATE_PARALLEL_MIN_FILES", 1)
-    monkeypatch.delenv("ORCA_GATE_WORKERS", raising=False)
+    monkeypatch.delenv("ORCH_GATE_WORKERS", raising=False)
     sys.path.insert(0, str(LIB))
     import repair_sandbox as sb
     monkeypatch.setattr(sb, "commit_memory", lambda: {"percent": 10.0, "phys_free_gb": 100.0, "used_gb": 12.0, "limit_gb": 20.0})

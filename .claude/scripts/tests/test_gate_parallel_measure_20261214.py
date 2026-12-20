@@ -38,31 +38,31 @@ def _tests(tmp_path, n):
 def test_serial_reason_recorded_when_xdist_missing(tmp_path, monkeypatch):
     real = importlib.util.find_spec
     monkeypatch.setattr(importlib.util, "find_spec", lambda name, *a: None if name == "xdist" else real(name, *a))
-    monkeypatch.setenv("ORCA_GATE_WORKERS", "3")
+    monkeypatch.setenv("ORCH_GATE_WORKERS", "3")
     assert iv._gate_workers(tmp_path, _tests(tmp_path, 30)) == 0
     assert iv._LAST_GATE_WORKERS["workers"] == 0 and "xdist" in iv._LAST_GATE_WORKERS["why"]
 
 
 def test_serial_reason_recorded_for_small_batch_and_setting(tmp_path, monkeypatch):
-    monkeypatch.setenv("ORCA_GATE_WORKERS", "3")
+    monkeypatch.setenv("ORCH_GATE_WORKERS", "3")
     assert iv._gate_workers(tmp_path, _tests(tmp_path, 2)) == 0
     assert "시험 파일 2" in iv._LAST_GATE_WORKERS["why"] or "xdist" in iv._LAST_GATE_WORKERS["why"]
-    monkeypatch.setenv("ORCA_GATE_WORKERS", "0")
+    monkeypatch.setenv("ORCH_GATE_WORKERS", "0")
     assert iv._gate_workers(tmp_path, _tests(tmp_path, 30) if not (tmp_path / "t").exists() else ["t"]) == 0
-    assert "명시 ORCA_GATE_WORKERS=0" in iv._LAST_GATE_WORKERS["why"]
+    assert "명시 ORCH_GATE_WORKERS=0" in iv._LAST_GATE_WORKERS["why"]
 
 
 def test_parallel_recorded_with_empty_reason(tmp_path, monkeypatch):
     if importlib.util.find_spec("xdist") is None:
         import pytest
         pytest.skip("xdist 없음")
-    monkeypatch.setenv("ORCA_GATE_WORKERS", "2")
+    monkeypatch.setenv("ORCH_GATE_WORKERS", "2")
     monkeypatch.setattr(iv, "_gate_workers", iv._gate_workers)
     import repair_sandbox as sb
     monkeypatch.setattr(sb, "commit_memory", lambda: {"percent": 30.0, "phys_free_gb": 20.0})
     n = iv._gate_workers(tmp_path, _tests(tmp_path, 30))
     assert n == 2 and iv._LAST_GATE_WORKERS["workers"] == 2 and iv._LAST_GATE_WORKERS["why"] == ""
-    assert "명시 ORCA_GATE_WORKERS=2" in iv._LAST_GATE_WORKERS["budget"]
+    assert "명시 ORCH_GATE_WORKERS=2" in iv._LAST_GATE_WORKERS["budget"]
 
 
 # --- R375 6f5c90de: CPU 스레드 동적 일꾼 수 (12-14 «쓰레드도 80프로까지») ---
@@ -114,9 +114,9 @@ def test_explicit_env_overrides_dynamic_and_memory_caps(tmp_path, monkeypatch):
     import repair_sandbox as sb
     _fake_psutil(monkeypatch, 0)
     monkeypatch.setattr(sb, "commit_memory", lambda: {"percent": 30.0, "phys_free_gb": 20.0})
-    monkeypatch.setenv("ORCA_GATE_WORKERS", "0")
+    monkeypatch.setenv("ORCH_GATE_WORKERS", "0")
     assert iv._gate_workers(tmp_path, _tests(tmp_path, 30)) == 0 and "명시" in iv._LAST_GATE_WORKERS["why"]
-    monkeypatch.delenv("ORCA_GATE_WORKERS")
+    monkeypatch.delenv("ORCH_GATE_WORKERS")
     _p = iv._gate_policy()
     _rt = int(_p.get("gate_dev_reserve_lanes", 1) or 0) * int(_p.get("gate_dev_reserve_threads_per_lane", 0) or 0)
     assert iv._gate_workers(tmp_path, ["t"]) == 9 - _rt                         # 무부하 · 목표 80% · 12 스레드 − 개발 몫 스레드(12-15)
@@ -145,7 +145,7 @@ def test_54dc_unknown_default_bounded_by_available_threads(monkeypatch, cpus, ex
 def test_54dc_high_load_serial_labeled_distinct_from_unknown(tmp_path, monkeypatch):
     """고부하 직렬 = «CPU 고부하·스레드 부족» · 측정 불가 = «측정 불가 기본값» (메모리 admission 차단과 다른 사유로 기록)."""
     _fake_psutil(monkeypatch, 95, 12)
-    monkeypatch.delenv("ORCA_GATE_WORKERS", raising=False)
+    monkeypatch.delenv("ORCH_GATE_WORKERS", raising=False)
     assert iv._gate_workers(tmp_path, ["t"]) == 0 and "CPU 고부하" in iv._LAST_GATE_WORKERS["why"]
     _fake_psutil(monkeypatch, 0, fail=True)
     monkeypatch.setattr(iv.os, "cpu_count", lambda: 1)

@@ -24,7 +24,7 @@ def repo(tmp_path, monkeypatch):
     t.mkdir()
     for i in range(iv.GATE_PARALLEL_MIN_FILES):
         (t / f"test_f{i}.py").write_text(f"def test_a():\n    assert {i} != 7\n\n\ndef test_b():\n    pass\n", encoding="utf-8")
-    monkeypatch.delenv("ORCA_GATE_WORKERS", raising=False)
+    monkeypatch.delenv("ORCH_GATE_WORKERS", raising=False)
     monkeypatch.setattr(iv.os, "cpu_count", lambda: 8)
     monkeypatch.setattr(sb, "commit_memory", lambda: {"percent": 40, "free_gb": 20, "phys_free_gb": 8})
     monkeypatch.setattr(importlib.util, "find_spec", lambda n, *a: object())
@@ -49,9 +49,9 @@ def test_three_by_default_and_serial_when_not_safe(repo, monkeypatch):
     monkeypatch.setattr(iv, "_gate_cpu_budget", lambda: (3, "시험 고정"))
     assert iv._gate_workers(repo, ["tests/test_f1.py"]) == 0                    # 작은 묶음
     for v, want in (("0", 0), ("1", 0), ("2", 2), ("abc", 3), ("-4", 0), ("99", 4)):
-        monkeypatch.setenv("ORCA_GATE_WORKERS", v)
+        monkeypatch.setenv("ORCH_GATE_WORKERS", v)
         assert iv._gate_workers(repo, ["tests"]) == want, v
-    monkeypatch.delenv("ORCA_GATE_WORKERS")
+    monkeypatch.delenv("ORCH_GATE_WORKERS")
     # R824 12-14: 일꾼당 메모리 추정은 실행 PC state 의 peak 이력에 좌우됨(이 PC 0.38GB → 1GB 여유에도 2개) — 규칙만 보도록 고정
     monkeypatch.setattr(iv, "_gate_worker_est_gb", lambda: (1.0, "시험 고정"))
     for cm in ({"percent": 85, "phys_free_gb": 8}, {"percent": 40, "phys_free_gb": 1}, {}, {"percent": None, "phys_free_gb": 8}):
@@ -151,11 +151,11 @@ def test_cpu_target_95_vs_80_and_fallback_policy_keys(monkeypatch):
 def test_explicit_env_invalid_value_uses_fallback_policy_and_half_cpu_cap(repo, monkeypatch, cpus):
     _threads(monkeypatch, cpus)
     monkeypatch.setattr(sb, "commit_memory", lambda: {"percent": 40, "phys_free_gb": 64})
-    monkeypatch.setenv("ORCA_GATE_WORKERS", "abc")
+    monkeypatch.setenv("ORCH_GATE_WORKERS", "abc")
     n = iv._gate_workers(repo, ["tests"])
     assert n == (min(3, max(1, cpus // 2)) if min(3, max(1, cpus // 2)) >= 2 else 0)
     assert "오류값 → fallback 정책 3" in (iv._LAST_GATE_WORKERS.get("budget") or iv._LAST_GATE_WORKERS["why"])
-    monkeypatch.setenv("ORCA_GATE_WORKERS", "99")        # 명시 값도 논리 CPU 절반 상한
+    monkeypatch.setenv("ORCH_GATE_WORKERS", "99")        # 명시 값도 논리 CPU 절반 상한
     assert iv._gate_workers(repo, ["tests"]) == (cpus // 2 if cpus // 2 >= 2 else 0)
 
 
@@ -251,7 +251,7 @@ def test_ce4f_other_session_reservation_reduces_workers(tmp_path, monkeypatch):
     import repair_sandbox as sb
     monkeypatch.setenv("ORCH_GATE_HISTORY_DIR", str(tmp_path))
     monkeypatch.setenv("ORCH_GATE_RESV_IN_TEST", "1")
-    monkeypatch.delenv("ORCA_GATE_WORKERS", raising=False)
+    monkeypatch.delenv("ORCH_GATE_WORKERS", raising=False)
     other = sp.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
     try:
         ct = psutil.Process(other.pid).create_time()
@@ -631,7 +631,7 @@ def test_572d_10_measure_verdict_zero_sample_and_children_failure_unknown():
 
 def test_d26f_cpu_dev_reserve_threads_taken_before_workers(repo, monkeypatch):
     """12-15 d26ffd4f · 게이트 afb576a7 blocked(시간 민감 3건 · CPU 90%↑ 173/481): 개발 lane 스레드를 CPU 일꾼 예산에서 먼저 뺀다.
-    종전 코드 = 예산 그대로 7 (역검증) · 수정 = 7 − lane×스레드 · 0 이면 종전 동작 · 명시 ORCA_GATE_WORKERS 는 영향 없음."""
+    종전 코드 = 예산 그대로 7 (역검증) · 수정 = 7 − lane×스레드 · 0 이면 종전 동작 · 명시 ORCH_GATE_WORKERS 는 영향 없음."""
     monkeypatch.setattr(iv, "_gate_worker_est_gb", lambda: (0.1, "시험 고정"))
     monkeypatch.setattr(iv, "_gate_cpu_budget", lambda: (7, "시험 고정"))
     pol = iv._gate_policy()
@@ -640,7 +640,7 @@ def test_d26f_cpu_dev_reserve_threads_taken_before_workers(repo, monkeypatch):
     monkeypatch.setattr(iv, "_gate_policy", lambda: dict(pol, gate_dev_reserve_threads_per_lane=0))
     assert iv._gate_workers(repo, ["tests"]) == 7
     monkeypatch.setattr(iv, "_gate_policy", lambda: dict(pol, gate_dev_reserve_lanes=1, gate_dev_reserve_threads_per_lane=2))
-    monkeypatch.setenv("ORCA_GATE_WORKERS", "2")
+    monkeypatch.setenv("ORCH_GATE_WORKERS", "2")
     assert iv._gate_workers(repo, ["tests"]) == 2
 
 

@@ -47,7 +47,7 @@ def _load_patched(name: str, path: Path, old: str, new: str):
 def env(tmp_path, monkeypatch):
     monkeypatch.setenv("ORCH_GATE_HISTORY_DIR", str(tmp_path))
     monkeypatch.setenv("ORCH_GATE_RESV_IN_TEST", "1")
-    monkeypatch.delenv("ORCA_GATE_WORKERS", raising=False)
+    monkeypatch.delenv("ORCH_GATE_WORKERS", raising=False)
     monkeypatch.delenv("ORCH_GATE_RESV_WAIT_SEC", raising=False)
     iv._LAST_GATE_WORKERS.clear()
     yield tmp_path
