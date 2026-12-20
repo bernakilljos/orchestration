@@ -22,6 +22,26 @@ from datetime import datetime
 import os as _os
 _os.environ.pop("CLAUDE_CONFIG_DIR", None)
 
+
+def _quiet_git_auto_maintenance(env) -> None:
+    """R375 7e65e974: 시험 임시 저장소에서 git 이 commit·fetch 뒤 스스로 띄우는 자동 정리(maintenance --auto·gc --auto) 끔.
+    실측: test_review_queue_r375.py 1회에 git maintenance 자식 66개 · 시험 목적과 무관 · 명시 `git maintenance`/`git gc` 호출은 그대로.
+    Git 공식 GIT_CONFIG_COUNT/KEY_n/VALUE_n 방식 · 이미 있는 항목은 보존하고 뒤에 덧붙임 · 같은 키가 이미 있으면 그대로 둠."""
+    try:
+        n = int(env.get("GIT_CONFIG_COUNT") or 0)
+    except ValueError:
+        return
+    have = {env.get(f"GIT_CONFIG_KEY_{i}", "").lower() for i in range(n)}
+    for k, v in (("maintenance.auto", "false"), ("gc.auto", "0")):
+        if k in have:
+            continue
+        env[f"GIT_CONFIG_KEY_{n}"], env[f"GIT_CONFIG_VALUE_{n}"] = k, v
+        n += 1
+    env["GIT_CONFIG_COUNT"] = str(n)
+
+
+_quiet_git_auto_maintenance(_os.environ)
+
 # 자체 main() 러너 스크립트 (test_*(result) 형식) — 직접 실행으로 검증 · pytest 수집 시 fixture 'result' 없음 오류 33건
 collect_ignore = ["test_phase2_e2e.py", "test_phase3_auto_e2e.py", "test_phase5_self_healing.py"]
 
