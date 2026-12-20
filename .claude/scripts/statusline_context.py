@@ -1212,6 +1212,26 @@ def _scan_same_file(path: str, st, ent) -> bool:
     return _scan_head(path, ent["off"]) == ent["head"]
 
 
+def _scan_full_sec() -> float:
+    """전체 재검증 주기(초) — ORCH_SCAN_FULL_SEC · 숫자 아님·0 이하 = 기본 1800."""
+    try:
+        v = float(os.environ.get("ORCH_SCAN_FULL_SEC", "") or 1800)
+        return v if v > 0 else 1800.0
+    except ValueError:
+        return 1800.0
+
+
+def _scan_full_due(st, ent, now_ns: int) -> bool:
+    """R375 d9a7f80d 검토(12-20) 안전 재구축: 다섯 창 지문 밖 중간 수정 뒤 이어 쓰기는 증분으로 못 잡는다 →
+    마지막 전체 읽기(full) 뒤에 파일이 바뀌었고 그 전체 읽기가 주기보다 오래됐으면 처음부터 다시 읽는다.
+    바뀌지 않은 파일(끝난 세션)은 다시 읽지 않고, 틀린 값이 남을 수 있는 시간은 주기 안으로 제한된다.
+    full 기록이 없는 옛 항목 = 한 번 전체 재검증."""
+    full = ent.get("full")
+    if not isinstance(full, int) or isinstance(full, bool):
+        return True
+    return st.st_mtime_ns > full and now_ns - full > _scan_full_sec() * 1e9
+
+
 def _scan_jsonl(jsonl_path: str, default_model: str = "", ts_prefix: str = "") -> tuple[float, int, int, int]:
     """(비용 USD, input, cache_write, cache_read) — message.id 별 마지막 usage 만 센다.
 
@@ -1229,8 +1249,11 @@ def _scan_jsonl(jsonl_path: str, default_model: str = "", ts_prefix: str = "") -
     # R375 4b430013·d9a7f80d (12-20 반례 4건): 종전 크기만 비교 → ① 같은 크기 내용 교체 = 옛 값 ② 교체(rename·재생성)·truncate 뒤
     #   옛 크기보다 커지면 옛 오프셋부터 읽어 앞부분 누락 ③ 항목 구조 손상 = 예외를 삼켜 0 표시.
     #   → 항목 형식 검사 · 파일 ID(st_ino)·앞부분 지문(앞 4KB sha1)·mtime 으로 «같은 파일의 이어 쓰기» 일 때만 증분, 아니면 처음부터
+    now_ns = __import__("time").time_ns()
     if not _scan_entry_ok(ent) or ent["size"] > size or not _scan_same_file(jsonl_path, st, ent):
-        ent = {"size": 0, "off": 0, "ids": {}}
+        ent = {"size": 0, "off": 0, "ids": {}, "full": now_ns}
+    elif _scan_full_due(st, ent, now_ns):
+        ent = {"size": 0, "off": 0, "ids": {}, "full": now_ns}
     if ent["size"] != size or ent.get("mtime") != st.st_mtime_ns:
         try:
             with open(jsonl_path, "rb") as f:

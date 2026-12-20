@@ -302,6 +302,78 @@ def test_scan_corrupt_cache_entry_shape_rebuilds(scan):
     assert inc(p) == full(p)
 
 
+def _mid_edit_outside_windows(p):
+    """지문 다섯 창(앞·1/4·1/2·3/4·끝 4KB) 어디에도 걸리지 않는 레코드 하나를 같은 길이로 바꾼 뒤 1줄 이어 쓴다."""
+    import time as _t
+    lines = [rec(i, 10) for i in range(1, 301)]
+    p.write_text("".join(lines), encoding="utf-8")
+    inc(p)
+    off = p.stat().st_size
+    wins = [(s, s + sc._SCAN_HEAD) for s in {0, off // 4, off // 2, (off * 3) // 4, max(0, off - sc._SCAN_HEAD)}]
+    pos, target = 0, None
+    for i, ln in enumerate(lines):
+        b = len(ln.encode("utf-8"))
+        if all(pos + b <= s or pos >= e for s, e in wins):
+            target = i
+            break
+        pos += b
+    assert target is not None
+    new = rec(target + 1, 99)
+    assert len(new) == len(lines[target])
+    lines[target] = new
+    _t.sleep(0.05)                               # 전체 읽기 시각보다 뒤의 수정 시각
+    p.write_text("".join(lines) + rec(999, 10), encoding="utf-8")
+
+
+def test_scan_mid_edit_outside_windows_is_known_limit_within_period(scan, monkeypatch):
+    """반례 고정: 주기 안에서는 창 밖 중간 수정을 증분이 못 잡는다 (append-only 계약 밖 · 검토 지적 그대로 재현)."""
+    monkeypatch.setenv("ORCH_SCAN_FULL_SEC", "86400")
+    p = scan / "s.jsonl"
+    _mid_edit_outside_windows(p)
+    assert inc(p) != full(p)
+
+
+def test_scan_mid_edit_outside_windows_rebuilt_after_period(scan, monkeypatch):
+    """안전 재구축: 마지막 전체 읽기 뒤 바뀐 파일은 주기가 지나면 처음부터 다시 읽어 전체 계산과 같아진다."""
+    import time as _t
+    monkeypatch.setenv("ORCH_SCAN_FULL_SEC", "86400")
+    p = scan / "s.jsonl"
+    _mid_edit_outside_windows(p)
+    assert inc(p) != full(p)                     # 주기 안 = 틀린 값 (위 반례)
+    ent = next(iter(sc._SCAN.values()))
+    ent["seen"] = os.stat(p).st_mtime_ns + 3_000_000_000   # 실제 렌더처럼 수정 2초+ 뒤 확인 (mtime 같은 값 보정 장치 배제)
+    assert inc(p) != full(p)                     # 변경 없는 렌더도 주기 안이면 틀린 값 그대로
+    monkeypatch.setenv("ORCH_SCAN_FULL_SEC", "0.01")
+    _t.sleep(0.05)
+    assert inc(p) == full(p)                     # 주기 지남 + 전체 읽기 뒤 수정 = 재구축
+
+
+def test_scan_full_due_skips_unchanged_file(scan, monkeypatch):
+    """바뀌지 않은 파일(끝난 세션)은 주기가 지나도 다시 읽지 않는다 (비용 상한)."""
+    import time as _t
+    p = scan / "s.jsonl"
+    p.write_text(rec(1) + rec(2), encoding="utf-8")
+    _t.sleep(0.05)
+    inc(p)
+    ent = next(iter(sc._SCAN.values()))
+    monkeypatch.setenv("ORCH_SCAN_FULL_SEC", "0.01")
+    _t.sleep(0.05)
+    assert sc._scan_full_due(os.stat(p), ent, _t.time_ns()) is False
+
+
+@pytest.mark.parametrize("val,exp", [("", 1800.0), ("abc", 1800.0), ("0", 1800.0), ("-5", 1800.0), ("60", 60.0)])
+def test_scan_full_sec_env(monkeypatch, val, exp):
+    monkeypatch.setenv("ORCH_SCAN_FULL_SEC", val)
+    assert sc._scan_full_sec() == exp
+
+
+def test_scan_full_due_old_entry_without_stamp(scan):
+    """full 기록이 없는 옛 캐시 항목 = 한 번 전체 재검증."""
+    p = scan / "s.jsonl"
+    p.write_text(rec(1), encoding="utf-8")
+    assert sc._scan_full_due(os.stat(p), {"size": 1, "off": 1, "ids": {}}, 0) is True
+
+
 def test_scan_concurrent_append_by_other_process(scan):
     """다른 프로세스가 append 하는 동안 반복 증분 읽기 → 끝난 뒤 전체 재계산과 같고 중복 0."""
     p = scan / "s.jsonl"
