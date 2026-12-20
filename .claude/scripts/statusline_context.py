@@ -1112,8 +1112,17 @@ def _scan_load() -> dict:
     global _SCAN
     if _SCAN is None:
         try:
-            with open(_SCAN_PATH, encoding="utf-8") as f:
-                _SCAN = json.load(f)
+            with open(_SCAN_PATH, "rb") as f:
+                raw = f.read()
+            # R375 ce9fa9bd (12-20 실측 3회): 이 캐시(2.19MB)는 렌더마다 읽힌다 — json 50.8ms vs orjson 20.6ms · 결과 dict 동일 ·
+            #   orjson 없는 PC = 표준 json (같은 결과) · 쓰기(_scan_save)는 표준 json 그대로 (형식 불변)
+            try:
+                import orjson as _oj
+                _SCAN = _oj.loads(raw)
+            except ImportError:
+                _SCAN = json.loads(raw.decode("utf-8"))
+            if not isinstance(_SCAN, dict):
+                _SCAN = {}
         except Exception:
             _SCAN = {}
     return _SCAN

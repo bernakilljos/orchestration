@@ -21,8 +21,11 @@ def pytest_env_items(environ=None) -> list:
 # R375 0489578f (12-19 재현): gate-isolated.env_key 는 ORCH_*·PYTHON*·STATUSLINE_* 를, independent_verifier._env_fp_calc 은
 #   ORCA_GATE_* 를 각자만 넣어 한쪽 지문만 바뀌었다(ORCA_GATE_WORKERS·ORCH_WEB_CONTROL·PYTHONHASHSEED 실측) → 두 경로가 이 집합 하나를 쓴다.
 #   의미별: 실행기(PYTHON*) · 상태줄 렌더(STATUSLINE_*) · 게이트 정책(REGRESSION_GATE_*·ORCA_GATE_*·ORCH_GATE_*) · 기능 플래그(ORCH_*) · pytest(PYTEST_*)
+# R375 0489578f 분류표(12-20): 영향 선택 방식 ORCA_IMPACT_INDEX(레거시 alias · 0/shadow/1) 는 ORCH_IMPACT_INDEX 와 같은 설정인데
+#   접두사 규칙(ORCA_GATE_·ORCH_)에 안 걸려 레거시 이름으로 줄 때만 지문에서 빠졌다 → 이름으로 넣는다.
+#   ORCA_BATCH_*·ORCA_PSF·ORCA_GATE_TIMING_TESTS 는 부모→자식 내부 통로(값 = 실행마다 다른 임시 경로) · ORCA_TEST_MODE 는 원장 쓰기 가드 → 지문 제외
 AFFECTING_NAMES = ("PYTHONPATH", "PYTHONHASHSEED", "PYTHONUTF8", "PYTHONDONTWRITEBYTECODE",
-                   "STATUSLINE_CACHE_SEC", "STATUSLINE_HEAVY_TTL")
+                   "STATUSLINE_CACHE_SEC", "STATUSLINE_HEAVY_TTL", "ORCA_IMPACT_INDEX")
 AFFECTING_PREFIXES = ("REGRESSION_GATE_", "ORCA_GATE_", "ORCH_")
 # 격리 폴더 위치·이력 폴더는 결과와 무관 (값이 실행마다 달라 넣으면 같은 조건인데 지문이 달라짐)
 AFFECTING_IGNORED = ("ORCH_GATE_WORKTREE", "ORCH_GATE_HISTORY_DIR")

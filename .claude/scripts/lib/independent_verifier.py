@@ -1366,6 +1366,40 @@ def pytest_configure(config):
     _W["worker"] = hasattr(config, "workerinput")   # xdist 일꾼은 기록 안 함 (컨트롤러가 같은 보고를 다시 받음 · 중복 방지)
 
 
+_ORDER = os.environ.get("ORCH_GATE_FILE_ORDER")
+
+
+def _fname(item):
+    return item.nodeid.split("::", 1)[0].replace("\\\\", "/").rsplit("/", 1)[-1]
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_collection_modifyitems(config, items):
+    """R824 ba92800a: 파일 단위 배정 순서 = 이력 없는 파일(시험 수 많은 순) → 이력 중앙값 긴 순.
+    파일 안 순서·시험 집합은 그대로(안정 정렬) · 모든 일꾼이 같은 입력이라 같은 순서(xdist 수집 일치 검사 유지)."""
+    if not _ORDER:
+        return
+    try:
+        with open(_ORDER, encoding="utf-8") as f:
+            est = json.load(f)
+    except (OSError, ValueError):
+        return
+    if not isinstance(est, dict):
+        return
+    cnt = Counter(_fname(i) for i in items)
+    first = {}
+    for n, i in enumerate(items):
+        first.setdefault(_fname(i), n)
+
+    def key(i):
+        f = _fname(i)
+        v = est.get(f)
+        known = isinstance(v, (int, float)) and not isinstance(v, bool) and v == v and 0 <= v < float("inf")
+        return (1, -float(v), first[f]) if known else (0, -cnt[f], first[f])
+
+    items[:] = sorted(items, key=key)
+
+
 def pytest_sessionstart(session):
     if not _W["worker"]:
         _TIMING["started"] = time.monotonic()
@@ -2470,8 +2504,11 @@ def _gate_cpu_budget() -> tuple:
             k = k if 1 <= k <= 9 else 1
         except (TypeError, ValueError, OverflowError):
             k = 1
-        samples = sorted(float(_ps.cpu_percent(interval=0.5)) for _ in range(k))
-        load = samples[len(samples) // 2]
+        samples = [float(_ps.cpu_percent(interval=0.5)) for _ in range(k)]
+        # 12-20 51067034 반례: NaN 은 예외가 아니라 sorted 위치에 따라 중앙값이 정상값([nan,50,60]→50)이 되거나 NaN([50,nan,60])이 돼
+        #   같은 입력이 순서만으로 step-1/step-2 로 갈렸다 → 비정상 표본이 하나라도 있으면 측정 불가(아래 fallback · 단일 표본 경로와 같은 계약)
+        bad = [s for s in samples if not (math.isfinite(s) and 0.0 <= s <= 100.0)]
+        load = bad[0] if bad else sorted(samples)[len(samples) // 2]
     except Exception as e:  # noqa: BLE001
         return _fallback(f"CPU 부하 측정 불가({type(e).__name__})")
     if not math.isfinite(load) or not (0.0 <= load <= 100.0):
@@ -2836,13 +2873,13 @@ def _live_reservations() -> Optional[List[dict]]:
         return None
 
 
-def _estimate_test_sec(cwd: Path, args: List[str]) -> tuple:
-    """(직렬로 돌 때 예상 초, 근거) — 최근 게이트 결과의 파일별 실측 시간 합. 이력에 없는 파일만 «시험 수 × 최근 평균» 으로 보조 추정.
-    nodeid 로 일부만 고르면 그 파일 시간을 시험 수 비율로 나눈다."""
-    hist: Dict[str, float] = {}
+def _file_sec_history(limit: int = 5) -> tuple:
+    """({파일 이름: [최근→과거 실측 초]}, 전체 시험 초 합, 전체 시험 수) — 최근 게이트 결과 limit 개의 run_events.file_sec.
+    _estimate_test_sec(자원 예약 추정)와 _gate_file_order(배정 순서)가 같은 이력을 쓴다."""
+    hist: Dict[str, List[float]] = {}
     tot_sec, tot_n = 0.0, 0
     d = _gate_resv_file().parent
-    for f in sorted(d.glob("regression-gate.*.json"), key=lambda p: p.stat().st_mtime, reverse=True)[:5]:
+    for f in sorted(d.glob("regression-gate.*.json"), key=lambda p: p.stat().st_mtime, reverse=True)[:limit]:
         try:
             g = json.loads(f.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -2853,7 +2890,35 @@ def _estimate_test_sec(cwd: Path, args: List[str]) -> tuple:
                 tot_n += len(e.get("executed_ids") or []) or int((e.get("executed_ids_packed") or {}).get("count") or 0)   # 큰 목록은 압축 보관
                 one: Dict[str, float] = e.get("file_sec") or {}
                 for k, v in one.items():
-                    hist.setdefault(k, float(v))
+                    try:
+                        x = float(v)
+                    except (TypeError, ValueError):
+                        continue
+                    if math.isfinite(x) and x >= 0:
+                        hist.setdefault(k, []).append(x)
+    return hist, tot_sec, tot_n
+
+
+def _gate_file_order() -> Optional[Dict[str, float]]:
+    """R824 긴급 보완(ba92800a): 병렬 배정 순서용 파일별 예상 초 = 최근 게이트 5개의 실측 중앙값.
+    xdist loadfile 기본 순서는 «파일당 시험 수 많은 순»(--loadscope-reorder 기본값) 이라 시험 수는 적고 오래 걸리는 파일이
+    뒤로 밀려 꼬리 대기가 생긴다 — 오래 걸린 파일부터 넘긴다(LPT). 이력 없는 파일은 플러그인이 맨 앞(시험 수 순)에 둔다.
+    끄기: ORCH_GATE_ORDER=count (종전 순서) · 이력이 없으면 None = 종전 순서."""
+    if os.environ.get("ORCH_GATE_ORDER", "").strip().lower() == "count":
+        return None
+    try:
+        hist, _s, _n = _file_sec_history()
+    except Exception:  # noqa: BLE001 — 순서 최적화 실패는 종전 순서로 (시험 집합은 그대로)
+        return None
+    import statistics
+    return {k: round(statistics.median(v), 3) for k, v in hist.items() if v} or None
+
+
+def _estimate_test_sec(cwd: Path, args: List[str]) -> tuple:
+    """(직렬로 돌 때 예상 초, 근거) — 최근 게이트 결과의 파일별 실측 시간 합. 이력에 없는 파일만 «시험 수 × 최근 평균» 으로 보조 추정.
+    nodeid 로 일부만 고르면 그 파일 시간을 시험 수 비율로 나눈다."""
+    hist_all, tot_sec, tot_n = _file_sec_history()
+    hist: Dict[str, float] = {k: v[0] for k, v in hist_all.items() if v}   # 종전과 같음: 가장 최근 값
     avg = tot_sec / tot_n if tot_n else None
     files: Dict[Path, set] = {}
     for a in args:
@@ -3880,6 +3945,20 @@ def _pytest_run(cwd: Path, tests: List[str], timeout: Optional[int], nopyc: bool
     env.update({"ORCA_BATCH_OUTCOMES": str(Path(_td) / "outcomes.jsonl"), "ORCA_BATCH_PLANNED": str(Path(_td) / "planned.json"),
                 "ORCA_BATCH_STATUS": str(Path(_td) / "session.json"),
                 "PYTHONPATH": _td + os.pathsep + env.get("PYTHONPATH", "")})
+    order_args: List[str] = []
+    file_order = "count"                              # 종전: xdist 기본 (파일당 시험 수 많은 순)
+    env.pop("ORCH_GATE_FILE_ORDER", None)             # gate41 실측: 바깥 게이트 값이 안쪽 실행(직렬 포함)으로 새지 않게 — 이번 실행이 정할 때만 넣는다
+    if workers:
+        est = _gate_file_order()
+        if est:
+            try:
+                (Path(_td) / "file_order.json").write_text(json.dumps(est, ensure_ascii=False), encoding="utf-8")
+                env["ORCH_GATE_FILE_ORDER"] = str(Path(_td) / "file_order.json")
+                order_args = ["--no-loadscope-reorder"]   # 수집 순서(플러그인이 정함)대로 배정
+                file_order = f"history_median({len(est)})"
+            except OSError:
+                pass
+    _LAST_GATE_WORKERS["file_order"] = file_order
     import uuid as _uuid
     from datetime import datetime, timezone
     run_id = _uuid.uuid4().hex
@@ -3889,7 +3968,7 @@ def _pytest_run(cwd: Path, tests: List[str], timeout: Optional[int], nopyc: bool
         r = _run_with_peak([sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--tb=no", "-rfEs",
                             "-p", "orca_batch_outcomes",
                         "--color=no", "--durations=15", "--durations-min=1.0",
-                        *(["-n", str(workers), "--dist", "loadfile"] if workers else []),
+                        *(["-n", str(workers), "--dist", "loadfile", *order_args] if workers else []),
                         *(["-m", mark] if mark else []), *tests],
                            cwd=str(cwd), timeout=timeout, env=env)
     finally:
@@ -3917,7 +3996,7 @@ def _pytest_run(cwd: Path, tests: List[str], timeout: Optional[int], nopyc: bool
                              "reservation_wait_sec": reservation_wait_sec,
                              "selected": list(tests), "returncode": int(r.returncode),
                              "planned_at": (run_nodes or {}).get("planned_at"),
-                             "workers": int(workers or 1), "planned_ids": list((run_nodes or {}).get("planned") or []),
+                             "workers": int(workers or 1), "file_order": file_order, "planned_ids": list((run_nodes or {}).get("planned") or []),
                               "executed_ids": sorted((run_nodes or {}).get("executed") or {}),
                               "executed_report_order": list((run_nodes or {}).get("executed") or {}),
                              "outcomes": dict((run_nodes or {}).get("executed") or {}),

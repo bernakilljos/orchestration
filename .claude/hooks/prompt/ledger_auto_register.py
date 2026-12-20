@@ -73,10 +73,102 @@ def _scheduled_prompt(prompt: str, payload: dict) -> bool:
     if not os.path.isfile(tr):
         return False
     try:
-        import user_approval
-        return user_approval.scheduled_by_agent(prompt, tr)
+        want = " ".join((prompt or "").split())
+        return bool(want) and want in _scheduled_prompts_incremental(tr)
     except Exception:  # noqa: BLE001 — 판정 실패 = 등록하는 쪽
         return False
+
+
+def _scheduled_prompts_incremental(transcript: str) -> set:
+    """R375 훅 I/O R1 (12-20 조사: 매 프롬프트 대화 기록 전체 읽기 = 중앙 107ms · 큰 세션 650~700ms):
+    예약 도구(user_approval._SCHEDULERS)가 넣은 프롬프트 집합을 파일별 «마지막으로 읽은 완결 줄 끝 오프셋» 과 함께
+    임시 폴더에 캐시하고, 늘어난 부분만 읽는다. 판정 기준(도구 이름·input.prompt 공백 정규화 일치)은 정본과 같다.
+    파일이 줄었거나(교체·잘림) 캐시가 깨지면 처음부터 다시 읽는다. 끝의 미완결 줄은 오프셋에 넣지 않는다(다음에 다시 읽음).
+    승인 경로(user_approval.scheduled_by_agent · fail-closed)는 바꾸지 않는다 — 여기는 원장 등록용(fail-open)."""
+    import glob
+    import tempfile
+    from user_approval import _SCHEDULERS
+    key = hashlib.sha1(os.path.normcase(os.path.abspath(transcript)).encode("utf-8")).hexdigest()[:16]
+    cache_p = os.path.join(tempfile.gettempdir(), "orch-sched-cache", key + ".json")
+    try:
+        with open(cache_p, encoding="utf-8") as f:
+            cache = json.load(f)
+        if not isinstance(cache, dict) or not isinstance(cache.get("files"), dict):
+            raise ValueError
+    except (OSError, ValueError):
+        cache = {"files": {}, "prompts": []}
+    files, found = cache["files"], set(cache.get("prompts") or [])
+    paths = [transcript, *glob.glob(os.path.join(glob.escape(os.path.splitext(transcript)[0]), "subagents", "**", "*.jsonl"),
+                                    recursive=True)]
+    changed = False
+    for path in paths:
+        try:
+            size = os.path.getsize(path)
+        except OSError:
+            continue
+        off = files.get(path, 0)
+        if not isinstance(off, int) or off < 0 or off > size:
+            # 잘림·교체 = 전체 다시 (다른 파일 몫도 버리고 처음부터)
+            return _rescan(transcript, paths, cache_p, _SCHEDULERS)
+        if off == size:
+            continue
+        with open(path, "rb") as f:
+            f.seek(off)
+            data = f.read(size - off)
+        end = data.rfind(b"\n")
+        if end < 0:
+            continue                                              # 완결 줄 없음 = 다음 프롬프트에 다시
+        _collect(data[:end + 1], found, _SCHEDULERS)
+        files[path] = off + end + 1
+        changed = True
+    if changed:
+        _save_cache(cache_p, files, found)
+    return found
+
+
+def _collect(data: bytes, found: set, schedulers) -> None:
+    for raw in data.split(b"\n"):
+        line = raw.decode("utf-8", "replace")
+        if '"tool_use"' not in line or not any(s in line for s in schedulers):
+            continue
+        try:
+            blocks = (json.loads(line).get("message") or {}).get("content")
+        except (ValueError, AttributeError):
+            continue
+        for b in blocks if isinstance(blocks, list) else ():
+            if isinstance(b, dict) and b.get("type") == "tool_use" and b.get("name") in schedulers:
+                p = " ".join(str((b.get("input") or {}).get("prompt") or "").split())
+                if p:
+                    found.add(p)
+
+
+def _rescan(transcript: str, paths, cache_p: str, schedulers) -> set:
+    files, found = {}, set()
+    for path in paths:
+        try:
+            with open(path, "rb") as f:
+                data = f.read()
+        except OSError:
+            continue
+        end = data.rfind(b"\n")
+        if end >= 0:
+            _collect(data[:end + 1], found, schedulers)
+            files[path] = end + 1
+        else:
+            files[path] = 0
+    _save_cache(cache_p, files, found)
+    return found
+
+
+def _save_cache(cache_p: str, files: dict, found: set) -> None:
+    try:
+        os.makedirs(os.path.dirname(cache_p), exist_ok=True)
+        tmp = cache_p + f".{os.getpid()}.tmp"
+        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+            json.dump({"files": files, "prompts": sorted(found)}, f, ensure_ascii=False)
+        os.replace(tmp, cache_p)
+    except OSError:
+        pass                                                      # 캐시 저장 실패 = 다음에 다시 읽을 뿐 (판정은 이미 끝)
 
 
 # 2026-11-06 R167~R170: 붙여 넣은 평가 보고가 안의 '해줘'·'유료'·'배포' 단어로 실행·승인 요청에 등록됐다.

@@ -2573,6 +2573,7 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
                 print("[오류] provenance 기록 실패 — 이번 실행 증거 없음 · 남아 있는 이전 기록을 현재 결과로 해석 금지 · 전파 미완료",
                       file=sys.stderr)
                 rc = 2
+            _propagation_ledger(target, rec, held, pend, pnotes, rc, len(stats.get("target-custom") or []))
         return rc
 
     for tree in TREES:
@@ -3387,6 +3388,47 @@ def _release_version(head: str, manifest_hash: str, now: datetime.datetime | Non
         return ver, ""
     finally:
         _pl.release(fd)
+
+
+def _propagation_ledger_path(target: Path):
+    """kit 쪽 전파 원장 (append-only JSONL) — ORCH_PROPAGATION_LEDGER 로 바꿀 수 있음(시험) · 임시 폴더 대상은 기본 기록 안 함."""
+    ov = os.environ.get("ORCH_PROPAGATION_LEDGER")
+    if ov:
+        return Path(ov)
+    if _is_temp_target(target):
+        return None
+    return KIT / ".claude" / "state" / "propagation-ledger.jsonl"
+
+
+def _propagation_ledger(target: Path, rec: dict, held: dict, pend, pnotes, rc: int, custom: int = 0) -> bool:
+    """R375 86cf991b·b6b4e284 (12-20): 종전 대상별 기록은 kit-merge-provenance.json 하나를 실행마다 덮어써 사건 타임라인·대상별
+    정본/설치 SHA 이력·예상 대비 실제 수가 남지 않았다 → 적용 실행마다 kit 원장에 한 줄 append(복구 원장과 같은 안전 쓰기 · 잠금).
+    단계 상태 분리: released·installed 는 이 실행이 관측(DONE·PARTIAL·HELD·FAILED) · loaded·executed·verified 는 대상 세션에서만
+    관측되므로 UNKNOWN + 사유(PENDING 으로 적지 않음 — 수신 경로가 없어 «곧 관측됨» 이 아님). 기록 실패는 rc 를 바꾸지 않고 경고."""
+    lp = _propagation_ledger_path(target)
+    if lp is None:
+        return False
+    files = rec.get("files") or {}
+    n_held = sum(len(v) if hasattr(v, "__len__") else 1 for k, v in (held or {}).items() if k != "kit-uncommitted")
+    st = rec.get("status")
+    installed = {"complete": "DONE", "no-change": "DONE", "partial": "PARTIAL", "all-held": "HELD",
+                 "failed": "FAILED"}.get(st, "UNKNOWN")
+    obs = {"state": "UNKNOWN", "reason": "대상 세션의 적재·실행·검증은 이 실행 밖에서만 관측됨 (대상 ACK 수신 경로 없음)"}
+    line = {"event": "propagation", "run_id": rec.get("run_id"), "target": str(target), "release_sha": rec.get("head"),
+            "version": rec.get("version"), "manifest_sha256": rec.get("kit_manifest_sha256"), "scope": rec.get("scope"),
+            "status": st, "rc": rc,
+            "counts": {"considered": len(files) + n_held + custom, "written": len(files), "target_custom": custom,
+                       "matched": sum(1 for v in files.values() if isinstance(v, dict) and v.get("match")),
+                       "mismatch": len((rec.get("verification") or {}).get("mismatch") or []), "held": n_held},
+            "recovery": {"pending": len(pend or []), "unknown": len(pnotes or [])},
+            "stages": {"released": ({"state": "DONE", "sha": rec.get("head")} if rec.get("head") else
+                                    {"state": "UNKNOWN", "reason": "정본 SHA 없음 (비Git 배포·확정 실패)"}),
+                       "installed": {"state": installed, "sha": rec.get("head") if installed == "DONE" else ""},
+                       "loaded": obs, "executed": obs, "verified": obs}}
+    ok = _recovery_append(lp, line)
+    if not ok:
+        print(f"    ⚠ 전파 원장 기록 실패: {lp} (전파 결과는 그대로)", file=sys.stderr)
+    return ok
 
 
 def _record_apply(target: Path, note: str) -> None:

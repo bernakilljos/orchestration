@@ -258,7 +258,8 @@
       "collab",
       "task_state",
       "next-actions",
-      "watchdog"
+      "watchdog",
+      "ini_markers"
     ]
   }
 }
