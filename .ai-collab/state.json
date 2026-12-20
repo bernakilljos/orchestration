@@ -629,13 +629,27 @@
       "status": "PARTIAL"
     },
     "R796": {
-      "linked": {
-        "ledger_id": "R809",
-        "blob": "9f458bf06b308fc87a71969f7593dc9bdea4e420",
-        "items_open": 1,
-        "at": "2026-12-13T22:48:43+00:00"
+      "head_commit": "ebad5bf0607212c096daa5dbbdb6483492076272",
+      "base_commit": "1946f94b467a3f58c31f3d559c60745956d1e2e5",
+      "range_tip": "ebad5bf0607212c096daa5dbbdb6483492076272",
+      "status": "PARTIAL",
+      "report": "reports/R796.md",
+      "reported_at": "2026-12-20T13:44:20+00:00",
+      "reviewed": false,
+      "items_sig": "665f66b0cf05",
+      "report_blob": "20b4512187a6028bf14e2d4d21fd227cfc7966b3",
+      "report_eps": [
+        {
+          "path": ".ai-collab/requests/R796.md",
+          "blob": "9f458bf06b308fc87a71969f7593dc9bdea4e420",
+          "session": "5214cfe488e0",
+          "attempt": 16
+        }
+      ],
+      "answered": {
+        ".ai-collab/requests/R796.md": "9f458bf06b308fc87a71969f7593dc9bdea4e420"
       },
-      "status": "PARTIAL"
+      "report_body_updated_at": "2026-12-20T13:44:41+00:00"
     },
     "R797": {
       "linked": {
@@ -701,7 +715,7 @@
       "status": "PARTIAL"
     }
   },
-  "last_head": "bd1fe1632b0a7d78db1de3ceea202da31ca38937",
+  "last_head": "ebad5bf0607212c096daa5dbbdb6483492076272",
   "seen": {
     ".ai-collab/requests/R329.md": "02f50b98f2798e1038348bd6b6b8696a3c7c6f90",
     ".ai-collab/requests/R332.md": "37119dbcac04fc796584685ce8f8186ad5144911",
@@ -734,7 +748,8 @@
     ".ai-collab/requests/R373.md": "f1529c24dfdc67a96c1ed2e4781332266c07bc5c",
     ".ai-collab/requests/R374.md": "3ca10879f47f7100057810cf1929987bc8bb7c51",
     ".ai-collab/reviews/R371.md": "1c8541f8fe3a2f958b54d1c1f7b8cde1902a00b4",
-    ".ai-collab/reviews/R369.md": "c3fc0440f9f804d18e0a30f34098c14a1d2c3dbf"
+    ".ai-collab/reviews/R369.md": "c3fc0440f9f804d18e0a30f34098c14a1d2c3dbf",
+    ".ai-collab/requests/R796.md": "9f458bf06b308fc87a71969f7593dc9bdea4e420"
   },
   "last_poll_hit": "2026-12-19T04:44:23+00:00",
   "handled": {
@@ -765,7 +780,8 @@
     "R370": "f0a81e7690132d7458d9c59a2dcc4cd90b496b47",
     "R372": "bbcc796f4f2013611abc5b42bd63bbc771b11cb8",
     "R373": "0ee2440eca7ce846f1e4a6b01765594c5483eeec",
-    "R374": "e19bd44b9fc8ebefa121fa6045520618e35a9532"
+    "R374": "e19bd44b9fc8ebefa121fa6045520618e35a9532",
+    "R796": "ebad5bf0607212c096daa5dbbdb6483492076272"
   },
   "inflight": {
     ".ai-collab/requests/R347.md": {
@@ -844,14 +860,6 @@
     },
     ".ai-collab/requests/R795.md": {
       "blob": "9b747351d1c4a9d817d0a349876ea144fb6b3334",
-      "at": "2026-12-19T04:35:00+00:00",
-      "n": 16,
-      "first": "2026-12-13T15:19:52+00:00",
-      "wh": "ccfec41e7eff4de78daff03af8d83c7edc8bef4d",
-      "sid": "5214cfe488e0"
-    },
-    ".ai-collab/requests/R796.md": {
-      "blob": "9f458bf06b308fc87a71969f7593dc9bdea4e420",
       "at": "2026-12-19T04:35:00+00:00",
       "n": 16,
       "first": "2026-12-13T15:19:52+00:00",
@@ -8175,10 +8183,6 @@
       "text": "R375@1a4f9ad84af2c536 (검토 P0) 후보(거짓 성공): setup/setup.bat L239–251은 하위 모듈 반환값을 집계하지만 setup/modules/13-init-state-db.bat(20213cbb) L14–44/L57–59는 대상/Pyt"
     },
     {
-      "id": "R375@01f4a79d16810846",
-      "text": "R375@01f4a79d16810846 (검토 P0) 후보(설치 시 원복/오염): .claude/commands/install-to.md(c2171c43) L22–30/L47–61/L63–81은 plugins 및 state/context-cache를 복사하고 setti"
-    },
-    {
       "id": "R375@ce4fcf092c7f898a",
       "text": "R375@ce4fcf092c7f898a (검토 P0) 자원: 물리/commit/CPU/프로세스 트리 및 작업별 검증된 peak 기반 동적 병렬도·분할·모델 선택. 미측정은 UNKNOWN, 보수적 admission, 체크포인트와 제한 재시도. 66차 nodeid/dead"
     },
@@ -8689,6 +8693,10 @@
     ".ai-collab/requests/R375.md": {
       "blob": "ffc6b603b1de0a06c784840cff700cc6419fb3cb",
       "at": "2026-12-17T09:59:55+00:00"
+    },
+    ".ai-collab/requests/R796.md": {
+      "blob": "9f458bf06b308fc87a71969f7593dc9bdea4e420",
+      "at": "2026-12-20T13:44:21+00:00"
     }
   }
 }
