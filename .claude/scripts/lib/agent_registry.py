@@ -380,6 +380,13 @@ def run_dag(tasks: List[Dict[str, Any]], cwd: str, max_parallel: Optional[int] =
                 if "edit" in nt["needs"] and not nt["allow_paths"]:
                     results[tid].setdefault("spawn_rejected", []).append(f"{nid}: edit without permitted paths")
                     continue
+                # R795 Q05 최소권한: 모델 출력이 부모보다 큰 능력을 요구하면 거부 · edit 는 위 spawn_allow_paths 로 이미 제한
+                # 허용 = 부모 needs ∪ read ∪ 부모 spawn_needs(사전 허락) · 알 수 없는 능력은 거부(DAG 전체가 죽지 않게)
+                allowed = set(t.get("needs") or []) | {"read", "edit"} | set(t.get("spawn_needs") or [])
+                over = sorted(set(nt["needs"]) - (allowed & set(TOOL_CAPS)))
+                if over:
+                    results[tid].setdefault("spawn_rejected", []).append(f"{nid}: 부모 권한 초과 needs {over}")
+                    continue
                 by_id[nid] = nt
                 tasks.append(nt)
                 pending[nid] = nt
