@@ -2628,3 +2628,17 @@ def test_bat_syntax_checker_catches_defects_and_passes_kit_bats(tmp_path):
     (tmp_path / "bad.bat").write_bytes(good + b"goto NOPE" + crlf)
     r = iv.staged_syntax_check(tmp_path, ["ok.bat", "bad.bat"])
     assert "ok.bat" in r["checked"] and [e["file"] for e in r["errors"]] == ["bad.bat"] and not r["unchecked"]
+
+
+def test_regression_gate_staged_list_failure_is_blocked_not_skip(tmp_path, monkeypatch):
+    """12-21 바로잡기: git diff --cached 가 실패(부하 중 시간 초과)하면 '변경 없음 = skip' 으로 시험 없이 커밋을 허용했다 —
+    전체 회귀에서만 test_regression_gate_risk_tier_and_user_forced_full 이 risk_tier KeyError 로 흔들리던 원인."""
+    import independent_verifier as iv
+    r = _regress_repo(tmp_path)
+    (r / "src" / "mod.py").write_text((r / "src" / "mod.py").read_text(encoding="utf-8") + "# n\n", encoding="utf-8")
+    _git(r, "add", "src/mod.py")
+    real = iv._run_git_in
+    monkeypatch.setattr(iv, "_run_git_in",
+                        lambda c, a, timeout=10: None if a[:2] == ["diff", "--cached"] else real(c, a, timeout))
+    res = iv.regression_gate(r)
+    assert res["status"] == "blocked" and "diff --cached" in res["reason"], res

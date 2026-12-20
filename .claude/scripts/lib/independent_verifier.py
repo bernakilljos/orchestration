@@ -4719,7 +4719,12 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
         timeout = _gate_timeout()
     gate_deadline = gate_started + max(0.0, float(timeout))
     tree = (_run_git_in(cwd, ["write-tree"]) or "").strip()
-    staged = [p.strip() for p in (_run_git_in(cwd, ["diff", "--cached", "--name-only"]) or "").splitlines() if p.strip()]
+    _staged_out = _run_git_in(cwd, ["diff", "--cached", "--name-only"])
+    # 12-21 바로잡기: 목록 조회 실패(부하 중 10초 시간 초과 등)를 '변경 없음' 으로 읽어 skip(시험 없이 커밋 허용)하던 것 →
+    #   못 읽었으면 blocked (아래 not tree 분기와 같이) · 재현 .claude/tmp/fx · 전체 회귀에서만 risk_tier KeyError 로 보이던 흔들림
+    if _staged_out is None:
+        tree = ""
+    staged = [p.strip() for p in (_staged_out or "").splitlines() if p.strip()]
     code = [p for p in staged if p.lower().endswith(_CODE_EXT)]
     res: Dict[str, Any] = {"tree": tree, "code_tree": code_fingerprint(cwd), "at": int(_t.time()), "changed_code": code,
                            "tests": [], "failures": [], "baseline_failures": [], "new_failures": []}
@@ -4764,7 +4769,8 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
     syn = staged_syntax_check(cwd, code) if (tree and code) else {"errors": [], "checked": [], "unchecked": []}
     if not tree:
         res["status"] = "blocked"
-        res["reason"] = "스테이징 트리 해시를 못 얻음 (병합 충돌 중?)"
+        res["reason"] = ("스테이징 목록(git diff --cached)을 못 얻음 (시간 초과?) — 변경 없음으로 보지 않음" if _staged_out is None
+                         else "스테이징 트리 해시를 못 얻음 (병합 충돌 중?)")
         _syntax_verdict(res, {"errors": [], "checked": [], "unchecked": []})
     elif not code:
         res["status"] = "skip"

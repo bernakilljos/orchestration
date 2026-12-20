@@ -91,7 +91,8 @@ def test_vbs_syntax_check_without_running(tmp_path):
     assert iv.vbs_syntax_problem(good) == "" and not marker.exists()
     bad = tmp_path / "bad.vbs"
     bad.write_text("Option Explicit\r\nDim x\r\nIf x Then\r\n  x = 1\r\n", encoding="ascii")
-    assert "compilation error" in iv.vbs_syntax_problem(bad)
+    why = iv.vbs_syntax_problem(bad)
+    assert "compilation error" in why or "컴파일 오류" in why, why   # 오류 문구는 Windows 표시 언어를 따른다
     assert iv.vbs_syntax_problem(VBS) == ""
 
 
