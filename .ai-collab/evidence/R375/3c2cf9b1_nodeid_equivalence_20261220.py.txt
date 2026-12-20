@@ -1,0 +1,13 @@
+# 전체 수집의 파일별 nodeid 집합 == 그 파일 직접 경로 수집 집합 ? (전 파일 · 매번 새 프로세스 · --collect-only)
+import sys, subprocess, collections, json, os
+ids_py=os.path.join(os.environ["TEMP"],"ids.py"); out=os.path.join(os.environ["TEMP"],"eq_tmp.txt")
+def collect(args):
+    subprocess.run([sys.executable,"-X","utf8",ids_py,out,*args],capture_output=True)
+    return [l for l in open(out,encoding="utf-8").read().splitlines() if l]
+full=collect([".claude/scripts/tests"]); by=collections.defaultdict(set)
+for n in full: by[n.split("::")[0]].add(n)
+diff=[]
+for f,s in sorted(by.items()):
+    d=set(collect([".claude/scripts/"+f]))
+    if d!=s: diff.append(dict(file=f,full=len(s),direct=len(d),only_full=sorted(s-d)[:3],only_direct=sorted(d-s)[:3]))
+print(json.dumps(dict(files=len(by),nodeids=len(full),mismatch=len(diff),details=diff),ensure_ascii=False))
