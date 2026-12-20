@@ -683,6 +683,14 @@ def cmd_report(rid: str, base: str = "", status: str = "", head_override: str = 
             for _p, _e in ((f".ai-collab/{_k}/{rid}.md", (st.get("inflight", {}).get(f".ai-collab/{_k}/{rid}.md") or {}))
                            for _k in ("reviews", "requests")) if _e.get("blob")]
     _rb = _git("hash-object", "-w", str(out))   # 12-05: 객체 저장 — 보고 커밋 전에 다음 report 를 돌리면 직전 원문이 없어 과거 줄까지 재검사되던 것
+    # R375 7574aec3: 종전은 새 head 를 기록한 뒤 cmd_queue 에서 승인을 판정해, 직전 head 로 게시된 미소비 승인이
+    #   «마지막 보고 head 아님» 으로 거부됐다(375ef37f→15:57 · d926cac5→17:18 실측) → head 를 바꾸기 직전 옛 head 기준으로
+    #   같은 판정(_run_approvals)을 먼저 돌린다 · 기준·출처·원격 판 일치·신뢰 설정은 그대로 (순서만)
+    _prev_head = ((st.get("requests") or {}).get(rid) or {}).get("head_commit", "")
+    if _prev_head and _prev_head != head:
+        for _ln in _run_approvals(rid, st, _trust_remote_approval())[0]:
+            if "승인 신호 없음" not in _ln:
+                print(_ln)
     st["requests"][rid] = {"head_commit": head, "base_commit": base, "range_tip": tip, "status": status,
                            "report": f"reports/{rid}.md", "reported_at": now, "reviewed": False, "items_sig": sig,
                            **({"report_blob": _rb, "report_eps": _eps} if _rb else {}),
