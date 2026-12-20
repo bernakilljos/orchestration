@@ -122,3 +122,13 @@ def test_config_ext_is_gate_input_and_hook_agrees():
         assert bool(rx.search(n)) or n.lower().endswith(iv._CODE_EXT), n  # 커밋 훅도 게이트 요구
     for n in [".ai-collab/x.toml", "notes/config.toml.md", "README.md", "a.ini.bak"]:
         assert not iv._gate_input(n), n
+
+
+# ── 12-20 R375 0489578f (b50763c0 · pytest 공식 customize: 9.0+ pytest.toml·.pytest.toml 최우선 · .pytest.ini 도 pytest.ini 지위) ──
+@pytest.mark.parametrize("name", ["pytest.toml", ".pytest.toml", ".pytest.ini", "sub/.pytest.ini", "pytest.ini"])
+def test_pytest_priority_configs_force_full_and_fingerprint(name):
+    assert iv._gate_input(name)
+    assert iv._FULL_ALWAYS.search(name), name
+    sh = (KIT / ".claude/hooks/pre-commit-full-check.sh").read_text(encoding="utf-8")
+    rx = re.compile(re.search(r"POLICY_RX='([^']*)'", sh).group(1), re.I)
+    assert rx.search(name), name                                             # 커밋 훅도 게이트 요구

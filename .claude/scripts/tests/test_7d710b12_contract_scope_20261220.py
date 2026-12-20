@@ -147,3 +147,20 @@ def test_hold_reason_gate_copy_file_conflict_rejected(env, monkeypatch, reason, 
     assert (rc == 0) is ok, buf.getvalue()
     if not ok:
         assert rc == 4 and "고정 사본" in buf.getvalue()
+
+
+# ── 12-20 R375 7d710b12 (b50763c0): 사유 문자열 분류 ≠ 실제 차단 → 주장한 제약을 실측 사실과 대조해 기록 ──
+@pytest.mark.parametrize("reason,mem,gates,appr,expect", [
+    ("자원: 게이트 실행 중 CPU 경합으로 측정 오염", "normal", 1, None, {"resource": "supported"}),      # 진짜: 살아 있는 게이트
+    ("자원: 메모리 부족으로 대기", "blocked", 0, None, {"resource": "supported"}),                    # 진짜: 메모리 blocked
+    ("자원: CPU 부하라서 보류", "normal", 0, None, {"resource": "unverified"}),                        # 허위: 게이트 없음·메모리 정상
+    ("자원: 메모리 부족", "unknown", 0, None, {"resource": "unknown"}),                               # 측정 불가 = UNKNOWN 보존
+    ("승인 대기 중이라 보류", None, None, 2, {"approval": "supported"}),                               # 진짜: 대기 승인 있음
+    ("승인 대기 중이라 보류", None, None, 0, {"approval": "unverified"}),                              # 허위: 대기 승인 0
+    ("외부 판정 대기: ChatGPT 판정만 남음", None, None, None, {}),                                     # 주장 없음 = 대조 대상 아님(보존)
+])
+def test_hold_claim_facts_contrast(reason, mem, gates, appr, expect):
+    rl = _load("rl_claims", ".claude/scripts/request-ledger.py")
+    got = rl._hold_claim_facts(reason, mem=mem if mem is not None else "normal", gates=gates if gates is not None else 0,
+                               appr=appr if appr is not None else 0)
+    assert {k: v["verdict"] for k, v in got.items()} == expect, got

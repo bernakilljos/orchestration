@@ -49,3 +49,60 @@ def test_no_mark_ctx_still_runs(tmp_path, monkeypatch):
     m = _load()
     ctx = _Ctx({"prompt": "지금 상태가 어때?", "session_id": "s-nomark"}, with_mark=False)
     assert isinstance(m.run(ctx), str)                    # mark 없는 Mock ctx 도 예외 없이
+
+
+# ── 12-20 R375 a60ef0ea 잔여: 실사용 ledger-write 417~1,277ms vs 유휴 단계 합 ≈84ms → 원장 잠금 안쪽 구간 표시 ──
+RL = Path(__file__).resolve().parents[1] / "request-ledger.py"
+
+
+def test_locked_update_marks_inner_segments_in_order(monkeypatch):
+    sp = importlib.util.spec_from_file_location("rl_marks_test", RL)
+    rl = importlib.util.module_from_spec(sp)
+    sp.loader.exec_module(rl)
+
+    class _L:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+    saved = []
+    monkeypatch.setattr(rl, "_guard_operational", lambda *a, **k: None)
+    monkeypatch.setattr(rl, "_Lock", _L)
+    monkeypatch.setattr(rl, "_load", lambda: {"requests": []})
+    monkeypatch.setattr(rl, "_save", lambda d: saved.append(d))
+    labels = []
+    assert rl.locked_update(lambda d: True, mark=labels.append) is True
+    assert labels == ["lock-wait", "load", "apply", "save"] and saved
+    labels.clear()
+    assert rl.locked_update(lambda d: None, mark=labels.append) is None   # 저장 안 함 = save 표시 없음 (동작 그대로)
+    assert labels == ["lock-wait", "load", "apply"]
+    assert rl.locked_update(lambda d: None) is None                       # mark 없는 기존 호출 그대로
+
+
+def test_append_entry_forwards_prefixed_marks_and_falls_back(monkeypatch):
+    m = _load()
+    calls = []
+
+    class _New:
+        @staticmethod
+        def locked_update(fn, mark=None):
+            calls.append("new")
+            mark("lock-wait")
+            return None
+
+    class _Old:                        # 옛 판·시험 대역 — mark 인자 없음
+        @staticmethod
+        def locked_update(fn):
+            calls.append("old")
+            return None
+    for stub in (_New, _Old):
+        for attr in ("extract_items", "extract_counterexamples"):
+            setattr(stub, attr, staticmethod(lambda *a, **k: []))
+    got = []
+    monkeypatch.setattr(m, "_ledger_module", lambda: _New)
+    m._append_ledger_entry("가 고쳐줘", "s-x", "execute", mark=lambda lb: got.append("ledger-write." + lb))
+    assert got == ["ledger-write.lock-wait"]
+    monkeypatch.setattr(m, "_ledger_module", lambda: _Old)
+    m._append_ledger_entry("가 고쳐줘", "s-x", "execute", mark=lambda lb: got.append(lb))
+    assert calls == ["new", "old"]                                         # TypeError → 종전 호출로 대체

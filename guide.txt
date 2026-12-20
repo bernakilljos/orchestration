@@ -3148,6 +3148,11 @@ scheduler_only goal 33 등록 (PENDING · 수동 호출 X) · 다음 자연 사�
 - 2026-12-20 R375 7d710b12 (gate44 실측): Stop 재진입 상태 지문(_stop_state_fp)에 hold-next 보류 목록이 없어 첫 독립 후보를 보류해도 «같은 상태» 로 억제 → «그다음» 개발 후보(831987ac)가 다시 안내되지 않고 Stop 통과 · 유효 보류 목록(_held_now)을 지문에 포함(보류·만료마다 1회 재안내 · 같은 보류 상태는 종전대로 억제) · 시험 test_7d710b12_contract_scope_20261220.py(5 · 수정 전 판 1 fail)
 - 2026-12-20 R375 245b7a38 (gate47 DEV-IDLE 재발): hold-next 가 «게이트 사본과 같은 파일이라 충돌» 사유를 받아 후보 0 → 백그라운드 대기로 Stop 통과 · 격리 게이트는 고정 사본이라 작업 폴더 수정은 충돌 아님 → 게이트+파일 충돌류만 들고 다른 실제 제약(자원·승인·외부·사용자 결정·다른 PC)이 없는 사유는 rc 4 거부(_gate_file_conflict_only) · 시험 같은 파일 5경우(수정 전 판 2 fail) · hold-next 기존 계약 7파일 378 passed
 - 2026-12-20 R375 0489578f 잔여: 코드가 읽는 설정(.toml·.ini·.cfg)이 영향 선택에는 들고 게이트 지문·커밋 훅 게이트 요구에선 빠짐 → independent_verifier._GATE_POLICY_RX·pre-commit-full-check.sh POLICY_RX 에 같이 추가 (시험 test_e84cb641 대조)
+- 2026-12-20 R375 0489578f (pytest 9 공식): pytest.toml·.pytest.toml·.pytest.ini 도 pytest.ini 와 같은 최우선 설정 → _FULL_ALWAYS·_GATE_POLICY_RX 에 \.?pytest\.(ini|toml)
+- 2026-12-20 R375 963c66a1: 게이트 stages[].execution 의 *_sec 는 계층이 든 실행 전체 합(계층끼리 공유) → time_scope·time_additive=false 표시 (값 그대로 · 합산 금지)
+- 2026-12-20 R375 7d710b12: hold-next 사유가 주장한 자원·승인 제약을 그 시각 실측(메모리 판정·살아 있는 게이트 예약·대기 승인 수)과 대조해 dispatch-log claims 에 기록 · 맞지 않으면 경고(거부 X)
+- 2026-12-20 R375 a60ef0ea: 원장 locked_update 에 잠금 대기·읽기·변경·저장 구간 표시(mark) → 프롬프트 로그 ledger-auto-register.ledger-write.<구간> (구간 표시 받는 ctx 일 때만 · 동작 무변경)
+- 2026-12-20 R375 1a4f9ad8: setup.bat :STEP_RESULT 가 01-core rc 1·2 를 실패 단계로 집계해 최종 rc 로 넘기는지 실제 본문 실행 시험
 - 2026-12-19 R375 Adaptive shadow (3a432280): route.py --shadow-message 로만 불려 실제 호출 0건 → user_prompt_auto_planner 분류 직후 shadow 판정을 .claude/state/adaptive-shadow.jsonl 에 기록(선택 불변 · adopted False · 원문 미기록 · 끄기 ORCH_ADAPTIVE_SHADOW=0)
 - 2026-12-19 R375 경험 후보 환경 (d09a9756): mark-applied 결과 기록에 env 가 없어 promote-experience 환경 일치 확인이 실제로 한 번도 안 돎 → 기록기에 성공 환경(platform·python) 추가 · 후보에 env_status(verified=같은 환경 성공 / unknown=기록 없음·키 누락)·success_env 표시 (후보 판정 계약은 그대로)
 - 2026-12-19 R375 Predictive Scheduling P1 (a9a4cd89): lib/router.py RouteDecision.worker_count 가 고정 상수(codex 4 · 그 외 1)였음 → repair_sandbox.worker_cap(설정 orca-workers-config.json · RAM 표 · CPU 여유) 결과 사용 · RAM 80%↑ 0 · 측정 불가·판정 실패 1(UNKNOWN) · 근거는 reason «[worker_cap: …]» · route(resources=) 로 측정값 주입 가능

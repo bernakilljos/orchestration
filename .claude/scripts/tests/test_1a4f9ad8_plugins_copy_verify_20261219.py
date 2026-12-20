@@ -98,3 +98,33 @@ def test_target_only_extra_file_is_allowed(tmp_path):
 def test_count_only_check_removed():
     s = CORE.read_text(encoding="utf-8", errors="replace")
     assert "SRC_COUNT" not in s and "/L " in _block(s, "plugins-diff") and "exit /b 1" in _block(s, "plugins-copy")
+
+
+# ── 12-20 R375 1a4f9ad8 잔여 «재시도 후 부족의 상위 실패 전파 미입증»: setup.bat 이 01-core rc 1 을 실패 단계로 집계하고
+#    최종 종료 코드로 넘기는지 — 실제 setup.bat 의 :STEP_RESULT 본문을 그대로 뽑아 실행 (설치 전체는 실행하지 않음)
+@pytest.mark.skipif(os.name != "nt", reason="Windows 배치")
+@pytest.mark.parametrize("rc,kind,final", [(1, "FAILED", 1), (2, "MISSING", 1), (0, None, 0)])
+def test_setup_step_result_propagates_core_failure(tmp_path, rc, kind, final):
+    src = (ROOT / "setup" / "setup.bat").read_text(encoding="utf-8", errors="replace").splitlines()
+    assert any('call "%MOD%\\01-core.bat"' in l for l in src)
+    i = src.index(next(l for l in src if 'call "%MOD%\\01-core.bat"' in l))
+    assert src[i + 1].strip() == "call :STEP_RESULT 01-core"          # 01-core 바로 뒤에서 집계
+    start = src.index(":STEP_RESULT")
+    body = []
+    for l in src[start:]:
+        body.append(l)
+        if l.strip().lower() == "exit /b 0" and len(body) > 3 and "FAILED_STEPS" in "\n".join(body):
+            break
+    mod = tmp_path / "core_stub.bat"
+    mod.write_text("@exit /b %d\r\n" % rc, encoding="ascii")
+    bat = tmp_path / "harness.bat"
+    bat.write_text("\r\n".join(["@echo off", "setlocal EnableDelayedExpansion", 'set "LOGFILE=%s"' % (tmp_path / "log.txt"),
+                                "set ERRORS=0", 'set "FAILED_STEPS="', 'call "%s"' % mod, "call :STEP_RESULT 01-core",
+                                "echo STEPS=!FAILED_STEPS!", "set ERR=!ERRORS!", "if !ERR! GTR 1 set ERR=1",
+                                "endlocal & exit /b %ERR%", *body]) + "\r\n", encoding="utf-8")
+    r = subprocess.run(["cmd", "/c", str(bat)], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    assert r.returncode == final, r.stdout + r.stderr
+    if kind:
+        assert "01-core[%s rc=%d]" % (kind, rc) in r.stdout
+    else:
+        assert "STEPS=" in r.stdout and "01-core[" not in r.stdout

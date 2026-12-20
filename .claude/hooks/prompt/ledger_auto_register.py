@@ -555,7 +555,7 @@ def _ledger_module():
 
 
 def _append_ledger_entry(prompt: str, session_id: str, classification: str, intent: str = None,
-                         provenance: dict = None) -> dict:
+                         provenance: dict = None, mark=None) -> dict:
     """append-only · event_id 기반 중복 방지 (desc hash 는 참고만).
     intent = 승인 판정 대상 글 (직접 쓴 글 · 또는 지시로 판정된 붙여 넣은 글). desc 는 원문 그대로.
     2026-11-18 R303: 직접 읽고 쓰던 것을 request-ledger.locked_update 로 — 잠금 · 원자 저장 · 직전본 보관 ·
@@ -637,7 +637,15 @@ def _append_ledger_entry(prompt: str, session_id: str, classification: str, inte
         return True
 
     try:
-        _lm.locked_update(_apply)
+        if mark is None:
+            _lm.locked_update(_apply)
+        else:   # 12-20 a60ef0ea: 잠금 대기·읽기·변경·저장 구간 표시 (mark 를 받는 정본일 때만 · 시험 대역·옛 판은 종전 호출)
+            try:
+                _lm.locked_update(_apply, mark=mark)
+            except TypeError as te:
+                if "mark" not in str(te):
+                    raise
+                _lm.locked_update(_apply)
     except Exception as e:  # noqa: BLE001 — LedgerError 포함 · 기존 원장은 그대로
         return {"status": "write_error", "error": str(e)[:200]}
     if box.get("status") != "registered":
@@ -775,7 +783,10 @@ def run(ctx) -> str:
             ad = _adopted_paste(prompt)
             if ad:
                 prov = {"origin": ad[0], "pasted_ref": ad[1], "approval_text": ad[2]}
-        result = _append_ledger_entry(prompt, session_id, classification, intent, prov)
+        # 12-20 a60ef0ea: 잠금 안쪽 구간 표시는 구간 표시를 받는 ctx 일 때만 넘긴다 — 기존 시험 대역(위치 인자만 받는 _append_ledger_entry)
+        #   계약 보존 (test_approval_gate_p0 «lambda p, *a» · 키워드 추가 시 TypeError → 등록 0 실측)
+        _kw = {"mark": (lambda lb: _mk("ledger-write." + lb))} if getattr(ctx, "mark", None) else {}
+        result = _append_ledger_entry(prompt, session_id, classification, intent, prov, **_kw)
         _mk("ledger-write")
         if result.get("status") == "registered":
             # 승인 요구 여부 확인 (ledger 안 entry 의 status 가 approval_required 인지)

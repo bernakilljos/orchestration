@@ -327,7 +327,9 @@ def affected_tests(cwd: Path, changed: List[str]) -> List[str]:
 #   공통 모듈·판단 불가 → 전체 회귀. 새 검사 엔진 X — 기존 선정 함수 안에서 넓힌다.
 _SRC_EXT = (".py", ".sh", ".ps1", ".psm1", ".bat", ".cmd", ".ts", ".tsx", ".js")
 _CONFIG_EXT = (".json", ".yml", ".yaml", ".toml", ".ini", ".cfg")   # 코드가 이름으로 읽는 설정 — 참조 추적 대상 (8ff3930c 후속)
-_FULL_ALWAYS = re.compile(r"(^|/)(conftest\.py|pytest\.ini|tool-dispatch\.py|pre-dispatch-guard\.py|_common\.py|settings\.json)$")
+# 12-20 R375 0489578f (pytest 공식 customize: pytest 9.0+ «pytest.toml·.pytest.toml 이 최우선 · pytest.ini·.pytest.ini 그다음» · 설치 9.1.1):
+#   종전 pytest.ini 만 → 같은 지위의 pytest.toml·.pytest.toml·.pytest.ini 변경이 전체 회귀로 승격되지 않음 → 함께
+_FULL_ALWAYS = re.compile(r"(^|/)(conftest\.py|\.?pytest\.(ini|toml)|tool-dispatch\.py|pre-dispatch-guard\.py|_common\.py|settings\.json)$")
 _FANOUT_FULL = 8          # 직접 참조하는 파일 수가 이 이상이면 공통 모듈로 보고 전체 회귀
 # 계약(다른 코드가 형식에 의존하는 파일): DB 스키마·마이그레이션·플러그인 스키마 → 전체 회귀
 _CONTRACT = re.compile(r"(^|/)(state_db\.py|[^/]*schema[^/]*\.(json|py)|plugin\.json|[^/]*migrat[^/]*\.py|[^/]*\.sql)$", re.I)
@@ -4128,7 +4130,7 @@ def _planned_count(out: str) -> Optional[Dict[str, Any]]:
 #   커밋 훅(pre-commit-full-check.sh)의 같은 계산과 일치해야 한다 — 시험이 대조.
 # 12-20 R375 0489578f 잔여: 코드가 이름으로 읽는 설정(_CONFIG_EXT 의 .toml·.ini·.cfg)은 영향 선택(impact_selection)엔 들어가는데
 #   지문·커밋 훅 게이트 요구에선 빠졌다(.json·.yml 은 _CODE_EXT 로 이미 포함) → 같은 설정 집합으로 맞춘다 (커밋 훅 POLICY_RX 와 일치 · 시험 대조)
-_GATE_POLICY_RX = re.compile(r"(^|/)(pytest\.ini|tox\.ini|\.coveragerc)$|\.(toml|ini|cfg)$", re.I)
+_GATE_POLICY_RX = re.compile(r"(^|/)(\.?pytest\.(ini|toml)|tox\.ini|\.coveragerc)$|\.(toml|ini|cfg)$", re.I)
 
 
 def _gate_input(path: str) -> bool:
@@ -4678,6 +4680,10 @@ def regression_stages(cwd: Path, res: Dict[str, Any]) -> List[Dict[str, Any]]:
                 "collection_sec": round(sum(float(e.get("collection_sec") or 0.0) for e in used_events), 6),
                 "test_execution_sec": round(sum(float(e.get("test_execution_sec") or 0.0) for e in used_events), 6),
                 "coordination_sec": round(sum(float(e.get("coordination_sec") or 0.0) for e in used_events), 6),
+                # 12-20 R375 963c66a1 발견: 위 *_sec 는 이 계층 시험이 든 실행(run) 전체 합 — 한 실행에 여러 계층이 섞여
+                #   Core·Integration·Full 이 같은 실행을 공유 → 계층끼리 더하면 중복 · 읽는 쪽이 합산하지 않게 범위를 밝힌다 (값은 그대로)
+                "time_scope": "runs_containing_stage",
+                "time_additive": False,
                 "reason": ("계획 nodeid 없음" if not planned_ids else "결과가 없는 계획 nodeid 있음" if missing_ids else
                            "pytest 실패 결과 존재" if failed_ids else None),
                 "planned_at": min((r.get("planned_at") for e in used_events for r in e.get("run_events", [])

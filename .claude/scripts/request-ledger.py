@@ -384,14 +384,21 @@ def _atomic_write(path: Path, raw: bytes) -> None:
     raise LedgerError(f"원장 교체 {REPLACE_WAIT_SEC:.0f}초 재시도 실패 — 저장하지 않음 ({path})")
 
 
-def locked_update(fn):
-    """잠금 안에서 읽기→fn(data)→저장. fn 이 None 반환 = 저장 안 함. 프롬프트 hook 도 이것만 쓴다."""
+def locked_update(fn, mark=None):
+    """잠금 안에서 읽기→fn(data)→저장. fn 이 None 반환 = 저장 안 함. 프롬프트 hook 도 이것만 쓴다.
+    mark(구간) = 12-20 R375 a60ef0ea 잔여: 실사용 ledger-write 417~1,277ms 인데 유휴 단계 합 ≈84ms(사본 실측) →
+    잠금 대기·읽기·변경·저장 중 어디인지 프롬프트 로그에 누적 ms 로 남긴다 (호출자가 넘길 때만 · 동작 무변경)."""
+    mk = mark or (lambda _lb: None)
     _guard_operational()
     with _Lock():
+        mk("lock-wait")
         data = _load()
+        mk("load")
         result = fn(data)
+        mk("apply")
         if result is not None:
             _save(data)
+            mk("save")
         return result
 
 
@@ -1924,6 +1931,63 @@ def _gate_file_conflict_only(reason: str) -> bool:
     return bool(_GATE_RX.search(reason) and _GATE_FILE_RX.search(reason) and not _OTHER_CONSTRAINT_RX.search(reason))
 
 
+# 12-20 R375 7d710b12 (b50763c0 «사유 문자열 분류 ≠ 실제 차단 증거»): 보류 사유가 주장한 제약을 그 시각의 실측 사실과 대조해
+#   dispatch-log 에 함께 남긴다 — 자원 주장 = 메모리 판정(_memory_state) 또는 살아 있는 게이트 예약 · 승인 주장 = 대기 중 승인 요청 수.
+#   사실이 주장을 받치지 않으면 «unverified» 로 기록·경고 (거부는 하지 않음 — 기존 정상 차단·사용자 중단·외부 판정 대기 보존 · 기존 계약 우선)
+_CLAIM_RESOURCE_RX = re.compile(r"자원|메모리|CPU|RAM|부하|경합", re.I)
+_CLAIM_APPROVAL_RX = re.compile(r"승인\s*(대기|요청|필요)|approval|appr-[0-9a-f]+", re.I)
+
+
+def _live_gate_reservations() -> "int | None":
+    """살아 있는 게이트 예약 수 (PID+생성 시각 일치) · 조회 불가 = None (UNKNOWN · 0 으로 읽지 않음)."""
+    try:
+        import psutil as _ps
+        f = ROOT / ".claude" / "state" / "gate-reservations.json"
+        tbl = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+        n = 0
+        for v in (tbl or {}).values():
+            try:
+                pid, ct = int(v["pid"]), float(v["ct"])
+                if _ps.pid_exists(pid) and abs(_ps.Process(pid).create_time() - ct) < 1.0:
+                    n += 1
+            except (KeyError, ValueError, TypeError, _ps.NoSuchProcess):
+                continue
+        return n
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _pending_approvals() -> "int | None":
+    """대기 중 승인 요청 수 (approval-gate 기록 · 읽기 전용) · 조회 불가 = None."""
+    try:
+        import sqlite3
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+        from state_db import get_db_path
+        con = sqlite3.connect(f"file:{get_db_path()}?mode=ro", uri=True, timeout=5)
+        try:
+            return int(con.execute("SELECT COUNT(*) FROM tasks WHERE task_file = '<approval-gate>' "
+                                   "AND approval_state = 'waiting'").fetchone()[0])
+        finally:
+            con.close()
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _hold_claim_facts(reason: str, mem=None, gates=None, appr=None) -> dict:
+    """사유가 주장한 제약별 {claimed, facts, verdict: supported|unverified|unknown} (시험은 mem·gates·appr 주입)."""
+    out = {}
+    if _CLAIM_RESOURCE_RX.search(reason or ""):
+        m = _memory_state() if mem is None else mem
+        g = _live_gate_reservations() if gates is None else gates
+        v = ("supported" if m == "blocked" or (isinstance(g, int) and g > 0)
+             else "unknown" if m == "unknown" or g is None else "unverified")
+        out["resource"] = {"memory": m, "live_gates": g, "verdict": v}
+    if _CLAIM_APPROVAL_RX.search(reason or ""):
+        a = _pending_approvals() if appr is None else appr
+        out["approval"] = {"pending": a, "verdict": "unknown" if a is None else "supported" if a > 0 else "unverified"}
+    return out
+
+
 def cmd_hold_next(cid: str, reason: str, blocked: bool = False) -> int:
     """hold-next <후보 ID> --reason <8자 이상> — 실제 제약이 있는 작업만 잠시 건너뛰고 그다음 후보로 (완료·차단 처리 아님).
     a79db046 기아 방지: 같은 후보를 이 세션에서 starvation_hold_max 번 넘게 보류하면 거부 (rc 3) — 실제 배정(dispatch-start)하거나
@@ -1961,8 +2025,15 @@ def cmd_hold_next(cid: str, reason: str, blocked: bool = False) -> int:
     hist[cid] = n + 1
     _guard_operational(_auto_file(sid))   # 6874944c: 시험의 운영 상태 쓰기 = 실패로 드러냄
     _auto_file(sid).write_text(json.dumps({**seen, "held": held, "hold_count": hist, "count": 0}, ensure_ascii=False), encoding="utf-8")
-    _dispatch_append({"event": "blocked" if blocked else "hold", "cid": cid, "reason": reason.strip()[:300], "n": n + 1})
+    claims = _hold_claim_facts(reason)
+    _dispatch_append({"event": "blocked" if blocked else "hold", "cid": cid, "reason": reason.strip()[:300], "n": n + 1,
+                      **({"claims": claims} if claims else {})})
     print(f"[ledger] {cid} {'차단(BLOCKED)' if blocked else '잠시 보류'} ({BG_MAX_MIN}분 · 이 세션만 · {n + 1}회째): {reason.strip()[:120]}")
+    for k, c in claims.items():
+        if c.get("verdict") == "unverified":
+            print(f"[ledger] ⚠ {cid} 사유의 {'자원' if k == 'resource' else '승인'} 제약이 지금 실측과 맞지 않음 "
+                  f"({json.dumps({x: y for x, y in c.items() if x != 'verdict'}, ensure_ascii=False)}) — 실제 제약이 아니면 보류 대신 착수",
+                  file=sys.stderr)
     return 0
 
 
