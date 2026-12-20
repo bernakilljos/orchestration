@@ -24,6 +24,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import sqlite3
 import sys
 from pathlib import Path
@@ -35,6 +36,8 @@ DB = ROOT / ".claude" / "state" / "orca.db"
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import state_db as _sdb  # noqa: E402 — 훅 기록 정본 (전체 마감 · 스풀)
 _DB_TIMEOUT = _sdb.hook_db_budget()
+if os.environ.get("ORCHESTRATION_ROOT"):  # R802 Q12: 상태 DB 격리 지정이 있을 때만 정본(state_db) 경로 · 없으면 종전(스크립트 위치 기준) 그대로
+    DB = _sdb.get_db_path()
 _PP_SETUP = ("""CREATE TABLE IF NOT EXISTS ping_pong_tracker (
             id INTEGER PRIMARY KEY AUTOINCREMENT, ts TIMESTAMP DEFAULT CURRENT_TIMESTAMP, path TEXT NOT NULL,
             hunk_hash TEXT NOT NULL, goal_id INTEGER, session_id TEXT, diff_preview TEXT)""",

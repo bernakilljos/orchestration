@@ -11,6 +11,10 @@ from pathlib import Path
 
 PROJECT_DIR = os.environ.get('CLAUDE_PROJECT_DIR', os.getcwd())
 DB_PATH = Path(PROJECT_DIR) / '.claude/state/orca.db'
+if os.environ.get('ORCHESTRATION_ROOT'):  # R802 Q12: 상태 DB 격리 지정이 있으면 정본(state_db) 경로 (없으면 종전 그대로)
+    sys.path.insert(0, str(Path(__file__).resolve().parent / 'lib'))
+    import state_db as _sdb_root
+    DB_PATH = _sdb_root.get_db_path()
 LOG_FILE = Path(PROJECT_DIR) / '.claude/logs/verify-after-edit.log'
 STATE_DIR = Path(PROJECT_DIR) / '.claude/state'
 

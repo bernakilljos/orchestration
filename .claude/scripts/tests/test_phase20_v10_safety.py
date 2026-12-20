@@ -1437,8 +1437,17 @@ def test_supervisor_approval_gate_blocks_outside_utf8_mode():
 _KO_PS1 = "Write-Host '관리자 권한 필요'\n"
 
 
+_DISPATCH_STATE = None
+
+
 def _dispatch(event, payload):
-    env = {**os.environ, "CLAUDE_PROJECT_DIR": str(ROOT), "PYTHONUTF8": "1"}
+    # R802 Q12 (2026-12-21): 실제 훅 실행이 운영 orca.db(file_audit·ping_pong_tracker·verify_after_edit_patterns)에
+    #   pytest 임시 경로 행을 남기던 것 → 상태 DB 만 임시 폴더로 (ORCHESTRATION_ROOT = 기존 시험 52곳과 같은 격리 방식)
+    global _DISPATCH_STATE
+    if _DISPATCH_STATE is None:
+        import tempfile
+        _DISPATCH_STATE = tempfile.mkdtemp(prefix="p20-dispatch-state-")
+    env = {**os.environ, "CLAUDE_PROJECT_DIR": str(ROOT), "PYTHONUTF8": "1", "ORCHESTRATION_ROOT": _DISPATCH_STATE}
     return subprocess.run([sys.executable, "-X", "utf8", str(ROOT / ".claude" / "hooks" / "tool-dispatch.py"), event],
                           input=json.dumps(payload), capture_output=True, text=True, encoding="utf-8", env=env,
                           timeout=60)

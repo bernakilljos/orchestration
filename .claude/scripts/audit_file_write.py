@@ -17,6 +17,8 @@ DB = PROJECT_ROOT / ".claude" / "state" / "orca.db"
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import state_db as _sdb  # noqa: E402 — 훅 기록 정본 (전체 마감 · 스풀)
 _DB_TIMEOUT = _sdb.hook_db_budget()
+if os.environ.get("ORCHESTRATION_ROOT"):  # R802 Q12: 상태 DB 격리 지정이 있을 때만 정본(state_db) 경로 · 없으면 종전(스크립트 위치 기준) 그대로
+    DB = _sdb.get_db_path()
 HASH_MAX_BYTES = 8 * 1024 * 1024      # 감사 해시 읽기 상한 (넘으면 'skip:size' — 실제 해시가 아님을 값으로 표시)
 HASH_BUDGET_SEC = 0.3                  # 해시 시간 상한 (넘으면 'skip:time')
 
