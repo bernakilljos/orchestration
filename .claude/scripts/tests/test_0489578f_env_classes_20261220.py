@@ -1,5 +1,5 @@
 """R375 0489578f (12-20): 게이트 재사용 지문 환경 변수 의미별 분류 — 레거시 alias 와 정본 이름이 같은 지문 규칙을 따르는지.
-재현(수정 전): ORCH_IMPACT_INDEX 는 지문에 들어가고 같은 설정의 레거시 이름 ORCA_IMPACT_INDEX 는 빠짐."""
+재현(수정 전): ORCH_IMPACT_INDEX 는 지문에 들어가고 같은 설정의 레거시 이름은 빠짐."""
 import sys
 from pathlib import Path
 
@@ -7,6 +7,9 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 import gate_env_inputs as g  # noqa: E402
+import orch_names  # noqa: E402
+
+LEG_IMPACT = orch_names.legacy_env_name("IMPACT_INDEX")
 
 BASE = {"PATH": "x", "HOME": "h"}
 
@@ -22,8 +25,8 @@ def test_operator_setting_counts_under_both_names(suffix):
 
 
 def test_impact_index_change_changes_fingerprint_items():
-    a = g.gate_env_items({**BASE, "ORCA_IMPACT_INDEX": "0"})
-    b = g.gate_env_items({**BASE, "ORCA_IMPACT_INDEX": "1"})
+    a = g.gate_env_items({**BASE, LEG_IMPACT: "0"})
+    b = g.gate_env_items({**BASE, LEG_IMPACT: "1"})
     assert a != b
 
 

@@ -710,9 +710,9 @@ def _project_files(cwd: Path) -> List[str]:
 def impact_selection(cwd: Path, changed: List[str]) -> Dict[str, Any]:
     """{"tests": [...], "full": 사유|None, "why": {시험: 사유}} — 회귀 게이트·self-healing 공용.
     R824 2순위 (2026-12-17): 참조 판정을 지문 색인(_RefIndex)으로 — 결과는 기존 판정과 같아야 한다.
-    ORCA_IMPACT_INDEX=0 → 기존 판정만 · =shadow → 둘 다 계산해 다르면 기존 결과를 돌려주고 차이를 남김 ·
+    ORCH_IMPACT_INDEX(레거시 이름 이행 중 인정)=0 → 기존 판정만 · =shadow → 둘 다 계산해 다르면 기존 결과를 돌려주고 차이를 남김 ·
     색인 경로가 예외로 죽으면 기존 판정으로 다시 계산한다."""
-    mode = (os.environ.get("ORCA_IMPACT_INDEX") or "1").strip().lower()
+    mode = (_names.env_get("IMPACT_INDEX") or "1").strip().lower()
     if mode in ("0", "off", "false", "legacy"):
         return _impact_selection(cwd, changed, False)
     try:

@@ -177,7 +177,7 @@ def _repo(tmp_path):
 
 @pytest.fixture(autouse=True)
 def _clean_iv(monkeypatch):
-    monkeypatch.delenv("ORCA_IMPACT_INDEX", raising=False)
+    monkeypatch.delenv("ORCH_IMPACT_INDEX", raising=False)
     for c in ("_REF_FEATS", "_REF_STATS", "_COLLECT_CACHE"):
         getattr(iv, c, {}).clear()
     yield
@@ -185,7 +185,7 @@ def _clean_iv(monkeypatch):
 
 @pytest.mark.parametrize("mode", ["1", "0"])
 def test_changed_helper_test_selects_its_importers(tmp_path, monkeypatch, mode):
-    monkeypatch.setenv("ORCA_IMPACT_INDEX", mode)
+    monkeypatch.setenv("ORCH_IMPACT_INDEX", mode)
     r = _repo(tmp_path)
     out = iv.impact_selection(r, ["tests/test_helper_scn.py"])
     assert "tests/test_consumer_a.py" in out["tests"] and "tests/test_consumer_b.py" in out["tests"], out
@@ -194,7 +194,7 @@ def test_changed_helper_test_selects_its_importers(tmp_path, monkeypatch, mode):
 
 @pytest.mark.parametrize("mode", ["1", "0"])
 def test_target_change_selects_tests_importing_selected_helper(tmp_path, monkeypatch, mode):
-    monkeypatch.setenv("ORCA_IMPACT_INDEX", mode)
+    monkeypatch.setenv("ORCH_IMPACT_INDEX", mode)
     r = _repo(tmp_path)
     out = iv.impact_selection(r, ["lib/foo_widget.py"])
     if out.get("full"):

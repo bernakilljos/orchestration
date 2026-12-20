@@ -87,3 +87,25 @@ def test_gate_workers_canonical_first_legacy_fallback(monkeypatch, tmp_path, can
     if legacy is not None:
         monkeypatch.setenv(names.legacy_env_name("GATE_WORKERS"), legacy)
     assert names.env_get("GATE_WORKERS") == expect
+
+
+# ── 4차: IMPACT_INDEX (영향 선택 방식) ──
+def test_impact_index_moved_and_fingerprint_keeps_both_names():
+    import gate_env_inputs as g
+    assert "IMPACT_INDEX" in names.ENV_MIGRATED and "IMPACT_INDEX" not in names.ENV_PENDING
+    leg, can = names.legacy_env_name("IMPACT_INDEX"), names.env_name("IMPACT_INDEX")
+    base = {"PATH": "x"}
+    assert leg in {k for k, _ in g.gate_env_items({**base, leg: "0"})}
+    assert can in {k for k, _ in g.gate_env_items({**base, can: "0"})}
+
+
+def test_gate_env_inputs_loads_by_path_without_lib():
+    import subprocess
+    lib = Path(__file__).resolve().parents[1] / "lib"
+    code = ("import sys,importlib.util\n"
+            "sys.path=[p for p in sys.path if not p.rstrip('/\\\\').endswith('lib')]\n"
+            f"s=importlib.util.spec_from_file_location('gei',{str(lib / 'gate_env_inputs.py')!r});m=importlib.util.module_from_spec(s);"
+            "s.loader.exec_module(m);print(m.AFFECTING_NAMES[-1])\n")
+    r = subprocess.run([sys.executable, "-X", "utf8", "-c", code], capture_output=True, text=True, timeout=120,
+                       cwd=str(Path(__file__).resolve().parents[3]))
+    assert r.returncode == 0 and r.stdout.strip() == names.legacy_env_name("IMPACT_INDEX"), r.stderr[-600:]

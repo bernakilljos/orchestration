@@ -47,12 +47,13 @@ ENV_MIGRATED = (
     "GATE_CHUNKS", "GATE_CHUNK_PHYS_MIN_GB",
     # 2026-12-20 R375 3490ba71 2차: 게이트 메모리 대기 상한·절대 여유 판정
     "GATE_MEM_WAIT_SEC", "GATE_MEM_ABSOLUTE", "GATE_WORKERS",
+    "IMPACT_INDEX",   # 2026-12-21 R375 3490ba71 4차: 영향 선택 방식 (0/shadow/1)
 )
 
 # 아직 레거시 이름으로 직접 읽는 환경변수 (다음 묶음 · 읽는 파일이 다른 작업과 겹쳐 이번에 손대지 않음).
 # 이 목록은 줄어들기만 한다 — 새 ORCA_ 이름을 여기에 추가하지 않는다.
 ENV_PENDING = (
-    "GATE_TIMING_TESTS", "BATCH_OUTCOMES", "BATCH_PLANNED", "BATCH_STATUS", "IMPACT_INDEX", "PSF", "TEST_MODE",
+    "GATE_TIMING_TESTS", "BATCH_OUTCOMES", "BATCH_PLANNED", "BATCH_STATUS", "PSF", "TEST_MODE",
 )
 
 _diag_seen: set = set()
