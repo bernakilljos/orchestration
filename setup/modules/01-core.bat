@@ -25,7 +25,7 @@ if exist "%TARGET%\.claude" (
 echo [2/4] Installing .claude folder + plugin manifest + local plugins...
 if not exist "%TARGET%\.claude" mkdir "%TARGET%\.claude"
 rem 강화: /R:3 /W:5 재시도 + log
-robocopy "%SCRIPT_DIR%.claude" "%TARGET%\.claude" /E /R:3 /W:5 /NFL /NDL /NJH /NJS /NP /XD state context-cache worktrees logs backups /XF *.db *.db-wal *.db-shm *-wal *-shm /LOG:"%TEMP%\install-claude.log" >nul 2>&1
+robocopy "%SCRIPT_DIR%.claude" "%TARGET%\.claude" /E /IS /IT /IM /R:3 /W:5 /NFL /NDL /NJH /NJS /NP /XD state context-cache worktrees logs backups /XF *.db *.db-wal *.db-shm *-wal *-shm /LOG:"%TEMP%\install-claude.log" >nul 2>&1
 if errorlevel 8 (
   echo [FAIL] .claude copy failed ^(robocopy rc ^>= 8^) - 01-core, see %TEMP%\install-claude.log
   exit /b 1
@@ -48,7 +48,7 @@ rem <<< claude-md
 rem --- Plugin manifest (.claude-plugin/) ---
 if exist "%SCRIPT_DIR%.claude-plugin" (
   if not exist "%TARGET%\.claude-plugin" mkdir "%TARGET%\.claude-plugin"
-  robocopy "%SCRIPT_DIR%.claude-plugin" "%TARGET%\.claude-plugin" /E /NFL /NDL /NJH /NJS /NP >nul 2>&1
+  robocopy "%SCRIPT_DIR%.claude-plugin" "%TARGET%\.claude-plugin" /E /IS /IT /IM /NFL /NDL /NJH /NJS /NP >nul 2>&1
   echo       .claude-plugin/ copied
 )
 
@@ -56,15 +56,16 @@ rem --- Local plugins (exec_*, design_*, mcp_*, review_*, exec_session_guard 등
 rem 강화: /R:3 /W:5 (locked file 재시도) + log + 사후 검증 + 다르면 재시도 · 재시도 뒤에도 다르면 실패 (rc 1)
 rem 2026-12-19 R375 1a4f9ad8: 종전 파일 개수 비교 → 같은 개수·다른 내용을 못 잡고 재시도 뒤 부족도 WARN 만 (rc 0)
 rem   → robocopy /L(목록만 · 복사 X) 로 원본과 대상의 크기·수정 시각이 다른 파일·누락 파일을 직접 대조 (:PLUGINS_DIFF)
+rem   12-21 R375 1a4f9ad8: 실제 복사에 /IS /IT /IM (/IM 없으면 실측 5회 중 2회 건너뜀) — 크기·수정 시각이 같고 내용만 다른 대상 파일을 robocopy 가 «같음» 으로 건너뛰던 것 (항상 원본으로 덮어씀 · 대상에만 있는 파일은 보존)
 rem >>> plugins-copy
 if exist "%SCRIPT_DIR%plugins" (
   if not exist "%TARGET%\plugins" mkdir "%TARGET%\plugins"
   set "ROBOCOPY_LOG=%TEMP%\install-plugins.log"
-  robocopy "%SCRIPT_DIR%plugins" "%TARGET%\plugins" /E /R:3 /W:5 /NFL /NDL /NJH /NJS /NP /LOG:"!ROBOCOPY_LOG!" >nul 2>&1
+  robocopy "%SCRIPT_DIR%plugins" "%TARGET%\plugins" /E /IS /IT /IM /R:3 /W:5 /NFL /NDL /NJH /NJS /NP /LOG:"!ROBOCOPY_LOG!" >nul 2>&1
   call :PLUGINS_DIFF
   if not "!PLUGINS_DIFF!"=="0" (
     echo       [WARN] plugins/ 원본과 다른 파일 있음 ^(robocopy /L rc !PD_RC!^) - 재시도
-    robocopy "%SCRIPT_DIR%plugins" "%TARGET%\plugins" /E /R:5 /W:10 /NFL /NDL /NJH /NJS /NP /LOG+:"!ROBOCOPY_LOG!" >nul 2>&1
+    robocopy "%SCRIPT_DIR%plugins" "%TARGET%\plugins" /E /IS /IT /IM /R:5 /W:10 /NFL /NDL /NJH /NJS /NP /LOG+:"!ROBOCOPY_LOG!" >nul 2>&1
     call :PLUGINS_DIFF
     if not "!PLUGINS_DIFF!"=="0" (
       echo [FAIL] plugins/ copy still differs from source after retry ^(robocopy /L rc !PD_RC!^) - 01-core, see !ROBOCOPY_LOG!

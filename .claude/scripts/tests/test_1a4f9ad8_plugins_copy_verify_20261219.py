@@ -128,3 +128,24 @@ def test_setup_step_result_propagates_core_failure(tmp_path, rc, kind, final):
         assert "01-core[%s rc=%d]" % (kind, rc) in r.stdout
     else:
         assert "STEPS=" in r.stdout and "01-core[" not in r.stdout
+
+
+# ── 12-21 R375 1a4f9ad8 잔여 «robocopy /L 같은 크기·같은 수정 시각 반례»: 대상 파일이 원본과 크기·시각이 같고 내용만 다르면
+#    robocopy 기본 비교(크기·시각)는 «같은 파일» 로 보고 복사·대조 모두 건너뛴다 → 설치 성공인데 내용은 옛것.
+#    해결: 실제 복사에 /IS(같은 파일도 복사)·/IT(속성만 다른 파일도 복사) — 대상 내용을 원본으로 항상 덮어씀 (대상에만 있는 파일은 그대로)
+@windows
+def test_same_size_same_mtime_different_content_is_overwritten(tmp_path):
+    p, d = _tree(tmp_path)
+    src = p / "x.md"
+    dst = d / "x.md"
+    dst.write_text("TAMPERED-content", encoding="utf-8")          # 원본 "source-x-content" 와 같은 16바이트
+    (d / "y.md").write_text("y", encoding="utf-8")
+    assert dst.stat().st_size == src.stat().st_size
+    st = src.stat()
+    os.utime(dst, ns=(st.st_atime_ns, st.st_mtime_ns))                # 나노초 그대로 (float 변환 오차가 있으면 robocopy 가 «다름» 으로 봄)
+    ys = (p / "y.md").stat()
+    os.utime(d / "y.md", ns=(ys.st_atime_ns, ys.st_mtime_ns))
+    assert dst.stat().st_mtime_ns == st.st_mtime_ns
+    rc, out = _run(_harness(tmp_path, copy_works=True), tmp_path)
+    assert rc == 0 and "DONE" in out, out
+    assert dst.read_text(encoding="utf-8") == "source-x-content", "크기·시각 같은 변조 파일이 덮어써지지 않음"
