@@ -1,559 +1,723 @@
 {
   "item": "R375 4f1cfd1e",
   "window": {
-    "start_kst": "2026-12-12T15:51:12+09:00",
-    "end_kst": "2026-12-13T15:51:12+09:00"
+    "start_kst": "2026-12-21T02:34:12+09:00",
+    "end_kst": "2026-12-22T02:34:12+09:00"
   },
   "sessions": {
     "source": "세션 jsonl",
-    "files": 11,
-    "sub_files": 8,
-    "config_dirs_n": 2,
-    "human_prompts": 13,
-    "active_wall_sec": 8658.6
+    "files": 6,
+    "sub_files": 5,
+    "config_dirs_n": 1,
+    "human_prompts": 23,
+    "active_wall_sec": 35539.2
   },
   "tokens": {
     "source": "세션 jsonl assistant message.usage (message.id 중복 제거)",
-    "n_messages": 516,
+    "n_messages": 1932,
     "total": {
-      "input": 1403,
-      "output": 476158,
-      "cache_creation": 2900919,
-      "cache_read": 120285900,
-      "messages": 516,
-      "all_tokens": 123664380
+      "input": 4178,
+      "output": 884227,
+      "cache_creation": 4912381,
+      "cache_read": 491921535,
+      "messages": 1932,
+      "all_tokens": 497722321
     },
     "by_session": {
-      "sub:5393c612": {
-        "input": 610,
-        "output": 195415,
-        "cache_creation": 1218772,
-        "cache_read": 15086008,
-        "messages": 125
+      "main:116ad088": {
+        "input": 3858,
+        "output": 798182,
+        "cache_creation": 3625796,
+        "cache_read": 465985141,
+        "messages": 1774
       },
-      "main:5393c612": {
-        "input": 556,
-        "output": 168064,
-        "cache_creation": 658398,
-        "cache_read": 74210759,
-        "messages": 264
-      },
-      "main:3a665c0f": {
-        "input": 237,
-        "output": 112679,
-        "cache_creation": 1023749,
-        "cache_read": 30989133,
-        "messages": 127
+      "sub:116ad088": {
+        "input": 320,
+        "output": 86045,
+        "cache_creation": 1286585,
+        "cache_read": 25936394,
+        "messages": 158
       }
     },
     "by_hour_kst": {
-      "12-13 10": {
-        "input": 150,
-        "output": 44329,
-        "cache_creation": 414482,
-        "cache_read": 12688374
+      "12-21 02": {
+        "input": 12,
+        "output": 526,
+        "cache_creation": 7008,
+        "cache_read": 1203968
       },
-      "12-13 11": {
-        "input": 246,
-        "output": 95061,
-        "cache_creation": 181875,
-        "cache_read": 32633704
+      "12-21 03": {
+        "input": 24,
+        "output": 1173,
+        "cache_creation": 13558,
+        "cache_read": 2530792
       },
-      "12-13 12": {
-        "input": 135,
-        "output": 50580,
-        "cache_creation": 85276,
-        "cache_read": 21295156
+      "12-21 04": {
+        "input": 32,
+        "output": 2154,
+        "cache_creation": 14544,
+        "cache_read": 3150884
       },
-      "12-13 13": {
-        "input": 79,
-        "output": 16940,
-        "cache_creation": 40810,
-        "cache_read": 13913097
+      "12-21 05": {
+        "input": 32,
+        "output": 1987,
+        "cache_creation": 14667,
+        "cache_read": 3357813
       },
-      "12-13 14": {
-        "input": 74,
-        "output": 23600,
-        "cache_creation": 371612,
-        "cache_read": 14047205
+      "12-21 06": {
+        "input": 126,
+        "output": 29446,
+        "cache_creation": 104259,
+        "cache_read": 18820173
       },
-      "12-13 15": {
-        "input": 719,
-        "output": 245648,
-        "cache_creation": 1806864,
-        "cache_read": 25708364
+      "12-21 07": {
+        "input": 380,
+        "output": 93233,
+        "cache_creation": 582921,
+        "cache_read": 54393172
+      },
+      "12-21 08": {
+        "input": 100,
+        "output": 16208,
+        "cache_creation": 45150,
+        "cache_read": 12697392
+      },
+      "12-21 09": {
+        "input": 174,
+        "output": 35896,
+        "cache_creation": 351298,
+        "cache_read": 17130622
+      },
+      "12-21 10": {
+        "input": 230,
+        "output": 26370,
+        "cache_creation": 67820,
+        "cache_read": 20238531
+      },
+      "12-21 11": {
+        "input": 108,
+        "output": 18642,
+        "cache_creation": 51465,
+        "cache_read": 12468140
+      },
+      "12-21 12": {
+        "input": 126,
+        "output": 35413,
+        "cache_creation": 202580,
+        "cache_read": 12621001
+      },
+      "12-21 13": {
+        "input": 92,
+        "output": 17999,
+        "cache_creation": 50115,
+        "cache_read": 11016125
+      },
+      "12-21 14": {
+        "input": 118,
+        "output": 25820,
+        "cache_creation": 56606,
+        "cache_read": 17027483
+      },
+      "12-21 15": {
+        "input": 186,
+        "output": 43839,
+        "cache_creation": 232474,
+        "cache_read": 19755708
+      },
+      "12-21 16": {
+        "input": 172,
+        "output": 36056,
+        "cache_creation": 234067,
+        "cache_read": 22424788
+      },
+      "12-21 17": {
+        "input": 30,
+        "output": 2653,
+        "cache_creation": 16490,
+        "cache_read": 2574044
+      },
+      "12-21 18": {
+        "input": 92,
+        "output": 15483,
+        "cache_creation": 51780,
+        "cache_read": 9486934
+      },
+      "12-21 19": {
+        "input": 104,
+        "output": 21448,
+        "cache_creation": 56452,
+        "cache_read": 13366936
+      },
+      "12-21 20": {
+        "input": 242,
+        "output": 59312,
+        "cache_creation": 277037,
+        "cache_read": 26999622
+      },
+      "12-21 21": {
+        "input": 206,
+        "output": 49744,
+        "cache_creation": 257210,
+        "cache_read": 24630926
+      },
+      "12-21 22": {
+        "input": 106,
+        "output": 22249,
+        "cache_creation": 193769,
+        "cache_read": 12968107
+      },
+      "12-21 23": {
+        "input": 424,
+        "output": 136695,
+        "cache_creation": 796936,
+        "cache_read": 49042543
+      },
+      "12-22 00": {
+        "input": 610,
+        "output": 157920,
+        "cache_creation": 685355,
+        "cache_read": 86721885
+      },
+      "12-22 01": {
+        "input": 258,
+        "output": 21435,
+        "cache_creation": 221971,
+        "cache_read": 19531925
+      },
+      "12-22 02": {
+        "input": 194,
+        "output": 12526,
+        "cache_creation": 326849,
+        "cache_read": 17762021
       }
     },
     "by_model_messages": {
-      "claude-opus-5-5": 458,
-      "claude-haiku-4-5-20251001": 58
+      "claude-opus-5-5": 1796,
+      "claude-sonnet-5-5": 129,
+      "claude-haiku-5-5": 7
     },
     "output_per_message_before_after": {
-      "before_n": 306,
-      "after_n": 210,
-      "before_p50": 421.5,
-      "after_p50": 442.5,
-      "ratio_after_over_before": 1.05,
-      "verdict": "차이 10% 이내"
+      "before_n": 0,
+      "after_n": 1932,
+      "before_p50": null,
+      "after_p50": 292.0,
+      "verdict": "판정 보류 (n<10)"
     }
   },
   "tools": {
     "shell_other_by_program_top": [
       {
-        "program": "git add",
-        "n": 15,
-        "wall_sec": 1265.6,
-        "task_sec": 1265.6,
-        "p50_sec": 48.2,
-        "max_sec": 601.3
+        "program": "git fetch",
+        "n": 109,
+        "wall_sec": 423.8,
+        "task_sec": 423.8,
+        "p50_sec": 2.2,
+        "max_sec": 122.8
       },
       {
-        "program": "mkdir",
-        "n": 7,
-        "wall_sec": 655.1,
-        "task_sec": 655.1,
-        "p50_sec": 2.0,
-        "max_sec": 601.8
+        "program": "grep",
+        "n": 135,
+        "wall_sec": 401.8,
+        "task_sec": 404.0,
+        "p50_sec": 1.3,
+        "max_sec": 122.5
       },
       {
-        "program": "robocopy",
-        "n": 1,
-        "wall_sec": 347.7,
-        "task_sec": 347.7,
-        "p50_sec": 347.7,
-        "max_sec": 347.7
+        "program": "git push",
+        "n": 52,
+        "wall_sec": 368.6,
+        "task_sec": 369.5,
+        "p50_sec": 5.7,
+        "max_sec": 17.9
       },
       {
         "program": "sed",
-        "n": 38,
-        "wall_sec": 344.9,
-        "task_sec": 344.9,
-        "p50_sec": 0.7,
-        "max_sec": 84.9
+        "n": 137,
+        "wall_sec": 258.5,
+        "task_sec": 259.8,
+        "p50_sec": 1.4,
+        "max_sec": 37.0
       },
       {
-        "program": "python junk_dirs.py",
-        "n": 1,
-        "wall_sec": 235.8,
-        "task_sec": 235.8,
-        "p50_sec": 235.8,
-        "max_sec": 235.8
+        "program": "for",
+        "n": 30,
+        "wall_sec": 249.5,
+        "task_sec": 249.5,
+        "p50_sec": 4.3,
+        "max_sec": 38.8
       },
       {
-        "program": "git prune",
-        "n": 1,
-        "wall_sec": 186.2,
-        "task_sec": 186.2,
-        "p50_sec": 186.2,
-        "max_sec": 186.2
-      },
-      {
-        "program": "python ora_dict.py",
-        "n": 8,
-        "wall_sec": 155.5,
-        "task_sec": 155.5,
-        "p50_sec": 18.0,
-        "max_sec": 36.5
+        "program": "printf",
+        "n": 34,
+        "wall_sec": 193.8,
+        "task_sec": 193.8,
+        "p50_sec": 6.3,
+        "max_sec": 16.5
       },
       {
         "program": "python",
-        "n": 37,
-        "wall_sec": 155.3,
-        "task_sec": 155.4,
-        "p50_sec": 0.9,
-        "max_sec": 106.8
+        "n": 69,
+        "wall_sec": 144.7,
+        "task_sec": 144.7,
+        "p50_sec": 1.6,
+        "max_sec": 18.9
       },
       {
-        "program": "Get-Content src",
-        "n": 1,
-        "wall_sec": 107.4,
-        "task_sec": 107.4,
-        "p50_sec": 107.4,
-        "max_sec": 107.4
+        "program": "ls",
+        "n": 17,
+        "wall_sec": 99.3,
+        "task_sec": 99.3,
+        "p50_sec": 2.0,
+        "max_sec": 65.5
       },
       {
-        "program": "SqlLocalDB info",
-        "n": 1,
-        "wall_sec": 100.2,
-        "task_sec": 100.2,
-        "p50_sec": 100.2,
-        "max_sec": 100.2
+        "program": "git rev-parse",
+        "n": 17,
+        "wall_sec": 98.8,
+        "task_sec": 98.8,
+        "p50_sec": 4.4,
+        "max_sec": 17.7
+      },
+      {
+        "program": "grep def",
+        "n": 47,
+        "wall_sec": 75.8,
+        "task_sec": 75.8,
+        "p50_sec": 1.1,
+        "max_sec": 7.2
       }
     ],
-    "shell_calls_ge_590s": 2,
+    "shell_calls_ge_590s": 1,
     "source": "세션 jsonl tool_use ↔ tool_result 시각 차 (백그라운드는 task-notification 시각)",
     "categories": {
-      "셸 기타(Bash)": {
-        "calls": 328,
-        "matched_n": 327,
-        "unmatched_n": 1,
-        "wall_sec": 4234.2,
-        "task_sec": 4470.2,
-        "p50_sec": 1.0,
-        "p95_sec": 54.7,
-        "max_sec": 601.8,
-        "before_after_p50": {
-          "before_n": 219,
-          "after_n": 108,
-          "before_p50": 1.0,
-          "after_p50": 0.9,
-          "ratio_after_over_before": 0.9,
-          "verdict": "차이 10% 이내"
-        }
-      },
       "회귀(regression-gate/pytest)": {
-        "calls": 22,
-        "matched_n": 22,
+        "calls": 337,
+        "matched_n": 337,
         "unmatched_n": 0,
-        "wall_sec": 915.6,
-        "task_sec": 915.6,
-        "p50_sec": 6.9,
-        "p95_sec": 199.8,
-        "max_sec": 224.7,
+        "wall_sec": 10752.0,
+        "task_sec": 10759.6,
+        "p50_sec": 4.6,
+        "p95_sec": 177.3,
+        "max_sec": 601.2,
         "before_after_p50": {
-          "before_n": 17,
-          "after_n": 5,
-          "before_p50": 6.9,
-          "after_p50": 7.1,
+          "before_n": 0,
+          "after_n": 337,
+          "before_p50": null,
+          "after_p50": 4.6,
           "verdict": "판정 보류 (n<10)"
         }
       },
       "대기(sleep/wait)": {
-        "calls": 6,
-        "matched_n": 6,
-        "unmatched_n": 0,
-        "wall_sec": 216.5,
-        "task_sec": 216.5,
-        "p50_sec": 3.8,
-        "p95_sec": 146.3,
-        "max_sec": 189.6,
+        "calls": 58,
+        "matched_n": 57,
+        "unmatched_n": 1,
+        "wall_sec": 6910.2,
+        "task_sec": 7163.3,
+        "p50_sec": 176.7,
+        "p95_sec": 180.8,
+        "max_sec": 183.4,
         "before_after_p50": {
-          "before_n": 5,
-          "after_n": 1,
-          "before_p50": 4.7,
-          "after_p50": 0.7,
+          "before_n": 0,
+          "after_n": 57,
+          "before_p50": null,
+          "after_p50": 176.7,
           "verdict": "판정 보류 (n<10)"
         }
       },
-      "위임(Agent)": {
-        "calls": 16,
-        "matched_n": 16,
+      "셸 기타(Bash)": {
+        "calls": 922,
+        "matched_n": 922,
         "unmatched_n": 0,
-        "wall_sec": 99.4,
-        "task_sec": 181.1,
-        "p50_sec": 10.3,
-        "p95_sec": 28.3,
-        "max_sec": 30.3,
+        "wall_sec": 2972.8,
+        "task_sec": 3112.1,
+        "p50_sec": 1.8,
+        "p95_sec": 8.3,
+        "max_sec": 122.8,
         "before_after_p50": {
           "before_n": 0,
-          "after_n": 16,
+          "after_n": 922,
           "before_p50": null,
-          "after_p50": 10.3,
+          "after_p50": 1.8,
+          "verdict": "판정 보류 (n<10)"
+        }
+      },
+      "원장(request-ledger)": {
+        "calls": 121,
+        "matched_n": 121,
+        "unmatched_n": 0,
+        "wall_sec": 695.0,
+        "task_sec": 695.7,
+        "p50_sec": 3.2,
+        "p95_sec": 17.4,
+        "max_sec": 48.7,
+        "before_after_p50": {
+          "before_n": 0,
+          "after_n": 121,
+          "before_p50": null,
+          "after_p50": 3.2,
+          "verdict": "판정 보류 (n<10)"
+        }
+      },
+      "협업(ai-collab-report)": {
+        "calls": 43,
+        "matched_n": 43,
+        "unmatched_n": 0,
+        "wall_sec": 474.4,
+        "task_sec": 474.4,
+        "p50_sec": 8.5,
+        "p95_sec": 34.6,
+        "max_sec": 61.0,
+        "before_after_p50": {
+          "before_n": 0,
+          "after_n": 43,
+          "before_p50": null,
+          "after_p50": 8.5,
           "verdict": "판정 보류 (n<10)"
         }
       },
       "개발(Edit/Write)": {
-        "calls": 39,
-        "matched_n": 39,
+        "calls": 47,
+        "matched_n": 47,
         "unmatched_n": 0,
-        "wall_sec": 71.3,
-        "task_sec": 74.2,
-        "p50_sec": 1.4,
-        "p95_sec": 3.5,
-        "max_sec": 10.8,
-        "before_after_p50": {
-          "before_n": 26,
-          "after_n": 13,
-          "before_p50": 1.4,
-          "after_p50": 1.5,
-          "ratio_after_over_before": 1.07,
-          "verdict": "차이 10% 이내"
-        }
-      },
-      "협업(ai-collab-report)": {
-        "calls": 18,
-        "matched_n": 18,
-        "unmatched_n": 0,
-        "wall_sec": 52.4,
-        "task_sec": 52.4,
-        "p50_sec": 1.1,
-        "p95_sec": 12.3,
-        "max_sec": 12.5,
-        "before_after_p50": {
-          "before_n": 7,
-          "after_n": 11,
-          "before_p50": 0.9,
-          "after_p50": 1.1,
-          "verdict": "판정 보류 (n<10)"
-        }
-      },
-      "보고(문서·증거 작성)": {
-        "calls": 33,
-        "matched_n": 33,
-        "unmatched_n": 0,
-        "wall_sec": 44.7,
-        "task_sec": 44.7,
+        "wall_sec": 74.9,
+        "task_sec": 77.8,
         "p50_sec": 1.3,
-        "p95_sec": 2.2,
-        "max_sec": 2.9,
+        "p95_sec": 2.9,
+        "max_sec": 4.4,
         "before_after_p50": {
-          "before_n": 10,
-          "after_n": 23,
-          "before_p50": 1.1,
-          "after_p50": 1.4,
-          "ratio_after_over_before": 1.27,
-          "verdict": "악화"
-        }
-      },
-      "원장(request-ledger)": {
-        "calls": 31,
-        "matched_n": 31,
-        "unmatched_n": 0,
-        "wall_sec": 32.8,
-        "task_sec": 32.8,
-        "p50_sec": 0.9,
-        "p95_sec": 2.0,
-        "max_sec": 2.4,
-        "before_after_p50": {
-          "before_n": 12,
-          "after_n": 19,
-          "before_p50": 0.9,
-          "after_p50": 0.9,
-          "ratio_after_over_before": 1.0,
-          "verdict": "차이 10% 이내"
+          "before_n": 0,
+          "after_n": 47,
+          "before_p50": null,
+          "after_p50": 1.3,
+          "verdict": "판정 보류 (n<10)"
         }
       },
       "분석(Read/Grep/Glob)": {
         "calls": 47,
         "matched_n": 47,
         "unmatched_n": 0,
-        "wall_sec": 20.7,
-        "task_sec": 21.8,
-        "p50_sec": 0.2,
-        "p95_sec": 0.5,
-        "max_sec": 9.2,
+        "wall_sec": 52.0,
+        "task_sec": 66.8,
+        "p50_sec": 0.6,
+        "p95_sec": 5.5,
+        "max_sec": 6.8,
         "before_after_p50": {
           "before_n": 0,
           "after_n": 47,
           "before_p50": null,
-          "after_p50": 0.2,
+          "after_p50": 0.6,
           "verdict": "판정 보류 (n<10)"
         }
       },
       "대기(백그라운드 시작)": {
-        "calls": 26,
-        "matched_n": 26,
+        "calls": 63,
+        "matched_n": 63,
         "unmatched_n": 0,
-        "wall_sec": 18.2,
-        "task_sec": 18.2,
-        "p50_sec": 0.5,
-        "p95_sec": 1.7,
-        "max_sec": 2.9,
+        "wall_sec": 50.1,
+        "task_sec": 50.1,
+        "p50_sec": 0.7,
+        "p95_sec": 1.5,
+        "max_sec": 2.2,
         "before_after_p50": {
-          "before_n": 21,
+          "before_n": 0,
+          "after_n": 63,
+          "before_p50": null,
+          "after_p50": 0.7,
+          "verdict": "판정 보류 (n<10)"
+        }
+      },
+      "대기(Monitor 등)": {
+        "calls": 13,
+        "matched_n": 13,
+        "unmatched_n": 0,
+        "wall_sec": 13.9,
+        "task_sec": 14.0,
+        "p50_sec": 1.2,
+        "p95_sec": 1.8,
+        "max_sec": 2.1,
+        "before_after_p50": {
+          "before_n": 0,
+          "after_n": 13,
+          "before_p50": null,
+          "after_p50": 1.2,
+          "verdict": "판정 보류 (n<10)"
+        }
+      },
+      "위임(Agent)": {
+        "calls": 5,
+        "matched_n": 5,
+        "unmatched_n": 0,
+        "wall_sec": 8.0,
+        "task_sec": 8.0,
+        "p50_sec": 1.1,
+        "p95_sec": 3.1,
+        "max_sec": 3.5,
+        "before_after_p50": {
+          "before_n": 0,
           "after_n": 5,
-          "before_p50": 0.5,
-          "after_p50": 0.5,
+          "before_p50": null,
+          "after_p50": 1.1,
+          "verdict": "판정 보류 (n<10)"
+        }
+      },
+      "보고(문서·증거 작성)": {
+        "calls": 6,
+        "matched_n": 6,
+        "unmatched_n": 0,
+        "wall_sec": 7.1,
+        "task_sec": 7.1,
+        "p50_sec": 0.9,
+        "p95_sec": 1.9,
+        "max_sec": 2.0,
+        "before_after_p50": {
+          "before_n": 0,
+          "after_n": 6,
+          "before_p50": null,
+          "after_p50": 0.9,
           "verdict": "판정 보류 (n<10)"
         }
       },
       "기타 도구": {
+        "calls": 2,
+        "matched_n": 2,
+        "unmatched_n": 0,
+        "wall_sec": 2.0,
+        "task_sec": 2.0,
+        "p50_sec": 1.0,
+        "p95_sec": 1.9,
+        "max_sec": 2.0,
+        "before_after_p50": {
+          "before_n": 0,
+          "after_n": 2,
+          "before_p50": null,
+          "after_p50": 1.0,
+          "verdict": "판정 보류 (n<10)"
+        }
+      },
+      "MCP": {
         "calls": 1,
         "matched_n": 1,
         "unmatched_n": 0,
-        "wall_sec": 0.2,
-        "task_sec": 0.2,
-        "p50_sec": 0.2,
-        "p95_sec": 0.2,
-        "max_sec": 0.2,
+        "wall_sec": 1.1,
+        "task_sec": 1.1,
+        "p50_sec": 1.1,
+        "p95_sec": 1.1,
+        "max_sec": 1.1,
         "before_after_p50": {
-          "before_n": 1,
-          "after_n": 0,
-          "before_p50": 0.2,
-          "after_p50": null,
+          "before_n": 0,
+          "after_n": 1,
+          "before_p50": null,
+          "after_p50": 1.1,
           "verdict": "판정 보류 (n<10)"
         }
       }
     },
     "foreground_all": {
-      "calls": 567,
-      "wall_sec": 5321.8,
-      "task_sec": 6027.5
+      "calls": 1665,
+      "wall_sec": 21348.2,
+      "task_sec": 22431.8
     },
     "background_runs": {
       "by_kind": {
+        "기타": {
+          "n": 35,
+          "wall_sec": 45301.8,
+          "task_sec": 45301.8,
+          "p50_sec": 1532.7,
+          "max_sec": 3381.5
+        },
         "회귀": {
-          "n": 8,
-          "wall_sec": 12167.8,
-          "task_sec": 12167.8,
-          "p50_sec": 1889.7,
-          "max_sec": 2249.0
+          "n": 19,
+          "wall_sec": 9107.0,
+          "task_sec": 9107.0,
+          "p50_sec": 325.5,
+          "max_sec": 1662.8
         },
         "협업": {
-          "n": 2,
-          "wall_sec": 68.6,
-          "task_sec": 68.6,
-          "p50_sec": 34.3,
-          "max_sec": 56.6
-        },
-        "기타": {
-          "n": 11,
-          "wall_sec": 13818.7,
-          "task_sec": 53582.0,
-          "p50_sec": 1202.4,
-          "max_sec": 10973.2
+          "n": 5,
+          "wall_sec": 11149.1,
+          "task_sec": 11149.1,
+          "p50_sec": 1255.9,
+          "max_sec": 5550.0
         }
       },
-      "wall_sec": 16834.0,
-      "unfinished_or_no_notice": 5
+      "wall_sec": 54360.5,
+      "unfinished_or_no_notice": 4
     },
     "duplicate_bash_top": [
       {
-        "label": "python dfa14fe6_search_eval_measure.py #073e7112",
-        "count": 3,
-        "task_sec": 5.6,
-        "repeat_extra_sec": 3.7
-      },
-      {
-        "label": "python ora_dict.py #3697d37e",
-        "count": 2,
-        "task_sec": 37.7,
-        "repeat_extra_sec": 18.9
-      },
-      {
         "label": "git push #fbd837b4",
-        "count": 2,
-        "task_sec": 8.8,
-        "repeat_extra_sec": 4.4
+        "count": 50,
+        "task_sec": 359.0,
+        "repeat_extra_sec": 351.8
       },
       {
-        "label": "python ai-collab-report.py #8f239038",
-        "count": 2,
-        "task_sec": 1.7,
-        "repeat_extra_sec": 0.8
+        "label": "git fetch #e6fbe575",
+        "count": 28,
+        "task_sec": 53.4,
+        "repeat_extra_sec": 51.5
       },
       {
-        "label": "python empty_recycle.py #4db40459",
-        "count": 2,
-        "task_sec": 1.1,
-        "repeat_extra_sec": 0.6
+        "label": "sleep #73c34de6",
+        "count": 13,
+        "task_sec": 2329.3,
+        "repeat_extra_sec": 2150.1
+      },
+      {
+        "label": "git fetch #51104470",
+        "count": 10,
+        "task_sec": 41.2,
+        "repeat_extra_sec": 37.1
+      },
+      {
+        "label": "git fetch #9ffba713",
+        "count": 8,
+        "task_sec": 15.5,
+        "repeat_extra_sec": 13.6
+      },
+      {
+        "label": "sleep #4f033077",
+        "count": 7,
+        "task_sec": 1265.2,
+        "repeat_extra_sec": 1084.4
+      },
+      {
+        "label": "git fetch #5b946486",
+        "count": 7,
+        "task_sec": 28.2,
+        "repeat_extra_sec": 24.2
+      },
+      {
+        "label": "git rev-parse #c77165d6",
+        "count": 6,
+        "task_sec": 54.7,
+        "repeat_extra_sec": 45.5
+      },
+      {
+        "label": "git fetch #9130dc40",
+        "count": 5,
+        "task_sec": 17.5,
+        "repeat_extra_sec": 14.0
+      },
+      {
+        "label": "git fetch #6740cf8f",
+        "count": 5,
+        "task_sec": 8.4,
+        "repeat_extra_sec": 6.7
       }
     ],
     "duplicate_bash_summary": {
-      "distinct_repeated": 5,
-      "extra_calls": 6,
-      "extra_task_sec_est": 28.4
+      "distinct_repeated": 33,
+      "extra_calls": 163,
+      "extra_task_sec_est": 4650.7
     }
   },
   "model_response": {
     "source": "세션 jsonl (user/tool_result → assistant 메시지 마지막 줄)",
     "all": {
-      "n": 516,
-      "p50": 4.8,
-      "p95": 30.6,
-      "max": 148.4,
-      "sum": 4568.7
+      "n": 1932,
+      "p50": 3.2,
+      "p95": 11.6,
+      "max": 45.9,
+      "sum": 8448.9
     },
-    "wall_sec": 3062.6,
+    "wall_sec": 8348.0,
     "compare_p50": {
-      "before_n": 306,
-      "after_n": 210,
-      "before_p50": 4.8,
-      "after_p50": 5.0,
-      "ratio_after_over_before": 1.04,
-      "verdict": "차이 10% 이내"
+      "before_n": 0,
+      "after_n": 1932,
+      "before_p50": null,
+      "after_p50": 3.2,
+      "verdict": "판정 보류 (n<10)"
     },
     "excluded_over_cap": 0
   },
   "hooks": {
     "prompt_dispatch": {
       "source": "prompt-dispatch.log `total=NNNms` (1줄 = 프롬프트 1회)",
-      "calls": 71,
+      "calls": 254,
       "all": {
-        "n": 71,
-        "p50": 254.0,
-        "p95": 3365.0,
-        "max": 6220,
-        "sum": 49511
+        "n": 254,
+        "p50": 709.0,
+        "p95": 2906.3,
+        "max": 6500,
+        "sum": 255097
       },
       "before": {
-        "n": 60,
-        "p50": 255.5,
-        "p95": 3656.8,
-        "max": 6220,
-        "sum": 45232
+        "n": 0,
+        "p50": null,
+        "p95": null,
+        "max": null,
+        "sum": null
       },
       "after": {
-        "n": 11,
-        "p50": 246.0,
-        "p95": 1143.5,
-        "max": 1921,
-        "sum": 4279
+        "n": 254,
+        "p50": 709.0,
+        "p95": 2906.3,
+        "max": 6500,
+        "sum": 255097
       },
       "compare_p50": {
-        "before_n": 60,
-        "after_n": 11,
-        "before_p50": 255.5,
-        "after_p50": 246.0,
-        "ratio_after_over_before": 0.96,
-        "verdict": "차이 10% 이내"
+        "before_n": 0,
+        "after_n": 254,
+        "before_p50": null,
+        "after_p50": 709.0,
+        "verdict": "판정 보류 (n<10)"
       },
       "compare_p95": {
-        "before_n": 60,
-        "after_n": 11,
-        "before_p95": 3656.8,
-        "after_p95": 1143.5,
-        "ratio_after_over_before": 0.31,
-        "verdict": "개선"
+        "before_n": 0,
+        "after_n": 254,
+        "before_p95": null,
+        "after_p95": 2906.3,
+        "verdict": "판정 보류 (n<10)"
       },
       "component_top_by_p95_ms": [
         {
-          "hook": "save-user-prompt",
-          "n": 71,
-          "p50": 33.0,
-          "p95": 494.0,
-          "max": 2697,
-          "sum": 8430
-        },
-        {
           "hook": "user-prompt-auto-planner",
-          "n": 71,
-          "p50": 10.0,
-          "p95": 236.5,
-          "max": 4647,
-          "sum": 9196
+          "n": 254,
+          "p50": 267.5,
+          "p95": 1387.0,
+          "max": 3381,
+          "sum": 97456
         },
         {
           "hook": "ledger-auto-register",
-          "n": 71,
-          "p50": 21.0,
-          "p95": 164.5,
-          "max": 2874,
-          "sum": 7915
-        },
-        {
-          "hook": "surface-log-errors",
-          "n": 71,
-          "p50": 34.0,
-          "p95": 85.0,
-          "max": 322,
-          "sum": 2875
-        },
-        {
-          "hook": "suggest-command-from-context",
-          "n": 71,
-          "p50": 2.0,
-          "p95": 84.0,
-          "max": 778,
-          "sum": 2223
+          "n": 254,
+          "p50": 59.0,
+          "p95": 562.5,
+          "max": 1576,
+          "sum": 33147
         },
         {
           "hook": "aggregate-rule-adherence",
-          "n": 71,
-          "p50": 1.0,
-          "p95": 76.5,
-          "max": 4365,
-          "sum": 5327
+          "n": 254,
+          "p50": 2.0,
+          "p95": 301.0,
+          "max": 768,
+          "sum": 14978
+        },
+        {
+          "hook": "suggest-command-from-context",
+          "n": 254,
+          "p50": 95.5,
+          "p95": 293.4,
+          "max": 774,
+          "sum": 25504
+        },
+        {
+          "hook": "inject-experience",
+          "n": 254,
+          "p50": 51.0,
+          "p95": 125.3,
+          "max": 213,
+          "sum": 12556
+        },
+        {
+          "hook": "lookup-history",
+          "n": 254,
+          "p50": 23.0,
+          "p95": 101.8,
+          "max": 315,
+          "sum": 8276
         }
       ],
       "unparsed_lines": 0,
@@ -563,52 +727,48 @@
       "source": "tool-dispatch.log `pre|post <Tool> total=NNms` (도구 호출 1회당 훅 묶음)",
       "pre": {
         "all": {
-          "n": 1098,
-          "p50": 58.0,
-          "p95": 519.0,
-          "max": 30306,
-          "sum": 333576
+          "n": 1299,
+          "p50": 105.0,
+          "p95": 911.0,
+          "max": 4768,
+          "sum": 323992
         },
         "compare_p50": {
-          "before_n": 898,
-          "after_n": 200,
-          "before_p50": 55.0,
-          "after_p50": 63.0,
-          "ratio_after_over_before": 1.15,
-          "verdict": "악화"
+          "before_n": 0,
+          "after_n": 1299,
+          "before_p50": null,
+          "after_p50": 105.0,
+          "verdict": "판정 보류 (n<10)"
         },
         "compare_p95": {
-          "before_n": 898,
-          "after_n": 200,
-          "before_p95": 497.4,
-          "after_p95": 631.5,
-          "ratio_after_over_before": 1.27,
-          "verdict": "악화"
+          "before_n": 0,
+          "after_n": 1299,
+          "before_p95": null,
+          "after_p95": 911.0,
+          "verdict": "판정 보류 (n<10)"
         }
       },
       "post": {
         "all": {
-          "n": 570,
-          "p50": 45.0,
-          "p95": 552.0,
-          "max": 6587,
-          "sum": 91353
+          "n": 1165,
+          "p50": 108.0,
+          "p95": 558.0,
+          "max": 1781,
+          "sum": 193760
         },
         "compare_p50": {
-          "before_n": 344,
-          "after_n": 226,
-          "before_p50": 47.0,
-          "after_p50": 44.0,
-          "ratio_after_over_before": 0.94,
-          "verdict": "차이 10% 이내"
+          "before_n": 0,
+          "after_n": 1165,
+          "before_p50": null,
+          "after_p50": 108.0,
+          "verdict": "판정 보류 (n<10)"
         },
         "compare_p95": {
-          "before_n": 344,
-          "after_n": 226,
-          "before_p95": 558.3,
-          "after_p95": 540.0,
-          "ratio_after_over_before": 0.97,
-          "verdict": "차이 10% 이내"
+          "before_n": 0,
+          "after_n": 1165,
+          "before_p95": null,
+          "after_p95": 558.0,
+          "verdict": "판정 보류 (n<10)"
         }
       },
       "note": "도구 훅 시간은 도구 tool_use→tool_result 구간 안에 포함될 수 있어 도구 시간과 더하지 않음"
@@ -616,24 +776,29 @@
   },
   "ledger": {
     "source": "request-ledger.json 전체 파싱",
-    "requests_total": 779,
+    "requests_total": 701,
     "registered_in_window_by_status": {
-      "verified": 4
+      "completed": 3,
+      "verified": 3,
+      "pending": 1
     },
     "completed_or_verified_in_window": {
-      "verified": 4
+      "completed": 3,
+      "verified": 3
     },
-    "completed_or_verified_in_window_total": 4,
+    "completed_or_verified_in_window_total": 6,
     "verification_of_those": {
-      "PARTIAL": 4
+      "PASS": 3,
+      "PARTIAL": 2,
+      "BLOCKED": 1
     },
-    "fallback_to_ts_when_no_completed_at": 7
+    "fallback_to_ts_when_no_completed_at": 203
   },
   "commits": {
     "source": "git log --all (로컬)",
-    "commits_in_window": 7,
-    "before_ref": 4,
-    "after_ref": 3,
+    "commits_in_window": 68,
+    "before_ref": 0,
+    "after_ref": 68,
     "ref_commit": "05fee056",
     "ref_commit_kst": "2026-12-13T14:27:57+09:00"
   },
@@ -641,64 +806,63 @@
     "hook_resource": {
       "source": "hook-resource.jsonl (도구 훅 실행 · 훅별 [wall_ms, cpu_ms])",
       "events_n": {
-        "pre": 1169,
-        "post": 570,
-        "sub": 29
+        "post": 1214,
+        "pre": 1432,
+        "sub": 17
       },
       "hook_cpu_ms_sum": {
-        "pre": 136695.5,
-        "post": 42347.5,
-        "sub": 390.0
+        "post": 100364.0,
+        "pre": 123353.0,
+        "sub": 530.6
       },
       "hook_wall_ms_sum": {
-        "pre": 587657.5,
-        "post": 277150.8,
-        "sub": 564.1
+        "post": 175616.6,
+        "pre": 434853.9,
+        "sub": 923.1
       },
       "dispatcher_peak_rss_mb": {
-        "n": 1768,
-        "p50": 20.6,
-        "p95": 25.5,
-        "max": 35.2,
-        "sum": 37899.5
+        "n": 2663,
+        "p50": 22.3,
+        "p95": 28.0,
+        "max": 42.3,
+        "sum": 64680.7
       }
     },
     "regression_gate": {
       "source": "regression-gate-history.jsonl (회귀 게이트 실행 중 계측)",
-      "n": 7,
+      "n": 33,
       "status_count": {
-        "incomplete_staging": 1,
-        "regression": 2,
-        "inputs_changed": 2,
-        "blocked": 1,
-        "preexisting": 1
+        "pass": 23,
+        "regression": 5,
+        "blocked": 3,
+        "preexisting": 2
       },
       "sec": {
-        "n": 6,
-        "p50": 1844.5,
-        "p95": 2019.5,
-        "max": 2074.4,
-        "sum": 11235.1
+        "n": 33,
+        "p50": 1258.4,
+        "p95": 2459.8,
+        "max": 3017.1,
+        "sum": 36056.9
       },
       "cpu_avg_pct": {
-        "n": 6,
-        "p50": 26.9,
-        "p95": 33.0,
-        "max": 34.0,
-        "sum": 163.2
+        "n": 33,
+        "p50": 33.9,
+        "p95": 59.2,
+        "max": 72.5,
+        "sum": 1179.3
       },
       "ram_peak_pct": {
-        "n": 6,
-        "p50": 44.7,
-        "p95": 50.2,
-        "max": 51.5,
-        "sum": 272.1
+        "n": 33,
+        "p50": 73.0,
+        "p95": 85.1,
+        "max": 88.6,
+        "sum": 2483.5
       }
     },
     "soak_5b3b": {
       "source": "5b3b_soak_result.jsonl (통제 반복 측정 · 1회성)",
-      "recorded_kst": "2026-12-13T11:03:16+09:00",
-      "before_ref_commit": true,
+      "recorded_kst": "2026-12-14T09:13:51+09:00",
+      "before_ref_commit": false,
       "entries": {
         "prompt-dispatch": {
           "n": 40,
@@ -723,18 +887,18 @@
   "bottlenecks_top3": [
     {
       "name": "백그라운드 대기:기타",
-      "wall_sec": 13818.7,
-      "basis": "시작→완료 알림 n=11"
+      "wall_sec": 45301.8,
+      "basis": "시작→완료 알림 n=35"
     },
     {
-      "name": "백그라운드 대기:회귀",
-      "wall_sec": 12167.8,
-      "basis": "시작→완료 알림 n=8"
+      "name": "백그라운드 대기:협업",
+      "wall_sec": 11149.1,
+      "basis": "시작→완료 알림 n=5"
     },
     {
-      "name": "도구:셸 기타(Bash)",
-      "wall_sec": 4234.2,
-      "basis": "tool_use→result 합집합 n=327"
+      "name": "도구:회귀(regression-gate/pytest)",
+      "wall_sec": 10752.0,
+      "basis": "tool_use→result 합집합 n=337"
     }
   ],
   "unmeasured": [
