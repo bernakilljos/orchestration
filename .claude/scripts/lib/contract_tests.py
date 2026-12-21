@@ -148,7 +148,24 @@ def _others_edits(root: Path, sid: str) -> set:
     return out
 
 
+def _inside(root: Path, p: str) -> bool:
+    """상대 경로는 이 저장소 기준 · 절대 경로는 이 저장소 아래일 때만 (못 풀면 안쪽으로 본다 = 요구 유지)."""
+    try:
+        q = Path(p)
+        if not q.is_absolute():
+            return True
+        q.resolve().relative_to(root.resolve())
+        return True
+    except ValueError:
+        return False
+    except OSError:
+        return True
+
+
 def record_edit(root: Path, sid: str, path: str) -> None:
+    # 12-21: 다른 저장소(kit 등) 파일은 그 저장소 커밋 게이트 몫 — 여기서 요구하면 그 저장소에서 돌린 통과를 경로 표기가 달라 영영 «미실행» 으로 막았다
+    if not _inside(root, path):
+        return
     rel = _rel(root, path)
     if not rel.endswith(CODE_EXT) or rel.startswith((".ai-collab/", "docs/")):
         return
@@ -178,6 +195,17 @@ def _verdict(text: str):
     return "passed" in s
 
 
+def _strip_root(root: Path, t: str) -> str:
+    """절대 경로로 돌린 시험도 저장소 기준 경로로 (12-19 실측: 승인 관문은 절대 경로를 권하는데 여기서는 «미실행» 으로 막았다).
+    명령에서 뽑은 글자에는 드라이브 콜론이 없다 — C:/a/tests → /a/tests · /c/a/tests 둘 다 본다. 다른 폴더 것은 그대로 둔다(불일치)."""
+    r = root.resolve().as_posix()
+    tail = r.split(":", 1)[-1]
+    for pre in (r, tail, "/" + r[0] + tail):
+        if len(pre) > 1 and t.lower().startswith(pre.lower() + "/"):
+            return t[len(pre) + 1:]
+    return t
+
+
 def record_bash(root: Path, sid: str, command: str, output: str) -> None:
     if "pytest" not in (command or ""):
         return
@@ -185,6 +213,7 @@ def record_bash(root: Path, sid: str, command: str, output: str) -> None:
                       if t.endswith(".py") or not Path(t).suffix})
     if not targets:
         return
+    targets = sorted({_strip_root(root, t) for t in targets})
     started = time.time()
     run = {"at": started, "started_at": _iso(started), "targets": targets, "ok": _verdict(output)}
     m = _RX_BG_OUT.search(output or "")
