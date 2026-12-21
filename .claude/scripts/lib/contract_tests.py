@@ -500,9 +500,52 @@ def _in_flight(run: dict, now: float) -> bool:
         f = Path(p)
         if now - f.stat().st_mtime > _RUNNING_MAX_S and now - float(run.get("at") or 0) > _RUNNING_MAX_S:
             return False
-        return "exited with code" not in f.read_text(encoding="utf-8", errors="replace")[-2000:]
+        if "exited with code" in f.read_text(encoding="utf-8", errors="replace")[-2000:]:
+            return False
     except (OSError, ValueError):
         return False
+    # R375 7d710b12 보완 (리뷰 62edd73a): 강제 종료(메모리 회수·TaskStop)된 일반 백그라운드는 요약·종료 표시 없이 출력만 남아
+    #   3시간 동안 «실행 중» 으로 오판됐다 (게이트는 PID 확인 · 일반 백그라운드는 PID 없음) → 그 시험 파일 이름을 명령줄에 담은
+    #   살아 있는 프로세스가 있어야 실행 중 · 프로세스 목록을 못 읽으면(psutil 없음 등) 종전 판정 유지
+    #   단, 출력이 최근(_BG_IDLE_S 안)에 갱신됐으면 종전대로 실행 중 (프로세스 목록 순간 누락·막 시작한 실행 보호)
+    try:
+        idle = now - Path(p).stat().st_mtime
+    except OSError:
+        return False
+    if idle < _BG_IDLE_S:
+        return True
+    alive = _target_proc_alive(run.get("targets") or [])
+    return True if alive is None else alive
+
+
+_BG_IDLE_S = 600     # 출력 갱신 없이 이만큼 지났고 그 시험 프로세스도 없으면 끊긴 실행 (종전 3시간)
+
+
+def _proc_cmdlines():
+    """살아 있는 프로세스 명령줄 목록 — 판정 불가 = None."""
+    try:
+        import psutil
+    except ImportError:
+        return None
+    out = []
+    try:
+        for pr in psutil.process_iter(["cmdline"]):
+            cl = pr.info.get("cmdline")
+            if cl:
+                out.append(" ".join(str(x) for x in cl).replace("\\", "/"))
+    except Exception:  # noqa: BLE001 — 목록 실패 = 판정 불가
+        return None
+    return out
+
+
+def _target_proc_alive(targets: list):
+    names = {Path(str(t)).name for t in targets if str(t).strip()}
+    if not names:
+        return None
+    cls = _proc_cmdlines()
+    if cls is None:
+        return None
+    return any(n in cl for cl in cls for n in names)
 
 
 def _gate_in_flight(root: Path, names: list, now: float) -> set:

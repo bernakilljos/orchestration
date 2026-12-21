@@ -212,7 +212,8 @@ def _upper_stop() -> Dict[str, Any]:
 
 def run_dag(tasks: List[Dict[str, Any]], cwd: str, max_parallel: Optional[int] = None,
             dispatch=None, goal_id: Optional[int] = None, max_dynamic: int = 3,
-            upper_check=None, task_check=None, review_check=None) -> Dict[str, Any]:
+            upper_check=None, task_check=None, review_check=None,
+            prior_results: Optional[Dict[str, Dict[str, Any]]] = None) -> Dict[str, Any]:
     """tasks: [{id, needs, skills, depends_on, prompt, allow_paths, may_spawn, spawn_allow_paths}]
     → 결과·선택·wave·지표. may_spawn 작업의 JSON 결과 {"followups":[...]} 는 새 작업으로 추가된다
     (편집 범위는 spawn_allow_paths 안으로 제한).
@@ -221,7 +222,10 @@ def run_dag(tasks: List[Dict[str, Any]], cwd: str, max_parallel: Optional[int] =
     실행 중 작업은 강제 종료하지 않고 끝까지 둔 뒤 결과에 upper_stop_during_run=True 로 구분.
     R375 873b4541 review-pending: review_required 작업이 ok 로 끝나면 review_check(tid, result) → True 승인 · False 반려(failed) ·
     None/미지정 = 검토 대기(review=pending · 상태 ok 유지) — 그 작업에 의존하는 작업은 시작하지 않고 deferred(재실행 시 재개) ·
-    review_required 없는 작업은 종전 그대로."""
+    review_required 없는 작업은 종전 그대로.
+    R375 873b4541 보완(리뷰 62edd73a): prior_results = 직전 실행의 results — 재개 때 이미 ok 인 작업·실패(반려·예외 포함)는
+    다시 dispatch 하지 않고 그대로 이어받음(resumed=True · 중복 실행 0) · 검토 대기(review=pending)였던 작업은 review_check 로
+    다시 판정(승인 이벤트 → 후속 진행 · 반려 → 후속 skip · 여전히 없음 = 대기 유지) · skipped(deferred · 상위 멈춤·메모리 보류)는 다시 실행."""
     sys.path.insert(0, str(LIB))
     import repair_sandbox as _sbp
     if task_check is None and upper_check is None:
@@ -256,6 +260,8 @@ def run_dag(tasks: List[Dict[str, Any]], cwd: str, max_parallel: Optional[int] =
         import real_repair_chain as _rc
         dispatch = _rc.dispatch_agent
     agents = load_agents()
+    global _DAG_CWD
+    _DAG_CWD = cwd          # a4ca50f0: git 색인 정체 판정 기준 (작업 cwd 없을 때)
     by_id = {t["id"]: t for t in tasks}
     results: Dict[str, Dict[str, Any]] = {}
     # R375 12-08: 같은 ID 가 둘이면 앞 작업이 조용히 사라지고 ok 로 보고됐다 → 그 ID 는 실행하지 않고 실패 · 후속만 skip · 독립 작업은 계속
@@ -263,6 +269,15 @@ def run_dag(tasks: List[Dict[str, Any]], cwd: str, max_parallel: Optional[int] =
     for tid in {i for i in all_ids if all_ids.count(i) > 1}:
         results[tid] = {"status": "failed", "reason": f"duplicate task id: {tid} ({all_ids.count(tid)}건)"}
     before = set(_changed_files(cwd))
+    resumed: List[str] = []
+    for tid, pr in (prior_results or {}).items():
+        if tid not in by_id or tid in results or not isinstance(pr, dict):
+            continue
+        if pr.get("status") in ("ok", "failed"):     # 이미 끝난 작업 = 이어받기 (skipped·deferred 는 다시 실행)
+            keep = {k: v for k, v in pr.items() if k not in ("started", "ended")}   # 지표는 이번 실행 것만
+            keep["resumed"] = True
+            results[tid] = keep
+            resumed.append(tid)
 
     def _task_stop() -> Optional[Dict[str, Any]]:
         if task_check is None:
@@ -333,6 +348,11 @@ def run_dag(tasks: List[Dict[str, Any]], cwd: str, max_parallel: Optional[int] =
             if r["review"] == "pending":
                 state_log[-1]["review_pending"].append(tid)
 
+    for tid in resumed:      # 검토 대기였던 작업 = 승인 이벤트 재판정
+        if results[tid].get("review") == "pending":
+            results[tid].pop("review", None)
+            results[tid].pop("review_error", None)
+            _review(tid)
     tasks = list(tasks)
     pending = {t["id"]: t for t in tasks if t["id"] not in results}
     waves: List[List[str]] = []
@@ -453,6 +473,7 @@ def run_dag(tasks: List[Dict[str, Any]], cwd: str, max_parallel: Optional[int] =
             "upper_control": upper_log[-20:],
             "wave_states": state_log[-50:],
             "review_pending": sorted(k for k, v in results.items() if v.get("review") == "pending"),
+            "resumed": resumed,
             "unclaimed_changes": [p for p in changed if p not in claimed], "spawned": spawned,
             "metrics": metrics}
 
@@ -569,7 +590,7 @@ _ACCT_R_RX = re.compile(r"(?:^|[;&|(\s])(gh|az|aws|gcloud)\s+(?!auth\b|login\b|l
 _GIT_GLOBAL_RX = re.compile(r"\bgit\s+config\s+--(?:global|system)\b", re.I)
 _ENV_W_RX = re.compile(r"\bsetx\s+(?:/m\s+)?([A-Za-z_]\w*)|\[Environment\]::SetEnvironmentVariable\(\s*['\"]([A-Za-z_]\w*)['\"]\s*,[^)]*['\"](?:User|Machine)['\"]", re.I)
 _WORKTREE_RX = re.compile(r"\bgit\s+worktree\s+(?:add|remove|move)\s+(?:-{1,2}\S+\s+)*([^\s;&|]+)", re.I)
-_GIT_INDEX_W_RX = re.compile(r"\bgit\s+(?:-C\s+(\S+)\s+)?(?:add|commit|checkout|switch|merge|rebase|stash|reset|restore|cherry-pick|pull)\b", re.I)
+_GIT_INDEX_W_RX = re.compile(r"\bgit\s+(?:-C\s+(\"[^\"]+\"|'[^']+'|\S+)\s+)?(?:add|commit|checkout|switch|merge|rebase|stash|reset|restore|cherry-pick|pull)\b", re.I)
 
 
 def derive_resources(t: Dict[str, Any]) -> Dict[str, str]:
@@ -608,6 +629,41 @@ def derive_resources(t: Dict[str, Any]) -> Dict[str, str]:
     return out
 
 
+_DAG_CWD: Optional[str] = None   # run_dag 실행 중 작업 기준 폴더 (작업 cwd 가 없을 때 git 색인 정체 판정 기준)
+
+
+def _git_index_identity(key: str, t: Dict[str, Any]) -> str:
+    """R375 a4ca50f0 보완: git:index[:<-C 경로>] 를 실제 색인 정체로 정규화 — 같은 저장소 별칭(-C 없음 · -C . · 상대 · 절대 · 대소문자)이
+    다른 이름으로 병렬되던 반례 차단. 기준 = 작업 cwd → run_dag cwd → 현재 폴더 · 위로 올라가며 .git 을 찾아
+    폴더면 그 .git(본 저장소 색인) · 파일(연결 worktree)이면 gitdir 줄이 가리키는 폴더(그 worktree 전용 색인).
+    .git 을 못 찾으면(없는 경로 = git 자체가 실패) 절대 경로로 정규화 — 같은 경로 별칭은 여전히 같은 이름."""
+    where = key[len("git:index"):].lstrip(":")
+    base = str(t.get("cwd") or _DAG_CWD or os.getcwd())
+    path = os.path.abspath(os.path.join(base, where) if where else base)
+    cur = path
+    while True:
+        dotgit = os.path.join(cur, ".git")
+        if os.path.isdir(dotgit):
+            ident = dotgit
+            break
+        if os.path.isfile(dotgit):
+            ident = dotgit
+            try:
+                with open(dotgit, encoding="utf-8", errors="replace") as fh:
+                    line = fh.readline().strip()
+                if line.lower().startswith("gitdir:"):
+                    ident = os.path.join(cur, line.split(":", 1)[1].strip())
+            except OSError:
+                pass
+            break
+        parent = os.path.dirname(cur)
+        if parent == cur:
+            ident = path
+            break
+        cur = parent
+    return "git:index@" + os.path.normcase(os.path.realpath(ident)).replace("\\", "/")
+
+
 def _resource_sets(t: Dict[str, Any]) -> tuple:
     """R375 a4ca50f0: 파일 밖 자원 선언 resources = {"port:8080": "w", "db:orca": "r", "account:gh": "w", ...}
     (값 r·read = 읽기 · 그 밖·빈 값 = 쓰기 — 모르면 보수적으로 쓰기) · 이름은 대소문자·앞뒤 공백 무시 · 선언 없으면 빈 집합(종전 동작)."""
@@ -623,6 +679,8 @@ def _resource_sets(t: Dict[str, Any]) -> tuple:
             key = str(k).strip().lower()
             if not key:
                 continue
+            if key == "git:index" or key.startswith("git:index:"):
+                key = _git_index_identity(key, t)
             (rs if str(mode or "").strip().lower() in ("r", "read", "ro") else ws).add(key)
     return rs, ws
 
