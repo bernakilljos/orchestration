@@ -101,7 +101,7 @@ def r1_learning():
     # 4. 검색 복원 (lookup-rule.py 실제 실행 테스트 5건)
     tests = []
     for q in ["검증 후 보고", "하드코딩 금지", "공통 CSS", "FREEZE", "statusline"]:
-        rc, so, _ = _run(["python", "-X", "utf8", str(ROOT / ".claude/scripts/lookup-rule.py"), q, "--top", "3"], timeout=10)
+        rc, so, _ = _run([sys.executable, "-X", "utf8", str(ROOT / ".claude/scripts/lookup-rule.py"), q, "--top", "3"], timeout=10)
         import re
         m = re.search(r"->\s*(\d+)\s*결과", so)
         hits = int(m.group(1)) if m else 0
@@ -158,10 +158,10 @@ def r2_ledger():
     }
     # Stop gate 실제 차단 테스트
     # test_run 로 확인
-    rc, so, _ = _run(["python", "-X", "utf8", str(ROOT / ".claude/scripts/request-ledger.py"), "gate"])
+    rc, so, _ = _run([sys.executable, "-X", "utf8", str(ROOT / ".claude/scripts/request-ledger.py"), "gate"])
     out["checks"]["gate_runs"] = {"exit": rc, "status": "✅" if rc == 0 else "❌"}
     # golden-test T11 (Stop gate 실제 차단) 통과?
-    rc_g, so_g, _ = _run(["python", "-X", "utf8", str(ROOT / ".claude/scripts/golden-test.py")], timeout=30)
+    rc_g, so_g, _ = _run([sys.executable, "-X", "utf8", str(ROOT / ".claude/scripts/golden-test.py")], timeout=30)
     t11_pass = "T11 PASS" in so_g
     out["checks"]["gate_blocks_fake_completion"] = {
         "test": "T11 (뻥 completed 방지)", "pass": t11_pass,
@@ -178,11 +178,11 @@ def r3_stop_gate():
     out["hook_exists"] = guards_file.exists()
     out["rule_exists"] = guards_rule.exists()
     # golden T11 (Ledger 차단) · T13 (standing 차단) 재확인
-    rc, so, _ = _run(["python", "-X", "utf8", str(ROOT / ".claude/scripts/golden-test.py")], timeout=30)
+    rc, so, _ = _run([sys.executable, "-X", "utf8", str(ROOT / ".claude/scripts/golden-test.py")], timeout=30)
     out["golden_T11_pass"] = "T11 PASS" in so
     out["golden_T13_pass"] = "T13 PASS" in so
     # standing-requirements gate
-    rc2, so2, _ = _run(["python", "-X", "utf8", str(ROOT / ".claude/scripts/standing-requirements.py"), "gate"])
+    rc2, so2, _ = _run([sys.executable, "-X", "utf8", str(ROOT / ".claude/scripts/standing-requirements.py"), "gate"])
     out["standing_gate_exit"] = rc2
     # 6 Guards 매핑 (rule 안 Guard 수 vs hook)
     try:
@@ -201,7 +201,7 @@ def r3_stop_gate():
 def r4_codex():
     out = {}
     # classify-task Codex 명시 라우팅
-    rc1, so1, _ = _run(["python", "-X", "utf8", str(ROOT / ".claude/scripts/classify-task.py"), "codex로 리뷰해줘"], timeout=5)
+    rc1, so1, _ = _run([sys.executable, "-X", "utf8", str(ROOT / ".claude/scripts/classify-task.py"), "codex로 리뷰해줘"], timeout=5)
     out["codex_routing"] = {
         "exit": rc1,
         "returned_codex": "\"codex\"" in so1 or "'codex'" in so1,
@@ -231,7 +231,7 @@ def r4_codex():
 def r5_asset_classification():
     out = {}
     # 재사용: diet-audit.py 호출
-    rc, so, _ = _run(["python", "-X", "utf8", str(ROOT / ".claude/scripts/diet-audit.py"), "scan"], timeout=30)
+    rc, so, _ = _run([sys.executable, "-X", "utf8", str(ROOT / ".claude/scripts/diet-audit.py"), "scan"], timeout=30)
     try:
         audit = json.loads(so)
         out["hooks"] = {
@@ -318,7 +318,7 @@ def r7_statusline():
     payload = _j.dumps({"session_id": "test-audit", "cwd": str(ROOT), "model": {"id": "claude-opus-5-5[1m]"}})
     try:
         r = subprocess.run(
-            ["python", "-X", "utf8", str(ROOT / ".claude/scripts/statusline_context.py")],
+            [sys.executable, "-X", "utf8", str(ROOT / ".claude/scripts/statusline_context.py")],
             input=payload, capture_output=True, text=True, timeout=10,
             cwd=str(ROOT), encoding="utf-8", errors="replace"
         )
@@ -369,7 +369,7 @@ def r8_propagation():
         if tp.exists():
             out["backup_dirs"].append({"target": target, "backups": len(list(tp.glob("kit-merge-*")))})
     # rollback test (dry-run)
-    rc, so, _ = _run(["python", "-X", "utf8", str(ROOT / ".claude/scripts/merge-to-target.py"), "C:\\IFRS_PJT"], timeout=30)  # --apply 없음 = dry-run
+    rc, so, _ = _run([sys.executable, "-X", "utf8", str(ROOT / ".claude/scripts/merge-to-target.py"), "C:\\IFRS_PJT"], timeout=30)  # --apply 없음 = dry-run
     out["dry_run_works"] = rc == 0
     out["status"] = "✅ SKIP_PARTS state·logs·backups 제외 · dry-run 작동 · 백업 디렉토리 존재" if out["skip_parts_present"] and out["dry_run_works"] else "⚠"
     return out
@@ -379,7 +379,7 @@ def r8_propagation():
 def r9_freeze():
     out = {}
     # DRIFT status
-    rc, so, _ = _run(["python", "-X", "utf8", str(ROOT / ".claude/scripts/drift-detect.py"), "status"], timeout=10)
+    rc, so, _ = _run([sys.executable, "-X", "utf8", str(ROOT / ".claude/scripts/drift-detect.py"), "status"], timeout=10)
     out["drift_status"] = so
     # Manifest 존재
     mf = ROOT / ".claude/state/release-manifest.json"
@@ -394,7 +394,7 @@ def r9_freeze():
     rc2, so2, _ = _run(["git", "log", "--oneline", "-5"])
     out["git_history_available"] = rc2 == 0
     # Golden test (회귀)
-    rc3, so3, _ = _run(["python", "-X", "utf8", str(ROOT / ".claude/scripts/golden-test.py")], timeout=30)
+    rc3, so3, _ = _run([sys.executable, "-X", "utf8", str(ROOT / ".claude/scripts/golden-test.py")], timeout=30)
     out["golden_pass"] = "/13 PASS" in so3 and "총 13/13 PASS" in so3
     out["status"] = "✅ FREEZE 유지 · DRIFT core 0 · manifest · golden 13/13" if (out["freeze_rule_exists"] and "core [90m0" in so and out["golden_pass"]) else "⚠"
     return out
@@ -404,11 +404,11 @@ def r9_freeze():
 def r10_tests():
     tests = {}
     # 재사용: golden-test.py 가 T01~T13 를 이미 수행
-    rc, so, _ = _run(["python", "-X", "utf8", str(ROOT / ".claude/scripts/golden-test.py")], timeout=30)
+    rc, so, _ = _run([sys.executable, "-X", "utf8", str(ROOT / ".claude/scripts/golden-test.py")], timeout=30)
     for tid in ["T01", "T02", "T03", "T04", "T05", "T06", "T07", "T08", "T09", "T10", "T11", "T12", "T13"]:
         tests[tid] = "PASS" if f"{tid} PASS" in so else ("FAIL" if f"{tid} FAIL" in so else "N/A")
     # T14 Hook/Rule 중복·성능
-    rc2, so2, _ = _run(["python", "-X", "utf8", str(ROOT / ".claude/scripts/diet-audit.py"), "scan"], timeout=30)
+    rc2, so2, _ = _run([sys.executable, "-X", "utf8", str(ROOT / ".claude/scripts/diet-audit.py"), "scan"], timeout=30)
     tests["T14"] = "PASS (중복 0 · diet-audit scan 완료)" if rc2 == 0 else "FAIL"
     # T15 최종 보고서 생성 (이 스크립트 자체)
     tests["T15"] = "PASS (이 스크립트 실행 중)"

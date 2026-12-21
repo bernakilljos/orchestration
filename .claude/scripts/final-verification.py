@@ -44,7 +44,7 @@ def _run(cmd, timeout=15, stdin_input=None):
 
 def check1_official_format():
     """공식 Hook 출력 규격 (additionalContext · systemMessage 아님)"""
-    _, out, _ = _run(["python", "-X", "utf8", str(ROOT / ".claude/hooks/prompt-dispatch.py")],
+    _, out, _ = _run([sys.executable, "-X", "utf8", str(ROOT / ".claude/hooks/prompt-dispatch.py")],
                      stdin_input='{"prompt":"공통 CSS 하드코딩 재발"}')
     try:
         d = json.loads(out)
@@ -125,7 +125,7 @@ def check5_replay_3_prompts():
     results = []
     for p in prompts:
         _, out, _ = _run(
-            ["python", "-X", "utf8", str(ROOT / ".claude/hooks/prompt-dispatch.py")],
+            [sys.executable, "-X", "utf8", str(ROOT / ".claude/hooks/prompt-dispatch.py")],
             stdin_input=json.dumps({"prompt": p}),
         )
         try:
@@ -151,21 +151,21 @@ def check6_regression():
     """Codex 라우팅 · FREEZE · DRIFT · 전파 회귀 없음"""
     results = {}
     # Golden
-    rc, so, _ = _run(["python", "-X", "utf8", str(ROOT / ".claude/scripts/golden-test.py")], timeout=30)
+    rc, so, _ = _run([sys.executable, "-X", "utf8", str(ROOT / ".claude/scripts/golden-test.py")], timeout=30)
     results["golden"] = "/13 PASS" in so and "총 13/13 PASS" in so
     # Codex 라우팅
-    rc2, so2, _ = _run(["python", "-X", "utf8", str(ROOT / ".claude/scripts/classify-task.py"), "codex로 리뷰해줘"])
+    rc2, so2, _ = _run([sys.executable, "-X", "utf8", str(ROOT / ".claude/scripts/classify-task.py"), "codex로 리뷰해줘"])
     results["codex_routing"] = '"codex"' in so2 or "'codex'" in so2
     # DRIFT
-    rc3, so3, _ = _run(["python", "-X", "utf8", str(ROOT / ".claude/scripts/drift-detect.py"), "status"])
+    rc3, so3, _ = _run([sys.executable, "-X", "utf8", str(ROOT / ".claude/scripts/drift-detect.py"), "status"])
     results["drift_frozen"] = "frozen" in so3.lower()
     # FREEZE rule
     results["freeze_rule"] = (ROOT / ".claude/rules/operational-freeze.md").exists()
     # Standing gate
-    rc4, _, _ = _run(["python", "-X", "utf8", str(ROOT / ".claude/scripts/standing-requirements.py"), "gate"])
+    rc4, _, _ = _run([sys.executable, "-X", "utf8", str(ROOT / ".claude/scripts/standing-requirements.py"), "gate"])
     results["standing_gate"] = rc4 == 0
     # Ledger gate
-    rc5, _, _ = _run(["python", "-X", "utf8", str(ROOT / ".claude/scripts/request-ledger.py"), "gate"])
+    rc5, _, _ = _run([sys.executable, "-X", "utf8", str(ROOT / ".claude/scripts/request-ledger.py"), "gate"])
     results["ledger_gate"] = rc5 == 0
     all_pass = all(results.values())
     return {"status": "PASS" if all_pass else "FAIL", "checks": results}

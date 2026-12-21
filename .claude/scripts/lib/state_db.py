@@ -60,10 +60,34 @@ def _is_test_context() -> bool:
   return os.environ.get("ORCH_RUN_CONTEXT", "").strip().lower() == "test"
 
 
-def _operational_write_attempt(database) -> bool:
-  """시험 컨텍스트에서 운영 state DB 에 쓰기 가능한 연결인가 (판정 전용 · 부작용 없음)."""
-  if not _is_test_context():
-    return False
+def _uri_target(raw: str):
+  """SQLite URI(file:) 를 실제 파일 경로로 해석 (https://www.sqlite.org/uri.html) — (경로|None, 읽기전용·메모리 여부).
+  12-21 c98b6cb2 반례: 퍼센트 인코딩(%2E 등)·localhost 권한부·Windows /C:/ 형태를 원문 비교로 놓치던 것."""
+  from urllib.parse import unquote
+  rest = raw[5:]
+  rest = rest.split("#", 1)[0]
+  path, _, query = rest.partition("?")
+  if path.startswith("//"):
+    auth, slash, tail = path[2:].partition("/")
+    if auth.lower() not in ("", "localhost"):
+      return None, False        # SQLite 는 다른 권한부를 오류로 거부 → 운영 파일을 열 수 없음
+    path = slash + tail
+  path = unquote(path)
+  if os.name == "nt" and len(path) >= 3 and path[0] == "/" and path[2] == ":":
+    path = path[1:]
+  modes, immutable = [], False
+  for part in query.split("&"):
+    k, _, v = part.partition("=")
+    k, v = unquote(k), unquote(v)
+    if k == "mode":
+      modes.append(v)
+    elif k == "immutable" and v == "1":
+      immutable = True
+  safe = immutable or (bool(modes) and all(m in ("ro", "memory") for m in modes))
+  return path, safe
+
+
+def _is_operational_target(database, *, allow_uri: bool = True) -> bool:
   try:
     raw = os.fsdecode(database)
   except TypeError:
@@ -71,17 +95,28 @@ def _operational_write_attempt(database) -> bool:
   if raw in ("", ":memory:"):
     return False
   path = raw
-  if raw.startswith("file:"):
-    path, _, query = raw[5:].partition("?")
-    opts = query.split("&")
-    if "mode=ro" in opts or "immutable=1" in opts or "mode=memory" in opts:
+  if allow_uri and raw.startswith("file:"):
+    path, safe = _uri_target(raw)
+    if safe or not path:
       return False
-    if path.startswith("///"):
-      path = path[3:]
-  if not path:
-    return False
   op = _operational_db_file()
   return _canon(path) == _canon(op)
+
+
+def _operational_write_attempt(database) -> bool:
+  """시험 컨텍스트에서 운영 state DB 에 쓰기 가능한 연결인가 (판정 전용 · 부작용 없음)."""
+  if not _is_test_context():
+    return False
+  return _is_operational_target(database)
+
+
+def _attach_authorizer(action, arg1, arg2, dbname, source):
+  # 12-21 c98b6cb2 반례: 메모리·임시 연결 뒤 ATTACH '<운영 DB>' 로 쓰기 우회 → ATTACH 대상도 같은 판정
+  #   파일명이 리터럴이 아니면(바인딩 매개변수 등 · SQLite 가 None 전달) 확인 불가 → 시험 컨텍스트에서 거부 (fail closed)
+  if action == sqlite3.SQLITE_ATTACH:
+    if arg1 is None or _is_operational_target(arg1):
+      return sqlite3.SQLITE_DENY
+  return sqlite3.SQLITE_OK
 
 
 def _guard_audit(event, args):
@@ -93,6 +128,24 @@ def _guard_audit(event, args):
 if not getattr(_sys_names, "_orch_state_db_guard", False):
   _sys_names.addaudithook(_guard_audit)
   _sys_names._orch_state_db_guard = True
+
+# ATTACH 검사 = 시험 컨텍스트에서만 sqlite3.connect 를 감싸 연결마다 authorizer 설치
+#   (감사 이벤트 sqlite3.connect/handle 시점엔 Connection 초기화 전이라 set_authorizer 가 ProgrammingError — 12-21 실측)
+#   한계: state_db import 전에 `from sqlite3 import connect` 로 묶은 이름·sqlite3.Connection 직접 생성·이후 set_authorizer 교체 (kit 사용처 0건 · 12-21 grep)
+if _is_test_context() and not getattr(sqlite3, "_orch_attach_guard", False):
+  _orig_sqlite_connect = sqlite3.connect
+
+  def _guarded_connect(*args, **kwargs):
+    conn = _orig_sqlite_connect(*args, **kwargs)
+    try:
+      conn.set_authorizer(_attach_authorizer)
+    except Exception:
+      pass
+    return conn
+
+  sqlite3.connect = _guarded_connect
+  sqlite3.dbapi2.connect = _guarded_connect
+  sqlite3._orch_attach_guard = True
 
 # Thread-local lock to prevent concurrent DB access issues on Windows
 _db_lock = threading.Lock()

@@ -78,7 +78,9 @@ def _restore():
         if m.__name__ in _SAVED:
             m.DB = _SAVED[m.__name__]
     DB = _SAVED.get("DB", DB)
-    if _SAVED.get("env") is None:
+    if "env" not in _SAVED:
+        pass                                   # 저장 전에 실패 = 바꾼 적 없음 → 원래 값 그대로 둠
+    elif _SAVED["env"] is None:
         _os_iso.environ.pop("ORCHESTRATION_ROOT", None)
     else:
         _os_iso.environ["ORCHESTRATION_ROOT"] = _SAVED["env"]
@@ -119,9 +121,15 @@ HEAL = {"test_cmd": "python -m pytest x -q", "allow_paths": ["x/a.py"]}
 
 
 def setup_module(_):
-    _isolate()
-    _ensure_all_schema()
-    _cleanup()
+    # 12-21 c98b6cb2 d9c3c29a: setup 예외면 pytest 가 teardown_module 을 부르지 않음 → 여기서 복원 후 다시 올림
+    #   (복원 안 하면 같은 워커의 다음 시험이 임시 ROOT·바꾼 DB 상수·_heal_module 대체를 물려받음)
+    try:
+        _isolate()
+        _ensure_all_schema()
+        _cleanup()
+    except BaseException:
+        _restore()
+        raise
 
 
 def teardown_module(_):

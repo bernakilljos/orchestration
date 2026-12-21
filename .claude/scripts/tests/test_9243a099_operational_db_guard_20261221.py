@@ -63,6 +63,89 @@ def test_readonly_memory_and_temp_allowed(tmp_path):
     c.close()
 
 
+# 12-21 c98b6cb2 독립 반례: 퍼센트 인코딩·localhost URI·ATTACH 우회 (SQLite 실제 해석 기준 · https://www.sqlite.org/uri.html)
+def _pct(p):
+    s = p.as_posix()
+    return s[:-len(p.name)] + "".join(f"%{ord(ch):02X}" if ch in "ao." else ch for ch in p.name)
+
+
+@pytest.mark.parametrize("uri", [
+    lambda p: "file:///" + _pct(p),
+    lambda p: "file:" + _pct(p) + "?mode=rw",
+    lambda p: "file://localhost/" + p.as_posix(),
+    lambda p: "file:///" + p.as_posix() + "?mode=r%6F&mode=rwc",
+])
+def test_operational_uri_encoded_forms_blocked(uri):
+    before = _snap()
+    with pytest.raises(PermissionError):
+        sqlite3.connect(uri(OP), uri=True)
+    assert _snap() == before
+
+
+def test_uri_percent_encoded_ro_still_allowed():
+    if not OP.exists():
+        pytest.skip("운영 DB 없음")
+    c = sqlite3.connect("file:///" + _pct(OP) + "?mode=r%6F", uri=True)
+    c.execute("select count(*) from sqlite_master").fetchone()
+    c.close()
+
+
+@pytest.mark.parametrize("stmt", ["literal", "param"])
+def test_attach_operational_from_memory_denied(stmt):
+    before = _snap()
+    c = sqlite3.connect(":memory:")
+    with pytest.raises(sqlite3.DatabaseError, match="not authorized"):
+        if stmt == "literal":
+            c.execute(f"ATTACH '{OP.as_posix()}' AS o")
+        else:
+            c.execute("ATTACH ? AS o", (str(OP),))
+    c.close()
+    assert _snap() == before
+
+
+def test_attach_temp_db_literal_allowed(tmp_path):
+    o = tmp_path / "other.db"
+    c = sqlite3.connect(":memory:")
+    c.execute(f"ATTACH '{o.as_posix()}' AS z")
+    c.execute("create table z.t(a)")
+    c.execute("insert into z.t values (1)")
+    c.commit()
+    c.close()
+    assert o.exists()
+
+
+def test_child_attach_operational_denied():
+    env = {**os.environ, "PYTHONUTF8": "1"}
+    code = (f"import sys,sqlite3;sys.path.insert(0,{str(LIB)!r});import state_db\n"
+            "c=sqlite3.connect(':memory:')\n"
+            f"try:\n c.execute(\"ATTACH '{OP.as_posix()}' AS o\");print('ATTACHED')\n"
+            "except sqlite3.DatabaseError:\n print('DENIED')")
+    before = _snap()
+    r = _child(code, env)
+    assert r.stdout.strip() == "DENIED", r.stderr
+    assert _snap() == before
+
+
+# 12-21 c98b6cb2 d9c3c29a: phase12 setup_module 도중 예외 → teardown 없이도 env·DB 상수·_heal_module 복원
+def test_phase12_setup_failure_restores_isolation(monkeypatch):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("_p12_setup_probe", Path(__file__).with_name("test_phase12_self_heal_ops.py"))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    env_before = os.environ.get("ORCHESTRATION_ROOT")
+    dbs_before = {mod.__name__: mod.DB for mod in m._ISO_MODS if hasattr(mod, "DB")}
+    heal_before = m.supervisor._heal_module
+
+    def boom():
+        raise RuntimeError("schema 실패 주입")
+    monkeypatch.setattr(m, "_ensure_all_schema", boom)
+    with pytest.raises(RuntimeError, match="schema 실패 주입"):
+        m.setup_module(None)
+    assert os.environ.get("ORCHESTRATION_ROOT") == env_before
+    assert {mod.__name__: mod.DB for mod in m._ISO_MODS if hasattr(mod, "DB")} == dbs_before
+    assert m.supervisor._heal_module is heal_before
+
+
 def test_get_db_with_temp_root_allowed(tmp_path, monkeypatch):
     monkeypatch.setenv("ORCHESTRATION_ROOT", str(tmp_path))
     c = state_db.get_db()

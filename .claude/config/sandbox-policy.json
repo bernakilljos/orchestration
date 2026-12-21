@@ -259,7 +259,7 @@
       "task_state",
       "next-actions",
       "watchdog",
-      "ini_markers", "supervisor", "contract_tests"
+      "ini_markers", "supervisor", "contract_tests", "interpreter"
     ]
   }
 }
