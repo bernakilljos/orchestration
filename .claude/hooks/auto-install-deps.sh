@@ -28,6 +28,7 @@ MARK="$PROJECT_DIR/.claude/state/auto-install-deps.last"
 STATUS="$PROJECT_DIR/.claude/state/auto-install-deps.status"
 THROTTLE_S=3600
 FAILS=0
+REQ_FAIL=""
 if grep -q '^state=failed' "$STATUS" 2>/dev/null; then
   # 실패 재시도 = 지수 백오프(기본 10분 → 20분 → 40분 …) · 상한 6시간 (연속 실패 횟수 fails= 는 상태 파일에 누적 · 성공하면 0)
   FAILS=$(sed -n 's/^fails=\([0-9][0-9]*\)$/\1/p' "$STATUS" 2>/dev/null | head -1); FAILS="${FAILS:-1}"
@@ -71,13 +72,20 @@ except ImportError:
 env = default_environment()
 # 선택 묶음(벡터 DB·임베딩·torch — 수 GB)은 자동 설치하지 않는다: 필요한 PC 에서만 직접 pip install (AUTO_INSTALL_SKIP 로 조정)
 skip = {x.lower().replace("_", "-") for x in sys.argv[2].split()}
-for ln in open(sys.argv[1], encoding="utf-8"):
+# 12-21 R375 e6c322c8 (리뷰 0a7843b9): 읽기 실패·필수 요구 해석 실패를 «누락 0» 과 구분 — stderr 사유 + 종료 코드 3
+try:
+    lines = open(sys.argv[1], encoding="utf-8").read().splitlines()
+except (OSError, UnicodeError) as e:
+    sys.stderr.write("requirements 읽기 실패: %s" % type(e).__name__); sys.exit(3)
+bad = []
+for ln in lines:
     s = ln.split("#")[0].strip()
     if not s or s.startswith("-"):
         continue
     try:
         r = Requirement(s)
     except Exception:
+        bad.append(s)
         continue
     if r.marker and not r.marker.evaluate(env):
         continue
@@ -88,9 +96,15 @@ for ln in open(sys.argv[1], encoding="utf-8"):
             print(s)
     except metadata.PackageNotFoundError:
         print(s)
+if bad:
+    sys.stderr.write("해석 못 한 요구: %s" % " | ".join(bad)); sys.exit(3)
 '
     REQ_SKIP="${AUTO_INSTALL_SKIP:-chromadb sentence-transformers torch}"
-    MISSING_REQ=$("$PYBIN" -X utf8 -c "$REQ_CHECK" "$REQ" "$REQ_SKIP" 2>/dev/null)
+    # 검사기 종료 코드를 출력과 따로 본다 — rc≠0 + 빈 출력을 «누락 없음» 으로 보면 false-ready (리뷰 0a7843b9 반례)
+    MISSING_REQ=$("$PYBIN" -X utf8 -c "$REQ_CHECK" "$REQ" "$REQ_SKIP" 2>/dev/null); REQ_RC=$?
+    if [ "$REQ_RC" != 0 ]; then
+      REQ_FAIL="check-requirements(rc=$REQ_RC)"; MISSING_REQ=""   # 무관 capability(playwright 등)는 계속 · 결과는 failed → 기존 백오프 재시도
+    fi
     [ -n "$MISSING_REQ" ] && NEED_REQ=1
   fi
   # Chromium driver — playwright 가 이미 있으면 지금 확인 · 지금 설치할 거면 설치 뒤 확인(아래 연쇄 안)
@@ -106,9 +120,9 @@ for ln in open(sys.argv[1], encoding="utf-8"):
     "$PYBIN" -c "import sys; sys.exit(0 if sys.prefix != getattr(sys, 'base_prefix', sys.prefix) else 1)" >/dev/null 2>&1 && USER_FLAG=""
     echo "[$TS] 설치 시작 (playwright=$NEED_PW requirements=$NEED_REQ chromium=$NEED_CHROMIUM${MISSING_REQ:+ · 누락: $(echo $MISSING_REQ | tr '\n' ' ')})" >> "$LOG"
     printf 'state=pending\nts=%s\n' "$(date +%s)" > "$STATUS"
-    PYBIN="$PYBIN" MISSING_REQ="${MISSING_REQ:-}" REQ="${REQ:-}" REQ_CHECK="${REQ_CHECK:-}" REQ_SKIP="${REQ_SKIP:-}" FAILS="$FAILS" STATUS="$STATUS" USER_FLAG="$USER_FLAG" NEED_PW="$NEED_PW" NEED_REQ="$NEED_REQ" \
+    PYBIN="$PYBIN" REQ_FAIL="${REQ_FAIL:-}" MISSING_REQ="${MISSING_REQ:-}" REQ="${REQ:-}" REQ_CHECK="${REQ_CHECK:-}" REQ_SKIP="${REQ_SKIP:-}" FAILS="$FAILS" STATUS="$STATUS" USER_FLAG="$USER_FLAG" NEED_PW="$NEED_PW" NEED_REQ="$NEED_REQ" \
     NEED_CHROMIUM="$NEED_CHROMIUM" CHROMIUM_CHECK="$CHROMIUM_CHECK" nohup bash -c '
-      fail=""
+      fail="$REQ_FAIL"
       if [ "$NEED_PW" = 1 ]; then
         "$PYBIN" -m pip install --quiet $USER_FLAG playwright pillow PyMuPDF python-docx || fail="$fail pip-playwright(rc=$?)"
         "$PYBIN" -c "import playwright" >/dev/null 2>&1 || fail="$fail import-playwright"
@@ -119,8 +133,10 @@ for ln in open(sys.argv[1], encoding="utf-8"):
         [ "${#req_args[@]}" -gt 0 ] && { "$PYBIN" -m pip install --quiet $USER_FLAG "${req_args[@]}" || fail="$fail pip-requirements(rc=$?)"; }
         # 12-21 R375 e6c322c8: pip 종료 코드 0 ≠ 설치 완료 — 같은 인터프리터에서 같은 판정(버전·marker)으로 다시 확인해 남은 것이 있으면 실패
         if [ -z "$fail" ] && [ -n "$REQ_CHECK" ]; then
-          left=$("$PYBIN" -X utf8 -c "$REQ_CHECK" "$REQ" "$REQ_SKIP" 2>/dev/null | tr -d "\r" | tr "\n" " ")
-          [ -n "${left// /}" ] && fail="$fail verify-requirements(${left% })"
+          left=$("$PYBIN" -X utf8 -c "$REQ_CHECK" "$REQ" "$REQ_SKIP" 2>/dev/null); lrc=$?
+          left=$(printf "%s" "$left" | tr -d "\r" | tr "\n" " ")
+          if [ "$lrc" != 0 ]; then fail="$fail verify-requirements-check(rc=$lrc)"
+          elif [ -n "${left// /}" ]; then fail="$fail verify-requirements(${left% })"; fi
         fi
       fi
       if [ -z "$fail" ] && { [ "$NEED_CHROMIUM" = 1 ] || { [ "$NEED_PW" = 1 ] && ! "$PYBIN" -c "$CHROMIUM_CHECK" 2>/dev/null; }; }; then
@@ -139,6 +155,9 @@ for ln in open(sys.argv[1], encoding="utf-8"):
       fi
     ' >> "$LOG" 2>&1 &
     disown 2>/dev/null || true
+  elif [ -n "${REQ_FAIL:-}" ]; then
+    printf 'state=failed\nts=%s\nfails=%s\ndetail= %s\n' "$(date +%s)" "$(( FAILS + 1 ))" "$REQ_FAIL" > "$STATUS"
+    echo "[$TS] 요구사항 검사 실패: $REQ_FAIL" >> "$LOG"
   else
     printf 'state=ready\nts=%s\n' "$(date +%s)" > "$STATUS"
   fi

@@ -485,7 +485,7 @@ def test_installers_do_not_create_legacy_global_queue():
 
 
 # ── auto-install-deps.sh (pip 은 대역 · 실제 설치 없음) ────────────────────────────────
-def _deps(tmp: Path, *, playwright="present", pip_rc=0, kit=True, requirements=None, env_extra=None, wait=4.0, pipcheck_rc=0):
+def _deps(tmp: Path, *, playwright="present", pip_rc=0, kit=True, requirements=None, env_extra=None, wait=4.0, pipcheck_rc=0, reqcheck="real"):
     proj, fake, home = tmp / "proj", tmp / "fakebin", tmp / "home"
     for d in (proj / "plugins", fake, home):
         d.mkdir(parents=True, exist_ok=True)
@@ -500,6 +500,9 @@ def _deps(tmp: Path, *, playwright="present", pip_rc=0, kit=True, requirements=N
     (fake / "python").write_bytes((
         "#!/usr/bin/env bash\n"
         'case "$*" in\n'
+        f'  *"packaging.requirements"*) n=$(cat "{(tmp / "reqcheck.n").as_posix()}" 2>/dev/null || echo 0); n=$((n+1)); '
+         f'echo $n > "{(tmp / "reqcheck.n").as_posix()}"; '
+         f'if [ "{reqcheck}" = initial ] || {{ [ "{reqcheck}" = after ] && [ $n -gt 1 ]; }}; then exit 3; fi; exec "{py}" "$@";;\n'
         f'  *"-m pip check"*) echo "PIPCHECK" >> "{log.as_posix()}"; [ {pipcheck_rc} -eq 0 ] || echo "pkg-a 1.0 has requirement pkg-b>=2"; exit {pipcheck_rc};;\n'
         f'  *"-m pip"*) echo "PIP-START $*" >> "{log.as_posix()}"; sleep 1; echo "PIP-END" >> "{log.as_posix()}"; '
         f'[ {pip_rc} -eq 0 ] && touch "{flag.as_posix()}"; exit {pip_rc};;\n'
@@ -565,6 +568,32 @@ def test_deps_pip_check_recorded_as_info_after_success(tmp_path):
     assert "PIPCHECK" in calls and "state=ready" in status and "pip_check=ok" in status, (calls, status)
     rc, calls, status, _ = _deps(tmp_path / "b", playwright="missing", pipcheck_rc=1)
     assert "state=ready" in status and "pip_check=issues:1" in status, (calls, status)
+
+
+# 12-21 R375 e6c322c8 리뷰 0a7843b9: 요구사항 검사기 rc≠0 + 빈 출력 = «누락 없음» 아님 (false-ready 반례)
+@needs_bash
+def test_deps_initial_requirement_check_failure_is_failed_not_ready(tmp_path):
+    rc, calls, status, _ = _deps(tmp_path, requirements="definitely-not-installed-pkg-xyz>=1\n", reqcheck="initial", wait=0.5)
+    assert "state=failed" in status and "check-requirements(rc=3)" in status, (calls, status)
+    assert not any("definitely-not-installed" in c for c in calls), calls          # 판정 못 했으니 설치도 안 함
+
+
+@needs_bash
+def test_deps_post_install_check_failure_is_failed_not_ready(tmp_path):
+    rc, calls, status, _ = _deps(tmp_path, requirements="definitely-not-installed-pkg-xyz>=1\n", reqcheck="after")
+    assert "state=failed" in status and "verify-requirements-check(rc=3)" in status, (calls, status)
+
+
+@needs_bash
+def test_deps_check_ok_with_empty_output_is_ready(tmp_path):
+    rc, calls, status, _ = _deps(tmp_path, requirements="pytest>=1\n", wait=0.5)        # 이미 설치 = 누락 0 · rc 0
+    assert "state=ready" in status and calls == [], (calls, status)
+
+
+@needs_bash
+def test_deps_unparsable_requirement_is_failed_not_missing_zero(tmp_path):
+    rc, calls, status, _ = _deps(tmp_path, requirements="pytest>=1\nthis is not ( a requirement\n", wait=0.5)
+    assert "state=failed" in status and "check-requirements(rc=3)" in status, (calls, status)
 
 
 @needs_bash
