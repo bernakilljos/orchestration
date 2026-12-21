@@ -48,6 +48,10 @@ except ImportError:   # lib 부분 복사본(orch_names 누락) — 훅·Broker 
             suf = name[5:] if name.startswith("ORCH_") else name
             return os.environ.get("ORCH_" + suf, os.environ.get("ORCA_" + suf, default))
 
+        @staticmethod
+        def state_db_path(project_root):  # orch_names 없는 사본의 최소 대체 (정본 = orch_names.state_db_path)
+            return Path(project_root) / ".claude" / "state" / "orca.db"
+
 
 def _env(name):
     return _names.env_get(name)
@@ -157,7 +161,7 @@ def _gate(broker_root: Path):
     """approval-gate.py 를 Broker 폴더 DB 로 (ORCHESTRATION_ROOT · Broker 프로세스 전용) · 승인자 표시는 Broker 채널."""
     import sqlite3
     os.environ["ORCHESTRATION_ROOT"] = str(broker_root)
-    db = broker_root / ".claude" / "state" / "orca.db"
+    db = _names.state_db_path(broker_root)
     db.parent.mkdir(parents=True, exist_ok=True)
     with sqlite3.connect(str(db)) as c:
         c.execute(_TASKS_DDL)

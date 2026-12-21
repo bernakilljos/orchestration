@@ -22,6 +22,22 @@ import shutil
 import subprocess
 from pathlib import Path
 from typing import Dict, List, Optional
+try:
+    from . import orch_names as _orch_names
+except ImportError:
+    import os as _os_on, sys as _sys_on
+    _sys_on.path.insert(0, _os_on.path.dirname(_os_on.path.abspath(__file__)))
+    try:
+      import orch_names as _orch_names
+    except ImportError:  # 단독 사본(orch_names.py 없이 복사) — 정본 lib/orch_names 와 같은 값 (R375 1c068c37)
+      class _orch_names:
+        @staticmethod
+        def state_db_filename():
+          return "orca.db"
+        @staticmethod
+        def state_db_path(root):
+          from pathlib import Path as _P
+          return _P(root) / ".claude" / "state" / _orch_names.state_db_filename()
 
 # 표식 표 (종류 추가 = 한 줄) — (표식 이름, 종류, 도구 실행 파일)
 MARKERS = ((".git", "git", "git"), (".svn", "svn", "svn"))
@@ -359,7 +375,7 @@ def audited_files(root, since: Optional[str] = None) -> Optional[List[str]]:
     """편집 도구 기록(orca.db file_audit)에 있는 이 폴더 안 파일 · since 는 UTC 'YYYY-MM-DD HH:MM:SS' · 기록 없음·오류 = None."""
     import sqlite3
     root = Path(root).resolve()
-    db = root / ".claude" / "state" / "orca.db"
+    db = _orch_names.state_db_path(root)
     if not db.is_file():
         return None
     try:
@@ -380,7 +396,7 @@ def last_edit_at(root, session: str, rel: str) -> Optional[str]:
     if not session or not rel:
         return None
     try:
-        c = sqlite3.connect("file:%s?mode=ro" % (root / ".claude" / "state" / "orca.db").as_posix(), uri=True, timeout=1)
+        c = sqlite3.connect("file:%s?mode=ro" % _orch_names.state_db_path(root).as_posix(), uri=True, timeout=1)
         try:
             # 파일별 최신 시각을 먼저 고른 뒤 비교 — 최근 N행으로 자르면 다른 파일 편집이 많을 때 놓친다 (2f8b24c0)
             rows = c.execute("SELECT MAX(ts), path FROM file_audit WHERE substr(session_id, 1, 36) = ? GROUP BY path",

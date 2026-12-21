@@ -45,6 +45,22 @@ import subprocess
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+try:
+    from . import orch_names as _orch_names
+except ImportError:
+    import os as _os_on, sys as _sys_on
+    _sys_on.path.insert(0, _os_on.path.dirname(_os_on.path.abspath(__file__)))
+    try:
+      import orch_names as _orch_names
+    except ImportError:  # 단독 사본(orch_names.py 없이 복사) — 정본 lib/orch_names 와 같은 값 (R375 1c068c37)
+      class _orch_names:
+        @staticmethod
+        def state_db_filename():
+          return "orca.db"
+        @staticmethod
+        def state_db_path(root):
+          from pathlib import Path as _P
+          return _P(root) / ".claude" / "state" / _orch_names.state_db_filename()
 
 try:  # R824 12-18: 환경 지문의 pytest 환경 변수 선택 정본 (gate-isolated 와 공유) — 같은 폴더(lib) 모듈
     from gate_env_inputs import pytest_env_items, gate_env_items
@@ -59,7 +75,7 @@ except ImportError:
     import orch_names as _names
 
 ROOT = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path(__file__).resolve().parents[3])
-DB = ROOT / ".claude" / "state" / "orca.db"
+DB = _orch_names.state_db_path(ROOT)
 
 
 def _run_git_in(cwd: Path, args: list, timeout: int = 10) -> Optional[str]:
@@ -347,7 +363,7 @@ _DEFECT_FULL = 3          # orca.db problem_solutions 에 이 파일이 고쳐�
 def _past_defects(cwd: Path, code: List[str]) -> Dict[str, Any]:
     """기존 결함 기록(orca.db problem_solutions.files_modified · 읽기 전용) 재사용 — 파일별 기록 수와 함께 고쳐진 시험."""
     import sqlite3
-    db = cwd / ".claude" / "state" / "orca.db"
+    db = _orch_names.state_db_path(cwd)
     out: Dict[str, Any] = {"counts": {}, "tests": set(), "error": None}
     if not db.is_file():
         return out

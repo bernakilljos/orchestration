@@ -22,11 +22,24 @@ import sys
 from collections import Counter
 from datetime import datetime, timedelta
 from pathlib import Path
+import os
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+try:
+  import orch_names as _orch_names
+except ImportError:  # 단독 사본(orch_names.py 없이 복사) — 정본 lib/orch_names 와 같은 값 (R375 1c068c37)
+  class _orch_names:
+    @staticmethod
+    def state_db_filename():
+      return "orca.db"
+    @staticmethod
+    def state_db_path(root):
+      from pathlib import Path as _P
+      return _P(root) / ".claude" / "state" / _orch_names.state_db_filename()
 
 
 # Dynamic paths (hardcoding X · feedback_no_hardcoded_paths 준수)
 ROOT = Path(__file__).resolve().parent.parent.parent
-DB = ROOT / ".claude" / "state" / "orca.db"
+DB = _orch_names.state_db_path(ROOT)
 MEMORY_DIR = Path.home() / ".claude" / "projects" / re.sub(r"[^a-zA-Z0-9]", "-", str(ROOT)) / "memory"   # 프로젝트 위치로 동적 계산
 # Primary: 프로젝트 로컬 (install-to 자동 전파) · Fallback: user memory (원본)
 PROFILE_LOCAL = ROOT / ".claude" / "state" / "user_style_profile.md"

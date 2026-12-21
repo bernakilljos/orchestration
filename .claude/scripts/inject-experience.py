@@ -20,6 +20,18 @@ inject-experience — 사용자 프롬프트에 관련된 top 3 검증 경험 �
 from __future__ import annotations
 import json, os, sqlite3, sys, re
 from datetime import datetime
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+try:
+  import orch_names as _orch_names
+except ImportError:  # 단독 사본(orch_names.py 없이 복사) — 정본 lib/orch_names 와 같은 값 (R375 1c068c37)
+  class _orch_names:
+    @staticmethod
+    def state_db_filename():
+      return "orca.db"
+    @staticmethod
+    def state_db_path(root):
+      from pathlib import Path as _P
+      return _P(root) / ".claude" / "state" / _orch_names.state_db_filename()
 
 try:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -29,7 +41,7 @@ except Exception:
 ROOT = os.environ.get("CLAUDE_PROJECT_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 )
-DB = os.path.join(ROOT, ".claude", "state", "orca.db")
+DB = os.path.join(ROOT, ".claude", "state", _orch_names.state_db_filename())
 
 
 def _extract_keywords(text: str, top_n: int = 5) -> list:

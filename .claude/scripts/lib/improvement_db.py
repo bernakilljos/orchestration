@@ -28,6 +28,22 @@ import sys
 import time
 from pathlib import Path
 from typing import Optional
+try:
+    from . import orch_names as _orch_names
+except ImportError:
+    import os as _os_on, sys as _sys_on
+    _sys_on.path.insert(0, _os_on.path.dirname(_os_on.path.abspath(__file__)))
+    try:
+      import orch_names as _orch_names
+    except ImportError:  # 단독 사본(orch_names.py 없이 복사) — 정본 lib/orch_names 와 같은 값 (R375 1c068c37)
+      class _orch_names:
+        @staticmethod
+        def state_db_filename():
+          return "orca.db"
+        @staticmethod
+        def state_db_path(root):
+          from pathlib import Path as _P
+          return _P(root) / ".claude" / "state" / _orch_names.state_db_filename()
 
 _LIB = Path(__file__).resolve().parent
 SCHEMA_VERSION = 6
@@ -1390,7 +1406,7 @@ def _sync_cli(op: str, repo: Path) -> int:
             # 13b7130d 2단계: orca.db 해결책(problem_solutions) → 개선 DB (읽기 전용 · 정본 등급 · 검증된 것만 verified)
             #   종전: ingest_problem_solutions 호출부 0곳 → 해결책이 PC 간에 전달되지 않음 · 세션·파일 원문은 산물 허용 필드 밖 ·
             #   사용자 경로·비밀이 든 항목은 export 의 _artifact_blocked 가 차단 (fail closed)
-            orca = Path(repo) / ".claude" / "state" / "orca.db"
+            orca = _orch_names.state_db_path(Path(repo))
             if orca.exists():
                 try:
                     ing = ingest_problem_solutions(c, orca)

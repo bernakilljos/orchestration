@@ -23,7 +23,22 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 ROOT = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path(__file__).resolve().parents[3])
-DB = ROOT / ".claude" / "state" / "orca.db"   # 12-21 R375 9243a099: 기록 경로 1곳 (시험은 이 상수를 임시 DB 로 교체 · supervisor·runner 와 같은 방식)
+try:
+    from . import orch_names as _orch_names
+except ImportError:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    try:
+      import orch_names as _orch_names
+    except ImportError:  # 단독 사본(orch_names.py 없이 복사) — 정본 lib/orch_names 와 같은 값 (R375 1c068c37)
+      class _orch_names:
+        @staticmethod
+        def state_db_filename():
+          return "orca.db"
+        @staticmethod
+        def state_db_path(root):
+          from pathlib import Path as _P
+          return _P(root) / ".claude" / "state" / _orch_names.state_db_filename()
+DB = _orch_names.state_db_path(ROOT)   # 12-21 R375 9243a099: 기록 경로 1곳 (시험은 이 상수를 임시 DB 로 교체 · supervisor·runner 와 같은 방식)
 AGENTS_DIR = ROOT / ".claude" / "agents"
 LIB = ROOT / ".claude" / "scripts" / "lib"
 

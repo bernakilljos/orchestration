@@ -39,6 +39,18 @@ except (AttributeError, ValueError):
     pass
 from datetime import datetime, timezone
 from pathlib import Path
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+try:
+  import orch_names as _orch_names
+except ImportError:  # 단독 사본(orch_names.py 없이 복사) — 정본 lib/orch_names 와 같은 값 (R375 1c068c37)
+  class _orch_names:
+    @staticmethod
+    def state_db_filename():
+      return "orca.db"
+    @staticmethod
+    def state_db_path(root):
+      from pathlib import Path as _P
+      return _P(root) / ".claude" / "state" / _orch_names.state_db_filename()
 
 ROOT = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path(__file__).resolve().parents[2])
 LEDGER = ROOT / ".claude" / "state" / "request-ledger.json"
@@ -3052,7 +3064,7 @@ def cmd_to_goals() -> int:
     from auto_goal_from_prompt import is_urgent, should_register
     from supervisor import ensure_schema
     ensure_schema()
-    sup_db = ROOT / ".claude" / "state" / "orca.db"
+    sup_db = _orch_names.state_db_path(ROOT)
     created = 0
     skipped = 0
     not_promoted = 0

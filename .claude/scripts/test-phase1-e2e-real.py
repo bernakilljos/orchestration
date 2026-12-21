@@ -25,6 +25,17 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT / ".claude" / "scripts" / "lib"))
+try:
+  import orch_names as _orch_names
+except ImportError:  # 단독 사본(orch_names.py 없이 복사) — 정본 lib/orch_names 와 같은 값 (R375 1c068c37)
+  class _orch_names:
+    @staticmethod
+    def state_db_filename():
+      return "orca.db"
+    @staticmethod
+    def state_db_path(root):
+      from pathlib import Path as _P
+      return _P(root) / ".claude" / "state" / _orch_names.state_db_filename()
 
 PY = sys.executable
 PASS = 0
@@ -65,7 +76,7 @@ def _random_requests(n: int) -> list:
 def main() -> int:
     from supervisor import decompose_goal
 
-    db = ROOT / ".claude" / "state" / "orca.db"
+    db = _orch_names.state_db_path(ROOT)
     if not db.exists():
         print(f"[FAIL] orca.db 없음: {db}")
         return 1

@@ -236,6 +236,22 @@ class Tracer:
 # ─────────────────────────────────────────────────────────────────────────────
 import os as _os
 import sqlite3 as _sqlite3
+try:
+    from . import orch_names as _orch_names
+except ImportError:
+    import os as _os_on, sys as _sys_on
+    _sys_on.path.insert(0, _os_on.path.dirname(_os_on.path.abspath(__file__)))
+    try:
+        import orch_names as _orch_names
+    except ImportError:  # 단독 사본(orch_names.py 없이 복사) — 정본 lib/orch_names 와 같은 값 (R375 1c068c37)
+        class _orch_names:
+            @staticmethod
+            def state_db_filename():
+                return "orca.db"
+            @staticmethod
+            def state_db_path(root):
+                from pathlib import Path as _P
+                return _P(root) / ".claude" / "state" / _orch_names.state_db_filename()
 
 _KIT_ROOT = Path(__file__).resolve().parents[3]
 TRACE_SCHEMA = """CREATE TABLE IF NOT EXISTS trace_events (
@@ -306,7 +322,7 @@ def emit(kind: str, step: str = "", status: str = "info", trace_id: Optional[str
            "attempt": attempt, "duration_ms": round(duration_ms, 1) if isinstance(duration_ms, (int, float)) else None,
            "error": _mask(error)[:1000] if error else None, "evidence": _mask(evidence)[:300] if evidence else None,
            "detail": _mask(json.dumps(detail, ensure_ascii=False, default=str))[:2000] if detail is not None else None}
-    db = _root() / ".claude" / "state" / "orca.db"
+    db = _orch_names.state_db_path(_root())
     if _db_has_table(db):
         try:
             c = _sqlite3.connect(str(db), timeout=2)
@@ -473,7 +489,7 @@ def _resolve(ref: str) -> str:
 def events(ref: str) -> list:
     tid = _resolve(ref)
     out = []
-    db = _root() / ".claude" / "state" / "orca.db"
+    db = _orch_names.state_db_path(_root())
     if _db_has_table(db):
         try:
             c = _sqlite3.connect(f"file:{db.as_posix()}?mode=ro", uri=True, timeout=2)
@@ -1195,7 +1211,7 @@ def _cli(argv: list) -> int:
     import sys as _sys
     cmd = argv[0] if argv else "show"
     if cmd == "init-db":   # 표 만들기 — 운영 orca.db 에는 승인 후에만 (격리 사본·시험은 경로 지정)
-        db = Path(argv[1]) if len(argv) > 1 else _root() / ".claude" / "state" / "orca.db"
+        db = Path(argv[1]) if len(argv) > 1 else _orch_names.state_db_path(_root())
         c = _sqlite3.connect(str(db))
         c.executescript(TRACE_SCHEMA)
         c.close()
