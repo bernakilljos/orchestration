@@ -63,4 +63,7 @@ esac
 if [ ! -f "$PROJECT_DIR/.claude/external-watchdog-disabled" ]; then
   echo "[$TS] cli-sentinel $("$PY" -X utf8 "$PROJECT_DIR/.claude/scripts/external-watchdog.py" --ensure 2>&1 | tail -1)" >>"$LOG"
 fi
+# R375 e6c322c8: 활성 Hook load ACK — 이 훅이 실행됐다 = 이 세션이 지금 settings 의 훅을 실제로 불렀다 (설정 파일 존재와 구분)
+#   settings hooks 해시·개수·세션 id·kit HEAD 만 기록(명령 원문·비밀 X) · 비교: python .claude/scripts/lib/hook_load_ack.py check
+CLAUDE_PROJECT_DIR="$PROJECT_DIR" "$PY" -X utf8 "$PROJECT_DIR/.claude/scripts/lib/hook_load_ack.py" ack >>"$LOG" 2>&1 || echo "[$TS] hook-load-ack WARN" >>"$LOG"
 exit 0
