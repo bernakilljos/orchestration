@@ -569,7 +569,10 @@ def test_deps_pip_runs_one_at_a_time(tmp_path):
     rc, calls, status, _ = _deps(tmp_path, playwright="missing", requirements="definitely-not-installed-pkg-xyz>=1\n", wait=6.0)
     pips = [c for c in calls if c.startswith("PIP")]
     assert [c.split()[0] for c in pips] == ["PIP-START", "PIP-END", "PIP-START", "PIP-END"], calls   # 겹치지 않는다
-    assert "definitely-not-installed-pkg-xyz>=1" in pips[2] and " -r " not in pips[2] and "state=ready" in status, (calls, status)   # 빠진 것만
+    assert "definitely-not-installed-pkg-xyz>=1" in pips[2] and " -r " not in pips[2], (calls, status)   # 빠진 것만
+    # 12-21 R375 e6c322c8: 대역 pip 은 0 으로 끝나지만 실제로 설치하지 않는다 → 같은 인터프리터 재확인에서 남아 있으면 ready 가 아니라 failed
+    #   (종전 기대 state=ready = pip 종료 코드만 믿던 동작 · 요구: 설치 완료는 같은 인터프리터의 실제 확인으로)
+    assert "state=failed" in status and "verify-requirements(definitely-not-installed-pkg-xyz>=1)" in status, (calls, status)
 
 
 @needs_bash

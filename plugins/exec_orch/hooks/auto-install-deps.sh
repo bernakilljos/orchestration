@@ -45,7 +45,7 @@ date +%s > "$MARK"
 
 # ---- 1) Playwright Python package + Chromium browser ----
 PYBIN=""
-for cand in python python py; do
+for cand in python python3 py; do
   if command -v "$cand" >/dev/null 2>&1; then
     PYBIN="$cand"; break
   fi
@@ -60,7 +60,7 @@ if [ -n "$PYBIN" ]; then
   #   ORCH 훅이 대신 설치하면 안 된다 (대상에는 kit requirements.txt 가 전파되지 않는다).
   REQ="$PROJECT_DIR/requirements.txt"
   if [ -f "$REQ" ] && [ -d "$PROJECT_DIR/setup/modules" ]; then
-    MISSING_REQ=$("$PYBIN" -X utf8 -c '
+    REQ_CHECK='
 import sys
 from importlib import metadata
 try:
@@ -88,7 +88,9 @@ for ln in open(sys.argv[1], encoding="utf-8"):
             print(s)
     except metadata.PackageNotFoundError:
         print(s)
-' "$REQ" "${AUTO_INSTALL_SKIP:-chromadb sentence-transformers torch}" 2>/dev/null)
+'
+    REQ_SKIP="${AUTO_INSTALL_SKIP:-chromadb sentence-transformers torch}"
+    MISSING_REQ=$("$PYBIN" -X utf8 -c "$REQ_CHECK" "$REQ" "$REQ_SKIP" 2>/dev/null)
     [ -n "$MISSING_REQ" ] && NEED_REQ=1
   fi
   # Chromium driver — playwright 가 이미 있으면 지금 확인 · 지금 설치할 거면 설치 뒤 확인(아래 연쇄 안)
@@ -104,7 +106,7 @@ for ln in open(sys.argv[1], encoding="utf-8"):
     "$PYBIN" -c "import sys; sys.exit(0 if sys.prefix != getattr(sys, 'base_prefix', sys.prefix) else 1)" >/dev/null 2>&1 && USER_FLAG=""
     echo "[$TS] 설치 시작 (playwright=$NEED_PW requirements=$NEED_REQ chromium=$NEED_CHROMIUM${MISSING_REQ:+ · 누락: $(echo $MISSING_REQ | tr '\n' ' ')})" >> "$LOG"
     printf 'state=pending\nts=%s\n' "$(date +%s)" > "$STATUS"
-    PYBIN="$PYBIN" MISSING_REQ="${MISSING_REQ:-}" FAILS="$FAILS" STATUS="$STATUS" USER_FLAG="$USER_FLAG" NEED_PW="$NEED_PW" NEED_REQ="$NEED_REQ" \
+    PYBIN="$PYBIN" MISSING_REQ="${MISSING_REQ:-}" REQ="${REQ:-}" REQ_CHECK="${REQ_CHECK:-}" REQ_SKIP="${REQ_SKIP:-}" FAILS="$FAILS" STATUS="$STATUS" USER_FLAG="$USER_FLAG" NEED_PW="$NEED_PW" NEED_REQ="$NEED_REQ" \
     NEED_CHROMIUM="$NEED_CHROMIUM" CHROMIUM_CHECK="$CHROMIUM_CHECK" nohup bash -c '
       fail=""
       if [ "$NEED_PW" = 1 ]; then
@@ -115,6 +117,11 @@ for ln in open(sys.argv[1], encoding="utf-8"):
         # 빠진 것만 (종전 -r requirements.txt 전체 = 이미 있는 패키지까지 다시 풀고 선택 묶음도 받았다) · 한 줄 = 요구 사항 하나
         req_args=(); while IFS= read -r one; do [ -n "$one" ] && req_args+=("$one"); done <<< "$MISSING_REQ"
         [ "${#req_args[@]}" -gt 0 ] && { "$PYBIN" -m pip install --quiet $USER_FLAG "${req_args[@]}" || fail="$fail pip-requirements(rc=$?)"; }
+        # 12-21 R375 e6c322c8: pip 종료 코드 0 ≠ 설치 완료 — 같은 인터프리터에서 같은 판정(버전·marker)으로 다시 확인해 남은 것이 있으면 실패
+        if [ -z "$fail" ] && [ -n "$REQ_CHECK" ]; then
+          left=$("$PYBIN" -X utf8 -c "$REQ_CHECK" "$REQ" "$REQ_SKIP" 2>/dev/null | tr -d "\r" | tr "\n" " ")
+          [ -n "${left// /}" ] && fail="$fail verify-requirements(${left% })"
+        fi
       fi
       if [ -z "$fail" ] && { [ "$NEED_CHROMIUM" = 1 ] || { [ "$NEED_PW" = 1 ] && ! "$PYBIN" -c "$CHROMIUM_CHECK" 2>/dev/null; }; }; then
         "$PYBIN" -m playwright install chromium || fail="$fail playwright-chromium(rc=$?)"
