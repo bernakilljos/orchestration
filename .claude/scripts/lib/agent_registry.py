@@ -212,13 +212,16 @@ def _upper_stop() -> Dict[str, Any]:
 
 def run_dag(tasks: List[Dict[str, Any]], cwd: str, max_parallel: Optional[int] = None,
             dispatch=None, goal_id: Optional[int] = None, max_dynamic: int = 3,
-            upper_check=None, task_check=None) -> Dict[str, Any]:
+            upper_check=None, task_check=None, review_check=None) -> Dict[str, Any]:
     """tasks: [{id, needs, skills, depends_on, prompt, allow_paths, may_spawn, spawn_allow_paths}]
     → 결과·선택·wave·지표. may_spawn 작업의 JSON 결과 {"followups":[...]} 는 새 작업으로 추가된다
     (편집 범위는 spawn_allow_paths 안으로 제한).
     R375 7ef56c5b 보완: task_check = 작업 시작 직전·종료 직후 상위 멈춤 재확인 (기본 = upper_check 생략 시 _upper_stop · 지정 시 그 함수 ·
     upper_check 만 지정하면 호출 횟수 계약 유지를 위해 사용 안 함). 시작 전이면 dispatch 없이 취소(skipped·deferred) ·
-    실행 중 작업은 강제 종료하지 않고 끝까지 둔 뒤 결과에 upper_stop_during_run=True 로 구분."""
+    실행 중 작업은 강제 종료하지 않고 끝까지 둔 뒤 결과에 upper_stop_during_run=True 로 구분.
+    R375 873b4541 review-pending: review_required 작업이 ok 로 끝나면 review_check(tid, result) → True 승인 · False 반려(failed) ·
+    None/미지정 = 검토 대기(review=pending · 상태 ok 유지) — 그 작업에 의존하는 작업은 시작하지 않고 deferred(재실행 시 재개) ·
+    review_required 없는 작업은 종전 그대로."""
     sys.path.insert(0, str(LIB))
     import repair_sandbox as _sbp
     if task_check is None and upper_check is None:
@@ -275,6 +278,9 @@ def run_dag(tasks: List[Dict[str, Any]], cwd: str, max_parallel: Optional[int] =
         failed_deps = [d for d in t.get("depends_on") or [] if results.get(d, {}).get("status") != "ok"]
         if failed_deps:
             return {"status": "skipped", "reason": f"dependency failed: {failed_deps}"}
+        review_deps = [d for d in t.get("depends_on") or [] if results.get(d, {}).get("review") == "pending"]
+        if review_deps:   # 873b4541: 선행 결과가 검토 대기 — 실패 아님 · 검토 뒤 재실행 시 재개
+            return {"status": "skipped", "deferred": True, "reason": f"선행 작업 검토 대기: {review_deps}"}
         ag = select_agent(t.get("needs") or [], t.get("skills") or [], agents)
         if not ag:
             return {"status": "failed", "reason": f"no agent with capabilities {t.get('needs')}"}
@@ -306,6 +312,27 @@ def run_dag(tasks: List[Dict[str, Any]], cwd: str, max_parallel: Optional[int] =
 
     # 동적 스케줄러 (2026-10-30 Phase 13): 준비된 작업 중 쓰기 범위가 겹치지 않는 것만 같은 wave 로 병렬 ·
     # max_parallel 상한 · may_spawn 작업은 결과의 followups 로 새 작업 추가 (max_dynamic 상한).
+    def _review(tid: str) -> None:
+        r = results.get(tid) or {}
+        if r.get("status") != "ok" or not by_id[tid].get("review_required"):
+            return
+        verdict = None
+        if review_check is not None:
+            try:
+                verdict = review_check(tid, r)
+            except Exception as e:  # noqa: BLE001 — 검토 판정 실패 = 대기 (승인으로 보지 않음)
+                r["review_error"] = f"{type(e).__name__}: {e}"
+        if verdict is True:
+            r["review"] = "approved"
+        elif verdict is False:
+            r.update(status="failed", review="rejected", reason="review rejected")
+        else:
+            r["review"] = "pending"
+        if state_log:
+            state_log[-1].setdefault("review_pending", [])
+            if r["review"] == "pending":
+                state_log[-1]["review_pending"].append(tid)
+
     tasks = list(tasks)
     pending = {t["id"]: t for t in tasks if t["id"] not in results}
     waves: List[List[str]] = []
@@ -372,6 +399,7 @@ def run_dag(tasks: List[Dict[str, Any]], cwd: str, max_parallel: Optional[int] =
                     except Exception as e:
                         results[tid] = {"status": "failed", "reason": f"{type(e).__name__}: {e}"}
                     pending.pop(tid, None)
+                    _review(tid)
         finally:                           # executor 생성·submit 실패에도 예약 회수 · 관측 peak (단일 작업 wave 만 · 병렬은 귀속 불명)
             peak_one["v"] = watch.stop()
             left = [held.pop(t) for t in batch if t in held]
@@ -424,6 +452,7 @@ def run_dag(tasks: List[Dict[str, Any]], cwd: str, max_parallel: Optional[int] =
             "memory_admission": mem_log[-20:],
             "upper_control": upper_log[-20:],
             "wave_states": state_log[-50:],
+            "review_pending": sorted(k for k, v in results.items() if v.get("review") == "pending"),
             "unclaimed_changes": [p for p in changed if p not in claimed], "spawned": spawned,
             "metrics": metrics}
 

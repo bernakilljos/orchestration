@@ -203,3 +203,63 @@ def test_run_dag_reports_wave_states_and_resumes_conflicted_once(monkeypatch, tm
     assert out["wave_states"][0]["conflict_wait"] == {"b": ["a"]}
     assert out["wave_states"][1] == {"running": ["b"], "admission_wait": [], "conflict_wait": {}, "dependency_wait": {}}
     assert sorted(ran) == ["a", "b", "c"]                              # 재개는 중복 없이 1회
+
+
+def _review_env(monkeypatch):
+    import repair_sandbox as sb
+    monkeypatch.setattr(sb, "admission_now", lambda *a, **k: {"max_parallel": 4, "level": "normal"})
+    monkeypatch.setenv("ORCH_DAG_MEM_WAIT_SEC", "0")
+    ag = {"name": "a", "tools": ["Read", "Edit"], "model": "m", "body": "", "selection": "t"}
+    monkeypatch.setattr(ar, "load_agents", lambda: [ag])
+    monkeypatch.setattr(ar, "select_agent", lambda *a, **k: ag)
+    monkeypatch.setattr(ar, "_changed_files", lambda cwd: [])
+    ran = []
+
+    def disp(prompt, cwd, model, tools, role="", system_prompt=""):
+        ran.append(role.split(":", 1)[-1])
+        return {"ok": True, "result": "x"}
+    return disp, ran
+
+
+def _rv(tid, path, deps=(), review=False):
+    t = _ed(tid, path)
+    t["depends_on"] = list(deps)
+    if review:
+        t["review_required"] = True
+    return t
+
+
+def test_review_pending_holds_dependents_only(monkeypatch, tmp_path):
+    """검토 대기 작업(review_check 없음)에 의존하는 작업은 시작 X(deferred) · 독립 작업은 진행 · 실패로 세지 않음."""
+    disp, ran = _review_env(monkeypatch)
+    out = ar.run_dag([_rv("a", "x.py", review=True), _rv("b", "y.py", deps=["a"]), _rv("c", "z.py")],
+                     str(tmp_path), dispatch=disp, upper_check=lambda: {"stop": False, "reason": ""})
+    assert out["review_pending"] == ["a"]
+    assert out["results"]["a"]["status"] == "ok" and out["results"]["a"]["review"] == "pending"
+    assert out["results"]["b"]["status"] == "skipped" and out["results"]["b"]["deferred"] is True
+    assert sorted(ran) == ["a", "c"]
+    assert out["wave_states"][0]["review_pending"] == ["a"]
+
+
+def test_review_check_approve_and_reject(monkeypatch, tmp_path):
+    """승인 = 후속 진행 · 반려 = failed 로 후속 skip · 판정 예외 = 대기(승인 아님)."""
+    disp, ran = _review_env(monkeypatch)
+    verdicts = {"a": True, "d": False}
+
+    def chk(tid, r):
+        if tid == "e":
+            raise RuntimeError("boom")
+        return verdicts[tid]
+    out = ar.run_dag([_rv("a", "x.py", review=True), _rv("b", "y.py", deps=["a"]),
+                      _rv("d", "p.py", review=True), _rv("f", "q.py", deps=["d"]),
+                      _rv("e", "r.py", review=True), _rv("g", "s.py", deps=["e"])],
+                     str(tmp_path), dispatch=disp, upper_check=lambda: {"stop": False, "reason": ""},
+                     review_check=chk)
+    r = out["results"]
+    assert r["a"]["review"] == "approved" and r["b"]["status"] == "ok"
+    assert r["d"]["status"] == "failed" and r["d"]["review"] == "rejected"
+    assert r["f"]["status"] == "skipped" and not r["f"].get("deferred")
+    assert r["e"]["review"] == "pending" and "boom" in r["e"]["review_error"]
+    assert r["g"]["deferred"] is True
+    assert out["review_pending"] == ["e"]
+    assert "f" not in ran and "g" not in ran
