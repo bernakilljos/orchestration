@@ -130,7 +130,11 @@ for ln in open(sys.argv[1], encoding="utf-8"):
         printf "state=failed\nts=%s\nfails=%s\ndetail=%s\n" "$(date +%s)" "$(( FAILS + 1 ))" "$fail" > "$STATUS"
         echo "[auto-install-deps] 설치 실패:$fail"
       else
-        printf "state=ready\nts=%s\n" "$(date +%s)" > "$STATUS"
+        # 12-21 R375 e6c322c8: 같은 인터프리터 pip check — 결과는 정보로만 기록(설치 전부터 있던 다른 패키지 충돌로 ready 를 막지 않음)
+        pc=$("$PYBIN" -m pip check 2>&1); pcrc=$?; pc=$(printf "%s" "$pc" | tr -d "\r")
+        if [ "$pcrc" = 0 ]; then pcl="pip_check=ok"; else pcl="pip_check=issues:$(printf "%s\n" "$pc" | grep -c .)"; fi
+        printf "state=ready\nts=%s\n%s\n" "$(date +%s)" "$pcl" > "$STATUS"
+        [ "$pcrc" = 0 ] || printf "%s\n" "$pc" | head -20 | sed "s/^/[auto-install-deps] pip check: /"
         echo "[auto-install-deps] 설치 완료"
       fi
     ' >> "$LOG" 2>&1 &

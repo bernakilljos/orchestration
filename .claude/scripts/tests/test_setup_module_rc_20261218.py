@@ -485,7 +485,7 @@ def test_installers_do_not_create_legacy_global_queue():
 
 
 # ── auto-install-deps.sh (pip 은 대역 · 실제 설치 없음) ────────────────────────────────
-def _deps(tmp: Path, *, playwright="present", pip_rc=0, kit=True, requirements=None, env_extra=None, wait=4.0):
+def _deps(tmp: Path, *, playwright="present", pip_rc=0, kit=True, requirements=None, env_extra=None, wait=4.0, pipcheck_rc=0):
     proj, fake, home = tmp / "proj", tmp / "fakebin", tmp / "home"
     for d in (proj / "plugins", fake, home):
         d.mkdir(parents=True, exist_ok=True)
@@ -500,6 +500,7 @@ def _deps(tmp: Path, *, playwright="present", pip_rc=0, kit=True, requirements=N
     (fake / "python").write_bytes((
         "#!/usr/bin/env bash\n"
         'case "$*" in\n'
+        f'  *"-m pip check"*) echo "PIPCHECK" >> "{log.as_posix()}"; [ {pipcheck_rc} -eq 0 ] || echo "pkg-a 1.0 has requirement pkg-b>=2"; exit {pipcheck_rc};;\n'
         f'  *"-m pip"*) echo "PIP-START $*" >> "{log.as_posix()}"; sleep 1; echo "PIP-END" >> "{log.as_posix()}"; '
         f'[ {pip_rc} -eq 0 ] && touch "{flag.as_posix()}"; exit {pip_rc};;\n'
         f'  *"-m playwright"*) echo "CHROMIUM $*" >> "{log.as_posix()}"; exit 0;;\n'
@@ -555,6 +556,15 @@ def test_deps_success_is_throttled_for_an_hour(tmp_path):
     (tmp_path / "pw.installed").unlink()
     rc, calls, _, _ = _deps(tmp_path, playwright="missing", env_extra={"AUTO_INSTALL_RETRY_S": "0"})
     assert len(calls) == n, calls
+
+
+@needs_bash
+def test_deps_pip_check_recorded_as_info_after_success(tmp_path):
+    """12-21 R375 e6c322c8: 설치 성공 뒤 같은 인터프리터 pip check · 결과는 정보(pip_check=ok) — 충돌이 있어도 ready 유지·건수 기록."""
+    rc, calls, status, _ = _deps(tmp_path, playwright="missing")
+    assert "PIPCHECK" in calls and "state=ready" in status and "pip_check=ok" in status, (calls, status)
+    rc, calls, status, _ = _deps(tmp_path / "b", playwright="missing", pipcheck_rc=1)
+    assert "state=ready" in status and "pip_check=issues:1" in status, (calls, status)
 
 
 @needs_bash
