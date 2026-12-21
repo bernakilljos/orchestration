@@ -505,6 +505,56 @@ def _in_flight(run: dict, now: float) -> bool:
         return False
 
 
+def _gate_in_flight(root: Path, names: list, now: float) -> set:
+    """도는 중인 격리 회귀 게이트(state/gate-isolated*.running.json · 주인 프로세스 살아 있음 · 아직 그 트리 결과 파일 없음/이전 ·
+    3시간 이내)가 «지금과 같은 내용» 으로 담은 경로 집합. 게이트는 tests 폴더 전체를 돌리므로 같은 내용의 시험 = 그 게이트가 실행 중.
+    판정 불가(psutil 없음·git 실패·읽기 실패) = 빈 집합 (실행 중으로 보지 않음)."""
+    import subprocess
+    st = root / ".claude" / "state"
+    try:
+        import psutil
+    except ImportError:
+        return set()
+    live = []
+    for f in st.glob("gate-isolated*.running.json"):
+        try:
+            info = json.loads(f.read_text(encoding="utf-8"))
+            tree, pid, started = str(info.get("tree") or ""), int(info.get("pid") or 0), float(info.get("started") or 0)
+            if not tree or not pid or now - started > _RUNNING_MAX_S or not psutil.pid_exists(pid):
+                continue
+            if psutil.Process(pid).create_time() > started + 5:
+                continue                               # pid 재사용 — 다른 프로세스
+            res = st / f"regression-gate.{tree[:12]}.json"
+            if res.is_file() and res.stat().st_mtime >= started:
+                continue                               # 이미 끝나 결과가 났다 — 결과 판정(_gate_verified)으로
+            live.append(tree)
+        except (OSError, ValueError, TypeError, psutil.Error):
+            continue
+    if not live or not names:
+        return set()
+
+    def git(*a, inp=None):
+        try:
+            r = subprocess.run(["git", "-C", str(root), "-c", "core.quotepath=off", *a], input=inp, capture_output=True, text=True,
+                               encoding="utf-8", errors="replace", timeout=15)
+        except (OSError, subprocess.SubprocessError):
+            return None
+        return r.stdout if r.returncode == 0 else None
+    names = [n for n in names if (root / n).is_file()]
+    hashed = (git("hash-object", "--stdin-paths", inp="\n".join(names) + "\n") or "").split() if names else []
+    if len(hashed) != len(names):
+        return set()
+    now_b, out = dict(zip(names, hashed)), set()
+    for tree in live:
+        listing = git("ls-tree", "-r", tree, "--", *names) or ""
+        for ln in listing.splitlines():
+            if "\t" in ln:
+                path, blob = ln.split("\t", 1)[1], ln.split()[2]
+                if now_b.get(path) == blob:
+                    out.add(path)
+    return out
+
+
 def running(root: Path, sid: str, p: dict) -> dict:
     """R375 7d710b12: pending 결과 중 «수정 뒤 이미 백그라운드로 실행 중» 인 시험만 {파일: [시험]} — 결과 대기일 뿐 통과 아님.
     12-21 실측: 계약 시험 8파일을 백그라운드로 돌리는 중에 Stop 이 «미실행» 으로 두 번 막아 같은 시험 재실행을 요구 (동일 시험 중복)."""
@@ -515,10 +565,13 @@ def running(root: Path, sid: str, p: dict) -> dict:
     edits = d.get("edits") or {}
     now = time.time()
     out = {}
+    # 12-21: 도는 중인 격리 회귀 게이트가 지금 내용의 수정 파일·시험을 담았으면 그것도 실행 중 (종전 = 게이트가 끝나야 인정 → 게이트 36분 동안 같은 시험 재실행 요구)
+    in_gate = _gate_in_flight(root, sorted({x for rel, ts in p.items() for x in [rel, *ts]}), now)
     for rel, tests in p.items():
         at = float((edits.get(rel) or {}).get("at") or 0)
-        live = [t for t in tests if any(float(r.get("at") or 0) >= at and _in_flight(r, now)
-                                        and any(_covers(x, t) for x in r.get("targets") or []) for r in runs)]
+        live = [t for t in tests if (rel in in_gate and t in in_gate)
+                or any(float(r.get("at") or 0) >= at and _in_flight(r, now)
+                       and any(_covers(x, t) for x in r.get("targets") or []) for r in runs)]
         if live:
             out[rel] = live
     return out

@@ -85,3 +85,40 @@ def test_hook_reads_background_output_path_field(proj, tmp_path, monkeypatch):
     assert p and ct.running(proj, SID, p)                           # 실행 중으로 연결
     out.write_text("== 3 passed in 1.0s ==\n[exited with code 0]\n", encoding="utf-8")
     assert ct.pending(proj, SID) == {}                              # 결과 파일 통과 = 해소
+
+
+def test_running_isolated_gate_with_same_content_counts_as_in_flight(proj):
+    """R375 7d710b12 (12-21): 격리 회귀 게이트가 도는 동안(36분) 그 게이트가 담은 «지금과 같은 내용» 의 계약 시험을 미실행으로 보고
+    같은 시험 재실행을 요구하던 것 → 실행 중 인정 (통과 아님). 내용이 다르거나 결과가 이미 났거나 주인이 죽었으면 인정 안 함."""
+    import os
+    import subprocess
+    import time as _t
+    pytest.importorskip("psutil")
+    ct = _load("ct9", ".claude/scripts/lib/contract_tests.py")
+    g = lambda *a: subprocess.run(["git", "-C", str(proj), *a], capture_output=True, text=True).stdout.strip()
+    g("init", "-q"); g("config", "user.email", "t@t"); g("config", "user.name", "t")
+    g("add", "-A"); g("commit", "-qm", "init")
+    core = proj / ".claude/scripts/widget_core.py"
+    ct.record_edit(proj, SID, str(core))
+    core.write_text("x = 2\n", encoding="utf-8")
+    g("add", "-A")
+    tree = g("write-tree")
+    st = proj / ".claude/state"
+    st.mkdir(parents=True, exist_ok=True)
+    run_f = st / "gate-isolated.running.json"
+    started = int(_t.time()) - 1
+    run_f.write_text(json.dumps({"tree": tree, "pid": os.getpid(), "started": started}), encoding="utf-8")
+    p = ct.pending(proj, SID)
+    want = {".claude/scripts/widget_core.py": [".claude/scripts/tests/test_widget.py"]}
+    assert p == want
+    assert ct.running(proj, SID, p) == want                                   # 같은 내용을 담은 게이트 진행 중
+    core.write_text("x = 3\n", encoding="utf-8")                              # 게이트 뒤에 또 고침 = 다른 내용
+    assert ct.running(proj, SID, ct.pending(proj, SID)) == {}
+    core.write_text("x = 2\n", encoding="utf-8")
+    res = st / f"regression-gate.{tree[:12]}.json"
+    res.write_text("{}", encoding="utf-8")                                    # 결과가 이미 남 = 결과 판정으로
+    assert ct.running(proj, SID, p) == {}
+    os.utime(res, (started - 100, started - 100))                             # 이전 실행의 결과 파일 = 진행 중
+    assert ct.running(proj, SID, p) == want
+    run_f.write_text(json.dumps({"tree": tree, "pid": 999999, "started": started}), encoding="utf-8")
+    assert ct.running(proj, SID, p) == {}                                     # 주인 없음 = 실행 중 아님
