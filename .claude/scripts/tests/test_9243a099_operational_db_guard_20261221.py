@@ -227,3 +227,34 @@ def test_copied_kit_temp_db_allowed_and_real_db_still_blocked(tmp_path):
 
 def test_protected_path_is_explicit_from_conftest():
     assert Path(os.environ["ORCH_PROTECTED_STATE_DB"]).resolve() == (ROOT / ".claude" / "state" / OP.name).resolve()
+
+
+def _run_as_module(modname, fn_src, *args):
+    """fn_src 를 이름이 modname 인 모듈 안에서 정의·실행 (호출 쌓임의 __name__ 판정 재현)."""
+    import types
+    m = types.ModuleType(modname)
+    exec(fn_src, m.__dict__)
+    return m.go(*args)
+
+
+_ATTACH_PARAM = "import sqlite3\ndef go(p):\n    c = sqlite3.connect(':memory:')\n    c.execute('ATTACH ? AS other_db', (p,))\n    c.execute('create table other_db.t(a)')\n    c.close()\n    return True\n"
+
+
+def test_coverage_param_attach_of_own_data_allowed(tmp_path):
+    """12-22 CI 실측: pytest-cov 병합의 `ATTACH ? AS other_db`(매개변수) 가 SQLITE_AUTH 로 막혀 Linux 참고 단계 INTERNALERROR (rc 3)."""
+    data = tmp_path / ".coverage.host.1.2"
+    assert _run_as_module("coverage.sqldata", _ATTACH_PARAM, str(data)) is True
+    assert data.exists()
+
+
+def test_param_attach_outside_coverage_still_denied(tmp_path):
+    with pytest.raises(sqlite3.DatabaseError, match="not authorized"):
+        _run_as_module("evil_mod", _ATTACH_PARAM, str(tmp_path / "x.db"))
+
+
+def test_coverage_name_does_not_open_operational_by_literal():
+    before = _snap()
+    src = f"import sqlite3\ndef go():\n    c = sqlite3.connect(':memory:')\n    c.execute(\"ATTACH '{OP.as_posix()}' AS o\")\n"
+    with pytest.raises(sqlite3.DatabaseError, match="not authorized"):
+        _run_as_module("coverage.sqldata", src)
+    assert _snap() == before

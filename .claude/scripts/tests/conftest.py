@@ -92,7 +92,7 @@ def _is_git_repo(root):
 def _mark_timing(items):
     """R824 2단계: 회귀 게이트가 넘긴 시간 민감 시험 목록(과거 «전체 실행에서만 실패» 기록)에 timing 마커 — 실행 순서만 바뀜.
     nodeid 의 경로 기준이 실행 위치마다 달라(저장소 최상위 · .claude/scripts) 파일 경로 끝부분 + 시험 이름으로 대조."""
-    raw = _os.environ.get("ORCA_GATE_TIMING_TESTS")
+    raw = _os.environ.get("ORCH_GATE_TIMING_TESTS")
     if not raw:
         return
     try:
@@ -125,7 +125,7 @@ def pytest_collection_modifyitems(config, items):
 
 def pytest_configure(config):
     """게이트 밖 pytest 에서 기존 nodeid 플러그인을 재사용해 계약 실행 증거를 남긴다."""
-    if _os.environ.get("ORCA_BATCH_OUTCOMES"):
+    if _os.environ.get("ORCH_BATCH_OUTCOMES"):
         return
     sid = _os.environ.get("CLAUDE_CODE_SESSION_ID")
     if not sid:
@@ -146,8 +146,8 @@ def pytest_configure(config):
         td = td_obj.name
         plugin = Path(td) / "contract_nodeids.py"
         plugin.write_text(iv._BATCH_PLUGIN, encoding="utf-8")
-        _os.environ["ORCA_BATCH_OUTCOMES"] = str(Path(td) / "outcomes.jsonl")
-        _os.environ["ORCA_BATCH_PLANNED"] = str(Path(td) / "planned.json")
+        _os.environ["ORCH_BATCH_OUTCOMES"] = str(Path(td) / "outcomes.jsonl")
+        _os.environ["ORCH_BATCH_PLANNED"] = str(Path(td) / "planned.json")
         plugin_spec = importlib.util.spec_from_file_location("contract_nodeids", plugin)
         plugin_module = importlib.util.module_from_spec(plugin_spec)
         plugin_spec.loader.exec_module(plugin_module)
@@ -158,8 +158,8 @@ def pytest_configure(config):
             old.unlink(missing_ok=True)
     except Exception:
         if not hasattr(config, "_contract_run"):          # 준비 도중 실패 = 환경 변수를 남기지 않는다 (하위 pytest 오염 방지)
-            _os.environ.pop("ORCA_BATCH_OUTCOMES", None)
-            _os.environ.pop("ORCA_BATCH_PLANNED", None)
+            _os.environ.pop("ORCH_BATCH_OUTCOMES", None)
+            _os.environ.pop("ORCH_BATCH_PLANNED", None)
         return
 
 
@@ -215,8 +215,8 @@ class _ContractNodeRun:
         except Exception:
             pass
         finally:
-            _os.environ.pop("ORCA_BATCH_OUTCOMES", None)
-            _os.environ.pop("ORCA_BATCH_PLANNED", None)
+            _os.environ.pop("ORCH_BATCH_OUTCOMES", None)
+            _os.environ.pop("ORCH_BATCH_PLANNED", None)
             td_obj.cleanup()
 
 

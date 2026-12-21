@@ -20,7 +20,7 @@ SCRIPT = KIT / ".claude" / "scripts" / "request-ledger.py"
 
 def _run(proj: Path, *args, **env_extra):
     """request-ledger.py 프로세스 실행 (임시 프로젝트 폴더)."""
-    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(proj), ORCA_TEST_MODE="1", PYTHONUTF8="1")
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(proj), ORCH_TEST_MODE="1", PYTHONUTF8="1")
     env.pop("CLAUDE_CODE_SESSION_ID", None)
     env.update(env_extra)
     return subprocess.run([sys.executable, "-X", "utf8", str(SCRIPT), *args],

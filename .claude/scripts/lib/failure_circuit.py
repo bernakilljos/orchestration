@@ -526,10 +526,26 @@ def note_failure(root, scope: str, info: Dict[str, Any], text: str = "", *, max_
             "stale": bool(d.get("stale"))}                   # 늦은 결과(탐침 세대 아님) 표시 · fda036d1
 
 
+def _scope_clean(sp: Path, scope: str) -> bool:
+    """R375 63df9e89: 상태 파일을 잠금 없이 1번 읽어 이 범위 지문이 하나도 없으면 True — 그때 claim·clear 는 결과가 «없음» 으로 같으므로
+    잠금·재읽기(생성자 읽기 + 잠금 안 읽기 = 2회)를 건너뛴다 (상태줄 렌더 1회에 같은 파일 4회 읽던 것 → 2회).
+    못 읽음·손상·범위 지문 있음 = False (종전 경로 그대로 · 잠금 안에서 판정)."""
+    try:
+        data = json.loads(sp.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    if not isinstance(data, dict):
+        return False
+    pre = scope + "|"
+    return not any(str(k).startswith(pre) for k in data)
+
+
 def note_success(root, scope: str, now: Callable[[], float] = time.time, token: Optional[Dict[str, Any]] = None) -> list:
     """성공 → 범위의 지문 정리 · 차단된 적 있던 지문만 회복 줄 반환. 상태 파일이 없으면 아무것도 안 함 (성공 경로 비용 = stat 1회)."""
     sp = state_path_for(root)
     if not sp.exists():
+        return []
+    if token is None and _scope_clean(sp, scope):   # 범위 지문 없음 = 지울 것 없음 (탐침 토큰 있으면 종전 경로)
         return []
     return [f"[실패 회로] 회복 · {fp[:80]} · 누적 {e.get('count')}회"
             for fp, e in FailureCircuit(sp, now).clear_scope(scope, token) if int(e.get("opens", 0)) > 0]
@@ -548,6 +564,8 @@ def open_probe(root, scope: str, cooldown_s: float = 60.0, now: Callable[[], flo
     """open_fingerprint + 탐침 토큰 → (차단 지문 | None, 토큰 | None) (R375 8397fe4c · guarded_run 이 결과 기록에 전달)."""
     sp = state_path_for(root)
     if not sp.exists():
+        return None, None
+    if _scope_clean(sp, scope):                      # 범위 지문 없음 = 차단·탐침 대상 없음 (잠금·재읽기 X)
         return None, None
     return FailureCircuit(sp, now).claim_probe_token(scope, cooldown_s)
 

@@ -64,8 +64,12 @@ def test_fail_closed_when_mask_module_missing(tmp_path, monkeypatch):
     lib.mkdir()
     (lib / "conversation_logger.py").write_text((SCRIPTS / "lib" / "conversation_logger.py").read_text(encoding="utf-8"),
                                                 encoding="utf-8")         # redact.py 없이 복사
+    for dep in ("claude_env.py", "orch_names.py"):   # 12-22: c386beab 뒤 conversation_logger 가 claude_env 를 바로 import →
+        (lib / dep).write_text((SCRIPTS / "lib" / dep).read_text(encoding="utf-8"), encoding="utf-8")  # 가림 모듈만 빠진 사본
     monkeypatch.setattr(sys, "path", [p for p in sys.path if Path(p).resolve() != (SCRIPTS / "lib").resolve()])
-    sys.modules.pop("redact", None)
+    for name in [m for m in sys.modules if m == "redact" or m.endswith(".redact")]:   # 앞 시험이 적재한 가림 모듈 (CI 순서 의존 실패)
+        monkeypatch.delitem(sys.modules, name)
+    monkeypatch.setitem(sys.modules, "redact", None)                    # import redact = ImportError (사본 밖 경로로 찾지 않게)
     cl = _load(lib / "conversation_logger.py", "cl_nomask")
     monkeypatch.setattr(cl, "DB_PATH", tmp_path / "orca.db")
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "s2")

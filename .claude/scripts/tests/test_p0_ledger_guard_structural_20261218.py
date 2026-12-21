@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""P0 후속 (18b6beed 지적): 운영 원장 보호가 시험 표시 변수(PYTEST_CURRENT_TEST·ORCA_TEST_MODE)에만 의존하지 않는다.
+"""P0 후속 (18b6beed 지적): 운영 원장 보호가 시험 표시 변수(PYTEST_CURRENT_TEST·ORCH_TEST_MODE)에만 의존하지 않는다.
 
 반례 4종을 실제 경로로 확인한다 (운영 파일은 건드리지 않음 · 가짜 TEMP 를 써서 «TEMP 밖» 도 임시 폴더 안에서 재현):
   ① 환경 누락: 시험 변수를 지운 별도 프로세스가 TEMP 사본 스크립트로 TEMP 밖 원장에 쓰기 → 거부·파일 미생성
@@ -34,14 +34,14 @@ def fake_temp(tmp_path, monkeypatch):
     ft.mkdir()
     monkeypatch.setattr(tempfile, "gettempdir", lambda: str(ft))
     monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
-    monkeypatch.delenv("ORCA_TEST_MODE", raising=False)
+    monkeypatch.delenv("ORCH_TEST_MODE", raising=False)
     monkeypatch.delenv("LEDGER_ALLOW_OPERATIONAL_WRITE", raising=False)
     return ft
 
 
 def _no_test_env():
     """pytest 는 본문 실행 단계에서 PYTEST_CURRENT_TEST 를 다시 넣는다 → 본문 안에서 지운다 (fixture 정리만으로는 남음)."""
-    for k in ("PYTEST_CURRENT_TEST", "ORCA_TEST_MODE", "LEDGER_ALLOW_OPERATIONAL_WRITE"):
+    for k in ("PYTEST_CURRENT_TEST", "ORCH_TEST_MODE", "LEDGER_ALLOW_OPERATIONAL_WRITE"):
         os.environ.pop(k, None)
 
 
@@ -84,7 +84,7 @@ def test_operational_install_outside_temp_without_test_env_is_not_blocked(fake_t
 def test_env_flag_override_still_works_for_non_copy(fake_temp, tmp_path, monkeypatch):
     m = _load(_copy_into(tmp_path / "opsproj"), "rl_g5")
     _no_test_env()
-    monkeypatch.setenv("ORCA_TEST_MODE", "1")
+    monkeypatch.setenv("ORCH_TEST_MODE", "1")
     target = tmp_path / "opsproj/.claude/state/request-ledger.json"
     with pytest.raises(m.LedgerError):
         m._guard_operational(target)
@@ -100,7 +100,7 @@ def test_separate_process_env_stripped_refuses_and_writes_nothing(tmp_path):
     real = tmp_path / "realproj"
     (real / ".claude/state").mkdir(parents=True)
     env = {k: v for k, v in os.environ.items()
-           if k not in ("PYTEST_CURRENT_TEST", "ORCA_TEST_MODE", "LEDGER_ALLOW_OPERATIONAL_WRITE")}
+           if k not in ("PYTEST_CURRENT_TEST", "ORCH_TEST_MODE", "LEDGER_ALLOW_OPERATIONAL_WRITE")}
     env.update(TEMP=str(ft), TMP=str(ft), TMPDIR=str(ft), CLAUDE_PROJECT_DIR=str(real), PYTHONUTF8="1",
                CLAUDE_CODE_SESSION_ID="s-p0-guard")
     r = subprocess.run([sys.executable, "-X", "utf8", str(script), "add", "P0 구조 판정 반례"],

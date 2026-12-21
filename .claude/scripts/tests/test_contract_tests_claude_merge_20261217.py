@@ -143,7 +143,7 @@ def test_legacy_history_row_without_summary_still_teaches(tmp_path, monkeypatch)
 
 def test_batch_child_does_not_write_into_outer_plan(tmp_path, monkeypatch):
     outer = tmp_path / "outer.json"
-    monkeypatch.setenv("ORCA_BATCH_PLANNED", str(outer))
+    monkeypatch.setenv("ORCH_BATCH_PLANNED", str(outer))
     (tmp_path / "test_c.py").write_text("def test_c():\n    pass\n", encoding="utf-8")
     assert iv._pytest_batch(tmp_path, ["test_c.py"], 60)[2] == 0
     assert not outer.exists()

@@ -13,7 +13,7 @@ SCRIPT = KIT / ".claude" / "scripts" / "request-ledger.py"
 
 
 def _run(proj: Path, *args):
-    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(proj), ORCA_TEST_MODE="1", CLAUDE_CODE_SESSION_ID="s-test")
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(proj), ORCH_TEST_MODE="1", CLAUDE_CODE_SESSION_ID="s-test")
     return subprocess.run([sys.executable, "-X", "utf8", str(SCRIPT), *args], env=env, capture_output=True,
                           text=True, encoding="utf-8", errors="replace", timeout=60)
 

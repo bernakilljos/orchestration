@@ -591,6 +591,22 @@ _GIT_GLOBAL_RX = re.compile(r"\bgit\s+config\s+--(?:global|system)\b", re.I)
 _ENV_W_RX = re.compile(r"\bsetx\s+(?:/m\s+)?([A-Za-z_]\w*)|\[Environment\]::SetEnvironmentVariable\(\s*['\"]([A-Za-z_]\w*)['\"]\s*,[^)]*['\"](?:User|Machine)['\"]", re.I)
 _WORKTREE_RX = re.compile(r"\bgit\s+worktree\s+(?:add|remove|move)\s+(?:-{1,2}\S+\s+)*([^\s;&|]+)", re.I)
 _GIT_INDEX_W_RX = re.compile(r"\bgit\s+(?:-C\s+(\"[^\"]+\"|'[^']+'|\S+)\s+)?(?:add|commit|checkout|switch|merge|rebase|stash|reset|restore|cherry-pick|pull)\b", re.I)
+# 12-22 b14ada78: 서버형 DB(MySQL·MariaDB·PostgreSQL) · 서비스 재시작 (실행 명령·접속 문자열 모양만)
+_SVC_RX = re.compile(r"\b(?:net\s+(?:stop|start)|sc(?:\.exe)?\s+(?:stop|start)|systemctl\s+(?:stop|start|restart|reload)|service\s+(\S+)\s+(?:stop|start|restart)|(?:Restart|Stop|Start)-Service\s+(?:-Name\s+)?)\s*(?(1)|([\"']?[\w.@-]+[\"']?))", re.I)
+_SRV_DB_URL_RX = re.compile(r"\b(?:jdbc:)?(mysql|mariadb|postgres(?:ql)?)://(?:[^@/\s]+@)?([\w.\-\[\]:]+?)(?::\d{2,5})?/([\w$-]+)", re.I)
+_SRV_DB_CLI_RX = re.compile(r"\b(mysql|mariadb|psql)\b[^;&|\n]*?(?:--database[= ]|--dbname[= ]|\s-D\s*|\s-d\s+)([\w$-]+)", re.I)
+_SRV_KIND = {"mysql": "mysql", "mariadb": "mysql", "postgres": "postgres", "postgresql": "postgres", "psql": "postgres"}
+_LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1", "[::1]", "0.0.0.0")
+
+
+def _db_server_of(service: str) -> str:
+    """서비스 이름 → 서버형 DB 종류 (MySQL80·mariadb·postgresql-x64-16 등) · 해당 없으면 ''."""
+    s = service.lower()
+    if "mysql" in s or "mariadb" in s:
+        return "mysql"
+    if "postgres" in s:
+        return "postgres"
+    return ""
 
 
 def derive_resources(t: Dict[str, Any]) -> Dict[str, str]:
@@ -626,6 +642,28 @@ def derive_resources(t: Dict[str, Any]) -> Dict[str, str]:
     for m in _GIT_INDEX_W_RX.finditer(text):   # -C <경로> 가 있으면 그 저장소 색인만 (다른 저장소끼리는 충돌 아님)
         where = (m.group(1) or "").strip(chr(34) + chr(39)).replace(chr(92), "/").rstrip("/").lower()
         out["git:index" + (f":{where}" if where else "")] = "w"
+    # 12-22 b14ada78: 서버형 DB 는 포트·앱이 달라도 같은 host·DB 이름이면 같은 자원 (db:<종류>:<host>/<db> · 접속 포트 무시 = 보수)
+    #   그 DB 를 쓰는 작업은 서버(db-server:<종류>)를 읽기로 잡고 · 그 서버 서비스 재시작·중지 = db-server 쓰기 → 긴 시험과 재시작이 같은 wave 에 안 들어감
+    for m in _SRV_DB_URL_RX.finditer(text):
+        kind = _SRV_KIND[m.group(1).lower()]
+        host = m.group(2).lower().strip("[]")
+        host = "localhost" if host in _LOCAL_HOSTS or host == "::1" else host
+        key = f"db:{kind}:{host}/{m.group(3).lower()}"
+        out[key] = "w" if wr or out.get(key) == "w" else "r"
+        out.setdefault(f"db-server:{kind}", "r")
+    for m in _SRV_DB_CLI_RX.finditer(text):
+        kind = _SRV_KIND[m.group(1).lower()]
+        key = f"db:{kind}:localhost/{m.group(2).lower()}"
+        out[key] = "w" if wr or out.get(key) == "w" else "r"
+        out.setdefault(f"db-server:{kind}", "r")
+    for m in _SVC_RX.finditer(text):
+        name = (m.group(1) or m.group(2) or "").strip("\"'").lower()
+        if not name:
+            continue
+        out[f"service:{name}"] = "w"
+        kind = _db_server_of(name)
+        if kind:
+            out[f"db-server:{kind}"] = "w"
     return out
 
 
@@ -774,8 +812,18 @@ def _record_tasks(goal_id: int, tasks: List[Dict[str, Any]], results: Dict[str, 
             r = results.get(t["id"], {})
             spec = {"kind": "agent", "dag_node": t["id"], "needs": t.get("needs"), "depends_on": t.get("depends_on"),
                     "agent": r.get("agent"), "agent_session_id": r.get("agent_session_id"),
-                    "selection": r.get("selection"), "reason": r.get("reason")}
+                    "selection": r.get("selection"), "reason": r.get("reason"),
+                    # 873b4541 운영 재개: 검토 상태·보류·결과 꼬리 = 다음 실행 prior_results 정본 (load_prior_results)
+                    "review": r.get("review"), "deferred": bool(r.get("deferred")),
+                    "result": (r.get("result") or "")[-800:]}
             tid = f"g{goal_id}-dag-{t['id']}"
+            row = c.execute("SELECT task_file FROM tasks WHERE task_id=?", (tid,)).fetchone()
+            try:      # 사람 검토 결정(decide_review)은 재기록에도 보존
+                old = json.loads(row[0]) if row else {}
+            except (TypeError, ValueError):
+                old = {}
+            if isinstance(old, dict) and old.get("review_decision"):
+                spec["review_decision"] = old["review_decision"]
             c.execute("INSERT OR REPLACE INTO tasks (task_id, task_file, status, created_at, retry_count, worker_id) "
                       "VALUES (?, ?, ?, ?, 0, ?)", (tid, json.dumps(spec, ensure_ascii=False),
                                                     status_map.get(r.get("status"), "failed"), int(time.time()),
@@ -784,7 +832,111 @@ def _record_tasks(goal_id: int, tasks: List[Dict[str, Any]], results: Dict[str, 
                       (goal_id, tid, seq))
 
 
+_ST_BACK = {"completed": "ok", "failed": "failed", "skipped": "skipped"}
+
+
+def _dag_rows(goal_id: int) -> Dict[str, Dict[str, Any]]:
+    """goal 의 DAG 노드 기록(tasks 표 · _record_tasks 정본) → {node: spec+status} · 표 없음·손상 행은 건너뜀."""
+    import sqlite3
+    out: Dict[str, Dict[str, Any]] = {}
+    try:
+        with sqlite3.connect(str(DB)) as c:
+            rows = c.execute("SELECT task_id, task_file, status FROM tasks WHERE task_id LIKE ?",
+                             (f"g{int(goal_id)}-dag-%",)).fetchall()
+    except sqlite3.Error:
+        return out
+    pre = f"g{int(goal_id)}-dag-"
+    for task_id, tf, st in rows:
+        if not str(task_id).startswith(pre):
+            continue
+        try:
+            spec = json.loads(tf)
+        except (TypeError, ValueError):
+            continue
+        if isinstance(spec, dict):
+            spec["_status"] = st
+            out[str(task_id)[len(pre):]] = spec
+    return out
+
+
+def load_prior_results(goal_id: int) -> Dict[str, Dict[str, Any]]:
+    """R375 873b4541 운영 재개: 직전 실행 기록(tasks 표)을 run_dag(prior_results=) 입력으로 복원.
+    ok·failed 는 이어받고 skipped(보류) 는 run_dag 가 다시 실행 · 검토 대기는 review=pending 그대로 넘겨 재판정."""
+    prior: Dict[str, Dict[str, Any]] = {}
+    for node, s in _dag_rows(goal_id).items():
+        r = {"status": _ST_BACK.get(s.get("_status"), "failed"), "agent": s.get("agent"),
+             "reason": s.get("reason"), "result": s.get("result") or ""}
+        if s.get("review"):
+            r["review"] = s["review"]
+        if s.get("deferred"):
+            r["deferred"] = True
+        prior[node] = r
+    return prior
+
+
+def db_review_check(goal_id: int):
+    """검토 대기 작업의 사람 결정(decide_review 기록) → True 승인 · False 반려 · None 결정 없음(대기 유지)."""
+    def check(tid: str, _r: Dict[str, Any]) -> Optional[bool]:
+        d = (_dag_rows(goal_id).get(tid) or {}).get("review_decision") or {}
+        return {"approve": True, "reject": False}.get(d.get("decision"))
+    return check
+
+
+def decide_review(goal_id: int, node: str, decision: str, by: str, reason: str = "") -> Dict[str, Any]:
+    """검토 대기(review=pending) 노드에 사람 결정을 기록 — 실행은 하지 않음(다음 resume 이 반영).
+    자동화 식별자·대기 아닌 노드·잘못된 결정은 거부 (platform_api.decide 의 사람 판정과 같은 기준)."""
+    import sqlite3
+    by_l = (by or "").strip().lower()
+    automated = ("agent", "claude", "heal", "self-healing", "supervisor", "scheduler", "auto", "bot")
+    if not by_l or any(by_l.startswith(a) for a in automated):
+        return {"ok": False, "error": f"사람 식별자만 결정 가능 (by={by!r})"}
+    if decision not in ("approve", "reject"):
+        return {"ok": False, "error": "decision must be approve|reject"}
+    spec = _dag_rows(goal_id).get(node)
+    if not spec:
+        return {"ok": False, "error": f"노드 없음: g{goal_id}-dag-{node}"}
+    if spec.get("review") != "pending":
+        return {"ok": False, "error": f"검토 대기 아님 (review={spec.get('review')!r})"}
+    spec.pop("_status", None)
+    spec["review_decision"] = {"decision": decision, "by": by.strip(), "reason": reason[:500], "at": int(time.time())}
+    with sqlite3.connect(str(DB)) as c:
+        n = c.execute("UPDATE tasks SET task_file=? WHERE task_id=?",
+                      (json.dumps(spec, ensure_ascii=False), f"g{int(goal_id)}-dag-{node}")).rowcount
+    return {"ok": n == 1, "goal_id": int(goal_id), "node": node, "decision": decision}
+
+
+def dag_status(goal_id: int) -> Dict[str, Any]:
+    """goal DAG 4상태 단일 조회: done(ok) · failed(선행 실패로 건너뜀 포함) · review_pending · deferred(보류·재실행 대상)."""
+    out: Dict[str, List[str]] = {"done": [], "failed": [], "review_pending": [], "deferred": []}
+    for node, s in sorted(_dag_rows(goal_id).items()):
+        st = _ST_BACK.get(s.get("_status"), "failed")
+        if st == "ok" and s.get("review") == "pending":
+            out["review_pending"].append(node)
+        elif st == "ok":
+            out["done"].append(node)
+        elif st == "skipped" and s.get("deferred"):     # 보류(상위 멈춤·메모리·검토 대기) = 재실행 대상
+            out["deferred"].append(node)
+        else:
+            out["failed"].append(node)
+    return {"goal_id": int(goal_id), **out}
+
+
+def resume_dag(goal_id: int, tasks: List[Dict[str, Any]], cwd: str, **kw) -> Dict[str, Any]:
+    """운영 재개 진입점: 기록 복원(load_prior_results) + 사람 결정 판정(db_review_check) → run_dag.
+    이미 끝난 작업 재실행 0 · 승인된 검토 대기의 후속만 진행 · 결과는 같은 goal 로 다시 기록."""
+    kw.setdefault("review_check", db_review_check(goal_id))
+    return run_dag(tasks, cwd, goal_id=int(goal_id), prior_results=load_prior_results(goal_id), **kw)
+
+
 def _cli(argv):
+    if len(argv) >= 3 and argv[1] == "dag-status":
+        print(json.dumps(dag_status(int(argv[2])), ensure_ascii=False, indent=2))
+        return 0
+    if len(argv) >= 4 and argv[1] == "resume":
+        tasks = json.loads(Path(argv[3]).read_text(encoding="utf-8"))
+        out = resume_dag(int(argv[2]), tasks, argv[4] if len(argv) > 4 else str(ROOT))
+        print(json.dumps({k: out.get(k) for k in ("resumed", "review_pending", "metrics")}, ensure_ascii=False, indent=2))
+        return 0
     if len(argv) >= 2 and argv[1] == "list":
         print(json.dumps([{k: a[k] for k in ("name", "capabilities", "model", "file")} for a in load_agents()],
                          ensure_ascii=False, indent=2))
@@ -796,7 +948,7 @@ def _cli(argv):
         print(json.dumps({k: a[k] for k in ("name", "capabilities", "tools", "selection")} if a else None,
                          ensure_ascii=False, indent=2))
         return 0
-    print("usage: agent_registry.py {list|select <needs,csv> [skills,csv]}")
+    print("usage: agent_registry.py {list|select <needs,csv> [skills,csv]|dag-status <goal_id>|resume <goal_id> <tasks.json> [cwd]}")
     return 2
 
 

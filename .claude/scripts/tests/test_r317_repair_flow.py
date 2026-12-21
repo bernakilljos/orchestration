@@ -32,7 +32,7 @@ def _sup(tmp, monkeypatch):
 
 def _rt(tmp, *args):
     env = {**os.environ, "CLAUDE_PROJECT_DIR": str(tmp), "PYTHONUTF8": "1"}
-    env.pop("ORCA_TEST_MODE", None)
+    env.pop("ORCH_TEST_MODE", None)
     return subprocess.run([sys.executable, "-X", "utf8", str(RT), *args], env=env, capture_output=True,
                           text=True, encoding="utf-8", errors="replace", timeout=300)
 

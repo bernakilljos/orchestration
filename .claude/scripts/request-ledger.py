@@ -51,6 +51,10 @@ except ImportError:  # 단독 사본(orch_names.py 없이 복사) — 정본 lib
     def state_db_path(root):
       from pathlib import Path as _P
       return _P(root) / ".claude" / "state" / _orch_names.state_db_filename()
+    @staticmethod
+    def env_get(name, default=None):   # 정본 env_get 과 같은 순서 (ORCH_ 우선 · 없을 때만 이행 alias)
+      suf = name[5:] if name.startswith("ORCH_") else name
+      return os.environ.get("ORCH_" + suf, os.environ.get("ORCA_" + suf, default))
 
 ROOT = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path(__file__).resolve().parents[2])
 LEDGER = ROOT / ".claude" / "state" / "request-ledger.json"
@@ -93,7 +97,7 @@ class LedgerError(RuntimeError):
 
 
 def _is_test_process() -> bool:
-    return bool(os.environ.get("PYTEST_CURRENT_TEST") or os.environ.get("ORCA_TEST_MODE"))
+    return bool(os.environ.get("PYTEST_CURRENT_TEST") or _orch_names.env_get("ORCH_TEST_MODE"))   # 12-22 9bb9e8c3: 구버전 호출자(레거시 이름)도 가드 유지
 
 
 def _under_tmp(p: "Path") -> bool:
@@ -106,7 +110,7 @@ def _under_tmp(p: "Path") -> bool:
 
 def _is_temp_copy_script() -> bool:
     """이 스크립트 자체가 임시 폴더 아래 사본(게이트 격리 트리·시험 사본)인가 — 환경 변수와 무관한 구조 신호.
-    18b6beed 후속: 시험 표시 변수(PYTEST_CURRENT_TEST·ORCA_TEST_MODE)를 지운 자식 프로세스가 CLAUDE_PROJECT_DIR 만 실제 프로젝트로
+    18b6beed 후속: 시험 표시 변수(PYTEST_CURRENT_TEST·ORCH_TEST_MODE)를 지운 자식 프로세스가 CLAUDE_PROJECT_DIR 만 실제 프로젝트로
     넘겨받아도 «TEMP 사본 스크립트 → TEMP 밖 원장» 이면 시험으로 본다. TEMP 아래 실제 운영 설치는 원장도 TEMP 아래라 막히지 않는다."""
     return _under_tmp(Path(__file__))
 
@@ -501,7 +505,14 @@ def _idempotency_key(desc: str, session: str = "") -> str:
 
 # R335: 사용자 원문의 보고 시점 지시 — 원장에 적고 Stop 게이트가 따른다 (최신 명시 지시로만 바뀜 · Hook 이 임의로 바꾸지 않음)
 #   final_once = '전부 끝내고 마지막에 한 번 보고' · each = '하나씩·단계마다 보고' · stop = '멈춰·중단' · 없음 = 기존 기본 동작
-REPORT_MODES = ("final_once", "each", "stop")
+REPORT_MODES = ("final_once", "each", "stop", "continue")
+# 12-21 실측: «왜 멈춰 할게 많을텐데..»(멈춘 것을 나무람)가 stop 으로 판정 → 같은 세션 열린 요청 27건에 퍼져 Stop 게이트가
+#   독립 후보 122건을 보지 않고 매번 멈춤 허용 (independent_next 첫 줄 _user_allows_stop). 질문·불만·이어가라는 말은 멈춤 아님 ·
+#   이어가라는 명시 지시(continue)는 앞서 퍼진 stop 을 푼다 (새 모드 저장 없음 · 최신 명시 지시 원칙 그대로).
+_RM_STOP_ASK = re.compile(r"(?:왜|어째서|뭐\s*하러|자꾸|또)\s*\S{0,6}?\s*(?:멈춰|멈추|중단|중지|그만)"
+                          r"|(?:멈춰|멈춰라|중단해|중지해|그만해|스톱|stop)\s*[^\s.,!?]{0,4}\s*\?", re.I)
+_RM_CONT = re.compile(r"멈추지\s*(?:말|마)|중단하지\s*(?:말|마)|할\s*(?:게|거|일)\s*많|계속\s*\S{0,4}\s*(?:돌|개발|확인|해)"
+                      r"|동적으로\s*\S{0,6}\s*(?:개발|확인)|개발\s*(?:은|을)?\s*안\s*(?:하|해)|개발\s*(?:은|을)?\s*(?:계속|해야)")
 _RM_FINAL = re.compile(
     r"(?:전부|모두|다|전체|모든\s*\S{0,6})\s*\S{0,10}\s*(?:끝내|끝낸|마치|마친|완료하|완료한|처리하|처리한|하)\S{0,4}\s*"
     r"(?:고|뒤|다음|후|뒤에|다음에|후에)\s*\S{0,30}?(?:마지막에\s*)?(?:한\s*번|1\s*회|한번)?\s*(?:만\s*)?(?:보고|알려)"
@@ -520,7 +531,8 @@ _RM_NEGATED = re.compile(r"[^.,!?\n]*?지\s*(?:말고|말아|말라|마라|마�
 def detect_report_mode(text: str) -> str:
     """사용자 글 → 'final_once' | 'each' | 'stop' | '' (지시 없음). 붙여 넣은 참고 자료가 아니라 지시로 판정된 글만 넘긴다."""
     t = text or ""
-    if _RM_STOP.search(t) and not re.search(r"멈추지|중단하지|그만두지", t):
+    cont = bool(_RM_CONT.search(_RM_NEGATED.sub(" ", t)) or re.search(r"(?:멈추|중단하|그만두)지\s*(?:말|마)", t))   # «멈추지 마» 는 부정 제거 전 원문으로
+    if _RM_STOP.search(t) and not re.search(r"멈추지|중단하지|그만두지", t) and not _RM_STOP_ASK.search(t) and not cont:
         return "stop"
     if _RM_LIMIT.search(t) and not _RM_GO_ON.search(_RM_NEGATED.sub(" ", t)):
         return "stop"
@@ -528,7 +540,7 @@ def detect_report_mode(text: str) -> str:
         return "final_once"
     if _RM_EACH.search(t):
         return "each"
-    return ""
+    return "continue" if cont else ""
 
 
 def apply_report_mode(data: dict, entry: dict, mode: str) -> list:
@@ -536,9 +548,16 @@ def apply_report_mode(data: dict, entry: dict, mode: str) -> list:
     지시가 없으면(mode '') 아무것도 바꾸지 않는다 — 이전 계약 유지 · 기본 동작."""
     if mode not in REPORT_MODES:
         return []
-    entry["report_mode"] = mode
     changed = []
     sid = entry.get("session_id") or ""
+    if mode == "continue":         # 이어가라는 명시 지시 = 앞서 적힌 stop 만 해제 (each·final_once 보고 방식은 유지)
+        for r in data.get("requests", []):
+            if sid and r.get("session_id") == sid and r.get("status") not in GATE_PASS_STATUS and r.get("report_mode") == "stop":
+                r.pop("report_mode", None)
+                r["report_mode_by"] = entry.get("id", "")
+                changed.append(r.get("id"))
+        return changed
+    entry["report_mode"] = mode
     for r in data.get("requests", []):
         if r is entry or r.get("id") == entry.get("id"):
             continue
@@ -2207,6 +2226,25 @@ def _review_commit_ts(rid: str, key: str = "") -> float:
         if rng and memo is not None:                        # 그 사이 검토 파일이 안 바뀌었으면 후보별 내용 검색이 필요 없다
             t = _git("log", "-1", "--format=%ct", *rng, "--", path, share=True)
             r = t if t.returncode == 0 and not t.stdout.strip() else None
+        hit = None
+        if r is None and rng and memo is not None and key:
+            # (12-22 2차 실측: 캐시 없는 새 후보를 전체 이력 diff 1회 공유로 바꾸면 게이트 부하 중 9.5~12초로 오히려 느림 —
+            #  후보별 -1 -G 는 최근 판정이 있으면 0.8초에 멈춤 → 새 후보는 종전대로 · 결과는 캐시에 남아 다음 Stop 은 git 1회)
+            # 12-22 실측(Stop TIMEOUT 13.9초 · gate 부하 중): 검토 파일이 바뀐 범위에서 후보마다 -G 로 같은 diff 를 다시 뽑았다(18개) →
+            #   범위 diff 를 한 번만 받아 후보별 정규식으로 대조 (-G 와 같은 기준: 바뀐 줄 +/- 에 그 key 판정 줄) · 실패 = 종전 경로
+            d = _git("log", "--format=%x01%ct", "-U0", *rng, "--", path, share=True)
+            if d.returncode == 0:
+                rx = re.compile(rf"{k}.*{v}|{v}.*{k}")
+                hit = 0.0
+                for chunk in d.stdout.split("\x01")[1:]:
+                    lines = chunk.splitlines()
+                    if lines and any(ln[:1] in "+-" and ln[:3] not in ("+++", "---") and rx.search(ln[1:]) for ln in lines[1:]):
+                        hit = max(hit, float(lines[0].strip() or 0))
+        if hit is not None:
+            ts = max(base_ts, hit)
+            cache[ck] = {"head": head, "ts": ts}
+            _review_ts_cache_write(cache)
+            return ts
         if r is None:
             r = _git("log", "-1", "--format=%ct", *g, *rng, "--", path)
         if r.returncode != 0:

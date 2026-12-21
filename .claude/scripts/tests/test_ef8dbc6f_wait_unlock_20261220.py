@@ -11,6 +11,9 @@ import pytest
 LIB = Path(__file__).resolve().parents[1] / "lib"
 sys.path.insert(0, str(LIB))
 import file_lock_poller as flp  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "hooks" / "prompt"))
+from _common import bash_exe  # noqa: E402  12-22: ["bash",…] 는 Windows CI 에서 System32 WSL 실행기가 먼저 잡혀 실패(CI 50813415981)
+BASH = bash_exe()
 
 
 def test_missing_file_is_not_locked_and_returns_fast(tmp_path):
@@ -97,14 +100,14 @@ def test_build_arch_copy_delegates_to_lib():
     assert "from file_lock_poller import wait_unlock" in body and ".rename(" not in body
 
 
-@pytest.mark.skipif(not shutil.which("bash"), reason="bash 없음")
+@pytest.mark.skipif(not BASH, reason="bash 없음")
 def test_shell_version_missing_file_and_restore(tmp_path):
     sh = (LIB / "file_lock_poller.sh").as_posix()
     f = tmp_path / "y.txt"
     f.write_text("d", encoding="utf-8")
-    r = subprocess.run(["bash", "-c", f'. "{sh}"; wait_unlock "$1" 2 1; echo rc=$?', "_", (tmp_path / "none").as_posix()],
+    r = subprocess.run([BASH, "-c", f'. "{sh}"; wait_unlock "$1" 2 1; echo rc=$?', "_", (tmp_path / "none").as_posix()],
                        capture_output=True, text=True, timeout=30)
     assert "rc=0" in r.stdout
-    r = subprocess.run(["bash", "-c", f'. "{sh}"; wait_unlock "$1" 2 1; echo rc=$?', "_", f.as_posix()],
+    r = subprocess.run([BASH, "-c", f'. "{sh}"; wait_unlock "$1" 2 1; echo rc=$?', "_", f.as_posix()],
                        capture_output=True, text=True, timeout=30)
     assert "rc=0" in r.stdout and f.exists()

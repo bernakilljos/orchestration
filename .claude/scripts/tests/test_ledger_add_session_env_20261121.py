@@ -14,7 +14,7 @@ LEDGER_PY = ROOT / ".claude" / "scripts" / "request-ledger.py"
 
 def _add(tmp_path, desc, *extra_args, sid=None):
     env = {**os.environ, "CLAUDE_PROJECT_DIR": str(tmp_path), "PYTHONUTF8": "1"}
-    env.pop("ORCA_TEST_MODE", None)
+    env.pop("ORCH_TEST_MODE", None)
     env.pop("CLAUDE_CODE_SESSION_ID", None)
     if sid is not None:
         env["CLAUDE_CODE_SESSION_ID"] = sid

@@ -192,8 +192,8 @@ def test_plugin_records_seconds_and_masked_failure_detail_only_on_failure(iv, tm
     (t / "test_x.py").write_text(f"import time\ndef test_ok():\n    time.sleep(0.2)\ndef test_bad():\n    home = {str(Path.home())!r}\n"
                                  f"    assert 3.4 < 3, home + ' {secret}'\n", encoding="utf-8")
     (t / "orca_batch_outcomes.py").write_text(iv._BATCH_PLUGIN, encoding="utf-8")
-    env = {**os.environ, "PYTHONPATH": str(t), "ORCA_BATCH_OUTCOMES": str(t / "outcomes.jsonl"), "ORCA_BATCH_PLANNED": str(t / "planned.json"),
-           "ORCA_BATCH_STATUS": str(t / "session.json"), "PYTHONUTF8": "1"}
+    env = {**os.environ, "PYTHONPATH": str(t), "ORCH_BATCH_OUTCOMES": str(t / "outcomes.jsonl"), "ORCH_BATCH_PLANNED": str(t / "planned.json"),
+           "ORCH_BATCH_STATUS": str(t / "session.json"), "PYTHONUTF8": "1"}
     subprocess.run([sys.executable, "-m", "pytest", "-q", "--tb=no", "-p", "no:cacheprovider", "-p", "orca_batch_outcomes", "test_x.py"],
                    cwd=t, env=env, capture_output=True, timeout=120)
     ns = iv._read_node_sets(t)

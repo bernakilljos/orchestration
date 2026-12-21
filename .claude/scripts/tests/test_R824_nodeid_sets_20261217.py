@@ -282,9 +282,9 @@ def test_pytest_batch_keeps_parent_planned_file_isolated(tmp_path, monkeypatch):
     parent_plan = tmp_path / "parent-planned.json"
     parent_plan.write_text(json.dumps({"source": "parent", "ids": ["tests/test_parent.py::test_parent"],
                                        "collection_errors": [], "collection_sources": ["parent"]}), encoding="utf-8")
-    monkeypatch.setenv("ORCA_BATCH_OUTCOMES", str(parent_outcomes))
-    monkeypatch.setenv("ORCA_BATCH_PLANNED", str(parent_plan))
-    monkeypatch.setenv("ORCA_BATCH_STATUS", str(tmp_path / "parent-session.json"))
+    monkeypatch.setenv("ORCH_BATCH_OUTCOMES", str(parent_outcomes))
+    monkeypatch.setenv("ORCH_BATCH_PLANNED", str(parent_plan))
+    monkeypatch.setenv("ORCH_BATCH_STATUS", str(tmp_path / "parent-session.json"))
 
     _fails, _summary, rc, rows, _peak, _samples = iv._pytest_batch(project, ["test_probe.py"], 60)
 
@@ -317,9 +317,9 @@ def test_batch_plugin_distinguishes_skip_xfail_and_xpass(tmp_path, xdist):
     (temp / "orca_batch_outcomes.py").write_text(iv._BATCH_PLUGIN, encoding="utf-8")
     env = {
         **os.environ,
-        "ORCA_BATCH_OUTCOMES": str(temp / "outcomes.jsonl"),
-        "ORCA_BATCH_PLANNED": str(temp / "planned.json"),
-        "ORCA_BATCH_STATUS": str(temp / "session.json"),
+        "ORCH_BATCH_OUTCOMES": str(temp / "outcomes.jsonl"),
+        "ORCH_BATCH_PLANNED": str(temp / "planned.json"),
+        "ORCH_BATCH_STATUS": str(temp / "session.json"),
         "PYTHONPATH": str(temp) + os.pathsep + os.environ.get("PYTHONPATH", ""),
     }
     args = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
@@ -359,9 +359,9 @@ def test_setup_and_teardown_reports_are_not_misclassified_as_duplicate_runs(tmp_
     (temp / "orca_batch_outcomes.py").write_text(iv._BATCH_PLUGIN, encoding="utf-8")
     env = {
         **os.environ,
-        "ORCA_BATCH_OUTCOMES": str(temp / "outcomes.jsonl"),
-        "ORCA_BATCH_PLANNED": str(temp / "planned.json"),
-        "ORCA_BATCH_STATUS": str(temp / "session.json"),
+        "ORCH_BATCH_OUTCOMES": str(temp / "outcomes.jsonl"),
+        "ORCH_BATCH_PLANNED": str(temp / "planned.json"),
+        "ORCH_BATCH_STATUS": str(temp / "session.json"),
         "PYTHONPATH": str(temp) + os.pathsep + os.environ.get("PYTHONPATH", ""),
     }
     subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
@@ -413,9 +413,9 @@ def test_xdist_worker_collection_mismatch_blocks_plan(tmp_path):
     (plugin / "orca_batch_outcomes.py").write_text(iv._BATCH_PLUGIN, encoding="utf-8")
     env = {
         **os.environ,
-        "ORCA_BATCH_OUTCOMES": str(plugin / "outcomes.jsonl"),
-        "ORCA_BATCH_PLANNED": str(plugin / "planned.json"),
-        "ORCA_BATCH_STATUS": str(plugin / "session.json"),
+        "ORCH_BATCH_OUTCOMES": str(plugin / "outcomes.jsonl"),
+        "ORCH_BATCH_PLANNED": str(plugin / "planned.json"),
+        "ORCH_BATCH_STATUS": str(plugin / "session.json"),
         "PYTHONPATH": str(plugin) + os.pathsep + os.environ.get("PYTHONPATH", ""),
     }
     proc = subprocess.run(
@@ -453,9 +453,9 @@ def test_xdist_duplicate_worker_nodeids_block_plan(tmp_path):
     (plugin / "orca_batch_outcomes.py").write_text(iv._BATCH_PLUGIN, encoding="utf-8")
     env = {
         **os.environ,
-        "ORCA_BATCH_OUTCOMES": str(plugin / "outcomes.jsonl"),
-        "ORCA_BATCH_PLANNED": str(plugin / "planned.json"),
-        "ORCA_BATCH_STATUS": str(plugin / "session.json"),
+        "ORCH_BATCH_OUTCOMES": str(plugin / "outcomes.jsonl"),
+        "ORCH_BATCH_PLANNED": str(plugin / "planned.json"),
+        "ORCH_BATCH_STATUS": str(plugin / "session.json"),
         "PYTHONPATH": str(plugin) + os.pathsep + os.environ.get("PYTHONPATH", ""),
     }
     proc = subprocess.run(
@@ -500,7 +500,7 @@ def test_saved_gate_result_packs_repeated_nodeid_lists_once(tmp_path):
 def test_first_collection_record_already_reports_duplicates(tmp_path, monkeypatch):
     """12-17 CI Windows 실패: 첫 일꾼 기록에 중복이 있어도 두 번째 기록이 올 때까지 불일치가 False 였다 (일꾼 하나만 보고하면 놓침)."""
     plan = tmp_path / "planned.json"
-    monkeypatch.setenv("ORCA_BATCH_PLANNED", str(plan))
+    monkeypatch.setenv("ORCH_BATCH_PLANNED", str(plan))
     ns = {}
     exec(compile(iv._BATCH_PLUGIN, "orca_batch_outcomes.py", "exec"), ns)
     ns["_plan"](["t.py::a", "t.py::a"], "xdist_collection(실행 전)")

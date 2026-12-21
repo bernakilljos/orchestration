@@ -24,7 +24,7 @@ LEDGER_PY = ROOT / ".claude" / "scripts" / "request-ledger.py"
 def _env(tmp, sid=None):
     """요청 원장 테스트 환경 (sid 지정 = 그 세션으로 실행 · 없으면 실행 셸의 세션 id 제거)."""
     env = {**os.environ, "CLAUDE_PROJECT_DIR": str(tmp), "PYTHONUTF8": "1"}
-    env.pop("ORCA_TEST_MODE", None)
+    env.pop("ORCH_TEST_MODE", None)
     env.pop("CLAUDE_CODE_SESSION_ID", None)
     if sid:
         env["CLAUDE_CODE_SESSION_ID"] = sid

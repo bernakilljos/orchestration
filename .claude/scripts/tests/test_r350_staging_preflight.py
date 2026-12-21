@@ -350,7 +350,7 @@ def test_b263_batch_plugin_records_planned_and_executed_nodeids(tmp_path, xdist)
     td = tmp_path / "td"
     td.mkdir()
     (td / "orca_batch_outcomes.py").write_text(iv._BATCH_PLUGIN, encoding="utf-8")
-    env = {**os.environ, "ORCA_BATCH_OUTCOMES": str(td / "outcomes.jsonl"), "ORCA_BATCH_PLANNED": str(td / "planned.json"),
+    env = {**os.environ, "ORCH_BATCH_OUTCOMES": str(td / "outcomes.jsonl"), "ORCH_BATCH_PLANNED": str(td / "planned.json"),
            "PYTHONPATH": str(td) + os.pathsep + os.environ.get("PYTHONPATH", "")}
     args = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-p", "orca_batch_outcomes", "-k", "not desel",
             *(["-n", "2"] if xdist else []), "test_x.py"]

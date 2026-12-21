@@ -15,7 +15,7 @@ NA = "이 변경과 무관한 경계라 해당 없음"
 
 def _env(tmp):
     env = {**os.environ, "CLAUDE_PROJECT_DIR": str(tmp), "PYTHONUTF8": "1"}
-    env.pop("ORCA_TEST_MODE", None)
+    env.pop("ORCH_TEST_MODE", None)
     return env
 
 

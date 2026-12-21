@@ -71,7 +71,7 @@ _N = {"i": 0}
 
 def _run(d: Path, tmp_path: Path, order: dict = None, extra=()):
     env = {**os.environ, "PYTHONPATH": str(tmp_path / "plug"), "PYTHONUTF8": "1"}
-    for k in ("ORCA_BATCH_OUTCOMES", "ORCA_BATCH_PLANNED", "ORCA_BATCH_STATUS", "ORCH_GATE_FILE_ORDER", "PYTEST_ADDOPTS"):
+    for k in ("ORCH_BATCH_OUTCOMES", "ORCH_BATCH_PLANNED", "ORCH_BATCH_STATUS", "ORCH_GATE_FILE_ORDER", "PYTEST_ADDOPTS"):
         env.pop(k, None)
     if order is not None:
         f = tmp_path / "order.json"
@@ -79,7 +79,7 @@ def _run(d: Path, tmp_path: Path, order: dict = None, extra=()):
         env["ORCH_GATE_FILE_ORDER"] = str(f)
     _N["i"] += 1
     plan = tmp_path / f"plan{_N['i']}.json"
-    env["ORCA_BATCH_PLANNED"] = str(plan)                    # 플러그인이 수집 확정 순서를 기록 (직렬 collection_finish)
+    env["ORCH_BATCH_PLANNED"] = str(plan)                    # 플러그인이 수집 확정 순서를 기록 (직렬 collection_finish)
     r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-p", "orca_batch_outcomes",
                         "--rootdir", str(d), "-c", os.devnull, "--confcutdir", str(d), *extra, str(d)],
                        # gate42 실측: -c os.devnull 만 주면 pytest 가 %TEMP% 형제 항목 약 1.6만 개를 lstat →
@@ -121,13 +121,13 @@ def test_plugin_ignores_damaged_order_file(tmp_path):
     count_order = sorted(before, key=lambda x: (-{"test_a.py": 3, "test_c.py": 2}.get(x.split("::")[0], 1), before.index(x)))
     # 1) 깨진 JSON = 순서 바꾸지 않음 (수집 순서 그대로)
     env = {**os.environ, "PYTHONPATH": str(tmp_path / "plug"), "PYTHONUTF8": "1"}
-    for k in ("ORCA_BATCH_OUTCOMES", "ORCA_BATCH_PLANNED", "ORCA_BATCH_STATUS", "PYTEST_ADDOPTS"):
+    for k in ("ORCH_BATCH_OUTCOMES", "ORCH_BATCH_PLANNED", "ORCH_BATCH_STATUS", "PYTEST_ADDOPTS"):
         env.pop(k, None)
     bad = tmp_path / "bad.json"
     bad.write_text("{not json", encoding="utf-8")
     env["ORCH_GATE_FILE_ORDER"] = str(bad)
     plan = tmp_path / "plan_bad.json"
-    env["ORCA_BATCH_PLANNED"] = str(plan)
+    env["ORCH_BATCH_PLANNED"] = str(plan)
     r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-p", "orca_batch_outcomes",
                         "--rootdir", str(d), "-c", os.devnull, "--confcutdir", str(d), "--collect-only", str(d)],
                        cwd=str(d), env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)

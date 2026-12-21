@@ -122,7 +122,8 @@ def get_project_root() -> Path:
 def check_orca_enabled(project_root: Path) -> bool:
     """Check if orca is enabled via .claude/orca-enabled flag or DB."""
     # Check legacy file flag
-    if (project_root / ".claude" / "orca-stopped").exists():
+    from orch_names import physical_name   # 12-22 1c068c37: 물리 이름은 정본 한 곳 (값 그대로 · rename X)
+    if (project_root / ".claude" / physical_name("stopped_flag")).exists():
         return False
 
     # Check DB state

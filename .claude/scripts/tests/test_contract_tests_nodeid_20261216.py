@@ -92,8 +92,8 @@ def test_subprocess_variable_and_crlf_lists_record_real_nodeids(tmp_path):
     sid = "t00-subprocess-" + uuid.uuid4().hex
     env = os.environ.copy()
     env["CLAUDE_CODE_SESSION_ID"] = sid
-    env.pop("ORCA_BATCH_OUTCOMES", None)
-    env.pop("ORCA_BATCH_PLANNED", None)
+    env.pop("ORCH_BATCH_OUTCOMES", None)
+    env.pop("ORCH_BATCH_PLANNED", None)
     for kind in ("variable", "file", "crlf"):
         args_file = tmp_path / f"{kind}.txt"
         args_file.write_bytes(b".claude/scripts/tests/test_contract_tests_guard_20261215.py\r\n")
@@ -114,8 +114,8 @@ def test_subprocess_variable_and_crlf_lists_record_real_nodeids(tmp_path):
 
 
 def test_gate_outcomes_environment_disables_contract_recording(monkeypatch, tmp_path):
-    monkeypatch.setenv("ORCA_BATCH_OUTCOMES", str(tmp_path / "gate.jsonl"))
-    assert "ORCA_BATCH_OUTCOMES" in os.environ
+    monkeypatch.setenv("ORCH_BATCH_OUTCOMES", str(tmp_path / "gate.jsonl"))
+    assert "ORCH_BATCH_OUTCOMES" in os.environ
 
 
 def _runtime_dir() -> Path:
@@ -130,8 +130,8 @@ def test_subprocess_xdist_controller_records_results(tmp_path):
     sid = "t00-xdist-" + uuid.uuid4().hex
     env = os.environ.copy()
     env["CLAUDE_CODE_SESSION_ID"] = sid
-    env.pop("ORCA_BATCH_OUTCOMES", None)
-    env.pop("ORCA_BATCH_PLANNED", None)
+    env.pop("ORCH_BATCH_OUTCOMES", None)
+    env.pop("ORCH_BATCH_PLANNED", None)
     result = subprocess.run([sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider", "-n", "2",
                             ".claude/scripts/tests/test_contract_tests_guard_20261215.py"], cwd=ROOT, env=env, capture_output=True, text=True)
     assert result.returncode == 0, result.stdout + result.stderr
@@ -146,8 +146,8 @@ def test_subprocess_empty_failed_and_skipped_results_are_recorded(tmp_path):
     sid = "t00-outcomes-" + uuid.uuid4().hex
     env = os.environ.copy()
     env["CLAUDE_CODE_SESSION_ID"] = sid
-    env.pop("ORCA_BATCH_OUTCOMES", None)
-    env.pop("ORCA_BATCH_PLANNED", None)
+    env.pop("ORCH_BATCH_OUTCOMES", None)
+    env.pop("ORCH_BATCH_PLANNED", None)
     test_path = _runtime_dir() / f"test_t00_runtime_{uuid.uuid4().hex}.py"
     test_path.write_text(
         "def test_pass():\n    assert True\n"
@@ -196,8 +196,8 @@ def test_pending_rereads_record_created_by_background_pytest(tmp_path):
         env["CLAUDE_CODE_SESSION_ID"] = sid
         env["T00_STARTED"] = str(started)
         env["T00_RELEASE"] = str(release)
-        env.pop("ORCA_BATCH_OUTCOMES", None)
-        env.pop("ORCA_BATCH_PLANNED", None)
+        env.pop("ORCH_BATCH_OUTCOMES", None)
+        env.pop("ORCH_BATCH_PLANNED", None)
         proc = subprocess.Popen(
             [sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider", str(test_path)],
             cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
@@ -234,8 +234,8 @@ def test_subprocess_does_not_reuse_stale_passing_run(tmp_path):
         ct.record_edit(ROOT, sid, str(test_path))
         env = os.environ.copy()
         env["CLAUDE_CODE_SESSION_ID"] = sid
-        env.pop("ORCA_BATCH_OUTCOMES", None)
-        env.pop("ORCA_BATCH_PLANNED", None)
+        env.pop("ORCH_BATCH_OUTCOMES", None)
+        env.pop("ORCH_BATCH_PLANNED", None)
         result = subprocess.run(
             [sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider", str(test_path)],
             cwd=ROOT, env=env, capture_output=True, text=True)

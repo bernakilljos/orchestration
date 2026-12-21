@@ -312,13 +312,13 @@ def test_probe_env_inside_test(monkeypatch):
         pytest.skip("탐침 전용")
     leaked = [k for k in (*iv.GATE_SCOPE_ENV, *iv.GATE_OPERATOR_ENV) if k in os.environ]
     assert not leaked, leaked
-    assert os.environ.get("ORCA_GATE_TIMING_TESTS") == "[]"          # 보존해야 하는 값은 그대로
+    assert os.environ.get("ORCH_GATE_TIMING_TESTS") == "[]"          # 보존해야 하는 값은 그대로
 
 
 def test_outer_gate_and_operator_env_do_not_reach_tests():
-    """바깥(게이트·운영자 셸)에 게이트 변수가 있어도 시험 안에서는 보이지 않는다 · 필요한 ORCA_GATE_TIMING_TESTS 는 보존."""
+    """바깥(게이트·운영자 셸)에 게이트 변수가 있어도 시험 안에서는 보이지 않는다 · 필요한 ORCH_GATE_TIMING_TESTS 는 보존."""
     import subprocess
-    env = {**os.environ, "R824_ENV_PROBE": "1", "ORCA_GATE_TIMING_TESTS": "[]",
+    env = {**os.environ, "R824_ENV_PROBE": "1", "ORCH_GATE_TIMING_TESTS": "[]",
            **{k: "0" for k in iv.GATE_OPERATOR_ENV}, "ORCH_GATE_HISTORY_DIR": str(KIT / "nonexistent-main-state"),
            "ORCH_GATE_WORKTREE": "x", "REGRESSION_GATE_TIMEOUT_SEC": "7"}
     r = subprocess.run([sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider",

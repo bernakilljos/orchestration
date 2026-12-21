@@ -16,7 +16,7 @@ REPORT_PY = ROOT / ".claude" / "scripts" / "ai-collab-report.py"
 
 def _env(tmp_path):
     env = {**os.environ, "CLAUDE_PROJECT_DIR": str(tmp_path), "PYTHONUTF8": "1"}
-    env.pop("ORCA_TEST_MODE", None)
+    env.pop("ORCH_TEST_MODE", None)
     return env
 
 

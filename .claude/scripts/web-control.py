@@ -239,6 +239,81 @@ def _item_done(key: str, seen: dict, done: dict):
     return done.get(leg)
 
 
+_JUDGE_RX = __import__("re").compile(r'"key"\s*:\s*"(?P<k>[0-9a-f]{16})"[^\n]*?"verdict"\s*:\s*"(?P<v>[a-z_]+)"'
+                                       r'|"verdict"\s*:\s*"(?P<v2>[a-z_]+)"[^\n]*?"key"\s*:\s*"(?P<k2>[0-9a-f]{16})"')
+
+
+def key_chain(key: str, root: Path = None) -> dict:
+    """R375 3fec6744 (12-22): key 하나의 «지시 → ACK → 실행 → 검증 → 보고 → 독립 판정 → 완료» 연결 — 기존 원장·로그만 읽음
+    (새 저장소·상주 엔진 X). 근거가 없는 단계 = 미측정(UNKNOWN · 0/정상으로 꾸미지 않음) · 화면 문구는 _short 로 가림·자름.
+    출처: .ai-collab/state.json(review_items_seen·criteria·done·acked) · .claude/state/dispatch-log.jsonl · reports·reviews/<rid>.md."""
+    import re as _re
+    root = Path(root or ROOT)
+    if not _re.fullmatch(r"[0-9a-f]{16}", key or ""):
+        return {"key": key, "error": "key 형식 아님 (16자리 소문자 16진수)"}
+    st = _read_json(root / ".ai-collab" / "state.json", None)
+    if not isinstance(st, dict):
+        return {"key": key, "error": "협업 원장 읽기 실패 — 판정 UNKNOWN"}
+    seen = (st.get("review_items_seen") or {}).get(key)
+    if not isinstance(seen, dict):
+        return {"key": key, "error": "원장에 없는 key"}
+    rid = str(seen.get("rid") or "")
+    stages = [{"stage": "지시", "state": DONE, "at": seen.get("first_at"), "detail": _short(f"{rid} {seen.get('prio') or ''} {seen.get('text') or ''}")}]
+    ack = ((st.get("acked") or {}).get(f".ai-collab/reviews/{rid}.md") or {})
+    stages.append({"stage": "ACK", "state": DONE if ack.get("at") else UNK, "at": ack.get("at"),
+                   "detail": f"검토 문서 blob {str(ack.get('blob') or '')[:12]} 수신" if ack.get("at") else "수신 기록 없음"})
+    ev = []
+    try:
+        with open(root / ".claude" / "state" / "dispatch-log.jsonl", encoding="utf-8", errors="replace") as f:
+            for ln in f:
+                if key in ln:
+                    try:
+                        o = json.loads(ln)
+                    except ValueError:
+                        continue
+                    if str(o.get("cid") or "").endswith("@" + key):
+                        ev.append(o)
+    except OSError:
+        ev = None
+    if ev is None:
+        stages.append({"stage": "실행", "state": UNK, "detail": "배정 기록 읽기 실패"})
+    elif not ev:
+        stages.append({"stage": "실행", "state": WAIT, "detail": "배정 기록 없음"})
+    else:
+        last = ev[-1]
+        e = last.get("event")
+        stages.append({"stage": "실행", "state": RUN if e == "start" else DONE if e == "end" and last.get("result") == "done"
+                       else WAIT, "at": last.get("at"), "detail": _short(f"{e} {last.get('result') or ''} {last.get('reason') or last.get('evidence') or ''}"),
+                       "events": len(ev)})
+    crit = (st.get("review_items_criteria") or {}).get(key) or {}
+    if isinstance(crit, dict) and crit:
+        n_ok = sum(1 for v in crit.values() if isinstance(v, dict) and v.get("state") in ("verified", "met", "done"))
+        stages.append({"stage": "검증", "state": DONE if n_ok == len(crit) else RUN, "detail": f"기준 {n_ok}/{len(crit)} 충족",
+                       "criteria": {k: (v or {}).get("state") for k, v in crit.items() if isinstance(v, dict)}})
+    else:
+        stages.append({"stage": "검증", "state": UNK, "detail": "기준 기록 없음"})
+
+    def _rows(path: Path):
+        try:
+            return [ln for ln in path.read_text(encoding="utf-8", errors="replace").splitlines() if key in ln]
+        except OSError:
+            return None
+    rep = _rows(root / ".ai-collab" / "reports" / f"{rid}.md")
+    stages.append({"stage": "보고", "state": UNK if rep is None else DONE if rep else WAIT,
+                   "detail": "보고서 읽기 실패" if rep is None else _short(rep[-1]) if rep else "보고서에 이 key 없음", "lines": len(rep or [])})
+    rev = _rows(root / ".ai-collab" / "reviews" / f"{rid}.md")
+    verdict = None
+    for ln in rev or []:
+        for m in _JUDGE_RX.finditer(ln):
+            if (m.group("k") or m.group("k2")) == key:
+                verdict = m.group("v") or m.group("v2")
+    stages.append({"stage": "독립 판정", "state": UNK if rev is None else DONE if verdict in ("approve", "approved", "verified") else
+                   RUN if verdict else WAIT, "detail": "검토 문서 읽기 실패" if rev is None else (f"최근 판정 {verdict}" if verdict else "판정 블록 없음")})
+    done = _item_done(key, st.get("review_items_seen") or {}, st.get("review_items_done") or {})
+    stages.append({"stage": "완료", "state": DONE if done else WAIT, "detail": "원장 완료 기록" if done else "원장 완료 기록 없음 (Claude 직접 done 금지 · 판정 경로만)"})
+    return {"key": key, "rid": rid, "stages": stages}
+
+
 def _review_stage(req: dict, collab: list[dict]) -> tuple[str, str]:
     """독립 검토 단계 — 원장의 연결 필드 → 요청 문구에 적힌 협업 번호·항목 key 순으로 협업 원장과 대조 (3fec6744 12-17).
     협업 원장이 아예 없는 저장소만 «해당 없음» · 원장은 있는데 연결 기록이 없으면 필수 여부를 모르므로 미측정 (완료를 막음)."""
@@ -778,6 +853,10 @@ class _H(BaseHTTPRequestHandler):
             self.server.last_hit = time.time()
             body = PAGE.replace("__TOKEN__", html.escape(self.server.token)).encode("utf-8")
             ctype = "text/html; charset=utf-8"
+        elif u.path == "/api/key":           # R375 3fec6744: key 단계 연결 (같은 토큰·loopback 보호)
+            self.server.last_hit = time.time()
+            body = json.dumps(key_chain((parse_qs(u.query).get("k") or [""])[0]), ensure_ascii=False).encode("utf-8")
+            ctype = "application/json; charset=utf-8"
         elif u.path == "/api/state":
             self.server.last_hit = self.server.last_tab = time.time()
             body = json.dumps(snapshot(self.server.rid), ensure_ascii=False).encode("utf-8")

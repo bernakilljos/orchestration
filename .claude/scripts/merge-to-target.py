@@ -93,6 +93,9 @@ def _hist_rev() -> str:
     return _SNAP_CUR.head if _SNAP_CUR is not None and _SNAP_CUR.head else "HEAD"
 
 
+_TW_LOG: dict = {}   # R375 e1acb710: 이번 실행의 3-way 기준판·충돌 기록 (rel → {base_rev·base_sha256·conflicts·result}) · 전파 원장 줄에 남김
+
+
 def three_way(rel: str, db: bytes) -> bytes | None:
     """대상 수정본에 kit 의 새 수정을 3-way 로 얹는다 (2026-10-26).
 
@@ -113,7 +116,7 @@ def three_way(rel: str, db: bytes) -> bytes | None:
     except Exception:
         return None
     tl = tgt.decode("utf-8", "replace").splitlines()
-    best, best_n, seen = None, None, set()
+    best, best_n, seen, best_rev = None, None, set(), ""
     for r in revs[:200]:
         blob = subprocess.run(["git", "-C", str(KIT), "show", f"{r}:{rel}"],
                               capture_output=True, timeout=30).stdout.replace(b"\r\n", b"\n")
@@ -123,8 +126,12 @@ def three_way(rel: str, db: bytes) -> bytes | None:
         n = sum(1 for d in difflib.unified_diff(blob.decode("utf-8", "replace").splitlines(), tl, n=0, lineterm="")
                 if d[:1] in "+-" and d[:3] not in ("+++", "---"))
         if best_n is None or n < best_n:
-            best, best_n = blob, n
-    if best is None or best == kit_now:
+            best, best_n, best_rev = blob, n, r
+    if best is None:
+        _TW_LOG[rel] = {"result": "no-base", "base_rev": "", "conflicts": None}
+        return None
+    if best == kit_now:
+        _TW_LOG[rel] = {"result": "base-is-kit", "base_rev": best_rev, "base_sha256": hashlib.sha256(best).hexdigest(), "conflicts": None}
         return None
     with tempfile.TemporaryDirectory() as td:
         f = {k: Path(td) / k for k in ("tgt", "base", "kit")}
@@ -133,6 +140,10 @@ def three_way(rel: str, db: bytes) -> bytes | None:
         f["kit"].write_bytes(kit_now)
         r = subprocess.run(["git", "merge-file", "-p", str(f["tgt"]), str(f["base"]), str(f["kit"])],
                            capture_output=True, timeout=60)
+    # git merge-file 종료 코드 = 충돌 구간 수(양수) · 음수 = 오류 (공식 git-merge-file 문서)
+    _TW_LOG[rel] = {"result": "merged" if r.returncode == 0 and r.stdout else "conflict" if r.returncode > 0 else "error",
+                    "base_rev": best_rev, "base_sha256": hashlib.sha256(best).hexdigest(),
+                    "conflicts": r.returncode if r.returncode > 0 else 0 if r.returncode == 0 else None}
     if r.returncode != 0 or not r.stdout:
         return None
     return r.stdout.replace(b"\n", b"\r\n") if b"\r\n" in db else r.stdout
@@ -2409,6 +2420,7 @@ _HELD_KINDS = ("changed-held", "pinned", "pin-error", "unsafe-held", "kit-uncomm
 
 
 def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
+    _TW_LOG.clear()                                   # R375 e1acb710: 대상마다 새로 (다른 대상 기록 섞임 X)
     ts = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     backup = target / ".claude" / "backups" / f"kit-merge-{ts}"
     # 2026-11-26 R375 리뷰 P0: 강제 교체 원본은 정리(_prune_backups, kit-merge-* 최신 1개만) 대상이 아닌 별도 폴더에 영구 보존
@@ -2573,7 +2585,9 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
                 print("[오류] provenance 기록 실패 — 이번 실행 증거 없음 · 남아 있는 이전 기록을 현재 결과로 해석 금지 · 전파 미완료",
                       file=sys.stderr)
                 rc = 2
-            _propagation_ledger(target, rec, held, pend, pnotes, rc, len(stats.get("target-custom") or []))
+            _crows = _custom_rows(target, stats.get("target-custom"), snap)
+            _propagation_ledger(target, rec, held, pend, pnotes, rc, _crows)
+            _reabsorb_candidates(target, rec, _crows)
         return rc
 
     for tree in TREES:
@@ -3400,7 +3414,74 @@ def _propagation_ledger_path(target: Path):
     return KIT / ".claude" / "state" / "propagation-ledger.jsonl"
 
 
-def _propagation_ledger(target: Path, rec: dict, held: dict, pend, pnotes, rc: int, custom: int = 0) -> bool:
+def _reabsorb_path(target: Path):
+    """R375 e1acb710 (12-21): 역흡수 후보 원장 — ORCH_REABSORB_LEDGER 로 바꿀 수 있음(시험) · 임시 폴더 대상은 기본 기록 안 함."""
+    ov = os.environ.get("ORCH_REABSORB_LEDGER")
+    if ov:
+        return Path(ov)
+    if _is_temp_target(target):
+        return None
+    return KIT / ".claude" / "state" / "reabsorb-candidates.jsonl"
+
+
+def _custom_rows(target: Path, rels, snap) -> list:
+    """대상 수정본(target-custom)의 대상·kit 해시 — 공통 파일(kit 정본 판이 있고 CLAUDE.md·은퇴 훅 아님)만 common=True."""
+    rows = []
+    for rel in rels or []:
+        try:
+            tb = (target / rel).read_bytes()
+        except OSError:
+            tb = None
+        try:
+            kb = snap.get(rel)
+        except OSError:
+            kb = None
+        rows.append({"rel": rel,
+                     "target_sha256": hashlib.sha256(tb).hexdigest() if tb is not None else "",
+                     "kit_sha256": hashlib.sha256(kb).hexdigest() if kb is not None else "",
+                     "kit_blob": snap.blob(rel) if kb is not None else "",
+                     "common": kb is not None and rel != "CLAUDE.md" and Path(rel).name not in _retired_names()})
+    return rows
+
+
+def _reabsorb_candidates(target: Path, rec: dict, rows: list) -> int:
+    """R375 e1acb710: 대상에서 고친 «공통» 파일을 역흡수 후보로 kit 원장에 남긴다 (읽기 전용 수집 · 자동 역반영 X).
+    정본 반영은 기존 협업 경로(재현·patch·시험 → 정본 검증·게이트 → 재전파)로만. 같은 대상·파일·대상 해시·kit 해시는 다시 적지 않음.
+    반환 = 새로 적은 줄 수 (기록 실패·대상 없음 = 0 · 전파 결과는 바꾸지 않음)."""
+    lp = _reabsorb_path(target)
+    if lp is None:
+        return 0
+    seen = set()
+    try:
+        for ln in lp.read_text(encoding="utf-8").splitlines():
+            try:
+                o = json.loads(ln)
+                seen.add((o.get("target"), o.get("rel"), o.get("target_sha256"), o.get("kit_sha256")))
+            except ValueError:
+                continue
+    except OSError:
+        pass
+    n = 0
+    for r in rows:
+        if not r.get("common") or not r.get("target_sha256"):
+            continue
+        key = (str(target), r["rel"], r["target_sha256"], r["kit_sha256"])
+        if key in seen:
+            continue
+        line = {"event": "reabsorb-candidate", "run_id": rec.get("run_id"), "at": rec.get("at"), "target": str(target),
+                "rel": r["rel"], "target_sha256": r["target_sha256"], "kit_sha256": r["kit_sha256"], "kit_blob": r["kit_blob"],
+                "release_sha": rec.get("head"), "state": "candidate",
+                "next": "재현·patch·시험을 협업 보고로 전달 → 정본 검증·게이트 통과 뒤에만 정본 반영·재전파"}
+        if _recovery_append(lp, line):
+            seen.add(key)
+            n += 1
+        else:
+            print(f"    ⚠ 역흡수 후보 기록 실패: {lp} (전파 결과는 그대로)", file=sys.stderr)
+            break
+    return n
+
+
+def _propagation_ledger(target: Path, rec: dict, held: dict, pend, pnotes, rc: int, custom=0) -> bool:
     """R375 86cf991b·b6b4e284 (12-20): 종전 대상별 기록은 kit-merge-provenance.json 하나를 실행마다 덮어써 사건 타임라인·대상별
     정본/설치 SHA 이력·예상 대비 실제 수가 남지 않았다 → 적용 실행마다 kit 원장에 한 줄 append(복구 원장과 같은 안전 쓰기 · 잠금).
     단계 상태 분리: released·installed 는 이 실행이 관측(DONE·PARTIAL·HELD·FAILED) · loaded·executed·verified 는 대상 세션에서만
@@ -3408,6 +3489,8 @@ def _propagation_ledger(target: Path, rec: dict, held: dict, pend, pnotes, rc: i
     lp = _propagation_ledger_path(target)
     if lp is None:
         return False
+    rows = custom if isinstance(custom, list) else []
+    custom = len(rows) if isinstance(custom, list) else custom
     files = rec.get("files") or {}
     n_held = sum(len(v) if hasattr(v, "__len__") else 1 for k, v in (held or {}).items() if k != "kit-uncommitted")
     st = rec.get("status")
@@ -3425,6 +3508,10 @@ def _propagation_ledger(target: Path, rec: dict, held: dict, pend, pnotes, rc: i
                                     {"state": "UNKNOWN", "reason": "정본 SHA 없음 (비Git 배포·확정 실패)"}),
                        "installed": {"state": installed, "sha": rec.get("head") if installed == "DONE" else ""},
                        "loaded": obs, "executed": obs, "verified": obs}}
+    if _TW_LOG:                                          # e1acb710: 3-way 기준판(base) SHA·충돌 구간 수 (추정 조상 = 줄 차이 최소 kit 판)
+        line["three_way"] = {k: dict(v) for k, v in sorted(_TW_LOG.items())}
+    if rows:                                             # e1acb710: 보존한 대상 수정본의 대상·kit 해시 (충돌·예외 근거)
+        line["target_custom_files"] = [{k: r[k] for k in ("rel", "target_sha256", "kit_sha256", "common")} for r in rows]
     ok = _recovery_append(lp, line)
     if not ok:
         print(f"    ⚠ 전파 원장 기록 실패: {lp} (전파 결과는 그대로)", file=sys.stderr)

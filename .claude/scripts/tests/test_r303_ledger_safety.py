@@ -22,7 +22,7 @@ def _sha(p: Path) -> str:
 
 def _env(tmp_path, **extra):
     env = {**os.environ, "CLAUDE_PROJECT_DIR": str(tmp_path), "PYTHONUTF8": "1"}
-    env.pop("ORCA_TEST_MODE", None)
+    env.pop("ORCH_TEST_MODE", None)
     env.update(extra)
     return env
 
@@ -62,10 +62,10 @@ import pytest  # noqa: E402
 
 @pytest.mark.skipif(_root_in_temp(), reason="격리 사본(TEMP 안) 실행 — 사본 원장 자체가 시험 영역이라 '운영 원장 차단' 전제가 성립하지 않음")
 def test_operational_ledger_write_blocked_in_test_process():
-    """② 시험 프로세스(ORCA_TEST_MODE)가 CLAUDE_PROJECT_DIR 없이 돌면 운영 원장에 못 쓴다."""
+    """② 시험 프로세스(ORCH_TEST_MODE)가 CLAUDE_PROJECT_DIR 없이 돌면 운영 원장에 못 쓴다."""
     before = _sha(REAL)
     env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
-    env.update({"ORCA_TEST_MODE": "1", "PYTHONUTF8": "1"})
+    env.update({"ORCH_TEST_MODE": "1", "PYTHONUTF8": "1"})
     r = subprocess.run([sys.executable, "-X", "utf8", str(LEDGER_PY), "add", "R303 시험 — 운영 원장에 들어가면 안 됨"],
                        env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
     assert r.returncode == 3, r.stderr
@@ -317,7 +317,7 @@ def test_6874944c_state_write_outside_temp_fails_closed(tmp_path, monkeypatch):
     import pytest
     import tempfile
     m = _rl_ledger_only(tmp_path / "sandbox", monkeypatch, "rl_6874_b")
-    monkeypatch.setenv("ORCA_TEST_MODE", "1")
+    monkeypatch.setenv("ORCH_TEST_MODE", "1")
     monkeypatch.setattr(tempfile, "gettempdir", lambda: str(tmp_path / "sandbox"))
     outside = tmp_path / "outside" / "dispatch-log.jsonl"             # sandbox(=TEMP 기준) 밖
     outside.parent.mkdir(parents=True)

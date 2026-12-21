@@ -28,3 +28,26 @@ def test_unrelated_not_stop():
               "그만 하자는 말이 아니라 계속해", "토큰 아껴서 계속 진행해"):
         assert rl.detect_report_mode(t) != "stop", t
     assert rl.detect_report_mode("전부 끝내고 마지막에 한 번 보고") == "final_once"
+
+
+def test_complaint_or_question_about_stopping_is_not_stop_20261221():
+    """12-21 실측: «왜 멈춰 할게 많을텐데..» 가 stop 으로 판정돼 세션 열린 요청 27건에 퍼짐 → Stop 게이트가 독립 후보를 안 봄."""
+    for t in ("왜 멈춰 할게 많을텐데..", "왜 멈춰?", "자꾸 멈춰", "또 중단해?", "멈춰?", "왜자꾸 개발을 멈추는거야 짱나게"):
+        assert rl.detect_report_mode(t) != "stop", t
+    for t in ("멈춰", "그만해", "작업 중단해", "stop"):
+        assert rl.detect_report_mode(t) == "stop", t
+
+
+def test_explicit_continue_clears_only_stop_20261221():
+    for t in ("멈추지 말라고", "계속 돌아야해 375끝날대까지 개발은", "동적으로 계속 확인하고 개발해",
+              "종결못해도 다른것도 개발은해야해", "게이트 돌면서 왜 개발안해?"):
+        assert rl.detect_report_mode(t) == "continue", t
+    assert rl.detect_report_mode("개발 계속하지 말고 멈춰") == "stop"     # 부정된 «계속» 은 이어가라는 말 아님
+    data = {"requests": [{"id": "R1", "session_id": "s", "status": "pending", "report_mode": "stop"},
+                         {"id": "R2", "session_id": "s", "status": "pending", "report_mode": "each"},
+                         {"id": "R3", "session_id": "o", "status": "pending", "report_mode": "stop"}]}
+    new = {"id": "R4", "session_id": "s"}
+    assert rl.apply_report_mode(data, new, "continue") == ["R1"]
+    r1, r2, r3 = data["requests"]
+    assert "report_mode" not in r1 and r1["report_mode_by"] == "R4"
+    assert r2["report_mode"] == "each" and r3["report_mode"] == "stop" and "report_mode" not in new

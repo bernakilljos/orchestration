@@ -82,7 +82,12 @@ def evidence(goal_id: int) -> Dict[str, Any]:
             "executions": [dict(zip(("exec_id", "task_id", "exit_code", "verified", "duration_ms", "cwd"), r)) for r in ex],
             "self_heal": [{"event_id": h[0], "status": h[1], "repair_goal_id": h[2],
                            "result": json.loads(h[3]) if h[3] else None} for h in heal],
-            "judge": judge or "UNKNOWN"}
+            "judge": judge or "UNKNOWN", "dag": _dag_status(goal_id)}
+
+
+def _dag_status(goal_id: int) -> Dict[str, Any]:
+    import agent_registry
+    return agent_registry.dag_status(int(goal_id))
 
 
 def approvals() -> Dict[str, Any]:
@@ -113,6 +118,12 @@ def decide(kind: str, item_id, decision: str, by: str, reason: str = "") -> Dict
     if kind == "task":
         g = _gate()
         return g.approve(str(item_id), by=by) if decision == "approve" else g.reject(str(item_id), by=by, reason=reason)
+    if kind == "dag_review":   # R375 873b4541: DAG 검토 대기 노드 (item_id = "<goal_id>:<node>") · 기록만 · 실행은 resume
+        import agent_registry
+        gid, _, node = str(item_id).partition(":")
+        if not gid.isdigit() or not node:
+            return {"ok": False, "error": "item_id = <goal_id>:<node>"}
+        return agent_registry.decide_review(int(gid), node, decision, by, reason)
     if kind == "proposal":
         import planner
         return planner.approve(int(item_id), approved_by=by) if decision == "approve" else planner.reject(int(item_id), reason)
@@ -125,7 +136,7 @@ def decide(kind: str, item_id, decision: str, by: str, reason: str = "") -> Dict
                           "WHERE candidate_id=? AND status IN ('proposed','investigated_proposal_pending')",
                           (by, int(item_id))).rowcount
         return {"ok": n == 1, "candidate_id": int(item_id), "status": "rejected" if n else "unchanged"}
-    return {"ok": False, "error": f"kind {kind!r} 는 API 로 결정할 수 없음 (허용: task·proposal·candidate)"}
+    return {"ok": False, "error": f"kind {kind!r} 는 API 로 결정할 수 없음 (허용: task·proposal·candidate·dag_review)"}
 
 
 def agents() -> Dict[str, Any]:

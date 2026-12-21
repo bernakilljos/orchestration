@@ -838,6 +838,7 @@ def _impact_selection(cwd: Path, changed: List[str], indexed: bool) -> Dict[str,
     # 호출 관계 2단계: 바뀐 파일 → 그것을 부르는 파일 → 그것을 부르는 파일
     names = set().union(*(_name_variants(p) for p in code))
     frontier, seen = list(code), set(code)
+    callers1: Dict[str, List[str]] = {}    # R375 aaa60d14: 바뀐 파일별 1단계 호출자 (아래 «시험·호출자 참조 0» 판정)
     for hop in (1, 2):
         nxt = []
         for src in frontier:
@@ -850,6 +851,8 @@ def _impact_selection(cwd: Path, changed: List[str], indexed: bool) -> Dict[str,
             #   dev 회차가 61분에 끊겼다. 공통 모듈을 거치면 전체 회귀(405초)가 더 빠르고 정확하다.
             if len(users) >= _FANOUT_FULL and not full:
                 full = "공통 모듈 %s 를 %d개 파일이 참조%s" % (src, len(users), "" if hop == 1 else " (2단계 호출자)")
+            if hop == 1:
+                callers1[src] = list(users)
             nxt += users
             seen.update(users)
         if full:      # 이미 전체 회귀 — 더 넓히는 계산은 버려진다 (리뷰 재공격 SHOULD 성능)
@@ -896,6 +899,15 @@ def _impact_selection(cwd: Path, changed: List[str], indexed: bool) -> Dict[str,
     #   대상 이름이 자기 본문에 없어 위 참조 판정으로 못 잡힌다 → 선택된 시험 모듈을 import 하는 시험도 함께 (1단계)
     _helper_importers(cwd, tests, [t for t in tests if t in why and t.endswith(".py")], why,
                       "선택된 시험 모듈(%s)을 import (대상 참조 상속)")
+    # R375 aaa60d14 잔여 «정상 반환 오선택» (12-22): 다른 바뀐 파일의 시험 덕에 선택이 비지 않으면, 어떤 시험도 이름을 언급하지 않고
+    #   호출자도 없는 바뀐 파일은 조용히 미검증으로 통과했다 → 보수적으로 전체 회귀 (실측: 최근 코드 커밋 32건 중 1건 해당 · 과다 아님)
+    #   증거·문서(.ai-collab/·docs/)와 설정 파일(참조를 따라가는 대상 · 아무도 안 읽으면 위 규칙)은 제외
+    if not full and any(t.endswith(".py") for t in why):   # 선택 0 = 아래 «영향 시험을 찾지 못함» 기존 계약 우선
+        orphan = [p for p in code if Path(p).suffix in _SRC_EXT and not p.replace("\\", "/").startswith((".ai-collab/", "docs/"))
+                  and _name_variants(p) and not callers1.get(p)
+                  and not any(idx.mentions(t, _name_variants(p)) for t in tests if t.endswith(".py"))]
+        if orphan:
+            full = "시험·호출자 참조가 없는 변경 — 선택된 시험이 이 파일을 검증하지 않음 (%s)" % ", ".join(orphan[:3])
     n_sel = sum(1 for t in why if t.endswith(".py"))
     if n_sel > _TESTS_FULL and not full:
         full = "영향 시험 %d개 — 파일 단위 실행보다 전체 회귀가 빠름" % n_sel
@@ -1396,11 +1408,11 @@ from datetime import datetime, timezone
 
 import pytest
 
-_OUT = os.environ.get("ORCA_BATCH_OUTCOMES")
+_OUT = os.environ.get("ORCH_BATCH_OUTCOMES")
 # b263f19b «P 실제 nodeid 집합»: 회귀 게이트가 주면 실행 전 확정 수집 집합(선택 필터 뒤)을 기록 — 직렬 = session.items ·
 #   xdist = 컨트롤러가 받는 일꾼 수집 목록 · 별도 --collect-only 실행 없음 (비용 0)
-_PLAN = os.environ.get("ORCA_BATCH_PLANNED")
-_STATUS = os.environ.get("ORCA_BATCH_STATUS")
+_PLAN = os.environ.get("ORCH_BATCH_PLANNED")
+_STATUS = os.environ.get("ORCH_BATCH_STATUS")
 _W = {"worker": False}
 _TIMING = {"started": None, "started_at": None, "collection_finished": None,
            "collection_finished_at": None, "test_execution_sec": 0.0}
@@ -1559,9 +1571,9 @@ def _pytest_batch(cwd: Path, args: List[str], timeout: float):
     with tempfile.TemporaryDirectory(prefix="orca-batch-") as td:
         (Path(td) / "orca_batch_outcomes.py").write_text(_BATCH_PLUGIN, encoding="utf-8")
         outp = Path(td) / "outcomes.jsonl"
-        env = {**os.environ, "PYTHONUTF8": "1", "ORCA_BATCH_OUTCOMES": str(outp),
-               "ORCA_BATCH_PLANNED": str(Path(td) / "planned.json"),   # 바깥 실행의 계획 파일에 이 묶음 nodeid 가 섞이지 않게
-               "ORCA_BATCH_STATUS": str(Path(td) / "session.json"),
+        env = {**os.environ, "PYTHONUTF8": "1", "ORCH_BATCH_OUTCOMES": str(outp),
+               "ORCH_BATCH_PLANNED": str(Path(td) / "planned.json"),   # 바깥 실행의 계획 파일에 이 묶음 nodeid 가 섞이지 않게
+               "ORCH_BATCH_STATUS": str(Path(td) / "session.json"),
                "PYTHONPATH": td + os.pathsep + os.environ.get("PYTHONPATH", "")}
         env.pop("CLAUDE_PROJECT_DIR", None)
         _strip_gate_scope(env)
@@ -1927,7 +1939,7 @@ def _jsonc_to_json(text: str) -> str:
 
 # PowerShell 공식 구문 분석기 (실행하지 않음) — 오류가 있으면 줄:열 메시지를 찍고 exit 1
 _PS_PARSE = ("[Console]::OutputEncoding=[Text.Encoding]::UTF8; $e=$null; $t=$null; "
-             "[void][System.Management.Automation.Language.Parser]::ParseFile($env:ORCA_PSF,[ref]$t,[ref]$e); "
+             "[void][System.Management.Automation.Language.Parser]::ParseFile($env:ORCH_PSF,[ref]$t,[ref]$e); "
              "if($e -and $e.Count){ foreach($x in $e){ '{0}:{1} {2}' -f $x.Extent.StartLineNumber,"
              "$x.Extent.StartColumnNumber,$x.Message }; exit 1 }; exit 0")
 
@@ -2192,7 +2204,7 @@ def staged_syntax_check(cwd: Path, files: List[str]) -> Dict[str, Any]:
                     continue
                 r = subprocess.run([ps, "-NoProfile", "-NonInteractive", "-Command", _PS_PARSE], capture_output=True,
                                    text=True, encoding="utf-8", errors="replace", timeout=60,
-                                   env={**os.environ, "ORCA_PSF": str(p.resolve())})
+                                   env={**os.environ, "ORCH_PSF": str(p.resolve())})
                 if r.returncode == 0:
                     checked.append(rel)
                 elif r.returncode == 1 and r.stdout.strip():
@@ -3424,7 +3436,7 @@ TIMING_LEARN_LAST: Dict[str, Any] = {}
 
 GATE_SCOPE_ENV = ("ORCH_GATE_HISTORY_DIR", "ORCH_GATE_WORKTREE", "REGRESSION_GATE_TIMEOUT_SEC")   # 게이트 프로세스가 넣는 값 — 시험 자식 X
 # 운영자가 게이트에 주는 조정값 — 게이트 프로세스는 읽지만 시험 결과가 이것에 좌우되면 안 됨 (시험은 monkeypatch 로 직접 설정)
-# 보존(시험에 필요): ORCA_GATE_TIMING_TESTS(conftest 직렬 분류) · ORCA_BATCH_OUTCOMES(결과 플러그인) · ORCHESTRATION_ROOT·TEMP·TMP(스냅샷 격리)
+# 보존(시험에 필요): ORCH_GATE_TIMING_TESTS(conftest 직렬 분류) · ORCH_BATCH_OUTCOMES(결과 플러그인) · ORCHESTRATION_ROOT·TEMP·TMP(스냅샷 격리)
 _GATE_MEM_MIGRATED = ("GATE_PHYS_FREE_GB", "GATE_MEM_FREE_GB", "GATE_MEM_MIN_GB", "GATE_MEM_MARGIN_X", "GATE_MEM_MARGIN_GB",
                       "GATE_CHUNKS", "GATE_CHUNK_PHYS_MIN_GB", "GATE_MEM_WAIT_SEC", "GATE_MEM_ABSOLUTE", "GATE_WORKERS")   # R375 3490ba71: 정본 ORCH_ + 이행 중 레거시 이름 둘 다 시험 자식에서 제거
 GATE_OPERATOR_ENV = (*(_names.env_name(s) for s in _GATE_MEM_MIGRATED), *(_names.legacy_env_name(s) for s in _GATE_MEM_MIGRATED),
@@ -3582,7 +3594,7 @@ def _pytest_failures(cwd: Path, tests: List[str], timeout: int, nopyc: bool = Fa
         return r0
     deadline = deadline if deadline is not None else _t.monotonic() + timeout
     learned = [t for t in timing if "::" in t]
-    extra = {"ORCA_GATE_TIMING_TESTS": json.dumps(learned, ensure_ascii=False)}
+    extra = {"ORCH_GATE_TIMING_TESTS": json.dumps(learned, ensure_ascii=False)}
     f1, s1, rc1 = _pytest_run(cwd, tests, timeout, nopyc, mark=f"not {TIMING_MARK}", extra_env=extra, deadline=deadline)
     runs_planned = [_LAST_GATE_WORKERS.get("last_planned")]
     runs_nodes = [_LAST_GATE_WORKERS.get("last_nodes")]
@@ -4054,8 +4066,8 @@ def _pytest_run(cwd: Path, tests: List[str], timeout: Optional[int], nopyc: bool
     # b263f19b: P/E nodeid 집합 = 기존 분할 실행 결과 플러그인(_BATCH_PLUGIN) 재사용 (P 기록 확장) · 임시 폴더는 실행 뒤 삭제
     _td = _tf.mkdtemp(prefix="orca-gate-nodes-")
     (Path(_td) / "orca_batch_outcomes.py").write_text(_BATCH_PLUGIN, encoding="utf-8")
-    env.update({"ORCA_BATCH_OUTCOMES": str(Path(_td) / "outcomes.jsonl"), "ORCA_BATCH_PLANNED": str(Path(_td) / "planned.json"),
-                "ORCA_BATCH_STATUS": str(Path(_td) / "session.json"),
+    env.update({"ORCH_BATCH_OUTCOMES": str(Path(_td) / "outcomes.jsonl"), "ORCH_BATCH_PLANNED": str(Path(_td) / "planned.json"),
+                "ORCH_BATCH_STATUS": str(Path(_td) / "session.json"),
                 "PYTHONPATH": _td + os.pathsep + env.get("PYTHONPATH", "")})
     order_args: List[str] = []
     file_order = "count"                              # 종전: xdist 기본 (파일당 시험 수 많은 순)

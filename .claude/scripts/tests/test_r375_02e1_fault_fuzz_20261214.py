@@ -45,7 +45,7 @@ def _run_ledger(proj: Path, *args):
     env = dict(
         os.environ,
         CLAUDE_PROJECT_DIR=str(proj),
-        ORCA_TEST_MODE="1",
+        ORCH_TEST_MODE="1",
         CLAUDE_CODE_SESSION_ID="s-test",
     )
     return subprocess.run(

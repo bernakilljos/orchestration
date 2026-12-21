@@ -129,3 +129,30 @@ def test_review_wait_shares_head_checks_across_candidates(rl, monkeypatch):
     rl._review_commit_ts("R9", keys[0])
     rl._review_commit_ts("R9", keys[0])
     assert calls == ["rev-parse", "rev-parse"]
+
+
+def test_range_diff_read_once_for_many_candidates_same_answer_20261222(rl, tmp_path, monkeypatch):
+    """12-22 Stop TIMEOUT 실측: 검토 파일이 바뀐 범위에서 후보마다 -G 로 같은 diff 를 다시 뽑음(18개) → 범위 diff 1회 + 후보별 대조.
+    답은 -G 전체 검색과 같아야 한다 (판정 줄이 바뀐 후보만 새 시각 · 언급만/다른 후보는 이전 시각 유지)."""
+    repo, g, f = _repo(tmp_path)
+    keys = [f"{i:08x}ffff0000" for i in range(1, 9)]
+    f.write_text(f.read_text(encoding="utf-8") + "".join(f"- {k[:8]} partial: 1차\n" for k in keys), encoding="utf-8")
+    g("commit", "-qam", "v1")
+    rl.ROOT = repo
+    first = {k: rl._review_commit_ts("R9", k) for k in keys}          # 캐시 채움 (HEAD v1)
+    import time as _t
+    _t.sleep(1.1)                                                     # 커밋 시각 초 단위 구분
+    f.write_text(f.read_text(encoding="utf-8") + f"- {keys[2][:8]} approved: 2차\n- 메모 {keys[5][:8]} 언급만\n", encoding="utf-8")
+    g("commit", "-qam", "v2")
+    calls = _count_pickaxe(rl, monkeypatch)
+    rl._REVIEW_TS_MEMO = {}
+    try:
+        got = {k: rl._review_commit_ts("R9", k) for k in keys}
+    finally:
+        rl._REVIEW_TS_MEMO = None
+    assert calls == []                                               # 후보별 -G 없음 (범위 diff 1회)
+    assert got[keys[2]] > first[keys[2]]                             # 판정 줄이 바뀐 후보만 새 시각
+    assert all(got[k] == first[k] for k in keys if k != keys[2])     # 언급만(keys[5])·다른 후보 = 이전 시각
+    (repo / ".claude" / "state" / "review-ts-cache.json").unlink()
+    full = {k: rl._review_commit_ts("R9", k) for k in keys}          # 캐시 없이 -G 전체 검색과 같은 답
+    assert full == got

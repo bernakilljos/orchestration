@@ -114,9 +114,28 @@ def _attach_authorizer(action, arg1, arg2, dbname, source):
   # 12-21 c98b6cb2 반례: 메모리·임시 연결 뒤 ATTACH '<운영 DB>' 로 쓰기 우회 → ATTACH 대상도 같은 판정
   #   파일명이 리터럴이 아니면(바인딩 매개변수 등 · SQLite 가 None 전달) 확인 불가 → 시험 컨텍스트에서 거부 (fail closed)
   if action == sqlite3.SQLITE_ATTACH:
+    if arg1 is None and _attach_from_coverage():
+      return sqlite3.SQLITE_OK
     if arg1 is None or _is_operational_target(arg1):
       return sqlite3.SQLITE_DENY
   return sqlite3.SQLITE_OK
+
+
+def _attach_from_coverage() -> bool:
+  """12-22 CI 실측(Linux 참고 단계 rc 3 · SQLITE_AUTH): pytest-cov 병합이 `ATTACH DATABASE ? AS other_db` 로 자기 .coverage.* 를 붙이는데
+  파일명이 바인딩 매개변수라 None → 거부돼 INTERNALERROR. 호출 쌓임에 coverage 패키지(coverage.sqldata·sqlitedb)가 있을 때만 허용
+  (그 밖의 매개변수 ATTACH 는 종전대로 fail closed)."""
+  try:
+    f = _sys_names._getframe(1)
+  except (AttributeError, ValueError):
+    return False
+  for _ in range(12):
+    if f is None:
+      return False
+    if str(f.f_globals.get("__name__", "")).startswith("coverage."):
+      return True
+    f = f.f_back
+  return False
 
 
 def _guard_audit(event, args):

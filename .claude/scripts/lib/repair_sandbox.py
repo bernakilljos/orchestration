@@ -39,6 +39,10 @@ except ImportError:   # lib 부분 복사본(orch_names 누락) — 훅·Broker 
             suf = name[5:] if name.startswith("ORCH_") else name
             return os.environ.get("ORCH_" + suf, os.environ.get("ORCA_" + suf, default))
 
+        @staticmethod
+        def physical_name(key):
+            return {"workers_config": "orca-workers-config.json"}[key]
+
 ROOT = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path(__file__).resolve().parents[3])
 # 2026-10-30 Phase 10-R1: 테스트/운영 Sandbox Root 분리.
 #   운영 = ROOT/.repair-sandbox (state: .claude/state/repair-sandboxes.json)
@@ -418,7 +422,7 @@ def gate_timeout_sec(pol: Optional[dict] = None, sessions: Optional[int] = None)
 def worker_cap(model: str, cm: Optional[dict] = None, pol: Optional[dict] = None, cfg_path: Optional[Path] = None) -> dict:
     """12-11 사용자 결정 «codex 2 · gemini 1 · 자원 상황에 따라 더 낮춤»: 모델별 동시 워커 수 = 설정(.claude/orca-workers-config.json workers.<모델>)
     과 RAM 표 multiagent 상한 중 작은 값 · 설정 없음 = RAM 표 값 · RAM 측정 불가 = 설정값과 1 중 작은 값(보수적) · 0 = 신규 실행 제한."""
-    p = cfg_path or (Path(__file__).resolve().parents[2] / "orca-workers-config.json")
+    p = cfg_path or (Path(__file__).resolve().parents[2] / _names.physical_name("workers_config"))
     try:
         conf = int((json.loads(Path(p).read_text(encoding="utf-8")).get("workers") or {}).get(model))
     except Exception:  # noqa: BLE001

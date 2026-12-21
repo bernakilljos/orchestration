@@ -30,8 +30,8 @@ def test_impact_index_change_changes_fingerprint_items():
     assert a != b
 
 
-@pytest.mark.parametrize("k", ["ORCA_BATCH_OUTCOMES", "ORCA_BATCH_PLANNED", "ORCA_BATCH_STATUS", "ORCA_PSF",
-                               "ORCA_TEST_MODE", "ORCH_GATE_WORKTREE", "ORCH_GATE_HISTORY_DIR", "PYTEST_CURRENT_TEST"])
+@pytest.mark.parametrize("k", ["ORCH_BATCH_OUTCOMES", "ORCH_BATCH_PLANNED", "ORCH_BATCH_STATUS", "ORCH_PSF",
+                               "ORCH_TEST_MODE", "ORCH_GATE_WORKTREE", "ORCH_GATE_HISTORY_DIR", "PYTEST_CURRENT_TEST"])
 def test_internal_channels_and_run_state_excluded(k):
     assert k not in names({**BASE, k: "C:/tmp/run-123"})
 

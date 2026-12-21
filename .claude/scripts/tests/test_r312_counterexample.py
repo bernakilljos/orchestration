@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT / ".claude" / "scripts"))
 
 def _env(tmp):
     env = {**os.environ, "CLAUDE_PROJECT_DIR": str(tmp), "PYTHONUTF8": "1"}
-    env.pop("ORCA_TEST_MODE", None)
+    env.pop("ORCH_TEST_MODE", None)
     return env
 
 

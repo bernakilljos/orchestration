@@ -32,22 +32,62 @@ def pytest_env_items(environ=None) -> list:
 
 
 # R375 0489578f (12-19 재현): gate-isolated.env_key 는 ORCH_*·PYTHON*·STATUSLINE_* 를, independent_verifier._env_fp_calc 은
-#   ORCA_GATE_* 를 각자만 넣어 한쪽 지문만 바뀌었다(ORCH_GATE_WORKERS·ORCH_WEB_CONTROL·PYTHONHASHSEED 실측) → 두 경로가 이 집합 하나를 쓴다.
-#   의미별: 실행기(PYTHON*) · 상태줄 렌더(STATUSLINE_*) · 게이트 정책(REGRESSION_GATE_*·ORCA_GATE_*·ORCH_GATE_*) · 기능 플래그(ORCH_*) · pytest(PYTEST_*)
+#   레거시 GATE_* 를 각자만 넣어 한쪽 지문만 바뀌었다(ORCH_GATE_WORKERS·ORCH_WEB_CONTROL·PYTHONHASHSEED 실측) → 두 경로가 이 집합 하나를 쓴다.
+#   의미별: 실행기(PYTHON*) · 상태줄 렌더(STATUSLINE_*) · 게이트 정책(REGRESSION_GATE_*·레거시 GATE_*·ORCH_GATE_*) · 기능 플래그(ORCH_*) · pytest(PYTEST_*)
 # R375 0489578f 분류표(12-20): 영향 선택 방식 IMPACT_INDEX 의 레거시 alias(0/shadow/1 · 0/shadow/1) 는 ORCH_IMPACT_INDEX 와 같은 설정인데
-#   접두사 규칙(ORCA_GATE_·ORCH_)에 안 걸려 레거시 이름으로 줄 때만 지문에서 빠졌다 → 이름으로 넣는다.
-#   ORCA_BATCH_*·ORCA_PSF·ORCA_GATE_TIMING_TESTS 는 부모→자식 내부 통로(값 = 실행마다 다른 임시 경로) · ORCA_TEST_MODE 는 원장 쓰기 가드 → 지문 제외
+#   접두사 규칙(레거시 GATE_·ORCH_)에 안 걸려 레거시 이름으로 줄 때만 지문에서 빠졌다 → 이름으로 넣는다.
+#   ORCH_BATCH_*·ORCH_PSF·ORCH_GATE_TIMING_TESTS 는 부모→자식 내부 통로(값 = 실행마다 다른 임시 경로) · ORCH_TEST_MODE 는 원장 쓰기 가드 → 지문 제외
 AFFECTING_NAMES = ("PYTHONPATH", "PYTHONHASHSEED", "PYTHONUTF8", "PYTHONDONTWRITEBYTECODE",
                    "STATUSLINE_CACHE_SEC", "STATUSLINE_HEAVY_TTL", _legacy("IMPACT_INDEX"))
-AFFECTING_PREFIXES = ("REGRESSION_GATE_", "ORCA_GATE_", "ORCH_")
+AFFECTING_PREFIXES = ("REGRESSION_GATE_", _legacy("GATE_"), "ORCH_")   # 레거시 이름은 정본 orch_names 에서만 (12-22 9bb9e8c3)
 # 격리 폴더 위치·이력 폴더는 결과와 무관 (값이 실행마다 달라 넣으면 같은 조건인데 지문이 달라짐)
-AFFECTING_IGNORED = ("ORCH_GATE_WORKTREE", "ORCH_GATE_HISTORY_DIR")
+AFFECTING_IGNORED = ("ORCH_GATE_WORKTREE", "ORCH_GATE_HISTORY_DIR",
+                     # 12-22 9bb9e8c3: 내부 통로·시험 가드를 ORCH_ 로 전환 → ORCH_ 접두사 규칙에 걸려도 지문 제외 (값 = 실행마다 다른 임시 경로)
+                     "ORCH_BATCH_OUTCOMES", "ORCH_BATCH_PLANNED", "ORCH_BATCH_STATUS", "ORCH_PSF",
+                     "ORCH_GATE_TIMING_TESTS", "ORCH_TEST_MODE")
+
+
+# R375 0489578f 잔여(12-21): 재사용 «스위치» 는 지문 입력이 아니라 판정 제어 — 일반 검증기(_env_fp_calc)는 NO_REUSE 를 빼고 스위치로
+#   쓰는데 격리 게이트(env_key)는 지문에 넣고 스위치로 안 써서 NO_REUSE=1 로 두 번 돌리면 두 번째가 재사용됐다 → 두 경로 공통으로 뺌.
+#   FULL(사용자 명시 전체 회귀)은 시험 선택을 바꾸므로 지문에도 남기고, 재사용도 안 함(reuse_disabled).
+REUSE_SWITCHES = ("REGRESSION_GATE_NO_REUSE",)
+FORCE_FULL_NAMES = ("REGRESSION_GATE_FULL",)
+
+
+def reuse_disabled(environ=None, argv=None) -> str:
+    """재사용 금지 사유 (없으면 "") — 일반 검증기 regression_gate 의 force_full·NO_REUSE 조건과 같은 의미 (두 게이트 공용)."""
+    env = os.environ if environ is None else environ
+    if env.get("REGRESSION_GATE_NO_REUSE") == "1":
+        return "REGRESSION_GATE_NO_REUSE=1"
+    if any(env.get(k) == "1" for k in FORCE_FULL_NAMES) or "--full" in (argv or ()):
+        return "사용자 명시 전체 회귀 (--full · REGRESSION_GATE_FULL=1)"
+    return ""
+
+
+def env_class(name: str) -> str:
+    """지문 환경 변수의 의미 분류 — switch(재사용 제어 · 지문 제외) · ignored(실행마다 다른 내부 통로·위치) · runtime(PYTHON*) ·
+    statusline · gate_policy(REGRESSION_GATE_*·레거시 GATE_*·ORCH_GATE_*) · feature(ORCH_*·레거시 alias) · pytest(PYTEST_*) · other(지문 밖)."""
+    if name in REUSE_SWITCHES:
+        return "switch"
+    if name in AFFECTING_IGNORED or name in PYTEST_IGNORED:
+        return "ignored"
+    if name.startswith(PYTEST_PREFIX):
+        return "pytest"
+    if name.startswith("PYTHON") and name in AFFECTING_NAMES:
+        return "runtime"
+    if name.startswith("STATUSLINE_") and name in AFFECTING_NAMES:
+        return "statusline"
+    if name.startswith(("REGRESSION_GATE_", _legacy("GATE_"), "ORCH_GATE_")):
+        return "gate_policy"
+    if name.startswith("ORCH_") or name in AFFECTING_NAMES:
+        return "feature"
+    return "other"
 
 
 def gate_env_items(environ=None) -> list:
-    """게이트 결과 재사용 지문에 넣는 환경 변수 (이름 정렬 [(이름, 값)]) — 위 의미별 집합 + PYTEST_* (pytest_env_items)."""
+    """게이트 결과 재사용 지문에 넣는 환경 변수 (이름 정렬 [(이름, 값)]) — 위 의미별 집합 + PYTEST_* (pytest_env_items) − 재사용 스위치."""
     env = os.environ if environ is None else environ
     out = {k: v for k, v in env.items()
-           if (k in AFFECTING_NAMES or k.startswith(AFFECTING_PREFIXES)) and k not in AFFECTING_IGNORED}
+           if (k in AFFECTING_NAMES or k.startswith(AFFECTING_PREFIXES)) and k not in AFFECTING_IGNORED and k not in REUSE_SWITCHES}
     out.update(dict(pytest_env_items(env)))
     return sorted(out.items())

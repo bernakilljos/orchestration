@@ -81,12 +81,15 @@ def test_empty_canonical_still_wins(clean):
     assert names.env_get("ORCH_ZZ_PROBE", "d") == ""
 
 
-def test_legacy_env_in_use_reports_state_without_values(clean):
+def test_legacy_env_in_use_reports_state_without_values(clean, monkeypatch):
     env = {LEGACY + "HOOK_DB_TIMEOUT": "secret-1", LEGACY + "GATE_TIMING_TESTS": "2", LEGACY + "NOPE": "x",
            "ORCH_HOOK_DB_TIMEOUT": "secret-2", "PATH": "p"}
     got = {u["legacy"]: u for u in names.legacy_env_in_use(env)}
     assert got[LEGACY + "HOOK_DB_TIMEOUT"]["state"] == "migrated" and got[LEGACY + "HOOK_DB_TIMEOUT"]["conflict"] is True
-    assert got[LEGACY + "GATE_TIMING_TESTS"]["state"] == "pending" and got[LEGACY + "NOPE"]["state"] == "unknown"
+    # 12-22 9bb9e8c3: GATE_TIMING_TESTS 는 전환 끝남 (보류 목록 빔) · pending 분기는 보류 목록을 주입해 따로 확인
+    assert got[LEGACY + "GATE_TIMING_TESTS"]["state"] == "migrated" and got[LEGACY + "NOPE"]["state"] == "unknown"
+    monkeypatch.setattr(names, "ENV_PENDING", ("NOPE",))
+    assert {u["legacy"]: u for u in names.legacy_env_in_use(env)}[LEGACY + "NOPE"]["state"] == "pending"
     assert "secret" not in repr(got)                                     # 값은 내보내지 않는다
 
 
@@ -298,7 +301,7 @@ def test_no_new_legacy_env_names_in_active_files():
 
 
 def test_detector_catches_injected_violation(tmp_path):
-    """역검증 — 위반을 넣으면 잡고, 보류 이름·정본 이름은 통과."""
+    """역검증 — 위반을 넣으면 잡고, 정본 이름은 통과 (보류 목록은 12-22 에 비었음)."""
     f = tmp_path / "x.py"
     f.write_text('a = os.environ.get("%sHOOK_DB_TIMEOUT")\nb = "%sBRAND_NEW"\nc = "%sGATE_TIMING_TESTS"\nd = "ORCH_OK"\n'
                  % (LEGACY, LEGACY, LEGACY), encoding="utf-8")
@@ -308,7 +311,8 @@ def test_detector_catches_injected_violation(tmp_path):
         bad = _legacy_env_hits([f])
     finally:
         ROOT = keep
-    assert bad == [f"x.py:1:{LEGACY}HOOK_DB_TIMEOUT", f"x.py:2:{LEGACY}BRAND_NEW"]
+    # 12-22 9bb9e8c3: 보류 목록이 비어 예전 보류 이름(GATE_TIMING_TESTS)도 전환 끝난 이름 = 위반
+    assert bad == [f"x.py:1:{LEGACY}HOOK_DB_TIMEOUT", f"x.py:2:{LEGACY}BRAND_NEW", f"x.py:3:{LEGACY}GATE_TIMING_TESTS"]
 
 
 # 지금 있는 레거시 이름 경로 (rename = 호출부·manifest·settings·sync·setup 을 함께 바꾸는 다음 묶음) — 줄어들기만 한다
