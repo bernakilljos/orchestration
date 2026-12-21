@@ -172,6 +172,70 @@ def scheduler(since: float) -> Dict[str, Any]:
             "self_heal_tick_rc": heal_rc or UNKNOWN}
 
 
+_PS_TASKS = (
+    "Get-ScheduledTask | Where-Object { $_.TaskPath -notlike '\\Microsoft\\*' } | ForEach-Object { "
+    "[pscustomobject]@{Name=$_.TaskName;Path=$_.TaskPath;State=[string]$_.State;"
+    "Actions=@($_.Actions | ForEach-Object { [pscustomobject]@{Execute=$_.Execute;Arguments=$_.Arguments;WorkingDirectory=$_.WorkingDirectory} });"
+    "Triggers=@($_.Triggers | ForEach-Object { $_.CimClass.CimClassName })} } | ConvertTo-Json -Depth 4 -Compress")
+_SCRIPT_RX = re.compile(r"""["']?([^"'\s]+\.(?:py|bat|cmd|ps1|sh|vbs))["']?""", re.I)
+
+
+def _norm(p: str) -> str:
+    return os.path.normcase(os.path.normpath(p.replace("/", os.sep))) if p else ""
+
+
+def scheduler_registry(tasks=None, root: Path = None) -> Dict[str, Any]:
+    """12-21 R375 e6c322c8: 실제 등록된 스케줄러 작업 점검 (읽기 전용 · 등록·삭제 안 함).
+    대상 = 이 kit 경로를 실행하거나 이름이 Orca_/Orch_ 로 시작하는 작업 · 판정 = 같은 실행(명령+인자) 중복 ·
+    없는 스크립트를 가리키는 action(구형 action 부활·이동 뒤 남음) · 트리거 0개. schtasks CSV 는 OS 언어마다 열 이름이 달라
+    PowerShell Get-ScheduledTask JSON 을 쓴다. 조회 실패 = UNKNOWN (정상으로 보지 않음)."""
+    root = Path(root or ROOT)
+    if tasks is None:
+        if os.name != "nt" or not shutil.which("powershell"):
+            return {"status": UNKNOWN, "reason": "Windows 작업 스케줄러 조회 불가 환경"}
+        import subprocess
+        try:
+            r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", _PS_TASKS],
+                               capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            raw = (r.stdout or "").strip()
+            tasks = json.loads(raw) if raw else []
+        except (OSError, ValueError, subprocess.SubprocessError) as e:
+            return {"status": UNKNOWN, "reason": f"조회 실패: {type(e).__name__}"}
+        if isinstance(tasks, dict):
+            tasks = [tasks]
+    rn = _norm(str(root))
+    mine, dup, missing, no_trigger = [], {}, [], []
+    for t in tasks or []:
+        acts = t.get("Actions") or []
+        if isinstance(acts, dict):
+            acts = [acts]
+        text = " ".join(f"{a.get('Execute') or ''} {a.get('Arguments') or ''}" for a in acts)
+        name = str(t.get("Name") or "")
+        if not (rn and rn in _norm(text)) and not re.match(r"(?i)orc[ah]_", name):
+            continue
+        full = (t.get("Path") or "\\") + name
+        mine.append(full)
+        trig = t.get("Triggers") or []
+        if not trig:
+            no_trigger.append(full)
+        for a in acts:
+            key = (_norm(a.get("Execute") or ""), " ".join((a.get("Arguments") or "").split()).lower())
+            dup.setdefault(key, []).append(full)
+            wd = a.get("WorkingDirectory") or ""
+            for m in _SCRIPT_RX.finditer(f"{a.get('Execute') or ''} {a.get('Arguments') or ''}"):
+                cand = m.group(1)
+                path = Path(cand) if os.path.isabs(cand) or not wd else Path(wd) / cand
+                if rn and not _norm(str(path)).startswith(rn) and not os.path.isabs(cand):
+                    continue
+                if not path.exists():
+                    missing.append({"task": full, "script": str(path)})
+    dups = [v for v in dup.values() if len(set(v)) > 1]
+    ok = not dups and not missing and not no_trigger
+    return {"status": "ok" if ok else "issues", "tasks": sorted(set(mine)), "duplicate_actions": dups,
+            "missing_scripts": missing, "no_trigger": no_trigger}
+
+
 def report(window_h: float = 24) -> Dict[str, Any]:
     since = time.time() - window_h * 3600
     out: Dict[str, Any] = {"window_h": window_h, "generated_at": int(time.time()), "scheduler": scheduler(since)}
@@ -290,5 +354,9 @@ def report(window_h: float = 24) -> Dict[str, Any]:
 
 
 if __name__ == "__main__":
+    if "--scheduler-registry" in sys.argv:          # 12-21 e6c322c8: 실제 스케줄러 등록 점검 (읽기 전용)
+        res = scheduler_registry()
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        sys.exit(0 if res.get("status") == "ok" else 1)
     h = float(sys.argv[sys.argv.index("--window-h") + 1]) if "--window-h" in sys.argv else 24
     print(json.dumps(report(h), ensure_ascii=False, indent=2))

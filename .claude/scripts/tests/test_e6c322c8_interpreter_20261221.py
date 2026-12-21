@@ -60,3 +60,38 @@ def test_fixed_scripts_spawn_same_interpreter():
     out = subprocess.run([sys.executable, "-c", "import sys;print(sys.executable)"],
                          capture_output=True, text=True, timeout=30).stdout.strip()
     assert Path(out).resolve() == Path(sys.executable).resolve()
+
+
+# ── 12-21 e6c322c8: 스케줄러 실제 등록 점검 (읽기 전용 · 주입 목록으로 판정만 시험) ──
+sys.path.insert(0, str(SCRIPTS / "lib"))
+import ops_metrics  # noqa: E402
+
+
+def _task(name, execute, args="", wd="", triggers=("MSFT_TaskTimeTrigger",)):
+    return {"Name": name, "Path": "\\", "State": "Ready", "Triggers": list(triggers),
+            "Actions": [{"Execute": execute, "Arguments": args, "WorkingDirectory": wd}]}
+
+
+def test_scheduler_registry_flags_duplicate_missing_and_no_trigger(tmp_path):
+    ok_script = tmp_path / ".claude" / "scripts" / "loop.bat"
+    ok_script.parent.mkdir(parents=True)
+    ok_script.write_text("@echo off\n", encoding="utf-8")
+    tasks = [
+        _task("Orca_10MinLoop", str(ok_script)),
+        _task("Orca_10MinLoop_old", str(ok_script)),                                        # 같은 실행 중복
+        _task("Orca_Stale", "cmd.exe", f'/c "{tmp_path / ".claude" / "scripts" / "gone.bat"}"'),  # 없는 스크립트
+        _task("Orca_NoTrig", str(ok_script), "--x", triggers=()),                           # 트리거 없음
+        _task("Other_App", "C:/elsewhere/app.exe"),                                         # 관련 없음 = 제외
+    ]
+    r = ops_metrics.scheduler_registry(tasks, root=tmp_path)
+    assert r["status"] == "issues"
+    assert "\\Other_App" not in r["tasks"] and len(r["tasks"]) == 4
+    assert any(set(d) == {"\\Orca_10MinLoop", "\\Orca_10MinLoop_old"} for d in r["duplicate_actions"]), r
+    assert [m["task"] for m in r["missing_scripts"]] == ["\\Orca_Stale"], r
+    assert r["no_trigger"] == ["\\Orca_NoTrig"], r
+
+
+def test_scheduler_registry_clean_is_ok_and_relative_script_resolved(tmp_path):
+    (tmp_path / "run.bat").write_text("@echo off\n", encoding="utf-8")
+    r = ops_metrics.scheduler_registry([_task("Orca_A", "cmd.exe", "/c run.bat", wd=str(tmp_path))], root=tmp_path)
+    assert r["status"] == "ok" and r["tasks"] == ["\\Orca_A"], r
