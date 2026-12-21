@@ -1,7 +1,7 @@
 {
   "key": "64bbf729380fb35a",
-  "measured_at": "2026-12-22 04:51",
-  "tree_head": "d9c7b4014ab5",
+  "measured_at": "2026-12-22 05:36",
+  "tree_head": "f97caefdd9bb",
   "sample_files": [
     "test_01f4a79d_install_sh_copy_20261219.py",
     "test_3490ba71_gate_mem_wait_env_20261220.py",
@@ -44,180 +44,220 @@
     "test_regression_gate_doc_only_stage.py",
     "test_roadmap_link_aa1fc0d9_20261214.py"
   ],
-  "collected_nodeids": 0,
+  "collected_nodeids": 451,
   "duplicate_nodeids": 0,
   "cpu_count": 16,
   "cold": {
     "workers": 0,
-    "wall_s": 355.97,
+    "wall_s": 404.28,
     "rc": 0,
     "counts": {
       "passed": 448,
       "skipped": 3
     },
-    "cpu_p50": 24.95,
+    "cpu_p50": 58.5,
     "cpu_max": 100.0,
-    "commit_p50": 41.3,
-    "commit_max": 45.5
+    "commit_p50": 40.2,
+    "commit_max": 43.6,
+    "nodeid_ran": 448,
+    "nodeid_dup": 0,
+    "nodeid_missing": 4,
+    "nodeid_extra": 1
   },
   "runs": [
     {
       "workers": 0,
-      "wall_s": 355.52,
+      "wall_s": 332.17,
       "rc": 0,
       "counts": {
         "passed": 448,
         "skipped": 3
       },
-      "cpu_p50": 23.9,
+      "cpu_p50": 23.3,
       "cpu_max": 100.0,
-      "commit_p50": 41.0,
+      "commit_p50": 40.6,
+      "commit_max": 44.6,
+      "round": 1,
+      "nodeid_ran": 448,
+      "nodeid_dup": 0,
+      "nodeid_missing": 4,
+      "nodeid_extra": 1
+    },
+    {
+      "workers": 2,
+      "wall_s": 171.35,
+      "rc": 0,
+      "counts": {
+        "passed": 448,
+        "skipped": 3
+      },
+      "cpu_p50": 34.5,
+      "cpu_max": 100.0,
+      "commit_p50": 41.3,
+      "commit_max": 44.8,
+      "round": 1,
+      "nodeid_ran": 448,
+      "nodeid_dup": 0,
+      "nodeid_missing": 4,
+      "nodeid_extra": 1
+    },
+    {
+      "workers": 4,
+      "wall_s": 111.27,
+      "rc": 0,
+      "counts": {
+        "passed": 448,
+        "skipped": 3
+      },
+      "cpu_p50": 51.1,
+      "cpu_max": 88.9,
+      "commit_p50": 41.349999999999994,
+      "commit_max": 42.1,
+      "round": 1,
+      "nodeid_ran": 448,
+      "nodeid_dup": 0,
+      "nodeid_missing": 4,
+      "nodeid_extra": 1
+    },
+    {
+      "workers": 2,
+      "wall_s": 205.23,
+      "rc": 0,
+      "counts": {
+        "passed": 448,
+        "skipped": 3
+      },
+      "cpu_p50": 49.8,
+      "cpu_max": 100.0,
+      "commit_p50": 41.8,
       "commit_max": 43.8,
-      "round": 1
-    },
-    {
-      "workers": 2,
-      "wall_s": 186.72,
-      "rc": 0,
-      "counts": {
-        "passed": 448,
-        "skipped": 3
-      },
-      "cpu_p50": 32.3,
-      "cpu_max": 86.9,
-      "commit_p50": 35.7,
-      "commit_max": 37.1,
-      "round": 1
+      "round": 2,
+      "nodeid_ran": 448,
+      "nodeid_dup": 0,
+      "nodeid_missing": 4,
+      "nodeid_extra": 1
     },
     {
       "workers": 4,
-      "wall_s": 99.84,
+      "wall_s": 116.19,
       "rc": 0,
       "counts": {
         "passed": 448,
         "skipped": 3
       },
-      "cpu_p50": 44.95,
-      "cpu_max": 94.6,
-      "commit_p50": 37.5,
-      "commit_max": 38.8,
-      "round": 1
-    },
-    {
-      "workers": 2,
-      "wall_s": 177.83,
-      "rc": 0,
-      "counts": {
-        "passed": 448,
-        "skipped": 3
-      },
-      "cpu_p50": 31.8,
-      "cpu_max": 69.8,
-      "commit_p50": 37.4,
-      "commit_max": 38.9,
-      "round": 2
-    },
-    {
-      "workers": 4,
-      "wall_s": 116.68,
-      "rc": 0,
-      "counts": {
-        "passed": 448,
-        "skipped": 3
-      },
-      "cpu_p50": 64.45,
-      "cpu_max": 100.0,
-      "commit_p50": 39.2,
-      "commit_max": 43.7,
-      "round": 2
+      "cpu_p50": 52.6,
+      "cpu_max": 94.3,
+      "commit_p50": 42.4,
+      "commit_max": 43.2,
+      "round": 2,
+      "nodeid_ran": 448,
+      "nodeid_dup": 0,
+      "nodeid_missing": 4,
+      "nodeid_extra": 1
     },
     {
       "workers": 0,
-      "wall_s": 340.46,
+      "wall_s": 325.43,
       "rc": 0,
       "counts": {
         "passed": 448,
         "skipped": 3
       },
-      "cpu_p50": 24.7,
+      "cpu_p50": 22.3,
       "cpu_max": 100.0,
-      "commit_p50": 37.7,
-      "commit_max": 42.6,
-      "round": 2
+      "commit_p50": 39.9,
+      "commit_max": 42.8,
+      "round": 2,
+      "nodeid_ran": 448,
+      "nodeid_dup": 0,
+      "nodeid_missing": 4,
+      "nodeid_extra": 1
     },
     {
       "workers": 4,
-      "wall_s": 119.33,
+      "wall_s": 173.06,
       "rc": 0,
       "counts": {
         "passed": 448,
         "skipped": 3
       },
-      "cpu_p50": 56.95,
-      "cpu_max": 99.1,
-      "commit_p50": 40.2,
-      "commit_max": 42.2,
-      "round": 3
+      "cpu_p50": 97.8,
+      "cpu_max": 100.0,
+      "commit_p50": 42.7,
+      "commit_max": 45.9,
+      "round": 3,
+      "nodeid_ran": 448,
+      "nodeid_dup": 0,
+      "nodeid_missing": 4,
+      "nodeid_extra": 1
     },
     {
       "workers": 0,
-      "wall_s": 333.48,
+      "wall_s": 317.69,
       "rc": 0,
       "counts": {
         "passed": 448,
         "skipped": 3
       },
-      "cpu_p50": 23.4,
-      "cpu_max": 100.0,
-      "commit_p50": 39.5,
-      "commit_max": 43.4,
-      "round": 3
+      "cpu_p50": 21.9,
+      "cpu_max": 74.2,
+      "commit_p50": 41.8,
+      "commit_max": 44.1,
+      "round": 3,
+      "nodeid_ran": 448,
+      "nodeid_dup": 0,
+      "nodeid_missing": 4,
+      "nodeid_extra": 1
     },
     {
       "workers": 2,
-      "wall_s": 167.4,
+      "wall_s": 179.61,
       "rc": 0,
       "counts": {
         "passed": 448,
         "skipped": 3
       },
-      "cpu_p50": 30.25,
-      "cpu_max": 78.2,
-      "commit_p50": 40.3,
-      "commit_max": 41.4,
-      "round": 3
+      "cpu_p50": 32.7,
+      "cpu_max": 100.0,
+      "commit_p50": 42.6,
+      "commit_max": 46.0,
+      "round": 3,
+      "nodeid_ran": 448,
+      "nodeid_dup": 0,
+      "nodeid_missing": 4,
+      "nodeid_extra": 1
     }
   ],
   "summary": {
     "0": {
       "n": 3,
-      "median_s": 340.46,
-      "stdev_s": 11.26,
-      "min_s": 333.48,
-      "max_s": 355.52,
-      "cv_pct": 3.3,
+      "median_s": 325.43,
+      "stdev_s": 7.25,
+      "min_s": 317.69,
+      "max_s": 332.17,
+      "cv_pct": 2.2,
       "passed_set": [
         448
       ]
     },
     "2": {
       "n": 3,
-      "median_s": 177.83,
-      "stdev_s": 9.67,
-      "min_s": 167.4,
-      "max_s": 186.72,
-      "cv_pct": 5.5,
+      "median_s": 179.61,
+      "stdev_s": 17.67,
+      "min_s": 171.35,
+      "max_s": 205.23,
+      "cv_pct": 9.5,
       "passed_set": [
         448
       ]
     },
     "4": {
       "n": 3,
-      "median_s": 116.68,
-      "stdev_s": 10.57,
-      "min_s": 99.84,
-      "max_s": 119.33,
-      "cv_pct": 9.4,
+      "median_s": 116.19,
+      "stdev_s": 34.34,
+      "min_s": 111.27,
+      "max_s": 173.06,
+      "cv_pct": 25.7,
       "passed_set": [
         448
       ]

@@ -1,0 +1,28 @@
+[
+  {
+    "workers": 4,
+    "wall_s": 96.3,
+    "rc": 0,
+    "counts": {
+      "passed": 448,
+      "skipped": 3
+    },
+    "cpu_p50": 46.4,
+    "cpu_max": 93.6,
+    "commit_p50": 42.5,
+    "commit_max": 44.7
+  },
+  {
+    "workers": 4,
+    "wall_s": 122.86,
+    "rc": 0,
+    "counts": {
+      "passed": 448,
+      "skipped": 3
+    },
+    "cpu_p50": 54.8,
+    "cpu_max": 98.1,
+    "commit_p50": 41.0,
+    "commit_max": 41.9
+  }
+]

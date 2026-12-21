@@ -31,8 +31,13 @@ def sample(n: int) -> list[Path]:
     return files[::step][:n]
 
 
+def _norm(nodeid: str) -> str:
+    path, _, rest = nodeid.partition("::")
+    return re.split(r"[\\/]", path)[-1] + "::" + rest
+
+
 def run_once(files: list[Path], workers: int) -> dict:
-    cmd = [sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--no-header", "-rN"]
+    cmd = [sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--no-header", "-rA"]
     if workers:
         cmd += ["-n", str(workers)]
     cmd += [str(f) for f in files]
@@ -55,15 +60,17 @@ def run_once(files: list[Path], workers: int) -> dict:
     th.join()
     tail = (p.stdout.strip().splitlines() or [""])[-1]
     cnt = {k: int(v) for v, k in re.findall(r"(\d+) (passed|failed|skipped|error|errors)", tail)}
-    return {"workers": workers, "wall_s": round(wall, 2), "rc": p.returncode, "counts": cnt,
+    # -rA 요약 줄 «PASSED|FAILED|ERROR <nodeid>» (SKIPPED 줄은 nodeid 없음 → 결과 수로만) · 경로 앞부분을 파일명으로 정규화
+    ran = [_norm(x) for x in re.findall(r"^(?:PASSED|FAILED|ERROR|XFAIL|XPASS) (\S+::\S+)", p.stdout, re.M)]
+    return {"workers": workers, "wall_s": round(wall, 2), "rc": p.returncode, "counts": cnt, "_ran": ran,
             "cpu_p50": statistics.median(cpu) if cpu else None, "cpu_max": max(cpu) if cpu else None,
             "commit_p50": statistics.median(mem) if mem else None, "commit_max": max(mem) if mem else None}
 
 
 def collect_ids(files: list[Path]) -> list[str]:
-    p = subprocess.run([sys.executable, "-X", "utf8", "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider"]
+    p = subprocess.run([sys.executable, "-X", "utf8", "-m", "pytest", "--collect-only", "-qq", "-p", "no:cacheprovider"]
                        + [str(f) for f in files], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
-    return [l for l in p.stdout.splitlines() if "::" in l]
+    return [_norm(l.strip()) for l in p.stdout.splitlines() if "::" in l]
 
 
 def main() -> None:
@@ -79,6 +86,13 @@ def main() -> None:
             res = run_once(files, w)
             res["round"] = r + 1
             runs.append(res)
+    idset = set(ids)
+    for x in [cold] + runs:
+        ran = x.pop("_ran")
+        x["nodeid_ran"] = len(ran)
+        x["nodeid_dup"] = len(ran) - len(set(ran))
+        x["nodeid_missing"] = len(idset - set(ran))  # = skipped 수와 같아야 정상 (SKIPPED 요약 줄엔 nodeid 없음)
+        x["nodeid_extra"] = len(set(ran) - idset)
     summary = {}
     for w in WORKERS:
         ws = [x["wall_s"] for x in runs if x["workers"] == w]
