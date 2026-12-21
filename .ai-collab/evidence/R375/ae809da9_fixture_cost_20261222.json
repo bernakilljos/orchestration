@@ -1,0 +1,513 @@
+{
+ "at": "2026-12-22T02:34:50",
+ "python": "3.14.2",
+ "static": {
+  "fixtures": [
+   {
+    "file": "conftest.py",
+    "name": "_fixed_commit_memory",
+    "autouse": true,
+    "scope": "function",
+    "widen_session": "불가",
+    "why": [
+     "monkeypatch",
+     "sys.path",
+     "setattr",
+     "delenv"
+    ]
+   },
+   {
+    "file": "test_3490ba71_gate_mem_env_20261220.py",
+    "name": "_clean",
+    "autouse": true,
+    "scope": "function",
+    "widen_session": "불가",
+    "why": [
+     "monkeypatch",
+     "delenv"
+    ]
+   },
+   {
+    "file": "test_3490ba71_gate_mem_wait_env_20261220.py",
+    "name": "_clean",
+    "autouse": true,
+    "scope": "function",
+    "widen_session": "불가",
+    "why": [
+     "monkeypatch",
+     "setattr",
+     "delenv"
+    ]
+   },
+   {
+    "file": "test_51067034_resv_fairness_20261220.py",
+    "name": "env",
+    "autouse": true,
+    "scope": "function",
+    "widen_session": "불가",
+    "why": [
+     "monkeypatch",
+     "tmp_path",
+     "setenv",
+     "delenv"
+    ]
+   },
+   {
+    "file": "test_a9a4cd89_route_worker_cap_20261219.py",
+    "name": "_isolated_state",
+    "autouse": true,
+    "scope": "function",
+    "widen_session": "불가",
+    "why": [
+     "monkeypatch",
+     "tmp_path",
+     "setenv"
+    ]
+   },
+   {
+    "file": "test_aaa60d14_dynamic_import_literal_20261219.py",
+    "name": "_clean_iv",
+    "autouse": true,
+    "scope": "function",
+    "widen_session": "불가",
+    "why": [
+     "monkeypatch",
+     "delenv"
+    ]
+   },
+   {
+    "file": "test_aaa60d14_orphan_change_20261222.py",
+    "name": "_clean_iv",
+    "autouse": true,
+    "scope": "function",
+    "widen_session": "불가",
+    "why": [
+     "monkeypatch",
+     "delenv"
+    ]
+   },
+   {
+    "file": "test_ai_registry_fit_r375.py",
+    "name": "_reg",
+    "autouse": true,
+    "scope": "function",
+    "widen_session": "불가",
+    "why": [
+     "monkeypatch",
+     "setattr"
+    ]
+   },
+   {
+    "file": "test_cli_sentinel_r375_20261213.py",
+    "name": "_short_cleanup",
+    "autouse": true,
+    "scope": "function",
+    "widen_session": "검토 가능",
+    "why": []
+   },
+   {
+    "file": "test_ef8dbc6f_replace_dir_no_retry_20261219.py",
+    "name": "rl",
+    "autouse": false,
+    "scope": "module",
+    "widen_session": "검토 가능",
+    "why": []
+   },
+   {
+    "file": "test_ef8dbc6f_replace_dir_no_retry_20261219.py",
+    "name": "qb",
+    "autouse": false,
+    "scope": "module",
+    "widen_session": "검토 가능",
+    "why": []
+   },
+   {
+    "file": "test_gate_parallel_measure_20261214.py",
+    "name": "_pin_target",
+    "autouse": true,
+    "scope": "function",
+    "widen_session": "불가",
+    "why": [
+     "monkeypatch",
+     "request",
+     "setattr",
+     "setenv"
+    ]
+   },
+   {
+    "file": "test_gate_parallel_r375.py",
+    "name": "_pin_trial",
+    "autouse": true,
+    "scope": "function",
+    "widen_session": "불가",
+    "why": [
+     "monkeypatch",
+     "setattr"
+    ]
+   },
+   {
+    "file": "test_gate_parallel_r375.py",
+    "name": "_no_operational_history",
+    "autouse": true,
+    "scope": "function",
+    "widen_session": "불가",
+    "why": [
+     "monkeypatch",
+     "delenv"
+    ]
+   },
+   {
+    "file": "test_impact_reverse_index_20261217.py",
+    "name": "_clean",
+    "autouse": true,
+    "scope": "function",
+    "widen_session": "불가",
+    "why": [
+     "monkeypatch",
+     "delenv"
+    ]
+   },
+   {
+    "file": "test_install_continuity_e2e_20261218.py",
+    "name": "installed",
+    "autouse": false,
+    "scope": "module",
+    "widen_session": "불가",
+    "why": [
+     "os.environ"
+    ]
+   },
+   {
+    "file": "test_m02_residual_20261217.py",
+    "name": "ua",
+    "autouse": false,
+    "scope": "module",
+    "widen_session": "검토 가능",
+    "why": []
+   },
+   {
+    "file": "test_m02_residual_20261217.py",
+    "name": "oc",
+    "autouse": false,
+    "scope": "module",
+    "widen_session": "검토 가능",
+    "why": []
+   },
+   {
+    "file": "test_merge_hook_dup_counter_20261218.py",
+    "name": "mtt",
+    "autouse": false,
+    "scope": "module",
+    "widen_session": "검토 가능",
+    "why": []
+   },
+   {
+    "file": "test_merge_hook_run_form_20261218.py",
+    "name": "mtt",
+    "autouse": false,
+    "scope": "module",
+    "widen_session": "검토 가능",
+    "why": []
+   },
+   {
+    "file": "test_merge_keep_target_timeout_20261211.py",
+    "name": "mtt",
+    "autouse": false,
+    "scope": "module",
+    "widen_session": "검토 가능",
+    "why": []
+   },
+   {
+    "file": "test_r256_unverified_svn_push.py",
+    "name": "_no_vbs_checker",
+    "autouse": true,
+    "scope": "function",
+    "widen_session": "불가",
+    "why": [
+     "monkeypatch",
+     "os.environ",
+     "setenv"
+    ]
+   },
+   {
+    "file": "test_r325_ai_collab.py",
+    "name": "_ci_session_env",
+    "autouse": true,
+    "scope": "function",
+    "widen_session": "불가",
+    "why": [
+     "monkeypatch",
+     "os.environ",
+     "setenv",
+     "delenv"
+    ]
+   },
+   {
+    "file": "test_r338_background_wait.py",
+    "name": "_no_real_usage",
+    "autouse": true,
+    "scope": "function",
+    "widen_session": "불가",
+    "why": [
+     "monkeypatch",
+     "tmp_path",
+     "setenv"
+    ]
+   },
+   {
+    "file": "test_r354_collab_queue.py",
+    "name": "_ci_session_env",
+    "autouse": true,
+    "scope": "function",
+    "widen_session": "불가",
+    "why": [
+     "monkeypatch",
+     "os.environ",
+     "setenv",
+     "delenv"
+    ]
+   },
+   {
+    "file": "test_r371_truth_gate.py",
+    "name": "_known_remote_branch",
+    "autouse": true,
+    "scope": "function",
+    "widen_session": "불가",
+    "why": [
+     "monkeypatch",
+     "setattr"
+    ]
+   },
+   {
+    "file": "test_r371_truth_gate.py",
+    "name": "_isolated_collab_files",
+    "autouse": true,
+    "scope": "function",
+    "widen_session": "불가",
+    "why": [
+     "monkeypatch",
+     "tmp_path",
+     "setattr",
+     "setenv"
+    ]
+   },
+   {
+    "file": "test_r375_1521_session_lifecycle_20261214.py",
+    "name": "_protect_operational_ledger",
+    "autouse": true,
+    "scope": "function",
+    "widen_session": "검토 가능",
+    "why": []
+   },
+   {
+    "file": "test_r375_6ca3_offline_redelivery_20261213.py",
+    "name": "_env",
+    "autouse": true,
+    "scope": "function",
+    "widen_session": "불가",
+    "why": [
+     "monkeypatch",
+     "setenv",
+     "delenv"
+    ]
+   },
+   {
+    "file": "test_r375_71_product_plan.py",
+    "name": "_isolated_cache",
+    "autouse": true,
+    "scope": "function",
+    "widen_session": "불가",
+    "why": [
+     "monkeypatch",
+     "setattr",
+     "delenv"
+    ]
+   },
+   {
+    "file": "test_r375_fb76_judge_calibration_20261215.py",
+    "name": "iv",
+    "autouse": false,
+    "scope": "module",
+    "widen_session": "검토 가능",
+    "why": []
+   },
+   {
+    "file": "test_r375_fb76_judge_calibration_20261215.py",
+    "name": "gi",
+    "autouse": false,
+    "scope": "module",
+    "widen_session": "검토 가능",
+    "why": []
+   },
+   {
+    "file": "test_r375_improvement_db.py",
+    "name": "_approved_targets",
+    "autouse": true,
+    "scope": "function",
+    "widen_session": "불가",
+    "why": [
+     "monkeypatch",
+     "setenv"
+    ]
+   },
+   {
+    "file": "test_r375_runnable_full_list_20261215.py",
+    "name": "_no_real_usage",
+    "autouse": true,
+    "scope": "function",
+    "widen_session": "불가",
+    "why": [
+     "monkeypatch",
+     "tmp_path",
+     "setenv"
+    ]
+   },
+   {
+    "file": "test_r375_sessionstart_compact_matcher_20261215.py",
+    "name": "mtt",
+    "autouse": false,
+    "scope": "module",
+    "widen_session": "검토 가능",
+    "why": []
+   },
+   {
+    "file": "test_r375_stall_undelivered_20261215.py",
+    "name": "_no_real_usage",
+    "autouse": true,
+    "scope": "function",
+    "widen_session": "불가",
+    "why": [
+     "monkeypatch",
+     "tmp_path",
+     "setenv"
+    ]
+   },
+   {
+    "file": "test_review_queue_r375.py",
+    "name": "_ci_session_env",
+    "autouse": true,
+    "scope": "function",
+    "widen_session": "불가",
+    "why": [
+     "monkeypatch",
+     "os.environ",
+     "setenv"
+    ]
+   },
+   {
+    "file": "test_trace_reconstruct_20261217.py",
+    "name": "world",
+    "autouse": false,
+    "scope": "module",
+    "widen_session": "검토 가능",
+    "why": []
+   },
+   {
+    "file": "test_usage_trust_20261218.py",
+    "name": "_ledger",
+    "autouse": false,
+    "scope": "module",
+    "widen_session": "검토 가능",
+    "why": []
+   },
+   {
+    "file": "test_vcs_size_limits_20261214.py",
+    "name": "_clean_env",
+    "autouse": true,
+    "scope": "function",
+    "widen_session": "불가",
+    "why": [
+     "monkeypatch",
+     "delenv"
+    ]
+   }
+  ],
+  "nested_pytest_files": [
+   "test_ae809da9_plugin_autoload_20261219.py",
+   "test_ba92800a_file_order_20261220.py",
+   "test_contract_tests_nodeid_20261216.py",
+   "test_phase12_self_heal_ops.py",
+   "test_phase18_agent_budget_gate.py",
+   "test_phase20_v10_safety.py",
+   "test_pytest_argfile_long_cmdline_20261221.py",
+   "test_r314_e2e_scenarios.py",
+   "test_r346_ci_gate.py",
+   "test_r350_staging_preflight.py",
+   "test_r375_544b_counterexample_20261213.py",
+   "test_r375_8785_judgment_learning_20261214.py",
+   "test_r375j_memory_admission.py",
+   "test_R824_nodeid_sets_20261217.py",
+   "test_r824_timing_isolation_20261214.py",
+   "test_shared_admission_20261217.py"
+  ]
+ },
+ "measure": {
+  "files": 40,
+  "rc": 0,
+  "wall_sec": 40.31,
+  "summary": "============================ 235 passed in 39.02s =============================",
+  "fixture_setup_total_sec": 0.467,
+  "top": {
+   "tmp_path|function": {
+    "n": 99,
+    "sec": 0.2785
+   },
+   "_fixed_commit_memory|function": {
+    "n": 235,
+    "sec": 0.1396
+   },
+   "hook|function": {
+    "n": 26,
+    "sec": 0.0137
+   },
+   "monkeypatch|function": {
+    "n": 235,
+    "sec": 0.0082
+   },
+   "na|function": {
+    "n": 3,
+    "sec": 0.0069
+   },
+   "mtt|module": {
+    "n": 1,
+    "sec": 0.005
+   },
+   "rm|function": {
+    "n": 2,
+    "sec": 0.0041
+   },
+   "bad|function": {
+    "n": 38,
+    "sec": 0.0016
+   },
+   "c|function": {
+    "n": 28,
+    "sec": 0.0015
+   },
+   "key|function": {
+    "n": 30,
+    "sec": 0.0015
+   },
+   "k|function": {
+    "n": 21,
+    "sec": 0.0012
+   },
+   "cache|function": {
+    "n": 8,
+    "sec": 0.0006
+   },
+   "text|function": {
+    "n": 9,
+    "sec": 0.0005
+   },
+   "line|function": {
+    "n": 6,
+    "sec": 0.0005
+   },
+   "wf|function": {
+    "n": 8,
+    "sec": 0.0004
+   }
+  }
+ }
+}
