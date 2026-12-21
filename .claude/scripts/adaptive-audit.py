@@ -65,7 +65,7 @@ def axis1_user_prompts():
         # 첫 2 단어 (한국어 노이즈 많음 — 명사 위주 추출 어려움 · 간단히 slice)
         words = [w for w in content.split() if len(w) >= 2][:3]
         query = " ".join(words) if words else content[:20]
-        rc, out, _ = _run(["python", "-X", "utf8", str(ROOT / ".claude/scripts/lookup-rule.py"), query, "--top", "3"], timeout=15)
+        rc, out, _ = _run([sys.executable, "-X", "utf8", str(ROOT / ".claude/scripts/lookup-rule.py"), query, "--top", "3"], timeout=15)
         # lookup-rule 출력: `[QUERY] ... -> N 결과:` 로 시작
         hit = 0
         if "결과" in out or "match" in out.lower():
@@ -184,7 +184,7 @@ def axis3_duplicates():
 # =========== 축 4: 적용 전후 비교 ===========
 def axis4_before_after():
     """Phase 0 baseline (2026-10-19 측정 · 문서는 docs/adaptive-audit-20261019-102459.zip 안) vs 현재 측정."""
-    rc, out, _ = _run(["python", "-X", "utf8", str(ROOT / ".claude/scripts/adaptive-measure.py"), "json"])
+    rc, out, _ = _run([sys.executable, "-X", "utf8", str(ROOT / ".claude/scripts/adaptive-measure.py"), "json"])
     try:
         current = json.loads(out)
     except Exception:
@@ -206,7 +206,7 @@ def axis4_before_after():
         "classification_distinct": current.get("classification", {}).get("distinct", 0),
     }
     # learning-report short (신 포맷)
-    rc2, out2, _ = _run(["python", "-X", "utf8", str(ROOT / ".claude/scripts/learning-report.py"), "short"])
+    rc2, out2, _ = _run([sys.executable, "-X", "utf8", str(ROOT / ".claude/scripts/learning-report.py"), "short"])
     learning_short = out2 if rc2 == 0 else "⚠ 실행 실패"
 
     rows = []
@@ -268,7 +268,7 @@ def axis5_unverified():
 # =========== 축 6: 전파 + FREEZE ===========
 def axis6_propagation_freeze():
     # DRIFT 상태
-    rc, drift_out, _ = _run(["python", "-X", "utf8", str(ROOT / ".claude/scripts/drift-detect.py"), "status"])
+    rc, drift_out, _ = _run([sys.executable, "-X", "utf8", str(ROOT / ".claude/scripts/drift-detect.py"), "status"])
     # merge-targets 설정
     targets_file = ROOT / ".claude/state/merge-targets.txt"
     targets = []
@@ -303,7 +303,7 @@ def axis6_propagation_freeze():
     freeze_file = ROOT / ".claude/rules/operational-freeze.md"
     freeze_status = "✅ FREEZE 유지 (operational-freeze.md 존재)" if freeze_file.exists() else "❌ FREEZE 해제됨"
     # Standing Reqs
-    rc_sr, sr_out, _ = _run(["python", "-X", "utf8", str(ROOT / ".claude/scripts/standing-requirements.py"), "gate"])
+    rc_sr, sr_out, _ = _run([sys.executable, "-X", "utf8", str(ROOT / ".claude/scripts/standing-requirements.py"), "gate"])
     return {
         "drift_status": drift_out,
         "freeze_status": freeze_status,
@@ -337,10 +337,10 @@ def axis7_summary():
     # 검증 결과 (실행)
     verifications = {}
     for cmd_name, args in [
-        ("golden", ["python", "-X", "utf8", str(ROOT / ".claude/scripts/golden-test.py")]),
-        ("ledger_gate", ["python", "-X", "utf8", str(ROOT / ".claude/scripts/request-ledger.py"), "gate"]),
-        ("standing_gate", ["python", "-X", "utf8", str(ROOT / ".claude/scripts/standing-requirements.py"), "gate"]),
-        ("drift_status", ["python", "-X", "utf8", str(ROOT / ".claude/scripts/drift-detect.py"), "status"]),
+        ("golden", [sys.executable, "-X", "utf8", str(ROOT / ".claude/scripts/golden-test.py")]),
+        ("ledger_gate", [sys.executable, "-X", "utf8", str(ROOT / ".claude/scripts/request-ledger.py"), "gate"]),
+        ("standing_gate", [sys.executable, "-X", "utf8", str(ROOT / ".claude/scripts/standing-requirements.py"), "gate"]),
+        ("drift_status", [sys.executable, "-X", "utf8", str(ROOT / ".claude/scripts/drift-detect.py"), "status"]),
     ]:
         rc, _o, _e = _run(args, timeout=15)
         verifications[cmd_name] = {"exit": rc, "pass": rc == 0}

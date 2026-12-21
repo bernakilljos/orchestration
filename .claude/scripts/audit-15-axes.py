@@ -78,7 +78,7 @@ for f in [".claude/settings.json", "setup/templates/settings.template.json"]:
 print("\n[16] Statusline render")
 try:
     stdin_sample = '{"model":{"id":"claude-opus-5-5"},"session_id":"test","workspace":{"current_dir":"' + str(R).replace("\\","\\\\") + '"}}'
-    r = subprocess.run(["python","-X","utf8",".claude/scripts/statusline_context.py"],
+    r = subprocess.run([sys.executable, "-X","utf8",".claude/scripts/statusline_context.py"],
                        input=stdin_sample, capture_output=True, text=True, timeout=10)
     lines = [l for l in r.stdout.split("\n") if l.strip()]
     print(f"  lines: {len(lines)}, rc: {r.returncode}")
