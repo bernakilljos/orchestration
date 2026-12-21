@@ -274,27 +274,27 @@
       "items_sig": "94f8ac673544"
     },
     "R375": {
-      "head_commit": "5d00cf78e408af544aec3ffda54556733bac6abf",
-      "base_commit": "ffc4069020008a8fcb12d0f6dedb53c0824d3b21",
-      "range_tip": "5d00cf78e408af544aec3ffda54556733bac6abf",
+      "head_commit": "3e32198e9337206569ec723646bf99d71b23cde8",
+      "base_commit": "5d00cf78e408af544aec3ffda54556733bac6abf",
+      "range_tip": "3e32198e9337206569ec723646bf99d71b23cde8",
       "status": "PARTIAL",
       "report": "reports/R375.md",
-      "reported_at": "2026-12-21T13:40:36+00:00",
+      "reported_at": "2026-12-21T17:33:21+00:00",
       "reviewed": false,
       "items_sig": "22c65a376014",
-      "report_blob": "9f44fb5ac169de6a4b51def8ec32c4c6acb8369e",
+      "report_blob": "59add4e4baeda6ae5ac98584211ac172616fbc2e",
       "report_eps": [
         {
           "path": ".ai-collab/reviews/R375.md",
-          "blob": "ce40d131e019d3b96e4732f082e98ba04e0b90e8",
+          "blob": "9b1c30747026073af16af1d19612848c4e64adaf",
           "session": "5214cfe488e0",
-          "attempt": 1
+          "attempt": 3
         }
       ],
       "answered": {
-        ".ai-collab/reviews/R375.md": "ce40d131e019d3b96e4732f082e98ba04e0b90e8"
+        ".ai-collab/reviews/R375.md": "9b1c30747026073af16af1d19612848c4e64adaf"
       },
-      "report_body_updated_at": "2026-12-21T13:41:20+00:00"
+      "report_body_updated_at": "2026-12-21T17:33:34+00:00"
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -888,7 +888,7 @@
       "report_pushed_at": "2026-12-20T22:12:44+00:00"
     }
   },
-  "last_head": "5d00cf78e408af544aec3ffda54556733bac6abf",
+  "last_head": "3e32198e9337206569ec723646bf99d71b23cde8",
   "seen": {
     ".ai-collab/requests/R329.md": "02f50b98f2798e1038348bd6b6b8696a3c7c6f90",
     ".ai-collab/requests/R332.md": "37119dbcac04fc796584685ce8f8186ad5144911",
@@ -929,7 +929,7 @@
     ".ai-collab/requests/R803.md": "4ad9c52e5e873e53dc9abd8cffa297d0157c9996",
     ".ai-collab/requests/R802.md": "78cc21f37b3b9c4c4fa5c2c09cc8480626bcb107"
   },
-  "last_poll_hit": "2026-12-21T13:15:16+00:00",
+  "last_poll_hit": "2026-12-21T16:55:22+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -951,7 +951,7 @@
     "R351": "f8000065585ac4d6f6d5e2e8af0c3fa7e5ea5c83",
     "R353": "c839445a89b6943ee02158de3075848c1f6dd940",
     "R354": "be25922efa600c839e07676bd6e40396773dcd7b",
-    "R375": "5d00cf78e408af544aec3ffda54556733bac6abf",
+    "R375": "3e32198e9337206569ec723646bf99d71b23cde8",
     "R369": "70c34eca48e5d80384a2434605540655da75f506",
     "R371": "70c34eca48e5d80384a2434605540655da75f506",
     "R366": "fadbd05b5186cc5274de92c867b7f61eae546623",
@@ -1066,11 +1066,11 @@
       "sid": "5214cfe488e0"
     },
     ".ai-collab/reviews/R375.md": {
-      "blob": "ce40d131e019d3b96e4732f082e98ba04e0b90e8",
-      "at": "2026-12-21T13:15:16+00:00",
-      "n": 1,
-      "first": "2026-12-21T12:53:42+00:00",
-      "wh": "ffc4069020008a8fcb12d0f6dedb53c0824d3b21",
+      "blob": "9b1c30747026073af16af1d19612848c4e64adaf",
+      "at": "2026-12-21T16:55:22+00:00",
+      "n": 3,
+      "first": "2026-12-21T14:28:07+00:00",
+      "wh": "5d00cf78e408af544aec3ffda54556733bac6abf",
       "sid": "5214cfe488e0"
     }
   },
@@ -3932,11 +3932,17 @@
       "from": "R375@0c626a65ae75b2e9",
       "to": "R375@52603ca445b6b8d1",
       "reason": "고착 기한 초과 6시간 (기아 방지 · 차단 가능성 확인 필요)"
+    },
+    {
+      "at": "2026-12-21T17:00:57+00:00",
+      "from": "R375@52603ca445b6b8d1",
+      "to": "R375@0c626a65ae75b2e9",
+      "reason": "고착 기한 초과 6시간 (기아 방지 · 차단 가능성 확인 필요)"
     }
   ],
   "next_candidate": {
-    "id": "R375@52603ca445b6b8d1",
-    "since": "2026-12-21T10:56:34+00:00"
+    "id": "R375@0c626a65ae75b2e9",
+    "since": "2026-12-21T17:00:57+00:00"
   },
   "claims": {
     "R375@e94a469fed49cb54": "2026-12-06T15:10:17+00:00",
@@ -7973,7 +7979,7 @@
       "at": "2026-12-06T14:13:25+00:00"
     }
   },
-  "p0_streak": 2,
+  "p0_streak": 3,
   "reservations": {
     "R375@0c0ed3991f93955d": "2026-12-07T03:16:18+00:00",
     "R375@ebd8c22f7646abc9": "2026-12-11T09:37:20+00:00",
@@ -7981,8 +7987,8 @@
     "R375@ce4fcf092c7f898a": "2026-12-14T20:48:42+00:00",
     "R375@0faec58ae2ba3de9": "2026-12-15T09:32:42+00:00",
     "R354#4": "2026-12-20T22:13:14+00:00",
-    "R375@0c626a65ae75b2e9": "2026-12-21T04:46:13+00:00",
-    "R375@52603ca445b6b8d1": "2026-12-21T10:56:34+00:00"
+    "R375@52603ca445b6b8d1": "2026-12-21T10:56:34+00:00",
+    "R375@0c626a65ae75b2e9": "2026-12-21T17:00:57+00:00"
   },
   "review_approvals": [
     {
@@ -8384,12 +8390,12 @@
   ],
   "runnable": [
     {
-      "id": "R375@52603ca445b6b8d1",
-      "text": "R375@52603ca445b6b8d1 (검토 P0) 7f99667b: ai-collab-report.py _user_decision_commit은 임의 리뷰 diff에 USER-DECISION 문자열이 포함된 추가 줄만 확인하며 요청/key/criterion/결정 범"
-    },
-    {
       "id": "R375@0c626a65ae75b2e9",
       "text": "R375@0c626a65ae75b2e9 (검토 N1) 기존 설치/launcher/VS Code 프로필/kit 전파/설정 manifest 및 실제 소비 경로 분석. 모든 등록 PC 기본 AUTO_DEV: VS Code 경량 프로필(불필요한 확장 기본 OFF, 실제 필수 "
+    },
+    {
+      "id": "R375@52603ca445b6b8d1",
+      "text": "R375@52603ca445b6b8d1 (검토 P0) 7f99667b: ai-collab-report.py _user_decision_commit은 임의 리뷰 diff에 USER-DECISION 문자열이 포함된 추가 줄만 확인하며 요청/key/criterion/결정 범"
     },
     {
       "id": "R375@fc9d6559024bb150",
