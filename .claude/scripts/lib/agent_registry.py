@@ -490,16 +490,56 @@ class _TreeWatch:
         return None if self.failed else self.peak
 
 
+def _read_set(t: Dict[str, Any]) -> set:
+    """R375 873b4541: 선택 필드 read_paths (읽는 자원) — 없으면 빈 집합 (종전 동작 그대로)."""
+    return set(t.get("read_paths") or [])
+
+
+def _norm_scope(p: str) -> str:
+    p = str(p).replace("\\", "/").strip()
+    while p.startswith("./"):
+        p = p[2:]
+    return p.lower() if os.name == "nt" else p
+
+
+def _static_prefix(p: str) -> str:
+    m = re.search(r"[*?\[]", p)
+    return p if m is None else p[:m.start()]
+
+
+def _scopes_overlap(a: str, b: str) -> bool:
+    """두 범위가 같은 파일을 가리킬 수 있으면 True — 판단 불명은 겹침(보수: 직렬화는 안전 · 동시 쓰기는 위험).
+    R375 873b4541 반례: 종전 집합 교집합(글자 같음)만 봐서 'src/*'·'src/a.py', 'docs/'·'docs/x.md' 를 같은 wave 로 병렬."""
+    import fnmatch
+    a, b = _norm_scope(a), _norm_scope(b)
+    if a in ("*", "") or b in ("*", "") or a == b:
+        return True
+    for x, y in ((a, b), (b, a)):
+        if y.startswith(x.rstrip("/") + "/") or fnmatch.fnmatchcase(y, x):
+            return True
+    pa, pb = _static_prefix(a), _static_prefix(b)
+    if (pa != a) or (pb != b):          # 와일드카드 포함 = 고정 앞부분이 서로 앞부분이면 겹칠 수 있음
+        return pa.startswith(pb) or pb.startswith(pa)
+    return False
+
+
+def _any_overlap(xs: set, ys: set) -> bool:
+    return any(_scopes_overlap(x, y) for x in xs for y in ys)
+
+
 def _conflict_free(ready: List[str], by_id: Dict[str, Dict[str, Any]]) -> List[str]:
-    """같은 파일을 쓰는 작업은 같은 wave 에 넣지 않는다 (먼저 온 것 우선 · 나머지는 다음 wave)."""
-    taken: set = set()
+    """같은 파일을 쓰는 작업은 같은 wave 에 넣지 않는다 (먼저 온 것 우선 · 나머지는 다음 wave).
+    R375 873b4541: 쓰기-쓰기 · 쓰기-읽기 충돌 모두 (경로 앞부분·glob 겹침 포함) · 읽기-읽기는 병렬 허용."""
+    taken_w: set = set()
+    taken_r: set = set()
     batch = []
     for tid in ready:
-        ws = _write_set(by_id[tid])
-        if "*" in taken or ("*" in ws and taken) or (ws & taken):
+        ws, rs = _write_set(by_id[tid]), _read_set(by_id[tid])
+        if _any_overlap(ws, taken_w | taken_r) or _any_overlap(rs, taken_w):
             continue
         batch.append(tid)
-        taken |= ws
+        taken_w |= ws
+        taken_r |= rs
     return batch
 
 
