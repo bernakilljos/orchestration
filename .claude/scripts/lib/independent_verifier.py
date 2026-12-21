@@ -1364,9 +1364,13 @@ def _pytest_collect(cwd: Path, tests: List[str], timeout: float):
     인데 0건 판독). nodeid 파일 부분은 rootdir 기준이라 실제로 있는 폴더를 찾아 루트 기준으로 바꾼다 (없으면 그대로 → 실행 대조에서 걸림)."""
     env = _strip_gate_scope({**os.environ, "PYTHONUTF8": "1"})
     env.pop("CLAUDE_PROJECT_DIR", None)
-    r = subprocess.run([sys.executable, "-X", "utf8", "-m", "pytest", "--collect-only", "--verbosity=-1", "-p", "no:cacheprovider",
-                        "--color=no", *tests], cwd=str(cwd), capture_output=True, text=True, encoding="utf-8",
-                       errors="replace", timeout=timeout, env=env)
+    run_cmd, argf = _pytest_argfile([sys.executable, "-X", "utf8", "-m", "pytest", "--collect-only", "--verbosity=-1",
+                                     "-p", "no:cacheprovider", "--color=no", *tests])   # 12-21: 긴 목록 = 인자 파일 (WinError 206)
+    try:
+        r = subprocess.run(run_cmd, cwd=str(cwd), capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=timeout, env=env)
+    finally:
+        _drop_argfile(argf)
     out = _RX_ANSI.sub("", r.stdout + r.stderr)
     bases = _test_bases(cwd)
     ids, where = [], {}
@@ -1561,9 +1565,13 @@ def _pytest_batch(cwd: Path, args: List[str], timeout: float):
                "PYTHONPATH": td + os.pathsep + os.environ.get("PYTHONPATH", "")}
         env.pop("CLAUDE_PROJECT_DIR", None)
         _strip_gate_scope(env)
-        p = subprocess.Popen([sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--tb=no", "-rfE",
-                              "--color=no", "-p", "orca_batch_outcomes", *args], cwd=str(cwd), stdout=subprocess.PIPE,
-                             stderr=subprocess.STDOUT, env=env)
+        run_cmd, argf = _pytest_argfile([sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--tb=no",
+                                         "-rfE", "--color=no", "-p", "orca_batch_outcomes", *args])   # 12-21: WinError 206
+        try:
+            p = subprocess.Popen(run_cmd, cwd=str(cwd), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
+        except BaseException:
+            _drop_argfile(argf)
+            raise
         peak, samples, stop = [0.0], [0], threading.Event()
 
         def _poll():
@@ -1599,6 +1607,7 @@ def _pytest_batch(cwd: Path, args: List[str], timeout: float):
         finally:
             stop.set()
             th.join(timeout=2)
+            _drop_argfile(argf)
         out = _RX_ANSI.sub("", raw.decode("utf-8", "replace"))
         fails = {m.replace("\\", "/") for m in _RX_FAILED.findall(out)}
         summary = (out.strip().splitlines() or [""])[-1][:200]
@@ -2579,12 +2588,45 @@ GATE_WORKER_MIN_SAMPLES = 3      # 이보다 적은 이력 = «표본 부족» �
 GATE_WORKER_HISTORY_RECENT = 20  # 최근 이만큼의 행만 본다
 
 
+PYTEST_ARGV_SAFE_CHARS = 24000   # Windows CreateProcess 명령줄 한도 32,767자 — 여유를 둔 기준
+
+
+def _pytest_argfile(cmd: list):
+    """12-21 (게이트 12:54 WinError 206): 전체 단계가 영향 시험 수만큼 «--ignore=<파일>» 을 붙여 명령줄 한도를 넘었다.
+    명령줄이 기준보다 길면 «-m pytest» 뒤 인자를 pytest 인자 파일(@파일 · pytest 8.2+ · 한 줄에 인자 하나)로 옮긴다.
+    반환 (실행할 명령, 지울 파일 경로 | None) · 짧거나 pytest 명령이 아니거나 줄바꿈 든 인자면 그대로."""
+    try:
+        i = cmd.index("pytest") + 1
+    except ValueError:
+        return cmd, None
+    if len(subprocess.list2cmdline([str(x) for x in cmd])) <= PYTEST_ARGV_SAFE_CHARS or any("\n" in str(a) for a in cmd[i:]):
+        return cmd, None
+    import tempfile as _tf
+    fd, path = _tf.mkstemp(prefix="orca-pytest-args-", suffix=".txt")
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:   # 띄우는 python 은 -X utf8 (인자 파일도 UTF-8 로 읽음)
+        fh.write("\n".join(str(a) for a in cmd[i:]) + "\n")
+    return list(cmd[:i]) + ["@" + path], path
+
+
+def _drop_argfile(path) -> None:
+    if path:
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+
+
 def _run_with_peak(cmd: list, cwd: str, timeout: float, env: dict):
     """subprocess.run 과 같은 결과(CompletedProcess · 시간 초과 = TimeoutExpired) + 실행 중 프로세스 트리 RSS 합 최대를
     _LAST_GATE_WORKERS['peak_mb'] 에 (1초 표본 · psutil 없음·측정 실패 = 기록 안 함 · UNKNOWN). 시간 초과 시 자기 자식 트리만 종료."""
     import threading
-    p = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
-                         errors="replace", env=env)
+    run_cmd, argf = _pytest_argfile(cmd)
+    try:
+        p = subprocess.Popen(run_cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
+                             errors="replace", env=env)
+    except BaseException:
+        _drop_argfile(argf)
+        raise
     peak = {"mb": 0.0, "ok": False, "commit": None}
     stop = threading.Event()
 
@@ -2621,6 +2663,7 @@ def _run_with_peak(cmd: list, cwd: str, timeout: float, env: dict):
     finally:
         stop.set()
         th.join(timeout=5)
+        _drop_argfile(argf)
     _LAST_GATE_WORKERS["peak_mb"] = round(peak["mb"], 1) if peak["ok"] else None
     _LAST_GATE_WORKERS["peak_commit_mb"] = round(peak["commit"], 1) if peak["commit"] is not None else None
     return subprocess.CompletedProcess(cmd, p.returncode, so, se)
