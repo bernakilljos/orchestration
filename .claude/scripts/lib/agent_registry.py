@@ -527,15 +527,43 @@ def _any_overlap(xs: set, ys: set) -> bool:
     return any(_scopes_overlap(x, y) for x in xs for y in ys)
 
 
+_PORT_BIND_RX = re.compile(r"(?:--port[ =]|\bport\s*[=:]\s*|\bPORT=|-p\s+)(\d{2,5})\b", re.I)
+_PORT_USE_RX = re.compile(r"\b(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])[:](\d{2,5})\b", re.I)
+_DB_RX = re.compile(r"[\w./\\:-]+\.(?:db|sqlite3?)\b", re.I)
+_DB_WRITE_RX = re.compile(r"\b(?:insert|update|delete|drop|alter|create\s+table|replace\s+into|vacuum|migrat\w*)\b|쓰기|수정|삭제|기록", re.I)
+
+
+def derive_resources(t: Dict[str, Any]) -> Dict[str, str]:
+    """R375 a4ca50f0: 작업 정의(prompt·command·args)에서 실제 자원을 동적으로 도출 — 선언이 없어도 충돌 판정에 들어가게.
+    · 포트: --port N·port=N·PORT=N·-p N = 그 포트를 띄움(쓰기) · localhost:N 등 = 그 서버 사용(읽기)
+    · SQLite 파일(*.db·*.sqlite): 쓰기 SQL·쓰기/수정/삭제/기록 낱말이 있으면 쓰기, 없으면 읽기 (파일 이름 기준 · 대소문자 무시)
+    도출은 보조 — 작업이 resources 로 같은 이름을 선언하면 선언이 우선 (_resource_sets)."""
+    text = " ".join(str(t.get(k) or "") for k in ("prompt", "command", "args", "cmd"))
+    out: Dict[str, str] = {}
+    for m in _PORT_USE_RX.finditer(text):
+        out.setdefault(f"port:{int(m.group(1))}", "r")
+    for m in _PORT_BIND_RX.finditer(text):
+        out[f"port:{int(m.group(1))}"] = "w"
+    wr = bool(_DB_WRITE_RX.search(text))
+    for m in _DB_RX.finditer(text):
+        name = m.group(0).replace("\\", "/").rsplit("/", 1)[-1].lower()
+        key = f"db:{name}"
+        out[key] = "w" if wr or out.get(key) == "w" else "r"
+    return out
+
+
 def _resource_sets(t: Dict[str, Any]) -> tuple:
     """R375 a4ca50f0: 파일 밖 자원 선언 resources = {"port:8080": "w", "db:orca": "r", "account:gh": "w", ...}
     (값 r·read = 읽기 · 그 밖·빈 값 = 쓰기 — 모르면 보수적으로 쓰기) · 이름은 대소문자·앞뒤 공백 무시 · 선언 없으면 빈 집합(종전 동작)."""
     res = t.get("resources") or {}
     if isinstance(res, (list, tuple)):          # ["port:8080"] = 전부 쓰기
         res = {k: "w" for k in res}
-    rs, ws = set(), set()
+    merged = dict(derive_resources(t))          # a4ca50f0: 도출분 + 선언 (같은 이름은 선언 우선)
     if isinstance(res, dict):
-        for k, mode in res.items():
+        merged.update({str(k).strip().lower(): v for k, v in res.items()})
+    rs, ws = set(), set()
+    if isinstance(merged, dict):
+        for k, mode in merged.items():
             key = str(k).strip().lower()
             if not key:
                 continue

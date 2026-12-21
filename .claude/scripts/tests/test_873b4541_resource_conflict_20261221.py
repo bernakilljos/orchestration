@@ -97,3 +97,39 @@ def test_resource_list_form_means_write():
 def test_sdk_task_carries_resources():
     d = TaskInput(id="t", needs=["execute"], resources={"port:8080": "w"}).to_dict()
     assert d["resources"] == {"port:8080": "w"}
+
+
+# R375@a4ca50f0 — 작업 정의에서 자원 동적 도출
+def _p(tid, prompt):
+    return {"id": tid, "needs": ["execute"], "prompt": prompt}
+
+
+def test_derive_ports_and_db_modes():
+    d = ar.derive_resources(_p("a", "python app.py --port 8080 then curl http://localhost:9000/x"))
+    assert d == {"port:8080": "w", "port:9000": "r"}
+    assert ar.derive_resources(_p("b", "SELECT from data/Orca.DB"))["db:orca.db"] == "r"
+    assert ar.derive_resources(_p("c", "UPDATE rows in C:\\x\\orca.db"))["db:orca.db"] == "w"
+
+
+def test_two_servers_on_same_derived_port_are_serialized():
+    assert _batch(_p("a", "serve --port 8080"), _p("b", "PORT=8080 npm start")) == ["a"]
+
+
+def test_client_waits_for_derived_server_port_but_clients_share():
+    assert _batch(_p("s", "serve --port 8080"), _p("c", "curl localhost:8080")) == ["s"]
+    assert _batch(_p("c1", "curl localhost:8080/a"), _p("c2", "curl 127.0.0.1:8080/b")) == ["c1", "c2"]
+
+
+def test_derived_db_writer_blocks_reader_only_on_same_db():
+    assert _batch(_p("w", "insert into a.db"), _p("r", "read a.db")) == ["w"]
+    assert _batch(_p("w", "insert into a.db"), _p("r", "read b.db")) == ["w", "r"]
+
+
+def test_declaration_overrides_derived_mode():
+    t = _p("r", "UPDATE x.db")
+    t["resources"] = {"db:x.db": "r"}
+    assert _batch(t, _p("r2", "read x.db")) == ["r", "r2"]
+
+
+def test_prompt_without_resources_does_not_block():
+    assert _batch(_p("a", "문서 요약"), _p("b", "코드 검토")) == ["a", "b"]
