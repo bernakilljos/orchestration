@@ -531,6 +531,13 @@ _PORT_BIND_RX = re.compile(r"(?:--port[ =]|\bport\s*[=:]\s*|\bPORT=|-p\s+)(\d{2,
 _PORT_USE_RX = re.compile(r"\b(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])[:](\d{2,5})\b", re.I)
 _DB_RX = re.compile(r"[\w./\\:-]+\.(?:db|sqlite3?)\b", re.I)
 _DB_WRITE_RX = re.compile(r"\b(?:insert|update|delete|drop|alter|create\s+table|replace\s+into|vacuum|migrat\w*)\b|쓰기|수정|삭제|기록", re.I)
+# 12-21 a4ca50f0 잔여: 계정·환경 변수·worktree·git 색인 (실행되는 명령 모양만 · 낱말 하나로 잡지 않음)
+_ACCT_W_RX = re.compile(r"\b(gh|az|aws|gcloud|npm|docker)\s+(?:auth\s+(?:login|logout|switch|refresh)|login|logout|configure|config\s+set)\b", re.I)
+_ACCT_R_RX = re.compile(r"(?:^|[;&|(\s])(gh|az|aws|gcloud)\s+(?!auth\b|login\b|logout\b|configure\b)[a-z]", re.I)
+_GIT_GLOBAL_RX = re.compile(r"\bgit\s+config\s+--(?:global|system)\b", re.I)
+_ENV_W_RX = re.compile(r"\bsetx\s+(?:/m\s+)?([A-Za-z_]\w*)|\[Environment\]::SetEnvironmentVariable\(\s*['\"]([A-Za-z_]\w*)['\"]\s*,[^)]*['\"](?:User|Machine)['\"]", re.I)
+_WORKTREE_RX = re.compile(r"\bgit\s+worktree\s+(?:add|remove|move)\s+(?:-{1,2}\S+\s+)*([^\s;&|]+)", re.I)
+_GIT_INDEX_W_RX = re.compile(r"\bgit\s+(?:-C\s+(\S+)\s+)?(?:add|commit|checkout|switch|merge|rebase|stash|reset|restore|cherry-pick|pull)\b", re.I)
 
 
 def derive_resources(t: Dict[str, Any]) -> Dict[str, str]:
@@ -549,6 +556,23 @@ def derive_resources(t: Dict[str, Any]) -> Dict[str, str]:
         name = m.group(0).replace("\\", "/").rsplit("/", 1)[-1].lower()
         key = f"db:{name}"
         out[key] = "w" if wr or out.get(key) == "w" else "r"
+    # 12-21 a4ca50f0 잔여 (계정·환경 변수·worktree 자동 도출 · 실행 명령 모양만):
+    #   계정 로그인·전환·설정 = account:<도구> 쓰기 · 같은 도구 일반 사용 = 읽기 · git config --global/--system = account:git 쓰기
+    #   setx·[Environment]::SetEnvironmentVariable(User/Machine) = env:<이름> 쓰기 (영구 환경 변수만 · 한 프로세스 안 변수는 충돌 아님)
+    #   git worktree add/remove/move <경로> = worktree:<경로> 쓰기 · 같은 저장소 색인을 바꾸는 git 명령 = git:index 쓰기 (index.lock 경쟁)
+    for m in _ACCT_R_RX.finditer(text):
+        out.setdefault(f"account:{m.group(1).lower()}", "r")
+    for m in _ACCT_W_RX.finditer(text):
+        out[f"account:{m.group(1).lower()}"] = "w"
+    if _GIT_GLOBAL_RX.search(text):
+        out["account:git"] = "w"
+    for m in _ENV_W_RX.finditer(text):
+        out[f"env:{(m.group(1) or m.group(2)).lower()}"] = "w"
+    for m in _WORKTREE_RX.finditer(text):
+        out[f"worktree:{m.group(1).strip(chr(34) + chr(39)).replace(chr(92), '/').rstrip('/').lower()}"] = "w"
+    for m in _GIT_INDEX_W_RX.finditer(text):   # -C <경로> 가 있으면 그 저장소 색인만 (다른 저장소끼리는 충돌 아님)
+        where = (m.group(1) or "").strip(chr(34) + chr(39)).replace(chr(92), "/").rstrip("/").lower()
+        out["git:index" + (f":{where}" if where else "")] = "w"
     return out
 
 

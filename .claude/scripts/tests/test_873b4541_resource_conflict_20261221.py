@@ -133,3 +133,35 @@ def test_declaration_overrides_derived_mode():
 
 def test_prompt_without_resources_does_not_block():
     assert _batch(_p("a", "문서 요약"), _p("b", "코드 검토")) == ["a", "b"]
+
+
+# R375@a4ca50f0 잔여 (12-21) — 계정·환경 변수·worktree·git 색인 동적 도출
+def test_derive_account_env_worktree_git_index():
+    assert ar.derive_resources(_p("a", "gh auth switch -u bot")) == {"account:gh": "w"}
+    assert ar.derive_resources(_p("b", "gh pr list")) == {"account:gh": "r"}
+    assert ar.derive_resources(_p("c", "git config --global user.name x"))["account:git"] == "w"
+    assert ar.derive_resources(_p("d", "setx /M ORCH_X 1")) == {"env:orch_x": "w"}
+    assert ar.derive_resources(_p("e", "[Environment]::SetEnvironmentVariable('ORCH_Y','1','User')")) == {"env:orch_y": "w"}
+    assert ar.derive_resources(_p("f", "git worktree add -f ..\\WT1\\ HEAD")) == {"worktree:../wt1": "w"}
+    assert ar.derive_resources(_p("g", "git commit -m x")) == {"git:index": "w"}
+    assert ar.derive_resources(_p("h", "git -C ../other add .")) == {"git:index:../other": "w"}
+
+
+def test_derive_ignores_words_and_read_only_commands():
+    """낱말·읽기 전용 명령·한 프로세스 안 변수는 자원 아님 (전역 대기 방지)."""
+    for text in ("fix the login page", "git log --oneline", "git status", "export FOO=1; echo $FOO",
+                 "auth 문서 정리", "worktree 설명 작성"):
+        assert ar.derive_resources(_p("x", text)) == {}, text
+
+
+def test_account_switch_blocks_same_tool_users_only():
+    assert _batch(_p("a", "gh auth switch -u bot"), _p("b", "gh pr list")) == ["a"]
+    assert _batch(_p("a", "gh auth switch -u bot"), _p("b", "aws s3 ls")) == ["a", "b"]
+    assert _batch(_p("a", "gh pr list"), _p("b", "gh issue list")) == ["a", "b"]
+
+
+def test_same_worktree_and_same_repo_index_serialized_other_repo_parallel():
+    assert _batch(_p("a", "git worktree add ../wt1"), _p("b", "git worktree remove ../wt1")) == ["a"]
+    assert _batch(_p("a", "git worktree add ../wt1"), _p("b", "git worktree add ../wt2")) == ["a", "b"]
+    assert _batch(_p("a", "git commit -m x"), _p("b", "git add y")) == ["a"]
+    assert _batch(_p("a", "git -C ../r1 commit -m x"), _p("b", "git -C ../r2 commit -m y")) == ["a", "b"]
