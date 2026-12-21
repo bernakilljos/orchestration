@@ -527,19 +527,43 @@ def _any_overlap(xs: set, ys: set) -> bool:
     return any(_scopes_overlap(x, y) for x in xs for y in ys)
 
 
+def _resource_sets(t: Dict[str, Any]) -> tuple:
+    """R375 a4ca50f0: 파일 밖 자원 선언 resources = {"port:8080": "w", "db:orca": "r", "account:gh": "w", ...}
+    (값 r·read = 읽기 · 그 밖·빈 값 = 쓰기 — 모르면 보수적으로 쓰기) · 이름은 대소문자·앞뒤 공백 무시 · 선언 없으면 빈 집합(종전 동작)."""
+    res = t.get("resources") or {}
+    if isinstance(res, (list, tuple)):          # ["port:8080"] = 전부 쓰기
+        res = {k: "w" for k in res}
+    rs, ws = set(), set()
+    if isinstance(res, dict):
+        for k, mode in res.items():
+            key = str(k).strip().lower()
+            if not key:
+                continue
+            (rs if str(mode or "").strip().lower() in ("r", "read", "ro") else ws).add(key)
+    return rs, ws
+
+
 def _conflict_free(ready: List[str], by_id: Dict[str, Dict[str, Any]]) -> List[str]:
     """같은 파일을 쓰는 작업은 같은 wave 에 넣지 않는다 (먼저 온 것 우선 · 나머지는 다음 wave).
-    R375 873b4541: 쓰기-쓰기 · 쓰기-읽기 충돌 모두 (경로 앞부분·glob 겹침 포함) · 읽기-읽기는 병렬 허용."""
+    R375 873b4541: 쓰기-쓰기 · 쓰기-읽기 충돌 모두 (경로 앞부분·glob 겹침 포함) · 읽기-읽기는 병렬 허용.
+    R375 a4ca50f0: 파일 밖 자원(포트·DB·계정·서버 인스턴스 등 resources 선언)도 같은 규칙 (이름 정확 일치) ·
+      작업 종류·«시험 중» 만으로 전역 대기하지 않음 — 선언·경로가 실제로 겹치는 작업만 다음 wave."""
     taken_w: set = set()
     taken_r: set = set()
+    res_w: set = set()
+    res_r: set = set()
     batch = []
     for tid in ready:
         ws, rs = _write_set(by_id[tid]), _read_set(by_id[tid])
-        if _any_overlap(ws, taken_w | taken_r) or _any_overlap(rs, taken_w):
+        xr, xw = _resource_sets(by_id[tid])
+        if (_any_overlap(ws, taken_w | taken_r) or _any_overlap(rs, taken_w)
+                or (xw & (res_w | res_r)) or (xr & res_w)):
             continue
         batch.append(tid)
         taken_w |= ws
         taken_r |= rs
+        res_w |= xw
+        res_r |= xr
     return batch
 
 

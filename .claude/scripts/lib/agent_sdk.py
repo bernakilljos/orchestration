@@ -50,6 +50,7 @@ class TaskInput:
     depends_on: List[str] = field(default_factory=list)  # task dependencies
     allow_paths: List[str] = field(default_factory=list)  # writable paths
     read_paths: List[str] = field(default_factory=list)   # R375 873b4541: read resources (write-read conflict = next wave)
+    resources: Dict[str, str] = field(default_factory=dict)  # R375 a4ca50f0: non-file resources {"port:8080": "w", "db:orca": "r"}
     
     # SDK new
     timeout_sec: int = 3600                     # task timeout (default 1h)
@@ -99,6 +100,7 @@ class TaskInput:
             "depends_on": self.depends_on,
             "allow_paths": self.allow_paths,
             "read_paths": self.read_paths,
+            "resources": self.resources,
             "may_spawn": self.may_spawn,
             "spawn_allow_paths": self.spawn_allow_paths,
             "spawn_needs": self.spawn_needs,

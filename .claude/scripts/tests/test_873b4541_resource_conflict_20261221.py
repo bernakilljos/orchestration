@@ -66,3 +66,34 @@ def test_no_read_paths_keeps_legacy_behavior():
 def test_sdk_task_carries_read_paths():
     d = TaskInput(id="t", needs=["read"], read_paths=["src/"]).to_dict()
     assert d["read_paths"] == ["src/"]
+
+
+# R375@a4ca50f0 — 파일 밖 자원(포트·DB·계정) 선언 충돌
+def _x(tid, **res):
+    return {"id": tid, "needs": ["execute"], "resources": {k.replace("_", ":", 1): v for k, v in res.items()}}
+
+
+def test_same_port_write_conflicts():
+    assert _batch(_x("a", port_8080="w"), _x("b", port_8080="w")) == ["a"]
+
+
+def test_db_read_vs_write_conflicts_and_reads_share():
+    assert _batch(_x("w", db_orca="w"), _x("r", db_orca="r")) == ["w"]
+    assert _batch(_x("r1", db_orca="r"), _x("r2", db_orca="read")) == ["r1", "r2"]
+
+
+def test_unknown_mode_is_write_and_case_insensitive():
+    assert _batch(_x("a", account_GH=""), _x("b", account_gh="r")) == ["a"]
+
+
+def test_different_resources_and_kind_alone_do_not_block():
+    assert _batch(_x("a", port_8080="w"), _x("b", port_8081="w"), {"id": "c", "needs": ["execute"]}) == ["a", "b", "c"]
+
+
+def test_resource_list_form_means_write():
+    assert _batch({"id": "a", "needs": ["execute"], "resources": ["port:9000"]}, _x("b", port_9000="r")) == ["a"]
+
+
+def test_sdk_task_carries_resources():
+    d = TaskInput(id="t", needs=["execute"], resources={"port:8080": "w"}).to_dict()
+    assert d["resources"] == {"port:8080": "w"}
