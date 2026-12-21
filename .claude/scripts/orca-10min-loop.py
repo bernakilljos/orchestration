@@ -17,6 +17,18 @@ import sqlite3
 import shutil
 from pathlib import Path
 from datetime import datetime
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+try:
+    import orch_names as _orch_names
+except ImportError:  # 단독 사본(orch_names.py 없이 복사) — 정본 lib/orch_names 와 같은 값 (R375 1c068c37)
+    class _orch_names:
+        @staticmethod
+        def state_db_filename():
+            return "orca.db"
+        @staticmethod
+        def state_db_path(root):
+            from pathlib import Path as _P
+            return _P(root) / ".claude" / "state" / _orch_names.state_db_filename()
 
 try:
     import psutil
@@ -30,7 +42,7 @@ except ImportError:
 PROJECT_ROOT = Path(__file__).parent.parent.parent  # -> project root
 LOG_DIR = PROJECT_ROOT / ".claude" / "logs"
 STATE_DIR = PROJECT_ROOT / ".claude" / "state"
-DB_PATH = STATE_DIR / "orca.db"
+DB_PATH = STATE_DIR / _orch_names.state_db_filename()
 LOG_FILE = LOG_DIR / "orca-10min-loop.log"
 STATE_FILE = STATE_DIR / "last-10min-loop.json"
 

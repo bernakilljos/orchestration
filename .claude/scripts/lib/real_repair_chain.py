@@ -28,6 +28,22 @@ import sys
 import time
 from pathlib import Path
 from typing import Dict, Any, Optional
+try:
+    from . import orch_names as _orch_names
+except ImportError:
+    import os as _os_on, sys as _sys_on
+    _sys_on.path.insert(0, _os_on.path.dirname(_os_on.path.abspath(__file__)))
+    try:
+      import orch_names as _orch_names
+    except ImportError:  # 단독 사본(orch_names.py 없이 복사) — 정본 lib/orch_names 와 같은 값 (R375 1c068c37)
+      class _orch_names:
+        @staticmethod
+        def state_db_filename():
+          return "orca.db"
+        @staticmethod
+        def state_db_path(root):
+          from pathlib import Path as _P
+          return _P(root) / ".claude" / "state" / _orch_names.state_db_filename()
 
 ROOT = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path(__file__).resolve().parents[3])
 LIB = ROOT / ".claude" / "scripts" / "lib"
@@ -388,7 +404,7 @@ def _register_repair_task(repair_goal_id: int, test_cmd: str, agent_session_id: 
     tid = f"g{repair_goal_id}-agent-fix"
     spec = {"kind": "fix", "cmd": f"agent:claude-p session={agent_session_id}",
             "verify": test_cmd, "verify_type": "shell", "safe_mode": True}
-    with sqlite3.connect(str(STATE / "orca.db")) as c:
+    with sqlite3.connect(str(STATE / _orch_names.state_db_filename())) as c:
         c.execute("INSERT OR REPLACE INTO tasks (task_id, task_file, status, created_at, retry_count) "
                   "VALUES (?, ?, 'running', ?, 0)", (tid, json.dumps(spec), int(time.time())))
         c.execute("INSERT OR IGNORE INTO goal_tasks (goal_id, task_id, sequence) VALUES (?, ?, 0)",
@@ -399,7 +415,7 @@ def _register_repair_task(repair_goal_id: int, test_cmd: str, agent_session_id: 
 def _set_task_spec_sessions(tid: str, sessions: Optional[list] = None, judge_session: Optional[str] = None,
                             judge_verdict: Optional[str] = None) -> None:
     import sqlite3
-    with sqlite3.connect(str(STATE / "orca.db")) as c:
+    with sqlite3.connect(str(STATE / _orch_names.state_db_filename())) as c:
         row = c.execute("SELECT task_file FROM tasks WHERE task_id=?", (tid,)).fetchone()
         spec = json.loads(row[0]) if row and row[0] else {}
         if sessions is not None:
@@ -414,7 +430,7 @@ def _set_task_spec_sessions(tid: str, sessions: Optional[list] = None, judge_ses
 
 def _set_task_status(tid: str, status: str) -> None:
     import sqlite3
-    with sqlite3.connect(str(STATE / "orca.db")) as c:
+    with sqlite3.connect(str(STATE / _orch_names.state_db_filename())) as c:
         c.execute("UPDATE tasks SET status=?, completed_at=? WHERE task_id=?",
                   (status, int(time.time()), tid))
 

@@ -27,6 +27,18 @@ Skill Distillation (Q04/Q07~09/Q12): 독립 승인 verified 경험 중 «반복 
 from __future__ import annotations
 import json, os, platform, re, sqlite3, subprocess, sys
 from datetime import datetime, timedelta
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+try:
+  import orch_names as _orch_names
+except ImportError:  # 단독 사본(orch_names.py 없이 복사) — 정본 lib/orch_names 와 같은 값 (R375 1c068c37)
+  class _orch_names:
+    @staticmethod
+    def state_db_filename():
+      return "orca.db"
+    @staticmethod
+    def state_db_path(root):
+      from pathlib import Path as _P
+      return _P(root) / ".claude" / "state" / _orch_names.state_db_filename()
 
 try:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -36,7 +48,7 @@ except Exception:
 ROOT = os.environ.get("CLAUDE_PROJECT_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 )
-DB = os.path.join(ROOT, ".claude", "state", "orca.db")
+DB = os.path.join(ROOT, ".claude", "state", _orch_names.state_db_filename())
 
 
 def _tier_fn():

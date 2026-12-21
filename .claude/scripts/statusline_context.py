@@ -11,6 +11,18 @@ import json
 import os
 import re
 import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+try:
+    import orch_names as _orch_names
+except ImportError:  # 단독 사본(orch_names.py 없이 복사) — 정본 lib/orch_names 와 같은 값 (R375 1c068c37)
+    class _orch_names:
+        @staticmethod
+        def state_db_filename():
+            return "orca.db"
+        @staticmethod
+        def state_db_path(root):
+            from pathlib import Path as _P
+            return _P(root) / ".claude" / "state" / _orch_names.state_db_filename()
 
 
 def _bash_exe() -> str:
@@ -645,7 +657,7 @@ def _req_progress(cwd: str):
             return None
         st = {"done": [], "start_ts": None, "stage_ts": {}, "kit_req": False}
         root = _tr._root()
-        if _tr._db_has_table(root / ".claude" / "state" / "orca.db"):
+        if _tr._db_has_table(_orch_names.state_db_path(root)):
             _progress_fold(st, _tr.events(tid))          # DB 기록이 있으면 종전대로 전체 (증분 위치를 둘 수 없음)
         else:
             # R356: 렌더마다 trace-events.jsonl 전체(11-23 실측 5MB·9,524줄)를 읽던 것 → 같은 요청이면 지난번 위치부터 늘어난 줄만
@@ -2546,7 +2558,7 @@ def extra_gauges(cwd, data=None):
     # git 표시 제거 (사용자 요청 2026-09-03)
     try:
         import sqlite3
-        db = os.path.join(cwd, ".claude", "state", "orca.db")
+        db = os.path.join(cwd, ".claude", "state", _orch_names.state_db_filename())
         if os.path.exists(db):
             with sqlite3.connect(db) as c:
                 r = c.execute(
@@ -3143,7 +3155,7 @@ def extra_gauges(cwd, data=None):
     history_line = ""
     try:
         import sqlite3 as _sq
-        _db = os.path.join(cwd, ".claude", "state", "orca.db")
+        _db = os.path.join(cwd, ".claude", "state", _orch_names.state_db_filename())
         if os.path.exists(_db):
             _c = _sq.connect(_db)
             _conv = _c.execute("SELECT COUNT(*) FROM conversations").fetchone()[0]

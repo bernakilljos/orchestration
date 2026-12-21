@@ -28,9 +28,21 @@ import os
 import sqlite3
 import sys
 from pathlib import Path
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+try:
+  import orch_names as _orch_names
+except ImportError:  # 단독 사본(orch_names.py 없이 복사) — 정본 lib/orch_names 와 같은 값 (R375 1c068c37)
+  class _orch_names:
+    @staticmethod
+    def state_db_filename():
+      return "orca.db"
+    @staticmethod
+    def state_db_path(root):
+      from pathlib import Path as _P
+      return _P(root) / ".claude" / "state" / _orch_names.state_db_filename()
 
 ROOT = Path(__file__).resolve().parent.parent.parent
-DB = ROOT / ".claude" / "state" / "orca.db"
+DB = _orch_names.state_db_path(ROOT)
 # R375 Hook 응답성 (2026-11-28 실측): 훅 응답 경로에서 orca.db 잠금 시 기본 5초 대기 × 여러 문장 = Edit 마다 약 7.5초 정지
 #   → 기록 전용 연결은 짧게 기다리고 못 잡으면 기록 생략 (ORCH_HOOK_DB_TIMEOUT 초 · 기본 0.5)
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))

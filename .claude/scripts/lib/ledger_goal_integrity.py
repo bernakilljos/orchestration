@@ -22,9 +22,25 @@ import sqlite3
 import sys
 from pathlib import Path
 from typing import Dict, Any, List
+try:
+    from . import orch_names as _orch_names
+except ImportError:
+    import os as _os_on, sys as _sys_on
+    _sys_on.path.insert(0, _os_on.path.dirname(_os_on.path.abspath(__file__)))
+    try:
+      import orch_names as _orch_names
+    except ImportError:  # 단독 사본(orch_names.py 없이 복사) — 정본 lib/orch_names 와 같은 값 (R375 1c068c37)
+      class _orch_names:
+        @staticmethod
+        def state_db_filename():
+          return "orca.db"
+        @staticmethod
+        def state_db_path(root):
+          from pathlib import Path as _P
+          return _P(root) / ".claude" / "state" / _orch_names.state_db_filename()
 
 ROOT = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path(__file__).resolve().parents[3])
-DB = ROOT / ".claude" / "state" / "orca.db"
+DB = _orch_names.state_db_path(ROOT)
 LEDGER = ROOT / ".claude" / "state" / "request-ledger.json"
 
 
