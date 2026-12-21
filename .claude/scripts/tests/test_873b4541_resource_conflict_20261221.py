@@ -165,3 +165,41 @@ def test_same_worktree_and_same_repo_index_serialized_other_repo_parallel():
     assert _batch(_p("a", "git worktree add ../wt1"), _p("b", "git worktree add ../wt2")) == ["a", "b"]
     assert _batch(_p("a", "git commit -m x"), _p("b", "git add y")) == ["a"]
     assert _batch(_p("a", "git -C ../r1 commit -m x"), _p("b", "git -C ../r2 commit -m y")) == ["a", "b"]
+
+
+# R375@873b4541 (12-21) — wave 마다 상태 단일 조회 (running · admission_wait · conflict_wait · dependency_wait)
+def _ed(tid, path, deps=None):
+    return {"id": tid, "needs": ["edit"], "allow_paths": [path], "prompt": tid, "depends_on": deps or []}
+
+
+def test_wave_states_separates_running_conflict_admission_dependency():
+    by = {t["id"]: t for t in (_ed("a", "x.py"), _ed("b", "x.py"), _ed("c", "y.py"), _ed("d", "z.py"), _ed("e", "q.py", ["a"]))}
+    ready = ["a", "b", "c", "d"]
+    cand = ar._conflict_free(ready, by)
+    assert cand == ["a", "c", "d"]
+    st = ar.wave_states(ready, cand, cand[:2], dict(by), by)
+    assert st == {"running": ["a", "c"], "admission_wait": ["d"], "conflict_wait": {"b": ["a"]}, "dependency_wait": {"e": ["a"]}}
+    seen = st["running"] + st["admission_wait"] + list(st["conflict_wait"]) + list(st["dependency_wait"])
+    assert len(seen) == len(set(seen)) == 5                            # 상태는 서로 겹치지 않고 모든 미완료 작업을 덮음
+
+
+def test_run_dag_reports_wave_states_and_resumes_conflicted_once(monkeypatch, tmp_path):
+    """충돌로 기다린 작업은 해제(앞 작업 끝) 뒤 다음 wave 에서 한 번만 실행 · 독립 작업은 첫 wave 에 즉시."""
+    import repair_sandbox as sb
+    monkeypatch.setattr(sb, "admission_now", lambda *a, **k: {"max_parallel": 4, "level": "normal"})
+    monkeypatch.setenv("ORCH_DAG_MEM_WAIT_SEC", "0")
+    ag = {"name": "a", "tools": ["Read", "Edit"], "model": "m", "body": "", "selection": "t"}
+    monkeypatch.setattr(ar, "load_agents", lambda: [ag])
+    monkeypatch.setattr(ar, "select_agent", lambda *a, **k: ag)
+    monkeypatch.setattr(ar, "_changed_files", lambda cwd: [])
+    ran = []
+
+    def disp(prompt, cwd, model, tools, role="", system_prompt=""):
+        ran.append(role.split(":", 1)[-1])
+        return {"ok": True, "result": "x"}
+    out = ar.run_dag([_ed("a", "x.py"), _ed("b", "x.py"), _ed("c", "y.py")], str(tmp_path), dispatch=disp,
+                     upper_check=lambda: {"stop": False, "reason": ""})
+    assert out["waves"] == [["a", "c"], ["b"]]
+    assert out["wave_states"][0]["conflict_wait"] == {"b": ["a"]}
+    assert out["wave_states"][1] == {"running": ["b"], "admission_wait": [], "conflict_wait": {}, "dependency_wait": {}}
+    assert sorted(ran) == ["a", "b", "c"]                              # 재개는 중복 없이 1회

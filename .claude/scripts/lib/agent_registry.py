@@ -233,6 +233,7 @@ def run_dag(tasks: List[Dict[str, Any]], cwd: str, max_parallel: Optional[int] =
         mem_wait = _sbp._num(_dag_wait_env, mem_wait, 0, 3600, _bad, "ORCH_DAG_MEM_WAIT_SEC")
     mem_log: List[Dict[str, Any]] = []
     upper_log: List[Dict[str, Any]] = []
+    state_log: List[Dict[str, Any]] = []
     held: Dict[str, Any] = {}   # tid → 예약 id (프로세스 간 공통 장부 · 작업 끝·실패·예외에 해제)
 
     def admit_wave(want: int):
@@ -345,6 +346,7 @@ def run_dag(tasks: List[Dict[str, Any]], cwd: str, max_parallel: Optional[int] =
             break
         batch = cand[:n_start]
         waves.append(batch)
+        state_log.append(wave_states(ready, cand, batch, pending, by_id))   # 873b4541: wave 마다 상태 단일 조회
         for tid, rid in zip(batch, grants):
             held[tid] = rid
 
@@ -421,6 +423,7 @@ def run_dag(tasks: List[Dict[str, Any]], cwd: str, max_parallel: Optional[int] =
     return {"layers": waves, "waves": waves, "results": results, "changed_files": changed,
             "memory_admission": mem_log[-20:],
             "upper_control": upper_log[-20:],
+            "wave_states": state_log[-50:],
             "unclaimed_changes": [p for p in changed if p not in claimed], "spawned": spawned,
             "metrics": metrics}
 
@@ -617,6 +620,28 @@ def _conflict_free(ready: List[str], by_id: Dict[str, Dict[str, Any]]) -> List[s
         res_w |= xw
         res_r |= xr
     return batch
+
+
+def _conflicts(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
+    """두 작업이 같은 wave 에 못 들어가는지 (_conflict_free 와 같은 규칙 · 대칭)."""
+    aw, ar_ = _write_set(a), _read_set(a)
+    bw, br = _write_set(b), _read_set(b)
+    axr, axw = _resource_sets(a)
+    bxr, bxw = _resource_sets(b)
+    return bool(_any_overlap(aw, bw | br) or _any_overlap(ar_, bw)
+                or (axw & (bxw | bxr)) or (axr & bxw))
+
+
+def wave_states(ready: List[str], cand: List[str], batch: List[str], pending: Dict[str, Any],
+                by_id: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
+    """R375 873b4541: 한 wave 시점의 작업 상태 단일 조회 — running(이번 wave 시작) · admission_wait(충돌 없지만 자원 상한으로 다음 wave) ·
+    conflict_wait({작업: [막은 작업]} 쓰기/읽기·자원 충돌만) · dependency_wait({작업: [끝나지 않은 선행]}) · 상태는 서로 겹치지 않음."""
+    run = list(batch)
+    adm = [t for t in cand if t not in batch]
+    conf = {t: sorted(c for c in cand if _conflicts(by_id[t], by_id[c])) for t in ready if t not in cand}
+    dep = {t: sorted(d for d in (by_id[t].get("depends_on") or []) if d in pending)
+           for t in sorted(pending) if t not in ready}
+    return {"running": run, "admission_wait": adm, "conflict_wait": conf, "dependency_wait": dep}
 
 
 def _followups(text: str) -> List[Dict[str, Any]]:
