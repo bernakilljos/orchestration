@@ -464,6 +464,9 @@ def _heavy_ttl() -> float:
         return 30.0
 
 
+_TTL_MEMO: dict = {}   # 파일 경로 → ((mtime_ns, size), 파싱한 dict) · 같은 프로세스 안에서만
+
+
 def _ttl_value(cwd, key, fn):
     """R425 렌더(프로세스)마다 다시 하던 무거운 계산을 _heavy_ttl() 초 동안 재사용 — _cached_cmd 와 같은 방식
     (cwd/.claude/state 의 JSON · 성공 값만 저장 · 임시 파일 + os.replace 원자 쓰기 · 읽기·쓰기 실패 = 그냥 계산).
@@ -473,11 +476,24 @@ def _ttl_value(cwd, key, fn):
     if ttl <= 0 or not cwd:
         return fn()
     f = os.path.join(cwd, ".claude", "state", _HEAVY_TTL_FILE)
+    # R375 63df9e89: 한 렌더에서 키마다 같은 캐시 파일을 다시 열어 파싱하던 것(실측 4회/렌더) → 같은 프로세스에서
+    #   파일 크기·수정 시각(ns)이 마지막으로 읽거나 쓴 때와 같으면 파싱 결과 재사용 · 다른 프로세스가 바꾸면 다시 읽음
     try:
-        with open(f, "r", encoding="utf-8") as _f:
-            c = json.load(_f)
-    except Exception:  # noqa: BLE001
-        c = {}
+        _st = os.stat(f)
+        _sig = (_st.st_mtime_ns, _st.st_size)
+    except OSError:
+        _sig = None
+    _m = _TTL_MEMO.get(f)
+    if _sig is not None and _m is not None and _m[0] == _sig:
+        c = _m[1]
+    else:
+        try:
+            with open(f, "r", encoding="utf-8") as _f:
+                c = json.load(_f)
+        except Exception:  # noqa: BLE001
+            c = {}
+        if _sig is not None and isinstance(c, dict):
+            _TTL_MEMO[f] = (_sig, c)
     e = c.get(key) if isinstance(c, dict) else None
     now = _t.time()
     if isinstance(e, dict) and 0 <= now - float(e.get("ts", 0)) < ttl and "v" in e:
@@ -492,7 +508,10 @@ def _ttl_value(cwd, key, fn):
         with open(_tmp, "w", encoding="utf-8") as _f:
             json.dump(c, _f, ensure_ascii=False)
         os.replace(_tmp, f)
+        _st = os.stat(f)
+        _TTL_MEMO[f] = ((_st.st_mtime_ns, _st.st_size), c)
     except Exception:  # noqa: BLE001
+        _TTL_MEMO.pop(f, None)
         try:
             os.remove(_tmp)
         except Exception:  # noqa: BLE001
