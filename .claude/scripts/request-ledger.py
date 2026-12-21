@@ -2908,6 +2908,13 @@ def cmd_gate() -> int:
         _pl = _stop_hook_payload()
         _csid = str(_pl.get("session_id") or "")
         _cp = _ct.pending(ROOT, _csid)
+        # R375 7d710b12: 수정 뒤 이미 백그라운드로 도는 계약 시험은 «미실행» 이 아니라 결과 대기 — 재실행 요구 X (동일 시험 중복 방지) ·
+        #   통과로 세지도 않음 (기록 그대로 · 결과가 나오면 다음 Stop 에서 통과/실패로 판정)
+        _run = _ct.running(ROOT, _csid, _cp) if _cp and hasattr(_ct, "running") else {}
+        if _cp and _run and all(set(_cp[f]) <= set(_run.get(f) or []) for f in _cp):
+            print("[request-ledger] 계약 시험 " + str(sum(len(v) for v in _run.values()))
+                  + "개는 수정 뒤 백그라운드에서 실행 중 — 결과 대기 (다시 돌리지 않음 · 통과 처리 아님)", file=sys.stderr)
+            _cp = {}
         if _cp:
             # 12-18 STOP-REENTRY: 계약 차단·병렬 안내는 같은 상태 지문에서 합계 1회 (계약 미완료 기록은 유지 · 지문이 바뀌면 다시 1회)
             _fp = _stop_state_fp(_pl, _cp)

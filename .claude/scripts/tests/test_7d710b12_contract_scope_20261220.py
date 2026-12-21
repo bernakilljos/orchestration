@@ -282,3 +282,54 @@ def test_f_rehold_after_release_follows_same_rules(rn):
     assert K1 not in _next(m, gate=True)
     assert K1 in _next(m, gate=False)
     assert len(_events(tmp, "reeligible")) == 2
+
+
+# 12-21 실측 반례: 계약 시험을 백그라운드로 돌리는 중(결과 미기록) Stop 이 «미실행» 으로 막아 같은 시험 재실행을 요구
+
+def test_background_run_in_flight_not_blocked_and_not_counted_pass(env):
+    rl, ct, tmp = env
+    ct.record_edit(tmp, SA, str(tmp / ".claude/scripts/widget_core.py"))
+    out = tmp / "bg.output"
+    out.write_text("collecting ...\n", encoding="utf-8")
+    ct.record_bash(tmp, SA, "python -m pytest .claude/scripts/tests/test_widget.py",
+                   f"Output is being written to: {out.as_posix()}")
+    assert ct.pending(tmp, SA)                                         # 통과로 세지 않음
+    assert ct.running(tmp, SA, ct.pending(tmp, SA))                    # 실행 중으로 인식
+    _ledger(rl, SA)
+    rc, err = _stop(rl, SA)
+    assert rc != 2 and "실행 중" in err and "미실행" not in err        # 재실행 요구 X
+
+
+def test_background_run_finished_failed_blocks_again(env):
+    rl, ct, tmp = env
+    ct.record_edit(tmp, SA, str(tmp / ".claude/scripts/widget_core.py"))
+    out = tmp / "bg.output"
+    out.write_text("collecting ...\n", encoding="utf-8")
+    ct.record_bash(tmp, SA, "python -m pytest .claude/scripts/tests/test_widget.py",
+                   f"Output is being written to: {out.as_posix()}")
+    out.write_text("== 1 failed in 1.0s ==\n[exited with code 1]\n", encoding="utf-8")
+    assert ct.running(tmp, SA, ct.pending(tmp, SA)) == {}
+    _ledger(rl, SA)
+    rc, err = _stop(rl, SA)
+    assert rc == 2 and "test_widget.py" in err
+
+
+def test_background_output_without_summary_but_exited_is_not_in_flight(env):
+    rl, ct, tmp = env
+    ct.record_edit(tmp, SA, str(tmp / ".claude/scripts/widget_core.py"))
+    out = tmp / "bg.output"
+    out.write_text("crash\n[exited with code 2]\n", encoding="utf-8")
+    ct.record_bash(tmp, SA, "python -m pytest .claude/scripts/tests/test_widget.py",
+                   f"Output is being written to: {out.as_posix()}")
+    assert ct.running(tmp, SA, ct.pending(tmp, SA)) == {}
+
+
+def test_background_run_of_other_test_does_not_release(env):
+    rl, ct, tmp = env
+    ct.record_edit(tmp, SA, str(tmp / ".claude/scripts/widget_core.py"))
+    out = tmp / "bg.output"
+    out.write_text("collecting ...\n", encoding="utf-8")
+    ct.record_bash(tmp, SA, "python -m pytest .claude/scripts/tests/test_other.py",
+                   f"Output is being written to: {out.as_posix()}")
+    _ledger(rl, SA)
+    assert _stop(rl, SA)[0] == 2

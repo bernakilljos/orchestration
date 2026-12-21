@@ -462,6 +462,42 @@ def pending(root: Path, sid: str) -> dict:
     return out
 
 
+_RUNNING_MAX_S = 3 * 3600     # 이보다 오래 결과가 없는 백그라운드 출력 = 끊긴 것으로 봄 (진행 중 인정 X)
+
+
+def _in_flight(run: dict, now: float) -> bool:
+    """백그라운드로 시작한 시험이 아직 결과를 내지 않고 도는 중인지 (출력 파일 존재 · 요약 줄·종료 표시 없음 · 3시간 이내)."""
+    p = run.get("bg_out")
+    if not p or _run_ok(run) is not None:
+        return False
+    try:
+        f = Path(p)
+        if now - f.stat().st_mtime > _RUNNING_MAX_S and now - float(run.get("at") or 0) > _RUNNING_MAX_S:
+            return False
+        return "exited with code" not in f.read_text(encoding="utf-8", errors="replace")[-2000:]
+    except (OSError, ValueError):
+        return False
+
+
+def running(root: Path, sid: str, p: dict) -> dict:
+    """R375 7d710b12: pending 결과 중 «수정 뒤 이미 백그라운드로 실행 중» 인 시험만 {파일: [시험]} — 결과 대기일 뿐 통과 아님.
+    12-21 실측: 계약 시험 8파일을 백그라운드로 돌리는 중에 Stop 이 «미실행» 으로 두 번 막아 같은 시험 재실행을 요구 (동일 시험 중복)."""
+    if not p:
+        return {}
+    d = _load(root, sid)
+    runs = [r for r in d.get("runs") or [] if isinstance(r, dict)]
+    edits = d.get("edits") or {}
+    now = time.time()
+    out = {}
+    for rel, tests in p.items():
+        at = float((edits.get(rel) or {}).get("at") or 0)
+        live = [t for t in tests if any(float(r.get("at") or 0) >= at and _in_flight(r, now)
+                                        and any(_covers(x, t) for x in r.get("targets") or []) for r in runs)]
+        if live:
+            out[rel] = live
+    return out
+
+
 def message(p: dict) -> str:
     lines = [f"  - {f}: 기존 계약 시험 {len(ts)}개 미실행·미통과 → {', '.join(Path(t).name for t in ts[:6])}"
              + (f" 외 {len(ts) - 6}" if len(ts) > 6 else "") for f, ts in list(p.items())[:8]]
