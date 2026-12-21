@@ -629,3 +629,24 @@ def test_changed_symbols_from_staged_diff(tmp_path):
                             encoding="utf-8")
     subprocess.run(["git", "-C", str(r), "add", "m.py"], check=True, capture_output=True)
     assert iv.changed_symbols(r) == ["change_me", "new_func"]
+
+
+def test_scanner_python_port_and_its_test_pass_filename_rule(tmp_path):
+    """12-21: 검사기 Python 판·그 시험이 이름에 secrets 가 있어 커밋 불가였다 → 정확한 경로만 이름 규칙 제외."""
+    r = _with_scan_hook(tmp_path)
+    for rel in (".claude/hooks/tool/pre_commit_secrets.py",
+                ".claude/scripts/tests/test_pre_commit_secrets_no_idle_spawn_20261211.py"):
+        (r / rel).parent.mkdir(parents=True, exist_ok=True)
+        (r / rel).write_text("x = 1\n", encoding="utf-8")
+    _git(r, "add", "-A")
+    assert not [m for m in _missing(r) if "위험 파일명" in m or "secret" in m]   # guide.txt 동반 요구는 별개 규칙
+
+
+def test_similar_secret_names_still_blocked(tmp_path):
+    r = _with_scan_hook(tmp_path)                  # 예외는 정확한 경로뿐 — 다른 폴더·다른 이름은 그대로 막힌다
+    (r / ".claude" / "hooks" / "tool").mkdir(parents=True, exist_ok=True)
+    (r / ".claude" / "hooks" / "tool" / "my_secrets.py").write_text("x = 1\n", encoding="utf-8")
+    (r / "pre_commit_secrets.py").write_text("x = 1\n", encoding="utf-8")
+    _git(r, "add", "-A")
+    got = " ".join(_missing(r))
+    assert "my_secrets.py" in got and "pre_commit_secrets.py" in got, got

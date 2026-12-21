@@ -3227,3 +3227,5 @@ scheduler_only goal 33 등록 (PENDING · 수동 호출 X) · 다음 자연 사�
 - 2026-12-20 R375 훅 I/O R2: recall-memory 가 같은 메모리 .md 를 유효성 판정(_validity_tools)과 장기 기억 점수(_recall_long_term)에서 두 번 읽던 것 → 판정용 본문 재사용(82.3ms → 56.8ms · HEAD 판과 결과 8/8 같음 · 판정용 읽기 실패 파일은 종전처럼 다시 시도). 시험 test_hookio_r2_recall_single_read_20261220.py
 - 2026-12-20 R375 훅 I/O R5(낮은 위험 부분만): 원장 자동 등록이 등록 직후 승인 필요 여부를 보려고 request-ledger.json 전체를 다시 열어 파싱하던 것 → 잠금 안에서 저장한 항목 사본을 결과로 돌려받아 사용(저장본과 같음 · 사본이 없을 때만 종전 재읽기). 원장 무결성·prev 복구·_collab_max_id 캐시는 손대지 않음. 시험 test_hookio_r1_sched_incremental_20261220.py::test_r5_*
 - 2026-12-20 R375 d9a7f80d 검토 반례: 상태줄 비용 증분 집계(statusline_context._scan_jsonl)가 앞 4KB 지문만 봐 «앞은 같고 중간 수정 뒤 이어 쓰기»·«잘림 뒤 옛 크기보다 다시 커짐» 에서 옛 오프셋을 믿던 것 → 이미 센 범위의 앞·1/4·1/2·3/4·끝 4KB 다섯 창 지문(읽기 최대 20KB)으로 판정. 창 밖 중간 수정은 대화 jsonl 의 덧붙이기 전용(append-only) 계약에 기댐. 시험 test_4b430013_incremental_read_20261220.py::test_d9a7_* (역검증 포함)
+
+- 2026-12-21 비밀값 검사기 Python 판 pre_commit_secrets.py 와 그 시험이 이름(secrets)만으로 «위험 파일명» 에 막혀 작업본으로 남았다 → secret-scan.sh 이름 규칙 예외에 정확한 2경로 추가(내용 검사는 그대로 · 비슷한 이름은 계속 차단 · 시험 test_r350_staging_preflight). pre_commit_secrets.py 는 jq 유무와 무관하게 입력을 JSON 으로 읽고 못 읽으면 원본 검사기에 위임.

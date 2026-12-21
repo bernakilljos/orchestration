@@ -116,7 +116,8 @@ check_one() {   # $1 저장소 · $2 파일 · $3 name(파일 이름만 — 커�
   case "$f" in
     # 12-07 R375: 비밀값 검사기 자신(이름에 secret)이 «위험 파일명» 으로 막혀 검사기 수정 커밋이 불가 → 정확한 3경로만 이름 규칙 제외 ·
     #   내용 검사(아래 grep 패턴)는 그대로 받는다 (다른 *secret*·*credentials* 파일 이름 규칙은 유지)
-    .claude/hooks/secret-scan.sh|.claude/hooks/tool/secret_scan.py|plugins/sec_scan/hooks/pre-commit-secrets.sh) ;;
+    # 12-21: 같은 검사기의 Python 판(tool-dispatch 경유)과 그 시험도 같은 이유로 커밋 불가였다 → 정확한 2경로 추가 (내용 검사 유지)
+    .claude/hooks/secret-scan.sh|.claude/hooks/tool/secret_scan.py|plugins/sec_scan/hooks/pre-commit-secrets.sh|.claude/hooks/tool/pre_commit_secrets.py|.claude/scripts/tests/test_pre_commit_secrets_no_idle_spawn_20261211.py) ;;
     *.env|*.env.local|.env*|*secret*|*credentials*)
       FOUND="${FOUND} / $f (위험 파일명)"; return 0 ;;
   esac
