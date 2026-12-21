@@ -1457,9 +1457,19 @@ def memory_gate(pol: Optional[dict] = None, cm: Optional[dict] = None, est_gb: O
     if adm["level"] == "blocked":
         cm = adm["commit"]
         t = adm["thresholds"]
+        # R375 883e0afc (12-22 실측): 실제 차단 = 여유 < 최소 + 작업당 예약(task_est×margin) — «최소 2.0GB·상한 90%» 만 적으면
+        #   25.69GB 한도에서 87.5% 부터 막히는 것이 기준 위반(과잉 차단)처럼 보였다(10분 루프 보류 247건 중 110건이 85~90%·여유 2GB↑) → 실효 기준을 함께 표시
+        try:
+            need = (t["task_est_gb"] if est_gb is None else float(est_gb)) * t["margin"]
+            eff = f"여유 {t['min_free_gb'] + need:.1f}GB 미만(최소 {t['min_free_gb']}+작업당 {need:.1f})"
+            lim = float(cm.get("limit_gb") or 0)
+            if lim > 0:
+                eff += f" · 실효 상한 {min(t['block_pct'], 100 * (1 - (t['min_free_gb'] + need) / lim)):.1f}%"
+        except (TypeError, ValueError, KeyError):
+            eff = f"최소 {t['min_free_gb']}GB"
         return {"ok": False, "retryable": True, "deferred": True, "commit": cm, "admission": adm["level"],
                 "reason": f"가상 메모리(commit) 부족: {cm.get('used_gb')}/{cm.get('limit_gb')}GB ({cm.get('percent')}%) · "
-                          f"여유 {cm.get('free_gb')}GB · 최소 {t['min_free_gb']}GB·상한 {t['block_pct']}% 기준 · 시작 보류 · "
+                          f"여유 {cm.get('free_gb')}GB · {eff}·상한 {t['block_pct']}% 기준 · 시작 보류 · "
                           + adm["reason"].split(" → ", 1)[-1]}
     return None
 
