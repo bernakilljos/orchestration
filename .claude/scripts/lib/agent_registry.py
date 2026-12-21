@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 ROOT = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path(__file__).resolve().parents[3])
+DB = ROOT / ".claude" / "state" / "orca.db"   # 12-21 R375 9243a099: 기록 경로 1곳 (시험은 이 상수를 임시 DB 로 교체 · supervisor·runner 와 같은 방식)
 AGENTS_DIR = ROOT / ".claude" / "agents"
 LIB = ROOT / ".claude" / "scripts" / "lib"
 
@@ -514,7 +515,7 @@ def _metrics(results: Dict[str, Dict[str, Any]], waves: List[List[str]], wall_s:
 
 def _record_run(goal_id: int, metrics: Dict[str, Any]) -> None:
     import sqlite3
-    with sqlite3.connect(str(ROOT / ".claude" / "state" / "orca.db")) as c:
+    with sqlite3.connect(str(DB)) as c:
         c.execute("CREATE TABLE IF NOT EXISTS agent_dag_runs (run_id INTEGER PRIMARY KEY AUTOINCREMENT, "
                   "goal_id INTEGER, metrics TEXT, created_at INTEGER)")
         c.execute("INSERT INTO agent_dag_runs (goal_id, metrics, created_at) VALUES (?, ?, ?)",
@@ -525,7 +526,7 @@ def _record_tasks(goal_id: int, tasks: List[Dict[str, Any]], results: Dict[str, 
     """DAG 노드를 goal 의 task 로 기록 (선택 Agent·세션·상태 추적)."""
     import sqlite3
     status_map = {"ok": "completed", "failed": "failed", "skipped": "skipped"}
-    with sqlite3.connect(str(ROOT / ".claude" / "state" / "orca.db")) as c:
+    with sqlite3.connect(str(DB)) as c:
         for seq, t in enumerate(tasks):
             r = results.get(t["id"], {})
             spec = {"kind": "agent", "dag_node": t["id"], "needs": t.get("needs"), "depends_on": t.get("depends_on"),

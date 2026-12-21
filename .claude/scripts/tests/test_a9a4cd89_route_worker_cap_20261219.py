@@ -11,6 +11,14 @@ sys.path.insert(0, str(LIB))
 import repair_sandbox  # noqa: E402
 import router  # noqa: E402
 
+@pytest.fixture(autouse=True)
+def _isolated_state(tmp_path, monkeypatch):
+    """12-21 R375 9243a099: route() 가 운영 orca.db 에 쓰던 누출 차단 — 임시 ROOT · 스키마는 정본 init_schema 로."""
+    monkeypatch.setenv("ORCHESTRATION_ROOT", str(tmp_path))
+    import state_db
+    state_db.init_schema()
+
+
 def _cm(pct, total_gb=16, cpu=10.0):
     return {"phys_percent": pct, "phys_total_gb": total_gb, "cpu_percent": cpu}
 

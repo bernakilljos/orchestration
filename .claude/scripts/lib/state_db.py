@@ -29,6 +29,71 @@ except ImportError:   # lib 부분 복사본(orch_names 누락) — 훅·Broker 
     def state_db_filename():
       return "orca.db"
 
+# 12-21 R375 9243a099·d9c3c29a: 시험 실행 컨텍스트의 운영 DB 쓰기 차단 (fail closed)
+#   명시 컨텍스트 = ORCH_RUN_CONTEXT=test + ORCH_PROTECTED_STATE_DB=<실제 운영 DB> (tests/conftest.py 가 import 전에 설정 · 자식 프로세스는 env 로 상속)
+#   PYTEST_CURRENT_TEST·파일명으로 판별하지 않음 · 대상 = 이 kit 의 실제 .claude/state/<state_db> (경로 정규화 후 비교)
+#   허용 = ORCHESTRATION_ROOT 등으로 다른(임시) 경로 · 같은 파일이라도 URI mode=ro/immutable=1 읽기 · 운영 실행(컨텍스트 없음)은 변화 없음
+#   차단 = sqlite3.connect 감사 이벤트에서 PermissionError → 호출자 예외(조용한 성공 X)
+#   한계 = state_db 를 import 한 프로세스만 (DB 경로 직접 하드코딩 줄은 1c068c37 잔여)
+def _operational_db_file() -> Path:
+  # 보호 대상 = conftest 가 명시한 ORCH_PROTECTED_STATE_DB (자식·임시 복사 kit 도 같은 실제 운영 DB 를 기준으로 판정 ·
+  #   복사본이 자기 위치의 임시 DB 를 운영으로 오판하던 것 방지) · 없으면 이 파일이 속한 kit 의 state DB
+  explicit = os.environ.get("ORCH_PROTECTED_STATE_DB", "").strip()
+  if explicit:
+    return Path(explicit)
+  cur = Path(__file__).resolve().parent
+  while cur != cur.parent:
+    if (cur / ".claude" / "scripts").exists():
+      return cur / ".claude" / "state" / _names.state_db_filename()
+    cur = cur.parent
+  return Path.cwd() / ".claude" / "state" / _names.state_db_filename()
+
+
+def _canon(p) -> str:
+  try:
+    return os.path.normcase(os.path.realpath(str(p)))
+  except (OSError, ValueError):
+    return os.path.normcase(os.path.abspath(str(p)))
+
+
+def _is_test_context() -> bool:
+  return os.environ.get("ORCH_RUN_CONTEXT", "").strip().lower() == "test"
+
+
+def _operational_write_attempt(database) -> bool:
+  """시험 컨텍스트에서 운영 state DB 에 쓰기 가능한 연결인가 (판정 전용 · 부작용 없음)."""
+  if not _is_test_context():
+    return False
+  try:
+    raw = os.fsdecode(database)
+  except TypeError:
+    raw = str(database)
+  if raw in ("", ":memory:"):
+    return False
+  path = raw
+  if raw.startswith("file:"):
+    path, _, query = raw[5:].partition("?")
+    opts = query.split("&")
+    if "mode=ro" in opts or "immutable=1" in opts or "mode=memory" in opts:
+      return False
+    if path.startswith("///"):
+      path = path[3:]
+  if not path:
+    return False
+  op = _operational_db_file()
+  return _canon(path) == _canon(op)
+
+
+def _guard_audit(event, args):
+  if event == "sqlite3.connect" and args and _operational_write_attempt(args[0]):
+    raise PermissionError(f"[state_db] 시험 실행(ORCH_RUN_CONTEXT=test)에서 운영 DB 쓰기 연결 차단: {args[0]} "
+                          f"— ORCHESTRATION_ROOT 를 임시 폴더로 지정하거나 읽기는 URI mode=ro 사용")
+
+
+if not getattr(_sys_names, "_orch_state_db_guard", False):
+  _sys_names.addaudithook(_guard_audit)
+  _sys_names._orch_state_db_guard = True
+
 # Thread-local lock to prevent concurrent DB access issues on Windows
 _db_lock = threading.Lock()
 

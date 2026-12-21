@@ -37,7 +37,55 @@ def _ensure_all_schema():
     sh._ensure_heal_schema()
 
 
-_ensure_all_schema()
+# 12-21 R375 9243a099: 이 모듈은 운영 orca.db 에 goals·tasks·self_heal_events 행을 직접 만들고 지웠다(시험 운영 쓰기)
+#   → 모듈 전체를 임시 ROOT 의 DB 로 격리 · 라이브러리의 import 시점 DB 상수(supervisor·self_healing·runner·ops_metrics·
+#   platform_api·tech_discovery)도 같은 임시 DB 로 · 모듈 끝나면 env·상수 원복 (같은 프로세스의 다른 시험 모듈에 새지 않게)
+import os as _os_iso  # noqa: E402
+import tempfile as _tf  # noqa: E402
+import ops_metrics as _om  # noqa: E402
+import platform_api as _api  # noqa: E402
+import tech_discovery as _td  # noqa: E402
+import agent_registry as _ar  # noqa: E402
+
+_ISO_MODS = (supervisor, sh, runner, _om, _api, _td, _ar)
+_SAVED = {}
+_TMP = None
+
+
+def _isolate():
+    global DB, _TMP
+    _TMP = _tf.TemporaryDirectory(prefix="p12-ops-", ignore_cleanup_errors=True)
+    root = Path(_TMP.name)
+    (root / ".claude" / "state").mkdir(parents=True)
+    _SAVED["env"] = _os_iso.environ.get("ORCHESTRATION_ROOT")
+    _SAVED["DB"] = DB
+    _os_iso.environ["ORCHESTRATION_ROOT"] = str(root)
+    # supervisor._heal_module() 은 self_healing 을 매번 새로 읽어 import 시점 DB 상수를 운영으로 다시 만든다 →
+    #   이 모듈 동안만 이미 임시 DB 로 바꾼 sh 를 돌려준다 (CLAUDE_PROJECT_DIR 교체는 repair_sandbox 설정 경로까지 바꿔 X)
+    _SAVED["_heal_module"] = supervisor._heal_module
+    supervisor._heal_module = lambda: sh
+    new = state_db.get_db_path()
+    for m in _ISO_MODS:
+        if hasattr(m, "DB"):
+            _SAVED[m.__name__] = m.DB
+            m.DB = new
+    DB = new
+
+
+def _restore():
+    global DB
+    for m in _ISO_MODS:
+        if m.__name__ in _SAVED:
+            m.DB = _SAVED[m.__name__]
+    DB = _SAVED.get("DB", DB)
+    if _SAVED.get("env") is None:
+        _os_iso.environ.pop("ORCHESTRATION_ROOT", None)
+    else:
+        _os_iso.environ["ORCHESTRATION_ROOT"] = _SAVED["env"]
+    if "_heal_module" in _SAVED:
+        supervisor._heal_module = _SAVED["_heal_module"]
+    if _TMP is not None:
+        _TMP.cleanup()
 
 
 def _goal(spec, status="REPAIRING"):
@@ -71,12 +119,16 @@ HEAL = {"test_cmd": "python -m pytest x -q", "allow_paths": ["x/a.py"]}
 
 
 def setup_module(_):
+    _isolate()
     _ensure_all_schema()
     _cleanup()
 
 
 def teardown_module(_):
-    _cleanup()
+    try:
+        _cleanup()
+    finally:
+        _restore()
 
 
 def test_notification_not_registered(tmp_path):

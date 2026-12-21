@@ -21,6 +21,22 @@ from datetime import datetime
 # 시험은 HOME·USERPROFILE 로 격리한다 — 실행한 계정의 CLAUDE_CONFIG_DIR 이 새어 들어오면 실제 계정 폴더를 읽는다 (필요한 시험은 직접 설정)
 import os as _os
 _os.environ.pop("CLAUDE_CONFIG_DIR", None)
+# 12-21 R375 9243a099·d9c3c29a: 명시 실행 컨텍스트 — 시험 모듈 import 전에 설정 · 자식 프로세스는 env 로 상속 ·
+#   state_db 감사 훅이 이 컨텍스트의 운영 orca.db 쓰기 연결을 차단(fail closed · 읽기 mode=ro·임시 경로는 허용)
+_os.environ["ORCH_RUN_CONTEXT"] = "test"
+def _protected_state_db() -> str:
+    lib = Path(__file__).resolve().parents[1] / "lib"
+    try:
+        if str(lib) not in sys.path:
+            sys.path.insert(0, str(lib))
+        import orch_names as _on   # 파일 이름 정본 1곳 (물리 전환 = 승인 단계)
+        name = _on.state_db_filename()
+    except Exception:
+        name = "orca.db"
+    return str(Path(__file__).resolve().parents[3] / ".claude" / "state" / name)
+
+
+_os.environ.setdefault("ORCH_PROTECTED_STATE_DB", _protected_state_db())
 
 
 def _quiet_git_auto_maintenance(env) -> None:
