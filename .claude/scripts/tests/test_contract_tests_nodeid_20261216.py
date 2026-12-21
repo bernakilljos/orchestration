@@ -118,6 +118,14 @@ def test_gate_outcomes_environment_disables_contract_recording(monkeypatch, tmp_
     assert "ORCA_BATCH_OUTCOMES" in os.environ
 
 
+def _runtime_dir() -> Path:
+    """12-21 R375 7d710b12: 하위 pytest 로 돌릴 임시 시험 파일 자리 — 종전 = git 이 추적하는 tests 폴더 바로 아래에 만들어
+    다른 세션의 git diff·Stop 계약 판정에 «새 시험 파일» 로 잡혔다 → .gitignore 된 하위 폴더 (conftest 기록 경로는 그대로 · 저장소 안)."""
+    d = ROOT / ".claude/scripts/tests/_t00_runtime"
+    d.mkdir(exist_ok=True)
+    return d
+
+
 def test_subprocess_xdist_controller_records_results(tmp_path):
     sid = "t00-xdist-" + uuid.uuid4().hex
     env = os.environ.copy()
@@ -140,7 +148,7 @@ def test_subprocess_empty_failed_and_skipped_results_are_recorded(tmp_path):
     env["CLAUDE_CODE_SESSION_ID"] = sid
     env.pop("ORCA_BATCH_OUTCOMES", None)
     env.pop("ORCA_BATCH_PLANNED", None)
-    test_path = ROOT / ".claude/scripts/tests" / f"test_t00_runtime_{uuid.uuid4().hex}.py"
+    test_path = _runtime_dir() / f"test_t00_runtime_{uuid.uuid4().hex}.py"
     test_path.write_text(
         "def test_pass():\n    assert True\n"
         "def test_skip():\n    import pytest; pytest.skip('분기 검증')\n"
@@ -172,7 +180,7 @@ def test_pending_rereads_record_created_by_background_pytest(tmp_path):
     sid = "t00-background-" + uuid.uuid4().hex
     started = tmp_path / "pytest-started"
     release = tmp_path / "pytest-release"
-    test_path = ROOT / ".claude/scripts/tests" / f"test_t00_background_{uuid.uuid4().hex}.py"
+    test_path = _runtime_dir() / f"test_t00_background_{uuid.uuid4().hex}.py"
     test_path.write_text(
         "import os\nfrom pathlib import Path\n"
         "def test_wait_for_parent_release():\n"
@@ -197,7 +205,7 @@ def test_pending_rereads_record_created_by_background_pytest(tmp_path):
         while not started.exists() and proc.poll() is None and __import__("time").monotonic() < deadline:
             __import__("time").sleep(0.02)
         assert started.exists(), "하위 pytest가 대기 상태에 들어가지 않음"
-        assert ct.pending(ROOT, sid) == {".claude/scripts/tests/" + test_path.name: [".claude/scripts/tests/" + test_path.name]}
+        assert ct.pending(ROOT, sid) == {".claude/scripts/tests/_t00_runtime/" + test_path.name: [".claude/scripts/tests/_t00_runtime/" + test_path.name]}
         release.write_text("release", encoding="utf-8")
         output, _ = proc.communicate(timeout=30)
         assert proc.returncode == 0, output
@@ -212,9 +220,9 @@ def test_pending_rereads_record_created_by_background_pytest(tmp_path):
 
 def test_subprocess_does_not_reuse_stale_passing_run(tmp_path):
     sid = "t00-stale-subprocess-" + uuid.uuid4().hex
-    test_path = ROOT / ".claude/scripts/tests" / f"test_t00_stale_{uuid.uuid4().hex}.py"
-    rel = ".claude/scripts/tests/" + test_path.name
-    nodeid = "tests/" + test_path.name + "::test_failure"
+    test_path = _runtime_dir() / f"test_t00_stale_{uuid.uuid4().hex}.py"
+    rel = ".claude/scripts/tests/_t00_runtime/" + test_path.name
+    nodeid = "tests/_t00_runtime/" + test_path.name + "::test_failure"
     test_path.write_text("def test_failure():\n    assert False\n", encoding="utf-8")
     run_dir = ROOT / ".claude/state/contract-tests/runs"
     run_dir.mkdir(parents=True, exist_ok=True)

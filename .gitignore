@@ -172,3 +172,6 @@ outputs/
 
 # 2026-10-26: Verified Repair sandbox (worktree 격리 환경)
 .repair-sandbox/
+
+# 12-21 R375 7d710b12: test_contract_tests_nodeid 가 하위 pytest 로 돌리는 임시 시험 파일 자리
+.claude/scripts/tests/_t00_runtime/
