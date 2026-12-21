@@ -33,6 +33,11 @@ def run(ctx):
         elif name == "Bash":
             resp = ctx.payload.get("tool_response")
             out = resp if isinstance(resp, str) else " ".join(str((resp or {}).get(k) or "") for k in ("stdout", "stderr", "output"))
+            # R375 7d710b12 (12-21 실측 · Claude Code 2.1.348 transcript toolUseResult): 백그라운드 Bash 응답은 출력 파일을
+            #   구조화 필드 backgroundOutputPath 로만 준다 (stdout 빈 값) → 그동안 백그라운드 시험 결과가 계약 시험에 연결된 적 없음
+            bg = (resp or {}).get("backgroundOutputPath") if isinstance(resp, dict) else None
+            if isinstance(bg, str) and bg:
+                out += f" Output is being written to: {bg}"
             _lib(root).record_bash(root, sid, str(ti.get("command") or ""), out)
     except Exception:  # noqa: BLE001 — 기록 실패로 작업을 막지 않는다
         pass

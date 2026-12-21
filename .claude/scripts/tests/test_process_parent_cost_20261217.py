@@ -2,6 +2,7 @@
 import os
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -108,7 +109,8 @@ def test_watcher_takes_one_snapshot_per_cycle(monkeypatch):
     monkeypatch.setattr(runner, "ppid_snapshot", snap)
     calls = [0]
     kids = psutil.Process.children
-    monkeypatch.setattr(psutil.Process, "children", lambda self, recursive=False: calls.__setitem__(0, calls[0] + 1) or kids(self, recursive))
+    me = threading.get_ident()   # 12-21 gate82: 같은 xdist 작업자에 앞 시험이 남긴 데몬 스레드(메모리 감시 등)의 children 호출까지 세어 1 == 0 실패 → 관측 함수를 부른 이 스레드 호출만 셈 (계약 그대로)
+    monkeypatch.setattr(psutil.Process, "children", lambda self, recursive=False: calls.__setitem__(0, calls[0] + (threading.get_ident() == me)) or kids(self, recursive))
     try:
         runner._watch_descendants(top.pid, owned, Stop())
         assert len(owned) >= 4 and top.pid in owned, f"owned={len(owned)} cycles={cycles[0]}"

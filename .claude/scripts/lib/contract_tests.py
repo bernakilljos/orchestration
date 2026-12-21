@@ -133,6 +133,19 @@ def _git_changed(root: Path) -> list:
     return [x for x in out if x.endswith(CODE_EXT) and not x.startswith((".ai-collab/", "docs/"))]
 
 
+def _git_untracked_tests(root: Path) -> set:
+    """추적 안 된 시험 파일(test_*.py) — git 실패 = 빈 집합 (종전 동작 유지)."""
+    import subprocess
+    try:
+        r = subprocess.run(["git", "-C", str(root), "-c", "core.quotepath=off", "ls-files", "--others", "--exclude-standard"],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return set()
+    if r.returncode != 0:
+        return set()
+    return {x.strip() for x in r.stdout.splitlines() if re.fullmatch(r"test_.*\.py", Path(x.strip()).name)}
+
+
 def _others_edits(root: Path, sid: str) -> set:
     """다른 세션이 기록한 수정 파일 (그 세션 몫 · 여기서 재촉하지 않음)."""
     d = _state_file(root, sid).parent
@@ -214,6 +227,14 @@ def record_bash(root: Path, sid: str, command: str, output: str) -> None:
     if not targets:
         return
     targets = sorted({_strip_root(root, t) for t in targets})
+    # R375 7d710b12 (12-21 실측): `cd <저장소 안 폴더>; pytest tests/x.py` 는 상대 경로라 저장소 기준 시험 경로와 안 맞아
+    #   실행 중·통과 기록이 계약 시험에 연결되지 않았다 → 맨 앞 cd 폴더(저장소 안)를 상대 경로 앞에 붙인다
+    m_cd = re.match(r"\s*cd\s+(\"[^\"]+\"|'[^']+'|\S+)\s*(?:;|&&)", command or "")
+    if m_cd:
+        base = _strip_root(root, m_cd.group(1).strip("\"'").replace("\\", "/").rstrip("/"))
+        if base and not base.startswith("/") and ":" not in base:
+            targets = sorted({t if t.startswith((base + "/", ".claude/", "/")) or ":" in t else f"{base}/{t.lstrip('./')}"
+                              for t in targets})
     started = time.time()
     run = {"at": started, "started_at": _iso(started), "targets": targets, "ok": _verdict(output)}
     m = _RX_BG_OUT.search(output or "")
@@ -403,8 +424,13 @@ def pending(root: Path, sid: str) -> dict:
         # 12-15 (ChatGPT P0-7): 훅 이벤트가 빠진 수정(Bash·Python·Agent)도 git diff 로 최종 대조 — 이 세션 시작 뒤 바뀐 파일만 ·
         #   다른 세션이 기록한 파일 제외 · 훅 기록이 실패해도 여기서 다시 잡힘 (기록 없음 ≠ 통과)
         theirs = _others_edits(root, sid)
-        for rel in _git_changed(root):
-            if rel in edits or rel in theirs:
+        changed = _git_changed(root)
+        # R375 7d710b12 (12-21 실측): 다른 시험이 실행 중 실제 tests 폴더에 잠깐 만든 추적 안 된 시험 파일
+        #   (test_contract_tests_nodeid 의 test_t00_runtime_<uuid>.py) 이 «고친 파일 + 자기 자신이 계약 시험» 으로 잡혀 Stop 을 막았다 →
+        #   훅 기록 없는 추적 안 된 시험 파일 = 기존 계약 아님 (새 시험) · 훅으로 기록한 새 시험(이 세션 Write) 은 종전대로
+        new_tests = _git_untracked_tests(root) if changed else set()
+        for rel in changed:
+            if rel in edits or rel in theirs or rel in new_tests:
                 continue
             try:
                 mt = (root / rel).stat().st_mtime
