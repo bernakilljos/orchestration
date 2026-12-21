@@ -29,6 +29,9 @@ STATUS="$PROJECT_DIR/.claude/state/auto-install-deps.status"
 THROTTLE_S=3600
 FAILS=0
 REQ_FAIL=""
+# 12-21 R375 e6c322c8: 직전 실패가 설치 뒤 실측(필수 import·브라우저 launch) 실패였으면 이번에도 실측 — 실행 파일만 있다고 ready 로 넘어가지 않게
+NEED_VERIFY=0
+grep -q '^detail=.*\(launch-chromium\|import-required\)' "$STATUS" 2>/dev/null && NEED_VERIFY=1
 if grep -q '^state=failed' "$STATUS" 2>/dev/null; then
   # 실패 재시도 = 지수 백오프(기본 10분 → 20분 → 40분 …) · 상한 6시간 (연속 실패 횟수 fails= 는 상태 파일에 누적 · 성공하면 0)
   FAILS=$(sed -n 's/^fails=\([0-9][0-9]*\)$/\1/p' "$STATUS" 2>/dev/null | head -1); FAILS="${FAILS:-1}"
@@ -112,8 +115,11 @@ if bad:
   #   chromium 실행 파일 경로(executable_path)가 파일로 있고 실행 가능할 때만 0 · 실패·예외 = 1 (설치 필요)
   CHROMIUM_CHECK="import playwright, os, sys; from playwright.sync_api import sync_playwright; p = sync_playwright().start(); e = p.chromium.executable_path; p.stop(); sys.exit(0 if e and os.path.isfile(e) and os.access(e, os.X_OK) else 1)"
   if [ "$NEED_PW" = 0 ] && ! "$PYBIN" -c "$CHROMIUM_CHECK" 2>/dev/null; then NEED_CHROMIUM=1; fi
+  # 12-21 R375 e6c322c8: 설치 뒤 실제 기능 확인 — chromium 을 headless 로 띄워 페이지 내용을 읽는다 (실행 파일 존재 ≠ 실행 가능)
+  #   설치했을 때·직전 실측 실패 재시도 때만 (매 SessionStart 실행 X · 16GB 성능 기준) · 외부 접속 없음(set_content) · 시간 상한
+  LAUNCH_CHECK="import sys; from playwright.sync_api import sync_playwright; p = sync_playwright().start(); b = p.chromium.launch(headless=True); pg = b.new_page(); pg.set_content('<p id=k>ok</p>'); ok = pg.inner_text('#k') == 'ok'; b.close(); p.stop(); sys.exit(0 if ok else 4)"
 
-  if [ "$NEED_PW" = 1 ] || [ "$NEED_REQ" = 1 ] || [ "$NEED_CHROMIUM" = 1 ]; then
+  if [ "$NEED_PW" = 1 ] || [ "$NEED_REQ" = 1 ] || [ "$NEED_CHROMIUM" = 1 ] || [ "$NEED_VERIFY" = 1 ]; then
     # 12-18: pip 을 한 번에 하나씩 (종전: pip 2개 + 브라우저 설치를 동시에 띄워 같은 site-packages 를 함께 고침) ·
     #   가상환경이면 --user 를 빼고(venv 에서 --user 는 오류) · 끝난 뒤 «같은 인터프리터» 로 import 를 다시 확인해 결과를 상태 파일에 남긴다.
     USER_FLAG="--user"
@@ -121,7 +127,7 @@ if bad:
     echo "[$TS] 설치 시작 (playwright=$NEED_PW requirements=$NEED_REQ chromium=$NEED_CHROMIUM${MISSING_REQ:+ · 누락: $(echo $MISSING_REQ | tr '\n' ' ')})" >> "$LOG"
     printf 'state=pending\nts=%s\n' "$(date +%s)" > "$STATUS"
     PYBIN="$PYBIN" REQ_FAIL="${REQ_FAIL:-}" MISSING_REQ="${MISSING_REQ:-}" REQ="${REQ:-}" REQ_CHECK="${REQ_CHECK:-}" REQ_SKIP="${REQ_SKIP:-}" FAILS="$FAILS" STATUS="$STATUS" USER_FLAG="$USER_FLAG" NEED_PW="$NEED_PW" NEED_REQ="$NEED_REQ" \
-    NEED_CHROMIUM="$NEED_CHROMIUM" CHROMIUM_CHECK="$CHROMIUM_CHECK" nohup bash -c '
+    NEED_CHROMIUM="$NEED_CHROMIUM" CHROMIUM_CHECK="$CHROMIUM_CHECK" NEED_VERIFY="$NEED_VERIFY" LAUNCH_CHECK="$LAUNCH_CHECK" nohup bash -c '
       fail="$REQ_FAIL"
       if [ "$NEED_PW" = 1 ]; then
         "$PYBIN" -m pip install --quiet $USER_FLAG playwright pillow PyMuPDF python-docx || fail="$fail pip-playwright(rc=$?)"
@@ -141,6 +147,15 @@ if bad:
       fi
       if [ -z "$fail" ] && { [ "$NEED_CHROMIUM" = 1 ] || { [ "$NEED_PW" = 1 ] && ! "$PYBIN" -c "$CHROMIUM_CHECK" 2>/dev/null; }; }; then
         "$PYBIN" -m playwright install chromium || fail="$fail playwright-chromium(rc=$?)"
+      fi
+      # 12-21 R375 e6c322c8: 필수 import(같은 인터프리터) · 대표 기능 = 브라우저 실제 launch — 실패는 failed (기존 백오프 재시도 · 무관 capability 와 독립)
+      if [ -z "$fail" ] && { [ "$NEED_PW" = 1 ] || [ "$NEED_VERIFY" = 1 ]; }; then
+        "$PYBIN" -c "import PIL, fitz, docx" >/dev/null 2>&1 || fail="$fail import-required(PIL,fitz,docx)"
+      fi
+      if [ -z "$fail" ] && { [ "$NEED_PW" = 1 ] || [ "$NEED_CHROMIUM" = 1 ] || [ "$NEED_VERIFY" = 1 ]; }; then
+        to=""; command -v timeout >/dev/null 2>&1 && to="timeout ${AUTO_INSTALL_LAUNCH_TIMEOUT_S:-120}"
+        $to "$PYBIN" -c "$LAUNCH_CHECK" >/dev/null 2>&1; lrc=$?
+        [ "$lrc" = 0 ] || fail="$fail launch-chromium(rc=$lrc)"
       fi
       if [ -n "$fail" ]; then
         printf "state=failed\nts=%s\nfails=%s\ndetail=%s\n" "$(date +%s)" "$(( FAILS + 1 ))" "$fail" > "$STATUS"

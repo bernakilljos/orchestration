@@ -485,7 +485,8 @@ def test_installers_do_not_create_legacy_global_queue():
 
 
 # ── auto-install-deps.sh (pip 은 대역 · 실제 설치 없음) ────────────────────────────────
-def _deps(tmp: Path, *, playwright="present", pip_rc=0, kit=True, requirements=None, env_extra=None, wait=4.0, pipcheck_rc=0, reqcheck="real"):
+def _deps(tmp: Path, *, playwright="present", pip_rc=0, kit=True, requirements=None, env_extra=None, wait=4.0, pipcheck_rc=0, reqcheck="real",
+          launch_rc=0, req_import_rc=0):
     proj, fake, home = tmp / "proj", tmp / "fakebin", tmp / "home"
     for d in (proj / "plugins", fake, home):
         d.mkdir(parents=True, exist_ok=True)
@@ -507,6 +508,8 @@ def _deps(tmp: Path, *, playwright="present", pip_rc=0, kit=True, requirements=N
         f'  *"-m pip"*) echo "PIP-START $*" >> "{log.as_posix()}"; sleep 1; echo "PIP-END" >> "{log.as_posix()}"; '
         f'[ {pip_rc} -eq 0 ] && touch "{flag.as_posix()}"; exit {pip_rc};;\n'
         f'  *"-m playwright"*) echo "CHROMIUM $*" >> "{log.as_posix()}"; exit 0;;\n'
+        f'  *"chromium.launch"*) echo "LAUNCH" >> "{log.as_posix()}"; exit {launch_rc};;\n'
+        f'  *"import PIL, fitz, docx"*) echo "REQIMPORT" >> "{log.as_posix()}"; exit {req_import_rc};;\n'
         f'  *"import playwright"*) {imp};;\n'
         "esac\n"
         f'exec "{py}" "$@"\n').encode())
@@ -793,3 +796,34 @@ def test_aa60968e_init_state_db_fills_partial_db_in_target_only(tmp_path):
                "goals", "executions", "self_heal_events"} - have
     assert not missing, f"대상 DB 에 빠진 표: {sorted(missing)}"
     assert not list(watch.rglob("*.db")), "도메인 표가 대상이 아닌 CLAUDE_PROJECT_DIR 쪽 DB 에 만들어짐"
+
+
+# 12-21 R375 e6c322c8: 설치 뒤 필수 import·브라우저 실제 launch 실측 (실행 파일 존재 ≠ 실행 가능) · 평소 SessionStart 엔 실측 안 함
+@needs_bash
+def test_deps_browser_launch_failure_after_install_is_failed(tmp_path):
+    rc, calls, status, _ = _deps(tmp_path, playwright="missing", launch_rc=4)
+    assert "LAUNCH" in calls and "state=failed" in status and "launch-chromium(rc=4)" in status, (calls, status)
+
+
+@needs_bash
+def test_deps_required_import_failure_after_install_is_failed(tmp_path):
+    rc, calls, status, _ = _deps(tmp_path, playwright="missing", req_import_rc=1)
+    assert "state=failed" in status and "import-required(PIL,fitz,docx)" in status, (calls, status)
+    assert "LAUNCH" not in calls, calls                                              # 앞 단계 실패면 launch 안 함
+
+
+@needs_bash
+def test_deps_install_then_import_and_launch_ok_is_ready(tmp_path):
+    rc, calls, status, _ = _deps(tmp_path, playwright="missing")
+    assert "REQIMPORT" in calls and "LAUNCH" in calls and "state=ready" in status, (calls, status)
+
+
+@needs_bash
+def test_deps_retry_after_launch_failure_reverifies_instead_of_ready(tmp_path):
+    """직전 실패가 launch 면 설치할 것이 없어도 다시 실측 — 실행 파일만 보고 ready 로 넘어가지 않는다."""
+    _deps(tmp_path, playwright="missing", launch_rc=4)
+    rc, calls, status, _ = _deps(tmp_path, launch_rc=4, env_extra={"AUTO_INSTALL_RETRY_S": "0"})
+    assert calls.count("LAUNCH") == 2 and "state=failed" in status and "fails=2" in status, (calls, status)
+    rc, calls, status, _ = _deps(tmp_path, env_extra={"AUTO_INSTALL_RETRY_S": "0"})
+    assert calls.count("LAUNCH") == 3 and "state=ready" in status, (calls, status)
+    assert not any(c.startswith("PIP-START") for c in calls[2:]), calls             # 재설치 없이 실측만
