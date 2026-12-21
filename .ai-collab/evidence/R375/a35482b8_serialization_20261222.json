@@ -1,0 +1,576 @@
+{
+  "python": "3.14.2",
+  "orjson": "3.11.8",
+  "msgpack": "[미확인] 미설치",
+  "repeat": 7,
+  "files": [
+    {
+      "file": "state.json",
+      "bytes_on_disk": 507953,
+      "kind": "json",
+      "codecs": {
+        "json": {
+          "size": 442180,
+          "enc_ms": 12.68,
+          "dec_ms": 10.381,
+          "roundtrip_equal": true,
+          "zlib1": {
+            "size": 188476,
+            "comp_ms": 9.117,
+            "decomp_ms": 3.98
+          },
+          "zlib6": {
+            "size": 133800,
+            "comp_ms": 33.098,
+            "decomp_ms": 3.025
+          },
+          "zlib9": {
+            "size": 132240,
+            "comp_ms": 66.677,
+            "decomp_ms": 3.182
+          }
+        },
+        "json_indent2": {
+          "size": 498978,
+          "enc_ms": 12.252,
+          "dec_ms": 10.384,
+          "roundtrip_equal": true,
+          "zlib1": {
+            "size": 191762,
+            "comp_ms": 6.001,
+            "decomp_ms": 3.651
+          },
+          "zlib6": {
+            "size": 136821,
+            "comp_ms": 23.953,
+            "decomp_ms": 5.585
+          },
+          "zlib9": {
+            "size": 135306,
+            "comp_ms": 46.55,
+            "decomp_ms": 3.403
+          }
+        },
+        "orjson": {
+          "size": 429833,
+          "enc_ms": 1.089,
+          "dec_ms": 5.425,
+          "roundtrip_equal": true,
+          "zlib1": {
+            "size": 187456,
+            "comp_ms": 6.626,
+            "decomp_ms": 3.505
+          },
+          "zlib6": {
+            "size": 133234,
+            "comp_ms": 24.121,
+            "decomp_ms": 3.03
+          },
+          "zlib9": {
+            "size": 131614,
+            "comp_ms": 51.387,
+            "decomp_ms": 3.239
+          }
+        },
+        "orjson_indent2": {
+          "size": 498978,
+          "enc_ms": 0.927,
+          "dec_ms": 6.003,
+          "roundtrip_equal": true,
+          "zlib1": {
+            "size": 191762,
+            "comp_ms": 5.958,
+            "decomp_ms": 3.713
+          },
+          "zlib6": {
+            "size": 136821,
+            "comp_ms": 22.845,
+            "decomp_ms": 3.323
+          },
+          "zlib9": {
+            "size": 135306,
+            "comp_ms": 39.224,
+            "decomp_ms": 3.064
+          }
+        }
+      }
+    },
+    {
+      "file": "request-ledger.json",
+      "bytes_on_disk": 950459,
+      "kind": "json",
+      "codecs": {
+        "json": {
+          "size": 820937,
+          "enc_ms": 30.811,
+          "dec_ms": 23.296,
+          "roundtrip_equal": true,
+          "zlib1": {
+            "size": 337153,
+            "comp_ms": 14.697,
+            "decomp_ms": 7.729
+          },
+          "zlib6": {
+            "size": 233295,
+            "comp_ms": 45.272,
+            "decomp_ms": 7.958
+          },
+          "zlib9": {
+            "size": 230287,
+            "comp_ms": 72.84,
+            "decomp_ms": 6.506
+          }
+        },
+        "json_indent2": {
+          "size": 950459,
+          "enc_ms": 28.197,
+          "dec_ms": 24.342,
+          "roundtrip_equal": true,
+          "zlib1": {
+            "size": 346193,
+            "comp_ms": 11.239,
+            "decomp_ms": 5.948
+          },
+          "zlib6": {
+            "size": 239481,
+            "comp_ms": 36.015,
+            "decomp_ms": 5.275
+          },
+          "zlib9": {
+            "size": 236152,
+            "comp_ms": 64.734,
+            "decomp_ms": 5.381
+          }
+        },
+        "orjson": {
+          "size": 794245,
+          "enc_ms": 2.128,
+          "dec_ms": 14.54,
+          "roundtrip_equal": true,
+          "zlib1": {
+            "size": 332088,
+            "comp_ms": 12.21,
+            "decomp_ms": 6.973
+          },
+          "zlib6": {
+            "size": 232073,
+            "comp_ms": 34.485,
+            "decomp_ms": 5.292
+          },
+          "zlib9": {
+            "size": 229203,
+            "comp_ms": 62.742,
+            "decomp_ms": 5.013
+          }
+        },
+        "orjson_indent2": {
+          "size": 950459,
+          "enc_ms": 2.794,
+          "dec_ms": 10.174,
+          "roundtrip_equal": true,
+          "zlib1": {
+            "size": 346193,
+            "comp_ms": 13.189,
+            "decomp_ms": 6.506
+          },
+          "zlib6": {
+            "size": 239481,
+            "comp_ms": 29.518,
+            "decomp_ms": 4.985
+          },
+          "zlib9": {
+            "size": 236152,
+            "comp_ms": 52.764,
+            "decomp_ms": 4.614
+          }
+        }
+      }
+    },
+    {
+      "file": "jsonl-scan-cache.json",
+      "bytes_on_disk": 4413994,
+      "kind": "json",
+      "codecs": {
+        "json": {
+          "size": 4777053,
+          "enc_ms": 140.996,
+          "dec_ms": 122.747,
+          "roundtrip_equal": true,
+          "zlib1": {
+            "size": 2322479,
+            "comp_ms": 56.671,
+            "decomp_ms": 25.523
+          },
+          "zlib6": {
+            "size": 1756076,
+            "comp_ms": 171.7,
+            "decomp_ms": 23.467
+          },
+          "zlib9": {
+            "size": 1727362,
+            "comp_ms": 356.015,
+            "decomp_ms": 22.989
+          }
+        },
+        "json_indent2": {
+          "size": 8041595,
+          "enc_ms": 110.756,
+          "dec_ms": 132.322,
+          "roundtrip_equal": true,
+          "zlib1": {
+            "size": 2437134,
+            "comp_ms": 50.265,
+            "decomp_ms": 27.148
+          },
+          "zlib6": {
+            "size": 1834928,
+            "comp_ms": 176.63,
+            "decomp_ms": 31.893
+          },
+          "zlib9": {
+            "size": 1793369,
+            "comp_ms": 378.738,
+            "decomp_ms": 30.202
+          }
+        },
+        "orjson": {
+          "size": 4413994,
+          "enc_ms": 18.144,
+          "dec_ms": 29.415,
+          "roundtrip_equal": true,
+          "zlib1": {
+            "size": 2274391,
+            "comp_ms": 27.837,
+            "decomp_ms": 13.609
+          },
+          "zlib6": {
+            "size": 1729805,
+            "comp_ms": 116.587,
+            "decomp_ms": 17.354
+          },
+          "zlib9": {
+            "size": 1708013,
+            "comp_ms": 207.402,
+            "decomp_ms": 18.802
+          }
+        },
+        "orjson_indent2": {
+          "size": 8041595,
+          "enc_ms": 14.114,
+          "dec_ms": 39.588,
+          "roundtrip_equal": true,
+          "zlib1": {
+            "size": 2437134,
+            "comp_ms": 75.412,
+            "decomp_ms": 41.416
+          },
+          "zlib6": {
+            "size": 1834928,
+            "comp_ms": 184.179,
+            "decomp_ms": 24.128
+          },
+          "zlib9": {
+            "size": 1793369,
+            "comp_ms": 165.797,
+            "decomp_ms": 14.238
+          }
+        }
+      }
+    },
+    {
+      "file": "regression-gate.json",
+      "bytes_on_disk": 1622378,
+      "kind": "json",
+      "codecs": {
+        "json": {
+          "size": 1561613,
+          "enc_ms": 10.102,
+          "dec_ms": 6.558,
+          "roundtrip_equal": true,
+          "zlib1": {
+            "size": 881228,
+            "comp_ms": 11.319,
+            "decomp_ms": 4.898
+          },
+          "zlib6": {
+            "size": 656478,
+            "comp_ms": 29.404,
+            "decomp_ms": 4.701
+          },
+          "zlib9": {
+            "size": 669287,
+            "comp_ms": 45.367,
+            "decomp_ms": 8.549
+          }
+        },
+        "json_indent2": {
+          "size": 1661899,
+          "enc_ms": 19.068,
+          "dec_ms": 10.543,
+          "roundtrip_equal": true,
+          "zlib1": {
+            "size": 886002,
+            "comp_ms": 20.522,
+            "decomp_ms": 8.178
+          },
+          "zlib6": {
+            "size": 659546,
+            "comp_ms": 50.806,
+            "decomp_ms": 8.336
+          },
+          "zlib9": {
+            "size": 672502,
+            "comp_ms": 77.73,
+            "decomp_ms": 8.893
+          }
+        },
+        "orjson": {
+          "size": 1546387,
+          "enc_ms": 1.516,
+          "dec_ms": 3.102,
+          "roundtrip_equal": true,
+          "zlib1": {
+            "size": 880403,
+            "comp_ms": 11.752,
+            "decomp_ms": 4.74
+          },
+          "zlib6": {
+            "size": 656157,
+            "comp_ms": 30.696,
+            "decomp_ms": 4.738
+          },
+          "zlib9": {
+            "size": 668949,
+            "comp_ms": 44.181,
+            "decomp_ms": 5.072
+          }
+        },
+        "orjson_indent2": {
+          "size": 1661899,
+          "enc_ms": 0.958,
+          "dec_ms": 2.512,
+          "roundtrip_equal": true,
+          "zlib1": {
+            "size": 886002,
+            "comp_ms": 12.014,
+            "decomp_ms": 4.813
+          },
+          "zlib6": {
+            "size": 659546,
+            "comp_ms": 29.604,
+            "decomp_ms": 4.782
+          },
+          "zlib9": {
+            "size": 672502,
+            "comp_ms": 42.454,
+            "decomp_ms": 5.101
+          }
+        }
+      }
+    },
+    {
+      "file": "dispatch-log.jsonl",
+      "bytes_on_disk": 2003000,
+      "kind": "jsonl",
+      "codecs": {
+        "json": {
+          "size": 2003000,
+          "enc_ms": 14.87,
+          "dec_ms": 11.748,
+          "roundtrip_equal": true,
+          "zlib1": {
+            "size": 266892,
+            "comp_ms": 2.978,
+            "decomp_ms": 2.328
+          },
+          "zlib6": {
+            "size": 184691,
+            "comp_ms": 11.921,
+            "decomp_ms": 2.466
+          },
+          "zlib9": {
+            "size": 186400,
+            "comp_ms": 27.675,
+            "decomp_ms": 4.04
+          }
+        },
+        "json_indent2": {
+          "size": 2221706,
+          "enc_ms": 14.151,
+          "dec_ms": 12.002,
+          "roundtrip_equal": true,
+          "zlib1": {
+            "size": 272828,
+            "comp_ms": 3.232,
+            "decomp_ms": 2.392
+          },
+          "zlib6": {
+            "size": 188011,
+            "comp_ms": 12.05,
+            "decomp_ms": 2.482
+          },
+          "zlib9": {
+            "size": 189952,
+            "comp_ms": 22.522,
+            "decomp_ms": 2.504
+          }
+        },
+        "orjson": {
+          "size": 1918983,
+          "enc_ms": 1.589,
+          "dec_ms": 5.44,
+          "roundtrip_equal": true,
+          "zlib1": {
+            "size": 264017,
+            "comp_ms": 2.998,
+            "decomp_ms": 2.402
+          },
+          "zlib6": {
+            "size": 183469,
+            "comp_ms": 11.06,
+            "decomp_ms": 2.285
+          },
+          "zlib9": {
+            "size": 185304,
+            "comp_ms": 20.831,
+            "decomp_ms": 2.443
+          }
+        },
+        "orjson_indent2": {
+          "size": 2221706,
+          "enc_ms": 2.66,
+          "dec_ms": 6.355,
+          "roundtrip_equal": true,
+          "zlib1": {
+            "size": 272828,
+            "comp_ms": 5.536,
+            "decomp_ms": 4.205
+          },
+          "zlib6": {
+            "size": 188011,
+            "comp_ms": 22.524,
+            "decomp_ms": 4.476
+          },
+          "zlib9": {
+            "size": 189952,
+            "comp_ms": 39.761,
+            "decomp_ms": 4.216
+          }
+        }
+      }
+    },
+    {
+      "file": "token-usage.jsonl",
+      "bytes_on_disk": 361806,
+      "kind": "jsonl",
+      "codecs": {
+        "json": {
+          "size": 362326,
+          "enc_ms": 3.773,
+          "dec_ms": 2.598,
+          "roundtrip_equal": true,
+          "zlib1": {
+            "size": 57597,
+            "comp_ms": 1.006,
+            "decomp_ms": 0.538
+          },
+          "zlib6": {
+            "size": 36348,
+            "comp_ms": 3.49,
+            "decomp_ms": 0.593
+          },
+          "zlib9": {
+            "size": 40121,
+            "comp_ms": 6.702,
+            "decomp_ms": 0.63
+          }
+        },
+        "json_indent2": {
+          "size": 441440,
+          "enc_ms": 3.409,
+          "dec_ms": 2.844,
+          "roundtrip_equal": true,
+          "zlib1": {
+            "size": 59520,
+            "comp_ms": 0.974,
+            "decomp_ms": 0.903
+          },
+          "zlib6": {
+            "size": 37491,
+            "comp_ms": 4.302,
+            "decomp_ms": 0.873
+          },
+          "zlib9": {
+            "size": 41884,
+            "comp_ms": 4.974,
+            "decomp_ms": 0.707
+          }
+        },
+        "orjson": {
+          "size": 338083,
+          "enc_ms": 0.398,
+          "dec_ms": 1.541,
+          "roundtrip_equal": true,
+          "zlib1": {
+            "size": 57401,
+            "comp_ms": 1.039,
+            "decomp_ms": 0.514
+          },
+          "zlib6": {
+            "size": 36196,
+            "comp_ms": 3.225,
+            "decomp_ms": 0.524
+          },
+          "zlib9": {
+            "size": 39921,
+            "comp_ms": 6.035,
+            "decomp_ms": 0.567
+          }
+        },
+        "orjson_indent2": {
+          "size": 441440,
+          "enc_ms": 0.541,
+          "dec_ms": 2.016,
+          "roundtrip_equal": true,
+          "zlib1": {
+            "size": 59520,
+            "comp_ms": 1.216,
+            "decomp_ms": 0.941
+          },
+          "zlib6": {
+            "size": 37491,
+            "comp_ms": 5.276,
+            "decomp_ms": 0.964
+          },
+          "zlib9": {
+            "size": 41884,
+            "comp_ms": 5.163,
+            "decomp_ms": 0.722
+          }
+        }
+      }
+    }
+  ],
+  "edge": {
+    "json": {
+      "korean": "동등",
+      "big_int_2^70": "동등",
+      "int64_max": "동등",
+      "nan": "동등",
+      "inf": "동등",
+      "nested_200": "동등",
+      "int_key": "불일치(\"{'1': 'a'}\")",
+      "float": "동등"
+    },
+    "orjson": {
+      "korean": "동등",
+      "big_int_2^70": "예외 TypeError",
+      "int64_max": "동등",
+      "nan": "불일치(\"{'x': None}\")",
+      "inf": "불일치(\"{'x': None}\")",
+      "nested_200": "동등",
+      "int_key": "예외 TypeError",
+      "float": "동등"
+    }
+  }
+}

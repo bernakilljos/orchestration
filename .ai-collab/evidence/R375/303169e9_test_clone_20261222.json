@@ -1,0 +1,6217 @@
+{
+  "tests_total": 3685,
+  "tests_scanned_min_nodes": 3582,
+  "min_nodes": 25,
+  "thresh": 0.9,
+  "parse_errors": [],
+  "summary": {
+    "Type-1/2 완전 중복": {
+      "groups": 31,
+      "members": 67,
+      "removable_if_approved": 1
+    },
+    "Type-3 유사": {
+      "groups": 174,
+      "members": 487,
+      "removable_if_approved": 15
+    },
+    "같은 생산 호출 묶음": {
+      "groups": 3,
+      "members": 7,
+      "removable_if_approved": 0
+    }
+  },
+  "keep_reason_dist": {
+    "다른 R/key 증거 인용(파일)": 532,
+    "보존 사유 없음(검토 대상)": 25,
+    "parametrize(실행 수 != 함수 수)": 45,
+    "회귀 고정 시험 파일(이름 패턴)": 35,
+    "역검증 시험(이름)": 5
+  },
+  "timed_tests_known": 138,
+  "groups": [
+    {
+      "kind": "Type-1/2 완전 중복",
+      "sim": 1.0,
+      "why": "정규화 AST 지문 동일",
+      "members": [
+        {
+          "id": "test_3490ba71_gate_mem_env_20261220.py::test_migrated_list_moved_out_of_pending",
+          "nodes": 35,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_3490ba71_gate_mem_wait_env_20261220.py::test_moved_out_of_pending",
+          "nodes": 35,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-1/2 완전 중복",
+      "sim": 1.0,
+      "why": "정규화 AST 지문 동일",
+      "members": [
+        {
+          "id": "test_3490ba71_gate_mem_env_20261220.py::test_operator_env_strips_both_names",
+          "nodes": 56,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_3490ba71_gate_mem_wait_env_20261220.py::test_operator_env_strips_both_names",
+          "nodes": 56,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-1/2 완전 중복",
+      "sim": 1.0,
+      "why": "정규화 AST 지문 동일",
+      "members": [
+        {
+          "id": "test_52603ca4_decision_unit_20261214.py::test_legit_affirmative_decision_still_accepted",
+          "nodes": 45,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_52603ca4_decision_unit_20261214.py::test_54dc_particle_after_name_still_accepted",
+          "nodes": 45,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-1/2 완전 중복",
+      "sim": 1.0,
+      "why": "정규화 AST 지문 동일",
+      "members": [
+        {
+          "id": "test_7d710b12_bg_stale_20261221.py::test_live_process_with_target_in_flight",
+          "nodes": 37,
+          "keep_reasons": [],
+          "sec": null
+        },
+        {
+          "id": "test_7d710b12_bg_stale_20261221.py::test_relative_cd_command_matches_by_name",
+          "nodes": 37,
+          "keep_reasons": [],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 1
+    },
+    {
+      "kind": "Type-1/2 완전 중복",
+      "sim": 1.0,
+      "why": "정규화 AST 지문 동일",
+      "members": [
+        {
+          "id": "test_7ef56c5b_run_dag_upper_stop_20261219.py::test_user_stop_other_session_ignored",
+          "nodes": 44,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_7ef56c5b_run_dag_upper_stop_20261219.py::test_user_stop_superseded_by_new_instruction",
+          "nodes": 44,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-1/2 완전 중복",
+      "sim": 1.0,
+      "why": "정규화 AST 지문 동일",
+      "members": [
+        {
+          "id": "test_873b4541_resource_conflict_20261221.py::test_readers_share_and_disjoint_writers_run_together",
+          "nodes": 28,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_873b4541_resource_conflict_20261221.py::test_disjoint_writes_still_parallel",
+          "nodes": 28,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-1/2 완전 중복",
+      "sim": 1.0,
+      "why": "정규화 AST 지문 동일",
+      "members": [
+        {
+          "id": "test_873b4541_resource_conflict_20261221.py::test_client_waits_for_derived_server_port_but_clients_share",
+          "nodes": 41,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_873b4541_resource_conflict_20261221.py::test_derived_db_writer_blocks_reader_only_on_same_db",
+          "nodes": 41,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-1/2 완전 중복",
+      "sim": 1.0,
+      "why": "정규화 AST 지문 동일",
+      "members": [
+        {
+          "id": "test_agent_counts_by_memory.py::test_subagent_table_16gb",
+          "nodes": 40,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_agent_counts_by_memory.py::test_multiagent_table_16gb",
+          "nodes": 40,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-1/2 완전 중복",
+      "sim": 1.0,
+      "why": "정규화 AST 지문 동일",
+      "members": [
+        {
+          "id": "test_approval_gate_mentions.py::test_document_write_mention_not_flagged",
+          "nodes": 26,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_approval_gate_mentions.py::test_search_pattern_mention_not_flagged",
+          "nodes": 26,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-1/2 완전 중복",
+      "sim": 1.0,
+      "why": "정규화 AST 지문 동일",
+      "members": [
+        {
+          "id": "test_approval_gate_p0.py::test_r353_plain_push_with_read_only_neighbors_not_flagged",
+          "nodes": 73,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_approval_gate_p0.py::test_bg_s6a_search_pattern_with_print_only_awk_is_mention",
+          "nodes": 41,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-1/2 완전 중복",
+      "sim": 1.0,
+      "why": "정규화 AST 지문 동일",
+      "members": [
+        {
+          "id": "test_approval_gate_p0.py::test_r353_risky_push_chains_still_flagged",
+          "nodes": 113,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_approval_gate_p0.py::test_bg_s6a_real_call_or_executing_pipe_still_blocked",
+          "nodes": 56,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-1/2 완전 중복",
+      "sim": 1.0,
+      "why": "정규화 AST 지문 동일",
+      "members": [
+        {
+          "id": "test_block_visible_windows_quoted.py::test_real_window_script_execution_still_blocked",
+          "nodes": 35,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "회귀 고정 시험 파일(이름 패턴)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_block_visible_windows_quoted.py::test_54b3_intended_window_is_allowed_only_when_declared",
+          "nodes": 35,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "회귀 고정 시험 파일(이름 패턴)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-1/2 완전 중복",
+      "sim": 1.0,
+      "why": "정규화 AST 지문 동일",
+      "members": [
+        {
+          "id": "test_cfe06603_termination_paths_20261214.py::test_context_error_still_closes_browser",
+          "nodes": 37,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_cfe06603_termination_paths_20261214.py::test_cancel_still_closes_browser",
+          "nodes": 37,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-1/2 완전 중복",
+      "sim": 1.0,
+      "why": "정규화 AST 지문 동일",
+      "members": [
+        {
+          "id": "test_gpu_status_20261214.py::TestGpuAdmission::test_admission_denied_vram_exceeds_threshold",
+          "nodes": 65,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_gpu_status_20261214.py::TestGpuAdmission::test_admission_denied_util_exceeds_threshold",
+          "nodes": 65,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-1/2 완전 중복",
+      "sim": 1.0,
+      "why": "정규화 AST 지문 동일",
+      "members": [
+        {
+          "id": "test_gpu_status_20261214.py::TestGpuAdmission::test_admission_none_no_gpu",
+          "nodes": 57,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_gpu_status_20261214.py::TestGpuAdmission::test_admission_unknown_status",
+          "nodes": 57,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-1/2 완전 중복",
+      "sim": 1.0,
+      "why": "정규화 AST 지문 동일",
+      "members": [
+        {
+          "id": "test_merge_pin_20261130.py::test_statusline_extract_file_cap_is_unknown",
+          "nodes": 46,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "회귀 고정 시험 파일(이름 패턴)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_merge_pin_20261130.py::test_statusline_deadline_is_shared_and_unknown",
+          "nodes": 46,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "회귀 고정 시험 파일(이름 패턴)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_merge_pin_20261130.py::test_statusline_entry_cap_counts_directories",
+          "nodes": 46,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "회귀 고정 시험 파일(이름 패턴)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-1/2 완전 중복",
+      "sim": 1.0,
+      "why": "정규화 AST 지문 동일",
+      "members": [
+        {
+          "id": "test_q04_sdk_contract_20261214.py::TestTaskInputValidation::test_invalid_timeout_zero",
+          "nodes": 48,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_q04_sdk_contract_20261214.py::TestTaskInputValidation::test_invalid_timeout_exceeds_max",
+          "nodes": 48,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-1/2 완전 중복",
+      "sim": 1.0,
+      "why": "정규화 AST 지문 동일",
+      "members": [
+        {
+          "id": "test_q04_sdk_contract_20261214.py::TestToolAdapterContract::test_tool_adapter_edit_need_includes_edit_tools",
+          "nodes": 41,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_q04_sdk_contract_20261214.py::TestToolAdapterContract::test_tool_adapter_execute_need_includes_shell_tools",
+          "nodes": 41,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_q04_sdk_contract_20261214.py::TestToolAdapterContract::test_tool_adapter_web_need_includes_web_tools",
+          "nodes": 41,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-1/2 완전 중복",
+      "sim": 1.0,
+      "why": "정규화 AST 지문 동일",
+      "members": [
+        {
+          "id": "test_q06_ledger_idempotency_20261214.py::TestEdgeCases::test_whitespace_trimmed_in_idempotency_key",
+          "nodes": 70,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_q06_ledger_idempotency_20261214.py::TestEdgeCases::test_case_insensitive_in_idempotency_key",
+          "nodes": 70,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-1/2 완전 중복",
+      "sim": 1.0,
+      "why": "정규화 AST 지문 동일",
+      "members": [
+        {
+          "id": "test_r255_gate_hardening.py::test_change_slow_only_before_head_is_load_noise",
+          "nodes": 47,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "회귀 고정 시험 파일(이름 패턴)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r255_gate_hardening.py::test_change_still_slow_after_head_is_blocked",
+          "nodes": 47,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "회귀 고정 시험 파일(이름 패턴)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-1/2 완전 중복",
+      "sim": 1.0,
+      "why": "정규화 AST 지문 동일",
+      "members": [
+        {
+          "id": "test_r322_korean_report_scope.py::test_pasted_eval_with_cli_directive_is_directive",
+          "nodes": 33,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r322_korean_report_scope.py::test_pasted_eval_without_directive_stays_report",
+          "nodes": 33,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-1/2 완전 중복",
+      "sim": 1.0,
+      "why": "정규화 AST 지문 동일",
+      "members": [
+        {
+          "id": "test_r363_e2e_sim.py::test_g_permission_denied_rc20",
+          "nodes": 59,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r363_e2e_sim.py::test_j_silent_noop_delete_reports_30",
+          "nodes": 59,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-1/2 완전 중복",
+      "sim": 1.0,
+      "why": "정규화 AST 지문 동일",
+      "members": [
+        {
+          "id": "test_r375_791c_failure_circuit_20261214.py::TestSpawnFailureClassification::test_classify_not_found",
+          "nodes": 34,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_791c_failure_circuit_20261214.py::TestSpawnFailureClassification::test_classify_permission",
+          "nodes": 34,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-1/2 완전 중복",
+      "sim": 1.0,
+      "why": "정규화 AST 지문 동일",
+      "members": [
+        {
+          "id": "test_r375_791c_failure_circuit_20261214.py::TestSpawnFailureClassification::test_classify_dll_init",
+          "nodes": 25,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_791c_failure_circuit_20261214.py::TestSpawnFailureClassification::test_classify_resource_exhausted",
+          "nodes": 25,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_791c_failure_circuit_20261214.py::TestSpawnFailureClassification::test_classify_timeout",
+          "nodes": 25,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_791c_failure_circuit_20261214.py::TestSpawnFailureClassification::test_classify_other",
+          "nodes": 25,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-1/2 완전 중복",
+      "sim": 1.0,
+      "why": "정규화 AST 지문 동일",
+      "members": [
+        {
+          "id": "test_r375_a56d_vcs_axes2_20261214.py::test_vcs_dotgit_file_valid_worktree_path",
+          "nodes": 54,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_a56d_vcs_axes2_20261214.py::test_vcs_dotgit_file_invalid_path",
+          "nodes": 54,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_a56d_vcs_matrix_20261214.py::test_vcs_dotgit_file_not_folder",
+          "nodes": 54,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-1/2 완전 중복",
+      "sim": 1.0,
+      "why": "정규화 AST 지문 동일",
+      "members": [
+        {
+          "id": "test_r375_a56d_vcs_axes2_20261214.py::test_vcs_dotsvn_only_no_git",
+          "nodes": 51,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_a56d_vcs_matrix_20261214.py::test_vcs_svn_folder_only_no_git",
+          "nodes": 51,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-1/2 완전 중복",
+      "sim": 1.0,
+      "why": "정규화 AST 지문 동일",
+      "members": [
+        {
+          "id": "test_r375_a56d_vcs_axes2_20261214.py::test_regression_basic_git_operations_still_work",
+          "nodes": 103,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_a56d_vcs_matrix_20261214.py::test_regression_git_operational_commands",
+          "nodes": 103,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-1/2 완전 중복",
+      "sim": 1.0,
+      "why": "정규화 AST 지문 동일",
+      "members": [
+        {
+          "id": "test_r375_a56d_vcs_matrix_20261214.py::test_vcs_git_clean",
+          "nodes": 31,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_a56d_vcs_matrix_20261214.py::test_vcs_no_vcs",
+          "nodes": 31,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-1/2 완전 중복",
+      "sim": 1.0,
+      "why": "정규화 AST 지문 동일",
+      "members": [
+        {
+          "id": "test_r375_b21c_nongit_unmeasured_20261213.py::test_pre_install_lock_git_status_failure_is_unmeasured_block",
+          "nodes": 41,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_b21c_nongit_unmeasured_20261213.py::test_pre_install_lock_revparse_failure_is_unknown_not_none",
+          "nodes": 41,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-1/2 완전 중복",
+      "sim": 1.0,
+      "why": "정규화 AST 지문 동일",
+      "members": [
+        {
+          "id": "test_r375_b21c_nongit_unmeasured_20261213.py::test_check_infra_sync_git_diff_failure_reports_unmeasured",
+          "nodes": 27,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_b21c_nongit_unmeasured_20261213.py::test_check_infra_sync_revparse_failure_is_unknown_not_none",
+          "nodes": 27,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-1/2 완전 중복",
+      "sim": 1.0,
+      "why": "정규화 AST 지문 동일",
+      "members": [
+        {
+          "id": "test_r375_df85_propagate_discovery_20261214.py::TestPropagationDiscovery::test_maven_manifest_discovery",
+          "nodes": 84,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_df85_propagate_discovery_20261214.py::TestPropagationDiscovery::test_dotnet_manifest_discovery",
+          "nodes": 84,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 1.0~1.0",
+      "members": [
+        {
+          "id": "test_approval_gate_p0.py::test_bg_s6a_real_call_or_executing_pipe_still_blocked",
+          "nodes": 56,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_approval_gate_p0.py::test_r353_risky_push_chains_still_flagged",
+          "nodes": 113,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r256_unverified_svn_push.py::test_execution_paths_still_blocked",
+          "nodes": 138,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.95,
+      "why": "토큰 Jaccard 0.95~0.95",
+      "members": [
+        {
+          "id": "test_r370_sysdir_write_guard.py::test_blocks_writes_into_windows_dir",
+          "nodes": 61,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r370_sysdir_write_guard.py::test_r371_bypass_forms_blocked",
+          "nodes": 45,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 1.0~1.0",
+      "members": [
+        {
+          "id": "test_873b4541_resource_conflict_20261221.py::test_account_switch_blocks_same_tool_users_only",
+          "nodes": 61,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_873b4541_resource_conflict_20261221.py::test_client_waits_for_derived_server_port_but_clients_share",
+          "nodes": 41,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_873b4541_resource_conflict_20261221.py::test_derived_db_writer_blocks_reader_only_on_same_db",
+          "nodes": 41,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_873b4541_resource_conflict_20261221.py::test_disjoint_writes_still_parallel",
+          "nodes": 28,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_873b4541_resource_conflict_20261221.py::test_read_conflicts_with_overlapping_write_both_orders",
+          "nodes": 40,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_873b4541_resource_conflict_20261221.py::test_readers_share_and_disjoint_writers_run_together",
+          "nodes": 28,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_873b4541_resource_conflict_20261221.py::test_same_worktree_and_same_repo_index_serialized_other_repo_parallel",
+          "nodes": 80,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 0.958~1.0",
+      "members": [
+        {
+          "id": "test_approval_gate_mentions.py::test_detect_argument_is_mention_but_bypass_blocked",
+          "nodes": 89,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_approval_gate_mentions.py::test_document_write_mention_not_flagged",
+          "nodes": 26,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_approval_gate_mentions.py::test_quoted_mention_in_inert_argument_not_flagged",
+          "nodes": 54,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_approval_gate_mentions.py::test_quoted_push_bypass_paths_still_blocked",
+          "nodes": 196,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_approval_gate_mentions.py::test_reattack_bypasses_stay_blocked",
+          "nodes": 78,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_approval_gate_mentions.py::test_search_on_settings_file_not_flagged",
+          "nodes": 37,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_approval_gate_mentions.py::test_search_pattern_mention_not_flagged",
+          "nodes": 26,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 1.0~1.0",
+      "members": [
+        {
+          "id": "test_merge_checkout_eol_20261218.py::test_other_files_stay_lf",
+          "nodes": 31,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_merge_checkout_eol_20261218.py::test_windows_scripts_are_written_crlf",
+          "nodes": 55,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.926,
+      "why": "토큰 Jaccard 0.926~0.926",
+      "members": [
+        {
+          "id": "test_0b0df31f_approval_edges_20261220.py::test_b_word_exact_alone_is_approval",
+          "nodes": 48,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_0b0df31f_approval_edges_20261220.py::test_b_word_not_approval_unless_exact_alone",
+          "nodes": 29,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 1.0~1.0",
+      "members": [
+        {
+          "id": "test_impact_ast_r375.py::test_mentions_are_not_references",
+          "nodes": 30,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_impact_ast_r375.py::test_real_references",
+          "nodes": 34,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.962,
+      "why": "토큰 Jaccard 0.962~0.962",
+      "members": [
+        {
+          "id": "test_r370_sysdir_write_guard.py::test_allows_normal_commands",
+          "nodes": 69,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r370_sysdir_write_guard.py::test_r371_no_false_positive",
+          "nodes": 52,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 0.9~1.0",
+      "members": [
+        {
+          "id": "test_873b4541_resource_conflict_20261221.py::test_different_resources_and_kind_alone_do_not_block",
+          "nodes": 32,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_873b4541_resource_conflict_20261221.py::test_resource_list_form_means_write",
+          "nodes": 28,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_873b4541_resource_conflict_20261221.py::test_unscoped_edit_still_exclusive",
+          "nodes": 41,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.964,
+      "why": "토큰 Jaccard 0.964~0.964",
+      "members": [
+        {
+          "id": "test_r375_791c_failure_circuit_wired_20261214.py::test_classify_ntstatus_signed_and_unsigned",
+          "nodes": 56,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_791c_failure_circuit_wired_20261214.py::test_classify_small_exit_codes_are_not_spawn_failures",
+          "nodes": 56,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.903,
+      "why": "토큰 Jaccard 0.903~0.903",
+      "members": [
+        {
+          "id": "test_gate_summary_line_20261211.py::test_other_result_shapes",
+          "nodes": 33,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_gate_summary_line_20261211.py::test_result_line_wins_over_stderr_tail",
+          "nodes": 54,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.9,
+      "why": "토큰 Jaccard 0.9~0.9",
+      "members": [
+        {
+          "id": "test_merge_checkout_eol_20261218.py::test_dry_run_and_pin_do_not_touch_eol",
+          "nodes": 39,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_quality_self_check.py::test_resume_no_tool_or_no_injection",
+          "nodes": 40,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.967,
+      "why": "토큰 Jaccard 0.967~0.967",
+      "members": [
+        {
+          "id": "test_r256_unverified_svn_push.py::test_real_false_positive_grep_with_escaped_quote",
+          "nodes": 35,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r256_unverified_svn_push.py::test_real_false_positive_python_data_heredoc",
+          "nodes": 48,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 1.0~1.0",
+      "members": [
+        {
+          "id": "test_r371_truth_gate.py::test_pending_head_cannot_be_pass_or_deployed",
+          "nodes": 72,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r371_truth_gate.py::test_running_regression_cannot_be_pass",
+          "nodes": 54,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.938,
+      "why": "토큰 Jaccard 0.938~0.938",
+      "members": [
+        {
+          "id": "test_mem_reading_direct_20261220.py::test_percent_above_100_rejected_but_free_unbounded",
+          "nodes": 38,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_mem_reading_direct_20261220.py::test_percent_boundaries_allowed",
+          "nodes": 35,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 1.0~1.0",
+      "members": [
+        {
+          "id": "test_r375_idle_selector_20261214.py::test_measure_only_and_mixed_with_review",
+          "nodes": 68,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_idle_selector_20261214.py::test_review_only_by_evidence_or_name",
+          "nodes": 62,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.97,
+      "why": "토큰 Jaccard 0.97~0.97",
+      "members": [
+        {
+          "id": "test_b14ada78_server_db_resources_20261222.py::test_readers_and_different_dbs_stay_parallel",
+          "nodes": 44,
+          "keep_reasons": [],
+          "sec": null
+        },
+        {
+          "id": "test_b14ada78_server_db_resources_20261222.py::test_two_writers_same_db_different_app_ports_serialized",
+          "nodes": 31,
+          "keep_reasons": [],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 1
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.972,
+      "why": "토큰 Jaccard 0.921~0.972",
+      "members": [
+        {
+          "id": "test_bde0fe4e_gate_resume_ack_20261219.py::test_gate_end_without_publish_notes_once",
+          "nodes": 39,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_bde0fe4e_gate_resume_ack_20261219.py::test_republish_same_id_not_repeated",
+          "nodes": 67,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_impact_reverse_index_20261217.py::test_staged_unstaged_mixed_reads_worktree_content",
+          "nodes": 81,
+          "keep_reasons": [
+            "역검증 시험(이름)",
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": 1.2
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 1.0~1.0",
+      "members": [
+        {
+          "id": "test_p0_ledger_guard_structural_20261218.py::test_operational_install_outside_temp_without_test_env_is_not_blocked",
+          "nodes": 34,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_p0_ledger_guard_structural_20261218.py::test_operational_install_under_temp_is_not_blocked",
+          "nodes": 33,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 0.946~1.0",
+      "members": [
+        {
+          "id": "test_report_mode_limit.py::test_complaint_or_question_about_stopping_is_not_stop_20261221",
+          "nodes": 48,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_report_mode_limit.py::test_negated_continue_still_stops_but_negated_stop_continues",
+          "nodes": 46,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_report_mode_limit.py::test_unrelated_not_stop",
+          "nodes": 39,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.923,
+      "why": "토큰 Jaccard 0.923~0.923",
+      "members": [
+        {
+          "id": "test_contract_tests_claude_merge_20261217.py::test_gate_without_real_pass_does_not_count",
+          "nodes": 63,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_contract_tests_claude_merge_20261217.py::test_passed_gate_of_same_content_counts",
+          "nodes": 71,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": 1.21
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.949,
+      "why": "토큰 Jaccard 0.949~0.949",
+      "members": [
+        {
+          "id": "test_phase20_v10_safety.py::test_fix_task_actions_failure_not_logged_as_ok_r266",
+          "nodes": 33,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r351_sync_protect_local_edit.py::test_dispatcher_runs_full_check_only",
+          "nodes": 33,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 1.0~1.0",
+      "members": [
+        {
+          "id": "test_r375_791c_failure_circuit_20261214.py::TestSpawnFailureClassification::test_classify_dll_init",
+          "nodes": 25,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_791c_failure_circuit_20261214.py::TestSpawnFailureClassification::test_classify_not_found",
+          "nodes": 34,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_791c_failure_circuit_20261214.py::TestSpawnFailureClassification::test_classify_other",
+          "nodes": 25,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_791c_failure_circuit_20261214.py::TestSpawnFailureClassification::test_classify_permission",
+          "nodes": 34,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_791c_failure_circuit_20261214.py::TestSpawnFailureClassification::test_classify_resource_exhausted",
+          "nodes": 25,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_791c_failure_circuit_20261214.py::TestSpawnFailureClassification::test_classify_timeout",
+          "nodes": 25,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 0.949~1.0",
+      "members": [
+        {
+          "id": "test_verify_fresh_clone_atomic_replace.py::test_main_confirmed_writer_hook_passes",
+          "nodes": 43,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_verify_fresh_clone_atomic_replace.py::test_main_dynamic_writer_hook_is_unknown_not_pass",
+          "nodes": 48,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_verify_fresh_clone_atomic_replace.py::test_main_mention_only_hook_fails",
+          "nodes": 48,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.927,
+      "why": "토큰 Jaccard 0.927~0.927",
+      "members": [
+        {
+          "id": "test_7e65e974_git_auto_maintenance_20261220.py::test_quiet_is_idempotent_and_keeps_user_value",
+          "nodes": 55,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_7e65e974_git_auto_maintenance_20261220.py::test_quiet_sets_both_keys_on_empty_env",
+          "nodes": 57,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 1.0~1.0",
+      "members": [
+        {
+          "id": "test_block_visible_windows_quoted.py::test_54b3_intended_window_is_allowed_only_when_declared",
+          "nodes": 35,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "회귀 고정 시험 파일(이름 패턴)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_block_visible_windows_quoted.py::test_hidden_script_passes",
+          "nodes": 25,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "회귀 고정 시험 파일(이름 패턴)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_block_visible_windows_quoted.py::test_real_window_script_execution_still_blocked",
+          "nodes": 35,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "회귀 고정 시험 파일(이름 패턴)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.902,
+      "why": "토큰 Jaccard 0.902~0.902",
+      "members": [
+        {
+          "id": "test_r325_ai_collab.py::test_r375_41_wait_gaps_empty_is_unmeasured_not_zero",
+          "nodes": 37,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r325_ai_collab.py::test_status_cannot_exceed_ledger",
+          "nodes": 55,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.925,
+      "why": "토큰 Jaccard 0.902~0.925",
+      "members": [
+        {
+          "id": "test_r350_staging_preflight.py::test_b263_shadow_env_change_invalidates_all",
+          "nodes": 45,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r350_staging_preflight.py::test_b263_shadow_unknown_without_prev_sets",
+          "nodes": 39,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r350_staging_preflight.py::test_b263_shadow_unknown_without_run_env",
+          "nodes": 34,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r350_staging_preflight.py::test_r824_hypothetical_env_change_is_not_reusable",
+          "nodes": 72,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.902,
+      "why": "토큰 Jaccard 0.902~0.902",
+      "members": [
+        {
+          "id": "test_r375_02e1_fault_fuzz_20261214.py::TestHookDbBudgetValidation::test_hook_db_budget_clamps_invalid_values",
+          "nodes": 56,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_02e1_fault_fuzz_20261214.py::TestHookDbBudgetValidation::test_hook_db_budget_valid_value_used",
+          "nodes": 30,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 0.949~1.0",
+      "members": [
+        {
+          "id": "test_r375_a79d_dispatch_starvation_20261214.py::test_append_failure_returns_nonzero",
+          "nodes": 30,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_a79d_dispatch_starvation_20261214.py::test_start_admission_blocks_costly_on_unknown",
+          "nodes": 86,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_stop_reentry_20261215.py::test_memory_blocked_dispatch_admission_unchanged",
+          "nodes": 46,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 0.905~1.0",
+      "members": [
+        {
+          "id": "test_65272410_task_battery_rc_20261219.py::test_module19_battery_failure_fails",
+          "nodes": 66,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_65272410_task_battery_rc_20261219.py::test_module19_post_check_rejects_direct_wrapper_after_hidden_step",
+          "nodes": 44,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_setup_module_rc_20261218.py::test_deps_browser_launch_failure_after_install_is_failed",
+          "nodes": 49,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_setup_module_rc_20261218.py::test_deps_check_ok_with_empty_output_is_ready",
+          "nodes": 45,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_setup_module_rc_20261218.py::test_deps_import_still_failing_after_pip_is_failed_not_ready",
+          "nodes": 44,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": 4.66
+        },
+        {
+          "id": "test_setup_module_rc_20261218.py::test_deps_install_then_import_and_launch_ok_is_ready",
+          "nodes": 47,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_setup_module_rc_20261218.py::test_deps_nothing_missing_is_ready_without_pip",
+          "nodes": 48,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": 1.08
+        },
+        {
+          "id": "test_setup_module_rc_20261218.py::test_deps_post_install_check_failure_is_failed_not_ready",
+          "nodes": 44,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_setup_module_rc_20261218.py::test_deps_required_import_failure_after_install_is_failed",
+          "nodes": 52,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_setup_module_rc_20261218.py::test_deps_target_solution_requirements_are_not_installed",
+          "nodes": 47,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": 1.34
+        },
+        {
+          "id": "test_setup_module_rc_20261218.py::test_deps_unparsable_requirement_is_failed_not_missing_zero",
+          "nodes": 44,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_setup_module_rc_20261218.py::test_module19_killswitch_is_labelled_skip_and_touches_nothing",
+          "nodes": 52,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_setup_module_rc_20261218.py::test_module19_post_step_failure_is_reported",
+          "nodes": 44,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_setup_module_rc_20261218.py::test_module19_verifies_registration_after_create",
+          "nodes": 44,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.905,
+      "why": "토큰 Jaccard 0.905~0.905",
+      "members": [
+        {
+          "id": "test_0b0df31f_approval_edges_20261220.py::test_b_run_does_not_approve_for_non_exact_prompts",
+          "nodes": 82,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_0b0df31f_approval_edges_20261220.py::test_b_word_without_any_waiting_approves_nothing_and_not_future",
+          "nodes": 48,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_0b0df31f_approval_edges_20261220.py::test_e_child_request_not_approved_by_parent_word",
+          "nodes": 43,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 1.0~1.0",
+      "members": [
+        {
+          "id": "test_r256_unverified_svn_push.py::test_real_false_positive_ledger_evidence_relative_path",
+          "nodes": 66,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r256_unverified_svn_push.py::test_real_false_positive_withdraw_reason",
+          "nodes": 65,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.907,
+      "why": "토큰 Jaccard 0.907~0.907",
+      "members": [
+        {
+          "id": "test_1a4f9ad8_plugins_copy_verify_20261219.py::test_missing_file_after_retry_fails_not_warn",
+          "nodes": 45,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_doc_publish_revert_guard_20261215.py::test_blocks_commit_that_would_revert_separately_published_doc",
+          "nodes": 41,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 0.975~1.0",
+      "members": [
+        {
+          "id": "test_update_notice.py::test_empty_session_id_is_unknown",
+          "nodes": 37,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_update_notice.py::test_no_notice_when_running_is_current_or_newer",
+          "nodes": 53,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_update_notice.py::test_same_session_same_version_notified_once",
+          "nodes": 61,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.952,
+      "why": "토큰 Jaccard 0.952~0.952",
+      "members": [
+        {
+          "id": "test_831987ac_resv_numeric_edges_20261220.py::test_dead_process_inf_ct_still_skipped",
+          "nodes": 39,
+          "keep_reasons": [],
+          "sec": null
+        },
+        {
+          "id": "test_831987ac_resv_numeric_edges_20261220.py::test_pid_reuse_finite_ct_mismatch_still_skipped",
+          "nodes": 36,
+          "keep_reasons": [],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 1
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.905,
+      "why": "토큰 Jaccard 0.905~0.905",
+      "members": [
+        {
+          "id": "test_86cf991b_propagation_ledger_20261220.py::test_temp_target_without_override_not_recorded",
+          "nodes": 35,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_e1acb710_reabsorb_candidates_20261221.py::test_temp_target_without_override_not_recorded",
+          "nodes": 37,
+          "keep_reasons": [],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 1
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.909,
+      "why": "토큰 Jaccard 0.909~0.909",
+      "members": [
+        {
+          "id": "test_ce9fa9bd_scan_load_orjson_20261220.py::test_fallback_without_orjson_same_result",
+          "nodes": 46,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_ce9fa9bd_scan_load_orjson_20261220.py::test_loads_same_dict_with_orjson_if_present",
+          "nodes": 35,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.977,
+      "why": "토큰 Jaccard 0.905~0.977",
+      "members": [
+        {
+          "id": "test_edit_syntax_feedback.py::test_vue_checker_is_separate_file_not_multiline_node_e",
+          "nodes": 49,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_phase17_ops_fixes.py::test_six_guards_does_not_rerun_ledger_gate",
+          "nodes": 59,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_phase20_v10_safety.py::test_dashboard_uses_documented_git_config_env",
+          "nodes": 28,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_phase20_v10_safety.py::test_nightly_optimize_does_not_delete_logs",
+          "nodes": 28,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r259_status_accuracy.py::test_r273_dev_line_eta_only_while_processing",
+          "nodes": 33,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_87_experience_trust.py::test_lookup_history_uses_tier_contract",
+          "nodes": 42,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.905,
+      "why": "토큰 Jaccard 0.905~0.905",
+      "members": [
+        {
+          "id": "test_r325_ai_collab.py::test_r375_report_no_warning_after_merging_review",
+          "nodes": 30,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r325_ai_collab.py::test_r375_report_warns_when_head_predates_review",
+          "nodes": 30,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 1.0~1.0",
+      "members": [
+        {
+          "id": "test_r375_1521_session_lifecycle_20261214.py::test_gate_filters_by_session_id",
+          "nodes": 45,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_1521_session_lifecycle_20261214.py::test_incomplete_request_gate_blocks_stop",
+          "nodes": 35,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 1.0~1.0",
+      "members": [
+        {
+          "id": "test_e84cb641_residual_20261222.py::test_git_update_ref_delete_with_wrong_old_value_is_rejected",
+          "nodes": 70,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_e84cb641_residual_20261222.py::test_git_update_ref_old_value_mismatch_is_rejected_and_ref_unchanged",
+          "nodes": 108,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 0.913~1.0",
+      "members": [
+        {
+          "id": "test_r375_791c_failure_circuit_20261214.py::TestBoundedRetry::test_circuit_open_on_exceed",
+          "nodes": 77,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_791c_failure_circuit_20261214.py::TestBoundedRetry::test_different_fingerprints_independent",
+          "nodes": 72,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_791c_failure_circuit_20261214.py::TestBoundedRetry::test_first_occurrence",
+          "nodes": 47,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_791c_failure_circuit_20261214.py::TestBoundedRetry::test_retry_bounded_ok",
+          "nodes": 57,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_791c_failure_circuit_20261214.py::TestSuccessReset::test_success_then_first_occurrence_again",
+          "nodes": 56,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 0.911~1.0",
+      "members": [
+        {
+          "id": "test_7d710b12_bg_stale_20261221.py::test_finished_output_never_in_flight_even_if_process",
+          "nodes": 38,
+          "keep_reasons": [],
+          "sec": null
+        },
+        {
+          "id": "test_7d710b12_bg_stale_20261221.py::test_killed_background_not_in_flight",
+          "nodes": 38,
+          "keep_reasons": [],
+          "sec": null
+        },
+        {
+          "id": "test_7d710b12_bg_stale_20261221.py::test_live_process_with_target_in_flight",
+          "nodes": 37,
+          "keep_reasons": [],
+          "sec": null
+        },
+        {
+          "id": "test_7d710b12_bg_stale_20261221.py::test_recent_output_without_process_still_in_flight",
+          "nodes": 38,
+          "keep_reasons": [],
+          "sec": null
+        },
+        {
+          "id": "test_7d710b12_bg_stale_20261221.py::test_relative_cd_command_matches_by_name",
+          "nodes": 37,
+          "keep_reasons": [],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 4
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.933,
+      "why": "토큰 Jaccard 0.933~0.933",
+      "members": [
+        {
+          "id": "test_gate_r375_b2.py::test_54_empty_fingerprint_never_reuses",
+          "nodes": 97,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": 85.54
+        },
+        {
+          "id": "test_gate_r375_b2.py::test_55_empty_code_tree_never_reuses",
+          "nodes": 59,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": 60.18
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.955,
+      "why": "토큰 Jaccard 0.932~0.955",
+      "members": [
+        {
+          "id": "test_paste_origin_r375_20261218.py::test_direct_instruction_without_adoption_not_linked",
+          "nodes": 36,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_paste_origin_r375_20261218.py::test_order_reversed_paste_first",
+          "nodes": 39,
+          "keep_reasons": [
+            "역검증 시험(이름)",
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_paste_origin_r375_20261218.py::test_pasted_only_directive_lower_priority",
+          "nodes": 66,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_paste_origin_r375_20261218.py::test_unmarked_same_text_is_plain_own",
+          "nodes": 43,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 1.0~1.0",
+      "members": [
+        {
+          "id": "test_phase19_ledger_goal_policy.py::test_review2_bypass_inputs_still_need_approval",
+          "nodes": 39,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_phase19_ledger_goal_policy.py::test_review3_bypass_inputs_still_need_approval",
+          "nodes": 38,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 1.0~1.0",
+      "members": [
+        {
+          "id": "test_7ef56c5b_run_dag_upper_stop_20261219.py::test_user_stop_completed_request_ignored",
+          "nodes": 37,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_7ef56c5b_run_dag_upper_stop_20261219.py::test_user_stop_other_session_ignored",
+          "nodes": 44,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_7ef56c5b_run_dag_upper_stop_20261219.py::test_user_stop_superseded_by_new_instruction",
+          "nodes": 44,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 0.911~1.0",
+      "members": [
+        {
+          "id": "test_r325_ai_collab.py::test_r364_redelivery_backs_off_when_content_unchanged",
+          "nodes": 151,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r325_ai_collab.py::test_r375_new_blob_is_not_marked_redelivery",
+          "nodes": 82,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r325_ai_collab.py::test_r375_short_review_delivered_whole",
+          "nodes": 62,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.915,
+      "why": "토큰 Jaccard 0.915~0.915",
+      "members": [
+        {
+          "id": "test_r375_8701_followup_20261214.py::test_gpu_abnormal_readings_are_unmeasured_not_allowed",
+          "nodes": 72,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_8701_followup_20261214.py::test_gpu_bad_estimate_rejected",
+          "nodes": 60,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.956,
+      "why": "토큰 Jaccard 0.956~0.956",
+      "members": [
+        {
+          "id": "test_R824_nodeid_sets_20261217.py::test_duplicate_planned_nodeids_cannot_collapse_to_one_result",
+          "nodes": 84,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_R824_nodeid_sets_20261217.py::test_same_count_different_nodeids_reports_missing_and_extra",
+          "nodes": 80,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 1.0~1.0",
+      "members": [
+        {
+          "id": "test_setup_module_rc_20261218.py::test_module13_missing_init_script_is_required_missing",
+          "nodes": 49,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_setup_module_rc_20261218.py::test_module13_python_missing_is_required_missing",
+          "nodes": 51,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 1.0~1.0",
+      "members": [
+        {
+          "id": "test_0b0df31f_approval_edges_20261220.py::test_c_head_appearing_or_removed_counts_as_change",
+          "nodes": 89,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_0b0df31f_approval_edges_20261220.py::test_c_reverse_ignoring_artifact_change_would_consume",
+          "nodes": 90,
+          "keep_reasons": [
+            "역검증 시험(이름)",
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.915,
+      "why": "토큰 Jaccard 0.915~0.915",
+      "members": [
+        {
+          "id": "test_883e0afc_effective_threshold_20261222.py::test_explicit_est_changes_reservation",
+          "nodes": 31,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_883e0afc_effective_threshold_20261222.py::test_reason_shows_effective_threshold_at_88pct",
+          "nodes": 47,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.936,
+      "why": "토큰 Jaccard 0.915~0.936",
+      "members": [
+        {
+          "id": "test_phase20_v10_safety.py::test_evidence_required_for_honest_stop",
+          "nodes": 44,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_phase20_v10_safety.py::test_free_text_verification_rejected_without_state_change",
+          "nodes": 48,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_phase20_v10_safety.py::test_normal_pass_path_unchanged",
+          "nodes": 60,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 1.0~1.0",
+      "members": [
+        {
+          "id": "test_q04_sdk_contract_20261214.py::TestTaskInputToDict::test_to_dict_full",
+          "nodes": 99,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_q04_sdk_contract_20261214.py::TestTaskInputToDict::test_to_dict_minimal",
+          "nodes": 61,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.913,
+      "why": "토큰 Jaccard 0.913~0.913",
+      "members": [
+        {
+          "id": "test_r323_push_scope.py::test_svn_commit_message_mention_is_not_execution",
+          "nodes": 51,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r323_push_scope.py::test_svn_commit_real_execution_still_visible",
+          "nodes": 43,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.915,
+      "why": "토큰 Jaccard 0.915~0.915",
+      "members": [
+        {
+          "id": "test_r325_ai_collab.py::test_r375_38_work_head_ignores_fast_forwarded_other_pc_commit",
+          "nodes": 107,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r325_ai_collab.py::test_r375_39_work_head_no_first_parent_guess_when_local_commits_not_ancestor",
+          "nodes": 121,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.917,
+      "why": "토큰 Jaccard 0.917~0.917",
+      "members": [
+        {
+          "id": "test_a4ca50f0_git_index_alias_20261221.py::test_quoted_path_with_space",
+          "nodes": 62,
+          "keep_reasons": [],
+          "sec": null
+        },
+        {
+          "id": "test_a4ca50f0_git_index_alias_20261221.py::test_unresolvable_path_normalized_not_dropped",
+          "nodes": 51,
+          "keep_reasons": [],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 1
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.938,
+      "why": "토큰 Jaccard 0.938~0.938",
+      "members": [
+        {
+          "id": "test_gate_parallel_measure_20261214.py::test_cpu_budget_unknown_keeps_default_with_reason",
+          "nodes": 37,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_gate_parallel_r375.py::test_cpu_budget_invalid_load_is_unknown_fallback",
+          "nodes": 81,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.98,
+      "why": "토큰 Jaccard 0.904~0.98",
+      "members": [
+        {
+          "id": "test_gpu_status_20261214.py::TestGpuAdmission::test_admission_allowed_dual_gpu_second_ok",
+          "nodes": 82,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_gpu_status_20261214.py::TestGpuAdmission::test_admission_allowed_sufficient_vram_and_util",
+          "nodes": 84,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_gpu_status_20261214.py::TestGpuAdmission::test_admission_boundary_exactly_at_threshold",
+          "nodes": 56,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_gpu_status_20261214.py::TestGpuAdmission::test_admission_cim_unknown_vram_skipped",
+          "nodes": 69,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_gpu_status_20261214.py::TestGpuAdmission::test_admission_denied_util_exceeds_threshold",
+          "nodes": 65,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_gpu_status_20261214.py::TestGpuAdmission::test_admission_denied_vram_exceeds_threshold",
+          "nodes": 65,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_gpu_status_20261214.py::TestGpuAdmission::test_admission_just_below_threshold",
+          "nodes": 65,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_gpu_status_20261214.py::TestGpuAdmission::test_admission_none_no_gpu",
+          "nodes": 57,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_gpu_status_20261214.py::TestGpuAdmission::test_admission_unknown_status",
+          "nodes": 57,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.915,
+      "why": "토큰 Jaccard 0.915~0.915",
+      "members": [
+        {
+          "id": "test_orch_names_20261218.py::test_broker_inbox_alias",
+          "nodes": 70,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_orch_names_20261218.py::test_repair_sandbox_state_path_alias",
+          "nodes": 66,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.938,
+      "why": "토큰 Jaccard 0.938~0.938",
+      "members": [
+        {
+          "id": "test_phase20_v10_safety.py::test_approval_required_not_changed_without_user_approval",
+          "nodes": 106,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_phase20_v10_safety.py::test_normal_request_complete_unchanged",
+          "nodes": 42,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.938,
+      "why": "토큰 Jaccard 0.938~0.938",
+      "members": [
+        {
+          "id": "test_q04_sdk_contract_20261214.py::TestTaskInputValidation::test_valid_task_input",
+          "nodes": 37,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_q04_sdk_contract_20261214.py::TestTaskInputValidation::test_valid_task_input_all_fields",
+          "nodes": 74,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.938,
+      "why": "토큰 Jaccard 0.906~0.938",
+      "members": [
+        {
+          "id": "test_r325_ai_collab.py::test_r375_37_lease_not_renewed_by_other_request_commit",
+          "nodes": 58,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r325_ai_collab.py::test_r375_lease_redelivers_dead_session_and_after_hold_cap",
+          "nodes": 100,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r325_ai_collab.py::test_r375_new_blob_delivered_during_renewed_lease",
+          "nodes": 65,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.957,
+      "why": "토큰 Jaccard 0.957~0.957",
+      "members": [
+        {
+          "id": "test_r375j_memory_admission.py::test_job_cost_and_duplicate_consumption_budget",
+          "nodes": 107,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375j_memory_admission.py::test_low_percent_but_low_free_or_phys_blocks",
+          "nodes": 81,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 1.0~1.0",
+      "members": [
+        {
+          "id": "test_9243a099_operational_db_guard_20261221.py::test_operational_uri_encoded_forms_blocked",
+          "nodes": 99,
+          "keep_reasons": [
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_9243a099_operational_db_guard_20261221.py::test_operational_write_blocked_all_path_forms",
+          "nodes": 155,
+          "keep_reasons": [
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.917,
+      "why": "토큰 Jaccard 0.917~0.917",
+      "members": [
+        {
+          "id": "test_hookio_r1_sched_incremental_20261220.py::test_missing_transcript_registers_as_user_request",
+          "nodes": 44,
+          "keep_reasons": [],
+          "sec": null
+        },
+        {
+          "id": "test_update_notice.py::test_unknown_inputs_are_silent",
+          "nodes": 52,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 1
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.902,
+      "why": "토큰 Jaccard 0.902~0.902",
+      "members": [
+        {
+          "id": "test_idempotent_ids_ownership_20261218.py::test_c_legacy_call_without_worker_unchanged",
+          "nodes": 90,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_idempotent_ids_ownership_20261218.py::test_c_other_worker_cannot_complete_or_fail",
+          "nodes": 117,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.979,
+      "why": "토큰 Jaccard 0.918~0.979",
+      "members": [
+        {
+          "id": "test_p0_ledger_guard_structural_20261218.py::test_env_flag_override_still_works_for_non_copy",
+          "nodes": 75,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_p0_ledger_guard_structural_20261218.py::test_override_flag_does_not_unlock_temp_copy",
+          "nodes": 54,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_p0_ledger_guard_structural_20261218.py::test_temp_copy_without_env_cannot_write_outside_temp",
+          "nodes": 73,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 1.0~1.0",
+      "members": [
+        {
+          "id": "test_q04_sdk_contract_20261214.py::TestToolAdapterContract::test_tool_adapter_edit_need_includes_edit_tools",
+          "nodes": 41,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_q04_sdk_contract_20261214.py::TestToolAdapterContract::test_tool_adapter_execute_need_includes_shell_tools",
+          "nodes": 41,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_q04_sdk_contract_20261214.py::TestToolAdapterContract::test_tool_adapter_read_need_includes_read_tools",
+          "nodes": 52,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_q04_sdk_contract_20261214.py::TestToolAdapterContract::test_tool_adapter_web_need_includes_web_tools",
+          "nodes": 41,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 1.0~1.0",
+      "members": [
+        {
+          "id": "test_r375_stop_reentry_20261215.py::test_memory_blocked_still_stops_guidance",
+          "nodes": 60,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_stop_reentry_20261215.py::test_usage_exhausted_still_stops",
+          "nodes": 48,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 1.0~1.0",
+      "members": [
+        {
+          "id": "test_session_end_clean_exit_20261213.py::test_crash_without_cost_state",
+          "nodes": 41,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_session_end_clean_exit_20261213.py::test_quit_during_tool_has_cost_state",
+          "nodes": 39,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.94,
+      "why": "토큰 Jaccard 0.939~0.94",
+      "members": [
+        {
+          "id": "test_52603ca4_decision_unit_20261214.py::test_54dc_open_fence_from_earlier_commit_rejected",
+          "nodes": 51,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_52603ca4_decision_unit_20261214.py::test_54dc_particle_after_name_still_accepted",
+          "nodes": 45,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_52603ca4_decision_unit_20261214.py::test_dafedea4_git_fixture_tentative_decision_rejected",
+          "nodes": 105,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": 25.1
+        },
+        {
+          "id": "test_52603ca4_decision_unit_20261214.py::test_legit_affirmative_decision_still_accepted",
+          "nodes": 45,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.904,
+      "why": "토큰 Jaccard 0.904~0.904",
+      "members": [
+        {
+          "id": "test_m02_residual_20261217.py::test_m02_13_real_cache_matches_source",
+          "nodes": 59,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r258_own_cleanup.py::test_r375_57_regular_file_rejects_links_and_dirs",
+          "nodes": 87,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 0.902~1.0",
+      "members": [
+        {
+          "id": "test_r354_memory_guard_project.py::test_both_locations_find_same_project",
+          "nodes": 74,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r354_memory_guard_project.py::test_linked_env_to_foreign_project_is_skipped",
+          "nodes": 110,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r354_memory_guard_project.py::test_missing_env_dir_falls_back_with_warning",
+          "nodes": 83,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r354_memory_guard_project.py::test_nested_install_env_outer_is_skipped",
+          "nodes": 88,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r354_memory_guard_project.py::test_nested_project_picks_nearest",
+          "nodes": 71,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r354_memory_guard_project.py::test_relative_env_dir_resolves_from_cwd",
+          "nodes": 74,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r354_memory_guard_project.py::test_same_project_via_env_no_warning",
+          "nodes": 71,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r354_memory_guard_project.py::test_script_outside_project_with_env_allowed",
+          "nodes": 77,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r354_memory_guard_project.py::test_script_outside_project_with_env_is_skipped",
+          "nodes": 76,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r354_memory_guard_project.py::test_selected_project_and_source_are_printed",
+          "nodes": 65,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r354_memory_guard_project.py::test_symlinked_env_same_project_no_warning",
+          "nodes": 90,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r354_memory_guard_project.py::test_valid_env_same_as_script_project_is_used",
+          "nodes": 65,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.979,
+      "why": "토큰 Jaccard 0.902~0.979",
+      "members": [
+        {
+          "id": "test_r375_b21c_nongit_unmeasured_20261213.py::test_check_infra_sync_accessible_non_kit_stays_silent",
+          "nodes": 48,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_b21c_nongit_unmeasured_20261213.py::test_check_infra_sync_nongit_is_silent",
+          "nodes": 35,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_b21c_nongit_unmeasured_20261213.py::test_git_missing_without_repo_stays_none",
+          "nodes": 62,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.918,
+      "why": "토큰 Jaccard 0.918~0.918",
+      "members": [
+        {
+          "id": "test_r375_stall_undelivered_20261215.py::test_gate_running_with_only_report_work_continues",
+          "nodes": 125,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_stall_undelivered_20261215.py::test_not_a_git_repo_or_git_failure_does_not_block",
+          "nodes": 57,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.98,
+      "why": "토큰 Jaccard 0.94~0.98",
+      "members": [
+        {
+          "id": "test_setup_module_rc_20261218.py::test_module12_missing_sync_script_and_target_are_required_missing",
+          "nodes": 94,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_setup_module_rc_20261218.py::test_module12_success_and_schema_skip_is_labelled",
+          "nodes": 66,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_setup_module_rc_20261218.py::test_module13_missing_target_is_required_missing",
+          "nodes": 48,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.96,
+      "why": "토큰 Jaccard 0.906~0.96",
+      "members": [
+        {
+          "id": "test_merge_pin_20261130.py::test_blob_response_with_wrong_sha_is_rejected",
+          "nodes": 57,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "회귀 고정 시험 파일(이름 패턴)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_merge_pin_20261130.py::test_blob_size_cap_holds_file",
+          "nodes": 60,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "회귀 고정 시험 파일(이름 패턴)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_merge_pin_20261130.py::test_corrupt_git_dir_is_not_treated_as_non_repo",
+          "nodes": 52,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "회귀 고정 시험 파일(이름 패턴)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_merge_pin_20261130.py::test_force_does_not_override_pin",
+          "nodes": 60,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "회귀 고정 시험 파일(이름 패턴)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_merge_pin_20261130.py::test_locally_deleted_committed_file_still_propagates",
+          "nodes": 59,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "회귀 고정 시험 파일(이름 패턴)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375g_merge_force_backup.py::test_dirty_target_file_is_held_and_reported",
+          "nodes": 53,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 0.942~1.0",
+      "members": [
+        {
+          "id": "test_phase18_agent_budget_gate.py::test_breaker_blocks_with_zero_calls",
+          "nodes": 56,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_phase18_agent_budget_gate.py::test_fix_plus_judge_chain_cap_measured",
+          "nodes": 96,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_phase18_agent_budget_gate.py::test_fix_plus_judge_share_chain_budget",
+          "nodes": 99,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_phase18_agent_budget_gate.py::test_insufficient_daily_budget_blocks",
+          "nodes": 56,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_phase18_agent_budget_gate.py::test_per_call_cap_violation_blocks",
+          "nodes": 64,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 1.0~1.0",
+      "members": [
+        {
+          "id": "test_gate_cpu_samples_median_20261219.py::test_failing_sample_falls_back_unknown",
+          "nodes": 47,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_gate_cpu_samples_median_20261219.py::test_median_of_samples_removes_single_spike",
+          "nodes": 54,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.961,
+      "why": "토큰 Jaccard 0.961~0.961",
+      "members": [
+        {
+          "id": "test_hooks.py::TestArtifactStalenessDetection::test_docx_freshness_threshold",
+          "nodes": 78,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_hooks.py::TestArtifactStalenessDetection::test_freshness_age_calculation",
+          "nodes": 72,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.907,
+      "why": "토큰 Jaccard 0.907~0.907",
+      "members": [
+        {
+          "id": "test_ef8dbc6f_wait_unlock_20261220.py::test_build_arch_copy_delegates_to_lib",
+          "nodes": 59,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "회귀 고정 시험 파일(이름 패턴)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_phase20_v10_safety.py::test_gemini_verify_requires_execution_evidence",
+          "nodes": 47,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 0.9~1.0",
+      "members": [
+        {
+          "id": "test_r375_a56d_vcs_axes2_20261214.py::test_vcs_dotgit_file_invalid_path",
+          "nodes": 54,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_a56d_vcs_axes2_20261214.py::test_vcs_dotgit_file_valid_worktree_path",
+          "nodes": 54,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_a56d_vcs_axes2_20261214.py::test_vcs_dotgit_plus_dotsvn_same_folder",
+          "nodes": 97,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_a56d_vcs_axes2_20261214.py::test_vcs_dotsvn_only_no_git",
+          "nodes": 51,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_a56d_vcs_axes2_20261214.py::test_vcs_separate_folders_git_and_svn",
+          "nodes": 124,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_a56d_vcs_axes2_20261214.py::test_vcs_state_transition_git_to_none_to_git",
+          "nodes": 182,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_a56d_vcs_matrix_20261214.py::test_hook_check_infra_sync_no_infra_change",
+          "nodes": 96,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_a56d_vcs_matrix_20261214.py::test_hook_check_infra_sync_no_plugins",
+          "nodes": 53,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_a56d_vcs_matrix_20261214.py::test_vcs_dotgit_file_not_folder",
+          "nodes": 54,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_a56d_vcs_matrix_20261214.py::test_vcs_git_broken_head",
+          "nodes": 46,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_a56d_vcs_matrix_20261214.py::test_vcs_git_dirty",
+          "nodes": 43,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_a56d_vcs_matrix_20261214.py::test_vcs_korean_path",
+          "nodes": 102,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_a56d_vcs_matrix_20261214.py::test_vcs_svn_folder_only_no_git",
+          "nodes": 51,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.926,
+      "why": "토큰 Jaccard 0.926~0.926",
+      "members": [
+        {
+          "id": "test_usage_trust_20261218.py::test_boundary_of_max_age",
+          "nodes": 101,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_usage_trust_20261218.py::test_key_ts_zero_from_statusline_is_stale",
+          "nodes": 50,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.982,
+      "why": "토큰 Jaccard 0.912~0.982",
+      "members": [
+        {
+          "id": "test_65272410_task_battery_rc_20261219.py::test_module19_existing_task_still_gets_battery_settings",
+          "nodes": 69,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_65272410_task_battery_rc_20261219.py::test_module19_substring_only_task_is_reregistered",
+          "nodes": 52,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_setup_module_rc_20261218.py::test_module19_current_task_is_left_alone",
+          "nodes": 56,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 0.914~1.0",
+      "members": [
+        {
+          "id": "test_q04_sdk_contract_20261214.py::TestTaskInputValidation::test_invalid_empty_id",
+          "nodes": 46,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_q04_sdk_contract_20261214.py::TestTaskInputValidation::test_invalid_missing_needs",
+          "nodes": 45,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_q04_sdk_contract_20261214.py::TestTaskInputValidation::test_invalid_timeout_exceeds_max",
+          "nodes": 48,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_q04_sdk_contract_20261214.py::TestTaskInputValidation::test_invalid_timeout_negative",
+          "nodes": 50,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_q04_sdk_contract_20261214.py::TestTaskInputValidation::test_invalid_timeout_zero",
+          "nodes": 48,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_q04_sdk_contract_20261214.py::TestTaskInputValidation::test_invalid_unknown_need",
+          "nodes": 47,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.912,
+      "why": "토큰 Jaccard 0.912~0.912",
+      "members": [
+        {
+          "id": "test_r354_memory_guard_project.py::test_no_settings_skips_instead_of_plugins_fallback",
+          "nodes": 73,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r354_memory_guard_project.py::test_skip_is_distinguishable_from_pass",
+          "nodes": 61,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 0.9~1.0",
+      "members": [
+        {
+          "id": "test_1a4f9ad8_plugins_copy_verify_20261219.py::test_same_count_different_content_fails_after_retry",
+          "nodes": 80,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_1a4f9ad8_plugins_copy_verify_20261219.py::test_target_only_extra_file_is_allowed",
+          "nodes": 71,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r351_sync_protect_local_edit.py::test_normal_plugin_edit_still_copied",
+          "nodes": 73,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r351_sync_protect_local_edit.py::test_staged_local_edit_also_protected_and_force_overwrites",
+          "nodes": 132,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r351_sync_protect_local_edit.py::test_uncommitted_local_edit_not_overwritten",
+          "nodes": 102,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r354_memory_guard_project.py::test_env_dir_with_settings_local_only_is_accepted",
+          "nodes": 107,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r354_memory_guard_project.py::test_env_dir_without_marker_is_not_trusted",
+          "nodes": 123,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r354_memory_guard_project.py::test_skip_log_write_failure_is_visible",
+          "nodes": 89,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r354_post_impl_scope.py::test_earlier_unpushed_commit_artifact_is_verified",
+          "nodes": 96,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r354_post_impl_scope.py::test_filename_with_space_is_not_split",
+          "nodes": 66,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r354_post_impl_scope.py::test_no_upstream_falls_back_to_last_commit_and_clean_tree_passes",
+          "nodes": 95,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r354_post_impl_scope.py::test_uncommitted_and_untracked_artifacts_are_verified",
+          "nodes": 87,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_79_git_autopull.py::test_r375_79_non_overlapping_dirty_still_pulls",
+          "nodes": 122,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_79_git_autopull.py::test_r375_79_restore_conflict_keeps_stash",
+          "nodes": 146,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_setup_module_rc_20261218.py::test_module12_keeps_existing_global_queue_untouched",
+          "nodes": 95,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.964,
+      "why": "토큰 Jaccard 0.9~0.964",
+      "members": [
+        {
+          "id": "test_gpu_status_20261214.py::TestGpuStatusCim::test_cim_amd_gpu_16gb_ok",
+          "nodes": 127,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_gpu_status_20261214.py::TestGpuStatusCim::test_cim_intel_igpu_4gb_suspicious_cap",
+          "nodes": 105,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_gpu_status_20261214.py::TestGpuStatusCim::test_cim_mixed_devices_some_suspicious",
+          "nodes": 178,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_gpu_status_20261214.py::TestGpuStatusNone::test_no_gpu_nvidia_smi_absent_cim_absent",
+          "nodes": 59,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_gpu_status_20261214.py::TestGpuStatusNvidiaSmi::test_nvidia_smi_not_found_fallback_to_cim",
+          "nodes": 76,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.981,
+      "why": "토큰 Jaccard 0.981~0.981",
+      "members": [
+        {
+          "id": "test_orch_names_20261218.py::test_canonical_name_only",
+          "nodes": 66,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_orch_names_20261218.py::test_legacy_alias_equivalent",
+          "nodes": 64,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.964,
+      "why": "토큰 Jaccard 0.964~0.964",
+      "members": [
+        {
+          "id": "test_phase18_agent_budget_gate.py::test_launch_failure_releases_reservation",
+          "nodes": 69,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_phase18_agent_budget_gate.py::test_unclear_failure_keeps_reserved_amount",
+          "nodes": 69,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.963,
+      "why": "토큰 Jaccard 0.963~0.963",
+      "members": [
+        {
+          "id": "test_r350_staging_preflight.py::test_manifest_edit_without_version_change_needs_no_marketplace",
+          "nodes": 65,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r350_staging_preflight.py::test_synced_marketplace_passes",
+          "nodes": 82,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 0.964~1.0",
+      "members": [
+        {
+          "id": "test_52603ca4_decision_unit_20261214.py::test_42bf_full_key_closure_quoted_rejected_and_plain_accepted",
+          "nodes": 79,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": 20.43
+        },
+        {
+          "id": "test_52603ca4_decision_unit_20261214.py::test_6a0d_decision_for_another_criterion_does_not_spread",
+          "nodes": 86,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": 22.48
+        },
+        {
+          "id": "test_52603ca4_decision_unit_20261214.py::test_72fb_full_key_closure_needs_same_clause_single_key",
+          "nodes": 91,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": 20.1
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.929,
+      "why": "토큰 Jaccard 0.929~0.929",
+      "members": [
+        {
+          "id": "test_aaa60d14_dynamic_import_literal_20261219.py::test_changed_helper_test_selects_its_importers",
+          "nodes": 77,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_aaa60d14_orphan_change_20261222.py::test_orphan_mixed_with_covered_goes_full",
+          "nodes": 70,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.931,
+      "why": "토큰 Jaccard 0.931~0.931",
+      "members": [
+        {
+          "id": "test_durable_residual_20261218.py::test_2_other_worker_late_completion_rejected_and_state_kept",
+          "nodes": 109,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_durable_residual_20261218.py::test_2_same_worker_name_reclaim_old_late_completion_rejected",
+          "nodes": 135,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.964,
+      "why": "토큰 Jaccard 0.964~0.964",
+      "members": [
+        {
+          "id": "test_e84cb641_residual_20261222.py::test_reverse_order_publish_later_first_then_earlier_is_noop",
+          "nodes": 128,
+          "keep_reasons": [
+            "역검증 시험(이름)",
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_e84cb641_residual_20261222.py::test_reverse_order_sibling_snapshot_is_rejected_and_branch_kept",
+          "nodes": 152,
+          "keep_reasons": [
+            "역검증 시험(이름)",
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.949,
+      "why": "토큰 Jaccard 0.902~0.949",
+      "members": [
+        {
+          "id": "test_fable_weekly_cap_20261218.py::test_aliases_are_summed_across_fable_family",
+          "nodes": 94,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_fable_weekly_cap_20261218.py::test_cap_60_only_when_explicitly_set_and_default_never_rises",
+          "nodes": 67,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_fable_weekly_cap_20261218.py::test_missing_estimate_and_empty_denominator_hold",
+          "nodes": 75,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_fable_weekly_cap_20261218.py::test_unknown_cost_holds_but_zero_token_null_does_not",
+          "nodes": 85,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.934,
+      "why": "토큰 Jaccard 0.923~0.934",
+      "members": [
+        {
+          "id": "test_r258_own_cleanup.py::test_r375_broken_ledger_kept",
+          "nodes": 64,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r258_own_cleanup.py::test_r375_open_ledger_request_kept",
+          "nodes": 68,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r258_own_cleanup.py::test_r375_recent_file_change_kept",
+          "nodes": 55,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r258_own_cleanup.py::test_r375e_registered_kept_while_its_session_has_open_request",
+          "nodes": 90,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.931,
+      "why": "토큰 Jaccard 0.931~0.931",
+      "members": [
+        {
+          "id": "test_r258_own_cleanup.py::test_r375c_unreachable_remote_kept",
+          "nodes": 53,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r258_own_cleanup.py::test_r375i_unreachable_remote_kept",
+          "nodes": 61,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.915,
+      "why": "토큰 Jaccard 0.915~0.915",
+      "members": [
+        {
+          "id": "test_session_write_guard_r375.py::test_61_concurrent_pre_from_two_sessions_one_held",
+          "nodes": 76,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_session_write_guard_r375.py::test_pre_reserves_so_second_session_pre_is_held",
+          "nodes": 95,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.948,
+      "why": "토큰 Jaccard 0.948~0.948",
+      "members": [
+        {
+          "id": "test_1a4f9ad8_residual_20261222.py::test_robocopy_with_IS_IT_IM_overwrites_and_keeps_target_only_file",
+          "nodes": 79,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_1a4f9ad8_residual_20261222.py::test_robocopy_without_IS_skips_same_size_same_mtime_file",
+          "nodes": 62,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.965,
+      "why": "토큰 Jaccard 0.93~0.965",
+      "members": [
+        {
+          "id": "test_3490ba71_gate_mem_wait_env_20261220.py::test_canonical_wait_sec_read",
+          "nodes": 52,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_3490ba71_gate_mem_wait_env_20261220.py::test_canonical_wins_over_legacy_wait_sec",
+          "nodes": 65,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_3490ba71_gate_mem_wait_env_20261220.py::test_legacy_wait_sec_still_honored",
+          "nodes": 52,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.914,
+      "why": "토큰 Jaccard 0.902~0.914",
+      "members": [
+        {
+          "id": "test_approval_gate_p0.py::test_natural_delete_instruction_approves_single_recent_data_loss",
+          "nodes": 76,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_approval_gate_p0.py::test_natural_instruction_clear_command_matching_target_approves",
+          "nodes": 70,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_approval_gate_p0.py::test_r375_natural_approval_is_scoped_to_prompt_session",
+          "nodes": 164,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.947,
+      "why": "토큰 Jaccard 0.947~0.947",
+      "members": [
+        {
+          "id": "test_e1acb710_three_way_base_20261222.py::test_conflict_counts_regions_and_keeps_target",
+          "nodes": 81,
+          "keep_reasons": [],
+          "sec": null
+        },
+        {
+          "id": "test_e1acb710_three_way_base_20261222.py::test_merged_records_base_rev_and_zero_conflicts",
+          "nodes": 97,
+          "keep_reasons": [],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 1
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.965,
+      "why": "토큰 Jaccard 0.965~0.965",
+      "members": [
+        {
+          "id": "test_e84cb641_policy_fingerprint_20261219.py::test_doc_only_staging_still_skips",
+          "nodes": 73,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_e84cb641_policy_fingerprint_20261219.py::test_policy_only_staging_is_not_skipped",
+          "nodes": 96,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.915,
+      "why": "토큰 Jaccard 0.915~0.915",
+      "members": [
+        {
+          "id": "test_r335_report_mode.py::test_each_mode_allows_intermediate_report",
+          "nodes": 86,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r335_report_mode.py::test_final_once_partial_after_first_of_three_keeps_working",
+          "nodes": 174,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.9,
+      "why": "토큰 Jaccard 0.9~0.9",
+      "members": [
+        {
+          "id": "test_role_compare_r375.py::test_candidate_picks_cheaper_role_with_similar_success",
+          "nodes": 82,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_role_compare_r375.py::test_low_success_role_is_not_suggested_even_if_cheap",
+          "nodes": 85,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.932,
+      "why": "토큰 Jaccard 0.932~0.932",
+      "members": [
+        {
+          "id": "test_setup_scheduler_rollback_20261217.py::test_failed_register_keeps_existing_task",
+          "nodes": 75,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_setup_scheduler_rollback_20261217.py::test_killswitch_leaves_scheduler_alone",
+          "nodes": 60,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.903,
+      "why": "토큰 Jaccard 0.903~0.903",
+      "members": [
+        {
+          "id": "test_831987ac_resv_numeric_edges_20261220.py::test_live_row_bad_workers_is_unknown",
+          "nodes": 79,
+          "keep_reasons": [
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_831987ac_resv_numeric_edges_20261220.py::test_live_row_infinite_ct_is_unknown_not_skipped",
+          "nodes": 84,
+          "keep_reasons": [
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.949,
+      "why": "토큰 Jaccard 0.949~0.949",
+      "members": [
+        {
+          "id": "test_lib_common.py::TestScan::test_scan_finds_files",
+          "nodes": 74,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_lib_common.py::TestScan::test_scan_recursive",
+          "nodes": 56,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 0.903~1.0",
+      "members": [
+        {
+          "id": "test_r258_own_cleanup.py::test_r375c_detached_head_commit_kept",
+          "nodes": 67,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r258_own_cleanup.py::test_r375c_stash_kept",
+          "nodes": 56,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r258_own_cleanup.py::test_r375c_untracked_hidden_by_repo_config_still_kept",
+          "nodes": 57,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r258_own_cleanup.py::test_r375d_node_modules_needs_package_json",
+          "nodes": 162,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.932,
+      "why": "토큰 Jaccard 0.932~0.932",
+      "members": [
+        {
+          "id": "test_gate_parallel_measure_20261214.py::test_target_95_raises_workers",
+          "nodes": 92,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_gate_parallel_r375.py::test_cpu_budget_1_2_12_threads",
+          "nodes": 116,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 0.905~1.0",
+      "members": [
+        {
+          "id": "test_r375_a56d_vcs_axes2_20261214.py::test_vcs_hook_tracking_state_changes",
+          "nodes": 133,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_a56d_vcs_matrix_20261214.py::test_hook_pre_install_lock_git_dirty",
+          "nodes": 71,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_a56d_vcs_matrix_20261214.py::test_hook_pre_install_lock_git_revparse_failure",
+          "nodes": 81,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_a56d_vcs_matrix_20261214.py::test_hook_pre_install_lock_multiple_calls_same_repo",
+          "nodes": 108,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.967,
+      "why": "토큰 Jaccard 0.967~0.967",
+      "members": [
+        {
+          "id": "test_4b430013_incremental_read_20261220.py::test_scan_rename_then_new_larger_file",
+          "nodes": 90,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_4b430013_incremental_read_20261220.py::test_scan_truncate_regrow_past_old_size_between_renders",
+          "nodes": 77,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.967,
+      "why": "토큰 Jaccard 0.967~0.967",
+      "members": [
+        {
+          "id": "test_52603ca4_decision_unit_20261214.py::test_0f0b7422_question_request_condition_not_decision",
+          "nodes": 146,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_52603ca4_decision_unit_20261214.py::test_dafedea4_affirmative_value_matrix",
+          "nodes": 130,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.966,
+      "why": "토큰 Jaccard 0.966~0.966",
+      "members": [
+        {
+          "id": "test_quality_baseline_r375.py::test_64_m05_partial_conflict_and_tie_order_independent",
+          "nodes": 167,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_quality_baseline_r375.py::test_m05_dedupes_request_records_and_separates_missing_and_bad_ts",
+          "nodes": 185,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.934,
+      "why": "토큰 Jaccard 0.934~0.934",
+      "members": [
+        {
+          "id": "test_r258_own_cleanup.py::test_r375_live_worker_with_cwd_inside_kept",
+          "nodes": 78,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r258_own_cleanup.py::test_r375_process_arg_with_session_id_kept",
+          "nodes": 74,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 0.983~1.0",
+      "members": [
+        {
+          "id": "test_merge_pin_20261130.py::test_aside_names_unique_so_old_evidence_is_not_overwritten",
+          "nodes": 64,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "회귀 고정 시험 파일(이름 패턴)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_merge_pin_20261130.py::test_provenance_temp_name_is_exclusive",
+          "nodes": 64,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "회귀 고정 시험 파일(이름 패턴)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_merge_pin_20261130.py::test_write_atomic_does_not_touch_old_fixed_pid_temp",
+          "nodes": 79,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "회귀 고정 시험 파일(이름 패턴)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.967,
+      "why": "토큰 Jaccard 0.967~0.967",
+      "members": [
+        {
+          "id": "test_r375_judge_hold_fp_20261222.py::test_missing_review_file_falls_back_to_90min",
+          "nodes": 68,
+          "keep_reasons": [],
+          "sec": null
+        },
+        {
+          "id": "test_r375_judge_hold_fp_20261222.py::test_resource_hold_keeps_90min_contract",
+          "nodes": 83,
+          "keep_reasons": [],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 1
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.967,
+      "why": "토큰 Jaccard 0.967~0.967",
+      "members": [
+        {
+          "id": "test_r795_spawn_least_privilege_20261220.py::test_existing_contract_edit_with_spawn_allow_paths_still_allowed",
+          "nodes": 90,
+          "keep_reasons": [],
+          "sec": null
+        },
+        {
+          "id": "test_r795_spawn_least_privilege_20261220.py::test_unknown_need_rejected_without_crashing_dag",
+          "nodes": 83,
+          "keep_reasons": [],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 1
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.968,
+      "why": "토큰 Jaccard 0.909~0.968",
+      "members": [
+        {
+          "id": "test_r375_snapshot_verified_parent_20261215.py::test_a_fail_then_b_pass_b_not_on_failed_parent",
+          "nodes": 188,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_snapshot_verified_parent_20261215.py::test_a_running_then_b_verified_b_publishes_alone",
+          "nodes": 142,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": 18.71
+        },
+        {
+          "id": "test_r375_snapshot_verified_parent_20261215.py::test_dependent_on_failed_parent_is_blocked_at_publish",
+          "nodes": 154,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 1.0~1.0",
+      "members": [
+        {
+          "id": "test_r794_manifest_consumer_20261220.py::test_capabilities_larger_than_tools_rejected",
+          "nodes": 57,
+          "keep_reasons": [],
+          "sec": null
+        },
+        {
+          "id": "test_r794_manifest_consumer_20261220.py::test_unknown_tool_rejected",
+          "nodes": 58,
+          "keep_reasons": [],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 1
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.952,
+      "why": "토큰 Jaccard 0.952~0.952",
+      "members": [
+        {
+          "id": "test_session_write_guard_r375.py::test_55_lock_failure_post_does_not_touch_store",
+          "nodes": 109,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_session_write_guard_r375.py::test_61_lock_failure_single_session_passes",
+          "nodes": 107,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.968,
+      "why": "토큰 Jaccard 0.968~0.968",
+      "members": [
+        {
+          "id": "test_edit_syntax_feedback.py::test_js_syntax_error_is_valid_json_block",
+          "nodes": 97,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_edit_syntax_feedback.py::test_vue_template_error_blocks",
+          "nodes": 109,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "parametrize(실행 수 != 함수 수)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.939,
+      "why": "토큰 Jaccard 0.938~0.939",
+      "members": [
+        {
+          "id": "test_merge_pin_20261130.py::test_record_all_pinned_is_all_held_not_complete",
+          "nodes": 79,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "회귀 고정 시험 파일(이름 패턴)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_merge_pin_20261130.py::test_record_recovery_unknown_is_partial",
+          "nodes": 78,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "회귀 고정 시험 파일(이름 패턴)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_merge_pin_20261130.py::test_rerun_with_nothing_written_replaces_previous_success_record",
+          "nodes": 97,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "회귀 고정 시험 파일(이름 패턴)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.914,
+      "why": "토큰 Jaccard 0.914~0.914",
+      "members": [
+        {
+          "id": "test_r375_review_ts_cache_20261215.py::test_new_verdict_after_cache_detected_by_range",
+          "nodes": 109,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_review_ts_cache_20261215.py::test_same_head_reuses_without_history_search",
+          "nodes": 106,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.901,
+      "why": "토큰 Jaccard 0.901~0.901",
+      "members": [
+        {
+          "id": "test_r258_own_cleanup.py::test_r375d_resume_kept_when_ledger_open",
+          "nodes": 93,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r258_own_cleanup.py::test_r375d_resume_kept_when_new_file_after_start",
+          "nodes": 80,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.956,
+      "why": "토큰 Jaccard 0.956~0.956",
+      "members": [
+        {
+          "id": "test_r322_korean_report_scope.py::test_capture_window_script_draws_only_that_window",
+          "nodes": 75,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_setup_module_rc_20261218.py::test_install_to_target_has_no_direct_copy_or_legacy_statusline",
+          "nodes": 73,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.928,
+      "why": "토큰 Jaccard 0.928~0.928",
+      "members": [
+        {
+          "id": "test_approval_gate_p0.py::test_old_push_approval_without_scope_not_used",
+          "nodes": 118,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_approval_gate_p0.py::test_waiting_request_never_modified_on_scope_change",
+          "nodes": 189,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.917,
+      "why": "토큰 Jaccard 0.917~0.917",
+      "members": [
+        {
+          "id": "test_approval_gate_p0.py::test_risk_in_nested_script_blocked",
+          "nodes": 94,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_approval_gate_p0.py::test_risk_inside_shell_script_blocked",
+          "nodes": 90,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.903,
+      "why": "토큰 Jaccard 0.903~0.903",
+      "members": [
+        {
+          "id": "test_phase20_v10_safety.py::test_target_isolated_runner_fails_when_original_db_written",
+          "nodes": 91,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_phase20_v10_safety.py::test_target_isolated_runner_fails_when_user_global_command_written",
+          "nodes": 87,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.956,
+      "why": "토큰 Jaccard 0.956~0.956",
+      "members": [
+        {
+          "id": "test_r258_own_cleanup.py::test_protected_project_inside_temp_kept",
+          "nodes": 83,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r258_own_cleanup.py::test_r391_active_transcript_keeps_scratchpad_even_if_files_old",
+          "nodes": 113,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.929,
+      "why": "토큰 Jaccard 0.929~0.929",
+      "members": [
+        {
+          "id": "test_873b4541_resource_conflict_20261221.py::test_review_pending_holds_dependents_only",
+          "nodes": 165,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_873b4541_review_resume_20261221.py::test_user_stop_deferred_reruns_only_deferred",
+          "nodes": 140,
+          "keep_reasons": [],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 1
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.904,
+      "why": "토큰 Jaccard 0.904~0.904",
+      "members": [
+        {
+          "id": "test_phase20_v10_safety.py::test_remote_commands_gated_and_dashboard_token_free",
+          "nodes": 132,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_phase20_v10_safety.py::test_status_push_never_puts_token_in_git_url",
+          "nodes": 65,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.971,
+      "why": "토큰 Jaccard 0.905~0.971",
+      "members": [
+        {
+          "id": "test_quality_baseline_r375.py::test_63_m06_same_cid_two_rows_is_duplicate_retry_and_pre_post_are_not",
+          "nodes": 183,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_quality_baseline_r375.py::test_64_m06_dup_counted_once_per_row_and_score_in_range",
+          "nodes": 154,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_quality_baseline_r375.py::test_m06_detects_same_hook_twice_in_one_dispatch",
+          "nodes": 148,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.946,
+      "why": "토큰 Jaccard 0.931~0.946",
+      "members": [
+        {
+          "id": "test_r375_a79d_dispatch_starvation_20261214.py::test_65de_1_late_end_of_old_generation_cannot_close_new",
+          "nodes": 103,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_a79d_dispatch_starvation_20261214.py::test_735d_1_same_session_late_end_without_token_cannot_close_new_generation",
+          "nodes": 124,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_a79d_dispatch_starvation_20261214.py::test_expired_dispatch_is_not_running_and_can_restart",
+          "nodes": 133,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.915,
+      "why": "토큰 Jaccard 0.915~0.915",
+      "members": [
+        {
+          "id": "test_session_write_guard_r375.py::test_55_lock_failure_pre_holds_only_on_visible_conflict",
+          "nodes": 135,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_session_write_guard_r375.py::test_other_session_uncommitted_write_is_held_then_released_after_commit",
+          "nodes": 138,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 0.986~1.0",
+      "members": [
+        {
+          "id": "test_52603ca4_decision_unit_20261214.py::test_54dc_substring_name_and_quote_rejected",
+          "nodes": 94,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": 20.24
+        },
+        {
+          "id": "test_52603ca4_decision_unit_20261214.py::test_6f8a_whole_and_exact_criterion_decisions_still_accepted",
+          "nodes": 118,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": 36.26
+        },
+        {
+          "id": "test_52603ca4_decision_unit_20261214.py::test_8701_quote_with_key_outside_and_prefix_word_rejected",
+          "nodes": 83,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.903,
+      "why": "토큰 Jaccard 0.903~0.903",
+      "members": [
+        {
+          "id": "test_merge_pin_20261130.py::test_recovery_ledger_hardlink_is_rejected",
+          "nodes": 96,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "회귀 고정 시험 파일(이름 패턴)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_merge_pin_20261130.py::test_recovery_ledger_leaf_link_is_not_followed",
+          "nodes": 100,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "회귀 고정 시험 파일(이름 패턴)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.944,
+      "why": "토큰 Jaccard 0.944~0.944",
+      "members": [
+        {
+          "id": "test_phase18_agent_budget_gate.py::test_judge_absorb_enforces_handoff_requirements_without_caller_ids",
+          "nodes": 117,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_phase18_agent_budget_gate.py::test_judge_absorb_marks_scope_when_requirements_not_configured",
+          "nodes": 77,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.931,
+      "why": "토큰 Jaccard 0.931~0.931",
+      "members": [
+        {
+          "id": "test_skill_distill_candidates_20261218.py::test_d09a9756_latest_by_time_not_file_order",
+          "nodes": 129,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_skill_distill_candidates_20261218.py::test_d09a9756_latest_success_without_env_is_unknown_even_if_past_matched",
+          "nodes": 139,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.972,
+      "why": "토큰 Jaccard 0.972~0.972",
+      "members": [
+        {
+          "id": "test_r258_own_cleanup.py::test_r375_ledger_c_pycache_needs_per_file_source_pair",
+          "nodes": 226,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r258_own_cleanup.py::test_r375c_ignored_user_file_kept_regenerable_cache_removed",
+          "nodes": 228,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.932,
+      "why": "토큰 Jaccard 0.908~0.932",
+      "members": [
+        {
+          "id": "test_4b430013_incremental_read_20261220.py::test_timeline_invalid_utf8_row_counted_bad",
+          "nodes": 77,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_4b430013_incremental_read_20261220.py::test_timeline_last_line_without_newline_complete_json_is_read",
+          "nodes": 87,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_4b430013_incremental_read_20261220.py::test_timeline_partial_last_line_counted_bad_not_row",
+          "nodes": 86,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 1.0~1.0",
+      "members": [
+        {
+          "id": "test_phase18_agent_budget_gate.py::test_nonzero_exit_without_usage_is_unknown",
+          "nodes": 98,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_phase18_agent_budget_gate.py::test_response_lost_exit0_without_json_is_unknown",
+          "nodes": 98,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.959,
+      "why": "토큰 Jaccard 0.959~0.959",
+      "members": [
+        {
+          "id": "test_supervisor_queue_r375.py::test_54_continuous_urgent_inflow_has_bounded_starvation",
+          "nodes": 112,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_supervisor_queue_r375.py::test_55_worst_case_bound_includes_question_and_repair_bonus",
+          "nodes": 110,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.932,
+      "why": "토큰 Jaccard 0.932~0.932",
+      "members": [
+        {
+          "id": "test_r375g_merge_force_backup.py::test_bad_backup_copy_holds_force",
+          "nodes": 108,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375g_merge_force_backup.py::test_target_changed_between_check_and_write_is_held",
+          "nodes": 118,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.91,
+      "why": "토큰 Jaccard 0.91~0.91",
+      "members": [
+        {
+          "id": "test_merge_pin_20261130.py::test_statusline_check_flags_direct_form_when_kit_uses_wrapper",
+          "nodes": 207,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "회귀 고정 시험 파일(이름 패턴)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_merge_pin_20261130.py::test_statusline_wrapper_hash_must_match",
+          "nodes": 158,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "회귀 고정 시험 파일(이름 패턴)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.912,
+      "why": "토큰 Jaccard 0.912~0.912",
+      "members": [
+        {
+          "id": "test_broker.py::test_branch_removed_after_approval_expires",
+          "nodes": 189,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_broker.py::test_tampered_mirror_or_config_expires_approval",
+          "nodes": 203,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.937,
+      "why": "토큰 Jaccard 0.937~0.937",
+      "members": [
+        {
+          "id": "test_52603ca4_decision_unit_20261214.py::test_18b6beed_bare_other_scope_rejected_both_paths",
+          "nodes": 126,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": 58.41
+        },
+        {
+          "id": "test_52603ca4_decision_unit_20261214.py::test_f6bd1983_only_particle_scope_rejected_both_paths",
+          "nodes": 117,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": 39.22
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.916,
+      "why": "토큰 Jaccard 0.916~0.916",
+      "members": [
+        {
+          "id": "test_r255_gate_hardening.py::test_gate_blocks_commit_on_syntax_error_even_without_tests",
+          "nodes": 103,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "회귀 고정 시험 파일(이름 패턴)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r255_gate_hardening.py::test_gate_pytest_exit5_is_not_pass",
+          "nodes": 120,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "회귀 고정 시험 파일(이름 패턴)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r255_gate_hardening.py::test_gate_vue_only_change_is_no_longer_skip",
+          "nodes": 117,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "회귀 고정 시험 파일(이름 패턴)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.963,
+      "why": "토큰 Jaccard 0.915~0.963",
+      "members": [
+        {
+          "id": "test_phase5_self_healing.py::test_04_run_repair_with_specs_auto_approve",
+          "nodes": 254,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_phase5_self_healing.py::test_05_dangerous_repair_blocked",
+          "nodes": 132,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_phase5_self_healing.py::test_08_auto_approve_does_not_bypass_approval_gate",
+          "nodes": 189,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 0.929~1.0",
+      "members": [
+        {
+          "id": "test_r375j_memory_admission.py::test_65_chunk_phys_shortage_holds_before_run",
+          "nodes": 90,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375j_memory_admission.py::test_65_chunk_unmeasured_memory_holds",
+          "nodes": 87,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375j_memory_admission.py::test_66_chunk_single_heavy_file_holds_with_valid_context",
+          "nodes": 109,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375j_memory_admission.py::test_user_1202_chunked_run_stops_when_memory_stays_critical",
+          "nodes": 90,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.905,
+      "why": "토큰 Jaccard 0.905~0.905",
+      "members": [
+        {
+          "id": "test_7d710b12_contract_record_20261221.py::test_untracked_new_test_file_from_git_diff_is_not_existing_contract",
+          "nodes": 180,
+          "keep_reasons": [],
+          "sec": null
+        },
+        {
+          "id": "test_contract_tests_guard_20261215.py::test_git_diff_catches_bash_edit_without_hook_record_and_other_session_excluded",
+          "nodes": 167,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 1
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.929,
+      "why": "토큰 Jaccard 0.929~0.929",
+      "members": [
+        {
+          "id": "test_merge_pin_20261130.py::test_recovery_fsync_failure_keeps_complete_line",
+          "nodes": 147,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "회귀 고정 시험 파일(이름 패턴)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_merge_pin_20261130.py::test_recovery_fsync_failure_original_lines_intact",
+          "nodes": 131,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "회귀 고정 시험 파일(이름 패턴)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.929,
+      "why": "토큰 Jaccard 0.929~0.929",
+      "members": [
+        {
+          "id": "test_phase20_v10_safety.py::test_judge_blocks_verified_when_affected_tests_not_run",
+          "nodes": 122,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_phase20_v10_safety.py::test_judge_blocks_verified_when_external_unchecked",
+          "nodes": 157,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.919,
+      "why": "토큰 Jaccard 0.919~0.919",
+      "members": [
+        {
+          "id": "test_r325_ai_collab.py::test_r375_37_delivery_shows_deleted_lines",
+          "nodes": 153,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r325_ai_collab.py::test_r375_long_review_delivers_latest_section_not_head",
+          "nodes": 193,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.964,
+      "why": "토큰 Jaccard 0.964~0.964",
+      "members": [
+        {
+          "id": "test_r375j_memory_admission.py::test_65_chunk_collect_error_distinct",
+          "nodes": 108,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375j_memory_admission.py::test_66_chunk_specific_nodeid_selection_runs_only_that_test",
+          "nodes": 119,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.952,
+      "why": "토큰 Jaccard 0.952~0.952",
+      "members": [
+        {
+          "id": "test_vcs_size_limits_20261214.py::test_check_files_uses_real_server_url_when_given",
+          "nodes": 125,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_vcs_size_limits_20261214.py::test_local_json_overrides_host_limits",
+          "nodes": 123,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.92,
+      "why": "토큰 Jaccard 0.92~0.92",
+      "members": [
+        {
+          "id": "test_r375_m02_case_links_historical_20261214.py::test_changed_test_body_at_historical_commit",
+          "nodes": 236,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_m02_case_links_historical_20261214.py::test_missing_test_at_historical_commit",
+          "nodes": 309,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.944,
+      "why": "토큰 Jaccard 0.944~0.944",
+      "members": [
+        {
+          "id": "test_3490ba71_gate_mem_env_20261220.py::test_loads_by_file_path_without_lib_on_sys_path",
+          "nodes": 107,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_3490ba71_gate_mem_wait_env_20261220.py::test_gate_env_inputs_loads_by_path_without_lib",
+          "nodes": 115,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.933,
+      "why": "토큰 Jaccard 0.933~0.933",
+      "members": [
+        {
+          "id": "test_r375j_memory_admission.py::test_65_chunk_rc1_without_fail_list_is_not_masked",
+          "nodes": 172,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375j_memory_admission.py::test_66_chunk_outcomes_unavailable_is_not_pass",
+          "nodes": 131,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.978,
+      "why": "토큰 Jaccard 0.978~0.978",
+      "members": [
+        {
+          "id": "test_q04_sdk_contract_20261214.py::TestYAMLManifestLoaderContract::test_yaml_loader_invalid_timeout_range",
+          "nodes": 103,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_q04_sdk_contract_20261214.py::TestYAMLManifestLoaderContract::test_yaml_loader_missing_required_field",
+          "nodes": 113,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.946,
+      "why": "토큰 Jaccard 0.946~0.946",
+      "members": [
+        {
+          "id": "test_r346_ci_gate.py::test_bash_exe_prefers_git_launcher_when_not_on_path",
+          "nodes": 301,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r346_ci_gate.py::test_bash_exe_skips_wsl_launcher_and_honors_override",
+          "nodes": 326,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.908,
+      "why": "토큰 Jaccard 0.908~0.908",
+      "members": [
+        {
+          "id": "test_r375_02e1_fault_fuzz_20261214.py::TestConcurrencyAndCorruption331d::test_current_ledger_corrupted_then_restart_recovers",
+          "nodes": 173,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_02e1_fault_fuzz_20261214.py::TestConcurrencyAndCorruption331d::test_prev_older_than_current_reports_loss",
+          "nodes": 200,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.919,
+      "why": "토큰 Jaccard 0.919~0.919",
+      "members": [
+        {
+          "id": "test_phase17_ops_fixes.py::test_r375_spool_negative_offset_checkpoint_preserved",
+          "nodes": 154,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_phase17_ops_fixes.py::test_r375_spool_oversize_checkpoint_rejected",
+          "nodes": 154,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.92,
+      "why": "토큰 Jaccard 0.92~0.92",
+      "members": [
+        {
+          "id": "test_r375_79_git_autopull.py::test_r375_overlap_query_failure_skips_pull",
+          "nodes": 181,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r375_79_git_autopull.py::test_r375_stash_restore_failure_keeps_stash_and_notifies",
+          "nodes": 187,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.925,
+      "why": "토큰 Jaccard 0.925~0.925",
+      "members": [
+        {
+          "id": "test_agent_counts_by_memory.py::test_volume_guard_groups_paths_by_volume_and_flags_low",
+          "nodes": 247,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_agent_counts_by_memory.py::test_volume_guard_path_specific_write_estimates",
+          "nodes": 267,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.908,
+      "why": "토큰 Jaccard 0.908~0.908",
+      "members": [
+        {
+          "id": "test_r259_status_accuracy.py::test_r375_49_commit_evidence_tristate_and_live_remote",
+          "nodes": 295,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r259_status_accuracy.py::test_r375_50_commit_evidence_fixed_head_tip_and_file_query_failure",
+          "nodes": 250,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.909,
+      "why": "토큰 Jaccard 0.909~0.909",
+      "members": [
+        {
+          "id": "test_r255_gate_hardening.py::test_perf_gate_budget_over_also_compares_head",
+          "nodes": 294,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "회귀 고정 시험 파일(이름 패턴)"
+          ],
+          "sec": 19.91
+        },
+        {
+          "id": "test_r255_gate_hardening.py::test_perf_gate_head_compare_with_new_trigger_file",
+          "nodes": 253,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "회귀 고정 시험 파일(이름 패턴)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.909,
+      "why": "토큰 Jaccard 0.909~0.909",
+      "members": [
+        {
+          "id": "test_r346_ci_gate.py::test_detail_annotation_split_under_message_limit",
+          "nodes": 171,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r346_ci_gate.py::test_failed_test_names_emitted_as_ci_annotations",
+          "nodes": 199,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 1.0,
+      "why": "토큰 Jaccard 1.0~1.0",
+      "members": [
+        {
+          "id": "test_propagate_rule_change_inproc.py::test_ancestor_junction_above_start_dir_is_not_entered",
+          "nodes": 174,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_propagate_rule_change_inproc.py::test_start_dir_junction_is_not_entered",
+          "nodes": 187,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "Type-3 유사",
+      "sim": 0.973,
+      "why": "토큰 Jaccard 0.947~0.973",
+      "members": [
+        {
+          "id": "test_r354_collab_queue.py::test_resolved_marker_hides_only_its_own_earlier_errors",
+          "nodes": 232,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r354_collab_queue.py::test_resolved_marker_same_prefix_different_cause",
+          "nodes": 302,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_r354_collab_queue.py::test_resolved_ref_must_match_exactly_and_not_merge_by_digits",
+          "nodes": 284,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "같은 생산 호출 묶음",
+      "sim": null,
+      "why": "같은 (호출대상, 인수) 집합 ≥2개 · 서로 다른 파일",
+      "members": [
+        {
+          "id": "test_3490ba71_gate_mem_env_20261220.py::test_operator_env_strips_both_names",
+          "nodes": 56,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_3490ba71_gate_mem_wait_env_20261220.py::test_operator_env_strips_both_names",
+          "nodes": 56,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "같은 생산 호출 묶음",
+      "sim": null,
+      "why": "같은 (호출대상, 인수) 집합 ≥2개 · 서로 다른 파일",
+      "members": [
+        {
+          "id": "test_86cf991b_propagation_ledger_20261220.py::test_ledger_write_failure_does_not_change_rc",
+          "nodes": 51,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_merge_pin_20261130.py::test_non_git_kit_without_explicit_contract_holds_all_writes",
+          "nodes": 59,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "회귀 고정 시험 파일(이름 패턴)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_merge_pin_20261130.py::test_corrupt_recovery_log_and_orphan_aside_are_reported",
+          "nodes": 89,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)",
+            "회귀 고정 시험 파일(이름 패턴)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    },
+    {
+      "kind": "같은 생산 호출 묶음",
+      "sim": null,
+      "why": "같은 (호출대상, 인수) 집합 ≥2개 · 서로 다른 파일",
+      "members": [
+        {
+          "id": "test_r322_korean_report_scope.py::test_capture_window_script_draws_only_that_window",
+          "nodes": 75,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        },
+        {
+          "id": "test_setup_module_rc_20261218.py::test_install_to_target_has_no_direct_copy_or_legacy_statusline",
+          "nodes": 73,
+          "keep_reasons": [
+            "다른 R/key 증거 인용(파일)"
+          ],
+          "sec": null
+        }
+      ],
+      "removable_if_approved": 0
+    }
+  ]
+}
