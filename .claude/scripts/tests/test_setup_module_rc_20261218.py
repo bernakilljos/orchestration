@@ -827,3 +827,32 @@ def test_deps_retry_after_launch_failure_reverifies_instead_of_ready(tmp_path):
     rc, calls, status, _ = _deps(tmp_path, env_extra={"AUTO_INSTALL_RETRY_S": "0"})
     assert calls.count("LAUNCH") == 3 and "state=ready" in status, (calls, status)
     assert not any(c.startswith("PIP-START") for c in calls[2:]), calls             # 재설치 없이 실측만
+
+
+# 12-21 R375 e6c322c8 lock: 설치·실측 통과 뒤 같은 인터프리터 검증 버전(이름==버전 + RECORD sha256) 기록 · 다음 설치는 -c 로 그 버전 유지
+@needs_bash
+def test_deps_verified_versions_written_and_used_as_constraints(tmp_path):
+    rc, calls, status, proj = _deps(tmp_path, playwright="missing")
+    lock = proj / ".claude" / "state" / "deps-verified.txt"
+    assert "state=ready" in status and "lock=written" in status, (calls, status)
+    text = lock.read_text(encoding="utf-8").splitlines()
+    assert text[0].startswith("# ORCH 검증 버전") and sys.executable.replace("\\", "/").lower() in text[0].replace("\\", "/").lower(), text[0]
+    assert any(re.match(r"^[a-z0-9_.-]+==\S+  # record-sha256:[0-9a-f]{16}$", ln) for ln in text[1:]), text
+    (proj / ".claude" / "state" / "auto-install-deps.last").unlink()          # 다음 세션처럼
+    (tmp_path / "pw.installed").unlink()
+    rc, calls, status, _ = _deps(tmp_path, playwright="missing")
+    pips = [c for c in calls if c.startswith("PIP-START")]
+    assert len(pips) == 2 and f"-c {lock.as_posix()}" in pips[1] and "-c " not in pips[0], pips
+
+
+@needs_bash
+def test_deps_lock_of_other_interpreter_is_not_applied(tmp_path):
+    rc, calls, status, proj = _deps(tmp_path, playwright="missing")
+    lock = proj / ".claude" / "state" / "deps-verified.txt"
+    lines = lock.read_text(encoding="utf-8").splitlines()
+    lock.write_text("# ORCH 검증 버전 (auto-install-deps 설치·실측 통과 뒤) · python 3.0 · /other/python\n" + "\n".join(lines[1:]) + "\n", encoding="utf-8")
+    (proj / ".claude" / "state" / "auto-install-deps.last").unlink()
+    (tmp_path / "pw.installed").unlink()
+    rc, calls, status, _ = _deps(tmp_path, playwright="missing")
+    pips = [c for c in calls if c.startswith("PIP-START")]
+    assert len(pips) == 2 and "-c " not in pips[1], pips

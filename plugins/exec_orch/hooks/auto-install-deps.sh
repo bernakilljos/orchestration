@@ -117,6 +117,42 @@ if bad:
   if [ "$NEED_PW" = 0 ] && ! "$PYBIN" -c "$CHROMIUM_CHECK" 2>/dev/null; then NEED_CHROMIUM=1; fi
   # 12-21 R375 e6c322c8: 설치 뒤 실제 기능 확인 — chromium 을 headless 로 띄워 페이지 내용을 읽는다 (실행 파일 존재 ≠ 실행 가능)
   #   설치했을 때·직전 실측 실패 재시도 때만 (매 SessionStart 실행 X · 16GB 성능 기준) · 외부 접속 없음(set_content) · 시간 상한
+  # 12-21 R375 e6c322c8 lock: 설치·실측을 통과한 버전을 같은 인터프리터 기준 constraints(이름==버전 + 설치 RECORD sha256)로 남기고,
+  #   다음 설치는 그 파일을 -c 로 걸어 검증된 버전을 바꾸지 않는다 (무조건 최신화 X) · 인터프리터가 다르면 적용 안 함 ·
+  #   배포 wheel 해시(--require-hashes)는 오프라인·다중 플랫폼에서 확정 불가 → 설치 결과 RECORD 해시로 대체(드리프트 비교용)
+  LOCK="$PROJECT_DIR/.claude/state/deps-verified.txt"
+  CON=""
+  if [ -f "$LOCK" ]; then
+    cur_exe=$("$PYBIN" -c "import sys; print(sys.executable)" 2>/dev/null | tr -d "\r")
+    [ -n "$cur_exe" ] && head -1 "$LOCK" | grep -qF "· $cur_exe" && CON="-c $LOCK"
+  fi
+  LOCK_WRITE='
+import sys, hashlib
+from importlib import metadata
+out, req, names = sys.argv[1], sys.argv[2], list(sys.argv[3:])
+try:
+    from packaging.requirements import Requirement
+    for ln in open(req, encoding="utf-8").read().splitlines():
+        s = ln.split("#")[0].strip()
+        if s and not s.startswith("-"):
+            try:
+                names.append(Requirement(s).name)
+            except Exception:
+                pass
+except Exception:
+    pass
+rows = {}
+for n in names:
+    try:
+        d = metadata.distribution(n)
+    except metadata.PackageNotFoundError:
+        continue
+    rec = d.read_text("RECORD") or ""
+    rows[(d.metadata["Name"] or n).lower()] = (d.version, hashlib.sha256(rec.encode("utf-8")).hexdigest()[:16])
+head = "# ORCH 검증 버전 (auto-install-deps 설치·실측 통과 뒤) · python %s · %s" % (sys.version.split()[0], sys.executable)
+body = ["%s==%s  # record-sha256:%s" % (k, v, h) for k, (v, h) in sorted(rows.items())]
+open(out, "w", encoding="utf-8").write("\n".join([head] + body) + "\n")
+'
   LAUNCH_CHECK="import sys; from playwright.sync_api import sync_playwright; p = sync_playwright().start(); b = p.chromium.launch(headless=True); pg = b.new_page(); pg.set_content('<p id=k>ok</p>'); ok = pg.inner_text('#k') == 'ok'; b.close(); p.stop(); sys.exit(0 if ok else 4)"
 
   if [ "$NEED_PW" = 1 ] || [ "$NEED_REQ" = 1 ] || [ "$NEED_CHROMIUM" = 1 ] || [ "$NEED_VERIFY" = 1 ]; then
@@ -127,16 +163,16 @@ if bad:
     echo "[$TS] 설치 시작 (playwright=$NEED_PW requirements=$NEED_REQ chromium=$NEED_CHROMIUM${MISSING_REQ:+ · 누락: $(echo $MISSING_REQ | tr '\n' ' ')})" >> "$LOG"
     printf 'state=pending\nts=%s\n' "$(date +%s)" > "$STATUS"
     PYBIN="$PYBIN" REQ_FAIL="${REQ_FAIL:-}" MISSING_REQ="${MISSING_REQ:-}" REQ="${REQ:-}" REQ_CHECK="${REQ_CHECK:-}" REQ_SKIP="${REQ_SKIP:-}" FAILS="$FAILS" STATUS="$STATUS" USER_FLAG="$USER_FLAG" NEED_PW="$NEED_PW" NEED_REQ="$NEED_REQ" \
-    NEED_CHROMIUM="$NEED_CHROMIUM" CHROMIUM_CHECK="$CHROMIUM_CHECK" NEED_VERIFY="$NEED_VERIFY" LAUNCH_CHECK="$LAUNCH_CHECK" nohup bash -c '
+    NEED_CHROMIUM="$NEED_CHROMIUM" CHROMIUM_CHECK="$CHROMIUM_CHECK" NEED_VERIFY="$NEED_VERIFY" LAUNCH_CHECK="$LAUNCH_CHECK" LOCK="$LOCK" CON="$CON" LOCK_WRITE="$LOCK_WRITE" nohup bash -c '
       fail="$REQ_FAIL"
       if [ "$NEED_PW" = 1 ]; then
-        "$PYBIN" -m pip install --quiet $USER_FLAG playwright pillow PyMuPDF python-docx || fail="$fail pip-playwright(rc=$?)"
+        "$PYBIN" -m pip install --quiet $USER_FLAG $CON playwright pillow PyMuPDF python-docx || fail="$fail pip-playwright(rc=$?)"
         "$PYBIN" -c "import playwright" >/dev/null 2>&1 || fail="$fail import-playwright"
       fi
       if [ "$NEED_REQ" = 1 ]; then
         # 빠진 것만 (종전 -r requirements.txt 전체 = 이미 있는 패키지까지 다시 풀고 선택 묶음도 받았다) · 한 줄 = 요구 사항 하나
         req_args=(); while IFS= read -r one; do [ -n "$one" ] && req_args+=("$one"); done <<< "$MISSING_REQ"
-        [ "${#req_args[@]}" -gt 0 ] && { "$PYBIN" -m pip install --quiet $USER_FLAG "${req_args[@]}" || fail="$fail pip-requirements(rc=$?)"; }
+        [ "${#req_args[@]}" -gt 0 ] && { "$PYBIN" -m pip install --quiet $USER_FLAG $CON "${req_args[@]}" || fail="$fail pip-requirements(rc=$?)"; }
         # 12-21 R375 e6c322c8: pip 종료 코드 0 ≠ 설치 완료 — 같은 인터프리터에서 같은 판정(버전·marker)으로 다시 확인해 남은 것이 있으면 실패
         if [ -z "$fail" ] && [ -n "$REQ_CHECK" ]; then
           left=$("$PYBIN" -X utf8 -c "$REQ_CHECK" "$REQ" "$REQ_SKIP" 2>/dev/null); lrc=$?
@@ -164,7 +200,8 @@ if bad:
         # 12-21 R375 e6c322c8: 같은 인터프리터 pip check — 결과는 정보로만 기록(설치 전부터 있던 다른 패키지 충돌로 ready 를 막지 않음)
         pc=$("$PYBIN" -m pip check 2>&1); pcrc=$?; pc=$(printf "%s" "$pc" | tr -d "\r")
         if [ "$pcrc" = 0 ]; then pcl="pip_check=ok"; else pcl="pip_check=issues:$(printf "%s\n" "$pc" | grep -c .)"; fi
-        printf "state=ready\nts=%s\n%s\n" "$(date +%s)" "$pcl" > "$STATUS"
+        if "$PYBIN" -X utf8 -c "$LOCK_WRITE" "$LOCK" "${REQ:-}" playwright pillow PyMuPDF python-docx >/dev/null 2>&1; then lockl="lock=written"; else lockl="lock=failed"; fi
+        printf "state=ready\nts=%s\n%s\n%s\n" "$(date +%s)" "$pcl" "$lockl" > "$STATUS"
         [ "$pcrc" = 0 ] || printf "%s\n" "$pc" | head -20 | sed "s/^/[auto-install-deps] pip check: /"
         echo "[auto-install-deps] 설치 완료"
       fi
