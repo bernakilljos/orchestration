@@ -67,5 +67,58 @@ def main() -> None:
                      ensure_ascii=False, indent=1))
 
 
+CHAIN_OUT = Path(__file__).with_name("883e0afc_recovery_chain_20261222.jsonl")
+METRIC = re.compile(r"^\[(?P<ts>[^\]]+)\].*?Metrics:.*?commit [\d.]+/[\d.]+GB \((?P<pct>[\d.]+)%\)")
+REASON = re.compile(r"· blocked · 새로 시작 가능 0 · (?P<why>[^(]+?)\s*\(")
+
+
+def loops() -> list:
+    """10분 루프 회차별 (시각, commit %, blocked 사유 또는 None) — START 줄로 회차를 끊는다."""
+    out, cur = [], None
+    for line in LOG.read_text(encoding="utf-8", errors="replace").splitlines():
+        if "=== 10-Min Loop START ===" in line:
+            if cur:
+                out.append(cur)
+            cur = {"ts": line[1:line.find("]")], "pct": None, "blocked": None}
+        elif cur is None:
+            continue
+        elif (m := METRIC.search(line)):
+            cur["pct"] = float(m["pct"])
+        elif "시작 보류 · blocked" in line and (r := REASON.search(line)):
+            cur["blocked"] = r["why"].strip()
+    if cur:
+        out.append(cur)
+    return out
+
+
+def recovery_chain() -> dict:
+    """리뷰 4001930c: 회복 대기 이벤트마다 ① 직전 회차 상태 ② 그 뒤 처음 풀린(blocked 아님) 회차와 그때 % 를 잇는다.
+    기대: 직전 회차는 blocked(상한 초과·commit 부족·회복 대기) · 해제 회차 % ≤ block_pct − gap."""
+    t = repair_sandbox.admission_thresholds()
+    release = t["block_pct"] - t["gap"]
+    L = loops()
+    rows = []
+    for i, c in enumerate(L):
+        if not (c["blocked"] or "").startswith("회복 대기"):
+            continue
+        prev = L[i - 1] if i else None
+        nxt = next((x for x in L[i + 1:] if x["pct"] is not None and not x["blocked"]), None)
+        rows.append({"ts": c["ts"], "pct": c["pct"],
+                     "prev_ts": prev and prev["ts"], "prev_state": prev and (prev["blocked"] or "통과"),
+                     "prev_pct": prev and prev["pct"],
+                     "resume_ts": nxt and nxt["ts"], "resume_pct": nxt and nxt["pct"],
+                     "prev_blocked": bool(prev and prev["blocked"]),
+                     "resume_below_release": bool(nxt and nxt["pct"] <= release)})
+    with CHAIN_OUT.open("w", encoding="utf-8", newline="\n") as f:
+        for r in rows:
+            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    return {"loops": len(L), "recovery_events": len(rows), "release_pct": release,
+            "prev_state": Counter((r["prev_state"] or "없음").split(" (")[0] for r in rows),
+            "prev_not_blocked": [r["ts"] for r in rows if not r["prev_blocked"]],
+            "no_resume_yet": [r["ts"] for r in rows if not r["resume_ts"]],
+            "resume_above_release": [(r["ts"], r["resume_pct"]) for r in rows if r["resume_ts"] and not r["resume_below_release"]]}
+
+
 if __name__ == "__main__":
     main()
+    print(json.dumps({"recovery_chain": recovery_chain()}, ensure_ascii=False, indent=1, default=list))
