@@ -282,7 +282,7 @@
       "reported_at": "2026-12-22T02:17:04+00:00",
       "reviewed": false,
       "items_sig": "22c65a376014",
-      "report_blob": "4821388a5cc33894ac6383c9be55bd106e2b235a",
+      "report_blob": "b2e98deed30d264410aa155405d328b1b076874e",
       "report_eps": [
         {
           "path": ".ai-collab/reviews/R375.md",
@@ -294,7 +294,7 @@
       "answered": {
         ".ai-collab/reviews/R375.md": "e884b1d640eaf4bc67e036556ded8052026a3773"
       },
-      "report_body_updated_at": "2026-12-22T02:35:55+00:00"
+      "report_body_updated_at": "2026-12-22T02:37:09+00:00"
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -912,7 +912,7 @@
     ".ai-collab/requests/R354.md": "ebe0383ff95063df29d6d936dc1825f71e17d656",
     ".ai-collab/reviews/R354.md": "c7be00d042d6d92ce837733e99e9a03ac20f4c2b",
     ".ai-collab/requests/R375.md": "ffc6b603b1de0a06c784840cff700cc6419fb3cb",
-    ".ai-collab/reviews/R375.md": "e4d890d2d10e4b4c54cdde8f6e25fa751fe5d675",
+    ".ai-collab/reviews/R375.md": "1a3b3167f6a513af449f8cda40b4004abf8fbb40",
     ".ai-collab/requests/R369.md": "55db4644307af3e59a1d7c19f20792155db4c746",
     ".ai-collab/requests/R371.md": "cf6c4f46e214a966017941d88699c12ff01c1f06",
     ".ai-collab/requests/R366.md": "fe6c1303780d6f02ca226f78411025aa10ea91f3",
@@ -929,7 +929,7 @@
     ".ai-collab/requests/R803.md": "4ad9c52e5e873e53dc9abd8cffa297d0157c9996",
     ".ai-collab/requests/R802.md": "78cc21f37b3b9c4c4fa5c2c09cc8480626bcb107"
   },
-  "last_poll_hit": "2026-12-22T02:32:32+00:00",
+  "last_poll_hit": "2026-12-22T02:36:54+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -1721,6 +1721,11 @@
       "rid": "R375",
       "at": "2026-12-22T02:33:13+00:00",
       "evidence": "구조화 승인 신호 · evidence_sha ca24e81491eba718022f7620a176eef1288c3d90"
+    },
+    "9ed319ca177a59a4": {
+      "rid": "R375",
+      "at": "2026-12-22T02:36:51+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha c4ba10b44e39da140b61696825cf6226443162fe"
     }
   },
   "review_items_seen": {
@@ -6337,6 +6342,13 @@
         "evidence": "원격 승인 ca24e814: 7d710b127db8151f — 계약 시험 중복 및 범위 종결 승인: 독립판정: contract_tests.py 6238cb6a와 tool-dispatch.py 58de6713 기록 호출, 3038d9bd의 test_contract_tests_nodeid_20261216.py aad86227 및 06e59563/5d00cf78의 test_7d710b12_contract_record_20261221.py 3231050e, te",
         "at": "2026-12-22T02:33:13+00:00"
       }
+    },
+    "9ed319ca177a59a4": {
+      "독립판정": {
+        "state": "verified",
+        "evidence": "원격 승인 c4ba10b4: 9ed319ca177a59a4 — SOURCE/WEB 조사 기준 종결 승인: 독립판정: R375_external_read8_20261220.md 2289436d 및 independent_verifier.py b5a258b2, gate_env_inputs.py 3a9b4f7a, test_gate_isolated.py 906d3fa4 대조. 직접 원문 pytest https://docs.pytest.org/en/stable/how",
+        "at": "2026-12-22T02:36:51+00:00"
+      }
     }
   },
   "review_items_history": [
@@ -8619,6 +8631,15 @@
       "ident": "fb53104965a4f9d1",
       "commit": "ca24e81491eba718022f7620a176eef1288c3d90",
       "gen": 0
+    },
+    {
+      "rid": "R375",
+      "key": "9ed319ca177a59a4",
+      "evidence_sha": "c4ba10b44e39da140b61696825cf6226443162fe",
+      "at": "2026-12-22T02:36:51+00:00",
+      "ident": "1c68e5016915a1fe",
+      "commit": "c4ba10b44e39da140b61696825cf6226443162fe",
+      "gen": 0
     }
   ],
   "runnable": [
@@ -9055,10 +9076,6 @@
       "text": "R375@9e99f0dabc53b6c3 (검토 N7) 완료 조건: 기존/신규 이름별 설정·호출·DB·큐·전파·시험 목록 매핑, 정본명 사용 100%(의도된 레거시 alias/과거 증거 제외), 구·신 설치본 호환과 단일 writer/큐, task 누락/중복 0 및 사용"
     },
     {
-      "id": "R375@9ed319ca177a59a4",
-      "text": "R375@9ed319ca177a59a4 (검토 N8) SOURCE/WEB 필수: 실제 최신 소스·호출부·설정·시험과 국내외 원문 비교. https://docs.pytest.org/en/stable/how-to/usage.html · https://pytest-xdist"
-    },
-    {
       "id": "R375@64bbf729380fb35a",
       "text": "R375@64bbf729380fb35a (검토 N9) 동일 트리/시험/환경/자원에서 변수 하나씩 대표 표본 최소 3회 교차 비교(편차 크면 추가), cold/warm 분리. 전체 경과시간·중앙값·편차·계측 비용·임계 경로·nodeid/중복/누락·CPU/RAM/I/O·자"
     },
@@ -9133,8 +9150,8 @@
   },
   "acked": {
     ".ai-collab/reviews/R375.md": {
-      "blob": "e4d890d2d10e4b4c54cdde8f6e25fa751fe5d675",
-      "at": "2026-12-22T02:35:51+00:00"
+      "blob": "1a3b3167f6a513af449f8cda40b4004abf8fbb40",
+      "at": "2026-12-22T02:37:17+00:00"
     },
     ".ai-collab/requests/R375.md": {
       "blob": "ffc6b603b1de0a06c784840cff700cc6419fb3cb",
