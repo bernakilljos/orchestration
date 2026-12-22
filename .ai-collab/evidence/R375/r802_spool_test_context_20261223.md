@@ -32,3 +32,15 @@
 - 전체 영향(`state_db.py` 공통 모듈)은 gate117 전체 회귀로 확인 후 코드 커밋.
 - HEAD 판 재현 때 생긴 운영 스풀 6개는 운영 자료라 건드리지 않음 (다음 운영 훅이 반영했거나 남아 있음 · 기록만).
 - `improvement.db` 는 이번 가드 범위 밖 [미확인 · 기록만].
+
+## 추가 (00:40) — 같은 유형: 시험이 운영 로그·상태 파일에 쓰던 것 (D21)
+수정 뒤 운영 로그에 `record 미저장 (spool-fail:test-context)` ERROR 가 남아 로그 점검이 오류로 띄움 → 원인 = 시험이 `CLAUDE_PROJECT_DIR=<실제 kit>` 로 실제 디스패처를 돌려 로그·상태 경로가 운영 폴더가 됨.
+
+| 시험 | 오염 | 수정 (시험만) | HEAD 판 | 수정 판 |
+|---|---|---|---|---|
+| test_edit_syntax_feedback.py | `.claude/logs/anti-ping-pong.log`·`verify-after-edit.log` 각 +2줄/실행 | `ORCHESTRATION_ROOT` = 시험 임시 폴더 (phase20 `_dispatch` 와 같은 방식) → 기록이 임시 DB 에 성공해 오류 줄 없음 | +2 / +2 | +0 / +0 · 10 passed |
+| test_r354_task_grade_tag.py | `.claude/state/agent-pending.json` 에 가짜 «대기 에이전트» +19건/실행 (상태줄 표시 오염) | `plugins/` 표식만 둔 임시 프로젝트를 `CLAUDE_PROJECT_DIR` 로 (project_guard 통과 · 생산 코드 변경 없음) | 19 → 38 | 38 → 38 · 4 passed |
+
+- 전수 후보 (실제 kit 을 CLAUDE_PROJECT_DIR 로 훅·스크립트 실행 · ORCHESTRATION_ROOT 없음): 위 2건 + `test_r275_measurements.py`(실제 상태줄 구조 대조 · 운영 자료 있으면 skip · 의도된 운영 통합) · `env_matrix_driver.py`(kit 전파 · 의도) → 수정 대상 2건.
+- 이번 실측으로 운영 파일에 남은 시험 줄(로그 4줄·대기 항목 19건)은 운영 자료라 지우지 않음 (대기 항목은 TTL 로 만료).
+- 시험 2파일 변경은 gate117 묶음.
