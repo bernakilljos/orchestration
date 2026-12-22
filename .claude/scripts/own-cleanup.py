@@ -208,6 +208,27 @@ def safe_target(p: Path) -> str | None:
     return None
 
 
+def harness_reason(p: Path, session: str = "") -> str | None:
+    """등록(명시 대상) 산출물이 Claude 하네스 자기 폴더를 통째로 가리키면 사유 (R375 1265565e · 없으면 None).
+    <TEMP>/claude (모든 프로젝트·세션) · <TEMP>/claude/<프로젝트> (모든 세션) · 지금 세션 폴더 통째 · 그 폴더를 품은 상위는 등록·정리 불가.
+    지금 세션 작업 폴더 «안» 의 하위 폴더(예: 촬영 run 폴더)는 정상 대상. 실측: 등록만 하면 10분 미사용 판정으로 살아 있는 세션 폴더까지 지워졌다."""
+    croot = _real(_temp_root() / "claude")
+    rp = _real(p)
+    if rp == croot:
+        return "하네스 루트 (<임시 폴더>/claude)"
+    if _inside(rp, croot) and len(rp.relative_to(croot).parts) <= 1:
+        return "하네스 프로젝트 폴더 (모든 세션 포함)"
+    if session and croot.is_dir():
+        try:
+            for proj in croot.iterdir():
+                cur = _real(proj / session)
+                if cur.is_dir() and (rp == cur or rp == cur / "scratchpad" or _inside(cur, rp)):
+                    return "지금 세션 폴더 (통째·작업 폴더 자체·상위 포함)"
+        except OSError:
+            return "하네스 폴더 확인 실패 (보존)"
+    return None
+
+
 def _session_last_active(sid: str) -> float | None:
     if not sid:
         return None
@@ -886,7 +907,7 @@ def _write_reg(items: list) -> bool:
 
 def register(path: str, session: str = "") -> dict:
     p = Path(path)
-    why = safe_target(p)
+    why = safe_target(p) or harness_reason(p, session)
     if why:
         return {"error": f"등록 안 함 — {why}: {path}"}
     # R375 5차 검토 P0: register 와 run 이 같은 목록을 동시에 고쳐 쓰면 한쪽 갱신이 사라진다 → 같은 잠금 안에서 읽고·쓰기
@@ -1096,7 +1117,7 @@ def _run_body(session: str, dry: bool, now: float, locked: bool) -> dict:
             continue
         if not judged:
             cursor = str(p)   # 첫 폴더 하나가 예산을 다 써도 다음 실행은 그 뒤부터 (한 폴더가 줄 전체를 막지 않게)
-        why = safe_target(p)
+        why = safe_target(p) or (harness_reason(p, session) if kind == "registered" else None)
         sid = p.parent.name if kind == "ended-scratchpad" else (regsid.get(str(p), "") if kind == "registered" else "")
         resume = False
         if not why and str(p) in prog:

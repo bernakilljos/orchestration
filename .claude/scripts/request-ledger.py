@@ -1916,11 +1916,41 @@ def _auto_read(sid: str) -> dict:
 
 
 def _held_now(seen: dict) -> dict:
-    """지금만 못 하는 후보(자원·파일·앞 작업 의존) — 사유와 함께 이 세션에서만 BG_MAX_MIN 분 동안 건너뜀 (후보 상태는 바꾸지 않음)."""
+    """지금만 못 하는 후보(자원·파일·앞 작업 의존) — 사유와 함께 이 세션에서만 BG_MAX_MIN 분 동안 건너뜀 (후보 상태는 바꾸지 않음).
+    12-22 R375 (사용자 «80건을 왜 기다려»): 판정 대기 보류는 90분이 아니라 «그 요청의 리뷰 파일이 바뀔 때까지» 유지
+    (review_fp 기록분만 · 최대 JUDGE_HOLD_MAX_H) — 종전엔 90분마다 같은 후보가 다시 나와 같은 사유로 재보류만 반복(07:00 전후 실측)."""
     import time as _t
     now = _t.time()
-    return {k: v for k, v in (seen.get("held") or {}).items()
-            if isinstance(v, dict) and v.get("reason") and 0 <= now - float(v.get("at") or 0) <= BG_MAX_MIN * 60}
+    out = {}
+    for k, v in (seen.get("held") or {}).items():
+        if not (isinstance(v, dict) and v.get("reason")):
+            continue
+        age = now - float(v.get("at") or 0)
+        if age < 0:
+            continue
+        fp = v.get("review_fp")
+        if fp and age <= JUDGE_HOLD_MAX_H * 3600:
+            if _review_fp(k) == fp:          # 새 판정·지시가 오면(리뷰 파일 변경) 즉시 다시 후보로
+                out[k] = v
+        elif age <= BG_MAX_MIN * 60:
+            out[k] = v
+    return out
+
+
+JUDGE_HOLD_MAX_H = 24
+_JUDGE_WAIT_RX = re.compile(r"판정\s*대기|검토자\s*확인|독립\s*검(?:토|증)\s*(?:대기|우선)")
+
+
+def _review_fp(cid: str):
+    """후보 ID(R<n>@key·R<n>#i)의 리뷰 파일 지문 (크기:mtime_ns) · 없거나 못 읽으면 None (= 지문 보류 안 함)."""
+    m = re.match(r"(R\d+)", cid or "")
+    if not m:
+        return None
+    try:
+        st = (ROOT / ".ai-collab" / "reviews" / f"{m.group(1)}.md").stat()
+    except OSError:
+        return None
+    return f"{st.st_size}:{st.st_mtime_ns}"
 
 
 # 12-21 R375 7d710b12 재발(7b162822): 게이트·유휴 조건으로 보류한 후보가 조건이 풀려도 90분 경과 전엔 돌아오지 않아
@@ -2072,7 +2102,9 @@ def cmd_hold_next(cid: str, reason: str, blocked: bool = False) -> int:
               f"실제 배정: request-ledger.py dispatch-start {cid} --agent <실행 주체> · 지금 불가하면 --blocked 와 재평가 조건", file=sys.stderr)
         return 3
     held = _held_now(seen)
-    held[cid] = {"reason": reason.strip()[:300], "at": int(_t.time()), **({"blocked": True} if blocked else {})}
+    fp = _review_fp(cid) if _JUDGE_WAIT_RX.search(reason) else None
+    held[cid] = {"reason": reason.strip()[:300], "at": int(_t.time()), **({"blocked": True} if blocked else {}),
+                 **({"review_fp": fp} if fp else {})}
     hist[cid] = n + 1
     _guard_operational(_auto_file(sid))   # 6874944c: 시험의 운영 상태 쓰기 = 실패로 드러냄
     _auto_file(sid).write_text(json.dumps({**seen, "held": held, "hold_count": hist, "count": 0}, ensure_ascii=False), encoding="utf-8")

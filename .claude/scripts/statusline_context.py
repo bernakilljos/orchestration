@@ -1149,8 +1149,16 @@ def _scan_load() -> dict:
             #   orjson 없는 PC = 표준 json (같은 결과) · 쓰기(_scan_save)는 표준 json 그대로 (형식 불변)
             try:
                 import orjson as _oj
-                _SCAN = _oj.loads(raw)
             except ImportError:
+                _oj = None
+            if _oj is not None:
+                try:
+                    _SCAN = _oj.loads(raw)
+                except ValueError:
+                    # R375 ce9fa9bd 잔여(12-22): orjson 은 NaN·Infinity·1e400·단독 서로게이트를 거부 · 표준 json(_scan_save 가 쓴 쪽)은 받음 →
+                    #   조용히 빈 캐시가 되지 않게 표준 json 으로 한 번 더 (정말 깨진 파일이면 여기서도 실패 → 바깥 except = 빈 캐시)
+                    _SCAN = json.loads(raw.decode("utf-8"))
+            else:
                 _SCAN = json.loads(raw.decode("utf-8"))
             if not isinstance(_SCAN, dict):
                 _SCAN = {}

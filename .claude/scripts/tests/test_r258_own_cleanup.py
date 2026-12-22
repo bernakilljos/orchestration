@@ -33,7 +33,11 @@ gate = _load("gate_r258", KIT / ".claude/scripts/approval-gate.py")
 oc = _load("oc_r258", KIT / ".claude/scripts/own-cleanup.py")
 SID = "11111111-2222-3333-4444-555555555555"
 REAL_BIRTH = oc._birth
-OLD_SID = "99999999-8888-7777-6666-555555555555"
+# 12-22 gate101 실측: 고정 UUID 를 쓰면 병렬 일꾼의 다른 시험이 같은 «끝난 세션» 경로에서 돌린 git.exe 인자에 이 UUID 가 보여
+#   _users_of 가 «사용 중 프로세스 (인자 · git.exe)» 로 보존 → -n 4 에서 매번 다른 3~5건 실패 (생산 판정은 정상) →
+#   일꾼 프로세스마다 다른 값 (형식은 그대로 36자 소문자 hex·하이픈)
+import uuid as _uuid  # noqa: E402
+OLD_SID = str(_uuid.uuid4())
 
 
 @pytest.fixture
