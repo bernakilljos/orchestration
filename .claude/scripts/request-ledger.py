@@ -1938,7 +1938,8 @@ def _held_now(seen: dict) -> dict:
 
 
 JUDGE_HOLD_MAX_H = 24
-_JUDGE_WAIT_RX = re.compile(r"판정\s*대기|검토자\s*확인|독립\s*검(?:토|증)\s*(?:대기|우선)")
+# 12-22: 외부 조건·외부 PC 보류도 90분마다 풀려 같은 사유로 재보류만 반복(D21 같은 종류) → 같은 지문 규칙 · 시각 조건(«09시 이후» 등 실측 조건)은 90분 그대로
+_JUDGE_WAIT_RX = re.compile(r"판정\s*대기|검토자\s*확인|독립\s*검(?:토|증)\s*(?:대기|우선)|외부\s*(?:조건|PC|환경|차단)")
 
 
 def _review_fp(cid: str):

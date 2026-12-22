@@ -89,3 +89,22 @@ def test_missing_review_file_falls_back_to_90min(rl):
     assert "review_fp" not in _seen(rl)["held"][cid]
     _age(rl, cid, (rl.BG_MAX_MIN + 1) * 60)
     assert cid not in rl._held_now(_seen(rl))
+
+
+X = "외부 조건: 다른 PC 실측 증거 도착 전 · 개발 단계 불가: 외부 PC 필요"
+T = "실측 조건: 09:00 이후 회수 · 개발 단계 완료"
+
+
+def test_external_hold_uses_review_fp(rl):
+    cid = "R375@dddddddddddddddd"
+    rl.cmd_hold_next(cid, X, blocked=True)
+    fp = _seen(rl)["held"][cid].get("review_fp")
+    assert fp and fp == rl._review_fp(cid)
+    _age(rl, cid, (rl.BG_MAX_MIN + 30) * 60)
+    assert cid in rl._held_now(_seen(rl))                       # 외부 조건도 리뷰가 안 바뀌면 90분 넘어 유지
+
+
+def test_time_condition_hold_keeps_90min(rl):
+    cid = "R375@cccccccccccccccc"
+    rl.cmd_hold_next(cid, T, blocked=True)
+    assert "review_fp" not in _seen(rl)["held"][cid]           # 시각 조건은 지문 보류 아님 (90분 뒤 재확인)
