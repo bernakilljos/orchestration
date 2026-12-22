@@ -1,0 +1,21 @@
+import json, os, statistics, subprocess, sys
+from pathlib import Path
+B = Path(__file__).resolve().parent
+SID = "4bcf3257-2e7e-4023-b843-275c425d47bd"
+TP = os.path.expanduser("~/.claude-personal/projects/C--pjt-orchestration-v1/%s.jsonl" % SID)
+order = ["before", "after", "after", "before", "before", "after"]
+rows = []
+for i, v in enumerate(order):
+    out = B / f"ab_{i}_{v}.json"
+    env = dict(os.environ, CLAUDE_PROJECT_DIR="C:/pjt/orchestration_v1",
+               RL_SCRIPT=str(B / "ab" / v / ".claude/scripts/request-ledger.py"))
+    subprocess.run([sys.executable, "-X", "utf8", str(B / "stoptrace.py"), "-", str(out), SID, TP], env=env,
+                   cwd="C:/pjt/orchestration_v1", capture_output=True, timeout=600)
+    d = json.loads(out.read_text(encoding="utf-8"))
+    rows.append((v, d))
+    print(i, v, "rc", d["rc"], "wall", d["wall_ms"], "git", d["git_spawn_total"], d["git_by_sub"],
+          "git_ms", round(sum(c.get("ms", 0) for c in d["git_calls_with_stack"]), 1), d["load_start"], d["load_end"], flush=True)
+for v in ("before", "after"):
+    w = [d["wall_ms"] for x, d in rows if x == v]
+    g = [d["git_spawn_total"] for x, d in rows if x == v]
+    print(v, "wall 중앙", statistics.median(w), w, "git", g)

@@ -1,0 +1,33 @@
+import re, sys, time, json, subprocess, statistics, psutil
+from pathlib import Path
+exec(open("helper.py",encoding="utf-8").read())
+ROOT=Path(r"C:/pjt/orchestration_v1"); st=ROOT/".claude/state"
+files=sorted(st.glob("regression-gate.*.json"), key=lambda p:p.stat().st_mtime, reverse=True)
+trees=[]
+for f in files:
+    try: g=json.loads(f.read_text(encoding="utf-8"))
+    except Exception: continue
+    if g.get("tree") and g["tree"] not in trees: trees.append(g["tree"])
+    if len(trees)>=6: break
+trees.append("0"*40)
+alln=subprocess.run(["git","-C",str(ROOT),"ls-files","--",".claude/scripts"],capture_output=True,text=True,encoding="utf-8").stdout.splitlines()
+print("load",psutil.cpu_percent(0.5),psutil.virtual_memory().percent)
+for k in (16,60,200):
+    names=alln[::max(1,len(alln)//k)][:k]+["nope/x.py",".claude/scripts/lib"]
+    A,B=[],[]
+    for r in range(3):
+        for w in ("AB" if r%2==0 else "BA"):
+            t=time.perf_counter()
+            if w=="A":
+                only=["--",*names]
+                a={}
+                for tr in trees:
+                    o=subprocess.run(["git","-C",str(ROOT),"-c","core.quotepath=off","ls-tree","-r",tr,*only],capture_output=True,text=True,encoding="utf-8")
+                    a[tr]={ln.split("\t",1)[1]:ln.split()[2] for ln in o.stdout.splitlines() if "\t" in ln} if o.returncode==0 else {}
+                A.append((time.perf_counter()-t)*1000)
+            else:
+                b,why=_tree_blobs_batch(ROOT,trees,names); assert why is None, why
+                B.append((time.perf_counter()-t)*1000)
+    na={tr:{n:v for n,v in a[tr].items() if n in names} for tr in a}
+    print(f"names={len(names)} trees={len(trees)} equal={na==b} ls-tree x{len(trees)} med {statistics.median(A):.0f} {[round(x) for x in A]} | batch x1 med {statistics.median(B):.0f} {[round(x) for x in B]}")
+print("load",psutil.cpu_percent(0.5),psutil.virtual_memory().percent)

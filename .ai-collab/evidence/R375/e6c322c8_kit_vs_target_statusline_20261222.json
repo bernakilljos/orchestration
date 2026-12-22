@@ -1,0 +1,1355 @@
+{
+  "measured_at": "2026-12-22 20:40:07",
+  "kit_head": "afd6633e1f68",
+  "user_managed": {
+    "user": [
+      {
+        "path_kind": "~/.claude",
+        "statusLine": {
+          "type": "command",
+          "command": "python -X utf8 \"%CLAUDE_PROJECT_DIR%/.claude/scripts/statusline_context.py\"",
+          "padding": 0
+        }
+      },
+      {
+        "path_kind": "CLAUDE_CONFIG_DIR",
+        "statusLine": null
+      }
+    ],
+    "managed_present": []
+  },
+  "targets": [
+    {
+      "path": "C:\\IFRS_PJT",
+      "registry": "active",
+      "reachable": true,
+      "statusline": {
+        "local": null,
+        "project": {
+          "type": "command",
+          "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/scripts/statusline-wrapper.sh\"",
+          "padding": 0,
+          "refreshInterval": 60
+        },
+        "effective_scope": "project"
+      },
+      "caches": {
+        "python_path_txt": "/c/Users/ja205/AppData/Local/Programs/Python/Python314/python",
+        "statusline_stdin_mtime": "2026-12-11 09:55:22",
+        "band_lines_mtime": "2026-12-11 09:55:25",
+        "band_hw_mtime": "2026-12-11 09:55:26",
+        "context_limit_mtime": "2026-12-11 09:55:22",
+        "band_alive_count": 2,
+        "band_alive_latest": "2026-12-11 09:55:19"
+      }
+    },
+    {
+      "path": "C:\\ICMAI_PJT",
+      "registry": "active",
+      "reachable": true,
+      "statusline": {
+        "local": "읽기 불가: FileNotFoundError",
+        "project": {
+          "type": "command",
+          "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/scripts/statusline-wrapper.sh\"",
+          "padding": 0,
+          "refreshInterval": 60
+        },
+        "effective_scope": "project"
+      },
+      "caches": {
+        "python_path_txt": null,
+        "statusline_stdin_mtime": "2026-11-30 18:18:38",
+        "band_lines_mtime": null,
+        "band_hw_mtime": null,
+        "context_limit_mtime": "2026-11-10 16:50:32",
+        "band_alive_count": 0,
+        "band_alive_latest": null
+      }
+    },
+    {
+      "path": "C:\\pjt\\INotification",
+      "registry": "paused_list",
+      "reachable": true,
+      "statusline": {
+        "local": "읽기 불가: FileNotFoundError",
+        "project": {
+          "type": "command",
+          "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/scripts/statusline-wrapper.sh\"",
+          "padding": 0,
+          "refreshInterval": 60
+        },
+        "effective_scope": "project"
+      },
+      "caches": {
+        "python_path_txt": "/c/Users/ja205/AppData/Local/Programs/Python/Python314/python",
+        "statusline_stdin_mtime": "2026-12-01 09:35:13",
+        "band_lines_mtime": null,
+        "band_hw_mtime": null,
+        "context_limit_mtime": null,
+        "band_alive_count": 0,
+        "band_alive_latest": null
+      }
+    },
+    {
+      "path": "C:\\pjt\\AiTokenDash",
+      "registry": "paused_list",
+      "reachable": true,
+      "statusline": {
+        "local": "읽기 불가: FileNotFoundError",
+        "project": {
+          "type": "command",
+          "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/scripts/statusline-wrapper.sh\"",
+          "padding": 0,
+          "refreshInterval": 60
+        },
+        "effective_scope": "project"
+      },
+      "caches": {
+        "python_path_txt": "/c/Users/ja205/AppData/Local/Programs/Python/Python314/python",
+        "statusline_stdin_mtime": "2026-11-30 18:19:35",
+        "band_lines_mtime": null,
+        "band_hw_mtime": null,
+        "context_limit_mtime": "2026-12-01 09:38:46",
+        "band_alive_count": 0,
+        "band_alive_latest": null
+      }
+    }
+  ],
+  "hash": {
+    "kit_worktree": {
+      ".claude/scripts/statusline-wrapper.sh": {
+        "raw": "719b39f73ff36e78",
+        "lf": "719b39f73ff36e78",
+        "bytes": 1380
+      },
+      ".claude/scripts/statusline_context.py": {
+        "raw": "fcb727e80db27561",
+        "lf": "0bca8865ec2e07cc",
+        "bytes": 211411
+      },
+      ".claude/scripts/lib/orch_names.py": {
+        "raw": "3e2c22d3f7a2d14d",
+        "lf": "3e2c22d3f7a2d14d",
+        "bytes": 8640
+      },
+      ".claude/hooks/prompt/_common.py": {
+        "raw": "f5b7f410e1fd5ba1",
+        "lf": "2f01213d2d1d65b9",
+        "bytes": 32587
+      },
+      ".claude/scripts/lib/failure_circuit.py": {
+        "raw": "d98f168d56d9ac0a",
+        "lf": "dc5b2326fdc74332",
+        "bytes": 37326
+      },
+      ".claude/scripts/lib/proc_lock.py": {
+        "raw": "c4c06670dc48ba72",
+        "lf": "c4c06670dc48ba72",
+        "bytes": 7559
+      },
+      ".claude/scripts/lib/trace.py": {
+        "raw": "3f9dd62e9b9afc20",
+        "lf": "3f9dd62e9b9afc20",
+        "bytes": 70928
+      },
+      ".claude/scripts/lib/pricing.py": {
+        "raw": "8b166eda9fc44653",
+        "lf": "8b166eda9fc44653",
+        "bytes": 6928
+      },
+      ".claude/scripts/lib/claude_env.py": {
+        "raw": "290311909afad193",
+        "lf": "290311909afad193",
+        "bytes": 1977
+      },
+      ".claude/scripts/lib/repair_sandbox.py": {
+        "raw": "a705da19aa08831e",
+        "lf": "a705da19aa08831e",
+        "bytes": 103111
+      },
+      ".claude/hooks/find-python.sh": {
+        "raw": "45274fcde816dfb4",
+        "lf": "cd49653dab058d94",
+        "bytes": 590
+      },
+      ".claude/config/sandbox-policy.json": {
+        "raw": "ff7b62401ed61616",
+        "lf": "ff7b62401ed61616",
+        "bytes": 15383
+      },
+      ".claude/scripts/request-ledger.py": {
+        "raw": "a6832d5162746763",
+        "lf": "a6832d5162746763",
+        "bytes": 270309
+      },
+      ".claude/skills/token-band/hooks/register.tsx": {
+        "raw": "32e4450245e902d4",
+        "lf": "7e3388f98db914e4",
+        "bytes": 28834
+      },
+      ".claude/skills/token-band/hooks/hooks.json": {
+        "raw": "d842d789476d6728",
+        "lf": "d842d789476d6728",
+        "bytes": 34
+      },
+      ".claude/skills/token-band/.claude-plugin/plugin.json": {
+        "raw": "02b0e8ef684e5a3f",
+        "lf": "02b0e8ef684e5a3f",
+        "bytes": 191
+      }
+    },
+    "kit_HEAD": {
+      ".claude/scripts/statusline-wrapper.sh": {
+        "raw": "719b39f73ff36e78",
+        "lf": "719b39f73ff36e78",
+        "bytes": 1380
+      },
+      ".claude/scripts/statusline_context.py": {
+        "raw": "c3f9e558e3a8db3b",
+        "lf": "c3f9e558e3a8db3b",
+        "bytes": 205589
+      },
+      ".claude/scripts/lib/orch_names.py": {
+        "raw": "3e2c22d3f7a2d14d",
+        "lf": "3e2c22d3f7a2d14d",
+        "bytes": 8640
+      },
+      ".claude/hooks/prompt/_common.py": {
+        "raw": "2f01213d2d1d65b9",
+        "lf": "2f01213d2d1d65b9",
+        "bytes": 31867
+      },
+      ".claude/scripts/lib/failure_circuit.py": {
+        "raw": "dc5b2326fdc74332",
+        "lf": "dc5b2326fdc74332",
+        "bytes": 36715
+      },
+      ".claude/scripts/lib/proc_lock.py": {
+        "raw": "c4c06670dc48ba72",
+        "lf": "c4c06670dc48ba72",
+        "bytes": 7559
+      },
+      ".claude/scripts/lib/trace.py": {
+        "raw": "3f9dd62e9b9afc20",
+        "lf": "3f9dd62e9b9afc20",
+        "bytes": 70928
+      },
+      ".claude/scripts/lib/pricing.py": {
+        "raw": "8b166eda9fc44653",
+        "lf": "8b166eda9fc44653",
+        "bytes": 6928
+      },
+      ".claude/scripts/lib/claude_env.py": {
+        "raw": "290311909afad193",
+        "lf": "290311909afad193",
+        "bytes": 1977
+      },
+      ".claude/scripts/lib/repair_sandbox.py": {
+        "raw": "a705da19aa08831e",
+        "lf": "a705da19aa08831e",
+        "bytes": 103111
+      },
+      ".claude/hooks/find-python.sh": {
+        "raw": "cd49653dab058d94",
+        "lf": "cd49653dab058d94",
+        "bytes": 569
+      },
+      ".claude/config/sandbox-policy.json": {
+        "raw": "f51043ce671570af",
+        "lf": "f51043ce671570af",
+        "bytes": 15352
+      },
+      ".claude/scripts/request-ledger.py": {
+        "raw": "01d0c14592f5e0e1",
+        "lf": "01d0c14592f5e0e1",
+        "bytes": 233574
+      },
+      ".claude/skills/token-band/hooks/register.tsx": {
+        "raw": "7e3388f98db914e4",
+        "lf": "7e3388f98db914e4",
+        "bytes": 28355
+      },
+      ".claude/skills/token-band/hooks/hooks.json": {
+        "raw": "d842d789476d6728",
+        "lf": "d842d789476d6728",
+        "bytes": 34
+      },
+      ".claude/skills/token-band/.claude-plugin/plugin.json": {
+        "raw": "02b0e8ef684e5a3f",
+        "lf": "02b0e8ef684e5a3f",
+        "bytes": 191
+      }
+    },
+    "C:\\IFRS_PJT": {
+      ".claude/scripts/statusline-wrapper.sh": {
+        "raw": "719b39f73ff36e78",
+        "lf": "719b39f73ff36e78",
+        "bytes": 1380
+      },
+      ".claude/scripts/statusline_context.py": {
+        "raw": "c3f9e558e3a8db3b",
+        "lf": "c3f9e558e3a8db3b",
+        "bytes": 205589
+      },
+      ".claude/scripts/lib/orch_names.py": {
+        "raw": "3e2c22d3f7a2d14d",
+        "lf": "3e2c22d3f7a2d14d",
+        "bytes": 8640
+      },
+      ".claude/hooks/prompt/_common.py": {
+        "raw": "2f01213d2d1d65b9",
+        "lf": "2f01213d2d1d65b9",
+        "bytes": 31867
+      },
+      ".claude/scripts/lib/failure_circuit.py": {
+        "raw": "dc5b2326fdc74332",
+        "lf": "dc5b2326fdc74332",
+        "bytes": 36715
+      },
+      ".claude/scripts/lib/proc_lock.py": {
+        "raw": "c4c06670dc48ba72",
+        "lf": "c4c06670dc48ba72",
+        "bytes": 7559
+      },
+      ".claude/scripts/lib/trace.py": {
+        "raw": "3f9dd62e9b9afc20",
+        "lf": "3f9dd62e9b9afc20",
+        "bytes": 70928
+      },
+      ".claude/scripts/lib/pricing.py": {
+        "raw": "8b166eda9fc44653",
+        "lf": "8b166eda9fc44653",
+        "bytes": 6928
+      },
+      ".claude/scripts/lib/claude_env.py": {
+        "raw": "290311909afad193",
+        "lf": "290311909afad193",
+        "bytes": 1977
+      },
+      ".claude/scripts/lib/repair_sandbox.py": {
+        "raw": "a705da19aa08831e",
+        "lf": "a705da19aa08831e",
+        "bytes": 103111
+      },
+      ".claude/hooks/find-python.sh": {
+        "raw": "45274fcde816dfb4",
+        "lf": "cd49653dab058d94",
+        "bytes": 590
+      },
+      ".claude/config/sandbox-policy.json": {
+        "raw": "f51043ce671570af",
+        "lf": "f51043ce671570af",
+        "bytes": 15352
+      },
+      ".claude/scripts/request-ledger.py": {
+        "raw": "01d0c14592f5e0e1",
+        "lf": "01d0c14592f5e0e1",
+        "bytes": 233574
+      },
+      ".claude/skills/token-band/hooks/register.tsx": {
+        "raw": "7e3388f98db914e4",
+        "lf": "7e3388f98db914e4",
+        "bytes": 28355
+      },
+      ".claude/skills/token-band/hooks/hooks.json": {
+        "raw": "d842d789476d6728",
+        "lf": "d842d789476d6728",
+        "bytes": 34
+      },
+      ".claude/skills/token-band/.claude-plugin/plugin.json": {
+        "raw": "02b0e8ef684e5a3f",
+        "lf": "02b0e8ef684e5a3f",
+        "bytes": 191
+      }
+    },
+    "C:\\ICMAI_PJT": {
+      ".claude/scripts/statusline-wrapper.sh": {
+        "raw": "719b39f73ff36e78",
+        "lf": "719b39f73ff36e78",
+        "bytes": 1380
+      },
+      ".claude/scripts/statusline_context.py": {
+        "raw": "c3f9e558e3a8db3b",
+        "lf": "c3f9e558e3a8db3b",
+        "bytes": 205589
+      },
+      ".claude/scripts/lib/orch_names.py": {
+        "raw": "3e2c22d3f7a2d14d",
+        "lf": "3e2c22d3f7a2d14d",
+        "bytes": 8640
+      },
+      ".claude/hooks/prompt/_common.py": {
+        "raw": "2f01213d2d1d65b9",
+        "lf": "2f01213d2d1d65b9",
+        "bytes": 31867
+      },
+      ".claude/scripts/lib/failure_circuit.py": {
+        "raw": "dc5b2326fdc74332",
+        "lf": "dc5b2326fdc74332",
+        "bytes": 36715
+      },
+      ".claude/scripts/lib/proc_lock.py": {
+        "raw": "c4c06670dc48ba72",
+        "lf": "c4c06670dc48ba72",
+        "bytes": 7559
+      },
+      ".claude/scripts/lib/trace.py": {
+        "raw": "3f9dd62e9b9afc20",
+        "lf": "3f9dd62e9b9afc20",
+        "bytes": 70928
+      },
+      ".claude/scripts/lib/pricing.py": {
+        "raw": "8b166eda9fc44653",
+        "lf": "8b166eda9fc44653",
+        "bytes": 6928
+      },
+      ".claude/scripts/lib/claude_env.py": {
+        "raw": "290311909afad193",
+        "lf": "290311909afad193",
+        "bytes": 1977
+      },
+      ".claude/scripts/lib/repair_sandbox.py": {
+        "raw": "a705da19aa08831e",
+        "lf": "a705da19aa08831e",
+        "bytes": 103111
+      },
+      ".claude/hooks/find-python.sh": {
+        "raw": "45274fcde816dfb4",
+        "lf": "cd49653dab058d94",
+        "bytes": 590
+      },
+      ".claude/config/sandbox-policy.json": {
+        "raw": "f51043ce671570af",
+        "lf": "f51043ce671570af",
+        "bytes": 15352
+      },
+      ".claude/scripts/request-ledger.py": {
+        "raw": "01d0c14592f5e0e1",
+        "lf": "01d0c14592f5e0e1",
+        "bytes": 233574
+      },
+      ".claude/skills/token-band/hooks/register.tsx": {
+        "raw": "7e3388f98db914e4",
+        "lf": "7e3388f98db914e4",
+        "bytes": 28355
+      },
+      ".claude/skills/token-band/hooks/hooks.json": {
+        "raw": "d842d789476d6728",
+        "lf": "d842d789476d6728",
+        "bytes": 34
+      },
+      ".claude/skills/token-band/.claude-plugin/plugin.json": {
+        "raw": "02b0e8ef684e5a3f",
+        "lf": "02b0e8ef684e5a3f",
+        "bytes": 191
+      }
+    },
+    "C:\\pjt\\INotification": {
+      ".claude/scripts/statusline-wrapper.sh": {
+        "raw": "719b39f73ff36e78",
+        "lf": "719b39f73ff36e78",
+        "bytes": 1380
+      },
+      ".claude/scripts/statusline_context.py": {
+        "raw": "56e229a2d08f3dc5",
+        "lf": "56e229a2d08f3dc5",
+        "bytes": 198157
+      },
+      ".claude/scripts/lib/orch_names.py": null,
+      ".claude/hooks/prompt/_common.py": {
+        "raw": "2f01213d2d1d65b9",
+        "lf": "2f01213d2d1d65b9",
+        "bytes": 31867
+      },
+      ".claude/scripts/lib/failure_circuit.py": {
+        "raw": "208782eb8df27352",
+        "lf": "208782eb8df27352",
+        "bytes": 32730
+      },
+      ".claude/scripts/lib/proc_lock.py": {
+        "raw": "c4c06670dc48ba72",
+        "lf": "c4c06670dc48ba72",
+        "bytes": 7559
+      },
+      ".claude/scripts/lib/trace.py": {
+        "raw": "86d54b7c292d48b6",
+        "lf": "86d54b7c292d48b6",
+        "bytes": 18068
+      },
+      ".claude/scripts/lib/pricing.py": {
+        "raw": "8b166eda9fc44653",
+        "lf": "8b166eda9fc44653",
+        "bytes": 6928
+      },
+      ".claude/scripts/lib/claude_env.py": {
+        "raw": "290311909afad193",
+        "lf": "290311909afad193",
+        "bytes": 1977
+      },
+      ".claude/scripts/lib/repair_sandbox.py": {
+        "raw": "13b2133324417d46",
+        "lf": "13b2133324417d46",
+        "bytes": 100121
+      },
+      ".claude/hooks/find-python.sh": {
+        "raw": "45274fcde816dfb4",
+        "lf": "cd49653dab058d94",
+        "bytes": 590
+      },
+      ".claude/config/sandbox-policy.json": {
+        "raw": "402d59690ae0acdc",
+        "lf": "402d59690ae0acdc",
+        "bytes": 11222
+      },
+      ".claude/scripts/request-ledger.py": {
+        "raw": "dd54da54199e37e4",
+        "lf": "dd54da54199e37e4",
+        "bytes": 147024
+      },
+      ".claude/skills/token-band/hooks/register.tsx": {
+        "raw": "7e3388f98db914e4",
+        "lf": "7e3388f98db914e4",
+        "bytes": 28355
+      },
+      ".claude/skills/token-band/hooks/hooks.json": {
+        "raw": "d842d789476d6728",
+        "lf": "d842d789476d6728",
+        "bytes": 34
+      },
+      ".claude/skills/token-band/.claude-plugin/plugin.json": {
+        "raw": "02b0e8ef684e5a3f",
+        "lf": "02b0e8ef684e5a3f",
+        "bytes": 191
+      }
+    },
+    "C:\\pjt\\AiTokenDash": {
+      ".claude/scripts/statusline-wrapper.sh": {
+        "raw": "719b39f73ff36e78",
+        "lf": "719b39f73ff36e78",
+        "bytes": 1380
+      },
+      ".claude/scripts/statusline_context.py": {
+        "raw": "56e229a2d08f3dc5",
+        "lf": "56e229a2d08f3dc5",
+        "bytes": 198157
+      },
+      ".claude/scripts/lib/orch_names.py": null,
+      ".claude/hooks/prompt/_common.py": {
+        "raw": "2f01213d2d1d65b9",
+        "lf": "2f01213d2d1d65b9",
+        "bytes": 31867
+      },
+      ".claude/scripts/lib/failure_circuit.py": {
+        "raw": "208782eb8df27352",
+        "lf": "208782eb8df27352",
+        "bytes": 32730
+      },
+      ".claude/scripts/lib/proc_lock.py": {
+        "raw": "c4c06670dc48ba72",
+        "lf": "c4c06670dc48ba72",
+        "bytes": 7559
+      },
+      ".claude/scripts/lib/trace.py": {
+        "raw": "86d54b7c292d48b6",
+        "lf": "86d54b7c292d48b6",
+        "bytes": 18068
+      },
+      ".claude/scripts/lib/pricing.py": {
+        "raw": "8b166eda9fc44653",
+        "lf": "8b166eda9fc44653",
+        "bytes": 6928
+      },
+      ".claude/scripts/lib/claude_env.py": {
+        "raw": "290311909afad193",
+        "lf": "290311909afad193",
+        "bytes": 1977
+      },
+      ".claude/scripts/lib/repair_sandbox.py": {
+        "raw": "13b2133324417d46",
+        "lf": "13b2133324417d46",
+        "bytes": 100121
+      },
+      ".claude/hooks/find-python.sh": {
+        "raw": "45274fcde816dfb4",
+        "lf": "cd49653dab058d94",
+        "bytes": 590
+      },
+      ".claude/config/sandbox-policy.json": {
+        "raw": "402d59690ae0acdc",
+        "lf": "402d59690ae0acdc",
+        "bytes": 11222
+      },
+      ".claude/scripts/request-ledger.py": {
+        "raw": "dd54da54199e37e4",
+        "lf": "dd54da54199e37e4",
+        "bytes": 147024
+      },
+      ".claude/skills/token-band/hooks/register.tsx": {
+        "raw": "7e3388f98db914e4",
+        "lf": "7e3388f98db914e4",
+        "bytes": 28355
+      },
+      ".claude/skills/token-band/hooks/hooks.json": {
+        "raw": "d842d789476d6728",
+        "lf": "d842d789476d6728",
+        "bytes": 34
+      },
+      ".claude/skills/token-band/.claude-plugin/plugin.json": {
+        "raw": "02b0e8ef684e5a3f",
+        "lf": "02b0e8ef684e5a3f",
+        "bytes": 191
+      }
+    }
+  },
+  "render": {
+    "kit_worktree": {
+      "capture_ctx24_s4_w94": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m \u001b[32m██▒▒▒▒▒▒ 24% (240K/1.0M)\u001b[0m · \u001b[32m세션 ▒▒▒▒▒▒▒▒ 4%\u001b[0m · \u001b[31m주간 ████████ 94%\u001b[0m · MM/DD HH:MM",
+        "token_line_sha": "b80bdf97b7c01b7c",
+        "token_line_cells": [
+          92,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "capture_ctx30_s4_w94": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m \u001b[32m██▒▒▒▒▒▒ 30% (300K/1.0M)\u001b[0m · \u001b[32m세션 ▒▒▒▒▒▒▒▒ 4%\u001b[0m · \u001b[31m주간 ████████ 94%\u001b[0m · MM/DD HH:MM",
+        "token_line_sha": "dc61569ae19b1b83",
+        "token_line_cells": [
+          92,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "b0": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m \u001b[32m▒▒▒▒▒▒▒▒ 0% (1/1.0M)\u001b[0m · \u001b[32m세션 ▒▒▒▒▒▒▒▒ 0%\u001b[0m · \u001b[32m주간 ▒▒▒▒▒▒▒▒ 0%\u001b[0m · MM/DD HH:MM",
+        "token_line_sha": "66f372775acb79e3",
+        "token_line_cells": [
+          87,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "b50": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m \u001b[32m████▒▒▒▒ 50% (500K/1.0M)\u001b[0m · \u001b[32m세션 ████▒▒▒▒ 50%\u001b[0m · \u001b[32m주간 ████▒▒▒▒ 50%\u001b[0m · MM/DD HH:MM",
+        "token_line_sha": "09db3f45dca93b8b",
+        "token_line_cells": [
+          93,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "b80": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m \u001b[31m██████▒▒ 80% (800K/1.0M)\u001b[0m · 작업 끝나면 /clear · \u001b[31m세션 ██████▒▒ 80%\u001b[0m · \u001b[31m주간 ██████▒▒ 80%\u001b[0m · MM/DD HH:MM",
+        "token_line_sha": "9498620e37b4396b",
+        "token_line_cells": [
+          114,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "b100": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m \u001b[1;31m████████ 100% (1.0M/1.0M)\u001b[0m · 작업 끝나면 /clear · \u001b[1;31m세션 ████████ 100%\u001b[0m · \u001b[1;31m주간 ████████ 100%\u001b[0m · 12/22 20…\u001b[0m",
+        "token_line_sha": "1fa415171524ab12",
+        "token_line_cells": [
+          115,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "missing_all": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m ▒▒▒▒▒▒▒▒ ⏳ · 세션 (집계 대기) · 주간 (집계 대기) · MM/DD HH:MM",
+        "token_line_sha": "0d45207b2b40b31b",
+        "token_line_cells": [
+          78,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "missing_rl_ctx24": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m \u001b[32m██▒▒▒▒▒▒ 24% (240K/1.0M)\u001b[0m · 세션 (집계 대기) · 주간 (집계 대기) · MM/DD HH:MM",
+        "token_line_sha": "d8a56842888b58dd",
+        "token_line_cells": [
+          91,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "missing_ctx_s4_w94": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m ▒▒▒▒▒▒▒▒ ⏳ · \u001b[32m세션 ▒▒▒▒▒▒▒▒ 4%\u001b[0m · \u001b[31m주간 ████████ 94%\u001b[0m · MM/DD HH:MM",
+        "token_line_sha": "62badbac309e4c68",
+        "token_line_cells": [
+          79,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      }
+    },
+    "kit_HEAD": {
+      "capture_ctx24_s4_w94": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m \u001b[32m██▒▒▒▒▒▒ 24% (240K/1.0M)\u001b[0m · \u001b[32m세션 ▒▒▒▒▒▒▒▒ 4%\u001b[0m · \u001b[31m주간 ████████ 94%\u001b[0m · MM/DD HH:MM",
+        "token_line_sha": "b80bdf97b7c01b7c",
+        "token_line_cells": [
+          92,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "capture_ctx30_s4_w94": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m \u001b[32m██▒▒▒▒▒▒ 30% (300K/1.0M)\u001b[0m · \u001b[32m세션 ▒▒▒▒▒▒▒▒ 4%\u001b[0m · \u001b[31m주간 ████████ 94%\u001b[0m · MM/DD HH:MM",
+        "token_line_sha": "dc61569ae19b1b83",
+        "token_line_cells": [
+          92,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "b0": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m \u001b[32m▒▒▒▒▒▒▒▒ 0% (1/1.0M)\u001b[0m · \u001b[32m세션 ▒▒▒▒▒▒▒▒ 0%\u001b[0m · \u001b[32m주간 ▒▒▒▒▒▒▒▒ 0%\u001b[0m · MM/DD HH:MM",
+        "token_line_sha": "66f372775acb79e3",
+        "token_line_cells": [
+          87,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "b50": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m \u001b[32m████▒▒▒▒ 50% (500K/1.0M)\u001b[0m · \u001b[32m세션 ████▒▒▒▒ 50%\u001b[0m · \u001b[32m주간 ████▒▒▒▒ 50%\u001b[0m · MM/DD HH:MM",
+        "token_line_sha": "09db3f45dca93b8b",
+        "token_line_cells": [
+          93,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "b80": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m \u001b[31m██████▒▒ 80% (800K/1.0M)\u001b[0m · 작업 끝나면 /clear · \u001b[31m세션 ██████▒▒ 80%\u001b[0m · \u001b[31m주간 ██████▒▒ 80%\u001b[0m · MM/DD HH:MM",
+        "token_line_sha": "9498620e37b4396b",
+        "token_line_cells": [
+          114,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "b100": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m \u001b[1;31m████████ 100% (1.0M/1.0M)\u001b[0m · 작업 끝나면 /clear · \u001b[1;31m세션 ████████ 100%\u001b[0m · \u001b[1;31m주간 ████████ 100%\u001b[0m · 12/22 20…\u001b[0m",
+        "token_line_sha": "1fa415171524ab12",
+        "token_line_cells": [
+          115,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "missing_all": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m ▒▒▒▒▒▒▒▒ ⏳ · 세션 (집계 대기) · 주간 (집계 대기) · MM/DD HH:MM",
+        "token_line_sha": "0d45207b2b40b31b",
+        "token_line_cells": [
+          78,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "missing_rl_ctx24": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m \u001b[32m██▒▒▒▒▒▒ 24% (240K/1.0M)\u001b[0m · 세션 (집계 대기) · 주간 (집계 대기) · MM/DD HH:MM",
+        "token_line_sha": "d8a56842888b58dd",
+        "token_line_cells": [
+          91,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "missing_ctx_s4_w94": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m ▒▒▒▒▒▒▒▒ ⏳ · \u001b[32m세션 ▒▒▒▒▒▒▒▒ 4%\u001b[0m · \u001b[31m주간 ████████ 94%\u001b[0m · MM/DD HH:MM",
+        "token_line_sha": "62badbac309e4c68",
+        "token_line_cells": [
+          79,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      }
+    },
+    "C:\\IFRS_PJT": {
+      "capture_ctx24_s4_w94": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m \u001b[32m██▒▒▒▒▒▒ 24% (240K/1.0M)\u001b[0m · \u001b[32m세션 ▒▒▒▒▒▒▒▒ 4%\u001b[0m · \u001b[31m주간 ████████ 94%\u001b[0m · MM/DD HH:MM",
+        "token_line_sha": "b80bdf97b7c01b7c",
+        "token_line_cells": [
+          92,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "capture_ctx30_s4_w94": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m \u001b[32m██▒▒▒▒▒▒ 30% (300K/1.0M)\u001b[0m · \u001b[32m세션 ▒▒▒▒▒▒▒▒ 4%\u001b[0m · \u001b[31m주간 ████████ 94%\u001b[0m · MM/DD HH:MM",
+        "token_line_sha": "dc61569ae19b1b83",
+        "token_line_cells": [
+          92,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "b0": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m \u001b[32m▒▒▒▒▒▒▒▒ 0% (1/1.0M)\u001b[0m · \u001b[32m세션 ▒▒▒▒▒▒▒▒ 0%\u001b[0m · \u001b[32m주간 ▒▒▒▒▒▒▒▒ 0%\u001b[0m · MM/DD HH:MM",
+        "token_line_sha": "66f372775acb79e3",
+        "token_line_cells": [
+          87,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "b50": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m \u001b[32m████▒▒▒▒ 50% (500K/1.0M)\u001b[0m · \u001b[32m세션 ████▒▒▒▒ 50%\u001b[0m · \u001b[32m주간 ████▒▒▒▒ 50%\u001b[0m · MM/DD HH:MM",
+        "token_line_sha": "09db3f45dca93b8b",
+        "token_line_cells": [
+          93,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "b80": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m \u001b[31m██████▒▒ 80% (800K/1.0M)\u001b[0m · 작업 끝나면 /clear · \u001b[31m세션 ██████▒▒ 80%\u001b[0m · \u001b[31m주간 ██████▒▒ 80%\u001b[0m · MM/DD HH:MM",
+        "token_line_sha": "9498620e37b4396b",
+        "token_line_cells": [
+          114,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "b100": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m \u001b[1;31m████████ 100% (1.0M/1.0M)\u001b[0m · 작업 끝나면 /clear · \u001b[1;31m세션 ████████ 100%\u001b[0m · \u001b[1;31m주간 ████████ 100%\u001b[0m · 12/22 20…\u001b[0m",
+        "token_line_sha": "1fa415171524ab12",
+        "token_line_cells": [
+          115,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "missing_all": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m ▒▒▒▒▒▒▒▒ ⏳ · 세션 (집계 대기) · 주간 (집계 대기) · MM/DD HH:MM",
+        "token_line_sha": "0d45207b2b40b31b",
+        "token_line_cells": [
+          78,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "missing_rl_ctx24": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m \u001b[32m██▒▒▒▒▒▒ 24% (240K/1.0M)\u001b[0m · 세션 (집계 대기) · 주간 (집계 대기) · MM/DD HH:MM",
+        "token_line_sha": "d8a56842888b58dd",
+        "token_line_cells": [
+          91,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "missing_ctx_s4_w94": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m ▒▒▒▒▒▒▒▒ ⏳ · \u001b[32m세션 ▒▒▒▒▒▒▒▒ 4%\u001b[0m · \u001b[31m주간 ████████ 94%\u001b[0m · MM/DD HH:MM",
+        "token_line_sha": "62badbac309e4c68",
+        "token_line_cells": [
+          79,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      }
+    },
+    "C:\\ICMAI_PJT": {
+      "capture_ctx24_s4_w94": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m \u001b[32m██▒▒▒▒▒▒ 24% (240K/1.0M)\u001b[0m · \u001b[32m세션 ▒▒▒▒▒▒▒▒ 4%\u001b[0m · \u001b[31m주간 ████████ 94%\u001b[0m · MM/DD HH:MM",
+        "token_line_sha": "b80bdf97b7c01b7c",
+        "token_line_cells": [
+          92,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "capture_ctx30_s4_w94": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m \u001b[32m██▒▒▒▒▒▒ 30% (300K/1.0M)\u001b[0m · \u001b[32m세션 ▒▒▒▒▒▒▒▒ 4%\u001b[0m · \u001b[31m주간 ████████ 94%\u001b[0m · MM/DD HH:MM",
+        "token_line_sha": "dc61569ae19b1b83",
+        "token_line_cells": [
+          92,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "b0": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m \u001b[32m▒▒▒▒▒▒▒▒ 0% (1/1.0M)\u001b[0m · \u001b[32m세션 ▒▒▒▒▒▒▒▒ 0%\u001b[0m · \u001b[32m주간 ▒▒▒▒▒▒▒▒ 0%\u001b[0m · MM/DD HH:MM",
+        "token_line_sha": "66f372775acb79e3",
+        "token_line_cells": [
+          87,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "b50": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m \u001b[32m████▒▒▒▒ 50% (500K/1.0M)\u001b[0m · \u001b[32m세션 ████▒▒▒▒ 50%\u001b[0m · \u001b[32m주간 ████▒▒▒▒ 50%\u001b[0m · MM/DD HH:MM",
+        "token_line_sha": "09db3f45dca93b8b",
+        "token_line_cells": [
+          93,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "b80": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m \u001b[31m██████▒▒ 80% (800K/1.0M)\u001b[0m · 작업 끝나면 /clear · \u001b[31m세션 ██████▒▒ 80%\u001b[0m · \u001b[31m주간 ██████▒▒ 80%\u001b[0m · MM/DD HH:MM",
+        "token_line_sha": "9498620e37b4396b",
+        "token_line_cells": [
+          114,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "b100": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m \u001b[1;31m████████ 100% (1.0M/1.0M)\u001b[0m · 작업 끝나면 /clear · \u001b[1;31m세션 ████████ 100%\u001b[0m · \u001b[1;31m주간 ████████ 100%\u001b[0m · 12/22 20…\u001b[0m",
+        "token_line_sha": "1fa415171524ab12",
+        "token_line_cells": [
+          115,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "missing_all": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m ▒▒▒▒▒▒▒▒ ⏳ · 세션 (집계 대기) · 주간 (집계 대기) · MM/DD HH:MM",
+        "token_line_sha": "0d45207b2b40b31b",
+        "token_line_cells": [
+          78,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "missing_rl_ctx24": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m \u001b[32m██▒▒▒▒▒▒ 24% (240K/1.0M)\u001b[0m · 세션 (집계 대기) · 주간 (집계 대기) · MM/DD HH:MM",
+        "token_line_sha": "d8a56842888b58dd",
+        "token_line_cells": [
+          91,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "missing_ctx_s4_w94": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m ▒▒▒▒▒▒▒▒ ⏳ · \u001b[32m세션 ▒▒▒▒▒▒▒▒ 4%\u001b[0m · \u001b[31m주간 ████████ 94%\u001b[0m · MM/DD HH:MM",
+        "token_line_sha": "62badbac309e4c68",
+        "token_line_cells": [
+          79,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      }
+    },
+    "C:\\pjt\\INotification": {
+      "capture_ctx24_s4_w94": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m \u001b[32m██▒▒▒▒▒▒ 24% (240K/1.0M)\u001b[0m · \u001b[32m세션 ▒▒▒▒▒▒▒▒ 4%\u001b[0m · \u001b[31m주간 ████████ 94%\u001b[0m · MM/DD HH:MM",
+        "token_line_sha": "b80bdf97b7c01b7c",
+        "token_line_cells": [
+          92,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "capture_ctx30_s4_w94": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m \u001b[32m██▒▒▒▒▒▒ 30% (300K/1.0M)\u001b[0m · \u001b[32m세션 ▒▒▒▒▒▒▒▒ 4%\u001b[0m · \u001b[31m주간 ████████ 94%\u001b[0m · MM/DD HH:MM",
+        "token_line_sha": "dc61569ae19b1b83",
+        "token_line_cells": [
+          92,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "b0": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m \u001b[32m▒▒▒▒▒▒▒▒ 0% (1/1.0M)\u001b[0m · \u001b[32m세션 ▒▒▒▒▒▒▒▒ 0%\u001b[0m · \u001b[32m주간 ▒▒▒▒▒▒▒▒ 0%\u001b[0m · MM/DD HH:MM",
+        "token_line_sha": "66f372775acb79e3",
+        "token_line_cells": [
+          87,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "b50": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m \u001b[32m████▒▒▒▒ 50% (500K/1.0M)\u001b[0m · \u001b[32m세션 ████▒▒▒▒ 50%\u001b[0m · \u001b[32m주간 ████▒▒▒▒ 50%\u001b[0m · MM/DD HH:MM",
+        "token_line_sha": "09db3f45dca93b8b",
+        "token_line_cells": [
+          93,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "b80": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m \u001b[31m██████▒▒ 80% (800K/1.0M)\u001b[0m · 작업 끝나면 /clear · \u001b[31m세션 ██████▒▒ 80%\u001b[0m · \u001b[31m주간 ██████▒▒ 80%\u001b[0m · MM/DD HH:MM",
+        "token_line_sha": "9498620e37b4396b",
+        "token_line_cells": [
+          114,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "b100": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m \u001b[1;31m████████ 100% (1.0M/1.0M)\u001b[0m · 작업 끝나면 /clear · \u001b[1;31m세션 ████████ 100%\u001b[0m · \u001b[1;31m주간 ████████ 100%\u001b[0m · 12/22 20…\u001b[0m",
+        "token_line_sha": "1fa415171524ab12",
+        "token_line_cells": [
+          115,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "missing_all": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m ▒▒▒▒▒▒▒▒ ⏳ · 세션 (집계 대기) · 주간 (집계 대기) · MM/DD HH:MM",
+        "token_line_sha": "0d45207b2b40b31b",
+        "token_line_cells": [
+          78,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "missing_rl_ctx24": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m \u001b[32m██▒▒▒▒▒▒ 24% (240K/1.0M)\u001b[0m · 세션 (집계 대기) · 주간 (집계 대기) · MM/DD HH:MM",
+        "token_line_sha": "d8a56842888b58dd",
+        "token_line_cells": [
+          91,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "missing_ctx_s4_w94": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m ▒▒▒▒▒▒▒▒ ⏳ · \u001b[32m세션 ▒▒▒▒▒▒▒▒ 4%\u001b[0m · \u001b[31m주간 ████████ 94%\u001b[0m · MM/DD HH:MM",
+        "token_line_sha": "62badbac309e4c68",
+        "token_line_cells": [
+          79,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      }
+    },
+    "C:\\pjt\\AiTokenDash": {
+      "capture_ctx24_s4_w94": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m \u001b[32m██▒▒▒▒▒▒ 24% (240K/1.0M)\u001b[0m · \u001b[32m세션 ▒▒▒▒▒▒▒▒ 4%\u001b[0m · \u001b[31m주간 ████████ 94%\u001b[0m · MM/DD HH:MM",
+        "token_line_sha": "b80bdf97b7c01b7c",
+        "token_line_cells": [
+          92,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "capture_ctx30_s4_w94": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m \u001b[32m██▒▒▒▒▒▒ 30% (300K/1.0M)\u001b[0m · \u001b[32m세션 ▒▒▒▒▒▒▒▒ 4%\u001b[0m · \u001b[31m주간 ████████ 94%\u001b[0m · MM/DD HH:MM",
+        "token_line_sha": "dc61569ae19b1b83",
+        "token_line_cells": [
+          92,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "b0": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m \u001b[32m▒▒▒▒▒▒▒▒ 0% (1/1.0M)\u001b[0m · \u001b[32m세션 ▒▒▒▒▒▒▒▒ 0%\u001b[0m · \u001b[32m주간 ▒▒▒▒▒▒▒▒ 0%\u001b[0m · MM/DD HH:MM",
+        "token_line_sha": "66f372775acb79e3",
+        "token_line_cells": [
+          87,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "b50": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m \u001b[32m████▒▒▒▒ 50% (500K/1.0M)\u001b[0m · \u001b[32m세션 ████▒▒▒▒ 50%\u001b[0m · \u001b[32m주간 ████▒▒▒▒ 50%\u001b[0m · MM/DD HH:MM",
+        "token_line_sha": "09db3f45dca93b8b",
+        "token_line_cells": [
+          93,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "b80": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m \u001b[31m██████▒▒ 80% (800K/1.0M)\u001b[0m · 작업 끝나면 /clear · \u001b[31m세션 ██████▒▒ 80%\u001b[0m · \u001b[31m주간 ██████▒▒ 80%\u001b[0m · MM/DD HH:MM",
+        "token_line_sha": "9498620e37b4396b",
+        "token_line_cells": [
+          114,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "b100": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m \u001b[1;31m████████ 100% (1.0M/1.0M)\u001b[0m · 작업 끝나면 /clear · \u001b[1;31m세션 ████████ 100%\u001b[0m · \u001b[1;31m주간 ████████ 100%\u001b[0m · 12/22 20…\u001b[0m",
+        "token_line_sha": "1fa415171524ab12",
+        "token_line_cells": [
+          115,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "missing_all": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m ▒▒▒▒▒▒▒▒ ⏳ · 세션 (집계 대기) · 주간 (집계 대기) · MM/DD HH:MM",
+        "token_line_sha": "0d45207b2b40b31b",
+        "token_line_cells": [
+          78,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "missing_rl_ctx24": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m \u001b[32m██▒▒▒▒▒▒ 24% (240K/1.0M)\u001b[0m · 세션 (집계 대기) · 주간 (집계 대기) · MM/DD HH:MM",
+        "token_line_sha": "d8a56842888b58dd",
+        "token_line_cells": [
+          91,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      },
+      "missing_ctx_s4_w94": {
+        "rc": 0,
+        "lines": 11,
+        "fix_kit": false,
+        "token_line_ansi": "  \u001b[1;36m🧠️ 토큰    \u001b[0m\u001b[90m│\u001b[0m ▒▒▒▒▒▒▒▒ ⏳ · \u001b[32m세션 ▒▒▒▒▒▒▒▒ 4%\u001b[0m · \u001b[31m주간 ████████ 94%\u001b[0m · MM/DD HH:MM",
+        "token_line_sha": "62badbac309e4c68",
+        "token_line_cells": [
+          79,
+          "wcwidth"
+        ],
+        "stderr_tail": ""
+      }
+    }
+  },
+  "kit_statusline": {
+    "local": null,
+    "project": {
+      "type": "command",
+      "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/scripts/statusline-wrapper.sh\"",
+      "padding": 0,
+      "refreshInterval": 60
+    },
+    "effective_scope": "project"
+  },
+  "kit_caches": {
+    "python_path_txt": "/c/Users/ja205/AppData/Local/Programs/Python/Python314/python",
+    "statusline_stdin_mtime": "2026-12-22 20:40:10",
+    "band_lines_mtime": "2026-12-22 20:40:02",
+    "band_hw_mtime": "2026-12-22 20:39:58",
+    "context_limit_mtime": "2026-12-22 20:40:10",
+    "band_alive_count": 2,
+    "band_alive_latest": "2026-12-22 20:40:02"
+  },
+  "render_interpreter": "/c/Users/ja205/AppData/Local/Programs/Python/Python314/python",
+  "token_line_vs_kit_worktree": {
+    "kit_worktree": {
+      "capture_ctx24_s4_w94": "SAME",
+      "capture_ctx30_s4_w94": "SAME",
+      "b0": "SAME",
+      "b50": "SAME",
+      "b80": "SAME",
+      "b100": "SAME",
+      "missing_all": "SAME",
+      "missing_rl_ctx24": "SAME",
+      "missing_ctx_s4_w94": "SAME"
+    },
+    "kit_HEAD": {
+      "capture_ctx24_s4_w94": "SAME",
+      "capture_ctx30_s4_w94": "SAME",
+      "b0": "SAME",
+      "b50": "SAME",
+      "b80": "SAME",
+      "b100": "SAME",
+      "missing_all": "SAME",
+      "missing_rl_ctx24": "SAME",
+      "missing_ctx_s4_w94": "SAME"
+    },
+    "C:\\IFRS_PJT": {
+      "capture_ctx24_s4_w94": "SAME",
+      "capture_ctx30_s4_w94": "SAME",
+      "b0": "SAME",
+      "b50": "SAME",
+      "b80": "SAME",
+      "b100": "SAME",
+      "missing_all": "SAME",
+      "missing_rl_ctx24": "SAME",
+      "missing_ctx_s4_w94": "SAME"
+    },
+    "C:\\ICMAI_PJT": {
+      "capture_ctx24_s4_w94": "SAME",
+      "capture_ctx30_s4_w94": "SAME",
+      "b0": "SAME",
+      "b50": "SAME",
+      "b80": "SAME",
+      "b100": "SAME",
+      "missing_all": "SAME",
+      "missing_rl_ctx24": "SAME",
+      "missing_ctx_s4_w94": "SAME"
+    },
+    "C:\\pjt\\INotification": {
+      "capture_ctx24_s4_w94": "SAME",
+      "capture_ctx30_s4_w94": "SAME",
+      "b0": "SAME",
+      "b50": "SAME",
+      "b80": "SAME",
+      "b100": "SAME",
+      "missing_all": "SAME",
+      "missing_rl_ctx24": "SAME",
+      "missing_ctx_s4_w94": "SAME"
+    },
+    "C:\\pjt\\AiTokenDash": {
+      "capture_ctx24_s4_w94": "SAME",
+      "capture_ctx30_s4_w94": "SAME",
+      "b0": "SAME",
+      "b50": "SAME",
+      "b80": "SAME",
+      "b100": "SAME",
+      "missing_all": "SAME",
+      "missing_rl_ctx24": "SAME",
+      "missing_ctx_s4_w94": "SAME"
+    }
+  }
+}

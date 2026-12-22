@@ -1,0 +1,58 @@
+# -*- coding: utf-8 -*-
+"""Stop 경로 읽기 전용 추적 (t06 trace 재사용) + git 호출 스택 기록 + contract_tests 판 바꿔 끼우기.
+사용: python -X utf8 stoptrace.py <variant_path|-> <out.json> <sid> <transcript>
+variant_path = lib/contract_tests.py 대신 읽을 파일 (- = 작업본 그대로)."""
+import importlib.util as iu
+import json
+import os
+import subprocess
+import sys
+import traceback
+from pathlib import Path
+
+ROOT = Path(r"C:/pjt/orchestration_v1")
+T06 = ROOT / ".ai-collab/evidence/R375/r824_t06_batch_bench_20261222.py"
+variant, out, sid, tp = sys.argv[1:5]
+
+spec = iu.spec_from_file_location("t06", T06)
+t06 = iu.module_from_spec(spec)
+spec.loader.exec_module(t06)
+
+_orig_sffl = iu.spec_from_file_location
+if variant != "-":
+    def sffl(name, location=None, *a, **k):
+        if location is not None and str(location).replace("\\", "/").endswith("lib/contract_tests.py"):
+            location = variant
+        return _orig_sffl(name, location, *a, **k)
+    iu.spec_from_file_location = sffl
+
+calls = []
+_run0 = subprocess.run
+
+
+def run(*a, **k):
+    argv = a[0] if a else k.get("args")
+    if isinstance(argv, (list, tuple)) and argv and os.path.basename(str(argv[0])).lower().startswith("git"):
+        st = [f"{Path(f.filename).name}:{f.lineno}:{f.name}" for f in traceback.extract_stack()[:-1]
+              if "orchestration_v1" in f.filename.replace("\\", "/") and "evidence" not in f.filename
+              or "contract_tests" in f.filename]
+        inp = k.get("input") or ""
+        e = {"argv": " ".join(str(x) for x in argv)[:200], "nargs": len(argv),
+             "stdin_lines": inp.count("\n" if isinstance(inp, str) else b"\n"), "stack": st[-4:]}
+        calls.append(e)
+        import time as _t
+        t0 = _t.perf_counter()
+        try:
+            return _run0(*a, **k)
+        finally:
+            e["ms"] = round((_t.perf_counter() - t0) * 1000, 1)
+    return _run0(*a, **k)
+
+
+subprocess.run = run
+stdin = json.dumps({"session_id": sid, "transcript_path": tp, "hook_event_name": "Stop", "stop_hook_active": False})
+t06.trace(out, stdin, os.environ.get("RL_SCRIPT") or str(ROOT / ".claude/scripts/request-ledger.py"), ["gate"])
+d = json.loads(Path(out).read_text(encoding="utf-8"))
+d["git_calls_with_stack"] = calls
+d["variant"] = variant
+Path(out).write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
