@@ -656,26 +656,24 @@
     "R794": {
       "head_commit": "86f622e23641744f1e2e31c3dd595e4a895ae5ac",
       "base_commit": "1946f94b467a3f58c31f3d559c60745956d1e2e5",
-      "range_tip": "86f622e23641744f1e2e31c3dd595e4a895ae5ac",
+      "range_tip": "c28ab2a2e8376a2425164f70d31fab52987aea4a",
       "status": "PARTIAL",
       "report": "reports/R794.md",
-      "reported_at": "2026-12-20T14:03:02+00:00",
+      "reported_at": "2026-12-22T23:01:46+00:00",
       "reviewed": false,
-      "items_sig": "665f66b0cf05",
-      "report_blob": "852b2e479a9b709aded09b1a35a7d9f16b37828f",
+      "items_sig": "8b0ade44648a",
+      "report_blob": "075e92b83727e833adf654710a129258430f6840",
       "report_eps": [
         {
           "path": ".ai-collab/requests/R794.md",
-          "blob": "f73cbeab4c4b832c4445600daf9fe80b3e3bade9",
-          "session": "5214cfe488e0",
-          "attempt": 16
+          "blob": "20c78868a0912e86a7365c83c524a5e2431a031d",
+          "session": "a834c1bfed39",
+          "attempt": 0
         }
       ],
       "answered": {
-        ".ai-collab/requests/R794.md": "f73cbeab4c4b832c4445600daf9fe80b3e3bade9"
-      },
-      "report_body_updated_at": "2026-12-20T14:03:22+00:00",
-      "report_pushed_at": "2026-12-20T22:12:44+00:00"
+        ".ai-collab/requests/R794.md": "20c78868a0912e86a7365c83c524a5e2431a031d"
+      }
     },
     "R795": {
       "head_commit": "1456bd0620438dc8040cc8d3a041fe5784aa542f",
@@ -918,7 +916,7 @@
     ".ai-collab/reviews/R371.md": "1c8541f8fe3a2f958b54d1c1f7b8cde1902a00b4",
     ".ai-collab/reviews/R369.md": "c3fc0440f9f804d18e0a30f34098c14a1d2c3dbf",
     ".ai-collab/requests/R796.md": "9f458bf06b308fc87a71969f7593dc9bdea4e420",
-    ".ai-collab/requests/R794.md": "f73cbeab4c4b832c4445600daf9fe80b3e3bade9",
+    ".ai-collab/requests/R794.md": "20c78868a0912e86a7365c83c524a5e2431a031d",
     ".ai-collab/requests/R795.md": "9b747351d1c4a9d817d0a349876ea144fb6b3334",
     ".ai-collab/requests/R791.md": "8169ee44c8523c85efa7dd4ba3a2ddf3717ff231",
     ".ai-collab/requests/R803.md": "4ad9c52e5e873e53dc9abd8cffa297d0157c9996",
@@ -1071,14 +1069,6 @@
       "wh": "c28ab2a2e8376a2425164f70d31fab52987aea4a",
       "sid": "a834c1bfed39",
       "frr": true
-    },
-    ".ai-collab/requests/R794.md": {
-      "blob": "20c78868a0912e86a7365c83c524a5e2431a031d",
-      "at": "2026-12-22T22:37:23+00:00",
-      "n": 0,
-      "first": "2026-12-22T22:37:23+00:00",
-      "wh": "c28ab2a2e8376a2425164f70d31fab52987aea4a",
-      "sid": "a834c1bfed39"
     },
     ".ai-collab/requests/R795.md": {
       "blob": "a779bc179e47213a93de8cb2829a164e666256ad",
@@ -9308,8 +9298,8 @@
       "at": "2026-12-20T13:44:21+00:00"
     },
     ".ai-collab/requests/R794.md": {
-      "blob": "f73cbeab4c4b832c4445600daf9fe80b3e3bade9",
-      "at": "2026-12-20T14:03:05+00:00"
+      "blob": "20c78868a0912e86a7365c83c524a5e2431a031d",
+      "at": "2026-12-22T23:01:48+00:00"
     },
     ".ai-collab/requests/R795.md": {
       "blob": "9b747351d1c4a9d817d0a349876ea144fb6b3334",
