@@ -1,0 +1,33 @@
+--- a/.claude/scripts/statusline_context.py
++++ b/.claude/scripts/statusline_context.py
+@@ -1274,6 +1274,16 @@
+     return st.st_mtime_ns > full and now_ns - full > _scan_full_sec() * 1e9
+ 
+ 
++def _scan_fp_due(st, ent, now_ns: int) -> bool:
++    """R375 d9a7f80d 잔여(12-22): 크기·mtime 이 캐시와 같으면 파일을 열지 않아, 내용을 바꾸고 mtime 을 되돌린(os.utime) 경우
++    주기가 지나도 옛 값이 남았다 → 마지막 전체 읽기·지문 확인 뒤 주기가 지났으면 다섯 창 지문(최대 20KB · 118.8MiB 실측 1.2ms)을
++    한 번 다시 본다. 창 밖 수정은 여전히 못 잡는다(전체 해시 550ms 는 렌더 비용 밖)."""
++    if not ent.get("off") or ent["size"] != st.st_size or ent.get("mtime") != st.st_mtime_ns:
++        return False
++    last = max(v for v in (ent.get("full"), ent.get("fpck"), 0) if isinstance(v, int) and not isinstance(v, bool))
++    return now_ns - last > _scan_full_sec() * 1e9
++
++
+ def _scan_jsonl(jsonl_path: str, default_model: str = "", ts_prefix: str = "") -> tuple[float, int, int, int]:
+     """(비용 USD, input, cache_write, cache_read) — message.id 별 마지막 usage 만 센다.
+ 
+@@ -1296,6 +1306,13 @@
+         ent = {"size": 0, "off": 0, "ids": {}, "full": now_ns}
+     elif _scan_full_due(st, ent, now_ns):
+         ent = {"size": 0, "off": 0, "ids": {}, "full": now_ns}
++    elif _scan_fp_due(st, ent, now_ns):
++        if _scan_head(jsonl_path, ent["off"]) != ent.get("head"):
++            ent = {"size": 0, "off": 0, "ids": {}, "full": now_ns}   # mtime 되돌림 변경 = 처음부터
++        else:
++            ent["fpck"] = now_ns                                       # 같음 → 다음 주기까지 다시 열지 않음
++            cache[key] = ent
++            _SCAN_DIRTY = True
+     if ent["size"] != size or ent.get("mtime") != st.st_mtime_ns:
+         try:
+             with open(jsonl_path, "rb") as f:

@@ -1,0 +1,21 @@
+이력 파일 307개 · 전체 직렬 합 82.8분
+트리 | 전체 사유 | 바뀐 코드 | 반사실 결과 | 고른 시험 파일 | 직렬 예상(분) | 전체 대비
+.cc86ea3ab77 | 공통 모듈 .claude/scripts/request- | 3 | 다른 전체 사유: 과거 결함 기록이 많은 파일 변경 (request-ledger.py 6건 | - | - | -
+.ee7b48ffabd | 공통 모듈 .claude/scripts/request- | 2 | 다른 전체 사유: 영향 시험 191개 — 파일 단위 실행보다 전체 회귀가 빠름 | - | - | -
+.3bc85533bd8 | 공통 모듈 .claude/hooks/tool-dispa | 3 | 다른 전체 사유: 영향 시험 193개 — 파일 단위 실행보다 전체 회귀가 빠름 | - | - | -
+.1e67668ed82 | 공통 모듈 .claude/hooks/tool-dispa | 4 | 다른 전체 사유: 영향 시험 193개 — 파일 단위 실행보다 전체 회귀가 빠름 | - | - | -
+.673221fd2eb | 공통 모듈 .claude/scripts/request- | 2 | 다른 전체 사유: 영향 시험 191개 — 파일 단위 실행보다 전체 회귀가 빠름 | - | - | -
+.f7a7c8c2f73 | 공통 모듈 .claude/scripts/statusli | 2 | 다른 전체 사유: 과거 결함 기록이 많은 파일 변경 (statusline_context.p | - | - | -
+.b278f07dad7 | 공통 모듈 .claude/scripts/request- | 5 | 다른 전체 사유: 과거 결함 기록이 많은 파일 변경 (agent_registry.py 3건 | - | - | -
+.5d59fe409f7 | 공통 모듈 .claude/hooks/tool-dispa | 2 | 다른 전체 사유: 영향 시험 149개 — 파일 단위 실행보다 전체 회귀가 빠름 | - | - | -
+.1a1d3bac29d | 공통 모듈 .claude/hooks/tool-dispa | 7 | 다른 전체 사유: 과거 결함 기록이 많은 파일 변경 (agent_registry.py 3건 | - | - | -
+.d30fc5411bf | 공통 모듈 .claude/scripts/lib/repa | 2 | 다른 전체 사유: 과거 결함 기록이 많은 파일 변경 (repair_sandbox.py 9건 | - | - | -
+.21a04744c16 | 공통 모듈 .claude/scripts/request- | 10 | 다른 전체 사유: 과거 결함 기록이 많은 파일 변경 (request-ledger.py 6건 | - | - | -
+.256f0abcf28 | 공통 모듈 .claude/scripts/request- | 13 | 다른 전체 사유: 과거 결함 기록이 많은 파일 변경 (request-ledger.py 6건 | - | - | -
+.29b85db641e | 공통 모듈 .claude/scripts/request- | 2 | 다른 전체 사유: 과거 결함 기록이 많은 파일 변경 (request-ledger.py 6건 | - | - | -
+.43d811e3b66 | 공통 모듈 .claude/scripts/request- | 9 | 다른 전체 사유: 과거 결함 기록이 많은 파일 변경 (approval_gate_detect | - | - | -
+.042f81d7052 | 공통 모듈 .claude/scripts/lib/inde | 4 | 다른 전체 사유: 과거 결함 기록이 많은 파일 변경 (independent_verifier | - | - | -
+.453d02635b0 | 공통 모듈 .claude/scripts/lib/inde | 5 | 다른 전체 사유: 과거 결함 기록이 많은 파일 변경 (independent_verifier | - | - | -
+.e3988fd0b16 | 공통 모듈 .claude/scripts/request- | 2 | 다른 전체 사유: 과거 결함 기록이 많은 파일 변경 (request-ledger.py 6건 | - | - | -
+
+[exited with code 0]

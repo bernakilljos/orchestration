@@ -1,0 +1,1042 @@
+{
+ "kit_root": "C:\\pjt\\orchestration_v1",
+ "release_sha(HEAD)": "e2442ef098aff0a2b4d8adc189641fdf9bfe6a19",
+ "rule_source": {
+  "file": ".claude/scripts/merge-to-target.py",
+  "TREES": {
+   "value": [
+    ".claude/rules",
+    ".claude/rules-ref",
+    ".claude/hooks",
+    ".claude/scripts",
+    ".claude/commands",
+    ".claude/skills",
+    ".claude/agents",
+    "plugins",
+    ".claude-plugin",
+    ".claude/config",
+    "setup/templates/vscode-settings.template.json",
+    "setup/templates/vscode-user-autodev.template.json"
+   ],
+   "line": 50
+  },
+  "SKIP_PARTS": {
+   "value": [
+    ".mypy_cache",
+    ".pytest_cache",
+    ".ruff_cache",
+    "__pycache__",
+    "backups",
+    "context-cache",
+    "learning",
+    "logs",
+    "state",
+    "tasks"
+   ],
+   "line": 61
+  },
+  "SKIP_SUFFIX": {
+   "value": [
+    ".bak",
+    ".log",
+    ".orig",
+    ".pyc"
+   ],
+   "line": 63
+  },
+  "ENV_PROPAGATE": {
+   "value": [
+    "MCP_TIMEOUT"
+   ],
+   "line": 654
+  },
+  "special_paths": {
+   "CLAUDE.md": "파일 교체(대상 수정본이면 보존) · merge-to-target.py _merge_one_body",
+   "guide.txt": "파일 교체(같은 규칙)",
+   ".claude/settings.json": "병합(merge_settings · hook 합집합·permissions 합집합·없는 키만)",
+   ".mcp.json": "병합(없는 서버만 추가)",
+   "setup/templates/user_style_profile.md": "대상 메모리·.claude/state 로 복사(없을 때)"
+  }
+ },
+ "head_tree_files": 7829,
+ "classification": {
+  "deploy_tree": {
+   "n": 1837,
+   "bytes": 13170463
+  },
+  "outside_contract": {
+   "n": 5985,
+   "bytes": 269549315
+  },
+  "special_merge_or_copy": {
+   "n": 5,
+   "bytes": 767984
+  },
+  "tree_skipped(SKIP_PARTS)": {
+   "n": 2,
+   "bytes": 2513
+  }
+ },
+ "classification_sum_check": {
+  "sum": 7829,
+  "total": 7829,
+  "unclassified": 0
+ },
+ "deploy_by_tree": {
+  ".claude/scripts": 660,
+  "plugins": 576,
+  ".claude/commands": 189,
+  ".claude/hooks": 180,
+  ".claude/skills": 122,
+  ".claude/rules": 55,
+  ".claude/rules-ref": 22,
+  ".claude/agents": 19,
+  ".claude/config": 8,
+  ".claude-plugin": 4,
+  "setup/templates/vscode-settings.template.json": 1,
+  "setup/templates/vscode-user-autodev.template.json": 1
+ },
+ "deploy_by_kind": {
+  "test": 322,
+  "script": 275,
+  "command(generated)": 189,
+  "hook": 180,
+  "plugin_commands": 174,
+  "skill(generated)": 122,
+  "plugin_other": 121,
+  "plugin_skills": 101,
+  "rule": 77,
+  "script_lib": 63,
+  "plugin_hooks": 62,
+  "plugin_manifest": 42,
+  "plugin_agents": 41,
+  "plugin_scripts": 25,
+  "agent(generated)": 19,
+  "plugin_codex": 14,
+  "config": 8,
+  "template": 2
+ },
+ "deploy_by_ext": {
+  ".md": 881,
+  ".py": 639,
+  ".sh": 177,
+  ".json": 60,
+  ".bat": 33,
+  ".ps1": 18,
+  ".template": 7,
+  ".txt": 5,
+  ".vbs": 5,
+  ".yaml": 2,
+  ".tsx": 2,
+  ".example": 2,
+  ".js": 1,
+  ".ini": 1,
+  ".ts": 1,
+  ".css": 1,
+  ".html": 1,
+  "(none)": 1
+ },
+ "tree_skipped_files": [
+  ".claude/scripts/logs/common.log",
+  ".claude/scripts/logs/structured.log"
+ ],
+ "outside_contract_by_area": {
+  "docs/screens": {
+   "n": 4979,
+   "bytes": 213086768
+  },
+  ".ai-collab/evidence": {
+   "n": 638,
+   "bytes": 19557281
+  },
+  ".ai-collab/reports": {
+   "n": 63,
+   "bytes": 2229244
+  },
+  ".ai-collab/requests": {
+   "n": 51,
+   "bytes": 393913
+  },
+  "docs": {
+   "n": 41,
+   "bytes": 14330429
+  },
+  "(root)": {
+   "n": 39,
+   "bytes": 482960
+  },
+  ".claude/tasks": {
+   "n": 33,
+   "bytes": 351027
+  },
+  "docs/ssj": {
+   "n": 32,
+   "bytes": 15382407
+  },
+  "setup/modules": {
+   "n": 24,
+   "bytes": 94406
+  },
+  ".claude/workflows": {
+   "n": 9,
+   "bytes": 13520
+  },
+  ".github": {
+   "n": 9,
+   "bytes": 116656
+  },
+  "templates": {
+   "n": 6,
+   "bytes": 8641
+  },
+  ".ai-collab/design": {
+   "n": 5,
+   "bytes": 112646
+  },
+  ".ai-collab/reviews": {
+   "n": 5,
+   "bytes": 1647051
+  },
+  ".claude": {
+   "n": 5,
+   "bytes": 4786
+  },
+  "setup": {
+   "n": 5,
+   "bytes": 47978
+  },
+  "docs/demo": {
+   "n": 4,
+   "bytes": 564893
+  },
+  ".ai-collab": {
+   "n": 3,
+   "bytes": 601643
+  },
+  ".codex": {
+   "n": 3,
+   "bytes": 121371
+  },
+  "docs/2026-09-04": {
+   "n": 3,
+   "bytes": 56906
+  },
+  "docs/reports": {
+   "n": 3,
+   "bytes": 61538
+  },
+  ".claude/learning": {
+   "n": 2,
+   "bytes": 2814
+  },
+  ".claude/state": {
+   "n": 2,
+   "bytes": 1525
+  },
+  "context": {
+   "n": 2,
+   "bytes": 3622
+  },
+  "docs/2026-04-19": {
+   "n": 2,
+   "bytes": 29384
+  },
+  "setup/scripts": {
+   "n": 2,
+   "bytes": 7449
+  },
+  "setup/templates": {
+   "n": 2,
+   "bytes": 27953
+  },
+  ".claude/design-baseline": {
+   "n": 1,
+   "bytes": 1278
+  },
+  ".continue": {
+   "n": 1,
+   "bytes": 9846
+  },
+  ".cursor": {
+   "n": 1,
+   "bytes": 79236
+  },
+  ".gemini": {
+   "n": 1,
+   "bytes": 2792
+  },
+  "docs/2026-04-23": {
+   "n": 1,
+   "bytes": 6055
+  },
+  "docs/2026-05-07": {
+   "n": 1,
+   "bytes": 4485
+  },
+  "docs/2026-05-18": {
+   "n": 1,
+   "bytes": 13768
+  },
+  "docs/2026-06-16": {
+   "n": 1,
+   "bytes": 5362
+  },
+  "docs/audit": {
+   "n": 1,
+   "bytes": 795
+  },
+  "docs/deploy-history": {
+   "n": 1,
+   "bytes": 49895
+  },
+  "docs/install": {
+   "n": 1,
+   "bytes": 20240
+  },
+  "docs/postmortem": {
+   "n": 1,
+   "bytes": 9949
+  },
+  "examples": {
+   "n": 1,
+   "bytes": 6803
+  }
+ },
+ "outside_contract_by_kind": {
+  "docs": 5072,
+  "review_ledger_evidence": 765,
+  "other": 67,
+  "runtime_state(tracked)": 37,
+  "installer_module": 24,
+  "workflow_def": 9,
+  "installer": 9,
+  "template": 2
+ },
+ "outside_contract_root_files": [
+  ".bandit.yaml",
+  ".cursorrules",
+  ".dockerignore",
+  ".env.example",
+  ".gitattributes",
+  ".gitignore",
+  ".markdownlint.yaml",
+  ".pre-commit-config.yaml",
+  ".secrets.baseline",
+  ".windsurfrules",
+  "AGENTS.md",
+  "CHANGELOG.md",
+  "Dockerfile",
+  "F8_IMPLEMENTATION_REPORT.md",
+  "GEMINI.md",
+  "README.md",
+  "SECURITY.md",
+  "codex-auto.bat",
+  "dashboard.bat",
+  "dashboard.py",
+  "docker-compose.yml",
+  "gemini-auto.bat",
+  "install-plugins.ps1",
+  "install.bat",
+  "install.sh",
+  "install_codex.bat",
+  "install_codex.ps1",
+  "install_gemini.bat",
+  "install_gemini.ps1",
+  "package.json",
+  "pyproject.toml",
+  "pytest.ini",
+  "remote-agent-silent.vbs",
+  "remote-agent.ps1",
+  "requirements.txt",
+  "status-push-silent.vbs",
+  "status-push.bat",
+  "status-push.ps1",
+  "update-remote.bat"
+ ],
+ "outside_contract_dot_claude": [
+  ".claude/.is-kit-root",
+  ".claude/deploy-config.env.example",
+  ".claude/design-baseline/statusline.json",
+  ".claude/orca-workers-config.json",
+  ".claude/orphan-allow.txt",
+  ".claude/statusline.sh",
+  ".claude/workflows/01-goal.yaml",
+  ".claude/workflows/02-discovery.yaml",
+  ".claude/workflows/03-research.yaml",
+  ".claude/workflows/04-plan.yaml",
+  ".claude/workflows/05-execute.yaml",
+  ".claude/workflows/06-verify.yaml",
+  ".claude/workflows/07-repair.yaml",
+  ".claude/workflows/08-learn.yaml",
+  ".claude/workflows/README.md"
+ ],
+ "not_in_head": {
+  "staged_new_total": 4,
+  "staged_new_in_trees": [
+   ".claude/scripts/tests/test_direct_admission_wired_20261222.py",
+   ".claude/scripts/tests/test_r375_failure_learning_hook_20261222.py",
+   ".claude/scripts/tests/test_r375_false_completion_20261222.py",
+   ".claude/scripts/tests/test_workflow_exec_contract_20261222.py"
+  ],
+  "untracked_total": 81,
+  "untracked_in_trees": [
+   ".claude/scripts/hs_err_pid9288.log",
+   ".claude/scripts/tests/.claude/state/last-statusline-cols.txt",
+   ".claude/scripts/tests/.claude/state/last-statusline.txt"
+  ]
+ },
+ "reference_closure": {
+  "method": "배포 텍스트 파일(HEAD blob)에서 경로 모양 토큰을 뽑아 HEAD 트리의 «배포 안 되는 경로» 와 정확히 일치하는 것만 셈 (전체 상대경로가 글자로 적힌 참조만 · 조립된 경로·basename 만 적힌 참조·import 는 못 잡음 = 하한)",
+  "deploy_files_scanned": 1837,
+  "not_deployed_paths_total": 5987,
+  "not_deployed_paths_referenced": 69,
+  "referenced_by_code": 28,
+  "by_kind": {
+   "docs": 11,
+   "other": 6,
+   "installer": 4,
+   "installer_module": 3,
+   "runtime_state(tracked)": 2,
+   "template": 1,
+   "workflow_def": 1
+  },
+  "rows_code_referenced": [
+   {
+    "not_deployed_path": "setup/setup.bat",
+    "class": "outside_contract",
+    "kind": "installer",
+    "referenced_by_n": 8,
+    "referenced_by_code_n": 7,
+    "code_refs": [
+     ".claude/hooks/prompt/suggest_skills.py",
+     ".claude/hooks/suggest-skills.sh",
+     ".claude/scripts/audit-15-axes.py",
+     ".claude/scripts/audit-all.py",
+     ".claude/scripts/audit-bat-lines.py",
+     ".claude/scripts/build-arch-lecture-doc.py"
+    ],
+    "other_refs": [
+     "plugins/exec_orch/references/automation-checklist.md"
+    ]
+   },
+   {
+    "not_deployed_path": ".claude/orca-workers-config.json",
+    "class": "outside_contract",
+    "kind": "other",
+    "referenced_by_n": 15,
+    "referenced_by_code_n": 6,
+    "code_refs": [
+     ".claude/scripts/claude-auto.bat",
+     ".claude/scripts/codex-auto.bat",
+     ".claude/scripts/gemini-auto.bat",
+     ".claude/scripts/haiku-auto.bat",
+     ".claude/scripts/lib/repair_sandbox.py",
+     ".claude/scripts/orca-status.sh"
+    ],
+    "other_refs": [
+     ".claude-plugin/plugin.json",
+     ".claude/commands/godmode.md",
+     ".claude/rules/execution-contract.md"
+    ]
+   },
+   {
+    "not_deployed_path": "docs/install/README.md",
+    "class": "outside_contract",
+    "kind": "docs",
+    "referenced_by_n": 11,
+    "referenced_by_code_n": 6,
+    "code_refs": [
+     ".claude/hooks/brief-unused-features.sh",
+     ".claude/hooks/detect-efficiency.sh",
+     ".claude/hooks/prompt/detect_efficiency.py",
+     ".claude/scripts/artifact-freshness-report.py",
+     ".claude/scripts/daily-artifact-refresh.py",
+     ".claude/scripts/web-cli-auto-bridge.py"
+    ],
+    "other_refs": [
+     ".claude/rules-ref/artifact-freshness-check.md",
+     ".claude/skills/feature-discovery.md",
+     ".claude/skills/web-cli-dialogue-workflow.md"
+    ]
+   },
+   {
+    "not_deployed_path": "docs/architecture-patterns.md",
+    "class": "outside_contract",
+    "kind": "docs",
+    "referenced_by_n": 27,
+    "referenced_by_code_n": 4,
+    "code_refs": [
+     ".claude/scripts/generate-music-plugin.py",
+     ".claude/scripts/generate-new-plugins.py",
+     ".claude/scripts/generate-offline-cowork.py",
+     ".claude/scripts/lib/context_reducer.py"
+    ],
+    "other_refs": [
+     ".claude/rules-ref/best-practices.md",
+     ".claude/rules/claude-md-design.md",
+     ".claude/rules/file-naming.md"
+    ]
+   },
+   {
+    "not_deployed_path": "docs/deploy-history/history.md",
+    "class": "outside_contract",
+    "kind": "docs",
+    "referenced_by_n": 6,
+    "referenced_by_code_n": 4,
+    "code_refs": [
+     ".claude/hooks/session-start-git-fetch.sh",
+     ".claude/scripts/deploy.sh",
+     ".claude/scripts/rollback.sh",
+     "plugins/exec_orch/hooks/hook-05-post-deploy.sh"
+    ],
+    "other_refs": [
+     ".claude/hooks/hook-05-post-deploy.md",
+     "plugins/exec_orch/hooks/hook-05-post-deploy.md"
+    ]
+   },
+   {
+    "not_deployed_path": "context/rules.md",
+    "class": "outside_contract",
+    "kind": "other",
+    "referenced_by_n": 4,
+    "referenced_by_code_n": 3,
+    "code_refs": [
+     ".claude/scripts/claude-auto.bat",
+     ".claude/scripts/codex-a.bat",
+     ".claude/scripts/gemini-a.bat"
+    ],
+    "other_refs": [
+     ".claude/skills/skill-13-parallel-dispatch.md"
+    ]
+   },
+   {
+    "not_deployed_path": ".claude/learning/failure-patterns.json",
+    "class": "outside_contract",
+    "kind": "runtime_state(tracked)",
+    "referenced_by_n": 20,
+    "referenced_by_code_n": 2,
+    "code_refs": [
+     ".claude/hooks/hook-worker-failure.sh",
+     "plugins/exec_learning/hooks/hook-worker-failure.sh"
+    ],
+    "other_refs": [
+     ".claude/commands/exec_learning.md",
+     ".claude/commands/learn.md",
+     ".claude/commands/recall.md"
+    ]
+   },
+   {
+    "not_deployed_path": "setup/BUILD.md",
+    "class": "outside_contract",
+    "kind": "installer",
+    "referenced_by_n": 6,
+    "referenced_by_code_n": 2,
+    "code_refs": [
+     ".claude/hooks/pre-commit-full-check.sh",
+     ".claude/hooks/pre-commit-infra-check.sh"
+    ],
+    "other_refs": [
+     ".claude/scripts/tests/fixtures/orch_legacy_literal_baseline.json",
+     ".claude/scripts/tests/test_r350_staging_preflight.py",
+     ".claude/scripts/tests/test_r351_sync_protect_local_edit.py"
+    ]
+   },
+   {
+    "not_deployed_path": ".claude/deploy-config.env.example",
+    "class": "outside_contract",
+    "kind": "other",
+    "referenced_by_n": 4,
+    "referenced_by_code_n": 2,
+    "code_refs": [
+     ".claude/scripts/init.bat",
+     ".claude/scripts/init.sh"
+    ],
+    "other_refs": [
+     ".claude/hooks/hook-00-init.md",
+     "plugins/exec_orch/hooks/hook-00-init.md"
+    ]
+   },
+   {
+    "not_deployed_path": ".claude/design-baseline/statusline.json",
+    "class": "outside_contract",
+    "kind": "other",
+    "referenced_by_n": 4,
+    "referenced_by_code_n": 2,
+    "code_refs": [
+     ".claude/hooks/pre-commit-full-check.sh",
+     ".claude/scripts/merge-to-target.py"
+    ],
+    "other_refs": [
+     ".claude/scripts/tests/test_merge_pin_20261130.py",
+     ".claude/scripts/tests/test_r275_measurements.py"
+    ]
+   },
+   {
+    "not_deployed_path": "docs/ORCHESTRATION_AUDIT_1027.md",
+    "class": "outside_contract",
+    "kind": "docs",
+    "referenced_by_n": 2,
+    "referenced_by_code_n": 2,
+    "code_refs": [
+     ".claude/scripts/anti-ping-pong.py",
+     ".claude/scripts/workflow-test-repair.py"
+    ],
+    "other_refs": []
+   },
+   {
+    "not_deployed_path": "setup/install-from-git.bat",
+    "class": "outside_contract",
+    "kind": "installer",
+    "referenced_by_n": 2,
+    "referenced_by_code_n": 2,
+    "code_refs": [
+     ".claude/scripts/audit-all.py",
+     ".claude/scripts/audit-bat-lines.py"
+    ],
+    "other_refs": []
+   },
+   {
+    "not_deployed_path": ".claude/tasks/task-memory.json",
+    "class": "outside_contract",
+    "kind": "runtime_state(tracked)",
+    "referenced_by_n": 8,
+    "referenced_by_code_n": 1,
+    "code_refs": [
+     ".claude/scripts/init.sh"
+    ],
+    "other_refs": [
+     ".claude/hooks/hook-00-init.md",
+     ".claude/hooks/hook-03-post-review.md",
+     ".claude/hooks/hook-05-post-deploy.md"
+    ]
+   },
+   {
+    "not_deployed_path": "setup/modules/03-settings.bat",
+    "class": "outside_contract",
+    "kind": "installer_module",
+    "referenced_by_n": 6,
+    "referenced_by_code_n": 1,
+    "code_refs": [
+     "plugins/exec_orch/hooks/hook-00-init.sh"
+    ],
+    "other_refs": [
+     ".claude/rules-ref/best-practices.md",
+     ".claude/rules/best-practices.md",
+     ".claude/rules/hook-scope-separation.md"
+    ]
+   },
+   {
+    "not_deployed_path": "docs/upgrade-analysis-2026-04-19.md",
+    "class": "outside_contract",
+    "kind": "docs",
+    "referenced_by_n": 6,
+    "referenced_by_code_n": 1,
+    "code_refs": [
+     ".claude/scripts/generate-offline-cowork.py"
+    ],
+    "other_refs": [
+     ".claude/rules/claude-md-design.md",
+     ".claude/skills/route_dispatch.md",
+     "plugins/ai_rag/README.md"
+    ]
+   },
+   {
+    "not_deployed_path": "setup/modules/01-core.bat",
+    "class": "outside_contract",
+    "kind": "installer_module",
+    "referenced_by_n": 4,
+    "referenced_by_code_n": 1,
+    "code_refs": [
+     ".claude/hooks/check-infra-sync.sh"
+    ],
+    "other_refs": [
+     ".claude/scripts/tests/test_01f4a79d_install_sh_copy_20261219.py",
+     ".claude/scripts/tests/test_setup_module_rc_20261218.py",
+     "plugins/exec_orch/references/automation-checklist.md"
+    ]
+   },
+   {
+    "not_deployed_path": "setup/templates/settings.template.json",
+    "class": "outside_contract",
+    "kind": "template",
+    "referenced_by_n": 3,
+    "referenced_by_code_n": 1,
+    "code_refs": [
+     ".claude/scripts/audit-15-axes.py"
+    ],
+    "other_refs": [
+     ".claude/scripts/tests/test_r354_memory_guard_project.py",
+     ".claude/scripts/tests/test_r375_sessionstart_compact_matcher_20261215.py"
+    ]
+   },
+   {
+    "not_deployed_path": "setup/scripts/claude-terminal.ps1",
+    "class": "outside_contract",
+    "kind": "installer",
+    "referenced_by_n": 2,
+    "referenced_by_code_n": 1,
+    "code_refs": [
+     ".claude/hooks/tool/block_visible_windows.py"
+    ],
+    "other_refs": [
+     ".claude/scripts/tests/test_claude_terminal_launcher.py"
+    ]
+   },
+   {
+    "not_deployed_path": "docs/AI_Evolution_Bible_2035.pptx",
+    "class": "outside_contract",
+    "kind": "docs",
+    "referenced_by_n": 2,
+    "referenced_by_code_n": 1,
+    "code_refs": [
+     ".claude/scripts/verify-office-package.py"
+    ],
+    "other_refs": [
+     ".claude/rules-ref/artifact-freshness-check.md"
+    ]
+   },
+   {
+    "not_deployed_path": "docs/caching-strategy.md",
+    "class": "outside_contract",
+    "kind": "docs",
+    "referenced_by_n": 2,
+    "referenced_by_code_n": 1,
+    "code_refs": [
+     ".claude/scripts/audit-tokens.py"
+    ],
+    "other_refs": [
+     "plugins/eval_quality/README.md"
+    ]
+   },
+   {
+    "not_deployed_path": "setup/modules/register-official-features-task.ps1",
+    "class": "outside_contract",
+    "kind": "installer_module",
+    "referenced_by_n": 1,
+    "referenced_by_code_n": 1,
+    "code_refs": [
+     ".claude/hooks/auto-register-scheduled-tasks.sh"
+    ],
+    "other_refs": []
+   },
+   {
+    "not_deployed_path": "docs/ADAPTIVE_ORCHESTRATION_AUDIT.md",
+    "class": "outside_contract",
+    "kind": "docs",
+    "referenced_by_n": 1,
+    "referenced_by_code_n": 1,
+    "code_refs": [
+     ".claude/scripts/adaptive-audit.py"
+    ],
+    "other_refs": []
+   },
+   {
+    "not_deployed_path": "docs/adaptive-audit-20261019-102459.zip",
+    "class": "outside_contract",
+    "kind": "docs",
+    "referenced_by_n": 1,
+    "referenced_by_code_n": 1,
+    "code_refs": [
+     ".claude/scripts/adaptive-audit.py"
+    ],
+    "other_refs": []
+   },
+   {
+    "not_deployed_path": "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.md",
+    "class": "outside_contract",
+    "kind": "docs",
+    "referenced_by_n": 1,
+    "referenced_by_code_n": 1,
+    "code_refs": [
+     ".claude/scripts/integrated-audit.py"
+    ],
+    "other_refs": []
+   },
+   {
+    "not_deployed_path": "docs/ORCHESTRATION_AUDIT_2026-10-27.md",
+    "class": "outside_contract",
+    "kind": "docs",
+    "referenced_by_n": 1,
+    "referenced_by_code_n": 1,
+    "code_refs": [
+     ".claude/scripts/lib/supervisor.py"
+    ],
+    "other_refs": []
+   },
+   {
+    "not_deployed_path": "package.json",
+    "class": "outside_contract",
+    "kind": "other",
+    "referenced_by_n": 1,
+    "referenced_by_code_n": 1,
+    "code_refs": [
+     ".claude/scripts/own-cleanup.py"
+    ],
+    "other_refs": []
+   },
+   {
+    "not_deployed_path": ".claude/workflows/06-verify.yaml",
+    "class": "outside_contract",
+    "kind": "workflow_def",
+    "referenced_by_n": 1,
+    "referenced_by_code_n": 1,
+    "code_refs": [
+     ".claude/scripts/run-language-tests.sh"
+    ],
+    "other_refs": []
+   },
+   {
+    "not_deployed_path": ".claude/orphan-allow.txt",
+    "class": "outside_contract",
+    "kind": "other",
+    "referenced_by_n": 1,
+    "referenced_by_code_n": 1,
+    "code_refs": [
+     ".claude/scripts/sync-plugins.py"
+    ],
+    "other_refs": []
+   }
+  ]
+ },
+ "settings_hooks": {
+  "source": "HEAD:.claude/settings.json",
+  "commands_total": 55,
+  "events": {
+   "SessionStart": 27,
+   "UserPromptSubmit": 1,
+   "Stop": 1,
+   "PreToolUse": 1,
+   "PostToolUse": 2,
+   "PostToolUseFailure": 3,
+   "PreCompact": 2,
+   "SessionEnd": 10,
+   "PostCompact": 2,
+   "SubagentStart": 2,
+   "SubagentStop": 2,
+   "FileChanged": 1,
+   "statusLine": 1
+  },
+  "distinct_files_referenced": 46,
+  "commands_without_file_ref": 0,
+  "referenced_missing_in_head": [],
+  "referenced_but_not_deployed": [],
+  "top_level_keys": [
+   "autoMode",
+   "env",
+   "fallbackModel",
+   "hooks",
+   "keybindingFlavor",
+   "language",
+   "outputStyle",
+   "permissions",
+   "session",
+   "statusLine"
+  ],
+  "env_keys": [
+   "AI_COLLAB_TRUST_REMOTE_APPROVAL",
+   "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE",
+   "CLAUDE_CODE_ENABLE_TODO_TOOLS",
+   "GIT_OPTIONAL_LOCKS",
+   "MCP_TIMEOUT",
+   "TOOL_DISPATCH_PY_STDIN_FIX"
+  ],
+  "permissions_allow_n": 39,
+  "enabledPlugins": null,
+  "enableAllProjectMcpServers": null,
+  "hook_files_top_level": 95,
+  "hook_files_top_level_registered_directly": 24
+ },
+ "mcp_json": {
+  "servers": []
+ },
+ "plugins_vs_generated": {
+  "rule_source": {
+   "file": ".claude/scripts/sync-plugins.py",
+   "SUBDIRS": {
+    "value": [
+     "commands",
+     "skills",
+     "agents"
+    ],
+    "line": 34
+   },
+   "RENAME_MAP_line": 37,
+   "RENAME_MAP_n": 23
+  },
+  "plugin_json_n": 38,
+  "plugin_dirs_n": 38,
+  "source_md": {
+   "commands": 174,
+   "skills": 101,
+   "agents": 41
+  },
+  "generated_md": {
+   "commands": 189,
+   "skills": 117,
+   "agents": 19
+  },
+  "pairs_same_blob": 310,
+  "pairs_differ_n": 5,
+  "pairs_differ": [
+   [
+    "plugins/_template/skills/skill-example.md",
+    ".claude/skills/skill-example.md"
+   ],
+   [
+    "plugins/design_ppt/agents/agent-04-architect.md",
+    ".claude/agents/agent-04-architect.md"
+   ],
+   [
+    "plugins/mcp_data/agents/agent-04-architect.md",
+    ".claude/agents/agent-04-architect.md"
+   ],
+   [
+    "plugins/mcp_dev/agents/agent-04-architect.md",
+    ".claude/agents/agent-04-architect.md"
+   ],
+   [
+    "plugins/review_qa/agents/agent-04-architect.md",
+    ".claude/agents/agent-04-architect.md"
+   ]
+  ],
+  "source_without_generated_n": 0,
+  "source_without_generated": [],
+  "generated_without_source_n": 31,
+  "generated_without_source": [
+   ".claude/commands/10x.md",
+   ".claude/commands/artifacts.md",
+   ".claude/commands/auth.md",
+   ".claude/commands/brief.md",
+   ".claude/commands/check-services.md",
+   ".claude/commands/compare.md",
+   ".claude/commands/critique.md",
+   ".claude/commands/devil.md",
+   ".claude/commands/explainlikeim5.md",
+   ".claude/commands/ghost.md",
+   ".claude/commands/install-mcp.md",
+   ".claude/commands/ooda.md",
+   ".claude/commands/pitch.md",
+   ".claude/commands/scout.md",
+   ".claude/commands/teacher.md",
+   ".claude/skills/skill-01-research.md",
+   ".claude/skills/skill-02-implement.md",
+   ".claude/skills/skill-04-context-summary.md",
+   ".claude/skills/skill-05-deploy.md",
+   ".claude/skills/skill-07-rollback.md",
+   ".claude/skills/skill-11-personas.md",
+   ".claude/skills/skill-12-domain-detect.md",
+   ".claude/skills/skill-13-parallel-dispatch.md",
+   ".claude/skills/skill-18-web-artifacts.md",
+   ".claude/skills/skill-19-skill-creator.md",
+   ".claude/skills/skill-20-claude-seo.md",
+   ".claude/skills/skill-26-file-protection.md",
+   ".claude/skills/skill-28-changelog.md",
+   ".claude/skills/skill-31-i18n.md",
+   ".claude/skills/skill-38-token-watchdog.md",
+   ".claude/skills/skill-39-mcp-design.md"
+  ],
+  "note": "이름 대응은 RENAME_MAP 을 단순 적용한 근사 — 정본 판정은 sync-plugins.py --check 출력과 대조"
+ },
+ "targets": {
+  "registry": ".claude/state/merge-targets.txt",
+  "n": 2,
+  "rows": [
+   {
+    "target": "C:\\IFRS_PJT",
+    "exists": true,
+    "expected(deploy_tree)": 1837,
+    "installed_identical": 1837,
+    "installed_differ": 0,
+    "missing": 0,
+    "differ_files": [],
+    "missing_files": [],
+    "missing_by_kind": {},
+    "manifest_entries": 1870,
+    "provenance": {
+     "at": "2026-12-22T14:06:11",
+     "version": "2026.12.22.012",
+     "kit_manifest_sha256": "659478602da9681ce46ba369997a41299ffb8e866c05074900edd68339d65ebc",
+     "scope": "all",
+     "head": "e2442ef098aff0a2b4d8adc189641fdf9bfe6a19",
+     "rc": 0,
+     "status": "complete",
+     "complete": true,
+     "kit_uncommitted": 20,
+     "verification": {
+      "mismatch": [],
+      "recovery_pending": 0,
+      "recovery_unknown": [],
+      "record_warnings": [],
+      "head_moved": false
+     },
+     "held": {
+      "kit-uncommitted": 20
+     },
+     "files_keys": {
+      ".claude/scripts/request-ledger.py": 4,
+      ".claude/scripts/tests/test_r995_judge_wait_dev_residual_20261222.py": 4,
+      "guide.txt": 4
+     },
+     "head_equals_kit_head": true
+    },
+    "pin_file": false,
+    "special_exists": {
+     "CLAUDE.md": true,
+     "guide.txt": true,
+     ".claude/settings.json": true,
+     ".mcp.json": true,
+     ".claude/state/user_style_profile.md": true,
+     ".claude/state/orca.db": true
+    }
+   },
+   {
+    "target": "C:\\ICMAI_PJT",
+    "exists": true,
+    "expected(deploy_tree)": 1837,
+    "installed_identical": 1837,
+    "installed_differ": 0,
+    "missing": 0,
+    "differ_files": [],
+    "missing_files": [],
+    "missing_by_kind": {},
+    "manifest_entries": 1864,
+    "provenance": {
+     "at": "2026-12-22T14:06:41",
+     "version": "2026.12.22.012",
+     "kit_manifest_sha256": "659478602da9681ce46ba369997a41299ffb8e866c05074900edd68339d65ebc",
+     "scope": "all",
+     "head": "e2442ef098aff0a2b4d8adc189641fdf9bfe6a19",
+     "rc": 0,
+     "status": "complete",
+     "complete": true,
+     "kit_uncommitted": 20,
+     "verification": {
+      "mismatch": [],
+      "recovery_pending": 0,
+      "recovery_unknown": [],
+      "record_warnings": [],
+      "head_moved": false
+     },
+     "held": {
+      "kit-uncommitted": 20
+     },
+     "files_keys": {
+      ".claude/scripts/request-ledger.py": 4,
+      ".claude/scripts/tests/test_r995_judge_wait_dev_residual_20261222.py": 4,
+      "guide.txt": 4
+     },
+     "head_equals_kit_head": true
+    },
+    "pin_file": false,
+    "special_exists": {
+     "CLAUDE.md": true,
+     "guide.txt": true,
+     ".claude/settings.json": true,
+     ".mcp.json": false,
+     ".claude/state/user_style_profile.md": true,
+     ".claude/state/orca.db": true
+    }
+   }
+  ]
+ }
+}

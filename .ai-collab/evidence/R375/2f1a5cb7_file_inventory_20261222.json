@@ -1,0 +1,1570 @@
+{
+ "root": "C:\\pjt\\orchestration_v1",
+ "generated_epoch": 1797919122,
+ "head": "e2442ef098aff0a2b4d8adc189641fdf9bfe6a19",
+ "tracked": {
+  "n": 7833,
+  "bytes": 283767011,
+  "p50": 23667,
+  "p90": 53927,
+  "p95": 79775,
+  "p99": 308792,
+  "max": 9037792,
+  "size_buckets_n": {
+   "le4k": 1568,
+   "le64k": 5728,
+   "le1m": 524,
+   "le16m": 13,
+   "gt16m": 0
+  },
+  "size_buckets_bytes": {
+   "le4k": 2920428,
+   "le64k": 156085925,
+   "le1m": 86110888,
+   "le16m": 38649770,
+   "gt16m": 0
+  },
+  "mtime_within_1d": 173,
+  "atime_within_1d": 7826,
+  "mtime_within_7d": 797,
+  "atime_within_7d": 7826,
+  "mtime_within_30d": 1363,
+  "atime_within_30d": 7829,
+  "listed": 7833,
+  "missing_in_worktree": 0,
+  "by_use": {
+   "jsonl": {
+    "n": 16,
+    "bytes": 396996
+   },
+   "log": {
+    "n": 4,
+    "bytes": 5506
+   },
+   "other": {
+    "n": 7813,
+    "bytes": 283364509
+   }
+  },
+  "top_dirs": {
+   "docs/screens": {
+    "n": 4979,
+    "bytes": 213087294
+   },
+   ".ai-collab/evidence": {
+    "n": 638,
+    "bytes": 19600257
+   },
+   "docs/ssj": {
+    "n": 32,
+    "bytes": 15385910
+   },
+   "docs": {
+    "n": 41,
+    "bytes": 14333678
+   },
+   ".claude/scripts": {
+    "n": 666,
+    "bytes": 9110852
+   },
+   ".ai-collab/reports": {
+    "n": 63,
+    "bytes": 2239967
+   },
+   ".ai-collab/reviews": {
+    "n": 5,
+    "bytes": 1647051
+   },
+   "(root)": {
+    "n": 42,
+    "bytes": 1247065
+   },
+   "plugins/exec_orch": {
+    "n": 140,
+    "bytes": 979678
+   },
+   ".claude/hooks": {
+    "n": 180,
+    "bytes": 910483
+   },
+   ".ai-collab": {
+    "n": 3,
+    "bytes": 621161
+   },
+   "docs/demo": {
+    "n": 4,
+    "bytes": 564893
+   }
+  },
+  "top_ext": {
+   ".jpg": {
+    "n": 4686,
+    "bytes": 179486987
+   },
+   ".png": {
+    "n": 155,
+    "bytes": 44278406
+   },
+   ".json": {
+    "n": 233,
+    "bytes": 14686311
+   },
+   ".md": {
+    "n": 1467,
+    "bytes": 12931569
+   },
+   ".py": {
+    "n": 744,
+    "bytes": 10425370
+   },
+   ".docx": {
+    "n": 5,
+    "bytes": 9233395
+   },
+   ".pptx": {
+    "n": 2,
+    "bytes": 4112056
+   },
+   ".webp": {
+    "n": 20,
+    "bytes": 2863346
+   },
+   ".html": {
+    "n": 78,
+    "bytes": 2161971
+   },
+   ".txt": {
+    "n": 59,
+    "bytes": 939572
+   },
+   ".sh": {
+    "n": 179,
+    "bytes": 628583
+   },
+   ".jsonl": {
+    "n": 16,
+    "bytes": 396996
+   }
+  },
+  "largest": [
+   [
+    "docs/lecture-AI-Claude-초보자가이드.docx",
+    9037792
+   ],
+   [
+    "docs/AI_Evolution_Bible_2035.pptx",
+    3968152
+   ],
+   [
+    ".ai-collab/evidence/R375/996f622c_spawn_ast_map_20261217.json",
+    3413772
+   ],
+   [
+    "docs/ssj/_coverage/orch-promo_empty_2.png",
+    3081063
+   ],
+   [
+    "docs/ssj/_coverage/orch-promo_empty_1.png",
+    2992321
+   ],
+   [
+    "docs/screens/arch/명언-에머슨-운명의바퀴를묶다.png",
+    2896082
+   ],
+   [
+    "docs/ssj/orch-promo.jpg",
+    2472933
+   ],
+   [
+    "docs/screens/arch/명언-에디슨-우리자신을놀라게하리라.png",
+    2359513
+   ],
+   [
+    "docs/ssj/내캐릭터.png",
+    2226963
+   ],
+   [
+    ".ai-collab/evidence/R375/a3137f0e_env_scan.json",
+    1879401
+   ]
+  ]
+ },
+ "untracked": {
+  "n": 76,
+  "bytes": 2806182,
+  "p50": 2211,
+  "p90": 58300,
+  "p95": 89712,
+  "p99": 1280500,
+  "max": 1280500,
+  "size_buckets_n": {
+   "le4k": 48,
+   "le64k": 22,
+   "le1m": 5,
+   "le16m": 1,
+   "gt16m": 0
+  },
+  "size_buckets_bytes": {
+   "le4k": 55677,
+   "le64k": 350766,
+   "le1m": 1119239,
+   "le16m": 1280500,
+   "gt16m": 0
+  },
+  "mtime_within_1d": 10,
+  "atime_within_1d": 75,
+  "mtime_within_7d": 18,
+  "atime_within_7d": 75,
+  "mtime_within_30d": 76,
+  "atime_within_30d": 76,
+  "listed": 76,
+  "missing_in_worktree": 0,
+  "by_use": {
+   "log": {
+    "n": 20,
+    "bytes": 23901
+   },
+   "other": {
+    "n": 56,
+    "bytes": 2782281
+   }
+  },
+  "top_dirs": {
+   "docs": {
+    "n": 3,
+    "bytes": 1783059
+   },
+   ".claude/tasks": {
+    "n": 3,
+    "bytes": 389291
+   },
+   ".playwright-mcp": {
+    "n": 50,
+    "bytes": 283425
+   },
+   "docs/_visual": {
+    "n": 6,
+    "bytes": 254990
+   },
+   ".ai-collab/evidence": {
+    "n": 7,
+    "bytes": 82996
+   },
+   ".claude/scripts": {
+    "n": 3,
+    "bytes": 12129
+   },
+   "--help/.claude": {
+    "n": 3,
+    "bytes": 227
+   },
+   "(root)": {
+    "n": 1,
+    "bytes": 65
+   }
+  },
+  "top_ext": {
+   ".pptx": {
+    "n": 1,
+    "bytes": 1280500
+   },
+   ".pdf": {
+    "n": 1,
+    "bytes": 502075
+   },
+   ".md": {
+    "n": 5,
+    "bytes": 387214
+   },
+   ".yml": {
+    "n": 32,
+    "bytes": 270245
+   },
+   ".png": {
+    "n": 6,
+    "bytes": 254990
+   },
+   ".json": {
+    "n": 3,
+    "bytes": 65801
+   },
+   ".log": {
+    "n": 20,
+    "bytes": 23901
+   },
+   ".py": {
+    "n": 3,
+    "bytes": 14742
+   },
+   ".patch": {
+    "n": 1,
+    "bytes": 5182
+   },
+   ".txt": {
+    "n": 2,
+    "bytes": 1467
+   },
+   "(none)": {
+    "n": 1,
+    "bytes": 65
+   },
+   ".lock": {
+    "n": 1,
+    "bytes": 0
+   }
+  },
+  "largest": [
+   [
+    "docs/2027_AI_business_plan_consistent.pptx",
+    1280500
+   ],
+   [
+    "docs/claude-process-100.pdf",
+    502075
+   ],
+   [
+    ".claude/tasks/handoff-log.md",
+    378130
+   ],
+   [
+    "docs/_visual/page-001.png",
+    89712
+   ],
+   [
+    "docs/_visual/page-015.png",
+    83689
+   ],
+   [
+    ".ai-collab/evidence/R375/9bb9e8c3_naming_inventory_20261222.json",
+    65633
+   ],
+   [
+    ".playwright-mcp/page-2026-11-30T21-58-03-824Z.yml",
+    62700
+   ],
+   [
+    ".playwright-mcp/page-2026-11-30T22-05-06-739Z.yml",
+    58300
+   ],
+   [
+    "docs/_visual/page-020.png",
+    26791
+   ],
+   [
+    "docs/_visual/page-010.png",
+    20411
+   ]
+  ]
+ },
+ "ignored": {
+  "n": 18783,
+  "bytes": 2264347165,
+  "p50": 1139,
+  "p90": 11215,
+  "p95": 41064,
+  "p99": 1280462,
+  "max": 221447277,
+  "size_buckets_n": {
+   "le4k": 15314,
+   "le64k": 2714,
+   "le1m": 507,
+   "le16m": 219,
+   "gt16m": 29
+  },
+  "size_buckets_bytes": {
+   "le4k": 16260306,
+   "le64k": 39769877,
+   "le1m": 171018917,
+   "le16m": 438738569,
+   "gt16m": 1598559496
+  },
+  "mtime_within_1d": 1554,
+  "atime_within_1d": 13002,
+  "mtime_within_7d": 5145,
+  "atime_within_7d": 18406,
+  "mtime_within_30d": 9143,
+  "atime_within_30d": 18734,
+  "listed": 18792,
+  "missing_in_worktree": 2,
+  "by_use": {
+   "cache": {
+    "n": 6405,
+    "bytes": 89008718
+   },
+   "db": {
+    "n": 53,
+    "bytes": 960716800
+   },
+   "jsonl": {
+    "n": 21,
+    "bytes": 57122579
+   },
+   "log": {
+    "n": 198,
+    "bytes": 72583761
+   },
+   "other": {
+    "n": 12097,
+    "bytes": 1084655188
+   },
+   "pytest_temp": {
+    "n": 9,
+    "bytes": 260119
+   }
+  },
+  "top_dirs": {
+   ".claude/state": {
+    "n": 11749,
+    "bytes": 1333155460
+   },
+   "setup/Output": {
+    "n": 1,
+    "bytes": 221447277
+   },
+   ".claude/logs": {
+    "n": 205,
+    "bytes": 110975281
+   },
+   "outputs/ppt-team": {
+    "n": 83,
+    "bytes": 103987943
+   },
+   "outputs/ppt-plugins": {
+    "n": 83,
+    "bytes": 102459310
+   },
+   "outputs/ppt-automation": {
+    "n": 83,
+    "bytes": 102361059
+   },
+   "outputs/ppt": {
+    "n": 83,
+    "bytes": 77453577
+   },
+   "(root)": {
+    "n": 3,
+    "bytes": 66077208
+   },
+   ".codex/mcp": {
+    "n": 5257,
+    "bytes": 54949897
+   },
+   ".claude/scripts": {
+    "n": 963,
+    "bytes": 31894532
+   },
+   "outputs/ppt-isds": {
+    "n": 23,
+    "bytes": 17380182
+   },
+   "outputs/itcen": {
+    "n": 12,
+    "bytes": 14666199
+   }
+  },
+  "top_ext": {
+   ".exe": {
+    "n": 4,
+    "bytes": 305587381
+   },
+   ".png": {
+    "n": 214,
+    "bytes": 225615699
+   },
+   ".pptx": {
+    "n": 7,
+    "bytes": 209506959
+   },
+   ".db": {
+    "n": 3,
+    "bytes": 159485952
+   },
+   ".json": {
+    "n": 2932,
+    "bytes": 135747446
+   },
+   ".20261216": {
+    "n": 3,
+    "bytes": 124727296
+   },
+   ".zip": {
+    "n": 5,
+    "bytes": 122382678
+   },
+   ".20261215": {
+    "n": 3,
+    "bytes": 118284288
+   },
+   ".20261213": {
+    "n": 3,
+    "bytes": 112922624
+   },
+   ".20261214": {
+    "n": 3,
+    "bytes": 112922624
+   },
+   ".20261212": {
+    "n": 3,
+    "bytes": 112680960
+   },
+   ".20261210": {
+    "n": 4,
+    "bytes": 110653440
+   }
+  },
+  "largest": [
+   [
+    "setup/Output/OrchestrationKit-Setup.exe",
+    221447277
+   ],
+   [
+    ".claude/state/sessions.db",
+    118583296
+   ],
+   [
+    ".claude/state/sessions.db.bak.20261216",
+    93712384
+   ],
+   [
+    ".claude/state/sessions.db.bak.20261215",
+    88883200
+   ],
+   [
+    ".claude/state/sessions.db.bak.20261213",
+    84754432
+   ],
+   [
+    ".claude/state/sessions.db.bak.20261214",
+    84754432
+   ],
+   [
+    ".claude/state/sessions.db.bak.20261212",
+    84566016
+   ],
+   [
+    ".claude/state/sessions.db.bak.20261211",
+    81186816
+   ],
+   [
+    ".claude/state/sessions.db.bak.20261210",
+    80961536
+   ],
+   [
+    "cloudflared.exe",
+    65846200
+   ]
+  ]
+ },
+ "dot_git": {
+  "n": 5113,
+  "bytes": 5184507947,
+  "p50": 1773,
+  "p90": 159842,
+  "p95": 358234,
+  "p99": 1000632,
+  "max": 134215875,
+  "size_buckets_n": {
+   "le4k": 3477,
+   "le64k": 937,
+   "le1m": 653,
+   "le16m": 5,
+   "gt16m": 41
+  },
+  "size_buckets_bytes": {
+   "le4k": 3637884,
+   "le64k": 11880451,
+   "le1m": 206872119,
+   "le16m": 28609472,
+   "gt16m": 4933508021
+  },
+  "mtime_within_1d": 891,
+  "atime_within_1d": 5111,
+  "mtime_within_7d": 2988,
+  "atime_within_7d": 5111,
+  "mtime_within_30d": 4945,
+  "atime_within_30d": 5112,
+  "walk_errors": 0,
+  "by_part": {
+   "objects/pack": {
+    "n": 153,
+    "bytes": 4965511470
+   },
+   "objects/(loose)": {
+    "n": 4257,
+    "bytes": 173511921
+   },
+   "worktrees": {
+    "n": 181,
+    "bytes": 23689476
+   },
+   "lost-found": {
+    "n": 271,
+    "bytes": 17758816
+   },
+   "index": {
+    "n": 1,
+    "bytes": 1011168
+   },
+   "tmp-report-index": {
+    "n": 1,
+    "bytes": 994128
+   },
+   "logs": {
+    "n": 196,
+    "bytes": 919423
+   },
+   "index.report": {
+    "n": 1,
+    "bytes": 911501
+   },
+   "objects/info": {
+    "n": 2,
+    "bytes": 128830
+   },
+   "hooks": {
+    "n": 18,
+    "bytes": 28656
+   }
+  }
+ },
+ "git_count_objects": {
+  "count": "4256",
+  "size": "169445",
+  "in-pack": "40088",
+  "packs": "51",
+  "size-pack": "4848973",
+  "prune-packable": "1630",
+  "garbage": "0",
+  "size-garbage": "0"
+ },
+ "worktrees": [
+  {
+   "path": "C:/pjt/orchestration_v1",
+   "head": "e2442ef0",
+   "main": true
+  },
+  {
+   "path": "C:/pjt/orch-codex-r375",
+   "head": "83d7de0d",
+   "exists": true,
+   "n": 7956,
+   "bytes": 413739596,
+   "walk_errors": 0,
+   "newest_mtime_age_h": 124.0
+  },
+  {
+   "path": "C:/pjt/orchestration_v1/.claude/worktrees/agent-a71eefdebb03ecf6e",
+   "head": "6a0b5263",
+   "exists": true,
+   "n": 8270,
+   "bytes": 366173999,
+   "walk_errors": 0,
+   "newest_mtime_age_h": 27.6
+  },
+  {
+   "path": "C:/pjt/orchestration_v1/.claude/worktrees/agent-ad50da4c6410b67d0",
+   "head": "88e5e94c",
+   "locked": true,
+   "exists": true,
+   "n": 7831,
+   "bytes": 283522359,
+   "walk_errors": 0,
+   "newest_mtime_age_h": 0.0
+  },
+  {
+   "path": "C:/pjt/orchestration_v1/.repair-sandbox/100",
+   "head": "ccab0d6f",
+   "locked": true,
+   "exists": false
+  },
+  {
+   "path": "C:/pjt/orchestration_v1/.repair-sandbox/99",
+   "head": "95c59252",
+   "locked": true,
+   "exists": false
+  },
+  {
+   "path": "C:/pjt/orchestration_v1/.repair-sandbox/g82-safe",
+   "head": "688f8be4",
+   "locked": true,
+   "exists": false
+  },
+  {
+   "path": "C:/pjt/orchestration_v1/.repair-sandbox/heal-e100-a1",
+   "head": "4c978e58",
+   "exists": true,
+   "n": 1,
+   "bytes": 60,
+   "walk_errors": 0,
+   "newest_mtime_age_h": 1175.4
+  },
+  {
+   "path": "C:/pjt/orchestration_v1/.repair-sandbox/P8-AGENT-REAL-CALL",
+   "head": "19ffd26f",
+   "exists": true,
+   "n": 6666,
+   "bytes": 2643958116,
+   "walk_errors": 0,
+   "newest_mtime_age_h": 1009.1
+  },
+  {
+   "path": "C:/Users/ja205/AppData/Local/Temp/claude/s/780647963978/scratchpad/wt_report",
+   "head": "3f06f40f",
+   "exists": true,
+   "n": 7314,
+   "bytes": 268908525,
+   "walk_errors": 0,
+   "newest_mtime_age_h": 173.4
+  },
+  {
+   "path": "C:/Users/ja205/AppData/Local/Temp/orca-repair-sandbox-test/orch-gate-635bb3afba/conc-1797858051151466800-0",
+   "head": "09e130d7",
+   "exists": true,
+   "n": 2783,
+   "bytes": 69486272,
+   "walk_errors": 0,
+   "newest_mtime_age_h": 17.0
+  },
+  {
+   "path": "C:/Users/ja205/AppData/Local/Temp/orca-repair-sandbox-test/orch-gate-635bb3afba/conc-1797858051151473300-2",
+   "head": "09e130d7",
+   "exists": true,
+   "n": 2783,
+   "bytes": 69486272,
+   "walk_errors": 0,
+   "newest_mtime_age_h": 17.0
+  },
+  {
+   "path": "C:/Users/ja205/AppData/Local/Temp/orca-repair-sandbox-test/orchestration_v1/p17-mem-1795836395946174600",
+   "head": "f2376021",
+   "exists": true,
+   "n": 1,
+   "bytes": 75,
+   "walk_errors": 0,
+   "newest_mtime_age_h": 578.5
+  },
+  {
+   "path": "C:/Users/ja205/AppData/Local/Temp/orca-repair-sandbox-test/orchestration_v1/p17-mem-1795837045543268500",
+   "head": "f2376021",
+   "exists": true,
+   "n": 1,
+   "bytes": 75,
+   "walk_errors": 0,
+   "newest_mtime_age_h": 578.4
+  },
+  {
+   "path": "C:/Users/ja205/AppData/Local/Temp/orch-gate-48bca9c2e6",
+   "head": "83d7de0d",
+   "exists": true,
+   "n": 8175,
+   "bytes": 348937636,
+   "walk_errors": 0,
+   "newest_mtime_age_h": 131.0
+  },
+  {
+   "path": "C:/Users/ja205/AppData/Local/Temp/orch-gate-635bb3afba",
+   "head": "e2442ef0",
+   "exists": true,
+   "n": 11260,
+   "bytes": 408870037,
+   "walk_errors": 0,
+   "newest_mtime_age_h": 0.0
+  },
+  {
+   "path": "C:/Users/ja205/AppData/Local/Temp/orch-gate-84b6fc95ab",
+   "head": "927244d8",
+   "exists": true,
+   "n": 1,
+   "bytes": 68,
+   "walk_errors": 0,
+   "newest_mtime_age_h": 376.0
+  },
+  {
+   "path": "C:/Users/ja205/AppData/Local/Temp/orch-gate-r375-r824-3a24371e",
+   "head": "83d7de0d",
+   "exists": true,
+   "n": 7848,
+   "bytes": 345949221,
+   "walk_errors": 0,
+   "newest_mtime_age_h": 124.1
+  },
+  {
+   "path": "C:/Users/ja205/AppData/Local/Temp/orch-gate-r375-r824-final-90f495af",
+   "head": "83d7de0d",
+   "exists": true,
+   "n": 7914,
+   "bytes": 361582584,
+   "walk_errors": 0,
+   "newest_mtime_age_h": 127.2
+  },
+  {
+   "path": "C:/Users/ja205/AppData/Local/Temp/orch-gate-r375-r824-handover-8e1120d0",
+   "head": "83d7de0d",
+   "exists": true,
+   "n": 7856,
+   "bytes": 358213527,
+   "walk_errors": 0,
+   "newest_mtime_age_h": 126.3
+  },
+  {
+   "path": "C:/Users/ja205/AppData/Local/Temp/orch-gate-r375-r824-stage-events-44125ac8",
+   "head": "83d7de0d",
+   "exists": true,
+   "n": 7918,
+   "bytes": 363363964,
+   "walk_errors": 0,
+   "newest_mtime_age_h": 128.0
+  },
+  {
+   "path": "C:/Users/ja205/AppData/Local/Temp/orch-gate-r375-r824-t9-final-a8061ed7",
+   "head": "83d7de0d",
+   "exists": true,
+   "n": 7890,
+   "bytes": 358127262,
+   "walk_errors": 0,
+   "newest_mtime_age_h": 129.5
+  },
+  {
+   "path": "C:/Users/ja205/AppData/Local/Temp/orch-gate-r375-r824-t9-validation",
+   "head": "83d7de0d",
+   "exists": true,
+   "n": 7906,
+   "bytes": 357684516,
+   "walk_errors": 0,
+   "newest_mtime_age_h": 130.3
+  },
+  {
+   "path": "C:/Users/ja205/AppData/Local/Temp/r375b2wt",
+   "head": "204e6c27",
+   "exists": true,
+   "n": 44,
+   "bytes": 1069157,
+   "walk_errors": 0,
+   "newest_mtime_age_h": 262.1
+  },
+  {
+   "path": "C:/Users/ja205/AppData/Local/Temp/r73wt",
+   "head": "bde10f3e",
+   "exists": true,
+   "n": 1,
+   "bytes": 53,
+   "walk_errors": 0,
+   "newest_mtime_age_h": 455.4
+  },
+  {
+   "path": "C:/Users/ja205/AppData/Local/Temp/regress-base-qic8om9r/wt",
+   "head": "bb9b7bf4",
+   "locked": true,
+   "exists": false
+  },
+  {
+   "path": "C:/Users/ja205/AppData/Local/Temp/regress-base-qp_8eg64/wt",
+   "head": "44692d4d",
+   "locked": true,
+   "exists": false
+  },
+  {
+   "path": "C:/Users/ja205/AppData/Local/Temp/wt_mem",
+   "head": "b094b1f1",
+   "exists": true,
+   "n": 7813,
+   "bytes": 318671709,
+   "walk_errors": 0,
+   "newest_mtime_age_h": 95.9
+  },
+  {
+   "path": "C:/Users/ja205/AppData/Local/Temp/wt_rl",
+   "head": "95c5b83e",
+   "exists": true,
+   "n": 7767,
+   "bytes": 341820885,
+   "walk_errors": 0,
+   "newest_mtime_age_h": 95.7
+  }
+ ],
+ "temp_copies": [
+  {
+   "path": "C:\\Users\\ja205\\AppData\\Local\\Temp\\orch-gate-48bca9c2e6",
+   "n": 8175,
+   "bytes": 348937636,
+   "walk_errors": 0,
+   "is_git_worktree": true,
+   "newest_mtime_age_h": 131.0
+  },
+  {
+   "path": "C:\\Users\\ja205\\AppData\\Local\\Temp\\orch-gate-635bb3afba",
+   "n": 11260,
+   "bytes": 408870037,
+   "walk_errors": 0,
+   "is_git_worktree": true,
+   "newest_mtime_age_h": 0.0
+  },
+  {
+   "path": "C:\\Users\\ja205\\AppData\\Local\\Temp\\orch-gate-84b6fc95ab",
+   "n": 1,
+   "bytes": 68,
+   "walk_errors": 0,
+   "is_git_worktree": true,
+   "newest_mtime_age_h": 376.0
+  },
+  {
+   "path": "C:\\Users\\ja205\\AppData\\Local\\Temp\\orch-gate-r375-r824-3a24371e",
+   "n": 7848,
+   "bytes": 345949221,
+   "walk_errors": 0,
+   "is_git_worktree": true,
+   "newest_mtime_age_h": 124.1
+  },
+  {
+   "path": "C:\\Users\\ja205\\AppData\\Local\\Temp\\orch-gate-r375-r824-final-90f495af",
+   "n": 7914,
+   "bytes": 361582584,
+   "walk_errors": 0,
+   "is_git_worktree": true,
+   "newest_mtime_age_h": 127.2
+  },
+  {
+   "path": "C:\\Users\\ja205\\AppData\\Local\\Temp\\orch-gate-r375-r824-handover-8e1120d0",
+   "n": 7856,
+   "bytes": 358213527,
+   "walk_errors": 0,
+   "is_git_worktree": true,
+   "newest_mtime_age_h": 126.3
+  },
+  {
+   "path": "C:\\Users\\ja205\\AppData\\Local\\Temp\\orch-gate-r375-r824-stage-events-44125ac8",
+   "n": 7918,
+   "bytes": 363363964,
+   "walk_errors": 0,
+   "is_git_worktree": true,
+   "newest_mtime_age_h": 128.0
+  },
+  {
+   "path": "C:\\Users\\ja205\\AppData\\Local\\Temp\\orch-gate-r375-r824-t9-final-a8061ed7",
+   "n": 7890,
+   "bytes": 358127262,
+   "walk_errors": 0,
+   "is_git_worktree": true,
+   "newest_mtime_age_h": 129.5
+  },
+  {
+   "path": "C:\\Users\\ja205\\AppData\\Local\\Temp\\orch-gate-r375-r824-t9-validation",
+   "n": 7906,
+   "bytes": 357684516,
+   "walk_errors": 0,
+   "is_git_worktree": true,
+   "newest_mtime_age_h": 130.3
+  },
+  {
+   "path": "C:\\Users\\ja205\\AppData\\Local\\Temp\\regress-base-3k6fsn1b",
+   "n": 5,
+   "bytes": 3288,
+   "walk_errors": 0,
+   "is_git_worktree": false,
+   "newest_mtime_age_h": 111.2
+  },
+  {
+   "path": "C:\\Users\\ja205\\AppData\\Local\\Temp\\regress-base-4vanfls9",
+   "n": 5,
+   "bytes": 3268,
+   "walk_errors": 0,
+   "is_git_worktree": false,
+   "newest_mtime_age_h": 95.8
+  },
+  {
+   "path": "C:\\Users\\ja205\\AppData\\Local\\Temp\\regress-base-_6fh6gwr",
+   "n": 1,
+   "bytes": 51,
+   "walk_errors": 0,
+   "is_git_worktree": false,
+   "newest_mtime_age_h": 267.5
+  },
+  {
+   "path": "C:\\Users\\ja205\\AppData\\Local\\Temp\\regress-base-rj9_0g5y",
+   "n": 3,
+   "bytes": 384,
+   "walk_errors": 0,
+   "is_git_worktree": false,
+   "newest_mtime_age_h": 28.9
+  },
+  {
+   "path": "C:\\Users\\ja205\\AppData\\Local\\Temp\\regress-base-t0p6k3w5",
+   "n": 3,
+   "bytes": 380,
+   "walk_errors": 0,
+   "is_git_worktree": false,
+   "newest_mtime_age_h": 111.4
+  },
+  {
+   "path": "C:\\Users\\ja205\\AppData\\Local\\Temp\\regress-base-xv7dfmvx",
+   "n": 3,
+   "bytes": 380,
+   "walk_errors": 0,
+   "is_git_worktree": false,
+   "newest_mtime_age_h": 112.3
+  },
+  {
+   "path": "C:\\Users\\ja205\\AppData\\Local\\Temp\\pytest-of-ja205",
+   "n": 290157,
+   "bytes": 1510645013,
+   "walk_errors": 0,
+   "is_git_worktree": false,
+   "newest_mtime_age_h": -0.0
+  },
+  {
+   "path": "C:\\Users\\ja205\\AppData\\Local\\Temp\\orca-repair-sandbox-test",
+   "n": 5593,
+   "bytes": 139001867,
+   "walk_errors": 0,
+   "is_git_worktree": false,
+   "newest_mtime_age_h": 0.3
+  }
+ ],
+ "session_jsonl": [
+  {
+   "n": 1,
+   "bytes": 1537502,
+   "p50": 1537502,
+   "p90": 1537502,
+   "p95": 1537502,
+   "p99": 1537502,
+   "max": 1537502,
+   "size_buckets_n": {
+    "le4k": 0,
+    "le64k": 0,
+    "le1m": 0,
+    "le16m": 1,
+    "gt16m": 0
+   },
+   "size_buckets_bytes": {
+    "le4k": 0,
+    "le64k": 0,
+    "le1m": 0,
+    "le16m": 1537502,
+    "gt16m": 0
+   },
+   "mtime_within_1d": 0,
+   "atime_within_1d": 0,
+   "mtime_within_7d": 0,
+   "atime_within_7d": 1,
+   "mtime_within_30d": 1,
+   "atime_within_30d": 1,
+   "dir": "C:\\Users\\ja205\\.claude-personal-ex1\\projects\\C--pjt-orchestration-v1",
+   "all_files": 2,
+   "all_bytes": 1546607,
+   "jsonl_top_level": 1,
+   "jsonl_nested(subagent 등)": 0,
+   "walk_errors": 0
+  },
+  {
+   "n": 1,
+   "bytes": 123031,
+   "p50": 123031,
+   "p90": 123031,
+   "p95": 123031,
+   "p99": 123031,
+   "max": 123031,
+   "size_buckets_n": {
+    "le4k": 0,
+    "le64k": 0,
+    "le1m": 1,
+    "le16m": 0,
+    "gt16m": 0
+   },
+   "size_buckets_bytes": {
+    "le4k": 0,
+    "le64k": 0,
+    "le1m": 123031,
+    "le16m": 0,
+    "gt16m": 0
+   },
+   "mtime_within_1d": 0,
+   "atime_within_1d": 0,
+   "mtime_within_7d": 0,
+   "atime_within_7d": 1,
+   "mtime_within_30d": 1,
+   "atime_within_30d": 1,
+   "dir": "C:\\Users\\ja205\\.claude-personal-ex\\projects\\C--pjt-orchestration-v1",
+   "all_files": 1,
+   "all_bytes": 123031,
+   "jsonl_top_level": 1,
+   "jsonl_nested(subagent 등)": 0,
+   "walk_errors": 0
+  },
+  {
+   "n": 49,
+   "bytes": 241484833,
+   "p50": 1569622,
+   "p90": 3116827,
+   "p95": 18386703,
+   "p99": 124550137,
+   "max": 124550137,
+   "size_buckets_n": {
+    "le4k": 0,
+    "le64k": 0,
+    "le1m": 10,
+    "le16m": 36,
+    "gt16m": 3
+   },
+   "size_buckets_bytes": {
+    "le4k": 0,
+    "le64k": 0,
+    "le1m": 6187216,
+    "le16m": 70332290,
+    "gt16m": 164965327
+   },
+   "mtime_within_1d": 14,
+   "atime_within_1d": 19,
+   "mtime_within_7d": 42,
+   "atime_within_7d": 49,
+   "mtime_within_30d": 49,
+   "atime_within_30d": 49,
+   "dir": "C:\\Users\\ja205\\.claude-personal\\projects\\C--pjt-orchestration-v1",
+   "all_files": 153,
+   "all_bytes": 244431524,
+   "jsonl_top_level": 6,
+   "jsonl_nested(subagent 등)": 43,
+   "walk_errors": 0
+  },
+  {
+   "n": 127,
+   "bytes": 1054892787,
+   "p50": 1275171,
+   "p90": 2719562,
+   "p95": 15310009,
+   "p99": 202845729,
+   "max": 312385582,
+   "size_buckets_n": {
+    "le4k": 0,
+    "le64k": 0,
+    "le1m": 35,
+    "le16m": 86,
+    "gt16m": 6
+   },
+   "size_buckets_bytes": {
+    "le4k": 0,
+    "le64k": 0,
+    "le1m": 22572440,
+    "le16m": 162202890,
+    "gt16m": 870117457
+   },
+   "mtime_within_1d": 11,
+   "atime_within_1d": 71,
+   "mtime_within_7d": 58,
+   "atime_within_7d": 127,
+   "mtime_within_30d": 121,
+   "atime_within_30d": 127,
+   "dir": "C:\\Users\\ja205\\.claude\\projects\\C--pjt-orchestration-v1",
+   "all_files": 417,
+   "all_bytes": 1079566514,
+   "jsonl_top_level": 15,
+   "jsonl_nested(subagent 등)": 112,
+   "walk_errors": 0
+  }
+ ],
+ "db_files": {
+  "n": 53,
+  "bytes": 960716800,
+  "by_git": {
+   "ignored": 53
+  },
+  "top30": [
+   [
+    ".claude/state/sessions.db",
+    "ignored",
+    118583296,
+    0.5
+   ],
+   [
+    ".claude/state/sessions.db.bak.20261216",
+    "ignored",
+    93712384,
+    156.0
+   ],
+   [
+    ".claude/state/sessions.db.bak.20261215",
+    "ignored",
+    88883200,
+    180.0
+   ],
+   [
+    ".claude/state/sessions.db.bak.20261213",
+    "ignored",
+    84754432,
+    228.0
+   ],
+   [
+    ".claude/state/sessions.db.bak.20261214",
+    "ignored",
+    84754432,
+    204.0
+   ],
+   [
+    ".claude/state/sessions.db.bak.20261212",
+    "ignored",
+    84566016,
+    252.0
+   ],
+   [
+    ".claude/state/sessions.db.bak.20261211",
+    "ignored",
+    81186816,
+    276.0
+   ],
+   [
+    ".claude/state/sessions.db.bak.20261210",
+    "ignored",
+    80961536,
+    279.8
+   ],
+   [
+    ".claude/state/orca.db",
+    "ignored",
+    38420480,
+    0.0
+   ],
+   [
+    ".claude/state/orca.db.bak.20261216",
+    "ignored",
+    28594176,
+    156.0
+   ],
+   [
+    ".claude/state/orca.db.bak.20261215",
+    "ignored",
+    26992640,
+    180.0
+   ],
+   [
+    ".claude/state/orca.db.bak.20261213",
+    "ignored",
+    25767936,
+    228.0
+   ],
+   [
+    ".claude/state/orca.db.bak.20261214",
+    "ignored",
+    25767936,
+    204.0
+   ],
+   [
+    ".claude/state/orca.db.bak.20261212",
+    "ignored",
+    25714688,
+    252.0
+   ],
+   [
+    ".claude/state/orca.db.bak.20261211",
+    "ignored",
+    25001984,
+    276.0
+   ],
+   [
+    ".claude/state/orca.db.bak.20261210",
+    "ignored",
+    24981504,
+    279.8
+   ],
+   [
+    ".claude/state/improvement/improvement.db",
+    "ignored",
+    2482176,
+    0.0
+   ],
+   [
+    ".claude/state/improvement/improvement.db.bak.20261216",
+    "ignored",
+    2420736,
+    156.0
+   ],
+   [
+    ".claude/state/improvement/improvement.db.bak.20261215",
+    "ignored",
+    2408448,
+    180.0
+   ],
+   [
+    ".claude/state/improvement/improvement.db.bak.20261212",
+    "ignored",
+    2400256,
+    252.0
+   ],
+   [
+    ".claude/state/improvement/improvement.db.bak.20261213",
+    "ignored",
+    2400256,
+    228.0
+   ],
+   [
+    ".claude/state/improvement/improvement.db.bak.20261214",
+    "ignored",
+    2400256,
+    204.0
+   ],
+   [
+    ".claude/state/improvement/improvement.db.bak.20261210",
+    "ignored",
+    2392064,
+    279.8
+   ],
+   [
+    ".claude/state/improvement/improvement.db.bak.20261211",
+    "ignored",
+    2392064,
+    276.0
+   ],
+   [
+    ".claude/state/chromadb/chroma.sqlite3",
+    "ignored",
+    2318336,
+    1325.0
+   ],
+   [
+    ".claude/state/improvement/improvement.db.bak.20261210-shm",
+    "ignored",
+    32768,
+    121.4
+   ],
+   [
+    ".claude/state/improvement/improvement.db.bak.20261211-shm",
+    "ignored",
+    32768,
+    121.4
+   ],
+   [
+    ".claude/state/improvement/improvement.db.bak.20261212-shm",
+    "ignored",
+    32768,
+    121.4
+   ],
+   [
+    ".claude/state/improvement/improvement.db.bak.20261213-shm",
+    "ignored",
+    32768,
+    121.4
+   ],
+   [
+    ".claude/state/improvement/improvement.db.bak.20261214-shm",
+    "ignored",
+    32768,
+    121.4
+   ]
+  ]
+ },
+ "change_rate_git": {
+  "7d": {
+   "commits": 628,
+   "paths_touched_any": 781,
+   "tracked_now_touched": 780,
+   "tracked_now_total": 7833,
+   "touches_total": 2057,
+   "touched_ge5": 49,
+   "touched_ge20": 6,
+   "top15": [
+    [
+     ".ai-collab/reviews/R375.md",
+     230
+    ],
+    [
+     ".ai-collab/state.json",
+     179
+    ],
+    [
+     ".ai-collab/reports/R375.md",
+     161
+    ],
+    [
+     "guide.txt",
+     113
+    ],
+    [
+     ".claude/scripts/lib/independent_verifier.py",
+     36
+    ],
+    [
+     ".claude/scripts/request-ledger.py",
+     24
+    ],
+    [
+     ".claude/scripts/lib/agent_registry.py",
+     16
+    ],
+    [
+     ".ai-collab/post-R375-roadmap.md",
+     15
+    ],
+    [
+     ".claude/scripts/lib/contract_tests.py",
+     12
+    ],
+    [
+     ".claude/tasks/codex-r375-progress.md",
+     12
+    ],
+    [
+     ".claude/scripts/gate-isolated.py",
+     11
+    ],
+    [
+     ".claude/scripts/merge-to-target.py",
+     11
+    ],
+    [
+     "setup/BUILD.md",
+     11
+    ],
+    [
+     ".claude/scripts/tests/test_contract_tests_nodeid_20261216.py",
+     10
+    ],
+    [
+     ".claude/scripts/tests/test_setup_module_rc_20261218.py",
+     10
+    ]
+   ]
+  },
+  "30d": {
+   "commits": 1661,
+   "paths_touched_any": 1349,
+   "tracked_now_touched": 1348,
+   "tracked_now_total": 7833,
+   "touches_total": 5233,
+   "touched_ge5": 146,
+   "touched_ge20": 31,
+   "top15": [
+    [
+     ".ai-collab/reviews/R375.md",
+     544
+    ],
+    [
+     ".ai-collab/state.json",
+     413
+    ],
+    [
+     ".ai-collab/reports/R375.md",
+     391
+    ],
+    [
+     "guide.txt",
+     386
+    ],
+    [
+     ".claude/scripts/ai-collab-report.py",
+     92
+    ],
+    [
+     ".claude/scripts/lib/independent_verifier.py",
+     71
+    ],
+    [
+     ".claude/scripts/tests/test_phase17_ops_fixes.py",
+     59
+    ],
+    [
+     ".claude/scripts/request-ledger.py",
+     57
+    ],
+    [
+     ".claude/scripts/merge-to-target.py",
+     50
+    ],
+    [
+     "CLAUDE.md",
+     36
+    ],
+    [
+     ".claude/scripts/statusline_context.py",
+     34
+    ],
+    [
+     ".claude/scripts/tests/test_r325_ai_collab.py",
+     33
+    ],
+    [
+     ".claude/scripts/gate-isolated.py",
+     31
+    ],
+    [
+     ".ai-collab/post-R375-roadmap.md",
+     31
+    ],
+    [
+     ".claude/scripts/lib/improvement_db.py",
+     29
+    ]
+   ]
+  },
+  "90d": {
+   "commits": 2348,
+   "paths_touched_any": 7015,
+   "tracked_now_touched": 6580,
+   "tracked_now_total": 7833,
+   "touches_total": 13712,
+   "touched_ge5": 251,
+   "touched_ge20": 45,
+   "top15": [
+    [
+     "guide.txt",
+     868
+    ],
+    [
+     ".ai-collab/reviews/R375.md",
+     544
+    ],
+    [
+     ".ai-collab/state.json",
+     465
+    ],
+    [
+     ".ai-collab/reports/R375.md",
+     391
+    ],
+    [
+     ".claude/scripts/statusline_context.py",
+     169
+    ],
+    [
+     "CLAUDE.md",
+     129
+    ],
+    [
+     ".claude/scripts/lib/independent_verifier.py",
+     115
+    ],
+    [
+     ".claude/scripts/ai-collab-report.py",
+     115
+    ],
+    [
+     ".claude/scripts/request-ledger.py",
+     91
+    ],
+    [
+     "docs/FINAL_AUDIT_PLAN_2026-11-03.md",
+     91
+    ],
+    [
+     ".claude/scripts/tests/test_phase20_v10_safety.py",
+     80
+    ],
+    [
+     ".claude/scripts/merge-to-target.py",
+     72
+    ],
+    [
+     ".claude/scripts/tests/test_phase17_ops_fixes.py",
+     61
+    ],
+    [
+     ".claude/settings.json",
+     50
+    ],
+    [
+     "docs/deploy-history/history.md",
+     49
+    ]
+   ]
+  }
+ },
+ "uncommitted_tracked_changes": 32
+}
