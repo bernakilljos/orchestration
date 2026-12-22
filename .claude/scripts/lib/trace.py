@@ -388,6 +388,10 @@ def permission_record(payload: dict, cls: dict, now: Optional[float] = None) -> 
         "tool": tool,
         "tool_use_id": str(payload.get("tool_use_id") or "")[:64] or None,
         "permission_mode": str(payload.get("permission_mode") or "")[:24] or None,
+        # 12-23 R375 05d5f0da «하위 에이전트 실제 PreToolUse permission_mode 관측 미확인»: 기록 203건에 메인/하위 구분이 없었다 →
+        #   공식 훅 입력 agent_id(하위 에이전트 안에서만 있음 · 메인은 없음 · claude-code BaseHookInput)·agent_type 을 함께 남긴다
+        "agent_id": str(payload.get("agent_id") or "")[:64] or None,
+        "agent_type": str(payload.get("agent_type") or "")[:64] or None,
         "session": sid or None,
         "prompt_id": str(payload.get("prompt_id") or "")[:64] or None,
         "reason_category": str(cls.get("reason_category") or "unknown")[:40],

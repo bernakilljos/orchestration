@@ -25,7 +25,7 @@ if exist "%TARGET%\.claude" (
 echo [2/4] Installing .claude folder + plugin manifest + local plugins...
 if not exist "%TARGET%\.claude" mkdir "%TARGET%\.claude"
 rem 강화: /R:3 /W:5 재시도 + log
-robocopy "%SCRIPT_DIR%.claude" "%TARGET%\.claude" /E /IS /IT /IM /R:3 /W:5 /NFL /NDL /NJH /NJS /NP /XD state context-cache worktrees logs backups /XF *.db *.db-wal *.db-shm *-wal *-shm /LOG:"%TEMP%\install-claude.log" >nul 2>&1
+robocopy "%SCRIPT_DIR%.claude" "%TARGET%\.claude" /E /IS /IT /IM /R:3 /W:5 /NFL /NDL /NJH /NJS /NP /XD state context-cache worktrees logs backups tasks learning __pycache__ .pytest_cache .mypy_cache .ruff_cache /XF *.db *.db-wal *.db-shm *-wal *-shm *.pyc *.bak *.orig *.log settings.local.json deploy-config.env orca-enabled orca-stopped orca-heartbeat scheduled_tasks.lock /LOG:"%TEMP%\install-claude.log" >nul 2>&1
 if errorlevel 8 (
   echo [FAIL] .claude copy failed ^(robocopy rc ^>= 8^) - 01-core, see %TEMP%\install-claude.log
   exit /b 1

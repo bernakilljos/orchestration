@@ -772,7 +772,7 @@ def _nodev_delegated(ledger, agent) -> bool:
     return bool(_NODEV_SUBAGENT_RX.match(str(agent or "").strip()))
 
 
-def _runnable_left(ledger, sid: str, turn_start: float, root: str) -> list:
+def _runnable_left(ledger, sid: str, turn_start: float, root: str, bg_any: bool = False) -> list:
     """실행 가능한 후보 (읽기 전용 · 원장 공개 함수 재사용 · 상태 파일 쓰기 없음). 정당 멈춤 상태면 [] .
     = 이 세션이 연 메인 개발 배정 + 열린 후보 중 다른 세션 점유·실행 중·판정 대기·보류가 아닌 것
       (이번 턴에 한 보류는 승인·비용·사용자/외부 결정·판정 대기 사유가 아니면 후보로 계속 센다)."""
@@ -787,7 +787,8 @@ def _runnable_left(ledger, sid: str, turn_start: float, root: str) -> list:
         return []
     running = ledger.dispatch_running()
     out = [cid for cid, e in running.items() if e.get("sid") == sid and e.get("lane", "dev") == "dev"
-           and not _nodev_delegated(ledger, e.get("agent"))]
+           and not _nodev_delegated(ledger, e.get("agent"))
+           and not (e.get("waiting") and bg_any)]   # 12-22: 원장 own_open 과 같은 기준 — 자기 백그라운드 결과 대기 배정은 그 작업이 도는 동안 후보 X
     try:
         with open(os.path.join(root, ".ai-collab", "state.json"), encoding="utf-8") as f:
             st = json.load(f)
@@ -834,7 +835,11 @@ def _no_dev_turn_block(payload: dict, root: str = ROOT, ledger=None) -> str:
             spec = importlib.util.spec_from_file_location("_ledger_nodev", os.path.join(root, ".claude", "scripts", "request-ledger.py"))
             ledger = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(ledger)
-        left = _runnable_left(ledger, sid, _ts_epoch(act.get("start_ts") or ""), root)
+        _bt = payload.get("background_tasks")
+        bg_any = isinstance(_bt, list) and any(
+            isinstance(x, dict) and str(x.get("status", "running")).lower() in ("running", "pending")
+            and str(x.get("type") or "").lower() != "monitor" for x in _bt)
+        left = _runnable_left(ledger, sid, _ts_epoch(act.get("start_ts") or ""), root, bg_any=bg_any)
         if not left:
             return ""
         import hashlib

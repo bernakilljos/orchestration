@@ -16,6 +16,7 @@ from pathlib import Path
 
 _LIB = Path(__file__).resolve().parent
 _CONFIG = _LIB.parents[1] / "config" / "adaptive-shadow.json"
+_PUSH_MENTION = re.compile(r"\bgit\s+push\b[^\n·,;)\]]*")   # 자연어 속 push 언급 한 덩어리 (가운뎃점·쉼표·괄호에서 끊음)
 
 
 def _load_config(path=None):
@@ -29,7 +30,11 @@ def _detect_risk(message):
         spec = importlib.util.spec_from_file_location("_approval_gate_shadow", _LIB.parent / "approval-gate.py")
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
-        return mod.detect_risk(message), None
+        # 12-23 R375 3a432280 실측: 그림자 기록 729건 중 551건(75.6%)이 «irreversible» — 전부 정기 점검 프롬프트 속
+        #   «단독 git push origin main» 언급(명령 판정기를 자연어에 그대로 적용). 그 언급 자체가 자동 허용 일반 push(is_plain_push)면
+        #   위험 근거에서 뺀다 · 강제·삭제·다른 원격 등 일반 push 가 아닌 언급은 그대로 위험 (판정기는 그대로 재사용)
+        text = _PUSH_MENTION.sub(lambda m: " " if mod.is_plain_push(m.group(0).strip()) else m.group(0), message or "")
+        return mod.detect_risk(text), None
     except Exception as e:  # noqa: BLE001
         return None, "UNKNOWN: 위험 판정 로드 실패 %s" % type(e).__name__
 

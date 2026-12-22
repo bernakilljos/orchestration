@@ -320,3 +320,25 @@ def test_main_owned_dispatch_still_counted(tmp_path, agent):
     cfg = {"runnable": [], "running": {"R375@c5b529f1": {"sid": SID, "lane": "dev", "agent": agent}}}
     rc, err = _stop(tmp_path, _setup(tmp_path, rows, cfg))
     assert rc != 0 and "R375@c5b529f1" in err, (rc, err)
+
+
+# 12-22 22:55 실측 반례: 메인이 맡은 배정을 자기 백그라운드 측정 결과 대기(dispatch-beat --result waiting)로 표시했는데
+#   «개발 없는 종료 차단» 이 그 배정을 후보 첫 줄로 계속 올림 — 원장 independent_next 의 own_open 은
+#   «waiting + 실행 중 백그라운드» 를 빼는데 이 차단은 그 조건을 보지 않았다 (같은 기준 불일치)
+def test_waiting_main_dispatch_with_running_bg_not_counted(tmp_path):
+    rows = [_cron("2026-12-22T10:20:00.000Z", "u-w"), _text("2026-12-22T10:20:01.000Z", "측정 결과 대기")]
+    cfg = {"runnable": [], "running": {"R375@5b3bc151": {"sid": SID, "lane": "dev", "agent": "main", "waiting": True}}}
+    pl = _setup(tmp_path, rows, cfg)
+    pl["background_tasks"] = [{"status": "running", "type": "bash", "command": "python measure.py"}]
+    rc, err = _stop(tmp_path, pl)
+    assert rc == 0, err
+
+
+def test_waiting_main_dispatch_without_bg_still_counted(tmp_path):
+    """대조군: 대기 표시만 있고 실제 백그라운드 작업이 없으면 기다릴 것이 없다 → 계속 후보."""
+    rows = [_cron("2026-12-22T10:20:00.000Z", "u-x"), _text("2026-12-22T10:20:01.000Z", "측정 결과 대기")]
+    cfg = {"runnable": [], "running": {"R375@5b3bc151": {"sid": SID, "lane": "dev", "agent": "main", "waiting": True}}}
+    pl = _setup(tmp_path, rows, cfg)
+    pl["background_tasks"] = [{"status": "running", "type": "monitor", "command": "tail -f x"}]
+    rc, err = _stop(tmp_path, pl)
+    assert rc != 0 and "R375@5b3bc151" in err, (rc, err)

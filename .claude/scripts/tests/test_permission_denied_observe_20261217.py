@@ -431,3 +431,17 @@ def test_reverse_misclassifying_classifier_is_detected(td, proj, monkeypatch):
     td._observe_work(json.dumps(_denied()).encode(), {})
     with pytest.raises(AssertionError):
         check_observe_result(subprocess.CompletedProcess([], 0, b"", b""), _rows(proj))
+
+
+def test_05d5_subagent_identity_recorded_main_thread_none(proj):
+    """12-23 R375 05d5f0da: 권한 기록 203건에 메인/하위 에이전트 구분이 없어 «하위 에이전트 실제 permission_mode» 를 관측할 수 없었다 →
+    공식 훅 입력 agent_id·agent_type(하위 에이전트 안에서만 agent_id) 을 남긴다 · 메인 스레드는 둘 다 None."""
+    _run(proj, _denied(agent_id="a1b2c3", agent_type="general-purpose", permission_mode="bypassPermissions",
+                       tool_use_id="toolu_SUB"))
+    _run(proj, _denied(tool_use_id="toolu_MAIN"))
+    rows = {r["tool_use_id"]: r for r in _rows(proj)}
+    sub = rows.get("toolu_SUB") or {}
+    assert sub.get("agent_id") == "a1b2c3" and sub.get("agent_type") == "general-purpose"
+    assert sub.get("permission_mode") == "bypassPermissions"
+    main = rows.get("toolu_MAIN") or {}
+    assert main and main.get("agent_id") is None and main.get("agent_type") is None

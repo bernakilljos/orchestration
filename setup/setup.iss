@@ -103,7 +103,7 @@ Source: "..\guide.txt";   DestDir: "{app}";           Components: core_common; F
 
 ; --- Claude 오케스트레이션 ---
 ; 2026-12-18 R375 7fae0f83: 개발 PC 의 실행 상태(state)·세션 캐시·로그·작업 트리·DB 를 패키지에 넣지 않는다 (대상은 설치 뒤 자기 것을 만든다)
-Source: "..\.claude\*";        DestDir: "{app}\.claude";        Components: claude_orch; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "\state\*,\context-cache\*,\worktrees\*,\logs\*,\scripts\logs\*,\backups\*,*.db,*.db-wal,*.db-shm,*-wal,*-shm"
+Source: "..\.claude\*";        DestDir: "{app}\.claude";        Components: claude_orch; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "\state\*,\context-cache\*,\worktrees\*,\logs\*,\scripts\logs\*,\backups\*,*.db,*.db-wal,*.db-shm,*-wal,*-shm,\tasks\*,\learning\*,__pycache__\*,.pytest_cache\*,.mypy_cache\*,.ruff_cache\*,*.pyc,*.bak,*.orig,*.log,\settings.local.json,\deploy-config.env,\orca-enabled,\orca-stopped,\orca-heartbeat,\scheduled_tasks.lock"
 Source: "..\CLAUDE.md";        DestDir: "{app}";                Components: claude_orch; Flags: ignoreversion
 Source: "..\.claude-plugin\*"; DestDir: "{app}\.claude-plugin"; Components: claude_orch; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
 Source: "..\plugins\*";        DestDir: "{app}\plugins";        Components: claude_orch; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist

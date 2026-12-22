@@ -28,7 +28,11 @@ def _payload(path: Path) -> bytes:
 
 
 def _dispatch_post(path: Path) -> str:
-    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(ROOT), PYTHONIOENCODING="utf-8")
+    # R802 잔여 (2026-12-22): 실제 디스패처가 운영 orca.db 3표(file_audit·ping_pong_tracker·verify_after_edit_patterns)에
+    #   pytest 경로 행을 매 실행 2행씩 남기던 것 → 상태 DB 만 시험 임시 폴더로 (phase20 _dispatch 와 같은 ORCHESTRATION_ROOT 격리)
+    state = path.parent / "_orch_state"
+    state.mkdir(exist_ok=True)
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(ROOT), PYTHONIOENCODING="utf-8", ORCHESTRATION_ROOT=str(state))
     p = subprocess.run([sys.executable, "-X", "utf8", str(ROOT / ".claude" / "hooks" / "tool-dispatch.py"), "post"],
                        input=_payload(path), capture_output=True, env=env, timeout=120)
     return p.stdout.decode("utf-8", "replace")

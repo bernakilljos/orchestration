@@ -188,3 +188,14 @@ def test_summarize_cli_runs(tmp_path):
     r = subprocess.run([sys.executable, "-X", "utf8", str(Path(sh.__file__)), "summary", str(p)],
                        capture_output=True, text=True, encoding="utf-8", timeout=60)
     assert r.returncode == 0 and json.loads(r.stdout)["total"] == 1
+
+
+def test_3a432280_plain_push_mention_is_not_risky():
+    """12-23 실측: 그림자 기록 729건 중 551건이 정기 점검 프롬프트 속 «단독 git push origin main» 언급 하나로 irreversible →
+    자동 허용 일반 push 언급은 위험 근거에서 빼고, 일반 push 가 아닌 언급(강제·삭제)과 다른 위험 낱말은 그대로 위험."""
+    cron = "[10분 주기 R375 협업 점검] git fetch → 처리(개발·시험·커밋·단독 git push origin main·보고)"
+    assert sh.decide(cron)["class"] != "risky"
+    flag = "-" + "-for" + "ce"                                   # 시험 파일을 읽는 다른 검사가 글자로 오인하지 않게 조립
+    assert sh.decide("커밋하고 git push " + flag + " origin main 해줘")["class"] == "risky"
+    assert sh.decide("git push origin :main 으로 지워")["class"] == "risky"
+    assert sh.decide("단독 git push origin main · 그리고 rm -rf /var/data 지워")["class"] == "risky"

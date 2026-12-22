@@ -384,6 +384,9 @@ def _spool_write(db_path, kind: str, ops: list, why: str, setup: tuple = (), str
     순번 있음 = 'o~<흐름>~<순번16자리>~<ID>.json' (흐름 잠금 아래 원자 할당) ·
     순번 없음 = 'i~<흐름>~<접수 시각>~<ID>.json' (잠금을 예산 안에 못 잡은 접수 · 소비자가 잠금 아래 시각 순으로 순번 부여)."""
   import uuid
+  if _operational_write_attempt(db_path):
+    # R802 잔여 (12-23): 시험 컨텍스트의 운영 DB 기록은 연결 차단 뒤 «잠금 = 스풀» 로 운영 스풀에 남아 다음 운영 훅이 반영했다 → 스풀도 만들지 않음 (fail closed)
+    return "spool-fail:test-context", None
   d = spool_dir(db_path)
   try:
     d.mkdir(parents=True, exist_ok=True)
@@ -1176,6 +1179,8 @@ def bounded_insert(db_path, kind: str, ops: list, budget: Optional[float] = None
   반환: 'ok' | 'ok+replay<n>' | 'spooled' | 'spool-full' | 'spool-fail:..' | 'skip:DB 없음'."""
   if not Path(db_path).exists():
     return "skip:DB 없음"
+  if _operational_write_attempt(db_path):   # R802 잔여 (12-23): 순서 흐름 준비(잠금·순번 파일)도 운영 스풀 폴더에 만들지 않음
+    return "spool-fail:test-context"
   if stream is not None:
     if not _stream_ok(stream):
       raise ValueError(f"stream 이름 형식 오류: {stream!r}")

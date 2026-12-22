@@ -1680,6 +1680,19 @@ def _pytest_batch(cwd: Path, args: List[str], timeout: float):
 _RX_OUTCOME = re.compile(r"(\d+) (passed|failed|skipped|error|errors|xfailed|xpassed|deselected)\b")
 
 
+def _file_batch_args(tests: List[str], by_file: Dict[str, List[str]], files: List[str]) -> List[str]:
+    """파일 묶음 → pytest 인자 (분할 실행 정본 · _pytest_chunked 에서 분리 · 12-22 R375 묶음 재판정이 함께 씀).
+    선정이 파일·폴더 전체면 파일 경로 · 특정 nodeid 만 선택된 파일은 그 nodeid 만 (파일 전체 실행으로 다른 시험이 섞이지 않게)."""
+    sel = [t.split("::")[0].replace("\\", "/").rstrip("/") for t in tests if "::" not in t]
+
+    def _whole(f: str) -> bool:
+        return any(f == s or f.startswith(s + "/") or s in ("", ".") for s in sel)
+    args: List[str] = []
+    for f in files:
+        args += [f] if _whole(f) else [f + "::" + x.split("::", 1)[1] for x in by_file[f]]
+    return args
+
+
 def _pytest_chunked(cwd: Path, tests: List[str], timeout: int, res: Dict[str, Any], need_gb: float,
                     deadline: Optional[float] = None):
     """사용자 지시 2026-12-02 «메모리가 없어도 할 수 있게» — 여유가 예상 최대 사용량보다 작으면 전체 회귀를 한 프로세스로
@@ -1780,11 +1793,6 @@ def _pytest_chunked(cwd: Path, tests: List[str], timeout: int, res: Dict[str, An
         by_file.setdefault(where[x], []).append(x)
     order = list(by_file)
     ids_hash = {f: hashlib.sha1("\n".join(sorted(v)).encode("utf-8")).hexdigest()[:12] for f, v in by_file.items()}
-    sel = [t.split("::")[0].replace("\\", "/").rstrip("/") for t in tests if "::" not in t]
-
-    def _whole(f: str) -> bool:
-        return any(f == s or f.startswith(s + "/") or s in ("", ".") for s in sel)
-
     def _known(f: str):
         v = peaks.get(f)
         return v["gb"] * 1.2 + 0.2 if (v and v.get("ids") == ids_hash[f]) else None
@@ -1830,9 +1838,7 @@ def _pytest_chunked(cwd: Path, tests: List[str], timeout: int, res: Dict[str, An
             info["stopped"] = "timeout" if timed else "memory"
             info["stop_reason"] = why
             break
-        args = []
-        for f in b:
-            args += [f] if _whole(f) else [f + "::" + x.split("::", 1)[1] for x in by_file[f]]
+        args = _file_batch_args(tests, by_file, b)
         t0 = _t.monotonic()
         try:
             f_, summ, rc, rows, peak, nsamp = _pytest_batch(cwd, args, _left())
@@ -3517,8 +3523,9 @@ def _gate_workers(cwd: Path, tests: List[str]) -> int:
         want -= other - cov
         cpu_why += f" · {ow}" + (f" ({cov_why})" if cov else "") + f" → {want}"
         if want < 1:                                      # 65deb937-12: 남은 예산 0 = 직렬 실행도 초과 → 대기 (실행 X)
-            _LAST_GATE_WORKERS["wait_for_others"] = True
-            return _gw(0, f"다른 세션 예약이 예산을 다 씀 — 대기 ({cpu_why})")
+            n = _gw(0, f"다른 세션 예약이 예산을 다 씀 — 대기 ({cpu_why})")
+            _LAST_GATE_WORKERS["wait_for_others"] = True      # 12-22: _gw 가 표를 비우므로 그 뒤에 세운다 (종전: 앞에 세워 지워짐 → 대기 없이 직렬 실행)
+            return n
         if want < 2:
             return _gw(0, f"다른 세션 예약으로 일꾼 부족 → 직렬 1 ({cpu_why})")
     elif ow:
@@ -3616,7 +3623,8 @@ _GATE_MEM_MIGRATED = ("GATE_PHYS_FREE_GB", "GATE_MEM_FREE_GB", "GATE_MEM_MIN_GB"
 GATE_OPERATOR_ENV = (*(_names.env_name(s) for s in _GATE_MEM_MIGRATED), *(_names.legacy_env_name(s) for s in _GATE_MEM_MIGRATED),
                      "REGRESSION_GATE_NO_REUSE", "REGRESSION_GATE_FULL",
                      "REGRESSION_GATE_NO_PREFLIGHT", "REGRESSION_GATE_NO_CHUNK", "ORCH_GATE_RESV_IN_TEST", "ORCH_GATE_RESV_WAIT_SEC",
-                     "ORCH_GATE_PUBLISH_WAIT_SEC", "ORCH_GATE_SHARE_WAIT_SEC")
+                     "ORCH_GATE_PUBLISH_WAIT_SEC", "ORCH_GATE_SHARE_WAIT_SEC",
+                     *(f(s) for s in ("GATE_RECHUNK", "GATE_RECHUNK_BATCHES") for f in (_names.env_name, _names.legacy_env_name)))
 
 
 def _strip_gate_scope(env: Dict[str, str]) -> Dict[str, str]:
@@ -3755,6 +3763,136 @@ def _timing_candidates(cwd: Path, tests: List[str]) -> List[str]:
     return learned + marked
 
 
+GATE_RECHUNK_RC = -9          # _pytest_run(rechunk=True) 전용 내부 값 — «일시 사유로 직렬 판정 · 실행 안 함 · 예약 해제» (밖으로 안 나감)
+# 일시 사유 = 실행 중 바뀔 수 있는 자원 판정 (_gate_workers 의 why 정본 문구) · 명시 설정·도구 없음·파일 적음·측정 불가는 다시 재도 같음 → 대상 아님
+_GATE_TRANSIENT_SERIAL = ("[CPU 고부하·스레드 부족]", "다른 세션 예약", "메모리 빠듯")
+
+
+def _gate_serial_transient(why: Any) -> bool:
+    w = str(why or "")
+    return any(k in w for k in _GATE_TRANSIENT_SERIAL)
+
+
+def _gate_rechunk_batches() -> int:
+    """12-22 R375 묶음 재판정 — ORCH_GATE_RECHUNK=1 일 때만 (기본 꺼짐 = 종전 1회 판정). 묶음 수 ORCH_GATE_RECHUNK_BATCHES (기본 8)."""
+    if str(_names.env_get("GATE_RECHUNK", "0")).strip() != "1":
+        return 0
+    try:
+        n = int(_names.env_get("GATE_RECHUNK_BATCHES", "8"))
+    except (TypeError, ValueError):
+        n = 8
+    return n if 2 <= n <= 1000 else 8
+
+
+_RECHUNK_ORDER = ("failed", "passed", "skipped", "deselected", "xfailed", "xpassed", "error")
+
+
+def _rechunk_summary(parts: List[str], workers_seq: List[int]) -> str:
+    """묶음별 pytest 요약 → 한 줄 (pytest 형식 «N failed, M passed … in Ts» · 이력 집계(_gate_history_append)가 첫 줄만 읽어도 합계가 맞게) +
+    묶음 수·일꾼 수열. 시험 결과 줄이 없는 묶음(실행 오류) 문구는 뒤에 그대로 붙인다 (시간 « in Ns» 없는 문구만 · 이중 합산 방지)."""
+    tot: Dict[str, int] = {}
+    sec = 0.0
+    odd = []
+    for p in parts:
+        hit = False
+        for num, k in _RX_OUTCOME.findall(p or ""):
+            k = "error" if k == "errors" else k
+            tot[k] = tot.get(k, 0) + int(num)
+            hit = True
+        ts = re.findall(r" in ([\d.]+)s", p or "")
+        if ts:
+            sec += float(ts[0])
+        if not hit:
+            odd.append(re.sub(r" in [\d.]+s", "", str(p or ""))[:160])
+    words = [f"{tot[k]} {k + ('s' if k == 'error' and tot[k] != 1 else '')}" for k in _RECHUNK_ORDER if tot.get(k)]
+    line = (", ".join(words) + f" in {sec:.2f}s") if words else "no tests ran"
+    line += f" · 묶음 재판정 {len(parts)}회 실행 (일꾼 {workers_seq})"
+    return line + (" · 비정상: " + " | ".join(odd) if odd else "")
+
+
+def _pytest_run_adaptive(cwd: Path, tests: List[str], timeout: Optional[int], nopyc: bool = False, mark: str = "",
+                         extra_env: Optional[Dict[str, str]] = None, deadline: Optional[float] = None):
+    """12-22 R375 gate115 (시작 부하 58% → 직렬 확정 · 21:54 부하 33% 에도 끝까지 pytest 1개):
+    병렬 단계 본 실행을 «한 번 판정» 에서 «파일 묶음마다 재판정» 으로 — 켜짐(ORCH_GATE_RECHUNK=1)·일시 사유 직렬일 때만.
+    ① 남은 전체로 판정 → 병렬(또는 일시 사유 아닌 직렬)이면 남은 전체를 한 번에 실행 (종전과 같은 한 프로세스)
+    ② 일시 사유 직렬이면 예약을 돌려주고 다음 파일 묶음 하나만 실행 (그 묶음도 자기 판정 · 묶음 = 수집 nodeid 를 파일 단위로)
+    ③ 다시 ① — 각 실행은 종전 _pytest_run 그대로 (예약·결과 플러그인 P/E 기록·nodeid 대조·실행 이력) → 실행별 집합을 목록으로 돌려줌
+    반환 (실패, 요약, rc, 실행별 P/E 집합 목록, 실행별 계획 수 목록, 재판정 기록 | None). 꺼짐·수집 실패 = 종전 1회 실행."""
+    import math as _m
+    import time as _t
+    n_b = _gate_rechunk_batches()
+
+    def _one(args, rc_flag):
+        r = _pytest_run(cwd, args, timeout if deadline is None else None, nopyc, mark=mark, extra_env=extra_env,
+                        deadline=deadline, rechunk=rc_flag)
+        return r, _LAST_GATE_WORKERS.get("last_nodes"), _LAST_GATE_WORKERS.get("last_planned"), _LAST_GATE_WORKERS.get("workers")
+    if not n_b:
+        r = _pytest_run(cwd, tests, timeout, nopyc, mark=mark, extra_env=extra_env, deadline=deadline)
+        return (*r, [_LAST_GATE_WORKERS.get("last_nodes")], [_LAST_GATE_WORKERS.get("last_planned")], None)
+    deadline = deadline if deadline is not None else _t.monotonic() + max(1, int(timeout or 0))
+    r, nodes, planned, w = _one(tests, True)
+    if r[2] != GATE_RECHUNK_RC:
+        return (*r, [nodes], [planned], None)
+    info: Dict[str, Any] = {"first_why": r[1][:240], "batches": n_b, "steps": []}
+    try:
+        ids, where, crc, csum = _pytest_collect(cwd, tests, max(1.0, deadline - _t.monotonic()))
+    except subprocess.TimeoutExpired:
+        ids, where, crc, csum = [], {}, -1, "수집 시간 초과"
+    if crc != 0 or not ids:              # 분모를 못 정함 = 종전 1회 실행 (같은 판정 · 오류 보고는 pytest 가 그대로)
+        info["fallback"] = f"수집 rc={crc} ({csum[:120]}) → 종전 1회 실행"
+        r, nodes, planned, w = _one(tests, False)
+        return (*r, [nodes], [planned], info)
+    by_file: Dict[str, List[str]] = {}
+    for x in ids:
+        by_file.setdefault(where[x], []).append(x)
+    rest = list(by_file)
+    size = max(1, _m.ceil(len(rest) / n_b))
+    info.update(files=len(rest), batch_files=size, collected=len(ids))
+    fails: set = set()
+    parts: List[str] = []
+    rcs: List[int] = []
+    runs_nodes: List[Any] = []
+    runs_planned: List[Any] = []
+    seq: List[int] = []
+    probe = False                        # 첫 판정은 위에서 했음 → 첫 묶음 바로 실행
+
+    def _keep(r, nodes, planned, w, files, whole):
+        info["steps"].append({"files": files, "workers": int(w or 0), "rc": r[2], "whole_rest": whole})
+        fails.update(r[0]); parts.append(r[1]); rcs.append(r[2]); seq.append(int(w or 0))
+        if r[2] == 5 and isinstance(nodes, dict) and nodes.get("planned") == [] and not nodes.get("executed"):
+            # 묶음 전체가 선택 필터(-m)로 빠짐 — 한 번에 돌렸으면 같은 시험이 deselect 됐을 몫 · 종료 코드 5 를 집합에 넣으면
+            #   session_exitstatus 5 로 coverage_complete 가 거짓이 되므로 P/E 목록에서만 뺀다 (요약·rc 합산에는 남김)
+            info["empty_runs"] = info.get("empty_runs", 0) + 1
+        else:
+            runs_nodes.append(nodes)
+            runs_planned.append(planned)
+    while rest:
+        if probe:
+            r, nodes, planned, w = _one(_file_batch_args(tests, by_file, rest), True)
+            if r[2] != GATE_RECHUNK_RC:  # 남은 전체를 한 번에 실행함 (병렬 · 또는 일시 사유 아닌 직렬)
+                _keep(r, nodes, planned, w, len(rest), True)
+                rest = []
+                break
+        probe = True
+        b, rest = rest[:size], rest[size:]
+        r, nodes, planned, w = _one(_file_batch_args(tests, by_file, b), False)
+        _keep(r, nodes, planned, w, len(b), False)
+        if r[2] == 3:                    # 실행 안 함(예약 실패·시간 예산 소진) — 남은 묶음 미실행 (P/E 누락으로 드러남 · 통과 아님)
+            break
+    if rest:
+        info["not_run_files"] = len(rest)
+        runs_nodes.append(None)          # 미실행 몫 = P/E 미측정 (node_sets_summary complete False)
+        runs_planned.append(None)
+    info["workers_seq"] = seq
+    kept = [x for x in rcs if x != 5]
+    rc = 5 if not kept else (max(kept) if any(x not in (0, 1) for x in kept) else (1 if 1 in kept else 0))
+    if rest and rc in (0, 1, 5):
+        rc = 3
+    summary = _rechunk_summary(parts, seq) + (f" · 미실행 파일 {len(rest)}" if rest else "")
+    print(f"[regression-gate] 묶음 재판정 끝 — 실행 {len(parts)}회 · 일꾼 {seq}", file=sys.stderr)
+    return fails, summary, rc, runs_nodes, runs_planned, info
+
+
 def _pytest_failures(cwd: Path, tests: List[str], timeout: int, nopyc: bool = False,
                      deadline: Optional[float] = None):
     """시간 민감 시험이 선정 범위에 있으면 2단계: ① 병렬 기능 시험(-m 'not timing') ② 직렬 격리(-m timing · 병렬 일꾼 종료 뒤 단독).
@@ -3762,16 +3900,17 @@ def _pytest_failures(cwd: Path, tests: List[str], timeout: int, nopyc: bool = Fa
     import time as _t
     timing = _timing_candidates(cwd, tests)
     if not timing:
-        r0 = _pytest_run(cwd, tests, timeout, nopyc, deadline=deadline)
-        _LAST_GATE_WORKERS["phase_planned"] = [_LAST_GATE_WORKERS.get("last_planned")]   # R824 7ae0c284: 실행 1회분 P
-        _LAST_GATE_WORKERS["phase_nodes"] = [_LAST_GATE_WORKERS.get("last_nodes")]       # b263f19b: 실행 1회분 P/E 집합
-        return r0
+        f0, s0, rc0, n0, p0, rk = _pytest_run_adaptive(cwd, tests, timeout, nopyc, deadline=deadline)
+        _LAST_GATE_WORKERS["phase_planned"] = p0   # R824 7ae0c284: 실행별 P (묶음 재판정이 없으면 1회분)
+        _LAST_GATE_WORKERS["phase_nodes"] = n0     # b263f19b: 실행별 P/E 집합
+        if rk:
+            _LAST_GATE_WORKERS["rechunk"] = rk
+        return f0, s0, rc0
     deadline = deadline if deadline is not None else _t.monotonic() + timeout
     learned = [t for t in timing if "::" in t]
     extra = {"ORCH_GATE_TIMING_TESTS": json.dumps(learned, ensure_ascii=False)}
-    f1, s1, rc1 = _pytest_run(cwd, tests, timeout, nopyc, mark=f"not {TIMING_MARK}", extra_env=extra, deadline=deadline)
-    runs_planned = [_LAST_GATE_WORKERS.get("last_planned")]
-    runs_nodes = [_LAST_GATE_WORKERS.get("last_nodes")]
+    f1, s1, rc1, runs_nodes, runs_planned, rk = _pytest_run_adaptive(cwd, tests, timeout, nopyc, mark=f"not {TIMING_MARK}",
+                                                                      extra_env=extra, deadline=deadline)
     if deadline - _t.monotonic() <= 0:
         # 예산 소진 — 시간 민감 단계는 실행하지 않고 실행 오류(3)로 보고 (통과·생략으로 숨기지 않음)
         f2, s2, rc2 = set(), "[regression-gate] 실행 안 함 — 총 시간 예산 소진 (시간 민감 직렬 단계 미실행)", 3
@@ -3791,6 +3930,8 @@ def _pytest_failures(cwd: Path, tests: List[str], timeout: int, nopyc: bool = Fa
     _LAST_GATE_WORKERS["phase_nodes"] = runs_nodes
     _LAST_GATE_WORKERS["timing_isolated"] = {"candidates": len(timing), "summary": s2, "rc": rc2, "isolation": iso,
                                              "learn": dict(TIMING_LEARN_LAST)}
+    if rk:
+        _LAST_GATE_WORKERS["rechunk"] = rk          # 시간 민감 단계 판정(_gw)이 표를 비운 뒤에 기록
     # 종료 코드 합치기: 5(수집 0) 는 그 단계에 해당 시험이 없다는 뜻 — 두 단계 모두 5 면 5
     rcs = [rc for rc in (rc1, rc2) if rc != 5]
     rc = 5 if not rcs else (max(rcs) if any(r not in (0, 1) for r in rcs) else (1 if 1 in rcs else 0))
@@ -4228,7 +4369,8 @@ def _isolation_verdict(cwd: Path, a: Dict[str, Any], b: Dict[str, Any]) -> Dict[
 
 
 def _pytest_run(cwd: Path, tests: List[str], timeout: Optional[int], nopyc: bool = False, mark: str = "",
-                extra_env: Optional[Dict[str, str]] = None, serial: bool = False, deadline: Optional[float] = None):
+                extra_env: Optional[Dict[str, str]] = None, serial: bool = False, deadline: Optional[float] = None,
+                rechunk: bool = False):
     """(실패 nodeid 집합, 요약 줄, 종료 코드) — 시험 파일만 넘긴다. 0 통과 · 1 실패 · 5 수집 0 · 그 외 실행 오류.
     nopyc=True (R314): 바이트코드 캐시를 쓰지도 읽지도 않음 — 같은 초·같은 크기로 고친 시험을 옛 .pyc 로 판정하지 않게
     (반례 재실행·해결 시험처럼 '지금 실행한 결과' 만 증거로 인정하는 호출 · real_repair_chain._nopyc_env 와 같은 방식)."""
@@ -4249,6 +4391,12 @@ def _pytest_run(cwd: Path, tests: List[str], timeout: Optional[int], nopyc: bool
         workers = 0                       # 시간 민감 단계: 실행은 단독 직렬 (예약도 처음부터 1 · _gate_admit_core serial)
     if workers is None:                               # 65deb937-12: 미예약 실행 금지 → 실행 오류로 보고 (통과로 보지 않음)
         return set(), f"[regression-gate] 실행 안 함 — {_LAST_GATE_WORKERS.get('why')}", 3
+    if rechunk and not serial and not workers and _gate_serial_transient(_LAST_GATE_WORKERS.get("why")):
+        # 12-22 R375 gate115: 시작 때 일시 사유(CPU 고부하·다른 예약·메모리 빠듯)로 직렬이 정해지면 끝까지 직렬이던 것 →
+        #   실행하지 않고 예약을 돌려준 뒤 호출자(_pytest_run_adaptive)가 파일 묶음마다 다시 판정한다
+        _gate_release()
+        print(f"[regression-gate] 직렬 판정(일시 사유) — 파일 묶음마다 다시 판정 · {_LAST_GATE_WORKERS.get('why')}", file=sys.stderr)
+        return set(), str(_LAST_GATE_WORKERS.get("why") or ""), GATE_RECHUNK_RC
     if serial:
         print("[regression-gate] 시간 민감 시험 직렬 격리 실행 (병렬 단계 종료 뒤 단독)", file=sys.stderr)
     elif workers:

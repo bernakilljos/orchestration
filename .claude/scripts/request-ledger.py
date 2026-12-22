@@ -2121,6 +2121,27 @@ def _head_once() -> str:
     return head
 
 
+_PATH_COMMIT: dict = {}
+
+
+def _path_commit_once(head: str, rel: str):
+    """HEAD 기준 rel 을 마지막으로 바꾼 커밋 (같은 저장소·HEAD 면 프로세스 안에서 1번) · 실패 = None (기억하지 않음)."""
+    import subprocess
+    k = (str(ROOT), head, rel)
+    if k in _PATH_COMMIT:
+        return _PATH_COMMIT[k]
+    try:
+        r = subprocess.run(["git", "-C", str(ROOT), "rev-list", "-1", head, "--", rel],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    v = r.stdout.strip() if r.returncode == 0 else ""
+    if not re.fullmatch(r"[0-9a-f]{40}", v):
+        return None
+    _PATH_COMMIT[k] = v
+    return v
+
+
 def _git_line_time(rid: str):
     """dev_residual 용: (kind, 줄번호) → 그 줄을 마지막으로 넣은 커밋 시각(epoch) · 커밋 안 됨·실패 = None (보수 · 미답변 유지).
     파일마다 git blame 1회(전체)만 실행해 줄→시각 표를 재사용 (key 마다 blame 하면 hold-next 1건이 수십 초 · 12-22 실측)."""
@@ -2139,7 +2160,10 @@ def _git_line_time(rid: str):
             import hashlib
             head = _head_once()                                # 8c1425cd: Stop 1회에 같은 rev-parse 6번 → ref 상태가 같으면 1번
             if head:
-                ck = head + ":" + hashlib.sha1((ROOT / rel).read_bytes()).hexdigest()
+                # 12-23 R375 1521b7a7 실측: 열쇠에 HEAD 를 넣어 리뷰·보고와 무관한 문서 커밋마다 표를 버림 → Stop 8초 초과 6건이
+                #   모두 blame 대기(stop-gate-slow.log 12-22T13:53~16:55Z · 그동안 두 파일 무변경). blame 은 그 파일을 바꾼 커밋 이력에만
+                #   의존 → «그 파일의 마지막 커밋» 으로 (조회 실패 = 종전 HEAD 열쇠 · 보수)
+                ck = (_path_commit_once(head, rel) or head) + ":" + hashlib.sha1((ROOT / rel).read_bytes()).hexdigest()
                 cf = _blame_cache_file(rid, kind)
                 d = json.loads(cf.read_text(encoding="utf-8")) if cf.is_file() else {}
                 if isinstance(d, dict) and d.get("key") == ck and isinstance(d.get("tab"), dict):
@@ -3464,7 +3488,71 @@ def _staged_tree() -> str:
     return t[:12] if r.returncode == 0 and re.fullmatch(r"[0-9a-f]{40,64}", t) else ""
 
 
-def _gate_resume_notice(sid: str, seen: dict, gate_bg: bool, now: "int | None" = None) -> str:
+# 12-22 R375 수용 반례(게이트 자원 장애 후 재질문): Claude Code 가 유휴 중 메모리 압박으로 백그라운드 셸을 회수하면
+#   task-notification 이 status=killed · summary «…was stopped because the system is running low on memory» 로 온다 (실측 대화 기록).
+#   = 시험 실패도 사용자 중단도 아닌 «실행 도중 자원 회수» (생성 실패 NOT_STARTED 와 다름 · failure_circuit 경로를 타지 않음).
+_RX_TASK_NOTE = re.compile(r"<task-id>([A-Za-z0-9]+)</task-id>.*?<status>([a-z_]+)</status>(?:.*?<summary>(.*?)</summary>)?", re.S)
+_RX_MEM_REAP = re.compile(os.environ.get("ORCH_GATE_MEM_REAP_RX", r"running low on memory|low on memory|메모리 부족"), re.I)
+
+
+def _gate_end_reason(transcript_path: str, since: float, tail_bytes: int = 4_000_000) -> str:
+    """이 세션 대화 기록에서 since 뒤에 끝난 «회귀 게이트 백그라운드 명령» 의 종료 사유 —
+    memory_reap(하네스 메모리 회수) · stopped(사용자·Claude 중단) · exited(스스로 끝남) · ""(기록 없음·읽기 실패 = 종전 안내)."""
+    if not transcript_path:
+        return ""
+    try:
+        p = Path(transcript_path)
+        size = p.stat().st_size
+        with open(p, "rb") as fh:
+            if size > tail_bytes:
+                fh.seek(size - tail_bytes)
+            raw = fh.read().decode("utf-8", errors="replace")
+    except OSError:
+        return ""
+    calls, gate_ids, last = {}, set(), ""
+    for ln in raw.splitlines():
+        if "<task-id>" in ln and "<status>" in ln:
+            try:
+                e = json.loads(ln)
+                ts = e.get("timestamp", "") if isinstance(e, dict) else ""
+                t = datetime.fromisoformat(ts.replace("Z", "+00:00")).timestamp() if ts else None
+            except Exception:  # noqa: BLE001 — 시각을 못 읽은 알림은 대기 귀속 불가 → 무시
+                t = None
+            if t is None or t < since:
+                continue
+            body = ln.replace("\\n", "\n").replace('\\"', '"')
+            for m in _RX_TASK_NOTE.finditer(body):
+                if m.group(1) in gate_ids:
+                    st, summ = m.group(2), m.group(3) or ""
+                    last = ("memory_reap" if st == "killed" and _RX_MEM_REAP.search(summ)
+                            else "stopped" if st in ("killed", "stopped") else "exited")
+            continue
+        if "tool_use" not in ln and "tool_result" not in ln:
+            continue
+        try:
+            blocks = (json.loads(ln).get("message") or {}).get("content")
+        except (ValueError, AttributeError):
+            continue
+        for b in blocks if isinstance(blocks, list) else ():
+            if not isinstance(b, dict):
+                continue
+            if b.get("type") == "tool_use" and _GATE_CMD_RX.search(str((b.get("input") or {}).get("command") or "")):
+                calls[b.get("id")] = True
+            elif b.get("type") == "tool_result" and b.get("tool_use_id") in calls:
+                m = _RX_BG_START.search(str(b.get("content")))
+                if m:
+                    gate_ids.add(m.group(1))
+    return last
+
+
+def _gate_mem_resume_max() -> int:
+    try:
+        return max(0, int(os.environ.get("ORCH_GATE_MEM_RESUME_MAX", "1")))
+    except ValueError:
+        return 1
+
+
+def _gate_resume_notice(sid: str, seen: dict, gate_bg: bool, now: "int | None" = None, transcript_path: str = "") -> str:
     """R375 bde0fe4e E5 «게이트 완료 1회 재개»: 이 세션이 게이트를 기다리던 중(gate_bg)이면 대기 시작 시각을 남기고,
     게이트가 끝나면(gate_bg 아님) 그 뒤의 게시 이벤트를 event_id 로 세션별 ACK 해 1번만 재개 안내 (같은 ID 재게시·다음 Stop = 안내 X).
     게시 없이 끝남(강제 종료 등) = 1번만 «게시 없음» 안내. seen 을 고치고 바뀌면 True 표식(_gate_ack_dirty)."""
@@ -3488,9 +3576,35 @@ def _gate_resume_notice(sid: str, seen: dict, gate_bg: bool, now: "int | None" =
                if str(e.get("tree") or "")[:12] == wt and str(e["event_id"]) not in acked]
     else:
         new = [e for e in _gate_published_events(int(since)) if str(e["event_id"]) not in acked]
+    why = "" if new else _gate_end_reason(transcript_path, float(since) - 60)
+    if why == "memory_reap" and _memory_state() != "normal":
+        # 메모리 판정 불가 = 재개 근거 없음 → 재개 횟수를 쓰지 않고 대기 상태 유지 (같은 대기에 1번만 알림 · 회복 뒤 다음 평가에서 재개 안내)
+        if seen.get("gate_mem_unknown_noted") == since:
+            return ""
+        seen["gate_mem_unknown_noted"] = since
+        seen["_gate_ack_dirty"] = True
+        return ("[게이트 중단 · 메모리 부족 회수 · 게시 없음] 결과 없음 = 미검증 (PASS 아님) · 메모리 판정 불가 — "
+                "재측정이 normal 이 될 때까지 재개 X (재개 대상 기록 유지 · 읽기·저비용 독립 작업만)")
     seen.pop("gate_wait_since", None)
     seen.pop("gate_wait_tree", None)
+    seen.pop("gate_mem_unknown_noted", None)
     seen["_gate_ack_dirty"] = True
+    if not new and why == "memory_reap":
+        key = wt or "?"
+        done = seen.setdefault("gate_mem_resume", {})
+        cnt, cap = int(done.get(key) or 0), _gate_mem_resume_max()
+        if cnt >= cap:
+            return (f"[게이트 재중단 · 메모리 부족 회수 · 게시 없음] 트리 {key} 자동 재개 상한 {cap}회 도달 — 다시 재개 안내 X · "
+                    "결과 없음 = 미검증 (PASS 아님) · 이 게이트는 보류하고 다른 독립 저비용 작업 계속 · "
+                    "재개는 일꾼 수·메모리 조건이 바뀐 뒤 (사용자에게 재실행 여부 묻지 않음 · 사실만 보고)")
+        done[key] = cnt + 1
+        return (f"[게이트 중단 · 메모리 부족 회수 · 게시 없음] 시험 실패·사용자 중단 아님 (Claude Code 가 메모리 압박으로 회수) · "
+                f"결과 없음 = 미검증 (PASS 아님 · 부분 산출물 사용 X) · 메모리 재측정 normal → 트리 {key} 같은 게이트 명령 "
+                f"1회 재개 대상 ({cnt + 1}/{cap} · 같은 트리 진행 중이면 gate-isolated 가 잠금·결과 공유로 중복 실행 X) · "
+                "사용자에게 재실행 여부 묻지 않음 (승인 범위 안 같은 시험)")
+    if not new and why == "stopped":
+        return ("[게이트 종료 · 중단됨 · 게시 없음] 사용자·Claude 가 중단한 게이트 — 자동 재시도 대상 아님 · "
+                "결과 없음 = 미검증 (1회 안내 · 재실행은 지시가 있을 때)")
     if not new:
         return ("[게이트 종료 · 게시 없음] 이 세션이 기다리던 회귀 게이트가 결과 게시 없이 끝남 (강제 종료·오류 가능) — "
                 "게이트 로그 확인 후 재실행 여부 판단 (1회 안내)")
@@ -3594,7 +3708,7 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
     mark = _hl.sha256(json.dumps([sorted(st.get("review_items_done") or {}), st.get("review_items_criteria"), _done_n, _mine_st],
                                  sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
     f, seen = _auto_file(sid), _auto_read(sid)
-    gate_note = _gate_resume_notice(sid, seen, gate_bg)
+    gate_note = _gate_resume_notice(sid, seen, gate_bg, transcript_path=str(payload.get("transcript_path") or ""))
     if seen.pop("_gate_ack_dirty", None):
         try:
             _guard_operational(f)

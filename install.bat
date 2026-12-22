@@ -162,7 +162,7 @@ rem -----------------------------------------
 echo [2/5] Installing .claude folder...
 if not exist "%TARGET%\.claude" mkdir "%TARGET%\.claude"
 
-robocopy "%SCRIPT_DIR%.claude" "%TARGET%\.claude" /E /NFL /NDL /NJH /NJS /NP /XD state context-cache worktrees logs backups /XF *.db *.db-wal *.db-shm *-wal *-shm >nul 2>&1
+robocopy "%SCRIPT_DIR%.claude" "%TARGET%\.claude" /E /NFL /NDL /NJH /NJS /NP /XD state context-cache worktrees logs backups tasks learning __pycache__ .pytest_cache .mypy_cache .ruff_cache /XF *.db *.db-wal *.db-shm *-wal *-shm *.pyc *.bak *.orig *.log settings.local.json deploy-config.env orca-enabled orca-stopped orca-heartbeat scheduled_tasks.lock >nul 2>&1
 if errorlevel 8 (
   echo [FAIL] .claude copy failed ^(robocopy rc ^>= 8^) - install
   exit /b 1

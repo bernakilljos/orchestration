@@ -154,10 +154,13 @@ def test_session_db_upgrade_is_atomic_under_concurrent_first_open(tmp_path):
     c.close()
 
 
-def test_rule_lookup_indexes_only_this_projects_memory(two):
+def test_rule_lookup_indexes_only_this_projects_memory(two, monkeypatch):
     """11c50bb8: 다른 프로젝트 기억은 색인하지 않음 — 이 프로젝트는 두 계정 폴더 모두 읽음."""
     import re
     base, acct = two
+    # 12-23: lookup-rule 의 프로젝트 = CLAUDE_PROJECT_DIR 없으면 작업 폴더 → .claude/scripts 에서 손으로 돌리면 기억 폴더 이름이 달라 0건
+    #   (게이트는 값을 넣어 통과 · 셸은 없음) → 이 시험이 보는 «이 프로젝트 기억만» 계약과 무관한 환경 차이라 프로젝트를 명시
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(SCRIPTS.parents[1]))
     mine = re.sub(r"[^a-zA-Z0-9]", "-", str(SCRIPTS.parents[1]))
     for d, proj, name in ((base, mine, "mine-base"), (acct, mine, "mine-acct"), (base, "C--other-proj", "secret-other"), (acct, mine + "-2", "secret-near")):
         m = d / "projects" / proj / "memory"

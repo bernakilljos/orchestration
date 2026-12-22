@@ -937,6 +937,11 @@ def test_worker_runs_codex_in_isolated_worktree(tmp_path):
     (repo / ".claude" / "config").mkdir(parents=True)
     pol = json.loads((ROOT / ".claude" / "config" / "sandbox-policy.json").read_text(encoding="utf-8"))
     pol.update(max_commit_percent=100, min_commit_free_gb=0)   # 시험 결과가 실행 PC 메모리에 좌우되지 않게 (임시 저장소 정책만)
+    # 12-22 R375 59a5814d 실측: 위 두 값만으로는 memory_admission 의 작업당 예상(agent_est_gb)·물리 여유 하한(min_phys_free_gb)·
+    #   RAM 표(agent_counts_by_memory 90%↑ = 0) 가 남아 실제 메모리 92% 에서 sandbox 생성이 보류돼 실패 → 같은 판정 입력 전부 중립값
+    pol.update(agent_est_gb=0, min_phys_free_gb=0, mem_constrained_percent=100,
+               agent_counts_by_memory={**pol.get("agent_counts_by_memory", {}),
+                                       "subagent": [{"range": [1, 1]}], "multiagent": [{"range": [1, 1]}]})
     (repo / ".claude" / "config" / "sandbox-policy.json").write_text(json.dumps(pol), encoding="utf-8")
     (repo / ".gitignore").write_text(".claude/state/\n", encoding="utf-8")
     subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True)

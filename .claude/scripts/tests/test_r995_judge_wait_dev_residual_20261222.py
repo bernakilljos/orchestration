@@ -284,6 +284,35 @@ def test_r1001_blame_table_reused_until_file_changes(rl, tmp_path, monkeypatch):
     assert rl._git_line_time("R375")("review", 1) == t1 and len(calls) == 2
 
 
+def test_1521_blame_table_survives_unrelated_commit(rl, tmp_path, monkeypatch):
+    """12-23 R375 1521b7a7 실측: 열쇠가 HEAD 라 리뷰와 무관한 문서 커밋마다 blame 을 다시 해 Stop 8초 초과 6건 →
+    무관 커밋 뒤에는 재사용(blame 0회 추가) · 리뷰 파일을 바꾼 커밋 뒤에는 다시 blame (새 줄 시각 반영 · 낡은 표 X)."""
+    import subprocess
+    (tmp_path / ".claude" / "state").mkdir(parents=True, exist_ok=True)
+    g = ["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@t"]
+    subprocess.run(g + ["init", "-q"], check=True)
+    subprocess.run(g + ["add", ".ai-collab/reviews/R375.md"], check=True)
+    subprocess.run(g + ["commit", "-q", "-m", "r"], check=True)
+    real, calls = subprocess.run, []
+
+    def spy(cmd, *a, **k):
+        if "blame" in cmd:
+            calls.append(cmd)
+        return real(cmd, *a, **k)
+    monkeypatch.setattr(subprocess, "run", spy)
+    t1 = rl._git_line_time("R375")("review", 1)
+    assert t1 and len(calls) == 1
+    (tmp_path / "other.md").write_text("문서\n", encoding="utf-8")                      # 무관한 문서 커밋 → HEAD 만 바뀜
+    real(g + ["add", "other.md"], check=True)
+    real(g + ["commit", "-q", "-m", "doc"], check=True)
+    assert rl._git_line_time("R375")("review", 1) == t1 and len(calls) == 1
+    p = tmp_path / ".ai-collab" / "reviews" / "R375.md"
+    p.write_text(p.read_text(encoding="utf-8") + "새 판정\n", encoding="utf-8")
+    real(g + ["commit", "-q", "-am", "review"], check=True)                            # 리뷰 파일 커밋 → 다시 blame
+    n = sum(1 for _ in p.read_text(encoding="utf-8").splitlines())
+    assert rl._git_line_time("R375")("review", n) and len(calls) == 2
+
+
 # 12-22 사용자 «개발을 왜 멈춰 · 동적이라구»: 판정 대기 key 를 선택기도 동적으로 건너뜀 (review_wait_keys · 요청 ID 무관)
 K_NEW = "e" * 16
 

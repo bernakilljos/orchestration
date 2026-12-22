@@ -160,7 +160,11 @@ def test_account_switch_blocks_same_tool_users_only():
     assert _batch(_p("a", "gh pr list"), _p("b", "gh issue list")) == ["a", "b"]
 
 
-def test_same_worktree_and_same_repo_index_serialized_other_repo_parallel():
+def test_same_worktree_and_same_repo_index_serialized_other_repo_parallel(tmp_path, monkeypatch):
+    # 12-23 실측: «../r1»·«../r2» 는 실행 위치 기준 → .claude/scripts 에서 돌리면 둘 다 kit 저장소 안 폴더(같은 저장소)라 실패 ·
+    #   저장소 최상위·임시 폴더에서는 통과 → 저장소 밖 빈 위치에서 돌려 «서로 다른 저장소» 전제를 고정
+    (tmp_path / "w").mkdir()
+    monkeypatch.chdir(tmp_path / "w")
     assert _batch(_p("a", "git worktree add ../wt1"), _p("b", "git worktree remove ../wt1")) == ["a"]
     assert _batch(_p("a", "git worktree add ../wt1"), _p("b", "git worktree add ../wt2")) == ["a", "b"]
     assert _batch(_p("a", "git commit -m x"), _p("b", "git add y")) == ["a"]

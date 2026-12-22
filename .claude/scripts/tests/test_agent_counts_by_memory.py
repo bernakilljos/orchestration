@@ -395,3 +395,33 @@ def test_7d59_worker_cap_claude_by_resource_state():
     u = w({"measured": False, "reason": "x"})
     assert u["workers"] == 1 and u["ram_measured"] is False and "측정 불가" in u["reason"]
     assert 1 <= w(dict(cm(30), cpu_percent=None))["workers"] <= conf
+
+
+def test_7d59_worker_cap_honors_common_admission_blocked():
+    """판정 3369 «공용 admission» (12-23 실측): commit 96%·물리 RAM 50% 에서 공용 memory_admission = blocked(새 작업 0) 인데
+    worker_cap 은 RAM 표만 봐 2 → 자동 개발 래퍼·codex/gemini 워커가 commit 바닥에서 새로 시작. blocked 면 0 · 사유에 admission."""
+    low_commit = dict(cm(50), percent=96.0, used_gb=24.7, limit_gb=25.69, free_gb=0.99, phys_free_gb=5.7, cpu_percent=10.0)
+    assert rs.memory_admission(low_commit)["level"] == "blocked"
+    r = rs.worker_cap("claude", low_commit)
+    assert r["workers"] == 0 and "admission" in r["reason"]
+    # 반례: 같은 물리 RAM·CPU 에서 commit 여유 있음 = 종전 값 그대로 (설정·RAM 표·CPU 중 작은 값)
+    ok = dict(cm(50), cpu_percent=10.0)
+    assert rs.memory_admission(ok)["level"] != "blocked"
+    assert rs.worker_cap("claude", ok)["workers"] >= 1
+    # 반례: commit 필드 없음(측정 불완전 · unknown) = 막지 않음 (종전 보수 동작 유지 · 필수 작업 계속)
+    part = {"measured": True, "phys_percent": 50.0, "phys_total_gb": 15.69, "cpu_percent": 10.0}
+    assert rs.worker_cap("claude", part)["workers"] >= 1
+
+
+def test_7d59_worker_cap_cli_logs_policy_fingerprint(monkeypatch, capsys):
+    """12-23 R375 7d59cb7b «정책 SHA 확인»: 실행기는 worker-cap 의 stderr 사유를 실행 기록(auto-dev.log)에 붙인다 →
+    그 줄에 이 값을 정한 정책 파일 2개(워커 설정·sandbox-policy)의 sha256 앞 12자리가 있어야 기록만으로 정책 판을 확인할 수 있다
+    (종전 = 사유만 · 정책 판 없음). 기대값은 이 시험이 파일을 직접 해시해 만든다 (모듈 함수 결과를 그대로 믿지 않음)."""
+    import hashlib
+    monkeypatch.setattr(rs, "worker_cap", lambda model: {"workers": 2, "reason": "stub-reason"})
+    assert rs.main(["repair_sandbox.py", "worker-cap", "claude"]) == 0
+    out, err = capsys.readouterr()
+    assert out.strip() == "2" and "stub-reason" in err
+    for p in (ROOT / ".claude" / "orca-workers-config.json", ROOT / ".claude" / "config" / "sandbox-policy.json"):
+        want = hashlib.sha256(p.read_bytes()).hexdigest()[:12] if p.is_file() else "없음"
+        assert f"{p.name}={want}" in err, (p.name, err)

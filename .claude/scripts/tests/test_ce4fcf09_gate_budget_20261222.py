@@ -209,3 +209,30 @@ def test_rerun_runs_in_the_gate_tree_not_the_main_working_tree(tmp_path, giv):
     assert (r / "tests" / "test_mod.py").read_text(encoding="utf-8") == PASS_BODY
     res = giv.regression_gate(wt)
     assert res["status"] == "regression" and res["rerun_failures"] and res["new_failures"], res
+
+
+# ── C. 대기 표시가 지워지던 결함 (12-22 c5b529f1 독립 검토 발견 · gate115 실측) ──
+#   _gate_workers 가 «다른 세션 예약이 예산을 다 씀 — 대기» 경로에서 _LAST_GATE_WORKERS["wait_for_others"]=True 를 세운 직후
+#   _gw() 가 표를 clear() → 대기 표시 소실 → _gate_admit_and_reserve 가 기다리지 않고 직렬로 실행 (gate115 로그 «대기» 문구 + 실제 실행)
+
+def test_budget_exhausted_by_other_gate_keeps_wait_flag(iv, tmp_path, monkeypatch, other):
+    _parallel(iv, monkeypatch, tmp_path)
+    _book(iv, other, 9, "gate")                                            # 예산 11 − 개발 몫 2 = 9 를 다른 게이트가 전부
+    assert iv._gate_workers(tmp_path, ["tests"]) == 0
+    assert "예산을 다 씀" in iv._LAST_GATE_WORKERS.get("why", "")
+    assert iv._LAST_GATE_WORKERS.get("wait_for_others") is True
+
+
+def test_budget_exhausted_by_other_gate_does_not_run(iv, tmp_path, monkeypatch, other):
+    """대기 시간 0 = 기다리다 포기 → 실행 안 함(None) · 종전 = 표시 소실로 직렬 실행 허가."""
+    _parallel(iv, monkeypatch, tmp_path)
+    _book(iv, other, 9, "gate")
+    assert iv._gate_admit_core(tmp_path, ["tests"]) is None
+
+
+def test_partial_budget_left_still_runs_serial(iv, tmp_path, monkeypatch, other):
+    """대조군: 남은 예산 1 = «일꾼 부족 → 직렬 1» 은 대기 아님 (표시 없음 · 실행)."""
+    _parallel(iv, monkeypatch, tmp_path)
+    _book(iv, other, 8, "gate")
+    assert iv._gate_workers(tmp_path, ["tests"]) == 0
+    assert not iv._LAST_GATE_WORKERS.get("wait_for_others")

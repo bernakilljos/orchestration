@@ -123,6 +123,21 @@ def _save_state(state: dict) -> None:
     STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+def _policy_fingerprint() -> str:
+    """worker-cap 이 읽는 정책 파일 2개(워커 설정 · sandbox-policy)의 sha256 앞 12자리 · 파일 없음·읽기 실패 = 그렇게 적는다 (추정 값 X)."""
+    import hashlib
+    out = []
+    for p in (Path(__file__).resolve().parents[2] / _names.physical_name("workers_config"),
+              ROOT / ".claude" / "config" / "sandbox-policy.json"):
+        try:
+            out.append(f"{p.name}={hashlib.sha256(p.read_bytes()).hexdigest()[:12]}")
+        except FileNotFoundError:
+            out.append(f"{p.name}=없음")
+        except OSError as e:
+            out.append(f"{p.name}=읽기 실패({type(e).__name__})")
+    return " ".join(out)
+
+
 def _policy() -> dict:
     p = ROOT / ".claude" / "config" / "sandbox-policy.json"
     try:
@@ -432,8 +447,17 @@ def worker_cap(model: str, cm: Optional[dict] = None, pol: Optional[dict] = None
     ram = agent_counts_by_memory("multiagent", cm, pol)
     lim = ram["max"] if ram.get("measured") else 1
     n = lim if conf is None else max(0, min(conf, lim))
+    # 12-23 R375 7d59cb7b 판정 «공용 admission»: RAM 표는 물리 RAM 만 봐 commit 바닥(96%·물리 50%)에서도 2 → 공용 admission 이
+    #   blocked(새 작업 0)면 0 · constrained·unknown 은 종전 값 유지 (측정 불완전이 필수 실행을 막지 않게 · 판정 실패 = 종전 값)
+    adm_note = ""
+    try:
+        adm = memory_admission(cm, pol)
+        if adm.get("level") == "blocked" and n > 0:
+            n, adm_note = 0, " · 공용 admission blocked → 0"
+    except Exception:  # noqa: BLE001
+        pass
     return {"model": model, "workers": n, "config": conf, "ram_max": ram.get("max"), "ram_measured": ram.get("measured"),
-            "reason": f"설정 {conf if conf is not None else '없음'} · {ram.get('reason')} → {n}"}
+            "reason": f"설정 {conf if conf is not None else '없음'} · {ram.get('reason')} → {n}{adm_note}"}
 
 
 def agent_counts_by_memory(kind: str = "multiagent", cm: Optional[dict] = None, pol: Optional[dict] = None) -> dict:
@@ -1939,7 +1963,8 @@ def main(argv):
     if cmd == "worker-cap" and len(argv) >= 3:   # 12-11: bat 워커 실행기가 숫자 하나만 읽는다 (codex-auto·gemini-auto)
         r = worker_cap(argv[2])
         print(r["workers"])
-        print(r["reason"], file=sys.stderr)
+        # 12-23 R375 7d59cb7b «정책 SHA 확인»: 실행기(auto-dev·codex-auto)는 이 줄을 실행 기록에 붙인다 → 이 값을 정한 정책 판을 기록에 남김
+        print(r["reason"] + " · 정책 " + _policy_fingerprint(), file=sys.stderr)
         return 0
     if cmd == "agent-counts":   # 12-11: 지금 띄워도 되는 서브에이전트·멀티에이전트 수 (사용자 RAM 표)
         cm = dict(commit_memory(), cpu_percent=cpu_load())   # R375 ce4fcf09: CPU 축 포함 (측정 실패 = None → UNKNOWN 보수적)

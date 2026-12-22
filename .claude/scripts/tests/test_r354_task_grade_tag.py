@@ -9,13 +9,28 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[3]
 DISPATCH = ROOT / ".claude" / "hooks" / "tool-dispatch.py"
 
 
+_PROJ = None
+
+
+@pytest.fixture(autouse=True)
+def _isolated_project(tmp_path):
+    # 12-23 R802 같은 유형: CLAUDE_PROJECT_DIR=ROOT 로 실제 디스패처를 돌리면 track_agent_dispatch 가 시험 입력을
+    #   운영 .claude/state/agent-pending.json 에 남겼다 (상태줄 «대기 에이전트» 오염) → plugins 표식만 둔 임시 프로젝트로 (project_guard 통과)
+    global _PROJ
+    (tmp_path / "plugins").mkdir()
+    _PROJ = tmp_path
+    yield
+
+
 def _run(tool_input, env_extra=None):
-    payload = {"hook_event_name": "PreToolUse", "tool_name": "Agent", "cwd": str(ROOT), "tool_input": tool_input}
-    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(ROOT))
+    payload = {"hook_event_name": "PreToolUse", "tool_name": "Agent", "cwd": str(_PROJ), "tool_input": tool_input}
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(_PROJ))
     env.pop("CLAUDE_CODE_SUBAGENT_MODEL", None)   # 12-15: 지정 없음 판정이 운영자 환경변수에 좌우되지 않게 (실제 모델 반영은 test_agent_grade_effective_model_20261215)
     env.update(env_extra or {})
     r = subprocess.run([sys.executable, "-X", "utf8", str(DISPATCH), "pre"], input=json.dumps(payload).encode("utf-8"),
