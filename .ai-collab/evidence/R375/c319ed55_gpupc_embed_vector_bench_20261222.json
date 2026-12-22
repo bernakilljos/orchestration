@@ -1,0 +1,218 @@
+{
+ "info": {
+  "torch": "2.11.0+cu126",
+  "cuda_available": true,
+  "cuda": "12.6",
+  "gpu": "NVIDIA GeForce GTX 1070 Ti",
+  "capability": [
+   6,
+   1
+  ],
+  "model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+  "runs": 5,
+  "start": {
+   "cpu_pct": 7.8,
+   "ram_pct": 58.1,
+   "gpu_util_pct": 6,
+   "gpu_mem_used_mib": 1167
+  },
+  "end": {
+   "cpu_pct": 58.6,
+   "ram_pct": 61.2,
+   "gpu_util_pct": 2,
+   "gpu_mem_used_mib": 1985
+  }
+ },
+ "cold_cpu": {
+  "total_s": {
+   "median_s": 26.4467,
+   "p95_s": 32.2334,
+   "n": 5,
+   "min_s": 24.6859,
+   "max_s": 32.2334
+  },
+  "import_s": {
+   "median_s": 6.6531,
+   "p95_s": 13.432,
+   "n": 5,
+   "min_s": 6.4614,
+   "max_s": 13.432
+  },
+  "load_to_device_s": {
+   "median_s": 1.8469,
+   "p95_s": 2.0365,
+   "n": 5,
+   "min_s": 1.757,
+   "max_s": 2.0365
+  },
+  "embed_search_s": {
+   "median_s": 16.7648,
+   "p95_s": 19.3259,
+   "n": 5,
+   "min_s": 16.4248,
+   "max_s": 19.3259
+  },
+  "cpu_time_s": {
+   "median_s": 105.0156,
+   "p95_s": 108.2969,
+   "n": 5,
+   "min_s": 102.0938,
+   "max_s": 108.2969
+  },
+  "docs": 975,
+  "vram_peak_mib": 0,
+  "top0": [
+   869,
+   844,
+   412,
+   435,
+   344,
+   484,
+   507,
+   135,
+   177,
+   322
+  ]
+ },
+ "cold_cuda": {
+  "total_s": {
+   "median_s": 12.2431,
+   "p95_s": 16.044,
+   "n": 5,
+   "min_s": 10.6779,
+   "max_s": 16.044
+  },
+  "import_s": {
+   "median_s": 8.3391,
+   "p95_s": 11.9222,
+   "n": 5,
+   "min_s": 6.7415,
+   "max_s": 11.9222
+  },
+  "load_to_device_s": {
+   "median_s": 2.3765,
+   "p95_s": 2.5465,
+   "n": 5,
+   "min_s": 2.1792,
+   "max_s": 2.5465
+  },
+  "embed_search_s": {
+   "median_s": 1.5593,
+   "p95_s": 1.5753,
+   "n": 5,
+   "min_s": 1.5348,
+   "max_s": 1.5753
+  },
+  "cpu_time_s": {
+   "median_s": 11.1094,
+   "p95_s": 12.1875,
+   "n": 5,
+   "min_s": 10.9062,
+   "max_s": 12.1875
+  },
+  "docs": 975,
+  "vram_peak_mib": 603.9,
+  "top0": [
+   844,
+   869,
+   412,
+   435,
+   344,
+   484,
+   507,
+   135,
+   177,
+   322
+  ]
+ },
+ "warm": {
+  "docs": 975,
+  "embed_cpu": {
+   "median_s": 16.7954,
+   "p95_s": 18.6306,
+   "n": 5,
+   "min_s": 16.4922,
+   "max_s": 18.6306,
+   "cpu_time_median_s": 99.0
+  },
+  "embed_cuda": {
+   "median_s": 1.2789,
+   "p95_s": 1.2829,
+   "n": 5,
+   "min_s": 1.2713,
+   "max_s": 1.2829,
+   "cpu_time_median_s": 1.5938,
+   "vram_peak_mib": 605.6
+  },
+  "embed_equal": {
+   "min_cosine_cpu_vs_gpu": 1.0,
+   "mean_cosine": 1.0
+  },
+  "search": {
+   "x1": {
+    "vectors": 975,
+    "dim": 384,
+    "cpu": {
+     "median_s": 0.0002,
+     "p95_s": 0.0004,
+     "n": 5,
+     "min_s": 0.0002,
+     "max_s": 0.0004,
+     "cpu_time_median_s": 0.0
+    },
+    "cuda": {
+     "median_s": 0.0006,
+     "p95_s": 0.0008,
+     "n": 5,
+     "min_s": 0.0006,
+     "max_s": 0.0008,
+     "cpu_time_median_s": 0.0
+    },
+    "topk_same_docs": true
+   },
+   "x10": {
+    "vectors": 9750,
+    "dim": 384,
+    "cpu": {
+     "median_s": 0.0012,
+     "p95_s": 0.0022,
+     "n": 5,
+     "min_s": 0.0011,
+     "max_s": 0.0022,
+     "cpu_time_median_s": 0.0
+    },
+    "cuda": {
+     "median_s": 0.0022,
+     "p95_s": 0.0024,
+     "n": 5,
+     "min_s": 0.0019,
+     "max_s": 0.0024,
+     "cpu_time_median_s": 0.0
+    },
+    "topk_same_docs": true
+   },
+   "x100": {
+    "vectors": 97500,
+    "dim": 384,
+    "cpu": {
+     "median_s": 0.0096,
+     "p95_s": 0.01,
+     "n": 5,
+     "min_s": 0.0086,
+     "max_s": 0.01,
+     "cpu_time_median_s": 0.0938
+    },
+    "cuda": {
+     "median_s": 0.018,
+     "p95_s": 0.0181,
+     "n": 5,
+     "min_s": 0.016,
+     "max_s": 0.0181,
+     "cpu_time_median_s": 0.0938
+    },
+    "topk_same_docs": true
+   }
+  }
+ },
+ "cold_top0_same": false
+}
