@@ -72,3 +72,49 @@ def test_route_reason_stable_across_measurements(monkeypatch):
         d = router.route(router.TaskType.SIMPLE_EDIT if hasattr(router.TaskType, "SIMPLE_EDIT") else list(router.TaskType)[0], 1000)
         out.append(d.reason)
     assert out[0] == out[1] and "%" not in out[0]
+
+
+# R375 a9a4cd89 잔여 (12-22): 게이트 파일별 예측(이전 실측 중앙값) vs 최신 실적 오차 — 읽기 전용
+def _gate_json(d, name, file_sec, mtime):
+    import json, os
+    p = d / f"regression-gate.{name}.json"
+    p.write_text(json.dumps({"rest_phase": {"phase_evidence": {"run_events": [{"file_sec": file_sec}]}}}), encoding="utf-8")
+    os.utime(p, (mtime, mtime))
+    return p
+
+
+@pytest.fixture
+def iv(tmp_path, monkeypatch):
+    import independent_verifier as m
+    monkeypatch.setattr(m, "_gate_resv_file", lambda: tmp_path / "gate-resv.json")
+    return m
+
+
+def test_prediction_error_unmeasured_without_history(tmp_path, iv):
+    _gate_json(tmp_path, "a", {"t_a.py": 1.0}, 100)
+    out = iv.gate_prediction_error()
+    assert out["mape"] is None and "미측정" in out["note"]
+
+
+def test_prediction_error_median_under_over_unknown(tmp_path, iv):
+    _gate_json(tmp_path, "h1", {"a.py": 10.0, "b.py": 10.0, "c.py": 1.0}, 100)
+    _gate_json(tmp_path, "h2", {"a.py": 12.0, "b.py": 10.0, "c.py": 1.0}, 200)
+    _gate_json(tmp_path, "h3", {"a.py": 100.0, "b.py": 10.0, "c.py": "x", "d.py": float("nan")}, 300)
+    _gate_json(tmp_path, "now", {"a.py": 12.0, "b.py": 40.0, "c.py": 0.2, "new.py": 5.0}, 400)
+    (tmp_path / "regression-gate.bad.json").write_text("{깨짐", encoding="utf-8")
+    out = iv.gate_prediction_error()
+    assert out["actual_run"] == "regression-gate.now.json"
+    assert out["files"] == 4 and out["covered"] == 3 and out["unknown"] == 1        # new.py = 이력 없음 (0 으로 안 채움)
+    # a: 중앙값(10,12,100)=12 → 오차 0 · b: 10 vs 40 → 0.75 · c: 실제 0.2 < 0.5초 → 오차·판정 제외
+    assert out["mape"] == round((0 + 0.75) / 2, 4)
+    assert out["under_2x_count"] == 1 and out["under_2x"][0][0] == "b.py"
+    assert out["over_2x_count"] == 1 and out["over_2x"][0][0] == "c.py"                # 예측 1.0 ≥ 2 × 실제 0.2
+    assert out["pred_total_sec"] == round(12 + 10 + 1.0, 1) and out["actual_total_sec"] == round(12 + 40 + 0.2, 1)
+
+
+def test_prediction_error_cli(tmp_path):
+    import subprocess
+    r = subprocess.run([sys.executable, "-X", "utf8", str(LIB / "independent_verifier.py"), "predict-error"],
+                       capture_output=True, text=True, encoding="utf-8", timeout=120)
+    import json
+    assert r.returncode == 0 and "mape" in json.loads(r.stdout)

@@ -1915,7 +1915,7 @@ def _auto_read(sid: str) -> dict:
         return {}
 
 
-def _held_now(seen: dict) -> dict:
+def _held_now(seen: dict, view: bool = True) -> dict:
     """지금만 못 하는 후보(자원·파일·앞 작업 의존) — 사유와 함께 이 세션에서만 BG_MAX_MIN 분 동안 건너뜀 (후보 상태는 바꾸지 않음).
     12-22 R375 (사용자 «80건을 왜 기다려»): 판정 대기 보류는 90분이 아니라 «그 요청의 리뷰 파일이 바뀔 때까지» 유지
     (review_fp 기록분만 · 최대 JUDGE_HOLD_MAX_H) — 종전엔 90분마다 같은 후보가 다시 나와 같은 사유로 재보류만 반복(07:00 전후 실측)."""
@@ -1934,12 +1934,121 @@ def _held_now(seen: dict) -> dict:
                 out[k] = v
         elif age <= BG_MAX_MIN * 60:
             out[k] = v
+    # 12-22 R995: 판정 대기만이 사유인 보류(«잔여 처리:» 기록 없음)인데 리뷰에 Claude 잔여(claude·measure)가 있으면 보류에서 뺀다
+    #   (10:3x 110건 --blocked 가 후보 0 → Stop «정상 대기» 통과의 원인 · 종결 대기 ≠ 개발할 것 없음)
+    #   view=False = 저장용(보류 기록 보존 · 이 해제는 보여 줄 때만 — 저장 경로가 걸러진 목록을 다시 써 기록이 지워지던 것 방지)
+    if not view:
+        return out
+    _res: dict = {}
+    for k in list(out):
+        r = str(out[k].get("reason") or "")
+        rid, _sep, key = k.partition("@")
+        if not key or not _JUDGE_ONLY_RX.search(r) or _OTHER_CONSTRAINT_RX.search(r) or re.search(r"잔여\s*처리\s*:", r):
+            continue
+        if rid not in _res:
+            _res[rid] = dev_residual(rid)
+        if (_res[rid].get(key) or {}).get("owner") in ("claude", "measure"):
+            out.pop(k)
     return out
 
 
 JUDGE_HOLD_MAX_H = 24
 # 12-22: 외부 조건·외부 PC 보류도 90분마다 풀려 같은 사유로 재보류만 반복(D21 같은 종류) → 같은 지문 규칙 · 시각 조건(«09시 이후» 등 실측 조건)은 90분 그대로
 _JUDGE_WAIT_RX = re.compile(r"판정\s*대기|검토자\s*확인|독립\s*검(?:토|증)\s*(?:대기|우선)|외부\s*(?:조건|PC|환경|차단)")
+
+
+# 12-22 R995 (사용자 «왜 저절로 개발 안 해 · 증명해»): 10:3x 판정 대기 보류 110건(--blocked)이 후보를 0으로 만들어 Stop 이 «정상 대기»로
+#   통과 — 리뷰가 A2 «부분 인정 · 미충족만 독립 개발» 이라 적은 key 도 «개발 불가» 로 묶였다(종결 대기 ≠ 개발할 것 없음).
+#   정본 = 리뷰 원문의 key 별 마지막 잔여 문장(구조화 판정 줄 "remaining" · 산문 «<key>: …»/«<key> 보완: …») → 잔여 담당 분류.
+_JUDGE_ONLY_RX = re.compile(r"판정\s*대기|검토자\s*확인|독립\s*검(?:토|증)\s*(?:대기|우선)")
+_OTHER_CONSTRAINT_RX = re.compile(r"승인|유료|approval|appr-|실측|측정|유휴|단독|자원|부하|메모리|CPU|RAM|외부\s*(?:조건|PC|환경|차단)|다른\s*PC|사용자\s*(?:앱|환경|결정)|선행|의존|파일\s*충돌")
+_RES_REVIEWER_RX = re.compile(r"확인\s*잔여|대조\s*잔여|검토자|재개발\s*(?:금지|지시가\s*아님)|재제출\s*금지|요구\s*없음|독립\s*승인\s*검토")
+_RES_MEASURE_RX = re.compile(r"실측|측정|A/B|ABBA|\d+\s*회\s*조건|동일\s*조건|cold/warm|장기|\d+\s*시간")
+_RES_CLAUDE_RX = re.compile(r"보완|제출|연결|재현|반례|시험|수정|필요|분석")
+_RES_PROSE_RX = re.compile(r"(?<![0-9a-f])([0-9a-f]{16})(?: 보완)?:\s")
+
+
+def dev_residual(rid: str, text: str | None = None, report_text: str | None = None) -> dict:
+    """리뷰 원문에서 key 별 마지막 잔여 문장과 담당 → {key: {"line", "src", "text", "owner"}} (owner = claude·measure·reviewer·answered).
+    answered = 보고서가 그 잔여 절보다 나중 날짜 절에서 이 key 를 다룸(답변 후 판정 대기 · 개발 대상 아님).
+    읽기 전용 · 원장·리뷰 수정 X · 못 읽으면 {} (보류 판정을 막지 않음)."""
+    if text is None:
+        try:
+            text = (ROOT / ".ai-collab" / "reviews" / f"{rid}.md").read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return {}
+    dec = json.JSONDecoder()
+    out: dict = {}
+    for i, line in enumerate(text.splitlines(), 1):
+        for m in re.finditer(r'\{"(?:request_id|rid|key)"', line):
+            try:
+                o, _ = dec.raw_decode(line[m.start():])
+            except ValueError:
+                continue
+            k, rem = str(o.get("key") or ""), o.get("remaining")
+            if re.fullmatch(r"[0-9a-f]{16}", k) and str(o.get("request_id") or o.get("rid") or rid) == rid:
+                if rem:
+                    out[k] = {"line": i, "src": "json", "text": str(rem)[:400]}
+                elif o.get("verdict") == "approved":
+                    out.pop(k, None)
+        for m in _RES_PROSE_RX.finditer(line):
+            seg = line[m.end():]
+            n = _RES_PROSE_RX.search(seg)
+            out[m.group(1)] = {"line": i, "src": "prose", "text": (seg[:n.start()] if n else seg).strip(" -·")[:400]}
+    rev_lines = text.splitlines()
+    rep = report_text if report_text is not None else _read_report(rid)
+    rep_lines = rep.splitlines() if rep else []
+    last_rep: dict = {}
+    for i, line in enumerate(rep_lines, 1):
+        for k in set(re.findall(r"(?<![0-9a-f])([0-9a-f]{8})(?:[0-9a-f]{8})?(?![0-9a-f])", line)):
+            last_rep[k] = i
+    for k, v in out.items():
+        t = v["text"]
+        v["owner"] = ("measure" if _RES_MEASURE_RX.search(t) else
+                      "claude" if _RES_CLAUDE_RX.search(t) and not _RES_REVIEWER_RX.search(t) else
+                      "reviewer" if _RES_REVIEWER_RX.search(t) else "claude")
+        # 보고가 리뷰 잔여 절보다 나중 날짜 절에서 이 key 를 다뤘으면 = 답변 완료(판정 대기) · 같은 날짜·시각 불명 = 미답변 유지(보수)
+        ri = last_rep.get(k[:8])
+        if ri and v["owner"] != "reviewer":
+            rd, pd = _section_stamp(rev_lines, v["line"]), _section_stamp(rep_lines, ri)
+            if rd and pd and pd > rd:
+                v["owner"], v["answered"] = "answered", {"report_line": ri, "report_stamp": pd, "review_stamp": rd}
+    return out
+
+
+_STAMP_RX = re.compile(r"(20\d\d-\d\d-\d\d)(?:[ T]+(\d\d:\d\d))?")
+
+
+def _section_stamp(lines: list, idx: int) -> str:
+    """idx(1부터) 줄이 속한 절(#·## 제목 중 날짜가 있는 가장 가까운 앞 제목)의 «YYYY-MM-DD HH:MM» · 시각 없으면 날짜 + « 00:00» · 없으면 ""."""
+    for j in range(min(idx, len(lines)) - 1, -1, -1):
+        ln = lines[j]
+        if ln.startswith("#"):
+            m = _STAMP_RX.search(ln)
+            if m:
+                return f"{m.group(1)} {m.group(2) or '00:00'}"
+    return ""
+
+
+def _read_report(rid: str) -> str:
+    try:
+        return (ROOT / ".ai-collab" / "reports" / f"{rid}.md").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+
+
+def hold_kind(reason: str) -> str:
+    """보류 사유 → 종류 (lanes 집계 · 보고용): 승인 · 외부 · 실측 · 판정대기 · 기타."""
+    r = reason or ""
+    if re.search(r"승인|유료|approval|appr-", r):
+        return "승인"
+    if re.search(r"외부\s*(?:조건|PC|환경|차단)|다른\s*PC|사용자\s*(?:앱|환경|결정)", r):
+        return "외부"
+    if re.search(r"실측|측정|유휴|단독|자원|부하|메모리|CPU|RAM", r):
+        return "실측"
+    if _JUDGE_ONLY_RX.search(r):
+        return "판정대기"
+    return "기타"
 
 
 def _review_fp(cid: str):
@@ -2098,11 +2207,29 @@ def cmd_hold_next(cid: str, reason: str, blocked: bool = False) -> int:
     seen = _auto_read(sid)
     hist = seen.get("hold_count") or {}
     n = int(hist.get(cid) or 0)
-    if n >= _starvation_hold_max() and not blocked:
+    # 12-22 R995: 판정 대기만 + 리뷰 잔여에 보고가 이미 답함(answered)·검토자 몫(reviewer) = 리뷰 지문 보류(리뷰 변경 전까지 1회) → 기아 상한 대상 아님
+    _answered = False
+    if _JUDGE_ONLY_RX.search(reason) and not _OTHER_CONSTRAINT_RX.search(reason) and "@" in cid:
+        _r, _s, _k = cid.partition("@")
+        _answered = (dev_residual(_r).get(_k) or {}).get("owner") in ("answered", "reviewer") and bool(_review_fp(cid))
+    if n >= _starvation_hold_max() and not blocked and not _answered:
         print(f"[ledger] {cid} 보류 거부 — 이 세션에서 이미 {n}회 보류 (기아 방지 · starvation_hold_max). "
               f"실제 배정: request-ledger.py dispatch-start {cid} --agent <실행 주체> · 지금 불가하면 --blocked 와 재평가 조건", file=sys.stderr)
         return 3
-    held = _held_now(seen)
+    # 12-22 R995: 판정 대기만이 사유인 보류는 «종결 대기» — BLOCKED(지금 불가) 아님 · 리뷰에 Claude 잔여가 있으면 보류 대신 개발
+    if _JUDGE_ONLY_RX.search(reason) and not _OTHER_CONSTRAINT_RX.search(reason):
+        if blocked:
+            print(f"[ledger] {cid} 차단 거부 — 판정 대기는 종결 대기일 뿐 지금 불가(BLOCKED)가 아님 · --blocked 없이 보류(리뷰 지문 유지)하고 "
+                  "미충족 기준 개발은 계속", file=sys.stderr)
+            return 4
+        _rid, _sep, _key = cid.partition("@")
+        res = dev_residual(_rid).get(_key) if _key else None
+        if res and res.get("owner") in ("claude", "measure"):
+            print(f"[ledger] {cid} 보류 거부 — 판정 대기지만 리뷰 {_rid}.md:{res['line']} 에 Claude 잔여({res['owner']}): "
+                  f"{res['text'][:160]} — 이 잔여부터 개발 (끝냈으면 사유에 «잔여 처리: <커밋·증거>»)", file=sys.stderr)
+            if not re.search(r"잔여\s*처리\s*:", reason):
+                return 4
+    held = _held_now(seen, view=False)
     fp = _review_fp(cid) if _JUDGE_WAIT_RX.search(reason) else None
     held[cid] = {"reason": reason.strip()[:300], "at": int(_t.time()), **({"blocked": True} if blocked else {}),
                  **({"review_fp": fp} if fp else {})}
@@ -2493,8 +2620,23 @@ def cmd_lanes() -> int:
             except (ValueError, TypeError):
                 pass
     waits.sort()
+    # 12-22 R995 (e8987e3b «매 보고 lane별 실제 key 수·외부차단·다음 후보»): 보류·차단 사유 종류별 수 + Claude 잔여가 남은 보류 key
+    kinds: dict = {}
+    for cid in lanes["blocked"] + lanes["held"]:
+        kd = hold_kind((held.get(cid) or {}).get("reason", ""))
+        kinds[kd] = kinds.get(kd, 0) + 1
+    _res = {}
+    for cid in lanes["blocked"] + lanes["held"]:
+        _rid, _sep, _key = cid.partition("@")
+        if _key:
+            if _rid not in _res:
+                _res[_rid] = dev_residual(_rid)
+            r = _res[_rid].get(_key)
+            if r and r.get("owner") in ("claude", "measure"):
+                kinds.setdefault("_dev_residual", []).append({"id": cid, "owner": r["owner"], "line": r["line"], "text": r["text"][:120]})
     q = lambda p: round(waits[min(len(waits) - 1, int(len(waits) * p))], 1) if waits else None   # noqa: E731
-    print(json.dumps({"counts": {k: len(v) for k, v in lanes.items()}, "lanes": lanes,
+    dev_res = kinds.pop("_dev_residual", [])
+    print(json.dumps({"counts": {k: len(v) for k, v in lanes.items()}, "hold_kinds": kinds, "dev_residual": dev_res, "lanes": lanes,
                       "runnable_wait_hours": {"n": len(waits), "p50": q(0.5), "p95": q(0.95), "max": round(waits[-1], 1) if waits else None},
                       "dispatch_events": len(ev), "ended": sum(1 for e in ev if e.get("event") == "end"),
                       "review_unknown": sorted(REVIEW_UNKNOWN)}, ensure_ascii=False, indent=1))   # 735d8a39-1: 검토 시각 조회 실패 = UNKNOWN 명시
@@ -2548,6 +2690,18 @@ def candidate_kind(st: dict, cid: str) -> str:
     if all(r or m for r, m in zip(rev, mea)) and any(mea):    # 남은 일 = 검토자 몫 + 실측뿐 → 실측 후보
         return "measure"
     return ""
+
+
+def _collab_pending_lines(max_age_h: float = 6.0) -> list:
+    """대기 루프·프롬프트 훅이 남긴 협업 미처리 목록(.claude/state/ai-collab-pending.json lines) · 오래됨(max_age_h)·손상·없음 = [] (막지 않음)."""
+    try:
+        d = json.loads((ROOT / ".claude" / "state" / "ai-collab-pending.json").read_text(encoding="utf-8"))
+        at = datetime.fromisoformat(str(d.get("at")))
+        if not d.get("ok") or (datetime.now(timezone.utc) - at).total_seconds() > max_age_h * 3600:
+            return []
+        return [str(x).lstrip("- ").strip() for x in (d.get("lines") or []) if "미처리" in str(x)]
+    except (OSError, ValueError, TypeError):
+        return []
 
 
 def _undelivered_work(st: dict) -> list:
@@ -2819,6 +2973,15 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
                     + " — 게이트 중에도 코드·표적 시험은 지금 착수 (끝내면 next-actions 에서 «미착수» 를 지움 · "
                       "못 하면 그 줄에 구체 제약 기록)"}]
             mark = _hl.sha256((mark + json.dumps(_bl, ensure_ascii=False)).encode("utf-8")).hexdigest()[:16]
+    # 12-22 R996 (사용자 «개발할 게 없으면 다른 게 없는지 확인 · 연결이 부족한가 증명해»): 후보·남은 개발이 비면 협업 미처리 리뷰
+    #   (대기 루프가 남긴 ai-collab-pending.json · 프롬프트 훅만 읽던 것)를 다음 작업으로 — 실측: R354 새 판정 e4955e51 이 도착했는데
+    #   Stop 은 «정상 대기» 로 통과(이 경로가 미처리 리뷰를 보지 않음)
+    if not run and (gate_bg or mine):
+        _pl = _collab_pending_lines()
+        if _pl:
+            run = [{"id": "collab-pending", "text": "협업 미처리 " + " | ".join(_pl[:4])
+                    + " — 원격 리뷰 전문을 읽고 판정 반영·보완 개발·보고 (리뷰 반영 병합은 게이트 뒤 · 읽기·대조·보고 초안은 지금)"}]
+            mark = _hl.sha256((mark + json.dumps(_pl, ensure_ascii=False)).encode("utf-8")).hexdigest()[:16]
     undelivered = [] if run or not (gate_bg or mine) else _undelivered_work(st)
     if not run and not undelivered:
         if gate_bg or mine or own_open:
@@ -2846,7 +3009,7 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
     try:
         # 사용자 실측(12-14): 종전 3키만 다시 써 hold_count(보류 상한 근거)가 사라짐 → 보류 상한 우회 · 다른 키 보존
         _guard_operational(f)   # 6874944c: 시험의 운영 상태 쓰기 = 실패로 드러냄
-        f.write_text(json.dumps({**seen, "mark": mark, "count": n + 1, "held": held}, ensure_ascii=False), encoding="utf-8")
+        f.write_text(json.dumps({**seen, "mark": mark, "count": n + 1, "held": _held_now(seen, view=False)}, ensure_ascii=False), encoding="utf-8")
     except OSError:
         return gate_note   # 횟수를 못 남기면 무한 반복 위험 → 막지 않음
     why = "회귀 시험이 도는 중" if gate_bg else "기다리는 일이 있지만"

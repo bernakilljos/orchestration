@@ -3022,6 +3022,67 @@ def _file_sec_history(limit: int = 5) -> tuple:
     return hist, tot_sec, tot_n
 
 
+def gate_prediction_error(limit: int = 6, min_sec: float = 0.5) -> Dict[str, Any]:
+    """R375 a9a4cd89 잔여 (12-22 · 읽기 전용): 게이트 파일별 예상 시간(_gate_file_order 와 같은 «이전 게이트 실측 중앙값»)이
+    실제 최신 게이트에서 얼마나 맞았나 — 예측 → 실적 오차. R824 run_events.file_sec 재사용 (측정 재실행 없음).
+    최신 게이트 1개 = 실적 · 그 앞 limit-1 개 = 예측 이력. 이력 없는 파일 = unknown (0·평균으로 채우지 않음).
+    under = 실제가 예측의 2배↑ (꼬리 대기·기아 위험) · over = 예측이 실제의 2배↑ (과대 예약)."""
+    import statistics
+    d = _gate_resv_file().parent
+    runs: List[Dict[str, float]] = []
+    names: List[str] = []
+    for f in sorted(d.glob("regression-gate.*.json"), key=lambda q: q.stat().st_mtime, reverse=True):
+        if len(runs) >= max(2, int(limit)):
+            break
+        try:
+            g = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        one: Dict[str, float] = {}
+        for ph in ("rest_phase", "targeted_first", "symbol_first"):
+            for e in (((g.get(ph) or {}).get("phase_evidence") or {}).get("run_events") or []):
+                for k, v in (e.get("file_sec") or {}).items():
+                    try:
+                        x = float(v)
+                    except (TypeError, ValueError):
+                        continue
+                    if math.isfinite(x) and x >= 0:
+                        one[k] = one.get(k, 0.0) + x
+        if one:
+            runs.append(one)
+            names.append(f.name)
+    out: Dict[str, Any] = {"actual_run": names[0] if names else None, "history_runs": names[1:], "files": 0,
+                           "covered": 0, "unknown": 0, "mape": None, "pred_total_sec": None, "actual_total_sec": None,
+                           "under_2x": [], "over_2x": []}
+    if len(runs) < 2:
+        out["note"] = "게이트 실측 이력 2회 미만 -> 미측정"
+        return out
+    actual, hist = runs[0], runs[1:]
+    errs, pt, at, under, over = [], 0.0, 0.0, [], []
+    for k, a in actual.items():
+        vals = [h[k] for h in hist if k in h]
+        out["files"] += 1
+        if not vals:
+            out["unknown"] += 1
+            continue
+        pr = statistics.median(vals)
+        out["covered"] += 1
+        pt += pr
+        at += a
+        if a >= min_sec:
+            errs.append(abs(pr - a) / a)
+        if a >= min_sec and a >= 2 * max(pr, 1e-9):
+            under.append((k, round(pr, 2), round(a, 2)))
+        elif pr >= min_sec and pr >= 2 * max(a, 1e-9):
+            over.append((k, round(pr, 2), round(a, 2)))
+    out["mape"] = round(statistics.mean(errs), 4) if errs else None
+    out["pred_total_sec"], out["actual_total_sec"] = round(pt, 1), round(at, 1)
+    out["under_2x"] = sorted(under, key=lambda r: r[2] - r[1], reverse=True)[:5]
+    out["over_2x"] = sorted(over, key=lambda r: r[1] - r[2], reverse=True)[:5]
+    out["under_2x_count"], out["over_2x_count"] = len(under), len(over)
+    return out
+
+
 def _gate_file_order() -> Optional[Dict[str, float]]:
     """R824 긴급 보완(ba92800a): 병렬 배정 순서용 파일별 예상 초 = 최근 게이트 5개의 실측 중앙값.
     xdist loadfile 기본 순서는 «파일당 시험 수 많은 순»(--loadscope-reorder 기본값) 이라 시험 수는 적고 오래 걸리는 파일이
@@ -3252,6 +3313,12 @@ def _gate_workers(cwd: Path, tests: List[str]) -> int:
         try:
             want = int(explicit)
             cpu_why = f"명시 ORCH_GATE_WORKERS={explicit}"
+            # 12-22 R996: 명시값이 동적 결정을 조용히 덮어 gate82~104 가 일꾼 2 로 굳음(사용자 지적) → 동적 CPU 예산을 함께 기록
+            try:
+                _dyn, _dwhy = _gate_cpu_budget()
+                cpu_why += f" (동적 CPU 예산이면 {_dyn} — 명시값이 동적 결정을 덮음 · 일시 조치면 다음 게이트에서 빼기)"
+            except Exception:  # noqa: BLE001 — 기록 실패가 일꾼 결정을 바꾸지 않음
+                cpu_why += " (동적 CPU 예산 확인 실패 · UNKNOWN)"
         except ValueError:
             want = int(_gate_policy().get("gate_cpu_fallback_workers", 3) or 3)
             cpu_why = f"명시 ORCH_GATE_WORKERS={explicit} 오류값 → fallback 정책 {want}"
@@ -4053,7 +4120,8 @@ def _pytest_run(cwd: Path, tests: List[str], timeout: Optional[int], nopyc: bool
     if serial:
         print("[regression-gate] 시간 민감 시험 직렬 격리 실행 (병렬 단계 종료 뒤 단독)", file=sys.stderr)
     elif workers:
-        print(f"[regression-gate] 동시 {workers}개로 실행 (파일 단위 · 직렬로 돌리려면 ORCH_GATE_WORKERS=0)", file=sys.stderr)
+        print(f"[regression-gate] 동시 {workers}개로 실행 (파일 단위 · 직렬로 돌리려면 ORCH_GATE_WORKERS=0) · 근거: "
+              f"{str(_LAST_GATE_WORKERS.get('why') or '사유 미기록')[:240]}", file=sys.stderr)   # 12-22 R996: 일꾼 수 근거(명시·동적)를 로그에
     else:
         print(f"[regression-gate] 직렬 실행 — {_LAST_GATE_WORKERS.get('why') or '사유 미기록'}", file=sys.stderr)
     if deadline is not None:
@@ -6012,6 +6080,9 @@ def _cli_main(argv):
         r = codex_check(cwd, Path(rest[0]) if rest else None)
         print(json.dumps(r, ensure_ascii=False))
         return 2 if r["status"] == "FAIL" else (0 if r["status"] == "PASS" else 1)
+    if argv[1] == "predict-error":       # R375 a9a4cd89: 게이트 파일별 예측(이전 실측 중앙값) vs 최신 실적 오차 · 읽기 전용
+        print(json.dumps(gate_prediction_error(), ensure_ascii=False, indent=1))
+        return 0
     if argv[1] == "external-evidence":
         if len(argv) < 6:
             print("usage: external-evidence <package> <https url> <version> <read|found|failed> <본문 인용|실패 사유>")
