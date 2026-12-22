@@ -236,3 +236,12 @@ def test_r999_no_residual_sentence_judge_hold_bypasses_starvation(rl, monkeypatc
     cid = f"R375@{K_NONE}"
     assert rl.cmd_hold_next(cid, J) == 0
     assert rl.cmd_hold_next(cid, J) == 0
+
+
+def test_r999_stale_writer_does_not_drop_new_hold(rl):
+    """R999: 오래된 판을 읽은 쓰기(Stop 판정)가 그사이 들어온 보류를 지우지 않는다 (잠금 + 다시 읽어 병합)."""
+    sid = "sess-r995"
+    stale = rl._auto_read(sid)                                         # Stop 이 먼저 읽은 판 (보류 없음)
+    assert rl.cmd_hold_next(f"R375@{K_REV}", J) == 0                  # 그사이 hold-next
+    rl._auto_write(sid, {**stale, "mark": "m", "count": 1, "held": rl._held_now(stale, view=False)})
+    assert f"R375@{K_REV}" in (rl._auto_read(sid).get("held") or {})

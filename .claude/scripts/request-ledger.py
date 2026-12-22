@@ -1915,6 +1915,27 @@ def _auto_read(sid: str) -> dict:
         return {}
 
 
+def _auto_write(sid: str, data: dict) -> None:
+    """auto-continue 파일 쓰기 — 잠금 안에서 현재 파일을 다시 읽어 held·hold_count 를 합친 뒤 쓴다.
+    12-22 R999: Stop 판정(읽기→수 초 계산→쓰기)과 hold-next 가 같은 파일을 잠금 없이 덮어써 방금 넣은 보류가 사라졌다
+    (실측: 3c2cf9b1 등 4건 보류 직후 Stop 이 같은 후보를 다시 배정). 같은 key 는 더 최근(at) 기록 · 횟수는 큰 값."""
+    with _DispatchLock():
+        cur = _auto_read(sid)
+        held = dict(cur.get("held") or {})
+        for k, v in (data.get("held") or {}).items():
+            o = held.get(k)
+            if not isinstance(o, dict) or not isinstance(v, dict) or int(v.get("at") or 0) >= int(o.get("at") or 0):
+                held[k] = v
+        hc = dict(cur.get("hold_count") or {})
+        for k, v in (data.get("hold_count") or {}).items():
+            try:
+                hc[k] = max(int(v), int(hc.get(k) or 0))
+            except (TypeError, ValueError):
+                hc[k] = v
+        out = {**data, "held": held, **({"hold_count": hc} if hc else {})}
+        _auto_file(sid).write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
+
+
 def _held_now(seen: dict, view: bool = True) -> dict:
     """지금만 못 하는 후보(자원·파일·앞 작업 의존) — 사유와 함께 이 세션에서만 BG_MAX_MIN 분 동안 건너뜀 (후보 상태는 바꾸지 않음).
     12-22 R375 (사용자 «80건을 왜 기다려»): 판정 대기 보류는 90분이 아니라 «그 요청의 리뷰 파일이 바뀔 때까지» 유지
@@ -2290,7 +2311,7 @@ def cmd_hold_next(cid: str, reason: str, blocked: bool = False) -> int:
                  **({"review_fp": fp} if fp else {})}
     hist[cid] = n + 1
     _guard_operational(_auto_file(sid))   # 6874944c: 시험의 운영 상태 쓰기 = 실패로 드러냄
-    _auto_file(sid).write_text(json.dumps({**seen, "held": held, "hold_count": hist, "count": 0}, ensure_ascii=False), encoding="utf-8")
+    _auto_write(sid, {**seen, "held": held, "hold_count": hist, "count": 0})
     claims = _hold_claim_facts(reason)
     _dispatch_append({"event": "blocked" if blocked else "hold", "cid": cid, "reason": reason.strip()[:300], "n": n + 1,
                       **({"claims": claims} if claims else {})})
@@ -3064,7 +3085,7 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
     try:
         # 사용자 실측(12-14): 종전 3키만 다시 써 hold_count(보류 상한 근거)가 사라짐 → 보류 상한 우회 · 다른 키 보존
         _guard_operational(f)   # 6874944c: 시험의 운영 상태 쓰기 = 실패로 드러냄
-        f.write_text(json.dumps({**seen, "mark": mark, "count": n + 1, "held": _held_now(seen, view=False)}, ensure_ascii=False), encoding="utf-8")
+        _auto_write(sid, {**seen, "mark": mark, "count": n + 1, "held": _held_now(seen, view=False)})
     except OSError:
         return gate_note   # 횟수를 못 남기면 무한 반복 위험 → 막지 않음
     why = "회귀 시험이 도는 중" if gate_bg else "기다리는 일이 있지만"
