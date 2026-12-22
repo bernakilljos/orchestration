@@ -31,6 +31,8 @@ def env(tmp_path, monkeypatch):
         (sc / f"{core}.py").write_text("x = 1\n", encoding="utf-8")
         (t / f"{test}.py").write_text(f"import {core}\n", encoding="utf-8")
     rl = _load("rl_7d71", ".claude/scripts/request-ledger.py")
+    for _k in ("usage", "memory", "cpu"):   # 12-22 R375: 보류 사유의 자원 주장은 실측 대조 → 실제로 높은 상황을 주입 (PC 부하 무관 · 기대값 그대로)
+        monkeypatch.setattr(rl, f"_hold_measure_{_k}", lambda _k=_k: {"state": "high", "text": f"{_k} high (주입)"})
     monkeypatch.setattr(rl, "ROOT", tmp_path)
     monkeypatch.setattr(rl, "LEDGER", tmp_path / ".claude" / "state" / "request-ledger.json")
     monkeypatch.setattr(rl, "DISPATCH_LOG", tmp_path / "dispatch-log.jsonl")
@@ -176,6 +178,8 @@ GATE_BG = [{"status": "running", "command": "python -X utf8 .claude/scripts/gate
 @pytest.fixture()
 def rn(tmp_path, monkeypatch):
     m = _load("rl_7d71_re", ".claude/scripts/request-ledger.py")
+    for _k in ("usage", "memory", "cpu"):   # 12-22 R375: 보류 사유의 자원 주장은 실측 대조 → 실제로 높은 상황을 주입 (PC 부하 무관 · 기대값 그대로)
+        monkeypatch.setattr(m, f"_hold_measure_{_k}", lambda _k=_k: {"state": "high", "text": f"{_k} high (주입)"})
     (tmp_path / ".ai-collab").mkdir()
     (tmp_path / ".claude" / "state").mkdir(parents=True)
     monkeypatch.setattr(m, "ROOT", tmp_path)
@@ -333,3 +337,28 @@ def test_background_run_of_other_test_does_not_release(env):
                    f"Output is being written to: {out.as_posix()}")
     _ledger(rl, SA)
     assert _stop(rl, SA)[0] == 2
+
+
+def test_idle_measure_hold_returns_when_cpu_measured_low(rn, monkeypatch):
+    """대조 (12-22): «유휴 단독 실측 필요(CPU 한가할 때)» 보류는 실측 CPU 가 낮으면(= 지금 잴 수 있음) 게이트 중이라도 후보로 복귀."""
+    m, tmp = rn
+    for _k in ("usage", "memory", "cpu"):
+        monkeypatch.setattr(m, f"_hold_measure_{_k}", lambda _k=_k: {"state": "low", "text": f"{_k} low (주입)"})
+    _hold(m, tmp, {K1: IDLE})
+    assert K1 in _next(m, gate=True)
+
+
+def test_own_open_dispatch_still_guided_after_contract_seen(env, monkeypatch):
+    """12-22 (Stop 경로 검토 2·3): 계약 안내를 같은 상태로 이미 낸 뒤에도, 이 세션이 직접 시작해 끝내지 않은 개발 배정이 있으면
+    독립 후보 안내를 끄지 않는다 (종전: _contract_seen 이면 안내 "" → 백그라운드만 돌면 Stop 허용)."""
+    rl, ct, tmp = env
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", SA)
+    cid = "R375@0a0b0c0d0e0f0a0b"
+    (tmp / ".ai-collab" / "state.json").write_text(json.dumps({"runnable": [{"id": cid, "text": f"{cid} 직접 맡은 개발"}]}), encoding="utf-8")
+    ct.record_edit(tmp, SA, str(tmp / ".claude/scripts/widget_core.py"))
+    _ledger(rl, SA)
+    assert _stop(rl, SA)[0] == 2
+    assert rl.cmd_dispatch("start", cid, agent="main") == 0
+    fp_state = _stop(rl, SA, active=True)                                       # 배정 시작 뒤 첫 Stop (상태 변화 → 안내)
+    again = _stop(rl, SA, active=True)                                          # 같은 상태 재진입
+    assert again[0] == 2 and cid in again[1], (fp_state, again)                 # 열린 배정이 있으면 계속 안내

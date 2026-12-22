@@ -682,6 +682,195 @@ def _stop_async_input():
     return body, None
 
 
+# 12-22 R375 «19:34 예약 무진척» 반례: 원장 게이트가 Stop 을 허용한 세 경로가 모두 «이번 턴 개발 행위 0» 을 보지 않았다 (실측 4bcf3257)
+#   ① 19:04~19:09 «기다리는 중» 1줄 답 ×3 → 같은 안내 3회 반복 해제(request-ledger.py independent_next GATE_LOOP_MAX) → 통과 ×4
+#   ② 19:13~19:19 hold-next --blocked 만 12회 (보류마다 count 0 초기화 · request-ledger.py cmd_hold_next) → 후보 소진 시 통과
+#   ③ 19:26~19:40 예약 1줄 답 → 계약 안내 지문 재진입(_contract_seen)이 독립 후보 안내를 끄고 백그라운드 실행 중 = 통과
+#      (이 세션이 연 개발 배정 R375@4b7ec129 · 보류 안 된 후보 수십 건이 남아 있었음)
+#   → 원장 판정은 그대로 두고, 통과 직전에 «이번 턴(마지막 지시·완료 알림 이후) 개발 행위 0 + 실행 가능한 후보 남음» 이면 막는다.
+#   개발 행위 = 파일 수정·하위 에이전트·시험 실행·배정 시작·커밋. 보류(hold-next)·조회만은 개발 아님.
+#   정당 멈춤(사용자 «멈춰»·작업량 제한·메모리 blocked·사용량 99%·자동 이어하기 꺼짐·후보 0)은 통과 · 같은 턴 NO_DEV_TURN_MAX 회 뒤엔
+#   무한 반복 방지로 통과하되 stop-gate-loop.log 에 «미착수 종료» 기록 (조용히 넘기지 않음).
+_NODEV_EDIT_TOOLS = frozenset({"Edit", "Write", "MultiEdit", "NotebookEdit", "Agent", "Task"})
+# 실행만 센다 — «pytest.ini» 같은 사유 글자·«dispatch-start --help» 는 개발 아님 (실측 4bcf3257 15310·15533 오인)
+_NODEV_CMD_RX = re.compile(r"-m\s+pytest\b|(?:^|[;&|(`]|\btimeout\s+\d+)\s*pytest\b|request-ledger\.py\s+dispatch-start\s+R\d+|"
+                           r"\bgit\s+commit\b|gate-isolated\.py|real_repair_chain\.py\s+repro\b|\bnpm\s+(?:run\s+)?test\b", re.M)
+_NODEV_HOLD_RX = re.compile(r"request-ledger\.py\s+hold-next\b")
+# 이번 턴에 한 보류라도 사유가 이 범주면 실제로 지금 못 하는 일 (그 밖 자원·파일·실측 조건 보류는 개발 단계가 남은 후보로 계속 센다)
+_NODEV_HARD_HOLD_RX = re.compile(r"승인|비용|유료|사용자\s*결정|외부/사용자|판정\s*대기|검토자")
+# 12-22 22:30 실측: agent="opus-gate-rechunk"(Opus 하위 에이전트) 배정을 메인 몫으로 셈 → 위임 판정 정본 = request-ledger._delegated_agent
+#   (이 패턴은 그 함수가 없는 원장 모듈일 때의 대체 · 같은 내용: 종전 목록 + 모델명·Agent 도구 원시 id)
+_NODEV_SUBAGENT_RX = re.compile(r"(?:(?:subagent|agent|codex|gemini|haiku|worker|copilot|cursor|opus|sonnet|fable|mythos)\b"
+                                r"|a[0-9a-f]{16}\b)", re.I)
+NO_DEV_TURN_MAX = 2
+
+
+def _turn_activity(transcript_path: str, tail_bytes: int = 4_000_000) -> dict:
+    """대화 기록 끝에서 «이번 턴» = 마지막 사용자 지시(예약 지시 포함) 또는 완료 알림 이후의 도구 호출을 센다.
+    Stop 훅 피드백·도구 결과는 턴 경계가 아니다. 반환 {start_ts, key, dev, holds, tools} · 기록 못 읽음 = {}."""
+    try:
+        with open(transcript_path, "rb") as f:
+            f.seek(0, 2)
+            size = f.tell()
+            f.seek(max(0, size - tail_bytes))
+            raw = f.read().decode("utf-8", "replace").splitlines()
+    except (OSError, TypeError, ValueError):
+        return {}
+    start, key, start_ts = 0, "", ""
+    rows = []
+    for line in raw:
+        try:
+            j = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(j, dict):
+            rows.append(j)
+    for i, j in enumerate(rows):
+        t = j.get("type")
+        boundary = False
+        # 예약 지시(CronCreate)는 isMeta + wakeupSource 로 들어온다 (실측 4bcf3257 14992·15231) · 훅 출력(hookText)은 경계 아님
+        if t == "user" and (not j.get("isMeta") or j.get("wakeupSource")) and not j.get("hookText") and j.get("rowSource") != "hook":
+            c = (j.get("message") or {}).get("content")
+            txt = c if isinstance(c, str) else " ".join(str(b.get("text") or "") for b in (c or [])
+                                                        if isinstance(b, dict) and b.get("type") == "text")
+            has_result = isinstance(c, list) and any(isinstance(b, dict) and b.get("type") == "tool_result" for b in c)
+            boundary = bool(txt.strip()) and not has_result and not txt.lstrip().startswith("Stop hook feedback")
+        elif t == "queue-operation" and "<task-notification>" in str(j.get("content") or ""):
+            boundary = True
+        if boundary:
+            start, key, start_ts = i + 1, str(j.get("uuid") or j.get("timestamp") or i), str(j.get("timestamp") or "")
+    dev = holds = tools = 0
+    for j in rows[start:]:
+        if j.get("type") != "assistant":
+            continue
+        for b in (j.get("message") or {}).get("content") or []:
+            if not isinstance(b, dict) or b.get("type") != "tool_use":
+                continue
+            tools += 1
+            name = str(b.get("name") or "")
+            cmd = str((b.get("input") or {}).get("command") or "") if isinstance(b.get("input"), dict) else ""
+            if cmd and _NODEV_HOLD_RX.search(cmd):     # 보류 명령 = 보류 (사유 글자에 시험 이름이 있어도 개발 아님)
+                holds += 1
+            elif name in _NODEV_EDIT_TOOLS or (cmd and _NODEV_CMD_RX.search(cmd)):
+                dev += 1
+    return {"start_ts": start_ts, "key": key, "dev": dev, "holds": holds, "tools": tools}
+
+
+def _ts_epoch(ts: str) -> float:
+    from datetime import datetime
+    try:
+        return datetime.fromisoformat(str(ts).replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return 0.0
+
+
+def _nodev_delegated(ledger, agent) -> bool:
+    """배정 실행자가 위임(하위 에이전트·외부 워커)인가 — 원장 공용 판정 우선 · 없으면 같은 패턴."""
+    fn = getattr(ledger, "_delegated_agent", None)
+    if callable(fn):
+        return bool(fn(agent))
+    return bool(_NODEV_SUBAGENT_RX.match(str(agent or "").strip()))
+
+
+def _runnable_left(ledger, sid: str, turn_start: float, root: str) -> list:
+    """실행 가능한 후보 (읽기 전용 · 원장 공개 함수 재사용 · 상태 파일 쓰기 없음). 정당 멈춤 상태면 [] .
+    = 이 세션이 연 메인 개발 배정 + 열린 후보 중 다른 세션 점유·실행 중·판정 대기·보류가 아닌 것
+      (이번 턴에 한 보류는 승인·비용·사용자/외부 결정·판정 대기 사유가 아니면 후보로 계속 센다)."""
+    on, _bad = ledger.auto_continue_setting()
+    if not on:
+        return []
+    data = ledger._load() or {}
+    mine = [r for r in data.get("requests", []) if r.get("session_id") == sid and r.get("status") not in ledger.GATE_PASS_STATUS]
+    if any(ledger._user_allows_stop(r) for r in mine):
+        return []
+    if ledger._memory_blocked() or ledger._usage_exhausted():
+        return []
+    running = ledger.dispatch_running()
+    out = [cid for cid, e in running.items() if e.get("sid") == sid and e.get("lane", "dev") == "dev"
+           and not _nodev_delegated(ledger, e.get("agent"))]
+    try:
+        with open(os.path.join(root, ".ai-collab", "state.json"), encoding="utf-8") as f:
+            st = json.load(f)
+    except (OSError, ValueError):
+        return out
+    held = ledger._held_now(ledger._auto_read(sid))
+    busy = set(running) | ledger.dispatch_review_wait()
+    rw: dict = {}
+    for c in st.get("runnable") or []:
+        cid = str(c.get("id") or "") if isinstance(c, dict) else ""
+        if not cid or cid in busy or cid in out or not ledger._candidate_open(st, cid) or ledger._claimed_by_other(st, cid, sid):
+            continue
+        h = held.get(cid)
+        if h and not (float(h.get("at") or 0) >= turn_start and not _NODEV_HARD_HOLD_RX.search(str(h.get("reason") or ""))):
+            continue
+        if ledger.candidate_kind(st, cid) == "review_only":
+            continue
+        rid, _s, k = cid.partition("@")
+        if k:
+            if rid not in rw:
+                try:
+                    rw[rid] = ledger.review_wait_keys(rid)
+                except Exception:  # noqa: BLE001 — 판정 실패 = 대기 아님으로 보지 않고 후보에서 뺀다 (과잉 차단 방지)
+                    rw[rid] = None
+            if rw[rid] is None or k in rw[rid]:
+                continue
+        out.append(cid)
+    return out
+
+
+def _no_dev_turn_block(payload: dict, root: str = ROOT, ledger=None) -> str:
+    """원장 게이트 통과 직후 검사 — 막아야 하면 안내문, 아니면 "". 판정 실패 = "" (종전 통과 유지)."""
+    try:
+        if os.environ.get("ORCH_STOP_NO_DEV_TURN", "1").strip().lower() in ("0", "false", "off", "no"):
+            return ""
+        sid = str(payload.get("session_id") or "")
+        tp = str(payload.get("transcript_path") or "")
+        if not sid or not tp or not os.path.isfile(tp):
+            return ""
+        act = _turn_activity(tp)
+        if not act or act.get("dev"):
+            return ""
+        if ledger is None:
+            spec = importlib.util.spec_from_file_location("_ledger_nodev", os.path.join(root, ".claude", "scripts", "request-ledger.py"))
+            ledger = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(ledger)
+        left = _runnable_left(ledger, sid, _ts_epoch(act.get("start_ts") or ""), root)
+        if not left:
+            return ""
+        import hashlib
+        sf = os.path.join(root, ".claude", "state", "no-dev-turn-" + hashlib.sha1(sid.encode("utf-8")).hexdigest()[:12] + ".json")
+        try:
+            with open(sf, encoding="utf-8") as f:
+                seen = json.load(f)
+        except (OSError, ValueError):
+            seen = {}
+        n = int(seen.get("count") or 0) if seen.get("key") == act["key"] else 0
+        if n >= NO_DEV_TURN_MAX:
+            try:
+                lp = os.path.join(root, ".claude", "logs", "stop-gate-loop.log")
+                os.makedirs(os.path.dirname(lp), exist_ok=True)
+                with open(lp, "a", encoding="utf-8") as f:
+                    f.write(f"[{time.strftime('%Y-%m-%dT%H:%M:%S')}] 개발 없는 턴 반복 해제 · session={sid} · 미착수 종료 "
+                            f"(개발 0 · 보류 {act['holds']} · 남은 후보: {', '.join(left[:4])})\n")
+            except OSError:
+                pass
+            return ""
+        try:
+            os.makedirs(os.path.dirname(sf), exist_ok=True)
+            with open(sf, "w", encoding="utf-8") as f:
+                json.dump({"key": act["key"], "count": n + 1}, f, ensure_ascii=False)
+        except OSError:
+            return ""      # 횟수를 못 남기면 무한 차단 위험 → 막지 않음
+        more = f" 외 {len(left) - 4}건" if len(left) > 4 else ""
+        return (f"[개발 없는 종료 차단] 이번 턴(마지막 지시·완료 알림 이후) 개발 행위 0건 (보류 {act['holds']}건 · 도구 {act['tools']}회) — "
+                f"실행 가능한 후보 {len(left)}건 남음: {', '.join(left[:4])}{more}\n"
+                "→ 보류·조회·한 줄 답으로 끝내지 말고 지금 하나 착수 (dispatch-start → 수정 → 표적 시험 · 커밋은 게이트 뒤). "
+                "승인·비용·사용자 결정처럼 정말 지금 못 하면 그 사유로 보류하고 다음 후보로 "
+                f"({n + 1}/{NO_DEV_TURN_MAX} · 같은 턴에서 진척 없이 반복되면 무한 반복 방지로 통과하되 stop-gate-loop.log 에 미착수 종료 기록)")
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 def _stop_main(event: str) -> int:
     """stop = 비동기 실행기 분리 + 동기 3개 차단 판정 · stop-async = 비동기 15개 실행 (출력 없음)."""
     from _common import ts_iso_tz, write_dispatch_log
@@ -765,6 +954,15 @@ def _stop_main(event: str) -> int:
     elif others:
         mrc, mout, _merr, _plain = _merge(others)
         out = mout
+    if rc == 0 and isinstance(_sj, dict):     # 12-22 «19:34 예약 무진척»: 원장 통과 + 이번 턴 개발 0 + 후보 남음 = 막음
+        # 상태·원장은 훅이 도는 프로젝트(CLAUDE_PROJECT_DIR) 기준 — 다른 Stop 훅(${CLAUDE_PROJECT_DIR:-$PWD})과 같음 ·
+        #   kit ROOT 고정이면 격리 프로젝트 시험에서 kit 실제 후보 123건으로 막았다 (test_update_notice end_to_end 실측)
+        _nd = _no_dev_turn_block(_sj, os.environ.get("CLAUDE_PROJECT_DIR") or ROOT)
+        if _nd:
+            sys.stderr.buffer.write(_enc(_nd + "\n"))
+            sys.stderr.buffer.flush()
+            rc, out = 2, ""
+            problems.append("no-dev-turn: 차단")
     # 2026-11-30: Claude Code 새 버전이 설치됐는데 이 세션은 옛 버전이면, 재시작 안전 시점(백그라운드 작업 0)에만 한 줄 알림
     #   (자동 재시작은 하지 않음 — 세션·백그라운드 작업 강제 종료 · 판정 정본 prompt/update_notice.py · 실패해도 Stop 영향 없음)
     if rc == 0:

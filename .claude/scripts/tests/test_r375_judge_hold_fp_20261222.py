@@ -29,6 +29,13 @@ def rl(tmp_path, monkeypatch):
     return m
 
 
+def _res(m, monkeypatch, state):
+    """자원 실측 주입 — 12-22 R375: 보류 사유의 자원(CPU·메모리·사용량) 주장은 실측과 대조된다 (request-ledger._hold_measure_*).
+    시험이 실제 PC 부하에 좌우되지 않게 측정을 주입 · 계약 의미(실제로 자원이 높으면 보류 유지)는 그대로."""
+    for k in ("usage", "memory", "cpu"):
+        monkeypatch.setattr(m, f"_hold_measure_{k}", lambda k=k: {"state": state, "text": f"{k} {state} (주입)"})
+
+
 def _seen(rl):
     return json.loads(rl._auto_file("sess-judge-fp").read_text(encoding="utf-8"))
 
@@ -74,7 +81,8 @@ def test_judge_hold_capped(rl):
     assert cid not in rl._held_now(_seen(rl))                   # 상한 지나면 풀림 (영구 보류 X)
 
 
-def test_resource_hold_keeps_90min_contract(rl):
+def test_resource_hold_keeps_90min_contract(rl, monkeypatch):
+    _res(rl, monkeypatch, "high")                              # 실제로 자원이 높을 때의 계약 (12-22 실측 대조 · 기대값 그대로)
     cid = "R375@bbbbbbbbbbbbbbbb"
     rl.cmd_hold_next(cid, R, blocked=True)
     assert "review_fp" not in _seen(rl)["held"][cid]
@@ -108,3 +116,18 @@ def test_time_condition_hold_keeps_90min(rl):
     cid = "R375@cccccccccccccccc"
     rl.cmd_hold_next(cid, T, blocked=True)
     assert "review_fp" not in _seen(rl)["held"][cid]           # 시각 조건은 지문 보류 아님 (90분 뒤 재확인)
+
+
+def test_resource_hold_refused_when_measured_low(rl, monkeypatch):
+    """대조: 같은 사유(«자원: 게이트 실행 중 CPU 부하 · 개발 단계 완료»)라도 실측이 낮으면 차단 거부 · 저장돼 있던 것도 후보로 복귀."""
+    _res(rl, monkeypatch, "low")
+    cid = "R375@bbbbbbbbbbbbbbbb"
+    assert rl.cmd_hold_next(cid, R, blocked=True) == 4
+    assert cid not in (json.loads(rl._auto_file("sess-judge-fp").read_text(encoding="utf-8")).get("held") or {}
+                       if rl._auto_file("sess-judge-fp").exists() else {})
+    _res(rl, monkeypatch, "high")
+    assert rl.cmd_hold_next(cid, R, blocked=True) == 0
+    assert cid in rl._held_now(_seen(rl))
+    _res(rl, monkeypatch, "low")
+    assert cid not in rl._held_now(_seen(rl))                   # 부하가 내려가면 90분 전이라도 후보로
+    assert cid in rl._held_now(_seen(rl), view=False)           # 기록은 보존

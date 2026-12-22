@@ -56,7 +56,11 @@ def test_run_once_timeout_kills(tmp_path):
     assert r["timed_out"] and r["rc"] is None and r["wall"] < 15
 
 
-def test_end_to_end_dirs_appends_and_extends(tmp_path, capsys):
+def test_end_to_end_dirs_appends_and_extends(tmp_path, capsys, monkeypatch):
+    # 12-22 R375 59a5814d: 실제 PC RAM 이 AB_MEM_WAIT_PCT(80%) 이상이면 main 이 회차마다 최대 900초 기다린 뒤
+    #   mem_wait_exceeded 로 표본을 빼 n=0 (부하 주입 실측: mem_start_pct 92 → 4==0 실패 · 기본값이면 시간 초과)
+    #   → 이 시험은 A/B 측정·누적을 보므로 메모리 읽기를 낮게 고정 (메모리 대기 분기는 wait_memory 시험 몫)
+    monkeypatch.setattr(ab, "_mem_pct", lambda: 10.0)
     a, b = tmp_path / "a", tmp_path / "b"
     # 12-12 격리 게이트(e4b17082)에서 전체 실행 중에만 실패 · 단독 통과: 0.05↔0.3초 간격(0.25초)이 부하 때 python 시작 시간 흔들림에
     #   묻혀 «차이 > 0.1초» 가 깨짐 → 간격을 1초 가까이로 넓혀 부하와 무관하게 판정 (검사 기준 0.1초는 그대로)

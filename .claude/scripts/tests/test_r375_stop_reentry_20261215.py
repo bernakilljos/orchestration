@@ -176,8 +176,10 @@ def test_own_open_dev_dispatch_is_next_action_not_busy(rl, tmp_path):
     ("회귀와 자원 측정이 서로 오염", 0),
     ("사용자 FIFO 순서: R375 종결 뒤", 0),
 ])
-def test_hold_next_rejects_verify_wait_without_dev_step(rl, tmp_path, reason, rc):
+def test_hold_next_rejects_verify_wait_without_dev_step(rl, tmp_path, monkeypatch, reason, rc):
     """16:14~16:17 «미실측·측정 대기» 사유로 개발 단계까지 BLOCKED (6건) → 후보 0 · 검증 대기만으로는 보류 거부."""
+    for _k in ("usage", "memory", "cpu"):   # 12-22 R375: 보류 사유의 자원 주장은 실측 대조 → 실제로 높은 상황을 주입 (PC 부하 무관 · 기대값 그대로)
+        monkeypatch.setattr(rl, f"_hold_measure_{_k}", lambda _k=_k: {"state": "high", "text": f"{_k} high (주입)"})
     _state(tmp_path, [])
     assert rl.cmd_hold_next("R375@8ec5eb10864db827", reason, blocked=True) == rc
 
@@ -355,8 +357,19 @@ def test_p0_request_status_change_is_progress_and_loop_guard_kept(rl, tmp_path):
 @pytest.mark.parametrize("reason,rc", [("나중에 하는 게 좋겠음", 4), ("일단 보류해 두고 진행", 4),
                                        ("앞 작업 결과 파일이 필요함", 0), ("메모리 85% · 무거운 실행 대기", 0),
                                        ("appr-1234abcd 승인 대기 중", 0)])
-def test_p0_hold_reason_needs_real_constraint(rl, tmp_path, reason, rc):
+def test_p0_hold_reason_needs_real_constraint(rl, tmp_path, monkeypatch, reason, rc):
+    for _k in ("usage", "memory", "cpu"):   # 12-22: 자원 주장은 실측 대조 → «메모리 85%» 가 사실인 상황을 주입 (기대값 그대로)
+        monkeypatch.setattr(rl, f"_hold_measure_{_k}", lambda _k=_k: {"state": "high", "text": f"{_k} high (주입)"})
     assert rl.cmd_hold_next("R375@cccccccccccccccc", reason) == rc
+
+
+def test_p0_hold_memory_claim_refused_when_measured_low(rl, tmp_path, monkeypatch):
+    """대조 (12-22): «메모리 85% · 무거운 실행 대기» 라도 실측이 낮으면 보류 거부 (rc 4) · 승인·앞 작업 사유는 측정과 무관하게 그대로."""
+    for _k in ("usage", "memory", "cpu"):
+        monkeypatch.setattr(rl, f"_hold_measure_{_k}", lambda _k=_k: {"state": "low", "text": f"{_k} low (주입)"})
+    assert rl.cmd_hold_next("R375@cccccccccccccccc", "메모리 85% · 무거운 실행 대기") == 4
+    assert rl.cmd_hold_next("R375@cccccccccccccccc", "앞 작업 결과 파일이 필요함") == 0
+    assert rl.cmd_hold_next("R375@dddddddddddddddd", "appr-1234abcd 승인 대기 중") == 0
 
 
 # ---- 1c45d509 (0b6806df 재현): PARTIAL 뒤 세션 관련 후속 후보 ----

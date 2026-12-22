@@ -1952,7 +1952,10 @@ def _auto_write(sid: str, data: dict) -> None:
         _auto_file(sid).write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
 
 
-def _held_now(seen: dict, view: bool = True) -> dict:
+HOLD_FACTS_TTL_SEC = 60   # 보류 재검증 측정 캐시 수명 (Stop 평가마다 CPU 를 다시 재지 않게 · 세션 상태 파일에 함께 저장)
+
+
+def _held_now(seen: dict, view: bool = True, dropped: "dict | None" = None, verify: bool = True) -> dict:
     """지금만 못 하는 후보(자원·파일·앞 작업 의존) — 사유와 함께 이 세션에서만 BG_MAX_MIN 분 동안 건너뜀 (후보 상태는 바꾸지 않음).
     12-22 R375 (사용자 «80건을 왜 기다려»): 판정 대기 보류는 90분이 아니라 «그 요청의 리뷰 파일이 바뀔 때까지» 유지
     (review_fp 기록분만 · 최대 JUDGE_HOLD_MAX_H) — 종전엔 90분마다 같은 후보가 다시 나와 같은 사유로 재보류만 반복(07:00 전후 실측)."""
@@ -1976,11 +1979,30 @@ def _held_now(seen: dict, view: bool = True) -> dict:
     #   view=False = 저장용(보류 기록 보존 · 이 해제는 보여 줄 때만 — 저장 경로가 걸러진 목록을 다시 써 기록이 지워지던 것 방지)
     if not view:
         return out
+    # 12-22 R375 (19:14~19:19 gate113 차단 12건): 이미 저장된 보류·차단도 읽을 때 같은 검증을 다시 한다 — 지금 무효(실측과 다른 자원 주장 ·
+    #   게이트 스테이징·커밋·push 근거 파일 충돌/의존만)인 기록은 후보에서 빼지 않는다 (기록은 지우지 않음 · dropped 로 사유 전달 → 무효 표시)
+    #   verify=False = 상태 지문 계산용 (측정에 따라 지문이 흔들리지 않게 재검증 없이 저장된 그대로)
+    _hf = seen.get("_hold_facts") if isinstance(seen.get("_hold_facts"), dict) else {}
+    _facts: dict = dict(_hf.get("facts") or {}) if 0 <= now - float(_hf.get("at") or 0) <= HOLD_FACTS_TTL_SEC else {}
+    _n0 = len(_facts)
+    _aud: dict = {}
+    for k in list(out):
+        if not verify:
+            _aud[k] = {"judge_only": False}
+            continue
+        a = _aud[k] = _hold_reason_audit(str(out[k].get("reason") or ""), bool(out[k].get("blocked")), _facts)
+        if a["invalid"] and not a["valid"] and not a["judge"]:
+            if dropped is not None:
+                dropped[k] = _hold_reject_text(a)[:300]
+            out.pop(k)
+    if verify and len(_facts) != _n0 and "_hold_facts_keep" in seen:   # independent_next 만 저장을 요청 (그 밖의 호출은 읽기 전용)
+        seen["_hold_facts"] = {"at": now, "facts": _facts}
     _res: dict = {}
     for k in list(out):
         r = str(out[k].get("reason") or "")
         rid, _sep, key = k.partition("@")
-        if not key or not _JUDGE_ONLY_RX.search(r) or _OTHER_CONSTRAINT_RX.search(r) or re.search(r"잔여\s*처리\s*:", r):
+        _old = bool(_JUDGE_ONLY_RX.search(r) and not _OTHER_CONSTRAINT_RX.search(r))
+        if not key or not (_old or _aud[k]["judge_only"]) or re.search(r"잔여\s*처리\s*:", r):
             continue
         if rid not in _res:
             _res[rid] = dev_residual(rid)
@@ -2411,6 +2433,280 @@ def _hold_claim_facts(reason: str, mem=None, gates=None, appr=None) -> dict:
     return out
 
 
+# 12-22 R375 (사용자 «절대 미룰 수 없어 · 증명해 · 완전봉쇄 · 무조건 개발»): 19:14~19:19 gate113 대기 중 Stop 이 내민 후보 12건이
+#   전부 --blocked 로 수락돼 개발 0건 (dispatch-log 10:14:00~10:19:31Z). 수락된 사유가 사실과 달랐다 —
+#   ① «자원(토큰): 세션 사용량 93%» (실측 13%) ② «자원(CPU): 부하 69~78%» (18:16 게이트 로그를 옮겨 적음 · 실측 0%)
+#   ③ «파일 충돌: … gate113 스테이징» 에 다른 범주 글자를 붙여 _gate_file_conflict_only 우회 ④ «선행 의존: gate113 커밋·push 뒤»
+#   ⑤ 판정 대기를 «외부/사용자 결정» 범주 이름으로 적어 R995(판정 대기 ≠ BLOCKED) 우회.
+#   원인 = 사유를 «글자가 있나» 로만 봄(_HOLD_CONSTRAINT_RX·_OTHER_CONSTRAINT_RX) → 사유를 절(« · ») 단위 범주로 나눠 범주마다 검증:
+#   토큰 = usage_offload.usage_trust(멈춤선 STOP_PCT) · 메모리 = repair_sandbox(물리 RAM ≥ constrained_pct 또는 admission blocked) ·
+#   CPU = repair_sandbox.cpu_load ≥ gate_cpu_target_pct · 측정 실패 = UNKNOWN(수락 근거 아님) · 게이트 스테이징·커밋·push 를 근거로 한
+#   파일 충돌·선행 의존 = 무효(게이트는 고정 사본) · 판정 대기는 범주 이름과 무관하게 판정 대기. 무효 범주를 뺀 뒤 유효 범주가 없으면 거부.
+#   CPU·메모리·자원 주장은 수치 유무·«개발 단계» 표기·--blocked 여부와 무관하게 전부 실측 대조 (12-22 사용자 결정 «완전봉쇄») ·
+#   실측 조건(측정 오염)·승인·외부/사용자 결정·게이트와 무관한 파일 충돌/의존은 종전대로.
+#   같은 후보 --blocked 재차단 상한 = starvation_hold_max × 2 회 (보류+차단 합계) — 넘으면 승인·외부/사용자 결정·실측으로 받쳐진 자원 제약만 허용.
+_SEG_SPLIT_RX = re.compile(r"\s+[·•|]\s+|[;\n]+")
+_SEG_REEVAL_RX = re.compile(r"^\s*재평가\s*[:=]?")
+_SEG_DEV_DONE_RX = re.compile(r"^\s*개발\s*단계\s*완료")
+_CL_APPROVAL_RX = re.compile(r"승인|유료|approval|appr-", re.I)
+# 승인 절에 판정 대기 글자가 함께 있으면 «실제 승인 대상» 이 적힌 때만 승인 범주 (실기록: «개발 단계 불가: 승인 — … 판정 대기» 로 판정 대기를 승인으로 적음)
+_CL_APPROVAL_REAL_RX = re.compile(r"유료|비용|appr-|approval|사용자\s*승인|관리자|권한|승인\s*(?:전|대기|요청\s*중|필요)", re.I)
+# 토큰 범주 = 사용량이 차서 못 한다는 «주장» 만 (실기록 오탐 제외: «L1 토큰 최적화» 같은 작업 주제 · «토큰 캐시 실측» · 사용자 지시 «세션 토큰 아껴»)
+_CL_TOKEN_RX = re.compile(r"자원\s*\(\s*(?:토큰|사용량)|(?:토큰|사용량|한도)[^·]{0,14}?\d+(?:\.\d+)?\s*(?:%|퍼센트|프로)|"
+                          r"(?:토큰|사용량|한도|쿼터|quota)\s*(?:이|가|을|를)?\s*(?:부족|소진|초과|모자|임박|거의|다\s*(?:참|씀))", re.I)
+_CL_USER_SAVE_RX = re.compile(r"사용자[^·]{0,20}(?:토큰|사용량)[^·]{0,6}아껴|«[^»]*(?:토큰|사용량)[^»]*아껴[^»]*»")
+_CL_MEM_RX = re.compile(r"메모리|RAM", re.I)
+_CL_CPU_RX = re.compile(r"CPU|(?<!무)부하", re.I)
+_CL_RES_RX = re.compile(r"자원|디스크")
+_CL_MEASURE_RX = re.compile(r"실측|측정|오염|기준선|유휴|단독")
+_CL_QUANT_RX = re.compile(r"\d+(?:\.\d+)?\s*(?:%|퍼센트|프로)")
+_CL_FILEDEP_RX = re.compile(r"파일\s*충돌|같은\s*파일|충돌|선행|의존|앞\s*작업|결과\s*(?:파일|필요)|스테이징|"
+                            r"(?:커밋|commit|push|병합)\s*(?:전|뒤|후|직후|대기)|어긋", re.I)
+_CL_HOLDER_RX = re.compile(r"다른\s*(?:세션|에이전트|워커|작업자|PC)|에이전트|agent|세션|워커|lane|잠금|lock|앞\s*작업|결과\s*(?:파일|필요)", re.I)
+_CL_JUDGE_RX = re.compile(r"판정\s*대기|판정이?\s*(?:올라오|나오|내려오)|key\s*(?:의\s*)?판정|검토자\s*(?:확인|결정|판정)|"
+                          r"독립\s*검(?:토|증)\s*(?:대기|우선)|판정\s*요청|(?:ChatGPT|독립)\s*(?:독립\s*)?(?:판정|검토)|"
+                          r"종결\s*(?:확인\s*)?요청|검토\s*요청")
+_CL_EXTERNAL_RX = re.compile(r"외부|사용자\s*결정|다른\s*PC|권한|네트워크")
+_CL_USER_ORDER_RX = re.compile(r"사용자[^·]{0,10}지시")
+
+
+def _hold_measure_usage() -> dict:
+    """플랜 사용량 실측 {state: high|low|unknown, text} — 정본 usage_offload.usage_trust · 멈춤선 STOP_PCT (수치만 · 비밀값 없음)."""
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+        import usage_offload as _uo
+        t = _uo.usage_trust()
+        stop = float(_uo.STOP_PCT)
+        st, use = str(t.get("state")), dict(t.get("usage") or {})
+        if st == "EXHAUSTED":
+            return {"state": "high", "text": f"사용량 {max(use.values()):g}% ≥ 멈춤선 {stop:g}%"}
+        if st == "VALID" and use:
+            return {"state": "low", "text": f"사용량 {max(use.values()):g}% < 멈춤선 {stop:g}%"}
+        return {"state": "unknown", "text": f"사용량 [UNKNOWN] {st} · {str(t.get('reason') or '')[:60]}"}
+    except Exception as e:  # noqa: BLE001
+        return {"state": "unknown", "text": f"사용량 [UNKNOWN] 측정 실패({type(e).__name__})"}
+
+
+def _hold_measure_memory() -> dict:
+    """물리 RAM 실측 {state, text} — 정본 repair_sandbox.commit_memory·admission_thresholds(constrained_pct) · admission blocked 도 high."""
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+        import math
+        import repair_sandbox as _sb
+        cm = _sb.commit_memory()
+        lim = float(_sb.admission_thresholds()["constrained_pct"])
+        pct = float(cm["phys_percent"]) if cm.get("measured") else float("nan")
+        if not (math.isfinite(pct) and 0 <= pct <= 100):
+            return {"state": "unknown", "text": "메모리 [UNKNOWN] 측정 실패"}
+        if pct >= lim:
+            return {"state": "high", "text": f"물리 RAM {pct:g}% ≥ {lim:g}%"}
+        if _memory_state() == "blocked":
+            return {"state": "high", "text": f"메모리 admission blocked (물리 RAM {pct:g}%)"}
+        return {"state": "low", "text": f"물리 RAM {pct:g}% < {lim:g}%"}
+    except Exception as e:  # noqa: BLE001
+        return {"state": "unknown", "text": f"메모리 [UNKNOWN] 측정 실패({type(e).__name__})"}
+
+
+def _hold_measure_cpu() -> dict:
+    """전체 CPU 부하 실측 {state, text} — 정본 repair_sandbox.cpu_load · 높음 임계 = 정책 gate_cpu_target_pct (회귀 일꾼과 같은 값)."""
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+        import repair_sandbox as _sb
+        import statistics
+        try:                                   # 표본 수 = 정책 gate_cpu_samples (회귀 일꾼과 같은 값 · 순간 튐 1회로 주장을 받치지 않게 중앙값)
+            n = int(_sb._policy().get("gate_cpu_samples", 3))
+        except Exception:  # noqa: BLE001
+            n = 3
+        xs = [_sb.cpu_load() for _ in range(n if 1 <= n <= 9 else 3)]
+        v = None if any(x is None for x in xs) else statistics.median(xs)
+        lim = float(_sb.cpu_cap(0, 1).get("target") or 0)
+        if v is None or not 0 < lim <= 100:
+            return {"state": "unknown", "text": "CPU [UNKNOWN] 측정 실패"}
+        return {"state": "high" if v >= lim else "low", "text": f"CPU 부하 {v:g}% {'≥' if v >= lim else '<'} {lim:g}%"}
+    except Exception as e:  # noqa: BLE001
+        return {"state": "unknown", "text": f"CPU [UNKNOWN] 측정 실패({type(e).__name__})"}
+
+
+# 12-22 독립 검토(Opus · 탐침 c1~c4·p1~p3) 반영: ① 유효 범주에도 내용 근거 요구(범주 낱말만 덧붙인 절은 버림 · 승인 = appr-ID·유료/비용·
+#   사용자 승인 대상 또는 실제 대기 승인 요청 · 외부/사용자 결정 = 대상 명시 · 파일 충돌/의존 = 보유 주체 · 실측 조건 = 측정 대상)
+#   ② 같은 절에 CPU·메모리·디스크·자원 낱말이 있으면 «실측» 글자가 있어도 자원 대조 먼저 ③ 게이트 동의어 나열 대신 «보유 주체 없는
+#   파일 충돌·의존 = 무효» · 커밋/push/스테이징 대기는 다른 세션·에이전트가 주체일 때만 ④ 리뷰·검토·회신·판정 넓은 패턴 = 판정 대기
+#   ⑤ «/approve 대기» 인정 ⑥ 디스크는 여유 공간 실측 · 모호한 «자원» 은 메모리·사용량·디스크만(CPU 단독 X)
+#   ⑦ CPU 는 --blocked 근거가 되려면 «개발 단계 완료» 또는 무거운 실행·실측 대상이 적혀 있어야 (CPU 부하는 작업 폴더 개발을 막지 않음)
+_CL_DISK_RX = re.compile(r"디스크|disk|저장\s*공간", re.I)
+_CL_APPROVAL_EVID_RX = re.compile(r"appr-[0-9a-z]+|/approve|유료|비용|과금|결제|관리자|사용자\s*승인", re.I)
+_CL_HEAVY_RX = re.compile(r"무거운|시험\s*묶음|실측|측정|벤치|E2E|회귀\s*실행|부하\s*시험|빌드", re.I)
+_CL_DEV_IMPOSSIBLE_RX = re.compile(r"개발\s*단계\s*불가")
+_CL_OTHER_HOLDER_RX = re.compile(r"다른\s*(?:계정\s*)?(?:세션|에이전트|워커|작업자|PC)|하위\s*에이전트|서브\s*에이전트|subagent|"
+                                 r"에이전트\s*\(?[0-9a-z]{4,}|세션\s*[0-9a-f]{6,}", re.I)
+_CL_DEP_HOLDER_RX = re.compile(r"앞\s*작업|결과\s*(?:파일|필요)|R\d+(?:[@#]\w+)?")
+_CL_COMMIT_WAIT_RX = re.compile(r"(?:커밋|commit|push|병합|스테이징|고정)\s*(?:전|뒤|후|직후|대기|중|묶음)|스테이징", re.I)
+_CL_JUDGE_WIDE_RX = re.compile(r"(?:판정|리뷰|검토|회신|심사)[^·]{0,12}?(?:대기|기다|회신\s*전|요청|올라오|나오|내려오|받)|"
+                               r"(?:ChatGPT|독립|리뷰어|검토자)\s*(?:독립\s*)?(?:판정|검토|리뷰|확인|결정)|key\s*(?:의\s*)?판정|"
+                               r"종결\s*(?:확인\s*)?요청")
+_CL_LABEL_STRIP_RX = re.compile(r"개발\s*단계\s*(?:불가|완료)?|외부|사용자\s*결정|다른\s*PC|권한|네트워크|조건|차단|필요|대기|승인|"
+                                r"실측|측정|오염|유휴|단독|파일\s*충돌|충돌|선행|의존|기타|제약|종류|[\s:·,()\-—=/«»\[\].]")
+_CL_ETC_EVID_RX = re.compile(r"R\d+|[0-9a-f]{8}")
+
+
+def _seg_body(seg: str) -> int:
+    """범주 낱말·기호를 뺀 뒤 남는 글자 수 — 범주 낱말만 있는 절(대상·근거 없음) 판별."""
+    return len(_CL_LABEL_STRIP_RX.sub("", seg or ""))
+
+
+def _hold_measure_disk() -> dict:
+    """작업 폴더 볼륨 여유 공간 실측 {state, text} — 높음(부족) = 여유 < 정책 min_free_gb (기존 디스크 정책 값)."""
+    try:
+        import shutil
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+        import repair_sandbox as _sb
+        lim = float(_sb._policy().get("min_free_gb", 10))
+        free = shutil.disk_usage(str(ROOT)).free / 1024 ** 3
+        return {"state": "high" if free < lim else "low", "text": f"디스크 여유 {free:.1f}GB {'<' if free < lim else '≥'} 최소 {lim:g}GB"}
+    except Exception as e:  # noqa: BLE001
+        return {"state": "unknown", "text": f"디스크 [UNKNOWN] 측정 실패({type(e).__name__})"}
+
+
+def _hold_measure_approvals() -> dict:
+    """대기 중 승인 요청 실측 {state, text} — 정본 _pending_approvals (approval-gate 기록 · 읽기 전용)."""
+    n = _pending_approvals()
+    if n is None:
+        return {"state": "unknown", "text": "승인 요청 [UNKNOWN] 조회 실패"}
+    return {"state": "high" if n > 0 else "low", "text": f"대기 중 승인 요청 {n}건"}
+
+
+_HOLD_MEASURES = {"usage": "_hold_measure_usage", "memory": "_hold_measure_memory", "cpu": "_hold_measure_cpu",
+                  "disk": "_hold_measure_disk", "approvals": "_hold_measure_approvals"}
+
+
+def _hold_reason_audit(reason: str, blocked: bool = False, facts: "dict | None" = None) -> dict:
+    """보류·차단 사유를 절 단위 범주로 나눠 검증 → {valid: [범주], invalid: [{cat, seg, why}], judge: bool, judge_only: bool}.
+    facts = 측정을 한 번만 하려는 캐시(dict · 키 usage·memory·cpu·disk·approvals) · 시험은 _hold_measure_* 를 바꿔 주입."""
+    facts = {} if facts is None else facts
+
+    def fact(k):
+        if not (isinstance(facts.get(k), dict) and facts[k].get("state") in ("high", "low", "unknown")):
+            facts[k] = globals()[_HOLD_MEASURES[k]]()
+        return facts[k]
+
+    r = reason or ""
+    dev_done = bool(re.search(r"개발\s*단계\s*완료", r))
+    user_reeval = bool(re.search(r"재평가[^·]{0,6}사용자[^·]{0,12}(?:답변|지시|결정|승인|해제)", r))
+    valid, invalid, judge = [], [], False
+
+    def bad(cat, seg, why):
+        invalid.append({"cat": cat, "seg": seg[:80], "why": why})
+
+    def measured(cat, seg, keys) -> bool:
+        got = [fact(k) for k in keys]
+        if any(g["state"] == "high" for g in got):
+            return True
+        unk = any(g["state"] == "unknown" for g in got)
+        bad(cat, seg, ("측정 불가(UNKNOWN) — 수락 근거 아님: " if unk else "실측과 다름: ") + " · ".join(g["text"] for g in got))
+        return False
+
+    def approval(seg) -> "bool | None":
+        """승인 근거 — True 유효 · False 근거 없음 · None 승인 낱말 없음."""
+        if not _CL_APPROVAL_RX.search(seg):
+            return None
+        if _CL_APPROVAL_EVID_RX.search(seg):
+            return True
+        return fact("approvals")["state"] == "high"
+
+    def external(seg) -> "bool | None":
+        if _CL_USER_SAVE_RX.search(seg):
+            return True
+        if not (_CL_EXTERNAL_RX.search(seg) or _CL_USER_ORDER_RX.search(seg)):
+            return None
+        return bool(_seg_body(seg) >= 4 or user_reeval or re.search(r"(?:다른|외부)\s*(?:PC|환경|CI|도구|장비)", seg))
+
+    def filedep(seg) -> "bool | None":
+        if not _CL_FILEDEP_RX.search(seg):
+            return None
+        other = bool(_CL_OTHER_HOLDER_RX.search(seg))
+        if (_CL_COMMIT_WAIT_RX.search(seg) or _GATE_RX.search(seg)) and not other:
+            return False                           # 게이트·커밋·push·스테이징 대기 = 다른 세션·에이전트가 주체일 때만 제약
+        return other or bool(_CL_DEP_HOLDER_RX.search(seg))
+
+    FD_WHY = ("보유 주체(다른 세션·에이전트·앞 작업·R번호) 없는 파일 충돌·의존 — 회귀 게이트는 고정 사본에서 실행 · "
+              "게이트 스테이징·커밋·push 대기는 작업 폴더 개발을 막지 않음")
+    for seg in (x.strip() for x in _SEG_SPLIT_RX.split(r)):
+        if not seg or _SEG_REEVAL_RX.search(seg) or _SEG_DEV_DONE_RX.search(seg):
+            continue
+        if _CL_USER_SAVE_RX.search(seg):
+            valid.append("외부/사용자 결정")             # 사용자 작업량 제한 지시(«토큰 아껴») = 사용자 결정 (execution-contract § 2)
+            continue
+        # ① 자원 낱말이 있으면 다른 글자(«실측» 등)와 무관하게 자원 대조 먼저
+        res = []
+        if _CL_TOKEN_RX.search(seg):
+            res.append(("자원(토큰)", ["usage"]))
+        if _CL_CPU_RX.search(seg):
+            res.append(("자원(CPU)", ["cpu"]))
+        if _CL_MEM_RX.search(seg):
+            res.append(("자원(메모리)", ["memory"]))
+        if _CL_DISK_RX.search(seg):
+            res.append(("자원(디스크)", ["disk"]))
+        if not res and re.search(r"자원", seg):
+            res.append(("자원", ["memory", "usage", "disk"]))      # 모호한 «자원» = CPU 단독으로는 받치지 않음
+        if res:
+            for cat, keys in res:
+                if not measured(cat, seg, keys):
+                    continue
+                if cat == "자원(CPU)" and blocked and (_CL_DEV_IMPOSSIBLE_RX.search(seg)
+                                                        or not (dev_done or _CL_HEAVY_RX.search(seg))):
+                    bad(cat, seg, f"{fact('cpu')['text']} 이지만 CPU 부하는 무거운 시험·실측만 막음 — 작업 폴더 개발은 진행 "
+                                  "(개발 단계를 끝냈으면 «개발 단계 완료: …» 와 남은 무거운 실행을 적기)")
+                    continue
+                valid.append(cat)
+            if approval(seg):
+                valid.append("승인")
+            if _CL_USER_ORDER_RX.search(seg) or re.search(r"사용자\s*결정", seg):
+                valid.append("외부/사용자 결정")      # 같은 절에 사용자 지시·결정이 적힌 경우 (예: «주간 토큰 95%·사용자 정리 지시»)
+            if filedep(seg) and _CL_OTHER_HOLDER_RX.search(seg):
+                valid.append("파일 충돌·선행 의존")
+            continue
+        ap = approval(seg)
+        if ap:
+            valid.append("승인")
+            continue
+        if _CL_JUDGE_RX.search(seg) or _CL_JUDGE_WIDE_RX.search(seg):
+            judge = True                                 # 범주 이름(외부·승인·의존)과 무관하게 판정 대기
+            continue
+        if ap is False:
+            bad("승인", seg, f"승인 대상(appr-ID·/approve·유료/비용·사용자 승인) 없음 · {fact('approvals')['text']}")
+            continue
+        fd = filedep(seg)
+        if fd is not None:
+            if fd:
+                valid.append("파일 충돌·선행 의존")
+            else:
+                bad("파일 충돌·선행 의존", seg, FD_WHY)
+            continue
+        if _CL_MEASURE_RX.search(seg):
+            if _seg_body(seg) >= 4:
+                valid.append("실측 조건")
+            else:
+                bad("실측 조건", seg, "범주 낱말뿐 — 측정 대상 없음")
+            continue
+        ex = external(seg)
+        if ex is not None:
+            if ex:
+                valid.append("외부/사용자 결정")
+            else:
+                bad("외부/사용자 결정", seg, "범주 낱말뿐 — 대상(누구의 어떤 결정·어느 외부 환경) 없음")
+            continue
+        if _HOLD_CONSTRAINT_RX.search(seg):
+            if _CL_ETC_EVID_RX.search(seg) and _seg_body(seg) >= 4:
+                valid.append("기타")
+            elif _seg_body(seg) < 4:
+                bad("기타", seg, "범주 낱말뿐 — 근거 없음")
+    return {"valid": valid, "invalid": invalid, "judge": judge, "judge_only": judge and not valid}
+
+
+def _hold_reject_text(audit: dict) -> str:
+    return " / ".join(f"{i['cat']} «{i['seg']}» = {i['why']}" for i in audit.get("invalid") or [])
+
+
 def cmd_hold_next(cid: str, reason: str, blocked: bool = False) -> int:
     """hold-next <후보 ID> --reason <8자 이상> — 실제 제약이 있는 작업만 잠시 건너뛰고 그다음 후보로 (완료·차단 처리 아님).
     a79db046 기아 방지: 같은 후보를 이 세션에서 starvation_hold_max 번 넘게 보류하면 거부 (rc 3) — 실제 배정(dispatch-start)하거나
@@ -2436,22 +2732,49 @@ def cmd_hold_next(cid: str, reason: str, blocked: bool = False) -> int:
         print(f"[ledger] {cid} 보류 거부 — 실제 제약 근거가 없음. 사유에 파일 충돌·선행 의존(R·커밋)·자원(메모리·CPU)·승인·실측 조건·"
               "외부/사용자 결정 중 무엇인지 적으세요 (자의적 일괄 보류 금지)", file=sys.stderr)
         return 4
+    # 12-22 R375: 범주별 실측 대조 — 무효 범주(실측과 다른 자원 주장·게이트 근거 파일 충돌/선행 의존)를 뺀 뒤 유효 범주가 없으면 거부
+    audit = _hold_reason_audit(reason, blocked)
+    if audit["invalid"] and not audit["valid"] and not audit["judge"]:
+        print(f"[ledger] {cid} {'차단' if blocked else '보류'} 거부 — 사유의 제약이 지금 사실과 맞지 않음: {_hold_reject_text(audit)} · "
+              "남은 유효 제약 없음 → 작업 폴더에서 지금 개발 (회귀 게이트는 고정 사본 · 게이트 중 보류 = git add·커밋·병합·무거운 시험 묶음뿐)",
+              file=sys.stderr)
+        try:
+            _dispatch_append({"event": "hold_rejected", "cid": cid, "reason": reason.strip()[:300], "blocked": bool(blocked),
+                              "invalid": audit["invalid"]})
+        except Exception:  # noqa: BLE001 — 거부 기록 실패가 거부 자체를 바꾸지 않는다
+            pass
+        return 4
+    # 판정 대기를 다른 범주 이름(«외부/사용자 결정: 판정대기» 등)으로 적은 것 = 판정 대기 (R995 · 범주 이름으로 우회 X)
+    _judge_only = bool((_JUDGE_ONLY_RX.search(reason) and not _OTHER_CONSTRAINT_RX.search(reason)) or audit["judge_only"])
+    _relabel = audit["judge_only"] and not (_JUDGE_ONLY_RX.search(reason) and not _OTHER_CONSTRAINT_RX.search(reason))
+    if _relabel and blocked:
+        print(f"[ledger] {cid} 차단(BLOCKED) 아님 — 사유의 실제 제약은 판정 대기뿐(다른 범주 이름으로 적어도 종결 대기) → "
+              "보류(리뷰 지문 유지)로만 기록 · 미충족 기준 개발은 계속", file=sys.stderr)
+        blocked = False
     seen = _auto_read(sid)
     hist = seen.get("hold_count") or {}
     n = int(hist.get(cid) or 0)
     # 12-22 R995: 판정 대기만 + 리뷰 잔여에 보고가 이미 답함(answered)·검토자 몫(reviewer) = 리뷰 지문 보류(리뷰 변경 전까지 1회) → 기아 상한 대상 아님
     _answered = False
-    if _JUDGE_ONLY_RX.search(reason) and not _OTHER_CONSTRAINT_RX.search(reason) and "@" in cid:
+    if _judge_only and "@" in cid:
         _r, _s, _k = cid.partition("@")
         # 12-22 R999: 리뷰에 이 key 의 잔여 문장이 아예 없음(owner None) = Claude 에게 요구된 것 없음(검토자 대조 몫) → 같은 예외
         #   (실측: ca24e814 «기타 미판정 key = 검토자 대조 몫 유지» 뒤 문장 없는 key 70여 건이 18회 상한으로 보류 거부 → Stop 이 매번 다시 배정)
         _answered = (dev_residual(_r).get(_k) or {}).get("owner") in ("answered", "reviewer", None) and bool(_review_fp(cid))
+    # 12-22 (T9 · 같은 후보 최대 58회 재차단 실측): --blocked 도 상한 — 보류+차단 합계가 starvation_hold_max × 2 를 넘으면
+    #   실제 배정(dispatch-start) 또는 승인(유료·권한)·외부/사용자 결정·실측으로 받쳐진 자원 제약이 있는 사유만 허용
+    _hard = {"승인", "외부/사용자 결정", "자원(토큰)", "자원(CPU)", "자원(메모리)", "자원(디스크)", "자원"} & set(audit["valid"])
+    if blocked and n >= _starvation_hold_max() * 2 and not _hard and not _answered:
+        print(f"[ledger] {cid} 차단 거부 — 이 세션에서 이미 {n}회 보류·차단 (재차단 상한 {_starvation_hold_max() * 2}). "
+              f"실제 배정: request-ledger.py dispatch-start {cid} --agent <실행 주체> · 차단을 유지하려면 승인(유료·권한 대기)·"
+              f"외부/사용자 결정·실측으로 확인되는 자원 제약을 사유에 (지금 유효 범주: {audit['valid'] or '없음'})", file=sys.stderr)
+        return 3
     if n >= _starvation_hold_max() and not blocked and not _answered:
         print(f"[ledger] {cid} 보류 거부 — 이 세션에서 이미 {n}회 보류 (기아 방지 · starvation_hold_max). "
               f"실제 배정: request-ledger.py dispatch-start {cid} --agent <실행 주체> · 지금 불가하면 --blocked 와 재평가 조건", file=sys.stderr)
         return 3
     # 12-22 R995: 판정 대기만이 사유인 보류는 «종결 대기» — BLOCKED(지금 불가) 아님 · 리뷰에 Claude 잔여가 있으면 보류 대신 개발
-    if _JUDGE_ONLY_RX.search(reason) and not _OTHER_CONSTRAINT_RX.search(reason):
+    if _judge_only:
         if blocked:
             print(f"[ledger] {cid} 차단 거부 — 판정 대기는 종결 대기일 뿐 지금 불가(BLOCKED)가 아님 · --blocked 없이 보류(리뷰 지문 유지)하고 "
                   "미충족 기준 개발은 계속", file=sys.stderr)
@@ -2464,15 +2787,21 @@ def cmd_hold_next(cid: str, reason: str, blocked: bool = False) -> int:
             if not re.search(r"잔여\s*처리\s*:", reason):
                 return 4
     held = _held_now(seen, view=False)
-    fp = _review_fp(cid) if _JUDGE_WAIT_RX.search(reason) else None
+    fp = _review_fp(cid) if (_JUDGE_WAIT_RX.search(reason) or _judge_only) else None
     held[cid] = {"reason": reason.strip()[:300], "at": int(_t.time()), **({"blocked": True} if blocked else {}),
                  **({"review_fp": fp} if fp else {})}
     hist[cid] = n + 1
     _guard_operational(_auto_file(sid))   # 6874944c: 시험의 운영 상태 쓰기 = 실패로 드러냄
-    _auto_write(sid, {**seen, "held": held, "hold_count": hist, "count": 0})
+    # 12-22 (Stop 경로 검토 1): 종전엔 여기서 반복 횟수 count 를 0 으로 되돌려 «보류만 하는 턴» 이 진척으로 세졌다 → 그대로 둔다
+    #   (진척 = 요청·판정 상태 변화(mark) 또는 새 턴 · 보류는 후보를 건너뛸 뿐 개발 진척이 아님)
+    _auto_write(sid, {**seen, "held": held, "hold_count": hist})
     claims = _hold_claim_facts(reason)
     _dispatch_append({"event": "blocked" if blocked else "hold", "cid": cid, "reason": reason.strip()[:300], "n": n + 1,
-                      **({"claims": claims} if claims else {})})
+                      **({"claims": claims} if claims else {}),
+                      **({"invalid": audit["invalid"], "valid": audit["valid"]} if audit["invalid"] else {})})
+    if audit["invalid"]:
+        print(f"[ledger] ⚠ {cid} 사유 중 무효 범주(수락 근거에서 제외): {_hold_reject_text(audit)} — 유효 범주 {audit['valid'] or ['판정 대기']} 로만 수락",
+              file=sys.stderr)
     print(f"[ledger] {cid} {'차단(BLOCKED)' if blocked else '잠시 보류'} ({f'리뷰 변경 전까지 · 최대 {JUDGE_HOLD_MAX_H}시간' if fp else f'{BG_MAX_MIN}분'} · 이 세션만 · {n + 1}회째): {reason.strip()[:120]}")
     for k, c in claims.items():
         if c.get("verdict") == "unverified":
@@ -3171,6 +3500,17 @@ def _gate_resume_notice(sid: str, seen: dict, gate_bg: bool, now: "int | None" =
             "결과 확인 → 통과면 커밋·push · 실패면 새 실패 원인 분석 (같은 이벤트는 다시 안내 X)")
 
 
+# 12-22 R375 실측: agent="opus-gate-rechunk"(Opus 하위 에이전트) 배정을 메인 몫으로 세어 Stop 이 «계속 개발» 로 4회 연속 막음
+#   → 위임 = 실행자 앞머리 낱말(종전 목록 + 모델명 opus·sonnet·fable·mythos) 또는 Agent 도구 원시 id(a + 16 hex)
+_DELEGATED_AGENT_RX = re.compile(r"(?:(?:subagent|agent|codex|gemini|haiku|worker|copilot|cursor|opus|sonnet|fable|mythos)\b"
+                                 r"|a[0-9a-f]{16}\b)", re.I)
+
+
+def _delegated_agent(agent) -> bool:
+    """배정 실행자가 메인이 아닌 위임(하위 에이전트·외부 워커)인가 — 메인(main·claude 등)이면 False."""
+    return bool(_DELEGATED_AGENT_RX.match(str(agent or "").strip()))
+
+
 def independent_next(payload: dict, data: dict | None = None) -> str:
     """12-10 사용자 지시 (병렬 자동 진행): 이 세션이 회귀 시험·승인·외부 응답을 기다리는 동안 실행 가능한 독립 작업이 있으면 안내문, 없으면 "".
     원인 실측: 종전 게이트는 «백그라운드 작업 running = 할 일 없음» 으로 보고 멈춤을 허용했고 선택기(next_candidate)를 읽지 않았다
@@ -3243,7 +3583,7 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
     #   (12-15 게이트 B 실측: subagent:a 배정을 own_open 으로 다시 안내해 test_independent_next_skips_running_dispatch 실패)
     own_open = [cid for cid, e in _open.items() if e.get("sid") == sid and e.get("lane", "dev") == "dev"
                 and not (e.get("waiting") and _bg_any)
-                and not re.match(r"(subagent|agent|codex|gemini|haiku|worker|copilot|cursor)\b", str(e.get("agent") or ""), re.I)]
+                and not _delegated_agent(e.get("agent"))]
     if not run and not (gate_bg or mine or own_open):          # 후보 0 · 이 세션과 무관 = 종전대로 (미전달 작업 확인은 관련 세션만 · 아래)
         return ""
     import hashlib as _hl
@@ -3261,7 +3601,21 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
             f.write_text(json.dumps(seen, ensure_ascii=False), encoding="utf-8")
         except (OSError, LedgerError):   # 쓰기 차단(시험)·실패 = 안내 안 함 (쓰기는 막힌 그대로)
             gate_note = ""     # ACK 를 못 남기면 같은 안내가 반복될 수 있어 안내하지 않음
-    held = _held_now(seen)
+    _inv: dict = {}
+    seen["_hold_facts_keep"] = True          # 이 평가에서 잰 값을 세션 상태에 60초 보관 (다음 Stop 이 다시 재지 않게)
+    held = _held_now(seen, dropped=_inv)
+    seen.pop("_hold_facts_keep", None)
+    _new_inv = [c for c in _inv if isinstance((seen.get("held") or {}).get(c), dict) and not seen["held"][c].get("invalid")]
+    if _new_inv:                   # 12-22 R375: 지금 무효인 보류·차단 = 기록은 남기고 무효 표시만 (dispatch-log 1회 · 후보로 복귀)
+        try:
+            _guard_operational(f)
+            for cid in _new_inv:
+                seen["held"][cid]["invalid"] = _inv[cid]
+            f.write_text(json.dumps(seen, ensure_ascii=False), encoding="utf-8")
+            for cid in _new_inv:             # 원장에 표시를 남긴 뒤에만 dispatch-log (쓰기 실패 시 같은 줄이 반복해 쌓이지 않게)
+                _dispatch_append({"event": "hold_invalid", "cid": cid, "hold_at": seen["held"][cid].get("at"), "why": _inv[cid]})
+        except (OSError, LedgerError):   # 쓰기 실패 = 표시만 못 함 (후보 복귀는 그대로 · 다음 평가에서 다시 표시)
+            pass
     _rel = _reeligible_holds(held, gate_bg)
     if _rel:                       # 7d710b12: 조건이 풀린 보류만 해제 · 해제 기록 1회 (보류 항목을 지우므로 같은 해제가 반복되지 않음)
         try:
@@ -3448,7 +3802,7 @@ def _stop_state_fp(payload: dict, cp: dict) -> str:
         # R375 7d710b12 (12-20 gate44 실측): 첫 독립 후보를 hold-next 로 보류해도 지문이 그대로라 재진입 억제(_contract_seen)가
         #   «그다음» 후보(831987ac)까지 가려 Stop 이 통과했다 → 유효한 보류 목록도 상태에 넣어 보류·만료마다 다음 후보를 1회 다시 안내
         try:
-            parts.append(sorted(_held_now(_auto_read(sid))))
+            parts.append(sorted(_held_now(_auto_read(sid), verify=False)))
         except Exception:  # noqa: BLE001 — 보류 기록 못 읽음 = 빈 목록 (지문 계산은 유지)
             parts.append([])
         return _hl.sha256(json.dumps(parts, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()[:20]
@@ -3654,8 +4008,24 @@ def _cmd_gate_core() -> int:
     except Exception:  # noqa: BLE001 — 감지 실패로 Stop 을 막지 않는다 (기록 없음 = 판단 보류)
         pass
 
+    def _own_open_dev(payload) -> bool:
+        """이 세션(메인)이 시작해 아직 끝내지 않은 개발 배정이 있는가 (independent_next 의 own_open 과 같은 기준 · 조회 실패 = False)."""
+        try:
+            sid = str(payload.get("session_id") or "")
+            bg = bool(stop_background_tasks(payload))
+            return bool(sid) and any(
+                e.get("sid") == sid and e.get("lane", "dev") == "dev" and not (e.get("waiting") and bg)
+                and not _delegated_agent(e.get("agent"))
+                for e in dispatch_running().values())
+        except Exception:  # noqa: BLE001
+            return False
+
     def _nxt(payload, data):
-        return "" if _contract_seen else independent_next(payload, data)
+        # 12-22 (Stop 경로 검토 2·3): 계약 안내를 같은 상태로 이미 냈어도(_contract_seen) 이 세션 소유 열린 개발 배정이 있으면
+        #   독립 후보 안내를 끄지 않는다 — 종전엔 "" 을 돌려 아래 «백그라운드 진행 중 → Stop 허용» 으로 바로 빠졌다
+        if _contract_seen and not _own_open_dev(payload):
+            return ""
+        return independent_next(payload, data)
     # 2026-11-18 R310 fail-closed: 원장이 깨지고 복구본도 없으면 예전엔 main 의 LedgerError 처리가 0 을 돌려
     #   미완료가 있어도 Stop 이 통과했다 (격리 사본 실측 rc=0). 읽지 못한 원장 = 완료 확인 불가 → 막고 복구 안내.
     #   무한 차단은 기존 반복 해제(_gate_loop_exceeded) 가 같은 기준으로 푼다.

@@ -188,6 +188,8 @@ def test_yield_is_held_only_while_work_exists(tmp_path, monkeypatch):
 def test_hold_next_skips_only_constrained_work_for_this_session(tmp_path, monkeypatch):
     """지금만 못 하는 작업(자원·의존성)은 사유를 적고 건너뜀 — 나머지는 계속 · 전부 보류면 대기 허용 · 다른 세션·상태 파일에 영향 없음."""
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", SID)
+    # 12-22 R375: 보류 사유의 «자원» 주장은 실측 대조 → 하위 프로세스에는 기존 임계 환경 변수로 «메모리 높음» 구간을 주입 (PC 부하 무관 · 기대값 그대로)
+    monkeypatch.setenv("ORCH_MEM_CONSTRAINED_PERCENT", "1")
     _prompt(tmp_path, "로그인 버그 고쳐줘", SID)
     _state(tmp_path)
     before = (tmp_path / ".ai-collab" / "state.json").read_bytes()

@@ -27,7 +27,15 @@ def rl(tmp_path, monkeypatch):
     m._real_memory_state, m._real_usage_state = m._memory_state, m._usage_state      # 3분류 함수 자체 시험용
     monkeypatch.setattr(m, "_memory_state", lambda: "normal")
     monkeypatch.setattr(m, "_usage_state", lambda: "normal")
+    _res(m, monkeypatch, "high")     # 이 파일의 «부하·자원» 보류 사유 = 실제로 자원이 높은 상황 (12-22 실측 대조 · 기대값 그대로)
     return m
+
+
+def _res(m, monkeypatch, state):
+    """자원 실측 주입 — 12-22 R375: 보류 사유의 자원(CPU·메모리·사용량) 주장은 실측과 대조된다 (request-ledger._hold_measure_*).
+    시험이 실제 PC 부하에 좌우되지 않게 측정을 주입 · 계약 의미(실제로 자원이 높으면 보류 유지)는 그대로."""
+    for k in ("usage", "memory", "cpu"):
+        monkeypatch.setattr(m, f"_hold_measure_{k}", lambda k=k: {"state": state, "text": f"{k} {state} (주입)"})
 
 
 def _tok(rl, cid):
@@ -453,3 +461,31 @@ def test_735d_1_review_unknown_reported_in_lanes(rl, tmp_path, monkeypatch, caps
     rl.cmd_lanes()
     out = json.loads(capsys.readouterr().out)
     assert out["review_unknown"] == [cid] and cid in out["lanes"]["runnable"]   # 숨기지 않고 후보 유지 + UNKNOWN 명시
+
+
+# ── 12-22 R375: 자원 주장 실측 대조 · --blocked 재차단 상한 (대조 케이스) ──
+def test_hold_resource_claim_refused_when_measured_low(rl, monkeypatch):
+    """같은 사유라도 실측이 낮으면 보류 거부 (rc 4 · 기록 없음) — 높음 주입일 때만 위 시험들의 보류가 성립."""
+    _res(rl, monkeypatch, "low")
+    cid = "R375@10w10w10w10w10w1"
+    assert rl.cmd_hold_next(cid, "게이트 부하 간섭 사유") == 4
+    assert rl.cmd_hold_next(cid, "자원 간섭 사유 기록") == 4
+    assert cid not in (rl._auto_read("sess-test-a79d").get("held") or {})
+
+
+def test_blocked_recap_needs_hard_constraint(rl, monkeypatch):
+    """T9 (같은 후보 최대 58회 재차단 실측): 보류+차단 합계가 starvation_hold_max × 2 를 넘으면 --blocked 도 거부 (rc 3) —
+    승인·외부/사용자 결정·실측으로 받쳐진 자원 제약만 허용. 상한 이내의 명시 BLOCKED 는 종전대로."""
+    cid = "R375@b10ckb10ckb10ckb"
+    dep = "선행 의존: 앞 작업 결과 파일이 필요함 · 재평가: 앞 작업 완료 뒤"
+    assert rl.cmd_hold_next(cid, dep) == 0
+    assert rl.cmd_hold_next(cid, dep) == 0
+    assert rl.cmd_hold_next(cid, dep, blocked=True) == 0          # 3회째 · 상한(2×2) 이내 = 명시 BLOCKED 허용
+    assert rl.cmd_hold_next(cid, dep, blocked=True) == 0          # 4회째
+    assert rl.cmd_hold_next(cid, dep, blocked=True) == 3          # 5회째 = 재차단 상한 → 실제 배정 요구
+    assert rl.cmd_hold_next(cid, "실측 조건: spawn p95 전후 비교는 조용한 구간 필요 · 개발 단계 완료: 측정 스크립트", blocked=True) == 3
+    assert rl.cmd_hold_next(cid, "사용자 결정 필요 · 재평가: 사용자 답변 뒤", blocked=True) == 0      # 사용자 결정 = 허용
+    assert rl.cmd_hold_next(cid, "승인: 유료 호출 비용 승인 대기", blocked=True) == 0                   # 승인 = 허용
+    assert rl.cmd_hold_next(cid, "자원(메모리): 물리 RAM 86%", blocked=True) == 0                       # 실측 높음 = 허용
+    _res(rl, monkeypatch, "low")
+    assert rl.cmd_hold_next(cid, "자원(메모리): 물리 RAM 86%", blocked=True) == 4                       # 실측 낮음 = 사유 자체가 무효

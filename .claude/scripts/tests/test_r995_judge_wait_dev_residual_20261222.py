@@ -162,6 +162,8 @@ def test_reviewer_owner_when_no_resubmit_required(rl):
 
 def test_reviewer_owned_hold_bypasses_starvation(rl, monkeypatch):
     monkeypatch.setattr(rl, "_starvation_hold_max", lambda: 1)
+    for _k in ("usage", "memory", "cpu"):   # 12-22: 자원 주장은 실측 대조 → 실제로 높은 상황을 주입 (기대값 그대로)
+        monkeypatch.setattr(rl, f"_hold_measure_{_k}", lambda _k=_k: {"state": "high", "text": f"{_k} high (주입)"})
     cid = f"R375@{K_REV}"
     assert rl.cmd_hold_next(cid, J) == 0
     assert rl.cmd_hold_next(cid, J) == 0            # 검토자 몫 판정 대기 = 리뷰 지문 보류 · 기아 상한 대상 아님
@@ -327,3 +329,10 @@ def test_candidate_open_matches_producer(rl, states, indep, expect):
           "review_items_required": {K_DEV: {"names": req}},
           "review_items_seen": {K_DEV: {"needs_independent": bool(indep)}}}
     assert rl._candidate_open(st, f"R5099@{K_DEV}") is expect
+
+
+def test_resource_hold_measured_low_refused_contrast(rl, monkeypatch):
+    """대조 (12-22): 같은 «자원: CPU 부하 · 개발 단계 완료» 라도 실측이 낮으면 보류 거부 (rc 4)."""
+    for _k in ("usage", "memory", "cpu"):
+        monkeypatch.setattr(rl, f"_hold_measure_{_k}", lambda _k=_k: {"state": "low", "text": f"{_k} low (주입)"})
+    assert rl.cmd_hold_next(f"R375@{K_NONE}", "자원: CPU 부하 · 개발 단계 완료") == 4

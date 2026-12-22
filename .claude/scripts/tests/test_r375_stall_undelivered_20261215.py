@@ -151,7 +151,9 @@ def test_dev_backlog_beats_doc_work_and_is_bounded(tmp_path):
     assert g.returncode == 2 and "미전달 작업 1건" in g.stderr and "남은 개발" not in g.stderr
 
 
-def test_all_held_tells_user_on_screen(tmp_path):
+def test_all_held_tells_user_on_screen(tmp_path, monkeypatch):
+    # 12-22: 자원 주장은 실측 대조 → 하위 프로세스에는 기존 임계 환경 변수로 «메모리 높음» 구간을 주입 (실제 PC 부하와 무관 · 기대값 그대로)
+    monkeypatch.setenv("ORCH_MEM_CONSTRAINED_PERCENT", "1")
     """12-15 사용자 «다 보류면 안내라도 해 줘야 내가 지시하지»: 후보가 전부 보류라 멈출 때 systemMessage 로 화면에 보류 수·사유 안내."""
     _repo(tmp_path)
     _prompt(tmp_path, "R9 남은 항목 수정해줘", SID)

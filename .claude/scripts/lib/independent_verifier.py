@@ -1413,6 +1413,20 @@ _OUT = os.environ.get("ORCH_BATCH_OUTCOMES")
 #   xdist = 컨트롤러가 받는 일꾼 수집 목록 · 별도 --collect-only 실행 없음 (비용 0)
 _PLAN = os.environ.get("ORCH_BATCH_PLANNED")
 _STATUS = os.environ.get("ORCH_BATCH_STATUS")
+# 12-22 gate115 실기록: 시험이 띄운 중첩 pytest 가 이 값을 상속해 게이트 자신의 기록(session.json·outcomes)에 썼다
+#   (test_r350 중첩 실행이 OUTCOMES·PLANNED 만 바꾸고 STATUS 를 상속해 덮음).
+#   환경에서 지우면 안 됨 — xdist 일꾼이 컨트롤러 환경을 물려받아 기록을 못 쓰고, tests/conftest 가 이 값으로 «게이트 안» 을 판정한다.
+#   → 기록 주체(맨 바깥 pytest · 시험 실행 전 = PYTEST_CURRENT_TEST 없음)가 자기 경로를 ORCH_BATCH_OWNER_* 로 남기고,
+#     시험 안에서 뜬 중첩 pytest(PYTEST_CURRENT_TEST 있음)는 주체 경로와 같은 값(=상속)을 쓰지 않는다 · 새로 준 경로는 그대로 기록.
+#     xdist 일꾼은 시험 전에 뜨므로 주체 경로를 그대로 쓴다.
+_OWN = {"ORCH_BATCH_OUTCOMES": _OUT, "ORCH_BATCH_PLANNED": _PLAN, "ORCH_BATCH_STATUS": _STATUS}
+if os.environ.get("PYTEST_CURRENT_TEST"):
+    _OUT, _PLAN, _STATUS = (None if v and v == os.environ.get(k.replace("ORCH_BATCH_", "ORCH_BATCH_OWNER_")) else v
+                            for k, v in _OWN.items())
+if not os.environ.get("PYTEST_XDIST_WORKER"):          # 이 프로세스가 실제로 쓰는 경로 = 그 아래 중첩 실행의 «상속» 기준
+    for _k, _v in (("ORCH_BATCH_OUTCOMES", _OUT), ("ORCH_BATCH_PLANNED", _PLAN), ("ORCH_BATCH_STATUS", _STATUS)):
+        if _v:
+            os.environ[_k.replace("ORCH_BATCH_", "ORCH_BATCH_OWNER_")] = _v
 _W = {"worker": False}
 _TIMING = {"started": None, "started_at": None, "collection_finished": None,
            "collection_finished_at": None, "test_execution_sec": 0.0,
@@ -2983,6 +2997,28 @@ def _gate_other_reserved() -> tuple:
     return tot, (f"다른 게이트 예약 {tot}" if tot else "")
 
 
+def _resv_prune_dead(d: dict, ps) -> dict:
+    """12-22 ce4fcf09 후속: 예약 표에서 «확실히 죽은» 행만 뺀다 — PID 없음·생성 시각 불일치(PID 재사용)·확인 사이 종료.
+    살아 있는 행·형식 손상 행(종전 계약 · 살아 있는 손상은 UNKNOWN 근거)·조회 거부(살아 있을 수 있음)는 그대로 둔다.
+    강제 종료·시간 초과로 _gate_release 를 못 거친 행이 영구히 쌓이던 것 (운영 25행 중 22행이 죽은 PID 실측)."""
+    out = {}
+    for k, v in d.items():
+        try:
+            pid, ct, _w = _resv_row_parse(v)
+        except (KeyError, ValueError, TypeError):
+            out[k] = v
+            continue
+        try:
+            if not ps.pid_exists(pid) or abs(ps.Process(pid).create_time() - ct) >= 1.0:
+                continue
+        except ps.NoSuchProcess:
+            continue
+        except Exception:  # noqa: BLE001 — 조회 거부·기타 = 살아 있을 수 있음 → 보존
+            pass
+        out[k] = v
+    return out
+
+
 def _gate_reserve(workers: int, kind: str = "gate") -> bool:
     """예약 기록 — 성공 True · 실패 False (65deb937-12: 실패를 삼키고 미예약 실행하던 것 제거 · 호출자가 실행 안 함).
     예약 파일 손상 = 원본을 덮어쓰지 않고 .corrupt-<시각> 으로 보존한 뒤 새 표로."""
@@ -2995,6 +3031,7 @@ def _gate_reserve(workers: int, kind: str = "gate") -> bool:
             f = _gate_resv_file()
             os.replace(f, f.with_name(f"{f.name}.corrupt-{__import__('time').strftime('%Y%m%d%H%M%S')}-{os.getpid()}"))
             d = {}
+        d = _resv_prune_dead(d, _ps)
         d[str(os.getpid())] = {"pid": os.getpid(), "ct": _ps.Process().create_time(), "workers": int(workers),
                                "kind": kind, "protect": kind == "gate" and bool(_LAST_GATE_WORKERS.get("protect")),
                                "at": __import__("time").strftime("%Y-%m-%dT%H:%M:%S%z")}
@@ -3252,6 +3289,33 @@ def _gate_live_others() -> int:
         return 1
 
 
+def _gate_dev_share_covered(other: int) -> tuple:
+    """R375 ce4fcf09 (12-22 gate113 실측 · 20:09~20:28 «다른 게이트 예약 1 + 내 몫 1 > 예산 1» 대기 → 총 시간 예산 소진):
+    직접 시작한 pytest(kind=pytest) 예약 중 개발 몫(gate_dev_reserve_lanes × threads_per_lane) 안의 일꾼 수 — (수, 근거).
+    그 몫은 게이트 예산에서 «개발 lane 용» 으로 이미 뺀 것이고, 게이트가 먼저 시작했으면 direct_test_admit 가 같은 몫 안에서
+    허용하는 실행이다 → «다른 예약» 으로 한 번 더 빼면 이중 차감 (도착 순서만으로 게이트가 대기).
+    몫을 넘는 분량·다른 게이트(kind=gate) 예약은 그대로 센다 · 예약 종류를 못 읽으면(UNKNOWN) 0 = 종전대로 전부 센다 (보수)."""
+    if other <= 0:
+        return 0, ""
+    try:
+        pol = _gate_policy()
+        share = max(0, int(pol.get("gate_dev_reserve_lanes", 1) or 0)) * max(0, int(pol.get("gate_dev_reserve_threads_per_lane", 0) or 0))
+    except (TypeError, ValueError, AttributeError):
+        return 0, ""
+    share_w = share // _gate_threads_per_worker()
+    if share_w <= 0:
+        return 0, ""
+    live = _live_reservations()
+    if live is None:
+        return 0, ""
+    try:
+        direct = sum(max(0, _resv_int(r.get("workers"))) for r in live if r.get("kind") == "pytest" and not r.get("owner"))
+    except (TypeError, ValueError, OverflowError):
+        return 0, ""
+    n = min(direct, share_w, int(other))
+    return n, (f"직접 시험 예약 {direct} 중 개발 몫 {share} 스레드 안 {n} = 이미 뺀 몫이라 다시 빼지 않음" if n else "")
+
+
 def _gate_admit_and_reserve(cwd: Path, tests: List[str]):
     return _gate_admit_core(cwd, tests, serial=False)
 
@@ -3291,9 +3355,12 @@ def _gate_admit_core(cwd: Path, tests: List[str], serial: bool = False):
                             _LAST_GATE_WORKERS["why"] = f"[UNKNOWN] 예약 표 손상 + 다른 게이트 {live}개 실행 중 — 대기"
                     elif other > 0 and not w:                  # 병렬(w≥2)은 _gate_workers 가 이미 다른 예약을 뺐음 · 직렬 경로만 추가 확인
                         cap = max(1, int(_gate_cpu_budget()[0] or 0) // _gate_threads_per_worker())
-                        ok = other + mine <= cap
+                        # ce4fcf09: 개발 몫 안의 직접 시험 예약은 다시 세지 않음 · 시간 민감 직렬 단계(serial)는 종전대로 전부 센다 (단독 유지)
+                        cov, cov_why = (0, "") if serial else _gate_dev_share_covered(other)
+                        ok = (other - cov) + mine <= cap
                         if not ok:
-                            _LAST_GATE_WORKERS["why"] = f"다른 게이트 예약 {other} + 내 몫 {mine} > 예산 {cap} — 대기"
+                            _LAST_GATE_WORKERS["why"] = (f"다른 게이트 예약 {other}" + (f" ({cov_why})" if cov else "")
+                                                         + f" + 내 몫 {mine} > 예산 {cap} — 대기")
                 if ok:
                     _LAST_GATE_WORKERS["protect"] = serial      # 시간 민감 직렬 단계 = 무거운 직접 시험이 비켜야 함 (예약 호출 형태는 종전 그대로)
                     try:
@@ -3358,8 +3425,10 @@ def _gate_workers(cwd: Path, tests: List[str]) -> int:
             want = int(_gate_policy().get("gate_cpu_fallback_workers", 3) or 3)
             cpu_why = f"명시 ORCH_GATE_WORKERS={explicit} 오류값 → fallback 정책 {want}"
         want = min(max(0, want), cap)
+        dev_taken = 0                                     # 명시 경로는 개발 몫을 빼지 않음 → 아래에서 돌려줄 것도 없음
     else:
         want, cpu_why = _gate_cpu_budget()
+        dev_taken = 0
         # 12-15 d26ffd4f · 게이트 afb576a7 blocked(CPU 90%↑ 173/481 · 시간 민감 3건 시간 초과): 시작 부하만 보고 정해
         #   게이트 중 시작한 개발(표적 시험)이 CPU 를 나눠 씀 → 개발 lane 몫 스레드를 먼저 뺀다 (명시 ORCH_GATE_WORKERS 는 그대로)
         try:
@@ -3369,6 +3438,7 @@ def _gate_workers(cwd: Path, tests: List[str]) -> int:
             _rt = 0
         if _rt and want:
             want = max(0, want - _rt)
+            dev_taken = _rt
             cpu_why += f" · 개발 몫 스레드 {_rt} 예약 → {want}"
         tpw = _gate_threads_per_worker()                  # 남은 «스레드» 를 일꾼 수로 (개발 몫을 뺀 뒤 나눔 · 다른 게이트 예약은 아래에서 일꾼 단위로 뺌)
         if tpw > 1 and want:
@@ -3442,8 +3512,10 @@ def _gate_workers(cwd: Path, tests: List[str]) -> int:
         if want < 2:
             return _gw(0, f"예약 UNKNOWN 일꾼 부족 ({cpu_why})")
     elif other:
-        want -= other
-        cpu_why += f" · {ow} → {want}"
+        # ce4fcf09: 위에서 개발 몫을 이미 뺐으면 그 몫 안의 직접 시험 예약은 다시 빼지 않음 (이중 차감 · 몫 초과분·다른 게이트는 그대로)
+        cov, cov_why = _gate_dev_share_covered(other) if dev_taken else (0, "")
+        want -= other - cov
+        cpu_why += f" · {ow}" + (f" ({cov_why})" if cov else "") + f" → {want}"
         if want < 1:                                      # 65deb937-12: 남은 예산 0 = 직렬 실행도 초과 → 대기 (실행 X)
             _LAST_GATE_WORKERS["wait_for_others"] = True
             return _gw(0, f"다른 세션 예약이 예산을 다 씀 — 대기 ({cpu_why})")
@@ -5437,9 +5509,20 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
                     res["rerun_failures"] = sorted(cfails)
                     res["new_failures"] = sorted(cfails - bfails)
                     full_only = sorted((fails - cfails) - bfails)
-                    res["full_only_failures"] = full_only
+                    # 12-22 gate113 (ce4fcf09): 표적 재시험이 실행되지 않았는데(rc=3 «총 시간 예산 소진» · 실패 목록 없음) 빈 실패 집합을
+                    #   «표적 통과» 로 읽어 결정적 실패를 «순서·부하 의존» 으로 기록 + 시간 민감 학습 근거(full_only_failures)에 넣었다 →
+                    #   재시험이 유효(rc 0/1 · rc=1 이면 실패 목록 있음)할 때만 전체 전용 실패로 분류 · 아니면 «비교 근거 불완전» (미분류 · 학습 X)
+                    rerun_bad = _crc not in (0, 1) or (_crc == 1 and not cfails)
+                    res["full_only_failures"] = [] if rerun_bad else full_only
+                    if rerun_bad and full_only:
+                        res["full_only_unverified"] = full_only
                     if res["new_failures"]:
                         res["status"] = "regression"
+                    elif rerun_bad and full_only:
+                        res["status"] = "blocked"
+                        res["reason"] = ("비교 근거 불완전 — 표적 재시험 미실행·실행 오류 (재시험 rc=%s · 기준선 rc=%s · %s): 전체 실행 실패를 "
+                                         "신규·순서 의존·기존으로 분류하지 못함 (통과로 보지 않음 · 순서·부하 판정 X · 폴더 %s): %s"
+                                         % (_crc, _brc, str(csummary)[:120], cwd, ", ".join(full_only[:5])))
                     elif full_only:
                         res["status"] = "blocked"
                         res["reason"] = ("전체 실행에서만 실패하고 같은 조건 표적 재시험(작업 트리·기준선)에서는 통과 — 순서·부하 의존 "
