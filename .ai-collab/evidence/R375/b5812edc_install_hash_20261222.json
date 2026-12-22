@@ -1,0 +1,90 @@
+{
+  "kit_head": "c66f53226d17",
+  "registry": ".claude\\state\\merge-targets.txt",
+  "discovery": "registry",
+  "at": "2026-12-22T00:51:57+00:00",
+  "targets": [
+    {
+      "target": "IFRS_PJT",
+      "exists": true,
+      "files": [
+        {
+          "file": ".claude/scripts/request-ledger.py",
+          "state": "older_kit_commit",
+          "matched_commit": "3e32198e9337",
+          "matched_date": "2026-12-22",
+          "commits_behind": 1
+        },
+        {
+          "file": ".claude/hooks/tool-dispatch.py",
+          "state": "same_as_kit_head",
+          "matched_commit": "b8be73a08f15",
+          "matched_date": "2026-12-19",
+          "commits_behind": 0
+        },
+        {
+          "file": ".claude/scripts/lib/contract_tests.py",
+          "state": "same_as_kit_head",
+          "matched_commit": "5d00cf78e408",
+          "matched_date": "2026-12-21",
+          "commits_behind": 0
+        },
+        {
+          "file": ".claude/scripts/ai-collab-report.py",
+          "state": "same_as_kit_head",
+          "matched_commit": "3acf709c8f71",
+          "matched_date": "2026-12-20",
+          "commits_behind": 0
+        },
+        {
+          "file": ".claude/scripts/lib/repair_sandbox.py",
+          "state": "same_as_kit_head",
+          "matched_commit": "0e8b15b96cab",
+          "matched_date": "2026-12-22",
+          "commits_behind": 0
+        }
+      ]
+    },
+    {
+      "target": "ICMAI_PJT",
+      "exists": true,
+      "files": [
+        {
+          "file": ".claude/scripts/request-ledger.py",
+          "state": "older_kit_commit",
+          "matched_commit": "3e32198e9337",
+          "matched_date": "2026-12-22",
+          "commits_behind": 1
+        },
+        {
+          "file": ".claude/hooks/tool-dispatch.py",
+          "state": "same_as_kit_head",
+          "matched_commit": "b8be73a08f15",
+          "matched_date": "2026-12-19",
+          "commits_behind": 0
+        },
+        {
+          "file": ".claude/scripts/lib/contract_tests.py",
+          "state": "same_as_kit_head",
+          "matched_commit": "5d00cf78e408",
+          "matched_date": "2026-12-21",
+          "commits_behind": 0
+        },
+        {
+          "file": ".claude/scripts/ai-collab-report.py",
+          "state": "same_as_kit_head",
+          "matched_commit": "3acf709c8f71",
+          "matched_date": "2026-12-20",
+          "commits_behind": 0
+        },
+        {
+          "file": ".claude/scripts/lib/repair_sandbox.py",
+          "state": "same_as_kit_head",
+          "matched_commit": "0e8b15b96cab",
+          "matched_date": "2026-12-22",
+          "commits_behind": 0
+        }
+      ]
+    }
+  ]
+}
