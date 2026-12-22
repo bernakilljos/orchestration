@@ -136,15 +136,18 @@ def test_pasted_negation_does_not_relax_own_risk(tmp_path):
     assert r[0]["status"] == "approval_required"   # 붙여 넣은 글의 «금지» 가 직접 글의 위험 판정을 풀지 않는다
 
 
-def test_approval_word_inside_paste_is_not_approval():
+def test_approval_word_inside_paste_is_not_approval(monkeypatch):
     """원문에 승인어가 있어도 붙여 넣은 글·채택 문장은 승인이 아니다 (승인어는 글 전체가 단독일 때만)."""
     import importlib.util
     spec = importlib.util.spec_from_file_location("ua_under_test", str(ROOT / ".claude" / "hooks" / "prompt" / "user_approval.py"))
     ua = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(ua)
-    assert ua.is_approval_word("백금루비") is True
-    assert ua.is_approval_word("이대로 해줘\n" + paste("백금루비")) is False
-    assert ua.is_approval_word(paste("백금루비")) is False
+    import hashlib
+    syn = "가짜" + "승인어" + "Q7"   # 합성 승인어 (e108e6c0)
+    monkeypatch.setenv("ORCH_APPROVAL_WORD_SHA256", hashlib.sha256(syn.encode("utf-8")).hexdigest())
+    assert ua.is_approval_word(syn) is True
+    assert ua.is_approval_word("이대로 해줘\n" + paste(syn)) is False
+    assert ua.is_approval_word(paste(syn)) is False
 
 
 # ── 판정 함수 단위 (격리 · 파일 쓰기 없음) ───────────────────────────────────────

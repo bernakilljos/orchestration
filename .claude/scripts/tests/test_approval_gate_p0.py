@@ -1130,7 +1130,7 @@ def test_r375_75_intent_clause_keeps_dots_commas_quotes(tmp_path):
             "top": os.path.normcase(str(ROOT)), "same_as_session": True}
     assert agd._intent_scope_ok("orchestration_v1 브랜치 release/1.2 push 해.", "push", push) is True
     assert agd._intent_scope_ok("이 저장소 push 해", "push", push) is True                       # 명시적 현재 저장소
-    assert agd._intent_scope_ok("push 해", "push", push) is True                                # 백금루비(e7353c7c·35f5d452): 대상 생략 = 세션 저장소
+    assert agd._intent_scope_ok("push 해", "push", push) is True                                # 승인어(e7353c7c·35f5d452): 대상 생략 = 세션 저장소
     assert agd._intent_scope_ok("INotification 저장소 push 해", "push", push) is False            # 다른 저장소 지목 = 거부 유지
     assert agd._intent_scope_ok("orchestration_v1 브랜치 release/1.3 push 해", "push", push) is False
     assert agd._intent_scope_ok("orchestration_v1 하고 AiTokenDash push 해", "push", push) is False
@@ -1316,7 +1316,15 @@ def test_f48f_prompt_without_transcript_is_refused(tmp_root):
 
 # ── 2026-12-18 R375 P0 (f6bd1983 2번): 사용자 정의 승인어 단독 입력 = 명시 승인 (S1~S6) ──
 #   격리 DB(tmp_root) · 실제 위험 명령 실행 없음(훅 판정만) · 위험 문자열은 런타임 조립
-BG = "백금" + "루비"
+BG = "가짜" + "승인어" + "Q7"   # 합성 승인어 (실제 값은 시험에 두지 않음 · e108e6c0)
+
+
+@pytest.fixture(autouse=True)
+def _synthetic_approval_word(monkeypatch, request):
+    """12-22 e108e6c0: 실제 승인어를 시험에 복제하지 않는다 — 합성 승인어의 해시로 대조 (실제 값과 무관하게 같은 판정 경로)."""
+    if request.node.name.startswith("test_bg"):
+        import hashlib
+        monkeypatch.setenv("ORCH_APPROVAL_WORD_SHA256", hashlib.sha256(BG.encode("utf-8")).hexdigest())
 _BG_SID = "sBG"
 AP = "appr" + "ove"
 

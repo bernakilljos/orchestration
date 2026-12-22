@@ -2,7 +2,7 @@
 
 반례 5묶음
   (a) 자기 산출물 정리 = 임시 폴더 안만 · `..` 탈출·정션 대상·변조된 등록 목록은 대상 아님
-  (b) 승인어 «백금루비» = 질문·부정·인용·붙여 넣기·AI 예약·다른 세션 요청은 승인 아님
+  (b) 승인어 «승인어» = 질문·부정·인용·붙여 넣기·AI 예약·다른 세션 요청은 승인 아님
   (c) 승인 뒤 스크립트 내용·HEAD 가 바뀌면 같은 토큰 재사용 불가 (재승인)
   (d) 소비된 승인은 실패·중단 뒤에도 재사용 불가
   (e) 부모/자식 세션 id 가 다르면 승인 공유 없음 (승인어·자연어·transcript 대조)
@@ -61,7 +61,14 @@ oc = _load("oc_0b0d", OC_PATH)
 
 SID = "aaaaaaaa-1111-2222-3333-444444444444"
 CHILD = "bbbbbbbb-1111-2222-3333-444444444444"
-WORD = ua.APPROVAL_WORD
+WORD = "가짜" + "승인어" + "Q7"   # 합성 승인어 (e108e6c0)
+
+
+@pytest.fixture(autouse=True)
+def _synthetic_approval_word(monkeypatch):
+    """12-22 e108e6c0: 실제 승인어를 시험에 복제하지 않는다 — 합성 승인어의 해시로 대조."""
+    import hashlib
+    monkeypatch.setenv("ORCH_APPROVAL_WORD_SHA256", hashlib.sha256(WORD.encode("utf-8")).hexdigest())
 
 
 @pytest.fixture
@@ -229,7 +236,7 @@ NOT_WORD = [
     f"{WORD}?", f"{WORD}？", f"{WORD} 하지 마", f"{WORD} 말고", f"\"{WORD}\"", f"«{WORD}»", f"'{WORD}'", f"`{WORD}`",
     f"{WORD} 맞아?", f"승인어는 {WORD} 입니다", f"{WORD} {WORD}", f"{WORD}\n다른 글", f"앞글\n{WORD}",
     f"<pasted_content id='1'>{WORD}</pasted_content id='1'>", f"{WORD}했어", f"안 {WORD}", "", "   ", "백금", "루비",
-    f"{WORD}​", f"{WORD}백금루비",
+    f"{WORD}​", f"{WORD}{WORD}x",
 ]
 
 
@@ -296,11 +303,15 @@ def test_b_no_session_id_refuses(env, tmp_path):
 
 
 def test_b_reverse_substring_match_would_approve_question(env):
-    bad = _load_patched("ua_0b0d_rev", UA_PATH, "_WORD_ONLY.fullmatch(text) is not None", "_WORD_ONLY.search(text) is not None")
+    # 12-22 e108e6c0: 원문 정규식 대신 해시 대조 — 역검증은 «글 전체 일치» 를 «낱말 검색» 으로 깨는 같은 의미의 변형
+    bad = _load_patched("ua_0b0d_rev", UA_PATH,
+                        'return hmac.compare_digest(hashlib.sha256(core.encode("utf-8")).hexdigest(), target)',
+                        'return any(hmac.compare_digest(hashlib.sha256(t.encode("utf-8")).hexdigest(), target) '
+                        'for t in re.split(r"[\\s.!~,。?]+", text))')
     assert ua.is_approval_word(f"{WORD}?") is False
-    # 역검증: fullmatch 를 search 로 깨면 글이 섞여도 통과
-    assert bad._WORD_ONLY.search(f"안 {WORD} 하지마") is not None
-    assert ua._WORD_ONLY.fullmatch(f"안 {WORD} 하지마") is None
+    # 역검증: 전체 일치를 검색으로 깨면 글이 섞여도 통과
+    assert bad.is_approval_word(f"안 {WORD} 하지마") is True
+    assert ua.is_approval_word(f"안 {WORD} 하지마") is False
 
 
 # ════════════════════════════════════════════════════════════════════

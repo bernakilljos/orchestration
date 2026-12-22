@@ -137,3 +137,54 @@ def test_3a432280_real_hook_records_shadow_without_changing_selection(tmp_path, 
 def test_3a432280_hook_shadow_can_be_turned_off(tmp_path, monkeypatch):
     _run_hook(tmp_path, monkeypatch, "상태 보여줘 구현해줘", env={"ORCH_ADAPTIVE_SHADOW": "0"})
     assert not (tmp_path / ".claude" / "state" / "adaptive-shadow.jsonl").exists()
+
+
+# R375 3a432280 잔여 (12-22): 집계 — 동등성·실패율·비용·변경 정책 반례 (읽기 전용)
+def _w(tmp_path, rows):
+    p = tmp_path / "s.jsonl"
+    p.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    return p
+
+
+def test_summarize_missing_file_is_unmeasured(tmp_path):
+    out = sh.summarize(tmp_path / "none.jsonl")
+    assert out["total"] == 0 and out["malformed"] == 0 and out["cost_usd"] is None
+    assert "미측정" in out["note"] and out["ready_to_adopt"] is False
+
+
+def test_summarize_counts_equivalence_failure_and_policy(tmp_path):
+    ok = {"adopted": False, "executed_by": "existing_route", "actual_selection": {"ai": "claude"}}
+    rows = [
+        json.dumps({**ok, "class": "risky", "shadow_kind": "model", "reasons": ["위험"]}),
+        json.dumps({**ok, "class": "read_only", "shadow_kind": "cli", "reasons": ["읽기"]}),
+        json.dumps({**ok, "class": "unknown", "shadow_kind": "model", "reasons": ["UNKNOWN: 위험 판정 로드 실패 X"]}),
+        json.dumps({"adopted": True, "executed_by": "existing_route", "class": "read_only", "shadow_kind": "cli", "ts": 7}),
+        "{깨진 줄",
+        json.dumps([1, 2]),
+    ]
+    out = sh.summarize(_w(tmp_path, rows))
+    assert out["total"] == 4 and out["malformed"] == 2
+    assert out["same_path"] == 2 and out["would_change"] == 2 and out["same_path_rate"] == 0.5
+    assert out["risk_load_fail"] == 1 and out["fail_rate"] == round(3 / 6, 4)
+    assert out["policy_violations"] == 1 and out["violation_samples"] == [7]
+    assert out["ready_to_adopt"] is False
+
+
+def test_summarize_cost_only_from_real_values(tmp_path):
+    base = {"adopted": False, "executed_by": "existing_route", "class": "risky", "shadow_kind": "model"}
+    rows = [json.dumps({**base, "actual_selection": {"estimated_cost_usd": 0.25}}),
+            json.dumps({**base, "actual_selection": {"estimated_cost_usd": "1"}}),
+            '{"adopted": false, "executed_by": "existing_route", "shadow_kind": "model", "actual_selection": {"estimated_cost_usd": NaN}}',
+            json.dumps({**base, "actual_selection": None})]
+    out = sh.summarize(_w(tmp_path, rows))
+    assert out["cost_rows"] == 1 and out["cost_usd"] == 0.25
+    out2 = sh.summarize(_w(tmp_path, [json.dumps({**base, "actual_selection": {}})]))
+    assert out2["cost_usd"] is None   # 미측정을 0 으로 채우지 않음
+
+
+def test_summarize_cli_runs(tmp_path):
+    import subprocess
+    p = _w(tmp_path, [json.dumps({"adopted": False, "executed_by": "existing_route", "shadow_kind": "model", "class": "risky"})])
+    r = subprocess.run([sys.executable, "-X", "utf8", str(Path(sh.__file__)), "summary", str(p)],
+                       capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0 and json.loads(r.stdout)["total"] == 1

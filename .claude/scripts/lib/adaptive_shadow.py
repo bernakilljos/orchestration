@@ -89,3 +89,66 @@ def record(decision, root=None, config=None):
         return True
     except Exception:  # noqa: BLE001
         return False
+
+
+def summarize(path=None, root=None, config=None):
+    """기록 집계 (R375 3a432280 잔여: 경로별 동등성·실패율·비용·변경 정책 반례) — 읽기 전용 · 채택 판단 근거만.
+
+    - 동등성: shadow 후보 종류(cli/model) 와 실제 선택(항상 모델 경로) 이 같은 비율 · 다르면 «채택 시 경로가 바뀌는 행»
+    - 실패율: 위험 판정 로드 실패(UNKNOWN:) 와 깨진 줄
+    - 비용: 실제 선택에 estimated_cost_usd 가 있는 행만 합산 · 없으면 미측정 (0 으로 채우지 않음)
+    - 변경 정책 반례: adopted≠False 또는 executed_by≠existing_route 인 행 (자동 채택 금지 계약 위반)
+    - 실행 결과(성공·품질) 는 기록에 없으므로 채택 가능 여부는 판정하지 않는다 (ready_to_adopt=False 고정)."""
+    cfg = config or _load_config()
+    if path is None:
+        base = Path(root or os.environ.get("ORCHESTRATION_ROOT") or _LIB.parents[2])
+        path = base / ".claude" / "state" / cfg.get("log_file", "adaptive-shadow.jsonl")
+    out = {"path": str(path), "total": 0, "malformed": 0, "by_class": {}, "same_path": 0, "would_change": 0,
+           "risk_load_fail": 0, "policy_violations": 0, "violation_samples": [],
+           "cost_rows": 0, "cost_usd": None, "ready_to_adopt": False,
+           "note": "실행 결과(성공·품질) 기록 없음 -> 채택 판단 불가 · 집계만"}
+    if not Path(path).is_file():
+        out["note"] = "기록 파일 없음 -> 미측정"
+        return out
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            if not line.strip():
+                continue
+            try:
+                r = json.loads(line)
+                if not isinstance(r, dict):
+                    raise ValueError
+            except ValueError:
+                out["malformed"] += 1
+                continue
+            out["total"] += 1
+            k = str(r.get("class"))
+            out["by_class"][k] = out["by_class"].get(k, 0) + 1
+            if r.get("shadow_kind") == "model":
+                out["same_path"] += 1
+            else:
+                out["would_change"] += 1
+            if any(str(x).startswith("UNKNOWN:") for x in (r.get("reasons") or [])):
+                out["risk_load_fail"] += 1
+            if r.get("adopted") is not False or r.get("executed_by") != "existing_route":
+                out["policy_violations"] += 1
+                if len(out["violation_samples"]) < 5:
+                    out["violation_samples"].append(r.get("ts"))
+            act = r.get("actual_selection") or {}
+            c = act.get("estimated_cost_usd") if isinstance(act, dict) else None
+            if isinstance(c, (int, float)) and c == c:
+                out["cost_rows"] += 1
+                out["cost_usd"] = round((out["cost_usd"] or 0.0) + float(c), 6)
+    n = out["total"]
+    out["same_path_rate"] = round(out["same_path"] / n, 4) if n else None
+    out["fail_rate"] = round((out["risk_load_fail"] + out["malformed"]) / (n + out["malformed"]), 4) if (n + out["malformed"]) else None
+    return out
+
+
+if __name__ == "__main__":
+    import sys
+    if sys.argv[1:2] == ["summary"]:
+        print(json.dumps(summarize(sys.argv[2] if len(sys.argv) > 2 else None), ensure_ascii=False, indent=1))
+        sys.exit(0)
+    print("usage: adaptive_shadow.py summary [jsonl]")
+    sys.exit(2)

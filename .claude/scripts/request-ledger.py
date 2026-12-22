@@ -2112,7 +2112,7 @@ def cmd_hold_next(cid: str, reason: str, blocked: bool = False) -> int:
     claims = _hold_claim_facts(reason)
     _dispatch_append({"event": "blocked" if blocked else "hold", "cid": cid, "reason": reason.strip()[:300], "n": n + 1,
                       **({"claims": claims} if claims else {})})
-    print(f"[ledger] {cid} {'차단(BLOCKED)' if blocked else '잠시 보류'} ({BG_MAX_MIN}분 · 이 세션만 · {n + 1}회째): {reason.strip()[:120]}")
+    print(f"[ledger] {cid} {'차단(BLOCKED)' if blocked else '잠시 보류'} ({f'리뷰 변경 전까지 · 최대 {JUDGE_HOLD_MAX_H}시간' if fp else f'{BG_MAX_MIN}분'} · 이 세션만 · {n + 1}회째): {reason.strip()[:120]}")
     for k, c in claims.items():
         if c.get("verdict") == "unverified":
             print(f"[ledger] ⚠ {cid} 사유의 {'자원' if k == 'resource' else '승인'} 제약이 지금 실측과 맞지 않음 "

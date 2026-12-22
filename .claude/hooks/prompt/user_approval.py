@@ -140,13 +140,37 @@ _REFUSED = "[사용자 승인] 처리 안 됨 — AI 가 예약한 문구이거�
 #   질문(«?»)·부정(«하지 마»)·인용·붙여 넣은 글·다른 말이 섞인 문장은 전체 일치가 안 돼 승인 아님.
 #   범위 = 이 프롬프트의 세션이 만든 30분 안 대기 요청 전부 (종류 제한 없음) · 대기 요청이 없으면 아무것도 승인하지 않는다
 #   (미래 불특정 작업의 상시 권한 아님 · S4). 범위 지문·1회 소비·30분·감사 기록은 approve/consume_approval 그대로.
-APPROVAL_WORD = "백금루비"
-_WORD_ONLY = re.compile(r"[\s.!~,。]*" + re.escape(APPROVAL_WORD) + r"[\s.!~,。]*")
+# 12-22 e108e6c0 (사용자 긴급 «승인 비밀 문구 출력 금지»): 승인어 원문을 소스·안내·시험에 두지 않는다 — sha256(앞뒤 공백·마침 부호를 뗀 글) 대조만.
+#   바꾸기(사용자만): `python .claude/hooks/prompt/user_approval.py set-word` (입력 숨김 · 해시만 .claude/state/approval-word.sha256 에 저장 · 값 출력 없음)
+#   또는 환경 변수 ORCH_APPROVAL_WORD_SHA256 (64자리 hex). 덮어쓰기 값이 형식에 안 맞으면 어떤 글도 승인어로 보지 않는다 (fail closed).
+_DEFAULT_WORD_SHA256 = "d6565bb2308c68aa7853123a99ed5cce8d1e144f731dbe2185b92d412030e31e"
+_WORD_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "state", "approval-word.sha256")
+_WORD_EDGE = re.compile(r"^[\s.!~,。]+|[\s.!~,。]+$")
+_HEX64 = re.compile(r"[0-9a-f]{64}")
+
+
+def _word_sha256() -> str:
+    """대조할 승인어 해시 · 덮어쓰기(환경 변수 > 로컬 파일)가 있는데 형식이 틀리면 "" (= 승인어 없음)."""
+    v = (os.environ.get("ORCH_APPROVAL_WORD_SHA256") or "").strip().lower()
+    if not v:
+        try:
+            with open(_WORD_FILE, encoding="utf-8") as f:
+                v = f.read().strip().lower()
+        except OSError:
+            return _DEFAULT_WORD_SHA256
+    return v if _HEX64.fullmatch(v) else ""
 
 
 def is_approval_word(text: str) -> bool:
     """글 전체가 승인어 단독인가 (게이트의 human_approval_seen 도 이 판정을 그대로 쓴다 · 정본 1곳)."""
-    return bool(text) and "\n" not in text.strip() and _WORD_ONLY.fullmatch(text) is not None
+    if not text or "\n" in text.strip():
+        return False
+    core, target = _WORD_EDGE.sub("", text), _word_sha256()
+    if not core or not target:
+        return False
+    import hashlib
+    import hmac
+    return hmac.compare_digest(hashlib.sha256(core.encode("utf-8")).hexdigest(), target)
 
 
 def _approve_by_word(ctx, prompt: str):
@@ -158,15 +182,15 @@ def _approve_by_word(ctx, prompt: str):
         mine = [w for w in gate.list_waiting()
                 if w.get("session") == sid and 0 <= int(w.get("age_sec") or 0) <= _NL_MAX_AGE and w.get("task_id")]
     except Exception:  # noqa: BLE001 — 목록 조회 실패 = 승인 기록 안 함 (fail closed)
-        return f"[사용자 승인] «{APPROVAL_WORD}» 처리 안 됨 — 대기 요청 목록을 읽지 못함"
+        return f"[사용자 승인] 승인어 처리 안 됨 — 대기 요청 목록을 읽지 못함"
     if not mine:
-        return (f"[사용자 승인] «{APPROVAL_WORD}» — 이 세션이 만든 {_NL_MAX_AGE // 60}분 안 대기 요청이 없어 승인한 것이 없음. "
+        return (f"[사용자 승인] 승인어 — 이 세션이 만든 {_NL_MAX_AGE // 60}분 안 대기 요청이 없어 승인한 것이 없음. "
                 "앞으로 생길 요청의 사전 승인이 아니다 (요청이 생긴 뒤 다시 입력).")
     done, failed = [], []
     for w in mine:
         res = gate.approve(w["task_id"], gate.USER_APPROVER)
         (failed if res.get("error") else done).append(w["task_id"])
-    msg = (f"[사용자 승인] «{APPROVAL_WORD}» 직접 입력 — 이 세션 대기 요청 {len(done)}건 승인 기록됨: {', '.join(done) or '-'}. "
+    msg = (f"[사용자 승인] 승인어 직접 입력 — 이 세션 대기 요청 {len(done)}건 승인 기록됨: {', '.join(done) or '-'}. "
            f"각 요청의 원래 명령을 같은 폴더에서 {gate.APPROVAL_TTL_SEC // 60}분 안 1회씩 실행 가능 (스크립트 내용·올라갈 커밋이 바뀌면 재승인). "
            "Claude 는 approval-gate approve 를 다시 실행하지 않는다.")
     if failed:
@@ -214,3 +238,25 @@ def run(ctx):
         return (f"[사용자 승인] {task_id} 승인 기록됨 (사용자 프롬프트). 같은 명령·같은 폴더에서 {gate.APPROVAL_TTL_SEC // 60}분 안 1회 실행 가능. "
                 "Claude 는 approval-gate approve 를 다시 실행하지 않는다.")
     return f"[사용자 승인] {task_id} 거부 기록됨 (사유: {reason or '-'})."
+
+
+def _set_word() -> int:
+    """사용자 전용: 승인어 바꾸기 — 입력은 화면에 안 보이고 값은 저장·출력하지 않는다 (해시만 로컬 state 에 · git 제외)."""
+    import getpass
+    import hashlib
+    a = getpass.getpass("새 승인어 (화면에 안 보임): ").strip()
+    b = getpass.getpass("한 번 더: ").strip()
+    core = _WORD_EDGE.sub("", a)
+    if not core or a != b or "\n" in core:
+        print("변경 안 함 — 비었거나 두 입력이 다름")
+        return 1
+    os.makedirs(os.path.dirname(_WORD_FILE), exist_ok=True)
+    with open(_WORD_FILE, "w", encoding="utf-8", newline="\n") as f:
+        f.write(hashlib.sha256(core.encode("utf-8")).hexdigest() + "\n")
+    print("승인어 변경됨 (값은 출력·기록하지 않음 · 해시만 로컬 저장)")
+    return 0
+
+
+if __name__ == "__main__":
+    import sys
+    sys.exit(_set_word() if sys.argv[1:] == ["set-word"] else 2)
