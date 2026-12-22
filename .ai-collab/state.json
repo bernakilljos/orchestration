@@ -477,15 +477,15 @@
       "report_pushed_at": "2026-12-05T23:58:29+00:00"
     },
     "R368": {
-      "head_commit": "4f952f60caf5c2de984ee57180ec3d9c7557f997",
-      "base_commit": "a59e13c7",
-      "range_tip": "4f952f60caf5c2de984ee57180ec3d9c7557f997",
+      "head_commit": "3693c9442b4131da4d19cc2ab12ebd165f5f2483",
+      "base_commit": "4f952f60caf5c2de984ee57180ec3d9c7557f997",
+      "range_tip": "3693c9442b4131da4d19cc2ab12ebd165f5f2483",
       "status": "PARTIAL",
       "report": "reports/R368.md",
-      "reported_at": "2026-12-05T22:47:18+00:00",
+      "reported_at": "2026-12-22T15:06:23+00:00",
       "reviewed": false,
-      "items_sig": "665f66b0cf05",
-      "report_blob": "cc9e959765dc6688e63dec7de5caa01b3d19ed51",
+      "items_sig": "9f01132267f9",
+      "report_blob": "589f5d72542b33e6a52f2fdc5043abe27eac7831",
       "report_eps": [
         {
           "path": ".ai-collab/requests/R368.md",
@@ -494,10 +494,7 @@
           "attempt": 0
         }
       ],
-      "answered": {
-        ".ai-collab/requests/R368.md": "6e35f5bffa166faa3ef9bba6ca1fb891177b41c1"
-      },
-      "report_pushed_at": "2026-12-05T23:58:29+00:00"
+      "report_body_updated_at": "2026-12-22T15:06:41+00:00"
     },
     "R370": {
       "head_commit": "f0a81e7690132d7458d9c59a2dcc4cd90b496b47",
