@@ -274,15 +274,15 @@
       "items_sig": "94f8ac673544"
     },
     "R375": {
-      "head_commit": "c28ab2a2e8376a2425164f70d31fab52987aea4a",
-      "base_commit": "3693c9442b4131da4d19cc2ab12ebd165f5f2483",
-      "range_tip": "c28ab2a2e8376a2425164f70d31fab52987aea4a",
+      "head_commit": "a6593ddf4cb2bd305a719ba51145148aa58f6e83",
+      "base_commit": "c28ab2a2e8376a2425164f70d31fab52987aea4a",
+      "range_tip": "a6593ddf4cb2bd305a719ba51145148aa58f6e83",
       "status": "PARTIAL",
       "report": "reports/R375.md",
-      "reported_at": "2026-12-22T22:44:39+00:00",
+      "reported_at": "2026-12-22T23:32:33+00:00",
       "reviewed": false,
       "items_sig": "22c65a376014",
-      "report_blob": "f3d1e01d3da524b75527a1fbadaf3d8f78a48606",
+      "report_blob": "cbc74f864ee23a68cfe1a8542f366d981e03d34e",
       "report_eps": [
         {
           "path": ".ai-collab/reviews/R375.md",
@@ -290,11 +290,7 @@
           "session": "a834c1bfed39",
           "attempt": 0
         }
-      ],
-      "answered": {
-        ".ai-collab/reviews/R375.md": "3980012db38b0184afd960bf28630c03c5181aec"
-      },
-      "report_body_updated_at": "2026-12-22T23:24:41+00:00"
+      ]
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -881,7 +877,7 @@
       "report_pushed_at": "2026-12-20T22:12:44+00:00"
     }
   },
-  "last_head": "c28ab2a2e8376a2425164f70d31fab52987aea4a",
+  "last_head": "a6593ddf4cb2bd305a719ba51145148aa58f6e83",
   "seen": {
     ".ai-collab/requests/R329.md": "02f50b98f2798e1038348bd6b6b8696a3c7c6f90",
     ".ai-collab/requests/R332.md": "37119dbcac04fc796584685ce8f8186ad5144911",
@@ -944,7 +940,7 @@
     "R351": "f8000065585ac4d6f6d5e2e8af0c3fa7e5ea5c83",
     "R353": "c839445a89b6943ee02158de3075848c1f6dd940",
     "R354": "be25922efa600c839e07676bd6e40396773dcd7b",
-    "R375": "c28ab2a2e8376a2425164f70d31fab52987aea4a",
+    "R375": "a6593ddf4cb2bd305a719ba51145148aa58f6e83",
     "R369": "70c34eca48e5d80384a2434605540655da75f506",
     "R371": "70c34eca48e5d80384a2434605540655da75f506",
     "R366": "fadbd05b5186cc5274de92c867b7f61eae546623",
