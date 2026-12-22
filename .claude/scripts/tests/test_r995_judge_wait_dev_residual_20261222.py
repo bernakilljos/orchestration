@@ -167,3 +167,72 @@ def test_reviewer_owned_hold_bypasses_starvation(rl, monkeypatch):
     assert rl.cmd_hold_next(cid, J) == 0            # 검토자 몫 판정 대기 = 리뷰 지문 보류 · 기아 상한 대상 아님
     assert rl.cmd_hold_next(f"R375@{K_NONE}", "자원: CPU 부하 · 개발 단계 완료") == 0
     assert rl.cmd_hold_next(f"R375@{K_NONE}", "자원: CPU 부하 · 개발 단계 완료") == 3   # 그 밖의 보류는 상한 그대로
+
+
+def test_dynamic_gate_workers_reason_not_blank(monkeypatch):
+    """동적 결정(명시값 없음) 정상 경로도 로그 근거가 «사유 미기록» 이 아님 — gate105 로그 실측 결함."""
+    import sys as _s
+    lib = str(Path(__file__).resolve().parents[1] / "lib")
+    if lib not in _s.path:
+        _s.path.insert(0, lib)
+    import independent_verifier as iv
+    iv._LAST_GATE_WORKERS.clear()
+    iv._LAST_GATE_WORKERS.update(workers=4, why="", budget="CPU 예산 4 (시험)")
+    assert iv._gate_workers_reason() == "CPU 예산 4 (시험)"
+    iv._LAST_GATE_WORKERS.update(why="명시 2")
+    assert iv._gate_workers_reason() == "명시 2"
+    iv._LAST_GATE_WORKERS.clear()
+    assert iv._gate_workers_reason() == "사유 미기록"
+
+
+def test_r997_gate_split_matches_commit_hook_rule(tmp_path):
+    """R997: 게이트 필요(코드·시험 정책·의존성) / 불필요(문서·보고·증거) 구분 = 커밋 훅 기준(_gate_input) 그대로."""
+    import subprocess as sp, sys as _s
+    lib = str(Path(__file__).resolve().parents[1] / "lib")
+    if lib not in _s.path:
+        _s.path.insert(0, lib)
+    import independent_verifier as iv
+    g = lambda *a: sp.run(["git", *a], cwd=tmp_path, capture_output=True, text=True, check=True)
+    g("init", "-q"); g("config", "user.email", "t@t"); g("config", "user.name", "t")
+    for f in ("a.py", "doc.md", "pytest.ini", ".ai-collab/state.json", "guide.txt"):
+        (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / f).write_text("0\n", encoding="utf-8")
+    g("add", "-A"); g("commit", "-qm", "base")
+    for f in ("a.py", "doc.md", "pytest.ini", ".ai-collab/state.json", "guide.txt"):
+        (tmp_path / f).write_text("1\n", encoding="utf-8")
+    (tmp_path / "new.py").write_text("x\n", encoding="utf-8")
+    g("add", "a.py")
+    r = iv.gate_split(tmp_path)
+    assert r["gate"] == ["a.py", "pytest.ini"]
+    assert r["no_gate"] == [".ai-collab/state.json", "doc.md", "guide.txt"]
+    assert r["staged_gate"] == ["a.py"]
+    assert r["untracked"] == ["new.py"]                       # 추적 안 된 파일은 자동 분류 X
+    assert iv.gate_split(tmp_path, ["x.yml", "y.txt"])["gate"] == ["x.yml"]
+
+
+def test_r999_same_day_answer_by_commit_time(rl):
+    """R999: 같은 날 절은 그 줄을 넣은 커밋 시각으로 앞뒤 판정 — R354 e4955e51 → d1863b47 실측 (claude 잔여로 남아 기아 상한 거부)."""
+    rev = "## 2026-12-22 R354 판정\n" + f"{K_DEV}: 기존 종결 절차로 처리.\n"
+    rep = "### 2026-12-22 R354 대조\n" + f"| {K_DEV[:8]} | 종결해 주세요 |\n"
+    later = lambda kind, ln: {"review": 100, "report": 200}[kind]
+    earlier = lambda kind, ln: {"review": 200, "report": 100}[kind]
+    unknown = lambda kind, ln: None
+    r = rl.dev_residual("R354", text=rev, report_text=rep, line_time=later)[K_DEV]
+    assert r["owner"] == "answered" and r["answered"]["by"] == "commit_time"
+    assert rl.dev_residual("R354", text=rev, report_text=rep, line_time=earlier)[K_DEV]["owner"] == "claude"
+    assert rl.dev_residual("R354", text=rev, report_text=rep, line_time=unknown)[K_DEV]["owner"] == "claude"   # 커밋 전·실패 = 보수
+    assert rl.dev_residual("R354", text=rev, report_text=rep)[K_DEV]["owner"] == "claude"                    # 주입 본문 = 기존 계약 그대로
+
+
+def test_r999_git_line_time_uncommitted_is_none(rl, monkeypatch, tmp_path):
+    monkeypatch.setattr(rl, "ROOT", tmp_path)                     # git 저장소 아님 → blame 실패 = None
+    assert rl._git_line_time("R354")("review", 1) is None
+
+
+def test_r999_no_residual_sentence_judge_hold_bypasses_starvation(rl, monkeypatch):
+    """R999: 리뷰에 잔여 문장이 없는 key(검토자 대조 몫) 판정 대기 보류 = 리뷰 지문 보류 · 기아 상한 대상 아님."""
+    monkeypatch.setattr(rl, "_starvation_hold_max", lambda: 1)
+    monkeypatch.setattr(rl, "dev_residual", lambda rid, *a, **k: {})
+    cid = f"R375@{K_NONE}"
+    assert rl.cmd_hold_next(cid, J) == 0
+    assert rl.cmd_hold_next(cid, J) == 0

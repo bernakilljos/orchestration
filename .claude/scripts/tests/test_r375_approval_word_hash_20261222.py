@@ -153,3 +153,20 @@ def test_docs_and_commands_do_not_contain_word():
                     for i in range(len(tok)):
                         for j in range(i + 2, len(tok) + 1):
                             assert _sha(tok[i:j]) != m._DEFAULT_WORD_SHA256, f"{p.name}: 승인어 원문 포함"
+
+
+def test_unreadable_word_file_fails_closed_not_default(monkeypatch, tmp_path):
+    """e108e6c0 보완(ca24e814): 파일 있음 + 못 읽음(폴더·인코딩 손상) = 승인어 없음 · 파일 없음만 기본 해시."""
+    monkeypatch.delenv("ORCH_APPROVAL_WORD_SHA256", raising=False)
+    m = _load()
+    d = tmp_path / "approval-word.sha256"
+    d.mkdir()                                                 # 같은 이름의 폴더 = open 실패(IsADirectory/PermissionError)
+    monkeypatch.setattr(m, "_WORD_FILE", str(d))
+    assert m._word_sha256() == ""
+    assert m.is_approval_word(SYN) is False
+    bad = tmp_path / "broken.sha256"
+    bad.write_bytes(b"\xff\xfe\xfa not utf8")                # 인코딩 손상 = 종전 훅 예외
+    monkeypatch.setattr(m, "_WORD_FILE", str(bad))
+    assert m._word_sha256() == ""
+    monkeypatch.setattr(m, "_WORD_FILE", str(tmp_path / "missing.sha256"))
+    assert m._word_sha256() == m._DEFAULT_WORD_SHA256         # 부재는 종전대로

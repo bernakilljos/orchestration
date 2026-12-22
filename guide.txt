@@ -3273,3 +3273,6 @@ scheduler_only goal 33 등록 (PENDING · 수동 호출 X) · 다음 자연 사�
 
 2026-12-22 R375 R995 판정 대기 ≠ 개발 불가: request-ledger dev_residual(리뷰 key별 마지막 잔여 문장 → claude·measure·reviewer) · 판정 대기만인 hold-next --blocked 거부 · Claude 잔여 있으면 보류 거부(«잔여 처리:» 기록 시 허용) · 기존 판정 대기 보류도 해제 · lanes hold_kinds·dev_residual 집계 (runnable 0→36)
 2026-12-22 R375 R996 동적 연결 보강: Stop 다음 작업이 후보·남은 개발이 비면 협업 미처리 리뷰(ai-collab-pending.json · 6시간 이내)를 안내 · 명시 ORCH_GATE_WORKERS 가 동적 결정을 덮으면 «동적 CPU 예산이면 N» 을 근거에 기록 · 게이트 로그 «동시 N개로 실행» 에 일꾼 수 근거 출력 · 보류 저장은 view=False(보여 줄 때만 해제 · 기록 보존) · 보고가 리뷰 잔여보다 나중 날짜면 answered(판정 대기)
+2026-12-22 R375 R997 게이트 필요/불필요 구분: python -X utf8 .claude/scripts/lib/independent_verifier.py gate-split [경로…] — 커밋 훅 기준(_gate_input)으로 바뀐 파일을 gate(코드·시험 정책·의존성 = 전체 회귀 pass 뒤 커밋)와 no_gate(문서·보고·증거 = 바로 커밋·push)로 나눈다 · 게이트가 도는 동안 no_gate 개발은 기다리지 않고 바로 올리고 코드는 다음 게이트 묶음으로 모은다 · 게이트 로그 «동시 N개» 근거가 동적 경로에서 «사유 미기록» 으로 찍히던 것 수정(_gate_workers_reason).
+2026-12-22 R375 R999 같은 날 답변 판정: dev_residual 이 리뷰 잔여 절과 보고 절이 같은 날짜(시각 불명)면 미답변(claude)으로 남겨, 같은 날 답한 R354 세 key 가 기아 상한으로 보류 거부되던 것 → 그 줄을 넣은 커밋 시각(git blame)으로 앞뒤 판정 · 커밋 전·실패 = 종전대로 미답변.
+2026-12-22 R375 e108e6c0 보완(ca24e814): 승인어 해시 파일이 있는데 못 읽으면(폴더·권한·인코딩 손상) 기본 해시로 되돌아가던 것 → 승인어 없음(fail closed) · 파일 부재만 기본 해시 · 인코딩 손상 시 훅 예외도 제거.

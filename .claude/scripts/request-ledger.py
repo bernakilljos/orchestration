@@ -1968,10 +1968,12 @@ _RES_CLAUDE_RX = re.compile(r"보완|제출|연결|재현|반례|시험|수정|�
 _RES_PROSE_RX = re.compile(r"(?<![0-9a-f])([0-9a-f]{16})(?: 보완)?:\s")
 
 
-def dev_residual(rid: str, text: str | None = None, report_text: str | None = None) -> dict:
+def dev_residual(rid: str, text: str | None = None, report_text: str | None = None, line_time=None) -> dict:
     """리뷰 원문에서 key 별 마지막 잔여 문장과 담당 → {key: {"line", "src", "text", "owner"}} (owner = claude·measure·reviewer·answered).
     answered = 보고서가 그 잔여 절보다 나중 날짜 절에서 이 key 를 다룸(답변 후 판정 대기 · 개발 대상 아님).
-    읽기 전용 · 원장·리뷰 수정 X · 못 읽으면 {} (보류 판정을 막지 않음)."""
+    읽기 전용 · 원장·리뷰 수정 X · 못 읽으면 {} (보류 판정을 막지 않음).
+    12-22 R999: 같은 날짜 절은 line_time(kind, 줄) 커밋 시각으로 앞뒤 판정 (실제 파일이면 git blame · 실패 = 미답변 유지)."""
+    explicit_text = text is not None
     if text is None:
         try:
             text = (ROOT / ".ai-collab" / "reviews" / f"{rid}.md").read_text(encoding="utf-8", errors="replace")
@@ -1995,6 +1997,8 @@ def dev_residual(rid: str, text: str | None = None, report_text: str | None = No
             seg = line[m.end():]
             n = _RES_PROSE_RX.search(seg)
             out[m.group(1)] = {"line": i, "src": "prose", "text": (seg[:n.start()] if n else seg).strip(" -·")[:400]}
+    if line_time is None and report_text is None and not explicit_text:
+        line_time = _git_line_time(rid)        # 실제 파일을 읽을 때만 커밋 시각 비교 (주입 본문 = 시험은 명시 line_time 으로)
     rev_lines = text.splitlines()
     rep = report_text if report_text is not None else _read_report(rid)
     rep_lines = rep.splitlines() if rep else []
@@ -2013,7 +2017,56 @@ def dev_residual(rid: str, text: str | None = None, report_text: str | None = No
             rd, pd = _section_stamp(rev_lines, v["line"]), _section_stamp(rep_lines, ri)
             if rd and pd and pd > rd:
                 v["owner"], v["answered"] = "answered", {"report_line": ri, "report_stamp": pd, "review_stamp": rd}
+            elif rd and pd and pd[:10] == rd[:10] and line_time:
+                # 12-22 R999: 같은 날 절(시각 불명)은 날짜만으로 앞뒤를 못 가려 답한 보고도 claude 잔여로 남았다
+                #   (실측: R354 e4955e51 리뷰 → d1863b47 보고 같은 날 · 세 key 기아 상한 보류 거부) → 그 줄을 넣은 커밋 시각으로 비교
+                tr, tp = line_time("review", v["line"]), line_time("report", ri)
+                if tr and tp and tp > tr:
+                    v["owner"], v["answered"] = "answered", {"report_line": ri, "report_stamp": pd, "review_stamp": rd,
+                                                             "by": "commit_time", "review_t": tr, "report_t": tp}
     return out
+
+
+def _git_line_time(rid: str):
+    """dev_residual 용: (kind, 줄번호) → 그 줄을 마지막으로 넣은 커밋 시각(epoch) · 커밋 안 됨·실패 = None (보수 · 미답변 유지).
+    파일마다 git blame 1회(전체)만 실행해 줄→시각 표를 재사용 (key 마다 blame 하면 hold-next 1건이 수십 초 · 12-22 실측)."""
+    import subprocess
+    cache: dict = {}
+
+    def _table(kind: str) -> dict:
+        if kind in cache:
+            return cache[kind]
+        rel = f".ai-collab/{'reviews' if kind == 'review' else 'reports'}/{rid}.md"
+        tab: dict = {}
+        try:
+            r = subprocess.run(["git", "-C", str(ROOT), "blame", "--porcelain", "--", rel],
+                               capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+            if r.returncode == 0:
+                times: dict = {}
+                cur = None
+                for ln in r.stdout.splitlines():
+                    m = re.match(r"^([0-9a-f]{40}) \d+ (\d+)", ln)
+                    if m:
+                        cur = (m.group(1), int(m.group(2)))
+                        continue
+                    if cur and ln.startswith("committer-time "):
+                        times[cur[0]] = int(ln.split()[1])
+                    elif cur and ln.startswith("\t"):
+                        sha, n = cur
+                        if not sha.startswith("0000000000"):
+                            tab[n] = times.get(sha)
+                        cur = None
+        except (OSError, subprocess.SubprocessError):
+            pass
+        cache[kind] = tab
+        return tab
+
+    def _t(kind: str, line: int):
+        try:
+            return _table(kind).get(int(line))
+        except (TypeError, ValueError):
+            return None
+    return _t
 
 
 _STAMP_RX = re.compile(r"(20\d\d-\d\d-\d\d)(?:[ T]+(\d\d:\d\d))?")
@@ -2211,7 +2264,9 @@ def cmd_hold_next(cid: str, reason: str, blocked: bool = False) -> int:
     _answered = False
     if _JUDGE_ONLY_RX.search(reason) and not _OTHER_CONSTRAINT_RX.search(reason) and "@" in cid:
         _r, _s, _k = cid.partition("@")
-        _answered = (dev_residual(_r).get(_k) or {}).get("owner") in ("answered", "reviewer") and bool(_review_fp(cid))
+        # 12-22 R999: 리뷰에 이 key 의 잔여 문장이 아예 없음(owner None) = Claude 에게 요구된 것 없음(검토자 대조 몫) → 같은 예외
+        #   (실측: ca24e814 «기타 미판정 key = 검토자 대조 몫 유지» 뒤 문장 없는 key 70여 건이 18회 상한으로 보류 거부 → Stop 이 매번 다시 배정)
+        _answered = (dev_residual(_r).get(_k) or {}).get("owner") in ("answered", "reviewer", None) and bool(_review_fp(cid))
     if n >= _starvation_hold_max() and not blocked and not _answered:
         print(f"[ledger] {cid} 보류 거부 — 이 세션에서 이미 {n}회 보류 (기아 방지 · starvation_hold_max). "
               f"실제 배정: request-ledger.py dispatch-start {cid} --agent <실행 주체> · 지금 불가하면 --blocked 와 재평가 조건", file=sys.stderr)

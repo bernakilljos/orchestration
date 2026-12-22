@@ -2785,6 +2785,12 @@ def _gw(n: int, why: str) -> int:
     return n
 
 
+def _gate_workers_reason() -> str:
+    """게이트 로그 «동시 N개» 근거 (12-22 R996 보강: 동적 정상 경로는 why 가 비고 budget 에만 근거가 있어 «사유 미기록» 으로 찍히던 결함)."""
+    w = _LAST_GATE_WORKERS
+    return str(w.get("why") or w.get("budget") or "사유 미기록")[:240]
+
+
 def _gate_resv_file() -> Path:
     hd = os.environ.get("ORCH_GATE_HISTORY_DIR")
     if hd:
@@ -4121,7 +4127,7 @@ def _pytest_run(cwd: Path, tests: List[str], timeout: Optional[int], nopyc: bool
         print("[regression-gate] 시간 민감 시험 직렬 격리 실행 (병렬 단계 종료 뒤 단독)", file=sys.stderr)
     elif workers:
         print(f"[regression-gate] 동시 {workers}개로 실행 (파일 단위 · 직렬로 돌리려면 ORCH_GATE_WORKERS=0) · 근거: "
-              f"{str(_LAST_GATE_WORKERS.get('why') or '사유 미기록')[:240]}", file=sys.stderr)   # 12-22 R996: 일꾼 수 근거(명시·동적)를 로그에
+              f"{_gate_workers_reason()}", file=sys.stderr)   # 12-22 R996: 일꾼 수 근거(명시·동적)를 로그에
     else:
         print(f"[regression-gate] 직렬 실행 — {_LAST_GATE_WORKERS.get('why') or '사유 미기록'}", file=sys.stderr)
     if deadline is not None:
@@ -4326,6 +4332,27 @@ def _gate_input(path: str) -> bool:
     if path.startswith(".ai-collab/"):
         return False
     return path.lower().endswith(_CODE_EXT) or bool(_GATE_POLICY_RX.search(path)) or bool(_DEPS_FULL.search(path))
+
+
+def gate_split(cwd: Path, paths: Optional[List[str]] = None) -> dict:
+    """R997 (12-22 사용자 «회귀 필요한 개발과 없이 되는 개발 구분»): 바뀐 파일을 커밋 훅과 같은 기준(_gate_input)으로 나눈다.
+    gate = 전체 회귀 게이트 pass 뒤에만 커밋 (코드·시험 정책·의존성) · no_gate = 게이트 없이 바로 커밋·push 가능 (문서·보고·증거).
+    paths 없으면 HEAD 대비 바뀐 추적 파일 (스테이징+작업 트리) · 추적 안 된 파일은 untracked 로 따로 (자동 분류 X — 잔여물 섞임 방지).
+    staged_gate = 지금 인덱스에 올라간 게이트 대상 (게이트 실행 중이면 그 묶음 · 건드리지 않음)."""
+    if paths is None:
+        out = _run_git_in(cwd, ["-c", "core.quotepath=off", "diff", "--name-only", "HEAD"]) or ""
+        paths = [x for x in out.splitlines() if x.strip()]
+        unt = _run_git_in(cwd, ["-c", "core.quotepath=off", "ls-files", "--others", "--exclude-standard"]) or ""
+        untracked = sorted(x for x in unt.splitlines() if x.strip())
+    else:
+        untracked = []
+    st = _run_git_in(cwd, ["-c", "core.quotepath=off", "diff", "--cached", "--name-only"]) or ""
+    gate = sorted({x for x in paths if _gate_input(x)})
+    no_gate = sorted({x for x in paths if not _gate_input(x)})
+    staged_gate = sorted(x for x in st.splitlines() if x.strip() and _gate_input(x))
+    return {"gate": gate, "no_gate": no_gate, "staged_gate": staged_gate,
+            "untracked": untracked[:50], "untracked_total": len(untracked),
+            "summary": f"게이트 없이 바로 커밋 {len(no_gate)} · 게이트 묶음 필요 {len(gate)} (인덱스 게이트 묶음 {len(staged_gate)})"}
 
 
 def code_fingerprint(cwd: Path) -> str:
@@ -6080,6 +6107,9 @@ def _cli_main(argv):
         r = codex_check(cwd, Path(rest[0]) if rest else None)
         print(json.dumps(r, ensure_ascii=False))
         return 2 if r["status"] == "FAIL" else (0 if r["status"] == "PASS" else 1)
+    if argv[1] == "gate-split":          # R997: 게이트 필요/불필요 변경 구분 · 읽기 전용
+        print(json.dumps(gate_split(ROOT, argv[2:] or None), ensure_ascii=False, indent=1))
+        return 0
     if argv[1] == "predict-error":       # R375 a9a4cd89: 게이트 파일별 예측(이전 실측 중앙값) vs 최신 실적 오차 · 읽기 전용
         print(json.dumps(gate_prediction_error(), ensure_ascii=False, indent=1))
         return 0

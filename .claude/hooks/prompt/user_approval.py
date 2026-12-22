@@ -156,8 +156,12 @@ def _word_sha256() -> str:
         try:
             with open(_WORD_FILE, encoding="utf-8") as f:
                 v = f.read().strip().lower()
-        except OSError:
-            return _DEFAULT_WORD_SHA256
+        except FileNotFoundError:
+            return _DEFAULT_WORD_SHA256     # 사용자가 교체한 적 없음 = 기본 해시
+        except (OSError, ValueError):
+            # 12-22 e108e6c0 보완: 파일이 있는데 못 읽음(권한·폴더·인코딩 손상) = 교체 의도가 있었으나 확인 불가 → 승인어 없음 (fail closed)
+            #   (종전: OSError 전체를 «파일 없음» 과 같이 기본 해시로 되돌림 · UnicodeDecodeError 는 잡지 않아 훅 예외)
+            return ""
     return v if _HEX64.fullmatch(v) else ""
 
 
