@@ -52,9 +52,18 @@ import json, sys, datetime
 try:
     data = json.load(sys.stdin)
     cmd = data.get('tool_input', {}).get('command', '')[:500]
-    resp = data.get('tool_response', {})
-    stderr = resp.get('stderr', '')[:1000] if isinstance(resp, dict) else ''
-    exit_code = resp.get('exit_code', 0) if isinstance(resp, dict) else 0
+    # 공식 PostToolUseFailure 입력 = 최상위 error·tool_use_id·is_interrupt (code.claude.com/docs/en/hooks#posttoolusefailure-input · 12-22 확인)
+    #   종전엔 tool_response.stderr/exit_code 만 읽어 실제 실패가 exit_code 0·빈 stderr 로 기록됨 (R375 FAILURE-LEARNING 재현)
+    #   옛 형태(tool_response) 는 호환으로 계속 읽음 · 종료 코드를 못 찾으면 None (0 = 성공으로 오기록 X)
+    import re as _re
+    resp = data.get('tool_response') if isinstance(data.get('tool_response'), dict) else {}
+    err = data.get('error')
+    err = err if isinstance(err, str) else ''
+    stderr = (err or str(resp.get('stderr') or ''))[:1000]
+    exit_code = resp.get('exit_code') if isinstance(resp.get('exit_code'), int) else None
+    m = _re.match(r'\s*Exit code (-?\d+)', err)
+    if m:
+        exit_code = int(m.group(1))
 
     entry = {
         'ts': datetime.datetime.utcnow().isoformat() + 'Z',
@@ -62,6 +71,8 @@ try:
         'exit_code': exit_code,
         'stderr_snippet': stderr,
         'session': data.get('session_id', 'unknown'),
+        'tool_use_id': data.get('tool_use_id') or '',
+        'is_interrupt': bool(data.get('is_interrupt')),
     }
     print(json.dumps(entry, ensure_ascii=False))
 except Exception as e:
@@ -74,6 +85,7 @@ if [ -z "$fail_data" ]; then
 fi
 
 # failure-patterns.json 에 append (JSON lines 형식 추가로 유지)
+saved=0
 {
   if [ ! -f "$PATTERNS_FILE" ]; then
     echo '{"failures": []}' > "$PATTERNS_FILE"
@@ -96,6 +108,11 @@ data["failures"] = data["failures"][-100:]
 with open(path, 'w', encoding='utf-8') as f:
     json.dump(data, f, ensure_ascii=False, indent=2)
 PYEOF
-} 2>/dev/null || true
+} 2>/dev/null && saved=1 || true
 
-echo '{"continue": true, "systemMessage": "[learning] 워커 실패 패턴 기록됨"}'
+# 12-22: 저장 실패를 «기록됨» 으로 알리지 않음 (R375 FAILURE-LEARNING «저장 실패는 기록 성공 주장 금지»)
+if [ "$saved" = "1" ]; then
+  echo '{"continue": true, "systemMessage": "[learning] 워커 실패 패턴 기록됨"}'
+else
+  echo '{"continue": true, "systemMessage": "[learning] 워커 실패 패턴 저장 실패 — 기록 안 됨"}'
+fi

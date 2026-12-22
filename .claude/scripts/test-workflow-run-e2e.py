@@ -133,7 +133,7 @@ def main() -> int:
 
     section("5. workflow-run.py 01-goal dry-run · 모든 step OK")
     rc, out, err = _run([PY, "-X", "utf8", str(ROOT / ".claude" / "scripts" / "workflow-run.py"),
-                        "--chain", "01-goal", "--dry", "--inputs", json.dumps({"user_prompt": "test", "session_id": "test"})],
+                        "--chain", "01-goal", "--dry", "--input", json.dumps({"user_prompt": "test", "session_id": "test"})],
                        timeout=30)
     # dry-run 은 모든 step 이 DRY 상태로 처리
     has_fail = "FAIL" in out

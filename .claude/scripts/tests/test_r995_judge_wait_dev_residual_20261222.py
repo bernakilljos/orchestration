@@ -245,3 +245,85 @@ def test_r999_stale_writer_does_not_drop_new_hold(rl):
     assert rl.cmd_hold_next(f"R375@{K_REV}", J) == 0                  # 그사이 hold-next
     rl._auto_write(sid, {**stale, "mark": "m", "count": 1, "held": rl._held_now(stale, view=False)})
     assert f"R375@{K_REV}" in (rl._auto_read(sid).get("held") or {})
+
+
+def test_r1001_dispatch_events_memo_sees_append(rl, tmp_path):
+    """R1001: 배정 기록 재파싱 메모 — 같은 파일이면 재사용, 줄이 추가되면 새로 읽는다 (낡은 이력 반환 X)."""
+    log = tmp_path / "dispatch-log.jsonl"
+    log.write_text(json.dumps({"cid": "X1", "event": "start", "ts": 1}) + "\n", encoding="utf-8")
+    assert [e["cid"] for e in rl._dispatch_events()] == ["X1"]
+    assert [e["cid"] for e in rl._dispatch_events()] == ["X1"]
+    with log.open("a", encoding="utf-8") as f:
+        f.write(json.dumps({"cid": "X2", "event": "start", "ts": 2}) + "\n" + "{깨진 줄\n")
+    ev, bad = rl._dispatch_events(with_bad=True)
+    assert [e["cid"] for e in ev] == ["X1", "X2"] and bad == 1
+
+
+def test_r1001_blame_table_reused_until_file_changes(rl, tmp_path, monkeypatch):
+    """R1001: blame 표는 (HEAD·파일 내용)이 같으면 디스크 표 재사용 (blame 0회) · 파일이 바뀌면 다시 blame."""
+    import subprocess
+    (tmp_path / ".claude" / "state").mkdir(parents=True, exist_ok=True)
+    g = ["git", "-C", str(tmp_path)]
+    subprocess.run(g + ["init", "-q"], check=True)
+    subprocess.run(g + ["-c", "user.name=t", "-c", "user.email=t@t", "add", ".ai-collab/reviews/R375.md"], check=True)
+    subprocess.run(g + ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "r"], check=True)
+    real, calls = subprocess.run, []
+
+    def spy(cmd, *a, **k):
+        if "blame" in cmd:
+            calls.append(cmd)
+        return real(cmd, *a, **k)
+    monkeypatch.setattr(subprocess, "run", spy)
+    t1 = rl._git_line_time("R375")("review", 1)
+    t2 = rl._git_line_time("R375")("review", 1)
+    assert t1 and t1 == t2 and len(calls) == 1
+    p = tmp_path / ".ai-collab" / "reviews" / "R375.md"
+    p.write_text(p.read_text(encoding="utf-8") + "추가 줄\n", encoding="utf-8")
+    assert rl._git_line_time("R375")("review", 1) == t1 and len(calls) == 2
+
+
+# 12-22 사용자 «개발을 왜 멈춰 · 동적이라구»: 판정 대기 key 를 선택기도 동적으로 건너뜀 (review_wait_keys · 요청 ID 무관)
+K_NEW = "e" * 16
+
+
+def test_review_wait_keys_dynamic_classification(rl):
+    rev = "\n".join(["#### 2026-12-20 16:10 개별 판정",
+                     f"- {K_DEV}: 실제 연결 증거 제출 필요.",            # 잔여 · 보고가 나중에 답함 → 판정 대기
+                     f"- {K_MEAS}: 동일 조건 실측 부족분 보완.",          # 잔여 · 보고 없음 → 개발 대상
+                     f"| {K_NONE} | 설치 | 증거 대조 대기 |",              # 잔여 문장 없음 · 보고가 나중 → 판정 대기
+                     "#### 2026-12-23 09:00 새 지시",
+                     f"| {K_NEW} | 새 보완 범위 |"])                       # 보고보다 나중 언급 = 새 지시 → 개발 대상 (숨기지 않음)
+    rep = "### 보고 — 2026-12-22 13:00\n" + f"| {K_DEV[:8]} | 증거 | 종결해 주세요 |\n| {K_NONE[:8]} | 부분 종결해 주세요 |\n| {K_NEW[:8]} | 예전 답 |\n"
+    w = rl.review_wait_keys("R354", text=rev, report_text=rep)
+    assert K_DEV in w and K_NONE in w
+    assert K_MEAS not in w and K_NEW not in w
+
+
+def test_review_wait_keys_unreadable_is_empty(rl):
+    assert rl.review_wait_keys("R999") == set()                         # 리뷰 파일 없음 = 종전 선택 유지
+    assert rl.review_wait_keys("R375", text=f"- {K_DEV}: 잔여.", report_text="") == set()   # 보고 없음 = 판정 안 함
+
+
+def test_review_wait_keys_mention_without_closure_request_stays_dev(rl):
+    """197f1da1 재현 반례: 보고가 나중에 key 를 «언급» 만 했거나(미착수·증거 없음) «종결 요청 아님» 이면 개발 대상 유지."""
+    rev = "#### 2026-12-20 16:10 판정\n" + f"- {K_DEV}: 실제 연결 증거 제출 필요.\n" + f"| {K_NONE} | 설치 대조 |\n" + f"| {K_NEW} | 설치 대조 |\n"
+    rep = ("### 보고 — 2026-12-22 13:00\n" + f"| {K_DEV[:8]} | 미착수 · 증거 없음 |\n"
+           + f"| {K_NONE[:8]} | 4 추가 검증 · 종결 요청 아님 |\n" + f"| {K_NEW[:8]} | 증거 | 종결해 주세요 |\n")
+    w = rl.review_wait_keys("R908", text=rev, report_text=rep)
+    assert K_DEV not in w and K_NONE not in w and K_NEW in w
+
+
+# 12-22 197f1da1: 생산자(_candidates)·소비자(_candidate_open) 적격 판정 일치
+@pytest.mark.parametrize("states,indep,expect", [
+    ({"a": "verified"}, False, True),                         # 독립 승인 불필요 · 전부 verified = 완료 기록 대상 (열림 · 종전 False = 역방향 결함)
+    ({"a": "verified"}, True, False),                         # 독립 승인 필수 · 전부 verified = 판정 대기
+    ({"a": "verified", "b": "external_blocked"}, False, False),  # 남은 것 전부 외부 대기
+    ({"a": "pending", "b": "external_blocked"}, False, True),    # pending 하나라도 = 실행 가능
+    ({"a": "verified"}, None, True),                          # 요구 기준 일부 미기록(b 없음) = 열림
+])
+def test_candidate_open_matches_producer(rl, states, indep, expect):
+    req = ["a", "b"] if indep is None else list(states)
+    st = {"review_items_criteria": {K_DEV: {n: {"state": s} for n, s in states.items()}},
+          "review_items_required": {K_DEV: {"names": req}},
+          "review_items_seen": {K_DEV: {"needs_independent": bool(indep)}}}
+    assert rl._candidate_open(st, f"R5099@{K_DEV}") is expect

@@ -393,6 +393,12 @@ def _atomic_write(path: Path, raw: bytes) -> None:
                 break
             _t.sleep(min(0.05 * (2 ** min(i, 4)), 0.5))
             i += 1
+        except OSError:                # 12-22 CI Linux 실측: 폴더 대상 = IsADirectoryError(재시도 대상 아님) → 임시 파일 정리 후 그대로 올림
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
+            raise
     try:
         tmp.unlink()
     except OSError:
@@ -945,7 +951,7 @@ def _commit_evidence(shas) -> list:
             if left <= 0:
                 return None
             try:
-                return subprocess.run(["git", "-C", str(ROOT), *a], capture_output=True, text=True, timeout=min(t, left))
+                return subprocess.run(["git", "-C", str(ROOT), *a], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=min(t, left))
             except (OSError, subprocess.SubprocessError):
                 return None
         # 50차 P1: HEAD·가지·upstream 을 따로 여러 번 조회하면 그 사이 바뀔 수 있었다 → HEAD 를 SHA 하나로 확정하고 모든 판정이 그 SHA 기준
@@ -1730,11 +1736,21 @@ def _candidate_open(st: dict, cid: str) -> bool:
     key = cid.split("@", 1)[1] if "@" in cid else ""
     if not key:
         return True
-    if key in (st.get("review_items_done") or {}) or ((st.get("review_items_seen") or {}).get(key) or {}).get("owner") == "external":
+    seen = (st.get("review_items_seen") or {}).get(key) or {}
+    if key in (st.get("review_items_done") or {}) or seen.get("owner") == "external":
         return False
-    crit = [v.get("state") for v in ((st.get("review_items_criteria") or {}).get(key) or {}).values() if isinstance(v, dict)]
-    need = len(((st.get("review_items_required") or {}).get(key) or {}).get("names") or [])
-    return not (crit and len(crit) >= need and all(s in ("verified", "user_accepted", "external_blocked") for s in crit))
+    # 12-22 197f1da1 (생산자·소비자 불일치 재현): 생산자 ai-collab-report._candidates 와 같은 규칙으로만 닫는다
+    #   = 요구 기준 이름이 전부 기록됐고 ① 남은(verified·user_accepted 아닌) 기준이 전부 external_blocked(외부 대기) 또는
+    #   ② 남은 것 없음 + 독립 승인 필수(needs_independent · 판정 대기). 독립 승인 불필요 key 의 «기준 전부 verified» 는
+    #   Claude 가 review-item-done 으로 닫을 «완료 기록 대상» 이라 열린 후보 (종전: 개수만 보고 닫아 완료 기록이 영영 안 됨)
+    cmap = {n: v for n, v in ((st.get("review_items_criteria") or {}).get(key) or {}).items() if isinstance(v, dict)}
+    req = list(((st.get("review_items_required") or {}).get(key) or {}).get("names") or [])
+    if not req or any(n not in cmap for n in req):
+        return True
+    rest = [v.get("state") for v in cmap.values() if v.get("state") not in ("verified", "user_accepted")]
+    if rest:
+        return not all(s == "external_blocked" for s in rest)
+    return not seen.get("needs_independent")
 
 
 def _claimed_by_other(st: dict, cid: str, sid: str) -> bool:
@@ -2059,6 +2075,23 @@ def _git_line_time(rid: str):
             return cache[kind]
         rel = f".ai-collab/{'reviews' if kind == 'review' else 'reports'}/{rid}.md"
         tab: dict = {}
+        # 12-22 R1001 실측: 리뷰·보고 파일(각 1.4MB) blame 이 Stop 마다 2회 4.7초 → Stop 원장 게이트 10초 상한 TIMEOUT 3회.
+        #   blame 결과는 (HEAD · 작업 파일 내용) 에만 의존 → 둘이 같으면 디스크 표 재사용 · 다르거나 손상 = 다시 blame.
+        ck = None
+        try:
+            import hashlib
+            h = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--verify", "-q", "HEAD"],
+                               capture_output=True, text=True, timeout=15)
+            if h.returncode == 0 and h.stdout.strip():
+                ck = h.stdout.strip() + ":" + hashlib.sha1((ROOT / rel).read_bytes()).hexdigest()
+                cf = _blame_cache_file(rid, kind)
+                d = json.loads(cf.read_text(encoding="utf-8")) if cf.is_file() else {}
+                if isinstance(d, dict) and d.get("key") == ck and isinstance(d.get("tab"), dict):
+                    tab = {int(k): v for k, v in d["tab"].items()}
+                    cache[kind] = tab
+                    return tab
+        except (OSError, ValueError, TypeError, subprocess.SubprocessError):
+            ck = None
         try:
             r = subprocess.run(["git", "-C", str(ROOT), "blame", "--porcelain", "--", rel],
                                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
@@ -2077,6 +2110,8 @@ def _git_line_time(rid: str):
                         if not sha.startswith("0000000000"):
                             tab[n] = times.get(sha)
                         cur = None
+                if ck:
+                    _blame_cache_write(rid, kind, ck, tab)
         except (OSError, subprocess.SubprocessError):
             pass
         cache[kind] = tab
@@ -2088,6 +2123,24 @@ def _git_line_time(rid: str):
         except (TypeError, ValueError):
             return None
     return _t
+
+
+def _blame_cache_file(rid: str, kind: str) -> Path:
+    f = ROOT / ".claude" / "state" / f"blame-cache-{re.sub(r'[^A-Za-z0-9_-]', '_', rid)}-{kind}.json"
+    return _sp(f, f)                                       # 시험은 LEDGER 와 같은 임시 폴더로
+
+
+def _blame_cache_write(rid: str, kind: str, key: str, tab: dict) -> None:
+    f = _blame_cache_file(rid, kind)
+    try:
+        if not f.parent.is_dir():
+            return
+        tmp = f.with_name(f"{f.name}.{os.getpid()}.tmp")
+        _guard_operational(tmp)
+        tmp.write_text(json.dumps({"key": key, "tab": tab}, separators=(",", ":")), encoding="utf-8")
+        os.replace(tmp, f)
+    except OSError:
+        pass
 
 
 _STAMP_RX = re.compile(r"(20\d\d-\d\d-\d\d)(?:[ T]+(\d\d:\d\d))?")
@@ -2109,6 +2162,69 @@ def _read_report(rid: str) -> str:
         return (ROOT / ".ai-collab" / "reports" / f"{rid}.md").read_text(encoding="utf-8", errors="replace")
     except OSError:
         return ""
+
+
+_CLOSE_REQ_RX = re.compile(r"종결\s*(?:해\s*주세요|승인\s*요청|요청)")
+_CLOSE_REQ_NOT_RX = re.compile(r"종결\s*요청\s*(?:아님|X|안\s*함|없음)|종결\s*(?:요청\s*)?(?:하지\s*않|보류)|미착수|진행\s*중")
+
+
+def review_wait_keys(rid: str, text: str | None = None, report_text: str | None = None, line_time=None) -> set:
+    """Claude 몫을 끝내고 독립 판정을 기다리는 검토 key(16자) — 선택기가 다시 배정하지 않는다 (요청 ID 무관 · 리뷰·보고 파일로 동적 판정).
+    = dev_residual 담당 answered(보고가 잔여 절보다 나중에 답함)·reviewer(검토자 몫) + 잔여 문장이 없는 key 중 보고가 리뷰의
+    마지막 언급보다 나중 절(같은 날이면 커밋 시각)에서 다룬 것. 못 읽음·시각 불명 = 넣지 않음(종전 선택 유지 · 새 지시를 숨기지 않음).
+    12-22 실측: R375 잔여 key 50 = answered 48·reviewer 2 인데 선택기가 계속 첫 후보로 안내 → 손 보류 없으면 3회 반복 상한 → 개발 멈춤."""
+    explicit = text is not None
+    if text is None:
+        try:
+            text = (ROOT / ".ai-collab" / "reviews" / f"{rid}.md").read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return set()
+    rep = report_text if report_text is not None else _read_report(rid)
+    if not rep:
+        return set()
+    if line_time is None and report_text is None and not explicit:
+        line_time = _git_line_time(rid)
+    res = dev_residual(rid, text=text, report_text=rep, line_time=line_time)
+    rev_lines, rep_lines = text.splitlines(), rep.splitlines()
+    # 197f1da1 지적: 보고에 key 가 «나중에 언급» 된 것만으로는 답변이 아니다(«미착수·증거 없음» 도 언급) →
+    #   그 key 의 마지막 보고 줄이 명시 종결 요청(«종결해 주세요»·«부분 종결해 주세요»·«종결 승인 요청»)일 때만 판정 대기 · «종결 요청 아님» 제외
+    # 줄 번호별 상태 표현: 종결 요청(+) · 부정·미착수·진행 중(−) — 그 key 의 «마지막 상태 표현» 이 종결 요청일 때만 (요약 표 등 상태 없는 언급은 무시)
+    _state_at: dict = {}
+    for i, line in enumerate(rep_lines, 1):
+        neg = bool(_CLOSE_REQ_NOT_RX.search(line))
+        pos = bool(_CLOSE_REQ_RX.search(line)) and not neg
+        if not (pos or neg):
+            continue
+        for k8 in set(re.findall(r"(?<![0-9a-f])([0-9a-f]{8})(?:[0-9a-f]{8})?(?![0-9a-f])", line)):
+            _state_at[k8] = (i, pos)
+
+    def _close_req(k: str) -> bool:
+        return bool((_state_at.get(k[:8]) or (0, False))[1])
+    out = {k for k, v in res.items() if v.get("owner") == "reviewer" or (v.get("owner") == "answered" and _close_req(k))}
+    last_rev: dict = {}
+    for i, line in enumerate(rev_lines, 1):
+        for k in re.findall(r"(?<![0-9a-f])([0-9a-f]{16})(?![0-9a-f])", line):
+            last_rev[k] = i
+    last_rep: dict = {}
+    for i, line in enumerate(rep_lines, 1):
+        for k in set(re.findall(r"(?<![0-9a-f])([0-9a-f]{8})(?:[0-9a-f]{8})?(?![0-9a-f])", line)):
+            last_rep[k] = i
+    for k, ri in last_rev.items():
+        if k in res:                       # 잔여 문장이 있는 key 는 dev_residual 판정 그대로 (claude·measure = 개발 대상)
+            continue
+        if not _close_req(k):
+            continue
+        pi = (_state_at.get(k[:8]) or (0, False))[0]       # 비교 기준 = 종결 요청 줄 (요약 표 언급 줄 아님)
+        if not pi:
+            continue
+        rd, pd = _section_stamp(rev_lines, ri), _section_stamp(rep_lines, pi)
+        if rd and pd and pd > rd:
+            out.add(k)
+        elif rd and pd and pd[:10] == rd[:10] and line_time:
+            tr, tp = line_time("review", ri), line_time("report", pi)
+            if tr and tp and tp > tr:
+                out.add(k)
+    return out
 
 
 def hold_kind(reason: str) -> str:
@@ -2377,8 +2493,18 @@ class _DispatchLock:
 
 def _dispatch_events(with_bad: bool = False):
     """이력 (깨진 줄은 건너뜀) · with_bad=True 면 (이력, 깨진 줄 수 · 읽기 실패 = -1)."""
+    # 12-22 R1001 실측: Stop 1회에 이 로그(3만 줄)를 4번 다시 파싱(1.1초) → 같은 (경로·크기·수정 시각)이면 이번 프로세스에서 재사용
+    f = _dlog()
     try:
-        lines = _dlog().read_text(encoding="utf-8", errors="replace").splitlines() if _dlog().exists() else []
+        st = f.stat() if f.exists() else None
+        mk = (str(f), st.st_size, st.st_mtime_ns) if st else None
+    except OSError:
+        mk = None
+    if mk and _DLOG_MEMO.get("k") == mk:
+        out, bad = _DLOG_MEMO["v"]
+        return (list(out), bad) if with_bad else list(out)
+    try:
+        lines = f.read_text(encoding="utf-8", errors="replace").splitlines() if f.exists() else []
     except OSError:
         return ([], -1) if with_bad else []
     out, bad = [], 0
@@ -2395,7 +2521,12 @@ def _dispatch_events(with_bad: bool = False):
                 bad += 1
         except ValueError:
             bad += 1                      # 깨진 줄은 건너뜀 (나머지 이력 보존)
+    if mk:
+        _DLOG_MEMO["k"], _DLOG_MEMO["v"] = mk, (list(out), bad)
     return (out, bad) if with_bad else out
+
+
+_DLOG_MEMO: dict = {}
 
 
 def dispatch_running(events: list | None = None, now: float | None = None) -> dict:
@@ -2436,7 +2567,8 @@ def _review_commit_ts(rid: str, key: str = "") -> float:
     def _git(*a, share=False):
         if share and memo is not None and a in memo:
             return memo[a]
-        res = subprocess.run(["git", "-C", str(ROOT), *a], capture_output=True, text=True, timeout=15)
+        # 12-22: 인코딩 미지정 = 로캘(cp949) 해독 → 한글 diff 에서 읽기 스레드 실패·stdout None (-X utf8 없는 실행에서 AttributeError)
+        res = subprocess.run(["git", "-C", str(ROOT), *a], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=15)
         if share and memo is not None:
             memo[a] = res
         return res
@@ -2879,7 +3011,7 @@ def _staged_tree() -> str:
     """대기 시작 때 기다리는 게이트 대상 = 지금 스테이징 트리 앞 12자 (게이트 중엔 인덱스를 바꾸지 않는 운영 규칙) · 실패 = "" (귀속 미상)."""
     import subprocess
     try:
-        r = subprocess.run(["git", "write-tree"], cwd=str(ROOT), capture_output=True, text=True, timeout=10)
+        r = subprocess.run(["git", "write-tree"], cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10)
     except (OSError, subprocess.SubprocessError):
         return ""
     t = (r.stdout or "").strip()
@@ -2943,8 +3075,9 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
     mine = [r for r in data.get("requests", []) if r.get("session_id") == sid and r.get("status") not in GATE_PASS_STATUS]
     if any(_user_allows_stop(r) for r in mine):
         return ""
-    run = [c for c in st.get("runnable") or [] if isinstance(c, dict) and c.get("id") and _candidate_open(st, str(c["id"]))
-           and not _claimed_by_other(st, str(c["id"]), sid)]
+    _rn_all = [c for c in st.get("runnable") or [] if isinstance(c, dict) and c.get("id") and _candidate_open(st, str(c["id"]))]
+    run = [c for c in _rn_all if not _claimed_by_other(st, str(c["id"]), sid)]
+    _other_busy = len(run) < len(_rn_all)   # ebd8c22f 계약: 다른 세션이 점유한 후보가 있으면 이 세션 최근 요청 안내로 대체하지 않음
     tasks = payload.get("background_tasks")
     gate_bg = any(isinstance(x, dict) and str(x.get("status", "running")).lower() in ("running", "pending")
                   and _GATE_CMD_RX.search(str(x.get("command") or "")) for x in (tasks if isinstance(tasks, list) else []))
@@ -2976,8 +3109,19 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
     #   «후보 없음 → 멈춤 허용» 의 근거가 됐다 → 이 세션이 연 dev 배정은 안내 대상 (다른 세션 배정만 busy)
     _open = dispatch_running()
     # 단, 마지막 신호가 «waiting» beat 이고 백그라운드 작업이 실제로 돌고 있으면 그 결과를 기다리는 중 → 안내 X (알림 오면 이어서)
-    _bg_any = any(isinstance(x, dict) and str(x.get("status", "running")).lower() in ("running", "pending")
-                  for x in (tasks if isinstance(tasks, list) else []))
+    # 12-22 R375 USER-URGENT-CONTINUATION-NOT-CRON (f632f79c): 상시 감시(wait 루프)·monitor 까지 «결과 대기» 로 세면 이 세션 배정이
+    #   안내에서 빠져 정기 점검까지 멈췄다 → 결과를 기다리는 실제 백그라운드(stop_background_tasks: monitor·감시 루프 제외)만 센다
+    #   기존 계약(r338·stop_reentry): type 이 없는 항목도 실행 중이면 결과 대기로 센다 → 제외는 monitor 형·감시 루프 명령만 (추가 분기)
+    _bt = payload.get("background_tasks")
+    if isinstance(_bt, list):
+        _ign = re.compile(os.environ.get("ORCH_STOP_IGNORE_BG_RX", r"ai-collab-report\.py\s+wait\b"))
+        _real_bg = [x for x in _bt if isinstance(x, dict)
+                    and str(x.get("status", "running")).lower() in ("running", "pending")
+                    and str(x.get("type") or "").lower() != "monitor"
+                    and not _ign.search(str(x.get("command") or ""))]
+    else:
+        _real_bg = stop_background_tasks(payload)     # 필드 없는 옛 버전 = 대화 기록 보조 (r338 계약 그대로)
+    _bg_any = bool(_real_bg)
     # a79d 계약(다른 실행자에게 맡긴 배정 = 중복 배정 방지로 다시 안내 X) 유지: 메인이 직접 맡은 배정만 «계속 개발» 안내
     #   (12-15 게이트 B 실측: subagent:a 배정을 own_open 으로 다시 안내해 test_independent_next_skips_running_dispatch 실패)
     own_open = [cid for cid, e in _open.items() if e.get("sid") == sid and e.get("lane", "dev") == "dev"
@@ -3017,6 +3161,21 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
     run = [c for c in run if str(c["id"]) not in held and str(c["id"]) not in busy]   # a79db046: 이미 배정·실행 중인 것은 다시 안내 X
     # 12-14 «불필요한 대기를 줄이자»: 판정 대기만 남은 후보 = 내 일 아님
     run = [c for c in run if candidate_kind(st, str(c["id"])) != "review_only"]
+    # 12-22 (사용자 «개발을 왜 멈춰 · 증명해»): 리뷰·보고로 판정되는 «Claude 몫 끝 · 판정 대기» key 도 다시 배정하지 않는다
+    #   (종전: hold-next 손 보류에서만 판정 → 보류 안 하면 같은 안내 3회 → 반복 상한 → Stop 허용 = 개발 멈춤 · 요청 ID 무관 동적)
+    _rw: dict = {}
+
+    def _judge_waiting(cid: str) -> bool:
+        rid, _s, key = cid.partition("@")
+        if not key:
+            return False
+        if rid not in _rw:
+            try:
+                _rw[rid] = review_wait_keys(rid)
+            except Exception:  # noqa: BLE001 — 판정 실패 = 종전 선택 유지 (숨기지 않음)
+                _rw[rid] = set()
+        return key in _rw[rid]
+    run = [c for c in run if not _judge_waiting(str(c["id"]))]
     # 12-15 사용자 «시험 실행 불가 ≠ 코드 개발 불가»: 게이트 중 실측 후보는 빼지 않고 «개발 단계만»(측정 코드·호출부·fixture·병목 설계)
     #   으로 뒤에 둔다 — 실측 실행만 게이트 뒤 (측정 오염 방지는 그대로) · 종전: 통째로 제외 → 후보 0 → 정체
     if gate_bg:
@@ -3032,12 +3191,15 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
     #   단, 협업 후보(state.json runnable)가 이미 대표하는 요청(본문에 그 R 번호가 있음)은 제외 — 그 일은 후보 쪽 상태(완료·보류)로 판정
     _cov = {re.split(r"[@#]", str(c.get("id")))[0] for c in (st.get("runnable") or []) if isinstance(c, dict) and c.get("id")}
     #   r338 계약 유지: 가장 최근 열린 요청 = 지금 백그라운드가 처리 중인 일로 보고 기다림 허용 → 그보다 오래된 열린 요청(밀린 일)만 후보
-    if not run and len(mine) > 1:
+    #   12-22 f632f79c: 실제 결과 대기 백그라운드가 없으면 «마지막 요청 = 백그라운드가 처리 중» 가정이 성립하지 않는다 → 마지막 요청도 후보
+    #   (단일 요청 안 하위 작업이 남은 채 정기 점검까지 멈추던 경로 · session_crons 는 background_tasks 가 아니므로 대기 근거 아님)
+    _tail = mine[:-1] if (_real_bg or _other_busy) else mine
+    if not run and _tail:
         run = [{"id": str(r.get("id")),
                 "text": f"{r.get('id')} (이 세션의 열린 사용자 요청: {str(r.get('desc') or '')[:60]}) — 안내만 하고 멈추지 말고 지금 착수 · "
                         f"끝났으면 `request-ledger.py complete {r.get('id')} --verification PASS --evidence <근거>` · "
                         f"지금 못 하면 BLOCKED + 구체 근거(파일 충돌·의존성·자원·승인·실측 조건)"}
-               for r in mine[:-1] if r.get("status") in ("pending", "implemented") and str(r.get("id")) not in held
+               for r in _tail if r.get("status") in ("pending", "implemented") and str(r.get("id")) not in held
                and not any(re.search(r"\b" + re.escape(k) + r"\b", str(r.get("desc") or "")) for k in _cov)][:4]
     # 12-15 실측(게이트 중 2.5·7·19분 정체): 후보가 0 이 되면 «이 세션이 만들고 아직 커밋·보고 안 한 증거» 를 보지 않고 멈춤 허용
     #   → 보고 초안·증거 정리가 남았는데 대기. 후보가 없을 때만 미전달 작업을 다음 작업으로 (세션 관련성: 게이트 중이거나 내 열린 요청)
@@ -3206,8 +3368,99 @@ def _stop_reentry_mark(sid: str, fp: str) -> None:
         pass
 
 
+# 12-22 R375 USER-URGENT-FALSE-COMPLETION-REPORT (0759f091): Stop 허용(rc 0)과 «개발 완료» 는 다른 상태인데, 게이트가 통과로 끝나면
+#   마지막 응답이 «모두 완료» 라고 해도 그대로 끝났다 (재현: 미완료+백그라운드·PARTIAL·반복 해제 모두 rc 0) → 사용자가 «진짜 끝났어?» 를
+#   다시 물어야 잔여가 나왔다. 통과 직전에 공식 Stop 입력 last_assistant_message 의 «전체 완료» 주장을 이 세션 원장 사실과 대조해
+#   남은 일이 있는데 남은 것을 밝히지 않았으면 같은 상태에서 1회만 막고 정정 안내 (이미 출력된 문장은 되돌릴 수 없음 · 다음 응답으로 정정).
+_CLAIM_DONE_RX = re.compile(
+    r"(모든|전부|전체|모두|다)\s*(개발|작업|일|요청|항목)?\s*(이|을|를|은|는|가)?\s*(완료|끝났|끝냈|마쳤|마무리)|"
+    r"(개발|작업|요청)\s*(이|은|는)?\s*(모두|전부|다)?\s*(완료|끝났|끝냈|마쳤)(했|됐|되었|습니다|했습니다|입니다)|"
+    r"100\s*%\s*(완료|끝)|\ball\s+(done|complete|finished)\b|\b(everything|all\s+work)\s+(is\s+)?(done|complete|finished)\b|"
+    r"\bfully\s+(done|complete)\b", re.I)
+_CLAIM_NEG_RX = re.compile(r"않|아직|남았|남은|남아|미완료|못\s*했|못했|안\s*끝|전에는|대기|진행\s*중|PARTIAL|BLOCKED|"
+                           r"\bnot\b|n't\b|\bremain|\bpending\b|\bstill\b", re.I)
+_CLAIM_DISCLOSE_RX = re.compile(r"남은|남았|남아|미완료|잔여|대기|진행\s*중|PARTIAL|BLOCKED|돌고\s*있|실행\s*중|"
+                                r"\bremain|\bpending\b|\bin\s+progress\b|\brunning\b", re.I)
+
+
+def _completion_claim(msg: str) -> dict:
+    """마지막 응답의 «전체 완료» 주장 판정 → {claim: bool, discloses: bool, sentence: str}.
+    문장 단위: 질문(?)·인용(따옴표·코드 블록 안)·부정·조건(«면»)·범위 제한(«중»·«일부»·N/M) 문장은 주장 아님 ·
+    다른 문장에서 남은 일을 밝혔으면 discloses=True (부분 완료 보고는 정상)."""
+    text = re.sub(r"```.*?```", " ", str(msg or ""), flags=re.S)
+    text = re.sub(r"[\"“”'‘’«»`][^\"“”'‘’«»`\n]{0,200}[\"“”'‘’«»`]", " ", text)
+    sents = [x.strip() for x in re.split(r"(?<=[.!?。])\s+|\n+", text) if x.strip()]
+    claim, sent = False, ""
+    for x in sents:
+        if x.rstrip().endswith(("?", "？")) or not _CLAIM_DONE_RX.search(x):
+            continue
+        if _CLAIM_NEG_RX.search(x) or re.search(r"(하|되|끝나)면\b|일부|부분|\d+\s*/\s*\d+", x):
+            continue
+        claim, sent = True, x[:160]
+        break
+    disc = any(_CLAIM_DISCLOSE_RX.search(x) for x in sents)
+    return {"claim": claim, "discloses": disc, "sentence": sent}
+
+
+def _open_scope(payload: dict, data: dict) -> list:
+    """이 세션 범위에서 아직 끝나지 않은 사실 (요청·검증·백그라운드) — 완료 주장 대조용 · 다른 세션 항목 제외."""
+    sid = str(payload.get("session_id") or "")
+    out = []
+    for r in data.get("requests") or []:
+        if sid and r.get("session_id") and r.get("session_id") != sid:
+            continue
+        st = r.get("status")
+        if st in GATE_PASS_STATUS and st != "deferred":
+            continue
+        if st == "verified" and r.get("verification") == "PASS":
+            continue
+        out.append(f"{r.get('id')}:{r.get('verification') or st}")
+    out += [f"백그라운드:{b}" for b in stop_background_tasks(payload)]
+    return out
+
+
+def _false_completion_block(payload: dict, data) -> int:
+    """통과(rc 0) 직전 검사 · 거짓 완료 주장이면 2 (같은 상태 1회) · 그 밖 0. 실패 = 0 (판정 보류 · 종전 통과 유지)."""
+    try:
+        if data is None:
+            data = _load()
+        c = _completion_claim(str(payload.get("last_assistant_message") or ""))
+        if not c["claim"] or c["discloses"]:
+            return 0
+        left = _open_scope(payload, data)
+        if not left:
+            return 0
+        sid = str(payload.get("session_id") or "")
+        import hashlib as _hl
+        fp = "claim:" + _hl.sha1(json.dumps([sid, sorted(left)], ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
+        if _stop_reentry_seen(sid, fp):
+            return 0
+        _stop_reentry_mark(sid, fp)
+        print("[request-ledger] 완료 주장 정정 필요 — 마지막 응답이 전체 완료라고 했지만 이 세션에 끝나지 않은 일이 있음 "
+              f"(«{c['sentence']}»): " + ", ".join(left[:8]) + (f" 외 {len(left) - 8}" if len(left) > 8 else "")
+              + "\n→ 다음 응답에서 완료된 범위와 남은 일(상태·재개 조건)을 구분해 정정 · 실행 가능한 일이 있으면 계속 · "
+              "Stop 허용과 개발 완료는 다른 상태 (이미 출력된 문장은 되돌릴 수 없음)", file=sys.stderr)
+        return 2
+    except Exception:  # noqa: BLE001
+        return 0
+
+
 def cmd_gate() -> int:
-    """Stop hook용. exit 0 = all done · exit 2 = incomplete (block Stop)."""
+    """Stop hook용. exit 0 = Stop 허용 (완료 아님 · 사실대로 기록한 미완료·백그라운드 대기·반복 해제 포함) · exit 2 = 계속 (막음).
+    통과 직전 마지막 응답의 거짓 «전체 완료» 주장을 1회 정정 (_false_completion_block)."""
+    rc = _cmd_gate_core()
+    if rc == 0:
+        try:
+            pl = _stop_hook_payload()
+            if pl.get("last_assistant_message"):
+                return _false_completion_block(pl, None)
+        except Exception:  # noqa: BLE001
+            return 0
+    return rc
+
+
+def _cmd_gate_core() -> int:
+    """Stop hook용 원장 판정 본체. exit 0 = Stop 허용 · exit 2 = incomplete (block Stop)."""
     # 12-15 사용자 «실수 안 하게 hook 으로»: 고친 코드 파일을 쓰는 기존 계약 시험을 수정 뒤 안 돌렸으면 1회 차단 (반복 방지 공용)
     _contract_seen = False     # 같은 상태 지문으로 계약 차단을 이미 1회 낸 경우 — 병렬 안내(독립 작업)도 같은 상태에서 다시 막지 않는다
     try:

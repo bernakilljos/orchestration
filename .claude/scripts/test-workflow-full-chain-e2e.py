@@ -173,6 +173,10 @@ def main() -> int:
         for a in args:
             a = a.replace("{goal_id}", "46").replace("{outcome}", "success")
             resolved.append(a)
+        if any("{" in a and "}" in a for a in resolved):
+            # 12-22: 호출자가 줘야 하는 변수(조건부 단계 · 예: learn_recurrence_rule)가 남으면 글자 그대로 실행하지 않는다
+            print(f"  [SKIP] 08-learn {sid}: 호출자 입력 변수 미지정 — 실행 안 함 (통과로 세지 않음)")
+            continue
         cmd_prefix = [PY, "-X", "utf8", str(sp)] if script.endswith(".py") else [bash_exe(), str(sp)]
         rc, out, err = _run(cmd_prefix + resolved, timeout=15)
         combined = (out + err).lower()

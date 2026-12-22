@@ -86,6 +86,10 @@ def _load_loop(tmp_path, monkeypatch):
     monkeypatch.setattr(m, "optimize_orca_db", lambda: True)
     monkeypatch.setattr(m, "run_cleanup_pollution", lambda: True)
     monkeypatch.setattr(m, "detect_idle_sessions", lambda: [])
+    # 12-22 gate108 실측: 실제 PC RAM(psutil)이 경고선(80%) 이상이면 «RAM HIGH» 로 ingest 단계가 건너뛰어져
+    #   전체 실행 부하에서만 실패(표적 재시험 통과) → 시험 입력의 RAM·세션 수는 고정 (자원 경고 분기는 각 시험이 명시 주입)
+    _real = m.get_system_metrics
+    monkeypatch.setattr(m, "get_system_metrics", lambda: {**_real(), "ram_percent": 10.0, "claude_procs": 1})
     return m
 
 

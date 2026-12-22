@@ -123,8 +123,67 @@ def pytest_collection_modifyitems(config, items):
                 item.add_marker(pytest.mark.skip(reason="해당 없음: 전파 대상이 git 저장소가 아님"))
 
 
+def _direct_admission(config) -> None:
+    """12-22 88e5e94c 1항 연결 결함: 5bcfa6d9 공용 예약 판정(independent_verifier.direct_test_admit)이 운영 호출부 0건이라
+    게이트 중 직접 시작한 무거운 pytest 가 예약 없이 돌았다 → 직접 시작한 pytest 의 주 프로세스에서 같은 판정을 부른다.
+    게이트 자신의 pytest(ORCH_BATCH_OUTCOMES)·xdist 일꾼·시험 안의 중첩 pytest(_gate_resv_enabled) 는 대상 아님.
+    보류 = 기다렸다 재판정(C7 · 지수 대기 · 상한 ORCH_GATE_RESV_WAIT_SEC 게이트와 같음) · 상한 넘김 = 실행 안 함(미예약 실행 X).
+    판정기 적재 실패 = 경고 후 실행(판정기 없이는 시험도 못 도는 경우라 막아도 얻는 것이 없음)."""
+    if _os.environ.get("ORCH_BATCH_OUTCOMES") or hasattr(config, "workerinput"):
+        return
+    import time
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("_admit_iv", _ROOT / ".claude/scripts/lib/independent_verifier.py")
+        iv = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(iv)
+    except Exception as e:  # noqa: BLE001
+        sys.stderr.write(f"[직접 시험 자원 판정] 판정기 적재 실패({type(e).__name__}) — 판정 없이 실행\n")
+        return
+    here = Path(config.invocation_params.dir)
+    # 판정기는 cwd 를 저장소 최상위로 본다(정책 .claude/config 를 cwd 기준으로 읽음) → 위치 인자를 절대 경로로 바꿔 최상위 기준으로 넘김
+    # (--ignore 는 config.args 에 없어 빼지 않음 = 예상 시간을 크게 잡는 보수 쪽)
+    args = []
+    for a in (config.args or []):
+        a = str(a)
+        head, sep, tail = a.partition("::")
+        args.append(str((here / head).resolve()) + sep + tail)
+    cwd = _ROOT
+    try:
+        n = getattr(config.option, "numprocesses", None)
+        if n in ("auto", "logical"):
+            n = _os.cpu_count() or 1
+        workers = max(1, int(n)) if isinstance(n, int) or (isinstance(n, str) and n.isdigit()) else 1
+    except (TypeError, ValueError):
+        workers = 1
+    wait_max = float(_os.environ.get("ORCH_GATE_RESV_WAIT_SEC", "1800") or 1800)
+    t0, delay, last = time.monotonic(), 5.0, None
+    while True:
+        ok, why = iv.direct_test_admit(cwd, args, workers)
+        if ok:
+            if why.startswith("예약함"):
+                config._direct_resv = iv
+            if last is not None:
+                sys.stderr.write(f"[직접 시험 자원 판정] 시작 — {why}\n")
+            return
+        if why != last:
+            sys.stderr.write(f"[직접 시험 자원 판정] 보류 — {why} · 최대 {wait_max:.0f}초 재판정\n")
+            last = why
+        if time.monotonic() - t0 + delay > wait_max:
+            pytest.exit(f"[직접 시험 자원 판정] {wait_max:.0f}초 안에 자원 몫을 얻지 못해 실행 안 함 — {why}", returncode=2)
+        time.sleep(delay)
+        delay = min(60.0, delay * 2)
+
+
+def pytest_unconfigure(config):
+    iv = getattr(config, "_direct_resv", None)
+    if iv is not None:
+        iv._gate_release()
+
+
 def pytest_configure(config):
     """게이트 밖 pytest 에서 기존 nodeid 플러그인을 재사용해 계약 실행 증거를 남긴다."""
+    _direct_admission(config)
     if _os.environ.get("ORCH_BATCH_OUTCOMES"):
         return
     sid = _os.environ.get("CLAUDE_CODE_SESSION_ID")

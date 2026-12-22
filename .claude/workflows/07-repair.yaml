@@ -7,6 +7,8 @@ inputs:
   - name: failure_report
   - name: files_modified
   - name: goal_id
+  - name: recurrence_rule      # 재발 규칙 ID (호출자가 줄 때만 등재 · 없으면 정상 skip)
+    default: ""
 
 steps:
   - id: ping_pong_check
@@ -22,7 +24,7 @@ steps:
     desc: 원인 분석 (environment-dependent-bug.md · measurement-two-deaths.md · investigation-discipline.md)
     script: .claude/scripts/diagnose-failure.py
     args: ["--report", "{failure_report}"]
-    outputs: [root_cause]
+    outputs: [root_cause_candidates]     # diagnose-failure.py 실제 출력 키
   - id: isolate_sandbox
     desc: git worktree 격리 수정 (쓰기 충돌 방지) · lib/repair_sandbox.py 재사용 (2026-10-29 F1 fix)
     script: .claude/scripts/lib/repair_sandbox.py
@@ -31,12 +33,13 @@ steps:
     desc: root_cause 기반 수정 (최소 변경 · operating-principles § 3)
     tool: Edit
   - id: re_verify
-    desc: 06-verify 재실행
+    desc: 06-verify 재실행 (엔진이 하위 체인을 실제로 실행 · 그 결과가 이 단계 결과)
     workflow: 06-verify
   - id: recurrence_track
     desc: recurrence-tracker 등재 (1/2/3/5 자동 승격)
     script: .claude/scripts/recurrence-tracker.py
-    args: ["record", "--goal", "{goal_id}", "--cause", "{root_cause}"]
+    args: ["record", "{recurrence_rule}", "repair", "goal={goal_id} cause={root_cause_candidates}"]   # 12-22: record <rule_id> [category] [snippet] 위치 인자 ("--goal" 이 rule_id 로 등록됨)
+    when: "{recurrence_rule}"
 
 outputs:
   - repair_status: fixed|escalated|halted

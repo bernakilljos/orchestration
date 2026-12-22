@@ -13,16 +13,16 @@ steps:
   - id: websearch
     desc: WebSearch (최신 공식 docs·버전·가격)
     tool: WebSearch
-    for_each: "{adopt_list + gaps}"
+    for_each: "{websearch_queries}"      # 02-discovery trigger 출력 (도구 단계 = Claude 가 직접 · 엔진은 미실행으로 집계)
   - id: webfetch_official
     desc: 공식 docs WebFetch
     tool: WebFetch
     for_each: "{websearch.results.official_urls}"
   - id: compare
-    desc: 공식 vs 우리 kit 매칭 · 성능·가격·라이선스 비교
+    desc: 조사 근거(evidence)가 도메인을 얼마나 덮는지 측정 (12-22 · CLI 에 compare 없음 → 정본 coverage <run_id> · 근거 저장은 evidence 명령)
     script: .claude/scripts/lib/tech_discovery.py
-    args: ["compare", "--items", "{websearch.results}"]
-    outputs: [comparison_table]
+    args: ["coverage", "{run_id}"]
+    outputs: [gate_pass]
 
 outputs:
   - research_notes: markdown

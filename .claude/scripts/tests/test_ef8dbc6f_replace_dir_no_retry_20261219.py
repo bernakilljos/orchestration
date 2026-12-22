@@ -45,6 +45,22 @@ def test_ledger_write_dir_target_fails_fast(rl, tmp_path):
     assert d.is_dir() and not list(tmp_path.glob("*.tmp"))       # 폴더 그대로 · 임시 파일 정리
 
 
+@pytest.mark.parametrize("err", [IsADirectoryError(21, "Is a directory"), OSError(28, "No space left on device")])
+def test_ledger_write_non_permission_error_cleans_tmp(rl, tmp_path, monkeypatch, err):
+    """CI Linux 참고 단계 실측(7dc46a1d): 폴더 대상 교체가 PermissionError 가 아니라 IsADirectoryError →
+    재시도 루프 밖으로 바로 나가 임시 파일이 남던 것. Windows 에서도 같은 분기를 오류 주입으로 재현."""
+    target = tmp_path / "ledger.json"
+    def _boom(src, dst):
+        raise err
+    monkeypatch.setattr(rl.os, "replace", _boom)
+    t0 = time.monotonic()
+    with pytest.raises(OSError):
+        rl._atomic_write(target, b"{}")
+    assert time.monotonic() - t0 < 1.0
+    assert not list(tmp_path.glob("*.tmp"))                         # 임시 파일 정리
+    assert not target.exists()                                       # 저장하지 않음
+
+
 def test_baseline_write_dir_target_fails_fast(qb, tmp_path):
     d = _dir_target(tmp_path)
     t0 = time.monotonic()

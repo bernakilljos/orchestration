@@ -5,7 +5,9 @@ description: Worker dispatch (Claude·Codex·general-purpose·Explore 병렬)
 
 inputs:
   - name: tasks
-  - name: routing
+  - name: routing          # routing.mode = direct|parallel|worktree|codex|sequential (Claude 판단)
+  - name: files_modified
+  - name: goal_id
 
 steps:
   - id: pre_snapshot
@@ -15,6 +17,7 @@ steps:
     outputs: [pre_snapshot_result]
   - id: dispatch
     desc: routing.mode 별 실행
+    switch_on: "{routing.mode}"      # 12-22: 엔진이 switch 를 해석하지 못해 SKIP_NO_SCRIPT(→OK 집계)였다
     switch:
       direct:        # 메인 Claude 직접
         tool: Edit
@@ -34,11 +37,13 @@ steps:
   - id: anti_ping_pong_check
     desc: 같은 수정 3회+ 반복 감지
     script: .claude/scripts/anti-ping-pong.py
-    args: ["check", "--task", "{task.id}"]
+    args: ["check", "--goal", "{goal_id}"]      # 12-22: check 는 --file·--goal 만 받는다 (--task 없음)
     on_detect: 07-repair
   - id: file_audit
     desc: 변경 파일 기록 (production-file-management.md)
     script: .claude/scripts/audit_file_write.py
+    for_each: "{files_modified}"
+    args: ["write", "{item}", "workflow 05-execute"]      # 12-22: 인자 없이 호출돼 usage 만 찍고 exit 0 (기록 0건)
 
 outputs:
   - diffs: array

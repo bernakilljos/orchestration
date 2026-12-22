@@ -17,9 +17,9 @@ steps:
     script: .claude/scripts/request-ledger.py
     args: ["status"]
   - id: register_goal
-    desc: supervisor.db.goals 에 등록
+    desc: supervisor.db.goals 에 등록 (12-22 · create 는 둘째 인자를 설명으로 받는다 — 종전 "--prompt" 가 목표 설명으로 등록됨 · --session 옵션은 CLI 에 없음)
     script: .claude/scripts/lib/supervisor.py
-    args: ["create", "--prompt", "{user_prompt}", "--session", "{session_id}"]
+    args: ["create", "{user_prompt}"]
     outputs: [goal_id]
 
 outputs:

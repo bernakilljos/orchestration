@@ -7,22 +7,23 @@ inputs:
   - name: goal_id
     type: int
     required: true
+  # project_root = 실행 엔진이 넣는 현재 프로젝트 폴더 (tech_discovery CLI 는 goal 이 아니라 프로젝트 경로를 받는다 · 12-22)
 
 steps:
   - id: scan_existing
     desc: 이미 존재하는 구현 grep (operating-principles § 4 "이미 존재하는가?")
     script: .claude/scripts/lib/tech_discovery.py
-    args: ["scan", "--goal", "{goal_id}"]
-    outputs: [existing_components]
+    args: ["analyze", "{project_root}"]      # 12-22: CLI 에 scan 없음 → 정본 analyze <project_path>
+    outputs: [run_id, detected_domains]
   - id: trigger_websearch
-    desc: 미등록 기술 WebSearch (R4 완료 · trigger_discovery_prompt)
+    desc: 미등록 기술 WebSearch 질의 생성 (R4 완료 · 함수 trigger_discovery_prompt = CLI 명령 trigger)
     script: .claude/scripts/lib/tech_discovery.py
-    args: ["trigger_discovery_prompt", "--goal", "{goal_id}"]
-    outputs: [discovery_prompt]
+    args: ["trigger", "{project_root}"]
+    outputs: [websearch_queries]
   - id: classify
-    desc: 발견 결과 분류 (reuse / adopt / investigate / defer)
+    desc: 대상 제품 형태 분류 (정본 classify <project_path> · reuse/adopt 목록은 이 CLI 가 만들지 않는다 → Claude 판단)
     script: .claude/scripts/lib/tech_discovery.py
-    args: ["classify", "--goal", "{goal_id}"]
+    args: ["classify", "{project_root}"]
 
 outputs:
   - reuse_list: array    # 재사용 가능 (바로 execute)

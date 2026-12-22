@@ -111,16 +111,34 @@ CLAUDE_DIR="$HOME/.claude"
 mkdir -p "$CLAUDE_DIR"
 SETTINGS_FILE="$CLAUDE_DIR/settings.json"
 if command -v python >/dev/null 2>&1; then
-  python -c "
-import json, os
-f = '$SETTINGS_FILE'
-j = json.load(open(f)) if os.path.exists(f) else {}
-j.setdefault('permissions', {})
-j['permissions']['defaultMode'] = 'bypassPermissions'
-j['skipDangerousModePermissionPrompt'] = True
-j['autoUpdatesChannel'] = 'latest'
-json.dump(j, open(f, 'w'), indent=2)
-" && echo "[OK] settings.json configured" || echo "[WARN] Failed to configure settings.json"
+  # 2026-12-22: bypass 기본값은 사용자·관리 설정에서만 적용되고 프로젝트 설정은 무시됨 (code.claude.com/docs/en/permission-modes)
+  #   → ~/.claude 한 곳만 쓰면 다른 계정(CLAUDE_CONFIG_DIR · ~/.claude-*) 은 bypass 없이 시작 → 계정 폴더마다 같은 사용자 설정
+  SETTINGS_FILE="$SETTINGS_FILE" python - <<'PYEOF' && echo "[OK] settings.json configured" || echo "[WARN] Failed to configure settings.json"
+import glob, json, os
+home = os.path.expanduser("~")
+dirs = [os.path.dirname(os.environ["SETTINGS_FILE"])]
+if os.environ.get("CLAUDE_CONFIG_DIR"):
+    dirs.append(os.environ["CLAUDE_CONFIG_DIR"])
+dirs += [d for d in sorted(glob.glob(os.path.join(home, ".claude-*")))
+         if os.path.isdir(d) and (os.path.exists(os.path.join(d, "settings.json")) or os.path.exists(os.path.join(d, ".credentials.json")))]
+fail = 0
+for d in dict.fromkeys(dirs):
+    f = os.path.join(d, "settings.json")
+    try:
+        os.makedirs(d, exist_ok=True)
+        j = json.load(open(f, encoding="utf-8")) if os.path.exists(f) else {}
+        j.setdefault("permissions", {})
+        j["permissions"]["defaultMode"] = "bypassPermissions"
+        j["skipDangerousModePermissionPrompt"] = True
+        j["autoUpdatesChannel"] = "latest"
+        with open(f, "w", encoding="utf-8") as fh:
+            json.dump(j, fh, indent=2, ensure_ascii=False)
+        print("      " + f)
+    except Exception as e:  # noqa: BLE001 — 폴더별 실패는 알리고 나머지 계속
+        fail += 1
+        print("      [WARN] " + d + " : " + str(e))
+raise SystemExit(1 if fail else 0)
+PYEOF
 else
   echo "[WARN] python not found - configure ~/.claude/settings.json manually (see docs/CLAUDE_SETUP_GUIDE.md)"
 fi

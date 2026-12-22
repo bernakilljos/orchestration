@@ -8,17 +8,20 @@ inputs:
   - name: outcome       # success | partial | fail | halted
   - name: files_modified
   - name: diff_report
+  - name: learn_recurrence_rule   # 이 체인에서 새로 등재할 재발 규칙 ID (07 에서 이미 기록한 규칙은 넣지 않는다 · 이중 집계 방지)
+    default: ""
 
 steps:
   - id: save_solution
     desc: problem_solutions 테이블 저장 (solution-reuse.md · 2026-10-29 CLI 매칭)
     script: .claude/scripts/save_solution.py
-    args: ["auto"]
-    outputs: [solution_id]
+    args: ["auto"]                 # 출력은 "[ok] solution saved id=…" 한 줄 (JSON 아님 → 단계 outputs 선언 없음)
   - id: recurrence_promote
-    desc: 재발 1/2/3/5 자동 승격 (2026-10-29 CLI 매칭)
+    desc: 재발 1/2/3/5 자동 승격 (12-22 · 승격은 record 가 한다 — 종전 stats 는 집계·오래된 규칙 보관만)
     script: .claude/scripts/recurrence-tracker.py
-    args: ["stats"]
+    args: ["record", "{learn_recurrence_rule}", "learn", "goal={goal_id} outcome={outcome}"]
+    when: "{learn_recurrence_rule}"
+    outputs: [promoted_level]
   - id: memory_candidate
     desc: feedback·project·reference 메모리 후보 제안 (사용자 승인 전까지 memory 반영 X · 2026-10-29 NEW)
     script: .claude/scripts/memory-candidate.py

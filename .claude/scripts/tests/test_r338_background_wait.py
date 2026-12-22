@@ -126,7 +126,10 @@ def test_gate_running_continues_with_next_independent_work(tmp_path):
     g = _stop(tmp_path, background_tasks=GATE_BG)
     assert g.returncode == 2 and "첫 작업" in g.stderr and "bbbbbbbb" in g.stderr
     # 첫 작업이 외부 대기·끝남으로 기록되면 그다음 작업
-    _state(tmp_path, review_items_criteria={"aaaaaaaaaaaaaaaa": {"x": {"state": "external_blocked"}}})
+    # 12-22 197f1da1: 외부 대기 = 요구 기준 목록 선언 + 전부 기록 + 남은 것 전부 external_blocked (생산자 _criteria_external_only 와 같은 규칙)
+    #   — 목록 없이 임의 기준 하나만 external_blocked 이면 생산자는 후보로 남긴다(8b0cb3e1 P0) → 시험 자료에 목록을 선언
+    _state(tmp_path, review_items_criteria={"aaaaaaaaaaaaaaaa": {"x": {"state": "external_blocked"}}},
+           review_items_required={"aaaaaaaaaaaaaaaa": {"names": ["x"]}})
     assert "둘째 작업" in _stop(tmp_path, background_tasks=GATE_BG).stderr
     _state(tmp_path, review_items_done={"aaaaaaaaaaaaaaaa": {}, "bbbbbbbbbbbbbbbb": {}})
     g = _stop(tmp_path, background_tasks=GATE_BG)
@@ -288,6 +291,9 @@ def test_ebd8_every_setting_combination_of_auto_continue(tmp_path, monkeypatch):
     rl = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(rl)
     monkeypatch.setattr(rl, "LEDGER", tmp_path / ".claude" / "state" / "request-ledger.json")
+    # 12-22: R996 협업 미처리 후보는 실제 저장소 ROOT 의 대기 파일을 읽음 → 작업 폴더에 미처리 리뷰가 있으면 이 시험만 실패(격리 게이트는 통과) · 설정 조합 계약만 보도록 격리
+    monkeypatch.setattr(rl, "_collab_pending_lines", lambda *a, **k: [])
+    monkeypatch.setattr(rl, "_dev_backlog", lambda *a, **k: [])          # 같은 이유: 실제 next-actions.md «미착수» 조각(작업 폴더 상태)을 읽음
     base = json.loads(rl.LEDGER.read_text(encoding="utf-8"))
     a, now = "R9@aaaaaaaaaaaaaaaa", datetime.now(timezone.utc).isoformat(timespec="seconds")
     auto = (None, "1", "0", "잘못된 값")

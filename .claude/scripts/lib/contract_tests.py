@@ -447,6 +447,10 @@ def pending(root: Path, sid: str) -> dict:
         edited_at = _iso(e.get("at", 0))
         verified = dict(e.get("verified") or {})
         left = []
+        # 12-22 R1001 실측: 시험마다 전체 실행 기록을 다시 훑어(21만 회) Stop 원장 게이트가 4초 → 같은 시각 조건은 수정 파일마다 한 번만 걸러 둔다 (판정 기준 동일)
+        _at0 = e.get("at", 0)
+        nr_e = [r for r in nodeid_runs if r.get("at", 0) >= _at0 and r.get("started_at", "") >= edited_at]
+        lr_e = [r for r in legacy_runs if r.get("at", 0) >= _at0 and r.get("started_at", "") >= edited_at]
         for test in e.get("tests") or []:
             folder = (root / test).parent
             if folder not in ignored:
@@ -455,9 +459,7 @@ def pending(root: Path, sid: str) -> dict:
                 continue
             if verified.get(test):
                 continue
-            candidates = [r for r in nodeid_runs
-                          if r.get("at", 0) >= e.get("at", 0) and r.get("started_at", "") >= edited_at
-                          and any(_covers(x, test) for x in r.get("targets") or [])]
+            candidates = [r for r in nr_e if any(_covers(x, test) for x in r.get("targets") or [])]
             if candidates:
                 latest = max(candidates, key=lambda r: (r.get("started_at", ""), r.get("at", 0)))
                 run_id = latest.get("run_id")
@@ -467,9 +469,8 @@ def pending(root: Path, sid: str) -> dict:
                     continue
                 left.append(test)
                 continue
-            if any(r.get("at", 0) >= e.get("at", 0) and r.get("started_at", "") >= edited_at
-                   and _run_ok(r) is True and any(_covers(x, test) for x in r.get("targets") or [])
-                   for r in legacy_runs):
+            if any(_run_ok(r) is True and any(_covers(x, test) for x in r.get("targets") or [])
+                   for r in lr_e):
                 continue
             left.append(test)
         if verified:

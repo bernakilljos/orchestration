@@ -25,8 +25,11 @@ steps:
   - id: smoke_screen
     desc: UI·API 변경 시 Playwright·curl (screen-verify.md)
     script: .claude/scripts/smoke-test-screen.sh
-    args: ["{files_modified}"]
-    when: "any(f.endswith('.vue') or f.endswith('.tsx') for f in files_modified)"
+    for_each: "{files_modified}"         # 스크립트는 파일 1개를 받는다
+    args: ["{item}"]
+    when:                                # 12-22: 식 문자열은 엔진이 해석하지 못해 항상 skip → 선언형
+      var: "{files_modified}"
+      any_endswith: [".vue", ".tsx"]
   - id: standing_requirements
     desc: OP-COMPLETE · UX-STATUS · OP-DESIGN · OP-COMMON · OP-CODEX
     script: .claude/scripts/standing-requirements.py
@@ -37,7 +40,8 @@ steps:
   - id: no_false_report
     desc: mojibake · 백업 폴더 검증 (no-false-report.md)
     script: .claude/scripts/verify-no-mojibake.py
-    args: ["{files_modified}"]
+    for_each: "{files_modified}"         # 스크립트는 경로 1개를 받는다
+    args: ["{item}"]
 
 outputs:
   - verify_status: pass|partial|fail

@@ -162,7 +162,7 @@ STOP_ASYNC = [
     ("stop-active-goals-resume", "bash", ".claude/hooks/stop-active-goals-resume.sh", (), 15, None),
 ]
 STOP_SYNC = [
-    ("stop-request-ledger-gate", "bash", ".claude/hooks/stop-request-ledger-gate.sh", (), 10, None),
+    ("stop-request-ledger-gate", "bash", ".claude/hooks/stop-request-ledger-gate.sh", (), 25, None),   # 12-22 R1001: 필수 검사 · 게이트 부하 중 10초 초과 TIMEOUT 3회 실측 (TOTAL_BUDGET 55초 안)
     ("stop-standing-gate", "bash", ".claude/hooks/stop-standing-gate.sh", (), 10, None),
     ("stop-six-guards", "bash", ".claude/hooks/stop-six-guards.sh", (), 15, None),
 ]
