@@ -8,6 +8,8 @@ REM   0 = 등록됨·이미 최신 · 또는 의도적 건너뜀 [SKIP] (NO-SCHT
 REM   1 = 실패 (등록 실패 · 등록 뒤 조회 안 됨 · 숨김 실행 후처리 실패)
 REM   2 = 필수 누락 (wrapper · run-hidden.vbs 없음)
 REM 종전: 같은 이름의 작업이 있으면 실행 명령이 옛 경로여도 건너뛰고 exit 0 · 후처리 결과를 보지 않았다.
+REM 2026-12-22 R375 65272410: 종료 코드 비교는 «0 일 때만 성공» — «if errorlevel 1» 은 «1 이상» 이라 음수 종료 코드
+REM   (검사기 PowerShell·schtasks 비정상 종료)를 성공으로 세어 옛 작업을 두고도 exit 0 이 됐다. 대조 결과 코드는 CHECK_RC (0 일치·3 작업 없음·6 불일치·그 외 검사기 오류).
 REM ============================================================================
 
 setlocal enabledelayedexpansion
@@ -38,7 +40,7 @@ if not exist "!VBS_PATH!" (
 REM --- 기존 작업: 실행 명령이 지금 wrapper 를 가리킬 때만 그대로 둔다 (옛 경로면 다시 등록) ---
 set "NEED_CREATE=1"
 schtasks /query /tn "%TASK%" >nul 2>&1
-if errorlevel 1 goto DO_CREATE
+if not "!errorlevel!"=="0" goto DO_CREATE
 call :TASK_HAS_WRAPPER
 if "!HAS_WRAPPER!"=="1" (
   echo [INFO] Task "%TASK%" already points at the current wrapper.
@@ -51,11 +53,11 @@ if "!HAS_WRAPPER!"=="1" (
 if "!NEED_CREATE!"=="0" goto POST
 echo [INFO] Registering %TASK%...
 schtasks /create /tn "%TASK%" /tr "!WRAPPER_PATH!" /sc minute /mo 10 /f /rl highest >nul 2>&1
-if not errorlevel 1 goto CREATED
+if "!errorlevel!"=="0" goto CREATED
 REM 2026-10-12 — 관리자 아닌 PC 에선 /rl highest 가 "액세스 거부". 이 작업은 관리자 권한 불필요 → 일반 권한으로 재시도
 echo [INFO] highest denied - retry with normal privilege
 schtasks /create /tn "%TASK%" /tr "!WRAPPER_PATH!" /sc minute /mo 10 /f
-if errorlevel 1 (
+if not "!errorlevel!"=="0" (
   echo [ERROR] Failed to register %TASK% - existing task, if any, is unchanged
   exit /b 1
 )
@@ -82,7 +84,7 @@ set "EXPECT_HIDDEN=-ExpectHidden"
 call :TASK_HAS_WRAPPER
 set "EXPECT_HIDDEN="
 if not "!HAS_WRAPPER!"=="1" (
-  echo [ERROR] %TASK% is not registered with the current wrapper after setup
+  echo [ERROR] %TASK% is not registered with the current wrapper after setup - check rc=!CHECK_RC!
   exit /b 1
 )
 
@@ -95,5 +97,6 @@ REM     _task-run-hidden.ps1 -Expect = 읽기 전용 · Action 1개 · 실행 �
 :TASK_HAS_WRAPPER
 set "HAS_WRAPPER=0"
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0_task-run-hidden.ps1" -TaskName "%TASK%" -Vbs "!VBS_PATH!" -Expect "!WRAPPER_PATH!" -ExpectInterval PT10M !EXPECT_HIDDEN! >nul 2>&1
-if not errorlevel 1 set "HAS_WRAPPER=1"
+set "CHECK_RC=!errorlevel!"
+if "!CHECK_RC!"=="0" set "HAS_WRAPPER=1"
 exit /b 0

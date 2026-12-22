@@ -15,6 +15,8 @@ from __future__ import annotations
 import json
 import os
 import re
+import threading
+import time
 from datetime import datetime, timezone
 
 from _common import project_guard, project_path
@@ -98,10 +100,22 @@ def _load(path: str):
 
 
 def _save(path: str, data) -> None:
-    tmp = path + ".tmp"
+    # 12-22 결함 찾기 #4: 임시 파일 이름이 고정이라 동시 호출 때 WinError 32·Errno 13 → 호출마다 다른 임시 파일 · 교체가 잠깐 막히면 짧게 재시도
+    tmp = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
-    os.replace(tmp, path)
+    for i in range(20):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            if i == 19:
+                try:
+                    os.remove(tmp)
+                except OSError:
+                    pass
+                raise
+            time.sleep(0.02)
 
 
 def run_action(ctx, action: str):
@@ -163,6 +177,45 @@ def _tag_description(ctx, ti: dict, atype: str):
                                 ensure_ascii=False), "")
 
 
+_TAG_MODEL = (("🔴특", "fable"), ("🟣상", "opus"), ("🔵중", "sonnet"), ("🟢하", "haiku"))
+
+
+def _official_running(hook) -> dict | None:
+    """12-22: 훅 입력의 공식 background_tasks(Claude Code 실행 목록 = mods 패널 정본) 중 실행 중 서브에이전트 {id: 설명} · 필드 없으면 None."""
+    bt = hook.get("background_tasks")
+    if not isinstance(bt, list):
+        return None
+    return {str(t.get("id")): str(t.get("description") or t.get("agent_type") or "")
+            for t in bt if isinstance(t, dict) and t.get("type") == "subagent" and t.get("status") == "running" and t.get("id")}
+
+
+_BG_ID_RE = re.compile(r"background with ID: ([A-Za-z0-9_-]+)")
+
+
+def _running_shells(hook) -> set:
+    """공식 background_tasks 중 실행 중 shell id (에이전트가 띄운 백그라운드 명령 포함)."""
+    bt = hook.get("background_tasks")
+    if not isinstance(bt, list):
+        return set()
+    return {str(t.get("id")) for t in bt if isinstance(t, dict) and t.get("type") == "shell" and t.get("status") == "running"}
+
+
+def _own_bg_ids(path: str) -> list:
+    """에이전트 기록에서 그 에이전트가 띄운 백그라운드 명령 id («background with ID: <id>»)."""
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as f:
+            return sorted(set(_BG_ID_RE.findall(f.read())))
+    except Exception:
+        return []
+
+
+def _model_from_tag(desc: str) -> str:
+    for tag, m in _TAG_MODEL:
+        if desc.startswith(tag):
+            return m
+    return ""
+
+
 def _run_sub(ctx, action, hook, state_dir, state_file, pending_file, now):
 
     if action != "sub":
@@ -181,19 +234,30 @@ def _run_sub(ctx, action, hook, state_dir, state_file, pending_file, now):
     if event == "SubagentStart":
         pend = _load(pending_file)
         desc, model = atype, ""
-        for i, p in enumerate(pend):  # 같은 종류 중 가장 오래된 대기 1건과 짝
+        official = (_official_running(hook) or {}).get(agent_id, "")
+        for i, p in enumerate(pend):  # 공식 설명과 같은 대기 건 우선 · 없으면 같은 종류 중 가장 오래된 대기 1건과 짝 (종전)
+            if official and (p.get("description") or "") != official:
+                continue
             if p.get("type", "").lower() == atype.lower():
                 desc, model = p.get("description") or atype, p.get("model") or ""
                 del pend[i]
                 break
+        if official and desc != official:   # 12-22: 짝이 없으면 공식 설명 · 등급 접두로 모델 (한 번에 여럿 띄울 때 뒤바뀌던 것)
+            desc, model = official, _model_from_tag(official) or model
         _save(pending_file, pend)
         # 서브에이전트 기록 파일 = <메인 transcript 폴더>/<session_id>/subagents/agent-<agent_id>.jsonl
         #   상태줄이 여기서 토큰·도구 수·마지막 동작을 읽는다 (실측: ICM ca10a4b1 세션)
         tp, sid = hook.get("transcript_path") or "", hook.get("session_id") or ""
         sub_tp = os.path.join(os.path.dirname(tp), sid, "subagents", f"agent-{agent_id}.jsonl") if tp and sid and agent_id else ""
-        agents.append({"id": agent_id or f"{atype}-{_ts(now)}", "type": atype, "description": desc,
-                       "model": _effective(model or _agent_model(ctx, atype)), "transcript": sub_tp,
-                       "start_ts": _ts(now), "end_ts": None, "duration_s": 0})
+        same = [a for a in agents if agent_id and a.get("id") == agent_id and not a.get("end_ts")]
+        if same:   # 12-22: 대기(자기 백그라운드) 중 다시 깨어난 같은 에이전트 — 새 줄을 더하지 않고 그 줄을 실행 중으로
+            same[0].pop("bg_ids", None)
+            if desc != atype:
+                same[0]["description"] = desc
+        else:
+            agents.append({"id": agent_id or f"{atype}-{_ts(now)}", "type": atype, "description": desc,
+                           "model": _effective(model or _agent_model(ctx, atype)), "transcript": sub_tp,
+                           "start_ts": _ts(now), "end_ts": None, "duration_s": 0})
     elif event == "SubagentStop":
         hit = None
         for a in agents:
@@ -204,11 +268,48 @@ def _run_sub(ctx, action, hook, state_dir, state_file, pending_file, now):
             opens = [a for a in agents if not a.get("end_ts") and a.get("type", "").lower() == atype.lower()]
             hit = opens[0] if opens else None
         if hit is not None:
-            st = _parse(hit.get("start_ts")) or now
-            hit["end_ts"] = _ts(now)
-            hit["duration_s"] = max(0, int((now - st).total_seconds()))
+            # 12-22 사용자 «아래줄에 맞춰»: 턴을 끝냈어도 자기가 띄운 백그라운드 명령이 아직 돌면 Claude Code 목록에 남는다 → 열린 항목(대기)으로 둔다
+            own = [b for b in _own_bg_ids(hook.get("agent_transcript_path") or hit.get("transcript") or "")
+                   if b in _running_shells(hook)]
+            if own:
+                hit["bg_ids"] = own
+            else:
+                st = _parse(hit.get("start_ts")) or now
+                hit["end_ts"] = _ts(now)
+                hit["duration_s"] = max(0, int((now - st).total_seconds()))
     else:
         return None
+
+    # 12-22: 공식 실행 목록과 맞춤 — 목록에 없는 열린 항목은 종료 · 목록에만 있는 것(SendMessage 로 재개 등 Start 없음)은 추가
+    official = _official_running(hook)
+    if official is not None:
+        seen = set()
+        shells = _running_shells(hook)
+        for a in agents:
+            if a.get("end_ts"):
+                continue
+            if a.get("id") in official and not (event == "SubagentStop" and a.get("id") == agent_id):
+                seen.add(a.get("id"))
+                odesc = official[a.get("id")]
+                if odesc and a.get("description") != odesc:   # 12-22 결함 #3: Start 때 FIFO 짝으로 뒤바뀐 이름·등급을 공식 목록으로 고침
+                    a["description"] = odesc
+                    a["model"] = _effective(_model_from_tag(odesc) or a.get("model") or "")
+            elif a.get("bg_ids") and set(a["bg_ids"]) & shells:
+                seen.add(a.get("id"))   # 자기 백그라운드 명령이 아직 도는 대기 에이전트
+            elif a.get("id") == agent_id and event == "SubagentStop":
+                pass   # 위에서 이미 판정 (대기면 열린 채 · 아니면 닫힘)
+            elif a.get("id") != agent_id or event != "SubagentStart":
+                st = _parse(a.get("start_ts")) or now
+                a["end_ts"], a["duration_s"] = _ts(now), max(0, int((now - st).total_seconds()))
+        tp, sid = hook.get("transcript_path") or "", hook.get("session_id") or ""
+        for oid, odesc in official.items():
+            if oid in seen or any(a.get("id") == oid and not a.get("end_ts") for a in agents) \
+                    or (event == "SubagentStop" and oid == agent_id):   # Stop 입력의 목록엔 끝나는 자신이 아직 running 으로 남는다 (실측)
+                continue
+            sub_tp = os.path.join(os.path.dirname(tp), sid, "subagents", f"agent-{oid}.jsonl") if tp and sid else ""
+            agents.append({"id": oid, "type": "general-purpose", "description": odesc,
+                           "model": _effective(_model_from_tag(odesc)), "transcript": sub_tp,
+                           "start_ts": _ts(now), "end_ts": None, "duration_s": 0})
 
     kept = []
     for a in agents:

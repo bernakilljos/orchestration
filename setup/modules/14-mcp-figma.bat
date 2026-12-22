@@ -37,7 +37,7 @@ if not errorlevel 1 (
 rem --- 등록 ---
 echo [+] Adding ClaudeTalkToFigma MCP...
 call claude mcp add ClaudeTalkToFigma -- npx -p claude-talk-to-figma-mcp@latest claude-talk-to-figma-mcp-server >nul 2>&1
-if errorlevel 1 (
+if not "!errorlevel!"=="0" (
   echo [WARN] MCP registration failed - run manually:
   echo        claude mcp add ClaudeTalkToFigma -- npx -p claude-talk-to-figma-mcp@latest claude-talk-to-figma-mcp-server
 ) else (

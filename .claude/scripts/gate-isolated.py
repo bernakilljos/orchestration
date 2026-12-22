@@ -712,9 +712,10 @@ def bundle_plan(repo: Path, events: list | None = None) -> dict:
             open_files.update(fl)
         elif es[-1].get("event") == "end" and es[-1].get("result") == "done" and fl:
             done[cid] = sorted(set(fl))
-    changed = set((_git(repo, "diff", "HEAD", "--name-only") or "").split()) | \
-        set((_git(repo, "ls-files", "-o", "--exclude-standard") or "").split())
-    staged = set((_git(repo, "diff", "--cached", "--name-only") or "").split())
+    # 12-22 결함 찾기 #1: quotepath 없이 · .split() 이면 한글 이름은 따옴표·8진수, 공백 이름은 쪼개져 완료 파일과 안 맞았다
+    _ls = lambda *a: {x for x in (_git(repo, "-c", "core.quotepath=off", *a) or "").splitlines() if x}
+    changed = _ls("diff", "HEAD", "--name-only") | _ls("ls-files", "-o", "--exclude-standard")
+    staged = _ls("diff", "--cached", "--name-only")
     items = {cid: [f for f in fl if f in changed and f not in open_files] for cid, fl in done.items()}
     items = {k: v for k, v in items.items() if v}
     conflict = sorted({f for fl in done.values() for f in fl} & open_files)

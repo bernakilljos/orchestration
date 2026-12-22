@@ -130,12 +130,13 @@ powershell -NoProfile -Command "[int][double]::Parse((Get-Date -UFormat %%s)) | 
 
 rem --- Pre-flight check: Budget breaker + Gemini quota ---
 python "%PROJECT_ROOT%\.claude\scripts\lib\pre_task_check.py" gemini >nul 2>&1
-if errorlevel 2 (
+set "PTC=!errorlevel!"
+if "!PTC!"=="2" (
   echo [Verifier-%CHILD_ID%] Budget breaker tripped. Waiting 10 min...
   timeout /t 600 /nobreak >nul
   goto LOOP
 )
-if errorlevel 3 (
+if "!PTC!"=="3" (
   echo [Verifier-%CHILD_ID%] Gemini quota exceeded. Waiting 10 min...
   timeout /t 600 /nobreak >nul
   goto LOOP
@@ -156,7 +157,7 @@ if exist "%PROJECT_ROOT%\.claude\orca-stopped" (
 rem --- Heartbeat 체크: Claude 종료 여부 확인 (5분 이상 갱신 없으면 종료) ---
 if exist "%PROJECT_ROOT%\.claude\orca-heartbeat" (
   powershell -NoProfile -Command "$hb=Get-Item '%PROJECT_ROOT%\.claude\orca-heartbeat' -ErrorAction SilentlyContinue; if($hb -and ([datetime]::Now - $hb.LastWriteTime).TotalMinutes -gt 5){exit 1}else{exit 0}" >nul 2>&1
-  if errorlevel 1 (
+  if not "!errorlevel!"=="0" (
     echo [Verifier-%CHILD_ID%] Heartbeat stale - Claude exited. Stopping.
     goto END
   )
@@ -279,7 +280,7 @@ rem --- 사전 검증: 문법/인코딩 자동 체크 ---
 echo [Verifier-%CHILD_ID%] Running pre-verification checks...
 if exist "%PROJECT_ROOT%\.claude\hooks\post-impl-verify.sh" (
   bash "%PROJECT_ROOT%\.claude\hooks\post-impl-verify.sh" 2>&1
-  if errorlevel 1 (
+  if not "!errorlevel!"=="0" (
     echo [Verifier-%CHILD_ID%] [PRE-VERIFY FAIL] Code has syntax/encoding errors
     echo [Verifier-%CHILD_ID%] Gemini will still verify to generate detailed report
   )
@@ -306,7 +307,7 @@ if not errorlevel 1 (
   timeout /t 600 /nobreak >nul
   echo [Verifier-%CHILD_ID%] Token check...
   call gemini -p "test" >nul 2>&1
-  if errorlevel 1 (
+  if not "!errorlevel!"=="0" (
     echo [Verifier-%CHILD_ID%] Still exhausted. Waiting 10m...
     goto GEMINI_TOKEN_WAIT
   )
@@ -320,7 +321,7 @@ rem Check result: gemini-a writes exit code or result to review-result.txt
 rem 2026-11-06: 'PASS' 글자 존재가 아니라 줄 단위 판정 - FAIL/BLOCK 줄 또는 실행 출력 없는 PASS 줄이면 통과 아님
 if exist "%PROJECT_ROOT%\docs\review-result.txt" (
   python "%PROJECT_ROOT%\.claude\scripts\lib\independent_verifier.py" review-verdict "%PROJECT_ROOT%\docs\review-result.txt"
-  if not errorlevel 1 (
+  if "!errorlevel!"=="0" (
     set "VERIFY_OK=true"
     goto VERIFY_DONE
   )

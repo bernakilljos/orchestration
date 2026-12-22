@@ -38,13 +38,32 @@ fi
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
+# 12-22 R375 결함: 검증 도구를 `$(… || true)` 로 돌리고 FAIL/WARN 글자만 찾아, 도구가 죽으면(ImportError 등) 아무 말 없이
+#   통과로 끝났다 (B1 «검사 0건 = 통과 X») · docx-visual 은 도구가 죽어도 예전 실행의 _visual/page-*.png 를 «확인 의무» 로 안내했다
+#   (재현: 12-01 PNG 를 오늘 결과처럼 안내). → 종료 코드를 받아, 판정 글자 없이 실패하면 «실행 실패 = 미측정» 을 알린다.
+_run_check() {  # 사용: R="$(_run_check python 도구 인자…)" · 출력 마지막 줄 «__rc=N» = 종료 코드
+  local out rc
+  out="$("$@" 2>&1)" && rc=0 || rc=$?
+  printf '%s\n__rc=%s' "$out" "$rc"
+}
+_check_rc() { printf '%s' "${1##*__rc=}"; }
+_check_out() { printf '%s' "${1%$'\n'__rc=*}"; }
+_crash_msg() {  # $1 = 이름 · $2 = _run_check 결과 · $3 = 판정 글자 정규식
+  local rc out
+  rc="$(_check_rc "$2")"; out="$(_check_out "$2")"
+  if [ "$rc" != "0" ] && ! echo "$out" | grep -qE "$3"; then
+    out="$(echo "$out" | tail -5 | sed 's/\\/\\\\/g; s/"/\\"/g' | tr '\n' ' ')"
+    printf '{"systemMessage": "[hook-09 %s] 검증 도구 실행 실패 (rc=%s) — 미측정 · 결과 없음을 통과로 보지 않음: %s"}\n' "$1" "$rc" "$out"
+  fi
+}
+
 # PPT 검증
 VERIFY_PPT="$PROJECT_ROOT/.claude/scripts/verify-ppt-overflow.py"
 # 일반 이미지 fit 검증 (PNG 비율 vs 페이지 비율)
 VERIFY_FIT="$PROJECT_ROOT/.claude/scripts/verify-image-fit.py"
 
 if [ -f "$VERIFY_FIT" ] && echo "$CMD" | grep -qE '(build|generate|render)-[a-z-]+-(diagrams|doc|html)\.py'; then
-  FIT_RESULT="$(python "$VERIFY_FIT" 2>&1 || true)"
+  _R="$(_run_check python "$VERIFY_FIT")"; FIT_RESULT="$(_check_out "$_R")"; _crash_msg fit "$_R" 'FAIL'
   if echo "$FIT_RESULT" | grep -q 'FAIL'; then
     cat <<EOF
 {"systemMessage": "[hook-09 fit] 이미지 fit 검증 실패:\n$FIT_RESULT"}
@@ -58,7 +77,7 @@ if [ -f "$VERIFY_WS" ] && echo "$CMD" | grep -qE '(build|generate|render)-[a-z-]
   # render-*.py 는 출력 디렉토리 자동 감지 (스크립트와 같은 폴더의 *.jpg/*.png)
   RENDER_DIR="$(echo "$CMD" | grep -oE '[^ ]*render-[a-z-]+\.py' | head -1 | xargs dirname 2>/dev/null || echo '')"
   [ -z "$RENDER_DIR" ] && RENDER_DIR="$PROJECT_ROOT/docs/screens/arch-kor"
-  WS_RESULT="$(python "$VERIFY_WS" "$RENDER_DIR" 2>&1 || true)"
+  _R="$(_run_check python "$VERIFY_WS" "$RENDER_DIR")"; WS_RESULT="$(_check_out "$_R")"; _crash_msg whitespace "$_R" 'WARN|FAIL'
   if echo "$WS_RESULT" | grep -q 'WARN'; then
     cat <<EOF
 {"systemMessage": "[hook-09 whitespace] PNG 흰 여백 감지 (≥5%) — 사용자 'docx 안 이미지 여백' 호소 방지:\n$WS_RESULT"}
@@ -69,7 +88,7 @@ fi
 # docx 구조 검증 (paragraph 기반 — 빠른 1차) — build-*-doc.py 호출 시
 VERIFY_DOCX="$PROJECT_ROOT/.claude/scripts/verify-docx-structure.py"
 if [ -f "$VERIFY_DOCX" ] && echo "$CMD" | grep -qE 'build-[a-z-]+-doc\.py'; then
-  DOCX_RESULT="$(python "$VERIFY_DOCX" 2>&1 || true)"
+  _R="$(_run_check python "$VERIFY_DOCX")"; DOCX_RESULT="$(_check_out "$_R")"; _crash_msg docx-structure "$_R" 'FAIL'
   if echo "$DOCX_RESULT" | grep -q 'FAIL'; then
     cat <<EOF
 {"systemMessage": "[hook-09 docx-structure] paragraph 구조 검증 실패:\n$DOCX_RESULT"}
@@ -86,7 +105,7 @@ if echo "$CMD" | grep -qE 'build-[a-z-]+-doc\.py'; then
     DOCX_BASE="$(basename "$docx")"
     # 1차: paragraph 페이지 검증
     if [ -f "$VERIFY_DOCX_PAGES" ]; then
-      PAGES_RESULT="$(python "$VERIFY_DOCX_PAGES" "$docx" 2>&1 || true)"
+      _R="$(_run_check python "$VERIFY_DOCX_PAGES" "$docx")"; PAGES_RESULT="$(_check_out "$_R")"; _crash_msg docx-pages "$_R" 'FAIL'
       if echo "$PAGES_RESULT" | grep -q 'FAIL'; then
         cat <<EOF
 {"systemMessage": "[hook-09 docx-pages] 빈 페이지 검출:\n$PAGES_RESULT"}
@@ -95,10 +114,15 @@ EOF
     fi
     # 2차: docx -> PDF -> PNG visual export — Claude 가 Read tool 로 시각 확인 의무
     if [ -f "$VERIFY_DOCX_VISUAL" ]; then
-      python "$VERIFY_DOCX_VISUAL" "$docx" "1,4,6,10,15,20" >/dev/null 2>&1 || true
       VISUAL_DIR="$(dirname "$docx")/_visual"
-      if [ -d "$VISUAL_DIR" ]; then
-        VISUAL_PNGS="$(ls "$VISUAL_DIR"/page-*.png 2>/dev/null | head -6 | sed 's|.*|  - &|')"
+      _MARK="$(mktemp)"                          # 이번 실행 시작 시각 — 이보다 새 PNG 만 «이번 결과»
+      _R="$(_run_check python "$VERIFY_DOCX_VISUAL" "$docx" "1,4,6,10,15,20")"; _crash_msg docx-visual "$_R" 'a^'  # 판정 글자 없음 = rc≠0 이면 항상 실패 알림
+      VISUAL_PNGS=""
+      if [ "$(_check_rc "$_R")" = "0" ] && [ -d "$VISUAL_DIR" ]; then
+        VISUAL_PNGS="$(find "$VISUAL_DIR" -maxdepth 1 -name 'page-*.png' -newer "$_MARK" 2>/dev/null | sort | head -6 | sed 's|.*|  - &|')"
+      fi
+      rm -f "$_MARK"
+      if [ -n "$VISUAL_PNGS" ]; then
         cat <<EOF
 {"systemMessage": "[hook-09 docx-visual] docx 빌드 완료. 산출물 실제 출력 확인 의무 — Read tool 로 다음 PNG 시각 확인:\n$VISUAL_PNGS\n\n검증 항목: 이미지 잘림 / 글씨 가독성 (>=11pt) / 빈 공간 / 페이지 fit. PNG OCR 만 보지 말고 docx 안 실제 출력 봐야 함."}
 EOF
@@ -120,7 +144,7 @@ if echo "$CMD" | grep -qE '(render|build|generate)-[a-z-]+\.py'; then
 
   # 자동 coverage 실행 — 빈 박스 검출
   if [ -f "$VERIFY_COVERAGE" ] && [ -d "$RENDER_SCRIPT_DIR" ]; then
-    COV_RESULT="$(PYTHONIOENCODING=utf-8 python "$VERIFY_COVERAGE" "$RENDER_SCRIPT_DIR" 2>&1 || true)"
+    _R="$(PYTHONIOENCODING=utf-8 _run_check python "$VERIFY_COVERAGE" "$RENDER_SCRIPT_DIR")"; COV_RESULT="$(_check_out "$_R")"; _crash_msg coverage "$_R" '\[WARN\]'
     if echo "$COV_RESULT" | grep -q '\[WARN\]'; then
       # 자동 생성된 crop PNG 경로 추출
       CROP_PATHS="$(echo "$COV_RESULT" | grep -oE 'crop -> [^[:space:]]+' | sed 's|crop -> ||' | sed 's|.*|  - &|' | head -10)"
@@ -161,8 +185,7 @@ fi
 VERIFY_SCRIPT="$VERIFY_PPT"
 
 # 검증 실행
-RESULT="$(python "$VERIFY_SCRIPT" 2>&1 || true)"
-EXIT_CODE=$?
+_R="$(_run_check python "$VERIFY_SCRIPT")"; RESULT="$(_check_out "$_R")"; _crash_msg "OCR Verify" "$_R" '\[!\]'
 
 # suspects 발견 시 Claude 에게 알림 (systemMessage)
 if echo "$RESULT" | grep -q '\[!\]'; then

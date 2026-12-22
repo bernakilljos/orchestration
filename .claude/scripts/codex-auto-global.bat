@@ -123,7 +123,7 @@ if exist "%ORCH_QUEUE_ROOT%\stop" (
 rem --- Claude heartbeat staleness ---
 if exist "%ORCH_QUEUE_ROOT%\heartbeat" (
   powershell -NoProfile -Command "$hb=Get-Item '%ORCH_QUEUE_ROOT%\heartbeat' -ErrorAction SilentlyContinue; if($hb -and ([datetime]::Now - $hb.LastWriteTime).TotalMinutes -gt 5){exit 1}else{exit 0}" >nul 2>&1
-  if errorlevel 1 (
+  if not "!errorlevel!"=="0" (
     echo [Worker-%CHILD_ID%] Claude heartbeat stale. Exit.
     goto UNREGISTER
   )
@@ -144,7 +144,7 @@ for %%F in ("%ORCH_QUEUE_ROOT%\tasks\task-*.md") do (
   set "TNAME=%%~nF"
   if not exist "%ORCH_QUEUE_ROOT%\locks\!TNAME!.lock" (
     powershell -NoProfile -Command "$c=Get-Content '%%F' -Raw -ErrorAction SilentlyContinue; if($c -match '(?ms)^---\s*\r?\n(.*?)\r?\n---'){ $fm=$matches[1]; if($fm -match '(?m)^agent:\s*(\S+)'){ if($matches[1] -eq 'codex'){ exit 0 } else { exit 1 } } else { exit 0 } } else { exit 0 }" >nul 2>&1
-    if not errorlevel 1 (
+    if "!errorlevel!"=="0" (
       echo %WORKER_TAG% %DATE% %TIME%> "%ORCH_QUEUE_ROOT%\locks\!TNAME!.lock" 2>nul
       if exist "%ORCH_QUEUE_ROOT%\locks\!TNAME!.lock" (
         rem Verify lock is ours (race check)
@@ -218,7 +218,7 @@ if !CODEX_EXIT! NEQ 0 (
     echo alive %DATE% %TIME%> "%HB_FILE%"
     timeout /t 600 /nobreak >nul
     call codex exec "echo ok" >nul 2>&1
-    if errorlevel 1 goto CODEX_TOKEN_WAIT
+    if not "!errorlevel!"=="0" goto CODEX_TOKEN_WAIT
     echo [Worker-%CHILD_ID%] TOKEN RESTORED
     call "%SELF_DIR%codex-a.bat" --auto "%PICKED_TASK%" 2>nul
   )
@@ -231,7 +231,7 @@ echo [Worker-%CHILD_ID%] Running mandatory verification...
 if exist "%TASK_PROJECT_ROOT%\.claude\hooks\post-impl-verify.sh" (
   set "PROJECT_ROOT=%TASK_PROJECT_ROOT%"
   bash "%TASK_PROJECT_ROOT%\.claude\hooks\post-impl-verify.sh" 2>&1
-  if errorlevel 1 (
+  if not "!errorlevel!"=="0" (
     echo [Worker-%CHILD_ID%] [VERIFY FAIL] Errors — task NOT marked done
     del "%ORCH_QUEUE_ROOT%\locks\%PICKED_NAME%.lock" 2>nul
     popd

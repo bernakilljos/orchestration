@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.invariant   # 12-22: 저장소 전체 불변식 — 게이트가 항상 먼저 돌림 (independent_verifier.invariant_tests)
+
 SCRIPTS = Path(__file__).resolve().parents[1]
 SLUG = "C--x-" + SCRIPTS.parents[1].name.replace("_", "-")
 

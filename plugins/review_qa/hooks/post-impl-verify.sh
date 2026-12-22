@@ -140,12 +140,23 @@ for protected in config.py .claude/settings.json .env; do
   fi
 done
 
+# 12-22 R375: 검증 도구를 `$(… || true)` 로 돌리고 FAIL/WARN 글자만 봐, 도구가 죽으면(ImportError 등) 통과로 끝났다 (B1)
+#   → 종료 코드를 받아 판정 글자 없이 실패하면 «실행 실패» 로 ERRORS 에 센다 (hook-09-ocr-verify.sh 와 같은 기준)
+_tool_crash() {  # $1 이름 · $2 rc · $3 출력 · $4 판정 글자 정규식
+  if [ "$2" != "0" ] && ! echo "$3" | grep -qE "$4"; then
+    echo "[VERIFY FAIL] $1 검증 도구 실행 실패 (rc=$2) — 미측정 · 통과로 보지 않음"
+    echo "$3" | tail -3
+    ERRORS=$((ERRORS+1))
+  fi
+}
+
 # 5. 빌드 산출물 visual 검증 (codex 자식 프로세스 안 빌드 명령은 hook-09 우회 — 여기서 보강)
 
 while IFS= read -r -d '' docx; do
   [ -f "$PROJECT_ROOT/$docx" ] || continue
   if [ -f "$PROJECT_ROOT/.claude/scripts/verify-docx-structure.py" ]; then
-    RESULT=$(python -X utf8 "$PROJECT_ROOT/.claude/scripts/verify-docx-structure.py" "$PROJECT_ROOT/$docx" 2>&1 || true)
+    RESULT=$(python -X utf8 "$PROJECT_ROOT/.claude/scripts/verify-docx-structure.py" "$PROJECT_ROOT/$docx" 2>&1) && _RC=0 || _RC=$?
+    _tool_crash "docx structure: $docx" "$_RC" "$RESULT" 'FAIL'
     if echo "$RESULT" | grep -q 'FAIL'; then
       echo "[VERIFY FAIL] docx structure: $docx"
       echo "$RESULT" | head -5
@@ -153,7 +164,8 @@ while IFS= read -r -d '' docx; do
     fi
   fi
   if [ -f "$PROJECT_ROOT/.claude/scripts/verify-docx-pages.py" ]; then
-    RESULT=$(python -X utf8 "$PROJECT_ROOT/.claude/scripts/verify-docx-pages.py" "$PROJECT_ROOT/$docx" 2>&1 || true)
+    RESULT=$(python -X utf8 "$PROJECT_ROOT/.claude/scripts/verify-docx-pages.py" "$PROJECT_ROOT/$docx" 2>&1) && _RC=0 || _RC=$?
+    _tool_crash "docx pages: $docx" "$_RC" "$RESULT" 'FAIL'
     if echo "$RESULT" | grep -q 'FAIL'; then
       echo "[VERIFY FAIL] docx pages: $docx"
       echo "$RESULT" | head -5
@@ -165,7 +177,8 @@ done < <(changed_files '\.docx$')
 while IFS= read -r -d '' pptx; do
   [ -f "$PROJECT_ROOT/$pptx" ] || continue
   if [ -f "$PROJECT_ROOT/.claude/scripts/verify-ppt-overflow.py" ]; then
-    RESULT=$(python -X utf8 "$PROJECT_ROOT/.claude/scripts/verify-ppt-overflow.py" 2>&1 || true)
+    RESULT=$(python -X utf8 "$PROJECT_ROOT/.claude/scripts/verify-ppt-overflow.py" 2>&1) && _RC=0 || _RC=$?
+    _tool_crash "pptx overflow: $pptx" "$_RC" "$RESULT" '\[!\]'
     if echo "$RESULT" | grep -q '\[!\]'; then
       echo "[VERIFY WARN] pptx overflow suspects: $pptx (manual Read tool 검증 권장)"
     fi
@@ -188,7 +201,8 @@ fi
 if [ -f "$PROJECT_ROOT/.claude/scripts/verify-image-whitespace.py" ]; then
   while IFS= read -r -d '' dir; do
     [ -d "$PROJECT_ROOT/$dir" ] || continue
-    RESULT=$(python -X utf8 "$PROJECT_ROOT/.claude/scripts/verify-image-whitespace.py" "$PROJECT_ROOT/$dir" 2>&1 || true)
+    RESULT=$(python -X utf8 "$PROJECT_ROOT/.claude/scripts/verify-image-whitespace.py" "$PROJECT_ROOT/$dir" 2>&1) && _RC=0 || _RC=$?
+    _tool_crash "PNG whitespace: $dir" "$_RC" "$RESULT" 'WARN'
     if echo "$RESULT" | grep -q 'WARN'; then
       echo "[VERIFY WARN] PNG whitespace in $dir (≥5% blank)"
     fi

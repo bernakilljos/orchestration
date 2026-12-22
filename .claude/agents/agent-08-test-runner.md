@@ -28,10 +28,18 @@ color: cyan
 
 ## 작업 단계
 
-1. 테스트 실행 (Bash)
+1. 테스트 실행 (Bash) — 출력 전체를 파일로 저장 (`tail`·`head` 로 잘라 버리지 않는다 · 보고에는 경로)
 2. 실패 케이스 추출 (이름·파일·라인·에러 1줄)
 3. 통과/실패 카운트 집계
-4. 의심 원인 1줄 (격리 컨텍스트라 자유롭게 grep·read 가능)
+4. **실패가 있으면 끝내기 전에 그 시험(명령)만 단독으로 다시 돌려 판정** (시험 종류 무관 — 브라우저·API·DB·CLI 같은 절차):
+   `python .claude/scripts/lib/real_repair_chain.py repro <작업 폴더> "<실패한 시험만 도는 명령>" [횟수 기본 3] [처음 rc]`
+   - 판정 5종: NORMAL(정상) · TRANSIENT(일시적 — 통과·실패 섞임 · 정상으로 적지 않는다) · DETERMINISTIC(결정적 — 매번 실패) ·
+     ENVIRONMENT(환경 — 단독으론 통과 · 원래 실행 조건 의존) · UNKNOWN(판정 불가)
+   - HELD_RUNNING(같은 명령이 이미 도는 중) · HELD_REPEAT(같은 실패 반복 상한) · HELD_RESOURCE(메모리 단계 blocked) 는
+     다시 돌리지 않고 출력의 재개 조건(`next`)을 그대로 보고
+   - 오류 원문 전체는 출력의 `raw_path` 파일 (비밀값 가림) · 브라우저 시험이면 스크린샷·console 도 같은 폴더에 저장
+5. 원인은 4의 판정·원문에 근거해 적는다 — 다시 돌리지 않고 «원인 미확인·부하 탓 추정» 으로 끝내지 않는다
+   (그렇게 끝내면 SubagentStop 훅 `verify-subagent-confidence.sh` 가 1회 막고 재현을 요구한다)
 
 ## 출력 포맷 (고정)
 
@@ -44,7 +52,7 @@ color: cyan
 - Command: `pytest ...`
 
 ### Failures
-- test_name — file:line — error 1 line — 의심 원인
+- test_name — file:line — error 1 line — 판정(NORMAL·TRANSIENT·DETERMINISTIC·ENVIRONMENT·UNKNOWN·HELD_*) · 단독 재실행 rc 목록 · 원문 경로 — 원인(근거)
 
 ### Confidence
 - 0~10 점 (재현 가능성·진단 정확도)
@@ -54,4 +62,5 @@ color: cyan
 
 - 테스트 코드 수정 (실행만)
 - 통과한 테스트 상세 보고 (요약만)
-- 부모에게 raw stack trace 전달 (필터링 필수)
+- 부모에게 raw stack trace 를 본문으로 전달 (원문은 파일로 · 보고에는 경로와 핵심 줄)
+- 실패를 다시 돌려 보지 않고 «원인 미확인·추정» 으로 보고 · 같은 실패를 상한 넘어 반복 실행 · 섞인 결과(TRANSIENT)를 통과로 보고

@@ -167,6 +167,11 @@ if errorlevel 8 (
   echo [FAIL] .claude copy failed ^(robocopy rc ^>= 8^) - install
   exit /b 1
 )
+rem 12-22 R375: «if errorlevel 8» 은 rc>=8 만 참 - 충돌한 robocopy 의 음수 rc 도 실패
+if !errorlevel! LSS 0 (
+  echo [FAIL] .claude copy failed ^(robocopy rc !errorlevel! ^< 0^) - install
+  exit /b 1
+)
 
 rem R375 01f4a79d: CLAUDE.md = target-custom - copy only when missing (updates via install-to / merge-to-target)
 if exist "%SCRIPT_DIR%CLAUDE.md" (
@@ -333,7 +338,7 @@ set "SVC_FAIL=0"
 
 echo [LOG] registry start %TIME% >> "!LOGFILE!"
 reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v "OrchestrationStatusPush" /t REG_SZ /d "wscript.exe \"!VBS_PATH!\"" /f >nul 2>&1
-if not errorlevel 1 (echo       status-push registered) else (echo [WARN] status-push registration failed & set "SVC_FAIL=1")
+if "!errorlevel!"=="0" (echo       status-push registered) else (echo [WARN] status-push registration failed & set "SVC_FAIL=1")
 
 set "SP_OK=0"
 start "" wscript "!VBS_PATH!" >nul 2>&1
@@ -361,7 +366,7 @@ timeout /t 1 /nobreak >nul
 
 rem 1) Registry Run 키 등록
 reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v "OrchestrationRemoteAgent" /t REG_SZ /d "wscript.exe \"!RA_VBS!\"" /f >nul 2>&1
-if not errorlevel 1 (
+if "!errorlevel!"=="0" (
   echo       Remote agent registered ^(Registry Run key^)
 ) else (
   echo [WARN] Remote agent registration failed
@@ -382,7 +387,7 @@ if "!RA_OK!"=="0" (
 if "!RA_OK!"=="0" (
   echo       [retry 2/2] 일반 모드로 재시도...
   wscript "!RA_VBS!" >nul 2>&1
-  if not errorlevel 1 set "RA_OK=1"
+  if "!errorlevel!"=="0" set "RA_OK=1"
 )
 if "!RA_OK!"=="1" (
   echo       Remote agent started
@@ -412,7 +417,7 @@ if "!SVC_FAIL!"=="1" (
 rem --- RDP 원격 데스크탑 활성화 ---
 echo [+] Enabling Remote Desktop (RDP)...
 powershell -NoProfile -ExecutionPolicy Bypass -Command "Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -Name 'fDenyTSConnections' -Value 0 -Force; Enable-NetFirewallRule -DisplayGroup 'Remote Desktop' -ErrorAction SilentlyContinue; Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp' -Name 'UserAuthentication' -Value 1 -Force -ErrorAction SilentlyContinue" >nul 2>&1
-if not errorlevel 1 (
+if "!errorlevel!"=="0" (
   echo       RDP enabled
 ) else (
   echo [WARN] RDP 활성화 실패 - 수동으로 켜주세요
@@ -421,7 +426,7 @@ if not errorlevel 1 (
 rem --- CRLF fix: .bat scripts (no LF-only wrappers) ---
 echo [+] Ensuring CRLF line endings in scripts...
 powershell -NoProfile -Command "$enc = New-Object System.Text.UTF8Encoding($false); Get-ChildItem '%TARGET%\.claude\scripts' -Filter '*.bat' -File -ErrorAction SilentlyContinue | ForEach-Object { $c = Get-Content $_.FullName -Raw -Encoding UTF8; $c = $c -replace '\r?\n', ([char]13+[char]10); [System.IO.File]::WriteAllText($_.FullName, $c, $enc) }" >nul 2>&1
-if errorlevel 1 (
+if not "!errorlevel!"=="0" (
   echo [WARN] Failed to normalize .claude\scripts\*.bat line endings
 ) else (
   echo       Done
@@ -465,7 +470,7 @@ for %%F in (codex-a codex-auto gemini-a gemini-auto claude-auto) do (
 )
 echo [+] Normalizing global command wrappers (CRLF)...
 powershell -NoProfile -Command "$enc = New-Object System.Text.UTF8Encoding($false); foreach($n in 'codex-a','codex-auto','gemini-a','gemini-auto','claude-auto'){ $p = Join-Path '%APPDATA%\npm' ($n + '.bat'); if(Test-Path $p){ $c = Get-Content $p -Raw -Encoding UTF8; $c = $c -replace '\r?\n', ([char]13+[char]10); [System.IO.File]::WriteAllText($p, $c, $enc) } }" >nul 2>&1
-if errorlevel 1 (
+if not "!errorlevel!"=="0" (
   echo [WARN] Failed to normalize one or more global wrappers in %APPDATA%\npm
 ) else (
   echo       Done
@@ -612,7 +617,7 @@ del "%TEMP%\_ghpat_saved.txt" >nul 2>&1
 
 if not "!SAVED_PAT!"=="" (
   powershell -NoProfile -Command "$r=Invoke-RestMethod -Uri 'https://api.github.com/user' -Headers @{Authorization='token !SAVED_PAT!'} -ErrorAction SilentlyContinue; exit ($r.login -eq $null)" >nul 2>&1
-  if not errorlevel 1 (
+  if "!errorlevel!"=="0" (
     echo       GITHUB_PAT = configured [OK]
     set "GITHUB_PAT=!SAVED_PAT!"
     goto SKIP_GITHUB_PAT
@@ -750,7 +755,7 @@ if not exist "%TARGET%\.gitignore" (
 )
 git add . >nul 2>&1
 git commit -m "Initial commit from orchestration install" >nul 2>&1
-if not errorlevel 1 (
+if "!errorlevel!"=="0" (
   echo [OK] 초기 커밋 완료
   if not "!GH_REPO_URL!"=="" (
     echo [INFO] Push는 Claude 실행 후 직접 하거나 codex-auto가 자동으로 합니다
@@ -796,7 +801,7 @@ if errorlevel 1 (
   goto SKIP_NPM
 )
 call winget install --id OpenJS.NodeJS.LTS --accept-source-agreements --accept-package-agreements
-if errorlevel 1 (
+if not "!errorlevel!"=="0" (
   echo [WARN] Node.js install failed - install manually: https://nodejs.org
   goto SKIP_NPM
 )
@@ -939,19 +944,19 @@ where python >nul 2>&1
 if not errorlevel 1 (
   echo [+] Whisper STT 설치 중...
   python -c "import whisper" >nul 2>&1
-  if errorlevel 1 (
+  if not "!errorlevel!"=="0" (
     pip install openai-whisper --quiet && echo       [OK] Whisper || echo [WARN] Whisper 설치 실패
   ) else ( echo       [OK] Whisper 이미 설치됨 )
 
   echo [+] edge-tts 설치 중...
   python -c "import edge_tts" >nul 2>&1
-  if errorlevel 1 (
+  if not "!errorlevel!"=="0" (
     pip install edge-tts --quiet && echo       [OK] edge-tts || echo [WARN] edge-tts 설치 실패
   ) else ( echo       [OK] edge-tts 이미 설치됨 )
 
   echo [+] 오디오 처리 라이브러리 설치 중...
   python -c "import noisereduce" >nul 2>&1
-  if errorlevel 1 (
+  if not "!errorlevel!"=="0" (
     pip install noisereduce pydub soundfile --quiet && echo       [OK] 오디오 라이브러리 || echo [WARN] 일부 설치 실패
   ) else ( echo       [OK] 오디오 라이브러리 이미 설치됨 )
 ) else (

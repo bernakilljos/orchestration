@@ -1173,8 +1173,11 @@ def _scan_save() -> None:
     try:
         os.makedirs(os.path.dirname(_SCAN_PATH), exist_ok=True)
         tmp = f"{_SCAN_PATH}.{os.getpid()}.tmp"
+        # 12-22 r824_t05 실측: json.dump 는 작은 write 61만 회(4.8MiB · 1,098ms) → 한 번에 직렬화 후 1회 write(256ms · 바이트 동일)
+        #   쓰는 시간이 짧아져 렌더 중단으로 남는 임시 파일(측정 때 22~23개)도 줄어듦 [추정]
+        data = json.dumps(_SCAN, separators=(",", ":"))
         with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(_SCAN, f, separators=(",", ":"))
+            f.write(data)
         os.replace(tmp, _SCAN_PATH)
     except Exception:
         # R262: Windows 는 다른 렌더가 캐시를 읽는 중이면 os.replace 가 실패 → 임시 파일이 남아 11-12 부터 99개 누적
@@ -1271,6 +1274,16 @@ def _scan_full_due(st, ent, now_ns: int) -> bool:
     return st.st_mtime_ns > full and now_ns - full > _scan_full_sec() * 1e9
 
 
+def _scan_fp_due(st, ent, now_ns: int) -> bool:
+    """R375 d9a7f80d 잔여(12-22): 크기·mtime 이 캐시와 같으면 파일을 열지 않아, 내용을 바꾸고 mtime 을 되돌린(os.utime) 경우
+    주기가 지나도 옛 값이 남았다 → 마지막 전체 읽기·지문 확인 뒤 주기가 지났으면 다섯 창 지문(최대 20KB · 118.8MiB 실측 1.2ms)을
+    한 번 다시 본다. 창 밖 수정은 여전히 못 잡는다(전체 해시 550ms 는 렌더 비용 밖)."""
+    if not ent.get("off") or ent["size"] != st.st_size or ent.get("mtime") != st.st_mtime_ns:
+        return False
+    last = max(v for v in (ent.get("full"), ent.get("fpck"), 0) if isinstance(v, int) and not isinstance(v, bool))
+    return now_ns - last > _scan_full_sec() * 1e9
+
+
 def _scan_jsonl(jsonl_path: str, default_model: str = "", ts_prefix: str = "") -> tuple[float, int, int, int]:
     """(비용 USD, input, cache_write, cache_read) — message.id 별 마지막 usage 만 센다.
 
@@ -1293,6 +1306,13 @@ def _scan_jsonl(jsonl_path: str, default_model: str = "", ts_prefix: str = "") -
         ent = {"size": 0, "off": 0, "ids": {}, "full": now_ns}
     elif _scan_full_due(st, ent, now_ns):
         ent = {"size": 0, "off": 0, "ids": {}, "full": now_ns}
+    elif _scan_fp_due(st, ent, now_ns):
+        if _scan_head(jsonl_path, ent["off"]) != ent.get("head"):
+            ent = {"size": 0, "off": 0, "ids": {}, "full": now_ns}   # mtime 되돌림 변경 = 처음부터
+        else:
+            ent["fpck"] = now_ns                                       # 같음 → 다음 주기까지 다시 열지 않음
+            cache[key] = ent
+            _SCAN_DIRTY = True
     if ent["size"] != size or ent.get("mtime") != st.st_mtime_ns:
         try:
             with open(jsonl_path, "rb") as f:
@@ -2462,7 +2482,9 @@ def extra_gauges(cwd, data=None):
                     tp = ""
                 # 종료 시각이 안 남은 에이전트(한도로 멈췄다가 이어서 돈 경우 등)는 기록의 마지막 응답으로 끝남을 판정한다
                 #   — 2026-10-16: 끝난 에이전트 2개가 «⛔정지 · 긴급 멈춤의심» 으로 3시간 넘게 떠 있었다.
-                if tp and _finished(tp):
+                # 12-22 사용자 «아래 목록 4개인데 실행 2 · 안맞는데»: 자기 백그라운드 명령을 기다리며 턴을 끝낸 에이전트는 기록 모양이 «끝남» 과 같다
+                #   → 추적 훅이 bg_ids(그 명령이 아직 running)로 열어 둔 것은 끝남 판정에서 뺀다 (Claude Code 목록과 같은 수)
+                if tp and not a.get("bg_ids") and _finished(tp):
                     continue
                 info = _scan(tp) if tp else None
                 rows.append((_grade(a.get("model")), a, dur, info, tp))
@@ -2479,7 +2501,7 @@ def extra_gauges(cwd, data=None):
             stalled = set()
             for r in rows:
                 try:
-                    if r[4] and r[2] > 180 and _tm.time() - os.path.getmtime(r[4]) > 180:
+                    if r[4] and not r[1].get("bg_ids") and r[2] > 180 and _tm.time() - os.path.getmtime(r[4]) > 180:   # 12-22: 자기 백그라운드 대기는 조용한 게 정상 · 멈춤 아님
                         stalled.add(id(r[1]))
                 except OSError:
                     pass

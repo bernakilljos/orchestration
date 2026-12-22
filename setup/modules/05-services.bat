@@ -44,7 +44,7 @@ set "RA_VBS=!REAL_USERPROFILE!\.claude\remote-agent-silent.vbs"
 
 echo [+] Registering status-push (auto-start)...
 reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v "OrchestrationStatusPush" /t REG_SZ /d "wscript.exe \"!VBS_PATH!\"" /f >nul 2>&1
-if errorlevel 1 (echo       [WARN] Registration failed & set "SVC_FAIL=1") else (echo       Registered)
+if not "!errorlevel!"=="0" (echo       [WARN] Registration failed & set "SVC_FAIL=1") else (echo       Registered)
 
 start "" wscript "!VBS_PATH!" >nul 2>&1
 if not errorlevel 1 (echo       Started) else (echo       [WARN] Start failed & set "SVC_FAIL=1")
@@ -54,7 +54,7 @@ taskkill /f /fi "WINDOWTITLE eq remote-agent*" >nul 2>&1
 timeout /t 1 /nobreak >nul
 
 reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v "OrchestrationRemoteAgent" /t REG_SZ /d "wscript.exe \"!RA_VBS!\"" /f >nul 2>&1
-if errorlevel 1 (echo       [WARN] Registration failed & set "SVC_FAIL=1") else (echo       Registered)
+if not "!errorlevel!"=="0" (echo       [WARN] Registration failed & set "SVC_FAIL=1") else (echo       Registered)
 
 start "" wscript "!RA_VBS!" >nul 2>&1
 if not errorlevel 1 (echo       Started) else (echo       [WARN] Start failed & set "SVC_FAIL=1")
@@ -62,7 +62,7 @@ if not errorlevel 1 (echo       Started) else (echo       [WARN] Start failed & 
 rem --- RDP 활성화 ---
 echo [+] Enabling Remote Desktop...
 powershell -NoProfile -ExecutionPolicy Bypass -Command "Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -Name 'fDenyTSConnections' -Value 0 -Force; Enable-NetFirewallRule -DisplayGroup 'Remote Desktop' -ErrorAction SilentlyContinue" >nul 2>&1
-if not errorlevel 1 (echo       RDP enabled) else (echo       [WARN] RDP failed)
+if "!errorlevel!"=="0" (echo       RDP enabled) else (echo       [WARN] RDP failed)
 
 if "!SVC_FAIL!"=="1" (
   echo.

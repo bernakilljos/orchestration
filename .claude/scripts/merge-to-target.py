@@ -51,12 +51,16 @@ TREES = [
     ".claude/rules", ".claude/rules-ref",   # R310 조건부 규칙 전문 (자동 로딩 밖 · 규칙 요약본이 가리킴)
     ".claude/hooks", ".claude/scripts", ".claude/commands",
     ".claude/skills", ".claude/agents", "plugins", ".claude-plugin",
+    # 12-22 4b7ec129 인벤토리 재현: workflow-run.py(전파됨)가 읽는 정의 폴더가 전파 밖 → IFRS·ICMAI 에서 --list 가 «chains: []» rc 0
+    ".claude/workflows",
     ".claude/config",   # §84 공통 정책(자원 상한·자동 실행 허용 목록·검증 패턴·모델 등록) — 대상 스크립트가 읽는데 전파 안 돼 기본값으로 동작
     # R389 (2026-11-24): 대상에도 등록된 deploy-vscode-settings 훅이 읽는 템플릿 — 전파 안 돼 IFRS 는 훅이 아무것도 못 하고 끝났다
     "setup/templates/vscode-settings.template.json",
     # 2026-12-05 사용자 «경량화 버전도 다 전파»: 같은 훅이 VS Code 사용자 설정(기본 프로필)에 적용하는 경량 템플릿 — 전파 안 돼
     #   주차·lottoclaude 의 훅은 템플릿 없음으로 사용자 설정 경량화를 건너뛰었다 (kit 에만 12-04 적용)
     "setup/templates/vscode-user-autodev.template.json",
+    # R375 4b7ec129 (12-22): 대상 sync-plugins.py --check 가 읽는 orphan 허용 목록 — 전파 안 돼 정상 설치도 orphan 18 → /install-to 5단계 «설치 실패(sync-check rc=2)»
+    ".claude/orphan-allow.txt",
 ]
 SKIP_PARTS = {"__pycache__", "backups", "state", "logs", "tasks", "context-cache", "learning",
               ".pytest_cache", ".mypy_cache", ".ruff_cache"}   # 캐시 = 공통 기능 아님 (1110 §72: IFRS·ICMAI 로 전파됐던 결함)
@@ -2790,10 +2794,15 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
     except OSError:
         prof = None
         report.append("스타일 프로필 kit 원본 읽기 실패 — 건너뜀")
+    # 12-22 R375 4b7ec129: 실제 kit → 임시(시험) 대상이면 전역 메모리(~/.claude/projects/<임시경로>)는 건너뜀 —
+    #   폴더가 지워져도 찌꺼기로 남았다 (실측 4개) · 기준 = _state_on 과 같음 · 대상 안 .claude/state 사본은 그대로
+    _mem_on = _state_on(target)
+    if prof is not None and not _mem_on:
+        report.append("memory → 건너뜀 (시험(임시 폴더) 대상 — 전역 프로젝트 메모리에 쓰지 않음)")
     if prof is not None:
         mem = proj_memory_dir(target)
-        for key, dst, pin in (("memory:user_style_profile.md", mem / "user_style_profile.md", False),
-                              (".claude/state/user_style_profile.md", target / ".claude" / "state" / "user_style_profile.md", True)):
+        for key, dst, pin in ((("memory:user_style_profile.md", mem / "user_style_profile.md", False),) if _mem_on else ()) + \
+                             ((".claude/state/user_style_profile.md", target / ".claude" / "state" / "user_style_profile.md", True),):
             base = dst.read_bytes() if dst.exists() else None
             if base is None or norm(base) != norm(prof):
                 report.append(f"memory → {dst}")
@@ -2802,7 +2811,7 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
                             root=(target if pin else mem))         # 47차: 메모리 프로필은 별도 승인 루트(프로젝트 메모리 폴더)
         idx = mem / "MEMORY.md"
         line = "- [사용자 스타일 10축](user_style_profile.md) — ENFP-ADHD · 짧고 명확 · Zero-touch · 이력 먼저 (kit setup/templates 정본)\n"
-        if not idx.exists() or "user_style_profile.md" not in idx.read_text(encoding="utf-8", errors="replace"):
+        if _mem_on and (not idx.exists() or "user_style_profile.md" not in idx.read_text(encoding="utf-8", errors="replace")):
             report.append(f"memory index → {idx}")
             if apply:
                 idx.parent.mkdir(parents=True, exist_ok=True)

@@ -30,6 +30,11 @@ if errorlevel 8 (
   echo [FAIL] .claude copy failed ^(robocopy rc ^>= 8^) - 01-core, see %TEMP%\install-claude.log
   exit /b 1
 )
+rem 12-22 R375: «if errorlevel 8» 은 rc>=8 만 참 - 충돌한 robocopy 의 음수 rc 도 실패
+if !errorlevel! LSS 0 (
+  echo [FAIL] .claude copy failed ^(robocopy rc !errorlevel! ^< 0^) - 01-core, see %TEMP%\install-claude.log
+  exit /b 1
+)
 rem >>> claude-md
 rem 2026-12-19 R375 01f4a79d: CLAUDE.md 는 대상에 없을 때만 복사 · 있으면 대상 고유본 보존 (install.bat·install.sh 와 같은 규칙)
 if exist "%SCRIPT_DIR%CLAUDE.md" (

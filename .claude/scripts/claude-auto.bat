@@ -181,7 +181,7 @@ if !CLAUDE_EXIT! NEQ 0 (
   timeout /t 600 /nobreak >nul
   echo [Worker-%CHILD_ID%] Token check...
   call claude -p "echo ok" --dangerously-skip-permissions >nul 2>&1
-  if errorlevel 1 (
+  if not "!errorlevel!"=="0" (
     echo [Worker-%CHILD_ID%] Still exhausted. Waiting 10m...
     goto CLAUDE_TOKEN_WAIT
   )
@@ -196,7 +196,7 @@ echo [Worker-%CHILD_ID%] Running mandatory verification...
 set "VERIFY_PASS=true"
 if exist "%PROJECT_ROOT%\.claude\hooks\post-impl-verify.sh" (
   bash "%PROJECT_ROOT%\.claude\hooks\post-impl-verify.sh" 2>&1
-  if errorlevel 1 set "VERIFY_PASS=false"
+  if not "!errorlevel!"=="0" set "VERIFY_PASS=false"
 )
 
 rem --- Metrics 기록 (route_dispatch.md §5 Step 5) — claude-auto 도 메트릭 일관성 ---

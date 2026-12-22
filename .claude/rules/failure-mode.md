@@ -26,7 +26,7 @@ fabrication(허위생성) 은 침묵보다 비용이 크다.
 **Reason**: [한 문장 — 무엇이 부족·불확실한지]
 **Need**: [확인 필요한 것 — 파일·심볼·사용자 결정 등]
 **Confidence**: <0~10 점>
-**Next**: [사용자가 어떻게 진행 가능한지 — 1줄]
+**Next**: [Claude 가 지금 이어서 할 시도 — 1줄 · 사용자 몫은 크리티컬 5·물리 장비·인증·승인뿐 (시험·명령 실패는 거절 전에 단독 재실행: `real_repair_chain.py repro`)]
 ```
 
 ## 차원별 confidence 산정 (subagent 공통)

@@ -771,7 +771,8 @@ function gauge(n,p,d){return '<div class="g"><span>'+esc(n)+'</span>'+bar(p)+'<s
 function links(c){const l=Object.entries(c.links||{}).filter(x=>x[1].startsWith('https://github.com/'));
  return l.length?l.map(x=>'<a href="'+esc(x[1])+'" target="_blank" rel="noopener noreferrer">'+esc(x[0])+'</a>').join(' · '):'<code>'+esc(c.report_head||'없음')+'</code>'}
 function row(n,v){return v===''||v==null?'':'<dt>'+esc(n)+'</dt><dd>'+v+'</dd>'}
-async function tick(){if(document.hidden)return;
+let busy=false;
+async function tick(){if(document.hidden||busy)return;busy=true;
  try{const r=await fetch('/api/state?t='+T,{cache:'no-store'});const s=await r.json();
  $('head').textContent='kit '+s.kit_head+' · '+tm(s.at)+' 갱신';
  const q=s.request;$('req').textContent=q?(q.id+'  '+q.desc+(q.stale?' (오래 갱신 없음)':'')):(s.note||'');
@@ -802,7 +803,7 @@ async function tick(){if(document.hidden)return;
  $('evl').innerHTML=s.events.length?s.events.map(e=>'<li class="ev"><time>'+tm(e.t)+'</time><em>'+esc(e.src)+'</em><span>'+esc(e.text.replace(/^(\S+) ([a-z_]+)(?= ·|$)/,(m,i,x)=>i+' '+ko(x)))+'</span></li>').join(''):'<li class="sub">기록 없음</li>';
  if(!$('nxt').querySelector('details[open]'))$('nxt').innerHTML=s.next.runnable.length?s.next.runnable.map((n,i)=>{const m=n.text.split(' ');return '<li><details><summary>'+(i+1)+'. '+esc(m.slice(0,9).join(' '))+(m.length>9?' …':'')+'</summary><div class="sub">'+esc(n.text)+'<br><code>'+esc(n.id)+'</code></div></details></li>'}).join(''):'<li class="sub">실행 가능 후보 없음</li>';
  $('close').disabled=!s.close_allowed;$('cnote').textContent=s.close_allowed?'전부 완료 — 닫아도 작업·원장은 그대로':'닫기는 전부 완료됐을 때만 — 화면만 닫고 작업·원장은 그대로';
- }catch(e){$('req').textContent='관제 서버 응답 없음 — 작업은 계속됨';}}
+ }catch(e){$('req').textContent='관제 서버 응답 없음 — 작업은 계속됨';}finally{busy=false;}}
 $('close').onclick=()=>{window.close();document.body.innerHTML='<p style="padding:24px">관제 화면만 닫았습니다. 작업·원장은 그대로입니다.</p>'};
 document.addEventListener('visibilitychange',tick);tick();setInterval(tick,3000);
 </script></body></html>"""
@@ -814,6 +815,19 @@ class _Srv(ThreadingHTTPServer):
     last_hit = 0.0
     last_tab = 0.0
     rid = None
+    STATE_REUSE_SEC = 1.0   # 12-22: 동시에 온 상태 요청은 계산 1개로 합침 (부하 중 snapshot 3~14초가 겹쳐 쌓여 첫 화면 30초+ 미표시 재현)
+    _state_lock = threading.Lock()
+    _state_cache = (0.0, b"")
+
+    def state_body(self) -> bytes:
+        """snapshot 계산은 한 번에 1개 · 기다린 요청은 방금 끝난 결과(1초 이내)를 그대로 받는다."""
+        with self._state_lock:
+            at, body = self._state_cache
+            if body and time.monotonic() - at < self.STATE_REUSE_SEC:
+                return body
+            body = json.dumps(snapshot(self.rid), ensure_ascii=False).encode("utf-8")
+            self._state_cache = (time.monotonic(), body)
+            return body
 
 
 class _H(BaseHTTPRequestHandler):
@@ -859,7 +873,7 @@ class _H(BaseHTTPRequestHandler):
             ctype = "application/json; charset=utf-8"
         elif u.path == "/api/state":
             self.server.last_hit = self.server.last_tab = time.time()
-            body = json.dumps(snapshot(self.server.rid), ensure_ascii=False).encode("utf-8")
+            body = self.server.state_body()
             ctype = "application/json; charset=utf-8"
         else:
             return self._deny(404)

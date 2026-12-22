@@ -68,7 +68,8 @@ if printf '%s' "$CMD" | grep -q 'GIT_INDEX_FILE'; then
   export GIT_INDEX_FILE="$IDX"
 fi
 
-STAGED=$(git diff --cached --name-only 2>/dev/null)
+# 12-22 결함 찾기 #1: quotePath 기본값이면 한글 이름이 "\355…py" 로 나와 아래 확장자 판정(6번 게이트 요구)이 빠졌다
+STAGED=$(git -c core.quotePath=false diff --cached --name-only 2>/dev/null)
 MISSING=""
 
 # 0. 3b9fedc3 P0 REPORT-SYNC (12-18): 협업 보고서를 커밋하면 같은 트리의 state.json report_blob 과 일치해야 한다
@@ -119,7 +120,7 @@ for p in sys.stdin.read().split():
 fi
 
 # 3. 새 hook (Added only — Modified bug-fixes 는 settings.json 등록 불필요) -> settings.json
-NEW_HOOK=$(git diff --cached --diff-filter=A --name-only 2>/dev/null | grep -E '^(plugins|\.claude)/.*hooks/.*\.sh$' | head -1)
+NEW_HOOK=$(git -c core.quotePath=false diff --cached --diff-filter=A --name-only 2>/dev/null | grep -E '^(plugins|\.claude)/.*hooks/.*\.sh$' | head -1)
 if [ -n "$NEW_HOOK" ]; then
   echo "$STAGED" | grep -q "settings.json" || MISSING="$MISSING\n  - .claude/settings.json (hook 등록)"
 fi

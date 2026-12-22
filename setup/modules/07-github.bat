@@ -122,7 +122,7 @@ if exist "%TARGET%\.github-repo-url.txt" (
 
 git add . >nul 2>&1
 git commit -m "Initial commit from orchestration setup" >nul 2>&1
-if not errorlevel 1 echo       [OK] Initial commit done
+if "!errorlevel!"=="0" echo       [OK] Initial commit done
 
 :DONE
 echo [Module 07] GitHub OK

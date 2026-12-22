@@ -268,7 +268,7 @@ if errorlevel 1 (
   goto PIP_CORE_DONE
 )
 python -m pip install --quiet playwright pillow matplotlib
-if errorlevel 1 (
+if not "!errorlevel!"=="0" (
   call :STEP_RESULT pip-core
   goto PIP_CORE_DONE
 )

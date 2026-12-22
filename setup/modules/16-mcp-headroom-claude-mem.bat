@@ -21,12 +21,12 @@ if errorlevel 1 (
 )
 
 python -m pip show headroom-ai >nul 2>&1
-if not errorlevel 1 (
+if "!errorlevel!"=="0" (
   echo   [skip] headroom-ai already installed
 ) else (
   echo   [install] pip install headroom-ai[all]
   python -m pip install "headroom-ai[all]" --quiet 2>nul
-  if errorlevel 1 (
+  if not "!errorlevel!"=="0" (
     echo   [warn] headroom-ai install failed - continue
   ) else (
     echo   [ok] headroom-ai installed
@@ -38,7 +38,7 @@ where headroom >nul 2>&1
 if not errorlevel 1 (
   echo   [register] headroom mcp install
   headroom mcp install >nul 2>&1
-  if not errorlevel 1 echo   [ok] Headroom MCP registered
+  if "!errorlevel!"=="0" echo   [ok] Headroom MCP registered
 )
 
 :CLAUDE_MEM
@@ -55,7 +55,7 @@ if exist "%USERPROFILE%\.claude\plugins\marketplaces\thedotmack\claude-mem" (
 ) else (
   echo   [install] npx claude-mem install --provider claude
   cmd /c "npx -y claude-mem install --provider claude" >nul 2>&1
-  if errorlevel 1 (
+  if not "!errorlevel!"=="0" (
     echo   [warn] claude-mem install failed - continue
   ) else (
     echo   [ok] claude-mem installed
@@ -74,7 +74,7 @@ if exist "%TARGET%\.claude\skills\task-observer\SKILL.md" (
 ) else (
   echo   [install] npx skills add task-observer
   cmd /c "npx -y skills add rebelytics/one-skill-to-rule-them-all --skill task-observer --agent claude-code" >nul 2>&1
-  if errorlevel 1 (
+  if not "!errorlevel!"=="0" (
     echo   [warn] task-observer install failed - continue
   ) else (
     echo   [ok] task-observer installed

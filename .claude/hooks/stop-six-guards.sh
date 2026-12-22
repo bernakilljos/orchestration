@@ -124,7 +124,8 @@ if [ -n "$RPA_CHANGES" ]; then
     LOG_AGE=$(( $(date +%s) - $(stat -c %Y "$ROOT/.claude/logs/rpa-smoke-test.log" 2>/dev/null || echo 0) ))
     [ "$LOG_AGE" -lt 3600 ] && RPA_EVIDENCE=1
   fi
-  if ls "$ROOT/.claude/state/"rpa-verify-*.flag 2>/dev/null | head -1 >/dev/null; then
+  # 12-22 결함 찾기 #6: `ls … | head -1 >/dev/null` 은 head 의 종료 코드라 늘 참이었음 → 실제 파일이 있을 때만
+  if [ -n "$(ls "$ROOT/.claude/state/"rpa-verify-*.flag 2>/dev/null | head -1)" ]; then
     RPA_EVIDENCE=1
   fi
   if [ "$RPA_EVIDENCE" = "0" ]; then

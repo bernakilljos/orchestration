@@ -149,10 +149,11 @@ def _direct_admission(config) -> None:
         head, sep, tail = a.partition("::")
         args.append(str((here / head).resolve()) + sep + tail)
     cwd = _ROOT
+    # 12-22 xdist 감사 3-C: 실제 일꾼 수 = 일꾼 목록(tx) 길이 — `--maxprocesses` 는 tx 만 줄이고 numprocesses 는 그대로 둔다
+    #   (-n auto --maxprocesses 2 실측: numprocesses 12 · tx 2) · auto/logical 은 configure 전에 xdist 가 이미 정수로 바꿈
+    tx = getattr(config.option, "tx", None)
     try:
-        n = getattr(config.option, "numprocesses", None)
-        if n in ("auto", "logical"):
-            n = _os.cpu_count() or 1
+        n = len(tx) if isinstance(tx, list) and tx else getattr(config.option, "numprocesses", None)
         workers = max(1, int(n)) if isinstance(n, int) or (isinstance(n, str) and n.isdigit()) else 1
     except (TypeError, ValueError):
         workers = 1

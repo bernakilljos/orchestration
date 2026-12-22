@@ -47,7 +47,7 @@ if not exist "%PROJECT_ROOT%\.claude" (
 
 rem --- Check Python availability ---
 python --version >nul 2>&1
-if errorlevel 1 (
+if not "!errorlevel!"=="0" (
   echo [ERROR] Python 3 not found. Install Python 3.8+ and add to PATH.
   exit /b 1
 )
@@ -122,7 +122,7 @@ if exist "%PROJECT_ROOT%\.claude\orca-stopped" (
 rem --- Heartbeat check: verify Claude session is alive (5min tolerance) ---
 if exist "%PROJECT_ROOT%\.claude\orca-heartbeat" (
   powershell -NoProfile -Command "$hb=Get-Item '%PROJECT_ROOT%\.claude\orca-heartbeat' -ErrorAction SilentlyContinue; if($hb -and ([datetime]::Now - $hb.LastWriteTime).TotalMinutes -gt 5){exit 1}else{exit 0}" >nul 2>&1
-  if errorlevel 1 (
+  if not "!errorlevel!"=="0" (
     echo [Validator-%CHILD_ID%] Heartbeat stale - Claude exited. Stopping.
     goto END
   )

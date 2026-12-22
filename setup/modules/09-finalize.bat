@@ -29,7 +29,7 @@ rem  - SessionStart hook 도 같은 등록을 수행 (이중 안전망)
 if exist "%TARGET%\.claude\scripts\external-watchdog-register.bat" (
   echo [+] Registering external watchdog Task Scheduler...
   call "%TARGET%\.claude\scripts\external-watchdog-register.bat" >nul 2>&1
-  if errorlevel 1 (
+  if not "!errorlevel!"=="0" (
     echo       [WARN] Task Scheduler 등록 실패 - SessionStart hook 에서 재시도됨
   ) else (
     echo       Done (1분 간격, Hidden, VSCode hang 감지^)
@@ -49,7 +49,7 @@ if exist "%TARGET%\package.json" (
   echo [+] Installing project dependencies...
   cd /d "%TARGET%"
   call npm install
-  if errorlevel 1 ( echo       [WARN] npm install failed - run manually: npm install ) else ( echo       Done )
+  if not "!errorlevel!"=="0" ( echo       [WARN] npm install failed - run manually: npm install ) else ( echo       Done )
 )
 
 echo.

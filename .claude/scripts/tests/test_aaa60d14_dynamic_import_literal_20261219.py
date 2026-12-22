@@ -15,6 +15,8 @@ _FN = {"import_module", "__import__", "spec_from_file_location", "run_path", "ru
 # 사유 있는 예외만 (경로: 사유) — 영향도 판정 대상이 아닌 증거 재현 스크립트
 _ALLOW = {
     ".ai-collab/evidence/R375/collab_view_replay_20261217.py": "증거 재현 스크립트 · 대상 목록이 같은 파일 상수(rel 튜플)",
+    ".ai-collab/evidence/R375/d9a7f80d_fp_bench_20261222.py": "증거 측정 스크립트 · 대상 = 명령줄로 준 statusline_context 사본(수정 전/후 비교) · kit 가 import 하지 않음",
+    ".ai-collab/evidence/R375/r824_t06_batch_bench_20261222.py": "증거 측정 스크립트 · 대상 = 같은 파일 안 측정 대상 표(script) · kit 가 import 하지 않음",
     ".claude/hooks/pre-dispatch-guard.py": "훅 실행기 · 대상 = settings 등록 훅 이름(argv) · 바뀐 등록 훅은 impact_selection «hook 등록 파일» 규칙(직접 시험 없으면 전체 회귀)",
     ".claude/hooks/prompt-dispatch.py": "프롬프트 훅 디스패처 · 대상 모듈 = 같은 파일 순서 표(order) · 디스패처 자신이 모듈 이름을 글자로 가져 참조 색인에 잡힘",
     ".claude/scripts/tests/test_r375_a79d_dispatch_starvation_20261214.py": "다중 프로세스 일꾼 인자 튜플로 경로 전달 · 같은 파일 SCRIPT 상수에 'request-ledger.py' 리터럴(본문 언급으로 선택됨)",

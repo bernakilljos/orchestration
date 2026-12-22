@@ -723,11 +723,202 @@ def agent_repair_chain(repair_goal_id: int, sandbox_id: str, test_cmd: str,
     return out
 
 
+# ── 실패 표적 재현·판정 (R375 리뷰 a14ab928 · 2026-12-22) ─────────────────────────────────────
+# 하위 작업 시험 실패를 «원인 미확인·추정» 으로 끝내지 않게 하는 공용 수단 — 새 엔진 아님 · 기존 자산 연결:
+#   실행·실행 원장 = runner.run (상태 DB 의 executions 표 · orch_names.state_db_path · 창 숨김 · 자기 프로세스 트리 정리) · 반복 상한 = failure_circuit (지문·차단·대기)
+#   · 실행 중 중복 방지 = proc_lock · 자원 경계 = repair_sandbox.memory_admission · 원문 가림 = redact.mask · 이벤트 = trace.emit.
+# 시험 종류 무관 (브라우저·API·DB·CLI — 명령 1개와 종료 코드만 본다). 모델 호출 없음 · Stop 훅 안에서 실행하지 않는다 (에이전트가 호출).
+REPRO_MAX_RUNS = 5            # 1회 호출의 단독 재실행 상한
+REPRO_REPEAT_RETRIES = 1      # 같은 결정적 실패를 다시 확인해도 되는 횟수 (넘으면 회로 차단 = HELD_REPEAT)
+REPRO_COOLDOWN_S = 600.0      # 차단 대기 (failure_circuit 상한과 같은 값)
+_ENV_CLASSES = frozenset({"not_found", "permission", "environment", "dll_init", "resource_exhausted"})
+VERDICT_KO = {"NORMAL": "정상", "TRANSIENT": "일시적(간헐)", "DETERMINISTIC": "결정적", "ENVIRONMENT": "환경", "UNKNOWN": "판정 불가",
+              "HELD_RUNNING": "보류: 같은 명령 실행 중", "HELD_REPEAT": "보류: 같은 실패 반복 상한", "HELD_RESOURCE": "보류: 자원"}
+
+_UNP_FAIL_RX = re.compile(r"실패|failed|\bFAIL|오류|timeout|timed out|시간 초과", re.I)
+_UNP_CAUSE_RX = re.compile(
+    r"원인[^.\n]{0,12}(미확인|확인하지 못|확인 못|모르|불명|알 수 없)|\[추정\]|부하 (탓|때문)|간헐|flaky|우연|재현 필요|"
+    r"cause[^.\n]{0,30}(unknown|unclear|not (been )?(determined|identified|confirmed|found))|"
+    r"(could not|couldn't|unable to) (determine|identify|find)[^.\n]{0,30}cause", re.I)
+_UNP_NEG_RERUN_RX = re.compile(
+    r"(재실행|재현|단독 실행|반복 실행)\s*(은|을|이|는|도)?\s*(하지\s*(않|못)|안\s*했|못\s*했|못했|필요|없이|없음|예정|권장)|다시 돌리지|"
+    r"(did not|didn't|not|without|no|needs?( a)?) (rerun|re-run|re-ran|retry|reproduc\w+)", re.I)
+_UNP_RERUN_RX = re.compile(
+    r"재실행|다시 돌|단독(으로)? ?(재현|실행|다시)|반복 실행|[0-9]+ ?회 ?(다시|반복|재|실행|모두|중)|\brerun\b|\bre-?ran\b|\bre-run\b|"
+    r"재현(했|됨|함|해|되)|reproduced|\b(DETERMINISTIC|TRANSIENT|ENVIRONMENT|HELD_(RUNNING|REPEAT|RESOURCE))\b", re.I)
+
+
+def unproven_failure(text: str) -> Dict[str, Any]:
+    """보고 글이 «실패 + 원인 미확인·추정 + 다시 돌린 흔적 없음» 인가 (SubagentStop 훅·Stop 원장 검사 공용 정본 · 순수 함수).
+    인용(따옴표·코드 블록) 안 문구는 보고자의 주장이 아니므로 뺀다 · «재실행은 하지 않았습니다»·«재현 필요» 는 흔적이 아니다."""
+    t = re.sub(r"```.*?```", " ", str(text or ""), flags=re.S)
+    t = re.sub(r"[\"“”‘’«»`][^\"“”‘’«»`\n]{0,200}[\"“”‘’«»`]", " ", t)
+    fail = bool(_UNP_FAIL_RX.search(t))
+    cause = bool(_UNP_CAUSE_RX.search(t))
+    rerun = bool(_UNP_RERUN_RX.search(_UNP_NEG_RERUN_RX.sub(" ", t)))
+    return {"unproven": fail and cause and not rerun, "fail": fail, "cause_unproven": cause, "rerun_evidence": rerun}
+
+
+def classify_reruns(first_rc: Optional[int], rcs: list, classes: Optional[list] = None) -> str:
+    """처음 종료 코드 + 단독 재실행 종료 코드들 → NORMAL·TRANSIENT·DETERMINISTIC·ENVIRONMENT·UNKNOWN (순수 함수).
+    -3(실행기 예외) = 실행 자체를 못 함 · 섞임 = TRANSIENT (통과로 닫지 않음) · 처음만 실패하고 단독은 전부 통과 = ENVIRONMENT
+    (원래 실행 조건 — 부하·순서·동시 실행 — 의존 · 정상 아님) · 시작 단계 오류 분류(not_found·permission …) = ENVIRONMENT."""
+    ran = [r for r in (rcs or []) if isinstance(r, int) and r != -3]
+    if not ran:
+        return "UNKNOWN"
+    if any(c in _ENV_CLASSES for c in (classes or [])):
+        return "ENVIRONMENT"
+    bad = [r for r in ran if r != 0]
+    if bad and len(bad) < len(ran):
+        return "TRANSIENT"
+    if bad:
+        return "DETERMINISTIC"
+    return "ENVIRONMENT" if first_rc not in (None, 0) else "NORMAL"
+
+
+def repro_exit_code(verdict: str) -> int:
+    """repro CLI 종료 코드: 0 = NORMAL · 1 = 실패 판정 · 3 = 보류(HELD_*)."""
+    return 0 if verdict == "NORMAL" else (3 if str(verdict).startswith("HELD") else 1)
+
+
+def _repro_next(verdict: str, detail: str = "") -> str:
+    return {
+        "NORMAL": "처음도 재실행도 통과 — 추가 조치 없음",
+        "TRANSIENT": "간헐 실패로 기록 (통과로 닫지 않음) — 원문에서 실패 회차의 차이(시간 초과·순서·공유 자원)를 찾아 원인 시험을 만들고, "
+                     "못 찾으면 보류 사유·재개 조건(같은 명령 N회 중 실패 비율)과 함께 보고 · 다른 독립 작업은 계속",
+        "DETERMINISTIC": "매번 실패 — 원문(raw_path)의 첫 오류 줄에서 원인 수정 → 같은 명령으로 재검증 (실패→통과) · 같은 상태로 반복 실행 금지",
+        "ENVIRONMENT": "단독으로는 통과(또는 시작 환경 오류) — 원래 실행 조건(동시 실행·부하·순서·경로·권한)을 맞춰 재현하거나 그 조건을 보류 사유로 기록 · "
+                       "정상으로 닫지 않음 · 다른 독립 작업은 계속",
+        "UNKNOWN": "실행 자체가 안 됨 — 명령·작업 폴더·실행기 오류(raw_path) 확인 후 1회만 다시",
+        "HELD_RUNNING": "같은 명령이 지금 실행 중 — 겹쳐 돌리지 않음 · 그 실행이 끝난 뒤 결과(실행 원장)를 읽고 필요할 때만 다시",
+        "HELD_REPEAT": "같은 실패를 상한까지 확인함 — 코드·환경을 바꾼 뒤이거나 대기 시간이 지난 뒤에만 다시 · 그동안 다른 독립 작업 진행",
+        "HELD_RESOURCE": "메모리 단계 blocked — 새 실행 시작 안 함 · 단계가 풀리면(메모리 여유 회복) 다시 · 그동안 실행이 필요 없는 독립 작업 진행",
+    }[verdict] + (f" ({detail})" if detail else "")
+
+
+def reproduce_classified(cwd: str, test_cmd: str, runs: int = 3, timeout: int = 300, first_rc: Optional[int] = None,
+                         admission: Optional[dict] = None) -> Dict[str, Any]:
+    """실패한 명령만 단독으로 최대 runs 회(상한 REPRO_MAX_RUNS) 다시 돌려 판정. 통과·실패가 섞이면 거기서 멈춘다.
+    돌리기 전: 같은 실패 반복 상한(회로) → 실행 중 중복(잠금) → 자원(admission) 순으로 확인 · 걸리면 실행 없이 HELD_* 와 재개 조건.
+    admission = 주입용(시험) · 없으면 repair_sandbox.memory_admission()."""
+    import hashlib
+    sys.path.insert(0, str(LIB))
+    import failure_circuit as _fc
+    import proc_lock as _pl
+    import runner as _runner
+    root = ROOT
+    try:
+        runs = max(1, min(int(runs), REPRO_MAX_RUNS))
+    except (TypeError, ValueError):
+        runs = 3
+    fp = hashlib.sha1(f"{Path(cwd).resolve()}|{test_cmd}".encode("utf-8")).hexdigest()[:16]
+    scope = "repro:" + fp
+    out: Dict[str, Any] = {"stage": "reproduce_classified", "test_cmd": test_cmd, "cwd": str(cwd), "fingerprint": fp,
+                           "first_rc": first_rc, "rcs": [], "exec_ids": [], "raw_path": "", "prior_runs": 0}
+
+    def done(verdict: str, detail: str = "") -> Dict[str, Any]:
+        out.update(verdict=verdict, verdict_ko=VERDICT_KO[verdict], ok=verdict == "NORMAL", next=_repro_next(verdict, detail))
+        try:
+            import trace as _trace
+            _trace.emit("repro", step=test_cmd[:200], status={"NORMAL": "success"}.get(verdict, "blocked" if verdict.startswith("HELD") else "fail"),
+                        error=None if verdict == "NORMAL" else f"{verdict} rcs={out['rcs']}", evidence=out["raw_path"] or None,
+                        detail={"fingerprint": fp, "first_rc": first_rc, "exec_ids": out["exec_ids"]})
+        except Exception:  # noqa: BLE001 — 기록 실패가 판정을 막지 않게
+            pass
+        return out
+
+    if not Path(cwd).is_dir():
+        return done("UNKNOWN", f"작업 폴더 없음: {cwd}")
+    try:   # 기존 실행 원장 조회 — 이 명령을 전에 재현한 기록
+        out["prior_runs"] = len(_runner.list_recent(limit=50, task_id=scope))
+    except Exception:  # noqa: BLE001
+        pass
+    held = _fc.open_fingerprint(root, scope, REPRO_COOLDOWN_S)
+    if held:
+        return done("HELD_REPEAT", f"지문 {str(held)[:60]}")
+    lock_fd = _pl.try_lock(Path(root) / ".claude" / "state" / "repro-locks" / f"{fp}.lock")
+    if lock_fd is None:
+        return done("HELD_RUNNING")
+    try:
+        if admission is None:
+            try:
+                import repair_sandbox as _sb
+                admission = _sb.memory_admission()
+            except Exception as e:  # noqa: BLE001 — 측정 불가 = 막지 않음 (필수 작업 계약과 같음) · 사유만 남김
+                admission = {"level": "unknown", "reason": f"측정 실패 {type(e).__name__}"}
+        out["admission"] = {"level": admission.get("level"), "reason": str(admission.get("reason") or "")[:200]}
+        if admission.get("level") == "blocked":
+            return done("HELD_RESOURCE", out["admission"]["reason"])
+        try:
+            from redact import mask as _mask
+        except Exception:  # noqa: BLE001
+            _mask = None
+        classes, chunks, last_err = [], [], ""
+        for i in range(1, runs + 1):
+            r = _runner.run(test_cmd, task_id=scope, worker_id="failure-repro", timeout=timeout, cwd=str(cwd),
+                            env_override=_nopyc_env(cwd))
+            rc = r.get("exit_code")
+            out["rcs"].append(rc)
+            out["exec_ids"].append(r.get("exec_id"))
+            if rc != 0:
+                last_err = (r.get("stderr") or r.get("stdout") or "")[-2000:]
+                classes.append(_fc.classify(rc if rc not in (-2, -3) else None, r.get("stderr") or "",
+                                            exception_type="TimeoutExpired" if r.get("timed_out") else None)["class"])
+            chunks.append(f"===== 재실행 {i}/{runs} · rc={rc} · {r.get('duration_ms')}ms · exec#{r.get('exec_id')} =====\n"
+                          f"--- stdout ---\n{r.get('stdout') or ''}\n--- stderr ---\n{r.get('stderr') or ''}\n")
+            seen_bad = any(x != 0 for x in out["rcs"])
+            if seen_bad and any(x == 0 for x in out["rcs"]):
+                break                                   # 섞임 확정 — 더 돌리지 않음
+        body = f"명령: {test_cmd}\n작업 폴더: {cwd}\n처음 rc: {first_rc}\n\n" + "\n".join(chunks)
+        if _mask is None:   # 가림 수단이 없으면 원문을 저장하지 않는다 (비밀값 유출 방지) — 길이만
+            body = f"명령 지문 {fp} · 원문 {len(body)}자 (redact 모듈 없음 — 저장 안 함)\n"
+        else:
+            body = _mask(body)
+        try:
+            raw = Path(root) / ".claude" / "logs" / "repro" / f"{time.strftime('%Y%m%d_%H%M%S')}_{fp}.txt"
+            raw.parent.mkdir(parents=True, exist_ok=True)
+            raw.write_text(body, encoding="utf-8")
+            out["raw_path"] = str(raw)
+        except OSError as e:
+            out["raw_error"] = str(e)[:200]
+        verdict = classify_reruns(first_rc, out["rcs"], classes)
+        out["classes"] = classes
+        if verdict == "NORMAL":
+            _fc.note_success(root, scope)
+        elif verdict in ("DETERMINISTIC", "UNKNOWN"):   # 같은 결과가 되풀이되는 판정만 반복 상한에 센다
+            d = _fc.note_failure(root, scope, {"class": (classes or ["other"])[-1], "hint": ""}, last_err,
+                                 max_retries=REPRO_REPEAT_RETRIES, retry_classes=frozenset(), cooldown_s=REPRO_COOLDOWN_S)
+            out["repeat"] = {"count": d.get("count"), "action": d.get("action")}
+        return done(verdict)
+    finally:
+        _pl.release(lock_fd)
+
+
 def _cli_main(argv):
     if len(argv) < 2:
-        print("usage: real_repair_chain.py {prepare|reproduce|verify|isolation|prompt} [args]")
+        print("usage: real_repair_chain.py {prepare|reproduce|repro|unproven|verify|isolation|prompt} [args]")
         return 2
     cmd = argv[1]
+    if cmd == "repro":      # a14ab928: 실패한 명령 단독 재실행·판정 — 종료 0 = NORMAL · 1 = 실패 판정 · 3 = 보류(HELD_*) · 2 = 사용법
+        if len(argv) < 4:
+            print("usage: repro <작업 폴더> <실패한 명령> [횟수=3] [처음 rc]")
+            return 2
+
+        def _int(i, default):
+            try:
+                return int(argv[i])
+            except (IndexError, ValueError):
+                return default
+        res = reproduce_classified(argv[2], argv[3], runs=_int(4, 3), first_rc=_int(5, None))
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        return repro_exit_code(res["verdict"])
+    if cmd == "unproven":   # 보고 글(stdin) → «실패 + 원인 미확인 + 재실행 흔적 없음» 판정 (SubagentStop 훅이 호출)
+        try:
+            text = sys.stdin.buffer.read().decode("utf-8", "replace")
+        except Exception:  # noqa: BLE001
+            text = ""
+        print(json.dumps(unproven_failure(text), ensure_ascii=False))
+        return 0
     if cmd == "prepare":
         if len(argv) < 3:
             print("usage: prepare <demo_id>")

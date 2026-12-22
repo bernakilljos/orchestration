@@ -2064,6 +2064,41 @@ def dev_residual(rid: str, text: str | None = None, report_text: str | None = No
     return out
 
 
+_HEAD_ONCE: dict = {}
+
+
+def _head_once() -> str:
+    """HEAD 커밋 SHA · 실패 = "" (8c1425cd). 같은 프로세스 안에서 .git 의 HEAD·그것이 가리키는 ref·packed-refs 파일이
+    그대로면(파일 번호·수정 시각·크기) 첫 답을 다시 쓴다 — 커밋·체크아웃·pack-refs 는 이 파일들을 바꾸므로 다시 묻는다.
+    .git 이 폴더가 아님(worktree·하위 모듈)·reftable·읽기 실패 = 매번 rev-parse (종전) · 실패 결과는 기억하지 않는다."""
+    import subprocess
+
+    def _sig(p: Path):
+        try:
+            st = p.stat()
+            return (st.st_ino, st.st_mtime_ns, st.st_size)
+        except FileNotFoundError:
+            return None
+    sig = None
+    try:
+        gd = ROOT / ".git"
+        if gd.is_dir() and not (gd / "reftable").exists():
+            ref = (gd / "HEAD").read_text(encoding="utf-8").strip()
+            paths = [gd / "HEAD", gd / "packed-refs"] + ([gd / ref[5:].strip()] if ref.startswith("ref: ") else [])
+            sig = (str(ROOT), ref, *(_sig(x) for x in paths))
+    except (OSError, ValueError):
+        sig = None
+    if sig is not None and _HEAD_ONCE.get("sig") == sig:
+        return _HEAD_ONCE["head"]
+    h = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--verify", "-q", "HEAD"],
+                       capture_output=True, text=True, timeout=15)
+    head = h.stdout.strip() if h.returncode == 0 else ""
+    if head and sig is not None:
+        _HEAD_ONCE.clear()
+        _HEAD_ONCE.update(sig=sig, head=head)
+    return head
+
+
 def _git_line_time(rid: str):
     """dev_residual 용: (kind, 줄번호) → 그 줄을 마지막으로 넣은 커밋 시각(epoch) · 커밋 안 됨·실패 = None (보수 · 미답변 유지).
     파일마다 git blame 1회(전체)만 실행해 줄→시각 표를 재사용 (key 마다 blame 하면 hold-next 1건이 수십 초 · 12-22 실측)."""
@@ -2080,10 +2115,9 @@ def _git_line_time(rid: str):
         ck = None
         try:
             import hashlib
-            h = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--verify", "-q", "HEAD"],
-                               capture_output=True, text=True, timeout=15)
-            if h.returncode == 0 and h.stdout.strip():
-                ck = h.stdout.strip() + ":" + hashlib.sha1((ROOT / rel).read_bytes()).hexdigest()
+            head = _head_once()                                # 8c1425cd: Stop 1회에 같은 rev-parse 6번 → ref 상태가 같으면 1번
+            if head:
+                ck = head + ":" + hashlib.sha1((ROOT / rel).read_bytes()).hexdigest()
                 cf = _blame_cache_file(rid, kind)
                 d = json.loads(cf.read_text(encoding="utf-8")) if cf.is_file() else {}
                 if isinstance(d, dict) and d.get("key") == ck and isinstance(d.get("tab"), dict):
@@ -2165,7 +2199,22 @@ def _read_report(rid: str) -> str:
 
 
 _CLOSE_REQ_RX = re.compile(r"종결\s*(?:해\s*주세요|승인\s*요청|요청)")
-_CLOSE_REQ_NOT_RX = re.compile(r"종결\s*요청\s*(?:아님|X|안\s*함|없음)|종결\s*(?:요청\s*)?(?:하지\s*않|보류)|미착수|진행\s*중")
+# «진행 중이던/이었던 …» = 지난 상태를 꾸미는 말(197f1da1② #6: «어제 진행 중이던 시험 끝남 — 종결해 주세요» 가 부정으로 빠지던 것) → 상태 부정 아님
+_CLOSE_REQ_NOT_RX = re.compile(r"종결\s*요청\s*(?:아님|X|안\s*함|없음)|종결\s*(?:요청\s*)?(?:하지\s*않|보류)|미착수|진행\s*중(?!\s*이(?:던|었))")
+
+
+def _closure_state_lines(rep_lines: list) -> dict:
+    """보고 줄마다 상태 표현(종결 요청 + · 부정·미착수·진행 중 −) → {key8: (줄 번호, 종결 요청 여부)} — 그 key 의 마지막 상태 표현만.
+    review_wait_keys(소비자)·record_closure_submitted(생산자 구조화 신호)가 같은 판정을 쓴다 (12-22 197f1da1②)."""
+    out: dict = {}
+    for i, line in enumerate(rep_lines, 1):
+        neg = bool(_CLOSE_REQ_NOT_RX.search(line))
+        pos = bool(_CLOSE_REQ_RX.search(line)) and not neg
+        if not (pos or neg):
+            continue
+        for k8 in set(re.findall(r"(?<![0-9a-f])([0-9a-f]{8})(?:[0-9a-f]{8})?(?![0-9a-f])", line)):
+            out[k8] = (i, pos)
+    return out
 
 
 def review_wait_keys(rid: str, text: str | None = None, report_text: str | None = None, line_time=None) -> set:
@@ -2189,14 +2238,7 @@ def review_wait_keys(rid: str, text: str | None = None, report_text: str | None 
     # 197f1da1 지적: 보고에 key 가 «나중에 언급» 된 것만으로는 답변이 아니다(«미착수·증거 없음» 도 언급) →
     #   그 key 의 마지막 보고 줄이 명시 종결 요청(«종결해 주세요»·«부분 종결해 주세요»·«종결 승인 요청»)일 때만 판정 대기 · «종결 요청 아님» 제외
     # 줄 번호별 상태 표현: 종결 요청(+) · 부정·미착수·진행 중(−) — 그 key 의 «마지막 상태 표현» 이 종결 요청일 때만 (요약 표 등 상태 없는 언급은 무시)
-    _state_at: dict = {}
-    for i, line in enumerate(rep_lines, 1):
-        neg = bool(_CLOSE_REQ_NOT_RX.search(line))
-        pos = bool(_CLOSE_REQ_RX.search(line)) and not neg
-        if not (pos or neg):
-            continue
-        for k8 in set(re.findall(r"(?<![0-9a-f])([0-9a-f]{8})(?:[0-9a-f]{8})?(?![0-9a-f])", line)):
-            _state_at[k8] = (i, pos)
+    _state_at = _closure_state_lines(rep_lines)
 
     def _close_req(k: str) -> bool:
         return bool((_state_at.get(k[:8]) or (0, False))[1])
@@ -2690,6 +2732,81 @@ def _dispatch_review_wait(events: list | None = None) -> set:
         except (ValueError, TypeError, KeyError):
             continue
     return out
+
+
+def prewarm_review_ts(rid: str, cids: list) -> int:
+    """12-22 실측(Stop 원장 검사 39.9초 TIMEOUT · 직후 6.7·5.9초): closure-submitted 가 판정 대기 key 83건을 한 번에 기록하자
+    다음 Stop 의 _dispatch_review_wait 가 캐시 없는 key 마다 git log -G 를 불렀다 (느린 추적 stop-gate-slow.log 스택 = _review_commit_ts).
+    → 기록한 쪽(보고 시점 · Stop 밖)에서 같은 함수로 미리 계산해 캐시에 남긴다 · 실패(-1) 는 세지 않음 · 판정 기준은 그대로."""
+    global _REVIEW_TS_MEMO
+    n, old = 0, _REVIEW_TS_MEMO
+    _REVIEW_TS_MEMO = {}                                     # 한 번 도는 동안 HEAD·조상 확인 공유 (dispatch_review_wait 와 같은 방식)
+    try:
+        for cid in cids:
+            key = cid.split("@", 1)[1] if "@" in cid else cid
+            if _review_commit_ts(rid, key) >= 0:
+                n += 1
+    finally:
+        _REVIEW_TS_MEMO = old
+    return n
+
+
+def record_closure_submitted(rid: str, report_text: str, evidence: str, keys: list) -> list:
+    """12-22 197f1da1② 구조화 신호: 보고서에서 마지막 상태 표현이 «종결(부분 종결) 해 주세요» 인 검토 key 마다
+    배정 기록(start lane read → end done · 근거 = 보고서 blob)을 남긴다 → 소비자 _dispatch_review_wait 가 그 key 의
+    검토 줄이 바뀔 때까지 후보에서 뺀다(새 엔진·DB 없음 · 기존 배정 기록 재사용). 이미 같은 근거로 끝난 key 는 다시 쓰지 않음(멱등).
+    keys = 그 요청의 전체 key(16자) 목록 (closure_keys: 그 요청 것·종결 안 된 것만) · 8자 접두로 대응 · 대응이 둘 이상이면 모호 → 건너뜀.
+    197f1da1② #4: 그 key 의 마지막 검토 판정 커밋(_review_commit_ts)이 종결 요청 줄의 커밋(_git_line_time)과 같거나 나중이면
+    검토자가 이미 답한 옛 요청 → 기록 X (보고 재게시가 changes_requested 를 다시 숨기던 것) · 미커밋 줄·시각 모름 = 종전대로 기록.
+    멱등 기준 = 종결 요청 줄 내용 지문(closure_fp) · 보고 blob 이 바뀌어도 줄이 같으면 다시 쓰지 않음 (#6: 보고마다 key 수×2줄 증가)."""
+    import hashlib
+    import uuid
+    rep_lines = (report_text or "").splitlines()
+    st = _closure_state_lines(rep_lines)
+    evidence = (evidence or "")[:400]                # 기록과 비교를 같은 기준으로 (긴 근거 = 매번 새 쌍 기록되던 것)
+    cand, lt = [], None
+    global _REVIEW_TS_MEMO
+    old_memo, _REVIEW_TS_MEMO = _REVIEW_TS_MEMO, {}  # 검토 시각 확인은 잠금 밖에서 · HEAD 확인 공유 (dispatch_review_wait 와 같은 방식)
+    try:
+        for k8, (ln, pos) in st.items():
+            full = [k for k in keys if k.startswith(k8)]
+            if not pos or len(full) != 1:
+                continue
+            rv = _review_commit_ts(rid, full[0])
+            if rv > 0:
+                if lt is None:
+                    lt = _git_line_time(rid)
+                t_line = lt("report", ln)
+                if t_line is not None and rv >= t_line:
+                    continue
+            fp = hashlib.sha1(rep_lines[ln - 1].strip().encode("utf-8")).hexdigest()[:12]
+            cand.append((f"{rid}@{full[0]}", fp))
+    finally:
+        _REVIEW_TS_MEMO = old_memo
+    done = []
+    with _DispatchLock():
+        last = {}
+        for e in _dispatch_events():
+            if e.get("event") in ("start", "beat", "end"):
+                last[e.get("cid")] = e
+        for cid, fp in cand:
+            le = last.get(cid) or {}
+            if le.get("event") == "end" and le.get("result") == "done" and \
+                    (le.get("closure_fp") == fp or (not le.get("closure_fp") and le.get("evidence") == evidence)):
+                continue
+            gen = uuid.uuid4().hex[:12]
+            if _dispatch_append({"event": "start", "cid": cid, "agent": "closure-report", "lane": "read", "gen": gen}) and \
+                    _dispatch_append({"event": "end", "cid": cid, "gen": gen, "result": "done", "evidence": evidence, "closure_fp": fp}):
+                done.append(cid)
+    return done
+
+
+def closure_keys(rid: str, state: dict) -> list:
+    """197f1da1② #6: closure-submitted 대상 key = 그 요청(seen.rid == rid) 것이고 아직 종결(review_items_done) 안 된 것만
+    (종전: 모든 요청의 seen key → 다른 요청 key 가 R<n>@ 로 · 이미 종결된 key 도 기록)."""
+    seen = state.get("review_items_seen") or {}
+    done = state.get("review_items_done") or {}
+    return [k for k, v in seen.items() if isinstance(v, dict) and v.get("rid") == rid and k not in done]
 
 
 def cmd_dispatch(op: str, cid: str, agent: str = "", lane: str = "", result: str = "", evidence: str = "", token: str = "",
@@ -3453,10 +3570,50 @@ def cmd_gate() -> int:
         try:
             pl = _stop_hook_payload()
             if pl.get("last_assistant_message"):
-                return _false_completion_block(pl, None)
+                return _false_completion_block(pl, None) or _unproven_failure_block(pl)
         except Exception:  # noqa: BLE001
             return 0
     return rc
+
+
+def _unproven_failure_block(payload: dict) -> int:
+    """R375 리뷰 a14ab928 (12-22): 메인이 직접 받은 실패(백그라운드 시험 종료 실패 — 공식 문서상 완료 훅 이벤트 없음)를
+    «원인 미확인·추정» 으로만 보고하고 다시 돌린 흔적이 없으면 1회 막고 단독 재현을 안내 (하위 에이전트는 SubagentStop 훅이 같은 판정).
+    판정 정본 = lib/real_repair_chain.unproven_failure (훅과 공용 · 정규식만 · 실행·모델 호출 없음).
+    무한 반복 X: 이미 Stop 훅으로 이어가는 중(stop_hook_active)이거나 같은 글이면 통과. 실패 = 0 (종전 통과 유지)."""
+    try:
+        if payload.get("stop_hook_active"):
+            return 0
+        msg = str(payload.get("last_assistant_message") or "")
+        import importlib.util as _iu
+        sp = _iu.spec_from_file_location("_real_repair_chain", Path(__file__).resolve().parent / "lib" / "real_repair_chain.py")
+        m = _iu.module_from_spec(sp)
+        sp.loader.exec_module(m)
+        if not m.unproven_failure(msg).get("unproven"):
+            return 0
+        sid = str(payload.get("session_id") or "")
+        import hashlib as _hl
+        import time as _t
+        fp = "unproven:" + _hl.sha1((sid + "\n" + msg).encode("utf-8")).hexdigest()[:16]
+        f = _stop_reentry_file(sid)
+        f = f.with_name("unproven-" + f.name)          # 완료 주장·계약 차단 지문과 섞이지 않게 별도 파일
+        try:
+            if json.loads(f.read_text(encoding="utf-8")).get("fp") == fp:
+                return 0
+        except (OSError, ValueError):
+            pass
+        try:
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(json.dumps({"fp": fp, "ts": _t.time()}), encoding="utf-8")
+        except OSError:
+            return 0                                    # 표식을 못 남기면 반복 방지가 안 되므로 막지 않음
+        print("[request-ledger] 실패를 원인 미확인·추정으로만 보고함 (다시 돌린 흔적 없음) — 끝내기 전에 그 시험(명령)만 단독으로 다시 돌려 판정: "
+              "python .claude/scripts/lib/real_repair_chain.py repro <작업 폴더> \"<실패한 명령>\" 3 <처음 rc>\n"
+              "→ 판정(NORMAL·TRANSIENT·DETERMINISTIC·ENVIRONMENT·UNKNOWN)·rc 목록·원문 경로(raw_path)를 근거로 원인 또는 보류·재개 조건을 다시 보고 · "
+              "HELD_* 면 다시 돌리지 말고 재개 조건(next)을 적는다 · 다른 독립 작업은 계속 (같은 글로는 다시 막지 않음)", file=sys.stderr)
+        return 2
+    except Exception:  # noqa: BLE001
+        return 0
 
 
 def _cmd_gate_core() -> int:
@@ -3694,6 +3851,9 @@ def main() -> int:
         _p.add_argument("--token", default="")      # 331d576a-1: 다른 세션이 이어받을 때 start token
         _p.add_argument("--files", default="")      # 12-15: 바꾼 파일 (쉼표) — 누적 회귀 묶음 근거
     sub.add_parser("lanes")
+    _pc = sub.add_parser("closure-submitted")      # 12-22 197f1da1②: 보고서 «종결해 주세요» key → 배정 완료 기록 (구조화 신호)
+    _pc.add_argument("rid")
+    _pc.add_argument("--evidence", required=True)
 
     p_batch = sub.add_parser("add-batch")
     p_batch.add_argument("json_str")
@@ -3775,6 +3935,21 @@ def _dispatch(ap, args) -> int:
     if args.op in ("dispatch-start", "dispatch-beat", "dispatch-end"):
         return cmd_dispatch(args.op.split("-", 1)[1], args.cid, args.agent, args.lane, args.result, args.evidence, args.token,
                             getattr(args, "files", ""))
+    if args.op == "closure-submitted":
+        rep = ROOT / ".ai-collab" / "reports" / f"{args.rid}.md"
+        stf = ROOT / ".ai-collab" / "state.json"
+        try:
+            text = rep.read_text(encoding="utf-8")
+            keys = closure_keys(args.rid, json.loads(stf.read_text(encoding="utf-8")))
+        except (OSError, ValueError) as e:
+            print(f"[ledger] closure-submitted 읽기 실패 — 기록 안 함: {type(e).__name__}", file=sys.stderr)
+            return 1
+        got = record_closure_submitted(args.rid, text, args.evidence, keys)
+        print(f"[ledger] closure-submitted {args.rid}: 판정 대기 기록 {len(got)}건" + (f" ({', '.join(c.split('@')[1][:8] for c in got[:10])})" if got else ""))
+        warm = prewarm_review_ts(args.rid, got)
+        if got:
+            print(f"[ledger] 검토 시각 캐시 미리 계산 {warm}/{len(got)}건 (다음 Stop 이 새 key 마다 git 을 부르지 않게)")
+        return 0
     if args.op == "lanes":
         return cmd_lanes()
     if args.op == "add-batch":

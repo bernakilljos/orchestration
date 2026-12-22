@@ -34,7 +34,7 @@ echo [1/4] Audio processing libs...
 !PYTHON_CMD! -m pip install noisereduce pydub librosa soundfile >nul 2>&1
 echo       [OK] noisereduce, pydub, librosa, soundfile
 !PYTHON_CMD! -m pip install demucs >nul 2>&1
-if not errorlevel 1 (echo       [OK] demucs) else (echo       [WARN] demucs failed - large model, install manually)
+if "!errorlevel!"=="0" (echo       [OK] demucs) else (echo       [WARN] demucs failed - large model, install manually)
 
 echo [2/4] PDF processing libs...
 !PYTHON_CMD! -m pip install PyMuPDF pytesseract Pillow >nul 2>&1

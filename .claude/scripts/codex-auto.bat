@@ -124,12 +124,13 @@ python "%PROJECT_ROOT%\.claude\scripts\lib\worker_git.py" push-approved "%PROJEC
 
 rem --- Pre-flight check: Budget breaker + Codex quota ---
 python "%PROJECT_ROOT%\.claude\scripts\lib\pre_task_check.py" codex >nul 2>&1
-if errorlevel 2 (
+set "PTC=!errorlevel!"
+if "!PTC!"=="2" (
   echo [Worker-%CHILD_ID%] Budget breaker tripped. Waiting 10 min...
   timeout /t 600 /nobreak >nul
   goto LOOP
 )
-if errorlevel 3 (
+if "!PTC!"=="3" (
   echo [Worker-%CHILD_ID%] Codex quota exceeded. Waiting 10 min...
   timeout /t 600 /nobreak >nul
   goto LOOP
@@ -150,7 +151,7 @@ if exist "%PROJECT_ROOT%\.claude\orca-stopped" (
 rem --- Heartbeat 체크: Claude 종료 여부 확인 (5분 이상 갱신 없으면 종료) ---
 if exist "%PROJECT_ROOT%\.claude\orca-heartbeat" (
   powershell -NoProfile -Command "$hb=Get-Item '%PROJECT_ROOT%\.claude\orca-heartbeat' -ErrorAction SilentlyContinue; if($hb -and ([datetime]::Now - $hb.LastWriteTime).TotalMinutes -gt 5){exit 1}else{exit 0}" >nul 2>&1
-  if errorlevel 1 (
+  if not "!errorlevel!"=="0" (
     echo [Worker-%CHILD_ID%] Heartbeat stale - Claude exited. Stopping.
     goto END
   )
@@ -280,7 +281,7 @@ if !CODEX_EXIT! NEQ 0 (
     timeout /t 600 /nobreak >nul
     echo [Worker-%CHILD_ID%] Token check...
     call codex exec "echo ok" >nul 2>&1
-    if errorlevel 1 (
+    if not "!errorlevel!"=="0" (
       echo [Worker-%CHILD_ID%] Still exhausted. Waiting 10m more...
       goto CODEX_TOKEN_WAIT
     )
@@ -351,9 +352,10 @@ rem     종전 add . / commit / push 는 승인 게이트 밖 원격 push + 작�
 if exist "%PROJECT_ROOT%\.git" (
   for %%F in ("%PICKED_TASK%") do set "COMMIT_MSG=codex: complete %%~nF"
   python "%PROJECT_ROOT%\.claude\scripts\lib\worker_git.py" commit "%WORK_DIR%" "%TASK_ID%" "!COMMIT_MSG!" "%PROJECT_ROOT%\.claude\state\worker-git\%TASK_ID%.before.json" > "%PROJECT_ROOT%\.claude\state\worker-git\%TASK_ID%.commit.json" 2>&1
-  if errorlevel 3 (
+  set "WG=!errorlevel!"
+  if "!WG!"=="3" (
     echo [Worker-%CHILD_ID%] Git commit 없음 - 이 작업이 바꾼 파일 없음
-  ) else if not errorlevel 1 (
+  ) else if "!WG!"=="0" (
     echo [Worker-%CHILD_ID%] Git commit 완료 - 작업 폴더 %WORK_DIR% 의 repair 브랜치 - main 반영은 승인 경로 ^(repair_sandbox apply^)
   ) else (
     echo [Worker-%CHILD_ID%] Git commit 안 함 - .claude\state\worker-git\%TASK_ID%.commit.json 참조

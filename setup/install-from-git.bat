@@ -48,13 +48,13 @@ if not "!GH_PAT!"=="" (
 ) else (
   git clone https://github.com/bernakilljos/orchestration.git "!TEMP_KIT!" >nul 2>&1
 )
-if not errorlevel 1 goto CLONE_OK
+if "!errorlevel!"=="0" goto CLONE_OK
 git clone https://github.com/bernakilljos/orchestration.git "!TEMP_KIT!" >nul 2>&1
 :CLONE_OK
-if errorlevel 1 (
+if not "!errorlevel!"=="0" (
   echo       Token auth failed, trying without token...
   git clone https://github.com/bernakilljos/orchestration.git "!TEMP_KIT!" >nul 2>&1
-  if errorlevel 1 (
+  if not "!errorlevel!"=="0" (
     echo [ERROR] Clone failed. Check network or repository access.
     pause
     exit /b 1

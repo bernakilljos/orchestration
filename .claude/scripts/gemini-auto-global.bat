@@ -94,7 +94,7 @@ if exist "%ORCH_QUEUE_ROOT%\stop" goto UNREGISTER
 
 if exist "%ORCH_QUEUE_ROOT%\heartbeat" (
   powershell -NoProfile -Command "$hb=Get-Item '%ORCH_QUEUE_ROOT%\heartbeat' -ErrorAction SilentlyContinue; if($hb -and ([datetime]::Now - $hb.LastWriteTime).TotalMinutes -gt 5){exit 1}else{exit 0}" >nul 2>&1
-  if errorlevel 1 goto UNREGISTER
+  if not "!errorlevel!"=="0" goto UNREGISTER
 )
 
 if exist "%ORCH_QUEUE_ROOT%\locks\*.lock" (
@@ -110,7 +110,7 @@ for %%F in ("%ORCH_QUEUE_ROOT%\tasks\task-*.md") do (
   if not exist "%ORCH_QUEUE_ROOT%\locks\!TNAME!.lock" (
     rem Only pick tasks with agent=gemini
     powershell -NoProfile -Command "$c=Get-Content '%%F' -Raw -ErrorAction SilentlyContinue; if($c -match '(?ms)^---\s*\r?\n(.*?)\r?\n---'){ $fm=$matches[1]; if($fm -match '(?m)^agent:\s*(\S+)'){ if($matches[1] -eq 'gemini'){ exit 0 } else { exit 1 } } else { exit 1 } } else { exit 1 }" >nul 2>&1
-    if not errorlevel 1 (
+    if "!errorlevel!"=="0" (
       echo %WORKER_TAG% %DATE% %TIME%> "%ORCH_QUEUE_ROOT%\locks\!TNAME!.lock" 2>nul
       if exist "%ORCH_QUEUE_ROOT%\locks\!TNAME!.lock" (
         set /p LOCK_OWNER=<"%ORCH_QUEUE_ROOT%\locks\!TNAME!.lock"
@@ -164,7 +164,7 @@ if !GEM_EXIT! NEQ 0 (
     echo alive %DATE% %TIME%> "%HB_FILE%"
     timeout /t 600 /nobreak >nul
     call gemini -p "echo ok" >nul 2>&1
-    if errorlevel 1 goto GEM_TOKEN_WAIT
+    if not "!errorlevel!"=="0" goto GEM_TOKEN_WAIT
     call "%SELF_DIR%gemini-a.bat" --verify "%PICKED_TASK%" 2>nul
   )
 )

@@ -180,7 +180,8 @@ def record_edit(root: Path, sid: str, path: str) -> None:
     if not _inside(root, path):
         return
     rel = _rel(root, path)
-    if not rel.endswith(CODE_EXT) or rel.startswith((".ai-collab/", "docs/")):
+    # 12-22: 하위 에이전트 worktree(.claude/worktrees/) = 별도 작업본 · 그 시험은 병합 때 메인 작업본에서 다시 요구된다 (여기서 요구 = Stop 반복 차단)
+    if not rel.endswith(CODE_EXT) or rel.startswith((".ai-collab/", "docs/", ".claude/worktrees/")):
         return
     tests = contract_tests_for(root, rel)
     if not tests:
@@ -294,6 +295,159 @@ def _refresh(root: Path, rel: str, e: dict) -> dict:
 GATE_LOOKBACK = 5      # 최근 통과 게이트 몇 개까지 대조하나 (결과 파일 한 개 약 0.4MB)
 
 
+BATCH_TIMEOUT_S = 15.0   # 묶음 프로세스 전체 시간 상한 (종전 ls-tree 1회 상한과 같은 값 · 넘으면 종전 경로로)
+_HEX_RX = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
+
+
+def _batch_fallback_log(root: Path, where: str, why: str) -> None:
+    """8c1425cd: 묶음 실패로 종전 경로를 탄 사실을 남긴다 (조용한 폴백 X) · 기록 실패 = stderr."""
+    line = f"{time.strftime('%Y-%m-%dT%H:%M:%S')} {where} git 묶음 실패 → 트리별 ls-tree 폴백: {why}\n"
+    try:
+        p = root / ".claude" / "logs" / "batch-io-fallback.log"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with open(p, "a", encoding="utf-8") as f:
+            f.write(line)
+    except OSError:
+        sys.stderr.write(line)
+
+
+def _tree_blobs_batch(root: Path, trees: list, names: list):
+    """({트리: {경로: blob}}, None) 또는 (None, 실패 사유) — git cat-file --batch 프로세스 1개로 트리 객체를 읽어 경로를 따라 내려간다.
+    요청 1건을 쓰고 그 응답을 다 읽은 뒤 다음 요청 (파이프 교착 없음) · 같은 하위 트리 객체는 한 번만 읽는다.
+    없는 트리·경로 = 그 건만 빈 값 (실패 단위 = 건) · 프로세스 오류·시간 초과·응답 형식 이상 = 묶음 전체 실패."""
+    import subprocess
+    import threading
+    try:
+        p = subprocess.Popen(["git", "-C", str(root), "cat-file", "--batch"], stdin=subprocess.PIPE,
+                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    except (OSError, ValueError) as e:
+        return None, f"실행 실패 {type(e).__name__}"
+    timed_out = []
+
+    def _kill():
+        timed_out.append(1)
+        p.kill()
+    timer = threading.Timer(BATCH_TIMEOUT_S, _kill)
+    timer.daemon = True
+    timer.start()
+    objs: dict = {}
+
+    def get(expr: str):
+        """(sha, 종류, 본문) · 없음 = None."""
+        if expr in objs:
+            return objs[expr]
+        p.stdin.write(expr.encode("utf-8") + b"\n")
+        p.stdin.flush()
+        hdr = p.stdout.readline()
+        if not hdr.endswith(b"\n"):
+            raise EOFError("응답 끊김")
+        if hdr == expr.encode("utf-8") + b" missing\n":
+            objs[expr] = None
+            return None
+        parts = hdr.split()
+        if len(parts) != 3 or not _HEX_RX.fullmatch(parts[0].decode("ascii", "replace")) or not parts[2].isdigit():
+            raise ValueError(f"응답 형식 이상: {hdr[:60]!r}")
+        n = int(parts[2])
+        body = p.stdout.read(n)
+        if len(body) != n or p.stdout.read(1) != b"\n":
+            raise EOFError("본문 끊김")
+        objs[expr] = (parts[0].decode("ascii"), parts[1].decode("ascii"), body)
+        return objs[expr]
+
+    parsed: dict = {}
+
+    def entries(obj) -> dict:
+        """트리 본문 → {이름(bytes): (mode, 16진 sha)} (같은 트리 객체는 한 번만 해석)."""
+        sha, typ, body = obj
+        if sha in parsed:
+            return parsed[sha]
+        if typ != "tree":
+            raise ValueError("트리 아님")
+        raw, out, i = len(sha) // 2, {}, 0
+        while i < len(body):
+            sp, nul = body.index(b" ", i), body.index(b"\0", i)
+            out[body[sp + 1:nul]] = (body[i:sp], body[nul + 1:nul + 1 + raw].hex())
+            i = nul + 1 + raw
+        parsed[sha] = out
+        return out
+    res: dict = {}
+    try:
+        for tr in dict.fromkeys(trees):
+            got: dict = {}
+            res[tr] = got
+            top = get(tr + "^{tree}")
+            if top is None:
+                continue                                   # 없는 트리 = 이 트리만 빈 값 (ls-tree 실패 = 빈 목록과 같음)
+            for name in names:
+                obj, parts = top, name.split("/")
+                for k, comp in enumerate(parts):
+                    ent = entries(obj).get(comp.encode("utf-8"))
+                    if ent is None:
+                        break
+                    mode, sha = ent
+                    if k == len(parts) - 1:
+                        if mode != b"40000":               # ls-tree -r 은 폴더 자체가 아니라 그 안을 낸다 → 폴더면 경로 없음
+                            got[name] = sha
+                        break
+                    if mode != b"40000":
+                        break
+                    obj = get(sha)
+                    if obj is None:
+                        break
+        return res, None
+    except (OSError, ValueError, EOFError) as e:
+        return None, ("시간 초과" if timed_out else f"{type(e).__name__}: {e}")[:200]
+    finally:
+        timer.cancel()
+        try:
+            p.stdin.close()
+        except OSError:
+            pass
+        try:
+            p.wait(timeout=5)
+        except Exception:  # noqa: BLE001
+            p.kill()
+        for s in (p.stdout,):
+            try:
+                s.close()
+            except OSError:
+                pass
+
+
+def _tree_blobs(root: Path, trees: list, names: list, where: str) -> dict:
+    """{트리: {경로: blob}} — 트리 여러 개 × 경로를 git 1회로 (8c1425cd · Stop 1회에 ls-tree 6개 = git 대기 비중 47% 실측).
+    트리 1개 = 종전 ls-tree 1회 그대로 (묶어도 프로세스 수 같음) · 16진 id 가 아닌 트리 이름도 종전 경로.
+    묶음 실패 = 종전 트리별 ls-tree + batch-io-fallback.log 기록. 결과 형식·판정은 종전 ls-tree 목록과 같다."""
+    import subprocess
+
+    def git(*a):
+        try:
+            r = subprocess.run(["git", "-C", str(root), "-c", "core.quotepath=off", *a], capture_output=True, text=True,
+                               encoding="utf-8", errors="replace", timeout=15)
+        except (OSError, subprocess.SubprocessError):
+            return None
+        return r.stdout if r.returncode == 0 else None
+    out: dict = {}
+    uniq = list(dict.fromkeys(trees))
+    hexes = [t for t in uniq if _HEX_RX.fullmatch(t)]
+    safe = all(n and not n.startswith("/") and "\\" not in n and "" not in n.split("/") and "." not in n.split("/")
+               and ".." not in n.split("/") for n in names)
+    if len(hexes) >= 2 and safe:
+        got, why = _tree_blobs_batch(root, hexes, names)
+        if got is not None:
+            out.update(got)
+        else:
+            _batch_fallback_log(root, where, why)
+    # 12-17 실측: 게이트마다 저장소 전체 목록(약 0.85MB)을 받아 Stop 검사가 제한 10초를 넘겼다 → 대조할 경로만 묻는다 (명령 길이 한계면 전체)
+    only = ["--", *names] if sum(len(n) + 3 for n in names) < 20000 else []
+    for tr in uniq:
+        if tr in out:
+            continue
+        listing = git("ls-tree", "-r", tr, *only) or ""
+        out[tr] = {ln.split("\t", 1)[1]: ln.split()[2] for ln in listing.splitlines() if "\t" in ln}
+    return out
+
+
 def _gate_verified(root: Path, want: dict) -> dict:
     """{수정 파일: {통과한 계약 시험}} — 통과(pass)한 회귀 게이트가 «지금과 같은 내용» 의 수정 파일·시험 파일을 돌린 경우만.
     게이트와 이 검사가 같은 실행 증거(node_sets 의 nodeid 결과)를 보게 한다 (12-16: 게이트 3057건 통과 뒤에도 같은 경고 반복).
@@ -328,8 +482,8 @@ def _gate_verified(root: Path, want: dict) -> dict:
     if len(hashed) != len(names):
         return out
     now, used = dict(zip(names, hashed)), 0
-    # 12-17 실측: 게이트마다 저장소 전체 목록(약 0.85MB)을 받아 Stop 검사가 제한 10초를 넘겼다 → 대조할 경로만 묻는다 (명령 길이 한계면 전체)
-    only = ["--", *names] if sum(len(n) + 3 for n in names) < 20000 else []
+    # 8c1425cd: 대조할 게이트를 먼저 고르고(종전과 같은 조건·순서·개수) 트리 목록은 git 1회로 (_tree_blobs · 실패 = 종전 트리별 ls-tree)
+    cand = []
     for f in files:
         if used >= GATE_LOOKBACK:
             break
@@ -339,8 +493,13 @@ def _gate_verified(root: Path, want: dict) -> dict:
             if g.get("status") != "pass" or not ns.get("complete") or ns.get("missing") or not g.get("tree"):
                 continue
             used += 1
-            listing = git("ls-tree", "-r", str(g["tree"]), *only) or ""
-            blobs = {ln.split("\t", 1)[1]: ln.split()[2] for ln in listing.splitlines() if "\t" in ln}
+            cand.append((str(g["tree"]), ns))
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            continue
+    listings = _tree_blobs(root, [t for t, _ in cand], names, "gate_verified") if cand else {}
+    for tree, ns in cand:
+        try:
+            blobs = listings.get(tree) or {}
             if not any(now.get(rel) and blobs.get(rel) == now[rel] for rel in want):
                 continue                      # 이 게이트는 지금 내용의 수정 파일을 돌리지 않았다 — 결과를 풀 필요 없음
             rows = zlib.decompress(base64.b64decode(ns["executed_z"])).decode("utf-8").split("\n")
@@ -492,8 +651,9 @@ def pending(root: Path, sid: str) -> dict:
 _RUNNING_MAX_S = 3 * 3600     # 이보다 오래 결과가 없는 백그라운드 출력 = 끊긴 것으로 봄 (진행 중 인정 X)
 
 
-def _in_flight(run: dict, now: float) -> bool:
-    """백그라운드로 시작한 시험이 아직 결과를 내지 않고 도는 중인지 (출력 파일 존재 · 요약 줄·종료 표시 없음 · 3시간 이내)."""
+def _in_flight(run: dict, now: float, _memo: dict = None) -> bool:
+    """백그라운드로 시작한 시험이 아직 결과를 내지 않고 도는 중인지 (출력 파일 존재 · 요약 줄·종료 표시 없음 · 3시간 이내).
+    _memo: 한 번의 검사(running) 안에서 프로세스 목록을 1회만 얻어 재사용 (결함 찾기 #1 · 판정 동일)."""
     p = run.get("bg_out")
     if not p or _run_ok(run) is not None:
         return False
@@ -515,7 +675,7 @@ def _in_flight(run: dict, now: float) -> bool:
         return False
     if idle < _BG_IDLE_S:
         return True
-    alive = _target_proc_alive(run.get("targets") or [])
+    alive = _target_proc_alive(run.get("targets") or [], _memo)
     return True if alive is None else alive
 
 
@@ -539,11 +699,16 @@ def _proc_cmdlines():
     return out
 
 
-def _target_proc_alive(targets: list):
+def _target_proc_alive(targets: list, _memo: dict = None):
     names = {Path(str(t)).name for t in targets if str(t).strip()}
     if not names:
         return None
-    cls = _proc_cmdlines()
+    if _memo is None:
+        cls = _proc_cmdlines()
+    else:
+        if "cls" not in _memo:
+            _memo["cls"] = _proc_cmdlines()       # 판정 불가(None)도 그대로 기억 — 다시 열거하지 않음
+        cls = _memo["cls"]
     if cls is None:
         return None
     return any(n in cl for cl in cls for n in names)
@@ -589,13 +754,11 @@ def _gate_in_flight(root: Path, names: list, now: float) -> set:
     if len(hashed) != len(names):
         return set()
     now_b, out = dict(zip(names, hashed)), set()
+    listings = _tree_blobs(root, live, names, "gate_in_flight")     # 8c1425cd: 도는 게이트 여러 개 = git 1회
     for tree in live:
-        listing = git("ls-tree", "-r", tree, "--", *names) or ""
-        for ln in listing.splitlines():
-            if "\t" in ln:
-                path, blob = ln.split("\t", 1)[1], ln.split()[2]
-                if now_b.get(path) == blob:
-                    out.add(path)
+        for path, blob in (listings.get(tree) or {}).items():
+            if now_b.get(path) == blob:
+                out.add(path)
     return out
 
 
@@ -611,11 +774,19 @@ def running(root: Path, sid: str, p: dict) -> dict:
     out = {}
     # 12-21: 도는 중인 격리 회귀 게이트가 지금 내용의 수정 파일·시험을 담았으면 그것도 실행 중 (종전 = 게이트가 끝나야 인정 → 게이트 36분 동안 같은 시험 재실행 요구)
     in_gate = _gate_in_flight(root, sorted({x for rel, ts in p.items() for x in [rel, *ts]}), now)
+    # 결함 찾기 #1 (12-22 stop-gate-slow.log): 종전 = (시험 × 실행 기록)마다 _in_flight → PC 전체 프로세스 열거·출력 파일 읽기 반복
+    #   (재현 72회 8.1초) · _in_flight 는 시험과 무관하므로 실행 기록별 1회 · 프로세스 목록은 이 호출 안에서 1회
+    memo, flight = {}, {}
+
+    def _fl(i: int, r: dict) -> bool:
+        if i not in flight:
+            flight[i] = _in_flight(r, now, memo)
+        return flight[i]
     for rel, tests in p.items():
         at = float((edits.get(rel) or {}).get("at") or 0)
         live = [t for t in tests if (rel in in_gate and t in in_gate)
-                or any(float(r.get("at") or 0) >= at and _in_flight(r, now)
-                       and any(_covers(x, t) for x in r.get("targets") or []) for r in runs)]
+                or any(float(r.get("at") or 0) >= at and _fl(i, r)
+                       and any(_covers(x, t) for x in r.get("targets") or []) for i, r in enumerate(runs))]
         if live:
             out[rel] = live
     return out

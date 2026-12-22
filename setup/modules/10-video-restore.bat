@@ -50,7 +50,7 @@ if not errorlevel 1 (
 
 rem --- pip ---
 !PYTHON_CMD! -m pip --version >nul 2>&1
-if not errorlevel 1 (
+if "!errorlevel!"=="0" (
   echo       [OK] pip available
 ) else (
   echo       [WARN] pip not found - installing...
@@ -120,7 +120,7 @@ rem --- PyTorch 설치 (GPU 있으면 CUDA 버전) ---
 echo       Installing PyTorch...
 if "!HAS_GPU!"=="1" (
   !PYTHON_CMD! -m pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu121 >nul 2>&1
-  if errorlevel 1 (
+  if not "!errorlevel!"=="0" (
     echo       [WARN] CUDA PyTorch failed, trying cu118...
     !PYTHON_CMD! -m pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118 >nul 2>&1
   )
@@ -138,7 +138,7 @@ if exist "%TOOLS_DIR%\CodeFormer" (
 ) else (
   cd /d "%TOOLS_DIR%"
   git clone https://github.com/sczhou/CodeFormer.git >nul 2>&1
-  if errorlevel 1 (
+  if not "!errorlevel!"=="0" (
     echo       [WARN] git clone failed - trying with token...
     set "GH_PAT="
     for /f "tokens=*" %%T in ('powershell -NoProfile -Command "[System.Environment]::GetEnvironmentVariable(\"GITHUB_PERSONAL_ACCESS_TOKEN\",\"User\")" 2^>nul') do set "GH_PAT=%%T"
@@ -169,7 +169,7 @@ if exist "%TOOLS_DIR%\Real-ESRGAN" (
 ) else (
   cd /d "%TOOLS_DIR%"
   git clone https://github.com/xinntao/Real-ESRGAN.git >nul 2>&1
-  if errorlevel 1 (
+  if not "!errorlevel!"=="0" (
     echo       [WARN] git clone failed - trying with token...
     if not "!GH_PAT!"=="" (
       git clone https://!GH_PAT!@github.com/xinntao/Real-ESRGAN.git >nul 2>&1

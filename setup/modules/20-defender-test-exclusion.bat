@@ -49,7 +49,7 @@ if not "%NEED%"=="0" (
 )
 
 powershell -NoProfile -Command "try { $p = Start-Process powershell.exe -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File','\"%PS1%\"','-Action','Add'); exit $p.ExitCode } catch { exit 5 }"
-if errorlevel 1 (
+if not "%errorlevel%"=="0" (
   echo   [20] Defender exclusion not applied ^(UAC declined or failed^) -- tests still run, only slower
   exit /b 0
 )

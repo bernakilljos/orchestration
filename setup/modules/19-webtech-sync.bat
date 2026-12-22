@@ -35,7 +35,7 @@ schtasks /create /tn "Orca_WebTechSync" ^
   /sc weekly /d SUN /st 05:00 ^
   /f /ru SYSTEM 2>nul
 
-if errorlevel 1 (
+if not "!errorlevel!"=="0" (
   REM /create /f already replaces an existing task. Keep the old task on failure.
   echo [19-webtech-sync] schtasks register FAILED - existing task kept
   exit /b 1

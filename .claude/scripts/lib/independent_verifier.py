@@ -870,7 +870,7 @@ def _impact_selection(cwd: Path, changed: List[str], indexed: bool) -> Dict[str,
         if t not in why and names and idx.mentions(t, names):
             why[t] = "변경 파일 또는 그 호출자를 참조"
     # 과거 결함 기록: 같은 파일을 고칠 때 함께 고쳐진 시험 (git 이력)
-    log = _run_git_in(cwd, ["log", "-n", str(_COCHANGE_COMMITS), "--full-diff", "--format=%x01", "--name-only",
+    log = _run_git_in(cwd, ["-c", "core.quotepath=off", "log", "-n", str(_COCHANGE_COMMITS), "--full-diff", "--format=%x01", "--name-only",
                             "--", *code], timeout=30)
     if log is None:
         why_skipped = "git 이력 조회 실패 (동반 수정 근거 미사용)"
@@ -1415,11 +1415,14 @@ _PLAN = os.environ.get("ORCH_BATCH_PLANNED")
 _STATUS = os.environ.get("ORCH_BATCH_STATUS")
 _W = {"worker": False}
 _TIMING = {"started": None, "started_at": None, "collection_finished": None,
-           "collection_finished_at": None, "test_execution_sec": 0.0}
+           "collection_finished_at": None, "test_execution_sec": 0.0,
+           "nodes_down": 0, "max_worker_restart": None, "crashed_ids": []}
 
 
 def pytest_configure(config):
     _W["worker"] = hasattr(config, "workerinput")   # xdist 일꾼은 기록 안 함 (컨트롤러가 같은 보고를 다시 받음 · 중복 방지)
+    m = getattr(config.option, "maxworkerrestart", None)   # 12-22 xdist 감사 3-A: 충돌 상한 (없으면 xdist 기본 n×4 · None 기록)
+    _TIMING["max_worker_restart"] = int(m) if isinstance(m, (int, str)) and str(m).isdigit() else None
 
 
 _ORDER = os.environ.get("ORCH_GATE_FILE_ORDER")
@@ -1517,7 +1520,18 @@ def pytest_collection_finish(session):
 
 @pytest.hookimpl(optionalhook=True)
 def pytest_xdist_node_collection_finished(node, ids):
+    if not _W["worker"]:
+        # 12-22 xdist 감사 3-B: 컨트롤러는 수집하지 않아 pytest_collection_finish 가 안 불림 → collection_sec 늘 null 이던 것.
+        #   일꾼마다 불리므로 마지막 일꾼의 수집 완료 시각이 남는다 (일꾼 기동 + 일꾼별 전체 수집 = xdist 시작 비용)
+        _TIMING["collection_finished"] = time.monotonic()
+        _TIMING["collection_finished_at"] = datetime.now(timezone.utc).isoformat()
     _plan(ids, "xdist_collection(실행 전)")
+
+
+@pytest.hookimpl(optionalhook=True)
+def pytest_testnodedown(node, error):
+    if error and not _W["worker"]:      # 12-22 xdist 감사 3-A: 일꾼 충돌 횟수 (정상 종료는 error 없음)
+        _TIMING["nodes_down"] += 1
 
 
 def pytest_runtest_logreport(report):
@@ -1538,6 +1552,13 @@ def pytest_runtest_logreport(report):
             row["detail"] = str(getattr(report, "longreprtext", "") or "")[-1500:]
         with open(_OUT, "a", encoding="utf-8") as f:
             f.write(json.dumps(row) + "\\n")
+    elif report.when == "???":
+        # 12-22 xdist 감사 3-A: 일꾼 충돌 보고(xdist handle_crashitem · when="???") — 종전엔 기록에서 빠져 «누락» 으로만 보였다
+        _TIMING["crashed_ids"].append(report.nodeid)
+        row = {"id": report.nodeid, "when": "???", "outcome": "crashed", "failed": True, "wasxfail": False, "sec": 0.0,
+               "detail": str(getattr(report, "longreprtext", "") or "")[-1500:]}
+        with open(_OUT, "a", encoding="utf-8") as f:
+            f.write(json.dumps(row) + "\\n")
 
 
 def pytest_sessionfinish(session, exitstatus):
@@ -1545,6 +1566,12 @@ def pytest_sessionfinish(session, exitstatus):
         finished = time.monotonic()
         started = _TIMING.get("started")
         collected = _TIMING.get("collection_finished")
+        down, mwr = int(_TIMING.get("nodes_down") or 0), _TIMING.get("max_worker_restart")
+        # xdist dsession.worker_errordown 과 같은 판정 (실패 일꾼 수 > 상한) · 그 출력 줄은 -q 단독이면 안 찍혀 여기서 직접 남긴다
+        crash_reason = None
+        if down and isinstance(mwr, int) and down > mwr:
+            crash_reason = ("worker crashed and worker restarting disabled" if mwr == 0
+                            else f"maximum crashed workers reached: {mwr}")
         with open(_STATUS, "w", encoding="utf-8") as f:
             json.dump({"exitstatus": int(exitstatus),
                        "started_at": _TIMING.get("started_at"),
@@ -1553,6 +1580,8 @@ def pytest_sessionfinish(session, exitstatus):
                        "collection_sec": round(max(0.0, collected - started), 6)
                        if isinstance(started, (int, float)) and isinstance(collected, (int, float)) else None,
                        "test_execution_sec": round(float(_TIMING.get("test_execution_sec") or 0.0), 6),
+                       "nodes_down": down, "max_worker_restart": mwr,
+                       "crashed_ids": list(_TIMING.get("crashed_ids") or []), "worker_crash_reason": crash_reason,
                        "session_sec": round(max(0.0, finished - started), 6)
                        if isinstance(started, (int, float)) else None}, f)
 '''
@@ -3703,7 +3732,7 @@ def changed_symbols(cwd: Path) -> List[str]:
     짧은 이름(4자 미만)·dunder 제외 · 읽기·해석 실패 파일은 건너뜀 (그 파일은 종전 영향 단계가 그대로 다룬다)."""
     import ast
     names: set = set()
-    staged = [x.strip() for x in (_run_git_in(cwd, ["diff", "--cached", "--name-only", "--diff-filter=AMD"]) or "").splitlines()]
+    staged = [x.strip() for x in (_run_git_in(cwd, ["-c", "core.quotepath=off", "diff", "--cached", "--name-only", "--diff-filter=AMD"]) or "").splitlines()]
     for rel in staged:
         if not rel.endswith(".py") or re.search(r"(^|/)test_[^/]*\.py$", rel):
             continue
@@ -3728,6 +3757,26 @@ def changed_symbols(cwd: Path) -> List[str]:
             if old.get(k) != new.get(k) and len(k) >= 4 and not k.startswith("__"):
                 names.add(k)
     return sorted(names)
+
+
+_INVARIANT_RX = re.compile(r"pytest\.mark\.invariant\b")
+
+
+def invariant_tests(cwd: Path) -> List[str]:
+    """12-22 설계 점검·외부 사례 조사 1순위: 저장소 전체 불변식 시험(@pytest.mark.invariant · pytestmark) — 바뀐 파일과 참조 관계가 없어
+    영향 선택에 안 걸리고 전체 회귀 맨 끝에서야 실패가 드러났다(최근 회귀 6회 중 2회 · 3~4초 시험이 31·47분 뒤 발견) →
+    게이트가 코드 변경마다 항상 넣고(영향만 도는 게이트 포함) 전체 회귀에서는 «먼저» 단계로 돌린다. 공식 시험 범위(testpaths) 안 파일만 ·
+    읽기 실패 파일은 건너뜀(그 파일은 종전대로 전체 회귀에서 돈다)."""
+    out = []
+    for d in _configured_test_dirs(Path(cwd)):
+        base = Path(cwd) / d
+        for q in sorted(base.rglob("test_*.py")) if base.is_dir() else []:
+            try:
+                if _INVARIANT_RX.search(q.read_text(encoding="utf-8", errors="replace")):
+                    out.append(q.relative_to(Path(cwd)).as_posix())
+            except (OSError, ValueError):
+                continue
+    return sorted(set(out))
 
 
 def symbol_first_tests(cwd: Path, names: List[str], narrow: List[str]) -> List[str]:
@@ -3808,6 +3857,11 @@ def _targeted_then_full(cwd: Path, narrow: List[str], tests: List[str], timeout:
             first = symbol_first_tests(cwd, _names, narrow)
         except Exception:  # noqa: BLE001 — 선택 실패 = 이 단계 생략 (종전 순서 그대로)
             _names, first = [], []
+        try:   # 12-22: 불변식 시험도 이 «먼저» 단계에 (싸고 · 실패를 전체 회귀 전에 · 영향 단계·나머지에서 빠져 두 번 안 돎)
+            _inv = set(invariant_tests(cwd))
+            first = list(dict.fromkeys([t for t in narrow if t in _inv] + first))
+        except Exception:  # noqa: BLE001 — 탐지 실패 = 종전 순서
+            pass
         if first:
             tz = _t.monotonic()
             started_at = datetime.now(timezone.utc).isoformat()
@@ -4166,7 +4220,10 @@ def _pytest_run(cwd: Path, tests: List[str], timeout: Optional[int], nopyc: bool
         r = _run_with_peak([sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--tb=no", "-rfEs",
                             "-p", "orca_batch_outcomes",
                         "--color=no", "--durations=15", "--durations-min=1.0",
-                        *(["-n", str(workers), "--dist", "loadfile", *order_args] if workers else []),
+                        *(["-n", str(workers), "--dist", "loadfile",
+                           # 12-22 xdist 감사 3-A: 기본 상한 n×4 → loadfile 이 충돌 파일 묶음을 대체 일꾼에 다시 넣어 같은 충돌 반복 (재현 9회·93.8s → 상한 1: 2회·20.8s)
+                           f"--max-worker-restart={_gate_pol_int(Path(cwd), 'gate_max_worker_restart', 1)}",
+                           *order_args] if workers else []),
                         *(["-m", mark] if mark else []), *tests],
                            cwd=str(cwd), timeout=timeout, env=env)
     finally:
@@ -4187,6 +4244,15 @@ def _pytest_run(cwd: Path, tests: List[str], timeout: Optional[int], nopyc: bool
     _LAST_GATE_WORKERS["last_nodes"] = _read_node_sets(Path(_td))
     run_nodes = _LAST_GATE_WORKERS["last_nodes"]
     run_summary = node_sets_summary([run_nodes])
+    # 12-22 xdist 감사 3-A: 일꾼 충돌을 «누락» 이 아닌 원인 이름으로 남긴다 (출력 줄 우선 · -q 라 안 찍히면 결과 플러그인 판정)
+    crash_hit = re.search(r"maximum crashed workers reached: \d+|worker \S+ crashed and worker restarting disabled", out)
+    worker_crash = {"nodes_down": (run_nodes or {}).get("nodes_down"), "max_worker_restart": (run_nodes or {}).get("max_worker_restart"),
+                    "crashed_ids": list((run_nodes or {}).get("crashed_ids") or []),
+                    "reason": crash_hit.group(0) if crash_hit else (run_nodes or {}).get("worker_crash_reason")}
+    _LAST_GATE_WORKERS["worker_crash"] = worker_crash
+    if worker_crash["reason"]:
+        print(f"[regression-gate] 일꾼 충돌로 중단 — {worker_crash['reason']} · 충돌 시험 {worker_crash['crashed_ids'][:5]}",
+              file=sys.stderr)
     _GATE_RUN_EVENTS.append({"run_id": run_id, "attempt_role": _GATE_RUN_ROLE,
                              "started_at": run_started_at,
                              "finished_at": datetime.now(timezone.utc).isoformat(),
@@ -4211,10 +4277,14 @@ def _pytest_run(cwd: Path, tests: List[str], timeout: Optional[int], nopyc: bool
                              "collection_sec": (run_nodes or {}).get("collection_sec"),
                              "test_execution_sec": (run_nodes or {}).get("test_execution_sec"),
                              "session_sec": (run_nodes or {}).get("session_sec"),
+                             "worker_crash": worker_crash,
                              "state": "failed" if int(r.returncode) == 1 or run_summary.get("failed_ids") else
                                       "completed" if int(r.returncode) == 0 and run_summary.get("complete") else "blocked",
                              "coverage_complete": bool(run_summary.get("coverage_complete"))})
-    return fails, pytest_summary_line(out), r.returncode
+    summary = pytest_summary_line(out)
+    if worker_crash["reason"]:
+        summary = f"{summary} · 일꾼 충돌: {worker_crash['reason']}"
+    return fails, summary, r.returncode
 
 
 FAIL_DETAIL_MAX = 20      # 실행 1회에 남기는 실패 상세 수 (각 1,500자 상한 · 대량 실패 때 결과 파일이 커지지 않게)
@@ -4258,6 +4328,7 @@ def _read_node_sets(td: Path) -> Optional[Dict[str, Any]]:
         ex: Dict[str, str] = {}
         failed_ids: set = set()
         duplicate_ids: set = set()
+        crashed_ids: set = set()
         record_errors = 0
         file_sec: Dict[str, float] = {}
         details: Dict[str, str] = {}
@@ -4267,8 +4338,10 @@ def _read_node_sets(td: Path) -> Optional[Dict[str, Any]]:
                 if not isinstance(d, dict):
                     raise ValueError("결과 행이 JSON object가 아님")
                 nid, when, oc = d.get("id"), d.get("when"), d.get("outcome")
-                if (not isinstance(nid, str) or not nid or when not in ("setup", "call", "teardown")
-                        or oc not in ("passed", "failed", "error", "skipped", "xfailed", "xpassed")):
+                crash_row = when == "???" and oc == "crashed"     # 12-22 xdist 감사 3-A: 일꾼 충돌 보고
+                if (not isinstance(nid, str) or not nid
+                        or (not crash_row and (when not in ("setup", "call", "teardown")
+                                               or oc not in ("passed", "failed", "error", "skipped", "xfailed", "xpassed")))):
                     raise ValueError("결과 행 필드가 올바르지 않음")
             except (ValueError, TypeError):
                 record_errors += 1
@@ -4281,7 +4354,9 @@ def _read_node_sets(td: Path) -> Optional[Dict[str, Any]]:
                 details[f"{nid} [{when}]"] = _mask_detail(str(d["detail"]))
             if when == "call" and nid in ex:
                 duplicate_ids.add(nid)
-            ex[nid] = "error" if (when != "call" and oc == "failed") else oc
+            if crash_row:
+                crashed_ids.add(nid)
+            ex[nid] = "error" if crash_row or (when != "call" and oc == "failed") else oc
             if d.get("failed") or oc in ("failed", "error"):
                 failed_ids.add(nid)
         ids = pl.get("ids") if isinstance(pl, dict) else None
@@ -4298,6 +4373,9 @@ def _read_node_sets(td: Path) -> Optional[Dict[str, Any]]:
                 "collection_sec": session.get("collection_sec"),
                 "test_execution_sec": session.get("test_execution_sec"),
                 "session_sec": session.get("session_sec"),
+                "crashed_ids": sorted(crashed_ids), "nodes_down": session.get("nodes_down"),
+                "max_worker_restart": session.get("max_worker_restart"),
+                "worker_crash_reason": session.get("worker_crash_reason"),
                 "record_errors": record_errors,
                 "outcomes_file_present": outcomes_file_present,
                 "collection_mismatch": (bool(pl.get("collection_mismatch")) or bool(planned_duplicates)) if isinstance(pl, dict) else False,
@@ -4637,6 +4715,12 @@ def perf_gate(cwd: Path, staged: List[str], deadline: Optional[float] = None) ->
     else:
         import time as _t
         for r in out["items"]:
+            # 12-22 결함 찾기 #2: 상한 초과인데 같은 시점 HEAD 대비로 통과한 값(부하 중 측정)은 판정만 통과 · 기준선 표본에 넣지 않음
+            #   (gate111: 2413.8ms 가 표본에 들어가 부하 통과가 쌓이면 중앙값 기준선이 부하 값이 됨)
+            bud = r.get("budget_ms")
+            if bud and float(r["ms"]) > float(bud):
+                r["baseline_skipped"] = "상한 %sms 초과 측정 — 기준선 표본에 넣지 않음" % bud
+                continue
             prev = base.get(r["name"]) or {}
             samples = (list(prev.get("samples") or ([prev["ms"]] if prev.get("ms") else [])) + [r["ms"]])[-PERF_SAMPLES:]
             base[r["name"]] = {"ms": _perf_baseline_ms({"samples": samples}), "samples": samples, "at": int(_t.time())}
@@ -5081,6 +5165,17 @@ def _staging_preflight_timed(cwd: Path, res: Dict[str, Any]) -> Optional[List[st
     return missing
 
 
+# 12-22 결함 찾기 #15: 게이트 상태 → 추적(trace) 상태 · perf_*·inputs_changed·incomplete_staging 이 빠져 unknown 으로 기록되던 것
+_GATE_TRACE_STATUS = {"pass": "success", "fail": "fail", "blocked": "blocked", "syntax_error": "fail", "regression": "fail",
+                      "unverified": "blocked", "preexisting": "success", "skip": "success",
+                      "perf_regression": "fail", "perf_unmeasured": "blocked", "inputs_changed": "blocked",
+                      "incomplete_staging": "blocked"}
+
+
+def _gate_trace_status(status: Any) -> str:
+    return _GATE_TRACE_STATUS.get(str(status), "unknown")
+
+
 def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool = False) -> Dict[str, Any]:
     """회귀 방지 게이트 (2026-11-09 · 사용자 지시: A 를 고쳐 B·C 가 깨지는 것을 커밋 전에 막는다).
 
@@ -5099,12 +5194,14 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
         timeout = _gate_timeout()
     gate_deadline = gate_started + max(0.0, float(timeout))
     tree = (_run_git_in(cwd, ["write-tree"]) or "").strip()
-    _staged_out = _run_git_in(cwd, ["diff", "--cached", "--name-only"])
+    # 12-22 결함 찾기 #1: -z 없이 읽으면 한글 등 비ASCII 이름이 "\355\225…py" (따옴표·8진수) 로 나와 확장자 판정이 실패 → skip
+    #   (-z = NUL 구분 · 따옴표 처리 없음 · 인자 앞부분은 종전 그대로라 조회 실패 주입 시험과 호환)
+    _staged_out = _run_git_in(cwd, ["diff", "--cached", "--name-only", "-z"])
     # 12-21 바로잡기: 목록 조회 실패(부하 중 10초 시간 초과 등)를 '변경 없음' 으로 읽어 skip(시험 없이 커밋 허용)하던 것 →
     #   못 읽었으면 blocked (아래 not tree 분기와 같이) · 재현 .claude/tmp/fx · 전체 회귀에서만 risk_tier KeyError 로 보이던 흔들림
     if _staged_out is None:
         tree = ""
-    staged = [p.strip() for p in (_staged_out or "").splitlines() if p.strip()]
+    staged = [p for p in (_staged_out or "").split("\0") if p.strip()]
     code = [p for p in staged if p.lower().endswith(_CODE_EXT)]
     # R375 e84cb641 잔여 (12-20): 지문(code_fingerprint)은 12-19 에 시험 정책·의존성 파일을 넣었지만 «건너뛰기» 판정은
     #   여전히 확장자 목록만 봐서 pytest.ini·requirements.txt 만 stage 하면 시험 0개 status=skip → 커밋 훅이 skip 을 통과시켰다.
@@ -5168,8 +5265,13 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
         res["missing"] = missing
         res["reason"] = "커밋 동반 파일 누락 — 모두 stage 한 뒤 게이트를 한 번만 실행: " + " · ".join(missing)
     else:
-        unstaged = set((_run_git_in(cwd, ["diff", "--name-only"]) or "").split())
+        # 12-22 결함 찾기 #4: 조회 실패(None)를 «수정 없음» 으로 읽어 시험 대상 ≠ 커밋 내용인 채 진행 · .split() 은 공백 이름을 쪼갬
+        #   → -z(NUL 구분) · 조회 실패면 코드 변경이 있을 때 차단 (확인 불가 = 통과 아님)
+        _uns_out = _run_git_in(cwd, ["diff", "--name-only", "-z"])
+        unstaged = {p for p in (_uns_out or "").split("\0") if p.strip()}
         dirty = sorted(set(code) & unstaged)
+        if _uns_out is None and code:
+            dirty = ["(미스테이징 목록 조회 실패 — 확인 불가)"]
         tests, runners = [], []
         sel = impact_selection(cwd, staged)
         if force_full and not sel["full"]:   # R336: 사용자 명시 '전체 테스트' (--full · REGRESSION_GATE_FULL=1) 는 예외 없이 전체
@@ -5190,6 +5292,11 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
             except OSError:
                 ignored = False
             (runners if ignored else tests).append(t)
+        if code:   # 12-22: 코드 변경 게이트는 불변식 시험을 항상 포함 (영향 선택과 무관 · 몇 초)
+            try:
+                tests += [t for t in invariant_tests(cwd) if t not in tests]
+            except Exception:  # noqa: BLE001 — 탐지 실패 = 종전 선택
+                pass
         narrow = list(tests)               # 12-15 b075cb07-5: 영향 시험(변경 시험·호출 추적) — 전체 회귀 전에 같은 격리 환경에서 먼저
         if sel["full"]:
             # 전체 회귀 = 공식 시험 범위 (pytest.ini testpaths) · 없으면 시험 파일 폴더 단위
@@ -5433,8 +5540,7 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
         spec = ilu.spec_from_file_location("_gate_trace", str(Path(__file__).resolve().with_name("trace.py")))
         tm = ilu.module_from_spec(spec)
         spec.loader.exec_module(tm)
-        st = {"pass": "success", "fail": "fail", "blocked": "blocked", "syntax_error": "fail", "regression": "fail",
-              "unverified": "blocked", "preexisting": "success", "skip": "success"}.get(str(res.get("status")), "unknown")
+        st = _gate_trace_status(res.get("status"))
         # R341: 시험이 임시 저장소에서 부른 게이트도 운영 추적(kit logs/trace-events.jsonl)에 쌓여 상태줄 «검증skip» 이 부풀었다
         #   (24시간 blocked·unknown 609건 중 거의 전부가 src/mod.py·deploy.bat·메모리 95% 1초 같은 시험 기록) →
         #   게이트를 돌린 저장소가 추적 대상 프로젝트일 때만 기록한다.

@@ -4,10 +4,13 @@ next-actions · watchdog 대체 경로). 정책(sandbox-policy.json regression_s
 새 시험이 다시 미분류로 남지 않게 감시한다. 규칙 추가가 다른 파일의 계층을 바꾸지 않았는지도 고정한다."""
 import sys
 from pathlib import Path
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "lib"))
 import independent_verifier as iv  # noqa: E402
+
+pytestmark = pytest.mark.invariant   # 12-22: 저장소 전체 불변식 — 게이트가 항상 먼저 돌림 (independent_verifier.invariant_tests)
 
 TESTS = ROOT / "tests"
 FIXED = {

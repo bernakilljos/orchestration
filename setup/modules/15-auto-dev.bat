@@ -47,7 +47,7 @@ set "TASK_NAME=OrchestrationAutoDev"
 
 rem /create /f replaces an existing task. Do not delete first: a failed create would lose the old task.
 schtasks /create /tn "%TASK_NAME%" /tr "\"%WRAPPER_DST%\"" /sc HOURLY /mo 4 /st 00:07 /f >nul 2>&1
-if errorlevel 1 (
+if not "!errorlevel!"=="0" (
   echo       [WARN] Task Scheduler registration failed
   echo       Manual: schtasks /create /tn "%TASK_NAME%" /tr "%WRAPPER_DST%" /sc HOURLY /mo 4 /f
   set "FAIL=1"

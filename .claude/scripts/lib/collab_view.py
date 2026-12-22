@@ -203,8 +203,15 @@ def build(text: str, st: dict, mod, rid: str, blob: str, base_text, review_rids,
                 "종결 key 만" if s["keys"] else "key 없음 — UNKNOWN"))))
         (hot if new or always else idx).append(s)
     crit_all = st.get("review_items_criteria") or {}
+    # 12-22 (사용자 «종결 128 맞추자 · 불일치 의심»): ChatGPT 는 모든 요청 seen∩done(128), 이 보기는 이 요청 종결(116 = 항목 종결 112 +
+    #   항목 없이 done 에만 있는 옛 key 4) 을 말해 숫자가 어긋나 보였다 (원장 데이터는 원격·로컬 동일) → 범위별 숫자를 함께 밝힌다
+    _seen, _done = st.get("review_items_seen") or {}, st.get("review_items_done") or {}
+    _closed = [k for k, v in states.items() if v["state"] == "closed"]
+    _item_closed = sum(1 for k in _closed if k in _seen)
+    _all_closed = sum(1 for k in _seen if k in _done)
     L = [f"[유효 지시 보기 · {rid} · 원문 blob {blob} · 보기 전용(판정·승인 근거 아님) · 본문 조회: lookup {rid} <key|--lines a-b>]",
-         f"열린 key {len(opened)} · 종결 key {len(states) - len(opened)} · 전문 절 {len(hot)} · 색인만 절 {len(idx)} "
+         f"열린 key {len(opened)} · 종결 key {len(states) - len(opened)} (이 요청 항목 종결 {_item_closed} + 항목 없이 종결 기록만 "
+         f"{len(_closed) - _item_closed} · 전체 요청 seen∩done {_all_closed}) · 전문 절 {len(hot)} · 색인만 절 {len(idx)} "
          f"(그중 미등록 지시 줄 {sum(s['unreg'] for s in idx)}개 = UNKNOWN · 종결로 보지 않음)", "", "## 열린 key (원장 기록 전문)"]
     for k, v in sorted(opened.items(), key=lambda kv: (kv[1]["prio"] or "P9", kv[0])):
         cs = ", ".join(f"{n}={(c or {}).get('state')}" for n, c in (crit_all.get(k) or {}).items())
