@@ -20,7 +20,8 @@
 
 훅이 Agent 를 직접 띄울 수 없으므로 «자동화» = ① 계획을 결정론적으로 만들고 ② 메인에게 그대로 실행할 호출을 주입하고 ③ 배정 안 된 단위가 남으면 Stop 에서 1회 막는 것.
 
-### 2-1 계획 생산 `collab-dispatch-plan` (새 CLI 1개 · 기존 함수 재사용)
+### 2-1 계획 생산 `ai-collab-report.py plan <ID>` (기존 CLI 의 하위 명령 · 새 파일 없음)
+- 12-23 30분 설계 검증 보완: 초안은 새 CLI 를 만들었으나 기존 `auto-dispatch.py`(분류 → 지시서 → 큐)·`classify-task.py`(규칙 분류) 재사용 검토가 빠졌다(F6) → 분류 = `classify-task.classify` 그대로 호출 · 계획 생산은 협업 지시를 이미 읽는 `ai-collab-report.py` 의 하위 명령 · `auto-dispatch.py` 는 워커 큐 전용이라 그대로 둔다(워커 기본 꺼짐).
 - 입력: 협업 지시(.ai-collab/requests/<ID>.md)·리뷰 잔여(dev_residual)·원장 items(request-ledger items · 번호 줄 = 단위)·로드맵 Q 행.
 - 단위마다: `unit_id` · 원문 줄 · 종류(설계/구현/측정/문서/확인) · 쓰기 파일 후보(원문의 경로·함수 + 같은 key 이전 커밋 git log --grep 파일) · 의존(원문 «선행/의존» · 같은 파일) · 중복(같은 key·파일의 기존 커밋/증거 = 생략 후보).
 - 등급(기존 규칙 그대로 · 하드코딩 아닌 설정 `.claude/config/model-tier-policy.json`): Fable = 사용자 지정 6건(04046372·b0361511·0f9c207f·ff5e4d78·b3429394·deddbd9c)·사용자 명시 · Opus = 설계·복잡 · Sonnet = 구현 · Haiku = 단순 확인 (사용자 12-22·12-23 지시).
