@@ -49,3 +49,12 @@ C 의 «기한 단축·바로 진행» 은 STD-MEMORY-001(사용자 확정 «80%
 - 역검증 (시험 도우미 `_cm` · 경계 80.0 · gap 5.0 · 물리 77.5): HEAD 판 prior=blocked → normal · 수정 판 prior=blocked → blocked · 수정 판 prior 없음 → normal (종전 그대로) · 수정 판 74.5 prior=blocked → normal (영구 차단 아님).
 - 새 시험 기대값 1건 조정: `test_stop_memory_state_releases_after_hold` 의 해제 값 79.9 → «경계 − gap − 0.5» (A 가 79.9 를 차단 유지하는 것이 의도 · 79.9 는 유지 시간 지나도 blocked 인지 추가 확인) — 새 시험끼리의 기대값 정렬이며 기존 계약 시험 기대값은 바꾸지 않음.
 - 회귀: 두 파일을 쓰는 기존 시험 124파일 병렬(-n 3) 실행 중 — 결과는 다음 갱신에 기입.
+
+## 5. 보완 A 되돌림 (12-24 08:20 · 회귀 결과)
+
+- 121파일 회귀(스크립트형 3개 제외): 3 failed · 2638 passed — 실패 3 = `test_eef8804a_mem_713_80_replay_20261219.py::test_recovery_from_physical_block_follows_ram_table_not_commit_hysteresis` · `test_eef8804a_memory_boundary_20261220.py` 2건 [확인].
+- 원인 증명: 같은 두 파일을 보완 A 판 = 3 failed 15 passed · HEAD 판 = 18 passed [확인]. 기존 계약 :47-48 이 «물리 표로 막힌 뒤 79.9% → blocked 아님(회복 경로가 두 축을 섞지 않음)» 을 명시 → 보완 A(경계 − gap 까지 유지)는 같은 경우를 정반대로 판정 = 추가 분기로 공존 불가.
+- 처리: 기존 계약 우선(execution-contract «기존 계약 덮어쓰기 금지») → `ram_zero_edge`·RAM 0 구간 prior 유지 분기 제거 · 새 시험의 A 기대(79.9 → blocked) 를 기존 계약대로(유지 시간 지나면 79.9 → normal) 되돌리고 A 전용 시험 1개 삭제.
+- 남은 보완 = B(Stop 판정 `admission_now` 경유 · 최소 유지 시간 60초) — 기존 계약 + Q05 시험 62 passed [확인] · 역검증(HEAD request-ledger = 80.1→79.9 바로 normal) 유지.
+- 3절 «A·B 로 깜빡임 해소» 중 A 몫은 철회. 깜빡임은 B 의 최소 유지 시간으로만 줄어든다 [추정 · 실기록 재측정 전].
+
