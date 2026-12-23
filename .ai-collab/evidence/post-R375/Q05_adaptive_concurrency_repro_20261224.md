@@ -33,6 +33,8 @@ prior= blocked 80.1%→blocked | 79.9%→normal | 80.2%→blocked | 79.8%→norm
 | B | Stop 판정이 prior 를 쓰게: `_memory_state` → admission_now(상태 파일 · TTL) 경유 | request-ledger.py `_memory_state` | 기존 계약 시험(test_r375_stop_reentry_20261215 등) 전후 · 같은 Stop 두 호출이 같은 판정 |
 | C | 게이트 메모리 대기: 대기해도 안 내려가는 기록이 있으면 기한을 다 쓰지 않고 «대기 무효» 로 기록 (진행 여부 정책 STD-MEMORY-001 은 그대로 · 바꾸는 판정은 사용자 결정) | `_wait_memory_for_heavy` | 기록만 추가 · 판정 변경 없음 |
 
+B 부작용 (설계 검증 12-24 07:2x 보완): ① Stop 판정이 기존 admission_now 호출부 5곳(코드 grep 6 − 정의 1)과 같은 상태 파일 memory-admission.json 을 읽고 씀 = 설계상 «프로세스 간 히스테리시스» 공유 그대로(Stop 의 blocked 가 다른 호출부의 완화도 최소 유지 시간만큼 늦춤) ② 판정마다 OS 잠금 최대 0.5초 대기(못 잡으면 기록 없이 판정) · ③ pytest 중엔 상태 파일 없음 → 기존 시험 판정 불변 (기준선 603 · 수정 후 묶음2 661 passed).
+
 C 의 «기한 단축·바로 진행» 은 STD-MEMORY-001(사용자 확정 «80%부터 무거운 작업 대기») 을 바꾸므로 제안만. A·B 는 코드 → 역검증·기존 계약 시험 뒤 게이트 대기(미커밋).
 
 ## 4. 미확인
