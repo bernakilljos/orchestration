@@ -58,5 +58,5 @@
 - S7 구현: A 가 state 교체 직전에 멈춘 동안 B 는 잠금 대기 → A rc0 · B rc2 · seen 1건. 역검증 = B 잠금 해제(`cmd_ack.__wrapped__`) → B 먼저 확정 rc0 · A 는 같은 고정 임시 파일 `state.tmp` 경합으로 `ai-collab-report.py:362` FileNotFoundError.
 - S3 역검증: 원장 경로를 없는 곳으로 바꾼 판 → PARTIAL 인데 작업 커밋만 보고 확정 rc0.
 - S6 역검증: state.json 직접 덮어쓰다 절반에서 죽는 판 → 반쪽 JSON(손상).
-- S4 역검증 없음: 현재 동작(pending + 커밋 = 확정)을 고정만 하는 시험이라 «망가진 판» 이 정의되지 않음 · 결함 후보 판정 뒤 결정.
-- 합계: 새 시험 파일 12 passed · 기존 r325·collab_state 포함 회귀 115 passed (S7 추가 전) · 시험 파일 미커밋(게이트 대기).
+- S4 역검증: 2절 25행이 정한 «PARTIAL 거부 검사 제거 사본» 은 S4 판(원장 pending · PARTIAL 없음)에서는 결과가 달라지지 않아 S3 판에서 구현함 (위 «원장 안 보는 판» = PARTIAL 거부 우회). 2절 24행 S3 역검증 «_request_done 상수 반환» 도 따로 추가. S4 자체는 현재 동작 고정 시험이라 결함 후보 판정 뒤 역검증 결정. [정정: 처음 판은 «S4 역검증 정의 안 됨» 이라 적어 2절 25행과 어긋났음 — 설계 검증에서 발견]
+- 합계: 새 시험 파일 13 passed · 기존 r325·collab_state 포함 회귀 115 passed (S7 추가 전) · 시험 파일 미커밋(게이트 대기).
