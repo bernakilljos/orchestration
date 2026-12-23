@@ -125,8 +125,9 @@ settings.json 을 통째로 덮으므로(2026-09-02 sync 는 179줄 교체) 고�
 `.claude/scripts/context-usage-pct.py` (상한은 `.claude/state/context-limit.json`), 기본 임계 85%.
 턴 수·guard 라인은 보조 신호일 뿐 단독 발동 금지. 카운터는 반드시 **세션별**
 (`.claude/state/session-turns.d/<sid>.*`) — 전역 파일은 세션이 바뀌어도 누적된다.
-마커 `auto-compact-recommended` 는 컨텍스트가 임계 미만이면 `user-prompt-auto-planner.sh` 가
-자동 무효화한다 (지우는 주체가 Claude 뿐이라 사흘간 살아남아 매 프롬프트에 주입됐다).
+마커 `auto-compact-recommended` 는 `auto-compact-check.sh` 가 기록만 하고 **읽는 곳이 없다** (dc6b46cc 이후
+`user-prompt-auto-planner.sh` 가 주입을 멈춤 · 예전엔 지우는 주체가 Claude 뿐이라 사흘간 매 프롬프트에 주입됐다) —
+남아 있어도 동작 영향 없음 (12-23 확인 · 쓰는 곳 2·읽는 곳 0).
 
 **이 교정은 2026-08-28 에 lottoclaude 에서 한 번 했다가 2026-09-02 kit sync 로 통째 revert 됐다.**
 kit 이 SoT 이므로 세션 가드 교정은 반드시 kit 에도 반영할 것.
