@@ -864,7 +864,7 @@
       "reported_at": "2026-12-20T16:32:56+00:00",
       "reviewed": false,
       "items_sig": "665f66b0cf05",
-      "report_blob": "dd94745661c4cb83c97fee7d8c601887e68d0d9a",
+      "report_blob": "4dc4c788ad1bbfe424bbbf7007b5e45d10058632",
       "report_eps": [
         {
           "path": ".ai-collab/requests/R803.md",
@@ -876,8 +876,7 @@
       "answered": {
         ".ai-collab/requests/R803.md": "4ad9c52e5e873e53dc9abd8cffa297d0157c9996"
       },
-      "report_body_updated_at": "2026-12-20T16:33:31+00:00",
-      "report_pushed_at": "2026-12-20T22:12:44+00:00"
+      "report_body_updated_at": "2026-12-23T05:30:28+00:00"
     }
   },
   "last_head": "2606c9a1a93211e22ff4f68ec2156dcb9abf82e0",
