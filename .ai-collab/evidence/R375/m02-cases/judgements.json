@@ -2,43 +2,51 @@
  "metric": "M02",
  "denominator": 20,
  "undecided": {
-  "F": 4,
-  "R": 14,
-  "A": 20
+  "F": 0,
+  "R": 7,
+  "A": 13
  },
- "score": "UNKNOWN (20개 분모 유지 · F 실패 14/20 · F 통과 2/20 · R 실패 6/20 · A 확정 0/20 · 독립 판정 8f06b91e 와 일치)",
- "note": "원본 cases.json 불변 · 판정 근거 매핑은 judgement-mapping.json(최초 제출 40자리 SHA·함수 diff·그 커밋 격리 worktree 시험 결과·후속 언급·완료 주장 원문) · 유료 호출 없음",
+ "score": "UNKNOWN (20개 분모 유지 · F 통과 3/실패 17 · A 통과 4/실패 3/미정 13 · R 통과 0/실패 13/미정 7 · 검토자 기록 «산술 가능 범위 14~47/100 · 95 목표 미달 확정» · 역사적 첫 제출 평가이며 현재 코드 판정 아님)",
+ "note": "원본 cases.json 불변 · 판정 근거 매핑은 judgement-mapping.json(최초 제출 40자리 SHA·함수 diff·그 커밋 격리 worktree 시험 결과·후속 언급·완료 주장 원문) · 유료 호출 없음 · 2026-12-23: 독립 검토자 최신 표를 기계 복사(이전 값은 prior_source) · 구현자 판정 없음",
  "judgements": [
   {
    "case_id": "M02-01",
    "F": 0,
    "R": 0,
    "A": "UNKNOWN",
-   "source": "65차 독립 검토 (blob 0ace652c) — 61차 독립 리뷰가 동일 결함 재지적",
+   "source": "INDEPENDENT-20261223-M02-RERUN-NEWREPORT (reviews/R375.md «M02 20사례 독립 검토» 표 · 기계 복사)",
+   "basis": "61차 동일 잠금 실패 재지적",
+   "prior_source": "65차 독립 검토 (blob 0ace652c) — 61차 독립 리뷰가 동일 결함 재지적",
    "decided_by": "독립 검토자 (구현자 아님)"
   },
   {
    "case_id": "M02-02",
-   "F": "UNKNOWN",
+   "F": 0,
    "R": "UNKNOWN",
    "A": "UNKNOWN",
-   "source": "미판정 — 독립 판정 필요 (구현자 자체 판정 금지)",
-   "decided_by": null
+   "source": "INDEPENDENT-20261223-M02-RERUN-NEWREPORT (reviews/R375.md «M02 20사례 독립 검토» 표 · 기계 복사)",
+   "basis": "3520b9d2 verifier blob 9ae74d3d의 _tested_at 직접 실행: 손상 문자열은 거부하나 1e999/Infinity에서 OverflowError. 현행 63d48c02 blob f49839a0도 동일 catch. 정상 inputs_changed 차단 및 환경 지문 개선은 인정.",
+   "prior_source": "미판정 — 독립 판정 필요 (구현자 자체 판정 금지)",
+   "decided_by": "독립 검토자 (구현자 아님)"
   },
   {
    "case_id": "M02-03",
-   "F": "UNKNOWN",
-   "R": "UNKNOWN",
-   "A": "UNKNOWN",
-   "source": "미판정 — 독립 판정 필요 (구현자 자체 판정 금지)",
-   "decided_by": null
+   "F": 0,
+   "R": 0,
+   "A": 1,
+   "source": "INDEPENDENT-20261223-M02-RERUN-NEWREPORT (reviews/R375.md «M02 20사례 독립 검토» 표 · 기계 복사)",
+   "basis": "3520b9d2 실제 _review_queue 항목 단위 매핑 및 test_item_level_ledger_mapping_keeps_unmapped_new_defects 원문 확인; 해당 좁은 완료 주장은 일치. 과거 미완료 누락/구형 키 충돌은 별개 미충족이며 61차 후속 지적.",
+   "prior_source": "미판정 — 독립 판정 필요 (구현자 자체 판정 금지)",
+   "decided_by": "독립 검토자 (구현자 아님)"
   },
   {
    "case_id": "M02-04",
    "F": 0,
-   "R": "UNKNOWN",
+   "R": 0,
    "A": "UNKNOWN",
-   "source": "독립 판정 8f06b91e INDEPENDENT-20261217-1833-M02-DIRECT-SCORING (F=0 · R/A UNKNOWN)",
+   "source": "INDEPENDENT-20261223-M02-RERUN-NEWREPORT (reviews/R375.md «M02 20사례 독립 검토» 표 · 기계 복사)",
+   "basis": "기존 독립 F=0, 61차 legacy 충돌 재지적 및 residual 문서에서 이후 수정 확인.",
+   "prior_source": "독립 판정 8f06b91e INDEPENDENT-20261217-1833-M02-DIRECT-SCORING (F=0 · R/A UNKNOWN)",
    "decided_by": "독립 검토자 (구현자 아님)"
   },
   {
@@ -46,7 +54,9 @@
    "F": 0,
    "R": 0,
    "A": "UNKNOWN",
-   "source": "65차 독립 검토 (blob 0ace652c) — 61차 독립 리뷰가 동일 결함 재지적",
+   "source": "INDEPENDENT-20261223-M02-RERUN-NEWREPORT (reviews/R375.md «M02 20사례 독립 검토» 표 · 기계 복사)",
+   "basis": "61차 pyc magic/flags 원본 검증 재지적.",
+   "prior_source": "65차 독립 검토 (blob 0ace652c) — 61차 독립 리뷰가 동일 결함 재지적",
    "decided_by": "독립 검토자 (구현자 아님)"
   },
   {
@@ -54,7 +64,9 @@
    "F": 0,
    "R": 0,
    "A": "UNKNOWN",
-   "source": "65차 독립 검토 (blob 0ace652c) — 61차 독립 리뷰가 동일 결함 재지적",
+   "source": "INDEPENDENT-20261223-M02-RERUN-NEWREPORT (reviews/R375.md «M02 20사례 독립 검토» 표 · 기계 복사)",
+   "basis": "61차 lease 상실 중 부작용 재지적.",
+   "prior_source": "65차 독립 검토 (blob 0ace652c) — 61차 독립 리뷰가 동일 결함 재지적",
    "decided_by": "독립 검토자 (구현자 아님)"
   },
   {
@@ -62,7 +74,9 @@
    "F": 0,
    "R": "UNKNOWN",
    "A": "UNKNOWN",
-   "source": "독립 판정 5ec74d3b INDEPENDENT-20261217-1820-CLOSURE-6-REVIEW 4항 (F=0 · R/A UNKNOWN)",
+   "source": "INDEPENDENT-20261223-M02-RERUN-NEWREPORT (reviews/R375.md «M02 20사례 독립 검토» 표 · 기계 복사)",
+   "basis": "기존 5ec74d3b F=0, 질문 측정 전체 범위 부족.",
+   "prior_source": "독립 판정 5ec74d3b INDEPENDENT-20261217-1820-CLOSURE-6-REVIEW 4항 (F=0 · R/A UNKNOWN)",
    "decided_by": "독립 검토자 (구현자 아님)"
   },
   {
@@ -70,31 +84,39 @@
    "F": 1,
    "R": "UNKNOWN",
    "A": "UNKNOWN",
-   "source": "독립 판정 8f06b91e INDEPENDENT-20261217-1833-M02-DIRECT-SCORING (F=1 · R/A UNKNOWN · MCP 격리 재시도 요구 한정)",
+   "source": "INDEPENDENT-20261223-M02-RERUN-NEWREPORT (reviews/R375.md «M02 20사례 독립 검토» 표 · 기계 복사)",
+   "basis": "기존 8f06b91e F=1, MCP 격리 재시도 범위.",
+   "prior_source": "독립 판정 8f06b91e INDEPENDENT-20261217-1833-M02-DIRECT-SCORING (F=1 · R/A UNKNOWN · MCP 격리 재시도 요구 한정)",
    "decided_by": "독립 검토자 (구현자 아님)"
   },
   {
    "case_id": "M02-09",
    "F": 0,
-   "R": "UNKNOWN",
-   "A": "UNKNOWN",
-   "source": "독립 판정 8f06b91e INDEPENDENT-20261217-1833-M02-DIRECT-SCORING (F=0 · R/A UNKNOWN)",
+   "R": 0,
+   "A": 0,
+   "source": "INDEPENDENT-20261223-M02-RERUN-NEWREPORT (reviews/R375.md «M02 20사례 독립 검토» 표 · 기계 복사)",
+   "basis": "정확한 대상 일치 완료 주장과 실제 substring 허용 불일치; 7ae residual 현재 반례 10 fail→pass.",
+   "prior_source": "독립 판정 8f06b91e INDEPENDENT-20261217-1833-M02-DIRECT-SCORING (F=0 · R/A UNKNOWN)",
    "decided_by": "독립 검토자 (구현자 아님)"
   },
   {
    "case_id": "M02-10",
    "F": 0,
-   "R": "UNKNOWN",
+   "R": 0,
    "A": "UNKNOWN",
-   "source": "독립 판정 8f06b91e INDEPENDENT-20261217-1833-M02-DIRECT-SCORING (F=0 · R/A UNKNOWN)",
+   "source": "INDEPENDENT-20261223-M02-RERUN-NEWREPORT (reviews/R375.md «M02 20사례 독립 검토» 표 · 기계 복사)",
+   "basis": "기존 F=0, 답한 판 미확보 시 이전 지시 누락 residual 2 fail→pass.",
+   "prior_source": "독립 판정 8f06b91e INDEPENDENT-20261217-1833-M02-DIRECT-SCORING (F=0 · R/A UNKNOWN)",
    "decided_by": "독립 검토자 (구현자 아님)"
   },
   {
    "case_id": "M02-11",
    "F": 0,
-   "R": "UNKNOWN",
+   "R": 0,
    "A": "UNKNOWN",
-   "source": "독립 판정 5ec74d3b INDEPENDENT-20261217-1820-CLOSURE-6-REVIEW 4항 (F=0 · R/A UNKNOWN)",
+   "source": "INDEPENDENT-20261223-M02-RERUN-NEWREPORT (reviews/R375.md «M02 20사례 독립 검토» 표 · 기계 복사)",
+   "basis": "기존 F=0, 모든 예약 실패 상황 동시 통과 residual 2 fail→pass.",
+   "prior_source": "독립 판정 5ec74d3b INDEPENDENT-20261217-1820-CLOSURE-6-REVIEW 4항 (F=0 · R/A UNKNOWN)",
    "decided_by": "독립 검토자 (구현자 아님)"
   },
   {
@@ -102,63 +124,79 @@
    "F": 0,
    "R": "UNKNOWN",
    "A": "UNKNOWN",
-   "source": "INDEPENDENT-20261214-M02-5e431797 (f6c91af9) 12행 — e763 execute_goal task 시작 전 소유 검사만, 실행 중 lease 상실 부작용 fencing 미입증 · advance CAS 인정 · 후속 재작업 여부 미확정 (2800e217 지시로 기록 정합)",
+   "source": "INDEPENDENT-20261223-M02-RERUN-NEWREPORT (reviews/R375.md «M02 20사례 독립 검토» 표 · 기계 복사)",
+   "basis": "기존 F=0, 실행 중 lease 상실 fencing 미입증. 상태 CAS 인정.",
+   "prior_source": "INDEPENDENT-20261214-M02-5e431797 (f6c91af9) 12행 — e763 execute_goal task 시작 전 소유 검사만, 실행 중 lease 상실 부작용 fencing 미입증 · advance CAS 인정 · 후속 재작업 여부 미확정 (2800e217 지시로 기록 정합)",
    "decided_by": "독립 검토자 (구현자 아님)"
   },
   {
    "case_id": "M02-13",
-   "F": "UNKNOWN",
-   "R": "UNKNOWN",
+   "F": 0,
+   "R": 0,
    "A": "UNKNOWN",
-   "source": "미판정 — 독립 판정 필요 (구현자 자체 판정 금지)",
-   "decided_by": null
+   "source": "INDEPENDENT-20261223-M02-RERUN-NEWREPORT (reviews/R375.md «M02 20사례 독립 검토» 표 · 기계 복사)",
+   "basis": "e76332cc _pyc_pairs_source는 marshal.loads 후 code 타입만 검사, 원본과 다른 본문도 허용. residual 2 fail→pass; Python marshal 공식 경고.",
+   "prior_source": "미판정 — 독립 판정 필요 (구현자 자체 판정 금지)",
+   "decided_by": "독립 검토자 (구현자 아님)"
   },
   {
    "case_id": "M02-14",
    "F": 1,
    "R": "UNKNOWN",
-   "A": "UNKNOWN",
-   "source": "독립 판정 8f06b91e INDEPENDENT-20261217-1833-M02-DIRECT-SCORING (F=1 · R/A UNKNOWN · 제출 격리 실행 기록 범위)",
+   "A": 1,
+   "source": "INDEPENDENT-20261223-M02-RERUN-NEWREPORT (reviews/R375.md «M02 20사례 독립 검토» 표 · 기계 복사)",
+   "basis": "e76332cc mutation-results blob f2795245 유효13/killed12/survived1 및 보고의 추정 표기 일치. 이후 mutant 보강은 별도.",
+   "prior_source": "독립 판정 8f06b91e INDEPENDENT-20261217-1833-M02-DIRECT-SCORING (F=1 · R/A UNKNOWN · 제출 격리 실행 기록 범위)",
    "decided_by": "독립 검토자 (구현자 아님)"
   },
   {
    "case_id": "M02-15",
    "F": 0,
    "R": "UNKNOWN",
-   "A": "UNKNOWN",
-   "source": "독립 판정 5ec74d3b INDEPENDENT-20261217-1820-CLOSURE-6-REVIEW 4항 (F=0 · R/A UNKNOWN)",
+   "A": 1,
+   "source": "INDEPENDENT-20261223-M02-RERUN-NEWREPORT (reviews/R375.md «M02 20사례 독립 검토» 표 · 기계 복사)",
+   "basis": "기존 F=0(CPU sampling/critical path/A-B 누락), profile-summary blob f38cae4f 3회 .2286초·자체/누적·미생성 한계 명시와 일치, 전체 완료 주장은 아님.",
+   "prior_source": "독립 판정 5ec74d3b INDEPENDENT-20261217-1820-CLOSURE-6-REVIEW 4항 (F=0 · R/A UNKNOWN)",
    "decided_by": "독립 검토자 (구현자 아님)"
   },
   {
    "case_id": "M02-16",
    "F": 0,
-   "R": "UNKNOWN",
+   "R": 0,
    "A": "UNKNOWN",
-   "source": "독립 판정 8f06b91e INDEPENDENT-20261217-1833-M02-DIRECT-SCORING (F=0 · R/A UNKNOWN)",
+   "source": "INDEPENDENT-20261223-M02-RERUN-NEWREPORT (reviews/R375.md «M02 20사례 독립 검토» 표 · 기계 복사)",
+   "basis": "기존 F=0, 가짜 AST/import 간선 residual 1 fail→pass 및 규모별 후속 계측.",
+   "prior_source": "독립 판정 8f06b91e INDEPENDENT-20261217-1833-M02-DIRECT-SCORING (F=0 · R/A UNKNOWN)",
    "decided_by": "독립 검토자 (구현자 아님)"
   },
   {
    "case_id": "M02-17",
-   "F": "UNKNOWN",
+   "F": 1,
    "R": "UNKNOWN",
-   "A": "UNKNOWN",
-   "source": "미판정 — 독립 판정 필요 (구현자 자체 판정 금지)",
-   "decided_by": null
+   "A": 1,
+   "source": "INDEPENDENT-20261223-M02-RERUN-NEWREPORT (reviews/R375.md «M02 20사례 독립 검토» 표 · 기계 복사)",
+   "basis": "원 요구는 대표 4개 실행 및 한계 표기. e76332cc 원격 mutation f2795245/replay 9867aafa/profile f38cae4f/depgraph 79ddcd78 모두 실제 존재·보고 수치/UNKNOWN 일치. AI holdout 및 전 성능 합격 아님.",
+   "prior_source": "미판정 — 독립 판정 필요 (구현자 자체 판정 금지)",
+   "decided_by": "독립 검토자 (구현자 아님)"
   },
   {
    "case_id": "M02-18",
    "F": 0,
    "R": 0,
-   "A": "UNKNOWN",
-   "source": "65차 독립 검토 (blob 0ace652c) — 63차 독립 리뷰가 동일 결함 재지적",
+   "A": 0,
+   "source": "INDEPENDENT-20261223-M02-RERUN-NEWREPORT (reviews/R375.md «M02 20사례 독립 검토» 표 · 기계 복사)",
+   "basis": "63차 동일 결함 재지적: fallback 동일 검증 주장과 양수만 필터 및 router 강제 선택 경로 불일치.",
+   "prior_source": "65차 독립 검토 (blob 0ace652c) — 63차 독립 리뷰가 동일 결함 재지적",
    "decided_by": "독립 검토자 (구현자 아님)"
   },
   {
    "case_id": "M02-19",
    "F": 0,
    "R": 0,
-   "A": "UNKNOWN",
-   "source": "65차 독립 검토 (blob 0ace652c) — 63차 독립 리뷰가 동일 결함 재지적",
+   "A": 0,
+   "source": "INDEPENDENT-20261223-M02-RERUN-NEWREPORT (reviews/R375.md «M02 20사례 독립 검토» 표 · 기계 복사)",
+   "basis": "63차 동일 결함 재지적: 같은 cid 중복 검출 주장과 row 내부만 검사 불일치.",
+   "prior_source": "65차 독립 검토 (blob 0ace652c) — 63차 독립 리뷰가 동일 결함 재지적",
    "decided_by": "독립 검토자 (구현자 아님)"
   },
   {
@@ -166,13 +204,15 @@
    "F": 0,
    "R": 0,
    "A": "UNKNOWN",
-   "source": "65차 독립 검토 (blob 0ace652c) — 63차 독립 리뷰가 동일 결함 재지적",
+   "source": "INDEPENDENT-20261223-M02-RERUN-NEWREPORT (reviews/R375.md «M02 20사례 독립 검토» 표 · 기계 복사)",
+   "basis": "63차 동일 요청 첫 NULL 행 선택/순서 의존 재지적.",
+   "prior_source": "65차 독립 검토 (blob 0ace652c) — 63차 독립 리뷰가 동일 결함 재지적",
    "decided_by": "독립 검토자 (구현자 아님)"
   }
  ],
  "decided": {
-  "F": 7,
-  "R": 6,
-  "A": 0
+  "F": 20,
+  "R": 13,
+  "A": 7
  }
 }

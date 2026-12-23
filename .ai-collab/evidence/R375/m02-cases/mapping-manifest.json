@@ -1,7 +1,7 @@
 {
  "files": {
   "judgement-mapping.json": "18672524051a56fbc40c7995c7b7394ed540228e953574ea29055d2256eb3641",
-  "judgements.json": "20a2059071c4be8d99ecf25506f62ccb8ba70dcc6a10b51ee19d92aa1ace642d",
+  "judgements.json": "8bbc9123fed60c08fe9adfad0cc3f2e995976e11bee88aca1da0009ff8092c2d",
   "diffs/M02-01.patch": "31259f7c64c08ed8eb569919dda023f27691596b53e06ccc9ea5f523ca2e74d1",
   "diffs/M02-02.patch": "8a816ed8f02e2015f16a3a371f923a5c889a22ae1ca8da5d33d83ca3749e3c9f",
   "diffs/M02-03.patch": "096257827a82535363d0662759e5a3b3dfe485161e1f586e3231fbd733278f69",
