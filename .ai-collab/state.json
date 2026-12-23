@@ -636,7 +636,7 @@
       "reported_at": "2026-12-20T13:47:01+00:00",
       "reviewed": false,
       "items_sig": "665f66b0cf05",
-      "report_blob": "3a8fd22da10263e9866e1bce6892028133b0eb29",
+      "report_blob": "e34790cd73b0e82630cc35199e0feefef7895f9b",
       "report_eps": [
         {
           "path": ".ai-collab/requests/R793.md",
@@ -648,8 +648,7 @@
       "answered": {
         ".ai-collab/requests/R793.md": "0ecce0aaa139d7b339e5fc64ddd14a663eb08f1c"
       },
-      "report_body_updated_at": "2026-12-20T13:47:25+00:00",
-      "report_pushed_at": "2026-12-20T22:12:44+00:00"
+      "report_body_updated_at": "2026-12-23T18:07:06+00:00"
     },
     "R794": {
       "head_commit": "86f622e23641744f1e2e31c3dd595e4a895ae5ac",
