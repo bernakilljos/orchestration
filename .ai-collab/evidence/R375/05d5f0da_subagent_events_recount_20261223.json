@@ -1,0 +1,119 @@
+{
+ "total": 228,
+ "new_format": 25,
+ "main": 15,
+ "subagent": 10,
+ "distinct_agents": 8,
+ "by_type_tool_mode": {
+  "general-purpose|Bash|auto": 10
+ },
+ "by_reason": {
+  "approval-gate-detect": 7,
+  "approval-gate-detect+pre-commit-full-che": 3
+ },
+ "fields_complete": true,
+ "first": "2026-12-23T11:08:10+0900",
+ "last": "2026-12-23T13:43:01+0900",
+ "rows": [
+  {
+   "at_local": "2026-12-23T11:08:10+0900",
+   "agent_id": "a4b766c090f9745c5",
+   "agent_type": "general-purpose",
+   "tool": "Bash",
+   "permission_mode": "auto",
+   "status": "BLOCKED_HOOK",
+   "reason_category": "approval-gate-detect",
+   "what": "승인 게이트 패턴·스키마·요청 인자 대조"
+  },
+  {
+   "at_local": "2026-12-23T11:10:41+0900",
+   "agent_id": "a208adcfe036c8711",
+   "agent_type": "general-purpose",
+   "tool": "Bash",
+   "permission_mode": "auto",
+   "status": "BLOCKED_HOOK",
+   "reason_category": "approval-gate-detect+pre-commit-full-che",
+   "what": "임시 저장소에서 감독 모듈의 샌드박스 병합 순서를 재현"
+  },
+  {
+   "at_local": "2026-12-23T11:59:12+0900",
+   "agent_id": "a3735155b2b20b429",
+   "agent_type": "general-purpose",
+   "tool": "Bash",
+   "permission_mode": "auto",
+   "status": "BLOCKED_HOOK",
+   "reason_category": "approval-gate-detect",
+   "what": "Remove generated pycache from evidence dir"
+  },
+  {
+   "at_local": "2026-12-23T12:09:40+0900",
+   "agent_id": "a36bc24c5ee8fdcae",
+   "agent_type": "general-purpose",
+   "tool": "Bash",
+   "permission_mode": "auto",
+   "status": "BLOCKED_HOOK",
+   "reason_category": "approval-gate-detect+pre-commit-full-che",
+   "what": "Reproduce supervisor apply on advanced dirty main in temp repo"
+  },
+  {
+   "at_local": "2026-12-23T12:13:36+0900",
+   "agent_id": "a116b5f6463924085",
+   "agent_type": "general-purpose",
+   "tool": "Bash",
+   "permission_mode": "auto",
+   "status": "BLOCKED_HOOK",
+   "reason_category": "approval-gate-detect",
+   "what": ""
+  },
+  {
+   "at_local": "2026-12-23T12:14:50+0900",
+   "agent_id": "a36bc24c5ee8fdcae",
+   "agent_type": "general-purpose",
+   "tool": "Bash",
+   "permission_mode": "auto",
+   "status": "BLOCKED_HOOK",
+   "reason_category": "approval-gate-detect",
+   "what": "Probe msys push exclusion with global options"
+  },
+  {
+   "at_local": "2026-12-23T12:29:56+0900",
+   "agent_id": "ab703b362281a84fa",
+   "agent_type": "general-purpose",
+   "tool": "Bash",
+   "permission_mode": "auto",
+   "status": "BLOCKED_HOOK",
+   "reason_category": "approval-gate-detect",
+   "what": "Build mirror with pre-fix ledger"
+  },
+  {
+   "at_local": "2026-12-23T12:30:36+0900",
+   "agent_id": "ab703b362281a84fa",
+   "agent_type": "general-purpose",
+   "tool": "Bash",
+   "permission_mode": "auto",
+   "status": "BLOCKED_HOOK",
+   "reason_category": "approval-gate-detect",
+   "what": "Append review1052 line to guide.txt"
+  },
+  {
+   "at_local": "2026-12-23T13:28:39+0900",
+   "agent_id": "a96d5174750665cbb",
+   "agent_type": "general-purpose",
+   "tool": "Bash",
+   "permission_mode": "auto",
+   "status": "BLOCKED_HOOK",
+   "reason_category": "approval-gate-detect+pre-commit-full-che",
+   "what": "Prototype two-clone concurrent claim"
+  },
+  {
+   "at_local": "2026-12-23T13:43:01+0900",
+   "agent_id": "a1c5e7c9bfb4c7139",
+   "agent_type": "general-purpose",
+   "tool": "Bash",
+   "permission_mode": "auto",
+   "status": "BLOCKED_HOOK",
+   "reason_category": "approval-gate-detect",
+   "what": "Clean own temp dirs, list evidence, mojibake check"
+  }
+ ]
+}
