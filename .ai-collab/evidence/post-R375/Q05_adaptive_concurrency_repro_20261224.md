@@ -1,0 +1,41 @@
+# Q05 ④ Adaptive concurrency — 실기록 재현 (2026-12-24 06:52 · R795 · 문서만)
+
+요구: 재분류표 `Q01_Q13_reclass_20261223.md:33` «④ lib/repair_sandbox.agent_counts_by_memory 실측 대기·지연 기반 히스테리시스 — 먼저 실기록 재현 문서» · 새 엔진 금지(148979f9·ac9d67bc 와 겹침).
+
+## 1. 실기록 집계 (같은 명령 출력)
+
+| 기록 | 내용 | 수치 |
+|---|---|---|
+| `.claude/state/dispatch-log.jsonl` 8705행 | 메모리 개발 중지 pause→resume 쌍 (같은 세션) | 847쌍 · **60초 안 재개 809 (95.5%)** · 간격 중앙 0.019초 · 최대 3421초 · 1시간 안 pause 최대 216회 · 기간 12-15~12-23 |
+| 같은 809쌍의 pause 시점 상세 | commit % / 물리 % | commit 중앙 25.0% (최대 87.7 · 90 초과 0) · 물리 중앙 78.2% → 막은 원인 = commit 이 아니라 물리 RAM 표 |
+| `.claude/logs/regression-gate-history.jsonl` 228행 중 메모리 대기 기록 181 | 대기 300초(GATE_MEM_WAIT_SEC 기한) 꽉 채운 게이트 | 35건 · 35/35 시작 시 commit ≥80% · 시작 중앙 84.5% · 최고 중앙 91.0% · 최고 ≥95% 5/32 |
+| 같은 181 중 대기 <290초 | | 146건 · 시작 중앙 65.5% · 최고 중앙 81.7% · 최고 ≥95% 7/146 |
+
+## 2. 원인 (코드 · 재현)
+
+1. 물리 RAM 표 판정(`lib/repair_sandbox.py` memory_admission 의 `ram["max"] <= 0 → blocked`)에 히스테리시스가 없다. 직전 단계(prior) 붙잡기는 commit % 만 본다(같은 함수 `prior == "blocked" … pct > block_pct - gap` · pct = commit).
+2. Stop 게이트의 판정 `request-ledger.py` `_memory_state` 는 `memory_admission()` 을 prior 없이 부른다 (admission_now 의 상태 파일 경로를 안 탐).
+3. 한 Stop 에서 `independent_next` 가 두 번 불린다 (`request-ledger.py:4151` 첫 차단 문구 안내 · `:4178`) → 두 측정이 80% 경계 양쪽에 걸리면 같은 세션에서 수 ms 사이 pause→resume.
+4. 재현 (순수 함수 · commit 25% · 물리 여유 3.3GB 고정 · 물리 % 만 바꿈):
+
+```text
+prior= None    80.1%→blocked | 79.9%→normal | 80.2%→blocked | 79.8%→normal
+prior= blocked 80.1%→blocked | 79.9%→normal | 80.2%→blocked | 79.8%→normal
+```
+
+5. 게이트 메모리 대기(`lib/independent_verifier.py` `_wait_memory_for_heavy`)는 기한 300초 동안 재개선(75%) 아래로 내려간 적이 35건 중 0건 → 대기 = 지연만 늘고 압력은 그대로 (R339 주석의 11-20 실측과 같은 결론). 기한 뒤 그대로 시작 → 최고 ≥95% 비율 15.6% (대기 없던 게이트 4.8%).
+
+## 3. 보완 설계 (기존 정본 안 · 새 엔진 X)
+
+| # | 할 일 | 위치 | 검증 |
+|---|---|---|---|
+| A | RAM 표 구간에도 prior 히스테리시스: 직전 blocked 이고 물리 % 가 [0,0] 구간 하한 − gap 이상이면 blocked 유지 (gap = 정책 기존 값 재사용) | memory_admission (RAM 표 분기) | 위 재현 4행 → prior=blocked 에서 79.9·79.8 도 blocked · prior=None 은 지금 그대로(기존 계약) · 역검증 HEAD 판 fail |
+| B | Stop 판정이 prior 를 쓰게: `_memory_state` → admission_now(상태 파일 · TTL) 경유 | request-ledger.py `_memory_state` | 기존 계약 시험(test_r375_stop_reentry_20261215 등) 전후 · 같은 Stop 두 호출이 같은 판정 |
+| C | 게이트 메모리 대기: 대기해도 안 내려가는 기록이 있으면 기한을 다 쓰지 않고 «대기 무효» 로 기록 (진행 여부 정책 STD-MEMORY-001 은 그대로 · 바꾸는 판정은 사용자 결정) | `_wait_memory_for_heavy` | 기록만 추가 · 판정 변경 없음 |
+
+C 의 «기한 단축·바로 진행» 은 STD-MEMORY-001(사용자 확정 «80%부터 무거운 작업 대기») 을 바꾸므로 제안만. A·B 는 코드 → 역검증·기존 계약 시험 뒤 게이트 대기(미커밋).
+
+## 4. 미확인
+
+- 04:54 게이트 강제 종료(bcmp59pg1)는 이력 행이 없음(끝까지 못 가 기록 전 종료) → 위 집계에 없음 [미측정].
+- pause 상세 물리 % 는 blocked 판정과 다른 측정(같은 함수 안 재측정)이라 판정 순간 값이 아님 [추정: 경계 양쪽 측정].
