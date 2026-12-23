@@ -1,0 +1,94 @@
+{
+  "files": [
+    {
+      "file": "4bcf3257",
+      "calib_steps": 2197,
+      "prompt_turns": 68,
+      "mem_blocks": 182
+    },
+    {
+      "file": "e5616edc",
+      "calib_steps": 2449,
+      "prompt_turns": 160,
+      "mem_blocks": 88
+    },
+    {
+      "file": "31ebe16b",
+      "calib_steps": 4,
+      "prompt_turns": 2,
+      "mem_blocks": 2
+    },
+    {
+      "file": "08303c43",
+      "calib_steps": 0,
+      "prompt_turns": 0,
+      "mem_blocks": 0
+    },
+    {
+      "file": "11e374ad",
+      "calib_steps": 501,
+      "prompt_turns": 44,
+      "mem_blocks": 2
+    },
+    {
+      "file": "92f98b26",
+      "calib_steps": 522,
+      "prompt_turns": 22,
+      "mem_blocks": 19
+    }
+  ],
+  "calibration": {
+    "steps": 5673,
+    "bands_by_hangul_ratio": {
+      "0.00-0.05": {
+        "n": 2859,
+        "median_tok_per_char": 0.431,
+        "p25": 0.3684,
+        "p75": 0.4851
+      },
+      "0.05-0.20": {
+        "n": 2202,
+        "median_tok_per_char": 0.5563,
+        "p25": 0.5114,
+        "p75": 0.6058
+      },
+      "0.20-0.40": {
+        "n": 585,
+        "median_tok_per_char": 0.7164,
+        "p25": 0.6797,
+        "p75": 0.7569
+      },
+      "0.40-1.01": {
+        "n": 25,
+        "median_tok_per_char": 0.8472,
+        "p25": 0.8246,
+        "p75": 0.8746
+      }
+    }
+  },
+  "memory_block": {
+    "count": 293,
+    "chars_median": 736,
+    "chars_p90": 919.0,
+    "chars_max": 1100,
+    "hangul_ratio_median": 0.351,
+    "band_used": "0.20-0.40",
+    "tok_per_char": 0.7164,
+    "tokens_estimate": {
+      "median_tokens": 527,
+      "p90_tokens": 658,
+      "max_tokens": 788
+    }
+  },
+  "turn_start_observed": {
+    "n": 296,
+    "with_memory_block": {
+      "n": 29,
+      "median": 2601
+    },
+    "without_memory_block": {
+      "n": 267,
+      "median": 923
+    }
+  }
+}
