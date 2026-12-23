@@ -1,0 +1,469 @@
+{
+  "reuse_log_events": {
+    "run": 320,
+    "busy": 1,
+    "gate-published": 100
+  },
+  "total": 74,
+  "created": {
+    "n": 8,
+    "min": 11.76,
+    "median": 17.9,
+    "max": 35.51
+  },
+  "reused": {
+    "n": 66,
+    "min": 0.39,
+    "median": 0.83,
+    "max": 4.06
+  },
+  "unknown": {
+    "n": 0
+  },
+  "rows": [
+    {
+      "file": "regression-gate.042f81d70521.json",
+      "prep_sec": 0.676,
+      "worktree_created": false,
+      "file_mtime": "2026-12-22 11:53"
+    },
+    {
+      "file": "regression-gate.0a0315482a04.json",
+      "prep_sec": 0.456,
+      "worktree_created": false,
+      "file_mtime": "2026-12-21 20:13"
+    },
+    {
+      "file": "regression-gate.0dcd25d1fd10.json",
+      "prep_sec": 0.637,
+      "worktree_created": false,
+      "file_mtime": "2026-12-21 14:02"
+    },
+    {
+      "file": "regression-gate.0e6402eefcca.json",
+      "prep_sec": 17.259,
+      "worktree_created": true,
+      "file_mtime": "2026-12-23 12:51"
+    },
+    {
+      "file": "regression-gate.1733feef82e5.json",
+      "prep_sec": 1.044,
+      "worktree_created": false,
+      "file_mtime": "2026-12-22 16:14"
+    },
+    {
+      "file": "regression-gate.1a1d3bac29d2.json",
+      "prep_sec": 0.929,
+      "worktree_created": false,
+      "file_mtime": "2026-12-22 00:10"
+    },
+    {
+      "file": "regression-gate.1e67668ed828.json",
+      "prep_sec": 0.39,
+      "worktree_created": false,
+      "file_mtime": "2026-12-21 18:45"
+    },
+    {
+      "file": "regression-gate.21a04744c16a.json",
+      "prep_sec": 2.929,
+      "worktree_created": false,
+      "file_mtime": "2026-12-22 08:09"
+    },
+    {
+      "file": "regression-gate.2282f406804e.json",
+      "prep_sec": 0.51,
+      "worktree_created": false,
+      "file_mtime": "2026-12-21 08:16"
+    },
+    {
+      "file": "regression-gate.2375d2230f16.json",
+      "prep_sec": 2.756,
+      "worktree_created": false,
+      "file_mtime": "2026-12-22 22:44"
+    },
+    {
+      "file": "regression-gate.23cbe2a75381.json",
+      "prep_sec": 2.845,
+      "worktree_created": false,
+      "file_mtime": "2026-12-23 10:10"
+    },
+    {
+      "file": "regression-gate.256f0abcf28e.json",
+      "prep_sec": 0.916,
+      "worktree_created": false,
+      "file_mtime": "2026-12-22 09:00"
+    },
+    {
+      "file": "regression-gate.264b4300eb4e.json",
+      "prep_sec": 0.724,
+      "worktree_created": false,
+      "file_mtime": "2026-12-22 02:32"
+    },
+    {
+      "file": "regression-gate.272dfd3afdb4.json",
+      "prep_sec": 1.164,
+      "worktree_created": false,
+      "file_mtime": "2026-12-23 08:30"
+    },
+    {
+      "file": "regression-gate.27f21a87857b.json",
+      "prep_sec": 0.76,
+      "worktree_created": false,
+      "file_mtime": "2026-12-21 15:55"
+    },
+    {
+      "file": "regression-gate.27fc3377d210.json",
+      "prep_sec": 19.862,
+      "worktree_created": true,
+      "file_mtime": "2026-12-23 12:59"
+    },
+    {
+      "file": "regression-gate.29b85db641e2.json",
+      "prep_sec": 0.84,
+      "worktree_created": false,
+      "file_mtime": "2026-12-22 10:19"
+    },
+    {
+      "file": "regression-gate.310362f5bf50.json",
+      "prep_sec": 0.443,
+      "worktree_created": false,
+      "file_mtime": "2026-12-21 13:44"
+    },
+    {
+      "file": "regression-gate.3bc85533bd8a.json",
+      "prep_sec": 0.83,
+      "worktree_created": false,
+      "file_mtime": "2026-12-21 18:05"
+    },
+    {
+      "file": "regression-gate.40a7b9719a7c.json",
+      "prep_sec": 0.406,
+      "worktree_created": false,
+      "file_mtime": "2026-12-21 00:39"
+    },
+    {
+      "file": "regression-gate.41e97ecf9f38.json",
+      "prep_sec": 1.724,
+      "worktree_created": false,
+      "file_mtime": "2026-12-20 23:02"
+    },
+    {
+      "file": "regression-gate.43d811e3b660.json",
+      "prep_sec": 0.733,
+      "worktree_created": false,
+      "file_mtime": "2026-12-22 11:15"
+    },
+    {
+      "file": "regression-gate.453d02635b0d.json",
+      "prep_sec": 0.573,
+      "worktree_created": false,
+      "file_mtime": "2026-12-22 12:30"
+    },
+    {
+      "file": "regression-gate.4697e0a8d76f.json",
+      "prep_sec": 0.494,
+      "worktree_created": false,
+      "file_mtime": "2026-12-21 15:42"
+    },
+    {
+      "file": "regression-gate.4c48a35b245d.json",
+      "prep_sec": 0.781,
+      "worktree_created": false,
+      "file_mtime": "2026-12-21 20:28"
+    },
+    {
+      "file": "regression-gate.5257e556b1ba.json",
+      "prep_sec": 17.379,
+      "worktree_created": true,
+      "file_mtime": "2026-12-23 15:27"
+    },
+    {
+      "file": "regression-gate.52697bc7323e.json",
+      "prep_sec": 0.818,
+      "worktree_created": false,
+      "file_mtime": "2026-12-21 13:07"
+    },
+    {
+      "file": "regression-gate.52b270d0d15b.json",
+      "prep_sec": 0.598,
+      "worktree_created": false,
+      "file_mtime": "2026-12-20 22:32"
+    },
+    {
+      "file": "regression-gate.54d9bc9bc6b7.json",
+      "prep_sec": 3.558,
+      "worktree_created": false,
+      "file_mtime": "2026-12-23 12:15"
+    },
+    {
+      "file": "regression-gate.55ba5edd1f89.json",
+      "prep_sec": 0.742,
+      "worktree_created": false,
+      "file_mtime": "2026-12-21 20:48"
+    },
+    {
+      "file": "regression-gate.58b79f42023f.json",
+      "prep_sec": 0.394,
+      "worktree_created": false,
+      "file_mtime": "2026-12-20 18:51"
+    },
+    {
+      "file": "regression-gate.5b015f2ed89a.json",
+      "prep_sec": 2.454,
+      "worktree_created": false,
+      "file_mtime": "2026-12-22 01:26"
+    },
+    {
+      "file": "regression-gate.5c641adfa8bc.json",
+      "prep_sec": 0.723,
+      "worktree_created": false,
+      "file_mtime": "2026-12-23 01:39"
+    },
+    {
+      "file": "regression-gate.5d59fe409f7c.json",
+      "prep_sec": 1.418,
+      "worktree_created": false,
+      "file_mtime": "2026-12-21 23:21"
+    },
+    {
+      "file": "regression-gate.5f10d821fa6c.json",
+      "prep_sec": 0.694,
+      "worktree_created": false,
+      "file_mtime": "2026-12-21 01:22"
+    },
+    {
+      "file": "regression-gate.6258056f0d3a.json",
+      "prep_sec": 0.441,
+      "worktree_created": false,
+      "file_mtime": "2026-12-21 19:55"
+    },
+    {
+      "file": "regression-gate.64744c5dfec2.json",
+      "prep_sec": 0.495,
+      "worktree_created": false,
+      "file_mtime": "2026-12-21 01:56"
+    },
+    {
+      "file": "regression-gate.673221fd2ebe.json",
+      "prep_sec": 1.603,
+      "worktree_created": false,
+      "file_mtime": "2026-12-21 19:33"
+    },
+    {
+      "file": "regression-gate.6ac80ecb350b.json",
+      "prep_sec": 0.537,
+      "worktree_created": false,
+      "file_mtime": "2026-12-21 15:27"
+    },
+    {
+      "file": "regression-gate.6b6bc9b4960c.json",
+      "prep_sec": 0.539,
+      "worktree_created": false,
+      "file_mtime": "2026-12-21 12:34"
+    },
+    {
+      "file": "regression-gate.73a20e4d94cc.json",
+      "prep_sec": 1.961,
+      "worktree_created": false,
+      "file_mtime": "2026-12-20 21:20"
+    },
+    {
+      "file": "regression-gate.7650eb9dd624.json",
+      "prep_sec": 0.84,
+      "worktree_created": false,
+      "file_mtime": "2026-12-20 19:29"
+    },
+    {
+      "file": "regression-gate.7b9edf8f2b8a.json",
+      "prep_sec": 1.058,
+      "worktree_created": false,
+      "file_mtime": "2026-12-23 09:29"
+    },
+    {
+      "file": "regression-gate.7e16417d5c12.json",
+      "prep_sec": 1.471,
+      "worktree_created": false,
+      "file_mtime": "2026-12-21 14:41"
+    },
+    {
+      "file": "regression-gate.827c3bc686c9.json",
+      "prep_sec": 0.472,
+      "worktree_created": false,
+      "file_mtime": "2026-12-21 22:03"
+    },
+    {
+      "file": "regression-gate.833ba1cb8bb1.json",
+      "prep_sec": 3.094,
+      "worktree_created": false,
+      "file_mtime": "2026-12-22 20:31"
+    },
+    {
+      "file": "regression-gate.838658cf456e.json",
+      "prep_sec": 0.829,
+      "worktree_created": false,
+      "file_mtime": "2026-12-21 15:13"
+    },
+    {
+      "file": "regression-gate.854770d08f77.json",
+      "prep_sec": 1.373,
+      "worktree_created": false,
+      "file_mtime": "2026-12-23 00:40"
+    },
+    {
+      "file": "regression-gate.9043dd4fde36.json",
+      "prep_sec": 0.668,
+      "worktree_created": false,
+      "file_mtime": "2026-12-20 21:51"
+    },
+    {
+      "file": "regression-gate.97da820a1232.json",
+      "prep_sec": 0.462,
+      "worktree_created": false,
+      "file_mtime": "2026-12-21 14:20"
+    },
+    {
+      "file": "regression-gate.9f3900563bf0.json",
+      "prep_sec": 1.033,
+      "worktree_created": false,
+      "file_mtime": "2026-12-21 10:03"
+    },
+    {
+      "file": "regression-gate.a156103ca6ad.json",
+      "prep_sec": 0.607,
+      "worktree_created": false,
+      "file_mtime": "2026-12-22 14:42"
+    },
+    {
+      "file": "regression-gate.a1962ecee23f.json",
+      "prep_sec": 18.427,
+      "worktree_created": true,
+      "file_mtime": "2026-12-23 15:42"
+    },
+    {
+      "file": "regression-gate.a1ed0070256b.json",
+      "prep_sec": 35.514,
+      "worktree_created": true,
+      "file_mtime": "2026-12-23 17:08"
+    },
+    {
+      "file": "regression-gate.a345361edd18.json",
+      "prep_sec": 4.056,
+      "worktree_created": false,
+      "file_mtime": "2026-12-22 13:59"
+    },
+    {
+      "file": "regression-gate.b278f07dad79.json",
+      "prep_sec": 0.969,
+      "worktree_created": false,
+      "file_mtime": "2026-12-21 22:40"
+    },
+    {
+      "file": "regression-gate.b45c65796bb6.json",
+      "prep_sec": 14.469,
+      "worktree_created": true,
+      "file_mtime": "2026-12-23 15:51"
+    },
+    {
+      "file": "regression-gate.bb6688525162.json",
+      "prep_sec": 11.758,
+      "worktree_created": true,
+      "file_mtime": "2026-12-23 18:05"
+    },
+    {
+      "file": "regression-gate.cc86ea3ab77b.json",
+      "prep_sec": 1.02,
+      "worktree_created": false,
+      "file_mtime": "2026-12-21 16:39"
+    },
+    {
+      "file": "regression-gate.ccbaa24f181c.json",
+      "prep_sec": 0.496,
+      "worktree_created": false,
+      "file_mtime": "2026-12-21 02:01"
+    },
+    {
+      "file": "regression-gate.cfef5379c2cf.json",
+      "prep_sec": 0.721,
+      "worktree_created": false,
+      "file_mtime": "2026-12-21 19:36"
+    },
+    {
+      "file": "regression-gate.d0e09d20d587.json",
+      "prep_sec": 0.435,
+      "worktree_created": false,
+      "file_mtime": "2026-12-20 23:21"
+    },
+    {
+      "file": "regression-gate.d30fc5411bfd.json",
+      "prep_sec": 0.95,
+      "worktree_created": false,
+      "file_mtime": "2026-12-22 04:10"
+    },
+    {
+      "file": "regression-gate.dc0c4b0a3c5f.json",
+      "prep_sec": 1.642,
+      "worktree_created": false,
+      "file_mtime": "2026-12-22 18:14"
+    },
+    {
+      "file": "regression-gate.df8cae632e8f.json",
+      "prep_sec": 2.119,
+      "worktree_created": false,
+      "file_mtime": "2026-12-21 11:57"
+    },
+    {
+      "file": "regression-gate.e041d8fcc85d.json",
+      "prep_sec": 22.717,
+      "worktree_created": true,
+      "file_mtime": "2026-12-23 17:57"
+    },
+    {
+      "file": "regression-gate.e3988fd0b16d.json",
+      "prep_sec": 1.007,
+      "worktree_created": false,
+      "file_mtime": "2026-12-22 13:14"
+    },
+    {
+      "file": "regression-gate.ee7b48ffabd8.json",
+      "prep_sec": 0.386,
+      "worktree_created": false,
+      "file_mtime": "2026-12-21 16:48"
+    },
+    {
+      "file": "regression-gate.f5a2bd445225.json",
+      "prep_sec": 1.394,
+      "worktree_created": false,
+      "file_mtime": "2026-12-21 07:39"
+    },
+    {
+      "file": "regression-gate.f77b2bf5854a.json",
+      "prep_sec": 0.962,
+      "worktree_created": false,
+      "file_mtime": "2026-12-21 20:38"
+    },
+    {
+      "file": "regression-gate.f7a7c8c2f73d.json",
+      "prep_sec": 2.108,
+      "worktree_created": false,
+      "file_mtime": "2026-12-21 21:49"
+    },
+    {
+      "file": "regression-gate.fa2b1a04cb86.json",
+      "prep_sec": 0.518,
+      "worktree_created": false,
+      "file_mtime": "2026-12-20 23:49"
+    },
+    {
+      "file": "regression-gate.fad813fe8373.json",
+      "prep_sec": 0.98,
+      "worktree_created": false,
+      "file_mtime": "2026-12-21 20:55"
+    },
+    {
+      "file": "regression-gate.fb423d9dfa26.json",
+      "prep_sec": 1.945,
+      "worktree_created": false,
+      "file_mtime": "2026-12-22 20:52"
+    }
+  ]
+}
