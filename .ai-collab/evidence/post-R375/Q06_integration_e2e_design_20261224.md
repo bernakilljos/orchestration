@@ -40,3 +40,15 @@
 - BG_MAX_MIN 환경 변수 조정 가능 여부(지금 상수 90) → S2 는 로그 시각 조작 전제.
 - request-ledger.py resume 출력 형식(:4422 · resume_text :1386 본문 미독).
 - chain_e2e_driver(기존 Agent 호환)·manifest 등록 실패 흐름 연결 = Q04 ③ 뒤 [미실행].
+
+## 6. 구현 대조 (12-24 06:38 설계 검증)
+시험 파일 `.claude/scripts/tests/test_q06_integration_e2e_20261224.py` (미커밋 · 게이트 대상) 8개 시험.
+| # | 구현 | 설계와 차이 |
+|---|---|---|
+| S1 | 등록 교체 직전 kill → 재등록 2번 = 1건 · 역검증(멱등 키 무력화 = 2건) | 없음 |
+| S2 | A 시작 뒤 kill → 기한 안 B 거부 · 기한(BG_MAX_MIN 정본)+5분 뒤 B 인수 · A 옛 토큰 end 거부·기록 0 · 역검증(열린 배정 무시 = 중복) | 없음 |
+| S3 | 배정 → dispatch-end cancelled → 다른 실행자 즉시 재배정 가능 · PARTIAL 원장 + 커밋 → ack rc 2 · 처리 중 유지 | 처음 판은 배정 취소 단계가 빠짐(이번 검증에서 보완) · 역검증 미구현 |
+| S4 | pending 원장 + 커밋 → resume 요약 «상태 pending» + «요청 ID 가 든 커밋» · ack 확정(현재 동작 고정) | 처음 판은 resume 확인이 빠짐(이번 보완) · 역검증 미구현 |
+| S5 | 완료 기록 교체 직전 kill → 원장 불변 → 재기록 completed 1회 | 역검증 불가: 저장을 끊어도 직전본(.prev) 복구가 손실을 가려 «끊긴 판 fail» 을 만들 수 없음 |
+| S6 | 확정 저장 직전 kill → state.json 불변 → 재 ack 1회 · poll rc 3 · 두 번째 ack rc 2 | 역검증 미구현 |
+| S7 | 미구현 | 동시 2프로세스 ack |
