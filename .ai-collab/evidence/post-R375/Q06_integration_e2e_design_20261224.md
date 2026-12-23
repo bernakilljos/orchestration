@@ -52,3 +52,11 @@
 | S5 | 완료 기록 교체 직전 kill → 원장 불변 → 재기록 completed 1회 | 역검증 불가: 저장을 끊어도 직전본(.prev) 복구가 손실을 가려 «끊긴 판 fail» 을 만들 수 없음 |
 | S6 | 확정 저장 직전 kill → state.json 불변 → 재 ack 1회 · poll rc 3 · 두 번째 ack rc 2 | 역검증 미구현 |
 | S7 | 미구현 | 동시 2프로세스 ack |
+
+### 6.1 추가 (12-24 06:45)
+
+- S7 구현: A 가 state 교체 직전에 멈춘 동안 B 는 잠금 대기 → A rc0 · B rc2 · seen 1건. 역검증 = B 잠금 해제(`cmd_ack.__wrapped__`) → B 먼저 확정 rc0 · A 는 같은 고정 임시 파일 `state.tmp` 경합으로 `ai-collab-report.py:362` FileNotFoundError.
+- S3 역검증: 원장 경로를 없는 곳으로 바꾼 판 → PARTIAL 인데 작업 커밋만 보고 확정 rc0.
+- S6 역검증: state.json 직접 덮어쓰다 절반에서 죽는 판 → 반쪽 JSON(손상).
+- S4 역검증 없음: 현재 동작(pending + 커밋 = 확정)을 고정만 하는 시험이라 «망가진 판» 이 정의되지 않음 · 결함 후보 판정 뒤 결정.
+- 합계: 새 시험 파일 12 passed · 기존 r325·collab_state 포함 회귀 115 passed (S7 추가 전) · 시험 파일 미커밋(게이트 대기).
