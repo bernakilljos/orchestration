@@ -1,0 +1,8250 @@
+{
+ "generated": "2026-12-23T10:57:52",
+ "head": "905f94b0919d0dec02226f9b9f1094ff434f2559",
+ "ast_snapshot_commit": "13a7d9890dffd920645ac25e98be8cdf8116738b",
+ "inputs": {
+  "ast_map": ".ai-collab/evidence/R375/996f622c_spawn_ast_map_20261217.json",
+  "runtime_trace": ".ai-collab/evidence/R375/996f622c_runtime_child_trace_20261218.json"
+ },
+ "before": {
+  "spawn_sites": 205,
+  "classification": "전부 정적 후보 (관측 대조 없음)",
+  "wrapper_chains_depth2plus": 2043,
+  "unspecified_parent_chains": 3907,
+  "version_branches": 108
+ },
+ "after": {
+  "sites": {
+   "unknown": 31,
+   "static_only": 171,
+   "observed": 3
+  },
+  "by_scope": {
+   "hook": {
+    "unknown": 4,
+    "static_only": 18
+   },
+   "launcher": {
+    "observed": 1,
+    "static_only": 7,
+    "unknown": 1
+   },
+   "script": {
+    "static_only": 109,
+    "unknown": 18,
+    "observed": 2
+   },
+   "propagation": {
+    "static_only": 17
+   },
+   "scheduler": {
+    "static_only": 9,
+    "unknown": 5
+   },
+   "window_guard": {
+    "unknown": 3
+   },
+   "mcp": {
+    "static_only": 3
+   },
+   "capture": {
+    "static_only": 2
+   },
+   "statusline": {
+    "static_only": 6
+   }
+  },
+  "wrapper_chains": {
+   "unknown": 82,
+   "entry_file_observed_only": 1895,
+   "terminal_observed": 66
+  },
+  "unspecified_parent_chains": {
+   "unknown": 73,
+   "entry_file_observed_only": 3770,
+   "terminal_observed": 64
+  },
+  "version_mapping": {
+   "same_text_same_lines": 65,
+   "same_text_moved": 98,
+   "text_changed": 35,
+   "module_level": 7
+  }
+ },
+ "observed_chain_examples": [
+  [
+   ".claude/hooks/tool-dispatch.py:main",
+   ".claude/hooks/tool-dispatch.py:_spawn_with_circuit",
+   ".claude/hooks/tool-dispatch.py:_spawn_start"
+  ],
+  [
+   ".claude/scripts/gate-isolated.py:_cli",
+   ".claude/scripts/gate-isolated.py:run",
+   ".claude/scripts/gate-isolated.py:_default_runner"
+  ],
+  [
+   ".claude/scripts/gate-isolated.py:run_bundle",
+   ".claude/scripts/gate-isolated.py:run",
+   ".claude/scripts/gate-isolated.py:_default_runner"
+  ],
+  [
+   ".claude/scripts/lib/independent_verifier.py:_cli_main",
+   ".claude/scripts/lib/independent_verifier.py:regression_gate",
+   ".claude/scripts/lib/independent_verifier.py:_targeted_then_full",
+   ".claude/scripts/lib/independent_verifier.py:_pytest_failures",
+   ".claude/scripts/lib/independent_verifier.py:_pytest_run",
+   ".claude/scripts/lib/independent_verifier.py:_run_with_peak"
+  ],
+  [
+   ".claude/scripts/lib/independent_verifier.py:_cli_main",
+   ".claude/scripts/lib/independent_verifier.py:regression_gate",
+   ".claude/scripts/lib/independent_verifier.py:_targeted_then_full",
+   ".claude/scripts/lib/independent_verifier.py:_pytest_failures",
+   ".claude/scripts/lib/independent_verifier.py:_pytest_run",
+   ".claude/scripts/lib/independent_verifier.py:_run_with_peak"
+  ],
+  [
+   ".claude/scripts/lib/independent_verifier.py:_cli_main",
+   ".claude/scripts/lib/independent_verifier.py:regression_gate",
+   ".claude/scripts/lib/independent_verifier.py:_targeted_then_full",
+   ".claude/scripts/lib/independent_verifier.py:_pytest_failures",
+   ".claude/scripts/lib/independent_verifier.py:_pytest_run",
+   ".claude/scripts/lib/independent_verifier.py:_run_with_peak"
+  ],
+  [
+   ".claude/scripts/lib/independent_verifier.py:_cli_main",
+   ".claude/scripts/lib/independent_verifier.py:regression_gate",
+   ".claude/scripts/lib/independent_verifier.py:_targeted_then_full",
+   ".claude/scripts/lib/independent_verifier.py:_pytest_failures",
+   ".claude/scripts/lib/independent_verifier.py:_pytest_run",
+   ".claude/scripts/lib/independent_verifier.py:_run_with_peak"
+  ],
+  [
+   ".claude/scripts/lib/independent_verifier.py:_cli_main",
+   ".claude/scripts/lib/independent_verifier.py:regression_gate",
+   ".claude/scripts/lib/independent_verifier.py:_targeted_then_full",
+   ".claude/scripts/lib/independent_verifier.py:_pytest_failures",
+   ".claude/scripts/lib/independent_verifier.py:_pytest_run",
+   ".claude/scripts/lib/independent_verifier.py:_run_with_peak"
+  ],
+  [
+   ".claude/scripts/lib/independent_verifier.py:_cli_main",
+   ".claude/scripts/lib/independent_verifier.py:regression_gate",
+   ".claude/scripts/lib/independent_verifier.py:_targeted_then_full",
+   ".claude/scripts/lib/independent_verifier.py:_pytest_failures",
+   ".claude/scripts/lib/independent_verifier.py:_pytest_run",
+   ".claude/scripts/lib/independent_verifier.py:_run_with_peak"
+  ],
+  [
+   ".claude/scripts/lib/independent_verifier.py:_cli_main",
+   ".claude/scripts/lib/independent_verifier.py:regression_gate",
+   ".claude/scripts/lib/independent_verifier.py:_targeted_then_full",
+   ".claude/scripts/lib/independent_verifier.py:_pytest_failures",
+   ".claude/scripts/lib/independent_verifier.py:_pytest_run",
+   ".claude/scripts/lib/independent_verifier.py:_run_with_peak"
+  ]
+ ],
+ "sources": {
+  "hook_resource": {
+   "rows": 5988,
+   "window": [
+    "2026-12-22T20:06:57",
+    "2026-12-23T10:57:46"
+   ],
+   "hook_names": 47,
+   "spawn_outcomes": {
+    "secret-scan": 107,
+    "pre-commit-secrets": 113,
+    "pre-commit-full-check": 55
+   }
+  },
+  "trace_events_prompt": {
+   "rows": 61308,
+   "window": [
+    "2026-11-11T14:09:53",
+    "2026-12-23T10:57:47"
+   ],
+   "hook_names": 21,
+   "note": "detail 은 느린 훅 상위 5개만 — 빠진 훅 = 실행 안 됨 아님"
+  },
+  "sessions_db": {
+   "bash_ps_rows_kit": 39331,
+   "window": [
+    "2026-09-16T00:18:47.698Z",
+    "2026-12-23T01:52:43.127Z"
+   ],
+   "script_files_seen": 153,
+   "note": "input_brief 는 요약일 수 있음 · 다른 스크립트·훅이 내부에서 부른 실행은 안 보임"
+  },
+  "regression_gate_history": {
+   "rows": 218,
+   "run_isolated_true": 164,
+   "run_in_pytest_true": 0,
+   "run_field_missing": 48
+  },
+  "regression_gate_json": {
+   "files": 318,
+   "with_pytest_processes": 123,
+   "pytest_processes_sum": 551,
+   "note": "pytest_processes 필드가 없는 옛 결과 파일은 세지 않음"
+  },
+  "consoleless_spawn": {
+   "rows": 107,
+   "window": [
+    "2026-12-04T19:51:41",
+    "2026-12-23T10:37:00"
+   ],
+   "production_callers": 0,
+   "parents": {
+    "부모 미기록": 12,
+    "pytest": 54,
+    "xdist 일꾼(-u -c exec)": 41
+   }
+  },
+  "runtime_trace_20261218": {
+   "cases": 4,
+   "poll_ms": 2
+  },
+  "sec_scan_log": {
+   "gitleaks_scan_completed": 2801,
+   "by_date_last3": {
+    "2026-12-22": 162,
+    "2026-12-23": 8,
+    "날짜 미상": 364
+   }
+  }
+ },
+ "runtime_trace_cases": [
+  {
+   "case": "pre Bash 읽기 명령",
+   "children": 1,
+   "exe": {
+    "conhost.exe": 1
+   },
+   "depth1_bash_scripts": {},
+   "max_depth": 1,
+   "any_window_children": 0,
+   "visible_window_children": 0
+  },
+  {
+   "case": "pre Bash 위험 아님 python",
+   "children": 1,
+   "exe": {
+    "conhost.exe": 1
+   },
+   "depth1_bash_scripts": {},
+   "max_depth": 1,
+   "any_window_children": 0,
+   "visible_window_children": 0
+  },
+  {
+   "case": "post Bash",
+   "children": 1,
+   "exe": {
+    "conhost.exe": 1
+   },
+   "depth1_bash_scripts": {},
+   "max_depth": 1,
+   "any_window_children": 0,
+   "visible_window_children": 0
+  },
+  {
+   "case": "pre Bash git commit 판정",
+   "children": 75,
+   "exe": {
+    "conhost.exe": 1,
+    "bash.exe": 26,
+    "(사라짐)": 46,
+    "gitleaks.exe": 1,
+    "git.exe": 1
+   },
+   "depth1_bash_scripts": {
+    "secret-scan.sh": 1,
+    "pre-commit-secrets.sh": 1,
+    "pre-commit-full-check.sh": 1
+   },
+   "max_depth": 4,
+   "any_window_children": 0,
+   "visible_window_children": 0
+  }
+ ],
+ "inheritance": [
+  {
+   "edge": "tool-dispatch._spawn_start → bash(.sh) → bash → gitleaks/git (깊이 4)",
+   "tag": "[확인]",
+   "what": "창 숨김 상속 (자손이 창을 만들지 않음)",
+   "evidence": "12-18 실행 추적 커밋 판정 1회: 자손 75개 · 창 소유 0 · 보이는 창 0 · 최대 깊이 4"
+  },
+  {
+   "edge": "tool-dispatch._spawn_start → bash 자손",
+   "tag": "[확인]",
+   "what": "콘솔 상속 (자손이 새 콘솔을 만들지 않고 훅 프로세스의 숨은 콘솔 1개를 공유)",
+   "evidence": "같은 추적: 자손 75개 중 conhost 1개(깊이 1 · 훅 프로세스 소유) — child_creationflags() 가 콘솔 있음 → 0(상속) 을 반환한 결과와 일치"
+  },
+  {
+   "edge": "tool-dispatch._spawn_start (운영 · hook-resource 기간)",
+   "tag": "[추정]",
+   "what": "운영 중에도 creationflags=0(콘솔 상속) 경로",
+   "evidence": "hook-resource spawn 275회 기간에 consoleless-spawn.jsonl 운영 호출 위치 0건 (콘솔 없는 부모였다면 CREATE_NO_WINDOW 반환과 함께 기록됨) · 기록 실패는 조용히 무시되므로 [추정]"
+  },
+  {
+   "edge": "gate-isolated._default_runner → independent_verifier.py regression-gate",
+   "tag": "[확인]",
+   "what": "환경 변수 전달 (부모 os.environ 복사 − git 위치 변수 + ORCH_GATE_HISTORY_DIR 추가 → 자식이 받음)",
+   "evidence": "regression-gate-history.jsonl run.isolated=true 164행 (자식이 os.environ 에서 ORCH_GATE_HISTORY_DIR 를 읽어 기록한 값) · 창: creationflags=CREATE_NO_WINDOW 상수 [정적]"
+  },
+  {
+   "edge": "pytest → (시험 안) regression-gate 자식",
+   "tag": "[미확인 · 0행]",
+   "what": "환경 변수 상속 (PYTEST_CURRENT_TEST)",
+   "evidence": "regression-gate-history.jsonl run.in_pytest=true 0행"
+  },
+  {
+   "edge": "pytest·xdist 일꾼 → 시험 자식(python -c) (누가 pytest 를 띄웠는지는 기록 없음 — 게이트·손 실행 구분 불가)",
+   "tag": "[확인]",
+   "what": "콘솔 없는 손자에서 child_creationflags 가 CREATE_NO_WINDOW 경로를 탐 (시험 경로만)",
+   "evidence": "consoleless-spawn.jsonl 107행 전부 script=-c · caller=<string>:1 · 부모 {'부모 미기록': 12, 'pytest': 54, 'xdist 일꾼(-u -c exec)': 41}"
+  },
+  {
+   "edge": "그 밖의 spawn 지점 (_spawn_start·_default_runner·_run_with_peak 외)",
+   "tag": "UNKNOWN",
+   "what": "창 숨김·환경 변수 상속",
+   "evidence": "자식 프로세스 환경·플래그를 남기는 관측원 없음 — 정적 지도의 flag_kind·env 인자는 후보일 뿐"
+  }
+ ],
+ "limits": [
+  "observed 는 «그 spawn 줄이 한 번 이상 실행됐다» 만 뜻함 — 모든 분기·인자 조합의 실행이 아님",
+  "static_only 는 파일 진입만 보임 — spawn 줄이 조건부라 실행 안 됐을 수도, 됐는데 기록원이 없을 수도 있음",
+  "hook-resource 는 순환(5MB) 때문에 최근 약 14시간만 남음 · trace-events prompt detail 은 상위 5개 훅만",
+  "sessions.db 는 Claude 가 직접 친 명령만 — 스크립트가 내부에서 부른 다른 스크립트는 안 보임",
+  "creationflags 실제 값은 어느 기록에도 직접 남지 않음 (consoleless 기록 = CREATE_NO_WINDOW 반환 지점만)",
+  "OS/버전 분기 108개는 이 PC(Windows · Python 3.14) 한 가지 경로만 관측 가능 — 반대 분기는 전부 UNKNOWN",
+  "버전 매핑은 함수 단위(같은 이름 + 본문 해시) · 같은 함수 안 spawn 호출 순번으로 HEAD 줄을 찾음 — 순번이 바뀌면 head.line=None"
+ ],
+ "sites": [
+  {
+   "file": ".claude/hooks/post_write_pycheck.py",
+   "func": "_run",
+   "line_snapshot": 25,
+   "api": "subprocess.run",
+   "scope": "hook",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "unknown",
+   "why": [
+    "디스패처 기록(hook-resource·prompt 등록표)에 이 모듈 이름이 없음 — Stop 경로 import(update_notice)·옛 최상위 훅·plugins 복사본"
+   ],
+   "file_entry_sources": {},
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "7bc617e01d5f",
+     "line": 25,
+     "func_range": [
+      24,
+      26
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "7bc617e01d5f",
+     "func_range": [
+      24,
+      26
+     ],
+     "line": 25
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/hooks/prompt/inject_compact_reminder.py",
+   "func": "_safe_to_clear_git",
+   "line_snapshot": 187,
+   "api": "subprocess.run",
+   "scope": "hook",
+   "flag_kind": "dynamic_helper",
+   "creationflags": "_child_creationflags()",
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 hook_dispatch_log 219 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "hook_dispatch_log": 219
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "541db2c63dee",
+     "line": 187,
+     "func_range": [
+      158,
+      199
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "541db2c63dee",
+     "func_range": [
+      158,
+      199
+     ],
+     "line": 187
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/hooks/prompt/ledger_auto_register.py",
+   "func": "_open_web_control",
+   "line_snapshot": 576,
+   "api": "subprocess.Popen",
+   "scope": "hook",
+   "flag_kind": "constant",
+   "creationflags": "flags",
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 hook_dispatch_log 2642 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "hook_dispatch_log": 2642
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "efe1804cf29d",
+     "line": 576,
+     "func_range": [
+      559,
+      581
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "a0245e2755e3",
+     "func_range": [
+      715,
+      737
+     ],
+     "line": 732
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/hooks/prompt/update_notice.py",
+   "func": "_run_version",
+   "line_snapshot": 77,
+   "api": "subprocess.run",
+   "scope": "hook",
+   "flag_kind": "constant",
+   "creationflags": "getattr(subprocess, \"CREATE_NO_WINDOW\", 0)",
+   "env": null,
+   "class": "unknown",
+   "why": [
+    "디스패처 기록(hook-resource·prompt 등록표)에 이 모듈 이름이 없음 — Stop 경로 import(update_notice)·옛 최상위 훅·plugins 복사본"
+   ],
+   "file_entry_sources": {},
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "42069581034c",
+     "line": 77,
+     "func_range": [
+      75,
+      82
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "42069581034c",
+     "func_range": [
+      75,
+      82
+     ],
+     "line": 77
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/hooks/prompt/update_notice.py",
+   "func": "_work_state",
+   "line_snapshot": 144,
+   "api": "subprocess.run",
+   "scope": "hook",
+   "flag_kind": "constant",
+   "creationflags": "getattr(subprocess, \"CREATE_NO_WINDOW\", 0)",
+   "env": null,
+   "class": "unknown",
+   "why": [
+    "디스패처 기록(hook-resource·prompt 등록표)에 이 모듈 이름이 없음 — Stop 경로 import(update_notice)·옛 최상위 훅·plugins 복사본"
+   ],
+   "file_entry_sources": {},
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "42069581034c",
+     "line": 144,
+     "func_range": [
+      129,
+      150
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "42069581034c",
+     "func_range": [
+      129,
+      150
+     ],
+     "line": 144
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/hooks/prompt/user_prompt_auto_planner.py",
+   "func": "_spawn_rag",
+   "line_snapshot": 95,
+   "api": "subprocess.Popen",
+   "scope": "hook",
+   "flag_kind": "kwargs_spread",
+   "creationflags": null,
+   "env": "env",
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 hook_dispatch_log 6150 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "hook_dispatch_log": 6150
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "ea0f2ac8dd29",
+     "line": 95,
+     "func_range": [
+      73,
+      108
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "877339ff823d",
+     "func_range": [
+      73,
+      108
+     ],
+     "line": 95
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/hooks/tool/approval_gate_detect.py",
+   "func": "_same_as_head",
+   "line_snapshot": 324,
+   "api": "subprocess.run",
+   "scope": "hook",
+   "flag_kind": "kwargs_spread",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 hook_dispatch_log 5131 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "hook_dispatch_log": 5131
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "aec6246a0abf",
+     "line": 324,
+     "func_range": [
+      318,
+      330
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "0118a48a606e",
+     "func_range": [
+      350,
+      362
+     ],
+     "line": 356
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/hooks/tool/approval_gate_detect.py",
+   "func": "_same_as_head",
+   "line_snapshot": 328,
+   "api": "subprocess.run",
+   "scope": "hook",
+   "flag_kind": "kwargs_spread",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 hook_dispatch_log 5131 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "hook_dispatch_log": 5131
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "aec6246a0abf",
+     "line": 328,
+     "func_range": [
+      318,
+      330
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "0118a48a606e",
+     "func_range": [
+      350,
+      362
+     ],
+     "line": 360
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/hooks/tool/approval_gate_detect.py",
+   "func": "_kit_script_unchanged",
+   "line_snapshot": 344,
+   "api": "subprocess.run",
+   "scope": "hook",
+   "flag_kind": "kwargs_spread",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 hook_dispatch_log 5131 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "hook_dispatch_log": 5131
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "aec6246a0abf",
+     "line": 344,
+     "func_range": [
+      333,
+      358
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "0118a48a606e",
+     "func_range": [
+      365,
+      390
+     ],
+     "line": 376
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/hooks/tool/approval_gate_detect.py",
+   "func": "_push_head",
+   "line_snapshot": 668,
+   "api": "subprocess.run",
+   "scope": "hook",
+   "flag_kind": "dynamic_helper",
+   "creationflags": "_child_creationflags()",
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 hook_dispatch_log 5131 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "hook_dispatch_log": 5131
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "aec6246a0abf",
+     "line": 668,
+     "func_range": [
+      658,
+      679
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "0118a48a606e",
+     "func_range": [
+      692,
+      713
+     ],
+     "line": 702
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/hooks/tool/approval_gate_detect.py",
+   "func": "_push_scope",
+   "line_snapshot": 687,
+   "api": "subprocess.run",
+   "scope": "hook",
+   "flag_kind": "dynamic_helper",
+   "creationflags": "_child_creationflags()",
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 hook_dispatch_log 5131 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "hook_dispatch_log": 5131
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "aec6246a0abf",
+     "line": 687,
+     "func_range": [
+      682,
+      697
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "0118a48a606e",
+     "func_range": [
+      716,
+      731
+     ],
+     "line": 721
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/hooks/tool/approval_gate_detect.py",
+   "func": "_push_scope",
+   "line_snapshot": 689,
+   "api": "subprocess.run",
+   "scope": "hook",
+   "flag_kind": "dynamic_helper",
+   "creationflags": "_child_creationflags()",
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 hook_dispatch_log 5131 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "hook_dispatch_log": 5131
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "aec6246a0abf",
+     "line": 689,
+     "func_range": [
+      682,
+      697
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "0118a48a606e",
+     "func_range": [
+      716,
+      731
+     ],
+     "line": 723
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/hooks/tool/approval_gate_detect.py",
+   "func": "_local_refs",
+   "line_snapshot": 704,
+   "api": "subprocess.run",
+   "scope": "hook",
+   "flag_kind": "dynamic_helper",
+   "creationflags": "_child_creationflags()",
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 hook_dispatch_log 5131 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "hook_dispatch_log": 5131
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "aec6246a0abf",
+     "line": 704,
+     "func_range": [
+      700,
+      710
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "0118a48a606e",
+     "func_range": [
+      734,
+      744
+     ],
+     "line": 738
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/hooks/tool/approval_gate_detect.py",
+   "func": "_git_top",
+   "line_snapshot": 862,
+   "api": "subprocess.run",
+   "scope": "hook",
+   "flag_kind": "dynamic_helper",
+   "creationflags": "_child_creationflags()",
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 hook_dispatch_log 5131 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "hook_dispatch_log": 5131
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "aec6246a0abf",
+     "line": 862,
+     "func_range": [
+      859,
+      866
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "0118a48a606e",
+     "func_range": [
+      899,
+      906
+     ],
+     "line": 902
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/hooks/tool/block_visible_windows.py",
+   "func": "_posix_to_win",
+   "line_snapshot": 226,
+   "api": "subprocess.run",
+   "scope": "hook",
+   "flag_kind": "dynamic_helper",
+   "creationflags": "_child_creationflags()",
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 hook_dispatch_log 2300, sessions_db_command 1 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "hook_dispatch_log": 2300,
+    "sessions_db_command": 1
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "d3597b8338de",
+     "line": 226,
+     "func_range": [
+      222,
+      229
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "d3597b8338de",
+     "func_range": [
+      222,
+      229
+     ],
+     "line": 226
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/hooks/tool/log_subagent.py",
+   "func": "run",
+   "line_snapshot": 46,
+   "api": "subprocess.Popen",
+   "scope": "hook",
+   "flag_kind": "kwargs_spread",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 hook_dispatch_log 212 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "hook_dispatch_log": 212
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "dd8485c8f26f",
+     "line": 46,
+     "func_range": [
+      16,
+      52
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "dd8485c8f26f",
+     "func_range": [
+      16,
+      52
+     ],
+     "line": 46
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/hooks/tool/periodic_snapshot.py",
+   "func": "_detach",
+   "line_snapshot": 88,
+   "api": "subprocess.Popen",
+   "scope": "hook",
+   "flag_kind": "kwargs_spread",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 hook_dispatch_log 2507 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "hook_dispatch_log": 2507
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "9a153f73b073",
+     "line": 88,
+     "func_range": [
+      73,
+      97
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "9a153f73b073",
+     "func_range": [
+      73,
+      97
+     ],
+     "line": 88
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/hooks/tool/post_edit_bg.py",
+   "func": "_detach",
+   "line_snapshot": 45,
+   "api": "subprocess.Popen",
+   "scope": "hook",
+   "flag_kind": "kwargs_spread",
+   "creationflags": null,
+   "env": "{**os.environ, **env_add}",
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 hook_dispatch_log 228 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "hook_dispatch_log": 228
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "d7464652bbdb",
+     "line": 45,
+     "func_range": [
+      35,
+      48
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "d7464652bbdb",
+     "func_range": [
+      35,
+      48
+     ],
+     "line": 45
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/hooks/tool/post_write_pycheck.py",
+   "func": "_run",
+   "line_snapshot": 33,
+   "api": "subprocess.Popen",
+   "scope": "hook",
+   "flag_kind": "dynamic_helper",
+   "creationflags": "0 if posix else child_creationflags()",
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 hook_dispatch_log 228 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "hook_dispatch_log": 228
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "c2c6afa83f5d",
+     "line": 33,
+     "func_range": [
+      20,
+      47
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "c2c6afa83f5d",
+     "func_range": [
+      20,
+      47
+     ],
+     "line": 33
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/hooks/tool/post_write_pycheck.py",
+   "func": "_kill_tree",
+   "line_snapshot": 57,
+   "api": "subprocess.run",
+   "scope": "hook",
+   "flag_kind": "dynamic_helper",
+   "creationflags": "child_creationflags()",
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 hook_dispatch_log 228 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "hook_dispatch_log": 228
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "c2c6afa83f5d",
+     "line": 57,
+     "func_range": [
+      50,
+      69
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "c2c6afa83f5d",
+     "func_range": [
+      50,
+      69
+     ],
+     "line": 57
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/hooks/tool/session_write_guard.py",
+   "func": "_dirty",
+   "line_snapshot": 155,
+   "api": "subprocess.run",
+   "scope": "hook",
+   "flag_kind": "dynamic_helper",
+   "creationflags": "_child_creationflags()",
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 hook_dispatch_log 367, sessions_db_command 11 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "hook_dispatch_log": 367,
+    "sessions_db_command": 11
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "aa9449ad7f3b",
+     "line": 155,
+     "func_range": [
+      152,
+      162
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "371c21df9975",
+     "func_range": [
+      152,
+      162
+     ],
+     "line": 155
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/hooks/tool-dispatch.py",
+   "func": "_spawn_start",
+   "line_snapshot": 276,
+   "api": "subprocess.Popen",
+   "scope": "launcher",
+   "flag_kind": "kwargs_spread",
+   "creationflags": null,
+   "env": null,
+   "class": "observed",
+   "why": [
+    "hook-resource outcome=spawn 275회 (2026-12-22T20:06:57 ~ 2026-12-23T10:57:46) · {'secret-scan': 107, 'pre-commit-secrets': 113, 'pre-commit-full-check': 55}",
+    "12-18 실행 추적: 커밋 판정 경우 깊이 1 bash 3개 = secret-scan.sh·pre-commit-secrets.sh·pre-commit-full-check.sh (이 함수가 띄우는 원본 .sh)"
+   ],
+   "file_entry_sources": {
+    "hook_resource_rows": 5988,
+    "sessions_db_command": 32
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "48d86882e5f2",
+     "line": 276,
+     "func_range": [
+      264,
+      295
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "29a592cdd41b",
+     "func_range": [
+      322,
+      353
+     ],
+     "line": 334
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/hooks/tool-dispatch.py",
+   "func": "_kill_tree",
+   "line_snapshot": 363,
+   "api": "subprocess.run",
+   "scope": "launcher",
+   "flag_kind": "constant",
+   "creationflags": "CREATE_NO_WINDOW",
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 hook_resource_rows 5988, sessions_db_command 32 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "hook_resource_rows": 5988,
+    "sessions_db_command": 32
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "48d86882e5f2",
+     "line": 363,
+     "func_range": [
+      357,
+      371
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "29a592cdd41b",
+     "func_range": [
+      415,
+      429
+     ],
+     "line": 421
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/hooks/tool-dispatch.py",
+   "func": "_stop_spawn",
+   "line_snapshot": 516,
+   "api": "subprocess.Popen",
+   "scope": "launcher",
+   "flag_kind": "kwargs_spread",
+   "creationflags": null,
+   "env": "env",
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 hook_resource_rows 5988, sessions_db_command 32 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "hook_resource_rows": 5988,
+    "sessions_db_command": 32
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "48d86882e5f2",
+     "line": 516,
+     "func_range": [
+      500,
+      534
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "29a592cdd41b",
+     "func_range": [
+      558,
+      592
+     ],
+     "line": 574
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/hooks/tool-dispatch.py",
+   "func": "_stop_detach_async",
+   "line_snapshot": 575,
+   "api": "subprocess.Popen",
+   "scope": "launcher",
+   "flag_kind": "kwargs_spread",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 hook_resource_rows 5988, sessions_db_command 32 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "hook_resource_rows": 5988,
+    "sessions_db_command": 32
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "48d86882e5f2",
+     "line": 575,
+     "func_range": [
+      561,
+      591
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "29a592cdd41b",
+     "func_range": [
+      619,
+      649
+     ],
+     "line": 633
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/ab-compare.py",
+   "func": "extract",
+   "line_snapshot": 51,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 6 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 6
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "fa164a9d4890",
+     "line": 51,
+     "func_range": [
+      46,
+      58
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "fa164a9d4890",
+     "func_range": [
+      46,
+      58
+     ],
+     "line": 51
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/ab-compare.py",
+   "func": "extract",
+   "line_snapshot": 53,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 6 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 6
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "fa164a9d4890",
+     "line": 53,
+     "func_range": [
+      46,
+      58
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "fa164a9d4890",
+     "func_range": [
+      46,
+      58
+     ],
+     "line": 53
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/ab-compare.py",
+   "func": "run_once",
+   "line_snapshot": 85,
+   "api": "subprocess.Popen",
+   "scope": "script",
+   "flag_kind": "constant",
+   "creationflags": "getattr(subprocess, \"CREATE_NO_WINDOW\", 0)",
+   "env": "env",
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 6 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 6
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "fa164a9d4890",
+     "line": 85,
+     "func_range": [
+      80,
+      141
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "fa164a9d4890",
+     "func_range": [
+      80,
+      141
+     ],
+     "line": 85
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/ab-compare.py",
+   "func": "main",
+   "line_snapshot": 241,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 6 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 6
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "fa164a9d4890",
+     "line": 241,
+     "func_range": [
+      210,
+      268
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "fa164a9d4890",
+     "func_range": [
+      210,
+      268
+     ],
+     "line": 241
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/adaptive-audit.py",
+   "func": "_run",
+   "line_snapshot": 34,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 2 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 2
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "7ddc6e4c2203",
+     "line": 34,
+     "func_range": [
+      32,
+      37
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "445ccde3f9dd",
+     "func_range": [
+      44,
+      49
+     ],
+     "line": 46
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/ai-collab-report.py",
+   "func": "_git",
+   "line_snapshot": 58,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "kwargs_spread",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 1562 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 1562
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "fce5b0037600",
+     "line": 58,
+     "func_range": [
+      53,
+      63
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "da0d2e0e5133",
+     "func_range": [
+      55,
+      65
+     ],
+     "line": 60
+    },
+    "worktree_modified": true,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/ai-collab-report.py",
+   "func": "_git_batch",
+   "line_snapshot": 103,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "kwargs_spread",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 1562 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 1562
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "fce5b0037600",
+     "line": 103,
+     "func_range": [
+      98,
+      107
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "da0d2e0e5133",
+     "func_range": [
+      100,
+      109
+     ],
+     "line": 105
+    },
+    "worktree_modified": true,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/ai-collab-report.py",
+   "func": "_git_ok",
+   "line_snapshot": 181,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "kwargs_spread",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 1562 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 1562
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "fce5b0037600",
+     "line": 181,
+     "func_range": [
+      178,
+      183
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "da0d2e0e5133",
+     "func_range": [
+      180,
+      185
+     ],
+     "line": 183
+    },
+    "worktree_modified": true,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/ai-collab-report.py",
+   "func": "_local_commits",
+   "line_snapshot": 301,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "kwargs_spread",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 1562 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 1562
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "fce5b0037600",
+     "line": 301,
+     "func_range": [
+      289,
+      322
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "da0d2e0e5133",
+     "func_range": [
+      291,
+      324
+     ],
+     "line": 303
+    },
+    "worktree_modified": true,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/ai-collab-report.py",
+   "func": "_probe_installed",
+   "line_snapshot": 860,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "constant",
+   "creationflags": "getattr(subprocess, \"CREATE_NO_WINDOW\", 0)",
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 1562 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 1562
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "fce5b0037600",
+     "line": 860,
+     "func_range": [
+      854,
+      866
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "da0d2e0e5133",
+     "func_range": [
+      864,
+      876
+     ],
+     "line": 870
+    },
+    "worktree_modified": true,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/ai-collab-report.py",
+   "func": "_read_blob",
+   "line_snapshot": 1471,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "kwargs_spread",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 1562 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 1562
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "fce5b0037600",
+     "line": 1471,
+     "func_range": [
+      1460,
+      1485
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "da0d2e0e5133",
+     "func_range": [
+      1470,
+      1495
+     ],
+     "line": 1481
+    },
+    "worktree_modified": true,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/ai-collab-report.py",
+   "func": "_read_blob",
+   "line_snapshot": 1474,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "kwargs_spread",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 1562 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 1562
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "fce5b0037600",
+     "line": 1474,
+     "func_range": [
+      1460,
+      1485
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "da0d2e0e5133",
+     "func_range": [
+      1470,
+      1495
+     ],
+     "line": 1484
+    },
+    "worktree_modified": true,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/ai-collab-report.py",
+   "func": "_user_decision_commit",
+   "line_snapshot": 1932,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "kwargs_spread",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 1562 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 1562
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "fce5b0037600",
+     "line": 1932,
+     "func_range": [
+      1918,
+      1967
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "da0d2e0e5133",
+     "func_range": [
+      1939,
+      1992
+     ],
+     "line": 1953
+    },
+    "worktree_modified": true,
+    "status": "text_changed"
+   }
+  },
+  {
+   "file": ".claude/scripts/ai-collab-report.py",
+   "func": "cmd_queue",
+   "line_snapshot": 2598,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "kwargs_spread",
+   "creationflags": null,
+   "env": "{**os.environ, \"CLAUDE_PROJECT_DIR\": str(ROOT)}",
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 1562 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 1562
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "fce5b0037600",
+     "line": 2598,
+     "func_range": [
+      2533,
+      2626
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "da0d2e0e5133",
+     "func_range": [
+      2697,
+      2795
+     ],
+     "line": 2767
+    },
+    "worktree_modified": true,
+    "status": "text_changed"
+   }
+  },
+  {
+   "file": ".claude/scripts/ai-collab-report.py",
+   "func": "_spawn_refresh",
+   "line_snapshot": 3205,
+   "api": "subprocess.Popen",
+   "scope": "script",
+   "flag_kind": "constant",
+   "creationflags": "flags",
+   "env": "{**os.environ, \"CLAUDE_PROJECT_DIR\": str(ROOT)}",
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 1562 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 1562
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "fce5b0037600",
+     "line": 3205,
+     "func_range": [
+      3190,
+      3210
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "da0d2e0e5133",
+     "func_range": [
+      3359,
+      3379
+     ],
+     "line": 3374
+    },
+    "worktree_modified": true,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/audit-15-axes.py",
+   "func": "<module>",
+   "line_snapshot": 27,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 4 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 4
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "21443946f04c",
+     "line": 27,
+     "func_range": null
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "edb28f19e6b7"
+    },
+    "worktree_modified": false,
+    "status": "module_level"
+   }
+  },
+  {
+   "file": ".claude/scripts/audit-15-axes.py",
+   "func": "<module>",
+   "line_snapshot": 81,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 4 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 4
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "21443946f04c",
+     "line": 81,
+     "func_range": null
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "edb28f19e6b7"
+    },
+    "worktree_modified": false,
+    "status": "module_level"
+   }
+  },
+  {
+   "file": ".claude/scripts/audit-all.py",
+   "func": "<module>",
+   "line_snapshot": 107,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "unknown",
+   "why": [
+    "명령줄·실행 기록에 이 파일 실행 흔적 없음 (다른 스크립트가 import 해서 부르는 라이브러리일 수 있음 · 함수 단위 기록 없음)"
+   ],
+   "file_entry_sources": {},
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "6e80329f7d20",
+     "line": 107,
+     "func_range": null
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "6e80329f7d20"
+    },
+    "worktree_modified": false,
+    "status": "module_level"
+   }
+  },
+  {
+   "file": ".claude/scripts/audit-all.py",
+   "func": "<module>",
+   "line_snapshot": 124,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "unknown",
+   "why": [
+    "명령줄·실행 기록에 이 파일 실행 흔적 없음 (다른 스크립트가 import 해서 부르는 라이브러리일 수 있음 · 함수 단위 기록 없음)"
+   ],
+   "file_entry_sources": {},
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "6e80329f7d20",
+     "line": 124,
+     "func_range": null
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "6e80329f7d20"
+    },
+    "worktree_modified": false,
+    "status": "module_level"
+   }
+  },
+  {
+   "file": ".claude/scripts/audit-all.py",
+   "func": "<module>",
+   "line_snapshot": 129,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "unknown",
+   "why": [
+    "명령줄·실행 기록에 이 파일 실행 흔적 없음 (다른 스크립트가 import 해서 부르는 라이브러리일 수 있음 · 함수 단위 기록 없음)"
+   ],
+   "file_entry_sources": {},
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "6e80329f7d20",
+     "line": 129,
+     "func_range": null
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "6e80329f7d20"
+    },
+    "worktree_modified": false,
+    "status": "module_level"
+   }
+  },
+  {
+   "file": ".claude/scripts/audit-bat-lines.py",
+   "func": "run_cmd",
+   "line_snapshot": 53,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 1 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 1
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "9abeb9a24459",
+     "line": 53,
+     "func_range": [
+      52,
+      57
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "9abeb9a24459",
+     "func_range": [
+      52,
+      57
+     ],
+     "line": 53
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/audit-install-dryrun.py",
+   "func": "<module>",
+   "line_snapshot": 133,
+   "api": "subprocess.run",
+   "scope": "propagation",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 1 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 1
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "ba3cacf7c61b",
+     "line": 133,
+     "func_range": null
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "ba3cacf7c61b"
+    },
+    "worktree_modified": false,
+    "status": "module_level"
+   }
+  },
+  {
+   "file": ".claude/scripts/compact-policy.py",
+   "func": "_git",
+   "line_snapshot": 67,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "constant",
+   "creationflags": "_NO_WIN",
+   "env": null,
+   "class": "unknown",
+   "why": [
+    "명령줄·실행 기록에 이 파일 실행 흔적 없음 (다른 스크립트가 import 해서 부르는 라이브러리일 수 있음 · 함수 단위 기록 없음)"
+   ],
+   "file_entry_sources": {},
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "ab8c332e52e0",
+     "line": 67,
+     "func_range": [
+      65,
+      71
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "ab8c332e52e0",
+     "func_range": [
+      65,
+      71
+     ],
+     "line": 67
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/compact-policy.py",
+   "func": "_approvals",
+   "line_snapshot": 76,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "constant",
+   "creationflags": "_NO_WIN",
+   "env": null,
+   "class": "unknown",
+   "why": [
+    "명령줄·실행 기록에 이 파일 실행 흔적 없음 (다른 스크립트가 import 해서 부르는 라이브러리일 수 있음 · 함수 단위 기록 없음)"
+   ],
+   "file_entry_sources": {},
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "ab8c332e52e0",
+     "line": 76,
+     "func_range": [
+      74,
+      82
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "ab8c332e52e0",
+     "func_range": [
+      74,
+      82
+     ],
+     "line": 76
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/daily-artifact-refresh.py",
+   "func": "refresh_pptx",
+   "line_snapshot": 166,
+   "api": "subprocess.run",
+   "scope": "scheduler",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 2 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 2
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "dec73c534176",
+     "line": 166,
+     "func_range": [
+      156,
+      205
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "dec73c534176",
+     "func_range": [
+      156,
+      205
+     ],
+     "line": 166
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/design-gate.py",
+   "func": "render_statusline",
+   "line_snapshot": 80,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": "env",
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 10 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 10
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "3183f5c255dc",
+     "line": 80,
+     "func_range": [
+      74,
+      84
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "3183f5c255dc",
+     "func_range": [
+      74,
+      84
+     ],
+     "line": 80
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/design-gate.py",
+   "func": "_ping_pong",
+   "line_snapshot": 127,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 10 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 10
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "3183f5c255dc",
+     "line": 127,
+     "func_range": [
+      124,
+      131
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "3183f5c255dc",
+     "func_range": [
+      124,
+      131
+     ],
+     "line": 127
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/detect-system.py",
+   "func": "detect_gpu_vram_gb",
+   "line_snapshot": 32,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "unknown",
+   "why": [
+    "명령줄·실행 기록에 이 파일 실행 흔적 없음 (다른 스크립트가 import 해서 부르는 라이브러리일 수 있음 · 함수 단위 기록 없음)"
+   ],
+   "file_entry_sources": {},
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "b6ebb5d25e98",
+     "line": 32,
+     "func_range": [
+      27,
+      53
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "b6ebb5d25e98",
+     "func_range": [
+      27,
+      53
+     ],
+     "line": 32
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/detect-system.py",
+   "func": "detect_gpu_vram_gb",
+   "line_snapshot": 42,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "unknown",
+   "why": [
+    "명령줄·실행 기록에 이 파일 실행 흔적 없음 (다른 스크립트가 import 해서 부르는 라이브러리일 수 있음 · 함수 단위 기록 없음)"
+   ],
+   "file_entry_sources": {},
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "b6ebb5d25e98",
+     "line": 42,
+     "func_range": [
+      27,
+      53
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "b6ebb5d25e98",
+     "func_range": [
+      27,
+      53
+     ],
+     "line": 42
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/diet-audit.py",
+   "func": "audit_rules",
+   "line_snapshot": 127,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 2 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 2
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "8a19ef472840",
+     "line": 127,
+     "func_range": [
+      115,
+      163
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "8a19ef472840",
+     "func_range": [
+      115,
+      163
+     ],
+     "line": 127
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/drift-detect.py",
+   "func": "_gated_clean_head",
+   "line_snapshot": 143,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 27 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 27
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "6d773890f188",
+     "line": 143,
+     "func_range": [
+      134,
+      150
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "6d773890f188",
+     "func_range": [
+      134,
+      150
+     ],
+     "line": 143
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/external-watchdog.py",
+   "func": "find_process",
+   "line_snapshot": 68,
+   "api": "subprocess.check_output",
+   "scope": "scheduler",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "unknown",
+   "why": [
+    "예약 작업(Task Scheduler·주기 루프) 실행 — 이 저장소 관측원에 프로세스 생성 기록 없음 (스케줄러 이력은 OS 쪽)"
+   ],
+   "file_entry_sources": {},
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "52df3288fd29",
+     "line": 68,
+     "func_range": [
+      64,
+      77
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "52df3288fd29",
+     "func_range": [
+      64,
+      77
+     ],
+     "line": 68
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/external-watchdog.py",
+   "func": "find_process",
+   "line_snapshot": 74,
+   "api": "subprocess.run",
+   "scope": "scheduler",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "unknown",
+   "why": [
+    "예약 작업(Task Scheduler·주기 루프) 실행 — 이 저장소 관측원에 프로세스 생성 기록 없음 (스케줄러 이력은 OS 쪽)"
+   ],
+   "file_entry_sources": {},
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "52df3288fd29",
+     "line": 74,
+     "func_range": [
+      64,
+      77
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "52df3288fd29",
+     "func_range": [
+      64,
+      77
+     ],
+     "line": 74
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/external-watchdog.py",
+   "func": "windows_toast",
+   "line_snapshot": 96,
+   "api": "subprocess.run",
+   "scope": "scheduler",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "unknown",
+   "why": [
+    "예약 작업(Task Scheduler·주기 루프) 실행 — 이 저장소 관측원에 프로세스 생성 기록 없음 (스케줄러 이력은 OS 쪽)"
+   ],
+   "file_entry_sources": {},
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "52df3288fd29",
+     "line": 96,
+     "func_range": [
+      88,
+      101
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "52df3288fd29",
+     "func_range": [
+      88,
+      101
+     ],
+     "line": 96
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/external-watchdog.py",
+   "func": "restart_vscode",
+   "line_snapshot": 108,
+   "api": "subprocess.run",
+   "scope": "scheduler",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "unknown",
+   "why": [
+    "예약 작업(Task Scheduler·주기 루프) 실행 — 이 저장소 관측원에 프로세스 생성 기록 없음 (스케줄러 이력은 OS 쪽)"
+   ],
+   "file_entry_sources": {},
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "52df3288fd29",
+     "line": 108,
+     "func_range": [
+      104,
+      122
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "52df3288fd29",
+     "func_range": [
+      104,
+      122
+     ],
+     "line": 108
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/external-watchdog.py",
+   "func": "restart_vscode",
+   "line_snapshot": 119,
+   "api": "subprocess.Popen",
+   "scope": "scheduler",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "unknown",
+   "why": [
+    "예약 작업(Task Scheduler·주기 루프) 실행 — 이 저장소 관측원에 프로세스 생성 기록 없음 (스케줄러 이력은 OS 쪽)"
+   ],
+   "file_entry_sources": {},
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "52df3288fd29",
+     "line": 119,
+     "func_range": [
+      104,
+      122
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "52df3288fd29",
+     "func_range": [
+      104,
+      122
+     ],
+     "line": 119
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/final-verification.py",
+   "func": "_run",
+   "line_snapshot": 25,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 1 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 1
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "f9a71e9550dc",
+     "line": 25,
+     "func_range": [
+      23,
+      30
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "371a90ec76ff",
+     "func_range": [
+      35,
+      42
+     ],
+     "line": 37
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/gate-isolated.py",
+   "func": "_git",
+   "line_snapshot": 49,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "constant",
+   "creationflags": "getattr(subprocess, \"CREATE_NO_WINDOW\", 0)",
+   "env": "env",
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 407, regression_gate_history_isolated 164 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 407,
+    "regression_gate_history_isolated": 164
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "a8e6ef6db18a",
+     "line": 49,
+     "func_range": [
+      44,
+      54
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "5c9a96c6e2e6",
+     "func_range": [
+      44,
+      54
+     ],
+     "line": 49
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/gate-isolated.py",
+   "func": "_default_runner",
+   "line_snapshot": 781,
+   "api": "subprocess.Popen",
+   "scope": "script",
+   "flag_kind": "constant",
+   "creationflags": "getattr(subprocess, \"CREATE_NO_WINDOW\", 0)",
+   "env": "env",
+   "class": "observed",
+   "why": [
+    "regression-gate-history.jsonl run.isolated=true 164행 — 이 함수가 띄운 independent_verifier.py regression-gate 자식이 ORCH_GATE_HISTORY_DIR 를 받아 메인 저장소 로그에 씀"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 407,
+    "regression_gate_history_isolated": 164
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "a8e6ef6db18a",
+     "line": 781,
+     "func_range": [
+      774,
+      789
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "5c9a96c6e2e6",
+     "func_range": [
+      861,
+      876
+     ],
+     "line": 868
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/golden-test.py",
+   "func": "_classify",
+   "line_snapshot": 19,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 113 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 113
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "a60823e0185b",
+     "line": 19,
+     "func_range": [
+      18,
+      22
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "356b04a47f0b",
+     "func_range": [
+      18,
+      22
+     ],
+     "line": 19
+    },
+    "worktree_modified": false,
+    "status": "text_changed"
+   }
+  },
+  {
+   "file": ".claude/scripts/golden-test.py",
+   "func": "_run_gate_test",
+   "line_snapshot": 41,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": "dict(_os.environ, CLAUDE_PROJECT_DIR=td, ORCA_TEST_MODE='1')",
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 113 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 113
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "a60823e0185b",
+     "line": 41,
+     "func_range": [
+      30,
+      47
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "356b04a47f0b",
+     "func_range": [
+      30,
+      47
+     ],
+     "line": 41
+    },
+    "worktree_modified": false,
+    "status": "text_changed"
+   }
+  },
+  {
+   "file": ".claude/scripts/golden-test.py",
+   "func": "_run_sr_gate",
+   "line_snapshot": 51,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 113 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 113
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "a60823e0185b",
+     "line": 51,
+     "func_range": [
+      49,
+      53
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "356b04a47f0b",
+     "func_range": [
+      49,
+      53
+     ],
+     "line": 51
+    },
+    "worktree_modified": false,
+    "status": "text_changed"
+   }
+  },
+  {
+   "file": ".claude/scripts/health-check.py",
+   "func": "_run_py",
+   "line_snapshot": 57,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 13 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 13
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "985766e740f7",
+     "line": 57,
+     "func_range": [
+      52,
+      61
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "096cbb181099",
+     "func_range": [
+      64,
+      73
+     ],
+     "line": 69
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/health-check.py",
+   "func": "check_vscode_extensions",
+   "line_snapshot": 269,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 13 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 13
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "985766e740f7",
+     "line": 269,
+     "func_range": [
+      261,
+      333
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "096cbb181099",
+     "func_range": [
+      273,
+      345
+     ],
+     "line": 281
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/hourglass-audit.py",
+   "func": "check_impact",
+   "line_snapshot": 148,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 1 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 1
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "4ff20bbcda90",
+     "line": 148,
+     "func_range": [
+      145,
+      158
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "4ff20bbcda90",
+     "func_range": [
+      145,
+      158
+     ],
+     "line": 148
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/inspect-office-docs.py",
+   "func": "_ensure",
+   "line_snapshot": 14,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "unknown",
+   "why": [
+    "명령줄·실행 기록에 이 파일 실행 흔적 없음 (다른 스크립트가 import 해서 부르는 라이브러리일 수 있음 · 함수 단위 기록 없음)"
+   ],
+   "file_entry_sources": {},
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "ec8987083c0b",
+     "line": 14,
+     "func_range": [
+      10,
+      15
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "ec8987083c0b",
+     "func_range": [
+      10,
+      15
+     ],
+     "line": 14
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/integrated-audit.py",
+   "func": "_run",
+   "line_snapshot": 45,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 2 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 2
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "9404023c409e",
+     "line": 45,
+     "func_range": [
+      43,
+      49
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "6c140b12376e",
+     "func_range": [
+      55,
+      61
+     ],
+     "line": 57
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/integrated-audit.py",
+   "func": "r7_statusline",
+   "line_snapshot": 308,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 2 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 2
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "9404023c409e",
+     "line": 308,
+     "func_range": [
+      302,
+      333
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "6c140b12376e",
+     "func_range": [
+      314,
+      345
+     ],
+     "line": 320
+    },
+    "worktree_modified": false,
+    "status": "text_changed"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/agent_registry.py",
+   "func": "_changed_files",
+   "line_snapshot": 100,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 2 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 2
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "a4437f1d091a",
+     "line": 100,
+     "func_range": [
+      98,
+      102
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "cc7da758901a",
+     "func_range": [
+      163,
+      167
+     ],
+     "line": 165
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/broker.py",
+   "func": "_run",
+   "line_snapshot": 56,
+   "api": "subprocess.run",
+   "scope": "launcher",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": "env",
+   "class": "unknown",
+   "why": [
+    "실행기 — 호출한 쪽 기록만 있고 이 함수 단위 기록 없음"
+   ],
+   "file_entry_sources": {},
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "62aa6635d384",
+     "line": 56,
+     "func_range": [
+      54,
+      59
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "2dceeeec9845",
+     "func_range": [
+      73,
+      78
+     ],
+     "line": 75
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/cli_sentinel.py",
+   "func": "_approval_pending",
+   "line_snapshot": 232,
+   "api": "subprocess.run",
+   "scope": "window_guard",
+   "flag_kind": "dynamic_helper",
+   "creationflags": "_child_creationflags()",
+   "env": null,
+   "class": "unknown",
+   "why": [
+    "cli_sentinel — 실행 기록원 없음"
+   ],
+   "file_entry_sources": {},
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "fa385d93c29a",
+     "line": 232,
+     "func_range": [
+      230,
+      237
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "fa385d93c29a",
+     "func_range": [
+      230,
+      237
+     ],
+     "line": 232
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/cli_sentinel.py",
+   "func": "_preserve",
+   "line_snapshot": 244,
+   "api": "subprocess.run",
+   "scope": "window_guard",
+   "flag_kind": "dynamic_helper",
+   "creationflags": "_child_creationflags()",
+   "env": null,
+   "class": "unknown",
+   "why": [
+    "cli_sentinel — 실행 기록원 없음"
+   ],
+   "file_entry_sources": {},
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "fa385d93c29a",
+     "line": 244,
+     "func_range": [
+      240,
+      253
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "fa385d93c29a",
+     "func_range": [
+      240,
+      253
+     ],
+     "line": 244
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/cli_sentinel.py",
+   "func": "ensure_running",
+   "line_snapshot": 415,
+   "api": "subprocess.Popen",
+   "scope": "window_guard",
+   "flag_kind": "constant",
+   "creationflags": "flags",
+   "env": null,
+   "class": "unknown",
+   "why": [
+    "cli_sentinel — 실행 기록원 없음"
+   ],
+   "file_entry_sources": {},
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "fa385d93c29a",
+     "line": 415,
+     "func_range": [
+      403,
+      418
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "fa385d93c29a",
+     "func_range": [
+      403,
+      418
+     ],
+     "line": 415
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/contract_tests.py",
+   "func": "_git_changed",
+   "line_snapshot": 97,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 3 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 3
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "2c71e1125646",
+     "line": 97,
+     "func_range": [
+      91,
+      104
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "e8a3f9031424",
+     "func_range": [
+      120,
+      133
+     ],
+     "line": 126
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/file_lock_poller.py",
+   "func": "install_tool_if_missing",
+   "line_snapshot": 67,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "unknown",
+   "why": [
+    "명령줄·실행 기록에 이 파일 실행 흔적 없음 (다른 스크립트가 import 해서 부르는 라이브러리일 수 있음 · 함수 단위 기록 없음)"
+   ],
+   "file_entry_sources": {},
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "a2d99c303074",
+     "line": 67,
+     "func_range": [
+      61,
+      71
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "424253abc534",
+     "func_range": [
+      86,
+      96
+     ],
+     "line": 92
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/improvement_db.py",
+   "func": "_git_commit",
+   "line_snapshot": 321,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "constant",
+   "creationflags": "0x08000000 if os.name == \"nt\" else 0",
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 5 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 5
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "0b410133e721",
+     "line": 321,
+     "func_range": [
+      317,
+      325
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "8012851db54e",
+     "func_range": [
+      333,
+      341
+     ],
+     "line": 337
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/improvement_db.py",
+   "func": "_approved_remote",
+   "line_snapshot": 929,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "constant",
+   "creationflags": "nowin",
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 5 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 5
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "0b410133e721",
+     "line": 929,
+     "func_range": [
+      919,
+      935
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "8012851db54e",
+     "func_range": [
+      958,
+      974
+     ],
+     "line": 968
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/improvement_db.py",
+   "func": "_git",
+   "line_snapshot": 1015,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "constant",
+   "creationflags": "nowin",
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 5 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 5
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "0b410133e721",
+     "line": 1015,
+     "func_range": [
+      1014,
+      1015
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "8012851db54e",
+     "func_range": [
+      1053,
+      1054
+     ],
+     "line": 1054
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/improvement_db.py",
+   "func": "_remote_fresh",
+   "line_snapshot": 1320,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "kwargs_spread",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 5 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 5
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "0b410133e721",
+     "line": 1320,
+     "func_range": [
+      1292,
+      1333
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "8012851db54e",
+     "func_range": [
+      1331,
+      1372
+     ],
+     "line": 1359
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/improvement_db.py",
+   "func": "_remote_fresh",
+   "line_snapshot": 1329,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "kwargs_spread",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 5 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 5
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "0b410133e721",
+     "line": 1329,
+     "func_range": [
+      1292,
+      1333
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "8012851db54e",
+     "func_range": [
+      1331,
+      1372
+     ],
+     "line": 1368
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/improvement_db.py",
+   "func": "_sync_cli",
+   "line_snapshot": 1363,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "constant",
+   "creationflags": "0x08000000 if os.name == \"nt\" else 0",
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 5 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 5
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "0b410133e721",
+     "line": 1363,
+     "func_range": [
+      1336,
+      1408
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "8012851db54e",
+     "func_range": [
+      1375,
+      1447
+     ],
+     "line": 1402
+    },
+    "worktree_modified": false,
+    "status": "text_changed"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/independent_verifier.py",
+   "func": "_run_git_in",
+   "line_snapshot": 55,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "kwargs_spread",
+   "creationflags": null,
+   "env": "{**os.environ, \"ALLOW_VISIBLE_WINDOW\": \"1\"}",
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 490, regression_gate_history 218 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 490,
+    "regression_gate_history": 218
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "7921d559515b",
+     "line": 55,
+     "func_range": [
+      52,
+      65
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "f49839a07ecf",
+     "func_range": [
+      81,
+      94
+     ],
+     "line": 84
+    },
+    "worktree_modified": true,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/independent_verifier.py",
+   "func": "_sem_git",
+   "line_snapshot": 127,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 490, regression_gate_history 218 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 490,
+    "regression_gate_history": 218
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "7921d559515b",
+     "line": 127,
+     "func_range": [
+      125,
+      128
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "f49839a07ecf",
+     "func_range": [
+      154,
+      157
+     ],
+     "line": 156
+    },
+    "worktree_modified": true,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/independent_verifier.py",
+   "func": "_pytest_collect",
+   "line_snapshot": 1023,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": "env",
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 490, regression_gate_history 218 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 490,
+    "regression_gate_history": 218
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "7921d559515b",
+     "line": 1023,
+     "func_range": [
+      1016,
+      1039
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "f49839a07ecf",
+     "func_range": [
+      1372,
+      1399
+     ],
+     "line": 1382
+    },
+    "worktree_modified": true,
+    "status": "text_changed"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/independent_verifier.py",
+   "func": "_pytest_batch",
+   "line_snapshot": 1102,
+   "api": "subprocess.Popen",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": "env",
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 490, regression_gate_history 218 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 490,
+    "regression_gate_history": 218
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "7921d559515b",
+     "line": 1102,
+     "func_range": [
+      1085,
+      1151
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "f49839a07ecf",
+     "func_range": [
+      1604,
+      1677
+     ],
+     "line": 1626
+    },
+    "worktree_modified": true,
+    "status": "text_changed"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/independent_verifier.py",
+   "func": "_java_parse",
+   "line_snapshot": 1504,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 490, regression_gate_history 218 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 490,
+    "regression_gate_history": 218
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "7921d559515b",
+     "line": 1504,
+     "func_range": [
+      1484,
+      1533
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "f49839a07ecf",
+     "func_range": [
+      2019,
+      2068
+     ],
+     "line": 2039
+    },
+    "worktree_modified": true,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/independent_verifier.py",
+   "func": "_java_parse",
+   "line_snapshot": 1517,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 490, regression_gate_history 218 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 490,
+    "regression_gate_history": 218
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "7921d559515b",
+     "line": 1517,
+     "func_range": [
+      1484,
+      1533
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "f49839a07ecf",
+     "func_range": [
+      2019,
+      2068
+     ],
+     "line": 2052
+    },
+    "worktree_modified": true,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/independent_verifier.py",
+   "func": "vbs_syntax_problem",
+   "line_snapshot": 1564,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 490, regression_gate_history 218 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 490,
+    "regression_gate_history": 218
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "7921d559515b",
+     "line": 1564,
+     "func_range": [
+      1540,
+      1574
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "f49839a07ecf",
+     "func_range": [
+      2075,
+      2109
+     ],
+     "line": 2099
+    },
+    "worktree_modified": true,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/independent_verifier.py",
+   "func": "staged_syntax_check",
+   "line_snapshot": 1664,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 490, regression_gate_history 218 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 490,
+    "regression_gate_history": 218
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "7921d559515b",
+     "line": 1664,
+     "func_range": [
+      1619,
+      1771
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "f49839a07ecf",
+     "func_range": [
+      2201,
+      2353
+     ],
+     "line": 2246
+    },
+    "worktree_modified": true,
+    "status": "text_changed"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/independent_verifier.py",
+   "func": "staged_syntax_check",
+   "line_snapshot": 1672,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "kwargs_spread",
+   "creationflags": null,
+   "env": "{**os.environ, \"ORCA_PSF\": str(p.resolve())}",
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 490, regression_gate_history 218 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 490,
+    "regression_gate_history": 218
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "7921d559515b",
+     "line": 1672,
+     "func_range": [
+      1619,
+      1771
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "f49839a07ecf",
+     "func_range": [
+      2201,
+      2353
+     ],
+     "line": 2254
+    },
+    "worktree_modified": true,
+    "status": "text_changed"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/independent_verifier.py",
+   "func": "staged_syntax_check",
+   "line_snapshot": 1707,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 490, regression_gate_history 218 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 490,
+    "regression_gate_history": 218
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "7921d559515b",
+     "line": 1707,
+     "func_range": [
+      1619,
+      1771
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "f49839a07ecf",
+     "func_range": [
+      2201,
+      2353
+     ],
+     "line": 2289
+    },
+    "worktree_modified": true,
+    "status": "text_changed"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/independent_verifier.py",
+   "func": "staged_syntax_check",
+   "line_snapshot": 1720,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 490, regression_gate_history 218 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 490,
+    "regression_gate_history": 218
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "7921d559515b",
+     "line": 1720,
+     "func_range": [
+      1619,
+      1771
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "f49839a07ecf",
+     "func_range": [
+      2201,
+      2353
+     ],
+     "line": 2302
+    },
+    "worktree_modified": true,
+    "status": "text_changed"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/independent_verifier.py",
+   "func": "staged_syntax_check",
+   "line_snapshot": 1732,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 490, regression_gate_history 218 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 490,
+    "regression_gate_history": 218
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "7921d559515b",
+     "line": 1732,
+     "func_range": [
+      1619,
+      1771
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "f49839a07ecf",
+     "func_range": [
+      2201,
+      2353
+     ],
+     "line": 2314
+    },
+    "worktree_modified": true,
+    "status": "text_changed"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/independent_verifier.py",
+   "func": "staged_syntax_check",
+   "line_snapshot": 1738,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "kwargs_spread",
+   "creationflags": null,
+   "env": "{**os.environ, \"CLAUDE_PROJECT_DIR\": str(cwd)}",
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 490, regression_gate_history 218 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 490,
+    "regression_gate_history": 218
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "7921d559515b",
+     "line": 1738,
+     "func_range": [
+      1619,
+      1771
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "f49839a07ecf",
+     "func_range": [
+      2201,
+      2353
+     ],
+     "line": 2320
+    },
+    "worktree_modified": true,
+    "status": "text_changed"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/independent_verifier.py",
+   "func": "_svn_changed",
+   "line_snapshot": 1810,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 490, regression_gate_history 218 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 490,
+    "regression_gate_history": 218
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "7921d559515b",
+     "line": 1810,
+     "func_range": [
+      1802,
+      1822
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "f49839a07ecf",
+     "func_range": [
+      2384,
+      2404
+     ],
+     "line": 2392
+    },
+    "worktree_modified": true,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/independent_verifier.py",
+   "func": "_maven_failures",
+   "line_snapshot": 1945,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 490, regression_gate_history 218 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 490,
+    "regression_gate_history": 218
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "7921d559515b",
+     "line": 1945,
+     "func_range": [
+      1930,
+      1964
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "f49839a07ecf",
+     "func_range": [
+      2512,
+      2549
+     ],
+     "line": 2530
+    },
+    "worktree_modified": true,
+    "status": "text_changed"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/independent_verifier.py",
+   "func": "_run_with_peak",
+   "line_snapshot": 2049,
+   "api": "subprocess.Popen",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": "env",
+   "class": "observed",
+   "why": [
+    "regression-gate.*.json 123개에 gate_timing.pytest_processes 합 551 (_pytest_run → _run_with_peak 가 pytest 를 띄운 횟수 기록)"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 490,
+    "regression_gate_history": 218
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "7921d559515b",
+     "line": 2049,
+     "func_range": [
+      2045,
+      2086
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "f49839a07ecf",
+     "func_range": [
+      2680,
+      2730
+     ],
+     "line": 2686
+    },
+    "worktree_modified": true,
+    "status": "text_changed"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/independent_verifier.py",
+   "func": "_perf_measure",
+   "line_snapshot": 3091,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": "env",
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 490, regression_gate_history 218 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 490,
+    "regression_gate_history": 218
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "7921d559515b",
+     "line": 3091,
+     "func_range": [
+      3081,
+      3105
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "f49839a07ecf",
+     "func_range": [
+      4701,
+      4731
+     ],
+     "line": 4714
+    },
+    "worktree_modified": true,
+    "status": "text_changed"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/independent_verifier.py",
+   "func": "_perf_measure",
+   "line_snapshot": 3098,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": "env",
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 490, regression_gate_history 218 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 490,
+    "regression_gate_history": 218
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "7921d559515b",
+     "line": 3098,
+     "func_range": [
+      3081,
+      3105
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "f49839a07ecf",
+     "func_range": [
+      4701,
+      4731
+     ],
+     "line": 4724
+    },
+    "worktree_modified": true,
+    "status": "text_changed"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/independent_verifier.py",
+   "func": "_perf_measure_head",
+   "line_snapshot": 3150,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 490, regression_gate_history 218 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 490,
+    "regression_gate_history": 218
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "7921d559515b",
+     "line": 3150,
+     "func_range": [
+      3144,
+      3172
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "f49839a07ecf",
+     "func_range": [
+      4770,
+      4805
+     ],
+     "line": 4780
+    },
+    "worktree_modified": true,
+    "status": "text_changed"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/independent_verifier.py",
+   "func": "_perf_measure_head",
+   "line_snapshot": 3155,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 490, regression_gate_history 218 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 490,
+    "regression_gate_history": 218
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "7921d559515b",
+     "line": 3155,
+     "func_range": [
+      3144,
+      3172
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "f49839a07ecf",
+     "func_range": [
+      4770,
+      4805
+     ],
+     "line": 4788
+    },
+    "worktree_modified": true,
+    "status": "text_changed"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/independent_verifier.py",
+   "func": "staging_preflight",
+   "line_snapshot": 3305,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": "env",
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 490, regression_gate_history 218 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 490,
+    "regression_gate_history": 218
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "7921d559515b",
+     "line": 3305,
+     "func_range": [
+      3288,
+      3328
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "f49839a07ecf",
+     "func_range": [
+      4970,
+      5010
+     ],
+     "line": 4987
+    },
+    "worktree_modified": true,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/independent_verifier.py",
+   "func": "staging_preflight",
+   "line_snapshot": 3320,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": "env",
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 490, regression_gate_history 218 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 490,
+    "regression_gate_history": 218
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "7921d559515b",
+     "line": 3320,
+     "func_range": [
+      3288,
+      3328
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "f49839a07ecf",
+     "func_range": [
+      4970,
+      5010
+     ],
+     "line": 5002
+    },
+    "worktree_modified": true,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/independent_verifier.py",
+   "func": "preflight_state",
+   "line_snapshot": 3370,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 490, regression_gate_history 218 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 490,
+    "regression_gate_history": 218
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "7921d559515b",
+     "line": 3370,
+     "func_range": [
+      3331,
+      3384
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "f49839a07ecf",
+     "func_range": [
+      5013,
+      5066
+     ],
+     "line": 5052
+    },
+    "worktree_modified": true,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/independent_verifier.py",
+   "func": "codex_check",
+   "line_snapshot": 4336,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": "env",
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 490, regression_gate_history 218 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 490,
+    "regression_gate_history": 218
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "7921d559515b",
+     "line": 4336,
+     "func_range": [
+      4318,
+      4365
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "f49839a07ecf",
+     "func_range": [
+      6335,
+      6382
+     ],
+     "line": 6353
+    },
+    "worktree_modified": true,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/planner.py",
+   "func": "_grep_scan",
+   "line_snapshot": 116,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "kwargs_spread",
+   "creationflags": null,
+   "env": "{**os.environ, \"ALLOW_VISIBLE_WINDOW\": \"1\"}",
+   "class": "unknown",
+   "why": [
+    "명령줄·실행 기록에 이 파일 실행 흔적 없음 (다른 스크립트가 import 해서 부르는 라이브러리일 수 있음 · 함수 단위 기록 없음)"
+   ],
+   "file_entry_sources": {},
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "98d4d9db5eb4",
+     "line": 116,
+     "func_range": [
+      105,
+      130
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "44b9de9a7a30",
+     "func_range": [
+      121,
+      146
+     ],
+     "line": 132
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/real_repair_chain.py",
+   "func": "reproduce_failure",
+   "line_snapshot": 64,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "kwargs_spread",
+   "creationflags": null,
+   "env": "{**os.environ, \"ALLOW_VISIBLE_WINDOW\": \"1\", **_nopyc_env(cwd)}",
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 5 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 5
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "b27a6b5aca6f",
+     "line": 64,
+     "func_range": [
+      57,
+      84
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "da5b52bd4c69",
+     "func_range": [
+      73,
+      100
+     ],
+     "line": 80
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/real_repair_chain.py",
+   "func": "verify_fix",
+   "line_snapshot": 152,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "kwargs_spread",
+   "creationflags": null,
+   "env": "{**os.environ, \"ALLOW_VISIBLE_WINDOW\": \"1\"}",
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 5 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 5
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "b27a6b5aca6f",
+     "line": 152,
+     "func_range": [
+      147,
+      171
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "da5b52bd4c69",
+     "func_range": [
+      163,
+      187
+     ],
+     "line": 168
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/real_repair_chain.py",
+   "func": "check_sandbox_isolation",
+   "line_snapshot": 188,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "kwargs_spread",
+   "creationflags": null,
+   "env": "{**os.environ, \"ALLOW_VISIBLE_WINDOW\": \"1\"}",
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 5 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 5
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "b27a6b5aca6f",
+     "line": 188,
+     "func_range": [
+      174,
+      205
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "da5b52bd4c69",
+     "func_range": [
+      190,
+      221
+     ],
+     "line": 204
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/real_repair_chain.py",
+   "func": "dispatch_agent",
+   "line_snapshot": 275,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": "_agent_env(use_login_auth)",
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 5 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 5
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "b27a6b5aca6f",
+     "line": 275,
+     "func_range": [
+      241,
+      321
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "da5b52bd4c69",
+     "func_range": [
+      257,
+      337
+     ],
+     "line": 291
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/real_repair_chain.py",
+   "func": "_git_out",
+   "line_snapshot": 341,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 5 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 5
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "b27a6b5aca6f",
+     "line": 341,
+     "func_range": [
+      340,
+      343
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "da5b52bd4c69",
+     "func_range": [
+      356,
+      359
+     ],
+     "line": 357
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/repair_sandbox.py",
+   "func": "_git",
+   "line_snapshot": 76,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": "env",
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 81 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 81
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "c8edb0d51445",
+     "line": 76,
+     "func_range": [
+      69,
+      94
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "e456e2a275ef",
+     "func_range": [
+      84,
+      109
+     ],
+     "line": 91
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/repair_sandbox.py",
+   "func": "test",
+   "line_snapshot": 1622,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": "env",
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 81 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 81
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "c8edb0d51445",
+     "line": 1622,
+     "func_range": [
+      1598,
+      1645
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "e456e2a275ef",
+     "func_range": [
+      1662,
+      1709
+     ],
+     "line": 1686
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/runner.py",
+   "func": "_kill_own_tree",
+   "line_snapshot": 155,
+   "api": "subprocess.run",
+   "scope": "launcher",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 4 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 4
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "e02cbe31a3df",
+     "line": 155,
+     "func_range": [
+      140,
+      158
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "ef8550e8208a",
+     "func_range": [
+      156,
+      174
+     ],
+     "line": 171
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/runner.py",
+   "func": "run_tree",
+   "line_snapshot": 176,
+   "api": "subprocess.Popen",
+   "scope": "launcher",
+   "flag_kind": "constant",
+   "creationflags": "flags",
+   "env": "env",
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 4 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 4
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "e02cbe31a3df",
+     "line": 176,
+     "func_range": [
+      161,
+      220
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "ef8550e8208a",
+     "func_range": [
+      177,
+      242
+     ],
+     "line": 196
+    },
+    "worktree_modified": false,
+    "status": "text_changed"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/runner.py",
+   "func": "run",
+   "line_snapshot": 371,
+   "api": "subprocess.Popen",
+   "scope": "launcher",
+   "flag_kind": "kwargs_spread",
+   "creationflags": null,
+   "env": "env",
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 4 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 4
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "e02cbe31a3df",
+     "line": 371,
+     "func_range": [
+      310,
+      442
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "ef8550e8208a",
+     "func_range": [
+      391,
+      523
+     ],
+     "line": 452
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/supervisor.py",
+   "func": "_next_status_hook",
+   "line_snapshot": 691,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "kwargs_spread",
+   "creationflags": null,
+   "env": "{**os.environ, \"PYTHONUTF8\": \"1\", \"PYTHONIOENCODING\": \"utf-8\"}",
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 41 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 41
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "10c934b9e1e0",
+     "line": 691,
+     "func_range": [
+      641,
+      739
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "5276d671c07e",
+     "func_range": [
+      660,
+      758
+     ],
+     "line": 710
+    },
+    "worktree_modified": true,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/supervisor.py",
+   "func": "_next_status_hook",
+   "line_snapshot": 719,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "kwargs_spread",
+   "creationflags": null,
+   "env": "{**os.environ, \"PYTHONUTF8\": \"1\", \"PYTHONIOENCODING\": \"utf-8\"}",
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 41 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 41
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "10c934b9e1e0",
+     "line": 719,
+     "func_range": [
+      641,
+      739
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "5276d671c07e",
+     "func_range": [
+      660,
+      758
+     ],
+     "line": 738
+    },
+    "worktree_modified": true,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/supervisor.py",
+   "func": "_check_approval_gate",
+   "line_snapshot": 795,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 41 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 41
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "10c934b9e1e0",
+     "line": 795,
+     "func_range": [
+      775,
+      815
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "5276d671c07e",
+     "func_range": [
+      794,
+      834
+     ],
+     "line": 814
+    },
+    "worktree_modified": true,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/vcs_capability.py",
+   "func": "_run",
+   "line_snapshot": 37,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 5 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 5
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "153c361e2fcf",
+     "line": 37,
+     "func_range": [
+      31,
+      46
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "db30296d3abc",
+     "func_range": [
+      47,
+      62
+     ],
+     "line": 53
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/vcs_size_limits.py",
+   "func": "_git",
+   "line_snapshot": 210,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 3 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 3
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "34a875fa2909",
+     "line": 210,
+     "func_range": [
+      208,
+      214
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "34a875fa2909",
+     "func_range": [
+      208,
+      214
+     ],
+     "line": 210
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/vcs_size_limits.py",
+   "func": "svn_url",
+   "line_snapshot": 226,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 3 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 3
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "34a875fa2909",
+     "line": 226,
+     "func_range": [
+      224,
+      230
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "34a875fa2909",
+     "func_range": [
+      224,
+      230
+     ],
+     "line": 226
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/vcs_size_limits.py",
+   "func": "_remote_tips",
+   "line_snapshot": 278,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "kwargs_spread",
+   "creationflags": null,
+   "env": "{**os.environ, \"GIT_TERMINAL_PROMPT\": \"0\"}",
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 3 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 3
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "34a875fa2909",
+     "line": 278,
+     "func_range": [
+      271,
+      291
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "34a875fa2909",
+     "func_range": [
+      271,
+      291
+     ],
+     "line": 278
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/verifier_registry.py",
+   "func": "run_verifier",
+   "line_snapshot": 80,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "unknown",
+   "why": [
+    "명령줄·실행 기록에 이 파일 실행 흔적 없음 (다른 스크립트가 import 해서 부르는 라이브러리일 수 있음 · 함수 단위 기록 없음)"
+   ],
+   "file_entry_sources": {},
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "aedb599dd965",
+     "line": 80,
+     "func_range": [
+      58,
+      95
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "aedb599dd965",
+     "func_range": [
+      58,
+      95
+     ],
+     "line": 80
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/watchdog_helpers.py",
+   "func": "spawn_worker",
+   "line_snapshot": 118,
+   "api": "subprocess.Popen",
+   "scope": "scheduler",
+   "flag_kind": "constant",
+   "creationflags": "0x08000000",
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 1 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 1
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "d51293dd3c0e",
+     "line": 118,
+     "func_range": [
+      78,
+      127
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "d51293dd3c0e",
+     "func_range": [
+      78,
+      127
+     ],
+     "line": 118
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/watchdog_helpers.py",
+   "func": "_get_rss_via_tasklist",
+   "line_snapshot": 216,
+   "api": "subprocess.check_output",
+   "scope": "scheduler",
+   "flag_kind": "dynamic_helper",
+   "creationflags": "_child_creationflags()",
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 1 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 1
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "d51293dd3c0e",
+     "line": 216,
+     "func_range": [
+      210,
+      233
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "d51293dd3c0e",
+     "func_range": [
+      210,
+      233
+     ],
+     "line": 216
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/watchdog_helpers.py",
+   "func": "_get_rss_via_ps",
+   "line_snapshot": 241,
+   "api": "subprocess.check_output",
+   "scope": "scheduler",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 1 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 1
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "d51293dd3c0e",
+     "line": 241,
+     "func_range": [
+      236,
+      250
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "d51293dd3c0e",
+     "func_range": [
+      236,
+      250
+     ],
+     "line": 241
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/watchdog_helpers.py",
+   "func": "kill_worker_tree",
+   "line_snapshot": 340,
+   "api": "subprocess.run",
+   "scope": "scheduler",
+   "flag_kind": "dynamic_helper",
+   "creationflags": "_child_creationflags()",
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 1 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 1
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "d51293dd3c0e",
+     "line": 340,
+     "func_range": [
+      302,
+      357
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "d51293dd3c0e",
+     "func_range": [
+      302,
+      357
+     ],
+     "line": 340
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/lib/worker_git.py",
+   "func": "_git",
+   "line_snapshot": 36,
+   "api": "subprocess.run",
+   "scope": "launcher",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 1 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 1
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "7dea68a21002",
+     "line": 36,
+     "func_range": [
+      25,
+      37
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "7dea68a21002",
+     "func_range": [
+      25,
+      37
+     ],
+     "line": 36
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/make-itcen-proposal.py",
+   "func": "<module>",
+   "line_snapshot": 19,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "unknown",
+   "why": [
+    "명령줄·실행 기록에 이 파일 실행 흔적 없음 (다른 스크립트가 import 해서 부르는 라이브러리일 수 있음 · 함수 단위 기록 없음)"
+   ],
+   "file_entry_sources": {},
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "287aca1ce970",
+     "line": 19,
+     "func_range": null
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "287aca1ce970"
+    },
+    "worktree_modified": false,
+    "status": "module_level"
+   }
+  },
+  {
+   "file": ".claude/scripts/mcp-direct-launch.py",
+   "func": "_kill_tree",
+   "line_snapshot": 136,
+   "api": "subprocess.run",
+   "scope": "mcp",
+   "flag_kind": "constant",
+   "creationflags": "NOWIN",
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 10 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 10
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "ead870973ac9",
+     "line": 136,
+     "func_range": [
+      132,
+      140
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "f991e11a3b63",
+     "func_range": [
+      134,
+      142
+     ],
+     "line": 138
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/mcp-direct-launch.py",
+   "func": "_run_tree",
+   "line_snapshot": 147,
+   "api": "subprocess.Popen",
+   "scope": "mcp",
+   "flag_kind": "constant",
+   "creationflags": "NOWIN",
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 10 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 10
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "ead870973ac9",
+     "line": 147,
+     "func_range": [
+      143,
+      158
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "f991e11a3b63",
+     "func_range": [
+      145,
+      160
+     ],
+     "line": 149
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/mcp-direct-launch.py",
+   "func": "probe",
+   "line_snapshot": 183,
+   "api": "subprocess.Popen",
+   "scope": "mcp",
+   "flag_kind": "constant",
+   "creationflags": "NOWIN",
+   "env": "{**os.environ, **(env or {})}",
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 10 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 10
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "ead870973ac9",
+     "line": 183,
+     "func_range": [
+      180,
+      213
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "f991e11a3b63",
+     "func_range": [
+      182,
+      215
+     ],
+     "line": 185
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/merge-to-target.py",
+   "func": "git_history_hashes",
+   "line_snapshot": 73,
+   "api": "subprocess.run",
+   "scope": "propagation",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 412, merge_to_target_runs 196 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 412,
+    "merge_to_target_runs": 196
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "1ace61e562d3",
+     "line": 73,
+     "func_range": [
+      69,
+      87
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "5120d714dad0",
+     "func_range": [
+      74,
+      92
+     ],
+     "line": 78
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/merge-to-target.py",
+   "func": "git_history_hashes",
+   "line_snapshot": 78,
+   "api": "subprocess.run",
+   "scope": "propagation",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 412, merge_to_target_runs 196 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 412,
+    "merge_to_target_runs": 196
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "1ace61e562d3",
+     "line": 78,
+     "func_range": [
+      69,
+      87
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "5120d714dad0",
+     "func_range": [
+      74,
+      92
+     ],
+     "line": 83
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/merge-to-target.py",
+   "func": "three_way",
+   "line_snapshot": 110,
+   "api": "subprocess.run",
+   "scope": "propagation",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 412, merge_to_target_runs 196 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 412,
+    "merge_to_target_runs": 196
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "1ace61e562d3",
+     "line": 110,
+     "func_range": [
+      95,
+      137
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "5120d714dad0",
+     "func_range": [
+      103,
+      153
+     ],
+     "line": 118
+    },
+    "worktree_modified": false,
+    "status": "text_changed"
+   }
+  },
+  {
+   "file": ".claude/scripts/merge-to-target.py",
+   "func": "three_way",
+   "line_snapshot": 117,
+   "api": "subprocess.run",
+   "scope": "propagation",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 412, merge_to_target_runs 196 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 412,
+    "merge_to_target_runs": 196
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "1ace61e562d3",
+     "line": 117,
+     "func_range": [
+      95,
+      137
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "5120d714dad0",
+     "func_range": [
+      103,
+      153
+     ],
+     "line": 125
+    },
+    "worktree_modified": false,
+    "status": "text_changed"
+   }
+  },
+  {
+   "file": ".claude/scripts/merge-to-target.py",
+   "func": "three_way",
+   "line_snapshot": 133,
+   "api": "subprocess.run",
+   "scope": "propagation",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 412, merge_to_target_runs 196 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 412,
+    "merge_to_target_runs": 196
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "1ace61e562d3",
+     "line": 133,
+     "func_range": [
+      95,
+      137
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "5120d714dad0",
+     "func_range": [
+      103,
+      153
+     ],
+     "line": 145
+    },
+    "worktree_modified": false,
+    "status": "text_changed"
+   }
+  },
+  {
+   "file": ".claude/scripts/merge-to-target.py",
+   "func": "kit_newer",
+   "line_snapshot": 243,
+   "api": "subprocess.run",
+   "scope": "propagation",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 412, merge_to_target_runs 196 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 412,
+    "merge_to_target_runs": 196
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "1ace61e562d3",
+     "line": 243,
+     "func_range": [
+      240,
+      247
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "5120d714dad0",
+     "func_range": [
+      256,
+      263
+     ],
+     "line": 259
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/merge-to-target.py",
+   "func": "g",
+   "line_snapshot": 294,
+   "api": "subprocess.run",
+   "scope": "propagation",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 412, merge_to_target_runs 196 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 412,
+    "merge_to_target_runs": 196
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "1ace61e562d3",
+     "line": 294,
+     "func_range": [
+      293,
+      294
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "5120d714dad0",
+     "func_range": [
+      320,
+      321
+     ],
+     "line": 321
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/merge-to-target.py",
+   "func": "get",
+   "line_snapshot": 384,
+   "api": "subprocess.Popen",
+   "scope": "propagation",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 412, merge_to_target_runs 196 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 412,
+    "merge_to_target_runs": 196
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "1ace61e562d3",
+     "line": 384,
+     "func_range": [
+      370,
+      416
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "5120d714dad0",
+     "func_range": [
+      397,
+      443
+     ],
+     "line": 411
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/merge-to-target.py",
+   "func": "g",
+   "line_snapshot": 457,
+   "api": "subprocess.run",
+   "scope": "propagation",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 412, merge_to_target_runs 196 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 412,
+    "merge_to_target_runs": 196
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "1ace61e562d3",
+     "line": 457,
+     "func_range": [
+      456,
+      458
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "5120d714dad0",
+     "func_range": [
+      483,
+      485
+     ],
+     "line": 484
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/merge-to-target.py",
+   "func": "_git_kit",
+   "line_snapshot": 1733,
+   "api": "subprocess.run",
+   "scope": "propagation",
+   "flag_kind": "kwargs_spread",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 412, merge_to_target_runs 196 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 412,
+    "merge_to_target_runs": 196
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "1ace61e562d3",
+     "line": 1733,
+     "func_range": [
+      1732,
+      1734
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "5120d714dad0",
+     "func_range": [
+      1865,
+      1867
+     ],
+     "line": 1866
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/merge-to-target.py",
+   "func": "_merge_one_body",
+   "line_snapshot": 2298,
+   "api": "subprocess.run",
+   "scope": "propagation",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 412, merge_to_target_runs 196 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 412,
+    "merge_to_target_runs": 196
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "1ace61e562d3",
+     "line": 2298,
+     "func_range": [
+      2280,
+      2724
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "5120d714dad0",
+     "func_range": [
+      2426,
+      2887
+     ],
+     "line": 2445
+    },
+    "worktree_modified": false,
+    "status": "text_changed"
+   }
+  },
+  {
+   "file": ".claude/scripts/merge-to-target.py",
+   "func": "_merge_one_body",
+   "line_snapshot": 2324,
+   "api": "subprocess.run",
+   "scope": "propagation",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 412, merge_to_target_runs 196 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 412,
+    "merge_to_target_runs": 196
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "1ace61e562d3",
+     "line": 2324,
+     "func_range": [
+      2280,
+      2724
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "5120d714dad0",
+     "func_range": [
+      2426,
+      2887
+     ],
+     "line": 2471
+    },
+    "worktree_modified": false,
+    "status": "text_changed"
+   }
+  },
+  {
+   "file": ".claude/scripts/merge-to-target.py",
+   "func": "_extract_snapshot",
+   "line_snapshot": 2779,
+   "api": "subprocess.Popen",
+   "scope": "propagation",
+   "flag_kind": "kwargs_spread",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 412, merge_to_target_runs 196 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 412,
+    "merge_to_target_runs": 196
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "1ace61e562d3",
+     "line": 2779,
+     "func_range": [
+      2767,
+      2877
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "5120d714dad0",
+     "func_range": [
+      2930,
+      3040
+     ],
+     "line": 2942
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/merge-to-target.py",
+   "func": "_run_tree",
+   "line_snapshot": 2887,
+   "api": "subprocess.Popen",
+   "scope": "propagation",
+   "flag_kind": "kwargs_spread",
+   "creationflags": null,
+   "env": "env",
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 412, merge_to_target_runs 196 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 412,
+    "merge_to_target_runs": 196
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "1ace61e562d3",
+     "line": 2887,
+     "func_range": [
+      2883,
+      2914
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "5120d714dad0",
+     "func_range": [
+      3046,
+      3077
+     ],
+     "line": 3050
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/notify_desktop.py",
+   "func": "_windows",
+   "line_snapshot": 26,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "unknown",
+   "why": [
+    "명령줄·실행 기록에 이 파일 실행 흔적 없음 (다른 스크립트가 import 해서 부르는 라이브러리일 수 있음 · 함수 단위 기록 없음)"
+   ],
+   "file_entry_sources": {},
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "4274d7ad91e3",
+     "line": 26,
+     "func_range": [
+      12,
+      32
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "4274d7ad91e3",
+     "func_range": [
+      12,
+      32
+     ],
+     "line": 26
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/notify_desktop.py",
+   "func": "_mac",
+   "line_snapshot": 38,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "unknown",
+   "why": [
+    "명령줄·실행 기록에 이 파일 실행 흔적 없음 (다른 스크립트가 import 해서 부르는 라이브러리일 수 있음 · 함수 단위 기록 없음)"
+   ],
+   "file_entry_sources": {},
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "4274d7ad91e3",
+     "line": 38,
+     "func_range": [
+      35,
+      40
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "4274d7ad91e3",
+     "func_range": [
+      35,
+      40
+     ],
+     "line": 38
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/notify_desktop.py",
+   "func": "_linux",
+   "line_snapshot": 45,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "unknown",
+   "why": [
+    "명령줄·실행 기록에 이 파일 실행 흔적 없음 (다른 스크립트가 import 해서 부르는 라이브러리일 수 있음 · 함수 단위 기록 없음)"
+   ],
+   "file_entry_sources": {},
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "4274d7ad91e3",
+     "line": 45,
+     "func_range": [
+      43,
+      49
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "4274d7ad91e3",
+     "func_range": [
+      43,
+      49
+     ],
+     "line": 45
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/orca-10min-loop.py",
+   "func": "run_cleanup_pollution",
+   "line_snapshot": 188,
+   "api": "subprocess.run",
+   "scope": "scheduler",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 8 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 8
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "3b521646e15f",
+     "line": 188,
+     "func_range": [
+      173,
+      210
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "41242aadc6cd",
+     "func_range": [
+      195,
+      232
+     ],
+     "line": 210
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/orca-10min-loop.py",
+   "func": "main",
+   "line_snapshot": 377,
+   "api": "subprocess.run",
+   "scope": "scheduler",
+   "flag_kind": "kwargs_spread",
+   "creationflags": null,
+   "env": "{**os.environ, \"PYTHONUTF8\": \"1\", \"PYTHONIOENCODING\": \"utf-8\"}",
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 8 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 8
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "3b521646e15f",
+     "line": 377,
+     "func_range": [
+      311,
+      459
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "41242aadc6cd",
+     "func_range": [
+      333,
+      506
+     ],
+     "line": 399
+    },
+    "worktree_modified": false,
+    "status": "text_changed"
+   }
+  },
+  {
+   "file": ".claude/scripts/orca-10min-loop.py",
+   "func": "main",
+   "line_snapshot": 399,
+   "api": "subprocess.run",
+   "scope": "scheduler",
+   "flag_kind": "kwargs_spread",
+   "creationflags": null,
+   "env": "{**os.environ, \"PYTHONUTF8\": \"1\", \"PYTHONIOENCODING\": \"utf-8\"}",
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 8 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 8
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "3b521646e15f",
+     "line": 399,
+     "func_range": [
+      311,
+      459
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "41242aadc6cd",
+     "func_range": [
+      333,
+      506
+     ],
+     "line": 421
+    },
+    "worktree_modified": false,
+    "status": "text_changed"
+   }
+  },
+  {
+   "file": ".claude/scripts/orca-10min-loop.py",
+   "func": "main",
+   "line_snapshot": 418,
+   "api": "subprocess.run",
+   "scope": "scheduler",
+   "flag_kind": "kwargs_spread",
+   "creationflags": null,
+   "env": "{**os.environ, \"PYTHONUTF8\": \"1\", \"PYTHONIOENCODING\": \"utf-8\"}",
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 8 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 8
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "3b521646e15f",
+     "line": 418,
+     "func_range": [
+      311,
+      459
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "41242aadc6cd",
+     "func_range": [
+      333,
+      506
+     ],
+     "line": 440
+    },
+    "worktree_modified": false,
+    "status": "text_changed"
+   }
+  },
+  {
+   "file": ".claude/scripts/own-cleanup.py",
+   "func": "_git",
+   "line_snapshot": 454,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": "env",
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 25 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 25
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "5c1e2498d5c2",
+     "line": 454,
+     "func_range": [
+      450,
+      455
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "ccf9859bf9e5",
+     "func_range": [
+      495,
+      500
+     ],
+     "line": 499
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/precommit-encoding-check.py",
+   "func": "blob",
+   "line_snapshot": 27,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "unknown",
+   "why": [
+    "명령줄·실행 기록에 이 파일 실행 흔적 없음 (다른 스크립트가 import 해서 부르는 라이브러리일 수 있음 · 함수 단위 기록 없음)"
+   ],
+   "file_entry_sources": {},
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "6a320c528e8e",
+     "line": 27,
+     "func_range": [
+      26,
+      28
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "6a320c528e8e",
+     "func_range": [
+      26,
+      28
+     ],
+     "line": 27
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/precommit-encoding-check.py",
+   "func": "main",
+   "line_snapshot": 32,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "unknown",
+   "why": [
+    "명령줄·실행 기록에 이 파일 실행 흔적 없음 (다른 스크립트가 import 해서 부르는 라이브러리일 수 있음 · 함수 단위 기록 없음)"
+   ],
+   "file_entry_sources": {},
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "6a320c528e8e",
+     "line": 32,
+     "func_range": [
+      31,
+      59
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "6a320c528e8e",
+     "func_range": [
+      31,
+      59
+     ],
+     "line": 32
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/quality-baseline.py",
+   "func": "_sha",
+   "line_snapshot": 33,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 21 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 21
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "2c5447a5b900",
+     "line": 33,
+     "func_range": [
+      31,
+      35
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "f391eb9bc7c7",
+     "func_range": [
+      31,
+      35
+     ],
+     "line": 33
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/quality-baseline.py",
+   "func": "_code_state",
+   "line_snapshot": 43,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 21 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 21
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "2c5447a5b900",
+     "line": 43,
+     "func_range": [
+      38,
+      54
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "f391eb9bc7c7",
+     "func_range": [
+      38,
+      54
+     ],
+     "line": 43
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/quality-baseline.py",
+   "func": "_code_state",
+   "line_snapshot": 45,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 21 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 21
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "2c5447a5b900",
+     "line": 45,
+     "func_range": [
+      38,
+      54
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "f391eb9bc7c7",
+     "func_range": [
+      38,
+      54
+     ],
+     "line": 45
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/quality-baseline.py",
+   "func": "m03_m04",
+   "line_snapshot": 563,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "constant",
+   "creationflags": "getattr(subprocess, \"CREATE_NO_WINDOW\", 0)",
+   "env": "{**os.environ, \"CLAUDE_PROJECT_DIR\": str(ROOT), \"PYTHONIOENCODING\": \"utf-8\"}",
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 21 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 21
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "2c5447a5b900",
+     "line": 563,
+     "func_range": [
+      548,
+      600
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "f391eb9bc7c7",
+     "func_range": [
+      548,
+      600
+     ],
+     "line": 563
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/quality-baseline.py",
+   "func": "mutate",
+   "line_snapshot": 836,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 21 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 21
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "2c5447a5b900",
+     "line": 836,
+     "func_range": [
+      830,
+      888
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "f391eb9bc7c7",
+     "func_range": [
+      860,
+      918
+     ],
+     "line": 866
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/quality-baseline.py",
+   "func": "mutate",
+   "line_snapshot": 837,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 21 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 21
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "2c5447a5b900",
+     "line": 837,
+     "func_range": [
+      830,
+      888
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "f391eb9bc7c7",
+     "func_range": [
+      860,
+      918
+     ],
+     "line": 867
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/quality-baseline.py",
+   "func": "mutate",
+   "line_snapshot": 854,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 21 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 21
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "2c5447a5b900",
+     "line": 854,
+     "func_range": [
+      830,
+      888
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "f391eb9bc7c7",
+     "func_range": [
+      860,
+      918
+     ],
+     "line": 884
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/quality-baseline.py",
+   "func": "mutate",
+   "line_snapshot": 863,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "kwargs_spread",
+   "creationflags": null,
+   "env": "{**os.environ, \"CLAUDE_PROJECT_DIR\": str(d), \"PYTHONIOENCODING\": \"utf-8\"}",
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 21 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 21
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "2c5447a5b900",
+     "line": 863,
+     "func_range": [
+      830,
+      888
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "f391eb9bc7c7",
+     "func_range": [
+      860,
+      918
+     ],
+     "line": 893
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/quality-self-check.py",
+   "func": "check_resume",
+   "line_snapshot": 216,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 8 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 8
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "9f3d6d019442",
+     "line": 216,
+     "func_range": [
+      173,
+      226
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "9f3d6d019442",
+     "func_range": [
+      173,
+      226
+     ],
+     "line": 216
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/rag-recall.py",
+   "func": "_ensure_chromadb",
+   "line_snapshot": 34,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "unknown",
+   "why": [
+    "명령줄·실행 기록에 이 파일 실행 흔적 없음 (다른 스크립트가 import 해서 부르는 라이브러리일 수 있음 · 함수 단위 기록 없음)"
+   ],
+   "file_entry_sources": {},
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "34520e0ca98f",
+     "line": 34,
+     "func_range": [
+      25,
+      42
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "34520e0ca98f",
+     "func_range": [
+      25,
+      42
+     ],
+     "line": 34
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/recurrence-tracker.py",
+   "func": "_trigger_improvement_start",
+   "line_snapshot": 179,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": "env",
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 17 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 17
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "21d5cef643b0",
+     "line": 179,
+     "func_range": [
+      146,
+      196
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "a0e7d663ff8e",
+     "func_range": [
+      158,
+      208
+     ],
+     "line": 191
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/render-motion.py",
+   "func": "encode",
+   "line_snapshot": 86,
+   "api": "subprocess.run",
+   "scope": "capture",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 2 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 2
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "60fa19ad0310",
+     "line": 86,
+     "func_range": [
+      61,
+      91
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "60fa19ad0310",
+     "func_range": [
+      61,
+      91
+     ],
+     "line": 86
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/render-motion.py",
+   "func": "probe",
+   "line_snapshot": 98,
+   "api": "subprocess.run",
+   "scope": "capture",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 2 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 2
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "60fa19ad0310",
+     "line": 98,
+     "func_range": [
+      94,
+      108
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "60fa19ad0310",
+     "func_range": [
+      94,
+      108
+     ],
+     "line": 98
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/request-ledger.py",
+   "func": "_commit_evidence",
+   "line_snapshot": 849,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 1654 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 1654
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "22829f867004",
+     "line": 849,
+     "func_range": [
+      838,
+      926
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "85d653a0e874",
+     "func_range": [
+      918,
+      1006
+     ],
+     "line": 929
+    },
+    "worktree_modified": false,
+    "status": "text_changed"
+   }
+  },
+  {
+   "file": ".claude/scripts/request-ledger.py",
+   "func": "_commit_evidence",
+   "line_snapshot": 858,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 1654 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 1654
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "22829f867004",
+     "line": 858,
+     "func_range": [
+      838,
+      926
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "85d653a0e874",
+     "func_range": [
+      918,
+      1006
+     ],
+     "line": 938
+    },
+    "worktree_modified": false,
+    "status": "text_changed"
+   }
+  },
+  {
+   "file": ".claude/scripts/request-ledger.py",
+   "func": "_g",
+   "line_snapshot": 874,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 1654 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 1654
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "22829f867004",
+     "line": 874,
+     "func_range": [
+      869,
+      876
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "85d653a0e874",
+     "func_range": [
+      949,
+      956
+     ],
+     "line": 954
+    },
+    "worktree_modified": false,
+    "status": "text_changed"
+   }
+  },
+  {
+   "file": ".claude/scripts/request-ledger.py",
+   "func": "_head",
+   "line_snapshot": 1061,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 1654 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 1654
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "22829f867004",
+     "line": 1061,
+     "func_range": [
+      1058,
+      1064
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "85d653a0e874",
+     "func_range": [
+      1138,
+      1144
+     ],
+     "line": 1141
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/request-ledger.py",
+   "func": "g",
+   "line_snapshot": 1258,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 1654 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 1654
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "22829f867004",
+     "line": 1258,
+     "func_range": [
+      1256,
+      1262
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "85d653a0e874",
+     "func_range": [
+      1370,
+      1376
+     ],
+     "line": 1372
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/request-ledger.py",
+   "func": "_changed_since",
+   "line_snapshot": 1335,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 1654 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 1654
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "22829f867004",
+     "line": 1335,
+     "func_range": [
+      1329,
+      1341
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "85d653a0e874",
+     "func_range": [
+      1443,
+      1455
+     ],
+     "line": 1449
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/request-ledger.py",
+   "func": "_changed_since",
+   "line_snapshot": 1338,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 1654 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 1654
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "22829f867004",
+     "line": 1338,
+     "func_range": [
+      1329,
+      1341
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "85d653a0e874",
+     "func_range": [
+      1443,
+      1455
+     ],
+     "line": 1452
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/request-ledger.py",
+   "func": "_git",
+   "line_snapshot": 1934,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 1654 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 1654
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "22829f867004",
+     "line": 1934,
+     "func_range": [
+      1933,
+      1934
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "85d653a0e874",
+     "func_range": [
+      2962,
+      2969
+     ],
+     "line": 2966
+    },
+    "worktree_modified": false,
+    "status": "text_changed"
+   }
+  },
+  {
+   "file": ".claude/scripts/request-ledger.py",
+   "func": "_undelivered_work",
+   "line_snapshot": 2223,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 1654 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 1654
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "22829f867004",
+     "line": 2223,
+     "func_range": [
+      2213,
+      2241
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "85d653a0e874",
+     "func_range": [
+      3385,
+      3413
+     ],
+     "line": 3395
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/resume-last-24h.py",
+   "func": "section_recent_commits",
+   "line_snapshot": 101,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 4 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 4
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "99e5656328bc",
+     "line": 101,
+     "func_range": [
+      99,
+      110
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "5971da96e8e7",
+     "func_range": [
+      111,
+      122
+     ],
+     "line": 113
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/sandbox-integrity-baseline.py",
+   "func": "_git",
+   "line_snapshot": 42,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 20 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 20
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "d253c0038b5b",
+     "line": 42,
+     "func_range": [
+      41,
+      44
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "d253c0038b5b",
+     "func_range": [
+      41,
+      44
+     ],
+     "line": 42
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/save_solution.py",
+   "func": "_blob_matches",
+   "line_snapshot": 70,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 18 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 18
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "7f62d8008c4a",
+     "line": 70,
+     "func_range": [
+      65,
+      74
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "e0b585cf37d8",
+     "func_range": [
+      77,
+      86
+     ],
+     "line": 82
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/save_solution.py",
+   "func": "_session_commits",
+   "line_snapshot": 93,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 18 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 18
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "7f62d8008c4a",
+     "line": 93,
+     "func_range": [
+      77,
+      130
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "e0b585cf37d8",
+     "func_range": [
+      89,
+      142
+     ],
+     "line": 105
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/save_solution.py",
+   "func": "git",
+   "line_snapshot": 560,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 18 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 18
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "7f62d8008c4a",
+     "line": 560,
+     "func_range": [
+      559,
+      562
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "e0b585cf37d8",
+     "func_range": [
+      573,
+      576
+     ],
+     "line": 574
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/session-snapshot-save.py",
+   "func": "_run",
+   "line_snapshot": 27,
+   "api": "subprocess.check_output",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 2 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 2
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "622e463fb4eb",
+     "line": 27,
+     "func_range": [
+      25,
+      29
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "d30a8a2a7c06",
+     "func_range": [
+      43,
+      47
+     ],
+     "line": 45
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/statusline_context.py",
+   "func": "_spawn_refresh",
+   "line_snapshot": 50,
+   "api": "subprocess.Popen",
+   "scope": "statusline",
+   "flag_kind": "constant",
+   "creationflags": "flags",
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 186 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 186
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "b88fd65f7eb7",
+     "line": 50,
+     "func_range": [
+      40,
+      54
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "919bd8ae7c32",
+     "func_range": [
+      52,
+      66
+     ],
+     "line": 62
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/statusline_context.py",
+   "func": "_spawn",
+   "line_snapshot": 318,
+   "api": "subprocess.run",
+   "scope": "statusline",
+   "flag_kind": "dynamic_helper",
+   "creationflags": "_child_creationflags()",
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 186 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 186
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "b88fd65f7eb7",
+     "line": 318,
+     "func_range": [
+      317,
+      320
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "919bd8ae7c32",
+     "func_range": [
+      329,
+      332
+     ],
+     "line": 330
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/statusline_context.py",
+   "func": "_cached_cmd_run",
+   "line_snapshot": 419,
+   "api": "subprocess.run",
+   "scope": "statusline",
+   "flag_kind": "dynamic_helper",
+   "creationflags": "_child_creationflags()",
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 186 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 186
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "b88fd65f7eb7",
+     "line": 419,
+     "func_range": [
+      416,
+      441
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "919bd8ae7c32",
+     "func_range": [
+      428,
+      453
+     ],
+     "line": 431
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/statusline_context.py",
+   "func": "_ahead_count",
+   "line_snapshot": 1470,
+   "api": "subprocess.run",
+   "scope": "statusline",
+   "flag_kind": "dynamic_helper",
+   "creationflags": "_child_creationflags()",
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 186 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 186
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "b88fd65f7eb7",
+     "line": 1470,
+     "func_range": [
+      1434,
+      1485
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "919bd8ae7c32",
+     "func_range": [
+      1580,
+      1631
+     ],
+     "line": 1616
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/statusline_context.py",
+   "func": "_common_metrics_cached",
+   "line_snapshot": 2013,
+   "api": "subprocess.Popen",
+   "scope": "statusline",
+   "flag_kind": "kwargs_spread",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 186 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 186
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "b88fd65f7eb7",
+     "line": 2013,
+     "func_range": [
+      1983,
+      2027
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "919bd8ae7c32",
+     "func_range": [
+      2129,
+      2173
+     ],
+     "line": 2159
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/statusline_context.py",
+   "func": "_impact_dependents",
+   "line_snapshot": 2113,
+   "api": "subprocess.Popen",
+   "scope": "statusline",
+   "flag_kind": "kwargs_spread",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 186 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 186
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "b88fd65f7eb7",
+     "line": 2113,
+     "func_range": [
+      2078,
+      2116
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "919bd8ae7c32",
+     "func_range": [
+      2224,
+      2262
+     ],
+     "line": 2259
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/suggest-command-from-context.py",
+   "func": "check_external_signals",
+   "line_snapshot": 90,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 4 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 4
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "b26f4790f15a",
+     "line": 90,
+     "func_range": [
+      84,
+      130
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "f68313fc3a69",
+     "func_range": [
+      96,
+      142
+     ],
+     "line": 102
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/sync-plugins.py",
+   "func": "resolve_plugin_order",
+   "line_snapshot": 81,
+   "api": "subprocess.run",
+   "scope": "propagation",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 10 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 10
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "f35059649d3a",
+     "line": 81,
+     "func_range": [
+      77,
+      93
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "f35059649d3a",
+     "func_range": [
+      77,
+      93
+     ],
+     "line": 81
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/sync-plugins.py",
+   "func": "_uncommitted_paths",
+   "line_snapshot": 135,
+   "api": "subprocess.run",
+   "scope": "propagation",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 10 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 10
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "f35059649d3a",
+     "line": 135,
+     "func_range": [
+      120,
+      139
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "f35059649d3a",
+     "func_range": [
+      120,
+      139
+     ],
+     "line": 135
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/target-test-isolated.py",
+   "func": "run_one",
+   "line_snapshot": 119,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": "env",
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 66 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 66
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "be025dd92a09",
+     "line": 119,
+     "func_range": [
+      111,
+      142
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "be025dd92a09",
+     "func_range": [
+      111,
+      142
+     ],
+     "line": 119
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/web-control.py",
+   "func": "_git",
+   "line_snapshot": 64,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "constant",
+   "creationflags": "0x08000000 if os.name == \"nt\" else 0",
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 7 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 7
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "5952d452ce11",
+     "line": 64,
+     "func_range": [
+      62,
+      69
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "a196fe9dfcdb",
+     "func_range": [
+      62,
+      69
+     ],
+     "line": 64
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  },
+  {
+   "file": ".claude/scripts/web-control.py",
+   "func": "_spawn_server",
+   "line_snapshot": 631,
+   "api": "subprocess.Popen",
+   "scope": "script",
+   "flag_kind": "constant",
+   "creationflags": "flags",
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 7 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 7
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "5952d452ce11",
+     "line": 631,
+     "func_range": [
+      615,
+      636
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "a196fe9dfcdb",
+     "func_range": [
+      928,
+      949
+     ],
+     "line": 944
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": ".claude/scripts/workflow-run.py",
+   "func": "_run_one",
+   "line_snapshot": 150,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 9 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 9
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "5a724e8796fd",
+     "line": 150,
+     "func_range": [
+      121,
+      163
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "8653a7aa0cc7",
+     "func_range": [
+      312,
+      375
+     ],
+     "line": 358
+    },
+    "worktree_modified": false,
+    "status": "text_changed"
+   }
+  },
+  {
+   "file": ".claude/scripts/workflow-test-repair.py",
+   "func": "_run",
+   "line_snapshot": 44,
+   "api": "subprocess.run",
+   "scope": "script",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "static_only",
+   "why": [
+    "파일 진입 기록 sessions_db_command 3 · 이 spawn 줄 실행 기록 없음"
+   ],
+   "file_entry_sources": {
+    "sessions_db_command": 3
+   },
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "8a1028b89f64",
+     "line": 44,
+     "func_range": [
+      43,
+      45
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "df995dd567b7",
+     "func_range": [
+      56,
+      58
+     ],
+     "line": 57
+    },
+    "worktree_modified": false,
+    "status": "same_text_moved"
+   }
+  },
+  {
+   "file": "plugins/review_qa/hooks/post_write_pycheck.py",
+   "func": "_run",
+   "line_snapshot": 25,
+   "api": "subprocess.run",
+   "scope": "hook",
+   "flag_kind": "none",
+   "creationflags": null,
+   "env": null,
+   "class": "unknown",
+   "why": [
+    "디스패처 기록(hook-resource·prompt 등록표)에 이 모듈 이름이 없음 — Stop 경로 import(update_notice)·옛 최상위 훅·plugins 복사본"
+   ],
+   "file_entry_sources": {},
+   "version": {
+    "snapshot": {
+     "rev": "13a7d989",
+     "blob": "7bc617e01d5f",
+     "line": 25,
+     "func_range": [
+      24,
+      26
+     ]
+    },
+    "head": {
+     "rev": "905f94b0",
+     "blob": "7bc617e01d5f",
+     "func_range": [
+      24,
+      26
+     ],
+     "line": 25
+    },
+    "worktree_modified": false,
+    "status": "same_text_same_lines"
+   }
+  }
+ ]
+}
