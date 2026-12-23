@@ -41,3 +41,11 @@ C 의 «기한 단축·바로 진행» 은 STD-MEMORY-001(사용자 확정 «80%
 
 - 04:54 게이트 강제 종료(bcmp59pg1)는 이력 행이 없음(끝까지 못 가 기록 전 종료) → 위 집계에 없음 [미측정].
 - pause 상세 물리 % 는 blocked 판정과 다른 측정(같은 함수 안 재측정)이라 판정 순간 값이 아님 [추정: 경계 양쪽 측정].
+
+## 4. 보완 A·B 구현 (12-24 07:34 · 미커밋 · 게이트 대기)
+
+- B 보완: `request-ledger.py _memory_state` = `getattr(_sb, "admission_now", None) or _sb.memory_admission` → 가짜 모듈 계약(test_r375_a79d test_4de3_2) 유지 · a79d + q05 = 45 passed.
+- A: `lib/repair_sandbox.py` 에 `ram_zero_edge(kind, pol)` (정책 RAM 표에서 0 구간 시작 % · 코드에 숫자 없음) + `memory_admission` RAM 분기에서 prior=blocked 이고 물리 % ≥ 경계 − gap 이면 blocked 유지 (사유 «RAM 표 회복 대기»).
+- 역검증 (시험 도우미 `_cm` · 경계 80.0 · gap 5.0 · 물리 77.5): HEAD 판 prior=blocked → normal · 수정 판 prior=blocked → blocked · 수정 판 prior 없음 → normal (종전 그대로) · 수정 판 74.5 prior=blocked → normal (영구 차단 아님).
+- 새 시험 기대값 1건 조정: `test_stop_memory_state_releases_after_hold` 의 해제 값 79.9 → «경계 − gap − 0.5» (A 가 79.9 를 차단 유지하는 것이 의도 · 79.9 는 유지 시간 지나도 blocked 인지 추가 확인) — 새 시험끼리의 기대값 정렬이며 기존 계약 시험 기대값은 바꾸지 않음.
+- 회귀: 두 파일을 쓰는 기존 시험 124파일 병렬(-n 3) 실행 중 — 결과는 다음 갱신에 기입.
