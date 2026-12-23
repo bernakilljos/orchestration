@@ -1,0 +1,277 @@
+{
+ "gate_tree": "5257e556b1bad867378f25dd147293e50e01a2cd",
+ "gate_status": "regression",
+ "gate_summary": "[바뀐 함수 시험 먼저] 36 passed, 19 warnings in 47.81s · [영향 시험 먼저] 6 failed, 3644 passed, 13 skipped, 38 deselected in 6178.71s (1:42:58) · 시간 민감 직렬 격리: 3 failed, 35 passed, 723 deselected in 274.85s (0:04:34) · 격리 유효성 yes · 전체 회귀 생략",
+ "gate_memory_during": {
+  "cpu_avg": 67.0,
+  "cpu_max": 100.0,
+  "cpu_ge90": 423,
+  "cpu_samples": 1431,
+  "cpu_top_when_saturated": [
+   {
+    "cpu": 100.0,
+    "top": [
+     [
+      12.1,
+      "MsMpEng.exe"
+     ],
+     [
+      4.7,
+      "System"
+     ],
+     [
+      3.5,
+      "conhost.exe"
+     ]
+    ]
+   },
+   {
+    "cpu": 100.0,
+    "top": [
+     [
+      12.6,
+      "MsMpEng.exe"
+     ],
+     [
+      4.0,
+      "python.exe"
+     ],
+     [
+      3.5,
+      "python.exe"
+     ]
+    ]
+   },
+   {
+    "cpu": 100.0,
+    "top": [
+     [
+      13.7,
+      "MsMpEng.exe"
+     ],
+     [
+      5.8,
+      "System"
+     ],
+     [
+      4.2,
+      "python.exe"
+     ]
+    ]
+   },
+   {
+    "cpu": 100.0,
+    "top": [
+     [
+      13.2,
+      "MsMpEng.exe"
+     ],
+     [
+      4.5,
+      "file.exe"
+     ],
+     [
+      4.0,
+      "System"
+     ]
+    ]
+   },
+   {
+    "cpu": 100.0,
+    "top": [
+     [
+      18.9,
+      "MsMpEng.exe"
+     ],
+     [
+      4.5,
+      "python.exe"
+     ],
+     [
+      4.4,
+      "file.exe"
+     ]
+    ]
+   }
+  ],
+  "start_pct": 86.0,
+  "peak_pct": 96.7,
+  "start_free_gb": 3.59,
+  "min_free_gb": 0.84,
+  "used_gb": 2.75,
+  "samples": 1432
+ },
+ "recorded_stages": [
+  {
+   "stage": 1,
+   "name": "Preflight",
+   "status": "pass",
+   "planned_count": null,
+   "executed_count": null,
+   "outcome_counts": null,
+   "collection_sec": null,
+   "coordination_sec": null,
+   "duration_sec": 8.759,
+   "setup_call_teardown": "미측정 (게이트 기록에 단계별 칸 없음)",
+   "cpu_ram_io": "미측정 (게이트 전체 memory_during 만 · 단계별 없음)"
+  },
+  {
+   "stage": 2,
+   "name": "Core",
+   "status": "fail",
+   "planned_count": 1734,
+   "executed_count": 1734,
+   "outcome_counts": {
+    "passed": 1729,
+    "failed": 2,
+    "error": 0,
+    "skipped": 3,
+    "xfailed": 0,
+    "xpassed": 0
+   },
+   "collection_sec": 106.69785,
+   "coordination_sec": 132.127265,
+   "duration_sec": null,
+   "setup_call_teardown": "미측정 (게이트 기록에 단계별 칸 없음)",
+   "cpu_ram_io": "미측정 (게이트 전체 memory_during 만 · 단계별 없음)"
+  },
+  {
+   "stage": 3,
+   "name": "Extension",
+   "status": "pass",
+   "planned_count": 77,
+   "executed_count": 77,
+   "outcome_counts": {
+    "passed": 77,
+    "failed": 0,
+    "error": 0,
+    "skipped": 0,
+    "xfailed": 0,
+    "xpassed": 0
+   },
+   "collection_sec": 101.991344,
+   "coordination_sec": 99.098304,
+   "duration_sec": null,
+   "setup_call_teardown": "미측정 (게이트 기록에 단계별 칸 없음)",
+   "cpu_ram_io": "미측정 (게이트 전체 memory_during 만 · 단계별 없음)"
+  },
+  {
+   "stage": 4,
+   "name": "Impact",
+   "status": "fail",
+   "planned_count": 3737,
+   "executed_count": 3737,
+   "outcome_counts": {
+    "passed": 3715,
+    "failed": 9,
+    "error": 0,
+    "skipped": 13,
+    "xfailed": 0,
+    "xpassed": 0
+   },
+   "collection_sec": 106.69785,
+   "coordination_sec": 132.127265,
+   "duration_sec": null,
+   "setup_call_teardown": "미측정 (게이트 기록에 단계별 칸 없음)",
+   "cpu_ram_io": "미측정 (게이트 전체 memory_during 만 · 단계별 없음)"
+  },
+  {
+   "stage": 5,
+   "name": "Integration",
+   "status": "fail",
+   "planned_count": 1926,
+   "executed_count": 1926,
+   "outcome_counts": {
+    "passed": 1909,
+    "failed": 7,
+    "error": 0,
+    "skipped": 10,
+    "xfailed": 0,
+    "xpassed": 0
+   },
+   "collection_sec": 106.69785,
+   "coordination_sec": 132.127265,
+   "duration_sec": null,
+   "setup_call_teardown": "미측정 (게이트 기록에 단계별 칸 없음)",
+   "cpu_ram_io": "미측정 (게이트 전체 memory_during 만 · 단계별 없음)"
+  },
+  {
+   "stage": 6,
+   "name": "Performance",
+   "status": "unmeasured",
+   "planned_count": null,
+   "executed_count": null,
+   "outcome_counts": null,
+   "collection_sec": null,
+   "coordination_sec": null,
+   "duration_sec": null,
+   "setup_call_teardown": "미측정 (게이트 기록에 단계별 칸 없음)",
+   "cpu_ram_io": "미측정 (게이트 전체 memory_during 만 · 단계별 없음)"
+  },
+  {
+   "stage": 7,
+   "name": "Full",
+   "status": "unmeasured",
+   "planned_count": 3737,
+   "executed_count": 3737,
+   "outcome_counts": {
+    "passed": 3715,
+    "failed": 9,
+    "error": 0,
+    "skipped": 13,
+    "xfailed": 0,
+    "xpassed": 0
+   },
+   "collection_sec": 106.69785,
+   "coordination_sec": 132.127265,
+   "duration_sec": null,
+   "setup_call_teardown": "미측정 (게이트 기록에 단계별 칸 없음)",
+   "cpu_ram_io": "미측정 (게이트 전체 memory_during 만 · 단계별 없음)"
+  }
+ ],
+ "static_by_stage": {
+  "integration": {
+   "files": 107,
+   "test_funcs": 1797,
+   "fixtures": 68,
+   "autouse": 12,
+   "session_scope": 0,
+   "module_scope": 8,
+   "subprocess_calls": 569,
+   "uses_tmp_path": 1000,
+   "uses_monkeypatch": 676,
+   "sqlite_connect": 114,
+   "parse_error": 0,
+   "files_with_subprocess": 76
+  },
+  "core": {
+   "files": 255,
+   "test_funcs": 2282,
+   "fixtures": 103,
+   "autouse": 17,
+   "session_scope": 0,
+   "module_scope": 7,
+   "subprocess_calls": 611,
+   "uses_tmp_path": 1293,
+   "uses_monkeypatch": 717,
+   "sqlite_connect": 173,
+   "parse_error": 0,
+   "files_with_subprocess": 146
+  },
+  "extension": {
+   "files": 31,
+   "test_funcs": 168,
+   "fixtures": 11,
+   "autouse": 2,
+   "session_scope": 0,
+   "module_scope": 0,
+   "subprocess_calls": 23,
+   "uses_tmp_path": 64,
+   "uses_monkeypatch": 34,
+   "sqlite_connect": 10,
+   "parse_error": 0,
+   "files_with_subprocess": 8
+  }
+ },
+ "test_files": 393
+}
