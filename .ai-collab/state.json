@@ -274,15 +274,15 @@
       "items_sig": "94f8ac673544"
     },
     "R375": {
-      "head_commit": "a6593ddf4cb2bd305a719ba51145148aa58f6e83",
-      "base_commit": "c28ab2a2e8376a2425164f70d31fab52987aea4a",
-      "range_tip": "a6593ddf4cb2bd305a719ba51145148aa58f6e83",
+      "head_commit": "2606c9a1a93211e22ff4f68ec2156dcb9abf82e0",
+      "base_commit": "a6593ddf4cb2bd305a719ba51145148aa58f6e83",
+      "range_tip": "2606c9a1a93211e22ff4f68ec2156dcb9abf82e0",
       "status": "PARTIAL",
       "report": "reports/R375.md",
-      "reported_at": "2026-12-22T23:32:33+00:00",
+      "reported_at": "2026-12-23T01:42:07+00:00",
       "reviewed": false,
       "items_sig": "22c65a376014",
-      "report_blob": "f99af4b9d9053be1f6a98d0549018b01b46a9229",
+      "report_blob": "f1aa29b101ff280c10aebfb7ff99880592dae8de",
       "report_eps": [
         {
           "path": ".ai-collab/reviews/R375.md",
@@ -290,8 +290,7 @@
           "session": "a834c1bfed39",
           "attempt": 0
         }
-      ],
-      "report_body_updated_at": "2026-12-23T01:32:01+00:00"
+      ]
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -878,7 +877,7 @@
       "report_pushed_at": "2026-12-20T22:12:44+00:00"
     }
   },
-  "last_head": "a6593ddf4cb2bd305a719ba51145148aa58f6e83",
+  "last_head": "2606c9a1a93211e22ff4f68ec2156dcb9abf82e0",
   "seen": {
     ".ai-collab/requests/R329.md": "02f50b98f2798e1038348bd6b6b8696a3c7c6f90",
     ".ai-collab/requests/R332.md": "37119dbcac04fc796584685ce8f8186ad5144911",
@@ -941,7 +940,7 @@
     "R351": "f8000065585ac4d6f6d5e2e8af0c3fa7e5ea5c83",
     "R353": "c839445a89b6943ee02158de3075848c1f6dd940",
     "R354": "be25922efa600c839e07676bd6e40396773dcd7b",
-    "R375": "a6593ddf4cb2bd305a719ba51145148aa58f6e83",
+    "R375": "2606c9a1a93211e22ff4f68ec2156dcb9abf82e0",
     "R369": "70c34eca48e5d80384a2434605540655da75f506",
     "R371": "70c34eca48e5d80384a2434605540655da75f506",
     "R366": "fadbd05b5186cc5274de92c867b7f61eae546623",
@@ -9102,16 +9101,8 @@
       "text": "R375@ce9fa9bd925b14a0 (검토 N10) SIMD: 기존 네이티브 해시·압축·문자열 라이브러리 가속 여부 및 CPU 기능 탐지, Python 루프 대비 실측, 미지원 fallback."
     },
     {
-      "id": "R375@c319ed558553fa3c",
-      "text": "R375@c319ed558553fa3c (검토 N11) GPU: 실제 GPU/VRAM/드라이버/지원 OS 확인 후 nvCOMP 대량 압축·기존 로컬 임베딩/벡터 검색 후보만 비교. 초기화/전송/VRAM/CPU 경쟁 포함 end-to-end 측정. 일반 pytest/Git"
-    },
-    {
       "id": "R375@37432fa824ed2bbe",
       "text": "R375@37432fa824ed2bbe (검토 N2) 동일 데이터 10MB×1, 1MB×10, 100KB×100 및 실제 분포를 예시로 비교(고정 분할 기준 아님). 전체 순차 읽기/부분 조회/한 레코드 변경/append/삭제·rename/동시 읽기쓰기/재시작, col"
-    },
-    {
-      "id": "R375@4e13d0fb2971ca30",
-      "text": "R375@4e13d0fb2971ca30 (검토 N2) LZ4/Zstandard/Snappy/zlib: 기존 level9 대비 level1/6 및 dictionary 후보, 압축률·압축/해제·RSS·전체 wall time 비교. 버전 태그/기존 reader 호환/손상 검"
     },
     {
       "id": "R375@dc992e696e2508d0",
@@ -9198,10 +9189,6 @@
       "text": "R375@63df9e89b157a00e (검토 N4) statusline·Hook·RAG·회귀의 중복 파일 열기/전체 glob/JSON 파싱과 기존 incremental scan을 비교. hot summary와 cold evidence 분리, 변경 없는 파일 재읽기/재"
     },
     {
-      "id": "R375@7925b714177fabf5",
-      "text": "R375@7925b714177fabf5 (검토 N4) Zero-copy: memoryview/readinto 및 지원되는 OS 복사 경로 비교, 실제 복사 횟수/할당/메모리 측정, 불변성·수명 보장."
-    },
-    {
       "id": "R375@3e89fe64abc708b1",
       "text": "R375@3e89fe64abc708b1 (검토 N4) 공통 writer 경계 및 독립 외부 검증: 허용 경로 canonicalization, junction/symlink/경로 탈출 방지, 운영 상태 쓰기·삭제·외부 전송 금지. 시험 전후 운영 원장/DB/상태 해시 및"
     },
@@ -9224,10 +9211,6 @@
     {
       "id": "R375@b6b4e284a70663df",
       "text": "R375@b6b4e284a70663df (검토 N4) 대상별 release/installed/loaded/executed/verified SHA 및 사건 타임라인, 독립 진행/차단/재개/중복/실패 증거를 기존 전파 원장에 기록. 기존 설치/전파 key는 실제 대상 증거"
-    },
-    {
-      "id": "R375@258b734d3b47c968",
-      "text": "R375@258b734d3b47c968 (검토 N5) Buffered I/O: 작은 읽기/쓰기 묶음, 버퍼 크기 실측, fsync/원자 게시/내구성 유지."
     },
     {
       "id": "R375@d2ef5931491a0245",
@@ -9260,10 +9243,6 @@
     {
       "id": "R375@e818ff066bf284ec",
       "text": "R375@e818ff066bf284ec (검토 N6) 원장 대조: 95c5b83e state.requests.R375 head=d73b7546, status PARTIAL, report_blob=90b18c329a53d811a5fc1dd1258eb1f248d6599d;"
-    },
-    {
-      "id": "R375@a58567e78d32c4bd",
-      "text": "R375@a58567e78d32c4bd (검토 N6) SOURCE/WEB: 직접 조사/공식 원문 https://code.claude.com/docs/en/plugins/overview 및 https://code.claude.com/docs/en/hooks ; https"
     },
     {
       "id": "R375@86cf991ba15c3842",
