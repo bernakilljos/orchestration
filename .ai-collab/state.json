@@ -282,7 +282,7 @@
       "reported_at": "2026-12-22T23:32:33+00:00",
       "reviewed": false,
       "items_sig": "22c65a376014",
-      "report_blob": "2d8faac50711eed3a37907ecb44754cd7c206dff",
+      "report_blob": "f99af4b9d9053be1f6a98d0549018b01b46a9229",
       "report_eps": [
         {
           "path": ".ai-collab/reviews/R375.md",
@@ -291,7 +291,7 @@
           "attempt": 0
         }
       ],
-      "report_body_updated_at": "2026-12-23T00:45:02+00:00"
+      "report_body_updated_at": "2026-12-23T01:32:01+00:00"
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -1760,6 +1760,31 @@
       "rid": "R375",
       "at": "2026-12-22T02:36:51+00:00",
       "evidence": "구조화 승인 신호 · evidence_sha c4ba10b44e39da140b61696825cf6226443162fe"
+    },
+    "a58567e78d32c4bd": {
+      "rid": "R375",
+      "at": "2026-12-23T01:15:04+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha a6593ddf4cb2bd305a719ba51145148aa58f6e83"
+    },
+    "4e13d0fb2971ca30": {
+      "rid": "R375",
+      "at": "2026-12-23T01:15:04+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha a6593ddf4cb2bd305a719ba51145148aa58f6e83"
+    },
+    "7925b714177fabf5": {
+      "rid": "R375",
+      "at": "2026-12-23T01:15:04+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha a6593ddf4cb2bd305a719ba51145148aa58f6e83"
+    },
+    "c319ed558553fa3c": {
+      "rid": "R375",
+      "at": "2026-12-23T01:15:04+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha a6593ddf4cb2bd305a719ba51145148aa58f6e83"
+    },
+    "258b734d3b47c968": {
+      "rid": "R375",
+      "at": "2026-12-23T01:15:04+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha a6593ddf4cb2bd305a719ba51145148aa58f6e83"
     }
   },
   "review_items_seen": {
@@ -6462,6 +6487,41 @@
         "evidence": ".ai-collab/evidence/R375/mmap_read_bench_20261222.md — 대상 최대 1.44MiB · 바이트 읽기 2.64ms vs mmap 2.46ms (차 미미) · 비용 = UTF-8 디코드 20~38ms · 실익 없음 → 미채택 근거 기록 (지시 «실익 없는 기술은 미채택 근거 기록»)",
         "at": "2026-12-22T05:50:30+00:00"
       }
+    },
+    "a58567e78d32c4bd": {
+      "독립판정": {
+        "state": "verified",
+        "evidence": "원격 승인 a6593ddf: 기존 c4ba10b4 부분 판정의 조사·alias·DB 호환 범위 보존. 잔여 설치판 namespace 기준은 statusline_propagation_a58567e7_20261222.md §2 및 R375 보고의 Claude 2.1.348, 활성 플러그인 5개, kit 독립 명령 189개 및 대상별 동일 개수, 명칭 참조 0건 제출 증거로 충족 판단. 2026-12-23 공식 https://code.claude.com/doc",
+        "at": "2026-12-23T01:15:04+00:00"
+      }
+    },
+    "4e13d0fb2971ca30": {
+      "독립판정": {
+        "state": "verified",
+        "evidence": "원격 승인 a6593ddf: 83f567b3 codec_compare 및 958c3573 isolated RSS: 실제 186개 gate blob 왕복·level1/6/9·zstd/lz4/snappy·dictionary·손상 검출·기존 reader 거부/태그/원복 대조. isolated RSS 별도 5회(동일 23.42MB 입력, 코덱별 새 프로세스); zlib 유지. 공식 https://docs.python.org/3/library/zlib.html l",
+        "at": "2026-12-23T01:15:04+00:00"
+      }
+    },
+    "7925b714177fabf5": {
+      "독립판정": {
+        "state": "verified",
+        "evidence": "원격 승인 a6593ddf: 기존 12-20 보고의 32MB 4회 교차·memoryview/readinto·shutil.copyfile 및 a647afb0 실제 8파일 30회 decode 포함 비교 대조. 작은 파일 ±0.4ms, 34MB 파일 14ms 절감이나 decode 메모리 지배. 공식 https://docs.python.org/3/library/io.html readinto 사전 할당 writable buffer, https://docs.pyth",
+        "at": "2026-12-23T01:15:04+00:00"
+      }
+    },
+    "c319ed558553fa3c": {
+      "독립판정": {
+        "state": "verified",
+        "evidence": "원격 승인 a6593ddf: 6ace8e26·3d6d65a6 및 c319ed55_gpu_pc_20261222.md: GTX1070Ti sm61/8GB/드라이버·OS, nvCOMP 3버전 실패. 공식 https://docs.nvidia.com/cuda/nvcomp/installation.html Volta sm70+ 확인, 미지원 CPU 유지. 기존 모델 975문단 cold/warm 초기화·전송·CPU/VRAM 비교, GPU 임베딩 후보/CPU 벡터 검색 ",
+        "at": "2026-12-23T01:15:04+00:00"
+      }
+    },
+    "258b734d3b47c968": {
+      "독립판정": {
+        "state": "verified",
+        "evidence": "원격 승인 a6593ddf: afd6633e t05 실측 619390회→1회 write, 1098→256ms 상대 비교. 3693c944 및 현재 statusline_context.py _scan_save에서 json.dumps 동일 separators/UTF8, tmp→os.replace/실패 정리 보존; test_scan_save_single_write의 동일 문자열·1회 write·tmp 제거 단언 및 1 fail→1 pass 보고 검토. 공식 ht",
+        "at": "2026-12-23T01:15:04+00:00"
+      }
     }
   },
   "review_items_history": [
@@ -8752,6 +8812,51 @@
       "at": "2026-12-22T02:36:51+00:00",
       "ident": "1c68e5016915a1fe",
       "commit": "c4ba10b44e39da140b61696825cf6226443162fe",
+      "gen": 0
+    },
+    {
+      "rid": "R375",
+      "key": "a58567e78d32c4bd",
+      "evidence_sha": "a6593ddf4cb2bd305a719ba51145148aa58f6e83",
+      "at": "2026-12-23T01:15:04+00:00",
+      "ident": "0b8cf592fefb4d79",
+      "commit": "63d48c0247df563cbf6ba244f308f3246eb98f6d",
+      "gen": 0
+    },
+    {
+      "rid": "R375",
+      "key": "4e13d0fb2971ca30",
+      "evidence_sha": "a6593ddf4cb2bd305a719ba51145148aa58f6e83",
+      "at": "2026-12-23T01:15:04+00:00",
+      "ident": "5dbd13e806af3148",
+      "commit": "63d48c0247df563cbf6ba244f308f3246eb98f6d",
+      "gen": 0
+    },
+    {
+      "rid": "R375",
+      "key": "7925b714177fabf5",
+      "evidence_sha": "a6593ddf4cb2bd305a719ba51145148aa58f6e83",
+      "at": "2026-12-23T01:15:04+00:00",
+      "ident": "dc38fbd2a68f6db0",
+      "commit": "63d48c0247df563cbf6ba244f308f3246eb98f6d",
+      "gen": 0
+    },
+    {
+      "rid": "R375",
+      "key": "c319ed558553fa3c",
+      "evidence_sha": "a6593ddf4cb2bd305a719ba51145148aa58f6e83",
+      "at": "2026-12-23T01:15:04+00:00",
+      "ident": "319802548656c4e5",
+      "commit": "63d48c0247df563cbf6ba244f308f3246eb98f6d",
+      "gen": 0
+    },
+    {
+      "rid": "R375",
+      "key": "258b734d3b47c968",
+      "evidence_sha": "a6593ddf4cb2bd305a719ba51145148aa58f6e83",
+      "at": "2026-12-23T01:15:04+00:00",
+      "ident": "8542a14eb2215669",
+      "commit": "63d48c0247df563cbf6ba244f308f3246eb98f6d",
       "gen": 0
     }
   ],
