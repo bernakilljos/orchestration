@@ -1,0 +1,199 @@
+{
+ "hot_cold": {
+  "request-ledger.json": {
+   "file_bytes": 1018960,
+   "rows": 771,
+   "by_status": {
+    "completed": {
+     "rows": 398,
+     "bytes": 362573
+    },
+    "verified": {
+     "rows": 243,
+     "bytes": 317499
+    },
+    "deferred": {
+     "rows": 72,
+     "bytes": 136461
+    },
+    "invalid_registration": {
+     "rows": 36,
+     "bytes": 49713
+    },
+    "pending": {
+     "rows": 16,
+     "bytes": 9214
+    },
+    "out_of_scope": {
+     "rows": 6,
+     "bytes": 4448
+    }
+   },
+   "hot_statuses": [
+    "blocked",
+    "in_progress",
+    "partial",
+    "pending"
+   ],
+   "hot_rows": 16,
+   "deferred_rows": 72,
+   "hot_plus_deferred_bytes": 145927,
+   "parse_full_ms": {
+    "first": 14.03,
+    "p50": 12.08,
+    "max": 15.16
+   },
+   "parse_hot_plus_deferred_ms": {
+    "first": 1.6,
+    "p50": 1.88,
+    "max": 2.56
+   }
+  },
+  ".ai-collab/state.json": {
+   "file_bytes": 531240,
+   "top_keys_bytes": {
+    "review_items_seen": 168949,
+    "review_items_criteria": 91760,
+    "review_items_history": 51541,
+    "runnable": 33139,
+    "review_items_done": 29238,
+    "requests": 25665,
+    "review_items_required": 23853,
+    "review_approvals": 13456,
+    "replan_history": 9030,
+    "inflight": 4119,
+    "review_items_groups": 3737,
+    "seen": 2846,
+    "handled": 1768,
+    "acked": 1078,
+    "claims": 864,
+    "reservations": 417,
+    "claim_owner": 200,
+    "review_items_gen": 115,
+    "next_candidate": 69,
+    "last_head": 42,
+    "repository": 28,
+    "last_poll_hit": 27,
+    "p0_streak": 1
+   },
+   "done_items": 137,
+   "sections_done_vs_open": {
+    "review_items_seen": {
+     "items": 249,
+     "items_done": 133,
+     "bytes": 168949,
+     "bytes_done": 87024
+    },
+    "review_items_criteria": {
+     "items": 114,
+     "items_done": 89,
+     "bytes": 91760,
+     "bytes_done": 68431
+    },
+    "review_items_required": {
+     "items": 79,
+     "items_done": 54,
+     "bytes": 23853,
+     "bytes_done": 15314
+    }
+   },
+   "history_lists_bytes": 60571,
+   "hot_only_bytes": 230979,
+   "parse_full_ms": {
+    "first": 6.09,
+    "p50": 4.67,
+    "max": 6.09
+   },
+   "parse_hot_only_ms": {
+    "first": 2.02,
+    "p50": 2.02,
+    "max": 2.27
+   }
+  }
+ },
+ "fts": [
+  {
+   "db": ".claude/state/chromadb/chroma.sqlite3",
+   "bytes": 2318336,
+   "wal_bytes": 0,
+   "journal_mode": "delete",
+   "virtual_tables": [
+    {
+     "name": "embedding_fulltext_search",
+     "module": "fts5",
+     "external_content": false,
+     "contentless": false,
+     "rows": 169
+    }
+   ]
+  },
+  {
+   "db": ".claude/state/improvement/improvement.db",
+   "bytes": 2506752,
+   "wal_bytes": 0,
+   "journal_mode": "wal",
+   "virtual_tables": [
+    {
+     "name": "improvements_fts",
+     "module": "fts5",
+     "external_content": false,
+     "contentless": false,
+     "rows": 4
+    }
+   ],
+   "improvements_sync": {
+    "source_rows": 4,
+    "fts_rows": 4,
+    "missing_in_fts": 0,
+    "orphan_in_fts": 0,
+    "content_mismatch": 0,
+    "mismatch_ids_sample": [],
+    "missing_ids_sample": [],
+    "orphan_ids_sample": []
+   }
+  },
+  {
+   "db": ".claude/state/orca.db",
+   "bytes": 42328064,
+   "wal_bytes": 0,
+   "journal_mode": "wal",
+   "virtual_tables": []
+  },
+  {
+   "db": ".claude/state/sessions.db",
+   "bytes": 130920448,
+   "wal_bytes": 0,
+   "journal_mode": "delete",
+   "virtual_tables": []
+  }
+ ],
+ "readers": {
+  "window": [
+   "2026-12-16T03:13:45.996Z",
+   "2026-12-23T03:13:45.996Z"
+  ],
+  "hook_events_7d": {
+   "Stop": 949,
+   "UserPromptSubmit": 1713
+  },
+  "static_readers_request_ledger": [
+   ".claude/hooks/prompt/ledger_auto_register.py",
+   ".claude/hooks/stop-request-ledger-gate.sh",
+   ".claude/hooks/tool/protect_critical_files.py"
+  ],
+  "static_readers_ai_collab_state": [
+   ".claude/hooks/prompt/_common.py",
+   ".claude/hooks/tool-dispatch.py"
+  ],
+  "request_ledger_parse_ms_7d_estimate": {
+   "full": 32157.0,
+   "hot_plus_deferred": 5004.6,
+   "assumption": "UserPromptSubmit·Stop 1회당 원장 1회 파싱 [추정]"
+  }
+ },
+ "fts_summary": {
+  "dbs": 4,
+  "virtual_tables": 2,
+  "external_content_tables": 0
+ }
+}

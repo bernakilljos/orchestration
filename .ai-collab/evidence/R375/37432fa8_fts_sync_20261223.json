@@ -1,0 +1,217 @@
+{
+  "source": ".claude/state/improvement/improvement.db",
+  "source_bytes": 2506752,
+  "A_real_consistency": {
+    "rows_base": 4,
+    "rows_fts": 4,
+    "only_base": [],
+    "only_base_n": 0,
+    "only_fts": [],
+    "only_fts_n": 0,
+    "content_mismatch_n": 0,
+    "content_mismatch": [],
+    "integrity_check": "ok"
+  },
+  "B_static_write_paths": [
+    {
+      "line": 186,
+      "kind": "UPDATE",
+      "indexed_cols_written": [],
+      "fts_sync_within_12_lines": [],
+      "ok": true
+    },
+    {
+      "line": 245,
+      "kind": "INSERT",
+      "indexed_cols_written": [
+        "conditions",
+        "hypothesis",
+        "method",
+        "title"
+      ],
+      "fts_sync_within_12_lines": [
+        250
+      ],
+      "ok": true
+    },
+    {
+      "line": 278,
+      "kind": "UPDATE",
+      "indexed_cols_written": [
+        "effect"
+      ],
+      "fts_sync_within_12_lines": [
+        284
+      ],
+      "ok": true
+    },
+    {
+      "line": 292,
+      "kind": "UPDATE",
+      "indexed_cols_written": [],
+      "fts_sync_within_12_lines": [],
+      "ok": true
+    },
+    {
+      "line": 307,
+      "kind": "UPDATE",
+      "indexed_cols_written": [],
+      "fts_sync_within_12_lines": [],
+      "ok": true
+    },
+    {
+      "line": 394,
+      "kind": "UPDATE",
+      "indexed_cols_written": [],
+      "fts_sync_within_12_lines": [],
+      "ok": true
+    },
+    {
+      "line": 419,
+      "kind": "INSERT",
+      "indexed_cols_written": [
+        "conditions",
+        "effect",
+        "hypothesis",
+        "method",
+        "title"
+      ],
+      "fts_sync_within_12_lines": [
+        422
+      ],
+      "ok": true
+    },
+    {
+      "line": 429,
+      "kind": "UPDATE",
+      "indexed_cols_written": [
+        "conditions",
+        "effect",
+        "hypothesis",
+        "method",
+        "title"
+      ],
+      "fts_sync_within_12_lines": [
+        432
+      ],
+      "ok": true
+    },
+    {
+      "line": 440,
+      "kind": "UPDATE",
+      "indexed_cols_written": [],
+      "fts_sync_within_12_lines": [],
+      "ok": true
+    },
+    {
+      "line": 889,
+      "kind": "UPDATE",
+      "indexed_cols_written": [],
+      "fts_sync_within_12_lines": [],
+      "ok": true
+    },
+    {
+      "line": 897,
+      "kind": "INSERT",
+      "indexed_cols_written": [
+        "conditions",
+        "effect",
+        "method",
+        "title"
+      ],
+      "fts_sync_within_12_lines": [
+        903
+      ],
+      "ok": true
+    }
+  ],
+  "C_sync_timing": {
+    "n": 4,
+    "median_ms": 0.588,
+    "p95_ms": 1.255,
+    "max_ms": 1.255
+  },
+  "D_atomic_rollback": {
+    "probe_id": 1,
+    "visible_inside_tx": 1,
+    "visible_after_rollback": 0,
+    "mismatch_before": 0,
+    "mismatch_after": 0,
+    "integrity_after": "ok"
+  },
+  "A_after_resync_consistency": {
+    "rows_base": 4,
+    "rows_fts": 4,
+    "only_base": [],
+    "only_base_n": 0,
+    "only_fts": [],
+    "only_fts_n": 0,
+    "content_mismatch_n": 0,
+    "content_mismatch": [],
+    "integrity_check": "ok"
+  },
+  "E_load_synthetic": {
+    "n": 2000,
+    "median_ms_per_row": 4.473,
+    "p95_ms": 7.911,
+    "max_ms": 29.345,
+    "consistency": {
+      "rows_base": 2004,
+      "rows_fts": 2004,
+      "only_base": [],
+      "only_base_n": 0,
+      "only_fts": [],
+      "only_fts_n": 0,
+      "content_mismatch_n": 0,
+      "content_mismatch": [],
+      "integrity_check": "ok"
+    },
+    "fts_match_synthetic": 2000
+  },
+  "F_concurrent_synthetic": {
+    "workers": 4,
+    "per_worker": 250,
+    "committed": 1000,
+    "errors_n": 0,
+    "errors": [],
+    "sec": 8.08,
+    "journal_mode": "wal",
+    "consistency": {
+      "rows_base": 3004,
+      "rows_fts": 3004,
+      "only_base": [],
+      "only_base_n": 0,
+      "only_fts": [],
+      "only_fts_n": 0,
+      "content_mismatch_n": 0,
+      "content_mismatch": [],
+      "integrity_check": "ok"
+    }
+  },
+  "G_crash_kill_synthetic": {
+    "rounds": [
+      {
+        "round": 0,
+        "rc": 1,
+        "rows_written_before_kill": 203,
+        "mismatch": 0,
+        "integrity": "ok"
+      },
+      {
+        "round": 1,
+        "rc": 1,
+        "rows_written_before_kill": 201,
+        "mismatch": 0,
+        "integrity": "ok"
+      },
+      {
+        "round": 2,
+        "rc": 1,
+        "rows_written_before_kill": 210,
+        "mismatch": 0,
+        "integrity": "ok"
+      }
+    ],
+    "all_consistent": true
+  }
+}

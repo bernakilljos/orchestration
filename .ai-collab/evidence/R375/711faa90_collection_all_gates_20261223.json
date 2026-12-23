@@ -1,0 +1,239 @@
+{
+ "source_files": 319,
+ "skipped_files": [],
+ "run_events": 423,
+ "main_runs_with_collection": 51,
+ "serial_runs": 197,
+ "integrity": {
+  "checked": 208,
+  "count_bad": [],
+  "sha_bad": [],
+  "dup": [],
+  "exec_ne_plan": [],
+  "stage_sum_bad": [],
+  "count_bad_n": 0,
+  "sha_bad_n": 0,
+  "dup_n": 0,
+  "exec_ne_plan_n": 0,
+  "stage_sum_bad_n": 0
+ },
+ "integrity_lists_truncated": {},
+ "main_collection_by_workers": {
+  "1": {
+   "collection_sec": {
+    "n": 43,
+    "min": 0.199,
+    "p50": 0.634,
+    "p90": 10.243,
+    "max": 50.315,
+    "sum": 156.579
+   },
+   "items": {
+    "n": 43,
+    "min": 3,
+    "p50": 69,
+    "p90": 625,
+    "max": 4854,
+    "sum": 15871
+   },
+   "sec_per_1000_items": {
+    "n": 43,
+    "min": 2.11,
+    "p50": 11.905,
+    "p90": 41.499,
+    "max": 242.365,
+    "sum": 990.028
+   }
+  },
+  "2-4": {
+   "collection_sec": {
+    "n": 1,
+    "min": 9.297,
+    "p50": 9.297,
+    "p90": 9.297,
+    "max": 9.297,
+    "sum": 9.297
+   },
+   "items": {
+    "n": 1,
+    "min": 2440,
+    "p50": 2440,
+    "p90": 2440,
+    "max": 2440,
+    "sum": 2440
+   },
+   "sec_per_1000_items": {
+    "n": 1,
+    "min": 3.81,
+    "p50": 3.81,
+    "p90": 3.81,
+    "max": 3.81,
+    "sum": 3.81
+   }
+  },
+  "5-7": {
+   "collection_sec": {
+    "n": 5,
+    "min": 5.064,
+    "p50": 9.761,
+    "p90": 19.71,
+    "max": 19.71,
+    "sum": 53.213
+   },
+   "items": {
+    "n": 5,
+    "min": 350,
+    "p50": 1766,
+    "p90": 2387,
+    "max": 2387,
+    "sum": 7645
+   },
+   "sec_per_1000_items": {
+    "n": 5,
+    "min": 5.167,
+    "p50": 6.374,
+    "p90": 14.47,
+    "max": 14.47,
+    "sum": 40.322
+   }
+  },
+  "8+": {
+   "collection_sec": {
+    "n": 2,
+    "min": 9.49,
+    "p50": 18.98,
+    "p90": 28.469,
+    "max": 28.469,
+    "sum": 37.959
+   },
+   "items": {
+    "n": 2,
+    "min": 679,
+    "p50": 2490.5,
+    "p90": 4302,
+    "max": 4302,
+    "sum": 4981
+   },
+   "sec_per_1000_items": {
+    "n": 2,
+    "min": 6.618,
+    "p50": 10.297,
+    "p90": 13.977,
+    "max": 13.977,
+    "sum": 20.595
+   }
+  }
+ },
+ "main_collection_fit": {
+  "a_sec": 1.1,
+  "b_sec_per_worker": 0.132,
+  "c_sec_per_1000_items": 6.102,
+  "r2": 0.627,
+  "n": 51
+ },
+ "serial_recollect": {
+  "stages": 197,
+  "collected_total": 69959,
+  "executed_total": 3282,
+  "deselected_total": 66677,
+  "deselected_ratio": 0.9531,
+  "collection_sec": {
+   "n": 197,
+   "min": 0.173,
+   "p50": 1.046,
+   "p90": 4.49,
+   "max": 14.005,
+   "sum": 326.004
+  },
+  "collection_sec_share_of_stage_collection": 0.1198,
+  "paired_stages": 28,
+  "serial_collection_sec_sum": 33.075,
+  "stage_collection_sec_sum": 276.132
+ },
+ "gate116_854770d08f77": [
+  {
+   "gate": "regression-gate.854770d08f77.json",
+   "at": 1797950711,
+   "phase": "symbol_first",
+   "i": 0,
+   "kind": "main",
+   "role": "primary",
+   "workers": 5,
+   "items": 1889,
+   "collection_sec": 9.760748,
+   "session_sec": 820.130542,
+   "duration_sec": 821.516,
+   "state": "completed"
+  },
+  {
+   "gate": "regression-gate.854770d08f77.json",
+   "at": 1797950711,
+   "phase": "symbol_first",
+   "i": 1,
+   "kind": "serial",
+   "role": "primary",
+   "workers": 1,
+   "items": 14,
+   "collection_sec": 1.922945,
+   "session_sec": 80.07482,
+   "duration_sec": 81.833,
+   "state": "completed"
+  },
+  {
+   "gate": "regression-gate.854770d08f77.json",
+   "at": 1797950711,
+   "phase": "targeted_first",
+   "i": 0,
+   "kind": "main",
+   "role": "primary",
+   "workers": 1,
+   "items": 930,
+   "collection_sec": 11.240741,
+   "session_sec": 1326.763572,
+   "duration_sec": 1328.839,
+   "state": "completed"
+  },
+  {
+   "gate": "regression-gate.854770d08f77.json",
+   "at": 1797950711,
+   "phase": "targeted_first",
+   "i": 1,
+   "kind": "serial",
+   "role": "primary",
+   "workers": 1,
+   "items": 19,
+   "collection_sec": 0.844844,
+   "session_sec": 71.254925,
+   "duration_sec": 80.655,
+   "state": "completed"
+  },
+  {
+   "gate": "regression-gate.854770d08f77.json",
+   "at": 1797950711,
+   "phase": "rest_phase",
+   "i": 0,
+   "kind": "main",
+   "role": "primary",
+   "workers": 3,
+   "items": 2440,
+   "collection_sec": 9.296913,
+   "session_sec": 799.754115,
+   "duration_sec": 801.0,
+   "state": "completed"
+  },
+  {
+   "gate": "regression-gate.854770d08f77.json",
+   "at": 1797950711,
+   "phase": "rest_phase",
+   "i": 1,
+   "kind": "serial",
+   "role": "primary",
+   "workers": 1,
+   "items": 11,
+   "collection_sec": 0.985214,
+   "session_sec": 39.46369,
+   "duration_sec": 95.039,
+   "state": "completed"
+  }
+ ]
+}

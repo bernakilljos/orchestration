@@ -1,0 +1,489 @@
+{
+ "policy_gate_cpu_samples": 3,
+ "expected_cpu_sample_wait_sec_per_admission": 1.5,
+ "run_events": 423,
+ "run_events_with_full_timing": 423,
+ "time_share_of_reservation_plus_duration": {
+  "reservation_wait": 0.0024,
+  "session": 0.9757,
+  "outside": 0.022,
+  "collection_in_session": 0.0029
+ },
+ "main": {
+  "runs": 226,
+  "duration": {
+   "n": 226,
+   "min": 1.987,
+   "p50": 566.037,
+   "p90": 1678.101,
+   "max": 6330.576,
+   "sum": 178961.094
+  },
+  "reservation_wait": {
+   "n": 226,
+   "min": 0.004,
+   "p50": 0.015,
+   "p90": 1.531,
+   "max": 77.996,
+   "sum": 278.993
+  },
+  "session": {
+   "n": 226,
+   "min": 0.395,
+   "p50": 565.103,
+   "p90": 1672.114,
+   "max": 6324.296,
+   "sum": 178488.238
+  },
+  "collection": {
+   "n": 51,
+   "min": 0.199,
+   "p50": 0.73,
+   "p90": 11.241,
+   "max": 50.315,
+   "sum": 257.048
+  },
+  "outside": {
+   "n": 226,
+   "min": 0.813,
+   "p50": 1.875,
+   "p90": 3.239,
+   "max": 13.235,
+   "sum": 472.855
+  },
+  "worker_busy": {
+   "n": 226,
+   "min": 0.247,
+   "p50": 0.948,
+   "p90": 0.992,
+   "max": 0.997,
+   "sum": 195.779
+  },
+  "summary_minus_session": {
+   "n": 197,
+   "min": -0.01,
+   "p50": 0.015,
+   "p90": 0.118,
+   "max": 11.446,
+   "sum": 34.819
+  }
+ },
+ "serial": {
+  "runs": 197,
+  "duration": {
+   "n": 197,
+   "min": 1.044,
+   "p50": 94.706,
+   "p90": 207.488,
+   "max": 386.105,
+   "sum": 20182.983
+  },
+  "reservation_wait": {
+   "n": 197,
+   "min": 0.003,
+   "p50": 0.007,
+   "p90": 0.015,
+   "max": 72.565,
+   "sum": 190.46
+  },
+  "session": {
+   "n": 197,
+   "min": 0.181,
+   "p50": 73.482,
+   "p90": 164.688,
+   "max": 377.492,
+   "sum": 16273.911
+  },
+  "collection": {
+   "n": 197,
+   "min": 0.173,
+   "p50": 1.046,
+   "p90": 4.49,
+   "max": 14.005,
+   "sum": 326.004
+  },
+  "outside": {
+   "n": 197,
+   "min": 0.813,
+   "p50": 6.717,
+   "p90": 51.469,
+   "max": 123.773,
+   "sum": 3909.07
+  },
+  "worker_busy": {
+   "n": 197,
+   "min": 0.0,
+   "p50": 0.983,
+   "p90": 0.991,
+   "max": 0.995,
+   "sum": 182.423
+  },
+  "summary_minus_session": {
+   "n": 197,
+   "min": -0.013,
+   "p50": 4.566,
+   "p90": 49.263,
+   "max": 118.849,
+   "sum": 3523.497
+  }
+ },
+ "reservation_wait_within_0.1s_of_cpu_samples": {
+  "n": 27,
+  "of": 423
+ },
+ "reservation_wait_over_10s": [
+  [
+   "regression-gate.2375d2230f16.json",
+   "symbol_first",
+   "main",
+   77.996088
+  ],
+  [
+   "regression-gate.833ba1cb8bb1.json",
+   "targeted_first",
+   "serial",
+   72.565272
+  ],
+  [
+   "regression-gate.fb423d9dfa26.json",
+   "targeted_first",
+   "main",
+   63.69243
+  ],
+  [
+   "regression-gate.fb423d9dfa26.json",
+   "symbol_first",
+   "main",
+   63.593327
+  ],
+  [
+   "regression-gate.fb423d9dfa26.json",
+   "targeted_first",
+   "serial",
+   55.798681
+  ],
+  [
+   "regression-gate.1733feef82e5.json",
+   "targeted_first",
+   "serial",
+   24.283311
+  ],
+  [
+   "regression-gate.1733feef82e5.json",
+   "rest_phase",
+   "serial",
+   22.604111
+  ]
+ ],
+ "summary_vs_session_mismatch_over_5s": {
+  "n": 96,
+  "examples": [
+   {
+    "gate": "regression-gate.3e3954a6b89d.json",
+    "phase": "rest_phase",
+    "kind": "serial",
+    "duration": 238.314,
+    "session": 114.540993,
+    "summary_in_sec": 233.39,
+    "summary_minus_session": 118.849
+   },
+   {
+    "gate": "regression-gate.e969c801367a.json",
+    "phase": "targeted_first",
+    "kind": "serial",
+    "duration": 278.699,
+    "session": 162.423854,
+    "summary_in_sec": 276.69,
+    "summary_minus_session": 114.266
+   },
+   {
+    "gate": "regression-gate.21a04744c16a.json",
+    "phase": "targeted_first",
+    "kind": "serial",
+    "duration": 211.881,
+    "session": 123.213911,
+    "summary_in_sec": 207.99,
+    "summary_minus_session": 84.776
+   },
+   {
+    "gate": "regression-gate.9690b24a5147.json",
+    "phase": "targeted_first",
+    "kind": "serial",
+    "duration": 286.033,
+    "session": 200.75679,
+    "summary_in_sec": 282.28,
+    "summary_minus_session": 81.523
+   },
+   {
+    "gate": "regression-gate.b36f4fff5ef0.json",
+    "phase": "rest_phase",
+    "kind": "serial",
+    "duration": 221.85,
+    "session": 137.422768,
+    "summary_in_sec": 217.4,
+    "summary_minus_session": 79.977
+   },
+   {
+    "gate": "regression-gate.5b015f2ed89a.json",
+    "phase": "targeted_first",
+    "kind": "serial",
+    "duration": 205.304,
+    "session": 125.017236,
+    "summary_in_sec": 203.96,
+    "summary_minus_session": 78.943
+   },
+   {
+    "gate": "regression-gate.d30fc5411bfd.json",
+    "phase": "rest_phase",
+    "kind": "serial",
+    "duration": 202.196,
+    "session": 126.821782,
+    "summary_in_sec": 200.96,
+    "summary_minus_session": 74.138
+   },
+   {
+    "gate": "regression-gate.2f8351b3d4d4.json",
+    "phase": "rest_phase",
+    "kind": "serial",
+    "duration": 249.844,
+    "session": 179.991704,
+    "summary_in_sec": 247.04,
+    "summary_minus_session": 67.048
+   },
+   {
+    "gate": "regression-gate.dc391acddb26.json",
+    "phase": "rest_phase",
+    "kind": "serial",
+    "duration": 191.212,
+    "session": 121.764835,
+    "summary_in_sec": 185.77,
+    "summary_minus_session": 64.005
+   },
+   {
+    "gate": "regression-gate.264b4300eb4e.json",
+    "phase": "targeted_first",
+    "kind": "serial",
+    "duration": 204.274,
+    "session": 139.025774,
+    "summary_in_sec": 203.0,
+    "summary_minus_session": 63.974
+   },
+   {
+    "gate": "regression-gate.45b222a6326a.json",
+    "phase": "rest_phase",
+    "kind": "serial",
+    "duration": 179.161,
+    "session": 113.150917,
+    "summary_in_sec": 176.07,
+    "summary_minus_session": 62.919
+   },
+   {
+    "gate": "regression-gate.3bc85533bd8a.json",
+    "phase": "rest_phase",
+    "kind": "serial",
+    "duration": 205.794,
+    "session": 142.166516,
+    "summary_in_sec": 204.71,
+    "summary_minus_session": 62.543
+   },
+   {
+    "gate": "regression-gate.453d02635b0d.json",
+    "phase": "rest_phase",
+    "kind": "serial",
+    "duration": 101.895,
+    "session": 39.767404,
+    "summary_in_sec": 99.8,
+    "summary_minus_session": 60.033
+   },
+   {
+    "gate": "regression-gate.58b79f42023f.json",
+    "phase": "rest_phase",
+    "kind": "serial",
+    "duration": 225.584,
+    "session": 164.687577,
+    "summary_in_sec": 224.27,
+    "summary_minus_session": 59.582
+   },
+   {
+    "gate": "regression-gate.3d4ae25fc061.json",
+    "phase": "rest_phase",
+    "kind": "serial",
+    "duration": 247.5,
+    "session": 186.27914,
+    "summary_in_sec": 244.96,
+    "summary_minus_session": 58.681
+   }
+  ]
+ },
+ "outside_over_20s": [
+  [
+   "regression-gate.3e3954a6b89d.json",
+   "rest_phase",
+   "serial",
+   238.314,
+   114.540993,
+   123.773
+  ],
+  [
+   "regression-gate.e969c801367a.json",
+   "targeted_first",
+   "serial",
+   278.699,
+   162.423854,
+   116.275
+  ],
+  [
+   "regression-gate.21a04744c16a.json",
+   "targeted_first",
+   "serial",
+   211.881,
+   123.213911,
+   88.667
+  ],
+  [
+   "regression-gate.9690b24a5147.json",
+   "targeted_first",
+   "serial",
+   286.033,
+   200.75679,
+   85.276
+  ],
+  [
+   "regression-gate.b36f4fff5ef0.json",
+   "rest_phase",
+   "serial",
+   221.85,
+   137.422768,
+   84.427
+  ],
+  [
+   "regression-gate.5b015f2ed89a.json",
+   "targeted_first",
+   "serial",
+   205.304,
+   125.017236,
+   80.287
+  ],
+  [
+   "regression-gate.d30fc5411bfd.json",
+   "rest_phase",
+   "serial",
+   202.196,
+   126.821782,
+   75.374
+  ],
+  [
+   "regression-gate.2f8351b3d4d4.json",
+   "rest_phase",
+   "serial",
+   249.844,
+   179.991704,
+   69.852
+  ],
+  [
+   "regression-gate.dc391acddb26.json",
+   "rest_phase",
+   "serial",
+   191.212,
+   121.764835,
+   69.447
+  ],
+  [
+   "regression-gate.45b222a6326a.json",
+   "rest_phase",
+   "serial",
+   179.161,
+   113.150917,
+   66.01
+  ],
+  [
+   "regression-gate.264b4300eb4e.json",
+   "targeted_first",
+   "serial",
+   204.274,
+   139.025774,
+   65.248
+  ],
+  [
+   "regression-gate.3bc85533bd8a.json",
+   "rest_phase",
+   "serial",
+   205.794,
+   142.166516,
+   63.627
+  ],
+  [
+   "regression-gate.453d02635b0d.json",
+   "rest_phase",
+   "serial",
+   101.895,
+   39.767404,
+   62.128
+  ],
+  [
+   "regression-gate.3d4ae25fc061.json",
+   "rest_phase",
+   "serial",
+   247.5,
+   186.27914,
+   61.221
+  ],
+  [
+   "regression-gate.58b79f42023f.json",
+   "rest_phase",
+   "serial",
+   225.584,
+   164.687577,
+   60.896
+  ],
+  [
+   "regression-gate.5dc3e5f57bdd.json",
+   "rest_phase",
+   "serial",
+   171.032,
+   110.18326,
+   60.849
+  ],
+  [
+   "regression-gate.04ffdf87c187.json",
+   "rest_phase",
+   "serial",
+   148.119,
+   87.550881,
+   60.568
+  ],
+  [
+   "regression-gate.73a20e4d94cc.json",
+   "rest_phase",
+   "serial",
+   252.33,
+   195.717165,
+   56.613
+  ],
+  [
+   "regression-gate.854770d08f77.json",
+   "rest_phase",
+   "serial",
+   95.039,
+   39.46369,
+   55.575
+  ],
+  [
+   "regression-gate.055b074fbf86.json",
+   "rest_phase",
+   "serial",
+   228.686,
+   177.216836,
+   51.469
+  ]
+ ],
+ "phase_coordination": {
+  "n": 226,
+  "min": 1.458,
+  "p50": 13.877,
+  "p90": 57.008,
+  "max": 138.67,
+  "sum": 5550.107
+ },
+ "phase_count": 226
+}

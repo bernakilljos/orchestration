@@ -1,0 +1,1210 @@
+{
+ "root_hint": "<kit_root>",
+ "measured_at": "2026-12-23T12:32:04",
+ "load_at_end": {
+  "cpu_pct_1s": 79.3,
+  "mem_pct": 64.4,
+  "pytest_procs": 10
+ },
+ "A_recorded_reads": {
+  "tool_calls_span": [
+   "2026-04-17T05:56:22.318Z",
+   "2026-12-23T03:13:49.802Z"
+  ],
+  "tool_totals_all_projects": {
+   "Glob": {
+    "calls": 244,
+    "result_chars": 223087
+   },
+   "Grep": {
+    "calls": 1171,
+    "result_chars": 1551116
+   },
+   "Read": {
+    "calls": 3631,
+    "result_chars": 53383471
+   }
+  },
+  "kit_read_files": 690,
+  "kit_read_calls": 2106,
+  "kit_read_result_chars": 17128081,
+  "partial_read_calls": 1479,
+  "reads_per_file_distribution": {
+   "1": 465,
+   "2-4": 158,
+   "5-19": 51,
+   "20+": 16
+  },
+  "top10pct_files_share_of_reads": 0.5988,
+  "top": [
+   {
+    "path": ".claude/scripts/statusline_context.py",
+    "reads": 168,
+    "result_chars": 741002,
+    "partial": 164,
+    "sessions": 23
+   },
+   {
+    "path": ".claude/scripts/lib/independent_verifier.py",
+    "reads": 127,
+    "result_chars": 820804,
+    "partial": 126,
+    "sessions": 13
+   },
+   {
+    "path": ".claude/scripts/ai-collab-report.py",
+    "reads": 77,
+    "result_chars": 424271,
+    "partial": 76,
+    "sessions": 7
+   },
+   {
+    "path": ".claude/scripts/request-ledger.py",
+    "reads": 60,
+    "result_chars": 336159,
+    "partial": 58,
+    "sessions": 15
+   },
+   {
+    "path": ".claude/scripts/merge-to-target.py",
+    "reads": 56,
+    "result_chars": 353400,
+    "partial": 55,
+    "sessions": 10
+   },
+   {
+    "path": ".claude/scripts/lib/supervisor.py",
+    "reads": 49,
+    "result_chars": 547790,
+    "partial": 40,
+    "sessions": 9
+   },
+   {
+    "path": "guide.txt",
+    "reads": 47,
+    "result_chars": 110341,
+    "partial": 46,
+    "sessions": 17
+   },
+   {
+    "path": ".claude/hooks/prompt/ledger_auto_register.py",
+    "reads": 40,
+    "result_chars": 225924,
+    "partial": 35,
+    "sessions": 9
+   },
+   {
+    "path": ".claude/hooks/tool/approval_gate_detect.py",
+    "reads": 35,
+    "result_chars": 209747,
+    "partial": 33,
+    "sessions": 11
+   },
+   {
+    "path": ".claude/scripts/lib/state_db.py",
+    "reads": 29,
+    "result_chars": 125785,
+    "partial": 29,
+    "sessions": 7
+   },
+   {
+    "path": ".claude/settings.json",
+    "reads": 28,
+    "result_chars": 169669,
+    "partial": 23,
+    "sessions": 9
+   },
+   {
+    "path": ".claude/scripts/approval-gate.py",
+    "reads": 25,
+    "result_chars": 148215,
+    "partial": 25,
+    "sessions": 10
+   },
+   {
+    "path": ".claude/scripts/gate-isolated.py",
+    "reads": 25,
+    "result_chars": 190598,
+    "partial": 24,
+    "sessions": 5
+   },
+   {
+    "path": ".claude/hooks/tool-dispatch.py",
+    "reads": 24,
+    "result_chars": 280614,
+    "partial": 19,
+    "sessions": 9
+   },
+   {
+    "path": ".claude/scripts/lib/repair_sandbox.py",
+    "reads": 23,
+    "result_chars": 127371,
+    "partial": 20,
+    "sessions": 8
+   },
+   {
+    "path": ".ai-collab/reviews/R375.md",
+    "reads": 22,
+    "result_chars": 199483,
+    "partial": 19,
+    "sessions": 6
+   },
+   {
+    "path": ".claude/scripts/lib/runner.py",
+    "reads": 18,
+    "result_chars": 111463,
+    "partial": 15,
+    "sessions": 7
+   },
+   {
+    "path": ".claude/scripts/lib/router.py",
+    "reads": 15,
+    "result_chars": 71601,
+    "partial": 13,
+    "sessions": 5
+   },
+   {
+    "path": ".claude/scripts/tests/test_phase17_ops_fixes.py",
+    "reads": 15,
+    "result_chars": 62185,
+    "partial": 15,
+    "sessions": 1
+   },
+   {
+    "path": ".claude/scripts/auto-save-next-actions.py",
+    "reads": 14,
+    "result_chars": 43964,
+    "partial": 14,
+    "sessions": 3
+   },
+   {
+    "path": ".claude/scripts/lib/improvement_db.py",
+    "reads": 13,
+    "result_chars": 77975,
+    "partial": 13,
+    "sessions": 2
+   },
+   {
+    "path": ".claude/scripts/quality-baseline.py",
+    "reads": 12,
+    "result_chars": 29813,
+    "partial": 12,
+    "sessions": 1
+   },
+   {
+    "path": ".claude/hooks/prompt-dispatch.py",
+    "reads": 11,
+    "result_chars": 44302,
+    "partial": 9,
+    "sessions": 7
+   },
+   {
+    "path": ".claude/scripts/lib/tech_discovery.py",
+    "reads": 11,
+    "result_chars": 97423,
+    "partial": 9,
+    "sessions": 4
+   },
+   {
+    "path": ".claude/scripts/own-cleanup.py",
+    "reads": 11,
+    "result_chars": 132782,
+    "partial": 10,
+    "sessions": 3
+   },
+   {
+    "path": ".ai-collab/reports/R375.md",
+    "reads": 11,
+    "result_chars": 52153,
+    "partial": 11,
+    "sessions": 5
+   },
+   {
+    "path": "CLAUDE.md",
+    "reads": 10,
+    "result_chars": 43142,
+    "partial": 10,
+    "sessions": 5
+   },
+   {
+    "path": ".claude/hooks/pre-commit-full-check.sh",
+    "reads": 10,
+    "result_chars": 58982,
+    "partial": 7,
+    "sessions": 8
+   },
+   {
+    "path": ".claude/scripts/resume-last-24h.py",
+    "reads": 10,
+    "result_chars": 20900,
+    "partial": 9,
+    "sessions": 3
+   },
+   {
+    "path": ".claude/hooks/prompt/user_prompt_auto_planner.py",
+    "reads": 10,
+    "result_chars": 38894,
+    "partial": 9,
+    "sessions": 5
+   },
+   {
+    "path": ".claude/scripts/tests/test_phase20_v10_safety.py",
+    "reads": 10,
+    "result_chars": 23342,
+    "partial": 10,
+    "sessions": 5
+   },
+   {
+    "path": ".claude/scripts/lib/agent_registry.py",
+    "reads": 10,
+    "result_chars": 82268,
+    "partial": 9,
+    "sessions": 5
+   },
+   {
+    "path": ".claude/scripts/standing-requirements.py",
+    "reads": 9,
+    "result_chars": 19051,
+    "partial": 8,
+    "sessions": 5
+   },
+   {
+    "path": ".claude/scripts/tests/conftest.py",
+    "reads": 9,
+    "result_chars": 61010,
+    "partial": 5,
+    "sessions": 6
+   },
+   {
+    "path": ".claude/scripts/lib/real_repair_chain.py",
+    "reads": 9,
+    "result_chars": 33139,
+    "partial": 8,
+    "sessions": 5
+   },
+   {
+    "path": ".claude/scripts/lib/broker.py",
+    "reads": 9,
+    "result_chars": 57533,
+    "partial": 8,
+    "sessions": 5
+   },
+   {
+    "path": ".claude/scripts/tests/test_r258_own_cleanup.py",
+    "reads": 9,
+    "result_chars": 33051,
+    "partial": 9,
+    "sessions": 2
+   },
+   {
+    "path": ".claude/scripts/tests/test_merge_pin_20261130.py",
+    "reads": 9,
+    "result_chars": 17442,
+    "partial": 9,
+    "sessions": 2
+   },
+   {
+    "path": ".claude/scripts/recurrence-tracker.py",
+    "reads": 8,
+    "result_chars": 25516,
+    "partial": 7,
+    "sessions": 5
+   },
+   {
+    "path": ".claude/state/next-actions.md",
+    "reads": 8,
+    "result_chars": 83234,
+    "partial": 2,
+    "sessions": 7
+   }
+  ]
+ },
+ "B_call_cost": {
+  "files_measured": 40,
+  "repeat": 7,
+  "process_io_delta": {
+   "read_count": 560,
+   "read_bytes": 49286503,
+   "other_count": 3160
+  },
+  "bytes_measured_once": 7040929,
+  "weighted_by_recorded_reads_us": {
+   "stat": 97212.4,
+   "open_close": 504812.8,
+   "read": 729936.1,
+   "parse": 204518025.6,
+   "sha256": 400204.4,
+   "zlib6": 14413765.1
+  },
+  "rows": [
+   {
+    "path": ".claude/scripts/statusline_context.py",
+    "bytes": 213206,
+    "reads_recorded": 168,
+    "parse_kind": "ast",
+    "first_us": {
+     "stat": 22.3,
+     "open_close": 657.8,
+     "read": 728.4,
+     "parse": 231953.7,
+     "sha256": 385.2,
+     "zlib6": 9622.7
+    },
+    "warm_p50_us": {
+     "stat": 78.1,
+     "open_close": 438.3,
+     "read": 620.4,
+     "parse": 198083.8,
+     "sha256": 332.4,
+     "zlib6": 10807.2
+    }
+   },
+   {
+    "path": ".claude/scripts/lib/independent_verifier.py",
+    "bytes": 407231,
+    "reads_recorded": 127,
+    "parse_kind": "ast",
+    "first_us": {
+     "stat": 23.3,
+     "open_close": 390.9,
+     "read": 714.0,
+     "parse": 403672.9,
+     "sha256": 542.3,
+     "zlib6": 17921.1
+    },
+    "warm_p50_us": {
+     "stat": 81.3,
+     "open_close": 375.6,
+     "read": 659.1,
+     "parse": 356045.5,
+     "sha256": 537.5,
+     "zlib6": 19469.8
+    }
+   },
+   {
+    "path": ".claude/scripts/ai-collab-report.py",
+    "bytes": 271931,
+    "reads_recorded": 77,
+    "parse_kind": "ast",
+    "first_us": {
+     "stat": 23.4,
+     "open_close": 983.3,
+     "read": 661.1,
+     "parse": 445143.8,
+     "sha256": 439.2,
+     "zlib6": 14707.0
+    },
+    "warm_p50_us": {
+     "stat": 105.2,
+     "open_close": 383.0,
+     "read": 637.6,
+     "parse": 577185.4,
+     "sha256": 421.9,
+     "zlib6": 15830.5
+    }
+   },
+   {
+    "path": ".claude/scripts/request-ledger.py",
+    "bytes": 283931,
+    "reads_recorded": 60,
+    "parse_kind": "ast",
+    "first_us": {
+     "stat": 28.4,
+     "open_close": 604.9,
+     "read": 606.8,
+     "parse": 657282.9,
+     "sha256": 500.7,
+     "zlib6": 18785.6
+    },
+    "warm_p50_us": {
+     "stat": 97.8,
+     "open_close": 529.1,
+     "read": 1150.5,
+     "parse": 628354.3,
+     "sha256": 501.4,
+     "zlib6": 19095.8
+    }
+   },
+   {
+    "path": ".claude/scripts/merge-to-target.py",
+    "bytes": 215202,
+    "reads_recorded": 56,
+    "parse_kind": "ast",
+    "first_us": {
+     "stat": 27.1,
+     "open_close": 447.3,
+     "read": 754.5,
+     "parse": 290984.8,
+     "sha256": 353.6,
+     "zlib6": 11855.0
+    },
+    "warm_p50_us": {
+     "stat": 96.2,
+     "open_close": 550.2,
+     "read": 662.3,
+     "parse": 369351.4,
+     "sha256": 392.6,
+     "zlib6": 14607.6
+    }
+   },
+   {
+    "path": ".claude/scripts/lib/supervisor.py",
+    "bytes": 85136,
+    "reads_recorded": 49,
+    "parse_kind": "ast",
+    "first_us": {
+     "stat": 25.5,
+     "open_close": 378.6,
+     "read": 412.3,
+     "parse": 57101.2,
+     "sha256": 190.6,
+     "zlib6": 5810.8
+    },
+    "warm_p50_us": {
+     "stat": 99.0,
+     "open_close": 543.4,
+     "read": 572.1,
+     "parse": 56457.4,
+     "sha256": 170.3,
+     "zlib6": 4304.1
+    }
+   },
+   {
+    "path": "guide.txt",
+    "bytes": 726137,
+    "reads_recorded": 47,
+    "parse_kind": null,
+    "first_us": {
+     "stat": 14.5,
+     "open_close": 457.4,
+     "read": 1330.8,
+     "sha256": 1033.1,
+     "zlib6": 40173.3
+    },
+    "warm_p50_us": {
+     "stat": 94.3,
+     "open_close": 532.5,
+     "read": 1023.7,
+     "sha256": 1046.8,
+     "zlib6": 55125.2
+    }
+   },
+   {
+    "path": ".claude/hooks/prompt/ledger_auto_register.py",
+    "bytes": 51096,
+    "reads_recorded": 40,
+    "parse_kind": "ast",
+    "first_us": {
+     "stat": 27.5,
+     "open_close": 428.7,
+     "read": 2256.1,
+     "parse": 24982.9,
+     "sha256": 111.3,
+     "zlib6": 2740.2
+    },
+    "warm_p50_us": {
+     "stat": 92.8,
+     "open_close": 373.6,
+     "read": 558.2,
+     "parse": 23186.4,
+     "sha256": 107.2,
+     "zlib6": 2802.8
+    }
+   },
+   {
+    "path": ".claude/hooks/tool/approval_gate_detect.py",
+    "bytes": 84295,
+    "reads_recorded": 35,
+    "parse_kind": "ast",
+    "first_us": {
+     "stat": 24.9,
+     "open_close": 500.0,
+     "read": 571.2,
+     "parse": 50758.7,
+     "sha256": 154.2,
+     "zlib6": 4438.3
+    },
+    "warm_p50_us": {
+     "stat": 99.0,
+     "open_close": 482.7,
+     "read": 815.2,
+     "parse": 47651.2,
+     "sha256": 166.3,
+     "zlib6": 5033.5
+    }
+   },
+   {
+    "path": ".claude/scripts/lib/state_db.py",
+    "bytes": 96316,
+    "reads_recorded": 29,
+    "parse_kind": "ast",
+    "first_us": {
+     "stat": 27.1,
+     "open_close": 399.0,
+     "read": 498.5,
+     "parse": 102742.6,
+     "sha256": 171.7,
+     "zlib6": 6293.2
+    },
+    "warm_p50_us": {
+     "stat": 96.8,
+     "open_close": 782.6,
+     "read": 742.2,
+     "parse": 98924.2,
+     "sha256": 173.0,
+     "zlib6": 5173.9
+    }
+   },
+   {
+    "path": ".claude/settings.json",
+    "bytes": 13805,
+    "reads_recorded": 28,
+    "parse_kind": "json",
+    "first_us": {
+     "stat": 23.1,
+     "open_close": 428.2,
+     "read": 608.8,
+     "parse": 297.6,
+     "sha256": 51.5,
+     "zlib6": 494.3
+    },
+    "warm_p50_us": {
+     "stat": 67.2,
+     "open_close": 441.1,
+     "read": 536.9,
+     "parse": 267.4,
+     "sha256": 43.0,
+     "zlib6": 374.4
+    }
+   },
+   {
+    "path": ".claude/scripts/approval-gate.py",
+    "bytes": 47164,
+    "reads_recorded": 25,
+    "parse_kind": "ast",
+    "first_us": {
+     "stat": 30.5,
+     "open_close": 530.5,
+     "read": 645.0,
+     "parse": 27261.9,
+     "sha256": 279.8,
+     "zlib6": 4790.1
+    },
+    "warm_p50_us": {
+     "stat": 90.7,
+     "open_close": 492.2,
+     "read": 473.6,
+     "parse": 19832.1,
+     "sha256": 105.2,
+     "zlib6": 2539.9
+    }
+   },
+   {
+    "path": ".claude/scripts/gate-isolated.py",
+    "bytes": 57517,
+    "reads_recorded": 25,
+    "parse_kind": "ast",
+    "first_us": {
+     "stat": 22.9,
+     "open_close": 383.7,
+     "read": 420.9,
+     "parse": 49410.1,
+     "sha256": 178.1,
+     "zlib6": 3262.9
+    },
+    "warm_p50_us": {
+     "stat": 107.6,
+     "open_close": 559.1,
+     "read": 598.9,
+     "parse": 58271.3,
+     "sha256": 135.4,
+     "zlib6": 3330.6
+    }
+   },
+   {
+    "path": ".claude/hooks/tool-dispatch.py",
+    "bytes": 71355,
+    "reads_recorded": 24,
+    "parse_kind": "ast",
+    "first_us": {
+     "stat": 26.2,
+     "open_close": 325.1,
+     "read": 416.1,
+     "parse": 68568.0,
+     "sha256": 128.7,
+     "zlib6": 3432.4
+    },
+    "warm_p50_us": {
+     "stat": 86.0,
+     "open_close": 717.3,
+     "read": 542.1,
+     "parse": 70056.9,
+     "sha256": 141.9,
+     "zlib6": 4147.8
+    }
+   },
+   {
+    "path": ".claude/scripts/lib/repair_sandbox.py",
+    "bytes": 104597,
+    "reads_recorded": 23,
+    "parse_kind": "ast",
+    "first_us": {
+     "stat": 58.6,
+     "open_close": 369.4,
+     "read": 576.4,
+     "parse": 123199.9,
+     "sha256": 198.1,
+     "zlib6": 5408.1
+    },
+    "warm_p50_us": {
+     "stat": 95.1,
+     "open_close": 519.5,
+     "read": 555.0,
+     "parse": 106337.6,
+     "sha256": 179.9,
+     "zlib6": 5326.9
+    }
+   },
+   {
+    "path": ".ai-collab/reviews/R375.md",
+    "bytes": 1553125,
+    "reads_recorded": 22,
+    "parse_kind": null,
+    "first_us": {
+     "stat": 21.0,
+     "open_close": 1663.4,
+     "read": 1319.3,
+     "sha256": 1887.0,
+     "zlib6": 101783.0
+    },
+    "warm_p50_us": {
+     "stat": 77.9,
+     "open_close": 372.6,
+     "read": 1336.5,
+     "sha256": 2445.4,
+     "zlib6": 79198.8
+    }
+   },
+   {
+    "path": ".claude/scripts/lib/runner.py",
+    "bytes": 27198,
+    "reads_recorded": 18,
+    "parse_kind": "ast",
+    "first_us": {
+     "stat": 19.1,
+     "open_close": 2005.8,
+     "read": 348.9,
+     "parse": 12808.5,
+     "sha256": 130.2,
+     "zlib6": 1458.2
+    },
+    "warm_p50_us": {
+     "stat": 78.9,
+     "open_close": 375.5,
+     "read": 378.2,
+     "parse": 11894.0,
+     "sha256": 64.7,
+     "zlib6": 1296.5
+    }
+   },
+   {
+    "path": ".claude/scripts/lib/router.py",
+    "bytes": 25058,
+    "reads_recorded": 15,
+    "parse_kind": "ast",
+    "first_us": {
+     "stat": 21.0,
+     "open_close": 309.7,
+     "read": 311.6,
+     "parse": 13754.4,
+     "sha256": 66.9,
+     "zlib6": 1276.8
+    },
+    "warm_p50_us": {
+     "stat": 84.7,
+     "open_close": 342.2,
+     "read": 455.6,
+     "parse": 7588.4,
+     "sha256": 66.7,
+     "zlib6": 1141.5
+    }
+   },
+   {
+    "path": ".claude/scripts/tests/test_phase17_ops_fixes.py",
+    "bytes": 159327,
+    "reads_recorded": 15,
+    "parse_kind": "ast",
+    "first_us": {
+     "stat": 18.5,
+     "open_close": 446.0,
+     "read": 349.1,
+     "parse": 131042.6,
+     "sha256": 245.5,
+     "zlib6": 6617.9
+    },
+    "warm_p50_us": {
+     "stat": 79.2,
+     "open_close": 604.3,
+     "read": 572.8,
+     "parse": 127973.6,
+     "sha256": 279.0,
+     "zlib6": 7634.4
+    }
+   },
+   {
+    "path": ".claude/scripts/auto-save-next-actions.py",
+    "bytes": 42136,
+    "reads_recorded": 14,
+    "parse_kind": "ast",
+    "first_us": {
+     "stat": 22.8,
+     "open_close": 404.6,
+     "read": 390.5,
+     "parse": 27895.1,
+     "sha256": 308.2,
+     "zlib6": 5335.9
+    },
+    "warm_p50_us": {
+     "stat": 98.2,
+     "open_close": 376.7,
+     "read": 505.1,
+     "parse": 26046.6,
+     "sha256": 98.0,
+     "zlib6": 2414.7
+    }
+   },
+   {
+    "path": ".claude/scripts/lib/improvement_db.py",
+    "bytes": 95590,
+    "reads_recorded": 13,
+    "parse_kind": "ast",
+    "first_us": {
+     "stat": 23.3,
+     "open_close": 337.6,
+     "read": 535.5,
+     "parse": 93859.9,
+     "sha256": 216.6,
+     "zlib6": 4799.9
+    },
+    "warm_p50_us": {
+     "stat": 93.9,
+     "open_close": 508.8,
+     "read": 852.5,
+     "parse": 83269.8,
+     "sha256": 168.2,
+     "zlib6": 5351.1
+    }
+   },
+   {
+    "path": ".claude/scripts/quality-baseline.py",
+    "bytes": 63860,
+    "reads_recorded": 12,
+    "parse_kind": "ast",
+    "first_us": {
+     "stat": 22.9,
+     "open_close": 382.1,
+     "read": 630.4,
+     "parse": 85885.0,
+     "sha256": 126.2,
+     "zlib6": 4693.8
+    },
+    "warm_p50_us": {
+     "stat": 84.7,
+     "open_close": 374.4,
+     "read": 390.4,
+     "parse": 39909.6,
+     "sha256": 126.5,
+     "zlib6": 3329.4
+    }
+   },
+   {
+    "path": ".claude/hooks/prompt-dispatch.py",
+    "bytes": 14181,
+    "reads_recorded": 11,
+    "parse_kind": "ast",
+    "first_us": {
+     "stat": 23.4,
+     "open_close": 925.0,
+     "read": 1316.0,
+     "parse": 10306.5,
+     "sha256": 56.5,
+     "zlib6": 914.8
+    },
+    "warm_p50_us": {
+     "stat": 98.5,
+     "open_close": 416.3,
+     "read": 465.0,
+     "parse": 7447.2,
+     "sha256": 56.6,
+     "zlib6": 835.6
+    }
+   },
+   {
+    "path": ".claude/scripts/lib/tech_discovery.py",
+    "bytes": 64274,
+    "reads_recorded": 11,
+    "parse_kind": "ast",
+    "first_us": {
+     "stat": 25.0,
+     "open_close": 458.3,
+     "read": 398.3,
+     "parse": 73789.6,
+     "sha256": 132.9,
+     "zlib6": 4392.8
+    },
+    "warm_p50_us": {
+     "stat": 75.8,
+     "open_close": 424.0,
+     "read": 636.0,
+     "parse": 56987.6,
+     "sha256": 125.5,
+     "zlib6": 3299.9
+    }
+   },
+   {
+    "path": ".claude/scripts/own-cleanup.py",
+    "bytes": 65022,
+    "reads_recorded": 11,
+    "parse_kind": "ast",
+    "first_us": {
+     "stat": 20.3,
+     "open_close": 316.3,
+     "read": 351.5,
+     "parse": 46485.7,
+     "sha256": 134.0,
+     "zlib6": 3107.4
+    },
+    "warm_p50_us": {
+     "stat": 80.2,
+     "open_close": 316.5,
+     "read": 428.4,
+     "parse": 45654.2,
+     "sha256": 113.8,
+     "zlib6": 2952.2
+    }
+   },
+   {
+    "path": ".ai-collab/reports/R375.md",
+    "bytes": 1369592,
+    "reads_recorded": 11,
+    "parse_kind": null,
+    "first_us": {
+     "stat": 13.6,
+     "open_close": 377.4,
+     "read": 1730.9,
+     "sha256": 1760.1,
+     "zlib6": 69549.0
+    },
+    "warm_p50_us": {
+     "stat": 96.9,
+     "open_close": 396.2,
+     "read": 1550.8,
+     "sha256": 1909.4,
+     "zlib6": 76547.8
+    }
+   },
+   {
+    "path": "CLAUDE.md",
+    "bytes": 37556,
+    "reads_recorded": 10,
+    "parse_kind": null,
+    "first_us": {
+     "stat": 29.8,
+     "open_close": 1617.0,
+     "read": 972.7,
+     "sha256": 89.2,
+     "zlib6": 2040.8
+    },
+    "warm_p50_us": {
+     "stat": 88.9,
+     "open_close": 377.2,
+     "read": 511.7,
+     "sha256": 85.8,
+     "zlib6": 2473.6
+    }
+   },
+   {
+    "path": ".claude/hooks/pre-commit-full-check.sh",
+    "bytes": 17131,
+    "reads_recorded": 10,
+    "parse_kind": null,
+    "first_us": {
+     "stat": 26.1,
+     "open_close": 340.7,
+     "read": 550.8,
+     "sha256": 68.6,
+     "zlib6": 974.6
+    },
+    "warm_p50_us": {
+     "stat": 84.2,
+     "open_close": 529.4,
+     "read": 431.2,
+     "sha256": 45.1,
+     "zlib6": 841.8
+    }
+   },
+   {
+    "path": ".claude/scripts/resume-last-24h.py",
+    "bytes": 15804,
+    "reads_recorded": 10,
+    "parse_kind": "ast",
+    "first_us": {
+     "stat": 20.9,
+     "open_close": 537.2,
+     "read": 529.9,
+     "parse": 7791.4,
+     "sha256": 59.4,
+     "zlib6": 881.0
+    },
+    "warm_p50_us": {
+     "stat": 86.2,
+     "open_close": 593.8,
+     "read": 826.9,
+     "parse": 8307.9,
+     "sha256": 58.2,
+     "zlib6": 777.4
+    }
+   },
+   {
+    "path": ".claude/hooks/prompt/user_prompt_auto_planner.py",
+    "bytes": 15984,
+    "reads_recorded": 10,
+    "parse_kind": "ast",
+    "first_us": {
+     "stat": 21.3,
+     "open_close": 303.5,
+     "read": 371.8,
+     "parse": 5515.6,
+     "sha256": 52.9,
+     "zlib6": 690.2
+    },
+    "warm_p50_us": {
+     "stat": 79.2,
+     "open_close": 476.2,
+     "read": 426.1,
+     "parse": 6373.1,
+     "sha256": 55.5,
+     "zlib6": 849.1
+    }
+   },
+   {
+    "path": ".claude/scripts/tests/test_phase20_v10_safety.py",
+    "bytes": 163283,
+    "reads_recorded": 10,
+    "parse_kind": "ast",
+    "first_us": {
+     "stat": 22.2,
+     "open_close": 1206.2,
+     "read": 1457.5,
+     "parse": 92882.5,
+     "sha256": 235.5,
+     "zlib6": 7048.5
+    },
+    "warm_p50_us": {
+     "stat": 91.5,
+     "open_close": 443.4,
+     "read": 668.0,
+     "parse": 102754.4,
+     "sha256": 260.9,
+     "zlib6": 7009.0
+    }
+   },
+   {
+    "path": ".claude/scripts/lib/agent_registry.py",
+    "bytes": 54552,
+    "reads_recorded": 10,
+    "parse_kind": "ast",
+    "first_us": {
+     "stat": 24.8,
+     "open_close": 382.8,
+     "read": 417.6,
+     "parse": 37052.8,
+     "sha256": 108.8,
+     "zlib6": 3198.1
+    },
+    "warm_p50_us": {
+     "stat": 78.2,
+     "open_close": 330.2,
+     "read": 396.4,
+     "parse": 40327.3,
+     "sha256": 108.7,
+     "zlib6": 2617.8
+    }
+   },
+   {
+    "path": ".claude/scripts/standing-requirements.py",
+    "bytes": 30496,
+    "reads_recorded": 9,
+    "parse_kind": "ast",
+    "first_us": {
+     "stat": 14.5,
+     "open_close": 411.5,
+     "read": 465.9,
+     "parse": 15454.5,
+     "sha256": 67.7,
+     "zlib6": 1303.3
+    },
+    "warm_p50_us": {
+     "stat": 79.3,
+     "open_close": 351.9,
+     "read": 369.4,
+     "parse": 17307.5,
+     "sha256": 76.0,
+     "zlib6": 1498.8
+    }
+   },
+   {
+    "path": ".claude/scripts/tests/conftest.py",
+    "bytes": 21552,
+    "reads_recorded": 9,
+    "parse_kind": "ast",
+    "first_us": {
+     "stat": 18.6,
+     "open_close": 326.7,
+     "read": 312.6,
+     "parse": 10235.5,
+     "sha256": 64.3,
+     "zlib6": 1326.8
+    },
+    "warm_p50_us": {
+     "stat": 78.0,
+     "open_close": 345.4,
+     "read": 318.6,
+     "parse": 10243.8,
+     "sha256": 63.2,
+     "zlib6": 1093.5
+    }
+   },
+   {
+    "path": ".claude/scripts/lib/real_repair_chain.py",
+    "bytes": 55095,
+    "reads_recorded": 9,
+    "parse_kind": "ast",
+    "first_us": {
+     "stat": 17.1,
+     "open_close": 244.0,
+     "read": 266.4,
+     "parse": 34883.2,
+     "sha256": 102.5,
+     "zlib6": 2688.7
+    },
+    "warm_p50_us": {
+     "stat": 83.7,
+     "open_close": 377.2,
+     "read": 448.6,
+     "parse": 39341.9,
+     "sha256": 116.4,
+     "zlib6": 2930.9
+    }
+   },
+   {
+    "path": ".claude/scripts/lib/broker.py",
+    "bytes": 43919,
+    "reads_recorded": 9,
+    "parse_kind": "ast",
+    "first_us": {
+     "stat": 25.2,
+     "open_close": 716.7,
+     "read": 433.7,
+     "parse": 30748.0,
+     "sha256": 99.8,
+     "zlib6": 2392.1
+    },
+    "warm_p50_us": {
+     "stat": 101.5,
+     "open_close": 351.1,
+     "read": 348.2,
+     "parse": 29102.0,
+     "sha256": 94.8,
+     "zlib6": 1919.1
+    }
+   },
+   {
+    "path": ".claude/scripts/tests/test_r258_own_cleanup.py",
+    "bytes": 72611,
+    "reads_recorded": 9,
+    "parse_kind": "ast",
+    "first_us": {
+     "stat": 21.3,
+     "open_close": 351.4,
+     "read": 453.4,
+     "parse": 47259.0,
+     "sha256": 132.9,
+     "zlib6": 2963.4
+    },
+    "warm_p50_us": {
+     "stat": 83.1,
+     "open_close": 341.6,
+     "read": 510.2,
+     "parse": 49733.4,
+     "sha256": 131.3,
+     "zlib6": 3170.6
+    }
+   },
+   {
+    "path": ".claude/scripts/tests/test_merge_pin_20261130.py",
+    "bytes": 83505,
+    "reads_recorded": 9,
+    "parse_kind": "ast",
+    "first_us": {
+     "stat": 22.3,
+     "open_close": 391.7,
+     "read": 618.6,
+     "parse": 65643.4,
+     "sha256": 208.6,
+     "zlib6": 3946.5
+    },
+    "warm_p50_us": {
+     "stat": 82.2,
+     "open_close": 555.5,
+     "read": 462.0,
+     "parse": 51883.9,
+     "sha256": 145.6,
+     "zlib6": 3369.9
+    }
+   },
+   {
+    "path": ".claude/scripts/recurrence-tracker.py",
+    "bytes": 27697,
+    "reads_recorded": 8,
+    "parse_kind": "ast",
+    "first_us": {
+     "stat": 35.5,
+     "open_close": 393.8,
+     "read": 402.2,
+     "parse": 20655.7,
+     "sha256": 71.2,
+     "zlib6": 1351.0
+    },
+    "warm_p50_us": {
+     "stat": 80.5,
+     "open_close": 330.7,
+     "read": 406.6,
+     "parse": 16947.0,
+     "sha256": 70.3,
+     "zlib6": 1409.7
+    }
+   },
+   {
+    "path": ".claude/state/next-actions.md",
+    "bytes": 193462,
+    "reads_recorded": 8,
+    "parse_kind": null,
+    "first_us": {
+     "stat": 23.0,
+     "open_close": 363.3,
+     "read": 521.3,
+     "sha256": 285.9,
+     "zlib6": 12112.5
+    },
+    "warm_p50_us": {
+     "stat": 85.9,
+     "open_close": 471.8,
+     "read": 538.9,
+     "sha256": 284.6,
+     "zlib6": 9984.0
+    }
+   }
+  ]
+ }
+}
