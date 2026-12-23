@@ -1,0 +1,143 @@
+[
+ {
+  "case": "clean_serial",
+  "status": {
+   "exitstatus": 0,
+   "started_at": "2026-12-23T14:19:11.258897+00:00",
+   "collection_finished_at": "2026-12-23T14:19:11.265422+00:00",
+   "finished_at": "2026-12-23T14:19:11.271592+00:00",
+   "collection_sec": 0.006526,
+   "test_execution_sec": 0.004809,
+   "test_duration_sum_sec": 0.004809,
+   "test_execution_scope": "sum_of_report_durations_across_workers",
+   "test_duration_by_when_sec": {
+    "call": 0.000687,
+    "setup": 0.003908,
+    "teardown": 0.000214
+   },
+   "test_wall_sec": 0.00562,
+   "worker_ready": [],
+   "worker_collections": [],
+   "collection_scope": "controller_collection",
+   "collection_first_sec": null,
+   "nodes_down": 0,
+   "max_worker_restart": null,
+   "crashed_ids": [],
+   "worker_crash_reason": null,
+   "worker_collection_sec": {},
+   "controller_cpu_sec": 1.078,
+   "worker_cpu_sec": {},
+   "cpu_scope": "process_time_per_pytest_process_excluding_spawned_subprocesses",
+   "session_sec": 0.012147,
+   "unconfigure_at": "2026-12-23T14:19:11.273018+00:00",
+   "unconfigure_sec": 0.014134,
+   "post_sessionfinish_sec": 0.001987
+  }
+ },
+ {
+  "case": "old_serial",
+  "status": {
+   "exitstatus": 0,
+   "started_at": "2026-12-23T14:19:29.482308+00:00",
+   "collection_finished_at": "2026-12-23T14:19:29.489228+00:00",
+   "finished_at": "2026-12-23T14:19:29.496857+00:00",
+   "collection_sec": 0.00692,
+   "test_execution_sec": 0.006349,
+   "test_duration_sum_sec": 0.006349,
+   "test_execution_scope": "sum_of_report_durations_across_workers",
+   "test_duration_by_when_sec": {
+    "call": 0.000634,
+    "setup": 0.005535,
+    "teardown": 0.00018
+   },
+   "test_wall_sec": 0.007103,
+   "worker_ready": [],
+   "worker_collections": [],
+   "collection_scope": "controller_collection",
+   "collection_first_sec": null,
+   "nodes_down": 0,
+   "max_worker_restart": null,
+   "crashed_ids": [],
+   "worker_crash_reason": null,
+   "worker_collection_sec": {},
+   "controller_cpu_sec": 1.062,
+   "worker_cpu_sec": {},
+   "cpu_scope": "process_time_per_pytest_process_excluding_spawned_subprocesses",
+   "session_sec": 0.014023,
+   "unconfigure_at": "2026-12-23T14:19:32.894982+00:00",
+   "unconfigure_sec": 3.412692,
+   "post_sessionfinish_sec": 3.398669
+  }
+ },
+ {
+  "case": "old_xdist2",
+  "status": {
+   "exitstatus": 0,
+   "started_at": "2026-12-23T14:19:47.855777+00:00",
+   "collection_finished_at": "2026-12-23T14:19:49.935366+00:00",
+   "finished_at": "2026-12-23T14:19:50.236148+00:00",
+   "collection_sec": 2.079589,
+   "test_execution_sec": 0.005688,
+   "test_duration_sum_sec": 0.005688,
+   "test_execution_scope": "sum_of_report_durations_across_workers",
+   "test_duration_by_when_sec": {
+    "call": 0.000908,
+    "setup": 0.004519,
+    "teardown": 0.000261
+   },
+   "test_wall_sec": 0.300343,
+   "worker_ready": [
+    {
+     "worker": "gw0",
+     "sec": 1.974,
+     "at": "2026-12-23T14:19:49.830038+00:00"
+    },
+    {
+     "worker": "gw1",
+     "sec": 2.068,
+     "at": "2026-12-23T14:19:49.923550+00:00"
+    }
+   ],
+   "worker_collections": [
+    {
+     "worker": "gw0",
+     "seq": 1,
+     "ready_sec": 1.974,
+     "finished_sec": 1.985,
+     "duration_sec": 0.011,
+     "finished_at": "2026-12-23T14:19:49.840333+00:00",
+     "ids": 1
+    },
+    {
+     "worker": "gw1",
+     "seq": 2,
+     "ready_sec": 2.068,
+     "finished_sec": 2.08,
+     "duration_sec": 0.012,
+     "finished_at": "2026-12-23T14:19:49.935366+00:00",
+     "ids": 1
+    }
+   ],
+   "collection_scope": "last_worker_finished_since_session_start",
+   "collection_first_sec": 1.985,
+   "nodes_down": 0,
+   "max_worker_restart": null,
+   "crashed_ids": [],
+   "worker_crash_reason": null,
+   "worker_collection_sec": {
+    "gw0": 1.985,
+    "gw1": 2.08
+   },
+   "controller_cpu_sec": 1.062,
+   "worker_cpu_sec": {
+    "gw1": 1.344,
+    "gw0": 1.266
+   },
+   "cpu_scope": "process_time_per_pytest_process_excluding_spawned_subprocesses",
+   "session_sec": 2.379932,
+   "unconfigure_at": "2026-12-23T14:19:53.855042+00:00",
+   "unconfigure_sec": 5.999282,
+   "post_sessionfinish_sec": 3.61935
+  }
+ }
+]
