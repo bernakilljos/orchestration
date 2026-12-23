@@ -383,6 +383,8 @@ def main():
                     "task": tid, "kind": "gate" if gate else kind, "state_at_input": state,
                     "end_status": end[1] if end else None,
                     "end_after_first_answer": (end[0] > first) if (end and first) else None,
+                    "running_at_first_final": (end[0] > first_final) if (end and first_final) else None,
+                    "end_basis": (end[1] if end and str(end[1]).startswith("resolved:") else ("notification" if end else None)),
                     "output_file_exists_now": (os.path.exists(end[2]) if end and end[2] else None)})
             period = "before" if probe < b1 else ("after" if probe >= b2 else "between")
             rows.append({
@@ -428,6 +430,9 @@ def main():
             "task_rows": len(cs),
             "end_status": {k: sum(1 for c in cs if c["end_status"] == k) for k in sorted({str(c["end_status"]) for c in cs}, key=str) if k != "None"} | {"없음(종료 기록 없음)": sum(1 for c in cs if c["end_status"] is None)},
             "ended_after_first_answer": sum(1 for c in cs if c["end_after_first_answer"]),
+            "running_at_first_final": sum(1 for c in cs if c["running_at_first_final"] is True),
+            "ended_before_first_final": sum(1 for c in cs if c["running_at_first_final"] is False),
+            "running_at_first_final_unknown": sum(1 for c in cs if c["running_at_first_final"] is None),
             "output_file_exists_now": sum(1 for c in cs if c["output_file_exists_now"]),
             "output_file_missing_now": sum(1 for c in cs if c["output_file_exists_now"] is False)}
     out = {
