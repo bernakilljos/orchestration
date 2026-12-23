@@ -15,7 +15,7 @@
 
 1. 물리 RAM 표 판정(`lib/repair_sandbox.py` memory_admission 의 `ram["max"] <= 0 → blocked`)에 히스테리시스가 없다. 직전 단계(prior) 붙잡기는 commit % 만 본다(같은 함수 `prior == "blocked" … pct > block_pct - gap` · pct = commit).
 2. Stop 게이트의 판정 `request-ledger.py` `_memory_state` 는 `memory_admission()` 을 prior 없이 부른다 (admission_now 의 상태 파일 경로를 안 탐).
-3. 한 Stop 에서 `independent_next` 가 두 번 불린다 (`request-ledger.py:4151` 첫 차단 문구 안내 · `:4178`) → 두 측정이 80% 경계 양쪽에 걸리면 같은 세션에서 수 ms 사이 pause→resume.
+3. [정정 · 자기 결함 점검] 처음 판은 «한 Stop 에서 independent_next 가 두 번 불린다(4151·4178)» 라 적었으나 틀림 — 4151 은 계약 차단 경로에서 부른 뒤 곧바로 return 2 (같은 Stop 에서 4178 로 가지 않음). 같은 세션에서 수 ms 사이 두 판정이 나온 출처는 [미확인] · 후보 = 다른 훅 경로의 independent_next 호출(`.claude/hooks/tool/wait_with_work.py:23`). 출처와 무관하게 직전 단계 없는 판정 두 번이 경계 양쪽에 걸리면 pause→resume 이 생긴다는 4행 재현은 그대로 유효.
 4. 재현 (순수 함수 · commit 25% · 물리 여유 3.3GB 고정 · 물리 % 만 바꿈):
 
 ```text
