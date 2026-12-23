@@ -1,0 +1,1997 @@
+{
+  "tmp": "C:\\Users\\ja205\\AppData\\Local\\Temp\\r4e03_0q3njv54",
+  "targets_registered": [
+    "IFRS_PJT",
+    "ICMAI_PJT"
+  ],
+  "runtimes": {
+    "python": {
+      "found": true,
+      "path_dir_kind": "PATH",
+      "out": "Python 3.14.2",
+      "rc": 0,
+      "this_interpreter": "3.14.2"
+    },
+    "git": {
+      "found": true,
+      "path_dir_kind": "PATH",
+      "out": "git version 2.52.0.windows.1",
+      "rc": 0
+    },
+    "bash": {
+      "found": true,
+      "path_dir_kind": "PATH",
+      "out": "GNU bash, version 5.2.37(1)-release (x86_64-pc-msys)",
+      "rc": 0
+    },
+    "node": {
+      "found": true,
+      "path_dir_kind": "PATH",
+      "out": "v24.14.1",
+      "rc": 0
+    },
+    "npm": {
+      "found": true,
+      "path_dir_kind": "PATH",
+      "out": "10.6.0",
+      "rc": 0
+    },
+    "svn": {
+      "found": true,
+      "path_dir_kind": "PATH",
+      "out": "1.14.2",
+      "rc": 0
+    },
+    "powershell": {
+      "found": true,
+      "path_dir_kind": "PATH",
+      "out": "5.1.26100.10248",
+      "rc": 0
+    },
+    "claude": {
+      "found": true,
+      "path_dir_kind": "PATH",
+      "out": "2.1.357 (Claude Code)",
+      "rc": 0
+    }
+  },
+  "kit": {
+    "settings": {
+      "exists": true,
+      "events": {
+        "SessionStart": 27,
+        "UserPromptSubmit": 1,
+        "Stop": 1,
+        "PreToolUse": 1,
+        "PostToolUse": 2,
+        "PostToolUseFailure": 3,
+        "PreCompact": 2,
+        "SessionEnd": 10,
+        "PostCompact": 2,
+        "SubagentStart": 2,
+        "SubagentStop": 2,
+        "FileChanged": 1
+      },
+      "noop_true_commands": 0,
+      "hook_entries": 54,
+      "duplicate_entries": [],
+      "hook_files": [
+        {
+          "file": ".claude/hooks/auto-register-scheduled-tasks.sh",
+          "events": [
+            "SessionStart"
+          ],
+          "exists": true,
+          "sha16": "a98e0df2cb34c5a7",
+          "same_as_kit_head": true,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        },
+        {
+          "file": ".claude/hooks/auto-save-next-actions.sh",
+          "events": [
+            "SessionEnd"
+          ],
+          "exists": true,
+          "sha16": "588954ee4ecfadf0",
+          "same_as_kit_head": true,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        },
+        {
+          "file": ".claude/hooks/brief-unused-features.sh",
+          "events": [
+            "SessionStart"
+          ],
+          "exists": true,
+          "sha16": "43018d1313fcd1b3",
+          "same_as_kit_head": true,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        },
+        {
+          "file": ".claude/hooks/check-mcp-health.sh",
+          "events": [
+            "SessionStart"
+          ],
+          "exists": true,
+          "sha16": "c6c3199a95e7037c",
+          "same_as_kit_head": true,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        },
+        {
+          "file": ".claude/hooks/check-sync-drift.sh",
+          "events": [
+            "SessionStart"
+          ],
+          "exists": true,
+          "sha16": "aad7d86aff71df46",
+          "same_as_kit_head": false,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        },
+        {
+          "file": ".claude/hooks/check-workers.sh",
+          "events": [
+            "SessionStart"
+          ],
+          "exists": true,
+          "sha16": "49cfa9ce82393444",
+          "same_as_kit_head": true,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        },
+        {
+          "file": ".claude/hooks/detect-artifact-staleness.sh",
+          "events": [
+            "SessionStart"
+          ],
+          "exists": true,
+          "sha16": "8774f70b1ccd395e",
+          "same_as_kit_head": false,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        },
+        {
+          "file": ".claude/hooks/ensure-state.sh",
+          "events": [
+            "SessionStart"
+          ],
+          "exists": true,
+          "sha16": "c9895cc81576bdd6",
+          "same_as_kit_head": true,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        },
+        {
+          "file": ".claude/hooks/inject-user-style.sh",
+          "events": [
+            "SessionStart"
+          ],
+          "exists": true,
+          "sha16": "12ae883fd5463590",
+          "same_as_kit_head": true,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        },
+        {
+          "file": ".claude/hooks/load-recent-conversations.sh",
+          "events": [
+            "SessionStart"
+          ],
+          "exists": true,
+          "sha16": "33ced1f1f6c4ee51",
+          "same_as_kit_head": false,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        },
+        {
+          "file": ".claude/hooks/notify-changelog-new.sh",
+          "events": [
+            "SessionStart"
+          ],
+          "exists": true,
+          "sha16": "0b7d2d3d260c5d46",
+          "same_as_kit_head": true,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        },
+        {
+          "file": ".claude/hooks/on-file-changed.sh",
+          "events": [
+            "FileChanged"
+          ],
+          "exists": true,
+          "sha16": "3682e88d0f8a3927",
+          "same_as_kit_head": false,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        },
+        {
+          "file": ".claude/hooks/on_error.sh",
+          "events": [
+            "PostToolUseFailure"
+          ],
+          "exists": true,
+          "sha16": "67ef2f6906fdc714",
+          "same_as_kit_head": true,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        },
+        {
+          "file": ".claude/hooks/post-session.sh",
+          "events": [
+            "SessionEnd"
+          ],
+          "exists": true,
+          "sha16": "160f77aa353da41d",
+          "same_as_kit_head": false,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        },
+        {
+          "file": ".claude/hooks/pre-compact-rules-reminder.sh",
+          "events": [
+            "PostCompact",
+            "PreCompact",
+            "SubagentStart"
+          ],
+          "exists": true,
+          "sha16": "262e542c11d996c2",
+          "same_as_kit_head": false,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        },
+        {
+          "file": ".claude/hooks/pre-dispatch-guard.py",
+          "events": [
+            "PreToolUse"
+          ],
+          "exists": true,
+          "sha16": "6bf19a2214f21079",
+          "same_as_kit_head": true,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        },
+        {
+          "file": ".claude/hooks/prompt-dispatch.py",
+          "events": [
+            "UserPromptSubmit"
+          ],
+          "exists": true,
+          "sha16": "7547d16763827d67",
+          "same_as_kit_head": false,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        },
+        {
+          "file": ".claude/hooks/resume-last-24h.sh",
+          "events": [
+            "SessionStart"
+          ],
+          "exists": true,
+          "sha16": "bdbd87c0b5a77657",
+          "same_as_kit_head": true,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        },
+        {
+          "file": ".claude/hooks/save-session-summary.sh",
+          "events": [
+            "SessionEnd"
+          ],
+          "exists": true,
+          "sha16": "611a837be7f9cb2a",
+          "same_as_kit_head": true,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        },
+        {
+          "file": ".claude/hooks/session-start-git-fetch.sh",
+          "events": [
+            "SessionStart"
+          ],
+          "exists": true,
+          "sha16": "b8772725e4d5b3e4",
+          "same_as_kit_head": true,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        },
+        {
+          "file": ".claude/hooks/session-start-recap.sh",
+          "events": [
+            "SessionStart"
+          ],
+          "exists": true,
+          "sha16": "4f1d6fa9e2828631",
+          "same_as_kit_head": true,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        },
+        {
+          "file": ".claude/hooks/session-start-replay-standing.sh",
+          "events": [
+            "SessionStart"
+          ],
+          "exists": true,
+          "sha16": "e6833cbd3c89bd66",
+          "same_as_kit_head": true,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        },
+        {
+          "file": ".claude/hooks/tool-dispatch.py",
+          "events": [
+            "PostToolUse",
+            "Stop",
+            "SubagentStart",
+            "SubagentStop"
+          ],
+          "exists": true,
+          "sha16": "79fd320f49a346f4",
+          "same_as_kit_head": false,
+          "same_ignoring_eol": false,
+          "syntax": "ok"
+        },
+        {
+          "file": ".claude/hooks/verify-subagent-confidence.sh",
+          "events": [
+            "SubagentStop"
+          ],
+          "exists": true,
+          "sha16": "883460462345579f",
+          "same_as_kit_head": true,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        },
+        {
+          "file": ".claude/scripts/audit-all.py",
+          "events": [
+            "SessionEnd"
+          ],
+          "exists": true,
+          "sha16": "0d4fdbba2b5bc2dc",
+          "same_as_kit_head": false,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        },
+        {
+          "file": ".claude/scripts/check-official-features.sh",
+          "events": [
+            "SessionStart"
+          ],
+          "exists": true,
+          "sha16": "8b6a9e6123e60f80",
+          "same_as_kit_head": false,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        },
+        {
+          "file": ".claude/scripts/cleanup-pollution.sh",
+          "events": [
+            "SessionStart"
+          ],
+          "exists": true,
+          "sha16": "c63db14dffc8c157",
+          "same_as_kit_head": true,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        },
+        {
+          "file": ".claude/scripts/install-git-hooks.sh",
+          "events": [
+            "SessionStart"
+          ],
+          "exists": true,
+          "sha16": "84f6b4ace706fe03",
+          "same_as_kit_head": true,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        },
+        {
+          "file": ".claude/scripts/session-history-db.py",
+          "events": [
+            "SessionEnd",
+            "SessionStart"
+          ],
+          "exists": true,
+          "sha16": "89b4d3defa7a4b93",
+          "same_as_kit_head": true,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        },
+        {
+          "file": "plugins/exec_learning/hooks/hook-worker-failure.sh",
+          "events": [
+            "PostToolUseFailure"
+          ],
+          "exists": true,
+          "sha16": "52e06ed035dc03a4",
+          "same_as_kit_head": true,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        },
+        {
+          "file": "plugins/exec_offline/hooks/install-on-session-start.sh",
+          "events": [
+            "SessionStart"
+          ],
+          "exists": true,
+          "sha16": "0442a94e80cbb3a5",
+          "same_as_kit_head": true,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        },
+        {
+          "file": "plugins/exec_orch/hooks/auto-install-deps.sh",
+          "events": [
+            "SessionStart"
+          ],
+          "exists": true,
+          "sha16": "041217936b43ad9e",
+          "same_as_kit_head": true,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        },
+        {
+          "file": "plugins/exec_orch/hooks/deploy-vscode-settings.sh",
+          "events": [
+            "SessionStart"
+          ],
+          "exists": true,
+          "sha16": "1fd843db09bc8a52",
+          "same_as_kit_head": false,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        },
+        {
+          "file": "plugins/exec_orch/hooks/force-restart-stale-watchdog.sh",
+          "events": [
+            "SessionStart"
+          ],
+          "exists": true,
+          "sha16": "a203cf07e5d8a3a4",
+          "same_as_kit_head": true,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        },
+        {
+          "file": "plugins/exec_orch/hooks/hook-00-init.sh",
+          "events": [
+            "SessionStart"
+          ],
+          "exists": true,
+          "sha16": "7f4146be76add497",
+          "same_as_kit_head": true,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        },
+        {
+          "file": "plugins/exec_orch/hooks/install-external-watchdog.sh",
+          "events": [
+            "SessionStart"
+          ],
+          "exists": true,
+          "sha16": "1df06e9e9784822c",
+          "same_as_kit_head": true,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        },
+        {
+          "file": "plugins/exec_orch/hooks/memory_guard.sh",
+          "events": [
+            "SessionStart"
+          ],
+          "exists": true,
+          "sha16": "5567d3204f85250d",
+          "same_as_kit_head": true,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        },
+        {
+          "file": "plugins/exec_session_guard/hooks/cleanup-orphans.sh",
+          "events": [
+            "SessionEnd"
+          ],
+          "exists": true,
+          "sha16": "dc4a9059ed82d937",
+          "same_as_kit_head": true,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        },
+        {
+          "file": "plugins/exec_session_guard/hooks/hook-gemini-recap.sh",
+          "events": [
+            "SessionEnd"
+          ],
+          "exists": true,
+          "sha16": "1cea6e0382caf089",
+          "same_as_kit_head": true,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        },
+        {
+          "file": "plugins/exec_session_guard/hooks/hook-token-log.sh",
+          "events": [
+            "SessionEnd"
+          ],
+          "exists": true,
+          "sha16": "2990156c5dfb6690",
+          "same_as_kit_head": true,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        },
+        {
+          "file": "plugins/exec_session_guard/hooks/outbox-write.sh",
+          "events": [
+            "PostToolUseFailure",
+            "SessionEnd"
+          ],
+          "exists": true,
+          "sha16": "72a72b396bb96b52",
+          "same_as_kit_head": false,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        },
+        {
+          "file": "plugins/exec_session_guard/hooks/process-outbox.sh",
+          "events": [
+            "SessionStart"
+          ],
+          "exists": true,
+          "sha16": "afdda6b3b91dff1e",
+          "same_as_kit_head": true,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        },
+        {
+          "file": "plugins/exec_session_guard/hooks/session-start-load-snapshot.sh",
+          "events": [
+            "SessionStart"
+          ],
+          "exists": true,
+          "sha16": "737b6f7cfa4da3ac",
+          "same_as_kit_head": true,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        },
+        {
+          "file": "plugins/exec_session_guard/hooks/stop-snapshot.sh",
+          "events": [
+            "PostCompact",
+            "PreCompact",
+            "SessionEnd"
+          ],
+          "exists": true,
+          "sha16": "4464838105f69964",
+          "same_as_kit_head": true,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        },
+        {
+          "file": "plugins/review_qa/hooks/post-impl-verify.sh",
+          "events": [
+            "PostToolUse"
+          ],
+          "exists": true,
+          "sha16": "2e7cbe923704fa93",
+          "same_as_kit_head": true,
+          "same_ignoring_eol": true,
+          "syntax": "ok"
+        }
+      ],
+      "statusline": {
+        "command_files": [
+          ".claude\\scripts\\statusline-wrapper.sh"
+        ],
+        "exists": true,
+        "syntax": [
+          "ok"
+        ]
+      },
+      "permissions_allow_n": 39,
+      "env_keys": [
+        "AI_COLLAB_TRUST_REMOTE_APPROVAL",
+        "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE",
+        "CLAUDE_CODE_ENABLE_TODO_TOOLS",
+        "GIT_OPTIONAL_LOCKS",
+        "MCP_TIMEOUT",
+        "TOOL_DISPATCH_PY_STDIN_FIX"
+      ],
+      "enabled_plugins": []
+    },
+    "db": {
+      "exists": true,
+      "tables": 36,
+      "user_version": 0
+    }
+  },
+  "targets": {
+    "IFRS_PJT": {
+      "exists": true,
+      "settings": {
+        "exists": true,
+        "events": {
+          "SessionStart": 28,
+          "UserPromptSubmit": 1,
+          "Stop": 2,
+          "PreToolUse": 1,
+          "PostToolUse": 5,
+          "PostToolUseFailure": 3,
+          "PreCompact": 2,
+          "SessionEnd": 10,
+          "PostCompact": 2,
+          "SubagentStart": 2,
+          "SubagentStop": 2,
+          "FileChanged": 1
+        },
+        "noop_true_commands": 4,
+        "hook_entries": 59,
+        "duplicate_entries": [
+          "PostToolUse:Edit|Write:true"
+        ],
+        "hook_files": [
+          {
+            "file": ".claude/hooks/auto-clear-on-stop.sh",
+            "events": [
+              "Stop"
+            ],
+            "exists": true,
+            "sha16": "08d7e53ab039e7dd",
+            "same_as_kit_head": null,
+            "same_ignoring_eol": null,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/auto-register-scheduled-tasks.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "a98e0df2cb34c5a7",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/auto-save-next-actions.sh",
+            "events": [
+              "SessionEnd"
+            ],
+            "exists": true,
+            "sha16": "588954ee4ecfadf0",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/brief-unused-features.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "43018d1313fcd1b3",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/check-mcp-health.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "c6c3199a95e7037c",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/check-sync-drift.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "aad7d86aff71df46",
+            "same_as_kit_head": false,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/check-workers.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "49cfa9ce82393444",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/detect-artifact-staleness.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "8774f70b1ccd395e",
+            "same_as_kit_head": false,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/ensure-state.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "c9895cc81576bdd6",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/inject-user-style.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "12ae883fd5463590",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/load-recent-conversations.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "33ced1f1f6c4ee51",
+            "same_as_kit_head": false,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/notify-changelog-new.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "0b7d2d3d260c5d46",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/on-file-changed.sh",
+            "events": [
+              "FileChanged"
+            ],
+            "exists": true,
+            "sha16": "3682e88d0f8a3927",
+            "same_as_kit_head": false,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/on_error.sh",
+            "events": [
+              "PostToolUseFailure"
+            ],
+            "exists": true,
+            "sha16": "67ef2f6906fdc714",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/post-session.sh",
+            "events": [
+              "SessionEnd"
+            ],
+            "exists": true,
+            "sha16": "160f77aa353da41d",
+            "same_as_kit_head": false,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/pre-compact-rules-reminder.sh",
+            "events": [
+              "PostCompact",
+              "PreCompact",
+              "SubagentStart"
+            ],
+            "exists": true,
+            "sha16": "38673d3a5031d218",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/pre-dispatch-guard.py",
+            "events": [
+              "PreToolUse"
+            ],
+            "exists": true,
+            "sha16": "6bf19a2214f21079",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/prompt-dispatch.py",
+            "events": [
+              "UserPromptSubmit"
+            ],
+            "exists": true,
+            "sha16": "c923e983ba4211a1",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/resume-last-24h.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "bdbd87c0b5a77657",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/save-session-summary.sh",
+            "events": [
+              "SessionEnd"
+            ],
+            "exists": true,
+            "sha16": "611a837be7f9cb2a",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/session-start-git-fetch.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "b8772725e4d5b3e4",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/session-start-recap.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "4f1d6fa9e2828631",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/session-start-replay-standing.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "e6833cbd3c89bd66",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/tool-dispatch.py",
+            "events": [
+              "PostToolUse",
+              "Stop",
+              "SubagentStart",
+              "SubagentStop"
+            ],
+            "exists": true,
+            "sha16": "e92a7fc2573fd312",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/verify-subagent-confidence.sh",
+            "events": [
+              "SubagentStop"
+            ],
+            "exists": true,
+            "sha16": "883460462345579f",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/scripts/audit-all.py",
+            "events": [
+              "SessionEnd"
+            ],
+            "exists": true,
+            "sha16": "0d4fdbba2b5bc2dc",
+            "same_as_kit_head": false,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/scripts/check-official-features.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "8b6a9e6123e60f80",
+            "same_as_kit_head": false,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/scripts/cleanup-pollution.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "c63db14dffc8c157",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/scripts/install-git-hooks.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "84f6b4ace706fe03",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/scripts/session-history-db.py",
+            "events": [
+              "SessionEnd",
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "89b4d3defa7a4b93",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": "plugins/exec_learning/hooks/hook-worker-failure.sh",
+            "events": [
+              "PostToolUseFailure"
+            ],
+            "exists": true,
+            "sha16": "52e06ed035dc03a4",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": "plugins/exec_offline/hooks/install-on-session-start.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "0442a94e80cbb3a5",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": "plugins/exec_orch/hooks/auto-install-deps.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "041217936b43ad9e",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": "plugins/exec_orch/hooks/deploy-vscode-settings.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "446228d87fd77a91",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": "plugins/exec_orch/hooks/force-restart-stale-watchdog.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "a203cf07e5d8a3a4",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": "plugins/exec_orch/hooks/hook-00-init.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "7f4146be76add497",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": "plugins/exec_orch/hooks/install-external-watchdog.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "1df06e9e9784822c",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": "plugins/exec_orch/hooks/memory_guard.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "5567d3204f85250d",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": "plugins/exec_session_guard/hooks/cleanup-orphans.sh",
+            "events": [
+              "SessionEnd"
+            ],
+            "exists": true,
+            "sha16": "dc4a9059ed82d937",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": "plugins/exec_session_guard/hooks/hook-gemini-recap.sh",
+            "events": [
+              "SessionEnd"
+            ],
+            "exists": true,
+            "sha16": "1cea6e0382caf089",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": "plugins/exec_session_guard/hooks/hook-token-log.sh",
+            "events": [
+              "SessionEnd"
+            ],
+            "exists": true,
+            "sha16": "2990156c5dfb6690",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": "plugins/exec_session_guard/hooks/outbox-write.sh",
+            "events": [
+              "PostToolUseFailure",
+              "SessionEnd"
+            ],
+            "exists": true,
+            "sha16": "89350980ed5ff995",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": "plugins/exec_session_guard/hooks/process-outbox.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "afdda6b3b91dff1e",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": "plugins/exec_session_guard/hooks/session-start-load-snapshot.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "737b6f7cfa4da3ac",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": "plugins/exec_session_guard/hooks/stop-snapshot.sh",
+            "events": [
+              "PostCompact",
+              "PreCompact",
+              "SessionEnd"
+            ],
+            "exists": true,
+            "sha16": "4464838105f69964",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": "plugins/review_qa/hooks/post-impl-verify.sh",
+            "events": [
+              "PostToolUse"
+            ],
+            "exists": true,
+            "sha16": "2e7cbe923704fa93",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          }
+        ],
+        "statusline": {
+          "command_files": [
+            ".claude\\scripts\\statusline-wrapper.sh"
+          ],
+          "exists": true,
+          "syntax": [
+            "ok"
+          ]
+        },
+        "permissions_allow_n": 45,
+        "env_keys": [
+          "CLAUDE_CODE_ENABLE_TODO_TOOLS",
+          "MCP_TIMEOUT"
+        ],
+        "enabled_plugins": []
+      },
+      "assets": {
+        "rules": {
+          "kit": 55,
+          "target": 56,
+          "missing_in_target": [],
+          "missing_n": 0,
+          "extra_in_target_n": 1,
+          "content_diff_n": 3,
+          "content_diff_eol_only_n": 3,
+          "content_diff_real_n": 0,
+          "content_diff_real": []
+        },
+        "skills": {
+          "kit": 122,
+          "target": 140,
+          "missing_in_target": [],
+          "missing_n": 0,
+          "extra_in_target_n": 18,
+          "content_diff_n": 98,
+          "content_diff_eol_only_n": 98,
+          "content_diff_real_n": 0,
+          "content_diff_real": []
+        },
+        "commands": {
+          "kit": 189,
+          "target": 189,
+          "missing_in_target": [],
+          "missing_n": 0,
+          "extra_in_target_n": 0,
+          "content_diff_n": 34,
+          "content_diff_eol_only_n": 34,
+          "content_diff_real_n": 0,
+          "content_diff_real": []
+        },
+        "agents": {
+          "kit": 19,
+          "target": 19,
+          "missing_in_target": [],
+          "missing_n": 0,
+          "extra_in_target_n": 0,
+          "content_diff_n": 0,
+          "content_diff_eol_only_n": 0,
+          "content_diff_real_n": 0,
+          "content_diff_real": []
+        },
+        "hooks": {
+          "kit": 180,
+          "target": 181,
+          "missing_in_target": [],
+          "missing_n": 0,
+          "extra_in_target_n": 1,
+          "content_diff_n": 22,
+          "content_diff_eol_only_n": 22,
+          "content_diff_real_n": 0,
+          "content_diff_real": []
+        },
+        "scripts/lib": {
+          "kit": 63,
+          "target": 64,
+          "missing_in_target": [],
+          "missing_n": 0,
+          "extra_in_target_n": 1,
+          "content_diff_n": 8,
+          "content_diff_eol_only_n": 8,
+          "content_diff_real_n": 0,
+          "content_diff_real": []
+        }
+      },
+      "imports": {
+        "py_files": 323,
+        "kit_lib_modules": 62,
+        "target_lib_modules": 62,
+        "imports_of_kit_lib_missing_in_target": {}
+      },
+      "db": {
+        "exists": true,
+        "tables": 28,
+        "user_version": 0,
+        "missing_vs_kit": [
+          "agent_budget_reservations",
+          "agent_dag_runs",
+          "planner_proposals",
+          "tech_candidates",
+          "tech_discovery_runs",
+          "tech_domains",
+          "tech_evidence",
+          "tech_gaps"
+        ],
+        "extra_vs_kit_n": 0
+      },
+      "preserved": {
+        ".env": {
+          "exists": true,
+          "same_as_kit": null
+        },
+        ".claude/settings.local.json": {
+          "exists": true,
+          "same_as_kit": false
+        },
+        ".mcp.json": {
+          "exists": true,
+          "same_as_kit": false,
+          "servers": [
+            "excalidraw"
+          ]
+        },
+        "CLAUDE.md": {
+          "exists": true,
+          "same_as_kit": false
+        }
+      },
+      "scheduler_rows_referencing_target": 0
+    },
+    "ICMAI_PJT": {
+      "exists": true,
+      "settings": {
+        "exists": true,
+        "events": {
+          "SessionStart": 28,
+          "UserPromptSubmit": 1,
+          "Stop": 1,
+          "PreToolUse": 1,
+          "PostToolUse": 5,
+          "PostToolUseFailure": 3,
+          "PreCompact": 2,
+          "SessionEnd": 10,
+          "PostCompact": 2,
+          "SubagentStart": 2,
+          "SubagentStop": 2,
+          "FileChanged": 1
+        },
+        "noop_true_commands": 4,
+        "hook_entries": 58,
+        "duplicate_entries": [
+          "PostToolUse:Edit|Write:true"
+        ],
+        "hook_files": [
+          {
+            "file": ".claude/hooks/auto-register-scheduled-tasks.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "a98e0df2cb34c5a7",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/auto-save-next-actions.sh",
+            "events": [
+              "SessionEnd"
+            ],
+            "exists": true,
+            "sha16": "588954ee4ecfadf0",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/brief-unused-features.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "43018d1313fcd1b3",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/check-mcp-health.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "c6c3199a95e7037c",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/check-sync-drift.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "aad7d86aff71df46",
+            "same_as_kit_head": false,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/check-workers.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "49cfa9ce82393444",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/detect-artifact-staleness.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "8774f70b1ccd395e",
+            "same_as_kit_head": false,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/ensure-state.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "c9895cc81576bdd6",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/inject-user-style.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "12ae883fd5463590",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/load-recent-conversations.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "33ced1f1f6c4ee51",
+            "same_as_kit_head": false,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/notify-changelog-new.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "0b7d2d3d260c5d46",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/on-file-changed.sh",
+            "events": [
+              "FileChanged"
+            ],
+            "exists": true,
+            "sha16": "3682e88d0f8a3927",
+            "same_as_kit_head": false,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/on_error.sh",
+            "events": [
+              "PostToolUseFailure"
+            ],
+            "exists": true,
+            "sha16": "67ef2f6906fdc714",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/post-session.sh",
+            "events": [
+              "SessionEnd"
+            ],
+            "exists": true,
+            "sha16": "160f77aa353da41d",
+            "same_as_kit_head": false,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/pre-compact-rules-reminder.sh",
+            "events": [
+              "PostCompact",
+              "PreCompact",
+              "SubagentStart"
+            ],
+            "exists": true,
+            "sha16": "38673d3a5031d218",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/pre-dispatch-guard.py",
+            "events": [
+              "PreToolUse"
+            ],
+            "exists": true,
+            "sha16": "6bf19a2214f21079",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/prompt-dispatch.py",
+            "events": [
+              "UserPromptSubmit"
+            ],
+            "exists": true,
+            "sha16": "c923e983ba4211a1",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/resume-last-24h.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "bdbd87c0b5a77657",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/save-session-summary.sh",
+            "events": [
+              "SessionEnd"
+            ],
+            "exists": true,
+            "sha16": "611a837be7f9cb2a",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/session-start-git-fetch.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "b8772725e4d5b3e4",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/session-start-recap.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "4f1d6fa9e2828631",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/session-start-replay-standing.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "e6833cbd3c89bd66",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/tool-dispatch.py",
+            "events": [
+              "PostToolUse",
+              "Stop",
+              "SubagentStart",
+              "SubagentStop"
+            ],
+            "exists": true,
+            "sha16": "e92a7fc2573fd312",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/hooks/verify-subagent-confidence.sh",
+            "events": [
+              "SubagentStop"
+            ],
+            "exists": true,
+            "sha16": "883460462345579f",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/scripts/audit-all.py",
+            "events": [
+              "SessionEnd"
+            ],
+            "exists": true,
+            "sha16": "0d4fdbba2b5bc2dc",
+            "same_as_kit_head": false,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/scripts/check-official-features.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "8b6a9e6123e60f80",
+            "same_as_kit_head": false,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/scripts/cleanup-pollution.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "c63db14dffc8c157",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/scripts/install-git-hooks.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "84f6b4ace706fe03",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": ".claude/scripts/session-history-db.py",
+            "events": [
+              "SessionEnd",
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "89b4d3defa7a4b93",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": "plugins/exec_learning/hooks/hook-worker-failure.sh",
+            "events": [
+              "PostToolUseFailure"
+            ],
+            "exists": true,
+            "sha16": "52e06ed035dc03a4",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": "plugins/exec_offline/hooks/install-on-session-start.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "0442a94e80cbb3a5",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": "plugins/exec_orch/hooks/auto-install-deps.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "041217936b43ad9e",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": "plugins/exec_orch/hooks/deploy-vscode-settings.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "446228d87fd77a91",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": "plugins/exec_orch/hooks/force-restart-stale-watchdog.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "a203cf07e5d8a3a4",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": "plugins/exec_orch/hooks/hook-00-init.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "7f4146be76add497",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": "plugins/exec_orch/hooks/install-external-watchdog.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "1df06e9e9784822c",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": "plugins/exec_orch/hooks/memory_guard.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "5567d3204f85250d",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": "plugins/exec_session_guard/hooks/cleanup-orphans.sh",
+            "events": [
+              "SessionEnd"
+            ],
+            "exists": true,
+            "sha16": "dc4a9059ed82d937",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": "plugins/exec_session_guard/hooks/hook-gemini-recap.sh",
+            "events": [
+              "SessionEnd"
+            ],
+            "exists": true,
+            "sha16": "1cea6e0382caf089",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": "plugins/exec_session_guard/hooks/hook-token-log.sh",
+            "events": [
+              "SessionEnd"
+            ],
+            "exists": true,
+            "sha16": "2990156c5dfb6690",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": "plugins/exec_session_guard/hooks/outbox-write.sh",
+            "events": [
+              "PostToolUseFailure",
+              "SessionEnd"
+            ],
+            "exists": true,
+            "sha16": "89350980ed5ff995",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": "plugins/exec_session_guard/hooks/process-outbox.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "afdda6b3b91dff1e",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": "plugins/exec_session_guard/hooks/session-start-load-snapshot.sh",
+            "events": [
+              "SessionStart"
+            ],
+            "exists": true,
+            "sha16": "737b6f7cfa4da3ac",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": "plugins/exec_session_guard/hooks/stop-snapshot.sh",
+            "events": [
+              "PostCompact",
+              "PreCompact",
+              "SessionEnd"
+            ],
+            "exists": true,
+            "sha16": "4464838105f69964",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          },
+          {
+            "file": "plugins/review_qa/hooks/post-impl-verify.sh",
+            "events": [
+              "PostToolUse"
+            ],
+            "exists": true,
+            "sha16": "2e7cbe923704fa93",
+            "same_as_kit_head": true,
+            "same_ignoring_eol": true,
+            "syntax": "ok"
+          }
+        ],
+        "statusline": {
+          "command_files": [
+            ".claude\\scripts\\statusline-wrapper.sh"
+          ],
+          "exists": true,
+          "syntax": [
+            "ok"
+          ]
+        },
+        "permissions_allow_n": 45,
+        "env_keys": [
+          "CLAUDE_CODE_ENABLE_TODO_TOOLS",
+          "MCP_TIMEOUT"
+        ],
+        "enabled_plugins": []
+      },
+      "assets": {
+        "rules": {
+          "kit": 55,
+          "target": 56,
+          "missing_in_target": [],
+          "missing_n": 0,
+          "extra_in_target_n": 1,
+          "content_diff_n": 3,
+          "content_diff_eol_only_n": 3,
+          "content_diff_real_n": 0,
+          "content_diff_real": []
+        },
+        "skills": {
+          "kit": 122,
+          "target": 140,
+          "missing_in_target": [],
+          "missing_n": 0,
+          "extra_in_target_n": 18,
+          "content_diff_n": 98,
+          "content_diff_eol_only_n": 98,
+          "content_diff_real_n": 0,
+          "content_diff_real": []
+        },
+        "commands": {
+          "kit": 189,
+          "target": 189,
+          "missing_in_target": [],
+          "missing_n": 0,
+          "extra_in_target_n": 0,
+          "content_diff_n": 34,
+          "content_diff_eol_only_n": 34,
+          "content_diff_real_n": 0,
+          "content_diff_real": []
+        },
+        "agents": {
+          "kit": 19,
+          "target": 19,
+          "missing_in_target": [],
+          "missing_n": 0,
+          "extra_in_target_n": 0,
+          "content_diff_n": 0,
+          "content_diff_eol_only_n": 0,
+          "content_diff_real_n": 0,
+          "content_diff_real": []
+        },
+        "hooks": {
+          "kit": 180,
+          "target": 180,
+          "missing_in_target": [],
+          "missing_n": 0,
+          "extra_in_target_n": 0,
+          "content_diff_n": 22,
+          "content_diff_eol_only_n": 22,
+          "content_diff_real_n": 0,
+          "content_diff_real": []
+        },
+        "scripts/lib": {
+          "kit": 63,
+          "target": 64,
+          "missing_in_target": [],
+          "missing_n": 0,
+          "extra_in_target_n": 1,
+          "content_diff_n": 9,
+          "content_diff_eol_only_n": 9,
+          "content_diff_real_n": 0,
+          "content_diff_real": []
+        }
+      },
+      "imports": {
+        "py_files": 323,
+        "kit_lib_modules": 62,
+        "target_lib_modules": 62,
+        "imports_of_kit_lib_missing_in_target": {}
+      },
+      "db": {
+        "exists": true,
+        "tables": 22,
+        "user_version": 0,
+        "missing_vs_kit": [
+          "agent_budget_reservations",
+          "agent_dag_runs",
+          "hook_spool_applied",
+          "ping_pong_tracker",
+          "planner_proposals",
+          "recurrence_events",
+          "recurrence_improvements",
+          "recurrence_rules",
+          "tech_candidates",
+          "tech_discovery_runs",
+          "tech_domains",
+          "tech_evidence",
+          "tech_gaps",
+          "verify_after_edit_patterns"
+        ],
+        "extra_vs_kit_n": 0
+      },
+      "preserved": {
+        ".env": {
+          "exists": true,
+          "same_as_kit": null
+        },
+        ".claude/settings.local.json": {
+          "exists": false,
+          "same_as_kit": null
+        },
+        ".mcp.json": {
+          "exists": false,
+          "same_as_kit": null
+        },
+        "CLAUDE.md": {
+          "exists": true,
+          "same_as_kit": false
+        }
+      },
+      "scheduler_rows_referencing_target": 0
+    }
+  },
+  "scheduler_rows_referencing_kit": 6,
+  "update_preview": [
+    {
+      "target": "IFRS_PJT",
+      "copy_sec": 12.8,
+      "sec": 13.2,
+      "rc": 0,
+      "stdout_lines": 32,
+      "stdout_tail": [
+        "  settings.hooks 실행 방식 맞춤 0",
+        "  settings.hooks 대체로 제거 0",
+        "  settings.hooks 속성 동기화 0 (timeout 하한 10s 보정 0)",
+        "  settings.hooks matcher 보강 0",
+        "  settings.hooks SessionStart 시작 방식 한정 0",
+        "  settings.permissions.allow +0",
+        "  settings.env +0",
+        "  memory → 건너뜀 (시험(임시 폴더) 대상 — 전역 프로젝트 메모리에 쓰지 않음)",
+        "  vscode 설정 +35 → C:\\Users\\ja205\\AppData\\Local\\Temp\\r4e03_0q3njv54\\copy_IFRS_PJT\\.vscode\\settings.json",
+        "    보류(kit 미커밋·미추적 — 커밋된 판만 전파) 57개: .claude/hooks/tool/msys_pathconv_fix.py, .claude/scripts/doc-publish.py, .claude/scripts/lib/role_contract.py, .claude/scripts/sot-drift-check.py, .claude/scripts/tests/test_197f1da1_acr_closure_20261223.py, .claude/scripts/tests/test_52603ca4_work_unit_scope_20261222.py, .claude/scripts/tests/test_8ff3930c_stage_skip_reason_20261223.py, .claude/scripts/tests/test_acr_report_body_20261223.py, .claude/scripts/tests/test_acr_state_writers_locked_20261223.py, .claude/scripts/tests/test_closure_ack_wording_20261223.py …",
+        "[DRY-RUN] 변경 요약: +583 추가  ~1 수정  · 보류 0  (대상 파일 삭제 없음)",
+        "호환성 체크:",
+        "  ✓ 쓰기 볼륨 여유 있음",
+        "복구 계획 (실패 시):",
+        "  자동: 이 실행이 쓴 파일을 실행 전 바이트로 되돌림 · 교체 원본은 C:\\Users\\ja205\\AppData\\Local\\Temp\\r4e03_0q3njv54\\copy_IFRS_PJT\\.claude\\backups 에도 보존"
+      ],
+      "stderr_tail": [],
+      "blocked_writes": [],
+      "blocked_n": 0
+    }
+  ],
+  "checks": {
+    "IFRS_PJT: 훅 등록 파일 전부 존재": true,
+    "IFRS_PJT: 훅 파일 문법(py compile·bash -n) 전부 ok": true,
+    "IFRS_PJT: 훅 파일 kit HEAD 와 동일 (줄바꿈 차이 무시)": true,
+    "IFRS_PJT: 자산 내용 차이 (줄바꿈 제외) 0": true,
+    "IFRS_PJT: 빈 true 훅 0 (kit 4f4a5b3b 제거분)": false,
+    "IFRS_PJT: 같은 이벤트 중복 등록 0": false,
+    "IFRS_PJT: 상태줄 wrapper 존재·문법 ok": true,
+    "IFRS_PJT: kit lib import 누락 0": true,
+    "IFRS_PJT: orca.db kit 표 누락 0": false,
+    "IFRS_PJT: .env·settings.local 이 kit 사본 아님(보존)": true,
+    "ICMAI_PJT: 훅 등록 파일 전부 존재": true,
+    "ICMAI_PJT: 훅 파일 문법(py compile·bash -n) 전부 ok": true,
+    "ICMAI_PJT: 훅 파일 kit HEAD 와 동일 (줄바꿈 차이 무시)": true,
+    "ICMAI_PJT: 자산 내용 차이 (줄바꿈 제외) 0": true,
+    "ICMAI_PJT: 빈 true 훅 0 (kit 4f4a5b3b 제거분)": false,
+    "ICMAI_PJT: 같은 이벤트 중복 등록 0": false,
+    "ICMAI_PJT: 상태줄 wrapper 존재·문법 ok": true,
+    "ICMAI_PJT: kit lib import 누락 0": true,
+    "ICMAI_PJT: orca.db kit 표 누락 0": false,
+    "ICMAI_PJT: .env·settings.local 이 kit 사본 아님(보존)": true,
+    "IFRS_PJT: 업데이트 미리보기 rc 0": true,
+    "IFRS_PJT: 업데이트 미리보기 금지 경로 쓰기 시도 0": true
+  },
+  "all_pass": false
+}

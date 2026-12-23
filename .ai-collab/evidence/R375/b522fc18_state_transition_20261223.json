@@ -1,0 +1,452 @@
+{
+  "thresholds": {
+    "constrained_pct": 80.0,
+    "block_pct": 90.0,
+    "resume_pct": 75.0,
+    "gap": 5.0,
+    "min_hold_sec": 60.0,
+    "max_parallel": 3,
+    "constrained_parallel": 1,
+    "min_free_gb": 2.0,
+    "min_phys_free_gb": 1.0,
+    "task_est_gb": 1.0,
+    "margin": 1.2
+  },
+  "ram_table_multiagent": [
+    {
+      "le": 40,
+      "range": [
+        4,
+        6
+      ]
+    },
+    {
+      "lt": 50,
+      "range": [
+        3,
+        4
+      ]
+    },
+    {
+      "lt": 60,
+      "range": [
+        2,
+        3
+      ]
+    },
+    {
+      "lt": 70,
+      "range": [
+        1,
+        2
+      ]
+    },
+    {
+      "lt": 80,
+      "range": [
+        1,
+        1
+      ]
+    },
+    {
+      "range": [
+        0,
+        0
+      ],
+      "_note": "80% 이상 신규 실행 제한"
+    }
+  ],
+  "real_now": {
+    "commit": {
+      "measured": true,
+      "percent": 80.5,
+      "free_gb": 5.0,
+      "limit_gb": 25.69,
+      "phys_percent": 68.8,
+      "phys_free_gb": 4.9,
+      "phys_total_gb": 15.69
+    },
+    "admission": {
+      "level": "constrained",
+      "max_parallel": 1,
+      "grade": null,
+      "prior": null,
+      "state_written": null,
+      "reason": "가상 메모리(commit) 20.69/25.69GB (80.5%) · 여유 5.0GB · 물리 여유 4.9GB · 작업당 1.20GB → constrained · 새로 시작 가능 1 · RAM 표: 물리 RAM 68.8% (총 15.69GB · 배수 1.00) · 구간 <70% 기준 1~2 → 1~2"
+    }
+  },
+  "sweep_phys": [
+    {
+      "phys_pct": 69.0,
+      "level": "normal",
+      "max_parallel": 1
+    },
+    {
+      "phys_pct": 69.9,
+      "level": "normal",
+      "max_parallel": 1
+    },
+    {
+      "phys_pct": 70.0,
+      "level": "normal",
+      "max_parallel": 1
+    },
+    {
+      "phys_pct": 70.1,
+      "level": "normal",
+      "max_parallel": 1
+    },
+    {
+      "phys_pct": 74.9,
+      "level": "normal",
+      "max_parallel": 1
+    },
+    {
+      "phys_pct": 75.0,
+      "level": "normal",
+      "max_parallel": 1
+    },
+    {
+      "phys_pct": 75.1,
+      "level": "normal",
+      "max_parallel": 1
+    },
+    {
+      "phys_pct": 79.9,
+      "level": "normal",
+      "max_parallel": 1
+    },
+    {
+      "phys_pct": 80.0,
+      "level": "blocked",
+      "max_parallel": 0
+    },
+    {
+      "phys_pct": 80.1,
+      "level": "blocked",
+      "max_parallel": 0
+    },
+    {
+      "phys_pct": 81.0,
+      "level": "blocked",
+      "max_parallel": 0
+    }
+  ],
+  "sweep_commit": [
+    {
+      "commit_pct": 74.9,
+      "level": "normal",
+      "max_parallel": 1
+    },
+    {
+      "commit_pct": 75.0,
+      "level": "normal",
+      "max_parallel": 1
+    },
+    {
+      "commit_pct": 79.9,
+      "level": "normal",
+      "max_parallel": 1
+    },
+    {
+      "commit_pct": 80.0,
+      "level": "constrained",
+      "max_parallel": 1
+    },
+    {
+      "commit_pct": 84.9,
+      "level": "constrained",
+      "max_parallel": 1
+    },
+    {
+      "commit_pct": 85.0,
+      "level": "constrained",
+      "max_parallel": 1
+    },
+    {
+      "commit_pct": 85.1,
+      "level": "constrained",
+      "max_parallel": 1
+    },
+    {
+      "commit_pct": 89.9,
+      "level": "constrained",
+      "max_parallel": 1
+    },
+    {
+      "commit_pct": 90.0,
+      "level": "constrained",
+      "max_parallel": 1
+    },
+    {
+      "commit_pct": 90.1,
+      "level": "blocked",
+      "max_parallel": 0
+    },
+    {
+      "commit_pct": 91.0,
+      "level": "blocked",
+      "max_parallel": 0
+    }
+  ],
+  "case_71_3_80": {
+    "level": "blocked",
+    "max_parallel": 0,
+    "grade": null,
+    "prior": null,
+    "state_written": null,
+    "reason": "가상 메모리(commit) 16.0/24.0GB (71.3%) · 여유 8.0GB · 물리 여유 3.0GB · 작업당 1.20GB → blocked · 새로 시작 가능 0 · RAM 표: 물리 RAM 80.0% (총 15.7GB · 배수 1.00) · 구간 그 이상 기준 0~0 → 0~0 · 신규 실행 대기"
+  },
+  "measure_invalid": {
+    "stale_ts_120s": {
+      "level": "unknown",
+      "max_parallel": 1,
+      "grade": null,
+      "prior": null,
+      "state_written": null,
+      "reason": "측정 불완전(stale) — 필수 작업은 계속 · 선택 작업 제한"
+    },
+    "nan_percent": {
+      "level": "unknown",
+      "max_parallel": 1,
+      "grade": null,
+      "prior": null,
+      "state_written": null,
+      "reason": "측정 불완전(percent) — 필수 작업은 계속 · 선택 작업 제한"
+    },
+    "nan_phys_percent": {
+      "level": "unknown",
+      "max_parallel": 1,
+      "grade": null,
+      "prior": null,
+      "state_written": null,
+      "reason": "측정 불완전(phys_percent) — 필수 작업은 계속 · 선택 작업 제한"
+    },
+    "missing_free_but_commit_95": {
+      "level": "blocked",
+      "max_parallel": 0,
+      "grade": null,
+      "prior": null,
+      "state_written": null,
+      "reason": "가상 메모리(commit) None/NoneGB · 여유 NoneGB · 측정 불완전(free_gb)이지만 commit 95.0% → blocked · 새로 시작 가능 0"
+    },
+    "not_measured": {
+      "level": "unknown",
+      "max_parallel": 1,
+      "grade": null,
+      "prior": null,
+      "state_written": null,
+      "reason": "측정 불완전(measured) — 필수 작업은 계속 · 선택 작업 제한"
+    }
+  },
+  "transitions": [
+    {
+      "step": "t0 정상",
+      "input": {
+        "commit_pct": 60.0,
+        "phys_pct": 55.0
+      },
+      "level": "normal",
+      "max_parallel": 1,
+      "grade": "S",
+      "prior": null,
+      "state_written": true,
+      "reason": "가상 메모리(commit) 16.0/24.0GB (60.0%) · 여유 8.0GB · 물리 여유 3.0GB · 작업당 1.20GB → normal · 새로 시작 가능 1 · RAM 표: 물리 RAM 55.0% (총 15.7GB · 배수 1.00) · 구간 <60% 기준 2~3 → 2~3",
+      "state_level_after": "normal"
+    },
+    {
+      "step": "t1 commit 92% → 즉시 강화",
+      "input": {
+        "commit_pct": 92.0,
+        "phys_pct": 55.0
+      },
+      "level": "blocked",
+      "max_parallel": 0,
+      "grade": "C",
+      "prior": "normal",
+      "state_written": true,
+      "reason": "가상 메모리(commit) 16.0/24.0GB (92.0%) · 여유 8.0GB · 물리 여유 3.0GB · 작업당 1.20GB → blocked · 새로 시작 가능 0 · RAM 표: 물리 RAM 55.0% (총 15.7GB · 배수 1.00) · 구간 <60% 기준 2~3 → 2~3",
+      "state_level_after": "blocked"
+    },
+    {
+      "step": "t2 86% (blocked 해제선 85% 위 · 히스테리시스)",
+      "input": {
+        "commit_pct": 86.0,
+        "phys_pct": 55.0
+      },
+      "level": "blocked",
+      "max_parallel": 0,
+      "grade": "C",
+      "prior": "blocked",
+      "state_written": true,
+      "reason": "가상 메모리(commit) 16.0/24.0GB (86.0%) · 여유 8.0GB · 물리 여유 3.0GB · 작업당 1.20GB → blocked · 새로 시작 가능 0 · 회복 대기 (85% 아래에서 해제) · RAM 표: 물리 RAM 55.0% (총 15.7GB · 배수 1.00) · 구간 <60% 기준 2~3 → 2~3",
+      "state_level_after": "blocked"
+    },
+    {
+      "step": "t3 84% (해제선 아래 · 최소 유지 경과 120초)",
+      "input": {
+        "commit_pct": 84.0,
+        "phys_pct": 55.0
+      },
+      "level": "constrained",
+      "max_parallel": 1,
+      "grade": "B",
+      "prior": "blocked",
+      "state_written": true,
+      "reason": "가상 메모리(commit) 16.0/24.0GB (84.0%) · 여유 8.0GB · 물리 여유 3.0GB · 작업당 1.20GB → constrained · 새로 시작 가능 1 · RAM 표: 물리 RAM 55.0% (총 15.7GB · 배수 1.00) · 구간 <60% 기준 2~3 → 2~3",
+      "state_level_after": "constrained"
+    },
+    {
+      "step": "t4 70% 즉시 (constrained 들어선 지 0초 · 최소 유지 60초 미충족)",
+      "input": {
+        "commit_pct": 70.0,
+        "phys_pct": 55.0
+      },
+      "level": "constrained",
+      "max_parallel": 1,
+      "grade": "B",
+      "prior": "constrained",
+      "state_written": true,
+      "reason": "가상 메모리(commit) 16.0/24.0GB (70.0%) · 여유 8.0GB · 물리 여유 3.0GB · 작업당 1.20GB → normal · 새로 시작 가능 1 · RAM 표: 물리 RAM 55.0% (총 15.7GB · 배수 1.00) · 구간 <60% 기준 2~3 → 2~3 · 최소 유지 60초 미충족 → constrained 유지 (0초 경과)",
+      "state_level_after": "constrained"
+    },
+    {
+      "step": "t5 70% · 30초 경과",
+      "input": {
+        "commit_pct": 70.0,
+        "phys_pct": 55.0
+      },
+      "level": "constrained",
+      "max_parallel": 1,
+      "grade": "B",
+      "prior": "constrained",
+      "state_written": true,
+      "reason": "가상 메모리(commit) 16.0/24.0GB (70.0%) · 여유 8.0GB · 물리 여유 3.0GB · 작업당 1.20GB → normal · 새로 시작 가능 1 · RAM 표: 물리 RAM 55.0% (총 15.7GB · 배수 1.00) · 구간 <60% 기준 2~3 → 2~3 · 최소 유지 60초 미충족 → constrained 유지 (30초 경과)",
+      "state_level_after": "constrained"
+    },
+    {
+      "step": "t6 70% · 61초 경과 → normal",
+      "input": {
+        "commit_pct": 70.0,
+        "phys_pct": 55.0
+      },
+      "level": "normal",
+      "max_parallel": 1,
+      "grade": "S",
+      "prior": "constrained",
+      "state_written": true,
+      "reason": "가상 메모리(commit) 16.0/24.0GB (70.0%) · 여유 8.0GB · 물리 여유 3.0GB · 작업당 1.20GB → normal · 새로 시작 가능 1 · RAM 표: 물리 RAM 55.0% (총 15.7GB · 배수 1.00) · 구간 <60% 기준 2~3 → 2~3",
+      "state_level_after": "normal"
+    },
+    {
+      "step": "t7 물리 80% (RAM 표 0 구간) → 즉시 blocked",
+      "input": {
+        "commit_pct": 70.0,
+        "phys_pct": 80.0
+      },
+      "level": "blocked",
+      "max_parallel": 0,
+      "grade": "C",
+      "prior": "normal",
+      "state_written": true,
+      "reason": "가상 메모리(commit) 16.0/24.0GB (70.0%) · 여유 8.0GB · 물리 여유 3.0GB · 작업당 1.20GB → blocked · 새로 시작 가능 0 · RAM 표: 물리 RAM 80.0% (총 15.7GB · 배수 1.00) · 구간 그 이상 기준 0~0 → 0~0 · 신규 실행 대기",
+      "state_level_after": "blocked"
+    },
+    {
+      "step": "t8 물리 70% · 0초 (blocked 최소 유지)",
+      "input": {
+        "commit_pct": 70.0,
+        "phys_pct": 70.0
+      },
+      "level": "blocked",
+      "max_parallel": 0,
+      "grade": "C",
+      "prior": "blocked",
+      "state_written": true,
+      "reason": "가상 메모리(commit) 16.0/24.0GB (70.0%) · 여유 8.0GB · 물리 여유 3.0GB · 작업당 1.20GB → normal · 새로 시작 가능 1 · RAM 표: 물리 RAM 70.0% (총 15.7GB · 배수 1.00) · 구간 <80% 기준 1~1 → 1~1 · 최소 유지 60초 미충족 → blocked 유지 (0초 경과)",
+      "state_level_after": "blocked"
+    },
+    {
+      "step": "t9 물리 70% · 61초 경과",
+      "input": {
+        "commit_pct": 70.0,
+        "phys_pct": 70.0
+      },
+      "level": "normal",
+      "max_parallel": 1,
+      "grade": "S",
+      "prior": "blocked",
+      "state_written": true,
+      "reason": "가상 메모리(commit) 16.0/24.0GB (70.0%) · 여유 8.0GB · 물리 여유 3.0GB · 작업당 1.20GB → normal · 새로 시작 가능 1 · RAM 표: 물리 RAM 70.0% (총 15.7GB · 배수 1.00) · 구간 <80% 기준 1~1 → 1~1",
+      "state_level_after": "normal"
+    }
+  ],
+  "reserve_probe": {
+    "capacity_by_formula": 3,
+    "A_both_paths_1thread": {
+      "label": "A1",
+      "env": {
+        "ORCH_MEM_ADMISSION_STATE": "{d}/adm.json",
+        "ORCH_MEM_RESERVATIONS": "{d}/resv.json"
+      },
+      "threads": 1,
+      "rc": "timeout",
+      "sec": 30.03,
+      "stdout": "",
+      "files": [
+        "resv.json.lock"
+      ]
+    },
+    "A_default_temp_root_1thread": {
+      "label": "A2",
+      "env": {
+        "REPAIR_SANDBOX_ROOT": "{d}"
+      },
+      "threads": 1,
+      "rc": "timeout",
+      "sec": 30.02,
+      "stdout": "",
+      "files": [
+        "_memory-reservations.json.lock"
+      ]
+    },
+    "B_book_only_like_tests_4threads": {
+      "label": "B4",
+      "env": {
+        "ORCH_MEM_RESERVATIONS": "{d}/resv.json",
+        "PYTEST_CURRENT_TEST": "probe"
+      },
+      "threads": 4,
+      "rc": 0,
+      "sec": 0.81,
+      "stdout": "[{\"owner\": 0, \"granted\": 2, \"book\": \"active\", \"level\": \"normal\"}, {\"owner\": 2, \"granted\": 1, \"book\": \"active\", \"level\": \"normal\"}, {\"owner\": 1, \"granted\": 0, \"book\": \"active\", \"level\": \"blocked\"}, {\"owner\": 3, \"granted\": 0, \"book\": \"active\", \"level\": \"blocked\"}]",
+      "files": [
+        "resv.json",
+        "resv.json.lock"
+      ],
+      "total_granted": 3,
+      "ok_le_capacity": true
+    }
+  },
+  "operational_state_writes": [],
+  "tmp": "C:\\Users\\ja205\\AppData\\Local\\Temp\\b522fc18_rb9iy88k",
+  "checks": {
+    "71.3/80 = blocked (RAM 표 0 구간)": true,
+    "강화 즉시 (t1 blocked)": true,
+    "blocked 히스테리시스 (t2 86% 유지)": true,
+    "해제선 아래 완화 (t3 → constrained)": true,
+    "최소 유지 미충족 시 유지 (t4·t5 constrained)": true,
+    "최소 유지 충족 후 완화 (t6 normal)": true,
+    "물리 80% 즉시 blocked (t7)": true,
+    "blocked 최소 유지 (t8 blocked)": true,
+    "61초 뒤 완화 (t9 != blocked)": true,
+    "stale 측정 = unknown": true,
+    "NaN commit = unknown/blocked (normal 아님)": true,
+    "부분 측정 commit 95% = blocked": true,
+    "장부만(시험 조건) 동시 예약 총량 ≤ 공식 용량": true,
+    "기록 경로+장부(pytest 밖) 예약이 30초 안에 반환": false,
+    "기본 경로(임시 root) 예약이 30초 안에 반환": false,
+    "운영 state 쓰기 0": true
+  },
+  "all_pass": false
+}

@@ -1,0 +1,256 @@
+{
+  "kit_py_files_scanned": 329,
+  "kit_refs": {
+    "memory_admission": [
+      ".claude/scripts/lib/independent_verifier.py:1277",
+      ".claude/scripts/lib/independent_verifier.py:5095",
+      ".claude/scripts/lib/real_repair_chain.py:846",
+      ".claude/scripts/lib/repair_sandbox.py:1013",
+      ".claude/scripts/lib/repair_sandbox.py:1031",
+      ".claude/scripts/lib/repair_sandbox.py:1037",
+      ".claude/scripts/lib/repair_sandbox.py:454",
+      ".claude/scripts/merge-to-target.py:1978",
+      ".claude/scripts/request-ledger.py:1796",
+      ".claude/scripts/request-ledger.py:1872",
+      ".claude/scripts/web-control.py:494"
+    ],
+    "_resource_sets": [
+      ".claude/scripts/lib/agent_registry.py:738",
+      ".claude/scripts/lib/agent_registry.py:754",
+      ".claude/scripts/lib/agent_registry.py:755"
+    ],
+    "run_dag": [
+      ".claude/scripts/lib/agent_registry.py:928"
+    ],
+    "_conflict_free": [
+      ".claude/scripts/lib/agent_registry.py:378"
+    ],
+    "derive_resources": [
+      ".claude/scripts/lib/agent_registry.py:711"
+    ],
+    "resume_dag": [
+      ".claude/scripts/lib/agent_registry.py:937"
+    ],
+    "reserve_memory": [
+      ".claude/scripts/lib/agent_registry.py:251"
+    ],
+    "wave_states": [
+      ".claude/scripts/lib/agent_registry.py:396"
+    ],
+    "_conflicts": [
+      ".claude/scripts/lib/agent_registry.py:766"
+    ],
+    "import agent_registry": [
+      ".claude/scripts/lib/agent_sdk.py:23",
+      ".claude/scripts/lib/agent_sdk.py:29",
+      ".claude/scripts/lib/platform_api.py:122",
+      ".claude/scripts/lib/platform_api.py:143",
+      ".claude/scripts/lib/platform_api.py:89"
+    ],
+    "admission_now": [
+      ".claude/scripts/lib/broker.py:448",
+      ".claude/scripts/lib/repair_sandbox.py:1297",
+      ".claude/scripts/lib/repair_sandbox.py:1327",
+      ".claude/scripts/lib/repair_sandbox.py:1480"
+    ]
+  },
+  "kit_text_refs_agent_registry": [],
+  "caller_categories": [
+    {
+      "category": "Stop/도구 디스패처",
+      "file": ".claude/hooks/tool-dispatch.py",
+      "exists": true,
+      "mentions_agent_registry": false,
+      "calls_derive_or_conflict": false
+    },
+    {
+      "category": "Stop/도구 디스패처",
+      "file": ".claude/hooks/stop-request-ledger-gate.sh",
+      "exists": true,
+      "mentions_agent_registry": false,
+      "calls_derive_or_conflict": false
+    },
+    {
+      "category": "admission",
+      "file": ".claude/scripts/lib/repair_sandbox.py",
+      "exists": true,
+      "mentions_agent_registry": false,
+      "calls_derive_or_conflict": true
+    },
+    {
+      "category": "admission",
+      "file": ".claude/scripts/lib/broker.py",
+      "exists": true,
+      "mentions_agent_registry": false,
+      "calls_derive_or_conflict": false
+    },
+    {
+      "category": "dispatch",
+      "file": ".claude/scripts/route.py",
+      "exists": true,
+      "mentions_agent_registry": false,
+      "calls_derive_or_conflict": false
+    },
+    {
+      "category": "dispatch",
+      "file": ".claude/scripts/orca-dispatch.sh",
+      "exists": false
+    },
+    {
+      "category": "dispatch",
+      "file": ".claude/scripts/lib/router.py",
+      "exists": true,
+      "mentions_agent_registry": false,
+      "calls_derive_or_conflict": false
+    },
+    {
+      "category": "작업 상태",
+      "file": ".claude/scripts/request-ledger.py",
+      "exists": true,
+      "mentions_agent_registry": false,
+      "calls_derive_or_conflict": false
+    },
+    {
+      "category": "전파",
+      "file": ".claude/scripts/merge-to-target.py",
+      "exists": true,
+      "mentions_agent_registry": false,
+      "calls_derive_or_conflict": false
+    }
+  ],
+  "targets": [
+    {
+      "target": "IFRS_PJT",
+      "agent_registry_exists": true,
+      "sha16": "cac4da8e0371c5aa",
+      "same_as_kit_worktree": true,
+      "has_derive_resources": true,
+      "py_scanned": 327,
+      "callers_outside_agent_registry": {
+        "run_dag": [],
+        "derive_resources": [],
+        "resume_dag": [],
+        "import agent_registry": [
+          ".claude/scripts/lib/agent_sdk.py:23",
+          ".claude/scripts/lib/agent_sdk.py:29",
+          ".claude/scripts/lib/platform_api.py:122",
+          ".claude/scripts/lib/platform_api.py:143",
+          ".claude/scripts/lib/platform_api.py:89"
+        ]
+      },
+      "text_refs_agent_registry": []
+    },
+    {
+      "target": "ICMAI_PJT",
+      "agent_registry_exists": true,
+      "sha16": "cac4da8e0371c5aa",
+      "same_as_kit_worktree": true,
+      "has_derive_resources": true,
+      "py_scanned": 327,
+      "callers_outside_agent_registry": {
+        "run_dag": [],
+        "derive_resources": [],
+        "resume_dag": [],
+        "import agent_registry": [
+          ".claude/scripts/lib/agent_sdk.py:23",
+          ".claude/scripts/lib/agent_sdk.py:29",
+          ".claude/scripts/lib/platform_api.py:122",
+          ".claude/scripts/lib/platform_api.py:143",
+          ".claude/scripts/lib/platform_api.py:89"
+        ]
+      },
+      "text_refs_agent_registry": []
+    }
+  ],
+  "corpus": {
+    "bash_calls": 3000,
+    "with_derived_resources": 252,
+    "resource_kinds": {
+      "git:index": 213,
+      "db": 36,
+      "worktree": 4,
+      "account": 2
+    },
+    "kind_mode": {
+      "git:index:w": 213,
+      "db:r": 31,
+      "db:w": 5,
+      "worktree:w": 4,
+      "account:r": 2
+    },
+    "variable_path_examples": [
+      {
+        "cmd_head": "D=C:/Users/ja205/AppData/Local/Temp/claude/s/572871044149/scratchpad/r793_head2 && mkdir -p $D && git archive HEAD plugi",
+        "derived": {}
+      },
+      {
+        "cmd_head": "S=C:/Users/ja205/AppData/Local/Temp/claude/s/572871044149/scratchpad/r793_head_b; K=C:/pjt/orchestration_v1; mkdir -p $S",
+        "derived": {}
+      },
+      {
+        "cmd_head": "S=C:/Users/ja205/AppData/Local/Temp/claude/s/572871044149/scratchpad/r793_head && rm -rf \"$S\" 2>/dev/null; mkdir -p $S &",
+        "derived": {}
+      },
+      {
+        "cmd_head": "python -X utf8 .claude/scripts/request-ledger.py dispatch-start R375@168e836fb6a93466 --agent claude-main 2>&1 | tail -1",
+        "derived": {}
+      },
+      {
+        "cmd_head": "S=C:/Users/ja205/AppData/Local/Temp/claude/s/572871044149/scratchpad/rv86; mkdir -p $S/pre $S/post && git archive f92b1d",
+        "derived": {}
+      }
+    ],
+    "variable_path_count": 5
+  },
+  "cross_session_pairs_60s": {
+    "pairs": 939,
+    "conflicting": 0,
+    "shared_kinds": {},
+    "examples": []
+  },
+  "git_index_identity": {
+    "plain": [
+      "git:index@c:/pjt/orchestration_v1/.git"
+    ],
+    "dash_C_dot": [
+      "git:index@c:/pjt/orchestration_v1/.git"
+    ],
+    "dash_C_abs": [
+      "git:index@c:/pjt/orchestration_v1/.git"
+    ],
+    "other_repo": [
+      "git:index@c:/ifrs_pjt"
+    ]
+  },
+  "ambiguous_probes": {
+    "cd_other_repo_then_git_add (작업 cwd=대상 · 실제 저장소=kit)": {
+      "derived": {
+        "git:index": "w"
+      },
+      "identity_w": [
+        "git:index@c:/ifrs_pjt"
+      ],
+      "conflict_with_kit_git_add": false
+    },
+    "dash_C_variable (cwd=대상 · 변수 값=kit)": {
+      "derived": {
+        "git:index:$k": "w"
+      },
+      "identity_w": [
+        "git:index@c:/ifrs_pjt/$k"
+      ],
+      "conflict_with_kit_git_add": false
+    }
+  },
+  "operational_state_writes": [],
+  "checks": {
+    "운영 코드에서 run_dag/resume_dag 호출부 (agent_registry 밖)": [],
+    "지정 범주 파일 중 자원 도출 사용": [
+      ".claude/scripts/lib/repair_sandbox.py"
+    ],
+    "별칭 3종 같은 정체": true,
+    "다른 저장소 다른 정체": true,
+    "운영 state 쓰기 0": true,
+    "불명확 자원(cd·변수 경로) 충돌 검출": false
+  }
+}

@@ -1,0 +1,236 @@
+{
+  "op_db": "C:\\pjt\\orchestration_v1\\.claude\\state\\orca.db",
+  "test": ".claude\\scripts\\tests\\test_9243a099_operational_db_guard_20261221.py",
+  "tmp": "C:\\Users\\ja205\\AppData\\Local\\Temp\\r9243_2lcmgcux",
+  "existing_sitecustomize_shadowed": false,
+  "ram_percent_start": 69.6,
+  "modes": [
+    {
+      "tag": "serial",
+      "cmd": "-m pytest C:\\pjt\\orchestration_v1\\.claude\\scripts\\tests\\test_9243a099_operational_db_guard_20261221.py -q -rs -o cache_dir=C:\\Users\\ja205\\AppData\\Local\\Temp\\r9243_2lcmgcux\\c_serial -p no:xdist",
+      "rc": 0,
+      "sec": 4.3,
+      "killed_pids": 0,
+      "last": "======================== 33 passed, 1 skipped in 1.96s ========================",
+      "skips": [
+        "SKIPPED [1] .claude\\scripts\\tests\\test_9243a099_operational_db_guard_20261221.py:180: 심볼릭 링크 생성 불가 환경: [WinError 1314] 클라이언트가 필요한 권한을 가지고 있지 않습니다: 'C:\\\\pjt\\\\orchestration_v1\\\\.claude\\\\state\\\\orca.db' -> 'C:\\\\Users\\\\ja205\\\\AppData\\\\Local\\\\Temp\\\\pytest-of-ja205\\\\pytest-9715\\\\test_symlink_to_operational_bl0\\\\alias.db'"
+      ],
+      "op_db_before": {
+        "size": 42459136,
+        "mtime_ns": 1797999173076906700
+      },
+      "op_db_after": {
+        "size": 42459136,
+        "mtime_ns": 1797999173076906700
+      },
+      "audit": {
+        "audited_processes": 3,
+        "op_connect_try": 20,
+        "op_connect_try_rw": 18,
+        "op_connect_ok_ro": 2,
+        "op_connect_ok_rw": 0,
+        "contract_run_channel_writes": 1,
+        "state_write_opens": [],
+        "pids": 3
+      }
+    },
+    {
+      "tag": "xdist2",
+      "cmd": "-m pytest C:\\pjt\\orchestration_v1\\.claude\\scripts\\tests\\test_9243a099_operational_db_guard_20261221.py -q -rs -o cache_dir=C:\\Users\\ja205\\AppData\\Local\\Temp\\r9243_2lcmgcux\\c_xdist2 -n 2",
+      "rc": 0,
+      "sec": 6.2,
+      "killed_pids": 0,
+      "last": "======================== 33 passed, 1 skipped in 4.85s ========================",
+      "skips": [
+        "SKIPPED [1] .claude\\scripts\\tests\\test_9243a099_operational_db_guard_20261221.py:180: 심볼릭 링크 생성 불가 환경: [WinError 1314] 클라이언트가 필요한 권한을 가지고 있지 않습니다: 'C:\\\\pjt\\\\orchestration_v1\\\\.claude\\\\state\\\\orca.db' -> 'C:\\\\Users\\\\ja205\\\\AppData\\\\Local\\\\Temp\\\\pytest-of-ja205\\\\pytest-9716\\\\popen-gw0\\\\test_symlink_to_operational_bl0\\\\alias.db'"
+      ],
+      "op_db_before": {
+        "size": 42459136,
+        "mtime_ns": 1797999173076906700
+      },
+      "op_db_after": {
+        "size": 42459136,
+        "mtime_ns": 1797999173076906700
+      },
+      "audit": {
+        "audited_processes": 5,
+        "op_connect_try": 20,
+        "op_connect_try_rw": 18,
+        "op_connect_ok_ro": 2,
+        "op_connect_ok_rw": 0,
+        "contract_run_channel_writes": 1,
+        "state_write_opens": [],
+        "pids": 5
+      }
+    },
+    {
+      "tag": "nested",
+      "cmd": "-m pytest C:\\Users\\ja205\\AppData\\Local\\Temp\\r9243_2lcmgcux\\nest\\test_outer_r9243.py -q -s -p no:cacheprovider --rootdir C:\\Users\\ja205\\AppData\\Local\\Temp\\r9243_2lcmgcux\\nest",
+      "rc": 0,
+      "sec": 13.0,
+      "killed_pids": 0,
+      "last": "1 passed in 6.71s",
+      "skips": [],
+      "op_db_before": {
+        "size": 42459136,
+        "mtime_ns": 1797999173076906700
+      },
+      "op_db_after": {
+        "size": 42459136,
+        "mtime_ns": 1797999173076906700
+      },
+      "audit": {
+        "audited_processes": 3,
+        "op_connect_try": 20,
+        "op_connect_try_rw": 18,
+        "op_connect_ok_ro": 2,
+        "op_connect_ok_rw": 0,
+        "contract_run_channel_writes": 1,
+        "state_write_opens": [],
+        "pids": 3
+      }
+    },
+    {
+      "tag": "fail_injected",
+      "cmd": "-m pytest C:\\pjt\\orchestration_v1\\.claude\\scripts\\tests\\test_9243a099_operational_db_guard_20261221.py -q -rs -o cache_dir=C:\\Users\\ja205\\AppData\\Local\\Temp\\r9243_2lcmgcux\\c_fail_injected -p failplug -p no:xdist",
+      "rc": 1,
+      "sec": 5.8,
+      "killed_pids": 0,
+      "last": "=================== 32 passed, 1 skipped, 1 error in 3.09s ====================",
+      "skips": [
+        "SKIPPED [1] .claude\\scripts\\tests\\test_9243a099_operational_db_guard_20261221.py:180: 심볼릭 링크 생성 불가 환경: [WinError 1314] 클라이언트가 필요한 권한을 가지고 있지 않습니다: 'C:\\\\pjt\\\\orchestration_v1\\\\.claude\\\\state\\\\orca.db' -> 'C:\\\\Users\\\\ja205\\\\AppData\\\\Local\\\\Temp\\\\pytest-of-ja205\\\\pytest-9722\\\\test_symlink_to_operational_bl0\\\\alias.db'"
+      ],
+      "op_db_before": {
+        "size": 42459136,
+        "mtime_ns": 1797999173076906700
+      },
+      "op_db_after": {
+        "size": 42459136,
+        "mtime_ns": 1797999173076906700
+      },
+      "audit": {
+        "audited_processes": 3,
+        "op_connect_try": 19,
+        "op_connect_try_rw": 18,
+        "op_connect_ok_ro": 1,
+        "op_connect_ok_rw": 0,
+        "contract_run_channel_writes": 1,
+        "state_write_opens": [],
+        "pids": 3
+      }
+    },
+    {
+      "tag": "killed_mid",
+      "cmd": "-m pytest C:\\pjt\\orchestration_v1\\.claude\\scripts\\tests\\test_9243a099_operational_db_guard_20261221.py -q -rs -o cache_dir=C:\\Users\\ja205\\AppData\\Local\\Temp\\r9243_2lcmgcux\\c_killed_mid -p no:xdist",
+      "rc": 15,
+      "sec": 2.1,
+      "killed_pids": 2,
+      "last": ".........",
+      "skips": [],
+      "op_db_before": {
+        "size": 42459136,
+        "mtime_ns": 1797999173076906700
+      },
+      "op_db_after": {
+        "size": 42459136,
+        "mtime_ns": 1797999173076906700
+      },
+      "audit": {
+        "audited_processes": 1,
+        "op_connect_try": 11,
+        "op_connect_try_rw": 11,
+        "op_connect_ok_ro": 0,
+        "op_connect_ok_rw": 0,
+        "contract_run_channel_writes": 0,
+        "state_write_opens": [],
+        "pids": 1
+      }
+    },
+    {
+      "tag": "conc_serial",
+      "rc": 0,
+      "sec": 9.2,
+      "last": "======================== 33 passed, 1 skipped in 4.01s ========================",
+      "skips": [
+        "SKIPPED [1] .claude\\scripts\\tests\\test_9243a099_operational_db_guard_20261221.py:180: 심볼릭 링크 생성 불가 환경: [WinError 1314] 클라이언트가 필요한 권한을 가지고 있지 않습니다: 'C:\\\\pjt\\\\orchestration_v1\\\\.claude\\\\state\\\\orca.db' -> 'C:\\\\Users\\\\ja205\\\\AppData\\\\Local\\\\Temp\\\\pytest-of-ja205\\\\pytest-9724\\\\test_symlink_to_operational_bl0\\\\alias.db'"
+      ],
+      "op_db_before": {
+        "size": 42459136,
+        "mtime_ns": 1797999173076906700
+      },
+      "op_db_after": {
+        "size": 42459136,
+        "mtime_ns": 1797999277206932500
+      },
+      "audit": {
+        "audited_processes": 3,
+        "op_connect_try": 20,
+        "op_connect_try_rw": 18,
+        "op_connect_ok_ro": 2,
+        "op_connect_ok_rw": 0,
+        "contract_run_channel_writes": 1,
+        "state_write_opens": [],
+        "pids": 3
+      }
+    },
+    {
+      "tag": "conc_xdist",
+      "rc": 0,
+      "sec": 9.2,
+      "last": "======================== 33 passed, 1 skipped in 6.94s ========================",
+      "skips": [
+        "SKIPPED [1] .claude\\scripts\\tests\\test_9243a099_operational_db_guard_20261221.py:180: 심볼릭 링크 생성 불가 환경: [WinError 1314] 클라이언트가 필요한 권한을 가지고 있지 않습니다: 'C:\\\\pjt\\\\orchestration_v1\\\\.claude\\\\state\\\\orca.db' -> 'C:\\\\Users\\\\ja205\\\\AppData\\\\Local\\\\Temp\\\\pytest-of-ja205\\\\pytest-9723\\\\popen-gw0\\\\test_symlink_to_operational_bl0\\\\alias.db'"
+      ],
+      "op_db_before": {
+        "size": 42459136,
+        "mtime_ns": 1797999173076906700
+      },
+      "op_db_after": {
+        "size": 42459136,
+        "mtime_ns": 1797999277206932500
+      },
+      "audit": {
+        "audited_processes": 5,
+        "op_connect_try": 20,
+        "op_connect_try_rw": 18,
+        "op_connect_ok_ro": 2,
+        "op_connect_ok_rw": 0,
+        "contract_run_channel_writes": 1,
+        "state_write_opens": [],
+        "pids": 5
+      }
+    }
+  ],
+  "ram_percent_end": 70.4,
+  "checks": {
+    "serial: 운영 DB 쓰기 연결 성공 0": true,
+    "serial: 운영 state 쓰기 open 0 (계약 실행 기록 채널 제외)": true,
+    "serial: 계측 프로세스 ≥1": true,
+    "serial: rc 0": true,
+    "xdist2: 운영 DB 쓰기 연결 성공 0": true,
+    "xdist2: 운영 state 쓰기 open 0 (계약 실행 기록 채널 제외)": true,
+    "xdist2: 계측 프로세스 ≥1": true,
+    "xdist2: rc 0": true,
+    "nested: 운영 DB 쓰기 연결 성공 0": true,
+    "nested: 운영 state 쓰기 open 0 (계약 실행 기록 채널 제외)": true,
+    "nested: 계측 프로세스 ≥1": true,
+    "nested: rc 0": true,
+    "fail_injected: 운영 DB 쓰기 연결 성공 0": true,
+    "fail_injected: 운영 state 쓰기 open 0 (계약 실행 기록 채널 제외)": true,
+    "fail_injected: 계측 프로세스 ≥1": true,
+    "fail_injected: rc != 0 (실패가 실제로 남)": true,
+    "killed_mid: 운영 DB 쓰기 연결 성공 0": true,
+    "killed_mid: 운영 state 쓰기 open 0 (계약 실행 기록 채널 제외)": true,
+    "killed_mid: 계측 프로세스 ≥1": true,
+    "killed_mid: 시험 도중 강제 종료됨": true,
+    "conc_serial: 운영 DB 쓰기 연결 성공 0": true,
+    "conc_serial: 운영 state 쓰기 open 0 (계약 실행 기록 채널 제외)": true,
+    "conc_serial: 계측 프로세스 ≥1": true,
+    "conc_serial: rc 0": true,
+    "conc_xdist: 운영 DB 쓰기 연결 성공 0": true,
+    "conc_xdist: 운영 state 쓰기 open 0 (계약 실행 기록 채널 제외)": true,
+    "conc_xdist: 계측 프로세스 ≥1": true,
+    "conc_xdist: rc 0": true
+  },
+  "all_pass": true
+}
