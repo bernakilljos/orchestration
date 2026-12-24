@@ -1,0 +1,700 @@
+{
+  "since": "2026-12-19T02:57:00+09:00",
+  "since_utc": "2026-12-18T17:57:00+00:00",
+  "claude_keys": 107,
+  "approvals_since": 28,
+  "by_claude_type": [
+    {
+      "claude_type": 1,
+      "label": "종결 승인",
+      "count": 8,
+      "verdicts": {
+        "승인": 7,
+        "블록:partial": 1
+      }
+    },
+    {
+      "claude_type": 2,
+      "label": "부분 인정",
+      "count": 75,
+      "verdicts": {
+        "판정 없음": 32,
+        "블록:partial": 28,
+        "승인": 15
+      }
+    },
+    {
+      "claude_type": 3,
+      "label": "보완 검토",
+      "count": 7,
+      "verdicts": {
+        "블록:partial": 4,
+        "승인": 3
+      }
+    },
+    {
+      "claude_type": 4,
+      "label": "추가 검증",
+      "count": 12,
+      "verdicts": {
+        "판정 없음": 5,
+        "블록:partial": 4,
+        "승인": 3
+      }
+    },
+    {
+      "claude_type": 6,
+      "label": "외부 차단",
+      "count": 5,
+      "verdicts": {
+        "판정 없음": 5
+      }
+    }
+  ],
+  "approved_outside_107": 0,
+  "rows": [
+    {
+      "key": "909d782df831534a",
+      "claude": "1 종결 승인",
+      "chatgpt": "승인",
+      "approval_at": "2026-12-19T04:44:55+00:00"
+    },
+    {
+      "key": "ed7f7f6cc98fd114",
+      "claude": "1 종결 승인",
+      "chatgpt": "승인",
+      "approval_at": "2026-12-19T04:44:55+00:00"
+    },
+    {
+      "key": "0e6432e214c3be83",
+      "claude": "1 종결 승인",
+      "chatgpt": "승인",
+      "approval_at": "2026-12-19T04:44:55+00:00"
+    },
+    {
+      "key": "2197da642aecc511",
+      "claude": "1 종결 승인",
+      "chatgpt": "승인",
+      "approval_at": "2026-12-19T04:44:55+00:00"
+    },
+    {
+      "key": "05d5f0dafa6b8764",
+      "claude": "1 종결 승인",
+      "chatgpt": "블록:partial",
+      "approval_at": null
+    },
+    {
+      "key": "bcfbc3bcef074f46",
+      "claude": "1 종결 승인",
+      "chatgpt": "승인",
+      "approval_at": "2026-12-19T04:44:55+00:00"
+    },
+    {
+      "key": "297dd04eb13040b2",
+      "claude": "1 종결 승인",
+      "chatgpt": "승인",
+      "approval_at": "2026-12-19T04:44:55+00:00"
+    },
+    {
+      "key": "bb4971bffc5180cc",
+      "claude": "1 종결 승인",
+      "chatgpt": "승인",
+      "approval_at": "2026-12-19T04:44:55+00:00"
+    },
+    {
+      "key": "dfbaa5ebccf2cb16",
+      "claude": "2 부분 인정",
+      "chatgpt": "판정 없음",
+      "approval_at": null
+    },
+    {
+      "key": "f482275da916c505",
+      "claude": "2 부분 인정",
+      "chatgpt": "블록:partial",
+      "approval_at": null
+    },
+    {
+      "key": "9ebbd86131d80782",
+      "claude": "2 부분 인정",
+      "chatgpt": "판정 없음",
+      "approval_at": null
+    },
+    {
+      "key": "1df753cae61e0fec",
+      "claude": "2 부분 인정",
+      "chatgpt": "판정 없음",
+      "approval_at": null
+    },
+    {
+      "key": "0489578f018ecb3e",
+      "claude": "2 부분 인정",
+      "chatgpt": "블록:partial",
+      "approval_at": null
+    },
+    {
+      "key": "24c25790544ee86b",
+      "claude": "2 부분 인정",
+      "chatgpt": "블록:partial",
+      "approval_at": null
+    },
+    {
+      "key": "3c2cf9b1ad53458d",
+      "claude": "2 부분 인정",
+      "chatgpt": "판정 없음",
+      "approval_at": null
+    },
+    {
+      "key": "4f65157a51d625f3",
+      "claude": "2 부분 인정",
+      "chatgpt": "블록:partial",
+      "approval_at": null
+    },
+    {
+      "key": "59a5814d69fd5980",
+      "claude": "2 부분 인정",
+      "chatgpt": "판정 없음",
+      "approval_at": null
+    },
+    {
+      "key": "64bbf729380fb35a",
+      "claude": "2 부분 인정",
+      "chatgpt": "판정 없음",
+      "approval_at": null
+    },
+    {
+      "key": "711faa90791cc01d",
+      "claude": "2 부분 인정",
+      "chatgpt": "블록:partial",
+      "approval_at": null
+    },
+    {
+      "key": "8ff3930ce452acf0",
+      "claude": "2 부분 인정",
+      "chatgpt": "블록:partial",
+      "approval_at": null
+    },
+    {
+      "key": "9ed319ca177a59a4",
+      "claude": "2 부분 인정",
+      "chatgpt": "승인",
+      "approval_at": "2026-12-22T02:36:51+00:00"
+    },
+    {
+      "key": "ae809da97d237c7b",
+      "claude": "2 부분 인정",
+      "chatgpt": "블록:partial",
+      "approval_at": null
+    },
+    {
+      "key": "ba92800a77aad1f5",
+      "claude": "2 부분 인정",
+      "chatgpt": "판정 없음",
+      "approval_at": null
+    },
+    {
+      "key": "c5b529f1de05c125",
+      "claude": "2 부분 인정",
+      "chatgpt": "판정 없음",
+      "approval_at": null
+    },
+    {
+      "key": "c871b790b7967045",
+      "claude": "2 부분 인정",
+      "chatgpt": "승인",
+      "approval_at": "2026-12-19T04:44:55+00:00"
+    },
+    {
+      "key": "e84cb641d33b1fcb",
+      "claude": "2 부분 인정",
+      "chatgpt": "승인",
+      "approval_at": "2026-12-20T23:35:48+00:00"
+    },
+    {
+      "key": "ef8dbc6f16871138",
+      "claude": "2 부분 인정",
+      "chatgpt": "승인",
+      "approval_at": "2026-12-19T04:44:55+00:00"
+    },
+    {
+      "key": "f6b683ab2bace603",
+      "claude": "2 부분 인정",
+      "chatgpt": "판정 없음",
+      "approval_at": null
+    },
+    {
+      "key": "3e89fe64abc708b1",
+      "claude": "2 부분 인정",
+      "chatgpt": "판정 없음",
+      "approval_at": null
+    },
+    {
+      "key": "9243a099682ab1c7",
+      "claude": "2 부분 인정",
+      "chatgpt": "블록:partial",
+      "approval_at": null
+    },
+    {
+      "key": "a550b6edb690106d",
+      "claude": "2 부분 인정",
+      "chatgpt": "판정 없음",
+      "approval_at": null
+    },
+    {
+      "key": "b47af3963e7e1999",
+      "claude": "2 부분 인정",
+      "chatgpt": "승인",
+      "approval_at": "2026-12-20T23:35:48+00:00"
+    },
+    {
+      "key": "0e8bed1d113ecceb",
+      "claude": "2 부분 인정",
+      "chatgpt": "판정 없음",
+      "approval_at": null
+    },
+    {
+      "key": "1c068c37c7316721",
+      "claude": "2 부분 인정",
+      "chatgpt": "판정 없음",
+      "approval_at": null
+    },
+    {
+      "key": "3490ba71a3dcfe9f",
+      "claude": "2 부분 인정",
+      "chatgpt": "블록:partial",
+      "approval_at": null
+    },
+    {
+      "key": "4a1c8d29a3545495",
+      "claude": "2 부분 인정",
+      "chatgpt": "판정 없음",
+      "approval_at": null
+    },
+    {
+      "key": "5c9abb202071bbff",
+      "claude": "2 부분 인정",
+      "chatgpt": "판정 없음",
+      "approval_at": null
+    },
+    {
+      "key": "9e99f0dabc53b6c3",
+      "claude": "2 부분 인정",
+      "chatgpt": "판정 없음",
+      "approval_at": null
+    },
+    {
+      "key": "a58567e78d32c4bd",
+      "claude": "2 부분 인정",
+      "chatgpt": "승인",
+      "approval_at": "2026-12-23T01:15:04+00:00"
+    },
+    {
+      "key": "eda0b06becb06dd2",
+      "claude": "2 부분 인정",
+      "chatgpt": "판정 없음",
+      "approval_at": null
+    },
+    {
+      "key": "f3431464a763b122",
+      "claude": "2 부분 인정",
+      "chatgpt": "판정 없음",
+      "approval_at": null
+    },
+    {
+      "key": "1a4f9ad84af2c536",
+      "claude": "2 부분 인정",
+      "chatgpt": "승인",
+      "approval_at": "2026-12-22T02:31:00+00:00"
+    },
+    {
+      "key": "6527241017b723ed",
+      "claude": "2 부분 인정",
+      "chatgpt": "블록:partial",
+      "approval_at": null
+    },
+    {
+      "key": "aa60968e42e49f29",
+      "claude": "2 부분 인정",
+      "chatgpt": "승인",
+      "approval_at": "2026-12-22T02:31:00+00:00"
+    },
+    {
+      "key": "0b0df31f30969e35",
+      "claude": "2 부분 인정",
+      "chatgpt": "판정 없음",
+      "approval_at": null
+    },
+    {
+      "key": "1265565e61a4ef3c",
+      "claude": "2 부분 인정",
+      "chatgpt": "판정 없음",
+      "approval_at": null
+    },
+    {
+      "key": "5d7015f2ab803089",
+      "claude": "2 부분 인정",
+      "chatgpt": "판정 없음",
+      "approval_at": null
+    },
+    {
+      "key": "5ef23336f83b3ab8",
+      "claude": "2 부분 인정",
+      "chatgpt": "블록:partial",
+      "approval_at": null
+    },
+    {
+      "key": "86fb5f66a7643d69",
+      "claude": "2 부분 인정",
+      "chatgpt": "판정 없음",
+      "approval_at": null
+    },
+    {
+      "key": "963c66a1ca9cd4cd",
+      "claude": "2 부분 인정",
+      "chatgpt": "블록:partial",
+      "approval_at": null
+    },
+    {
+      "key": "e818ff066bf284ec",
+      "claude": "2 부분 인정",
+      "chatgpt": "블록:partial",
+      "approval_at": null
+    },
+    {
+      "key": "4fd637c04d171a1b",
+      "claude": "2 부분 인정",
+      "chatgpt": "승인",
+      "approval_at": "2026-12-20T23:35:48+00:00"
+    },
+    {
+      "key": "7d710b127db8151f",
+      "claude": "2 부분 인정",
+      "chatgpt": "승인",
+      "approval_at": "2026-12-22T02:33:13+00:00"
+    },
+    {
+      "key": "873b4541b98c1a23",
+      "claude": "2 부분 인정",
+      "chatgpt": "블록:partial",
+      "approval_at": null
+    },
+    {
+      "key": "a4ca50f07cd98f13",
+      "claude": "2 부분 인정",
+      "chatgpt": "블록:partial",
+      "approval_at": null
+    },
+    {
+      "key": "1c56d2a76b7265b1",
+      "claude": "2 부분 인정",
+      "chatgpt": "판정 없음",
+      "approval_at": null
+    },
+    {
+      "key": "32691faf43b83b11",
+      "claude": "2 부분 인정",
+      "chatgpt": "블록:partial",
+      "approval_at": null
+    },
+    {
+      "key": "51067034a7cf53d9",
+      "claude": "2 부분 인정",
+      "chatgpt": "판정 없음",
+      "approval_at": null
+    },
+    {
+      "key": "883e0afcaca7da65",
+      "claude": "2 부분 인정",
+      "chatgpt": "승인",
+      "approval_at": "2026-12-22T02:31:00+00:00"
+    },
+    {
+      "key": "b522fc181f818b59",
+      "claude": "2 부분 인정",
+      "chatgpt": "블록:partial",
+      "approval_at": null
+    },
+    {
+      "key": "eef8804a22b54591",
+      "claude": "2 부분 인정",
+      "chatgpt": "블록:partial",
+      "approval_at": null
+    },
+    {
+      "key": "4b7ec129facf685d",
+      "claude": "2 부분 인정",
+      "chatgpt": "판정 없음",
+      "approval_at": null
+    },
+    {
+      "key": "4e032ad0424c35ff",
+      "claude": "2 부분 인정",
+      "chatgpt": "블록:partial",
+      "approval_at": null
+    },
+    {
+      "key": "86cf991ba15c3842",
+      "claude": "2 부분 인정",
+      "chatgpt": "판정 없음",
+      "approval_at": null
+    },
+    {
+      "key": "945b2878cd0e67a2",
+      "claude": "2 부분 인정",
+      "chatgpt": "판정 없음",
+      "approval_at": null
+    },
+    {
+      "key": "b5812edc5fe83ce0",
+      "claude": "2 부분 인정",
+      "chatgpt": "판정 없음",
+      "approval_at": null
+    },
+    {
+      "key": "b58c0b1c061c93a7",
+      "claude": "2 부분 인정",
+      "chatgpt": "판정 없음",
+      "approval_at": null
+    },
+    {
+      "key": "b6b4e284a70663df",
+      "claude": "2 부분 인정",
+      "chatgpt": "판정 없음",
+      "approval_at": null
+    },
+    {
+      "key": "b6c810d976d7a4d3",
+      "claude": "2 부분 인정",
+      "chatgpt": "판정 없음",
+      "approval_at": null
+    },
+    {
+      "key": "e6c322c89ac698ed",
+      "claude": "2 부분 인정",
+      "chatgpt": "블록:partial",
+      "approval_at": null
+    },
+    {
+      "key": "03c75436e74c1a8a",
+      "claude": "2 부분 인정",
+      "chatgpt": "승인",
+      "approval_at": "2026-12-22T02:33:13+00:00"
+    },
+    {
+      "key": "23538762ca05bf08",
+      "claude": "2 부분 인정",
+      "chatgpt": "블록:partial",
+      "approval_at": null
+    },
+    {
+      "key": "2f1a5cb7cc41323e",
+      "claude": "2 부분 인정",
+      "chatgpt": "블록:partial",
+      "approval_at": null
+    },
+    {
+      "key": "4b430013e64b1ccb",
+      "claude": "2 부분 인정",
+      "chatgpt": "블록:partial",
+      "approval_at": null
+    },
+    {
+      "key": "63df9e89b157a00e",
+      "claude": "2 부분 인정",
+      "chatgpt": "블록:partial",
+      "approval_at": null
+    },
+    {
+      "key": "7925b714177fabf5",
+      "claude": "2 부분 인정",
+      "chatgpt": "승인",
+      "approval_at": "2026-12-23T01:15:04+00:00"
+    },
+    {
+      "key": "848acc10ae236a4f",
+      "claude": "2 부분 인정",
+      "chatgpt": "판정 없음",
+      "approval_at": null
+    },
+    {
+      "key": "8c1425cde113b851",
+      "claude": "2 부분 인정",
+      "chatgpt": "블록:partial",
+      "approval_at": null
+    },
+    {
+      "key": "a35482b800a5dc0b",
+      "claude": "2 부분 인정",
+      "chatgpt": "승인",
+      "approval_at": "2026-12-22T02:33:13+00:00"
+    },
+    {
+      "key": "bcb8413c0a48b0ca",
+      "claude": "2 부분 인정",
+      "chatgpt": "블록:partial",
+      "approval_at": null
+    },
+    {
+      "key": "c319ed558553fa3c",
+      "claude": "2 부분 인정",
+      "chatgpt": "승인",
+      "approval_at": "2026-12-23T01:15:04+00:00"
+    },
+    {
+      "key": "ce9fa9bd925b14a0",
+      "claude": "2 부분 인정",
+      "chatgpt": "블록:partial",
+      "approval_at": null
+    },
+    {
+      "key": "d9a7f80d990029cc",
+      "claude": "2 부분 인정",
+      "chatgpt": "블록:partial",
+      "approval_at": null
+    },
+    {
+      "key": "aaa60d14ec2375db",
+      "claude": "3 보완 검토",
+      "chatgpt": "블록:partial",
+      "approval_at": null
+    },
+    {
+      "key": "c73a4a08c1d3c854",
+      "claude": "3 보완 검토",
+      "chatgpt": "승인",
+      "approval_at": "2026-12-22T02:31:00+00:00"
+    },
+    {
+      "key": "9bb9e8c3a2a4bed6",
+      "claude": "3 보완 검토",
+      "chatgpt": "블록:partial",
+      "approval_at": null
+    },
+    {
+      "key": "01f4a79d16810846",
+      "claude": "3 보완 검토",
+      "chatgpt": "승인",
+      "approval_at": "2026-12-20T13:35:04+00:00"
+    },
+    {
+      "key": "20fd33eebd8ff962",
+      "claude": "3 보완 검토",
+      "chatgpt": "블록:partial",
+      "approval_at": null
+    },
+    {
+      "key": "595db1d2b19a4e97",
+      "claude": "3 보완 검토",
+      "chatgpt": "블록:partial",
+      "approval_at": null
+    },
+    {
+      "key": "831987ac769b204d",
+      "claude": "3 보완 검토",
+      "chatgpt": "승인",
+      "approval_at": "2026-12-20T23:35:48+00:00"
+    },
+    {
+      "key": "060f209e83099d15",
+      "claude": "4 추가 검증",
+      "chatgpt": "판정 없음",
+      "approval_at": null
+    },
+    {
+      "key": "02a6f9a5c0c11c4f",
+      "claude": "4 추가 검증",
+      "chatgpt": "판정 없음",
+      "approval_at": null
+    },
+    {
+      "key": "d9c3c29a8dec3746",
+      "claude": "4 추가 검증",
+      "chatgpt": "블록:partial",
+      "approval_at": null
+    },
+    {
+      "key": "303169e93550666f",
+      "claude": "4 추가 검증",
+      "chatgpt": "판정 없음",
+      "approval_at": null
+    },
+    {
+      "key": "3eb9e34eabdce359",
+      "claude": "4 추가 검증",
+      "chatgpt": "판정 없음",
+      "approval_at": null
+    },
+    {
+      "key": "d2ef5931491a0245",
+      "claude": "4 추가 검증",
+      "chatgpt": "블록:partial",
+      "approval_at": null
+    },
+    {
+      "key": "dc992e696e2508d0",
+      "claude": "4 추가 검증",
+      "chatgpt": "판정 없음",
+      "approval_at": null
+    },
+    {
+      "key": "1068c8bedb2c1393",
+      "claude": "4 추가 검증",
+      "chatgpt": "블록:partial",
+      "approval_at": null
+    },
+    {
+      "key": "258b734d3b47c968",
+      "claude": "4 추가 검증",
+      "chatgpt": "승인",
+      "approval_at": "2026-12-23T01:15:04+00:00"
+    },
+    {
+      "key": "37432fa824ed2bbe",
+      "claude": "4 추가 검증",
+      "chatgpt": "블록:partial",
+      "approval_at": null
+    },
+    {
+      "key": "4e13d0fb2971ca30",
+      "claude": "4 추가 검증",
+      "chatgpt": "승인",
+      "approval_at": "2026-12-23T01:15:04+00:00"
+    },
+    {
+      "key": "d6fba8354668b82f",
+      "claude": "4 추가 검증",
+      "chatgpt": "승인",
+      "approval_at": "2026-12-20T15:41:07+00:00"
+    },
+    {
+      "key": "0126ea3077e5993e",
+      "claude": "6 외부 차단",
+      "chatgpt": "판정 없음",
+      "approval_at": null
+    },
+    {
+      "key": "7e65e9749e30576f",
+      "claude": "6 외부 차단",
+      "chatgpt": "판정 없음",
+      "approval_at": null
+    },
+    {
+      "key": "75d0096b9cbd155f",
+      "claude": "6 외부 차단",
+      "chatgpt": "판정 없음",
+      "approval_at": null
+    },
+    {
+      "key": "b14ada7872b570c2",
+      "claude": "6 외부 차단",
+      "chatgpt": "판정 없음",
+      "approval_at": null
+    },
+    {
+      "key": "f6e027f4770cf676",
+      "claude": "6 외부 차단",
+      "chatgpt": "판정 없음",
+      "approval_at": null
+    }
+  ],
+  "limit": "블록 순서 = 파일 위치 · 블록·승인 둘 다 없으면 판정 없음"
+}
