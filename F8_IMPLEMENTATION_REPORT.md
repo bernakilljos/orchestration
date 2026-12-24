@@ -30,7 +30,7 @@ All frozen to prevent mutation accidents; master config provides `from_kit_root(
 
 2. **`.pre-commit-config.yaml`** — 12 hook repositories: detect-secrets, bandit, gitleaks, ruff (check/format), mypy strict, yamllint, json/yaml/toml/markdown validators; mypy strict on `lib/` scope; 1000KB file size limit
 
-3. **`SECURITY.md`** — 10-section policy document (Secrets Management, Code Security, Hardcoded Paths & Credentials, Data Protection, Infrastructure Security, Incident Response, Compliance & Audit, Best Practices, Future Enhancements); Responsible Disclosure via sjseo@itcen.com; quarterly review cycle
+3. **`SECURITY.md`** — 10-section policy document (Secrets Management, Code Security, Hardcoded Paths & Credentials, Data Protection, Infrastructure Security, Incident Response, Compliance & Audit, Best Practices, Future Enhancements); Responsible Disclosure via user-work@example.com; quarterly review cycle
 
 4. **`.github/CODEOWNERS`** — Protects kit core files: CLAUDE.md, guide.txt, /plugins/, /.claude/rules/, /.claude/scripts/lib/ owned by @bernakilljos; security files and architecture docs protected; default reviewer for all files
 

@@ -718,3 +718,22 @@ def project_markers(current_project):
         if n and n not in own:
             others |= _forms(n)
     return own, others - own
+
+
+# 12-24 감사 #2 (보안): 승인 근거(사람이 친 /approve·승인어·위임)는 세션 기록 파일에서 읽는다 → 그 파일을 도구로 고치거나
+#   덧붙이면 Claude 가 사람 입력을 위조할 수 있다. 세션 기록 경로 판정 정본 1곳 (Write/Edit = session_write_guard ·
+#   Bash/PowerShell = approval_gate_detect 가 같이 쓴다).
+_TRANSCRIPT_DIR_RE = re.compile(r"(?i)[\\/]\.claude[^\\/]*[\\/]projects[\\/]")
+
+
+def is_session_transcript_path(path: str, transcript: str = "") -> bool:
+    """path 가 Claude Code 세션 기록(…/.claude*/projects/…/*.jsonl · 하위 작업 기록 포함) 이거나 이번 세션 기록 폴더 안인가."""
+    if not path:
+        return False
+    p = os.path.normcase(os.path.normpath(str(path).replace("/", os.sep)))
+    if transcript:
+        t = os.path.normcase(os.path.normpath(str(transcript).replace("/", os.sep)))
+        stem = os.path.splitext(t)[0]
+        if p == t or p.startswith(stem + os.sep):
+            return True
+    return bool(_TRANSCRIPT_DIR_RE.search(str(path))) and str(path).lower().endswith(".jsonl")

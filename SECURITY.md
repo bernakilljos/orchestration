@@ -211,7 +211,7 @@ Before `install.bat` / `sync-to-team.sh`:
 
 **Do not open a public GitHub issue for security vulnerabilities.**
 
-Instead, email: **sjseo@itcen.com**
+Instead, email: **user-work@example.com**
 
 - Subject: `[SECURITY] orchestration_v1 — <vulnerability type>`
 - Include: Affected component, reproduction steps, impact, suggested fix

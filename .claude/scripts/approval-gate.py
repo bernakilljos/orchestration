@@ -151,6 +151,14 @@ def _kit_config():
 REQUEST_TTL_SEC = _kit_config().APPROVAL_REQUEST_TTL_SEC   # 대기 요청 유효 기간 (approval-gate-rules.md § 승인 만료 24시간 · 정본 lib/config.py) — 지나면 승인 거부·재요청
 CONSUMED_RESULT_WAIT_SEC = 660   # 도구 최대 실행 600초 + 여유 — 이 안에는 실행 중인 행을 새 요청으로 덮지 않는다
 USER_APPROVER = "user-prompt"   # 사용자 프롬프트 훅(prompt/user_approval.py) 만 쓰는 승인자 표시
+# 12-24 사용자 결정 «승인어 한 번이면 계속»: 사람이 친 승인어로 켠 위임 모드가 승인한 표시 (approval_gate_detect.delegation_active 만 씀)
+DELEGATED_APPROVER = "user-delegated"
+
+
+def is_human_approver(by) -> bool:
+    """사람 승인자 판정 정본 1곳 (12-24 사용자 «규칙 하나 = 함수 하나»). 모듈 값을 부를 때마다 읽는다 —
+    lib/broker.py 가 USER_APPROVER·DELEGATED_APPROVER 를 자기 채널 값으로 바꿔 쓰므로 불러올 때 고정하면 그 계약이 깨진다."""
+    return bool(by) and (by == USER_APPROVER or (bool(DELEGATED_APPROVER) and by == DELEGATED_APPROVER))
 
 
 # 2026-11-13 (R250): 사용자 위임 — 기존 원격(origin)으로의 일반 push 는 승인 없이 실행
@@ -551,7 +559,7 @@ def consume_approval(task_id: str, ttl: int = APPROVAL_TTL_SEC, artifacts: dict 
             n = conn.execute("UPDATE tasks SET approval_state = 'expired', status = 'cancelled', risk_detail = ? " + gen,
                              (_merge_detail(detail, expire_reason=reason, checked_at=now, **kv),) + gargs).rowcount
             return n == 1
-        if by != USER_APPROVER:
+        if not is_human_approver(by):
             ok = _close("wrong_approver", approved_by_seen=by)
             conn.execute("COMMIT" if ok else "ROLLBACK")
             return "none"

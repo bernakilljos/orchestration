@@ -21,13 +21,13 @@ def test_all():
     with tempfile.TemporaryDirectory() as tmpdir:
         cfg_file = os.path.join(tmpdir, ".claude.json")
         with open(cfg_file, "w", encoding="utf-8") as f:
-            json.dump({"oauthAccount": {"emailAddress": "sjseo@itcen.com"}}, f)
+            json.dump({"oauthAccount": {"emailAddress": "user-work@example.com"}}, f)
 
         old_cfg = os.environ.get("CLAUDE_CONFIG_DIR")
         try:
             os.environ["CLAUDE_CONFIG_DIR"] = tmpdir
             result = sc._get_claude_account()
-            assert result == "sjseo@itcen.com", f"Expected 'sjseo@itcen.com', got '{result}'"
+            assert result == "user-work@example.com", f"Expected 'user-work@example.com', got '{result}'"
             print(f"✓ PASS: {result}")
         finally:
             if old_cfg:

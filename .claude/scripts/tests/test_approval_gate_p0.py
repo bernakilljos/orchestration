@@ -1325,6 +1325,10 @@ def _synthetic_approval_word(monkeypatch, request):
     if request.node.name.startswith("test_bg"):
         import hashlib
         monkeypatch.setenv("ORCH_APPROVAL_WORD_SHA256", hashlib.sha256(BG.encode("utf-8")).hexdigest())
+        # 12-24 사용자 결정 «승인어 한 번이면 계속»(위임 모드): 아래 S1~S6 계약(1회 소비·재사용 차단·사전 승인 아님)은
+        #   «위임 꺼짐» 상태의 계약으로 그대로 유지한다 (기대값 변경 없음 · 조건만 명시) — 위임 켜짐 동작은
+        #   test_approval_delegation_mode_20261224.py 가 따로 확인한다.
+        monkeypatch.setattr(agd, "delegation_active", lambda *a, **k: False)
 _BG_SID = "sBG"
 AP = "appr" + "ove"
 

@@ -240,10 +240,22 @@ def run_action(ctx, action):
     inp = bash_cat(raw)
     fp = grep_key_value_a(inp, "file_path")
     sid = _sid(raw)
-    if not fp or not sid:
+    if not fp:
+        return None
+    transcript = str(_parse(raw).get("transcript_path") or "")
+    if action == "pre":
+        # 12-24 감사 #2 (보안): 세션 기록 = 승인 근거 → 도구로 쓰기 금지 (판정 정본 _common.is_session_transcript_path)
+        try:
+            from _common import is_session_transcript_path
+            hit = is_session_transcript_path(fp, transcript)
+        except Exception:  # noqa: BLE001 — 판정 실패 = 경로 모양만으로 보수 판정 (fail closed)
+            low = fp.replace("\\", "/").lower()
+            hit = "/projects/" in low and low.endswith(".jsonl") and "/.claude" in low
+        if hit:
+            return Result(2, "", "[세션 기록 보호] %s — Claude Code 세션 기록(승인 근거)은 도구로 고치거나 덧붙일 수 없습니다" % fp)
+    if not sid:
         return None
     key = _key(fp)
-    transcript = str(_parse(raw).get("transcript_path") or "")
     now = time.time()
     with _Locked() as lk:
         d = _load()

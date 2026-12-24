@@ -375,6 +375,9 @@ def test_r356_standing_gate_parallel_checks_and_shell_path_parse(tmp_path):
 # ---------- R357: Edit 마다 뜨던 훅 프로세스 줄이기 (판정·기록은 같게) ----------
 def _tool_mod(name, monkeypatch, proj):
     monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(proj))
+    # 12-24: state_db.get_db_path 는 ORCHESTRATION_ROOT 를 먼저 본다 — 격리 게이트가 이 값을 게이트 폴더로 두면 훅은 그 DB 에 쓰고
+    #   시험은 임시 폴더 DB 를 찾아 «skip:DB 없음» (게이트 안에서만 실패하던 원인) → 시험 프로젝트로 함께 맞춤 (기대값 불변)
+    monkeypatch.setenv("ORCHESTRATION_ROOT", str(proj))
     sys.path.insert(0, str(ROOT / ".claude" / "hooks" / "prompt"))
     spec = importlib.util.spec_from_file_location("r357_" + name, ROOT / ".claude" / "hooks" / "tool" / (name + ".py"))
     m = importlib.util.module_from_spec(spec)

@@ -142,7 +142,7 @@ import apprise
 apobj = apprise.Apprise()
 apobj.add('slack://token_a/token_b/token_c')
 apobj.add('tgram://bot_token/chat_id')
-apobj.add('mailto://user:pass@gmail.com')
+apobj.add('mailto://user:sample@example.com')
 apobj.notify(body="새 예약이 들어왔습니다!", title="알림")
 ```
 

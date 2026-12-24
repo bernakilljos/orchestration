@@ -553,7 +553,7 @@ def test_r357_render_reuse_same_input_and_state(tmp_path):
 
     def render(d, **env):
         e = {k: v for k, v in os.environ.items() if k not in ("COLUMNS", "STATUSLINE_COLUMNS", "STATUSLINE_MAX_COLS")}
-        e.update(TEMP=str(tmpd), TMP=str(tmpd), CLAUDE_PROJECT_DIR=str(r), **env)
+        e.update(TEMP=str(tmpd), TMP=str(tmpd), TMPDIR=str(tmpd), CLAUDE_PROJECT_DIR=str(r), **env)   # 12-24: Linux tempfile 은 TMPDIR 우선
         p = subprocess.run([sys.executable, "-X", "utf8", "-c",
                             "import sys;sys.path.insert(0,sys.argv[1]);import statusline_context as m;m._cli()",
                             str(r / ".claude/scripts")], input=json.dumps(d).encode(), capture_output=True, env=e, timeout=60)

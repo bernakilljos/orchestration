@@ -1036,6 +1036,19 @@ def _control_line_raw(cwd: str) -> str:
         parts.append(f"승인차단 {n}")
     except OSError:
         parts.append("승인차단 미측정")
+    # 12-24 사용자 «위임 중 표시» (값만 추가 · 라벨·줄·폭 불변): 24시간 위임 자동 승인 수 + 표시 표식(user_approval 이 켜고 끔)
+    try:
+        nd = 0
+        for ln in _tail_lines(gl):
+            if "] DELEGATED:" in ln:
+                m = re.match(r"\[(\d{4}-\d\d-\d\d)_(\d\d:\d\d:\d\d)\]", ln)
+                if m and _dt.strptime(m.group(1) + " " + m.group(2), "%Y-%m-%d %H:%M:%S").timestamp() >= cut:
+                    nd += 1
+        with open(os.path.join(cwd, ".claude", "state", "delegation-display.json"), encoding="utf-8") as f:
+            on = bool(json.load(f).get("on"))
+        parts.append(f"위임 중 · 자동승인 {nd}" if on else f"위임 꺼짐 · 자동승인 {nd}")
+    except (OSError, ValueError, AttributeError):
+        pass   # 표식 없음 = 위임을 켠 적 없음 → 표시하지 않음 (0 으로 꾸미지 않음)
     tl = os.path.join(cwd, ".claude", "logs", "trace-events.jsonl")
     _tl_lines = None
     try:

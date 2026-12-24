@@ -1078,6 +1078,8 @@ def human_approval_seen(payload: dict, task_id: str, st: dict) -> bool:
     if not since:
         return False
     payload = payload if isinstance(payload, dict) else {}
+    if st.get("approved_by") == "user-delegated":   # 12-24 감사 #9: 위임이 승인한 행은 지금도 위임 중일 때만 근거 (approval-gate.DELEGATED_APPROVER)
+        return delegation_active(payload)
     path, sid = str(payload.get("transcript_path") or ""), str(payload.get("session_id") or "")
     try:
         if True:
@@ -1099,6 +1101,7 @@ def human_approval_seen(payload: dict, task_id: str, st: dict) -> bool:
                     return True
                 # 12-18 R375 P0 S2: 승인어 단독 입력 — 이 세션(훅 세션 = 기록 세션 = 요청을 만든 세션) · 요청이 생긴 뒤 · 30분 안 ·
                 #   그 입력으로 승인이 기록된 시각 앞뒤 2분 안. 요청 전에 미리 친 것(S4)·다른 세션·세션 모름 = 근거 아님
+                #   (12-24: 위임 모드는 이 함수가 아니라 delegation_active 가 판정 — 이 분기는 위임 꺼짐 상태의 1회 승인 근거)
                 if (at and sid and e.get("sessionId") == sid and (st.get("risk_detail") or {}).get("session") == sid
                         and int(since) <= ts <= int(since) + _INTENT_MAX_AGE and abs(ts - int(at)) <= 120
                         and _approval_word_typed(e)):
@@ -1119,18 +1122,62 @@ def human_approval_seen(payload: dict, task_id: str, st: dict) -> bool:
     return False
 
 
+# 12-24 사용자 결정 «승인어 한 번이면 계속 · 결국 무조건 · 300000000시간» (12-23 위임 모드 결정의 기한 갱신):
+#   이 세션 기록에 사람이 직접 친 승인어 단독 입력이 있고, 그 뒤에 사람이 친 «위임 해제» 가 없으면 위임 중 →
+#   새로 생기는 승인 요청을 묻지 않고 승인·1회 소비한다 (기록 DELEGATED · 승인자 user-delegated).
+#   근거는 세션 기록의 사람 입력뿐 (상태 파일 없음 = Claude 가 파일을 써서 스스로 위임을 켤 수 없다).
+#   고정 차단(_hard_denied) 꼴은 위임 중에도 막힌다 · Claude Code 자체 권한 검사(자동 모드 분류기)는 kit 밖이라 바뀌지 않는다.
+DELEGATION_TTL_SEC = 300_000_000 * 3600
+
+
+def delegation_active(payload: dict, now: float | None = None) -> bool:
+    """이 세션이 승인어 위임 중인가 — 마지막 «사람이 친 승인어 단독» 이 마지막 «사람이 친 위임 해제» 보다 뒤이고 기한 안.
+    세션 id·기록 경로 없음·읽기 실패 = False (묻는 쪽 · fail closed)."""
+    payload = payload if isinstance(payload, dict) else {}
+    path, sid = str(payload.get("transcript_path") or ""), str(payload.get("session_id") or "")
+    if not path or not sid:
+        return False
+    now = time.time() if now is None else now
+    on = off = 0.0
+    try:
+        for line in _lines_with(path, ('"human"', '"queued_command"')):
+            try:
+                e = json.loads(line)
+                ts = _iso_epoch(e.get("timestamp"))
+            except (ValueError, TypeError, AttributeError):
+                continue
+            # 12-24 감사 #2: 세션 id 없는 줄도 받던 것 → 반드시 이 세션 id 와 같을 때만 (실기록 사람 입력 66/66·대기열 645/645 모두 세션 id 있음)
+            if e.get("sessionId") != sid or ts > now + 60:
+                continue
+            if _approval_word_typed(e):
+                on = max(on, ts)
+            elif _ua().is_delegation_off(_human_text(e) or ""):   # 정본 = user_approval.is_delegation_off
+                off = max(off, ts)
+    except OSError:
+        return False
+    return bool(on) and on > off and now - on <= DELEGATION_TTL_SEC
+
+
 def _iso_epoch(v) -> float:
     from datetime import datetime
     return datetime.fromisoformat(str(v).replace("Z", "+00:00")).timestamp()
 
 
+_UA_MOD = None
+
+
 def _ua():
-    """사용자 승인 훅(prompt/user_approval.py)의 «명령이 아닌 글» 판정(질문·인용·조건·부정 · R61 차)을 그대로 재사용 (정본 1곳)."""
+    """사용자 승인 훅(prompt/user_approval.py)의 «명령이 아닌 글» 판정(질문·인용·조건·부정 · R61 차)을 그대로 재사용 (정본 1곳).
+    12-24 감사 #10: 기록 줄마다 파일을 다시 읽어 실행하던 것(delegation_active 1회 0.98초) → 한 프로세스에서 1회만 불러 재사용."""
+    global _UA_MOD
+    if _UA_MOD is not None:
+        return _UA_MOD
     import importlib.util
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "prompt", "user_approval.py")
     spec = importlib.util.spec_from_file_location("_ua_for_gate", path)
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)
+    _UA_MOD = m
     return m
 
 
@@ -1313,6 +1360,47 @@ def routine_checks(kind: str, raw_cmd: str, raw_cwd: str) -> dict:
     raise _ArtifactRefused("일반 작업 아님")
 
 
+
+# 12-24 감사 #2 (보안): 세션 기록(승인 근거) 에 쓰는 셸 명령 차단 — 읽기(grep·python 읽기·mmap)는 그대로 통과.
+#   막는 꼴: ① 리다이렉션(> · >>) 대상이 세션 기록 ② 세션 기록 경로 + 쓰기 동작(tee·Out-File·Add-Content·Set-Content·
+#   cp·mv·Copy-Item·Move-Item·sed -i·write_text·write_bytes·.write(·open(…,'a'|'w'|'+'))이 한 명령에 같이 있음.
+#   한계(숨기지 않음): 경로를 변수 조합·스크립트 파일 안에서 만들면 글자로 못 잡는다 — 스크립트 파일은 _scan_scripts 가 본다.
+_TW_REDIRECT = _LazyRe(r"(?<![0-9&])>>?\s*(\"[^\"]+\"|'[^']+'|[^\s;&|<>]+)")
+_TW_WRITER = _LazyRe(r"\btee\b|Out-File|Add-Content|Set-Content|\bcp\b|\bmv\b|Copy-Item|Move-Item|\bsed\s+-i|"
+                     r"write_text|write_bytes|\.write\(|open\([^)]*?,\s*(?:mode\s*=\s*)?['\"][^'\"()]*[wax+][^'\"()]*['\"]", re.I)
+#   12-24: 종전 open( 정규식이 따옴표를 넘어 뒤 코드의 «as»·«raw» 의 a 를 쓰기 모드로 오인(읽기 오탐) → 쉼표 다음 mode 문자열 안만
+_TW_PATH = _LazyRe(r"([^\s;&|<>()\"'=,]*\.jsonl)\b", re.I)   # 따옴표·괄호 안(python -c 코드)에 박힌 경로 조각까지
+
+
+def _expand_home(tok: str) -> str:
+    t = tok.strip("\"'")
+    for k in ("$HOME", "${HOME}", "~", "$USERPROFILE", "%USERPROFILE%"):
+        if t.startswith(k):
+            return os.path.expanduser("~") + t[len(k):]
+    return t
+
+
+def transcript_write_target(raw_cmd: str, payload: dict) -> str:
+    """명령이 세션 기록에 쓰면 그 경로 (아니면 "")."""
+    try:
+        from _common import is_session_transcript_path as hit
+    except Exception:  # noqa: BLE001 — 판정 함수를 못 읽음 = 보수 판정
+        def hit(x, t=""):
+            low = str(x).replace("\\", "/").lower()
+            return "/projects/" in low and low.endswith(".jsonl") and "/.claude" in low
+    tr = str((payload or {}).get("transcript_path") or "")
+    for m in _TW_REDIRECT.finditer(raw_cmd or ""):
+        t = _expand_home(m.group(1))
+        if hit(t, tr):
+            return t
+    if _TW_WRITER.search(raw_cmd or ""):
+        for m in _TW_PATH.finditer(raw_cmd or ""):
+            t = _expand_home(m.group(1))
+            if hit(t, tr):
+                return t
+    return ""
+
+
 def _run(ctx, box):
     log_dir = _gate_log_dir(ctx)
     log = os.path.join(log_dir, "approval-gate.log")
@@ -1321,6 +1409,18 @@ def _run(ctx, box):
         ensure_dir(log_dir)
     except OSError:
         pass
+    # 12-24 결함 유형 A (검사 전 조기 통과): 보호 판정을 맨 위에서 먼저 — 위험 낱말 없음(_fingerprint None)·
+    #   plugins 없음(project_guard) 보다 앞. 종전엔 «echo x >> 세션기록» 처럼 위험 낱말이 없는 쓰기가 지문 단계에서 통과했다.
+    try:
+        _inp0 = bash_read(ctx.raw)
+        _raw0 = _extract_cmd(_inp0) if _inp0 else ""
+    except Exception:  # noqa: BLE001 — 명령을 못 꺼냄 = 보호 판정 불가 → 아래 기존 경로(위험 낱말 검사)로
+        _raw0 = ""
+    tw = transcript_write_target(_raw0, getattr(ctx, "payload", None) or {}) if _raw0 else ""
+    if tw:
+        _safe_log(log, "[%s] TRANSCRIPT-WRITE-DENIED: %s | cmd=%s\n" % (time.strftime("%Y-%m-%d_%H:%M:%S"), tw, _raw0))
+        return _block(" 세션 기록 보호: %s — Claude Code 세션 기록(승인 근거)에 쓰는 명령은 승인으로도 실행하지 않음 (고정 차단)" % tw,
+                      "HITL Approval Gate — 세션 기록 쓰기 고정 차단")
     if not project_guard(ctx):
         return None
     fp = _fingerprint(ctx)
@@ -1448,6 +1548,14 @@ def _run(ctx, box):
             state = st.get("approval_state") or ""
             _safe_log(log, "[%s] SAME-OP: %s | task_id=%s | op=%s | cmd=%s\n"
                       % (time.strftime("%Y-%m-%d_%H:%M:%S"), category, same_op, op, cmd))
+            if state == "waiting" and scope == ((st.get("risk_detail") or {}).get("scope") or scope) \
+                    and delegation_active(getattr(ctx, "payload", None) or {}):
+                # 12-24 위임 모드: 같은 범위의 대기 요청이면 그 번호를 승인·소비 (범위가 다르면 아래 새 요청 경로가 아니라 종전 안내)
+                if not (mod.approve(same_op, mod.DELEGATED_APPROVER) or {}).get("error") \
+                        and mod.consume_approval(same_op, artifacts=arts) == "consumed":
+                    _safe_log(log, "[%s] DELEGATED: %s | task_id=%s | cmd=%s\n"
+                              % (time.strftime("%Y-%m-%d_%H:%M:%S"), category, same_op, cmd))
+                    return None
             how = ("이미 승인됨 — 원래 명령을 글자 그대로 같은 폴더에서 다시 실행하면 1회 실행된다"
                    if state == "approved" else
                    "사용자 승인 대기 중 — 사용자에게 같은 번호 하나만 안내 (새 번호 없음)")
@@ -1479,9 +1587,20 @@ def _run(ctx, box):
                       % (time.strftime("%Y-%m-%d_%H:%M:%S"), category, req_id, scope))
     except Exception as e:  # noqa: BLE001
         _safe_log(log, _exc_only(e))
+    # 12-24 위임 모드: 사람이 친 승인어로 위임 중이면 방금 만든 요청을 묻지 않고 승인·1회 소비 (실패 = 종전대로 차단·안내)
+    if req_id:
+        try:
+            if delegation_active(getattr(ctx, "payload", None) or {}):
+                res = mod.approve(req_id, mod.DELEGATED_APPROVER)
+                if not res.get("error") and mod.consume_approval(req_id, artifacts=arts) == "consumed":
+                    _safe_log(log, "[%s] DELEGATED: %s | task_id=%s | cmd=%s\n"
+                              % (time.strftime("%Y-%m-%d_%H:%M:%S"), category, req_id, cmd))
+                    return None
+        except Exception as e:  # noqa: BLE001 — 위임 판정·기록 실패 = 묻는 쪽 (fail closed)
+            _safe_log(log, _exc_only(e))
     shown = req_id or "(요청 등록 실패)"
     _safe_log(log, "[%s] BLOCK: %s | task_id=%s | cmd=%s\n" % (time.strftime("%Y-%m-%d_%H:%M:%S"), category, shown, cmd))
-    return _block(" 위험 명령 감지 (%s): %s. 사용자가 프롬프트에 /approve %s 또는 /reject %s [reason] 입력 — "
+    return _block(" 위험 명령 감지 (%s): %s. 사용자가 프롬프트에 승인어(단독 입력 · 위임 모드) 또는 /approve %s · 거부는 /reject %s [reason] 입력 — "
                   "Claude 는 승인 명령을 실행하지 않는다. 승인 후 같은 명령을 같은 폴더에서 1회 실행 가능 (30분)%s"
                   % (category, desc, shown, shown, note),
                   "HITL Approval Gate — task_id=%s | category=%s | 사용자 /approve <id> 후 같은 명령 1회" % (shown, category))

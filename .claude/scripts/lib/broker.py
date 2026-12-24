@@ -169,6 +169,7 @@ def _gate(broker_root: Path):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     mod.USER_APPROVER = BROKER_APPROVER          # consume_approval 은 이 표시의 승인만 1회 사용
+    mod.DELEGATED_APPROVER = ""                # 12-24: 승인어 위임 승인도 쓰지 않는다 (Broker 는 자기 채널 승인만)
     if Path(mod.get_db_path()).resolve() != db.resolve():
         raise RuntimeError("Broker DB 경로 확인 실패 — 처리 중단")
     return mod

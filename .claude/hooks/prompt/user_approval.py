@@ -164,7 +164,8 @@ _REFUSED = "[사용자 승인] 처리 안 됨 — AI 가 예약한 문구이거�
 # 2026-12-18 R375 P0 (f6bd1983 2번 · S1): 사용자 정의 승인어 — 프롬프트 전체가 이 낱말 하나(앞뒤 공백·마침 부호만)일 때만 명시 승인.
 #   질문(«?»)·부정(«하지 마»)·인용·붙여 넣은 글·다른 말이 섞인 문장은 전체 일치가 안 돼 승인 아님.
 #   범위 = 이 프롬프트의 세션이 만든 30분 안 대기 요청 전부 (종류 제한 없음) · 대기 요청이 없으면 아무것도 승인하지 않는다
-#   (미래 불특정 작업의 상시 권한 아님 · S4). 범위 지문·1회 소비·30분·감사 기록은 approve/consume_approval 그대로.
+#   (12-18 원안: 미래 불특정 작업의 상시 권한 아님 · S4 → 12-24 사용자 결정으로 S4 폐기: 승인어 단독 입력 = 이 세션 위임 켜짐 ·
+#   이후 새 요청은 approval_gate_detect.delegation_active 가 묻지 않고 승인 · 끄기 = is_delegation_off). 범위 지문·1회 소비·감사 기록은 그대로.
 # 12-22 e108e6c0 (사용자 긴급 «승인 비밀 문구 출력 금지»): 승인어 원문을 소스·안내·시험에 두지 않는다 — sha256(앞뒤 공백·마침 부호를 뗀 글) 대조만.
 #   바꾸기(사용자만): `python .claude/hooks/prompt/user_approval.py set-word` (입력 숨김 · 해시만 .claude/state/approval-word.sha256 에 저장 · 값 출력 없음)
 #   또는 환경 변수 ORCH_APPROVAL_WORD_SHA256 (64자리 hex). 덮어쓰기 값이 형식에 안 맞으면 어떤 글도 승인어로 보지 않는다 (fail closed).
@@ -216,8 +217,8 @@ def _approve_by_word(ctx, prompt: str):
     except Exception:  # noqa: BLE001 — 목록 조회 실패 = 승인 기록 안 함 (fail closed)
         return f"[사용자 승인] 승인어 처리 안 됨 — 대기 요청 목록을 읽지 못함"
     if not mine:
-        return (f"[사용자 승인] 승인어 — 이 세션이 만든 {_NL_MAX_AGE // 60}분 안 대기 요청이 없어 승인한 것이 없음. "
-                "앞으로 생길 요청의 사전 승인이 아니다 (요청이 생긴 뒤 다시 입력).")
+        return (f"[사용자 승인] 승인어 — 이 세션이 만든 {_NL_MAX_AGE // 60}분 안 대기 요청이 없어 승인한 것이 없음 (지금 기준). "
+                "12-24 사용자 결정으로 앞으로 생길 요청은 위임 모드가 묻지 않고 자동 승인한다 (위임 해제로 끔).")
     done, failed = [], []
     for w in mine:
         res = gate.approve(w["task_id"], gate.USER_APPROVER)
@@ -230,14 +231,52 @@ def _approve_by_word(ctx, prompt: str):
     return msg
 
 
+# 12-24 감사 #8: «위임 해제» 정확한 꼴만 받아 «위임 해제해»·«위임 꺼줘» 는 안 꺼지고 알림도 없던 것 → 끄는 쪽은 안전한 방향이라 넓게
+#   (위임 + 해제·끄기·중지·그만·취소 · 짧은 어미) · 부정(«하지 마»·«말고»·«않») 은 제외 · 판정 정본 1곳 (approval_gate_detect 도 이것을 쓴다)
+_DELEGATION_OFF = re.compile(r"\s*(?:승인어\s*)?위임\s*(?:모드\s*)?(?:해제|꺼|끄|끔|중지|중단|그만|취소|off)[가-힣\s.!~]{0,8}", re.I)
+_DELEGATION_OFF_ANY = re.compile(r"위임\s*(?:모드\s*)?(?:해제|꺼|끄|끔|중지|중단|그만|취소)", re.I)
+_DELEGATION_OFF_NEG = re.compile(r"(하지\s*마|말고|않|안\s*해|금지|\?|？)")
+
+
+def is_delegation_off(text: str) -> bool:
+    t = (text or "").strip()
+    # 끄는 쪽은 안전한 방향 → 다른 지시가 붙은 문장(«위임 해제하고 배포도 해줘»)도 끈다 · 단 부정·질문·붙여 넣은 글(<)은 제외
+    return (bool(t) and len(t) <= 300 and "<" not in t and bool(_DELEGATION_OFF_ANY.search(t))
+            and not _DELEGATION_OFF_NEG.search(t))
+_DELEGATION_ON_MSG = (" · [위임 켜짐] 이 세션에서 앞으로 생기는 승인 요청은 묻지 않고 자동 승인된다 (기한 300,000,000시간 · "
+                      "끄기 = «위임 해제» 단독 입력 · 고정 차단 꼴과 Claude Code 자체 권한 검사는 별개)")
+
+
+def _delegation_marker(ctx, on: bool) -> None:
+    """상태줄 표시용 표식 (12-24 사용자 «위임 중 표시») — 보안 판정 근거 아님 (근거는 세션 기록 · approval_gate_detect.delegation_active).
+    실패해도 승인 처리에 영향 없음."""
+    try:
+        import time as _t
+        sid = ctx.field("session_id") or ""
+        d = os.path.join(ctx.project_dir, ".claude", "state")
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, "delegation-display.json"), "w", encoding="utf-8") as f:
+            json.dump({"on": bool(on), "session": sid[:8], "ts": int(_t.time())}, f)
+    except Exception:  # noqa: BLE001 — 표시용 · 실패는 무시
+        pass
+
+
 def run(ctx):
-    if not ctx.has_plugins():
-        return None
     prompt = (ctx.field("user_prompt", "prompt") or "").strip()
+    if not ctx.has_plugins():
+        # 12-24 사용자 «plugins 없어 건너뛰면 반드시 알림»: 승인어를 쳤는데 키트 폴더가 아니면 조용히 넘기지 않는다
+        return "[사용자 승인] 승인어 처리 불가: 키트 폴더 아님 (plugins/ 없음)" if is_approval_word(prompt) else None
     m = _CMD.fullmatch(prompt)
     if not m:
         if is_approval_word(prompt):
-            return _approve_by_word(ctx, prompt)
+            msg = _approve_by_word(ctx, prompt)
+            if msg == _REFUSED:
+                return msg
+            _delegation_marker(ctx, True)
+            return msg + _DELEGATION_ON_MSG
+        if is_delegation_off(prompt):
+            _delegation_marker(ctx, False)
+            return "[사용자 승인] [위임 꺼짐] 이 세션의 승인어 위임 해제 — 다음 승인 요청부터 다시 묻는다 (승인어 또는 /approve <번호>)"
         if not _DELETE_INTENT.search(prompt):
             return None
         gate = _gate(ctx)
