@@ -1,0 +1,798 @@
+{
+  "compare": [
+    {
+      "name": "agent-01-judge.md",
+      "kind": "same",
+      "deploy_source": "plugins/eval_quality/agents/agent-01-judge.md",
+      "origin_split": false,
+      "origins": {
+        "plugins/eval_quality/agents/agent-01-judge.md": "c35cfeab3fc4"
+      },
+      "frontmatter_diff": {}
+    },
+    {
+      "name": "agent-01-team-lead.md",
+      "kind": "same",
+      "deploy_source": "plugins/exec_learning/agents/agent-01-team-lead.md",
+      "origin_split": false,
+      "origins": {
+        "plugins/exec_learning/agents/agent-01-team-lead.md": "998fa96c1e81",
+        "plugins/exec_orch/agents/agent-01-team-lead.md": "998fa96c1e81",
+        "plugins/mcp_collab/agents/agent-01-team-lead.md": "998fa96c1e81"
+      },
+      "frontmatter_diff": {}
+    },
+    {
+      "name": "agent-02-implementer.md",
+      "kind": "same",
+      "deploy_source": "plugins/design_excel/agents/agent-02-implementer.md",
+      "origin_split": false,
+      "origins": {
+        "plugins/design_excel/agents/agent-02-implementer.md": "a336f32e3e4a",
+        "plugins/design_word/agents/agent-02-implementer.md": "a336f32e3e4a",
+        "plugins/exec_orch/agents/agent-02-implementer.md": "a336f32e3e4a",
+        "plugins/exec_voice/agents/agent-02-implementer.md": "a336f32e3e4a",
+        "plugins/mcp_data/agents/agent-02-implementer.md": "a336f32e3e4a",
+        "plugins/mcp_dev/agents/agent-02-implementer.md": "a336f32e3e4a",
+        "plugins/mcp_docs/agents/agent-02-implementer.md": "a336f32e3e4a",
+        "plugins/mcp_media/agents/agent-02-implementer.md": "a336f32e3e4a",
+        "plugins/mcp_web/agents/agent-02-implementer.md": "a336f32e3e4a"
+      },
+      "frontmatter_diff": {}
+    },
+    {
+      "name": "agent-03-reviewer.md",
+      "kind": "same",
+      "deploy_source": "plugins/exec_orch/agents/agent-03-reviewer.md",
+      "origin_split": false,
+      "origins": {
+        "plugins/exec_orch/agents/agent-03-reviewer.md": "26ac8f937a2e",
+        "plugins/mcp_web/agents/agent-03-reviewer.md": "26ac8f937a2e",
+        "plugins/review_qa/agents/agent-03-reviewer.md": "26ac8f937a2e"
+      },
+      "frontmatter_diff": {}
+    },
+    {
+      "name": "agent-04-architect.md",
+      "kind": "same",
+      "deploy_source": "plugins/design_ppt/agents/agent-04-architect.md",
+      "origin_split": false,
+      "origins": {
+        "plugins/design_ppt/agents/agent-04-architect.md": "3c1df197d1b4",
+        "plugins/exec_orch/agents/agent-04-architect.md": "3c1df197d1b4",
+        "plugins/mcp_data/agents/agent-04-architect.md": "3c1df197d1b4",
+        "plugins/mcp_dev/agents/agent-04-architect.md": "3c1df197d1b4",
+        "plugins/review_qa/agents/agent-04-architect.md": "3c1df197d1b4"
+      },
+      "frontmatter_diff": {}
+    },
+    {
+      "name": "agent-05-monitor.md",
+      "kind": "same",
+      "deploy_source": "plugins/exec_orch/agents/agent-05-monitor.md",
+      "origin_split": false,
+      "origins": {
+        "plugins/exec_orch/agents/agent-05-monitor.md": "d851557600a3",
+        "plugins/exec_voice/agents/agent-05-monitor.md": "d851557600a3",
+        "plugins/mcp_media/agents/agent-05-monitor.md": "d851557600a3"
+      },
+      "frontmatter_diff": {}
+    },
+    {
+      "name": "agent-06-designer.md",
+      "kind": "same",
+      "deploy_source": "plugins/design_excel/agents/agent-06-designer.md",
+      "origin_split": false,
+      "origins": {
+        "plugins/design_excel/agents/agent-06-designer.md": "825989342034",
+        "plugins/design_ppt/agents/agent-06-designer.md": "825989342034",
+        "plugins/design_word/agents/agent-06-designer.md": "825989342034",
+        "plugins/exec_orch/agents/agent-06-designer.md": "825989342034"
+      },
+      "frontmatter_diff": {}
+    },
+    {
+      "name": "agent-07-code-reviewer.md",
+      "kind": "same",
+      "deploy_source": "plugins/exec_orch/agents/agent-07-code-reviewer.md",
+      "origin_split": false,
+      "origins": {
+        "plugins/exec_orch/agents/agent-07-code-reviewer.md": "0976bac4f044"
+      },
+      "frontmatter_diff": {}
+    },
+    {
+      "name": "agent-08-test-runner.md",
+      "kind": "same",
+      "deploy_source": "plugins/exec_orch/agents/agent-08-test-runner.md",
+      "origin_split": false,
+      "origins": {
+        "plugins/exec_orch/agents/agent-08-test-runner.md": "4cfadb69127d"
+      },
+      "frontmatter_diff": {}
+    },
+    {
+      "name": "agent-09-explorer.md",
+      "kind": "same",
+      "deploy_source": "plugins/exec_orch/agents/agent-09-explorer.md",
+      "origin_split": false,
+      "origins": {
+        "plugins/exec_orch/agents/agent-09-explorer.md": "eda4ee1b515f"
+      },
+      "frontmatter_diff": {}
+    },
+    {
+      "name": "agent-example.md",
+      "kind": "same",
+      "deploy_source": "plugins/_template/agents/agent-example.md",
+      "origin_split": false,
+      "origins": {
+        "plugins/_template/agents/agent-example.md": "d635ba13cd21"
+      },
+      "frontmatter_diff": {}
+    },
+    {
+      "name": "backend.md",
+      "kind": "same",
+      "deploy_source": "plugins/exec_orch/agents/backend.md",
+      "origin_split": false,
+      "origins": {
+        "plugins/exec_orch/agents/backend.md": "ac0f8fa4b5e5"
+      },
+      "frontmatter_diff": {}
+    },
+    {
+      "name": "brainstorming-partner.md",
+      "kind": "same",
+      "deploy_source": "plugins/exec_orch/agents/brainstorming-partner.md",
+      "origin_split": false,
+      "origins": {
+        "plugins/exec_orch/agents/brainstorming-partner.md": "abf5378e5bd6"
+      },
+      "frontmatter_diff": {}
+    },
+    {
+      "name": "coach.md",
+      "kind": "same",
+      "deploy_source": "plugins/exec_orch/agents/coach.md",
+      "origin_split": false,
+      "origins": {
+        "plugins/exec_orch/agents/coach.md": "0b117058762f"
+      },
+      "frontmatter_diff": {}
+    },
+    {
+      "name": "data-scientist.md",
+      "kind": "same",
+      "deploy_source": "plugins/vendor_voltagent/agents/data-scientist.md",
+      "origin_split": false,
+      "origins": {
+        "plugins/vendor_voltagent/agents/data-scientist.md": "98aa3cc29e27"
+      },
+      "frontmatter_diff": {}
+    },
+    {
+      "name": "dba.md",
+      "kind": "same",
+      "deploy_source": "plugins/exec_orch/agents/dba.md",
+      "origin_split": false,
+      "origins": {
+        "plugins/exec_orch/agents/dba.md": "65e4766462f6"
+      },
+      "frontmatter_diff": {}
+    },
+    {
+      "name": "devops.md",
+      "kind": "same",
+      "deploy_source": "plugins/exec_orch/agents/devops.md",
+      "origin_split": false,
+      "origins": {
+        "plugins/exec_orch/agents/devops.md": "cebfae062bb9"
+      },
+      "frontmatter_diff": {}
+    },
+    {
+      "name": "document.md",
+      "kind": "same",
+      "deploy_source": "plugins/exec_orch/agents/document.md",
+      "origin_split": false,
+      "origins": {
+        "plugins/exec_orch/agents/document.md": "b4b0f54088c4"
+      },
+      "frontmatter_diff": {}
+    },
+    {
+      "name": "frontend.md",
+      "kind": "same",
+      "deploy_source": "plugins/exec_orch/agents/frontend.md",
+      "origin_split": false,
+      "origins": {
+        "plugins/exec_orch/agents/frontend.md": "d85b75c95b1d"
+      },
+      "frontmatter_diff": {}
+    },
+    {
+      "name": "llm-architect.md",
+      "kind": "same",
+      "deploy_source": "plugins/vendor_voltagent/agents/llm-architect.md",
+      "origin_split": false,
+      "origins": {
+        "plugins/vendor_voltagent/agents/llm-architect.md": "a9332adb75a6"
+      },
+      "frontmatter_diff": {}
+    },
+    {
+      "name": "ml-engineer.md",
+      "kind": "same",
+      "deploy_source": "plugins/vendor_voltagent/agents/ml-engineer.md",
+      "origin_split": false,
+      "origins": {
+        "plugins/vendor_voltagent/agents/ml-engineer.md": "7bca587bf499"
+      },
+      "frontmatter_diff": {}
+    },
+    {
+      "name": "performance.md",
+      "kind": "same",
+      "deploy_source": "plugins/exec_orch/agents/performance.md",
+      "origin_split": false,
+      "origins": {
+        "plugins/exec_orch/agents/performance.md": "b07850aeba5b"
+      },
+      "frontmatter_diff": {}
+    },
+    {
+      "name": "pm.md",
+      "kind": "same",
+      "deploy_source": "plugins/exec_orch/agents/pm.md",
+      "origin_split": false,
+      "origins": {
+        "plugins/exec_orch/agents/pm.md": "fa4d43c2e12a"
+      },
+      "frontmatter_diff": {}
+    },
+    {
+      "name": "python-pro.md",
+      "kind": "same",
+      "deploy_source": "plugins/vendor_voltagent/agents/python-pro.md",
+      "origin_split": false,
+      "origins": {
+        "plugins/vendor_voltagent/agents/python-pro.md": "a4419a2bdd4b"
+      },
+      "frontmatter_diff": {}
+    },
+    {
+      "name": "qa.md",
+      "kind": "same",
+      "deploy_source": "plugins/exec_orch/agents/qa.md",
+      "origin_split": false,
+      "origins": {
+        "plugins/exec_orch/agents/qa.md": "efbd583c3e1a"
+      },
+      "frontmatter_diff": {}
+    },
+    {
+      "name": "security.md",
+      "kind": "same",
+      "deploy_source": "plugins/exec_orch/agents/security.md",
+      "origin_split": false,
+      "origins": {
+        "plugins/exec_orch/agents/security.md": "5f25c6804e0e"
+      },
+      "frontmatter_diff": {}
+    },
+    {
+      "name": "typescript-pro.md",
+      "kind": "same",
+      "deploy_source": "plugins/vendor_voltagent/agents/typescript-pro.md",
+      "origin_split": false,
+      "origins": {
+        "plugins/vendor_voltagent/agents/typescript-pro.md": "0673af55ebe7"
+      },
+      "frontmatter_diff": {}
+    }
+  ],
+  "compare_counts": {
+    "same": 27
+  },
+  "origin_split_names": [],
+  "fixtures": [
+    {
+      "agent": "judge",
+      "file": "agent-01-judge.md",
+      "model_raw": "fable",
+      "model_dispatch": "fable",
+      "tools_n": 2,
+      "capabilities": [
+        "execute",
+        "read"
+      ],
+      "issues": [
+        "모델 ID 형식 아님(fable) — 별칭 미등록"
+      ]
+    },
+    {
+      "agent": "architect",
+      "file": "agent-04-architect.md",
+      "model_raw": null,
+      "model_dispatch": "claude-opus-5-5",
+      "tools_n": 4,
+      "capabilities": [
+        "execute",
+        "read"
+      ],
+      "issues": []
+    },
+    {
+      "agent": "monitor",
+      "file": "agent-05-monitor.md",
+      "model_raw": null,
+      "model_dispatch": "claude-opus-5-5",
+      "tools_n": 4,
+      "capabilities": [
+        "execute",
+        "read"
+      ],
+      "issues": []
+    },
+    {
+      "agent": "designer",
+      "file": "agent-06-designer.md",
+      "model_raw": null,
+      "model_dispatch": "claude-opus-5-5",
+      "tools_n": 6,
+      "capabilities": [
+        "edit",
+        "execute",
+        "read"
+      ],
+      "issues": []
+    },
+    {
+      "agent": "code-reviewer",
+      "file": "agent-07-code-reviewer.md",
+      "model_raw": "fable",
+      "model_dispatch": "fable",
+      "tools_n": 4,
+      "capabilities": [
+        "execute",
+        "read"
+      ],
+      "issues": [
+        "모델 ID 형식 아님(fable) — 별칭 미등록"
+      ]
+    },
+    {
+      "agent": "test-runner",
+      "file": "agent-08-test-runner.md",
+      "model_raw": "sonnet",
+      "model_dispatch": "claude-sonnet-5-5",
+      "tools_n": 3,
+      "capabilities": [
+        "execute",
+        "read"
+      ],
+      "issues": []
+    },
+    {
+      "agent": "explorer",
+      "file": "agent-09-explorer.md",
+      "model_raw": "sonnet",
+      "model_dispatch": "claude-sonnet-5-5",
+      "tools_n": 4,
+      "capabilities": [
+        "execute",
+        "read"
+      ],
+      "issues": []
+    },
+    {
+      "agent": "backend",
+      "file": "backend.md",
+      "model_raw": null,
+      "model_dispatch": "claude-opus-5-5",
+      "tools_n": 6,
+      "capabilities": [
+        "edit",
+        "execute",
+        "read"
+      ],
+      "issues": []
+    },
+    {
+      "agent": "brainstorming-partner",
+      "file": "brainstorming-partner.md",
+      "model_raw": "sonnet",
+      "model_dispatch": "claude-sonnet-5-5",
+      "tools_n": 6,
+      "capabilities": [
+        "edit",
+        "execute",
+        "read"
+      ],
+      "issues": []
+    },
+    {
+      "agent": "coach",
+      "file": "coach.md",
+      "model_raw": "sonnet",
+      "model_dispatch": "claude-sonnet-5-5",
+      "tools_n": 6,
+      "capabilities": [
+        "edit",
+        "execute",
+        "read"
+      ],
+      "issues": []
+    },
+    {
+      "agent": "data-scientist",
+      "file": "data-scientist.md",
+      "model_raw": "sonnet",
+      "model_dispatch": "claude-sonnet-5-5",
+      "tools_n": 6,
+      "capabilities": [
+        "edit",
+        "execute",
+        "read"
+      ],
+      "issues": []
+    },
+    {
+      "agent": "dba",
+      "file": "dba.md",
+      "model_raw": null,
+      "model_dispatch": "claude-opus-5-5",
+      "tools_n": 4,
+      "capabilities": [
+        "execute",
+        "read"
+      ],
+      "issues": []
+    },
+    {
+      "agent": "devops",
+      "file": "devops.md",
+      "model_raw": null,
+      "model_dispatch": "claude-opus-5-5",
+      "tools_n": 4,
+      "capabilities": [
+        "execute",
+        "read"
+      ],
+      "issues": []
+    },
+    {
+      "agent": "document",
+      "file": "document.md",
+      "model_raw": null,
+      "model_dispatch": "claude-opus-5-5",
+      "tools_n": 6,
+      "capabilities": [
+        "edit",
+        "execute",
+        "read"
+      ],
+      "issues": []
+    },
+    {
+      "agent": "frontend",
+      "file": "frontend.md",
+      "model_raw": null,
+      "model_dispatch": "claude-opus-5-5",
+      "tools_n": 6,
+      "capabilities": [
+        "edit",
+        "execute",
+        "read"
+      ],
+      "issues": []
+    },
+    {
+      "agent": "llm-architect",
+      "file": "llm-architect.md",
+      "model_raw": "opus",
+      "model_dispatch": "claude-opus-5-5",
+      "tools_n": 6,
+      "capabilities": [
+        "edit",
+        "execute",
+        "read"
+      ],
+      "issues": []
+    },
+    {
+      "agent": "ml-engineer",
+      "file": "ml-engineer.md",
+      "model_raw": "sonnet",
+      "model_dispatch": "claude-sonnet-5-5",
+      "tools_n": 6,
+      "capabilities": [
+        "edit",
+        "execute",
+        "read"
+      ],
+      "issues": []
+    },
+    {
+      "agent": "performance",
+      "file": "performance.md",
+      "model_raw": null,
+      "model_dispatch": "claude-opus-5-5",
+      "tools_n": 4,
+      "capabilities": [
+        "execute",
+        "read"
+      ],
+      "issues": []
+    },
+    {
+      "agent": "pm",
+      "file": "pm.md",
+      "model_raw": "sonnet",
+      "model_dispatch": "claude-sonnet-5-5",
+      "tools_n": 6,
+      "capabilities": [
+        "edit",
+        "execute",
+        "read"
+      ],
+      "issues": []
+    },
+    {
+      "agent": "python-pro",
+      "file": "python-pro.md",
+      "model_raw": "sonnet",
+      "model_dispatch": "claude-sonnet-5-5",
+      "tools_n": 6,
+      "capabilities": [
+        "edit",
+        "execute",
+        "read"
+      ],
+      "issues": []
+    },
+    {
+      "agent": "qa",
+      "file": "qa.md",
+      "model_raw": null,
+      "model_dispatch": "claude-opus-5-5",
+      "tools_n": 4,
+      "capabilities": [
+        "execute",
+        "read"
+      ],
+      "issues": []
+    },
+    {
+      "agent": "security",
+      "file": "security.md",
+      "model_raw": null,
+      "model_dispatch": "claude-opus-5-5",
+      "tools_n": 4,
+      "capabilities": [
+        "execute",
+        "read"
+      ],
+      "issues": []
+    },
+    {
+      "agent": "typescript-pro",
+      "file": "typescript-pro.md",
+      "model_raw": "sonnet",
+      "model_dispatch": "claude-sonnet-5-5",
+      "tools_n": 6,
+      "capabilities": [
+        "edit",
+        "execute",
+        "read"
+      ],
+      "issues": []
+    },
+    {
+      "agent": "implementer",
+      "file": "implementer.yaml",
+      "model_raw": "(선언 파일)",
+      "model_dispatch": "claude-opus-5-5",
+      "tools_n": 6,
+      "capabilities": [
+        "edit",
+        "execute",
+        "read"
+      ],
+      "issues": []
+    },
+    {
+      "agent": "audio",
+      "file": "audio.yaml",
+      "model_raw": "(선언 파일)",
+      "model_dispatch": "claude-opus-5-5",
+      "tools_n": 4,
+      "capabilities": [
+        "execute",
+        "read"
+      ],
+      "issues": []
+    },
+    {
+      "agent": "video",
+      "file": "video.yaml",
+      "model_raw": "(선언 파일)",
+      "model_dispatch": "claude-opus-5-5",
+      "tools_n": 4,
+      "capabilities": [
+        "execute",
+        "read"
+      ],
+      "issues": []
+    },
+    {
+      "agent": "media",
+      "file": "media.yaml",
+      "model_raw": "(선언 파일)",
+      "model_dispatch": "claude-opus-5-5",
+      "tools_n": 4,
+      "capabilities": [
+        "execute",
+        "read"
+      ],
+      "issues": []
+    },
+    {
+      "agent": "cleanup",
+      "file": "cleanup.yaml",
+      "model_raw": "(선언 파일)",
+      "model_dispatch": "claude-opus-5-5",
+      "tools_n": 4,
+      "capabilities": [
+        "execute",
+        "read"
+      ],
+      "issues": []
+    },
+    {
+      "agent": "ai-finops",
+      "file": "ai-finops.yaml",
+      "model_raw": "(선언 파일)",
+      "model_dispatch": "claude-opus-5-5",
+      "tools_n": 4,
+      "capabilities": [
+        "execute",
+        "read"
+      ],
+      "issues": []
+    },
+    {
+      "agent": "orchestration",
+      "file": "orchestration.yaml",
+      "model_raw": "(선언 파일)",
+      "model_dispatch": "claude-opus-5-5",
+      "tools_n": 4,
+      "capabilities": [
+        "execute",
+        "read"
+      ],
+      "issues": []
+    },
+    {
+      "agent": "education",
+      "file": "education.yaml",
+      "model_raw": "(선언 파일)",
+      "model_dispatch": "claude-opus-5-5",
+      "tools_n": 3,
+      "capabilities": [
+        "read"
+      ],
+      "issues": []
+    },
+    {
+      "agent": "psychology",
+      "file": "psychology.yaml",
+      "model_raw": "(선언 파일)",
+      "model_dispatch": "claude-opus-5-5",
+      "tools_n": 3,
+      "capabilities": [
+        "read"
+      ],
+      "issues": []
+    },
+    {
+      "agent": "communication",
+      "file": "communication.yaml",
+      "model_raw": "(선언 파일)",
+      "model_dispatch": "claude-opus-5-5",
+      "tools_n": 3,
+      "capabilities": [
+        "read"
+      ],
+      "issues": []
+    },
+    {
+      "agent": "cognitive-training",
+      "file": "cognitive-training.yaml",
+      "model_raw": "(선언 파일)",
+      "model_dispatch": "claude-opus-5-5",
+      "tools_n": 3,
+      "capabilities": [
+        "read"
+      ],
+      "issues": []
+    },
+    {
+      "agent": "human-relations",
+      "file": "human-relations.yaml",
+      "model_raw": "(선언 파일)",
+      "model_dispatch": "claude-opus-5-5",
+      "tools_n": 3,
+      "capabilities": [
+        "read"
+      ],
+      "issues": []
+    },
+    {
+      "agent": "global-language",
+      "file": "global-language.yaml",
+      "model_raw": "(선언 파일)",
+      "model_dispatch": "claude-opus-5-5",
+      "tools_n": 4,
+      "capabilities": [
+        "execute",
+        "read"
+      ],
+      "issues": []
+    },
+    {
+      "agent": "technology-research",
+      "file": "technology-research.yaml",
+      "model_raw": "(선언 파일)",
+      "model_dispatch": "claude-opus-5-5",
+      "tools_n": 4,
+      "capabilities": [
+        "execute",
+        "read"
+      ],
+      "issues": []
+    },
+    {
+      "agent": "planner",
+      "file": "planner.yaml",
+      "model_raw": "(선언 파일)",
+      "model_dispatch": "claude-opus-5-5",
+      "tools_n": 3,
+      "capabilities": [
+        "read"
+      ],
+      "issues": []
+    },
+    {
+      "agent": "uiux",
+      "file": "uiux.yaml",
+      "model_raw": "(선언 파일)",
+      "model_dispatch": "claude-opus-5-5",
+      "tools_n": 4,
+      "capabilities": [
+        "execute",
+        "read"
+      ],
+      "issues": []
+    },
+    {
+      "agent": "publisher",
+      "file": "publisher.yaml",
+      "model_raw": "(선언 파일)",
+      "model_dispatch": "claude-opus-5-5",
+      "tools_n": 6,
+      "capabilities": [
+        "edit",
+        "execute",
+        "read"
+      ],
+      "issues": []
+    }
+  ],
+  "fixture_issue_agents": [
+    "judge",
+    "code-reviewer"
+  ],
+  "manifest_errors": []
+}
