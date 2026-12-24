@@ -55,11 +55,11 @@
     {
       "case": "other_sha",
       "expected": "UNVERIFIED",
-      "got": "VERIFIED",
+      "got": "UNVERIFIED",
       "stat": "VERIFIED",
       "reasons": [
-        "llm judge confirms (conf=9)",
-        "missing=0 unexpected=0"
+        "missing=0 unexpected=0",
+        "code changed after evidence (근거 뒤 코드 바뀜 · 다시 실행 필요)"
       ]
     },
     {
@@ -73,10 +73,8 @@
       ]
     }
   ],
-  "agreement": "6/7",
-  "false_pass": [
-    "other_sha"
-  ],
+  "agreement": "7/7",
+  "false_pass": [],
   "false_fail": [],
   "chatgpt_claude_compare": "미실행 (2단계)"
 }

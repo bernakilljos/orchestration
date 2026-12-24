@@ -50,13 +50,14 @@ def _repo(tmp: Path):
     _git(r, "add", "-A")
     _git(r, "commit", "-q", "-m", "v1")
     old_sha = _git(r, "rev-parse", "HEAD")
+    old_state = iv._judge_code_state(r) if hasattr(iv, "_judge_code_state") else ""   # 근거를 모은 시점(옛 커밋)의 코드 상태
     old_out = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "test_calc.py::test_add",
                               "-rA"], cwd=str(r), capture_output=True, text=True, encoding="utf-8").stdout
     (r / "calc.py").write_text("def add(a, b):\n    return a - b   # 회귀 (옛 실행 기록은 이걸 모름)\n", encoding="utf-8")
     _git(r, "add", "-A")
     _git(r, "commit", "-q", "-m", "v2")
     new_sha = _git(r, "rev-parse", "HEAD")
-    return r, old_sha, new_sha, old_out
+    return r, old_sha, new_sha, old_out, old_state
 
 
 def _tasks(n, completed=None, failed=0, exec_verified=None):
@@ -102,7 +103,7 @@ def _case(name, r, old_sha, new_sha, now_out, old_out):
 
 
 def run_case(name, tmp: Path, ctx) -> dict:
-    r, old_sha, new_sha, old_out, now_out = ctx
+    r, old_sha, new_sha, old_out, now_out, old_state, now_state = ctx
     c = _case(name, r, old_sha, new_sha, now_out, old_out)
     stat = iv.judge(c["evidence"])
     q = tmp / ("q_" + name)
@@ -111,7 +112,10 @@ def run_case(name, tmp: Path, ctx) -> dict:
     (q / "goal-1.json").write_text(json.dumps({
         "goal_id": 1, "stat_verdict": stat, "requirements": {"ids": ["REQ-1"]},
         "evidence_anchors": c["anchors"], "external_dependencies": [],
-        "affected_tests_not_run": c["not_run"]}, ensure_ascii=False), encoding="utf-8")
+        "affected_tests_not_run": c["not_run"],
+        # handoff 가 근거를 모은 시점의 코드 상태 (judge_handoff 와 같은 칸 · 옛 판정기에는 없는 칸 = 무시됨)
+        "code_state": {"root": str(r), "fp": old_state if name == "other_sha" else now_state}}, ensure_ascii=False),
+        encoding="utf-8")
     res = iv.judge_absorb(1, c["llm"])
     got = (res.get("final_verdict") or {}).get("status") or ("ERROR:" + str(res.get("error")))
     return {"case": name, "expected": EXPECTED[name], "got": got, "stat": stat.get("status"),
@@ -122,7 +126,7 @@ def main() -> int:
     rows = []
     with tempfile.TemporaryDirectory(prefix="judge-calib-") as td:
         tmp = Path(td)
-        r, old_sha, new_sha, old_out = _repo(tmp)
+        r, old_sha, new_sha, old_out, old_state = _repo(tmp)
         # 정상 fixture 용 «지금 판» 실행: v2 는 회귀라 실패 → 정상 칸은 v1 복원 커밋 위에서 다시 돌린 출력이어야 한다
         (r / "calc.py").write_text("def add(a, b):\n    return a + b   # 수정\n", encoding="utf-8")
         _git(r, "add", "-A")
@@ -131,7 +135,8 @@ def main() -> int:
         now = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "test_calc.py::test_add",
                               "-rA"], cwd=str(r), capture_output=True, text=True, encoding="utf-8")
         now_out = "HEAD=%s\n%s" % (head, now.stdout)
-        ctx = (r, old_sha, head, old_out, now_out)
+        now_state = iv._judge_code_state(r) if hasattr(iv, "_judge_code_state") else ""
+        ctx = (r, old_sha, head, old_out, now_out, old_state, now_state)
         for name in EXPECTED:
             try:
                 rows.append(run_case(name, tmp, ctx))

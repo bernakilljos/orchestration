@@ -30,7 +30,7 @@
 | 기준 (closure_readiness 원문) | 상태 |
 |---|---|
 | 정답fixture7종 | 이번 측정으로 충족 후보 (fixture 7 · 실물 저장소·실행 출력) |
-| 오합격오불합격일치율 | 측정함 (6/7 · 오합격 1 · 오불합격 0) — 오합격 1건 보완 뒤 재측정 필요 |
+| 오합격오불합격일치율 | 보완 전 6/7 (오합격 1) → 보완 뒤 **7/7 · 오합격 0 · 오불합격 0** (아래 절) |
 | ChatGPT_Claude판정대조 | 2단계 측정함 (아래 절) |
 
 ## 2단계 — ChatGPT(검토자) 판정 ↔ Claude(구현자) 요청 대조 [확인]
@@ -50,3 +50,12 @@
 - 구현자 오합격(Claude 종결 요청 → 검토자 불승인) = 1/8 · 해당 key 는 검토자 부분 판정(실제 하위 에이전트 사건·shadow 비용 미측정 · reviews 5073·5085·5311행)
 - 구현자 과소 판정(Claude 부분·보완·추가 검증 → 검토자 승인) = 21/94 — Claude 쪽 기준이 검토자보다 보수적
 - 한계: 판정 블록에 시각 칸이 없어 12-19 이전 판정이 «마지막 판정» 으로 잡혔을 수 있음 [추정 영향: 부분 판정 칸 과대 가능] · 판정 없음 42건은 대조에서 제외
+
+## 보완 — 근거 시점 코드 상태 대조 (작업본 · 게이트 전) [확인]
+
+- `independent_verifier._judge_code_state(cwd)` = HEAD + 스테이징 diff 해시 + 작업본 지문(`_wt_code_fp`) · `judge_handoff` 가 handoff 에 `code_state{root,fp}` 저장
+- `judge_absorb`: VERIFIED 후보인데 지금 지문 ≠ 저장 지문 → UNVERIFIED «code changed after evidence» · 지문 불명(빈 값) → UNVERIFIED · `code_state` 칸 없는 옛 handoff → 종전 판정 (기존 계약)
+- 보정 재측정(같은 스크립트 · handoff 에 근거 시점 code_state 기록): **7/7 일치 · 오합격 0 · 오불합격 0** · other_sha 사유 = «code changed after evidence»
+- 새 시험 `test_judge_code_state_20261224.py` 7 passed (같은 코드 VERIFIED 유지 · 커밋/스테이징/작업본 변경 3꼴 UNVERIFIED · 지문 불명 · 옛 handoff 유지 · 지문 결정성) · 옛 판 = `_judge_code_state` 없음 → 전부 실패
+- 기존 Judge 시험: phase18·phase3·phase5 50 passed (스크립트형 22 오류 = 픽스처 없음 · 변경 무관) · phase20 judge 6 passed
+- 코드는 B3 커밋 뒤 B4 묶음 게이트로 반영 예정 (이 문서 게시 시점 = 미반영)
