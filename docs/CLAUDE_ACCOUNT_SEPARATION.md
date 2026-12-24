@@ -1,6 +1,6 @@
 # Claude Code 회사/개인 계정 분리 가이드
 
-> **근거**: 2026-10-28 사용자 지시 — 회사 계정 (`sjseo@itcen.com`) · 개인 계정 (`ja205502@gmail.com`) 분리 · 공통 프로젝트 (`C:\pjt\orchestration_v1`) 접근.
+> **근거**: 2026-10-28 사용자 지시 — 회사 계정 (`user-work@example.com`) · 개인 계정 (`user-personal@example.com`) 분리 · 공통 프로젝트 (`C:\pjt\orchestration_v1`) 접근.
 > **공식 지원**: Anthropic Claude Code docs — `CLAUDE_CONFIG_DIR` 환경 변수로 계정별 설정 디렉터리 분리.
 
 ## 설계 원칙
@@ -30,7 +30,7 @@ claude   # 회사 계정으로 로그인된 상태 · 기본 사용
 ```powershell
 $env:CLAUDE_CONFIG_DIR = "$HOME\.claude-personal"
 cd C:\pjt\orchestration_v1
-claude   # 첫 실행 시 /login 으로 ja205502@gmail.com 인증
+claude   # 첫 실행 시 /login 으로 user-personal@example.com 인증
 ```
 
 **첫 실행 체크리스트**:
@@ -94,7 +94,7 @@ Kit 의 SessionStart hook 이 **계정 무관** 로 다음을 자동 로드:
 - [ ] 회사 소스를 개인 Claude 로 전송해도 되는 프로젝트인가? (프로젝트 라이선스·NDA)
 - [ ] `.env` · 시크릿 · API 키 가 개인 계정 세션에서 **접근 금지** 설정 돼 있나?
 - [ ] Git remote 가 회사 저장소면 개인 계정으로 push 시 사용자 식별 분리 (`git config user.email`)
-- [ ] 회사 Claude 조직 (`sjseo@itcen.com`) 의 데이터 리텐션 정책과 개인 계정 다름
+- [ ] 회사 Claude 조직 (`user-work@example.com`) 의 데이터 리텐션 정책과 개인 계정 다름
 
 ## 사용량 확인
 

@@ -264,7 +264,7 @@ hr()
 
 footer = doc.add_paragraph()
 footer.add_run("보고자: ").bold = True
-footer.add_run("서성종 · sjseo@itcen.com · 아이티센코어 ESG사업부 개발팀")
+footer.add_run("서성종 · user-work@example.com · 아이티센코어 ESG사업부 개발팀")
 
 doc.save(OUT)
 print(f"OK · {OUT}")

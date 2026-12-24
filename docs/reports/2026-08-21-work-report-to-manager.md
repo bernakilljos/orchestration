@@ -77,4 +77,4 @@
 
 ---
 
-**보고자**: 서성종 · sjseo@itcen.com · 아이티센코어 ESG사업부 개발팀
+**보고자**: 서성종 · user-work@example.com · 아이티센코어 ESG사업부 개발팀

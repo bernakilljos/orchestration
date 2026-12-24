@@ -285,7 +285,7 @@ T1 결과 브랜치 6 (`repair/t1-*` · `repair-apply/T1-*`) · Evidence · 무�
 1. Goal #1464: 11-05 09:50 KST 이후 기존 timeout 규칙으로 FAILED 전환 예정 — 결정 필요 (그대로 둘지)
 2. 이미 생성된 ledger 출처 Goal 31건은 전부 FAILED (과거 동일 경로) — 수정 없음
 3. 익명화 사본의 계정 이름 치환으로 `dashboard.py`·`install.bat` 등 GitHub 저장소 경로가 `<ACCOUNT_NAME>` 로 바뀜 — ZIP 에서 그 기능을 그대로 재실행하면 원격 저장소를 못 찾음 (감사 열람용)
-4. `team@itcen.com` (조직 대표 메일) 1건은 개인 계정 아님으로 유지
+4. `colleague@example.com` (조직 대표 메일) 1건은 개인 계정 아님으로 유지
 5. 기존: F4 실제 재검증 미실시 · Plugin 드리프트 3 파일 · heal-e100-a1 정리 후보
 
 ## 23. V1.0 안정화 + V1.1 점검 (2026-11-04 17:xx KST · a3d88b7 독립 감사 반영 · 유료 $0 · 커밋 bb70da7)
