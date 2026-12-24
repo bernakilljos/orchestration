@@ -1,0 +1,66 @@
+{
+ "control_deltas": [
+  45,
+  45
+ ],
+ "wrapper_base": 45.0,
+ "rows": [
+  {
+   "block": "ctl",
+   "chars": 1,
+   "hangul_ratio": 0.0,
+   "delta_tokens": 45
+  },
+  {
+   "block": "0",
+   "chars": 284,
+   "hangul_ratio": 0.363,
+   "delta_tokens": 281,
+   "block_tokens": 236.0,
+   "tok_per_char": 0.831,
+   "est_12_23": 203
+  },
+  {
+   "block": "1",
+   "chars": 478,
+   "hangul_ratio": 0.257,
+   "delta_tokens": 427,
+   "block_tokens": 382.0,
+   "tok_per_char": 0.7992,
+   "est_12_23": 342
+  },
+  {
+   "block": "2",
+   "chars": 696,
+   "hangul_ratio": 0.353,
+   "delta_tokens": 633,
+   "block_tokens": 588.0,
+   "tok_per_char": 0.8448,
+   "est_12_23": 498
+  },
+  {
+   "block": "3",
+   "chars": 919,
+   "hangul_ratio": 0.363,
+   "delta_tokens": 789,
+   "block_tokens": 744.0,
+   "tok_per_char": 0.8096,
+   "est_12_23": 658
+  },
+  {
+   "block": "4",
+   "chars": 1333,
+   "hangul_ratio": 0.4,
+   "delta_tokens": 1234,
+   "block_tokens": 1189.0,
+   "tok_per_char": 0.892,
+   "est_12_23": 954
+  },
+  {
+   "block": "ctl",
+   "chars": 1,
+   "hangul_ratio": 0.0,
+   "delta_tokens": 45
+  }
+ ]
+}

@@ -7,17 +7,24 @@
 - 먼저 읽을 것: .claude/state/next-actions.md · .claude/tasks/handoff-log.md · 이 파일 · git log -5 · git status
 - 위임 모드는 세션마다 따로다. 새 세션에서는 꺼져 있다. 켜려면 사용자가 승인어를 단독으로 입력해야 한다(값은 어디에도 쓰지 않는다).
 
-1. 상태 (12-24 23:2x 기준 · 08시 전 한 번 더 갱신 · 시작 때 반드시 다시 확인)
-- HEAD = origin/main = aa7b7159 (B3 커밋 · 원격 반영 · 원격 SHA 대조 · pre-push 훅 재설치 완료)
-- B3 게이트 6차(tree c350b604) = preexisting · 신규 실패 0 · 6032 passed · 기존 실패 3(기준선 동일: test_contract_tests_abs_path::test_absolute_path_run_counts_only_for_this_repo · test_phase20::test_r824_p0_targeted_first_failure_cannot_become_preexisting · test_q05_memory_pause_flap::test_stop_memory_state_reverse_head_flaps)
-- 작업본 B4 후보(스테이징 안 함): 위임 모드 보완 · 표시 파일 루트·임시 이름 · 개발 없는 종료 차단의 셸 쓰기 셈(_shell_repo_write) · .gitignore *.tmp/*.part · 위임 표시 14일 정리 · phase20 시험 band 파일 안 쓰기 · gate-isolated 조기 종료 표식 삭제(역검증 7 fail→43 pass) · Judge code_state 칸 생략(경로 없음·.git 없음만 · 저장소 지문 실패 = 차단 유지) · 작업 폴더 정리 lib/worktree-cleanup.sh(+cleanup-pollution 연결 · 규칙 표 1행 · 시험 10) · 계약 시험 = verify-change 실행 중(22:49 시작) → 통과면 B4 게이트
-- 게이트 도는 동안 금지: pytest(일꾼 예약을 뺏음) · 문서 게시(HEAD 이동 = 게이트 무효) · independent_verifier.py·gate-isolated.py 수정
-- 운영 상태 폴더에 시험 찌꺼기 12개(delegation-display-sA·sB·sBG·s-secret·aaaaaaaa·bbbbbbbb·dddddddd·nosess · band-lines-p20-sl·smoke·measure · contract-tests/t.json) — 삭제 여부 사용자 답 대기
-- 일부러 실패하게 둔 미추적 시험 2개(test_hook_early_exit_ast_20261224.py · test_transcript_write_fuzz_20261224.py)는 커밋하지 않는다.
-- R368.md(reviews) 삭제 상태는 건드리지 않는다. 스테이징하지 않는다.
+1. 상태 (12-25 07:0x 기준 · 시작 때 반드시 다시 확인)
+- HEAD = origin/main = 6f965231 이후 문서 게시 커밋 1개(이 파일 포함) · B4+B5 커밋 6f965231 원격 반영·원격 SHA 일치·pre-push 훅 재설치 끝
+  · B4+B5 게이트 87fd984e06b1 = preexisting(통과) · 6253 passed · 실패 3 = 기준선과 같음(test_contract_tests_abs_path · test_phase20 r824 · test_q05_memory_pause_flap) · 신규 0 · 전체 실행 전용 0 · 직렬 49 passed · 54분
+  · 4e032ad0 dispatch-end = 배정 만료로 거부(열린 배정 없음 · 할 것 없음)
+- B6 = 게이트 진행 중일 수 있음(07:0x 시작 · 결과 .claude/state/regression-gate.<tree>.json · tree 는 git write-tree 앞 12자) · 통과면 커밋·원격 반영 · 스테이징을 바꾸지 말 것
+  · 들어간 것: ① gate-isolated _sweep_stale_markers ③ f6b683ab 증분 저장 ④ approval-gate 삭제 꼴 8패턴(3만 자 입력 7종 × 34패턴 실측 · 새 8개 모두 0.05초 미만) ⑤ r325·r375j 시험 격리 ⑥ own-cleanup 껍데기 ⑦ cleanup-pollution 2b ⑨ independent_verifier _gate_file_events ⑩ test_595db1d2(xfail strict 2 · 보호 1) · ⑤⑥ 3파일 274 passed
+  · 뺀 것: ②⑧ approval_gate_detect.py(작업본 그대로) — ⑧ 좁힌 규칙 실기록 재판정 = 명령 2057개 중 33개 새로 «스크립트 실행» 판정(대부분 pytest | tail 같은 무해 명령 = 오탐) → 오탐 줄인 뒤 ②와 함께 B7
+- 새 결함 후보: approval-gate.py:42 WHERE 1=1 패턴이 'DELETE '×4300 입력에 0.55초(HEAD 에 원래 있던 것 · B6 아님)
+- 메모리 순서(R1111·R1121): 게이트 끝나면 ① 커밋·원격 반영 ② 내 백그라운드 0 ③ 메모리 측정 ④ 그다음 시험·게이트 · 07:0x RAM 55% CPU 20%
+- 원장: 873b4541 비용 승인 대기(사용자 질문) · d09a9756 설계 2회 불합격 → «주입 무작위 배정» 사용자 결정 질문 · 4a1c8d29 검토자 판정 대기 · 측정 후보(f6b683ab·8df4da0f·996f622c·3fec6744·2f1a5cb7·37432fa8·5ef23336) = CPU 50% 미만일 때 · 595db1d2 = 수정 설계 2회 불합격 → A(옛 저널이 뒤의 정상 적용을 되돌림) 먼저 설계 → 반례 시험 → 구현
+- TEMP 찌꺼기: r325-tpl 1,843 · agd- 4,153 · r256-kit 192 · 일괄 삭제 = 사용자 결정
+- 문서: 12-25 증거 문서 전부 게시함(이 커밋)
+- 결함 후보(기록만): 트리별 게이트 잠금 27개 누적(gate-isolated.py:333 · 정리 규칙 없음) · improvement_db.ingest_hook_resource 앞 4KB 지문만 · session-history-db ingest_file 크기·mtime 만 · _strip_inert_text 3만 공백 느림 · 승인 관문 .sh 읽기 오탐(절대 경로여도 REQUEST · ⑧로 일부 보완)
+- 자기 점검: 도구 앞 안내 영어 8회(12-25 새벽) · cd+상대 경로 2회 · 계약 실행 중 파일 수정 1회 · 06시대 위반 0
+- 게이트 도는 동안 금지: git add·커밋 · 문서 게시(HEAD 이동) · R368.md 삭제 상태 그대로 · 일부러 실패하게 둔 미추적 시험 2개 커밋 금지
 
 2. 할 일 순서
-① (끝남 · aa7b7159) B4: verify-change 결과 확인 → 실패면 원인 증명·수정 → 스테이징 → gate-isolated --snapshot → 통과면 커밋·단독 git push origin main·원격 SHA 확인 · f6b683ab 실행 독립성 실행기(.ai-collab/evidence/R375/f6b683ab_runtime_independence_20261224.py · 38회)는 게이트·계약 시험이 안 돌 때 백그라운드 · 정리 스크립트 compact 미실행 결함은 12-15 결정과 충돌 = 대안 2안(next-actions 23:3x) 중 착수 전 5줄
+① B6 게이트 결과 확인 → 통과면 커밋·단독 git push origin main·원격 SHA 확인·pre-push 훅 재설치 · 막히면 기준선 대비 신규 실패 원인 증명 → 보완 · 그 뒤 B7(②⑧ 오탐 줄이기)
 ② 대외비 RFP 이력 정리(사용자 결정 «이력까지 정리»): 대상 = docs/내부회계관리제도 AI 솔루션 도입 제안요청서(RFP) 1.docx (도입 커밋 e9016282)
    1 B3 커밋을 먼저 끝낸다
    2 전체 참조 git bundle 백업(로컬 전용 · 저장소에 넣지 않음)
@@ -46,7 +53,7 @@
 - 메일 주소를 출력하지 않는다 · 회사 제안서 원본은 저장소에 넣지 않는다(공개 저장소)
 - secret-scan 보강은 하지 않는다 · GitHub 키·pull/push 경로는 건드리지 않는다
 - 게이트 중에는 무거운 묶음·색인 변경을 하지 않는다(게이트 도중 git log -S 같은 무거운 검색도 금지) · RAM 80% 기준 · 메모리 부족으로 Claude Code 가 백그라운드 작업을 죽이면 스스로 다시 돌리지 않고 사용자 지시를 기다린다
-- 보이는 창을 띄우지 않는다 · 내가 띄운 프로세스만 끈다 · Windows 서비스·Defender 설정은 바꾸지 않는다
+- 보이는 창을 띄우지 않는다 · 이 세션이 띄운 프로세스만 끈다 · Windows 서비스·Defender 설정은 바꾸지 않는다
 - ~/.claude 를 직접 고치지 않는다 · .ai-collab/reviews/*.md 를 고치지 않는다 · USER-DECISION 은 사용자가 웹에서 커밋한다 · 상태줄 모양은 고정이다
 - 코드 수정은 역검증(옛 판 fail → 새 판 pass) + 계약 시험 전후 실행 · 새 설계·코드 전에 5줄(완료 조건 · 실패 경로 · 반례 시험 · 영향받는 곳 · 이번에 안 하는 것)
 - 남은 일은 auto-save-next-actions.py manual-add 로만 기록한다(글에 원격 반영 낱말을 쓰면 승인 게이트에 막히니 «원격 반영» 으로 쓴다)
