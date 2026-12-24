@@ -1,0 +1,7271 @@
+{
+  "key": "R375@f6b683ab2bace603",
+  "scope": "장시간 파일 하한만 (배정 방식 비교·순서 최적화 제외)",
+  "runs": [
+    {
+      "gate": "regression-gate.9690b24a5147.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-17T08:13:00.091595+00:00",
+      "workers": 2,
+      "file_order": null,
+      "files": 123,
+      "sum_sec": 1244.3,
+      "longest_sec": 139.6,
+      "longest_file": "test_13b7_db_sync_three_pc_20261214.py",
+      "lb_sec": 622.1,
+      "lpt_sec": 622.1,
+      "wall_sec": 782.7,
+      "lb_over_wall": 0.795,
+      "overhead_sec": 160.6,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_13b7_db_sync_three_pc_20261214.py",
+          139.6
+        ],
+        [
+          "test_r375_79_git_autopull.py",
+          119.2
+        ],
+        [
+          "test_phase12_self_heal_ops.py",
+          64.9
+        ],
+        [
+          "test_r365_elevated_task.py",
+          62.9
+        ],
+        [
+          "test_r351_sync_protect_local_edit.py",
+          58.5
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.9690b24a5147.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-17T07:29:20.864805+00:00",
+      "workers": 2,
+      "file_order": null,
+      "files": 66,
+      "sum_sec": 4371.8,
+      "longest_sec": 1036.4,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 2185.9,
+      "lpt_sec": 2186.0,
+      "wall_sec": 2316.6,
+      "lb_over_wall": 0.944,
+      "overhead_sec": 130.7,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          1036.4
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          520.0
+        ],
+        [
+          "test_r354_collab_queue.py",
+          294.3
+        ],
+        [
+          "test_gate_r375_b2.py",
+          286.6
+        ],
+        [
+          "test_review_queue_r375.py",
+          281.4
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.f1ff90014d50.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-17T10:10:41.211182+00:00",
+      "workers": 3,
+      "file_order": null,
+      "files": 68,
+      "sum_sec": 332.4,
+      "longest_sec": 60.3,
+      "longest_file": "test_r375_79_git_autopull.py",
+      "lb_sec": 110.8,
+      "lpt_sec": 110.8,
+      "wall_sec": 145.9,
+      "lb_over_wall": 0.759,
+      "overhead_sec": 35.1,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r375_79_git_autopull.py",
+          60.3
+        ],
+        [
+          "test_r335_report_mode.py",
+          31.5
+        ],
+        [
+          "test_r375_snapshot_verified_parent_20261215.py",
+          23.5
+        ],
+        [
+          "test_vcs_size_limits_20261214.py",
+          21.8
+        ],
+        [
+          "test_r375_b21c_nongit_unmeasured_20261213.py",
+          18.1
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.f1ff90014d50.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-17T09:42:34.587556+00:00",
+      "workers": 3,
+      "file_order": null,
+      "files": 129,
+      "sum_sec": 4038.5,
+      "longest_sec": 467.9,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 1346.2,
+      "lpt_sec": 1346.2,
+      "wall_sec": 1481.3,
+      "lb_over_wall": 0.909,
+      "overhead_sec": 135.2,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          467.9
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          361.5
+        ],
+        [
+          "test_r354_collab_queue.py",
+          316.5
+        ],
+        [
+          "test_gate_r375_b2.py",
+          263.9
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          226.4
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.10568fcd4b3c.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-17T14:21:26.851889+00:00",
+      "workers": 4,
+      "file_order": null,
+      "files": 119,
+      "sum_sec": 1163.3,
+      "longest_sec": 144.0,
+      "longest_file": "test_r375j_memory_admission.py",
+      "lb_sec": 290.8,
+      "lpt_sec": 290.8,
+      "wall_sec": 366.1,
+      "lb_over_wall": 0.794,
+      "overhead_sec": 75.3,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r375j_memory_admission.py",
+          144.0
+        ],
+        [
+          "test_report_index_isolation.py",
+          88.8
+        ],
+        [
+          "test_r375_79_git_autopull.py",
+          78.2
+        ],
+        [
+          "test_gate_parallel_r375.py",
+          71.2
+        ],
+        [
+          "test_r375_parallel_snapshot_gates_20261214.py",
+          51.4
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.10568fcd4b3c.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-17T14:05:06.665420+00:00",
+      "workers": 4,
+      "file_order": null,
+      "files": 80,
+      "sum_sec": 3008.2,
+      "longest_sec": 482.5,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 752.0,
+      "lpt_sec": 752.1,
+      "wall_sec": 862.1,
+      "lb_over_wall": 0.872,
+      "overhead_sec": 110.1,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          482.5
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          389.2
+        ],
+        [
+          "test_r354_collab_queue.py",
+          253.8
+        ],
+        [
+          "test_gate_r375_b2.py",
+          211.5
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          168.8
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.2d2483934830.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-17T15:43:09.718682+00:00",
+      "workers": 4,
+      "file_order": null,
+      "files": 169,
+      "sum_sec": 3609.8,
+      "longest_sec": 497.6,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 902.5,
+      "lpt_sec": 902.5,
+      "wall_sec": 1033.0,
+      "lb_over_wall": 0.874,
+      "overhead_sec": 130.5,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          497.6
+        ],
+        [
+          "test_r354_collab_queue.py",
+          261.1
+        ],
+        [
+          "test_gate_r375_b2.py",
+          221.6
+        ],
+        [
+          "test_review_queue_r375.py",
+          176.0
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          173.2
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.2d2483934830.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-17T15:36:55.918850+00:00",
+      "workers": 4,
+      "file_order": null,
+      "files": 31,
+      "sum_sec": 809.8,
+      "longest_sec": 317.5,
+      "longest_file": "test_phase20_v10_safety.py",
+      "lb_sec": 317.5,
+      "lpt_sec": 317.5,
+      "wall_sec": 361.9,
+      "lb_over_wall": 0.877,
+      "overhead_sec": 44.4,
+      "floor_files": [
+        [
+          "test_phase20_v10_safety.py",
+          317.5
+        ]
+      ],
+      "top5": [
+        [
+          "test_phase20_v10_safety.py",
+          317.5
+        ],
+        [
+          "test_phase12_self_heal_ops.py",
+          56.7
+        ],
+        [
+          "test_13b7_db_sync_three_pc_20261214.py",
+          51.2
+        ],
+        [
+          "test_high_risk_points_20261217.py",
+          50.5
+        ],
+        [
+          "test_r346_ci_gate.py",
+          46.3
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.0716e92cb660.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-17T16:37:59.175998+00:00",
+      "workers": 4,
+      "file_order": null,
+      "files": 200,
+      "sum_sec": 3998.6,
+      "longest_sec": 453.9,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 999.7,
+      "lpt_sec": 999.7,
+      "wall_sec": 1203.5,
+      "lb_over_wall": 0.831,
+      "overhead_sec": 203.8,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          453.9
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          344.3
+        ],
+        [
+          "test_r354_collab_queue.py",
+          253.8
+        ],
+        [
+          "test_gate_r375_b2.py",
+          211.5
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          160.0
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.51d9c1193f0a.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-17T17:16:55.165646+00:00",
+      "workers": 4,
+      "file_order": null,
+      "files": 178,
+      "sum_sec": 3045.0,
+      "longest_sec": 469.1,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 761.3,
+      "lpt_sec": 761.3,
+      "wall_sec": 869.3,
+      "lb_over_wall": 0.876,
+      "overhead_sec": 108.0,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          469.1
+        ],
+        [
+          "test_r354_collab_queue.py",
+          259.9
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          178.9
+        ],
+        [
+          "test_review_queue_r375.py",
+          158.3
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          156.9
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.51d9c1193f0a.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-17T17:13:06.969870+00:00",
+      "workers": 4,
+      "file_order": null,
+      "files": 18,
+      "sum_sec": 517.4,
+      "longest_sec": 141.0,
+      "longest_file": "test_gate_r375_b2.py",
+      "lb_sec": 141.0,
+      "lpt_sec": 141.0,
+      "wall_sec": 219.6,
+      "lb_over_wall": 0.642,
+      "overhead_sec": 78.7,
+      "floor_files": [
+        [
+          "test_gate_r375_b2.py",
+          141.0
+        ]
+      ],
+      "top5": [
+        [
+          "test_gate_r375_b2.py",
+          141.0
+        ],
+        [
+          "test_r258_own_cleanup.py",
+          65.3
+        ],
+        [
+          "test_broker.py",
+          61.7
+        ],
+        [
+          "test_r350_staging_preflight.py",
+          60.3
+        ],
+        [
+          "test_next_actions_persistence.py",
+          54.2
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.51d9c1193f0a.json",
+      "phase": "symbol_first",
+      "started_at": "2026-12-17T17:08:18.863420+00:00",
+      "workers": 4,
+      "file_order": null,
+      "files": 6,
+      "sum_sec": 326.7,
+      "longest_sec": 254.5,
+      "longest_file": "test_phase20_v10_safety.py",
+      "lb_sec": 254.5,
+      "lpt_sec": 254.5,
+      "wall_sec": 263.3,
+      "lb_over_wall": 0.967,
+      "overhead_sec": 8.8,
+      "floor_files": [
+        [
+          "test_phase20_v10_safety.py",
+          254.5
+        ]
+      ],
+      "top5": [
+        [
+          "test_phase20_v10_safety.py",
+          254.5
+        ],
+        [
+          "test_merge_pin_20261130.py",
+          61.1
+        ],
+        [
+          "test_hook_resource_r375.py",
+          11.1
+        ],
+        [
+          "test_merge_hook_run_form_20261218.py",
+          0.0
+        ],
+        [
+          "test_merge_keep_target_timeout_20261211.py",
+          0.0
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.f9865ffd2320.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-17T18:00:58.491553+00:00",
+      "workers": 4,
+      "file_order": null,
+      "files": 194,
+      "sum_sec": 3335.7,
+      "longest_sec": 480.4,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 833.9,
+      "lpt_sec": 833.9,
+      "wall_sec": 960.9,
+      "lb_over_wall": 0.868,
+      "overhead_sec": 127.0,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          480.4
+        ],
+        [
+          "test_gate_r375_b2.py",
+          209.7
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          168.4
+        ],
+        [
+          "test_review_queue_r375.py",
+          164.5
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          158.0
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.f9865ffd2320.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-17T17:56:30.278082+00:00",
+      "workers": 4,
+      "file_order": null,
+      "files": 7,
+      "sum_sec": 432.1,
+      "longest_sec": 240.5,
+      "longest_file": "test_phase20_v10_safety.py",
+      "lb_sec": 240.5,
+      "lpt_sec": 240.5,
+      "wall_sec": 249.5,
+      "lb_over_wall": 0.964,
+      "overhead_sec": 9.0,
+      "floor_files": [
+        [
+          "test_phase20_v10_safety.py",
+          240.5
+        ]
+      ],
+      "top5": [
+        [
+          "test_phase20_v10_safety.py",
+          240.5
+        ],
+        [
+          "test_r354_collab_queue.py",
+          106.8
+        ],
+        [
+          "test_high_risk_points_20261217.py",
+          44.1
+        ],
+        [
+          "test_r256_unverified_svn_push.py",
+          29.6
+        ],
+        [
+          "test_bash_lookup_without_path_20261218.py",
+          5.5
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.fa477fdaa2ec.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-17T23:41:23.176470+00:00",
+      "workers": 4,
+      "file_order": null,
+      "files": 179,
+      "sum_sec": 2780.0,
+      "longest_sec": 442.5,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 695.0,
+      "lpt_sec": 695.0,
+      "wall_sec": 904.8,
+      "lb_over_wall": 0.768,
+      "overhead_sec": 209.8,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          442.5
+        ],
+        [
+          "test_review_queue_r375.py",
+          173.4
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          157.4
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          141.0
+        ],
+        [
+          "test_r354_collab_queue.py",
+          124.0
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.fa477fdaa2ec.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-17T23:33:02.908016+00:00",
+      "workers": 4,
+      "file_order": null,
+      "files": 25,
+      "sum_sec": 1317.0,
+      "longest_sec": 421.7,
+      "longest_file": "test_phase20_v10_safety.py",
+      "lb_sec": 421.7,
+      "lpt_sec": 421.7,
+      "wall_sec": 446.2,
+      "lb_over_wall": 0.945,
+      "overhead_sec": 24.4,
+      "floor_files": [
+        [
+          "test_phase20_v10_safety.py",
+          421.7
+        ]
+      ],
+      "top5": [
+        [
+          "test_phase20_v10_safety.py",
+          421.7
+        ],
+        [
+          "test_gate_r375_b2.py",
+          217.2
+        ],
+        [
+          "test_broker.py",
+          111.7
+        ],
+        [
+          "test_r258_own_cleanup.py",
+          89.8
+        ],
+        [
+          "test_r350_staging_preflight.py",
+          86.1
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.3e3954a6b89d.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-18T00:11:45.002947+00:00",
+      "workers": 4,
+      "file_order": null,
+      "files": 185,
+      "sum_sec": 4299.3,
+      "longest_sec": 597.1,
+      "longest_file": "test_phase20_v10_safety.py",
+      "lb_sec": 1074.8,
+      "lpt_sec": 1074.8,
+      "wall_sec": 1661.9,
+      "lb_over_wall": 0.647,
+      "overhead_sec": 587.1,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_phase20_v10_safety.py",
+          597.1
+        ],
+        [
+          "test_gate_r375_b2.py",
+          360.9
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          214.7
+        ],
+        [
+          "test_r258_own_cleanup.py",
+          153.1
+        ],
+        [
+          "test_broker.py",
+          142.8
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.3e3954a6b89d.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-17T23:59:36.824145+00:00",
+      "workers": 4,
+      "file_order": null,
+      "files": 19,
+      "sum_sec": 1716.6,
+      "longest_sec": 643.7,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 643.7,
+      "lpt_sec": 643.7,
+      "wall_sec": 661.3,
+      "lb_over_wall": 0.973,
+      "overhead_sec": 17.6,
+      "floor_files": [
+        [
+          "test_r325_ai_collab.py",
+          643.7
+        ]
+      ],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          643.7
+        ],
+        [
+          "test_review_queue_r375.py",
+          277.0
+        ],
+        [
+          "test_r354_collab_queue.py",
+          221.1
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          183.2
+        ],
+        [
+          "test_r346_ci_gate.py",
+          109.8
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.c99facd047fa.json",
+      "phase": "symbol_first",
+      "started_at": "2026-12-18T06:08:59.293203+00:00",
+      "workers": 4,
+      "file_order": null,
+      "files": 21,
+      "sum_sec": 846.5,
+      "longest_sec": 335.7,
+      "longest_file": "test_phase20_v10_safety.py",
+      "lb_sec": 335.7,
+      "lpt_sec": 335.7,
+      "wall_sec": 361.2,
+      "lb_over_wall": 0.93,
+      "overhead_sec": 25.5,
+      "floor_files": [
+        [
+          "test_phase20_v10_safety.py",
+          335.7
+        ]
+      ],
+      "top5": [
+        [
+          "test_phase20_v10_safety.py",
+          335.7
+        ],
+        [
+          "test_r258_own_cleanup.py",
+          126.4
+        ],
+        [
+          "test_r375_02e1_fault_fuzz_20261214.py",
+          87.9
+        ],
+        [
+          "test_r375_6ca3_offline_redelivery_20261213.py",
+          66.5
+        ],
+        [
+          "test_r338_background_wait.py",
+          53.4
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.04ffdf87c187.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-18T06:30:14.566475+00:00",
+      "workers": 8,
+      "file_order": null,
+      "files": 170,
+      "sum_sec": 4022.8,
+      "longest_sec": 549.0,
+      "longest_file": "test_gate_r375_b2.py",
+      "lb_sec": 549.0,
+      "lpt_sec": 549.0,
+      "wall_sec": 769.1,
+      "lb_over_wall": 0.714,
+      "overhead_sec": 220.1,
+      "floor_files": [
+        [
+          "test_gate_r375_b2.py",
+          549.0
+        ]
+      ],
+      "top5": [
+        [
+          "test_gate_r375_b2.py",
+          549.0
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          382.7
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          266.3
+        ],
+        [
+          "test_r375_79_git_autopull.py",
+          151.8
+        ],
+        [
+          "test_report_index_isolation.py",
+          150.5
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.04ffdf87c187.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-18T06:17:42.264418+00:00",
+      "workers": 3,
+      "file_order": null,
+      "files": 45,
+      "sum_sec": 1743.3,
+      "longest_sec": 426.6,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 581.1,
+      "lpt_sec": 581.2,
+      "wall_sec": 639.1,
+      "lb_over_wall": 0.909,
+      "overhead_sec": 58.0,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          426.6
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          278.0
+        ],
+        [
+          "test_review_queue_r375.py",
+          173.8
+        ],
+        [
+          "test_r354_collab_queue.py",
+          123.1
+        ],
+        [
+          "test_phase17_ops_fixes.py",
+          92.4
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.c2db3f9df377.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-18T06:59:56.118648+00:00",
+      "workers": 6,
+      "file_order": null,
+      "files": 45,
+      "sum_sec": 3152.7,
+      "longest_sec": 663.1,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 663.1,
+      "lpt_sec": 663.1,
+      "wall_sec": 699.5,
+      "lb_over_wall": 0.948,
+      "overhead_sec": 36.4,
+      "floor_files": [
+        [
+          "test_r325_ai_collab.py",
+          663.1
+        ]
+      ],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          663.1
+        ],
+        [
+          "test_gate_r375_b2.py",
+          452.5
+        ],
+        [
+          "test_review_queue_r375.py",
+          373.2
+        ],
+        [
+          "test_r354_collab_queue.py",
+          304.0
+        ],
+        [
+          "test_phase17_ops_fixes.py",
+          145.5
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.c2db3f9df377.json",
+      "phase": "symbol_first",
+      "started_at": "2026-12-18T06:48:31.130160+00:00",
+      "workers": 9,
+      "file_order": null,
+      "files": 35,
+      "sum_sec": 2492.8,
+      "longest_sec": 530.0,
+      "longest_file": "test_phase20_v10_safety.py",
+      "lb_sec": 530.0,
+      "lpt_sec": 530.0,
+      "wall_sec": 579.0,
+      "lb_over_wall": 0.915,
+      "overhead_sec": 49.0,
+      "floor_files": [
+        [
+          "test_phase20_v10_safety.py",
+          530.0
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          461.7
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          321.9
+        ]
+      ],
+      "top5": [
+        [
+          "test_phase20_v10_safety.py",
+          530.0
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          461.7
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          321.9
+        ],
+        [
+          "test_r258_own_cleanup.py",
+          207.2
+        ],
+        [
+          "test_r375_02e1_fault_fuzz_20261214.py",
+          149.2
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.be221a3a1c92.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-18T08:27:37.124026+00:00",
+      "workers": 7,
+      "file_order": null,
+      "files": 132,
+      "sum_sec": 2107.8,
+      "longest_sec": 211.4,
+      "longest_file": "test_render_motion_r375.py",
+      "lb_sec": 301.1,
+      "lpt_sec": 301.1,
+      "wall_sec": 510.9,
+      "lb_over_wall": 0.589,
+      "overhead_sec": 209.8,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_render_motion_r375.py",
+          211.4
+        ],
+        [
+          "test_r375_79_git_autopull.py",
+          162.7
+        ],
+        [
+          "test_broker.py",
+          161.0
+        ],
+        [
+          "test_merge_pin_20261130.py",
+          133.8
+        ],
+        [
+          "test_r351_sync_protect_local_edit.py",
+          113.2
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.be221a3a1c92.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-18T08:12:05.917247+00:00",
+      "workers": 8,
+      "file_order": null,
+      "files": 46,
+      "sum_sec": 3789.7,
+      "longest_sec": 773.3,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 773.3,
+      "lpt_sec": 773.3,
+      "wall_sec": 810.0,
+      "lb_over_wall": 0.955,
+      "overhead_sec": 36.7,
+      "floor_files": [
+        [
+          "test_r325_ai_collab.py",
+          773.3
+        ],
+        [
+          "test_gate_r375_b2.py",
+          539.2
+        ]
+      ],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          773.3
+        ],
+        [
+          "test_gate_r375_b2.py",
+          539.2
+        ],
+        [
+          "test_review_queue_r375.py",
+          433.3
+        ],
+        [
+          "test_r354_collab_queue.py",
+          350.0
+        ],
+        [
+          "test_report_index_isolation.py",
+          215.7
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.be221a3a1c92.json",
+      "phase": "symbol_first",
+      "started_at": "2026-12-18T08:00:51.933276+00:00",
+      "workers": 3,
+      "file_order": null,
+      "files": 39,
+      "sum_sec": 1545.7,
+      "longest_sec": 402.3,
+      "longest_file": "test_phase20_v10_safety.py",
+      "lb_sec": 515.2,
+      "lpt_sec": 515.3,
+      "wall_sec": 603.2,
+      "lb_over_wall": 0.854,
+      "overhead_sec": 87.9,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_phase20_v10_safety.py",
+          402.3
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          247.7
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          247.5
+        ],
+        [
+          "test_r258_own_cleanup.py",
+          153.8
+        ],
+        [
+          "test_high_risk_points_20261217.py",
+          71.1
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.c356a04c55ac.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-18T08:43:34.502820+00:00",
+      "workers": 6,
+      "file_order": null,
+      "files": 25,
+      "sum_sec": 1374.7,
+      "longest_sec": 281.0,
+      "longest_file": "test_52603ca4_decision_unit_20261214.py",
+      "lb_sec": 281.0,
+      "lpt_sec": 281.0,
+      "wall_sec": 360.0,
+      "lb_over_wall": 0.781,
+      "overhead_sec": 79.0,
+      "floor_files": [
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          281.0
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          241.5
+        ]
+      ],
+      "top5": [
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          281.0
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          241.5
+        ],
+        [
+          "test_phase17_ops_fixes.py",
+          138.8
+        ],
+        [
+          "test_broker.py",
+          127.6
+        ],
+        [
+          "test_setup_module_rc_20261218.py",
+          120.8
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.ff46fd277827.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-18T15:28:44.471718+00:00",
+      "workers": 4,
+      "file_order": null,
+      "files": 193,
+      "sum_sec": 2872.5,
+      "longest_sec": 343.4,
+      "longest_file": "test_phase20_v10_safety.py",
+      "lb_sec": 718.1,
+      "lpt_sec": 718.1,
+      "wall_sec": 847.3,
+      "lb_over_wall": 0.848,
+      "overhead_sec": 129.2,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_phase20_v10_safety.py",
+          343.4
+        ],
+        [
+          "test_review_queue_r375.py",
+          205.7
+        ],
+        [
+          "test_r354_collab_queue.py",
+          158.5
+        ],
+        [
+          "test_report_index_isolation.py",
+          96.6
+        ],
+        [
+          "test_r258_own_cleanup.py",
+          92.0
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.ff46fd277827.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-18T15:17:18.042622+00:00",
+      "workers": 4,
+      "file_order": null,
+      "files": 26,
+      "sum_sec": 1845.4,
+      "longest_sec": 518.7,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 518.7,
+      "lpt_sec": 518.7,
+      "wall_sec": 531.9,
+      "lb_over_wall": 0.975,
+      "overhead_sec": 13.2,
+      "floor_files": [
+        [
+          "test_r325_ai_collab.py",
+          518.7
+        ]
+      ],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          518.7
+        ],
+        [
+          "test_gate_r375_b2.py",
+          311.2
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          262.5
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          160.1
+        ],
+        [
+          "test_broker.py",
+          95.9
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.b36f4fff5ef0.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-18T16:16:13.612784+00:00",
+      "workers": 4,
+      "file_order": null,
+      "files": 187,
+      "sum_sec": 3366.7,
+      "longest_sec": 504.2,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 841.7,
+      "lpt_sec": 841.7,
+      "wall_sec": 968.8,
+      "lb_over_wall": 0.869,
+      "overhead_sec": 127.2,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          504.2
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          257.9
+        ],
+        [
+          "test_review_queue_r375.py",
+          180.5
+        ],
+        [
+          "test_r354_collab_queue.py",
+          147.0
+        ],
+        [
+          "test_r375_6ca3_offline_redelivery_20261213.py",
+          142.1
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.b36f4fff5ef0.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-18T16:08:58.262475+00:00",
+      "workers": 4,
+      "file_order": null,
+      "files": 28,
+      "sum_sec": 1122.6,
+      "longest_sec": 279.6,
+      "longest_file": "test_phase20_v10_safety.py",
+      "lb_sec": 280.7,
+      "lpt_sec": 280.8,
+      "wall_sec": 341.8,
+      "lb_over_wall": 0.821,
+      "overhead_sec": 61.1,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_phase20_v10_safety.py",
+          279.6
+        ],
+        [
+          "test_gate_r375_b2.py",
+          226.4
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          132.5
+        ],
+        [
+          "test_report_index_isolation.py",
+          91.2
+        ],
+        [
+          "test_setup_module_rc_20261218.py",
+          78.8
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.5dc3e5f57bdd.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-18T16:58:44.068691+00:00",
+      "workers": 4,
+      "file_order": null,
+      "files": 178,
+      "sum_sec": 3693.8,
+      "longest_sec": 682.9,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 923.5,
+      "lpt_sec": 923.5,
+      "wall_sec": 1106.2,
+      "lb_over_wall": 0.835,
+      "overhead_sec": 182.7,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          682.9
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          351.6
+        ],
+        [
+          "test_review_queue_r375.py",
+          256.1
+        ],
+        [
+          "test_r354_collab_queue.py",
+          190.3
+        ],
+        [
+          "test_r258_own_cleanup.py",
+          117.1
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.5dc3e5f57bdd.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-18T16:52:47.233573+00:00",
+      "workers": 4,
+      "file_order": null,
+      "files": 25,
+      "sum_sec": 833.9,
+      "longest_sec": 254.5,
+      "longest_file": "test_gate_r375_b2.py",
+      "lb_sec": 254.5,
+      "lpt_sec": 254.5,
+      "wall_sec": 311.0,
+      "lb_over_wall": 0.818,
+      "overhead_sec": 56.5,
+      "floor_files": [
+        [
+          "test_gate_r375_b2.py",
+          254.5
+        ]
+      ],
+      "top5": [
+        [
+          "test_gate_r375_b2.py",
+          254.5
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          176.5
+        ],
+        [
+          "test_setup_module_rc_20261218.py",
+          83.5
+        ],
+        [
+          "test_r314_e2e_scenarios.py",
+          52.2
+        ],
+        [
+          "test_R824_nodeid_sets_20261217.py",
+          51.9
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.5dc3e5f57bdd.json",
+      "phase": "symbol_first",
+      "started_at": "2026-12-18T16:44:02.816463+00:00",
+      "workers": 4,
+      "file_order": null,
+      "files": 17,
+      "sum_sec": 1061.1,
+      "longest_sec": 424.3,
+      "longest_file": "test_phase20_v10_safety.py",
+      "lb_sec": 424.3,
+      "lpt_sec": 424.3,
+      "wall_sec": 440.5,
+      "lb_over_wall": 0.963,
+      "overhead_sec": 16.2,
+      "floor_files": [
+        [
+          "test_phase20_v10_safety.py",
+          424.3
+        ]
+      ],
+      "top5": [
+        [
+          "test_phase20_v10_safety.py",
+          424.3
+        ],
+        [
+          "test_report_index_isolation.py",
+          130.5
+        ],
+        [
+          "test_r375_parallel_snapshot_gates_20261214.py",
+          90.4
+        ],
+        [
+          "test_r824_timing_isolation_20261214.py",
+          63.5
+        ],
+        [
+          "test_gate_isolated.py",
+          59.5
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.45b222a6326a.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-18T17:32:26.067268+00:00",
+      "workers": 4,
+      "file_order": null,
+      "files": 188,
+      "sum_sec": 4000.8,
+      "longest_sec": 699.8,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 1000.2,
+      "lpt_sec": 1000.2,
+      "wall_sec": 1204.4,
+      "lb_over_wall": 0.83,
+      "overhead_sec": 204.2,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          699.8
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          339.7
+        ],
+        [
+          "test_review_queue_r375.py",
+          273.9
+        ],
+        [
+          "test_r354_collab_queue.py",
+          198.7
+        ],
+        [
+          "test_r258_own_cleanup.py",
+          128.4
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.45b222a6326a.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-18T17:21:26.634242+00:00",
+      "workers": 4,
+      "file_order": null,
+      "files": 32,
+      "sum_sec": 1812.7,
+      "longest_sec": 418.7,
+      "longest_file": "test_phase20_v10_safety.py",
+      "lb_sec": 453.2,
+      "lpt_sec": 453.6,
+      "wall_sec": 523.6,
+      "lb_over_wall": 0.866,
+      "overhead_sec": 70.4,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_phase20_v10_safety.py",
+          418.7
+        ],
+        [
+          "test_gate_r375_b2.py",
+          343.2
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          198.0
+        ],
+        [
+          "test_report_index_isolation.py",
+          102.8
+        ],
+        [
+          "test_setup_module_rc_20261218.py",
+          95.8
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.dc391acddb26.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-18T23:09:49.357023+00:00",
+      "workers": 4,
+      "file_order": null,
+      "files": 181,
+      "sum_sec": 3712.0,
+      "longest_sec": 657.6,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 928.0,
+      "lpt_sec": 928.0,
+      "wall_sec": 1125.1,
+      "lb_over_wall": 0.825,
+      "overhead_sec": 197.1,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          657.6
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          317.8
+        ],
+        [
+          "test_review_queue_r375.py",
+          238.2
+        ],
+        [
+          "test_r354_collab_queue.py",
+          206.3
+        ],
+        [
+          "test_broker.py",
+          123.6
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.dc391acddb26.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-18T23:01:55.051580+00:00",
+      "workers": 4,
+      "file_order": null,
+      "files": 35,
+      "sum_sec": 1177.9,
+      "longest_sec": 327.3,
+      "longest_file": "test_phase20_v10_safety.py",
+      "lb_sec": 327.3,
+      "lpt_sec": 327.3,
+      "wall_sec": 347.6,
+      "lb_over_wall": 0.942,
+      "overhead_sec": 20.3,
+      "floor_files": [
+        [
+          "test_phase20_v10_safety.py",
+          327.3
+        ]
+      ],
+      "top5": [
+        [
+          "test_phase20_v10_safety.py",
+          327.3
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          162.3
+        ],
+        [
+          "test_report_index_isolation.py",
+          86.0
+        ],
+        [
+          "test_setup_module_rc_20261218.py",
+          80.9
+        ],
+        [
+          "test_r824_timing_isolation_20261214.py",
+          56.7
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.3d4ae25fc061.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-18T23:53:33.789140+00:00",
+      "workers": 4,
+      "file_order": null,
+      "files": 204,
+      "sum_sec": 4743.3,
+      "longest_sec": 618.3,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 1185.8,
+      "lpt_sec": 1185.8,
+      "wall_sec": 1394.9,
+      "lb_over_wall": 0.85,
+      "overhead_sec": 209.1,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          618.3
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          406.9
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          321.9
+        ],
+        [
+          "test_review_queue_r375.py",
+          225.3
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          192.4
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.3d4ae25fc061.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-18T23:49:16.642788+00:00",
+      "workers": 4,
+      "file_order": null,
+      "files": 14,
+      "sum_sec": 347.6,
+      "longest_sec": 207.6,
+      "longest_file": "test_gate_r375_b2.py",
+      "lb_sec": 207.6,
+      "lpt_sec": 207.6,
+      "wall_sec": 222.1,
+      "lb_over_wall": 0.934,
+      "overhead_sec": 14.6,
+      "floor_files": [
+        [
+          "test_gate_r375_b2.py",
+          207.6
+        ]
+      ],
+      "top5": [
+        [
+          "test_gate_r375_b2.py",
+          207.6
+        ],
+        [
+          "test_r338_background_wait.py",
+          26.8
+        ],
+        [
+          "test_r375_90_web_control_20261214.py",
+          24.9
+        ],
+        [
+          "test_gate_parallel_r375.py",
+          24.1
+        ],
+        [
+          "test_impact_reverse_index_20261217.py",
+          17.8
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.2f8351b3d4d4.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-19T00:31:44.759842+00:00",
+      "workers": 4,
+      "file_order": null,
+      "files": 203,
+      "sum_sec": 4998.6,
+      "longest_sec": 651.8,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 1249.7,
+      "lpt_sec": 1249.7,
+      "wall_sec": 1451.1,
+      "lb_over_wall": 0.861,
+      "overhead_sec": 201.5,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          651.8
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          413.6
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          358.5
+        ],
+        [
+          "test_review_queue_r375.py",
+          237.6
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          207.9
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.2f8351b3d4d4.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-19T00:26:41.111754+00:00",
+      "workers": 4,
+      "file_order": null,
+      "files": 15,
+      "sum_sec": 390.3,
+      "longest_sec": 254.5,
+      "longest_file": "test_gate_r375_b2.py",
+      "lb_sec": 254.5,
+      "lpt_sec": 254.5,
+      "wall_sec": 268.8,
+      "lb_over_wall": 0.947,
+      "overhead_sec": 14.3,
+      "floor_files": [
+        [
+          "test_gate_r375_b2.py",
+          254.5
+        ]
+      ],
+      "top5": [
+        [
+          "test_gate_r375_b2.py",
+          254.5
+        ],
+        [
+          "test_r338_background_wait.py",
+          25.9
+        ],
+        [
+          "test_gate_parallel_r375.py",
+          23.6
+        ],
+        [
+          "test_r375_90_web_control_20261214.py",
+          23.5
+        ],
+        [
+          "test_impact_reverse_index_20261217.py",
+          15.5
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.eecf6e098bf9.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-19T01:44:24.787787+00:00",
+      "workers": 4,
+      "file_order": null,
+      "files": 213,
+      "sum_sec": 5177.0,
+      "longest_sec": 755.2,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 1294.2,
+      "lpt_sec": 1294.2,
+      "wall_sec": 1395.5,
+      "lb_over_wall": 0.927,
+      "overhead_sec": 101.2,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          755.2
+        ],
+        [
+          "test_gate_r375_b2.py",
+          425.8
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          291.6
+        ],
+        [
+          "test_review_queue_r375.py",
+          285.3
+        ],
+        [
+          "test_r354_collab_queue.py",
+          250.9
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.eecf6e098bf9.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-19T01:38:49.240738+00:00",
+      "workers": 4,
+      "file_order": null,
+      "files": 6,
+      "sum_sec": 525.5,
+      "longest_sec": 273.8,
+      "longest_file": "test_phase20_v10_safety.py",
+      "lb_sec": 273.8,
+      "lpt_sec": 273.8,
+      "wall_sec": 281.9,
+      "lb_over_wall": 0.971,
+      "overhead_sec": 8.1,
+      "floor_files": [
+        [
+          "test_phase20_v10_safety.py",
+          273.8
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          143.7
+        ]
+      ],
+      "top5": [
+        [
+          "test_phase20_v10_safety.py",
+          273.8
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          143.7
+        ],
+        [
+          "test_r824_timing_isolation_20261214.py",
+          46.1
+        ],
+        [
+          "test_R824_nodeid_sets_20261217.py",
+          37.7
+        ],
+        [
+          "test_impact_reverse_index_20261217.py",
+          16.5
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.d02de004d4d9.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-19T02:52:09.849758+00:00",
+      "workers": 3,
+      "file_order": null,
+      "files": 48,
+      "sum_sec": 1738.8,
+      "longest_sec": 410.1,
+      "longest_file": "test_phase20_v10_safety.py",
+      "lb_sec": 579.6,
+      "lpt_sec": 579.6,
+      "wall_sec": 610.5,
+      "lb_over_wall": 0.949,
+      "overhead_sec": 30.9,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_phase20_v10_safety.py",
+          410.1
+        ],
+        [
+          "test_gate_r375_b2.py",
+          275.8
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          211.2
+        ],
+        [
+          "test_phase17_ops_fixes.py",
+          115.7
+        ],
+        [
+          "test_setup_module_rc_20261218.py",
+          109.6
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.3f2d20ee06c5.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-19T03:32:21.641991+00:00",
+      "workers": 3,
+      "file_order": null,
+      "files": 138,
+      "sum_sec": 2043.9,
+      "longest_sec": 339.4,
+      "longest_file": "test_52603ca4_decision_unit_20261214.py",
+      "lb_sec": 681.3,
+      "lpt_sec": 681.3,
+      "wall_sec": 795.3,
+      "lb_over_wall": 0.857,
+      "overhead_sec": 114.0,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          339.4
+        ],
+        [
+          "test_broker.py",
+          122.6
+        ],
+        [
+          "test_merge_pin_20261130.py",
+          97.0
+        ],
+        [
+          "test_contract_tests_nodeid_20261216.py",
+          89.6
+        ],
+        [
+          "test_r824_timing_isolation_20261214.py",
+          81.9
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.3f2d20ee06c5.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-19T03:09:53.960695+00:00",
+      "workers": 3,
+      "file_order": null,
+      "files": 88,
+      "sum_sec": 3408.0,
+      "longest_sec": 576.9,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 1136.0,
+      "lpt_sec": 1136.0,
+      "wall_sec": 1196.0,
+      "lb_over_wall": 0.95,
+      "overhead_sec": 60.0,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          576.9
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          366.5
+        ],
+        [
+          "test_gate_r375_b2.py",
+          347.9
+        ],
+        [
+          "test_review_queue_r375.py",
+          209.5
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          207.4
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.e6b6feb0e496.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-19T03:53:45.500300+00:00",
+      "workers": 3,
+      "file_order": null,
+      "files": 208,
+      "sum_sec": 3985.8,
+      "longest_sec": 511.8,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 1328.6,
+      "lpt_sec": 1328.6,
+      "wall_sec": 1427.7,
+      "lb_over_wall": 0.931,
+      "overhead_sec": 99.1,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          511.8
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          351.0
+        ],
+        [
+          "test_gate_r375_b2.py",
+          295.7
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          236.7
+        ],
+        [
+          "test_review_queue_r375.py",
+          180.7
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.e6b6feb0e496.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-19T03:49:32.878307+00:00",
+      "workers": 3,
+      "file_order": null,
+      "files": 18,
+      "sum_sec": 577.7,
+      "longest_sec": 152.2,
+      "longest_file": "test_r375j_memory_admission.py",
+      "lb_sec": 192.6,
+      "lpt_sec": 193.6,
+      "wall_sec": 213.6,
+      "lb_over_wall": 0.902,
+      "overhead_sec": 21.0,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r375j_memory_admission.py",
+          152.2
+        ],
+        [
+          "test_phase17_ops_fixes.py",
+          105.9
+        ],
+        [
+          "test_setup_module_rc_20261218.py",
+          95.1
+        ],
+        [
+          "test_high_risk_points_20261217.py",
+          50.2
+        ],
+        [
+          "test_phase12_self_heal_ops.py",
+          37.1
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.be14799def52.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-19T05:04:16.000072+00:00",
+      "workers": 3,
+      "file_order": null,
+      "files": 227,
+      "sum_sec": 5538.6,
+      "longest_sec": 622.3,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 1846.2,
+      "lpt_sec": 1846.2,
+      "wall_sec": 1962.3,
+      "lb_over_wall": 0.941,
+      "overhead_sec": 116.0,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          622.3
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          367.9
+        ],
+        [
+          "test_gate_r375_b2.py",
+          349.2
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          313.0
+        ],
+        [
+          "test_review_queue_r375.py",
+          249.7
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.0d4fbbc11504.json",
+      "phase": "symbol_first",
+      "started_at": "2026-12-19T05:45:03.035716+00:00",
+      "workers": 3,
+      "file_order": null,
+      "files": 38,
+      "sum_sec": 2928.6,
+      "longest_sec": 778.4,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 976.2,
+      "lpt_sec": 976.3,
+      "wall_sec": 1041.4,
+      "lb_over_wall": 0.937,
+      "overhead_sec": 65.2,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          778.4
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          626.4
+        ],
+        [
+          "test_gate_r375_b2.py",
+          324.6
+        ],
+        [
+          "test_setup_module_rc_20261218.py",
+          158.2
+        ],
+        [
+          "test_r258_own_cleanup.py",
+          128.3
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.1d9b5c99116f.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-19T06:36:58.378473+00:00",
+      "workers": 3,
+      "file_order": null,
+      "files": 127,
+      "sum_sec": 1280.6,
+      "longest_sec": 245.0,
+      "longest_file": "test_52603ca4_decision_unit_20261214.py",
+      "lb_sec": 426.9,
+      "lpt_sec": 426.9,
+      "wall_sec": 495.3,
+      "lb_over_wall": 0.862,
+      "overhead_sec": 68.5,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          245.0
+        ],
+        [
+          "test_r375_79_git_autopull.py",
+          83.5
+        ],
+        [
+          "test_broker.py",
+          64.4
+        ],
+        [
+          "test_contract_tests_nodeid_20261216.py",
+          64.1
+        ],
+        [
+          "test_next_actions_persistence.py",
+          62.3
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.1d9b5c99116f.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-19T06:28:45.432475+00:00",
+      "workers": 3,
+      "file_order": null,
+      "files": 56,
+      "sum_sec": 1052.3,
+      "longest_sec": 238.2,
+      "longest_file": "test_review_queue_r375.py",
+      "lb_sec": 350.8,
+      "lpt_sec": 350.8,
+      "wall_sec": 416.6,
+      "lb_over_wall": 0.842,
+      "overhead_sec": 65.9,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_review_queue_r375.py",
+          238.2
+        ],
+        [
+          "test_r354_collab_queue.py",
+          178.3
+        ],
+        [
+          "test_phase17_ops_fixes.py",
+          120.5
+        ],
+        [
+          "test_report_index_isolation.py",
+          91.4
+        ],
+        [
+          "test_r314_e2e_scenarios.py",
+          57.4
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.1d9b5c99116f.json",
+      "phase": "symbol_first",
+      "started_at": "2026-12-19T06:07:40.519900+00:00",
+      "workers": 3,
+      "file_order": null,
+      "files": 49,
+      "sum_sec": 3174.3,
+      "longest_sec": 778.1,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 1058.1,
+      "lpt_sec": 1058.1,
+      "wall_sec": 1119.6,
+      "lb_over_wall": 0.945,
+      "overhead_sec": 61.5,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          778.1
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          561.2
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          333.3
+        ],
+        [
+          "test_gate_r375_b2.py",
+          287.4
+        ],
+        [
+          "test_r258_own_cleanup.py",
+          105.9
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.26b5a1695295.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-19T07:51:28.623413+00:00",
+      "workers": 3,
+      "file_order": null,
+      "files": 200,
+      "sum_sec": 2923.6,
+      "longest_sec": 472.0,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 974.5,
+      "lpt_sec": 974.5,
+      "wall_sec": 1063.5,
+      "lb_over_wall": 0.916,
+      "overhead_sec": 89.0,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          472.0
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          220.4
+        ],
+        [
+          "test_review_queue_r375.py",
+          184.6
+        ],
+        [
+          "test_r354_collab_queue.py",
+          143.4
+        ],
+        [
+          "test_r375_79_git_autopull.py",
+          101.5
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.26b5a1695295.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-19T07:41:36.374336+00:00",
+      "workers": 3,
+      "file_order": null,
+      "files": 34,
+      "sum_sec": 1288.2,
+      "longest_sec": 298.0,
+      "longest_file": "test_phase20_v10_safety.py",
+      "lb_sec": 429.4,
+      "lpt_sec": 429.5,
+      "wall_sec": 476.4,
+      "lb_over_wall": 0.901,
+      "overhead_sec": 47.0,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_phase20_v10_safety.py",
+          298.0
+        ],
+        [
+          "test_gate_r375_b2.py",
+          233.8
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          147.8
+        ],
+        [
+          "test_report_index_isolation.py",
+          77.6
+        ],
+        [
+          "test_r350_staging_preflight.py",
+          53.7
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.4afac594384a.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-19T08:31:19.103646+00:00",
+      "workers": 3,
+      "file_order": null,
+      "files": 216,
+      "sum_sec": 4664.3,
+      "longest_sec": 595.6,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 1554.8,
+      "lpt_sec": 1554.8,
+      "wall_sec": 1678.1,
+      "lb_over_wall": 0.926,
+      "overhead_sec": 123.3,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          595.6
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          420.3
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          261.7
+        ],
+        [
+          "test_review_queue_r375.py",
+          206.0
+        ],
+        [
+          "test_r354_collab_queue.py",
+          193.1
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.4afac594384a.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-19T08:23:46.248779+00:00",
+      "workers": 3,
+      "file_order": null,
+      "files": 18,
+      "sum_sec": 771.5,
+      "longest_sec": 357.0,
+      "longest_file": "test_gate_r375_b2.py",
+      "lb_sec": 357.0,
+      "lpt_sec": 357.0,
+      "wall_sec": 393.7,
+      "lb_over_wall": 0.907,
+      "overhead_sec": 36.7,
+      "floor_files": [
+        [
+          "test_gate_r375_b2.py",
+          357.0
+        ]
+      ],
+      "top5": [
+        [
+          "test_gate_r375_b2.py",
+          357.0
+        ],
+        [
+          "test_gate_isolated.py",
+          103.2
+        ],
+        [
+          "test_r375_parallel_snapshot_gates_20261214.py",
+          84.7
+        ],
+        [
+          "test_r338_background_wait.py",
+          51.7
+        ],
+        [
+          "test_r375_90_web_control_20261214.py",
+          34.4
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.f987f9f86dc5.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-19T09:12:48.712535+00:00",
+      "workers": 3,
+      "file_order": null,
+      "files": 208,
+      "sum_sec": 3243.3,
+      "longest_sec": 443.2,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 1081.1,
+      "lpt_sec": 1081.1,
+      "wall_sec": 1170.8,
+      "lb_over_wall": 0.923,
+      "overhead_sec": 89.7,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          443.2
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          245.4
+        ],
+        [
+          "test_review_queue_r375.py",
+          180.2
+        ],
+        [
+          "test_r354_collab_queue.py",
+          138.9
+        ],
+        [
+          "test_report_index_isolation.py",
+          85.7
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.f987f9f86dc5.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-19T09:05:35.832585+00:00",
+      "workers": 3,
+      "file_order": null,
+      "files": 27,
+      "sum_sec": 788.7,
+      "longest_sec": 267.7,
+      "longest_file": "test_phase20_v10_safety.py",
+      "lb_sec": 267.7,
+      "lpt_sec": 267.7,
+      "wall_sec": 328.2,
+      "lb_over_wall": 0.816,
+      "overhead_sec": 60.5,
+      "floor_files": [
+        [
+          "test_phase20_v10_safety.py",
+          267.7
+        ]
+      ],
+      "top5": [
+        [
+          "test_phase20_v10_safety.py",
+          267.7
+        ],
+        [
+          "test_gate_r375_b2.py",
+          215.3
+        ],
+        [
+          "test_phase17_ops_fixes.py",
+          100.0
+        ],
+        [
+          "test_r350_staging_preflight.py",
+          41.9
+        ],
+        [
+          "test_phase12_self_heal_ops.py",
+          31.0
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.b1213abdb764.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-19T10:01:19.311531+00:00",
+      "workers": 3,
+      "file_order": null,
+      "files": 199,
+      "sum_sec": 2932.5,
+      "longest_sec": 470.1,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 977.5,
+      "lpt_sec": 977.5,
+      "wall_sec": 1062.1,
+      "lb_over_wall": 0.92,
+      "overhead_sec": 84.7,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          470.1
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          225.5
+        ],
+        [
+          "test_review_queue_r375.py",
+          200.5
+        ],
+        [
+          "test_r354_collab_queue.py",
+          136.4
+        ],
+        [
+          "test_r375_79_git_autopull.py",
+          98.0
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.b1213abdb764.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-19T09:51:40.227503+00:00",
+      "workers": 3,
+      "file_order": null,
+      "files": 38,
+      "sum_sec": 1401.0,
+      "longest_sec": 340.0,
+      "longest_file": "test_phase20_v10_safety.py",
+      "lb_sec": 467.0,
+      "lpt_sec": 467.2,
+      "wall_sec": 516.0,
+      "lb_over_wall": 0.905,
+      "overhead_sec": 49.0,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_phase20_v10_safety.py",
+          340.0
+        ],
+        [
+          "test_gate_r375_b2.py",
+          266.2
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          159.1
+        ],
+        [
+          "test_report_index_isolation.py",
+          65.9
+        ],
+        [
+          "test_gate_isolated.py",
+          62.6
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.02f95068dee9.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-19T11:23:15.518152+00:00",
+      "workers": 3,
+      "file_order": null,
+      "files": 223,
+      "sum_sec": 4320.5,
+      "longest_sec": 531.5,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 1440.2,
+      "lpt_sec": 1440.2,
+      "wall_sec": 1531.5,
+      "lb_over_wall": 0.94,
+      "overhead_sec": 91.3,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          531.5
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          410.9
+        ],
+        [
+          "test_gate_r375_b2.py",
+          297.8
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          213.7
+        ],
+        [
+          "test_review_queue_r375.py",
+          189.1
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.02f95068dee9.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-19T11:21:13.549603+00:00",
+      "workers": 3,
+      "file_order": null,
+      "files": 16,
+      "sum_sec": 196.4,
+      "longest_sec": 35.1,
+      "longest_file": "test_r375_90_web_control_20261214.py",
+      "lb_sec": 65.5,
+      "lpt_sec": 66.2,
+      "wall_sec": 80.7,
+      "lb_over_wall": 0.812,
+      "overhead_sec": 15.2,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r375_90_web_control_20261214.py",
+          35.1
+        ],
+        [
+          "test_r314_e2e_scenarios.py",
+          34.3
+        ],
+        [
+          "test_phase12_self_heal_ops.py",
+          26.9
+        ],
+        [
+          "test_r259_status_accuracy.py",
+          21.0
+        ],
+        [
+          "test_approval_gate_p0.py",
+          18.7
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.ca48c92ee364.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-19T11:57:53.178813+00:00",
+      "workers": 3,
+      "file_order": null,
+      "files": 223,
+      "sum_sec": 3886.1,
+      "longest_sec": 447.6,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 1295.4,
+      "lpt_sec": 1295.4,
+      "wall_sec": 1375.1,
+      "lb_over_wall": 0.942,
+      "overhead_sec": 79.8,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          447.6
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          299.8
+        ],
+        [
+          "test_gate_r375_b2.py",
+          271.2
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          217.4
+        ],
+        [
+          "test_review_queue_r375.py",
+          171.6
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.ca48c92ee364.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-19T11:55:34.864249+00:00",
+      "workers": 3,
+      "file_order": null,
+      "files": 16,
+      "sum_sec": 220.4,
+      "longest_sec": 36.4,
+      "longest_file": "test_r314_e2e_scenarios.py",
+      "lb_sec": 73.5,
+      "lpt_sec": 73.9,
+      "wall_sec": 96.1,
+      "lb_over_wall": 0.765,
+      "overhead_sec": 22.6,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r314_e2e_scenarios.py",
+          36.4
+        ],
+        [
+          "test_r375_90_web_control_20261214.py",
+          36.4
+        ],
+        [
+          "test_phase12_self_heal_ops.py",
+          30.3
+        ],
+        [
+          "test_r259_status_accuracy.py",
+          27.0
+        ],
+        [
+          "test_approval_gate_p0.py",
+          19.4
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.f861f21d4f4e.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-19T12:37:45.754126+00:00",
+      "workers": 3,
+      "file_order": null,
+      "files": 200,
+      "sum_sec": 2848.5,
+      "longest_sec": 447.2,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 949.5,
+      "lpt_sec": 949.5,
+      "wall_sec": 1034.8,
+      "lb_over_wall": 0.918,
+      "overhead_sec": 85.3,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          447.2
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          223.3
+        ],
+        [
+          "test_review_queue_r375.py",
+          182.9
+        ],
+        [
+          "test_r354_collab_queue.py",
+          144.5
+        ],
+        [
+          "test_phase17_ops_fixes.py",
+          88.5
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.f861f21d4f4e.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-19T12:29:16.457314+00:00",
+      "workers": 3,
+      "file_order": null,
+      "files": 35,
+      "sum_sec": 1282.2,
+      "longest_sec": 311.9,
+      "longest_file": "test_phase20_v10_safety.py",
+      "lb_sec": 427.4,
+      "lpt_sec": 427.5,
+      "wall_sec": 453.0,
+      "lb_over_wall": 0.944,
+      "overhead_sec": 25.6,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_phase20_v10_safety.py",
+          311.9
+        ],
+        [
+          "test_gate_r375_b2.py",
+          301.2
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          119.3
+        ],
+        [
+          "test_report_index_isolation.py",
+          79.5
+        ],
+        [
+          "test_gate_isolated.py",
+          63.9
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.9bf456f65dab.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-19T13:29:01.754654+00:00",
+      "workers": 3,
+      "file_order": null,
+      "files": 65,
+      "sum_sec": 567.8,
+      "longest_sec": 208.5,
+      "longest_file": "test_52603ca4_decision_unit_20261214.py",
+      "lb_sec": 208.5,
+      "lpt_sec": 208.5,
+      "wall_sec": 213.1,
+      "lb_over_wall": 0.978,
+      "overhead_sec": 4.6,
+      "floor_files": [
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          208.5
+        ]
+      ],
+      "top5": [
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          208.5
+        ],
+        [
+          "test_report_index_isolation.py",
+          101.0
+        ],
+        [
+          "test_r351_sync_protect_local_edit.py",
+          52.8
+        ],
+        [
+          "test_r335_report_mode.py",
+          29.8
+        ],
+        [
+          "test_r375_snapshot_verified_parent_20261215.py",
+          26.0
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.9bf456f65dab.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-19T13:02:31.292459+00:00",
+      "workers": 3,
+      "file_order": null,
+      "files": 176,
+      "sum_sec": 3803.9,
+      "longest_sec": 457.3,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 1268.0,
+      "lpt_sec": 1268.0,
+      "wall_sec": 1370.2,
+      "lb_over_wall": 0.925,
+      "overhead_sec": 102.2,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          457.3
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          364.5
+        ],
+        [
+          "test_gate_r375_b2.py",
+          332.5
+        ],
+        [
+          "test_review_queue_r375.py",
+          190.8
+        ],
+        [
+          "test_r354_collab_queue.py",
+          145.9
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.1ebbd276b35a.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-20T02:48:56.384613+00:00",
+      "workers": 3,
+      "file_order": null,
+      "files": 226,
+      "sum_sec": 4998.9,
+      "longest_sec": 701.1,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 1666.3,
+      "lpt_sec": 1666.3,
+      "wall_sec": 1757.6,
+      "lb_over_wall": 0.948,
+      "overhead_sec": 91.3,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          701.1
+        ],
+        [
+          "test_gate_r375_b2.py",
+          449.6
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          257.1
+        ],
+        [
+          "test_review_queue_r375.py",
+          249.5
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          228.6
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.1ebbd276b35a.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-20T02:41:26.182846+00:00",
+      "workers": 3,
+      "file_order": null,
+      "files": 19,
+      "sum_sec": 723.7,
+      "longest_sec": 383.9,
+      "longest_file": "test_phase20_v10_safety.py",
+      "lb_sec": 383.9,
+      "lpt_sec": 383.9,
+      "wall_sec": 388.7,
+      "lb_over_wall": 0.988,
+      "overhead_sec": 4.9,
+      "floor_files": [
+        [
+          "test_phase20_v10_safety.py",
+          383.9
+        ]
+      ],
+      "top5": [
+        [
+          "test_phase20_v10_safety.py",
+          383.9
+        ],
+        [
+          "test_phase17_ops_fixes.py",
+          104.5
+        ],
+        [
+          "test_merge_pin_20261130.py",
+          90.2
+        ],
+        [
+          "test_setup_module_rc_20261218.py",
+          77.4
+        ],
+        [
+          "test_r259_status_accuracy.py",
+          25.5
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.d86c267c7862.json",
+      "phase": "symbol_first",
+      "started_at": "2026-12-20T03:24:32.461686+00:00",
+      "workers": 3,
+      "file_order": "history_median(248)",
+      "files": 11,
+      "sum_sec": 199.2,
+      "longest_sec": 52.1,
+      "longest_file": "test_ba92800a_file_order_20261220.py",
+      "lb_sec": 66.4,
+      "lpt_sec": 67.6,
+      "wall_sec": 98.6,
+      "lb_over_wall": 0.673,
+      "overhead_sec": 32.2,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_ba92800a_file_order_20261220.py",
+          52.1
+        ],
+        [
+          "test_r824_timing_isolation_20261214.py",
+          42.9
+        ],
+        [
+          "test_R824_nodeid_sets_20261217.py",
+          42.3
+        ],
+        [
+          "test_gate_parallel_r375.py",
+          25.4
+        ],
+        [
+          "test_shared_admission_20261217.py",
+          14.2
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.4ac72f9d7160.json",
+      "phase": "symbol_first",
+      "started_at": "2026-12-20T03:34:05.465598+00:00",
+      "workers": 3,
+      "file_order": "history_median(252)",
+      "files": 11,
+      "sum_sec": 147.9,
+      "longest_sec": 38.0,
+      "longest_file": "test_r824_timing_isolation_20261214.py",
+      "lb_sec": 49.3,
+      "lpt_sec": 51.1,
+      "wall_sec": 58.9,
+      "lb_over_wall": 0.838,
+      "overhead_sec": 9.5,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r824_timing_isolation_20261214.py",
+          38.0
+        ],
+        [
+          "test_R824_nodeid_sets_20261217.py",
+          30.9
+        ],
+        [
+          "test_ba92800a_file_order_20261220.py",
+          24.6
+        ],
+        [
+          "test_gate_parallel_r375.py",
+          20.8
+        ],
+        [
+          "test_shared_admission_20261217.py",
+          12.3
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.d68427933739.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-20T03:43:51.337745+00:00",
+      "workers": 3,
+      "file_order": "history_median(252)",
+      "files": 189,
+      "sum_sec": 3773.3,
+      "longest_sec": 445.0,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 1257.8,
+      "lpt_sec": 1257.8,
+      "wall_sec": 1356.7,
+      "lb_over_wall": 0.927,
+      "overhead_sec": 98.9,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          445.0
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          343.5
+        ],
+        [
+          "test_gate_r375_b2.py",
+          307.4
+        ],
+        [
+          "test_review_queue_r375.py",
+          165.8
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          150.3
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.d68427933739.json",
+      "phase": "symbol_first",
+      "started_at": "2026-12-20T03:42:26.414794+00:00",
+      "workers": 3,
+      "file_order": "history_median(252)",
+      "files": 11,
+      "sum_sec": 144.5,
+      "longest_sec": 45.6,
+      "longest_file": "test_r824_timing_isolation_20261214.py",
+      "lb_sec": 48.2,
+      "lpt_sec": 50.2,
+      "wall_sec": 54.4,
+      "lb_over_wall": 0.886,
+      "overhead_sec": 6.2,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r824_timing_isolation_20261214.py",
+          45.6
+        ],
+        [
+          "test_R824_nodeid_sets_20261217.py",
+          33.1
+        ],
+        [
+          "test_gate_parallel_r375.py",
+          21.3
+        ],
+        [
+          "test_shared_admission_20261217.py",
+          15.6
+        ],
+        [
+          "test_51067034_resv_fairness_20261220.py",
+          14.0
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.8d82ec8f0b85.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-20T04:40:39.346999+00:00",
+      "workers": 3,
+      "file_order": "history_median(256)",
+      "files": 54,
+      "sum_sec": 657.3,
+      "longest_sec": 295.3,
+      "longest_file": "test_52603ca4_decision_unit_20261214.py",
+      "lb_sec": 295.3,
+      "lpt_sec": 295.3,
+      "wall_sec": 299.8,
+      "lb_over_wall": 0.985,
+      "overhead_sec": 4.5,
+      "floor_files": [
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          295.3
+        ]
+      ],
+      "top5": [
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          295.3
+        ],
+        [
+          "test_r351_sync_protect_local_edit.py",
+          60.9
+        ],
+        [
+          "test_commit_hook_quoted_command.py",
+          40.6
+        ],
+        [
+          "test_r317_repair_flow.py",
+          32.4
+        ],
+        [
+          "test_r335_report_mode.py",
+          29.9
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.8d82ec8f0b85.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-20T04:16:05.463278+00:00",
+      "workers": 3,
+      "file_order": "history_median(256)",
+      "files": 190,
+      "sum_sec": 3664.0,
+      "longest_sec": 432.3,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 1221.3,
+      "lpt_sec": 1221.3,
+      "wall_sec": 1315.4,
+      "lb_over_wall": 0.928,
+      "overhead_sec": 94.1,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          432.3
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          339.6
+        ],
+        [
+          "test_gate_r375_b2.py",
+          293.8
+        ],
+        [
+          "test_review_queue_r375.py",
+          166.4
+        ],
+        [
+          "test_r354_collab_queue.py",
+          159.2
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.8d82ec8f0b85.json",
+      "phase": "symbol_first",
+      "started_at": "2026-12-20T04:14:40.494099+00:00",
+      "workers": 3,
+      "file_order": "history_median(256)",
+      "files": 11,
+      "sum_sec": 158.7,
+      "longest_sec": 49.6,
+      "longest_file": "test_r824_timing_isolation_20261214.py",
+      "lb_sec": 52.9,
+      "lpt_sec": 54.8,
+      "wall_sec": 60.8,
+      "lb_over_wall": 0.871,
+      "overhead_sec": 7.9,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r824_timing_isolation_20261214.py",
+          49.6
+        ],
+        [
+          "test_R824_nodeid_sets_20261217.py",
+          40.8
+        ],
+        [
+          "test_gate_parallel_r375.py",
+          27.8
+        ],
+        [
+          "test_claim_fencing_callers_20261218.py",
+          14.1
+        ],
+        [
+          "test_shared_admission_20261217.py",
+          14.1
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.e969c801367a.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-20T05:23:46.307547+00:00",
+      "workers": 3,
+      "file_order": "history_median(256)",
+      "files": 48,
+      "sum_sec": 747.3,
+      "longest_sec": 384.1,
+      "longest_file": "test_52603ca4_decision_unit_20261214.py",
+      "lb_sec": 384.1,
+      "lpt_sec": 384.1,
+      "wall_sec": 400.8,
+      "lb_over_wall": 0.958,
+      "overhead_sec": 16.7,
+      "floor_files": [
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          384.1
+        ]
+      ],
+      "top5": [
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          384.1
+        ],
+        [
+          "test_r351_sync_protect_local_edit.py",
+          109.3
+        ],
+        [
+          "test_r375_snapshot_verified_parent_20261215.py",
+          46.9
+        ],
+        [
+          "test_r335_report_mode.py",
+          44.2
+        ],
+        [
+          "test_commit_hook_quoted_command.py",
+          37.7
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.e969c801367a.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-20T04:50:01.402913+00:00",
+      "workers": 3,
+      "file_order": "history_median(256)",
+      "files": 196,
+      "sum_sec": 4831.5,
+      "longest_sec": 562.5,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 1610.5,
+      "lpt_sec": 1610.5,
+      "wall_sec": 1735.8,
+      "lb_over_wall": 0.928,
+      "overhead_sec": 125.3,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          562.5
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          436.7
+        ],
+        [
+          "test_gate_r375_b2.py",
+          390.9
+        ],
+        [
+          "test_review_queue_r375.py",
+          217.4
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          211.4
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.e969c801367a.json",
+      "phase": "symbol_first",
+      "started_at": "2026-12-20T04:48:36.892158+00:00",
+      "workers": 3,
+      "file_order": "history_median(256)",
+      "files": 12,
+      "sum_sec": 148.9,
+      "longest_sec": 47.6,
+      "longest_file": "test_r824_timing_isolation_20261214.py",
+      "lb_sec": 49.6,
+      "lpt_sec": 50.3,
+      "wall_sec": 56.3,
+      "lb_over_wall": 0.882,
+      "overhead_sec": 6.7,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r824_timing_isolation_20261214.py",
+          47.6
+        ],
+        [
+          "test_R824_nodeid_sets_20261217.py",
+          36.4
+        ],
+        [
+          "test_gate_parallel_r375.py",
+          23.7
+        ],
+        [
+          "test_shared_admission_20261217.py",
+          14.1
+        ],
+        [
+          "test_claim_fencing_callers_20261218.py",
+          13.8
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.9188c34b3eb4.json",
+      "phase": "symbol_first",
+      "started_at": "2026-12-20T05:33:12.994078+00:00",
+      "workers": 3,
+      "file_order": "history_median(257)",
+      "files": 17,
+      "sum_sec": 1184.8,
+      "longest_sec": 410.6,
+      "longest_file": "test_phase20_v10_safety.py",
+      "lb_sec": 410.6,
+      "lpt_sec": 410.6,
+      "wall_sec": 418.5,
+      "lb_over_wall": 0.981,
+      "overhead_sec": 7.9,
+      "floor_files": [
+        [
+          "test_phase20_v10_safety.py",
+          410.6
+        ]
+      ],
+      "top5": [
+        [
+          "test_phase20_v10_safety.py",
+          410.6
+        ],
+        [
+          "test_gate_r375_b2.py",
+          388.7
+        ],
+        [
+          "test_r354_collab_queue.py",
+          202.8
+        ],
+        [
+          "test_r350_staging_preflight.py",
+          42.2
+        ],
+        [
+          "test_r256_unverified_svn_push.py",
+          35.3
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.5ac7be0fb626.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-20T06:12:27.230144+00:00",
+      "workers": 3,
+      "file_order": "history_median(259)",
+      "files": 153,
+      "sum_sec": 1537.3,
+      "longest_sec": 244.1,
+      "longest_file": "test_52603ca4_decision_unit_20261214.py",
+      "lb_sec": 512.4,
+      "lpt_sec": 512.4,
+      "wall_sec": 560.6,
+      "lb_over_wall": 0.914,
+      "overhead_sec": 48.2,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          244.1
+        ],
+        [
+          "test_high_risk_points_20261217.py",
+          83.3
+        ],
+        [
+          "test_r375_79_git_autopull.py",
+          75.5
+        ],
+        [
+          "test_broker.py",
+          66.7
+        ],
+        [
+          "test_13b7_db_sync_three_pc_20261214.py",
+          57.1
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.5ac7be0fb626.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-20T05:56:01.472897+00:00",
+      "workers": 3,
+      "file_order": "history_median(259)",
+      "files": 88,
+      "sum_sec": 2412.2,
+      "longest_sec": 605.6,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 804.1,
+      "lpt_sec": 804.1,
+      "wall_sec": 866.3,
+      "lb_over_wall": 0.928,
+      "overhead_sec": 62.3,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          605.6
+        ],
+        [
+          "test_review_queue_r375.py",
+          231.9
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          207.5
+        ],
+        [
+          "test_r375_parallel_snapshot_gates_20261214.py",
+          117.9
+        ],
+        [
+          "test_r375_02e1_fault_fuzz_20261214.py",
+          114.0
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.5ac7be0fb626.json",
+      "phase": "symbol_first",
+      "started_at": "2026-12-20T05:46:54.285107+00:00",
+      "workers": 3,
+      "file_order": "history_median(259)",
+      "files": 17,
+      "sum_sec": 1334.3,
+      "longest_sec": 471.5,
+      "longest_file": "test_phase20_v10_safety.py",
+      "lb_sec": 471.5,
+      "lpt_sec": 471.5,
+      "wall_sec": 479.5,
+      "lb_over_wall": 0.983,
+      "overhead_sec": 7.9,
+      "floor_files": [
+        [
+          "test_phase20_v10_safety.py",
+          471.5
+        ]
+      ],
+      "top5": [
+        [
+          "test_phase20_v10_safety.py",
+          471.5
+        ],
+        [
+          "test_gate_r375_b2.py",
+          431.1
+        ],
+        [
+          "test_r354_collab_queue.py",
+          190.4
+        ],
+        [
+          "test_r350_staging_preflight.py",
+          69.9
+        ],
+        [
+          "test_r259_status_accuracy.py",
+          42.9
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.15299a8bab5b.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-20T06:36:55.894907+00:00",
+      "workers": 3,
+      "file_order": "history_median(259)",
+      "files": 205,
+      "sum_sec": 2780.4,
+      "longest_sec": 303.2,
+      "longest_file": "test_gate_r375_b2.py",
+      "lb_sec": 926.8,
+      "lpt_sec": 926.8,
+      "wall_sec": 1020.2,
+      "lb_over_wall": 0.908,
+      "overhead_sec": 93.4,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_gate_r375_b2.py",
+          303.2
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          174.0
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          112.9
+        ],
+        [
+          "test_r824_timing_isolation_20261214.py",
+          112.5
+        ],
+        [
+          "test_report_index_isolation.py",
+          91.0
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.15299a8bab5b.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-20T06:24:05.785230+00:00",
+      "workers": 3,
+      "file_order": "history_median(259)",
+      "files": 50,
+      "sum_sec": 2042.8,
+      "longest_sec": 493.7,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 680.9,
+      "lpt_sec": 681.0,
+      "wall_sec": 697.8,
+      "lb_over_wall": 0.976,
+      "overhead_sec": 16.9,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          493.7
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          390.2
+        ],
+        [
+          "test_review_queue_r375.py",
+          201.7
+        ],
+        [
+          "test_r354_collab_queue.py",
+          130.9
+        ],
+        [
+          "test_phase17_ops_fixes.py",
+          99.2
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.a614b5b5c819.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-20T07:12:07.785953+00:00",
+      "workers": 3,
+      "file_order": "history_median(259)",
+      "files": 212,
+      "sum_sec": 3551.4,
+      "longest_sec": 605.8,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 1183.8,
+      "lpt_sec": 1183.8,
+      "wall_sec": 1283.0,
+      "lb_over_wall": 0.923,
+      "overhead_sec": 99.2,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          605.8
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          290.6
+        ],
+        [
+          "test_review_queue_r375.py",
+          221.7
+        ],
+        [
+          "test_r354_collab_queue.py",
+          191.6
+        ],
+        [
+          "test_phase17_ops_fixes.py",
+          120.8
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.a614b5b5c819.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-20T06:57:37.705563+00:00",
+      "workers": 3,
+      "file_order": "history_median(259)",
+      "files": 46,
+      "sum_sec": 2348.5,
+      "longest_sec": 484.4,
+      "longest_file": "test_phase20_v10_safety.py",
+      "lb_sec": 782.8,
+      "lpt_sec": 783.2,
+      "wall_sec": 805.9,
+      "lb_over_wall": 0.971,
+      "overhead_sec": 23.1,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_phase20_v10_safety.py",
+          484.4
+        ],
+        [
+          "test_gate_r375_b2.py",
+          418.1
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          190.4
+        ],
+        [
+          "test_report_index_isolation.py",
+          113.1
+        ],
+        [
+          "test_gate_isolated.py",
+          102.0
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.4dfa80599b28.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-20T08:04:29.351655+00:00",
+      "workers": 3,
+      "file_order": "history_median(259)",
+      "files": 167,
+      "sum_sec": 1727.2,
+      "longest_sec": 308.1,
+      "longest_file": "test_52603ca4_decision_unit_20261214.py",
+      "lb_sec": 575.7,
+      "lpt_sec": 575.7,
+      "wall_sec": 676.4,
+      "lb_over_wall": 0.851,
+      "overhead_sec": 100.7,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          308.1
+        ],
+        [
+          "test_broker.py",
+          123.5
+        ],
+        [
+          "test_merge_pin_20261130.py",
+          119.9
+        ],
+        [
+          "test_r375_79_git_autopull.py",
+          84.6
+        ],
+        [
+          "test_r351_sync_protect_local_edit.py",
+          57.7
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.4dfa80599b28.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-20T07:38:45.683442+00:00",
+      "workers": 3,
+      "file_order": "history_median(259)",
+      "files": 78,
+      "sum_sec": 3944.4,
+      "longest_sec": 608.1,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 1314.8,
+      "lpt_sec": 1314.8,
+      "wall_sec": 1348.6,
+      "lb_over_wall": 0.975,
+      "overhead_sec": 33.8,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          608.1
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          467.3
+        ],
+        [
+          "test_gate_r375_b2.py",
+          421.0
+        ],
+        [
+          "test_review_queue_r375.py",
+          228.8
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          226.9
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.4dfa80599b28.json",
+      "phase": "symbol_first",
+      "started_at": "2026-12-20T07:37:18.881092+00:00",
+      "workers": 3,
+      "file_order": "history_median(259)",
+      "files": 13,
+      "sum_sec": 195.1,
+      "longest_sec": 48.6,
+      "longest_file": "test_r350_staging_preflight.py",
+      "lb_sec": 65.0,
+      "lpt_sec": 66.2,
+      "wall_sec": 77.5,
+      "lb_over_wall": 0.839,
+      "overhead_sec": 12.5,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r350_staging_preflight.py",
+          48.6
+        ],
+        [
+          "test_R824_nodeid_sets_20261217.py",
+          43.4
+        ],
+        [
+          "test_r259_status_accuracy.py",
+          30.1
+        ],
+        [
+          "test_approval_gate_p0.py",
+          21.3
+        ],
+        [
+          "test_trace_events.py",
+          18.4
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.58b79f42023f.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-20T09:19:56.378139+00:00",
+      "workers": 3,
+      "file_order": "history_median(259)",
+      "files": 237,
+      "sum_sec": 4594.3,
+      "longest_sec": 518.8,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 1531.4,
+      "lpt_sec": 1531.4,
+      "wall_sec": 1640.9,
+      "lb_over_wall": 0.933,
+      "overhead_sec": 109.5,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          518.8
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          408.7
+        ],
+        [
+          "test_review_queue_r375.py",
+          232.7
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          194.5
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          158.6
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.58b79f42023f.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-20T09:15:16.884447+00:00",
+      "workers": 3,
+      "file_order": "history_median(259)",
+      "files": 21,
+      "sum_sec": 573.0,
+      "longest_sec": 266.5,
+      "longest_file": "test_gate_r375_b2.py",
+      "lb_sec": 266.5,
+      "lpt_sec": 266.5,
+      "wall_sec": 270.5,
+      "lb_over_wall": 0.985,
+      "overhead_sec": 4.0,
+      "floor_files": [
+        [
+          "test_gate_r375_b2.py",
+          266.5
+        ]
+      ],
+      "top5": [
+        [
+          "test_gate_r375_b2.py",
+          266.5
+        ],
+        [
+          "test_gate_isolated.py",
+          61.1
+        ],
+        [
+          "test_r375_parallel_snapshot_gates_20261214.py",
+          56.7
+        ],
+        [
+          "test_r375_90_web_control_20261214.py",
+          54.1
+        ],
+        [
+          "test_r338_background_wait.py",
+          36.3
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.7650eb9dd624.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-20T10:01:59.063376+00:00",
+      "workers": 3,
+      "file_order": "history_median(259)",
+      "files": 241,
+      "sum_sec": 4205.6,
+      "longest_sec": 493.0,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 1401.9,
+      "lpt_sec": 1401.9,
+      "wall_sec": 1473.1,
+      "lb_over_wall": 0.952,
+      "overhead_sec": 71.3,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          493.0
+        ],
+        [
+          "test_gate_r375_b2.py",
+          353.9
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          241.5
+        ],
+        [
+          "test_review_queue_r375.py",
+          176.3
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          154.5
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.7650eb9dd624.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-20T09:53:37.821785+00:00",
+      "workers": 3,
+      "file_order": "history_median(259)",
+      "files": 16,
+      "sum_sec": 922.2,
+      "longest_sec": 448.2,
+      "longest_file": "test_phase20_v10_safety.py",
+      "lb_sec": 448.2,
+      "lpt_sec": 448.2,
+      "wall_sec": 453.6,
+      "lb_over_wall": 0.988,
+      "overhead_sec": 5.4,
+      "floor_files": [
+        [
+          "test_phase20_v10_safety.py",
+          448.2
+        ]
+      ],
+      "top5": [
+        [
+          "test_phase20_v10_safety.py",
+          448.2
+        ],
+        [
+          "test_merge_pin_20261130.py",
+          126.6
+        ],
+        [
+          "test_phase17_ops_fixes.py",
+          121.8
+        ],
+        [
+          "test_setup_module_rc_20261218.py",
+          89.8
+        ],
+        [
+          "test_r259_status_accuracy.py",
+          88.2
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.73a20e4d94cc.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-20T11:49:53.829034+00:00",
+      "workers": 3,
+      "file_order": "history_median(259)",
+      "files": 251,
+      "sum_sec": 4364.3,
+      "longest_sec": 532.3,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 1454.8,
+      "lpt_sec": 1454.8,
+      "wall_sec": 1572.7,
+      "lb_over_wall": 0.925,
+      "overhead_sec": 117.9,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          532.3
+        ],
+        [
+          "test_gate_r375_b2.py",
+          389.7
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          241.1
+        ],
+        [
+          "test_review_queue_r375.py",
+          192.4
+        ],
+        [
+          "test_r354_collab_queue.py",
+          167.2
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.73a20e4d94cc.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-20T11:44:39.472754+00:00",
+      "workers": 3,
+      "file_order": "history_median(259)",
+      "files": 7,
+      "sum_sec": 606.7,
+      "longest_sec": 305.3,
+      "longest_file": "test_phase20_v10_safety.py",
+      "lb_sec": 305.3,
+      "lpt_sec": 305.3,
+      "wall_sec": 309.5,
+      "lb_over_wall": 0.986,
+      "overhead_sec": 4.3,
+      "floor_files": [
+        [
+          "test_phase20_v10_safety.py",
+          305.3
+        ]
+      ],
+      "top5": [
+        [
+          "test_phase20_v10_safety.py",
+          305.3
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          151.8
+        ],
+        [
+          "test_r824_timing_isolation_20261214.py",
+          55.2
+        ],
+        [
+          "test_r346_ci_gate.py",
+          38.9
+        ],
+        [
+          "test_R824_nodeid_sets_20261217.py",
+          32.5
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.9043dd4fde36.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-20T12:30:02.734800+00:00",
+      "workers": 3,
+      "file_order": "history_median(260)",
+      "files": 239,
+      "sum_sec": 3026.4,
+      "longest_sec": 322.8,
+      "longest_file": "test_phase20_v10_safety.py",
+      "lb_sec": 1008.8,
+      "lpt_sec": 1008.8,
+      "wall_sec": 1098.5,
+      "lb_over_wall": 0.918,
+      "overhead_sec": 89.7,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_phase20_v10_safety.py",
+          322.8
+        ],
+        [
+          "test_gate_r375_b2.py",
+          290.4
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          109.7
+        ],
+        [
+          "test_r258_own_cleanup.py",
+          83.2
+        ],
+        [
+          "test_r824_timing_isolation_20261214.py",
+          79.3
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.9043dd4fde36.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-20T12:21:49.537588+00:00",
+      "workers": 3,
+      "file_order": "history_median(260)",
+      "files": 21,
+      "sum_sec": 1318.8,
+      "longest_sec": 450.8,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 450.8,
+      "lpt_sec": 450.8,
+      "wall_sec": 456.6,
+      "lb_over_wall": 0.987,
+      "overhead_sec": 5.8,
+      "floor_files": [
+        [
+          "test_r325_ai_collab.py",
+          450.8
+        ]
+      ],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          450.8
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          235.8
+        ],
+        [
+          "test_review_queue_r375.py",
+          191.1
+        ],
+        [
+          "test_r354_collab_queue.py",
+          126.9
+        ],
+        [
+          "test_phase17_ops_fixes.py",
+          96.9
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.52b270d0d15b.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-20T13:13:13.009220+00:00",
+      "workers": 3,
+      "file_order": "history_median(261)",
+      "files": 217,
+      "sum_sec": 2764.0,
+      "longest_sec": 441.2,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 921.3,
+      "lpt_sec": 921.3,
+      "wall_sec": 1001.5,
+      "lb_over_wall": 0.92,
+      "overhead_sec": 80.2,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          441.2
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          201.9
+        ],
+        [
+          "test_review_queue_r375.py",
+          155.5
+        ],
+        [
+          "test_r354_collab_queue.py",
+          132.9
+        ],
+        [
+          "test_r258_own_cleanup.py",
+          84.6
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.52b270d0d15b.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-20T13:05:51.095426+00:00",
+      "workers": 3,
+      "file_order": "history_median(261)",
+      "files": 40,
+      "sum_sec": 1041.4,
+      "longest_sec": 292.5,
+      "longest_file": "test_gate_r375_b2.py",
+      "lb_sec": 347.1,
+      "lpt_sec": 347.2,
+      "wall_sec": 358.4,
+      "lb_over_wall": 0.968,
+      "overhead_sec": 11.3,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_gate_r375_b2.py",
+          292.5
+        ],
+        [
+          "test_phase17_ops_fixes.py",
+          94.8
+        ],
+        [
+          "test_report_index_isolation.py",
+          65.9
+        ],
+        [
+          "test_gate_isolated.py",
+          57.4
+        ],
+        [
+          "test_setup_module_rc_20261218.py",
+          49.2
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.52b270d0d15b.json",
+      "phase": "symbol_first",
+      "started_at": "2026-12-20T13:01:04.031177+00:00",
+      "workers": 3,
+      "file_order": "history_median(261)",
+      "files": 4,
+      "sum_sec": 406.8,
+      "longest_sec": 277.2,
+      "longest_file": "test_phase20_v10_safety.py",
+      "lb_sec": 277.2,
+      "lpt_sec": 277.2,
+      "wall_sec": 281.1,
+      "lb_over_wall": 0.986,
+      "overhead_sec": 3.9,
+      "floor_files": [
+        [
+          "test_phase20_v10_safety.py",
+          277.2
+        ]
+      ],
+      "top5": [
+        [
+          "test_phase20_v10_safety.py",
+          277.2
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          128.0
+        ],
+        [
+          "test_r375_83_experience.py",
+          1.4
+        ],
+        [
+          "test_3490ba71_gate_mem_env_20261220.py",
+          0.1
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.fa2b1a04cb86.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-20T14:41:10.321336+00:00",
+      "workers": 3,
+      "file_order": "history_median(262)",
+      "files": 40,
+      "sum_sec": 1023.9,
+      "longest_sec": 112.3,
+      "longest_file": "test_phase17_ops_fixes.py",
+      "lb_sec": 341.3,
+      "lpt_sec": 341.5,
+      "wall_sec": 358.4,
+      "lb_over_wall": 0.952,
+      "overhead_sec": 17.1,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_phase17_ops_fixes.py",
+          112.3
+        ],
+        [
+          "test_report_index_isolation.py",
+          97.0
+        ],
+        [
+          "test_r824_timing_isolation_20261214.py",
+          94.1
+        ],
+        [
+          "test_r375_parallel_snapshot_gates_20261214.py",
+          69.1
+        ],
+        [
+          "test_gate_isolated.py",
+          65.1
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.fa2b1a04cb86.json",
+      "phase": "symbol_first",
+      "started_at": "2026-12-20T14:35:28.266400+00:00",
+      "workers": 3,
+      "file_order": "history_median(262)",
+      "files": 5,
+      "sum_sec": 767.3,
+      "longest_sec": 327.1,
+      "longest_file": "test_phase20_v10_safety.py",
+      "lb_sec": 327.1,
+      "lpt_sec": 327.1,
+      "wall_sec": 330.9,
+      "lb_over_wall": 0.988,
+      "overhead_sec": 3.8,
+      "floor_files": [
+        [
+          "test_phase20_v10_safety.py",
+          327.1
+        ],
+        [
+          "test_gate_r375_b2.py",
+          289.5
+        ]
+      ],
+      "top5": [
+        [
+          "test_phase20_v10_safety.py",
+          327.1
+        ],
+        [
+          "test_gate_r375_b2.py",
+          289.5
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          147.4
+        ],
+        [
+          "test_r375_83_experience.py",
+          2.1
+        ],
+        [
+          "test_3490ba71_gate_mem_wait_env_20261220.py",
+          1.2
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.40a7b9719a7c.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-20T15:20:44.570004+00:00",
+      "workers": 3,
+      "file_order": "history_median(263)",
+      "files": 217,
+      "sum_sec": 2768.1,
+      "longest_sec": 466.5,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 922.7,
+      "lpt_sec": 922.7,
+      "wall_sec": 1009.4,
+      "lb_over_wall": 0.914,
+      "overhead_sec": 86.7,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          466.5
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          183.2
+        ],
+        [
+          "test_review_queue_r375.py",
+          143.2
+        ],
+        [
+          "test_r354_collab_queue.py",
+          135.4
+        ],
+        [
+          "test_merge_pin_20261130.py",
+          99.8
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.40a7b9719a7c.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-20T15:14:47.019703+00:00",
+      "workers": 3,
+      "file_order": "history_median(263)",
+      "files": 35,
+      "sum_sec": 778.0,
+      "longest_sec": 111.0,
+      "longest_file": "test_phase17_ops_fixes.py",
+      "lb_sec": 259.3,
+      "lpt_sec": 259.4,
+      "wall_sec": 276.5,
+      "lb_over_wall": 0.938,
+      "overhead_sec": 17.2,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_phase17_ops_fixes.py",
+          111.0
+        ],
+        [
+          "test_report_index_isolation.py",
+          103.5
+        ],
+        [
+          "test_gate_isolated.py",
+          94.4
+        ],
+        [
+          "test_r375_90_web_control_20261214.py",
+          87.9
+        ],
+        [
+          "test_setup_module_rc_20261218.py",
+          70.9
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.40a7b9719a7c.json",
+      "phase": "symbol_first",
+      "started_at": "2026-12-20T15:06:49.662743+00:00",
+      "workers": 3,
+      "file_order": "history_median(263)",
+      "files": 17,
+      "sum_sec": 1367.8,
+      "longest_sec": 460.3,
+      "longest_file": "test_phase20_v10_safety.py",
+      "lb_sec": 460.3,
+      "lpt_sec": 460.3,
+      "wall_sec": 467.3,
+      "lb_over_wall": 0.985,
+      "overhead_sec": 7.1,
+      "floor_files": [
+        [
+          "test_phase20_v10_safety.py",
+          460.3
+        ]
+      ],
+      "top5": [
+        [
+          "test_phase20_v10_safety.py",
+          460.3
+        ],
+        [
+          "test_gate_r375_b2.py",
+          419.4
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          213.1
+        ],
+        [
+          "test_R824_nodeid_sets_20261217.py",
+          69.9
+        ],
+        [
+          "test_r375_parallel_snapshot_gates_20261214.py",
+          65.3
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.5f10d821fa6c.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-20T15:57:56.380770+00:00",
+      "workers": 3,
+      "file_order": "history_median(270)",
+      "files": 221,
+      "sum_sec": 3815.5,
+      "longest_sec": 634.7,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 1271.8,
+      "lpt_sec": 1271.8,
+      "wall_sec": 1383.1,
+      "lb_over_wall": 0.92,
+      "overhead_sec": 111.3,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          634.7
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          293.1
+        ],
+        [
+          "test_review_queue_r375.py",
+          241.3
+        ],
+        [
+          "test_r354_collab_queue.py",
+          171.9
+        ],
+        [
+          "test_r258_own_cleanup.py",
+          135.1
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.5f10d821fa6c.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-20T15:51:28.596679+00:00",
+      "workers": 3,
+      "file_order": "history_median(270)",
+      "files": 37,
+      "sum_sec": 998.5,
+      "longest_sec": 189.5,
+      "longest_file": "test_r375j_memory_admission.py",
+      "lb_sec": 332.8,
+      "lpt_sec": 333.1,
+      "wall_sec": 345.0,
+      "lb_over_wall": 0.965,
+      "overhead_sec": 12.2,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r375j_memory_admission.py",
+          189.5
+        ],
+        [
+          "test_report_index_isolation.py",
+          123.1
+        ],
+        [
+          "test_phase17_ops_fixes.py",
+          101.7
+        ],
+        [
+          "test_gate_isolated.py",
+          85.2
+        ],
+        [
+          "test_r375_parallel_snapshot_gates_20261214.py",
+          67.4
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.5f10d821fa6c.json",
+      "phase": "symbol_first",
+      "started_at": "2026-12-20T15:42:33.020388+00:00",
+      "workers": 3,
+      "file_order": "history_median(270)",
+      "files": 11,
+      "sum_sec": 1171.6,
+      "longest_sec": 486.4,
+      "longest_file": "test_phase20_v10_safety.py",
+      "lb_sec": 486.4,
+      "lpt_sec": 486.4,
+      "wall_sec": 496.6,
+      "lb_over_wall": 0.979,
+      "overhead_sec": 10.3,
+      "floor_files": [
+        [
+          "test_phase20_v10_safety.py",
+          486.4
+        ],
+        [
+          "test_gate_r375_b2.py",
+          455.7
+        ]
+      ],
+      "top5": [
+        [
+          "test_phase20_v10_safety.py",
+          486.4
+        ],
+        [
+          "test_gate_r375_b2.py",
+          455.7
+        ],
+        [
+          "test_r350_staging_preflight.py",
+          50.2
+        ],
+        [
+          "test_r255_gate_hardening.py",
+          42.3
+        ],
+        [
+          "test_r256_unverified_svn_push.py",
+          41.6
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.64744c5dfec2.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-20T16:29:48.238688+00:00",
+      "workers": 3,
+      "file_order": "history_median(270)",
+      "files": 264,
+      "sum_sec": 3985.4,
+      "longest_sec": 491.5,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 1328.5,
+      "lpt_sec": 1328.5,
+      "wall_sec": 1416.5,
+      "lb_over_wall": 0.938,
+      "overhead_sec": 88.0,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          491.5
+        ],
+        [
+          "test_gate_r375_b2.py",
+          411.5
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          263.7
+        ],
+        [
+          "test_review_queue_r375.py",
+          173.2
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          122.3
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.64744c5dfec2.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-20T16:23:46.571556+00:00",
+      "workers": 3,
+      "file_order": "history_median(270)",
+      "files": 5,
+      "sum_sec": 478.3,
+      "longest_sec": 319.9,
+      "longest_file": "test_phase20_v10_safety.py",
+      "lb_sec": 319.9,
+      "lpt_sec": 319.9,
+      "wall_sec": 325.4,
+      "lb_over_wall": 0.983,
+      "overhead_sec": 5.6,
+      "floor_files": [
+        [
+          "test_phase20_v10_safety.py",
+          319.9
+        ]
+      ],
+      "top5": [
+        [
+          "test_phase20_v10_safety.py",
+          319.9
+        ],
+        [
+          "test_phase17_ops_fixes.py",
+          113.2
+        ],
+        [
+          "test_phase12_self_heal_ops.py",
+          45.1
+        ],
+        [
+          "test_r795_spawn_least_privilege_20261220.py",
+          0.1
+        ],
+        [
+          "test_r375_476974b7_audit_setup_20261216.py",
+          0.1
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.f5a2bd445225.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-20T22:06:22.028778+00:00",
+      "workers": 3,
+      "file_order": "history_median(270)",
+      "files": 266,
+      "sum_sec": 5169.5,
+      "longest_sec": 498.9,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 1723.2,
+      "lpt_sec": 1723.2,
+      "wall_sec": 1830.0,
+      "lb_over_wall": 0.942,
+      "overhead_sec": 106.8,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          498.9
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          411.1
+        ],
+        [
+          "test_gate_r375_b2.py",
+          379.1
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          251.1
+        ],
+        [
+          "test_review_queue_r375.py",
+          205.4
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.2282f406804e.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-20T23:00:18.992584+00:00",
+      "workers": 3,
+      "file_order": "history_median(270)",
+      "files": 211,
+      "sum_sec": 2255.2,
+      "longest_sec": 310.0,
+      "longest_file": "test_gate_r375_b2.py",
+      "lb_sec": 751.7,
+      "lpt_sec": 751.7,
+      "wall_sec": 834.7,
+      "lb_over_wall": 0.901,
+      "overhead_sec": 82.9,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_gate_r375_b2.py",
+          310.0
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          181.5
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          122.0
+        ],
+        [
+          "test_r375_79_git_autopull.py",
+          80.8
+        ],
+        [
+          "test_broker.py",
+          79.6
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.2282f406804e.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-20T22:57:20.586981+00:00",
+      "workers": 3,
+      "file_order": "history_median(270)",
+      "files": 34,
+      "sum_sec": 388.5,
+      "longest_sec": 54.2,
+      "longest_file": "test_r375_90_web_control_20261214.py",
+      "lb_sec": 129.5,
+      "lpt_sec": 129.6,
+      "wall_sec": 138.5,
+      "lb_over_wall": 0.935,
+      "overhead_sec": 9.0,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r375_90_web_control_20261214.py",
+          54.2
+        ],
+        [
+          "test_setup_module_rc_20261218.py",
+          52.2
+        ],
+        [
+          "test_phase12_self_heal_ops.py",
+          47.4
+        ],
+        [
+          "test_r314_e2e_scenarios.py",
+          41.8
+        ],
+        [
+          "test_aaa60d14_dynamic_import_literal_20261219.py",
+          23.3
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.2282f406804e.json",
+      "phase": "symbol_first",
+      "started_at": "2026-12-20T22:43:23.639258+00:00",
+      "workers": 3,
+      "file_order": "history_median(270)",
+      "files": 24,
+      "sum_sec": 2341.0,
+      "longest_sec": 628.5,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 780.3,
+      "lpt_sec": 783.6,
+      "wall_sec": 795.7,
+      "lb_over_wall": 0.981,
+      "overhead_sec": 15.4,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          628.5
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          542.8
+        ],
+        [
+          "test_review_queue_r375.py",
+          224.5
+        ],
+        [
+          "test_r354_collab_queue.py",
+          179.6
+        ],
+        [
+          "test_report_index_isolation.py",
+          150.1
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.9f3900563bf0.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-21T00:26:39.849854+00:00",
+      "workers": 3,
+      "file_order": "history_median(270)",
+      "files": 239,
+      "sum_sec": 5696.9,
+      "longest_sec": 678.0,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 1899.0,
+      "lpt_sec": 1899.0,
+      "wall_sec": 2038.0,
+      "lb_over_wall": 0.932,
+      "overhead_sec": 139.0,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          678.0
+        ],
+        [
+          "test_gate_r375_b2.py",
+          485.5
+        ],
+        [
+          "test_review_queue_r375.py",
+          310.7
+        ],
+        [
+          "test_r354_collab_queue.py",
+          249.6
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          248.9
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.9f3900563bf0.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-21T00:19:28.257930+00:00",
+      "workers": 3,
+      "file_order": "history_median(270)",
+      "files": 30,
+      "sum_sec": 973.4,
+      "longest_sec": 355.9,
+      "longest_file": "test_phase20_v10_safety.py",
+      "lb_sec": 355.9,
+      "lpt_sec": 355.9,
+      "wall_sec": 363.0,
+      "lb_over_wall": 0.98,
+      "overhead_sec": 7.1,
+      "floor_files": [
+        [
+          "test_phase20_v10_safety.py",
+          355.9
+        ]
+      ],
+      "top5": [
+        [
+          "test_phase20_v10_safety.py",
+          355.9
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          147.9
+        ],
+        [
+          "test_phase17_ops_fixes.py",
+          95.1
+        ],
+        [
+          "test_r375_02e1_fault_fuzz_20261214.py",
+          60.9
+        ],
+        [
+          "test_high_risk_points_20261217.py",
+          49.0
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.52697bc7323e.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-21T03:42:16.658219+00:00",
+      "workers": 3,
+      "file_order": "history_median(271)",
+      "files": 249,
+      "sum_sec": 3795.9,
+      "longest_sec": 435.6,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 1265.3,
+      "lpt_sec": 1265.3,
+      "wall_sec": 1354.7,
+      "lb_over_wall": 0.934,
+      "overhead_sec": 89.4,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          435.6
+        ],
+        [
+          "test_gate_r375_b2.py",
+          307.0
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          185.4
+        ],
+        [
+          "test_review_queue_r375.py",
+          173.9
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          159.2
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.52697bc7323e.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-21T03:36:27.891345+00:00",
+      "workers": 3,
+      "file_order": "history_median(271)",
+      "files": 22,
+      "sum_sec": 668.5,
+      "longest_sec": 298.6,
+      "longest_file": "test_phase20_v10_safety.py",
+      "lb_sec": 298.6,
+      "lpt_sec": 298.6,
+      "wall_sec": 305.1,
+      "lb_over_wall": 0.979,
+      "overhead_sec": 6.5,
+      "floor_files": [
+        [
+          "test_phase20_v10_safety.py",
+          298.6
+        ]
+      ],
+      "top5": [
+        [
+          "test_phase20_v10_safety.py",
+          298.6
+        ],
+        [
+          "test_phase17_ops_fixes.py",
+          91.8
+        ],
+        [
+          "test_high_risk_points_20261217.py",
+          45.9
+        ],
+        [
+          "test_phase12_self_heal_ops.py",
+          40.6
+        ],
+        [
+          "test_r346_ci_gate.py",
+          39.9
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.310362f5bf50.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-21T04:21:23.997633+00:00",
+      "workers": 3,
+      "file_order": "history_median(274)",
+      "files": 240,
+      "sum_sec": 3514.4,
+      "longest_sec": 429.1,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 1171.5,
+      "lpt_sec": 1171.5,
+      "wall_sec": 1253.0,
+      "lb_over_wall": 0.935,
+      "overhead_sec": 81.5,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          429.1
+        ],
+        [
+          "test_gate_r375_b2.py",
+          298.6
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          223.4
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          150.8
+        ],
+        [
+          "test_r354_collab_queue.py",
+          138.6
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.310362f5bf50.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-21T04:15:14.231900+00:00",
+      "workers": 3,
+      "file_order": "history_median(274)",
+      "files": 31,
+      "sum_sec": 773.9,
+      "longest_sec": 315.7,
+      "longest_file": "test_phase20_v10_safety.py",
+      "lb_sec": 315.7,
+      "lpt_sec": 315.7,
+      "wall_sec": 322.0,
+      "lb_over_wall": 0.981,
+      "overhead_sec": 6.3,
+      "floor_files": [
+        [
+          "test_phase20_v10_safety.py",
+          315.7
+        ]
+      ],
+      "top5": [
+        [
+          "test_phase20_v10_safety.py",
+          315.7
+        ],
+        [
+          "test_phase17_ops_fixes.py",
+          92.0
+        ],
+        [
+          "test_high_risk_points_20261217.py",
+          47.7
+        ],
+        [
+          "test_r824_timing_isolation_20261214.py",
+          47.0
+        ],
+        [
+          "test_r346_ci_gate.py",
+          42.9
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.cc86ea3ab77b.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-21T07:21:22.739238+00:00",
+      "workers": 3,
+      "file_order": "count",
+      "files": 219,
+      "sum_sec": 2645.7,
+      "longest_sec": 349.7,
+      "longest_file": "test_gate_r375_b2.py",
+      "lb_sec": 881.9,
+      "lpt_sec": 881.9,
+      "wall_sec": 967.7,
+      "lb_over_wall": 0.911,
+      "overhead_sec": 85.9,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_gate_r375_b2.py",
+          349.7
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          228.9
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          132.9
+        ],
+        [
+          "test_report_index_isolation.py",
+          95.6
+        ],
+        [
+          "test_broker.py",
+          84.6
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.cc86ea3ab77b.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-21T07:11:57.700694+00:00",
+      "workers": 3,
+      "file_order": "count",
+      "files": 40,
+      "sum_sec": 1358.9,
+      "longest_sec": 444.6,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 453.0,
+      "lpt_sec": 453.0,
+      "wall_sec": 486.7,
+      "lb_over_wall": 0.931,
+      "overhead_sec": 33.7,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          444.6
+        ],
+        [
+          "test_review_queue_r375.py",
+          200.2
+        ],
+        [
+          "test_r354_collab_queue.py",
+          159.1
+        ],
+        [
+          "test_phase17_ops_fixes.py",
+          88.7
+        ],
+        [
+          "test_r375_02e1_fault_fuzz_20261214.py",
+          56.2
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.cc86ea3ab77b.json",
+      "phase": "symbol_first",
+      "started_at": "2026-12-21T07:06:57.476920+00:00",
+      "workers": 3,
+      "file_order": "count",
+      "files": 17,
+      "sum_sec": 533.8,
+      "longest_sec": 282.1,
+      "longest_file": "test_phase20_v10_safety.py",
+      "lb_sec": 282.1,
+      "lpt_sec": 282.1,
+      "wall_sec": 293.0,
+      "lb_over_wall": 0.963,
+      "overhead_sec": 10.8,
+      "floor_files": [
+        [
+          "test_phase20_v10_safety.py",
+          282.1
+        ]
+      ],
+      "top5": [
+        [
+          "test_phase20_v10_safety.py",
+          282.1
+        ],
+        [
+          "test_gate_isolated.py",
+          61.4
+        ],
+        [
+          "test_r375_90_web_control_20261214.py",
+          59.7
+        ],
+        [
+          "test_r338_background_wait.py",
+          29.2
+        ],
+        [
+          "test_r259_status_accuracy.py",
+          22.5
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.3bc85533bd8a.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-21T08:26:02.478858+00:00",
+      "workers": 2,
+      "file_order": "history_median(277)",
+      "files": 268,
+      "sum_sec": 4080.8,
+      "longest_sec": 377.0,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 2040.4,
+      "lpt_sec": 2040.4,
+      "wall_sec": 2162.5,
+      "lb_over_wall": 0.944,
+      "overhead_sec": 122.1,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          377.0
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          335.7
+        ],
+        [
+          "test_gate_r375_b2.py",
+          248.4
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          202.9
+        ],
+        [
+          "test_review_queue_r375.py",
+          159.2
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.1e67668ed828.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-21T09:07:40.123525+00:00",
+      "workers": 2,
+      "file_order": "history_median(278)",
+      "files": 267,
+      "sum_sec": 3958.2,
+      "longest_sec": 394.3,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 1979.1,
+      "lpt_sec": 1979.1,
+      "wall_sec": 2091.8,
+      "lb_over_wall": 0.946,
+      "overhead_sec": 112.7,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          394.3
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          304.0
+        ],
+        [
+          "test_gate_r375_b2.py",
+          282.6
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          189.8
+        ],
+        [
+          "test_review_queue_r375.py",
+          149.5
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.673221fd2ebe.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-21T09:57:10.141994+00:00",
+      "workers": 2,
+      "file_order": "history_median(278)",
+      "files": 268,
+      "sum_sec": 3797.5,
+      "longest_sec": 358.5,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 1898.8,
+      "lpt_sec": 1898.8,
+      "wall_sec": 2009.6,
+      "lb_over_wall": 0.945,
+      "overhead_sec": 110.9,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          358.5
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          284.0
+        ],
+        [
+          "test_gate_r375_b2.py",
+          266.7
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          186.1
+        ],
+        [
+          "test_review_queue_r375.py",
+          132.5
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.f7a7c8c2f73d.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-21T12:20:41.461659+00:00",
+      "workers": 2,
+      "file_order": "count",
+      "files": 261,
+      "sum_sec": 3093.5,
+      "longest_sec": 380.5,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 1546.8,
+      "lpt_sec": 1546.8,
+      "wall_sec": 1616.2,
+      "lb_over_wall": 0.957,
+      "overhead_sec": 69.5,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          380.5
+        ],
+        [
+          "test_gate_r375_b2.py",
+          241.1
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          164.0
+        ],
+        [
+          "test_review_queue_r375.py",
+          120.7
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          120.2
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.f7a7c8c2f73d.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-21T12:14:18.926497+00:00",
+      "workers": 2,
+      "file_order": "count",
+      "files": 16,
+      "sum_sec": 602.9,
+      "longest_sec": 300.2,
+      "longest_file": "test_phase20_v10_safety.py",
+      "lb_sec": 301.4,
+      "lpt_sec": 301.5,
+      "wall_sec": 344.4,
+      "lb_over_wall": 0.875,
+      "overhead_sec": 42.9,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_phase20_v10_safety.py",
+          300.2
+        ],
+        [
+          "test_setup_module_rc_20261218.py",
+          96.5
+        ],
+        [
+          "test_phase17_ops_fixes.py",
+          91.4
+        ],
+        [
+          "test_merge_pin_20261130.py",
+          67.5
+        ],
+        [
+          "test_r259_status_accuracy.py",
+          17.6
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.b278f07dad79.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-21T13:07:46.771700+00:00",
+      "workers": 2,
+      "file_order": "history_median(280)",
+      "files": 261,
+      "sum_sec": 3347.1,
+      "longest_sec": 339.0,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 1673.5,
+      "lpt_sec": 1673.5,
+      "wall_sec": 1768.0,
+      "lb_over_wall": 0.947,
+      "overhead_sec": 94.5,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          339.0
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          280.7
+        ],
+        [
+          "test_gate_r375_b2.py",
+          250.4
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          163.6
+        ],
+        [
+          "test_review_queue_r375.py",
+          128.2
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.b278f07dad79.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-21T13:07:21.535495+00:00",
+      "workers": 2,
+      "file_order": "history_median(280)",
+      "files": 11,
+      "sum_sec": 40.3,
+      "longest_sec": 16.8,
+      "longest_file": "test_contract_tests_nodeid_20261216.py",
+      "lb_sec": 20.1,
+      "lpt_sec": 20.3,
+      "wall_sec": 23.9,
+      "lb_over_wall": 0.841,
+      "overhead_sec": 3.8,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_contract_tests_nodeid_20261216.py",
+          16.8
+        ],
+        [
+          "test_impact_reverse_index_20261217.py",
+          9.8
+        ],
+        [
+          "test_contract_tests_claude_merge_20261217.py",
+          5.3
+        ],
+        [
+          "test_r375_stop_state_fp_20261218.py",
+          3.6
+        ],
+        [
+          "test_7d710b12_contract_record_20261221.py",
+          1.6
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.b278f07dad79.json",
+      "phase": "symbol_first",
+      "started_at": "2026-12-21T13:04:59.846877+00:00",
+      "workers": 2,
+      "file_order": "history_median(280)",
+      "files": 10,
+      "sum_sec": 190.0,
+      "longest_sec": 93.5,
+      "longest_file": "test_r375j_memory_admission.py",
+      "lb_sec": 95.0,
+      "lpt_sec": 96.3,
+      "wall_sec": 102.0,
+      "lb_over_wall": 0.932,
+      "overhead_sec": 7.0,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r375j_memory_admission.py",
+          93.5
+        ],
+        [
+          "test_phase17_ops_fixes.py",
+          79.4
+        ],
+        [
+          "test_phase12_self_heal_ops.py",
+          16.9
+        ],
+        [
+          "test_7d710b12_bg_stale_20261221.py",
+          0.1
+        ],
+        [
+          "test_873b4541_review_resume_20261221.py",
+          0.0
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.5d59fe409f7c.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-21T13:44:31.960878+00:00",
+      "workers": 2,
+      "file_order": "history_median(283)",
+      "files": 277,
+      "sum_sec": 3793.4,
+      "longest_sec": 314.4,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 1896.7,
+      "lpt_sec": 1896.7,
+      "wall_sec": 2008.1,
+      "lb_over_wall": 0.945,
+      "overhead_sec": 111.4,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          314.4
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          259.9
+        ],
+        [
+          "test_gate_r375_b2.py",
+          233.7
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          153.2
+        ],
+        [
+          "test_review_queue_r375.py",
+          139.1
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.1a1d3bac29d2.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-21T14:26:04.432396+00:00",
+      "workers": 2,
+      "file_order": "history_median(284)",
+      "files": 263,
+      "sum_sec": 4714.1,
+      "longest_sec": 416.3,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 2357.0,
+      "lpt_sec": 2357.0,
+      "wall_sec": 2529.5,
+      "lb_over_wall": 0.932,
+      "overhead_sec": 172.4,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          416.3
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          340.9
+        ],
+        [
+          "test_gate_r375_b2.py",
+          256.0
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          165.7
+        ],
+        [
+          "test_review_queue_r375.py",
+          153.1
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.1a1d3bac29d2.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-21T14:23:16.054872+00:00",
+      "workers": 2,
+      "file_order": "history_median(284)",
+      "files": 22,
+      "sum_sec": 240.7,
+      "longest_sec": 103.1,
+      "longest_file": "test_r375j_memory_admission.py",
+      "lb_sec": 120.4,
+      "lpt_sec": 120.4,
+      "wall_sec": 127.0,
+      "lb_over_wall": 0.948,
+      "overhead_sec": 6.6,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r375j_memory_admission.py",
+          103.1
+        ],
+        [
+          "test_phase17_ops_fixes.py",
+          80.9
+        ],
+        [
+          "test_phase12_self_heal_ops.py",
+          26.5
+        ],
+        [
+          "test_approval_gate_p0.py",
+          14.4
+        ],
+        [
+          "test_r375_791c_circuit_concurrency_20261214.py",
+          8.4
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.5b015f2ed89a.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-21T15:42:49.127823+00:00",
+      "workers": 2,
+      "file_order": "history_median(286)",
+      "files": 155,
+      "sum_sec": 4386.4,
+      "longest_sec": 743.8,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 2193.2,
+      "lpt_sec": 2193.2,
+      "wall_sec": 2332.8,
+      "lb_over_wall": 0.94,
+      "overhead_sec": 139.6,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          743.8
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          577.1
+        ],
+        [
+          "test_gate_r375_b2.py",
+          409.3
+        ],
+        [
+          "test_review_queue_r375.py",
+          181.7
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          148.6
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.264b4300eb4e.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-21T17:20:47.023839+00:00",
+      "workers": 2,
+      "file_order": "history_median(292)",
+      "files": 121,
+      "sum_sec": 1104.1,
+      "longest_sec": 204.0,
+      "longest_file": "test_52603ca4_decision_unit_20261214.py",
+      "lb_sec": 552.1,
+      "lpt_sec": 552.1,
+      "wall_sec": 588.5,
+      "lb_over_wall": 0.938,
+      "overhead_sec": 36.4,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          204.0
+        ],
+        [
+          "test_r375_79_git_autopull.py",
+          62.6
+        ],
+        [
+          "test_r351_sync_protect_local_edit.py",
+          58.2
+        ],
+        [
+          "test_r375_a56d_vcs_matrix_20261214.py",
+          49.5
+        ],
+        [
+          "test_r354_post_impl_scope.py",
+          46.8
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.264b4300eb4e.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-21T16:36:46.552436+00:00",
+      "workers": 2,
+      "file_order": "history_median(292)",
+      "files": 170,
+      "sum_sec": 4579.1,
+      "longest_sec": 697.3,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 2289.5,
+      "lpt_sec": 2289.5,
+      "wall_sec": 2432.2,
+      "lb_over_wall": 0.941,
+      "overhead_sec": 142.6,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          697.3
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          547.0
+        ],
+        [
+          "test_gate_r375_b2.py",
+          417.9
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          219.9
+        ],
+        [
+          "test_review_queue_r375.py",
+          209.5
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.d30fc5411bfd.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-21T18:35:20.844873+00:00",
+      "workers": 2,
+      "file_order": "history_median(292)",
+      "files": 255,
+      "sum_sec": 3519.0,
+      "longest_sec": 445.7,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 1759.5,
+      "lpt_sec": 1759.5,
+      "wall_sec": 1905.0,
+      "lb_over_wall": 0.924,
+      "overhead_sec": 145.5,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          445.7
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          192.7
+        ],
+        [
+          "test_review_queue_r375.py",
+          173.6
+        ],
+        [
+          "test_r354_collab_queue.py",
+          124.2
+        ],
+        [
+          "test_r258_own_cleanup.py",
+          119.1
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.d30fc5411bfd.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-21T18:30:27.706979+00:00",
+      "workers": 2,
+      "file_order": "history_median(292)",
+      "files": 32,
+      "sum_sec": 476.8,
+      "longest_sec": 265.1,
+      "longest_file": "test_gate_r375_b2.py",
+      "lb_sec": 265.1,
+      "lpt_sec": 265.1,
+      "wall_sec": 271.7,
+      "lb_over_wall": 0.976,
+      "overhead_sec": 6.6,
+      "floor_files": [
+        [
+          "test_gate_r375_b2.py",
+          265.1
+        ]
+      ],
+      "top5": [
+        [
+          "test_gate_r375_b2.py",
+          265.1
+        ],
+        [
+          "test_r350_staging_preflight.py",
+          49.1
+        ],
+        [
+          "test_phase12_self_heal_ops.py",
+          26.6
+        ],
+        [
+          "test_r375_90_web_control_20261214.py",
+          25.0
+        ],
+        [
+          "test_gate_parallel_r375.py",
+          20.6
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.d30fc5411bfd.json",
+      "phase": "symbol_first",
+      "started_at": "2026-12-21T18:22:46.609542+00:00",
+      "workers": 2,
+      "file_order": "history_median(292)",
+      "files": 5,
+      "sum_sec": 745.5,
+      "longest_sec": 418.5,
+      "longest_file": "test_phase20_v10_safety.py",
+      "lb_sec": 418.5,
+      "lpt_sec": 418.5,
+      "wall_sec": 424.8,
+      "lb_over_wall": 0.985,
+      "overhead_sec": 6.3,
+      "floor_files": [
+        [
+          "test_phase20_v10_safety.py",
+          418.5
+        ]
+      ],
+      "top5": [
+        [
+          "test_phase20_v10_safety.py",
+          418.5
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          222.9
+        ],
+        [
+          "test_phase17_ops_fixes.py",
+          101.7
+        ],
+        [
+          "test_agent_counts_by_memory.py",
+          2.4
+        ],
+        [
+          "test_883e0afc_effective_threshold_20261222.py",
+          0.0
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.21a04744c16a.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-21T22:41:31.812799+00:00",
+      "workers": 2,
+      "file_order": "history_median(293)",
+      "files": 67,
+      "sum_sec": 2559.9,
+      "longest_sec": 607.5,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 1280.0,
+      "lpt_sec": 1280.0,
+      "wall_sec": 1363.6,
+      "lb_over_wall": 0.939,
+      "overhead_sec": 83.6,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          607.5
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          519.2
+        ],
+        [
+          "test_review_queue_r375.py",
+          168.4
+        ],
+        [
+          "test_r354_collab_queue.py",
+          167.9
+        ],
+        [
+          "test_setup_module_rc_20261218.py",
+          120.7
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.256f0abcf28e.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-21T23:38:31.980795+00:00",
+      "workers": 2,
+      "file_order": "history_median(301)",
+      "files": 222,
+      "sum_sec": 2296.5,
+      "longest_sec": 261.7,
+      "longest_file": "test_gate_r375_b2.py",
+      "lb_sec": 1148.3,
+      "lpt_sec": 1148.3,
+      "wall_sec": 1224.5,
+      "lb_over_wall": 0.938,
+      "overhead_sec": 76.2,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_gate_r375_b2.py",
+          261.7
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          160.7
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          128.2
+        ],
+        [
+          "test_broker.py",
+          85.3
+        ],
+        [
+          "test_r375_79_git_autopull.py",
+          82.4
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.256f0abcf28e.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-21T23:22:25.415515+00:00",
+      "workers": 2,
+      "file_order": "history_median(301)",
+      "files": 66,
+      "sum_sec": 1568.7,
+      "longest_sec": 396.9,
+      "longest_file": "test_phase20_v10_safety.py",
+      "lb_sec": 784.4,
+      "lpt_sec": 784.4,
+      "wall_sec": 857.0,
+      "lb_over_wall": 0.915,
+      "overhead_sec": 72.7,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_phase20_v10_safety.py",
+          396.9
+        ],
+        [
+          "test_r354_collab_queue.py",
+          227.0
+        ],
+        [
+          "test_review_queue_r375.py",
+          111.2
+        ],
+        [
+          "test_setup_module_rc_20261218.py",
+          96.0
+        ],
+        [
+          "test_phase17_ops_fixes.py",
+          85.4
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.256f0abcf28e.json",
+      "phase": "symbol_first",
+      "started_at": "2026-12-21T23:14:36.894330+00:00",
+      "workers": 2,
+      "file_order": "history_median(301)",
+      "files": 13,
+      "sum_sec": 626.6,
+      "longest_sec": 450.7,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 450.7,
+      "lpt_sec": 450.7,
+      "wall_sec": 463.4,
+      "lb_over_wall": 0.973,
+      "overhead_sec": 12.7,
+      "floor_files": [
+        [
+          "test_r325_ai_collab.py",
+          450.7
+        ]
+      ],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          450.7
+        ],
+        [
+          "test_r258_own_cleanup.py",
+          96.7
+        ],
+        [
+          "test_r256_unverified_svn_push.py",
+          46.8
+        ],
+        [
+          "test_phase19_ledger_goal_policy.py",
+          14.8
+        ],
+        [
+          "test_r375_a79d_dispatch_starvation_20261214.py",
+          4.6
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.29b85db641e2.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-22T00:47:35.431064+00:00",
+      "workers": 2,
+      "file_order": "history_median(302)",
+      "files": 247,
+      "sum_sec": 3182.8,
+      "longest_sec": 335.6,
+      "longest_file": "test_gate_r375_b2.py",
+      "lb_sec": 1591.4,
+      "lpt_sec": 1591.4,
+      "wall_sec": 1740.7,
+      "lb_over_wall": 0.914,
+      "overhead_sec": 149.3,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_gate_r375_b2.py",
+          335.6
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          212.0
+        ],
+        [
+          "test_setup_module_rc_20261218.py",
+          178.3
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          178.3
+        ],
+        [
+          "test_merge_pin_20261130.py",
+          140.6
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.29b85db641e2.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-22T00:03:32.231295+00:00",
+      "workers": 2,
+      "file_order": "history_median(302)",
+      "files": 54,
+      "sum_sec": 5035.6,
+      "longest_sec": 1482.0,
+      "longest_file": "test_phase17_ops_fixes.py",
+      "lb_sec": 2517.8,
+      "lpt_sec": 2517.8,
+      "wall_sec": 2538.8,
+      "lb_over_wall": 0.992,
+      "overhead_sec": 21.0,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_phase17_ops_fixes.py",
+          1482.0
+        ],
+        [
+          "test_r375_90_web_control_20261214.py",
+          1440.8
+        ],
+        [
+          "test_r325_ai_collab.py",
+          528.4
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          457.8
+        ],
+        [
+          "test_r354_collab_queue.py",
+          185.3
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.43d811e3b660.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-22T01:43:02.587350+00:00",
+      "workers": 2,
+      "file_order": "history_median(302)",
+      "files": 232,
+      "sum_sec": 3280.7,
+      "longest_sec": 326.1,
+      "longest_file": "test_gate_r375_b2.py",
+      "lb_sec": 1640.4,
+      "lpt_sec": 1640.4,
+      "wall_sec": 1797.9,
+      "lb_over_wall": 0.912,
+      "overhead_sec": 157.6,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_gate_r375_b2.py",
+          326.1
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          250.3
+        ],
+        [
+          "test_setup_module_rc_20261218.py",
+          137.5
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          133.4
+        ],
+        [
+          "test_report_index_isolation.py",
+          114.2
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.43d811e3b660.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-22T01:21:46.498981+00:00",
+      "workers": 2,
+      "file_order": "history_median(302)",
+      "files": 60,
+      "sum_sec": 2256.2,
+      "longest_sec": 545.2,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 1128.1,
+      "lpt_sec": 1128.1,
+      "wall_sec": 1153.0,
+      "lb_over_wall": 0.978,
+      "overhead_sec": 24.9,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          545.2
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          414.8
+        ],
+        [
+          "test_review_queue_r375.py",
+          219.7
+        ],
+        [
+          "test_r354_collab_queue.py",
+          183.7
+        ],
+        [
+          "test_phase17_ops_fixes.py",
+          119.2
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.43d811e3b660.json",
+      "phase": "symbol_first",
+      "started_at": "2026-12-22T01:21:07.088790+00:00",
+      "workers": 2,
+      "file_order": "history_median(302)",
+      "files": 10,
+      "sum_sec": 63.2,
+      "longest_sec": 27.1,
+      "longest_file": "test_r259_status_accuracy.py",
+      "lb_sec": 31.6,
+      "lpt_sec": 31.7,
+      "wall_sec": 37.3,
+      "lb_over_wall": 0.848,
+      "overhead_sec": 5.6,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r259_status_accuracy.py",
+          27.1
+        ],
+        [
+          "test_trace_events.py",
+          16.5
+        ],
+        [
+          "test_paste_origin_r375_20261218.py",
+          5.1
+        ],
+        [
+          "test_adaptive_shadow_20261218.py",
+          4.1
+        ],
+        [
+          "test_0b0df31f_approval_edges_20261220.py",
+          3.7
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.042f81d70521.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-22T02:42:22.935299+00:00",
+      "workers": 4,
+      "file_order": "history_median(303)",
+      "files": 207,
+      "sum_sec": 2071.4,
+      "longest_sec": 274.5,
+      "longest_file": "test_52603ca4_decision_unit_20261214.py",
+      "lb_sec": 517.9,
+      "lpt_sec": 517.9,
+      "wall_sec": 597.8,
+      "lb_over_wall": 0.866,
+      "overhead_sec": 80.0,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          274.5
+        ],
+        [
+          "test_merge_pin_20261130.py",
+          95.7
+        ],
+        [
+          "test_broker.py",
+          85.5
+        ],
+        [
+          "test_r351_sync_protect_local_edit.py",
+          77.6
+        ],
+        [
+          "test_r375_79_git_autopull.py",
+          73.2
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.042f81d70521.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-22T02:24:23.129309+00:00",
+      "workers": 4,
+      "file_order": "history_median(303)",
+      "files": 75,
+      "sum_sec": 3608.9,
+      "longest_sec": 748.2,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 902.2,
+      "lpt_sec": 902.2,
+      "wall_sec": 935.1,
+      "lb_over_wall": 0.965,
+      "overhead_sec": 32.9,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          748.2
+        ],
+        [
+          "test_gate_r375_b2.py",
+          581.2
+        ],
+        [
+          "test_review_queue_r375.py",
+          308.1
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          258.3
+        ],
+        [
+          "test_r354_collab_queue.py",
+          241.8
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.042f81d70521.json",
+      "phase": "symbol_first",
+      "started_at": "2026-12-22T02:17:02.196343+00:00",
+      "workers": 4,
+      "file_order": "history_median(303)",
+      "files": 21,
+      "sum_sec": 984.1,
+      "longest_sec": 425.8,
+      "longest_file": "test_phase20_v10_safety.py",
+      "lb_sec": 425.8,
+      "lpt_sec": 425.8,
+      "wall_sec": 434.7,
+      "lb_over_wall": 0.979,
+      "overhead_sec": 8.9,
+      "floor_files": [
+        [
+          "test_phase20_v10_safety.py",
+          425.8
+        ]
+      ],
+      "top5": [
+        [
+          "test_phase20_v10_safety.py",
+          425.8
+        ],
+        [
+          "test_r350_staging_preflight.py",
+          87.4
+        ],
+        [
+          "test_r375_6ca3_offline_redelivery_20261213.py",
+          76.6
+        ],
+        [
+          "test_r375_parallel_snapshot_gates_20261214.py",
+          64.7
+        ],
+        [
+          "test_r338_background_wait.py",
+          58.7
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.453d02635b0d.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-22T03:18:02.205961+00:00",
+      "workers": 4,
+      "file_order": "history_median(304)",
+      "files": 201,
+      "sum_sec": 2185.4,
+      "longest_sec": 279.6,
+      "longest_file": "test_52603ca4_decision_unit_20261214.py",
+      "lb_sec": 546.4,
+      "lpt_sec": 546.4,
+      "wall_sec": 627.7,
+      "lb_over_wall": 0.87,
+      "overhead_sec": 81.3,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          279.6
+        ],
+        [
+          "test_contract_tests_nodeid_20261216.py",
+          106.2
+        ],
+        [
+          "test_merge_pin_20261130.py",
+          89.7
+        ],
+        [
+          "test_broker.py",
+          77.9
+        ],
+        [
+          "test_r351_sync_protect_local_edit.py",
+          75.0
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.453d02635b0d.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-22T03:02:09.097175+00:00",
+      "workers": 4,
+      "file_order": "history_median(304)",
+      "files": 90,
+      "sum_sec": 3140.1,
+      "longest_sec": 589.5,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 785.0,
+      "lpt_sec": 785.0,
+      "wall_sec": 813.6,
+      "lb_over_wall": 0.965,
+      "overhead_sec": 28.5,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          589.5
+        ],
+        [
+          "test_gate_r375_b2.py",
+          430.4
+        ],
+        [
+          "test_review_queue_r375.py",
+          220.2
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          184.3
+        ],
+        [
+          "test_r354_collab_queue.py",
+          169.5
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.453d02635b0d.json",
+      "phase": "symbol_first",
+      "started_at": "2026-12-22T02:55:44.343214+00:00",
+      "workers": 4,
+      "file_order": "history_median(304)",
+      "files": 12,
+      "sum_sec": 583.7,
+      "longest_sec": 370.5,
+      "longest_file": "test_phase20_v10_safety.py",
+      "lb_sec": 370.5,
+      "lpt_sec": 370.5,
+      "wall_sec": 379.5,
+      "lb_over_wall": 0.976,
+      "overhead_sec": 9.0,
+      "floor_files": [
+        [
+          "test_phase20_v10_safety.py",
+          370.5
+        ]
+      ],
+      "top5": [
+        [
+          "test_phase20_v10_safety.py",
+          370.5
+        ],
+        [
+          "test_r350_staging_preflight.py",
+          65.5
+        ],
+        [
+          "test_r824_timing_isolation_20261214.py",
+          54.8
+        ],
+        [
+          "test_R824_nodeid_sets_20261217.py",
+          45.9
+        ],
+        [
+          "test_ba92800a_file_order_20261220.py",
+          32.8
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.e3988fd0b16d.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-22T03:45:29.050809+00:00",
+      "workers": 4,
+      "file_order": "history_median(304)",
+      "files": 248,
+      "sum_sec": 5410.0,
+      "longest_sec": 655.1,
+      "longest_file": "test_gate_r375_b2.py",
+      "lb_sec": 1352.5,
+      "lpt_sec": 1352.5,
+      "wall_sec": 1474.0,
+      "lb_over_wall": 0.918,
+      "overhead_sec": 121.6,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_gate_r375_b2.py",
+          655.1
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          341.9
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          221.3
+        ],
+        [
+          "test_report_index_isolation.py",
+          158.6
+        ],
+        [
+          "test_r375_79_git_autopull.py",
+          149.3
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.e3988fd0b16d.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-22T03:33:17.295434+00:00",
+      "workers": 6,
+      "file_order": "history_median(304)",
+      "files": 46,
+      "sum_sec": 2658.9,
+      "longest_sec": 616.6,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 616.6,
+      "lpt_sec": 616.6,
+      "wall_sec": 629.7,
+      "lb_over_wall": 0.979,
+      "overhead_sec": 13.1,
+      "floor_files": [
+        [
+          "test_r325_ai_collab.py",
+          616.6
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          517.6
+        ]
+      ],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          616.6
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          517.6
+        ],
+        [
+          "test_review_queue_r375.py",
+          250.1
+        ],
+        [
+          "test_r354_collab_queue.py",
+          188.1
+        ],
+        [
+          "test_phase17_ops_fixes.py",
+          138.5
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.e3988fd0b16d.json",
+      "phase": "symbol_first",
+      "started_at": "2026-12-22T03:32:08.457945+00:00",
+      "workers": 6,
+      "file_order": "history_median(304)",
+      "files": 9,
+      "sum_sec": 96.9,
+      "longest_sec": 60.6,
+      "longest_file": "test_r375_6ca3_offline_redelivery_20261213.py",
+      "lb_sec": 60.6,
+      "lpt_sec": 60.6,
+      "wall_sec": 65.5,
+      "lb_over_wall": 0.925,
+      "overhead_sec": 4.9,
+      "floor_files": [
+        [
+          "test_r375_6ca3_offline_redelivery_20261213.py",
+          60.6
+        ],
+        [
+          "test_r338_background_wait.py",
+          28.5
+        ]
+      ],
+      "top5": [
+        [
+          "test_r375_6ca3_offline_redelivery_20261213.py",
+          60.6
+        ],
+        [
+          "test_r338_background_wait.py",
+          28.5
+        ],
+        [
+          "test_r375_a79d_dispatch_starvation_20261214.py",
+          3.2
+        ],
+        [
+          "test_7d710b12_contract_scope_20261220.py",
+          2.0
+        ],
+        [
+          "test_r375_stop_reentry_20261215.py",
+          1.1
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.a345361edd18.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-22T04:31:49.454122+00:00",
+      "workers": 3,
+      "file_order": "history_median(304)",
+      "files": 75,
+      "sum_sec": 3986.8,
+      "longest_sec": 909.5,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 1328.9,
+      "lpt_sec": 1329.0,
+      "wall_sec": 1365.0,
+      "lb_over_wall": 0.974,
+      "overhead_sec": 36.1,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          909.5
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          735.0
+        ],
+        [
+          "test_review_queue_r375.py",
+          318.1
+        ],
+        [
+          "test_r354_collab_queue.py",
+          254.5
+        ],
+        [
+          "test_phase17_ops_fixes.py",
+          192.5
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.a156103ca6ad.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-22T05:20:48.919202+00:00",
+      "workers": 4,
+      "file_order": "history_median(305)",
+      "files": 80,
+      "sum_sec": 4237.0,
+      "longest_sec": 848.1,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 1059.2,
+      "lpt_sec": 1059.3,
+      "wall_sec": 1096.2,
+      "lb_over_wall": 0.966,
+      "overhead_sec": 37.0,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          848.1
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          690.4
+        ],
+        [
+          "test_review_queue_r375.py",
+          306.3
+        ],
+        [
+          "test_r354_collab_queue.py",
+          253.0
+        ],
+        [
+          "test_setup_module_rc_20261218.py",
+          185.0
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.1733feef82e5.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-22T06:15:23.252058+00:00",
+      "workers": 4,
+      "file_order": "history_median(307)",
+      "files": 212,
+      "sum_sec": 5637.0,
+      "longest_sec": 1125.9,
+      "longest_file": "test_gate_r375_b2.py",
+      "lb_sec": 1409.2,
+      "lpt_sec": 1409.3,
+      "wall_sec": 1575.4,
+      "lb_over_wall": 0.895,
+      "overhead_sec": 166.2,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_gate_r375_b2.py",
+          1125.9
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          634.5
+        ],
+        [
+          "test_broker.py",
+          251.6
+        ],
+        [
+          "test_r375_79_git_autopull.py",
+          216.2
+        ],
+        [
+          "test_r375_parallel_snapshot_gates_20261214.py",
+          207.2
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.1733feef82e5.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-22T05:46:39.127155+00:00",
+      "workers": 4,
+      "file_order": "history_median(307)",
+      "files": 95,
+      "sum_sec": 6066.2,
+      "longest_sec": 908.5,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 1516.6,
+      "lpt_sec": 1516.6,
+      "wall_sec": 1554.4,
+      "lb_over_wall": 0.976,
+      "overhead_sec": 37.8,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          908.5
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          697.8
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          321.3
+        ],
+        [
+          "test_r375_90_web_control_20261214.py",
+          286.8
+        ],
+        [
+          "test_review_queue_r375.py",
+          256.4
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.854770d08f77.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-22T15:24:26.632591+00:00",
+      "workers": 3,
+      "file_order": "history_median(334)",
+      "files": 216,
+      "sum_sec": 2090.5,
+      "longest_sec": 292.3,
+      "longest_file": "test_52603ca4_decision_unit_20261214.py",
+      "lb_sec": 696.8,
+      "lpt_sec": 696.8,
+      "wall_sec": 801.0,
+      "lb_over_wall": 0.87,
+      "overhead_sec": 104.2,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          292.3
+        ],
+        [
+          "test_broker.py",
+          108.8
+        ],
+        [
+          "test_merge_pin_20261130.py",
+          106.3
+        ],
+        [
+          "test_r375_79_git_autopull.py",
+          100.6
+        ],
+        [
+          "test_high_risk_points_20261217.py",
+          62.3
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.854770d08f77.json",
+      "phase": "symbol_first",
+      "started_at": "2026-12-22T14:45:36.691772+00:00",
+      "workers": 5,
+      "file_order": "history_median(334)",
+      "files": 50,
+      "sum_sec": 3826.9,
+      "longest_sec": 699.5,
+      "longest_file": "test_phase20_v10_safety.py",
+      "lb_sec": 765.4,
+      "lpt_sec": 765.6,
+      "wall_sec": 821.5,
+      "lb_over_wall": 0.932,
+      "overhead_sec": 56.1,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_phase20_v10_safety.py",
+          699.5
+        ],
+        [
+          "test_gate_r375_b2.py",
+          686.9
+        ],
+        [
+          "test_review_queue_r375.py",
+          285.3
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          275.1
+        ],
+        [
+          "test_r354_collab_queue.py",
+          250.2
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.5c641adfa8bc.json",
+      "phase": "symbol_first",
+      "started_at": "2026-12-22T16:29:48.105555+00:00",
+      "workers": 5,
+      "file_order": "history_median(340)",
+      "files": 48,
+      "sum_sec": 1879.1,
+      "longest_sec": 451.9,
+      "longest_file": "test_phase20_v10_safety.py",
+      "lb_sec": 451.9,
+      "lpt_sec": 451.9,
+      "wall_sec": 462.1,
+      "lb_over_wall": 0.978,
+      "overhead_sec": 10.2,
+      "floor_files": [
+        [
+          "test_phase20_v10_safety.py",
+          451.9
+        ]
+      ],
+      "top5": [
+        [
+          "test_phase20_v10_safety.py",
+          451.9
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          242.9
+        ],
+        [
+          "test_phase17_ops_fixes.py",
+          131.4
+        ],
+        [
+          "test_r375_6ca3_offline_redelivery_20261213.py",
+          102.2
+        ],
+        [
+          "test_r824_timing_isolation_20261214.py",
+          87.1
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.272dfd3afdb4.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-22T23:12:18.115153+00:00",
+      "workers": 7,
+      "file_order": "history_median(345)",
+      "files": 174,
+      "sum_sec": 2618.8,
+      "longest_sec": 580.1,
+      "longest_file": "test_r375g_merge_force_backup.py",
+      "lb_sec": 580.1,
+      "lpt_sec": 580.1,
+      "wall_sec": 886.7,
+      "lb_over_wall": 0.654,
+      "overhead_sec": 306.5,
+      "floor_files": [
+        [
+          "test_r375g_merge_force_backup.py",
+          580.1
+        ]
+      ],
+      "top5": [
+        [
+          "test_r375g_merge_force_backup.py",
+          580.1
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          361.5
+        ],
+        [
+          "test_merge_pin_20261130.py",
+          129.4
+        ],
+        [
+          "test_broker.py",
+          127.2
+        ],
+        [
+          "test_r375_79_git_autopull.py",
+          123.5
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.272dfd3afdb4.json",
+      "phase": "symbol_first",
+      "started_at": "2026-12-22T22:37:14.070953+00:00",
+      "workers": 7,
+      "file_order": "history_median(345)",
+      "files": 83,
+      "sum_sec": 5200.7,
+      "longest_sec": 814.2,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 814.2,
+      "lpt_sec": 814.2,
+      "wall_sec": 837.5,
+      "lb_over_wall": 0.972,
+      "overhead_sec": 23.3,
+      "floor_files": [
+        [
+          "test_r325_ai_collab.py",
+          814.2
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          747.9
+        ]
+      ],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          814.2
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          747.9
+        ],
+        [
+          "test_review_queue_r375.py",
+          348.9
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          335.5
+        ],
+        [
+          "test_r354_collab_queue.py",
+          286.5
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.7b9edf8f2b8a.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-22T23:58:49.218806+00:00",
+      "workers": 8,
+      "file_order": "history_median(346)",
+      "files": 304,
+      "sum_sec": 7853.3,
+      "longest_sec": 915.0,
+      "longest_file": "test_gate_r375_b2.py",
+      "lb_sec": 981.7,
+      "lpt_sec": 981.7,
+      "wall_sec": 1496.5,
+      "lb_over_wall": 0.656,
+      "overhead_sec": 514.9,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_gate_r375_b2.py",
+          915.0
+        ],
+        [
+          "test_r375g_merge_force_backup.py",
+          607.4
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          293.6
+        ],
+        [
+          "test_r375_90_web_control_20261214.py",
+          237.0
+        ],
+        [
+          "test_r258_own_cleanup.py",
+          175.4
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.7b9edf8f2b8a.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-22T23:48:39.537663+00:00",
+      "workers": 8,
+      "file_order": "history_median(346)",
+      "files": 31,
+      "sum_sec": 2087.4,
+      "longest_sec": 560.1,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 560.1,
+      "lpt_sec": 560.1,
+      "wall_sec": 571.4,
+      "lb_over_wall": 0.98,
+      "overhead_sec": 11.4,
+      "floor_files": [
+        [
+          "test_r325_ai_collab.py",
+          560.1
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          346.8
+        ],
+        [
+          "test_review_queue_r375.py",
+          290.1
+        ]
+      ],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          560.1
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          346.8
+        ],
+        [
+          "test_review_queue_r375.py",
+          290.1
+        ],
+        [
+          "test_r354_collab_queue.py",
+          257.0
+        ],
+        [
+          "test_r375_6ca3_offline_redelivery_20261213.py",
+          134.3
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.7b9edf8f2b8a.json",
+      "phase": "symbol_first",
+      "started_at": "2026-12-22T23:41:58.213532+00:00",
+      "workers": 6,
+      "file_order": "history_median(346)",
+      "files": 14,
+      "sum_sec": 526.0,
+      "longest_sec": 349.7,
+      "longest_file": "test_phase20_v10_safety.py",
+      "lb_sec": 349.7,
+      "lpt_sec": 349.7,
+      "wall_sec": 356.7,
+      "lb_over_wall": 0.98,
+      "overhead_sec": 7.0,
+      "floor_files": [
+        [
+          "test_phase20_v10_safety.py",
+          349.7
+        ],
+        [
+          "test_phase17_ops_fixes.py",
+          101.8
+        ]
+      ],
+      "top5": [
+        [
+          "test_phase20_v10_safety.py",
+          349.7
+        ],
+        [
+          "test_phase17_ops_fixes.py",
+          101.8
+        ],
+        [
+          "test_phase12_self_heal_ops.py",
+          30.0
+        ],
+        [
+          "test_r317_repair_flow.py",
+          18.6
+        ],
+        [
+          "test_r796_supervisor_real_kill_20261220.py",
+          6.8
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.c3e78eeaae8e.json",
+      "phase": "rest_phase",
+      "started_at": "2026-12-24T03:50:19.984711+00:00",
+      "workers": 8,
+      "file_order": "history_median(416)",
+      "files": 323,
+      "sum_sec": 15330.5,
+      "longest_sec": 1372.4,
+      "longest_file": "test_gate_r375_b2.py",
+      "lb_sec": 1916.3,
+      "lpt_sec": 1916.3,
+      "wall_sec": 2031.6,
+      "lb_over_wall": 0.943,
+      "overhead_sec": 115.3,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_gate_r375_b2.py",
+          1372.4
+        ],
+        [
+          "test_r325_ai_collab.py",
+          1369.2
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          1271.6
+        ],
+        [
+          "test_r375g_merge_force_backup.py",
+          607.5
+        ],
+        [
+          "test_52603ca4_decision_unit_20261214.py",
+          587.0
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.c3e78eeaae8e.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-24T03:45:28.700733+00:00",
+      "workers": 8,
+      "file_order": "history_median(416)",
+      "files": 88,
+      "sum_sec": 955.8,
+      "longest_sec": 128.2,
+      "longest_file": "test_q06_integration_e2e_20261224.py",
+      "lb_sec": 128.2,
+      "lpt_sec": 128.2,
+      "wall_sec": 177.1,
+      "lb_over_wall": 0.724,
+      "overhead_sec": 48.9,
+      "floor_files": [
+        [
+          "test_q06_integration_e2e_20261224.py",
+          128.2
+        ]
+      ],
+      "top5": [
+        [
+          "test_q06_integration_e2e_20261224.py",
+          128.2
+        ],
+        [
+          "test_a14ab928_failure_recovery_20261222.py",
+          84.9
+        ],
+        [
+          "test_doc_publish_20261223.py",
+          83.1
+        ],
+        [
+          "test_r255_gate_hardening.py",
+          71.0
+        ],
+        [
+          "test_52603ca4_work_unit_scope_20261222.py",
+          59.0
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.d721e380588f.json",
+      "phase": "targeted_first",
+      "started_at": "2026-12-24T07:22:23.374464+00:00",
+      "workers": 2,
+      "file_order": "history_median(419)",
+      "files": 60,
+      "sum_sec": 658.8,
+      "longest_sec": 135.2,
+      "longest_file": "test_setup_module_rc_20261218.py",
+      "lb_sec": 329.4,
+      "lpt_sec": 329.4,
+      "wall_sec": 415.7,
+      "lb_over_wall": 0.792,
+      "overhead_sec": 86.3,
+      "floor_files": [],
+      "top5": [
+        [
+          "test_setup_module_rc_20261218.py",
+          135.2
+        ],
+        [
+          "test_merge_pin_20261130.py",
+          104.8
+        ],
+        [
+          "test_r375_02e1_fault_fuzz_20261214.py",
+          98.3
+        ],
+        [
+          "test_next_actions_persistence.py",
+          51.5
+        ],
+        [
+          "test_r256_unverified_svn_push.py",
+          51.5
+        ]
+      ]
+    },
+    {
+      "gate": "regression-gate.d721e380588f.json",
+      "phase": "symbol_first",
+      "started_at": "2026-12-24T07:10:27.811999+00:00",
+      "workers": 8,
+      "file_order": "history_median(419)",
+      "files": 30,
+      "sum_sec": 2616.6,
+      "longest_sec": 648.9,
+      "longest_file": "test_r325_ai_collab.py",
+      "lb_sec": 648.9,
+      "lpt_sec": 648.9,
+      "wall_sec": 665.6,
+      "lb_over_wall": 0.975,
+      "overhead_sec": 16.7,
+      "floor_files": [
+        [
+          "test_r325_ai_collab.py",
+          648.9
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          600.7
+        ]
+      ],
+      "top5": [
+        [
+          "test_r325_ai_collab.py",
+          648.9
+        ],
+        [
+          "test_phase20_v10_safety.py",
+          600.7
+        ],
+        [
+          "test_r375j_memory_admission.py",
+          294.4
+        ],
+        [
+          "test_r354_collab_queue.py",
+          277.8
+        ],
+        [
+          "test_r258_own_cleanup.py",
+          164.3
+        ]
+      ]
+    }
+  ],
+  "n_runs": 178
+}
