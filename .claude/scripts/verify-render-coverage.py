@@ -5,8 +5,8 @@ import io
 import os
 import sys as _sys
 try:  # 한글 콘솔(cp949) 에서 비 cp949 문자 출력 시 UnicodeEncodeError 로 죽던 것 — 출력을 UTF-8 로 고정 (2026-11-18 R277)
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+    _sys.stdout.reconfigure(encoding="utf-8", errors="replace")   # 12-24: «sys» 미정의로 11-18 부터 실행 즉시 죽던 것 (F821)
+    _sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 except (AttributeError, ValueError):
     pass
 if hasattr(_sys.stdout, "buffer"):

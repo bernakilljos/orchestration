@@ -181,6 +181,17 @@ if echo "$STAGED" | grep -qE '(^|/)statusline_context\.py$' && [ -f .claude/scri
   fi
 fi
 
+# 9. 배치 파일 유형 결함 (12-24 R1128 · 사용자 «심각한 버그») — 스테이징한 .bat/.cmd 를 bat-lint 로 검사 · 위반 = 차단
+#    (괄호 블록 안 %errorlevel% · 블록 안 set 후 같은 블록 사용 · errorlevel 0 · tee 뒤 판정 · set 값 공백 · 블록 안 set 의 «)» · shift 뒤 %1)
+BATS=$(echo "$STAGED" | grep -iE '\.(bat|cmd)$')
+if [ -n "$BATS" ] && [ -f .claude/scripts/bat-lint.py ]; then
+  PYBIN=$(command -v python || command -v python3 || echo "")
+  if [ -n "$PYBIN" ]; then
+    BL_OUT=$(echo "$BATS" | tr '\n' '\0' | xargs -0 "$PYBIN" -X utf8 .claude/scripts/bat-lint.py --staged 2>&1)   # 커밋될 내용(인덱스) 검사
+    [ $? -ne 0 ] && MISSING="$MISSING\n  - 배치 파일 결함 (bat-lint): $(echo "$BL_OUT" | head -5 | tr '\n' ' ')"
+  fi
+fi
+
 # 8. 최근 커밋의 변경을 조용히 되돌리는 스테이징 차단 (2026-12-15 R375 · 문서 독립 게시 ↔ 코드 게이트 분리)
 #    별도 인덱스(GIT_INDEX_FILE)로 보고·증거를 먼저 게시하면 HEAD 는 새 문서를 갖지만 기본 인덱스에는 옛 문서가 남는다 →
 #    그 인덱스로 코드를 커밋하면 문서가 옛 판으로 되돌아간다 (코드 지문이 같아 6번은 못 잡음 · 임시 저장소 재현 v2→v1).

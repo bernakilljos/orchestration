@@ -499,10 +499,11 @@ def _artifacts(cmd: str, raw_cwd: str) -> dict:
 #: 2026-11-10 §75 — 실행하는 셸 스크립트의 «내용» 도 위험 판정 (종전엔 해시만 계산 · 명령줄이 `bash /abs/x.sh` 면
 #:   1차 필터에서 바로 통과 → 스크립트 안 `claude -p`·전역 명령 덮어쓰기가 승인 없이 실행된 사고).
 #:   .py 는 대상 아님 (시험 데이터 오탐 · 문자열 차단은 보안 근거 아님 — 알려진 한계) · $VAR 로 조립한 경로는 따라가지 못함.
-_RX_SHELL_SCRIPT = _LazyRe(r"""(?:"([^"]+\.(?:ps[dm]?1|sh|bash|bat|cmd))"|'([^']+\.(?:ps[dm]?1|sh|bash|bat|cmd))'|"""
+# 12-24 검토자 새 결함 3: .sql 추가 — psql -f · sqlcmd -i · mysql < 파일 로 실행하는 SQL 본문도 위험 검사 (cat·head 등 조회는 종전대로 제외)
+_RX_SHELL_SCRIPT = _LazyRe(r"""(?:"([^"]+\.(?:ps[dm]?1|sh|bash|bat|cmd|sql))"|'([^']+\.(?:ps[dm]?1|sh|bash|bat|cmd|sql))'|"""
                               # 02e1b556 (12-11 퍼징): 시작 경계가 없으면 공백 없는 긴 글의 모든 위치에서 끝까지 다시 훑어 길이의 제곱으로 느려졌다
                               #   (1.6만 자 3.3초 · 20만 자 약 8분 → 훅 시간 초과 = 검사 없이 실행) · 일치 결과는 같음 (왼쪽 우선이라 늘 글의 시작에서 일치)
-                              r"""(?<![^\s"'`;|&<>()$])([^\s"'`;|&<>()$]+\.(?:ps[dm]?1|sh|bash|bat|cmd)))(?![\w.])""", re.I)
+                              r"""(?<![^\s"'`;|&<>()$])([^\s"'`;|&<>()$]+\.(?:ps[dm]?1|sh|bash|bat|cmd|sql)))(?![\w.])""", re.I)
 _RX_CD_TARGET = _LazyRe(r"""(?:^|[;&|\n(]\s*)(?:cd|pushd|chdir|set-location|sl)\s+(?:"([^"]+)"|'([^']+)'|([^\s;&|)]+))""", re.I)
 _SCAN_MAX_BYTES = 512 * 1024
 _SCAN_DEPTH = 2

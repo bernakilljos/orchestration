@@ -29,6 +29,9 @@ requests>=2.31.0
 # Configuration
 pyyaml>=6.0.0
 
+# 글자 폭 (상태줄 정렬 확인 · 시험 3건이 import · 12-24 임시 검토자 발견: 명세 없이 guide.txt 에만 있었다)
+wcwidth>=0.2.6
+
 # Development (optional)
 pytest>=7.4.0; python_version>='3.10'
 pytest-cov>=4.1.0; python_version>='3.10'

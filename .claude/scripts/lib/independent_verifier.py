@@ -2717,6 +2717,13 @@ def _configured_test_dirs(cwd: Path, files: Optional[List[str]] = None) -> List[
     """pytest.ini 의 testpaths (저장소에 등록된 설정 전부) → 상대 폴더 목록. 설정이 없으면 시험 파일 폴더.
     files = 이미 구한 프로젝트 파일 목록 (R824 2순위: 같은 분석 안에서 git ls-files 를 되풀이하지 않게)."""
     files = _project_files(cwd) if files is None else files
+    cwd = Path(cwd)
+    # 2026-12-24 시험 층 분리: 키트 저장소(plugin.json + plugins/exec_orch 둘 다) 가 아니면 .claude/·plugins/ 아래는 시험 범위가 아니다
+    #   (전파된 키트 시험이 대상 회귀 게이트에 섞이던 결함) · 대상 자신의 시험 파일 폴더 자동 수집은 종전대로(기존 계약: test_impact_reverse_index) — 시험이 0개면
+    #   빈 목록 = 호출부가 «시험 없음» 으로 기록 (통과로 치지 않음). 키트 저장소 동작은 그대로.
+    is_kit = (cwd / ".claude-plugin" / "plugin.json").is_file() and (cwd / "plugins" / "exec_orch").is_dir()
+    if not is_kit:
+        files = [p for p in files if not p.replace("\\", "/").startswith((".claude/", "plugins/"))]
     dirs = set()
     for ini in [p for p in files if p.endswith("pytest.ini")]:
         try:
@@ -2729,10 +2736,47 @@ def _configured_test_dirs(cwd: Path, files: Optional[List[str]] = None) -> List[
             for hit in sorted((cwd / base).glob(d)) if any(ch in d for ch in "*?[") else [cwd / base / d]:
                 if hit.is_dir():
                     dirs.add(str(hit.relative_to(cwd)).replace("\\", "/"))
-    if not dirs:
+    if not dirs and not is_kit:
+        dirs = _other_pytest_cfg_dirs(cwd)   # pyproject·setup.cfg·tox.ini 설정이 있으면 그 testpaths
+    if not dirs:   # 설정이 없으면 종전대로 시험 파일 폴더 (기존 계약) — 단 대상은 위에서 .claude/·plugins/ 가 이미 빠진 목록
         dirs = {str(Path(t).parent).replace("\\", "/") for t in
                 files if fnmatch.fnmatch(t, "*test_*.py")}
     return sorted(dirs)
+
+
+def _other_pytest_cfg_dirs(cwd: Path) -> set:
+    """pytest.ini 외 pytest 설정 (pyproject [tool.pytest.ini_options] · setup.cfg [tool:pytest] · tox.ini [pytest]) 의 testpaths →
+    존재하는 상대 폴더 · 설정은 있는데 testpaths 가 없으면 «.» · 설정 자체가 없으면 빈 집합 (자동 수집 X)."""
+    out: set = set()
+    found = False
+    vals: List[str] = []
+    try:
+        import tomllib
+        data = tomllib.loads((cwd / "pyproject.toml").read_text(encoding="utf-8", errors="replace"))
+        sec = (data.get("tool") or {}).get("pytest", {}).get("ini_options")
+        if isinstance(sec, dict):
+            found = True
+            tp = sec.get("testpaths", [])
+            vals += tp.split() if isinstance(tp, str) else [str(x) for x in tp]
+    except (OSError, ValueError, ImportError):
+        pass
+    import configparser
+    for name, sect in (("setup.cfg", "tool:pytest"), ("tox.ini", "pytest")):
+        cp = configparser.ConfigParser(interpolation=None)
+        try:
+            cp.read(str(cwd / name), encoding="utf-8")
+        except (OSError, configparser.Error, UnicodeError):
+            continue
+        if cp.has_section(sect):
+            found = True
+            vals += cp.get(sect, "testpaths", fallback="").split()
+    if not found:
+        return out
+    for d in vals or ["."]:
+        for hit in sorted(cwd.glob(d)) if any(ch in d for ch in "*?[") else [cwd / d]:
+            if hit.is_dir():
+                out.add(str(hit.relative_to(cwd)).replace("\\", "/") or ".")
+    return out
 
 
 REGRESSION_STAMP = ".claude/state/regression-gate.json"
@@ -3325,6 +3369,7 @@ def _find_mvn(cwd: Path, mod: Path) -> Optional[str]:
 
 def _maven_failures(cwd: Path, mods: List[str], timeout: int, deadline: Optional[float] = None):
     """(실패 시험 집합 'module::Class::method', 요약, rc) — rc 0 통과 · 1 시험 실패 · 2 실행 오류(빌드 실패·mvn 없음)."""
+    import time   # 12-24 검토자 결함 2: 이 함수만 time 을 import 하지 않아 deadline 이 있으면 NameError (F821 · 12-17 부터)
     import xml.etree.ElementTree as ET
     fails, total, notes = set(), 0, []
     for m in mods:
@@ -6524,6 +6569,9 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
         if sel["full"] and not tests and not dirty and not mvn_mods:
             res["status"] = "blocked"
             res["reason"] = "전체 회귀가 필요하지만 실행할 시험 폴더를 찾지 못함 (pytest.ini testpaths 확인)"
+            if not ((cwd / ".claude-plugin" / "plugin.json").is_file() and (cwd / "plugins" / "exec_orch").is_dir()):
+                res["no_tests"] = True   # 12-24: 대상에 시험 없음 = «시험 없음» 기록 (통과 아님)
+                res["reason"] = "시험 없음 — 대상에 pytest 설정·시험 폴더가 없음 (통과로 치지 않음 · 시험 틀: setup/templates/target-tests/)"
         elif mvn_mods and not mem_block:
             # R396: Maven 저장소 — 모듈 전체 시험 (기준선 비교 없이 실패 = 차단 · 보수적)
             res["tests"] = ["maven:" + m for m in mvn_mods]

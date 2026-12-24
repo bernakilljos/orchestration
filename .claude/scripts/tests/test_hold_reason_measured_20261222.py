@@ -49,6 +49,11 @@ def rl(tmp_path, monkeypatch):
     monkeypatch.setattr(m, "_memory_state", lambda: "normal")
     monkeypatch.setattr(m, "_usage_state", lambda: "normal")
     _facts(m, monkeypatch, LOW)
+    # 12-24 «설계 100개 점검» 2번: 승인 번호·다른 세션·선행 R번호는 실제 기록과 대조 — 유효 사례 시험은 그 기록을 주입
+    monkeypatch.setattr(m, "_hold_waiting_approval_ids", lambda: {"appr-1234abcd"}, raising=False)
+    monkeypatch.setattr(m, "_hold_other_session_dispatches",
+                        lambda: [{"sid": "other-sess", "cid": "R375@x", "files": [".claude/scripts/request-ledger.py"]}], raising=False)
+    monkeypatch.setattr(m, "_hold_open_refs", lambda refs: set(refs), raising=False)
     return m
 
 
@@ -202,7 +207,7 @@ def test_control_real_high_load_accepted(rl, monkeypatch, reason):
     "승인 appr-1234abcd 대기 · gate113 커밋 뒤 실행",
     "사용자 결정 필요: «멈춰» 지시 · 재평가: 사용자 답변 뒤",
     "파일 충돌: 다른 세션이 request-ledger.py 수정 중 (Writer=1)",
-    "선행 의존: 앞 작업 결과 파일이 필요함",
+    "선행 의존: R1128 앞 작업 결과 파일이 필요함",
     "실측 조건: 같은 PC 의 무부하 기준선 필요 · 개발 단계 완료: 측정 스크립트 작성",
     "외부 조건: 다른 PC 실측 증거 도착 전 · 개발 단계 불가: 외부 PC 필요",
     "외부/사용자 결정: 검토자에게 blind 문항 24개를 요청했고 리뷰에 아직 없음 · 재평가: 문항이 올라오면",                       # 10:17:58 실기록
@@ -284,7 +289,7 @@ def test_review1_bare_category_word_appended_does_not_validate(rl, tail, blocked
 def test_review1_recap_not_bypassed_by_bare_word(rl):
     """MUST 1: 재차단 상한도 범주 낱말 덧붙이기로 뚫리지 않는다."""
     cid = f"R375@{K_NONE}"
-    dep = "선행 의존: 앞 작업 결과 파일이 필요함"
+    dep = "선행 의존: R1128 앞 작업 결과 파일이 필요함"
     for _ in range(rl._starvation_hold_max() * 2):
         assert _hold(rl, cid, dep, True)[0] == 0
     assert _hold(rl, cid, dep, True)[0] == 3
@@ -374,6 +379,6 @@ def test_review8_fingerprint_read_does_not_measure(rl, monkeypatch):
 def test_hold_does_not_reset_repeat_count(rl):
     """Stop 경로 검토 1: 보류는 반복 횟수(count)를 0 으로 되돌리지 않는다 (보류만 하는 턴 ≠ 진척)."""
     rl._auto_file(SID).write_text(json.dumps({"mark": "m1", "count": 2}), encoding="utf-8")
-    assert _hold(rl, f"R375@{K_NONE}", "선행 의존: 앞 작업 결과 파일이 필요함", False)[0] == 0
+    assert _hold(rl, f"R375@{K_NONE}", "선행 의존: R1128 앞 작업 결과 파일이 필요함", False)[0] == 0
     seen = _seen(rl)
     assert seen.get("count") == 2 and seen.get("mark") == "m1"

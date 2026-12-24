@@ -19,10 +19,10 @@ set DESC=
 rem --- Parse args ---
 :PARSE_ARGS
 if "%~1"=="" goto START
-if /i "%~1"=="--canva"       ( set MODE=canva   & shift & goto PARSE_ARGS )
-if /i "%~1"=="--image"       ( set MODE=image   & shift & set DESC=%~1 & shift & goto PARSE_ARGS )
-if /i "%~1"=="--video"       ( set MODE=video   & shift & set DESC=%~1 & shift & goto PARSE_ARGS )
-if /i "%~1"=="--check"       ( set MODE=check   & shift & goto PARSE_ARGS )
+if /i "%~1"=="--canva"       ( set "MODE=canva" & shift & goto PARSE_ARGS )
+if /i "%~1"=="--image"       ( set "MODE=image" & set "DESC=%~2" & shift & shift & goto PARSE_ARGS )
+if /i "%~1"=="--video"       ( set "MODE=video" & set "DESC=%~2" & shift & shift & goto PARSE_ARGS )
+if /i "%~1"=="--check"       ( set "MODE=check" & shift & goto PARSE_ARGS )
 shift & goto PARSE_ARGS
 
 :START

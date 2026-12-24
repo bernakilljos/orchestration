@@ -143,6 +143,10 @@ def test_hold_reason_gate_copy_file_conflict_rejected(env, monkeypatch, reason, 
     """245b7a38: gate47 DEV-IDLE 재발 원인 = 고정 사본에서 도는 게이트를 이유로 한 «파일 충돌» 보류를 원장이 받아 후보 0 → Stop 허용."""
     rl, ct, tmp = env
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", SA)
+    # 12-24 «설계 100개 점검» 2번: 승인 번호·다른 세션·선행 R번호는 실제 기록과 대조 → 유효 사례는 그 기록을 주입
+    monkeypatch.setattr(rl, "_hold_waiting_approval_ids", lambda: {"appr-1234", "appr-1234abcd"}, raising=False)
+    monkeypatch.setattr(rl, "_hold_other_session_dispatches", lambda: [{"sid": "other", "cid": "R375@x", "files": [".claude/scripts/request-ledger.py"]}], raising=False)
+    monkeypatch.setattr(rl, "_hold_open_refs", lambda refs: set(refs), raising=False)
     buf = io.StringIO()
     with contextlib.redirect_stderr(buf), contextlib.redirect_stdout(io.StringIO()):
         rc = rl.cmd_hold_next("R375@4f65157a51d625f3", reason, blocked=True)

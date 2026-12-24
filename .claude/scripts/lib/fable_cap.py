@@ -105,7 +105,8 @@ def _connect() -> sqlite3.Connection:
 
 def _project_id() -> str:
     root = os.environ.get("CLAUDE_PROJECT_DIR") or os.environ.get("ORCHESTRATION_ROOT") or os.getcwd()
-    return hashlib.sha1(os.path.normcase(os.path.abspath(root)).encode()).hexdigest()[:10]
+    from paths import canon   # 12-24 뿌리 2: 경로 정본 (lib/paths.py · 이 모듈은 lib 를 sys.path 에 넣음)
+    return hashlib.sha1(canon(root).encode()).hexdigest()[:10]
 
 
 def sync_project_metrics(c: sqlite3.Connection, since: float) -> int:

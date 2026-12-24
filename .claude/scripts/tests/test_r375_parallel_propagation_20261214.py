@@ -54,7 +54,7 @@ def kit(tmp_path, monkeypatch):
     (k / ".claude" / "scripts" / "lib").mkdir(parents=True)
     shutil.copy2(SRC / "merge-to-target.py", k / ".claude" / "scripts" / "merge-to-target.py")
     shutil.copy2(SRC / "lib" / "proc_lock.py", k / ".claude" / "scripts" / "lib" / "proc_lock.py")
-    _git(k, "init", "-q")
+    _git(k, "init", "-q", "-b", "main")   # 12-24 P2: 전파는 main 에 포함된 커밋만 — kit 정본 브랜치 이름(main)으로 (git 기본값 master 면 «main 참조 없음» 으로 보류)
     a = _commit(k, {".claude/rules/r1.md": "규칙 v1\n", ".claude/hooks/h.sh": "echo v1\n", "plugins/p/x.md": "플러그인 v1\n"}, "A")
     for n in ("KIT_MERGE_WORKTREE", "KIT_MERGE_PIN_SHA", "KIT_MERGE_SKIP_SAME", "KIT_MERGE_LOCK_WAIT_S", "KIT_MERGE_EMIT_RESULT"):
         monkeypatch.delenv(n, raising=False)

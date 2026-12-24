@@ -72,7 +72,8 @@ fi
 
 # pre-push: 원격에 없는 커밋이 담은 파일 전체의 크기 한도 (2026-12-14 · 커밋 훅을 건너뛴 커밋·다른 도구 커밋도 원격 반영 전에 잡는다)
 PP="$HOOKS_DIR/pre-push"
-if ! grep -q "pre-push.user" "$PP" 2>/dev/null && _keep_user_hook "$PP" 'vcs_size_limits'; then
+# 12-24 P3: «push-check-kit» 표식이 없는 옛 훅(용량 검사만)은 새 내용으로 다시 설치 (이미 설치된 PC 도 main 보호가 켜지게)
+if ! grep -q "push-check-kit" "$PP" 2>/dev/null && _keep_user_hook "$PP" 'vcs_size_limits'; then
   cat > "$PP" <<'PP_EOF'
 #!/usr/bin/env bash
 # 원격 호스트별 파일 크기 한도 — 1=차단 · 2=확인 불가·미측정은 경고만 (한도 정본 .claude/config/vcs-limits.json)
@@ -82,6 +83,15 @@ U="$(dirname "$0")/pre-push.user"
 if [ -x "$U" ]; then printf '%s\n' "$IN" | "$U" "$@" || exit $?; fi
 ROOT="$(git rev-parse --show-toplevel)"
 PY="$(command -v python || command -v python3)"
+# 12-24 P3 (두 차선 검토 #3): 원격 main 갱신 = 끝 트리 전체 게이트 통과 기록 필요 (문서만은 허용) · 판정 도구가 없으면 main 갱신 거부 (fail-closed)
+#   push-check-kit: kit 저장소에서만 — 이 설치기로 훅을 받은 다른 저장소의 main push 를 막지 않는다 (B3 게이트 실측: 시험 저장소 main push 2건 거부)
+#   kit 판정 = setup/modules(kit 에만 있음) 있고 kit-merge-manifest.json(전파 대상에만 생김) 없음 — plugins/exec_orch·.claude-plugin 은 전파 대상(IFRS·ICMAI 등)에도 복사돼 구분 못 함 (12-24 설계 검증 반례)
+if [ -d "$ROOT/setup/modules" ] && [ ! -f "$ROOT/.claude/state/kit-merge-manifest.json" ] && printf '%s\n' "$IN" | grep -q ' refs/heads/main '; then
+  if [ -z "$PY" ] || [ ! -f "$ROOT/.claude/scripts/gate-isolated.py" ]; then
+    echo "[pre-push] main 갱신 거부 — 게이트 판정 도구(python·gate-isolated.py) 없음" >&2; exit 1
+  fi
+  printf '%s\n' "$IN" | "$PY" -X utf8 "$ROOT/.claude/scripts/gate-isolated.py" --push-check || exit 1
+fi
 [ -n "$PY" ] && [ -f "$ROOT/.claude/scripts/lib/vcs_size_limits.py" ] || exit 0
 printf '%s\n' "$IN" | "$PY" -X utf8 "$ROOT/.claude/scripts/lib/vcs_size_limits.py" outgoing "$1" "$2" --root "$ROOT"
 [ $? -eq 1 ] && exit 1

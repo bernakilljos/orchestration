@@ -350,8 +350,11 @@ def run(repo: Path, runner=None, _shared: bool = False, snap: dict | None = None
     if st != pl.ACQUIRED:
         print(f"[gate-isolated] 잠금 상태 확인 불가 ({lock.name}) — 실행 안 함 (미검증)")
         return 1
+    _finished = False
+    _run_t0 = __import__("time").time()     # 12-24 A1 하루 게이트 횟수·합계 계측 (덮어쓰지 않는 실행별 기록)
     try:
         import time as _t
+        _note_interrupted(repo, running)   # 12-24: 남은 표식 = 지난 실행이 강제 종료·정전으로 끝남 (잠금을 잡았으니 주인은 없음) → 기록 뒤 덮어씀
         try:   # 같은 입력 대기자가 결과를 공유하도록 진행 중 표시 (주인 판정은 잠금 · 이 파일은 정보용)
             running.write_text(json.dumps({"tree": tree, "head": head, "env": env_key_fresh(), "pid": os.getpid(),
                                            "started": int(_t.time())}), encoding="utf-8")
@@ -415,14 +418,98 @@ def run(repo: Path, runner=None, _shared: bool = False, snap: dict | None = None
             res["bound"] = {"tests": len(res.get("tests") or []),
                             "nodeids": ((res.get("chunked") or {}).get("collect") or {}).get("nodeids"),
                             "policy_env_fp": res.get("env_fp"), "env": env_key()}
-        keep.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
+        _tmp = keep.with_name(keep.name + f".{os.getpid()}.tmp")       # 12-24 실패 경로 표: 임시 이름에 다 쓰고 → 이름 바꾸기 → 그다음 표식 삭제
+        _tmp.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
+        os.replace(_tmp, keep)
+        _finished = True          # 결과를 다 쓴 정상 종료 — 이때만 진행 표시를 지움 (중단·예외는 표시를 남겨 web-control 이 «중단» 으로 보게)
         ok = publish(repo, tree, keep)
         print(f"[gate-isolated] 종료 코드 {rc} · 결과 {keep.name} · 정본 {'복사' if ok else '복사 안 함 — 시험 중 다시 스테이징됨'}")
         return rc if ok or rc != 0 or snap else 4
     finally:
         if snap:
             _drop_worktree(repo, worktree_path(repo, tree))
+        # 12-24 상태 찌꺼기: 진행 표시(running.json · 정보용)를 끝나도 남겨 트리별 파일이 쌓이던 것 → 내 pid 가 쓴 것만 지움
+        #   (잠금은 놓기 전 · 다른 주인이 다시 쓴 표시는 pid 가 달라 그대로 · 결과를 다 쓴 정상 종료일 때만 — 예외·중단은 남겨 web-control «중단» 판정 유지)
+        try:
+            if _finished and json.loads(running.read_text(encoding="utf-8")).get("pid") == os.getpid():
+                running.unlink()
+        except (OSError, ValueError, AttributeError):
+            pass
+        _gate_run_log(repo, tree, _run_t0, _finished)
+        if not _finished:     # 예외 종료: 표식은 남기되(중단 판정용) 이미 기록했음을 적어 다음 실행이 중단을 두 번 세지 않게
+            try:
+                _d = json.loads(running.read_text(encoding="utf-8"))
+                if _d.get("pid") == os.getpid():
+                    _d["logged"] = True
+                    running.write_text(json.dumps(_d), encoding="utf-8")
+            except (OSError, ValueError, AttributeError):
+                pass
         pl.release(fd)   # 자기 fd 만 풀고 닫음 (파일은 남김 · 다른 주인 잠금에 영향 없음)
+
+
+GATE_RUNS_LOG = Path(".claude") / "logs" / "gate-runs.jsonl"
+
+
+def _note_interrupted(repo: Path, running: Path) -> None:
+    """잠금을 잡은 뒤에도 진행 표식이 남아 있으면 그 실행은 정상 종료하지 못했다 (정상 종료는 표식을 지움 · 예외도 finally 에서 기록) —
+    표식의 pid 가 아직 살아 있으면(같은 pid 재사용 등) 판정하지 않는다. 기록 = gate-runs.jsonl 에 interrupted 한 줄."""
+    import time as _t
+    try:
+        d = json.loads(running.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    if d.get("logged"):           # 예외 종료는 그 실행의 finally 가 이미 기록함
+        return
+    pid = d.get("pid")
+    pl = _proc_lib()
+    try:
+        if pl is not None and pid and pl.pid_state(int(pid)) == pl.ALIVE and int(pid) != os.getpid():
+            return
+    except Exception:  # noqa: BLE001 — 판정 불가면 기록만 남기지 않음 (게이트 진행엔 영향 없음)
+        return
+    try:
+        f = repo / GATE_RUNS_LOG
+        f.parent.mkdir(parents=True, exist_ok=True)
+        st = int(d.get("started") or 0)
+        with f.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps({"tree": str(d.get("tree", ""))[:12], "start": st, "end": None, "sec": None,
+                                 "finished": False, "interrupted": True, "pid": pid,
+                                 "day": _t.strftime("%Y-%m-%d", _t.localtime(st or _t.time()))}) + "\n")
+    except OSError:
+        pass
+
+
+def _gate_run_log(repo: Path, tree: str, t0: float, finished: bool) -> None:
+    """12-24 A1: 게이트 1회 = 1줄 append (트리·시작·끝·초·정상 종료 여부) — 같은 트리를 다시 돌려도 덮어쓰지 않음 · 실패해도 게이트 결과에 영향 없음."""
+    import time as _t
+    try:
+        f = repo / GATE_RUNS_LOG
+        f.parent.mkdir(parents=True, exist_ok=True)
+        end = _t.time()
+        with f.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps({"tree": tree[:12], "start": int(t0), "end": int(end), "sec": round(end - t0, 1),
+                                 "finished": bool(finished), "day": _t.strftime("%Y-%m-%d", _t.localtime(t0))}) + "\n")
+    except OSError:
+        pass
+
+
+def gate_runs_today(repo: Path, day: str | None = None) -> dict:
+    """하루 전체 게이트 횟수·합계 분 (기본 오늘 · 로컬 날짜) — 점검 보고·상태줄 값의 정본."""
+    import time as _t
+    day = day or _t.strftime("%Y-%m-%d")
+    n, sec = 0, 0.0
+    try:
+        for ln in (repo / GATE_RUNS_LOG).read_text(encoding="utf-8").splitlines():
+            try:
+                d = json.loads(ln)
+            except ValueError:
+                continue
+            if d.get("day") == day:
+                n += 1
+                sec += float(d.get("sec") or 0)
+    except OSError:
+        pass
+    return {"day": day, "runs": n, "minutes": round(sec / 60)}
 
 
 # ───────── 12-14 누적 스냅샷 병렬 회귀 + 순차 게시 ─────────
@@ -548,6 +635,110 @@ def _passing_result(repo: Path, rec: dict) -> tuple:
     if iso.get("env") is None or iso.get("env") != env_key():
         return None, "실행 환경 지문이 시험 때와 다름·미확정 — 다시 시험"
     return res, ""
+
+
+_ZERO_SHA = re.compile(r"^0+$")
+
+
+def _iv_kit():
+    """이 kit 의 independent_verifier (코드 지문 기준 정본) — 판정 대상 저장소가 아니라 이 파일 옆 lib 에서 읽는다."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("_iv_pushfp", Path(__file__).resolve().parent / "lib" / "independent_verifier.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def _commit_code_fp(repo: Path, commit: str) -> str:
+    """커밋 트리의 코드 지문 — independent_verifier.code_fingerprint(인덱스 ls-files -s)와 같은 줄 형식·같은 대상 판정.
+    조회·계산 실패 = "" (호출부가 근거 없음으로 거부)."""
+    import hashlib
+    try:
+        iv = _iv_kit()
+    except Exception:  # noqa: BLE001
+        return ""
+    out = _git(repo, "-c", "core.quotepath=off", "ls-tree", "-r", commit)
+    if out is None:
+        return ""
+    rows = []
+    for ln in out.splitlines():
+        meta, _, path = ln.partition("\t")
+        parts = meta.split()
+        if len(parts) == 3 and parts[1] == "blob" and iv._gate_input(path):
+            rows.append(f"{parts[0]} {parts[2]} 0\t{path}")
+    return hashlib.sha1("\n".join(rows).encode("utf-8")).hexdigest() if rows else ""
+
+
+def _result_by_code_fp(repo: Path, fp: str):
+    """코드 지문이 같은 통과 결과 (게이트 중 문서만 들어와 트리만 달라진 경우 · 커밋 훅·게시와 같은 기준 641ed5fa)."""
+    if not fp:
+        return None
+    for f in sorted((repo / ".claude" / "state").glob("regression-gate.*.json")):
+        try:
+            res = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if res.get("code_tree") == fp and res.get("status") in ("pass", "preexisting"):
+            return res
+    return None
+
+
+def push_check(repo: Path, lines: list) -> tuple:
+    """12-24 P3 (두 차선 검토 #3): 원격 main 갱신 = 올라갈 커밋 중 코드를 바꾼 커밋마다 그 트리의 전체 게이트 통과 기록 필요
+    (merge --ff-only·branch -f·update-ref 뒤도 같음 · 게이트 통과 코드 커밋 뒤 문서 커밋을 얹어도 문서 커밋은 게이트 불필요).
+    문서만 바꾼 커밋(doc-publish 허용 경로) = 통과 · 판정 불가(트리·변경 목록·커밋 목록 조회 실패) = 거부 · skip(시험 0건)은 코드 커밋 근거 아님.
+    lines = pre-push 표준 입력 «<로컬 ref> <로컬 sha> <원격 ref> <원격 sha>» · (허용, 사유)."""
+    dp = _doc_publish_mod()
+    for ln in lines:
+        parts = ln.split()
+        if len(parts) != 4 or parts[2] != "refs/heads/main":
+            continue
+        local, remote = parts[1], parts[3]
+        if _ZERO_SHA.match(local):
+            continue                                   # 원격 main 삭제는 다른 차단(승인 게이트 · 강제 push 금지)이 맡음
+        if _ZERO_SHA.match(remote):
+            commits = [local]                          # 원격에 main 이 없음 = 끝 커밋만 판정
+        else:
+            rl = _git(repo, "rev-list", "--reverse", f"{remote}..{local}")
+            if rl is None:
+                return False, "원격 main 대비 올라갈 커밋 목록 확인 불가 (원격 커밋을 먼저 받아 오기)"
+            commits = [c for c in rl.split() if c]
+        for c in commits:
+            changed = _git(repo, "diff-tree", "--no-commit-id", "-r", "--name-only", "--root", c)
+            if changed is None:
+                return False, f"커밋 {c[:12]} 의 바뀐 경로 확인 불가"
+            paths = [x for x in changed.splitlines() if x.strip()]
+            if dp is not None and paths and all(dp.doc_path_reason(x) == "" for x in paths):
+                continue                               # 문서만 = 게이트 불필요 (doc-publish 와 같은 허용 범위)
+            tree = (_git(repo, "rev-parse", c + "^{tree}") or "").strip()
+            if not tree:
+                return False, f"커밋 {c[:12]} 의 트리 확인 불가"
+            keep = repo / ".claude" / "state" / f"regression-gate.{tree[:12]}.json"
+            try:
+                res = json.loads(keep.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                res = None
+            if res is None or res.get("tree") != tree:
+                alt = _result_by_code_fp(repo, _commit_code_fp(repo, c))
+                if alt is None:
+                    if res is None:
+                        return False, f"코드 커밋 {c[:12]} (트리 {tree[:12]}) 의 전체 게이트 결과 없음 — 게이트 통과 뒤 올리기"
+                    return False, f"게이트 결과 트리 {str(res.get('tree'))[:12]} ≠ 커밋 트리 {tree[:12]}"
+                res = alt
+            if res.get("status") not in ("pass", "preexisting"):
+                return False, f"커밋 {c[:12]} 게이트 결과 = {res.get('status')} (통과 아님 · 코드 변경에 skip 불가)"
+    return True, ""
+
+
+def _doc_publish_mod():
+    try:
+        import importlib.util
+        sp = importlib.util.spec_from_file_location("doc_publish_pc", Path(__file__).resolve().with_name("doc-publish.py"))
+        m = importlib.util.module_from_spec(sp)
+        sp.loader.exec_module(m)
+        return m
+    except Exception:  # noqa: BLE001 — 못 읽으면 문서 예외 없이 게이트 기록을 요구 (더 엄격 · fail-closed)
+        return None
 
 
 class _NoGitLocation:
@@ -959,6 +1150,15 @@ if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "--scan-paths":
         _root = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(__file__).resolve().parents[2]
         print(json.dumps(scan_paths(_root), ensure_ascii=False))
+        sys.exit(0)
+    if len(sys.argv) > 1 and sys.argv[1] == "--push-check":    # 12-24 P3: pre-push 표준 입력을 받아 원격 main 갱신 판정 (1 = 거부)
+        _ok, _why = push_check(Path(__file__).resolve().parents[2], sys.stdin.read().splitlines())
+        if not _ok:
+            print(f"[pre-push] main 갱신 거부 — {_why}", file=sys.stderr)
+        sys.exit(0 if _ok else 1)
+    if len(sys.argv) > 1 and sys.argv[1] == "--today":         # 12-24 A1 하루 게이트 횟수·합계
+        _r = gate_runs_today(Path(__file__).resolve().parents[2], sys.argv[2] if len(sys.argv) > 2 else None)
+        print(f"[gate-isolated] {_r['day']} 전체 게이트 {_r['runs']}회 · 합계 {_r['minutes']}분 (목표 4회 이하)")
         sys.exit(0)
     if len(sys.argv) > 1 and sys.argv[1] == "--reuse-stats":
         _root = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(__file__).resolve().parents[2]

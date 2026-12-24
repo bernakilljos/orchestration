@@ -236,6 +236,16 @@ if !MISSING_COUNT! GTR 0 (
 )
 echo       Done
 
+rem 12-24 뿌리 2: 긴 경로(260자) 허용 - 설치할 때 한 번 (git 은 사용자 설정 · 레지스트리는 관리자 창일 때만 · 아니면 안내만)
+git config --global core.longpaths true >nul 2>&1
+reg query "HKLM\SYSTEM\CurrentControlSet\Control\FileSystem" /v LongPathsEnabled 2>nul | findstr /c:"0x1" >nul || (
+  reg add "HKLM\SYSTEM\CurrentControlSet\Control\FileSystem" /v LongPathsEnabled /t REG_DWORD /d 1 /f >nul 2>&1 && (
+    echo       긴 경로 허용 LongPathsEnabled=1 켬
+  ) || (
+    echo       [안내] 긴 경로 허용^(LongPathsEnabled=1^)은 관리자 권한 필요 - 관리자 창에서 setup 을 한 번 더 실행
+  )
+)
+
 echo [Module 01] Core files installed OK
 endlocal
 exit /b 0

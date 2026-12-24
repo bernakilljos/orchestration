@@ -69,13 +69,13 @@ def test_front_candidates_held_picks_later_one_then_waits_only_when_none(tmp_pat
     _prompt(tmp_path, "R9 남은 항목 수정해줘", SID)
     _write_state(tmp_path, _planned_state(monkeypatch))
     for cid in IDS[:12]:
-        assert _cli(tmp_path, LEDGER_PY, "hold-next", cid, "--reason", "앞 작업 결과 파일이 필요함").returncode == 0
+        assert _cli(tmp_path, LEDGER_PY, "hold-next", cid, "--reason", "외부 조건: 다른 PC 실측 증거 도착 전 · 개발 단계 불가: 외부 PC 필요").returncode == 0   # 12-24: 대상 없는 «앞 작업» = 거부
     g = _stop(tmp_path)
     assert g.returncode == 2 and IDS[12] in g.stderr, g.stderr[-400:]          # 목록 13번째(종전 저장 밖) 발견
     assert _cli(tmp_path, LEDGER_PY, "dispatch-start", IDS[12], "--agent", "main", "--lane", "read").returncode == 0
     assert _cli(tmp_path, LEDGER_PY, "dispatch-start", IDS[12], "--agent", "other", "--lane", "read").returncode == 3   # 중복 배정 X
     for cid in IDS[13:]:
-        assert _cli(tmp_path, LEDGER_PY, "hold-next", cid, "--reason", "앞 작업 결과 파일이 필요함").returncode == 0
+        assert _cli(tmp_path, LEDGER_PY, "hold-next", cid, "--reason", "외부 조건: 다른 PC 실측 증거 도착 전 · 개발 단계 불가: 외부 PC 필요").returncode == 0   # 12-24: 대상 없는 «앞 작업» = 거부
     assert _stop(tmp_path, active=True).returncode == 0                       # 실행 가능 후보가 정말 없을 때만 대기
     f = next((tmp_path / ".claude" / "state").glob("auto-continue-*.json"))
     d = json.loads(f.read_text(encoding="utf-8"))

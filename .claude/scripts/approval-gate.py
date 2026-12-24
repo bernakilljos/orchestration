@@ -32,6 +32,10 @@ _UPLOAD = (r"[^\n;&|]*?(?:(?:\s-d|\s--data[\w-]*|\s-F|\s--form[\w-]*|\s-Body)[=\
 RISK_PATTERNS = {
     "data_loss": [
         (r"\bDROP\s+TABLE\b", "DROP TABLE — 영구 데이터 삭제"),
+        # 12-24 검토자 새 결함 3: 표 하나보다 위험한 DB·스키마 통째 삭제가 통과하던 것
+        (r"\bDROP\s+(?:DATABASE|SCHEMA)\b", "DROP DATABASE/SCHEMA — DB·스키마 통째 삭제"),
+        (r"\bdropDatabase\s*\(", "MongoDB dropDatabase — DB 통째 삭제"),
+        (r"(?:^|[\s;&|'\"(])FLUSH(?:ALL|DB)\b(?![\w-])", "Redis FLUSHALL/FLUSHDB — 키 전부 삭제"),
         (r"\bTRUNCATE\b", "TRUNCATE — 테이블 비우기"),
         # 2026-11-08 P1: 줄 끝 고정($) 이라 닫는 따옴표가 붙으면 못 잡던 것 → 표 이름 뒤 WHERE 유무로 판정
         (r"\bDELETE\s+FROM\s+[\w.\[\]\"`]+(?![\w.\]\"`])(?!\s+WHERE\b)", "DELETE FROM (WHERE 없음) — 전체 삭제"),
@@ -99,6 +103,12 @@ RISK_PATTERNS = {
         (r"\b(anthropic|openai)\b[^\n]*\b(messages|completions|responses)\.create\b", "유료 모델 SDK 직접 호출"),
     ],
     "system": [
+        # 12-24 검토자 새 결함 4: main 보호(pre-push·pre-commit 훅)를 한 줄로 끄는 경로 — 일반 pull·push·훅 읽기는 통과
+        (r"\b(?:mv|rm|del|erase|unlink|chmod|chattr|attrib|icacls|cp|copy|Remove-Item|Move-Item|Rename-Item|Set-ItemProperty|Clear-Content)\b"
+         r"[^\n;&|]*\.git[\\/]+hooks\b", ".git/hooks 이동·삭제·권한 변경 — 커밋·push 보호 훅 무력화"),
+        (r"\bgit\b[^\n;&|]*\bconfig\b(?![^\n;&|]*--get)[^\n;&|]*\bcore\.hooksPath\b", "core.hooksPath 변경 — 보호 훅 위치 바꿔치기"),
+        (r"\bgit\b[^\n;&|]*\s-c\s+core\.hooksPath=", "git -c core.hooksPath= — 이번 명령만 보호 훅 끄기"),
+        (r"\bgit\b[^\n;&|]*\b(?:commit|push|merge|rebase|am|cherry-pick)\b[^\n;&|]*\s--no-verify\b", "--no-verify — 보호 훅 건너뛰기"),
         # 2026-11-12 (lottoclaude 10-04 수정 kit 반영): 예전 식 \bsetx\s+\w+ 는 대소문자 무시 + \w 가 한글까지 받아, 명령 속 글
         #   (커밋 메시지·진행로그 문장의 'setx 로')을 영구 환경변수 명령으로 봤다 — 이 세션 kit 커밋도 1회 차단. 영문 변수명이 뒤따를 때만.
         (r"(?<![A-Za-z0-9_])setx\s+[A-Za-z_][A-Za-z0-9_]*(\s|$)", "setx — 영구 환경변수"),

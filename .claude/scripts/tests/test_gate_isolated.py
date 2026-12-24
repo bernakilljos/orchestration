@@ -720,3 +720,80 @@ def test_e84cb641_publish_reverse_order_does_not_overwrite_newer(tmp_path, monke
     final = json.loads((repo / gi.GATE_REL).read_text(encoding="utf-8"))
     assert _git(repo, "write-tree") == box["t2"]
     assert final["tree"] == box["t2"], f"옛 T1 결과가 더 새 T2 를 덮음 (A={a_ok} B={out.strip()})"
+
+
+def test_running_marker_removed_after_finish_only_own(tmp_path, monkeypatch):
+    """12-24 상태 찌꺼기: 끝난 게이트의 진행 표시(running.json)가 남아 트리별로 쌓이던 것 — 내 것만 지우고 남의 것은 둔다."""
+    repo = _repo(tmp_path)
+    monkeypatch.setenv("ORCH_GATE_WORKTREE", str(tmp_path / "wt"))
+    tree = _git(repo, "write-tree")
+    st = repo / ".claude" / "state"
+    calls = []
+    gi.run(repo, _fake("regression", 2, calls))       # 진행 표시 정리는 스냅샷·기본 경로 공용 finally (snap 은 snapshot() 기록 dict 라 기본 경로로)
+    assert calls and not (st / "gate-isolated.running.json").exists()
+    # 반례: 다른 pid 가 쓴 표시는 실행 중 보았다면 지우지 않음 (실행기가 끝나기 직전 다른 주인 표시로 바뀐 경우)
+    marker = st / "gate-isolated.running.json"
+    def other_owner():
+        marker.write_text(json.dumps({"tree": tree, "pid": os.getpid() + 1}), encoding="utf-8")
+    gi.run(repo, _fake("regression", 2, calls, before=other_owner))
+    assert marker.exists() and json.loads(marker.read_text(encoding="utf-8"))["pid"] == os.getpid() + 1
+
+
+def test_running_marker_kept_when_runner_raises(tmp_path, monkeypatch):
+    """설계 검증 반례(12-24): 실행기가 예외로 끝나면 진행 표시를 남긴다 — web-control 은 «표시 있음 + 결과 없음» 을 중단으로 본다."""
+    repo = _repo(tmp_path)
+    monkeypatch.setenv("ORCH_GATE_WORKTREE", str(tmp_path / "wt"))
+    def boom(wt):
+        raise RuntimeError("실행기 중단")
+    with pytest.raises(RuntimeError):
+        gi.run(repo, boom)
+    assert (repo / ".claude" / "state" / "gate-isolated.running.json").exists()
+
+
+def _runs(repo):
+    f = repo / ".claude" / "logs" / "gate-runs.jsonl"
+    return [json.loads(x) for x in f.read_text(encoding="utf-8").splitlines()] if f.exists() else []
+
+
+def test_failure_path_forced_kill_marker_recorded_as_interrupted(tmp_path, monkeypatch):
+    """실패 경로 표 «강제 종료·정전»: 주인 없는 표식이 남아 있으면 다음 실행이 «중단됨» 을 1줄 기록하고 덮어쓴다."""
+    repo = _repo(tmp_path)
+    monkeypatch.setenv("ORCH_GATE_WORKTREE", str(tmp_path / "wt"))
+    st = repo / ".claude" / "state"
+    st.mkdir(parents=True, exist_ok=True)
+    (st / "gate-isolated.running.json").write_text(json.dumps({"tree": "deadbeef0000", "pid": 999999, "started": 1}), encoding="utf-8")
+    gi.run(repo, _fake("regression", 2, []))
+    rows = _runs(repo)
+    assert [r for r in rows if r.get("interrupted") and r["tree"] == "deadbeef0000"]
+    assert rows[-1]["finished"] is True and not (st / "gate-isolated.running.json").exists()
+
+
+def test_failure_path_exception_logged_once(tmp_path, monkeypatch):
+    """실패 경로 표 «예외»: 표식은 남기고(중단 판정) 그 실행이 1번 기록 · 다음 실행이 같은 중단을 다시 세지 않음."""
+    repo = _repo(tmp_path)
+    monkeypatch.setenv("ORCH_GATE_WORKTREE", str(tmp_path / "wt"))
+    def boom(wt):
+        raise RuntimeError("x")
+    with pytest.raises(RuntimeError):
+        gi.run(repo, boom)
+    gi.run(repo, _fake("regression", 2, []))
+    rows = _runs(repo)
+    assert len(rows) == 2 and rows[0]["finished"] is False and not any(r.get("interrupted") for r in rows)
+
+
+def test_failure_path_half_written_result_not_visible(tmp_path, monkeypatch):
+    """실패 경로 표 «결과 반쯤 씀»: 결과는 임시 이름에 쓰고 이름을 바꾼다 — 쓰다 죽으면 결과 파일은 없고 표식은 남는다."""
+    repo = _repo(tmp_path)
+    monkeypatch.setenv("ORCH_GATE_WORKTREE", str(tmp_path / "wt"))
+    real_replace = os.replace
+    def crash(src, dst):
+        if str(dst).endswith(".json") and "regression-gate" in str(dst) and str(src).endswith(".tmp"):
+            raise OSError("정전 흉내")
+        return real_replace(src, dst)
+    monkeypatch.setattr(gi.os, "replace", crash)
+    tree = _git(repo, "write-tree")
+    with pytest.raises(OSError):
+        gi.run(repo, _fake("pass", 0, []))
+    st = repo / ".claude" / "state"
+    assert not (st / f"regression-gate.{tree[:12]}.json").exists()
+    assert (st / "gate-isolated.running.json").exists()

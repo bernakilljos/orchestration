@@ -198,7 +198,7 @@ def test_hold_next_skips_only_constrained_work_for_this_session(tmp_path, monkey
     assert _cli(tmp_path, LEDGER_PY, "hold-next", a, "--reason", "회귀와 자원 측정이 서로 오염").returncode == 0
     g = _stop(tmp_path, background_tasks=GATE_BG)
     assert g.returncode == 2 and "둘째 작업" in g.stderr and "첫 작업" not in g.stderr
-    assert _cli(tmp_path, LEDGER_PY, "hold-next", b, "--reason", "앞 작업의 결과 파일이 필요").returncode == 0
+    assert _cli(tmp_path, LEDGER_PY, "hold-next", b, "--reason", "외부 조건: 다른 PC 실측 증거 도착 전 · 개발 단계 불가: 외부 PC 필요").returncode == 0   # 12-24: 대상 없는 «앞 작업» = 거부
     assert _stop(tmp_path, background_tasks=GATE_BG).returncode == 0
     assert (tmp_path / ".ai-collab" / "state.json").read_bytes() == before
     f = next((tmp_path / ".claude" / "state").glob("auto-continue-*.json"))

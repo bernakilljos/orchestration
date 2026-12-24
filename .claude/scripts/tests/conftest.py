@@ -299,12 +299,16 @@ class _ContractNodeRun:
 
 
 @pytest.fixture(autouse=True)
-def _fixed_commit_memory(monkeypatch):
+def _fixed_commit_memory(monkeypatch, tmp_path_factory):
     """시험 결과가 실행 PC 의 가상 메모리에 좌우되지 않게 고정 (2026-11-05: 90% 근처에서 게이트 의존 시험 18건이 갈렸다).
     메모리 게이트 자체를 시험하는 경우는 각 시험이 commit_memory 를 다시 바꾸거나 cm 을 직접 넘긴다."""
     lib = str(Path(__file__).resolve().parents[1] / "lib")
     if lib not in sys.path:
         sys.path.insert(0, lib)
+    # 12-24 R375 재발 방지(임시 검토자 5번): state_db.get_db_path 는 ORCHESTRATION_ROOT 를 먼저 본다 — 격리 게이트는 이 값을
+    #   게이트 폴더로 두므로, 바깥 값이 시험으로 새면 게이트 안과 밖의 DB 위치가 달라진다(phase17 ping_pong «skip:DB 없음»).
+    #   시험마다 빈 임시 폴더로 고정 · DB 위치가 필요한 시험은 지금처럼 직접 monkeypatch.setenv (이 값보다 뒤라 우선)
+    monkeypatch.setenv("ORCHESTRATION_ROOT", str(tmp_path_factory.mktemp("orch_root")))
     import repair_sandbox as sb
     monkeypatch.setattr(sb, "commit_memory", lambda: {"measured": True, "used_gb": 8.0, "limit_gb": 32.0,
                                                       "free_gb": 24.0, "phys_free_gb": 24.0, "percent": 25.0})

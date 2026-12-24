@@ -2607,6 +2607,86 @@ def _hold_measure_approvals() -> dict:
     return {"state": "high" if n > 0 else "low", "text": f"대기 중 승인 요청 {n}건"}
 
 
+# 12-24 임시 검토자 «설계 100개 점검» 2번: 글자만 맞으면 받아들이던 핑계 3종을 실제 기록과 대조 (조회 실패 = 근거 아님)
+_CL_APPR_ID_RX = re.compile(r"appr-[0-9a-z]+", re.I)
+_CL_REF_RX = re.compile(r"\bR\d+(?:@[0-9a-f]{6,})?")
+_CL_SESSION_HOLDER_RX = re.compile(r"다른\s*(?:계정\s*)?(?:세션|PC)|세션\s*[0-9a-f]{6,}", re.I)
+_CL_FILE_NAME_RX = re.compile(r"[\w.\-/\\]+\.(?:py|sh|bat|cmd|ps1|md|json|ya?ml|toml|ini|txt|js|ts)\b", re.I)
+_HOLD_OPEN_DONE = {"completed", "verified", "invalid_registration", "out_of_scope"}
+_HOLD_DISPATCH_MAX_H = 6          # 이보다 오래된 «시작만 있는» 배정은 진행 중으로 보지 않음 (끝 기록 없이 죽은 세션)
+
+
+def posixpath_base(p: str) -> str:
+    return str(p).replace("\\", "/").rstrip("/").rsplit("/", 1)[-1].lower()
+
+
+def _hold_waiting_approval_ids() -> "set | None":
+    """실제 대기 중 승인 요청 id 집합 (approval-gate 기록 · 읽기 전용) · 조회 불가 = None."""
+    try:
+        import sqlite3
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+        from state_db import get_db_path
+        con = sqlite3.connect(f"file:{get_db_path()}?mode=ro", uri=True, timeout=5)
+        try:
+            return {str(r[0]).lower() for r in con.execute(
+                "SELECT task_id FROM tasks WHERE task_file = '<approval-gate>' AND approval_state = 'waiting'")}
+        finally:
+            con.close()
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _hold_open_refs(refs) -> "set | None":
+    """사유에 적은 R번호·key 중 아직 끝나지 않은 것 — R번호 = 원장 상태 · key(R…@hex) = 협업 실행 후보 목록 · 조회 불가 = None."""
+    try:
+        reqs = {r.get("id"): r.get("status") for r in (_load().get("requests") or []) if isinstance(r, dict)}
+        runnable = set()
+        sp = ROOT / ".ai-collab" / "state.json"
+        if any("@" in x for x in refs) and sp.exists():
+            runnable = {x.get("id") for x in (json.loads(sp.read_text(encoding="utf-8")).get("runnable") or [])
+                        if isinstance(x, dict)}
+    except Exception:  # noqa: BLE001
+        return None
+    out = set()
+    for ref in refs:
+        if "@" in ref:
+            if any(str(k).startswith(ref) for k in runnable):
+                out.add(ref)
+        elif ref in reqs and reqs[ref] not in _HOLD_OPEN_DONE:
+            out.add(ref)
+    return out
+
+
+def _hold_other_session_dispatches() -> "list | None":
+    """다른 세션의 진행 중 배정(시작 기록만 있고 끝 기록 없음 · 최근 _HOLD_DISPATCH_MAX_H 시간) · 조회 불가 = None."""
+    me = (os.environ.get("CLAUDE_CODE_SESSION_ID") or "")[:36]
+    try:
+        lines = DISPATCH_LOG.read_text(encoding="utf-8", errors="replace").splitlines()[-4000:] if DISPATCH_LOG.exists() else []
+    except OSError:
+        return None
+    live = {}
+    now = datetime.now(timezone.utc)
+    for ln in lines:
+        try:
+            e = json.loads(ln)
+        except ValueError:
+            continue
+        k = (e.get("cid"), e.get("gen"))
+        if e.get("event") == "start":
+            live[k] = e
+        elif e.get("event") == "end":
+            live.pop(k, None)
+    out = []
+    for e in live.values():
+        try:
+            age_h = (now - datetime.fromisoformat(e.get("at"))).total_seconds() / 3600
+        except Exception:  # noqa: BLE001
+            continue
+        if e.get("sid") and e.get("sid") != me and age_h <= _HOLD_DISPATCH_MAX_H:
+            out.append({"sid": e.get("sid"), "cid": e.get("cid"), "files": list(e.get("files") or [])})
+    return out
+
+
 _HOLD_MEASURES = {"usage": "_hold_measure_usage", "memory": "_hold_measure_memory", "cpu": "_hold_measure_cpu",
                   "disk": "_hold_measure_disk", "approvals": "_hold_measure_approvals"}
 
@@ -2638,9 +2718,14 @@ def _hold_reason_audit(reason: str, blocked: bool = False, facts: "dict | None" 
         return False
 
     def approval(seg) -> "bool | None":
-        """승인 근거 — True 유효 · False 근거 없음 · None 승인 낱말 없음."""
-        if not _CL_APPROVAL_RX.search(seg):
+        """승인 근거 — True 유효 · False 근거 없음 · None 승인 낱말 없음.
+        12-24: appr-번호는 실제 대기 중인 승인 요청과 대조 (없는 번호·조회 실패 = 근거 아님)."""
+        if not _CL_APPROVAL_RX.search(seg) and not _CL_APPR_ID_RX.search(seg):
             return None
+        ids = [x.lower() for x in _CL_APPR_ID_RX.findall(seg)]
+        if ids:
+            waiting = _hold_waiting_approval_ids()
+            return bool(waiting) and any(i in waiting for i in ids)
         if _CL_APPROVAL_EVID_RX.search(seg):
             return True
         return fact("approvals")["state"] == "high"
@@ -2652,13 +2737,31 @@ def _hold_reason_audit(reason: str, blocked: bool = False, facts: "dict | None" 
             return None
         return bool(_seg_body(seg) >= 4 or user_reeval or re.search(r"(?:다른|외부)\s*(?:PC|환경|CI|도구|장비)", seg))
 
+    def other_session_ok(seg) -> bool:
+        """«다른 세션» 주장 = 다른 세션의 진행 중 배정이 실제로 있어야 · 파일 이름을 적었고 그 배정이 파일 목록을 남겼으면 겹쳐야."""
+        ds = _hold_other_session_dispatches()
+        if not ds:
+            return False
+        names = {posixpath_base(x) for x in _CL_FILE_NAME_RX.findall(seg)}
+        listed = [d for d in ds if d.get("files")]
+        if names and listed:
+            return any(names & {posixpath_base(f) for f in d["files"]} for d in listed)
+        return True
+
     def filedep(seg) -> "bool | None":
         if not _CL_FILEDEP_RX.search(seg):
             return None
         other = bool(_CL_OTHER_HOLDER_RX.search(seg))
         if (_CL_COMMIT_WAIT_RX.search(seg) or _GATE_RX.search(seg)) and not other:
             return False                           # 게이트·커밋·push·스테이징 대기 = 다른 세션·에이전트가 주체일 때만 제약
-        return other or bool(_CL_DEP_HOLDER_RX.search(seg))
+        if other:
+            # 12-24: «다른 세션» 은 실제 배정과 대조 · 하위 에이전트·워커 등 이 세션 안 주체는 종전대로
+            return other_session_ok(seg) if _CL_SESSION_HOLDER_RX.search(seg) else True
+        refs = _CL_REF_RX.findall(seg)
+        if refs:                                   # 12-24: 선행 의존 = 적은 R번호·key 가 실제로 아직 안 끝났을 때만
+            got = _hold_open_refs(refs)
+            return bool(got)
+        return False                               # «앞 작업»·«결과 필요» 만 = 대상 없음 → 근거 아님
 
     FD_WHY = ("보유 주체(다른 세션·에이전트·앞 작업·R번호) 없는 파일 충돌·의존 — 회귀 게이트는 고정 사본에서 실행 · "
               "게이트 스테이징·커밋·push 대기는 작업 폴더 개발을 막지 않음")

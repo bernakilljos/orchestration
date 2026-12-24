@@ -67,6 +67,21 @@ SKIP_PARTS = {"__pycache__", "backups", "state", "logs", "tasks", "context-cache
 SKIP_SUFFIX = {".pyc", ".bak", ".orig", ".log"}
 
 
+def _is_kit_test_rel(rel: str) -> bool:
+    """키트 자체 시험(= 키트 레포에서만 돌리는 층) 경로인가 — 대상으로 전파하지 않는다 (2026-12-24 시험 층 분리).
+    .claude/scripts/tests/ 전체(conftest.py 포함) · .claude/scripts/pytest.ini · plugins/<이름>/tests/ 아래 전부."""
+    r = rel.replace("\\", "/")
+    if r == ".claude/scripts/pytest.ini" or r.startswith(".claude/scripts/tests/"):
+        return True
+    p = r.split("/")
+    return len(p) >= 4 and p[0] == "plugins" and "tests" in p[2:-1]
+
+
+# 새 대상용 시험 틀 (setup/templates/target-tests/ → 대상 루트) — 대상에 pytest 설정도 tests/ 도 없을 때만
+TARGET_TEST_TEMPLATE = (("pytest.ini", "setup/templates/target-tests/pytest.ini"),
+                        ("tests/test_example.py", "setup/templates/target-tests/tests/test_example.py"))
+
+
 def md5(b: bytes) -> str:
     return hashlib.md5(b).hexdigest()
 
@@ -1881,6 +1896,29 @@ def _resolve_pin():
     return None if want else ""
 
 
+def _pin_on_main(pin: str) -> tuple:
+    """12-24 P2 (두 차선 검토 #2): 미검증 wip 전파 차단 — 고정 커밋이 main(원격 추적 origin/main · 없으면 로컬 main)에 포함될 때만 전파.
+    main 은 P3(원격 올림 직전 게이트 확인)로 전체 게이트 통과분만 받는다 → «main 포함» = 다른 PC 에서도 판정 가능한 게이트 통과 근거.
+    판정 불가(main 참조 없음·git 실패) = 전파 안 함 (fail-closed) · (허용 여부, 사유)."""
+    for ref in ("refs/remotes/origin/main", "refs/heads/main"):
+        try:
+            r = _git_kit("rev-parse", "-q", "--verify", ref + "^{commit}", timeout=30)
+        except (OSError, subprocess.SubprocessError):
+            return False, "git 실행 실패 — main 포함 판정 불가"
+        if r.returncode != 0:
+            continue
+        try:
+            a = _git_kit("merge-base", "--is-ancestor", pin, ref, timeout=30)
+        except (OSError, subprocess.SubprocessError):
+            return False, "git 실행 실패 — main 포함 판정 불가"
+        if a.returncode == 0:
+            return True, f"{ref} 에 포함"
+        if a.returncode == 1:
+            return False, f"고정 커밋 {pin[:12]} 이 {ref} 에 없음 (wip·미검증 커밋은 전파하지 않음)"
+        return False, f"main 포함 판정 실패 (rc {a.returncode})"
+    return False, "main 참조 없음 — 판정 불가"
+
+
 def _commit_time(sha: str):
     try:
         r = _git_kit("show", "-s", "--format=%ct", sha, timeout=30)
@@ -2078,6 +2116,11 @@ def _run_all(rest: list) -> int:
     if pin is None:
         print(f"[오류] 전파 커밋을 확정하지 못함 ({_PIN_ENV}) — 대상 변경 없음", file=sys.stderr)
         return 2
+    if apply and pin:
+        ok, why = _pin_on_main(pin)
+        if not ok:
+            print(f"[보류] 전파 안 함 — {why} · 대상 변경 없음", file=sys.stderr)
+            return 3
     env = dict(os.environ)
     env["KIT_MERGE_EMIT_RESULT"] = "1"
     if pin:
@@ -2448,7 +2491,8 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
         except Exception:
             _target_dirty = None
     stats = {k: [] for k in ("identical", "stale-kit", "target-custom", "auto-merged", "kit-only", "forced", "force-held",
-                             "changed-held", "pinned", "pin-error", "unsafe-held", "kit-uncommitted", "special-held")}   # changed-held = 확인 뒤 쓰기 직전 대상이 바뀌어 덮지 않음 (R375 7차)
+                             "changed-held", "pinned", "pin-error", "unsafe-held", "kit-uncommitted", "special-held",
+                             "test-removed", "test-kept")}   # test-* = 키트 시험 층 정리(전파 제외) · changed-held = 확인 뒤 쓰기 직전 대상이 바뀌어 덮지 않음 (R375 7차)
     # 이 도구가 마지막으로 써 넣은 내용 지문 — 그대로면 kit 소유 (커밋 전 버전을 복사했어도 갱신 가능)
     man_p = target / ".claude" / "state" / "kit-merge-manifest.json"
     try:
@@ -2615,6 +2659,36 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
             except OSError:
                 stats["unsafe-held"].append(rel)
                 continue
+            if _is_kit_test_rel(rel):
+                # 2026-12-24 시험 층 분리: 키트 시험은 대상에 새로 넣지 않는다. 이미 복사된 사본은 «kit 이력 판과 바이트 동일» 일 때만
+                #   (= stale-kit 판정 owned) 백업 후 삭제 · 대상이 고친 파일은 보존하고 보고.
+                if os.path.lexists(dst):
+                    try:
+                        db = dst.read_bytes()
+                    except OSError:
+                        stats["unsafe-held"].append(rel)
+                        continue
+                    if not owned(rel, db):
+                        stats["test-kept"].append(rel)
+                    else:
+                        if apply:
+                            (backup / rel).parent.mkdir(parents=True, exist_ok=True)
+                            shutil.copy2(dst, backup / rel)
+                            try:
+                                _pin_guard(target, rel)
+                                if dst.read_bytes() != db:        # 확인 뒤 대상이 바뀜 = 지우지 않음
+                                    raise _TargetChanged(str(dst), "삭제 직전 대상 파일이 바뀜 — 지우지 않음", "changed-held")
+                                os.unlink(dst)
+                            except (_TargetChanged, _PinHeld) as e:
+                                stats[e.kind].append(rel)
+                                continue
+                            except OSError as e:
+                                stats["changed-held"].append(rel)
+                                _HELD_WHY[str(dst)] = f"키트 시험 사본 삭제 실패({e.__class__.__name__}) — 그대로 둠"
+                                continue
+                            manifest.pop(rel, None)
+                        stats["test-removed"].append(rel)
+                continue
             if sb is None:                                 # 커밋에 없음(미추적·새로 만든 kit 파일) = 전파 X
                 stats["kit-uncommitted"].append(rel)
                 continue
@@ -2756,7 +2830,7 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
                     man_p.parent.mkdir(parents=True, exist_ok=True)
                     _txn_note(man_p)
                     man_p.write_text(json.dumps(manifest, ensure_ascii=False, indent=0), encoding="utf-8")
-                    _mark_prunable(backup, set(stats["stale-kit"]))
+                    _mark_prunable(backup, set(stats["stale-kit"]) | set(stats["test-removed"]))
                     print(f"  백업: {backup if _has_files(backup) else '(교체 없음)'}{_prune_backups(target)}")
                     _drop_empty(backup, force_backup)
                 return finish(1 if held else 0)
@@ -2819,6 +2893,7 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
                 with open(idx, "a", encoding="utf-8") as f:
                     f.write(line)
     _merge_vscode_settings(target, backup, apply, report, writer=derived)
+    _target_test_template(target, apply, report, writer=derived)
 
     if apply:
         man_p.parent.mkdir(parents=True, exist_ok=True)
@@ -2860,8 +2935,15 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
         print(f"    보류({_HELD_WHY.get(str(target / rel), '안전하게 쓸 수 없음')} — 성공 아님) {rel}")
     for rel in stats["pinned"]:
         print(f"    고정(대상 kit-merge-pin.txt · 덮지 않음" + ("  ⚠ kit 이 더 최근에 고침" if kit_newer(rel, target) else "") + f") {rel}")
+    for rel in stats["test-removed"]:
+        print(f"    키트 시험 사본 " + ("삭제(백업 보존)" if apply else "삭제 예정(적용 시 백업)") + f" {rel}")
+    for rel in stats["test-kept"]:
+        print(f"    키트 시험 경로지만 대상이 고친 파일 = 보존 {rel}")
     if apply:
         print("  " + _statusline_check(target))
+        _sm = _target_smoke(target, apply)
+        print(f"  전파 스모크 {'OK' if _sm['ok'] else '⚠ 실패'} ({_sm['sec']}초) · " + " · ".join(
+            f"{k}={'ok' if v['ok'] else 'FAIL'}({v['detail']})" for k, v in _sm["checks"].items()))
     for rel in stats["pin-error"]:
         print(f"    보류(고정 목록 읽기 실패·전파 중 고정 목록 변경 — 성공 아님 · 다시 전파 필요) {rel}")
     for rel in stats["special-held"]:
@@ -2875,7 +2957,7 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
     if rc == 2 and not (stats["pin-error"] or stats["unsafe-held"]):
         return 2
     if apply:
-        _mark_prunable(backup, set(stats["stale-kit"]))
+        _mark_prunable(backup, set(stats["stale-kit"]) | set(stats["test-removed"]))
         print(f"  백업: {backup if _has_files(backup) else '(교체 없음)'}{_prune_backups(target)}")
         _drop_empty(backup, force_backup)
     if stats["pin-error"]:                               # R375 40차: 중간 읽기 오류를 고정 성공으로 숨기지 않음
@@ -3235,6 +3317,100 @@ def _statusline_check(target: Path) -> str:
     return ("상태줄 점검: 대상 코드 = kit 정본(해시 일치) · " if ok is None else "⚠ 상태줄 점검: ") + msg
 
 
+def _has_pytest_config(root: Path) -> bool:
+    """대상 루트에 pytest 설정이 있나 — pytest.ini · tox.ini [pytest] · setup.cfg [tool:pytest] · pyproject [tool.pytest.ini_options]."""
+    if (root / "pytest.ini").is_file():
+        return True
+    for name, marker in (("tox.ini", "[pytest]"), ("setup.cfg", "[tool:pytest]"), ("pyproject.toml", "[tool.pytest.ini_options]")):
+        try:
+            if marker in (root / name).read_text(encoding="utf-8", errors="replace"):
+                return True
+        except OSError:
+            continue
+    return False
+
+
+def _target_test_template(target: Path, apply: bool, report: list, writer=None) -> None:
+    """2026-12-24 새 대상용 시험 틀 — 대상 루트에 pytest 설정도 tests/ 폴더도 없을 때만 복사 (있으면 절대 덮지 않음 · 이미 있는 파일 = 건너뜀)."""
+    if _has_pytest_config(target) or (target / "tests").exists():
+        return
+    rows = []
+    for rel, src in TARGET_TEST_TEMPLATE:
+        try:
+            data = _kit_src(src)
+        except OSError:
+            data = None
+        if data is None or (target / rel).exists():
+            return                                       # 틀이 kit 커밋에 없음 · 일부라도 이미 있음 = 아무것도 넣지 않음
+        rows.append((rel, data))
+    for rel, data in rows:
+        report.append(f"시험 틀 → {target / rel}")
+        if apply and writer is not None:
+            writer(rel, target / rel, data, None, "test-template", [s for r, s in TARGET_TEST_TEMPLATE if r == rel])
+
+
+def _smoke_run(cmd: list, target: Path, stdin: str, timeout: float) -> tuple:
+    """대상 코드 1회 실행 (창 없음 · 시간 제한) → (ok, 설명)."""
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(target), PYTHONUTF8="1")
+    kw = {"creationflags": 0x08000000} if os.name == "nt" else {}
+    try:
+        r = subprocess.run(cmd, input=stdin, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           cwd=str(target), env=env, timeout=timeout, **kw)
+    except subprocess.TimeoutExpired:
+        return False, f"시간 초과 {timeout:g}초"
+    except OSError as e:
+        return False, f"실행 불가 {e.__class__.__name__}"
+    return r.returncode == 0, f"rc={r.returncode}" + (f" out={len(r.stdout)}자" if r.stdout else "")
+
+
+def _target_smoke(target: Path, apply: bool) -> dict:
+    """2026-12-24 전파 직후 대상 스모크 (목표 10초 이내) — ① 상태줄 1회 렌더 ② PreToolUse 샘플 판정 1회(무해한 명령 · rc 0 = 차단 아님)
+    ③ settings 훅 배선(등록된 $CLAUDE_PROJECT_DIR 파일이 실제로 있는지). 결과 1줄을 <대상>/.claude/state/propagation-smoke.jsonl 에 append."""
+    import time as _t
+    t0 = _t.monotonic()
+    res = {"at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"), "target": str(target), "checks": {}}
+    sl = target / ".claude" / "scripts" / "statusline_context.py"
+    if sl.is_file():
+        ok, why = _smoke_run([sys.executable, "-X", "utf8", str(sl)], target,
+                             json.dumps({"session_id": "propagation-smoke", "cwd": str(target), "model": {"display_name": "smoke"},
+                                         "workspace": {"current_dir": str(target)}}), 5)
+        res["checks"]["statusline"] = {"ok": ok and "out=" in why, "detail": why if "out=" in why or not ok else why + " 출력 없음"}
+    else:
+        res["checks"]["statusline"] = {"ok": False, "detail": "상태줄 스크립트 없음"}
+    pg = target / ".claude" / "hooks" / "pre-dispatch-guard.py"
+    if pg.is_file():
+        ok, why = _smoke_run([sys.executable, "-X", "utf8", str(pg), "tool-dispatch.py", "pre"], target,
+                             json.dumps({"tool_name": "Bash", "tool_input": {"command": "echo smoke"}, "session_id": "propagation-smoke",
+                                         "hook_event_name": "PreToolUse"}), 3)
+        res["checks"]["pretooluse"] = {"ok": ok, "detail": why}
+    else:
+        res["checks"]["pretooluse"] = {"ok": False, "detail": "pre-dispatch-guard.py 없음"}
+    missing, total = [], 0
+    try:
+        cfg = json.loads((target / ".claude" / "settings.json").read_text(encoding="utf-8-sig"))
+        for ms in (cfg.get("hooks") or {}).values():
+            for m in ms or []:
+                for h in m.get("hooks", []):
+                    for rel in re.findall(r"\$\{?CLAUDE_PROJECT_DIR\}?/([^\s\"'&|;]+)", h.get("command", "")):
+                        total += 1
+                        if not (target / rel).exists() and rel not in missing:
+                            missing.append(rel)
+        res["checks"]["wiring"] = {"ok": not missing, "detail": f"참조 {total}개 · 없음 {len(missing)}" + (": " + ", ".join(missing[:5]) if missing else "")}
+    except (OSError, ValueError, AttributeError) as e:
+        res["checks"]["wiring"] = {"ok": False, "detail": f"settings.json 읽기 실패 {e.__class__.__name__}"}
+    res["sec"] = round(_t.monotonic() - t0, 1)
+    res["ok"] = all(c["ok"] for c in res["checks"].values())
+    if apply:
+        try:
+            p = target / ".claude" / "state" / "propagation-smoke.jsonl"
+            p.parent.mkdir(parents=True, exist_ok=True)
+            with open(p, "a", encoding="utf-8") as f:
+                f.write(json.dumps(res, ensure_ascii=False) + "\n")
+        except OSError:
+            res["record_failed"] = True
+    return res
+
+
 def _drop_empty(*dirs: Path) -> None:
     """예약했지만 쓰지 않은 백업 폴더만 지운다 (rmdir = 비어 있을 때만 성공 · 내용 있는 백업은 절대 안 지움)."""
     for d in dirs:
@@ -3577,7 +3753,7 @@ def _report_only(target: Path, only: set, stats: dict, manifest: dict, man_p: Pa
         man_p.parent.mkdir(parents=True, exist_ok=True)
         _txn_note(man_p)
         man_p.write_text(json.dumps(manifest, ensure_ascii=False, indent=0), encoding="utf-8")
-        _mark_prunable(backup, set(stats["stale-kit"]))
+        _mark_prunable(backup, set(stats["stale-kit"]) | set(stats["test-removed"]))
         print(f"  백업: {backup if _has_files(backup) else '(교체 없음)'}{_prune_backups(target)}")
         if stats.get("forced") and force_backup is not None:
             print(f"  강제 교체 원본 보존: {force_backup} ({len(stats['forced'])}개)")   # R375 7차: --only 보고에 강제 반영

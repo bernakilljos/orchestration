@@ -1,6 +1,7 @@
 @echo off
 chcp 65001 >nul
-setlocal
+rem 12-24 R1128: %%errorlevel%% inside ( ) is expanded when the block is read (0 even on failure) -> use delayed !errorlevel!
+setlocal EnableDelayedExpansion
 rem =====================================================
 rem quality-gate.bat - Quality gate check (Windows)
 rem =====================================================
@@ -14,21 +15,21 @@ rem ESLint
 if exist package.json (
   echo [Lint] Running...
   call npm run lint --if-present >nul 2>&1
-  if %errorlevel%==0 ( echo [PASS] Lint & set /a PASS+=1 ) else ( echo [FAIL] Lint & set /a FAIL+=1 )
+  if !errorlevel!==0 ( echo [PASS] Lint & set /a PASS+=1 ) else ( echo [FAIL] Lint & set /a FAIL+=1 )
 )
 
 rem Build
 if exist package.json (
   echo [Build] Running...
   call npm run build >nul 2>&1
-  if %errorlevel%==0 ( echo [PASS] Build & set /a PASS+=1 ) else ( echo [FAIL] Build & set /a FAIL+=1 )
+  if !errorlevel!==0 ( echo [PASS] Build & set /a PASS+=1 ) else ( echo [FAIL] Build & set /a FAIL+=1 )
 )
 
 rem Maven
 if exist pom.xml (
   echo [Maven] Running...
   call mvnw compile -q >nul 2>&1
-  if %errorlevel%==0 ( echo [PASS] Maven & set /a PASS+=1 ) else ( echo [FAIL] Maven & set /a FAIL+=1 )
+  if !errorlevel!==0 ( echo [PASS] Maven & set /a PASS+=1 ) else ( echo [FAIL] Maven & set /a FAIL+=1 )
 )
 
 echo.

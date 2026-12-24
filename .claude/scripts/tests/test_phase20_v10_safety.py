@@ -1719,6 +1719,38 @@ def test_r824_p0_baseline_or_rerun_error_cannot_become_preexisting(tmp_path, mon
     assert iv.regression_gate(_preexisting_repo(tmp_path / "ok"))["status"] == "preexisting"
 
 
+def _collect_error_repo(tmp_path):
+    """수집 오류 파일(없는 모듈 import)이 HEAD 에도 있는 저장소 + mod.py 동작 불변 수정 스테이징."""
+    r = _regress_repo(tmp_path)
+    (r / "tests" / "test_broken.py").write_text("import no_such_module_12_24\n\ndef test_x():\n    pass\n", encoding="utf-8")
+    _git(r, "add", "-A")
+    _git(r, "commit", "-q", "-m", "broken")
+    (r / "src" / "mod.py").write_text((r / "src" / "mod.py").read_text(encoding="utf-8") + "# note\n", encoding="utf-8")
+    _git(r, "add", "src/mod.py")
+    return r
+
+
+def test_collection_error_serial_rc2_stays_blocked(tmp_path, monkeypatch):
+    """12-24 67805607 후속(임시 검토자 6번): 직렬 pytest 는 수집 오류에서 «Interrupted» rc=2 로 멈춰 다른 시험이 안 돈다 →
+    _RX_FAILED 가 ERROR 줄을 읽어도 통과·preexisting 이 되면 안 된다 (blocked · 사유에 rc=2)."""
+    import independent_verifier as iv
+    monkeypatch.setenv("ORCH_GATE_WORKERS", "0")
+    res = iv.regression_gate(_collect_error_repo(tmp_path), force_full=True)
+    assert res["status"] == "blocked" and "rc=2" in res.get("reason", ""), res
+    assert any(f.endswith("tests/test_broken.py") for f in res.get("failures", [])), res
+
+
+def test_collection_error_parallel_is_read_as_failure_not_pass(tmp_path, monkeypatch):
+    """12-24 67805607: 병렬(xdist)에서 수집 오류 줄 «ERROR <파일>.py» 를 실패 항목으로 읽는다 — 통과로 보지 않고,
+    기준선에도 같은 오류면 비교 대상이 된다 (실패 0 = '실행 오류' 로만 막히던 것)."""
+    import independent_verifier as iv
+    monkeypatch.setenv("ORCH_GATE_WORKERS", "2")
+    res = iv.regression_gate(_collect_error_repo(tmp_path), force_full=True)
+    # 12-24 실측: 작은 저장소는 병렬로도 수집 오류에서 rc=2 → 직렬과 같이 blocked · 오류 파일은 실패 항목으로 읽힘(67805607)
+    assert res["status"] == "blocked" and "rc=2" in res.get("reason", ""), res
+    assert any(f.endswith("tests/test_broken.py") for f in res.get("failures", [])), res
+
+
 def test_pre_commit_hook_requires_matching_gate_stamp(tmp_path):
     r = _regress_repo(tmp_path)
     (r / "plugins").mkdir()

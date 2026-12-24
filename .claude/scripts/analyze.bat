@@ -49,7 +49,7 @@ if exist "package.json" (
 )
 
 rem .NET detection
-if exist "*.csproj" set STACK_DOTNET=.NET & set STACK_FRONTEND=.NET(Razor/Blazor)
+if exist "*.csproj" set "STACK_DOTNET=.NET" & set STACK_FRONTEND=.NET(Razor/Blazor)
 if exist "*.sln"    set STACK_DOTNET=.NET
 for /r . %%f in (*.csproj) do set STACK_DOTNET=.NET
 for /r . %%f in (*.sln)    do set STACK_DOTNET=.NET
@@ -91,9 +91,9 @@ rem ─────────────────────────�
 echo.
 echo [2/4] Counting files...
 
-set CNT_VUE=0 & set CNT_JS=0 & set CNT_TS=0 & set CNT_JSX=0
-set CNT_JAVA=0 & set CNT_CS=0 & set CNT_PY=0 & set CNT_GO=0
-set CNT_SQL=0 & set CNT_XML=0 & set CNT_YML=0
+set "CNT_VUE=0" & set "CNT_JS=0" & set "CNT_TS=0" & set CNT_JSX=0
+set "CNT_JAVA=0" & set "CNT_CS=0" & set "CNT_PY=0" & set CNT_GO=0
+set "CNT_SQL=0" & set "CNT_XML=0" & set CNT_YML=0
 
 for /r src %%f in (*.vue)  do set /a CNT_VUE+=1  2>nul
 for /r src %%f in (*.js)   do set /a CNT_JS+=1   2>nul

@@ -1,6 +1,7 @@
 @echo off
 chcp 65001 >nul
-setlocal
+rem 12-24 R1128: %%errorlevel%% inside ( ) is expanded when the block is read (0 even on failure) -> use delayed !errorlevel!
+setlocal EnableDelayedExpansion
 rem =====================================================
 rem deploy.bat - Deploy script (Windows)
 rem Usage: .claude\scripts\deploy.bat [--confirmed]
@@ -41,11 +42,11 @@ rem Build
 echo [2/4] Build...
 if exist package.json (
   call npm run build
-  if %errorlevel% NEQ 0 ( echo [FAIL] Build failed & exit /b 1 )
+  if !errorlevel! NEQ 0 ( echo [FAIL] Build failed & exit /b 1 )
 )
 if exist pom.xml (
   call mvnw clean package -DskipTests -q
-  if %errorlevel% NEQ 0 ( echo [FAIL] Maven build failed & exit /b 1 )
+  if !errorlevel! NEQ 0 ( echo [FAIL] Maven build failed & exit /b 1 )
 )
 
 rem SSH transfer

@@ -477,7 +477,11 @@ def test_blocked_recap_needs_hard_constraint(rl, monkeypatch):
     """T9 (같은 후보 최대 58회 재차단 실측): 보류+차단 합계가 starvation_hold_max × 2 를 넘으면 --blocked 도 거부 (rc 3) —
     승인·외부/사용자 결정·실측으로 받쳐진 자원 제약만 허용. 상한 이내의 명시 BLOCKED 는 종전대로."""
     cid = "R375@b10ckb10ckb10ckb"
-    dep = "선행 의존: 앞 작업 결과 파일이 필요함 · 재평가: 앞 작업 완료 뒤"
+    # 12-24 «설계 100개 점검» 2번: 승인 번호·다른 세션·선행 R번호는 실제 기록과 대조 → 유효 사례는 그 기록을 주입
+    monkeypatch.setattr(rl, "_hold_waiting_approval_ids", lambda: {"appr-1234", "appr-1234abcd"}, raising=False)
+    monkeypatch.setattr(rl, "_hold_other_session_dispatches", lambda: [{"sid": "other", "cid": "R375@x", "files": [".claude/scripts/request-ledger.py"]}], raising=False)
+    monkeypatch.setattr(rl, "_hold_open_refs", lambda refs: set(refs), raising=False)
+    dep = "선행 의존: R1128 앞 작업 결과 파일이 필요함 · 재평가: 앞 작업 완료 뒤"
     assert rl.cmd_hold_next(cid, dep) == 0
     assert rl.cmd_hold_next(cid, dep) == 0
     assert rl.cmd_hold_next(cid, dep, blocked=True) == 0          # 3회째 · 상한(2×2) 이내 = 명시 BLOCKED 허용

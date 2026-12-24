@@ -49,7 +49,9 @@ _SHELLS = {"cmd.exe", "powershell.exe", "pwsh.exe", "bash.exe", "sh.exe", "zsh",
 
 
 def _norm(p) -> str:
-    return os.path.normcase(os.path.abspath(str(p))).rstrip("\\/")
+    sys.path.insert(0, str(Path(__file__).resolve().parent)) if str(Path(__file__).resolve().parent) not in sys.path else None
+    from paths import canon   # 12-24 뿌리 2: 경로 정본 (lib/paths.py)
+    return canon(str(p)).rstrip("\\/")
 
 
 def config_dirs(home: Path | None = None) -> list[Path]:

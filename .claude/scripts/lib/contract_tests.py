@@ -103,7 +103,20 @@ def contract_tests_for(root: Path, rel: str, snap=None) -> list:
     if len(stem) < 4:                       # db.py 같은 짧은 이름은 언급 판정 불가 → 추적 안 함 (전체 회귀 몫)
         return []
     variants = {stem, stem.replace("-", "_"), stem.replace("_", "-")}
-    rx = re.compile(r"(?<![\w-])(" + "|".join(re.escape(v) for v in sorted(variants)) + r")(?![\w-])")
+    # 12-24 R375 a60ef0ea·두 차선 A3: 낱말만 같은 시험(«paths» 라는 단어)까지 고르던 과다 선택 축소 — 실제 참조 꼴만:
+    #   파일 이름(«<v>.py»·«<v>.sh» 등) · import/from · 점 경로(lib.<v>) · 따옴표 안 이름(import_module("<v>")·load("<v>"))
+    #   확장자 없는 대상(훅 이름 등)은 종전처럼 낱말 일치 (덜 고르면 계약을 놓치므로 보수적으로)
+    alt = "|".join(re.escape(v) for v in sorted(variants))
+    if Path(rel).suffix == ".py":
+        rx = re.compile(r"(?<![\w-])(?:" + alt + r")\.py\b"
+                        r"|\b(?:import|from)\s+(?:[\w.]+\.)?(?:" + alt + r")\b"
+                        r"|\bimport\s+[\w., ]*\b(?:" + alt + r")\b"
+                        r"|\b(?:lib|scripts|hooks|tool|prompt)\.(?:" + alt + r")\b"
+                        r"|[\"'](?:" + alt + r")[\"']"
+                        + "".join(r"|(?<![\w-])" + re.escape(v) + r"(?![\w-])" for v in sorted(variants) if v != stem))
+    #   ↑ 기존 계약(test_contract_tests_parse_conftest…): 이름과 다른 하이픈·밑줄 꼴(«my-tool» = 실행 이름)은 낱말 일치로 고름
+    else:
+        rx = re.compile(r"(?<![\w-])(" + alt + r")(?![\w-])")
     names = tuple(variants)          # 글자 그대로 들어 있지 않으면 정규식도 맞을 수 없다 — 없는 파일은 정규식 생략 (결과 같음)
     return [_rel(root, str(t)) for t, text in _test_texts(root, snap)
             if text is not None and any(n in text for n in names) and rx.search(text)]

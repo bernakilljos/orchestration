@@ -11,6 +11,7 @@ Smoke test for haiku-validate.py
 Exit: 0 = PASS/SKIP, 1 = FAIL
 """
 
+import json   # 12-24: except 절의 json.JSONDecodeError 가 미정의(F821)
 import os
 import subprocess
 import sys
