@@ -208,6 +208,15 @@ def test_failed_line_with_spaces_in_param_id_is_parsed():
     assert set(iv._RX_FAILED.findall(out)) == {win, "tests/test_b.py::test_y"}
 
 
+def test_failed_regex_catches_collection_error_lines():
+    # 12-24 게이트 실측: «6 errors» 가 수집 오류(ERROR <파일> - ...)라 nodeid 가 없어 실패 0 → 기준선 비교 없이 blocked
+    out = ("ERROR .claude\\scripts\\tests\\test_c.py - Attrib...\nERROR tests/test_d.py\n"
+           "FAILED tests/test_b.py::test_y - AssertionError: boom\nERROR tests/test_e.py::test_z - RuntimeError\n"
+           "1 failed, 3 errors")
+    assert set(iv._RX_FAILED.findall(out)) == {".claude\\scripts\\tests\\test_c.py", "tests/test_d.py",
+                                                "tests/test_b.py::test_y", "tests/test_e.py::test_z"}
+
+
 def test_syntax_check_treats_invalid_escape_warning_as_error(tmp_path):
     (tmp_path / "w.py").write_text('p = "C:' + chr(92) + 'scripts"\n', encoding="utf-8")   # "\s" 잘못된 이스케이프
     r = iv.staged_syntax_check(tmp_path, ["w.py"])

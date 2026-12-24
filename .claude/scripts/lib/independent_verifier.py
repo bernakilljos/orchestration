@@ -3261,7 +3261,9 @@ def syntax_gate(cwd: Path) -> Dict[str, Any]:
     return res
 # 2026-11-14: 매개변수 id 에 공백이 있으면 (예: [cd /c/x; git push origin main-True]) \S+ 가 못 읽어
 #   실패 0건으로 집계 → rc=1 '실행 오류' blocked 로 오분류되고 기준선 비교(신규 회귀 판정)를 못 했다
-_RX_FAILED = re.compile(r"^(?:FAILED|ERROR) (.+?\.py::.+?)(?: - .*)?$", re.M)
+# 12-24: 수집 오류 «ERROR <파일>.py - AttributeError…» 는 nodeid(::) 가 없어 못 잡았다 → rc=1 인데 실패 0 = «실행 오류» 로
+#   기준선 비교 없이 막혔다(HEAD 에도 있는 기존 수집 오류여도 모든 게이트 blocked) · 파일 단위 항목으로 넣어 기준선에서 그 파일을 다시 돈다
+_RX_FAILED = re.compile(r"^(?:FAILED|ERROR) (.+?\.py(?:::.+?)?)(?: - .*)?$", re.M)
 _RX_ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")   # 대상 pytest.ini 의 --color=yes 가 'FAILED' 앞에 색 코드를 붙였다(11-13: 60 failed 인데 failures [])
 
 
