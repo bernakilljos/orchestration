@@ -29,6 +29,14 @@ def _bash_path(p):
 RM = "rm" + " -rf"   # 시험 명령 조립 (이 파일을 고치는 셸 명령이 차단 훅에 걸리지 않게)
 
 
+def _py_rm(*dirs):
+    """승인 번호가 생기는 삭제 꼴 (명령줄에 직접 쓴 shutil.rmtree).
+    12-24: 12-23 appr-5bd082052cb4 계약(test_approval_gate_p0::test_hard_denied_form_makes_no_request) — 고정 차단
+    (block_dangerous_bash: rm -r·Remove-Item -Recurse·rd /s 등) 꼴은 승인해도 실행되지 않으므로 승인 요청을 만들지 않는다 →
+    이 파일의 «같은 작업 = 번호 1개» 계약은 번호가 생기는 이 꼴로 확인한다 (종전 rm/Remove-Item 으로 번호를 받던 4건이 깨짐)."""
+    return "python -c \"import shutil; [shutil.rmtree(p) for p in (%s)]\"" % ", ".join("r'%s'" % d for d in dirs)
+
+
 def test_r375_same_target_different_tool_reuses_one_request(tmp_root):
     """B·I: 도구만 바꿔도 같은 대상이면 번호 1개 · 다른 명령으로 승인 전용 X · 원래 명령만 1회."""
     t1_dir, t2_dir = _rand_dirs(tmp_root, 2)
@@ -38,24 +46,28 @@ def test_r375_same_target_different_tool_reuses_one_request(tmp_root):
         f"Remove-Item -Recurse -Force -LiteralPath '{t2_dir}','{t1_dir}'",
     ]
     ids = []
-    for c in cmds:
+    for c in cmds + [cmds[1]]:
         r = agd.run(_hook(c, str(tmp_root)))
         assert r is not None and r.rc == 2, c                       # 위험 감지는 도구와 무관하게 유지
+        if c is not cmds[1]:                                        # 고정 차단 꼴 = 번호 없이 안내만 (12-24 · _py_rm 설명)
+            assert "appr-" not in r.err and "고정 차단" in r.err, c
+            continue
         ids.append(_tid(r))
     assert len(set(ids)) == 1, ids                                  # 새 번호 남발 0
     assert len(gate.list_waiting()) == 1
     gate.approve(ids[0], gate.USER_APPROVER)
-    assert agd.run(_hook(cmds[2], str(tmp_root))).rc == 2           # 다른 명령 = 실행 불가 (원래 명령 안내)
-    assert agd.run(_hook(cmds[0], str(tmp_root))) is None           # 원래 명령만 1회
+    assert agd.run(_hook(cmds[2], str(tmp_root))).rc == 2           # 다른 명령 = 실행 불가
+    assert agd.run(_hook(cmds[1], str(tmp_root))) is None           # 승인된 명령만 1회
+    assert agd.run(_hook(cmds[1], str(tmp_root))).rc == 2           # 1회 소모 뒤 다시 차단
     assert t1_dir.exists() and t2_dir.exists()                      # 훅은 판정만 · 실제 파일은 그대로
 
 
 def test_r375_different_scope_gets_own_request(tmp_root):
     """A·E: 대상이 하나라도 다르면(범위 확대·축소) 같은 작업이 아니다 → 별도 요청 (승인 범위 재평가)."""
     a, b, c = _rand_dirs(tmp_root, 3)
-    r1 = agd.run(_hook(f'{RM} "{_bash_path(a)}" "{_bash_path(b)}"', str(tmp_root)))
-    r2 = agd.run(_hook(f'{RM} "{_bash_path(a)}" "{_bash_path(b)}" "{_bash_path(c)}"', str(tmp_root)))
-    r3 = agd.run(_hook(f"Remove-Item -Recurse -Force -LiteralPath '{a}'", str(tmp_root)))
+    r1 = agd.run(_hook(_py_rm(a, b), str(tmp_root)))
+    r2 = agd.run(_hook(_py_rm(a, b, c), str(tmp_root)))
+    r3 = agd.run(_hook(_py_rm(a), str(tmp_root)))
     assert len({_tid(r1), _tid(r2), _tid(r3)}) == 3
 
 
@@ -77,9 +89,9 @@ def test_r375_operation_key_is_dynamic_and_path_normalized(tmp_root):
 def test_r375_expired_or_withdrawn_request_not_reused(tmp_root):
     """G: 취소된 요청은 같은 작업이어도 재사용하지 않는다 (상태 전이 존중)."""
     d, = _rand_dirs(tmp_root, 1)
-    t1 = _tid(agd.run(_hook(f'{RM} "{_bash_path(d)}"', str(tmp_root))))
+    t1 = _tid(agd.run(_hook(_py_rm(d), str(tmp_root))))
     gate.withdraw(t1, "시험 취소")
-    t2 = _tid(agd.run(_hook(f"Remove-Item -Recurse '{d}'", str(tmp_root))))
+    t2 = _tid(agd.run(_hook(_py_rm(d), str(tmp_root))))
     assert t2 != t1
 
 
@@ -125,7 +137,7 @@ def test_r375_review1_concurrent_requests_one_number(tmp_root):
     """같은 명령이 동시에 8번 들어와도 승인 번호는 1개 (확인·등록 원자 처리)."""
     from concurrent.futures import ThreadPoolExecutor
     d, = _rand_dirs(tmp_root, 1)
-    cmd = f"Remove-Item -Recurse -Force -LiteralPath '{d}'"
+    cmd = _py_rm(d)
     with ThreadPoolExecutor(max_workers=8) as ex:
         ids = list(ex.map(lambda _: _tid(agd.run(_hook(cmd, str(tmp_root)))), range(8)))
     assert len(set(ids)) == 1, ids

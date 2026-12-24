@@ -200,6 +200,20 @@ def advance(goal_id: int, to_status: str, reason: str = "", actor: str = "superv
         )
         if isinstance(owner_token, str) and owner_token and c.total_changes == 0:
             return False                                  # 소유 상실·상태 변경됨 → 전환 기록 안 함
+        if to_status == "FAILED":
+            # 12-23 R795 Q05: FAILED 는 종결(재실행 경로 없음)인데 미시작 하위 작업이 pending 으로 영구히 남아
+            #   대기 적체로 집계됐다(실기록 46건 중 42건) → 같은 트랜잭션에서 그 goal 의 pending 만 cancelled 로 닫는다
+            #   (시작·완료 작업·다른 goal 작업은 그대로 · tasks 표 없는 DB 는 전환만)
+            try:
+                # review1052 L3: goal_tasks PK = (goal_id, task_id) → 한 작업이 여러 goal 에 걸릴 수 있다 —
+                #   아직 종결 안 된 다른 goal 이 같은 작업을 쓰면 닫지 않는다 (종결 goal 끼리만 공유면 닫음)
+                c.execute(
+                    "UPDATE tasks SET status='cancelled', completed_at=? WHERE status='pending' "
+                    "AND task_id IN (SELECT task_id FROM goal_tasks WHERE goal_id=?) "
+                    "AND task_id NOT IN (SELECT gt.task_id FROM goal_tasks gt JOIN goals g ON g.goal_id=gt.goal_id "
+                    "WHERE gt.goal_id<>? AND g.status NOT IN ('VERIFIED','FAILED'))", (now, goal_id, goal_id))
+            except sqlite3.OperationalError:
+                pass
         c.execute(
             "INSERT INTO goal_transitions (goal_id, from_status, to_status, reason, actor, ts) "
             "VALUES (?, ?, ?, ?, ?, ?)",
@@ -1100,6 +1114,47 @@ def _verify_output_passed(stdout: str, stderr: str, exit_code: int,
     return True
 
 
+def _acquire_goal_sandbox(sb_mod, goal_id, base_ref: str, held: dict) -> dict:
+    """한 execute_goal 안에서 goal 당 sandbox 1개 — 첫 task 가 만들고 뒤 task 는 같은 sandbox 재사용 (12-23 Fable 검증 결함 2).
+    종전: task 마다 create 를 다시 불러 두 번째부터 «이미 존재» 로 건너뜀. 이번 호출 전부터 있던 sandbox 는 재사용하지 않는다
+    (남은 찌꺼기일 수 있음 · fail-closed 유지 · test_phase2_e2e test_11)."""
+    key = f"g{goal_id}-safe"
+    if key in held:
+        return {"ok": True, "path": held[key]["path"], "branch": held[key].get("branch"), "reused": True}
+    r = sb_mod.create(key, base_ref=base_ref)
+    if r.get("ok"):
+        held[key] = {"path": r["path"], "branch": r.get("branch")}
+    return r
+
+
+def _apply_goal_sandbox(sb_mod, key: str, note: str) -> dict:
+    """검증 통과한 sandbox 반영 = 커밋 → 병합 → 병합 확인 (real_repair_chain 709-714 와 같은 순서 · 12-23 Fable 검증 결함 1).
+    종전: 커밋 없이 apply_merge → 작업 트리 변경이 branch 에 없어 병합할 것이 없는데 ok·applied 로 기록 (수정 유실).
+    반환: {ok, noop(변경 없음)} · {ok, merged_to(repair/verified/<key>), commit, needs_approval} · {ok False, reason}."""
+    cm = sb_mod.commit_changes(key, f"fix(supervisor): sandbox {key} {note}")
+    if not cm.get("ok"):
+        return {"ok": False, "reason": f"commit 실패: {cm.get('reason', '')}"[:200]}
+    if not cm.get("committed"):
+        return {"ok": True, "noop": True}
+    state = sb_mod._load_state()
+    entry = state.get(key) or {}
+    entry["last_test"] = {"cmd": "supervisor_verified", "exit_code": 0, "ts": int(time.time()),
+                          "stdout_tail": f"supervisor execute_goal {note}", "stderr_tail": ""}
+    state[key] = entry
+    sb_mod._save_state(state)
+    # review1052 S2 (12-23): main 직접 병합 금지 — apply_merge(main) 은 사용자 작업 폴더에서 checkout main·merge --no-ff 를
+    #   게이트·승인 없이 실행한다 (execution-contract § 3 «Git 병합 = 승인 유지»). 검증 완료 브랜치로만 올리고
+    #   (checkout 없는 update-ref 경로) main 반영은 승인 대기로 남긴다.
+    review_branch = f"repair/verified/{key}"
+    ar = sb_mod.apply_merge(key, target_branch=review_branch)
+    if not ar.get("ok"):
+        return {"ok": False, "reason": str(ar.get("reason", ""))[:200]}
+    target = ar.get("merged_to") or review_branch
+    if sb_mod._git("merge-base", "--is-ancestor", cm["commit"], target, check=False).returncode != 0:
+        return {"ok": False, "reason": f"병합 뒤 {target} 에 커밋 {cm['commit'][:12]} 없음"}
+    return {"ok": True, "merged_to": target, "commit": cm["commit"], "needs_approval": "main 병합"}
+
+
 def execute_goal(goal_id: int, owner_token=None) -> dict:
     """goal_tasks 조회 → tasks (JSON) 에서 cmd 추출 → runner.run → verify.
     사용자 지시 5 "허용된 명령 범위 내에서만" · _is_allowed_cmd 체크 필수.
@@ -1124,6 +1179,7 @@ def execute_goal(goal_id: int, owner_token=None) -> dict:
             "ORDER BY gt.sequence",
             (goal_id,)
         ).fetchall()
+    _held_sandboxes: dict = {}   # 12-23: 이번 호출에서 만든 goal sandbox (뒤 task 재사용 · 호출 전부터 있던 것은 재사용 X)
     for task_id, task_file, status in rows:
         if isinstance(owner_token, str) and owner_token and not _claim_owned(goal_id, owner_token):
             results["stopped_claim_lost"] = True           # 61차 P1: lease 상실 = 남은 task 부작용 실행 X (다른 실행자 소유)
@@ -1169,12 +1225,12 @@ def execute_goal(goal_id: int, owner_token=None) -> dict:
                     _spec_sb = _ilu2.spec_from_file_location("_sb", sb_path)
                     _sb = _ilu2.module_from_spec(_spec_sb)
                     _spec_sb.loader.exec_module(_sb)
-                    sb_result = _sb.create(f"g{goal_id}-safe", base_ref=spec_obj.get("sandbox_base") or "HEAD")
+                    sb_result = _acquire_goal_sandbox(_sb, goal_id, spec_obj.get("sandbox_base") or "HEAD", _held_sandboxes)
                     if sb_result.get("ok"):
                         _sandbox_cwd = sb_result["path"]
                         results.setdefault("sandboxes", []).append({
                             "task_id": task_id, "path": _sandbox_cwd,
-                            "branch": sb_result.get("branch"),
+                            "branch": sb_result.get("branch"), "reused": bool(sb_result.get("reused")),
                         })
                     else:
                         results.setdefault("sandbox_errors", []).append({
@@ -1296,7 +1352,9 @@ def execute_goal(goal_id: int, owner_token=None) -> dict:
             # 모든 task 통과 여부
             all_verified = (results["failed"] == 0
                             and results["verified"] == results["executed"]
-                            and results["executed"] > 0)
+                            and results["executed"] > 0
+                            # 12-23: sandbox 를 못 얻어 건너뛴 task 가 있으면 «전부 검증» 아님 (종전: 첫 task 만 돌고 apply)
+                            and not results.get("skipped_sandbox_unavailable"))
             applied, discarded, errors = [], [], []
             # 중복 goal_id 처리 (여러 task 가 같은 sandbox 참조 가능)
             seen = set()
@@ -1307,23 +1365,14 @@ def execute_goal(goal_id: int, owner_token=None) -> dict:
                 seen.add(sb_goal_key)
                 try:
                     if all_verified:
-                        # last_test 가 없으면 apply_merge 가 "테스트 미통과" 로 reject.
-                        # supervisor 가 자체 검증했으므로 bypass_test flag 로 mark.
-                        # repair_sandbox state 수동 업데이트 (last_test exit_code=0)
-                        _state = _sb2._load_state()
-                        _entry = _state.get(sb_goal_key) or {}
-                        _entry["last_test"] = {
-                            "cmd": "supervisor_verified",
-                            "exit_code": 0,
-                            "ts": int(time.time()),
-                            "stdout_tail": f"supervisor execute_goal verified={results['verified']}/{results['executed']}",
-                            "stderr_tail": "",
-                        }
-                        _state[sb_goal_key] = _entry
-                        _sb2._save_state(_state)
-                        ar = _sb2.apply_merge(sb_goal_key)
-                        if ar.get("ok"):
-                            applied.append({"goal_id": sb_goal_key, "merged_to": ar.get("merged_to")})
+                        ar = _apply_goal_sandbox(_sb2, sb_goal_key, f"verified={results['verified']}/{results['executed']}")
+                        if ar.get("ok") and ar.get("noop"):
+                            dr = _sb2.discard(sb_goal_key)   # 바뀐 파일 없음 = 병합할 것 없음 · sandbox 정리
+                            discarded.append({"goal_id": sb_goal_key, "reason": "no_changes(변경 없음)",
+                                              "discard_ok": dr.get("ok", False)})
+                        elif ar.get("ok"):
+                            applied.append({"goal_id": sb_goal_key, "merged_to": ar.get("merged_to"),
+                                            "commit": ar.get("commit"), "needs_approval": ar.get("needs_approval")})
                         else:
                             # apply 실패 → 원본 보호 위해 discard fallback
                             errors.append({"goal_id": sb_goal_key, "apply_error": ar.get("reason", "")[:120]})

@@ -810,7 +810,13 @@ def volume_guard(paths=None, write_paths: Optional[dict] = None, est_write_bytes
 
 
 ADMISSION_LEVELS = ("normal", "constrained", "blocked", "unknown")
-_ADM_THREAD_LOCK = threading.Lock()
+# 12-23 실행 증명(b522fc18) 발견: reserve_memory 가 _MemBook(이 잠금) 안에서 admission_now(같은 잠금)를 불러 재진입 불가 Lock 에서
+#   자기 자신을 기다렸다(pytest 밖 rc 124 · run_dag 경로) → 같은 스레드 재진입 허용(RLock) · 두 곳의 OS 파일 잠금은 서로 다른 파일
+# 잠금 순서 (바깥 → 안 · 반대 순서 금지): ① 이 스레드 잠금 → ② 예약 장부 파일 잠금(_MemBook · <장부>.lock)
+#   → ③ 히스테리시스 기록 파일 잠금(admission_now · <기록>.lock). admission_now 단독 호출은 ①→③ 만 잡는다.
+#   ③ 을 쥔 채 ② 를 잡는 경로는 없다(있으면 프로세스 간 교차 대기) · ②·③ 은 비차단 시도 + 횟수 상한이라 무한 대기 없음.
+#   같은 스레드에서 _MemBook 을 겹쳐 열지 말 것 — ② 는 fd 단위라 재진입이 안 되어 안쪽이 잠금 실패(ok=False)로 끝난다.
+_ADM_THREAD_LOCK = threading.RLock()
 
 
 def _num(raw, default: float, lo: float, hi: float, bad: list, key: str) -> float:
@@ -1771,14 +1777,22 @@ def apply_merge(goal_id: str, target_branch: str = "main") -> dict:
     # 현재 branch 저장
     cur = _git("branch", "--show-current")
     original_branch = cur.stdout.strip()
+    # 12-23 ce4fcf09: 가지 없는 HEAD(detached)에서 불러도 끝난 뒤 원래 커밋으로 돌아오게 기억 (종전: main 에 남음)
+    original_sha = "" if original_branch else _git("rev-parse", "--verify", "-q", "HEAD").stdout.strip()
     try:
         # main checkout + merge --ff-only
-        _git("checkout", "main")
+        co = _git("checkout", "main")
+        if co.returncode != 0:
+            # 12-23 ce4fcf09: 전환 실패(미커밋 변경 겹침·다른 worktree 가 main 사용)를 확인하지 않아 지금 가지에 병합하고
+            #   merged_to main 성공으로 보고하던 것 → 병합하지 않고 실패 반환 (작업 트리 그대로)
+            return {"ok": False, "reason": f"main 전환 실패 — 병합하지 않음 (원본 보호): {co.stderr.strip()[:200]}"}
         r = _git("merge", "--ff-only", branch)
         if r.returncode != 0:
             # fallback: 일반 merge (충돌 발생 가능)
             r = _git("merge", "--no-ff", "-m", f"fix(repair): sandbox {goal_id} merge", branch)
             if r.returncode != 0:
+                # 12-23: 충돌 상태(MERGE_HEAD·충돌 표지)로 main 에 남지 않게 병합 전으로 복구
+                _git("merge", "--abort", check=False)
                 return {"ok": False, "reason": f"merge 실패: {r.stderr.strip()[:200]}"}
         entry["status"] = "applied"
         entry["applied_at"] = int(time.time())
@@ -1788,6 +1802,8 @@ def apply_merge(goal_id: str, target_branch: str = "main") -> dict:
     finally:
         if original_branch and original_branch != "main":
             _git("checkout", original_branch, check=False)
+        elif not original_branch and original_sha:
+            _git("checkout", "--detach", original_sha, check=False)
 
 
 def preserve(goal_id: str, keep: bool = True) -> dict:

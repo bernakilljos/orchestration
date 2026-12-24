@@ -585,7 +585,112 @@ def _common_extra(ledger, gate, prop, now, git=_git) -> dict:
                                and r.get("status") not in ("done", "completed", "cancelled"))}
 
 
+TW_UNK = "UNKNOWN"
+TW_ACTIVE_S = 600         # 간선 흐름 표시 = 이 시간 안에 실제 기록된 이벤트가 있을 때만
+
+
+def _device_type() -> dict:
+    """TW-1 (e48a2308): 이 PC 장치 유형 — 사용자 설정(ORCH_DEVICE_TYPE) → OS 배터리 증거 · 판별 못 하면 UNKNOWN (추측으로 채우지 않음).
+    Windows = kernel32.GetSystemPowerStatus 1회 (새 프로세스 X · BatteryFlag 128 = 시스템 배터리 없음 · 255 = 알 수 없음)."""
+    v = os.environ.get("ORCH_DEVICE_TYPE", "").strip()
+    if v:
+        return {"type": _short(v), "evidence": "사용자 설정 ORCH_DEVICE_TYPE"}
+    try:
+        if os.name == "nt":
+            import ctypes
+
+            class _PS(ctypes.Structure):
+                _fields_ = [("ac", ctypes.c_ubyte), ("flag", ctypes.c_ubyte), ("pct", ctypes.c_ubyte),
+                            ("saver", ctypes.c_ubyte), ("life", ctypes.c_ulong), ("full", ctypes.c_ulong)]
+            ps = _PS()
+            if not ctypes.windll.kernel32.GetSystemPowerStatus(ctypes.byref(ps)) or ps.flag == 255:
+                return {"type": TW_UNK, "evidence": "전원 상태 조회 실패"}
+            if ps.flag & 128:
+                return {"type": "데스크톱 [추정]", "evidence": "시스템 배터리 없음 (GetSystemPowerStatus)"}
+            return {"type": "노트북", "evidence": "시스템 배터리 있음 (GetSystemPowerStatus)"}
+        bats = list(Path("/sys/class/power_supply").glob("BAT*"))
+        if bats:
+            return {"type": "노트북", "evidence": "/sys/class/power_supply 배터리"}
+    except Exception:
+        pass
+    return {"type": TW_UNK, "evidence": "장치 유형 증거 없음"}
+
+
+def topology(s: dict, now: float | None = None, git=_git, device=None) -> dict:
+    """TW-1 Digital Twin 2D (R375 3fec6744·b30b3fbf·e48a2308): snapshot 이 이미 읽은 결과만으로 노드·간선을 만든다
+    (새 수집·상주 X · 예외 = 장치 유형 1회 · 원격 주소 git 1회). 기록이 없는 노드 = UNKNOWN · 흐름(active) = 실제 이벤트 시각이 있을 때만."""
+    now = now or s.get("at") or time.time()
+
+    def recent(t) -> bool:
+        e = _epoch(t)
+        return e is not None and 0 <= now - e <= TW_ACTIVE_S
+
+    dev = device() if device else _device_type()
+    res, ag, gate = s.get("resources") or {}, s.get("agents") or {}, s.get("gate") or {}
+    prop, collab, req = s.get("propagation") or {}, s.get("collab") or [], s.get("request")
+    nxt, clo = s.get("next") or {}, s.get("closure")
+    hw_ok = res.get("hw") not in (None, UNK) and not res.get("stale")
+    led_file = (STATE / "request-ledger.json").exists()
+    collab_file = (ROOT / ".ai-collab" / "state.json").exists()
+    web = _web_base(git)
+    peers = [p for p in (s.get("fleet") or {}).get("pcs", [])[1:]]
+    n = []
+
+    def node(i, label, state, detail, observed=True):
+        n.append({"id": i, "label": label, "state": state if observed else TW_UNK, "detail": _short(detail), "observed": bool(observed)})
+
+    node("pc", "이 PC", dev["type"] if hw_ok or dev["type"] != TW_UNK else TW_UNK,
+         f"장치 {dev['type']} ({dev['evidence']}) · {res.get('hw') or UNK}" + (" · 자원 기록 오래됨" if res.get("stale") else ""),
+         observed=hw_ok or dev["type"] != TW_UNK)
+    for k, p in enumerate(peers):
+        node(f"peer{k}", p.get("name") or "다른 PC", NORECV, "상태를 보내는 기록 경로 없음 — 정상도 실패도 아님", observed=False)
+    poll = nxt.get("last_poll")
+    node("collab", "ChatGPT 협업", ("새 지시" if any(str(c.get("ack", "")).startswith("새 지시") for c in collab) else "최신 보고") if collab else WAIT,
+         (f"최근 poll {poll} · " if poll else "") + (f"요청 {len(collab)}건 · 최근 {collab[0]['id']} {collab[0]['received']}" if collab else "보고한 협업 요청 없음"),
+         observed=collab_file)
+    node("orch", "Orchestration 세션", (req or {}).get("status") or WAIT,
+         (f"{req['id']} {req['desc']}" + (" · STALE" if req.get("stale") else "")) if req else (s.get("note") or "실행 요청 없음"),
+         observed=led_file)
+    node("gate", "회귀 게이트", RUN if gate.get("running") else gate.get("last_kind") or UNK,
+         f"실행 {len(gate.get('running') or [])}개 · 최근 {gate.get('last_tree') or '-'} {gate.get('last_kind') or ''}",
+         observed=bool(gate.get("running")) or gate.get("last_status") not in (None, UNK))
+    node("agents", "Agent pool", f"실행 {len(ag.get('running') or [])}개",
+         " · ".join(x["desc"] for x in (ag.get("running") or [])[:3]) or "실행 중인 하위 Agent 없음", observed=ag.get("known"))
+    node("ledger", "원장", f"열린 요청 {s.get('ledger_open', 0)}건",
+         f"요청 원장 {'있음' if led_file else '없음'} · 협업 원장 {'있음' if collab_file else '없음'}"
+         + (f" · {clo['id']} 종결 {clo['done']}/{clo['total']}" if clo else ""), observed=led_file or collab_file)
+    node("github", "GitHub", f"kit {s.get('kit_head')}" if s.get("kit_head") else UNK,
+         (f"원격 {web[len('https://github.com/'):]}" if web else "원격 GitHub 주소 미확인") + (f" · HEAD {s.get('kit_head')}" if s.get("kit_head") else ""),
+         observed=bool(s.get("kit_head")))
+    tg = prop.get("targets") or []
+    node("prop", "전파 대상", f"{sum(t['state'] == DONE for t in tg)}/{len(tg)} 현재 HEAD" if tg else UNK,
+         " · ".join(f"{t['target']} {t['state']}" for t in tg[:4]) or "전파 기록 없음 (kit 복사 기록만 표시)", observed=bool(tg))
+
+    obs = {x["id"]: x["observed"] for x in n}
+    gate_ev = bool(gate.get("running")) or recent(gate.get("last_at"))
+    rel = [("collab", "orch", "지시·보고", recent(poll) or any(recent(c.get("reported_at")) for c in collab)),
+           ("pc", "orch", "실행", bool(req) and req.get("status") not in ("done", "completed", "cancelled") and not req.get("stale")),
+           *[(f"peer{k}", "orch", "미수신", False) for k in range(len(peers))],
+           ("orch", "agents", "하위 Agent", bool(ag.get("running"))),
+           ("orch", "gate", "회귀", gate_ev),
+           ("orch", "ledger", "기록", any(recent(e.get("t")) for e in s.get("events") or [] if e.get("src") == "요청 원장")),
+           ("orch", "github", "커밋", False),
+           ("github", "prop", "kit 복사", any(recent(t.get("at")) for t in tg))]
+    edges = [{"from": a, "to": b, "label": lb, "state": ("active" if act else "idle") if obs.get(a) and obs.get(b) else "unknown"}
+             for a, b, lb, act in rel]
+    return {"nodes": n, "edges": edges, "active_window_s": TW_ACTIVE_S}
+
+
 def snapshot(rid: str | None = None, now: float | None = None, git=_git) -> dict:
+    s = _snapshot(rid, now, git)
+    try:
+        s["topology"] = topology(s, s.get("at"), git)
+    except Exception as e:                         # 패널 실패가 관제 전체를 막지 않음 — 원인만 표시
+        s["topology"] = {"nodes": [], "edges": [], "error": f"토폴로지 계산 실패: {type(e).__name__}"}
+    return s
+
+
+def _snapshot(rid: str | None = None, now: float | None = None, git=_git) -> dict:
     now = now or time.time()
     ledger = _read_json(STATE / "request-ledger.json", {}) or {}
     req = _pick_request(ledger, rid)
@@ -729,6 +834,12 @@ summary{cursor:pointer}li summary{list-style:none}li summary::-webkit-details-ma
 footer{display:flex;justify-content:space-between;align-items:center;gap:12px}
 button{background:#1d4ed8;color:#fff;border:0;border-radius:8px;padding:9px 18px;font:inherit;cursor:pointer;white-space:nowrap;flex:none}
 button[disabled]{background:#26344b;color:#9fb0c8;cursor:not-allowed}
+.twin{margin-bottom:16px}.twin svg{display:block;width:100%;height:auto;max-height:420px}
+.tw-e{stroke:var(--line);stroke-width:2;fill:none}.tw-e.active{stroke:var(--unk);stroke-width:3;stroke-dasharray:10 6;animation:twflow 1.2s linear infinite}
+.tw-e.unknown{stroke:#3a4a63;stroke-dasharray:3 6}.tw-l{fill:var(--sub);font-size:11px}
+.tw-n rect{fill:var(--in);stroke:var(--line);stroke-width:1.5}.tw-n{cursor:pointer}.tw-n:focus{outline:none}.tw-n:focus rect,.tw-n.sel rect{stroke:var(--acc);stroke-width:2.5}
+.tw-n.ok rect{stroke:var(--ok)}.tw-n.unk rect{stroke:var(--unk);stroke-dasharray:5 4}.tw-n text{fill:var(--tx);font-size:14px;font-weight:600}.tw-n text.s{fill:var(--sub);font-size:12px;font-weight:400}
+.tw-n.unk text.s{fill:var(--unk)}@keyframes twflow{to{stroke-dashoffset:-32}}@media (prefers-reduced-motion:reduce){.tw-e.active{animation:none}}
 @media (max-width:1280px){.flow{grid-template-columns:repeat(4,minmax(0,1fr))}.st:nth-child(4n)::after{content:''}}
 @media (max-width:1000px){.grid3,.grid2{grid-template-columns:1fr}}
 @media (max-width:760px){body{padding:14px 16px}header{display:block}.right{text-align:left;margin-top:8px;white-space:normal}
@@ -737,6 +848,8 @@ button[disabled]{background:#26344b;color:#9fb0c8;cursor:not-allowed}
 <header><div><h1>개발 관제</h1><div class="req" id="req">불러오는 중…</div></div>
 <div class="right sub"><b>로컬 관제</b> · 이 PC 전용<br><span id="head"></span></div></header>
 <section class="flow" id="flow" aria-label="작업 흐름"></section>
+<section class="card twin" id="twin-panel" aria-label="Digital Twin 토폴로지"><h2>Digital Twin · 2D 토폴로지 <small>기록된 상태만 · 흐름 = 최근 10분 실제 이벤트 · 점선 테두리 = UNKNOWN · 노드를 누르면 상세</small></h2>
+<div id="twin"></div><div class="sub" id="twd">노드를 누르면 근거가 여기 표시됩니다</div></section>
 <section class="grid3">
  <div class="card"><h2>진행률 <small id="pscope"></small></h2><div id="prog"></div></div>
  <div class="card"><h2>Agent · 회귀시험 <small id="agsub"></small></h2><div id="ag"></div></div>
@@ -771,6 +884,22 @@ function gauge(n,p,d){return '<div class="g"><span>'+esc(n)+'</span>'+bar(p)+'<s
 function links(c){const l=Object.entries(c.links||{}).filter(x=>x[1].startsWith('https://github.com/'));
  return l.length?l.map(x=>'<a href="'+esc(x[1])+'" target="_blank" rel="noopener noreferrer">'+esc(x[0])+'</a>').join(' · '):'<code>'+esc(c.report_head||'없음')+'</code>'}
 function row(n,v){return v===''||v==null?'':'<dt>'+esc(n)+'</dt><dd>'+v+'</dd>'}
+// TW-1: 배치 좌표만 화면 고정 — 노드·상태·간선은 서버 기록 (다른 PC 는 기록에 있는 만큼 아래로)
+const TWP={collab:[500,40],pc:[140,140],orch:[500,190],agents:[860,120],gate:[860,250],ledger:[670,320],github:[330,320],prop:[500,410]};
+let twSel=null,twLast=null;
+function twPos(id,i){if(TWP[id])return TWP[id];return [140,250+90*(+String(id).replace('peer','')||0)]}
+function twDetail(){const n=twLast&&twLast.nodes.filter(x=>x.id===twSel)[0];
+ $('twd').innerHTML=n?'<b>'+esc(n.label)+'</b> · '+esc(ko(n.state))+' · '+esc(n.detail):'노드를 누르면 근거가 여기 표시됩니다'}
+function twin(t){twLast=t;if(!t||!t.nodes.length){$('twin').innerHTML='<div class="미측정">'+esc((t&&t.error)||'토폴로지 기록 없음 (UNKNOWN)')+'</div>';return}
+ const P={};let h=460;t.nodes.forEach((n,i)=>{P[n.id]=twPos(n.id,i);h=Math.max(h,P[n.id][1]+50)});
+ const W=170,H=56;let o='<svg viewBox="0 0 1000 '+h+'" role="img" aria-label="Digital Twin 토폴로지">';
+ t.edges.forEach(e=>{const a=P[e.from],b=P[e.to];if(!a||!b)return;
+  o+='<path class="tw-e '+esc(e.state)+'" d="M'+a[0]+' '+a[1]+' L'+b[0]+' '+b[1]+'"/><text class="tw-l" x="'+((a[0]+b[0])/2+6)+'" y="'+((a[1]+b[1])/2-6)+'">'+esc(e.label)+(e.state==='unknown'?' ?':'')+'</text>'});
+ t.nodes.forEach(n=>{const p=P[n.id],k=n.observed?(TONE[ko(n.state)]==='완료'?'ok':''):'unk';
+  o+='<g class="tw-n '+k+(n.id===twSel?' sel':'')+'" tabindex="0" data-id="'+esc(n.id)+'"><title>'+esc(n.detail)+'</title><rect x="'+(p[0]-W/2)+'" y="'+(p[1]-H/2)+'" width="'+W+'" height="'+H+'" rx="10"/>'
+   +'<text x="'+p[0]+'" y="'+(p[1]-4)+'" text-anchor="middle">'+esc(n.label)+'</text><text class="s" x="'+p[0]+'" y="'+(p[1]+16)+'" text-anchor="middle">'+esc(String(ko(n.state)).slice(0,22))+'</text></g>'});
+ $('twin').innerHTML=o+'</svg>';
+ $('twin').querySelectorAll('.tw-n').forEach(g=>{const f=()=>{twSel=g.getAttribute('data-id');twin(twLast)};g.onclick=f;g.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' ')f()}});twDetail()}
 let busy=false;
 async function tick(){if(document.hidden||busy)return;busy=true;
  try{const r=await fetch('/api/state?t='+T,{cache:'no-store'});const s=await r.json();
@@ -779,6 +908,7 @@ async function tick(){if(document.hidden||busy)return;busy=true;
  $('flow').innerHTML=s.stages.length?s.stages.map(x=>{const c=cls(ko(x.state));const k=c==='진행'?'cur':c==='실패'?'fail':'';
   const d=x.name==='요청'?iso(x.detail):ko(x.detail);
   return '<div class="st '+k+'"><h3>'+esc(x.name)+'</h3><div class="s '+esc(c)+'">'+(ICON[x.state]||'○')+' '+esc(ko(x.state))+'</div><div class="d">'+esc(d)+'</div></div>'}).join(''):'<div class="sub">표시할 요청 없음</div>';
+ twin(s.topology);
  const c=s.closure,pg=s.progress;$('pscope').textContent=c?c.id+' 검토 항목 기준':'';
  $('prog').innerHTML=(c?'<div class="big"><b>'+c.done+'</b><span>/ '+c.total+'건 종결 · '+c.pct+'% · '+(c.total-c.done)+'건 남음</span></div><div class="bar"><i style="width:'+c.pct+'%"></i></div>'
    +(c.recent.length?'<h4>최근 종결</h4><ul>'+c.recent.map(x=>'<li><code>'+esc(x.key)+'</code> <span class="sub">'+iso(x.at)+'</span></li>').join('')+'</ul>':''):'<div class="sub">협업 검토 항목 기록 없음 (미측정)</div>')

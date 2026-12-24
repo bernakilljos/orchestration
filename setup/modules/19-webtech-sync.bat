@@ -1,5 +1,8 @@
 @echo off
 chcp 65001 >nul
+rem [orch-cp65001-relaunch] cmd started in cp949 misreads the next-line offset after UTF-8 lines once chcp 65001 runs - re-run self in a cmd that starts in 65001. Keep these 4 lines identical in every bat (test_bat_cp65001_relaunch_20261223.py).
+if not "%ORCH_CP65001%"=="1" setlocal & set "ORCH_CP65001=1" & "%ComSpec%" /d /c ^""%~f0" %*^" & call exit /b %%^errorlevel%%
+set "ORCH_CP65001="
 REM setup/modules/19-webtech-sync.bat
 REM WebTech Sync 자동화 Task Scheduler 등록
 REM 목적: 주 1회(일요일 05:00) 최신 기술 버전 자동 fetch
@@ -43,8 +46,19 @@ if not "!errorlevel!"=="0" (
 
 echo [19-webtech-sync] ✓ Task 등록 완료 (일요일 05:00 실행)
 
+REM 2026-12-23 R375 65272410: post-step results are checked (before: ignored, exit 0 either way)
 call "%~dp0_task-allow-battery.bat" "Orca_WebTechSync"
+set "BAT_RC=!errorlevel!"
+if not "!BAT_RC!"=="0" (
+  echo [19-webtech-sync] battery/StartWhenAvailable settings FAILED rc=!BAT_RC! - task may not run on battery
+  exit /b 1
+)
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0_task-run-hidden.ps1" -TaskName "Orca_WebTechSync" -Vbs "%PROJECT_ROOT%\.claude\scripts\run-hidden.vbs"
+set "HID_RC=!errorlevel!"
+if not "!HID_RC!"=="0" (
+  echo [19-webtech-sync] hidden-run post step FAILED rc=!HID_RC! - task may open a console window
+  exit /b 1
+)
 REM 즉시 실행 옵션 (사용자 선택)
 choice /C YN /M "[19-webtech-sync] 지금 즉시 실행할까요?" /T 3 /D N
 if errorlevel 2 goto :end

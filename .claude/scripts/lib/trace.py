@@ -266,6 +266,24 @@ def _root() -> Path:
     return Path(_os.environ.get("CLAUDE_PROJECT_DIR") or _KIT_ROOT)
 
 
+def _test_writes_operational(base: Optional[Path] = None) -> bool:
+    """12-23 실측: 시험(test_hook_resource_r375 20건)이 운영 trace-events.jsonl 에 «blocked» 7건을 남김 — 12월 tool blocked 874건 중
+    348건이 시험 입력(«git commit -m x»). 원인 = 시험 맥락에서 운영 DB 쓰기가 막히면(gate117 state_db fail closed) emit 이
+    운영 logs/ jsonl 로 우회. 판정은 state_db 와 같은 명시 컨텍스트(ORCH_RUN_CONTEXT=test + ORCH_PROTECTED_STATE_DB) ·
+    대상 kit 의 state DB 가 보호 대상과 같을 때만 참 (임시 프로젝트로 돌리는 시험은 그대로 기록)."""
+    if _os.environ.get("ORCH_RUN_CONTEXT", "").strip().lower() != "test":
+        return False
+    prot = _os.environ.get("ORCH_PROTECTED_STATE_DB", "").strip()
+    if not prot:
+        return False
+    try:
+        db = _orch_names.state_db_path(Path(base) if base else _root())
+        canon = lambda x: _os.path.normcase(_os.path.realpath(str(x)))
+        return canon(db) == canon(prot)
+    except Exception:  # noqa: BLE001 — 판정 불가 = 운영 보호 쪽 (쓰지 않음)
+        return True
+
+
 def _mask(text):
     if text is None:
         return None
@@ -280,6 +298,8 @@ def _mask(text):
 
 
 def set_current(trace_id: str, rid: str = "", desc: str = "") -> None:
+    if _test_writes_operational():
+        return
     try:
         p = _root() / ".claude" / "state" / "current-trace.json"
         p.write_text(json.dumps({"trace_id": trace_id, "rid": rid, "desc": _mask(desc or "")[:160],
@@ -317,6 +337,8 @@ def emit(kind: str, step: str = "", status: str = "info", trace_id: Optional[str
     tid = trace_id or (get_current() or {}).get("trace_id")
     if not tid:
         return "none"
+    if _test_writes_operational():
+        return "none"   # 시험 맥락 → 운영 DB·운영 jsonl 어디에도 쓰지 않음 (우회 기록 X)
     st = status if status in _STATUSES else "unknown"
     row = {"trace_id": tid, "ts": time.time(), "kind": kind, "step": _mask(step)[:200] if step else None, "status": st,
            "attempt": attempt, "duration_ms": round(duration_ms, 1) if isinstance(duration_ms, (int, float)) else None,
@@ -413,6 +435,9 @@ def record_permission_event(rec: Dict[str, Any], root: Optional[Path] = None, ma
     저장 실패도 예외 없이 돌려준다 (호출자가 다른 통로에 남김) · 요청 추적번호가 있으면 trace_events 에도 연결."""
     base = Path(root) if root else _root()
     res: Dict[str, Any] = {"stored": False, "first": None, "key": rec.get("key"), "error": None}
+    if _test_writes_operational(base):
+        res["error"] = "시험 맥락 — 운영 기록 차단"
+        return res
     try:
         p = base.joinpath(*PERMISSION_LOG_REL)
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -490,6 +515,40 @@ def _resolve(ref: str) -> str:
     return ref
 
 
+def _lines_containing(p: Path, needle: bytes, chunk: int = 1 << 22):
+    """파일에서 needle 을 포함한 줄(바이트 · 끝 줄바꿈 제외)만 차례로 돌려준다 — 4MB 덩어리 + bytes.find (C 속도).
+    덩어리 끝의 잘린 줄은 다음 덩어리 앞에 붙여 이어 본다 · 메모리 상한 ≈ 덩어리 + 가장 긴 줄."""
+    if not needle:
+        return
+    tail = b""
+    with open(p, "rb") as f:
+        while True:
+            blk = f.read(chunk)
+            if not blk:
+                break
+            buf = tail + blk
+            cut = buf.rfind(b"\n")
+            if cut < 0:
+                tail = buf
+                continue
+            tail = buf[cut + 1:]
+            yield from _scan(buf, needle, cut)
+    if tail and needle in tail:
+        yield tail.rstrip(b"\r")
+
+
+def _scan(buf: bytes, needle: bytes, end: int):
+    """buf[:end] 안에서 needle 이 든 줄만 — 줄 경계는 b'\\n' (같은 줄에 여러 번 있어도 1회)."""
+    pos = buf.find(needle, 0, end)
+    while pos >= 0:
+        s = buf.rfind(b"\n", 0, pos) + 1
+        e = buf.find(b"\n", pos, end + 1)
+        if e < 0:
+            e = end
+        yield buf[s:e].rstrip(b"\r")
+        pos = buf.find(needle, e + 1, end)
+
+
 def events(ref: str) -> list:
     tid = _resolve(ref)
     out = []
@@ -504,14 +563,15 @@ def events(ref: str) -> list:
             pass
     p = _root() / ".claude" / "logs" / "trace-events.jsonl"
     if p.is_file():
-        for line in p.read_text(encoding="utf-8", errors="replace").splitlines():
-            if tid not in line:   # R289 선필터: 다른 요청 줄은 json 파싱 생략 (일치 판정은 아래에서 그대로)
-                continue
+        # 12-23 R375 a60ef0ea: 매 프롬프트 등록(ledger_auto_register)이 부르는데 파일 전체를 read_text 로
+        #   올리던 것(36MB · 중앙 337ms) → 줄 단위로 읽고 바이트 선필터 (R289) 뒤 일치 줄만 해석 · 결과 동일
+        # R289 선필터: 다른 요청 줄은 디코딩·json 파싱 생략 (일치 판정은 아래에서 그대로)
+        for raw in _lines_containing(p, str(tid).encode("utf-8", errors="replace")):
             try:
-                r = json.loads(line)
+                r = json.loads(raw.decode("utf-8", errors="replace"))
             except ValueError:
                 continue
-            if r.get("trace_id") == tid:
+            if isinstance(r, dict) and r.get("trace_id") == tid:
                 out.append(r)
     return sorted(out, key=lambda r: r.get("ts") or 0)
 

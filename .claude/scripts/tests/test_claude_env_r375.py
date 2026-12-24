@@ -80,9 +80,21 @@ def test_memory_recall_reads_both_and_active_wins(two):
     assert roots == [str(acct / "projects"), str(base / "projects")]
 
 
-def test_context_and_history_find_active_account_session(two, tmp_path):
+@pytest.fixture
+def short_root():
+    """12-23 gate122: 프로젝트 폴더를 pytest tmp_path 아래에 두면 계정 폴더 안 projects/<경로 slug> 가 tmp_path 를 두 번 담아
+    격리 게이트의 긴 TEMP(orch-gate-<저장소>-<트리>.tmp\\pytest-of-…) 에서 301자 > Windows 260 → FileNotFoundError (기준선도 실패).
+    운영 경로가 아니라 시험 배치 문제 → 프로젝트 폴더만 TEMP 바로 아래 짧은 이름으로 (기대값·검사 대상 코드 불변)."""
+    import shutil
+    import tempfile
+    d = Path(tempfile.mkdtemp(prefix="c"))
+    yield d
+    shutil.rmtree(d, ignore_errors=True)
+
+
+def test_context_and_history_find_active_account_session(two, short_root):
     base, acct = two
-    pj = tmp_path / "pj"
+    pj = short_root / "pj"
     (pj / ".claude" / "state").mkdir(parents=True)
     import re
     tr = acct / "projects" / re.sub(r"[^a-zA-Z0-9]", "-", str(pj)) / "s-acct.jsonl"
@@ -114,10 +126,10 @@ def test_ebd8_bad_number_setting_never_breaks_the_control(monkeypatch, rel, name
         assert getattr(_load(rel), attr) == default, bad
 
 
-def test_promoted_memory_goes_to_folder_claude_reads(two, tmp_path, monkeypatch):
+def test_promoted_memory_goes_to_folder_claude_reads(two, short_root, monkeypatch):
     """승인한 기억 후보는 Claude 가 실제로 읽는 폴더 이름('_' 도 '-')·지금 계정 폴더에 저장 (종전: 아무도 안 읽는 폴더)."""
     _, acct = two
-    pj = tmp_path / "my_proj"
+    pj = short_root / "my_proj"
     (pj / ".claude" / "state" / "memory-candidates").mkdir(parents=True)
     monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(pj))
     m = _load("memory-candidate.py")

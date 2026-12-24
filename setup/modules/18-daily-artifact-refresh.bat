@@ -2,6 +2,8 @@
 REM 18-daily-artifact-refresh.bat
 REM Register DAILY 04:00 Task Scheduler job for artifact freshness auto-refresh.
 REM Idempotent - honors NO-SCHTASKS killswitch.
+REM Exit codes (2026-12-23 R375 65272410): 0 = registered and post steps applied, or intentional skip (wrapper missing, NO-SCHTASKS)
+REM   1 = registration failed, or a post step (battery settings / hidden run) failed. Before: always 0.
 
 setlocal EnableExtensions
 
@@ -26,10 +28,22 @@ schtasks /create /tn "%TASK_NAME%" /tr "\"%WRAPPER%\"" /sc DAILY /st 04:00 /f >n
 if not "%errorlevel%"=="0" (
   echo   [18] schtasks register FAILED
   echo       Manual: schtasks /create /tn "%TASK_NAME%" /tr "%WRAPPER%" /sc DAILY /st 04:00 /f
-  exit /b 0
+  exit /b 1
 )
 
 call "%~dp0_task-allow-battery.bat" "%TASK_NAME%"
+set "BAT_RC=%errorlevel%"
+if not "%BAT_RC%"=="0" goto POST_FAIL_BATTERY
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0_task-run-hidden.ps1" -TaskName "%TASK_NAME%" -Vbs "%TARGET%\.claude\scripts\run-hidden.vbs"
+set "HID_RC=%errorlevel%"
+if not "%HID_RC%"=="0" goto POST_FAIL_HIDDEN
 echo   [18] Registered: %TASK_NAME% DAILY 04:00
 exit /b 0
+
+:POST_FAIL_BATTERY
+echo   [18] battery/StartWhenAvailable settings FAILED rc=%BAT_RC% - task may not run on battery
+exit /b 1
+
+:POST_FAIL_HIDDEN
+echo   [18] hidden-run post step FAILED rc=%HID_RC% - task may open a console window
+exit /b 1

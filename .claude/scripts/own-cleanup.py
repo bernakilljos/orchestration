@@ -255,7 +255,9 @@ def _session_last_active(sid: str) -> float | None:
 #   워커·외부 도구·미Push 작업을 지울 수 있다 → 아래 넷 중 하나라도 해당하거나 확인이 불확실하면 보존하고,
 #   지우기 직전에 한 번 더 확인한다. (대화 기록 판정은 그대로 — 바깥 도구의 1회 접촉이 영원히 보존시키던 R391 결함 방지)
 RECENT_WRITE_SEC = env_num("OWN_CLEANUP_RECENT_WRITE_SEC", 3600, 0, 30 * 86400, int)   # 이 시간 안 파일 변경 = 사용 중
-_LEDGER_OPEN = ("pending", "implemented")   # request-ledger.py 의 «열린 요청» 과 같은 상태
+# 12-23 Fable 호출 계약 검증 5: 종전 열림 = ("pending","implemented") 만 → 원장 정본(닫힘 4개 외 전부 열림)과 달라 verified 243건이
+#   «열린 요청 없음» 으로 판정됨 · 정본 request-ledger.GATE_PASS_STATUS 와 같은 값 (시험 test_ledger_closed_status_sync 가 대조)
+_LEDGER_CLOSED = ("completed", "deferred", "out_of_scope", "invalid_registration")
 
 
 def _birth(p: Path) -> float:
@@ -322,7 +324,7 @@ def _open_ledger(sid: str) -> str | None:
         reqs = json.loads(f.read_text(encoding="utf-8")).get("requests") or []
     except (OSError, ValueError, AttributeError):
         return "작업 원장 읽기 실패"
-    open_ = [r.get("id") for r in reqs if r.get("session_id") == sid and r.get("status") in _LEDGER_OPEN]
+    open_ = [r.get("id") for r in reqs if r.get("session_id") == sid and r.get("status") not in _LEDGER_CLOSED]
     return f"그 세션의 열린 요청 {open_[:3]}" if open_ else None
 
 

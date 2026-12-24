@@ -9,6 +9,7 @@
 """
 import importlib.util
 import json
+import math
 import os
 import re
 import time
@@ -141,9 +142,19 @@ def summarize(path=None, root=None, config=None):
                     out["violation_samples"].append(r.get("ts"))
             act = r.get("actual_selection") or {}
             c = act.get("estimated_cost_usd") if isinstance(act, dict) else None
-            if isinstance(c, (int, float)) and c == c:
+            # 12-23 3a432280 독립 판정: NaN 만 거르면 bool(int 하위형)·±Infinity·음수가 합계에 들어감 → 유효 비용 = 유한·0 이상 숫자만 · 나머지는 cost_invalid
+            # 12-24 검토 B3: JSON 의 아주 큰 정수(1e309 넘는 int)는 math.isfinite 가 OverflowError 로 요약 전체를 죽였다 → 무효 비용으로 셈
+            fc = None
+            if isinstance(c, (int, float)) and not isinstance(c, bool):
+                try:
+                    fc = float(c)
+                except OverflowError:
+                    fc = None
+            if fc is not None and math.isfinite(fc) and fc >= 0:
                 out["cost_rows"] += 1
-                out["cost_usd"] = round((out["cost_usd"] or 0.0) + float(c), 6)
+                out["cost_usd"] = round((out["cost_usd"] or 0.0) + fc, 6)
+            elif c is not None:
+                out["cost_invalid"] = out.get("cost_invalid", 0) + 1
     n = out["total"]
     out["same_path_rate"] = round(out["same_path"] / n, 4) if n else None
     out["fail_rate"] = round((out["risk_load_fail"] + out["malformed"]) / (n + out["malformed"]), 4) if (n + out["malformed"]) else None

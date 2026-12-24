@@ -12,6 +12,50 @@ tokenizer_factor:
 """
 
 PRICING = {
+    # === 12-23 공식 단가표 대조 추가 (https://platform.claude.com/docs/en/about-claude/pricing · 본문 확인) ===
+    #   5분 캐시 쓰기 = 입력×1.25 · 1시간 캐시 쓰기 = 입력×2 (공식 표 «Cache operation multiplier»)
+    #   이 행이 없으면 접두사가 짧은 claude-fable-5·claude-opus-5 행이 대신 잡혀 틀린 단가가 된다
+    "claude-fable-5-2": {
+        "input": 8.0,
+        "output": 40.0,
+        "cache_write": 10.0,
+        "cache_write_1h": 16.0,
+        "cache_read": 0.2,
+        "tokenizer_factor": 1.0,
+    },
+    "claude-mythos-5-2": {
+        "input": 8.0,
+        "output": 40.0,
+        "cache_write": 10.0,
+        "cache_write_1h": 16.0,
+        "cache_read": 0.2,
+        "tokenizer_factor": 1.0,
+    },
+    "claude-opus-5-6": {
+        "input": 4.0,
+        "output": 20.0,
+        "cache_write": 5.0,
+        "cache_write_1h": 8.0,
+        "cache_read": 0.2,
+        "tokenizer_factor": 1.0,
+    },
+    "claude-sonnet-5-6": {
+        "input": 2.0,
+        "output": 10.0,
+        "cache_write": 2.5,
+        "cache_write_1h": 4.0,
+        "cache_read": 0.1,
+        "tokenizer_factor": 1.0,
+    },
+    "claude-haiku-5-5": {
+        # 한계: 프롬프트 10만 토큰 초과 요청은 $0.50/$2.50 (이 표는 10만 이하 단가만)
+        "input": 0.1,
+        "output": 0.5,
+        "cache_write": 0.125,
+        "cache_write_1h": 0.2,
+        "cache_read": 0.01,
+        "tokenizer_factor": 1.0,
+    },
     # === Opus 5.5 (2026-09-22 신규 default) ===
     # BASIS: agreed(2026-10-02, CLAUDE.md §3.2 가격표 $4/$20 · cache_read $0.20.
     #   cache_write 는 input×1.25 관행. tokenizer 공식 공지 없어 1.0 — 공지 나오면 갱신)
@@ -19,6 +63,7 @@ PRICING = {
         "input": 4.0,
         "output": 20.0,
         "cache_write": 5.0,
+        "cache_write_1h": 8,
         "cache_read": 0.2,
         "tokenizer_factor": 1.0,
     },
@@ -27,6 +72,7 @@ PRICING = {
         "input": 5.0,
         "output": 25.0,
         "cache_write": 6.25,
+        "cache_write_1h": 10,
         "cache_read": 0.5,
         "tokenizer_factor": 1.0,  # 4.8 계열 tokenizer
         # 1M context 기본+최대, 128k 출력, thinking on-by-default.
@@ -37,6 +83,7 @@ PRICING = {
         "input": 5.0,
         "output": 25.0,
         "cache_write": 6.25,
+        "cache_write_1h": 10,
         "cache_read": 0.5,
         "tokenizer_factor": 1.0,
         # 2026-07-24: fast mode 제거 (400 error) — fast 는 4.8/Opus 5 로 마이그레이션
@@ -46,6 +93,7 @@ PRICING = {
         "input": 5.0,
         "output": 25.0,
         "cache_write": 6.25,
+        "cache_write_1h": 10,
         "cache_read": 0.5,
         "tokenizer_factor": 1.0,  # 이전 tokenizer 사용
     },
@@ -54,6 +102,7 @@ PRICING = {
         "input": 10.0,
         "output": 50.0,
         "cache_write": 12.5,
+        "cache_write_1h": 20,
         "cache_read": 1.0,
         "tokenizer_factor": 1.3,  # 30% 더 많은 토큰
     },
@@ -62,6 +111,7 @@ PRICING = {
         "input": 10.0,
         "output": 50.0,
         "cache_write": 12.5,
+        "cache_write_1h": 20,
         "cache_read": 0.25,
         "tokenizer_factor": 1.3,
     },
@@ -69,6 +119,7 @@ PRICING = {
         "input": 10.0,
         "output": 50.0,
         "cache_write": 12.5,
+        "cache_write_1h": 20,
         "cache_read": 0.25,
         "tokenizer_factor": 1.3,
     },
@@ -76,6 +127,7 @@ PRICING = {
         "input": 10.0,
         "output": 50.0,
         "cache_write": 12.5,
+        "cache_write_1h": 20,
         "cache_read": 1.0,
         "tokenizer_factor": 1.3,
     },
@@ -84,6 +136,7 @@ PRICING = {
         "input": 3.0,
         "output": 15.0,
         "cache_write": 3.75,
+        "cache_write_1h": 6,
         "cache_read": 0.3,
         "tokenizer_factor": 1.0,
     },
@@ -92,7 +145,8 @@ PRICING = {
         "input": 2.0,
         "output": 10.0,
         "cache_write": 2.5,
-        "cache_read": 0.2,
+        "cache_write_1h": 4,
+        "cache_read": 0.1,
         "tokenizer_factor": 1.3,
     },
     # === Sonnet 5 (2026-07-02 신규, Opus 4.7 tokenizer -> 실효 비용 ~30% ↑) ===
@@ -100,6 +154,7 @@ PRICING = {
         "input": 2.0,
         "output": 10.0,
         "cache_write": 2.5,
+        "cache_write_1h": 4,
         "cache_read": 0.2,
         "tokenizer_factor": 1.3,
     },
@@ -108,6 +163,7 @@ PRICING = {
         "input": 1.0,
         "output": 5.0,
         "cache_write": 1.25,
+        "cache_write_1h": 2,
         "cache_read": 0.1,
         "tokenizer_factor": 1.0,
     },
@@ -141,6 +197,29 @@ def rates_for(model_id: str):
         if model_id.startswith(key) and (best is None or len(key) > len(best)):
             best = key
     return PRICING.get(best) if best else None
+
+
+def usage_cost(model: str, usage: dict) -> float:
+    """API 응답 usage 한 개(실제 청구 토큰) → USD. 12-23: 캐시 쓰기를 5분·1시간으로 나눠 센다.
+
+    usage.cache_creation.ephemeral_1h_input_tokens 가 있으면 그만큼은 1시간 단가(입력×2),
+    나머지 cache_creation_input_tokens 는 5분 단가(입력×1.25 · API 기본 TTL). 실제 토큰이므로 tokenizer_factor 는 쓰지 않는다.
+    종전 statusline 은 전부 5분 단가로 세어, 1시간 캐시만 쓰는 Claude Code 세션 비용을 낮게 보였다.
+    """
+    p = PRICING.get(model) or rates_for(model)
+    if not p or not isinstance(usage, dict):
+        return 0.0
+    ti = usage.get("input_tokens") or 0
+    to = usage.get("output_tokens") or 0
+    tr = usage.get("cache_read_input_tokens") or 0
+    tw = usage.get("cache_creation_input_tokens") or 0
+    cc = usage.get("cache_creation") if isinstance(usage.get("cache_creation"), dict) else {}
+    t1h = min(cc.get("ephemeral_1h_input_tokens") or 0, tw)
+    cw = p.get("cache_write") or 0.0
+    cw1h = p.get("cache_write_1h") or ((p.get("input") or 0.0) * 2)
+    cost = (ti * (p.get("input") or 0.0) + to * (p.get("output") or 0.0) + tr * (p.get("cache_read") or 0.0)
+            + (tw - t1h) * cw + t1h * cw1h) / 1_000_000
+    return round(cost, 6)
 
 
 def estimate_cost(

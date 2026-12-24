@@ -1,0 +1,109 @@
+"""R795 Q05 배정 큐 잔여 (12-23 실측): goal 이 종결 FAILED 로 바뀌어도 아직 시작 안 한 하위 작업(tasks.status='pending')이
+그대로 남아 영원히 «대기» 로 집계됐다 (실제 orca.db 대기 46건 중 42건 = FAILED goal 35개 소속 · 32개는 «timeout 24h 초과»).
+FAILED 는 종결(ALLOWED_TRANSITIONS 빈 집합)이라 다시 실행될 길이 없다 → 전환과 같은 트랜잭션에서 pending 만 cancelled 로 닫는다.
+시작했거나 끝난 작업(running·locked·done·failed …)·다른 goal 작업·goal 없는 작업은 건드리지 않는다. 임시 DB."""
+import sqlite3
+import sys
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SCRIPTS / "lib"))
+import orch_names as _orch_names  # noqa: E402  (12-23 3490ba71: DB 파일 이름은 명칭 변환기 정본 · 물리 전환 뒤에도 같은 경로)
+
+
+def _sup(tmp_path, monkeypatch):
+    import supervisor as sup
+    monkeypatch.setattr(sup, "DB", tmp_path / _orch_names.state_db_filename())
+    sup.ensure_schema()
+    with sqlite3.connect(str(sup.DB)) as c:
+        c.execute("CREATE TABLE IF NOT EXISTS tasks (task_id TEXT PRIMARY KEY, task_file TEXT, status TEXT, "
+                  "created_at INTEGER, completed_at INTEGER)")
+    return sup
+
+
+def _task(sup, gid, tid, status):
+    with sqlite3.connect(str(sup.DB)) as c:
+        c.execute("INSERT INTO tasks (task_id, task_file, status, created_at) VALUES (?, '{}', ?, 0)", (tid, status))
+        if gid is not None:
+            c.execute("INSERT INTO goal_tasks (goal_id, task_id, sequence) VALUES (?, ?, 0)", (gid, tid))
+
+
+def _status(sup):
+    with sqlite3.connect(str(sup.DB)) as c:
+        return dict(c.execute("SELECT task_id, status FROM tasks"))
+
+
+def test_failed_goal_closes_only_its_pending_tasks(tmp_path, monkeypatch):
+    sup = _sup(tmp_path, monkeypatch)
+    g = sup.create_goal("시간 초과될 goal")
+    other = sup.create_goal("다른 goal")
+    _task(sup, g, "g-p", "pending")
+    _task(sup, g, "g-r", "running")
+    _task(sup, g, "g-d", "done")
+    _task(sup, other, "o-p", "pending")
+    _task(sup, None, "free-p", "pending")
+    assert sup.advance(g, "FAILED", "timeout 24h 초과")
+    st = _status(sup)
+    assert st["g-p"] == "cancelled"                     # 종결 goal 의 미시작 작업 = 닫힘 (수정 전: pending 그대로)
+    assert st["g-r"] == "running" and st["g-d"] == "done"   # 시작·완료 작업은 그대로
+    assert st["o-p"] == "pending" and st["free-p"] == "pending"   # 다른 goal·goal 없는 작업 그대로
+
+
+def test_retry_limit_forced_failed_also_closes(tmp_path, monkeypatch):
+    sup = _sup(tmp_path, monkeypatch)
+    g = sup.create_goal("재시도 한도", max_retry=0)
+    _task(sup, g, "t1", "pending")
+    for s in ("PLANNING", "RUNNING", "REPAIRING"):
+        assert sup.advance(g, s)
+    assert sup.advance(g, "RUNNING")                     # retry 1 > max 0 → FAILED 강제
+    with sqlite3.connect(str(sup.DB)) as c:
+        assert c.execute("SELECT status FROM goals WHERE goal_id=?", (g,)).fetchone()[0] == "FAILED"
+    assert _status(sup)["t1"] == "cancelled"
+
+
+def test_rejected_transition_and_non_failed_keep_tasks(tmp_path, monkeypatch):
+    sup = _sup(tmp_path, monkeypatch)
+    g = sup.create_goal("정상")
+    _task(sup, g, "t1", "pending")
+    assert sup.advance(g, "PLANNING")
+    assert not sup.advance(g, "VERIFIED")               # 허용 안 되는 전환 = 아무것도 안 바뀜
+    assert _status(sup)["t1"] == "pending"
+
+
+def test_lost_fencing_does_not_close(tmp_path, monkeypatch):
+    sup = _sup(tmp_path, monkeypatch)
+    g = sup.create_goal("소유 상실")
+    _task(sup, g, "t1", "pending")
+    for s in ("PLANNING", "RUNNING"):
+        assert sup.advance(g, s)
+    assert sup._try_claim_goal(g)                        # 다른 실행자가 claim 소유
+    assert not sup.advance(g, "FAILED", "늦은 결과", owner_token="not-owner")   # claim 없음 → 전환 거부
+    assert _status(sup)["t1"] == "pending"
+
+
+def test_missing_tasks_table_still_fails_goal(tmp_path, monkeypatch):
+    import supervisor as sup
+    monkeypatch.setattr(sup, "DB", tmp_path / _orch_names.state_db_filename())
+    sup.ensure_schema()                                  # tasks 표 없음 (supervisor 단독 DB)
+    g = sup.create_goal("표 없음")
+    assert sup.advance(g, "FAILED", "x")
+
+
+def test_shared_task_of_live_goal_not_cancelled(tmp_path, monkeypatch):
+    """review1052 L3 (12-23): goal_tasks PK 가 (goal_id, task_id) 라 한 작업이 여러 goal 에 걸릴 수 있다 —
+    한 goal 이 FAILED 여도 아직 살아 있는 다른 goal 이 같은 작업을 쓰면 닫지 않는다 (종결 goal 끼리만 공유면 닫음)."""
+    sup = _sup(tmp_path, monkeypatch)
+    g = sup.create_goal("실패할 goal")
+    live = sup.create_goal("진행 중 goal")
+    dead = sup.create_goal("이미 실패한 goal")
+    _task(sup, g, "shared-live", "pending")
+    with sqlite3.connect(str(sup.DB)) as c:
+        c.execute("INSERT INTO goal_tasks (goal_id, task_id, sequence) VALUES (?, 'shared-live', 0)", (live,))
+    _task(sup, g, "shared-dead", "pending")
+    with sqlite3.connect(str(sup.DB)) as c:
+        c.execute("INSERT INTO goal_tasks (goal_id, task_id, sequence) VALUES (?, 'shared-dead', 0)", (dead,))
+        c.execute("UPDATE goals SET status='FAILED' WHERE goal_id=?", (dead,))
+    assert sup.advance(g, "FAILED", "timeout")
+    st = _status(sup)
+    assert st["shared-live"] == "pending"      # 수정 전: cancelled (진행 중 goal 의 작업까지 취소)
+    assert st["shared-dead"] == "cancelled"

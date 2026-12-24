@@ -32,6 +32,7 @@ import json
 import os
 import re
 import sys
+import threading
 try:  # 한글 콘솔(cp949) 에서 비 cp949 문자 출력 시 UnicodeEncodeError 로 죽던 것 — 출력을 UTF-8 로 고정 (2026-11-18 R277)
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
@@ -1793,7 +1794,11 @@ def _memory_state() -> str:
     try:
         sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
         import repair_sandbox as _sb
-        lv = str(_sb.memory_admission().get("level") or "")
+        # Q05④ (R795 · 12-24 실기록 847쌍 중 809 가 60초 안 재개): 직전 단계 없이 판정하면 물리 RAM 표 80% 경계에서
+        #   같은 세션의 잇단 두 판정(출처 미확인 · 후보 Yield 훅 wait_with_work)이 blocked↔normal 로 갈려 pause→resume 이 수 ms 만에 반복 →
+        #   admission_now 경유(직전 단계 기록·최소 유지 min_hold_sec 재사용 · pytest 중엔 기록 없음 = 종전 판정과 같음)
+        _adm = getattr(_sb, "admission_now", None) or _sb.memory_admission   # admission_now 없는 모듈(시험 가짜 등) = 종전 memory_admission 계약 유지
+        lv = str(_adm().get("level") or "")
     except Exception:  # noqa: BLE001
         return "unknown"
     return "blocked" if lv == "blocked" else ("normal" if lv in ("normal", "constrained") else "unknown")
@@ -2244,9 +2249,11 @@ def _read_report(rid: str) -> str:
         return ""
 
 
-_CLOSE_REQ_RX = re.compile(r"종결\s*(?:해\s*주세요|승인\s*요청|요청)")
+# 12-23: «(부분) 인정해 주세요»·«인정 요청» 도 명시 판정 요청 — R375 9~11차 보고 문구가 빠져 판정 대기 key(8f39808f·37432fa8)가
+#   실행 후보로 다시 배정되던 것 (중복 개발 · Stop 안내 실측)
+_CLOSE_REQ_RX = re.compile(r"종결\s*(?:해\s*주세요|승인\s*요청|요청)|인정\s*(?:해\s*주세요|요청)")
 # «진행 중이던/이었던 …» = 지난 상태를 꾸미는 말(197f1da1② #6: «어제 진행 중이던 시험 끝남 — 종결해 주세요» 가 부정으로 빠지던 것) → 상태 부정 아님
-_CLOSE_REQ_NOT_RX = re.compile(r"종결\s*요청\s*(?:아님|X|안\s*함|없음)|종결\s*(?:요청\s*)?(?:하지\s*않|보류)|미착수|진행\s*중(?!\s*이(?:던|었))")
+_CLOSE_REQ_NOT_RX = re.compile(r"(?:종결|인정)\s*요청\s*(?:아님|X|안\s*함|없음)|(?:종결|인정)\s*(?:요청\s*)?(?:하지\s*않|보류)|미착수|진행\s*중(?!\s*이(?:던|었))")
 
 
 def _closure_state_lines(rep_lines: list) -> dict:
@@ -2392,12 +2399,13 @@ _HOLD_CONSTRAINT_RX = re.compile(r"파일|충돌|의존|선행|앞\s*작업|결�
 #   자원(CPU·메모리 부하 실측)·승인·외부/사용자 결정·다른 PC 처럼 실제 다른 제약이 함께 적힌 사유는 그대로 허용.
 _GATE_RX = re.compile(r"gate\s*\d*|게이트|회귀\s*시험", re.I)
 _GATE_FILE_RX = re.compile(r"파일\s*충돌|같은\s*파일|시험(한)?\s*판|스테이징|커밋\s*(전|뒤|후|직후)|어긋")
-_OTHER_CONSTRAINT_RX = re.compile(r"자원|부하|메모리|CPU|RAM|디스크|승인|approval|appr-|외부|사용자\s*결정|다른\s*PC|권한|네트워크", re.I)
+# 12-23 결함 검토 2회차 G4: 종전 이름이 위(판정 대기 판별용) _OTHER_CONSTRAINT_RX 와 같아 모듈 전체에서 덮어썼다 → 게이트 전용 이름으로 분리
+_GATE_OTHER_CONSTRAINT_RX = re.compile(r"자원|부하|메모리|CPU|RAM|디스크|승인|approval|appr-|외부|사용자\s*결정|다른\s*PC|권한|네트워크", re.I)
 
 
 def _gate_file_conflict_only(reason: str) -> bool:
     """사유가 «실행 중 게이트와 같은 파일» 만을 제약으로 드는가 (다른 실제 제약 없음)."""
-    return bool(_GATE_RX.search(reason) and _GATE_FILE_RX.search(reason) and not _OTHER_CONSTRAINT_RX.search(reason))
+    return bool(_GATE_RX.search(reason) and _GATE_FILE_RX.search(reason) and not _GATE_OTHER_CONSTRAINT_RX.search(reason))
 
 
 # 12-20 R375 7d710b12 (b50763c0 «사유 문자열 분류 ≠ 실제 차단 증거»): 보류 사유가 주장한 제약을 그 시각의 실측 사실과 대조해
@@ -2839,20 +2847,46 @@ def _dispatch_append(ev: dict) -> bool:
     """기록 성공 = True · 실패 = False (R375 331d576a-1: 종전 실패에도 rc 0)."""
     ev = {"at": datetime.now(timezone.utc).isoformat(timespec="microseconds"), "sid": (os.environ.get("CLAUDE_CODE_SESSION_ID") or "")[:36], **ev}
     _guard_operational(_dlog())                  # 6874944c: 시험이 운영 dispatch-log 에 쓰면 실패로 드러냄 (조용히 오염 X)
+    # 12-23 결함 검토 2회차 G1: hold-next·independent_next·_note_dev_pause 가 잠금 밖에서 불러 동시 기록 시 줄 유실·깨진 줄
+    #   (재현 1203 중 1055) → 기록마다 _DispatchLock (이미 잠금 안이면 깊이 계산으로 재진입)
     try:
-        with open(_dlog(), "a", encoding="utf-8") as fh:
-            fh.write(json.dumps(ev, ensure_ascii=False) + "\n")
+        with _DispatchLock():
+            with open(_dlog(), "a", encoding="utf-8") as fh:
+                fh.write(json.dumps(ev, ensure_ascii=False) + "\n")
         return True
+    except LedgerError as e:
+        print(f"[ledger] dispatch-log 기록 안 함: {e}", file=sys.stderr)
+        return False
     except OSError as e:
         print(f"[ledger] dispatch-log 기록 실패: {type(e).__name__}", file=sys.stderr)
         return False
 
 
+_DLOCK_STATE = {"depth": 0}
+_DLOCK_THREAD = threading.RLock()
+
+
 class _DispatchLock:
-    """R375 331d576a-1: dispatch 확인→기록을 프로세스 사이 원자적으로 (OS 파일 잠금 · 죽으면 OS 가 해제 · 잠금 파일 삭제 X)."""
+    """R375 331d576a-1: dispatch 확인→기록을 프로세스 사이 원자적으로 (OS 파일 잠금 · 죽으면 OS 가 해제 · 잠금 파일 삭제 X).
+    12-23 G1: 같은 프로세스·스레드의 중첩 진입(잠금 안에서 _dispatch_append)은 OS 잠금을 다시 잡지 않고 깊이만 센다."""
 
     def __enter__(self):
         import time as _t
+        _DLOCK_THREAD.acquire()
+        if _DLOCK_STATE["depth"] > 0:
+            _DLOCK_STATE["depth"] += 1
+            self.nested = True
+            return self
+        self.nested = False
+        try:
+            self._acquire_os(_t)
+        except BaseException:
+            _DLOCK_THREAD.release()
+            raise
+        _DLOCK_STATE["depth"] = 1
+        return self
+
+    def _acquire_os(self, _t):
         self.fh = open(_dlog().with_name(_dlog().name + ".lock"), "a+b")
         t0 = _t.time()
         while True:
@@ -2873,17 +2907,23 @@ class _DispatchLock:
 
     def __exit__(self, *exc):
         try:
-            if os.name == "nt":
-                import msvcrt
-                self.fh.seek(0)
-                msvcrt.locking(self.fh.fileno(), msvcrt.LK_UNLCK, 1)
-            else:
-                import fcntl
-                fcntl.flock(self.fh.fileno(), fcntl.LOCK_UN)
-        except OSError:
-            pass
-        self.fh.close()
-        return False
+            _DLOCK_STATE["depth"] -= 1
+            if self.nested:
+                return False
+            try:
+                if os.name == "nt":
+                    import msvcrt
+                    self.fh.seek(0)
+                    msvcrt.locking(self.fh.fileno(), msvcrt.LK_UNLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(self.fh.fileno(), fcntl.LOCK_UN)
+            except OSError:
+                pass
+            self.fh.close()
+            return False
+        finally:
+            _DLOCK_THREAD.release()
 
 
 def _dispatch_events(with_bad: bool = False):
@@ -4395,6 +4435,13 @@ def main() -> int:
     sub.add_parser("to-goals")
 
     args = ap.parse_args()
+    # 12-23 반복 실패 실기록: Windows 파이썬이 쓴 목록(CRLF)에서 읽은 ID 끝에 \r 이 붙어 hold-next 54건이 한 번에 «후보 ID 형식» 거부
+    #   (4bcf3257:2657) → 모든 하위 명령의 문자열 인자 앞뒤 공백·CR 제거 (같은 유형 전체 · 값 안쪽은 그대로)
+    for _k, _v in list(vars(args).items()):
+        if isinstance(_v, str):
+            setattr(args, _k, _v.strip())
+        elif isinstance(_v, list):
+            setattr(args, _k, [x.strip() if isinstance(x, str) else x for x in _v])
     if args.op == "complete" and args.verification.strip().upper() == "PASS":
         # R312: 반례 시험은 잠금 밖에서 먼저 실행 (몇 분 걸려도 다른 세션 원장 쓰기를 막지 않게) → 결과를 잠금 안 판정에 넘김
         try:
@@ -4402,13 +4449,21 @@ def main() -> int:
         except LedgerError:
             r0 = None
         args.cx_results = run_cx_tests(r0) if r0 and cx_counts(r0)[0] == cx_counts(r0)[1] else None
-    if args.op in _MUTATING:
+    if args.op in _LEDGER_LOCKED:
         with _Lock():  # 읽기→수정→저장 전체를 한 잠금 안에서 (세션 여러 개·프롬프트 hook 동시 접근)
             return _dispatch(ap, args)
     return _dispatch(ap, args)
 
 
-_MUTATING = {"add", "add-batch", "complete", "out-of-scope", "invalid-registration", "item", "item-add", "cx", "clear"}
+# review1052 L2 (12-23): 상태를 쓰는 hold-next(_auto_write·_dispatch_append) · dispatch-start/beat/end(_dispatch_append) ·
+#   closure-submitted(record_closure_submitted→_dispatch_append) 도 포함 → 예외로 죽으면 3 · 잠금 순서 = 원장 _Lock → _DispatchLock 한 방향
+#   (_DispatchLock 안에서 원장 _Lock 을 잡는 곳 없음 · 같은 프로세스 중첩은 _lock_depth 로 허용)
+_MUTATING = {"add", "add-batch", "complete", "out-of-scope", "invalid-registration", "item", "item-add", "cx", "clear",
+             "hold-next", "dispatch-start", "dispatch-beat", "dispatch-end", "closure-submitted"}
+# 12-24 검토 A MUST1: 위 집합(예외 시 rc 3)을 원장 잠금 대상으로도 써서 closure-submitted 가 원장 _Lock 을 쥔 채 key 마다 git 조회
+#   (R375 130 key = _review_commit_ts 58.2초 실측) → 그동안 프롬프트 훅 자동 등록(6초 예산)이 원장에 못 씀 · 뒤 5개는 원장 파일을 쓰지 않고
+#   자기 기록마다 _DispatchLock 을 잡는다 → 원장 잠금은 원장을 쓰는 명령만 (12-23 이전 집합) · rc 판정은 위 집합 그대로
+_LEDGER_LOCKED = {"add", "add-batch", "complete", "out-of-scope", "invalid-registration", "item", "item-add", "cx", "clear"}
 
 
 def _dispatch(ap, args) -> int:
@@ -4503,12 +4558,22 @@ def _dispatch(ap, args) -> int:
     return 0
 
 
+def _fatal_rc() -> int:
+    """예외로 끝날 때 종료 코드 — 변경 명령 3(기록 안 됨) · gate 4(판정 없음) · 그 밖 읽기 명령 0.
+    12-23 결함 검토 2회차 G2: gate 가 예외로 0(통과)을 내면 tool-dispatch 의 «판정 없음 = 1회 차단»(rc ∉ {0,2}) 이 발동하지 않아
+    미완료 요청이 있어도 Stop 통과 → gate 는 4 (훅이 1회 차단 · 같은 Stop 연쇄 재실패는 훅이 경고와 함께 통과 · 무한 차단 없음)."""
+    op = sys.argv[1] if len(sys.argv) > 1 else ""
+    return 3 if op in _MUTATING else 4 if op == "gate" else 0
+
+
 if __name__ == "__main__":
     try:
         sys.exit(main())
-    except LedgerError as e:  # 저장 거부·잠금 실패 = 기록 안 됨을 숨기지 않는다 (gate·status 는 아래 0 유지)
+    except LedgerError as e:  # 저장 거부·잠금 실패 = 기록 안 됨을 숨기지 않는다 (status 등 읽기 명령은 0 유지)
         print(f"[request-ledger] 저장 안 함: {e}", file=sys.stderr)
-        sys.exit(3 if len(sys.argv) > 1 and sys.argv[1] in _MUTATING else 0)
+        sys.exit(_fatal_rc())
     except Exception as e:
-        print(f"[request-ledger] fatal: {e}", file=sys.stderr)
-        sys.exit(0)
+        # 12-23 Fable 호출 계약 검증 6: 변경 명령이 LedgerError 아닌 예외(KeyError 등)로 죽으면 기록이 안 됐는데 0 → 호출자가 성공으로 봄
+        #   → 변경 명령은 3 (LedgerError 와 같은 규칙) · gate 는 4(판정 없음 · G2) · status 등 읽기 명령은 0 유지
+        print(f"[request-ledger] fatal: {type(e).__name__}: {e}", file=sys.stderr)
+        sys.exit(_fatal_rc())

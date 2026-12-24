@@ -297,7 +297,7 @@ def test_scan_roundtrip_through_saved_cache(scan):
 def test_scan_corrupt_cache_entry_shape_rebuilds(scan):
     p = scan / "s.jsonl"
     p.write_text(rec(1) + rec(2), encoding="utf-8")
-    key = os.path.abspath(str(p)) + "|claude-opus-5|v2"
+    key = os.path.abspath(str(p)) + "|claude-opus-5|v3"
     sc._SCAN = {key: {"size": 1}}                      # off·ids 없음
     assert inc(p) == full(p)
 

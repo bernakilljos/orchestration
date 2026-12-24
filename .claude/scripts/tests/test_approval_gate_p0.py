@@ -1556,3 +1556,65 @@ def test_bg_s6b_real_paid_call_still_blocked(monkeypatch, tmp_path):
                 'python %s other-op "R1#1" --reason "%s"' % (led, why),                          # 기록 전용이 아닌 하위 명령
                 "for x in a b; do %s hello; done" % CL):
         assert _bg_flagged(cmd, str(ROOT)), cmd
+
+
+def test_queued_mid_turn_human_input_counts_as_evidence(tmp_path):
+    """12-23 appr-5bd082052cb4: 작업 도중 친 사람 말은 type=attachment·queued_command 로 남는다 → 근거로 읽는다.
+    하위 작업 알림·다른 모드·하위 대화·다른 세션의 같은 꼴은 근거 아님."""
+    now = time.time()
+    iso = time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(now))
+    st = {"created_at": int(now) - 30, "approved_at": int(now)}
+
+    def q(**k):
+        a = {"type": "queued_command", "prompt": "지워", "commandMode": "prompt", "origin": {"kind": "human"}, "humanTurn": True}
+        a.update(k.pop("att", {}))
+        return {"type": "attachment", "sessionId": "s1", "timestamp": iso, "attachment": a, **k}
+
+    def seen(rows):
+        tr = tmp_path / ("t%d.jsonl" % len(list(tmp_path.iterdir())))
+        tr.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+        return agd.human_approval_seen({"transcript_path": str(tr), "session_id": "s1"}, "appr-000000000000", st)
+
+    assert seen([q()]) is True
+    assert agd._human_text(q()) == "지워"
+    for why, row in {"하위 작업 알림": q(att={"origin": {"kind": "task-notification"}}), "다른 모드": q(att={"commandMode": "bash"}),
+                     "하위 대화": q(isSidechain=True), "다른 세션": q(sessionId="s2"), "다른 첨부": q(att={"type": "hook_additional_context"}),
+                     "부정": q(att={"prompt": "지우지 마"})}.items():
+        assert seen([row]) is False, why
+
+
+def test_hard_denied_form_makes_no_request(tmp_root, tmp_path):
+    """12-23 appr-5bd082052cb4: 고정 차단(block_dangerous_bash) 꼴은 승인 요청·승인 소모 없이 안내만 (승인이 헛되지 않게).
+    같은 삭제라도 고정 차단 밖 꼴(Python 스크립트)은 종전대로 승인 요청."""
+    import _common
+    def run(cmd):
+        ctx = _common.Ctx(json.dumps({"tool_name": "Bash", "tool_input": {"command": cmd}, "cwd": str(tmp_path), "session_id": "s1"},
+                                     ensure_ascii=False))
+        ctx.project_dir = str(ROOT)
+        return agd.run(ctx)
+    r = run("rm -rf /c/data/important")
+    assert r is not None and "고정 차단" in r.err and "appr-" not in r.err
+    r2 = run("python -c \"import shutil; shutil.rmtree('/c/data/important')\"")
+    assert r2 is not None and "고정 차단" not in r2.err
+
+
+def test_human_approval_seen_scans_bytes_not_text(tmp_path, monkeypatch):
+    """12-23: 큰 세션 기록을 글자로 줄마다 풀어 읽지 않는다 (필수 훅 5초 상한) · 판정은 그대로."""
+    import builtins
+    now = time.time()
+    iso = time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(now))
+    tr = tmp_path / "big.jsonl"
+    filler = json.dumps({"type": "assistant", "sessionId": "s1", "timestamp": iso, "message": {"content": "z" * 3000}}) + "\n"
+    row = {"type": "user", "sessionId": "s1", "timestamp": iso, "origin": {"kind": "human"}, "message": {"content": "/approve appr-000000000001"}}
+    tr.write_text(filler * 100 + json.dumps(row) + "\n" + filler, encoding="utf-8")
+    real, text_opens = builtins.open, []
+    def spy(f, mode="r", *a, **k):
+        if str(f) == str(tr) and "b" not in mode:
+            text_opens.append(mode)
+        return real(f, mode, *a, **k)
+    monkeypatch.setattr(builtins, "open", spy)
+    st = {"created_at": int(now) - 30, "approved_at": int(now)}
+    pl = {"transcript_path": str(tr), "session_id": "s1"}
+    assert agd.human_approval_seen(pl, "appr-000000000001", st) is True
+    assert agd.human_approval_seen(pl, "appr-000000000002", st) is False
+    assert text_opens == []

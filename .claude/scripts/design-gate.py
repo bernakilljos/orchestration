@@ -13,6 +13,18 @@ Visual Quality Gate · Anti-Ping-Pong 연결 · 서비스 UI 와 상태줄은 �
 
 기록: .claude/logs/design-gate.log (append · 시각 · 대상 · 판정) — 상태줄 통제 줄 «임의변경» 의 원천 (계측 시작 전 = 미측정).
 종료 코드: 0 PASS · 1 FAIL(해제 상태의 변경 포함) · 2 UNAUTHORIZED · 3 기준 없음/실행 불가(미측정).
+
+디자인 검증 절차 (Q03 W6 · 2026-12-23 · 설계서 Q03_specialist_agents_design_20261223.md § 4.3) — 제품 이름·포트를 모르는 채 인자로만 받는다:
+  trigger <제품> [--done N --total M] [--runnable]   시작 판정 (출력만 · 개발을 멈추지 않음): REVIEW_DUE · EARLY_OK · NOT_YET · UNKNOWN(분모 없음)
+  screens-add <제품> --kind <종류> --path <경로> [--url U | --file F]   화면 목록 (ID = <제품>:<종류>:<경로 슬러그>)
+  capture-record <제품> <화면ID> <png> --sha <커밋> [--viewport 1440x900] [--state default] [--masked]   캡처 기록 (같은 지문 = 생략)
+  review-pack <제품> --sha <커밋>       검토 묶음 (누락 화면 missing · 마스킹 안 된 캡처는 외부 전달 목록에서 제외)
+  review-record <제품> <화면ID> --sha <커밋> --by <평가자> --scores <json> [--notes …] [--asset-kind …]   평가 (평가자별 회차 추가 · 덮지 않음)
+  score <제품> --sha <커밋>             점수 — 범위 100% + 평가자 수 충족 + 캡처 지문 일치일 때만 점수·PASS/FAIL · 그 전 PARTIAL · 캡처 0 = UNMEASURED(3)
+  기록: <DESIGN_REVIEW_ROOT 또는 .ai-collab/evidence/design>/<제품>/screens.json·captures.jsonl·reviews.jsonl (추가만 · PNG 없음)
+  PNG: <DESIGN_REVIEW_PNG_ROOT 또는 .claude/state/design-review>/<제품>/<커밋>/ (git 미추적)
+  평가 기준: 선언 파일 design_review (rubric·min_reviewers·pass_score·trigger_pct) — 없으면 종료 코드 3 (미측정)
+  실제 캡처·외부 게시는 하지 않는다 (사용자 승인 뒤 · 설계서 § 8 1~3 «승인 대기»).
 """
 from __future__ import annotations
 
@@ -249,7 +261,337 @@ def violations(hours: float = 24) -> int | None:
     return len(seen)
 
 
+# ---- Q03 W6 디자인 검증 절차 ----
+SCREEN_KINDS = ("menu", "route", "tab", "popup", "modal", "detail", "error", "empty")   # 화면 종류 스키마 식별자 (설계서 § 4.3)
+
+
+def _review_root() -> Path:
+    return Path(os.environ.get("DESIGN_REVIEW_ROOT") or ROOT / ".ai-collab" / "evidence" / "design")
+
+
+def _png_root() -> Path:
+    return Path(os.environ.get("DESIGN_REVIEW_PNG_ROOT") or ROOT / ".claude" / "state" / "design-review")
+
+
+def _safe(name: str) -> str:
+    s = re.sub(r"[^0-9A-Za-z가-힣._-]+", "-", str(name)).strip("-.")
+    if not s:
+        raise ValueError(f"이름이 비었거나 쓸 수 없는 글자뿐: {name!r}")
+    return s
+
+
+def design_review_policy() -> dict | None:
+    """선언 파일 design_review 절 (DESIGN_REVIEW_MANIFEST 또는 .claude/config/agent-manifest.yaml|json) · 없음 = None."""
+    cands = [Path(os.environ["DESIGN_REVIEW_MANIFEST"])] if os.environ.get("DESIGN_REVIEW_MANIFEST") else \
+        [ROOT / ".claude" / "config" / "agent-manifest.yaml", ROOT / ".claude" / "config" / "agent-manifest.json"]
+    for p in cands:
+        if not p.is_file():
+            continue
+        try:
+            text = p.read_text(encoding="utf-8")
+            if p.suffix in (".yaml", ".yml"):
+                import yaml
+                doc = yaml.safe_load(text) or {}
+            else:
+                doc = json.loads(text)
+        except Exception:  # noqa: BLE001 — 읽지 못하면 미측정
+            return None
+        dr = doc.get("design_review") if isinstance(doc, dict) else None
+        return dr if isinstance(dr, dict) else None
+    return None
+
+
+def rubric_errors(rubric) -> list:
+    if not isinstance(rubric, dict) or not rubric:
+        return ["design_review.rubric 없음"]
+    bad = [k for k, v in rubric.items() if isinstance(v, bool) or not isinstance(v, (int, float)) or v <= 0]
+    if bad:
+        return [f"rubric 가중치가 양수가 아님 {bad}"]
+    total = sum(rubric.values())
+    return [] if total == 100 else [f"rubric 가중치 합 {total} ≠ 100"]
+
+
+def screen_id(product: str, kind: str, path: str) -> str:
+    """화면 ID = <제품>:<종류>:<경로 슬러그> — 같은 입력 = 같은 ID (대소문자·구분자 차이 흡수)."""
+    if kind not in SCREEN_KINDS:
+        raise ValueError(f"알 수 없는 화면 종류 {kind!r} (허용 {list(SCREEN_KINDS)})")
+    slug = re.sub(r"[^0-9a-z가-힣]+", "-", str(path).strip().lower()).strip("-") or "root"
+    return f"{_safe(product)}:{kind}:{slug}"
+
+
+def _pdir(product: str) -> Path:
+    return _review_root() / _safe(product)
+
+
+def _jsonl(p: Path) -> list:
+    if not p.is_file():
+        return []
+    out = []
+    for ln in p.read_text(encoding="utf-8", errors="replace").splitlines():
+        try:
+            rec = json.loads(ln)
+        except ValueError:
+            continue
+        if isinstance(rec, dict):
+            out.append(rec)
+    return out
+
+
+def _append(p: Path, rec: dict) -> None:
+    p.parent.mkdir(parents=True, exist_ok=True)
+    with open(p, "a", encoding="utf-8") as f:
+        f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+
+
+def load_screens(product: str) -> dict:
+    p = _pdir(product) / "screens.json"
+    try:
+        d = json.loads(p.read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def add_screen(product: str, kind: str, path: str, url: str | None = None, file: str | None = None) -> dict:
+    sid = screen_id(product, kind, path)
+    screens = load_screens(product)
+    screens[sid] = {"id": sid, "kind": kind, "path": path, "url": url, "file": file,
+                    "added_at": screens.get(sid, {}).get("added_at") or time.strftime("%Y-%m-%d %H:%M:%S")}
+    d = _pdir(product)
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "screens.json").write_text(json.dumps(screens, ensure_ascii=False, indent=1), encoding="utf-8")
+    return screens[sid]
+
+
+def _sha256_file(p: str) -> str:
+    import hashlib
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 16), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def record_capture(product: str, sid: str, png: str, sha: str, viewport: str = "1440x900", state: str = "default",
+                   masked: bool = False) -> dict:
+    """캡처 1건 기록 → {"recorded": bool, "record": …} · 같은 화면·viewport·state·커밋에 같은 지문이면 재기록 생략 (비용 제어)."""
+    if sid not in load_screens(product):
+        raise ValueError(f"화면 목록에 없는 ID {sid!r} — screens-add 먼저")
+    if not re.fullmatch(r"\d{2,5}x\d{2,5}", viewport or ""):
+        raise ValueError(f"viewport 는 <폭>x<높이> (got {viewport!r})")
+    digest = _sha256_file(png)
+    cap = _pdir(product) / "captures.jsonl"
+    for r in _jsonl(cap):
+        if (r.get("screen_id"), r.get("viewport"), r.get("state"), r.get("commit_sha"), r.get("png_sha256")) == \
+                (sid, viewport, state, sha, digest):
+            return {"recorded": False, "record": r, "reason": "같은 지문 — 재기록 생략"}
+    dst_dir = _png_root() / _safe(product) / _safe(sha)
+    dst_dir.mkdir(parents=True, exist_ok=True)
+    dst = dst_dir / f"{_safe(sid.replace(':', '_'))}__{_safe(viewport)}__{_safe(state)}.png"
+    import shutil
+    shutil.copyfile(png, dst)
+    rec = {"ts": time.strftime("%Y-%m-%d %H:%M:%S"), "screen_id": sid, "png_sha256": digest, "viewport": viewport,
+           "state": state, "commit_sha": sha, "masked": bool(masked), "png": str(dst)}
+    _append(cap, rec)
+    return {"recorded": True, "record": rec}
+
+
+def _captures_for(product: str, sha: str) -> dict:
+    """커밋 sha 의 화면별 최신 캡처 {screen_id: record}."""
+    out: dict = {}
+    for r in _jsonl(_pdir(product) / "captures.jsonl"):
+        if r.get("commit_sha") == sha and r.get("screen_id"):
+            out[r["screen_id"]] = r
+    return out
+
+
+def build_pack(product: str, sha: str) -> dict:
+    """검토 묶음 — 목록 대비 캡처 누락(missing) · 외부 전달 후보는 masked=True 캡처만 (masked=False 제외 목록 따로)."""
+    screens = load_screens(product)
+    caps = _captures_for(product, sha)
+    pol = design_review_policy() or {}
+    return {"product": product, "commit_sha": sha, "screens": sorted(screens),
+            "captured": sorted(caps), "missing": sorted(s for s in screens if s not in caps),
+            "external": [{"screen_id": k, "png_sha256": v["png_sha256"], "viewport": v["viewport"], "state": v["state"]}
+                         for k, v in sorted(caps.items()) if v.get("masked")],
+            "excluded_unmasked": sorted(k for k, v in caps.items() if not v.get("masked")),
+            "reference": pol.get("reference", "UNKNOWN"), "rubric": pol.get("rubric"),
+            "external_publish": "승인 대기 — 원격 게시·ChatGPT 전달은 사용자 승인 뒤 (설계서 § 8-2)"}
+
+
+def record_review(product: str, sid: str, sha: str, by: str, scores: dict, rubric: dict, notes: str = "",
+                  asset_kind: str | None = None) -> dict:
+    """평가 1건 — 평가자별 회차 추가 (덮지 않음) · 점수 키는 rubric 항목 · 0~가중치 · 그 커밋 캡처 지문에 묶음."""
+    errs = rubric_errors(rubric)
+    if errs:
+        raise ValueError("; ".join(errs))
+    if not by or not str(by).strip():
+        raise ValueError("--by 평가자 필요")
+    bad = sorted(set(scores) - set(rubric))
+    if bad:
+        raise ValueError(f"rubric 에 없는 항목 {bad}")
+    # 12-24 검토 A 8: 빠진 항목을 받아 두면 점수 합에서 0점처럼 더해져 미측정이 FAIL 로 보였다 → 항목 전부 필요
+    missing = sorted(set(rubric) - set(scores))
+    if missing:
+        raise ValueError(f"rubric 항목 누락 {missing} — 모든 항목 점수 필요 (빠진 항목을 0점으로 세지 않음)")
+    over = sorted(k for k, v in scores.items() if isinstance(v, bool) or not isinstance(v, (int, float)) or v < 0 or v > rubric[k])
+    if over:
+        raise ValueError(f"점수 범위(0~가중치) 밖 {over}")
+    cap = _captures_for(product, sha).get(sid)
+    if cap is None:
+        raise ValueError(f"커밋 {sha} 에 {sid} 캡처 기록 없음 — capture-record 먼저")
+    p = _pdir(product) / "reviews.jsonl"
+    rnd = 1 + sum(1 for r in _jsonl(p) if r.get("screen_id") == sid and r.get("by") == by and r.get("commit_sha") == sha)
+    rec = {"ts": time.strftime("%Y-%m-%d %H:%M:%S"), "screen_id": sid, "commit_sha": sha, "by": str(by).strip(),
+           "round": rnd, "scores": scores, "png_sha256": cap["png_sha256"], "notes": notes[:2000], "asset_kind": asset_kind}
+    _append(p, rec)
+    return rec
+
+
+def score_product(product: str, sha: str, rubric: dict, min_reviewers: int) -> dict:
+    """화면별·제품별 점수 + 검증 범위. 캡처 0 = UNMEASURED · 평가자 수 미달·범위 100% 미만·지문 불일치 = PARTIAL(점수 판정 없음) ·
+    전부 충족일 때만 score·verdict(PASS/FAIL · pass_score 는 선언 파일)."""
+    errs = rubric_errors(rubric)
+    if errs:
+        return {"status": "ERROR", "errors": errs}
+    screens = load_screens(product)
+    caps = _captures_for(product, sha)
+    if not caps:
+        return {"status": "UNMEASURED", "reason": f"커밋 {sha} 캡처 0건", "discovered": len(screens)}
+    latest: dict = {}
+    for r in _jsonl(_pdir(product) / "reviews.jsonl"):
+        if r.get("commit_sha") == sha and r.get("screen_id") in screens:
+            latest.setdefault(r["screen_id"], {})[r.get("by")] = r     # 평가자별 마지막 회차
+    per, unverified, mismatch = {}, [], []
+    for sid in sorted(screens):
+        revs = latest.get(sid, {})
+        cap = caps.get(sid)
+        ok_revs = {b: r for b, r in revs.items() if cap and r.get("png_sha256") == cap.get("png_sha256")}
+        # 12-24 검토 A 8: 항목이 빠진 옛 기록은 평가로 세지 않는다 (빠진 항목 = 미측정 · 0점 아님)
+        ok_revs = {b: r for b, r in ok_revs.items() if set(rubric) <= set((r.get("scores") or {}))}
+        if cap and len(ok_revs) < len(revs):
+            mismatch.append(sid)
+        if not cap or len(ok_revs) < int(min_reviewers):
+            unverified.append(sid)
+            continue
+        totals = [sum(float(v) for v in r.get("scores", {}).values()) for r in ok_revs.values()]
+        per[sid] = {"score": round(sum(totals) / len(totals), 2), "reviewers": sorted(ok_revs)}
+    coverage = {"evaluated": len(per), "discovered": len(screens),
+                "pct": round(100.0 * len(per) / len(screens), 1) if screens else 0.0}
+    out = {"product": product, "commit_sha": sha, "screens": per, "coverage": coverage, "unverified": unverified,
+           "fingerprint_mismatch": mismatch, "min_reviewers": int(min_reviewers)}
+    if unverified or not screens:
+        out["status"] = "PARTIAL"
+        return out
+    pol = design_review_policy() or {}
+    total = round(sum(v["score"] for v in per.values()) / len(per), 2)
+    out["score"] = total
+    pass_score = pol.get("pass_score")
+    if isinstance(pass_score, (int, float)) and not isinstance(pass_score, bool):
+        out["status"] = "PASS" if total >= pass_score else "FAIL"
+    else:
+        out["status"] = "SCORED"   # 합격선 미선언 = 판정 없음
+    out["rubric_status"] = pol.get("approval") or ""
+    return out
+
+
+def trigger_state(done, total, runnable: bool = False, pct: float | None = None) -> dict:
+    """시작 판정 — 진행률 pct%↑ = REVIEW_DUE · 화면이 뜨면 EARLY_OK · 분모 없음 = UNKNOWN · 그 밖 NOT_YET (출력만)."""
+    if total is None or done is None or total <= 0:
+        return {"state": "EARLY_OK" if runnable else "UNKNOWN", "progress": None,
+                "reason": "진행률 분모 없음" + (" · 화면 실행 가능" if runnable else "")}
+    prog = round(100.0 * done / total, 1)
+    if pct is not None and prog >= pct:
+        return {"state": "REVIEW_DUE", "progress": prog, "reason": f"진행률 {prog}% ≥ {pct}%"}
+    if runnable:
+        return {"state": "EARLY_OK", "progress": prog, "reason": "화면 실행 가능 — 조기 검토 가능"}
+    if pct is None:
+        return {"state": "UNKNOWN", "progress": prog, "reason": "선언 파일 design_review.trigger_pct 없음"}
+    return {"state": "NOT_YET", "progress": prog, "reason": f"진행률 {prog}% < {pct}%"}
+
+
+def _opt(argv: list, name: str, default=None):
+    if name in argv:
+        i = argv.index(name)
+        if i + 1 >= len(argv):
+            raise ValueError(f"{name} 값 없음")
+        return argv[i + 1]
+    return default
+
+
+def _print(obj) -> None:
+    print(json.dumps(obj, ensure_ascii=False, indent=1))
+
+
+def review_main(argv: list) -> int | None:
+    """Q03 W6 명령 · 해당 명령이 아니면 None."""
+    cmd = argv[0] if argv else ""
+    if cmd not in ("trigger", "screens-add", "capture-record", "review-pack", "review-record", "score"):
+        return None
+    try:
+        if cmd == "trigger" and len(argv) >= 2:
+            done, total = _opt(argv, "--done"), _opt(argv, "--total")
+            pol = design_review_policy() or {}
+            _print(trigger_state(int(done) if done is not None else None, int(total) if total is not None else None,
+                                 "--runnable" in argv, pol.get("trigger_pct")))
+            return 0
+        if cmd == "screens-add" and len(argv) >= 2:
+            kind, path = _opt(argv, "--kind"), _opt(argv, "--path")
+            if not kind or path is None:
+                raise ValueError("--kind 와 --path 필요")
+            _print(add_screen(argv[1], kind, path, _opt(argv, "--url"), _opt(argv, "--file")))
+            return 0
+        if cmd == "capture-record" and len(argv) >= 4:
+            sha = _opt(argv, "--sha")
+            if not sha:
+                raise ValueError("--sha <커밋> 필요")
+            _print(record_capture(argv[1], argv[2], argv[3], sha, _opt(argv, "--viewport", "1440x900"),
+                                  _opt(argv, "--state", "default"), "--masked" in argv))
+            return 0
+        if cmd == "review-pack" and len(argv) >= 2:
+            sha = _opt(argv, "--sha")
+            if not sha:
+                raise ValueError("--sha <커밋> 필요")
+            pack = build_pack(argv[1], sha)
+            out = _pdir(argv[1]) / f"review-pack-{_safe(sha)}.json"
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(json.dumps(pack, ensure_ascii=False, indent=1), encoding="utf-8")
+            _print(dict(pack, written=str(out)))
+            return 0
+        if cmd in ("review-record", "score"):
+            pol = design_review_policy()
+            if not pol or not pol.get("rubric"):
+                print("평가 기준 없음 — 선언 파일 design_review.rubric 미선언 (미측정)")
+                return 3
+            errs = rubric_errors(pol["rubric"])
+            if errs:
+                print("평가 기준 오류: " + "; ".join(errs))
+                return 3
+            sha = _opt(argv, "--sha")
+            if not sha:
+                raise ValueError("--sha <커밋> 필요")
+            if cmd == "review-record" and len(argv) >= 3:
+                scores = json.loads(_opt(argv, "--scores") or "null")
+                if not isinstance(scores, dict):
+                    raise ValueError("--scores 는 JSON 객체")
+                _print(record_review(argv[1], argv[2], sha, _opt(argv, "--by") or "", scores, pol["rubric"],
+                                     _opt(argv, "--notes", "") or "", _opt(argv, "--asset-kind")))
+                return 0
+            if cmd == "score" and len(argv) >= 2:
+                r = score_product(argv[1], sha, pol["rubric"], int(pol.get("min_reviewers") or 1))
+                _print(r)
+                return {"PASS": 0, "SCORED": 0, "UNMEASURED": 3, "ERROR": 3}.get(r["status"], 1)
+    except (ValueError, OSError) as e:
+        print(f"입력 오류: {e}")
+        return 3
+    print(__doc__)
+    return 3
+
+
 def main(argv: list) -> int:
+    rv = review_main(argv)
+    if rv is not None:
+        return rv
     if len(argv) >= 2 and argv[:2] == ["baseline", "statusline"]:
         return cmd_baseline_statusline()
     if len(argv) >= 2 and argv[:2] == ["check", "statusline"]:

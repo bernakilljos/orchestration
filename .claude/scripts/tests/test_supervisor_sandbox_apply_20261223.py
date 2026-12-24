@@ -1,0 +1,82 @@
+"""supervisor safe_mode sandbox 반영 순서 (12-23 · 12월 Fable 호출 계약 검증 결함 1·2).
+
+재현 [확인] (임시 저장소 · 실제 repair_sandbox):
+  1. 커밋 없이 apply_merge → {'ok': True, 'merged_to': 'main'} · status applied 인데 main 에 sandbox 변경 없음 (?? fixed.txt 미커밋 잔류)
+  2. 같은 goal 두 번째 task 의 create → «sandbox 이미 존재» 로 건너뜀 · 건너뛴 task 가 있어도 all_verified 참
+고침: _acquire_goal_sandbox (이번 호출에서 만든 것만 재사용) · _apply_goal_sandbox (커밋 → 병합 → 병합 확인 · real_repair_chain 순서).
+실제 kit 저장소를 건드리지 않도록 자식 프로세스에서 CLAUDE_PROJECT_DIR=임시 저장소로 돌린다.
+"""
+import json
+import os
+import subprocess
+import sys
+import textwrap
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[3]
+LIB = ROOT / ".claude" / "scripts" / "lib"
+
+CHILD = textwrap.dedent(r'''
+    import json, os, subprocess, sys
+    from pathlib import Path
+    repo = Path(sys.argv[2])
+    sys.path.insert(0, sys.argv[1])
+    import repair_sandbox as sb
+    assert str(sb.ROOT.resolve()).lower() == str(repo.resolve()).lower(), (sb.ROOT, repo)
+    # review1052 S1: 메모리 admission 고정 (시험 대상은 반영 순서 · 메모리 판정 아님) — 종전엔 commit 87.5%↑ 면
+    #   create 가 deferred → KeyError 'path' 로 간헐 실패. 다른 시험(test_7ef56c5b_* 등)과 같은 고정 방식.
+    sb.admission_now = lambda *a, **k: {"max_parallel": 4, "level": "normal"}
+    sb.memory_gate = lambda *a, **k: None
+    import supervisor as sv
+    out = {}
+    held = {}
+    a = sv._acquire_goal_sandbox(sb, 7, "HEAD", held)
+    b = sv._acquire_goal_sandbox(sb, 7, "HEAD", held)
+    out["first_ok"], out["second_ok"], out["second_reused"] = a.get("ok"), b.get("ok"), b.get("reused")
+    out["same_path"] = a.get("path") == b.get("path")
+    Path(a["path"], "fixed.txt").write_text("fix", encoding="utf-8")
+    ap = sv._apply_goal_sandbox(sb, "g7-safe", "verified=2/2")
+    out["apply"] = {k: ap.get(k) for k in ("ok", "noop", "merged_to", "reason")}
+    ls = subprocess.run(["git", "ls-tree", "--name-only", "main"], cwd=str(repo), capture_output=True, text=True).stdout.split()
+    out["main_has_fix"] = "fixed.txt" in ls
+    lv = subprocess.run(["git", "ls-tree", "--name-only", "repair/verified/g7-safe"], cwd=str(repo), capture_output=True, text=True).stdout.split()
+    out["verified_has_fix"] = "fixed.txt" in lv
+    out["needs_approval"] = ap.get("needs_approval")
+    held2 = {}
+    c = sv._acquire_goal_sandbox(sb, 8, "HEAD", held2)
+    ap2 = sv._apply_goal_sandbox(sb, "g8-safe", "verified=1/1")
+    out["noop"] = {k: ap2.get(k) for k in ("ok", "noop")}
+    sb.discard("g7-safe"); sb.discard("g8-safe")
+    print("RESULT " + json.dumps(out))
+''')
+
+
+def _git(repo, *a):
+    return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", *a],
+                          cwd=str(repo), capture_output=True, text=True)
+
+
+def test_sandbox_reuse_and_commit_before_merge(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    assert _git(repo, "init", "-q", "-b", "main", ".").returncode == 0
+    (repo / "a.txt").write_text("base", encoding="utf-8")
+    _git(repo, "add", "a.txt")
+    assert _git(repo, "commit", "-q", "--no-verify", "-m", "base").returncode == 0
+    child = tmp_path / "child.py"
+    child.write_text(CHILD, encoding="utf-8")
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "REPAIR_SANDBOX"))}
+    env.update({"CLAUDE_PROJECT_DIR": str(repo), "ORCHESTRATION_ROOT": str(repo),
+                "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"})
+    r = subprocess.run([sys.executable, "-X", "utf8", str(child), str(LIB), str(repo)], cwd=str(repo), env=env,
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=540)
+    line = [ln for ln in r.stdout.splitlines() if ln.startswith("RESULT ")]
+    assert line, r.stdout[-3000:] + r.stderr[-3000:]
+    out = json.loads(line[0][7:])
+    assert out["first_ok"] and out["second_ok"] and out["second_reused"] and out["same_path"], out
+    # review1052 S2: main 직접 병합 금지 — 검증 브랜치에만 올리고 main 은 승인 대기 (종전 1차: ok·applied 인데 어디에도 없음)
+    assert out["apply"]["ok"] and not out["apply"]["noop"] and out["apply"]["merged_to"] == "repair/verified/g7-safe", out
+    assert out["verified_has_fix"] and not out["main_has_fix"] and out["needs_approval"], out
+    assert out["noop"] == {"ok": True, "noop": True}, out

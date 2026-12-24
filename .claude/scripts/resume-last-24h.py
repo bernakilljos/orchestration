@@ -180,6 +180,33 @@ def section_current_trace() -> str:
         return ""
 
 
+def _sot_drift_section() -> str:
+    """12-23 자동 개선 보강: 정본 대조 검사(sot-drift-check.py) — 예약 작업이 킬스위치로 꺼져 있어도 세션마다 한 번 돈다 (0.6초).
+    어긋남·사본 낡음이 있으면 맨 위 할 일로 · 개선 후보(tech_candidates)에도 등록 (같은 코드 판 = 한 번만) · 실패는 조용히 넘기지 않고 한 줄."""
+    import importlib.util as _iu
+    try:
+        spec = _iu.spec_from_file_location("sot_drift_check", ROOT / ".claude" / "scripts" / "sot-drift-check.py")
+        m = _iu.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        res = m.check(m._load_cfg())
+        sig = m.to_signals(res)
+        if not sig:
+            return ""
+        try:
+            import tech_discovery as _td
+            _td.register_signals(sig, "sot-drift-check")
+        except Exception:  # noqa: BLE001 — 등록 실패여도 할 일 표시는 한다
+            pass
+        lines = [f"- {d['model']}.{d['field']}: 코드 {d['code']} ≠ 정본 {d['official']}" for d in res["drifts"][:10]]
+        if res.get("stale"):
+            lines.append(f"- 공식 단가 사본이 낡음 (확인 {res['stale']['checked_at']}) → {res['stale']['source_url']} 본문을 다시 읽고 "
+                         "`.claude/config/official-pricing.json` 갱신")
+        return ("\n## ★ 정본 대조 어긋남 — 원인 확인 후 수정 (`python -X utf8 .claude/scripts/sot-drift-check.py`)\n"
+                + "\n".join(lines) + "\n")
+    except Exception as e:  # noqa: BLE001
+        return f"\n## ★ 정본 대조 검사 실행 실패 ({type(e).__name__}) — `python -X utf8 .claude/scripts/sot-drift-check.py` 직접 실행\n"
+
+
 def main():
     parts = [
         section_current_trace(),
@@ -241,6 +268,7 @@ def main():
     if (ROOT / ".claude" / "state" / "changelog-new.md").is_file():
         top += ("\n## ★ 공식 변경 알림 미처리 — `.claude/state/changelog-new.md` 와 `changelog-cache/` 의 새 내용(.prev 대비)을 읽고 "
                 "영향 있는 것만 반영 후 알림 파일 삭제\n")
+    top += _sot_drift_section()
     header = header.replace("\n## ★ 이어서 할 일", top + "\n## ★ 이어서 할 일", 1) if top and "\n## ★ 이어서 할 일" in header else header + top
     # 사용자 지시 '--json' 시 SessionStart hook JSON 직접 반환 (shell escape 우회)
     if "--json" in sys.argv:

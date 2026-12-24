@@ -31,28 +31,14 @@ from state_db import record_metric, add_spend, check_daily_rollover
 
 
 def estimate_cost(model: str, tokens_in: int, tokens_out: int,
-                  cache_hit_tokens: int = 0, cache_write_tokens: int = 0) -> float:
-    """
-    Estimate cost for API call. Fallback when pricing.py not available.
-    Uses typical 3:1 output:input token cost ratio.
-    """
-    # Typical pricing ratios per 1M tokens
-    pricing_map = {
-        "claude-opus-4-7": (0.015, 0.075),        # $15/$75 per 1M
-        "claude-haiku-4-5": (0.0008, 0.004),      # $0.80/$4 per 1M
-        "codex": (0.0008, 0.0024),                # Placeholder
-        "gemini-2-0-flash": (0.00008, 0.00032),   # Placeholder
-    }
-
-    in_price, out_price = pricing_map.get(model, (0.001, 0.003))
-
-    # Cache tokens cost 10% of normal (Anthropic pricing)
-    cache_cost = (cache_hit_tokens * in_price * 0.1 +
-                  cache_write_tokens * in_price * 0.25)
-
-    regular_cost = (tokens_in * in_price + tokens_out * out_price) / 1_000_000
-
-    return regular_cost + cache_cost
+                  cache_hit_tokens: int = 0, cache_write_tokens: int = 0):
+    """비용 추정 — 정본 lib/pricing.py 에 위임 (12-23 · 자체 예비 표 삭제).
+    종전 예비 표는 단위 1000배 오차·옛 단가·캐시 비용 /1e6 누락으로 입력 100만 토큰 = $0.015 (공식 $5) 였다.
+    단가를 모르는 모델 = None (UNKNOWN · 0 이나 임의 값으로 추정하지 않음)."""
+    from pricing import PRICING, estimate_cost as _sot_cost, rates_for
+    if not (PRICING.get(model) or rates_for(model)):
+        return None
+    return _sot_cost(model, tokens_in, tokens_out, cache_hit_tokens, cache_write_tokens)
 
 
 def usage_from_transcript(path: str):
@@ -128,6 +114,11 @@ def record_api_call(
             model, tokens_in, tokens_out,
             cache_hit_tokens, cache_write_tokens
         )
+        if cost_usd is None:   # 단가 모르는 모델 → 비용 UNKNOWN · budget 반영 X (12-23)
+            record_metric(ai=ai, model_id=model, tokens_in=tokens_in, tokens_out=tokens_out, cost_usd=None,
+                          latency_ms=latency_ms, success=success, task_id=task_id, cache_hit=bool(cache_hit_tokens > 0),
+                          error_class=error_class if error_class and error_class != "none" else None)
+            return None
 
     # Record metric
     record_metric(

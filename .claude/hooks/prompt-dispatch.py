@@ -57,6 +57,9 @@ HOOKS = [
 ]
 
 HOOK_TIMEOUT_SEC = 6.0  # 훅 1개 상한 (원본 settings timeout 10~15초 안쪽)
+# 12-23 사용자 «6초말고 12초로»: 부하 중 user-approval 이 6.0초를 넘겨(6014·6121ms) 승인 기록이 버려짐 → 승인 훅만 12초
+#   (settings timeout 15→25: 필수 2개 12+6 + 출력 뒤 1초가 바깥 제한 안에 들게)
+HOOK_TIMEOUT_OVERRIDE = {"user-approval": 12.0}
 TOTAL_BUDGET_SEC = 12.0  # 전체 상한 — 넘으면 남은 훅은 건너뛴다
 POST_BUDGET_SEC = 1.0  # 출력 뒤 로그·trace 상한 (Claude Code 는 프로세스 종료까지 기다린다)
 LOG_MAX_BYTES = 1_000_000
@@ -196,7 +199,7 @@ def main(argv) -> int:
     for name, modname in order:
         required = name in REQUIRED_HOOKS
         if required:
-            wait = HOOK_TIMEOUT_SEC  # 필수는 먼저 돌아 예산이 남아 있다 · 예산 때문에 건너뛰지 않음
+            wait = HOOK_TIMEOUT_OVERRIDE.get(name, HOOK_TIMEOUT_SEC)  # 필수는 먼저 돌아 예산이 남아 있다 · 예산 때문에 건너뛰지 않음
         else:
             wait = min(HOOK_TIMEOUT_SEC, deadline - time.perf_counter())  # 각 대기에 남은 예산 반영
             if wait <= 0.05:

@@ -155,7 +155,9 @@ def main() -> None:
     _atomic_write(SNAPSHOT, content)
     print(f"[snapshot] saved {SNAPSHOT}")
 
-    backup = CACHE / f"session-snapshot-{datetime.now().strftime('%Y%m%d_%H%M%S')}.md"
+    # 2026-12-23 Q06(R796): 초 단위 이름은 같은 초 두 저장(세션 2개 · Stop+주기 훅)이 앞 백업을 덮었다 (실측 5회 중 3회) →
+    # 초 뒤에 마이크로초·pid 를 붙여 이름이 겹치지 않게 · 이름 정렬 = 시간 순 그대로 (옛 초 단위 이름과 섞여도 · 7개 상한 유지)
+    backup = CACHE / f"session-snapshot-{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}_{os.getpid()}.md"
     _atomic_write(backup, content)
     backups = sorted(CACHE.glob("session-snapshot-*.md"), reverse=True)
     for old in backups[7:]:

@@ -29,7 +29,7 @@
 ## 3. 실제 화면 [확인]
 - 캡처 `d65df684_screen_20261218.png` · 재현 `d65df684_screen_capture_20261218.py <kit 루트> <png>` (web-control.py serve 를 창 없이 · loopback · 헤드리스 Chromium · 끝나면 서버 종료·서버 정보 복원 · 원장 읽기만).
 - «Agent · 회귀시험» 칸: 지금 «실행 없음» · 최근 결과 «정상 3e3954a6b89d 08:59 시작» · 최근 실행 3건 «정상» — 2절 함수 결과와 일치.
-- 같은 화면의 «전파 대상» 칸: AiTokenDash·ICMAI_PJT·IFRS_PJT·INotification 모두 «구버전 적용 fed0bea7 (12-15)» — (승인어) P0 조사의 «ICMAI 전파본 뒤처짐» 과 일치.
+- 같은 화면의 «전파 대상» 칸: AiTokenDash·ICMAI_PJT·IFRS_PJT·INotification 모두 «구버전 적용 fed0bea7 (12-15)» — 백금루비 P0 조사의 «ICMAI 전파본 뒤처짐» 과 일치.
 
 ## 4. 남은 것
 - 웹 표시가 상태줄 표시를 대체하는 최종 범위 = 사용자 결정 (별도 · 이번에 정하지 않음).

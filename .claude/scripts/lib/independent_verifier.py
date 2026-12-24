@@ -34,6 +34,7 @@ Judge agent 는 **옵션** · LLM 호출 없이도 판정 (안전 default).
   # verdict: {"status": "VERIFIED"|"UNVERIFIED"|"REPAIRING"|"OUT_OF_SCOPE", "reasons": [...]}
 """
 from __future__ import annotations
+import ast
 import fnmatch
 import hashlib
 import json
@@ -41,6 +42,7 @@ import math
 import os
 import re
 import sqlite3
+import string
 import subprocess
 import sys
 from pathlib import Path
@@ -458,12 +460,677 @@ def _refs(path: str, text: str, names: set) -> bool:
     return _mentions(_strip_comments(text), names)
 
 
+# ── R375 aaa60d14 정정 (12-23 USER-CORRECTION): 동적 import 대상의 안전한 정적 해석 (공통 1곳) ─────────────────────────
+#   «상수로 끝까지 접을 수 있을 때만 투명» — 계약 시험 검출기 · 색인/legacy/raw 시험 선택 · 도우미 전이가 같은 함수를 쓴다.
+#   eval 없음 · 서식은 %s·%d·{}·{0} 만(폭·정밀도·속성 접근 = 불투명 · 자원 상한) · 식 크기·결과 길이·집합 크기·깊이 상한.
+_STATIC_TARGET_POLICY = "static-target-2"     # 12-23 a60ef0ea: opaque_run(열거·외부 입력 스크립트 실행) 추가
+_DYN_IMPORT_FN = frozenset({"import_module", "__import__", "spec_from_file_location", "run_path", "run_module"})
+_FOLD_MAX_NODES = 64
+_FOLD_MAX_LEN = 1024
+_TARGET_MAX_SET = 256
+_TARGET_MAX_DEPTH = 8
+_TARGET_MAX_STEPS = 4000
+_RX_PCT_OK = re.compile(r"(?:[^%]|%[sd%])*\Z")
+_PATH_WRAP = frozenset({"str", "Path", "PurePath", "PosixPath", "WindowsPath", "PurePosixPath", "PureWindowsPath",
+                        "fspath", "abspath", "normpath", "realpath", "normcase"})
+_PATH_LAST = frozenset({"join", "joinpath", "with_name"})
+_PATH_SELF = frozenset({"resolve", "absolute", "as_posix", "expanduser"})
+_COPY_FN = frozenset({"copy", "copy2", "copyfile"})
+_SCOPE_NODES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
+
+
+class _Scope:
+    """스코프 하나의 이름 바인딩: 단순 대입(name = 식) · 반복 대상 · 인자 · import · 그 밖(불투명)."""
+    __slots__ = ("node", "assigns", "loops", "params", "imports", "other", "returns", "yields")
+
+    def __init__(self, node):
+        self.node = node
+        self.assigns: Dict[str, List[ast.AST]] = {}
+        self.loops: Dict[str, List[tuple]] = {}      # name → [(iter 식, 위치 색인 또는 None)]
+        self.params: Dict[str, tuple] = {}           # name → (위치 색인 또는 None, 기본값 식 또는 None)
+        self.imports: Dict[str, str] = {}            # name → 가져온 모듈 이름
+        self.other: set = set()                      # 그 밖의 바인딩 (증분 대입·with·except·del·global·튜플 풀기·walrus …)
+        self.returns: List[ast.AST] = []             # return 식 (값 없는 return = None 항목)
+        self.yields = False
+        if isinstance(node, _SCOPE_NODES):
+            a = node.args
+            pos = list(a.posonlyargs) + list(a.args)
+            defaults = [None] * (len(pos) - len(a.defaults)) + list(a.defaults)
+            for i, (q, d) in enumerate(zip(pos, defaults)):
+                self.params[q.arg] = (i, d)
+            for q, d in zip(a.kwonlyargs, a.kw_defaults):
+                self.params[q.arg] = (None, d)
+            for q in (a.vararg, a.kwarg):
+                if q is not None:
+                    self.other.add(q.arg)
+
+    def _unpack(self, t):
+        for e in ast.walk(t):
+            if isinstance(e, ast.Name) and isinstance(e.ctx, (ast.Store, ast.Del)):   # out[name] = … 의 name 은 읽기
+                self.other.add(e.id)
+
+    def bind(self, n) -> None:
+        """노드 하나가 만드는 바인딩을 기록 (한 번 훑기에서 노드마다 호출)."""
+        if isinstance(n, ast.Assign):
+            for t in n.targets:
+                if isinstance(t, ast.Name):
+                    self.assigns.setdefault(t.id, []).append(n.value)
+                else:
+                    self._unpack(t)
+        elif isinstance(n, ast.AnnAssign):
+            if isinstance(n.target, ast.Name) and n.value is not None:
+                self.assigns.setdefault(n.target.id, []).append(n.value)
+            else:
+                self._unpack(n.target)
+        elif isinstance(n, (ast.For, ast.AsyncFor, ast.comprehension)):
+            t = n.target
+            if isinstance(t, ast.Name):
+                self.loops.setdefault(t.id, []).append((n.iter, None))
+            elif isinstance(t, (ast.Tuple, ast.List)) and all(isinstance(e, ast.Name) for e in t.elts):
+                for i, e in enumerate(t.elts):
+                    self.loops.setdefault(e.id, []).append((n.iter, i))
+            else:
+                self._unpack(t)
+        elif isinstance(n, (ast.Import, ast.ImportFrom)):
+            for al in n.names:
+                nm = (al.asname or al.name).split(".")[0]
+                self.imports[nm] = (n.module or "") if isinstance(n, ast.ImportFrom) else al.name
+        elif isinstance(n, (ast.AugAssign, ast.NamedExpr)):
+            self._unpack(n.target)
+        elif isinstance(n, (ast.With, ast.AsyncWith)):
+            for it in n.items:
+                if it.optional_vars is not None:
+                    self._unpack(it.optional_vars)
+        elif isinstance(n, ast.ExceptHandler):
+            if n.name:
+                self.other.add(n.name)
+        elif isinstance(n, ast.Delete):
+            for t in n.targets:
+                self._unpack(t)
+        elif isinstance(n, (ast.Global, ast.Nonlocal)):
+            self.other.update(n.names)
+        elif isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            self.other.add(n.name)
+        elif isinstance(n, (ast.MatchAs, ast.MatchStar)):
+            if n.name:
+                self.other.add(n.name)
+        elif isinstance(n, ast.MatchMapping):
+            if n.rest:
+                self.other.add(n.rest)
+
+    def binds(self, name: str) -> bool:
+        return (name in self.assigns or name in self.loops or name in self.params or name in self.imports
+                or name in self.other)
+
+
+_BINDERS = (ast.Assign, ast.AnnAssign, ast.For, ast.AsyncFor, ast.comprehension, ast.Import, ast.ImportFrom, ast.AugAssign,
+            ast.NamedExpr, ast.With, ast.AsyncWith, ast.ExceptHandler, ast.Delete, ast.Global, ast.Nonlocal,
+            ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.MatchAs, ast.MatchStar, ast.MatchMapping)
+
+
+_ASM_TYPES = frozenset({ast.JoinedStr, ast.BinOp, ast.Call})
+
+
+class _StaticFile:
+    """파일 하나를 한 번 훑어 스코프별 바인딩 · 호출 노드의 스코프 · 바깥쪽 문자열 조립 식을 모은다."""
+
+    def __init__(self, tree):
+        self.tree = tree
+        self.scopes: Dict[int, _Scope] = {id(tree): _Scope(tree)}
+        self.chain: Dict[int, tuple] = {}            # id(호출·함수 노드) → 바깥→안 스코프 노드 묶음 (모듈 포함)
+        self.steps = 0
+        self.global_rebound: set = set()             # 함수 안 global 선언 이름 = 모듈 상수로 보지 않는다
+        self.calls: Dict[str, List[ast.Call]] = {}
+        self.assemblies: List[tuple] = []            # (바깥쪽 조립 식, chain)
+        self.defs: Dict[str, List[ast.AST]] = {}     # 클래스 밖 함수 이름 → 정의 노드 (이름이 하나일 때만 반환 식 추적)
+        klass = _Scope(tree)                         # 클래스 본문 바인딩은 함수 스코프 탐색에 끼지 않는다 (버림)
+        stack = [(tree, (tree,), False, False)]
+        binders, scope_types, asm_types = frozenset(_BINDERS), frozenset(_SCOPE_NODES), _ASM_TYPES
+        while stack:
+            n, chain, in_asm, in_class = stack.pop()
+            tp = type(n)
+            if tp is ast.Return:
+                if not in_class:
+                    self.scopes[id(chain[-1])].returns.append(n.value)
+            elif tp is ast.Yield or tp is ast.YieldFrom:
+                if not in_class:
+                    self.scopes[id(chain[-1])].yields = True
+            elif tp in binders:
+                if (tp is ast.FunctionDef or tp is ast.AsyncFunctionDef) and not in_class:
+                    self.defs.setdefault(n.name, []).append(n)
+                (klass if in_class else self.scopes[id(chain[-1])]).bind(n)
+                if tp is ast.Global and len(chain) > 1:
+                    self.global_rebound.update(n.names)
+            asm = in_asm
+            if tp is ast.Call:
+                self.chain[id(n)] = chain
+                nm = _call_name(n)
+                if nm:
+                    self.calls.setdefault(nm, []).append(n)
+            if not in_asm and tp in asm_types and _is_assembly(n):
+                self.assemblies.append((n, chain))
+                asm = True
+            if tp in scope_types:
+                self.chain[id(n)] = chain
+                self.scopes[id(n)] = _Scope(n)
+                inner = chain + (n,)
+                body = n.body if isinstance(n.body, list) else [n.body]
+                body_ids = {id(c) for c in body}
+                for c in ast.iter_child_nodes(n):                 # 기본값·장식자·주석 = 바깥 스코프 · 본문 = 안쪽
+                    if id(c) in body_ids:
+                        stack.append((c, inner, asm, False))
+                    else:
+                        stack.append((c, chain, asm, in_class))
+            elif tp is ast.ClassDef:
+                for c in ast.iter_child_nodes(n):
+                    stack.append((c, chain, asm, True))
+            else:
+                for c in ast.iter_child_nodes(n):
+                    stack.append((c, chain, asm, in_class))
+
+    def scope_for(self, name: str, chain: tuple) -> Optional[_Scope]:
+        for node in reversed(chain):
+            sc = self.scopes[id(node)]
+            if sc.binds(name):
+                return sc
+        return None
+
+
+def _call_name(n) -> Optional[str]:
+    f = n.func
+    return f.attr if isinstance(f, ast.Attribute) else (f.id if isinstance(f, ast.Name) else None)
+
+
+def _is_assembly(node) -> bool:
+    """문자열 조립 식인가 — 결합(+)·서식(%)·f-string·str.format."""
+    if isinstance(node, ast.JoinedStr):
+        return True
+    if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Mod)):
+        return True
+    return isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "format"
+
+
+def _product(parts: List[set], fn) -> Optional[set]:
+    """집합들의 곱에 fn 적용 — 크기 상한을 넘으면 None (자원 상한)."""
+    n = 1
+    for x in parts:
+        n *= len(x)
+        if n > _TARGET_MAX_SET:
+            return None
+    out: set = set()
+    combos = [()]
+    for x in parts:
+        combos = [c + (v,) for c in combos for v in sorted(x, key=repr)]
+    for c in combos:
+        v = fn(*c)
+        if v is None or (isinstance(v, str) and len(v) > _FOLD_MAX_LEN):
+            return None
+        out.add(v)
+    return out
+
+
+def _pct(fmt, *args):
+    if not isinstance(fmt, str) or not _RX_PCT_OK.match(fmt):
+        return None
+    try:
+        return fmt % tuple(args)
+    except (TypeError, ValueError, KeyError):
+        return None
+
+
+def _fmt(fmt, *args):
+    if not isinstance(fmt, str):
+        return None
+    try:
+        fields = list(string.Formatter().parse(fmt))
+        if not all(f is None or (not spec and conv is None and (f == "" or f.isdigit())) for _lit, f, spec, conv in fields):
+            return None
+        return fmt.format(*args)
+    except (IndexError, KeyError, ValueError, TypeError, AttributeError):
+        return None
+
+
+def _fold(sf: _StaticFile, node, chain: tuple, budget: List[int], seen: frozenset) -> Optional[set]:
+    """식 → 가능한 상수 값(str·int)의 유한 집합 또는 None(불투명). eval 없음 · 허용 꼴만:
+    상수 · 이름(1회 대입 상수 · 유한 상수 목록 반복 · 같은 파일 호출부가 전부 상수인 인자) · + · %(%s·%d 만) ·
+    f-string(변환·서식 지정 없음) · str.format(위치 인자만 · 서식 지정 없음)."""
+    budget[0] -= 1
+    sf.steps += 1
+    if budget[0] < 0 or sf.steps > _TARGET_MAX_STEPS:
+        return None
+    if isinstance(node, ast.Constant):
+        v = node.value
+        return {v} if isinstance(v, str) or (isinstance(v, int) and not isinstance(v, bool)) else None
+    if isinstance(node, ast.Name):
+        if not isinstance(node.ctx, ast.Load):
+            return None
+        srcs = _name_sources(sf, node.id, chain, seen, single_assign=True)
+        if srcs is None:
+            return None
+        seen2, items = srcs
+        out: set = set()
+        for expr, ch in items:
+            r = _fold(sf, expr, ch, budget, seen2)
+            if r is None:
+                return None
+            out |= r
+        return _cap(out) if out else None
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        left, right = _fold(sf, node.left, chain, budget, seen), _fold(sf, node.right, chain, budget, seen)
+        if left is None or right is None:
+            return None
+        return _product([left, right], lambda a, b: a + b if isinstance(a, str) and isinstance(b, str) else None)
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mod):
+        elts = node.right.elts if isinstance(node.right, ast.Tuple) else [node.right]
+        parts = [_fold(sf, e, chain, budget, seen) for e in [node.left] + list(elts)]
+        return None if any(x is None for x in parts) else _product(parts, _pct)
+    if isinstance(node, ast.JoinedStr):
+        parts = []
+        for v in node.values:
+            if isinstance(v, ast.FormattedValue):
+                if v.conversion != -1 or v.format_spec is not None:
+                    return None
+                v = v.value
+            x = _fold(sf, v, chain, budget, seen)
+            if x is None:
+                return None
+            parts.append(x)
+        return _product(parts, lambda *xs: "".join(str(x) for x in xs))
+    if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "format"
+            and not node.keywords and not any(isinstance(a, ast.Starred) for a in node.args)):
+        parts = [_fold(sf, e, chain, budget, seen) for e in [node.func.value] + list(node.args)]
+        return None if any(x is None for x in parts) else _product(parts, _fmt)
+    return None
+
+
+def _complete(s: str) -> bool:
+    """완전한 대상 이름인가 — 무늬 글자(* ? [) 없음 · 경로 기호를 뺀 3자 이상 · 글자 포함."""
+    return (isinstance(s, str) and not any(c in s for c in "*?[") and len(s.strip("./\\")) >= 3
+            and any(ch.isalpha() for ch in s))
+
+
+_EXTERNAL = "<external>"
+_SELF = "<self-file>"
+
+
+def _resolve(sf: _StaticFile, node, chain: tuple, depth: int, seen: frozenset) -> Optional[set]:
+    """대상 식 → 가능한 완전한 대상 문자열 집합 (유한) 또는 None(불투명)."""
+    sf.steps += 1
+    if depth > _TARGET_MAX_DEPTH or sf.steps > _TARGET_MAX_STEPS or node is None:
+        return None
+    if isinstance(node, ast.Constant) or _is_assembly(node):
+        vals = _fold(sf, node, chain, [_FOLD_MAX_NODES], seen)
+        return vals if vals and all(_complete(v) for v in vals) else None
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):         # 경로 조합: 마지막 조각이 대상
+        return _resolve(sf, node.right, chain, depth + 1, seen)
+    if isinstance(node, ast.IfExp):
+        a, b = _resolve(sf, node.body, chain, depth + 1, seen), _resolve(sf, node.orelse, chain, depth + 1, seen)
+        return None if a is None or b is None else _cap(a | b)
+    if isinstance(node, ast.BoolOp) and isinstance(node.op, ast.Or):         # 환경 값 or 기본 경로 — 기본 쪽이 추적 대상
+        out: set = set()
+        for v in node.values:
+            r = _resolve(sf, v, chain, depth + 1, seen)
+            if r is None:
+                return None
+            out |= r
+        return _cap(out) if out - {_EXTERNAL} else None
+    if isinstance(node, ast.Name):
+        if node.id == "__file__":
+            return {_SELF}
+        return _resolve_name(sf, node.id, chain, depth, seen)
+    if isinstance(node, ast.Attribute):
+        if node.attr == "__file__":
+            return {_SELF}
+        base = node.value
+        if isinstance(base, ast.Name):                                        # 시험 모듈에서 가져온 도우미의 속성 = 도우미 import 계약
+            sc = sf.scope_for(base.id, chain)
+            mod = sc.imports.get(base.id) if sc else None
+            if mod and mod.split(".")[-1].startswith("test_"):
+                return {"<test-module:%s>" % mod}
+        return None
+    if isinstance(node, ast.Call):
+        nm = _call_name(node)
+        if any(isinstance(a, ast.Starred) for a in node.args):
+            return None
+        if nm in ("get", "getenv") and _is_env(node):                         # 환경 변수 = 외부 입력 (기본값이 있으면 그것이 대상)
+            if len(node.args) > 1:
+                r = _resolve(sf, node.args[1], chain, depth + 1, seen)
+                return None if r is None else r | {_EXTERNAL}
+            return {_EXTERNAL}
+        if nm in _PATH_WRAP and node.args:
+            return _resolve(sf, node.args[-1], chain, depth + 1, seen)
+        if nm in _PATH_LAST and node.args:
+            return _resolve(sf, node.args[-1], chain, depth + 1, seen)
+        if nm in _PATH_SELF and isinstance(node.func, ast.Attribute) and not node.args:
+            return _resolve(sf, node.func.value, chain, depth + 1, seen)
+        if nm in _COPY_FN and len(node.args) >= 2 and not node.keywords:      # 복사 = 도착 이름(폴더면 원본 이름)
+            r = _resolve(sf, node.args[1], chain, depth + 1, seen)
+            return r if r is not None else _resolve(sf, node.args[0], chain, depth + 1, seen)
+        if isinstance(node.func, ast.Name) and len(sf.defs.get(nm, ())) == 1:  # 같은 파일 함수(정의 1개)의 반환 식 전부
+            fn = sf.defs[nm][0]
+            sc = sf.scopes.get(id(fn))
+            key = ("ret", id(fn))
+            if sc is None or sc.yields or not sc.returns or key in seen or any(x is None for x in sc.returns):
+                return None
+            out = set()
+            for expr in sc.returns:
+                r = _resolve(sf, expr, _chain_of(sf, sc), depth + 1, seen | {key})
+                if r is None:
+                    return None
+                out |= r
+            return _cap(out)
+        return None
+    return None
+
+
+def _is_env(call) -> bool:
+    f = call.func
+    if isinstance(f, ast.Attribute) and f.attr == "getenv":
+        return True
+    return (isinstance(f, ast.Attribute) and f.attr == "get" and isinstance(f.value, ast.Attribute)
+            and f.value.attr == "environ") or (isinstance(f, ast.Name) and f.id == "getenv")
+
+
+def _cap(s: set) -> Optional[set]:
+    return s if len(s) <= _TARGET_MAX_SET else None
+
+
+def _iter_elements(sf, it, chain, depth, seen) -> Optional[List[ast.AST]]:
+    """유한 상수 목록의 원소 식 (튜플·리스트·집합 리터럴 · 그것을 1회 대입한 이름 · 사전 리터럴의 키)."""
+    if isinstance(it, (ast.Tuple, ast.List, ast.Set)):
+        return None if any(isinstance(e, ast.Starred) for e in it.elts) else list(it.elts)
+    if isinstance(it, ast.Dict):
+        return None if any(k is None for k in it.keys) else list(it.keys)
+    if isinstance(it, ast.Name) and depth <= _TARGET_MAX_DEPTH and ("iter", it.id) not in seen:
+        sc = sf.scope_for(it.id, chain)
+        if sc and len(sc.assigns.get(it.id, ())) == 1 and it.id not in sc.loops and it.id not in sc.params \
+                and it.id not in sc.other:
+            return _iter_elements(sf, sc.assigns[it.id][0], _chain_of(sf, sc), depth + 1, seen | {("iter", it.id)})
+    return None
+
+
+def _chain_of(sf, sc: _Scope) -> tuple:
+    if sc.node is sf.tree:
+        return (sf.tree,)
+    return sf.chain.get(id(sc.node), (sf.tree,)) + (sc.node,)
+
+
+def _name_sources(sf: _StaticFile, name: str, chain: tuple, seen: frozenset, single_assign: bool):
+    """이름의 값이 나오는 식 목록 → (갱신된 seen, [(식, 그 식의 스코프 chain)]) 또는 None(불투명).
+    대입 식 · 유한 상수 목록 반복의 원소 · 인자(같은 파일 호출부 전부 + 기본값). single_assign = 두 번 대입된 이름은 불투명."""
+    sc = sf.scope_for(name, chain)
+    key = (id(sc.node) if sc else 0, name)
+    if sc is None or key in seen or name in sc.other or name in sc.imports:
+        return None
+    if sc.node is sf.tree and name in sf.global_rebound:
+        return None
+    binds = (name in sc.assigns) + (name in sc.loops) + (name in sc.params)
+    if single_assign and (len(sc.assigns.get(name, ())) > 1 or binds > 1):
+        return None
+    seen = seen | {key}
+    inner = _chain_of(sf, sc)
+    items: List[tuple] = [(src, inner) for src in sc.assigns.get(name, ())]
+    for it, pos in sc.loops.get(name, ()):
+        elts = _iter_elements(sf, it, inner, 0, seen)
+        if elts is None:
+            return None
+        for e in elts:
+            if pos is not None:
+                if not isinstance(e, (ast.Tuple, ast.List)) or pos >= len(e.elts):
+                    return None
+                e = e.elts[pos]
+            items.append((e, inner))
+    if name in sc.params:
+        pos, default = sc.params[name]
+        fn = getattr(sc.node, "name", None)
+        used = False
+        method = _is_method(sf, sc.node)
+        for call in (sf.calls.get(fn, []) if fn else []):
+            if isinstance(call.func, ast.Attribute) != method:
+                continue                                  # 다른 객체의 같은 이름 메서드(L._load()) ≠ 이 함수 호출
+            if any(isinstance(a, ast.Starred) for a in call.args) or any(k.arg is None for k in call.keywords):
+                return None                              # *args·**kwargs 로 넘김 = 어느 인자인지 모름
+            arg = next((k.value for k in call.keywords if k.arg == name), None)
+            if arg is None and pos is not None:
+                off = pos - (1 if method else 0)
+                if 0 <= off < len(call.args):
+                    arg = call.args[off]
+            if arg is None:
+                if default is None:
+                    return None
+                continue                                  # 이 호출은 기본값 사용
+            items.append((arg, sf.chain.get(id(call), (sf.tree,))))
+            used = True
+        if default is not None and not (isinstance(default, ast.Constant) and default.value is None):
+            items.append((default, sf.chain.get(id(sc.node), (sf.tree,))))
+            used = True
+        outer = sf.chain.get(id(sc.node), (sf.tree,))
+        for deco in getattr(sc.node, "decorator_list", ()):      # pytest.mark.parametrize("a,b", 유한 상수 목록)
+            if not (isinstance(deco, ast.Call) and _call_name(deco) == "parametrize" and len(deco.args) >= 2):
+                continue
+            spec = deco.args[0]
+            names = ([x.strip() for x in spec.value.split(",")] if isinstance(spec, ast.Constant) and isinstance(spec.value, str)
+                     else [e.value for e in spec.elts] if isinstance(spec, (ast.Tuple, ast.List))
+                     and all(isinstance(e, ast.Constant) for e in spec.elts) else None)
+            if not names or name not in names:
+                continue
+            elts = _iter_elements(sf, deco.args[1], outer, 0, seen)
+            if elts is None:
+                return None
+            for e in elts:
+                if isinstance(e, ast.Call) and _call_name(e) == "param":      # pytest.param(값…, id=…)
+                    e = ast.Tuple(elts=list(e.args), ctx=ast.Load()) if len(names) > 1 else (e.args[0] if e.args else None)
+                if len(names) > 1:
+                    if not isinstance(e, (ast.Tuple, ast.List)) or names.index(name) >= len(e.elts):
+                        return None
+                    e = e.elts[names.index(name)]
+                if e is None:
+                    return None
+                items.append((e, outer))
+            used = True
+        if not used:
+            return None                                   # 같은 파일에 호출부가 없음 = 외부에서 들어오는 값
+    return (seen, items) if items else None
+
+
+def _resolve_name(sf: _StaticFile, name: str, chain: tuple, depth: int, seen: frozenset) -> Optional[set]:
+    sc = sf.scope_for(name, chain)
+    if sc is not None and name in sc.imports and name not in sc.assigns and name not in sc.loops \
+            and name not in sc.params and name not in sc.other:
+        mod = sc.imports[name]                         # 시험 모듈에서 가져온 이름 = «선택된 시험 모듈 import 상속» 규칙이 담당
+        return {"<test-module:%s>" % mod} if mod.split(".")[-1].startswith("test_") else None
+    srcs = _name_sources(sf, name, chain, seen, single_assign=False)
+    if srcs is None:
+        return None
+    seen2, items = srcs
+    out: set = set()
+    for expr, ch in items:
+        r = _resolve(sf, expr, ch, depth + 1, seen2)
+        if r is None:
+            return None
+        out |= r
+    return _cap(out) if out else None
+
+
+def _is_method(sf, fn) -> bool:
+    a = getattr(fn, "args", None)
+    first = (list(a.posonlyargs) + list(a.args))[:1] if a else []
+    return bool(first) and first[0].arg in ("self", "cls")
+
+
+def _import_target_arg(call, nm: str):
+    kw = {k.arg: k.value for k in call.keywords if k.arg}
+    if nm == "spec_from_file_location":
+        return call.args[1] if len(call.args) > 1 else kw.get("location")
+    if call.args:
+        return call.args[0]
+    return kw.get("name") or kw.get("path_name") or kw.get("mod_name")
+
+
+# R375 a60ef0ea (12-23 · 동적 호출): 인터프리터로 스크립트를 돌리는 호출(subprocess 계열)의 대상이 «폴더 열거·외부 입력» 에서 오면
+#   동적 import 와 같은 종류(대상을 정적으로 알 수 없음)인데 import 계열 5개 함수만 봤다 → 폴더의 스크립트를 차례로 돌리는 시험이
+#   (다른 시험이 그 파일을 글자로 언급해 선택이 비지 않으면) 조용히 빠졌다 (재현: test_a60ef0ea_mid_targeted_20261223).
+#   인자·속성처럼 «해석기가 못 따라갈 뿐» 인 대상은 불투명으로 치지 않는다 — kit 실측: 그렇게 넓히면 대상 이름을 글자로 가진
+#   시험 9개가 매번 보수 포함돼 표적 단계만 느려진다. 계약 검출기가 보는 "opaque"(동적 import)와는 다른 칸("opaque_run").
+_RUN_FN = frozenset({"run", "Popen", "call", "check_call", "check_output"})
+_RUN_INTERP = frozenset({"python", "python3", "py", "bash", "sh", "pwsh", "powershell", "node"})
+_RUN_INLINE = frozenset({"-c", "-m", "-lc", "-e", "-command", "-encodedcommand"})     # 뒤가 스크립트 경로가 아니라 코드·모듈 이름
+_ENUM_FN = frozenset({"glob", "rglob", "iglob", "iterdir", "listdir", "scandir", "walk"})
+_ORIGIN_MAX_DEPTH = 6
+
+
+def _run_script_arg(call):
+    """[인터프리터, (옵션…), 스크립트, …] 꼴 명령 목록의 스크립트 식. 그 꼴이 아니거나 스크립트가 글자 상수·인라인 코드면 None."""
+    if not call.args or not isinstance(call.args[0], (ast.List, ast.Tuple)) or not call.args[0].elts:
+        return None
+    head = call.args[0].elts[0]
+    if isinstance(head, ast.Constant) and isinstance(head.value, str):
+        nm = re.split(r"[\\/]", head.value)[-1].lower()
+        nm = nm[:-4] if nm.endswith(".exe") else nm
+    elif isinstance(head, ast.Attribute):
+        nm = "python" if head.attr == "executable" else head.attr.lower().strip("_")
+    elif isinstance(head, ast.Name):
+        nm = head.id.lower().strip("_")
+    else:
+        return None
+    if nm not in _RUN_INTERP:
+        return None
+    for e in call.args[0].elts[1:]:
+        if isinstance(e, ast.Starred):
+            return None
+        if not isinstance(e, ast.Constant):
+            return e
+        v = e.value
+        if not isinstance(v, str) or v.lower() in _RUN_INLINE:
+            return None
+        if not v.startswith("-") and any(c in v for c in "./\\"):       # 글자로 적힌 스크립트 = 본문 언급으로 이미 보인다
+            return None
+    return None
+
+
+def _dynamic_origin(sf: _StaticFile, node, chain: tuple, depth: int, seen: frozenset) -> Optional[str]:
+    """식의 값이 폴더 열거·외부 입력에서 오는가 → 사유 또는 None. 대입·반복만 거슬러 간다 (인자·속성·모르는 호출 = 판단 안 함)."""
+    sf.steps += 1
+    if depth > _ORIGIN_MAX_DEPTH or sf.steps > _TARGET_MAX_STEPS:
+        return None
+    for n in ast.walk(node):
+        if isinstance(n, ast.Call):
+            nm = _call_name(n)
+            if nm in _ENUM_FN:
+                return "폴더 열거(%s)" % nm
+            if nm == "input" or (nm in ("get", "getenv") and _is_env(n)):
+                return "외부 입력(%s)" % nm
+        elif isinstance(n, ast.Attribute) and n.attr in ("argv", "environ"):
+            return "외부 입력(%s)" % n.attr
+        elif isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load):
+            sc = sf.scope_for(n.id, chain)
+            key = ("origin", id(sc.node) if sc else 0, n.id)
+            if sc is None or key in seen:
+                continue
+            inner = _chain_of(sf, sc)
+            for expr in list(sc.assigns.get(n.id, ())) + [it for it, _pos in sc.loops.get(n.id, ())]:
+                why = _dynamic_origin(sf, expr, inner, depth + 1, seen | {key})
+                if why:
+                    return why
+    return None
+
+
+def _unparse80(node) -> str:
+    """기록용 식 문자열 앞 80자 — 12-24 검토 B2: 항 450개+ 조립식은 ast.unparse 가 RecursionError 를 내 영향 선택 전체가 예외로 죽었다
+    (해석은 이미 None = 보수 처리로 끝났는데 기록 문자열 만들다 실패) → 깊은 식은 표식 문자열로 남긴다 (판정은 그대로 «접을 수 없음»)."""
+    try:
+        return ast.unparse(node)[:80]
+    except (RecursionError, ValueError):
+        return "<식이 너무 깊어 표시 생략>"
+
+
+def static_import_targets(text: str) -> Optional[Dict[str, Any]]:
+    """파일 본문 → {"folded": 완전히 접힌 조립 문자열(파일 전체), "targets": 동적 import 대상, "opaque": [(줄, 식, 사유)],
+    "opaque_run": 열거·외부 입력에서 온 스크립트를 인터프리터로 실행하는 곳 [(줄, 식, 사유)]}.
+    문법 오류 = None (호출부가 보수 처리). 계약 시험 검출기·영향 선택(색인·legacy·raw)·도우미 전이가 이 함수 하나를 쓴다."""
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return None
+    sf = _StaticFile(tree)
+    folded: set = set()
+    for n, ch in sf.assemblies:                            # 바깥쪽 조립 식만 — 안쪽 조각은 따로 세지 않는다
+        sf.steps = 0
+        vals = _fold(sf, n, ch, [_FOLD_MAX_NODES], frozenset())
+        if vals:
+            folded.update(v for v in vals if isinstance(v, str) and v)
+    targets: set = set()
+    opaque: List[tuple] = []
+    sites = sorted((c for nm in _DYN_IMPORT_FN for c in sf.calls.get(nm, [])), key=lambda c: (c.lineno, c.col_offset))
+    for n in sites:
+        nm = _call_name(n)
+        arg = _import_target_arg(n, nm)
+        if arg is None:
+            if n.args or n.keywords:
+                opaque.append((n.lineno, _unparse80(n), "대상 인자를 찾지 못함"))
+            continue
+        if isinstance(arg, ast.Constant):                  # 이름 리터럴 그대로 = 본문에 글자로 있음 (기존 판정이 본다)
+            continue
+        sf.steps = 0
+        r = _resolve(sf, arg, sf.chain.get(id(n), (tree,)), 0, frozenset())
+        if r is None or not (r - {_EXTERNAL}):
+            opaque.append((n.lineno, _unparse80(arg), "대상을 상수로 끝까지 접을 수 없음"))
+        else:
+            targets |= {x for x in r if not x.startswith("<")}
+    opaque_run: List[tuple] = []
+    for n in sorted((c for nm in _RUN_FN for c in sf.calls.get(nm, [])), key=lambda c: (c.lineno, c.col_offset)):
+        arg = _run_script_arg(n)
+        if arg is None:
+            continue
+        ch = sf.chain.get(id(n), (tree,))
+        sf.steps = 0
+        r = _resolve(sf, arg, ch, 0, frozenset())
+        if r is not None and (r - {_EXTERNAL}):
+            continue                                       # 대상이 상수로 접힘 = 본문 언급·조립 복원이 본다
+        sf.steps = 0
+        origin = _dynamic_origin(sf, arg, ch, 0, frozenset())
+        if origin:
+            opaque_run.append((n.lineno, _unparse80(arg), "실행 대상이 %s 에서 옴" % origin))
+    return {"folded": frozenset(folded), "targets": frozenset(targets), "opaque": opaque, "opaque_run": opaque_run,
+            "policy": _STATIC_TARGET_POLICY}
+
+
+def _static_targets_cached(text: str) -> Optional[Dict[str, Any]]:
+    """static_import_targets 결과 — 내용 해시 + 파서 판 + 정책 판별 1회 (프로세스 안 · _REF_FEATS 공유 · 정책 판이 바뀌면 다시 계산)."""
+    key = (hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest(), "static", tuple(sys.version_info[:3]),
+           _STATIC_TARGET_POLICY)
+    if key in _REF_FEATS:
+        _ref_stat("static_hit")
+        return _REF_FEATS[key]
+    _ref_stat("static_miss")
+    res = static_import_targets(text)
+    if res is not None and res.get("policy") != _STATIC_TARGET_POLICY:
+        res = {**res, "policy": _STATIC_TARGET_POLICY}
+    if len(_REF_FEATS) >= _REF_FEAT_MAX:
+        _REF_FEATS.clear()
+        _ref_stat("evict")
+    _REF_FEATS[key] = res
+    return res
+
+
+def _static_strings(text: str) -> tuple:
+    """(조립을 접어 복원한 문자열 묶음, 대상을 알 수 없는 동적 import·스크립트 실행이 있는가) — 문법 오류 = ((), False) (기존 글자 판정만)."""
+    res = _static_targets_cached(text)
+    if res is None:
+        return (), False
+    return tuple(sorted(res["folded"] | res["targets"])), bool(res["opaque"] or res.get("opaque_run"))
+
+
+OPAQUE_IMPORT_WHY = "대상을 정적으로 알 수 없는 동적 import (보수 포함)"
+_RX_DYN_IMPORT = re.compile(r"(?<![\w])(?:%s)(?![\w])" % "|".join(sorted(_DYN_IMPORT_FN)))
+
+
 # R824 2순위 (2026-12-17 · d3e67c3f): 참조 지문 색인 — 같은 내용의 파일은 AST·낱말 추출을 «내용 해시 + 파서/판정 버전» 별 1회.
 #   실측(작업본 변경 묶음): 호출자 추적이 «바뀐 파일 × 저장소 코드 파일» 마다 ast.parse·주석 제거·정규식 검색을 다시 했다.
 #   판정 의미는 _py_refs·_refs·_mentions 그대로 — 지문은 그 판정을 이름과 무관한 부분(추출)과 이름 대조로 나눈 것뿐이다.
 #   이름이 낱말([\w-]+) 꼴이 아니면 지문으로 같은 답을 보장할 수 없어 기존 판정으로 넘긴다(fallback).
 #   프로세스 안 메모리만 쓴다 (지속 캐시 X — 냉 구축이 수 초라 필요가 증명되지 않음) · mtime/size 를 믿지 않는다(매번 본문 해시).
-_REF_POLICY = "ref-1"          # _py_refs·_strip_comments·_mentions 판정 규칙이 바뀌면 올린다 (지문 무효화)
+_REF_POLICY = "ref-2"          # 12-23 aaa60d14 정정: 조립 이름 복원 추가 · _py_refs·_strip_comments·_mentions 판정 규칙이 바뀌면 올린다 (지문 무효화)
 _REF_FEAT_MAX = 8000           # 지문 수 상한 — 넘으면 비우고 다시 쌓는다 (오래 도는 프로세스의 메모리 상한)
 _REF_FEATS: Dict[tuple, Any] = {}
 _REF_STATS: Dict[str, int] = {}
@@ -587,18 +1254,41 @@ class _RefIndex:
         return self.feats[k]
 
     def refs(self, p: str, names: set) -> bool:
-        if not self.indexed:
-            return _refs(p, self.text(p), names)
-        return _feat_refs(self.feat(p), p, self.text(p), names)
+        base = _refs(p, self.text(p), names) if not self.indexed else _feat_refs(self.feat(p), p, self.text(p), names)
+        if base or not names or not p.endswith(".py"):
+            return base
+        # 12-23 aaa60d14 정정: 조립된 이름("foo_" + "widget")은 글자로 없다 → 상수로 끝까지 접힌 문자열을 문자열 상수처럼 대조
+        #   코드 파일은 동적 import 호출이 있는 파일만 본다 (조립 문자열이 import 대상일 수 있는 파일 · 시험 파일은 mentions 가 전부 봄)
+        if not _RX_DYN_IMPORT.search(self.text(p)):
+            return False
+        strings, _opaque = _static_strings(self.text(p))
+        return bool(strings) and bool(_py_refs("\n".join(repr(x) for x in strings), names))
+
+    def opaque_import(self, t: str) -> bool:
+        """접히지 않는 동적 import(불명확 f-string·glob·외부 입력)가 있는 파이썬 파일인가 — 읽기 실패·문법 오류 = False (기존 규칙)."""
+        if not t.endswith(".py"):
+            return False
+        try:
+            return _static_strings(self.text(t) if self.indexed else
+                                   (self.cwd / t).read_text(encoding="utf-8", errors="replace"))[1]
+        except OSError:
+            return False
 
     def mentions(self, t: str, names: set) -> bool:
         """시험 본문이 names 를 언급하는가 (주석 포함 · 읽기 실패 = 언급 없음 — 기존 «건너뜀» 과 같은 결과)."""
         if not self.indexed:
             try:
-                return _mentions((self.cwd / t).read_text(encoding="utf-8", errors="replace"), names)
+                text = (self.cwd / t).read_text(encoding="utf-8", errors="replace")
             except OSError:
                 return False
-        return _feat_refs(self.feat(t, True), t, self.text(t), names, raw=True)
+            base = _mentions(text, names)
+        else:
+            text = self.text(t)
+            base = _feat_refs(self.feat(t, True), t, text, names, raw=True)
+        if base or not names or not t.endswith(".py"):
+            return base
+        strings, _opaque = _static_strings(text)       # 12-23 aaa60d14 정정: 조립 이름 복원 (색인·legacy 같은 단계)
+        return bool(strings) and _mentions("\n".join(strings), names)
 
     def _inverse(self) -> Dict[str, set]:
         if self._inv is None:
@@ -774,6 +1464,12 @@ def _helper_importers(cwd: Path, tests: List[str], changed_tests: List[str], why
                 why[t] = "시험 도우미 import 여부 확인 불가 (읽기 실패 · 보수 포함)"
                 continue
             m = rx.search(texts[t])
+            if not m:                                    # 12-23 aaa60d14 정정: 'test_' + 'helper' 처럼 조립된 도우미 이름
+                strings, opaque = _static_strings(texts[t])
+                m = rx.search("\n".join(strings)) if strings else None
+                if not m and opaque:
+                    why[t] = OPAQUE_IMPORT_WHY
+                    continue
             if m:
                 why[t] = reason % m.group(1) + (" (전이 %d단계)" % (depth + 1) if depth else "")
                 found.add(Path(t).stem)
@@ -863,12 +1559,16 @@ def _impact_selection(cwd: Path, changed: List[str], indexed: bool) -> Dict[str,
             for t in tests:
                 if t not in why and base and t.endswith(".py") and idx.mentions(t, base):
                     why[t] = "바뀐 파일을 직접 참조 (전체 회귀 전 먼저)"
+                elif t not in why and idx.opaque_import(t):
+                    why[t] = OPAQUE_IMPORT_WHY
             return {"tests": [t for t in tests if t in why], "full": full, "why": why}
         names |= set().union(*(_name_variants(p) for p in nxt)) if nxt else set()
         frontier = nxt
     for t in tests:
         if t not in why and names and idx.mentions(t, names):
             why[t] = "변경 파일 또는 그 호출자를 참조"
+        elif t not in why and idx.opaque_import(t):      # 12-23 aaa60d14 정정: 대상을 알 수 없으면 빼지 않는다
+            why[t] = OPAQUE_IMPORT_WHY
     # 과거 결함 기록: 같은 파일을 고칠 때 함께 고쳐진 시험 (git 이력)
     log = _run_git_in(cwd, ["-c", "core.quotepath=off", "log", "-n", str(_COCHANGE_COMMITS), "--full-diff", "--format=%x01", "--name-only",
                             "--", *code], timeout=30)
@@ -902,7 +1602,7 @@ def _impact_selection(cwd: Path, changed: List[str], indexed: bool) -> Dict[str,
     # R375 aaa60d14 잔여 «정상 반환 오선택» (12-22): 다른 바뀐 파일의 시험 덕에 선택이 비지 않으면, 어떤 시험도 이름을 언급하지 않고
     #   호출자도 없는 바뀐 파일은 조용히 미검증으로 통과했다 → 보수적으로 전체 회귀 (실측: 최근 코드 커밋 32건 중 1건 해당 · 과다 아님)
     #   증거·문서(.ai-collab/·docs/)와 설정 파일(참조를 따라가는 대상 · 아무도 안 읽으면 위 규칙)은 제외
-    if not full and any(t.endswith(".py") for t in why):   # 선택 0 = 아래 «영향 시험을 찾지 못함» 기존 계약 우선
+    if not full and any(t.endswith(".py") and why[t] != OPAQUE_IMPORT_WHY for t in why):   # 선택 0 = 아래 «영향 시험을 찾지 못함» 기존 계약 우선
         orphan = [p for p in code if Path(p).suffix in _SRC_EXT and not p.replace("\\", "/").startswith((".ai-collab/", "docs/"))
                   and _name_variants(p) and not callers1.get(p)
                   and not any(idx.mentions(t, _name_variants(p)) for t in tests if t.endswith(".py"))]
@@ -911,7 +1611,8 @@ def _impact_selection(cwd: Path, changed: List[str], indexed: bool) -> Dict[str,
     n_sel = sum(1 for t in why if t.endswith(".py"))
     if n_sel > _TESTS_FULL and not full:
         full = "영향 시험 %d개 — 파일 단위 실행보다 전체 회귀가 빠름" % n_sel
-    if not any(t.endswith(".py") for t in why) and not full:   # .ts 등만 잡히면 게이트가 실행할 시험 0 (리뷰 NIT)
+    # 12-23 aaa60d14 정정: 보수 포함(대상 모를 동적 import)만 남은 선택 = 바뀐 파일을 검증한다는 근거가 아님 → 종전 «찾지 못함» 그대로
+    if not any(t.endswith(".py") and why[t] != OPAQUE_IMPORT_WHY for t in why) and not full:   # .ts 등만 잡히면 게이트가 실행할 시험 0 (리뷰 NIT)
         full = "영향 시험을 찾지 못함 — 범위를 안전하게 정할 수 없어 전체 회귀"
     if idx.unreadable and not full:     # R375 aaa60d14: 읽지 못한 파일이 참조했을 수 있음 → 보수적으로 전체 (기존·색인 경로 같은 규칙)
         full = "참조 판단용 파일 읽기 실패 %d개 (%s)" % (len(idx.unreadable), ", ".join(idx.unreadable[:3]))
@@ -1124,12 +1825,15 @@ def _env_fp_calc(cwd: Path, run_only: bool) -> str:
         eps = _md.entry_points()
         sel = eps.select(group="pytest11") if hasattr(eps, "select") else eps.get("pytest11", [])
         plugins = sorted([e.name, str(getattr(getattr(e, "dist", None), "version", "?"))] for e in sel)
-    except Exception:  # noqa: BLE001 — 플러그인 목록을 못 얻으면 지문 불명 = 재사용 안 함
+        # 12-23 0489578f 독립 판정 잔여 «설치 기준선 전체 지문»: 격리 게이트 env_key 는 설치 패키지 전체(name==version)를 넣는데
+        #   여기는 플러그인만 넣어 psutil 등 일반 패키지 판이 바뀌어도 같은 지문 = 이전 통과 재사용 → 같은 입력(gate-isolated._packages 와 같은 형식)
+        pkgs = sorted("%s==%s" % ((d.metadata.get("Name") or "").lower(), d.version) for d in _md.distributions())
+    except Exception:  # noqa: BLE001 — 플러그인·패키지 목록을 못 얻으면 지문 불명 = 재사용 안 함
         return ""
     # R824 12-18 독립 판정(3c9df44f): «k=v» 를 «|» 로 이어 붙이면 값 안의 «x|PYTEST_DISABLE_PLUGIN_AUTOLOAD=1» 이 별도 변수와
     #   같은 문자열·같은 해시가 됨 → 격리 경로(gate-isolated.env_key)와 같은 구조화 정규 직렬화(JSON · 키 정렬) · 값 원문은 해시에만
     #   (접두사 env:/run: 유지 · 해시 값이 바뀌므로 옛 지문과 일치하지 않음 = 기존 재검증 경로)
-    doc = {"py": sys.version, "pytest": ptv, "env": envs, "plugins": plugins}
+    doc = {"py": sys.version, "pytest": ptv, "env": envs, "plugins": plugins, "pkgs": pkgs}
     if not run_only:
         doc.update(policy=pol, head=head)
     raw = json.dumps(doc, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
@@ -1137,10 +1841,14 @@ def _env_fp_calc(cwd: Path, run_only: bool) -> str:
 
 
 def _tested_at(prev: Dict[str, Any]) -> int:
-    """기록의 최초 실제 시험 시각 — 없거나 손상(숫자 아님·음수·미래)이면 -1 (= 재사용 안 함 · 55차 검토: int() 예외로 게이트가 죽던 것)."""
+    """기록의 최초 실제 시험 시각 — 없거나 손상(숫자 아님·음수·미래)이면 -1 (= 재사용 안 함 · 55차 검토: int() 예외로 게이트가 죽던 것).
+    12-23 M02-02 독립 판정: JSON 의 Infinity·1e999 는 float inf → int() 가 OverflowError (종전 catch 밖 = 게이트 중단) · bool 은 int(True)=1 로 통과하던 것도 손상으로."""
+    raw = prev.get("tested_at")
+    if isinstance(raw, bool):
+        return -10 ** 12
     try:
-        v = int(prev.get("tested_at"))
-    except (TypeError, ValueError):
+        v = int(raw)
+    except (TypeError, ValueError, OverflowError):
         return -10 ** 12
     import time as _t
     return v if 0 < v <= int(_t.time()) + 60 else -10 ** 12
@@ -1430,7 +2138,14 @@ if not os.environ.get("PYTEST_XDIST_WORKER"):          # 이 프로세스가 실
 _W = {"worker": False}
 _TIMING = {"started": None, "started_at": None, "collection_finished": None,
            "collection_finished_at": None, "test_execution_sec": 0.0,
-           "nodes_down": 0, "max_worker_restart": None, "crashed_ids": []}
+           "nodes_down": 0, "max_worker_restart": None, "crashed_ids": [], "worker_collection_sec": {},
+           # 12-23 711faa90 잔여: 사전(worker_collection_sec)은 같은 id 가 다시 보고하면 덮인다 → 준비·수집 완료를 줄 단위로 덧붙임
+           "worker_ready": [], "worker_collections": [], "worker_ready_open": {},
+           # 12-23 24c25790·사용자 제보: test_execution_sec = 모든 일꾼의 보고 시간 합(실제 경과 아님) → 단계(setup·call·teardown)별 합도
+           "test_when_sec": {},
+           # 12-23 24c25790 잔여 «자식 CPU 미측정»: 일꾼별 CPU(process_time = 그 프로세스 user+sys) — 일꾼이 workeroutput 으로 보냄
+           #   (xdist remote.py pytest_sessionfinish → workerfinished · 충돌 일꾼은 보고 없음 = 미측정 None)
+           "worker_cpu_sec": {}, "worker_cpu_missing": []}
 
 
 def pytest_configure(config):
@@ -1532,6 +2247,21 @@ def pytest_collection_finish(session):
             _plan([i.nodeid for i in session.items], "collection_finish(직렬 · 실행 전)")
 
 
+def _since_start():
+    st0 = _TIMING.get("started")
+    return round(max(0.0, time.monotonic() - st0), 3) if isinstance(st0, (int, float)) else None
+
+
+@pytest.hookimpl(optionalhook=True)
+def pytest_testnodeready(node):
+    """12-23 711faa90: 일꾼 준비(기동 완료 · 수집 시작 직전) 시각 — 수집 시간(준비→완료)을 기동 시간과 나눠 잰다."""
+    if not _W["worker"]:
+        gw = str(getattr(getattr(node, "gateway", None), "id", None) or "?")
+        sec = _since_start()
+        _TIMING["worker_ready"].append({"worker": gw, "sec": sec, "at": datetime.now(timezone.utc).isoformat()})
+        _TIMING["worker_ready_open"][gw] = sec
+
+
 @pytest.hookimpl(optionalhook=True)
 def pytest_xdist_node_collection_finished(node, ids):
     if not _W["worker"]:
@@ -1539,6 +2269,18 @@ def pytest_xdist_node_collection_finished(node, ids):
         #   일꾼마다 불리므로 마지막 일꾼의 수집 완료 시각이 남는다 (일꾼 기동 + 일꾼별 전체 수집 = xdist 시작 비용)
         _TIMING["collection_finished"] = time.monotonic()
         _TIMING["collection_finished_at"] = datetime.now(timezone.utc).isoformat()
+        # 12-23 711faa90 잔여 «워커별 시간»: 위 값은 덮어써져 마지막 일꾼만 남는다 → 일꾼별 수집 완료(세션 시작 기준 초)도 따로
+        st0 = _TIMING.get("started")
+        gw = str(getattr(getattr(node, "gateway", None), "id", None) or "?")
+        if isinstance(st0, (int, float)):
+            _TIMING["worker_collection_sec"][gw] = round(max(0.0, time.monotonic() - st0), 3)
+        # 위 사전은 같은 id(재시작·id 없음 «?»)가 다시 보고하면 덮인다 → 보고마다 한 줄 (덮어쓰기 없음 · 준비 기록 없으면 수집 시간 미측정)
+        fin = _TIMING["worker_collection_sec"].get(gw) if isinstance(st0, (int, float)) else None
+        ready = _TIMING["worker_ready_open"].pop(gw, None)
+        _TIMING["worker_collections"].append({
+            "worker": gw, "seq": len(_TIMING["worker_collections"]) + 1, "ready_sec": ready, "finished_sec": fin,
+            "duration_sec": round(max(0.0, fin - ready), 3) if isinstance(fin, (int, float)) and isinstance(ready, (int, float)) else None,
+            "finished_at": _TIMING["collection_finished_at"], "ids": len(ids) if ids is not None else None})
     _plan(ids, "xdist_collection(실행 전)")
 
 
@@ -1546,11 +2288,24 @@ def pytest_xdist_node_collection_finished(node, ids):
 def pytest_testnodedown(node, error):
     if error and not _W["worker"]:      # 12-22 xdist 감사 3-A: 일꾼 충돌 횟수 (정상 종료는 error 없음)
         _TIMING["nodes_down"] += 1
+    if not _W["worker"]:                # 24c25790: 일꾼 CPU (같은 id 재시작이면 합산 · 보고 없으면 None)
+        gw = str(getattr(getattr(node, "gateway", None), "id", None) or "?")
+        cpu = (getattr(node, "workeroutput", None) or {}).get("orch_cpu_sec")
+        prev = _TIMING["worker_cpu_sec"].get(gw)
+        if isinstance(cpu, (int, float)):
+            _TIMING["worker_cpu_sec"][gw] = round((prev or 0.0) + float(cpu), 3)
+        elif gw not in _TIMING["worker_cpu_sec"]:
+            _TIMING["worker_cpu_sec"][gw] = None
+        if not isinstance(cpu, (int, float)):   # 12-24 검토 B5: 같은 id(«?»·재시작)의 다른 보고와 합쳐지면 미측정이 가려짐 → 보고 없는 일꾼을 따로 남김
+            _TIMING["worker_cpu_missing"].append(gw)
 
 
 def pytest_runtest_logreport(report):
     if not _W["worker"]:
-        _TIMING["test_execution_sec"] += max(0.0, float(getattr(report, "duration", 0.0) or 0.0))
+        _d = max(0.0, float(getattr(report, "duration", 0.0) or 0.0))
+        _TIMING["test_execution_sec"] += _d
+        _wh = str(getattr(report, "when", None) or "?")
+        _TIMING["test_when_sec"][_wh] = _TIMING["test_when_sec"].get(_wh, 0.0) + _d
     if not _OUT or _W["worker"]:
         return
     if report.when == "call" or (report.when == "setup" and report.outcome != "passed") or \\
@@ -1562,6 +2317,9 @@ def pytest_runtest_logreport(report):
             outcome = "xfailed" if report.outcome == "skipped" else "xpassed"
         row = {"id": report.nodeid, "when": report.when, "outcome": outcome,
                "failed": report.outcome == "failed", "wasxfail": wasxfail, "sec": round(float(getattr(report, "duration", 0) or 0), 3)}
+        # 12-23 간헐 실패 추적: 어느 일꾼에서 돌았는지 (xdist 컨트롤러가 받은 보고의 node.gateway.id · 직렬 = main)
+        #   gate119 test_quoted_mention… 처럼 «같은 일꾼의 앞 시험이 남긴 상태» 가설을 다음 발생 때 증거로 확인하기 위함
+        row["w"] = str(getattr(getattr(getattr(report, "node", None), "gateway", None), "id", None) or "main")
         if report.outcome == "failed":      # 12-17 R824: 게이트는 --tb=no 라 전체 실행에서만 난 실패의 단언을 알 수 없었다 → 실패 때만 끝부분 저장
             row["detail"] = str(getattr(report, "longreprtext", "") or "")[-1500:]
         with open(_OUT, "a", encoding="utf-8") as f:
@@ -1576,11 +2334,20 @@ def pytest_runtest_logreport(report):
 
 
 def pytest_sessionfinish(session, exitstatus):
+    if _W["worker"]:                    # 24c25790: 일꾼 자기 CPU 를 컨트롤러로 (xdist 가 이 값을 workerfinished 로 보냄)
+        wo = getattr(getattr(session, "config", None), "workeroutput", None)
+        if isinstance(wo, dict):
+            wo["orch_cpu_sec"] = round(time.process_time(), 3)
     if _STATUS and not _W["worker"]:
         finished = time.monotonic()
         started = _TIMING.get("started")
         collected = _TIMING.get("collection_finished")
         down, mwr = int(_TIMING.get("nodes_down") or 0), _TIMING.get("max_worker_restart")
+        # 12-24 검토 B1: 일꾼이 재시작하면 대체 일꾼의 수집 완료가 시험 도중에 와서 collection_finished 가 뒤로 밀린다
+        #   (재현: collection 7.18 · test_wall 1.28 — 실제 시험 구간이 수집으로 잡힘) → 재시작(같은 id 재보고·일꾼 다운)이 있으면
+        #   test_wall_sec 는 미측정(None) · collection_sec 의 뜻(마지막 일꾼 수집 완료)은 기존 계약 그대로
+        _wids = [r.get("worker") for r in (_TIMING.get("worker_collections") or []) if r.get("worker") not in (None, "?")]
+        _restarted = bool(down) or len(set(_wids)) < len(_wids)
         # xdist dsession.worker_errordown 과 같은 판정 (실패 일꾼 수 > 상한) · 그 출력 줄은 -q 단독이면 안 찍혀 여기서 직접 남긴다
         crash_reason = None
         if down and isinstance(mwr, int) and down > mwr:
@@ -1594,10 +2361,55 @@ def pytest_sessionfinish(session, exitstatus):
                        "collection_sec": round(max(0.0, collected - started), 6)
                        if isinstance(started, (int, float)) and isinstance(collected, (int, float)) else None,
                        "test_execution_sec": round(float(_TIMING.get("test_execution_sec") or 0.0), 6),
+                       # 12-23 사용자 제보·24c25790: 위 값은 컨트롤러가 받은 모든 일꾼의 setup·call·teardown 보고 시간 합
+                       #   (일꾼 n개면 실제 경과의 최대 n배 · CPU 시간도 아님) → 기존 키는 두고 뜻이 드러나는 키를 함께 남긴다
+                       "test_duration_sum_sec": round(float(_TIMING.get("test_execution_sec") or 0.0), 6),
+                       "test_execution_scope": "sum_of_report_durations_across_workers",
+                       "test_duration_by_when_sec": {k: round(v, 6) for k, v in sorted(_TIMING.get("test_when_sec", {}).items())},
+                       "test_wall_sec": round(max(0.0, finished - collected), 6)      # 실제 경과: 수집 완료 → 세션 끝 (미측정 = None)
+                       if isinstance(collected, (int, float)) and not _restarted else None,
+                       "test_wall_unmeasured_reason": "worker_restart" if _restarted else None,
+                       "worker_ready": list(_TIMING.get("worker_ready") or []),
+                       "worker_collections": list(_TIMING.get("worker_collections") or []),
+                       # collection_sec 의 범위: xdist = 세션 시작 → 마지막 일꾼 수집 완료(기동 포함 전체 wall) · 직렬 = 컨트롤러 수집
+                       "collection_scope": ("last_worker_finished_since_session_start" if _TIMING.get("worker_collections")
+                                            else "controller_collection"),
+                       "collection_first_sec": min((r["finished_sec"] for r in _TIMING.get("worker_collections") or []
+                                                    if isinstance(r.get("finished_sec"), (int, float))), default=None),
                        "nodes_down": down, "max_worker_restart": mwr,
                        "crashed_ids": list(_TIMING.get("crashed_ids") or []), "worker_crash_reason": crash_reason,
+                       "worker_collection_sec": dict(_TIMING.get("worker_collection_sec") or {}),
+                       # 24c25790: CPU 시간(벽시계 아님) · 컨트롤러 자신 + 일꾼별 · 시험이 띄운 하위 프로세스 CPU 는 포함 안 됨
+                       "controller_cpu_sec": round(time.process_time(), 3),
+                       "worker_cpu_sec": dict(_TIMING.get("worker_cpu_sec") or {}),
+                       "worker_cpu_missing": list(_TIMING.get("worker_cpu_missing") or []),
+                       "cpu_scope": "process_time_per_pytest_process_excluding_spawned_subprocesses",
                        "session_sec": round(max(0.0, finished - started), 6)
                        if isinstance(started, (int, float)) else None}, f)
+
+
+def pytest_unconfigure(config):
+    """12-23 24c25790 발견: session_sec 는 이 플러그인의 sessionfinish 시각이라 그 뒤(다른 플러그인 sessionfinish·요약 출력)를 뺀다
+    (직렬 격리 95/197 에서 pytest 요약보다 5초+ 작음 · 최대 119초 · 무엇이 도는지 [미확인]) → 원인 추측 수정 대신 pytest 마지막 단계
+    시각을 같은 상태 파일에 덧붙여 다음 게이트 실측으로 그 구간을 잰다 (unconfigure_sec · 기존 필드 불변).
+    12-23 23:20 표적 재현(증거 24c25790_post_sessionfinish_cause_20261223): 그 구간의 한 원인 = pytest tmpdir 의 sessionfinish
+    (오래된 pytest-N 정리 · keep=3) — 이 플러그인보다 뒤에 돈다 · 오래된 폴더 6개(각 4000파일)에서 session_sec 0.014 · post 3.40초."""
+    if not _STATUS or _W["worker"]:
+        return
+    started = _TIMING.get("started")
+    try:
+        with open(_STATUS, encoding="utf-8") as f:
+            st = json.load(f)
+    except (OSError, ValueError):
+        return
+    st["unconfigure_at"] = datetime.now(timezone.utc).isoformat()
+    st["unconfigure_sec"] = round(max(0.0, time.monotonic() - started), 6) if isinstance(started, (int, float)) else None
+    # 세션 끝(session_sec) 뒤 pytest 마지막 단계까지 = 별도 구간 (session_sec 에 들어 있지 않음 · 미측정 = None)
+    st["post_sessionfinish_sec"] = (round(max(0.0, st["unconfigure_sec"] - st["session_sec"]), 6)
+                                    if isinstance(st.get("unconfigure_sec"), (int, float))
+                                    and isinstance(st.get("session_sec"), (int, float)) else None)
+    with open(_STATUS, "w", encoding="utf-8") as f:
+        json.dump(st, f)
 '''
 
 
@@ -3567,11 +4379,55 @@ def _gate_pol_int(cwd: Path, key: str, default: int) -> int:
         return default
 
 
-def _test_file_changed_since(cwd: Path, rel: str, at: float) -> Optional[bool]:
-    """시험 파일이 학습 근거 시각 뒤에 커밋으로 바뀌었나 (git 마지막 커밋 시각 · 작업본 수정 시각 중 늦은 것). 판정 불가 = None."""
+def _file_commits(cwd: Path, rel: str, cache: Optional[Dict[str, Any]] = None) -> List[tuple]:
+    """그 파일을 바꾼 커밋 (sha, 커밋 시각) 목록 — 최신 먼저 · 경로 1개씩 (병합이 있으면 여러 경로 묶음은 이력 단순화가 달라짐 · 12-23 8c1425cd).
+    `git log -1 --format=%ct -- rel`(첫 줄) 과 `git rev-list -1 --before=T HEAD -- rel`(시각 ≤ T 인 첫 줄) 을 git 1회로 대신한다. 실패 = []."""
+    if cache is not None and rel in cache:
+        return cache[rel]
+    rows: List[tuple] = []
+    for ln in (_run_git_in(cwd, ["log", "--format=%H %ct", "--", rel]) or "").splitlines():
+        sha, _, ct = ln.strip().partition(" ")
+        try:
+            rows.append((sha, float(ct)))
+        except ValueError:
+            continue
+    if cache is not None:
+        cache[rel] = rows
+    return rows
+
+
+def _git_blobs(cwd: Path, specs: List[str]) -> Dict[str, Optional[str]]:
+    """`<sha>:<경로>` 여러 개의 본문을 `git cat-file --batch` 1회로 (종전 `git show` 시험마다 1회). 없음·실패 = None."""
+    out: Dict[str, Optional[str]] = {s: None for s in specs}
+    if not specs:
+        return out
     try:
-        out = _run_git_in(cwd, ["log", "-1", "--format=%ct", "--", rel]) or ""
-        ct = float(out.strip()) if out.strip() else 0.0
+        r = subprocess.run(["git", "cat-file", "--batch"], cwd=str(cwd), input=("\n".join(specs) + "\n").encode("utf-8"),
+                           capture_output=True, timeout=30, env={**os.environ, "ALLOW_VISIBLE_WINDOW": "1"})
+    except Exception:  # noqa: BLE001
+        return out
+    if r.returncode != 0:
+        return out
+    buf, pos = r.stdout, 0
+    for s in specs:
+        nl = buf.find(b"\n", pos)
+        if nl < 0:
+            break
+        head = buf[pos:nl].split()
+        pos = nl + 1
+        if len(head) == 3 and head[1] == b"blob" and head[2].isdigit():
+            n = int(head[2])
+            out[s] = buf[pos:pos + n].decode("utf-8", "replace").replace("\r\n", "\n")
+            pos += n + 1
+    return out
+
+
+def _test_file_changed_since(cwd: Path, rel: str, at: float, _commits: Optional[Dict[str, Any]] = None) -> Optional[bool]:
+    """시험 파일이 학습 근거 시각 뒤에 커밋으로 바뀌었나 (git 마지막 커밋 시각 · 작업본 수정 시각 중 늦은 것). 판정 불가 = None.
+    _commits = 같은 호출 안 파일별 커밋 목록 캐시 (timing_sensitive_tests 가 넘김 · 같은 파일 git 재호출 X)."""
+    try:
+        rows = _file_commits(cwd, rel, _commits)
+        ct = rows[0][1] if rows else 0.0
         mt = (Path(cwd) / rel).stat().st_mtime if (Path(cwd) / rel).is_file() else 0.0
         if not ct and not mt:
             return None
@@ -3598,13 +4454,27 @@ def _test_node_src(text: str, nodeid: str) -> Optional[str]:
     return None
 
 
-def _test_node_same_since(cwd: Path, nodeid: str, at: float) -> bool:
+def _old_commit(rows: List[tuple], at: float) -> str:
+    """`rev-list -1 --before=<int(at)>` 와 같은 결과 — 최신 먼저 목록에서 커밋 시각 ≤ int(at) 인 첫 커밋. 없으면 ''."""
+    lim = int(at)
+    return next((sha for sha, ct in rows if ct <= lim), "")
+
+
+def _test_node_same_since(cwd: Path, nodeid: str, at: float, _commits: Optional[Dict[str, Any]] = None,
+                          _blobs: Optional[Dict[str, Optional[str]]] = None) -> bool:
     """파일은 바뀌었어도 그 시험 함수 자체는 근거 시각 때와 같은가 (확인 못 하면 False = 종전대로 해제).
-    12-17 게이트 b14d866f: 같은 파일의 다른 시험을 고쳤을 뿐인데 파일 단위로 풀려 r363·loopback 이 병렬로 돌아가 같은 부하 실패가 재발했다."""
+    12-17 게이트 b14d866f: 같은 파일의 다른 시험을 고쳤을 뿐인데 파일 단위로 풀려 r363·loopback 이 병렬로 돌아가 같은 부하 실패가 재발했다.
+    12-23 8c1425cd: _commits·_blobs 를 받으면 git 을 다시 부르지 않음 (종전 시험마다 rev-list+show 2회)."""
     rel = nodeid.split("::")[0]
     try:
-        old = (_run_git_in(cwd, ["rev-list", "-1", f"--before={int(at)}", "HEAD", "--", rel]) or "").strip()
-        then = _run_git_in(cwd, ["show", f"{old}:{rel}"]) if old else None
+        old = _old_commit(_file_commits(cwd, rel, _commits), at)
+        spec = f"{old}:{rel}"
+        if not old:
+            then = None
+        elif _blobs is not None and spec in _blobs:
+            then = _blobs[spec]
+        else:
+            then = _git_blobs(cwd, [spec])[spec]
         now = (Path(cwd) / rel).read_text(encoding="utf-8")
     except (OSError, ValueError):
         return False
@@ -3694,8 +4564,14 @@ def timing_sensitive_tests(cwd: Path) -> List[str]:
     old_only = {t.replace("\\", "/") for _a, fo in expired if len(fo) <= cap for t in fo
                 if isinstance(t, str) and "::" in t} - set(last_at)
     out, changed = [], []
+    commits: Dict[str, Any] = {}                    # 8c1425cd: 파일별 git log 1회 · 옛 판 본문은 cat-file --batch 1회로 모음
+    suspect = [(t, at) for t, at in sorted(last_at.items()) if _test_file_changed_since(cwd, t.split("::")[0], at, _commits=commits)]
+    specs = sorted({f"{o}:{t.split('::')[0]}" for t, at in suspect
+                    for o in [_old_commit(commits.get(t.split("::")[0]) or [], at)] if o})
+    blobs = _git_blobs(cwd, specs)
+    suspect_ids = {t for t, _at in suspect}
     for t, at in sorted(last_at.items()):
-        if _test_file_changed_since(cwd, t.split("::")[0], at) and not _test_node_same_since(cwd, t, at):
+        if t in suspect_ids and not _test_node_same_since(cwd, t, at, _commits=commits, _blobs=blobs):
             changed.append(t)
             continue
         out.append(t)
@@ -4054,6 +4930,11 @@ def _targeted_then_full(cwd: Path, narrow: List[str], tests: List[str], timeout:
                 "subprocess_wall_sec": round(subprocess_wall, 6),
                 "collection_sec": round(collection_sec, 6),
                 "test_execution_sec": round(test_execution_sec, 6),
+                # 12-23 사용자 제보: test_execution_sec = 일꾼 보고 시간 합(실제 경과 아님) — 같은 값의 뜻이 드러나는 키 + 실제 경과
+                "test_duration_sum_sec": round(test_execution_sec, 6),
+                "test_execution_scope": TEST_EXECUTION_SCOPE,
+                "test_wall_sec": _sum_or_none(run.get("test_wall_sec") for run in run_events),
+                "post_sessionfinish_sec": _sum_or_none(run.get("post_sessionfinish_sec") for run in run_events),
                 "coordination_sec": round(max(0.0, elapsed - subprocess_wall - reservation_wait_sec), 6)}
 
     deadline = deadline if deadline is not None else _t.monotonic() + timeout
@@ -4486,6 +5367,7 @@ def _pytest_run(cwd: Path, tests: List[str], timeout: Optional[int], nopyc: bool
                              "outcomes": dict((run_nodes or {}).get("executed") or {}),
                              "failed_ids": list((run_nodes or {}).get("failed_ids") or []),
                              "failure_details": dict((run_nodes or {}).get("failure_details") or {}),
+                             "fail_context": dict((run_nodes or {}).get("fail_context") or {}),
                              "file_sec": dict((run_nodes or {}).get("file_sec") or {}),
                               "duplicate_ids": list((run_nodes or {}).get("duplicate_ids") or []),
                               "duplicate_planned_ids": list((run_nodes or {}).get("duplicate_planned_ids") or []),
@@ -4497,6 +5379,9 @@ def _pytest_run(cwd: Path, tests: List[str], timeout: Optional[int], nopyc: bool
                              "collection_sec": (run_nodes or {}).get("collection_sec"),
                              "test_execution_sec": (run_nodes or {}).get("test_execution_sec"),
                              "session_sec": (run_nodes or {}).get("session_sec"),
+                             "unconfigure_sec": (run_nodes or {}).get("unconfigure_sec"),
+                             "worker_collection_sec": (run_nodes or {}).get("worker_collection_sec"),
+                             **{k: (run_nodes or {}).get(k) for k in _SESSION_TIMING_EXTRA},
                              "worker_crash": worker_crash,
                              "state": "failed" if int(r.returncode) == 1 or run_summary.get("failed_ids") else
                                       "completed" if int(r.returncode) == 0 and run_summary.get("complete") else "blocked",
@@ -4505,6 +5390,20 @@ def _pytest_run(cwd: Path, tests: List[str], timeout: Optional[int], nopyc: bool
     if worker_crash["reason"]:
         summary = f"{summary} · 일꾼 충돌: {worker_crash['reason']}"
     return fails, summary, r.returncode
+
+
+# 12-23 711faa90·24c25790: 결과 플러그인 session.json → 실행 기록(run event)으로 그대로 옮기는 계측 키 (없으면 None = 미측정)
+_SESSION_TIMING_EXTRA = ("test_duration_sum_sec", "test_execution_scope", "test_duration_by_when_sec", "test_wall_sec",
+                         "post_sessionfinish_sec", "worker_ready", "worker_collections", "collection_scope",
+                         "collection_first_sec",
+                         "controller_cpu_sec", "worker_cpu_sec", "cpu_scope")     # 12-23 24c25790 자식 CPU
+TEST_EXECUTION_SCOPE = "sum_of_report_durations_across_workers"   # test_execution_sec 의 뜻 (실제 경과 = test_wall_sec·session_sec)
+
+
+def _sum_or_none(values) -> Optional[float]:
+    """숫자만 더한다 · 숫자가 하나도 없으면 None (미측정 ≠ 0)."""
+    nums = [float(v) for v in values if isinstance(v, (int, float)) and not isinstance(v, bool)]
+    return round(sum(nums), 6) if nums else None
 
 
 FAIL_DETAIL_MAX = 20      # 실행 1회에 남기는 실패 상세 수 (각 1,500자 상한 · 대량 실패 때 결과 파일이 커지지 않게)
@@ -4519,6 +5418,33 @@ def _mask_detail(text: str) -> str:
         return str(redact.mask(text))
     except Exception:  # noqa: BLE001
         return "[가림 실패 — 상세 생략]"
+
+
+FAIL_CONTEXT_PRECEDING = 15
+
+
+def _fail_context(lines: List[str], failed_ids) -> Dict[str, Any]:
+    """12-23 간헐 실패 추적: 실패 시험마다 {일꾼, 그 일꾼 안 순번, 같은 일꾼에서 바로 앞에 돈 시험 최대 15개} ·
+    기록 순서 = 컨트롤러가 받은 순서 (일꾼별로는 실행 순서) · 일꾼 정보(w)가 없는 옛 기록은 빈 값 (지어내지 않음)."""
+    per_worker: Dict[str, List[str]] = {}
+    pos: Dict[str, tuple] = {}
+    for ln in lines:
+        try:
+            d = json.loads(ln)
+        except ValueError:
+            continue
+        if not isinstance(d, dict) or d.get("when") not in ("setup", "call") or not d.get("w"):
+            continue
+        nid, w = d.get("id"), str(d["w"])
+        if not isinstance(nid, str):
+            continue
+        seq = per_worker.setdefault(w, [])
+        if not seq or seq[-1] != nid:
+            seq.append(nid)
+        if nid in failed_ids and nid not in pos:
+            pos[nid] = (w, len(seq) - 1)
+    return {nid: {"worker": w, "index": i, "preceding": per_worker[w][max(0, i - FAIL_CONTEXT_PRECEDING):i]}
+            for nid, (w, i) in pos.items()}
 
 
 def _read_node_sets(td: Path) -> Optional[Dict[str, Any]]:
@@ -4579,13 +5505,14 @@ def _read_node_sets(td: Path) -> Optional[Dict[str, Any]]:
             ex[nid] = "error" if crash_row or (when != "call" and oc == "failed") else oc
             if d.get("failed") or oc in ("failed", "error"):
                 failed_ids.add(nid)
+        fail_context = _fail_context(lines, failed_ids)
         ids = pl.get("ids") if isinstance(pl, dict) else None
         planned_duplicates = sorted(str(x) for x, count in Counter(ids).items() if count > 1) if isinstance(ids, list) else []
         return {"planned": [str(x) for x in ids] if isinstance(ids, list) else None,
                 "planned_source": pl.get("source") if isinstance(pl, dict) else None, "executed": ex,
                 "planned_at": pl.get("planned_at") if isinstance(pl, dict) else None,
                 "failed_ids": sorted(failed_ids), "duplicate_ids": sorted(duplicate_ids),
-                "file_sec": file_sec, "failure_details": details,
+                "file_sec": file_sec, "failure_details": details, "fail_context": fail_context,
                 "session_exitstatus": exitstatus,
                 "started_at": session.get("started_at"),
                 "collection_finished_at": session.get("collection_finished_at"),
@@ -4593,6 +5520,9 @@ def _read_node_sets(td: Path) -> Optional[Dict[str, Any]]:
                 "collection_sec": session.get("collection_sec"),
                 "test_execution_sec": session.get("test_execution_sec"),
                 "session_sec": session.get("session_sec"),
+                "unconfigure_sec": session.get("unconfigure_sec"),
+                "worker_collection_sec": session.get("worker_collection_sec"),
+                **{k: session.get(k) for k in _SESSION_TIMING_EXTRA},
                 "crashed_ids": sorted(crashed_ids), "nodes_down": session.get("nodes_down"),
                 "max_worker_restart": session.get("max_worker_restart"),
                 "worker_crash_reason": session.get("worker_crash_reason"),
@@ -5176,6 +6106,20 @@ def regression_stages(cwd: Path, res: Dict[str, Any]) -> List[Dict[str, Any]]:
             state = "completed"
         else:
             state = "unmeasured"
+        # 12-23 R375 8ff3930c 잔여: blocked·unmeasured 인데 사유가 비던 경로 (종료 코드 0·1 아님 · 실행 기록 불완전 · 결과 없음)
+        bad_rcs = sorted({int(r.get("returncode", 0)) for e in used_events for r in e.get("run_events", [])
+                          if int(r.get("returncode", 0)) not in (0, 1)})
+        gap_reason = None
+        if planned_ids and not missing_ids and not failed_ids and state != "completed":
+            gap_reason = ("pytest 종료 코드 %s — 실행이 정상 종료하지 않음" % ", ".join(map(str, bad_rcs)) if bad_rcs else
+                          "실행 기록 불완전 (실행별 nodeid 집합 기록 누락)" if state == "blocked" else
+                          "계획 nodeid 의 실행 결과 없음 또는 통과로 볼 수 없는 결과")
+        # 12-23 963c66a1 «기록 한계»: 아래 *_sec 는 실행(run) 값이라 같은 실행에 든 단계마다 같은 값이 복사된다 →
+        #   이 단계 시험 파일만의 보고 시간 합을 따로 (run_events.file_sec · 파일 이름 기준 · 기록 없으면 None)
+        stage_files = {n.split("::", 1)[0].replace("\\", "/").rsplit("/", 1)[-1] for n in executed_ids}
+        stage_secs = [float(v) for e in used_events for r in e.get("run_events", [])
+                      for k, v in (r.get("file_sec") or {}).items()
+                      if k in stage_files and isinstance(v, (int, float)) and not isinstance(v, bool)]
         return {"state": state, "planned_ids": sorted(planned_ids), "executed_ids": sorted(executed_ids),
                 "planned_count": len(planned_ids), "executed_count": len(executed_ids),
                 "outcome_counts": {outcome: sum(1 for value in outcomes.values() if value == outcome)
@@ -5198,19 +6142,31 @@ def regression_stages(cwd: Path, res: Dict[str, Any]) -> List[Dict[str, Any]]:
                 "subprocess_wall_sec": round(sum(float(e.get("subprocess_wall_sec") or 0.0) for e in used_events), 6),
                 "collection_sec": round(sum(float(e.get("collection_sec") or 0.0) for e in used_events), 6),
                 "test_execution_sec": round(sum(float(e.get("test_execution_sec") or 0.0) for e in used_events), 6),
+                # 12-23 사용자 제보·24c25790: test_execution_sec = 일꾼 보고 시간 합(실제 경과 아님 · 일꾼 n개면 최대 n배) —
+                #   같은 값의 뜻이 드러나는 키 · 실제 경과(test_wall_sec) · 세션 끝 뒤 구간(post_sessionfinish_sec) · 옛 기록 = None
+                "test_duration_sum_sec": round(sum(float(e.get("test_duration_sum_sec", e.get("test_execution_sec")) or 0.0)
+                                                   for e in used_events), 6),
+                "test_execution_scope": TEST_EXECUTION_SCOPE,
+                "test_wall_sec": _sum_or_none(e.get("test_wall_sec") for e in used_events),
+                "post_sessionfinish_sec": _sum_or_none(e.get("post_sessionfinish_sec") for e in used_events),
+                "stage_test_duration_sum_sec": round(sum(stage_secs), 6) if stage_secs else None,
                 "coordination_sec": round(sum(float(e.get("coordination_sec") or 0.0) for e in used_events), 6),
                 # 12-20 R375 963c66a1 발견: 위 *_sec 는 이 계층 시험이 든 실행(run) 전체 합 — 한 실행에 여러 계층이 섞여
                 #   Core·Integration·Full 이 같은 실행을 공유 → 계층끼리 더하면 중복 · 읽는 쪽이 합산하지 않게 범위를 밝힌다 (값은 그대로)
                 "time_scope": "runs_containing_stage",
                 "time_additive": False,
                 "reason": ("계획 nodeid 없음" if not planned_ids else "결과가 없는 계획 nodeid 있음" if missing_ids else
-                           "pytest 실패 결과 존재" if failed_ids else None),
+                           "pytest 실패 결과 존재" if failed_ids else gap_reason),
                 "planned_at": min((r.get("planned_at") for e in used_events for r in e.get("run_events", [])
                                    if r.get("planned_at")), default=None),
                 "started_at": min((e.get("started_at") for e in used_events if e.get("started_at")), default=None),
                 "finished_at": max((e.get("finished_at") for e in used_events if e.get("finished_at")), default=None),
                 "tree": res.get("tree"), "environment_fingerprint": res.get("env_fp"),
                 "dependency_fingerprint": res.get("env_run_fp")}
+
+    # 12-23 R375 8ff3930c (gate120 실기록): 선행 단계 실패로 생략된 단계는 사유에 그 원인을 적는다 (상태는 그대로 · 통과 아님)
+    _tf = res.get("targeted_first") if isinstance(res.get("targeted_first"), dict) else {}
+    upstream_skip = str(_tf.get("full_run") or "") if str(_tf.get("full_run") or "").startswith("생략") else ""
 
     def stage_of(n: int, key: str, name: str) -> Dict[str, Any]:
         fl = by.get(key) or []
@@ -5224,6 +6180,15 @@ def regression_stages(cwd: Path, res: Dict[str, Any]) -> List[Dict[str, Any]]:
             d["detail"] = f"실행 미완료({st}) — 통과 증거 아님"
         elif ran and fl and not bad and evidence["state"] != "completed":
             d["detail"] = f"단계 nodeid 실행 증거 {evidence['state']} — 통과 증거 아님"
+        # 12-23 8ff3930c 잔여: 미측정인데 사유가 비던 경로 — 회귀를 안 돌았음 · 분류된 시험 없음 · 앞 단계가 생략시킴 (상태 불변)
+        if status == "unmeasured":
+            if not fl:
+                d.setdefault("detail", "이 단계로 분류된 시험 파일 없음")
+            elif not ran:
+                d.setdefault("detail", "회귀 실행 없음 (판정 %s%s)" % (st or "없음", " · %s" % res.get("reason") if res.get("reason") else ""))
+            if upstream_skip and fl and evidence["state"] != "completed":
+                d["detail"] = f"{d.get('detail') or '미실행'} · {upstream_skip}"
+                d["execution"] = {**evidence, "reason": f"{evidence.get('reason') or '미실행'} · {upstream_skip}"}
         return d
     out.append(stage_of(2, "core", "Core"))
     out.append(stage_of(3, "extension", "Extension"))
@@ -5233,8 +6198,12 @@ def regression_stages(cwd: Path, res: Dict[str, Any]) -> List[Dict[str, Any]]:
     impact_bad = sorted(n for n in newf if _in_selection(n, impact_tests, Path(cwd), nodeid_bases)) if impact_tests else []
     impact_status = ("unmeasured" if not ran else "fail" if impact_bad or impact_execution["state"] == "failed"
                      else "pass" if impact_execution["state"] == "completed" else "unmeasured")
+    impact_detail = "전체 회귀에 포함" if res.get("full") else f"영향 선택 {len(files)}파일 · {'; '.join(res.get('why') or [])[:200]}"
+    if upstream_skip and impact_execution.get("state") != "completed":
+        impact_execution = {**impact_execution, "reason": f"{impact_execution.get('reason') or '미실행'} · {upstream_skip}"}
+        impact_detail = f"{upstream_skip} (실행 안 함)"
     out.append({"stage": 4, "name": "Impact", "status": impact_status,
-                "detail": "전체 회귀에 포함" if res.get("full") else f"영향 선택 {len(files)}파일 · {'; '.join(res.get('why') or [])[:200]}",
+                "detail": impact_detail,
                 "execution": impact_execution})
     out.append(stage_of(5, "integration", "Integration"))
     perf = res.get("perf") if isinstance(res.get("perf"), dict) else {}
@@ -5261,7 +6230,12 @@ def regression_stages(cwd: Path, res: Dict[str, Any]) -> List[Dict[str, Any]]:
     full_execution["gate_timing"] = res.get("gate_timing")
     if res.get("full") and not full_ran:
         full_execution = {**full_execution, "state": "blocked",
-                          "reason": "필수 나머지 전체 단계가 시작되지 않음"}
+                          "reason": "필수 나머지 전체 단계가 시작되지 않음" + (f" ({upstream_skip})" if upstream_skip else "")}
+    elif full_status == "unmeasured" and not full_execution.get("reason"):
+        # 12-23 8ff3930c 잔여: 나머지 단계는 돌았는데 통과로 못 세는 경우 — 사유가 비어 detail(«전체 회귀 · 트리…»)이 사유 자리에 들어갔다
+        full_execution = {**full_execution, "reason": (
+            f"판정 {st or '없음'} — 끝까지 간 판정이 아님" if not ran or not complete else
+            "실행 nodeid 집합 기록이 완전하지 않음 (계획·실행 대조 불가)")}
     out.append({"stage": 7, "name": "Full", "status": full_status,
                 "detail": (f"전체 회귀 · 트리 {str(res.get('tree') or '')[:12]} · 분류 안 된 시험 {len(by.get('') or [])}파일"
                            if res.get("full") else "영향 범위만 (전체 회귀 조건 아님)"),
@@ -5359,10 +6333,17 @@ def regression_stages(cwd: Path, res: Dict[str, Any]) -> List[Dict[str, Any]]:
             "worker_counts": list(ev.get("worker_counts") or []),
             "duration_sec": ev.get("subprocess_wall_sec", ev.get("duration_sec")),
             "outcome_counts": dict(ev.get("outcome_counts") or {}),
-            "reason": ev.get("reason") or item.get("detail"),
+            # 12-23 8ff3930c 잔여: skip 은 «조건 아님»(detail)이 사유다 — 실행 증거의 «계획 nodeid 없음» 은 시험이 없어서로 읽힌다
+            "reason": (item.get("detail") or ev.get("reason")) if item.get("status") == "skip"
+                      else ev.get("reason") or item.get("detail"),
             "tree": res.get("tree"), "environment_fingerprint": res.get("env_fp"),
             "dependency_fingerprint": res.get("env_run_fp"),
         }
+        if ev.get("time_scope") == "runs_containing_stage":
+            # 12-23 963c66a1 «기록 한계»: 같은 실행을 함께 쓴 단계 = 수집·조정·세션 시간이 같은 값으로 복사된 단계 (더하면 중복)
+            ev["time_shared_run_ids"] = shared_run_ids
+            ev["time_shared_stages"] = sorted(other.lower() for other, ids in run_ids_by_stage.items()
+                                              if other != name and set(run_ids).intersection(ids))
     unique_run_ids = sorted({run_id for ids in run_ids_by_stage.values() for run_id in ids})
     out[-1].setdefault("execution_sets", {})["actual_run_ids"] = unique_run_ids
     out[-1]["execution_sets"]["actual_run_count"] = len(unique_run_ids)
@@ -5474,7 +6455,8 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
         res["reason"] = ("스테이징 목록(git diff --cached)을 못 얻음 (시간 초과?) — 변경 없음으로 보지 않음" if _staged_out is None
                          else "스테이징 트리 해시를 못 얻음 (병합 충돌 중?)")
         _syntax_verdict(res, {"errors": [], "checked": [], "unchecked": []})
-    elif not gate_in:
+    elif not gate_in and not force_full:
+        # 12-23 0489578f 반례: 사용자 명시 전체 회귀(--full)는 문서만 스테이징이어도 skip 하지 않는다 (R336 «예외 없이 전체»)
         res["status"] = "skip"
         _syntax_verdict(res, syn)
     elif _syntax_verdict(res, syn):

@@ -958,8 +958,47 @@ def trusted_bypass(payload: dict) -> bool:
     return isinstance(payload, dict) and payload.get("permission_mode") == "bypassPermissions"
 
 
+_BDB_MOD = None   # 옆 파일 block_dangerous_bash.py (한 번만 적재)
+
+
+def _hard_denied(ctx) -> bool:
+    """같은 명령을 block_dangerous_bash 가 deny 하는가 (판정 정본 = 그 훅 run · 불러오기·판정 오류 = False → 종전 승인 흐름).
+    12-23 7ae27bbd: 이름으로 import 하면 탐색 순서에 따라 옛 단독 훅 hooks/block_dangerous_bash.py(run 없음)가 잡혔다 —
+      운영(tool-dispatch.py 는 hooks/ 에서 실행 · hooks/tool 은 탐색 경로에 없음)에서 항상 False → 이 파일 옆 파일을 경로로 적재."""
+    global _BDB_MOD
+    try:
+        if _BDB_MOD is None:
+            import importlib.util as _ilu
+            spec = _ilu.spec_from_file_location("tool_block_dangerous_bash",
+                                                os.path.join(os.path.dirname(os.path.abspath(__file__)), "block_dangerous_bash.py"))
+            m = _ilu.module_from_spec(spec)
+            spec.loader.exec_module(m)
+            _BDB_MOD = m
+        r = _BDB_MOD.run(ctx)
+    except Exception:  # noqa: BLE001
+        return False
+    return r is not None and '"deny"' in (r.out or "")
+
+
+def _queued_human_prompt(entry: dict):
+    """12-23: 작업 도중 사람이 친 말은 type=user 가 아니라 type=attachment · attachment.type=queued_command ·
+    origin.kind=human · commandMode=prompt 로 남는다 [확인 4bcf3257 기록] → 그 글 (아니면 None).
+    종전엔 이 꼴을 못 읽어 사람이 직접 친 승인어·삭제 지시도 «직접 입력 근거 없음» 으로 막혔다 (appr-5bd082052cb4)."""
+    if entry.get("type") != "attachment" or entry.get("isMeta") or entry.get("isSidechain"):
+        return None
+    a = entry.get("attachment")
+    if not isinstance(a, dict) or a.get("type") != "queued_command" or a.get("commandMode") != "prompt":
+        return None
+    if (a.get("origin") or {}).get("kind") != "human" or not isinstance(a.get("prompt"), str):
+        return None
+    return a["prompt"]
+
+
 def _human_text(entry: dict) -> str:
     """transcript 항목이 사람 입력이면 그 글 (붙여 넣은 글 제외) · 아니면 ""."""
+    q = _queued_human_prompt(entry)
+    if q is not None:
+        return re.sub(r"<pasted_content[^>]*>.*?</pasted_content[^>]*>", " ", q, flags=re.S)
     if entry.get("type") != "user" or entry.get("isMeta") or entry.get("isSidechain"):
         return ""
     if (entry.get("origin") or {}).get("kind") != "human":
@@ -997,12 +1036,38 @@ def _typed_slash_approve(entry: dict) -> str:
 def _approval_word_typed(entry: dict) -> bool:
     """transcript 항목이 사람이 직접 친 승인어 단독 입력인가 (S2 · 판정 정본 = user_approval.is_approval_word).
     붙여 넣은 글·명령 태그가 섞인 항목('<' 포함)·사람 입력이 아닌 항목(_human_text 가 빈 값)은 아니다."""
-    c = (entry.get("message") or {}).get("content")
+    c = _queued_human_prompt(entry)
+    if c is None:
+        c = (entry.get("message") or {}).get("content")
     if isinstance(c, list):
         c = " ".join(b.get("text", "") for b in c if isinstance(b, dict) and b.get("type") == "text")
     if not isinstance(c, str) or "<" in c or not _human_text(entry).strip():
         return False
     return _ua().is_approval_word(c)
+
+
+def _lines_with(path: str, keys):
+    """keys 중 하나가 든 줄만 파일 순서대로 (바이트 검색 후 그 줄만 풀기) — 12-23: 큰 세션 기록(249MB)을 줄마다 글자로 풀어 읽으면
+    한가할 때도 3초+ · 필수 훅 5초 상한에 걸린다. 판정은 호출부 그대로 · 읽기 실패는 OSError 그대로 (호출부 False)."""
+    import mmap
+    with open(path, "rb") as f:
+        if os.fstat(f.fileno()).st_size == 0:
+            return
+        with mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as mm:
+            starts = []
+            for key in keys:
+                k, i = key.encode("utf-8"), 0
+                while True:
+                    i = mm.find(k, i)
+                    if i < 0:
+                        break
+                    st = mm.rfind(b"\n", 0, i) + 1
+                    starts.append(st)
+                    en = mm.find(b"\n", i)
+                    i = len(mm) if en < 0 else en + 1
+            for st in sorted(set(starts)):
+                en = mm.find(b"\n", st)
+                yield mm[st:len(mm) if en < 0 else en].decode("utf-8", errors="replace")
 
 
 def human_approval_seen(payload: dict, task_id: str, st: dict) -> bool:
@@ -1015,8 +1080,8 @@ def human_approval_seen(payload: dict, task_id: str, st: dict) -> bool:
     payload = payload if isinstance(payload, dict) else {}
     path, sid = str(payload.get("transcript_path") or ""), str(payload.get("session_id") or "")
     try:
-        with open(path, encoding="utf-8", errors="replace") as f:
-            for line in f:
+        if True:
+            for line in _lines_with(path, ('"human"', '<command-name>/approve</command-name>')):
                 # 12-11: 사람이 슬래시 명령으로 친 `/approve <id>` 는 origin 표식 없이 type=user·userType=external·
                 #   내용이 명령 태그인 줄로 남는다 → 종전엔 '"human"' 이 없어 건너뛰어 사용자가 직접 승인해도
                 #   «근거 없음» 으로 막혔다(appr-70cdea0ae5a6). 인정하는 꼴은 _typed_slash_approve 한 곳.
@@ -1329,6 +1394,13 @@ def _run(ctx, box):
                       % (category, desc, e), "HITL Approval Gate — 스크립트 확정 불가로 차단 (승인 요청 없음)")
     # 2026-11-09 승인 불변성: 범위 지문(명령·폴더 + 스크립트 해시·HEAD·ref·브랜치·원격)이 같은 «승인된» 행만 소비한다.
     #   같은 범위의 대기 행이 있으면 그 번호를 그대로 안내 (수정 X) · 그 밖에는 항상 새 번호로 새 행 (기존 행 덮어쓰기 X).
+    # 12-23 appr-5bd082052cb4: 같은 순간 block_dangerous_bash 가 무조건 막는 꼴(rm -rf 등)은 승인해도 실행되지 않는다 —
+    #   종전엔 요청을 만들고 승인을 소모(ALLOW-ONCE)한 뒤 고정 차단에 막혀 사용자 승인이 헛됐다 → 요청·소모 없이 안내만
+    if _hard_denied(ctx):
+        _safe_log(log, "[%s] HARD-DENIED: %s | cmd=%s\n" % (time.strftime("%Y-%m-%d_%H:%M:%S"), category, cmd))
+        return _block(" 위험 명령 감지 (%s): %s. 이 명령 꼴은 고정 차단(block_dangerous_bash)이라 승인해도 실행되지 않음 — 승인 요청을 만들지 않음 · "
+                      "rm -rf 대신 승인 게이트가 검사하는 꼴(명령줄에 직접 쓴 python -c \"import shutil; shutil.rmtree(...)\")로 다시 실행 — 스크립트 파일 안 삭제는 게이트가 내용을 검사하지 않으므로 쓰지 않는다" % (category, desc),
+                      "HITL Approval Gate — 고정 차단 꼴이라 승인 요청 없음")
     scope = mod.scope_key(task_id, arts)
     try:
         approved = mod.find_request("scope", scope, ("approved",))

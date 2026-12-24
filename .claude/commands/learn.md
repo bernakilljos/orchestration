@@ -4,7 +4,7 @@ allowed-tools: Bash(python:*), Read, Write
 ---
 
 ## Context
-- 실패 패턴 수: !`python -c "import json; d=json.load(open('.claude/learning/failure-patterns.json')); print(len(d.get('patterns',[])), '개')" 2>/dev/null || echo 0개`
+- 실패 패턴 수: !`python -X utf8 -c "import json; d=json.load(open('.claude/learning/failure-patterns.json',encoding='utf-8')); ps=d if isinstance(d,list) else d.get('patterns',[]); print(len(ps), '개')" 2>/dev/null || echo 0개`
 - 최적화 규칙 수: !`python -c "import json; d=json.load(open('.claude/learning/optimization-rules.json')); print(len(d.get('rules',[])), '개')" 2>/dev/null || echo 0개`
 
 ## Your task

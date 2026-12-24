@@ -1,5 +1,8 @@
 @echo off
 chcp 65001 >nul
+rem [orch-cp65001-relaunch] cmd started in cp949 misreads the next-line offset after UTF-8 lines once chcp 65001 runs - re-run self in a cmd that starts in 65001. Keep these 4 lines identical in every bat (test_bat_cp65001_relaunch_20261223.py).
+if not "%ORCH_CP65001%"=="1" setlocal & set "ORCH_CP65001=1" & "%ComSpec%" /d /c ^""%~f0" %*^" & call exit /b %%^errorlevel%%
+set "ORCH_CP65001="
 rem [차단] 스케줄 자동 등록 킬스위치 — 파일 있으면 아무것도 안 하고 종료
 if exist "%USERPROFILE%\.claude\NO-SCHTASKS" exit /b 0
 rem =====================================================
@@ -54,8 +57,19 @@ if not "!errorlevel!"=="0" (
 ) else (
   echo       Registered: %TASK_NAME% (every 4h^)
   rem Post-steps only after a successful create: on failure the old task must keep its own settings and action.
+  rem 2026-12-23 R375 65272410: post-step results are checked - before, a failed helper still ended in "Auto-Dev OK" + exit 0.
   call "%~dp0_task-allow-battery.bat" "%TASK_NAME%"
+  set "BAT_RC=!errorlevel!"
+  if not "!BAT_RC!"=="0" (
+    echo       [WARN] battery/StartWhenAvailable settings not applied rc=!BAT_RC! - task may not run on battery
+    set "FAIL=1"
+  )
   powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0_task-run-hidden.ps1" -TaskName "%TASK_NAME%" -Vbs "%TARGET%\.claude\scripts\run-hidden.vbs"
+  set "HID_RC=!errorlevel!"
+  if not "!HID_RC!"=="0" (
+    echo       [WARN] hidden-run post step failed rc=!HID_RC! - task may open a console window
+    set "FAIL=1"
+  )
 )
 
 rem === 3. auto-dev 활성 플래그 ===
@@ -95,8 +109,15 @@ echo       claude trigger create --schedule "0 */4 * * *" --project "%TARGET%" -
 echo     또는 /schedule 커맨드 사용
 echo.
 
+rem 2026-12-23 R375 65272410: FAIL=1 (wrapper copy, registration or a post step failed) = exit 1, no OK banner.
+rem   setup.bat :STEP_RESULT records it and continues with the next module.
+if "!FAIL!"=="1" (
+  echo [Module 15] Auto-Dev finished with failures
+  echo       [X] Some steps had warnings
+  endlocal
+  exit /b 1
+)
 echo [Module 15] Auto-Dev OK
-if "!FAIL!"=="1" echo       [X] Some steps had warnings
 
 endlocal
 exit /b 0

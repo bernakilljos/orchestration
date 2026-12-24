@@ -176,6 +176,19 @@ def _direct_admission(config) -> None:
         delay = min(60.0, delay * 2)
 
 
+@pytest.hookimpl(optionalhook=True)
+def pytest_xdist_setupnodes(config, specs):
+    """12-23 R375 ae809da9: xdist 일꾼은 execnet 이 `-X utf8` 없이 띄운다 → 주 프로세스가 UTF-8 모드여도 일꾼은 PC 기본 인코딩.
+    실측(한국어 Windows): 같은 명령인데 일꾼 0 통과 · `-n 2` 실패 (test_vcs_size_limits 3건 — 자식의 UTF-8 한글 출력을 text=True 로 읽다 cp949 디코딩 실패).
+    주 프로세스가 UTF-8 모드일 때만 일꾼 python 에 같은 선택지를 붙인다. 환경 변수는 넣지 않는다(시험이 띄우는 자식의 인코딩은 일꾼 0 실행과 같게) ·
+    사용자가 python 을 직접 지정한 일꾼·원격 일꾼은 그대로 · xdist 가 없거나 꺼져 있으면(-p no:xdist) 이 훅은 무시된다(optionalhook)."""
+    if not sys.flags.utf8_mode:
+        return
+    for spec in specs:
+        if getattr(spec, "popen", False) and not getattr(spec, "python", None):
+            spec.python = '"%s" -X utf8' % sys.executable   # execnet 이 shlex 로 나눔 — 따옴표로 공백 경로 보존
+
+
 def pytest_unconfigure(config):
     iv = getattr(config, "_direct_resv", None)
     if iv is not None:
@@ -184,6 +197,11 @@ def pytest_unconfigure(config):
 
 def pytest_configure(config):
     """게이트 밖 pytest 에서 기존 nodeid 플러그인을 재사용해 계약 실행 증거를 남긴다."""
+    # 12-24: 격리 게이트(gate-isolated._isolation_env)는 TEMP 가 게이트 전용이라 pytest 기본 «pytest-of-<사용자>\pytest-N» 층이 불필요 ·
+    #   그 층 때문에 긴 경로 한도(260) 를 넘던 시험 7건 → 짧은 고유 폴더(mkdtemp) 를 basetemp 로 · xdist 일꾼은 주 프로세스 값을 물려받음
+    if _os.environ.get("ORCH_GATE_SHORT_BASETEMP") == "1" and not hasattr(config, "workerinput") and not config.option.basetemp:
+        import tempfile as _tf   # 이 함수 뒤쪽 «import tempfile» 이 이름을 지역 변수로 만들어 모듈 이름을 못 씀
+        config.option.basetemp = _tf.mkdtemp(prefix="p", dir=_tf.gettempdir())
     _direct_admission(config)
     if _os.environ.get("ORCH_BATCH_OUTCOMES"):
         return

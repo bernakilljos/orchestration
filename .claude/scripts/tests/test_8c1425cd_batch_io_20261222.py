@@ -19,6 +19,9 @@ from pathlib import Path
 
 import pytest
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+import orch_names as _orch_names  # noqa: E402  (12-23 3490ba71: DB 파일 이름은 명칭 변환기 정본)
+
 SCRIPTS = Path(__file__).resolve().parents[1]
 LIB = SCRIPTS / "lib"
 
@@ -286,7 +289,7 @@ def _env(tmp_path):
 
 def _rows(tmp_path):
     import sqlite3
-    c = sqlite3.connect(tmp_path / ".claude/state/orca.db")
+    c = sqlite3.connect(_orch_names.state_db_path(tmp_path))
     try:
         return sorted(r[0] for r in c.execute("SELECT n FROM b_t"))
     finally:

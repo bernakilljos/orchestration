@@ -5,6 +5,7 @@
   report <요청ID> [--base <커밋>] [--status PASS|PARTIAL|BLOCKED] [--head <커밋> --reason <근거>]   커밋 직후 실행 → reports/<요청ID>.md + state.json 갱신
         (--head: 메시지에 요청 ID 를 빠뜨린 후속 수정 커밋을 기준 SHA 로 · base..tip 안 · 게시 전용 아님 · 자동 선택보다 최신만 ·
          --reason 8자 이상 필수 → state head_override_reason · 보고서 머리 head_override 줄 (R354 18차))
+  report-body <요청ID>                                               보고서 끝에 절만 덧붙였을 때 state report_blob 만 갱신 (head·상태 그대로 · 재생성 X · 12-23)
   truth-check <요청ID|경로>...                                      보고 진실 게이트 (R371 C1 · 설치·삭제·회귀·head 주장 vs 실측 · 위반 1)
   check-requests                                                   requests/*.md 검증만 (실행 안 함 · GitHub 문서 ≠ 사용자 승인)
   prune                                                            검토 끝난 완료 보고서 정리 (내용은 Git 이력·원장에 남음)
@@ -470,8 +471,22 @@ def _split_report_existing(text: str, rid: str):
     return "", kept
 
 
+def _closure_signal(rid: str, blob: str) -> None:
+    """12-22 197f1da1②: 보고서에 «종결(부분 종결) 해 주세요» 로 낸 key = 판정 대기 구조화 신호(배정 완료 기록) — 실패해도 보고는 유지.
+    보고 새로 만든 경로·본문 갱신 경로 공용 (#5: 본문 갱신 경로에서 return 하느라 호출이 빠지던 것)."""
+    if not blob:
+        return
+    try:
+        subprocess.run([sys.executable, "-X", "utf8", str(ROOT / ".claude/scripts/request-ledger.py"), "closure-submitted", rid,
+                        "--evidence", f"report {rid} blob {blob[:12]}"], timeout=60, check=False,
+                       creationflags=_child_creationflags())   # 12-23 R791: 콘솔 없는 부모(loop-runner)에서 창이 뜨던 누락 (test_r377)
+    except (OSError, subprocess.SubprocessError) as e:
+        print(f"[ai-collab] 판정 대기 기록 실패(보고는 게시됨): {type(e).__name__}", file=sys.stderr)
+
+
 @_locked
-def cmd_report(rid: str, base: str = "", status: str = "", head_override: str = "", reason: str = "") -> int:
+def cmd_report(rid: str, base: str = "", status: str = "", head_override: str = "", reason: str = "",
+               body_only: bool = False) -> int:
     if not _RID.match(rid):
         print(f"[ai-collab] 요청 ID 형식 아님: {rid!r} (예: R325 · L001)", file=sys.stderr)
         return 2
@@ -560,6 +575,14 @@ def cmd_report(rid: str, base: str = "", status: str = "", head_override: str = 
                      [req.get("evidence") or ""], ensure_ascii=False)
     import hashlib as _h
     sig = _h.sha1(sig.encode("utf-8")).hexdigest()[:12]
+    if body_only:
+        # 12-23 report-body: 보고서 끝에 절만 덧붙였을 때 — 자동 선택 head 가 등록 head 와 달라지면(tip 이동·곁가지) 재생성으로 가고
+        #   --head <등록 head> 는 «자동 선택보다 최신 아님» 으로 거부돼 본문 blob 갱신 경로가 없었다 (07eb16a9·08e85b61 state 손 수정 ·
+        #   실측 R375 tip 9b911672 ≠ range_tip 2606c9a1) → 등록 head·상태·지문 그대로 아래 «같은 head» 분기로만 (재생성 X)
+        if not (ent.get("head_commit") and ent.get("report_blob")):
+            print(f"[ai-collab] report-body 거부: {rid} 등록 보고 없음 (먼저 report {rid})", file=sys.stderr)
+            return 2
+        head, status, sig = ent["head_commit"], ent.get("status"), ent.get("items_sig", sig)
     if ent.get("head_commit") == head and ent.get("status") == status and ent.get("items_sig", sig) == sig:
         # R375 70차 P0-3: 머리 갱신 뒤 차수 절을 덧붙이면 state.report_blob 이 절 추가 전 blob 으로 남았다 (69차 실측 e1824441 ↔ 50196251).
         #   같은 head·상태 = 보고서를 다시 만들지 않는다(중복 방지 유지) · 단 본문이 바뀌었으면 state 의 report_blob 만 최종 본문으로 갱신
@@ -576,6 +599,7 @@ def cmd_report(rid: str, base: str = "", status: str = "", head_override: str = 
             _save_state(st)
             print(f"[ai-collab] 본문 갱신 기록 — {rid} report_blob {prev_blob[:8]} → {cur_blob[:8]} "
                   f"(head {head[:8]}·{status} 그대로 · 보고서 재생성 X)")
+            _closure_signal(rid, cur_blob)   # 197f1da1② #5: 종결 요청 줄은 대개 이 경로(보고 뒤 절 덧붙임 → 재실행)에서 생긴다
             return 0
         print(f"[ai-collab] 변경 없음 — {rid} 는 이미 {head[:8]}·{status} 로 보고됨 (중복 생성 X)")
         return 0
@@ -711,6 +735,7 @@ def cmd_report(rid: str, base: str = "", status: str = "", head_override: str = 
     for _e in _eps:
         _tk = _round_tokens(_e)                          # 개선 18: 전달→보고 구간 토큰 (미측정 = None)
         _timeline_ep("report-generated", _e, status=status, head=head[:12], report_blob=_rb[:12], tokens=_tk)
+    _closure_signal(rid, _rb)
     cmd_queue(quiet=True)    # R354: 보고 직후 남은 일 큐 갱신
     print(f"[ai-collab] {out.relative_to(ROOT)} · {base[:8]}..{head[:8]} · 파일 {len(files)} · 상태 {status}")
     return 0
@@ -2033,6 +2058,90 @@ def _closure_clause_indexes(line: str, spans: list) -> list:
     return [i for i, (_p, c) in enumerate(spans) if _CLOSE_RX.search(c) and not _not_affirmed(c)]
 
 
+# 12-23 52603ca4 (④⑤ 의 같은 종류): 결정 표현의 «대상 낱말» 을 구분자·조사와 무관하게 거슬러 올라가 판정 — 허용 목록(fail-closed)
+_SUBJECT_EXPR_RX = re.compile(r"범위\s*제외|종결|수용|인정|채택")
+_SUBJECT_PARTICLES = ("에서는", "까지는", "으로는", "에는", "에서", "까지", "부터", "은", "는", "이", "가", "을", "를", "의", "에", "도", "만", "과", "와")
+_SUBJECT_STOP = _WHOLE_SCOPE_WORDS | _NOT_SCOPE_WORDS | _ADVERB_WORDS | {"수용", "인정", "채택", "제외"}
+_SUBJECT_SKIP = _WORK_UNIT_WORDS | {"범위", "대한"}                                  # 대상 낱말이 아님 → 그 앞 낱말로
+_SUBJECT_MODIFIERS = {"충분한", "완전한", "명확한", "정확한", "적절한", "필요한", "동일한"}   # 결정 표현을 꾸미는 관형어 (실제 결정 8645a33d «충분한 종결 증거»)
+_SUBJECT_MODIFIER_ENDINGS = ("하는", "되는", "있는", "없는", "적인")
+_SUBJECT_MEANS = {"증거", "근거", "결정", "판정", "지시", "사유", "기록", "자료", "결과", "요약", "확인", "합의", "별도"}   # «<수단>(으)로 종결» = 수단 (범위 지목 아님)
+_WORD_CH = "0-9A-Za-z가-힣_"
+
+
+def _subject_stem(tok: str) -> str:
+    for p in _SUBJECT_PARTICLES:
+        if tok.endswith(p) and len(tok) > len(p):
+            return tok[:-len(p)]
+    return tok
+
+
+_SUBJECT_JOINERS = {"및", "또는", "그리고", "혹은"}
+
+
+def _name_qualifier(pre: str, name_end: list, names: set, aliases: frozenset) -> str:
+    """«<맨 낱말> <요청 기준 이름> 종결» 의 <맨 낱말> — 조사 없이 공백만으로 기준 이름 앞에 붙어 그 기준을 한정하는 다른 대상 («화면 로그»·«UI 로그»).
+    조사·관형어·나열·key/요청 번호·숫자·전체 범위 말·별칭·다른 기준 이름이면 한정 아님 (""). 검토 3873 «불명확 범위 fail closed»."""
+    m = next((m for m in (rx.search(pre) for rx in name_end) if m), None)
+    rest = pre[:m.start()] if m else ""
+    mm = re.search(r"([%s]+)[ \t]+$" % _WORD_CH, rest)
+    if not mm:
+        return ""
+    tok = mm.group(1)
+    if (_subject_stem(tok) != tok or tok in names or tok in _SUBJECT_JOINERS or tok in _SUBJECT_SKIP or tok.isdigit()
+            or tok in (_SUBJECT_STOP | set(aliases)) or tok in _SUBJECT_MODIFIERS or tok in _SUBJECT_MEANS
+            or tok.endswith(_SUBJECT_MODIFIER_ENDINGS + _ADNOMINAL_ENDINGS)
+            or _HEX_ID_RX.fullmatch(tok) or re.fullmatch(r"R\d+(?:#\d+)?", tok)):
+        return ""
+    return tok
+
+
+def _decision_subject_others(clause: str, names: set, aliases: frozenset = frozenset()) -> set:
+    """구절의 결정 표현(종결·범위 제외·수용·인정·채택)마다 그 «대상 낱말» 을 뒤에서 앞으로 찾아, 요청 기준·전체 범위·이 key 가 아닌 것을 돌려준다.
+    종전 규칙 ④⑤ 는 대상 낱말과 결정 표현이 공백 하나로 붙은 꼴만 봤다 → 붙여 쓰기(«화면종결»)·구두점(«화면: 종결»·«화면, 종결»·«화면(UI) 종결»)·
+    보조사(«UI는 종결»)·작업 단위 뒤 구두점(«화면 항목: 종결»)·종결 아닌 결정 표현(«로그 참고, 화면 수용») 이 key 전체·요청 기준 결정으로 수용됐다.
+    거슬러 올라가며: 구분자·숫자(날짜)·작업 단위·«범위» 는 건너뜀 → 요청 기준 이름·key/SHA·요청 번호·전체 범위 말·부사·별칭·수단(«증거로»)·
+    관형어(«충분한»)·다른 결정 표현(«종결 인정») 에서 멈춤(정상) → 그 밖의 낱말 = 다른 대상. 단 그 낱말 바로 앞이 요청 기준(«로그 기준은 한계 수용»)이면
+    요청 기준의 목적어로 본다. 결정 필드 이름(«결정:»)은 대상이 아니다 — 공백만으로 붙은 앞 낱말(«화면 결정: 종결»)을 대상으로 본다."""
+    out = set()
+    name_end = [re.compile(r"(?<![%s])%s(?:\s*기준)?(?:%s)?$" % (_WORD_CH, re.escape(n), "|".join(_SUBJECT_PARTICLES))) for n in names]
+    for m in _SUBJECT_EXPR_RX.finditer(clause):
+        pre, plain, field = clause[:m.start()], "", False
+        while True:
+            body = re.sub(r"[^%s]+$" % _WORD_CH, "", pre)
+            sep, pre = pre[len(body):], body
+            if field and sep.strip():                 # «<설명> — 결정: 종결» = 설명과 구두점으로 나뉜 결정 필드 (정상) · «화면 결정: 종결» 은 계속 판정
+                break
+            if not pre or any(rx.search(pre) for rx in name_end):
+                if pre and not plain:                 # 12-23 설계 검증: 기준 이름 바로 앞(공백만)의 맨 낱말이 그 기준을 한정 («화면 로그 종결») = 애매 → 다른 대상
+                    q = _name_qualifier(pre, name_end, names, aliases)
+                    if q:
+                        out.add(q)
+                plain = "" if pre else plain          # 요청 기준에 닿음 = 정상 · 구절 처음까지 낱말 하나뿐 = 다른 대상
+                break
+            tok = re.search(r"[%s]+$" % _WORD_CH, pre).group(0)
+            pre = pre[:-len(tok)]
+            if plain:                                 # 낱말 하나 앞이 요청 기준이 아님 → 다른 대상
+                break
+            stem = _subject_stem(tok)
+            if tok == "결정" and re.match(r"\s*[:=：]", sep):
+                field = True
+                continue
+            if _HEX_ID_RX.fullmatch(tok) or _HEX_ID_RX.fullmatch(stem) or re.fullmatch(r"R\d+", stem):
+                break
+            if tok.isdigit() or tok in _SUBJECT_SKIP or stem in _SUBJECT_SKIP:
+                continue
+            if {tok, stem} & (_SUBJECT_STOP | set(aliases)) or tok in _SUBJECT_MODIFIERS or tok.endswith(_SUBJECT_MODIFIER_ENDINGS):
+                break
+            means = re.sub(r"(?:으로|로)$", "", tok)
+            if means != tok and (means in _SUBJECT_MEANS or means in _SUBJECT_STOP):
+                break
+            plain = stem
+        if plain:
+            out.add(plain)
+    return out
+
+
 def _clause_scope(clause: str, names: set, known: set, aliases: frozenset = frozenset()) -> tuple:
     """긍정 결정 구절이 가리키는 범위 → ("requested"|"other"|"whole", 지목된 다른 기준들).
     다른 기준 = 결정 표현을 «바로 앞에서 한정한» 등록된 다른 기준 이름 또는 «<무엇> 기준»(전체·모든·남은 등 제외) —
@@ -2058,6 +2167,16 @@ def _clause_scope(clause: str, names: set, known: set, aliases: frozenset = froz
                if w not in _WHOLE_SCOPE_WORDS and w not in _NOT_SCOPE_WORDS and w not in names and w not in _ADVERB_WORDS
                and w not in _WORK_UNIT_WORDS and w not in aliases and w != "범위"
                and not w.endswith(("로", "만") + _ADNOMINAL_ENDINGS) and not _HEX_ID_RX.fullmatch(w)}
+    #   ⑤ 12-22 (④ 의 같은 종류): 범위 말과 종결 사이에 일반 작업 단위·«범위»(+조사) 가 끼면 ④ 의 «종결 바로 앞 낱말» 이
+    #      작업 단위라 제외돼 key 전체로 수용됐다 («화면 항목 종결»·«화면 범위를 종결») → 그 앞 낱말로 범위 판정
+    #      (요청 번호 «R371 개발을 종결» · 전체 범위 말 «남은 작업 종결» · key 별칭은 그대로 전체 결정)
+    others |= {w for w in re.findall(r"(?<![0-9A-Za-z가-힣_`])([0-9A-Za-z가-힣_]+)\s+(?:항목|작업|건|요청|과제|개발|범위)"
+                                     r"\s*(?:에\s*대한|에|을|를|의|은|는)?\s*(?:만\s*)?종결", clause)
+               if w not in _WHOLE_SCOPE_WORDS and w not in _NOT_SCOPE_WORDS and w not in names and w not in _ADVERB_WORDS
+               and w not in _WORK_UNIT_WORDS and w not in aliases and w != "범위" and not re.fullmatch(r"R\d+(?:#\d+)?", w)
+               and not w.endswith(("로",) + _ADNOMINAL_ENDINGS) and not _HEX_ID_RX.fullmatch(w)}
+    #   ⑥ 12-23 (④⑤ 의 같은 종류): 붙여 쓰기·구두점·보조사·작업 단위 뒤 구두점·종결 아닌 결정 표현 — 결정 표현의 대상 낱말을 직접 판정
+    others |= _decision_subject_others(clause, names, aliases)
     if not others:
         return ("requested" if req else "whole"), others
     if not req:
@@ -4017,6 +4136,7 @@ def cmd_link(rid: str) -> int:
     return 0
 
 
+@_locked   # 12-23 Fable 호출 계약 검증 3: 상태 저장 명령 중 유일하게 잠금 없음 (poll 과 겹치면 inflight·seen 덮음 · 357줄 «모두 @_locked» 계약)
 def cmd_ack(target: str) -> int:
     """처리 확정 — 경로(.ai-collab/requests/R332.md) 또는 요청 ID(R332 = 그 ID 의 requests·reviews 중 처리 중인 것).
     R333 (외부 검토): 검증 없이 아무 경로·아무 판이나 확정하던 것 → 아래를 모두 만족할 때만 확정한다.
@@ -4138,6 +4258,8 @@ def main(argv: list) -> int:
     if argv[0] == "report-sync-check":
         return cmd_report_sync_check()
     op = argv[0]
+    if op == "report-body" and len(argv) == 2:
+        return cmd_report(argv[1], body_only=True)
     if op == "report" and len(argv) >= 2:
         opts = dict(zip(argv[2::2], argv[3::2]))
         rc = cmd_report(argv[1], opts.get("--base", ""), opts.get("--status", ""), opts.get("--head", ""),

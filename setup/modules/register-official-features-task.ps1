@@ -7,7 +7,19 @@
 # 2026-06-19 강화: 단일 DAILY task 가 PC 꺼져 있을 때 누락되는 문제 — ONLOGON 추가로 catch-up
 # PowerShell 5.1 호환: cmd /c 로 NativeCommandError 회피
 
+# 2026-12-23 R375 65272410 (same class as 19-orca-10min-loop):
+#   - an existing task is kept only when its action runs the CURRENT wrapper (_task-run-hidden.ps1 -Expect);
+#     before: any task with the same name was [SKIP]ped even when it still ran an old path
+#   - registration / hidden post-step results are checked; exit 1 when any task failed (before: always 0)
+#   - NO-SCHTASKS killswitch honored here too (before: only the calling hook checked it)
+# Exit: 0 = all tasks current, or intentional skip (NO-SCHTASKS) / 1 = wrapper missing or any task failed
+
 $ErrorActionPreference = "Continue"
+
+if (Test-Path (Join-Path $env:USERPROFILE ".claude\NO-SCHTASKS")) {
+    Write-Host "[SKIP] NO-SCHTASKS detected. Scheduler registration skipped."
+    exit 0
+}
 
 $projectRoot = (Resolve-Path "$PSScriptRoot\..\..").Path
 $wrapperBat = Join-Path $projectRoot ".claude\scripts\run-official-features-check.bat"
@@ -26,6 +38,9 @@ $tasks = @(
     @{ Name = "OrchestrationV1-OfficialFeaturesCheck-OnLogon"; Schedule = "ONLOGON"; Time = $null }
 )
 
+$failed = 0
+$hiddenPs1 = Join-Path $PSScriptRoot "_task-run-hidden.ps1"
+
 foreach ($t in $tasks) {
     $taskName = $t.Name
 
@@ -34,9 +49,27 @@ foreach ($t in $tasks) {
     $exists = ($LASTEXITCODE -eq 0)
 
     if ($exists) {
-        Write-Host "[SKIP] $taskName already registered"
-        & (Join-Path $PSScriptRoot "_task-run-hidden.ps1") -TaskName $taskName -Vbs $hiddenVbs
-        continue
+        # read-only check: 0 = runs the current wrapper, 6 = different command, other = checker could not read the task
+        $global:LASTEXITCODE = 0
+        & $hiddenPs1 -TaskName $taskName -Vbs $hiddenVbs -Expect $wrapperBat | Out-Null
+        $expectRC = $LASTEXITCODE
+        if ($expectRC -eq 0) {
+            Write-Host "[SKIP] $taskName already registered"
+            $global:LASTEXITCODE = 0
+            & $hiddenPs1 -TaskName $taskName -Vbs $hiddenVbs
+            $hidRC = $LASTEXITCODE
+            if ($hidRC -ne 0) {
+                Write-Host "[WARN] $taskName hidden-run post step failed (exit=$hidRC)"
+                $failed++
+            }
+            continue
+        }
+        if ($expectRC -ne 6) {
+            Write-Host "[WARN] $taskName exists but could not be checked (exit=$expectRC) - left unchanged"
+            $failed++
+            continue
+        }
+        Write-Host "[INFO] $taskName exists but runs a different command - re-registering"
     }
 
     # 등록
@@ -51,11 +84,23 @@ foreach ($t in $tasks) {
 
     if ($createRC -eq 0) {
         Write-Host "[OK] $taskName registered ($($t.Schedule))"
-        & (Join-Path $PSScriptRoot "_task-run-hidden.ps1") -TaskName $taskName -Vbs $hiddenVbs
+        $global:LASTEXITCODE = 0
+        & $hiddenPs1 -TaskName $taskName -Vbs $hiddenVbs
+        $hidRC = $LASTEXITCODE
+        if ($hidRC -ne 0) {
+            Write-Host "[WARN] $taskName hidden-run post step failed (exit=$hidRC)"
+            $failed++
+        }
     } else {
         Write-Host "[WARN] $taskName failed (exit=$createRC): $result"
+        $failed++
     }
 }
 
 Write-Host "[INFO] wrapper: $wrapperBat"
 Write-Host "[INFO] manual run: cmd /c `"$wrapperBat`""
+if ($failed -gt 0) {
+    Write-Host "[FAIL] $failed task step(s) failed"
+    exit 1
+}
+exit 0

@@ -136,3 +136,24 @@ def test_02e1_non_utf8_prompt_is_flagged_not_silently_replaced(tmp_path):
     good = json.dumps({"session_id": "s", "prompt": "정상 지시"}, ensure_ascii=False).encode("utf-8")
     r2, log2 = _run_raw(tmp_path / "g" if (tmp_path / "g").mkdir() is None else tmp_path, good)
     assert "입력 인코딩 손상" not in r2.stdout.decode("utf-8") and "INPUT-LOSSY" not in log2
+
+
+def test_user_approval_gets_own_longer_timeout(tmp_path):
+    """12-23 사용자 «6초말고 12초로»: 승인 훅은 일반 상한(hook_to)보다 길게 기다린다 (종전 6초 초과 → 승인 기록 버림)."""
+    r, wall, text, log = _run(tmp_path, [["user-approval", "sleep:1.5"], ["a", "ok"], ["ledger-auto-register", "ok"]],
+                              budget=3.0, hook_to=0.8)
+    assert r.returncode == 0, r.stderr
+    assert "OUT user-approval" in text
+    assert "TIMEOUT user-approval" not in log
+
+
+def test_approval_timeout_fits_outer_settings_timeout():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("pd_cfg", DISPATCH)
+    pd = importlib.util.module_from_spec(spec); spec.loader.exec_module(pd)
+    assert pd.HOOK_TIMEOUT_OVERRIDE.get("user-approval") == 12.0
+    worst = sum(pd.HOOK_TIMEOUT_OVERRIDE.get(n, pd.HOOK_TIMEOUT_SEC) for n in pd.REQUIRED_HOOKS) + pd.POST_BUDGET_SEC
+    for f in (DISPATCH.parents[1] / "settings.json", DISPATCH.parents[2] / "setup" / "templates" / "settings.template.json"):
+        cfg = json.loads(f.read_text(encoding="utf-8"))
+        to = [h["timeout"] for g in cfg["hooks"]["UserPromptSubmit"] for h in g["hooks"] if "prompt-dispatch.py" in h["command"]]
+        assert to and to[0] > worst, (f, to, worst)

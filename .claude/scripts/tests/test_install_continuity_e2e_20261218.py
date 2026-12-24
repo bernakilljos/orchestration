@@ -41,7 +41,9 @@ def installed(tmp_path_factory):
     home, target = base / "home", base / "target"
     home.mkdir()
     target.mkdir()
-    env = {k: v for k, v in os.environ.items() if k.upper() not in ("CLAUDE_PROJECT_DIR",)}
+    # 12-24: 게이트가 주는 ORCHESTRATION_ROOT(=kit 작업트리)를 물려받으면 설치본 DB 초기화가 대상 DB 대신 kit DB 로 가 차단됨
+    #   (게이트 e634af36 기준선·작업본 모두 실패 · 재현 ORCHESTRATION_ROOT=kit 1 failed) → CLAUDE_PROJECT_DIR 와 같이 «기준 폴더» 값이라 함께 뺀다
+    env = {k: v for k, v in os.environ.items() if k.upper() not in ("CLAUDE_PROJECT_DIR", "ORCHESTRATION_ROOT")}
     env.update({"USERPROFILE": str(home), "HOME": str(home), "CLAUDE_CONFIG_DIR": str(home), "PYTHONUTF8": "1"})
     r = subprocess.run([sys.executable, "-X", "utf8", str(ROOT / ".claude/scripts/merge-to-target.py"), str(target), "--apply"],
                        capture_output=True, env=env, timeout=900, cwd=str(ROOT), stdin=subprocess.DEVNULL, creationflags=NW)

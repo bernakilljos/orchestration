@@ -10,88 +10,36 @@ import ast
 import subprocess
 from pathlib import Path
 
+import pytest
+
+import sys  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[3]
-_FN = {"import_module", "__import__", "spec_from_file_location", "run_path", "run_module"}
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+import independent_verifier as iv  # noqa: E402
 # 사유 있는 예외만 (경로: 사유) — 영향도 판정 대상이 아닌 증거 재현 스크립트
 _ALLOW = {
-    ".ai-collab/evidence/R375/collab_view_replay_20261217.py": "증거 재현 스크립트 · 대상 목록이 같은 파일 상수(rel 튜플)",
+    ".ai-collab/evidence/R375/52603ca4_decision_replay_20261218.py": "증거 재생 스크립트 · 대상 = 명령줄로 준 ai-collab-report 수정 전/후 판 · kit 가 import 하지 않음 (12-23 정정: 종전엔 문자열 조각으로 통과)",
     ".ai-collab/evidence/R375/d9a7f80d_fp_bench_20261222.py": "증거 측정 스크립트 · 대상 = 명령줄로 준 statusline_context 사본(수정 전/후 비교) · kit 가 import 하지 않음",
     ".ai-collab/evidence/R375/r824_t06_batch_bench_20261222.py": "증거 측정 스크립트 · 대상 = 같은 파일 안 측정 대상 표(script) · kit 가 import 하지 않음",
     ".claude/hooks/pre-dispatch-guard.py": "훅 실행기 · 대상 = settings 등록 훅 이름(argv) · 바뀐 등록 훅은 impact_selection «hook 등록 파일» 규칙(직접 시험 없으면 전체 회귀)",
     ".claude/hooks/prompt-dispatch.py": "프롬프트 훅 디스패처 · 대상 모듈 = 같은 파일 순서 표(order) · 디스패처 자신이 모듈 이름을 글자로 가져 참조 색인에 잡힘",
+    ".claude/hooks/prompt/_common.py": "load_script(name) · 대상 이름은 호출 파일이 글자 상수로 넘김 — 아래 test_load_script_callers_pass_literal_names 가 고정 (호출 파일이 참조 색인에 직접 잡힘)",
+    ".claude/hooks/tool-dispatch.py": "훅 디스패처 · 대상 모듈 = 같은 파일 등록표 · impact_selection «hook 등록 파일» 규칙이 등록표를 읽어(_hook_registrations) 직접 시험 없으면 전체 회귀 (12-23 정정: 종전엔 문자열 조각으로 통과)",
+    ".claude/scripts/sot-drift-check.py": "정본 대조 검사기 · 대상 = .claude/config/official-pricing.json «consumers» 의 module(지금 lib/record_call.py) · 소비자를 config 로 넘기는 설계 (12-24 게이트 c45a3e5f 에서 검출 · kit 가 이 파일을 import 하지 않음 · resume-last-24h.py:188 가 파일 경로로 적재 — 그 줄이 «sot-drift-check.py» 글자를 가져 참조 색인에 잡힘)",
     ".claude/scripts/tests/test_r375_a79d_dispatch_starvation_20261214.py": "다중 프로세스 일꾼 인자 튜플로 경로 전달 · 같은 파일 SCRIPT 상수에 'request-ledger.py' 리터럴(본문 언급으로 선택됨)",
 }
 
 
-def _call_name(n):
-    f = n.func
-    return f.attr if isinstance(f, ast.Attribute) else (f.id if isinstance(f, ast.Name) else None)
-
-
-def _target_arg(n, nm):
-    if nm == "spec_from_file_location" and len(n.args) > 1:
-        return n.args[1]
-    return n.args[0] if n.args else None
-
-
-def _resolved_literals(tree, arg):
-    """인자 안 문자열 리터럴 + 인자가 쓰는 이름에 같은 파일에서 대입된 문자열 리터럴."""
-    lits = [c.value for c in ast.walk(arg) if isinstance(c, ast.Constant) and isinstance(c.value, str)]
-    names = {c.id for c in ast.walk(arg) if isinstance(c, ast.Name)}
-    for node in ast.walk(tree):
-        targets = []
-        if isinstance(node, ast.Assign):
-            targets = node.targets
-        elif isinstance(node, (ast.For, ast.comprehension)):
-            targets = [node.target]
-        elif isinstance(node, ast.FunctionDef):
-            # 함수 인자로 들어온 이름은 같은 파일 안 그 함수 호출부의 문자열 리터럴로 본다
-            if any(a.arg in names for a in node.args.args):
-                for c in ast.walk(tree):
-                    if isinstance(c, ast.Call) and _call_name(c) == node.name:
-                        for a in c.args:
-                            lits += [x.value for x in ast.walk(a) if isinstance(x, ast.Constant) and isinstance(x.value, str)]
-                            if isinstance(a, ast.Name):     # 호출부가 상수 이름을 넘기면 그 상수의 대입 리터럴 (1단계)
-                                lits += _assigned_literals(tree, {a.id})
-            continue
-        elif isinstance(node, ast.ImportFrom) and (node.module or "").startswith("test_"):
-            # 시험 모듈에서 가져온 이름 = impact_selection 의 «선택된 시험 모듈 import 상속» 규칙이 담당
-            if any((al.asname or al.name) in names for al in node.names):
-                lits.append("<test-module:%s>" % node.module)
-            continue
-        hit = any(isinstance(t, ast.Name) and t.id in names for tg in targets for t in ast.walk(tg))
-        if hit:
-            src = node.value if isinstance(node, ast.Assign) else node.iter
-            lits += [c.value for c in ast.walk(src) if isinstance(c, ast.Constant) and isinstance(c.value, str)]
-    return lits
-
-
-def _assigned_literals(tree, names):
-    out = []
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id in names
-                                                for tg in node.targets for t in ast.walk(tg)):
-            out += [c.value for c in ast.walk(node.value) if isinstance(c, ast.Constant) and isinstance(c.value, str)]
-    return out
-
-
 def opaque_dynamic_imports(text: str):
-    """이름 리터럴로 대상이 드러나지 않는 동적 import 목록 [(줄, 인자)]."""
-    tree = ast.parse(text)
-    out = []
-    for n in ast.walk(tree):
-        if not isinstance(n, ast.Call):
-            continue
-        nm = _call_name(n)
-        if nm not in _FN:
-            continue
-        arg = _target_arg(n, nm)
-        if arg is None or isinstance(arg, ast.Constant):
-            continue
-        lits = _resolved_literals(tree, arg)
-        if not any(len(x.strip("./\\")) >= 3 and any(ch.isalpha() for ch in x) for x in lits):
-            out.append((n.lineno, ast.unparse(arg)[:80]))
-    return out
+    """대상을 «상수로 끝까지 접을 수 없는» 동적 import 목록 [(줄, 인자)].
+    12-23 USER-CORRECTION-20261223-AAA60D14: 종전 검출기는 인자 근처에 길이 3 이상 문자열 조각 하나만 있으면 통과시켰다
+    ('mod_' + 입력값 · '%s_x' % 입력값 · glob 무늬) → 영향 선택과 같은 정적 해석(independent_verifier.static_import_targets)을
+    그대로 쓴다 — 검출기와 선택이 다른 기준을 갖지 않는다. 문법 오류는 SyntaxError (종전과 같음)."""
+    res = iv.static_import_targets(text)
+    if res is None:
+        raise SyntaxError("정적 해석 불가 (문법 오류)")
+    return [(line, expr) for line, expr, _why in res["opaque"]]
 
 
 def _tracked_py():
@@ -142,15 +90,45 @@ def test_allow_list_entries_still_exist():
         assert rel in tracked, "예외 목록의 파일이 사라짐 — 목록에서 제거: " + rel
 
 
+def test_allow_list_entries_are_still_opaque():
+    """예외는 실제로 접히지 않는 곳만 — 해석 가능해진 파일이 목록에 남으면(불필요한 예외) 실패."""
+    for rel in _ALLOW:
+        assert opaque_dynamic_imports((ROOT / rel).read_text(encoding="utf-8")), "이제 대상이 해석됨 — 목록에서 제거: " + rel
+
+
+def test_load_script_callers_pass_literal_names():
+    """_ALLOW «.claude/hooks/prompt/_common.py» 의 근거 고정: load_script 호출부는 전부 이름을 글자 상수로 넘긴다."""
+    bad = []
+    for rel in _tracked_py():
+        if not rel.startswith(".claude/"):
+            continue
+        try:
+            tree = ast.parse((ROOT / rel).read_text(encoding="utf-8"))
+        except (OSError, SyntaxError, UnicodeDecodeError, ValueError):
+            continue
+        for n in ast.walk(tree):
+            if isinstance(n, ast.Call) and getattr(n.func, "id", getattr(n.func, "attr", None)) == "load_script":
+                arg = n.args[0] if n.args else None
+                if not (isinstance(arg, ast.Constant) and isinstance(arg.value, str)):
+                    bad.append("%s:%d" % (rel, n.lineno))
+    assert not bad, "load_script 에 상수가 아닌 이름 — 호출 파일이 참조 색인에 안 잡힘: %r" % bad
+
+
+@pytest.mark.parametrize("src", [
+    "import importlib\nname = input()\nimportlib.import_module('mod_' + name)\n",
+    "import importlib\nname = input()\nimportlib.import_module('%s_widget' % name)\n",
+    "import importlib\nname = input()\nimportlib.import_module(f'{name}_widget')\n",
+    "import importlib.util, pathlib\nfor p in pathlib.Path('lib').glob('test_*.py'):\n    importlib.util.spec_from_file_location(p.stem, p)\n",
+])
+def test_detector_flags_fragment_only_assembly(src):
+    """12-23 정정 반례: 문자열 조각이 3자 이상이어도 대상이 끝까지 접히지 않으면 불투명."""
+    assert opaque_dynamic_imports(src)
+
+
 # ── 시험 모듈 사이 import (12-19 실측 빈틈) ─────────────────────────────────────────────
 import os  # noqa: E402
-import sys  # noqa: E402
 
-import pytest  # noqa: E402
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import independent_verifier as iv  # noqa: E402
 from tests._gitkit import init_repo  # noqa: E402
 
 

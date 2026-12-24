@@ -44,6 +44,7 @@ needs_real = pytest.mark.skipif(REAL is None, reason="[미확인] Playwright/Chr
 
 
 @needs_real
+@pytest.mark.timing   # 12-23 gate119: 병렬 8개 중(시스템 CPU 중앙 93%) headless 실행이 120초 제한 초과 · 단독 19.7초 → 병렬 뒤 단독 실행
 def test_real_installed_chromium_passes_check_and_headless_launch():
     assert _py(CHECK).returncode == 0                              # 실제 설치본: 판정식 통과
     r = _py(LAUNCH)                                                # 실제 headless 실행 1회 (set_content 후 텍스트 읽기)

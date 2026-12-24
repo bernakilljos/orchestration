@@ -73,3 +73,11 @@ Performance Report:
 ## 출력
 - `docs/YYYY-MM-DD/performance-report.md`
 - 최적화 제안 코드 포함
+
+## 전후 비교 계약 (Q03 W7 · performance 역할)
+
+성능 «개선» 을 보고하려면 같은 조건의 전후 측정 비교가 있어야 한다 — 절차 정본은 `/performance` Step 6.
+- 측정 항목 형식 = `.claude/config/perf-budget(.local).json` `items` (회귀 게이트 `perf_gate` 와 같음 · 새 측정 엔진 X)
+- 순서: 항목 정하기 → before 저장 → performance 역할(제안만) → implementer 적용 → after 측정 → `role_contract.py compare` → reviewer 판정
+- 판정 값: `improved` · `no_gain` · `regressed` · `insufficient` · `incomparable` (기준 = 선언 파일 `perf_compare`)
+- 출력 끝 `role-output` 블록의 `measured` 주장은 before·after·양쪽 conditions·runs·metric 을 갖춰야 계약 통과

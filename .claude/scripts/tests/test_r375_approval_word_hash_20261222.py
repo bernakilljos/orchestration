@@ -29,14 +29,33 @@ def _sha(s):
     return hashlib.sha256(s.encode("utf-8")).hexdigest()
 
 
+def _real_hash():
+    """실제 승인어 해시 — 12-23 부터 소스에 없고 PC별 로컬 파일에만 (환경 변수 덮어쓰기와 무관하게 파일을 직접 읽음). 없으면 None."""
+    f = ROOT / ".claude" / "state" / "approval-word.sha256"
+    try:
+        v = f.read_text(encoding="utf-8").strip().lower()
+    except (OSError, ValueError):
+        return None
+    return v if re.fullmatch(r"[0-9a-f]{64}", v) else None
+
+
 def _leaks_default(ua, text):
-    """출력 안에 기본(실제) 승인어와 해시가 같은 부분 문자열이 있으면 True."""
+    """출력 안에 실제 승인어와 해시가 같은 부분 문자열이 있으면 True (실제 해시가 없는 PC·CI 는 검사 불가 = False · 아래 전용 시험이 skip 으로 드러냄)."""
+    real = _real_hash()
+    if not real:
+        return False
     t = text or ""
     for i in range(len(t)):
         for j in range(i + 1, min(len(t), i + 12) + 1):
-            if _sha(t[i:j]) == ua._DEFAULT_WORD_SHA256:
+            if _sha(t[i:j]) == real:
                 return True
     return False
+
+
+def test_real_hash_available_for_leak_scan():
+    """누출 검사가 실제로 돌았는지 드러냄 — 로컬 해시 없는 PC·CI 에서는 skip(통과 아님)."""
+    if not _real_hash():
+        pytest.skip("로컬 승인어 해시 없음 — 실제 승인어 누출 검사 불가 (set-word 뒤 가능)")
 
 
 class _Ctx:
@@ -82,8 +101,8 @@ def ua(monkeypatch):
 def test_source_has_no_plain_word_constant():
     src = UA_PATH.read_text(encoding="utf-8")
     assert "APPROVAL_WORD =" not in src                       # 원문 상수 제거
-    m = re.search(r'_DEFAULT_WORD_SHA256 = "([0-9a-f]{64})"', src)
-    assert m                                                 # 해시만 보관
+    assert not re.search(r"[0-9a-f]{64}", src)               # 12-23: 해시도 소스에 두지 않음 (공개 저장소 사전 대입 역산 방지)
+    assert _load()._DEFAULT_WORD_SHA256 == ""
 
 
 @pytest.mark.parametrize("gate_kw", [
@@ -120,7 +139,8 @@ def test_local_file_override_and_default(monkeypatch, tmp_path):
     monkeypatch.delenv("ORCH_APPROVAL_WORD_SHA256", raising=False)
     m = _load()
     monkeypatch.setattr(m, "_WORD_FILE", str(tmp_path / "missing.sha256"))
-    assert m._word_sha256() == m._DEFAULT_WORD_SHA256        # 덮어쓰기 없으면 기존 승인어 그대로 (동작 불변)
+    assert m._word_sha256() == ""                            # 12-23: 덮어쓰기·로컬 파일 없으면 승인어 없음 (fail closed · 소스 기본 해시 제거)
+    assert m.is_approval_word(SYN) is False
     f = tmp_path / "approval-word.sha256"
     f.write_text(_sha(SYN) + "\n", encoding="utf-8")
     monkeypatch.setattr(m, "_WORD_FILE", str(f))
@@ -142,7 +162,9 @@ def test_set_word_cli_stores_hash_only(monkeypatch, tmp_path, capsys):
 
 def test_docs_and_commands_do_not_contain_word():
     """사용자 안내 정본(명령·skill·룰·guide)에 실제 승인어가 없다 (해시 대조로 검사)."""
-    m = _load()
+    real = _real_hash()
+    if not real:
+        pytest.skip("로컬 승인어 해시 없음 — 문서 누출 검사 불가")
     paths = [ROOT / ".claude" / "commands" / "approve.md", ROOT / ".claude" / "commands" / "approvals.md",
              ROOT / ".claude" / "rules" / "approval-gate-rules.md", ROOT / "guide.txt"]
     paths += list((ROOT / "plugins").rglob("*approval*.md")) + list((ROOT / ".claude" / "skills").rglob("*approval*.md"))
@@ -152,7 +174,7 @@ def test_docs_and_commands_do_not_contain_word():
                 for tok in re.findall(r"[가-힣]{2,8}", line):
                     for i in range(len(tok)):
                         for j in range(i + 2, len(tok) + 1):
-                            assert _sha(tok[i:j]) != m._DEFAULT_WORD_SHA256, f"{p.name}: 승인어 원문 포함"
+                            assert _sha(tok[i:j]) != real, f"{p.name}: 승인어 원문 포함"
 
 
 def test_unreadable_word_file_fails_closed_not_default(monkeypatch, tmp_path):
@@ -169,4 +191,4 @@ def test_unreadable_word_file_fails_closed_not_default(monkeypatch, tmp_path):
     monkeypatch.setattr(m, "_WORD_FILE", str(bad))
     assert m._word_sha256() == ""
     monkeypatch.setattr(m, "_WORD_FILE", str(tmp_path / "missing.sha256"))
-    assert m._word_sha256() == m._DEFAULT_WORD_SHA256         # 부재는 종전대로
+    assert m._word_sha256() == ""                             # 부재 = 승인어 없음 (12-23 · 소스 기본 해시 제거)

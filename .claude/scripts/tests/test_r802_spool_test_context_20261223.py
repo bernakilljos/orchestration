@@ -13,6 +13,7 @@ from pathlib import Path
 
 LIB = Path(__file__).resolve().parents[1] / "lib"
 sys.path.insert(0, str(LIB))
+import orch_names as _orch_names  # noqa: E402  (12-23 3490ba71: DB 파일 이름은 명칭 변환기 정본 · 물리 전환 뒤에도 같은 경로)
 import state_db  # noqa: E402
 
 INS = "INSERT INTO t(x) VALUES(?)"
@@ -20,7 +21,7 @@ SETUP = ("CREATE TABLE IF NOT EXISTS t(x TEXT)",)
 
 
 def _fake_operational(tmp_path, monkeypatch) -> Path:
-    db = tmp_path / "op" / ".claude" / "state" / "orca.db"
+    db = _orch_names.state_db_path(tmp_path / "op")
     db.parent.mkdir(parents=True)
     sqlite3.connect(str(db)).close()          # 보호 지정 전에 만든다 (지정 뒤엔 연결 자체가 막힘)
     monkeypatch.setenv("ORCH_RUN_CONTEXT", "test")
@@ -57,7 +58,7 @@ def test_spool_append_direct_to_protected_db_refused(tmp_path, monkeypatch):
 def test_isolated_db_in_test_context_still_writes(tmp_path, monkeypatch):
     """반례: 시험 컨텍스트라도 다른(임시) DB 는 종전대로 기록 (격리 시험 계약 불변)."""
     _fake_operational(tmp_path, monkeypatch)
-    iso = tmp_path / "iso" / "orca.db"
+    iso = tmp_path / "iso" / _orch_names.state_db_filename()
     iso.parent.mkdir()
     sqlite3.connect(str(iso)).close()
     r = state_db.bounded_insert(iso, "t", [(INS, ["ok"])], setup=SETUP)
@@ -70,7 +71,7 @@ def test_isolated_db_in_test_context_still_writes(tmp_path, monkeypatch):
 def test_non_test_context_lock_still_spools(tmp_path, monkeypatch):
     """반례: 운영 실행(시험 컨텍스트 아님)에서 기록 실패 = 종전대로 스풀 (내구 접수 계약 불변)."""
     monkeypatch.delenv("ORCH_RUN_CONTEXT", raising=False)
-    db = tmp_path / "live" / "orca.db"
+    db = tmp_path / "live" / _orch_names.state_db_filename()
     db.parent.mkdir()
     sqlite3.connect(str(db)).close()
     monkeypatch.setattr(state_db, "BoundedSession", lambda *a, **k: (_ for _ in ()).throw(sqlite3.OperationalError("locked")))

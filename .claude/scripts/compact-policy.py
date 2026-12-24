@@ -87,7 +87,9 @@ def _open_requests() -> list[str]:
         d = json.loads((STATE / "request-ledger.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return ["UNKNOWN"]
-    done = {"completed", "cancelled", "superseded"}
+    # 12-23 Fable 호출 계약 검증 7: 종전 {"completed","cancelled","superseded"} — 뒤 둘은 원장에 없는 값 · deferred·out_of_scope·
+    #   invalid_registration 누락 → 정본 request-ledger.GATE_PASS_STATUS 와 같은 집합 (시험 test_ledger_closed_status_sync 대조)
+    done = {"completed", "deferred", "out_of_scope", "invalid_registration"}
     return [f"{r.get('id')}:{r.get('status')}" for r in d.get("requests", [])
             if isinstance(r, dict) and r.get("status") not in done][-30:]
 

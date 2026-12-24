@@ -273,6 +273,14 @@ _DO_FIRST_RE = re.compile(r"(?:해서|하고|끝내고|마치고|끝나면|다\s
                           r"|다\s*하고|다\s*해\s*(?:줘|라|$)|다\s*끝내|하라고\s*(?:몇|했|말)"
                           r"|(?:이거|이것|그거|그것)\s*(?:도|까지)?\s*하고"   # R312 "이거하고 push" · "이것도 하고"
                           r"|해\s*주고\s*\S")   # R315 "확인해주고 커밋" 이 짧은 메시지의 조회어(확인해)로 status 에 빠지던 것
+# 12-23: 명령형 끝 (마지막 문장) · «하라고/하도록» 끝 · 취소 끝(그만해·하지 마·안 해) 은 명령형으로 보지 않음
+_CMD_LAST_END_RE = re.compile(r"(?:해|해라|해\s*줘|해\s*봐|해야지|하자|돌려|고쳐|방지해)\s*[~ㅎ]*$")
+_HARAGO_END_RE = re.compile(r"(?:하라고|하도록)\s*[~ㅎ]*$")
+_CANCEL_END_RE = re.compile(r"(?:그만|하지\s*마|안\s*해|안\s*할|취소)\S{0,3}\s*$")
+# 12-24 검토 A MUST2: «그만 하라고»·«취소 하도록»(띄어 씀)·«왜 하라고»(따지는 질문) 가 위 끝 판정을 비껴 execute 로 뒤집혔다
+#   → 마지막 문장 어디든 취소어가 있거나 «하라고» 끝에 «왜» 가 있으면 명령형 분기를 건너뛰고 12-23 이전 판정을 따른다
+_CANCEL_ANY_RE = re.compile(r"그만|하지\s*마|안\s*해|안\s*할|취소|중단|멈춰|멈추라")
+_WHY_RE = re.compile(r"왜")
 
 
 def _classify(text: str) -> str:
@@ -296,6 +304,14 @@ def _classify(text: str) -> str:
     for p in _REDO_PREFIXES:
         if p.lower() in low:
             return "redo"
+    # 12-23 실기록: «… 왜 개발 제대로 안하는지 증명해서 수정하고 보완하고 누락방지해» 가 «왜» 로 status, «그거 설계하라고» 가 unknown 이 되어
+    #   원장에 안 올라갔다 (ledger-raw 13:06:04·13:04:41) → 마지막 문장이 명령형으로 끝나고(물음표·취소 끝 아님) 실행 동사가 있거나
+    #   «하라고·하도록» 으로 끝나면 실행 지시 (짧은 조회·취소 판정보다 먼저)
+    _lastc = [x.strip() for x in re.split(r"[\n.!。…]+", low) if x.strip()]
+    _lastc = _lastc[-1] if _lastc else low
+    if not _lastc.endswith(("?", "？")) and not _CANCEL_END_RE.search(_lastc) and not _CANCEL_ANY_RE.search(_lastc):
+        if (_HARAGO_END_RE.search(_lastc) and not _WHY_RE.search(_lastc)) or (_CMD_LAST_END_RE.search(_lastc) and any(k in low for k in _EXEC_KEYWORDS)):
+            return "execute"
     # 명시적 취소 — 짧은 메시지만. 긴 지시 안의 "삭제하지 마" 같은 제약 문장을 취소로 읽지 않는다 (2026-11-06)
     if len(low) < 60:
         for k in _CANCEL_KEYWORDS:

@@ -21,6 +21,9 @@ from pathlib import Path
 
 import pytest
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+import orch_names as _orch_names  # noqa: E402  (12-23 3490ba71: DB 파일 이름은 명칭 변환기 정본)
+
 KIT = Path(os.environ.get("KIT_SRC") or Path(__file__).resolve().parents[3])
 HOOK = KIT / ".claude" / "hooks" / "verify-subagent-confidence.sh"
 RRC = KIT / ".claude" / "scripts" / "lib" / "real_repair_chain.py"
@@ -155,7 +158,7 @@ def test_repro_cli_entry_runs(tmp_path):
 
 
 def _exec_rows(root):
-    db = root / ".claude" / "state" / "orca.db"
+    db = _orch_names.state_db_path(root)
     if not db.exists():
         return []
     c = sqlite3.connect(str(db))

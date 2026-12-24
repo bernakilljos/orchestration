@@ -1,5 +1,8 @@
 @echo off
 chcp 65001 >nul
+rem [orch-cp65001-relaunch] cmd started in cp949 misreads the next-line offset after UTF-8 lines once chcp 65001 runs - re-run self in a cmd that starts in 65001. Keep these 4 lines identical in every bat (test_bat_cp65001_relaunch_20261223.py).
+if not "%ORCH_CP65001%"=="1" setlocal & set "ORCH_CP65001=1" & "%ComSpec%" /d /c ^""%~f0" %*^" & call exit /b %%^errorlevel%%
+set "ORCH_CP65001="
 rem 12-18 R375 7fae0f83 A: 이 파일 위치는 shift 전에 잡아 둔다 — «shift» 는 %0 도 밀어내 그 뒤의 %~dp0 가
 rem   «첫 인자를 현재 폴더 기준으로 본 경로» 가 된다 (setup.bat full <path> 를 다른 폴더에서 실행하면 모듈 16개를 전부 못 찾았다).
 set "SETUP_DIR=%~dp0"

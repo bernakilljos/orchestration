@@ -1,0 +1,20 @@
+{
+  "_note": "공식 단가 정본 사본 — sot-drift-check.py 가 lib/pricing.py 와 대조 · 값은 공식 페이지 본문에서 직접 읽은 것만 (USD/MTok) · 갱신 = 페이지를 다시 읽고 checked_at 과 함께 고친다",
+  "source_url": "https://platform.claude.com/docs/en/about-claude/pricing",
+  "checked_at": "2026-12-23",
+  "max_age_days": 30,
+  "rules": {"cache_write_5m_x_input": 1.25, "cache_write_1h_x_input": 2.0},
+  "models": {
+    "claude-fable-5-2":  {"input": 8.0, "output": 40.0, "cache_write": 10.0, "cache_write_1h": 16.0, "cache_read": 0.2},
+    "claude-mythos-5-2": {"input": 8.0, "output": 40.0, "cache_write": 10.0, "cache_write_1h": 16.0, "cache_read": 0.2},
+    "claude-opus-5-6":   {"input": 4.0, "output": 20.0, "cache_write": 5.0, "cache_write_1h": 8.0, "cache_read": 0.2},
+    "claude-opus-5-5":   {"input": 4.0, "output": 20.0, "cache_write": 5.0, "cache_write_1h": 8.0, "cache_read": 0.2},
+    "claude-sonnet-5-6": {"input": 2.0, "output": 10.0, "cache_write": 2.5, "cache_write_1h": 4.0, "cache_read": 0.1},
+    "claude-sonnet-5-5": {"input": 2.0, "output": 10.0, "cache_write": 2.5, "cache_write_1h": 4.0, "cache_read": 0.1},
+    "claude-sonnet-5":   {"input": 2.0, "output": 10.0, "cache_write": 2.5, "cache_write_1h": 4.0, "cache_read": 0.2},
+    "claude-haiku-5-5":  {"input": 0.1, "output": 0.5, "cache_write": 0.125, "cache_write_1h": 0.2, "cache_read": 0.01}
+  },
+  "consumers": [
+    {"module": "lib/record_call.py", "func": "estimate_cost", "why": "12-23 자체 예비 표가 1000배 오차였던 곳 — 정본과 같은 값이어야 함"}
+  ]
+}

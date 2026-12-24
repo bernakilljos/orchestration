@@ -403,6 +403,8 @@ def _cached_cmd(cwd, key, argv, ttl):
         if _lk is None:
             if e and e.get("argv") == argv and "out" in e:
                 return e.get("rc"), e.get("out", ""), now - float(e.get("ts", 0))
+            # 12-24 설계 검증: 새 값 판정 = «처음 읽은 항목(e)과 다름» — 종전 ts >= now-1 은 주인이 «시작 시각» 을 ts 로 쓰므로(_cached_cmd_run)
+            #   1초 넘게 늦게 온 대기자가 주인 값을 버리고 재실행했다 · 여기 오면 e 에는 같은 명령의 쓸 값이 없었으므로 같은 명령 값이 생기면 새 값
             _end = _t.time() + 6.0
             while _t.time() < _end:
                 _t.sleep(0.05)
@@ -411,10 +413,19 @@ def _cached_cmd(cwd, key, argv, ttl):
                         _n = (json.load(_f) or {}).get(key) or {}
                 except Exception:  # noqa: BLE001
                     _n = {}
-                if _n.get("argv") == argv and "out" in _n and float(_n.get("ts", 0)) >= now - 1:
+                if _n.get("argv") == argv and "out" in _n and _n != e:
                     return _n.get("rc"), _n.get("out", ""), _t.time() - float(_n["ts"])
                 _lk = _pl.try_lock(_lkp)
-                if _lk is not None:   # 주인이 값 없이 끝남 → 직접 실행
+                if _lk is not None:   # 주인이 끝남 → 값을 남겼는지 한 번 더 확인 후, 없을 때만 직접 실행
+                    # 12-24 게이트 e634af36: «읽기 → 잠금» 사이에 주인이 쓰고 풀면 값을 못 보고 한 번 더 실행하던 틈 (부하 때 전체 실행만 실패)
+                    try:
+                        with open(f, "r", encoding="utf-8") as _f:
+                            _n = (json.load(_f) or {}).get(key) or {}
+                    except Exception:  # noqa: BLE001
+                        _n = {}
+                    if _n.get("argv") == argv and "out" in _n and _n != e:
+                        _pl.release(_lk)
+                        return _n.get("rc"), _n.get("out", ""), _t.time() - float(_n["ts"])
                     break
     except Exception:  # noqa: BLE001
         _lk = None
@@ -872,6 +883,23 @@ except Exception:
     _rates_for = None
 
 
+# skip = 변경 코드 없음 → 회귀 시험 안 돎 = 미측정 (정본 independent_verifier `ran` 이 skip 을 뺀다 · review1052 L1 12-23)
+_GATE_MEASURED = ("pass", "preexisting", "regression")
+
+
+def _gate_regress_text(g: dict) -> str:
+    """상태줄 검증 줄 «회귀» 값 (12-23 Fable 호출 계약 검증 4 · 원칙 9 미측정 ≠ 정상).
+    종전: status 와 무관하게 new_failures 길이만 세어 blocked 38·incomplete_staging 16·unverified 5·syntax_error 2·
+    perf_regression 1 (실측 분포) 이 전부 «신규실패 0» 초록. 측정이 끝난 상태만 개수 · 성능 회귀 = 빨강 · 그 밖 = 청록 미측정."""
+    st = str(g.get("status") or "")
+    if st in _GATE_MEASURED:
+        nf = len(g.get("new_failures") or [])
+        return f"\x1b[1;{'31' if nf else '32'}m신규실패 {nf}\x1b[0m"
+    if st == "perf_regression":
+        return "\x1b[1;31m성능회귀\x1b[0m"
+    return f"\x1b[36m미측정({st or '상태 없음'})\x1b[0m"
+
+
 def pick_rate(model_id: str) -> tuple[float, float, float, float]:
     """(input, output, cache_write, cache_read) USD/MTok. 모르는 모델은 0 (추정 안 함)."""
     p = _rates_for(model_id) if _rates_for else None
@@ -879,6 +907,14 @@ def pick_rate(model_id: str) -> tuple[float, float, float, float]:
         return (0.0, 0.0, 0.0, 0.0)
     return (p["input"] or 0.0, p["output"] or 0.0,
             p["cache_write"] or 0.0, p["cache_read"] or 0.0)
+
+
+def _cw1h_rate(model_id: str, in_rate: float) -> float:
+    """1시간 캐시 쓰기 단가 USD/MTok (12-23 · 공식 = 입력×2). 정본 lib/pricing.py 값 우선 · 모르는 모델은 0."""
+    p = _rates_for(model_id) if _rates_for else None
+    if not p:
+        return 0.0
+    return p.get("cache_write_1h") or (in_rate * 2)
 
 
 def cache_hit_rate(jsonl_path: str) -> float:
@@ -1066,8 +1102,8 @@ def _recent_log_issues_raw(cwd: str):
     cutoff = _t.time() - 86400
     ts_re = _re.compile(r"(20\d\d)-(\d\d)-(\d\d)[ T](\d\d):(\d\d):(\d\d)")
     crit_re = _re.compile(r"\b(CRITICAL|FATAL)\b", _re.I)
-    err_re = _re.compile(r"(?<![A-Za-z0-9_])(ERROR|FAIL(?:ED|URE|S)?|Traceback|\[err\]|\[!!\])(?![A-Za-z0-9_])",
-                         _re.I)   # 끝 경계 (surface_log_errors 와 같은 판정 · 파일 이름 errors/error_* 오탐 방지)
+    err_re = _re.compile(r"(?<![A-Za-z0-9_])(ERROR|FAIL(?:ED|URE|S)?|Traceback|\[err\]|\[!!\])(?![A-Za-z0-9_]|-[A-Za-z0-9_])",
+                         _re.I)   # 12-24 하이픈 이름(worker=failure-repro) 제외 · 끝 경계 (surface_log_errors 와 같은 판정 · 파일 이름 errors/error_* 오탐 방지)
     warn_re = _re.compile(r"\b(WARN|\[skip\])", _re.I)
     # 위 세 판정의 상위 집합 · 소문자로 바꾼 줄에 대소문자 구분 검색 (re.I 보다 5배 빠름 · re.I 가 's' 로 보는 'ſ' 포함)
     any_re = _re.compile(r"critical|fatal|error|fail|traceback|\[err\]|\[!!\]|warn|\[[sſ]kip\]")
@@ -1294,7 +1330,7 @@ def _scan_jsonl(jsonl_path: str, default_model: str = "", ts_prefix: str = "") -
     if not os.path.exists(jsonl_path):
         return (0.0, 0, 0, 0)
     cache = _scan_load()
-    key = os.path.abspath(jsonl_path) + "|" + (default_model or "") + "|v2"  # v2: 항목에 timestamp 추가
+    key = os.path.abspath(jsonl_path) + "|" + (default_model or "") + "|v3"  # v2: 항목에 timestamp 추가 · v3(12-23): 1시간 캐시 쓰기 단가 반영 → 옛 비용 재계산
     st = os.stat(jsonl_path)
     size = st.st_size
     ent = cache.get(key)
@@ -1334,7 +1370,11 @@ def _scan_jsonl(jsonl_path: str, default_model: str = "", ts_prefix: str = "") -
                     u = msg.get("usage") or {}
                     in_r, out_r, cw_r, cr_r = pick_rate(msg.get("model") or default_model)
                     ti, tw, tr = (u.get("input_tokens", 0) or 0), (u.get("cache_creation_input_tokens", 0) or 0), (u.get("cache_read_input_tokens", 0) or 0)
-                    cost = (ti * in_r + (u.get("output_tokens", 0) or 0) * out_r + tw * cw_r + tr * cr_r) / 1_000_000
+                    # 12-23 R354#27: 캐시 쓰기 중 1시간 몫(usage.cache_creation.ephemeral_1h_input_tokens)은 1시간 단가(정본 lib/pricing.py · 입력×2)
+                    _cc = u.get("cache_creation") if isinstance(u.get("cache_creation"), dict) else {}
+                    t1h = min(_cc.get("ephemeral_1h_input_tokens", 0) or 0, tw)
+                    cw1h_r = _cw1h_rate(msg.get("model") or default_model, in_r)
+                    cost = (ti * in_r + (u.get("output_tokens", 0) or 0) * out_r + (tw - t1h) * cw_r + t1h * cw1h_r + tr * cr_r) / 1_000_000
                     ent["ids"][msg.get("id") or f"_off{n0}_{i}"] = [cost, ti, tw, tr, str(rec.get("timestamp") or "")[:10]]
                 ent["off"] += end + 1
             ent["size"] = size
@@ -3118,8 +3158,7 @@ def extra_gauges(cwd, data=None):
                 _tv = (f"[1;{_col}m{_m.group(1) if _m else '?'}통과"
                        + (f" {_fl.group(1)}실패" if _fl else "") + f"[0m"
                        + f"[90m({_vt.strftime('%m/%d %H:%M', _vt.localtime(float(_g.get('at') or 0)))} 기록)[0m")
-                _nf = len(_g.get("new_failures") or [])
-                _rv = f"[1;{'31' if _nf else '32'}m신규실패 {_nf}[0m"
+                _rv = _gate_regress_text(_g)
             else:
                 _tv = f"{_u}{_age_txt(_age)}"
         verify_line = f"test {_tv} · 회귀 {_rv}"   # R252: 늘 같던 «build·lint·type 미구현» 제외 (오른쪽 잘림 완화)

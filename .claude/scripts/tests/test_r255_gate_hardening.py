@@ -313,7 +313,10 @@ def test_r356_perf_gate_compares_head_under_same_conditions(tmp_path):
     g("add", "-A")
     (d / ".claude/state/perf-baseline.json").write_text(json.dumps({"항목": {"samples": [50] * 7}}), encoding="utf-8")
     r = iv.perf_gate(d, ["src/v.txt"])
-    assert r["status"] == "perf_regression" and r["items"][0]["head_ms"] < 500
+    it2 = r["items"][0]
+    # 12-23 59a5814d: 절대값 head_ms < 500 은 python 시작 시간에 묶여 CPU 경합 때 깨졌다 (평상시 sleep 0.30 중앙 483ms ·
+    #   부하 주입 3회 중 2 fail 535.9ms) → HEAD(0.30) 를 쟀는지는 같은 시점 변경(0.70) 측정과의 차이로 (기대 400ms · 시작 비용 상쇄)
+    assert r["status"] == "perf_regression" and it2["ms"] - it2["head_ms"] >= 200, it2
     assert v.read_text(encoding="utf-8") == "0.70"
     assert not (d / ".claude/state/perf-head-swap").exists()                 # 임시 백업 정리
 

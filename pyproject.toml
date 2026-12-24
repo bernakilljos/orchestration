@@ -80,13 +80,11 @@ select = [
 ]
 ignore = [
     "E501",   # line too long (handled by formatter)
-    "W503",   # line break before binary operator
+    # "W503" 삭제 (12-24 R1079 · ruff 에 없는 pycodestyle 규칙 → Unknown rule selector 로 ruff 실행 실패)
 ]
 
 [tool.ruff.lint.isort]
-profile = "black"
-multi-line-mode = 3
-include-trailing-comma = true
+# 12-24 R1079: profile·multi-line-mode·include-trailing-comma 는 isort 전용(ruff 가 모르는 키 → 설정 파싱 실패로 ruff 0회 실행) · 같은 값은 [tool.isort]
 
 [tool.mypy]
 python_version = "3.10"
@@ -98,15 +96,9 @@ disallow_incomplete_defs = true
 ignore_missing_imports = true
 exclude = ["build/", "dist/", ".venv", "setup/Output"]
 
-[tool.pytest.ini_options]
-testpaths = [".claude/scripts/tests", "plugins/*/tests"]
-python_files = ["test_*.py", "*_test.py"]
-addopts = "-v --tb=short --cov=.claude/scripts --cov=plugins --cov-report=term-missing --cov-report=html"
-minversion = "7.0"
-filterwarnings = [
-    "ignore::DeprecationWarning",
-]
-testmon_off = true
+# (12-24 R1076①: [tool.pytest.ini_options] 삭제 — pytest.ini 가 있으면 pyproject 의 pytest 절은 읽히지 않는 죽은 설정
+#  (pytest 공식 customize · 실행 경고 «ignoring pytest config in pyproject.toml» · 0489578f 문서) · 정본 = 루트 pytest.ini(plugins) · .claude/scripts/pytest.ini(kit 시험)
+#  · 커버리지는 CI test-matrix.yml:61 이 --cov 를 직접 넘김)
 
 [tool.coverage.run]
 branch = true

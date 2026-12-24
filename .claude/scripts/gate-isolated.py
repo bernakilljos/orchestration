@@ -845,9 +845,21 @@ def _isolation_env(wt: Path) -> dict:
     임시 폴더(TEMP·TMP·TMPDIR = <worktree>.tmp · pytest 임시 폴더·기준선 사본이 다른 게이트 것과 섞이지 않게).
     이미 격리된 것은 그대로: CLAUDE_PROJECT_DIR 제거(시험이 자기 worktree 를 ROOT 로) · 저장소 위치 변수 제거(_clean_env) ·
     state·logs 는 worktree 안 · 일꾼 예약·peak 이력(ORCH_GATE_HISTORY_DIR)은 일부러 공유 (동시 게이트 자원 admission 근거)."""
-    t = Path(str(wt) + ".tmp")
+    t = _gate_tmp(wt)
     t.mkdir(parents=True, exist_ok=True)
-    return {"ORCHESTRATION_ROOT": str(wt), "TEMP": str(t), "TMP": str(t), "TMPDIR": str(t)}
+    # ORCH_GATE_SHORT_BASETEMP: conftest 가 pytest 임시 폴더를 «pytest-of-<사용자>/pytest-N» 대신 짧은 고유 폴더로 (아래 _gate_tmp 근거)
+    return {"ORCHESTRATION_ROOT": str(wt), "TEMP": str(t), "TMP": str(t), "TMPDIR": str(t), "ORCH_GATE_SHORT_BASETEMP": "1"}
+
+
+def _gate_tmp(wt: Path) -> Path:
+    """게이트 임시 폴더 = <기본 폴더 이름>~<경로 해시 6자> (같은 부모 · scan_paths «기본 경로*» 접두 유지 · 게이트마다 다름).
+    12-24 게이트 e634af36: 종전 <worktree>.tmp(이름 37자)에 pytest-of-<사용자>/pytest-N 이 붙고, 시험이 그 경로를 다시
+    프로젝트 폴더 이름으로 인코딩해 경로가 두 번 들어가 284자 — 긴 경로 지원이 꺼진 Windows(LongPathsEnabled=0) 한도 260 초과로
+    기준선·작업본 모두 7건 실패(FileNotFoundError·git clone 128) · 재현: 같은 TEMP 로 3 failed."""
+    h = hashlib.sha256(str(wt).lower().encode("utf-8")).hexdigest()[:6]
+    # 기본 이름 = 스냅샷 꼬리(-<트리 12자>)를 뗀 이름 · ORCH_GATE_WORKTREE 로 기본 이름이 길거나 짧아도 scan_paths «기본 경로*» 와 같은 접두
+    base = re.sub(r"-[0-9a-f]{12}$", "", wt.name)
+    return wt.parent / f"{base}~{h}"
 
 
 def _drop_worktree(repo: Path, wt: Path) -> None:
@@ -855,7 +867,8 @@ def _drop_worktree(repo: Path, wt: Path) -> None:
     if _git(repo, "worktree", "remove", "--force", str(wt), isolated=True) is None and wt.exists():
         shutil.rmtree(wt, ignore_errors=True)
         _git(repo, "worktree", "prune", isolated=True)
-    shutil.rmtree(Path(str(wt) + ".tmp"), ignore_errors=True)
+    shutil.rmtree(_gate_tmp(wt), ignore_errors=True)
+    shutil.rmtree(Path(str(wt) + ".tmp"), ignore_errors=True)   # 12-24 전 판이 남긴 옛 임시 폴더도 정리
 
 
 def _default_runner(wt: Path, isolate: bool = False) -> int:

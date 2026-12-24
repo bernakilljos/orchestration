@@ -99,6 +99,32 @@ def natural_approval_target(prompt: str, waiting: list, session: str = "") -> st
 _SCHEDULERS = ("ScheduleWakeup", "CronCreate")
 
 
+def _scheduler_lines(path: str):
+    """예약 도구 이름이 든 줄만 (판정은 호출부 그대로) — 12-23 승인어 훅 12초 초과(12,004ms) [확인]:
+    이 세션 기록 76파일·249MB 를 줄마다 글자로 풀어 읽어 한가할 때도 3.4초 · 부하 중 상한 초과 → 승인 기록 버림.
+    캐시 없이(승인 경로는 조작 가능한 캐시를 쓰지 않음) 바이트에서 이름 위치만 찾아 그 줄만 풀어 준다.
+    읽기 실패는 OSError 그대로 (호출부 fail closed)."""
+    import mmap
+    with open(path, "rb") as f:
+        if os.fstat(f.fileno()).st_size == 0:
+            return
+        with mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as mm:
+            starts = set()
+            for name in _SCHEDULERS:
+                key, i = name.encode("utf-8"), 0
+                while True:
+                    i = mm.find(key, i)
+                    if i < 0:
+                        break
+                    st = mm.rfind(b"\n", 0, i) + 1
+                    en = mm.find(b"\n", i)
+                    en = len(mm) if en < 0 else en
+                    if st not in starts:
+                        starts.add(st)
+                        yield mm[st:en].decode("utf-8", errors="replace")
+                    i = en + 1
+
+
 def scheduled_by_agent(prompt: str, transcript: str, project_dir: str = "") -> bool:
     """이 프롬프트가 AI 가 예약 도구로 넣은 문구인가 (본 대화·하위 작업 기록의 도구 호출 + 저장된 예약 파일 대조).
     기록 경로를 받았는데 읽지 못하면 True = 인정 안 함 (fail closed)."""
@@ -116,8 +142,7 @@ def scheduled_by_agent(prompt: str, transcript: str, project_dir: str = "") -> b
         if not transcript:
             return True          # 검토 f48ff9d4 (12-10): 출처를 확인할 기록이 없음 = 사람 입력의 근거 아님
         for path in [transcript, *glob.glob(os.path.join(glob.escape(os.path.splitext(transcript)[0]), "subagents", "**", "*.jsonl"), recursive=True)]:
-            with open(path, encoding="utf-8", errors="replace") as f:
-                for line in f:
+            for line in _scheduler_lines(path):
                     if '"tool_use"' not in line or not any(s in line for s in _SCHEDULERS):
                         continue
                     try:
@@ -143,7 +168,10 @@ _REFUSED = "[사용자 승인] 처리 안 됨 — AI 가 예약한 문구이거�
 # 12-22 e108e6c0 (사용자 긴급 «승인 비밀 문구 출력 금지»): 승인어 원문을 소스·안내·시험에 두지 않는다 — sha256(앞뒤 공백·마침 부호를 뗀 글) 대조만.
 #   바꾸기(사용자만): `python .claude/hooks/prompt/user_approval.py set-word` (입력 숨김 · 해시만 .claude/state/approval-word.sha256 에 저장 · 값 출력 없음)
 #   또는 환경 변수 ORCH_APPROVAL_WORD_SHA256 (64자리 hex). 덮어쓰기 값이 형식에 안 맞으면 어떤 글도 승인어로 보지 않는다 (fail closed).
-_DEFAULT_WORD_SHA256 = "d6565bb2308c68aa7853123a99ed5cce8d1e144f731dbe2185b92d412030e31e"
+# 12-23 사용자 «공개 레포에 드러나니 해결»: 기본 해시를 소스에 두지 않는다 (솔트 없는 짧은 낱말 해시는 사전 대입으로 역산 가능) —
+#   승인어 해시는 PC별 로컬 파일(.claude/state/approval-word.sha256 · git 제외) 또는 ORCH_APPROVAL_WORD_SHA256 에만 · 없으면 승인어 없음(fail closed)
+#   새 PC: `python .claude/hooks/prompt/user_approval.py set-word` 한 번 (입력 숨김) · 옛 해시는 git 이력에 남아 있으니 승인어 교체를 권장
+_DEFAULT_WORD_SHA256 = ""
 _WORD_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "state", "approval-word.sha256")
 _WORD_EDGE = re.compile(r"^[\s.!~,。]+|[\s.!~,。]+$")
 _HEX64 = re.compile(r"[0-9a-f]{64}")
@@ -157,7 +185,7 @@ def _word_sha256() -> str:
             with open(_WORD_FILE, encoding="utf-8") as f:
                 v = f.read().strip().lower()
         except FileNotFoundError:
-            return _DEFAULT_WORD_SHA256     # 사용자가 교체한 적 없음 = 기본 해시
+            return _DEFAULT_WORD_SHA256     # 로컬 파일 없음 = 승인어 없음 ("" · 12-23 소스 기본 해시 제거)
         except (OSError, ValueError):
             # 12-22 e108e6c0 보완: 파일이 있는데 못 읽음(권한·폴더·인코딩 손상) = 교체 의도가 있었으나 확인 불가 → 승인어 없음 (fail closed)
             #   (종전: OSError 전체를 «파일 없음» 과 같이 기본 해시로 되돌림 · UnicodeDecodeError 는 잡지 않아 훅 예외)

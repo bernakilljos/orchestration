@@ -34,7 +34,8 @@ SKIP = {"bash_commands.log", "lookup-history.log", "user-prompt-history.log", "c
         "tool-dispatch.log"}
 TS_RE = re.compile(r"(20\d\d)-(\d\d)-(\d\d)[ T](\d\d):(\d\d):(\d\d)")
 # 끝 경계 필수 (2026-11-10): 정리 기록의 파일 이름 "errors/error_2026….log" 가 ERROR 로 세어졌다 · FAILED·FAILURE 는 유지
-ERR_RE = re.compile(r"(?<![A-Za-z0-9_])(ERROR|FAIL(?:ED|URE|S)?|Traceback|\[err\]|\[!!\])(?![A-Za-z0-9_])", re.I)
+# 12-24: 하이픈으로 이어진 이름(«worker=failure-repro»·«error-budget») 은 오류 아님 — 정상 rc=0 재현 줄 3개가 ERROR ×3 으로 주입됨 · «FAIL - x» 처럼 띄운 하이픈은 그대로 오류
+ERR_RE = re.compile(r"(?<![A-Za-z0-9_])(ERROR|FAIL(?:ED|URE|S)?|Traceback|\[err\]|\[!!\])(?![A-Za-z0-9_]|-[A-Za-z0-9_])", re.I)
 WARN_RE = re.compile(r"\b(WARN|\[skip\])", re.I)
 DEBUG_RE = re.compile(r"^\s*\[[^\]]*\]\s*DEBUG\b")   # R355: 수준 DEBUG 줄은 오류·경고 아님 (상태줄 _DEBUG_LINE_RE 와 같은 판정)
 RESOLVED_RE = re.compile(r"\[RESOLVED\]\s*(.+?)\s*(?:—|$)")

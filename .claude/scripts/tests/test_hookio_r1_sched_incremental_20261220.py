@@ -139,3 +139,35 @@ def test_r5_registration_uses_saved_entry_without_reread(tmp_path, monkeypatch):
     ledger_reads = [p for p in opened if p.endswith("request-ledger.json")]
     # 등록 뒤 호출부가 원장 파일을 다시 열지 않음 (HEAD 판 = 1회 · 잠금 갱신은 builtins.open 을 쓰지 않음)
     assert ledger_reads == [], ledger_reads
+
+
+def test_approval_path_scans_bytes_not_text(mods, tmp_path, monkeypatch):
+    """12-23 승인어 훅 12초 초과: 승인 경로 판정이 기록 전체를 글자로 줄마다 풀어 읽지 않는다 (판정은 그대로)."""
+    import builtins
+    _, ua = mods
+    tr = tmp_path / "big.jsonl"
+    tr.write_text(_user_line("y" * 2000) * 200 + _tool_line("CronCreate", "예약 문구") + _user_line("끝"), encoding="utf-8")
+    real, text_opens = builtins.open, []
+    def spy(f, mode="r", *a, **k):
+        if str(f) == str(tr) and "b" not in mode:
+            text_opens.append(mode)
+        return real(f, mode, *a, **k)
+    monkeypatch.setattr(builtins, "open", spy)
+    assert ua.scheduled_by_agent("예약 문구", str(tr)) is True
+    assert ua.scheduled_by_agent("사람 글", str(tr)) is False
+    assert text_opens == []
+
+
+def test_byte_scan_same_verdict_edge_cases(mods, tmp_path):
+    _, ua = mods
+    sub = tmp_path / "s" / "subagents" / "a"
+    sub.mkdir(parents=True)
+    tr = tmp_path / "s.jsonl"
+    tr.write_text("", encoding="utf-8")
+    assert ua.scheduled_by_agent("A", str(tr)) is False                                   # 빈 파일
+    tr.write_text(_user_line("CronCreate 라는 글만") + _tool_line("ScheduleWakeup", "B").rstrip("\n"), encoding="utf-8")
+    assert ua.scheduled_by_agent("B", str(tr)) is True                                     # 끝 줄 개행 없음
+    assert ua.scheduled_by_agent("CronCreate 라는 글만", str(tr)) is False                  # 사람 글 속 이름
+    (sub / "x.jsonl").write_text(_tool_line("CronCreate", "하위 예약").replace("\n", "\r\n"), encoding="utf-8")
+    assert ua.scheduled_by_agent("하위 예약", str(tr)) is True                              # 하위 작업·CRLF
+    assert ua.scheduled_by_agent("A", str(tmp_path / "none.jsonl")) is True                # 못 읽음 = fail closed

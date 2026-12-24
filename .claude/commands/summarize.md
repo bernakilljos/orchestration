@@ -6,7 +6,7 @@ allowed-tools: Bash(python:*), Read, Write
 ## Context
 - 세션 스냅샷: !`cat .claude/context-cache/session-snapshot.md 2>/dev/null | head -20 || echo 없음`
 - 오늘 커밋: !`git log --oneline --since="today" 2>/dev/null | head -10 || echo 없음`
-- 실패 패턴 수: !`python -c "import json; d=json.load(open('.claude/learning/failure-patterns.json')); print(len(d.get('patterns',[])))" 2>/dev/null || echo 0`
+- 실패 패턴 수: !`python -X utf8 -c "import json; d=json.load(open('.claude/learning/failure-patterns.json',encoding='utf-8')); ps=d if isinstance(d,list) else d.get('patterns',[]); print(len(ps))" 2>/dev/null || echo 0`
 
 ## Your task
 

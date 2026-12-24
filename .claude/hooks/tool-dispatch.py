@@ -59,6 +59,7 @@ PRE = [
     ("ensure-ps1-bom", "ensure_ps1_bom", "Bash|PowerShell", 3, None),
     ("block-screen-capture", "block_screen_capture", "Bash|PowerShell", 3, None),
     ("block-visible-windows", "block_visible_windows", "Bash", 60, None),
+    ("msys-pathconv-fix", "msys_pathconv_fix", "Bash", 3, None),   # 12-23: rev/x:경로/y 인자 Git Bash 변환 사전 차단 (고친 명령 전문 안내)
     ("block-file-deletion", "block_file_deletion", "Bash|PowerShell", 3, None),
     ("block_dangerous_bash", "block_dangerous_bash", "Bash|PowerShell", 3, None),
     ("log_bash_command", "log_bash_command", "Bash|PowerShell", 3, None),

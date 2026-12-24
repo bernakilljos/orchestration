@@ -52,6 +52,22 @@ ALL_TOOLS = set().union(*TOOL_CAPS.values())
 MODEL_ALIAS = {"opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5", "haiku": "claude-haiku-5-5"}
 
 
+def _strip_comment(val: str) -> str:
+    """Q03 W0(D1): 키 줄 값에서 따옴표 밖 «공백 + #» 이후(YAML 주석)를 버린다 · 따옴표 안 # · 공백 없는 C# 은 보존."""
+    if val.startswith("#"):
+        return ""
+    q = None
+    for i, ch in enumerate(val):
+        if q:
+            if ch == q:
+                q = None
+        elif ch in "\"'" and (i == 0 or val[i - 1] in " \t[,"):
+            q = ch
+        elif ch == "#" and val[i - 1] in " \t":
+            return val[:i].rstrip()
+    return val
+
+
 def _parse_frontmatter(text: str) -> (Dict[str, str], str):
     if not text.startswith("---"):
         return {}, text
@@ -63,7 +79,7 @@ def _parse_frontmatter(text: str) -> (Dict[str, str], str):
     for line in text[3:end].splitlines():
         m = re.match(r"^([A-Za-z_-]+):\s*(.*)$", line)
         if m:
-            key, val = m.group(1), m.group(2).strip()
+            key, val = m.group(1), _strip_comment(m.group(2).strip())
             if re.fullmatch(r"[|>][+-]?", val):
                 val = ""
             elif val.startswith("[") and val.endswith("]"):
@@ -79,31 +95,136 @@ def _parse_frontmatter(text: str) -> (Dict[str, str], str):
 DEFAULT_MODEL = "claude-opus-5-5"          # .md 에 model 이 없을 때의 종전 기본값 (선언 파일 항목도 같은 값 · 정본 1곳)
 # R794 Q04: 선언 파일(agent_sdk.load_agent_manifest) 소비자 — 이 파일이 있을 때만 읽음 (없으면 종전 동작 그대로 · 새 환경변수 없음)
 MANIFEST_CANDIDATES = (ROOT / ".claude" / "config" / "agent-manifest.yaml", ROOT / ".claude" / "config" / "agent-manifest.json")
+# Q03 W3: 프로젝트 로컬 선언 (perf-budget.local.json 과 같은 방식 · kit 에는 두지 않음) — activation·binding·write_scope 좁히기·새 역할만
+MANIFEST_LOCAL_CANDIDATES = (ROOT / ".claude" / "config" / "agent-manifest.local.yaml",
+                             ROOT / ".claude" / "config" / "agent-manifest.local.json")
 MANIFEST_ERRORS: List[str] = []             # 마지막 load_agents 의 선언 파일 오류 (조용히 버리지 않음 · 예외 대신 기록)
+ROLE_CATALOG: List[Dict[str, Any]] = []     # Q03 W3: 마지막 load_agents 의 역할 카탈로그 (선택 대상 아닌 역할 포함)
+INACTIVE_ROLES: Dict[str, Dict[str, Any]] = {}   # 역할 → {reason, specialties} (선택 목록에서 빠진 역할 · 선택 실패 사유용)
+LAST_SELECT_REASON = ""                     # 마지막 select_agent 실패 사유 (역할·전문 capability 지정 때)
+GENERATED_MARK = "<!-- 생성본: agent-manifest 선언에서 agent_registry.py render-md 로 생성 · 손으로 고치지 말 것 -->"
 
 
-def _manifest_agents(md_names: set) -> List[Dict[str, Any]]:
-    """선언 파일 항목을 .md 항목과 같은 모양으로 정규화. run_dag 가 쓰는 body·model·tools 를 채운다.
-    - 같은 name 이 .md 에 있으면 .md 우선 (선언 파일 항목은 제외 + 오류 기록 · 기존 에이전트를 덮지 않음)
-    - tools 비면 선언 capabilities 로 도구를 정함 · tools 가 있으면 capabilities 가 그 도구로 충족돼야 함 (권한보다 큰 능력 선언 거부)
-    - 알 수 없는 도구 이름 = 거부 · model 없음 = DEFAULT_MODEL · body = description (시스템 프롬프트)"""
-    MANIFEST_ERRORS.clear()
-    path = next((p for p in MANIFEST_CANDIDATES if p.exists()), None)
-    if path is None:
-        return []
+def _sdk():
     try:
         import agent_sdk                     # 지연 import (agent_sdk 가 이 모듈을 import 함 · 순환 방지)
     except ImportError:
         if str(LIB) not in sys.path:
             sys.path.insert(0, str(LIB))
         import agent_sdk
-    raw, errs = agent_sdk.load_agent_manifest(str(path))
+    return agent_sdk
+
+
+def _manifest_raw():
+    """선언 파일(+ 로컬) → (경로|None, 레코드 목록, 오류 목록) · 파일 없음 = (None, [], [])."""
+    path = next((p for p in MANIFEST_CANDIDATES if p.exists()), None)
+    if path is None:
+        return None, [], []
+    local = next((p for p in MANIFEST_LOCAL_CANDIDATES if p.exists()), None)
+    raw, errs = _sdk().load_agent_manifest(str(path), str(local) if local else None)
+    return path, raw, errs
+
+
+def _role_tools(a: Dict[str, Any]) -> List[str]:
+    tools = set(a.get("tools") or [])
+    return sorted(tools or set().union(*(TOOL_CAPS[c] for c in a.get("capabilities") or [])))
+
+
+def render_md_text(a: Dict[str, Any]) -> str:
+    """Q03 W3: surface=subagent 역할 선언 → .md 본문 (머리말 name·description·tools·model + instructions) · 결정적 출력."""
+    con = a.get("contract") or {}
+    desc = " ".join(str(a.get("description") or "").split())
+    lines = ["---", f"name: {a['name']}", f"description: {desc}", "tools: " + ", ".join(_role_tools(a))]
+    if a.get("model"):
+        lines.append(f"model: {a['model']}")
+    lines += ["---", GENERATED_MARK, "", (con.get("instructions") or desc).rstrip(), ""]
+    return "\n".join(lines)
+
+
+def _method(con: Dict[str, Any]) -> str:
+    if con.get("implemented_by"):
+        return "머리말 추가" if con.get("selection") == "opt_in" else "연결"
+    if con.get("activation") == "main":
+        return "메인"
+    if con.get("activation") != "active":
+        return "선언만 · 비활성"
+    return "자체 선언 + .md 생성" if con.get("surface") == "subagent" else "자체 선언(등록기 전용)"
+
+
+def _attach(rec: Dict[str, Any], con: Dict[str, Any]) -> None:
+    """기존 Agent 레코드에 역할·계약만 붙임 (tools·model·body 불변)."""
+    rec.setdefault("roles", [])
+    if con["role"] not in rec["roles"]:
+        rec["roles"].append(con["role"])
+    rec.setdefault("contracts", {})[con["role"]] = con
+    rec["specialties"] = sorted(set(rec.get("specialties") or []) | set(con.get("specialties") or []))
+    if con.get("selection") == "opt_in":
+        rec["opt_in"] = True
+
+
+def _manifest_agents(md_names: set, md_agents: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
+    """선언 파일 항목을 .md 항목과 같은 모양으로 정규화. run_dag 가 쓰는 body·model·tools 를 채운다.
+    - 같은 name 이 .md 에 있으면 .md 우선 (선언 파일 항목은 제외 + 오류 기록 · 기존 에이전트를 덮지 않음)
+    - tools 비면 선언 capabilities 로 도구를 정함 · tools 가 있으면 capabilities 가 그 도구로 충족돼야 함 (권한보다 큰 능력 선언 거부)
+    - 알 수 없는 도구 이름 = 거부 · model 없음 = DEFAULT_MODEL · body = description (시스템 프롬프트)
+    Q03 W3 역할 선언(contract 있음): opt_in(역할·전문 capability 지정 때만 후보) · body = instructions ·
+    activation != active = 선택 목록 밖(카탈로그만) · implemented_by = 그 .md 레코드에 roles·contract 만 붙임 ·
+    surface=subagent 이고 같은 이름 .md 가 생성본과 같으면 그 .md 에 계약을 붙임 (그 밖의 이름 겹침 = 종전대로 .md 우선 + 오류)."""
+    MANIFEST_ERRORS.clear()
+    ROLE_CATALOG.clear()
+    INACTIVE_ROLES.clear()
+    path, raw, errs = _manifest_raw()
+    if path is None:
+        return []
     MANIFEST_ERRORS.extend(f"{path.name}: {e}" for e in errs)
+    md_by = {a["name"]: a for a in (md_agents or [])}
     out = []
+
+    def cat(con, selectable, reason=""):
+        ROLE_CATALOG.append({"name": con["role"], "group": con["group"], "source": con["source"],
+                             "activation": con["activation"], "surface": con["surface"], "method": _method(con),
+                             "implemented_by": con["implemented_by"], "specialties": con["specialties"],
+                             "judged_by": con["eval"]["judged_by"], "selectable": selectable, "reason": reason})
+        if not selectable:
+            INACTIVE_ROLES[con["role"]] = {"reason": reason, "specialties": con["specialties"]}
     for a in raw:
         name = a["name"]
+        con = a.get("contract")
+        if con and con["activation"] == "main":
+            cat(con, False, "메인 Claude 가 맡는 역할 (선택 대상 아님)")
+            continue
+        if con and con["activation"] != "active":
+            cat(con, False, f"비활성: 연결 필요 (activation={con['activation']})")
+            continue
+        if con and con["implemented_by"]:
+            missing = [m for m in con["implemented_by"] if m not in md_by]
+            if missing:
+                MANIFEST_ERRORS.append(f"{path.name}: role '{name}': implemented_by 대상 .md 없음 {missing}")
+                cat(con, False, f"연결 대상 없음 {missing}")
+                continue
+            short = [m for m in con["implemented_by"] if not set(a["capabilities"]) <= set(md_by[m]["capabilities"])]
+            if short:
+                MANIFEST_ERRORS.append(f"{path.name}: role '{name}': 선언 capabilities 가 연결 .md {short} 능력보다 큼")
+                cat(con, False, f"연결 대상 능력 부족 {short}")
+                continue
+            for m in con["implemented_by"]:
+                _attach(md_by[m], con)
+            cat(con, True)
+            continue
         if name in md_names or name in {o["name"] for o in out}:
+            if con and con["surface"] == "subagent" and name in md_by:
+                try:
+                    same = (AGENTS_DIR / md_by[name]["file"]).read_text(encoding="utf-8") == render_md_text(a)
+                except OSError:
+                    same = False
+                if same:
+                    _attach(md_by[name], con)
+                    md_by[name]["opt_in"] = True        # 생성본 .md = 이 선언으로 생긴 Agent → 역할 지정 때만 후보
+                    cat(con, True)
+                    continue
             MANIFEST_ERRORS.append(f"{path.name}: agent '{name}': 이름 중복 — 기존 항목 유지, 이 항목 제외")
+            if con:
+                cat(con, False, "이름 중복 — 기존 .md 유지")
             continue
         tools = set(a.get("tools") or [])
         unknown = sorted(tools - ALL_TOOLS)
@@ -115,12 +236,23 @@ def _manifest_agents(md_names: set) -> List[Dict[str, Any]]:
             tools = set().union(*(TOOL_CAPS[c] for c in caps))
         elif not caps <= {c for c, ts in TOOL_CAPS.items() if tools & ts}:
             MANIFEST_ERRORS.append(f"{path.name}: agent '{name}': capabilities {sorted(caps)} 가 tools 로 충족되지 않음")
+            if con:
+                cat(con, False, "capabilities 가 tools 로 충족되지 않음")
             continue
         m = a.get("model")
-        out.append({"name": name, "file": a.get("file", path.name), "description": a.get("description", ""),
-                    "tools": sorted(tools), "capabilities": sorted(caps),
-                    "model": MODEL_ALIAS.get(m or "", m or DEFAULT_MODEL),
-                    "body": (a.get("description") or "").strip(), "source": "manifest:" + path.name})
+        rec = {"name": name, "file": a.get("file", path.name), "description": a.get("description", ""),
+               "tools": sorted(tools), "capabilities": sorted(caps),
+               "model": MODEL_ALIAS.get(m or "", m or DEFAULT_MODEL),
+               "body": ((con or {}).get("instructions") or a.get("description") or "").strip(),
+               "source": "manifest:" + path.name}
+        for k in ("platform", "toolchain"):        # Q04 능력 필드 (선언했을 때만)
+            if k in a:
+                rec[k] = a[k]
+        if con:
+            _attach(rec, con)
+            rec["opt_in"] = True
+            cat(con, True)
+        out.append(rec)
     return out
 
 
@@ -137,27 +269,70 @@ def load_agents() -> List[Dict[str, Any]]:
                        "tools": sorted(tools), "capabilities": caps,
                        "model": MODEL_ALIAS.get(meta.get("model", ""), meta.get("model") or DEFAULT_MODEL),
                        "body": body.strip()})
-    agents.extend(_manifest_agents({a["name"] for a in agents}))
+    agents.extend(_manifest_agents({a["name"] for a in agents}, agents))
     return agents
+
+
+def load_role_catalog() -> List[Dict[str, Any]]:
+    """Q03 W3: 전 역할 카탈로그 — 이름·group·source·activation·surface·구현 방식·selectable·사유 (선언 파일 없음 = [])."""
+    load_agents()
+    return [dict(r) for r in ROLE_CATALOG]
 
 
 def _words(text: str) -> set:
     return {w for w in re.findall(r"[a-z0-9가-힣]+", (text or "").lower()) if len(w) > 1}
 
 
-def select_agent(needs: List[str], skills: List[str], agents: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
-    cands = [a for a in agents if set(needs) <= set(a["capabilities"])]
-    if not cands:
-        return None
+def _select(needs: List[str], skills: List[str], agents: List[Dict[str, Any]], role: Optional[str] = None,
+            specialties: Optional[List[str]] = None) -> (Optional[Dict[str, Any]], str):
+    """선택 본체 → (Agent|None, 실패 사유). 역할·전문 capability 를 주지 않으면 opt_in(역할 선언으로 생긴) 항목을 빼고 종전 계산.
+    주면 그것을 가진 활성 Agent 만 후보 · 없으면 None + 사유 (조용히 다른 Agent 로 대체하지 않음 · § 3.3)."""
+    spec = list(specialties or [])
     want = _words(" ".join(skills))
 
     def score(a):
         extra = len(set(a["capabilities"]) - set(needs))
         overlap = len(want & _words(a["name"] + " " + a["description"]))
         return (extra, -overlap, a["name"])
-    best = sorted(cands, key=score)[0]
-    return {**best, "selection": {"extra_caps": score(best)[0], "skill_overlap": -score(best)[1],
-                                  "candidates": len(cands)}}
+    if not role and not spec:
+        cands = [a for a in agents if not a.get("opt_in") and set(needs) <= set(a["capabilities"])]
+        if not cands:
+            return None, f"no agent with capabilities {needs}"
+        best = sorted(cands, key=score)[0]
+        return {**best, "selection": {"extra_caps": score(best)[0], "skill_overlap": -score(best)[1],
+                                      "candidates": len(cands)}}, ""
+    if role:
+        pool = [(a, role) for a in agents if role in (a.get("roles") or [])]
+        if not pool:
+            if role in INACTIVE_ROLES:
+                return None, f"{role}: {INACTIVE_ROLES[role]['reason'] or '비활성: 연결 필요'}"
+            return None, f"역할 없음: {role}"
+    else:
+        pool = [(a, r) for a in agents for r in (a.get("roles") or [])]
+
+    def have(a, r):
+        return set(((a.get("contracts") or {}).get(r) or {}).get("specialties") or [])
+    cands = [(a, r) for a, r in pool if set(spec) <= have(a, r) and set(needs) <= set(a["capabilities"])]
+    if not cands:
+        owned = set().union(*(have(a, r) for a, r in pool)) if pool else set()
+        missing = sorted(set(spec) - owned)
+        inactive = sorted(r for r, v in INACTIVE_ROLES.items() if set(spec) & set(v.get("specialties") or []))
+        if missing and inactive and not role:
+            return None, f"비활성: 연결 필요 — 전문 capability {missing} 는 비활성 역할 {inactive} 에만 있음"
+        if missing:
+            return None, f"부족한 역량: {missing}"
+        return None, f"능력 부족: needs {needs} 를 가진 '{role or spec}' Agent 없음"
+    a, r = sorted(cands, key=lambda x: score(x[0]) + (x[1],))[0]
+    return {**a, "selection": {"extra_caps": score(a)[0], "skill_overlap": -score(a)[1], "candidates": len(cands),
+                               "role": r}}, ""
+
+
+def select_agent(needs: List[str], skills: List[str], agents: List[Dict[str, Any]], role: Optional[str] = None,
+                 specialties: Optional[List[str]] = None) -> Optional[Dict[str, Any]]:
+    global LAST_SELECT_REASON
+    ag, why = _select(needs, skills, agents, role, specialties)
+    LAST_SELECT_REASON = why
+    return ag
 
 
 def _changed_files(cwd: str) -> List[str]:
@@ -296,15 +471,23 @@ def run_dag(tasks: List[Dict[str, Any]], cwd: str, max_parallel: Optional[int] =
         review_deps = [d for d in t.get("depends_on") or [] if results.get(d, {}).get("review") == "pending"]
         if review_deps:   # 873b4541: 선행 결과가 검토 대기 — 실패 아님 · 검토 뒤 재실행 시 재개
             return {"status": "skipped", "deferred": True, "reason": f"선행 작업 검토 대기: {review_deps}"}
-        ag = select_agent(t.get("needs") or [], t.get("skills") or [], agents)
-        if not ag:
-            return {"status": "failed", "reason": f"no agent with capabilities {t.get('needs')}"}
+        kw = ({"role": t.get("role"), "specialties": list(t.get("specialties") or [])}
+              if (t.get("role") or t.get("specialties")) else {})    # Q03 W3: 역할 지정 작업만 새 인자 (종전 호출 모양 유지)
+        ag = select_agent(t.get("needs") or [], t.get("skills") or [], agents, **kw)
+        if not ag:   # 역할·전문 capability 지정 실패는 그 사유 (스레드 안전 — 전역 대신 다시 계산) · 종전 작업은 종전 문구
+            return {"status": "failed", "reason": _select(t.get("needs") or [], t.get("skills") or [], agents, **kw)[1]
+                    if kw else f"no agent with capabilities {t.get('needs')}"}
         # 권한 = 작업에 필요한 능력의 도구만 (Agent 선언 도구와 교집합) · 셸은 작업이 execute 를 요구할 때만
         tools = sorted(set(ag["tools"]) & set().union(*(TOOL_CAPS[n] for n in t.get("needs") or [])))
         dep_out = "\n".join(f"[{d}] {results[d].get('result', '')[-800:]}" for d in t.get("depends_on") or [])
         prompt = t["prompt"] + (f"\n\nResults of tasks you depend on:\n{dep_out}" if dep_out else "")
         if t.get("allow_paths"):
             prompt += f"\n\nYou may modify only: {', '.join(t['allow_paths'])}."
+        sel = ag.get("selection")
+        con = (ag.get("contracts") or {}).get(sel.get("role") or "") if isinstance(sel, dict) else None
+        if con:    # Q03 W3: 계약 있는 역할 선택 = 출력 블록 형식을 지시에 덧붙임 (연결 역할은 .md 본문이 그대로라)
+            import role_contract as _rc_mod
+            prompt += _rc_mod.contract_prompt(con)
         pre = _task_stop()
         if pre:   # wave 판정 뒤(메모리 admission 대기 등) 멈춤이 왔다 → 시작 전 취소 (실패 아님 · 재실행 시 재개)
             return {"status": "skipped", "deferred": True,
@@ -323,6 +506,15 @@ def run_dag(tasks: List[Dict[str, Any]], cwd: str, max_parallel: Optional[int] =
         if post:   # 실행 중 멈춤이 도착 — 작업은 끝까지 수행됨(강제 종료 X) · 결과만 구분 표기
             out["upper_stop_during_run"] = True
             out["upper_stop_reason"] = post.get("reason")
+        if con and r.get("ok"):    # Q03 W3: 계약 있는 역할만 role-output 검사 (계약 없는 기존 .md 호출은 검사 없음 · 종전 동작)
+            chk = _rc_mod.check_output(con, r.get("result") or "", base_dir=cwd, eval_types=con.get("eval_types"),
+                                       capture_index=_rc_mod.load_capture_index(
+                                           os.environ.get("DESIGN_REVIEW_ROOT") or str(ROOT / ".ai-collab" / "evidence" / "design")))
+            out["role"] = con["role"]
+            out["contract"] = chk
+            if chk["status"] == "violated" and con["eval"].get("enforce", True):
+                out["status"] = "failed"
+                out["reason"] = "contract: " + "; ".join(chk["errors"][:5])
         return out
 
     # 동적 스케줄러 (2026-10-30 Phase 13): 준비된 작업 중 쓰기 범위가 겹치지 않는 것만 같은 wave 로 병렬 ·
@@ -590,7 +782,17 @@ _ACCT_R_RX = re.compile(r"(?:^|[;&|(\s])(gh|az|aws|gcloud)\s+(?!auth\b|login\b|l
 _GIT_GLOBAL_RX = re.compile(r"\bgit\s+config\s+--(?:global|system)\b", re.I)
 _ENV_W_RX = re.compile(r"\bsetx\s+(?:/m\s+)?([A-Za-z_]\w*)|\[Environment\]::SetEnvironmentVariable\(\s*['\"]([A-Za-z_]\w*)['\"]\s*,[^)]*['\"](?:User|Machine)['\"]", re.I)
 _WORKTREE_RX = re.compile(r"\bgit\s+worktree\s+(?:add|remove|move)\s+(?:-{1,2}\S+\s+)*([^\s;&|]+)", re.I)
-_GIT_INDEX_W_RX = re.compile(r"\bgit\s+(?:-C\s+(\"[^\"]+\"|'[^']+'|\S+)\s+)?(?:add|commit|checkout|switch|merge|rebase|stash|reset|restore|cherry-pick|pull)\b", re.I)
+# 12-23 a4ca50f0 잔여(오판 정정): git 전역 옵션(-C·-c·--git-dir 등)을 묶어 잡고 · 앞선 cd·동적 경로는 아래 _git_where 가 판정
+_GIT_TOK = r"(?:\"[^\"]*\"|'[^']*'|[^\s;&|]+)"
+_GIT_INDEX_W_RX = re.compile(r"\bgit((?:\s+-{1,2}[A-Za-z][\w.-]*(?:=" + _GIT_TOK + r")?(?:\s+(?!-)" + _GIT_TOK + r")??)*)"
+                             r"\s+(?:add|commit|checkout|switch|merge|rebase|stash|reset|restore|cherry-pick|pull)\b", re.I)
+_GIT_C_RX = re.compile(r"(?:^|\s)-C\s+(" + _GIT_TOK + r")")                     # -C 만 (대문자 · -c 는 설정 값)
+_GIT_DIR_OPT_RX = re.compile(r"(?:^|\s)--(?:git-dir|work-tree)\b", re.I)
+_GIT_ENV_RX = re.compile(r"\bGIT_(?:DIR|WORK_TREE|INDEX_FILE)\s*=")
+_CD_RX = re.compile(r"(?:^|[;&|({\n])\s*(?:cd|pushd|chdir|Set-Location|sl)\b(?![-.\w])"
+                    r"(?:[ \t]+(?:/d[ \t]+|--[ \t]+|-(?:Path|LiteralPath)[ \t]+)?(\"[^\"]*\"|'[^']*'|[^\s;&|)]+))?", re.I | re.M)
+_CD_BACK_RX = re.compile(r"(?:^|[;&|({\n])\s*(?:popd|Pop-Location)\b", re.I | re.M)
+GIT_INDEX_UNKNOWN = "?"          # 대상 저장소를 실행 전에는 확정 못 함 → 모든 git 색인과 충돌 가능으로 취급 (보수 = 직렬)
 # 12-22 b14ada78: 서버형 DB(MySQL·MariaDB·PostgreSQL) · 서비스 재시작 (실행 명령·접속 문자열 모양만)
 _SVC_RX = re.compile(r"\b(?:net\s+(?:stop|start)|sc(?:\.exe)?\s+(?:stop|start)|systemctl\s+(?:stop|start|restart|reload)|service\s+(\S+)\s+(?:stop|start|restart)|(?:Restart|Stop|Start)-Service\s+(?:-Name\s+)?)\s*(?(1)|([\"']?[\w.@-]+[\"']?))", re.I)
 _SRV_DB_URL_RX = re.compile(r"\b(?:jdbc:)?(mysql|mariadb|postgres(?:ql)?)://(?:[^@/\s]+@)?([\w.\-\[\]:]+?)(?::\d{2,5})?/([\w$-]+)", re.I)
@@ -607,6 +809,44 @@ def _db_server_of(service: str) -> str:
     if "postgres" in s:
         return "postgres"
     return ""
+
+
+def _static_dir(p: Optional[str]) -> Optional[str]:
+    """명령에 적힌 폴더가 글자 그대로 확정되면 정규화한 경로 · 실행해 봐야 아는 모양(변수·명령 치환·~·-·glob·빈 cd)이면 None.
+    Windows 에서 Git Bash 경로 /c/x 는 c:/x 로 · 그 밖의 / 시작 경로는 셸마다 뜻이 달라 None."""
+    if p is None:
+        return None
+    p = p.strip().strip("\"'").replace("\\", "/")
+    if not p or p == "-" or p.startswith("~") or re.search(r"[$%`*?!<>]", p):
+        return None
+    if os.name == "nt":
+        m = re.match(r"^/([A-Za-z])(/.*)?$", p)
+        if m:
+            p = f"{m.group(1)}:{m.group(2) or '/'}"
+        elif p.startswith("/") and not p.startswith("//"):
+            return None
+    return p
+
+
+def _git_where(text: str, m: "re.Match") -> Optional[str]:
+    """R375 a4ca50f0 잔여: 한 git 명령이 어느 폴더 기준으로 도는지 — 앞선 cd/pushd/Set-Location 과 -C 를 순서대로 이어 붙인다.
+    '' = 작업 cwd 그대로 · None = 확정 불가(UNKNOWN): 동적 경로 · 빈 cd · popd · cd 뒤 괄호 닫힘(하위 셸 범위 불명) ·
+    --git-dir/--work-tree · GIT_DIR/GIT_WORK_TREE/GIT_INDEX_FILE 지정."""
+    opts, pre = m.group(1) or "", text[:m.start()]
+    cds = list(_CD_RX.finditer(pre))
+    if _GIT_ENV_RX.search(text) or _GIT_DIR_OPT_RX.search(opts):
+        return None
+    if cds and (_CD_BACK_RX.search(pre) or ")" in pre[cds[0].end():]):
+        return None
+    cur = ""
+    for raw in [c.group(1) for c in cds] + [c.group(1) for c in _GIT_C_RX.finditer(opts)]:
+        s = _static_dir(raw)
+        if s is None:
+            return None
+        cur = s if (not cur or s.startswith("/") or re.match(r"^[A-Za-z]:", s)) else cur.rstrip("/") + "/" + s
+    if re.match(r"^[A-Za-z]:$", cur.rstrip("/")):
+        return cur.rstrip("/").lower() + "/"
+    return (cur.rstrip("/") or cur).lower()
 
 
 def derive_resources(t: Dict[str, Any]) -> Dict[str, str]:
@@ -639,9 +879,12 @@ def derive_resources(t: Dict[str, Any]) -> Dict[str, str]:
         out[f"env:{(m.group(1) or m.group(2)).lower()}"] = "w"
     for m in _WORKTREE_RX.finditer(text):
         out[f"worktree:{m.group(1).strip(chr(34) + chr(39)).replace(chr(92), '/').rstrip('/').lower()}"] = "w"
-    for m in _GIT_INDEX_W_RX.finditer(text):   # -C <경로> 가 있으면 그 저장소 색인만 (다른 저장소끼리는 충돌 아님)
-        where = (m.group(1) or "").strip(chr(34) + chr(39)).replace(chr(92), "/").rstrip("/").lower()
-        out["git:index" + (f":{where}" if where else "")] = "w"
+    # -C <경로>·앞선 cd 가 있으면 그 저장소 색인만 (다른 저장소끼리는 충돌 아님) · 12-23: 확정 못 하면 git:index:? (UNKNOWN)
+    #   필드는 줄바꿈으로 이어 붙여 본다 (명령 맨 앞 cd 를 문장 중간 낱말과 구분)
+    gtext = "\n".join(str(t.get(k) or "") for k in ("prompt", "command", "args", "cmd"))
+    for m in _GIT_INDEX_W_RX.finditer(gtext):
+        where = _git_where(gtext, m)
+        out["git:index" + (f":{GIT_INDEX_UNKNOWN}" if where is None else f":{where}" if where else "")] = "w"
     # 12-22 b14ada78: 서버형 DB 는 포트·앱이 달라도 같은 host·DB 이름이면 같은 자원 (db:<종류>:<host>/<db> · 접속 포트 무시 = 보수)
     #   그 DB 를 쓰는 작업은 서버(db-server:<종류>)를 읽기로 잡고 · 그 서버 서비스 재시작·중지 = db-server 쓰기 → 긴 시험과 재시작이 같은 wave 에 안 들어감
     for m in _SRV_DB_URL_RX.finditer(text):
@@ -676,6 +919,10 @@ def _git_index_identity(key: str, t: Dict[str, Any]) -> str:
     폴더면 그 .git(본 저장소 색인) · 파일(연결 worktree)이면 gitdir 줄이 가리키는 폴더(그 worktree 전용 색인).
     .git 을 못 찾으면(없는 경로 = git 자체가 실패) 절대 경로로 정규화 — 같은 경로 별칭은 여전히 같은 이름."""
     where = key[len("git:index"):].lstrip(":")
+    if where:      # 12-23 a4ca50f0 잔여: 선언·도출 경로가 동적(변수 등)·UNKNOWN 이면 글자 그대로 잇지 않는다 → 불명 색인
+        where = _static_dir(where)
+        if where is None:
+            return "git:index@" + GIT_INDEX_UNKNOWN
     base = str(t.get("cwd") or _DAG_CWD or os.getcwd())
     path = os.path.abspath(os.path.join(base, where) if where else base)
     cur = path
@@ -723,6 +970,18 @@ def _resource_sets(t: Dict[str, Any]) -> tuple:
     return rs, ws
 
 
+def _res_overlap(xs: set, ys: set) -> bool:
+    """자원 이름 집합이 겹치는지 — 이름 정확 일치 + 불명 자원(<종류>@?)은 같은 종류 전부와 겹침 (12-23 a4ca50f0 잔여:
+    확정 못 한 대상을 «충돌 없음» 으로 단정하지 않음 · 보수 = 다음 wave 로 직렬)."""
+    if xs & ys:
+        return True
+    for a, b in ((xs, ys), (ys, xs)):
+        for k in a:
+            if k.endswith("@" + GIT_INDEX_UNKNOWN) and any(o.startswith(k[:-len(GIT_INDEX_UNKNOWN)]) for o in b):
+                return True
+    return False
+
+
 def _conflict_free(ready: List[str], by_id: Dict[str, Dict[str, Any]]) -> List[str]:
     """같은 파일을 쓰는 작업은 같은 wave 에 넣지 않는다 (먼저 온 것 우선 · 나머지는 다음 wave).
     R375 873b4541: 쓰기-쓰기 · 쓰기-읽기 충돌 모두 (경로 앞부분·glob 겹침 포함) · 읽기-읽기는 병렬 허용.
@@ -737,7 +996,7 @@ def _conflict_free(ready: List[str], by_id: Dict[str, Dict[str, Any]]) -> List[s
         ws, rs = _write_set(by_id[tid]), _read_set(by_id[tid])
         xr, xw = _resource_sets(by_id[tid])
         if (_any_overlap(ws, taken_w | taken_r) or _any_overlap(rs, taken_w)
-                or (xw & (res_w | res_r)) or (xr & res_w)):
+                or _res_overlap(xw, res_w | res_r) or _res_overlap(xr, res_w)):
             continue
         batch.append(tid)
         taken_w |= ws
@@ -754,7 +1013,7 @@ def _conflicts(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
     axr, axw = _resource_sets(a)
     bxr, bxw = _resource_sets(b)
     return bool(_any_overlap(aw, bw | br) or _any_overlap(ar_, bw)
-                or (axw & (bxw | bxr)) or (axr & bxw))
+                or _res_overlap(axw, bxw | bxr) or _res_overlap(axr, bxw))
 
 
 def wave_states(ready: List[str], cand: List[str], batch: List[str], pending: Dict[str, Any],
@@ -942,13 +1201,53 @@ def _cli(argv):
                          ensure_ascii=False, indent=2))
         return 0
     if len(argv) >= 2 and argv[1] == "select":
-        needs = argv[2].split(",") if len(argv) > 2 else []
-        skills = argv[3].split(",") if len(argv) > 3 else []
-        a = select_agent(needs, skills, load_agents())
-        print(json.dumps({k: a[k] for k in ("name", "capabilities", "tools", "selection")} if a else None,
+        args, opt = list(argv[2:]), {}
+        for flag in ("--role", "--specialties"):     # Q03 W3
+            if flag in args:
+                i = args.index(flag)
+                if i + 1 >= len(args):
+                    print(f"{flag} 값 없음")
+                    return 2
+                opt[flag] = args[i + 1]
+                del args[i:i + 2]
+        needs = args[0].split(",") if len(args) > 0 and args[0] else []
+        skills = args[1].split(",") if len(args) > 1 else []
+        spec = [x for x in opt.get("--specialties", "").split(",") if x]
+        a = select_agent(needs, skills, load_agents(), role=opt.get("--role"), specialties=spec)
+        print(json.dumps({k: a[k] for k in ("name", "capabilities", "tools", "selection")} if a
+                         else (None if not opt else {"selected": None, "reason": LAST_SELECT_REASON}),
                          ensure_ascii=False, indent=2))
         return 0
-    print("usage: agent_registry.py {list|select <needs,csv> [skills,csv]|dag-status <goal_id>|resume <goal_id> <tasks.json> [cwd]}")
+    if len(argv) >= 2 and argv[1] == "roles":        # Q03 W3: 역할 카탈로그 + 합계
+        try:
+            sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:  # noqa: BLE001
+            pass
+        cat = load_role_catalog()
+        names = {a["name"] for a in load_agents()}
+        from collections import Counter
+        print(json.dumps({"roles": cat, "total": len(cat),
+                          "by_group": dict(Counter(r["group"] for r in cat)),
+                          "by_method": dict(Counter(r["method"] for r in cat)),
+                          "selectable_roles": sum(1 for r in cat if r["selectable"]),
+                          "declared_only": sum(1 for r in cat if r["method"] == "선언만 · 비활성"),
+                          "main": sum(1 for r in cat if r["method"] == "메인"),
+                          "selectable_agents": len(names),
+                          "manifest_errors": list(MANIFEST_ERRORS)}, ensure_ascii=False, indent=2))
+        return 0
+    if len(argv) >= 3 and argv[1] == "render-md":    # Q03 W3: surface=subagent 역할의 .md 본문 (표준 출력)
+        _p, raw, _e = _manifest_raw()
+        a = next((x for x in raw if x["name"] == argv[2] and (x.get("contract") or {}).get("surface") == "subagent"
+                  and not (x.get("contract") or {}).get("implemented_by")), None)
+        if a is None:
+            print(f"surface=subagent 역할 선언 없음: {argv[2]}", file=sys.stderr)
+            return 2
+        sys.stdout.flush()
+        sys.stdout.buffer.write(render_md_text(a).encode("utf-8"))   # 바이트 그대로 (콘솔 인코딩·줄바꿈 변환 없음)
+        sys.stdout.buffer.flush()
+        return 0
+    print("usage: agent_registry.py {list|roles|render-md <역할>|select <needs,csv> [skills,csv] [--role R] [--specialties a,b]"
+          "|dag-status <goal_id>|resume <goal_id> <tasks.json> [cwd]}")
     return 2
 
 
