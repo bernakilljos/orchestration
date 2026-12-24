@@ -253,6 +253,14 @@ def run_action(ctx, action):
             hit = "/projects/" in low and low.endswith(".jsonl") and "/.claude" in low
         if hit:
             return Result(2, "", "[세션 기록 보호] %s — Claude Code 세션 기록(승인 근거)은 도구로 고치거나 덧붙일 수 없습니다" % fp)
+        # 12-24 위임 모드 보완: 승인어 해시 파일 = 위임 모드 열쇠 (판정 정본 _common.is_approval_secret_path)
+        try:
+            from _common import is_approval_secret_path
+            sec = is_approval_secret_path(fp)
+        except Exception:  # noqa: BLE001 — 판정 실패 = 이름 모양만으로 보수 판정 (fail closed)
+            sec = "approval-word.sha256" in fp.lower()
+        if sec:
+            return Result(2, "", "[승인어 보호] %s — 승인어 해시 파일은 사용자만 바꿉니다 (`!` 로 user_approval.py set-word)" % fp)
     if not sid:
         return None
     key = _key(fp)

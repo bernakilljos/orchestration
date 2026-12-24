@@ -112,6 +112,17 @@ def msys_path(p) -> str:
     return s
 
 
+_MSYS_DRIVE_RX = re.compile(r"^/([A-Za-z])(/|$)")
+
+
+def msys_to_win(p) -> str:
+    """msys_path 의 반대 (/c/a/b -> C:/a/b) — Windows 에서만 · 드라이브 아닌 POSIX 경로(/tmp)는 그대로.
+    12-25 R375 7eeb42a1: 명령 속 `cd /c/...` 를 Path 로 이어 C:\\c\\... 가 되던 결정-커밋 연결 누락 159건."""
+    s = str(p)
+    m = _MSYS_DRIVE_RX.match(s) if os.name == "nt" else None
+    return (m.group(1).upper() + ":/" + s[m.end():]) if m else s
+
+
 _BASH_CACHE: list = []
 
 
@@ -724,6 +735,16 @@ def project_markers(current_project):
 #   덧붙이면 Claude 가 사람 입력을 위조할 수 있다. 세션 기록 경로 판정 정본 1곳 (Write/Edit = session_write_guard ·
 #   Bash/PowerShell = approval_gate_detect 가 같이 쓴다).
 _TRANSCRIPT_DIR_RE = re.compile(r"(?i)[\\/]\.claude[^\\/]*[\\/]projects[\\/]")
+
+
+# 12-24 위임 모드 보완: 승인어 해시 파일 = 위임 모드를 켜는 열쇠 → 도구 쓰기·삭제·이름 바꾸기 고정 차단 대상
+_APPROVAL_SECRET_NAMES = ("approval-word.sha256",)
+
+
+def is_approval_secret_path(path: str) -> bool:
+    """path 의 파일 이름이 승인어 해시 파일인가 (폴더·대소문자·따옴표·구분자 무관)."""
+    t = str(path or "").strip().strip("\"'").replace("\\", "/").rstrip("/")
+    return bool(t) and t.rsplit("/", 1)[-1].lower() in _APPROVAL_SECRET_NAMES
 
 
 def is_session_transcript_path(path: str, transcript: str = "") -> bool:

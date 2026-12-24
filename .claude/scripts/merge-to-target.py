@@ -646,14 +646,27 @@ def _floor_timeout(h: dict) -> bool:
     return False
 
 
+def _is_retired_placeholder(h: dict, names: set) -> bool:
+    """빈 자리표시 훅(command == "true")이고 _disabled_command 의 스크립트 파일명이 names 에 있으면 True.
+    _disabled_command 가 없거나 파일명을 못 찾으면 출처 불명 = False (남김)."""
+    if not names or str(h.get("command", "")).strip() != "true":
+        return False
+    m = re.search(r"[\w.-]+\.(?:sh|py|ps1|bat)", str(h.get("_disabled_command") or ""))
+    return bool(m) and m.group(0) in names
+
+
 def _retire(th: dict, ev: str, spec: dict) -> int:
     """retired-hooks.json 의 spec 1개를 대상 settings 의 event 에 적용. 뺀 hook 수 반환."""
     gone = set(spec.get("hooks") or [])
+    # 12-25 R375@4e032ad0: kit 에서 지운 빈 자리표시(command 가 정확히 "true" + _disabled_command 에 원래 스크립트)는
+    #   command 에 파일명이 없어 위 대조로 못 지우고, "true" 를 표식으로 넣으면 부분 문자열이라 «… || true» 정상 훅까지 지운다
+    #   → 파일명 목록 disabled_placeholders 를 따로 두고 «command == true · _disabled_command 파일명 일치» 일 때만 제거
+    ph = set(spec.get("disabled_placeholders") or [])
     tm_list = th.get(ev) or []
     rb = spec.get("replaced_by", "")
     have_new = (not rb) or any(rb in h.get("command", "")  # 파일명 포함 여부 (인자 pre/post 무관)
                                for m in tm_list for h in m.get("hooks", []))
-    if not have_new or not gone:
+    if not have_new or not (gone or ph):
         return 0
     retired_n = 0
     kept = []
@@ -662,7 +675,8 @@ def _retire(th: dict, ev: str, spec: dict) -> int:
         hs = [h for h in m.get("hooks", [])
               if (re.search(r"[\w.-]+\.(?:sh|py)", h.get("command", "")) or re.match("", "")).group(0) not in gone
               # 파일 없는 인라인 명령은 표식(확장자 없는 이름)이 명령에 들어 있으면 대체된 것으로 본다
-              and not any(g in h.get("command", "") for g in gone if "." not in g)]
+              and not any(g in h.get("command", "") for g in gone if "." not in g)
+              and not _is_retired_placeholder(h, ph)]
         retired_n += len(m.get("hooks", [])) - len(hs)
         if hs:
             kept.append({**m, "hooks": hs})

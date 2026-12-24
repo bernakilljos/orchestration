@@ -71,6 +71,9 @@ RISK_PATTERNS = {
         (r"\b(curl|wget)\s+[^|;&\n]*\|\s*(sudo\s+)?python3?(\s+-)?\s*($|[;&|)\n])", "curl | python — 내려받은 코드를 python 으로 실행"),
         (r"\brunas\s+/user", "runas — 권한 상승"),
         (r"\bchmod\s+\+s\b", "chmod +s — setuid 부여"),
+        # 12-25 규칙 문서(approval-gate-rules.md «자동 매칭 패턴») 정합: 문서에 있는데 코드에 없던 2꼴
+        (r"\bchmod\s+(?:-[A-Za-z]+\s+)*0?777\b", "chmod 777 — 모두에게 쓰기·실행 권한"),
+        (r"\bexport\s+(?:\w+_)?(?:KEY|TOKEN|SECRET)(?:_\w+)?\s*=", "비밀값 이름 환경 변수 export — 명령 기록·자식 프로세스로 노출"),
         (r"\b(Invoke-WebRequest|Invoke-RestMethod|iwr|irm|curl|wget|DownloadString)\b[^;\n]*\|\s*(iex|Invoke-Expression)\b",
          "다운로드 내용을 바로 실행 — 외부 코드 실행"),
         (r"\b(iex|Invoke-Expression)\b[^;\n]*\b(Invoke-WebRequest|Invoke-RestMethod|iwr|irm|DownloadString)\b",
@@ -94,6 +97,8 @@ RISK_PATTERNS = {
     ],
     "cost": [
         (r"messages\.batch\.create.*\[.{2000,}", "Batch API 1000+ requests"),
+        # 12-25 규칙 문서 정합: aws s3 cp … --recursive (대량 전송 비용)
+        (r"\baws\s+s3\s+(?:cp|sync|mv)\b[^;&|\n]*--recursive\b", "aws s3 대량 전송 (--recursive) — 비용"),
         (r"--(?:set-)?daily-limit\s+\d+", "일일 예산 상한 변경"),
         # 2026-11-08 P0-3: 내부 예산 게이트(dispatch_agent) 밖에서 유료 모델을 직접 부르는 경로
         (r"(?:^|[\s;&|(\"'])codex(?:-a)?(?:\.cmd|\.exe)?\s+(?:exec|e)\b", "codex exec — 유료 모델 직접 호출"),

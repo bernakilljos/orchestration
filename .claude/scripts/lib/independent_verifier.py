@@ -7031,6 +7031,32 @@ def judge(evidence: Dict[str, Any]) -> Dict[str, Any]:
 JUDGE_QUEUE = ROOT / ".claude" / "state" / "judge-queue"
 
 
+def _judge_code_state(cwd: Path) -> str:
+    """R375@fb767756 보정 오합격(other_sha) 보완: Judge 근거를 모은 때의 코드 상태 지문 = HEAD + 스테이징 diff + 작업본 지문.
+    absorb 때 다시 계산해 다르면 «근거 뒤 코드 바뀜» → VERIFIED 금지. 조회 실패 = 빈 값 (호출부가 «지문 불명» 으로 본다)."""
+    import hashlib
+    head = _run_git_in(cwd, ["rev-parse", "HEAD"])
+    staged = _run_git_in(cwd, ["diff", "--cached", "--binary"], timeout=20)
+    wt = _wt_code_fp(cwd)
+    if head is None or staged is None or not wt:
+        return ""
+    return "js:" + hashlib.sha1(("%s\n%s\n%s" % (head.strip(), hashlib.sha1(staged.encode("utf-8", "replace")).hexdigest(), wt))
+                                .encode("utf-8")).hexdigest()
+
+
+def _judge_code_state_entry(root: Path) -> Optional[Dict[str, str]]:
+    """handoff 에 넣을 code_state 칸. 구조상 지문이 있을 수 없는 곳(경로 없음 = 반영·폐기된 샌드박스 · 상위까지 .git 없음)만
+    None (칸 생략 = 옛 판정). git 저장소인데 지문 조회가 실패(시간 초과 등)하면 빈 지문 칸 = absorb 가 VERIFIED 금지 (fb767756 보호 유지)."""
+    root = Path(root)
+    if not root.is_dir() or not any((d / ".git").exists() for d in (root, *root.parents)):
+        return None
+    try:
+        fp = _judge_code_state(root)
+    except Exception:  # noqa: BLE001 — 저장소인데 지문 실패 = 빈 값 (fail-closed)
+        fp = ""
+    return {"root": str(root), "fp": fp or ""}
+
+
 def judge_handoff(goal_id: int,
                   sandbox_cwd: Optional[str] = None,
                   allow_paths: Optional[List[str]] = None,
@@ -7128,6 +7154,11 @@ def judge_handoff(goal_id: int,
         "requires_llm_judge": requires_llm,
         "status": "pending_llm_judge" if requires_llm else "stat_verdict_blocking",
     }
+    # R375@fb767756: 근거 시점 코드 상태 (absorb 가 같은지 대조) · 12-24 보완: 폐기된 샌드박스·git 아님이면
+    #   칸을 넣지 않음 = 옛 handoff 판정 (빈 지문 칸은 absorb 가 정상 경로까지 UNVERIFIED 로 바꿔 기존 계약을 덮었다) · 저장소인데 조회 실패 = 빈 지문(차단 유지)
+    _cs = _judge_code_state_entry(Path(evidence.get("diff_cwd") or sandbox_cwd or ROOT))
+    if _cs:
+        handoff_data["code_state"] = _cs
     if requirements:
         handoff_data["requirements"] = requirements
         # judge_absorb 가 요구사항별 근거를 실물과 대조할 기준 (LLM 이 쓴 문장이 아니라 git·runner 기록)
@@ -7321,6 +7352,19 @@ def judge_absorb(goal_id: int, judge_result_json: str,
     if ext["unchecked"] and final["status"] == "VERIFIED":
         final = {**final, "status": "UNVERIFIED",
                  "reasons": final["reasons"] + [f"external source not checked: {ext['unchecked']}"]}
+    # R375@fb767756 (12-24 보정 오합격 other_sha): 근거를 모은 뒤 코드가 바뀌었으면 그 실행 근거는 지금 코드의 증거가 아님 → VERIFIED 금지
+    #   code_state 칸이 없는 옛 handoff = 종전 판정 그대로 (기존 계약) · 칸은 있는데 지문 불명(빈 값) = VERIFIED 금지
+    cs = data.get("code_state")
+    if isinstance(cs, dict) and final["status"] == "VERIFIED":
+        try:
+            now_fp = _judge_code_state(Path(cs.get("root") or ROOT)) if cs.get("fp") else ""
+        except Exception:  # noqa: BLE001
+            now_fp = ""
+        if not cs.get("fp") or not now_fp:
+            final = {**final, "status": "UNVERIFIED", "reasons": final["reasons"] + ["code state fingerprint unknown (근거 시점 코드 확인 불가)"]}
+        elif now_fp != cs.get("fp"):
+            final = {**final, "status": "UNVERIFIED",
+                     "reasons": final["reasons"] + ["code changed after evidence (근거 뒤 코드 바뀜 · 다시 실행 필요)"]}
     # 2026-11-06: 변경을 참조하는 회귀 시험이 실행 기록(verified)에 없으면 실행 증거 누락 → VERIFIED 금지
     not_run = data.get("affected_tests_not_run") or []
     final["regression_scope"] = "not_run" if not_run else "run_or_none"

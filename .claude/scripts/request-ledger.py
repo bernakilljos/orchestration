@@ -4227,6 +4227,48 @@ def _unproven_failure_block(payload: dict) -> int:
         return 0
 
 
+def _gate_covered_pending(cp: dict) -> list:
+    """12-24 실측: 격리 게이트가 도는 동안 Stop 이 «계약 시험을 돌려라» 를 반복 → 그대로 pytest 를 띄우면 gate-reservations 예약을
+    잡아 게이트 일꾼을 뺏음(게이트 5차 «직렬 1»). 살아 있는 gate-isolated 실행 표식이 있으면, 작업본 = 색인(스테이징 내용 그대로)인
+    파일은 그 게이트 스냅샷이 시험한다 → 그 파일 목록 (작업본에만 바뀐 파일은 게이트 밖 = 제외 · 조회 실패 = [] = 종전대로)."""
+    import subprocess
+    try:
+        import psutil as _ps
+    except ImportError:
+        return []
+    trees = []
+    for f in (ROOT / ".claude" / "state").glob("gate-isolated*.running.json"):
+        try:
+            d = json.loads(f.read_text(encoding="utf-8"))
+            pid = int(d.get("pid") or 0)
+        except (OSError, ValueError, TypeError, AttributeError):
+            continue
+        tree = str(d.get("tree") or "")
+        if pid and _ps.pid_exists(pid) and re.fullmatch(r"[0-9a-f]{40}", tree):
+            trees.append(tree)
+    if not trees or not cp:
+        return []
+    # 12-24 실측: 추적 안 된 파일은 git diff 에 안 나와 «작업본 = 색인» 으로 오판(test_hook_early_exit_ast 가 대기로 잡힘) ·
+    #   설계 검증 반례: 게이트 시작 뒤 스테이징한 파일도 «작업본 = 색인» 이지만 게이트는 그 이전 트리를 시험 →
+    #   색인이 아니라 실행 표식의 게이트 트리와 직접 대조: 그 트리에 있고(ls-tree) 작업본이 그 트리와 같은(diff <tree>) 파일만
+    covered = None
+    for tree in trees:
+        sets = []
+        for args in (["ls-tree", "-r", "--name-only", tree], ["diff", "--name-only", tree]):
+            try:
+                r = subprocess.run(["git", "-C", str(ROOT), "-c", "core.quotepath=off", *args, "--", *sorted(cp)],
+                                   capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10)
+            except (OSError, subprocess.SubprocessError):
+                return []
+            if r.returncode != 0:
+                return []
+            sets.append({x.strip() for x in r.stdout.splitlines() if x.strip()})
+        in_tree, differs = sets
+        one = {f for f in cp if f in in_tree and f not in differs}
+        covered = one if covered is None else covered | one
+    return sorted(covered or [])
+
+
 def _cmd_gate_core() -> int:
     """Stop hook용 원장 판정 본체. exit 0 = Stop 허용 · exit 2 = incomplete (block Stop)."""
     # 12-15 사용자 «실수 안 하게 hook 으로»: 고친 코드 파일을 쓰는 기존 계약 시험을 수정 뒤 안 돌렸으면 1회 차단 (반복 방지 공용)
@@ -4246,6 +4288,12 @@ def _cmd_gate_core() -> int:
             print("[request-ledger] 계약 시험 " + str(sum(len(v) for v in _run.values()))
                   + "개는 수정 뒤 백그라운드에서 실행 중 — 결과 대기 (다시 돌리지 않음 · 통과 처리 아님)", file=sys.stderr)
             _cp = {}
+        _gc = _gate_covered_pending(_cp) if _cp else []
+        if _gc:
+            print("[request-ledger] 계약 시험 대상 " + str(len(_gc)) + "개 파일은 지금 도는 격리 게이트 스냅샷에 들어 있음 — 게이트 결과 대기"
+                  " (지금 pytest 를 따로 띄우면 게이트 일꾼을 뺏음 · 통과 처리 아님 · 게이트 결과로 판정): " + ", ".join(_gc[:8]),
+                  file=sys.stderr)
+            _cp = {f: t for f, t in _cp.items() if f not in set(_gc)}
         if _cp:
             # 12-18 STOP-REENTRY: 계약 차단·병렬 안내는 같은 상태 지문에서 합계 1회 (계약 미완료 기록은 유지 · 지문이 바뀌면 다시 1회)
             _fp = _stop_state_fp(_pl, _cp)

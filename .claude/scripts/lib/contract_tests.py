@@ -146,6 +146,30 @@ def _git_changed(root: Path) -> list:
     return [x for x in out if x.endswith(CODE_EXT) and not x.startswith((".ai-collab/", "docs/"))]
 
 
+def _git_clean_tracked(root: Path, paths=None):
+    """HEAD 에 추적되고 HEAD 와 차이 없는 파일(스테이징·작업본 변경 둘 다 없음) · git 실패 = None (판정에 쓰지 않음 · 종전대로).
+    추적 안 됨·git 무시 파일은 여기 들지 않는다 (그 파일은 커밋 게이트를 거친 적이 없음).
+    paths = 조회할 파일 (없으면 None 반환 = 판정 안 함). 설계 검증 실측: git 2회(ls-files·diff) = Stop 마다 0.4~0.7초 →
+    `status --porcelain --ignored -- <경로>` 1회 — 목록에 안 나온 «있는» 파일 = 추적되고 HEAD 와 같음."""
+    import subprocess
+    if not paths:
+        return None
+    try:
+        r = subprocess.run(["git", "-C", str(root), "-c", "core.quotepath=off", "status", "--porcelain=v1", "--ignored",
+                            "--untracked-files=all", "--", *paths], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if r.returncode != 0:
+        return None
+    listed = set()
+    for ln in r.stdout.splitlines():
+        if len(ln) > 3:
+            for part in ln[3:].split(" -> "):
+                listed.add(part.strip().strip('"'))
+    return {x for x in paths if x not in listed and (Path(root) / x).is_file()}
+
+
 def _git_untracked_tests(root: Path) -> set:
     """추적 안 된 시험 파일(test_*.py) — git 실패 = 빈 집합 (종전 동작 유지)."""
     import subprocess
@@ -612,8 +636,14 @@ def pending(root: Path, sid: str) -> dict:
                 ts = contract_tests_for(root, rel, snap)
                 if ts:
                     edits[rel] = {"at": mt, "tests": ts, "via": "git diff"}
+    # 12-24 실측(Stop 오탐): 예전에 고친 기록이 남은 파일이 그 뒤 커밋돼 HEAD 와 같아졌는데, 해시가 달라 검증이 풀리고
+    #   수정 시각만 바뀌어(시험이 시각만 건드림) 다시 «미실행» → HEAD 와 차이 없는 파일 = 커밋 게이트가 이미 맡음 → 요구 안 함
+    #   (스테이징만 된 파일은 HEAD 와 다름 → 그대로 요구 · 추적 안 됨·git 무시 파일도 그대로 · git 실패 = None → 종전대로)
+    clean = _git_clean_tracked(root, sorted(edits)) if 0 < len(edits) <= 300 else None   # 300개 넘으면 판정 안 함(명령줄 길이) = 종전대로
     for rel, e in edits.items():
         if not (root / rel).exists():
+            continue
+        if clean is not None and rel in clean:
             continue
         e = edits[rel] = _refresh(root, rel, e)
         edited_at = _iso(e.get("at", 0))

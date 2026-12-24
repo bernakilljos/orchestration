@@ -29,7 +29,7 @@ UNIX_LIKE = [
 WINDOWS = [
     r"\bdel\s+/s\s+/q\b",
     r"\brmdir\s+/s\s+/q\b",
-    r"\bformat\s+[a-zA-Z]:\b",
+    r"\bformat\s+[a-zA-Z]:(?!\w)",   # 12-25: 콜론 뒤 \b 는 명령 끝 드라이브 포맷을 못 잡았다 (tool/ 판과 같게)
     r"\bRemove-Item\b.*\s-Recurse\b.*\s-Force\b",
 ]
 

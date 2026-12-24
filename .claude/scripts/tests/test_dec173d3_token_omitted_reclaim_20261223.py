@@ -19,6 +19,8 @@ import pytest
 
 LIB = Path(__file__).resolve().parents[1] / "lib"
 SRC = Path(os.environ.get("DEC173D3_TASK_STATE") or (LIB / "task_state.py"))
+sys.path.insert(0, str(LIB))
+import orch_names as _orch_names  # noqa: E402  (12-25 9bb9e8c3: DB 파일 이름은 명칭 변환기 정본 · 형제 시험 test_dec173d3_same_name_reclaim 과 같은 방식)
 
 REAL = ("CREATE TABLE tasks (task_id TEXT PRIMARY KEY, task_file TEXT NOT NULL, ai_assigned TEXT, worker_id TEXT, "
         "status TEXT NOT NULL, locked_at INTEGER, locked_until INTEGER, created_at INTEGER NOT NULL, "
@@ -33,7 +35,7 @@ def _mk(tmp_path, monkeypatch, schema=REAL):
     spec = importlib.util.spec_from_file_location("ts_dec1_tok", SRC)
     t = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(t)
-    db = tmp_path / "orca.db"
+    db = tmp_path / _orch_names.state_db_filename()
     monkeypatch.setattr(t, "DB", db)
     c = sqlite3.connect(str(db), isolation_level=None)
     c.execute(schema)
@@ -90,7 +92,7 @@ def test_cli_stale_run_without_token_does_not_complete(tmp_path):
     """실제 CLI (워커 배치가 부르는 경로 · CLAUDE_PROJECT_DIR 임시 폴더 — 운영 DB 미접촉)."""
     proj = tmp_path / "proj"
     (proj / ".claude" / "state").mkdir(parents=True)
-    db = proj / ".claude" / "state" / "orca.db"
+    db = proj / ".claude" / "state" / _orch_names.state_db_filename()
     c = sqlite3.connect(str(db), isolation_level=None)
     c.execute(REAL)
     c.execute("INSERT INTO tasks(task_id,task_file,status,created_at) VALUES('t','f','pending',1)")

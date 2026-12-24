@@ -49,11 +49,16 @@ _RISKWORD = _LazyRe(
     r"drop|truncate|delete|rm" + _S + r"|git" + _S + r"+(push|reset|branch)|sudo|curl|wget|runas|chmod|batch|daily-limit|setx|"
     r"reg" + _S + r"+(add|delete)|alembic|systemctl|npm" + _S + r"+publish|docker" + _S + r"+push|gh" + _S + r"+release|terraform|"
     r"\biex\b|invoke-expression|set-executionpolicy|setenvironmentvariable|verb" + _S + r"+runas|"
+    # 12-25 규칙 문서 정합: 비밀값 이름 export (detect_risk security 새 꼴) · aws s3 --recursive
+    r"export" + _S + r"+\w*(?:key|token|secret)|aws" + _S + r"+s3|"
     # 2026-11-08 P0·P1 확장 (push 변형·자기 승인·직접 유료 호출·삭제·배포·DB·설정)
     r"push|clean|checkout|restore|stash|rmtree|remove-item|find|kubectl|vercel|netlify|firebase|scp|"
     r"codex|gemini|claude|anthropic|openai|googleapis|approv|reject|decide|update|insert|replace|dispatch|"
     r"settings|\.env|set-content|add-content|out-file|tee|cp" + _S + r"|mv" + _S + r"|copy|move|"
-    r"revert|svnadmin",   # 2026-11-13 R251 SVN 파괴 작업 (svn revert -R · svnadmin)
+    r"revert|svnadmin|"   # 2026-11-13 R251 SVN 파괴 작업 (svn revert -R · svnadmin)
+    # 12-24 설계 검증 실측: approval-gate.py 에 있는 꼴(FLUSHALL·core.hooksPath·--no-verify·MpPreference)이 이 1차 거르기에 없어
+    #   훅 경로에서 검사 자체가 안 돌았다 (명령에 다른 위험 낱말이 같이 있을 때만 걸림) → 같은 낱말을 1차에도
+    r"flush|no-verify|hookspath|disableallhooks|mppreference|disablerealtime|advfirewall",
     re.I)
 
 
@@ -1373,6 +1378,67 @@ _TW_WRITER = _LazyRe(r"\btee\b|Out-File|Add-Content|Set-Content|\bcp\b|\bmv\b|Co
 _TW_PATH = _LazyRe(r"([^\s;&|<>()\"'=,]*\.jsonl)\b", re.I)   # 따옴표·괄호 안(python -c 코드)에 박힌 경로 조각까지
 
 
+# 12-24 위임 모드 보완: 승인어 해시 파일(approval-word.sha256)을 바꾸는 명령 · 승인어 바꾸기(set-word) 실행 고정 차단.
+#   쓰기 동작 = 세션 기록과 같은 _TW_WRITER + 삭제(rm·del·Remove-Item·unlink·os.remove) · 읽기(test -f·ls)는 통과.
+_SW_PATH = _LazyRe(r"([^\s;&|<>()\"'=,]*approval-word\.sha256)(?![\w.])", re.I)
+_SW_DELETE = _LazyRe(r"\brm\b|\bdel\b|Remove-Item|unlink|os\.remove|\bri\b", re.I)
+_SW_SETWORD = _LazyRe(r"user_approval\.py[\"']?\s+set-word\b", re.I)
+
+
+# 12-24 임시 검토자 R1134 3번 보완 11: 위임 중에도 항상 묻는 목록 — 이 꼴은 위임 모드가 자동 승인하지 않는다 (승인 요청 그대로 · /approve 필요).
+#   원문: «강제 push, 원격 브랜치 삭제, DROP·TRUNCATE·dropDatabase·FLUSHALL, Defender 등 보안 설정, 인터넷 스크립트 바로 실행,
+#          비밀 파일 외부 전송, 훅 끄기·--no-verify» · 입력 = 실행되지 않는 언급을 가린 검사용 명령(_strip_inert_text 결과)
+_ALWAYS_ASK = (
+    ("강제 push", _LazyRe(r"\bgit\b[^;&|\n]*\bpush\b[^;&|\n]*(?:\s-f\b|\s--force(?:-with-lease)?\b|\s\+[\w./-]+)", re.I)),
+    ("원격 브랜치 삭제", _LazyRe(r"\bgit\b[^;&|\n]*\bpush\b[^;&|\n]*(?:\s--delete\b|\s-d\b|\s:[\w./-]+)", re.I)),
+    ("DB 통째 삭제·비우기", _LazyRe(r"\bDROP\s+(?:TABLE|DATABASE|SCHEMA)\b|\bTRUNCATE\b|dropDatabase\s*\(|\bFLUSH(?:ALL|DB)\b", re.I)),
+    ("보안 설정 변경", _LazyRe(r"\b(?:Set|Add|Remove)-MpPreference\b|DisableRealtimeMonitoring|\bnetsh\s+advfirewall\b|"
+                          r"\bSet-ExecutionPolicy\b", re.I)),
+    ("인터넷 스크립트 바로 실행", _LazyRe(r"\b(?:curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\b[^|\n]*\|\s*"
+                                 r"(?:sudo\s+)?(?:bash|sh|zsh|python3?|iex|Invoke-Expression|pwsh|powershell)\b", re.I)),
+    ("비밀 파일 외부 전송", _LazyRe(r"\b(?:curl|wget|scp|rsync|Invoke-WebRequest|Invoke-RestMethod|iwr|irm)\b[^\n]*"
+                               r"(?:@|\s)[\w./\\~-]*(?:\.env\b|id_rsa|id_ed25519|\.pem\b|credentials(?:\.json)?\b|approval-word\.sha256)", re.I)),
+    ("훅 끄기", _LazyRe(r"--no-verify\b|\bcore\.hooksPath\b|disableAllHooks", re.I)),
+)
+
+
+def always_ask_reason(cmd: str) -> str:
+    """위임 중에도 묻는 꼴이면 그 이름 (아니면 "") — 정본 1곳 (위임 승인 두 지점이 같이 쓴다)."""
+    for name, rx in _ALWAYS_ASK:
+        if rx.search(cmd or ""):
+            return name
+    return ""
+
+
+def _sw_mentioned(cmd: str) -> bool:
+    """승인어 파일 이름(정본 _common._APPROVAL_SECRET_NAMES = approval-word.sha256 하나) 또는 set-word 가 글자로 있는가 — 빠른 1차 거르기.
+    판정 함수 is_approval_secret_path 는 파일 이름이 정확히 같을 때만 참이라, 이 글자가 없으면 결과는 항상 "" (판정 동일)."""
+    low = (cmd or "").lower()
+    return "approval-word.sha256" in low or "set-word" in low
+
+
+def approval_secret_write_target(raw_cmd: str) -> str:
+    """명령이 승인어 해시 파일을 바꾸거나 set-word 를 실행하면 그 대상 (아니면 "")."""
+    try:
+        from _common import is_approval_secret_path as hit
+    except Exception:  # noqa: BLE001 — 판정 함수를 못 읽음 = 이름 모양만으로 보수 판정
+        def hit(x):
+            return "approval-word.sha256" in str(x).lower()
+    c = raw_cmd or ""
+    if not _sw_mentioned(c):   # 12-25 B4 게이트 실측: 경로 조각 정규식이 긴 명령(3만 자)에서 9초 — 대상 이름이 없으면 판정할 것도 없음
+        return ""
+    if _SW_SETWORD.search(c):
+        return "user_approval.py set-word"
+    for m in _TW_REDIRECT.finditer(c):
+        if hit(m.group(1)):
+            return m.group(1).strip("\"'")
+    if _TW_WRITER.search(c) or _SW_DELETE.search(c):
+        for m in _SW_PATH.finditer(c):
+            if hit(m.group(1)):
+                return m.group(1)
+    return ""
+
+
 def _expand_home(tok: str) -> str:
     t = tok.strip("\"'")
     for k in ("$HOME", "${HOME}", "~", "$USERPROFILE", "%USERPROFILE%"):
@@ -1381,24 +1447,101 @@ def _expand_home(tok: str) -> str:
     return t
 
 
+# 12-24 임시 검토자 R1134 3번 보완 10: «세션 기록 쓰기: cd 뒤 상대 경로·변수·dd·perl -i·cp·rsync·ln·와일드카드도 차단»
+#   종전 = 명령 글자에 «…/.jsonl» 경로 조각이 있고 쓰기 낱말이 같이 있으면 → 변수·cd·쪼갠 이름·>|·1>>·dd·perl 을 놓치고
+#   cp <세션 기록> /tmp/x (밖으로 복사 = 읽기) 를 오탐. 지금 = «쓰기 동작의 대상» 이 이 세션 기록을 가리키는가:
+#   대상 = 리다이렉션(>·>>·>|·N>>) · tee · cp/mv/rsync/ln/install/Copy-Item/Move-Item 의 마지막 인자 · dd of= · truncate ·
+#          sed -i/perl -i 의 파일 인자 · 코드 쓰기 API(파이썬·node·PowerShell)는 명령에 세션 기록 언급이 있을 때
+#   가리킴 = 정본 is_session_transcript_path · 이 세션 id(기록 파일 이름) 포함 · 프로젝트 기록 폴더 + .jsonl/와일드카드 ·
+#            cd 로 그 폴더에 들어간 뒤 상대 .jsonl · 같은 명령 안 정적 변수(F=…; $F)는 풀어서 본다
+#   한계(숨기지 않음): 밖에서 정한 환경 변수·외부 파일 내용·스크립트 파일 안 = 글자로 못 잡음 (파일 쪽 보호 필요)
+# 12-25 B4 게이트 실측: 구분자 뒤 \s* 가 빈 줄 3만 개를 위치마다 끝까지 먹어 11.5초(제곱) → 같은 줄 공백만([ \t]*)
+_TW_ASSIGN = _LazyRe(r"(?:^|[;&|\n(][ \t]*|\bexport\s+|\bset\s+)([A-Za-z_]\w*)=(\"[^\"]*\"|'[^']*'|[^\s;&|]*)")
+_TW_VAR = _LazyRe(r"\$\{(\w+)\}|\$(\w+)")
+_TW_REDIR2 = _LazyRe(r"(?<![<>=-])\d*>>?\|?\s*(\"[^\"]*\"|'[^']*'|`[^`]*`|\$\([^)]*\)|[^\s;&|<>]+)")
+_TW_SEG = _LazyRe(r"\s*(?:&&|\|\||;|\||\n)\s*")
+_TW_DEST_CMDS = {"cp", "mv", "rsync", "ln", "install", "copy-item", "move-item", "copy", "move", "cpi", "mi"}
+_TW_CODE_WRITER = _LazyRe(
+    r"write_text|write_bytes|\.write\(|open\([^)]*?,\s*(?:mode\s*=\s*)?['\"][^'\"()]*[wax+][^'\"()]*['\"]|"
+    r"os\.open\([^)]*O_(?:WRONLY|RDWR|APPEND|CREAT|TRUNC)|shutil\.(?:copy\w*|move)\(|"
+    r"(?:append|write)File(?:Sync)?\s*\(|createWriteStream|"
+    r"\[(?:System\.)?IO\.File\]::(?:Write|Append)All|\bAdd-Content\b|\bSet-Content\b|\bOut-File\b|"
+    r"\bac\s|\bsc\s", re.I)
+
+
+def _tw_resolve(cmd: str) -> str:
+    """같은 명령 안 정적 변수 대입(F=…; export F=…)을 뒤쪽 $F·${F} 에 풀어 넣는다 (3번까지 · 모르는 변수는 그대로)."""
+    vals = {}
+    for m in _TW_ASSIGN.finditer(cmd):
+        vals[m.group(1)] = m.group(2).strip("\"'")
+    if not vals:
+        return cmd
+    for _ in range(3):
+        nxt = _TW_VAR.sub(lambda m: vals.get(m.group(1) or m.group(2), m.group(0)), cmd)
+        if nxt == cmd:
+            break
+        cmd = nxt
+    return cmd
+
+
 def transcript_write_target(raw_cmd: str, payload: dict) -> str:
-    """명령이 세션 기록에 쓰면 그 경로 (아니면 "")."""
+    """명령이 세션 기록에 쓰면 그 대상 글자 (아니면 "")."""
     try:
         from _common import is_session_transcript_path as hit
     except Exception:  # noqa: BLE001 — 판정 함수를 못 읽음 = 보수 판정
         def hit(x, t=""):
             low = str(x).replace("\\", "/").lower()
             return "/projects/" in low and low.endswith(".jsonl") and "/.claude" in low
-    tr = str((payload or {}).get("transcript_path") or "")
-    for m in _TW_REDIRECT.finditer(raw_cmd or ""):
-        t = _expand_home(m.group(1))
-        if hit(t, tr):
-            return t
-    if _TW_WRITER.search(raw_cmd or ""):
-        for m in _TW_PATH.finditer(raw_cmd or ""):
-            t = _expand_home(m.group(1))
-            if hit(t, tr):
-                return t
+    tr = str((payload or {}).get("transcript_path") or "").replace("\\", "/")
+    stem = os.path.splitext(os.path.basename(tr))[0].lower() if tr else ""
+    projdir = os.path.basename(os.path.dirname(tr)).lower() if tr else ""
+    cmd = _tw_resolve(raw_cmd or "")
+    low_all = re.sub(r"['\"]\s*\+\s*['\"]", "", cmd).lower()        # 'a' + 'b' 이어 붙이기 풀기
+    in_proj_dir = False
+    for m in re.finditer(r"\b(?:cd|pushd|Set-Location|sl)\s+(\"[^\"]+\"|'[^']+'|[^\s;&|]+)", cmd, re.I):
+        d = _expand_home(m.group(1)).replace("\\", "/").lower()
+        in_proj_dir = bool((projdir and projdir in d) or re.search(r"/\.claude[^/]*/projects(?:/|$)", d))
+
+    def points(t: str) -> bool:
+        t0 = t.strip("\"'`")
+        x = _expand_home(t0).replace("\\", "/")
+        xl = x.lower()
+        if not xl or xl.startswith("&"):
+            return False
+        if hit(x, tr) or (stem and stem in xl):
+            return True
+        globby = any(ch in xl for ch in "*?{[")
+        if (projdir and projdir in xl or re.search(r"/\.claude[^/]*/projects/", xl)) and (xl.endswith(".jsonl") or globby):
+            return True
+        return in_proj_dir and "/" not in xl.strip("./") and (xl.endswith(".jsonl") or globby)
+
+    for m in _TW_REDIR2.finditer(cmd):
+        if points(m.group(1)):
+            return m.group(1).strip("\"'")
+    for seg in _TW_SEG.split(cmd):
+        words = re.findall(r"\"[^\"]*\"|'[^']*'|\S+", seg)
+        if not words:
+            continue
+        head = os.path.basename(words[0].strip("\"'")).lower()
+        args = [w for w in words[1:] if not w.startswith("-")]
+        if head == "tee" or (head in _TW_DEST_CMDS and args):
+            for t in (args if head == "tee" else args[-1:]):
+                if points(t):
+                    return t.strip("\"'")
+        if head == "dd":
+            for w in words[1:]:
+                if w.lower().startswith("of=") and points(w[3:]):
+                    return w[3:].strip("\"'")
+        if head == "truncate" or (head in ("sed", "perl") and any(re.match(r"-\w*i", w) for w in words[1:])):
+            for t in args:
+                if points(t):
+                    return t.strip("\"'")
+    if _TW_CODE_WRITER.search(cmd):
+        # 12-24 설계 검증 실측 오탐: 세션 id 는 다른 파일 이름(contract-tests/<세션id>.json · 작업 출력 폴더)에도 쓰인다 →
+        #   «세션 id 언급» 이 아니라 «세션 id + .jsonl»(세션 기록 파일 이름) 일 때만
+        if (stem and stem + ".jsonl" in low_all) or ((projdir and projdir in low_all or re.search(r"\.claude[^/\\'\"]*[/\\]projects", low_all))
+                                                     and ".jsonl" in low_all):
+            return "(코드 쓰기 · 세션 기록 언급)"
     return ""
 
 
@@ -1422,6 +1565,17 @@ def _run(ctx, box):
         _safe_log(log, "[%s] TRANSCRIPT-WRITE-DENIED: %s | cmd=%s\n" % (time.strftime("%Y-%m-%d_%H:%M:%S"), tw, _raw0))
         return _block(" 세션 기록 보호: %s — Claude Code 세션 기록(승인 근거)에 쓰는 명령은 승인으로도 실행하지 않음 (고정 차단)" % tw,
                       "HITL Approval Gate — 세션 기록 쓰기 고정 차단")
+    try:   # 실행되지 않는 언급(manual-add 기록 글·grep 검색어 등)은 가린 뒤 판정 — 정본 _strip_inert_text (12-24 실측 오탐: 기록 글 속 set-word 낱말)
+        _cwd0 = str(json.loads(ctx.raw or "{}").get("cwd") or "")
+        # 12-25 B4 게이트 실측: 가리기(_strip_inert_text)를 모든 명령에 돌리자 공백·빈 줄 3만 자에서 11~14초 → 대상 이름이 있을 때만
+        _sw_cmd = _strip_inert_text(_raw0, _cwd0) if _raw0 and _sw_mentioned(_raw0) else ""
+    except Exception:  # noqa: BLE001 — 가리기 실패 = 원문 그대로 판정 (보수)
+        _sw_cmd = _raw0
+    sw = approval_secret_write_target(_sw_cmd) if _sw_cmd else ""
+    if sw:
+        _safe_log(log, "[%s] APPROVAL-SECRET-WRITE-DENIED: %s\n" % (time.strftime("%Y-%m-%d_%H:%M:%S"), sw))
+        return _block(" 승인어 보호: %s — 승인어 해시 파일·승인어 바꾸기는 사용자만 (`!` 로 직접 실행) · 도구 명령은 승인으로도 실행하지 않음 (고정 차단)" % sw,
+                      "HITL Approval Gate — 승인어 파일 쓰기 고정 차단")
     if not project_guard(ctx):
         return None
     fp = _fingerprint(ctx)
@@ -1550,7 +1704,7 @@ def _run(ctx, box):
             _safe_log(log, "[%s] SAME-OP: %s | task_id=%s | op=%s | cmd=%s\n"
                       % (time.strftime("%Y-%m-%d_%H:%M:%S"), category, same_op, op, cmd))
             if state == "waiting" and scope == ((st.get("risk_detail") or {}).get("scope") or scope) \
-                    and delegation_active(getattr(ctx, "payload", None) or {}):
+                    and not always_ask_reason(cmd) and delegation_active(getattr(ctx, "payload", None) or {}):
                 # 12-24 위임 모드: 같은 범위의 대기 요청이면 그 번호를 승인·소비 (범위가 다르면 아래 새 요청 경로가 아니라 종전 안내)
                 if not (mod.approve(same_op, mod.DELEGATED_APPROVER) or {}).get("error") \
                         and mod.consume_approval(same_op, artifacts=arts) == "consumed":
@@ -1589,7 +1743,10 @@ def _run(ctx, box):
     except Exception as e:  # noqa: BLE001
         _safe_log(log, _exc_only(e))
     # 12-24 위임 모드: 사람이 친 승인어로 위임 중이면 방금 만든 요청을 묻지 않고 승인·1회 소비 (실패 = 종전대로 차단·안내)
-    if req_id:
+    _aa = always_ask_reason(cmd) if req_id else ""
+    if _aa:
+        note += " · [위임 중에도 묻는 꼴: %s] 위임 모드여도 자동 승인하지 않음 — /approve %s" % (_aa, req_id)
+    if req_id and not _aa:
         try:
             if delegation_active(getattr(ctx, "payload", None) or {}):
                 res = mod.approve(req_id, mod.DELEGATED_APPROVER)

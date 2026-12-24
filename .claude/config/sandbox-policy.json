@@ -216,7 +216,8 @@
       "elevated",
       "network",
       "termination",
-      "browser"
+      "browser",
+      "worktree-cleanup"
     ],
     "extension": [
       "plugins/",

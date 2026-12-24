@@ -542,9 +542,9 @@ def recent_log_issues(cwd: str):
     return v
 
 
-def _control_line(cwd: str) -> str:
-    """R425: _control_line_raw 를 _ttl_value 로 재사용."""
-    return _ttl_value(cwd, "control", lambda: _control_line_raw(cwd))
+def _control_line(cwd: str, sid: str = "") -> str:
+    """R425: _control_line_raw 를 _ttl_value 로 재사용 · 12-24 위임 표시가 세션별이라 캐시 키도 세션별."""
+    return _ttl_value(cwd, "control:" + sid[:8] if sid else "control", lambda: _control_line_raw(cwd, sid))
 
 
 def cost_daily_ledger(cwd: str, model_id: str) -> dict:
@@ -1013,7 +1013,7 @@ def _guess_edits(lines, cut: float, window: float = 7200):
     return n
 
 
-def _control_line_raw(cwd: str) -> str:
+def _control_line_raw(cwd: str, sid: str = "") -> str:
     """R270 통제 줄 — 기존 기록만 사용 (새 훅·감시 X) · 최근 24시간.
       승인차단 = logs/approval-gate.log 의 BLOCK 줄 (pytest 임시 폴더 시험 명령 제외)
       검증skip = logs/trace-events.jsonl 의 regression-gate 가 blocked·unknown 으로 끝난 횟수 (검증이 완료되지 않은 채 끝남)
@@ -1044,8 +1044,18 @@ def _control_line_raw(cwd: str) -> str:
                 m = re.match(r"\[(\d{4}-\d\d-\d\d)_(\d\d:\d\d:\d\d)\]", ln)
                 if m and _dt.strptime(m.group(1) + " " + m.group(2), "%Y-%m-%d %H:%M:%S").timestamp() >= cut:
                     nd += 1
-        with open(os.path.join(cwd, ".claude", "state", "delegation-display.json"), encoding="utf-8") as f:
-            on = bool(json.load(f).get("on"))
+        # 12-24 R1134 3번 보완 12: 자기 세션 표식만 (세션별 파일 · 옛 단일 파일은 그 세션 것일 때만) · 반쯤 쓴 파일 = 표시 안 함
+        _sd = os.path.join(cwd, ".claude", "state")
+        _own = os.path.join(_sd, "delegation-display-%s.json" % sid[:8]) if sid else ""
+        if _own and os.path.isfile(_own):
+            with open(_own, encoding="utf-8") as f:
+                on = bool(json.load(f).get("on"))
+        else:
+            with open(os.path.join(_sd, "delegation-display.json"), encoding="utf-8") as f:
+                _leg = json.load(f)
+            if sid and str(_leg.get("session") or "") != sid[:8]:
+                raise ValueError("다른 세션 표식")
+            on = bool(_leg.get("on"))
         parts.append(f"위임 중 · 자동승인 {nd}" if on else f"위임 꺼짐 · 자동승인 {nd}")
     except (OSError, ValueError, AttributeError):
         pass   # 표식 없음 = 위임을 켠 적 없음 → 표시하지 않음 (0 으로 꾸미지 않음)
@@ -3146,7 +3156,7 @@ def extra_gauges(cwd, data=None):
 
     # 🛡 통제 라인 (2026-10-16 사용자 명시 — 행동 위반 통합)
     # R270 (11-16 전수조사): 기존 기록으로 셀 수 있는 것만 실제 계측 · 기록이 없는 항목은 «미계측» 유지 (0 으로 위장 X)
-    control_line = _control_line(cwd)
+    control_line = _control_line(cwd, str((data or {}).get("session_id") or "") if isinstance(data, dict) else "")
     # §81: 범위위반·임의변경·승인누락·추측수정·검증skip 을 세는 기록이 없다 — ⏳(측정 대기)가 아니라 미구현
 
     # ✅ 검증 라인 (2026-10-16 사용자 명시 — 실제 실행 검증 분리)
@@ -3748,8 +3758,10 @@ def main() -> None:
     final = "\n".join(out)
     # 2026-10-26: debug save — Claude Code 가 실제 호출한 raw output 저장 (사용자 터미널 삐뚤 진단용)
     try:
-        import os as _os
-        dbg = _os.path.join(_os.environ.get("CLAUDE_PROJECT_DIR", "."), ".claude", "state", "last-statusline.txt")
+        dbg_root = _debug_save_root()
+        if not dbg_root:
+            raise OSError("진단 저장 위치 없음")
+        dbg = os.path.join(dbg_root, ".claude", "state", "last-statusline.txt")
         with open(dbg, "w", encoding="utf-8") as _f:
             _f.write(final)
         with open(dbg.replace(".txt", "-cols.txt"), "w", encoding="utf-8") as _f:   # R252 실제 호출 폭 진단
@@ -3758,6 +3770,16 @@ def main() -> None:
     except Exception:
         pass
     print(final)
+
+
+def _debug_save_root() -> str:
+    """진단 파일(last-statusline*.txt) 저장 루트. CLAUDE_PROJECT_DIR 이 있으면 그것.
+    없으면 현재 폴더가 kit 프로젝트 루트(plugins/ 있음)일 때만 «.» · 아니면 "" (안 씀).
+    12-25 실측: 시험·스크립트가 .claude/scripts·tests 폴더 안에서 상태줄을 돌려 .claude/scripts/.claude/state 등에 사본이 생김."""
+    root = os.environ.get("CLAUDE_PROJECT_DIR")
+    if root:
+        return root
+    return "." if os.path.isdir("plugins") and os.path.isdir(os.path.join(".claude", "state")) else ""
 
 
 _RENDER_VOLATILE = (("cost", "total_duration_ms"), ("cost", "total_api_duration_ms"))

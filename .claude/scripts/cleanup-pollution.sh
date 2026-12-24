@@ -8,6 +8,9 @@ PROJECT_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 LOG_DIR="$PROJECT_ROOT/.claude/logs"
 LOG="$LOG_DIR/cleanup-pollution.log"
 mkdir -p "$LOG_DIR"
+# 12-24: 마지막 실행 표식 — Stop 경로(auto-save-next-actions.sh)가 24시간 넘게 정리가 없을 때만 1번 띄우는 기준
+#   (compact 로만 이어지는 세션은 SessionStart 정리 묶음 startup|resume|clear 가 안 돈다 · 12-22 13:29 뒤 0회 실측)
+: > "$PROJECT_ROOT/.claude/state/cleanup-pollution.stamp" 2>/dev/null || true
 
 NOW="$(date '+%Y-%m-%d %H:%M:%S')"
 REMOVED=0
@@ -35,8 +38,13 @@ fi
 
 # 2b. 하위 폴더에 생긴 .claude/ — 훅·statusline 이 cd 한 폴더(pwd)를 루트로 착각해 만든 잔재(10-26 nextjs/src/app/pet 등 9곳).
 #     아래 이름의 파일만 든 폴더만 지운다 — 다른 파일이 있으면 그대로 두고 로그만.
-find "$PROJECT_ROOT" -mindepth 2 -maxdepth 7 -type d -name .claude   -not -path "*/node_modules/*" -not -path "*/.git/*" -not -path "$PROJECT_ROOT/.claude/*" 2>/dev/null | while read -r d; do
-  other=$(find "$d" -type f ! -name token-usage.jsonl ! -name audit-bat-lines.stamp ! -name statusline-stdin.json ! -name current-tasks.json 2>/dev/null | head -1)
+#     12-25: 종전엔 .claude/ 아래를 통째로 빼서 .claude/scripts/.claude·.claude/scripts/tests/.claude (상태줄 진단 사본) 가 남았다
+#       → 빼는 곳을 작업 폴더(worktrees)·백업(backups)·수리 사본(.repair-sandbox)으로 좁히고 진단 사본 이름 2개를 허용
+find "$PROJECT_ROOT" -mindepth 2 -maxdepth 7 -type d -name .claude   -not -path "*/node_modules/*" -not -path "*/.git/*" \
+  -not -path "$PROJECT_ROOT/.claude/worktrees/*" -not -path "$PROJECT_ROOT/.claude/backups/*" -not -path "$PROJECT_ROOT/.repair-sandbox/*" \
+  -not -path "$PROJECT_ROOT/.claude/.claude" 2>/dev/null | while read -r d; do
+  other=$(find "$d" -type f ! -name token-usage.jsonl ! -name audit-bat-lines.stamp ! -name statusline-stdin.json ! -name current-tasks.json \
+    ! -name last-statusline.txt ! -name last-statusline-cols.txt 2>/dev/null | head -1)
   if [ -z "$other" ]; then
     find "$d" -depth -delete 2>/dev/null && log "stray .claude/: ${d#$PROJECT_ROOT/}"
   else
@@ -145,6 +153,20 @@ done
 find "$PROJECT_ROOT/.claude/state" -maxdepth 1 -type f \( -name "band-lines-*.json" -o -name "band-alive-*.json" -o -name "stop-gate-loop-*.json" \) -mtime +2 2>/dev/null | while read -r f; do
   rm -f "$f" && log "band 세션 자료 2d+: $f"
 done
+# 세션별 위임 표시 delegation-display-<세션8>.json · 옛 단일 delegation-display.json (14일+ · 12-24 실측 세션 최장 3.0일 · 2일 넘는 세션 33%
+#   → band 의 2일 기준이면 위임 켜짐 표시가 사라짐 · 표시 전용(보안 판정 근거 아님) · 설계 .ai-collab/evidence/R375/delegation_display_cleanup_5lines_20261224.md)
+find "$PROJECT_ROOT/.claude/state" -maxdepth 1 -type f -name "delegation-display*.json" -mtime +14 2>/dev/null | while read -r f; do
+  rm -f "$f" && log "위임 표시 14d+: $f"
+done
+# kit 시험·게이트가 임시 폴더에 만든 git 작업 폴더 3일+ (잠금 없음·미커밋 변경 0 만 · 강제 없는 git worktree remove · 그 밖은 기록만)
+#   12-24 실측: 등록 22개 · 이 스크립트에 작업 폴더 규칙 0줄 · 판정 lib/worktree-cleanup.sh · 시험 test_worktree_cleanup_20261224.py
+if [ -f "$PROJECT_ROOT/.claude/scripts/lib/worktree-cleanup.sh" ]; then
+  # shellcheck disable=SC1091
+  . "$PROJECT_ROOT/.claude/scripts/lib/worktree-cleanup.sh"
+  worktree_cleanup "$PROJECT_ROOT" 3 2>/dev/null | while read -r line; do
+    case "$line" in 제거*) log "작업 폴더 $line" ;; esac
+  done
+fi
 # cleanup-summary-*.md 자체 30일+ 삭제 (요약 파일 retention)
 find "$PROJECT_ROOT/.claude/state" -maxdepth 1 -type f -name "cleanup-summary-*.md" -mtime +30 2>/dev/null | while read -r f; do
   rm -f "$f" && log "cleanup-summary 30d+: $f"

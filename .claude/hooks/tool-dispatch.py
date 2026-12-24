@@ -470,6 +470,24 @@ def _as_json(text: str):
 _RANK = {"deny": 3, "ask": 2, "defer": 1, "allow": 0}
 
 
+def _json_deny_names(results) -> list:
+    """종료 코드 0 + stdout JSON permissionDecision=deny 로 막은 훅 이름 (secret-scan·block_dangerous_bash 등).
+    12-25 실측: 기록 조건이 rc 2 뿐이라 이 꼴의 차단이 permission-blocks.jsonl·§78 추적에 0건 (22:48 뒤 실제 차단 1건 누락)."""
+    out = []
+    for n, r in results:
+        if r is None or r.rc != 0 or not r.out or "permissionDecision" not in r.out:
+            continue
+        for line in r.out.splitlines():
+            try:
+                j = json.loads(line)
+            except Exception:  # noqa: BLE001
+                continue
+            if isinstance(j, dict) and (j.get("hookSpecificOutput") or {}).get("permissionDecision") == "deny":
+                out.append(n)
+                break
+    return out
+
+
 def _merge(results):
     """[(name, Result)] -> (exit code, stdout 텍스트, stderr 텍스트, 로그용 평문 목록)."""
     blockers, errs, jsons, plain = [], [], [], []
@@ -705,6 +723,34 @@ _NODEV_SUBAGENT_RX = re.compile(r"(?:(?:subagent|agent|codex|gemini|haiku|worker
                                 r"|a[0-9a-f]{16}\b)", re.I)
 NO_DEV_TURN_MAX = 2
 
+# 12-24 22:3x 재현 2회: 셸로 저장소 파일을 고친 턴(cat >> .gitignore)을 «개발 0» 으로 막음 → 셸 쓰기 대상이 임시 경로가 아니면 개발
+#   5줄: .ai-collab/evidence/R375/nodev_bash_write_5lines_20261224.md · python/node 코드 안의 쓰기는 이번 범위 밖(오탐 위험)
+_NODEV_HEREDOC_RX = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?[^\n]*\n.*?\n\1[ \t]*(?=\n|$)", re.S)
+_NODEV_QUOTED_RX = re.compile(r"'[^'\n]*'|\"[^\"\n]*\"")
+_NODEV_SED_I_RX = re.compile(r"\bsed\s+-i\S*\s+(?:'[^']*'|\"[^\"]*\"|\S+)\s+([^\s;&|<>]+)")
+_NODEV_REDIR_RX = re.compile(r"(?<![<\w])(?:\d?>>?\|?|&>)\s*([^\s;&|<>()]+)")
+_NODEV_TEE_RX = re.compile(r"\btee\s+(?:-a\s+)?([^\s;&|<>]+)")
+_NODEV_CPMV_RX = re.compile(r"(?:^|[;&|]\s*|\bthen\s+)(?:cp|mv)\s+([^;&|\n]+)")
+#   쓰기 아님·대상 모름: /dev/* · Windows 출력 버리기 nul · 임시 폴더 · 변수 경로($…= 대상 모름 → 종전 동작)
+_NODEV_TEMP_RX = re.compile(r"^/dev/|^nul$|^(?:/tmp|/var/tmp)(?:/|$)|[\\/](?:Temp|tmp|scratchpad)[\\/]|^\$", re.I)
+
+
+def _shell_repo_write(cmd: str) -> bool:
+    """셸 명령이 임시 경로가 아닌 곳에 파일을 쓰는가 (리다이렉트 · tee · sed -i · cp/mv 대상). 해석 실패 = False (종전 동작)."""
+    try:
+        targets = [m.group(1) for m in _NODEV_SED_I_RX.finditer(cmd)]
+        s = _NODEV_HEREDOC_RX.sub("\n", cmd)            # heredoc 본문의 > 글자는 쓰기가 아님 (첫 줄의 리다이렉트는 남김)
+        s = _NODEV_QUOTED_RX.sub("''", s)               # 따옴표 안 '>' 글자 = 쓰기 아님
+        targets += [m.group(1) for m in _NODEV_REDIR_RX.finditer(s)]
+        targets += [m.group(1) for m in _NODEV_TEE_RX.finditer(s)]
+        for m in _NODEV_CPMV_RX.finditer(s):
+            toks = [t for t in m.group(1).split() if not t.startswith("-")]
+            if len(toks) >= 2:
+                targets.append(toks[-1])
+        return any(t and not t.startswith("&") and t != "''" and not _NODEV_TEMP_RX.search(t) for t in targets)
+    except (re.error, TypeError):
+        return False
+
 
 def _turn_activity(transcript_path: str, tail_bytes: int = 4_000_000) -> dict:
     """대화 기록 끝에서 «이번 턴» = 마지막 사용자 지시(예약 지시 포함) 또는 완료 알림 이후의 도구 호출을 센다.
@@ -752,7 +798,7 @@ def _turn_activity(transcript_path: str, tail_bytes: int = 4_000_000) -> dict:
             cmd = str((b.get("input") or {}).get("command") or "") if isinstance(b.get("input"), dict) else ""
             if cmd and _NODEV_HOLD_RX.search(cmd):     # 보류 명령 = 보류 (사유 글자에 시험 이름이 있어도 개발 아님)
                 holds += 1
-            elif name in _NODEV_EDIT_TOOLS or (cmd and _NODEV_CMD_RX.search(cmd)):
+            elif name in _NODEV_EDIT_TOOLS or (cmd and (_NODEV_CMD_RX.search(cmd) or _shell_repo_write(cmd))):
                 dev += 1
     return {"start_ts": start_ts, "key": key, "dev": dev, "holds": holds, "tools": tools}
 
@@ -1245,7 +1291,8 @@ def main(argv) -> int:
     except Exception:  # noqa: BLE001
         _cid = ""
     _write_resource_log(event, tname, total, cpu, outcomes, _cid)
-    if event == "post" or (event == "pre" and rc == 2):   # §78 도구 시도 기록 (성공 = post · 차단 = pre rc 2 · 실패 = PostToolUseFailure)
+    _denied = _json_deny_names(results) if event == "pre" and rc != 2 else []
+    if event == "post" or (event == "pre" and (rc == 2 or _denied)):   # §78 도구 시도 기록 (성공 = post · 차단 = pre rc 2 · 실패 = PostToolUseFailure)
         try:
             from _common import trace_emit
             ti = (json.loads(raw or "{}").get("tool_input") or {}) if raw else {}
@@ -1257,8 +1304,8 @@ def main(argv) -> int:
                        error="; ".join(problems)[:300] if problems else None)
         except Exception:  # noqa: BLE001
             pass
-    if event == "pre" and rc == 2 and not debug:
-        _observe_self_block(raw, tname, [n for n, r in results if r is not None and r.rc == 2])
+    if event == "pre" and (rc == 2 or _denied) and not debug:
+        _observe_self_block(raw, tname, [n for n, r in results if r is not None and r.rc == 2] + _denied)
 
     if any(t.is_alive() for t in threading.enumerate() if t is not threading.current_thread()):
         sys.stdout.flush()

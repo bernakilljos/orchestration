@@ -16,7 +16,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from _common import load_script, tool_input, tool_name
+from _common import load_script, msys_to_win, tool_input, tool_name
 
 LOG_NAME = "decision-commit-link.jsonl"
 LOG_MAX_BYTES = 1024 * 1024
@@ -52,7 +52,7 @@ def _repo_dir(cmd: str, cwd: str) -> str:
         target = shlex.split(target)[0]
     except ValueError:
         target = target.strip("\"'")
-    p = Path(target)
+    p = Path(msys_to_win(target))   # 12-25 7eeb42a1: `cd /c/...` 가 C:\c\... 로 붙어 HEAD 조회 실패하던 누락 159건
     return str(p if p.is_absolute() else Path(cwd) / p)
 
 

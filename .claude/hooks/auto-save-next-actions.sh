@@ -16,6 +16,15 @@ INPUT="$(cat 2>/dev/null || true)"
 #   SessionEnd 는 같은 훅이 동기로 등록돼 있어 실행하지 않는다 (종료를 기다리게 하지 않음 · 다음 Stop 이 처리).
 case "$INPUT" in
   *'"hook_event_name"'*'"Stop"'*|*'"hook_event_name":"Stop"'*)
-    printf '%s' "$INPUT" | "$PY" -X utf8 "${CLAUDE_PROJECT_DIR:-$PWD}/.claude/scripts/own-cleanup.py" run >/dev/null 2>&1 || true ;;
+    printf '%s' "$INPUT" | "$PY" -X utf8 "${CLAUDE_PROJECT_DIR:-$PWD}/.claude/scripts/own-cleanup.py" run >/dev/null 2>&1 || true
+    # 12-24: compact 로만 이어지는 세션은 SessionStart 정리(startup|resume|clear 묶음 · 12-15 compact 제외 결정)가 안 돈다
+    #   → 정리 표식이 24시간 넘었을 때만 정리 1개를 백그라운드로 (표식을 먼저 써서 매 Stop 폭주·동시 세션 겹침 방지 · 쓰기 실패 = 안 띄움)
+    #   시각 비교는 python (coreutils find/stat 이 PATH 에 없을 수 있음) · 설정 파일 정리 등록은 그대로 1개
+    ST="${CLAUDE_PROJECT_DIR:-$PWD}/.claude/state/cleanup-pollution.stamp"
+    if ! "$PY" -c 'import os,sys,time;p=sys.argv[1];sys.exit(0 if os.path.isfile(p) and time.time()-os.path.getmtime(p)<86400 else 1)' "$ST" 2>/dev/null; then
+      if { : > "$ST"; } 2>/dev/null; then
+        nohup bash "${CLAUDE_PROJECT_DIR:-$PWD}/.claude/scripts/cleanup-pollution.sh" >/dev/null 2>&1 &
+      fi
+    fi ;;
 esac
 exit 0

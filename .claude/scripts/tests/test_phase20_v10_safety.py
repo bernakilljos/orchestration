@@ -1414,7 +1414,10 @@ def test_statusline_output_rows_align_and_fit_columns():
                       "workspace": {"current_dir": str(ROOT), "project_dir": str(ROOT)}})
     r = subprocess.run([sys.executable, "-X", "utf8", str(SCRIPTS / "statusline_context.py")], input=inp,
                        capture_output=True, text=True, encoding="utf-8", timeout=60,
-                       env={**os.environ, "COLUMNS": "120", "CLAUDE_PROJECT_DIR": str(ROOT)})
+                       env={**os.environ, "COLUMNS": "120", "CLAUDE_PROJECT_DIR": str(ROOT),
+                            # 12-24 f6b683ab: 실제 kit 을 작업 폴더로 넘겨 운영 .claude/state/band-lines.json(공유)·band-lines-p20-sl.json 을
+                            #   게이트마다 시험 값으로 덮던 것 → 기존 격리 변수로 띠 자료 쓰기·백그라운드 측정 끔 (줄 맞춤·폭 계약은 그대로)
+                            "STATUSLINE_NO_BAND": "1", "STATUSLINE_NO_SPAWN": "1"})
     strip = lambda s: re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", s)
     rows = r.stdout.rstrip("\n").split("\n")
     content = [x for x in rows if strip(x).strip()]

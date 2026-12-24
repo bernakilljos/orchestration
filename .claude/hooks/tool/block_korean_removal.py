@@ -7,6 +7,8 @@ import re
 
 from _common import Result
 
+TAG = "block-korean-removal"
+
 KR = re.compile(r"[가-힣]")
 
 
@@ -16,11 +18,14 @@ def run(ctx):
     raw = ctx.raw
     if not raw.strip():
         return None
+    # 12-25 유형 A (판정 불가 = 차단): 입력 해석 실패·dict 아님은 무엇을 고치는지 알 수 없어 통과시키지 않는다
     try:
         data = json.loads(raw)
-    except Exception:
-        return None
-    if not isinstance(data, dict) or data.get("tool_name", "") != "Edit":
+    except Exception as e:  # noqa: BLE001
+        return Result(2, "", "[%s] 도구 입력 해석 실패 — 판정할 수 없어 차단 (%s)" % (TAG, type(e).__name__))
+    if not isinstance(data, dict):
+        return Result(2, "", "[%s] 도구 입력이 객체가 아님 — 판정할 수 없어 차단" % TAG)
+    if data.get("tool_name", "") != "Edit":
         return None
     ti = data.get("tool_input", {}) or {}
     old = ti.get("old_string", "") or ""

@@ -112,6 +112,17 @@
       "hooks": [
         "verify-teaching-doc-sections.py"
       ]
+    },
+    {
+      "replaced_by": "",
+      "since": "2026-12-25",
+      "_why": "R375@4e032ad0 — kit 4f4a5b3b(11-18)·template 에서 지운 빈 자리표시(command true + _disabled_command) 가 전파 대상(IFRS·ICMAI 등)에 남던 것 · command 가 정확히 true 이고 _disabled_command 파일명이 일치할 때만 제거",
+      "hooks": [],
+      "disabled_placeholders": [
+        "post-edit-test-gen.sh",
+        "post-sec-doc.sh",
+        "post-test-sec-scan.sh"
+      ]
     }
   ],
   "Stop": [
@@ -159,6 +170,15 @@
       "reason": "2026-10-12 폐기된 noop (exit 0 만 함)",
       "hooks": [
         "mcp-autostart.sh"
+      ]
+    },
+    {
+      "replaced_by": "",
+      "since": "2026-12-25",
+      "_why": "R375@4e032ad0 — kit 4f4a5b3b(11-18)·template 에서 지운 빈 자리표시(command true + _disabled_command) 가 전파 대상(IFRS·ICMAI 등)에 남던 것 · command 가 정확히 true 이고 _disabled_command 파일명이 일치할 때만 제거",
+      "hooks": [],
+      "disabled_placeholders": [
+        "install-sec-tools.sh"
       ]
     }
   ],

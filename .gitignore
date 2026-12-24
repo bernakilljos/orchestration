@@ -175,3 +175,9 @@ outputs/
 
 # 12-21 R375 7d710b12: test_contract_tests_nodeid 가 하위 pytest 로 돌리는 임시 시험 파일 자리
 .claude/scripts/tests/_t00_runtime/
+
+# 12-24 원자적 쓰기 임시 파일 (강제 종료 때만 남음 · doc-publish 가 폴더 경로를 add -A 해도 올라가지 않게)
+#   꼴: <파일>.<pid>.tmp · .<파일>.<무작위>.tmp/.part(tempfile.mkstemp) · (옛 <파일>.tmp<pid> 는 .claude/state 안이라 이미 무시 —
+#   *.tmp[0-9]* 는 data.tmp2026.md 같은 정상 문서까지 무시해 넣지 않음)
+*.tmp
+*.part

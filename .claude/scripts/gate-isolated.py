@@ -351,6 +351,7 @@ def run(repo: Path, runner=None, _shared: bool = False, snap: dict | None = None
         print(f"[gate-isolated] 잠금 상태 확인 불가 ({lock.name}) — 실행 안 함 (미검증)")
         return 1
     _finished = False
+    _raised = False        # 12-24 영역 4 실측: 검증 거부 조기 종료(return 1)도 «끝까지 돈 실행» — 예외로 끝날 때만 True (표식 유지 = 중단 판정)
     _run_t0 = __import__("time").time()     # 12-24 A1 하루 게이트 횟수·합계 계측 (덮어쓰지 않는 실행별 기록)
     try:
         import time as _t
@@ -425,18 +426,22 @@ def run(repo: Path, runner=None, _shared: bool = False, snap: dict | None = None
         ok = publish(repo, tree, keep)
         print(f"[gate-isolated] 종료 코드 {rc} · 결과 {keep.name} · 정본 {'복사' if ok else '복사 안 함 — 시험 중 다시 스테이징됨'}")
         return rc if ok or rc != 0 or snap else 4
+    except BaseException:
+        _raised = True
+        raise
     finally:
         if snap:
             _drop_worktree(repo, worktree_path(repo, tree))
         # 12-24 상태 찌꺼기: 진행 표시(running.json · 정보용)를 끝나도 남겨 트리별 파일이 쌓이던 것 → 내 pid 가 쓴 것만 지움
         #   (잠금은 놓기 전 · 다른 주인이 다시 쓴 표시는 pid 가 달라 그대로 · 결과를 다 쓴 정상 종료일 때만 — 예외·중단은 남겨 web-control «중단» 판정 유지)
         try:
-            if _finished and json.loads(running.read_text(encoding="utf-8")).get("pid") == os.getpid():
+            if not _raised and json.loads(running.read_text(encoding="utf-8")).get("pid") == os.getpid():
                 running.unlink()
         except (OSError, ValueError, AttributeError):
             pass
         _gate_run_log(repo, tree, _run_t0, _finished)
-        if not _finished:     # 예외 종료: 표식은 남기되(중단 판정용) 이미 기록했음을 적어 다음 실행이 중단을 두 번 세지 않게
+        if _raised:           # 예외 종료: 표식은 남기되(중단 판정용) 이미 기록했음을 적어 다음 실행이 중단을 두 번 세지 않게
+            #   (12-24: 종전 조건 «not _finished» 는 검증 거부 조기 종료(return 1)까지 중단으로 셌다 — 게이트 4차 bf79640b 표식 잔존)
             try:
                 _d = json.loads(running.read_text(encoding="utf-8"))
                 if _d.get("pid") == os.getpid():

@@ -174,10 +174,20 @@ while IFS= read -r -d '' docx; do
   fi
 done < <(changed_files '\.docx$')
 
+# 12-24 결함 점검: 바뀐 pptx 1개에도 --dir 없이 outputs/ppt* 전부(무관한 폴더까지) 검사·보고서 덮어쓰기 + pptx 마다 반복
+#   → outputs/<ppt…>/ 아래면 그 폴더만 · 같은 폴더는 1회 · 그 밖 경로는 종전 그대로(검사기 기본 범위)
+_PPT_SEEN="|"
 while IFS= read -r -d '' pptx; do
   [ -f "$PROJECT_ROOT/$pptx" ] || continue
+  _PPT_ARGS=()
+  if [[ "$pptx" =~ ^outputs/(ppt[^/]*)/ ]]; then
+    _PPT_ARGS=(--dir "outputs/${BASH_REMATCH[1]}")
+  fi
+  _PPT_KEY="${_PPT_ARGS[*]:-ALL}"
+  case "$_PPT_SEEN" in *"|$_PPT_KEY|"*) continue ;; esac
+  _PPT_SEEN="${_PPT_SEEN}${_PPT_KEY}|"
   if [ -f "$PROJECT_ROOT/.claude/scripts/verify-ppt-overflow.py" ]; then
-    RESULT=$(python -X utf8 "$PROJECT_ROOT/.claude/scripts/verify-ppt-overflow.py" 2>&1) && _RC=0 || _RC=$?
+    RESULT=$(python -X utf8 "$PROJECT_ROOT/.claude/scripts/verify-ppt-overflow.py" "${_PPT_ARGS[@]}" 2>&1) && _RC=0 || _RC=$?
     _tool_crash "pptx overflow: $pptx" "$_RC" "$RESULT" '\[!\]'
     if echo "$RESULT" | grep -q '\[!\]'; then
       echo "[VERIFY WARN] pptx overflow suspects: $pptx (manual Read tool 검증 권장)"

@@ -36,10 +36,12 @@ def run(ctx):
     state_file = _ROOT / ".claude" / "state" / "scope-lock.json"
     if not state_file.exists():
         return None
+    # 12-25 유형 A (판정 불가 = 차단): 범위 고정이 켜져 있는데 판정 중 예외면 범위 밖 수정이 그대로 통과하던 것
     try:
         allowed, cfg = _check(fp)
-    except Exception:
-        return None
+    except Exception as e:  # noqa: BLE001
+        return Result(2, "", "[scope-lock] 범위 판정 실패(%s) — 판정할 수 없어 차단 · 상태 파일 확인 또는 해제: /scope deactivate"
+                      % type(e).__name__)
     if allowed:
         return None
     mode = (cfg or {}).get("mode", "warn")

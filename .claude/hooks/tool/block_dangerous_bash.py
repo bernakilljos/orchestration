@@ -15,7 +15,7 @@ from _common import Result, py_stdin_text
 
 UNIVERSAL = [r"\bdd\s+if=", r"\bshutdown\b", r"\breboot\b", r"\bpoweroff\b"]
 UNIX_LIKE = [r"\brm\s+-rf\b", r"\brm\s+-fr\b", r"\brm\s+-r\s+-f\b", r"\bmkfs\."]
-WINDOWS = [r"\bdel\s+/s\s+/q\b", r"\brmdir\s+/s\s+/q\b", r"\bformat\s+[a-zA-Z]:\b",
+WINDOWS = [r"\bdel\s+/s\s+/q\b", r"\brmdir\s+/s\s+/q\b", r"\bformat\s+[a-zA-Z]:(?!\w)",   # 12-25: 콜론 뒤 \b 는 명령 끝 «format c:» 를 못 잡았다
            r"\bRemove-Item\b.*\s-Recurse\b.*\s-Force\b"]
 
 # 2026-11-05 PowerShell 어휘 — Remove-Item 별칭 6종·-Recurse 축약·파이프 삭제 (Microsoft Remove-Item 문서)
@@ -162,13 +162,23 @@ def _grep_repeat_too_big(cmd: str) -> int:
     return worst
 
 
+def _deny_unjudgeable(why: str):
+    out = {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+                                  "permissionDecisionReason": "[BLOCK] block-dangerous-bash: %s - 판정할 수 없어 차단" % why}}
+    return Result(0, json.dumps(out), "")
+
+
 def run(ctx):
+    # 12-25 유형 A (판정 불가 = 차단): 필수 검사(REQUIRED_PRE)인데 입력 해석 실패·객체 아님을 None(할 말 없음)으로 통과시키던 것
+    text = py_stdin_text(ctx)
+    if not text.strip():
+        return None                     # 빈 입력 = 도구 호출 아님
     try:
-        payload = json.loads(py_stdin_text(ctx))
-    except Exception:
-        return None
+        payload = json.loads(text)
+    except Exception as e:  # noqa: BLE001
+        return _deny_unjudgeable("input parse failed (%s)" % type(e).__name__)
     if not isinstance(payload, dict):
-        return None
+        return _deny_unjudgeable("input is not an object")
     ti = payload.get("tool_input", {}) or {}
     cmd = ti.get("command") or ""
     if not isinstance(cmd, str) or not cmd.strip():

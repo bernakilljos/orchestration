@@ -234,14 +234,18 @@ def _approve_by_word(ctx, prompt: str):
 # 12-24 감사 #8: «위임 해제» 정확한 꼴만 받아 «위임 해제해»·«위임 꺼줘» 는 안 꺼지고 알림도 없던 것 → 끄는 쪽은 안전한 방향이라 넓게
 #   (위임 + 해제·끄기·중지·그만·취소 · 짧은 어미) · 부정(«하지 마»·«말고»·«않») 은 제외 · 판정 정본 1곳 (approval_gate_detect 도 이것을 쓴다)
 _DELEGATION_OFF = re.compile(r"\s*(?:승인어\s*)?위임\s*(?:모드\s*)?(?:해제|꺼|끄|끔|중지|중단|그만|취소|off)[가-힣\s.!~]{0,8}", re.I)
-_DELEGATION_OFF_ANY = re.compile(r"위임\s*(?:모드\s*)?(?:해제|꺼|끄|끔|중지|중단|그만|취소)", re.I)
+# 12-24 임시 검토자 R1134 3번 보완 8: «위임» 과 끄는 말이 한 입력에 같이 있으면 끈다 (조사·순서·띄어쓰기 무관 · «위임을 꺼줘»·«꺼줘 위임»)
+#   끄는 말 = 해제·꺼·끄·끔·끝·종료·중지·중단·멈춰·멈추·그만·취소·off · 종전 «위임 바로 뒤» 만 받아 조사가 끼면 안 꺼졌다
+_DELEGATION_WORD = re.compile(r"위임")
+_DELEGATION_OFF_ANY = re.compile(r"해제|꺼|끄|끔|끝|종료|중지|중단|멈춰|멈추|그만|취소|\boff\b", re.I)
 _DELEGATION_OFF_NEG = re.compile(r"(하지\s*마|말고|않|안\s*해|금지|\?|？)")
 
 
 def is_delegation_off(text: str) -> bool:
     t = (text or "").strip()
     # 끄는 쪽은 안전한 방향 → 다른 지시가 붙은 문장(«위임 해제하고 배포도 해줘»)도 끈다 · 단 부정·질문·붙여 넣은 글(<)은 제외
-    return (bool(t) and len(t) <= 300 and "<" not in t and bool(_DELEGATION_OFF_ANY.search(t))
+    return (bool(t) and len(t) <= 300 and "<" not in t and bool(_DELEGATION_WORD.search(t))
+            and bool(_DELEGATION_OFF_ANY.search(t))
             and not _DELEGATION_OFF_NEG.search(t))
 _DELEGATION_ON_MSG = (" · [위임 켜짐] 이 세션에서 앞으로 생기는 승인 요청은 묻지 않고 자동 승인된다 (기한 300,000,000시간 · "
                       "끄기 = «위임 해제» 단독 입력 · 고정 차단 꼴과 Claude Code 자체 권한 검사는 별개)")
@@ -253,10 +257,27 @@ def _delegation_marker(ctx, on: bool) -> None:
     try:
         import time as _t
         sid = ctx.field("session_id") or ""
-        d = os.path.join(ctx.project_dir, ".claude", "state")
+        # 12-24 22:2x: 승인 DB·승인 기록과 같은 루트 (approval_gate_detect._gate_log_dir R270 과 같은 규칙) — 시험이 DB 만
+        #   ORCHESTRATION_ROOT(임시)로 돌리고 project_dir 는 실제 kit 이라 운영 상태 폴더에 시험 표식 8개(sA·s-secret 등)가 남던 것 ·
+        #   평상시(변수 없음 · 운영 설정·스크립트 어디에도 이 값을 정하지 않음) 경로는 그대로 = 상태줄이 읽는 작업 폴더
+        _alt = os.environ.get("ORCHESTRATION_ROOT")
+        d = os.path.join(_alt or ctx.project_dir, ".claude", "state")
         os.makedirs(d, exist_ok=True)
-        with open(os.path.join(d, "delegation-display.json"), "w", encoding="utf-8") as f:
-            json.dump({"on": bool(on), "session": sid[:8], "ts": int(_t.time())}, f)
+        # 12-24 R1134 3번 보완 12: 세션별 파일 (종전 1개 파일을 모든 세션 상태줄이 읽어 A 가 켜면 B 에도 «위임 중») ·
+        #   임시 이름 → 이름 바꾸기 (강제 종료 때 반쯤 쓴 표식이 본 파일에 남지 않음)
+        dst = os.path.join(d, "delegation-display-%s.json" % (sid[:8] or "nosess"))
+        # 임시 이름 = <파일>.<pid>.tmp (cleanup-pollution.sh 8절 «state *.tmp 3일+» 가 잡는 꼴 · 종전 .tmp<pid> 는 정리 규칙 밖)
+        tmp = "%s.%d.tmp" % (dst, os.getpid())
+        try:
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump({"on": bool(on), "session": sid[:8], "ts": int(_t.time())}, f)
+            os.replace(tmp, dst)
+        except BaseException:
+            try:
+                os.remove(tmp)                  # 예외 = 반쯤 쓴 임시 파일 남기지 않음 (본 파일은 그대로)
+            except OSError:
+                pass
+            raise
     except Exception:  # noqa: BLE001 — 표시용 · 실패는 무시
         pass
 
