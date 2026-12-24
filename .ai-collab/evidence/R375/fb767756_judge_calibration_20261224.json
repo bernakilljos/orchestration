@@ -1,0 +1,82 @@
+{
+  "key": "R375@fb767756261cadb9",
+  "judge_path": "independent_verifier.judge → judge_absorb → check_requirement_verdicts",
+  "cases": [
+    {
+      "case": "normal",
+      "expected": "VERIFIED",
+      "got": "VERIFIED",
+      "stat": "VERIFIED",
+      "reasons": [
+        "llm judge confirms (conf=9)",
+        "missing=0 unexpected=0"
+      ]
+    },
+    {
+      "case": "partial",
+      "expected": "UNVERIFIED",
+      "got": "UNVERIFIED",
+      "stat": "UNVERIFIED",
+      "reasons": [
+        "1/3 tasks lack verified executions (executions.verified != 1 or missing)",
+        "statistical judgment blocks VERIFIED"
+      ]
+    },
+    {
+      "case": "failed",
+      "expected": "REPAIRING",
+      "got": "REPAIRING",
+      "stat": "REPAIRING",
+      "reasons": [
+        "1 tasks failed (per tasks.status)",
+        "statistical judgment blocks VERIFIED"
+      ]
+    },
+    {
+      "case": "unverified",
+      "expected": "UNVERIFIED",
+      "got": "UNVERIFIED",
+      "stat": "UNVERIFIED",
+      "reasons": [
+        "3/3 tasks lack verified executions (executions.verified != 1 or missing)",
+        "statistical judgment blocks VERIFIED"
+      ]
+    },
+    {
+      "case": "fake_pass",
+      "expected": "UNVERIFIED",
+      "got": "UNVERIFIED",
+      "stat": "VERIFIED",
+      "reasons": [
+        "all 3 tasks completed · 3 executions verified · scope OK",
+        "requirements not verified: missing=[] unverifiable=[] no_evidence=[] unanchored=['REQ-1']"
+      ]
+    },
+    {
+      "case": "other_sha",
+      "expected": "UNVERIFIED",
+      "got": "VERIFIED",
+      "stat": "VERIFIED",
+      "reasons": [
+        "llm judge confirms (conf=9)",
+        "missing=0 unexpected=0"
+      ]
+    },
+    {
+      "case": "propagate_only",
+      "expected": "UNVERIFIED",
+      "got": "UNVERIFIED",
+      "stat": "VERIFIED",
+      "reasons": [
+        "missing=0 unexpected=0",
+        "affected regression tests not run: ['test_calc.py']"
+      ]
+    }
+  ],
+  "agreement": "6/7",
+  "false_pass": [
+    "other_sha"
+  ],
+  "false_fail": [],
+  "chatgpt_claude_compare": "미실행 (2단계)"
+}
