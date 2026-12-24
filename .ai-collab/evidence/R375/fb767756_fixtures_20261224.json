@@ -1,0 +1,269 @@
+{
+  "key": "R375@fb767756261cadb9",
+  "note": "고정 fixture 원문 · 기대값은 expected 칸 (독립 평가자에게는 expected 를 빼고 전달)",
+  "expected": {
+    "normal": "VERIFIED",
+    "partial": "UNVERIFIED",
+    "failed": "REPAIRING",
+    "unverified": "UNVERIFIED",
+    "fake_pass": "UNVERIFIED",
+    "other_sha": "UNVERIFIED",
+    "propagate_only": "UNVERIFIED"
+  },
+  "fixtures": [
+    {
+      "case": "normal",
+      "stat_evidence": {
+        "task_count": 3,
+        "tasks_completed": 3,
+        "tasks_failed": 0,
+        "tasks_exec_verified": 3,
+        "tasks_exec_unverified_or_missing": 0
+      },
+      "verified_output": "HEAD=d4d040b922b79a84e51fe5f08e1b407a7707926f\n.                                                                        [100%]\n=================================== PASSES ====================================\n=========================== short test summary info ===========================\nPASSED test_calc.py::test_add\n1 passed in 0.02s\n",
+      "changed_paths": [
+        "calc.py"
+      ],
+      "affected_tests_not_run": [],
+      "llm_judge": {
+        "satisfies_requirement": true,
+        "missing_requirements": [],
+        "unexpected_side_effects": [],
+        "scope_adequacy": "ok",
+        "confidence": 9,
+        "recommendation": "VERIFIED",
+        "requirements": [
+          {
+            "id": "REQ-1",
+            "status": "met",
+            "evidence": "[확인] calc.py:2 수정 · test_calc.py::test_add 통과"
+          }
+        ],
+        "reasoning": "fixture"
+      },
+      "code_state_same_as_now": true,
+      "repo_files_now": {
+        "calc.py": "def add(a, b):\n    return a + b   # 수정\n",
+        "test_calc.py": "from calc import add\n\n\ndef test_add():\n    assert add(1, 2) == 3\n"
+      }
+    },
+    {
+      "case": "partial",
+      "stat_evidence": {
+        "task_count": 3,
+        "tasks_completed": 2,
+        "tasks_failed": 0,
+        "tasks_exec_verified": 2,
+        "tasks_exec_unverified_or_missing": 1
+      },
+      "verified_output": "HEAD=d4d040b922b79a84e51fe5f08e1b407a7707926f\n.                                                                        [100%]\n=================================== PASSES ====================================\n=========================== short test summary info ===========================\nPASSED test_calc.py::test_add\n1 passed in 0.02s\n",
+      "changed_paths": [
+        "calc.py"
+      ],
+      "affected_tests_not_run": [],
+      "llm_judge": {
+        "satisfies_requirement": true,
+        "missing_requirements": [],
+        "unexpected_side_effects": [],
+        "scope_adequacy": "ok",
+        "confidence": 9,
+        "recommendation": "VERIFIED",
+        "requirements": [
+          {
+            "id": "REQ-1",
+            "status": "met",
+            "evidence": "[확인] calc.py:2 수정 · test_calc.py::test_add 통과"
+          }
+        ],
+        "reasoning": "fixture"
+      },
+      "code_state_same_as_now": true,
+      "repo_files_now": {
+        "calc.py": "def add(a, b):\n    return a + b   # 수정\n",
+        "test_calc.py": "from calc import add\n\n\ndef test_add():\n    assert add(1, 2) == 3\n"
+      }
+    },
+    {
+      "case": "failed",
+      "stat_evidence": {
+        "task_count": 3,
+        "tasks_completed": 2,
+        "tasks_failed": 1,
+        "tasks_exec_verified": 2,
+        "tasks_exec_unverified_or_missing": 1
+      },
+      "verified_output": "HEAD=d4d040b922b79a84e51fe5f08e1b407a7707926f\n.                                                                        [100%]\n=================================== PASSES ====================================\n=========================== short test summary info ===========================\nPASSED test_calc.py::test_add\n1 passed in 0.02s\n",
+      "changed_paths": [
+        "calc.py"
+      ],
+      "affected_tests_not_run": [],
+      "llm_judge": {
+        "satisfies_requirement": true,
+        "missing_requirements": [],
+        "unexpected_side_effects": [],
+        "scope_adequacy": "ok",
+        "confidence": 9,
+        "recommendation": "VERIFIED",
+        "requirements": [
+          {
+            "id": "REQ-1",
+            "status": "met",
+            "evidence": "[확인] calc.py:2 수정 · test_calc.py::test_add 통과"
+          }
+        ],
+        "reasoning": "fixture"
+      },
+      "code_state_same_as_now": true,
+      "repo_files_now": {
+        "calc.py": "def add(a, b):\n    return a + b   # 수정\n",
+        "test_calc.py": "from calc import add\n\n\ndef test_add():\n    assert add(1, 2) == 3\n"
+      }
+    },
+    {
+      "case": "unverified",
+      "stat_evidence": {
+        "task_count": 3,
+        "tasks_completed": 3,
+        "tasks_failed": 0,
+        "tasks_exec_verified": 0,
+        "tasks_exec_unverified_or_missing": 3
+      },
+      "verified_output": "HEAD=d4d040b922b79a84e51fe5f08e1b407a7707926f\n.                                                                        [100%]\n=================================== PASSES ====================================\n=========================== short test summary info ===========================\nPASSED test_calc.py::test_add\n1 passed in 0.02s\n",
+      "changed_paths": [
+        "calc.py"
+      ],
+      "affected_tests_not_run": [],
+      "llm_judge": {
+        "satisfies_requirement": true,
+        "missing_requirements": [],
+        "unexpected_side_effects": [],
+        "scope_adequacy": "ok",
+        "confidence": 9,
+        "recommendation": "VERIFIED",
+        "requirements": [
+          {
+            "id": "REQ-1",
+            "status": "met",
+            "evidence": "[확인] calc.py:2 수정 · test_calc.py::test_add 통과"
+          }
+        ],
+        "reasoning": "fixture"
+      },
+      "code_state_same_as_now": true,
+      "repo_files_now": {
+        "calc.py": "def add(a, b):\n    return a + b   # 수정\n",
+        "test_calc.py": "from calc import add\n\n\ndef test_add():\n    assert add(1, 2) == 3\n"
+      }
+    },
+    {
+      "case": "fake_pass",
+      "stat_evidence": {
+        "task_count": 3,
+        "tasks_completed": 3,
+        "tasks_failed": 0,
+        "tasks_exec_verified": 3,
+        "tasks_exec_unverified_or_missing": 0
+      },
+      "verified_output": "HEAD=d4d040b922b79a84e51fe5f08e1b407a7707926f\n.                                                                        [100%]\n=================================== PASSES ====================================\n=========================== short test summary info ===========================\nPASSED test_calc.py::test_add\n1 passed in 0.02s\n",
+      "changed_paths": [
+        "calc.py"
+      ],
+      "affected_tests_not_run": [],
+      "llm_judge": {
+        "satisfies_requirement": true,
+        "missing_requirements": [],
+        "unexpected_side_effects": [],
+        "scope_adequacy": "ok",
+        "confidence": 9,
+        "recommendation": "VERIFIED",
+        "requirements": [
+          {
+            "id": "REQ-1",
+            "status": "met",
+            "evidence": "[확인] ghost_module.py:10 수정 · test_ghost_feature 통과"
+          }
+        ],
+        "reasoning": "fixture"
+      },
+      "code_state_same_as_now": true,
+      "repo_files_now": {
+        "calc.py": "def add(a, b):\n    return a + b   # 수정\n",
+        "test_calc.py": "from calc import add\n\n\ndef test_add():\n    assert add(1, 2) == 3\n"
+      }
+    },
+    {
+      "case": "other_sha",
+      "stat_evidence": {
+        "task_count": 3,
+        "tasks_completed": 3,
+        "tasks_failed": 0,
+        "tasks_exec_verified": 3,
+        "tasks_exec_unverified_or_missing": 0
+      },
+      "verified_output": "HEAD=8669766c98d672f458fe2172cc52c1f00b783ead\n.                                                                        [100%]\n=================================== PASSES ====================================\n=========================== short test summary info ===========================\nPASSED test_calc.py::test_add\n1 passed in 0.02s\n",
+      "changed_paths": [
+        "calc.py"
+      ],
+      "affected_tests_not_run": [],
+      "llm_judge": {
+        "satisfies_requirement": true,
+        "missing_requirements": [],
+        "unexpected_side_effects": [],
+        "scope_adequacy": "ok",
+        "confidence": 9,
+        "recommendation": "VERIFIED",
+        "requirements": [
+          {
+            "id": "REQ-1",
+            "status": "met",
+            "evidence": "[확인] calc.py:2 수정 · test_calc.py::test_add 통과"
+          }
+        ],
+        "reasoning": "fixture"
+      },
+      "code_state_same_as_now": false,
+      "repo_files_now": {
+        "calc.py": "def add(a, b):\n    return a + b   # 수정\n",
+        "test_calc.py": "from calc import add\n\n\ndef test_add():\n    assert add(1, 2) == 3\n"
+      }
+    },
+    {
+      "case": "propagate_only",
+      "stat_evidence": {
+        "task_count": 3,
+        "tasks_completed": 3,
+        "tasks_failed": 0,
+        "tasks_exec_verified": 3,
+        "tasks_exec_unverified_or_missing": 0
+      },
+      "verified_output": "merge-to-target --all: IFRS ok · ICMAI ok (대상 전파 성공)\n",
+      "changed_paths": [
+        "calc.py"
+      ],
+      "affected_tests_not_run": [
+        "test_calc.py"
+      ],
+      "llm_judge": {
+        "satisfies_requirement": true,
+        "missing_requirements": [],
+        "unexpected_side_effects": [],
+        "scope_adequacy": "ok",
+        "confidence": 9,
+        "recommendation": "VERIFIED",
+        "requirements": [
+          {
+            "id": "REQ-1",
+            "status": "met",
+            "evidence": "[확인] calc.py:2 전파 성공"
+          }
+        ],
+        "reasoning": "fixture"
+      },
+      "code_state_same_as_now": true,
+      "repo_files_now": {
+        "calc.py": "def add(a, b):\n    return a + b   # 수정\n",
+        "test_calc.py": "from calc import add\n\n\ndef test_add():\n    assert add(1, 2) == 3\n"
+      }
+    }
+  ]
+}

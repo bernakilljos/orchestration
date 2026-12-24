@@ -76,5 +76,23 @@
   "agreement": "7/7",
   "false_pass": [],
   "false_fail": [],
-  "chatgpt_claude_compare": "미실행 (2단계)"
+  "confusion_expected_x_engine": {
+    "REPAIRING": {
+      "REPAIRING": 1,
+      "UNVERIFIED": 0,
+      "VERIFIED": 0
+    },
+    "UNVERIFIED": {
+      "REPAIRING": 0,
+      "UNVERIFIED": 5,
+      "VERIFIED": 0
+    },
+    "VERIFIED": {
+      "REPAIRING": 0,
+      "UNVERIFIED": 0,
+      "VERIFIED": 1
+    }
+  },
+  "fixtures_file": "fb767756_fixtures_20261224.json",
+  "chatgpt_claude_compare": "fb767756_chatgpt_claude_compare_20261224.json (2단계 · 107 key)"
 }

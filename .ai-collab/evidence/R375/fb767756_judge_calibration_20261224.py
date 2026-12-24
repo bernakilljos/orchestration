@@ -118,8 +118,18 @@ def run_case(name, tmp: Path, ctx) -> dict:
         encoding="utf-8")
     res = iv.judge_absorb(1, c["llm"])
     got = (res.get("final_verdict") or {}).get("status") or ("ERROR:" + str(res.get("error")))
+    root = str(r)
+    fixture = {"case": name,
+               "stat_evidence": {k: c["evidence"][k] for k in ("task_count", "tasks_completed", "tasks_failed",
+                                                              "tasks_exec_verified", "tasks_exec_unverified_or_missing")},
+               "verified_output": c["anchors"]["verified_output"].replace(root, "<repo>"),
+               "changed_paths": c["anchors"]["paths"], "affected_tests_not_run": c["not_run"],
+               "llm_judge": json.loads(c["llm"]),
+               "code_state_same_as_now": name != "other_sha",
+               "repo_files_now": {"calc.py": (r / "calc.py").read_text(encoding="utf-8"),
+                                  "test_calc.py": (r / "test_calc.py").read_text(encoding="utf-8")}}
     return {"case": name, "expected": EXPECTED[name], "got": got, "stat": stat.get("status"),
-            "reasons": (res.get("final_verdict") or {}).get("reasons", [])[-2:]}
+            "reasons": (res.get("final_verdict") or {}).get("reasons", [])[-2:], "_fixture": fixture}
 
 
 def main() -> int:
@@ -145,9 +155,19 @@ def main() -> int:
     match = sum(1 for x in rows if x["got"] == x["expected"])
     false_pass = [x["case"] for x in rows if x["got"] == "VERIFIED" and x["expected"] != "VERIFIED"]
     false_fail = [x["case"] for x in rows if x["expected"] == "VERIFIED" and x["got"] != "VERIFIED"]
+    fixtures = [x.pop("_fixture") for x in rows if "_fixture" in x]
+    labels = sorted({x["expected"] for x in rows} | {x["got"] for x in rows})
+    confusion = {e: {g: sum(1 for x in rows if x["expected"] == e and x["got"] == g) for g in labels} for e in labels}
     out = {"key": "R375@fb767756261cadb9", "judge_path": "independent_verifier.judge → judge_absorb → check_requirement_verdicts",
            "cases": rows, "agreement": "%d/%d" % (match, len(rows)), "false_pass": false_pass, "false_fail": false_fail,
-           "chatgpt_claude_compare": "미실행 (2단계)"}
+           "confusion_expected_x_engine": confusion,
+           "fixtures_file": "fb767756_fixtures_20261224.json",
+           "chatgpt_claude_compare": "fb767756_chatgpt_claude_compare_20261224.json (2단계 · 107 key)"}
+    fx = HERE / "fb767756_fixtures_20261224.json"
+    fxt = fx.with_suffix(".json.tmp")
+    fxt.write_text(json.dumps({"key": out["key"], "note": "고정 fixture 원문 · 기대값은 expected 칸 (독립 평가자에게는 expected 를 빼고 전달)",
+                               "expected": EXPECTED, "fixtures": fixtures}, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(fxt, fx)
     dst = HERE / "fb767756_judge_calibration_20261224.json"
     tmpf = dst.with_suffix(".json.tmp")
     tmpf.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")

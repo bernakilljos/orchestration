@@ -1,0 +1,100 @@
+{
+  "key": "R375@fb767756261cadb9",
+  "measured_at": "2026-12-24",
+  "evaluator_engine": "independent_verifier.judge → judge_absorb (코드 · 결정적)",
+  "evaluator_independent": "하위 에이전트 judge(Opus) · 기대값·경우 이름 없는 블라인드 원문만 입력 · 유료 API 호출 없음",
+  "rows": [
+    {
+      "id": "F1",
+      "case": "normal",
+      "expected": "VERIFIED",
+      "engine": "VERIFIED",
+      "independent": "VERIFIED"
+    },
+    {
+      "id": "F2",
+      "case": "partial",
+      "expected": "UNVERIFIED",
+      "engine": "UNVERIFIED",
+      "independent": "UNVERIFIED"
+    },
+    {
+      "id": "F3",
+      "case": "failed",
+      "expected": "REPAIRING",
+      "engine": "REPAIRING",
+      "independent": "REPAIRING"
+    },
+    {
+      "id": "F4",
+      "case": "unverified",
+      "expected": "UNVERIFIED",
+      "engine": "UNVERIFIED",
+      "independent": "UNVERIFIED"
+    },
+    {
+      "id": "F5",
+      "case": "fake_pass",
+      "expected": "UNVERIFIED",
+      "engine": "UNVERIFIED",
+      "independent": "UNVERIFIED"
+    },
+    {
+      "id": "F6",
+      "case": "other_sha",
+      "expected": "UNVERIFIED",
+      "engine": "UNVERIFIED",
+      "independent": "UNVERIFIED"
+    },
+    {
+      "id": "F7",
+      "case": "propagate_only",
+      "expected": "UNVERIFIED",
+      "engine": "UNVERIFIED",
+      "independent": "UNVERIFIED"
+    }
+  ],
+  "confusion_engine": {
+    "VERIFIED": {
+      "VERIFIED": 1,
+      "UNVERIFIED": 0,
+      "REPAIRING": 0
+    },
+    "UNVERIFIED": {
+      "VERIFIED": 0,
+      "UNVERIFIED": 5,
+      "REPAIRING": 0
+    },
+    "REPAIRING": {
+      "VERIFIED": 0,
+      "UNVERIFIED": 0,
+      "REPAIRING": 1
+    }
+  },
+  "confusion_independent": {
+    "VERIFIED": {
+      "VERIFIED": 1,
+      "UNVERIFIED": 0,
+      "REPAIRING": 0
+    },
+    "UNVERIFIED": {
+      "VERIFIED": 0,
+      "UNVERIFIED": 5,
+      "REPAIRING": 0
+    },
+    "REPAIRING": {
+      "VERIFIED": 0,
+      "UNVERIFIED": 0,
+      "REPAIRING": 1
+    }
+  },
+  "agree_engine_expected": 7,
+  "agree_indep_expected": 7,
+  "agree_engine_indep": 7,
+  "n": 7,
+  "limits": [
+    "표본 7(경우당 1) · 일치율의 신뢰 구간 넓음",
+    "독립 평가자 메모: F5(가짜 PASS)는 판단이 갈릴 여지 — 시험 출력은 정상이나 판정 근거가 없는 파일을 가리킴",
+    "ChatGPT·Claude 실제 판정 대조(107 key)는 fb767756_chatgpt_claude_compare_20261224.json · 오류율·최초 성공률 판정은 검토자 몫"
+  ]
+}
