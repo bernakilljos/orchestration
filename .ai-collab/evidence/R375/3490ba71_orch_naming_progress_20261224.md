@@ -53,3 +53,8 @@
 | (c) 시험 | 부분 (orch_names 26 passed) |
 | (d) 파일 rename | 0 (미착수) |
 | (e) 물리 이름(DB·큐·표식 파일) 이동 | 승인 대기 (외부 차단) |
+
+## 12-25 07:4x 재집계 (생성기 읽기 전용 실행 · base aa7b7159 · 출력은 scratchpad)
+- active_by_kind: state_db 661 · flag_or_config_file 224 · product_mention 203 · script_name 125 · command_skill 87 · python_identifier 86 · global_queue 76 · scheduler_or_os_name 54 · **env_or_const 35** · orcl_orcr 3
+- env_or_const 35 = 이름 18종: `guide.txt` 25곳(옛 ORCA_GATE_WORKERS·ORCA_GATE_MEM_*·ORCA_HOOK_DB_TIMEOUT·ORCA_IMPACT_INDEX·ORCA_TEST_MODE 등 17종 표기) · `lib/orch_names.py` 4곳(옛 이름 호환층 · 이행용 유지) · 접두 목록 4곳(broker.py:49 · repair_sandbox.py:40 · state_db.py:27 · request-ledger.py:58 · 호환용 여부 [미확인]) · 시험 2곳
+- 다음 (b) 한 단위: guide.txt 25곳을 새 이름(ORCH_*)으로 적고 «옛 ORCA_* 도 읽음» 한 줄 · 접두 목록 4곳 본문 확인 · guide.txt 는 B6 게이트 스테이징에 있어 B6 커밋 뒤

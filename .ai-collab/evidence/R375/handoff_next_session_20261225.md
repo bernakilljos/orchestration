@@ -11,10 +11,22 @@
 - HEAD = origin/main = 6f965231 이후 문서 게시 커밋 1개(이 파일 포함) · B4+B5 커밋 6f965231 원격 반영·원격 SHA 일치·pre-push 훅 재설치 끝
   · B4+B5 게이트 87fd984e06b1 = preexisting(통과) · 6253 passed · 실패 3 = 기준선과 같음(test_contract_tests_abs_path · test_phase20 r824 · test_q05_memory_pause_flap) · 신규 0 · 전체 실행 전용 0 · 직렬 49 passed · 54분
   · 4e032ad0 dispatch-end = 배정 만료로 거부(열린 배정 없음 · 할 것 없음)
-- B6 = 게이트 진행 중일 수 있음(07:0x 시작 · 결과 .claude/state/regression-gate.<tree>.json · tree 는 git write-tree 앞 12자) · 통과면 커밋·원격 반영 · 스테이징을 바꾸지 말 것
+- B6 = **게이트 미완료** · 1차(06:5x) incomplete_staging(guide.txt 동반 줄 누락 → 추가) · 2차 b81ndrb2a(06:55~07:46) = Claude Code 가 메모리 부족으로 강제 종료(명령 실패 아님 · 결과 파일 없음 · 남은 프로세스 0 · 주인 없는 실행 표식 1 = 다음 게이트 _sweep_stale_markers 가 정리) · 스테이징 13파일 tree cb05dd1cb34c 그대로 → 새 세션: 메모리 확인(R1111 순서) 뒤 같은 명령으로 게이트 재실행 (ORCH_GATE_WORKERS=3 REGRESSION_GATE_NO_TARGETED_FIRST=1 python -X utf8 C:/pjt/orchestration_v1/.claude/scripts/gate-isolated.py --snapshot -m "R375 B6 …")
   · 들어간 것: ① gate-isolated _sweep_stale_markers ③ f6b683ab 증분 저장 ④ approval-gate 삭제 꼴 8패턴(3만 자 입력 7종 × 34패턴 실측 · 새 8개 모두 0.05초 미만) ⑤ r325·r375j 시험 격리 ⑥ own-cleanup 껍데기 ⑦ cleanup-pollution 2b ⑨ independent_verifier _gate_file_events ⑩ test_595db1d2(xfail strict 2 · 보호 1) · ⑤⑥ 3파일 274 passed
   · 뺀 것: ②⑧ approval_gate_detect.py(작업본 그대로) — ⑧ 좁힌 규칙 실기록 재판정 = 명령 2057개 중 33개 새로 «스크립트 실행» 판정(대부분 pytest | tail 같은 무해 명령 = 오탐) → 오탐 줄인 뒤 ②와 함께 B7
 - 새 결함 후보: approval-gate.py:42 WHERE 1=1 패턴이 'DELETE '×4300 입력에 0.55초(HEAD 에 원래 있던 것 · B6 아님)
+- B7 후보(작업본 · 미스테이징 · B6 커밋 뒤 스테이징·게이트 · guide.txt 한 줄 필요):
+  ② approval_gate_detect.py 세션 기록 삭제 차단 + test_transcript_delete_blocked_20261225.py
+  ⑧ 같은 파일 우회 8꼴 + test_script_operand_group_bypass_20261225.py
+  B7-1 같은 파일 _reused_as_exec(백업으로 쓴 파일을 뒤에서 diff·cmp·읽기에만 쓰면 실행 아님 · cp 는 실행으로 봄) + test_b7_redirect_backup_reuse_20261225.py · 실기록 오탐 후보 33→20
+  B7-2 block_visible_windows.py 따옴표 인자 오탐·해석기 인자 놓침 + test_bvw_quoted_start_word_20261225.py · 실기록 풀림 6 · 새로 막힘 0
+  B7-3 web-control.py 3fec6744 #14 반복 오류(_repeat_errors)·#15 품질 근거(_gate last_summary·last_file)·#17 비용(_cost) · orca.db 읽기 전용 + 새 시험 3파일 17
+  · 계약: approval_gate_detect 19파일 575 passed · web-control 5파일+새 3 = 83 passed · block_visible_windows 4파일 32 passed
+  · test_transcript_write_fuzz_20261224.py(미추적) = 이제 323 passed 6 xfailed → B7 에 넣을지 판단
+- 증거 문서(미게시 · B6 커밋 뒤 게시): f6b683ab_dist_mode_applicability_20261225.md · 996f622c_createprocess_observed_20261225.md(+탐침 sitecustomize 잠금 보완) · 37432fa8_source_web_20261223.md 12-25 절
+  B7-4 merge-to-target.py b58c0b1c 운영 DB 이름 제외(_skip_name · state 밖 .db·.sqlite·-wal·-shm·-journal) + test_b58c0b1c_walk_skips_db_20261225.py 7 fail → 8 passed · **계약 49파일(scratchpad/mtt_contract.txt) 미실행 = 다음 세션 첫 일**
+- 그 밖 오늘 진행(증거 미게시): 4e032ad0 다른 설치 경로 대조(고칠 곳 0) · 63df9e89 증분 검사 실측 연결 · b6c810d9 연결표 1차 · f3431464 env_or_const 35 = guide.txt 25곳 옛 ORCA_ 표기(B6 커밋 뒤 고침) · 3eb9e34e·873b4541·d09a9756·8df4da0f = 자원·승인·사용자 결정 보류
+- 3fec6744 남은 것: 고아 프로세스 · #20 웹 화면에서 상태줄 항목 근거 연결(웹 쪽은 동결과 충돌 없음 · 터미널 링크만 동결)
 - 메모리 순서(R1111·R1121): 게이트 끝나면 ① 커밋·원격 반영 ② 내 백그라운드 0 ③ 메모리 측정 ④ 그다음 시험·게이트 · 07:0x RAM 55% CPU 20%
 - 원장: 873b4541 비용 승인 대기(사용자 질문) · d09a9756 설계 2회 불합격 → «주입 무작위 배정» 사용자 결정 질문 · 4a1c8d29 검토자 판정 대기 · 측정 후보(f6b683ab·8df4da0f·996f622c·3fec6744·2f1a5cb7·37432fa8·5ef23336) = CPU 50% 미만일 때 · 595db1d2 = 수정 설계 2회 불합격 → A(옛 저널이 뒤의 정상 적용을 되돌림) 먼저 설계 → 반례 시험 → 구현
 - TEMP 찌꺼기: r325-tpl 1,843 · agd- 4,153 · r256-kit 192 · 일괄 삭제 = 사용자 결정
