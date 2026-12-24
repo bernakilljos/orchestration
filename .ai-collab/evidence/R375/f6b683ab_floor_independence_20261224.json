@@ -1,0 +1,218 @@
+{
+  "test_phase20_v10_safety.py": {
+    "lines": 2691,
+    "counts": {
+      "syspath": 13,
+      "global_mut": 1,
+      "real_state": 13
+    },
+    "hits": [
+      {
+        "kind": "syspath",
+        "line": 26,
+        "src": "sys.path.insert(0, str(SCRIPTS / \"lib\"))"
+      },
+      {
+        "kind": "syspath",
+        "line": 28,
+        "src": "sys.path.insert(0, str(SCRIPTS))"
+      },
+      {
+        "kind": "global_mut",
+        "line": 1451,
+        "src": "global _DISPATCH_STATE"
+      },
+      {
+        "kind": "syspath",
+        "line": 265,
+        "src": "sys.path.insert(0, str(SCRIPTS))"
+      },
+      {
+        "kind": "syspath",
+        "line": 277,
+        "src": "sys.path.insert(0, str(SCRIPTS))"
+      },
+      {
+        "kind": "syspath",
+        "line": 411,
+        "src": "sys.path.insert(0, str(ROOT / \".claude\" / \"hooks\" / \"prompt\"))"
+      },
+      {
+        "kind": "syspath",
+        "line": 797,
+        "src": "sys.path.insert(0, str(SCRIPTS / \"lib\"))"
+      },
+      {
+        "kind": "real_state",
+        "line": 1030,
+        "src": "켜기 파일(.claude/state/screen-capture.block)이 있으면 2026-11-05 차단이 그대로 동작한다."
+      },
+      {
+        "kind": "syspath",
+        "line": 1050,
+        "src": "sys.path.insert(0, str(ROOT / \".claude\" / \"hooks\" / \"prompt\"))"
+      },
+      {
+        "kind": "syspath",
+        "line": 1390,
+        "src": "sys.path.insert(0, str(SCRIPTS / \"lib\"))"
+      },
+      {
+        "kind": "syspath",
+        "line": 1489,
+        "src": "sys.path.insert(0, str(ROOT / \".claude\" / \"hooks\" / \"prompt\"))"
+      },
+      {
+        "kind": "syspath",
+        "line": 1490,
+        "src": "sys.path.insert(0, str(ROOT / \".claude\" / \"hooks\" / \"tool\"))"
+      },
+      {
+        "kind": "syspath",
+        "line": 2353,
+        "src": "sys.path.insert(0, str(ROOT / \".claude\" / \"hooks\" / \"prompt\"))"
+      },
+      {
+        "kind": "syspath",
+        "line": 2354,
+        "src": "sys.path.insert(0, str(ROOT / \".claude\" / \"hooks\" / \"tool\"))"
+      },
+      {
+        "kind": "syspath",
+        "line": 2660,
+        "src": "sys.path.insert(0, str(SCRIPTS / \"lib\"))"
+      },
+      {
+        "kind": "real_state",
+        "line": 78,
+        "src": ".claude/state/request-ledger.json.bak"
+      },
+      {
+        "kind": "real_state",
+        "line": 78,
+        "src": ".claude/state/orca.db.orig"
+      },
+      {
+        "kind": "real_state",
+        "line": 626,
+        "src": ".claude/state"
+      },
+      {
+        "kind": "real_state",
+        "line": 946,
+        "src": ".claude/state/\n"
+      },
+      {
+        "kind": "real_state",
+        "line": 1206,
+        "src": ".claude/state/request-ledger.json"
+      },
+      {
+        "kind": "real_state",
+        "line": 1271,
+        "src": ".claude/state/standing-requirements.json"
+      },
+      {
+        "kind": "real_state",
+        "line": 2184,
+        "src": ".claude/state/kit-merge-manifest.json"
+      },
+      {
+        "kind": "real_state",
+        "line": 2184,
+        "src": ".claude/state/kit-merge-provenance.json"
+      },
+      {
+        "kind": "real_state",
+        "line": 2185,
+        "src": ".claude/state/kit-merge.lock"
+      },
+      {
+        "kind": "real_state",
+        "line": 1202,
+        "src": ".claude/state"
+      },
+      {
+        "kind": "real_state",
+        "line": 1270,
+        "src": ".claude/state"
+      },
+      {
+        "kind": "real_state",
+        "line": 1293,
+        "src": ".claude/state"
+      }
+    ]
+  },
+  "test_r325_ai_collab.py": {
+    "lines": 2116,
+    "counts": {
+      "syspath": 1
+    },
+    "hits": [
+      {
+        "kind": "syspath",
+        "line": 9,
+        "src": "sys.path.insert(0, str(Path(__file__).resolve().parents[1]))"
+      }
+    ]
+  },
+  "test_gate_r375_b2.py": {
+    "lines": 541,
+    "counts": {
+      "syspath": 1,
+      "env_direct": 1
+    },
+    "hits": [
+      {
+        "kind": "syspath",
+        "line": 12,
+        "src": "sys.path.insert(0, str(SCRIPTS / \"lib\"))"
+      },
+      {
+        "kind": "env_direct",
+        "line": 115,
+        "src": "os.environ.pop(\"R375_ORDER_FLAG\", None)"
+      }
+    ]
+  },
+  "test_52603ca4_decision_subject_20261223.py": {
+    "lines": 95,
+    "counts": {
+      "syspath": 1
+    },
+    "hits": [
+      {
+        "kind": "syspath",
+        "line": 13,
+        "src": "sys.path.insert(0, str(Path(__file__).resolve().parent))"
+      }
+    ]
+  },
+  "test_52603ca4_decision_unit_20261214.py": {
+    "lines": 378,
+    "counts": {
+      "syspath": 1
+    },
+    "hits": [
+      {
+        "kind": "syspath",
+        "line": 8,
+        "src": "sys.path.insert(0, str(Path(__file__).resolve().parent))"
+      }
+    ]
+  },
+  "test_52603ca4_work_unit_scope_20261222.py": {
+    "lines": 51,
+    "counts": {
+      "syspath": 1
+    },
+    "hits": [
+      {
+        "kind": "syspath",
+        "line": 8,
+        "src": "sys.path.insert(0, str(Path(__file__).resolve().parent))"
+      }
+    ]
+  }
+}
