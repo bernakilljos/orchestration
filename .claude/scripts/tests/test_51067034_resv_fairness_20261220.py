@@ -407,7 +407,8 @@ def test_dead_lock_reverse_self_reservation_counted_blocks_self(tmp_path):
 
 
 def test_dead_lock_reverse_pid_reuse_counted(tmp_path, other):
-    bad = _load_patched("iv_5106_rev_reuse", IV_PATH, "if abs(_ps.Process(pid).create_time() - ct) < 1.0:\n                tot += max(0, w)", "if True:\n                tot += max(0, w)")
+    # 12-25: 생존 판정이 공용 _resv_same_live(생성 시각 + 좀비 아님)로 모임 → 같은 «생성 시각 검사 제거» 역검증 대상 문구만 갱신 (의미 계약 그대로)
+    bad = _load_patched("iv_5106_rev_reuse", IV_PATH, "if _resv_same_live(_ps, pid, ct):\n                tot += max(0, w)", "if True:\n                tot += max(0, w)")
     p = other()
     _file(tmp_path).write_text(json.dumps({"reused": {"pid": p.pid, "ct": 1.0, "workers": 7}}), encoding="utf-8")
     assert bad._gate_other_reserved()[0] == 7 and iv._gate_other_reserved() == (0, "")

@@ -542,12 +542,42 @@ def _pipe_tail_read_only(text: str, bar: int) -> bool:
     return not (i < len(text) and text[i] == ")")   # ( … | head ) | bash — 묶음 출력이 어디로 갈지 여기서 모름
 
 
+#: B7 (12-25): 백업으로 쓴 파일을 뒤에서 다시 쓸 때만 읽기로 보는 명령 (전역 _NON_EXEC_CMDS 는 넓히지 않음)
+#:   cp 는 넣지 않는다 — 내용을 다른 이름으로 옮겨 뒤에서 실행할 수 있음 (cat x.sh > b.sh; cp b.sh run.sh; bash run.sh · 12-25 설계 검증 반례)
+_REUSE_READ_CMDS = {"diff", "cmp"}
+
+
+def _reused_as_exec(text: str, after: int, name: str) -> bool:
+    """after 뒤에 name(리다이렉트로 쓴 파일) 이 다시 나올 때, 그중 하나라도 실행 자리면 True (확실히 읽기뿐일 때만 False).
+    B7 (12-25): 종전엔 이름이 다시 나오기만 해도 실행 → 실기록 2,057 명령 중 백업 뒤 diff 24건 오탐.
+    뒤 자리 판정은 위치가 늘어나는 쪽으로만 재귀 → 끝남 · 판정 중 예외 = 실행으로 봄 (fail-closed)."""
+    if not name:
+        return False
+    try:
+        i = text.find(name, after)
+        while i != -1:
+            s = i
+            while s > after and text[s - 1] not in " \t\n;&|(\"'":
+                s -= 1
+            if not _non_exec_operand(text, s):
+                words = [w for w in re.split(r"\s+", text[max(text.rfind(c, 0, s) for c in ";&|\n(") + 1:s].strip()) if w]
+                if not (words and os.path.basename(words[0].strip("\"'")).lower() in _REUSE_READ_CMDS):
+                    return True
+            i = text.find(name, i + len(name))
+        return False
+    except Exception:  # noqa: BLE001 — 판정 불가 = 실행으로 봄
+        return True
+
+
 def _non_exec_operand(text: str, pos: int) -> bool:
     """pos 의 스크립트 경로가 «실행하지 않는 명령의 피연산자» 인가 (확실할 때만 True).
 
     R351 (2026-11-20): 종전엔 명령 '어딘가' 에 $( · 백틱 · eval 이 하나만 있어도 모든 피연산자 예외를 껐다 →
     `git add hook.sh; s=$(date +%s)` 가 hook.sh 실행으로 판정돼 본문 검사·승인 요청 (세션 실측 2건).
     이제 그 피연산자가 $( ) · 백틱 안에 있거나, 같은 명령 구간에 간접 실행이 있을 때만 예외를 끈다 (보수적 유지)."""
+    # 12-25 독립 검토(Opus) 우회 8꼴: 2>&1·/dev/null 리다이렉트는 같은 길이 공백으로 바꿔 구간 경계(&)·리다이렉트 판정에서 뺀다
+    #   (cat x.sh 2>&1 | bash 가 & 에서 구간이 끊겨 파이프 검사를 피하던 것 · grep x f.sh 2>/dev/null 같은 읽기는 그대로 예외)
+    text = re.sub(r"[0-9&]?>>?\s*/dev/null|2>&1", lambda m: " " * len(m.group(0)), text)
     prefix = text[:pos]
     if prefix.count("`") % 2 == 1:
         return False   # 백틱 안
@@ -567,6 +597,17 @@ def _non_exec_operand(text: str, pos: int) -> bool:
     seg_start = max(starts) + 1
     ends = [i for i in (text.find(c, pos) for c in ";&|\n)") if i != -1]
     seg_end = min(ends) if ends else len(text)
+    if seg_start > 0 and text[seg_start - 1] == "(":
+        return False   # 12-25: ( … ) · <( … ) · >( … ) 안 — 묶음 출력이 셸로 갈 수 있음 ((cat x.sh) | bash · bash <(cat x.sh))
+    if seg_end < len(text) and text[seg_end] == ")":
+        return False   # 12-25: 묶음 끝 — 뒤에서 출력이 어디로 갈지 이 구간만으로 모름
+    for _rd in re.finditer(r">>?\s*(\S+)", text[pos:seg_end]):
+        # 12-25: 경로 뒤 리다이렉트 — 대상이 프로세스 치환(>(bash))이거나, 쓴 파일을 같은 명령 뒤에서 다시 부르면 실행으로 본다
+        #   (cat x.sh > run.sh; bash run.sh) · 그 밖(git show HEAD:x.sh > 백업.sh)은 읽기 그대로 — 나중 실행은 그때 파일이 있어 검사됨
+        #   실기록 2,030 명령 재판정: 무조건 > 를 실행으로 보면 36건(백업·복원)이 새로 실행 판정 = 오탐
+        _tgt = _rd.group(1).strip("\"'")
+        if _tgt.startswith("(") or _reused_as_exec(text, seg_end, os.path.basename(_tgt)):
+            return False
     if _RX_INDIRECT_EXEC.search(text[seg_start:seg_end]):
         return False   # 같은 명령 구간의 eval·source·xargs·$()·백틱
     if (seg_end < len(text) and text[seg_end] == "|" and text[seg_end:seg_end + 2] != "||"
@@ -622,6 +663,7 @@ def _script_contents(raw_cmd: str, raw_cwd: str) -> tuple:
             if _non_exec_operand(tn, m.start()):
                 continue   # §77 삭제·조회 대상일 뿐 실행 아님
             raw = next(g for g in m.groups() if g).strip()
+            raw = re.sub(r"^-{1,2}[A-Za-z][\w-]*=", "", raw)   # 12-25: --file=x.sh · --rcfile=x.sh 붙여 쓰기 (경로 전체가 없는 파일로 보여 검사 빠짐)
             expanded = os.path.expandvars(os.path.expanduser(raw))
             if "$" in expanded or "%" in expanded:
                 continue   # 셸 변수로 조립한 경로 — 따라갈 수 없음 (한계)
@@ -1466,7 +1508,10 @@ _TW_CODE_WRITER = _LazyRe(
     r"os\.open\([^)]*O_(?:WRONLY|RDWR|APPEND|CREAT|TRUNC)|shutil\.(?:copy\w*|move)\(|"
     r"(?:append|write)File(?:Sync)?\s*\(|createWriteStream|"
     r"\[(?:System\.)?IO\.File\]::(?:Write|Append)All|\bAdd-Content\b|\bSet-Content\b|\bOut-File\b|"
-    r"\bac\s|\bsc\s", re.I)
+    r"\bac\s|\bsc\s|"
+    # 12-25 독립 검토 실측(B4): 코드 삭제도 쓰기로 본다 (세션 기록 언급이 있을 때만 차단 · 아래 판정 그대로)
+    r"os\.(?:remove|unlink)\(|\.unlink\(|unlinkSync|\brmSync\b|\bRemove-Item\b|\bri\s", re.I)
+_TW_DELETE_CMDS = {"rm", "del", "erase", "remove-item", "ri", "unlink", "rmdir", "rd"}
 
 
 def _tw_resolve(cmd: str) -> str:
@@ -1536,6 +1581,22 @@ def transcript_write_target(raw_cmd: str, payload: dict) -> str:
             for t in args:
                 if points(t):
                     return t.strip("\"'")
+        # 12-25 독립 검토 실측(B3): 세션 기록 삭제(rm·del·Remove-Item …)가 어떤 훅에도 안 걸림 — 승인어 파일 보호(_SW_DELETE)와 같은 몫
+        #   cmd /c del · powershell Remove-Item 처럼 앞에 다른 낱말이 와도 잡도록 구간 안 모든 낱말에서 삭제 명령을 찾는다
+        dwords = re.findall(r"(?:\"[^\"]*\"|'[^']*'|[^\s\"'])+", seg)   # 셸 낱말 = 붙은 따옴표 조각 포함 ("폴더/"*.jsonl 한 낱말)
+        # 12-25 설계 검증 반례: find <폴더> … -delete / -exec rm 도 삭제 — 시작 폴더(·-name 꼴)가 세션 기록 폴더를 가리키면 차단
+        if dwords and os.path.basename(dwords[0].strip("\"'")).lower() == "find" and any(
+                w in ("-delete", "-exec", "-execdir", "-ok") for w in dwords[1:]):
+            roots = [w for w in dwords[1:] if not w.startswith("-")][:1]
+            for r in roots:
+                rl = _expand_home(r.strip("\"'")).replace("\\", "/").lower()
+                if points(r) or (projdir and projdir in rl) or re.search(r"/\.claude[^/]*/projects(?:/|$)", rl):
+                    return r.strip("\"'")
+        for i, w in enumerate(dwords):
+            if os.path.basename(w.strip("\"'")).lower() in _TW_DELETE_CMDS:
+                for t in dwords[i + 1:]:
+                    if points(t):
+                        return t.strip("\"'")
     if _TW_CODE_WRITER.search(cmd):
         # 12-24 설계 검증 실측 오탐: 세션 id 는 다른 파일 이름(contract-tests/<세션id>.json · 작업 출력 폴더)에도 쓰인다 →
         #   «세션 id 언급» 이 아니라 «세션 id + .jsonl»(세션 기록 파일 이름) 일 때만

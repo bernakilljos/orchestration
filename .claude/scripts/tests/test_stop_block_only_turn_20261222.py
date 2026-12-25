@@ -41,6 +41,8 @@ FAKE_LEDGER = textwrap.dedent('''
     def _claimed_by_other(st, cid, sid): return cid in _C.get("claimed", [])
     def candidate_kind(st, cid): return _C.get("kinds", {}).get(cid, "")
     def review_wait_keys(rid): return set(_C.get("judge_keys", []))
+    if "recent_blocked" in _C:
+        def dispatch_recent_blocked(): return set(_C["recent_blocked"])
 ''')
 
 DRIVER = textwrap.dedent('''
@@ -342,3 +344,20 @@ def test_waiting_main_dispatch_without_bg_still_counted(tmp_path):
     pl["background_tasks"] = [{"status": "running", "type": "monitor", "command": "tail -f x"}]
     rc, err = _stop(tmp_path, pl)
     assert rc != 0 and "R375@5b3bc151" in err, (rc, err)
+
+
+# 12-25 실측: dispatch-end cancelled «BLOCKED: 외부/사용자 결정» 으로 기록한 R375@3eb9e34e·23538762·R344#1 을
+# 원장 independent_next 는 빼는데 Stop 훅 _runnable_left 는 다시 «실행 가능한 후보» 로 셈 → 같은 기준으로 맞춤
+def test_recent_blocked_cancel_not_counted(tmp_path):
+    rows = [_cron("2026-12-22T10:20:00.000Z", "u1"), _text("2026-12-22T10:20:01.000Z", "새 내용 없음")]
+    cfg = {"runnable": ["R375@aaaa1111", "R375@bbbb2222"], "recent_blocked": ["R375@aaaa1111", "R375@bbbb2222"]}
+    rc, err = _stop(tmp_path, _setup(tmp_path, rows, cfg))
+    assert rc == 0, err
+
+
+def test_recent_blocked_only_some_rest_still_blocked(tmp_path):
+    rows = [_cron("2026-12-22T10:20:00.000Z", "u1"), _text("2026-12-22T10:20:01.000Z", "새 내용 없음")]
+    cfg = {"runnable": ["R375@aaaa1111", "R375@bbbb2222"], "recent_blocked": ["R375@aaaa1111"]}
+    rc, err = _stop(tmp_path, _setup(tmp_path, rows, cfg))
+    assert rc == 2, err
+    assert "R375@bbbb2222" in err and "R375@aaaa1111" not in err

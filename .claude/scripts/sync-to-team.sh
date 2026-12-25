@@ -48,11 +48,34 @@ echo "=== sync $SOURCE -> $TARGET ==="
 #   직전 동기화 커밋이 있으면 그 사이 «커밋된» 바뀐 파일만 커밋 판 그대로 복사(작업 트리 중간 편집 미전파 · 대상 삭제 X 동일)
 #   · 제외 규칙·복사 범위는 전체 동기화와 같게 · 하나라도 실패하거나 판정 불가면 아래 전체 동기화로 (조용한 누락 X)
 PREV="$(cat "$STAMP" 2>/dev/null)"
+# 12-25 영역 2: 밀린 양이 훅 제한(30초)을 넘으면 매번 잘리고 표식은 성공 때만 갱신 → 472회 연속 TIMEOUT · 팀 폴더 하루+ 미동기
+#   → 훅 실행은 예산(SYNC_BUDGET_SEC · 기본 20초 · 최소 1개는 복사) 안에서만 하고, 넘으면 «직전 표식 목표커밋 처리줄수» 를 .partial 에 저장 후
+#     표식 불변으로 정상 종료 · 다음 실행은 같은 목표 커밋까지 이어서 → 끝나면 표식 = 그 목표 (그 뒤 커밋은 다음 실행 몫 = 항상 전진)
+PART="$STAMP.partial"
+DEST="$HEAD_NOW"; SKIP=0
+if [ -f "$PART" ]; then
+  read -r P_PREV P_DEST P_SKIP < "$PART" 2>/dev/null || true
+  if [ "${P_PREV:-}" = "$PREV" ] && [ -n "${P_DEST:-}" ] && git -C "$SOURCE" cat-file -e "${P_DEST}^{commit}" 2>/dev/null \
+      && [[ "${P_SKIP:-}" =~ ^[0-9]+$ ]]; then
+    DEST="$P_DEST"; SKIP="$P_SKIP"
+  fi
+fi
+BUDGET="${SYNC_BUDGET_SEC:-20}"
+[[ "$BUDGET" =~ ^[0-9]+$ ]] || BUDGET=20
+T0=$SECONDS
 if [ "${SYNC_IF_CHANGED:-}" = "1" ] && [ -n "$PREV" ] && [ "$HEAD_NOW" != "unknown" ] \
     && git -C "$SOURCE" cat-file -e "${PREV}^{commit}" 2>/dev/null \
-    && CHANGED="$(git -C "$SOURCE" diff --name-only --no-renames --diff-filter=ACMT "$PREV" "$HEAD_NOW" 2>/dev/null)"; then
-  N=0; IFAIL=0
+    && CHANGED="$(git -C "$SOURCE" diff --name-only --no-renames --diff-filter=ACMT "$PREV" "$DEST" 2>/dev/null)"; then
+  N=0; IFAIL=0; I=0
   while IFS= read -r rel; do
+    I=$((I+1))
+    [ "$I" -le "$SKIP" ] && continue
+    if [ "$N" -gt 0 ] && [ $((SECONDS - T0)) -ge "$BUDGET" ] && [ "$IFAIL" -eq 0 ]; then
+      printf '%s %s %s\n' "$PREV" "$DEST" "$((I-1))" > "$PART.tmp" && mv -f "$PART.tmp" "$PART"
+      trap - EXIT
+      echo "[PART] 증분 동기화 ${N}개 · 예산 ${BUDGET}초 소진 · 진행 $((I-1))줄 저장 (${PREV:0:8}..${DEST:0:8} · 다음 실행이 이어서)"
+      exit 0
+    fi
     [ -z "$rel" ] && continue
     case "$rel" in
       .git/*|*/node_modules/*|*.pptx|*.png|docs/ini/*|.claude/state/*|.claude/tasks/locks/*|.claude/tasks/done/*|.claude/context-cache/*|.claude_backup_*/*|*/.is-kit-root) continue ;;
@@ -63,20 +86,23 @@ if [ "${SYNC_IF_CHANGED:-}" = "1" ] && [ -n "$PREV" ] && [ "$HEAD_NOW" != "unkno
     esac
     mkdir -p "$(dirname "$TARGET/$rel")" || { IFAIL=1; continue; }
     if [[ "$rel" == *.bat ]]; then             # 전체 동기화와 같은 CRLF 계약
-      git -C "$SOURCE" show "$HEAD_NOW:$rel" 2>/dev/null | sed 's/\r*$/\r/' > "$TARGET/$rel.kitsync.tmp" \
+      git -C "$SOURCE" show "$DEST:$rel" 2>/dev/null | sed 's/\r*$/\r/' > "$TARGET/$rel.kitsync.tmp" \
         && mv -f "$TARGET/$rel.kitsync.tmp" "$TARGET/$rel" || IFAIL=1
     else
-      git -C "$SOURCE" show "$HEAD_NOW:$rel" > "$TARGET/$rel.kitsync.tmp" 2>/dev/null \
+      git -C "$SOURCE" show "$DEST:$rel" > "$TARGET/$rel.kitsync.tmp" 2>/dev/null \
         && mv -f "$TARGET/$rel.kitsync.tmp" "$TARGET/$rel" || IFAIL=1
     fi
     N=$((N+1))
   done <<< "$CHANGED"
   if [ "$IFAIL" -eq 0 ]; then
-    echo "[OK] 증분 동기화 ${N}개 (${PREV:0:8}..${HEAD_NOW:0:8} · 커밋 판 · 대상 삭제 X)"
+    rm -f "$PART"
+    echo "[OK] 증분 동기화 ${N}개 (${PREV:0:8}..${DEST:0:8} · 커밋 판 · 대상 삭제 X)"
+    HEAD_NOW="$DEST"            # 표식 = 이번에 끝낸 목표 (trap 이 종료 때 기록) · 그 뒤 커밋은 다음 실행
     exit 0
   fi
   echo "[WARN] 증분 복사 일부 실패 — 전체 동기화로 진행"
 fi
+rm -f "$PART"                   # 전체 동기화(작업 트리 전부)는 이어 하기 진행과 무관
 
 # rsync 있으면 우선
 # 2026-10-26 fix (사용자 명시 defect #1): --delete-after 제거 (대상 파일 삭제 금지)

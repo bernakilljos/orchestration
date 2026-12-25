@@ -9,6 +9,7 @@ worktree_cleanup() {
   [ -d "$repo/.git" ] || [ -f "$repo/.git" ] || return 0
   tmp="$(cygpath -m "$tmp" 2>/dev/null || printf '%s' "$tmp")"
   tmp="${tmp%/}"
+  _wt_stale_init_unlock "$repo" "$days"
   [ "${WT_DRY:-}" = "1" ] || git -C "$repo" worktree prune 2>/dev/null
   local now path="" locked="" line
   now=$(date +%s)
@@ -21,6 +22,37 @@ worktree_cleanup() {
           path="" locked="" ;;
     esac
   done < <(git -C "$repo" worktree list --porcelain 2>/dev/null; echo)
+}
+
+# 12-25 후보 ④: 중단된 git worktree add 는 관리 폴더에 locked=«initializing» 을 남기고 작업 폴더가 없다 →
+#   prune 이 잠긴 등록을 지우지 않아 영구 잔존 (kit 실측 5개 · 10-26~12-02).
+#   잠금 사유가 정확히 «initializing» · 작업 폴더 없음 · 잠금 파일 days 일+ 일 때만 unlock (뒤이은 prune 이 등록 삭제).
+#   사람이 건 잠금(다른 사유)·새 잠금(생성 중일 수 있음)·폴더 있는 등록은 그대로. 위치 제한 없음(폴더가 없으니 지울 작업물 없음).
+_wt_stale_init_unlock() {
+  local repo="$1" days="$2" common d reason gd wt mt now
+  common="$(git -C "$repo" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || return 0
+  [ -d "$common/worktrees" ] || return 0
+  now=$(date +%s)
+  for d in "$common"/worktrees/*/; do
+    d="${d%/}"
+    [ -f "$d/locked" ] && [ -f "$d/gitdir" ] || continue
+    reason="$(tr -d '\r\n' < "$d/locked")"
+    [ "$reason" = "initializing" ] || continue
+    gd="$(tr -d '\r\n' < "$d/gitdir")"
+    # worktree.useRelativePaths 면 gitdir 은 관리 폴더 기준 상대 경로 — 작업 위치 기준으로 보면 «없음» 오판
+    case "$gd" in /*|[A-Za-z]:/*|[A-Za-z]:\\*) ;; *) gd="$d/$gd" ;; esac
+    wt="${gd%/.git}"
+    [ -n "$wt" ] && [ ! -e "$wt" ] || continue
+    mt=$(stat -c %Y "$d/locked" 2>/dev/null) || continue
+    [ $(( (now - mt) / 86400 )) -ge "$days" ] || continue
+    if [ "${WT_DRY:-}" = "1" ]; then
+      echo "해제예정 중단된 생성 잠금 $wt"
+    elif git -C "$repo" worktree unlock "$wt" 2>/dev/null; then
+      echo "중단된 생성 잠금 해제 $wt"
+    else
+      echo "보존 잠금해제실패 $wt"
+    fi
+  done
 }
 
 _wt_judge() {

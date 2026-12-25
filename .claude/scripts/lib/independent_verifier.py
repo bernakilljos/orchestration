@@ -3823,6 +3823,18 @@ def _resv_row_live_damaged(v, ps) -> bool:
         return True
 
 
+def _resv_same_live(ps, pid: int, ct: float) -> bool:
+    """예약 행의 프로세스가 «같은 프로세스로 살아 있음» — 생성 시각 일치(PID 재사용 아님) + 좀비 아님.
+    12-25 R375#6 (CI Linux 3.11~3.14 참고 단계 숨은 실패 test_dead_lock_waiter_proceeds_after_other_reservation_holder_dies):
+    죽었지만 거둬지지 않은 프로세스(좀비)는 생성 시각 조회가 그대로 돼 «살아 있는 예약» 으로 남아 대기자가 상한까지 기다렸다.
+    NoSuchProcess·접근 거부 등은 호출부가 종전대로 처리하도록 그대로 올린다 (판정 정본 3곳: 집계·목록·정리)."""
+    p = ps.Process(pid)
+    if abs(p.create_time() - ct) >= 1.0:
+        return False
+    st = getattr(p, "status", None)          # 상태 조회가 없는 대체 객체(시험 가짜 등) = 종전 판정(생성 시각만) 유지
+    return st is None or st() != getattr(ps, "STATUS_ZOMBIE", "zombie")
+
+
 def _gate_other_reserved() -> tuple:
     """4de34d67·ce4f «동시 세션 예약»: 같은 PC 다른 게이트(다른 세션)가 예약한 일꾼 합 — 살아 있는 프로세스(PID+생성 시각)만 ·
     (합, 근거) · 예약 파일 손상·조회 실패 = (-1, UNKNOWN 사유) (예약을 지어내지 않음 · 0 으로 여유 추정 X → 호출자 보수 경로).
@@ -3850,7 +3862,7 @@ def _gate_other_reserved() -> tuple:
         try:
             if not _ps.pid_exists(pid):
                 continue                              # 정상 종료
-            if abs(_ps.Process(pid).create_time() - ct) < 1.0:
+            if _resv_same_live(_ps, pid, ct):
                 tot += max(0, w)
                 live[k] = v
         except _ps.NoSuchProcess:                     # 확인 사이 종료(좀비 포함) = 정상 종료
@@ -3874,7 +3886,7 @@ def _resv_prune_dead(d: dict, ps) -> dict:
             out[k] = v
             continue
         try:
-            if not ps.pid_exists(pid) or abs(ps.Process(pid).create_time() - ct) >= 1.0:
+            if not ps.pid_exists(pid) or not _resv_same_live(ps, pid, ct):
                 continue
         except ps.NoSuchProcess:
             continue
@@ -3920,7 +3932,7 @@ def _live_reservations() -> Optional[List[dict]]:
         for v in tbl.values():
             try:
                 pid, ct, _w = _resv_row_parse(v)        # 12-20: ±inf ct·bool/분수 칸 = 손상 → 아래 살아 있음 판정
-                if abs(_ps.Process(pid).create_time() - ct) < 1.0:
+                if _resv_same_live(_ps, pid, ct):
                     out.append({**v, "owner": pid in mine, "kind": v.get("kind") or "gate"})
             except (KeyError, ValueError, TypeError, _ps.NoSuchProcess):
                 if _resv_row_live_damaged(v, _ps):        # 12-19: 살아 있는 프로세스의 예약 정보 손상 = UNKNOWN (누락 방지)
@@ -3933,8 +3945,30 @@ def _live_reservations() -> Optional[List[dict]]:
         return None
 
 
+def _gate_file_events(g: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """게이트 결과 1개의 실행 묶음 목록 — 단계 실행(rest_phase·targeted_first·symbol_first 의 run_events)이 있으면 그것만,
+    없으면 전체 실행 기록 parallel.phase_nodes (12-25 a9a4cd89: 12-24 16:31 이후 전체 실행 게이트는 여기에만 남겨 이력이 0 이던 결함) ·
+    parallel.last_nodes 는 마지막 단계 중복이라 읽지 않음 · dict 아닌 항목은 버림."""
+    ev = [e for ph in ("rest_phase", "targeted_first", "symbol_first")
+          for e in ((((g.get(ph) or {}) if isinstance(g.get(ph), dict) else {}).get("phase_evidence") or {}).get("run_events") or [])
+          if isinstance(e, dict)]
+    if ev:
+        return ev
+    par = g.get("parallel") if isinstance(g.get("parallel"), dict) else {}
+    nodes = par.get("phase_nodes")
+    return [e for e in nodes if isinstance(e, dict)] if isinstance(nodes, list) else []
+
+
+def _fin_nonneg(v) -> Optional[float]:
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        return None
+    return x if math.isfinite(x) and x >= 0 else None
+
+
 def _file_sec_history(limit: int = 5) -> tuple:
-    """({파일 이름: [최근→과거 실측 초]}, 전체 시험 초 합, 전체 시험 수) — 최근 게이트 결과 limit 개의 run_events.file_sec.
+    """({파일 이름: [최근→과거 실측 초]}, 전체 시험 초 합, 전체 시험 수) — 최근 게이트 결과 limit 개의 실행 묶음 file_sec (_gate_file_events).
     _estimate_test_sec(자원 예약 추정)와 _gate_file_order(배정 순서)가 같은 이력을 쓴다."""
     hist: Dict[str, List[float]] = {}
     tot_sec, tot_n = 0.0, 0
@@ -3944,18 +3978,22 @@ def _file_sec_history(limit: int = 5) -> tuple:
             g = json.loads(f.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        for ph in ("rest_phase", "targeted_first", "symbol_first"):
-            for e in (((g.get(ph) or {}).get("phase_evidence") or {}).get("run_events") or []):
-                tot_sec += float(e.get("test_execution_sec") or 0)
-                tot_n += len(e.get("executed_ids") or []) or int((e.get("executed_ids_packed") or {}).get("count") or 0)   # 큰 목록은 압축 보관
-                one: Dict[str, float] = e.get("file_sec") or {}
-                for k, v in one.items():
-                    try:
-                        x = float(v)
-                    except (TypeError, ValueError):
-                        continue
-                    if math.isfinite(x) and x >= 0:
-                        hist.setdefault(k, []).append(x)
+        if not isinstance(g, dict):
+            continue
+        for e in _gate_file_events(g):
+            tot_sec += _fin_nonneg(e.get("test_execution_sec")) or 0.0
+            ids, packed, exe = e.get("executed_ids"), e.get("executed_ids_packed"), e.get("executed")
+            n = len(ids) if isinstance(ids, list) else 0
+            if not n and isinstance(packed, dict):                     # 큰 목록은 압축 보관
+                n = int(_fin_nonneg(packed.get("count")) or 0)
+            if not n and isinstance(exe, dict):                        # 전체 실행 기록(phase_nodes) = {nodeid: 결과}
+                n = len(exe)
+            tot_n += n
+            one = e.get("file_sec") if isinstance(e.get("file_sec"), dict) else {}
+            for k, v in one.items():
+                x = _fin_nonneg(v)
+                if x is not None:
+                    hist.setdefault(k, []).append(x)
     return hist, tot_sec, tot_n
 
 
@@ -3976,15 +4014,11 @@ def gate_prediction_error(limit: int = 6, min_sec: float = 0.5) -> Dict[str, Any
         except (OSError, ValueError):
             continue
         one: Dict[str, float] = {}
-        for ph in ("rest_phase", "targeted_first", "symbol_first"):
-            for e in (((g.get(ph) or {}).get("phase_evidence") or {}).get("run_events") or []):
-                for k, v in (e.get("file_sec") or {}).items():
-                    try:
-                        x = float(v)
-                    except (TypeError, ValueError):
-                        continue
-                    if math.isfinite(x) and x >= 0:
-                        one[k] = one.get(k, 0.0) + x
+        for e in (_gate_file_events(g) if isinstance(g, dict) else []):      # 12-25: 전체 실행 기록(phase_nodes)도 (이력·배정 순서와 같은 정본)
+            for k, v in (e.get("file_sec") if isinstance(e.get("file_sec"), dict) else {}).items():
+                x = _fin_nonneg(v)
+                if x is not None:
+                    one[k] = one.get(k, 0.0) + x
         if one:
             runs.append(one)
             names.append(f.name)

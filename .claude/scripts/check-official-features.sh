@@ -28,8 +28,9 @@ NEW_FILE="${STATE_DIR}/changelog-new.md"
 # Sub-project guard
 [ -d "${PROJECT_ROOT}/plugins" ] || exit 0
 
-# 24시간 이내면 skip
-if [ -f "$FLAG" ]; then
+# 24시간 이내면 skip — 예약 래퍼(run-official-features-check.bat)는 OFC_FORCE=1 로 부른다
+#   12-25 실측: 예약 09:00:01 시작 · 전날 표식 09:00:11 → 나이 86,390초 < 86,400 → 하루씩 걸러 기록 없이 종료 0 (12-19·21·23·25)
+if [ -f "$FLAG" ] && [ "${OFC_FORCE:-}" != "1" ]; then
   AGE=$(( $(date +%s) - $(stat -c %Y "$FLAG" 2>/dev/null || stat -f %m "$FLAG" 2>/dev/null || echo 0) ))
   [ "$AGE" -lt 86400 ] && exit 0
 fi

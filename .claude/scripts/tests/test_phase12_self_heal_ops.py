@@ -87,6 +87,10 @@ def _restore():
     if "_heal_module" in _SAVED:
         supervisor._heal_module = _SAVED["_heal_module"]
     if _TMP is not None:
+        # 12-25: 닫히지 않은 sqlite 연결(with sqlite3.connect 는 닫지 않음)이 임시 orca.db 를 잡아 Windows 에서 삭제가 조용히 실패
+        #   (ignore_cleanup_errors) → TEMP 에 p12-ops-* 가 실행마다 1개씩 쌓였다(133개) · 참조를 놓은 연결을 먼저 거둔 뒤 정리
+        import gc
+        gc.collect()
         _TMP.cleanup()
 
 

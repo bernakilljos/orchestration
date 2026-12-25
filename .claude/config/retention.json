@@ -7,6 +7,7 @@
      "cmd": ["python", "-X", "utf8", ".claude/scripts/lib/repair_sandbox.py", "cleanup-orphans"]},
     {"name": "골든 시험 옛 임시 백업", "type": "max_age_days", "base": "TEMP", "glob": "tmp*.json", "days": 1,
      "content_has": "\"requests\""},
+    {"name": "자기 치유 시험 옛 임시 폴더", "type": "max_age_days", "base": "TEMP", "glob": "p12-ops-*", "days": 3},
     {"name": "회귀 게이트 남은 기준선 사본", "type": "command", "cmd": ["git", "worktree", "prune"], "if_exists": ".git"}
   ],
   "discover": {

@@ -16,6 +16,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[3]
 LIB = ROOT / ".claude" / "scripts" / "lib"
 LEDGER_PY = ROOT / ".claude" / "scripts" / "request-ledger.py"
+PRE_FIX_COMMIT = "3ac3e174"   # _memory_state → admission_now 보완을 들여온 커밋 (git log -S admission_now)
 sys.path.insert(0, str(LIB))
 import repair_sandbox as rs  # noqa: E402
 
@@ -53,11 +54,14 @@ def test_stop_memory_state_holds_blocked_across_edge(monkeypatch, tmp_path):
 
 
 def test_stop_memory_state_reverse_head_flaps(monkeypatch, tmp_path):
-    """역검증: HEAD 판(보완 전)은 같은 측정 순서에서 바로 normal 로 풀린다 = 위 시험이 보완을 실제로 본다."""
-    src = subprocess.run(["git", "show", "HEAD:.claude/scripts/request-ledger.py"], cwd=ROOT, capture_output=True,
+    """역검증: 보완 전 판은 같은 측정 순서에서 바로 normal 로 풀린다 = 위 시험이 보완을 실제로 본다.
+    12-25: 종전엔 «보완 전 판» 을 HEAD 에서 읽어, 보완이 커밋된 3ac3e174 부터 HEAD = 보완 판이 되어 영구 실패했다
+    (CI Windows 3.14 12-24 5회 연속 실패 · 로컬 게이트 기준선 실패) → 보완을 들여온 커밋의 부모로 고정.
+    얕은 복제(CI 기본 fetch-depth 1)에서 그 커밋이 없으면 skip."""
+    src = subprocess.run(["git", "show", f"{PRE_FIX_COMMIT}^:.claude/scripts/request-ledger.py"], cwd=ROOT, capture_output=True,
                          text=True, encoding="utf-8", errors="replace")
     if src.returncode != 0:
-        pytest.skip("HEAD 판을 읽지 못함")
+        pytest.skip("보완 전 판을 읽지 못함 (얕은 복제)")
     head = tmp_path / "head" / "request-ledger.py"
     head.parent.mkdir()
     head.write_text(src.stdout, encoding="utf-8", newline="\n")

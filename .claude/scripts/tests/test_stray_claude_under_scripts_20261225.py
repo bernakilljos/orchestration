@@ -65,3 +65,20 @@ def test_worktrees_and_backups_untouched(kit):
     bk = _stray(kit / ".claude" / "backups" / "old")
     _run(kit)
     assert w.exists() and bk.exists()
+
+
+def test_gate_residue_under_wrong_root_removed(kit):
+    """12-25: kit 루트 --help/.claude (게이트 표식·잠금·재사용 로그만) = 지움 · 같은 이름에 다른 파일 섞이면 남김."""
+    bad = kit / "--help" / ".claude"
+    (bad / "state").mkdir(parents=True)
+    (bad / "logs").mkdir()
+    (bad / "state" / "gate-isolated.lock").write_text("", encoding="utf-8")
+    (bad / "state" / "gate-isolated.running.json").write_text("{}", encoding="utf-8")
+    (bad / "logs" / "gate-reuse.log").write_text("{}", encoding="utf-8")
+    mixed = kit / "-x" / ".claude"
+    (mixed / "state").mkdir(parents=True)
+    (mixed / "state" / "gate-isolated.lock").write_text("", encoding="utf-8")
+    (mixed / "state" / "note.md").write_text("keep", encoding="utf-8")
+    _run(kit)
+    assert not bad.exists()
+    assert (mixed / "state" / "note.md").exists()

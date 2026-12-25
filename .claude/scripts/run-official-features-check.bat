@@ -32,5 +32,7 @@ if not defined BASH_EXE (
   echo [%date% %time%] run-official-features-check: bash.exe not found >> ".claude\logs\check-official-features.log"
   exit /b 1
 )
+REM 2026-12-25: 예약 실행은 24시간 조절을 건너뛴다 (09:00:01 시작 vs 전날 표식 09:00:11 = 10초 모자라 격일 건너뜀)
+set "OFC_FORCE=1"
 "%BASH_EXE%" "%PROJECT_ROOT%\.claude\scripts\check-official-features.sh"
 exit /b %ERRORLEVEL%

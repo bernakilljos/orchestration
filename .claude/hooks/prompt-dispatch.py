@@ -73,6 +73,29 @@ REQUIRED_HOOKS = {
 }
 
 
+# 12-25 R340#2 재발: 예약 도구(CronCreate·ScheduleWakeup)가 넣은 주기 프롬프트에 보조 주입이 매번 붙었다
+#   (세션 116ad088 실측 628회 · 1,784,149자 = 주입의 78%). 12-18 대책은 «크론 문구를 [LOOP] 로 시작» 이라는 약속뿐이라 새 세션에서 빠졌다.
+#   공식 hooks 문서에 예약 발동 구분 필드가 없음 → 대화 기록의 예약 도구 입력 문구와 일치하는지로 판정 (정본 ledger_auto_register 재사용).
+#   예약 프롬프트 = 필수 훅 + 기록 훅만 · 판정 실패 = 사람 입력으로 보고 전부 실행 (fail-open · 안내가 빠지는 쪽보다 남는 쪽).
+SCHEDULED_KEEP = {"save-user-prompt"}
+
+
+def _agent_scheduled(ctx) -> bool:
+    try:
+        from _common import is_loop_prompt
+        prompt = str((ctx.payload or {}).get("prompt") or "")
+        if is_loop_prompt(prompt.lstrip()):
+            return True
+        from ledger_auto_register import _scheduled_prompt
+        return bool(_scheduled_prompt(prompt, ctx.payload or {}))
+    except Exception:  # noqa: BLE001 — 판정 실패 = 사람 입력
+        return False
+
+
+def _skip_for_scheduled(name: str, scheduled: bool) -> bool:
+    return bool(scheduled) and name not in REQUIRED_HOOKS and name not in SCHEDULED_KEEP
+
+
 def _hook_ctx(ctx, name: str):
     """훅마다 따로 쓰는 ctx 사본 (얕은 복사) — 시간 초과로 버려진 스레드가 계속 돌아도
     다음 훅의 hook 이름·시작 시각을 바꾸지 못하게 (종전: 공유 ctx.start_hook 이 덮여 mark 가 엉뚱한 훅에 기록)."""
@@ -196,8 +219,12 @@ def main(argv) -> int:
     failed_required: list[str] = []
     deadline = t_start + TOTAL_BUDGET_SEC  # monotonic(perf_counter) 기준 전체 기한
     order = [h for h in HOOKS if h[0] in REQUIRED_HOOKS] + [h for h in HOOKS if h[0] not in REQUIRED_HOOKS]
+    scheduled = _agent_scheduled(ctx)
     for name, modname in order:
         required = name in REQUIRED_HOOKS
+        if _skip_for_scheduled(name, scheduled):
+            results[name] = None
+            continue
         if required:
             wait = HOOK_TIMEOUT_OVERRIDE.get(name, HOOK_TIMEOUT_SEC)  # 필수는 먼저 돌아 예산이 남아 있다 · 예산 때문에 건너뛰지 않음
         else:
@@ -262,7 +289,8 @@ def main(argv) -> int:
         marks = " ".join(
             f"{h}.{lb}={v:.0f}" for h, ms_list in ctx.marks.items() for lb, v in ms_list
         )
-        lines = [f"[{ts_iso_tz()}] total={total:.0f}ms {parts}" + (f" | {marks}" if marks else "")]
+        lines = [f"[{ts_iso_tz()}] total={total:.0f}ms {parts}" + (f" | {marks}" if marks else "")
+                 + (" | scheduled=1 (보조 훅 생략)" if scheduled else "")]
         lines += [f"[{ts_iso_tz()}]   {p}" for p in problems + ([f"INPUT-LOSSY {lossy[:120]}"] if lossy else [])]
         def _post():
             _write_log(lines)

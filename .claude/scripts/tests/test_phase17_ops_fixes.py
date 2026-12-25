@@ -850,7 +850,11 @@ def test_r363_settings_stop_is_single_dispatcher_and_retired_for_targets():
     spec = importlib.util.spec_from_file_location("td_r363c", ROOT / ".claude" / "hooks" / "tool-dispatch.py")
     td = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(td)
-    assert {e[2].rsplit("/", 1)[-1] for e in td.STOP_SYNC + td.STOP_ASYNC} <= gone   # 대상에서도 옛 18개 제거
+    # 대상에서도 옛 18개 제거 · 12-25: settings Stop 에 직접 등록된 적 없는 새 항목은 퇴역 대상이 아님
+    #   (merge-to-target.py 를 퇴역 목록에 넣으면 대상 3방향 병합이 건너뛰어짐 — merge-to-target.py `_retired_names` 소비처)
+    never_direct = {"merge-to-target.py"}
+    assert {e[2].rsplit("/", 1)[-1] for e in td.STOP_SYNC + td.STOP_ASYNC} - never_direct <= gone
+    assert never_direct.isdisjoint(gone)
 
 
 def test_r363_child_creationflags_inherits_console_when_present():

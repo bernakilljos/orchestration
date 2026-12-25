@@ -2499,6 +2499,8 @@ _CL_JUDGE_RX = re.compile(r"판정\s*대기|판정이?\s*(?:올라오|나오|내
                           r"독립\s*검(?:토|증)\s*(?:대기|우선)|판정\s*요청|(?:ChatGPT|독립)\s*(?:독립\s*)?(?:판정|검토)|"
                           r"종결\s*(?:확인\s*)?요청|검토\s*요청")
 _CL_EXTERNAL_RX = re.compile(r"외부|사용자\s*결정|다른\s*PC|권한|네트워크")
+_CL_EXT_LABEL_RX = re.compile(r"^\s*(?:BLOCKED\s*:\s*)?외부\s*/\s*사용자\s*결정\s*[:(（]")   # 절 머리에 적은 범주 이름
+_CL_EXT_ENV_RX = re.compile(r"(?:다른|외부)\s*(?:PC|장비)")                              # 이 PC 로는 못 하는 조건
 _CL_USER_ORDER_RX = re.compile(r"사용자[^·]{0,10}지시")
 
 
@@ -2817,6 +2819,12 @@ def _hold_reason_audit(reason: str, blocked: bool = False, facts: "dict | None" 
             else:
                 bad("파일 충돌·선행 의존", seg, FD_WHY)
             continue
+        # 12-25: 절 머리에 «외부/사용자 결정:» 범주를 적었거나 «다른 PC·외부 장비» 조건이면 측정 낱말(«미측정»·«실측»)보다 외부 판정 먼저
+        #   (실측: R791#2 «외부/사용자 결정: … 미측정 유지 · … «다른 PC 실측» 조건 사용자 답 대기» 가 실측 조건으로만 분류 → 막힘 기록이 후보 제외에 안 걸림)
+        if _CL_MEASURE_RX.search(seg) and (_CL_EXT_LABEL_RX.match(seg) or _CL_EXT_ENV_RX.search(seg)):
+            if external(seg):
+                valid.append("외부/사용자 결정")
+                continue
         if _CL_MEASURE_RX.search(seg):
             if _seg_body(seg) >= 4:
                 valid.append("실측 조건")
@@ -2898,7 +2906,7 @@ def cmd_hold_next(cid: str, reason: str, blocked: bool = False) -> int:
         _answered = (dev_residual(_r).get(_k) or {}).get("owner") in ("answered", "reviewer", None) and bool(_review_fp(cid))
     # 12-22 (T9 · 같은 후보 최대 58회 재차단 실측): --blocked 도 상한 — 보류+차단 합계가 starvation_hold_max × 2 를 넘으면
     #   실제 배정(dispatch-start) 또는 승인(유료·권한)·외부/사용자 결정·실측으로 받쳐진 자원 제약이 있는 사유만 허용
-    _hard = {"승인", "외부/사용자 결정", "자원(토큰)", "자원(CPU)", "자원(메모리)", "자원(디스크)", "자원"} & set(audit["valid"])
+    _hard = _HARD_HOLD_CATS & set(audit["valid"])
     if blocked and n >= _starvation_hold_max() * 2 and not _hard and not _answered:
         print(f"[ledger] {cid} 차단 거부 — 이 세션에서 이미 {n}회 보류·차단 (재차단 상한 {_starvation_hold_max() * 2}). "
               f"실제 배정: request-ledger.py dispatch-start {cid} --agent <실행 주체> · 차단을 유지하려면 승인(유료·권한 대기)·"
@@ -3193,6 +3201,51 @@ def _review_ts_cache_write(d: dict) -> None:
 REVIEW_UNKNOWN: set = set()      # 마지막 dispatch_review_wait 에서 검토 시각 조회 실패한 후보
 
 
+# 보류·차단 상한을 넘어서도 유지되는 «강한» 제약 범주 (hold-next 재차단 상한 · BLOCKED 취소 재안내 제외가 같은 기준을 쓴다)
+_HARD_HOLD_CATS = frozenset({"승인", "외부/사용자 결정", "자원(토큰)", "자원(CPU)", "자원(메모리)", "자원(디스크)", "자원"})
+
+
+def dispatch_recent_blocked(events: list | None = None, now: float | None = None) -> set:
+    """12-25 실측(세션 116ad088): dispatch-end --result cancelled --evidence "BLOCKED: …" 로 막힘을 기록한 후보를 Stop 훅이
+    같은 턴에 곧바로 다시 «다음 작업» 으로 내밀었다 (제외 기준이 held·busy 뿐). 마지막 신호가 BLOCKED 취소이고
+    ORCH_BLOCKED_CANCEL_TTL_MIN(기본 90분) 안이며 hold-next 와 같은 사유 검증에서 강한 범주가 유효한 후보만 돌려준다
+    (근거 없는 취소로 기아 상한을 피하는 구멍 X · 검증 예외·깨진 시각 = 제외하지 않음)."""
+    try:
+        ttl = max(0.0, float(os.environ.get("ORCH_BLOCKED_CANCEL_TTL_MIN", "90"))) * 60
+    except ValueError:
+        ttl = 90 * 60.0
+    now = now if now is not None else datetime.now(timezone.utc).timestamp()
+    last: dict = {}
+    for e in events if events is not None else _dispatch_events():
+        if isinstance(e, dict) and e.get("event") in ("start", "beat", "end") and e.get("cid"):
+            last[e["cid"]] = e
+    out, facts = set(), {}
+    for cid, e in last.items():
+        ev = str(e.get("evidence") or "")
+        if e.get("event") != "end" or e.get("result") != "cancelled" or not re.match(r"\s*BLOCKED", ev):
+            continue
+        try:
+            at = datetime.fromisoformat(str(e["at"]).replace("Z", "+00:00")).timestamp()
+        except (ValueError, TypeError, KeyError):
+            continue
+        if now - at > ttl:
+            continue
+        _h = e.get("hard")
+        if isinstance(_h, list):            # 기록 때 잰 강한 범주 — 승인·외부/사용자 결정은 그대로 · 자원 주장만이면 지금 다시 잼
+            if any(not str(c).startswith("자원") for c in _h):
+                out.add(cid)
+                continue
+            if not _h and "자원" not in ev:
+                continue                    # 12-25: 기록 때 자원이 순간 낮게 재졌어도 자원 주장이면 지금 다시 잰다 (8df4da0f 재안내 실측)
+        try:
+            audit = _hold_reason_audit(ev, True, facts)
+        except Exception:  # noqa: BLE001 — 검증 실패 = 제외하지 않음 (종전 동작 · 후보를 숨기지 않는 쪽)
+            continue
+        if _HARD_HOLD_CATS & set(audit.get("valid") or ()):
+            out.add(cid)
+    return out
+
+
 def dispatch_review_wait(events: list | None = None) -> set:
     global _REVIEW_TS_MEMO
     before, _REVIEW_TS_MEMO = _REVIEW_TS_MEMO, {}
@@ -3383,6 +3436,12 @@ def _cmd_dispatch_locked(op: str, cid: str, agent: str, lane: str, result: str, 
         base["files"] = fl[:200]
     if op == "beat" and result == "waiting":   # 12-15: 이 배정이 자기 백그라운드 작업 결과를 기다림 — 그동안 «계속 개발» 안내에서 뺌
         base["waiting"] = True
+    if op == "end" and result == "cancelled" and re.match(r"\s*BLOCKED", evidence or ""):
+        # 12-25 설계 검증: 사유 검증(자원 실측 포함)을 Stop 마다 다시 하면 1.4초 → 기록 때 한 번 재서 강한 범주를 남긴다
+        try:
+            base["hard"] = sorted(_HARD_HOLD_CATS & set(_hold_reason_audit(evidence.strip()[:300], True).get("valid") or ()))
+        except Exception:  # noqa: BLE001 — 검증 실패 = 칸 없음 (읽는 쪽이 종전대로 판정)
+            pass
     ok = _dispatch_append({"event": "beat", **base} if op == "beat" else
                           {"event": "end", **base, "result": result, "evidence": evidence.strip()[:300]})
     if not ok:
@@ -3886,6 +3945,7 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
         except (OSError, LedgerError):   # 쓰기 실패 = 해제하지 않음 (보류 유지 · 다음 평가에서 다시)
             held = _held_now(_auto_read(sid))
     busy = set(dispatch_running()) | dispatch_review_wait()   # 실행 중 + 끝나서 판정 대기 = 다시 안내 X
+    busy |= dispatch_recent_blocked()   # 12-25: 강한 범주 근거로 BLOCKED 취소한 후보 = 재평가 시간 안에는 다시 안내 X
     run = [c for c in run if str(c["id"]) not in held and str(c["id"]) not in busy]   # a79db046: 이미 배정·실행 중인 것은 다시 안내 X
     # 12-14 «불필요한 대기를 줄이자»: 판정 대기만 남은 후보 = 내 일 아님
     run = [c for c in run if candidate_kind(st, str(c["id"])) != "review_only"]

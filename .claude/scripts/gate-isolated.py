@@ -356,6 +356,12 @@ def run(repo: Path, runner=None, _shared: bool = False, snap: dict | None = None
     try:
         import time as _t
         _note_interrupted(repo, running)   # 12-24: 남은 표식 = 지난 실행이 강제 종료·정전으로 끝남 (잠금을 잡았으니 주인은 없음) → 기록 뒤 덮어씀
+        _swept = _sweep_stale_markers(state, running, pl, repo)   # 12-25: 다른 트리의 주인 없는 표식 (잠금으로 판정)
+        if _swept:
+            print(f"[gate-isolated] 주인 없는 실행 표식 {len(_swept)}개 정리 (중단 기록 남김)")
+        _old_locks = _sweep_old_locks(state, pl)   # 12-25 ⑤: 3일 지난 주인 없는 트리 잠금 파일
+        if _old_locks:
+            print(f"[gate-isolated] 3일 지난 트리 잠금 파일 {len(_old_locks)}개 정리")
         try:   # 같은 입력 대기자가 결과를 공유하도록 진행 중 표시 (주인 판정은 잠금 · 이 파일은 정보용)
             running.write_text(json.dumps({"tree": tree, "head": head, "env": env_key_fresh(), "pid": os.getpid(),
                                            "started": int(_t.time())}), encoding="utf-8")
@@ -482,6 +488,72 @@ def _note_interrupted(repo: Path, running: Path) -> None:
                                  "day": _t.strftime("%Y-%m-%d", _t.localtime(st or _t.time()))}) + "\n")
     except OSError:
         pass
+
+
+_STALE_MIN_AGE_SEC = 600   # 막 시작한 다른 게이트의 표식과 겹치지 않게 — 10분 지난 표식만 본다
+
+
+def _sweep_stale_markers(state: Path, own: Path, pl, repo: Path = None) -> list:
+    """12-25 영역 4 실측: 같은 트리로 다시 돌 때만 남은 표식을 치워, 다른 트리 표식이 주인 없이 17개 쌓였다 (12-23~12-24).
+    판정 = 그 트리의 커널 잠금(proc_lock) — 잡히면 주인 없음 → 중단 기록(_note_interrupted) 뒤 표식 삭제 · 잡히지 않으면(BUSY·UNKNOWN) 그대로.
+    pid 추측이 아니라 OS 잠금이 정본 (주인이 죽으면 OS 가 푼다) · 잠금은 판정 직후 놓는다 · 잠금 파일은 지우지 않는다 (설계상 남김).
+    돌려줌 = 지운 표식 이름 목록 (실패는 조용히 건너뜀 · 게이트 진행엔 영향 없음)."""
+    import time as _t
+    gone = []
+    try:
+        cands = sorted(state.glob("gate-isolated*.running.json"))
+    except OSError:
+        return gone
+    for m in cands:
+        try:
+            if m.resolve() == own.resolve() or _t.time() - m.stat().st_mtime < _STALE_MIN_AGE_SEC:
+                continue
+            lk = m.with_name(m.name[: -len(".running.json")] + ".lock")
+            st, fd = pl.lock_state(lk)
+            if st != pl.ACQUIRED:
+                continue
+            try:
+                if repo is not None:
+                    _note_interrupted(repo, m)
+                m.unlink()
+                gone.append(m.name)
+            finally:
+                pl.release(fd)
+        except Exception:  # noqa: BLE001 — 정리 실패 = 표식 그대로 (정보용 파일 · 게이트 판정과 무관)
+            continue
+    return gone
+
+
+_OLD_LOCK_DAYS = 3
+_TREE_LOCK_RX = re.compile(r"^gate-isolated\.[0-9a-f]{6,64}\.lock$")
+
+
+def _sweep_old_locks(state: Path, pl, days: float = _OLD_LOCK_DAYS) -> list:
+    """12-25 결함 후보 ⑤ 실측: 트리마다 생기는 gate-isolated.<트리>.lock 빈 파일이 지워지지 않아 28개 누적
+    (cleanup-pollution 이 이름째 제외 · retention 규칙 없음). 지우는 조건 = 트리 접미 잠금 · days 일 지남 ·
+    그 트리 실행 표식 없음 · 커널 잠금이 잡힘(주인 없음) — 하나라도 아니면 그대로. 기본·게시 잠금은 대상 아님.
+    잡은 잠금을 놓은 뒤 지운다(Windows 는 연 파일 삭제 불가) — 3일 지난 트리만이라 그 사이 같은 트리 게이트 시작과 겹칠 일은 사실상 없음."""
+    import time as _t
+    gone = []
+    try:
+        cands = sorted(p for p in state.glob("gate-isolated.*.lock") if _TREE_LOCK_RX.match(p.name))
+    except OSError:
+        return gone
+    for lk in cands:
+        try:
+            if _t.time() - lk.stat().st_mtime < days * 86400:
+                continue
+            if lk.with_name(lk.name[: -len(".lock")] + ".running.json").exists():
+                continue
+            st, fd = pl.lock_state(lk)
+            if st != pl.ACQUIRED:
+                continue
+            pl.release(fd)
+            lk.unlink()
+            gone.append(lk.name)
+        except Exception:  # noqa: BLE001 — 정리 실패 = 잠금 파일 그대로 (빈 파일 · 게이트 판정과 무관)
+            continue
+    return gone
 
 
 def _gate_run_log(repo: Path, tree: str, t0: float, finished: bool) -> None:

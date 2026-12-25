@@ -37,7 +37,14 @@ def _repo(tmp: Path) -> Path:
         tpl = _repo_build(base / "작업 폴더")
         _REPO_TPL["p"] = tpl
         import atexit
-        atexit.register(shutil.rmtree, str(base), True)
+        def _rm_ro(func, path, _exc):          # 12-25: Windows 읽기 전용 .git 객체 때문에 ignore_errors 가 조용히 남기던 것 (TEMP 1,847개)
+            import stat
+            try:
+                os.chmod(path, stat.S_IWRITE)
+                func(path)
+            except OSError:
+                pass
+        atexit.register(shutil.rmtree, str(base), onexc=_rm_ro)
     r = tmp / "작업 폴더"                              # 공백·한글 경로
     shutil.copytree(tpl, r)
     return r

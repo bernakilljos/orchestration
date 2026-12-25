@@ -611,7 +611,7 @@ def m07(days: float = 7.0) -> dict:
         tg.append(Path(t))
     if not tg:                                                  # 정본 = merge-to-target 등록 목록 (.claude/state/merge-targets.txt)
         try:
-            tg = [Path(x.strip()) for x in (ROOT / ".claude" / "state" / "merge-targets.txt").read_text(encoding="utf-8").splitlines()
+            tg = [Path(x.strip()) for x in (ROOT / ".claude" / "state" / "merge-targets.txt").read_text(encoding="utf-8-sig").splitlines()
                   if x.strip() and not x.strip().startswith("#")]
         except OSError:
             tg = []

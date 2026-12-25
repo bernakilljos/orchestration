@@ -65,6 +65,14 @@ TREES = [
 SKIP_PARTS = {"__pycache__", "backups", "state", "logs", "tasks", "context-cache", "learning",
               ".pytest_cache", ".mypy_cache", ".ruff_cache"}   # 캐시 = 공통 기능 아님 (1110 §72: IFRS·ICMAI 로 전파됐던 결함)
 SKIP_SUFFIX = {".pyc", ".bak", ".orig", ".log"}
+# R375 b58c0b1c (12-25): 운영 DB·WAL·SHM·journal 은 state 밖이어도 전파하지 않는다 (대상 자체 DB 보존 · schema 는 init 스크립트가 만든다)
+#   종전 접미사 검사는 x.db-wal 의 접미사를 «.db-wal» 로 봐 걸러 내지 못했고 .db·.sqlite 자체도 목록에 없었다
+_RX_DB_FILE = re.compile(r"\.(db|sqlite3?)(-wal|-shm|-journal)?$", re.I)
+
+
+def _skip_name(rel: str) -> bool:
+    """전파에서 뺄 파일 이름인가 (커밋 트리·폴더 훑기 공용)."""
+    return Path(rel).suffix in SKIP_SUFFIX or bool(_RX_DB_FILE.search(rel))
 
 
 def _is_kit_test_rel(rel: str) -> bool:
@@ -400,7 +408,7 @@ class _Snap:
         got = set()
         for p in list(self.tree) + list(self.special):
             if (p == rel_tree or p.startswith(pre)) and not (set(p.split("/")) & SKIP_PARTS) \
-                    and Path(p).suffix not in SKIP_SUFFIX:
+                    and not _skip_name(p):
                 got.add(p)
         for p in walk(KIT, rel_tree):
             got.add(p)
@@ -523,7 +531,7 @@ def walk(root: Path, rel_tree: str):
         yield rel_tree
         return
     for p in base.rglob("*"):
-        if p.is_file() and not (set(p.relative_to(root).parts) & SKIP_PARTS) and p.suffix not in SKIP_SUFFIX:
+        if p.is_file() and not (set(p.relative_to(root).parts) & SKIP_PARTS) and not _skip_name(p.name):
             yield p.relative_to(root).as_posix()
 
 
@@ -2109,6 +2117,12 @@ def _run_target_inproc(target: str, args: list, env: dict) -> dict:
     return res
 
 
+def _read_targets_lines(reg: Path) -> list:
+    """merge-targets.txt 줄 목록 (정본 · _run_all·재시도 공용). 12-25: utf-8 그대로 읽어 BOM 붙은 파일(PowerShell 5 Out-File utf8)의
+    첫 대상이 «\ufeffC:\…» = «경로 없음» 으로 조용히 빠졌다 → BOM 을 벗긴다."""
+    return reg.read_text(encoding="utf-8-sig").splitlines() if reg.exists() else []
+
+
 def _run_all(rest: list) -> int:
     """등록 대상 전부 — 같은 고정 커밋 · 독립 대상 병렬 · 대상별 결과 요약. 종료 코드 = 대상 종료 코드 OR (종전과 같음)."""
     import threading
@@ -2116,7 +2130,7 @@ def _run_all(rest: list) -> int:
     from collections import deque
     reg = KIT / ".claude" / "state" / "merge-targets.txt"
     seen, targets, results = set(), [], {}
-    for line in (reg.read_text(encoding="utf-8").splitlines() if reg.exists() else []):
+    for line in _read_targets_lines(reg):
         t = line.strip()
         if not t or os.path.normcase(t) in seen:
             continue
@@ -2228,7 +2242,173 @@ def _run_all(rest: list) -> int:
     return rc
 
 
+# 12-25 전파 재시도 (설계: .ai-collab/evidence/R375/propagation_retry_design5_20261225.md 수정안 · Opus 독립 검토 반영)
+#   결함 [확인]: skipped 를 «재시도 가능» 으로 남기지만 다시 부르는 곳이 post-merge(git pull) 뿐 → pull 없는 PC 에서
+#   12-23 16:19 뒤 전파 0회 · 84커밋 밀림. Stop 비동기 훅이 --retry-pending 으로 판정만 하고, 필요하면 post-merge 와
+#   같은 명령(--all --apply)을 origin/main 고정으로 분리 실행한다 (같은 커밋은 기존 SKIP_SAME 이 건너뜀).
+_RETRY_STATE = "propagate-retry.json"             # {pin, at, fails} — 마지막 시도 (같은 pin 연속 시도 수 = 감쇠)
+_RETRY_RUNNING = "propagate-retry.running.json"   # {pid, at, pin} — 분리 실행 중 표식 (겹침 방지)
+_RETRY_RUNNING_MAX_S = 4 * 3600                   # 이보다 오래된 표식은 pid 가 살아 있어도 낡은 것 (pid 재사용 대비)
+_RETRY_MAX_MIN = 480
+
+
+def _retry_decision(targets: list, runs_lines: list, tip: str, state, running_alive: bool, now: float,
+                    min_minutes: float) -> tuple:
+    """재시도 여부 (순수 판정) → (bool, 사유). 대상별 «마지막 ok 기록의 head» ≠ tip 이면 밀림 ·
+    판정 불가(tip 없음·대상 없음)는 실행 안 함. 같은 pin 으로 이미 시도했으면 min × 2^fails(상한 8시간) 뒤에만."""
+    if not min_minutes or min_minutes <= 0:
+        return False, "꺼짐"
+    if not targets:
+        return False, "대상 없음"
+    if not tip:
+        return False, "origin/main 조회 불가"
+    if running_alive:
+        return False, "실행 중"
+    _lib = str(Path(__file__).resolve().parent / "lib")
+    if _lib not in sys.path:
+        sys.path.insert(0, _lib)
+    import paths as _paths   # 경로 비교 정본 (lib/paths.canon · 직접 normcase 금지 래칫)
+    norm = _paths.canon
+    last_ok = {}
+    for ln in runs_lines:
+        try:
+            r = json.loads(ln)
+        except (ValueError, TypeError):
+            continue
+        if isinstance(r, dict) and r.get("status") == "ok" and r.get("target"):
+            last_ok[norm(r["target"])] = r.get("head") or ""
+    behind = [t for t in targets if last_ok.get(norm(t)) != tip]
+    if not behind:
+        return False, "최신"
+    if isinstance(state, dict) and state.get("pin") == tip:
+        try:
+            wait = min(float(min_minutes) * (2 ** min(int(state.get("fails") or 0), 8)), _RETRY_MAX_MIN) * 60
+            if now - float(state.get("at") or 0) < wait:
+                return False, "간격 대기"
+        except (TypeError, ValueError):
+            pass
+    return True, "밀림 %d" % len(behind)
+
+
+def _read_json_or_none(p: Path):
+    try:
+        v = json.loads(p.read_text(encoding="utf-8"))
+        return v if isinstance(v, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def _write_json_atomic(p: Path, obj) -> None:
+    tmp = p.with_name(p.name + ".%d.tmp" % os.getpid())
+    tmp.write_text(json.dumps(obj, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, p)
+
+
+def _retry_pending(root: Path, now: float, spawn, tip_fn, alive_fn, min_minutes: float) -> int:
+    """파일·표식 경로. 실행했으면 1 · 아니면 0. 판정 불가 = 실행 안 함."""
+    st_dir = Path(root) / ".claude" / "state"
+    reg = st_dir / "merge-targets.txt"
+    if not reg.exists():
+        return 0
+    # 경로 없는 대상은 _run_all 이 «경로 없음» skipped(retryable False) 로만 남겨 ok 가 영원히 안 생김 → 제외 (설계 검증 반례 13)
+    #   읽는 규칙도 _run_all 과 같은 정본(_read_targets_lines) — 다르면 _run_all 이 못 보는 대상을 끝없이 재시도 (반례 14)
+    targets = [t.strip() for t in _read_targets_lines(reg)
+               if t.strip() and Path(t.strip()).is_dir()]
+    runs = Path(root) / ".claude" / "logs" / "merge-to-target-runs.jsonl"
+    try:
+        lines = runs.read_text(encoding="utf-8", errors="replace").splitlines()[-2000:] if runs.exists() else []
+    except OSError:
+        return 0
+    state = _read_json_or_none(st_dir / _RETRY_STATE)
+    running = _read_json_or_none(st_dir / _RETRY_RUNNING)
+    alive = False
+    if running:
+        try:
+            alive = (now - float(running.get("at") or 0) < _RETRY_RUNNING_MAX_S) and bool(alive_fn(int(running.get("pid") or 0)))
+        except (TypeError, ValueError):
+            alive = False
+    tip = tip_fn() or ""
+    go, _why = _retry_decision(targets, lines, tip, state, alive, now, min_minutes)
+    if not go:
+        return 0
+    fails = int(state.get("fails") or 0) + 1 if (state and state.get("pin") == tip) else 0
+    _write_json_atomic(st_dir / _RETRY_STATE, {"pin": tip, "at": now, "fails": fails})   # 실행 전 기록 = 실패해도 간격 지킴
+    try:
+        pid = spawn(tip)
+    except OSError:
+        return 0
+    if pid:
+        _write_json_atomic(st_dir / _RETRY_RUNNING, {"pid": int(pid), "at": now, "pin": tip})
+    return 1 if pid else 0
+
+
+def _origin_main_tip() -> str:
+    try:
+        r = _git_kit("rev-parse", "--verify", "refs/remotes/origin/main^{commit}", timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    s = r.stdout.strip()
+    return s if r.returncode == 0 and re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", s) else ""
+
+
+def _pid_alive(pid: int) -> bool:
+    if pid <= 0:
+        return False
+    if os.name == "nt":
+        try:
+            r = subprocess.run(["tasklist", "/FI", "PID eq %d" % pid, "/NH", "/FO", "CSV"], capture_output=True, text=True,
+                               timeout=10, **_NO_WINDOW)
+            return ('"%d"' % pid) in r.stdout
+        except (OSError, subprocess.SubprocessError):
+            return True                                   # 확인 불가 = 살아 있다고 봄 (겹침 방지 쪽)
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+def _spawn_propagation(pin: str) -> int:
+    """post-merge:8 과 같은 명령을 창 없이 분리 실행 (Stop 훅 시간 초과의 하위 트리 종료에 안 걸리게 · DETACHED_PROCESS 금지)."""
+    log = KIT / ".claude" / "logs" / "merge-to-target.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    env = dict(os.environ)
+    env[_PIN_ENV] = pin
+    cmd = [sys.executable, "-X", "utf8", str(Path(__file__).resolve()), "--all", "--apply"]
+    with open(log, "a", encoding="utf-8") as out:
+        out.write("[propagate-retry] %s 재시도 시작 · pin %s\n" % (datetime.datetime.now().isoformat(timespec="seconds"), pin[:12]))
+        out.flush()
+        kw = dict(stdin=subprocess.DEVNULL, stdout=out, stderr=out, env=env, cwd=str(KIT), close_fds=True)
+        if os.name == "nt":
+            base = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
+            try:
+                return subprocess.Popen(cmd, creationflags=base | subprocess.CREATE_BREAKAWAY_FROM_JOB, **kw).pid
+            except OSError:
+                return subprocess.Popen(cmd, creationflags=base, **kw).pid   # 작업 묶음 밖 실행이 거부된 환경
+        return subprocess.Popen(cmd, start_new_session=True, **kw).pid
+
+
+def _retry_pending_main() -> int:
+    import time as _t
+    try:
+        mins = float(os.environ.get("ORCH_PROPAGATE_RETRY_MIN") or 30)
+    except ValueError:
+        mins = 30.0
+    try:
+        _retry_pending(KIT, now=_t.time(), spawn=_spawn_propagation, tip_fn=_origin_main_tip, alive_fn=_pid_alive,
+                       min_minutes=mins)
+    except Exception as e:   # noqa: BLE001 — Stop 훅을 깨지 않음 · 판정 오류는 실행 안 함 + 로그
+        try:
+            with open(KIT / ".claude" / "logs" / "merge-to-target.log", "a", encoding="utf-8") as f:
+                f.write("[propagate-retry] 판정 오류 %s: %s\n" % (type(e).__name__, e))
+        except OSError:
+            pass
+    return 0
+
+
 def main() -> int:
+    if len(sys.argv) >= 2 and sys.argv[1] == "--retry-pending":
+        return _retry_pending_main()
     if len(sys.argv) < 2:
         print(__doc__)
         return 2

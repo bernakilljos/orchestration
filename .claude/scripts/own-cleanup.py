@@ -37,7 +37,8 @@ PROG = ROOT / ".claude" / "state" / "own-cleanup-progress.json"   # 지우기 �
 LOG = ROOT / ".claude" / "logs" / "own-cleanup.log"
 
 # kit 안 mkdtemp(prefix=…) 호출에서 온 이름 (시험 test_kit_prefixes_match_kit_code 가 대조)
-KIT_TEMP_PREFIXES = ("r256-kit-", "agd-kit-", "tgt-iso-", "regress-base-", "orca-vertical-")
+KIT_TEMP_PREFIXES = ("r256-kit-", "agd-kit-", "tgt-iso-", "regress-base-", "orca-vertical-",
+                     "r325-tpl-")   # 12-25: test_r325 템플릿 저장소 껍데기 (TEMP 1,847개 잔존 · 저장소가 «작업 폴더» 한 단계 아래)
 IDLE_PREFIX_SEC = 3600
 IDLE_SCRATCH_SEC = 24 * 3600
 IDLE_REG_SEC = 600
@@ -1052,9 +1053,16 @@ def run(session: str = "", dry: bool = False, now: float | None = None) -> dict:
 def _is_husk(p: Path) -> bool:
     """kit 시험 저장소를 지우다 읽기 전용 git 객체만 남은 껍데기 (.git/objects 하나뿐 · HEAD·ref·작업 파일 없음).
     2026-12-11: 79개가 «git 확인 실패 (종료 128)» 로 영구 보존되며 매 실행의 예산을 먹었다. kit 이 만드는 이름에만 적용."""
+    def _bare(q: Path) -> bool:
+        # 12-25: 지우다 끊겨 빈 .git 만 남은 꼴도 껍데기 (종전: git 확인 실패 → 영구 보존)
+        return os.listdir(q) == [".git"] and set(os.listdir(q / ".git")) <= {"objects"}
     try:
-        return (p.name.startswith(KIT_TEMP_PREFIXES) and os.listdir(p) == [".git"]
-                and os.listdir(p / ".git") == ["objects"])
+        if not p.name.startswith(KIT_TEMP_PREFIXES):
+            return False
+        if _bare(p):
+            return True
+        kids = os.listdir(p)   # 12-25: 저장소를 하위 폴더 하나에 두는 시험(r325 «작업 폴더») — 하위가 정확히 하나이고 그 안이 껍데기일 때만
+        return len(kids) == 1 and (p / kids[0]).is_dir() and not _is_link(str(p / kids[0])) and _bare(p / kids[0])
     except OSError:
         return False
 

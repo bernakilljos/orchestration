@@ -89,3 +89,60 @@ def test_two_real_processes_concurrently_never_lose_a_backup(tmp_path):
         texts = [b.read_text(encoding="utf-8") for b in cache.glob("session-snapshot-*.md")]
         assert len(texts) == 2
         assert any("SESSION-A" in t for t in texts) and any("SESSION-B" in t for t in texts)
+
+
+def test_replace_access_denied_is_retried(tmp_path, monkeypatch):
+    """12-25 CI(Windows 3.14) 12-24 5회 연속 실패 재현: 두 프로세스가 같은 정본에 동시에 os.replace 하면 Windows 는
+    PermissionError(WinError 5)를 낸다 → 종전엔 그대로 예외 · 뒤따르는 백업 저장까지 못 함. 짧게 재시도해 저장한다."""
+    import os as _os
+    cache = tmp_path / "context-cache"
+    cache.mkdir()
+    m = _load(cache, "R")
+    real = _os.replace
+    calls = {"n": 0}
+
+    def flaky(src, dst):
+        calls["n"] += 1
+        if calls["n"] <= 2:
+            raise PermissionError(13, "Access is denied", str(dst))
+        return real(src, dst)
+
+    monkeypatch.setattr(m.os, "replace", flaky)
+    m.main()
+    assert "SESSION-R" in (cache / "session-snapshot.md").read_text(encoding="utf-8")
+
+
+def test_backup_kept_even_if_canonical_write_keeps_failing(tmp_path, monkeypatch):
+    """정본 교체가 끝내 실패해도 이름이 겹치지 않는 백업은 먼저 남아 있어야 한다 (유실 0 · 예외는 그대로 올림)."""
+    import pytest
+    cache = tmp_path / "context-cache"
+    cache.mkdir()
+    m = _load(cache, "S")
+    real = m.os.replace
+
+    def deny_canonical(src, dst):
+        if str(dst).endswith("session-snapshot.md"):
+            raise PermissionError(13, "Access is denied", str(dst))
+        return real(src, dst)
+
+    monkeypatch.setattr(m.os, "replace", deny_canonical)
+    monkeypatch.setattr(m.time, "sleep", lambda s: None)
+    with pytest.raises(PermissionError):
+        m.main()
+    texts = [b.read_text(encoding="utf-8") for b in cache.glob("session-snapshot-*.md")]
+    assert [("SESSION-S" in t) for t in texts] == [True]
+
+
+def test_dir_target_fails_fast_without_retry(tmp_path, monkeypatch):
+    """설계 검증 반례(ef8dbc6f 와 같은 기준): 정본 자리에 폴더가 있으면 재시도 없이 바로 실패 · 백업은 먼저 남음."""
+    import pytest
+    cache = tmp_path / "context-cache"
+    cache.mkdir()
+    (cache / "session-snapshot.md").mkdir()
+    m = _load(cache, "D")
+    slept = []
+    monkeypatch.setattr(m.time, "sleep", lambda s: slept.append(s))
+    with pytest.raises(OSError):
+        m.main()
+    assert slept == []
+    assert len(list(cache.glob("session-snapshot-*.md"))) == 1

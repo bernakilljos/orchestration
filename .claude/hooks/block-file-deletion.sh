@@ -36,7 +36,7 @@ if echo "$CMD" | grep -E 'rm\s+.*(-r|-f|--recursive|--force).*plugins/|rm\s+.*pl
   2. 분석-검증:         md5sum-diff-grep 결과로 확정
   3. git deprecated:    commit message + replacement merged
 
-  우회 방법: rm --force-delete ...
+  우회 방법 (명분 확인 뒤): 명령 끝에 주석 «# --force-delete <명분>» (rm 옵션 자리에 넣으면 rm 이 모르는 옵션으로 거부)
 
   상세: feedback_no_delete_without_justification.md
 
@@ -59,7 +59,7 @@ if echo "$CMD" | grep -E 'rm\s+.*(-r|-f|--recursive|--force).*\.claude/scripts/|
   2. 분석-검증 (md5sum-diff)
   3. git deprecated + replacement merged
 
-  우회 방법: rm --force-delete ...
+  우회 방법 (명분 확인 뒤): 명령 끝에 주석 «# --force-delete <명분>» (rm 옵션 자리에 넣으면 rm 이 모르는 옵션으로 거부)
 
   상세: .claude/rules/cleanup-policy.md
 

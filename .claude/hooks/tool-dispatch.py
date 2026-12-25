@@ -157,6 +157,8 @@ STOP_ASYNC = [
     ("audit-bat-lines", "python", ".claude/scripts/audit-bat-lines.py", (), 60, None),
     ("audit-install-dryrun", "python", ".claude/scripts/audit-install-dryrun.py", (), 90, None),
     ("sync-to-team", "bash", ".claude/scripts/sync-to-team.sh", (), 30, {"SYNC_IF_CHANGED": "1"}),
+    # 12-25: 밀린·건너뛴 전파 재시도 — 판정만 하고 필요하면 분리 실행 후 즉시 반환 (git pull 없는 PC 에서 84커밋 미전파 사례)
+    ("propagate-retry", "python", ".claude/scripts/merge-to-target.py", ("--retry-pending",), 15, None),
     ("save-session-summary", "bash", ".claude/hooks/save-session-summary.sh", (), 60, None),
     ("session-stop-snapshot", "bash", ".claude/hooks/session-stop-snapshot.sh", (), 10, None),
     ("auto-save-next-actions", "bash", ".claude/hooks/auto-save-next-actions.sh", (), 10, None),
@@ -843,6 +845,9 @@ def _runnable_left(ledger, sid: str, turn_start: float, root: str, bg_any: bool 
         return out
     held = ledger._held_now(ledger._auto_read(sid))
     busy = set(running) | ledger.dispatch_review_wait()
+    _rb = getattr(ledger, "dispatch_recent_blocked", None)   # 12-25: 원장 independent_next 와 같은 기준 — 강한 범주로 BLOCKED 취소한 후보는 재평가 시간 안 후보 X
+    if _rb:
+        busy |= _rb()
     rw: dict = {}
     for c in st.get("runnable") or []:
         cid = str(c.get("id") or "") if isinstance(c, dict) else ""

@@ -45,6 +45,19 @@ RISK_PATTERNS = {
         (r"\brm\s+-rf?\s+~\S*", "rm -rf ~ — 홈 디렉터리 삭제"),
         (r"\brm\s+-rf?\s+\$\{?HOME\}?", "rm -rf $HOME — 홈 삭제"),
         (r"\brm\s+-[a-zA-Z]*[rR][a-zA-Z]*\s", "rm -r — 폴더 삭제"),
+        # 12-25 B6 (test_transcript_write_fuzz 놓침 17꼴): 긴 옵션 · 대상을 입력으로 받는 rm -r(xargs) · git 전역 옵션 뒤 clean ·
+        # cmd rmdir/del /s · PowerShell ri 별칭·[IO.Directory]::Delete · 변수·명령 치환으로 만든 명령 -rf (r·f 둘 다 · $GREP -rn 같은 꼴 제외)
+        # 실기록 Bash 명령 20,774개 재판정 = 새로 걸림 0
+        (r"\brm\s+(?:-\S+\s+)*--recursive\b", "rm --recursive — 폴더 삭제"),
+        (r"\brm\s+-[a-zA-Z]*[rR][a-zA-Z]*(?=\s*$|\s*[;&|)\n])", "rm -r (대상은 입력으로) — 폴더 삭제"),
+        (r"\bgit\s+(?:(?:-C|-c|--git-dir|--work-tree)\s*(?:=\s*)?(?:\"[^\"]*\"|'[^']*'|\S+)\s+|--\S+\s+)+clean\s+-[a-zA-Z]*f",
+         "git -C <폴더> clean -f — 추적 안 된 파일 삭제"),
+        (r"(?:^|[\s;&|(])(?:rmdir|rd)\s+(?:/[a-zA-Z]\s+)*/s\b", "rmdir /s — 폴더 통째 삭제"),
+        (r"(?:^|[\s;&|(])(?:del|erase)\s+(?:/[a-zA-Z]\s+)*/s\b", "del /s — 하위 폴더 파일 일괄 삭제"),
+        (r"(?:^|[\s;&|(])ri\s[^;\n|]*\s-r(?:e(?:c(?:u(?:r(?:s(?:e)?)?)?)?)?)?\b", "ri -r (Remove-Item 별칭) — 폴더 삭제"),
+        (r"\[(?:System\.)?IO\.Directory\]::Delete\s*\(", "[IO.Directory]::Delete — 폴더 삭제"),
+        (r"(?:^|[;&|(\n])\s*(?:\$\{?\w+\}?|\$\([^)]*\))\s+-(?=[a-zA-Z]*[rR])(?=[a-zA-Z]*f)[a-zA-Z]+\b",
+         "변수·명령 치환으로 만든 명령 -rf — 폴더 삭제"),
         (r"\bfind\b[^;&|\n]*\s-delete\b", "find -delete — 일괄 삭제"),
         (r"\brmtree\s*\(", "shutil.rmtree — 폴더 삭제"),
         (r"\bRemove-Item\b[^;\n]*-Recurse\b", "Remove-Item -Recurse — 폴더 삭제"),
@@ -111,7 +124,12 @@ RISK_PATTERNS = {
         # 12-24 검토자 새 결함 4: main 보호(pre-push·pre-commit 훅)를 한 줄로 끄는 경로 — 일반 pull·push·훅 읽기는 통과
         (r"\b(?:mv|rm|del|erase|unlink|chmod|chattr|attrib|icacls|cp|copy|Remove-Item|Move-Item|Rename-Item|Set-ItemProperty|Clear-Content)\b"
          r"[^\n;&|]*\.git[\\/]+hooks\b", ".git/hooks 이동·삭제·권한 변경 — 커밋·push 보호 훅 무력화"),
-        (r"\bgit\b[^\n;&|]*\bconfig\b(?![^\n;&|]*--get)[^\n;&|]*\bcore\.hooksPath\b", "core.hooksPath 변경 — 보호 훅 위치 바꿔치기"),
+        # 12-25: 값 없는 «git config core.hooksPath» = git 기본 읽기 꼴 (오탐 appr-c0372071c3ad) → 값 인자(리다이렉션·옵션 제외)나
+        #   제거·변경 옵션(--unset·--replace-all·--add 등)이 있을 때만 변경으로 셈 · --get 류는 종전대로 통과
+        #   설계 검증 반례(같은 날): git 2.46+ 하위 명령 꼴 «git config unset|set …»·«-- 값» 도 변경 (옵션만 보면 통과하던 회귀)
+        (r"\bgit\b[^\n;&|]*\bconfig\b(?![^\n;&|]*--get)(?:[^\n;&|]*\bcore\.hooksPath\b[ \t]+(?:--[ \t]+)?(?![-0-9]*>|-)[^\s;&|]"
+         r"|[^\n;&|]*(?:--|(?<=\s))(?:unset|unset-all|replace-all|add|remove-section|rename-section|set|edit)\b[^\n;&|]*\bcore\.hooksPath\b"
+         r"|[^\n;&|]*\bcore\.hooksPath\b[^\n;&|]*--(?:unset|unset-all)\b)", "core.hooksPath 변경 — 보호 훅 위치 바꿔치기"),
         (r"\bgit\b[^\n;&|]*\s-c\s+core\.hooksPath=", "git -c core.hooksPath= — 이번 명령만 보호 훅 끄기"),
         (r"\bgit\b[^\n;&|]*\b(?:commit|push|merge|rebase|am|cherry-pick)\b[^\n;&|]*\s--no-verify\b", "--no-verify — 보호 훅 건너뛰기"),
         # 2026-11-12 (lottoclaude 10-04 수정 kit 반영): 예전 식 \bsetx\s+\w+ 는 대소문자 무시 + \w 가 한글까지 받아, 명령 속 글

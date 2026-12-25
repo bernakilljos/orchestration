@@ -1417,6 +1417,23 @@ def test_objects_only_husk_removed_but_broken_repo_with_files_kept(env):
     assert (broken / "work.txt").exists()      # 작업 파일이 남아 있으면 확인 실패 = 보존 그대로
 
 
+def test_nested_husk_one_level_removed_others_kept(env):
+    """12-25: 저장소를 하위 폴더 하나에 둔 시험(r325-tpl-*/작업 폴더/.git/objects) 껍데기 = 정리 ·
+    하위에 작업 파일 · 하위 폴더 둘 · kit 이름 아님 = 보존 (판정은 하위 정확히 1개 + 그 안이 껍데기일 때만)."""
+    temp, _ = env
+    husk = _mk(temp / "r325-tpl-husk", ("작업 폴더/.git/objects/aa/bb",), readonly=True)
+    work = _mk(temp / "r325-tpl-work", ("작업 폴더/.git/objects/aa/bb", "작업 폴더/a.txt"))
+    two = _mk(temp / "r325-tpl-two", ("x/.git/objects/aa/bb", "y/.git/objects/aa/bb"))
+    other = _mk(temp / "someone-tpl", ("작업 폴더/.git/objects/aa/bb",))
+    cut = temp / "r325-tpl-cut" / "작업 폴더" / ".git"          # 지우다 끊겨 빈 .git 만 남은 꼴
+    cut.mkdir(parents=True)
+    for d in (husk, work, two, other, temp / "r325-tpl-cut"):
+        _old(d, 7200)
+    oc.run(session=SID)
+    assert not husk.exists() and not (temp / "r325-tpl-cut").exists()
+    assert (work / "작업 폴더" / "a.txt").exists() and two.exists() and other.exists()
+
+
 def test_gate_baseline_with_test_leftovers_removed_other_worktree_kept(env):
     """게이트가 강제로 끊기면 시험이 만든 무시 파일(.claude/logs) 때문에 기준선 267MB 가 영영 남던 것."""
     temp, proj = env

@@ -44,7 +44,9 @@ find "$PROJECT_ROOT" -mindepth 2 -maxdepth 7 -type d -name .claude   -not -path 
   -not -path "$PROJECT_ROOT/.claude/worktrees/*" -not -path "$PROJECT_ROOT/.claude/backups/*" -not -path "$PROJECT_ROOT/.repair-sandbox/*" \
   -not -path "$PROJECT_ROOT/.claude/.claude" 2>/dev/null | while read -r d; do
   other=$(find "$d" -type f ! -name token-usage.jsonl ! -name audit-bat-lines.stamp ! -name statusline-stdin.json ! -name current-tasks.json \
-    ! -name last-statusline.txt ! -name last-statusline-cols.txt 2>/dev/null | head -1)
+    ! -name last-statusline.txt ! -name last-statusline-cols.txt \
+    ! -name 'gate-isolated*.lock' ! -name 'gate-isolated*.running.json' ! -name gate-reuse.log 2>/dev/null | head -1)
+  #   12-25: 게이트를 옵션 인자로 돌려 생긴 kit 루트 --help/.claude(12-08 · 원인은 12-10 gate-isolated.py:1209 에서 차단) 잔재 = 게이트 표식·잠금·재사용 로그만
   if [ -z "$other" ]; then
     find "$d" -depth -delete 2>/dev/null && log "stray .claude/: ${d#$PROJECT_ROOT/}"
   else
@@ -164,7 +166,7 @@ if [ -f "$PROJECT_ROOT/.claude/scripts/lib/worktree-cleanup.sh" ]; then
   # shellcheck disable=SC1091
   . "$PROJECT_ROOT/.claude/scripts/lib/worktree-cleanup.sh"
   worktree_cleanup "$PROJECT_ROOT" 3 2>/dev/null | while read -r line; do
-    case "$line" in 제거*) log "작업 폴더 $line" ;; esac
+    case "$line" in 제거*|중단된*) log "작업 폴더 $line" ;; esac   # 12-25 ④ 중단된 생성 잠금 해제도 기록
   done
 fi
 # cleanup-summary-*.md 자체 30일+ 삭제 (요약 파일 retention)

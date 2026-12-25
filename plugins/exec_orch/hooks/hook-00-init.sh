@@ -3,7 +3,8 @@
 # .claude/scripts/init.bat 가 있으면 호출, 없으면 기본 폴더만 생성
 set -e
 
-PROJECT="${1:-$(pwd)}"
+# 12-25: 인자 없이 등록돼(settings.json) 현재 폴더 기준이던 것 → 압축 직후 작업 폴더가 하위(.claude/scripts/tests)면 그 아래 .claude/ 빈 폴더를 만들었다 → 공식 CLAUDE_PROJECT_DIR 우선
+PROJECT="${1:-${CLAUDE_PROJECT_DIR:-$(pwd)}}"
 INIT_BAT="$PROJECT/.claude/scripts/init.bat"
 
 # 기본 폴더 (idempotent)

@@ -38,6 +38,9 @@ TS_RE = re.compile(r"(20\d\d)-(\d\d)-(\d\d)[ T](\d\d):(\d\d):(\d\d)")
 ERR_RE = re.compile(r"(?<![A-Za-z0-9_])(ERROR|FAIL(?:ED|URE|S)?|Traceback|\[err\]|\[!!\])(?![A-Za-z0-9_]|-[A-Za-z0-9_])", re.I)
 WARN_RE = re.compile(r"\b(WARN|\[skip\])", re.I)
 DEBUG_RE = re.compile(r"^\s*\[[^\]]*\]\s*DEBUG\b")   # R355: 수준 DEBUG 줄은 오류·경고 아님 (상태줄 _DEBUG_LINE_RE 와 같은 판정)
+# 12-25: 보호가 동작했다는 표시 = 오류·경고 아님 · state_db._spool_write 가 시험 컨텍스트의 운영 DB 기록을 일부러 막은 «spool-fail:test-context»
+#   (로그 19줄이 ERROR 로 주입됨) · 진짜 스풀 실패(spool-fail:<예외 이름>·too-large·빈 사유)는 그대로 오류
+INTENDED_RE = re.compile(r"spool-fail:test-context(?![A-Za-z0-9_-])")
 RESOLVED_RE = re.compile(r"\[RESOLVED\]\s*(.+?)\s*(?:—|$)")
 REF_RE = re.compile(r"\(ref=([\w-]{6,})\)")
 # 오류 머리 = «[ERROR]» 뒤 ~ «—» 앞 (해소 표시 RESOLVED_RE 와 같은 경계 · R354 10차)
@@ -86,7 +89,7 @@ def _parse_lines(name: str, lines: list):
             if len(phrase) >= 8 and not ERR_RE.fullmatch(phrase):
                 resolved.append((idx, phrase))
             continue
-        if DEBUG_RE.match(ln):
+        if DEBUG_RE.match(ln) or INTENDED_RE.search(ln):
             continue
         e, w = ERR_RE.search(ln), WARN_RE.search(ln)
         if not (e or w):

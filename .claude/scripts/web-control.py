@@ -42,6 +42,16 @@ DESC_MAX = 120
 sys.path.insert(0, str(ROOT / ".claude" / "scripts" / "lib"))
 
 
+def _state_db_name() -> str:
+    """상태 DB 파일 이름 정본 (lib/orch_names · 물리 이름 리터럴 금지 래칫) — 정본을 못 읽으면 빈 이름
+    → 조회가 실패해 «미측정» 으로 보인다 (이름을 추측해 채우지 않음)."""
+    try:
+        import orch_names
+        return orch_names.state_db_filename()
+    except Exception:  # noqa: BLE001 — 단독 사본(lib 없음)
+        return ""
+
+
 # ── 공통 읽기 ────────────────────────────────────────────────────────────
 def _read_json(p: Path, default=None):
     try:
@@ -142,7 +152,14 @@ def _gate() -> dict:
             if not _result_covers(STATE / f"regression-gate.{tr[:12]}.json", started):
                 stopped.append({"tree": tr[:12], "since": started})
     last = _read_json(STATE / "regression-gate.json", {}) or {}
+    # 3fec6744 #15 «품질 근거» (12-25): 판정을 받친 시험 수 요약·결과 파일 위치를 그대로 · 요약 없음 = 미측정 (만들지 않음) ·
+    #   결과 파일 = 트리 앞 12자가 16진수일 때만 (경로 문자 섞인 값으로 다른 파일을 가리키지 않게)
+    _tr = str(last.get("tree") or "")[:12]
+    _file = (f".claude/state/regression-gate.{_tr}.json"
+             if _tr and all(ch in "0123456789abcdef" for ch in _tr) else None)
     return {"running": running, "stopped": stopped,
+            "last_summary": _short(last.get("summary")) if last.get("summary") else UNK,
+            "last_file": _file,
             "last_status": last.get("status") or UNK,
             "last_kind": _gate_kind(last),
             "last_tree": str(last.get("tree", ""))[:12],
@@ -421,7 +438,7 @@ def _registered_targets() -> list[str]:
     out = []
     for f in sorted(STATE.glob("merge-targets*.txt")):
         try:
-            rows = f.read_text(encoding="utf-8", errors="replace").splitlines()
+            rows = f.read_text(encoding="utf-8-sig", errors="replace").splitlines()
         except OSError:
             continue
         out += [x.strip() for x in rows if x.strip() and not x.strip().startswith("#")]
@@ -509,6 +526,53 @@ def _resources(now: float) -> dict:
     return out
 
 
+def _repeat_errors(db: Path | None = None, limit: int = 5) -> dict:
+    """3fec6744 #14 «반복 오류» (12-25) — 재발 추적 정본 상태 DB recurrence_rules 를 읽기 전용(mode=ro)으로만 조회.
+    recurrence-tracker.stats() 는 부를 때마다 스키마 생성·오래된 규칙 보관(쓰기)을 하므로 화면에서 부르지 않는다.
+    원천 없음·표 없음·잠김·손상 = 미측정 (0건으로 채우지 않음) · 2회 이상·보관 안 된 규칙만."""
+    import sqlite3
+    p = Path(db) if db else STATE / _state_db_name()
+    if not p.is_file():
+        return {"state": UNK, "rows": []}
+    try:
+        c = sqlite3.connect(p.resolve().as_uri() + "?mode=ro", uri=True, timeout=1)
+        try:
+            rows = c.execute("SELECT rule_id, category, total_occurrences, last_seen FROM recurrence_rules "
+                             "WHERE archived=0 AND total_occurrences>=2 "
+                             "ORDER BY total_occurrences DESC, last_seen DESC LIMIT ?", (int(limit),)).fetchall()
+        finally:
+            c.close()
+    except sqlite3.Error:
+        return {"state": UNK, "rows": []}
+    return {"state": "측정", "rows": [{"rule": _short(r), "category": _short(cat), "count": n, "last_seen": ls}
+                                    for r, cat, n, ls in rows]}
+
+
+def _cost(now: float, db: Path | None = None, days: int = 7) -> dict:
+    """3fec6744 #17 «비용» (12-25) — 상태 DB metrics 최근 days 일을 읽기 전용(mode=ro)으로만 합산.
+    비용 칸이 빈 기록(실측 12-25: 2054 중 1823)은 0달러로 세지 않고 건수만 따로 보인다 · budget 표는 날짜 갱신이 멈춰 쓰지 않음 ·
+    원천 없음·표 없음·잠김·손상·비용 기록 0건 = 미측정."""
+    import sqlite3
+    out = {"state": UNK, "usd": None, "with_cost": 0, "total": 0, "days": days}
+    p = Path(db) if db else STATE / _state_db_name()
+    if not p.is_file():
+        return out
+    try:
+        c = sqlite3.connect(p.resolve().as_uri() + "?mode=ro", uri=True, timeout=1)
+        try:
+            total, with_cost, usd = c.execute(
+                "SELECT COUNT(*), COUNT(cost_usd), SUM(cost_usd) FROM metrics WHERE recorded_at >= ?",
+                (float(now) - days * 86400,)).fetchone()
+        finally:
+            c.close()
+    except sqlite3.Error:
+        return out
+    out.update(total=int(total or 0), with_cost=int(with_cost or 0))
+    if out["with_cost"]:
+        out.update(state="측정", usd=round(float(usd), 4))
+    return out
+
+
 def _agents(now: float) -> dict:
     """상태줄 기록 active-agents.json (SubagentStart/Stop 훅) — 끝 시각 없음 = 실행 중 · 최근 끝난 것 상한 5."""
     rows = _read_json(STATE / "active-agents.json", []) or []
@@ -579,6 +643,7 @@ def _events(ledger: dict, gate: dict, prop: dict, limit: int = 12) -> list[dict]
 def _common_extra(ledger, gate, prop, now, git=_git) -> dict:
     res = _resources(now)
     return {"resources": res, "fleet": _fleet(git, res), "agents": _agents(now), "next": _next_work(), "closure": _closure(),
+            "repeat_errors": _repeat_errors(), "cost": _cost(now),
             "events": _events(ledger, gate, prop),
             "ledger_open": sum(1 for r in (ledger or {}).get("requests", [])
                                if isinstance(r, dict) and r.get("classification") in ("execute", "redo")
@@ -790,6 +855,12 @@ def text_view(s: dict) -> str:
         out.append(f"  협업 {c['id']}: {c['status']} · {c['received']} · {c['ack']}")
     for p in (s.get("fleet") or {}).get("pcs", []):
         out.append(f"  {p['name']}: 자동 개발 정책 {p['auto_dev']} · 동시 작업 {p['parallel']}")
+    rep = s.get("repeat_errors") or {"state": UNK, "rows": []}
+    out.append("  반복 오류: " + (rep["state"] if rep["state"] != "측정"
+                                else (" · ".join(f"{x['rule']} {x['count']}회" for x in rep["rows"]) or "없음")))
+    co = s.get("cost") or {"state": UNK, "total": 0, "with_cost": 0, "days": 7}
+    out.append(f"  비용(최근 {co.get('days', 7)}일): " + (f"${co['usd']} · 비용 기록 {co['with_cost']}/{co['total']}건"
+                                                     if co["state"] == "측정" else f"{UNK} · 기록 {co.get('total', 0)}건"))
     return "\n".join(out)
 
 
@@ -915,7 +986,7 @@ async function tick(){if(document.hidden||busy)return;busy=true;
   +'<h4>현재 요청</h4><dl class="kv">'+row('하위 요구',pg?pg.done+' / '+pg.total+' ('+pg.pct+'%)':'번호 항목 없음 — 비율 계산 안 함')+row('상태',q?pill(q.status):'-')+row('검증',q&&q.verification?pill(q.verification):'기록 없음')+row('열린 요청',s.ledger_open+'건 (원장 전체)')+'</dl>';
  const a=s.agents,g=s.gate;$('agsub').textContent=a.known?('실행 중 Agent '+a.running.length+'개'):'Agent 기록 없음';
  $('ag').innerHTML='<h4 style="margin-top:0">회귀 게이트</h4><dl class="kv">'+row('지금',g.running.length?g.running.map(x=>pill('실행 중')+' <code>'+esc(x.tree)+'</code> '+(x.since?ago(x.since,s.at):'')).join('<br>'):'실행 없음')
-   +row('최근 결과',pill(g.last_kind)+' <code>'+esc(g.last_tree)+'</code> '+(g.last_at?tm(g.last_at)+' 시작':''))+(g.last_reason?row('사유','<details><summary>펼치기</summary>'+esc(g.last_reason)+'</details>'):'')
+   +row('최근 결과',pill(g.last_kind)+' <code>'+esc(g.last_tree)+'</code> '+(g.last_at?tm(g.last_at)+' 시작':''))+row('품질 근거',esc(String(g.last_summary||'미측정'))+(g.last_file?' · <code>'+esc(g.last_file)+'</code>':''))+(g.last_reason?row('사유','<details><summary>펼치기</summary>'+esc(g.last_reason)+'</details>'):'')
    +row('최근 실행',g.runs==null?'미관측 (실행 기록 없음)':g.runs.length?g.runs.map(x=>'<code>'+esc(x.tree)+'</code> '+esc(x.state)+(x.restarted?' · 재시작 '+esc(x.starts-1)+'회':'')).join('<br>'):'없음')
    +((g.stopped||[]).length?row('중단(결과 없음)',g.stopped.map(x=>'<code>'+esc(x.tree)+'</code>').join(', ')):'')+'</dl>'
    +'<h4>Agent</h4>'+(a.running.length?'<ul>'+a.running.map(x=>'<li><span class="진행">◐</span> '+esc(x.desc)+' <span class="sub">'+iso(x.since)+' 시작</span></li>').join('')+'</ul>':'<div class="sub">실행 중인 Agent 없음</div>')
@@ -925,7 +996,7 @@ async function tick(){if(document.hidden||busy)return;busy=true;
  const cm=String(rs.commit).match(/^(.*?)\s*\((\d+(?:\.\d+)?)%\)/);
  $('res').innerHTML=(hw.length?hw.join(''):'<div class="g"><span>하드웨어</span><span class="미측정">'+esc(rs.hw)+'</span></div>')
   +(cm?gauge('가상 메모리',+cm[2],cm[1]):'<div class="g"><span>가상 메모리</span><span class="미측정">'+esc(rs.commit)+'</span></div>')
-  +'<h4>새 작업 허용</h4><dl class="kv">'+row('단계',esc(String(ad.level))+' · 동시 '+esc(String(ad.max_parallel))+'개 · 작업당 '+esc(String(ad.task_est_gb))+'GB')+row('대기 이유',esc(String(ad.reason)))+row('프로세스',esc(String(rs.procs)))+row('로컬 LLM',esc(rs.llm))+row('토큰','미측정 (상태줄에서만 표시)')+'</dl>';
+  +'<h4>새 작업 허용</h4><dl class="kv">'+row('단계',esc(String(ad.level))+' · 동시 '+esc(String(ad.max_parallel))+'개 · 작업당 '+esc(String(ad.task_est_gb))+'GB')+row('대기 이유',esc(String(ad.reason)))+row('프로세스',esc(String(rs.procs)))+row('반복 오류',(function(r){r=r||{state:'미측정',rows:[]};if(r.state!=='측정')return esc(String(r.state));return r.rows.length?r.rows.map(function(x){return esc(x.rule)+' '+esc(String(x.count))+'회'}).join(' · '):'없음'})(s.repeat_errors))+row('비용',(function(c){c=c||{state:'미측정',total:0};if(c.state!=='측정')return esc(String(c.state))+' · 기록 '+esc(String(c.total||0))+'건';return '$'+esc(String(c.usd))+' (최근 '+esc(String(c.days))+'일 · 비용 기록 '+esc(String(c.with_cost))+'/'+esc(String(c.total))+'건)'})(s.cost))+row('로컬 LLM',esc(rs.llm))+row('토큰','미측정 (상태줄에서만 표시)')+'</dl>';
  $('col').innerHTML='<tr><th>요청</th><th>상태</th><th>수신 확인</th><th>보고</th><th class="hide">근거</th></tr>'+(s.collab.length?s.collab.map(c=>'<tr><td>'+esc(c.id)+' <span class="sub">'+(String(c.path).includes('/requests/')?'지시':'검토')+' <code>'+esc(c.review_blob)+'</code></span></td><td>'+pill(c.status)+'</td><td>'+esc(c.received)+(c.received_at?' <span class="sub">'+iso(c.received_at)+'</span>':'')+'</td><td'+(c.ack.startsWith('새 지시')?' class="진행"':'')+'>'+esc(c.ack)+'</td><td class="hide">'+links(c)+'</td></tr>').join(''):'<tr><td colspan=5 class="sub">협업 기록 없음</td></tr>');
  $('prop').innerHTML='<tr><th>대상</th><th>상태</th><th class="hide">커밋</th><th class="hide">소요</th><th>시각</th></tr>'+(s.propagation.targets.length?s.propagation.targets.map(t=>'<tr><td>'+esc(t.target)+'</td><td>'+pill(t.state)+'</td><td class="hide"><code>'+esc(t.head)+'</code></td><td class="hide">'+(t.sec!=null?esc(t.sec)+'초':'')+'</td><td>'+iso(t.at)+'</td></tr>').join(''):'<tr><td colspan=5 class="sub">전파 기록 없음 (미측정)</td></tr>');
  const fl=s.fleet;$('pcs').innerHTML='<h4>자동 개발 환경 · 정책 <code>'+esc(fl.policy.head)+'</code> '+iso(fl.policy.at)+'</h4><table><tr><th>PC</th><th>정책 적용</th><th>동시 작업</th><th>최근 회귀 자원 (평균 CPU / 최고 메모리)</th></tr>'

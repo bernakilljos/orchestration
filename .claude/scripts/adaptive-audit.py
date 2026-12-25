@@ -273,7 +273,7 @@ def axis6_propagation_freeze():
     targets_file = ROOT / ".claude/state/merge-targets.txt"
     targets = []
     if targets_file.exists():
-        with open(targets_file, "r", encoding="utf-8") as f:
+        with open(targets_file, "r", encoding="utf-8-sig") as f:
             targets = [ln.strip() for ln in f.readlines() if ln.strip()]
     # 각 target 백업 확인
     target_status = []

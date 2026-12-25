@@ -36,6 +36,9 @@ _RE_SP = re.compile(r"Start-Process", _I)
 _RE_MSYS_OFF = re.compile(r"MSYS_NO_PATHCONV=1|MSYS2_ARG_CONV_EXCL=", _I)
 _RE_DBL_SLASH_B = re.compile(_S + r"//(b|min)(" + _S + r"|\Z)", _I)
 _RE_SHELL_QUOTED = re.compile(r'"[^"]*"|\'[^\']*\'')   # 셸 따옴표 문자열(인자 하나 · 명령 아님)
+#: 12-25: 바로 뒤 따옴표 문자열을 «실행할 글» 로 받는 꼴 (bash -c "…" · cmd //c "…" · powershell -Command "…" · eval "…")
+_RE_INTERP_ARG = re.compile(r"(\b(bash|sh|zsh|cmd(\.exe)?|powershell(\.exe)?|pwsh(\.exe)?)\b[^;&|\n]*?"
+                            r"[ \t](-c|//?c|-command|-encodedcommand)|\beval)[ \t]*$", re.I)
 _RE_QUOTED_START = re.compile(r"""cmd(\.exe)?""" + _S + r"""+//?c""" + _S + r"""+["'][^"']*\bstart\b""", _I)
 _RE_SP_HIDDEN = re.compile(r"(-WindowStyle" + _S + r"+Hidden|-NoNewWindow)", _I)
 _RE_CDQ = re.compile(r'cd' + _S + r'+"([^"]+)"', _I)
@@ -170,7 +173,12 @@ def _opens_window(line: str, in_bash: bool = False) -> bool:
     if _RE_COMMENT.search(line):
         return False
     bare = _RE_SUBCMD_START.sub(" ", line)
-    if _RE_START.search(bare) and not _RE_HIDDEN_START.search(bare) and _RE_PROG.search(bare):
+    # 12-25 (실기록 2회 오탐 + 놓침): Bash 명령줄의 따옴표 문자열은 인자 하나 → 지우고 본다 ("… the start command …" 오탐) ·
+    #   해석기(bash/sh -c · cmd /c · powershell -Command · eval)에 넘기는 따옴표 문자열은 따옴표만 벗겨 내용을 본다
+    #   (종전엔 따옴표 바로 뒤 start 가 낱말 경계로 안 잡혀 bash -c "start x.exe" 를 놓침) · 파일 안 줄(in_bash=False)은 그대로
+    probe = _RE_SHELL_QUOTED.sub(
+        lambda m: (" " + m.group(0)[1:-1] + " ") if _RE_INTERP_ARG.search(bare[:m.start()]) else " ", bare) if in_bash else bare
+    if _RE_START.search(probe) and not _RE_HIDDEN_START.search(probe) and _RE_PROG.search(probe):
         return True
     # 2026-11-29 오탐(kit 세션 지적): 따옴표 문자열 안의 글자(request-ledger --evidence "… 창 차단 …")는 인자 하나일 뿐 명령이
     #   아니다 → 셸 따옴표 문자열을 지운 글에서만 bare start 를 본다 (approval_gate_detect R256 «실행되지 않는 언급» 과 같은 원리).

@@ -972,7 +972,7 @@ def _param_repo(tmp_path, volatile=True):
     """모듈을 불러올 때 tempfile.mkdtemp 경로를 매개변수 id 에 넣는 시험 (66차 실측 오탐과 같은 구조) + 고정 매개변수 시험."""
     d = tmp_path / "prepo" / "tests"
     d.mkdir(parents=True)
-    src = ["import tempfile", "import pytest", ("D = tempfile.mkdtemp(prefix='agd-')" if volatile else "D = 'fixed-agd-dir'"), "",
+    src = ["import tempfile", "import pytest", ("D = tempfile.mkdtemp(prefix='agd-', dir=%r)" % str(tmp_path) if volatile else "D = 'fixed-agd-dir'"), "",   # 12-25: 시험 임시 폴더 안 (TEMP 에 빈 폴더 4천 개 남던 것)
            "@pytest.mark.parametrize('x', [D + '/a', D + '/b'])", "def test_p(x):", "    assert x", "",
            "@pytest.mark.parametrize('y', ['k', 'm'])", "def test_s(y):", "    assert y", ""]
     (d / "test_p.py").write_text(chr(10).join(src), encoding="utf-8")
@@ -993,7 +993,7 @@ def test_70_exact_nodeid_contract(tmp_path, monkeypatch, mode, ok):
     ids0, _w, _rc, _s = iv._pytest_collect(repo, ["tests"], 120)
     p_ids = [x for x in ids0 if "::test_p[" in x]
     assert len(p_ids) == 2 and all("agd-" in x for x in p_ids)
-    other = tempfile.mkdtemp(prefix="agd-")                  # 실행 프로세스가 만든 다른 임시 폴더 (같은 접두어)
+    other = tempfile.mkdtemp(prefix="agd-", dir=str(tmp_path))                  # 실행 프로세스가 만든 다른 임시 폴더 (같은 접두어)
 
     def swap(x):
         import re

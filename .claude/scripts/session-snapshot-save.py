@@ -14,6 +14,7 @@
 import json
 import os
 import subprocess
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -31,7 +32,16 @@ def _atomic_write(path: Path, text: str) -> None:
             fh.write(text)
             fh.flush()
             os.fsync(fh.fileno())
-        os.replace(tmp, path)
+        # 12-25 CI(Windows 3.14) 12-24 5회 연속 실패: 두 세션이 같은 정본에 동시에 교체하면 Windows 는 PermissionError(WinError 5)
+        #   → 짧게 재시도 (최대 약 1초 · C7 멈춤 방지) · 끝내 실패하면 그대로 올림 (조용히 넘기지 않음)
+        for i in range(10):
+            try:
+                os.replace(tmp, path)
+                break
+            except PermissionError:
+                if i == 9 or path.is_dir():   # 대상 자리에 폴더 = 풀리지 않는 확정 실패 (정본 request-ledger._atomic_write · ef8dbc6f 와 같은 기준)
+                    raise
+                time.sleep(0.02 * (i + 1))
     except BaseException:
         try:
             tmp.unlink()
@@ -152,16 +162,20 @@ def main() -> None:
 (2026-09-08: 3개월 전 목록이 계속 주입되던 결함 교정).
 핵심 룰은 MEMORY.md 인덱스가 세션 시작 시 별도로 주입한다.
 """
-    _atomic_write(SNAPSHOT, content)
-    print(f"[snapshot] saved {SNAPSHOT}")
-
     # 2026-12-23 Q06(R796): 초 단위 이름은 같은 초 두 저장(세션 2개 · Stop+주기 훅)이 앞 백업을 덮었다 (실측 5회 중 3회) →
     # 초 뒤에 마이크로초·pid 를 붙여 이름이 겹치지 않게 · 이름 정렬 = 시간 순 그대로 (옛 초 단위 이름과 섞여도 · 7개 상한 유지)
+    # 12-25: 이름이 겹치지 않는 백업을 정본보다 먼저 쓴다 — 정본 교체가 동시 실행으로 실패해도 이 세션 내용은 남는다
     backup = CACHE / f"session-snapshot-{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}_{os.getpid()}.md"
     _atomic_write(backup, content)
     backups = sorted(CACHE.glob("session-snapshot-*.md"), reverse=True)
     for old in backups[7:]:
-        old.unlink()
+        try:
+            old.unlink()
+        except FileNotFoundError:
+            pass                       # 다른 세션이 먼저 정리함 (동시 실행)
+
+    _atomic_write(SNAPSHOT, content)
+    print(f"[snapshot] saved {SNAPSHOT}")
 
 
 if __name__ == "__main__":

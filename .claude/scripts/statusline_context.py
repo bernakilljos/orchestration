@@ -2101,7 +2101,7 @@ def _ready_times(cwd):
     except Exception:  # noqa: BLE001
         pass
     try:
-        with open(os.path.join(cwd, ".claude", "state", "merge-targets.txt"), encoding="utf-8") as f:
+        with open(os.path.join(cwd, ".claude", "state", "merge-targets.txt"), encoding="utf-8-sig") as f:
             targets = [ln.strip() for ln in f if ln.strip() and not ln.lstrip().startswith("#")]
     except Exception:  # noqa: BLE001
         targets = []

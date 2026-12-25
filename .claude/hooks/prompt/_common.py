@@ -711,7 +711,7 @@ def project_markers(current_project):
     (종전: ifrs·icmai·orchestration 제품 이름 하드코딩). 반환 (own, others) — 소문자 이름 집합."""
     names = set()
     try:
-        for ln in (ROOT / ".claude" / "state" / "merge-targets.txt").read_text(encoding="utf-8", errors="replace").splitlines():
+        for ln in (ROOT / ".claude" / "state" / "merge-targets.txt").read_text(encoding="utf-8-sig", errors="replace").splitlines():
             ln = ln.strip()
             if ln and not ln.startswith("#"):
                 names.add(Path(ln).name.lower())
