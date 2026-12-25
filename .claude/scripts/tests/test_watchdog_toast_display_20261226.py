@@ -1,0 +1,62 @@
+"""12-26 R375 0e8bed1d 잔여 «사용자 표시 문구 전수 대조»: external-watchdog 알림 제목이 옛 이름 «Orca» 고정이었다.
+제목은 명칭 정본(orch_names.DISPLAY)을 따라야 하고, 정본을 못 읽어도 옛 이름이 나오면 안 된다."""
+import builtins
+import re
+import importlib.util
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+
+
+def _load():
+    spec = importlib.util.spec_from_file_location("external_watchdog_t", SCRIPTS / "external-watchdog.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_toast_title_follows_display_name():
+    import sys
+    sys.path.insert(0, str(SCRIPTS / "lib"))
+    from orch_names import DISPLAY
+    assert _load().toast_title("경고") == "Claude %s 경고" % DISPLAY
+
+
+def test_toast_title_without_resolver_is_orch(monkeypatch, capsys, tmp_path):
+    mod = _load()
+    real = builtins.__import__
+
+    def deny(name, *a, **k):
+        if name == "orch_names":
+            raise ImportError("시험: 정본 없음")
+        return real(name, *a, **k)
+
+    monkeypatch.delitem(__import__("sys").modules, "orch_names", raising=False)
+    monkeypatch.setattr(builtins, "__import__", deny)
+    assert mod.toast_title("경고", tmp_path) == "Claude ORCH 경고"
+    assert "명칭 정본 불러오기 실패" in capsys.readouterr().err
+    assert "명칭 정본 불러오기 실패" in (tmp_path / mod.LOG_FILE).read_text(encoding="utf-8")   # 예약 작업 실행에서도 남음
+
+
+def test_no_legacy_display_literal_in_script():
+    src = (SCRIPTS / "external-watchdog.py").read_text(encoding="utf-8")
+    assert [ln for ln in src.splitlines() if re.search(r"""["']Claude Orca""", ln)] == []
+
+
+def test_no_legacy_display_name_in_script_titles():
+    """화면에 보이는 줄(title·echo·Write-Host·알림)에 옛 표시명 «Orca» 단어가 없어야 한다 (기능 이름 Orca-auto·물리 이름은 제외)."""
+    import subprocess
+    root = SCRIPTS.parents[1]
+    files = subprocess.run(["git", "ls-files", ".claude/scripts", "setup", "install.bat"], cwd=str(root),
+                           capture_output=True, text=True, encoding="utf-8").stdout.split()
+    rx = re.compile(r"""^\s*(?i:@?title|echo|Write-Host)\b.*\bOrca\b(?!-auto)|["']Claude Orca""", re.M)   # 대문자 표시명만 (orca-dispatch 같은 소문자 물리 이름 제외)
+    hits = []
+    for f in files:
+        if "/tests/" in f or not f.endswith((".bat", ".cmd", ".sh", ".ps1", ".py")):
+            continue
+        try:
+            text = (root / f).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        hits += ["%s: %s" % (f, m.group(0).strip()) for m in rx.finditer(text)]
+    assert hits == []

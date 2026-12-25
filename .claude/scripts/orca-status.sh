@@ -15,7 +15,7 @@ cd "$REPO_ROOT"
 
 now=$(date +%s)
 
-echo "=== Orca 상태 ==="
+echo "=== ORCH 상태 ==="
 echo ""
 
 # 로컬 태스크 (task-instruction.md 는 템플릿이므로 제외)

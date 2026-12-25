@@ -406,6 +406,13 @@ def run(repo: Path, runner=None, _shared: bool = False, snap: dict | None = None
         _reuse_log(repo, "run", tree)
         wt = worktree_path(repo, tree) if snap else worktree_path(repo)   # 기본 호출 형태는 종전 그대로
         _prep0 = _t.perf_counter()        # 12-20 R375 4f65157a: worktree 준비 비용(생성·트리 펼치기)을 결과에 남김 (종전 미기록)
+        if snap and wt.exists() and not (wt / ".git").exists():
+            # 12-26 설계 검증 D1: 등록이 풀리고 폴더만 남은 스냅샷 폴더(.git 없음 · 이 도구가 만든 <기본>-<트리> 자리)는
+            # worktree add 가 «already exists» 로 거부해 같은 트리 게이트가 매번 실패했다 → 지우고 등록 정리 뒤 새로 만든다
+            # (트리 잠금을 잡은 뒤라 같은 트리의 다른 실행은 없음 · 기본 단일 게이트 폴더는 대상 아님)
+            print(f"[gate-isolated] 등록 없이 남은 스냅샷 폴더 정리 뒤 다시 만듦: {wt}")
+            _rmtree_force(wt)
+            _git(repo, "worktree", "prune", isolated=True)
         _wt_new = not (wt / ".git").exists()
         if not (wt / ".git").exists():
             if _git(repo, "worktree", "add", "--detach", str(wt), head, isolated=True) is None:

@@ -3,7 +3,7 @@
 # S4U (Service for User) = 비밀번호 저장 X · 사용자 자격 · 창 안 뜸
 # 반드시 관리자 권한으로 실행 (Set-ScheduledTask Principal 변경 요구)
 
-Write-Host "`n=== Orca Task Scheduler → S4U (Background) 전환 ===`n" -ForegroundColor Cyan
+Write-Host "`n=== ORCH Task Scheduler → S4U (Background) 전환 ===`n" -ForegroundColor Cyan
 
 $targets = Get-ScheduledTask | Where-Object {
     $_.TaskName -like 'Orca_*' -or $_.TaskName -eq 'OrchestrationV1-OfficialFeaturesCheck'

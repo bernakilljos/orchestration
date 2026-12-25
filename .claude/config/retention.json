@@ -14,6 +14,8 @@
      "_why": "12-25 영역0: TemporaryDirectory(prefix=orca-batch-) 가 강제 종료로 못 지운 5개(12-11~) 잔존"},
     {"name": "강제 종료된 게이트 전용 임시 폴더", "type": "max_age_days", "base": "TEMP", "glob": "orch-gate-*~*", "days": 3,
      "_why": "12-25: gate-isolated._gate_tmp(<기본>~<해시6>) 는 _drop_worktree 가 지우지만 강제 종료(메모리 부족 회수 등)면 남음 · 읽기 전용 파일 포함 · 게이트 상한 3시간이라 3일은 실행 중 폴더와 겹치지 않음 · ~ 없는 기본 게이트 폴더는 대상 아님"},
+    {"name": "강제 종료된 게시 검사 게이트 폴더", "type": "max_age_days", "base": "TEMP", "glob": "orch-gate-??????????-????????????-pub", "days": 3,
+     "_why": "12-26 영역0: gate-isolated.precommit_check 의 <기본(태그 10자)>-<트리 12자>-pub 는 finally 의 _drop_worktree 가 지우지만, 지우기 실패 뒤 prune 만 되면 빈 폴더가 남음(c3e78eeaae8e-pub 실물) · 강제 종료면 등록·내용이 남음 · 폴더가 사는 시간은 git 명령 2개(각 600초)+훅 검사로 약 22분이 상한이라 3일은 실행 중 폴더와 겹치지 않음 · 자리 수 고정으로 다른 도구의 -pub 이름은 제외 · -pub 없는 기본·스냅샷 게이트 폴더는 대상 아님(등록 없이 남은 스냅샷 폴더는 gate-isolated 가 다음 실행 때 정리)"},
     {"name": "끝난 협업 대기 세션 잠금", "type": "max_age_days", "base": "PROJECT", "glob": ".claude/state/ai-collab-wait.d/session-*.lock", "days": 14},
     {"name": "회귀 게이트 남은 기준선 사본", "type": "command", "cmd": ["git", "worktree", "prune"], "if_exists": ".git"}
   ],

@@ -92,7 +92,7 @@ codex-auto [N]
   completed: .claude/tasks/done/*.md 파일 수
   stop_flag: .claude/tasks/stop 파일 존재 여부
 
-Orca 상태:
+ORCH 상태:
   heartbeat: [cat .claude/orca-heartbeat]
   workers:   [cat .claude/orca-workers] (없으면 "1 (default)")
   enabled:   [orca-enabled 존재 여부]

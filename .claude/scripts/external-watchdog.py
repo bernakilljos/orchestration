@@ -85,6 +85,22 @@ def heartbeat_age_sec(root: Path):
     return int(time.time() - hb.stat().st_mtime)
 
 
+def toast_title(kind: str, root: Path | None = None) -> str:
+    """알림 제목 — 표시명은 명칭 정본(orch_names.DISPLAY) 한 곳에서 (12-26 R375 0e8bed1d · 옛 «Orca» 고정 문구 제거).
+    정본을 못 읽으면 같은 값 «ORCH» 로 대체하되 기록에 남긴다 (조용한 대체 금지) — 예약 작업 실행은 표준 오류를 받지 않으므로
+    root 가 있으면 감시 로그 파일에도 남긴다."""
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+        from orch_names import DISPLAY
+    except Exception as e:  # noqa: BLE001 — 알림은 계속 · 대체 사실은 표준 오류로
+        note = f"명칭 정본 불러오기 실패 → ORCH 로 대체: {type(e).__name__}: {e}"
+        print(f"[external-watchdog] {note}", file=sys.stderr)
+        if root is not None:
+            log(root, note, "warn")
+        DISPLAY = "ORCH"
+    return f"Claude {DISPLAY} {kind}"
+
+
 def windows_toast(title: str, msg: str) -> None:
     """선택적 Windows 토스트 — 의존성 없이 powershell BurntToast 사용 시도."""
     if platform.system() != "Windows":
@@ -141,7 +157,7 @@ def run_once(root: Path) -> int:
     if code_alive and hb_age is not None and hb_age > STALE_THRESHOLD_SEC:
         log(root, f"HANG_SUSPECTED — {state}", "warn")
         if notify:
-            windows_toast("Claude Orca 경고", f"VSCode hang 의심 (hb {hb_age}s)")
+            windows_toast(toast_title("경고", root), f"VSCode hang 의심 (hb {hb_age}s)")
         if auto_restart:
             restart_vscode(root)
         return 2
