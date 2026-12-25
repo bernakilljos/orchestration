@@ -35,7 +35,7 @@ wcwidth>=0.2.6
 # Development (optional)
 pytest>=7.4.0; python_version>='3.10'
 pytest-cov>=4.1.0; python_version>='3.10'
-pytest-xdist>=3.8.0; python_version>='3.10'
+pytest-xdist>=3.9.0; python_version>='3.10'
 ruff>=0.4.0; python_version>='3.10'
 mypy>=1.10.0; python_version>='3.10'
 black>=24.0.0; python_version>='3.10'
