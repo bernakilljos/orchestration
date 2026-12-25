@@ -163,7 +163,11 @@ def _status(port, path, host=None, origin=None, timeout=30):
     try:
         return urllib.request.urlopen(rq, timeout=timeout).status
     except Exception as e:
-        return getattr(e, "code", None)
+        code = getattr(e, "code", None)
+        if code is not None:
+            return code
+        # 상태 코드가 없는 실패(시간 초과·연결 거부)는 None 대신 원인을 돌려 단언 메시지에 남긴다 (12-26 설계 검증)
+        return "응답 없음 %s: %s (대기 %s초)" % (type(e).__name__, e, timeout)
 
 
 def test_loopback_token_host_origin(wc, monkeypatch):

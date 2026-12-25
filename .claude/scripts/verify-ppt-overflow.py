@@ -75,44 +75,44 @@ def scan_dir(png_dir: Path, threshold: float) -> list[dict]:
 def write_report(results: list[dict], out_path: Path, threshold: float, src_dir: Path):
     suspects = [r for r in results if r.get("suspect")]
     lines = [
-        "# PPT Overflow Verification Report",
+        "# PPT 넘침 검증 결과",
         "",
-        f"- Source: `{src_dir}`",
-        f"- Total slides: {len(results)}",
-        f"- Suspect (>{threshold:.0%} edge dark): **{len(suspects)}**",
-        f"- Threshold: bottom + right band {EDGE_BAND_PX}px, dark = RGB < {DARK_THRESHOLD_RGB}",
+        f"- 대상 폴더: `{src_dir}`",
+        f"- 전체 슬라이드: {len(results)}",
+        f"- 잘림 의심 (가장자리 어두운 비율 >{threshold:.0%}): **{len(suspects)}**",
+        f"- 기준: 아래·오른쪽 띠 {EDGE_BAND_PX}px · 어두움 = RGB < {DARK_THRESHOLD_RGB}",
         "",
-        "## All slides",
+        "## 전체 슬라이드",
         "",
-        "| slide | bottom | right | suspect |",
+        "| 슬라이드 | 아래 | 오른쪽 | 의심 |",
         "|-------|-------:|------:|:-------:|",
     ]
     for r in results:
         if "error" in r:
             lines.append(f"| {r['file']} | ERR | ERR | — |")
         else:
-            mark = "[!] YES" if r["suspect"] else "[OK]"
+            mark = "[!] 의심" if r["suspect"] else "[OK]"
             lines.append(f"| {r['file']} | {r['bottom']:.3f} | {r['right']:.3f} | {mark} |")
 
     if suspects:
         lines += [
             "",
-            "## Suspect slides — Claude OCR 직접 확인 권장",
+            "## 잘림 의심 슬라이드 — Claude OCR 직접 확인 권장",
             "",
         ]
         for r in suspects:
-            lines.append(f"- **{r['file']}** — bottom {r['bottom']:.3f}, right {r['right']:.3f}")
+            lines.append(f"- **{r['file']}** — 아래 {r['bottom']:.3f}, 오른쪽 {r['right']:.3f}")
         lines += [
             "",
-            "**다음 액션:**",
+            "**다음 조치:**",
             "```python",
-            "# Claude 가 의심 slides를 Read tool 로 직접 OCR",
+            "# Claude 가 의심 슬라이드를 Read 도구로 직접 OCR",
         ]
         for r in suspects[:5]:
             lines.append(f"Read('{src_dir}/{r['file']}')")
         lines += ["```"]
     else:
-        lines += ["", "## [OK] 모든 slides 통과 — 잘림 의심 없음", ""]
+        lines += ["", "## [OK] 모든 슬라이드 통과 — 잘림 의심 없음", ""]
 
     out_path.write_text("\n".join(lines), encoding="utf-8")
 

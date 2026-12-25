@@ -1962,7 +1962,9 @@ def _wait_memory_for_heavy(res: Dict[str, Any], deadline: Optional[float] = None
         import repair_sandbox as _sb
         probe = _sb.commit_memory
         th = _sb.admission_thresholds()          # R375: 80/75/90 고정값 → 공통 admission 임계값 정본
-    except Exception:  # noqa: BLE001
+    except Exception as e:  # noqa: BLE001
+        # 12-26 결함 점검: 측정 실패(아래 «측정 불가») 와 같게 기록을 남긴다 — 예전엔 기록 없이 대기를 건너뛰어 게이트 결과로 구분 불가
+        res["memory_wait"] = "측정 불가 (메모리 판정 모듈 불러오기 실패: %s: %s)" % (type(e).__name__, str(e)[:200])
         return None
     enter, resume, block = th["constrained_pct"], th["resume_pct"], th["block_pct"]
     try:

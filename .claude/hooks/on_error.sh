@@ -8,13 +8,29 @@ set -uo pipefail
 PROJECT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$PROJECT_DIR"
 # §78 실패 시도를 요청 추적에 (훅 입력 JSON = stdin · 인자로 부를 땐 stdin 이 터미널이라 건너뜀)
+HOOK_IN=""
 if [ ! -t 0 ]; then
-  python -X utf8 "$PROJECT_DIR/.claude/scripts/lib/trace.py" hook-failure >/dev/null 2>&1 || true
+  HOOK_IN="$(cat)"
+  printf '%s' "$HOOK_IN" | python -X utf8 "$PROJECT_DIR/.claude/scripts/lib/trace.py" hook-failure >/dev/null 2>&1 || true
+fi
+# 12-26 결함 점검: PostToolUseFailure 등록은 인자 없이 부르므로 예전엔 전부 «Unknown error·unknown» 으로 쌓였다
+#   → 인자가 없으면 훅 입력 JSON 의 tool_name·error 를 쓴다 (인자로 부르는 기존 사용법은 그대로)
+HOOK_TOOL=""; HOOK_ERR=""
+if [ -n "$HOOK_IN" ] && [ $# -eq 0 ]; then
+  HOOK_TOOL="$(printf '%s' "$HOOK_IN" | python -X utf8 -c "import json,sys
+try: d=json.load(sys.stdin)
+except Exception: d={}
+print(str(d.get('tool_name') or '')[:80])" 2>/dev/null)"
+  HOOK_ERR="$(printf '%s' "$HOOK_IN" | python -X utf8 -c "import json,sys
+try: d=json.load(sys.stdin)
+except Exception: d={}
+e=d.get('error')
+print(str(e if e is not None else '')[:1000])" 2>/dev/null)"
 fi
 
 TIMESTAMP=$(date +%Y%m%d_%H%M%S)
-ERROR_MSG="${1:-Unknown error}"
-SOURCE_FILE="${2:-unknown}"
+ERROR_MSG="${1:-${HOOK_ERR:-Unknown error}}"
+SOURCE_FILE="${2:-${HOOK_TOOL:-unknown}}"
 ERROR_LOG_DIR="$PROJECT_DIR/.claude/logs/errors"
 mkdir -p "$ERROR_LOG_DIR"
 

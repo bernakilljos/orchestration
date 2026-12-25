@@ -36,10 +36,13 @@ def _git(cwd, *a):
         if r.returncode == 0:
             return r.stdout
         err = (r.stderr or "").lower()
-        tries.append("회차 %d rc=%s stderr=%s" % (i + 1, r.returncode, (r.stderr or "").strip()[-400:]))
+        tries.append("회차 %d rc=%s stderr=%s stdout=%s" % (
+            i + 1, r.returncode, (r.stderr or "").strip()[-400:], (r.stdout or "").strip()[-200:]))
         if i == 3 or not any(k in err for k in _GIT_TRANSIENT):
-            raise AssertionError("git %s rc=%s · 시도 %d회 · stderr: %s · 회차별: %s" % (
-                " ".join(a), r.returncode, i + 1, (r.stderr or "").strip()[-1500:], " | ".join(tries)))
+            # stdout 도 담는다: `git commit` 의 «nothing to commit» 처럼 원인이 stdout 으로만 나오는 실패가 있다 (12-26 설계 검증)
+            raise AssertionError("git %s rc=%s · 시도 %d회 · stderr: %s · stdout: %s · 회차별: %s" % (
+                " ".join(a), r.returncode, i + 1, (r.stderr or "").strip()[-1500:],
+                (r.stdout or "").strip()[-800:], " | ".join(tries)))
         print("[_git 재시도 %d/3] git %s %s" % (i + 1, " ".join(a), tries[-1]), file=sys.stderr)
         time.sleep(0.5 * (i + 1))
 

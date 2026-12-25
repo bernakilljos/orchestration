@@ -50,16 +50,16 @@ Date: YYYY-MM-DD
 Decided
 
 ## Context
-[Why was this decision needed]
+[결정이 필요해진 배경]
 
 ## Decision
-[What was chosen]
+[선택한 안]
 
 ## Rationale
-[Why this was chosen]
+[선택 사유]
 
 ## Consequences
-[Impact resulting from this decision]
+[결정에 따른 영향]
 
 ## Alternatives
 | 대안 | 장점 | 위험·상충 (성능·보안·가용성·변경성) |
